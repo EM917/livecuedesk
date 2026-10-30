@@ -193,7 +193,7 @@ DEFAULT_TEMPERATURE = 0.0
 #
 # 判定是**整段每一句都是**这些短语才丢弃（见 _is_all_hallucination），所以
 # 不会误伤主播真的在句子里说「gracias」。
-# 实测记录（bella.pcm 20 段 + s_purple23.0.pcm 23 段，2026-08）：
+# 实测记录（sample_a.pcm 20 段 + sample_b.pcm 23 段，2026-08）：
 # 曾试过用 Silero VAD 的「人声占比」当闸门，先判定一段有没有人在说话，
 # 没有就不送去识别——想法是幻觉都出在纯背景音乐段。测下来不成立：
 # 四段确凿的幻觉（¡Suscríbete al canal!）人声占比是 100%/100%/53%/73.5%，

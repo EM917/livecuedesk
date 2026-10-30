@@ -15,15 +15,15 @@ test("语言确实是英文（不然下面全是空转）", () => {
 
 test("选项列表：第一项是 Any (default)，品牌名原样", () => {
   assert.deepEqual(B.buildBrandOptionList(undefined), [{ value: "", label: "Any (default)" }]);
-  assert.deepEqual(B.buildBrandOptionList([{ id: "allura", name: "Allura Belt Nalla" }, { id: "mx" }]), [
+  assert.deepEqual(B.buildBrandOptionList([{ id: "marcademo", name: "MarcaDemo Uno Dos" }, { id: "mx" }]), [
     { value: "", label: "Any (default)" },
-    { value: "allura", label: "Allura Belt Nalla" },
+    { value: "marcademo", label: "MarcaDemo Uno Dos" },
     { value: "mx", label: "mx" },
   ]);
 });
 
 test("重建之后保留选中值的规则与语言无关", () => {
-  const list = B.buildBrandOptionList([{ id: "allura", name: "Allura Belt Nalla" }]);
-  assert.equal(B.resolveSelectedBrand("allura", list), "allura");
+  const list = B.buildBrandOptionList([{ id: "marcademo", name: "MarcaDemo Uno Dos" }]);
+  assert.equal(B.resolveSelectedBrand("marcademo", list), "marcademo");
   assert.equal(B.resolveSelectedBrand("gone", list), "");
 });

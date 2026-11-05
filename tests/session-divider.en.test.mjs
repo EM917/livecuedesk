@@ -21,8 +21,8 @@ test("语言确实是英文（不然下面全是空转）", () => {
 
 test("有主播名：── HH:MM:SS Now monitoring @x ──", () => {
   const ts = 1759212089;
-  assert.equal(D.sessionDividerText({ ts, streamer: "lamejorcrema" }),
-    "── " + hhmmss(ts) + " Now monitoring @lamejorcrema ──");
+  assert.equal(D.sessionDividerText({ ts, streamer: "demo_cosas01" }),
+    "── " + hhmmss(ts) + " Now monitoring @demo_cosas01 ──");
 });
 
 test("没有主播名：写 New session，不编造主播身份", () => {

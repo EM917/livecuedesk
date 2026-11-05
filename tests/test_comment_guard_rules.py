@@ -161,7 +161,7 @@ SINGLE = [
     ('vengan a mi live, más barato', 'alert', 'promo_pull', 'red', '拉人'),
     ('wa.me/5215512345678', 'alert', 'promo_link', 'struct', '链接'),
     ('escríbeme al 55 1234 5678', 'alert', 'promo_contact', 'struct', '号码+话术'),
-    ('síganme en instagram @tienda.bella22', 'alert', 'promo_contact', 'struct', '话术+账号'),
+    ('síganme en instagram @demo.cuenta07', 'alert', 'promo_contact', 'struct', '话术+账号'),
     ('visita www.tiendabarata.com', 'alert', 'promo_link', 'struct', '网址'),
     ('visita tiendabarata punto com', 'alert', 'promo_link', 'struct', 'punto com 绕写'),
     ('wa . me / 5215512345678', 'alert', 'promo_link', 'struct', '空格绕写'),
@@ -169,7 +169,7 @@ SINGLE = [
     ('soporte de tiktok: su cuenta será suspendida', 'alert', 'promo_scam', 'red', '冒充官方'),
     ('cinco cinco uno dos tres cuatro cinco seis siete ocho escríbeme', 'alert', 'promo_contact', 'struct', '数字读法+话术'),
     ('5️⃣5️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣ escríbeme', 'alert', 'promo_contact', 'struct', 'keycap 数字'),
-    ('ig: tiendabella22 mas barato en mi tienda', 'alert', 'promo_pull', 'red', ''),
+    ('ig: democuenta07 mas barato en mi tienda', 'alert', 'promo_pull', 'red', ''),
     # ---- D 不该报
     ('¿tienen whatsapp?', None, None, None, '顾客要联系方式'),
     ('¿me pasan su número?', None, None, None, '顾客要联系方式'),

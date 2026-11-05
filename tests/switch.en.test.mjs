@@ -33,17 +33,17 @@ test("目标就是当前主播：禁用，说清已经在听这个人（大小�
 });
 
 test("武装：英文只写改听谁（@A 已在副标题里，docs/i18n-style.md #75），有没有当前主播都一样", () => {
-  const armed = S.armSwitch("lamejorcrema", "brisafakeperson", 1000);
+  const armed = S.armSwitch("demo_cosas01", "brisafakeperson", 1000);
   assert.deepEqual(S.switchButtonLabel(armed, "brisafakeperson"),
-    { text: "Click Again to Switch to @lamejorcrema", disabled: false });
+    { text: "Click Again to Switch to @demo_cosas01", disabled: false });
   assert.deepEqual(S.switchButtonLabel(armed, ""),
-    { text: "Click Again to Switch to @lamejorcrema", disabled: false });
+    { text: "Click Again to Switch to @demo_cosas01", disabled: false });
 });
 
 test("超时复位后：目标保留，可点，写 Switch to @B", () => {
-  const armed = S.armSwitch("lamejorcrema", "brisafakeperson", 1000);
+  const armed = S.armSwitch("demo_cosas01", "brisafakeperson", 1000);
   const expired = S.expireSwitchState(armed, 1000 + S.SWITCH_ARM_MS + 1);
   assert.deepEqual(S.switchButtonLabel(expired, "brisafakeperson"),
-    { text: "Switch to @lamejorcrema", disabled: false });
+    { text: "Switch to @demo_cosas01", disabled: false });
   english(S.switchButtonLabel(expired, "brisafakeperson").text);
 });

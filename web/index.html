@@ -242,8 +242,9 @@
         <p id="flash-alerts-title" class="flash-sub hidden" role="heading" aria-level="3" data-en="Recent Activity">最近记录</p>
         <ol id="flash-alerts" class="flash-alerts hidden"></ol>
         <p id="flash-version" class="flash-version"></p>
-        <!-- 最底下一句随顶部那一排换（flash.js renderFlashControls）：开始、停止、继续一颗都没有时（连不上、版本太旧、
-             正在查看）是第一步那句，有的时候写「这里只能开始、停止和继续……」 -->
+        <!-- 最底下一句随顶部那一排换（flash.js renderFlashControls）：开始、停止、继续一颗都没有时是第一步那句（版本太旧、
+             发布闸关着；没收到状态之前也是它）；发布闸开着、够不着闪购助手（连不上、读不出、正在查看）时写「闪购助手开着以后，
+             这里能开始、停止和继续。」；有的时候写「这里只能开始、停止和继续……」 -->
         <p id="flash-desc" class="share-desc" data-en="This panel only shows status. Make changes in Flash Sale Helper.">这里只显示状态。要操作，请到闪购助手里。</p>
       </div>
       <!-- 换主播：只在直播中/连接中露出，和停止按钮同一处切换（见 app.js setStatus）。
@@ -892,7 +893,7 @@
   <script src="/static/settings-rows.js?v=4"></script>
   <script src="/static/live-ui.js?v=8"></script>
   <script src="/static/guard.js?v=6"></script>
-  <script src="/static/flash.js?v=6"></script>
-  <script src="/static/app.js?v=102"></script>
+  <script src="/static/flash.js?v=7"></script>
+  <script src="/static/app.js?v=103"></script>
 </body>
 </html>

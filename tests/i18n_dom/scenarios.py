@@ -117,9 +117,11 @@ GUARD_ZH = tuple(n + "-zh" for n in GUARD_NAMES)
 # flash_ctl_scenario）。idle 没在运行（出开始）、armed 点了一下开始（「再点一次开始」）、running 在运行（出停止）、
 # paused 确认框里点了取消的暂停（停止加继续）、awaiting 弹着确认框（停止不能点）、old 闪购助手 0.7.3（只剩打开）、
 # starting 开始被接受、页面刷新中（不变色、「正在开始…」）、skip 带 0.8.2 的不续开原因和卡片序号、rejected 闪购助手
-# 回了 409 busy（浮层里那一句）、gated 在运行但发布闸关着（只有停止，最底下那句只说停止；出厂就是这样）。
+# 回了 409 busy（浮层里那一句）、gated 在运行但发布闸关着（只有停止，最底下那句只说停止；把闸改回 False 时的样子）、
+# queued 停止收下了还在排队（照 idle 只改一个键 stop_pending: true，闪购助手 0.10 起的 /status 才有它：开始不能点、
+# 胶囊「正在停止…」、按钮旁写排队那句、主句不写「还没开始运行」）。
 # 除了 gated，hello 里都带 flash_start_enabled: true（开闸以后的样子，FLASH_CTL_OPEN）
-FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated")
+FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated", "queued")
 FLASH_CTL_OPEN = {"flash_start_enabled": True}
 FLASH_CTL_NAMES = tuple("flash-ctl-" + k for k in FLASH_CTL_KINDS)
 FLASH_CTL_ZH = tuple(n + "-zh" for n in FLASH_CTL_NAMES)
@@ -809,17 +811,19 @@ FLASH_CTL_REJECT = {"type": "flash_control_result", "action": "start", "ok": Fal
 
 def flash_ctl_state(kind, now_ms=None):
     """flash-ctl-<kind> 的 config.flash_sale：契约样例 running.json 改几个闪购助手会报的代码（版本、running、
-    paused_reason、page、商品的 position / skip），经 StatusTracker 规整；控制进度照 app/pipeline_flash.py
+    paused_reason、stop_pending、page、商品的 position / skip），经 StatusTracker 规整；控制进度照 app/pipeline_flash.py
     _flash_compose 叠上去，attention 用 flash_sale.attention 重算。不手写界面上的任何一句。gated 的状态同 running
-    （差别只在 hello 里没有开闸那个键，见 flash_ctl_scenario）"""
+    （差别只在 hello 里没有开闸那个键，见 flash_ctl_scenario）；queued 的状态同 idle，只多一个 stop_pending: true"""
     doc = json.loads(FLASH_FIXTURE.read_text(encoding="utf-8"))
     doc["app_version"] = FLASH_CTL_OLD_VERSION if kind == "old" else FLASH_CTL_VERSION
     # 样例里那条 ❌ 记录是「没看过的问题记录」：它会让浮层主句变成「有 n 条新的问题」（打开浮层那一刻的还算新的），
     # 这几份要看的是那一排和主句本身，去掉它（带中文的那条数据记录留着，照样查数据区）
     doc["alerts"] = [a for a in doc["alerts"] if a["level"] != "error" and not a["text"].lstrip().startswith("❌")]
     control = None
-    if kind in ("idle", "armed", "rejected", "old"):
+    if kind in ("idle", "armed", "rejected", "old", "queued"):
         doc.update(running=False, paused_reason="not_started")
+        if kind == "queued":
+            doc["stop_pending"] = True      # 闪购助手收下了停止、还没送到页面（/status 的这个键 0.10 起才有）
     elif kind == "paused":
         doc["paused_reason"] = "user_interaction"
     elif kind == "awaiting":

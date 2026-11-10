@@ -85,6 +85,9 @@ web/app.js（接线、未读、开合） → web/flash.js（文案、排序、�
   那正是要人去看的时候，见 §4 的 `why`。
 - `updated_at`：最后一次成功判断出状态的时刻（UTC，`Z` 结尾），后台每 2 秒刷新一次；`page=error` 时不刷新；
   还没判断过时为 null。
+- `stop_pending`（0.10 起，布尔）：有一个停止已经收下（控制接口回的 `queued`）、还没送到页面。这时开始和继续回 409 `stop_pending`，
+  `running` 可能已经报 false。要确认停止真的完成，看 `running` 为 false 并且 `stop_pending` 不是 true（§9.3）。0.9.3 及以前没有这个键，
+  本程序当 null（契约：当作 false）。同是 0.10 起的 `approvals_pending`、`cutoff_at` 本程序还没读。
 - 代码表（认不出的代码原样显示，不给通用文案）：
   - `page`：ok、no_page、login_required、loading、no_list、captcha、error；
   - `paused_reason`：null（正常运行）、not_started、awaiting_approval、captcha、user_interaction、error；
@@ -129,6 +132,7 @@ web/app.js（接线、未读、开合） → web/flash.js（文案、排序、�
 | `stale` | 只在 `conn=ok` 时可能为 true，见 §5 |
 | `updated_ms` | 只在 `stale` 为 true、且 `updated_at` 认得出时是 epoch 毫秒（页面写「上次更新 HH:MM:SS」），其余为 null。不下发 `updated_at` 本身：它每 2 秒变一次，下发了去重就失效 |
 | `app_version`、`page`、`running`、`paused_reason` | 照接口，清洗过 |
+| `stop_pending` | 照接口（闪购助手 0.10 起）：true / false；旧版没有这个键、不是布尔时为 null。为 true 时页面不让点开始、继续，旁边写「有一个停止还在排队，等它送到页面再开始。」，胶囊写「正在停止…」（§9.6） |
 | `products[]` | `{id, title, state, round, ends_ms, next_ms, stock_left, stock_total, renewals, enabled, checked, position, skip, stuck}`，最多 300 个，**后端已排好序**（§6）。`position`、`skip` 照接口（0.8.2 以前都是 null），`skip` 认不出的代码原样（清洗后）；`checked` 照接口（0.10.0 起有，0.9.x 是 null，不补默认值，§3） |
 | `products_total` | 闪购助手给了多少个商品（含超出 300 被截掉的）。比 `products` 长时页面在摘要末尾写「未列出 n」，不静默丢掉 |
 | `alerts[]` | `{at_ms, level, text}`，最后 20 条，最早的在前 |
@@ -214,9 +218,10 @@ web/app.js（接线、未读、开合） → web/flash.js（文案、排序、�
    存不了时只在这一页记着）。浮层开着期间照**打开前**的「已看过」画：打开那一刻没看过的问题记录照样加粗列着（比最后 5 条早
    的也列），主句照样写「有 n 条新的问题」，关上再开才收起——不然让按钮变色的那一条一打开就从浮层里不见了。
    浮层开着时新来的问题记录照样算没看过（按钮再变色），下次打开才记。
+7. 浮层关着时到的失败指令结果（前端记的，不在 `attention` 里；连不上时也算）：还没打开看过就变色，打开浮层即清，见 §9.6。
 
 不变色：连不上（连接被拒，闪购助手没开）、正在查看、not_started、loading、no_page、`enabled=false` 的 stopped（不管 `checked` 是什么）、
-`skip` 不为 null 的 stopped、ended_by_user、no_sale、unknown。
+`skip` 不为 null 的 stopped、ended_by_user、no_sale、unknown。（这些状态下，浮层关着时到了失败的指令结果仍会变色，见第 7 条。）
 
 **开始以后的过渡**（用户 10-27 定）：「开始」或「继续」被闪购助手接受、还在等它生效的那段时间（`control` 是
 `{action: start 或 resume, phase: waiting}`，最多 30 秒，见 §9.3），第 1 条不算，第 2 条里 page 是 loading、error、
@@ -277,14 +282,16 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
 §9.1–§9.5 写后端（`app/flash_sale.py` 的控制部分、`app/pipeline_flash.py` 的 `_flash_control*`），§9.6 写页面
 （`web/index.html` 的 `#flash-ctl`、`web/flash.js` 的 `flashControlView` 等、`web/app.js` 的接线）。
 
-**发布闸**（`flash_sale.START_ENABLED`，出厂 `False`；先例 `i18n.I18N_ENABLED`）：开始、继续会让闪购助手对观众做事，
-等直播助手平台轮廓第 3 步（动作记录、指令来源、两步确认）都合进来再打开（轮廓 §9.2 第 8 条，用户 10-29 同意）。这样这一步
-合进 main 以后，main 随时还能发 hotfix（hotfix 只能从 main 打），不会把「会动手、没记录」的开始、继续一起带出去。
+**发布闸**（`flash_sale.START_ENABLED`，0.20.0 起出厂 `True`；先例 `i18n.I18N_ENABLED`）：开始、继续会让闪购助手对观众做事。
+2026-10-29 定的是等直播助手平台轮廓第 3 步（动作记录、指令来源、两步确认）都合进来再打开（轮廓 §9.2 第 8 条），所以面板进 main 以后闸一直关着。
+2026-11-09 第 1 步打开，随 0.20.0 发出：指令来源、两步确认、停止再试已经在（§9.2），动作记录还没做。现在每个指令留下的是终端一行
+（§9.5；双击 `.app` 启动时进运行日志）和闪购助手自己记的那一条（浮层「最近记录」里看得到），审计和 session 日志照旧不写（§11）。
+闸留着当回退：改回 `False` 就回到只有停止。
 - 关着时：后端收到开始、继续什么都不做（终端一行「没有发出（开始、继续还没开放）」，不读密钥、不回结果），也不让停止的重试
   作废；页面不画「开始」「继续」（§9.6）。**停止不受闸管**（停是安全的方向）。
 - 页面怎么知道：装了闪购助手时，hello 的 config 里和 `flash_sale` 一起带 `flash_start_enabled`（布尔）。只有 `true` 算开闸，
   没有这个键、别的值都当关着。浮窗不收（不在 `FLOAT_CONFIG_KEYS` 里），手机收不到 config。
-- 开闸：把 `START_ENABLED` 改成 `True`，同时改 `tests/test_pipeline_flash.py::test_the_start_gate_ships_closed`。回退就是改回去。
+- 回退：把 `START_ENABLED` 改回 `False`，同时改 `tests/test_pipeline_flash.py::test_the_start_gate_ships_open`（它钉着出厂是开的）。
   测闸某一边的语义要显式 monkeypatch 它：`tests/test_pipeline_flash.py` 有一个 autouse 夹具把它打开（那个文件测的是开闸以后
   开始、继续怎么走），闸关着的几条在用例里显式关上；node 测试的整页接线同理，hello 里显式带 `flash_start_enabled: true`。
 
@@ -319,7 +326,7 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
     0.9.3 起还有 stop_pending（有一个停止已经收下、还在排队送到页面，只有开始和继续会收到）和 superseded
     （停止刚收下时页面里有人点了开始，以开始为准，只有停止会收到，极少）；认不出的原样交给页面显示，不猜原因。
   - 0.9.3 起停止在页面刷新、脚本没装好时也收下，回 `200 {"ok":true,"accepted":"stop","queued":true}`；
-    `queued` 不认识也照成功处理，之后照常等 `/status` 的 running 变成 false。请求体写错回 400（`http_400`）。
+    `queued` 不认识也照成功处理，之后照常等 `/status` 的 running 变成 false、而且 `stop_pending` 不是 true（0.10 起，§3；旧版没有这个键，只看 running）。请求体写错回 400（`http_400`）。
 - 状态里的 `control`（§4）是指令的进度：`{action, phase: "sending"}` 在途，`{action, phase: "waiting"}` 已接受、等生效，
   `{action: "stop", phase: "retrying"}` 停止没被接受、等着隔 3 秒再试（§9.2「停止」）。页面靠它禁用按钮、写「正在开始…」
   「正在重试…」，重连的页面从 hello 里也拿得到；不带时刻，等多久由后端判。
@@ -385,13 +392,18 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
   并马上查一次（§5）。契约：接口马上返回，不等页面做完；开始后真实页面一般 5–15 秒 `running` 才变 true，
   超过 30 秒还不是就当这次没成功。
 - 每一跳查完、发布之前看指令生效没有（`flash_sale.control_done`）：start、resume 是 `running=true` 且 `paused_reason`
-  不是 user_interaction；stop 是 `running=false`；只认 `conn=ok` 的状态（连不上、读不出时看不到，不算）。前端
-  `flashControlDone` 一字不差（`shared-rules.json` 的 `control_done`），生效了页面就收掉浮层里那句结果。
+  不是 user_interaction；stop 是 `running=false` 而且 `stop_pending` 不是 true（闪购助手 0.10 起有这个键：停止收下了、还没送到页面时是 true，这时 `running` 可能已经报 false；旧版没有，当 null，照旧只看 running）；只认 `conn=ok` 的状态（连不上、读不出时看不到，不算）。前端
+  `flashControlDone` 一字不差（`shared-rules.json` 的 `control_done`），生效了页面就收掉浮层里那句结果。停止一直排着（比如页面没打开）时等满 30 秒照旧发 `not_seen`，按钮旁边排队那句一直在；送到以后两句都自己收掉。
 - 第一次看到生效：终端一行「已生效」，不另发结果（状态自己会变）。停止这时就收掉 `control`；开始、继续要等页面也稳下来
   （`flash_sale.control_settled`：连上了、不陈旧、page 不是 loading、error、no_list，§7「开始以后的过渡」）才收，在那之前
   照旧是 `waiting`。状态已经显示生效，所以按钮那边照「`running` 为 true」那一行画（停止能点，§9.6），主句照旧是过渡那一句。
 - 等满 30 秒：`control` 收掉。一直没看到生效的另发一条 `{ok: false, error: "not_seen"}`，终端一行，只写看到的，不猜原因；
   看到过生效、只是页面一直没稳下来的不再报，之后照原规则变色。
+- 停止一直排着（比如页面没打开）时，30 秒后照旧写「30 秒内没看到闪购助手停下」，旁边排队那句一直留着；可以到专用 Chrome 的
+  闪购助手面板上处理（面板上点开始会让这次停止作废）。几个标签页里有一个没送到时，同传可能先报一次「30 秒内没看到停下」再自己收掉。
+- 开始的请求没等到回话（`no_answer`、`bad_reply`）时开始键马上放回来；重复开始靠闪购助手自己挡（开始后 20 秒内回 `busy`，已在运行回
+  `already_running`）。开始、继续被回 `no_response` 时浮层写「页面没有回应，说不准有没有执行。先看状态有没有变，不要马上再点。」；
+  停止被回 `no_response`（只有旧版闪购助手会回）仍写「页面没有回应，这个指令不会补做。」。
 - 指令还在途时正好跑了一跳轮询：不拿这一跳判生效（在途的开始碰上 `running=true` 也不提前收掉），回来以后照常进入等生效。
 - 开始、继续在等生效时的变色规则（页面刷新那几秒不变色）见 §7「开始以后的过渡」。
 
@@ -465,8 +477,10 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
 | 在途（本页刚点的，或 `control.phase=sending`） | 三颗都不能点，按下的那颗写「正在发送…」 | 不写 |
 | 等生效（`control.phase=waiting`，状态还没显示生效） | 按下的那颗写「正在开始…」「正在停止…」「正在继续…」、不能点；开始、继续不能点（闪购助手这时回 busy），停止照样能点（停是安全的方向） | 不写（免得和「正在开始…」打架） |
 | 停止等着再试（`control.phase=retrying`） | 停止写「正在重试…」、不能点（后端已经在试）；开始、继续照常（点了，后端把还没发的重试作废） | 停止还没被接受，30 秒内每 3 秒再试一次。（连不上、读不出时那一排一颗按钮都不出，这句照样写） |
+| `stop_pending` 为 true（闪购助手 0.10 起：停止收下了、还没送到页面） | 开始、继续不能点；停止照上面的规则；胶囊写「正在停止…」，不写「未开始」「运行中」；主句不写「还没开始运行」 | 有一个停止还在排队，等它送到页面再开始。（和 409 `stop_pending` 被拒时的那句是同一句，同一个函数 `flashStopQueuedText`；重试那句优先） |
+| 「开始」点了第一下（武装着） | 开始写「再点一次开始」 | 闪购助手里开着自动发 Giveaway 的话，会一起开始发。（`flashGiveawayNote`；不看数据，每次都写；排在重试、排队、确认框、页面没准备好那几句之后） |
 | 和本地服务断开 | 三颗都不能点（「打开」本来就禁用） | 不写 |
-| 发布闸关着（hello 的 `flash_start_enabled` 不是 true，出厂就是这样） | 开始、继续不出；停止照上面的规则 | 版本那句换成「闪购助手 0.8.0 起才能从这里停止。」；其余照上面 |
+| 发布闸关着（hello 的 `flash_start_enabled` 不是 true；0.20.0 起出厂是开的，把闸改回去才是这样） | 开始、继续不出；停止照上面的规则 | 版本那句换成「闪购助手 0.8.0 起才能从这里停止。」；其余照上面 |
 
 - **页面没准备好时旁边那句**（`flashNotReadyNote`）：照 decisions-step2（用户 10-27 定的「旁边一句说明为什么，照 /status
   的 page 文案」）写 `flashPageText` 的那句，例如「专用 Chrome 停在 TikTok 登录页，登录后才能继续。」——和下面主句里那句是
@@ -485,7 +499,8 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
   回来 404 / 405 就是 `no_control`「这个版本的闪购助手没有控制接口。」。不记住这个结果去藏按钮：再点一次就再说一次。
 - **最底下那句**（`#flash-desc`，`renderFlashControls`）：三颗里有一颗露着就写「这里只能开始、停止和继续，其他操作请到
   闪购助手里。」（发布闸关着时写「这里只能停止，其他操作请到闪购助手里。」），一颗都没有时换回第一步那句「这里只显示状态。
-  要操作，请到闪购助手里。」，不和版本那句打架。
+  要操作，请到闪购助手里。」，不和版本那句打架。发布闸开着、状态连不上、读不出或正在查看（`conn` 不是 ok）时，那一排也一颗都没有，
+  这时写「闪购助手开着以后，这里能开始、停止和继续。」；闸关着、版本太旧、还没有状态时照旧。
 - **发布闸关着时的主句**：没有「继续」按钮，确认框里点了取消的暂停照旧写长的那句「……要在闪购助手的面板上点继续。」
   （`flashLines` 的第三个参数、`renderFlashPanel` 的 `gated`）。
 - **「开始」点两下**（`flash.js flashStartClick` + `app.js`）：第一下把字换成「再点一次开始」，6 秒（`FLASH_START_CONFIRM_MS`）
@@ -494,7 +509,7 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
   或不能点了，武装都作废。两下都发给后端（§9.2「开始点两下」）：第一下发 `step=arm` 和新编号（把上一句结果收掉），第二下发
   `step=fire` 和同一个编号，后端照同样的 400 毫秒、6 秒再判一次；后端判不过（比如第一下在路上被事件循环耽误了）回
   `not_confirmed`，那句话叫人再点两下。第一下没发出去（断线）就不武装，写断线那一句：不然第二下的 `fire` 后端没见过 `arm`。
-  只改这一颗：清空字幕、清空弹幕那套（`confirmTwice`，「再点确认 / Clear?」）不动。停止、继续点一下就发。
+  只改这一颗：清空字幕、清空弹幕那套（`confirmTwice`，「再点确认 / Clear?」）不动。停止、继续点一下就发。武装着的时候按钮旁边（`#flash-ctl-note`）写「闪购助手里开着自动发 Giveaway 的话，会一起开始发。」（2026-11-09，0.20.0）：开始以后，闪购助手里开着的自动发 Giveaway 会跟着运行（闪购助手 0.10 起，当天第一批要先在它的面板上批准），`/status` 里没有这个开关的字段，所以不看数据、每次武装都写。
 - **发什么**：停止、继续只发 `{"type": "flash_control", "action": …}`；开始见上一条。没发出去（断线）就不装作发出去了：
   `#flash-note` 写「与本地服务断开，正在重连——稍候再试。」，不进在途。
 - **在途**：点出去马上把这一排禁用（本页记一个 `flashPending`），不等后端把 `phase=sending` 发回来。放开的时机：状态里
@@ -517,6 +532,18 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
 - **焦点**（审查第 5 条）：按下的那颗变成不能点（正在发送…）或藏起来（开始运行了，开始换成停止）时，焦点挪到 `#flash-ctl`
   本身（`focus({preventScroll: true})`，`:focus-visible` 才画焦点环），键盘和读屏的人不会掉出浮层、掉回页面开头。只看重画前
   焦点在不在那三颗上：鼠标点的（焦点在别处）不去动。
+- **停止还在排队时的胶囊**（`stop_pending` 严格为 true）：胶囊和顶栏按钮的 title / aria-label 写「正在停止…」，不写「未开始」「运行中」
+  （要处理的照常优先）；这时开始、继续露着但不能点（旁边写排队那句，见上表），主句也不写「闪购助手开着，但还没开始运行。」，别的暂停原因照常写。
+- **浮层关着时到的失败结果**：浮层关着时到了 `ok` 为假的指令结果（含 30 秒后的 `not_seen`），顶栏「闪购」按钮变橙，
+  title / aria-label 写「闪购助手 · 要处理」；打开浮层就算看过，橙色收掉，`#flash-note` 里那句失败说明还在，关上浮层时才清。
+  那句结果被收掉时（之后的状态显示已生效、又来一条接受了的结果、发新指令）橙色一起清；重连的 hello 带着状态时不清；
+  hello 里没有闪购这个键时，结果、橙色记号一起作废。
+- **开始、停止换键后的 1.5 秒**（`FLASH_STOP_FRESH_MS`，`flash.js flashStopTooSoon`）：这两颗在同一个位置上，一颗藏起来、另一颗
+  顶上来。「开始」换成「停止」（开始生效了）后的 1.5 秒内，「停止」上的点击不算（不发指令、按钮不禁用、字不变），免得「开始」
+  点下去的手指顺势点到刚换出来的「停止」，刚开就停。反过来「停止」换成「开始」（停止生效了）后的 1.5 秒内，「开始」上的点击
+  也不算（不武装、不发 `arm`），免得连点停止的人接下来两下把开始发出去，刚停就开。只看真的换键：上一次画的时候那个位置上
+  露着另一颗，才记时刻（`app.js paintFlashControls`）。一直露着的、页面拿到第一份状态时就露着的、连不上（读不出、正在查看）
+  以后又连上的、hello 里没有闪购这个键以后再出现的都不挡；发布闸关着时那个位置上从来没有「开始」，停止照旧点一下就发。
 - **开始后的过渡**：等生效时顶栏按钮不变色，主句「正在开始…（闪购助手在刷新页面）」，胶囊和顶栏按钮的 title 写「正在开始…」
   （不写「未开始」），见 §7。
 - **版面**：这一排 `flex-wrap: wrap`，放不下折行，不横向撑出浮层（浮层 440px）。G10 的 `flash-ctl-*` 场景在默认 1000px 窗口
@@ -536,7 +563,7 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
 - **浮窗**：两种消息都不在 `app/server.py` 的 `FLOAT_TYPES` / `FLOAT_CONFIG_KEYS` 里；浮窗页的入站一律丢弃；
   `float.html` 不加载 flash.js。
 - **报警（CLAUDE.md 第六条）**：闪购的提醒只走这颗按钮的颜色和这个浮层，不借 incident、status、顶部提示条、
-  「疑似违禁词」面板，也不挪报警的位置。不发系统通知。控制的结果也只进这个浮层。
+  「疑似违禁词」面板，也不挪报警的位置。不发系统通知。控制的结果只进这个浮层；浮层关着时到的失败结果另让这颗按钮变色（§9.6）。
 - **审计、session 日志**：一条都不写。终端只在状态跳变时打一行中文（已连上、连不上、读不出、schema 不是 1、
   轮询出错、执行 open），控制指令每个一行、等生效的结果一行（§9.5），不打印商品标题、记录正文和控制密钥。
 
@@ -590,7 +617,7 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
   三张表与后端一样。
 - G10（`TLT_DOM_SCAN=1 pytest tests/test_i18n_dom.py`）：`live-flash*`、`live-flash-zh*`、`home-flash*` 场景，
   `config.flash_sale` 由 `flash_sale.StatusTracker` 从 running.json 生成。顶部那一排另有 `flash-ctl-<种类>`（英文，进扫描）
-  和 `flash-ctl-<种类>-zh`：idle、armed（点了一下开始）、running、paused、awaiting、old（0.7.3）、starting（开始被接受、
+  和 `flash-ctl-<种类>-zh`：idle、armed（点了一下开始）、queued（停止还在排队，`stop_pending: true`）、running、paused、awaiting、old（0.7.3）、starting（开始被接受、
   页面出错且陈旧）、skip（五种原因、一个认不出的代码、序号）、rejected（409 busy）、gated（在运行、发布闸关着：只有停止），
   除了 gated，hello 里都带开闸的 `flash_start_enabled: true`；默认 1000px 窗口，查哪几颗露出、能不能点、
   文案，量浮层和这一排不溢出、在同一行，顶栏下限不放宽。截图（`TLT_DOM_SHOTS`）带 `--force-prefers-reduced-motion`

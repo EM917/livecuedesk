@@ -191,7 +191,7 @@ def test_the_running_sample_normalizes_to_the_documented_shape():
     assert out["running"] is True and out["paused_reason"] is None
     assert out["products_total"] == 9 and len(out["products"]) == 9
     assert set(out) == {"_schema", "_updated_s", "app_version", "page", "running", "paused_reason",
-                        "products", "products_total", "alerts"}
+                        "stop_pending", "products", "products_total", "alerts"}
     first = out["products"][0]
     assert first == {"id": "1000000000000000001", "title": "Glow Serum Trio (Fictional)", "state": "live",
                      "round": 2, "ends_ms": int(round(iso_s("2026-10-27T21:51:01.000+0000") * 1000)),
@@ -227,7 +227,7 @@ def test_a_non_object_is_not_normalized(raw):
 def test_an_empty_object_gives_all_unknowns():
     assert fs.normalize({}) == {
         "_schema": None, "_updated_s": None, "app_version": None, "page": None, "running": None,
-        "paused_reason": None, "products": [], "products_total": 0, "alerts": []}
+        "paused_reason": None, "stop_pending": None, "products": [], "products_total": 0, "alerts": []}
 
 
 def test_unknown_keys_are_dropped():
@@ -239,12 +239,21 @@ def test_unknown_keys_are_dropped():
     assert "secret" not in blob and "token" not in blob and "who" not in blob and "extra" not in blob
 
 
+@pytest.mark.parametrize("raw, expected", [(True, True), (False, False), (None, None), ("true", None), (1, None)])
+def test_stop_pending_is_a_bool_or_null(raw, expected):
+    """闪购助手 0.10 起 /status 顶层的 stop_pending（有一个停止收下了、还没送到页面）：只收布尔，别的当 null；
+    旧版没有这个键也是 null。推给页面的状态里原样带着。"""
+    assert fs.normalize(dict(sample("idle"), stop_pending=raw))["stop_pending"] is expected
+    assert fs.normalize(sample("idle"))["stop_pending"] is None
+    assert track(fs.StatusTracker(), dict(sample("idle"), stop_pending=raw))["stop_pending"] is expected
+
+
 def test_wrong_types_become_none():
     raw = {"schema": "1", "app_version": 7, "updated_at": 5, "page": 3, "running": "true",
            "paused_reason": ["x"], "products": {"0": {}}, "alerts": "none"}
     out = fs.normalize(raw)
     assert out == {"_schema": "1", "_updated_s": None, "app_version": None, "page": None, "running": None,
-                   "paused_reason": None, "products": [], "products_total": 0, "alerts": []}
+                   "paused_reason": None, "stop_pending": None, "products": [], "products_total": 0, "alerts": []}
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -398,8 +407,8 @@ def test_empty_state_has_the_message_shape_and_no_data():
     for conn in ("checking", "unreachable", "bad_response"):
         state = fs.empty_state(conn)
         assert state == {"conn": conn, "why": None, "stale": False, "updated_ms": None, "app_version": None,
-                         "page": None, "running": None, "paused_reason": None, "products": [],
-                         "products_total": 0, "alerts": [], "stuck_count": 0, "control": None,
+                         "page": None, "running": None, "paused_reason": None, "stop_pending": None,
+                         "products": [], "products_total": 0, "alerts": [], "stuck_count": 0, "control": None,
                          "attention": ["bad_response"] if conn == "bad_response" else []}
     assert fs.empty_state("checking") is not fs.empty_state("checking")
     # why 只在 bad_response 时下发（页面按它挑一句话）
@@ -429,7 +438,7 @@ def track(tracker, raw, mono=1000.0, fresh=True):
 def test_the_published_state_has_exactly_the_message_keys():
     state = track(fs.StatusTracker(), sample("running"))
     assert set(state) == {"conn", "why", "stale", "updated_ms", "app_version", "page", "running", "paused_reason",
-                          "products", "products_total", "alerts", "attention", "stuck_count", "control"}
+                          "stop_pending", "products", "products_total", "alerts", "attention", "stuck_count", "control"}
     assert set(state["products"][0]) == {"id", "title", "state", "round", "ends_ms", "next_ms", "stock_left",
                                          "stock_total", "renewals", "enabled", "checked", "position", "skip", "stuck"}
     assert state["conn"] == "ok" and state["why"] is None and state["stale"] is False and state["updated_ms"] is None

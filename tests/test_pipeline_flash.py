@@ -37,8 +37,8 @@ START_WALL = datetime(2026, 10, 27, 21, 36, 8, tzinfo=timezone.utc).timestamp()
 
 @pytest.fixture(autouse=True)
 def start_gate_open(monkeypatch):
-    """开始、继续藏在发布闸后面（flash_sale.START_ENABLED，出厂关着，直播助手平台轮廓 §9.2 第 8 条）。这个文件里别的用例
-    测的是闸打开以后开始、继续怎么走，所以显式打开；闸关着的样子在 test_the_start_gate_* 那几条里显式关上
+    """开始、继续在发布闸后面（flash_sale.START_ENABLED，0.20.0 起出厂开着，直播助手平台轮廓 §9.2 第 8 条）。这个文件里别的用例
+    测的是闸打开以后开始、继续怎么走，照旧显式打开，不靠出厂的值；闸关着的样子在 test_the_start_gate_* 那几条里显式关上
     （CLAUDE.md 第九条：测闸某一边的语义要显式 monkeypatch 它）。"""
     monkeypatch.setattr(fs, "START_ENABLED", True)
 
@@ -963,9 +963,9 @@ def test_a_pipeline_built_in_tests_points_at_no_real_port_and_no_real_token(tmp_
     assert why == "missing" and token is None
 
 
-def test_the_start_gate_ships_closed():
-    """开始、继续等第 3 步（动作记录、指令来源）都合进来再打开：出厂关着。开闸的那个 PR 改这一条。"""
-    assert SHIPPED_START_GATE is False
+def test_the_start_gate_ships_open():
+    """0.20.0 起出厂开着（2026-11-09 第 1 步）。要回退成只有停止，改 START_ENABLED 的那个 PR 改这一条。"""
+    assert SHIPPED_START_GATE is True
 
 
 @pytest.mark.parametrize("action", ["start", "resume"])
@@ -1767,6 +1767,42 @@ def test_once_the_status_shows_the_command_took_effect_the_wait_ends(action, bef
     assert p._flash_ctl is None and p.server.config["flash_sale"]["control"] is None
     assert results(p) == [dict(ACCEPTED, action=action)]          # 生效了不另发结果：状态自己会变
     assert out_lines(capsys)[-1] == "[信息] 闪购助手：中控请求{} → 已生效".format(NAMES[action])
+
+
+def test_stop_keeps_waiting_while_the_helper_still_has_it_queued(tmp_path, capsys):
+    """闪购助手 0.10 起：停止收下了、还没送到页面时 /status 的 stop_pending 是 true，running 可能已经报 false。
+    这时不算停成，control 照旧是 waiting；stop_pending 变成 false 的那一跳才收、才打「已生效」。"""
+    p, clock = control_pipeline(tmp_path)
+    poll(p, clock, sample("running"))
+    press(p, clock, "stop")
+    clock["mono"] += 3
+    poll(p, clock, dict(sample("idle"), stop_pending=True))
+    assert p._flash_ctl["phase"] == "waiting"
+    assert p.server.config["flash_sale"]["control"] == {"action": "stop", "phase": "waiting"}
+    assert p.server.config["flash_sale"]["stop_pending"] is True
+    clock["mono"] += 3
+    poll(p, clock, dict(sample("idle"), stop_pending=False))
+    assert p._flash_ctl is None and p.server.config["flash_sale"]["control"] is None
+    assert results(p) == [dict(ACCEPTED, action="stop")]
+    assert out_lines(capsys)[-1] == "[信息] 闪购助手：中控请求停止 → 已生效"
+
+
+def test_a_stop_that_stays_queued_for_thirty_seconds_is_reported_as_not_seen(tmp_path, capsys):
+    """停止一直排着（比如页面没打开）：等满 30 秒照旧收掉、发一条 not_seen，只写看到的。"""
+    p, clock = control_pipeline(tmp_path)
+    poll(p, clock, sample("running"))
+    press(p, clock, "stop")
+    accepted_at = clock["mono"]
+    queued = dict(sample("idle"), stop_pending=True)
+    for t in range(3, fs.CONTROL_WAIT_SEC, 3):
+        clock["mono"] = accepted_at + t
+        poll(p, clock, queued)
+        assert p._flash_ctl["phase"] == "waiting"
+    clock["mono"] = accepted_at + fs.CONTROL_WAIT_SEC
+    poll(p, clock, queued)
+    assert p._flash_ctl is None and p.server.config["flash_sale"]["control"] is None
+    assert results(p) == [dict(ACCEPTED, action="stop"), {"action": "stop", "ok": False, "error": "not_seen"}]
+    assert out_lines(capsys)[-1] == "[警告] 闪购助手：中控请求停止 → 30 秒内没看到生效"
 
 
 def test_resume_waits_until_the_user_interaction_pause_is_gone(tmp_path):

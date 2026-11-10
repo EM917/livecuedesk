@@ -75,10 +75,12 @@ APP_PATH_MAX = 4096      # 比这还长的不是手写的路径
 # 控制（契约「控制(0.8.0 起)」）。地址写死；tests/conftest.py 把它换成没人听的端口，测试绝不碰真的 9334
 CONTROL_BASE = "http://127.0.0.1:9334"
 CONTROL_ACTIONS = ("start", "stop", "resume")
-# 发布闸（先例 i18n.I18N_ENABLED）：开始、继续会让闪购助手对观众做事，等动作记录、指令来源这些（直播助手平台轮廓
-# 第 3 步）都合进来再打开（§9.2 第 8 条，用户 10-29 同意）。关着时页面不画「开始」「继续」，后端也不发；停止不受它管
-# （停是安全的方向）。改成 True 就是开闸；回退就是改回 False。测闸某一边的语义要显式 monkeypatch 它
-START_ENABLED = False
+# 发布闸（先例 i18n.I18N_ENABLED）：开始、继续会让闪购助手对观众做事。0.20.0 起出厂打开（2026-11-09，第 1 步）。
+# 原先定的是等动作记录（直播助手平台轮廓第 3 步）合进来再开（§9.2 第 8 条）；指令来源、开始点两下、停止再试已经在，
+# 动作记录还没做：现在每个指令留下的只有终端一行（双击 .app 启动时进运行日志）和闪购助手自己记的那一条。
+# 关着时页面不画「开始」「继续」，后端也不发；停止不受它管（停是安全的方向）。回退就是改回 False。
+# 测闸某一边的语义要显式 monkeypatch 它
+START_ENABLED = True
 # 「开始」点两下，两下都要到后端（直播助手平台轮廓 §4.4、§5.6，§9.2 第 6 条，用户 10-29 同意）：页面第一下发
 # {"step": "arm", "id": 编号}，第二下发 {"step": "fire", "id": 同一个编号}；后端记下 arm 到的时刻（单调时钟），fire 离它
 # START_GUARD_SEC 秒以内（双击一次）或 START_CONFIRM_SEC 秒以上的、编号对不上的、前面没有 arm 的，一律不转发
@@ -515,14 +517,15 @@ def control_done(action, state):
     """推给页面的这份状态说明这个动作已经生效了吗（等生效的那 30 秒里每一跳查一次，生效了就收掉）：
     - start、resume：running 是 true，且 paused_reason 不是 user_interaction（继续要的就是从这种暂停里出来；
       开始的时候本来不会是它：暂停着点开始，闪购助手回 409 paused）；
-    - stop：running 是 false。
+    - stop：running 是 false，而且没有收下了还没送到页面的停止（stop_pending 不是 true；闪购助手 0.10 起才有这个键，
+      旧版没有、当 null，照旧只看 running）。停止排着队时 running 可能已经报 false，这时不算停成。
     只认 conn=ok 的状态：连不上、读不出时看不到，不算生效。前端 flash.js flashControlDone 一字不差，
     tests/fixtures/flash_sale/shared-rules.json 的 control_done 两边各测一遍。"""
     if not isinstance(state, dict) or state.get("conn") != "ok":
         return False
     running = state.get("running")
     if action == "stop":
-        return running is False
+        return running is False and state.get("stop_pending") is not True
     if action in ("start", "resume"):
         return running is True and state.get("paused_reason") != "user_interaction"
     return False
@@ -683,6 +686,9 @@ def normalize(raw):
         "page": _code(raw.get("page")),
         "running": _bool(raw.get("running")),
         "paused_reason": _code(raw.get("paused_reason")),
+        # 闪购助手 0.10 起才有：有一个停止已经收下、还没送到页面（这时 running 可能已经报 false）。旧版没有这个键，
+        # 不是布尔的也一样：当 null（契约：当作 false）。control_done 的 stop 看它
+        "stop_pending": _bool(raw.get("stop_pending")),
         "products": [_product(p) for p in items[:MAX_PRODUCTS]],
         "products_total": len(items),
         "alerts": [_alert(a) for a in alerts[-MAX_ALERTS:]],
@@ -758,7 +764,7 @@ def empty_state(conn, why=None):
     （{"action", "phase"}，见那里的 _flash_compose）。"""
     state = {
         "conn": conn, "why": why if conn == "bad_response" else None, "stale": False, "updated_ms": None,
-        "app_version": None, "page": None, "running": None, "paused_reason": None, "products": [],
+        "app_version": None, "page": None, "running": None, "paused_reason": None, "stop_pending": None, "products": [],
         "products_total": 0, "alerts": [], "stuck_count": 0, "control": None,
     }
     state["attention"] = attention(state)

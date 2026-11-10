@@ -982,13 +982,16 @@ FLASH_CTL_EXPECT = {
     "skip": (("stop", "open"), ("stop", "open")),
     "rejected": (("start", "open"), ("start", "open")),
     "gated": (("stop", "open"), ("stop", "open")),
+    "queued": (("start", "open"), ("open",)),
 }
 # 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。flash.js 的文案，docs/i18n-style.md §3 K
 FLASH_CTL_TEXT = {
     "idle": {"flash-start": ("开始", "Start"), "flash-ctl-note": None,
              "flash-desc": ("这里只能开始、停止和继续，其他操作请到闪购助手里。",
                             "Only Start, Stop and Resume work here. Do everything else in Flash Sale Helper.")},
-    "armed": {"flash-start": ("再点一次开始", "Click Again to Start")},
+    "armed": {"flash-start": ("再点一次开始", "Click Again to Start"),
+              "flash-ctl-note": ("闪购助手里开着自动发 Giveaway 的话，会一起开始发。",
+                                 "If Auto-publish giveaways is on in Flash Sale Helper, giveaways start too.")},
     "running": {"flash-stop": ("停止", "Stop")},
     # 顶部有「继续」：主句不再叫人去闪购助手的面板上点
     "paused": {"flash-resume": ("继续", "Resume"),
@@ -1001,9 +1004,14 @@ FLASH_CTL_TEXT = {
                  "flash-headline": ("正在开始…（闪购助手在刷新页面）", "Starting… (Flash Sale Helper is reloading the page)")},
     "skip": {"flash-headline": None},
     "rejected": {"flash-note": ("闪购助手没有接受：正忙，稍等再试。", "Flash Sale Helper declined: It’s busy. Try again in a moment.")},
-    # 发布闸关着（出厂的样子）：只有停止，最底下那句只说停止
+    # 发布闸关着（把闸改回去时的样子；0.20.0 起出厂开着）：只有停止，最底下那句只说停止
     "gated": {"flash-stop": ("停止", "Stop"), "flash-ctl-note": None,
               "flash-desc": ("这里只能停止，其他操作请到闪购助手里。", "Only Stop works here. Do everything else in Flash Sale Helper.")},
+    # 停止收下了还在排队（stop_pending）：开始露着但不能点，胶囊不写「未开始」，主句不写「还没开始运行」
+    "queued": {"flash-start": ("开始", "Start"), "flash-state": ("正在停止…", "Stopping…"),
+               "flash-ctl-note": ("有一个停止还在排队，等它送到页面再开始。",
+                                  "A Stop is still queued. Start again once it reaches the page."),
+               "flash-headline": None},
 }
 FLASH_SKIP_TEXT = (("1 号位，不续开", "Slot 1, not renewed"), ("下一个要置顶，不续开", "Next to pin, not renewed"),
                    ("没有库存，不续开", "Out of stock, not renewed"),
@@ -1031,7 +1039,8 @@ def _flash_ctl_name(kind, lang):
 @pytest.mark.parametrize("kind", S.FLASH_CTL_KINDS)
 def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
     """闪购浮层顶部那一排在真浏览器里：浮层打开了（场景点了 #flash-btn），露出来、能点的按钮照 flash.js flashControlView 的规则，
-    文案对（武装态「再点一次开始」、过渡「正在开始…」、版本门槛、确认框、409 那一句、最底下那句），开始后的过渡里顶栏按钮
+    文案对（武装态「再点一次开始」和旁边 Giveaway 那句、过渡「正在开始…」、版本门槛、确认框、409 那一句、停止排队那句、
+    最底下那句），开始后的过渡里顶栏按钮
     不变色，skip 的不续开原因和卡片序号画出来了、认不出的原因代码在 translate="no" 里、同一档按序号排。"""
     html = dom.scan(_flash_ctl_name(kind, lang))["dom"]
     problems = []
@@ -1057,6 +1066,8 @@ def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
         want = texts[0] if lang == "zh" else texts[1]
         need(not _hidden(html, element_id), "#{} 没露出".format(element_id))
         need(_inner(html, element_id) == want, "#{} 的字不对：{!r}，应为 {!r}".format(element_id, _inner(html, element_id), want))
+    if kind == "queued":
+        need("attn" not in _classes(_tag(html, "flash-btn")), "停止在排队时顶栏按钮不该变色")
     if kind == "starting":
         need("attn" not in _classes(_tag(html, "flash-btn")), "开始后的过渡里顶栏按钮不该变色")
         need("attn" not in _classes(_tag(html, "flash-headline")), "开始后的过渡里主句不该是红字")
@@ -1431,8 +1442,9 @@ def test_the_flash_control_scenarios_differ_from_live_float_only_where_they_say(
     """不开 Chrome：flash-ctl-* 和它的底本（英文 live-float、中文满编 live-float-zh）只差 hello 里的 config.flash_sale、
     点击（只点开闪购浮层，armed 再点一下「开始」）、窗口（默认 1000px）、要量的元素，rejected 另在最后多一条
     flash_control_result。config.flash_sale 是 StatusTracker 规整的、attention 是 flash_sale.attention 算的；各种类的
-    状态确实是它说的样子；每个种类在 FLASH_CTL_EXPECT / FLASH_CTL_TEXT 里都有预期；英文的几份都进了 G10 的扫描。
-    gated 以外 hello 里都带开闸的 flash_start_enabled: true，gated 没有（出厂的样子）。"""
+    状态确实是它说的样子（queued 和 idle 只差 stop_pending）；每个种类在 FLASH_CTL_EXPECT / FLASH_CTL_TEXT 里都有预期；
+    英文的几份都进了 G10 的扫描。
+    gated 以外 hello 里都带开闸的 flash_start_enabled: true，gated 没有（闸关着的样子）。"""
     from app import flash_sale
 
     built = S.build(tmp_path)
@@ -1463,8 +1475,13 @@ def test_the_flash_control_scenarios_differ_from_live_float_only_where_they_say(
             assert stripped == built[base], kind
     versions = {kind: states[kind]["app_version"] for kind in S.FLASH_CTL_KINDS}
     assert versions.pop("old") == S.FLASH_CTL_OLD_VERSION and set(versions.values()) == {S.FLASH_CTL_VERSION}
-    for kind in ("idle", "armed", "rejected", "old"):
+    for kind in ("idle", "armed", "rejected", "old", "queued"):
         assert (states[kind]["running"], states[kind]["paused_reason"]) == (False, "not_started"), kind
+    # queued 和 idle 只差 stop_pending（闪购助手 0.10 起的键；样例里没有它，规整后是 None）
+    assert states["queued"]["stop_pending"] is True and states["queued"]["attention"] == []
+    assert {kind for kind in S.FLASH_CTL_KINDS if states[kind]["stop_pending"] is not None} == {"queued"}
+    for key in ("running", "paused_reason", "page", "control", "attention", "app_version", "stale"):
+        assert states["queued"][key] == states["idle"][key], "queued 和 idle 只差 stop_pending：" + key
     assert states["running"]["running"] is True and states["running"]["paused_reason"] is None
     for key in ("running", "paused_reason", "page", "control", "attention", "app_version", "stale"):
         assert states["gated"][key] == states["running"][key], "gated 和 running 只差发布闸：" + key

@@ -4250,6 +4250,19 @@
   // #flash-note 里那句是哪个动作的结果（start / stop / resume）。之后某一份状态显示它已经生效（flashControlDone），
   // 那句就过时了，收掉——浮层开着、关着都一样。断线、open 没打开那几句不跟着状态收：这里是 null
   var flashNoteAction = null;
+  // 浮层关着时到了一条没接受、没发出、30 秒没看到生效的指令结果，还没打开看过：顶栏按钮照「要处理」变色（flash.js
+  // flashButtonState），不然点完开始、停止就关上浮层去看字幕的人，在顶栏上看不出这一下没成。打开浮层就收掉，那句话还在
+  // #flash-note 里。那句话被收掉时（之后的状态显示生效了、又来了一条接受了的结果、hello 里没有闪购这个键）跟着收掉
+  // （clearFlashNote）；重连的 hello 带着状态时不收：没看过的还是没看过，按钮露着就一定点得开、收得掉
+  var flashResultUnseen = false;
+  // 开始、停止换键防连点（flash.js flashStopTooSoon）。这两颗在同一个位置上，一颗藏起来、另一颗顶上来。
+  // flashCtlShown：上一次画的时候那个位置上露着哪一颗（"start" / "stop"，都没露是 ""；null = 还没有状态）；
+  // flashStopShownAt / flashStartShownAt：「开始」换成「停止」、「停止」换成「开始」的时刻（null = 没换过）。
+  // 只有真的换键才记：页面拿到第一份状态时就露着的、连不上（读不出、正在查看）以后又连上的、发布闸关着时的「停止」
+  // （那个位置上从来没有「开始」），原来那里都没有另一颗，不挡
+  var flashCtlShown = null;
+  var flashStopShownAt = null;
+  var flashStartShownAt = null;
   var flashEls = {
     state: document.getElementById("flash-state"),
     headline: document.getElementById("flash-headline"),
@@ -4275,7 +4288,7 @@
   function paintFlash() {
     if (!flashBtn) return;
     var unread = flashState ? flashUnread(flashState.alerts, flashSeen) : [];
-    var b = flashButtonState(flashState, unread.length);
+    var b = flashButtonState(flashState, unread.length, flashResultUnseen);
     flashBtn.classList.toggle("hidden", b.hidden);
     flashBtn.classList.toggle("attn", b.attn);
     flashBtn.title = b.title;
@@ -4310,6 +4323,16 @@
       ui.armed = false;
       view = flashControlView(flashState, ui);
     }
+    // 真的换键才记时刻：上一次画的时候「开始」露着、这一次露着的是「停止」（开始生效了），之后 FLASH_STOP_FRESH_MS 里不收
+    // 「停止」的点击；反过来上一次「停止」露着、这一次是「开始」（停止生效了），同样久不收「开始」的点击（见下面两颗的 click）。
+    // 一直露着的不重记；上一次一颗都没露（连不上、读不出、正在查看、版本太旧、发布闸关着又没在运行）不算换键：急着停的那一下
+    // 不能被吞掉。还没有状态时（setStatus 在第一条 hello 之前也会调到这里）不记
+    if (flashState) {
+      var showing = view.start.shown ? "start" : view.stop.shown ? "stop" : "";
+      if (flashCtlShown === "start" && showing === "stop") flashStopShownAt = Date.now();
+      if (flashCtlShown === "stop" && showing === "start") flashStartShownAt = Date.now();
+      flashCtlShown = showing;
+    }
     renderFlashControls(document, flashCtlEls, view);
     // 按下的那颗变成不能点（正在发送…）或藏起来（开始运行了，换成停止）时，焦点挪到这一排本身（#flash-ctl 带
     // tabindex="-1"），不滚动：键盘和读屏的人不会掉出浮层、掉回页面开头（同「还有 N 个」挪到商品列表的做法）。
@@ -4337,17 +4360,28 @@
     if (fromHello) flashDisarm();
     // 浮层里那句控制结果说的事已经生效了（例如 30 秒后才来的 not_seen，之后开始运行了）：收掉，开着关着都一样
     if (flashNoteAction && flashControlDone(flashNoteAction, flashState)) clearFlashNote();
+    // hello 里没有闪购这个键（按钮藏起来、浮层关掉）：那句话和「没看过」的记号一起作废，按钮再出现时不带着上一回的橙色；
+    // 换键防连点也从头记：按钮再出现时不管露着哪一颗，都不算刚换的键
+    if (!flashState) {
+      clearFlashNote();
+      flashCtlShown = null;
+      flashStopShownAt = null;
+      flashStartShownAt = null;
+    }
     paintFlash();
   }
 
   // flash_control_result：{action, ok, error}，广播给所有控制页（不只是点的那一页）。接受了不写（状态自己会说，
-  // 「正在开始…」那些字在按钮上），把上一句收掉；没接受、没发出、30 秒没看到生效，写一句（flash.js flashResultLine）
+  // 「正在开始…」那些字在按钮上），把上一句收掉；没接受、没发出、30 秒没看到生效，写一句（flash.js flashResultLine）。
+  // 写那一句时浮层关着：记成没看过，顶栏按钮变色（flashResultUnseen），那句话留到打开时看
   function applyFlashResult(msg) {
     if (!msg || typeof msg !== "object") return;
     flashPending = null;
     var line = flashResultLine(msg);
-    if (line) showFlashNote(line, FLASH_ACTIONS.indexOf(msg.action) >= 0 ? msg.action : null);
-    else if (msg.ok === true) clearFlashNote();
+    if (line) {
+      showFlashNote(line, FLASH_ACTIONS.indexOf(msg.action) >= 0 ? msg.action : null);
+      if (flashPanel && !isPopoverOpen(flashPanel)) flashResultUnseen = true;
+    } else if (msg.ok === true) clearFlashNote();
     paintFlash();
   }
 
@@ -4367,6 +4401,7 @@
   }
   function clearFlashNote() {
     flashNoteAction = null;
+    flashResultUnseen = false;    // 那句话没了，也就没有「没看过的结果」了
     if (!flashNote) return;
     flashNote.textContent = "";
     flashNote.classList.add("hidden");
@@ -4402,11 +4437,13 @@
   // 打开即算看过了眼下的问题记录（用户 10-27 定）：按钮恢复原色，浮层里那几条照样加粗列着，直到关上；
   // 开着时新来的照样算没看过（按钮再变色），下次打开才记。
   // 打开时发 flash_find：后端再找一次闪购助手装在哪（只看本机文件系统），装完、挪完不用重启；找到的变了才推新状态
-  // （app_found）。断线发不出去就算了：浮层照常打开，不写断线那句（打开浮层不是要它做什么）
+  // （app_found）。断线发不出去就算了：浮层照常打开，不写断线那句（打开浮层不是要它做什么）。
+  // 浮层关着时到的那条指令结果也是打开即算看过：按钮恢复原色，那句话照样在 #flash-note 里，关上浮层时才收
   function openFlashPanel() {
     if (!flashPanel || !flashState) return;
     flashSeenAtOpen = flashSeen;
     markFlashSeen();
+    flashResultUnseen = false;
     paintFlash();
     showPopover(flashPanel, flashBtn);
     send({ type: "flash_find" });
@@ -4455,10 +4492,13 @@
   // 清空字幕那套（confirmTwice）不动。
   // 两下都发给后端（直播助手平台轮廓 §4.4，用户 10-29 同意）：第一下发 {step: "arm", id: 新编号}，第二下发
   // {step: "fire", id: 同一个编号}，后端照同样的 400 毫秒、6 秒再判一次，对不上就不转发（回 not_confirmed）。
-  // 第一下没发出去（断线）：不武装，写断线那一句——不然第二下发出去的 fire 后端没见过 arm，只会回 not_confirmed
+  // 第一下没发出去（断线）：不武装，写断线那一句——不然第二下发出去的 fire 后端没见过 arm，只会回 not_confirmed。
+  // 「停止」刚换成「开始」不到 1.5 秒的点击不算（flash.js flashStopTooSoon，同下面「停止」的那一条）：停止生效以后「开始」顶到
+  // 「停止」原来的位置，连点停止的人接下来两下会先武装、再发出开始，刚停就开。不武装、不发 arm，按钮照旧写「开始」
   if (flashCtlEls.start) {
     flashCtlEls.start.addEventListener("click", function () {
       var now = Date.now();
+      if (flashStopTooSoon(flashStartShownAt, now)) return;
       var step = flashStartClick(flashArmedAt, now);
       if (step === "ignore") return;
       var armId = flashArmId;
@@ -4485,8 +4525,17 @@
       paintFlashControls();
     });
   }
-  // 停止、继续点一下就发（停是安全的方向；继续是确认框里点了取消以后接着跑）
-  if (flashCtlEls.stop) flashCtlEls.stop.addEventListener("click", function () { sendFlashControl("stop"); paintFlashControls(); });
+  // 停止、继续点一下就发（停是安全的方向；继续是确认框里点了取消以后接着跑）。
+  // 只有一种不算：「开始」刚换成「停止」不到 1.5 秒（flash.js flashStopTooSoon）。开始生效以后它顶到「开始」原来的位置，
+  // 等得着急再点的那一下会落在它身上，刚开就停。只看真的换键（paintFlashControls 里记的时刻）：一直露着的、页面拿到第一份
+  // 状态时就露着的、连不上以后又连上的、发布闸关着时的（那个位置上原来没有「开始」）照旧点一下就发
+  if (flashCtlEls.stop) {
+    flashCtlEls.stop.addEventListener("click", function () {
+      if (flashStopTooSoon(flashStopShownAt, Date.now())) return;
+      sendFlashControl("stop");
+      paintFlashControls();
+    });
+  }
   if (flashCtlEls.resume) flashCtlEls.resume.addEventListener("click", function () { sendFlashControl("resume"); paintFlashControls(); });
   registerPopover(flashPanel, flashBtn, closeFlashPanel);
 

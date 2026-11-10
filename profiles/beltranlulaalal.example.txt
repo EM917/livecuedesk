@@ -14,12 +14,12 @@
 # 送翻译前被摘掉，根治「爱邮递员」一类的错译。**默认关**：这个行为要先用
 # tools/onboard_streamer.py 对该主播的语料验证过再开——同一份名单在不同
 # 主播身上触发率差 60 倍，没验证过就打开等于拿新主播赌旧结论。
-# Allura 的触发率实测只有 0.6%，开不开几乎无差别，保持默认关。
+# 示例主播的称呼触发率很低，开不开几乎无差别，保持默认关。
 # 把这里的品名写进全局表的代价是实测过的：别的主播说 "esta limonada"，
 # 字幕里凭空冒出「瘦身柠檬水」，盲评把它判成了捏造。
 
 # ==================== 品牌（必须最前）====================
-Allura Belt Nalla | Allura | Allura Nalla | Allura al Nalla => Allura Belt Nalla  # 品牌名保留原文，不要意译成中文
+MarcaDemo | Marca Demo | MarcaDemo Uno | Marca Demo Uno => MarcaDemo  # 品牌名保留原文，不要意译成中文
 
 # ==================== 招牌产品（主播高频口语）====================
 el detox | extreme detox | el deto | detox de mango | detox de papaya | la limpieza | la limpiecita => 排毒粉  # Extreme Detox Powder，冲剂

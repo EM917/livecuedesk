@@ -512,7 +512,7 @@ class DeepLTranslator(BaseTranslator):
 
         # 词表拿**当前会话生效的**那份（全局 + 主播 profile 合并后）。缓存
         # 必须按内容指纹命中，不能只按语言对：引擎实例跨场次复用，换主播后
-        # 只看 (source, target) 会永远命中旧表——Noelia 的直播拿着 Allura 的
+        # 只看 (source, target) 会永远命中旧表——Elena 的直播拿着 MarcaDemo 的
         # 术语表翻，恰恰是 profile 系统要杜绝的事在 DeepL 这里悄悄复现。
         tsv = self.glossary_tsv(active().entries)
         if not tsv:
@@ -776,7 +776,7 @@ class ClaudeTranslator(BaseTranslator):
     # 在后面接词表，见 SYSTEM_GLOSSARY）。报警上下文翻译用的也是这两个实例，所以也带这一段。弹幕的两个
     # 提示词、用 CLAUDE_TRANSLATE_MODEL 换了模型的字幕都照旧。
     # 2026-10-17 两轮离线对比，生产的模型和参数，一句一请求，新旧同一轮配对、请求顺序打乱：
-    #   * 第一轮（样本内：例词是看了这批字幕才写的）：10-14 两场 beltranlulaalal、10-16 一场 ofertasdemo_；
+    #   * 第一轮（样本内：例词是看了这批字幕才写的）：10-14 两场 beltranlulaalal、10-16 一场 demo_anfitriona；
     #     只有字幕 Haiku；一位评委 Opus 5.5，A/B 对调各评一遍、两遍同向才算胜。俚语 211 句 新:旧 108:17，
     #     普通 200 句 61:19。含 llanta / lonja 的 43 句，旧版 23 句译成轮胎、市场一类，新版 0 句。
     #   * 第二轮（留出集，提示词和挑句规则冻结后才抽）：10-16 另两场 beltranlulaalal，去掉和第一轮重复的句子，

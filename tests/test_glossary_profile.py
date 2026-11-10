@@ -185,8 +185,8 @@ def test_brand_none_or_empty_leaves_entries_fingerprint_and_asr_prompt_unchanged
 
 def test_brand_path_rejects_bad_ids_without_creating_anything(monkeypatch, tmp_path):
     _files(monkeypatch, tmp_path, "x => y\n")
-    for bad in ("../x", "Allura", "", None, "allura_belt_nalla", "a" * 41,
-                "-allura", "allura-"):
+    for bad in ("../x", "MarcaDemo", "", None, "marcademo_uno_dos", "a" * 41,
+                "-marcademo", "marcademo-"):
         assert G.brand_path(bad) is None
     assert list((tmp_path / "brands").iterdir()) == []   # 没建出任何文件
 

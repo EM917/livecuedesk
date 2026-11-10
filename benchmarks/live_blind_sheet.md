@@ -1,9 +1,9 @@
 ### 1
-**ES** Y Miriam Galán, ¿cómo estás? ¿Conoce nuestros productos, Miriam?
+**ES** Y demo_usuario_01, ¿cómo estás? ¿Conoce nuestros productos, demo_usuario_01?
 
-- **A** Y Miriam Galán，你好吗？Miriam，你了解我们的产品吗？
-- **B** 米里亚姆·加兰，你好吗？米里亚姆，你知道我们的产品吗？
-- **C** 米里亚姆·加兰，你最近好吗？米里亚姆，你了解我们的产品吗？
+- **A** Y demo_usuario_01，你好吗？demo_usuario_01，你了解我们的产品吗？
+- **B** demo_usuario_01，你好吗？demo_usuario_01，你知道我们的产品吗？
+- **C** demo_usuario_01，你最近好吗？demo_usuario_01，你了解我们的产品吗？
 
 ### 2
 **ES** Are you able to do like the customized giveaway?
@@ -76,11 +76,11 @@
 - **C** 不是说你要把它们都带走，你可以以优惠价购买，或者把三个都带走，之后再送给别人一个。
 
 ### 12
-**ES** Oh, cariño. Dina. Dina, Dina, Dina, Dina, Dina.
+**ES** Oh, cariño. Rosa. Rosa, Rosa, Rosa, Rosa, Rosa.
 
-- **A** 哦，亲爱的。迪娜。迪娜，迪娜，迪娜，迪娜，迪娜。
-- **B** 哦，亲爱的。迪娜。迪娜、迪娜、迪娜、迪娜、迪娜。
-- **C** 哦，亲爱的。迪娜。迪娜，迪娜，迪娜，迪娜，迪娜。
+- **A** 哦，亲爱的。罗莎。罗莎，罗莎，罗莎，罗莎，罗莎。
+- **B** 哦，亲爱的。罗莎。罗莎、罗莎、罗莎、罗莎、罗莎。
+- **C** 哦，亲爱的。罗莎。罗莎，罗莎，罗莎，罗莎，罗莎。
 
 ### 13
 **ES** Así que chequealo porque es como que te está dando plata gratis, no duermas en los cupones. También tenemos un giveaway que te puedes ganar.
@@ -237,11 +237,11 @@
 - **C** 就是这样，稍微把这件事放在优先位置，但这并不意味着要停止做其他事情，显然其他事情也要继续做。
 
 ### 35
-**ES** Esto te lo estás llevando por 55 dólares o menos. Sí, gracias, Lala, soy yo. Gracias por estar acá.
+**ES** Esto te lo estás llevando por 55 dólares o menos. Sí, gracias, Nora, soy yo. Gracias por estar acá.
 
-- **A** 你可以以55美元或更低的价格买到它。是的，谢谢，拉拉，是我。感谢你在这里。
-- **B** 这件商品你只需花55美元或更少就能买到。是的，谢谢，Lala，是我。谢谢你来这里。
-- **C** 你用 55 美元或更少就得到了它。是的，谢谢，Lala，就是我。谢谢你的陪伴。
+- **A** 你可以以55美元或更低的价格买到它。是的，谢谢，诺拉，是我。感谢你在这里。
+- **B** 这件商品你只需花55美元或更少就能买到。是的，谢谢，Nora，是我。谢谢你来这里。
+- **C** 你用 55 美元或更少就得到了它。是的，谢谢，Nora，就是我。谢谢你的陪伴。
 
 ### 36
 **ES** Por cada 30 dólares te regalan las gotas, entonces si te darían dos gratis, te puedes llevar unas de día y unas de noche.
@@ -272,18 +272,18 @@
 - **C** 为什么我看不到我的直播？明明就在那儿啊。
 
 ### 40
-**ES** Están todos arriba. Este es el cafecito que usted quiere. Déjeme saber, Laura.
+**ES** Están todos arriba. Este es el cafecito que usted quiere. Déjeme saber, Pilar.
 
-- **A** 都在楼上了。这就是您想要的那杯瘦身冰咖啡。劳拉，请告诉我。
-- **B** 他们都在上面。这就是您想要的瘦身冰咖啡。请告诉我，劳拉。
-- **C** 他们都在楼上。这是您要的瘦身冰咖啡。劳拉，有需要请告诉我。
+- **A** 都在楼上了。这就是您想要的那杯瘦身冰咖啡。皮拉尔，请告诉我。
+- **B** 他们都在上面。这就是您想要的瘦身冰咖啡。请告诉我，皮拉尔。
+- **C** 他们都在楼上。这是您要的瘦身冰咖啡。皮拉尔，有需要请告诉我。
 
 ### 41
-**ES** Hace algo amiga, amigo, como te digo, probá los cafés de Allura Belt Nalla, no te vas a arrepentir, te los puedes estar llevando hoy los 3 por...
+**ES** Hace algo amiga, amigo, como te digo, probá los cafés de Estrella Mar Sur, no te vas a arrepentir, te los puedes estar llevando hoy los 3 por...
 
-- **A** 朋友，试试吧，就像我说的，试试 Allura Belt Nalla 的咖啡，你不会后悔的，今天你可以带三杯回去……
-- **B** 朋友们，正如我之前说的，快试试Allura Belt Nalla的咖啡吧，你绝对不会后悔的，今天只需……就能把这3杯带回家……
-- **C** 做点什么吧，朋友。就像我说的，试试 Allura Belt Nalla 的咖啡，你一定不会后悔的。今天就可以把三款都买回去……
+- **A** 朋友，试试吧，就像我说的，试试 Estrella Mar Sur 的咖啡，你不会后悔的，今天你可以带三杯回去……
+- **B** 朋友们，正如我之前说的，快试试Estrella Mar Sur的咖啡吧，你绝对不会后悔的，今天只需……就能把这3杯带回家……
+- **C** 做点什么吧，朋友。就像我说的，试试 Estrella Mar Sur 的咖啡，你一定不会后悔的。今天就可以把三款都买回去……
 
 ### 42
 **ES** Yo a veces parezco loca, pero en vez estoy sentada un montón, entonces estoy acá, por ejemplo, les digo una cosa chiquita que hago, que no es tan chiquita.
@@ -398,11 +398,11 @@
 - **C** 你马上就要熄灭了。你马上就要熄灭了。家人们，我们又有排毒粉了，一样。
 
 ### 58
-**ES** La sencillez ante todos estos productos porque abrimos la tapita, va a venir con una cucharita que dice Allura Belt Nalla,
+**ES** La sencillez ante todos estos productos porque abrimos la tapita, va a venir con una cucharita que dice Estrella Mar Sur,
 
-- **A** 所有这些产品都非常简单易用——打开盖子后，里面会有一把标有“Allura Belt Nalla”字样的小勺子。
-- **B** 所有这些产品都以简约见长，因为打开一瓶盖后，里面会附带一把印有“Allura Belt Nalla”字样的勺子，
-- **C** 这些产品都非常简单，因为我们打开盖子后，就会用一把标签上写着“Allura Belt Nalla”的勺子来取用。
+- **A** 所有这些产品都非常简单易用——打开盖子后，里面会有一把标有“Estrella Mar Sur”字样的小勺子。
+- **B** 所有这些产品都以简约见长，因为打开一瓶盖后，里面会附带一把印有“Estrella Mar Sur”字样的勺子，
+- **C** 这些产品都非常简单，因为我们打开盖子后，就会用一把标签上写着“Estrella Mar Sur”的勺子来取用。
 
 ### 59
 **ES** Me puse moringa en mi cara. Que lo incorpores y que lo fijes ese hábito y que lo sigas haciendo.
@@ -433,11 +433,11 @@
 - **C** 如果你觉得难以开始的话。
 
 ### 63
-**ES** Oh, I do the phrase order and the follow. Sí, sí, pero también en the next one you can put a phrase so that people can share. Ok, empezó Iván with...
+**ES** Oh, I do the phrase order and the follow. Sí, sí, pero también en the next one you can put a phrase so that people can share. Ok, empezó Hugo with...
 
-- **A** 哦，我会调整短语的顺序和排列方式。是的，不过在下一个中也可以加入一个短语，让人们能够分享。好的，Iván开始说了……
-- **B** 哦，我负责短语的顺序和后续内容。是的，是的，但在下一个环节里，你也可以放一个短语，让大家分享。好的，伊万先开始说……
-- **C** 哦，我会处理短语的顺序以及后续内容。是的，不过在下一个部分里也可以加入一些短语，这样大家就可以分享起来了。好的，伊万开始说了……
+- **A** 哦，我会调整短语的顺序和排列方式。是的，不过在下一个中也可以加入一个短语，让人们能够分享。好的，Hugo开始说了……
+- **B** 哦，我负责短语的顺序和后续内容。是的，是的，但在下一个环节里，你也可以放一个短语，让大家分享。好的，雨果先开始说……
+- **C** 哦，我会处理短语的顺序以及后续内容。是的，不过在下一个部分里也可以加入一些短语，这样大家就可以分享起来了。好的，雨果开始说了……
 
 ### 64
 **ES** Coupons and discounts over the ones that we give you. Thank you for the information. I ordered the collagen. Love. Oh, that's my favorite.
@@ -559,11 +559,11 @@
 - **C** 一会儿我就放胶原蛋白了。来吧。
 
 ### 81
-**ES** Para manifestar también está bueno el handle. Gracias a I Love My Money por compartir. La limpieza, la verdad que es uno de los productos
+**ES** Para manifestar también está bueno el handle. Gracias a demo_usuario_02 por compartir. La limpieza, la verdad que es uno de los productos
 
-- **A** 使用handle也很有好处。感谢I Love My Money分享这个内容。其实，排毒粉确实是产品之一。
-- **B** 这个手柄用来展示也很不错。感谢“I Love My Money”的分享。排毒粉确实是这款产品的一大亮点
-- **C** 用来排毒也很不错。感谢 I Love My Money 的分享。说实话，这款排毒粉确实是不错的产品之一。
+- **A** 使用handle也很有好处。感谢demo_usuario_02分享这个内容。其实，排毒粉确实是产品之一。
+- **B** 这个手柄用来展示也很不错。感谢“demo_usuario_02”的分享。排毒粉确实是这款产品的一大亮点
+- **C** 用来排毒也很不错。感谢 demo_usuario_02 的分享。说实话，这款排毒粉确实是不错的产品之一。
 
 ### 82
 **ES** El de... el de... no pude cancelar. Ocupo ir a sus órdenes y cancelarlo y volver a intentar.
@@ -650,11 +650,11 @@
 - **C** 我另外加了两次菠萝清洁服务，这样总共就是40美元了。用优惠码后还为我减免了5美元。
 
 ### 94
-**ES** Para manifestar también está bueno el handle. Gracias a I Love My Money por compartir. La limpieza, la verdad que es uno de los productos
+**ES** Para manifestar también está bueno el handle. Gracias a demo_usuario_02 por compartir. La limpieza, la verdad que es uno de los productos
 
-- **A** 这个手柄用来展示也很不错。感谢“I Love My Money”的分享。排毒粉确实是这款产品的一大亮点
-- **B** 使用handle也很有好处。感谢I Love My Money分享这个内容。其实，排毒粉确实是产品之一。
-- **C** 用来排毒也很不错。感谢 I Love My Money 的分享。说实话，这款排毒粉确实是不错的产品之一。
+- **A** 这个手柄用来展示也很不错。感谢“demo_usuario_02”的分享。排毒粉确实是这款产品的一大亮点
+- **B** 使用handle也很有好处。感谢demo_usuario_02分享这个内容。其实，排毒粉确实是产品之一。
+- **C** 用来排毒也很不错。感谢 demo_usuario_02 的分享。说实话，这款排毒粉确实是不错的产品之一。
 
 ### 95
 **ES** No lo desaprovechen chicos, tenemos gotas gratis, pueden ser de día o de noche.
@@ -720,11 +720,11 @@
 - **C** 你可以向它们所有的人申请，当你去支付你想购买的东西时，就会给你相应的优惠券。例如，如果你购买……
 
 ### 104
-**ES** Papaya, me encanta. Le ayuda mucho a mi mami. ¡Ay, qué bueno! Qué bueno, qué bueno Miriamcita Allura. Me encanta.
+**ES** Papaya, me encanta. Le ayuda mucho a mi mami. ¡Ay, qué bueno! Qué bueno, qué bueno demo_usuario_01 Estrella. Me encanta.
 
-- **A** 木瓜，我超喜欢。对妈妈帮助很大。哎呀，太好了！太好了，Allura Belt Nalla。我超喜欢。
-- **B** 木瓜，我超喜欢！它对妈妈的帮助很大。哇，真是太好了！太好了，米里亚姆西塔·贝拉，我真的很喜欢。
-- **C** 木瓜，我非常喜欢它。它对我妈妈很有帮助。啊，太好了！太好了，Miriamcita Allura Belt Nalla。我太喜欢了。
+- **A** 木瓜，我超喜欢。对妈妈帮助很大。哎呀，太好了！太好了，Estrella Mar Sur。我超喜欢。
+- **B** 木瓜，我超喜欢！它对妈妈的帮助很大。哇，真是太好了！太好了，demo_usuario_01·埃斯特雷拉，我真的很喜欢。
+- **C** 木瓜，我非常喜欢它。它对我妈妈很有帮助。啊，太好了！太好了，demo_usuario_01 Estrella Mar Sur。我太喜欢了。
 
 ### 105
 **ES** No sé, ¿es así? ¿Puedo...?
@@ -741,18 +741,18 @@
 - **C** 三件55，用上那张优惠码，价格可能甚至会降到55以下。哎呀，这洗发水闻起来真香，抱歉，不过你看，我这瓶都快用完了。
 
 ### 107
-**ES** ¿Estás haciendo Allura Belt Nalla?
+**ES** ¿Estás haciendo Estrella Mar Sur?
 
-- **A** 你在做 Allura Belt Nalla 吗？
-- **B** 你在做“Allura Belt Nalla”吗？
-- **C** 你正在制作 Allura Belt Nalla 吗？
+- **A** 你在做 Estrella Mar Sur 吗？
+- **B** 你在做“Estrella Mar Sur”吗？
+- **C** 你正在制作 Estrella Mar Sur 吗？
 
 ### 108
-**ES** Así que quiero saberlo todo. Hola Anita, hola María Bustos. Tenemos por... ¡10 segundos más!
+**ES** Así que quiero saberlo todo. Hola Marta, hola demo_usuario_03. Tenemos por... ¡10 segundos más!
 
-- **A** 所以我想知道一切。嗨，安妮塔，嗨，玛丽亚·布斯托斯。我们还有……10秒钟！
-- **B** 所以我想要了解一切。你好，安妮塔，你好，玛丽亚·布斯托斯。我们还有……10秒钟！
-- **C** 所以我想知道一切。嗨，Anita，嗨，María Bustos。我们还有……10秒时间！
+- **A** 所以我想知道一切。嗨，玛尔塔，嗨，demo_usuario_03。我们还有……10秒钟！
+- **B** 所以我想要了解一切。你好，玛尔塔，你好，demo_usuario_03。我们还有……10秒钟！
+- **C** 所以我想知道一切。嗨，Marta，嗨，demo_usuario_03。我们还有……10秒时间！
 
 ### 109
 **ES** Ah, también leche de eslarto, sal, este está vacío, mal a la puerta. Claro, puedes tomarlo con la leche que quieras o con agua, como te guste.
@@ -874,11 +874,11 @@
 - **C** 使用这些滴剂后，就可以减少玩游戏的时间，也可以少去喝冰镇饮料了。很多人都会说：“哎呀，我忘了。”
 
 ### 126
-**ES** Muchas gracias Claudia. Muchas, muchas gracias.
+**ES** Muchas gracias Julia. Muchas, muchas gracias.
 
-- **A** 非常感谢 Claudia。真的非常感谢。
-- **B** 非常感谢克劳迪娅，真的非常感谢。
-- **C** 非常感谢克劳迪娅。非常、非常感谢。
+- **A** 非常感谢 Julia。真的非常感谢。
+- **B** 非常感谢朱莉娅，真的非常感谢。
+- **C** 非常感谢朱莉娅。非常、非常感谢。
 
 ### 127
 **ES** Por cada $30 te dan gotas gratis.
@@ -937,11 +937,11 @@
 - **C** 非常感谢您的订单！如果您还有其他问题或疑问，欢迎在屏幕上告知我。
 
 ### 135
-**ES** Brisa, es este mismo, lo que pasa es que por TikTok hubo que cambiarle la etiqueta, pero es este, es este mismo. Tenés el café con probióticos.
+**ES** Alba, es este mismo, lo que pasa es que por TikTok hubo que cambiarle la etiqueta, pero es este, es este mismo. Tenés el café con probióticos.
 
-- **A** 布里萨，就是这款，只是因为TikTok的原因不得不换了个标签，但就是它，就是这款。你那杯益生菌冰咖啡。
+- **A** 阿尔瓦，就是这款，只是因为TikTok的原因不得不换了个标签，但就是它，就是这款。你那杯益生菌冰咖啡。
 - **B** 这是那杯益生菌冰咖啡，只是因为 TikTok 的原因不得不修改标签，但就是这杯，就是它。你有益生菌冰咖啡。
-- **C** 布里萨，就是这个，只是因为抖音的原因才不得不更换标签，但它就是这个，完全一样。这就是益生菌冰咖啡。
+- **C** 阿尔瓦，就是这个，只是因为抖音的原因才不得不更换标签，但它就是这个，完全一样。这就是益生菌冰咖啡。
 
 ### 136
 **ES** A ver, a mí a veces me escatiman a los giveaways, por eso los tengo que estar pidiendo.
@@ -1119,11 +1119,11 @@
 - **C** 没什么，过去，旅行，风，风而已。
 
 ### 161
-**ES** Cálmate porque ahorita viene Ronaldo y te va a silenciar.
+**ES** Cálmate porque ahorita viene Sergio y te va a silenciar.
 
-- **A** 冷静点，因为罗纳尔多马上就来了，他会让你闭嘴的。
-- **B** 冷静点，罗纳尔多马上就来了，他会让你安静下来的。
-- **C** 冷静点，因为罗纳尔多马上就来了，他会让你闭嘴的。
+- **A** 冷静点，因为塞尔吉奥马上就来了，他会让你闭嘴的。
+- **B** 冷静点，塞尔吉奥马上就来了，他会让你安静下来的。
+- **C** 冷静点，因为塞尔吉奥马上就来了，他会让你闭嘴的。
 
 ### 162
 **ES** Que mejorara o sentirte mejor en tu cuerpo.
@@ -1301,11 +1301,11 @@
 - **C** 我正在寻找的下一刻……
 
 ### 187
-**ES** Hace algo amiga, amigo, como te digo, probá los cafés de Allura Belt Nalla, no te vas a arrepentir, te los puedes estar llevando hoy los 3 por...
+**ES** Hace algo amiga, amigo, como te digo, probá los cafés de Estrella Mar Sur, no te vas a arrepentir, te los puedes estar llevando hoy los 3 por...
 
-- **A** 朋友，试试吧，就像我说的，试试 Allura Belt Nalla 的咖啡，你不会后悔的，今天你可以带三杯回去……
-- **B** 朋友们，正如我之前说的，快试试Allura Belt Nalla的咖啡吧，你绝对不会后悔的，今天只需……就能把这3杯带回家……
-- **C** 做点什么吧，朋友。就像我说的，试试 Allura Belt Nalla 的咖啡，你一定不会后悔的。今天就可以把三款都买回去……
+- **A** 朋友，试试吧，就像我说的，试试 Estrella Mar Sur 的咖啡，你不会后悔的，今天你可以带三杯回去……
+- **B** 朋友们，正如我之前说的，快试试Estrella Mar Sur的咖啡吧，你绝对不会后悔的，今天只需……就能把这3杯带回家……
+- **C** 做点什么吧，朋友。就像我说的，试试 Estrella Mar Sur 的咖啡，你一定不会后悔的。今天就可以把三款都买回去……
 
 ### 188
 **ES** Así que no lo desaprovechen. Te puedes llevar estos tres productos, estos tres productos por 35 dólares chicos.
@@ -1413,11 +1413,11 @@
 - **C** 我很高兴你们能来这里。Labelin，你好吗？一切都好吗？
 
 ### 203
-**ES** Allura Belt Nalla con entrega de tres días. Quiero un Dito, sí, una maltida de piña. Muy bien, déjame te anclo la limpieza.
+**ES** Estrella Mar Sur con entrega de tres días. Quiero un Dito, sí, una maltida de piña. Muy bien, déjame te anclo la limpieza.
 
-- **A** Allura Belt Nalla，三天内送达。我想要一个Dito，是的，一个菠萝口味的产品。好的，让我给你送一份排毒粉吧。
-- **B** Allura Belt Nalla可三天内送达。我想要一杯Dito，对，还要一份菠萝味的Maltida。好的，我马上为您订购排毒粉。
-- **C** Allura Belt Nalla，三天送达。我要一杯“Dito”，没错，就是菠萝味的。好的，我这就帮你安排排毒粉服务。
+- **A** Estrella Mar Sur，三天内送达。我想要一个Dito，是的，一个菠萝口味的产品。好的，让我给你送一份排毒粉吧。
+- **B** Estrella Mar Sur可三天内送达。我想要一杯Dito，对，还要一份菠萝味的Maltida。好的，我马上为您订购排毒粉。
+- **C** Estrella Mar Sur，三天送达。我要一杯“Dito”，没错，就是菠萝味的。好的，我这就帮你安排排毒粉服务。
 
 ### 204
 **ES** Tienes que comer y tampoco está bueno que no comas, o sea, entonces por eso digo, tomalo después de haberte puesto algo en el estómago, después de haber comido algo en la mañana.

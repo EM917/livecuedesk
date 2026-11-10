@@ -100,7 +100,7 @@ def score_of(fams):
 
 
 def _historic_labels(log_dir):
-    """已归档盲评的逐 seq 标注（只覆盖被评过的那场 bella 0826）。
+    """已归档盲评的逐 seq 标注（只覆盖被评过的那场 sample_a 0826）。
     归档和会话日志在同一个目录里——跟着 --logs 走，别锚死在代码目录。"""
     out = {}
     def _load(name):

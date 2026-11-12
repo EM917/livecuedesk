@@ -6,7 +6,8 @@
   - CLOCK_GAP_CLEAR_SEC（600 秒）没有再跳 → 服务端自己撤；停止之后也照样计时；
   - 又跳一次 → 重新挂出，「本场第 N 次」接着数，重新计时；
   - 审计里的 clock_gap 记录一条不少，也不多写别的记录；
-  - 只有这一条能关：别的提示（审计写不进去、网络断了……）发来 dismiss 也不理（CLAUDE.md 第六条）。
+  - 能关的只有名单里的：别的提示（审计写不进去、网络断了……）发来 dismiss 也不理（CLAUDE.md 第六条）。
+    2026-11-11 名单里多了「没有读到 TikTok 登录」那一条，见 tests/test_login_incident_dismiss.py。
 全部用桩件：不联网、不起 ffmpeg、不加载模型。
 """
 import asyncio
@@ -120,7 +121,7 @@ def test_only_the_clock_gap_banner_can_be_closed(monkeypatch, tmp_path):
     assert results == [False] * (len(others) + 2)
     assert set(others) <= set(server.config["incidents"])
     assert [m for m in server.messages if m.get("type") == "incident" and m["level"] == "clear"] == []
-    assert Pipeline.DISMISSABLE_INCIDENTS == (KEY,)
+    assert Pipeline.DISMISSABLE_INCIDENTS == (KEY, Pipeline.LOGIN_INCIDENT)
 
 
 def test_ten_quiet_minutes_clear_the_banner_and_a_new_gap_restarts_the_count_down(monkeypatch, tmp_path):

@@ -294,7 +294,8 @@ for (const lang of ["zh", "en"]) {
   test(lang + "：折叠门槛——持续提示同样 3 行不折、4 行折（BANNER_FOLD_LINES）", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "live", detail: "" } });
-    const span = () => page.el("incident-bar").children[0].lastChild;
+    // 这一条现在带 ×（2026-11-11，排在文字后面）：文字那一截是 × 前面的那个元素
+    const span = () => page.el("incident-bar").children[0].children.filter((c) => !c.cls.includes("incident-close")).pop();
     const more = () => span().children.find((el) => el.cls.includes("banner-more"));
     const three = ["one", "two", "three"].join("\n");
     incident(page, "login-unreadable", "warn", three);
@@ -313,7 +314,7 @@ for (const lang of ["zh", "en"]) {
     hello(page, { status: { state: "live", detail: "" } });
     incident(page, "login-unreadable", "warn", W.loginNotice);
     const row = () => page.el("incident-bar").children[0];
-    const span = () => row().lastChild;
+    const span = () => row().children.filter((c) => !c.cls.includes("incident-close")).pop();
     const more = () => span().children.find((el) => el.cls.includes("banner-more"));
     const rest = () => span().children.find((el) => el.cls.includes("incident-rest"));
     const lines = W.loginNotice.split("\n");

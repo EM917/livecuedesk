@@ -1061,7 +1061,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
   background: var(--tint-blue-10);
   border-bottom-color: var(--a-blue-30);
 }
-/* 带 × 的那条（只有时钟跳变，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字照旧居中；
+/* 带 × 的那几条（时钟跳变、没有读到 TikTok 登录，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字照旧居中；
    左右各让出同样的宽度，长句折行时也不压到 × 下面。× 跟着条的文字色走（黄条上是 --warn-fg） */
 .incident.dismissible { position: relative; padding-left: 44px; padding-right: 44px; }
 .incident-close {

@@ -73,7 +73,8 @@ function hello(page, extra) {
                                                    extra || {}) });
 }
 const incident = (page, more) => page.push(Object.assign({ type: "incident", id: ID, level: "warn", ts: 1 }, more));
-const span = (page) => page.el("incident-bar").children[0].lastChild;
+// 这一条现在带 ×（2026-11-11，排在文字后面）：文字那一截是 × 前面的那个元素
+const span = (page) => page.el("incident-bar").children[0].children.filter((c) => !c.cls.includes("incident-close")).pop();
 
 // 按钮前面那一段字（同一个父节点里、紧挨着它前面的文字节点，去掉开头的换行）
 function lineBefore(btn) {

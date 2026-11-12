@@ -3298,11 +3298,13 @@
   // 和 health（识别积压，会被「已追上」覆盖）、notice（几秒后消失）不同：这类状况中控必须
   // 看到，刷新页面也还在（服务端放在 hello 的 config.incidents 里）。
   var incidents = Object.create(null);
-  // 带 × 的持续提示：只有时钟跳变那一条（2026-10-21 用户决定：一场合盖几十次，那条黄条一直挂着关不掉）。
+  // 带 × 的持续提示：时钟跳变那一条（2026-10-21 用户决定：一场合盖几十次，那条黄条一直挂着关不掉）和
+  // 「没有读到 TikTok 登录」那一条（2026-11-11 用户决定：不打算开那项权限时，它一直挂着关不掉）。
   // 跟服务端 Pipeline.DISMISSABLE_INCIDENTS 是同一份（tests/test_clock_gap_dismiss.py 比对）；别的提示照旧
-  // 只由程序自己撤。点 × 是让服务端撤：所有页面、手机同看一起收起，刷新也不再冒出来；又跳一次服务端会
-  // 重新挂出（「本场第 N 次」接着数），10 分钟没再跳服务端也会自己收起
-  var DISMISSABLE_INCIDENTS = ["session:clock_gap"];
+  // 只由程序自己撤。点 × 是让服务端撤：所有页面、手机同看一起收起，刷新也不再冒出来。时钟：又跳一次服务端会
+  // 重新挂出（「本场第 N 次」接着数），10 分钟没再跳服务端也会自己收起。登录：这次运行里同样的观察不再挂出，
+  // TikTok 不给流地址、观察变了、程序重开时服务端照常再挂
+  var DISMISSABLE_INCIDENTS = ["session:clock_gap", "login-unreadable"];
 
   function renderIncident(msg) {
     if (!msg || !msg.id) return;

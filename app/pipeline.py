@@ -1469,13 +1469,17 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         return item if isinstance(item, dict) else None
 
     async def _dismiss_incident(self, key, ts=None):
-        """中控点了提示条上的 ×。只认 DISMISSABLE_INCIDENTS 里的（目前只有时钟跳变那一条）；
+        """中控点了提示条上的 ×。只认 DISMISSABLE_INCIDENTS 里的（时钟跳变、没有读到 TikTok 登录这两条）；
         别的提示照旧只由程序自己撤，发来了也不理。
 
         在服务端撤：所有本机页面和手机同看一起收起，刷新页面、重连也不会再冒出来（持续提示以服务端
         为准，见 _incident）。又跳一次照样重新挂出，「本场第 N 次」接着数。
         ts 是页面看到的那一条的 ts：这期间又跳了一次（ts 变了）就不收——新的那次中控还没看到。
-        审计不写：clock_gap 记录一条不少，关掉的只是界面上的提示。不抛异常。"""
+        审计不写：clock_gap 记录一条不少，关掉的只是界面上的提示。不抛异常。
+
+        「没有读到 TikTok 登录」那一条：记下关掉的是哪种观察（_login_obs，挂出时记的），之后的解析看到同样的观察、
+        又拿到了流地址，就不再挂（_sync_login_incident）。只记在内存里：程序重开后照常挂一次。「系统拒绝读取」
+        那种的步骤在「设置 > 启动自检」的「浏览器登录态」一行里还有（直播中设置分组收着，停下来才看得见）。"""
         try:
             key = str(key or "")
             if key not in self.DISMISSABLE_INCIDENTS:
@@ -1485,6 +1489,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 return False
             if key == self.CLOCK_GAP_INCIDENT:
                 self._drop_clock_gap_timer()
+            elif key == self.LOGIN_INCIDENT:
+                self._login_dismissed = getattr(self, "_login_obs", None)
             print("[提示] 中控关掉了提示：{}".format(key))
             await self._incident(key, "clear")
             return True
@@ -2418,9 +2424,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     # 一场合盖 35 次，那条黄条一直挂着关不掉）。再跳一次重新挂出、重新计时。见 _arm_clock_gap_clear
     CLOCK_GAP_INCIDENT = "session:clock_gap"
     CLOCK_GAP_CLEAR_SEC = 600.0
-    # 提示条上带 × 的持续提示。只有时钟跳变这一条：别的（审计写不进去、识别出错、磁盘快满、网络断了……）
-    # 照旧只由程序自己撤。web/app.js 的 DISMISSABLE_INCIDENTS 是同一份，tests/test_clock_gap_dismiss.py 比对
-    DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT,)
+    # 「没有读到 TikTok 登录」那条持续提示（_sync_login_incident）。不带 "session:"：跨场保留，读到登录才撤。
+    # 中控也可以点 × 关掉（2026-11-11 用户决定：不打算给 Python 开那项权限时，那条黄条一直挂着关不掉）：关掉以后，
+    # 这次运行里同样的观察不再挂出；TikTok 不给流地址的那种失败、观察变了、程序重开，都照常再挂。
+    # 见 _dismiss_incident、_sync_login_incident
+    LOGIN_INCIDENT = "login-unreadable"
+    # 提示条上带 × 的持续提示：时钟跳变、没有读到 TikTok 登录这两条。别的（审计写不进去、识别出错、磁盘快满、
+    # 网络断了……）照旧只由程序自己撤。web/app.js 的 DISMISSABLE_INCIDENTS 是同一份，tests/test_clock_gap_dismiss.py 比对
+    DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT, LOGIN_INCIDENT)
     OFFLINE_RECHECK_SEC = 30.0    # 时钟跳变之后的「已结束」判定：醒着再等这么久复查一次
     DIRECT_RECHECK_DELAYS = (2.0, 4.0, 8.0, 16.0)   # 时钟跳变之后直连地址拉不到数据：共 30 秒里再试
     STATS_TICK_SEC = 10.0         # _stats_loop 默认每跳间隔；统计循环还没跳过时补对时钟用它
@@ -2463,6 +2474,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                 "the stream URL automatically…"))
 
         last = None
+        lifted = False      # 这一轮里「没有读到 TikTok 登录」那条已经挂出过：之后中控关掉的，这一轮不再强挂回来
         # 查流地址的上限（V2 的令牌桶，app/reconnect_policy.py）：每次 resolve_stream_url 扣一个，
         # 4003110 自动重试每试一次也扣一个。第一次就没有令牌：这一次不查（LookupCapped）；重试时
         # 没有令牌：不再重试，按「TikTok 没给」收场。V1 不限
@@ -2499,7 +2511,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._log_resolve(attempt, False, t0, layers, kind=exc.kind,
                                   reconnect=reconnect, message=str(exc),  # i18n: audit
                                   login=getattr(exc, "login", None))
-                await self._sync_login_incident(layers, getattr(exc, "login", None))
+                # browser_only（TikTok 不给流地址）：等待那句会说「步骤见顶部那条提示」，中控关掉过那一条也重新挂出。
+                # 一轮只强挂一次：挂出以后中控在重试的间隙点了 ×，后面几次尝试不再把它弹回来
+                await self._sync_login_incident(layers, getattr(exc, "login", None),
+                                                needed=exc.kind == "browser_only" and not lifted)
+                lifted = lifted or self._incident_shown(self.LOGIN_INCIDENT) is not None
                 if exc.kind != "browser_only":
                     raise
                 last = exc
@@ -2564,7 +2580,6 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                  "notice at the top.").format(L("、", ", ").join(label(b) for b in blocked))
 
     LOGIN_SOURCE_BUDGET_SEC = 2.0     # 只读几个本地文件；到点没返回就记 null，不挡开播
-    LOGIN_INCIDENT = "login-unreadable"   # 不带 "session:"：跨场保留，读到登录才撤
 
     async def _login_source(self):
         """session_start 的 login_source。只看登录 cookie 的名字（resolver.login_source），
@@ -2579,7 +2594,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         except Exception:
             return None
 
-    async def _sync_login_incident(self, layers, login=None):
+    async def _sync_login_incident(self, layers, login=None, needed=False):
         """按这次解析里「登录直播页」那一层的记录，挂上或撤掉「没有读到 TikTok 登录」的提示。
 
         读到了可用的登录（那一层记着浏览器名）就撤；那一步没读到就挂，文字写那一步的观察和能照做的
@@ -2590,7 +2605,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         挂不挂只看登录优先那一层（不变）。文字里另外照实说同一次解析里别的层读到了谁的登录：login 是
         失败时 ResolveError.login（resolver 汇总好的），和各层记录里的 login 合在一起（_login_seen）。
         2026-10-29 那场 Safari 被系统拒绝读取、后面几层借用了 Chrome 的登录，以前这里只拿那一层的观察，
-        头一句说成了「程序没有读到浏览器里的 TikTok 登录」。"""
+        头一句说成了「程序没有读到浏览器里的 TikTok 登录」。
+
+        中控点 × 关掉过（_dismiss_incident，2026-11-11）：那一层的观察和关掉时一样（哪个浏览器、什么结果）就不再挂。
+        三种情况照常再挂：观察变了（比如开了权限、里面却没有登录）；needed=True（这次解析以 TikTok 不给流地址
+        收场，等待那句正指着顶部这条提示；同一轮 _resolve_media 里只强挂一次）；读到过登录以后又读不到（那是
+        新的一回事，解析读到、重查读到都算）。"""
         from .browser_login import BLOCKED, NOT_READ, fda_button_lines, fda_buttons_here, no_login_notice
         from .resolver import LOGIN_LAYER
 
@@ -2600,6 +2620,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         try:
             incidents = (getattr(self.server, "config", {}) or {}).get("incidents") or {}
             if rec.get("browser"):
+                self._login_obs = self._login_dismissed = None
                 if self.LOGIN_INCIDENT in incidents:
                     await self._incident(self.LOGIN_INCIDENT, "clear")
                 return
@@ -2613,6 +2634,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             text = no_login_notice(observed, self._login_seen(layers, login), buttons=buttons)
             fda = fda_button_lines() if buttons else None
             shown = incidents.get(self.LOGIN_INCIDENT) or {}
+            what = tuple(sorted(observed.items()))      # 这一层看到的：中控点 × 关掉的是「这样的观察」
+            if not shown and not needed and getattr(self, "_login_dismissed", None) == what:
+                return
+            # 先记下、再广播：那一条在 broadcast 一开始就进了服务端的记录，页面这时已经能点 ×（_dismiss_incident 读 _login_obs）
+            self._login_obs, self._login_dismissed = what, None
             if (shown.get("text") != text or bool(shown.get("recheck")) != recheck
                     or (shown.get("fda") or None) != fda):
                 extra = {}
@@ -2692,6 +2718,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         first = {b: observed[b] for b in wanted if b in observed}
         shown = self._incident_shown(self.LOGIN_INCIDENT)
         if first and set(first.values()) == {bl.OK}:
+            self._login_obs = self._login_dismissed = None      # 读到过登录：之后又读不到是新的一回事（同 _sync_login_incident）
             if shown is not None:
                 await self._incident(self.LOGIN_INCIDENT, "clear")
         elif first and shown is not None and bl.BLOCKED not in first.values():
@@ -2699,6 +2726,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 看到的，两件事拼成一句就成了「同一次解析里 Safari 读得到、Chrome 被借用」，哪一次解析都没这样过。
             # 下一次解析照它自己的记录再补上那一句
             text = bl.no_login_notice(first)
+            self._login_obs = tuple(sorted(first.items()))      # 之后点 × 关掉的是这一种观察；先记下、再广播
             if shown.get("text") != text or shown.get("recheck"):
                 await self._incident(self.LOGIN_INCIDENT, "warn", text)
         last, self._login_recheck_last = getattr(self, "_login_recheck_last", None), dict(first)

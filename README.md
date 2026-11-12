@@ -229,6 +229,8 @@ The buttons only open System Settings and Finder. The app never changes the sett
 
 After step 2 you can click **Check Again** on the notice or on the Browser Login row: the app looks again right away and says whether it can read Safari now, or whether you still need step 3. When the notice is showing, switching back to the app window does the same.
 
+The notice has a close button (×). Once closed, it stays closed while the app keeps seeing the same thing. It comes back if TikTok doesn't provide a stream URL, if what the app sees changes, or after you quit and reopen the app. The Full Disk Access steps are still in the Browser Login row.
+
 If the entry is already in the list with its switch on and you still see "macOS didn't allow access", select it, click −, and do step 2 again. The permission goes to the Python interpreter, not just this app, so any script run with that Python can read protected data on this computer. When you no longer need it, turn the switch off in the same list. If the audit log shows `cannot_decrypt`, click Start again. If a Keychain dialog then asks for "Chrome Safe Storage", enter your Mac login password and choose Always Allow.
 
 **Update Now does not start or finish.** The message says what went wrong. In most cases it also shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version.
@@ -549,6 +551,8 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 这几个按钮只打开「系统设置」和访达，程序绝不自己改这项设置。按钮说没能打开，或者拖不进去时，手动加：在「完全磁盘访问权限」的列表下面点「+」，在选文件的窗口里按 ⌘⇧G，粘贴提示里的路径，按回车，点「打开」，再打开它的开关。「终端」的路径是 `/System/Applications/Utilities/Terminal.app`。
 
 做完第 2 步，可以点提示或「浏览器登录态」那一行上的「**我加好了，再查一次**」：程序当场再看一次，告诉你现在能不能读取 Safari，还是要做第 3 步。提示挂着时，切回程序窗口也会自动查一次。
+
+这条提示可以点 × 关掉。关掉以后，程序看到的情况没变就不再挂出；TikTok 不给流地址、看到的情况变了，或者退出程序再打开，会重新出现。那几步在「浏览器登录态」那一行里还看得到。
 
 如果列表里已经有它、开关也开着，仍然显示「系统拒绝读取」，选中它点「−」删掉，再做一次第 2 步。这项权限给的是 Python 解释器，不只是本程序：用这个 Python 运行的任何脚本都能读取这台电脑上受保护的数据。不再需要时，在同一个列表里把开关关掉。审计日志里出现 `cannot_decrypt` 的话，再点一次「开始翻译」；如果这时弹出「钥匙串」对话框，要访问「Chrome Safe Storage」，输入这台电脑的登录密码，点「始终允许」。
 

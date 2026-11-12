@@ -72,7 +72,8 @@ function hello(page, extra) {
                                                    extra || {}) });
 }
 const incident = (page, more) => page.push(Object.assign({ type: "incident", id: ID, level: "warn", ts: 1 }, more));
-const span = (page) => page.el("incident-bar").children[0].lastChild;
+// 这一条现在带 ×（2026-11-11，排在文字后面）：文字那一截是 × 前面的那个元素
+const span = (page) => page.el("incident-bar").children[0].children.filter((c) => !c.cls.includes("incident-close")).pop();
 const button = (el, cls) => el.querySelector("." + cls);
 const selfcheck = (page, checks) => page.push({ type: "selfcheck", checks, summary: { warn: 1, fail: 0 } });
 

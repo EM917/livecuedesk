@@ -31,6 +31,11 @@ A1 只记录、不拦，列出了全部连接（PR 说明里有那份清单）�
 不会真的发出去；同时记下来，用例结束时判这个用例失败（tests/conftest.py 的 _no_connection_leaves_the_test），
 不在任何用例里的（收集、导入阶段）让整次运行失败（pytest_sessionfinish）。终端摘要列出全部记下的。
 专测这张网本身的用例用 conftest 的 socket_net_hits 夹具换一张自己的记录表。
+
+进程线（0.21.0）：subprocess.Popen 这个审计事件也看（asyncio.create_subprocess_exec 底下也走它）。
+命令行里出现 launcher.mjs 的，一律抛 PermissionError 并记下；只放行用 allowing_launcher(path) 登记过的那个
+文件（测试自己放在 tmp_path 里的假后台）。别的命令不管。Windows 上这个审计事件给的是整条命令行字符串，
+只做包含判断，allowing_launcher 放行不了。
 """
 import contextlib
 import errno
@@ -61,6 +66,7 @@ LABELS = {
     "local": "本机上不是本进程起的端口",
     "outside": "本机以外",
     "lookup": "查域名、反查地址（会发 DNS 请求）",
+    "launcher": "闪购助手的后台（launcher.mjs）：测试里不许起",
 }
 # 拦下时抛出的异常里都带着这一句：认得出是这张网拦的，不是对面真的拒绝了
 MARK = "测试总网拦下了"
@@ -72,9 +78,11 @@ _STATE = {"hits": [], "allowed": Counter()}
 _BOUND = weakref.WeakValueDictionary()
 # allowing() 登记的本机端口 → 登记了几层
 _REGISTERED = Counter()
+LAUNCHER_NAME = "launcher.mjs"
+_LAUNCHERS = Counter()      # allowing_launcher() 登记的文件（realpath）→ 登记了几层
 _EVENTS = frozenset(("socket.connect", "socket.bind", "socket.sendto", "socket.sendmsg",
                      "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr",
-                     "socket.getnameinfo"))
+                     "socket.getnameinfo", "subprocess.Popen"))
 _HOSTNAME = socket.gethostname()
 _INSTALLED = []
 
@@ -140,6 +148,19 @@ def allowing(port):
             del _REGISTERED[port]
 
 
+@contextlib.contextmanager
+def allowing_launcher(path):
+    """with 块里放行起这一个 launcher.mjs（测试放在 tmp_path 里的假后台）。出了 with 就撤掉。"""
+    key = os.path.realpath(os.fsdecode(path))
+    _LAUNCHERS[key] += 1
+    try:
+        yield
+    finally:
+        _LAUNCHERS[key] -= 1
+        if _LAUNCHERS[key] <= 0:
+            del _LAUNCHERS[key]
+
+
 def judge(host, port):
     """连 (host, port) 算哪一种：sentinel、own、registered、live、local、outside（见 LABELS）。"""
     if not is_loopback(host):
@@ -171,8 +192,30 @@ def _inet(address):
     return None
 
 
+def _spawn_words(args):
+    """subprocess.Popen 审计事件的参数是 (executable, args, cwd, env)：把可执行文件和 argv 摊成一串字符串。"""
+    words = []
+    for item in args[:2]:
+        if isinstance(item, (str, bytes, os.PathLike)):
+            words.append(os.fsdecode(item))
+        elif isinstance(item, (list, tuple)):
+            words.extend(os.fsdecode(w) for w in item if isinstance(w, (str, bytes, os.PathLike)))
+    return words
+
+
+def _classify_spawn(args):
+    for word in _spawn_words(args):
+        if LAUNCHER_NAME in word:
+            if os.path.basename(word) == LAUNCHER_NAME and _LAUNCHERS.get(os.path.realpath(word)):
+                continue
+            return "spawn", LAUNCHER_NAME, "launcher"
+    return None
+
+
 def _classify(event, args):
     """这次审计事件要记的 (种类, 去处, 判定)；不用记就 None。"""
+    if event == "subprocess.Popen":
+        return _classify_spawn(args)
     if event == "socket.bind":
         try:
             _BOUND[id(args[0])] = args[0]
@@ -205,6 +248,10 @@ def _classify(event, args):
 
 
 def _refusal(kind, where, verdict):
+    if kind == "spawn":
+        return PermissionError(errno.EPERM, "{}：起进程 {}（{}）。测试里不许起闪购助手的后台；要起假的后台，"
+                               "文件放 tmp_path，用 tests/socket_net.py 的 allowing_launcher(path) 登记".format(
+                                   MARK, where, LABELS[verdict]))
     text = "{}：{} {}（{}）。测试只能连自己起的假服务器（绑 127.0.0.1:0）或 127.0.0.1:9 哨兵，见 tests/socket_net.py".format(
         MARK, kind, where, LABELS[verdict])
     if kind == "lookup":
@@ -268,7 +315,8 @@ def failure_text(hits):
             "socket.gaierror），没有发出去：\n{}\n测试只能连自己起的假服务器（绑 127.0.0.1:0，端口由系统挑，"
             "连的时候还开着）或 127.0.0.1:9 哨兵；要测「连不上」就连哨兵，别连一个关掉的端口。子进程自己挑的"
             "端口用 tests/socket_net.py 的 allowing(port) 登记。8765–8774、9333、9334、11434 是用户直播时开着的"
-            "端口，登记了也不放行。".format(len(hits), "\n".join(lines)))
+            "端口，登记了也不放行。想起进程的（launcher.mjs）也在这里拦下，只许起用 allowing_launcher(path) "
+            "登记过的临时文件。".format(len(hits), "\n".join(lines)))
 
 
 def summary(tr):

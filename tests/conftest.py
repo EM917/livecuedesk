@@ -248,16 +248,22 @@ _FLASH_SALE_NOWHERE = Path(os.sep, "nonexistent-tlt-test", "flash-sale-helper.ap
 _FLASH_SALE_NO_ONE = "http://127.0.0.1:9/status"
 _FLASH_SALE_NO_CONTROL = "http://127.0.0.1:9"
 _FLASH_SALE_NO_TOKEN = Path(os.sep, "nonexistent-tlt-test", "control-token")
+_FLASH_SALE_NO_LAUNCHER = Path(os.sep, "nonexistent-tlt-test", "flash")
+_FLASH_SALE_NO_RECORD = Path(os.sep, "nonexistent-tlt-test", "flash-launcher.json")
 
 
 def _flash_sale_nowhere(patch):
-    """把闪购助手的程序位置、状态地址、控制地址、控制密钥位置都换掉（patch 是一个 MonkeyPatch）。下面两个夹具共用。"""
+    """把闪购助手的程序位置、状态地址、控制地址、控制密钥位置、flash/ 的位置、找 Node 的函数、进程号文件的位置都换掉
+    （patch 是一个 MonkeyPatch）。下面两个夹具共用。"""
     from app import flash_sale
 
     patch.setattr(flash_sale, "app_candidates", lambda home=None: (_FLASH_SALE_NOWHERE,))
     patch.setattr(flash_sale, "STATUS_URL", _FLASH_SALE_NO_ONE)
     patch.setattr(flash_sale, "CONTROL_BASE", _FLASH_SALE_NO_CONTROL)
     patch.setattr(flash_sale, "control_token_path", lambda home=None: _FLASH_SALE_NO_TOKEN)
+    patch.setattr(flash_sale, "launcher_dir", lambda: _FLASH_SALE_NO_LAUNCHER)
+    patch.setattr(flash_sale, "find_node", lambda *a, **k: (None, "missing"))
+    patch.setattr(flash_sale, "launch_record_path", lambda: _FLASH_SALE_NO_RECORD)
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -281,7 +287,10 @@ def _flash_sale_never_reaches_the_real_helper(monkeypatch):
     - 要看的程序位置换成一个不存在的路径；
     - 状态地址和控制地址都换成一个没人听的本机端口（9334 一个字都不留）；
     - 控制密钥的位置（flash_sale.control_token_path）换成一个不存在的路径：绝不读本机真的
-      ~/Library/Application Support/FlashSaleHelper/control-token。
+      ~/Library/Application Support/FlashSaleHelper/control-token；
+    - flash/ 的位置换成不存在的路径、找 Node 的函数换成什么都找不到、进程号文件换成不存在的路径：测试里走不到真的
+      launcher.mjs，更起不了专用 Chrome（真的起进程的 flash_sale.spawn_launcher 在 pytest 里另外直接拒绝，测试总网的
+      进程线再兜一层）。
     要测「装了」「连上了」「发出去了」的用例自己传 candidates、在本机临时端口起假服务器、在 tmp_path 里放假密钥
     （tests/test_flash_sale_http.py、test_flash_sale_control.py、test_pipeline_flash.py）。Pipeline 构造时
     取的是这里换过的值（app/pipeline_flash._init_flash_sale）。test_flash_sale_control.py 有两条钉着这张网。

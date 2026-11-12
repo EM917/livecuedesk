@@ -725,11 +725,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         elif mtype == "open_brands_dir":
             return self._open_brands_dir()
         elif mtype == "open_flash_helper":
-            # 顶栏「闪购」浮层里的「打开闪购助手」：不带参数，argv 写死（app/flash_sale.open_argv）。放后台跑、
+            # 顶栏「闪购」浮层里的「打开闪购助手」：不带参数，argv 写死（有 flash/ 时 app/flash_sale.launch_argv，没有时 open_argv）。放后台跑、
             # 立刻返回。只有本机页面发得出来：手机入站只认 retranslate，浮窗页的入站一律丢弃
             return self._open_flash_helper()
         elif mtype == "flash_find":
-            # 打开闪购浮层时页面发的：再找一次闪购助手装在哪（settings.json 指定的位置、/Applications、~/Applications），
+            # 打开闪购浮层时页面发的：再找一次闪购助手装在哪（本程序文件夹里的 flash/、settings.json 指定的位置、/Applications、~/Applications），
             # 只看文件系统，装完不用重启。不带参数（带了也不看），找到的变了才发布（见 app/pipeline_flash.py _flash_find）。
             # 手机入站只认 retranslate，浮窗页的入站一律丢弃
             return self._flash_find()

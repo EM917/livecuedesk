@@ -16,8 +16,8 @@
  * 几条不变量：
  * - **只替人按那三个按钮**：浮层里能做的只有「打开闪购助手」（app.js 发 open_flash_helper）和闪购助手面板上那个大按钮的
  *   开始、停止、继续（发 flash_control）；不新建闪购、不改价、不加商品、不批准、不续开。版本认得出且低于 0.8.0、
- *   连不上、读不出时那一排只剩「打开」；后端没找到 .app 时（状态里 app_found 是 false，launch-7 B）连「打开」也没有。
- *   按钮显示什么、能不能点全由 flashControlView 按状态定。打开浮层时 app.js 另发 flash_find，后端再找一次 .app；
+ *   连不上、读不出时那一排只剩「打开」；后端既没找到 flash/、也没找到 .app 时（状态里 app_found 是 false，launch-7 B）连「打开」也没有。
+ *   按钮显示什么、能不能点全由 flashControlView 按状态定。打开浮层时 app.js 另发 flash_find，后端再找一次 flash/ 或 .app；
  * - **两边一字不差的规则**：等续开（flashWaitingRenewal）、排序（flashSortProducts）、指令生效（flashControlDone）、
  *   开始后的过渡（flashStarting）和后端 app/flash_sale.py 各有一份，两边吃同一张表
  *   tests/fixtures/flash_sale/shared-rules.json；
@@ -649,7 +649,7 @@ function flashNotFoundNote() {
 }
 
 /* 浮层顶部那一排：{start, stop, resume, open, note, any, gated, unreached}。open 是「打开闪购助手」，只有 shown：后端找到了
- * .app 就露着（状态里 app_found 不是 false；旧状态、夹具里没有这个键也算找到了），能不能点由 app.js 管（断线时禁用）。
+ * flash/ 或 .app 就露着（状态里 app_found 不是 false；旧状态、夹具里没有这个键也算找到了），能不能点由 app.js 管（断线时禁用）。
  * start / stop / resume 各是 {shown, disabled, text}；note 是按钮旁边那句（#flash-ctl-note，按钮的 aria-describedby），
  * null 就不写；any 是三颗里有没有一颗露出来（没有时浮层最底下那句换回第一步的「这里只显示状态」）；unreached 是有状态、但
  * conn 不是 ok（闪购助手没开、读不出、还在查看）——三颗一颗都不出是因为够不着它，最底下那句照这个说（renderFlashControls）。
@@ -671,7 +671,7 @@ function flashNotFoundNote() {
  * - 断线：三颗都不能点（点了也发不出去）；
  * - 发布闸关着（gated）：「开始」「继续」都不出（后端这时也不发），只剩停止和打开；版本那句只说停止。
  *   gated 也记在 view 里，最底下那句跟着换（renderFlashControls）；
- * - 没找到 .app（app_found 是 false）：「打开」不出；没在运行、读不出时 note 写 flashNotFoundNote（停止在等着再试时
+ * - flash/ 和 .app 都没找到（app_found 是 false）：「打开」不出；没在运行、读不出时 note 写 flashNotFoundNote（停止在等着再试时
  *   写重试那句：那句要紧）。正在查看时不写（还不知道它开没开） */
 function flashControlView(st, ui) {
   ui = ui || {};
@@ -1065,7 +1065,7 @@ function renderFlashControls(doc, els, view) {
   }
 }
 
-/* 浮层里那一句（#flash-note）：控制的结果（flashResultLine）、断线、open 没打开。line 是 {text, code} 或纯文字 */
+/* 浮层里那一句（#flash-note）：控制的结果（flashResultLine）、断线、open 没打开、内置拉起的进度和结果。line 是 {text, code} 或纯文字 */
 function renderFlashNote(doc, el, line) {
   flashFillLine(doc, el, typeof line === "string" ? { text: line } : line);
 }

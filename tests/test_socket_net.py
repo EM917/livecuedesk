@@ -190,3 +190,36 @@ def test_a_connection_outside_any_test_fails_the_whole_run(tmp_path):
     assert results == {"test_only_the_sentinel": False}, out
     assert code == 1, out
     assert "connect 127.0.0.1:" in out, out           # 终端摘要列出了那次连接
+
+
+def _fake_launcher(tmp_path):
+    path = tmp_path / "launcher.mjs"
+    path.write_text("print(1)", encoding="utf-8")
+    return path
+
+
+def test_starting_the_helper_launcher_is_caught(socket_net_hits, tmp_path):
+    assert N.installed() and N.MODE == "strict", "测试总网没装上或不是 strict：先停"
+    path = _fake_launcher(tmp_path)
+    with pytest.raises(PermissionError) as err:
+        subprocess.Popen([sys.executable, str(path)])
+    assert N.MARK in str(err.value)
+    assert [h[1:] for h in socket_net_hits] == [("spawn", "launcher.mjs", "launcher")]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows 上审计事件给的是整条命令行字符串，allowing_launcher 放行不了")
+def test_a_registered_launcher_file_may_be_started_only_inside_the_with(socket_net_hits, tmp_path):
+    assert N.installed() and N.MODE == "strict", "测试总网没装上或不是 strict：先停"
+    path = _fake_launcher(tmp_path)
+    with N.allowing_launcher(path):
+        done = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, timeout=60)
+    assert done.stdout.strip() == "1"
+    assert socket_net_hits == []
+    with pytest.raises(PermissionError):
+        subprocess.Popen([sys.executable, str(path)])
+
+
+def test_other_commands_are_not_touched(socket_net_hits):
+    done = subprocess.run([sys.executable, "-c", "print(2)"], capture_output=True, text=True, timeout=60)
+    assert done.stdout.strip() == "2"
+    assert socket_net_hits == []

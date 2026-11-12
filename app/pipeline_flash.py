@@ -1,9 +1,12 @@
 # i18n: done
-"""顶栏「闪购」：查看本机闪购助手的状态，推给控制页；点「打开闪购助手」时执行 open -a；闪购助手 0.8.0 起，
+"""顶栏「闪购」：查看本机闪购助手的状态，推给控制页；点「打开闪购助手」时拉起它的后台（本程序文件夹里有 flash/，
+0.21.0 起）或执行 open -a（没有 flash/）；闪购助手 0.8.0 起，
 浮层里的「开始」「停止」「继续」由这里替人按下闪购助手面板上的那个大按钮（POST /start、/stop、/resume）。
 
 只在 macOS 上才有：main.py 在第一次 hello 之前调 attach_flash_sale，接上了才往 server.config 里写 flash_sale
-这个键、起轮询；接不上就连这个键都没有，页面据此不画按钮（同浮窗的 float_window）。接得上的有两种：
+这个键、起轮询；接不上就连这个键都没有，页面据此不画按钮（同浮窗的 float_window）。接得上的有三种：
+- 本程序文件夹里有 flash/launcher.mjs（flash_sale.find_launcher，0.21.0）：装机时单独放进去，不入库。点「打开闪购助手」
+  时本程序自己把它拉起来（_flash_launch_run）；它仍是另一个进程，本程序退出、重启、崩溃都不动它；
 - 找到了闪购助手的 .app（flash_sale.find_app：settings.json 的 flash_sale.app_path 指定的位置优先，再看 /Applications、
   ~/Applications，先新名字 Flash Sale Helper.app、再旧名字 闪购助手.app，见 flash_sale.APP_NAMES；直播助手平台轮廓
   §7.2 第 2 步）；
@@ -13,19 +16,29 @@
 装完、挪完不用重启；没有按钮就没有浮层，那种情况要等第 6 步首页「工具」行的「重新找」。
 不在 Pipeline.__init__ 里检测：测试大量构造 Pipeline，开发机上可能真装着闪购助手，放在那里本机和 CI 的结果
 就会不一样，轮询还会真的去连本机的 9334。
-演示模式（--demo）不调 attach_flash_sale：不查、不发，flash_control 指令也什么都不做。
+演示模式（--demo）不调 attach_flash_sale：不查、不发、不拉起，flash_control 指令也什么都不做。
 
 隔离：
 - 手机同看收不到：flash_sale、flash_control_result 不在 app/viewer.py 的 ALLOW 里，另外显式写进 DENY；
   replay_snapshot 只挑固定几个键。手机也发不进 flash_control（_handle_inbound 只认 retranslate）；
 - 浮窗收不到：不在 app/server.py 的 FLOAT_TYPES / FLOAT_CONFIG_KEYS 里；浮窗页的入站一律丢弃；
 - 不借报警、incident、status、顶部提示条来提醒（CLAUDE.md 第六条）：提醒只是顶栏按钮自己变色；
-- 不碰 TikTok。控制只替人按开始、停止、继续：不新建闪购、不改价、不加商品，第一次的确认框照旧在专用 Chrome 里点。
+- 不碰 TikTok。控制只替人按开始、停止、继续，再就是拉起它的后台（开专用 Chrome、进 TikTok 页面的是那个后台，不是本程序）：
+  不新建闪购、不改价、不加商品，第一次的确认框照旧在专用 Chrome 里点。
 不写审计、不写 session 日志。settings 只读 flash_sale 这个键里本机指定的位置，不写（写是第 6 步「选一下它在哪」）。
-终端只在状态跳变、找没找到、发控制指令、open 没打开时打一行（中文），不打印商品标题、记录正文，也绝不打印控制密钥。
+终端只在状态跳变、找没找到、发控制指令、open 没打开、拉起后台时打一行（中文），不打印商品标题、记录正文，也绝不打印控制密钥。
+
+内置拉起（0.21.0，_open_flash_helper 走 flash/ 那条路）的几条底线：
+- 只在人点「打开闪购助手」那一下拉起。启动、轮询、打开浮层时再找（_flash_find）都不拉起；
+- 任何时候最多一份后台：点了以后先当场读 /status（连不上要隔 1 秒再读一次，两次都连不上才往下走），有应答就不拉；
+  这次运行里拉起的那个进程还在、或上次记下的进程号还是它，也不拉，只等它应答；起进程之前再读一次；
+- 只拉起、绝不结束它：这个文件里对那个进程只调 poll（看它还在不在、回收它）。本程序退出时只停轮询（stop_flash_watch）；
+- 拉起放后台任务，出什么错都只影响闪购：字幕、翻译那条链路不经过这里；
+- 控制端口不在 8765–8774 的那一份（开发副本）不认 flash/，行为同没有 flash/ 时。
 
 控制（_flash_control）谁能发：本机控制页，以及没带 Origin 的本机进程（curl、本地脚本；app/server.py 把它们
 也当控制面）。后者只能发停止：开始、继续回 local_only（app/server.py CONTROL_SOURCE，直播助手平台轮廓 §5.6）。
+内置拉起（_open_flash_helper 走 flash/ 那条路）也只收控制页发的。
 「开始」还要点两下、两下都到后端（step=arm、step=fire，见 _flash_take_arm）。这两条防的是误触和「只发一条消息的
 脚本」，不是安全边界：所以闪购控制的安全边界仍是「连得上本机 127.0.0.1 的控制端口」，不是密钥文件的 600 权限。同一用户的
 进程本来就能直接读那个文件、自己去 POST 9334，借这条路不多得什么；多出来的只是连得上回环、却读不到这个用户
@@ -62,13 +75,20 @@ _CFG_PROBLEMS = {
     "wrong_name": "[警告] 闪购助手：settings.json 的 flash_sale.app_path 指的不是 {}，也不是 {}，没用它".format(
         *flash_sale.APP_NAMES),
 }
+# 内置拉起（0.21.0）没找到能用的 Node 时终端怎么说（flash_sale.find_node 的原因代码）。只进终端：浮层里那一句不带这些词
+_NODE_PROBLEMS = {"missing": "没找到 Node", "too_old": "Node 的版本低于 22", "no_version": "读不出 Node 的版本"}   # i18n: terminal
+# 后台的接口第一次有应答以后，再看这次拉起的那个进程这么久（秒，每 flash_sale.LAUNCH_POLL_SEC 秒 poll 一次）：
+# 这段时间里它以非 0 退出、接口又连不上了，补一句「没能打开」（见 _flash_watch_started）
+_LAUNCH_WATCH_SEC = 35
 
 
 class FlashSaleMixin:
     def _init_flash_sale(self):
-        # 有没有闪购按钮（整个功能在不在）：找到了 .app，或者启动时 9334 上的 /status 像闪购助手的回话（launch-7 B）
+        # 有没有闪购按钮（整个功能在不在）：本程序文件夹里有 flash/launcher.mjs，或找到了 .app，或者启动时 9334 上的
+        # /status 像闪购助手的回话（launch-7 B）
         self._flash_on = False
         self._flash_app = None          # 找到的 .app 路径；None = 没找到，这时没有「打开闪购助手」（状态里 app_found=false）
+        self._flash_launcher = None     # flash/launcher.mjs 的路径（0.21.0）；None = 没有，这时照旧 open -a 那个 .app
         self._flash_platform = None     # attach 时定下的平台、候选位置：打开浮层时再找（_flash_find）用同一组
         self._flash_candidates = None
         self._flash_settings = None     # 读 settings 的函数；None = 调用那一刻取 settings.load_settings（测试换文件）
@@ -78,10 +98,10 @@ class FlashSaleMixin:
         self._flash_conn_prev = None    # 上一次的 conn：终端行只在跳变时打
         self._flash_why_prev = None     # 上一次 bad_response 的原因：原因变了也算跳变
         self._flash_tracker = flash_sale.StatusTracker()
-        self._flash_boost_until = None  # 点「打开」open 返回 0、或控制指令被接受之后快查到哪一刻（单调时钟）
+        self._flash_boost_until = None  # 点「打开」open 返回 0（或拉起了后台）、或控制指令被接受之后快查到哪一刻（单调时钟）
         self._flash_wake_ev = None      # 唤醒轮询；首次使用时才建（Python 3.9 构造 Event 就绑事件循环）
         self._flash_pub_lock = None     # (事件循环, asyncio.Lock)：轮询和控制两条路发布状态时排队，见 _flash_refresh
-        self._flash_opening = False     # 防连点：上一次 open 还没返回
+        self._flash_opening = False     # 防连点：上一次 open 还没返回、或上一次拉起还在等它应答
         # 控制指令的进度：None，或 {"action", "phase", "until"}。phase 是 sending（在途）、waiting（已接受、
         # 等它生效，until 是等到哪一刻，单调时钟），或 retrying（只有停止：上一次没被接受，隔 3 秒再试，见
         # _flash_stop_run）；waiting 时看到过生效、还在等页面稳下来，另带 "seen": True（见 _flash_check_control）。
@@ -99,6 +119,15 @@ class FlashSaleMixin:
         self._flash_ctl_base = flash_sale.CONTROL_BASE
         self._flash_read_token = flash_sale.read_control_token
         self._flash_exec = None         # None = asyncio.create_subprocess_exec（调用时取）
+        # 内置拉起（0.21.0）可注入的几样：None = 调用那一刻取 flash_sale 里的（tests/conftest.py 已把它们换成找不到）。
+        # 测试绝不真的找 Node、真的起后台
+        self._flash_find_node = None
+        self._flash_start_launcher = None
+        self._flash_recorded = None
+        self._flash_write_record = None
+        self._flash_launch_sleep = asyncio.sleep   # 等后台应答时两次读 /status 之间的等待（测试换成拨钟的假 sleep）
+        self._flash_proc = None         # 这次运行里拉起的后台（Popen）：留着引用好回收它，也用来看它还在不在。绝不结束它
+        self._flash_launch_said = None  # 这一次拉起已经写进浮层的进度句（「正在打开…」）；拉起结束就清掉。见 _open_flash_helper
         self._flash_mono = time.monotonic   # 陈旧、卡住、等生效都按单调时钟计（合盖睡眠时它不走，见 StatusTracker）
         self._flash_retry_sleep = asyncio.sleep   # 停止两次尝试之间的等待（测试换成拨钟的假 sleep）
 
@@ -107,14 +136,17 @@ class FlashSaleMixin:
     async def attach_flash_sale(self, platform=None, candidates=None):
         """main.py 在第一次 hello 之前调。不是 macOS 什么都不做。找到了 .app，或者没找到、但当场读的一次 /status 像闪购助手的
         回话（launch-7 B），才写 config 键、起轮询。没找到时终端一行。任何异常都吞掉，不挡启动。
-        没找到时的那一次 /status 最多 4 秒（fetch_status：连接 2 秒、读 2 秒）；没人在听时立刻连不上。"""
+        没找到时的那一次 /status 最多 4 秒（fetch_status：连接 2 秒、读 2 秒）；没人在听时立刻连不上。
+        0.21.0 起本程序文件夹里有 flash/launcher.mjs 也算装了，这时不读那一次 /status、也不打「没找到」那一行。
+        这里只看文件在不在：绝不在启动时拉起它的后台（只有人点「打开闪购助手」才拉起）。"""
         try:
             platform = sys.platform if platform is None else platform
             if platform != "darwin":
                 return
             self._flash_platform, self._flash_candidates = platform, candidates
+            launcher = self._flash_locate_launcher()
             app, looked = self._flash_locate()
-            if app is None:
+            if launcher is None and app is None:
                 self._flash_log_missing(looked)
                 kind, value = await self._flash_fetch(self._flash_url)
                 refusal = flash_sale.status_refusal(kind, value)
@@ -124,6 +156,7 @@ class FlashSaleMixin:
                             self._flash_where(), refusal))
                     return
             self._flash_app = app
+            self._flash_launcher = launcher
             self._flash_on = True
             self._flash_base = flash_sale.empty_state("checking")
             state = self._flash_compose()
@@ -132,7 +165,10 @@ class FlashSaleMixin:
             # 发布闸（flash_sale.START_ENABLED）：页面据此画不画「开始」「继续」。和 flash_sale 一起，接上了才有
             self.server.config["flash_start_enabled"] = flash_sale.START_ENABLED is True
             self.server.config["flash_sale"] = state
-            if app is not None:
+            if launcher is not None:
+                print("[信息] 闪购助手：本程序文件夹里有它的后台（{}），开始查看 {} 的状态".format(
+                    launcher, self._flash_where()))
+            elif app is not None:
                 print("[信息] 闪购助手：已装，开始查看 {} 的状态".format(self._flash_where()))
             else:
                 print("[信息] 闪购助手：没找到程序，但 {} 的 /status 像闪购助手的回话，开始查看它的状态（没有「打开闪购助手」）"
@@ -142,10 +178,27 @@ class FlashSaleMixin:
             print("[警告] 闪购助手：启动时出错（{}），这一次不显示闪购按钮".format(type(exc).__name__))
             self._flash_on = False
             self._flash_app = None
+            self._flash_launcher = None
             self.server.config.pop("flash_sale", None)
             self.server.config.pop("flash_start_enabled", None)
 
     # ---- 找程序 ----
+
+    def _flash_locate_launcher(self):
+        """本程序文件夹里有没有闪购助手的后台（flash/launcher.mjs，只看文件在不在）→ 路径或 None。控制端口不在
+        8765–8774 的那一份（开发副本）一律当没有：终端一行，行为和没有 flash/ 时一样。"""
+        try:
+            found = flash_sale.find_launcher(platform=self._flash_platform)
+        except Exception:
+            return None
+        if found is None:
+            return None
+        port = getattr(self.server, "port", None)
+        if not flash_sale.launch_port_ok(port):
+            self._flash_log_once("launch:port",
+                                 "[信息] 闪购助手：控制端口 {} 不在 8765–8774 里，这一份不拉起它的后台".format(port))
+            return None
+        return found
 
     def _flash_locate(self):
         """找一次 .app（只看文件系统）→ (路径或 None, 按先后看过的位置)。settings.json 里指定的位置优先，用不了的跳过
@@ -174,17 +227,26 @@ class FlashSaleMixin:
         """控制页打开闪购浮层时发的 flash_find（handle_control 调，同步）：再找一次 .app，装完、挪完、改了 settings.json
         都不用重启。不带参数（带了也不看）：找的位置只来自 settings.json 和写死的候选位置。只看文件系统，不连 9334。
         没有闪购按钮时什么都不做（没有按钮就打不开浮层）。找到的和上次一样：什么都不做、不打印；不一样：终端一行（找到了
-        哪一个，或者和启动时同一句「没找到」），交回发布的协程（状态里的 app_found 变了才真的广播）。"""
+        哪一个，或者和启动时同一句「没找到」），交回发布的协程（状态里的 app_found 变了才真的广播）。
+        0.21.0 起连本程序文件夹里的 flash/launcher.mjs 一起再看一次（只看文件在不在，不拉起）：它来了、走了各一行；
+        它在的时候 .app 没了不打「没找到」（「打开闪购助手」照样有）。flash/ 前后都没有时，打印和 0.20.0 一样。"""
         if not self._flash_on:
             return None
         found, looked = self._flash_locate()
-        if found == self._flash_app:
+        launcher = self._flash_locate_launcher()
+        if found == self._flash_app and launcher == self._flash_launcher:
             return None
-        if found is None:
-            self._flash_log_missing(looked)
-        else:
-            print("[信息] 闪购助手：找到了 {}".format(found))
-        self._flash_app = found
+        if launcher != self._flash_launcher:
+            if launcher is None:
+                print("[信息] 闪购助手：本程序文件夹里它的后台不在了（{}）".format(self._flash_launcher))
+            else:
+                print("[信息] 闪购助手：找到了它的后台 {}".format(launcher))
+        if found != self._flash_app:
+            if found is not None:
+                print("[信息] 闪购助手：找到了 {}".format(found))
+            elif launcher is None:
+                self._flash_log_missing(looked)
+        self._flash_app, self._flash_launcher = found, launcher
         return self._flash_refresh()
 
     def _start_flash_watch(self):
@@ -218,6 +280,7 @@ class FlashSaleMixin:
             await self._flash_sleep(self._flash_interval())
 
     async def _flash_tick(self):
+        self._flash_reap()
         kind, value = await self._flash_fetch(self._flash_url)
         base = self._flash_base = self._flash_tracker.update(kind, value, self._flash_mono())
         event = self._flash_check_control(base)
@@ -225,6 +288,18 @@ class FlashSaleMixin:
         self._flash_log_transition(base)
         if event is not None:
             await self._flash_control_event(*event)
+
+    def _flash_reap(self):
+        """每一跳轮询顺手做：这次运行里拉起的后台要是已经退出，poll 一次把它回收掉（不然它在进程表里一直留着一行），
+        并把引用清掉；还在就留着。只 poll，绝不结束它。出什么错都不挡这一跳。"""
+        proc = self._flash_proc
+        if proc is None:
+            return
+        try:
+            if proc.poll() is not None:
+                self._flash_proc = None
+        except Exception:
+            pass
 
     def _flash_interval(self):
         boost = self._flash_boost_until
@@ -238,7 +313,7 @@ class FlashSaleMixin:
         return self._flash_wake_ev
 
     async def _flash_sleep(self, sec):
-        """睡 sec 秒，或者被 _flash_wake 叫醒（点了「打开」open 返回 0、控制指令被接受）。"""
+        """睡 sec 秒，或者被 _flash_wake 叫醒（点了「打开」open 返回 0 或拉起了后台、控制指令被接受）。"""
         ev = self._flash_wake_event()
         try:
             await asyncio.wait_for(ev.wait(), sec)
@@ -255,14 +330,16 @@ class FlashSaleMixin:
     def _flash_compose(self):
         """最近一次查到的状态叠上此刻控制指令的进度：control 换成 {"action", "phase"}（不带 until：它不变，
         但下发了也没用，页面不自己计时），attention 跟着重算（开始、继续被接受后等生效的那 30 秒里，有几种情况
-        不算要人处理，见 flash_sale.attention）；再带上 app_found（找没找到 .app）。每次一个新 dict，不原地改 base。"""
+        不算要人处理，见 flash_sale.attention）；再带上 app_found（找没找到 flash/ 里的后台或 .app）。每次一个新 dict，
+        不原地改 base。"""
         base = self._flash_base
         if base is None:
             return None
         ctl = self._flash_ctl
         shown = None if ctl is None else {"action": ctl["action"], "phase": ctl["phase"]}
-        # 找没找到 .app：false 时页面不画「打开闪购助手」（launch-7 B）。每一份都带，hello 和广播一样
-        state = dict(base, control=shown, app_found=self._flash_app is not None)
+        # 找没找到（flash/ 里的后台或 .app）：false 时页面不画「打开闪购助手」（launch-7 B）。每一份都带，hello 和广播一样
+        state = dict(base, control=shown,
+                     app_found=self._flash_app is not None or self._flash_launcher is not None)
         if base.get("control") != shown:
             state["attention"] = flash_sale.attention(state)
         return state
@@ -356,8 +433,24 @@ class FlashSaleMixin:
     def _open_flash_helper(self):
         """控制页的 open_flash_helper 指令（handle_control 调，同步）。没装、或上一次还没返回就什么都不做。
         放后台跑，不在这里 await：免得挡住同一页面后面的「停止」（同 retranslate、apply_update）。
-        手机同看发不进来（app/viewer.py _handle_inbound 只认 retranslate），浮窗页的入站一律丢弃。"""
-        if self._flash_app is None or self._flash_opening:
+        手机同看发不进来（app/viewer.py _handle_inbound 只认 retranslate），浮窗页的入站一律丢弃。
+        0.21.0 起本程序文件夹里有 flash/ 时走 _flash_launch_run（内置拉起），没有时照旧 open -a；内置拉起只收控制页
+        发的（同开始、继续）：没带 Origin 的本机进程发来的不拉起，终端一行。消息里别的键一概不看。
+        拉起还在进行时控制页再点一次：不再拉，只把已经说过的进度句再发一遍。页面每点一次都先清掉浮层里那一句
+        （web/app.js），不补的话要一直空到结果出来，看起来像没点上。"""
+        if self._flash_opening:
+            if self._flash_launch_said is not None and CONTROL_SOURCE.get() == "page":
+                self._spawn(self._flash_say_again())
+            return None
+        launcher = self._flash_launcher
+        if launcher is not None:
+            if CONTROL_SOURCE.get() != "page":
+                print("[信息] 闪购助手：没带 Origin 的本机进程发来的「打开」不拉起后台，要在控制页上点")
+                return None
+            self._flash_opening = True
+            self._spawn(self._flash_launch_run(launcher))
+            return None
+        if self._flash_app is None:
             return None
         self._flash_opening = True
         self._spawn(self._flash_open_run())
@@ -420,6 +513,226 @@ class FlashSaleMixin:
                   "Couldn’t open Flash Sale Helper (open returned {}, system errors {}). "
                   "Double-click Flash Sale Helper in Finder to try again.").format(
                       rc, L("、", ", ").join(str(c) for c in codes))
+
+    # ---- 内置拉起（0.21.0）：本程序文件夹里有 flash/ 时，「打开闪购助手」走这里 ----
+
+    def _flash_speed_up(self):
+        """接下来 BOOST_SEC 秒里每 3 秒查一次，并马上查一次（同 open 返回 0、控制指令被接受之后）。"""
+        self._flash_boost_until = self._flash_mono() + flash_sale.BOOST_SEC
+        self._flash_wake()
+
+    async def _flash_say(self, text):
+        """写进闪购浮层的那一句（notice，where=flash）。浮层里后到的一句换掉前一句；页脚照样一句一句排队
+        （每句至少停 10 秒，同一句不重复排，见 web/app.js queueNotice）。广播出错不往外抛。"""
+        try:
+            await self.server.broadcast({"type": "notice", "where": "flash", "text": text})
+        except Exception as exc:
+            self._flash_log_once("say:" + type(exc).__name__,
+                                 "[警告] 闪购助手：发提示出错（{}）".format(type(exc).__name__))
+
+    async def _flash_say_again(self):
+        """拉起还在进行时再点一次：把已经说过的进度句再发一遍。到真正要发的这一刻再看一次：结果已经要出来了
+        （_flash_launch_said 清掉了）就什么都不发，免得它排到结果后面、浮层里最后留下的成了进度句。"""
+        said = self._flash_launch_said
+        if said is not None:
+            await self._flash_say(said)
+
+    async def _flash_launch_run(self, launcher):
+        """内置拉起：放后台跑（_open_flash_helper 起的任务）。结果那一句发成 notice（where=flash）；任何异常都吞掉，
+        只影响闪购。说完结果就放开防连点；后台起来以后还要再看它一会儿（_flash_watch_started），那一段不挡下一次点击。"""
+        started = None
+        try:
+            try:
+                text, started = await self._flash_launch_try(launcher)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                print("[警告] 闪购助手：拉起后台时出错（{}）".format(type(exc).__name__))
+                text = self._flash_launch_failure_text()
+            self._flash_launch_said = None      # 结果要出来了：这之后再点不再补进度句，免得它排到结果后面
+            await self._flash_say(text)
+        finally:
+            self._flash_opening = False
+            self._flash_launch_said = None
+        if started is not None:
+            try:
+                await self._flash_watch_started(started)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                print("[警告] 闪购助手：后台起来以后再看它时出错（{}）".format(type(exc).__name__))
+
+    async def _flash_launch_try(self, launcher):
+        """→ (写进浮层的那一句, 起来以后还要再看一会儿的进程或 None)。先后：
+        1. 当场读一次 /status。连不上不一定是没人在听（连接阶段超时也算连不上，见 flash_sale.fetch_status）：隔
+           LAUNCH_POLL_SEC 秒再读一次，两次都连不上才往下走。有应答就不拉（_flash_answered）；
+        2. 往下走先说一句「正在打开闪购助手…」（找 Node、等应答加起来最坏几十秒，不能一直没动静）；
+        3. 这次运行里拉起的那个进程还在、或上次记下的进程号还是它（flash_sale.recorded_launcher）：不再拉，只等它应答；
+        4. 否则找 Node（flash_sale.find_node，最坏十几秒，放线程里跑），起进程之前再读一次 /status（这期间有了应答
+           就不拉），然后拉起、记下进程号。读完到起进程之间没有 await：同一时刻不会有第二个任务走到这里（_flash_opening）；
+        5. 等它应答（_flash_wait_up）。有应答：「闪购助手已打开。」，进程交回去再看一会儿。没等到：后台还在，说「还开着，
+           但没有回应」；这一次点击拉起的进程自己以 0 退出了，也说这一句（按 ⌘Q 再点）；别的情况（以非 0 退出、以前拉起
+           这次只是在等的那个退出了、记下的进程不在了）说「没能打开」。
+        哪一种技术原因只进终端；浮层里的句子不带 Node、端口这类词。"""
+        where = self._flash_where()
+        kind, value = await self._flash_fetch(self._flash_url)
+        if kind == "unreachable":
+            await self._flash_launch_sleep(flash_sale.LAUNCH_POLL_SEC)
+            kind, value = await self._flash_fetch(self._flash_url)
+        if kind != "unreachable":
+            return self._flash_answered(kind, value, where), None
+        self._flash_launch_said = self._flash_opening_text()
+        await self._flash_say(self._flash_launch_said)
+        loop = asyncio.get_running_loop()
+        recorded = self._flash_recorded or flash_sale.recorded_launcher
+        proc = self._flash_proc
+        fresh = False       # 这一次点击自己拉起的（True），还是以前拉起、这次只是等它应答的
+        if proc is not None and proc.poll() is None:
+            pid = proc.pid
+        else:
+            self._flash_proc = proc = None
+            pid = await loop.run_in_executor(None, recorded)
+        if pid is not None:
+            print("[信息] 闪购助手：上次拉起的后台（进程号 {}）还在，不再拉一次，等 {} 应答".format(pid, where))
+        else:
+            node, why = await loop.run_in_executor(None, self._flash_find_node or flash_sale.find_node)
+            if node is None:
+                print("[警告] 闪购助手：没有拉起后台：{}".format(_NODE_PROBLEMS.get(why, why)))
+                return self._flash_launch_failure_text(), None
+            kind, value = await self._flash_fetch(self._flash_url)
+            if kind != "unreachable":
+                return self._flash_answered(kind, value, where), None
+            argv = flash_sale.launch_argv(node, launcher)
+            print("[信息] 闪购助手：拉起后台 {}".format(" ".join(argv)))
+            proc = (self._flash_start_launcher or flash_sale.spawn_launcher)(argv, flash_sale.launch_env())
+            self._flash_proc = proc
+            fresh = True
+            pid = proc.pid
+            try:
+                wrote = bool((self._flash_write_record or flash_sale.write_launch_record)(pid, launcher))
+            except Exception:
+                wrote = False
+            print("[信息] 闪购助手：后台已拉起，进程号 {}{}".format(pid, "" if wrote else "（没能记下进程号）"))
+        self._flash_speed_up()
+        if await self._flash_wait_up(proc, where):
+            self._flash_speed_up()
+            return self._flash_opened_text(), proc
+        if proc is not None:
+            rc = proc.poll()
+            alive = rc is None
+        else:
+            rc = None
+            alive = (await loop.run_in_executor(None, recorded)) is not None
+        if alive:
+            print("[警告] 闪购助手：后台（进程号 {}）还在，但 {} 一直连不上".format(pid, where))
+            return self._flash_silent_text(), None
+        if rc == 0 and fresh:
+            # 这一次点击刚拉起的进程自己以 0 退出而接口一直连不上：再点一次、回退入口多半还是同样的结果，所以说的是
+            # 按 ⌘Q 那一句。以前拉起、这次只是在等的那个退出了（比如人刚照那一句按了 ⌘Q）：说「没能打开」，再点一次会重新拉
+            print("[警告] 闪购助手：拉起的后台（进程号 {}）是自己以返回码 0 退出的，{} 一直连不上".format(pid, where))
+            return self._flash_silent_text(), None
+        return self._flash_launch_failure_text(), None
+
+    def _flash_answered(self, kind, value, where):
+        """点了「打开闪购助手」、读 /status 有应答时（不拉起）→ 写进浮层的那一句：像闪购助手的回话（flash_sale.status_refusal）
+        说「已经开着」，读不出说「读不到状态」。顺手让轮询快查一阵，浮层里的状态跟得上。"""
+        self._flash_speed_up()
+        refusal = flash_sale.status_refusal(kind, value)
+        if refusal is None:
+            print("[信息] 闪购助手：{} 上已经有闪购助手在应答，不再拉起".format(where))
+            return self._flash_already_text()
+        detail = value if kind == "bad_response" and isinstance(value, str) else refusal
+        print("[警告] 闪购助手：{} 上有东西在应答，但读不出闪购助手的状态（{}），没有拉起".format(where, detail))
+        return self._flash_unreadable_text()
+
+    async def _flash_wait_up(self, proc, where):
+        """每 LAUNCH_POLL_SEC 秒读一次 /status，最多 LAUNCH_WAIT_SEC 秒。有应答 → True：看的是接口有没有应答，不看
+        这个进程的退出码（它退出了、接口却有应答，也算起来了）。它退出了而接口还是连不上、或者到点了 → False，终端一行。
+        proc 是这次运行里拉起的那个进程（只 poll）；None = 只有记下的进程号，没有进程对象可看，等到点为止。"""
+        deadline = self._flash_mono() + flash_sale.LAUNCH_WAIT_SEC
+        while True:
+            await self._flash_launch_sleep(flash_sale.LAUNCH_POLL_SEC)
+            rc = None if proc is None else proc.poll()
+            kind, _value = await self._flash_fetch(self._flash_url)
+            if kind != "unreachable":
+                return True
+            if rc is not None:
+                print("[警告] 闪购助手：后台退出了（返回码 {}），{} 还是连不上".format(rc, where))
+                return False
+            if self._flash_mono() >= deadline:
+                print("[警告] 闪购助手：等了 {} 秒，{} 还是连不上".format(flash_sale.LAUNCH_WAIT_SEC, where))
+                return False
+
+    async def _flash_watch_started(self, proc):
+        """起来以后再看一会儿：接口第一次有应答后的 _LAUNCH_WATCH_SEC 秒里，每 LAUNCH_POLL_SEC 秒 poll 一次这次运行里
+        拉起的那个进程（只 poll）。它以非 0 退出、接口又连不上了：终端一行，浮层里补一句「没能打开」（正好又有一次
+        拉起在进行时不补：那一次自己会说结果）。它还在、返回码是 0、或者退出了但接口还有应答，都不说话。
+        这期间又拉起了新的一个：不再看这一个。"""
+        where = self._flash_where()
+        deadline = self._flash_mono() + _LAUNCH_WATCH_SEC
+        while self._flash_mono() < deadline:
+            await self._flash_launch_sleep(flash_sale.LAUNCH_POLL_SEC)
+            if self._flash_proc is not None and self._flash_proc is not proc:
+                return
+            rc = proc.poll()
+            if rc is None:
+                continue
+            if self._flash_proc is proc:
+                self._flash_proc = None
+            if rc != 0:
+                kind, _value = await self._flash_fetch(self._flash_url)
+                if kind == "unreachable":
+                    print("[警告] 闪购助手：后台起来以后又退出了（返回码 {}），{} 又连不上了".format(rc, where))
+                    if not self._flash_opening:
+                        await self._flash_say(self._flash_launch_failure_text())
+            return
+
+    # 内置拉起写进浮层的几句。一律叫「闪购助手」（和面板现有的叫法一致），不带 Node、端口号这类词；只写看到的和
+    # 人能做的，哪一种技术原因只进终端
+
+    @staticmethod
+    def _flash_opening_text():
+        """确定要往下走（拉起，或等已经拉起的那个应答）时先说的一句；结果出来以后被结果那一句换掉。"""
+        return L("正在打开闪购助手…", "Opening Flash Sale Helper…")
+
+    @staticmethod
+    def _flash_opened_text():
+        """接口有应答了。只说到这一步：专用 Chrome 的窗口出没出来，这里看不到。"""
+        return L("闪购助手已打开。", "Flash Sale Helper is open.")
+
+    @staticmethod
+    def _flash_already_text():
+        """点的时候接口有应答、像闪购助手的回话：没有再拉一份。"""
+        return L("闪购助手已经开着，没有再打开一次。刚退出专用 Chrome 的话，等几秒再点。",
+                 "Flash Sale Helper is already open. It wasn’t opened again. "
+                 "If you just quit the dedicated Chrome, wait a few seconds, then click again.")
+
+    @staticmethod
+    def _flash_unreadable_text():
+        """点的时候接口有应答、但读不出闪购助手的状态：没有再拉一份。"""
+        return L("闪购助手现在读不到状态，所以没有再打开一次。过几秒再看；一直这样的话，在专用 Chrome 里按 ⌘Q 退出，再点一次。",
+                 "Flash Sale Helper’s status can’t be read right now, so it wasn’t opened again. "
+                 "Check again in a few seconds. If it stays this way, press ⌘Q in the dedicated Chrome "
+                 "to quit it, then click again.")
+
+    @staticmethod
+    def _flash_silent_text():
+        """后台还在（这次运行里拉起的进程还在，或记下的进程号还是它），但等到点接口也没有应答。再点一次也不会再拉
+        一份，所以说的是怎么让它退出。这一次点击拉起的进程自己以 0 退出、接口却一直连不上时也说这一句：那时再点一次、
+        用回退入口多半还是同样的结果，能做的同样是在专用 Chrome 里按 ⌘Q。"""
+        return L("闪购助手的后台还开着，但没有回应。在专用 Chrome 里按 ⌘Q 退出，等几秒，再点一次「打开闪购助手」。",
+                 "Flash Sale Helper’s background process is still open, but it isn’t responding. "
+                 "Press ⌘Q in the dedicated Chrome to quit it, wait a few seconds, "
+                 "then click Open Flash Sale Helper again.")
+
+    @staticmethod
+    def _flash_launch_failure_text():
+        """没找到运行它要用的程序、起进程出错、拉起以后没起来（或起来以后又退出了）。"""
+        return L("闪购助手没能打开，字幕和翻译不受影响。可以再点一次「打开闪购助手」；还是打不开的话，"
+                 "先用回退文件夹里的入口单独打开闪购助手。",
+                 "Flash Sale Helper didn’t open. Captions and translation aren’t affected. "
+                 "Click Open Flash Sale Helper to try again. If it still doesn’t open, "
+                 "open Flash Sale Helper on its own from the shortcut in the fallback folder.")
 
     # ---- 开始、停止、继续 ----
 

@@ -24,9 +24,10 @@ from aiohttp.test_utils import TestServer
 
 from app import flash_sale as fs
 
-# tests/conftest.py 的 autouse 夹具在每条用例开始前才换；收集时（模块导入时）这里拿到的是真的那两个
+# tests/conftest.py 的 autouse 夹具在每条用例开始前才换；收集时（模块导入时）这里拿到的是真的那几个
 REAL_CONTROL_BASE = fs.CONTROL_BASE
 REAL_CONTROL_TOKEN_PATH = fs.control_token_path
+REAL_FIND_NODE = fs.find_node          # 只拿来比是不是同一个函数，绝不调用（真的那个会跑登录 shell、跑 node）
 
 FAKE_TOKEN = "7e57" * 16
 OTHER_TOKEN = "c0de" * 16
@@ -682,17 +683,22 @@ def test_tests_never_reach_the_real_control_port_or_the_real_token(tmp_path, mon
 @pytest.fixture(scope="module")
 def seen_from_a_module_fixture():
     """模块级夹具比函数级的 autouse 夹具先搭好：这里看到的只可能是 conftest 会话级那一层换过的值。只取值、拼路径，
-    不读、不连。"""
+    不读、不连。找 Node 的函数只记下是哪一个，不调用：万一没换掉，调用就是真的跑登录 shell、跑 node。"""
     return {"base": fs.CONTROL_BASE, "status": fs.STATUS_URL, "token": fs.control_token_path(),
-            "apps": tuple(fs.app_candidates())}
+            "apps": tuple(fs.app_candidates()),
+            "launcher": fs.launcher_dir(), "node": fs.find_node, "record": fs.launch_record_path()}
 
 
 def test_fixtures_wider_than_one_test_never_see_the_real_port_or_the_real_token(seen_from_a_module_fixture):
     """conftest 的会话级那一层：模块级、会话级的夹具里（例如在那里造一个 Pipeline，构造时就取控制地址），
-    控制地址、状态地址、密钥位置、程序位置也都是换过的。只有函数级那一层的话，这条是红的。"""
+    控制地址、状态地址、密钥位置、程序位置也都是换过的；0.21.0 起 flash/ 的位置、找 Node 的函数、进程号文件的位置
+    同样。只有函数级那一层的话，这条是红的。"""
     seen = seen_from_a_module_fixture
     assert ":9334" not in seen["base"] and ":9334" not in seen["status"]
     path = seen["token"]
     assert isinstance(path, Path) and not path.exists()
     assert path != REAL_CONTROL_TOKEN_PATH() and "FlashSaleHelper" not in str(path)
     assert seen["apps"] and not any(Path(app).exists() for app in seen["apps"])
+    assert not seen["launcher"].exists()
+    assert seen["node"] is not REAL_FIND_NODE
+    assert not seen["record"].exists()

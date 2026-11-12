@@ -5,7 +5,8 @@
 flash_sale.app_path（本机指定的位置，configured_app 只认完整路径、名字是 APP_NAMES 之一的），再看 /Applications、
 ~/Applications，先新名字、再旧名字（APP_NAMES：闪购助手 0.10.0 起装成 Flash Sale Helper.app，旧版装的 闪购助手.app
 下一次安装时挪走）；按完整路径判断、按完整路径 open -a，不跑 mdfind、不按 bundle id。settings 由调用方读好交进来，
-这里不读文件。
+这里不读文件。0.21.0 起先看本程序文件夹里的 flash/（launcher_dir、find_launcher）：有 launcher.mjs 就由
+app/pipeline_flash.py 直接拉起它的后台，这里只给位置、argv、环境和起进程的那一下；没有就照旧找 .app。
 
 这里只有纯函数和一个记计时的小类，不依赖 Pipeline，不广播、不打印；接线在 app/pipeline_flash.py。
 不是界面文件：界面文字在前端按代码映射（web/flash.js），这里只产出代码、数字和闪购助手给的数据。
@@ -40,7 +41,9 @@ import json
 import math
 import os
 import re
+import shutil
 import stat
+import subprocess
 import sys
 import unicodedata
 from datetime import datetime, timezone
@@ -55,7 +58,7 @@ STATUS_URL = "http://127.0.0.1:9334/status"
 
 POLL_OK_SEC = 3          # 连上了：每 3 秒查一次
 POLL_DOWN_SEC = 15       # 连不上或读不出：每 15 秒查一次
-BOOST_SEC = 30           # 点了「打开闪购助手」、open 返回 0 之后这么久里一律 3 秒，好尽快看到它起来
+BOOST_SEC = 30           # 点了「打开闪购助手」、open 返回 0、或把后台拉起来之后这么久里一律 3 秒，好尽快看到它起来
 STALE_SEC = 15           # 连得上但 updated_at 超过这么久没更新：陈旧
 STUCK_SEC = 60           # 商品停着、该续开却一直没续开，连续这么久才算卡住（续开实测最长 30–40 秒）
 # 卡住计时表里不在列表上的商品留多久、表最多记几个（见 StatusTracker）。闪购助手 0.8.0 起每翻完一轮刷新一次
@@ -71,6 +74,28 @@ OPEN_OUTPUT_SHOW = 300
 SETTINGS_KEY = "flash_sale"
 SETTINGS_APP_PATH = "app_path"
 APP_PATH_MAX = 4096      # 比这还长的不是手写的路径
+
+# 内置拉起（0.21.0）。要求照闪购助手那边的约定：放进新的会话；标准输入、输出、错误都不接回本程序；环境里 FSA_ 开头的
+# 变量全部去掉；入口文件名不改。只在控制端口是 8765–8774 的那一份里拉起（开发副本用别的端口，拉不起）
+LAUNCHER_DIR_NAME = "flash"
+LAUNCHER_NAME = "launcher.mjs"
+NODE_MIN_MAJOR = 22
+NODE_FIXED = ("/usr/local/bin/node", "/opt/homebrew/bin/node")
+NODE_HOME = (".volta", "bin", "node")
+NODE_SHELL = ("/bin/zsh", "-lc", "command -v node")
+NODE_SHELL_TIMEOUT_SEC = 10
+NODE_VERSION_TIMEOUT_SEC = 5
+LAUNCH_ENV_DROP = "FSA_"
+LAUNCH_PORTS = range(8765, 8775)
+# 拉起以后最多等这么久看 /status 有没有人应答。它要大于后台自己最长约 25 秒的启动等待
+LAUNCH_WAIT_SEC = 40
+LAUNCH_POLL_SEC = 1
+# 后面接进程号：只读那一个进程的命令行。-ww：不按终端宽度（或环境里的 COLUMNS）截断，完整路径才比得上
+LAUNCH_PS = ("/bin/ps", "-ww", "-o", "command=", "-p")
+LAUNCH_PS_TIMEOUT_SEC = 2
+# 本程序自己记的进程号（和拉起的那个 launcher 的完整路径）：只用来看它还在不在，绝不用它结束进程
+LAUNCH_RECORD = ("logs", "flash-launcher.json")
+_NODE_VERSION = re.compile(r"v?(\d{1,4})\.")
 
 # 控制（契约「控制(0.8.0 起)」）。地址写死；tests/conftest.py 把它换成没人听的端口，测试绝不碰真的 9334
 CONTROL_BASE = "http://127.0.0.1:9334"
@@ -235,7 +260,8 @@ def open_argv(path):
     """按完整路径打开：检测到的和打开的是同一个东西（find_app 找到的那一份；两个名字都认以后没有缺省的那一个）。
     不按 bundle id 打开（它不进公开仓库）。完整路径是 argv 里的一个元素，交给 create_subprocess_exec、不经 shell：
     「Flash Sale Helper.app」里的空格原样留着，不拆、不转义。
-    不带任何来自页面的参数：控制页发来的指令只有一个类型，argv 写死在这里。"""
+    不带任何来自页面的参数：控制页发来的指令只有一个类型，argv 写死在这里。
+    这是没有 flash/ 时的旧路；有 flash/ 时的 argv 见 launch_argv。"""
     return ["open", "-a", str(path)]
 
 
@@ -268,6 +294,201 @@ def open_output_text(raw):
     text = raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
     text = _TEXT_DROP.sub("", _SPACE.sub(" ", text)).strip()
     return text if len(text) <= OPEN_OUTPUT_SHOW else text[:OPEN_OUTPUT_SHOW] + "…"
+
+
+# ---- 内置拉起（0.21.0 起） ------------------------------------------------------------------
+
+def launcher_dir():
+    """本程序文件夹里放闪购助手后台的那个子文件夹（flash/：装机时单独放进去，不入库）。每次调用时现算、不写成模块常量：
+    tests/conftest.py 把这个函数换成指向不存在的路径，测试里走不到真的 launcher.mjs。"""
+    return Path(__file__).resolve().parent.parent / LAUNCHER_DIR_NAME
+
+
+def find_launcher(platform=None, folder=None):
+    """flash/ 里有 launcher.mjs（是文件，不是文件夹）就返回它的路径；没有、或不是 macOS 返回 None。只看文件在不在，
+    不读、不执行。folder 缺省时在调用这一刻取 launcher_dir()。"""
+    if (sys.platform if platform is None else platform) != "darwin":
+        return None
+    try:
+        path = Path(launcher_dir() if folder is None else folder) / LAUNCHER_NAME
+        return path if path.is_file() else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def launch_port_ok(port):
+    """控制端口在 LAUNCH_PORTS（8765–8774）里的那一份才拉起后台：开发副本、测试副本用别的端口，一律不拉起。"""
+    return isinstance(port, int) and not isinstance(port, bool) and port in LAUNCH_PORTS
+
+
+def node_major(text):
+    """`node --version` 的输出（v26.13.0）→ 主版本号；认不出返回 None。"""
+    if not isinstance(text, str):
+        return None
+    match = _NODE_VERSION.match(text.strip())
+    return int(match.group(1)) if match else None
+
+
+def _node_usable(path):
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def _node_from_shell():
+    """跑一次登录 shell 问 node 在哪（NODE_SHELL），交回它的标准输出。超时、起不来的异常原样往外抛，find_node 接。"""
+    done = subprocess.run(list(NODE_SHELL), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, timeout=NODE_SHELL_TIMEOUT_SEC)
+    return done.stdout.decode("utf-8", "replace")
+
+
+def _node_version(node):
+    done = subprocess.run([str(node), "--version"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, timeout=NODE_VERSION_TIMEOUT_SEC)
+    return done.stdout.decode("utf-8", "replace")
+
+
+def find_node(which=None, usable=None, shell=None, version=None, home=None):
+    """→ (node 的完整路径, None)，或 (None, 原因代码)：missing、no_version、too_old。先后：PATH 里的 node、NODE_FIXED、
+    家目录下的 NODE_HOME，都没有再跑一次登录 shell（NODE_SHELL，取输出最后一个非空行，必须是完整路径）；再查主版本
+    不低于 NODE_MIN_MAJOR。找到的第一个版本太低就是 too_old，不接着找下一个。
+    会起子进程、最坏十几秒：在事件循环里要放 run_in_executor。几样缺省值都在调用这一刻才取；tests/conftest.py 把
+    整个函数换成「什么都找不到」，测试里绝不真的跑登录 shell、真的跑 node。"""
+    which = shutil.which if which is None else which
+    usable = _node_usable if usable is None else usable
+    shell = _node_from_shell if shell is None else shell
+    version = _node_version if version is None else version
+    candidates = []
+    try:
+        candidates.append(which("node"))
+    except (OSError, ValueError, TypeError):
+        pass
+    candidates.extend(NODE_FIXED)
+    try:
+        base = Path.home() if home is None else Path(home)
+        candidates.append(str(base.joinpath(*NODE_HOME)))
+    except (RuntimeError, KeyError, OSError):
+        pass                      # 取不到家目录：少看一处
+    node = None
+    for item in candidates:
+        try:
+            if item and usable(str(item)):
+                node = str(item)
+                break
+        except (OSError, ValueError, TypeError):
+            continue
+    if node is None:
+        try:
+            text = shell()
+            lines = [line.strip() for line in text.splitlines() if line.strip()] if isinstance(text, str) else []
+            if lines and os.path.isabs(lines[-1]) and usable(lines[-1]):
+                node = lines[-1]
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+            node = None
+    if node is None:
+        return None, "missing"
+    try:
+        major = node_major(version(node))
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        major = None
+    if major is None:
+        return None, "no_version"
+    if major < NODE_MIN_MAJOR:
+        return None, "too_old"
+    return node, None
+
+
+def launch_argv(node, launcher):
+    """argv 写死在后端：页面发来的任何东西都进不来。不经 shell；带空格的路径是 argv 里的一个元素，不拆、不转义。"""
+    return [str(node), str(launcher)]
+
+
+def launch_env(environ=None):
+    """交给后台的环境：本程序的环境去掉所有 LAUNCH_ENV_DROP（FSA_）开头的变量。新造一份，传进来的不改。"""
+    source = os.environ if environ is None else environ
+    return {key: value for key, value in source.items() if not key.startswith(LAUNCH_ENV_DROP)}
+
+
+def spawn_launcher(argv, env, popen=None):
+    """脱离着起：新会话、三个标准流都接 /dev/null。返回 Popen：调用方留着它，只用来 poll（看它还在不在、回收它），
+    本程序绝不结束它。env 传 launch_env() 给的那一份；传 None 时这里自己取一份（None 交给 Popen 是「原样继承」，
+    FSA_ 开头的变量就带过去了）。pytest 里不传 popen 就拒绝（测试绝不真的拉起）。
+    用 subprocess.Popen，不用 asyncio 的子进程：事件循环收尾时不许连带动它。"""
+    if popen is None:
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            raise RuntimeError("tests never start the real helper launcher")
+        popen = subprocess.Popen
+    if env is None:
+        env = launch_env()
+    # 不指定工作目录（cwd）是有意的：子进程沿用本程序的工作目录，本程序不为它另选一个；launcher 在 argv 里是完整路径
+    return popen(list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                 env=env, start_new_session=True, close_fds=True)
+
+
+def launch_record_path():
+    """本程序自己记进程号的文件（logs/ 不入库，本程序退出后还在）。每次调用时现算：tests/conftest.py 把它换成
+    不存在的路径。"""
+    return Path(__file__).resolve().parent.parent.joinpath(*LAUNCH_RECORD)
+
+
+def write_launch_record(pid, launcher=None, path=None):
+    """记下刚拉起的后台：进程号、launcher 的完整路径（解开符号链接以后的）、时刻。写成了 True，写不了 False（不抛）。
+    launcher 传拉起时 argv 里的那一个（find_launcher 给的）：launcher_dir 已经解开过符号链接，flash/ 和里面的文件是
+    装机时放进去的普通文件夹、普通文件，所以记下的这条就是那个进程命令行里的那条。"""
+    path = launch_record_path() if path is None else path
+    try:
+        doc = {"pid": int(pid)}
+        if launcher is not None:
+            doc["launcher"] = os.path.realpath(os.fspath(launcher))
+        doc["at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        Path(path).write_text(json.dumps(doc) + "\n", encoding="utf-8")
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _launch_record(path=None):
+    """读记录 → (进程号, 记下的 launcher 完整路径)。读不出、不是对象、进程号不是大于 1 的整数 → (None, None)；
+    没有 launcher 这一项、或它不是一条以 LAUNCHER_NAME 结尾的完整路径 → (进程号, None)。"""
+    path = launch_record_path() if path is None else path
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError, RecursionError):
+        return None, None
+    pid = doc.get("pid") if isinstance(doc, dict) else None
+    if not (isinstance(pid, int) and not isinstance(pid, bool) and pid > 1):
+        return None, None
+    launcher = doc.get("launcher")
+    if not (isinstance(launcher, str) and os.path.isabs(launcher)
+            and os.path.basename(launcher) == LAUNCHER_NAME):
+        launcher = None
+    return pid, launcher
+
+
+def read_launch_record(path=None):
+    """记下的进程号；没记过、读不出、不是大于 1 的整数 → None。"""
+    return _launch_record(path)[0]
+
+
+def launcher_command(pid):
+    """那个进程号现在的命令行（ps 的一行）；进程不在了是空串，查不了是 None。只读。"""
+    try:
+        done = subprocess.run(list(LAUNCH_PS) + [str(int(pid))], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=LAUNCH_PS_TIMEOUT_SEC)
+        return done.stdout.decode("utf-8", "replace")
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return None
+
+
+def recorded_launcher(path=None, command=None):
+    """上次记下的进程号现在还是不是本程序拉起的那个 launcher：是 → 进程号；不是、没记过、查不了 → None。只看，不结束。
+    那个进程的命令行里要有记录里那条 launcher 的完整路径（进程号已经换成别的程序、或是别处的另一个 launcher.mjs
+    都不算）；没有这一项的旧记录才退回按文件名 LAUNCHER_NAME 判。会起一次 ps：在事件循环里要放 run_in_executor。"""
+    pid, launcher = _launch_record(path)
+    if pid is None:
+        return None
+    text = (launcher_command if command is None else command)(pid)
+    if not isinstance(text, str):
+        return None
+    return pid if (LAUNCHER_NAME if launcher is None else launcher) in text else None
 
 
 # ---- 取 /status ----------------------------------------------------------------------------

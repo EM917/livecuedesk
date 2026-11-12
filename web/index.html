@@ -206,7 +206,7 @@
       <!-- 闪购浮层：状态，加顶部一排按钮。按钮只替人按下闪购助手面板上的那个大按钮（开始、停止、继续，闪购助手 0.8.0 起，
            app.js 发 flash_control，后端带着控制密钥 POST 过去）和「打开闪购助手」；不新建闪购、不改价、不加商品、不批准、
            不续开。哪几颗露出来、能不能点由 flash.js flashControlView 按状态定（连不上、版本认得出且低于 0.8.0 时只剩「打开」；
-           后端没找到 .app、状态里 app_found 是 false 时连「打开」也藏起来）。打开浮层时 app.js 发 flash_find，后端再找一次。
+           后端既没找到本程序文件夹里的 flash/、也没找到 .app（状态里 app_found 是 false）时连「打开」也藏起来）。打开浮层时 app.js 发 flash_find，后端再找一次。
            内容由 flash.js renderFlashPanel 在收到状态时就画好（不等打开），商品标题标 translate="no"，记录正文带 class i18n-data。
            报警（违禁词）不借这里：闪购的提醒只走这颗按钮的颜色和这个浮层（CLAUDE.md 第六条） -->
       <div id="flash-panel" class="flash-panel popover hidden" role="dialog" aria-label="闪购助手" data-en-aria-label="Flash Sale Helper">
@@ -232,7 +232,7 @@
           <button id="flash-open" class="btn small" type="button" data-en="Open Flash Sale Helper">打开闪购助手</button>
         </div>
         <p id="flash-ctl-note" class="flash-ctl-note hidden"></p>
-        <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开。挨着按钮，点的人正看着那儿 -->
+        <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开、内置拉起的进度和结果。挨着按钮，点的人正看着那儿 -->
         <p id="flash-note" class="flash-note hidden" aria-live="polite"></p>
         <p id="flash-headline" class="flash-headline hidden"></p>
         <div id="flash-detail" class="flash-detail hidden"></div>

@@ -1405,7 +1405,7 @@
         if (msg.text) queueNotice(msg.text);      // 排队、按字数停 10–12 秒（专家审查 U2，见 queueNotice）
         // 字幕记录行的按钮（导出、打开文件夹）：同一句话也写在按钮下面，页脚常常不在视野里
         if (msg.text && msg.where === "transcripts") showTranscriptStatus(msg.text);
-        // 「打开闪购助手」没打开：写在闪购浮层里，点的人正看着那儿
+        // 「打开闪购助手」没打开、内置拉起的进度和结果：写在闪购浮层里，点的人正看着那儿
         if (msg.text && msg.where === "flash") showFlashNote(msg.text);
         break;
       // 点「重译」没有开始或没成功：话显示在被点的那条字幕旁边（不是页脚那一行）
@@ -4233,7 +4233,7 @@
     start: document.getElementById("flash-start"),
     stop: document.getElementById("flash-stop"),
     resume: document.getElementById("flash-resume"),
-    open: flashOpenBtn,               // 「打开闪购助手」：后端没找到 .app（app_found=false）时藏起来，禁用照旧在 setStatus 里管
+    open: flashOpenBtn,               // 「打开闪购助手」：后端既没找到 flash/、也没找到 .app（app_found=false）时藏起来，禁用照旧在 setStatus 里管
     note: document.getElementById("flash-ctl-note"),
     desc: document.getElementById("flash-desc"),
   };
@@ -4248,7 +4248,7 @@
   var flashStartGated = true;
   var flashArmTimer = null;
   // #flash-note 里那句是哪个动作的结果（start / stop / resume）。之后某一份状态显示它已经生效（flashControlDone），
-  // 那句就过时了，收掉——浮层开着、关着都一样。断线、open 没打开那几句不跟着状态收：这里是 null
+  // 那句就过时了，收掉——浮层开着、关着都一样。断线、open 没打开、内置拉起的那几句不跟着状态收：这里是 null
   var flashNoteAction = null;
   // 浮层关着时到了一条没接受、没发出、30 秒没看到生效的指令结果，还没打开看过：顶栏按钮照「要处理」变色（flash.js
   // flashButtonState），不然点完开始、停止就关上浮层去看字幕的人，在顶栏上看不出这一下没成。打开浮层就收掉，那句话还在

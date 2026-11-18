@@ -18,7 +18,7 @@ if (typeof L === "undefined") { var I18N_ = require("./i18n.js"); var L = I18N_.
 function shareButtonText(on, viewers) {
   if (!on) return { text: L("手机同看", "Phone Viewing"), count: "" };
   var n = Math.floor(Number(viewers));
-  if (!(n > 0)) return { text: L("手机同看 · 已打开", "Phone Viewing · On"), count: "" };
+  if (!(n > 0)) return { text: L("手机同看 · 开着", "Phone Viewing · On"), count: "" };
   return { text: L("手机同看 · " + n + " 人", "Phone Viewing · " + n), count: String(n) };
 }
 

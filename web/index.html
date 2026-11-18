@@ -138,6 +138,8 @@
               </button>
             </div>
           </div>
+          <!-- 手机同看开着时一直在（app.js updateShareNote 写字、显隐）；关着时隐藏。不是条子，用面板里的说明文字样式 -->
+          <p id="share-live-note" class="share-desc share-live-note hidden" role="status"></p>
           <p id="share-desc" class="share-desc"
              data-en="When this is on, phones on the same Wi-Fi can scan to view captions and alerts. They can only view, not control the app.">
             打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，只能看，不能操作本程序。
@@ -319,8 +321,6 @@
   <!-- 识别落后/降级：中控必须看得见「检测正在落后多少秒」 -->
   <div id="incident-bar" class="incident-bar hidden"></div>
   <div id="health-bar" class="health-bar hidden"></div>
-  <!-- 手机同看开着时一直在（renderShare 写字、显隐），没有关闭按钮：关掉手机同看它才消失。样式照 #health-bar -->
-  <div id="share-warn" class="health-bar hidden" role="status"></div>
 
   <!-- 弹幕留意（Comment Review）：顶部永远只有一行，点开是下方的抽屉（不是弹窗）。只在直播中出现，
        不进首页或开始面板；不复用 #incident-bar（它会原样发到手机，而且点不开）。手机同看页上没有这些：

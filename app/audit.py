@@ -1070,7 +1070,7 @@ class AuditLog:
 
     def viewer_share(self, state, port=None, viewers=None, reason=None):
         """手机同看被打开/关闭/换了链接。state: "on"|"off"|"rotate"；
-        reason: "operator"|"boot_restore"|"port_busy"|"shutdown"。
+        reason: "operator"|"boot_restore"（0.21.2 起不再产生，只会在旧审计里见到）|"port_busy"|"shutdown"。
 
         为什么要留痕：打开同看意味着这台机器在局域网上多了一个监听面，事后要答得出
         「那段时间字幕和报警都被哪些人看得到」。**token 绝不进审计**——审计文件是

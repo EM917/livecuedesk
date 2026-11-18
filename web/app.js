@@ -189,7 +189,7 @@
   // 已是目标语言（same）、引擎不翻弹幕（skipped）的没有可重译的
   var COMMENT_REDO_STATES = { ok: true, failed: true, dropped: true };
   var healthBar = document.getElementById("health-bar");
-  var shareWarn = document.getElementById("share-warn");
+  var shareLiveNote = document.getElementById("share-live-note");
   var incidentBar = document.getElementById("incident-bar");
   var watchState = document.getElementById("watch-state");
   var watchDesc = document.getElementById("watch-desc");
@@ -3780,17 +3780,20 @@
     shareBtn.classList.toggle("on", on);
   }
 
-  // 手机同看开着时顶栏下一直有一行提示（不能关，关掉同看才消失）：它走的是明文 http，
-  // 同一个 Wi-Fi 里的人都有可能看到字幕和弹幕。每次启动都是关的，要手动打开（app/viewer_share.py）
-  function updateShareWarn(on) {
-    if (!shareWarn) return;
-    if (on) {
-      setIconText(shareWarn, "warn", L(
-        "手机同看开着：同一个 Wi-Fi 里的人有可能看到字幕和弹幕。在外面直播时建议关掉。",
-        "Phone Viewing is on: people on the same Wi-Fi may be able to see captions and comments. " +
-        "Turn it off when you stream away from home."));
-    }
-    shareWarn.classList.toggle("hidden", !on);
+  // 手机同看开着时：完整的那句话常驻在面板顶部，也写进顶栏按钮的悬停说明。走的是明文 http，
+  // 同一个 Wi-Fi 里的人都有可能看到字幕和弹幕。每次启动都是关的，要手动打开（app/viewer_share.py）。
+  // 文字没变就不重写 DOM，读屏软件不会重复念
+  function updateShareNote(on) {
+    var sentence = L(
+      "手机同看开着：同一个 Wi-Fi 里的人有可能看到字幕和弹幕。在外面直播时建议关掉。",
+      "Phone Viewing is on: people on the same Wi-Fi may be able to see captions and comments. " +
+      "Turn it off when you stream away from home.");
+    var btnTitle = on ? sentence : L("打开/收起手机同看面板", "Show or hide Phone Viewing");
+    if (shareBtn && shareBtn.title !== btnTitle) shareBtn.title = btnTitle;
+    if (!shareLiveNote) return;
+    var want = on ? sentence : "";
+    if (shareLiveNote.textContent !== want) shareLiveNote.textContent = want;
+    shareLiveNote.classList.toggle("hidden", !on);
   }
 
   function renderShare(state) {
@@ -3799,7 +3802,7 @@
     var on = !!state.on;
     var justOpened = on && !shareOn;
     updateShareBtn(on, state.viewers);
-    updateShareWarn(on);
+    updateShareNote(on);
 
     // 顶栏按钮同一个状态写的是「已打开」（updateShareBtn），这里跟着改成
     // 「已打开/未打开」，别再各写各的（pm.md #3）
@@ -3883,6 +3886,7 @@
     // A8：从关到开的这一刻，一次性提示系统可能弹出的网络权限确认框；
     // 覆盖掉上面刚设的正常描述，下一次真实状态广播到达（如 A9 的地址重发）会把它换回来
     if (justOpened) {
+      if (sharePanel) sharePanel.scrollTop = 0;   // 面板顶部那句提示第一眼看得到
       shareDesc.textContent = L("第一次打开时，系统可能弹出是否允许接受网络连接的确认框（macOS）" +
         "或防火墙提示（Windows），请选允许。",
         "The first time you turn this on, macOS may ask to allow incoming network connections, " +

@@ -15,10 +15,10 @@ test("同看关着：只写功能名，没有人数", () => {
   assert.deepEqual(shareButtonText(false, 3), { text: "手机同看", count: "" });
 });
 test("开着没人看：写「已打开」", () => {
-  assert.deepEqual(shareButtonText(true, 0), { text: "手机同看 · 已打开", count: "" });
-  assert.deepEqual(shareButtonText(true, undefined), { text: "手机同看 · 已打开", count: "" });
-  assert.deepEqual(shareButtonText(true, -1), { text: "手机同看 · 已打开", count: "" });
-  assert.deepEqual(shareButtonText(true, "abc"), { text: "手机同看 · 已打开", count: "" });
+  assert.deepEqual(shareButtonText(true, 0), { text: "手机同看 · 开着", count: "" });
+  assert.deepEqual(shareButtonText(true, undefined), { text: "手机同看 · 开着", count: "" });
+  assert.deepEqual(shareButtonText(true, -1), { text: "手机同看 · 开着", count: "" });
+  assert.deepEqual(shareButtonText(true, "abc"), { text: "手机同看 · 开着", count: "" });
 });
 test("有人在看：写人数，count 给窄窗口的徽标", () => {
   assert.deepEqual(shareButtonText(true, 2), { text: "手机同看 · 2 人", count: "2" });

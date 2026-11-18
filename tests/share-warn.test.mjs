@@ -1,45 +1,84 @@
-// 手机同看开着时，顶栏下一直有一行提示（web/index.html #share-warn、web/app.js updateShareWarn）：
-// 开着就在、不能关、关掉同看才消失；中英文各一句。页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs）。
+// 手机同看开着时的常驻提示（web/app.js updateShareNote）：顶栏按钮自己写成「手机同看 · 开着」、悬停说明是完整那句话，
+// 面板顶部（#share-live-note）常驻同一句；关着恢复原样；没有整行条子（#share-warn）。
+// 页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { loadDesktop, hello } from "./desktop-page.mjs";
 
-const hidden = (page) => page.el("share-warn").classList.contains("hidden");
-const text = (page) => page.el("share-warn").textContent;
 const ON = { type: "viewer", on: true, ip: "192.168.1.5", ips: [], url: "http://192.168.1.5:8766/#k", viewers: 0, max_viewers: 12 };
 const OFF = { type: "viewer", on: false, url: null, viewers: 0, note: "" };
+const T = {
+  zh: { sentence: "手机同看开着：同一个 Wi-Fi 里的人有可能看到字幕和弹幕。在外面直播时建议关掉。",
+        btnOn: "手机同看 · 开着", btnOff: "手机同看", titleOff: "打开/收起手机同看面板" },
+  en: { sentence: "Phone Viewing is on: people on the same Wi-Fi may be able to see captions and comments. " +
+                  "Turn it off when you stream away from home.",
+        btnOn: "Phone Viewing · On", btnOff: "Phone Viewing", titleOff: "Show or hide Phone Viewing" },
+};
+const noteHidden = (page) => page.el("share-live-note").classList.contains("hidden");
 
 for (const lang of ["zh", "en"]) {
-  test("同看关着：没有提示（" + lang + "）", () => {
+  const t = T[lang];
+  test("同看关着：按钮原样、面板里没有这句话（" + lang + "）", () => {
     const page = loadDesktop({ lang });
     hello(page, { viewer: OFF });
-    assert.ok(hidden(page));
-    assert.equal(text(page), "");
+    assert.equal(page.el("share-btn-text").textContent, t.btnOff);
+    assert.equal(page.el("share-btn").title, t.titleOff);
+    assert.ok(!page.el("share-btn").classList.contains("on"));
+    assert.ok(noteHidden(page));
+    assert.equal(page.el("share-live-note").textContent, "");
   });
 
-  test("同看开着：提示在，关掉就没了（" + lang + "）", () => {
+  test("同看开着：按钮变「开着」、悬停是完整句子、面板顶部有同一句；关掉全部恢复（" + lang + "）", () => {
     const page = loadDesktop({ lang });
     hello(page, { viewer: OFF });
     page.push(ON);
-    assert.ok(!hidden(page));
-    assert.match(text(page), lang === "zh" ? /同一个 Wi-Fi 里的人有可能看到字幕和弹幕/ : /same Wi-Fi may be able to see captions and comments/);
-    assert.match(text(page), lang === "zh" ? /建议关掉/ : /Turn it off/);
-    page.push(Object.assign({}, ON, { viewers: 2 }));      // 有人在看：仍在
-    assert.ok(!hidden(page));
+    assert.equal(page.el("share-btn-text").textContent, t.btnOn);
+    assert.ok(page.el("share-btn").classList.contains("on"));
+    assert.equal(page.el("share-btn").title, t.sentence);
+    assert.ok(!noteHidden(page));
+    assert.equal(page.el("share-live-note").textContent, t.sentence);
+    page.push(Object.assign({}, ON, { viewers: 2 }));      // 有人在看：句子仍在
+    assert.ok(!noteHidden(page));
+    assert.equal(page.el("share-btn").title, t.sentence);
     page.push(OFF);
-    assert.ok(hidden(page));
+    assert.equal(page.el("share-btn-text").textContent, t.btnOff);
+    assert.equal(page.el("share-btn").title, t.titleOff);
+    assert.ok(!page.el("share-btn").classList.contains("on"));
+    assert.ok(noteHidden(page));
+    assert.equal(page.el("share-live-note").textContent, "");
   });
 
-  test("重启后 hello 里同看是开着的（比如服务端还开着）：提示也在（" + lang + "）", () => {
+  test("文字没变就不重写 DOM（读屏不重复念）（" + lang + "）", () => {
     const page = loadDesktop({ lang });
-    hello(page, { viewer: ON });
-    assert.ok(!hidden(page));
+    hello(page, { viewer: OFF });
+    page.push(ON);
+    const node = page.el("share-live-note").firstChild;
+    page.push(Object.assign({}, ON, { viewers: 1 }));
+    page.push(Object.assign({}, ON, { viewers: 3 }));
+    assert.equal(page.el("share-live-note").firstChild, node);   // 同一个文字节点，没被重建
+    assert.equal(page.el("share-live-note").textContent, t.sentence);
   });
 
-  test("提示里没有关闭按钮（" + lang + "）", () => {
+  test("重启后 hello 里同看是开着的（比如服务端还开着）：句子也在（" + lang + "）", () => {
     const page = loadDesktop({ lang });
     hello(page, { viewer: ON });
+    assert.ok(!noteHidden(page));
+    assert.equal(page.el("share-btn-text").textContent, t.btnOn);
+  });
+
+  test("没有整行条子，也没有关闭按钮（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page, { viewer: ON });
+    assert.equal(page.el("share-warn"), undefined);
     const walk = (n) => (n.childNodes || []).some((c) => c.tagName === "BUTTON" || walk(c));
-    assert.ok(!walk(page.el("share-warn")));
+    assert.ok(!walk(page.el("share-live-note")));
   });
 }
+
+test("页面源码里没有 #share-warn，句子的元素在面板里、在说明文字前面", () => {
+  const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+  assert.ok(!html.includes("share-warn"));
+  const i = html.indexOf('id="share-live-note"');
+  assert.ok(html.indexOf('id="share-panel"') < i && i < html.indexOf('id="share-desc"'));
+});

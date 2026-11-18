@@ -14,10 +14,14 @@
 - 提交说明；
 - diff 里新增的行。删掉的行不扫：删真名正是要做的事；
 - 新加、改名、复制出来的文件路径（比如 `profiles/<主播>.txt`）；
-- 推附注标签时，标签说明。
+- 推附注标签时，标签说明；
+- 分支名、标签名本身（比如 `refs/heads/<某主播>-test`；命中时只报「分支名/标签名」，不打印名字）。
+
+二进制文件的内容不扫（扫不了）；二进制文件的路径照扫。
 
 合并提交只看合并时自己写的那部分（git 的 `--cc`）：把 main 合进分支、或者 rebase 到新 main 上再推，
-main 上早已公开的内容不会再挡一次。本机知道的远端分支上已有的提交都不重扫。
+main 上早已公开的内容不会再挡一次。本机知道的**公开仓库**的远端分支上已有的提交都不重扫。私有备份仓库的分支不算已公开：先推到私有备份、
+再推公开仓库（包括直接用地址推），那些提交照样要扫。
 
 匹配不分大小写、按子串。词内部的分隔符（连字符、下划线、点、空格，连着几个也算一处）彼此通用，
 也可以省掉：名单里写 `acme-fictional-shop`，`acme_fictional_shop`、`Acme Fictional Shop`、
@@ -38,6 +42,7 @@ main 上早已公开的内容不会再挡一次。本机知道的远端分支上
 | 公开仓库，扫的时候出错（git 读不出提交等） | 2 | 不推（这是挡真名的闸，宁可多挡一次） |
 | 公开仓库，没设 `TLT_REALNAMES`、名单不存在或是空的 | 3 | **不推**，中英各一两句说明怎么补名单 |
 | 公开仓库，找不到钩子要调的脚本，或找不到能用的 Python（3.9 以上） | 1 | **不推**：不能因为环境坏了就放行 |
+| 公开仓库，删远端分支（`git push origin --delete <分支>`）而没有名单 | 3 | **不推**：先建名单（哪怕只有几个词）再删；删分支没有新内容要扫，有名单时直接放行 |
 | 别的远端（比如私有备份仓库） | 0 | 推，只提醒一句「没扫」 |
 | 公开仓库，且那一条命令前写了 `TLT_REALNAMES_SKIP=I-KNOW` | 0 | 推，提醒一句「跳过了」 |
 
@@ -85,7 +90,7 @@ touch "$HOME/Library/Application Support/tlt-dev/realnames.txt"
 chmod 600 "$HOME/Library/Application Support/tlt-dev/realnames.txt"   # 然后用编辑器填名单
 ```
 
-钩子找 Python 的顺序：仓库里 `.venv/bin/python`、`/usr/bin/python3`、`PATH` 里的 `python3`，取第一个
+钩子找 Python 的顺序：仓库里 `.venv/bin/python`、`.venv/bin/python3`、`/usr/bin/python3`、`PATH` 里的 `python3`，取第一个
 能跑的（3.9 以上）；钩子里不写死任何 Python 路径。脚本或 Python 找不到时，往公开仓库推会被拒绝（见上表）。
 `tools/prepush_realnames.py` 改过以后，在仓库里重跑一次 `--install` 就把新的拷过去。
 
@@ -111,6 +116,7 @@ git 在 Git Bash 里跑钩子，生成的钩子照样能用。把环境变量 `T
 ## 命中了怎么办
 
 - 还没推过的提交：改掉那几处，用 `git commit --amend` 或 `git rebase` 改写，再推。已经推过的历史不改写。
+- 命中的报告里不会印出逃生口的写法，免得被照抄；要不要用，看上面「逃生口」一节的条件，自己判断。
 - 报告里不给命中的词，只给提交、文件和处数；对着名单在那个文件里搜，看是哪一个词。
 - 确认是误报（虚构的词碰巧和名单里的某条撞上）：优先把测试里那个虚构词改掉；名单里某条老误报，就把它
   从名单里拿掉或写得更具体。实在要推，才用上面的逃生口，一次一条命令。
@@ -141,12 +147,16 @@ annotated-tag messages) against a local names list that never lives in any repos
   If `TLT_REALNAMES` is unset, the file is missing, or it is empty, the push is refused (exit 3) with a
   short Chinese/English message. A hit is refused too (exit 1); the report says which commit (counted
   oldest first), which file and how many hits, and never prints the matched word. A missing scan
-  script or no usable Python (repo `.venv`, then `/usr/bin/python3`, then `python3` on `PATH`) also
+  script or no usable Python (repo `.venv/bin/python`, `.venv/bin/python3`, then `/usr/bin/python3`, then `python3` on `PATH`) also
   refuses a public push: a broken setup never lets a push through.
+- Branch and tag names are scanned too (reported without printing the name); binary file contents are
+  not scanned. Deleting a remote branch on the public repo without a list is refused as well (exit 3).
+  Commits that exist only on the private backup still count as unpublished when you push to the public repo,
+  including pushes made by raw address.
 - Pushing to any other remote (e.g. the private backup) is not scanned; the hook just says so.
 - Escape hatch: type `TLT_REALNAMES_SKIP=I-KNOW git push ...` on that one command. Use it only when the
   tooling itself is broken or the list is unavailable **and** you have already checked the push by
-  hand. Never export it. `git push --no-verify` bypasses the hook entirely and falls under the same rule.
+  hand. Never export it. The hit report deliberately does not print this variable. `git push --no-verify` bypasses the hook entirely and falls under the same rule.
 - Install with `python3 tools/prepush_realnames.py --install [--repo <path>]`: it writes
   `.git/hooks/pre-push` and copies the script to `~/Library/Application Support/tlt-dev/pre-push.py`.
   It does not create the list; put `realnames.txt` in that same folder yourself (mode 600).

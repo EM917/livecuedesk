@@ -51,7 +51,8 @@ def world(monkeypatch, tmp_path):
         monkeypatch.setenv(key, value)
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", pr.ENV_VAR):
         monkeypatch.delenv(key, raising=False)
-    origin, dev = tmp_path / "origin.git", tmp_path / "dev"
+    # 路径以 EM917/tiktok-live-translator.git 结尾：脚本按地址认公开仓库，本地裸仓库借这个名字冒充
+    origin, dev = tmp_path / "EM917" / "tiktok-live-translator.git", tmp_path / "dev"
     _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     _git(tmp_path, "clone", "-q", str(origin), str(dev))
     _commit(dev, "README.md", "hello\n", "start")
@@ -277,6 +278,51 @@ def test_a_rebase_onto_main_and_force_push_does_not_rescan_main(world):
     assert code == 0 and "1 个提交" in out, out
 
 
+def test_pushing_by_address_after_the_private_backup_is_still_scanned(world):
+    """先推到私有备份，再用地址（git 把地址当远端名传进来）推公开仓库：备份上已有的提交不算已公开。"""
+    dev = world["dev"]
+    private = world["origin"].parent / "example-repo-private.git"
+    _git(dev, "init", "-q", "--bare", "-b", "main", str(private))
+    _git(dev, "remote", "add", "backup", str(private))
+    _commit(dev, "fixture.py", "HOST = 'zorbaflux'\n")
+    _git(dev, "push", "-q", "--no-verify", "backup", "HEAD:refs/heads/feature")
+    update = _new_branch(world)
+    for remote in ("origin", PUBLIC_URL):
+        err, old = io.StringIO(), sys.stderr
+        sys.stderr = err
+        try:
+            code = pr.main([remote, PUBLIC_URL, "--names", str(world["names"])],
+                           stdin=io.StringIO("{} {} {} {}\n".format(*update)))
+        finally:
+            sys.stderr = old
+        assert code == 1 and "文件 fixture.py  命中 1 处" in err.getvalue(), (remote, err.getvalue())
+
+
+def test_branch_and_tag_names_are_scanned_but_never_printed(world):
+    _commit(world["dev"], "ok.py", "x = 1\n")
+    sha = _git(world["dev"], "rev-parse", "HEAD")
+    code, out = _hook(world, ("refs/heads/zorbaflux-test", sha, "refs/heads/zorbaflux-test", ZERO))
+    assert code == 1 and "分支名/标签名" in out and "命中 1 处" in out, out
+    _no_plain_names(out)
+    code, out = _hook(world, ("refs/heads/ok", sha, "refs/tags/Acme_Fictional_Shop", ZERO))
+    assert code == 1 and "分支名/标签名" in out, out
+
+
+def test_hit_report_is_bilingual_and_does_not_hand_out_the_escape_hatch(world):
+    _commit(world["dev"], "fixture.py", "HOST = 'zorbaflux'\n")
+    code, out = _hook(world, _new_branch(world))
+    assert code == 1 and "Matched words are not printed" in out and "docs/prepush-realnames.md" in out
+    assert pr.SKIP_VAR not in out and pr.SKIP_VALUE not in out, "命中时不递出逃生口的写法"
+
+
+def test_mask_text_follows_casefold_for_letters_that_change_length():
+    """名单里写 strasse，路径是 Straße：命中了，打码也要换得掉，不能把原词打印出来。"""
+    names = ["strasse"]
+    assert pr.find_names("d/Straße.txt", names) == names
+    assert pr.mask_text("d/Straße.txt", names) == "d/<*>.txt"
+    assert pr.mask_text("ZORBAFLUX and zorbaflux", ["zorbaflux"]) == "<*> and <*>"
+
+
 def test_deleting_a_remote_branch_scans_nothing(world):
     code, out = _hook(world, ("(delete)", ZERO, "refs/heads/feature", "a" * 40))
     assert code == 0, out
@@ -287,7 +333,7 @@ def test_annotated_tag_message_is_scanned(world):
     _git(dev, "tag", "-a", "v9", "-m", "Release for Zorbaflux")
     tag = _git(dev, "rev-parse", "v9")
     code, out = _hook(world, ("refs/tags/v9", tag, "refs/tags/v9", ZERO))
-    assert code == 1 and "标签 (" in out and "标签说明  命中 1 处" in out
+    assert code == 1 and "推送的引用 (" in out and "标签说明  命中 1 处" in out
     _no_plain_names(out)
 
 
@@ -382,9 +428,7 @@ def test_installed_hook_really_stops_git_push(world, monkeypatch, tmp_path):
     """真的 git push：本地裸仓库放在 .../EM917/tiktok-live-translator.git 这个路径下冒充公开地址
     （git 把改写后的地址交给钩子，所以不能用 insteadOf；不联网），没名单被拦，远端没有这个分支。"""
     hook, _dev = _install(world, monkeypatch, tmp_path)
-    fake_public = tmp_path / "EM917" / "tiktok-live-translator.git"
-    _git(tmp_path, "clone", "-q", "--bare", str(world["origin"]), str(fake_public))
-    _git(world["dev"], "remote", "set-url", "origin", str(fake_public))
+    fake_public = world["origin"]                    # 夹具里的 origin 就在 .../EM917/tiktok-live-translator.git
     _commit(world["dev"], "fixture.py", "x = 1\n")
     r = subprocess.run(["git", "push", "origin", "HEAD:refs/heads/feature"], cwd=str(world["dev"]),
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -432,3 +476,10 @@ def test_hook_prefers_the_repo_venv_python(world, monkeypatch, tmp_path):
     venv_py.chmod(0o755)
     r = _run_hook(hook, world, PUBLIC_URL, _stdin_for(world))
     assert r.returncode == 0 and "used-the-venv-python" in r.stderr, r.stderr
+
+
+def test_deleting_a_public_branch_without_a_list_is_refused(world):
+    """删分支没有新内容，有名单时放行；没名单照样拒绝（文档里写明的取舍）。"""
+    update = ("(delete)", ZERO, "refs/heads/feature", "a" * 40)
+    assert _hook(world, update, names=False)[0] == 3
+    assert _hook(world, update)[0] == 0

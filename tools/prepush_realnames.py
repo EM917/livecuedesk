@@ -130,12 +130,38 @@ def find_names(text, names):
     return found
 
 
+def _fold_map(text):
+    """text 逐字 casefold，返回 (折叠后的文本, 折叠后每个字符对应原文第几个字)。ß 这类字母折叠后会
+    变长（ß→ss），不能直接拿折叠后的位置去原文里切。"""
+    chars, back = [], []
+    for i, ch in enumerate(text):
+        folded = ch.casefold()
+        chars.append(folded)
+        back.extend([i] * len(folded))
+    return "".join(chars), back
+
+
 def mask_text(text, names):
-    """把 text 里名单中的词换成 <*>，用来打印路径（连首字母和长度都不留）。长的先换，免得短词把长词拆开。"""
-    out = text or ""
+    """把 text 里名单中的词换成 <*>，用来打印路径（连首字母和长度都不留）。位置在折叠后的文本里
+    找（和 find_names 一致），再对回原文那一段；长的先认，免得短词把长词拆开。"""
+    text = text or ""
+    folded, back = _fold_map(text)
+    claimed = []
     for name in sorted(names, key=_bare_len, reverse=True):
-        out = re.sub(_pattern(name).pattern, "<*>", out, flags=re.IGNORECASE)
-    return out
+        for m in _pattern(name).finditer(folded):
+            a, b = m.span()
+            if b > a and not any(x <= a and b <= y for x, y in claimed):
+                claimed.append((a, b))
+    spans = sorted((back[a], back[b - 1] + 1) for a, b in claimed)
+    out, pos = [], 0
+    for a, b in spans:
+        if b <= pos:
+            continue
+        out.append(text[pos:max(a, pos)])
+        out.append("<*>")
+        pos = b
+    out.append(text[pos:])
+    return "".join(out)
 
 
 # ---- 读 git -----------------------------------------------------------------------------------
@@ -165,19 +191,38 @@ def _commit_exists(sha, cwd=None):
         return False
 
 
+def _public_remote_names(cwd=None):
+    """本机配置的远端里，抓取地址和推送地址都是公开仓库的那些名字。取不到地址的不算（宁严勿松：
+    少排除一些，多扫一些）。"""
+    names = []
+    for remote in git(["remote"], cwd=cwd).split():
+        try:
+            urls = [git(["remote", "get-url", "--all"] + flag + [remote], cwd=cwd).split()
+                    for flag in ([], ["--push"])]
+        except ScanError:
+            continue
+        flat = [u for group in urls for u in group]
+        if flat and all(PUBLIC_REMOTE.search(u) for u in flat):
+            names.append(remote)
+    return names
+
+
 def commits_to_push(local_sha, remote_sha, remote, cwd=None):
     """一条 ref 更新要推上去、远端还没有的提交。删分支返回空。
 
-    远端这条分支原来的提交、以及本机知道的远端所有分支上的提交都不算：rebase 到新 main 上再
-    强推时，main 上那些提交早就公开了，不该再挡一次（远端名不是配置过的名字，比如直接推到一个
-    地址，就按所有远端算）。"""
+    远端这条分支原来的提交、以及本机知道的「公开仓库」的远端分支上的提交都不算：rebase 到新 main
+    上再强推时，main 上那些提交早就公开了，不该再挡一次。私有备份等别的远端的分支不算已公开：
+    先推到私有备份、再推公开仓库，那些提交照样要扫。（remote 参数留着给调用方，不影响结果：
+    不管推送时给的是远端名还是一个地址，排除的都只是公开远端。）"""
     if ZERO.match(local_sha):
         return []
     spec = [local_sha]
     if not ZERO.match(remote_sha) and _commit_exists(remote_sha, cwd):
         spec.append("^" + remote_sha)
-    remotes = set(git(["remote"], cwd=cwd).split())
-    spec += ["--not", ("--remotes=" + remote) if remote in remotes else "--remotes"]
+    public = _public_remote_names(cwd)
+    if public:
+        spec.append("--not")
+        spec += ["--glob=refs/remotes/{}/*".format(n) for n in public]
     return git(["rev-list"] + spec, cwd=cwd).split()
 
 
@@ -288,6 +333,9 @@ def scan_updates(updates, remote, names, cwd=None):
     for local_ref, local_sha, _remote_ref, remote_sha in updates:
         if ZERO.match(local_sha):
             continue                                     # 删远端分支，没有新内容
+        for ref in dict.fromkeys((local_ref, _remote_ref)):
+            hits.extend((0, local_sha[:7], "分支名/标签名 (ref name)", n)
+                        for n in find_names(ref, names))
         if local_ref.startswith("refs/tags/"):
             hits.extend((0, local_sha[:7], where, n) for where, n in scan_tag(local_sha, names, cwd))
         for sha in reversed(commits_to_push(local_sha, remote_sha, remote, cwd)):
@@ -396,10 +444,10 @@ def install(repo=None):
         except ScanError:
             custom = ""
     except ScanError as exc:
-        say("装不了：{}（要在 git 仓库里跑，或用 --repo 指一个）。".format(exc))
+        say("装不了：{}（要在 git 仓库里跑，或用 --repo 指一个）。 / Cannot install: {} (run inside a git repo or pass --repo).".format(exc, exc))
         return 2
     if custom:
-        say("装不了：这个仓库设了 core.hooksPath（{}），钩子不在 .git/hooks 里。先处理它再装。".format(custom))
+        say("装不了：这个仓库设了 core.hooksPath（{}），钩子不在 .git/hooks 里。先处理它再装。 / Cannot install: core.hooksPath is set ({}); deal with it first.".format(custom, custom))
         return 2
     hooks = os.path.join(top, common, "hooks")
     dev = dev_dir()
@@ -421,13 +469,14 @@ def install(repo=None):
         if not ours:
             old = "{}.old-{}".format(hook, time.strftime("%Y%m%d%H%M%S"))
             os.replace(hook, old)
-            say("原来的 pre-push 钩子不是这个脚本装的，已改名留着：{}".format(old))
+            say("原来的 pre-push 钩子不是这个脚本装的，已改名留着：{} / The previous pre-push hook was not ours; renamed to {}".format(old, old))
     with open(hook, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(HOOK_TEXT)
     os.chmod(hook, 0o755)
-    say("已装好：钩子 {}；脚本 {}。".format(hook, target))
-    say("名单没建（也不会替你建）：往公开仓库推之前，要在 {} 放好名单。".format(
-        os.path.join(dev, "realnames.txt")))
+    say("已装好：钩子 {}；脚本 {}。 / Installed: hook {}; script {}.".format(hook, target, hook, target))
+    say("名单没建（也不会替你建）：往公开仓库推之前，要在 {} 放好名单。 / "
+        "No list was created (and none will be): put one at {} before pushing to the public repo.".format(
+            os.path.join(dev, "realnames.txt"), os.path.join(dev, "realnames.txt")))
     return 0
 
 
@@ -494,12 +543,12 @@ def main(argv=None, stdin=None):
     say("推送前扫真名：{} 个提交里命中 {} 处，这次不推。".format(n_commits, len(hits)))
     say("Real-name scan: {} hit(s) in {} commit(s); push refused.".format(len(hits), n_commits))
     for (idx, sha, where), count in sorted(grouped.items()):
-        label = "第 {} 个提交 ({})".format(idx, sha) if idx else "标签 ({})".format(sha)
+        label = "第 {} 个提交 ({})".format(idx, sha) if idx else "推送的引用 ({})".format(sha)
         say("  {}  {}  命中 {} 处".format(label, where, count))
-    say("命中的词不打印，对照名单（${}）自己查。".format(ENV_VAR))
-    say("改掉再推：还没推过的提交可以 git commit --amend 或 git rebase 改；已经推过的历史不改写。")
-    say("确认是误报且这次确实要推，才可以在那一条命令前写 {}={}（见 docs/prepush-realnames.md）。".format(
-        SKIP_VAR, SKIP_VALUE))
+    say("命中的词不打印，对照名单（${}）自己查。 / Matched words are not printed; check against your list (${}).".format(ENV_VAR, ENV_VAR))
+    say("改掉再推：还没推过的提交可以 git commit --amend 或 git rebase 改；已经推过的历史不改写。 / "
+        "Fix and push again: amend or rebase commits not yet pushed; never rewrite pushed history.")
+    say("确认是误报怎么办，见 docs/prepush-realnames.md。 / If you think it is a false alarm, see docs/prepush-realnames.md.")
     return 1
 
 

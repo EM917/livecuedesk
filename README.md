@@ -168,7 +168,7 @@ Colleagues can follow the captions on their phones. Click the phone icon in the 
 
 A phone shows captions and alerts. It can ask for one line to be retranslated, and it cannot start, stop or change anything. Each page uses the phone's own language, and up to 12 phones can watch at once.
 
-The link contains an access key, so treat it like a password. Once a phone opens the link, the key leaves the address bar and is kept in that phone's browser, so the phone can reopen the page without scanning again. The QR code keeps working until you click New Link, which disconnects every phone; they then scan the new code. If the computer's local network address changes, the panel shows a new QR code: scan that one, since a code printed earlier points to the old address. For an iPhone Home Screen icon, see [the FAQ](docs/faq.md#phone-viewing). Sharing is off until you turn it on, and the phone must be on the same network.
+The link contains an access key, so treat it like a password. Once a phone opens the link, the key leaves the address bar and is kept in that phone's browser, so the phone can reopen the page without scanning again. The QR code keeps working until you click New Link, which disconnects every phone; they then scan the new code. If the computer's local network address changes, the panel shows a new QR code: scan that one, since a code printed earlier points to the old address. For an iPhone Home Screen icon, see [the FAQ](docs/faq.md#phone-viewing). Sharing starts off every time the app starts and stays off until you turn it on; while it is on, a line under the top bar says so and goes away only when you turn sharing off. The link (key) stays the same, so a phone that scanned it before can reuse it once you turn sharing on again. The phone must be on the same network, but anyone on that Wi-Fi may be able to see captions and comments, so turn it off when you stream away from home.
 
 <a id="en-floating-window"></a>
 
@@ -491,7 +491,7 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 
 手机上能看字幕和报警，也能请求重译某一句，不能开始、停止或改设置。每台手机按自己的语言显示，最多 12 台一起看。
 
-链接里带着同看钥匙，要像密码一样保管。手机打开链接以后，钥匙会从地址栏去掉，记在那台手机的浏览器里，之后再打开这个页面不用重新扫码。二维码一直有效，直到你点「换一个链接」：所有手机都会断开，要扫新的二维码。电脑的局域网地址变了，面板上会换成新的二维码，要扫这个新的：之前贴出去的二维码指向原来的地址。从 iPhone 主屏幕图标打开的情况，见[常见问题](docs/faq.zh-CN.md#zh-phone-viewing)。同看默认关闭，只能在同一个局域网里用。
+链接里带着同看钥匙，要像密码一样保管。手机打开链接以后，钥匙会从地址栏去掉，记在那台手机的浏览器里，之后再打开这个页面不用重新扫码。二维码一直有效，直到你点「换一个链接」：所有手机都会断开，要扫新的二维码。电脑的局域网地址变了，面板上会换成新的二维码，要扫这个新的：之前贴出去的二维码指向原来的地址。从 iPhone 主屏幕图标打开的情况，见[常见问题](docs/faq.zh-CN.md#zh-phone-viewing)。同看每次启动都是关的，要你在面板上点开；点开以后顶栏下面一直有一行提示，关掉同看才消失。链接（钥匙）不变，上次扫过码的手机再点开后还能用。只能在同一个局域网里用，但同一个 Wi-Fi 里的人都有可能看到字幕和弹幕，在外面直播时建议关掉。
 
 <a id="zh-floating-window"></a>
 

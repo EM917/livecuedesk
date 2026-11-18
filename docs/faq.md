@@ -352,7 +352,10 @@ Windows Firewall may ask for access; choose Allow. A phone on the same Wi-Fi as 
 scan the QR code or type in the address shown in the panel, and can only view
 captions and alerts — it cannot control the app in any way (no start/stop,
 engine switch, or settings changes). Each phone page is in that phone's own
-language, with a toggle at the bottom. Up to 12 phones can watch at once. The
+language, with a toggle at the bottom. Up to 12 phones can watch at once.
+Phone Viewing is off every time the app starts; click **Start Sharing** each time. While it is on, a line under the top bar
+(it cannot be closed; it goes away when you turn sharing off) says that people on the same Wi-Fi may be able to see
+captions and comments, so turn it off when you stream away from home. The key in the link does not change on restart. The
 link carries a key and should be treated like a password: whoever has it can
 see captions and alerts. When a phone opens the link, the page saves the key in
 that phone's browser and then removes it from the address bar; reloading or

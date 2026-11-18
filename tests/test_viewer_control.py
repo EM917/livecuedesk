@@ -455,14 +455,14 @@ def test_restore_never_raises(setup, monkeypatch):
     assert setup.server.viewer is None
 
 
-def test_shutdown_stops_the_listener_without_flipping_the_setting(setup):
-    """退出时把 0.0.0.0 上的端口收掉，但不动开关——下次启动还要照中控的意思恢复。"""
+def test_shutdown_stops_the_listener_and_the_next_start_is_off(setup):
+    """退出时把 0.0.0.0 上的端口收掉；开关记成关，下次启动不恢复。"""
     asyncio.run(setup.pipeline._set_viewer_share(True))
     assert saved(setup)["viewer_share_enabled"] is True
     asyncio.run(setup.pipeline.stop_viewer_share("shutdown"))
     assert setup.server.viewer is None
     assert setup.made[-1].stopped == ["shutdown"]
-    assert saved(setup)["viewer_share_enabled"] is True
+    assert saved(setup)["viewer_share_enabled"] is False
 
 
 def test_shutdown_never_raises_even_when_stopping_hangs(setup, monkeypatch):

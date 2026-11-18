@@ -189,6 +189,7 @@
   // 已是目标语言（same）、引擎不翻弹幕（skipped）的没有可重译的
   var COMMENT_REDO_STATES = { ok: true, failed: true, dropped: true };
   var healthBar = document.getElementById("health-bar");
+  var shareWarn = document.getElementById("share-warn");
   var incidentBar = document.getElementById("incident-bar");
   var watchState = document.getElementById("watch-state");
   var watchDesc = document.getElementById("watch-desc");
@@ -3779,12 +3780,26 @@
     shareBtn.classList.toggle("on", on);
   }
 
+  // 手机同看开着时顶栏下一直有一行提示（不能关，关掉同看才消失）：它走的是明文 http，
+  // 同一个 Wi-Fi 里的人都有可能看到字幕和弹幕。每次启动都是关的，要手动打开（app/viewer_share.py）
+  function updateShareWarn(on) {
+    if (!shareWarn) return;
+    if (on) {
+      setIconText(shareWarn, "warn", L(
+        "手机同看开着：同一个 Wi-Fi 里的人有可能看到字幕和弹幕。在外面直播时建议关掉。",
+        "Phone Viewing is on: people on the same Wi-Fi may be able to see captions and comments. " +
+        "Turn it off when you stream away from home."));
+    }
+    shareWarn.classList.toggle("hidden", !on);
+  }
+
   function renderShare(state) {
     if (!shareToggle || !state) return;
     lastShareState = state;
     var on = !!state.on;
     var justOpened = on && !shareOn;
     updateShareBtn(on, state.viewers);
+    updateShareWarn(on);
 
     // 顶栏按钮同一个状态写的是「已打开」（updateShareBtn），这里跟着改成
     // 「已打开/未打开」，别再各写各的（pm.md #3）

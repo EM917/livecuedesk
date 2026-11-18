@@ -204,9 +204,26 @@ def test_a_saved_port_is_tried_first(setup):
     assert saved(setup)["viewer_port"] == 9100
 
 
-def test_restore_brings_the_share_back_after_a_restart(setup):
+def test_restart_does_not_bring_the_share_back(setup):
+    """上次开着也不恢复：每次启动都是关的，要中控在面板上点开；口令不变。"""
     settings_mod.save_setting("viewer_share_enabled", True)
     settings_mod.save_setting("viewer_token", "q" * viewer_mod.TOKEN_LEN)
     asyncio.run(setup.pipeline.restore_viewer_share())
+    assert setup.server.viewer is None
+    assert setup.made == []
+    published = setup.server.of_type("viewer")
+    assert published and published[-1]["on"] is False
+    data = saved(setup)
+    assert data["viewer_share_enabled"] is False
+    assert data["viewer_token"] == "q" * viewer_mod.TOKEN_LEN
+
+
+def test_turning_it_on_after_a_restart_reuses_the_same_token(setup):
+    """上次扫过码的手机：再点开以后还是同一个链接。"""
+    settings_mod.save_setting("viewer_share_enabled", True)
+    settings_mod.save_setting("viewer_token", "q" * viewer_mod.TOKEN_LEN)
+    asyncio.run(setup.pipeline.restore_viewer_share())
+    asyncio.run(setup.pipeline._set_viewer_share(True))
     assert setup.server.viewer is setup.made[-1]
     assert setup.made[-1].token == "q" * viewer_mod.TOKEN_LEN   # 同一把钥匙，同一张码
+    assert saved(setup)["viewer_token"] == "q" * viewer_mod.TOKEN_LEN

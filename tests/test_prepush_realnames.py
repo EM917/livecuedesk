@@ -471,7 +471,7 @@ def _run_hook(hook, world, url, stdin_text, env_extra=None, path=None):
         env["PATH"] = path
     return subprocess.run(["/bin/sh", str(hook), "origin", url], cwd=str(world["dev"]), env=env,
                           input=stdin_text, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
+                          errors="replace", start_new_session=True)   # 脱离控制终端，免得在真终端跑测试时卡在确认词
 
 
 def _stdin_for(world):
@@ -542,7 +542,8 @@ def test_hook_refuses_public_push_when_script_is_missing(world, monkeypatch, tmp
     r = _run_hook(hook, world, PRIVATE_URL, stdin)
     assert r.returncode == 0, r.stderr
     r = _run_hook(hook, world, PUBLIC_URL, stdin, {pr.SKIP_VAR: pr.SKIP_VALUE})
-    assert r.returncode == 1, "非终端下逃生口无效：" + r.stderr
+    assert r.returncode == 1 and "没有真终端" in r.stderr and "/dev/tty" not in r.stderr, \
+        "非终端下逃生口无效，且要说明真实原因：" + r.stderr
     # 真终端里敲对确认词才放行（钩子自己的 shell 逻辑）；敲错不放行
     env = _script_env(world, **{pr.SKIP_VAR: pr.SKIP_VALUE})
     code, out = _pty_run(["/bin/sh", str(hook), "origin", PUBLIC_URL], env, stdin, pr.CONFIRM_WORD,
@@ -567,7 +568,8 @@ def test_hook_refuses_public_push_when_no_python_is_found(world, monkeypatch, tm
     assert r.returncode == 0 and "没扫真名" in r.stderr, r.stderr
     r = _run_hook(hook, world, PUBLIC_URL, stdin, {**env, pr.SKIP_VAR: pr.SKIP_VALUE},
                   path=str(bare))
-    assert r.returncode == 1, "非终端下逃生口无效：" + r.stderr
+    assert r.returncode == 1 and "没有真终端" in r.stderr and "/dev/tty" not in r.stderr, \
+        "非终端下逃生口无效，且要说明真实原因：" + r.stderr
 
 
 @sh_only

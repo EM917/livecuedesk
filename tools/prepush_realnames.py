@@ -415,7 +415,8 @@ SCRIPT="$DEV/pre-push.py"
 # 逃生口：值是 I-KNOW，并且 /dev/tty 是真终端、当场敲对确认词（git 把标准输入拿去传 ref 行，只能走 /dev/tty）
 skip_ok() {
   [ "$TLT_REALNAMES_SKIP" = "I-KNOW" ] || return 1
-  if ! { [ -t 0 ]; } 2>/dev/null </dev/tty; then
+  # 正向写法：macOS 的 /bin/sh（bash 3.2）里「! { ... } </dev/tty」重定向失败时不会取反
+  if { [ -t 0 ]; } 2>/dev/null </dev/tty; then :; else
     echo "TLT_REALNAMES_SKIP 在这里无效：没有真终端（代理、脚本、CI 不能用逃生口）。 / TLT_REALNAMES_SKIP is ignored: no real terminal." >&2
     return 1
   fi

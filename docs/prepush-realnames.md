@@ -64,6 +64,12 @@ CI、别人的克隆没有名单：往公开仓库推同样会被拦。要推的
 - 不要 `export`，不要写进 shell 配置、脚本或别人的命令里；钩子每次推送都重新看环境变量。
 - 用了它就不扫名单：这次推送的真名完全靠你自己把关。
 - `git push --no-verify` 是 git 自带的绕过方式，同样整个跳过钩子；用的场合和上面一样。
+- 这道关防的是顺手和误用，防不了有意造一个伪终端、或直接用 `--no-verify` 的人。
+  / This check guards against convenience and misuse; it cannot stop someone who deliberately fakes a
+  terminal or uses `--no-verify`.
+- 如果代理本身就跑在你的真终端里（比如命令行版的代理），钩子会在你的终端上弹出确认提示并等你；
+  那条推送命令在你回答前会一直停着，不是出错。 / If an agent runs inside your real terminal, the prompt
+  appears there and the push waits for you; that is not a failure.
 
 ## 名单
 

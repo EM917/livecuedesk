@@ -10,10 +10,12 @@ const ON = { type: "viewer", on: true, ip: "192.168.1.5", ips: [], url: "http://
 const OFF = { type: "viewer", on: false, url: null, viewers: 0, note: "" };
 const T = {
   zh: { sentence: "手机同看开着：同一个 Wi-Fi 里的人有可能看到字幕和弹幕。在外面直播时建议关掉。",
-        btnOn: "手机同看 · 开着", btnOff: "手机同看", titleOff: "打开/收起手机同看面板" },
+        btnOn: "手机同看 · 开着", btnOff: "手机同看", titleOff: "打开/收起手机同看面板",
+        stOn: "开着", stOff: "关着", btnN: "手机同看 · 2 人" },
   en: { sentence: "Phone Viewing is on: people on the same Wi-Fi may be able to see captions and comments. " +
                   "Turn it off when you stream away from home.",
-        btnOn: "Phone Viewing · On", btnOff: "Phone Viewing", titleOff: "Show or hide Phone Viewing" },
+        btnOn: "Phone Viewing · On", btnOff: "Phone Viewing", titleOff: "Show or hide Phone Viewing",
+        stOn: "On", stOff: "Off", btnN: "Phone Viewing · 2" },
 };
 const noteHidden = (page) => page.el("share-live-note").classList.contains("hidden");
 
@@ -38,10 +40,14 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("share-btn").title, t.sentence);
     assert.ok(!noteHidden(page));
     assert.equal(page.el("share-live-note").textContent, t.sentence);
-    page.push(Object.assign({}, ON, { viewers: 2 }));      // 有人在看：句子仍在
+    assert.equal(page.el("share-state").textContent, t.stOn);   // 面板右上角的状态字跟按钮同一个词
+    page.push(Object.assign({}, ON, { viewers: 2 }));      // 有人在看：按钮写人数，句子仍在
+    assert.equal(page.el("share-btn-text").textContent, t.btnN);
+    assert.ok(page.el("share-btn").classList.contains("on"));
     assert.ok(!noteHidden(page));
     assert.equal(page.el("share-btn").title, t.sentence);
     page.push(OFF);
+    assert.equal(page.el("share-state").textContent, t.stOff);
     assert.equal(page.el("share-btn-text").textContent, t.btnOff);
     assert.equal(page.el("share-btn").title, t.titleOff);
     assert.ok(!page.el("share-btn").classList.contains("on"));

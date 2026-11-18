@@ -846,8 +846,10 @@ async def main_async(args, state=None):
     updater.attach_pipeline(pipeline)
     server.on_control = pipeline.handle_control
     server.on_client_dropped = pipeline.on_ui_client_dropped
-    # 手机同看：每次启动都是关的（0.21.2 起不再接着上次开）。这里把开关存档清成关、并发布「关闭」状态。放在这里而不是更后面，是因为
-    # 它要在界面第一次拿 hello 之前把 config["viewer"] 填好——否则卡片状态会晚一拍。restore 自己吞掉所有异常，不会挡住启动
+    # 手机同看：每次启动都是关的（0.21.2 起不再接着上次开）。
+    # 这里把开关存档清成关、并发布「关闭」状态。放在这里而不是更后面，是因为
+    # 它要在界面第一次拿 hello 之前把 config["viewer"] 填好——否则卡片状态会晚一拍。
+    # restore 自己吞掉所有异常，不会挡住启动
     await pipeline.restore_viewer_share()
     # 顶栏「闪购」：macOS 上装了闪购助手（本程序文件夹里有 flash/，或找到了它的 .app）才往 config 里写 flash_sale、起轮询（只读 127.0.0.1:9334/status）。
     # 同样要赶在第一次 hello 之前，按钮才不会晚一拍冒出来。自己吞掉所有异常，不会挡住启动。

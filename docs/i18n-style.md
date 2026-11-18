@@ -575,7 +575,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 |---|---|---|---|---|
 | 81 | index.html:100 | 手机同看 | Phone Viewing | 标题，56 → 104 |
 | 82 | index.html:103 | 手机连不上时 | If a phone can’t connect | ⓘ 按钮的 title |
-| 83 | app.js:1831 †index.html:108 | 已打开 / 未打开 | On / Off | |
+| 83 | app.js:1831 †index.html:108 | 开着 / 关着 | On / Off | |
 | 84 | index.html:111 | 收起面板 | Close panel (sharing stays on) | aria-label 写 Close |
 | 85 | app.js:1844 †index.html:117、viewer.py:406 | 打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，只能看，不能操作本程序。 | When this is on, phones on the same Wi-Fi can scan to view captions and alerts. They can only view, not control the app. | |
 | 86 | index.html:119 | 开始同看 | Start Sharing | |

@@ -12,8 +12,8 @@
 // 浏览器里 L/LN 是 i18n.js 定义的全局函数（这里的 var 不会清掉它）；node 测试里从 i18n.js 取
 if (typeof L === "undefined") { var I18N_ = require("./i18n.js"); var L = I18N_.L, LN = I18N_.LN, APP_NAME = I18N_.APP_NAME; }
 
-/* 顶栏「手机同看」按钮：关着只写功能名；开着没人看写「已打开」；有人在看直接写
- * 人数，比「已打开」信息多、字还短（pm.md #3）。count 只给窄窗口用——那时按钮
+/* 顶栏「手机同看」按钮：关着只写功能名；开着没人看写「开着」；有人在看直接写
+ * 人数，比「开着」信息多、字还短（pm.md #3）。count 只给窄窗口用——那时按钮
  * 只剩图标，文字视觉隐藏，人数作为图标旁的数字露出来；没人看时为空串 */
 function shareButtonText(on, viewers) {
   if (!on) return { text: L("手机同看", "Phone Viewing"), count: "" };

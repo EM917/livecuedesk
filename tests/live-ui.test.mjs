@@ -14,7 +14,7 @@ const { shareButtonText, floatButtonState, connectHint, stripStatusEmoji, barIco
 test("同看关着：只写功能名，没有人数", () => {
   assert.deepEqual(shareButtonText(false, 3), { text: "手机同看", count: "" });
 });
-test("开着没人看：写「已打开」", () => {
+test("开着没人看：写「开着」", () => {
   assert.deepEqual(shareButtonText(true, 0), { text: "手机同看 · 开着", count: "" });
   assert.deepEqual(shareButtonText(true, undefined), { text: "手机同看 · 开着", count: "" });
   assert.deepEqual(shareButtonText(true, -1), { text: "手机同看 · 开着", count: "" });

@@ -354,25 +354,25 @@ captions and alerts — it cannot control the app in any way (no start/stop,
 engine switch, or settings changes). Each phone page is in that phone's own
 language, with a toggle at the bottom. Up to 12 phones can watch at once.
 Phone Viewing is off every time the app starts; click **Start Sharing** each
-time. While it is on, the top-bar button reads "Phone Viewing · On" and the
-panel keeps a line at the top (it cannot be closed; it goes away when you turn
-sharing off) saying that people on the same Wi-Fi may be able to see captions
-and comments, so turn it off when you stream away from home. The key in the
-link does not change on restart. The
-link carries a key and should be treated like a password: whoever has it can
-see captions and alerts. When a phone opens the link, the page saves the key in
-that phone's browser and then removes it from the address bar; reloading or
-reopening the page on that phone uses the saved key. Whether the browser's own
-history still keeps the address as scanned, key included, has not been checked.
-While this computer's local network address and the Phone Viewing port stay the
-same, the QR code keeps working, and scanning it again saves the key again. If
-either one changes, the panel shows a new QR code: scan that one. A QR code
-printed earlier points to the old address, and the key saved on the phone
-belongs to the old address too. When the browser does not keep the key (the
-page saves it and reads it back to check), for example with site data turned
-off in the browser's settings, the key stays in the address bar and the page
-works as before. Clicking **New Link** disconnects every phone
-currently watching; each phone drops the old key and needs the new QR code.
+time. While it is on, the top-bar button reads "Phone Viewing · On" (or the
+number of viewers once someone is watching) and the panel keeps a line at the
+top (it cannot be closed; it goes away when you turn sharing off) saying that
+people on the same Wi-Fi may be able to see captions and comments, so turn it
+off when you stream away from home. The key in the link does not change on
+restart. The link carries a key and should be treated like a password: whoever
+has it can see captions and alerts. When a phone opens the link, the page saves
+the key in that phone's browser and then removes it from the address bar;
+reloading or reopening the page on that phone uses the saved key. Whether the
+browser's own history still keeps the address as scanned, key included, has not
+been checked. While this computer's local network address and the Phone Viewing
+port stay the same, the QR code keeps working, and scanning it again saves the
+key again. If either one changes, the panel shows a new QR code: scan that one.
+A QR code printed earlier points to the old address, and the key saved on the
+phone belongs to the old address too. When the browser does not keep the key
+(the page saves it and reads it back to check), for example with site data
+turned off in the browser's settings, the key stays in the address bar and the
+page works as before. Clicking **New Link** disconnects every phone currently
+watching; each phone drops the old key and needs the new QR code.
 
 Two iPhone cases have not been tried on an actual iPhone. A Home Screen icon added
 after the key left the address bar has no key in its own address. If iOS opens

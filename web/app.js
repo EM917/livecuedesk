@@ -3766,7 +3766,7 @@
   }
 
   // 顶栏按钮只反映「同看是否打开」这一件事，跟面板本身是否展开无关——
-  // 中控可能收起面板但没关同看，这时按钮要接着显示「已打开」
+  // 中控可能收起面板但没关同看，这时按钮要接着显示「开着」
   // 有人在看时写人数（shareButtonText，web/live-ui.js）；文字写进 #share-btn-text，
   // 不再整段覆盖按钮（按钮里还有图标和窄窗口用的人数）
   function updateShareBtn(on, viewers) {
@@ -3804,9 +3804,9 @@
     updateShareBtn(on, state.viewers);
     updateShareNote(on);
 
-    // 顶栏按钮同一个状态写的是「已打开」（updateShareBtn），这里跟着改成
-    // 「已打开/未打开」，别再各写各的（pm.md #3）
-    shareState.textContent = on ? L("已打开", "On") : L("未打开", "Off");
+    // 顶栏按钮同一个状态写的是「开着」（updateShareBtn），这里跟着改成
+    // 「开着/关着」，别再各写各的（pm.md #3）
+    shareState.textContent = on ? L("开着", "On") : L("关着", "Off");
     shareState.className = "share-state " + (on ? "on" : "off");
     shareToggle.classList.toggle("hidden", on);   // 打开后靠卡片里的「关闭」按钮，不重复放一个
 
@@ -3818,7 +3818,7 @@
     if (!on) {
       shareBody.classList.add("hidden");
       // note 有内容时是刚失败的一次尝试（状态 5：端口被占，带真实报错）；否则是普通关闭说明
-      // 状态字已经写着「未打开」，这句不再以「关闭。」开头
+      // 状态字已经写着「关着」，这句不再以「关闭。」开头
       shareDesc.textContent = state.note ||
         L("打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，只能看，不能操作本程序。",
           "When this is on, phones on the same Wi-Fi can scan to view captions and alerts. " +

@@ -41,10 +41,12 @@ main 上早已公开的内容不会再挡一次。本机知道的**公开仓库*
 | 公开仓库，命中 | 1 | 不推 |
 | 公开仓库，扫的时候出错（git 读不出提交等） | 2 | 不推（这是挡真名的闸，宁可多挡一次） |
 | 公开仓库，没设 `TLT_REALNAMES`、名单不存在或是空的 | 3 | **不推**，中英各一两句说明怎么补名单 |
-| 公开仓库，找不到钩子要调的脚本，或找不到能用的 Python（3.9 以上） | 1 | **不推**：不能因为环境坏了就放行 |
-| 公开仓库，删远端分支（`git push origin --delete <分支>`）而没有名单 | 3 | **不推**：先建名单（哪怕只有几个词）再删；删分支没有新内容要扫，有名单时直接放行 |
+| 公开仓库，找不到钩子要调的脚本，或找不到能用的 Python（3.9 以上） | 1 | **不推**：不能因为环境坏了就放行（这时连删分支也拦：脚本不在，看不出这次推的是什么） |
+| 公开仓库，只删远端分支 / 标签（`git push origin --delete <分支>`、`:<标签>`），本地提交号全是 0 | 0 | **推**：删东西没有新内容要查，不需要名单，只提醒一句 |
+| 公开仓库，同一次推送里删分支、同时还推了别的新内容 | 同上几行 | 照旧：没名单拒绝（3），有名单就扫新内容 |
 | 别的远端（比如私有备份仓库） | 0 | 推，只提醒一句「没扫」 |
-| 公开仓库，且那一条命令前写了 `TLT_REALNAMES_SKIP=I-KNOW` | 0 | 推，提醒一句「跳过了」 |
+| 公开仓库，那一条命令前写了 `TLT_REALNAMES_SKIP=I-KNOW`，**在真终端里**并当场敲对确认词 | 0 | 推，提醒一句「跳过了」 |
+| 同上，但不是真终端（代理、脚本、CI），或确认词敲错 | 照没写逃生口算 | 逃生口无效，说明原因，照旧要名单、照旧扫 |
 
 CI、别人的克隆没有名单：往公开仓库推同样会被拦。要推的人先建好名单（哪怕只有几个词）。
 
@@ -55,6 +57,10 @@ CI、别人的克隆没有名单：往公开仓库推同样会被拦。要推的
 
 - 必须手敲在那一条命令前面，值必须正好是 `I-KNOW`：
   `TLT_REALNAMES_SKIP=I-KNOW git push origin <分支>`。只管这一次。
+- **只在真终端里有效**：钩子会再打开 `/dev/tty`（git 把标准输入拿去传 ref 行，所以确认不走标准输入），
+  要求它是一个真的终端，并当场让你输入确认词 `live-translator`（仓库名的后半段），敲对才放行。
+  打不开 `/dev/tty`、它不是终端（代理、脚本、CI 跑的推送）、或确认词敲错，一律无效：钩子说明原因，
+  然后按没写逃生口处理（没名单拒绝，有名单照扫）。
 - 不要 `export`，不要写进 shell 配置、脚本或别人的命令里；钩子每次推送都重新看环境变量。
 - 用了它就不扫名单：这次推送的真名完全靠你自己把关。
 - `git push --no-verify` 是 git 自带的绕过方式，同样整个跳过钩子；用的场合和上面一样。
@@ -150,11 +156,17 @@ annotated-tag messages) against a local names list that never lives in any repos
   script or no usable Python (repo `.venv/bin/python`, `.venv/bin/python3`, then `/usr/bin/python3`, then `python3` on `PATH`) also
   refuses a public push: a broken setup never lets a push through.
 - Branch and tag names are scanned too (reported without printing the name); binary file contents are
-  not scanned. Deleting a remote branch on the public repo without a list is refused as well (exit 3).
+  not scanned.
   Commits that exist only on the private backup still count as unpublished when you push to the public repo,
   including pushes made by raw address.
 - Pushing to any other remote (e.g. the private backup) is not scanned; the hook just says so.
-- Escape hatch: type `TLT_REALNAMES_SKIP=I-KNOW git push ...` on that one command. Use it only when the
+- Deleting remote branches or tags on the public repo (every local sha is all zeros) needs no list and is
+  let through, since there is no new content to scan; if the same push also carries anything new, the list
+  is required as before.
+- Escape hatch: type `TLT_REALNAMES_SKIP=I-KNOW git push ...` on that one command. It only works in a real
+  terminal: the hook opens `/dev/tty` (stdin carries the ref lines), requires it to be a terminal, and asks
+  you to type the confirmation word `live-translator`. No terminal (agents, scripts, CI) or a wrong word
+  means the variable is ignored and the normal checks apply. Use it only when the
   tooling itself is broken or the list is unavailable **and** you have already checked the push by
   hand. Never export it. The hit report deliberately does not print this variable. `git push --no-verify` bypasses the hook entirely and falls under the same rule.
 - Install with `python3 tools/prepush_realnames.py --install [--repo <path>]`: it writes

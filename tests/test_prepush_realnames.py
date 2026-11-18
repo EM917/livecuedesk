@@ -5,12 +5,18 @@ Acme Fictional Shop、虚构小铺都是编的，不是任何真实主播、品�
 隔开，签名、钩子、autocrlf 不会混进来。不连网。"""
 import io
 import os
+import select
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+try:                                    # Windows 没有 pty，用到它的用例同时是 sh_only
+    import pty
+except ImportError:
+    pty = None
 
 from tools import prepush_realnames as pr
 
@@ -20,6 +26,9 @@ ZERO = "0" * 40
 PUBLIC_URL = "https://github.com/EM917/tiktok-live-translator.git"
 PRIVATE_URL = "https://github.com/someone/example-repo-private.git"
 NAMES = "# 虚构名单\n\nZorbaflux\nacme fictional shop\n虚构小铺\nx\n"
+
+sh_only = pytest.mark.skipif(sys.platform == "win32",
+                             reason="钩子走 sh；逻辑由上面直接喂 stdin 的用例在各平台覆盖")
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="需要 git")
 
@@ -215,16 +224,106 @@ def test_private_remote_passes_with_a_note_even_without_a_list_or_with_a_name(wo
         assert code == 0 and "不是公开仓库" in out and "not scanned" in out, out
 
 
-def test_escape_hatch_needs_the_exact_value_and_only_applies_to_that_run(world, monkeypatch):
+def _hook_with_confirm(world, confirm, *updates, names=True):
+    """同 _hook，但把「终端确认」换成假的（进程内测不了真终端；真终端的路径见后面的 pty 测试）。"""
+    argv = ["origin", PUBLIC_URL] + (["--names", str(world["names"])] if names else [])
+    stdin = io.StringIO("".join("{} {} {} {}\n".format(*u) for u in updates))
+    err = io.StringIO()
+    old, sys.stderr = sys.stderr, err
+    try:
+        code = pr.main(argv, stdin=stdin, confirm=confirm)
+    finally:
+        sys.stderr = old
+    return code, err.getvalue()
+
+
+def test_escape_hatch_needs_the_exact_value_a_terminal_and_only_applies_to_that_run(world, monkeypatch):
     _commit(world["dev"], "fixture.py", "HOST = 'zorbaflux'\n")
+    yes, no = (lambda: (True, "")), (lambda: (False, "no tty"))
     monkeypatch.setenv(pr.SKIP_VAR, "yes")
     assert _hook(world, _new_branch(world), names=False)[0] == 3
     assert _hook(world, _new_branch(world))[0] == 1
     monkeypatch.setenv(pr.SKIP_VAR, pr.SKIP_VALUE)
-    code, out = _hook(world, _new_branch(world), names=False)
+    code, out = _hook_with_confirm(world, yes, _new_branch(world), names=False)
     assert code == 0 and "只这一次" in out and "this push only" in out
+    # 值对了但终端确认没过：按没写处理，照旧要名单 / 照旧扫
+    code, out = _hook_with_confirm(world, no, _new_branch(world), names=False)
+    assert code == 3 and "no tty" in out
+    assert _hook_with_confirm(world, no, _new_branch(world))[0] == 1
     monkeypatch.delenv(pr.SKIP_VAR)
-    assert _hook(world, _new_branch(world), names=False)[0] == 3
+    assert _hook_with_confirm(world, yes, _new_branch(world), names=False)[0] == 3
+
+
+def _pty_run(argv, env, stdin_text, answer, cwd):
+    """在一个真的伪终端里跑命令（它有控制终端 /dev/tty），标准输入换成管道传 ref 行，像 git 钩子那样。
+    看到提示就把 answer 敲进去（None 就不敲）。返回 (退出码, 终端上的全部输出)。"""
+    pid, fd = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(str(cwd))
+            os.execvpe("/bin/sh", ["/bin/sh", "-c", 'printf "%s" "$TLT_TEST_STDIN" | "$@"', "sh"] + list(argv),
+                       {**env, "TLT_TEST_STDIN": stdin_text})
+        finally:
+            os._exit(127)
+    out, sent = b"", answer is None
+    while True:
+        ready, _, _ = select.select([fd], [], [], 20)
+        if not ready:
+            break
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+        if not sent and pr.CONFIRM_WORD.encode() in out:
+            os.write(fd, (answer + "\n").encode())
+            sent = True
+    _, status = os.waitpid(pid, 0)
+    os.close(fd)
+    return os.waitstatus_to_exitcode(status), out.decode("utf-8", "replace")
+
+
+def _script_env(world, **extra):
+    env = {k: v for k, v in os.environ.items() if k != pr.ENV_VAR}
+    env.pop(pr.SKIP_VAR, None)
+    env.update(extra)
+    return env
+
+
+@sh_only
+def test_escape_hatch_works_in_a_real_terminal_with_the_right_word_only(world):
+    _commit(world["dev"], "fixture.py", "HOST = 'zorbaflux'\n")
+    stdin = _stdin_for(world)
+    cmd = [sys.executable, "-I", str(SCRIPT), "origin", PUBLIC_URL]      # 没名单：不用逃生口就是 3
+    env = _script_env(world, **{pr.SKIP_VAR: pr.SKIP_VALUE})
+    code, out = _pty_run(cmd, env, stdin, pr.CONFIRM_WORD, world["dev"])
+    assert code == 0 and "只这一次" in out, out
+    code, out = _pty_run(cmd, env, stdin, "nope", world["dev"])
+    assert code == 3 and "确认词不对" in out, out
+    code, out = _pty_run(cmd, _script_env(world), stdin, None, world["dev"])        # 没写逃生口
+    assert code == 3, out
+
+
+@sh_only
+def test_escape_hatch_is_void_without_a_terminal(world):
+    """没有控制终端（代理、脚本、CI）：就算值写对了、标准输入里塞了确认词，也无效。"""
+    _commit(world["dev"], "fixture.py", "HOST = 'zorbaflux'\n")
+    stdin = _stdin_for(world) + pr.CONFIRM_WORD + "\n"
+    env = _script_env(world, **{pr.SKIP_VAR: pr.SKIP_VALUE})
+    r = subprocess.run([sys.executable, "-I", str(SCRIPT), "origin", PUBLIC_URL], cwd=str(world["dev"]),
+                       env=env, input=stdin, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", start_new_session=True)       # 新会话：没有控制终端
+    assert r.returncode == 3 and "没有真终端" in r.stderr and "no real terminal" in r.stderr, r.stderr
+
+
+def test_confirm_skip_refuses_a_path_that_is_not_a_terminal(tmp_path):
+    plain = tmp_path / "not-a-tty"
+    plain.write_text(pr.CONFIRM_WORD + "\n", encoding="utf-8")
+    ok, why = pr.confirm_skip(str(plain))
+    assert not ok and "没有真终端" in why
+    assert pr.confirm_skip(str(tmp_path / "missing"))[0] is False
 
 
 def test_removing_a_name_is_not_a_hit(world):
@@ -355,9 +454,6 @@ def test_range_mode_scans_without_stdin(world):
 
 # ---- 装钩子（--install）和钩子本身 --------------------------------------------------------------
 
-sh_only = pytest.mark.skipif(sys.platform == "win32",
-                             reason="钩子走 sh；逻辑由上面直接喂 stdin 的用例在各平台覆盖")
-
 
 def _install(world, monkeypatch, tmp_path):
     """用 --install 装到临时仓库；脚本拷进临时的「仓库外」目录。返回 (钩子路径, 仓库外目录)。"""
@@ -411,7 +507,7 @@ def test_installed_hook_refuses_public_push_without_list_and_lets_private_throug
     r = _run_hook(hook, world, PRIVATE_URL, stdin)
     assert r.returncode == 0 and "没扫真名" in r.stderr, r.stderr
     r = _run_hook(hook, world, PUBLIC_URL, stdin, {pr.SKIP_VAR: pr.SKIP_VALUE})
-    assert r.returncode == 0 and "只这一次" in r.stderr, r.stderr
+    assert r.returncode == 3, "非终端下逃生口无效：" + r.stderr
 
 
 @sh_only
@@ -446,7 +542,14 @@ def test_hook_refuses_public_push_when_script_is_missing(world, monkeypatch, tmp
     r = _run_hook(hook, world, PRIVATE_URL, stdin)
     assert r.returncode == 0, r.stderr
     r = _run_hook(hook, world, PUBLIC_URL, stdin, {pr.SKIP_VAR: pr.SKIP_VALUE})
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 1, "非终端下逃生口无效：" + r.stderr
+    # 真终端里敲对确认词才放行（钩子自己的 shell 逻辑）；敲错不放行
+    env = _script_env(world, **{pr.SKIP_VAR: pr.SKIP_VALUE})
+    code, out = _pty_run(["/bin/sh", str(hook), "origin", PUBLIC_URL], env, stdin, pr.CONFIRM_WORD,
+                         world["dev"])
+    assert code == 0 and "只这一次" in out, out
+    code, out = _pty_run(["/bin/sh", str(hook), "origin", PUBLIC_URL], env, stdin, "nope", world["dev"])
+    assert code == 1 and "确认词不对" in out, out
 
 
 @sh_only
@@ -464,7 +567,7 @@ def test_hook_refuses_public_push_when_no_python_is_found(world, monkeypatch, tm
     assert r.returncode == 0 and "没扫真名" in r.stderr, r.stderr
     r = _run_hook(hook, world, PUBLIC_URL, stdin, {**env, pr.SKIP_VAR: pr.SKIP_VALUE},
                   path=str(bare))
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 1, "非终端下逃生口无效：" + r.stderr
 
 
 @sh_only
@@ -478,8 +581,27 @@ def test_hook_prefers_the_repo_venv_python(world, monkeypatch, tmp_path):
     assert r.returncode == 0 and "used-the-venv-python" in r.stderr, r.stderr
 
 
-def test_deleting_a_public_branch_without_a_list_is_refused(world):
-    """删分支没有新内容，有名单时放行；没名单照样拒绝（文档里写明的取舍）。"""
-    update = ("(delete)", ZERO, "refs/heads/feature", "a" * 40)
-    assert _hook(world, update, names=False)[0] == 3
-    assert _hook(world, update)[0] == 0
+def test_deleting_a_public_branch_or_tag_needs_no_list(world):
+    """只删远端分支 / 标签：没有新内容要查，有没有名单都放行。"""
+    for ref in ("refs/heads/feature", "refs/tags/v1"):
+        update = ("(delete)", ZERO, ref, "a" * 40)
+        for names in (False, True):
+            code, out = _hook(world, update, names=names)
+            assert code == 0 and "只删远端" in out, out
+    two = [("(delete)", ZERO, "refs/heads/a", "a" * 40), ("(delete)", ZERO, "refs/tags/b", "b" * 40)]
+    assert _hook(world, *two, names=False)[0] == 0
+
+
+def test_deleting_a_branch_together_with_new_content_still_needs_a_list(world):
+    _commit(world["dev"], "fixture.py", "x = 1\n")
+    delete = ("(delete)", ZERO, "refs/heads/old", "a" * 40)
+    code, out = _hook(world, delete, _new_branch(world), names=False)
+    assert code == 3 and "Push refused" in out
+    code, out = _hook(world, delete, _new_branch(world))
+    assert code == 0 and "1 个提交，没有命中" in out
+    _commit(world["dev"], "fixture2.py", "HOST = 'zorbaflux'\n")
+    assert _hook(world, delete, _new_branch(world))[0] == 1
+
+
+def test_a_push_with_no_ref_lines_is_not_treated_as_a_pure_delete(world):
+    assert _hook(world, names=False)[0] == 3

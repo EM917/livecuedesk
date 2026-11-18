@@ -12,7 +12,11 @@
 往哪推决定松紧：
   * 往公开仓库（远端地址是 EM917/tiktok-live-translator，不含 -private）推：没设 TLT_REALNAMES、
     名单不存在或是空的，一律拒绝（退出码 3）；脚本、Python、名单任何一样找不到也拒绝，不因为
-    环境坏了就放行。唯一的逃生口是在那一条命令前写 TLT_REALNAMES_SKIP=I-KNOW（只管这一次）。
+    环境坏了就放行。唯一的逃生口是在那一条命令前写 TLT_REALNAMES_SKIP=I-KNOW（只管这一次），
+    而且必须在真终端里（/dev/tty 打得开且是终端）当场敲确认词 live-translator 才放行；不是终端
+    （代理、脚本、CI 跑的）一律无效。
+  * 往公开仓库只删远端分支 / 标签（本地提交全是 0）：没有新内容要查，不需要名单，直接放行；
+    同一次推送里只要还有别的新内容，照旧要名单。
   * 往别的远端（比如私有备份仓库）推：不扫，只提醒一句，照常放行。
 
 扫这次要推、远端还没有的每个提交：
@@ -45,6 +49,9 @@ ENV_VAR = "TLT_REALNAMES"
 # 逃生口：只有值正好是这一串才生效，要人手敲在那一条 git push 前面，不要 export 进环境
 SKIP_VAR = "TLT_REALNAMES_SKIP"
 SKIP_VALUE = "I-KNOW"
+# 逃生口还要在真终端里当场敲这个确认词（仓库名的后半段）；代理、脚本、CI 没有终端，敲不了
+CONFIRM_WORD = "live-translator"
+TTY_PATH = "/dev/tty"
 # 钩子和脚本的家（名单也默认在这里）；TLT_DEV_DIR 只给测试和特殊布局用
 DEV_DIR_VAR = "TLT_DEV_DIR"
 HOOK_MARKER = "# tlt-prepush-realnames-hook v2"
@@ -366,6 +373,31 @@ def dev_dir():
         os.path.expanduser("~"), "Library", "Application Support", "tlt-dev")
 
 
+def confirm_skip(tty_path=TTY_PATH):
+    """逃生口的第二道关：必须有真终端，并当场敲确认词。返回 (是否放行, 不放行的原因中英)。
+    git 把标准输入拿去传 ref 行，所以确认只走 /dev/tty；打不开、或打开了不是终端，都算没有终端。"""
+    try:
+        fd = os.open(tty_path, os.O_RDWR | os.O_NOCTTY)
+    except OSError:
+        fd = None
+    if fd is None or not os.isatty(fd):
+        if fd is not None:
+            os.close(fd)
+        return False, ("{} 在这里无效：没有真终端（代理、脚本、CI 跑的推送不能用逃生口），按没写处理。 / "
+                       "{} is ignored here: no real terminal (pushes run by agents, scripts or CI cannot use "
+                       "the escape hatch).".format(SKIP_VAR, SKIP_VAR))
+    try:
+        os.write(fd, ("要跳过真名扫描，请输入 {} 确认（其他输入都不放行）： / Type {} to skip the real-name "
+                      "scan (anything else refuses): ".format(CONFIRM_WORD, CONFIRM_WORD)).encode("utf-8"))
+        with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as tty:
+            answer = tty.readline()
+    except (OSError, ValueError):
+        return False, "读不了终端，按没写处理。 / Could not read the terminal; treated as not set."
+    if answer.strip() == CONFIRM_WORD:
+        return True, ""
+    return False, "确认词不对，没有放行，按没写处理。 / Wrong confirmation word; the escape hatch was not used."
+
+
 # ---- 装钩子 ------------------------------------------------------------------------------------
 
 HOOK_TEXT = """#!/bin/sh
@@ -375,10 +407,25 @@ __MARKER__
 #   pre-push.py    = 仓库里 tools/prepush_realnames.py 的一份拷贝（推哪个分支都跑同一份）
 #   realnames.txt  = 名单，每行一个，600，不进任何仓库
 # 往公开仓库推：没名单、找不到脚本、找不到 Python 都拒绝；往别的远端推：不扫，放行。
-# 逃生口（只这一次、要手敲）：TLT_REALNAMES_SKIP=I-KNOW git push ...
+# 逃生口（只这一次、要手敲、要真终端并敲确认词）：TLT_REALNAMES_SKIP=I-KNOW git push ...
 DEV="${TLT_DEV_DIR:-$HOME/Library/Application Support/tlt-dev}"
 export TLT_REALNAMES="${TLT_REALNAMES:-$DEV/realnames.txt}"
 SCRIPT="$DEV/pre-push.py"
+
+# 逃生口：值是 I-KNOW，并且 /dev/tty 是真终端、当场敲对确认词（git 把标准输入拿去传 ref 行，只能走 /dev/tty）
+skip_ok() {
+  [ "$TLT_REALNAMES_SKIP" = "I-KNOW" ] || return 1
+  if ! { [ -t 0 ]; } 2>/dev/null </dev/tty; then
+    echo "TLT_REALNAMES_SKIP 在这里无效：没有真终端（代理、脚本、CI 不能用逃生口）。 / TLT_REALNAMES_SKIP is ignored: no real terminal." >&2
+    return 1
+  fi
+  printf '%s' "要跳过真名扫描，请输入 __CONFIRM__ 确认 / Type __CONFIRM__ to skip the scan: " >/dev/tty
+  ans=""
+  IFS= read -r ans </dev/tty || ans=""
+  [ "$ans" = "__CONFIRM__" ] && return 0
+  echo "确认词不对，没有放行。 / Wrong confirmation word; not skipped." >&2
+  return 1
+}
 
 is_public() {
   u=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
@@ -391,7 +438,7 @@ is_public() {
 }
 
 if [ ! -f "$SCRIPT" ] && is_public "$2"; then
-  if [ "$TLT_REALNAMES_SKIP" = "I-KNOW" ]; then
+  if skip_ok; then
     echo "提醒：已用 TLT_REALNAMES_SKIP 跳过真名扫描（只这一次）。 / Real-name scan skipped for this push only." >&2
     exit 0
   fi
@@ -417,7 +464,7 @@ done
 
 if [ -z "$PY" ]; then
   if is_public "$2"; then
-    if [ "$TLT_REALNAMES_SKIP" = "I-KNOW" ]; then
+    if skip_ok; then
       echo "提醒：已用 TLT_REALNAMES_SKIP 跳过真名扫描（只这一次）。 / Real-name scan skipped for this push only." >&2
       exit 0
     fi
@@ -429,7 +476,7 @@ if [ -z "$PY" ]; then
   exit 0
 fi
 exec "$PY" -I "$SCRIPT" "$@"
-""".replace("__MARKER__", HOOK_MARKER)
+""".replace("__MARKER__", HOOK_MARKER).replace("__CONFIRM__", CONFIRM_WORD)
 
 
 def install(repo=None):
@@ -489,7 +536,7 @@ def _refuse_no_list(why_zh, why_en):
     return 3
 
 
-def main(argv=None, stdin=None):
+def main(argv=None, stdin=None, confirm=None):
     harden_stdio()
     ap = argparse.ArgumentParser(description="推送前扫真名（git pre-push 钩子）")
     ap.add_argument("remote", nargs="?", default="origin", help="git 传来的远端名")
@@ -509,9 +556,20 @@ def main(argv=None, stdin=None):
     if not args.ranges and not is_public_remote(args.url):
         say("提醒：这次推送的远端不是公开仓库，没扫真名（照常推）。 / Note: not the public repo; real names not scanned.")
         return 0
+    stdin_text = None
+    if not args.ranges:
+        stdin_text = (stdin if stdin is not None else sys.stdin).read()
+        updates = parse_updates(stdin_text)
+        if updates and all(ZERO.match(u[1]) for u in updates):
+            say("提醒：这次推送只删远端分支/标签，没有新内容，没扫真名（照常推）。 / "
+                "Note: this push only deletes remote refs; nothing new to scan.")
+            return 0
     if os.environ.get(SKIP_VAR) == SKIP_VALUE:
-        say("提醒：已用 {} 跳过真名扫描，只这一次。 / Real-name scan skipped for this push only.".format(SKIP_VAR))
-        return 0
+        ok, why = (confirm or confirm_skip)()
+        if ok:
+            say("提醒：已用 {} 跳过真名扫描，只这一次。 / Real-name scan skipped for this push only.".format(SKIP_VAR))
+            return 0
+        say(why)
 
     path = args.names or os.environ.get(ENV_VAR, "")
     names = load_names(os.path.expanduser(path)) if path else None
@@ -526,8 +584,7 @@ def main(argv=None, stdin=None):
         if args.ranges:
             n_commits, hits = scan_ranges(args.ranges, names)
         else:
-            text = (stdin if stdin is not None else sys.stdin).read()
-            n_commits, hits = scan_updates(parse_updates(text), args.remote, names)
+            n_commits, hits = scan_updates(parse_updates(stdin_text), args.remote, names)
     except ScanError as exc:
         say("推送前扫真名：扫的时候出错（{}），这次不推。".format(exc))
         say("Real-name scan failed ({}); push refused.".format(exc))

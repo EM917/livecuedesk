@@ -119,9 +119,10 @@ GUARD_ZH = tuple(n + "-zh" for n in GUARD_NAMES)
 # starting 开始被接受、页面刷新中（不变色、「正在开始…」）、skip 带 0.8.2 的不续开原因和卡片序号、rejected 闪购助手
 # 回了 409 busy（浮层里那一句）、gated 在运行但发布闸关着（只有停止，最底下那句只说停止；把闸改回 False 时的样子）、
 # queued 停止收下了还在排队（照 idle 只改一个键 stop_pending: true，闪购助手 0.10 起的 /status 才有它：开始不能点、
-# 胶囊「正在停止…」、按钮旁写排队那句、主句不写「还没开始运行」）。
+# 胶囊「正在停止…」、按钮旁写排队那句、主句不写「还没开始运行」）、approve 在运行、有 2 件批准在等、设了两小时后的截止时间
+# （主句是批准句，最后一行小字是截止句；只显示，没有批准按钮）。
 # 除了 gated，hello 里都带 flash_start_enabled: true（开闸以后的样子，FLASH_CTL_OPEN）
-FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated", "queued")
+FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated", "queued", "approve")
 FLASH_CTL_OPEN = {"flash_start_enabled": True}
 FLASH_CTL_NAMES = tuple("flash-ctl-" + k for k in FLASH_CTL_KINDS)
 FLASH_CTL_ZH = tuple(n + "-zh" for n in FLASH_CTL_NAMES)
@@ -828,6 +829,15 @@ def flash_ctl_state(kind, now_ms=None):
         doc["paused_reason"] = "user_interaction"
     elif kind == "awaiting":
         doc["paused_reason"] = "awaiting_approval"
+    elif kind == "approve":
+        doc["approvals_pending"] = 2
+        # 截止：现在往后 2 小时（本机时区、到秒），不手写日期
+        doc["cutoff_at"] = datetime.fromtimestamp(
+            (now_ms if now_ms is not None else time.time() * 1000) / 1000 + 2 * 3600).astimezone().isoformat(timespec="seconds")
+        # 样例里已停、已勾选、没有 skip 的那个商品会被算成「卡住」，它的主句会排在批准句前面；标成用户自己结束的就不会
+        for product in doc["products"]:
+            if product["state"] == "stopped":
+                product["state"] = "ended_by_user"
     elif kind == "starting":
         # 开始被接受以后闪购助手先刷新页面：这时 page=error、updated_at 停下（15 秒后陈旧）、还没开始运行
         doc.update(running=False, paused_reason=None, page="error")

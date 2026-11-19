@@ -983,6 +983,7 @@ FLASH_CTL_EXPECT = {
     "rejected": (("start", "open"), ("start", "open")),
     "gated": (("stop", "open"), ("stop", "open")),
     "queued": (("start", "open"), ("open",)),
+    "approve": (("stop", "open"), ("stop", "open")),
 }
 # 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。flash.js 的文案，docs/i18n-style.md §3 K
 FLASH_CTL_TEXT = {
@@ -1012,6 +1013,9 @@ FLASH_CTL_TEXT = {
                "flash-ctl-note": ("有一个停止还在排队，等它送到页面再开始。",
                                   "A Stop is still queued. Start again once it reaches the page."),
                "flash-headline": None},
+    # 有批准在等：批准句是主句（2 件，用英文「多件」那一支）。截止句是按「现在 + 2 小时」造的，今天还是今晚看钟点，不钉整句
+    "approve": {"flash-headline": ("闪购助手里有 2 件事在等你批准。请到专用 Chrome 里闪购助手的面板上点「批准」。",
+                                   "2 items are waiting for your approval. Approve them in the Flash Sale Helper panel in the dedicated Chrome.")},
 }
 FLASH_SKIP_TEXT = (("1 号位，不续开", "Slot 1, not renewed"), ("下一个要置顶，不续开", "Next to pin, not renewed"),
                    ("没有库存，不续开", "Out of stock, not renewed"),
@@ -1066,6 +1070,10 @@ def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
         want = texts[0] if lang == "zh" else texts[1]
         need(not _hidden(html, element_id), "#{} 没露出".format(element_id))
         need(_inner(html, element_id) == want, "#{} 的字不对：{!r}，应为 {!r}".format(element_id, _inner(html, element_id), want))
+    if kind == "approve":
+        detail = _inner(html, "flash-detail") or ""
+        marker = "截止时间：" if lang == "zh" else "Cutoff:"
+        need(marker in detail, "#flash-detail 里没有截止句（{}）：{!r}".format(marker, detail))
     if kind == "queued":
         need("attn" not in _classes(_tag(html, "flash-btn")), "停止在排队时顶栏按钮不该变色")
     if kind == "starting":

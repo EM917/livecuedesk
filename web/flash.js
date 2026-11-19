@@ -294,7 +294,11 @@ function flashStuckCount(st) {
 
 // ---- 等批准、截止时间（只显示，不替人批准；只写 /status 里看到的件数和钟点） ------------------------------
 
-var FLASH_MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// 月份名，[中文, 英文]；两种语言都从这张表取，免得中英两臂引用的名字不同（G2 的占位符检查）
+var FLASH_MONTHS = [
+  ["1 月", "Jan"], ["2 月", "Feb"], ["3 月", "Mar"], ["4 月", "Apr"], ["5 月", "May"], ["6 月", "Jun"],   // i18n: data（中英成对的月份名，只经 flashCutoffDay 上界面）
+  ["7 月", "Jul"], ["8 月", "Aug"], ["9 月", "Sep"], ["10 月", "Oct"], ["11 月", "Nov"], ["12 月", "Dec"]   // i18n: data（同上）
+];
 
 /* 闪购助手里有几件事在等批准（st.approvals_pending，后端封顶 99）→ null 或 {text, attn:true}。
  * 0、缺失、陈旧、连不上都不写。不写「因为」，不写别的是否照常运行 */
@@ -325,8 +329,8 @@ function flashCutoffDay(cutoffMs, now) {
     return { kind: "tonight", text: L("今晚 " + clock + "（过了午夜）", "tonight " + clock + " (after midnight)") };
   }
   var y = at.getFullYear(), mo = at.getMonth(), d = at.getDate();
-  return { kind: "date", text: L(y + " 年 " + (mo + 1) + " 月 " + d + " 日 " + clock,
-                                 FLASH_MONTHS_EN[mo] + " " + d + ", " + y + " " + clock) };
+  return { kind: "date", text: L(y + " 年 " + FLASH_MONTHS[mo][0] + " " + d + " 日 " + clock,
+                                 FLASH_MONTHS[mo][1] + " " + d + ", " + y + " " + clock) };
 }
 
 /* 截止时间那一句（st.cutoff_ms，后端从 cutoff_at 转的毫秒）→ null 或 {text, attn:false, plain:true}。

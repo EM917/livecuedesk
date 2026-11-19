@@ -91,7 +91,7 @@ web/app.js（接线、未读、开合） → web/flash.js（文案、排序、�
   还没判断过时为 null。
 - `stop_pending`（0.10 起，布尔）：有一个停止已经收下（控制接口回的 `queued`）、还没送到页面。这时开始和继续回 409 `stop_pending`，
   `running` 可能已经报 false。要确认停止真的完成，看 `running` 为 false 并且 `stop_pending` 不是 true（§9.3）。0.9.3 及以前没有这个键，
-  本程序当 null（契约：当作 false）。同是 0.10 起的 `approvals_pending`、`cutoff_at` 本程序还没读。
+  本程序当 null（契约：当作 false）。同是 0.10 起的 `approvals_pending`、`cutoff_at` 本程序读，见 §4。
 - 代码表（认不出的代码原样显示，不给通用文案）：
   - `page`：ok、no_page、login_required、loading、no_list、captcha、error；
   - `paused_reason`：null（正常运行）、not_started、awaiting_approval、captcha、user_interaction、error；
@@ -137,6 +137,9 @@ web/app.js（接线、未读、开合） → web/flash.js（文案、排序、�
 | `updated_ms` | 只在 `stale` 为 true、且 `updated_at` 认得出时是 epoch 毫秒（页面写「上次更新 HH:MM:SS」），其余为 null。不下发 `updated_at` 本身：它每 2 秒变一次，下发了去重就失效 |
 | `app_version`、`page`、`running`、`paused_reason` | 照接口，清洗过 |
 | `stop_pending` | 照接口（闪购助手 0.10 起）：true / false；旧版没有这个键、不是布尔时为 null。为 true 时页面不让点开始、继续，旁边写「有一个停止还在排队，等它送到页面再开始。」，胶囊写「正在停止…」（§9.6） |
+| `approvals_pending` | 闪购助手 0.10 起：还在等人批准的件数。整数，负数、非整数、布尔为 null，大于 99 封成 99；0 保持 0；旧版没有这个键为 null。0 和 null 页面都不显示；大于 0 时浮层写一句（§7），99 写「99 件以上」 |
+| `cutoff_ms` | 闪购助手 0.10 起的 `cutoff_at`（带时区的 ISO 字符串）转成的 epoch 毫秒；没设、旧版没有、不是字符串、认不出为 null。页面只在 `running` 为 true 时写一句「截止时间：今天 23:30。」（§7） |
+| `last_stop` | 闪购助手上一次停下的记录，恰好四个键 `at`（原样的 ISO 字符串，必须以 `Z` 或 `±HH:MM` 结尾，不做 strip）、`how`、`by`、`request_id`（后两个缺失时为 null）。任何一项不合格，整个是 null；旧版没有也是 null。0.21.3 的页面不显示它 |
 | `products[]` | `{id, title, state, round, ends_ms, next_ms, stock_left, stock_total, renewals, enabled, checked, position, skip, stuck}`，最多 300 个，**后端已排好序**（§6）。`position`、`skip` 照接口（0.8.2 以前都是 null），`skip` 认不出的代码原样（清洗后）；`checked` 照接口（0.10.0 起有，0.9.x 是 null，不补默认值，§3） |
 | `products_total` | 闪购助手给了多少个商品（含超出 300 被截掉的）。比 `products` 长时页面在摘要末尾写「未列出 n」，不静默丢掉 |
 | `alerts[]` | `{at_ms, level, text}`，最后 20 条，最早的在前 |
@@ -253,6 +256,8 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
 1–5 由后端 `flash_sale.attention()` 算，`attention` 表按上面的顺序排好。浮层顶部第一句写最要紧的那条
 （stale → page → paused → stuck → bad_response → 认不出的提醒代码 → 未读记录），后面跟着只是说明现状的句子
 （商品后台正在打开、还没开始运行……）。只写看到的状态，不写原因（同 CLAUDE.md 第八条的规矩）。
+
+批准不进 `attention`，顶栏按钮不因批准变色；浮层里只写一句（`flashApprovalsLine`：闪购助手里有 N 件事在等你批准，请到专用 Chrome 里闪购助手的面板上点「批准」），排在未读问题之后。截止时间也不进 `attention`：`running` 为 true 且 `cutoff_ms` 有值时，浮层最后多一行小字（`flashCutoffLine`，只写设定的钟点，不写「到点后」「已过」；只有这一行时不当大号主句）。两句都只显示，同传里没有批准按钮。
 
 ## 8. 「打开闪购助手」
 
@@ -638,7 +643,7 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
   三张表与后端一样。
 - G10（`TLT_DOM_SCAN=1 pytest tests/test_i18n_dom.py`）：`live-flash*`、`live-flash-zh*`、`home-flash*` 场景，
   `config.flash_sale` 由 `flash_sale.StatusTracker` 从 running.json 生成。顶部那一排另有 `flash-ctl-<种类>`（英文，进扫描）
-  和 `flash-ctl-<种类>-zh`：idle、armed（点了一下开始）、queued（停止还在排队，`stop_pending: true`）、running、paused、awaiting、old（0.7.3）、starting（开始被接受、
+  和 `flash-ctl-<种类>-zh`：idle、approve（有批准在等、设了截止；批准句钉在主句上，截止句只查 `#flash-detail` 里有「截止时间：」/ `Cutoff:`）、armed（点了一下开始）、queued（停止还在排队，`stop_pending: true`）、running、paused、awaiting、old（0.7.3）、starting（开始被接受、
   页面出错且陈旧）、skip（五种原因、一个认不出的代码、序号）、rejected（409 busy）、gated（在运行、发布闸关着：只有停止），
   除了 gated，hello 里都带开闸的 `flash_start_enabled: true`；默认 1000px 窗口，查哪几颗露出、能不能点、
   文案，量浮层和这一排不溢出、在同一行，顶栏下限不放宽。截图（`TLT_DOM_SHOTS`）带 `--force-prefers-reduced-motion`
@@ -648,6 +653,7 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
 
 - 除了拉起它的后台（§8）和开始、停止、继续（§9），不控制闪购助手：不结束它、不重启它、不守着它；浮层里没有批准、续开、新建闪购、改价、加商品这类按钮；
   第一次的确认框照旧在专用 Chrome 里点。
+- 只显示有批准在等和截止时间，不替人批准（没有批准按钮，不新增消息类型）。
 - 不显示在手机同看页和浮窗里。
 - 不翻译商品标题和记录正文；不显示 `shop`、`page_version`。
 - 不用 mdfind 找程序，不按 bundle id 打开。内置拉起按写死的文件夹找，不找 .app。

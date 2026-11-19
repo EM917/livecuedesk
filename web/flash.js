@@ -18,6 +18,7 @@
  *   开始、停止、继续（发 flash_control）；不新建闪购、不改价、不加商品、不批准、不续开。版本认得出且低于 0.8.0、
  *   连不上、读不出时那一排只剩「打开」；后端既没找到 flash/、也没找到 .app 时（状态里 app_found 是 false，launch-7 B）连「打开」也没有。
  *   按钮显示什么、能不能点全由 flashControlView 按状态定。打开浮层时 app.js 另发 flash_find，后端再找一次 flash/ 或 .app；
+ *   另外只显示有批准在等、截止几点（flashApprovalsLine、flashCutoffLine），不替人批准；
  * - **两边一字不差的规则**：等续开（flashWaitingRenewal）、排序（flashSortProducts）、指令生效（flashControlDone）、
  *   开始后的过渡（flashStarting）和后端 app/flash_sale.py 各有一份，两边吃同一张表
  *   tests/fixtures/flash_sale/shared-rules.json；
@@ -291,6 +292,53 @@ function flashStuckCount(st) {
   return list.filter(function (p) { return p && p.stuck === true; }).length;
 }
 
+// ---- 等批准、截止时间（只显示，不替人批准；只写 /status 里看到的件数和钟点） ------------------------------
+
+var FLASH_MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/* 闪购助手里有几件事在等批准（st.approvals_pending，后端封顶 99）→ null 或 {text, attn:true}。
+ * 0、缺失、陈旧、连不上都不写。不写「因为」，不写别的是否照常运行 */
+function flashApprovalsLine(st) {
+  if (!st || typeof st !== "object" || st.conn !== "ok" || st.stale === true) return null;
+  var n = st.approvals_pending;
+  if (!Number.isInteger(n) || n < 1) return null;
+  if (n >= 99) {
+    return { attn: true, text: L("闪购助手里有 99 件以上的事在等你批准。请到专用 Chrome 里闪购助手的面板上点「批准」。",
+                                 "99 or more items are waiting for your approval. Approve them in the Flash Sale Helper panel in the dedicated Chrome.") };
+  }
+  return { attn: true, text: LN(n, "闪购助手里有 " + n + " 件事在等你批准。请到专用 Chrome 里闪购助手的面板上点「批准」。",
+                                "1 item is waiting for your approval. Approve it in the Flash Sale Helper panel in the dedicated Chrome.",
+                                n + " items are waiting for your approval. Approve them in the Flash Sale Helper panel in the dedicated Chrome.") };
+}
+
+/* 截止的那一刻（毫秒）按本机日历说成哪一天，now 必须传进来（这里不取系统时间）：
+ * 同一个日历日 → 今天；不同日、钟点早于 06:00、且不超过 24 小时 → 今晚（过了午夜）；其余 → 日期。
+ * 钟点是用户按分钟设的设定值，写 HH:MM（不是事件时刻，docs/i18n-style.md §2.4 的例外）。返回 {kind, text}，text 含钟点 */
+function flashCutoffDay(cutoffMs, now) {
+  var at = new Date(cutoffMs);
+  var cur = new Date(now);
+  var clock = flashPad2(at.getHours()) + ":" + flashPad2(at.getMinutes());
+  var sameDay = at.getFullYear() === cur.getFullYear() && at.getMonth() === cur.getMonth() && at.getDate() === cur.getDate();
+  if (sameDay) return { kind: "today", text: L("今天 ", "today ") + clock };
+  var ahead = cutoffMs - now;
+  if (at.getHours() < 6 && ahead >= 0 && ahead < 24 * 3600 * 1000) {
+    return { kind: "tonight", text: L("今晚 " + clock + "（过了午夜）", "tonight " + clock + " (after midnight)") };
+  }
+  var y = at.getFullYear(), mo = at.getMonth(), d = at.getDate();
+  return { kind: "date", text: L(y + " 年 " + (mo + 1) + " 月 " + d + " 日 " + clock,
+                                 FLASH_MONTHS_EN[mo] + " " + d + ", " + y + " " + clock) };
+}
+
+/* 截止时间那一句（st.cutoff_ms，后端从 cutoff_at 转的毫秒）→ null 或 {text, attn:false, plain:true}。
+ * 只在闪购助手正在运行时写；只写设定的钟点，不写「到点后」也不写「已过」。now 缺失或不是有限数字时不写（不退回系统时间） */
+function flashCutoffLine(st, now) {
+  if (!st || typeof st !== "object" || st.conn !== "ok" || st.stale === true || st.running !== true) return null;
+  if (typeof st.cutoff_ms !== "number" || !isFinite(st.cutoff_ms)) return null;
+  if (typeof now !== "number" || !isFinite(now)) return null;
+  var day = flashCutoffDay(st.cutoff_ms, now);
+  return { attn: false, plain: true, text: L("截止时间：" + day.text + "。", "Cutoff: " + day.text + ".") };
+}
+
 /* 浮层顶上的几句话，最要紧的在前：[{text, code, attn}]。code 是要原样显示的代码（放进 translate="no"），
  * attn 表示这一句是要人处理的。先排要处理的（按 FLASH_ATTN_ORDER，再是认不出的提醒代码，最后是未读记录），
  * 再排只是说明现状的（页面正在打开、还没开始运行……）。ui：{gated}，同 flashControlView（发布闸关着时没有「继续」，
@@ -363,12 +411,16 @@ function flashLines(st, unread, ui) {
     lines.push({ attn: true, text: LN(unread, "最近记录里有 " + unread + " 条新的问题。", "1 new problem in Recent Activity.",
                                       unread + " new problems in Recent Activity.") });
   }
+  var approvalsLine = flashApprovalsLine(st);
+  if (approvalsLine) lines.push(approvalsLine);
   if (quiet) lines.push({ text: flashStartingText(st.control.action), attn: false });
   lines = lines.concat(info);
   var products = Array.isArray(st.products) ? st.products : [];
   if (!lines.length && page === "ok" && !products.length) {
     lines.push({ text: L("商品列表里还没有商品。", "No products in the list yet."), attn: false });
   }
+  var cutoffLine = flashCutoffLine(st, ui && ui.now);
+  if (cutoffLine) lines.push(cutoffLine);
   return lines;
 }
 
@@ -979,17 +1031,20 @@ function renderFlashPanel(doc, els, st, view) {
   els.state.textContent = chip.text;
   els.state.setAttribute("data-tone", chip.tone);
 
-  var lines = flashLines(st, unread.length, { gated: !!view.gated });
-  flashFillLine(doc, els.headline, lines[0]);
-  els.headline.classList.toggle("hidden", !lines.length);
-  els.headline.classList.toggle("attn", !!(lines[0] && lines[0].attn));
+  var lines = flashLines(st, unread.length, { gated: !!view.gated, now: now });
+  // 只有截止句（plain）一行时它是普通小字行，不当大号主句：headline 清空并藏起来，所有行都进 detail
+  var head = lines.length && !lines[0].plain ? lines[0] : null;
+  var rest = head ? lines.slice(1) : lines;
+  flashFillLine(doc, els.headline, head);
+  els.headline.classList.toggle("hidden", !head);
+  els.headline.classList.toggle("attn", !!(head && head.attn));
   flashClear(els.detail);
-  lines.slice(1).forEach(function (line) {
+  rest.forEach(function (line) {
     var p = flashEl(doc, "p", "flash-line" + (line.attn ? " attn" : ""));
     flashFillLine(doc, p, line);
     els.detail.appendChild(p);
   });
-  els.detail.classList.toggle("hidden", lines.length < 2);
+  els.detail.classList.toggle("hidden", rest.length < 1);
 
   var products = st && Array.isArray(st.products) ? flashSortProducts(st.products, st) : [];
   // 摘要每段一个 inline-block（第一段带着「共 n 个商品：」），段之间是「 · 」：只在段与段之间折行
@@ -1079,6 +1134,7 @@ if (typeof module !== "undefined" && module.exports) {
     flashCountdown, flashClock, flashCountdownText,
     flashIsProblem, flashIsNewer, flashUnread, flashSeenMark, flashParseSeen,
     flashNeedsAttention, flashChip, flashButtonState, flashLines, flashLineText,
+    flashApprovalsLine, flashCutoffDay, flashCutoffLine,
     flashWaitingRenewal, flashRank, flashPosition, flashSortProducts, flashSummaryParts, flashSummary, flashAutoRenewOff, flashProductParts,
     flashRowsToShow, flashMoreText, flashAlertsToShow,
     flashVersionParts, flashVersionOlder, flashControlTooOld, flashControlDone, flashActiveControl, flashStarting, flashStartingText,

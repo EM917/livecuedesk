@@ -23,6 +23,7 @@ function english(text) {
 }
 const calm = (extra = {}) => st(Object.assign({ attention: [], products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) },
                                               extra));
+const visible = (el) => !el.classList.contains("hidden");
 const lines = (state, unread = 0) => F.flashLines(state, unread).map(F.flashLineText);
 
 test("语言确实是英文（不然下面全是空转）", () => {
@@ -155,4 +156,129 @@ test("整张浮层画出来的字：除了数据区（标题 translate=no、记�
     };
     Object.values(els).forEach(walk);
   }
+});
+
+
+// ---- 等批准、截止时间（T3：只显示，不替人批准） ------------------------------------------------------
+
+const T3_NOW = new Date(2026, 10, 18, 20, 0, 0).getTime();            // 本机日历 2026-11-18 20:00
+const at = (d, h, m) => new Date(2026, 10, d, h, m).getTime();
+const t3calm = (extra = {}) => st(Object.assign({ attention: [], stuck_count: 0, alerts: [],
+  products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) }, extra));
+const t3lines = (state, ui = { now: T3_NOW }, unread = 0) => F.flashLines(state, unread, ui);
+
+test("T3 批准句：1 件、2 件、99 件（英文）；写专用 Chrome 里的面板，不写原因", () => {
+  const one = F.flashApprovalsLine(t3calm({ approvals_pending: 1 }));
+  const two = F.flashApprovalsLine(t3calm({ approvals_pending: 2 }));
+  const cap = F.flashApprovalsLine(t3calm({ approvals_pending: 99 }));
+  assert.deepEqual([one.attn, two.attn, cap.attn], [true, true, true]);
+  assert.equal(one.text, "1 item is waiting for your approval. Approve it in the Flash Sale Helper panel in the dedicated Chrome.");
+  assert.equal(two.text, "2 items are waiting for your approval. Approve them in the Flash Sale Helper panel in the dedicated Chrome.");
+  assert.equal(cap.text, "99 or more items are waiting for your approval. Approve them in the Flash Sale Helper panel in the dedicated Chrome.");
+  for (const line of [one, two, cap]) assert.ok(!/because|as usual|probably/.test(line.text));
+});
+
+test("T3 批准句：0、缺失、null、不是整数、陈旧、连不上都不出现", () => {
+  for (const v of [0, null, undefined, -1, 2.5, "2", true, NaN]) {
+    assert.equal(F.flashApprovalsLine(t3calm({ approvals_pending: v })), null, String(v));
+  }
+  assert.equal(F.flashApprovalsLine(t3calm({ approvals_pending: 2, stale: true })), null);
+  assert.equal(F.flashApprovalsLine(t3calm({ approvals_pending: 2, conn: "unreachable" })), null);
+  assert.equal(F.flashApprovalsLine(null), null);
+  assert.deepEqual(t3lines(t3calm({ approvals_pending: 2, stale: true })), t3lines(t3calm({ stale: true })));
+});
+
+test("T3 批准句：页面在加载、要登录、有验证码时照写；暂停是 awaiting_approval 时两句各写各的", () => {
+  for (const page of ["loading", "login_required", "captcha"]) {
+    const out = t3lines(t3calm({ page, approvals_pending: 2 })).map(F.flashLineText);
+    assert.ok(out.some((t) => t === F.flashApprovalsLine({ conn: "ok", approvals_pending: 2 }).text), page);
+  }
+  const both = t3lines(t3calm({ paused_reason: "awaiting_approval", approvals_pending: 2 })).map(F.flashLineText);
+  assert.ok(both.includes(F.flashPausedText("awaiting_approval", false)) || both.length >= 2);
+  assert.ok(both.includes(F.flashApprovalsLine({ conn: "ok", approvals_pending: 2 }).text));
+});
+
+test("T3 截止句：今天、今晚（过了午夜）、别的日子（日期）", () => {
+  const line = (cutoff_ms, now = T3_NOW) => F.flashCutoffLine(t3calm({ running: true, cutoff_ms }), now);
+  assert.equal(line(at(18, 23, 30)).text, "Cutoff: today 23:30.");
+  assert.equal(line(at(19, 1, 30)).text, "Cutoff: tonight 01:30 (after midnight).");
+  assert.equal(line(at(19, 23, 30)).text, "Cutoff: Nov 19, 2026 23:30.");
+  assert.equal(line(at(19, 7, 5)).text, "Cutoff: Nov 19, 2026 07:05.");      // 06:00 以后不算今晚
+  assert.equal(line(at(20, 1, 30)).text, "Cutoff: Nov 20, 2026 01:30.");      // 超过 24 小时不算今晚
+  assert.deepEqual([line(at(18, 23, 30)).attn, line(at(18, 23, 30)).plain], [false, true]);
+  assert.equal(F.flashCutoffDay(at(19, 1, 30), T3_NOW).kind, "tonight");
+});
+
+test("T3 截止句：已过点而在运行时照写钟点，不写「到点后」也不写「已过」；没在运行不写", () => {
+  const past = F.flashCutoffLine(t3calm({ running: true, cutoff_ms: at(18, 19, 0) }), T3_NOW);
+  assert.equal(past.text, "Cutoff: today 19:00.");
+  assert.ok(!/after the|passed|past|no more/i.test(past.text));
+  for (const running of [false, null, undefined, "true"]) {
+    assert.equal(F.flashCutoffLine(t3calm({ running, cutoff_ms: at(18, 23, 30) }), T3_NOW), null, String(running));
+  }
+});
+
+test("T3 截止句：cutoff_ms 不是数、now 缺失或不是数、陈旧、连不上都不写（不退回系统时间）", () => {
+  const base = { running: true, cutoff_ms: at(18, 23, 30) };
+  for (const v of [null, undefined, "x", NaN, Infinity]) assert.equal(F.flashCutoffLine(t3calm({ running: true, cutoff_ms: v }), T3_NOW), null);
+  for (const n of [undefined, null, NaN, "1", Infinity]) assert.equal(F.flashCutoffLine(t3calm(base), n), null);
+  assert.equal(F.flashCutoffLine(t3calm(Object.assign({ stale: true }, base)), T3_NOW), null);
+  assert.equal(F.flashCutoffLine(t3calm(Object.assign({ conn: "bad_response" }, base)), T3_NOW), null);
+  assert.equal(t3lines(t3calm(base), null).length, t3lines(t3calm()).length);
+  assert.equal(t3lines(t3calm(base), {}).length, t3lines(t3calm()).length);
+  assert.ok(!/Date\.now\(|new Date\(\)/.test(F.flashCutoffDay.toString() + F.flashCutoffLine.toString() + F.flashApprovalsLine.toString()));
+});
+
+test("T3 顺序：批准句在未读问题之后、「正在开始」之前；截止句永远最后；批准在等时不写「还没有商品」", () => {
+  const state = t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30), alerts: [] });
+  const out = t3lines(state, { now: T3_NOW }, 3).map(F.flashLineText);
+  assert.ok(/3/.test(out[0]));
+  assert.equal(out[1], F.flashApprovalsLine(state).text);
+  assert.equal(out[out.length - 1], F.flashCutoffLine(state, T3_NOW).text);
+  const started = t3calm({ approvals_pending: 2, control: { action: "start", phase: "waiting" } });
+  const o2 = t3lines(started).map(F.flashLineText);
+  assert.ok(o2.indexOf(F.flashApprovalsLine(started).text) < o2.indexOf(F.flashStartingText("start").toString()));
+  const empty = t3calm({ products: [], products_total: 0, approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) });
+  const o3 = t3lines(empty).map(F.flashLineText);
+  assert.deepEqual(o3, [F.flashApprovalsLine(empty).text, F.flashCutoffLine(empty, T3_NOW).text]);
+  const none = t3calm({ products: [], products_total: 0, running: true, cutoff_ms: at(18, 23, 30) });
+  assert.deepEqual(t3lines(none).map(F.flashLineText), ["No products in the list yet.", F.flashCutoffLine(none, T3_NOW).text]);
+});
+
+test("T3 字段缺失、0、null 时行表和以前逐字一样", () => {
+  const plain = t3lines(SAMPLE).map(F.flashLineText);
+  assert.deepEqual(t3lines(Object.assign({}, SAMPLE, { approvals_pending: 0, cutoff_ms: null, last_stop: null })).map(F.flashLineText), plain);
+  const old = JSON.parse(JSON.stringify(SAMPLE));
+  delete old.approvals_pending; delete old.cutoff_ms; delete old.last_stop;
+  assert.deepEqual(t3lines(old).map(F.flashLineText), plain);
+  assert.deepEqual(F.flashLines(old, 0, { gated: false }).map(F.flashLineText), plain);
+});
+
+test("T3 浮层：只有截止句时它是 #flash-detail 里的小字行，主句藏起来；有批准句时它是带 attn 的主句", () => {
+  const doc = makeFlashDoc();
+  const els = makeEls(doc);
+  const only = t3calm({ running: true, cutoff_ms: at(18, 23, 30) });
+  F.renderFlashPanel(doc, els, only, { now: T3_NOW });
+  assert.ok(!visible(els.headline) && els.headline.textContent === "" && !els.headline.classList.contains("attn"));
+  assert.ok(visible(els.detail));
+  assert.deepEqual(els.detail.children.map((el) => el.textContent), [F.flashCutoffLine(only, T3_NOW).text]);
+  const both = t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) });
+  F.renderFlashPanel(doc, els, both, { now: T3_NOW });
+  assert.ok(visible(els.headline) && els.headline.classList.contains("attn"));
+  assert.equal(els.headline.textContent, F.flashApprovalsLine(both).text);
+  assert.deepEqual(els.detail.children.map((el) => el.textContent), [F.flashCutoffLine(both, T3_NOW).text]);
+  F.renderFlashPanel(doc, els, t3calm(), { now: T3_NOW });                  // 都没有：和以前一样
+  assert.ok(!visible(els.detail) && els.detail.children.length === 0);
+});
+
+test("T3 只显示不替人批准：三个动作不变，浮层里没有新按钮", () => {
+  assert.deepEqual(F.FLASH_ACTIONS.slice().sort(), ["resume", "start", "stop"]);
+  const doc = makeFlashDoc();
+  const els = makeEls(doc);
+  const count = (el) => el.descendants().filter((n) => n.tagName === "BUTTON").length;
+  F.renderFlashPanel(doc, els, t3calm(), { now: T3_NOW });
+  const before = count(els.headline) + count(els.detail);
+  F.renderFlashPanel(doc, els, t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) }), { now: T3_NOW });
+  assert.equal(count(els.headline) + count(els.detail), before);
+  assert.equal(before, 0);
 });

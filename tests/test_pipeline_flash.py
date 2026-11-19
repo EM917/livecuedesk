@@ -289,6 +289,16 @@ def test_only_changes_are_broadcast_and_the_rhythm_is_three_or_fifteen_seconds(c
     ]
 
 
+def test_a_change_in_the_approval_count_is_broadcast_and_no_change_is_not():
+    p = bare_pipeline()
+    waiting = dict(sample("running"), approvals_pending=2)
+    changed = dict(sample("running"), approvals_pending=1)
+    Script(p, [waiting, waiting, changed, changed])
+    run_watch(p)
+    sent = p.server.of_type("flash_sale")
+    assert [m["approvals_pending"] for m in sent] == [2, 1]
+
+
 def test_a_product_stuck_for_sixty_seconds_is_broadcast_once_when_it_flips():
     p = bare_pipeline()
     script = Script(p, [sample("running")] * 22)
@@ -615,6 +625,12 @@ def test_the_phone_never_gets_flash_sale():
     blob = json.dumps(viewer.replay_snapshot(server), ensure_ascii=False)
     for needle in ("flash", "Fictional", "1000000000000000003", "attention"):
         assert needle not in blob, needle
+    # 带着等批准件数、截止时间、上次停下记录的状态一样被拒（T3 的三个键不会出现在手机同看上）
+    doc = dict(sample("running"), approvals_pending=2, cutoff_at="2026-10-29T23:30:00+08:00",
+               last_stop={"at": "2026-11-18T21:05:09+08:00", "how": "gap", "by": "auto", "request_id": None})
+    rich = fs.StatusTracker().update("ok", dict(doc, updated_at=iso(START_WALL)), 0.0)
+    assert rich["approvals_pending"] == 2 and rich["last_stop"] is not None
+    assert viewer.filter_payload(dict(rich, type="flash_sale")) is None
 
 
 def test_the_float_page_is_not_in_the_flash_whitelists():

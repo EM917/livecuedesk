@@ -8,6 +8,9 @@
   "running": true,
   "paused_reason": null,
   "stop_pending": null,
+  "approvals_pending": null,
+  "cutoff_ms": null,
+  "last_stop": null,
   "products": [
     {
       "id": "1000000000000000001",

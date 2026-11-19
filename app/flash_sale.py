@@ -793,6 +793,46 @@ def _int(value):
     return value if abs(value) <= 1e9 else None
 
 
+def _approvals(value):
+    """等批准的件数：整数（_int 的规矩），负数当 None，大于 99 封成 99；0 保持 0（和缺失 None 区分）。"""
+    count = _int(value)
+    if count is None or count < 0:
+        return None
+    return min(count, 99)
+
+
+# at 必须以 Z 或 ±HH:MM 结尾（不带时区的整个当 None），不做 strip；字符类写 ASCII 范围，不用 $ 和 \d
+_STOP_TZ = re.compile(r"[\s\S]*(?:Z|[+-][0-9]{2}:[0-9]{2})")
+_STOP_HOW = re.compile(r"[a-z][a-z0-9_]{0,23}")
+_STOP_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+
+
+def _last_stop(value):
+    """闪购助手上一次停下的记录 → {"at", "how", "by", "request_id"} 或 None。
+
+    at 保持原来的 ISO 字符串（不转毫秒）；at、how 缺了或不合格、by、request_id 有值但不合格，整个当 None；
+    by、request_id 缺失或 None 时该字段 None 而整体照出。dict 里别的键一律丢掉。"""
+    if not isinstance(value, dict):
+        return None
+    at, how = value.get("at"), value.get("how")
+    if not isinstance(at, str) or len(at) > 40 or at != at.strip() or not _STOP_TZ.fullmatch(at):
+        return None
+    if parse_iso(at) is None:
+        return None
+    if not isinstance(how, str) or not _STOP_HOW.fullmatch(how):
+        return None
+    out = {"at": at, "how": how}
+    for key in ("by", "request_id"):
+        item = value.get(key)
+        if item is None:
+            out[key] = None
+        elif isinstance(item, str) and _STOP_ID.fullmatch(item):
+            out[key] = item
+        else:
+            return None
+    return out
+
+
 def _bool(value):
     return value if isinstance(value, bool) else None
 
@@ -891,7 +931,7 @@ def normalize(raw):
     带两个以 _ 开头的内部键，不发给页面：_schema（终端提示用）、_updated_s（判陈旧用）。
     商品保持闪购助手给的顺序、最多 MAX_PRODUCTS 个（排序由 StatusTracker 做，它要先算 stuck，见 product_sort_key）；
     products_total 是收到的商品总数（含截掉的）。记录只取最后 MAX_ALERTS 条，最早的在前。
-    shop、page_version 和不认识的键一律丢掉。"""
+    shop、page_version 和不认识的键一律丢掉。approvals_pending、cutoff_ms、last_stop 三个键见字典里的注释（旧版没有则为 None）。"""
     if not isinstance(raw, dict):
         return None
     schema = raw.get("schema")
@@ -910,6 +950,11 @@ def normalize(raw):
         # 闪购助手 0.10 起才有：有一个停止已经收下、还没送到页面（这时 running 可能已经报 false）。旧版没有这个键，
         # 不是布尔的也一样：当 null（契约：当作 false）。control_done 的 stop 看它
         "stop_pending": _bool(raw.get("stop_pending")),
+        # approvals_pending、cutoff_at 闪购助手 0.10 起才有，last_stop 更晚；旧版都没有这些键，当 null，不补默认值。
+        # cutoff_ms 只收字符串（别的类型当 null，不让 parse_iso 把数字当秒或毫秒认下）；last_stop 的规整见 _last_stop
+        "approvals_pending": _approvals(raw.get("approvals_pending")),
+        "cutoff_ms": _ms(raw.get("cutoff_at")) if isinstance(raw.get("cutoff_at"), str) else None,
+        "last_stop": _last_stop(raw.get("last_stop")),
         "products": [_product(p) for p in items[:MAX_PRODUCTS]],
         "products_total": len(items),
         "alerts": [_alert(a) for a in alerts[-MAX_ALERTS:]],
@@ -985,7 +1030,8 @@ def empty_state(conn, why=None):
     （{"action", "phase"}，见那里的 _flash_compose）。"""
     state = {
         "conn": conn, "why": why if conn == "bad_response" else None, "stale": False, "updated_ms": None,
-        "app_version": None, "page": None, "running": None, "paused_reason": None, "stop_pending": None, "products": [],
+        "app_version": None, "page": None, "running": None, "paused_reason": None, "stop_pending": None,
+        "approvals_pending": None, "cutoff_ms": None, "last_stop": None, "products": [],
         "products_total": 0, "alerts": [], "stuck_count": 0, "control": None,
     }
     state["attention"] = attention(state)

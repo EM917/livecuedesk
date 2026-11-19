@@ -191,7 +191,8 @@ def test_the_running_sample_normalizes_to_the_documented_shape():
     assert out["running"] is True and out["paused_reason"] is None
     assert out["products_total"] == 9 and len(out["products"]) == 9
     assert set(out) == {"_schema", "_updated_s", "app_version", "page", "running", "paused_reason",
-                        "stop_pending", "products", "products_total", "alerts"}
+                        "stop_pending", "approvals_pending", "cutoff_ms", "last_stop", "products", "products_total",
+                        "alerts"}
     first = out["products"][0]
     assert first == {"id": "1000000000000000001", "title": "Glow Serum Trio (Fictional)", "state": "live",
                      "round": 2, "ends_ms": int(round(iso_s("2026-10-27T21:51:01.000+0000") * 1000)),
@@ -227,7 +228,9 @@ def test_a_non_object_is_not_normalized(raw):
 def test_an_empty_object_gives_all_unknowns():
     assert fs.normalize({}) == {
         "_schema": None, "_updated_s": None, "app_version": None, "page": None, "running": None,
-        "paused_reason": None, "stop_pending": None, "products": [], "products_total": 0, "alerts": []}
+        "paused_reason": None, "stop_pending": None,
+        "approvals_pending": None, "cutoff_ms": None, "last_stop": None,
+        "products": [], "products_total": 0, "alerts": []}
 
 
 def test_unknown_keys_are_dropped():
@@ -253,7 +256,9 @@ def test_wrong_types_become_none():
            "paused_reason": ["x"], "products": {"0": {}}, "alerts": "none"}
     out = fs.normalize(raw)
     assert out == {"_schema": "1", "_updated_s": None, "app_version": None, "page": None, "running": None,
-                   "paused_reason": None, "stop_pending": None, "products": [], "products_total": 0, "alerts": []}
+                   "paused_reason": None, "stop_pending": None,
+                   "approvals_pending": None, "cutoff_ms": None, "last_stop": None,
+                   "products": [], "products_total": 0, "alerts": []}
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -403,11 +408,92 @@ def test_attention_when_not_connected(conn, expected):
     assert fs.attention({"conn": conn, "stale": True, "page": "error", "paused_reason": "error"}) == expected
 
 
+# ---- approvals_pending / cutoff_at / last_stop（T3） ------------------------------------------------
+
+STOP_AT = "2026-11-18T21:05:09+08:00"
+
+
+@pytest.mark.parametrize("raw, expected", [(0, 0), (3, 3), (150, 99), (99, 99), (100, 99), (-1, None), ("3", None),
+                                           (True, None), (False, None), (3.0, 3), (3.5, None), (None, None),
+                                           ([2], None)])
+def test_approvals_pending_is_a_small_count_or_null(raw, expected):
+    out = fs.normalize(dict(sample("running"), approvals_pending=raw))["approvals_pending"]
+    assert out == expected and type(out) is type(expected)
+    assert fs.normalize(sample("running"))["approvals_pending"] is None            # 旧版没有这个键：不补 0
+
+
+def test_cutoff_at_becomes_milliseconds_or_null():
+    ms = lambda text: fs.normalize(dict(sample("running"), cutoff_at=text))["cutoff_ms"]       # noqa: E731
+    expect = int(datetime(2026, 10, 29, 15, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    assert ms("2026-10-29T23:30:00+08:00") == expect
+    assert ms("2026-10-29T15:30:00Z") == expect
+    for bad in ("garbage", None, 5, 12345, 1.7e12, 1700000000, True, ["2026-10-29T15:30:00Z"], ""):
+        assert ms(bad) is None, bad
+    assert fs.normalize(sample("running"))["cutoff_ms"] is None
+
+
+def test_last_stop_is_absent_by_default():
+    assert fs.normalize(sample("running"))["last_stop"] is None
+    assert fs.normalize(dict(sample("running"), last_stop=None))["last_stop"] is None
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ({"at": STOP_AT, "how": "gap", "by": "auto", "request_id": None},
+     {"at": STOP_AT, "how": "gap", "by": "auto", "request_id": None}),
+    ({"at": STOP_AT, "how": "load_stale", "by": "panel", "request_id": "r-1.2:x"},
+     {"at": STOP_AT, "how": "load_stale", "by": "panel", "request_id": "r-1.2:x"}),
+    ({"at": STOP_AT, "how": "idle"}, {"at": STOP_AT, "how": "idle", "by": None, "request_id": None}),
+    ({"at": STOP_AT, "how": "idle", "text": "某商品名", "n": 5},
+     {"at": STOP_AT, "how": "idle", "by": None, "request_id": None}),
+    ({"at": "2026-11-18T13:05:09Z", "how": "x" * 24, "by": "a" * 64, "request_id": "b" * 64},
+     {"at": "2026-11-18T13:05:09Z", "how": "x" * 24, "by": "a" * 64, "request_id": "b" * 64}),
+])
+def test_last_stop_keeps_exactly_four_keys(raw, expected):
+    out = fs.normalize(dict(sample("running"), last_stop=raw))["last_stop"]
+    assert out == expected and list(out) == ["at", "how", "by", "request_id"]
+
+
+@pytest.mark.parametrize("raw", [
+    {"at": STOP_AT, "how": "Gap"}, {"at": STOP_AT, "how": "1gap"}, {"at": STOP_AT, "how": "g" * 25},
+    {"at": STOP_AT, "how": ""}, {"at": STOP_AT, "how": 5}, {"at": STOP_AT}, {"how": "gap"},
+    {"at": "garbage", "how": "gap"}, {"at": 5, "how": "gap"}, {"at": 1700000000000, "how": "gap"},
+    {"at": "2026-11-18T21:05:09", "how": "gap"},                       # 不带时区：整个当 None
+    {"at": "2026-11-18T21:05:09+08:00\n", "how": "gap"},               # 尾部换行：不做 strip
+    {"at": " 2026-11-18T21:05:09+08:00", "how": "gap"}, {"at": "2026-11-18T21:05:09+0800", "how": "gap"},
+    {"at": "2026-11-18T21:05:09+08", "how": "gap"}, {"at": "2026-11-18T21:05:09z", "how": "gap"},
+    {"at": "2026-11-18T21:05:09" + "." + "1" * 40 + "Z", "how": "gap"},
+    {"at": STOP_AT, "how": "gap", "by": 5}, {"at": STOP_AT, "how": "gap", "by": "a b"},
+    {"at": STOP_AT, "how": "gap", "by": "某"}, {"at": STOP_AT, "how": "gap", "by": "a" * 65},
+    {"at": STOP_AT, "how": "gap", "by": ""}, {"at": STOP_AT, "how": "gap", "by": True},
+    {"at": STOP_AT, "how": "gap", "request_id": "x\ny"}, {"at": STOP_AT, "how": "gap", "request_id": "a b"},
+    {"at": STOP_AT, "how": "gap", "request_id": "x\n"}, {"at": STOP_AT, "how": "gap", "request_id": 7},
+    ["at"], "gap", {}, 5, True,
+])
+def test_last_stop_that_is_not_valid_is_null_as_a_whole(raw):
+    assert fs.normalize(dict(sample("running"), last_stop=raw))["last_stop"] is None
+
+
+def test_the_three_keys_reach_the_page_and_go_back_to_null_after_two_misses():
+    tracker = fs.StatusTracker()
+    stop = {"at": STOP_AT, "how": "gap", "by": "auto", "request_id": None}
+    doc = dict(sample("running"), approvals_pending=2, cutoff_at="2026-10-29T23:30:00+08:00", last_stop=stop)
+    state = track(tracker, doc)
+    assert state["approvals_pending"] == 2 and state["last_stop"] == stop
+    assert state["cutoff_ms"] == fs._ms("2026-10-29T23:30:00+08:00")
+    # 第一次连不上：宽限，原样返回上一份状态，三个键还是原来的值（不要为了别的断言去改 update 的宽限）
+    first = tracker.update("unreachable", None, 1001.0)
+    assert first["approvals_pending"] == 2 and first["last_stop"] == stop and first["cutoff_ms"] == state["cutoff_ms"]
+    # 连续第二次：empty_state，三个键回到 None
+    second = tracker.update("unreachable", None, 1004.0)
+    assert second["approvals_pending"] is None and second["cutoff_ms"] is None and second["last_stop"] is None
+
+
 def test_empty_state_has_the_message_shape_and_no_data():
     for conn in ("checking", "unreachable", "bad_response"):
         state = fs.empty_state(conn)
         assert state == {"conn": conn, "why": None, "stale": False, "updated_ms": None, "app_version": None,
                          "page": None, "running": None, "paused_reason": None, "stop_pending": None,
+                         "approvals_pending": None, "cutoff_ms": None, "last_stop": None,
                          "products": [], "products_total": 0, "alerts": [], "stuck_count": 0, "control": None,
                          "attention": ["bad_response"] if conn == "bad_response" else []}
     assert fs.empty_state("checking") is not fs.empty_state("checking")
@@ -438,7 +524,8 @@ def track(tracker, raw, mono=1000.0, fresh=True):
 def test_the_published_state_has_exactly_the_message_keys():
     state = track(fs.StatusTracker(), sample("running"))
     assert set(state) == {"conn", "why", "stale", "updated_ms", "app_version", "page", "running", "paused_reason",
-                          "stop_pending", "products", "products_total", "alerts", "attention", "stuck_count", "control"}
+                          "stop_pending", "approvals_pending", "cutoff_ms", "last_stop", "products", "products_total",
+                          "alerts", "attention", "stuck_count", "control"}
     assert set(state["products"][0]) == {"id", "title", "state", "round", "ends_ms", "next_ms", "stock_left",
                                          "stock_total", "renewals", "enabled", "checked", "position", "skip", "stuck"}
     assert state["conn"] == "ok" and state["why"] is None and state["stale"] is False and state["updated_ms"] is None

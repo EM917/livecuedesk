@@ -429,6 +429,7 @@ from .pipeline_disk import DiskSpaceMixin  # noqa: E402
 from .pipeline_engine import EngineProvisionMixin  # noqa: E402
 from .pipeline_evidence import AsrEvidenceMixin  # noqa: E402
 from .pipeline_flash import FlashSaleMixin  # noqa: E402
+from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
 from .pipeline_stream import StreamWatchMixin  # noqa: E402
 from .pipeline_guard import GUARD_CONTROL_TYPES, CommentGuardMixin  # noqa: E402
@@ -436,8 +437,8 @@ from .pipeline_transcript import TranscriptMixin  # noqa: E402
 
 
 class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGuardMixin,
-               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, AsrEvidenceMixin, StreamWatchMixin,
-               AsrPrefetchMixin):
+               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, AsrEvidenceMixin,
+               StreamWatchMixin, AsrPrefetchMixin):
     def __init__(self, args, server):
         self.args = args
         self.server = server

@@ -33,6 +33,13 @@ def _keep_audit_out_of_the_real_log_dir(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _flash_recap_switch_is_not_inherited(monkeypatch):
+    """TLT_FLASH_RECAP=0 关掉闪购回顾的记账（app/pipeline_flash_recap.py）：开发机上设过它，测试就看不到 flash_* 记录。
+    要测关掉的用例自己 setenv。"""
+    monkeypatch.delenv("TLT_FLASH_RECAP", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _keep_transcripts_out_of_the_real_folder(tmp_path, monkeypatch):
     """字幕记录（app/transcript.py）同理：测试写的记录必须落在临时目录，不能在开发者的
     transcripts/ 里留下夹具字幕和虚构弹幕，更不能让「导出最近一场」导出到别人的真实记录。

@@ -83,6 +83,8 @@ _NODE_PROBLEMS = {"missing": "没找到 Node", "too_old": "Node 的版本低于 
 # 后台的接口第一次有应答以后，再看这次拉起的那个进程这么久（秒，每 flash_sale.LAUNCH_POLL_SEC 秒 poll 一次）：
 # 这段时间里它以非 0 退出、接口又连不上了，补一句「没能打开」（见 _flash_watch_started）
 _LAUNCH_WATCH_SEC = 35
+# 动作记录里 running、暂停原因的变化，在我们按的那条指令收掉进度之后这么久（秒）里，方向对得上的还算是它造成的
+_OBSERVE_WINDOW_SEC = 60
 
 
 class FlashSaleMixin:
@@ -297,11 +299,16 @@ class FlashSaleMixin:
         self._flash_reap()
         kind, value = await self._flash_fetch(self._flash_url)
         base = self._flash_base = self._flash_tracker.update(kind, value, self._flash_mono())
+        try:
+            self._flash_observe(base)           # 只记账，出什么错都不挡这一跳
+        except Exception:
+            pass
         owner = self._flash_ctl_cmd             # 等生效的是哪条指令：check_control 收掉进度之前取
+        owner_action = (self._flash_ctl or {}).get("action")
         event = self._flash_check_control(base)
         if self._flash_ctl is None and owner is not None:
             self._flash_ctl_cmd = None
-            self._flash_closed = {"cmd": owner, "at": self._flash_mono()}
+            self._flash_closed = {"cmd": owner, "action": owner_action, "at": self._flash_mono()}
         await self._flash_refresh()
         self._flash_log_transition(base)
         if event is not None:
@@ -342,6 +349,86 @@ class FlashSaleMixin:
 
     def _flash_wake(self):
         self._flash_wake_event().set()
+
+    # ---- 轮询看到的变化（动作记录的 observed 行） ----
+
+    def _flash_attribute(self, what, value):
+        """这一处变化是不是我们刚按的那条指令造成的 → ("tlt_command", 编号) 或 ("unknown", None)。拿不准一律 unknown。
+        - 指令在等生效（phase=waiting，这一跳 check_control 还没收掉它：同一跳生效也算）：方向对得上才算；
+        - 指令的进度刚收掉不到 OBSERVE_WINDOW_SEC 秒（含刚好 60 秒）：同样看方向。停止被接受但还在排队，过一会儿才送到页面，
+          就是这种；隔了更久、没被接受的、还在发送或重试的，都不算。
+        方向：停止 ↔ running 变 false；开始、继续 ↔ running 变 true；暂停原因只有继续、而且变成没有暂停时才算。"""
+        ctl = self._flash_ctl
+        if ctl is not None and ctl.get("phase") == "waiting" and self._flash_ctl_cmd is not None:
+            cmd, action = self._flash_ctl_cmd, ctl.get("action")
+        else:
+            closed = self._flash_closed
+            if closed is None or self._flash_mono() - closed["at"] > _OBSERVE_WINDOW_SEC:
+                return "unknown", None
+            cmd, action = closed["cmd"], closed.get("action")
+        if what == "running":
+            fits = (action == "stop" and value is False) or (action in ("start", "resume") and value is True)
+        else:
+            fits = action == "resume" and value is None
+        return ("tlt_command", cmd) if fits else ("unknown", None)
+
+    def _flash_observe(self, base):
+        """每一跳查完先调（_flash_tick）：把 running、暂停原因的变化、闪购助手自己报的上一次停止（last_stop）写进动作记录
+        的 observed 行。只记账：不改状态、不发布、不打印。
+        - 只拿「这一跳真的读到了」的值（StatusTracker.last_ok：连上之后第一次没查到时交回的是上一份，不算）；上一次读到的值在
+          _flash_obs_prev，第一次只当基线、不写；
+        - running、paused_reason 变了写一行，source 只有 tlt_command 和 unknown（见 _flash_attribute）；
+        - last_stop 要这一跳和上一跳都是真读到的、page 都是 ok、stop_pending 不是 true 才读（停止还在排队、页面在加载或没列表时
+          那一项可能是旧的）；第一次读到的当基线；at 变大、或 at 一样而 (how, by, request_id) 变了才写 stop_reported。
+          request_id 是我们最近 4 条指令的编号之一，source 记 tlt_command、matched_id 记它；回显只记是不是，不记别人的编号。"""
+        fresh = self._flash_tracker.last_ok() and base.get("conn") == "ok"
+        page = base.get("page")
+        prev, prev_page = self._flash_obs_prev, self._flash_prev_page
+        self._flash_prev_page = page if fresh else None
+        if not fresh:
+            if prev is not None:
+                self._flash_obs_prev = dict(prev, fresh=False)
+            return
+        ours = {item["cmd"] for item in self._flash_cmds}
+        last = base.get("last_stop") if isinstance(base.get("last_stop"), dict) else None
+        echo = bool(last and last.get("request_id") in ours)
+        running, paused = base.get("running"), base.get("paused_reason")
+        if prev is not None:
+            if isinstance(running, bool) and isinstance(prev.get("running"), bool) and running != prev["running"]:
+                source, matched = self._flash_attribute("running", running)
+                self._flash_record("observed", what="running", value=running, source=source, matched_id=matched, echo=echo)
+            if paused != prev.get("paused"):
+                source, matched = self._flash_attribute("paused", paused)
+                self._flash_record("observed", what="paused", value="none" if paused is None else paused,
+                                   source=source, matched_id=matched, echo=echo)
+        readable = (prev is not None and prev.get("fresh") and page == "ok" and prev_page == "ok"
+                    and base.get("stop_pending") is not True)
+        if readable:
+            self._flash_read_last_stop(last, ours)
+        self._flash_obs_prev = {"fresh": True, "running": running, "paused": paused}
+
+    def _flash_read_last_stop(self, last, ours):
+        key = None
+        at = None
+        if last is not None:
+            at = flash_sale.parse_iso(last.get("at"))
+            key = (last.get("how"), last.get("by"), last.get("request_id"))
+        old = self._flash_ls
+        if old is None:                      # 第一次读到：只当基线
+            self._flash_ls = {"at": at, "key": key}
+            return
+        if last is None or at is None:
+            return
+        newer = old["at"] is None or at > old["at"]
+        same_time_changed = old["at"] is not None and at == old["at"] and key != old["key"]
+        if not (newer or same_time_changed):
+            return
+        self._flash_ls = {"at": at, "key": key}
+        rid = last.get("request_id")
+        mine = rid in ours
+        self._flash_record("observed", what="stop_reported", value=None, source="tlt_command" if mine else "unknown",
+                           matched_id=rid if mine else None, echo=mine, how=last.get("how"), by=last.get("by"),
+                           reported_id=rid if mine else None, reported_at=last.get("at"))
 
     # ---- 发布 ----
 

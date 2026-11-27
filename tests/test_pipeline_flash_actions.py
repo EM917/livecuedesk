@@ -371,3 +371,199 @@ def test_a_record_that_cannot_be_written_does_not_stop_the_command_and_is_said_o
     lines = out_lines(capsys)
     assert sum(1 for line in lines if "动作记录写不进去" in line) == 1
     assert all("afile" not in line for line in lines)
+
+
+# ---- observed：轮询看到的变化 ------------------------------------------------------------------------
+
+def observed(tmp_path, what=None):
+    return [r for r in of(tmp_path, "observed") if what is None or r["what"] == what]
+
+
+def stop_record(at="2026-11-19T10:00:00.000Z", by="page", how="user", rid=None):
+    return {"at": at, "how": how, "by": by, "request_id": rid}
+
+
+def test_a_change_the_command_just_caused_is_matched_in_the_same_tick(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    press(p, clock, "stop")
+    a = of(tmp_path, "request")[0]["cmd"]
+    poll(p, clock, doc("idle"))
+    (row,) = observed(tmp_path, "running")
+    assert row["value"] == "false" and row["source"] == "tlt_command" and row["matched_id"] == a
+    assert of(tmp_path, "seen")[0]["cmd"] == a
+    kinds = [r["kind"] for r in rows(tmp_path)]
+    assert kinds.index("observed") < kinds.index("seen")          # 先记变化，再记「看到生效」
+
+
+def test_a_change_nobody_asked_for_is_unknown(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    poll(p, clock, doc("idle"))
+    (row,) = observed(tmp_path, "running")
+    assert row["source"] == "unknown" and row["matched_id"] is None and row["value"] == "false"
+
+
+def test_the_first_reading_is_only_a_baseline(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    assert observed(tmp_path) == []
+    poll(p, clock, doc("running"))
+    assert observed(tmp_path) == []
+
+
+@pytest.mark.parametrize("later, source", [(60, "tlt_command"), (61, "unknown"), (7200, "unknown")])
+def test_a_late_change_counts_as_ours_only_within_60_seconds_of_the_command_closing(tmp_path, later, source):
+    p, clock = build(tmp_path, FakePost())
+    press(p, clock, "stop")
+    a = of(tmp_path, "request")[0]["cmd"]
+    clock["mono"] += fs.CONTROL_WAIT_SEC + 1
+    poll(p, clock, doc("running"))                               # 等满了没看到生效：进度收掉
+    assert of(tmp_path, "seen")[0]["event"] == "not_seen" and p._flash_ctl is None
+    clock["mono"] += later
+    poll(p, clock, doc("idle"))
+    (row,) = observed(tmp_path, "running")
+    assert row["source"] == source and row["matched_id"] == (a if source == "tlt_command" else None)
+
+
+def test_a_change_in_the_wrong_direction_is_not_ours(tmp_path):
+    p, clock = build(tmp_path, FakePost(), first="idle")
+    press(p, clock, "stop")
+    poll(p, clock, doc("running"))                               # 我们要停，它却开始运行了
+    (row,) = observed(tmp_path, "running")
+    assert row["value"] == "true" and row["source"] == "unknown"
+
+
+def test_a_command_that_was_not_accepted_claims_nothing(tmp_path):
+    async def post(action, tok, base, request_id=None):
+        return "busy"
+
+    p, clock = build(tmp_path, post, first="idle")
+    press(p, clock, "start")
+    assert p._flash_ctl is None and p._flash_ctl_cmd is None and p._flash_closed is None
+    poll(p, clock, doc("running"))
+    assert observed(tmp_path, "running")[0]["source"] == "unknown"
+
+
+def test_a_connection_gap_hides_nothing_but_is_not_a_reading(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    poll(p, clock, ("unreachable", None))                        # 第一次没查到：交回上一份，不算新读到的
+    assert observed(tmp_path) == []
+    poll(p, clock, doc("idle"))
+    assert len(observed(tmp_path, "running")) == 1
+
+
+# ---- last_stop ---------------------------------------------------------------------------------------
+
+def ticks(p, clock, *docs):
+    for item in docs:
+        poll(p, clock, item)
+        clock["mono"] += 3
+
+
+def test_last_stop_first_value_is_a_baseline_and_only_a_newer_one_is_written(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    base = stop_record()
+    ticks(p, clock, doc("running", last_stop=base))
+    assert observed(tmp_path, "stop_reported") == []             # 第一次读到的是基线
+    ticks(p, clock, doc("running", last_stop=base))
+    assert observed(tmp_path, "stop_reported") == []             # 没变
+    newer = stop_record(at="2026-11-19T10:05:00.000Z", by="user")
+    ticks(p, clock, doc("running", last_stop=newer))
+    (row,) = observed(tmp_path, "stop_reported")
+    assert row["how"] == "user" and row["by"] == "user" and row["reported_at"] == "2026-11-19T10:05:00.000Z"
+    assert row["source"] == "unknown" and row["echo"] is False and row["reported_id"] is None and row["matched_id"] is None
+    ticks(p, clock, doc("running", last_stop=newer))
+    assert len(observed(tmp_path, "stop_reported")) == 1
+    older = stop_record(at="2026-11-19T09:00:00.000Z", by="page")
+    ticks(p, clock, doc("running", last_stop=older))
+    assert len(observed(tmp_path, "stop_reported")) == 1         # at 变小：不写
+
+
+def test_a_stop_reported_after_a_baseline_of_nothing_is_written(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    ticks(p, clock, doc("running", last_stop=None), doc("running", last_stop=None))
+    assert observed(tmp_path, "stop_reported") == []
+    ticks(p, clock, doc("running", last_stop=stop_record()))
+    assert len(observed(tmp_path, "stop_reported")) == 1
+
+
+def test_last_stop_with_the_same_time_but_another_how_by_or_id_is_written_again(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    base = stop_record()
+    ticks(p, clock, doc("running", last_stop=base), doc("running", last_stop=base))
+    changed = dict(base, by="other_source")
+    ticks(p, clock, doc("running", last_stop=changed))
+    assert len(observed(tmp_path, "stop_reported")) == 1
+    ticks(p, clock, doc("running", last_stop=dict(changed, how="timer")))
+    assert len(observed(tmp_path, "stop_reported")) == 2
+
+
+def test_a_last_stop_that_carries_our_id_is_matched_and_a_strangers_id_is_not_recorded(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    press(p, clock, "stop")
+    a = of(tmp_path, "request")[0]["cmd"]
+    base = stop_record()
+    ticks(p, clock, doc("running", last_stop=base), doc("running", last_stop=base))
+    ticks(p, clock, doc("running", last_stop=stop_record(at="2026-11-19T10:05:00.000Z", rid=a)))
+    ticks(p, clock, doc("running", last_stop=stop_record(at="2026-11-19T10:06:00.000Z", rid="stranger-77")))
+    mine, theirs = observed(tmp_path, "stop_reported")
+    assert mine["source"] == "tlt_command" and mine["matched_id"] == a and mine["reported_id"] == a and mine["echo"] is True
+    assert theirs["source"] == "unknown" and theirs["reported_id"] is None and theirs["echo"] is False
+    assert "stranger-77" not in "".join(f.read_text() for f in (tmp_path / "rec").iterdir())
+
+
+def test_last_stop_is_not_read_on_the_tick_after_a_page_that_was_not_ok(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    base = stop_record()
+    newer = stop_record(at="2026-11-19T10:05:00.000Z")
+    ticks(p, clock, doc("running", last_stop=base), doc("running", last_stop=base))
+    ticks(p, clock, doc("running", page="no_list", last_stop=newer))      # 这一跳 page 不是 ok：不读
+    ticks(p, clock, doc("running", last_stop=newer))                       # 上一跳 page 不是 ok：还是不读
+    assert observed(tmp_path, "stop_reported") == []
+    ticks(p, clock, doc("running", last_stop=newer))
+    assert len(observed(tmp_path, "stop_reported")) == 1
+
+
+def test_last_stop_is_not_read_while_a_stop_is_still_queued(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    base = stop_record()
+    newer = stop_record(at="2026-11-19T10:05:00.000Z")
+    ticks(p, clock, doc("running", last_stop=base), doc("running", last_stop=base))
+    ticks(p, clock, doc("running", stop_pending=True, last_stop=newer))
+    assert observed(tmp_path, "stop_reported") == []
+    ticks(p, clock, doc("running", stop_pending=False, last_stop=newer))
+    assert len(observed(tmp_path, "stop_reported")) == 1
+
+
+def test_last_stop_is_not_read_right_after_a_tick_that_was_not_freshly_read(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+    base = stop_record()
+    newer = stop_record(at="2026-11-19T10:05:00.000Z")
+    ticks(p, clock, doc("running", last_stop=base), doc("running", last_stop=base))
+    ticks(p, clock, ("unreachable", None))
+    ticks(p, clock, doc("running", last_stop=newer))
+    assert observed(tmp_path, "stop_reported") == []
+    ticks(p, clock, doc("running", last_stop=newer))
+    assert len(observed(tmp_path, "stop_reported")) == 1
+
+
+def test_observe_failing_does_not_stop_the_tick(tmp_path):
+    p, clock = build(tmp_path, FakePost())
+
+    def boom(base):
+        raise RuntimeError("x")
+
+    p._flash_observe = boom
+    poll(p, clock, doc("idle"))
+    assert p.server.config["flash_sale"]["running"] is False
+
+
+def test_the_flash_modules_do_not_import_the_session_log():
+    import ast
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parent.parent / "app"
+    for name in ("pipeline_flash.py", "flash_sale.py"):
+        tree = ast.parse((root / name).read_text(encoding="utf-8"))
+        words = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | \
+                {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+        assert not {"audit", "incident"} & words, name
+        text = (root / name).read_text(encoding="utf-8")
+        assert "import audit" not in text and "from . import audit" not in text

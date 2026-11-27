@@ -182,4 +182,4 @@ def test_phone_viewing_and_the_float_window_never_get_recap():
 def test_demo_mode_does_not_ask_for_the_summary():
     src = (__import__("pathlib").Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
     block = src[src.index("if not args.demo:\n        await pipeline.attach_flash_sale()"):]
-    assert block.splitlines()[2].strip().startswith("await pipeline._publish_recap_summary()")
+    assert block.splitlines()[2].strip().startswith("pipeline._spawn(pipeline._publish_recap_summary())")

@@ -856,7 +856,7 @@ async def main_async(args, state=None):
     # 演示模式不接：--demo 是拿来截图、录屏验界面的，9334 上是真实店铺的真实商品，不能进截图
     if not args.demo:
         await pipeline.attach_flash_sale()
-        await pipeline._publish_recap_summary()   # 设置里「每场回顾」那一行的摘要（只读审计文件，自己吞异常）
+        pipeline._spawn(pipeline._publish_recap_summary())   # 设置里「每场回顾」那一行的摘要：不等（审计文件多时不拖慢启动），自己吞异常
     if state is not None:
         state["loop"] = asyncio.get_running_loop()
         state["pipeline"] = pipeline

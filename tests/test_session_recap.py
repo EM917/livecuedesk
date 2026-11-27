@@ -207,3 +207,35 @@ def test_default_folder_is_the_audit_log_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(audit, "LOG_DIR", tmp_path)
     write(tmp_path, "session-20261125-200000", [head(), end(**STATS)])
     assert len(sr.list_recaps()) == 1 and sr.recap_of("session-20261125-200000")["complete"] is True
+
+
+def test_the_tail_stops_at_a_stream_summary_when_there_is_no_session_end(tmp_path, monkeypatch):
+    # 没收尾的文件：往回读找到 stream_summary、前面没有 session_end，就不再翻倍去读更前面的内容
+    filler = [seg(seq=i) for i in range(1, 400)]
+    path = write(tmp_path, "session-20261125-200000", [head()] + filler + [summary(**STATS), seg(seq=500)])
+    assert path.stat().st_size > 20000
+    monkeypatch.setattr(sr, "TAIL_START_BYTES", 2000)
+    sizes = []
+    real_open = open
+
+    class Spy:
+        def __init__(self, fh):
+            self.fh = fh
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self.fh.close()
+
+        def seek(self, pos):
+            return self.fh.seek(pos)
+
+        def read(self, n):
+            sizes.append(n)
+            return self.fh.read(n)
+
+    monkeypatch.setattr(sr, "open", lambda p, mode="r": Spy(real_open(p, mode)), raising=False)
+    found = sr._tail_records(path)
+    assert found["session_end"] is None and found["stream_summary"]["breaks"] == 3
+    assert sizes == [2000]                                   # 只读了第一个窗口

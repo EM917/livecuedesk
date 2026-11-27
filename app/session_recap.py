@@ -75,7 +75,8 @@ def _lacks_stats(end):
 def _tail_done(found):
     end = found["session_end"]
     if end is None:
-        return False
+        # session_end 一定是最后一条：往回读已经找到 stream_summary 还没见到它，就是没收尾，别再翻
+        return found["stream_summary"] is not None
     return found["stream_summary"] is not None or not _lacks_stats(end)
 
 

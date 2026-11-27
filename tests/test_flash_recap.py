@@ -108,6 +108,19 @@ def test_a_round_opened_after_seeing_it_not_live_is_not_midway():
     assert row["mid"] is False and row["sold"] == 3
 
 
+def test_a_renewal_during_unknown_polls_goes_to_the_round_still_open_when_it_comes_back():
+    recap = FlashRecap()
+    steps = ([st(prod(left=10, ren=0))] + [st(prod(state="unknown", left=None, ren=1))] * 2
+             + [st(prod(left=9, ren=1))])                             # 回到 live 时这一轮还开着
+    out = feed(recap, steps)
+    assert rounds_of(out) == []
+    # 下一轮新开：不许再带着刚才那一次续开
+    out = feed(recap, [st(prod(left=8, rnd=2, ren=1))], start=2000.0)
+    out += recap.flush(WALL)
+    rows = rounds_of(out)
+    assert [(row["round"], row["renewals"]) for row in rows] == [(1, 1), (2, 0)]
+
+
 def test_unknown_only_pauses_and_closes_after_the_limit():
     recap = FlashRecap()
     steps = [st(prod(left=10))] + [st(prod(state="unknown", left=None))] * 3 + [st(prod(left=9))]

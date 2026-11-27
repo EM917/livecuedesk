@@ -160,7 +160,8 @@ class FlashRecap:
                 meta["pending"] = 0
                 meta["mid"] = False
             else:
-                cur["renewals"] += delta
+                cur["renewals"] += delta + meta["pending"]     # unknown 那几跳里记下的续开，回到 live 这一轮还开着就并进来
+                meta["pending"] = 0
                 cur["observed"] += min(OBSERVE_CAP_SEC, dt)
                 self._stock(cur, left)
                 title = _title(product.get("title"))

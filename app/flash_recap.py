@@ -71,6 +71,7 @@ class FlashRecap:
         self._rounds = {}             # 商品号 -> 还开着的一轮
         self._written = 0
         self._flushed = False
+        self._gap_tick = False        # 这一跳是断开超时后回来的第一跳：这一跳里新建的商品记录，下一轮按中途才看到
 
     # ---- 对外 ----
 
@@ -92,7 +93,8 @@ class FlashRecap:
             self._bad = False
             if self._good_mono is not None and mono - self._good_mono > GAP_SEC:
                 out.extend(self._close_all("link_gap", wall))
-                self._meta.clear()          # 全表的下一轮按「中途才看到」：没有 seen 记录就是 mid
+                self._meta.clear()          # 全表重来：下一轮按「中途才看到」（_gap_tick，见 _product）
+                self._gap_tick = True
         self._good_mono = mono
         seen = set()
         for product in state.get("products") or []:
@@ -101,6 +103,7 @@ class FlashRecap:
                 continue
             seen.add(pid)
             self._product(pid, product, mono, wall, dt, out)
+        self._gap_tick = False
         for pid in list(self._meta):
             if pid in seen:
                 continue
@@ -130,7 +133,8 @@ class FlashRecap:
         meta = self._meta.get(pid)
         first = meta is None
         if first:
-            meta = self._meta[pid] = {"ren": None, "absent": 0, "unk": None, "pending": 0, "seen": False}
+            meta = self._meta[pid] = {"ren": None, "absent": 0, "unk": None, "pending": 0, "seen": False,
+                                      "mid": self._gap_tick}
         meta["absent"] = 0
         delta = 0
         if ren is not None:
@@ -151,9 +155,10 @@ class FlashRecap:
                 out.append(self._close(pid, "round_changed", wall))
                 cur = None
             if cur is None:
-                cur = self._open(pid, product, rnd, left, wall, mid=not meta["seen"],
+                cur = self._open(pid, product, rnd, left, wall, mid=(not meta["seen"]) or meta["mid"],
                                  renewals=delta + meta["pending"])
                 meta["pending"] = 0
+                meta["mid"] = False
             else:
                 cur["renewals"] += delta
                 cur["observed"] += min(OBSERVE_CAP_SEC, dt)

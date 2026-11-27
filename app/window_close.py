@@ -10,7 +10,7 @@ import os
 import sys
 import threading
 
-from . import i18n
+from . import crash_exit, i18n
 from .i18n import L
 
 CLOSE_LOCALIZATION = {
@@ -222,6 +222,8 @@ class FinishOnce:
         return True
 
     def _run(self, **kwargs):
+        # 他要退（关窗口、⌘Q、退出信号）：先留「我要退」的记号，收尾途中 Cocoa 偶发被打断也不算崩（app/crash_exit.py）
+        crash_exit.mark_quit_intent()
         try:
             self._finish(**kwargs)
         finally:

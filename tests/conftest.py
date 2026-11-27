@@ -541,10 +541,13 @@ def socket_net_hits(monkeypatch):
 def _supervision_switches_are_not_inherited(tmp_path, monkeypatch):
     """崩了自己起来的看护（app/supervisor.py）：开发机上设过这几个环境变量，不能影响用例（TLT_SUPERVISE=0 是
     关看护的开关，另外五个是看护重启子进程时传的，读完即删，见 app/crash_exit.take_restart_note）。
-    看护的 logs/ 位置每次现算，这里换成每个用例自己的临时目录：supervisor.json、quit-intent.json 不落进仓库的 logs/。"""
-    from app import supervisor
+    看护和 crash_exit 的 logs/ 位置每次现算，这里换成每个用例自己的临时目录：supervisor.json、quit-intent.json、
+    live-now.json、crash-*.txt 不落进仓库的 logs/。"""
+    from app import crash_exit, supervisor
 
     for name in ("TLT_SUPERVISE", "TLT_CRASH_RESTART", "TLT_RESTART_NO", "TLT_PREV_PID", "TLT_PREV_EXIT",
                  "TLT_PREV_RAN_SEC"):
         monkeypatch.delenv(name, raising=False)
+    # 看护和 app/crash_exit.py 的 logs/ 是同一个目录（quit-intent.json 一边写、一边读），测试里也指到同一处
     monkeypatch.setattr(supervisor, "logs_dir", lambda: tmp_path / "supervisor-logs")
+    monkeypatch.setattr(crash_exit, "logs_dir", lambda: tmp_path / "supervisor-logs")

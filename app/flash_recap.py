@@ -155,6 +155,7 @@ class FlashRecap:
                 meta["unk"] = mono
             elif cur is not None and mono - meta["unk"] > UNKNOWN_SEC:
                 out.append(self._close(pid, "unknown_timeout", wall))
+                meta["mid"] = True        # 收了轮之后回到 live：新开的这一轮开头没看到，按中途才看到
             return
         meta["unk"] = None
         if status == LIVE:

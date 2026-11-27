@@ -228,3 +228,20 @@ def test_link_records_are_capped_per_session_and_the_rest_only_counted():
         mono += 3
     assert len(links_of(out)) == LINKS_CAP
     assert recap.links_dropped == 20
+
+
+def test_a_round_reopened_after_an_unknown_timeout_is_midway():
+    recap = FlashRecap()
+    out = []
+    out += recap.note(st(prod(left=10)), 1000.0, WALL)
+    out += recap.note(st(prod(state="unknown", left=None)), 1003.0, WALL + 3)
+    out += recap.note(st(prod(state="unknown", left=None)), 1003.0 + UNKNOWN_SEC + 5, WALL + 130)
+    assert [r["end"] for r in rounds_of(out)] == ["unknown_timeout"]
+    out += recap.note(st(prod(left=9)), 1003.0 + UNKNOWN_SEC + 8, WALL + 133)
+    reopened = rounds_of(recap.flush(WALL + 200))
+    assert len(reopened) == 1 and reopened[0]["mid"] is True and reopened[0]["start_left"] == 9
+    # 没超时就回到 live：这一轮接着记，不新开
+    recap = FlashRecap()
+    out = feed(recap, [st(prod(left=10)), st(prod(state="unknown", left=None)), st(prod(left=8))])
+    assert rounds_of(out) == []
+    assert rounds_of(recap.flush(WALL))[0]["sold"] == 2

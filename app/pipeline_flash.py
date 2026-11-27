@@ -306,6 +306,7 @@ class FlashSaleMixin:
         except Exception:
             pass
         self._flash_recap_note(base)            # 每场回顾的记账（app/pipeline_flash_recap.py）：自己兜异常，只读 base
+        await self._flash_remind(base)          # 四类事在顶部提示里各出一条（app/pipeline_flash_remind.py）：自己兜异常，只读 base
         owner = self._flash_ctl_cmd             # 等生效的是哪条指令：check_control 收掉进度之前取
         owner_action = (self._flash_ctl or {}).get("action")
         event = self._flash_check_control(base)

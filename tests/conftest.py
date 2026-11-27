@@ -40,6 +40,14 @@ def _flash_recap_switch_is_not_inherited(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _flash_remind_is_off_unless_a_test_turns_it_on(monkeypatch):
+    """闪购助手的四条顶部提示（app/pipeline_flash_remind.py）：默认就是开的（出厂开），但那么多现有的闪购用例都在
+    喂各种状态（暂停、报错、弹窗……）、点数广播，不该因为多出一条提示就变红。所以这里让每条用例一开始是关的
+    （TLT_FLASH_REMIND=0）；要测提示的用例（tests/test_pipeline_flash_remind.py）自己 delenv。"""
+    monkeypatch.setenv("TLT_FLASH_REMIND", "0")
+
+
+@pytest.fixture(autouse=True)
 def _keep_transcripts_out_of_the_real_folder(tmp_path, monkeypatch):
     """字幕记录（app/transcript.py）同理：测试写的记录必须落在临时目录，不能在开发者的
     transcripts/ 里留下夹具字幕和虚构弹幕，更不能让「导出最近一场」导出到别人的真实记录。

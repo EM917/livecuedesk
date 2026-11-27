@@ -431,6 +431,7 @@ from .pipeline_engine import EngineProvisionMixin  # noqa: E402
 from .pipeline_evidence import AsrEvidenceMixin  # noqa: E402
 from .pipeline_flash import FlashSaleMixin  # noqa: E402
 from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
+from .pipeline_flash_remind import FlashRemindMixin  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
 from .pipeline_probe import ApiProbeMixin  # noqa: E402
 from .pipeline_recap import RecapMixin  # noqa: E402
@@ -440,7 +441,7 @@ from .pipeline_transcript import TranscriptMixin  # noqa: E402
 
 
 class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGuardMixin,
-               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, RecapMixin,
+               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, FlashRemindMixin, RecapMixin,
                AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin, CrashResumeMixin, ApiProbeMixin):
     def __init__(self, args, server):
         self.args = args

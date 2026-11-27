@@ -41,6 +41,7 @@ UI_FILES = (
     "app/macbrand.py", "app/native_dialog.py", "app/pipeline.py", "app/pipeline_disk.py",
     "app/pipeline_engine.py", "app/pipeline_flash.py", "app/pipeline_float.py", "app/pipeline_guard.py",
     "app/pipeline_asr_fetch.py", "app/pipeline_crash.py", "app/pipeline_flash_recap.py", "app/pipeline_probe.py",
+    "app/pipeline_flash_remind.py",
     "app/pipeline_recap.py", "app/pipeline_stream.py",
     "app/pipeline_transcript.py", "app/power.py",
     "app/resolver.py", "app/selfcheck.py",

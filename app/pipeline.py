@@ -431,7 +431,7 @@ from .pipeline_engine import EngineProvisionMixin  # noqa: E402
 from .pipeline_evidence import AsrEvidenceMixin  # noqa: E402
 from .pipeline_flash import FlashSaleMixin  # noqa: E402
 from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
-from .pipeline_flash_remind import FlashRemindMixin  # noqa: E402
+from .pipeline_flash_remind import REMIND_INCIDENTS, FlashRemindMixin  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
 from .pipeline_probe import ApiProbeMixin  # noqa: E402
 from .pipeline_recap import RecapMixin  # noqa: E402
@@ -2475,8 +2475,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     # 网络断了……）照旧只由程序自己撤。web/app.js 的 DISMISSABLE_INCIDENTS 是同一份，tests/test_clock_gap_dismiss.py 比对
     # 崩了自己起来之后的两条（session: 开头，下一场自动清；app/pipeline_crash.py）也带 ×、手机不转发
     # 每天检查接口那条（api_probe，不带 session:，跨场保留）同样带 ×、手机不转发
+    # 闪购助手的四条（flash:self_stopped、flash:gone、flash:failing、flash:dialog，app/pipeline_flash_remind.py，
+    # 不带 session:）也带 ×、手机不转发；收起以后同一回事不再挂
     DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT, LOGIN_INCIDENT, "session:crash_resumed", "session:crash_restart",
-                             "api_probe")
+                             "api_probe") + REMIND_INCIDENTS
     OFFLINE_RECHECK_SEC = 30.0    # 时钟跳变之后的「已结束」判定：醒着再等这么久复查一次
     DIRECT_RECHECK_DELAYS = (2.0, 4.0, 8.0, 16.0)   # 时钟跳变之后直连地址拉不到数据：共 30 秒里再试
     STATS_TICK_SEC = 10.0         # _stats_loop 默认每跳间隔；统计循环还没跳过时补对时钟用它

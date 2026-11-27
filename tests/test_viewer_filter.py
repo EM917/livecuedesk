@@ -386,9 +386,10 @@ def test_fanout_does_not_queue_guard_messages_for_phones():
     asyncio.run(scenario())
 
 
-# ---- 只给中控电脑看的持续提示（崩了自己起来、每天检查接口）：手机收不到 ----------------------------
+# ---- 只给中控电脑看的持续提示（崩了自己起来、每天检查接口、闪购助手的四条）：手机收不到 ----------------------------
 
-PRIVATE_IDS = ("session:crash_resumed", "session:crash_restart", "api_probe")
+PRIVATE_IDS = ("session:crash_resumed", "session:crash_restart", "api_probe",
+               "flash:self_stopped", "flash:gone", "flash:failing", "flash:dialog")
 
 
 @pytest.mark.parametrize("incident_id", PRIVATE_IDS)

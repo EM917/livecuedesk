@@ -1035,6 +1035,7 @@ class FlashSaleMixin:
                 error, detail, retry, carried = await attempt
                 if self._flash_ctl is not mine:
                     finished = True
+                    self._flash_note_result(cmd, "stop", "dropped", tries=tries, prev_cmd=prev_cmd)
                     return                        # 在途时进度不会换人（_flash_control 都丢掉）；保险
                 spent = self._flash_mono() - started
                 if error is None or not retry or spent + flash_sale.STOP_RETRY_GAP_SEC > flash_sale.STOP_RETRY_SEC:
@@ -1049,7 +1050,8 @@ class FlashSaleMixin:
                 await self._flash_retry_sleep(flash_sale.STOP_RETRY_GAP_SEC)
                 if self._flash_ctl is not mine:
                     finished = True
-                    return                        # 作废了：点了开始、继续
+                    self._flash_note_result(cmd, "stop", "dropped", tries=tries, prev_cmd=prev_cmd)
+                    return                        # 作废了：点了开始、继续（补一行 dropped 的结果，记录里不留没有结果的停止）
                 mine = self._flash_ctl = {"action": "stop", "phase": "sending", "until": None}
             finished = True
         finally:

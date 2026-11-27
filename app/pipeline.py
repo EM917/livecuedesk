@@ -431,14 +431,15 @@ from .pipeline_evidence import AsrEvidenceMixin  # noqa: E402
 from .pipeline_flash import FlashSaleMixin  # noqa: E402
 from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
+from .pipeline_recap import RecapMixin  # noqa: E402
 from .pipeline_stream import StreamWatchMixin  # noqa: E402
 from .pipeline_guard import GUARD_CONTROL_TYPES, CommentGuardMixin  # noqa: E402
 from .pipeline_transcript import TranscriptMixin  # noqa: E402
 
 
 class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGuardMixin,
-               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, AsrEvidenceMixin,
-               StreamWatchMixin, AsrPrefetchMixin):
+               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, RecapMixin,
+               AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin):
     def __init__(self, args, server):
         self.args = args
         self.server = server
@@ -529,6 +530,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._init_viewer_share()        # 手机同看的 8 个专属字段，见 app/viewer_share.py
         self._init_comment_guard()       # 弹幕留意的守卫（默认开，可关），见 app/pipeline_guard.py
         self._init_transcript()          # 字幕记录（每场一个本地文件，可导出），见 app/pipeline_transcript.py
+        self._init_recap()               # 每场回顾（设置里一行，读审计文件算），见 app/pipeline_recap.py
         self._init_float_window()        # 浮窗（只显示；桌面应用模式才有宿主），见 app/pipeline_float.py
         self._init_flash_sale()          # 顶栏「闪购」（main.py 里找到了、或 9334 上像闪购助手的才起轮询），见 app/pipeline_flash.py
         if self.detector.enabled:
@@ -752,6 +754,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return self._export_transcript()   # 设置里「字幕记录」：导出最近一场，见 pipeline_transcript.py
         elif mtype == "open_transcripts_dir":
             return self._open_transcripts_dir()
+        elif mtype == "recap_get":
+            # 设置里「每场回顾」点开、或翻到某一场：只读审计文件，不带 id 就是最近一场（app/pipeline_recap.py）。
+            # 只有本机页面发得出来：手机入站只认 retranslate，浮窗页的入站一律丢弃
+            return self._publish_recap(msg.get("id"))
         elif mtype == "dismiss_incident":
             # 提示条上的 ×：只有 DISMISSABLE_INCIDENTS 里的那几条有。只有本机页面发得出来
             # （手机入站只认 retranslate，浮窗页只读）
@@ -1264,6 +1270,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             await self._settle_audit_incident(closed)
         if closed_transcript:
             await self._publish_transcripts()   # 设置行的「存了几场」：这一场此刻才算数
+        if closed is not None:
+            self._kick_recap_summary()          # 设置行「每场回顾」的摘要：这一场此刻才算数（字幕记录关没关成都要更新）
         # 旧任务可能超时没走到 _end_session（识别线程停不下来），这里也撤一次
         await self._clear_ongoing_incidents()
         await self._settle_engine_incident()
@@ -2344,6 +2352,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             await self._settle_audit_incident(target)
             if closed_transcript:
                 await self._publish_transcripts()   # 设置行的「存了几场」：这一场此刻才算数
+            self._kick_recap_summary()              # 设置行「每场回顾」的摘要，同上：_close_transcript 返回 False 也更新
         if ending is not None:
             self._forget_ending(ending[0], ending)   # 写完了。中途抛出（被取消）就留着：_stop_locked 代写时还要用
         if still_current:

@@ -179,8 +179,9 @@ GUARD_TYPES = frozenset({"comment_guard", "guard_event", "guard_mark"})
 # 一旦漏进 fanout，已经扫过码的人就能看到别人的钥匙。
 # flash_sale（顶栏「闪购」，app/pipeline_flash.py）只在中控电脑上显示：它带着本机另一个程序的商品和
 # 运行记录。flash_control_result 是浮层里开始、停止、继续的结果，手机上没有这些按钮。默认拒绝本来就挡得住，
-# 这里再写一遍，道理同 GUARD_TYPES：将来谁往 ALLOW 里加东西也带不出去。
-DENY = frozenset({"viewer", "config", "hello"}) | GUARD_TYPES | {"flash_sale", "flash_control_result"}
+# 这里再写一遍，道理同 GUARD_TYPES：将来谁往 ALLOW 里加东西也带不出去。recap（设置里「每场回顾」的整页数据，
+# app/pipeline_recap.py）同理：商品名、场次时间只给中控电脑看。
+DENY = frozenset({"viewer", "config", "hello"}) | GUARD_TYPES | {"flash_sale", "flash_control_result", "recap"}
 
 # 弹幕来源状态归一：_publish_comment_source 的取值是 connecting/connected/
 # disconnected/error/unavailable/idle，手机端只需要四档

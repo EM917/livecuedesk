@@ -506,6 +506,9 @@ DATA_ONLY = frozenset({
     # 文案在前端按代码映射。config 里的 flash_sale 键同理，不登记成界面字段。flash_control_result
     # （开始、停止、继续的结果）只带动作、ok 和代码
     "flash_sale", "flash_control_result",
+    # 设置里「每场回顾」（app/pipeline_recap.py）：只带数字、代码、时间和截短的商品名，没有界面散文；
+    # config 里的 recap_summary 键同理，不登记成界面字段
+    "recap",
 })
 # check_outbound 记下的违例：(kind, type, path, text, test)。kind 是 "unregistered"（没登记的
 # 消息类型）或 "plain"（界面字段上的普通中文 str，即漏写了 L()）。tests/conftest.py 汇总。

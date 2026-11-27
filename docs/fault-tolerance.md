@@ -217,6 +217,31 @@ create an empty file named `.no-supervise` in the app folder, or start the app w
   force-quitting it). Whether resuming works in a real live stream has not been verified yet.
 - A native crash leaves its stack in `logs/crash-*.txt` (the newest 10 non-empty files are kept).
 
+## Daily service check
+
+While the app is open and idle, it quietly asks TikTok's live-room service two basic questions about once a day: does
+the service answer, and does its reply still have the same top-level keys as the first reply that passed. It uses this
+computer's own network, sends no login and no cookie, opens no browser and looks up no real room (the user name is a
+random one each time). The first check comes 90 seconds to about 6 minutes after the app starts. It never runs while
+you are monitoring, reconnecting or updating, or within a minute after a stream URL lookup.
+
+- Request count: at most 2 requests per check (one per service), and at most 3 checks that send requests per local
+  day, so at most 6 requests a day; normally 2. After a pass, the next check is about 20 hours later. After a failure
+  it retries once after 30 minutes. A 403 or 429 reply stops the checks for 24 hours. If only one of the two TikTok hosts
+  cannot be reached, nothing is sent and it counts as a failure; if neither can be reached (no network), it just tries
+  again in 10 minutes and says nothing.
+- Only after two failed checks in a row, and only while idle, a notice appears with a close button (×): it names the
+  time of the latest check and what was seen (for example `HTTP 502`, or the reply was missing a key). It goes away when
+  a later check passes, or when a stream URL is found on this computer. Closing it keeps it away for the rest of that
+  day. It is never sent to the phone.
+- Results stay on this computer: the `api_probe` entry in `settings.json` and `logs/api-probe.jsonl` (one line per check;
+  no reply content, no user name; lines older than 90 days are removed at start).
+- To switch it off: set `api_probe_enabled` to false in `settings.json`, or start the app with `TLT_API_PROBE=0`. It
+  does not run in `--demo` mode.
+- What it cannot find: a room for which TikTok gives no stream URL; a change in the structure of the stream list; the
+  deeper fields the app really relies on (it only looks at the top-level keys of each reply, so a pass does not mean
+  those are unchanged); fields on the live page; the comments connection; a broken yt-dlp.
+
 ## Switches that stay off by default
 
 Three changes are in the code but stay off unless the app is started with an

@@ -508,6 +508,13 @@ opens, and you start monitoring yourself. It does not start phone sharing or Fla
 create an empty `.no-supervise` file in the app folder or start with `TLT_SUPERVISE=0`. See "What happens if the app
 crashes" in the fault tolerance page.
 
+**What does the daily service check send, and can I turn it off?** While the app is idle it asks TikTok's live-room
+service two basic questions about once a day (no login, no cookie, no real room): at most 2 requests per check and at
+most 6 a day, normally 2. Only after two failed checks in a row does a notice with a close button (×) appear, saying
+what was seen; it is not sent to the phone. It cannot tell you that one particular room gives no stream URL. To turn it
+off, set `api_probe_enabled` to false in `settings.json` or start with `TLT_API_PROBE=0`. See "Daily service check" in
+the fault tolerance page.
+
 **Installation fails on a managed computer, or space is insufficient.** The
 initial installation requires about 6 GB and access to PyPI, Hugging Face,
 ollama.com and GitHub; see "Disk Space" for the breakdown. Corporate security policies

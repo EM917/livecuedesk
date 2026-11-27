@@ -1,7 +1,7 @@
 """闪购回顾的记账（app/flash_recap.py）：纯逻辑，状态 dict 进、记录出，没有 IO、没有时钟。
 状态是 StatusTracker 交出的那份的最小形状：{"conn", "stale", "products": [{"id", "title", "state", "round", "stock_left",
 "stock_total", "renewals"}]}。商品名都是虚构的。"""
-from app.flash_recap import (ABSENT_TICKS, GAP_SEC, OBSERVE_CAP_SEC, ROUNDS_CAP, TITLE_CAP, UNKNOWN_SEC,
+from app.flash_recap import (ABSENT_TICKS, GAP_SEC, LINKS_CAP, OBSERVE_CAP_SEC, ROUNDS_CAP, TITLE_CAP, UNKNOWN_SEC,
                              FlashRecap, link_of)
 
 WALL = 1_800_000_000.0
@@ -217,3 +217,14 @@ def test_round_records_are_capped_per_session():
         mono += 3
     assert len(rounds_of(out)) == ROUNDS_CAP          # 3005 轮开了、3004 轮收了，只写前 3000 条
     assert recap.dropped == 4
+
+
+def test_link_records_are_capped_per_session_and_the_rest_only_counted():
+    recap = FlashRecap()
+    out = []
+    mono = 1000.0
+    for i in range(LINKS_CAP + 20):
+        out += recap.note(st(prod(left=10)) if i % 2 == 0 else st(prod(left=10), stale=True), mono, WALL)
+        mono += 3
+    assert len(links_of(out)) == LINKS_CAP
+    assert recap.links_dropped == 20

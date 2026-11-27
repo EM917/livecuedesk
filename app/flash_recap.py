@@ -26,6 +26,7 @@ GAP_SEC = 120.0
 UNKNOWN_SEC = 120.0
 OBSERVE_CAP_SEC = 15.0
 ABSENT_TICKS = 2
+LINKS_CAP = 500           # 一场最多记这么多条 flash_link：连接在 ok / stale 间来回跳也不会一直写，超了只数（links_dropped）
 ROUNDS_CAP = 3000          # 一场最多记这么多条 flash_round：再多就不记了（dropped 数着），审计文件不能被它撑大
 
 LIVE = "live"
@@ -63,6 +64,8 @@ def link_of(state):
 class FlashRecap:
     def __init__(self):
         self.dropped = 0              # 超过 ROUNDS_CAP 没记的轮数
+        self.links_dropped = 0        # 超过 LINKS_CAP 没记的连接变化数
+        self._links_written = 0
         self._link = None             # 最近一次交出去的连接状态
         self._last_mono = None        # 上一跳的单调时钟
         self._good_mono = None        # 最近一次连接好（ok）的那一跳
@@ -84,7 +87,11 @@ class FlashRecap:
         self._last_mono = mono
         link = link_of(state)
         if link != self._link:
-            out.append(("flash_link", {"state": link, "prev": self._link}))
+            if self._links_written < LINKS_CAP:
+                self._links_written += 1
+                out.append(("flash_link", {"state": link, "prev": self._link}))
+            else:
+                self.links_dropped += 1
             self._link = link
         if link != "ok":
             self._bad = True

@@ -604,8 +604,8 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
   `replay_snapshot` 只挑固定几个键。手机发不进 `flash_control`、`open_flash_helper`、`flash_find`（入站只认 retranslate）。
 - **浮窗**：两种消息都不在 `app/server.py` 的 `FLOAT_TYPES` / `FLOAT_CONFIG_KEYS` 里；浮窗页的入站一律丢弃；
   `float.html` 不加载 flash.js。
-- **报警（CLAUDE.md 第六条）**：闪购的提醒只走这颗按钮的颜色和这个浮层，不借 incident、status、顶部提示条、
-  「疑似违禁词」面板，也不挪报警的位置。不发系统通知。控制的结果只进这个浮层；浮层关着时到的失败结果另让这颗按钮变色（§9.6）。
+- **报警（CLAUDE.md 第六条）**：闪购的提醒走这颗按钮的颜色和这个浮层，不借 status、「疑似违禁词」面板，也不挪报警的位置；
+  只有 §15 那四类会让闪购停摆的事，另在顶部现有的持续提示里各出一条。不发系统通知。控制的结果只进这个浮层；浮层关着时到的失败结果另让这颗按钮变色（§9.6）。
 - **直播闸**（`tools/livecheck.py`，0.21.0）：9334 上有人应答就不算 idle（以前只认 `running` 是 true）。本程序关了以后闪购助手和专用 Chrome 还开着，这时测试、无头 Chrome 一律不跑。
 - **审计、session 日志**：闪购的指令一条都不写；唯一的例外是监听中的「每场回顾」记账（`app/pipeline_flash_recap.py`，只读轮询交出的状态，写 `flash_round`、`flash_link`，见 `docs/session-recap.md`；`TLT_FLASH_RECAP=0` 关掉）。另写一份本机动作记录（`app/action_log.py`，§14）。终端只在状态跳变时打一行中文（已连上、连不上、读不出、schema 不是 1、
   轮询出错、执行 open、拉起后台），控制指令每个一行、等生效的结果一行（§9.5），不打印商品标题、记录正文和控制密钥。
@@ -707,3 +707,31 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
 - **封顶**：一个文件最多 1 MB（停止另有 64 KB 余量只给停止的行）；被拒的开始、继续合起来另有 200 KB 预算（停止永远不占）；`observed` 另有 100 KB。
 - **写失败**：一律吞掉、计数，不挡指令；记录自己不打印，要说的事（写不进去、写满了）由 `pipeline_flash.py` 在终端各说一次。
 - **不碰**：不读闪购助手的 `control.log`、`click.log`、数据目录和密钥；密钥只进 `post_control`，记录里没有它的位置。
+
+## 15. 顶部提示：四类会让闪购停摆的事
+
+中控多半盯着字幕和弹幕，不会去看顶栏「闪购」按钮的颜色。下面四类事，在同传最顶上现有的持续提示（`Pipeline._incident`，
+和「接口检查」「崩后重启」同一个通道）里各出一条。代码在 `app/pipeline_flash_remind.py`，`_flash_tick` 里每一跳调一次，
+只读轮询交出的状态，不多连闪购助手任何口、不发任何指令。页面、× 的画法都是现成的，只在 `web/app.js` 的
+`DISMISSABLE_INCIDENTS` 里加了四个 id。
+
+| 提示 id | 事 | 凭哪个字段认 | 多久才出条 |
+|---|---|---|---|
+| `flash:self_stopped` | 闪购助手自己停了 | `last_stop.by` 是 `auto`，而且这一条是我们亲眼看到出现的（比基线新），此刻 `running` 不是 true | 马上 |
+| `flash:gone` | 没有回应（没了或连不上） | `conn` 是 unreachable 或 bad_response，连着满 30 秒；没应答之前最后一次读到的状态 `running` 是 true、没有 `stop_pending` | 30 秒 |
+| `flash:failing` | 连着没执行成 | `paused_reason` 是 `error` | 马上 |
+| `flash:dialog` | 专用 Chrome 里有确认框在等 | `paused_reason` 是 `awaiting_approval` | 连着 10 秒 |
+
+- **自己停了** 只认 `by=auto`。主播在面板上点的停止（`panel`）、同传发的停止（`tlt`）、认不出是谁（`by` 缺、别的字符串、`launcher`）
+  都不出条。`last_stop` 要连着两跳 `page` 是 `ok`、`stop_pending` 不是 true 才读，第一次读到的当基线，所以同传刚打开时就在那里的旧停止
+  不出条。闪购助手要自己报 `last_stop` 才有这一类；不报的版本里它一直是 null，这一类就不出条。
+- **每天都有的「等你批准」**（`approvals_pending`）和截止时间（`cutoff_ms`）不出条，只留在闪购面板里。验证码、登录页、卡住、
+  陈旧、`user_interaction` 也不在这四类里，只让顶栏按钮变色。
+- **同一件事只一条**（固定 id，不带 `session:`：不属于哪一场，换场不清）；事情没了自己撤（再次读到 `running`、暂停原因没了、
+  又有回应、新的停止不是 auto）；点 × 收起以后，同一回事不再挂，没了又来了才重新挂。
+- **手机同看不显示**：四个 id 都在 `app/viewer.py` 的 `PRIVATE_INCIDENT_IDS` 里。
+- **总开关**：设置键 `flash_remind_enabled`（缺省为真，出厂开）、环境变量 `TLT_FLASH_REMIND=0`；关着时已挂的也撤掉。
+  设置面板里没有对应的开关，和 `api_probe_enabled` 一样改 `settings.json`。
+- 文字中英成对，登记在 `docs/i18n-style.md` 的 #199；先说对直播的影响，再说能做的事，不猜原因。
+- 测试：`tests/test_pipeline_flash_remind.py`（`tests/conftest.py` 默认把这个功能关掉，免得别的闪购用例多出一条提示；那个文件里写了
+  `FLASH_REMIND_ON = True` 才打开）。

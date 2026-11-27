@@ -22,7 +22,8 @@
 - 手机同看收不到：flash_sale、flash_control_result 不在 app/viewer.py 的 ALLOW 里，另外显式写进 DENY；
   replay_snapshot 只挑固定几个键。手机也发不进 flash_control（_handle_inbound 只认 retranslate）；
 - 浮窗收不到：不在 app/server.py 的 FLOAT_TYPES / FLOAT_CONFIG_KEYS 里；浮窗页的入站一律丢弃；
-- 不借报警、incident、status、顶部提示条来提醒（CLAUDE.md 第六条）：提醒只是顶栏按钮自己变色；
+- 不借报警、incident、status、顶部提示条来提醒（CLAUDE.md 第六条）：提醒只是顶栏按钮自己变色。唯一的例外是四类会让闪购停摆的事
+  （自己停了、没有回应、连续失败暂停、确认框在等），由 app/pipeline_flash_remind.py 另在顶部持续提示里各出一条，这个文件只多一行调用；
 - 不碰 TikTok。控制只替人按开始、停止、继续，再就是拉起它的后台（开专用 Chrome、进 TikTok 页面的是那个后台，不是本程序）：
   不新建闪购、不改价、不加商品，第一次的确认框照旧在专用 Chrome 里点。
 不写审计、不写 session 日志；另写本机动作记录（app/action_log.py，§14：开始、停止、继续每按一次留一笔带编号的记录，

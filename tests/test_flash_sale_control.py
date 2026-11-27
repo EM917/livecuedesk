@@ -724,3 +724,59 @@ def test_fixtures_wider_than_one_test_never_see_the_real_port_or_the_real_token(
     assert not seen["launcher"].exists()
     assert seen["node"] is not REAL_FIND_NODE
     assert not seen["record"].exists()
+
+
+# ---- 请求体里的 request_id（闪购助手 0.10.0 起） ----------------------------------------------------
+
+@pytest.mark.parametrize("version, expected", [
+    ("0.10.0", True), ("0.10.1", True), ("0.11.3", True), ("1.0", True), ("0.9.2.1", False), ("0.9.9", False),
+    ("0.7.2", False), ("0.10", True), ("", False), (None, False), (10, False), ("0.10.0-beta", False),
+    ("0.10.0\n", False), ("v0.10.0", False), ("٠.١٠.٠", False),
+])
+def test_only_versions_from_0_10_0_get_a_request_id(version, expected):
+    assert fs.supports_request_id(version) is expected
+
+
+@pytest.mark.parametrize("request_id", [None, "", "a b", "x" * 65, "ok\n", 7, b"abc", "a/b", "é", "a;b"])
+def test_without_a_valid_request_id_the_body_is_the_old_body_byte_for_byte(request_id):
+    assert fs.control_body(request_id) is fs.CONTROL_BODY
+    seen = []
+    assert post_to(fake_helper(seen), "stop", request_id=request_id) is None
+    (req,) = seen
+    assert req["body"] == b'{"source":"tlt"}' and req["problems"] == []
+
+
+@pytest.mark.parametrize("request_id", ["tlt-20270115-080000-0a1b", "a", "A.b_c:d-e", "x" * 64])
+def test_a_valid_request_id_goes_into_the_body_and_a_modern_helper_sees_it(request_id):
+    seen = []
+    assert post_to(fake_helper(seen, modern=True), "stop", request_id=request_id) is None
+    (req,) = seen
+    assert req["body"] == ('{"source":"tlt","request_id":"%s"}' % request_id).encode()
+    assert json.loads(req["body"]) == {"source": "tlt", "request_id": request_id}
+    assert req["request_id"] == request_id and req["problems"] == []
+
+
+def test_an_old_helper_refuses_the_new_body_and_the_new_helper_still_takes_the_old_one():
+    seen = []
+    assert post_to(fake_helper(seen), "stop", request_id="tlt-1") == "http_403"
+    assert seen[0]["problems"] == [5]
+    seen = []
+    assert post_to(fake_helper(seen, modern=True), "stop") is None
+
+
+def test_the_modern_fake_enforces_the_new_body_rules():
+    cases = [(b'{"source":"tlt","request_id":"bad id"}', "http_400"), (b'[1]', "http_400"), (b'"x"', "http_400"),
+             (b'{"source":"a b"}', "http_400"), (b'{"source":"tlt","other":1}', None), (b"{}", None),
+             (b'{"source":"tlt","pad":"' + b"x" * 1100 + b'"}', "http_403")]
+    for body, want in cases:
+        seen = []
+
+        async def go(base, body=body, seen=seen):
+            token = FAKE_TOKEN
+            async with ClientSession() as session:
+                async with session.post(base + "/stop", data=body, headers={
+                        "Authorization": "Bearer " + token, "Content-Type": "application/json"}) as resp:
+                    return resp.status
+
+        status = asyncio.run(serving(fake_helper(seen, modern=True), go))
+        assert status == {None: 200, "http_400": 400, "http_403": 403}[want], body

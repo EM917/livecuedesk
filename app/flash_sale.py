@@ -28,7 +28,8 @@ app/pipeline_flash.py 直接拉起它的后台，这里只给位置、argv、环
 - 地址写死 127.0.0.1:9334（CONTROL_BASE），动作写死白名单 start / stop / resume（CONTROL_ACTIONS）；
   页面发来的消息只决定是哪一个动作，进不了地址、请求头和请求体。
 - 防冒充的条件逐条照做：Host 是 127.0.0.1:9334（aiohttp 默认就这么发）；不带 Origin、不带 Sec-Fetch-*
-  （aiohttp 本来就不发）；Authorization: Bearer <密钥>；Content-Type: application/json；请求体 {"source":"tlt"}。
+  （aiohttp 本来就不发）；Authorization: Bearer <密钥>；Content-Type: application/json；请求体 {"source":"tlt"}，闪购助手 0.10.0 起认的版本另带一个编号
+  {"source":"tlt","request_id":"<编号>"}（只有调用方传了合规的编号才带；没传、不合规时逐字节还是原来那一份）。
 - 密钥每次发之前读一遍（read_control_token），读不到就不发。密钥的值不进任何返回值以外的地方：这里不打印、
   不放进异常，调用方也只拿到原因代码。aiohttp 的 ClientResponseError 的 repr 里带着请求头（也就带着
   Authorization），所以 post_control 自己把 aiohttp 的异常全部换成代码，一个都不往外抛。
@@ -115,6 +116,11 @@ START_GUARD_SEC = 0.4
 START_CONFIRM_SEC = 6
 ARM_ID = re.compile(r"[0-9A-Za-z_-]{1,64}")
 CONTROL_BODY = b'{"source":"tlt"}'
+# 带编号的请求体（闪购助手 0.10.0 起把它记进自己的记录；老版本不认这个键，所以老版本一律发 CONTROL_BODY）。
+# 编号的格式同闪购助手那边收的：1–64 个字母、数字、. _ : -
+REQUEST_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+REQUEST_ID_MIN_VERSION = (0, 10, 0)
+_VERSION_NUMBER = re.compile(r"[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}")
 CONTROL_REPLY_MAX = 4096     # 回话只有 {"ok":…,"error":…} 这么一小段
 # 指令被接受以后最多等这么久看它生效，这期间每 3 秒查一次 /status（契约：开始后真实页面一般 5–15 秒 running
 # 才变 true，超过 30 秒还不是就当这次没成功）
@@ -648,7 +654,24 @@ def control_reply(status, body, action):
     return "http_%d" % status
 
 
-async def post_control(action, token, base=None, timeout=HTTP_TIMEOUT_SEC, limit=CONTROL_REPLY_MAX):
+def supports_request_id(app_version):
+    """这个版本的闪购助手认请求体里的 request_id 吗：版本号（/status 的 app_version）≥ 0.10.0 才是。不是字符串、
+    读不出（带别的字符、空）一律当不认：发老的那一份请求体。"""
+    if not isinstance(app_version, str) or not _VERSION_NUMBER.fullmatch(app_version):
+        return False
+    parts = tuple(int(piece) for piece in app_version.split("."))
+    return (parts + (0, 0, 0))[:3] >= REQUEST_ID_MIN_VERSION
+
+
+def control_body(request_id=None):
+    """POST 的请求体：编号合规（REQUEST_ID，str）就是 {"source":"tlt","request_id":"<编号>"}，没有或不合规就是
+    CONTROL_BODY，逐字节不变。"""
+    if isinstance(request_id, str) and REQUEST_ID.fullmatch(request_id):
+        return b'{"source":"tlt","request_id":"' + request_id.encode("ascii") + b'"}'
+    return CONTROL_BODY
+
+
+async def post_control(action, token, base=None, timeout=HTTP_TIMEOUT_SEC, limit=CONTROL_REPLY_MAX, request_id=None):
     """发一次 POST /<action> → None（闪购助手接受了，200）或错误代码。只发不等：契约里接口马上返回，
     之后的进展看 /status。
 
@@ -658,7 +681,7 @@ async def post_control(action, token, base=None, timeout=HTTP_TIMEOUT_SEC, limit
     动作不在白名单里照样抛 ValueError（调用方先查过，走不到这里）。取消照样往外抛。
 
     请求：Host 127.0.0.1:<端口>（aiohttp 默认），Authorization: Bearer <密钥>，Content-Type: application/json，
-    请求体 {"source":"tlt"}；不带 Origin、Sec-Fetch-*、Cookie（DummyCookieJar）；不跟随重定向；
+    请求体 {"source":"tlt"}（request_id 合规时是 {"source":"tlt","request_id":"<编号>"}，见 control_body）；不带 Origin、Sec-Fetch-*、Cookie（DummyCookieJar）；不跟随重定向；
     trust_env=False（不读环境变量里的代理，也不读 .netrc）；连接、读各 timeout 秒，总时长最多 2×timeout。
     每次一个短命 session，同 fetch_status。"""
     import aiohttp
@@ -673,7 +696,7 @@ async def post_control(action, token, base=None, timeout=HTTP_TIMEOUT_SEC, limit
     try:
         async with aiohttp.ClientSession(timeout=timeouts, trust_env=False,
                                          cookie_jar=aiohttp.DummyCookieJar()) as session:
-            async with session.post(url, data=CONTROL_BODY, headers=headers, allow_redirects=False) as resp:
+            async with session.post(url, data=control_body(request_id), headers=headers, allow_redirects=False) as resp:
                 status = resp.status
                 body = await read_all(resp, limit)
     except asyncio.CancelledError:

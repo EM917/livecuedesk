@@ -325,3 +325,34 @@ def test_the_module_holds_no_chinese_literals():
     offenders = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)
                  and isinstance(n.value, str) and id(n) not in docs and cjk.search(n.value)]
     assert offenders == []
+
+
+def test_a_crash_restart_recovers_a_file_that_just_ended_with_quiet_sec_5(tmp_path):
+    """崩溃重启那一次（main.py 传 quiet_sec=5）：刚崩掉的审计（10 秒前还在写）马上补结尾，不等 15 分钟；
+    活着的（有人持共享锁）、端口上还有本程序在跑的照旧不补。"""
+    s = FakeSettings({ar.SINCE_KEY: SINCE})
+    fresh = tmp_path / "session-20260101-120000.jsonl"
+    before = write(fresh, [START, SEG], mtime=NOW - 10)
+    report = ar.recover_at_startup(tmp_path, s.load, s.save, NOW, quiet_sec=5)
+    assert report.recovered == [fresh.name] and fresh.read_bytes().startswith(before)
+    assert json.loads(fresh.read_bytes().split(b"\n")[-2].decode("utf-8"))["reason"] == "unclean_exit"
+    # 不传 quiet_sec：还是默认的 15 分钟，10 秒前写过的不补
+    other = tmp_path / "session-20260101-130000.jsonl"
+    write(other, [START, SEG], mtime=NOW - 10)
+    assert ar.recover_at_startup(tmp_path, s.load, s.save, NOW).recovered == []
+    # 端口上还有本程序在跑：quiet_sec=5 也整个不补
+    third = tmp_path / "session-20260101-140000.jsonl"
+    keep = write(third, [START, SEG], mtime=NOW - 10)
+    blocked = ar.recover_at_startup(tmp_path, s.load, s.save, NOW, others_running=lambda: True, quiet_sec=5)
+    assert blocked.recovered == [] and third.read_bytes() == keep
+
+
+@pytest.mark.skipif(ar.fcntl is None, reason="没有 flock")
+def test_a_file_held_by_a_live_writer_is_still_skipped_with_quiet_sec_5(tmp_path):
+    s = FakeSettings({ar.SINCE_KEY: SINCE})
+    f = tmp_path / "session-20260101-120000.jsonl"
+    before = write(f, [START, SEG], mtime=NOW - 10)
+    with open(f, "rb") as holder:
+        ar.fcntl.flock(holder, ar.fcntl.LOCK_SH)               # 写这一场的进程持着共享锁
+        report = ar.recover_at_startup(tmp_path, s.load, s.save, NOW, quiet_sec=5)
+    assert report.recovered == [] and report.skipped_locked == 1 and f.read_bytes() == before

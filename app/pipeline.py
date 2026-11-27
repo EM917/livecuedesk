@@ -425,6 +425,7 @@ from .viewer_share import (  # noqa: E402
     VIEWER_RETRANSLATE_QUEUE_MAX,   # noqa: F401
 )
 from .pipeline_asr_fetch import AsrPrefetchMixin  # noqa: E402
+from .pipeline_crash import CrashResumeMixin  # noqa: E402
 from .pipeline_disk import DiskSpaceMixin  # noqa: E402
 from .pipeline_engine import EngineProvisionMixin  # noqa: E402
 from .pipeline_evidence import AsrEvidenceMixin  # noqa: E402
@@ -439,7 +440,7 @@ from .pipeline_transcript import TranscriptMixin  # noqa: E402
 
 class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGuardMixin,
                TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, RecapMixin,
-               AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin):
+               AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin, CrashResumeMixin):
     def __init__(self, args, server):
         self.args = args
         self.server = server
@@ -1042,12 +1043,24 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         from .updater import component_version, update_check_ok_iso
         reason = getattr(self, "_resume_reason", None)
         self._resume_reason = None
-        return {
+        extras = {
             "ytdlp_version": component_version("yt-dlp"),
             "curl_cffi_version": component_version("curl_cffi"),
             "update_check_ok_at": update_check_ok_iso(),
             "resumed_after": reason,
         }
+        if reason == "crash":
+            # 崩溃后接着听的这一场：上一场审计的文件名，和崩前最后一次心跳（整数 epoch 秒，不是 ISO）。
+            # 真缺口由读审计的人用它和新一场第一条 segment 的 at 算（app/session_recap.py），这里不写
+            # 偏小的 gap_sec。其它 reason 的 session_start 和以前逐字节相同（不加这两个键）
+            info = getattr(self, "_crash_resume", None) or {}
+            beat = info.get("beat")
+            extras["resumed_from"] = info.get("from_audit")
+            extras["crash_last_beat_at"] = int(beat) if isinstance(beat, int) and not isinstance(beat, bool) \
+                else None
+        else:
+            self._crash_resume = None        # 上一次接着听没走到发提示：别让它挂到不相干的一场上
+        return extras
 
     async def _start_with_ack(self, url, media=None):
         """UI 点「开始」后立刻回执——停掉旧管线可能要好几秒（等 ffmpeg 退出），
@@ -1260,6 +1273,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 for key, value in extras.items():
                     fields.setdefault(key, value)
             self._close_audit(closed, reason, **fields)
+            self._drop_live_marker(closed)       # 只删这一场自己的记号；不抛
             self.audit = None
         # 字幕记录跟审计同生同灭；认本场的审计，见 pipeline_transcript.py
         closed_transcript = self._close_transcript(closed)
@@ -1342,6 +1356,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                   snap["audio_backlog_sec"]) is not failed:
                         last_level = level
                 await step("detection", self._watch_detection, snap)
+            await step("live_marker", self._beat_live_marker)     # 崩后接着听要用的记号：每 3 跳刷新一次 beat
             await step("audit_health", self._check_audit_health)
             await step("asr_memory", self._asr_memory_tick)
             await step("guard", self._guard_tick)      # 弹幕留意：发掉被节流压住的消息（自带保护，不抛）
@@ -1874,6 +1889,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 字幕记录：这一场的字幕和弹幕边听边存成一个本地文件（不进审计，见 app/transcript.py）。
         # 建不起来也只是没有记录，开播照常
         self._open_transcript(streamer, self.audit)
+        # 直播中记号 logs/live-now.json（app/pipeline_crash.py）：崩后据此接着听；写失败只在终端打一次警告
+        self._write_live_marker()
         await self._publish_transcripts()
         # 这一场就按上面算出来的值走到底（即便 self.alerts_enabled 在别处被改，
         # 也不会跟审计头和这条广播错位）
@@ -1884,6 +1901,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         await self.server.broadcast({"type": "alert_mode", "on": alerts_enabled})
         if not alerts_enabled:
             print("[提示] 本场违禁词警示关闭：命中只记入审计，不报警")
+        # 崩后接着听的这一场：留下那条可关的黄条（要在这里发：_run_stream_inner 开头清过 session: 开头的提示）
+        await self._publish_crash_resumed(alerts_enabled)
         # 空闲期（还没开播）攒下的手机同看事件在这里补写：session_start 已经落盘，
         # 顺序保持原样。晚了这一步，「开播前就打开了同看」这件事在证据里会不见
         self._flush_viewer_audit()
@@ -2346,6 +2365,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         await self._cancel_retranslates(sess)
         if target is not None:
             self._close_audit(target, reason, **fields)
+            self._drop_live_marker(target)       # 下播、预算用尽这类自然结束不经过 _stop_locked，这里也要删；不抛
             if self.audit is target:
                 self.audit = None
             closed_transcript = self._close_transcript(target)   # 只关本场自己的那份（my_audit 的道理）
@@ -2439,9 +2459,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     # 这次运行里同样的观察不再挂出；TikTok 不给流地址的那种失败、观察变了、程序重开，都照常再挂。
     # 见 _dismiss_incident、_sync_login_incident
     LOGIN_INCIDENT = "login-unreadable"
-    # 提示条上带 × 的持续提示：时钟跳变、没有读到 TikTok 登录这两条。别的（审计写不进去、识别出错、磁盘快满、
+    # 提示条上带 × 的持续提示：时钟跳变、没有读到 TikTok 登录，加上崩后重启的两条。别的（审计写不进去、识别出错、磁盘快满、
     # 网络断了……）照旧只由程序自己撤。web/app.js 的 DISMISSABLE_INCIDENTS 是同一份，tests/test_clock_gap_dismiss.py 比对
-    DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT, LOGIN_INCIDENT)
+    # 崩了自己起来之后的两条（session: 开头，下一场自动清；app/pipeline_crash.py）也带 ×、手机不转发
+    DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT, LOGIN_INCIDENT, "session:crash_resumed", "session:crash_restart")
     OFFLINE_RECHECK_SEC = 30.0    # 时钟跳变之后的「已结束」判定：醒着再等这么久复查一次
     DIRECT_RECHECK_DELAYS = (2.0, 4.0, 8.0, 16.0)   # 时钟跳变之后直连地址拉不到数据：共 30 秒里再试
     STATS_TICK_SEC = 10.0         # _stats_loop 默认每跳间隔；统计循环还没跳过时补对时钟用它

@@ -182,6 +182,11 @@ GUARD_TYPES = frozenset({"comment_guard", "guard_event", "guard_mark"})
 # 这里再写一遍，道理同 GUARD_TYPES：将来谁往 ALLOW 里加东西也带不出去。
 DENY = frozenset({"viewer", "config", "hello"}) | GUARD_TYPES | {"flash_sale", "flash_control_result"}
 
+# 这几条持续提示只给中控电脑上的页面看，手机同看收不到（实时转发和新连接回放都经 filter_payload，一处盖住两条路）：
+# 崩了自己起来之后的两条（app/pipeline_crash.py）、每天检查接口的那条（app/pipeline_probe.py）。它们说的是
+# 中控这台电脑上程序自己的事，同事的手机上没有对应的按钮和处理办法。别的 id（update、login-unreadable……）照旧放行
+PRIVATE_INCIDENT_IDS = ("session:crash_resumed", "session:crash_restart")
+
 # 弹幕来源状态归一：_publish_comment_source 的取值是 connecting/connected/
 # disconnected/error/unavailable/idle，手机端只需要四档
 _BACKEND_MAP = {
@@ -271,6 +276,8 @@ def filter_payload(msg):
         return None
     mtype = msg.get("type")
     if not isinstance(mtype, str) or mtype in DENY:
+        return None
+    if mtype == "incident" and msg.get("id") in PRIVATE_INCIDENT_IDS:
         return None
     allowed = ALLOW.get(mtype)
     if allowed is None:

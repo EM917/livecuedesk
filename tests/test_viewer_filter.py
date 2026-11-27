@@ -384,3 +384,30 @@ def test_fanout_does_not_queue_guard_messages_for_phones():
         assert queue.qsize() == 1 and "guard" not in queue.get_nowait()
 
     asyncio.run(scenario())
+
+
+# ---- 只给中控电脑看的持续提示（崩了自己起来、每天检查接口）：手机收不到 ----------------------------
+
+PRIVATE_IDS = ("session:crash_resumed", "session:crash_restart")
+
+
+@pytest.mark.parametrize("incident_id", PRIVATE_IDS)
+def test_private_incidents_never_reach_the_phone_live_or_in_the_replay(incident_id):
+    from types import SimpleNamespace
+
+    msg = {"type": "incident", "id": incident_id, "level": "warn", "text": "同传刚才意外退出过", "ts": 1.0}
+    assert viewer.filter_payload(dict(msg)) is None
+    server = SimpleNamespace(config={"incidents": {incident_id: dict(msg), "update": {
+        "id": "update", "level": "warn", "text": "有新版本", "ts": 2.0}}}, alerts=[], history=[], comments=[])
+    replayed = [m for m in viewer.replay_snapshot(server) if m["type"] == "incident"]
+    assert [m["id"] for m in replayed] == ["update"]               # 别的提示照旧回放
+
+
+@pytest.mark.parametrize("incident_id", ["update", "login-unreadable", "session:clock_gap", "disk"])
+def test_other_incidents_are_still_sent_to_the_phone(incident_id):
+    out = viewer.filter_payload({"type": "incident", "id": incident_id, "level": "warn", "text": "x", "ts": 1.0})
+    assert out is not None and out["type"] == "incident"
+
+
+def test_the_private_list_holds_the_crash_ids():
+    assert set(PRIVATE_IDS) <= set(viewer.PRIVATE_INCIDENT_IDS)

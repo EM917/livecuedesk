@@ -121,7 +121,8 @@ def test_only_the_clock_gap_banner_can_be_closed(monkeypatch, tmp_path):
     assert results == [False] * (len(others) + 2)
     assert set(others) <= set(server.config["incidents"])
     assert [m for m in server.messages if m.get("type") == "incident" and m["level"] == "clear"] == []
-    assert Pipeline.DISMISSABLE_INCIDENTS == (KEY, Pipeline.LOGIN_INCIDENT)
+    assert Pipeline.DISMISSABLE_INCIDENTS == (KEY, Pipeline.LOGIN_INCIDENT, "session:crash_resumed",
+                                              "session:crash_restart")
 
 
 def test_ten_quiet_minutes_clear_the_banner_and_a_new_gap_restarts_the_count_down(monkeypatch, tmp_path):

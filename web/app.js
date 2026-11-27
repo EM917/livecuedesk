@@ -3320,7 +3320,7 @@
   // 只由程序自己撤。点 × 是让服务端撤：所有页面、手机同看一起收起，刷新也不再冒出来。时钟：又跳一次服务端会
   // 重新挂出（「本场第 N 次」接着数），10 分钟没再跳服务端也会自己收起。登录：这次运行里同样的观察不再挂出，
   // TikTok 不给流地址、观察变了、程序重开时服务端照常再挂
-  var DISMISSABLE_INCIDENTS = ["session:clock_gap", "login-unreadable"];
+  var DISMISSABLE_INCIDENTS = ["session:clock_gap", "login-unreadable", "session:crash_resumed", "session:crash_restart"];
 
   function renderIncident(msg) {
     if (!msg || !msg.id) return;

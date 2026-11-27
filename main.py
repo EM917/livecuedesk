@@ -15,7 +15,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from app import i18n, native_dialog
+from app import crash_exit, i18n, native_dialog
 from app.fdlimit import raise_nofile_limit
 from app.i18n import APP_NAME, L, of
 from app.macbundle import remember_launch_python
@@ -661,7 +661,7 @@ def _say(text):
         pass
 
 
-def _recover_unclosed_audits(port):
+def _recover_unclosed_audits(port, quiet_sec=None):
     """上一次没写结尾的审计（崩溃、强杀、断电时留下的）在末尾补一条 session_end（专家审查 B5，规则见
     app/audit_recover.py）。在起服务、开第一场之前做；端口上有本程序在跑（--no-open、--url 不做单实例检查）
     就整个不补。只补这个功能上线之后产生的文件（D16），任何错误都不拦启动。"""
@@ -671,9 +671,12 @@ def _recover_unclosed_audits(port):
         from app import audit_recover
         from app.audit import LOG_DIR
         from app.settings import load_settings, save_setting
+        # quiet_sec：崩溃重启那一次（看护保证上一个进程已退出）才传，刚崩掉的那份马上补结尾，不等 15 分钟；
+        # 平常不传，用 audit_recover 的默认值
+        extra = {} if quiet_sec is None else {"quiet_sec": quiet_sec}
         report = audit_recover.recover_at_startup(
             LOG_DIR, load_settings, save_setting, time.time(),
-            others_running=lambda: _existing_instance_url(port) is not None)
+            others_running=lambda: _existing_instance_url(port) is not None, **extra)
     except Exception as exc:
         print("[警告] 检查上次没写结尾的审计时出错（{}），这次不补".format(type(exc).__name__))
         return
@@ -747,6 +750,7 @@ def _exit_again(name):
     同一次退出的回声（关终端窗口时 zsh 下的第二个 SIGHUP、同名信号 0.3 秒内又来一个）不走这里，走
     _echo_exit_signal（app/exit_signals.Dispatch，第 2 轮审查）。"""
     from app.window_close import flush_evidence
+    crash_exit.mark_quit_intent()
     _say("[警告] 又收到 {}：不再等收尾，直接退出".format(name))
     flush_evidence()
     os._exit(1)
@@ -766,6 +770,7 @@ def _exit_stuck():
     线程调（app/exit_signals.Watchdog）。只等一下在途的证据写盘，然后退出；这一场没写完的审计结尾下次启动补。"""
     from app.exit_signals import LOOP_DEADLINE_SEC
     from app.window_close import flush_evidence
+    crash_exit.mark_quit_intent()
     _say("[警告] 收到退出信号 {:g} 秒了还没退出：不再等收尾，直接退出（没写完的审计结尾，下次启动补）".format(
         LOOP_DEADLINE_SEC))
     flush_evidence()
@@ -777,6 +782,7 @@ async def _shutdown_on_signal(pipeline, name):
     然后退出。和关窗口同一套（window_close.close_session，有时限）；不回到 asyncio.run 的收尾——它要等
     默认线程池里的模型加载线程（首次下载时要好几分钟）。"""
     from app.window_close import close_session, flush_evidence
+    crash_exit.mark_quit_intent()      # 他要退：收尾途中被打断的崩不算崩，看护不拉起
     _note_exit_signal(name)
     try:
         await close_session(pipeline, reason="signal", fields={"signal": name})
@@ -797,7 +803,8 @@ async def main_async(args, state=None):
     from app.updater import Updater, local_version
 
     # 上一次没写结尾的审计补一条（确认没有别的实例在跑之后、开第一场之前）
-    _recover_unclosed_audits(args.port)
+    # 崩溃重启那一次（args.restart_note 是 main() 读环境变量时挂上的，环境变量读完就删了）：刚崩掉的审计马上补结尾
+    _recover_unclosed_audits(args.port, quiet_sec=5 if getattr(args, "restart_note", None) else None)
     # 端口被占用（常见于别的软件恰好占了 8765）时自动向后找空闲端口，
     # 不让用户接触 --port 这种命令行概念
     server = None
@@ -892,6 +899,10 @@ async def main_async(args, state=None):
     elif await pipeline.resume_after_update():
         # 一键更新前正在监听、几分钟内重启回来了：接着听那个房间（记号读到即删）
         print("[信息] 一键更新前正在监听，已自动恢复")
+        pipeline.discard_live_marker()      # 一键更新的记号优先：崩溃记号不再评估，删掉
+    elif await pipeline.resume_after_crash(getattr(args, "restart_note", None)):
+        # 看护在崩溃后重启了我们、崩之前正在听、四道关都过了：接着听同一个房间（缺口里的字幕会在界面上说明）
+        print("[信息] 崩溃后自动接着听")
     else:
         await server.status("idle", L("在页面里输入直播间地址开始翻译", "Enter a live link to start."))
         print("未指定直播间地址——在打开的网页里输入地址点「开始翻译」即可。")
@@ -941,6 +952,10 @@ def main():
     # 推迟安装的记号（I7）到最终进程为止：不传给一键更新的重启和以后起的子进程
     from app.bootstrap import clear_install_deferred, launch_mark
     clear_install_deferred()
+    # 看护（app/supervisor.py）崩溃重启时传的五个环境变量：读完立刻删（一键更新的 execv 会把环境带过去，
+    # 不删就被当成又崩了一次），结果挂在 args.restart_note 上。再装原生崩溃的栈记录（faulthandler）。只在最终进程里
+    restart_note = crash_exit.take_restart_note(os.environ)
+    crash_exit.install_crash_handlers()
     # 上一跳交过来的「正在启动」提示：开好窗口时关（run_with_window）；走不到那一步（浏览器模式、出错、
     # 直接退出）也在进程退出时关掉，不留一个挂着的「正在启动」
     # （双击两次、浏览器模式下打开已有实例那条路，main() 直接 return，就靠这一句关）
@@ -951,6 +966,7 @@ def main():
     # 闸开着、设置里还没有 ui_lang 时迁移写一次，然后定下界面语言
     i18n.settle(ROOT)
     args = parse_args()
+    args.restart_note = restart_note
     if args.target is None:   # 未显式传参：用界面里上次选的语言，都没有则简体中文
         saved = _load_settings().get("target_lang")
         args.target = (str(saved)[:12] if saved else "zh-CN")
@@ -1031,6 +1047,7 @@ def main():
         # 谁都不等。还没写完的 wav 和索引行最多再等 2 秒（app/window_close.flush_evidence）
         from app.window_close import flush_evidence
         flush_evidence()
+        crash_exit.mark_quit_intent()
         print("\n已退出。")
         # 模型加载跑在默认执行器的非 daemon 线程上（且被 shield 刻意保活），
         # 正常退出要 join 它——首次下载时按 Ctrl-C 会静默卡住好几分钟。
@@ -1135,7 +1152,8 @@ def run_with_window(args):
             _fail_alert(L("后台服务异常退出：{}", "The background service quit unexpectedly: {}")
                         .format(of(exc)))
             flush_evidence()
-            os._exit(1)
+            # 缺模块（ImportError）是起不来，不是崩：退出码 1，看护不重启；其余未预料的异常是崩：退出码 70
+            os._exit(1 if isinstance(exc, ImportError) else crash_exit.EXIT_CRASH)
 
     thread = threading.Thread(target=backend, daemon=True)
     thread.start()
@@ -1215,5 +1233,23 @@ def run_with_window(args):
     finish.finish()
 
 
+def _run_main():
+    """__main__ 外面包一层：未捕获的异常是「程序自己崩了」，退出码换成 crash_exit.EXIT_CRASH（看护据此重启）。
+    SystemExit（各种启动失败、sys.exit）、KeyboardInterrupt 原样放过；缺模块（ImportError）和以前一样退出码 1。"""
+    try:
+        main()
+    except (SystemExit, KeyboardInterrupt, ImportError):
+        raise
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        try:
+            from app.window_close import flush_evidence
+            flush_evidence()
+        except BaseException:
+            pass
+        os._exit(crash_exit.EXIT_CRASH)
+
+
 if __name__ == "__main__":
-    main()
+    _run_main()

@@ -638,6 +638,7 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
   （`flashControlView` 的每条规则、两次点击的 400 毫秒和 6 秒两条边、结果的每一句、不续开原因和序号；`shared-rules.json`
   的四节逐条跑前端那一半；过渡 30 秒的边从页面这一边看：等生效时不变色、`control` 收掉以后照原规则）、
   `flash-control-button.test.mjs`（真跑 `app.js`：在途的放开时机、过时结果收掉、焦点、断线、最底下那句、HTML 结构）。
+  批准句和截止句（0.21.3）：后端 `test_flash_sale.py` 钉 `approvals_pending`、`cutoff_at`、`last_stop` 三个键的规整（小整数或 null、无时区和尾部换行、连两次读不到才退回 null、`last_stop` 只留四个键），`test_pipeline_flash.py` 钉三个键推到页面和广播；前端 `flash.test.mjs`、`flash.en.test.mjs` 各 10 条 T3 用例（1、2、99 件，0 和缺失不出现，今天、今晚、别的日子，顺序，只显示不加按钮）。
   `test_flash_sale.py::test_the_panel_ranks_orders_and_quotes_numbers_like_the_backend` 另钉着页面写死的「30 秒」、
   停止再试的 `FLASH_STOP_RETRY_SEC`、`FLASH_STOP_RETRY_GAP_SEC` 和 `FLASH_ACTIONS`、`FLASH_OWN_ERRORS`、`FLASH_QUIET_PAGES`
   三张表与后端一样。

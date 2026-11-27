@@ -22,6 +22,10 @@ from . import crash_exit
 from .i18n import L
 
 
+# 终端警告里的动词（只拼进以 [警告] 开头的终端行，不上界面）
+_MARKER_VERBS = {"write": "写不了", "read": "读不了", "remove": "删不了"}  # i18n: terminal
+
+
 class CrashResumeMixin:
     # 两条提示（都以 session: 开头，下一场开始时自动清；都带 ×，手机不转发：app/viewer.PRIVATE_INCIDENT_IDS）
     CRASH_RESUMED_INCIDENT = "session:crash_resumed"
@@ -29,15 +33,15 @@ class CrashResumeMixin:
 
     # ---- 记号文件的读写删（都不许外抛）----------------------------------------------------------
 
-    def _live_marker_warn(self, verb, exc):
-        """终端只打一次：记号写不了/读不了/删不了，崩后就不会自动接着听（直播本身不受影响）。"""
+    def _live_marker_warn(self, what, exc):
+        """终端只打一次：记号写不了/读不了/删不了（what 是 write、read、remove），崩后就不会自动接着听（直播本身不受影响）。"""
         if getattr(self, "_live_marker_warned", False):
             return
         try:
             self._live_marker_warned = True
         except Exception:
             pass
-        print("[警告] 直播中记号{}：{}，崩后不会自动接着听".format(verb, type(exc).__name__))
+        print("[警告] 直播中记号{}：{}，崩后不会自动接着听".format(_MARKER_VERBS.get(what, what), type(exc).__name__))
 
     @staticmethod
     def _audit_name(audit):
@@ -78,7 +82,7 @@ class CrashResumeMixin:
             self._write_json_atomic(crash_exit.live_marker_path(), marker)
             self._live_marker = dict(marker)
         except Exception as exc:
-            self._live_marker_warn("写不了", exc)
+            self._live_marker_warn("write", exc)
 
     def _beat_live_marker(self):
         """统计循环每一跳调一次：每 LIVE_BEAT_EVERY_TICKS 跳才真的刷新一次 beat。只刷新这一场自己的记号。"""
@@ -95,7 +99,7 @@ class CrashResumeMixin:
             marker["beat"] = int(time.time())
             self._write_json_atomic(crash_exit.live_marker_path(), marker)
         except Exception as exc:
-            self._live_marker_warn("写不了", exc)
+            self._live_marker_warn("write", exc)
 
     def _drop_live_marker(self, audit):
         """这一场的审计关了：记号里的 audit_file 等于这份审计的文件名才删（晚到的旧收尾不许碰下一场刚写的记号）。
@@ -118,7 +122,7 @@ class CrashResumeMixin:
             if isinstance(record, dict) and record.get("audit_file") == name:
                 os.remove(str(path))
         except Exception as exc:
-            self._live_marker_warn("删不了", exc)
+            self._live_marker_warn("remove", exc)
 
     def discard_live_marker(self):
         """启动时一键更新的记号优先：走了更新就把崩溃记号删掉，不再评估。不抛。"""
@@ -127,7 +131,7 @@ class CrashResumeMixin:
         except FileNotFoundError:
             pass
         except Exception as exc:
-            self._live_marker_warn("删不了", exc)
+            self._live_marker_warn("remove", exc)
 
     def _take_live_marker(self):
         """读记号并立刻删掉（读到即删，不管接不接）。返回 dict；没有、读不出来、不是 JSON 对象都是 None。不抛。"""
@@ -140,13 +144,13 @@ class CrashResumeMixin:
         except FileNotFoundError:
             return None
         except Exception as exc:
-            self._live_marker_warn("读不了", exc)
+            self._live_marker_warn("read", exc)
         try:
             os.remove(str(path))
         except FileNotFoundError:
             pass
         except Exception as exc:
-            self._live_marker_warn("删不了", exc)
+            self._live_marker_warn("remove", exc)
         return marker
 
     # ---- 启动时：接着听，还是只开界面 ---------------------------------------------------------------

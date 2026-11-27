@@ -500,6 +500,14 @@ file is written; the Windows console window and Linux terminals are unchanged.
 For development, `TLT_RUN_LOG_DIR` points the log at another folder, and an
 empty value turns it off.
 
+**The app crashed. Does it start again by itself?** If you opened it from the terminal shortcut
+(`Start.command`), yes: after a crash (not after you quit, close the window or force-quit) it is started again after a
+few seconds. If it was monitoring a room and this was the first crash in 10 minutes, it resumes the same room and a
+banner says at least about how many seconds of captions are missing. After a second crash in 10 minutes it only
+opens, and you start monitoring yourself. It does not start phone sharing or Flash Sale Helper. To switch this off,
+create an empty `.no-supervise` file in the app folder or start with `TLT_SUPERVISE=0`. See "What happens if the app
+crashes" in the fault tolerance page.
+
 **Installation fails on a managed computer, or space is insufficient.** The
 initial installation requires about 6 GB and access to PyPI, Hugging Face,
 ollama.com and GitHub; see "Disk Space" for the breakdown. Corporate security policies

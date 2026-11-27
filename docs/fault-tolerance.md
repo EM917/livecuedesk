@@ -191,6 +191,32 @@ valid for about two weeks, so one capture covers a whole stream. See also
   the oldest when full; a line whose translation was skipped keeps its
   original text.
 
+## What happens if the app crashes
+
+If the app is opened from the terminal (the desktop shortcut that runs `Start.command`) and it crashes, a small
+supervisor in that terminal window starts it again after a few seconds. This is on by default; to switch it off,
+create an empty file named `.no-supervise` in the app folder, or start the app with `TLT_SUPERVISE=0`.
+
+- It only restarts after a crash: the app exiting with its own crash code (70), or being killed by a crash signal
+  (SIGILL, SIGTRAP, SIGABRT, SIGFPE, SIGBUS, SIGSEGV). It does not restart when you quit, close the window, press
+  Ctrl-C, close the terminal, force-quit, or when the app fails to start; if in doubt it does not restart. The
+  `.app` icon is not supervised, nor are `--demo`, `--doctor`, `--help`, or a start with a live-room address.
+- It gives up after 3 restarts within 10 minutes, or when the app dies twice within 15 seconds of starting, and
+  shows a window (and writes `logs/supervisor-*.log`, the newest 10 kept).
+- If the app was monitoring a room when it crashed, it resumes monitoring the same room, but only when this is the
+  first crash within 10 minutes, the session had been running at least 1 minute, and its last heartbeat (every
+  30 seconds or so) is at most 120 seconds old. A banner you can close (×) says that at least about that many
+  seconds of captions (and banned-term alerts, when they were on) are missing. After a second crash within 10
+  minutes the app only opens and says so; you start monitoring yourself.
+- The crashed session and the new one are two separate audit files and two caption records; the old audit gets a
+  `session_end` with `unclean_exit`, and the new `session_start` has `resumed_after` set to `crash`,
+  `resumed_from` and `crash_last_beat_at`. In Session Recap the two count as one session, and the gap counts as
+  time not heard. The banner and the recap say how long, never why.
+- After a restart, phone sharing stays off, Flash Sale Helper is not started, and no Flash Sale command is sent.
+- Not covered: a frozen window that has not crashed, and the system killing the app (indistinguishable from you
+  force-quitting it). Whether resuming works in a real live stream has not been verified yet.
+- A native crash leaves its stack in `logs/crash-*.txt` (the newest 10 non-empty files are kept).
+
 ## Switches that stay off by default
 
 Three changes are in the code but stay off unless the app is started with an

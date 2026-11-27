@@ -567,3 +567,35 @@ def test_the_flash_modules_do_not_import_the_session_log():
         assert not {"audit", "incident"} & words, name
         text = (root / name).read_text(encoding="utf-8")
         assert "import audit" not in text and "from . import audit" not in text
+
+
+def test_a_stop_dropped_while_it_waits_to_retry_still_gets_a_dropped_result_row(tmp_path):
+    """停止在等重试时被开始顶掉：记录里那条停止的 request 要有配对的 result（error=dropped），不能只剩 request。"""
+    async def go():
+        post = FakePost()
+        p, clock = build(tmp_path, post, first="idle")
+        wake = asyncio.Event()
+
+        async def busy(a, tok, base, request_id=None):
+            return "busy" if a == "stop" else None
+
+        async def held_sleep(sec):
+            await wake.wait()
+            clock["mono"] += sec
+
+        p._flash_post = busy
+        p._flash_retry_sleep = held_sleep
+        assert p.handle_control({"type": "flash_control", "action": "stop"}) is None
+        await asyncio.sleep(0.01)
+        assert p._flash_ctl["phase"] == "retrying"
+        assert tap(p, clock, "start") is None
+        await asyncio.sleep(0.01)
+        wake.set()
+        await asyncio.gather(*list(p._bg_tasks))
+
+    asyncio.run(go())
+    stop_req = [r for r in of(tmp_path, "request") if r["action"] == "stop"]
+    stop_res = [r for r in of(tmp_path, "result") if r["action"] == "stop"]
+    assert len(stop_req) == 1 and len(stop_res) == 1
+    assert stop_res[0]["cmd"] == stop_req[0]["cmd"]
+    assert stop_res[0]["ok"] is False and stop_res[0]["error"] == "dropped"

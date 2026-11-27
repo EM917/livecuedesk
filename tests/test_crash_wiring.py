@@ -94,3 +94,25 @@ def test_the_resume_chain_prefers_the_update_marker_and_discards_the_crash_marke
     b = text.index("pipeline.discard_live_marker()")
     c = text.index("pipeline.resume_after_crash(")
     assert a < b < c
+
+
+def test_a_normal_start_deletes_the_leftover_live_marker_after_the_resume_chain():
+    # 直播中记号里有直播间地址和带签名的流地址：没人接着听的那条路（普通启动）要把它删掉，不留到下一场
+    main_async = _function(_tree("main.py"), "main_async")
+    text = ast.unparse(main_async)
+    last = text.rindex("pipeline.discard_live_marker()")
+    assert last > text.index("pipeline.resume_after_crash(")
+    assert last < text.index("Enter a live link to start.")
+
+
+def test_discarding_the_live_marker_removes_the_file_and_tolerates_a_missing_one(tmp_path, monkeypatch):
+    from app import crash_exit
+    from tests.test_resilience_stream import make_pipeline
+    p, _server = make_pipeline(monkeypatch, tmp_path)
+    marker = tmp_path / "live-now.json"
+    monkeypatch.setattr(crash_exit, "live_marker_path", lambda: marker)
+    marker.write_text('{"url": "https://example.invalid/live"}', encoding="utf-8")
+    p.discard_live_marker()
+    assert not marker.exists()
+    p.discard_live_marker()              # 已经没有了也不抛
+    assert not marker.exists()

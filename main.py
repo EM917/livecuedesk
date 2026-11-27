@@ -907,6 +907,8 @@ async def main_async(args, state=None):
         # 看护在崩溃后重启了我们、崩之前正在听、四道关都过了：接着听同一个房间（缺口里的字幕会在界面上说明）
         print("[信息] 崩溃后自动接着听")
     else:
+        # 正常启动（不是崩了被拉起来）：上一次留下的直播中记号里有直播间地址和带签名的流地址，不留到下一场
+        pipeline.discard_live_marker()
         await server.status("idle", L("在页面里输入直播间地址开始翻译", "Enter a live link to start."))
         print("未指定直播间地址——在打开的网页里输入地址点「开始翻译」即可。")
 

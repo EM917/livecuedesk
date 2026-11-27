@@ -185,7 +185,7 @@ DENY = frozenset({"viewer", "config", "hello"}) | GUARD_TYPES | {"flash_sale", "
 # 这几条持续提示只给中控电脑上的页面看，手机同看收不到（实时转发和新连接回放都经 filter_payload，一处盖住两条路）：
 # 崩了自己起来之后的两条（app/pipeline_crash.py）、每天检查接口的那条（app/pipeline_probe.py）。它们说的是
 # 中控这台电脑上程序自己的事，同事的手机上没有对应的按钮和处理办法。别的 id（update、login-unreadable……）照旧放行
-PRIVATE_INCIDENT_IDS = ("session:crash_resumed", "session:crash_restart")
+PRIVATE_INCIDENT_IDS = ("session:crash_resumed", "session:crash_restart", "api_probe")
 
 # 弹幕来源状态归一：_publish_comment_source 的取值是 connecting/connected/
 # disconnected/error/unavailable/idle，手机端只需要四档

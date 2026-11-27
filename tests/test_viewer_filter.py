@@ -388,7 +388,7 @@ def test_fanout_does_not_queue_guard_messages_for_phones():
 
 # ---- 只给中控电脑看的持续提示（崩了自己起来、每天检查接口）：手机收不到 ----------------------------
 
-PRIVATE_IDS = ("session:crash_resumed", "session:crash_restart")
+PRIVATE_IDS = ("session:crash_resumed", "session:crash_restart", "api_probe")
 
 
 @pytest.mark.parametrize("incident_id", PRIVATE_IDS)

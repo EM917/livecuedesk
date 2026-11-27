@@ -886,6 +886,9 @@ async def main_async(args, state=None):
     pipeline._comments_provision_task = asyncio.ensure_future(
         pipeline.provision_comments())
     update_watch = asyncio.ensure_future(updater.watch())  # noqa: F841
+    # 每天悄悄问一次 TikTok 直播间接口（app/pipeline_probe.py）：只在空闲时、有开关；--demo 不起，免得演示去联网
+    if not args.demo:
+        probe_watch = asyncio.ensure_future(pipeline.api_probe_watch())  # noqa: F841
     url = f"http://127.0.0.1:{args.port}"
     print(f"字幕界面已启动: {url}")
     if state is None and not args.no_open:

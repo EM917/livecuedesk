@@ -551,3 +551,13 @@ def _supervision_switches_are_not_inherited(tmp_path, monkeypatch):
     # 看护和 app/crash_exit.py 的 logs/ 是同一个目录（quit-intent.json 一边写、一边读），测试里也指到同一处
     monkeypatch.setattr(supervisor, "logs_dir", lambda: tmp_path / "supervisor-logs")
     monkeypatch.setattr(crash_exit, "logs_dir", lambda: tmp_path / "supervisor-logs")
+
+
+@pytest.fixture(autouse=True)
+def _api_probe_switch_and_log_are_not_inherited(tmp_path, monkeypatch):
+    """每天问一次 TikTok 接口的探针（app/pipeline_probe.py）：TLT_API_PROBE=0 是关它的开关，开发机上设过不能影响用例；
+    logs/api-probe.jsonl 每次现算，换成每个用例自己的临时目录，不往仓库的 logs/ 里写。"""
+    from app import pipeline_probe
+
+    monkeypatch.delenv("TLT_API_PROBE", raising=False)
+    monkeypatch.setattr(pipeline_probe, "probe_log_path", lambda: tmp_path / "api-probe-logs" / "api-probe.jsonl")

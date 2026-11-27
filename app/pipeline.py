@@ -432,6 +432,7 @@ from .pipeline_evidence import AsrEvidenceMixin  # noqa: E402
 from .pipeline_flash import FlashSaleMixin  # noqa: E402
 from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
+from .pipeline_probe import ApiProbeMixin  # noqa: E402
 from .pipeline_recap import RecapMixin  # noqa: E402
 from .pipeline_stream import StreamWatchMixin  # noqa: E402
 from .pipeline_guard import GUARD_CONTROL_TYPES, CommentGuardMixin  # noqa: E402
@@ -440,7 +441,7 @@ from .pipeline_transcript import TranscriptMixin  # noqa: E402
 
 class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGuardMixin,
                TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, RecapMixin,
-               AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin, CrashResumeMixin):
+               AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin, CrashResumeMixin, ApiProbeMixin):
     def __init__(self, args, server):
         self.args = args
         self.server = server
@@ -1515,6 +1516,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._drop_clock_gap_timer()
             elif key == self.LOGIN_INCIDENT:
                 self._login_dismissed = getattr(self, "_login_obs", None)
+            elif key == "api_probe":
+                self._probe_dismiss_today()      # 每天检查接口的那条提示：当天不再挂，隔天会再挂（app/pipeline_probe.py）
             print("[提示] 中控关掉了提示：{}".format(key))
             await self._incident(key, "clear")
             return True
@@ -2462,7 +2465,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     # 提示条上带 × 的持续提示：时钟跳变、没有读到 TikTok 登录，加上崩后重启的两条。别的（审计写不进去、识别出错、磁盘快满、
     # 网络断了……）照旧只由程序自己撤。web/app.js 的 DISMISSABLE_INCIDENTS 是同一份，tests/test_clock_gap_dismiss.py 比对
     # 崩了自己起来之后的两条（session: 开头，下一场自动清；app/pipeline_crash.py）也带 ×、手机不转发
-    DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT, LOGIN_INCIDENT, "session:crash_resumed", "session:crash_restart")
+    # 每天检查接口那条（api_probe，不带 session:，跨场保留）同样带 ×、手机不转发
+    DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT, LOGIN_INCIDENT, "session:crash_resumed", "session:crash_restart",
+                             "api_probe")
     OFFLINE_RECHECK_SEC = 30.0    # 时钟跳变之后的「已结束」判定：醒着再等这么久复查一次
     DIRECT_RECHECK_DELAYS = (2.0, 4.0, 8.0, 16.0)   # 时钟跳变之后直连地址拉不到数据：共 30 秒里再试
     STATS_TICK_SEC = 10.0         # _stats_loop 默认每跳间隔；统计循环还没跳过时补对时钟用它
@@ -2555,6 +2560,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._log_resolve(attempt, True, t0, layers, media=media,
                                   reconnect=reconnect)
                 await self._sync_login_incident(layers)
+                await self._probe_resolve_ok()       # 本机成功拿到了流地址：每天检查接口的提示可以撤了（app/pipeline_probe.py）
                 return media
             if attempt < self.BROWSER_ONLY_RETRIES and self._lookup_token_left(policy):
                 # 等待那句的事实不变，后面补一件中控现在就能做的事；登录优先那一层这次被系统拒绝读取时，再补一句

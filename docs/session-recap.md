@@ -85,7 +85,7 @@
   字幕记录关没关成都更新）算一次，变了才广播；hello 整份带上。
 - `{"type": "recap", "asked", "list", "recap"}`：页面发 `recap_get`（可带 `id`，不带就是最近一场）才算、才发；`asked` 是请求时的 id
   （没带写 `"latest"`），页面据此丢掉迟到的旧回包。读文件放在线程里。
-- 手机同看、浮窗收不到：`recap` 在 `app/viewer.py` 的 `DENY` 里（不在 `ALLOW`），浮窗只收 `FLOAT_TYPES`；`recap_summary` 不在
+- 手机同看、浮窗收不到：`recap` 不在 `app/viewer.py` 的 `ALLOW` 里（默认拒绝），浮窗只收 `FLOAT_TYPES`；`recap_summary` 不在
   `FLOAT_CONFIG_KEYS`，手机收不到 `config`。`i18n.DATA_ONLY` 登记了 `recap`。
 - 页面：`#recap-card`（`web/index.html`）、`web/recap.js`、`web/app.js` 的接线、`web/style.css` 的 `.recap-*`。**点行头不走 `bindRow`**：
   先读这一刻是不是收着，再 `setRowOpen`，再发不带 id 的 `recap_get` 并把 `wantedRecapId` 置回 `"latest"`——所以每次展开都回到最近一场。

@@ -173,7 +173,7 @@ def test_both_ways_of_closing_a_session_kick_the_summary_outside_the_transcript_
 
 
 def test_phone_viewing_and_the_float_window_never_get_recap():
-    assert "recap" in i18n.DATA_ONLY and "recap" in viewer.DENY and "recap" not in viewer.ALLOW
+    assert "recap" in i18n.DATA_ONLY and "recap" not in viewer.ALLOW
     assert viewer.filter_payload({"type": "recap", "recap": {"id": "x"}, "list": []}) is None
     assert "recap" not in FLOAT_TYPES and "recap_summary" not in FLOAT_CONFIG_KEYS
     assert "recap" not in i18n.UI_FIELDS

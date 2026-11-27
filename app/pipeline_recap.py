@@ -5,7 +5,7 @@
 - 摘要（config.recap_summary）：启动时、每一场收尾以后各推一次。配置里有它，hello 整份带上；
 - 整页（{"type": "recap"}）：页面发 recap_get（可带 id；不带就是最近一场）才算、才发，不主动推；
 - 都放进线程里读文件（审计文件可能几十 MB），不占事件循环；出错只在终端说一次，不挡任何别的事；
-- 手机同看、浮窗收不到：recap 不在 app/viewer.py 的 ALLOW 里、另外显式写进 DENY；浮窗只收 FLOAT_TYPES；
+- 手机同看、浮窗收不到：recap 不在 app/viewer.py 的 ALLOW 里（默认拒绝）；浮窗只收 FLOAT_TYPES；
   config 里的 recap_summary 不在 FLOAT_CONFIG_KEYS 里，手机收不到 config；
 - 演示模式（--demo）不算：main.py 不调启动那一次，页面点开也只会得到「还没有」。
 """

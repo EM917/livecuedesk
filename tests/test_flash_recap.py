@@ -240,6 +240,17 @@ def test_a_round_reopened_after_an_unknown_timeout_is_midway():
     out += recap.note(st(prod(left=9)), 1003.0 + UNKNOWN_SEC + 8, WALL + 133)
     reopened = rounds_of(recap.flush(WALL + 200))
     assert len(reopened) == 1 and reopened[0]["mid"] is True and reopened[0]["start_left"] == 9
+    # unknown 超时收轮后变成结束状态，很久以后真正完整看到开头的新一轮：不算中途
+    recap = FlashRecap()
+    out = []
+    out += recap.note(st(prod(left=10)), 1000.0, WALL)
+    out += recap.note(st(prod(state="unknown", left=None)), 1003.0, WALL + 3)
+    out += recap.note(st(prod(state="unknown", left=None)), 1003.0 + UNKNOWN_SEC + 5, WALL + 130)
+    out += recap.note(st(prod(state="ended", left=None)), 1003.0 + UNKNOWN_SEC + 8, WALL + 133)
+    out += recap.note(st(prod(state="ended", left=None)), 5000.0, WALL + 4000)
+    out += recap.note(st(prod(left=7)), 5003.0, WALL + 4003)
+    later = rounds_of(recap.flush(WALL + 4100))
+    assert len(later) == 1 and later[0]["mid"] is False and later[0]["start_left"] == 7
     # 没超时就回到 live：这一轮接着记，不新开
     recap = FlashRecap()
     out = feed(recap, [st(prod(left=10)), st(prod(state="unknown", left=None)), st(prod(left=8))])

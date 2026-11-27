@@ -49,8 +49,8 @@
 - 续开：每个商品每一跳先算 `renewals` 的差值，变大才算续开，变小只重置基线。续开记在它换出来的那一轮上（轮号变了记在新的一轮）。
 - 一轮：商品 `state` 是 `live` 时累计；库存降了算卖出、涨了算补货；轮号变了就收旧开新；`state` 变成别的已知状态那一跳，
   这一跳里最后一段下降也算（`closing_drop`），再收（`left_live`）。
-- `unknown` 只暂停、不累计，连着超过 120 秒才收。商品不在列表里，连续 2 跳才收（一次抖动不收）。
-- 每一跳最多往 `observed_sec` 加 15 秒。一场最多 3000 条 `flash_round`，再多不记（`dropped` 数着）。
+- `unknown` 只暂停、不累计，连着超过 120 秒才收。收了以后如果这个商品又回到 `live`，新开的那一轮也算 `mid=true`（开头没看到）；要是它先变成别的已知状态（下架、结束），这个标记就作废，之后完整看到开头的新一轮不算中途。商品不在列表里，连续 2 跳才收（一次抖动不收）。
+- 每一跳最多往 `observed_sec` 加 15 秒。一场最多 3000 条 `flash_round`，再多不记（`dropped` 数着）。`flash_link` 一场最多 500 条，再多不记，只在内存里数（`links_dropped`，不写审计也不上页面），所以超了以后回顾里的连接变化条数会比真实少。
 - 第一次看到就在 `live` 的商品、断开超时回来的商品，第一轮 `mid=true`：只算看到的那一段。
 - `TLT_FLASH_RECAP=0` 整个关掉（审计里就没有 `flash_*`）。出错只在终端说一次（「[警告] 闪购回顾记账出错…」，只有异常种类），不挡轮询、不挡关审计。
 
@@ -80,8 +80,8 @@
 
 ## 5. 怎么推、怎么看
 
-- `config.recap_summary`：`{id, started_at, duration_sec, complete, heard_pct, breaks}` 或 `null`。启动时（`main.py` 在
-  `attach_flash_sale` 之后，演示模式不调）和每场收尾后（`_stop_locked`、`_end_session` 各一处，放在 `if closed_transcript:` 外面，
+- `config.recap_summary`：`{id, started_at, duration_sec, complete, heard_pct, breaks}` 或 `null`。启动时（`main.py` 放到后台线程里算，
+  不等它、不堵启动，演示模式不调）和每场收尾后（`_stop_locked`、`_end_session` 各一处，放在 `if closed_transcript:` 外面，
   字幕记录关没关成都更新）算一次，变了才广播；hello 整份带上。
 - `{"type": "recap", "asked", "list", "recap"}`：页面发 `recap_get`（可带 `id`，不带就是最近一场）才算、才发；`asked` 是请求时的 id
   （没带写 `"latest"`），页面据此丢掉迟到的旧回包。读文件放在线程里。

@@ -178,6 +178,7 @@ class FlashRecap:
             meta["seen"] = True
             return
         meta["seen"] = True
+        meta["mid"] = False               # 已知的非 live 状态：之前 unknown 超时留下的「中途」标记作废，之后完整看到的新一轮不算中途
         meta["pending"] += delta
         if cur is not None:
             before = cur["sold"]

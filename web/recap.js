@@ -140,6 +140,22 @@ function recapNotes(recap) {
   return notes;
 }
 
+/* 一场被崩溃切成几份、已经按一场算（后端 recap.crash = {n 接缝数, gap_sec 缺口秒数}）：多写一行大白话。
+ * 缺口计入了「听到」的占比（分母），所以占比比没崩时低；缺口秒数是 0（读不出崩前的时刻）时只说崩过几次。没有 crash 返回 null。 */
+function recapCrashText(crash) {
+  var n = crash && typeof crash === "object" ? recapCount(crash.n) : null;
+  if (!n) return null;
+  var sec = recapCount(crash.gap_sec);
+  if (!sec) {
+    return LN(n, "这一场中间崩过 " + n + " 次",
+              "The app quit unexpectedly once during this session",
+              "The app quit unexpectedly " + n + " times during this session");
+  }
+  return LN(n, "这一场中间崩过 " + n + " 次，约 " + sec + " 秒没有听到（已算进听到的占比里）",
+            "The app quit unexpectedly once during this session; about " + sec + " seconds weren’t heard (included in the heard percentage)",
+            "The app quit unexpectedly " + n + " times during this session; about " + sec + " seconds weren’t heard (included in the heard percentage)");
+}
+
 /* 概况各行：[{k, v}]，v 为 null 的行不画。 */
 function recapRows(recap, nowMs) {
   if (!recap || typeof recap !== "object") return [];
@@ -198,6 +214,8 @@ function renderRecap(doc, box, recap, list, nowMs) {
     grid.appendChild(recapEl(doc, "dd", "recap-v", rows[i].v));
   }
   box.appendChild(grid);
+  var crashText = recapCrashText(recap.crash);
+  if (crashText) box.appendChild(recapEl(doc, "p", "set-note", crashText));
   var flash = recap.flash || {};
   if (!flash.has_rounds) {
     box.appendChild(recapEl(doc, "p", "set-note", L("这一场没有闪购记录。", "No Flash Sale data in this session.")));
@@ -227,7 +245,7 @@ function renderRecap(doc, box, recap, list, nowMs) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     RECAP_MONTHS, recapWhen, recapDuration, recapBreaksText, recapHeardText, recapSummary, recapOptionText,
-    recapSoldText, recapRenewText, recapJoin, recapRoundText, recapNotes, recapRows,
+    recapSoldText, recapRenewText, recapJoin, recapRoundText, recapNotes, recapRows, recapCrashText,
     renderRecapSelect, renderRecap,
   };
 }

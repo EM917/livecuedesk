@@ -15,7 +15,10 @@
 - 字幕：有文字的 segment 条数；违禁词提醒：alert 条数；弹幕：session_end 的 comments_received（没有就是 None）；
   segment 逐条数完就丢，不留文字；
 - 闪购：flash_round 记录（app/flash_recap.py 写的）。按商品、按轮；mid=true 的轮是「中途才看到」，每轮卖多少只算看到的那一段。
-  0.22.0 之前的场次没有这些记录，flash.has_rounds=false，页面不写数。
+  0.22.0 之前的场次没有这些记录，flash.has_rounds=false，页面不写数；
+- 被崩溃切开的一场（崩了自己起来，app/pipeline_crash.py：新一份审计、旧的补 session_end(unclean_exit)，靠 session_start 的
+  resumed_from 串联，不合并、不续写）：这里按「一场」看，最多串 MAX_CHAIN 份，每个接缝算一次缺口秒数
+  （崩前最后一次心跳 crash_last_beat_at，到后一份第一条 segment 的 at），缺口计入分母、不计入听到，返回里多一个 crash。
 """
 import json
 import os
@@ -195,9 +198,128 @@ def _sort_key(name):
     return (m.group(1), int(m.group(2) or 1)) if m else None
 
 
+MAX_CHAIN = 4                           # 崩溃切开的几份最多串这么多份（再多的不串，各算各的）
+SEAM_LOOKAHEAD = 3                      # 顺着往后找「接着听的那一份」时，只看排在后面的这么几份文件
+
+
+def _name_of(ref):
+    """resumed_from 里记的上一场审计文件名（带不带 .jsonl 都认）；不是场次文件名返回 None。"""
+    if not isinstance(ref, str) or not ref:
+        return None
+    name = os.path.basename(ref)
+    if not name.endswith(".jsonl"):
+        name += ".jsonl"
+    return name if _sort_key(name) is not None else None
+
+
+def _resumed_from(head):
+    """这一份是崩溃后接着听的那一场，返回它接在哪份审计（文件名）后面；不是返回 None。"""
+    if not head or head.get("resumed_after") != "crash":
+        return None
+    return _name_of(head.get("resumed_from"))
+
+
+def _first_segment_at(path):
+    """这一份里第一条 segment 记录的 at（ISO 字符串，毫秒）；找不到返回 None。逐行读到第一条为止，有行数上限。"""
+    try:
+        with open(path, "rb") as fh:
+            for count, line in enumerate(fh):
+                if count > 5000:
+                    break
+                if line.startswith(b'{"type": "segment"'):
+                    rec = _loads(line)
+                    return rec.get("at") if rec is not None else None
+    except OSError:
+        return None
+    return None
+
+
+def _seam_gap(head, path, first_at=None):
+    """崩溃接缝的缺口秒数：崩前最后一次心跳（后一份 session_start 的 crash_last_beat_at，整数 epoch 秒）到后一份第一条
+    segment 的 at（没有 segment 就取它自己 session_start 的 started_at；都是 ISO 本地时间字符串，先转成 epoch 秒）。
+    小于 0 按 0；crash_last_beat_at 缺失或不是整数、时间解析失败，这个接缝按 0 算。"""
+    beat = head.get("crash_last_beat_at") if head else None
+    if not isinstance(beat, int) or isinstance(beat, bool):
+        return 0.0
+    at = first_at if first_at is not None else _first_segment_at(path)
+    when = _when(at if at is not None else head.get("started_at"))
+    if when is None:
+        return 0.0
+    try:
+        return max(0.0, when.timestamp() - beat)
+    except (OverflowError, OSError, ValueError):
+        return 0.0
+
+
+def _heard_merged(stats_list, gap_sec):
+    """崩溃串起来的几份合起来听到多少：听到的秒数各份相加，分母是各份的跨度相加再加上缺口（缺口没听到，所以占比诚实地变低）。"""
+    audio = span = 0.0
+    basis = "heard"
+    seen = False
+    for stats in stats_list:
+        if not stats:
+            continue
+        a = _num(stats.get("audio_sec"))
+        s = _num(stats.get("heard_span_sec"))
+        kind = "heard"
+        if not s:
+            s = _num(stats.get("monitored_sec"))
+            kind = "monitored"
+        if a is None or not s or s <= 0:
+            continue
+        audio += a
+        span += s
+        seen = True
+        if kind == "monitored":
+            basis = "monitored"
+    if not seen:
+        return {"audio_sec": None, "span_sec": None, "pct": None, "basis": basis}
+    span += gap_sec
+    pct = int(round(max(0.0, min(1.0, audio / span)) * 100)) if span > 0 else None
+    return {"audio_sec": round(audio, 1), "span_sec": round(span, 1), "pct": pct, "basis": basis}
+
+
+def _sum_or_none(values):
+    nums = [v for v in values if v is not None]
+    return sum(nums) if nums else None
+
+
+def _chain_row(chain):
+    """一串（一份或崩溃切开的几份）合成列表里的一行；不该列（只有头、太短）返回 None。chain 是 [(文件名, 路径, session_start)]，
+    老的在前。只有一份时和以前逐字节相同。"""
+    tails = [_tail_records(path) for _, path, _ in chain]
+    stats_list = [_stats(t["session_end"], t["stream_summary"]) for t in tails]
+    if all(st is None for st in stats_list):
+        return None                         # 只有头：什么都没听到
+    durations = [_duration(h, t["session_end"], t["stream_summary"]) for (_, _, h), t in zip(chain, tails)]
+    duration = _sum_or_none(durations)
+    if duration is not None and duration < MIN_SESSION_SEC:
+        return None
+    first_head = chain[0][2]
+    last_end = tails[-1]["session_end"]
+    row = {"id": chain[0][0][:-len(".jsonl")], "started_at": first_head.get("started_at"),
+           "duration_sec": duration, "complete": last_end is not None}
+    if len(chain) == 1:
+        reason = last_end.get("reason") if last_end else None
+        row["heard_pct"] = _heard(stats_list[0])["pct"]
+        row["breaks"] = _breaks(stats_list[0], reason)
+        return row
+    gap = sum(_seam_gap(h, path) for _, path, h in chain[1:])
+    breaks = _sum_or_none([_breaks(st, (t["session_end"] or {}).get("reason") if t["session_end"] else None)
+                           for st, t in zip(stats_list, tails)])
+    row["heard_pct"] = _heard_merged(stats_list, gap)["pct"]
+    row["breaks"] = breaks
+    row["crash"] = {"n": len(chain) - 1, "gap_sec": int(round(gap))}
+    return row
+
+
 def list_recaps(limit=LIST_LIMIT, exclude=None, directory=None):
     """最近的场次（新的在前，最多 limit 场）：[{"id", "started_at", "duration_sec", "complete", "heard_pct", "breaks"}]。
-    跳过只有头的、短于 MIN_SESSION_SEC 的；exclude 是不要列的场次 id（或文件名、路径）的集合，传正在进行的这一场。"""
+    跳过只有头的、短于 MIN_SESSION_SEC 的；exclude 是不要列的场次 id（或文件名、路径）的集合，传正在进行的这一场。
+
+    被崩溃切成几份的一场（后一份的 session_start 里 resumed_after == "crash"、resumed_from 指向前一份，而前一份文件还在）
+    合成一行：id 和 started_at 取最早那份，时长各份相加，结束原因取最后一份；最多串 MAX_CHAIN 份。这一行多一个
+    crash: {n 接缝数, gap_sec 缺口秒数}。"""
     folder = _dir(directory)
     skip = {_id_of(item) for item in (exclude or ())}
     try:
@@ -205,45 +327,70 @@ def list_recaps(limit=LIST_LIMIT, exclude=None, directory=None):
     except OSError:
         return []
     names.sort(key=_sort_key, reverse=True)
+    present = set(names)
+    consumed = set()                        # 已经并进后面某一行的老份，别再单列
     rows = []
     for name in names:
         if len(rows) >= limit:
             break
         sid = name[:-len(".jsonl")]
-        if sid in skip:
+        if sid in skip or name in consumed:
             continue
         path = os.path.join(str(folder), name)
         head = _read_head(path)
         if head is None:
             continue
-        tail = _tail_records(path)
-        end, summary = tail["session_end"], tail["stream_summary"]
-        stats = _stats(end, summary)
-        if stats is None:
-            continue                        # 只有头：什么都没听到
-        duration = _duration(head, end, summary)
-        if duration is not None and duration < MIN_SESSION_SEC:
-            continue
-        reason = end.get("reason") if end else None
-        rows.append({"id": sid, "started_at": head.get("started_at"), "duration_sec": duration,
-                     "complete": end is not None, "heard_pct": _heard(stats)["pct"],
-                     "breaks": _breaks(stats, reason)})
+        chain = [(name, path, head)]
+        while len(chain) < MAX_CHAIN:
+            prev = _resumed_from(chain[0][2])
+            if prev is None or prev not in present or prev == chain[0][0]:
+                break
+            prev_path = os.path.join(str(folder), prev)
+            prev_head = _read_head(prev_path)
+            if prev_head is None:
+                break
+            chain.insert(0, (prev, prev_path, prev_head))
+        consumed.update(item[0] for item in chain[:-1])
+        row = _chain_row(chain)
+        if row is not None:
+            rows.append(row)
     return rows
 
 
-def recap_of(session_id, directory=None):
-    """一场的概况（字典，见文件头）。id 必须整个符合场次文件名；文件不存在或读不出返回 None。"""
-    if not isinstance(session_id, str) or ID_RE.fullmatch(session_id) is None:
-        return None
-    path = os.path.join(str(_dir(directory)), session_id + ".jsonl")
-    head = _read_head(path)             # session_start 的 type 排在附带键后面，不能靠行首认，单独读第一行
+def _forward_chain(folder, session_id):
+    """从这一场往后找接着听的那几份：[(文件名, 路径, session_start)]，第一项是它自己。最多 MAX_CHAIN 份。
+    接着听的那一份文件名一定排在崩掉的那份后面、而且就是紧接着的几份之一（程序崩了的时候没有别的场在跑）。"""
+    name = session_id + ".jsonl"
+    path = os.path.join(str(folder), name)
+    head = _read_head(path)
     if head is None:
-        return None
-    end = summary = None
-    captions = alerts = 0
-    breaks_seen = 0
-    rounds, link_changes = [], 0
-    dropped = 0
+        return []
+    chain = [(name, path, head)]
+    try:
+        names = sorted((n for n in os.listdir(str(folder)) if _sort_key(n) is not None), key=_sort_key)
+        at = names.index(name)
+    except (OSError, ValueError):
+        return chain
+    while len(chain) < MAX_CHAIN:
+        found = None
+        for cand in names[at + 1: at + 1 + SEAM_LOOKAHEAD]:
+            cand_path = os.path.join(str(folder), cand)
+            cand_head = _read_head(cand_path)
+            if cand_head is not None and _resumed_from(cand_head) == chain[-1][0]:
+                found = (cand, cand_path, cand_head)
+                break
+        if found is None:
+            break
+        chain.append(found)
+        at = names.index(found[0])
+    return chain
+
+
+def _scan(path):
+    """读一份审计（整份，逐行）：数字幕、提醒、断线记录、闪购记录，找 session_end 和最后一条 stream_summary。
+    返回 dict；读不出返回 None。文字数完就丢，不留。"""
+    scan = {"end": None, "summary": None, "captions": 0, "alerts": 0, "breaks_seen": 0, "rounds": [],
+            "link_changes": 0, "dropped": 0, "first_segment_at": None, "seen_segment": False}
     try:
         with open(path, "rb") as fh:
             for line in fh:
@@ -251,17 +398,20 @@ def recap_of(session_id, directory=None):
                     continue
                 if line.startswith(b'{"type": "segment"'):
                     rec = _loads(line)
+                    if rec is not None and not scan["seen_segment"]:
+                        scan["seen_segment"] = True
+                        scan["first_segment_at"] = rec.get("at")
                     if rec is not None and rec.get("text"):
-                        captions += 1
+                        scan["captions"] += 1
                     continue                    # 文字到这里为止：不留
                 if line.startswith(b'{"type": "alert"'):
-                    alerts += 1
+                    scan["alerts"] += 1
                     continue
                 if line.startswith(b'{"type": "stream_break"'):
-                    breaks_seen += 1
+                    scan["breaks_seen"] += 1
                     continue
                 if line.startswith(b'{"type": "flash_link"'):
-                    link_changes += 1
+                    scan["link_changes"] += 1
                     continue
                 if not (line.startswith(b'{"type": "flash_round"') or line.startswith(b'{"type": "session_end"')
                         or line.startswith(b'{"type": "stream_summary"')):
@@ -271,26 +421,70 @@ def recap_of(session_id, directory=None):
                     continue
                 kind = rec.get("type")
                 if kind == "session_end":
-                    end = rec
+                    scan["end"] = rec
                 elif kind == "stream_summary":
-                    summary = rec
+                    scan["summary"] = rec
                 elif kind == "flash_round":
-                    if len(rounds) < MAX_PRODUCTS * MAX_ROUNDS_PER_PRODUCT:
-                        rounds.append(rec)
+                    if len(scan["rounds"]) < MAX_PRODUCTS * MAX_ROUNDS_PER_PRODUCT:
+                        scan["rounds"].append(rec)
                     else:
-                        dropped += 1
+                        scan["dropped"] += 1
     except OSError:
         return None
-    stats = _stats(end, summary)
+    return scan
+
+
+def recap_of(session_id, directory=None):
+    """一场的概况（字典，见文件头）。id 必须整个符合场次文件名；文件不存在或读不出返回 None。
+
+    被崩溃切开的几份（见 list_recaps）从这个 id 起顺着往后串，分别算再合：字幕、提醒、弹幕、闪购轮次各份相加；
+    每个接缝算一次「崩溃缺口」（_seam_gap），计入分母、不计入听到，所以听到的占比诚实地变低；多一个
+    crash: {n, gap_sec}（没有崩溃就没有这个键）。"""
+    if not isinstance(session_id, str) or ID_RE.fullmatch(session_id) is None:
+        return None
+    folder = _dir(directory)
+    chain = _forward_chain(folder, session_id)     # session_start 的 type 排在附带键后面，不能靠行首认，单独读第一行
+    if not chain:
+        return None
+    parts = []
+    for name, path, head in chain:
+        scan = _scan(path)
+        if scan is None:
+            if not parts:
+                return None                     # 第一份就读不出
+            break                               # 后面的读不出：就串到这里
+        parts.append((name, path, head, scan))
+    first_head, last_scan = parts[0][2], parts[-1][3]
+    end = last_scan["end"]
     reason = end.get("reason") if end else None
-    comments = _int(end.get("comments_received")) if end else None
-    out = {"v": VERSION, "id": session_id, "started_at": head.get("started_at"),
+    stats_list = [_stats(p[3]["end"], p[3]["summary"]) for p in parts]
+    gap = 0.0
+    for _name, path, head, scan in parts[1:]:
+        gap += _seam_gap(head, path, first_at=scan["first_segment_at"])
+    if len(parts) == 1:
+        heard = _heard(stats_list[0])
+        breaks = _breaks(stats_list[0], reason)
+        duration = _duration(first_head, end, last_scan["summary"])
+        comments = _int(end.get("comments_received")) if end else None
+    else:
+        heard = _heard_merged(stats_list, gap)
+        breaks = _sum_or_none([_breaks(st, (p[3]["end"] or {}).get("reason") if p[3]["end"] else None)
+                               for st, p in zip(stats_list, parts)])
+        duration = _sum_or_none([_duration(p[2], p[3]["end"], p[3]["summary"]) for p in parts])
+        comments = _sum_or_none([_int(p[3]["end"].get("comments_received")) if p[3]["end"] else None
+                                 for p in parts])
+    rounds = [rec for p in parts for rec in p[3]["rounds"]]
+    out = {"v": VERSION, "id": session_id, "started_at": first_head.get("started_at"),
            "ended_at": end.get("ended_at") if end else None,
-           "duration_sec": _duration(head, end, summary), "complete": end is not None,
+           "duration_sec": duration, "complete": end is not None,
            "end_reason": reason if isinstance(reason, str) else None,
-           "heard": _heard(stats), "breaks": _breaks(stats, reason),
-           "captions": captions, "alerts": alerts, "comments": comments,
-           "flash": _flash(rounds, link_changes, dropped)}
+           "heard": heard, "breaks": breaks,
+           "captions": sum(p[3]["captions"] for p in parts), "alerts": sum(p[3]["alerts"] for p in parts),
+           "comments": comments,
+           "flash": _flash(rounds, sum(p[3]["link_changes"] for p in parts),
+                           sum(p[3]["dropped"] for p in parts))}
+    if len(parts) > 1:
+        out["crash"] = {"n": len(parts) - 1, "gap_sec": int(round(gap))}
     return out
 
 

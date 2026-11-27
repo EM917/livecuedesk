@@ -151,3 +151,24 @@ test("渲染下拉：选中指定的一场，其余按顺序", () => {
   R.renderRecapSelect(doc, select, [], null, NOW);
   assert.equal(select.children.length, 0);
 });
+
+test("被崩溃切成几份的一场：多一行小字，缺口秒数带「约」，缺口读不出时只说崩过几次", () => {
+  assert.equal(R.recapCrashText({ n: 1, gap_sec: 42 }), "这一场中间崩过 1 次，约 42 秒没有听到（已算进听到的占比里）");
+  assert.equal(R.recapCrashText({ n: 2, gap_sec: 90 }), "这一场中间崩过 2 次，约 90 秒没有听到（已算进听到的占比里）");
+  assert.equal(R.recapCrashText({ n: 2, gap_sec: 0 }), "这一场中间崩过 2 次");
+  for (const bad of [null, undefined, {}, { n: 0, gap_sec: 5 }, { n: "x" }, "no"]) assert.equal(R.recapCrashText(bad), null);
+  observed(R.recapCrashText({ n: 1, gap_sec: 42 }));
+});
+
+test("整页：有 crash 才多一行，没有的场次页面和以前一样", () => {
+  const plain = makeDoc();
+  const boxA = plain.createElement("div");
+  R.renderRecap(plain, boxA, RECAP, LIST, NOW);
+  const crashed = makeDoc();
+  const boxB = crashed.createElement("div");
+  R.renderRecap(crashed, boxB, Object.assign({}, RECAP, { crash: { n: 1, gap_sec: 42 } }), LIST, NOW);
+  assert.equal(boxB.children.length, boxA.children.length + 1);
+  const texts = boxB.children.map((c) => c.textContent);
+  assert.ok(texts.includes("这一场中间崩过 1 次，约 42 秒没有听到（已算进听到的占比里）"));
+  assert.ok(!boxA.children.map((c) => c.textContent).some((t) => t.includes("崩过")));
+});

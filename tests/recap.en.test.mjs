@@ -104,3 +104,13 @@ test("渲染：空态和一整页里一个汉字都不剩（商品名是数据�
   R.renderRecap(doc, box, Object.assign({}, RECAP, { flash: { has_rounds: false } }), LIST, NOW);
   assert.ok(box.textContent.includes("No Flash Sale data in this session."));
 });
+
+test("crash-split session: one extra line, seconds marked About, only the count when the gap is unknown", () => {
+  assert.equal(english(R.recapCrashText({ n: 1, gap_sec: 42 })),
+    "The app quit unexpectedly once during this session; about 42 seconds weren’t heard (included in the heard percentage)");
+  assert.equal(english(R.recapCrashText({ n: 3, gap_sec: 90 })),
+    "The app quit unexpectedly 3 times during this session; about 90 seconds weren’t heard (included in the heard percentage)");
+  assert.equal(english(R.recapCrashText({ n: 1, gap_sec: 0 })), "The app quit unexpectedly once during this session");
+  assert.equal(english(R.recapCrashText({ n: 2, gap_sec: 0 })), "The app quit unexpectedly 2 times during this session");
+  assert.equal(R.recapCrashText(null), null);
+});

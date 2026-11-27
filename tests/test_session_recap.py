@@ -239,3 +239,123 @@ def test_the_tail_stops_at_a_stream_summary_when_there_is_no_session_end(tmp_pat
     found = sr._tail_records(path)
     assert found["session_end"] is None and found["stream_summary"]["breaks"] == 3
     assert sizes == [2000]                                   # 只读了第一个窗口
+
+
+# ---- 被崩溃切成两份的一场（app/pipeline_crash.py）：按一场算 ----------------------------------------------
+
+def _crashed_pair(tmp_path, second_segments=True, beat=None, **second_extra):
+    """第一份 20:00 开、崩在 20:30 前后（崩后补的 session_end 是 unclean_exit）；第二份接着听，session_start 带
+    resumed_after / resumed_from / crash_last_beat_at（整数 epoch 秒）。时间按真实格式造（秒、毫秒的 ISO 字符串），
+    不依赖机器时区。"""
+    from datetime import datetime
+
+    first = dict(breaks=1, audio_sec=1700.0, monitored_sec=1800.0, heard_span_sec=1790.0, comments_received=100)
+    write(tmp_path, "session-20261120-200000",
+          [head("2026-11-20T20:00:00"), seg(), summary(**first),
+           end("unclean_exit", ended="2026-11-20T20:29:50", recovered=True, **first)])
+    beat = int(datetime.fromisoformat("2026-11-20T20:30:00").timestamp()) if beat is None else beat
+    start2 = dict(head("2026-11-20T20:30:30"), resumed_after="crash", resumed_from="session-20261120-200000.jsonl",
+                  crash_last_beat_at=beat, **second_extra)
+    second = dict(breaks=0, audio_sec=1800.0, monitored_sec=1800.0, heard_span_sec=1790.0, comments_received=50)
+    records = [start2]
+    if second_segments:
+        records.append(dict(seg(seq=1), at="2026-11-20T20:30:42.317"))
+    records += [seg(seq=2), {"type": "alert", "term": "x"}, summary(**second),
+                end("user_stop", ended="2026-11-20T21:00:30", **second)]
+    write(tmp_path, "session-20261120-203030", records)
+
+
+def test_a_crash_split_session_is_one_row_in_the_list(tmp_path):
+    _crashed_pair(tmp_path)
+    rows = sr.list_recaps(directory=tmp_path)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["id"] == "session-20261120-200000" and row["started_at"] == "2026-11-20T20:00:00"
+    assert row["duration_sec"] == 1790 + 1800            # 各份相加（第一份 20:00:00 到 20:29:50，第二份 20:30:30 到 21:00:30）
+    assert row["complete"] is True                       # 结束原因取最后一份
+    assert row["crash"] == {"n": 1, "gap_sec": 42}
+    assert row["breaks"] == 1
+
+
+def test_recap_of_adds_the_parts_and_counts_the_gap_into_the_denominator_only(tmp_path):
+    _crashed_pair(tmp_path)
+    out = sr.recap_of("session-20261120-200000", tmp_path)
+    assert out["crash"] == {"n": 1, "gap_sec": 42}       # 42.317 取整
+    assert out["captions"] == 3 and out["alerts"] == 1 and out["comments"] == 150
+    assert out["end_reason"] == "user_stop" and out["complete"] is True
+    assert out["duration_sec"] == 3590
+    heard = out["heard"]
+    assert heard["audio_sec"] == 3500.0                  # 听到的各份相加，缺口不算听到
+    assert heard["span_sec"] == pytest.approx(1790 + 1790 + 42.317, abs=0.2)     # 缺口算进分母
+    assert heard["pct"] == int(round(3500.0 / (1790 + 1790 + 42.317) * 100))
+    assert out["breaks"] == 1
+
+
+def test_without_a_segment_the_second_sessions_own_start_time_is_used(tmp_path):
+    _crashed_pair(tmp_path, second_segments=False)
+    out = sr.recap_of("session-20261120-200000", tmp_path)
+    assert out["crash"] == {"n": 1, "gap_sec": 30}       # 20:30:00 到它自己的 started_at 20:30:30
+
+
+def test_a_missing_or_wrongly_typed_beat_gives_a_zero_gap_but_still_counts_the_crash(tmp_path):
+    _crashed_pair(tmp_path, beat="2026-11-20T20:30:00")                   # ISO 字符串（写错类型）：不抛
+    assert sr.recap_of("session-20261120-200000", tmp_path)["crash"] == {"n": 1, "gap_sec": 0}
+    for f in tmp_path.glob("*.jsonl"):
+        f.unlink()
+    _crashed_pair(tmp_path, beat=None)
+    out_path = tmp_path / "session-20261120-203030.jsonl"
+    lines = out_path.read_text(encoding="utf-8").splitlines()
+    first = json.loads(lines[0])
+    del first["crash_last_beat_at"]                                       # 缺失
+    out_path.write_text("\n".join([json.dumps(first)] + lines[1:]) + "\n", encoding="utf-8")
+    assert sr.recap_of("session-20261120-200000", tmp_path)["crash"] == {"n": 1, "gap_sec": 0}
+
+
+def test_only_the_second_part_is_one_part_and_does_not_fail(tmp_path):
+    _crashed_pair(tmp_path)
+    (tmp_path / "session-20261120-200000.jsonl").unlink()                 # 第一份被删了
+    rows = sr.list_recaps(directory=tmp_path)
+    assert [r["id"] for r in rows] == ["session-20261120-203030"] and "crash" not in rows[0]
+    out = sr.recap_of("session-20261120-203030", tmp_path)
+    assert "crash" not in out and out["captions"] == 2
+
+
+def test_a_resumed_from_that_points_nowhere_is_ignored(tmp_path):
+    _crashed_pair(tmp_path, )
+    (tmp_path / "session-20261120-200000.jsonl").unlink()
+    path = tmp_path / "session-20261120-203030.jsonl"
+    text = path.read_text(encoding="utf-8").replace("session-20261120-200000.jsonl", "session-19990101-000000.jsonl")
+    path.write_text(text, encoding="utf-8")
+    assert len(sr.list_recaps(directory=tmp_path)) == 1
+
+
+def test_a_chain_is_cut_at_four_parts(tmp_path):
+    names = ["session-20261120-200000", "session-20261120-201000", "session-20261120-202000",
+             "session-20261120-203000", "session-20261120-204000"]
+    stats = dict(breaks=0, audio_sec=500.0, monitored_sec=600.0, heard_span_sec=600.0)
+    for i, name in enumerate(names):
+        start = dict(head("2026-11-20T20:{:02d}:00".format(i * 10)))
+        if i:
+            start.update(resumed_after="crash", resumed_from=names[i - 1] + ".jsonl", crash_last_beat_at=1)
+        write(tmp_path, name, [start, seg(), summary(**stats),
+                               end("unclean_exit", ended="2026-11-20T20:{:02d}:00".format(i * 10 + 9), **stats)])
+    assert sr.recap_of(names[0], tmp_path)["crash"]["n"] == 3               # 四份：三个接缝，第五份不串
+    rows = sr.list_recaps(directory=tmp_path)
+    assert rows[0]["id"] == names[1] and rows[0]["crash"]["n"] == 3         # 从最新的往回数四份
+    assert len(rows) == 2 and rows[1]["id"] == names[0]
+
+
+def test_unrelated_sessions_are_never_chained(tmp_path):
+    stats = dict(breaks=0, audio_sec=500.0, monitored_sec=600.0, heard_span_sec=600.0)
+    for name, started in (("session-20261120-200000", "2026-11-20T20:00:00"),
+                          ("session-20261120-210000", "2026-11-20T21:00:00")):
+        write(tmp_path, name, [head(started), seg(), summary(**stats), end(ended=started[:11] + "21:59:00", **stats)])
+    rows = sr.list_recaps(directory=tmp_path)
+    assert len(rows) == 2 and all("crash" not in r for r in rows)
+    assert "crash" not in sr.recap_of("session-20261120-200000", tmp_path)
+
+
+def test_the_merged_result_has_no_caption_text(tmp_path):
+    _crashed_pair(tmp_path)
+    blob = json.dumps(sr.recap_of("session-20261120-200000", tmp_path)) + json.dumps(sr.list_recaps(directory=tmp_path))
+    assert CAPTION not in blob

@@ -27,6 +27,8 @@
   不新建闪购、不改价、不加商品，第一次的确认框照旧在专用 Chrome 里点。
 不写审计、不写 session 日志；另写本机动作记录（app/action_log.py，§14：开始、停止、继续每按一次留一笔带编号的记录，
 界面上看不到，写失败只计数、不挡指令）。settings 只读 flash_sale 这个键里本机指定的位置，不写（写是第 6 步「选一下它在哪」）。
+每场回顾的记账例外（app/pipeline_flash_recap.py）：监听中每一跳把这里交出的状态原样交给它，由它往本场的记录里写一轮一条；
+这个文件只多一行调用，不改状态、不发布、不碰密钥，推给页面的内容不变。
 终端只在状态跳变、找没找到、发控制指令、open 没打开、拉起后台时打一行（中文），不打印商品标题、记录正文，也绝不打印控制密钥。
 
 内置拉起（0.21.0，_open_flash_helper 走 flash/ 那条路）的几条底线：
@@ -303,6 +305,7 @@ class FlashSaleMixin:
             self._flash_observe(base)           # 只记账，出什么错都不挡这一跳
         except Exception:
             pass
+        self._flash_recap_note(base)            # 每场回顾的记账（app/pipeline_flash_recap.py）：自己兜异常，只读 base
         owner = self._flash_ctl_cmd             # 等生效的是哪条指令：check_control 收掉进度之前取
         owner_action = (self._flash_ctl or {}).get("action")
         event = self._flash_check_control(base)

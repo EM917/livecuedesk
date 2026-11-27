@@ -1,0 +1,376 @@
+"""崩了自己起来的看护（app/supervisor.py）：纯逻辑，不起真程序。时钟、子进程、睡眠、对话框、ps、kill 都是假的。"""
+import re
+import signal
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from app import supervisor
+
+ROOT = Path(__file__).resolve().parent.parent
+CHILD = ["/fake/python", "main.py"]
+
+
+class Clock:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, sec):
+        self.t += sec
+
+
+class FakeChild:
+    def __init__(self, clock, pid, returncode, ran):
+        self.clock, self.pid, self.returncode, self.ran = clock, pid, returncode, ran
+        self.waited = False
+
+    def wait(self, timeout=None):
+        if self.returncode is None:                 # 永远不退出的子进程
+            self.clock.t += timeout or 0
+            raise subprocess.TimeoutExpired("fake", timeout)
+        if not self.waited:
+            self.waited = True
+            self.clock.t += self.ran
+        return self.returncode
+
+
+class Rig:
+    """script 是每次启动的 (退出码, 活了多久) 列表。"""
+
+    def __init__(self, script, argv=None, on_spawn=None):
+        self.clock = Clock()
+        self.script = list(script)
+        self.spawned = []           # (argv, env)
+        self.dialogs = []
+        self.lines = []
+        self.kills = []
+        self.ps_text = "/fake/python main.py"
+        self.on_spawn = on_spawn
+        self.sup = supervisor.Supervisor(
+            argv or CHILD, environ={"KEEP": "1"}, clock=self.clock, wall=lambda: 1.7e9, spawn=self._spawn,
+            sleep=self.clock.sleep, dialog=self.dialogs.append, ps=lambda pid: self.ps_text,
+            kill=lambda pid, sig: self.kills.append((pid, sig)), getppid=lambda: 4242,
+            terminal_gone=lambda: False, out=self.lines.append)
+        self.sup.install_signals = lambda: None
+
+    def _spawn(self, argv, env):
+        self.spawned.append((list(argv), dict(env)))
+        code, ran = self.script[len(self.spawned) - 1]
+        child = FakeChild(self.clock, 5000 + len(self.spawned), code, ran)
+        if self.on_spawn:
+            self.on_spawn(self, child)
+        return child
+
+    def run(self):
+        return self.sup.run()
+
+
+# ---- classify_exit -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("code,expected", [
+    (70, "crash"), (-4, "crash"), (-5, "crash"), (-6, "crash"), (-8, "crash"), (-10, "crash"), (-11, "crash"),
+    (0, "deliberate"), (1, "deliberate"), (-1, "deliberate"), (-2, "deliberate"), (-9, "deliberate"),
+    (-15, "deliberate"), (130, "deliberate"), (137, "deliberate"), (139, "deliberate"), (143, "deliberate"),
+    (99, "deliberate"), (None, "deliberate"),
+])
+def test_classify_exit_table(code, expected):
+    assert supervisor.classify_exit(code) == expected
+
+
+@pytest.mark.parametrize("code", [70, -4, -5, -6, -8, -10, -11, 0, 1, -9, -15, 130, 99])
+def test_quit_intent_is_never_restarted(code):
+    assert supervisor.classify_exit(code, quit_intent=True) == "deliberate"
+
+
+def test_crash_signal_numbers_are_the_six_names():
+    assert sorted(-int(getattr(signal, n)) for n in supervisor.CRASH_SIGNAL_NAMES) == [-11, -10, -8, -6, -5, -4]
+
+
+# ---- 重启次数、退避 ------------------------------------------------------------------------
+
+def test_three_crashes_restart_and_the_fourth_gives_up_with_a_dialog():
+    rig = Rig([(70, 100), (70, 100), (70, 100), (70, 100)])
+    code = rig.run()
+    assert len(rig.spawned) == 4            # 第 1 次启动 + 3 次重启
+    assert code == 70
+    assert len(rig.dialogs) == 1
+    text = rig.dialogs[0]
+    assert "10" in text and "4" in text
+    assert text.index("同传在") < text.index("TikTok Live Translator quit")   # 中文一段在前、英文一段在后
+
+
+def test_backoff_is_2_5_10_and_restart_no_is_the_count_in_the_window():
+    rig = Rig([(70, 100), (70, 100), (70, 100), (0, 100)])
+    start = rig.clock.t
+    rig.run()
+    envs = [env for _, env in rig.spawned]
+    assert "TLT_CRASH_RESTART" not in envs[0]
+    assert [e["TLT_RESTART_NO"] for e in envs[1:]] == ["1", "2", "3"]
+    assert all(e["TLT_CRASH_RESTART"] == "1" for e in envs[1:])
+    assert envs[1]["TLT_PREV_PID"] == "5001" and envs[1]["TLT_PREV_EXIT"] == "70"
+    assert envs[1]["TLT_PREV_RAN_SEC"] == "100"
+    # 4 次启动各活 100 秒，加上三次退避 2 + 5 + 10
+    assert rig.clock.t - start == pytest.approx(4 * 100 + 2 + 5 + 10)
+
+
+def test_two_quick_deaths_stop_at_once():
+    rig = Rig([(70, 3), (70, 3)])
+    rig.run()
+    assert len(rig.spawned) == 2
+    assert len(rig.dialogs) == 1
+
+
+def test_one_quick_death_then_a_long_life_still_restarts():
+    rig = Rig([(70, 3), (70, 300), (0, 10)])
+    rig.run()
+    assert len(rig.spawned) == 3
+    assert rig.dialogs == []
+
+
+def test_the_window_slides_so_old_crashes_do_not_count():
+    rig = Rig([(70, 100), (70, 100), (70, 100), (70, 700), (70, 100), (0, 1)])
+    rig.run()
+    assert len(rig.spawned) == 6          # 第 4 次崩时前面的已经滑出 10 分钟窗口
+    assert rig.dialogs == []
+    # 第 4 次崩（活了 700 秒）时前面三次已滑出窗口，窗口内它是第 1 次；再崩一次才是第 2 次
+    assert [spawn[1]["TLT_RESTART_NO"] for spawn in rig.spawned[4:6]] == ["1", "2"]
+
+
+@pytest.mark.parametrize("code", [0, 1, -9, -15, 143, 99])
+def test_a_deliberate_exit_is_not_restarted_and_the_code_is_copied(code):
+    rig = Rig([(code, 100)])
+    got = rig.run()
+    assert len(rig.spawned) == 1
+    assert got == (128 - code if code < 0 else code)
+
+
+def test_quitting_makes_even_a_crash_final():
+    rig = Rig([(-11, 100)], on_spawn=lambda r, c: setattr(r.sup, "quitting", True))
+    rig.run()
+    assert len(rig.spawned) == 1
+
+
+def test_a_signal_during_the_backoff_wait_stops_the_restart():
+    rig = Rig([(70, 100), (0, 1)])
+    real_sleep = rig.sup.sleep
+
+    def sleep(sec):
+        rig.sup.quitting = True
+        real_sleep(sec)
+
+    rig.sup.sleep = sleep
+    rig.run()
+    assert len(rig.spawned) == 1
+
+
+def test_quit_intent_file_written_by_the_child_means_no_restart(tmp_path):
+    def write_intent(rig, child):
+        supervisor.quit_intent_path().parent.mkdir(parents=True, exist_ok=True)
+        supervisor.quit_intent_path().write_text('{"pid": %d, "at": 1}' % child.pid, encoding="utf-8")
+
+    rig = Rig([(-6, 100)], on_spawn=write_intent)
+    rig.run()
+    assert len(rig.spawned) == 1
+    assert not supervisor.quit_intent_path().exists()        # 读完就删
+
+
+def test_a_quit_intent_from_another_pid_does_not_count():
+    def write_intent(rig, child):
+        supervisor.quit_intent_path().parent.mkdir(parents=True, exist_ok=True)
+        supervisor.quit_intent_path().write_text('{"pid": 1, "at": 1}', encoding="utf-8")
+
+    rig = Rig([(-6, 100), (0, 1)], on_spawn=write_intent)
+    rig.run()
+    assert len(rig.spawned) == 2
+
+
+def test_browser_mode_restart_gets_no_open_but_window_mode_does_not():
+    rig = Rig([(70, 100), (0, 1)], argv=CHILD + ["--browser"])
+    rig.run()
+    assert "--no-open" not in rig.spawned[0][0]
+    assert rig.spawned[1][0][-1] == "--no-open"
+    rig = Rig([(70, 100), (0, 1)], argv=CHILD + ["--browser", "--no-open"])
+    rig.run()
+    assert rig.spawned[1][0].count("--no-open") == 1
+    rig = Rig([(70, 100), (0, 1)])
+    rig.run()
+    assert rig.spawned[1][0] == CHILD
+
+
+def test_the_supervisors_own_environ_is_not_changed_and_stale_restart_keys_are_dropped():
+    rig = Rig([(0, 1)])
+    rig.sup.environ = {"TLT_CRASH_RESTART": "1", "TLT_RESTART_NO": "9", "KEEP": "1"}
+    rig.run()
+    assert "TLT_CRASH_RESTART" not in rig.spawned[0][1] and rig.spawned[0][1]["KEEP"] == "1"
+    assert rig.sup.environ["TLT_RESTART_NO"] == "9"
+
+
+def test_an_orphaned_supervisor_does_not_restart():
+    rig = Rig([(70, 100), (0, 1)])
+    rig.sup.initial_ppid = 4242
+    rig.sup.getppid = lambda: 1
+    rig.run()
+    assert len(rig.spawned) == 1
+    assert rig.dialogs == []                    # 被收养不是「连着崩」，不弹框
+    assert any("orphaned" in line for line in rig.lines)
+
+
+def test_a_gone_terminal_does_not_restart():
+    rig = Rig([(70, 100), (0, 1)])
+    rig.sup.terminal_gone = lambda: True
+    rig.run()
+    assert len(rig.spawned) == 1
+
+
+def test_giving_up_writes_the_reason_into_the_log_file():
+    rig = Rig([(70, 3), (70, 3)])
+    rig.run()
+    logs = sorted(supervisor.logs_dir().glob("supervisor-*.log"))
+    assert len(logs) == 1
+    text = logs[0].read_text(encoding="utf-8")
+    assert "quick_deaths" in text and "停止重启" in text
+
+
+def test_a_supervisor_record_is_written_with_both_pids():
+    rig = Rig([(0, 1)])
+    rig.run()
+    record = supervisor._read_json(supervisor.supervisor_json_path())
+    assert record["child_pid"] == 5001 and isinstance(record["wrapper_pid"], int)
+    assert isinstance(record["started_at"], int)
+
+
+# ---- 信号：只对记下的子进程号发 SIGTERM，发之前核对命令行 -----------------------------------------
+
+def test_sigterm_is_forwarded_only_to_the_recorded_child_after_checking_its_command_line():
+    rig = Rig([(0, 1)])
+    rig.sup.child_pid = 5001
+    rig.sup.on_quit_signal(signal.SIGTERM)
+    assert rig.sup.quitting and rig.kills == [(5001, signal.SIGTERM)]
+
+
+def test_sigterm_is_not_forwarded_when_the_command_line_does_not_match():
+    rig = Rig([(0, 1)])
+    rig.sup.child_pid = 5001
+    rig.ps_text = "/usr/bin/vim notes.txt"
+    rig.sup.on_quit_signal(signal.SIGTERM)
+    assert rig.sup.quitting and rig.kills == []
+    rig.ps_text = None
+    rig.sup.on_quit_signal(signal.SIGTERM)
+    assert rig.kills == []
+
+
+def test_sighup_and_sigint_only_set_quitting_and_send_nothing():
+    rig = Rig([(0, 1)])
+    rig.sup.child_pid = 5001
+    rig.sup.on_quit_signal(signal.SIGHUP)
+    rig.sup.on_quit_signal(signal.SIGINT)
+    assert rig.sup.quitting and rig.kills == []
+
+
+def test_a_drill_child_is_recognised_by_its_own_script_name():
+    rig = Rig([(0, 1)], argv=["/fake/python", "tools/drill/drill_boot.py"])
+    rig.sup.child_pid = 5001
+    rig.ps_text = "/fake/python /x/tools/drill/drill_boot.py"
+    assert rig.sup.forward_term() is True
+
+
+def test_after_quitting_a_stuck_child_gets_one_more_sigterm_after_30s_then_is_let_go():
+    rig = Rig([(None, 0)])
+    rig.sup.quitting = True
+    got = rig.run()
+    assert got == 1
+    assert rig.kills == [(5001, signal.SIGTERM)]                       # 只补发一次，不发别的
+    waited = rig.clock.t - 1000.0
+    assert supervisor.QUIT_WAIT_SEC + supervisor.QUIT_TERM_WAIT_SEC <= waited \
+        < supervisor.QUIT_WAIT_SEC + supervisor.QUIT_TERM_WAIT_SEC + 2
+
+
+# ---- should_supervise ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("argv", [["--demo"], ["--doctor"], ["-h"], ["--help"], ["--browser", "--demo"],
+                                  ["https://example.invalid/@x/live"], ["http://example.invalid/a.flv"]])
+def test_should_not_supervise_these_arguments(tmp_path, argv):
+    ok, why = supervisor.should_supervise(argv, {}, tmp_path, ps=lambda pid: "", pid_alive=lambda pid: False)
+    assert ok is False and why in ("flag", "url_argument")
+
+
+def test_should_supervise_plain_and_ordinary_arguments(tmp_path):
+    for argv in ([], ["--browser"], ["--target", "en"], ["--port", "8770"]):
+        assert supervisor.should_supervise(argv, {}, tmp_path, ps=lambda pid: "",
+                                           pid_alive=lambda pid: False) == (True, "ok")
+
+
+def test_should_not_supervise_with_the_env_switch_or_the_marker_file(tmp_path):
+    assert supervisor.should_supervise([], {"TLT_SUPERVISE": "0"}, tmp_path)[0] is False
+    assert supervisor.should_supervise([], {"TLT_SUPERVISE": "1"}, tmp_path, ps=lambda p: "",
+                                       pid_alive=lambda p: False)[0] is True
+    (tmp_path / ".no-supervise").write_text("", encoding="utf-8")
+    assert supervisor.should_supervise([], {}, tmp_path) == (False, "no_supervise_file")
+
+
+def test_should_not_supervise_when_another_live_supervisor_owns_the_folder(tmp_path):
+    supervisor._write_json_atomic(supervisor.supervisor_json_path(), {"wrapper_pid": 777, "child_pid": 778})
+    alive = lambda pid: True        # noqa: E731
+    assert supervisor.should_supervise([], {}, tmp_path, ps=lambda pid: "python -m app.supervisor -- x",
+                                       pid_alive=alive) == (False, "already_supervised")
+    # 进程号被别的程序用了：命令行里没有 app.supervisor，不算
+    assert supervisor.should_supervise([], {}, tmp_path, ps=lambda pid: "/usr/bin/vim",
+                                       pid_alive=alive) == (True, "ok")
+    # 记着的看护已经死了
+    assert supervisor.should_supervise([], {}, tmp_path, ps=lambda pid: "app.supervisor",
+                                       pid_alive=lambda pid: False) == (True, "ok")
+
+
+def test_the_shell_case_list_matches_the_supervisor_lists():
+    """Start.command 里的 case 清单和 supervisor 里的是同一份。"""
+    text = (ROOT / "Start.command").read_text(encoding="utf-8")
+    m = re.search(r'for a in "\$@"; do\n\s*case "\$a" in\n\s*([^)]*)\) supervise=0 ;;', text)
+    assert m, "Start.command 里没找到 case 清单"
+    shell = set(m.group(1).split("|"))
+    python = set(supervisor.NO_SUPERVISE_FLAGS) | {p + "*" for p in supervisor.NO_SUPERVISE_URL_PREFIXES}
+    assert shell == python
+    assert "--url" not in text.split("崩了自己起来")[1]
+
+
+# ---- 源码钉死 -----------------------------------------------------------------------------
+
+def test_supervisor_source_has_no_port_or_name_based_process_hunting():
+    text = (ROOT / "app" / "supervisor.py").read_text(encoding="utf-8")
+    for banned in ("lsof", "pgrep", "pkill", "killall", "SIGKILL", "kill -9"):
+        assert banned not in text, banned
+    for line in text.splitlines():
+        stripped = line.strip()
+        assert not stripped.startswith(("import app", "from app")), stripped
+
+
+def test_supervisor_only_ever_sends_sigterm():
+    text = (ROOT / "app" / "supervisor.py").read_text(encoding="utf-8")
+    sent = re.findall(r"self\.kill\([^)]*\)", text)
+    assert sent == ["self.kill(pid, signal.SIGTERM)"]
+
+
+# ---- 入口：任何异常都退化成 exec ---------------------------------------------------------------
+
+def test_main_falls_back_to_exec_when_supervision_cannot_start(monkeypatch):
+    execs = []
+    monkeypatch.setattr(supervisor, "_exec", lambda argv: execs.append(list(argv)))
+    monkeypatch.setattr(supervisor, "should_supervise", lambda *a, **k: (True, "ok"))
+
+    def boom(*a, **k):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(supervisor, "run", boom)
+    supervisor.main(["--", "/fake/python", "main.py", "--browser"])
+    assert execs == [["/fake/python", "main.py", "--browser"]]
+
+
+def test_main_execs_the_original_command_when_it_should_not_supervise(monkeypatch):
+    execs = []
+    monkeypatch.setattr(supervisor, "_exec", lambda argv: execs.append(list(argv)))
+    monkeypatch.setattr(supervisor, "run", lambda *a, **k: pytest.fail("不该看护"))
+    supervisor.main(["--", "/fake/python", "main.py", "--demo"])
+    assert execs == [["/fake/python", "main.py", "--demo"]]

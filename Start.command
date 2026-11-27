@@ -51,4 +51,21 @@ PY="$(find_python "$PWD")" || {
   exit 1
 }
 
+# 崩了自己起来：条件全满足才走看护，任何一条不满足都和以前一样直接 exec（app/supervisor.py）
+supervise=1
+[ -f "app/supervisor.py" ] || supervise=0
+[ "${TLT_SUPERVISE:-1}" = "0" ] && supervise=0
+[ -e ".no-supervise" ] && supervise=0
+for a in "$@"; do
+  case "$a" in
+    --demo|--doctor|-h|--help|http://*|https://*) supervise=0 ;;
+  esac
+done
+# 看护脚本本身读不了或语法坏了（文件不完整）：不让它挡住启动
+if [ "$supervise" = "1" ]; then
+  "$PY" -I -c "import ast;ast.parse(open('app/supervisor.py',encoding='utf-8').read())" >/dev/null 2>&1 || supervise=0
+fi
+if [ "$supervise" = "1" ]; then
+  exec "$PY" -m app.supervisor -- "$PY" main.py "$@"
+fi
 exec "$PY" main.py "$@"

@@ -535,3 +535,16 @@ def socket_net_hits(monkeypatch):
     hits = []
     monkeypatch.setitem(socket_net._STATE, "hits", hits)
     return hits
+
+
+@pytest.fixture(autouse=True)
+def _supervision_switches_are_not_inherited(tmp_path, monkeypatch):
+    """崩了自己起来的看护（app/supervisor.py）：开发机上设过这几个环境变量，不能影响用例（TLT_SUPERVISE=0 是
+    关看护的开关，另外五个是看护重启子进程时传的，读完即删，见 app/crash_exit.take_restart_note）。
+    看护的 logs/ 位置每次现算，这里换成每个用例自己的临时目录：supervisor.json、quit-intent.json 不落进仓库的 logs/。"""
+    from app import supervisor
+
+    for name in ("TLT_SUPERVISE", "TLT_CRASH_RESTART", "TLT_RESTART_NO", "TLT_PREV_PID", "TLT_PREV_EXIT",
+                 "TLT_PREV_RAN_SEC"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(supervisor, "logs_dir", lambda: tmp_path / "supervisor-logs")

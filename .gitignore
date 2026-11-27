@@ -43,3 +43,6 @@ comment_guard/local/
 comment_guard/marked/
 comment_guard/bench/
 comment_guard/retained/
+
+# 崩了自己起来的看护开关：在项目根目录建这个空文件，Start.command 就不走看护
+.no-supervise

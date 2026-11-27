@@ -860,6 +860,22 @@ class AuditLog:
             rec.setdefault(key, value)
         self._write(rec)
 
+    def flash_round(self, **fields):
+        """闪购回顾（app/flash_recap.py）：一个商品的一轮闪购收了，一条。字段只有代码、数字和截到 30 字的商品名
+        （商品名只进本机的每场记录，终端和界面推送里没有）。骨架字段 type、at 优先，fields 撞名盖不掉。"""
+        rec = {"type": "flash_round", "at": datetime.now().isoformat(timespec="milliseconds")}
+        for key, value in fields.items():
+            rec.setdefault(key, value)
+        self._write(rec)
+
+    def flash_link(self, state, **extra):
+        """闪购回顾：这一场里「和闪购助手的连接」变了（首次、之后每次变化各一条）。state：ok / stale / down / bad。"""
+        rec = {"type": "flash_link", "at": datetime.now().isoformat(timespec="milliseconds"),
+               "state": state}
+        for key, value in extra.items():
+            rec.setdefault(key, value)
+        self._write(rec)
+
     def stage_overrun(self, stage, sec, budget_sec, break_no=0, **facts):
         """拉流某个阶段超过了预算（每进一次阶段最多一条）。stage：lookup / spawn / first_frame /
         stopping / drain / backoff / network_wait / offline_check / other ……；facts 只记事实（pid、
@@ -1122,12 +1138,21 @@ class AuditLog:
     # session_end 都带着这一场的识别风险、证据和弹幕计数（10-19：代写的那条只有 reason）。
     # 只用一次、关的时候放掉（闭包里有证据的环形缓冲）；调用方显式传的字段优先；它出错不拦 session_end。
     end_fields = None
+    # 写 session_end 之前跑一次的收尾挂钩（无参数，返回值不用）：闪购回顾（app/pipeline_flash_recap.py）借它在
+    # 关审计之前把没收的轮写进来。不看 reason（没传 reason 的 close() 也跑），文件还开着才跑，只跑一次，出错不挡 session_end
+    pre_close = None
 
     def close(self, reason=None, **fields):
         """写 session_end 并关文件。reason：这一场为什么结束（offline / reconnect_exhausted /
         user_stop / internal_error …），fields 是这个原因附带的观察（如 silent、budget）。
         骨架字段优先：fields 里撞名的键盖不掉 type/ended_at/reason；end_fields 补的盖不掉 fields。"""
         provider, self.end_fields = self.end_fields, None
+        hook, self.pre_close = self.pre_close, None
+        if hook is not None and self._fh is not None:
+            try:
+                hook()
+            except Exception:
+                pass        # 收尾挂钩出错，session_end 照样写
         if self._fh is not None:
             if reason and provider is not None:
                 try:

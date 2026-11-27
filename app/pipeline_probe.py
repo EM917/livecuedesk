@@ -252,7 +252,10 @@ class ApiProbeMixin:
         await self._probe_maybe_show(state, now)
         if not self._probe_may_run(state, now):
             return None
-        result = await api_probe.run_probe(baseline=state["baseline"])
+        result = await api_probe.run_probe(baseline=state["baseline"], busy=self._probe_busy)
+        if result.get("aborted"):               # 两次请求之间忙了（用户点了开始）：放弃这一次，不记日志、不计数、不改状态
+            print("[信息] 接口探针：中途发现忙了，这一次放弃")
+            return result
         self._probe_log(result, now)
         changes = self._probe_changes(state, result, now)
         if changes:

@@ -60,7 +60,7 @@ def _only_local(*urls):
 
 def _result():
     return {"ok": None, "checks": {}, "failed": [], "requests": 0, "offline": False, "hold": False,
-            "baseline": None, "ms": 0}
+            "baseline": None, "ms": 0, "aborted": False}
 
 
 async def _probe_get(session, url):
@@ -101,7 +101,7 @@ def _judge(name, key, data, baseline_keys):
     return None
 
 
-async def run_probe(room_api=None, webcast_api=None, baseline=None):
+async def run_probe(room_api=None, webcast_api=None, baseline=None, busy=None):
     """跑一次探针。返回 dict：
       ok        True 通过 / False 失败 / None 没有结论（本机没网、pytest 里不探）
       checks    {检查名: "ok" 或失败代码}，检查名是 tcp、room_api、webcast_api（或 all）
@@ -111,8 +111,9 @@ async def run_probe(room_api=None, webcast_api=None, baseline=None):
       hold      任一个请求回了 403 或 429：立刻停，不再发后面的
       baseline  第一次通过时拿到的 {"room_api": [键…], "webcast_api": [键…]}，其余时候是 None
       ms        用了多少毫秒
+      aborted   两次请求之间 busy() 说忙了（用户点了开始、正在解析）：放弃这一次，不再发后面的，调用方不计数、不记状态
     两个地址默认取 resolver._ROOM_API、resolver._WEBCAST_API（测试里传本机假服务器的地址）；baseline 是设置键 api_probe
-    里已存的基线（没有就是 None）。"""
+    里已存的基线（没有就是 None）。busy 是个不带参数的函数（可以没有）：发第二个请求之前问一次，返回真就放弃。"""
     t0 = time.monotonic()
     result = _result()
     room_api = resolver._ROOM_API if room_api is None else room_api
@@ -150,7 +151,12 @@ async def run_probe(room_api=None, webcast_api=None, baseline=None):
     plan = (("room_api", room_api.format(user=random_unique_id()), ROOM_KEY),
             ("webcast_api", webcast_api.format(room=1), WEBCAST_KEY))
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=resolver.HTTP_TIMEOUT_SEC)) as session:
-        for name, url, key in plan:
+        for index, (name, url, key) in enumerate(plan):
+            if index > 0 and busy is not None and busy():      # 第二个请求之前再看一眼：忙了就放弃这一次
+                result["aborted"] = True
+                result["ok"] = None
+                result["failed"] = []
+                return done()
             result["requests"] += 1
             status, data, code = await _probe_get(session, url)
             if status in HOLD_STATUSES:

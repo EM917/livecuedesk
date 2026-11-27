@@ -41,7 +41,7 @@ def rig(monkeypatch, tmp_path):
     calls = []
     script = []
 
-    async def fake_run_probe(room_api=None, webcast_api=None, baseline=None):
+    async def fake_run_probe(room_api=None, webcast_api=None, baseline=None, busy=None):
         calls.append(baseline)
         return script.pop(0)
 
@@ -333,3 +333,34 @@ def test_main_starts_the_watch_but_not_in_demo_mode():
     text = (Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
     m = re.search(r"if not args\.demo:\n\s+probe_watch = asyncio\.ensure_future\(pipeline\.api_probe_watch\(\)\)", text)
     assert m
+
+
+def test_a_run_abandoned_because_it_got_busy_is_not_counted_logged_or_remembered(rig, monkeypatch):
+    p, server, calls, script = rig
+    update_setting(KEY, lambda cur: {"streak": 1, "failed": ["http=500"], "at": NOW - 100})
+    script.append(result(aborted=True, requests=1, checks={"tcp": "ok", "room_api": "ok"}))
+    before = state()
+    out = tick(p, NOW)
+    assert out["aborted"] is True
+    after = state()
+    assert after == before                               # 状态一个字不变：不计数、不改下次时间、不动连续失败
+    assert after["runs"]["n"] == 0
+    path = pipeline_probe.probe_log_path()
+    assert not path.exists() or path.read_text(encoding="utf-8") == ""
+
+
+def test_the_pipeline_hands_its_own_busy_check_to_the_probe(monkeypatch, tmp_path):
+    p, server = make_pipeline(monkeypatch, tmp_path)
+    seen = {}
+
+    async def fake_run_probe(room_api=None, webcast_api=None, baseline=None, busy=None):
+        seen["busy"] = busy
+        return passed()
+
+    monkeypatch.setattr(api_probe, "run_probe", fake_run_probe)
+    monkeypatch.setitem(resolver._ANON, "last", None)
+    tick(p, NOW)
+    monkeypatch.setattr(p, "_stream_active", lambda: True)
+    assert seen["busy"]() is True
+    monkeypatch.setattr(p, "_stream_active", lambda: False)
+    assert seen["busy"]() is False

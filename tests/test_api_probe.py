@@ -247,3 +247,32 @@ def test_the_result_carries_no_response_body_or_unique_id(monkeypatch):
     out = probe(fake, monkeypatch)
     blob = json.dumps(out)
     assert fake.seen[0]["query"]["uniqueId"] not in blob and "roomId" not in blob
+
+
+# ---- 两次请求之间再看一眼是不是忙了 --------------------------------------------------------------
+
+def test_busy_between_the_two_requests_abandons_the_run_after_the_first(monkeypatch):
+    fake = Fake()
+    out = probe(fake, monkeypatch, busy=lambda: True)
+    assert out["aborted"] is True and out["ok"] is None and out["failed"] == []
+    assert out["requests"] == 1 and [r["path"] for r in fake.seen] == ["/api-live/user/room/"]
+    assert out["baseline"] is None
+
+
+def test_busy_is_asked_only_between_the_requests_and_not_busy_changes_nothing(monkeypatch):
+    asked = []
+    fake = Fake()
+    out = probe(fake, monkeypatch, busy=lambda: asked.append(1) or False)
+    assert len(asked) == 1                              # 第一个请求之前不问（起跑时的空闲检查在调用方）
+    assert out["aborted"] is False and out["ok"] is True and out["requests"] == 2
+
+
+def test_busy_is_also_honoured_when_the_first_request_failed(monkeypatch):
+    fake = Fake(room=(500, "no"))
+    out = probe(fake, monkeypatch, busy=lambda: True)
+    assert out["aborted"] is True and out["failed"] == [] and len(fake.seen) == 1
+
+
+def test_without_a_busy_function_the_run_is_unchanged(monkeypatch):
+    out = probe(Fake(), monkeypatch)
+    assert out["aborted"] is False and out["requests"] == 2

@@ -33,7 +33,7 @@ def remind_on(monkeypatch):
     monkeypatch.delenv("TLT_FLASH_REMIND", raising=False)
 
 
-def stop(at, by, how="idle", rid=None):
+def stop(at, by, how="crash", rid=None):       # 缺省用一个「认不出」的 how：idle、six 是正常收场，不出条
     return {"at": at, "how": how, "by": by, "request_id": rid}
 
 
@@ -48,6 +48,8 @@ class Rig:
         self.p = bare_pipeline()
         self.mono = 1000.0
         self.p._flash_mono = lambda: self.mono
+        self.listening = True                       # 同传此刻在不在听一场（_stream_active）
+        self.p._stream_active = lambda: self.listening
 
     async def tick(self, step, dt=3.0):
         self.mono += dt
@@ -183,7 +185,7 @@ def test_a_helper_that_was_not_running_leaving_is_not_a_notice():
     run(go())
 
 
-def test_the_not_responding_notice_goes_away_when_the_dialog_or_failure_cannot_be_read_any_more():
+def test_a_dialog_or_failure_notice_stays_as_it_is_while_the_helper_does_not_answer():
     async def go():
         rig = Rig()
         for _ in range(6):
@@ -191,7 +193,26 @@ def test_the_not_responding_notice_goes_away_when_the_dialog_or_failure_cannot_b
         assert rig.incidents() == [DIALOG_INCIDENT]
         await rig.tick(("unreachable", None))
         await rig.tick(("unreachable", None), dt=15)
-        assert DIALOG_INCIDENT not in rig.incidents()
+        assert DIALOG_INCIDENT in rig.incidents()                    # 读不到这一跳：保持原样，不撤
+    run(go())
+
+
+def test_a_dismissed_dialog_is_not_shown_again_after_the_helper_was_out_of_reach_for_a_while():
+    async def go():
+        rig = Rig()
+        for _ in range(6):
+            await rig.tick(doc("awaiting"))
+        item = rig.shown(DIALOG_INCIDENT)
+        assert await rig.p._dismiss_incident(DIALOG_INCIDENT, item["ts"])
+        for _ in range(4):
+            await rig.tick(("unreachable", None), dt=15)
+        for _ in range(6):
+            await rig.tick(doc("awaiting"))                          # 连上了，同一个弹窗还在
+        assert DIALOG_INCIDENT not in rig.incidents()                # 点过「知道了」的不再弹
+        await rig.tick(doc("running"))                               # 弹窗没了，再来才是新的一回
+        for _ in range(6):
+            await rig.tick(doc("awaiting"))
+        assert DIALOG_INCIDENT in rig.incidents()
     run(go())
 
 
@@ -237,8 +258,63 @@ def test_a_stop_that_was_already_there_when_the_app_started_is_only_a_baseline()
         for _ in range(6):
             await rig.tick(stopped_run("auto"))
         assert rig.incidents() == []
-        await rig.tick(doc("idle", last_stop=stop(AT_NEWER, "auto", how="six")))     # 之后新的一回才算
+        await rig.tick(doc("idle", last_stop=stop(AT_NEWER, "auto", how="crash")))     # 之后新的一回才算
         assert rig.incidents() == [STOPPED_INCIDENT]
+    run(go())
+
+
+def test_the_first_stop_after_a_null_last_stop_is_a_new_one_not_a_baseline():
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=None))          # 先读到 null：记「读过、没有」
+        assert rig.incidents() == []
+        await rig.tick(stopped_run("auto"))                         # 第一次出现的 last_stop，by=auto，running 变 false
+        assert rig.incidents() == [STOPPED_INCIDENT]
+    run(go())
+
+
+@pytest.mark.parametrize("how", ["idle", "six"])
+def test_a_normal_end_of_the_day_stop_by_auto_is_not_a_notice(how):
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        for _ in range(4):
+            await rig.tick(doc("idle", running=False, paused_reason=None, last_stop=stop(AT_NEW, "auto", how=how)))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_an_unrecognised_how_by_auto_still_shows():
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        await rig.tick(doc("idle", running=False, paused_reason=None, last_stop=stop(AT_NEW, "auto", how="brand_new")))
+        assert rig.incidents() == [STOPPED_INCIDENT]
+    run(go())
+
+
+def test_when_this_app_is_not_listening_the_self_stopped_notice_is_not_shown_and_is_taken_away():
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        rig.listening = False
+        await rig.tick(stopped_run("auto"))
+        assert rig.incidents() == []                                # 同传没在听：不出
+        rig.listening = True
+        await rig.tick(stopped_run("auto"))
+        assert rig.incidents() == []                                # 那一回已经作废，听起来以后也不补出
+        rig2 = Rig()
+        for _ in range(3):
+            await rig2.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        await rig2.tick(stopped_run("auto"))
+        assert rig2.incidents() == [STOPPED_INCIDENT]
+        rig2.listening = False                                       # 已挂的，下播后撤掉
+        await rig2.tick(stopped_run("auto"))
+        assert rig2.incidents() == []
     run(go())
 
 

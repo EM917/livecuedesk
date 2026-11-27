@@ -6,8 +6,8 @@
 （存进 server.config["incidents"]，晚连上的页面也看得到），页面怎么画、× 怎么收都是现成的。
 
 四类事，各凭 /status 里的哪个字段认（flash_sale.normalize 交出的那份，同传不为这里多连闪购助手任何口）：
-- flash:self_stopped 闪购助手自己停了：last_stop.by 是 auto，而且这一条是我们亲眼看到出现的（比基线新），
-  此刻 running 不是 true。主播在面板上点的停止（by=panel）、同传发的停止（by=tlt）、认不出是谁停的
+- flash:self_stopped 闪购助手自己停了：last_stop.by 是 auto、how 不是 idle/six（那两个是正常收场），
+  而且这一条是我们亲眼看到出现的（比基线新），此刻 running 不是 true，同传此刻在听一场。主播在面板上点的停止（by=panel）、同传发的停止（by=tlt）、认不出是谁停的
   （by 缺或是别的字符串）一律不出条。注意：闪购助手要自己报 last_stop 才有这一类；还没报的版本里它一直是 null，
   这一类就不会出条；
 - flash:gone 闪购助手没了或连不上：连着没应答（连不上、或连上了读不出）满 GONE_HOLD_SEC 秒，而且没应答之前最后
@@ -52,6 +52,8 @@ DIALOG_HOLD_SEC = 10
 _HOLD_SEC = {STOPPED_INCIDENT: 0, GONE_INCIDENT: GONE_HOLD_SEC, FAILING_INCIDENT: 0, DIALOG_INCIDENT: DIALOG_HOLD_SEC}
 
 _WARNED = "flash_remind_warned"
+_NO_STOP = (None, None)            # ls_base 的哨兵：读到过 last_stop 为 null
+_NORMAL_HOW = ("idle", "six")      # 闪购助手正常收场（下播后没商品了、到点）的停法，也是 by=auto
 
 
 def remind_enabled():
@@ -74,7 +76,7 @@ class FlashRemindMixin:
                 "raised": {},         # 提示 id → 这一回事已经挂过了（点 × 收起以后据此不再挂）
                 "was_running": False,  # 最近一次好好读到的状态：running 为 true 且没有停止在排队
                 "page_ok": False,     # 上一跳 page 是 ok（读 last_stop 要连着两跳）
-                "ls_base": None,      # last_stop 的基线 (at 秒, (how, by, request_id))；None = 还没读到过
+                "ls_base": None,      # last_stop 的基线 (at 秒, (how, by, request_id))；None = 还没读到过，(None, None) = 读到过、没有记录
                 "stop": None,         # 正在说的那一回「自己停了」：{"at": 秒, "seen_off": 布尔}
             }
         return st
@@ -103,12 +105,12 @@ class FlashRemindMixin:
         conds = dict.fromkeys(REMIND_INCIDENTS)
         conn = base.get("conn")
         if conn in ("unreachable", "bad_response"):
-            # 没应答（StatusTracker 已经连着两跳没查到才交这一份）：弹窗、连续失败的状态读不到了，撤；
+            # 没应答（StatusTracker 已经连着两跳没查到才交这一份）：弹窗、连续失败这一跳读不到，保持原样（None），
+            # 不当成「没了」——不然 raised 会被擦掉，连上后同一件事又挂一次，点过「知道了」的又弹出来。
+            # 它们靠读到的状态才撤；没应答这件事已经由 flash:gone 在说。
             # 「自己停了」是已经发生的事，保持；「没了」看没应答之前它是不是在运行
             st["page_ok"] = False
             conds[GONE_INCIDENT] = bool(st["was_running"])
-            conds[DIALOG_INCIDENT] = False
-            conds[FAILING_INCIDENT] = False
             return conds
         tracker = getattr(self, "_flash_tracker", None)
         if conn != "ok" or tracker is None or not tracker.last_ok():
@@ -122,7 +124,21 @@ class FlashRemindMixin:
         conds[DIALOG_INCIDENT] = paused == "awaiting_approval"
         conds[FAILING_INCIDENT] = paused == "error"
         conds[STOPPED_INCIDENT] = self._flash_remind_stopped(st, base)
+        if conds[STOPPED_INCIDENT] is not False and not self._flash_remind_listening():
+            # 同传此刻没在听（正常下播以后）：不出，已挂的撤掉，这一回也不再留着
+            st["stop"] = None
+            conds[STOPPED_INCIDENT] = False
         return conds
+
+    def _flash_remind_listening(self):
+        """同传此刻在不在听一场（_stream_active）。拿不到或出错就当在听：宁可多说一回，不漏掉真异常。"""
+        fn = getattr(self, "_stream_active", None)
+        if not callable(fn):
+            return True
+        try:
+            return bool(fn())
+        except Exception:
+            return True
 
     @staticmethod
     def _flash_remind_stopped(st, base):
@@ -135,6 +151,8 @@ class FlashRemindMixin:
         st["page_ok"] = page_ok
         running = base.get("running")
         last = base.get("last_stop")
+        if readable and last is None and st["ls_base"] is None:
+            st["ls_base"] = _NO_STOP          # 读到过、什么都没有：之后第一次出现的 last_stop 算新的一回
         if readable and isinstance(last, dict):
             at = flash_sale.parse_iso(last.get("at"))
             key = (last.get("how"), last.get("by"), last.get("request_id"))
@@ -142,11 +160,13 @@ class FlashRemindMixin:
             if at is not None:
                 if old is None:
                     st["ls_base"] = (at, key)
-                elif at > old[0] or (at == old[0] and key != old[1]):
+                elif old[0] is None or at > old[0] or (at == old[0] and key != old[1]):
                     st["ls_base"] = (at, key)
                     st["since"].pop(STOPPED_INCIDENT, None)
                     st["raised"].pop(STOPPED_INCIDENT, None)
-                    st["stop"] = {"at": at, "seen_off": False} if last.get("by") == "auto" else None
+                    # 正常下播（how 是 idle、six）也是 by=auto，不算自己停了；认不出的 how 照出（那才是真异常）
+                    auto = last.get("by") == "auto" and last.get("how") not in _NORMAL_HOW
+                    st["stop"] = {"at": at, "seen_off": False} if auto else None
         ep = st["stop"]
         if ep is None:
             return False

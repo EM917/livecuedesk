@@ -198,3 +198,33 @@ def test_the_disk_cleanup_does_not_list_or_delete_the_action_files(tmp_path):
     log.write("seen", action="stop", event="done")
     found = diskspace._log_files(tmp_path / "rec", None)
     assert found == []
+
+
+def test_a_short_write_gets_a_newline_so_the_next_row_starts_clean(tmp_path, monkeypatch):
+    log, _ = make(tmp_path)
+    assert log.write("seen", action="stop", event="done")
+    real = os.write
+    calls = {"n": 0}
+
+    def short(fd, data):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return real(fd, data[:10])   # 只写进去一部分
+        return real(fd, data)
+
+    monkeypatch.setattr(action_log.os, "write", short)
+    assert log.write("seen", action="stop", event="done") is False
+    monkeypatch.setattr(action_log.os, "write", real)
+    assert log.write("seen", action="resume", event="done")
+    (path,) = list((tmp_path / "rec").glob("actions-*.jsonl"))
+    lines = path.read_text(encoding="ascii").split("\n")
+    assert lines[-1] == ""
+    good = []
+    for line in lines[:-1]:
+        try:
+            good.append(json.loads(line))
+        except ValueError:
+            pass                          # 半行本身读不出来没关系
+    assert any(r.get("action") == "resume" for r in good)
+    assert not any(l and not l.startswith("{") for l in lines)
+    assert lines[1].startswith("{") and "\n" not in lines[1]

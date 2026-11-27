@@ -275,6 +275,10 @@ class ActionLog:
             raise ValueError("line too long")
         written = os.write(fd, data)
         if written != len(data):
+            try:
+                os.write(fd, b"\n")   # 短写留下的半行补一个换行，下一行才不会接在它后面
+            except OSError:
+                pass
             raise OSError("short write")
         return len(data)
 

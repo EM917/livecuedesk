@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # ---- 常量（时间都是秒）-------------------------------------------------------------------
 WINDOW_SEC = 600          # 滑动窗口（和 app/crash_exit.RESTART_WINDOW_SEC 各写一份，测试比两边相等）
 MAX_RESTARTS = 3          # 窗口内最多重启几次（第 4 次崩不再重启）
+HOUR_WINDOW_SEC = 3600    # 慢慢崩的总上限：一小时的滑动窗口
+HOUR_MAX_RESTARTS = 6     # 一小时内最多重启几次（第 7 次崩不再重启）
 QUICK_DEATH_SEC = 15      # 活不到这么久就崩 = 开机即崩
 QUICK_DEATH_MAX = 2       # 窗口内开机即崩出现第 2 次就立刻停
 BACKOFF_SEC = (2, 5, 10)  # 第 1、2、3 次重启前等多久
@@ -439,14 +441,14 @@ class Supervisor:
         except Exception:
             return False
 
-    def _give_up(self, reason, returncode, count, quick):
-        minutes = WINDOW_SEC // 60
+    def _give_up(self, reason, returncode, count, quick, minutes=None):
+        minutes = WINDOW_SEC // 60 if minutes is None else minutes
         self._set_state(STATE_STOPPED)
         name = self.log_path.name if self.log_path is not None else "-"
         self.say("[警告] 看护：停止重启（原因代码 {}，退出码 {}，{} 分钟内崩溃 {} 次，其中开机即崩 {} 次）".format(
             reason, returncode, minutes, count, quick))
         self.say("[信息] 看护：已连续崩溃，停止重启（日志 {}）".format(name))
-        if reason in ("too_many_crashes", "quick_deaths"):
+        if reason in ("too_many_crashes", "too_many_crashes_hour", "quick_deaths"):
             try:
                 self.dialog(dialog_text(count, minutes))
             except Exception:
@@ -475,9 +477,15 @@ class Supervisor:
                     return _exit_code_of(returncode)
                 end = self.clock()
                 self.crashes.append((end, ran))
-                self.crashes = [c for c in self.crashes if end - c[0] <= WINDOW_SEC]
-                count = len(self.crashes)
-                quick = sum(1 for c in self.crashes if c[1] < QUICK_DEATH_SEC)
+                self.crashes = [c for c in self.crashes if end - c[0] <= HOUR_WINDOW_SEC]
+                hour_count = len(self.crashes)
+                recent = [c for c in self.crashes if end - c[0] <= WINDOW_SEC]
+                count = len(recent)
+                quick = sum(1 for c in recent if c[1] < QUICK_DEATH_SEC)
+                if hour_count > HOUR_MAX_RESTARTS:
+                    self._give_up("too_many_crashes_hour", returncode, hour_count, quick,
+                                  minutes=HOUR_WINDOW_SEC // 60)
+                    return _exit_code_of(returncode)
                 if count > MAX_RESTARTS:
                     self._give_up("too_many_crashes", returncode, count, quick)
                     return _exit_code_of(returncode)

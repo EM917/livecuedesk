@@ -140,6 +140,34 @@ def test_the_window_slides_so_old_crashes_do_not_count():
     assert [spawn[1]["TLT_RESTART_NO"] for spawn in rig.spawned[4:6]] == ["1", "2"]
 
 
+def test_slow_crashes_stop_after_six_restarts_in_an_hour_with_a_dialog_and_a_log_line():
+    # 每次活 400 秒再崩：10 分钟窗口里最多 2 次，永远凑不够 4 次；但一小时内第 7 次崩就不再重启
+    rig = Rig([(70, 400)] * 7)
+    code = rig.run()
+    assert len(rig.spawned) == 7            # 第 1 次启动 + 6 次重启
+    assert code == 70
+    assert len(rig.dialogs) == 1
+    text = rig.dialogs[0]
+    assert "60" in text and "7" in text
+    assert text.index("同传在") < text.index("TikTok Live Translator quit")
+    assert any("too_many_crashes_hour" in line or "停止重启" in line for line in rig.lines)
+
+
+def test_slow_crashes_that_slide_out_of_the_hour_keep_restarting():
+    # 每次活 600 秒：第 7 次崩时最早的一次已经滑出一小时，窗口里只剩 6 次，不到限
+    rig = Rig([(70, 600)] * 7 + [(0, 1)])
+    rig.run()
+    assert len(rig.spawned) == 8
+    assert rig.dialogs == []
+
+
+def test_the_ten_minute_rule_still_wins_when_it_trips_first():
+    rig = Rig([(70, 100)] * 4)
+    rig.run()
+    assert len(rig.spawned) == 4
+    assert "10" in rig.dialogs[0]
+
+
 @pytest.mark.parametrize("code", [0, 1, -9, -15, 143, 99])
 def test_a_deliberate_exit_is_not_restarted_and_the_code_is_copied(code):
     rig = Rig([(code, 100)])

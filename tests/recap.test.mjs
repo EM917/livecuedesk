@@ -1,0 +1,153 @@
+// 设置里「每场回顾」的前端（web/recap.js，中文界面）。纯函数 + 渲染函数（假 DOM，同 tests/guard-dom.mjs）。
+// 英文在 tests/recap.en.test.mjs；整页接线（点开、下拉、迟到的回包）在 tests/recap-row.test.mjs。
+//
+// 钉住的几件事：
+// - 估的数带「约」（听到的比例、卖出的件数），数出来的不带（断了几次、字幕、提醒、弹幕）；
+// - 只写看到的，不猜原因，页脚不解释为什么断流；
+// - 页脚三句齐，场没有收尾记录时多一句；
+// - 商品名是数据：标 translate="no"，一律 textContent，不用 innerHTML。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { FakeEl, makeDoc } from "./guard-dom.mjs";
+
+const require = createRequire(import.meta.url);
+const R = require("../web/recap.js");
+
+Object.defineProperty(FakeEl.prototype, "innerHTML", { set() { throw new Error("recap.js 不许用 innerHTML"); } });
+
+// 同 tests/i18n_rules.py 的 ZH_LABELS / ZH_CAUSAL
+const ZH_LABELS = /年龄|限流|封禁|封号|私密|观看限制|地区|风控|被挡|被墙|拦截|繁忙/;
+const ZH_CAUSAL = /可能是|也可能|可能已|可能[^。；]*，或|多半|八成|应该是|大概是|估计是|似乎|好像|看起来是|因为|由于|导致|原因是|也许|或许|恐怕|不是[^。；]*问题/;
+function observed(text) {
+  assert.ok(!ZH_LABELS.test(text) && !ZH_CAUSAL.test(text), "猜了原因：" + text);
+  return text;
+}
+
+const NOW = new Date(2026, 10, 27, 12, 0, 0).getTime();
+const RECAP = {
+  id: "session-20261125-200000", started_at: "2026-11-25T20:00:00", duration_sec: 7500, complete: true,
+  heard: { pct: 96, basis: "heard" }, breaks: 2, captions: 410, alerts: 0, comments: 1200,
+  flash: {
+    has_rounds: true, rounds: 3, sold: 12, renewals: 3,
+    products: [
+      { title: "Calm Gel Mask (Fictional)", sold: 10, renewals: 1, rounds: [
+        { round: 1, sold: 4, mid: true }, { round: 2, sold: 6, mid: false }] },
+      { title: null, sold: 2, renewals: 0, rounds: [{ round: null, sold: 2, mid: false }] },
+    ],
+  },
+};
+const LIST = [{ id: RECAP.id, started_at: RECAP.started_at, duration_sec: 7500, complete: true },
+              { id: "session-20261124-200000", started_at: "2026-11-24T20:00:00", duration_sec: 600, complete: false }];
+
+test("语言确实是中文（不然下面全是空转）", () => {
+  assert.equal(require("../web/i18n.js").UI_LANG, "zh");
+});
+
+test("摘要：两样都有、缺一样、都没有、没有场次", () => {
+  assert.equal(R.recapSummary({ heard_pct: 96, breaks: 2 }), "最近一场：听到 96%，断了 2 次");
+  assert.equal(R.recapSummary({ heard_pct: 96, breaks: 0 }), "最近一场：听到 96%，断了 0 次");
+  assert.equal(R.recapSummary({ heard_pct: 95.6, breaks: null }), "最近一场：听到 96%");
+  assert.equal(R.recapSummary({ heard_pct: null, breaks: 1 }), "最近一场：断了 1 次");
+  assert.equal(R.recapSummary({ heard_pct: null, breaks: null }), "最近一场");
+  assert.equal(R.recapSummary(null), "还没有");
+  assert.equal(R.recapSummary(undefined), "还没有");
+  assert.equal(R.recapSummary({ heard_pct: 250, breaks: 1 }), "最近一场：听到 100%，断了 1 次");
+});
+
+test("日期：同一年不写年，别的年写年，认不出返回 null", () => {
+  assert.equal(R.recapWhen("2026-11-25T20:14:03", NOW), "11 月 25 日 20:14");
+  assert.equal(R.recapWhen("2025-01-05T08:05:00", NOW), "2025 年 1 月 5 日 08:05");
+  assert.equal(R.recapWhen("2026-11-25T20:14:03"), "11 月 25 日 20:14");
+  assert.equal(R.recapWhen("nope", NOW), null);
+  assert.equal(R.recapWhen(null, NOW), null);
+  assert.equal(R.recapWhen("2026-13-01T00:00:00", NOW), null);
+});
+
+test("时长：小时和分、只有分、不到一分、不是数", () => {
+  assert.equal(R.recapDuration(7500), "2 小时 5 分");
+  assert.equal(R.recapDuration(7200), "2 小时");
+  assert.equal(R.recapDuration(2100), "35 分");
+  assert.equal(R.recapDuration(59), "不到 1 分");
+  assert.equal(R.recapDuration(null), null);
+  assert.equal(R.recapDuration(-1), null);
+});
+
+test("估的数带约，数出来的不带", () => {
+  assert.equal(R.recapHeardText({ pct: 96 }), "约 96%");
+  assert.equal(R.recapHeardText({ pct: null }), null);
+  assert.equal(R.recapBreaksText(2), "2 次");
+  assert.equal(R.recapSoldText(12), "约卖 12 件");
+  assert.equal(R.recapRenewText(3), "续开 3 次");
+  assert.equal(R.recapJoin(["约卖 12 件", null, "续开 3 次"]), "约卖 12 件，续开 3 次");
+});
+
+test("一轮：轮号、卖了多少、中途才看到", () => {
+  assert.equal(R.recapRoundText({ round: 2, sold: 6, mid: false }), "第 2 轮：约卖 6 件");
+  assert.equal(R.recapRoundText({ round: 1, sold: 4, mid: true }), "第 1 轮：约卖 4 件（中途才看到）");
+  assert.equal(R.recapRoundText({ round: null, sold: 0 }), "这一轮：约卖 0 件");
+});
+
+test("下拉的一项：日期、时长，没有收尾记录的加后缀", () => {
+  assert.equal(R.recapOptionText(LIST[0], NOW), "11 月 25 日 20:00 · 2 小时 5 分");
+  assert.equal(R.recapOptionText(LIST[1], NOW), "11 月 24 日 20:00 · 10 分（没有收尾记录）");
+  assert.equal(R.recapOptionText({ started_at: null, duration_sec: null, complete: true }, NOW), "时间不明");
+});
+
+test("概况各行：有闪购记录才有闪购那一行；算不出的行是 null", () => {
+  const rows = R.recapRows(RECAP, NOW);
+  assert.deepEqual(rows.map((r) => r.k), ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词提醒", "弹幕", "闪购"]);
+  assert.equal(rows.find((r) => r.k === "声音听到").v, "约 96%");
+  assert.equal(rows.find((r) => r.k === "字幕").v, "410");
+  assert.equal(rows.find((r) => r.k === "闪购").v, "约卖 12 件，续开 3 次");
+  const bare = R.recapRows(Object.assign({}, RECAP, { flash: { has_rounds: false }, comments: null, heard: { pct: null } }), NOW);
+  assert.ok(!bare.some((r) => r.k === "闪购"));
+  assert.equal(bare.find((r) => r.k === "弹幕").v, null);
+  assert.equal(bare.find((r) => r.k === "声音听到").v, null);
+  assert.deepEqual(R.recapRows(null), []);
+});
+
+test("页脚：三句；没有收尾记录时第四句；都只写看到的", () => {
+  const notes = R.recapNotes(RECAP);
+  assert.equal(notes.length, 3);
+  assert.match(notes[0], /约/);
+  assert.match(notes[2], /续开次数/);
+  assert.equal(R.recapNotes(Object.assign({}, RECAP, { complete: false })).length, 4);
+  for (const n of R.recapNotes({ complete: false })) observed(n);
+});
+
+test("渲染：没有场次、读不出、完整一页", () => {
+  const doc = makeDoc();
+  const box = doc.createElement("div");
+  R.renderRecap(doc, box, null, [], NOW);
+  assert.equal(box.textContent, "还没有可以回顾的场次。");
+  R.renderRecap(doc, box, null, LIST, NOW);
+  assert.equal(box.textContent, "读不出这一场的记录。");
+  R.renderRecap(doc, box, RECAP, LIST, NOW);
+  assert.deepEqual(box.querySelectorAll(".recap-k").map((e) => e.textContent),
+                   ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词提醒", "弹幕", "闪购"]);
+  const names = box.querySelectorAll(".recap-product-name");
+  assert.equal(names[0].textContent, "Calm Gel Mask (Fictional)");
+  assert.equal(names[0].getAttribute("translate"), "no");
+  assert.equal(names[1].textContent, "未命名商品");
+  const rounds = box.querySelectorAll(".recap-round").map((e) => e.textContent);
+  assert.deepEqual(rounds, ["第 1 轮：约卖 4 件（中途才看到）", "第 2 轮：约卖 6 件", "这一轮：约卖 2 件"]);
+  assert.equal(box.querySelectorAll(".recap-foot").length, 3);
+  // 重画先清掉旧的
+  R.renderRecap(doc, box, Object.assign({}, RECAP, { flash: { has_rounds: false } }), LIST, NOW);
+  assert.equal(box.querySelectorAll(".recap-product").length, 0);
+  assert.ok(box.textContent.includes("这一场没有闪购记录。"));
+});
+
+test("渲染下拉：选中指定的一场，其余按顺序", () => {
+  const doc = makeDoc();
+  const select = doc.createElement("select");
+  R.renderRecapSelect(doc, select, LIST, LIST[1].id, NOW);
+  const opts = select.children;
+  assert.equal(opts.length, 2);
+  assert.equal(opts[0].getAttribute("value"), LIST[0].id);
+  assert.equal(opts[1].getAttribute("selected"), "selected");
+  assert.equal(opts[0].hasAttribute("selected"), false);
+  R.renderRecapSelect(doc, select, [], null, NOW);
+  assert.equal(select.children.length, 0);
+});

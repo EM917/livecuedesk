@@ -161,7 +161,7 @@ function recapRows(recap, nowMs) {
 
 function recapEl(doc, tag, cls, text) {
   var el = doc.createElement(tag);
-  if (cls) el.setAttribute("class", cls);
+  if (cls) el.className = cls;
   if (text !== undefined && text !== null) el.textContent = text;
   return el;
 }

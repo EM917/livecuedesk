@@ -62,9 +62,42 @@ def _read_head(path):
     return rec if rec is not None and rec.get("type") == "session_start" else None
 
 
+STAT_KEYS = ("audio_sec", "heard_span_sec", "monitored_sec", "breaks")
+
+
+def _lacks_stats(end):
+    """session_end 里没有听到、断了几次要用的字段（没带结束原因的收尾不并拉流汇总）：audio_sec、breaks 缺一，
+    或者 heard_span_sec、monitored_sec 一个都没有。"""
+    return (_num(end.get("audio_sec")) is None or _int(end.get("breaks")) is None
+            or (_num(end.get("heard_span_sec")) is None and _num(end.get("monitored_sec")) is None))
+
+
+def _tail_done(found):
+    end = found["session_end"]
+    if end is None:
+        return False
+    return found["stream_summary"] is not None or not _lacks_stats(end)
+
+
+def _stats(end, summary):
+    """听到、断了几次用的数：先 session_end，它缺的那一项再用最后一条 stream_summary 的（逐项补）。都没有返回 None。"""
+    if end is None:
+        return summary
+    if summary is None:
+        return end
+    out = {}
+    for key in STAT_KEYS:
+        value = end.get(key)
+        if _num(value) is None:
+            value = summary.get(key)
+        if _num(value) is not None:
+            out[key] = value
+    return out
+
+
 def _tail_records(path):
     """从文件尾往前找最后一条 session_end 和最后一条 stream_summary：{"session_end": rec 或 None, "stream_summary": …}。
-    先读最后 64 KB，两样都没找到再翻倍，最多 8 MB。"""
+    先读最后 64 KB，找不齐再翻倍，最多 8 MB。session_end 的听到、断了几次字段不全时，继续往前找 stream_summary 来补。"""
     found = {"session_end": None, "stream_summary": None}
     try:
         size = os.path.getsize(path)
@@ -83,9 +116,9 @@ def _tail_records(path):
                             rec = _loads(line)
                             if rec is not None and rec.get("type") == kind:
                                 found[kind] = rec
-                    if found["session_end"] is not None:
+                    if _tail_done(found):
                         break
-                if found["session_end"] is not None or start == 0 or window >= TAIL_MAX_BYTES:
+                if _tail_done(found) or start == 0 or window >= TAIL_MAX_BYTES:
                     return found
                 window *= 2
     except OSError:
@@ -184,7 +217,7 @@ def list_recaps(limit=LIST_LIMIT, exclude=None, directory=None):
             continue
         tail = _tail_records(path)
         end, summary = tail["session_end"], tail["stream_summary"]
-        stats = end or summary
+        stats = _stats(end, summary)
         if stats is None:
             continue                        # 只有头：什么都没听到
         duration = _duration(head, end, summary)
@@ -247,7 +280,7 @@ def recap_of(session_id, directory=None):
                         dropped += 1
     except OSError:
         return None
-    stats = end or summary
+    stats = _stats(end, summary)
     reason = end.get("reason") if end else None
     comments = _int(end.get("comments_received")) if end else None
     out = {"v": VERSION, "id": session_id, "started_at": head.get("started_at"),

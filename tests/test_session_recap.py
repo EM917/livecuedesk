@@ -65,6 +65,33 @@ def test_a_failed_reconnect_end_keeps_every_break(tmp_path):
     assert sr.recap_of("session-20261125-200000", tmp_path)["breaks"] == 3
 
 
+def test_a_session_end_without_reason_or_stream_fields_is_filled_in_from_the_last_stream_summary(tmp_path):
+    bare_end = {"type": "session_end", "ended_at": "2026-11-25T22:00:00"}       # audit.close() 没带原因：不并拉流汇总
+    write(tmp_path, "session-20261125-200000",
+          [head(), seg(), summary(**dict(STATS, breaks=1)), seg(seq=2), summary(**STATS), bare_end])
+    out = sr.recap_of("session-20261125-200000", tmp_path)
+    assert out["complete"] is True and out["end_reason"] is None and out["duration_sec"] == 7200
+    assert out["heard"] == {"audio_sec": 6800.0, "span_sec": 7200.0, "pct": 94, "basis": "heard"}
+    assert out["breaks"] == 3                                # 没有结束原因：不知道是不是被外面结束的，不减一
+    row = sr.list_recaps(directory=tmp_path)[0]
+    assert row["complete"] is True and row["heard_pct"] == 94 and row["breaks"] == 3
+    # 逐项补：session_end 自己有的那一项不被汇总盖掉
+    write(tmp_path, "session-20261125-210000",
+          [head("2026-11-25T21:00:00"), seg(), summary(**STATS),
+           end("user_stop", ended="2026-11-25T23:00:00", breaks=5)])
+    out = sr.recap_of("session-20261125-210000", tmp_path)
+    assert out["breaks"] == 4 and out["heard"]["pct"] == 94
+
+
+def test_the_tail_keeps_looking_for_a_stream_summary_when_session_end_lacks_the_fields(tmp_path):
+    bare_end = {"type": "session_end", "ended_at": "2026-11-25T22:00:00"}
+    filler = [seg(seq=i) for i in range(1, 900)]            # 比起始的 64 KB 尾巴还长：汇总在更前面
+    write(tmp_path, "session-20261125-200000", [head(), summary(**STATS)] + filler + [bare_end])
+    assert (tmp_path / "session-20261125-200000.jsonl").stat().st_size > sr.TAIL_START_BYTES
+    row = sr.list_recaps(directory=tmp_path)[0]
+    assert row["heard_pct"] == 94 and row["breaks"] == 3
+
+
 def test_a_session_without_session_end_uses_the_last_stream_summary(tmp_path):
     write(tmp_path, "session-20261125-200000",
           [head(), seg(), summary(**dict(STATS, breaks=1)), seg(seq=2), summary(**dict(STATS, breaks=2))])

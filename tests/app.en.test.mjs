@@ -26,7 +26,7 @@ const CJK = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\
 const MODULE_TEXT = {
   ids: new Set(["share-btn-text", "share-btn-count", "connect-hint-text", "switch-confirm",
                 "watch-mode", "watch-desc", "watch-state", "sc-summary", "engine-active",
-                "alert-note", "lang-summary", "ui-lang-system"]),
+                "alert-note", "lang-summary", "ui-lang-system", "recap-summary"]),
   classes: new Set(["alert-tier", "session-sep"]),
   optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限（默认）」
 };

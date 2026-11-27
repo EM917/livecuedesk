@@ -441,13 +441,33 @@ def _disk_reply(server, lang):
     return {"disk_inventory": i18n.render(dict(server.config["disk"], type="disk"), lang)}
 
 
+def _recap_reply():
+    """点开「每场回顾」（#recap-head）时后端回的 recap（web/recap.js 按它画整页）：一场收尾了的、带闪购的概况（虚构的商品名）。
+    形状同 app/session_recap.py recap_of；数字是手写的样例，只为让页面把各行、闪购的折叠项和页脚都画出来给扫描看。"""
+    rounds = [{"round": 1, "sold": 4, "renewals": 1, "restocked": 0, "mid": True, "observed_sec": 240.0,
+               "end": "round_changed", "stock_total": 20, "opened_at": "2026-09-28T19:10:00"},
+              {"round": 2, "sold": 7, "renewals": 0, "restocked": 2, "mid": False, "observed_sec": 600.0,
+               "end": "left_live", "stock_total": 20, "opened_at": "2026-09-28T19:20:00"}]
+    recap = {"v": 1, "id": "session-20260928-190000", "started_at": "2026-09-28T19:00:00",
+             "ended_at": "2026-09-28T20:00:00", "duration_sec": 3600, "complete": True, "end_reason": "user_stop",
+             "heard": {"audio_sec": 3400.0, "span_sec": 3540.0, "pct": 96, "basis": "heard"}, "breaks": 2,
+             "captions": 410, "alerts": 0, "comments": 1200,
+             "flash": {"has_rounds": True, "rounds": 2, "sold": 11, "renewals": 1, "link_changes": 1, "dropped": 0,
+                       "products": [{"title": "Calm Gel Mask (Fictional)", "sold": 11, "renewals": 1, "rounds": rounds}]}}
+    return {"type": "recap", "asked": "latest", "recap": recap,
+            "list": [{"id": recap["id"], "started_at": recap["started_at"], "duration_sec": 3600, "complete": True,
+                      "heard_pct": 96, "breaks": 2},
+                     {"id": "session-20260927-190000", "started_at": "2026-09-27T19:00:00", "duration_sec": 5400,
+                      "complete": False, "heard_pct": None, "breaks": None}]}
+
+
 def _home_idle(tmp):
     with i18n.use("en"):
         server = _server("en", tmp)
         return _scenario("home-idle", "desktop", "en", _desktop_messages(server, "en"),
-                         replies=_disk_reply(server, "en"),
+                         replies=dict(_disk_reply(server, "en"), recap_get=_recap_reply()),
                          clicks=["#sc-head", "#engine-head", "#watch-head", "#disk-head",
-                                 "#lang-head", "#input-help-btn"])
+                                 "#lang-head", "#input-help-btn", "#recap-head"])
 
 
 def _home_zh(tmp):

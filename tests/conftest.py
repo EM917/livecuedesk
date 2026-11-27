@@ -28,6 +28,8 @@ def _keep_audit_out_of_the_real_log_dir(tmp_path, monkeypatch):
     from app import audit
 
     monkeypatch.setattr(audit, "LOG_DIR", tmp_path / "logs")
+    # 动作记录（app/action_log.py）优先看这个环境变量：开发机上设过它，测试就会写进别处
+    monkeypatch.delenv("TLT_ACTION_LOG_DIR", raising=False)
 
 
 @pytest.fixture(autouse=True)

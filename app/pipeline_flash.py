@@ -25,7 +25,8 @@
 - 不借报警、incident、status、顶部提示条来提醒（CLAUDE.md 第六条）：提醒只是顶栏按钮自己变色；
 - 不碰 TikTok。控制只替人按开始、停止、继续，再就是拉起它的后台（开专用 Chrome、进 TikTok 页面的是那个后台，不是本程序）：
   不新建闪购、不改价、不加商品，第一次的确认框照旧在专用 Chrome 里点。
-不写审计、不写 session 日志。settings 只读 flash_sale 这个键里本机指定的位置，不写（写是第 6 步「选一下它在哪」）。
+不写审计、不写 session 日志；另写本机动作记录（app/action_log.py，§14：开始、停止、继续每按一次留一笔带编号的记录，
+界面上看不到，写失败只计数、不挡指令）。settings 只读 flash_sale 这个键里本机指定的位置，不写（写是第 6 步「选一下它在哪」）。
 终端只在状态跳变、找没找到、发控制指令、open 没打开、拉起后台时打一行（中文），不打印商品标题、记录正文，也绝不打印控制密钥。
 
 内置拉起（0.21.0，_open_flash_helper 走 flash/ 那条路）的几条底线：
@@ -51,10 +52,12 @@ flash_sale.stop_precheck、_flash_stop_run：停止在出事时也要发得出�
 挡不住存心冒充的进程。
 """
 import asyncio
+import random
 import sys
 import time
 from urllib.parse import urlsplit
 
+from . import action_log
 from . import flash_sale
 from . import settings as _settings
 from .i18n import L, LN
@@ -130,6 +133,17 @@ class FlashSaleMixin:
         self._flash_launch_said = None  # 这一次拉起已经写进浮层的进度句（「正在打开…」）；拉起结束就清掉。见 _open_flash_helper
         self._flash_mono = time.monotonic   # 陈旧、卡住、等生效都按单调时钟计（合盖睡眠时它不走，见 StatusTracker）
         self._flash_retry_sleep = asyncio.sleep   # 停止两次尝试之间的等待（测试换成拨钟的假 sleep）
+        # 本机动作记录（app/action_log.py，§14）。记录的时间和编号的随机数可注入（测试钉死，不然终端、记录逐字节比不了）
+        self._flash_now = time.time
+        self._flash_rand = lambda: random.getrandbits(16)
+        self._flash_actions = action_log.ActionLog(now=lambda: self._flash_now())
+        self._flash_cmds = []           # 最近 4 条指令 [{"cmd": 编号, "carried": 请求体里真带了 request_id 吗}]，最近的在后
+        self._flash_ctl_cmd = None      # 此刻 self._flash_ctl 是哪条指令的（None = 没有进度）；不放进 self._flash_ctl 本身
+        self._flash_closed = None       # 最近一条被接受的指令在哪一刻收掉了进度 {"cmd", "at"（单调时钟）}，observed 对号用
+        self._flash_arm_gap = None      # 最近一次 fire 离它的 arm 多少毫秒（_flash_take_arm 顺手存的）
+        self._flash_obs_prev = None     # 上一跳 _flash_observe 记下的 {fresh, page, running, paused}
+        self._flash_prev_page = None
+        self._flash_ls = None           # last_stop 的基线 {"key": …}；None = 还没读到过
 
     # ---- 启动、停止 ----
 
@@ -283,11 +297,15 @@ class FlashSaleMixin:
         self._flash_reap()
         kind, value = await self._flash_fetch(self._flash_url)
         base = self._flash_base = self._flash_tracker.update(kind, value, self._flash_mono())
+        owner = self._flash_ctl_cmd             # 等生效的是哪条指令：check_control 收掉进度之前取
         event = self._flash_check_control(base)
+        if self._flash_ctl is None and owner is not None:
+            self._flash_ctl_cmd = None
+            self._flash_closed = {"cmd": owner, "at": self._flash_mono()}
         await self._flash_refresh()
         self._flash_log_transition(base)
         if event is not None:
-            await self._flash_control_event(*event)
+            await self._flash_control_event(*event, cmd=owner)
 
     def _flash_reap(self):
         """每一跳轮询顺手做：这次运行里拉起的后台要是已经退出，poll 一次把它回收掉（不然它在进程表里一直留着一行），
@@ -411,22 +429,81 @@ class FlashSaleMixin:
                 what = "没有回话" if why == "no_answer" else "返回的内容读不出"   # i18n: terminal
                 print("[警告] 闪购助手：{} {}（{}）".format(self._flash_url, what, why))
 
-    def _flash_log_control(self, action, error, detail=None, tries=1, retrying=False):
+    def _flash_log_control(self, action, error, detail=None, tries=1, retrying=False, cmd=None):
         """终端一行中文：「闪购助手：中控请求开始 → 已接受 / 没有接受（代码）」，没发出、连不上、没回话另有说法。
         停止再试过的（tries > 1）末尾带「第 n 次」「一共试了 n 次」；retrying：停止第一次没被接受、接下来要再试。
         不打密钥、不打商品标题：detail 只会是读密钥的原因代码、没发的原因（schema、page，或停止当场读 /status 时的
-        原因代码，见 _flash_control、flash_sale.stop_precheck），或者异常的类型名。"""
+        原因代码，见 _flash_control、flash_sale.stop_precheck），或者异常的类型名。
+        cmd 只在这一次请求体真带了 request_id 时才传（调用方判断）：行尾多一个「（编号 …）」。闸关、重试作废、
+        被拒的行不传，整行同 0.21.2。"""
         name = _CTL_NAMES.get(action, action)
+        tail = "" if cmd is None else "（编号 {}）".format(cmd)   # i18n: terminal
         if error is None:
             more = "" if tries <= 1 else "（第 {} 次）".format(tries)   # i18n: terminal
-            print("[信息] 闪购助手：中控请求{} → 已接受{}".format(name, more))
+            print("[信息] 闪购助手：中控请求{} → 已接受{}{}".format(name, more, tail))
             return
         code = error if detail is None else "{}：{}".format(error, detail)   # i18n: terminal
         if retrying:
             more = "，{} 秒内每 {} 秒再试".format(flash_sale.STOP_RETRY_SEC, flash_sale.STOP_RETRY_GAP_SEC)   # i18n: terminal
         else:
             more = "" if tries <= 1 else "，一共试了 {} 次".format(tries)   # i18n: terminal
-        print("[警告] 闪购助手：中控请求{} → {}（{}）{}".format(name, _CTL_OUTCOMES.get(error, _CTL_REFUSED), code, more))
+        print("[警告] 闪购助手：中控请求{} → {}（{}）{}{}".format(name, _CTL_OUTCOMES.get(error, _CTL_REFUSED), code, more, tail))
+
+    # ---- 本机动作记录（app/action_log.py，§14） ----
+
+    def _flash_record(self, kind, **fields):
+        """写一行动作记录，加上这一场的名字和直播状态。任何出错都吞掉：记录挡不了指令。写失败、写满了各在终端说一次。"""
+        try:
+            log = self._flash_actions
+            log.write(kind, session=action_log.session_name(self), live=action_log.live_state(self), **fields)
+            while True:
+                notice = log.pop_notice()
+                if notice is None:
+                    break
+                if notice == "write_failed":
+                    self._flash_log_once("actions:write_failed", "[警告] 闪购助手：动作记录写不进去，之后写得进去时补一行说明")
+                elif notice == "capped":
+                    self._flash_log_once("actions:capped", "[警告] 闪购助手：动作记录今天写满了，后面的不再记（停止留了余量）")
+        except Exception:
+            pass
+
+    def _flash_begin(self, action, rejected=False, reason=None, prev_cmd=None, with_id=False):
+        """一条指令开始：取一个编号、记进最近几条、写 request 行 → 编号。rejected 的（没发、不会发）with_id 恒为 False。
+        编号取不出（不该发生）就返回 None：后面所有记录的位置都容许 None。"""
+        try:
+            taken = {item["cmd"] for item in self._flash_cmds}
+            cmd = action_log.new_command_id(self._flash_now(), self._flash_rand, taken)
+            self._flash_cmds = (self._flash_cmds + [{"cmd": cmd, "carried": False}])[-4:]
+            base = self._flash_base or {}
+            self._flash_record("request", cmd=cmd, action=action, origin="page" if CONTROL_SOURCE.get() == "page" else "local",
+                               rejected=rejected, reason=reason, app_version=base.get("app_version"),
+                               with_id=bool(with_id) and not rejected, arm_gap_ms=self._flash_arm_gap if action == "start" else None,
+                               prev_cmd=prev_cmd)
+            return cmd
+        except Exception:
+            return None
+
+    def _flash_use_id(self, version=None):
+        """这次的请求体要不要带编号：闪购助手版本 ≥ 0.10.0。version 缺省取最近一次轮询读到的。"""
+        if version is None:
+            version = (self._flash_base or {}).get("app_version")
+        return flash_sale.supports_request_id(version)
+
+    def _flash_mark_carried(self, cmd, carried):
+        for item in self._flash_cmds:
+            if item["cmd"] == cmd:
+                item["carried"] = bool(carried)
+
+    def _flash_carried(self, cmd):
+        """这条指令的请求体真带了 request_id 吗（终端行的编号后缀只在这时加）→ 编号或 None。"""
+        for item in self._flash_cmds:
+            if item["cmd"] == cmd and item["carried"]:
+                return cmd
+        return None
+
+    def _flash_note_result(self, cmd, action, error, detail=None, tries=1, rejected=False, prev_cmd=None):
+        self._flash_record("result", cmd=cmd, action=action, ok=error is None, error=error, detail=detail,
+                           tries=tries, rejected=rejected, prev_cmd=prev_cmd)
 
     # ---- 「打开闪购助手」 ----
 
@@ -762,9 +839,12 @@ class FlashSaleMixin:
             return None
         if action != "stop" and flash_sale.START_ENABLED is not True:
             print("[信息] 闪购助手：中控请求{} → 没有发出（开始、继续还没开放）".format(_CTL_NAMES[action]))
+            cmd = self._flash_begin(action, rejected=True, reason="gate_closed")
+            self._flash_note_result(cmd, action, "gate_closed", rejected=True)
             return None
         if action != "stop" and CONTROL_SOURCE.get() != "page":
-            self._spawn(self._flash_control_refused(action, "local_only"))
+            cmd = self._flash_begin(action, rejected=True, reason="local_only")
+            self._spawn(self._flash_control_refused(action, "local_only", cmd=cmd))
             return None
         ctl = self._flash_ctl
         if ctl is not None and ctl["phase"] == "sending":
@@ -775,26 +855,36 @@ class FlashSaleMixin:
                 return None
             problem = self._flash_take_arm(msg)
             if problem is not None:
-                self._spawn(self._flash_control_refused(action, "not_confirmed", problem))
+                cmd = self._flash_begin(action, rejected=True, reason=problem)
+                self._spawn(self._flash_control_refused(action, "not_confirmed", problem, cmd=cmd))
                 return None
         if action == "stop":
             self._flash_arm = None          # 停下了：之前点的第一下作废
             if ctl is not None and ctl["phase"] == "retrying":
                 return None
+            prev_cmd = self._flash_ctl_cmd
+            cmd = self._flash_begin(action, prev_cmd=prev_cmd, with_id=self._flash_use_id())
             self._flash_ctl = {"action": "stop", "phase": "sending", "until": None}
-            self._spawn(self._flash_stop_run(ctl))
+            self._flash_ctl_cmd = cmd
+            self._spawn(self._flash_stop_run(ctl, cmd, prev_cmd))
             return None
         if ctl is not None and ctl["phase"] == "retrying":
             # 停止还在等着再试：作废。_flash_stop_run 醒来看到进度换了人，就不再发
             print("[信息] 闪购助手：中控请求{}，停止的重试作废".format(_CTL_NAMES.get(action, action)))
             self._flash_ctl = ctl = None
+            self._flash_ctl_cmd = None
         refusal = self._flash_tracker.control_refusal()
         if refusal is not None:
             detail = None if refusal == "not_ok" else refusal
-            self._spawn(self._flash_control_refused(action, "no_status", detail))
+            cmd = self._flash_begin(action, rejected=True, reason="no_status")
+            self._spawn(self._flash_control_refused(action, "no_status", detail, cmd=cmd))
             return None
+        prev_cmd = self._flash_ctl_cmd
+        use_id = self._flash_use_id()
+        cmd = self._flash_begin(action, prev_cmd=prev_cmd, with_id=use_id)
         self._flash_ctl = {"action": action, "phase": "sending", "until": None}
-        self._spawn(self._flash_control_run(action, ctl))
+        self._flash_ctl_cmd = cmd
+        self._spawn(self._flash_control_run(action, ctl, cmd, prev_cmd, use_id))
         return None
 
     def _flash_arm_start(self, arm_id):
@@ -809,6 +899,7 @@ class FlashSaleMixin:
         too_soon（离 arm 不到 START_GUARD_SEC 秒：双击一次）、too_late（满 START_CONFIRM_SEC 秒）。
         不管对不对得上，arm 都用掉了（只认一次）：要开始就再点两下。"""
         arm, self._flash_arm = self._flash_arm, None
+        self._flash_arm_gap = None
         if msg.get("step") != "fire":
             return "no_step"
         if arm is None:
@@ -816,21 +907,23 @@ class FlashSaleMixin:
         if msg.get("id") != arm["id"]:
             return "other_arm"
         gap = self._flash_mono() - arm["at"]
+        self._flash_arm_gap = int(max(0.0, gap) * 1000)
         if gap < flash_sale.START_GUARD_SEC:
             return "too_soon"
         if gap >= flash_sale.START_CONFIRM_SEC:
             return "too_late"
         return None
 
-    async def _flash_control_refused(self, action, error, detail=None):
+    async def _flash_control_refused(self, action, error, detail=None, cmd=None):
         self._flash_log_control(action, error, detail)
+        self._flash_note_result(cmd, action, error, detail, rejected=True)
         try:
             await self._flash_refresh()   # 停止的重试刚作废时，页面上的「正在重试…」要收掉；别的时候状态没变，不发
         except Exception:
             pass
         await self._flash_send_result(action, error)
 
-    async def _flash_stop_run(self, prev):
+    async def _flash_stop_run(self, prev, cmd=None, prev_cmd=None):
         """停止（_flash_control 已经把进度记成在途）：当场读一次 /status、读密钥、发 POST /stop（_flash_stop_attempt），
         没被接受、而且是「过一会儿就能收」的那几种（flash_sale.stop_should_retry：连不上、发出了没回话、闪购助手回
         busy、loading、no_response；当场读 /status 连不上、没读懂也算），隔 STOP_RETRY_GAP_SEC 秒再试，直到收到别的结果，
@@ -847,12 +940,12 @@ class FlashSaleMixin:
         try:
             while True:
                 tries += 1
-                attempt = asyncio.ensure_future(self._flash_stop_attempt())
+                attempt = asyncio.ensure_future(self._flash_stop_attempt(cmd))
                 try:
                     await self._flash_refresh()   # 同 _flash_control_run：先发出去，再把 phase=sending 发布出去
                 except Exception:
                     pass
-                error, detail, retry = await attempt
+                error, detail, retry, carried = await attempt
                 if self._flash_ctl is not mine:
                     finished = True
                     return                        # 在途时进度不会换人（_flash_control 都丢掉）；保险
@@ -861,7 +954,7 @@ class FlashSaleMixin:
                     break
                 mine = self._flash_ctl = {"action": "stop", "phase": "retrying", "until": None}
                 if tries == 1:
-                    self._flash_log_control("stop", error, detail, retrying=True)
+                    self._flash_log_control("stop", error, detail, retrying=True, cmd=cmd if carried else None)
                 try:
                     await self._flash_refresh()
                 except Exception:
@@ -875,12 +968,15 @@ class FlashSaleMixin:
         finally:
             if not finished and self._flash_ctl is mine:
                 self._flash_ctl = prev
+                self._flash_ctl_cmd = prev_cmd
         if error is None:
             self._flash_ctl = {"action": "stop", "phase": "waiting",
                                "until": self._flash_mono() + flash_sale.CONTROL_WAIT_SEC}
         else:
             self._flash_ctl = prev
-        self._flash_log_control("stop", error, detail, tries=tries)
+            self._flash_ctl_cmd = prev_cmd
+        self._flash_log_control("stop", error, detail, tries=tries, cmd=cmd if carried else None)
+        self._flash_note_result(cmd, "stop", error, detail, tries=tries, prev_cmd=prev_cmd)
         if error is None:
             self._flash_boost_until = self._flash_mono() + flash_sale.BOOST_SEC
             self._flash_wake()
@@ -890,28 +986,48 @@ class FlashSaleMixin:
             pass
         await self._flash_send_result("stop", error, tries)
 
-    async def _flash_stop_attempt(self):
-        """停止的一次尝试 → (error, detail, 要不要再试)。error 为 None 是接受了。当场读一次 /status
+    async def _flash_stop_attempt(self, cmd=None):
+        """停止的一次尝试 → (error, detail, 要不要再试, 请求体里带了编号吗)。error 为 None 是接受了。当场读一次 /status
         （flash_sale.stop_precheck：连得上、schema 是 1 才往下走），再读密钥、发 POST /stop。密钥只在这里的一个
-        局部变量里待到交给 _flash_post（同 _flash_control_run）。后端自己出错：failed，不再试。"""
+        局部变量里待到交给 _flash_post（同 _flash_control_run）。后端自己出错：failed，不再试。
+        带不带编号看这一次当场读到的回话里的 app_version（先 normalize）：≥ 0.10.0 才带。带了编号却收到 http_400、
+        http_403（老一点的闪购助手不认新的请求体）：同一次尝试里马上不带编号再发一次，不睡、不算一次再试，detail 记
+        retry_no_id。没发出去的（当场读不了、读不到密钥）第四个值是 False。"""
         try:
             kind, value = await self._flash_fetch(self._flash_url)
             pre = flash_sale.stop_precheck(kind, value)
             if pre is not None:
-                return pre
+                return pre + (False,)
+            version = None
+            try:
+                norm = flash_sale.normalize(value)
+                version = norm["app_version"] if norm is not None else None
+            except Exception:
+                version = None
             token, why = self._flash_read_token()
             if token is None:
-                return "no_token", why, False
+                return "no_token", why, False, False
+            carried = cmd is not None and flash_sale.supports_request_id(version)
+            self._flash_mark_carried(cmd, carried)
+            if carried:
+                error = await self._flash_post("stop", token, self._flash_ctl_base, request_id=cmd)
+                if error in ("http_400", "http_403"):
+                    self._flash_mark_carried(cmd, False)
+                    error = await self._flash_post("stop", token, self._flash_ctl_base)
+                    token = None
+                    return error, "retry_no_id", flash_sale.stop_should_retry(error), False
+                token = None
+                return error, None, flash_sale.stop_should_retry(error), True
             post = self._flash_post("stop", token, self._flash_ctl_base)
             token = None
             error = await post
-            return error, None, flash_sale.stop_should_retry(error)
+            return error, None, flash_sale.stop_should_retry(error), False
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            return "failed", type(exc).__name__, False
+            return "failed", type(exc).__name__, False, False
 
-    async def _flash_control_run(self, action, prev):
+    async def _flash_control_run(self, action, prev, cmd=None, prev_cmd=None, use_id=False):
         """开始、继续（停止走 _flash_stop_run）：读密钥 → 发 POST → 收结果，结果用 flash_control_result 广播给控制页。
         不自动重发（直播助手平台轮廓 §9.2 第 7 条：只有停止再试）。
         - 读不到密钥：不发，error=no_token（终端带原因代码，例如 missing）；
@@ -929,7 +1045,12 @@ class FlashSaleMixin:
             if token is None:
                 error, detail = "no_token", why
             else:
-                post = asyncio.ensure_future(self._flash_post(action, token, self._flash_ctl_base))
+                request_id = cmd if (use_id and cmd is not None) else None
+                self._flash_mark_carried(cmd, request_id is not None)
+                if request_id is None:
+                    post = asyncio.ensure_future(self._flash_post(action, token, self._flash_ctl_base))
+                else:
+                    post = asyncio.ensure_future(self._flash_post(action, token, self._flash_ctl_base, request_id=request_id))
                 token = None
                 try:
                     await self._flash_refresh()
@@ -948,7 +1069,9 @@ class FlashSaleMixin:
                                        "until": self._flash_mono() + flash_sale.CONTROL_WAIT_SEC}
                 else:
                     self._flash_ctl = prev
-        self._flash_log_control(action, error, detail)
+                    self._flash_ctl_cmd = prev_cmd
+        self._flash_log_control(action, error, detail, cmd=self._flash_carried(cmd))
+        self._flash_note_result(cmd, action, error, detail, prev_cmd=prev_cmd)
         if error is None:
             self._flash_boost_until = self._flash_mono() + flash_sale.BOOST_SEC
             self._flash_wake()
@@ -982,13 +1105,16 @@ class FlashSaleMixin:
                 event = "not_seen", action
         return event
 
-    async def _flash_control_event(self, kind, action):
+    async def _flash_control_event(self, kind, action, cmd=None):
         name = _CTL_NAMES.get(action, action)
+        self._flash_record("seen", cmd=cmd, action=action, event=kind)
+        carried = self._flash_carried(cmd)
+        tail = "" if carried is None else "（编号 {}）".format(carried)   # i18n: terminal
         if kind == "done":
-            print("[信息] 闪购助手：中控请求{} → 已生效".format(name))
+            print("[信息] 闪购助手：中控请求{} → 已生效{}".format(name, tail))
             return
         # 只写看到的：这么久没看到它生效，不猜为什么（第八条）
-        print("[警告] 闪购助手：中控请求{} → {} 秒内没看到生效".format(name, flash_sale.CONTROL_WAIT_SEC))
+        print("[警告] 闪购助手：中控请求{} → {} 秒内没看到生效{}".format(name, flash_sale.CONTROL_WAIT_SEC, tail))
         await self._flash_send_result(action, "not_seen")
 
     async def _flash_send_result(self, action, error, tries=1):

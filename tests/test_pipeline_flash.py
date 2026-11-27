@@ -858,14 +858,16 @@ NAMES = {"start": "开始", "stop": "停止", "resume": "继续"}
 
 class FakePost:
     """假的 post_control：记下 (动作, 密钥, 地址)，回 result（None = 已接受）；raises 不为 None 时抛它；
-    gate 不为 None 时先等它放行（模拟在途的请求）。"""
+    gate 不为 None 时先等它放行（模拟在途的请求）。request_id 另存进 request_ids（calls 仍是三元组）。"""
 
     def __init__(self, result=None, raises=None, gate=None):
         self.result, self.raises, self.gate = result, raises, gate
         self.calls = []
+        self.request_ids = []
 
-    async def __call__(self, action, token, base):
+    async def __call__(self, action, token, base, request_id=None):
         self.calls.append((action, token, base))
+        self.request_ids.append(request_id)
         if self.gate is not None:
             await self.gate.wait()
         if self.raises is not None:
@@ -1010,7 +1012,7 @@ def test_the_start_gate_closed_leaves_a_stop_retry_alone(monkeypatch, tmp_path):
         await apoll(p, clock, sample("idle"))
         answers = ["busy", None]
 
-        async def post(a, tok, base):
+        async def post(a, tok, base, request_id=None):
             return answers.pop(0)
 
         wake = asyncio.Event()
@@ -1256,7 +1258,7 @@ def test_stop_that_was_not_accepted_yet_is_sent_again_every_three_seconds(first,
     p._flash_fetch, fetched = _fetches(sample("running"))
     calls = []
 
-    async def post_then_accept(action, tok, base):
+    async def post_then_accept(action, tok, base, request_id=None):
         calls.append(action)
         return first if len(calls) < 3 else None
 
@@ -1304,7 +1306,7 @@ def test_stop_retries_end_on_the_first_answer_that_is_not_a_retry_code(second, s
     poll(p, clock, sample("running"))
     answers = ["busy", second]
 
-    async def post(action, tok, base):
+    async def post(action, tok, base, request_id=None):
         return answers.pop(0)
 
     p._flash_post = post
@@ -1354,7 +1356,7 @@ def test_starting_while_stop_waits_to_retry_cancels_the_retries(action, tmp_path
         posted = []
         wake = asyncio.Event()
 
-        async def post(a, tok, base):
+        async def post(a, tok, base, request_id=None):
             posted.append(a)
             return "busy" if a == "stop" else None
 

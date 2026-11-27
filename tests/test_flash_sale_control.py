@@ -13,6 +13,7 @@ import asyncio
 import errno
 import json
 import os
+import re
 import socket
 import stat
 import sys
@@ -36,8 +37,10 @@ LEAKS = ("7e577e57", "c0dec0de")      # 假密钥的一截：哪儿都不许出�
 
 # ---- 照契约检查的假闪购助手 ----------------------------------------------------------------------
 
-def contract_problems(request, body, port, token):
-    """契约「控制(0.8.0 起)」的五条防冒充条件，逐条查，返回没满足的那几条的编号（空表 = 全满足）。"""
+def contract_problems(request, body, port, token, modern=False):
+    """契约「控制(0.8.0 起)」的五条防冒充条件，逐条查，返回没满足的那几条的编号（空表 = 全满足）。
+    modern=True 是闪购助手 0.10.0 起的请求体规则：超过 1024 字符回 403（编号 5）；不是 JSON 对象回 400（编号 6）；
+    source、request_id 有的话得合 [A-Za-z0-9._:-]{1,64}，不合回 400（编号 6）；别的键不管。"""
     headers = request.headers
     bad = []
     if headers.get("Host") not in ("127.0.0.1:%d" % port, "localhost:%d" % port):
@@ -53,21 +56,40 @@ def contract_problems(request, body, port, token):
         doc = json.loads(body) if len(body) <= 1024 else None
     except ValueError:
         doc = None
+    if modern:
+        if len(body) > 1024:
+            bad.append(5)
+        elif not isinstance(doc, dict):
+            bad.append(6)
+        else:
+            for key in ("source", "request_id"):
+                if key in doc and not (isinstance(doc[key], str)
+                                       and re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", doc[key])):
+                    bad.append(6)
+                    break
+        return bad
     if doc not in ({}, {"source": "tlt"}):
         bad.append(5)
     return bad
 
 
-def fake_helper(seen, token=FAKE_TOKEN, reply=None, actions=fs.CONTROL_ACTIONS):
+def fake_helper(seen, token=FAKE_TOKEN, reply=None, actions=fs.CONTROL_ACTIONS, modern=False):
     """POST /start、/stop、/resume：先照契约查，不满足回 403（什么都不做）；满足了交给 reply，缺省回
-    200 {"ok":true,"accepted":<动作>}。每个请求记进 seen（方法、路径、请求头、请求体、没满足的条件）。"""
+    200 {"ok":true,"accepted":<动作>}。每个请求记进 seen（方法、路径、请求头、请求体、没满足的条件、请求体里的
+    request_id）。modern=True 照闪购助手 0.10.0 起的请求体规则查（见 contract_problems）：不合的回 400（编号 6）或 403（编号 5）。"""
     async def handle(request):
         port = request.transport.get_extra_info("sockname")[1]
         body = await request.read()
-        problems = contract_problems(request, body, port, token)
+        problems = contract_problems(request, body, port, token, modern)
+        try:
+            rid = json.loads(body).get("request_id")
+        except (ValueError, AttributeError):
+            rid = None
         seen.append({"method": request.method, "path": request.path, "headers": dict(request.headers),
-                     "body": body, "problems": problems})
+                     "body": body, "problems": problems, "request_id": rid})
         if problems:
+            if modern and problems == [6]:
+                return web.json_response({"ok": False, "error": "bad_request"}, status=400)
             return web.json_response({"ok": False, "error": "forbidden"}, status=403)
         if reply is not None:
             return await reply(request)

@@ -710,6 +710,27 @@
             </div>
           </div>
 
+          <!-- 每场回顾：一场直播过后，从本机的审计记录里数出这一场的概况（听到多少、断了几次、字幕、提醒、弹幕、
+               闪购续开和卖出，app/session_recap.py）。和字幕记录一样放在设置分组里、默认收起、永不自动展开，
+               不弹窗、不响、不变色、不放首页（CLAUDE.md 第六条）。摘要＝最近一场（config.recap_summary，recap.js recapSummary）；
+               点开才向后端要整页（recap_get），每次点开都回到最近一场。设置分组在直播中整块隐藏 -->
+          <div id="recap-card" class="set-item">
+            <button id="recap-head" class="set-row" type="button" aria-expanded="false" aria-controls="recap-body">
+              <span class="set-icon indigo" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M3 13V8.5h2.2V13H3Zm3.9 0V3h2.2v10H6.9Zm3.9 0V6h2.2v7h-2.2Z"/>
+                </svg>
+              </span>
+              <span class="set-name" data-en="Session Recap">每场回顾</span>
+              <span id="recap-summary" class="set-value"></span>
+              <span class="set-chevron" aria-hidden="true"></span>
+            </button>
+            <div id="recap-body" class="set-body hidden">
+              <select id="recap-select" aria-label="选择场次" data-en-aria-label="Choose a session"></select>
+              <div id="recap-view" class="recap-view" aria-live="polite"></div>
+            </div>
+          </div>
+
           <!-- 磁盘空间：程序往硬盘放的模型和日志散在三处，用户看不到也没地方删。
                实测一台用了三周的机器缓存里躺着 50 多 GB，一半是本程序不用的模型。
                展开时才向服务端要盘点（见 app.js diskHead 的点击处理） -->
@@ -896,6 +917,7 @@
   <script src="/static/live-ui.js?v=9"></script>
   <script src="/static/guard.js?v=6"></script>
   <script src="/static/flash.js?v=7"></script>
+  <script src="/static/recap.js?v=1"></script>
   <script src="/static/app.js?v=105"></script>
 </body>
 </html>

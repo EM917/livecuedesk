@@ -1917,6 +1917,21 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .tr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 #transcript-status:empty { display: none; }
 
+/* ---------- 设置行：每场回顾 ----------
+   下拉在上、概况一张两列的表、闪购按商品折叠（原生 details）、页脚几句小字。行本身默认收起，永不自动展开 */
+#recap-select { width: 100%; }
+.recap-view { margin-top: 12px; }
+.recap-grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.recap-k { color: var(--label-2); }
+.recap-v { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.recap-flash { margin-top: 12px; border-top: 0.5px solid var(--separator); }
+.recap-product { padding: 8px 0; border-bottom: 0.5px solid var(--separator); }
+.recap-product-head { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; }
+.recap-product-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recap-product-sum { flex: none; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.recap-round { margin: 6px 0 0 16px; font-size: var(--fs-footnote); color: var(--label-2); }
+.recap-foot { margin-top: 8px; }
+
 /* ---------- 连接中 ----------
    字幕区中央：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」。
    已有字幕时（.inline）改成字幕末尾一行、跟 .cap 同宽左对齐，不遮旧字幕 */

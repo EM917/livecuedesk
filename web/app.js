@@ -235,6 +235,12 @@
   var transcriptStatusEl = document.getElementById("transcript-status");
   var transcriptExportBtn = document.getElementById("transcript-export");
   var transcriptDirBtn = document.getElementById("transcript-dir-btn");
+  var recapHead = document.getElementById("recap-head");
+  var recapBody = document.getElementById("recap-body");
+  var recapSummaryEl = document.getElementById("recap-summary");
+  var recapSelect = document.getElementById("recap-select");
+  var recapView = document.getElementById("recap-view");
+  var wantedRecapId = "latest";    // 页面等的是哪一场的回包："latest" 或场次 id；回包带 asked，对不上的是迟到的旧回包，丢掉
 
   // 设置分组的行：展开状态记在行的 aria-expanded 上（CSS 据此转箭头），内容区
   // 照旧靠 .hidden 收放。引擎、报警、输入说明这三行没有额外的开合时机，直接
@@ -258,6 +264,8 @@
   bindRow(inputHelpBtn, inputHelp);
   bindRow(langHead, langBody);
   bindRow(transcriptHead, transcriptBody);
+  // 每场回顾（#recap-card）不用 bindRow：展开时还要向后端要整页数据。先读这一刻是不是收着的，再改开合，
+  // 再发 recap_get（不带 id = 最近一场）。每次展开都回到最近一场（选过某一场、收起、再展开也一样）；永不自动展开
 
   // 手机同看卡片（#share-card）：只在打开期间监听 0.0.0.0，控制面本身始终只在
   // 127.0.0.1；这张卡片只发/收 viewer_share / viewer_rotate，看不到任何观众数据
@@ -1373,6 +1381,7 @@
           renderLang(msg.config);
           reloadForLang(msg.config);
           renderTranscripts(msg.config.transcripts);
+          renderRecapSummary(msg.config.recap_summary);
         }
         break;
       case "update_available":
@@ -1452,6 +1461,8 @@
         }
         // 新的一场开始时后端推一次已经存了几场（字幕记录行的摘要）
         if ("transcripts" in msg) renderTranscripts(msg.transcripts);
+        // 每一场收尾后后端重算一次最近一场的摘要（每场回顾行的小字）
+        if ("recap_summary" in msg) renderRecapSummary(msg.recap_summary);
         // 浮窗开了 / 关了（含监听结束时服务端替我们关掉）：按钮跟着变
         if ("float_window" in msg) applyFloatConfig(msg.float_window);
         break;
@@ -1545,6 +1556,10 @@
         break;
       case "viewer":
         renderShare(msg);
+        break;
+      // 点开「每场回顾」或翻到某一场的回包（只在页面要过才有；asked 对不上的是迟到的旧回包）
+      case "recap":
+        applyRecap(msg);
         break;
       // 闪购助手的状态变了（形状同 hello 的 config.flash_sale）
       case "flash_sale":
@@ -5188,6 +5203,52 @@
   }
   if (transcriptDirBtn) {
     transcriptDirBtn.addEventListener("click", function () { send({ type: "open_transcripts_dir" }); });
+  }
+
+  // ---- 每场回顾（设置分组里的一行，app/pipeline_recap.py、web/recap.js） ----
+  function renderRecapSummary(info) {
+    if (recapSummaryEl) recapSummaryEl.textContent = recapSummary(info);
+  }
+  function recapNote(text) {
+    if (!recapView) return;
+    while (recapView.firstChild) recapView.removeChild(recapView.firstChild);
+    var p = document.createElement("p");
+    p.className = "set-note";
+    p.textContent = text;
+    recapView.appendChild(p);
+  }
+  function askRecap(id) {
+    wantedRecapId = id || "latest";
+    var msg = { type: "recap_get" };
+    if (id) msg.id = id;
+    if (!send(msg)) {
+      recapNote(L("与本地服务断开，正在重连——稍候再试。",
+                  "Lost connection to the local service. Reconnecting… Try again in a moment."));
+    }
+  }
+  function applyRecap(msg) {
+    if (!recapView || !recapSelect) return;
+    if (msg.asked !== wantedRecapId) return;        // 迟到的旧回包
+    var list = Array.isArray(msg.list) ? msg.list : [];
+    var shown = msg.recap && msg.recap.id ? msg.recap.id : null;
+    recapSelect.classList.toggle("hidden", !list.length);
+    renderRecapSelect(document, recapSelect, list, shown, Date.now());
+    renderRecap(document, recapView, msg.recap || null, list, Date.now());
+  }
+  if (recapHead && recapBody) {
+    recapHead.addEventListener("click", function () {
+      var opening = recapBody.classList.contains("hidden");
+      setRowOpen(recapHead, recapBody, opening);
+      if (opening) {
+        recapNote(L("正在读取…", "Loading…"));
+        askRecap(null);
+      }
+    });
+  }
+  if (recapSelect) {
+    recapSelect.addEventListener("change", function () {
+      if (recapSelect.value) askRecap(recapSelect.value);
+    });
   }
 
   // ---- 界面语言（spec §3.4、§3.5） ----

@@ -1,0 +1,388 @@
+"""闪购助手的四类事在顶部持续提示里各出一条（app/pipeline_flash_remind.py）。
+
+绝不碰本机真的闪购助手：抓取换成假的（照 tests/test_pipeline_flash.py），跑真的 _flash_tick，
+单调时钟由用例自己拨。tests/conftest.py 默认把这个功能关掉（TLT_FLASH_REMIND=0），这里的用例自己打开。
+钉住：四类各自凭哪个字段认；每天都有的「等批准」不出条；主播自己点的停止、同传发的停止不算自己停了；
+同一件事只一条、没了就撤、点 × 收起以后不再挂；开关；手机收不到；中英成对、只写观察。
+"""
+import copy
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from app import i18n, settings, viewer
+from app.i18n import CJK
+from app.pipeline import Pipeline
+from app.pipeline_flash_remind import (DIALOG_INCIDENT, FAILING_INCIDENT, GONE_INCIDENT, REMIND_INCIDENTS,
+                                       STOPPED_INCIDENT, remind_enabled)
+from tests.helpers import run
+from tests.test_pipeline_flash import bare_pipeline, iso, sample
+
+FLASH_REMIND_ON = True        # tests/conftest.py 默认关掉这个功能；有这个标记的文件不关（见 _flash_remind_is_off_unless_…）
+START_WALL = datetime(2026, 11, 27, 21, 0, 0, tzinfo=timezone.utc).timestamp()
+AT_OLD = "2026-11-26T22:00:00+08:00"
+AT_NEW = "2026-11-27T21:05:09+08:00"
+AT_NEWER = "2026-11-27T21:30:00+08:00"
+
+
+@pytest.fixture(autouse=True)
+def remind_on(monkeypatch):
+    monkeypatch.delenv("TLT_FLASH_REMIND", raising=False)
+
+
+def stop(at, by, how="idle", rid=None):
+    return {"at": at, "how": how, "by": by, "request_id": rid}
+
+
+def doc(name="running", **over):
+    return dict(sample(name), **over)
+
+
+class Rig:
+    """真的 _flash_tick，假的抓取；dt 是这一跳离上一跳多少秒（单调时钟）。"""
+
+    def __init__(self):
+        self.p = bare_pipeline()
+        self.mono = 1000.0
+        self.p._flash_mono = lambda: self.mono
+
+    async def tick(self, step, dt=3.0):
+        self.mono += dt
+
+        async def fetch(url):
+            if isinstance(step, dict):
+                body = copy.deepcopy(step)
+                body["updated_at"] = iso(START_WALL + self.mono)
+                return "ok", body
+            return step
+        self.p._flash_fetch = fetch
+        await self.p._flash_tick()
+
+    def shown(self, key):
+        return self.p._incident_shown(key)
+
+    def incidents(self):
+        return sorted((self.p.server.config.get("incidents") or {}))
+
+    def sent(self):
+        return [m for m in self.p.server.sent if m.get("type") == "incident"]
+
+
+# ---- 有弹窗要他处理（paused_reason=awaiting_approval） --------------------------------------------
+
+def test_a_waiting_confirmation_shows_after_ten_seconds_and_goes_when_answered():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("awaiting"))
+        await rig.tick(doc("awaiting"))
+        await rig.tick(doc("awaiting"))
+        assert rig.incidents() == []                              # 刚弹出来：不到 10 秒不打扰
+        await rig.tick(doc("awaiting"))
+        await rig.tick(doc("awaiting"))
+        assert rig.incidents() == [DIALOG_INCIDENT]
+        item = rig.shown(DIALOG_INCIDENT)
+        assert item["level"] == "warn" and "确认框" in item["text"]
+        await rig.tick(doc("awaiting"))
+        assert len(rig.sent()) == 1                               # 同一件事只一条，不反复发
+        await rig.tick(doc("running"))
+        assert rig.incidents() == []
+        assert rig.sent()[-1]["level"] == "clear"
+    run(go())
+
+
+# ---- 连着没执行成（paused_reason=error） -----------------------------------------------------------
+
+def test_repeated_failures_show_at_once_and_go_when_resumed():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == [FAILING_INCIDENT]
+        assert "连续失败" in rig.shown(FAILING_INCIDENT)["text"]
+        await rig.tick(doc("running"))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_approvals_waiting_every_day_and_a_cutoff_time_show_no_notice():
+    async def go():
+        rig = Rig()
+        for _ in range(12):
+            await rig.tick(doc("running", approvals_pending=3, cutoff_at="2026-11-27T23:30:00+08:00"))
+        assert rig.incidents() == [] and rig.sent() == []
+        for _ in range(6):                                          # 没开始、不暂停也不出
+            await rig.tick(doc("idle"))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_pauses_that_are_not_in_the_four_stay_in_the_top_bar_button_only():
+    async def go():
+        rig = Rig()
+        for reason in ("captcha", "user_interaction", "not_started"):
+            for _ in range(8):
+                await rig.tick(doc("running", paused_reason=reason))
+        for _ in range(8):
+            await rig.tick(doc("running", page="captcha"))
+        assert rig.incidents() == []
+    run(go())
+
+
+# ---- 没了或连不上 -------------------------------------------------------------------------------
+
+def test_a_helper_that_was_running_and_stops_answering_shows_after_thirty_seconds_and_goes_when_back():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        await rig.tick(doc("running"))
+        await rig.tick(("unreachable", None))                       # 第一次没查到：交回上一份，不算
+        assert rig.incidents() == []
+        await rig.tick(("unreachable", None), dt=15)                # 第二次：交出「连不上」，开始计时
+        await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []
+        await rig.tick(("unreachable", None), dt=15)                # 连着 30 秒
+        assert rig.incidents() == [GONE_INCIDENT]
+        await rig.tick(("unreachable", None), dt=15)
+        assert len([m for m in rig.sent() if m["id"] == GONE_INCIDENT]) == 1
+        await rig.tick(doc("running"))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_unreadable_replies_count_the_same_as_not_connecting():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        for _ in range(6):
+            await rig.tick(("bad_response", "no_answer"), dt=15)
+        assert rig.incidents() == [GONE_INCIDENT]
+    run(go())
+
+
+def test_a_helper_that_was_not_running_leaving_is_not_a_notice():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("idle"))
+        await rig.tick(doc("idle"))
+        for _ in range(8):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []
+        rig2 = Rig()                                                # 开着、但从没连上过
+        for _ in range(8):
+            await rig2.tick(("unreachable", None), dt=15)
+        assert rig2.incidents() == []
+        rig3 = Rig()                                                # 停止在排队时它退了：不算
+        await rig3.tick(doc("running", stop_pending=True))
+        await rig3.tick(doc("running", stop_pending=True))
+        for _ in range(8):
+            await rig3.tick(("unreachable", None), dt=15)
+        assert rig3.incidents() == []
+    run(go())
+
+
+def test_the_not_responding_notice_goes_away_when_the_dialog_or_failure_cannot_be_read_any_more():
+    async def go():
+        rig = Rig()
+        for _ in range(6):
+            await rig.tick(doc("awaiting"))
+        assert rig.incidents() == [DIALOG_INCIDENT]
+        await rig.tick(("unreachable", None))
+        await rig.tick(("unreachable", None), dt=15)
+        assert DIALOG_INCIDENT not in rig.incidents()
+    run(go())
+
+
+# ---- 自己停了（last_stop.by == auto） ------------------------------------------------------------
+
+def stopped_run(by, running=False):
+    return doc("idle" if not running else "running", running=running, paused_reason=None,
+               last_stop=stop(AT_NEW, by))
+
+
+def test_a_stop_the_helper_made_by_itself_shows_and_goes_when_started_again():
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))      # 基线
+        assert rig.incidents() == []
+        await rig.tick(stopped_run("auto"))
+        assert rig.incidents() == [STOPPED_INCIDENT]
+        item = rig.shown(STOPPED_INCIDENT)
+        assert "自己停了" in item["text"] and "不会再自动续上" in item["text"] and "{time}" not in item["text"]
+        await rig.tick(stopped_run("auto"))
+        assert len([m for m in rig.sent() if m["id"] == STOPPED_INCIDENT]) == 1
+        await rig.tick(stopped_run("auto", running=True))                         # 人重新开始了
+        assert rig.incidents() == []
+    run(go())
+
+
+@pytest.mark.parametrize("by", ["panel", "tlt", None, "launcher", "someone"])
+def test_a_stop_by_the_streamer_by_this_app_or_by_an_unknown_party_is_not_a_notice(by):
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        for _ in range(4):
+            await rig.tick(stopped_run(by))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_a_stop_that_was_already_there_when_the_app_started_is_only_a_baseline():
+    async def go():
+        rig = Rig()
+        for _ in range(6):
+            await rig.tick(stopped_run("auto"))
+        assert rig.incidents() == []
+        await rig.tick(doc("idle", last_stop=stop(AT_NEWER, "auto", how="six")))     # 之后新的一回才算
+        assert rig.incidents() == [STOPPED_INCIDENT]
+    run(go())
+
+
+def test_an_old_helper_that_reports_no_last_stop_never_raises_this_one():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        await rig.tick(doc("running"))
+        for _ in range(4):
+            await rig.tick(doc("idle", running=False))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_a_newer_stop_by_the_streamer_takes_the_notice_away():
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        await rig.tick(stopped_run("auto"))
+        assert rig.incidents() == [STOPPED_INCIDENT]
+        await rig.tick(doc("idle", last_stop=stop(AT_NEWER, "panel", how="panel")))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_the_stop_is_read_only_when_the_page_is_ok_for_two_polls_in_a_row():
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        await rig.tick(doc("idle", page="loading", running=False, last_stop=stop(AT_NEW, "auto")))
+        await rig.tick(doc("idle", page="ok", running=False, last_stop=stop(AT_NEW, "auto")))   # 只连着一跳 ok
+        assert rig.incidents() == []
+        await rig.tick(doc("idle", page="ok", running=False, last_stop=stop(AT_NEW, "auto")))
+        assert rig.incidents() == [STOPPED_INCIDENT]
+    run(go())
+
+
+# ---- 收起、开关 ---------------------------------------------------------------------------------
+
+def test_after_the_close_button_the_same_event_is_not_shown_again_but_a_new_one_is():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running", paused_reason="error"))
+        item = rig.shown(FAILING_INCIDENT)
+        assert await rig.p._dismiss_incident(FAILING_INCIDENT, item["ts"])
+        assert rig.incidents() == []
+        for _ in range(4):
+            await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == []                                # 同一回事：不再挂
+        await rig.tick(doc("running"))
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == [FAILING_INCIDENT]                # 没了又来了：新的一回
+    run(go())
+
+
+def test_the_four_are_dismissible_and_kept_off_the_phone():
+    assert set(REMIND_INCIDENTS) <= set(Pipeline.DISMISSABLE_INCIDENTS)
+    assert set(REMIND_INCIDENTS) <= set(viewer.PRIVATE_INCIDENT_IDS)
+    assert not any(k.startswith("session:") for k in REMIND_INCIDENTS)      # 跨场保留，不在换场时被清
+    for key in REMIND_INCIDENTS:
+        msg = {"type": "incident", "id": key, "level": "warn", "text": "x", "ts": 1.0}
+        assert viewer.filter_payload(msg) is None
+
+
+def test_the_environment_switch_and_the_setting_turn_it_off_and_take_a_shown_one_away(monkeypatch):
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == [FAILING_INCIDENT]
+        settings.save_setting("flash_remind_enabled", False)
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == []
+        settings.save_setting("flash_remind_enabled", True)
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == [FAILING_INCIDENT]
+        monkeypatch.setenv("TLT_FLASH_REMIND", "0")
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_the_switch_is_on_when_nothing_is_set(monkeypatch):
+    monkeypatch.delenv("TLT_FLASH_REMIND", raising=False)
+    assert remind_enabled() is True
+
+
+def test_a_failure_inside_never_stops_the_poll(monkeypatch, capsys):
+    async def go():
+        rig = Rig()
+
+        async def boom(*a, **k):
+            raise RuntimeError("x")
+        monkeypatch.setattr(rig.p, "_incident", boom)
+        await rig.tick(doc("running", paused_reason="error"))
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.p._flash_base["conn"] == "ok"
+    run(go())
+    assert capsys.readouterr().out.count("闪购助手提醒：出错") == 1
+
+
+# ---- 文字 --------------------------------------------------------------------------------------
+
+def texts():
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        await rig.tick(stopped_run("auto"))
+        await rig.tick(stopped_run("auto", running=True))
+        for _ in range(6):
+            await rig.tick(doc("awaiting"))
+        await rig.tick(doc("running", paused_reason="error"))
+        for _ in range(6):
+            await rig.tick(("unreachable", None), dt=15)
+        return {m["id"]: m for m in rig.sent() if m["level"] != "clear"}
+    return run(go())
+
+
+def test_the_text_is_a_pair_with_the_effect_first_and_observations_only():
+    out = texts()
+    assert set(out) == set(REMIND_INCIDENTS)
+    causal = re.compile(r"(?i)because|due to|caused by|probably|likely|因为|由于|导致|可能是|原因")
+    for key, msg in out.items():
+        zh = str(msg["text"])
+        with i18n.use("en"):
+            en = i18n.render(msg)["text"]
+        assert zh and en and en != zh and not CJK.search(en), key
+        assert not causal.search(zh) and not causal.search(en), key
+        assert "{" not in zh and "{" not in en, key
+        assert "闪购" in zh and "Flash Sale" in en, key
+    assert "自己停了" in str(out[STOPPED_INCIDENT]["text"])
+    assert re.search(r"\d\d:\d\d", str(out[STOPPED_INCIDENT]["text"]))
+
+
+def test_the_new_file_leaves_no_secrets_or_requests_behind():
+    """只读轮询交出的状态：不发请求、不读密钥、不发控制指令。读语法树，注释和文档串不算。"""
+    import ast
+    src = (Path(__file__).resolve().parent.parent / "app" / "pipeline_flash_remind.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    names |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    for banned in ("post_control", "_flash_post", "_flash_read_token", "read_control_token", "fetch_status",
+                   "_flash_fetch", "_flash_control", "_open_flash_helper", "spawn_launcher", "audit"):
+        assert banned not in names, banned
+    assert json.dumps(sorted(names))                                         # 名字都是纯字符串

@@ -374,3 +374,55 @@ def test_main_execs_the_original_command_when_it_should_not_supervise(monkeypatc
     monkeypatch.setattr(supervisor, "run", lambda *a, **k: pytest.fail("不该看护"))
     supervisor.main(["--", "/fake/python", "main.py", "--demo"])
     assert execs == [["/fake/python", "main.py", "--demo"]]
+
+
+# ---- S3 复查（反方）后加的几条：等着重启时不另起一份、第一次起不来往外抛、已起来的不再 exec ------------------
+
+def test_a_second_launch_during_the_restart_wait_prints_a_line_and_does_not_exec(tmp_path, monkeypatch, capsys):
+    supervisor._write_json_atomic(supervisor.supervisor_json_path(),
+                                  {"wrapper_pid": 777, "child_pid": 778, "state": "restarting"})
+    alive = lambda pid: True        # noqa: E731
+    ps = lambda pid: "python -m app.supervisor -- x"        # noqa: E731
+    assert supervisor.should_supervise([], {}, tmp_path, ps=ps, pid_alive=alive) == (False, "restarting_wait")
+    # 运行中：和以前一样不看护、照常 exec；已停手（弹框里）：可以接着看护
+    for state, expected in (("running", (False, "already_supervised")), ("stopped", (True, "ok"))):
+        supervisor._write_json_atomic(supervisor.supervisor_json_path(),
+                                      {"wrapper_pid": 777, "child_pid": 778, "state": state})
+        assert supervisor.should_supervise([], {}, tmp_path, ps=ps, pid_alive=alive) == expected
+    execs = []
+    monkeypatch.setattr(supervisor, "_exec", lambda argv: execs.append(list(argv)))
+    monkeypatch.setattr(supervisor, "should_supervise", lambda *a, **k: (False, "restarting_wait"))
+    assert supervisor.main(["--", "/fake/python", "main.py"]) == 0
+    assert execs == [] and "重新打开" in capsys.readouterr().out
+
+
+def test_the_record_says_restarting_during_the_backoff_and_stopped_when_giving_up():
+    states = []
+    rig = Rig([(70, 100), (70, 100), (70, 100), (70, 100)])
+    real = rig.sup._set_state
+    rig.sup._set_state = lambda state: (states.append(state), real(state))[1]
+    rig.run()
+    assert states.count("restarting") == 3 and states[-1] == "stopped"
+
+
+def test_a_first_spawn_that_raises_goes_out_to_the_caller_instead_of_being_swallowed():
+    rig = Rig([(0, 1)])
+
+    def boom(argv, env):
+        raise OSError("popen failed")
+
+    rig.sup.spawn = boom
+    with pytest.raises(OSError):
+        rig.run()
+
+
+def test_an_interrupt_after_the_child_started_waits_for_it_and_never_starts_a_second_one():
+    rig = Rig([(0, 1)])
+    real_start = rig.sup._start_child
+
+    def start_then_interrupt(*a, **k):
+        real_start(*a, **k)
+        raise KeyboardInterrupt()
+
+    rig.sup._start_child = start_then_interrupt
+    assert rig.run() == 0 and len(rig.spawned) == 1

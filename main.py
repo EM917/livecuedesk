@@ -1248,9 +1248,11 @@ def _run_main():
         traceback.print_exc()
         try:
             from app.window_close import flush_evidence
-            flush_evidence()
         except BaseException:
-            pass
+            def flush_evidence():          # 连这个都 import 不了：没有要等的，照样退出
+                return 0
+        # 直接一句 flush_evidence()（它自己不抛）：tests/test_asr_evidence.py 的语法树检查只认这种写法
+        flush_evidence()
         os._exit(crash_exit.EXIT_CRASH)
 
 

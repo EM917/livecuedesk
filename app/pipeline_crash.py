@@ -31,6 +31,34 @@ class CrashResumeMixin:
     CRASH_RESUMED_INCIDENT = "session:crash_resumed"
     CRASH_RESTART_INCIDENT = "session:crash_restart"
 
+    # 接着听的标记比「最后一次心跳」新鲜多久算数：超过 LIVE_BEAT_MAX_AGE_SEC 再加这么久还没开起来，就当没接着听
+    RESUME_FRESH_SLACK_SEC = 300
+
+    @classmethod
+    def _crash_resume_is_fresh(cls, info):
+        """开场时用：接着听的标记（_crash_resume）还新鲜吗。没有标记、心跳不是整数、或心跳距现在太久都是否。"""
+        try:
+            beat = (info or {}).get("beat")
+            if not (isinstance(beat, int) and not isinstance(beat, bool)):
+                return False
+            return int(time.time()) - beat <= crash_exit.LIVE_BEAT_MAX_AGE_SEC + cls.RESUME_FRESH_SLACK_SEC
+        except Exception:
+            return False
+
+    def _clear_unused_crash_resume(self):
+        """接着听的 start 走完了还没被开场用掉（_update_session_extras 会把它们清掉）：两个属性都清。不抛。
+        只有当前这条管线任务自己走到这里才清（旧任务晚到的收尾不许碰新一场刚设下的）。"""
+        try:
+            import asyncio
+            task = getattr(self, "_stream_task", None)
+            if task is not None and asyncio.current_task() is not task:
+                return
+            if getattr(self, "_resume_reason", None) == "crash":
+                self._resume_reason = None
+            self._crash_resume = None
+        except Exception:
+            pass
+
     # ---- 记号文件的读写删（都不许外抛）----------------------------------------------------------
 
     def _live_marker_warn(self, what, exc):

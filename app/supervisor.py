@@ -49,6 +49,11 @@ RESTART_ENV_KEYS = ("TLT_CRASH_RESTART", "TLT_RESTART_NO", "TLT_PREV_PID", "TLT_
                     "TLT_PREV_RAN_SEC")
 QUIT_INTENT_NAME = "quit-intent.json"     # 和 app/crash_exit.quit_intent_path 同一个文件名
 SUPERVISOR_JSON_NAME = "supervisor.json"
+# supervisor.json 里的 state：running 子进程在跑；restarting 崩了、正在等着重新起（这时再双击不许另起一份）；
+# stopped 已经停手（弹框里），这时再双击可以接着看护
+STATE_RUNNING = "running"
+STATE_RESTARTING = "restarting"
+STATE_STOPPED = "stopped"
 
 # 到限停手时弹的框：中文一段、空一行、英文一段，不依赖界面语言设置（这时 Python 还读不到它）
 DIALOG_TITLE = "TikTok 直播同传 · TikTok Live Translator"
@@ -146,19 +151,33 @@ def _write_json_atomic(path, data):
         return False
 
 
-def another_supervisor_alive(ps=None, pid_alive=None, path=None):
-    """这个文件夹里已经有一个活着的看护：logs/supervisor.json 里的 wrapper_pid 还活着，而且它的命令行里有
-    app.supervisor。只看，不动它。"""
+def _alive_record(ps=None, pid_alive=None, path=None):
+    """这个文件夹里活着的看护的记录（logs/supervisor.json 里的 wrapper_pid 还活着，而且它的命令行里有
+    app.supervisor）；没有就是 None。只看，不动它。"""
     record = _read_json(supervisor_json_path() if path is None else path)
     if not record:
-        return False
+        return None
     pid = record.get("wrapper_pid")
     if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0 or pid == os.getpid():
-        return False
+        return None
     if not (_pid_alive if pid_alive is None else pid_alive)(pid):
-        return False
+        return None
     text = (_ps_command if ps is None else ps)(pid)
-    return isinstance(text, str) and "app.supervisor" in text
+    if isinstance(text, str) and "app.supervisor" in text:
+        return record
+    return None
+
+
+def another_supervisor_alive(ps=None, pid_alive=None, path=None):
+    """这个文件夹里已经有一个活着的、还在看护的看护（已经停手的不算：它在弹框里，只剩等着退出）。"""
+    record = _alive_record(ps=ps, pid_alive=pid_alive, path=path)
+    return record is not None and record.get("state") != STATE_STOPPED
+
+
+def supervisor_restarting(ps=None, pid_alive=None, path=None):
+    """活着的看护此刻正在等着重新起程序（崩了、退避中）：这时再起一份会撞端口、撞窗口。"""
+    record = _alive_record(ps=ps, pid_alive=pid_alive, path=path)
+    return record is not None and record.get("state") == STATE_RESTARTING
 
 
 def should_supervise(argv, environ, root, ps=None, pid_alive=None):
@@ -166,6 +185,7 @@ def should_supervise(argv, environ, root, ps=None, pid_alive=None):
 
     不看护：TLT_SUPERVISE=0；根目录有 .no-supervise；带 --demo / --doctor / -h / --help；带直播间地址或流地址
     （main.py 里 url 是位置参数，以 http:// 或 https:// 开头）；已有一个活着的看护。
+    原因代码 restarting_wait 是其中特别的一种：看护正等着重启，调用方不要 exec，打一句话就退出。
     不看护时调用方照原样 exec 原命令，行为和今天逐字节相同。"""
     if str((environ or {}).get(NO_SUPERVISE_ENV, "")).strip() == "0":
         return False, "env_off"
@@ -180,6 +200,8 @@ def should_supervise(argv, environ, root, ps=None, pid_alive=None):
             return False, "flag"
         if not arg.startswith("-") and arg.startswith(NO_SUPERVISE_URL_PREFIXES):
             return False, "url_argument"
+    if supervisor_restarting(ps=ps, pid_alive=pid_alive):
+        return False, "restarting_wait"
     if another_supervisor_alive(ps=ps, pid_alive=pid_alive):
         return False, "already_supervised"
     return True, "ok"
@@ -336,10 +358,18 @@ class Supervisor:
         return True
 
     # -- 主循环 --
-    def _write_record(self):
-        record = {"wrapper_pid": os.getpid(), "child_pid": self.child_pid, "started_at": int(self.wall())}
-        if not _write_json_atomic(supervisor_json_path(), record):
+    def _write_record(self, state=STATE_RUNNING, strict=True):
+        record = {"wrapper_pid": os.getpid(), "child_pid": self.child_pid, "started_at": int(self.wall()),
+                  "state": state}
+        if not _write_json_atomic(supervisor_json_path(), record) and strict:
             raise _NoSupervision()
+
+    def _set_state(self, state):
+        """只改状态（等着重启、已停手）：写不了不算看护起不来，照常往下走。"""
+        try:
+            self._write_record(state, strict=False)
+        except Exception:
+            pass
 
     def _start_child(self, restart_env=None, extra_args=()):
         env = dict(self.environ)
@@ -411,6 +441,7 @@ class Supervisor:
 
     def _give_up(self, reason, returncode, count, quick):
         minutes = WINDOW_SEC // 60
+        self._set_state(STATE_STOPPED)
         name = self.log_path.name if self.log_path is not None else "-"
         self.say("[警告] 看护：停止重启（原因代码 {}，退出码 {}，{} 分钟内崩溃 {} 次，其中开机即崩 {} 次）".format(
             reason, returncode, minutes, count, quick))
@@ -459,6 +490,7 @@ class Supervisor:
                 delay = BACKOFF_SEC[min(count, len(BACKOFF_SEC)) - 1]
                 self.say("[信息] 看护：上一个进程（PID {}）退出码 {}，{} 秒后第 {} 次重启".format(
                     self.child_pid, returncode, delay, count))
+                self._set_state(STATE_RESTARTING)
                 if not self._sleep_interruptibly(delay):
                     self.say("[信息] 看护：等待重启时收到退出信号，不再重启")
                     return _exit_code_of(returncode)
@@ -475,17 +507,27 @@ class Supervisor:
             if self.child is None:
                 raise
             return self._passthrough()
-        except Exception as exc:
+        except BaseException as exc:
+            # 程序一次都没起来过：不管出的是什么错（Popen 失败、信号装不上后的 KeyboardInterrupt……），
+            # 都往外抛给 main() 去直接 exec 原命令，宁可没有看护也不能让程序起不来
+            if self.child is None:
+                raise
+            # 子进程已经起来了：绝不再起第二份，只等它退出
             self.say("[警告] 看护：自己出错（{}），不再看护，等子进程退出".format(type(exc).__name__))
             return self._passthrough()
 
     def _passthrough(self):
-        """看护自己出了错但子进程已经起来了：不重启、不再起第二份，只等它退出并照抄退出码。"""
-        try:
-            code = self.child.wait()
-        except Exception:
-            return 1
-        return _exit_code_of(code)
+        """看护自己出了错但子进程已经起来了：不重启、不再起第二份，只等它退出并照抄退出码。
+        等的时候又收到 Ctrl-C 就记下继续等（终端也会把它发给子进程，它自己收尾）。"""
+        while True:
+            try:
+                code = self.child.wait()
+            except KeyboardInterrupt:
+                self.quitting = True
+                continue
+            except Exception:
+                return 1
+            return _exit_code_of(code)
 
 
 def run(child_argv, **kwargs):
@@ -511,6 +553,12 @@ def main(argv=None):
     child_argv = argv
     try:
         ok, _why = should_supervise(child_argv[2:], os.environ, ROOT)
+        if not ok and _why == "restarting_wait":
+            # 看护正等着重启程序（崩了之后几秒内）：再起一份会撞端口、撞窗口，所以不 exec，说一句就退出
+            print("[信息] 同传正在自己重新打开，请稍等几秒，不用再点。 / "
+                  "TikTok Live Translator is reopening by itself. Please wait a few seconds; "
+                  "no need to open it again.")
+            return 0
         if not ok:
             _exec(child_argv)
             return 1
@@ -518,7 +566,8 @@ def main(argv=None):
     except SystemExit:
         raise
     except BaseException:
-        # 任何异常（含 logs/ 写不了）：不看护，直接起原命令。子进程已经起来的异常在 Supervisor.run 里处理，不会走到这里
+        # 任何异常（含 logs/ 写不了）：不看护，直接起原命令。子进程已经起来过的异常在 Supervisor.run 里处理
+        # （只等它退出、不再起第二份），不会走到这里
         _exec(child_argv)
         return 1
     return code

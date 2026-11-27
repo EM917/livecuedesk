@@ -1044,6 +1044,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         from .updater import component_version, update_check_ok_iso
         reason = getattr(self, "_resume_reason", None)
         self._resume_reason = None
+        if reason == "crash" and not self._crash_resume_is_fresh(getattr(self, "_crash_resume", None)):
+            # 接着听的标记设下之后这一场迟迟没开起来（主播下播了、没网、解析失败），几小时后用户手点开始
+            # 才走到这里：这一场和崩溃无关，不带崩溃的字段、不发黄条
+            self._crash_resume = None
+            reason = None
         extras = {
             "ytdlp_version": component_version("yt-dlp"),
             "curl_cffi_version": component_version("curl_cffi"),
@@ -1322,6 +1327,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     "An internal error stopped monitoring. Details: {}").format(of(exc)))
             except Exception:
                 pass
+        # 这条管线走完了（正常结束或出错）：崩后接着听的标记要是一直没被开场用上（没走到 _begin_session），
+        # 现在清掉，别挂到以后手点的不相干的一场上。被取消的（换了新的一场）走不到这里
+        self._clear_unused_crash_resume()
 
     async def _stats_loop(self, interval=10):
         """定期把延迟分位数、积压秒数和降级状态推给界面。

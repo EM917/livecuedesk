@@ -206,6 +206,25 @@ def test_session_start_gets_the_crash_fields_only_for_a_crash_resume(rig):
     assert set(p._update_session_extras()) == set(plain)
 
 
+def test_a_stale_crash_resume_mark_is_dropped_when_a_much_later_session_opens(rig):
+    """接着听没开起来（主播下播了、没网），几小时后手点开始：这一场不带 crash 的字段。"""
+    p, server, started = rig
+    p._resume_reason = "crash"
+    p._crash_resume = {"from_audit": "session-x.jsonl", "beat": int(time.time()) - 3 * 3600}
+    extras = p._update_session_extras()
+    assert extras["resumed_after"] is None and "resumed_from" not in extras
+    assert p._crash_resume is None and p._resume_reason is None
+
+
+def test_a_resume_start_that_never_opened_a_session_clears_both_marks(rig):
+    p, server, started = rig
+    p._resume_reason = "crash"
+    p._crash_resume = {"from_audit": "session-x.jsonl", "beat": int(time.time()) - 40}
+    p._stream_task = None
+    p._clear_unused_crash_resume()
+    assert p._crash_resume is None and p._resume_reason is None
+
+
 def test_discard_live_marker_deletes_and_never_raises(rig, monkeypatch):
     p, server, started = rig
     path = _write(_marker())

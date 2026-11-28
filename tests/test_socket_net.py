@@ -223,3 +223,70 @@ def test_other_commands_are_not_touched(socket_net_hits):
     done = subprocess.run([sys.executable, "-c", "print(2)"], capture_output=True, text=True, timeout=60)
     assert done.stdout.strip() == "2"
     assert socket_net_hits == []
+
+
+def _fake_program(tmp_path, name):
+    path = tmp_path / name
+    path.write_text("#!/bin/sh\necho fake\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+@pytest.mark.parametrize("argv, where", [
+    (["osascript", "-e", "beep"], "osascript"),
+    (["/usr/bin/osascript", "-e", "beep"], "osascript"),
+    (["open", "-a", "Some App"], "open -a"),
+    (["/usr/bin/open", "-na", "Some App"], "open -a"),
+])
+def test_osascript_and_open_with_a_are_recognised_without_running_anything(argv, where):
+    assert N._classify_spawn((None, argv, None, None)) == ("spawn", where, "desktop")
+    assert N._classify_spawn((argv[0], argv, None, None)) == ("spawn", where, "desktop")
+
+
+@pytest.mark.parametrize("argv", [
+    ["open", "/nonexistent-tlt-test/folder"],
+    ["open", "-R", "/nonexistent-tlt-test/file"],
+    ["open", "--args", "x"],
+    ["not-osascript", "-e", "x"],
+    [sys.executable, "-c", "print(1)"],
+])
+def test_plain_open_and_other_programs_are_not_recognised(argv):
+    assert N._classify_spawn((None, argv, None, None)) is None
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows 上审计事件给的是整条命令行字符串，这一条不管")
+@pytest.mark.parametrize("name, args, where", [
+    ("osascript", ["-e", "beep"], "osascript"),
+    ("open", ["-a", "Nothing"], "open -a"),
+])
+def test_starting_osascript_or_open_a_is_caught_even_for_a_fake(socket_net_hits, tmp_path, name, args, where):
+    assert N.installed() and N.MODE == "strict", "测试总网没装上或不是 strict：先停"
+    path = _fake_program(tmp_path, name)          # 网坏了也只会起这个假的
+    with pytest.raises(PermissionError) as err:
+        subprocess.Popen([str(path)] + args)
+    assert N.MARK in str(err.value) and "allowing_desktop" in str(err.value)
+    assert [h[1:] for h in socket_net_hits] == [("spawn", where, "desktop")]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows 上审计事件给的是整条命令行字符串，这一条不管")
+def test_asyncio_subprocess_is_caught_the_same_way(socket_net_hits, tmp_path):
+    assert N.installed() and N.MODE == "strict", "测试总网没装上或不是 strict：先停"
+    path = _fake_program(tmp_path, "open")
+
+    async def go():
+        await asyncio.create_subprocess_exec(str(path), "-a", "Nothing")
+
+    with pytest.raises(PermissionError):
+        asyncio.run(go())
+    assert [h[1:] for h in socket_net_hits] == [("spawn", "open -a", "desktop")]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows 上审计事件给的是整条命令行字符串，这一条不管")
+def test_a_registered_fake_osascript_may_run_only_inside_the_with(socket_net_hits, tmp_path):
+    assert N.installed() and N.MODE == "strict", "测试总网没装上或不是 strict：先停"
+    path = _fake_program(tmp_path, "osascript")
+    with N.allowing_desktop(path):
+        done = subprocess.run([str(path), "-e", "beep"], capture_output=True, text=True, timeout=60)
+    assert done.stdout.strip() == "fake" and socket_net_hits == []
+    with pytest.raises(PermissionError):
+        subprocess.Popen([str(path), "-e", "beep"])

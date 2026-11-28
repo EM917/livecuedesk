@@ -236,7 +236,8 @@ def test_the_source_never_imports_browser_login_and_has_no_dotted_baseline_key()
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent / "app"
     text = (root / "api_probe.py").read_text(encoding="utf-8")
-    assert "import browser_login" not in text and "from .browser_login" not in text and "from . import browser_login" not in text
+    code = text.replace("不 import browser_login", "")
+    assert "import browser_login" not in code and "from .browser_login" not in code and "from . import browser_login" not in code
     assert "_get_json" not in text.replace("不用 _get_json", "")
     for name in ("api_probe.py", "pipeline_probe.py"):
         assert "api_probe.baseline" not in (root / name).read_text(encoding="utf-8")

@@ -7,7 +7,8 @@
 - 都放进线程里读文件（审计文件可能几十 MB），不占事件循环；出错只在终端说一次，不挡任何别的事；
 - 手机同看、浮窗收不到：recap 不在 app/viewer.py 的 ALLOW 里（默认拒绝）；浮窗只收 FLOAT_TYPES；
   config 里的 recap_summary 不在 FLOAT_CONFIG_KEYS 里，手机收不到 config；
-- 演示模式（--demo）不算：main.py 不调启动那一次，页面点开也只会得到「还没有」。
+- 演示模式（--demo）不读真实记录：main.py 不调启动那一次；摘要和整页这里也先看一眼 args.demo（_recap_demo），
+  是演示就直接回空。录屏、截图里不会出现真实场次和商品名。
 """
 import asyncio
 
@@ -36,6 +37,11 @@ class RecapMixin:
         path = getattr(audit, "path", None) if audit is not None else None
         return [path] if path else []
 
+    def _recap_demo(self):
+        """演示模式（--demo，拿来截图、录屏）：回顾一律当没有，不读真实记录（里面有真实商品名和销售数字）。
+        半成品实例（Pipeline.__new__，没有 args）不是演示。只认 True：MagicMock 一类替身的属性不算。"""
+        return getattr(getattr(self, "args", None), "demo", False) is True
+
     def _recap_warn(self, exc):
         if self._recap_warned:
             return
@@ -43,7 +49,9 @@ class RecapMixin:
         print("[警告] 每场回顾没能读出来（直播不受影响）：{}".format(type(exc).__name__))
 
     async def _publish_recap_summary(self):
-        """算最近一场的摘要，变了才推（config 广播 {"recap_summary": …}）。出什么错都不抛。"""
+        """算最近一场的摘要，变了才推（config 广播 {"recap_summary": …}）。出什么错都不抛。演示模式什么都不读、不推。"""
+        if self._recap_demo():
+            return
         try:
             loop = asyncio.get_running_loop()
             exclude = self._recap_excluded()
@@ -83,6 +91,9 @@ class RecapMixin:
         回包带 asked（请求时的 id，没带是 "latest"），页面据此丢掉迟到的旧回包。读不出的 id 回 recap: None。"""
         asked = session_id if isinstance(session_id, str) and session_id else "latest"
         reply = {"type": "recap", "asked": asked, "list": [], "recap": None}
+        if self._recap_demo():
+            await self.server.broadcast(reply)      # 演示模式：回空的，不读文件（页面写「还没有」）
+            return
         try:
             loop = asyncio.get_running_loop()
             exclude = self._recap_excluded()

@@ -6,8 +6,10 @@
 
 怎么记（每个数都是「看到的」，库存的升降是两次查询之间的差，所以带「约」）：
 - 连接：状态里 conn 不是 ok、或 stale 为真，当作没读到。首次和每次变化各出一条 flash_link（ok / stale / down / bad）。
-  断开超过 GAP_SEC 秒回来：先把所有没收的轮收掉（end=link_gap），表清空，之后的每个商品的下一轮都按「中途才看到」
-  （mid=True：没看到它的开头，卖了多少只算看到的这一段）；不超过的接着记；
+  断开超过 GAP_SEC 秒回来：先把所有没收的轮收掉（end=link_gap），表清空，每个商品从头算起，和一场刚开始一样：
+  回来第一眼看到它正在 live，这一轮的开头没看到，按「中途才看到」（mid=True：卖了多少只算看到的这一段）；
+  第一眼看到它停着（stopped、between_rounds 这类已知的非 live 状态），之后新开的那一轮是从头看到的，不算中途。
+  不超过的接着记；
 - 续开：每个商品每一跳先算 renewals 的差值，变大才算续开、变小只重置基线；续开记在它换出来的那一轮上
   （轮号变了时记在新的一轮，不记在刚收的旧轮上）；
 - 一轮：商品 state 是 live 时累计。库存（stock_left）降了算卖出、涨了算补货；轮号（round）变了就收旧开新
@@ -74,7 +76,7 @@ class FlashRecap:
         self._rounds = {}             # 商品号 -> 还开着的一轮
         self._written = 0
         self._flushed = False
-        self._gap_tick = False        # 这一跳是断开超时后回来的第一跳：这一跳里新建的商品记录，下一轮按中途才看到
+        self._gap_tick = False        # 这一跳是断开超时后回来的第一跳：这一跳里新建的商品记录 mid 先带上它（第一眼停着的会被清掉，见 _product）
 
     # ---- 对外 ----
 
@@ -100,7 +102,7 @@ class FlashRecap:
             self._bad = False
             if self._good_mono is not None and mono - self._good_mono > GAP_SEC:
                 out.extend(self._close_all("link_gap", wall))
-                self._meta.clear()          # 全表重来：下一轮按「中途才看到」（_gap_tick，见 _product）
+                self._meta.clear()          # 全表重来，和一场刚开始一样：回来第一眼就是 live 的那一轮算中途，第一眼停着的下一轮不算（见 _product）
                 self._gap_tick = True
         self._good_mono = mono
         seen = set()
@@ -178,7 +180,7 @@ class FlashRecap:
             meta["seen"] = True
             return
         meta["seen"] = True
-        meta["mid"] = False               # 已知的非 live 状态：之前 unknown 超时留下的「中途」标记作废，之后完整看到的新一轮不算中途
+        meta["mid"] = False               # 已知的非 live 状态：之前留下的「中途」标记（unknown 超时、断开超时回来的那一跳）作废，之后完整看到的新一轮不算中途
         meta["pending"] += delta
         if cur is not None:
             before = cur["sold"]

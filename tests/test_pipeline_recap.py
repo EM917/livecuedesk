@@ -183,3 +183,28 @@ def test_demo_mode_does_not_ask_for_the_summary():
     src = (__import__("pathlib").Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
     block = src[src.index("if not args.demo:\n        await pipeline.attach_flash_sale()"):]
     assert block.splitlines()[2].strip().startswith("pipeline._spawn(pipeline._publish_recap_summary())")
+
+
+def test_demo_mode_reads_no_real_record_for_the_page_or_the_summary(monkeypatch):
+    """--demo（拿来截图、录屏）：点开回顾、翻到某一场、算摘要，都不读审计，回的都是空的（强复查 E 必改 1）。"""
+    from app import session_recap
+
+    write_session("session-20261125-200000", 25)
+    calls = []
+    real_list = session_recap.list_recaps
+    monkeypatch.setattr(session_recap, "list_recaps", lambda *a, **k: calls.append("list") or real_list(*a, **k))
+    monkeypatch.setattr(session_recap, "recap_of", lambda *a, **k: calls.append("recap") or None)
+    p = make()
+    p.args = SimpleNamespace(demo=True)
+    asyncio.run(p.handle_control({"type": "recap_get"}))
+    asyncio.run(p.handle_control({"type": "recap_get", "id": "session-20261125-200000"}))
+    asyncio.run(p._publish_recap_summary())
+    assert calls == []
+    replies = p.server.of_type("recap")
+    assert [r["asked"] for r in replies] == ["latest", "session-20261125-200000"]
+    assert all(r["list"] == [] and r["recap"] is None for r in replies)
+    assert p.server.config["recap_summary"] is None
+    assert [m for m in p.server.sent if m.get("type") == "config"] == []
+    p.args.demo = False                       # 不是演示：照常读
+    asyncio.run(p.handle_control({"type": "recap_get"}))
+    assert "list" in calls and len(p.server.of_type("recap")[-1]["list"]) == 1

@@ -116,3 +116,31 @@ def test_discarding_the_live_marker_removes_the_file_and_tolerates_a_missing_one
     assert not marker.exists()
     p.discard_live_marker()              # 已经没有了也不抛
     assert not marker.exists()
+
+
+def test_a_failing_crash_resume_only_warns_and_falls_back_to_open_only(capsys):
+    """崩后接着听那一步自己抛了：终端一行警告、返回 False（调用处照只开界面走），程序不因此退出（强复查 C 建议 2）。
+    取消照旧往外抛；没出错时原样交回结果。调用处确实经过这一层。"""
+    import asyncio
+
+    func = _function(_tree("main.py"), "_resume_or_open_only")
+    namespace = {"asyncio": asyncio}
+    exec(compile(ast.Module(body=[func], type_ignores=[]), "main.py", "exec"), namespace)
+    guarded = namespace["_resume_or_open_only"]
+
+    async def boom():
+        raise RuntimeError("x")
+
+    async def fine():
+        return True
+
+    async def cancelled():
+        raise asyncio.CancelledError()
+
+    assert asyncio.run(guarded(boom())) is False
+    assert "[警告] 崩溃后接着听这一步出错（RuntimeError），这次只打开界面" in capsys.readouterr().out
+    assert asyncio.run(guarded(fine())) is True
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(guarded(cancelled()))
+    text = ast.unparse(_function(_tree("main.py"), "main_async"))
+    assert "await _resume_or_open_only(pipeline.resume_after_crash(" in text

@@ -1388,8 +1388,9 @@ def test_starting_while_stop_waits_to_retry_cancels_the_retries(action, tmp_path
     assert not any("一共试了" in line for line in lines)
 
 
-def test_a_refused_start_while_stop_waits_to_retry_still_cancels_the_retries(tmp_path, capsys):
-    """点了开始、却没发出去（最近一次轮询没查到）：停止的重试照样作废，页面上的「正在重试…」收掉。"""
+def test_a_refused_start_while_stop_waits_to_retry_keeps_the_retries(tmp_path, capsys):
+    """点了开始、却没发出去（最近一次轮询没查到）：停止的重试不作废，照旧接着试（0.21.3 起，强复查 D 建议 1）。
+    以前是先作废再查，两边都没发出去。"""
     async def go():
         p, clock = control_pipeline(tmp_path)
         await apoll(p, clock, sample("idle"))
@@ -1410,13 +1411,18 @@ def test_a_refused_start_while_stop_waits_to_retry_still_cancels_the_retries(tmp
         assert p.server.config["flash_sale"]["control"] == {"action": "stop", "phase": "retrying"}
         tap(p, clock, "start")
         await asyncio.sleep(0.01)
+        assert p._flash_ctl is not None and p._flash_ctl["action"] == "stop"     # 开始没发出去：停止的进度还在
         wake.set()
         await asyncio.gather(*list(p._bg_tasks))
         return p
 
     p = asyncio.run(go())
+    got = results(p)
+    assert got[0] == {"action": "start", "ok": False, "error": "no_status"}
+    assert len(got) == 2 and got[1]["action"] == "stop" and got[1]["ok"] is False
+    assert got[1]["error"] == "unreachable" and got[1]["tries"] >= 2           # 开始被拒以后停止还接着试了
     assert p._flash_ctl is None and p.server.config["flash_sale"]["control"] is None
-    assert results(p) == [{"action": "start", "ok": False, "error": "no_status"}]
+    assert not any("停止的重试作废" in line for line in out_lines(capsys))
 
 
 def test_losing_the_status_while_start_is_waiting_does_not_hold_stop_back(tmp_path):
@@ -1482,7 +1488,7 @@ def test_the_page_cannot_put_anything_into_the_request(tmp_path):
 
 
 def test_a_second_command_while_one_is_in_flight_is_dropped(tmp_path):
-    """在途时（phase=sending）再点、换个动作点、另一个控制页点：都只发第一个。回来以后照常能发。"""
+    """在途时（phase=sending）再点、换个动作点、另一个控制页点：都只发第一个；中间那下停止回一条 busy。回来以后照常能发。"""
     async def go():
         gate = asyncio.Event()
         post = FakePost(gate=gate)
@@ -1493,7 +1499,9 @@ def test_a_second_command_while_one_is_in_flight_is_dropped(tmp_path):
         assert p.server.config["flash_sale"]["control"] == {"action": "start", "phase": "sending"}
         for action in ("start", "stop", "resume"):
             assert p.handle_control({"type": "flash_control", "action": action}) is None
-        assert len(p._bg_tasks) == 1 and len(post.calls) == 1
+        assert len(post.calls) == 1
+        await asyncio.sleep(0.01)
+        assert len(p._bg_tasks) == 1 and len(post.calls) == 1   # 被丢掉的停止只回了一条结果（那个任务已跑完），没有发 POST
         gate.set()
         await asyncio.gather(*list(p._bg_tasks))
         post.gate = None
@@ -1503,7 +1511,38 @@ def test_a_second_command_while_one_is_in_flight_is_dropped(tmp_path):
 
     p, post = asyncio.run(go())
     assert [c[0] for c in post.calls] == ["start", "stop"]
-    assert results(p) == [dict(ACCEPTED, action="start"), dict(ACCEPTED, action="stop")]
+    assert results(p) == [{"action": "stop", "ok": False, "error": "busy"},
+                          dict(ACCEPTED, action="start"), dict(ACCEPTED, action="stop")]
+
+
+@pytest.mark.parametrize("action", ["start", "resume"])
+def test_a_stop_while_start_or_resume_is_in_flight_is_said_and_answered_but_not_sent(action, tmp_path, capsys):
+    """开始、继续还在发送中（phase=sending）时点了停止：不发（在途只发第一个），但不静静丢掉（强复查 D 建议 2）：
+    终端一行、给控制页回一条 error=busy；在途那一条的进度不被碰，回来以后也不补发停止。"""
+    async def go():
+        gate = asyncio.Event()
+        post = FakePost(gate=gate)
+        p, clock = control_pipeline(tmp_path, post=post)
+        await apoll(p, clock, paused_doc("user_interaction") if action == "resume" else sample("idle"))
+        capsys.readouterr()
+        assert tap(p, clock, action) is None
+        await asyncio.sleep(0.01)
+        assert p.server.config["flash_sale"]["control"] == {"action": action, "phase": "sending"}
+        assert p.handle_control({"type": "flash_control", "action": "stop"}) is None
+        await asyncio.sleep(0.01)
+        said = ([c[0] for c in post.calls], results(p), p._flash_ctl["action"], p._flash_ctl["phase"])
+        gate.set()
+        await asyncio.gather(*list(p._bg_tasks))
+        return p, post, said
+
+    p, post, (calls, answered, ctl_action, ctl_phase) = asyncio.run(go())
+    assert calls == [action]                                        # 停止没有发出去
+    assert answered == [{"action": "stop", "ok": False, "error": "busy"}]
+    assert (ctl_action, ctl_phase) == (action, "sending")           # 在途那一条的进度没被碰
+    assert [c[0] for c in post.calls] == [action]                   # 回来以后也没有补发停止
+    assert results(p)[-1] == dict(ACCEPTED, action=action)
+    assert "[警告] 闪购助手：中控请求停止 → 没有发出（{}还在发送中），稍等再点一次停止".format(NAMES[action]) \
+        in out_lines(capsys)
 
 
 @pytest.mark.parametrize("doc", ["running", "idle"])

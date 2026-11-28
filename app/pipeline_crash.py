@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import crash_exit
 from .i18n import L
+from .settings import _create_private
 
 
 # 终端警告里的动词（只拼进以 [警告] 开头的终端行，不上界面）
@@ -83,7 +84,10 @@ class CrashResumeMixin:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp-{}".format(os.getpid()))
         try:
-            with open(str(tmp), "w", encoding="utf-8") as fh:
+            # 照 settings 的做法从建出来那一刻起就是 0600（_create_private：先删残留、O_EXCL 新建）：记号里有直播间地址，
+            # 手贴过流地址时还有带签名的流地址。换上去的就是这个 0600 文件，以前留下的 0644 记号随之被替掉
+            fd = _create_private(tmp)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(data, fh)
             os.replace(str(tmp), str(path))
         except BaseException:

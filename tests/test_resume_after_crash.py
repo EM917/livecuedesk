@@ -91,26 +91,27 @@ ROW5 = "同传在 10 分钟里意外退出了不止一次，这次重新打开�
 
 
 def _cases():
-    now = int(time.time())
+    """记号给的是「怎么造」：用例真跑时拿那一刻的 now 现造。参数化在收集阶段就求值，整套一起跑时收集完到跑到这里
+    早过了 120 秒，收集时造好的心跳已经不新鲜，short_run、bad_url 会先被判成 stale_beat。"""
     return [
         ("no_marker", None, _note(), ROW3),
-        ("pid_mismatch", _marker(pid=999), _note(), ROW3),
-        ("pid_mismatch", _marker(pid="123"), _note(), ROW3),                 # 记号里写成字符串：两边都是 int 才比
-        ("stale_beat", _marker(beat=now - 500), _note(), ROW4),
-        ("short_run", _marker(started_at=now - 40, beat=now - 30), _note(), ROW4),
-        ("bad_url", _marker(url="ftp://example.invalid/x"), _note(), ROW4),
-        ("bad_url", _marker(url=None), _note(), ROW4),
-        ("not_first_crash", _marker(), _note(restart_no=2), ROW5),
-        ("not_first_crash", _marker(), _note(restart_no=None), ROW5),
+        ("pid_mismatch", lambda now: _marker(pid=999), _note(), ROW3),
+        ("pid_mismatch", lambda now: _marker(pid="123"), _note(), ROW3),     # 记号里写成字符串：两边都是 int 才比
+        ("stale_beat", lambda now: _marker(beat=now - 500), _note(), ROW4),
+        ("short_run", lambda now: _marker(started_at=now - 40, beat=now - 30), _note(), ROW4),
+        ("bad_url", lambda now: _marker(url="ftp://example.invalid/x"), _note(), ROW4),
+        ("bad_url", lambda now: _marker(url=None), _note(), ROW4),
+        ("not_first_crash", lambda now: _marker(), _note(restart_no=2), ROW5),
+        ("not_first_crash", lambda now: _marker(), _note(restart_no=None), ROW5),
         ("not_first_crash", None, _note(restart_no=3), ROW5),
     ]
 
 
-@pytest.mark.parametrize("reason,marker,note,text", _cases())
-def test_each_negative_case_shows_only_its_own_line_and_deletes_the_marker(rig, capsys, reason, marker, note, text):
+@pytest.mark.parametrize("reason,make_marker,note,text", _cases())
+def test_each_negative_case_shows_only_its_own_line_and_deletes_the_marker(rig, capsys, reason, make_marker, note, text):
     p, server, started = rig
-    if marker is not None:
-        _write(marker)
+    if make_marker is not None:
+        _write(make_marker(int(time.time())))                                  # 记号在这条用例真跑时现造
     assert run(p.resume_after_crash(note)) is False
     assert started == []
     assert _incident_text(server) == text

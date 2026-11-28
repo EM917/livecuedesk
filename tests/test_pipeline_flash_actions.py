@@ -196,7 +196,7 @@ def test_gate_closed_writes_a_rejected_pair_and_the_terminal_line_is_old(tmp_pat
     p, clock = build(tmp_path, post, first="idle")
     monkeypatch.setattr(fs, "START_ENABLED", False)
     capsys.readouterr()
-    assert tap(p, clock, "start") is None
+    assert p.handle_control({"type": "flash_control", "action": "start", "step": "fire", "id": ARM_ID}) is None
     assert out_lines(capsys) == ["[信息] 闪购助手：中控请求开始 → 没有发出（开始、继续还没开放）"]
     req, res = pair(tmp_path)
     assert req["reason"] == "gate_closed" and req["with_id"] is False and res["error"] == "gate_closed" and res["ok"] is False
@@ -595,9 +595,9 @@ def test_the_flash_modules_do_not_import_the_session_log():
 
 def test_a_stop_dropped_while_it_waits_to_retry_still_gets_a_dropped_result_row(tmp_path):
     """停止在等重试时被开始顶掉：记录里那条停止的 request 要有配对的 result（error=dropped），不能只剩 request。"""
+    p, clock = build(tmp_path, FakePost(), first="idle")
+
     async def go():
-        post = FakePost()
-        p, clock = build(tmp_path, post, first="idle")
         wake = asyncio.Event()
 
         async def busy(a, tok, base, request_id=None):

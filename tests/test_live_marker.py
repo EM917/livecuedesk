@@ -179,6 +179,24 @@ def test_a_failing_write_only_warns_once_and_does_not_raise(monkeypatch, tmp_pat
     assert out.count("直播中记号写不了") == 1 and "崩后不会自动接着听" in out
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows 上权限归 ACL 管")
+def test_the_marker_is_created_readable_only_by_this_account(monkeypatch, tmp_path):
+    """记号里有直播间地址（手贴过时还有带签名的流地址）：建出来就是 0600，升级前留下的 0644 记号也被换掉（强复查 C 建议 4）。"""
+    p, server = _live(monkeypatch, tmp_path)
+    path = crash_exit.live_marker_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}", encoding="utf-8")
+    os.chmod(str(path), 0o644)
+    old_mask = os.umask(0o022)
+    try:
+        p._write_live_marker()
+    finally:
+        os.umask(old_mask)
+    assert os.stat(str(path)).st_mode & 0o777 == 0o600
+    assert _read()["url"] == ROOM
+    assert [f.name for f in path.parent.iterdir() if ".tmp-" in f.name] == []      # 临时文件没留下
+
+
 def test_a_half_written_marker_is_ignored_by_drop_and_removed_by_the_start_up_read(monkeypatch, tmp_path):
     p, server = _live(monkeypatch, tmp_path)
     path = crash_exit.live_marker_path()

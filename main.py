@@ -797,6 +797,19 @@ async def _shutdown_on_signal(pipeline, name):
     os._exit(0)
 
 
+async def _resume_or_open_only(resume):
+    """崩溃后接着听那一步（resume 是 pipeline.resume_after_crash(...) 交来的协程）自己出错时，不让程序因此退出：
+    终端打一行警告，返回 False，调用处照「只开界面」走（删掉直播中记号、首页写「输入直播间地址」）。
+    取消（收摊、信号）照旧往外抛。"""
+    try:
+        return await resume
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        print("[警告] 崩溃后接着听这一步出错（{}），这次只打开界面".format(type(exc).__name__))
+        return False
+
+
 async def main_async(args, state=None):
     from app.pipeline import Pipeline
     from app.server import CaptionServer
@@ -903,7 +916,7 @@ async def main_async(args, state=None):
         # 一键更新前正在监听、几分钟内重启回来了：接着听那个房间（记号读到即删）
         print("[信息] 一键更新前正在监听，已自动恢复")
         pipeline.discard_live_marker()      # 一键更新的记号优先：崩溃记号不再评估，删掉
-    elif await pipeline.resume_after_crash(getattr(args, "restart_note", None)):
+    elif await _resume_or_open_only(pipeline.resume_after_crash(getattr(args, "restart_note", None))):
         # 看护在崩溃后重启了我们、崩之前正在听、四道关都过了：接着听同一个房间（缺口里的字幕会在界面上说明）
         print("[信息] 崩溃后自动接着听")
     else:

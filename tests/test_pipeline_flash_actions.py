@@ -259,6 +259,30 @@ def test_a_command_dropped_while_another_is_in_flight_writes_nothing(tmp_path):
     assert len(of(tmp_path, "request")) == 1 and len(of(tmp_path, "result")) == 1
 
 
+def test_a_stop_dropped_while_start_is_in_flight_writes_a_rejected_pair_with_dropped(tmp_path):
+    """开始在途时来的停止：记录里一对被拒的 request / result，result 的 error=dropped，prev_cmd 是在途的开始。"""
+    p, clock = build(tmp_path, FakePost(), first="idle")
+
+    async def go():
+        held = asyncio.Event()
+        p._flash_post = FakePost(gate=held)
+        assert tap(p, clock, "start") is None
+        await asyncio.sleep(0.01)
+        assert p.handle_control({"type": "flash_control", "action": "stop"}) is None
+        held.set()
+        await asyncio.gather(*list(p._bg_tasks))
+
+    asyncio.run(go())
+    start_req = [r for r in of(tmp_path, "request") if r["action"] == "start"]
+    stop_req = [r for r in of(tmp_path, "request") if r["action"] == "stop"]
+    stop_res = [r for r in of(tmp_path, "result") if r["action"] == "stop"]
+    assert len(start_req) == 1 and len(stop_req) == 1 and len(stop_res) == 1
+    assert stop_req[0]["rejected"] is True and stop_req[0]["reason"] is None
+    assert stop_req[0]["prev_cmd"] == start_req[0]["cmd"]
+    assert stop_res[0]["cmd"] == stop_req[0]["cmd"] and stop_res[0]["error"] == "dropped"
+    assert stop_res[0]["rejected"] is True and stop_res[0]["ok"] is False
+
+
 # ---- seen 写在各自名下 -------------------------------------------------------------------------------
 
 def test_seen_goes_under_the_old_command_when_a_new_one_is_not_accepted(tmp_path, capsys):

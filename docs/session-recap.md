@@ -81,7 +81,7 @@
 ## 5. 怎么推、怎么看
 
 - `config.recap_summary`：`{id, started_at, duration_sec, complete, heard_pct, breaks}` 或 `null`。启动时（`main.py` 放到后台线程里算，
-  不等它、不堵启动，演示模式不调）和每场收尾后（`_stop_locked`、`_end_session` 各一处，放在 `if closed_transcript:` 外面，
+  不等它、不堵启动，演示模式不调；演示模式下摘要和整页也都直接回空，不读审计）和每场收尾后（`_stop_locked`、`_end_session` 各一处，放在 `if closed_transcript:` 外面，
   字幕记录关没关成都更新）算一次，变了才广播；hello 整份带上。
 - `{"type": "recap", "asked", "list", "recap"}`：页面发 `recap_get`（可带 `id`，不带就是最近一场）才算、才发；`asked` 是请求时的 id
   （没带写 `"latest"`），页面据此丢掉迟到的旧回包。读文件放在线程里。

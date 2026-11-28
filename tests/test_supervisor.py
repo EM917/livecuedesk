@@ -2,6 +2,7 @@
 import re
 import signal
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -71,8 +72,18 @@ class Rig:
 
 # ---- classify_exit -----------------------------------------------------------------------
 
+# 写死的是 macOS 上六个崩溃信号的号（SIGILL 4、SIGTRAP 5、SIGABRT 6、SIGFPE 8、SIGBUS 10、SIGSEGV 11）。各平台不一样：
+# Linux 上 SIGBUS 是 7、10 是 SIGUSR1；Windows 的 signal 模块里没有 SIGTRAP、SIGBUS，SIGABRT 是 22。看护只管 macOS 的
+# 终端入口，所以写死号码的这几处只在 macOS 上跑；各平台都跑的是 test_crash_codes_follow_this_machines_signal_numbers。
+MAC_SIGNAL_NUMBERS = pytest.mark.skipif(sys.platform != "darwin",
+                                        reason="写死的是 macOS 的信号号：Linux、Windows 上号码不同或没有这个信号名")
+
+
 @pytest.mark.parametrize("code,expected", [
-    (70, "crash"), (-4, "crash"), (-5, "crash"), (-6, "crash"), (-8, "crash"), (-10, "crash"), (-11, "crash"),
+    (70, "crash"),
+    pytest.param(-4, "crash", marks=MAC_SIGNAL_NUMBERS), pytest.param(-5, "crash", marks=MAC_SIGNAL_NUMBERS),
+    pytest.param(-6, "crash", marks=MAC_SIGNAL_NUMBERS), pytest.param(-8, "crash", marks=MAC_SIGNAL_NUMBERS),
+    pytest.param(-10, "crash", marks=MAC_SIGNAL_NUMBERS), pytest.param(-11, "crash", marks=MAC_SIGNAL_NUMBERS),
     (0, "deliberate"), (1, "deliberate"), (-1, "deliberate"), (-2, "deliberate"), (-9, "deliberate"),
     (-15, "deliberate"), (130, "deliberate"), (137, "deliberate"), (139, "deliberate"), (143, "deliberate"),
     (99, "deliberate"), (None, "deliberate"),
@@ -86,8 +97,25 @@ def test_quit_intent_is_never_restarted(code):
     assert supervisor.classify_exit(code, quit_intent=True) == "deliberate"
 
 
+@MAC_SIGNAL_NUMBERS
 def test_crash_signal_numbers_are_the_six_names():
     assert sorted(-int(getattr(signal, n)) for n in supervisor.CRASH_SIGNAL_NAMES) == [-11, -10, -8, -6, -5, -4]
+
+
+def test_crash_codes_follow_this_machines_signal_numbers():
+    """各平台都跑、不写死号码：六个名字里本机有的，它的负号算崩；本机没有的名字跳过、不报错（Windows 没有 SIGTRAP、
+    SIGBUS）。SIGSEGV 每个平台都有，它的负号一定在里面；除了退出码 70 都是负数；SIGINT、SIGTERM 的负号不算崩。"""
+    codes = supervisor._crash_codes()
+    assert supervisor.EXIT_CRASH in codes
+    assert -int(signal.SIGSEGV) in codes
+    assert all(code < 0 for code in codes if code != supervisor.EXIT_CRASH)
+    present = [name for name in supervisor.CRASH_SIGNAL_NAMES if hasattr(signal, name)]
+    assert "SIGSEGV" in present and "SIGABRT" in present
+    for name in present:
+        assert supervisor.classify_exit(-int(getattr(signal, name))) == "crash", name
+    assert len(codes) - 1 <= len(present)                                  # 不会凭空多出号码
+    for name in ("SIGINT", "SIGTERM"):
+        assert supervisor.classify_exit(-int(getattr(signal, name))) == "deliberate", name
 
 
 # ---- 重启次数、退避 ------------------------------------------------------------------------
@@ -294,7 +322,9 @@ def test_sigterm_is_not_forwarded_when_the_command_line_does_not_match():
 def test_sighup_and_sigint_only_set_quitting_and_send_nothing():
     rig = Rig([(0, 1)])
     rig.sup.child_pid = 5001
-    rig.sup.on_quit_signal(signal.SIGHUP)
+    assert hasattr(signal, "SIGHUP") or sys.platform == "win32"
+    if hasattr(signal, "SIGHUP"):                     # Windows 的 signal 模块里没有 SIGHUP：那边只发 SIGINT
+        rig.sup.on_quit_signal(signal.SIGHUP)
     rig.sup.on_quit_signal(signal.SIGINT)
     assert rig.sup.quitting and rig.kills == []
 

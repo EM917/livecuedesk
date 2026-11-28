@@ -152,7 +152,7 @@ def test_observed_seconds_per_poll_are_capped():
     assert row["observed_sec"] == OBSERVE_CAP_SEC
 
 
-def test_a_short_link_drop_keeps_the_round_a_long_one_closes_it_and_makes_the_next_midway():
+def test_a_short_link_drop_keeps_the_round_a_long_one_closes_it_and_starts_over_like_a_new_session():
     down = {"conn": "unreachable", "products": []}
     recap = FlashRecap()
     out = feed(recap, [st(prod(left=10)), down, st(prod(left=8))])
@@ -168,7 +168,19 @@ def test_a_short_link_drop_keeps_the_round_a_long_one_closes_it_and_makes_the_ne
     closed = rounds_of(out)
     assert [r["end"] for r in closed] == ["link_gap"]
     nxt = rounds_of(recap.flush(WALL + 300))[0]
-    assert nxt["mid"] is True                                        # 断开超过 120 秒：全表下一轮按中途才看到
+    assert nxt["mid"] is False and nxt["round"] == 2 and nxt["start_left"] == 20   # 回来第一眼停着：之后新开的这一轮从头看到，不算中途
+
+    # 断开超过 120 秒，回来第一眼就在 live：旧轮按 link_gap 收掉，新开的这一轮开头没看到，算中途
+    recap = FlashRecap()
+    out = []
+    out += recap.note(st(prod(left=10)), 1000.0, WALL)
+    out += recap.note(down, 1003.0, WALL + 3)
+    out += recap.note(st(prod(left=6)), 1000.0 + GAP_SEC + 10, WALL + 200)
+    out += recap.note(st(prod(left=4)), 1000.0 + GAP_SEC + 13, WALL + 203)
+    closed = rounds_of(out)
+    assert [r["end"] for r in closed] == ["link_gap"] and closed[0]["end_left"] == 10
+    later = rounds_of(recap.flush(WALL + 300))
+    assert len(later) == 1 and later[0]["mid"] is True and later[0]["start_left"] == 6 and later[0]["sold"] == 2
 
 
 def test_stale_counts_as_a_bad_link_and_adds_nothing():

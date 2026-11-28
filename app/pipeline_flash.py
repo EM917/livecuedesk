@@ -910,17 +910,19 @@ class FlashSaleMixin:
         - 开始、继续，发布闸关着（flash_sale.START_ENABLED）：什么都不做，终端一行（页面上这时没有这两颗按钮）。
           停止不受闸管；
         - 开始、继续来自没带 Origin 的本机进程（CONTROL_SOURCE 是 local）：不发，结果 error=local_only。停止照发；
-        - 上一个指令还在途（phase=sending）：什么都不做。页面那边按钮是禁用的（发布的状态里 control.phase 是
-          sending），连点、两个控制页同时点，都只发一个；
+        - 上一个指令还在途（phase=sending）：不发。页面那边按钮是禁用的（发布的状态里 control.phase 是
+          sending），连点、两个控制页同时点，都只发一个。在途的是开始、继续而这一下是停止时，不静静丢掉：终端一行、
+          动作记录一对被拒的行、给控制页回一条 error=busy（_flash_drop_stop）；别的照旧什么都不做；
         - 开始：{"step": "arm", "id": 编号} 只记下第一下（_flash_take_arm），不回话；要等同一个编号的 {"step": "fire"}
           在 START_GUARD_SEC 到 START_CONFIRM_SEC 秒之间到，才往下走。不是这样的（没带 step、没有 arm、编号对不上、
           太快、太晚）不发，结果 error=not_confirmed，终端带是哪一种。继续点一下就发；
         - 停止：不看上一次轮询读得怎么样，放后台当场读一次 /status 再发，没被接受的按 flash_sale.STOP_RETRY_CODES
           再试（_flash_stop_run）。已经在等着再试（phase=retrying）时再点停止：什么都不做；
-        - 开始、继续：停止正在等着再试（phase=retrying）的话，那些还没发的重试作废（直播助手平台轮廓 §5.5：你又点了
-          开始）。最近一次 /status 不是连上并读懂了（连不上、读不出、上一跳没查到、还没查过），或者读懂了却不像闪购助手的
+        - 开始、继续：最近一次 /status 不是连上并读懂了（连不上、读不出、上一跳没查到、还没查过），或者读懂了却不像闪购助手的
           回话（schema 不是 1、page 不是契约里的代码，见 StatusTracker.control_refusal）：不读密钥、不发，结果
-          error=no_status，终端在后一种时另带原因（schema、page）。在等生效的上一个指令照旧等着；
+          error=no_status，终端在后一种时另带原因（schema、page）。在等生效的上一个指令照旧等着，正在等着再试的停止也照旧
+          接着试（这一下没发出去，不能连停止一起没了）。查过能发，而停止正在等着再试（phase=retrying）：那些还没发的重试
+          这时才作废（直播助手平台轮廓 §5.5：你又点了开始）；
         - 其余放后台发（_flash_control_run），不在这里 await：不挡同一页面后面的消息。"""
         if not self._flash_on:
             return None
@@ -938,6 +940,8 @@ class FlashSaleMixin:
             return None
         ctl = self._flash_ctl
         if ctl is not None and ctl["phase"] == "sending":
+            if action == "stop" and ctl["action"] != "stop":
+                self._flash_drop_stop(ctl["action"])
             return None
         if action == "start":
             if msg.get("step") == "arm":
@@ -958,17 +962,18 @@ class FlashSaleMixin:
             self._flash_ctl_cmd = cmd
             self._spawn(self._flash_stop_run(ctl, cmd, prev_cmd))
             return None
-        if ctl is not None and ctl["phase"] == "retrying":
-            # 停止还在等着再试：作废。_flash_stop_run 醒来看到进度换了人，就不再发
-            print("[信息] 闪购助手：中控请求{}，停止的重试作废".format(_CTL_NAMES.get(action, action)))
-            self._flash_ctl = ctl = None
-            self._flash_ctl_cmd = None
         refusal = self._flash_tracker.control_refusal()
         if refusal is not None:
+            # 这一下发不出去：停止要是正在等着再试，不作废，让它接着试（不然两边都没发出去）
             detail = None if refusal == "not_ok" else refusal
             cmd = self._flash_begin(action, rejected=True, reason="no_status")
             self._spawn(self._flash_control_refused(action, "no_status", detail, cmd=cmd))
             return None
+        if ctl is not None and ctl["phase"] == "retrying":
+            # 这一下真要发出去了，停止还在等着再试：作废。_flash_stop_run 醒来看到进度换了人，就不再发
+            print("[信息] 闪购助手：中控请求{}，停止的重试作废".format(_CTL_NAMES.get(action, action)))
+            self._flash_ctl = ctl = None
+            self._flash_ctl_cmd = None
         prev_cmd = self._flash_ctl_cmd
         use_id = self._flash_use_id()
         cmd = self._flash_begin(action, prev_cmd=prev_cmd, with_id=use_id)
@@ -1012,6 +1017,18 @@ class FlashSaleMixin:
         except Exception:
             pass
         await self._flash_send_result(action, error)
+
+    def _flash_drop_stop(self, busy_action):
+        """开始、继续还在发送中（phase=sending）时收到的停止：照旧不发（在途时只发第一个），但不静静丢掉：
+        终端一行；本机动作记录写一对被拒的 request / result（result 的 error=dropped，同 _flash_stop_run 里被顶掉的停止，
+        prev_cmd 是在途的那一条）；给控制页回一条 error=busy（页面写「正忙，稍等再试」）。
+        不碰进度（_flash_ctl、_flash_ctl_cmd 还是在途那一条的），不读密钥、不发 POST：停止不会因此多发一次。"""
+        print("[警告] 闪购助手：中控请求停止 → 没有发出（{}还在发送中），稍等再点一次停止".format(
+            _CTL_NAMES.get(busy_action, busy_action)))
+        prev_cmd = self._flash_ctl_cmd
+        cmd = self._flash_begin("stop", rejected=True, prev_cmd=prev_cmd)
+        self._flash_note_result(cmd, "stop", "dropped", rejected=True, prev_cmd=prev_cmd)
+        self._spawn(self._flash_send_result("stop", "busy"))
 
     async def _flash_stop_run(self, prev, cmd=None, prev_cmd=None):
         """停止（_flash_control 已经把进度记成在途）：当场读一次 /status、读密钥、发 POST /stop（_flash_stop_attempt），

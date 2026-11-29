@@ -17,7 +17,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from app import audit
+from app import action_log, audit
 from app import flash_sale as fs
 from app import i18n, settings, viewer
 from app.i18n import CJK
@@ -725,10 +725,12 @@ def test_terminal_output_is_identical_in_both_ui_languages_and_nothing_is_audite
         raise AssertionError("闪购不写审计")
     monkeypatch.setattr(audit.AuditLog, "__init__", no_audit)
     monkeypatch.setattr(audit, "_open_new", no_audit)
+    now = 1_800_000_000      # 动作记录的时刻钉死：两种语言写出的行才能逐字节比，跑到半夜也不会分成两天两个文件
 
     def one_run(lang):
         p = bare_pipeline()
         p._flash_exec = FakeExec(rc=1)
+        p._flash_now = lambda: now
 
         async def go():
             Script(p, [sample("running"), ("unreachable", None), ("unreachable", None), ("bad_response", "http_500"),
@@ -748,7 +750,23 @@ def test_terminal_output_is_identical_in_both_ui_languages_and_nothing_is_audite
     en_out, en_sent = one_run("en")
     assert zh_out == en_out and zh_out
     assert [m["type"] for m in zh_sent] == [m["type"] for m in en_sent]
-    assert not audit.LOG_DIR.exists() or not any(audit.LOG_DIR.iterdir())
+    # 0.21.3 起闪购另写本机动作记录（app/action_log.py，docs/flash-sale.md §14），默认就放在会话日志那个 logs/ 目录里。
+    # 审计照旧一条不许写：目录里只许有当天那一个动作记录文件；每行的键是这个种类固定的那一套，值再过一遍白名单
+    # 也不变（没有放自由文本的地方）；剧本里的商品标题一个都不出现；两种界面语言各写一行，逐字节相同。
+    assert audit.LOG_DIR.is_dir()
+    files = sorted(audit.LOG_DIR.iterdir())
+    assert [f.name for f in files] == ["actions-{}.jsonl".format(datetime.fromtimestamp(now).strftime("%Y%m%d"))]
+    text = files[0].read_text(encoding="ascii")
+    lines = text.splitlines()
+    assert len(lines) == 2 and lines[0] == lines[1]
+    row = json.loads(lines[0])
+    assert list(row) == ["t", "kind"] + list(action_log._SPECS[row["kind"]])
+    assert action_log.ActionLog.build(row["kind"], row, row["t"]) == row
+    assert (row["kind"], row["what"], row["value"], row["source"], row["session"], row["live"]) == (
+        "observed", "paused", "awaiting_approval", "unknown", None, "idle")
+    titles = [item["title"] for name in ("running", "awaiting") for item in sample(name)["products"]
+              if isinstance(item, dict) and isinstance(item.get("title"), str)]
+    assert titles and not [t for t in titles if t in text]
 
 
 # ---- 接线：main.py（不能 import，读语法树）、关窗口收尾、pipeline.py ----------------------------------

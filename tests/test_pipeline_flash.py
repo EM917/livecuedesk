@@ -721,7 +721,10 @@ def test_only_the_control_page_can_send_open_flash_helper():
 # ---- G8：终端和审计在两种界面语言下逐字节相同；这个功能一条审计都不写 ---------------------------------
 
 def test_terminal_output_is_identical_in_both_ui_languages_and_nothing_is_audited(tmp_path, monkeypatch, capsys):
+    audit_calls = []
+
     def no_audit(*_a, **_k):
+        audit_calls.append(1)
         raise AssertionError("闪购不写审计")
     monkeypatch.setattr(audit.AuditLog, "__init__", no_audit)
     monkeypatch.setattr(audit, "_open_new", no_audit)
@@ -750,6 +753,7 @@ def test_terminal_output_is_identical_in_both_ui_languages_and_nothing_is_audite
     en_out, en_sent = one_run("en")
     assert zh_out == en_out and zh_out
     assert [m["type"] for m in zh_sent] == [m["type"] for m in en_sent]
+    assert not audit_calls
     # 0.21.3 起闪购另写本机动作记录（app/action_log.py，docs/flash-sale.md §14），默认就放在会话日志那个 logs/ 目录里。
     # 审计照旧一条不许写：目录里只许有当天那一个动作记录文件；每行的键是这个种类固定的那一套，值再过一遍白名单
     # 也不变（没有放自由文本的地方）；剧本里的商品标题一个都不出现；两种界面语言各写一行，逐字节相同。

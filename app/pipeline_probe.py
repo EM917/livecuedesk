@@ -216,7 +216,7 @@ class ApiProbeMixin:
             return
         try:
             tmp = path.with_name(path.name + ".tmp")
-            tmp.write_text("".join(line + "\n" for line in keep), encoding="utf-8")
+            tmp.write_text("".join(line + "\n" for line in keep), encoding="utf-8")  # i18n: data
             os.replace(str(tmp), str(path))
         except OSError:
             pass

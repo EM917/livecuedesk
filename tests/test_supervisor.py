@@ -3,6 +3,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -39,11 +40,44 @@ class FakeChild:
         return self.returncode
 
 
+class TimedChild(FakeChild):
+    """像真的子进程：活满 ran 秒才退出，之前每次 wait(timeout) 都走完 timeout 再超时（看护借这个空当做别的事）。"""
+
+    def wait(self, timeout=None):
+        if not hasattr(self, "end"):
+            self.end = self.clock.t + self.ran
+        if timeout is None or self.clock.t + timeout >= self.end:
+            self.clock.t = max(self.clock.t, self.end)
+            return self.returncode
+        self.clock.t += timeout
+        raise subprocess.TimeoutExpired("fake", timeout)
+
+
+class WaitsForTerm(FakeChild):
+    """关终端后自己不收尾的子进程：stop() 之前每次 wait 都超时；stop() 之后再花 ran 秒收尾，以 returncode 退出。
+    看护补发 SIGTERM 时由测试调 stop()；不等 SIGTERM 就自己收尾的，在 on_spawn 里直接 stop()。"""
+
+    stopping = False
+
+    def stop(self):
+        self.stopping = True
+
+    def wait(self, timeout=None):
+        if self.stopping:
+            self.clock.t += self.ran
+            self.ran = 0
+            return self.returncode
+        self.clock.t += timeout or 0
+        raise subprocess.TimeoutExpired("fake", timeout)
+
+
 class Rig:
     """script 是每次启动的 (退出码, 活了多久) 列表。"""
 
-    def __init__(self, script, argv=None, on_spawn=None):
+    def __init__(self, script, argv=None, on_spawn=None, child_cls=FakeChild):
         self.clock = Clock()
+        self.child_cls = child_cls
+        self.children = []
         self.script = list(script)
         self.spawned = []           # (argv, env)
         self.dialogs = []
@@ -61,13 +95,20 @@ class Rig:
     def _spawn(self, argv, env):
         self.spawned.append((list(argv), dict(env)))
         code, ran = self.script[len(self.spawned) - 1]
-        child = FakeChild(self.clock, 5000 + len(self.spawned), code, ran)
+        child = self.child_cls(self.clock, 5000 + len(self.spawned), code, ran)
+        self.children.append(child)
         if self.on_spawn:
             self.on_spawn(self, child)
         return child
 
     def run(self):
         return self.sup.run()
+
+
+def _close_terminal(rig, child):
+    """关终端：看护收到 SIGHUP（直接调处理函数，不发真信号；没有 SIGHUP 的平台用 SIGINT），终端也读不到了。"""
+    rig.sup.terminal_gone = lambda: True
+    rig.sup.on_quit_signal(getattr(signal, "SIGHUP", signal.SIGINT))
 
 
 # ---- classify_exit -----------------------------------------------------------------------
@@ -208,6 +249,9 @@ def test_quitting_makes_even_a_crash_final():
     rig = Rig([(-11, 100)], on_spawn=lambda r, c: setattr(r.sup, "quitting", True))
     rig.run()
     assert len(rig.spawned) == 1
+    assert rig.sup.crashes == []                                      # 要退了：这次崩不记账（改坏一轮 TM27）
+    assert not any("秒后第" in line for line in rig.lines)            # 也不写「N 秒后第 M 次重启」
+    assert any("不重启" in line for line in rig.lines)
 
 
 def test_a_signal_during_the_backoff_wait_stops_the_restart():
@@ -438,7 +482,8 @@ def test_main_execs_the_original_command_when_it_should_not_supervise(monkeypatc
 
 def test_a_second_launch_during_the_restart_wait_prints_a_line_and_does_not_exec(tmp_path, monkeypatch, capsys):
     supervisor._write_json_atomic(supervisor.supervisor_json_path(),
-                                  {"wrapper_pid": 777, "child_pid": 778, "state": "restarting"})
+                                  {"wrapper_pid": 777, "child_pid": 778, "state": "restarting",
+                                   "started_at": int(time.time())})
     alive = lambda pid: True        # noqa: E731
     ps = lambda pid: "python -m app.supervisor -- x"        # noqa: E731
     assert supervisor.should_supervise([], {}, tmp_path, ps=ps, pid_alive=alive) == (False, "restarting_wait")
@@ -461,6 +506,70 @@ def test_the_record_says_restarting_during_the_backoff_and_stopped_when_giving_u
     rig.sup._set_state = lambda state: (states.append(state), real(state))[1]
     rig.run()
     assert states.count("restarting") == 3 and states[-1] == "stopped"
+
+
+def test_a_restarted_child_is_marked_restarting_for_its_first_20_seconds_then_running():
+    """强复查 C 建议 3：重启起来的子进程还没占上端口的头几秒，再双击不许另起一份。重启后头 RESTART_SETTLE_SEC 秒
+    记录仍写 restarting（再双击只说「请稍等」），到点改回 running。第一次启动照旧直接写 running。"""
+    seen = []
+    rig = Rig([(70, 100), (0, 60)], child_cls=TimedChild)
+    real = rig.sup._write_record
+
+    def spy(state=supervisor.STATE_RUNNING, strict=True):
+        seen.append((state, rig.clock.t))
+        return real(state, strict)
+
+    rig.sup._write_record = spy
+    assert rig.run() == 0
+    assert [s for s, _ in seen] == ["running", "restarting", "restarting", "running"]
+    assert seen[3][1] - seen[2][1] == pytest.approx(supervisor.RESTART_SETTLE_SEC, abs=supervisor.POLL_SEC)
+
+
+def test_a_restarting_record_older_than_a_minute_or_without_a_time_is_not_believed(tmp_path):
+    """看护在等重启时被挂起（Ctrl-Z）之类：记录一直写着 restarting。超过 RESTARTING_STALE_SEC 秒、或没有写入时刻，
+    就不认；再双击回到「已有看护 → 直接起」，不会永远只说「请稍等」。"""
+    alive = lambda pid: True                                    # noqa: E731
+    ps = lambda pid: "python -m app.supervisor -- x"            # noqa: E731
+    at = 1_700_000_000
+    record = {"wrapper_pid": 777, "child_pid": 778, "state": "restarting", "started_at": at}
+    supervisor._write_json_atomic(supervisor.supervisor_json_path(), record)
+    assert supervisor.supervisor_restarting(ps=ps, pid_alive=alive, now=at + 5) is True
+    assert supervisor.supervisor_restarting(ps=ps, pid_alive=alive, now=at + supervisor.RESTARTING_STALE_SEC) is True
+    assert supervisor.supervisor_restarting(ps=ps, pid_alive=alive, now=at + supervisor.RESTARTING_STALE_SEC + 1) is False
+    supervisor._write_json_atomic(supervisor.supervisor_json_path(), dict(record, started_at=int(time.time()) - 600))
+    assert supervisor.should_supervise([], {}, tmp_path, ps=ps, pid_alive=alive) == (False, "already_supervised")
+    del record["started_at"]
+    supervisor._write_json_atomic(supervisor.supervisor_json_path(), record)
+    assert supervisor.supervisor_restarting(ps=ps, pid_alive=alive, now=at) is False
+
+
+def test_closing_the_terminal_lets_the_child_finish_and_never_restarts():
+    """复查 A 测试第 8 条（伪终端里关终端）用假的演：看护收到 SIGHUP、终端没了；子进程自己没收尾，看护等满
+    QUIT_WAIT_SEC 只对它补发一次 SIGTERM，它花 2 秒收完尾以 0 退出；看护不重启、不弹框、不放手、照抄退出码。
+    12-01 伪终端演练 H1 看到的就是这样（看护 30.5 秒后退出、子进程退出码 0）。"""
+    rig = Rig([(0, 2)], on_spawn=_close_terminal, child_cls=WaitsForTerm)
+    rig.sup.kill = lambda pid, sig: (rig.kills.append((pid, sig)), rig.children[-1].stop())
+    assert rig.run() == 0
+    assert len(rig.spawned) == 1 and rig.dialogs == [] and rig.sup.crashes == []
+    assert rig.kills == [(5001, signal.SIGTERM)]                      # 只对记下的子进程补发一次
+    waited = rig.clock.t - 1000.0
+    assert supervisor.QUIT_WAIT_SEC <= waited < supervisor.QUIT_WAIT_SEC + supervisor.QUIT_TERM_WAIT_SEC
+    assert any("不重启" in line for line in rig.lines)
+    assert not any("秒后第" in line or "已放手" in line for line in rig.lines)
+
+
+@pytest.mark.parametrize("code", [0, -11])
+def test_after_the_terminal_closes_a_child_that_finishes_or_crashes_by_itself_is_not_restarted(code):
+    """关终端后子进程自己收尾（退出码 0），或收尾途中崩了（-11）：都不重启、不补发 SIGTERM、不记崩溃、不弹框。
+    -11 这一条同时咬住改坏一轮的 TM27（关终端这条路上）。"""
+    def close_and_finish(rig, child):
+        _close_terminal(rig, child)
+        child.stop()
+
+    rig = Rig([(code, 1)], on_spawn=close_and_finish, child_cls=WaitsForTerm)
+    assert rig.run() == (128 - code if code < 0 else code)
+    assert len(rig.spawned) == 1 and rig.kills == [] and rig.dialogs == [] and rig.sup.crashes == []
+    assert not any("秒后第" in line or "停止重启" in line for line in rig.lines)
 
 
 def test_a_first_spawn_that_raises_goes_out_to_the_caller_instead_of_being_swallowed():

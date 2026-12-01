@@ -202,6 +202,33 @@ def test_at_most_three_runs_with_requests_per_local_day(rig):
     assert tick(p, NOW + 36 * H) is not None                      # 隔天重新数
 
 
+def test_when_the_settings_file_cannot_be_written_memory_still_spaces_runs_and_caps_the_day(rig, monkeypatch):
+    """强复查 C 建议 1：设置文件读不出、写不进（update_setting 回 False，load_settings 回 {}）时，「下次什么时候问」
+    「今天问了几次」都存不下。内存里那份照样拦：离上次真跑不到 10 分钟不发；同一天带请求的满 3 次不发。"""
+    p, server, calls, script = rig
+    assert pipeline_probe._day(NOW + 1800) == pipeline_probe._day(NOW)      # 下面几次都在同一个本地日里
+    monkeypatch.setattr(pipeline_probe, "update_setting", lambda key, change: False)
+    monkeypatch.setattr(pipeline_probe, "load_settings", lambda: {})
+    script += [failed("http=500"), failed("http=500"), failed("http=500")]
+    assert tick(p, NOW) is not None
+    assert tick(p, NOW + 60) is None and tick(p, NOW + 599) is None
+    assert tick(p, NOW + 600) is not None
+    assert tick(p, NOW + 1200) is not None
+    assert tick(p, NOW + 1800) is None                                    # 今天第 4 次：不发
+    assert len(calls) == 3
+
+
+def test_a_403_with_unwritable_settings_stops_asking_for_the_rest_of_the_day(rig, monkeypatch):
+    p, server, calls, script = rig
+    monkeypatch.setattr(pipeline_probe, "update_setting", lambda key, change: False)
+    monkeypatch.setattr(pipeline_probe, "load_settings", lambda: {})
+    script += [result(hold=True, requests=1, failed=["http=403"], checks={"room_api": "http=403"}), passed()]
+    assert tick(p, NOW) is not None
+    assert tick(p, NOW + 600) is None and tick(p, NOW + 1800) is None    # 设置存不下 hold：内存里当天记满
+    assert tick(p, NOW + 36 * H) is not None                              # 隔天重新数
+    assert len(calls) == 2
+
+
 # ---- 提示：只在空闲、× 当天不再挂、通了或开播成功就撤 --------------------------------------------------
 
 def test_the_banner_waits_for_idle_and_is_shown_by_the_next_wake(rig, monkeypatch):

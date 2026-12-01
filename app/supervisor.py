@@ -36,6 +36,8 @@ QUIT_TERM_WAIT_SEC = 10   # 发过一次 SIGTERM 后再等这么久，还不退�
 DIALOG_GIVE_UP_SEC = 60   # 到限停手的弹框，没人点就这么久后自己消失
 KEEP_LOGS = 10            # logs/supervisor-*.log 只留最近这么多个
 POLL_SEC = 0.5            # 等子进程、等退避时每隔多久看一眼有没有收到退出信号
+RESTART_SETTLE_SEC = 20   # 崩后重启起来的子进程，头这么久记录里还写 restarting（还没占上端口，这时再双击只说「请稍等」）
+RESTARTING_STALE_SEC = 60 # restarting 记录写下超过这么久就不认（看护被挂起时，再双击不至于永远打不开）
 PS_TIMEOUT_SEC = 5
 
 EXIT_CRASH = 70           # 和 app/crash_exit.EXIT_CRASH 各写一份，测试比两边相等
@@ -51,7 +53,7 @@ RESTART_ENV_KEYS = ("TLT_CRASH_RESTART", "TLT_RESTART_NO", "TLT_PREV_PID", "TLT_
                     "TLT_PREV_RAN_SEC")
 QUIT_INTENT_NAME = "quit-intent.json"     # 和 app/crash_exit.quit_intent_path 同一个文件名
 SUPERVISOR_JSON_NAME = "supervisor.json"
-# supervisor.json 里的 state：running 子进程在跑；restarting 崩了、正在等着重新起（这时再双击不许另起一份）；
+# supervisor.json 里的 state：running 子进程在跑；restarting 崩了、正在等着重新起，或刚重新起来不到 RESTART_SETTLE_SEC 秒（这时再双击不许另起一份）；
 # stopped 已经停手（弹框里），这时再双击可以接着看护
 STATE_RUNNING = "running"
 STATE_RESTARTING = "restarting"
@@ -176,10 +178,15 @@ def another_supervisor_alive(ps=None, pid_alive=None, path=None):
     return record is not None and record.get("state") != STATE_STOPPED
 
 
-def supervisor_restarting(ps=None, pid_alive=None, path=None):
-    """活着的看护此刻正在等着重新起程序（崩了、退避中）：这时再起一份会撞端口、撞窗口。"""
+def supervisor_restarting(ps=None, pid_alive=None, path=None, now=None):
+    """活着的看护此刻正在等着重新起程序（崩了、退避中，或刚起来不到 RESTART_SETTLE_SEC 秒）：这时再起一份会撞端口、撞窗口。
+    记录写下超过 RESTARTING_STALE_SEC 秒（或没有写入时刻）就不认。"""
     record = _alive_record(ps=ps, pid_alive=pid_alive, path=path)
-    return record is not None and record.get("state") == STATE_RESTARTING
+    if record is None or record.get("state") != STATE_RESTARTING:
+        return False
+    at = record.get("started_at")                     # _write_record 每次写都刷新它
+    return (isinstance(at, int) and not isinstance(at, bool)
+            and abs((time.time() if now is None else now) - at) <= RESTARTING_STALE_SEC)
 
 
 def should_supervise(argv, environ, root, ps=None, pid_alive=None):
@@ -289,6 +296,7 @@ class Supervisor:
         self.crashes = []            # [(结束时刻, 活了多久)]
         self.log_path = None
         self.term_forwarded = False
+        self.settle_until = None     # 崩后重启的子进程：到这个时刻（self.clock）才把记录改回 running
 
     # -- 小工具 --
     @staticmethod
@@ -383,7 +391,8 @@ class Supervisor:
         self.child_pid = getattr(self.child, "pid", None)
         started = self.clock()
         self.term_forwarded = False
-        self._write_record()
+        self.settle_until = started + RESTART_SETTLE_SEC if restart_env else None
+        self._write_record(STATE_RESTARTING if restart_env else STATE_RUNNING)
         return started
 
     def _wait_child(self):
@@ -396,6 +405,9 @@ class Supervisor:
                 return self.child.wait(timeout=POLL_SEC)
             except subprocess.TimeoutExpired:
                 pass
+            if self.settle_until is not None and self.clock() >= self.settle_until:
+                self.settle_until = None
+                self._set_state(STATE_RUNNING)
             if not self.quitting:
                 continue
             now = self.clock()

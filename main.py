@@ -806,7 +806,11 @@ async def _resume_or_open_only(resume):
     except asyncio.CancelledError:
         raise
     except Exception as exc:
-        print("[警告] 崩溃后接着听这一步出错（{}），这次只打开界面".format(type(exc).__name__))
+        tb = exc.__traceback__                      # 出错的最里一层：文件名和行号（这条路只在直播中崩了才走到，演练做不到）
+        while tb is not None and tb.tb_next is not None:
+            tb = tb.tb_next
+        where = " @ {}:{}".format(tb.tb_frame.f_code.co_filename.replace("\\", "/").rsplit("/", 1)[-1], tb.tb_lineno) if tb else ""
+        print("[警告] 崩溃后接着听这一步出错（{}），这次只打开界面".format(type(exc).__name__ + where))
         return False
 
 

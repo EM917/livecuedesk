@@ -138,7 +138,8 @@ def test_a_failing_crash_resume_only_warns_and_falls_back_to_open_only(capsys):
         raise asyncio.CancelledError()
 
     assert asyncio.run(guarded(boom())) is False
-    assert "[警告] 崩溃后接着听这一步出错（RuntimeError），这次只打开界面" in capsys.readouterr().out
+    where = "test_crash_wiring.py:{}".format(boom.__code__.co_firstlineno + 1)     # boom 里 raise 那一行
+    assert "[警告] 崩溃后接着听这一步出错（RuntimeError @ {}），这次只打开界面".format(where) in capsys.readouterr().out
     assert asyncio.run(guarded(fine())) is True
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(guarded(cancelled()))

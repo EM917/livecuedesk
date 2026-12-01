@@ -115,6 +115,10 @@ class ApiProbeMixin:
             return False
         if now < state["hold_until"] or now < state["next_at"]:
             return False
+        # 设置文件写不进时 hold_until / next_at / runs 都存不下（强复查 C 建议 1）：内存里另记一份，不靠设置文件
+        mem = getattr(self, "_probe_mem", None)           # (上次真跑完的时刻, 那天, 那天带请求的次数)
+        if mem and (now - mem[0] < OFFLINE_RETRY_SEC or (mem[1] == _day(now) and mem[2] >= RUNS_PER_DAY_MAX)):
+            return False
         if self._probe_busy() or self._probe_recently_resolved():
             return False
         runs = state["runs"]
@@ -256,6 +260,9 @@ class ApiProbeMixin:
         if result.get("aborted"):               # 两次请求之间忙了（用户点了开始）：放弃这一次，不记日志、不计数、不改状态
             print("[信息] 接口探针：中途发现忙了，这一次放弃")
             return result
+        mem = getattr(self, "_probe_mem", None)
+        before = mem[2] if mem and mem[1] == _day(now) else 0
+        self._probe_mem = (now, _day(now), RUNS_PER_DAY_MAX if result["hold"] else before + (1 if result["requests"] >= 1 else 0))
         self._probe_log(result, now)
         changes = self._probe_changes(state, result, now)
         if changes:

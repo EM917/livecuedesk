@@ -144,7 +144,7 @@ class FlashRemindMixin:
             # 才让「没有回应」不成立（已挂的撤掉）、让界面上的「确认框」「连续失败」也撤掉（下播时先停同传、再退闪购助手，
             # 不然它们挂到下次闪购助手打开）；不留到下一场（强复查 F 建议 1）。
             # 不满这个时间（点停止再开始、换直播间的十来秒）一概不清不撤：直播中闪购助手没了，这条是他知道的唯一信号，
-            # 不能因为同传自己闪了一下就丢。没挂着的「没有回应」这段时间不新挂（False）
+            # 不能因为同传自己闪了一下就丢。没挂出来的「没有回应」这段时间也保持原样（None，不新挂，已攒的秒数和点过 × 的记号都不动）
             mono = self._flash_mono()
             if st.get("idle_from") is None:
                 st["idle_from"] = mono
@@ -153,7 +153,7 @@ class FlashRemindMixin:
                 conds[GONE_INCIDENT] = False
                 conds[FAILING_INCIDENT] = conds[DIALOG_INCIDENT] = False
             else:
-                conds[GONE_INCIDENT] = None if self._incident_shown(GONE_INCIDENT) is not None else False
+                conds[GONE_INCIDENT] = None
             return conds
         tracker = getattr(self, "_flash_tracker", None)
         if conn != "ok" or tracker is None or not tracker.last_ok():
@@ -240,9 +240,10 @@ class FlashRemindMixin:
         await self._incident(key, "warn", self._flash_remind_text(key, st))
         if key == GONE_INCIDENT:
             # 闪购助手没了：「确认框」「连续失败」那两句已经说不准了，先从界面撤下（强复查 F 建议 2）。
-            # 只撤界面，raised 不动：这一回事算已经说过，要等读到「没了」再来才重新挂
+            # 还在界面上的 = 没点过 ×：撤下并擦掉 raised，再连上、事情还在就马上再出；点过 × 的不在界面上，不进这里，不再出
             for other in (FAILING_INCIDENT, DIALOG_INCIDENT):
                 if self._incident_shown(other) is not None:
+                    raised.pop(other, None)
                     await self._incident(other, "clear")
 
     @staticmethod

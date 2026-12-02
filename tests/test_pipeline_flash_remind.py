@@ -277,8 +277,8 @@ def test_a_helper_quit_after_listening_ended_is_not_a_notice_and_does_not_wait_f
 
 
 def test_a_short_pause_in_listening_does_not_forget_the_helper_was_running():
-    """复查 A：停一下再开（点停止再开始、换直播间）那几秒不清 was_running；已挂的「没有回应」这一跳撤，
-    重新在听以后闪购助手还没回来，满 30 秒又出。"""
+    """裁决 A：停一下再开（点停止再开始、换直播间）不满 30 秒，不清 was_running，已挂的「没有回应」不撤；
+    重新在听以后闪购助手还没回来，照样在；再闪一下，30 秒从头算。"""
     async def go():
         rig = Rig()
         await rig.tick(doc("running"))
@@ -294,6 +294,10 @@ def test_a_short_pause_in_listening_does_not_forget_the_helper_was_running():
         for _ in range(3):
             await rig.tick(("unreachable", None), dt=15)
         assert rig.incidents() == [GONE_INCIDENT]                # 又在听了，闪购助手还没回来：照样在
+        rig.listening = False                                    # 又闪一下：30 秒从头算，不接着上一回没在听的那 15 秒
+        for _ in range(2):
+            await rig.tick(("unreachable", None), dt=15)
+            assert rig.incidents() == [GONE_INCIDENT]
     run(go())
 
 
@@ -361,7 +365,7 @@ def test_a_not_responding_notice_goes_when_listening_ends():
     run(go())
 
 
-def test_when_the_helper_stops_answering_the_dialog_and_failure_notices_make_way_and_stay_down_until_they_end():
+def test_when_the_helper_stops_answering_the_dialog_and_failure_notices_make_way_and_come_back_if_still_true():
     async def go():
         rig = Rig()
         for _ in range(6):
@@ -371,7 +375,7 @@ def test_when_the_helper_stops_answering_the_dialog_and_failure_notices_make_way
             await rig.tick(("unreachable", None), dt=15)
         assert rig.incidents() == [GONE_INCIDENT]                 # 「没有回应」出来那一刻，确认框那句撤下
         await rig.tick(doc("awaiting"))
-        assert rig.incidents() == []                              # 又连上了、确认框还在：这一回事已经说过，不再挂（要等读到「没了」）
+        assert rig.incidents() == [DIALOG_INCIDENT]               # 又连上了、确认框还在：马上再出
         await rig.tick(doc("running"))
         await rig.tick(doc("running", paused_reason="error"))
         assert rig.incidents() == [FAILING_INCIDENT]

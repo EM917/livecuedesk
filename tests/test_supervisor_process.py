@@ -142,3 +142,49 @@ def test_browser_mode_restart_adds_no_open(tmp_path):
     """.format(starts=str(tmp_path / "starts.txt"))
     code, starts, out = _run(tmp_path, _child(tmp_path, body), args=["--browser"])
     assert [s.split("|")[2] for s in starts] == ["--browser", "--browser --no-open"]
+
+
+def test_closing_a_real_pseudo_terminal_lets_the_child_finish_and_is_not_restarted(tmp_path):
+    """复查 A 测试第 8 条的真版本：看护和子进程挂在一个真的伪终端上，关掉主端（= 关终端窗口）后，
+    内核给它们发 SIGHUP；子进程自己收尾（写 done、以 0 退出），看护不重启、日志里写「不重启」。
+    靠真信号、真时间（约 1–3 秒）。不断言看护自己的退出码。"""
+    done, ready = tmp_path / "done", tmp_path / "ready"
+    body = """
+    import signal, time
+    def bye(*_a):
+        Path({done!r}).write_text("x")
+        os._exit(0)
+    signal.signal(signal.SIGHUP, bye)
+    signal.signal(signal.SIGTERM, bye)
+    Path({ready!r}).write_text("x")
+    time.sleep(60)
+    """.format(done=str(done), ready=str(ready))
+    child = tmp_path / "child.py"
+    child.write_text(textwrap.dedent(_child(tmp_path, body)), encoding="utf-8")
+    logs = tmp_path / "logs"
+    driver = "import fcntl, termios\nfcntl.ioctl(0, termios.TIOCSCTTY, 0)\n" + _DRIVER.format(
+        root=str(ROOT), logs=str(logs), child=str(child), args=[])
+    master, slave = os.openpty()
+    proc = subprocess.Popen([sys.executable, "-c", driver], cwd=str(tmp_path),
+                            env=dict(os.environ, TLT_SUPERVISE="1"),
+                            stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+    os.close(slave)
+    try:
+        deadline = time.monotonic() + 20
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert ready.exists()
+        os.close(master)
+        master = None
+        proc.wait(timeout=30)
+    finally:
+        if master is not None:
+            os.close(master)
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    starts = (tmp_path / "starts.txt").read_text(encoding="utf-8").splitlines()
+    log = "\n".join(p.read_text(encoding="utf-8") for p in sorted(logs.glob("supervisor-*.log")))
+    assert len(starts) == 1                      # 没有被重启
+    assert done.exists()                         # 子进程自己收了尾
+    assert "不重启" in log and "秒后第" not in log

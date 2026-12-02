@@ -144,10 +144,11 @@ def test_nothing_imports_usage_meter_at_module_level_and_global_comes_first():
 
 
 def _is_note_usage_call(call):
+    if not isinstance(call, ast.Call):
+        return False
     f = call.func
-    return isinstance(call, ast.Call) and (
-        (isinstance(f, ast.Name) and f.id == "_note_usage")
-        or (isinstance(f, ast.Attribute) and f.attr == "_note_usage"))
+    return ((isinstance(f, ast.Name) and f.id == "_note_usage")
+            or (isinstance(f, ast.Attribute) and f.attr == "_note_usage"))
 
 
 def test_note_usage_gets_only_plain_names():

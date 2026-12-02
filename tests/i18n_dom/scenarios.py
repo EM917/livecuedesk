@@ -452,8 +452,6 @@ def _recap_reply():
              "ended_at": "2026-09-28T20:00:00", "duration_sec": 3600, "complete": True, "end_reason": "user_stop",
              "heard": {"audio_sec": 3400.0, "span_sec": 3540.0, "pct": 96, "basis": "heard"}, "breaks": 2,
              "captions": 410, "alerts": 0, "comments": 1200,
-             "api_usage": {"claude_haiku": {"calls": 412, "in": 52345, "out": 9999},
-                           "claude_review": {"calls": 25, "in": 37500, "out": 3000}},
              "flash": {"has_rounds": True, "rounds": 2, "sold": 11, "renewals": 1, "link_changes": 1, "dropped": 0,
                        "products": [{"title": "Calm Gel Mask (Fictional)", "sold": 11, "renewals": 1, "rounds": rounds}]}}
     return {"type": "recap", "asked": "latest", "recap": recap,

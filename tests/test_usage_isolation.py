@@ -129,8 +129,12 @@ def _toplevel_imports(tree):
 
 
 def test_nothing_imports_usage_meter_at_module_level_and_global_comes_first():
-    for rel in ("app/translator.py", "app/comment_review.py", "app/pipeline.py"):
-        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+    files = sorted((ROOT / "app").glob("*.py")) + [ROOT / "main.py"]
+    for path in files:
+        if path.name == "usage_meter.py":
+            continue
+        rel = str(path.relative_to(ROOT))
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in _toplevel_imports(tree):
             names = [getattr(node, "module", None) or ""] + [a.name for a in node.names]
             assert not any("usage_meter" in n for n in names), (rel, node.lineno)
@@ -139,20 +143,29 @@ def test_nothing_imports_usage_meter_at_module_level_and_global_comes_first():
     assert isinstance(fn.body[0], ast.Global) and fn.body[0].names == ["_USAGE_BROKEN"]
 
 
+def _is_note_usage_call(call):
+    f = call.func
+    return isinstance(call, ast.Call) and (
+        (isinstance(f, ast.Name) and f.id == "_note_usage")
+        or (isinstance(f, ast.Attribute) and f.attr == "_note_usage"))
+
+
 def test_note_usage_gets_only_plain_names():
     counts = {}
-    for rel in ("app/translator.py", "app/comment_review.py"):
-        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+    for path in sorted((ROOT / "app").glob("*.py")) + [ROOT / "main.py"]:
+        rel = str(path.relative_to(ROOT))
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         n = 0
         for call in ast.walk(tree):
-            if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "_note_usage"):
+            if not _is_note_usage_call(call):
                 continue
             n += 1
             for arg in list(call.args) + [kw.value for kw in call.keywords]:
                 ok = (isinstance(arg, (ast.Name, ast.Constant))
                       or (isinstance(arg, ast.Attribute) and isinstance(arg.value, ast.Name)))
                 assert ok, (rel, call.lineno, ast.dump(arg))
-        counts[rel] = n
+        if n:
+            counts[rel] = n
     assert counts == {"app/translator.py": 1, "app/comment_review.py": 1}
 
 
@@ -198,3 +211,22 @@ def test_after_a_note_that_raises_it_stops_calling(monkeypatch):
     assert first == second == "你好"
     assert len(calls) == 1
     assert translator._USAGE_BROKEN is True
+
+
+def test_comment_review_lands_in_its_own_bucket(monkeypatch):
+    a = object()
+    usage_meter.open_book(a)
+    review_once()
+    assert usage_meter.summary(a) == {"claude_review": {"calls": 1, "in": 1500, "out": 120}}
+
+
+@pytest.mark.parametrize("payload", [None, [], "oops", 7], ids=["none", "list", "str", "int"])
+def test_a_reply_that_is_not_a_dict_does_not_touch_the_translation(monkeypatch, payload):
+    a = object()
+    usage_meter.open_book(a)
+    tr = engine(monkeypatch)
+    attach(tr, RecordingSession([Resp(200, payload)]))
+    assert run(tr.translate("hola amigos", "zh-CN", source="es")) is None
+    assert tr.last_failure is None          # 没掉进 translate 的 except
+    assert translator._USAGE_BROKEN is False
+    assert usage_meter.summary(a) == {"claude_haiku": {"calls": 1}}

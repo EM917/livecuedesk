@@ -287,12 +287,35 @@ def test_a_short_pause_in_listening_does_not_forget_the_helper_was_running():
             await rig.tick(("unreachable", None), dt=15)
         assert rig.incidents() == [GONE_INCIDENT]
         rig.listening = False
-        await rig.tick(("unreachable", None), dt=15)             # 没在听这一跳：撤
-        assert rig.incidents() == []
+        for _ in range(2):
+            await rig.tick(("unreachable", None), dt=15)         # 没在听才 15 秒：不满 30 秒，已挂的不撤
+            assert rig.incidents() == [GONE_INCIDENT]
         rig.listening = True
         for _ in range(3):
             await rig.tick(("unreachable", None), dt=15)
-        assert rig.incidents() == [GONE_INCIDENT]                # 又在听了，闪购助手还没回来：再出
+        assert rig.incidents() == [GONE_INCIDENT]                # 又在听了，闪购助手还没回来：照样在
+    run(go())
+
+
+def test_not_listening_for_a_full_thirty_seconds_takes_the_notice_away_and_it_stays_away_next_day():
+    """复查 A：连着没在听满 30 秒才算下播：已挂的撤、was_running 清；第二天先开始听、后开闪购助手，不会冒出来。"""
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        await rig.tick(doc("running"))
+        for _ in range(4):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == [GONE_INCIDENT]
+        rig.listening = False
+        for _ in range(2):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == [GONE_INCIDENT]                # 第 1、2 跳：才 0 秒、15 秒
+        await rig.tick(("unreachable", None), dt=15)             # 第 3 跳：满 30 秒
+        assert rig.incidents() == []
+        rig.listening = True                                     # 第二天先开始听，闪购助手还没开
+        for _ in range(6):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []
     run(go())
 
 
@@ -305,16 +328,20 @@ def test_not_listening_and_not_reachable_takes_the_dialog_and_failure_notices_aw
         await rig.tick(doc("running", paused_reason="error"))
         assert FAILING_INCIDENT in rig.incidents()
         rig.listening = False
-        for _ in range(2):
+        for _ in range(3):
             await rig.tick(("unreachable", None), dt=15)
+        assert FAILING_INCIDENT in rig.incidents()                # 没在听才 15 秒：不撤
+        await rig.tick(("unreachable", None), dt=15)              # 连着满 30 秒：撤
         assert rig.incidents() == []
         rig = Rig()                                               # 确认框那一条同理
         for _ in range(6):
             await rig.tick(doc("awaiting"))
         assert rig.incidents() == [DIALOG_INCIDENT]
         rig.listening = False
-        for _ in range(2):
+        for _ in range(3):
             await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == [DIALOG_INCIDENT]
+        await rig.tick(("unreachable", None), dt=15)
         assert rig.incidents() == []
     run(go())
 
@@ -328,8 +355,9 @@ def test_a_not_responding_notice_goes_when_listening_ends():
             await rig.tick(("unreachable", None), dt=15)
         assert rig.incidents() == [GONE_INCIDENT]                 # 直播中没了：照旧出
         rig.listening = False
-        await rig.tick(("unreachable", None), dt=15)
-        assert rig.incidents() == []                              # 下播：撤，不挂到第二天
+        for _ in range(3):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []                              # 下播连着满 30 秒：撤，不挂到第二天
     run(go())
 
 

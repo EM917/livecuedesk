@@ -25,7 +25,7 @@
 
 总开关：设置里「闪购提醒」一行（web/index.html #flash-remind-card），存设置键 flash_remind_enabled（缺省为真，出厂开）；
 环境变量 TLT_FLASH_REMIND=0 也能关。关着时什么都不算，已挂的撤掉，再打开等于刚启动。
-同传没在听时闪购助手退掉不算「没有回应」（连着没在听满 30 秒才算下播、不留到下一场），那时「确认框」「连续失败」也撤；「没有回应」挂出那一刻，界面上的「确认框」「连续失败」先撤下。
+同传没在听时闪购助手退掉不算「没有回应」：连着没在听满 30 秒才算下播（才撤下已挂的、才清记号，不留到下一场），那时「确认框」「连续失败」也撤；不满 30 秒（点停止再开始、换直播间）不撤；「没有回应」挂出那一刻，界面上的「确认框」「连续失败」先撤下。
 
 只读：这里只读轮询交出的状态 dict，不发任何请求、不读密钥、不发控制指令、不改状态。整个包在 try/except 里，
 出错只在终端说一次，不挡轮询（app/pipeline_flash.py 的 _flash_tick 里 _flash_observe 之后调 _flash_remind）。
@@ -140,17 +140,20 @@ class FlashRemindMixin:
                 st["idle_from"] = None
                 conds[GONE_INCIDENT] = bool(st["was_running"])
                 return conds
-            # 同传没在听（下播了、还没开播）：这一跳「没有回应」不算、已挂的撤掉；「确认框」「连续失败」也说不准了，
-            # 一并当不成立（下播时先停同传、再退闪购助手，不然它们挂到下次闪购助手打开）。
-            # 连着没在听满 GONE_HOLD_SEC 秒才当成下播了、把 was_running 清掉，不留到下一场（强复查 F 建议 1）；
-            # 只是停一下再开的那几秒不清，不然闪购助手还没回来，「没有回应」就再也不出了
+            # 同传没在听（下播了、还没开播）：连着没在听满 GONE_HOLD_SEC 秒才当成下播了——才把 was_running 清掉，
+            # 才让「没有回应」不成立（已挂的撤掉）、让界面上的「确认框」「连续失败」也撤掉（下播时先停同传、再退闪购助手，
+            # 不然它们挂到下次闪购助手打开）；不留到下一场（强复查 F 建议 1）。
+            # 不满这个时间（点停止再开始、换直播间的十来秒）一概不清不撤：直播中闪购助手没了，这条是他知道的唯一信号，
+            # 不能因为同传自己闪了一下就丢。没挂着的「没有回应」这段时间不新挂（False）
             mono = self._flash_mono()
             if st.get("idle_from") is None:
                 st["idle_from"] = mono
             if mono - st["idle_from"] >= GONE_HOLD_SEC:
                 st["was_running"] = False
-            conds[GONE_INCIDENT] = False
-            conds[FAILING_INCIDENT] = conds[DIALOG_INCIDENT] = False
+                conds[GONE_INCIDENT] = False
+                conds[FAILING_INCIDENT] = conds[DIALOG_INCIDENT] = False
+            else:
+                conds[GONE_INCIDENT] = None if self._incident_shown(GONE_INCIDENT) is not None else False
             return conds
         tracker = getattr(self, "_flash_tracker", None)
         if conn != "ok" or tracker is None or not tracker.last_ok():

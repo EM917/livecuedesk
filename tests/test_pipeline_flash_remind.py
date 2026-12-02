@@ -140,11 +140,12 @@ def test_a_captcha_is_never_shown_as_a_waiting_confirmation_not_even_for_a_momen
     async def go():
         rig = Rig()
         await rig.tick(doc("running"))
-        for page in ("ok", "captcha"):
+        for page, reason in (("ok", "captcha"), ("captcha", "captcha"), ("ok", "user_interaction"),
+                             ("ok", "not_started")):
             for _ in range(8):                                    # 24 秒，比确认框要等的 10 秒长
-                await rig.tick(doc("running", page=page, paused_reason="captcha"))
-                assert rig.shown(DIALOG_INCIDENT) is None
-        assert [m for m in rig.sent() if m["id"] == DIALOG_INCIDENT] == []
+                await rig.tick(doc("running", page=page, paused_reason=reason))
+                assert rig.incidents() == []                      # 每一跳四条都不挂：不是确认框，也不是连续失败
+        assert rig.sent() == []
     run(go())
 
 
@@ -157,9 +158,10 @@ def test_a_stale_status_neither_raises_nor_takes_away_a_notice():
         rig.frozen = iso(START_WALL + rig.mono)                  # 和上一跳同一个 updated_at，从此不变
         await rig.tick(doc("running"), dt=20)                    # 停了 20 秒（超过 15 秒）：陈旧
         assert rig.p._flash_base["stale"] is True
-        for _ in range(6):                                        # 陈旧时读到的暂停：不挂
-            await rig.tick(doc("running", paused_reason="error"))
+        for _ in range(6):                                        # 陈旧时读到的确认框（18 秒，够挂了）：不挂
             await rig.tick(doc("awaiting"))
+        for _ in range(2):                                        # 陈旧时读到的连续失败：不挂
+            await rig.tick(doc("running", paused_reason="error"))
         assert rig.incidents() == []
         assert [m for m in rig.sent() if m["id"] in REMIND_INCIDENTS] == []
         rig.frozen = None
@@ -274,6 +276,49 @@ def test_a_helper_quit_after_listening_ended_is_not_a_notice_and_does_not_wait_f
     run(go())
 
 
+def test_a_short_pause_in_listening_does_not_forget_the_helper_was_running():
+    """复查 A：停一下再开（点停止再开始、换直播间）那几秒不清 was_running；已挂的「没有回应」这一跳撤，
+    重新在听以后闪购助手还没回来，满 30 秒又出。"""
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        await rig.tick(doc("running"))
+        for _ in range(4):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == [GONE_INCIDENT]
+        rig.listening = False
+        await rig.tick(("unreachable", None), dt=15)             # 没在听这一跳：撤
+        assert rig.incidents() == []
+        rig.listening = True
+        for _ in range(3):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == [GONE_INCIDENT]                # 又在听了，闪购助手还没回来：再出
+    run(go())
+
+
+def test_not_listening_and_not_reachable_takes_the_dialog_and_failure_notices_away_too():
+    """复查 B：下播时先停同传、再退闪购助手，挂着的「确认框」「连续失败」不留到下次闪购助手打开。"""
+    async def go():
+        rig = Rig()
+        for _ in range(6):
+            await rig.tick(doc("awaiting"))
+        await rig.tick(doc("running", paused_reason="error"))
+        assert FAILING_INCIDENT in rig.incidents()
+        rig.listening = False
+        for _ in range(2):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []
+        rig = Rig()                                               # 确认框那一条同理
+        for _ in range(6):
+            await rig.tick(doc("awaiting"))
+        assert rig.incidents() == [DIALOG_INCIDENT]
+        rig.listening = False
+        for _ in range(2):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []
+    run(go())
+
+
 def test_a_not_responding_notice_goes_when_listening_ends():
     async def go():
         rig = Rig()
@@ -288,7 +333,7 @@ def test_a_not_responding_notice_goes_when_listening_ends():
     run(go())
 
 
-def test_when_the_helper_stops_answering_the_dialog_and_failure_notices_make_way_and_come_back_if_still_true():
+def test_when_the_helper_stops_answering_the_dialog_and_failure_notices_make_way_and_stay_down_until_they_end():
     async def go():
         rig = Rig()
         for _ in range(6):
@@ -298,7 +343,8 @@ def test_when_the_helper_stops_answering_the_dialog_and_failure_notices_make_way
             await rig.tick(("unreachable", None), dt=15)
         assert rig.incidents() == [GONE_INCIDENT]                 # 「没有回应」出来那一刻，确认框那句撤下
         await rig.tick(doc("awaiting"))
-        assert rig.incidents() == [DIALOG_INCIDENT]               # 又连上了、确认框还在：马上再出
+        assert rig.incidents() == []                              # 又连上了、确认框还在：这一回事已经说过，不再挂（要等读到「没了」）
+        await rig.tick(doc("running"))
         await rig.tick(doc("running", paused_reason="error"))
         assert rig.incidents() == [FAILING_INCIDENT]
         for _ in range(4):

@@ -368,3 +368,65 @@ def test_the_merged_result_has_no_caption_text(tmp_path):
     _crashed_pair(tmp_path)
     blob = json.dumps(sr.recap_of("session-20261120-200000", tmp_path)) + json.dumps(sr.list_recaps(directory=tmp_path))
     assert CAPTION not in blob
+
+
+# ---- 翻译用量（session_end.api_usage，app/usage_meter.py 记）----------------------------------------------------
+
+U = {"claude_haiku": {"calls": 3, "in": 1200, "out": 300}, "claude_review": {"calls": 1, "in": 1500, "out": 120}}
+
+
+def test_a_closed_session_brings_its_translation_usage(tmp_path):
+    write(tmp_path, "session-20261125-200000", [head(), seg(), end(**STATS, api_usage=U)])
+    assert sr.recap_of("session-20261125-200000", tmp_path)["api_usage"] == U
+
+
+def test_an_old_session_has_no_translation_usage(tmp_path):
+    write(tmp_path, "session-20261125-200000", [head(), seg(), end(**STATS)])
+    assert sr.recap_of("session-20261125-200000", tmp_path)["api_usage"] is None
+
+
+def test_bad_usage_values_and_unknown_kinds_are_dropped(tmp_path):
+    messy = {"claude_haiku": {"calls": 2, "in": -5, "out": True, "extra": 1},
+             "claude_sonnet": {"calls": 0, "in": 5, "out": 5}, "claude_other": {"calls": "3"},
+             "claude_review": "x", "google": {"calls": 9}, "deepl": {"calls": 1, "chars": 10},
+             "claude_x": {"calls": 1}}
+    write(tmp_path, "session-20261125-200000", [head(), seg(), end(**STATS, api_usage=messy)])
+    assert sr.recap_of("session-20261125-200000", tmp_path)["api_usage"] == {"claude_haiku": {"calls": 2}}
+    for n, bad in enumerate(({"google": {"calls": 9}, "claude_haiku": {"calls": 10 ** 12 + 1}},
+                             {"claude_haiku": {"calls": 1.5}})):
+        name = "session-2026112%d-210000" % (6 + n)
+        write(tmp_path, name, [head("2026-11-2%d" % (6 + n) + "T21:00:00"), seg(),
+                               end(ended="2026-11-2%d" % (6 + n) + "T22:00:00", **STATS, api_usage=bad)])
+        assert sr.recap_of(name, tmp_path)["api_usage"] is None
+
+
+def test_an_unclean_exit_never_reads_usage_from_the_stream_summary(tmp_path):
+    write(tmp_path, "session-20261125-200000",
+          [head(), seg(), summary(**STATS, api_usage=U), end("unclean_exit", recovered=True, **STATS)])
+    assert sr.recap_of("session-20261125-200000", tmp_path)["api_usage"] is None
+
+
+def test_a_crash_split_session_has_no_translation_usage(tmp_path):
+    _crashed_pair(tmp_path)
+    path = tmp_path / "session-20261120-203030.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    last = json.loads(lines[-1])
+    assert last["type"] == "session_end"
+    last["api_usage"] = U
+    lines[-1] = json.dumps(last, ensure_ascii=False)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    out = sr.recap_of("session-20261120-200000", tmp_path)
+    assert out["crash"]["n"] == 1                       # 确认真是串起来的一场，防假绿
+    assert out["api_usage"] is None
+
+
+def test_no_session_end_means_no_translation_usage(tmp_path):
+    write(tmp_path, "session-20261125-200000", [head(), seg(), summary(**STATS, api_usage=U)])
+    out = sr.recap_of("session-20261125-200000", tmp_path)
+    assert out["complete"] is False and out["api_usage"] is None
+
+
+def test_a_kind_with_only_calls_is_kept(tmp_path):
+    write(tmp_path, "session-20261125-200000",
+          [head(), seg(), end(**STATS, api_usage={"claude_haiku": {"calls": 3}})])
+    assert sr.recap_of("session-20261125-200000", tmp_path)["api_usage"] == {"claude_haiku": {"calls": 3}}

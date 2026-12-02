@@ -36,7 +36,7 @@ from collections import OrderedDict, deque
 from pathlib import Path
 
 from . import comment_guard as cg
-from .translator import ClaudeTranslator, anthropic_workspace, api_key, says_workspace_missing
+from .translator import ClaudeTranslator, _note_usage, anthropic_workspace, api_key, says_workspace_missing
 
 GUARD_CLAUDE_MODEL = "claude-haiku-5-5"
 MODEL_ENV = "TLT_GUARD_CLAUDE_MODEL"       # 评估用：覆盖复核用的模型（没调过的模型发通用最小请求体）。
@@ -794,6 +794,7 @@ class ClaudeReviewer:
             return result
         self.fail_streak = 0
         self._read_usage(result, data)
+        _note_usage("claude_review", self.model, data)
         text, stop, category = ClaudeTranslator.read_message(data)
         if stop == "refusal":
             result.outcome, result.refusal_category = "refusal", category

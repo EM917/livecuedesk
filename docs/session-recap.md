@@ -1,10 +1,10 @@
 # 每场回顾：给维护者的说明
 
 0.22.0 加的。设置分组里多一行「每场回顾」（Session Recap）：平时收着，右边一行小字「最近一场：听到 96%，断了 2 次」；点开是一页，
-说这一场几点开始、多长，声音听到约百分之几、断了几次，字幕、违禁词提醒、弹幕各多少，闪购续开几次、约卖几件（按商品、按轮都能看），
+说这一场几点开始、多长，声音听到约百分之几、断了几次，字幕、违禁词提醒、弹幕各多少，闪购续开几次、约卖几件（按商品、按轮都能看），用过 Claude 翻译、正常收尾的场次多一行翻译用量（只写至少约多少次、多少 token，不写钱），
 顶上的下拉可以翻最近 30 场。不弹窗、不响、不变色、不放首页（CLAUDE.md 第六条）。估的数都写「约」。
 
-英文怎么写看 `docs/i18n-style.md` 术语表的「每场回顾」和 §3 的 #187–#195。
+英文怎么写看 `docs/i18n-style.md` 术语表的「每场回顾」和 §3 的 #187–#195、#201。
 
 ## 1. 数据从哪来
 
@@ -39,6 +39,8 @@
   `round_changed`、`left_live`、`unknown_timeout`、`gone`、`link_gap`、`session_end`）、`opened_at`、`closed_at`。
 - 拉流汇总（`session_end` 和每 5 分钟的 `stream_summary`）多一个 `heard_span_sec`（排在 `monitored_sec` 后面）：从第一帧
   直播音频到现在多久。听到的比例 = `audio_sec` ÷ `heard_span_sec`。别的键一个没动。
+- `session_end` 多一个 `api_usage`（只有用过 Claude 翻译的场次才有）：`{"claude_haiku": {"calls", "in", "out"}, "claude_sonnet": …, "claude_other": …, "claude_review": …}`，
+  只有数字；一类没拿到合格的用量时只有 `calls`。没有远程调用（只用本机模型、什么都没翻）就不带这个键，session_end 和以前逐字节一样。见 §8。
 
 ## 3. 怎么记（`app/flash_recap.py`）
 
@@ -95,11 +97,31 @@
 ## 6. 不做的事
 
 不做顶部提示条，不放首页，不加界面开关，不自动弹出。不对断流原因做任何解释（第八条）：页脚只讲数字怎么数。
-违禁词、识别、翻译、重连规则、`StatusTracker` 的判断、`_flash_publish`、`_flash_control*`、`app/audit_recover.py` 一行没动。
+违禁词、识别、翻译、重连规则、`StatusTracker` 的判断、`_flash_publish`、`_flash_control*`、`app/audit_recover.py` 一行没动。（翻译用量那一行例外：Claude 拿到回应之后多一次记账调用，见 §8；请求和译文一个字没变。）
 演练评估器（T2 甲）读本文件格式的那一块没做，等 T2 甲并进来以后单独做。
 
 ## 7. 测试
 
 `tests/test_flash_recap.py`（纯逻辑）、`test_audit_flash_records.py`（记录、`pre_close`、`heard_span_sec`）、`test_pipeline_flash_recap.py`
 （接线）、`test_session_recap.py`（九种场次）、`test_pipeline_recap.py`（摘要、`recap_get`、手机和浮窗收不到、收尾重算）、
-`recap.test.mjs`、`recap.en.test.mjs`（文案和渲染）、`recap-row.test.mjs`（整页接线）；G10 的 `home-idle` 场景点开这一行扫英文页。
+`recap.test.mjs`、`recap.en.test.mjs`（文案和渲染）、`recap-row.test.mjs`（整页接线）；G10 的 `home-idle` 场景点开这一行扫英文页。翻译用量：`test_usage_meter.py`（账本）、`test_usage_isolation.py`（记账出错不影响译文、不许顶部 import、坏过一次不再试）、`test_session_end_paths.py`（收尾带数、开场不挡）、`test_session_recap.py`（取数）、`recap.test.mjs`、`recap.en.test.mjs`（文字）。
+
+## 8. 翻译用量（只记 Claude）
+
+回顾页在「弹幕」之后、「闪购」之前多一行「翻译用量」（Translation usage）：这一场 Claude 用了至少多少次、输入输出至少约多少 token。
+分四类各写一段：字幕和弹幕翻译用的 Haiku、重译和报警上下文用的 Sonnet、换过模型时的「其它模型」、弹幕复核（「模型复核」，单列，不管它用哪个模型）。
+token 是接口算钱的单位，回应里报的就是它。**不显示钱**：单价会变，写死的价目表过期了就是错的钱；账单到各接口的后台看。
+
+- **怎么记**：`app/translator.py` 的 `_note_usage`，在 Claude 字幕翻译拿到 200 回应之后（`ClaudeTranslator.translate`）和弹幕复核拿到回应之后
+  （`ClaudeReviewer.review`）各调一次，读回应里的 `usage`；账本是 `app/usage_meter.py`，按这一场的 audit 分本、只留最近两本，
+  开场时（`_new_session_state`）开账，收尾时（`_session_end_extras`）拷出来写进 `session_end.api_usage`。输入 = 基础 + 缓存读 + 缓存写。
+- **为什么写「至少约」**：只记拿到回应的请求；超时、取消、连不上的对方可能也计费，没记。上一场已经开了新账之后才回来的旧场调用记进下一场；
+  程序刚起来、还没开过一场时的翻译不记；两场之间的（比如在设置里试翻译）记进上一本，那一场已经收尾，所以不出现在任何回顾里。
+- **什么时候不画这一行**：只用本机模型的场次、0.22.x 以前的老场次（都没有 `api_usage`，页面分不出这两种，所以都不画，也不写「不花钱」）；
+  没有收尾记录的、崩了补写 `unclean_exit` 的；被崩溃切开、按一场算的（第一版不在 `stream_summary` 里带累计）。
+- **Claude 没报用量时**：回应里没有合格的 `input_tokens`、`output_tokens` 时只算次数。所有类都没有 → 整段写「Claude：用量没报上来」，不写数字；
+  部分没有 → 那一类写「至少 N 次（用量没报上来）」。一类要输入、输出两个数都在才算有用量。
+- **数字写法**：中文 1 万以下写整数，1 万起写「X.Y 万」，四舍五入到一位小数；英文千位加逗号。
+- **记账坏了怎么办**：记账整段 try，只在函数里 import `usage_meter`，参数只传现成的变量，所以它怎么出错译文都不变。出过一次错，
+  `translator._USAGE_BROKEN` 置位，这次运行里之后都不再记（也不再读那个文件），直到重启程序。某一场突然没有这一行，先看是不是这个。
+- **没做的**（以后再说）：DeepL 的字符数、设置里 DeepL 那一行「快用完了」、OpenAI 兼容接口的记账、显示钱、本月合计、用超前提醒。

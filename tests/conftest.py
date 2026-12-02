@@ -67,6 +67,20 @@ def _comment_guard_emergency_switch_is_not_inherited(monkeypatch):
     monkeypatch.delenv("TLT_COMMENT_GUARD", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _usage_meter_starts_clean(monkeypatch):
+    """翻译用量的账本（app/usage_meter.py 的 _books）和「坏过一次就不再试」的开关（translator._USAGE_BROKEN）都是
+    模块级全局，整个 pytest 进程共用：哪个用例让记账出过一次错，开关就一直是 True，之后的用例按跑的顺序时红时绿；
+    哪个用例开过账，下一个用例的 summary 会读到它的数。每个用例前后都清掉。autouse 的道理同上面审计那一条：
+    靠每个用例自己记得清，已经被证明会漏。"""
+    from app import translator, usage_meter
+
+    usage_meter._reset()
+    monkeypatch.setattr(translator, "_USAGE_BROKEN", False)
+    yield
+    usage_meter._reset()
+
+
 @pytest.fixture
 def v1_reconnect(monkeypatch):
     """用例测的是 V1 的重连规则（每次都重新解析、连续无声几轮就放弃、「第 N/M 次」）：显式钉在 V1 上，

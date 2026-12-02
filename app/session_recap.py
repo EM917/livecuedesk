@@ -19,6 +19,7 @@
 - 被崩溃切开的一场（崩了自己起来，app/pipeline_crash.py：新一份审计、旧的补 session_end(unclean_exit)，靠 session_start 的
   resumed_from 串联，不合并、不续写）：这里按「一场」看，最多串 MAX_CHAIN 份，每个接缝算一次缺口秒数
   （崩前最后一次心跳 crash_last_beat_at，到后一份第一条 segment 的 at），缺口计入分母、不计入听到，返回里多一个 crash。
+- 翻译用量：只取这一场自己的 session_end 里的 api_usage（app/usage_meter.py 记的 Claude 四类次数和 token）；崩过、串起来的场次不取。
 """
 import json
 import os
@@ -35,6 +36,10 @@ MAX_PRODUCTS = 100
 MAX_ROUNDS_PER_PRODUCT = 50
 # 这一场是被外面结束的（下播、点停止、关窗口、收到退出信号、换场、更新）：最后那一轮拉流是被它结束的，不算「断了」
 END_FROM_OUTSIDE = ("offline", "user_stop", "stopped", "window_closed", "signal", "new_session", "update", "cancelled")
+# 翻译用量（session_end.api_usage，app/usage_meter.py 记）：只认这几类、每类只认这几个字段
+USAGE_KINDS = ("claude_haiku", "claude_sonnet", "claude_other", "claude_review")
+USAGE_FIELDS = ("calls", "in", "out")
+USAGE_MAX = 10 ** 12
 
 
 # ---- 读文件 ----
@@ -483,9 +488,32 @@ def recap_of(session_id, directory=None):
            "comments": comments,
            "flash": _flash(rounds, sum(p[3]["link_changes"] for p in parts),
                            sum(p[3]["dropped"] for p in parts))}
+    out["api_usage"] = _usage(end) if len(parts) == 1 else None
     if len(parts) > 1:
         out["crash"] = {"n": len(parts) - 1, "gap_sec": int(round(gap))}
     return out
+
+
+def _usage(end):
+    """这一场自己的 session_end 里的翻译用量。只认 USAGE_KINDS 里的几类、每类只认 USAGE_FIELDS；值是 int、不是 bool、
+    0 到 10**12 才留；calls 不合格或为 0 的整类丢掉。一类可以只剩 calls（这一类没拿到合格的用量，页面写「用量没报上来」）。
+    什么都不剩返回 None。不读 stream_summary 里的（第一版没有）。"""
+    raw = end.get("api_usage") if isinstance(end, dict) else None
+    if not isinstance(raw, dict):
+        return None
+    out = {}
+    for kind in USAGE_KINDS:
+        bucket = raw.get(kind)
+        if not isinstance(bucket, dict):
+            continue
+        kept = {}
+        for field in USAGE_FIELDS:
+            value = bucket.get(field)
+            if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= USAGE_MAX:
+                kept[field] = value
+        if kept.get("calls"):
+            out[kind] = kept
+    return out or None
 
 
 def _flash(rounds, link_changes, dropped):

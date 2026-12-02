@@ -39,6 +39,42 @@ def note_refusal(category):
     """引擎记下「本任务里这一次调用被拒答了」。category 照抄接口给的，可能为 None。"""
     _CALL_OUTCOME.set(("refusal", category))
 
+
+# 记账出过一次错就置 True：这次运行里不再记、也不再去 import usage_meter（见 _note_usage）
+_USAGE_BROKEN = False
+
+
+# 拿到远程翻译接口的 200 回应之后记一笔用量（app/usage_meter.py，回顾页「翻译用量」那一行用）。这一行在翻译路径上，所以：
+# - 整段 try；usage_meter 只在 try 里 import，模块顶上不许 import（tests/test_usage_isolation.py 钉着），它坏了程序照样起；
+# - 调用点只许传现成的名字（data、self.model），取值都在这里面做：实参是在进这个函数之前、也就是这层 try 外面求值的；
+# - 出过一次错就置 _USAGE_BROKEN，之后每一句在第一行就返回：usage_meter 有语法错时 Python 不缓存失败的导入，
+#   不这样每一句翻译都会在事件循环里重新读盘、重新编译一次。代价是这次运行里之后的场次都没有这一行，直到重启；
+# - `global` 必须是函数体第一句（所以这里不写 docstring）：先读这个名字、后写 global 是编译期语法错，
+#   translator.py 整个导入不了，程序起不来。ast.parse 查不出这个错，要 compile 才报；
+# - 不 await、不加锁、不读写文件、不打印。不记模型名本身，只分四类：字幕/弹幕的 Haiku、重译的 Sonnet、
+#   换过模型的其它、弹幕复核（comment_review 传 "claude_review"，不管它用哪个模型）。不返回值、不抛。
+def _note_usage(engine, model=None, data=None):
+    global _USAGE_BROKEN
+    if _USAGE_BROKEN:
+        return
+    try:
+        from . import usage_meter
+        if engine == "claude_review":
+            kind = "claude_review"
+        elif engine == "claude":
+            if model == ClaudeTranslator.STRONG_MODEL:
+                kind = "claude_sonnet"
+            elif model == ClaudeTranslator.DEFAULT_MODEL:
+                kind = "claude_haiku"
+            else:
+                kind = "claude_other"
+        else:
+            return
+        usage_meter.note(kind, usage=data.get("usage") if isinstance(data, dict) else None)
+    except Exception:
+        _USAGE_BROKEN = True
+
+
 def api_key(name):
     """取密钥：环境变量优先，其次界面里填的（存在 settings.json）。
 
@@ -1129,6 +1165,7 @@ class ClaudeTranslator(BaseTranslator):
                     return None
                 self._note_ok()
                 data = await resp.json()
+                _note_usage("claude", self.model, data)
         except Exception as exc:
             # 超时、连不上、读回应出错：以前什么都不留（last_error 不动，也不打印），审计里只有 ok=false。
             # 记下类别和异常的类型名（不记原文），管线据此写 translation_engine_error 的 kind（B7）

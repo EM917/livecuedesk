@@ -114,3 +114,58 @@ test("crash-split session: one extra line, seconds marked About, only the count 
   assert.equal(english(R.recapCrashText({ n: 2, gap_sec: 0 })), "The app quit unexpectedly 2 times during this session");
   assert.equal(R.recapCrashText(null), null);
 });
+
+
+// ---- translation usage (web/recap.js recapUsageText) ----
+
+const U4 = {
+  claude_haiku: { calls: 412, in: 52345, out: 9999 },
+  claude_sonnet: { calls: 3, in: 1800, out: 240 },
+  claude_other: { calls: 1, in: 10000, out: 99960 },
+  claude_review: { calls: 25, in: 37500, out: 3000 },
+};
+
+test("translation usage: one segment per kind, fixed order, at least about, thousands separators", () => {
+  assert.equal(english(R.recapUsageText({ claude_haiku: { calls: 1, in: 60, out: 12 } })),
+    "Claude Haiku: at least 1 call, at least about 60 input and 12 output tokens");
+  assert.equal(english(R.recapUsageText(U4)),
+    "Claude Haiku: at least 412 calls, at least about 52,345 input and 9,999 output tokens · Claude Sonnet: at least 3 calls, at least about 1,800 input and 240 output tokens · Claude (other model): at least 1 call, at least about 10,000 input and 99,960 output tokens · Claude model review: at least 25 calls, at least about 37,500 input and 3,000 output tokens");
+  assert.equal(R.recapUsageNum(180000, ","), "180,000");
+});
+
+test("translation usage: not reported, whole or in part", () => {
+  assert.equal(english(R.recapUsageText({ claude_haiku: { calls: 5 }, claude_review: { calls: 2 } })),
+    "Claude: usage not reported");
+  assert.equal(english(R.recapUsageText({ claude_haiku: { calls: 5, in: 100, out: 20 }, claude_sonnet: { calls: 1 } })),
+    "Claude Haiku: at least 5 calls, at least about 100 input and 20 output tokens · Claude Sonnet: at least 1 call (usage not reported)");
+});
+
+test("rows: Translation usage sits between Comments and Flash Sale", () => {
+  const rows = R.recapRows(Object.assign({}, RECAP, { api_usage: U4 }), NOW);
+  assert.deepEqual(rows.map((r) => r.k),
+                   ["Started", "Length", "Heard", "Interruptions", "Captions", "Banned-term alerts", "Comments",
+                    "Translation usage", "Flash Sale"]);
+  for (const r of rows) english(r.k + " " + r.v);
+  assert.deepEqual(R.recapRows(Object.assign({}, RECAP, { api_usage: null }), NOW).map((r) => r.k),
+                   ["Started", "Length", "Heard", "Interruptions", "Captions", "Banned-term alerts", "Comments", "Flash Sale"]);
+});
+
+test("notes: one more line only when usage is shown", () => {
+  const line = "Translation usage counts only requests that got a reply, so it’s a lower bound for this session (“at least about”). No cost is shown. Check each API’s billing page for charges.";
+  const notes = R.recapNotes(Object.assign({}, RECAP, { api_usage: U4 }));
+  assert.equal(notes.length, 5);
+  assert.equal(notes[3], line);
+  for (const n of notes) english(n);
+  assert.equal(R.recapNotes(Object.assign({}, RECAP, { api_usage: U4, complete: true })).length, 4);
+});
+
+test("render with translation usage: no Chinese left on the page", () => {
+  const doc = makeDoc();
+  const box = doc.createElement("div");
+  R.renderRecap(doc, box, Object.assign({}, RECAP, { api_usage: U4 }), LIST, NOW);
+  for (const el of box.descendants()) {
+    if (el.cls.includes("recap-product-name")) continue;
+    for (const n of el.childNodes) if (n.nodeType === 3) english(n.nodeValue);
+  }
+  assert.ok(box.textContent.includes("Translation usage"));
+});

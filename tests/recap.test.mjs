@@ -172,3 +172,81 @@ test("整页：有 crash 才多一行，没有的场次页面和以前一样", (
   assert.ok(texts.includes("这一场中间崩过 1 次，约 42 秒没有听到（已算进听到的占比里）"));
   assert.ok(!boxA.children.map((c) => c.textContent).some((t) => t.includes("崩过")));
 });
+
+
+// ---- 翻译用量（web/recap.js recapUsageText；后端 recap.api_usage，docs/session-recap.md §8）----
+
+const U4 = {
+  claude_haiku: { calls: 412, in: 52345, out: 9999 },
+  claude_sonnet: { calls: 3, in: 1800, out: 240 },
+  claude_other: { calls: 1, in: 10000, out: 99960 },
+  claude_review: { calls: 25, in: 37500, out: 3000 },
+};
+
+test("翻译用量：四类各一段，段序固定，带「至少」「约」", () => {
+  assert.equal(observed(R.recapUsageText({ claude_haiku: { calls: 1, in: 60, out: 12 } })),
+    "Claude Haiku 至少 1 次，输入至少约 60、输出至少约 12 token");
+  assert.equal(observed(R.recapUsageText({ claude_review: U4.claude_review, claude_haiku: U4.claude_haiku })),
+    "Claude Haiku 至少 412 次，输入至少约 5.2 万、输出至少约 9999 token · Claude 模型复核 至少 25 次，输入至少约 3.8 万、输出至少约 3000 token");
+  assert.equal(observed(R.recapUsageText(U4)),
+    "Claude Haiku 至少 412 次，输入至少约 5.2 万、输出至少约 9999 token · Claude Sonnet 至少 3 次，输入至少约 1800、输出至少约 240 token · Claude 其它模型 至少 1 次，输入至少约 1 万、输出至少约 10 万 token · Claude 模型复核 至少 25 次，输入至少约 3.8 万、输出至少约 3000 token");
+});
+
+test("翻译用量：Claude 没报用量的三种写法", () => {
+  const none = R.recapUsageText({ claude_haiku: { calls: 5 }, claude_review: { calls: 2 } });
+  assert.equal(observed(none), "Claude：用量没报上来");
+  assert.ok(!/\d/.test(none));
+  assert.equal(observed(R.recapUsageText({ claude_haiku: { calls: 5, in: 100, out: 20 }, claude_sonnet: { calls: 2 } })),
+    "Claude Haiku 至少 5 次，输入至少约 100、输出至少约 20 token · Claude Sonnet 至少 2 次（用量没报上来）");
+  assert.equal(R.recapUsageText({}), null);
+  assert.equal(R.recapUsageText({ google: { calls: 3 } }), null);
+});
+
+test("翻译用量：万字四舍五入到一位小数", () => {
+  assert.equal(R.recapUsageNum(9999, "万"), "9999");
+  assert.equal(R.recapUsageNum(10000, "万"), "1 万");
+  assert.equal(R.recapUsageNum(12345, "万"), "1.2 万");
+  assert.equal(R.recapUsageNum(12960, "万"), "1.3 万");
+  assert.equal(R.recapUsageNum(99960, "万"), "10 万");
+  assert.equal(R.recapUsageText({ claude_haiku: { calls: 2, in: 12960, out: 1 } }),
+    "Claude Haiku 至少 2 次，输入至少约 1.3 万、输出至少约 1 token");
+});
+
+test("翻译用量：不是对象、calls 不对的桶 → null", () => {
+  for (const bad of [null, undefined, "x", [], { claude_haiku: { calls: 0, in: 1, out: 1 } },
+                     { claude_haiku: { calls: "3", in: 1, out: 1 } }, { claude_haiku: null }]) {
+    assert.equal(R.recapUsageText(bad), null);
+  }
+});
+
+test("翻译用量：只有 in 没有 out（或反过来）也算没报上来", () => {
+  assert.equal(R.recapUsageText({ claude_haiku: { calls: 4, in: 100 } }), "Claude：用量没报上来");
+  assert.equal(R.recapUsageText({ claude_haiku: { calls: 4, in: 100, out: 5 }, claude_sonnet: { calls: 1, out: 7 } }),
+    "Claude Haiku 至少 4 次，输入至少约 100、输出至少约 5 token · Claude Sonnet 至少 1 次（用量没报上来）");
+});
+
+test("概况各行：有翻译用量才多一行，在弹幕之后、闪购之前", () => {
+  const rows = R.recapRows(Object.assign({}, RECAP, { api_usage: U4 }), NOW);
+  assert.deepEqual(rows.map((r) => r.k),
+                   ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词提醒", "弹幕", "翻译用量", "闪购"]);
+  assert.equal(rows.find((r) => r.k === "翻译用量").v, R.recapUsageText(U4));
+  const plain = ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词提醒", "弹幕", "闪购"];
+  for (const empty of [null, {}]) {
+    assert.deepEqual(R.recapRows(Object.assign({}, RECAP, { api_usage: empty }), NOW).map((r) => r.k), plain);
+  }
+  const noFlash = R.recapRows(Object.assign({}, RECAP, { api_usage: U4, flash: { has_rounds: false } }), NOW);
+  assert.equal(noFlash[noFlash.length - 1].k, "翻译用量");
+});
+
+test("页脚：有翻译用量才多一句，没有收尾记录那句仍在最后", () => {
+  const line = "翻译用量只算拿到回应的请求，是这一场的下限，所以写「至少约」；不显示钱，账单请到各接口的后台看。";
+  const notes = R.recapNotes(Object.assign({}, RECAP, { api_usage: U4 }));
+  assert.equal(notes.length, 4);
+  assert.equal(notes[3], line);
+  const open = R.recapNotes(Object.assign({}, RECAP, { api_usage: U4, complete: false }));
+  assert.equal(open.length, 5);
+  assert.equal(open[3], line);
+  assert.match(open[4], /这一场没有收尾记录/);
+  assert.equal(R.recapNotes(Object.assign({}, RECAP, { api_usage: {} })).length, 3);
+  for (const n of open) observed(n);
+});

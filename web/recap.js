@@ -11,6 +11,7 @@
  *
  * 几条不变量：
  * - **估的数都带「约」**：听到的比例、卖出的件数。断了几次、字幕条数、提醒条数是数出来的，不带；
+ * - **翻译用量写「至少」「约」**：只记拿到回应的请求，是下限；不显示钱；
  * - **只写看到的，不猜原因**：断了几次只写次数，页脚不解释为什么断（CLAUDE.md 第八条）；
  * - **不弹窗、不响、不变色**：这一行不提醒任何事（CLAUDE.md 第六条）。 */
 
@@ -133,6 +134,10 @@ function recapNotes(recap) {
     L("续开次数照闪购助手报的数；库存减少算卖出，库存增加算补货，补货不算卖出。",
       "Renewals are as reported by Flash Sale Helper. A drop in stock counts as sold. A rise counts as restocked, not sold.")
   ];
+  if (recap && recapUsageText(recap.api_usage) !== null) {
+    notes.push(L("翻译用量只算拿到回应的请求，是这一场的下限，所以写「至少约」；不显示钱，账单请到各接口的后台看。",
+                 "Translation usage counts only requests that got a reply, so it’s a lower bound for this session (“at least about”). No cost is shown. Check each API’s billing page for charges."));
+  }
   if (recap && recap.complete === false) {
     notes.push(L("这一场没有收尾记录，数字只到最后一次保存的汇总。",
                  "This session has no closing record, so the numbers run only up to the last saved summary."));
@@ -156,6 +161,63 @@ function recapCrashText(crash) {
             "The app quit unexpectedly " + n + " times during this session; about " + sec + " seconds weren’t heard (included in the heard percentage)");
 }
 
+/* 翻译用量（后端 recap.api_usage；只有这一场自己正常收尾、用过 Claude 才有，见 docs/session-recap.md §8）。
+ * 四类按固定顺序各一段，段与段之间用「 · 」：Haiku、Sonnet、其它模型、模型复核（弹幕复核单列，不混进 Haiku）。
+ * 一类「有用量」= in、out 两个数都在（后端逐字段丢不合格的值，可能只剩一个）；只有一个也算没报上来。
+ * 所有类都没有用量 → 整段只写「Claude：用量没报上来」，不写次数；部分没有 → 那一类写「至少 N 次（用量没报上来）」。
+ * 数都是下限（只记拿到回应的请求），所以写「至少」「约」。不显示钱。一段都没有返回 null（这一行不画）。 */
+var RECAP_USAGE_KINDS = ["claude_haiku", "claude_sonnet", "claude_other", "claude_review"];
+
+function recapUsageName(kind) {
+  if (kind === "claude_haiku") return "Claude Haiku";
+  if (kind === "claude_sonnet") return "Claude Sonnet";
+  if (kind === "claude_other") return L("Claude 其它模型", "Claude (other model)");
+  return L("Claude 模型复核", "Claude model review");
+}
+
+/* token 数。unit 是 "万"（中文臂）：1 万以下写整数，1 万起写「X.Y 万」，四舍五入到一位小数（12,960 → 1.3 万），.0 去掉；
+ * unit 是 ","（英文臂）：千位加逗号（docs/i18n-style.md §2.3）。两臂都调它、只差第二个参数：tools/i18n_pairs.py 的 R2
+ * 要求一对 L/LN 两臂引用的名字相同，一臂调一个函数会红。 */
+function recapUsageNum(n, unit) {
+  if (unit === ",") return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  if (n < 10000) return String(n);
+  return Math.round(n / 1000) / 10 + " " + unit;
+}
+
+function recapUsageText(u) {
+  if (!u || typeof u !== "object") return null;
+  var found = [];
+  for (var i = 0; i < RECAP_USAGE_KINDS.length; i++) {
+    var b = u[RECAP_USAGE_KINDS[i]];
+    var calls = b && typeof b === "object" ? recapCount(b.calls) : null;
+    if (!calls) continue;
+    var tin = recapCount(b.in), tout = recapCount(b.out);
+    found.push({ name: recapUsageName(RECAP_USAGE_KINDS[i]), n: calls, tin: tin, tout: tout,
+                 has: tin !== null && tout !== null });
+  }
+  if (!found.length) return null;
+  var any = false;
+  for (var j = 0; j < found.length; j++) if (found[j].has) any = true;
+  if (!any) return L("Claude：用量没报上来", "Claude: usage not reported");
+  var segs = [];
+  for (var k = 0; k < found.length; k++) {
+    var s = found[k];
+    if (!s.has) {
+      segs.push(LN(s.n, s.name + " 至少 " + s.n + " 次（用量没报上来）",
+                   s.name + ": at least 1 call (usage not reported)",
+                   s.name + ": at least " + s.n + " calls (usage not reported)"));
+      continue;
+    }
+    segs.push(LN(s.n, s.name + " 至少 " + s.n + " 次，输入至少约 " + recapUsageNum(s.tin, "万") + "、输出至少约 " +
+                        recapUsageNum(s.tout, "万") + " token",
+                 s.name + ": at least 1 call, at least about " + recapUsageNum(s.tin, ",") + " input and " +
+                        recapUsageNum(s.tout, ",") + " output tokens",
+                 s.name + ": at least " + s.n + " calls, at least about " + recapUsageNum(s.tin, ",") + " input and " +
+                        recapUsageNum(s.tout, ",") + " output tokens"));
+  }
+  return segs.join(" · ");
+}
+
 /* 概况各行：[{k, v}]，v 为 null 的行不画。 */
 function recapRows(recap, nowMs) {
   if (!recap || typeof recap !== "object") return [];
@@ -169,6 +231,8 @@ function recapRows(recap, nowMs) {
     { k: L("违禁词提醒", "Banned-term alerts"), v: recapCount(recap.alerts) === null ? null : String(recapCount(recap.alerts)) },
     { k: L("弹幕", "Comments"), v: recapCount(recap.comments) === null ? null : String(recapCount(recap.comments)) }
   ];
+  var usage = recapUsageText(recap.api_usage);
+  if (usage) rows.push({ k: L("翻译用量", "Translation usage"), v: usage });
   if (flash.has_rounds) {
     rows.push({ k: L("闪购", "Flash Sale"), v: recapJoin([recapSoldText(flash.sold), recapRenewText(flash.renewals)]) });
   }
@@ -246,6 +310,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     RECAP_MONTHS, recapWhen, recapDuration, recapBreaksText, recapHeardText, recapSummary, recapOptionText,
     recapSoldText, recapRenewText, recapJoin, recapRoundText, recapNotes, recapRows, recapCrashText,
+    recapUsageText, recapUsageNum,
     renderRecapSelect, renderRecap,
   };
 }

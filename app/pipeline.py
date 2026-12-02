@@ -2891,6 +2891,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     def _new_session_state(self, audit):
         """一场直播的观察状态。重连循环、拉流 reader 和统计循环共用这一份；晚到的旧任务
         手里拿的是自己那一份，写不进下一场（同 my_audit 的道理）。"""
+        # 翻译用量开账（app/usage_meter.py）：同一个 audit 再调是空操作。出什么错都不挡开场，只是这一场没有用量那一行；
+        # 在开场时 import，直播中第一句翻译就不用付第一次 import 的读盘
+        try:
+            from . import usage_meter
+            usage_meter.open_book(audit)
+        except Exception:
+            pass
         return {
             # 识别风险的逐场计数（app/asr_risk.py），收尾时写进 session_end.asr_risk。总闸
             # TLT_ASR_SAFEGUARDS 每场开始时读一次，同一场里不会一半段有标记一半没有
@@ -2974,6 +2981,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             translated = None
         if translated is not None:
             fields["comment_translation"] = translated
+        # 翻译用量（app/usage_meter.py）：按 audit 取这一场自己那一本。没开过账、只用本机模型、什么都没翻的一场是 None，
+        # 不带这个键，session_end 和以前逐字节一样；算不出来也不带，不抛
+        try:
+            from . import usage_meter
+            used = usage_meter.summary(audit)
+        except Exception:
+            used = None
+        if used:
+            fields["api_usage"] = used
         return fields
 
     def _asr_session_end(self, sess, end, release=True):

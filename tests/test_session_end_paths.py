@@ -30,6 +30,7 @@ import pytest
 import app.asr
 import app.audio
 from app import pipeline as pipeline_mod
+from app import usage_meter
 from app import resolver, window_close
 from app.asr import ASRResult
 from app.audio import FRAME_BYTES
@@ -390,3 +391,76 @@ def test_the_summary_reads_only_the_state_owned_by_that_audit(monkeypatch, tmp_p
     assert "asr_risk" not in mismatched and "comments_received" not in mismatched
     old.close()
     new.close()
+
+
+# ---- 翻译用量（app/usage_meter.py）：收尾带这一场自己的数，开场不被它挡 ---------------------------------------
+
+HAIKU_ONE = {"claude_haiku": {"calls": 1, "in": 60, "out": 12}}
+
+
+def test_session_end_carries_the_translation_usage_of_its_own_book(monkeypatch, tmp_path):
+    p = make(monkeypatch, tmp_path, stop_sec=0.0)
+    a = AuditLog(room_url=ROOM, log_dir=tmp_path / "logs")
+    sess = p._new_session_state(a)
+    usage_meter.note("claude_haiku", {"input_tokens": 60, "output_tokens": 12})
+    assert p._session_end_extras(a, sess)["api_usage"] == HAIKU_ONE
+    a.end_fields = lambda: p._session_end_extras(a, sess)
+    a.close(reason="user_stop")
+    assert _ends(tmp_path)[0]["api_usage"] == HAIKU_ONE
+
+
+def test_no_usage_means_no_key(monkeypatch, tmp_path):
+    p = make(monkeypatch, tmp_path, stop_sec=0.0)
+    a = AuditLog(room_url=ROOM, log_dir=tmp_path / "logs")
+    sess = p._new_session_state(a)
+    assert "api_usage" not in p._session_end_extras(a, sess)
+    a.close()
+
+
+def test_a_late_close_reads_its_own_book_after_the_next_session_opened(monkeypatch, tmp_path):
+    p = make(monkeypatch, tmp_path, stop_sec=0.0)
+    old = AuditLog(room_url=ROOM, log_dir=tmp_path / "logs")
+    old_sess = p._new_session_state(old)
+    usage_meter.note("claude_haiku", {"input_tokens": 60, "output_tokens": 12})
+    new = p.audit = AuditLog(room_url=ROOM, log_dir=tmp_path / "logs")
+    new_sess = p._session_state = p._new_session_state(new)
+    usage_meter.note("claude_sonnet", {"input_tokens": 900, "output_tokens": 80})
+    assert p._session_end_extras(old, old_sess)["api_usage"] == HAIKU_ONE
+    assert p._session_end_extras(new, new_sess)["api_usage"] == {"claude_sonnet": {"calls": 1, "in": 900, "out": 80}}
+    old.close()
+    new.close()
+
+
+def test_a_summary_that_raises_only_drops_the_usage(monkeypatch, tmp_path):
+    p = make(monkeypatch, tmp_path, stop_sec=0.0)
+    a = AuditLog(room_url=ROOM, log_dir=tmp_path / "logs")
+    sess = p._new_session_state(a)
+    usage_meter.note("claude_haiku", {"input_tokens": 60, "output_tokens": 12})
+
+    def boom(audit):
+        raise RuntimeError("summary is broken (test)")
+
+    monkeypatch.setattr(usage_meter, "summary", boom)
+    extras = p._session_end_extras(a, sess)
+    assert "api_usage" not in extras and "asr_risk" in extras
+    a.close()
+
+
+@pytest.mark.parametrize("fault", ["open_book_raises", "import_broken"])
+def test_opening_a_session_never_fails_because_of_the_usage_meter(monkeypatch, tmp_path, fault):
+    p = make(monkeypatch, tmp_path, stop_sec=0.0)
+    first = AuditLog(room_url=ROOM, log_dir=tmp_path / "logs")
+    baseline = set(p._new_session_state(first))
+    if fault == "open_book_raises":
+        def boom(audit):
+            raise RuntimeError("open_book is broken (test)")
+
+        monkeypatch.setattr(usage_meter, "open_book", boom)
+    else:
+        from tests.test_usage_isolation import block_usage_meter_import
+        block_usage_meter_import(monkeypatch)
+    second = AuditLog(room_url=ROOM, log_dir=tmp_path / "logs")
+    state = p._new_session_state(second)
+    assert isinstance(state, dict) and set(state) == baseline
+    first.close()
+    second.close()

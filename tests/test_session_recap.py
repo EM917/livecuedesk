@@ -101,6 +101,15 @@ def test_a_session_without_session_end_uses_the_last_stream_summary(tmp_path):
     assert out["duration_sec"] == 3900                       # 到最后一条汇总的时间
 
 
+def test_the_heard_percent_is_rounded_not_cut_off(tmp_path):
+    """TM21（12-01 故意改坏一轮）：听到的百分比四舍五入，不是截掉小数。94.97% 写 95%，94.4% 写 94%。"""
+    stats = dict(STATS, audio_sec=6838.0)                        # 6838 / 7200 = 94.97%
+    write(tmp_path, "session-20261125-200000", [head(), seg(), summary(**stats), end(**stats)])
+    assert sr.recap_of("session-20261125-200000", tmp_path)["heard"]["pct"] == 95
+    assert sr.list_recaps(directory=tmp_path)[0]["heard_pct"] == 95
+    assert sr._heard({"audio_sec": 944.0, "heard_span_sec": 1000.0})["pct"] == 94
+
+
 def test_an_old_session_without_heard_span_falls_back_to_monitored_sec(tmp_path):
     stats = {k: v for k, v in STATS.items() if k != "heard_span_sec"}
     write(tmp_path, "session-20261125-200000", [head(), end(**stats)])

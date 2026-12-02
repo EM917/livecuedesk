@@ -731,6 +731,35 @@
             </div>
           </div>
 
+          <!-- 闪购提醒：闪购助手出了会让闪购停摆的四类事（自己停了、没有回应、连续失败暂停、确认框在等），
+               在窗口最顶上现有的持续提示里各出一条（app/pipeline_flash_remind.py）。这一行是它的总开关，出厂开
+               （设置键 flash_remind_enabled）。和每场回顾一样放在设置分组里、默认收起、永不自动展开（CLAUDE.md 第六条）；
+               设置分组在直播中整块隐藏，直播中不想看哪一条就点它右边的 ×。摘要＝开启 / 关闭（app.js setFlashRemind） -->
+          <div id="flash-remind-card" class="set-item">
+            <button id="flash-remind-head" class="set-row" type="button" aria-expanded="false" aria-controls="flash-remind-body">
+              <span class="set-icon indigo" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                  <path d="M9.2 1.5 3.6 9h3.6l-1 5.5L12.4 7H8.7l.5-5.5Z"/>
+                </svg>
+              </span>
+              <span class="set-name" data-en="Flash Sale Notices">闪购提醒</span>
+              <span id="flash-remind-summary" class="set-value"></span>
+              <span class="set-chevron" aria-hidden="true"></span>
+            </button>
+            <div id="flash-remind-body" class="set-body hidden">
+              <label class="watch-toggle-row">
+                <span data-en="Show a notice at the top when Flash Sales won’t renew on their own">闪购不会再自动续上时，在窗口顶部出一条提醒</span>
+                <input type="checkbox" id="flash-remind-toggle" class="toggle-input">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <p class="set-note"
+                 data-en="One notice each when Flash Sale Helper stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the × on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing.">
+                闪购助手自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。
+                不想看某一条，点它右边的 × 收起；同一件事不会再出，下次再发生时才会再出。手机同看上不显示这些提醒。
+              </p>
+            </div>
+          </div>
+
           <!-- 磁盘空间：程序往硬盘放的模型和日志散在三处，用户看不到也没地方删。
                实测一台用了三周的机器缓存里躺着 50 多 GB，一半是本程序不用的模型。
                展开时才向服务端要盘点（见 app.js diskHead 的点击处理） -->
@@ -918,6 +947,6 @@
   <script src="/static/guard.js?v=6"></script>
   <script src="/static/flash.js?v=8"></script>
   <script src="/static/recap.js?v=2"></script>
-  <script src="/static/app.js?v=107"></script>
+  <script src="/static/app.js?v=108"></script>
 </body>
 </html>

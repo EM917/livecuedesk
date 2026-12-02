@@ -50,6 +50,7 @@ class Rig:
         self.p._flash_mono = lambda: self.mono
         self.listening = True                       # 同传此刻在不在听一场（_stream_active）
         self.p._stream_active = lambda: self.listening
+        self.frozen = None                          # 不是 None 时，假的 /status 一直报这个 updated_at（造「陈旧」）
 
     async def tick(self, step, dt=3.0):
         self.mono += dt
@@ -57,7 +58,7 @@ class Rig:
         async def fetch(url):
             if isinstance(step, dict):
                 body = copy.deepcopy(step)
-                body["updated_at"] = iso(START_WALL + self.mono)
+                body["updated_at"] = self.frozen or iso(START_WALL + self.mono)
                 return "ok", body
             return step
         self.p._flash_fetch = fetch
@@ -129,6 +130,47 @@ def test_pauses_that_are_not_in_the_four_stay_in_the_top_bar_button_only():
                 await rig.tick(doc("running", paused_reason=reason))
         for _ in range(8):
             await rig.tick(doc("running", page="captcha"))
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_a_captcha_is_never_shown_as_a_waiting_confirmation_not_even_for_a_moment():
+    """TM42（12-01 故意改坏一轮）：验证码不是确认框。每一跳都看，不只看最后一跳——验证码那几跳里挂出来、
+    下一种暂停一来又撤掉的，只在最后断言一次是看不出的。"""
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        for page in ("ok", "captcha"):
+            for _ in range(8):                                    # 24 秒，比确认框要等的 10 秒长
+                await rig.tick(doc("running", page=page, paused_reason="captcha"))
+                assert rig.shown(DIALOG_INCIDENT) is None
+        assert [m for m in rig.sent() if m["id"] == DIALOG_INCIDENT] == []
+    run(go())
+
+
+def test_a_stale_status_neither_raises_nor_takes_away_a_notice():
+    """TM48（12-01 故意改坏一轮）：连得上，但 updated_at 超过 15 秒没变（陈旧）时，里面的值是旧的：
+    不据此挂，也不据此撤。"""
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        rig.frozen = iso(START_WALL + rig.mono)                  # 和上一跳同一个 updated_at，从此不变
+        await rig.tick(doc("running"), dt=20)                    # 停了 20 秒（超过 15 秒）：陈旧
+        assert rig.p._flash_base["stale"] is True
+        for _ in range(6):                                        # 陈旧时读到的暂停：不挂
+            await rig.tick(doc("running", paused_reason="error"))
+            await rig.tick(doc("awaiting"))
+        assert rig.incidents() == []
+        assert [m for m in rig.sent() if m["id"] in REMIND_INCIDENTS] == []
+        rig.frozen = None
+        await rig.tick(doc("running", paused_reason="error"))    # 又在更新了：照常出
+        assert rig.incidents() == [FAILING_INCIDENT]
+        rig.frozen = iso(START_WALL + rig.mono)
+        await rig.tick(doc("running"), dt=20)                    # 又陈旧了，读到的「没暂停」是旧的：不撤
+        assert rig.p._flash_base["stale"] is True
+        assert rig.incidents() == [FAILING_INCIDENT]
+        rig.frozen = None
+        await rig.tick(doc("running"))                           # 新鲜的「没暂停」：撤
         assert rig.incidents() == []
     run(go())
 
@@ -208,11 +250,62 @@ def test_a_dismissed_dialog_is_not_shown_again_after_the_helper_was_out_of_reach
             await rig.tick(("unreachable", None), dt=15)
         for _ in range(6):
             await rig.tick(doc("awaiting"))                          # 连上了，同一个弹窗还在
-        assert DIALOG_INCIDENT not in rig.incidents()                # 点过「知道了」的不再弹
+        assert DIALOG_INCIDENT not in rig.incidents()                # 点过 × 的不再弹
         await rig.tick(doc("running"))                               # 弹窗没了，再来才是新的一回
         for _ in range(6):
             await rig.tick(doc("awaiting"))
         assert DIALOG_INCIDENT in rig.incidents()
+    run(go())
+
+
+def test_a_helper_quit_after_listening_ended_is_not_a_notice_and_does_not_wait_for_the_next_day():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        await rig.tick(doc("running"))
+        rig.listening = False                                     # 下播了，同传停了，闪购助手没点停止就退了
+        for _ in range(6):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []
+        rig.listening = True                                      # 第二天又开始听，闪购助手还没打开
+        for _ in range(6):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []
+    run(go())
+
+
+def test_a_not_responding_notice_goes_when_listening_ends():
+    async def go():
+        rig = Rig()
+        await rig.tick(doc("running"))
+        await rig.tick(doc("running"))
+        for _ in range(4):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == [GONE_INCIDENT]                 # 直播中没了：照旧出
+        rig.listening = False
+        await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == []                              # 下播：撤，不挂到第二天
+    run(go())
+
+
+def test_when_the_helper_stops_answering_the_dialog_and_failure_notices_make_way_and_come_back_if_still_true():
+    async def go():
+        rig = Rig()
+        for _ in range(6):
+            await rig.tick(doc("awaiting"))
+        assert rig.incidents() == [DIALOG_INCIDENT]
+        for _ in range(4):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == [GONE_INCIDENT]                 # 「没有回应」出来那一刻，确认框那句撤下
+        await rig.tick(doc("awaiting"))
+        assert rig.incidents() == [DIALOG_INCIDENT]               # 又连上了、确认框还在：马上再出
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == [FAILING_INCIDENT]
+        for _ in range(4):
+            await rig.tick(("unreachable", None), dt=15)
+        assert rig.incidents() == [GONE_INCIDENT]
+        await rig.tick(doc("running"))
+        assert rig.incidents() == []                              # 连上时已经好了：什么都不出
     run(go())
 
 
@@ -401,6 +494,50 @@ def test_the_environment_switch_and_the_setting_turn_it_off_and_take_a_shown_one
 def test_the_switch_is_on_when_nothing_is_set(monkeypatch):
     monkeypatch.delenv("TLT_FLASH_REMIND", raising=False)
     assert remind_enabled() is True
+
+
+def test_while_switched_off_nothing_is_worked_out_and_switching_on_starts_from_scratch(capsys):
+    async def go():
+        rig = Rig()
+        for _ in range(3):
+            await rig.tick(doc("running", last_stop=stop(AT_OLD, "panel")))
+        settings.save_setting("flash_remind_enabled", False)
+
+        def boom(*a, **k):
+            raise RuntimeError("x")
+        rig.p._flash_remind_conditions = boom                     # 关着时根本不该算
+        await rig.tick(stopped_run("auto"))                       # 关着的时候它自己停了
+        await rig.tick(stopped_run("auto"))
+        del rig.p._flash_remind_conditions
+        settings.save_setting("flash_remind_enabled", True)
+        for _ in range(3):
+            await rig.tick(stopped_run("auto"))
+        assert rig.incidents() == []                              # 再打开等于刚启动：关着时那一回只当基线
+    run(go())
+    assert "闪购助手提醒：出错" not in capsys.readouterr().out
+
+
+def test_the_settings_switch_saves_tells_every_page_and_takes_a_shown_one_away_at_once():
+    async def go():
+        rig = Rig()
+        configs = lambda: [m for m in rig.p.server.sent if m.get("type") == "config"]   # noqa: E731
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == [FAILING_INCIDENT]
+        await rig.p.handle_control({"type": "set_flash_remind", "value": False})
+        assert rig.incidents() == []                              # 当场撤，不等下一跳
+        assert settings.load_settings()["flash_remind_enabled"] is False
+        assert configs()[-1] == {"type": "config", "flash_remind_enabled": False}
+        assert rig.p.server.config["flash_remind_enabled"] is False
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == []
+        await rig.p.handle_control({"type": "set_flash_remind", "value": True})
+        assert configs()[-1] == {"type": "config", "flash_remind_enabled": True}
+        await rig.tick(doc("running", paused_reason="error"))
+        assert rig.incidents() == [FAILING_INCIDENT]
+        n = len(rig.p.server.sent)
+        assert await rig.p.handle_control({"type": "set_flash_remind", "value": "false"}) is None   # 不是布尔：不理
+        assert len(rig.p.server.sent) == n and settings.load_settings()["flash_remind_enabled"] is True
+    run(go())
 
 
 def test_a_failure_inside_never_stops_the_poll(monkeypatch, capsys):

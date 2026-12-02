@@ -23,7 +23,9 @@
 （Pipeline.DISMISSABLE_INCIDENTS），收起以后同一回事不再挂，没了又来了才重新挂。手机同看不转发
 （app/viewer.PRIVATE_INCIDENT_IDS）。
 
-总开关：设置键 flash_remind_enabled（缺省为真，出厂开）、环境变量 TLT_FLASH_REMIND=0。关着时已挂的也撤掉。
+总开关：设置里「闪购提醒」一行（web/index.html #flash-remind-card），存设置键 flash_remind_enabled（缺省为真，出厂开）；
+环境变量 TLT_FLASH_REMIND=0 也能关。关着时什么都不算，已挂的撤掉，再打开等于刚启动。
+同传没在听时闪购助手退掉不算「没有回应」；「没有回应」挂出那一刻，界面上的「确认框」「连续失败」先撤下。
 
 只读：这里只读轮询交出的状态 dict，不发任何请求、不读密钥、不发控制指令、不改状态。整个包在 try/except 里，
 出错只在终端说一次，不挡轮询（app/pipeline_flash.py 的 _flash_tick 里 _flash_observe 之后调 _flash_remind）。
@@ -84,12 +86,16 @@ class FlashRemindMixin:
     async def _flash_remind(self, base):
         """_flash_tick 里每一跳调一次。base 是 StatusTracker 刚交出来的状态。不抛。"""
         try:
+            if not remind_enabled():
+                # 关着：什么都不算（强复查 F 建议 3）。已挂的撤掉、状态丢掉；再打开等于同传刚启动，
+                # 第一次读到的停止只当基线，关着期间的事不补出
+                await self._flash_remind_off()
+                return
             st = self._flash_remind_state()
             conds = self._flash_remind_conditions(st, base)
-            enabled = remind_enabled()
             mono = self._flash_mono()
             for key in REMIND_INCIDENTS:
-                await self._flash_remind_apply(st, key, conds.get(key) if enabled else False, mono)
+                await self._flash_remind_apply(st, key, conds.get(key), mono)
         except Exception as exc:
             warned = getattr(self, "_flash_logged", None)
             if isinstance(warned, set):
@@ -97,6 +103,25 @@ class FlashRemindMixin:
                     return
                 warned.add(_WARNED)
             print("[警告] 闪购助手提醒：出错（{}），不影响闪购面板".format(type(exc).__name__))
+
+    async def _flash_remind_off(self):
+        """关着时（每一跳）和设置里刚关掉那一刻调：已挂的四条撤掉，状态丢掉。"""
+        self._flash_remind_st = None
+        for key in REMIND_INCIDENTS:
+            if self._incident_shown(key) is not None:
+                await self._incident(key, "clear")
+
+    async def _set_flash_remind(self, value):
+        """设置里「闪购提醒」扳了（web/index.html #flash-remind-card）：存设置；关掉了就当场撤下挂着的（不等下一跳，
+        连不上时轮询 15 秒才一跳）；把生效的值广播给所有桌面页面。不是布尔就不理。不碰轮询，出错由 server 那层兜住。"""
+        if not isinstance(value, bool):
+            return None
+        self._save_setting(SWITCH_KEY, value)
+        on = remind_enabled()
+        if not on:
+            await self._flash_remind_off()
+        self.server.config[SWITCH_KEY] = on
+        return await self.server.broadcast({"type": "config", SWITCH_KEY: on})
 
     # ---- 认 ---------------------------------------------------------------------------------
 
@@ -106,10 +131,13 @@ class FlashRemindMixin:
         conn = base.get("conn")
         if conn in ("unreachable", "bad_response"):
             # 没应答（StatusTracker 已经连着两跳没查到才交这一份）：弹窗、连续失败这一跳读不到，保持原样（None），
-            # 不当成「没了」——不然 raised 会被擦掉，连上后同一件事又挂一次，点过「知道了」的又弹出来。
+            # 不当成「没了」——不然 raised 会被擦掉，连上后同一件事又挂一次，点过 × 的又弹出来。
             # 它们靠读到的状态才撤；没应答这件事已经由 flash:gone 在说。
             # 「自己停了」是已经发生的事，保持；「没了」看没应答之前它是不是在运行
             st["page_ok"] = False
+            if not self._flash_remind_listening():
+                # 同传没在听（下播了、还没开播）：这时它退掉不算，也不留到下一场（强复查 F 建议 1）
+                st["was_running"] = False
             conds[GONE_INCIDENT] = bool(st["was_running"])
             return conds
         tracker = getattr(self, "_flash_tracker", None)
@@ -194,6 +222,13 @@ class FlashRemindMixin:
             return
         raised[key] = True
         await self._incident(key, "warn", self._flash_remind_text(key, st))
+        if key == GONE_INCIDENT:
+            # 闪购助手没了：「确认框」「连续失败」那两句已经说不准了，先从界面撤下（强复查 F 建议 2）。
+            # 还在界面上的 = 主播没点过 ×：擦掉 raised，再连上、事情还在时马上再出；点过 × 的不在界面上，不动
+            for other in (FAILING_INCIDENT, DIALOG_INCIDENT):
+                if self._incident_shown(other) is not None:
+                    raised.pop(other, None)
+                    await self._incident(other, "clear")
 
     @staticmethod
     def _flash_remind_text(key, st):

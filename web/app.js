@@ -240,6 +240,11 @@
   var recapSummaryEl = document.getElementById("recap-summary");
   var recapSelect = document.getElementById("recap-select");
   var recapView = document.getElementById("recap-view");
+  // 设置里「闪购提醒」一行（app/pipeline_flash_remind.py 的总开关）：默认收起、永不自动展开（CLAUDE.md 第六条）
+  var flashRemindHead = document.getElementById("flash-remind-head");
+  var flashRemindBody = document.getElementById("flash-remind-body");
+  var flashRemindToggle = document.getElementById("flash-remind-toggle");
+  var flashRemindSummaryEl = document.getElementById("flash-remind-summary");
   var wantedRecapId = "latest";    // 页面等的是哪一场的回包："latest" 或场次 id；回包带 asked，对不上的是迟到的旧回包，丢掉
 
   // 设置分组的行：展开状态记在行的 aria-expanded 上（CSS 据此转箭头），内容区
@@ -264,6 +269,7 @@
   bindRow(inputHelpBtn, inputHelp);
   bindRow(langHead, langBody);
   bindRow(transcriptHead, transcriptBody);
+  bindRow(flashRemindHead, flashRemindBody);
   // 每场回顾（#recap-card）不用 bindRow：展开时还要向后端要整页数据。先读这一刻是不是收着的，再改开合，
   // 再发 recap_get（不带 id = 最近一场）。每次展开都回到最近一场（选过某一场、收起、再展开也一样）；永不自动展开
 
@@ -1313,6 +1319,8 @@
           if (msg.config.watchlist) renderWatchlist(msg.config.watchlist);
           // 违禁词警示开关：hello 每次都带真实值（默认关闭），不猜测、不沿用上一场
           setAlertsEnabled(!!msg.config.alerts_enabled);
+          // 闪购提醒的开关：老后端不带这个键就不动
+          if ("flash_remind_enabled" in msg.config) setFlashRemind(!!msg.config.flash_remind_enabled);
           if (msg.config.disk) renderDisk(msg.config.disk);
           if (msg.config.recent_rooms) renderRecentRooms(msg.config.recent_rooms);
           // room_url 必须先回填，applyDefaultBrand() 才能读到这一场真正的主播名——
@@ -1450,6 +1458,7 @@
         // 键，不该被当成「清空品牌」处理
         if ("active_brand" in msg) setActiveBrand(msg.active_brand);
         if (msg.alerts_session) setAlertSession(msg.alerts_session);
+        if ("flash_remind_enabled" in msg) setFlashRemind(!!msg.flash_remind_enabled);
         // 弹幕留意：开场时事件表清空、名单换成这个主播的，状态变化时只带 guard_state。不带这些键的广播不动它
         if ("guard_state" in msg || "guard_events" in msg || "guard_marked" in msg) applyGuardConfig(msg, false);
         if ("update_check" in msg) renderUpdateCheck(msg.update_check);
@@ -3299,6 +3308,15 @@
   });
   if (guardWeak) guardWeak.addEventListener("change", function () {
     send({ type: "guard_set", weak: guardWeak.checked });
+  });
+  // 「闪购提醒」的开关：值以服务端为准（hello 的 config.flash_remind_enabled、之后的 config 广播）。扳了就发
+  // set_flash_remind，服务端存设置、关掉时当场撤下挂着的那几条、再把生效的值广播回来；发不出去（断线）就扳回去
+  function setFlashRemind(on) {
+    if (flashRemindToggle) flashRemindToggle.checked = !!on;
+    if (flashRemindSummaryEl) flashRemindSummaryEl.textContent = on ? L("开启", "On") : L("关闭", "Off");
+  }
+  if (flashRemindToggle) flashRemindToggle.addEventListener("change", function () {
+    if (!send({ type: "set_flash_remind", value: flashRemindToggle.checked })) setFlashRemind(!flashRemindToggle.checked);
   });
   if (guardKeySave) guardKeySave.addEventListener("click", function () {
     var key = (guardKeyInput.value || "").trim();

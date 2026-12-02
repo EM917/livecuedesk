@@ -736,8 +736,12 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
 - **同一件事只一条**（固定 id，不带 `session:`：不属于哪一场，换场不清）；事情没了自己撤（再次读到 `running`、暂停原因没了、
   又有回应、新的停止不是 auto）；点 × 收起以后，同一回事不再挂，没了又来了才重新挂。
 - **手机同看不显示**：四个 id 都在 `app/viewer.py` 的 `PRIVATE_INCIDENT_IDS` 里。
-- **总开关**：设置键 `flash_remind_enabled`（缺省为真，出厂开）、环境变量 `TLT_FLASH_REMIND=0`；关着时已挂的也撤掉。
-  设置面板里没有对应的开关，和 `api_probe_enabled` 一样改 `settings.json`。
+- **总开关**：设置里「闪购提醒」一行（`web/index.html` 的 `#flash-remind-card`，默认收起），存设置键 `flash_remind_enabled`
+  （缺省为真，出厂开）；环境变量 `TLT_FLASH_REMIND=0` 也能关（测试用）。关着时什么都不算：已挂的当场撤掉，状态丢掉，
+  再打开等于同传刚启动（第一次读到的停止只当基线）。设置分组在直播中隐藏；直播中不想看哪一条，点它右边的 ×。
+- **同传没在听时**（下播了、还没开播）闪购助手退掉不算「没有回应」，已挂的撤掉，不留到下一场。
+- **「没有回应」挂出那一刻**，界面上还挂着的「确认框」「连续失败」先撤下（那时已经说不准了）；再连上、事情还在就马上再出。
+  点过 × 的不再出。
 - 文字中英成对，登记在 `docs/i18n-style.md` 的 #199；先说对直播的影响，再说能做的事，不猜原因。
 - 测试：`tests/test_pipeline_flash_remind.py`（`tests/conftest.py` 默认把这个功能关掉，免得别的闪购用例多出一条提示；那个文件里写了
   `FLASH_REMIND_ON = True` 才打开）。

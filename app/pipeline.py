@@ -431,7 +431,7 @@ from .pipeline_engine import EngineProvisionMixin  # noqa: E402
 from .pipeline_evidence import AsrEvidenceMixin  # noqa: E402
 from .pipeline_flash import FlashSaleMixin  # noqa: E402
 from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
-from .pipeline_flash_remind import REMIND_INCIDENTS, FlashRemindMixin  # noqa: E402
+from .pipeline_flash_remind import REMIND_INCIDENTS, FlashRemindMixin, remind_enabled  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
 from .pipeline_probe import ApiProbeMixin  # noqa: E402
 from .pipeline_recap import RecapMixin  # noqa: E402
@@ -472,6 +472,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 仍写审计（见 _emit_original），只是不广播报警、不占强模型
         self.alerts_enabled = bool(load_settings().get("alerts_enabled", False))
         self.server.config["alerts_enabled"] = self.alerts_enabled
+        # 设置里「闪购提醒」开关的初值：生效的值（环境变量 TLT_FLASH_REMIND=0 也算上），hello 里带给页面
+        self.server.config["flash_remind_enabled"] = remind_enabled()
         # 「最近直播间」：启动就摆在首页，中控不必每次重新粘地址。只存主播名
         # 和地址，界面上只显示主播名（见 web/app.js renderRecentRooms）
         self.server.config["recent_rooms"] = recent_rooms()
@@ -606,6 +608,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return self._set_ui_lang(msg.get("value"))
         elif mtype == "set_caption_size":
             return self._set_caption_size(msg.get("value"))
+        elif mtype == "set_flash_remind":
+            # 设置里「闪购提醒」的开关（app/pipeline_flash_remind.py）。只有本机页面发得出来（手机入站只认 retranslate）
+            return self._set_flash_remind(msg.get("value"))
         elif mtype == "start":
             url = str(msg.get("url", "")).strip()
             source = str(msg.get("source", "") or "").strip()

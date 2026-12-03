@@ -202,6 +202,7 @@ def _repo_glossary_path(event, args):
     # 按目录句柄操作的（shutil.rmtree 收拾旧临时目录就是这样）：审计事件里只有相对名字，真正的位置在句柄那个目录里，
     # 不能按当前目录（仓库根）拼。参数位置：os.remove / os.rmdir (路径, dir_fd)；os.mkdir (路径, 权限, dir_fd)；
     # os.rename (源, 目标, src_dir_fd, dst_dir_fd)；没带句柄时是 -1。绝对路径不受句柄影响，照常查
+    # 盲区：带句柄的相对名字这一类整个跳过，句柄指向仓库根、brands/、profiles/ 去删、改名，这道网看不见。现在没有代码这么用；以后有人这么用，要另想办法
     dir_fds = {"os.remove": args[1:2], "os.rmdir": args[1:2], "os.mkdir": args[2:3],
                "os.rename": args[2:4]}.get(event, ())
     dir_fds = tuple(dir_fds) + (None,) * (len(raws) - len(dir_fds))

@@ -1515,7 +1515,7 @@ def test_the_page_cannot_put_anything_into_the_request(tmp_path):
 
 
 def test_a_second_command_while_one_is_in_flight_is_dropped(tmp_path):
-    """在途时（phase=sending）再点、换个动作点、另一个控制页点：都只发第一个；中间那下停止回一条 busy。回来以后照常能发。"""
+    """在途时（phase=sending）再点、换个动作点、另一个控制页点：都只发第一个；中间那下停止回一条 in_flight。回来以后照常能发。"""
     async def go():
         gate = asyncio.Event()
         post = FakePost(gate=gate)
@@ -1538,14 +1538,14 @@ def test_a_second_command_while_one_is_in_flight_is_dropped(tmp_path):
 
     p, post = asyncio.run(go())
     assert [c[0] for c in post.calls] == ["start", "stop"]
-    assert results(p) == [{"action": "stop", "ok": False, "error": "busy"},
+    assert results(p) == [{"action": "stop", "ok": False, "error": "in_flight"},
                           dict(ACCEPTED, action="start"), dict(ACCEPTED, action="stop")]
 
 
 @pytest.mark.parametrize("action", ["start", "resume"])
 def test_a_stop_while_start_or_resume_is_in_flight_is_said_and_answered_but_not_sent(action, tmp_path, capsys):
     """开始、继续还在发送中（phase=sending）时点了停止：不发（在途只发第一个），但不静静丢掉（强复查 D 建议 2）：
-    终端一行、给控制页回一条 error=busy；在途那一条的进度不被碰，回来以后也不补发停止。"""
+    终端一行、给控制页回一条 error=in_flight；在途那一条的进度不被碰，回来以后也不补发停止。"""
     async def go():
         gate = asyncio.Event()
         post = FakePost(gate=gate)
@@ -1564,7 +1564,7 @@ def test_a_stop_while_start_or_resume_is_in_flight_is_said_and_answered_but_not_
 
     p, post, (calls, answered, ctl_action, ctl_phase) = asyncio.run(go())
     assert calls == [action]                                        # 停止没有发出去
-    assert answered == [{"action": "stop", "ok": False, "error": "busy"}]
+    assert answered == [{"action": "stop", "ok": False, "error": "in_flight"}]
     assert (ctl_action, ctl_phase) == (action, "sending")           # 在途那一条的进度没被碰
     assert [c[0] for c in post.calls] == [action]                   # 回来以后也没有补发停止
     assert results(p)[-1] == dict(ACCEPTED, action=action)

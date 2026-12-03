@@ -598,6 +598,7 @@ test("接受了不写（状态自己会说）；本程序这边的代码说走�
     failed: "没能处理这个指令：本程序出错，详情在终端里。",
     local_only: "没有发出：本机脚本只能让闪购助手停止，开始、继续要在本程序里点。",
     not_confirmed: "没有发出：「开始」要点两下，第二下在第一下之后 0.4 到 6 秒之间才算。请再点两下。",
+    in_flight: "没有发出：开始或继续还在发送中。等它有了结果，再点一次停止。",
   };
   for (const [code, text] of Object.entries(want)) {
     assert.deepEqual(result(code), { text }, code);
@@ -660,6 +661,7 @@ test("停止被拒在确认框、验证码上（后端不再试）：说清去�
   }
   assert.equal(F.flashStopBlockedText("busy"), null);
   assert.deepEqual(result("busy", "stop"), { text: "闪购助手没有接受：正忙，稍等再试。" });
+  assert.deepEqual(result("in_flight", "stop"), { text: "没有发出：开始或继续还在发送中。等它有了结果，再点一次停止。" });
 });
 
 test("后端再试过的停止（tries 2 起）：句子前面加「试了 n 次，」；认不出的代码照样原样放在后面；tries 不对的不加", () => {

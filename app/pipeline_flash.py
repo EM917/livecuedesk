@@ -918,7 +918,7 @@ class FlashSaleMixin:
         - 开始、继续来自没带 Origin 的本机进程（CONTROL_SOURCE 是 local）：不发，结果 error=local_only。停止照发；
         - 上一个指令还在途（phase=sending）：不发。页面那边按钮是禁用的（发布的状态里 control.phase 是
           sending），连点、两个控制页同时点，都只发一个。在途的是开始、继续而这一下是停止时，不静静丢掉：终端一行、
-          动作记录一对被拒的行、给控制页回一条 error=busy（_flash_drop_stop）；别的照旧什么都不做；
+          动作记录一对被拒的行、给控制页回一条 error=in_flight（_flash_drop_stop）；别的照旧什么都不做；
         - 开始：{"step": "arm", "id": 编号} 只记下第一下（_flash_take_arm），不回话；要等同一个编号的 {"step": "fire"}
           在 START_GUARD_SEC 到 START_CONFIRM_SEC 秒之间到，才往下走。不是这样的（没带 step、没有 arm、编号对不上、
           太快、太晚）不发，结果 error=not_confirmed，终端带是哪一种。继续点一下就发；
@@ -1027,14 +1027,14 @@ class FlashSaleMixin:
     def _flash_drop_stop(self, busy_action):
         """开始、继续还在发送中（phase=sending）时收到的停止：照旧不发（在途时只发第一个），但不静静丢掉：
         终端一行；本机动作记录写一对被拒的 request / result（result 的 error=dropped，同 _flash_stop_run 里被顶掉的停止，
-        prev_cmd 是在途的那一条）；给控制页回一条 error=busy（页面写「正忙，稍等再试」）。
+        prev_cmd 是在途的那一条）；给控制页回一条 error=in_flight（页面写「没有发出：开始或继续还在发送中……」）。
         不碰进度（_flash_ctl、_flash_ctl_cmd 还是在途那一条的），不读密钥、不发 POST：停止不会因此多发一次。"""
         print("[警告] 闪购助手：中控请求停止 → 没有发出（{}还在发送中），稍等再点一次停止".format(
             _CTL_NAMES.get(busy_action, busy_action)))
         prev_cmd = self._flash_ctl_cmd
         cmd = self._flash_begin("stop", rejected=True, prev_cmd=prev_cmd)
         self._flash_note_result(cmd, "stop", "dropped", rejected=True, prev_cmd=prev_cmd)
-        self._spawn(self._flash_send_result("stop", "busy"))
+        self._spawn(self._flash_send_result("stop", "in_flight"))
 
     async def _flash_stop_run(self, prev, cmd=None, prev_cmd=None):
         """停止（_flash_control 已经把进度记成在途）：当场读一次 /status、读密钥、发 POST /stop（_flash_stop_attempt），

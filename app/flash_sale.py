@@ -143,8 +143,9 @@ STOP_RETRY_CODES = ("unreachable", "no_answer", "busy", "loading", "no_response"
 #   not_seen     已接受，但 CONTROL_WAIT_SEC 秒内没看到生效（接受之后另发的第二条结果）
 #   local_only   开始、继续来自没带 Origin 的本机进程（app/server.py CONTROL_SOURCE）：本机脚本只能停，没发
 #   not_confirmed  开始没有对得上的两下（START_GUARD_SEC、START_CONFIRM_SEC）：没发
+#   in_flight    停止来的时候开始、继续还在发送中（phase=sending）：这个停止没发（_flash_drop_stop），等那一条有结果再点
 CONTROL_OWN_ERRORS = ("no_status", "no_token", "unreachable", "no_answer", "bad_reply", "no_control",
-                      "failed", "not_seen", "local_only", "not_confirmed")
+                      "failed", "not_seen", "local_only", "not_confirmed", "in_flight")
 # 控制密钥：~/Library/Application Support/FlashSaleHelper/control-token，64 位十六进制（32 字节），权限 600
 TOKEN_DIR = ("Library", "Application Support", "FlashSaleHelper")
 TOKEN_NAME = "control-token"

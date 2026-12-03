@@ -350,6 +350,7 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
     | `not_seen` | 已接受，但 30 秒内没看到生效（§9.3）。接受之后另发的第二条，同一个 `action` |
     | `local_only` | 开始、继续来自没带 Origin 的本机进程：本机脚本只能停（§9.4）。没发 |
     | `not_confirmed` | 开始没有对得上的两下：没带 `step`、前面没有 `arm`、编号对不上、离 `arm` 不到 0.4 秒或满 6 秒（§9.2）。没发 |
+    | `in_flight` | 停止来的时候开始、继续还在发送中：这个停止没发（§9.2「在途时」）。等那一条有了结果再点停止 |
 
   - `http_<状态码>`：403（防冒充的条件没过，例如密钥对不上）、3xx（不跟随）、5xx 等；409 但读不出代码也是 `http_409`；
   - 其余都是闪购助手 409 给的代码，原样（同 `/status` 的代码字段清洗）。契约里有 no_page、login_required、loading、
@@ -400,7 +401,7 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
   签名：直接调 `handle_control` 的测试和老写法拿到缺省的 `page`，按控制页算。
 - **在途时**（`phase=sending`）新的指令不发：同一页面连点、另一个控制页同时点，都只发第一个。一般也不回结果；
   只有在途的是开始、继续，新来的是停止时（0.21.3 起）：终端打一行「没有发出（开始还在发送中），稍等再点一次停止」，
-  给控制页回一条 `error=busy` 的结果，本机动作记录写一对被拒的行（result 的 `error=dropped`，§14）。这个停止不发、
+  给控制页回一条 `error=in_flight` 的结果（0.21.3 到 0.24.0 回的是 `busy`，页面会说成是闪购助手拒的），本机动作记录写一对被拒的行（result 的 `error=dropped`，§14）。这个停止不发、
   不排队，要停得等在途那一条回来以后再点。页面按 `control.phase` 把按钮禁用。停止在等着再试（`phase=retrying`）时
   不算在途，见上一条。
 - **密钥**：`~/Library/Application Support/FlashSaleHelper/control-token`，每次发之前读一遍（`flash_sale.read_control_token`，
@@ -561,7 +562,7 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
   `#flash-note` 写「与本地服务断开，正在重连——稍候再试。」，不进在途。
 - **在途**：点出去马上把这一排禁用（本页记一个 `flashPending`），不等后端把 `phase=sending` 发回来。放开的时机：状态里
   `control.phase` 成了 sending 或 retrying（之后由状态说了算）、收到任何一条 `flash_control_result`（广播给所有控制页，别的页点的也算）、
-  重连的 hello。后端在途时收到的第二个指令直接丢、一般不回话（§9.2；在途的是开始、继续时来的停止例外，回一条 `busy`），页面不能一直等它；后端还没处理到这个指令时推来的那份
+  重连的 hello。后端在途时收到的第二个指令直接丢、一般不回话（§9.2；在途的是开始、继续时来的停止例外，回一条 `in_flight`），页面不能一直等它；后端还没处理到这个指令时推来的那份
   状态（`control` 还是 null）不放开。
 - **结果**（`flash.js flashResultLine`，写进 `#flash-note`）：接受了（`ok: true`）不写，把上一句收掉——状态自己会变，按钮上
   有「正在开始…」。没接受：闪购助手 409 的代码写「闪购助手没有接受：」加契约里这个代码的意思（no_page、login_required、

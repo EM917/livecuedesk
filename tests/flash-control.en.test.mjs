@@ -110,6 +110,7 @@ test("本程序这边的代码：Not sent / Sent, but… / no control interface 
     failed: "Couldn’t handle the command: this app hit an error. Details are in the terminal.",
     local_only: "Not sent: A local script can only stop Flash Sale Helper. Start and Resume have to be clicked in this app.",
     not_confirmed: "Not sent: Start needs two clicks, the second 0.4 to 6 sec after the first. Click twice again.",
+    in_flight: "Not sent: Start or Resume is still being sent. Once it has a result, click Stop again.",
   };
   for (const [code, text] of Object.entries(want)) assert.equal(english(result(code).text), text, code);
   assert.equal(result("no_token").text.includes("token"), false, "术语表：control key，不写 token");
@@ -249,7 +250,7 @@ test("整张浮层和那一排画出来的字：除了数据区（标题、认�
     }
   }
   const note = doc.createElement("p");
-  for (const code of ["no_status", "no_token", "unreachable", "no_answer", "bad_reply", "no_control", "failed", "not_seen",
+  for (const code of ["no_status", "no_token", "unreachable", "no_answer", "bad_reply", "no_control", "failed", "not_seen", "in_flight",
                       "busy", "paused", "http_500", "cooldown_x"]) {
     F.renderFlashNote(doc, note, result(code));
     walk(note);

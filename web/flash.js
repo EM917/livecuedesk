@@ -55,7 +55,7 @@ var FLASH_STOP_RETRY_GAP_SEC = 3;
 // flash_control_result 的 error 里本程序自己的代码，同后端 flash_sale.CONTROL_OWN_ERRORS（tests/test_flash_sale.py 钉着）；
 // 其余的是 http_<状态码>，或者闪购助手 409 给的代码
 var FLASH_OWN_ERRORS = ["no_status", "no_token", "unreachable", "no_answer", "bad_reply", "no_control", "failed", "not_seen",
-                        "local_only", "not_confirmed"];
+                        "local_only", "not_confirmed", "in_flight"];
 var FLASH_READY_PAGES = ["ok", "no_list"];               // 能开始、继续的页面状态（decisions-step2：其余的开始不可用）
 // 开始、继续被接受、等生效的那段时间里不算要人处理的页面状态，同后端 flash_sale.START_QUIET_PAGES
 var FLASH_QUIET_PAGES = ["loading", "error", "no_list"];
@@ -845,6 +845,9 @@ function flashOwnErrorText(code, action) {
     case "not_confirmed":  // 后端没看到对得上的两下（FLASH_START_GUARD_MS 到 FLASH_START_CONFIRM_MS 之间）
       return L("没有发出：「开始」要点两下，第二下在第一下之后 0.4 到 6 秒之间才算。请再点两下。",
                "Not sent: Start needs two clicks, the second 0.4 to 6 sec after the first. Click twice again.");
+    case "in_flight":      // 开始、继续还在发送中时来的停止：后端没发它（pipeline_flash.py _flash_drop_stop）
+      return L("没有发出：开始或继续还在发送中。等它有了结果，再点一次停止。",
+               "Not sent: Start or Resume is still being sent. Once it has a result, click Stop again.");
     default: return null;
   }
 }

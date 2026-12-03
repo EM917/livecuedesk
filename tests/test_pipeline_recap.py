@@ -308,3 +308,18 @@ def test_recap_get_returns_at_once_and_answers_later(monkeypatch):
     asyncio.run(go())
     (reply,) = p.server.of_type("recap")
     assert reply["asked"] == "latest"
+
+
+def test_a_session_that_fails_to_read_still_sends_the_list(monkeypatch, capsys):
+    from app import session_recap
+
+    write_session("session-20261125-200000", 25)
+
+    def boom(*a, **k):
+        raise RuntimeError("bad file")
+    monkeypatch.setattr(session_recap, "recap_of", boom)
+    p = make()
+    ask(p, {"type": "recap_get"})
+    (reply,) = p.server.of_type("recap")
+    assert len(reply["list"]) == 1 and reply["recap"] is None
+    assert capsys.readouterr().out.count("每场回顾没能读出来") == 1

@@ -100,16 +100,19 @@ class RecapMixin:
 
             def work():
                 rows = session_recap.list_recaps(exclude=exclude)
-                target = None
-                if asked == "latest":
-                    target = rows[0]["id"] if rows else None
-                else:
-                    target = asked
-                return rows, (session_recap.recap_of(target) if target else None)
+                target = (rows[0]["id"] if rows else None) if asked == "latest" else asked
+                if not target:
+                    return rows, None, None
+                try:
+                    return rows, session_recap.recap_of(target), None
+                except Exception as exc:        # 这一场读坏了：列表照发，页面写「读不出这一场的记录」
+                    return rows, None, exc
 
-            rows, recap = await loop.run_in_executor(None, work)
+            rows, recap, bad = await loop.run_in_executor(None, work)
             reply["list"] = rows
             reply["recap"] = recap
+            if bad is not None:
+                self._recap_warn(bad)
         except asyncio.CancelledError:
             raise
         except Exception as exc:

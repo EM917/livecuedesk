@@ -470,3 +470,30 @@ def test_a_start_with_a_timezone_and_an_end_without_gives_no_length_not_an_error
           [head("2026-11-25T20:00:00+08:00"), seg(), end(ended="2026-11-25T22:00:00", **STATS)])
     (row,) = sr.list_recaps(directory=tmp_path)
     assert row["duration_sec"] is None
+
+
+def test_one_unreadable_file_does_not_hide_the_others(tmp_path, monkeypatch):
+    for day in (24, 25, 26):
+        write(tmp_path, "session-202611%d-200000" % day,
+              [head("2026-11-%dT20:00:00" % day), seg(), end(ended="2026-11-%dT22:00:00" % day, **STATS)])
+    real = sr._tail_records
+
+    def flaky(path, *a, **k):
+        if "20261125" in str(path):
+            raise RuntimeError("boom")
+        return real(path, *a, **k)
+    monkeypatch.setattr(sr, "_tail_records", flaky)
+    assert [r["id"] for r in sr.list_recaps(directory=tmp_path)] == ["session-20261126-200000", "session-20261124-200000"]
+
+
+def test_a_failing_chain_does_not_swallow_its_older_part(tmp_path, monkeypatch):
+    _crashed_pair(tmp_path)
+    real = sr._chain_row
+
+    def flaky(chain):
+        if len(chain) == 2:
+            raise RuntimeError("boom")
+        return real(chain)
+    monkeypatch.setattr(sr, "_chain_row", flaky)
+    rows = sr.list_recaps(directory=tmp_path)
+    assert len(rows) == 1 and rows[0]["id"] == "session-20261120-200000" and "crash" not in rows[0]

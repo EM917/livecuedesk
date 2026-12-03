@@ -352,22 +352,25 @@ def list_recaps(limit=LIST_LIMIT, exclude=None, directory=None):
         sid = name[:-len(".jsonl")]
         if sid in skip or name in consumed:
             continue
-        path = os.path.join(str(folder), name)
-        head = _read_head(path)
-        if head is None:
-            continue
-        chain = [(name, path, head)]
-        while len(chain) < MAX_CHAIN:
-            prev = _resumed_from(chain[0][2])
-            if prev is None or prev not in present or prev == chain[0][0]:
-                break
-            prev_path = os.path.join(str(folder), prev)
-            prev_head = _read_head(prev_path)
-            if prev_head is None:
-                break
-            chain.insert(0, (prev, prev_path, prev_head))
+        try:
+            path = os.path.join(str(folder), name)
+            head = _read_head(path)
+            if head is None:
+                continue
+            chain = [(name, path, head)]
+            while len(chain) < MAX_CHAIN:
+                prev = _resumed_from(chain[0][2])
+                if prev is None or prev not in present or prev == chain[0][0]:
+                    break
+                prev_path = os.path.join(str(folder), prev)
+                prev_head = _read_head(prev_path)
+                if prev_head is None:
+                    break
+                chain.insert(0, (prev, prev_path, prev_head))
+            row = _chain_row(chain)
+        except Exception:
+            continue                        # 这一份（或它串的前几份）读坏了：跳过，不连累整张表
         consumed.update(item[0] for item in chain[:-1])
-        row = _chain_row(chain)
         if row is not None:
             rows.append(row)
     return rows

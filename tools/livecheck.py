@@ -29,6 +29,12 @@ harden_stdio()
 
 STATUS_URL = "http://127.0.0.1:9334/status"
 
+# 同传程序文件夹的名字：命令行里有 main.py、并且有这里任何一个名字，就算同传开着。
+# 改仓库名以后，新下载的文件夹叫新名字；旧名字留着（已经装好的那几份文件夹不改名）。
+# 只许字母（大小写都行）、数字、横线、空格：直接当 pgrep 的式子用，不转义，这几种字在式子里没有特别意思。
+# pgrep 分大小写，表里怎么写就怎么认。
+INSTALL_DIR_NAMES = ("tiktok-live-translator",)
+
 
 def running(pattern):
     return subprocess.run(["pgrep", "-f", pattern], capture_output=True).returncode == 0
@@ -60,7 +66,7 @@ def verdict():
     seen = helper_probe()
     if seen is not None:
         return "live stream: " + seen, 0
-    if running(r"main\.py") and running("tiktok-live-translator"):
+    if running(r"main\.py") and any(running(name) for name in INSTALL_DIR_NAMES):
         return "app main: 同传程序开着", 0
     return "idle", 1
 

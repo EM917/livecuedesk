@@ -66,7 +66,7 @@ It does not work for every stream. For some, TikTok gives the app no stream URL,
 
 You need macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The first launch downloads software and models from PyPI, Hugging Face, ollama.com and GitHub. A work network that cannot reach those sites stops the install.
 
-1. Download `TikTok-Live-Translator-vX.Y.Z.zip` from the [latest release](https://github.com/EM917/tiktok-live-translator/releases/latest) and unzip it anywhere.
+1. Open the [latest release](https://github.com/EM917/tiktok-live-translator/releases/latest), download `Source code (zip)` under Assets, and unzip it anywhere.
 
 2. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) with the default options. Python 3.9 no longer runs the app. If the launcher finds no Python 3.10 or newer, it opens the download page.
 
@@ -389,7 +389,7 @@ Copyright © 2026 [Elon Mei (EM917)](https://github.com/EM917). Released under t
 
 需要 macOS 12.3 或更新的系统，或者 Windows，另外留出约 6 GB 的磁盘空间。第一次启动要从 PyPI、Hugging Face、ollama.com 和 GitHub 下载组件和模型。公司网络连不上这几个网站，就装不下去。
 
-1. 到[最新 Release](https://github.com/EM917/tiktok-live-translator/releases/latest) 下载 `TikTok-Live-Translator-vX.Y.Z.zip`，解压到任意位置。
+1. 打开[最新 Release](https://github.com/EM917/tiktok-live-translator/releases/latest)，在 Assets 里下载 `Source code (zip)`，解压到任意位置。
 
 2. 从 [python.org](https://www.python.org/downloads/) 装 Python 3.10 或更新的版本，安装选项保持默认。Python 3.9 已经不能运行程序。找不到 Python 3.10 或更新的版本时，启动程序会自动打开下载页。
 

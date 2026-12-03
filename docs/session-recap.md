@@ -78,7 +78,7 @@
   所以这一场被外面结束的（`END_FROM_OUTSIDE`：`offline`、`user_stop`、`stopped`、`window_closed`、`signal`、`new_session`、`update`、`cancelled`）
   最后那一轮不算断，减一；`reconnect_exhausted`、`internal_error` 和没有收尾记录的不减。`_breaks_by_stream_break` 数 `stream_break`
   记录、同一条规则，只给测试对拍，两种数法必须一致。
-- 没有 `session_end`（崩了、被强杀）的场次 `complete=false`，时长和数字只到最后一条 `stream_summary`；下拉里加「没有收尾记录」。
+- 没有 `session_end`（崩了、被强杀），或者只有崩了以后下次启动补写的那条（`recovered=true`）的场次 `complete=false`，时长和数字只到最后一条 `stream_summary`；下拉里加「没有收尾记录」。
 - 闪购：`flash_round` 按商品号汇总（最多 100 个商品、每个商品最多 50 轮）。没有这些记录的场次（0.22.0 之前）`flash.has_rounds=false`，页面写「这一场没有闪购记录」。
 
 ## 5. 怎么推、怎么看

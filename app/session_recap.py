@@ -6,7 +6,7 @@
 
 怎么数（每个「约」都是因为输入本来就是估的）：
 - 起止、多长：session_start 的 started_at 到 session_end 的 ended_at；没有 session_end（崩了、被强杀）就到最后一条
-  stream_summary 的时间，complete=false；
+  stream_summary 的时间，complete=false；崩了以后补写的 session_end（recovered=true）也算没收尾；
 - 听到约百分之几：audio_sec ÷ heard_span_sec（第一帧直播音频起算，0.22.0 起 session_end 和 stream_summary 才带）；
   更早的场次没有 heard_span_sec，退回 monitored_sec（从开场起算，含加载模型，所以偏低），basis 写 monitored；
 - 断了几次：session_end 里的 breaks（没有 session_end 就取最后一条 stream_summary 的）。每一轮拉流结束算一次，所以
@@ -147,6 +147,11 @@ def _num(value):
 
 def _int(value):
     return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _closed(end):
+    """这一场有没有自己的收尾记录：有 session_end、而且不是崩了以后下次启动补写的（audit_recover 补的带 recovered=true）。"""
+    return end is not None and end.get("recovered") is not True
 
 
 # ---- 算 ----
@@ -303,7 +308,7 @@ def _chain_row(chain):
     first_head = chain[0][2]
     last_end = tails[-1]["session_end"]
     row = {"id": chain[0][0][:-len(".jsonl")], "started_at": first_head.get("started_at"),
-           "duration_sec": duration, "complete": last_end is not None}
+           "duration_sec": duration, "complete": _closed(last_end)}
     if len(chain) == 1:
         reason = last_end.get("reason") if last_end else None
         row["heard_pct"] = _heard(stats_list[0])["pct"]
@@ -481,7 +486,7 @@ def recap_of(session_id, directory=None):
     rounds = [rec for p in parts for rec in p[3]["rounds"]]
     out = {"v": VERSION, "id": session_id, "started_at": first_head.get("started_at"),
            "ended_at": end.get("ended_at") if end else None,
-           "duration_sec": duration, "complete": end is not None,
+           "duration_sec": duration, "complete": _closed(end),
            "end_reason": reason if isinstance(reason, str) else None,
            "heard": heard, "breaks": breaks,
            "captions": sum(p[3]["captions"] for p in parts), "alerts": sum(p[3]["alerts"] for p in parts),

@@ -430,3 +430,28 @@ def test_a_kind_with_only_calls_is_kept(tmp_path):
     write(tmp_path, "session-20261125-200000",
           [head(), seg(), end(**STATS, api_usage={"claude_haiku": {"calls": 3}})])
     assert sr.recap_of("session-20261125-200000", tmp_path)["api_usage"] == {"claude_haiku": {"calls": 3}}
+
+
+def test_a_crash_recovered_end_is_not_a_closing_record(tmp_path):
+    write(tmp_path, "session-20261125-200000",
+          [head(), seg(), summary(**STATS), end("unclean_exit", ended="2026-11-25T21:30:00", recovered=True)])
+    write(tmp_path, "session-20261126-200000",
+          [head("2026-11-26T20:00:00"), seg(), summary(**STATS), end("user_stop", ended="2026-11-26T22:00:00", **STATS)])
+    rows = {r["id"]: r for r in sr.list_recaps(directory=tmp_path)}
+    assert rows["session-20261125-200000"]["complete"] is False
+    assert rows["session-20261126-200000"]["complete"] is True      # 防改反：正常收尾照样算
+    out = sr.recap_of("session-20261125-200000", tmp_path)
+    assert out["complete"] is False and out["end_reason"] == "unclean_exit"
+    assert out["heard"]["pct"] == 94 and out["breaks"] == 3
+    assert sr.recap_of("session-20261126-200000", tmp_path)["complete"] is True
+
+
+def test_a_crash_chain_whose_last_part_is_also_recovered_is_not_complete(tmp_path):
+    _crashed_pair(tmp_path)
+    path = tmp_path / "session-20261120-203030.jsonl"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    lines[-1] = json.dumps(end("unclean_exit", ended="2026-11-20T21:00:30", recovered=True))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (row,) = sr.list_recaps(directory=tmp_path)
+    assert row["complete"] is False and row["crash"]["n"] == 1
+    assert sr.recap_of("session-20261120-200000", tmp_path)["complete"] is False

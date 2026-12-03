@@ -1021,7 +1021,8 @@ async def check_disk():
                         "1.4 GB + speech model 2.9 GB + translation model 1.1 GB).").format(
                           free, INSTALL_NEED_GB),
                       # 体积表在 docs/hardware.md 的 Disk Space 一节；「磁盘空间」在界面上是 Storage 那一行
-                      L("腾出空间后重开程序；各部分体积见 docs/hardware.zh-CN.md",
+                      L("腾出空间后重开程序；各部分体积见 docs/hardware.zh-CN.md，"
+                        "「设置 > 磁盘空间」里能看到本程序占了多少",
                         "Free up space, then reopen the app. docs/hardware.md lists each "
                         "part’s size, and Settings > Storage shows what the app is using."))
     if free < INSTALL_NEED_GB:

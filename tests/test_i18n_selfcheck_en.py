@@ -521,6 +521,18 @@ def test_a_rosetta_python_gets_its_own_asr_row(monkeypatch, tmp_path):
         "Switch to a Python built for Apple silicon. " + SWITCH_EN + FDA_EN)
 
 
+def test_the_low_disk_row_points_to_the_storage_row_in_both_languages(monkeypatch):
+    """剩不到 3 GB 的失败行：中文、英文两句都要把人引到设置里的「磁盘空间」（英文叫 Storage）那一行。
+    以前只有英文那句指了。"""
+    monkeypatch.setattr(selfcheck.shutil, "disk_usage",
+                        lambda path: SimpleNamespace(total=0, used=0, free=2.5 * 1024 ** 3))
+    row = run(selfcheck.check_disk())
+    assert row["level"] == selfcheck.FAIL
+    assert "「设置 > 磁盘空间」" in row["fix"]
+    assert "Settings > Storage" in i18n.text(row["fix"], i18n.EN)
+    assert not CJK.search(i18n.text(row["fix"], i18n.EN))
+
+
 def test_the_released_model_error_from_asr_reads_as_english():
     """复审（english-e2e）：Transcriber 在模型放掉之后又被调 transcribe 时抛
     RuntimeError("识别模型已释放")。那一行在识别路径上（spec §0.3 不变量 3）不改；连续出错改用

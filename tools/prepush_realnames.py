@@ -39,10 +39,14 @@ Public-repo pushes now require a real-names list; see docs/prepush-realnames.md.
 只用标准库，也不 import 本仓库的东西：装好的钩子用的是拷到仓库外的那一份，推哪个分支都一样跑。
 """
 import argparse
+import bisect
+import getpass
+import io
 import os
 import re
 import subprocess
 import sys
+import tokenize
 from functools import lru_cache
 
 ENV_VAR = "TLT_REALNAMES"
@@ -398,6 +402,670 @@ def confirm_skip(tty_path=TTY_PATH):
     return False, "确认词不对，没有放行，按没写处理。 / Wrong confirmation word; the escape hatch was not used."
 
 
+# ---- 整树检查和深查（--tree / --deep）---------------------------------------------------------
+# 手动跑的，不挡推送；推送前钩子（不带这几个参数）的行为不在这一段里。详见 docs/prepush-realnames.md。
+# 这一段不读任何个人设置、词表或应用数据目录；名单和主播本人的信息只在内存里用，不打印、不落盘。
+
+CANDIDATES_FILE = "realnames-candidates.txt"
+ALLOW_FILE = "realnames-allow.txt"
+ALLOW_ENV = "TLT_REALNAMES_ALLOW"
+DEFAULT_DICT = "/usr/share/dict/words"
+VAR_LINE_LIMIT = 20          # 在代码里当变量名出现这么多行以上的候选词不算
+DEEP_MIN_BARE = 4            # 去掉分隔符以后短于这个的候选词不算（含汉字的不按这条）
+CHUNK = 500                  # 一个大正则里最多放多少个名字
+TRIE_BARE_LIMIT = 64         # 名字再长就单独编，免得嵌套太深
+CAT_NAME, CAT_PATH = "名单", "路径"
+LINE_PATH, LINE_MESSAGE, FILE_MESSAGE = "路径", "说明", "提交说明"
+_END = ""
+_SEPCLASS = "[-_. ]*"
+_CJK = re.compile("[㐀-䶿一-鿿]")
+
+# 编的账号（总表第五节定的）；账号放行按整段比，不按「含有」
+FAKE_ACCOUNTS = frozenset(["demo_anfitriona", "demo_usuario_01", "demo_usuario_02", "demo_usuario_03",
+                           "demo_usuario_04", "example_shop"])
+FAKE_PREFIXES = ("demo_", "test_", "fake_", "example_", "zz")
+SAFE_EMAIL_DOMAINS = ("example.com", "example.org", "example.net", "example", "test", "invalid")
+SAFE_EMAIL_EXACT = ("localhost", "users.noreply.github.com")
+SAFE_PATH_SEGMENTS = frozenset(["x", "someone", "me", "you", "runner", "user", "username", "name",
+                                "USER", "$USER", "${USER}"])
+# 下面这些写法拼出来，免得这个文件自己被自己的形状检查认成命中
+_PRIV_A = "fei" + "shu"
+_PRIV_B = "lark" + "suite"
+_PRIV_REPO_A = "flash-sale" + "-helper"
+_PRIV_REPO_B = "tiktok-live-translator" + "-private"
+_USERS = "/Us" + "ers/"
+_HOME = "/ho" + "me/"
+
+_RE_ACCOUNT_LINK = re.compile(r"tiktok\.com/@([A-Za-z0-9_.]+)", re.IGNORECASE)
+_RE_AT_ACCOUNT = re.compile(r"(?<![A-Za-z0-9_.+%/@\-])@([A-Za-z0-9_.]{3,30})(?![A-Za-z0-9_])")
+_RE_EMAIL = re.compile(r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@"
+                       r"(localhost\b|[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,})")
+_RE_PHONE_INTL = re.compile(r"\+\d(?:[ \-]?\d){7,14}(?!\d)")
+_RE_PHONE_CN = re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")
+_RE_PATH_POSIX = re.compile(re.escape(_USERS) + r"([^/\\\s\"'`]+)/|" + re.escape(_HOME) + r"([^/\\\s\"'`]+)/")
+_RE_PATH_WIN = re.compile(r"[A-Za-z]:\\{1,2}Users\\{1,2}([^\\/\s\"'`]+)\\")
+_RE_PRIVATE_LINK = re.compile(
+    r"[\w.\-]*(?:{}|{})[\w.\-]*\.(?:cn|com|net|app)\b(?:/[^\s\"'<>)\]]*)?".format(_PRIV_A, _PRIV_B), re.IGNORECASE)
+_RE_PRIVATE_REPO = re.compile(r"github\.com[/:][^/\s]+/{}|[\w.\-]+/{}".format(
+    re.escape(_PRIV_REPO_A), re.escape(_PRIV_REPO_B)), re.IGNORECASE)
+_RE_LONG_NUMBER = re.compile(r"(?<!\d)\d{15,}(?!\d)")
+
+
+def mask(word):
+    """打码：首字母 + 星号 + 长度（只用来打印和对放行表，原词不出现）。"""
+    word = word or ""
+    return "{}*{}".format(word[:1], len(word)) if word else "*0"
+
+
+def current_login():
+    """本机当前登录名；读不到返回空。测试里可以换掉。"""
+    try:
+        return getpass.getuser()
+    except Exception:       # noqa: BLE001  拿不到登录名不是错，只是少一条规则
+        return ""
+
+
+def _bare(text):
+    return _SEP_RUN.sub("", (text or "").casefold())
+
+
+def _fold_lines(text):
+    """逐行 casefold 再拼回去：换行的个数和位置不变，按折叠后的文本数出来的行号才对得上原文。"""
+    return "\n".join(line.casefold() for line in text.split("\n"))
+
+
+def _line_of(starts, pos):
+    """starts 是各行起点的偏移（升序），返回 pos 落在第几行（从 1 数）。"""
+    return bisect.bisect_right(starts, pos)
+
+
+def _line_starts(text):
+    starts, pos = [0], 0
+    for line in text.split("\n")[:-1]:
+        pos += len(line) + 1
+        starts.append(pos)
+    return starts
+
+
+# ---- 名单匹配：把很多名字合成少数几个大正则 -------------------------------------------------
+
+def _emit(node):
+    alts = []
+    for ch in sorted(k for k in node if k != _END):
+        piece = _SEPCLASS if ch == "\0" else re.escape(ch)
+        alts.append(piece + _emit(node[ch]))
+    if not alts:
+        return ""
+    body = alts[0] if len(alts) == 1 else "(?:" + "|".join(alts) + ")"
+    return "(?:" + body + ")?" if _END in node else body
+
+
+def _trie_regex(parts_list):
+    root = {}
+    for parts in parts_list:
+        node = root
+        for i, part in enumerate(parts):
+            if i:
+                node = node.setdefault("\0", {})
+            for ch in part:
+                node = node.setdefault(ch, {})
+        node[_END] = True
+    return re.compile(_emit(root))
+
+
+class Matcher:
+    """名单里的词（已 casefold）合成大正则，在已 casefold 的文本里找。分隔符的通用规则同 _pattern。"""
+
+    def __init__(self, names):
+        best = {}
+        for name in names:
+            parts = [p for p in _SEP_RUN.split(name) if p]
+            if not parts:
+                continue
+            bare = "".join(parts)
+            if bare not in best or len(parts) > len(best[bare][0]):
+                best[bare] = (parts, name)
+        self.entry = {bare: name for bare, (_parts, name) in best.items()}
+        short = [parts for _bare_key, (parts, _n) in sorted(best.items()) if len(_bare_key) <= TRIE_BARE_LIMIT]
+        long_ = [name for bare, (_p, name) in sorted(best.items()) if len(bare) > TRIE_BARE_LIMIT]
+        self.regexes = [_trie_regex(short[i:i + CHUNK]) for i in range(0, len(short), CHUNK)]
+        self.regexes += [_pattern(name) for name in long_]
+        self.size = len(best)
+
+    def find(self, folded):
+        """返回 [(起, 止, 名单里的那一条)]：互不重叠，同一处长的先认。"""
+        if not self.regexes or not folded:
+            return []
+        spans = []
+        for rx in self.regexes:
+            spans.extend(m.span() for m in rx.finditer(folded) if m.end() > m.start())
+        spans.sort(key=lambda s: (s[0], s[0] - s[1]))
+        out, last = [], -1
+        for a, b in spans:
+            if a >= last:
+                out.append((a, b, self.entry.get(_bare(folded[a:b]), folded[a:b])))
+                last = b
+        return out
+
+
+# ---- 候选名单的过滤 -------------------------------------------------------------------------
+
+def read_candidates(path):
+    """候选名单：原样读成条目（去空行、注释行）。读不到返回 None。内容只在内存里。"""
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return None
+    return [s for s in (ln.strip() for ln in lines) if s and not s.startswith("#")]
+
+
+def load_dict_lower(path):
+    """词典里全小写写法的词（大写开头的多半是人名、地名，不拿来去名单词）。读不到返回 None。"""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return {w for w in (ln.strip() for ln in fh) if w and w == w.lower()}
+    except OSError:
+        return None
+
+
+def filter_candidates(entries, dict_lower):
+    """词典一道、短词一道。返回 (留下的条目（casefold）, 词典去掉几个, 太短去掉几个)。"""
+    kept, seen, by_dict, by_short = [], set(), 0, 0
+    for raw in entries:
+        name = raw.casefold()
+        bare = _SEP_RUN.sub("", name)
+        if not bare:
+            continue
+        if dict_lower is not None and bare in dict_lower:
+            by_dict += 1
+            continue
+        if _CJK.search(bare):
+            if len(bare) < 2:
+                by_short += 1
+                continue
+        elif len(bare) < DEEP_MIN_BARE:
+            by_short += 1
+            continue
+        if bare not in seen:
+            seen.add(bare)
+            kept.append(name)
+    return kept, by_dict, by_short
+
+
+def _py_code_text(text):
+    """只留 .py 里的变量名等 NAME 记号（不含字符串和注释），按原来的行排好；记号之间用 \\x01 隔开。"""
+    per_line, top = {}, 0
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type == tokenize.NAME:
+                per_line.setdefault(tok.start[0], []).append(tok.string)
+                top = max(top, tok.start[0])
+    except Exception:       # noqa: BLE001  读到哪算哪：半个文件也比没有强，多数的行照样数得到
+        pass
+    return "\n".join("\x01".join(per_line.get(i, ())) for i in range(1, top + 1))
+
+
+def _strip_code(text, kind):
+    """.js/.mjs（kind=js）和 .sh（kind=sh）：把注释和引号里的内容换成空格（换行留着），剩下的当代码。"""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        ch = text[i]
+        end = -1
+        if kind == "js" and text.startswith("//", i):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+        elif kind == "js" and text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+        elif kind == "sh" and ch == "#" and (i == 0 or text[i - 1] in " \t\n;|&("):
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+        elif ch in "'\"" or (kind == "js" and ch == "`"):
+            j = i + 1
+            while j < n and text[j] != ch:
+                if text[j] == "\\" and (kind == "js" or ch == '"'):
+                    j += 1
+                elif text[j] == "\n" and kind == "js" and ch != "`":
+                    break
+                j += 1
+            end = min(j + 1, n)
+            if j < n and text[j] == "\n" and ch != "`" and kind == "js":
+                end = j
+        if end < 0:
+            out.append(ch)
+            i += 1
+        else:
+            out.append(" " + "\n" * text.count("\n", i, end))
+            i = max(end, i + 1)
+    return "".join(out)
+
+
+def code_only_text(path, text):
+    """变量名那一道用：.py 用 tokenize 只留 NAME；.js/.mjs/.sh 去掉注释和引号里的内容。别的文件返回 None。"""
+    low = path.lower()
+    if low.endswith(".py"):
+        return _py_code_text(text)
+    if low.endswith((".js", ".mjs")):
+        return _strip_code(text, "js")
+    if low.endswith(".sh"):
+        return _strip_code(text, "sh")
+    return None
+
+
+def variable_line_counts(code_texts, names):
+    """每个名字在这些「只剩代码」的文本里出现在多少个不同的行。返回 {名字: 行数}。"""
+    matcher = Matcher(names)
+    seen = {}
+    for path, code in code_texts:
+        folded = _fold_lines(code)
+        starts = _line_starts(folded)
+        for a, _b, name in matcher.find(folded):
+            seen.setdefault(name, set()).add((path, _line_of(starts, a)))
+    return {name: len(lines) for name, lines in seen.items()}
+
+
+# ---- 形状检查 -------------------------------------------------------------------------------
+
+def _fake_account(name):
+    name = name.rstrip(".").casefold()
+    return name in FAKE_ACCOUNTS or name.startswith(FAKE_PREFIXES)
+
+
+def _email_domain_ok(domain):
+    domain = domain.casefold()
+    if domain in SAFE_EMAIL_EXACT:
+        return True
+    return any(domain == d or domain.endswith("." + d) for d in SAFE_EMAIL_DOMAINS)
+
+
+def _same_digit_or_zeros(digits):
+    return len(set(digits)) == 1 or "0000000" in digits
+
+
+def _long_number_ok(digits):
+    return (re.fullmatch(r"10{6,}\d{0,4}", digits) is not None or len(set(digits)) == 1
+            or "1234567890" in digits)
+
+
+def shape_findings(text, login="", self_email=""):
+    """形状检查：返回 [(起点, 类别, 命中的原样文字, "hit" 或 "self")]。落在放行条件里的不返回。
+    self 是等于主播本人邮箱的（调用方数条数，受 --no-self-allow 管）。"""
+    found = []
+    if "@" in text:
+        for m in _RE_ACCOUNT_LINK.finditer(text):
+            if not _fake_account(m.group(1)):
+                found.append((m.start(), "账号链接", m.group(1).rstrip("."), "hit"))
+        for m in _RE_EMAIL.finditer(text):
+            email = m.group(0)
+            if self_email and email.casefold() == self_email:
+                found.append((m.start(), "邮箱", email, "self"))
+            elif not _email_domain_ok(m.group(1)):
+                found.append((m.start(), "邮箱", email, "hit"))
+        for m in _RE_AT_ACCOUNT.finditer(text):
+            name = m.group(1).rstrip(".")
+            if len(name) < 3 or text[m.end():m.end() + 1] == "/":     # @scope/包名
+                continue
+            if not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip():   # 行首的 @ 是装饰器
+                continue
+            if not _fake_account(name):
+                found.append((m.start(), "@账号", name, "hit"))
+    if "+" in text:
+        for m in _RE_PHONE_INTL.finditer(text):
+            digits = re.sub(r"\D", "", m.group(0))
+            if 8 <= len(digits) <= 15 and not _same_digit_or_zeros(digits):
+                found.append((m.start(), "手机号", m.group(0), "hit"))
+    for m in _RE_PHONE_CN.finditer(text):
+        if not _same_digit_or_zeros(m.group(0)):
+            found.append((m.start(), "手机号", m.group(0), "hit"))
+    for rx in (_RE_PATH_POSIX, _RE_PATH_WIN):
+        for m in rx.finditer(text):
+            seg = next(g for g in m.groups() if g is not None)
+            is_login = bool(login) and seg.casefold() == login.casefold()
+            placeholder = seg in SAFE_PATH_SEGMENTS or (seg.startswith("<") and seg.endswith(">"))
+            if is_login or not placeholder:
+                found.append((m.start(), "本机路径", seg, "hit"))
+    for m in _RE_PRIVATE_LINK.finditer(text):
+        found.append((m.start(), "私有链接", m.group(0), "hit"))
+    for m in _RE_PRIVATE_REPO.finditer(text):
+        found.append((m.start(), "私有链接", m.group(0), "hit"))
+    for m in _RE_LONG_NUMBER.finditer(text):
+        if not _long_number_ok(m.group(0)):
+            found.append((m.start(), "长编号", m.group(0), "hit"))
+    return found
+
+
+# ---- 放行表、本人放行 -----------------------------------------------------------------------
+
+def load_allow(path):
+    """放行表：每行 文件\\t行号\\t类别\\t打码\\t理由；# 开头是注释。返回四样一起当钥匙的集合；不存在 = 空。"""
+    keys = set()
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError:
+        return keys
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) >= 4:
+            keys.add(tuple(c.strip() for c in cols[:4]))
+    return keys
+
+
+def self_identity(cwd=None):
+    """主播本人：运行时读 git config 的名字、邮箱和 origin 地址里的账号名。返回 (去掉分隔符的小写集合, 邮箱小写)。
+    只在内存里用，不打印、不落盘；读不到就是空。"""
+    def cfg(key):
+        try:
+            return git(["config", "--get", key], cwd=cwd).strip()
+        except ScanError:
+            return ""
+    name, email, origin = cfg("user.name"), cfg("user.email"), cfg("remote.origin.url")
+    vals = set()
+    if name:
+        vals.add(_bare(name))
+        vals.update(_bare(p) for p in name.split() if len(_bare(p)) >= DEEP_MIN_BARE)
+    if email:
+        vals.add(_bare(email))
+        vals.add(_bare(email.split("@")[0]))
+    acct = re.search(r"github\.com[:/]([^/\s]+)/", origin)
+    if acct:
+        vals.add(_bare(acct.group(1)))
+    vals.discard("")
+    return vals, email.casefold()
+
+
+# ---- 扫一段文本 / 一个路径 ------------------------------------------------------------------
+
+class Scanner:
+    def __init__(self, names, deep, self_bares=(), self_email="", login="", allow=()):
+        self.matcher = Matcher(names)
+        self.deep = deep
+        self.self_bares = set(self_bares)
+        self.self_email = self_email
+        self.login = login
+        self.allow = set(allow)
+        self.self_count = 0
+        self.allowed = 0
+        self.hits = []              # (原路径, 行号或标记, 类别, 打码, 打印用的路径)
+        self.reported = set()
+
+    def _classify(self, text):
+        """text 里的命中：[(位置（原文坐标，或折叠文本里的偏移，见 kind）, 行号, 类别, 词, 'hit'|'self')]。"""
+        out = []
+        folded = _fold_lines(text)
+        fstarts = _line_starts(folded)
+        for a, _b, name in self.matcher.find(folded):
+            kind = "self" if _bare(name) in self.self_bares else "hit"
+            out.append((_line_of(fstarts, a), CAT_NAME, name, kind))
+        if self.deep:
+            starts = _line_starts(text)
+            for pos, cat, word, kind in shape_findings(text, self.login, self.self_email):
+                out.append((_line_of(starts, pos), cat, word, kind))
+        return out
+
+    def _record(self, path, line, cat, word, kind, shown):
+        if kind == "self":
+            self.self_count += 1
+            return
+        key = (path, str(line), cat, mask(word))
+        if key in self.allow:
+            self.allowed += 1
+            return
+        self.hits.append((path, line, cat, mask(word), shown))
+
+    def scan_text(self, path, text, shown, line_base=None):
+        """扫一段文本。line_base 给了（扫新增的一行）就把行号固定成它。"""
+        for rel, cat, word, kind in self._classify(text):
+            self._record(path, rel if line_base is None else line_base, cat, word, kind, shown)
+
+    def scan_message(self, text):
+        for _rel, cat, word, kind in self._classify(text):
+            self._record(FILE_MESSAGE, LINE_MESSAGE, cat, word, kind, FILE_MESSAGE)
+
+    def redact(self, path):
+        """打印用的路径：名单里的词和形状命中的那段换成 <*>。"""
+        text = path or ""
+        folded, back = _fold_map(text)
+        spans = [(back[a], back[b - 1] + 1) for a, b, _n in self.matcher.find(folded) if b > a]
+        if self.deep:
+            spans += [(pos, pos + len(word)) for pos, _c, word, _k in shape_findings(text, self.login, self.self_email)]
+        out, pos = [], 0
+        for a, b in sorted(spans):
+            if b <= pos:
+                continue
+            out.append(text[pos:max(a, pos)])
+            out.append("<*>")
+            pos = b
+        out.append(text[pos:])
+        return "".join(out)
+
+    def scan_path(self, path):
+        shown = self.redact(path)
+        for _rel, _cat, word, kind in self._classify(path):
+            self._record(path, LINE_PATH, CAT_PATH, word, kind, shown)
+
+    def scan_file(self, path, data):
+        """一个文件：路径一定查；含 NUL 的是二进制，只查路径。返回是不是看了内容。"""
+        self.scan_path(path)
+        if data is None or b"\0" in data:
+            return False
+        self.scan_text(path, data.decode("utf-8", "replace"), self.redact(path))
+        return True
+
+
+# ---- 读 git 里的整棵树 / 提交范围 -----------------------------------------------------------
+
+def tree_entries(rev, cwd=None):
+    """这个提交里每个被跟踪的东西：[(路径, blob 号或 None)]。子模块没有内容（None）。"""
+    out = git(["ls-tree", "-r", "-z", "--full-tree", rev], cwd=cwd)
+    entries = []
+    for rec in out.split("\0"):
+        if not rec or "\t" not in rec:
+            continue
+        meta, path = rec.split("\t", 1)
+        parts = meta.split()
+        entries.append((path, parts[2] if len(parts) == 3 and parts[1] == "blob" else None))
+    return entries
+
+
+def read_blobs(oids, cwd=None):
+    """按 git cat-file --batch 一批批读 blob，产出 (blob 号, 字节)。读不到的跳过。"""
+    oids = list(dict.fromkeys(oids))
+    for i in range(0, len(oids), 256):
+        batch = oids[i:i + 256]
+        try:
+            res = subprocess.run(["git", "cat-file", "--batch"], cwd=cwd, input=("\n".join(batch) + "\n").encode(),
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except OSError as exc:
+            raise ScanError("跑不了 git：{}".format(exc)) from exc
+        if res.returncode != 0:
+            raise ScanError("git cat-file 失败")
+        buf, pos = res.stdout, 0
+        while pos < len(buf):
+            nl = buf.find(b"\n", pos)
+            if nl < 0:
+                break
+            head = buf[pos:nl].split()
+            pos = nl + 1
+            if len(head) == 3 and head[1] == b"blob":
+                size = int(head[2])
+                yield head[0].decode(), buf[pos:pos + size]
+                pos += size + 1
+
+
+def patch_added_lines(patch):
+    """同 scan_patch 的读法，但返回新增的行本身：[(路径, 新文件里的行号, 文字)]。"""
+    rows = []
+    path, parents, new_line, in_header = "", 1, 0, False
+    for line in patch.splitlines():
+        if line.startswith(("diff --git ", "diff --cc ", "diff --combined ")):
+            in_header = True
+            continue
+        m = HUNK.match(line)
+        if m:
+            parents = len(m.group(1)) - 1
+            new_line = int(m.group(2).split()[-1].lstrip("+").split(",")[0] or 0)
+            in_header = False
+            continue
+        if in_header:
+            if line.startswith("+++ "):
+                target = _unquote(line[4:])
+                path = target[2:] if target.startswith("b/") else target
+            continue
+        if line.startswith("\\"):
+            continue
+        prefix, body = line[:parents], line[parents:]
+        if "-" in prefix:
+            continue
+        if prefix and set(prefix) == {"+"}:
+            rows.append((path, new_line, body))
+        new_line += 1
+    return rows
+
+
+def out(line=""):
+    print(line)
+
+
+def _print_hits(scanner, prefix=""):
+    order = sorted(scanner.hits, key=lambda h: (h[0], h[1] if isinstance(h[1], int) else 0, str(h[1]), h[2]))
+    for path, line, cat, masked, shown in order:
+        if line == LINE_PATH:
+            out("{}{}  {}  {}".format(prefix, shown, CAT_PATH, masked))
+        elif path == FILE_MESSAGE:
+            out("{}{}  {}  {}".format(prefix, FILE_MESSAGE, cat, masked))
+        else:
+            out("{}{}:{}  {}  {}".format(prefix, shown, line, cat, masked))
+
+
+def run_scan(args):
+    """--tree / --deep 的入口。返回退出码：0 没有命中，1 有命中，2 出错或深查下没有名单。"""
+    deep = args.deep
+    if deep and args.tree is None and not args.ranges:
+        say("--deep 要和 --tree 或 --range 一起用。 / --deep needs --tree or --range.")
+        return 2
+
+    path = args.names or os.environ.get(ENV_VAR, "")
+    listed = load_names(os.path.expanduser(path)) if path else None
+    listed = listed or []
+    cands, by_dict, by_short, raw_cands, dict_lower = [], 0, 0, 0, None
+    if deep:
+        cand_path = os.path.expanduser(args.candidates or os.path.join(dev_dir(), CANDIDATES_FILE))
+        raw = read_candidates(cand_path) or []
+        raw_cands = len(raw)
+        dict_path = os.path.expanduser(args.dict or DEFAULT_DICT)
+        dict_lower = load_dict_lower(dict_path)
+        if dict_lower is None:
+            out("没有词典，这一道没做（会多报）。 / No dictionary found; that filter was skipped (more false alarms).")
+        cands, by_dict, by_short = filter_candidates(raw, dict_lower)
+    if not listed and not cands and not (deep and raw_cands):
+        say("没有名单，这次不算查过（{} 没设或是空的{}）。 / No names list; this run does not count as a check.".format(
+            ENV_VAR, "，候选名单也没有" if deep else ""))
+        return 2
+
+    try:
+        # 变量名那一道：数在被扫的那棵树里（范围模式数 HEAD 那棵）
+        var_notes, in_tree = [], []
+        tree_rev = args.tree if args.tree is not None else "HEAD"
+        entries = None
+        if args.tree is not None or (deep and cands):
+            try:
+                entries = tree_entries(tree_rev)
+            except ScanError:
+                if args.tree is not None:
+                    raise
+                entries = []
+        if deep and cands and entries:
+            code_paths = {}
+            for p, oid in entries:
+                if oid and code_only_text(p, "") is not None:
+                    code_paths.setdefault(oid, []).append(p)
+            code_texts = []
+            for oid, data in read_blobs(list(code_paths)):
+                text = data.decode("utf-8", "replace")
+                code_texts.extend((p, code_only_text(p, text)) for p in code_paths[oid])
+            counts = variable_line_counts(code_texts, cands)
+            dropped = {n for n, c in counts.items() if c >= VAR_LINE_LIMIT}
+            var_notes = sorted(((mask(n), counts[n]) for n in dropped))
+            cands = [n for n in cands if n not in dropped]
+        in_tree = entries or []
+
+        self_bares, self_email = set(), ""
+        if deep and not args.no_self_allow:
+            self_bares, self_email = self_identity()
+        allow_path = args.allow or os.environ.get(ALLOW_ENV) or os.path.join(dev_dir(), ALLOW_FILE)
+        allow = load_allow(os.path.expanduser(allow_path))
+        names = list(dict.fromkeys(listed + cands))
+        sc = Scanner(names, deep, self_bares, self_email, current_login(), allow)
+        # 人挑过的那份（TLT_REALNAMES）里的词不算本人放行：只有候选名单里的才可能被放
+        cand_bares, listed_bares = {_bare(n) for n in cands}, {_bare(n) for n in listed}
+        sc.self_bares = {b for b in self_bares if b in cand_bares and b not in listed_bares}
+
+        files = unreadable = tree_hits_n = tree_allowed = 0
+        if args.tree is not None:
+            by_oid = {}
+            for p, oid in in_tree:
+                if oid:
+                    by_oid.setdefault(oid, []).append(p)
+                else:
+                    sc.scan_path(p)
+                    files += 1
+                    unreadable += 1
+            for oid, data in read_blobs(list(by_oid)):
+                for p in by_oid[oid]:
+                    files += 1
+                    if not sc.scan_file(p, data):
+                        unreadable += 1
+            tree_hits_n, tree_allowed = len(sc.hits), sc.allowed
+            _print_hits(sc)
+        commits = 0
+        if args.ranges:
+            shas = []
+            for rng in args.ranges:
+                shas += [s for s in reversed(git(["rev-list"] + rng.split()).split()) if s not in shas]
+            commits = len(shas)
+            for sha in shas:
+                before = len(sc.hits)
+                sc.scan_message(git(["log", "-1", "--format=%B", "--no-show-signature", sha]))
+                for p in new_paths(sha):
+                    sc.scan_path(p)
+                patch = git(["diff-tree", "-p", "-U0", "--cc", "-M", "--root", "--no-color", "--no-ext-diff",
+                             "--no-textconv", "--no-commit-id", sha])
+                for p, ln, text in patch_added_lines(patch):
+                    sc.scan_text(p, text, sc.redact(p), line_base=ln)
+                if len(sc.hits) > before:
+                    _print_hits_slice(sc, before, "[{}] ".format(sha[:7]))
+    except ScanError as exc:
+        say("整树检查出错（{}），这次不算查过。 / Scan failed ({}); this run does not count as a check.".format(exc, exc))
+        return 2
+
+    if deep:
+        out("候选名单 {} 条：词典去掉 {}、太短去掉 {}、变量名去掉 {}，剩 {} 条；人工名单 {} 条。".format(
+            raw_cands, by_dict, by_short, len(var_notes), len(cands), len(listed)))
+        for masked, n in var_notes:
+            out("变量名那一道去掉：{}  出现 {} 行".format(masked, n))
+        if args.no_self_allow:
+            out("本人放行 0 处（已用 --no-self-allow 关掉）")
+        else:
+            out("本人放行 {} 处".format(sc.self_count))
+    if args.tree is not None:
+        out("扫了 {} 个文件（{} 个看不了内容），命中 {} 条，放行 {} 条".format(
+            files, unreadable, tree_hits_n, tree_allowed))
+    if args.ranges:
+        out("扫了 {} 个提交，命中 {} 条，放行 {} 条".format(commits, len(sc.hits) - (tree_hits_n if args.tree is not None else 0),
+                                                  sc.allowed - (tree_allowed if args.tree is not None else 0)))
+    return 1 if sc.hits else 0
+
+
+def _print_hits_slice(sc, start, prefix):
+    sub = Scanner.__new__(Scanner)
+    sub.hits = sc.hits[start:]
+    _print_hits(sub, prefix)
+
+
 # ---- 装钩子 ------------------------------------------------------------------------------------
 
 HOOK_TEXT = """#!/bin/sh
@@ -545,6 +1213,14 @@ def main(argv=None, stdin=None, confirm=None):
     ap.add_argument("--range", dest="ranges", action="append", default=[],
                     help="不读 stdin，直接扫这段提交（如 origin/main..HEAD），可写多次")
     ap.add_argument("--names", help="名单路径（默认读环境变量 {}）".format(ENV_VAR))
+    ap.add_argument("--tree", nargs="?", const="HEAD", default=None, metavar="REV",
+                    help="整树模式：扫这个提交（默认 HEAD）里每个被跟踪文件的内容和路径")
+    ap.add_argument("--deep", action="store_true",
+                    help="深查：加候选名单（带过滤）、形状检查、放行表；和 --tree、--range 一起用")
+    ap.add_argument("--candidates", help="候选名单路径（默认 tlt-dev 目录下的 realnames-candidates.txt）")
+    ap.add_argument("--dict", help="词典路径（默认 /usr/share/dict/words）")
+    ap.add_argument("--allow", help="放行表路径（默认读环境变量 TLT_REALNAMES_ALLOW，再默认 tlt-dev 目录下的 realnames-allow.txt）")
+    ap.add_argument("--no-self-allow", action="store_true", help="关掉主播本人放行")
     ap.add_argument("--install", action="store_true",
                     help="把钩子装进 --repo（默认当前目录）的 .git/hooks/pre-push，脚本拷到仓库外")
     ap.add_argument("--repo", help="--install 装到哪个仓库（默认当前目录）")
@@ -552,6 +1228,9 @@ def main(argv=None, stdin=None, confirm=None):
 
     if args.install:
         return install(args.repo)
+
+    if args.tree is not None or args.deep:
+        return run_scan(args)
 
     # 手动扫（--range）一律按公开仓库的标准来；钩子模式看地址
     if not args.ranges and not is_public_remote(args.url):

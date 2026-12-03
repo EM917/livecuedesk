@@ -607,3 +607,400 @@ def test_deleting_a_branch_together_with_new_content_still_needs_a_list(world):
 
 def test_a_push_with_no_ref_lines_is_not_treated_as_a_pure_delete(world):
     assert _hook(world, names=False)[0] == 3
+
+
+# ---- 整树检查和深查（--tree / --deep）-----------------------------------------------------------
+# 全部用 tmp_path 里新建的小仓库、假名单、假词典、假 git 配置，不读这台电脑上的真名单、真词典、真配置。
+# 会被拦的邮箱、路径、链接、手机号在这里用字符串拼出来，不写成整串。
+
+FAKE_WORD = "zorblaxfictional"
+FAKE_WORD2 = "quillmossdemo"
+FORBIDDEN = (FAKE_WORD, FAKE_WORD2, "blorptastic", "qblorp", "quentin", "jdoe99", "fakeuser9", "alice")
+FAKE_DICT = "banana\napple\nOlivier\nSmithfield\nsmithfield\n"
+
+
+class Mini:
+    """tmp 里的一个小 git 仓库 + 假名单 + 假词典 + 空的放行表。"""
+
+    def __init__(self, tmp_path, capsys):
+        self.repo = tmp_path / "mini"
+        self.capsys = capsys
+        self.cands = tmp_path / "cands.txt"
+        self.dictp = tmp_path / "dict.txt"
+        self.allow = tmp_path / "allow.txt"
+        self.cands.write_text(FAKE_WORD + "\n", encoding="utf-8")
+        self.dictp.write_text(FAKE_DICT, encoding="utf-8")
+        _git(tmp_path, "init", "-q", "-b", "main", str(self.repo))
+
+    def commit(self, rel, text, message="change", binary=False):
+        path = self.repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if binary:
+            path.write_bytes(text)
+        else:
+            path.write_text(text, encoding="utf-8")
+        _git(self.repo, "add", "--", rel)
+        _git(self.repo, "commit", "-q", "-m", message)
+        return _git(self.repo, "rev-parse", "HEAD")
+
+    def run(self, *extra, deep=True, tree=True, base=True):
+        argv = []
+        if tree:
+            argv += ["--tree"]
+        if deep:
+            argv += ["--deep"]
+        if base:
+            argv += ["--candidates", str(self.cands), "--dict", str(self.dictp), "--allow", str(self.allow)]
+        self.capsys.readouterr()
+        code = pr.main(argv + list(extra))
+        cap = self.capsys.readouterr()
+        text = cap.out + cap.err
+        for word in FORBIDDEN:
+            assert word not in text.casefold(), "输出里出现了原词"
+        return code, cap.out, cap.err
+
+
+@pytest.fixture
+def mini(monkeypatch, tmp_path, capsys):
+    gconf = tmp_path / "gitconfig"
+    gconf.write_text("", encoding="utf-8")
+    for key, value in {"GIT_CONFIG_GLOBAL": str(gconf), "GIT_CONFIG_NOSYSTEM": "1",
+                       "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                       "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+                       "TLT_DEV_DIR": str(tmp_path / "devdir")}.items():
+        monkeypatch.setenv(key, value)
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", pr.ENV_VAR, pr.ALLOW_ENV):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(pr, "current_login", lambda: "")
+    m = Mini(tmp_path, capsys)
+    m.gconf = gconf
+    monkeypatch.chdir(m.repo)
+    return m
+
+
+def test_tree_reports_file_and_line_for_a_candidate_word(mini):
+    mini.commit("a.txt", "clean\nhere is {} ok\n".format(FAKE_WORD))
+    code, out_, _err = mini.run()
+    assert code == 1
+    assert "a.txt:2  名单  z*16" in out_
+    assert "命中 1 条" in out_.splitlines()[-1]
+
+
+def test_tree_reports_a_name_in_a_file_name(mini):
+    mini.commit("docs/{}.txt".format(FAKE_WORD), "nothing here\n")
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert "docs/<*>.txt  路径  z*16" in out_
+
+
+def test_tree_clean_exits_zero_and_last_line_counts(mini):
+    mini.commit("a.txt", "fine\n")
+    code, out_, _ = mini.run()
+    assert code == 0
+    assert out_.splitlines()[-1] == "扫了 1 个文件（0 个看不了内容），命中 0 条，放行 0 条"
+
+
+def test_names_list_from_env_is_used_as_is_without_filters(mini, monkeypatch, tmp_path):
+    """TLT_REALNAMES 那份是人挑过的：太短、词典里有的都不去掉。"""
+    names = tmp_path / "names.txt"
+    names.write_text("apple\nabc\n", encoding="utf-8")
+    monkeypatch.setenv(pr.ENV_VAR, str(names))
+    mini.commit("a.txt", "an apple and abc\n")
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert out_.count("a.txt:1  名单") == 2
+
+
+def test_dictionary_filter_only_trusts_lowercase_entries(mini):
+    mini.cands.write_text("banana\nSmithfield\nOlivier\n{}\n".format(FAKE_WORD), encoding="utf-8")
+    mini.commit("a.txt", "banana smithfield olivier\n{}\n".format(FAKE_WORD))
+    code, out_, _ = mini.run()
+    assert code == 1
+    # banana、smithfield（词典里有全小写）去掉；olivier 词典里只有大写开头 → 照报；假词照报
+    assert "a.txt:1  名单  o*7" in out_
+    assert "a.txt:2  名单  z*16" in out_
+    assert "b*6" not in out_ and "s*10" not in out_
+    assert "词典去掉 2" in out_
+
+
+def test_missing_dictionary_still_reports_and_says_so(mini, tmp_path):
+    mini.cands.write_text("banana\n", encoding="utf-8")
+    mini.dictp = tmp_path / "no-such-dict.txt"
+    mini.commit("a.txt", "banana\n")
+    code, out_, _ = mini.run("--dict", str(mini.dictp))
+    assert code == 1
+    assert "没有词典，这一道没做" in out_
+
+
+def test_short_words_filter_keeps_four_letters_and_two_chinese_characters(mini):
+    mini.cands.write_text("abc\nabcd\n虚构\n甲\n", encoding="utf-8")
+    mini.commit("a.txt", "abc abcd 虚构 甲\n")
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert "名单  a*4" in out_ and "名单  虚*2" in out_
+    assert "a*3" not in out_ and "甲*1" not in out_ and "甲" not in out_
+
+
+def _var_lines(n, word=FAKE_WORD):
+    return "".join("{} = {}\n".format(word, i) for i in range(n))
+
+
+def test_variable_name_filter_counts_only_code_positions(mini):
+    mini.commit("m.py", _var_lines(20))
+    code, out_, _ = mini.run()
+    assert code == 0                                     # 当变量名出现 20 行：去掉
+    assert "变量名那一道去掉：z*16  出现 20 行" in out_
+
+
+def test_variable_name_filter_below_the_limit_still_reports(mini):
+    mini.commit("m.py", _var_lines(19))
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert "变量名那一道去掉" not in out_
+    assert out_.count("m.py:") == 19
+
+
+def test_words_only_in_strings_and_comments_do_not_count_as_variables(mini):
+    body = "".join('print("{}")\n'.format(FAKE_WORD) for _ in range(15))
+    body += "".join("# {}\n".format(FAKE_WORD) for _ in range(15))
+    mini.commit("m.py", body)
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert out_.count("m.py:") == 30
+    assert "变量名那一道去掉" not in out_
+
+
+def test_variable_name_filter_for_js_and_shell_ignores_strings_and_comments(mini):
+    js = "".join("const {} = {};\n".format(FAKE_WORD, i) for i in range(20))
+    mini.commit("a.mjs", js)
+    code, out_, _ = mini.run()
+    assert code == 0 and "出现 20 行" in out_
+    js2 = "".join("// {} 'x'\nconst s = \"{}\";\n".format(FAKE_WORD, FAKE_WORD) for _ in range(15))
+    sh = "".join("# {}\necho '{}'\n".format(FAKE_WORD, FAKE_WORD) for _ in range(15))
+    mini.commit("a.mjs", js2)
+    mini.commit("b.sh", sh)
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert "变量名那一道去掉" not in out_
+
+
+def _set_self(mini, name="Quentin Blorptastic", email="qblorp@mailhost.io"):
+    mini.gconf.write_text("[user]\n\tname = {}\n\temail = {}\n".format(name, email), encoding="utf-8")
+
+
+def test_self_allow_hides_own_name_and_email_and_can_be_turned_off(mini):
+    _set_self(mini)
+    mini.cands.write_text("quentinblorptastic\nblorptastic\nqblorp\n{}\n".format(FAKE_WORD2), encoding="utf-8")
+    mail = "qblorp" + "@" + "mailhost.io"
+    mini.commit("a.txt", "Quentin Blorptastic\nblorptastic\nqblorp\nwrite {}\n{}\n".format(mail, FAKE_WORD2))
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert "a.txt:5  名单" in out_                       # 别的名字照报
+    assert out_.count("a.txt:") == 1
+    assert "本人放行 5 处" in out_
+    code, out_, _ = mini.run("--no-self-allow")
+    assert code == 1
+    assert out_.count("a.txt:") == 6                       # 名字、一段、邮箱前段、邮箱（名单+形状）、别的名字
+    assert "本人放行 0 处" in out_
+
+
+def test_self_identity_takes_whole_name_parts_of_four_or_more_letters_email_and_account(mini):
+    _set_self(mini, name="Jo Blorptastic", email="j.doe@mailhost.io")
+    _git(mini.repo, "remote", "add", "origin", "https://github.com/" + "acctname77" + "/something.git")
+    bares, email = pr.self_identity()
+    assert "jo" not in bares                               # 短于 4 个字的段不放行
+    assert {"joblorptastic", "blorptastic", "jdoe@mailhostio", "jdoe", "acctname77"} <= bares
+    assert email == "j.doe@mailhost.io"
+
+
+def test_self_allow_needs_exact_equality_not_containment(mini):
+    _set_self(mini)
+    mini.cands.write_text("blorptasticfan\n", encoding="utf-8")
+    mini.commit("a.txt", "blorptasticfan\n")
+    code, _out, _ = mini.run()
+    assert code == 1
+
+
+def test_self_allow_skips_the_hand_picked_list(mini, monkeypatch, tmp_path):
+    _set_self(mini)
+    names = tmp_path / "names.txt"
+    names.write_text("blorptastic\n", encoding="utf-8")
+    monkeypatch.setenv(pr.ENV_VAR, str(names))
+    mini.commit("a.txt", "blorptastic\n")
+    code, out_, _ = mini.run()
+    assert code == 1 and "本人放行 0 处" in out_
+
+
+# 每类形状：(类别, 会被拦的一行, 放行的一行)
+def _shape_cases():
+    users = "/Us" + "ers/"
+    return [
+        ("账号链接", "see https://www.tiktok" + ".com/@" + "real_streamer_1 now", "see https://www.tiktok" + ".com/@demo_usuario_01"),
+        ("@账号", "ping @" + "somehandle please", "ping @demo_anfitriona please"),
+        ("邮箱", "mail " + "carol" + "@" + "mailhost.io", "mail someone" + "@" + "example.com"),
+        ("手机号", "call " + "+" + "442079460123", "call +" + "1" * 10),
+        ("手机号", "call " + "138" + "00138000", "call 13900000000"),
+        ("本机路径", "cd " + users + "jdoe99/proj", "cd " + users + "x/proj"),
+        ("本机路径", "cd " + "C:\\" + "Us" + "ers\\jdoe99\\proj", "cd C:\\" + "Us" + "ers\\<name>\\proj"),
+        ("私有链接", "see https://acme." + "fei" + "shu" + ".cn/docx/abc", "see the docs"),
+        ("私有链接", "https://github.com/someone/" + "flash-sale" + "-helper", "https://github.com/someone/other"),
+        ("长编号", "id 20261203" + "123456789", "id 1" + "0" * 14 + "1"),
+    ]
+
+
+@pytest.mark.parametrize("cat,bad,good", _shape_cases())
+def test_each_shape_has_one_block_and_one_pass(mini, cat, bad, good):
+    mini.commit("a.txt", bad + "\n")
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert "a.txt:1  {}  ".format(cat) in out_
+    mini.commit("a.txt", good + "\n")
+    code, out_, _ = mini.run()
+    assert code == 0, out_
+
+
+def test_shapes_off_without_deep(mini, monkeypatch, tmp_path):
+    names = tmp_path / "names.txt"
+    names.write_text(FAKE_WORD + "\n", encoding="utf-8")
+    monkeypatch.setenv(pr.ENV_VAR, str(names))
+    mini.commit("a.txt", "mail " + "carol" + "@" + "mailhost.io\n")
+    code, out_, _ = mini.run(deep=False, base=False)
+    assert code == 0
+
+
+def test_account_allowance_is_by_whole_name_and_prefix_not_containment(mini):
+    mini.commit("a.txt", "https://www.tiktok" + ".com/@my_test_streamer\n")
+    code, out_, _ = mini.run()
+    assert code == 1 and "账号链接" in out_
+    mini.commit("a.txt", "https://www.tiktok" + ".com/@test_streamer\nping @zzfoo\n")
+    code, out_, _ = mini.run()
+    assert code == 0, out_
+    mini.commit("a.txt", "ping @" + "demo_anfitriona_extra_real\n")
+    code, _o, _ = mini.run()
+    assert code == 0                                       # 以 demo_ 开头的整段放行（这是规定）
+
+
+def test_at_sign_exclusions_decorators_scopes_and_email_parts(mini):
+    mini.commit("a.py", "@property\ndef f(): pass\n    @staticmethod\nimport x  # npm @types/node\nuser" + "@" + "example.com\n")
+    code, out_, _ = mini.run()
+    assert code == 0, out_
+
+
+def test_current_login_is_never_allowed(mini, monkeypatch):
+    users = "/Us" + "ers/"
+    mini.commit("a.txt", "cd " + users + "fakeuser9/x\ncd " + users + "user/x\n")
+    monkeypatch.setattr(pr, "current_login", lambda: "fakeuser9")
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert "a.txt:1  本机路径" in out_ and "a.txt:2" not in out_
+    monkeypatch.setattr(pr, "current_login", lambda: "user")
+    code, out_, _ = mini.run()
+    assert "a.txt:2  本机路径" in out_ and "a.txt:1" in out_
+
+
+def test_binary_files_only_have_their_path_checked(mini):
+    mini.commit("img.bin", b"\0\1\2" + FAKE_WORD.encode() + b"\0", binary=True)
+    code, out_, _ = mini.run()
+    assert code == 0
+    assert "（1 个看不了内容）" in out_.splitlines()[-1]
+    mini.commit("{}.bin".format(FAKE_WORD), b"\0\1", binary=True)
+    code, out_, _ = mini.run()
+    assert code == 1 and "<*>.bin  路径" in out_
+
+
+def test_allow_table_needs_file_line_category_and_mask_to_all_match(mini):
+    mini.commit("a.txt", "x\n{}\n".format(FAKE_WORD))
+    row = "a.txt\t2\t名单\tz*16\t误报的理由"
+    for bad in ("b.txt\t2\t名单\tz*16\tr", "a.txt\t3\t名单\tz*16\tr", "a.txt\t2\t邮箱\tz*16\tr",
+                "a.txt\t2\t名单\tz*15\tr", "# " + row):
+        mini.allow.write_text(bad + "\n", encoding="utf-8")
+        code, _o, _ = mini.run()
+        assert code == 1, bad
+    mini.allow.write_text("# 注释\n" + row + "\n", encoding="utf-8")
+    code, out_, _ = mini.run()
+    assert code == 0
+    assert out_.splitlines()[-1].endswith("命中 0 条，放行 1 条")
+
+
+def test_allow_table_row_stops_working_when_the_line_moves(mini):
+    mini.commit("a.txt", "x\n{}\n".format(FAKE_WORD))
+    mini.allow.write_text("a.txt\t2\t名单\tz*16\tr\n", encoding="utf-8")
+    assert mini.run()[0] == 0
+    mini.commit("a.txt", "new first line\nx\n{}\n".format(FAKE_WORD))
+    assert mini.run()[0] == 1
+
+
+def test_allow_table_for_path_hits_uses_the_word_path_as_line(mini):
+    path = "docs/{}.txt".format(FAKE_WORD)
+    mini.commit(path, "fine\n")
+    mini.allow.write_text("{}\t路径\t路径\tz*16\tr\n".format(path), encoding="utf-8")
+    assert mini.run()[0] == 0
+
+
+def test_allow_table_path_comes_from_env_when_no_flag(mini, monkeypatch, tmp_path):
+    mini.commit("a.txt", "x\n{}\n".format(FAKE_WORD))
+    other = tmp_path / "other-allow.txt"
+    other.write_text("a.txt\t2\t名单\tz*16\tr\n", encoding="utf-8")
+    monkeypatch.setenv(pr.ALLOW_ENV, str(other))
+    code, _o, _ = mini.run("--candidates", str(mini.cands), "--dict", str(mini.dictp), base=False)
+    assert code == 0
+
+
+def test_deep_without_any_list_exits_two(mini):
+    mini.commit("a.txt", "fine\n")
+    mini.cands = mini.cands.parent / "missing-cands.txt"
+    code, _o, err = mini.run()
+    assert code == 2
+    assert "这次不算查过" in err
+
+
+def test_deep_alone_needs_tree_or_range(mini):
+    code, _o, err = mini.run(tree=False)
+    assert code == 2 and "--tree" in err
+
+
+def test_bad_revision_exits_two(mini):
+    mini.commit("a.txt", "fine\n")
+    code, _o, err = mini.run("--tree", "nope-not-a-commit", tree=False)
+    assert code == 2
+    assert "出错" in err
+
+
+def test_tree_can_scan_an_older_commit(mini):
+    first = mini.commit("a.txt", "{}\n".format(FAKE_WORD))
+    mini.commit("a.txt", "clean\n")
+    assert mini.run("--tree", first, tree=False)[0] == 1
+    assert mini.run()[0] == 0
+
+
+def test_range_and_deep_work_together_and_read_the_allow_table(mini):
+    mini.commit("a.txt", "start\n")
+    mini.commit("a.txt", "start\nmore {}\n".format(FAKE_WORD), message="note about {}".format(FAKE_WORD))
+    code, out_, _ = mini.run("--range", "HEAD~1..HEAD", tree=False)
+    assert code == 1
+    assert "提交说明  名单  z*16" in out_
+    assert "a.txt:2  名单  z*16" in out_
+    assert out_.splitlines()[-1].startswith("扫了 1 个提交，命中 2 条")
+    mini.allow.write_text("提交说明\t说明\t名单\tz*16\tr\na.txt\t2\t名单\tz*16\tr\n", encoding="utf-8")
+    code, out_, _ = mini.run("--range", "HEAD~1..HEAD", tree=False)
+    assert code == 0
+    assert out_.splitlines()[-1] == "扫了 1 个提交，命中 0 条，放行 2 条"
+
+
+def test_old_range_behavior_is_unchanged_without_deep_or_tree(world):
+    sha = _commit(world["dev"], "f.txt", "has zorbaflux here\n")
+    code = pr.main(["--range", sha + "~1.." + sha, "--names", str(world["names"])])
+    assert code == 1
+
+
+def test_old_behaviour_still_treats_the_old_repo_address_as_public():
+    url = "https://github.com/EM917/" + "tiktok-live" + "-translator.git"
+    assert pr.is_public_remote(url)
+    assert not pr.is_public_remote(url.replace(".git", "-private.git"))
+    assert "em917/" + "tiktok-live" + "-translator)" in pr.HOOK_TEXT
+
+
+def test_the_script_itself_does_not_read_personal_settings_or_app_data():
+    text = SCRIPT.read_text(encoding="utf-8")
+    for needle in ("settings" + ".json", "glossary" + ".txt", "banned_" + "terms", "Flash" + "SaleHelper", "brands/", "profiles/"):
+        assert needle not in text

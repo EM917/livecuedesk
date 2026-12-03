@@ -169,5 +169,5 @@ test("样式：页脚显示提示时可以长高、长句换行，字用 --label
   assert.match(noting, /line-height: 16px;/);
   assert.match(noting, /padding: 3px 16px;/, "一行时 3 + 16 + 3 = 22px，和平时一样高");
   assert.match(rule("#app-version.noting"), /color: var\(--label-2\);/);
-  assert.match(html, /<div class="copyright">Copyright &copy; 2026 Elon Mei \(EM917\)\. All rights reserved\. &middot; <a [^>]*>MIT License<\/a><span id="app-version"/);
+  assert.match(html, /<div class="copyright">Copyright &copy; 2026 Elon Mei \(EM917\) &middot; <a [^>]*>MIT License<\/a><span id="app-version"/);
 });

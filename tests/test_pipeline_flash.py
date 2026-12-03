@@ -770,7 +770,12 @@ def test_terminal_output_is_identical_in_both_ui_languages_and_nothing_is_audite
         "observed", "paused", "awaiting_approval", "unknown", None, "idle")
     titles = [item["title"] for name in ("running", "awaiting") for item in sample(name)["products"]
               if isinstance(item, dict) and isinstance(item.get("title"), str)]
-    assert titles and not [t for t in titles if t in text]
+    # 动作记录是纯 ASCII：中文标题写进去会变成 \uXXXX 转义，只拿原文去比就查不出来（夹具换成中文标题时这句会悄悄失效）。
+    # 所以三种写法都查：原文、转义后的写法、每行解码回来的内容
+    decoded = "\n".join(json.dumps(json.loads(line), ensure_ascii=False) for line in lines)
+    escaped = [json.dumps(t, ensure_ascii=True)[1:-1] for t in titles]
+    assert titles and not [t for t in titles if t in text or t in decoded]
+    assert not [e for e in escaped if e in text]
 
 
 # ---- 接线：main.py（不能 import，读语法树）、关窗口收尾、pipeline.py ----------------------------------

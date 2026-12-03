@@ -199,8 +199,16 @@ def _repo_glossary_path(event, args):
     else:                                # 建目录、删、改名（os.replace 也报 os.rename）：都是写
         writes = True
         raws = args[:2] if event == "os.rename" else args[:1]
-    for raw in raws:
+    # 按目录句柄操作的（shutil.rmtree 收拾旧临时目录就是这样）：审计事件里只有相对名字，真正的位置在句柄那个目录里，
+    # 不能按当前目录（仓库根）拼。参数位置：os.remove / os.rmdir (路径, dir_fd)；os.mkdir (路径, 权限, dir_fd)；
+    # os.rename (源, 目标, src_dir_fd, dst_dir_fd)；没带句柄时是 -1。绝对路径不受句柄影响，照常查
+    dir_fds = {"os.remove": args[1:2], "os.rmdir": args[1:2], "os.mkdir": args[2:3],
+               "os.rename": args[2:4]}.get(event, ())
+    dir_fds = tuple(dir_fds) + (None,) * (len(raws) - len(dir_fds))
+    for raw, dir_fd in zip(raws, dir_fds):
         if raw is None or isinstance(raw, int):          # 文件描述符
+            continue
+        if dir_fd not in (None, -1) and not os.path.isabs(os.fsdecode(raw)):
             continue
         path = os.path.normcase(os.path.abspath(os.fsdecode(raw)))
         hit = path.startswith(_REPO_PRIVATE_FILES)

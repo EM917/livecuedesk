@@ -455,3 +455,18 @@ def test_a_crash_chain_whose_last_part_is_also_recovered_is_not_complete(tmp_pat
     (row,) = sr.list_recaps(directory=tmp_path)
     assert row["complete"] is False and row["crash"]["n"] == 1
     assert sr.recap_of("session-20261120-200000", tmp_path)["complete"] is False
+
+
+def test_a_clock_set_back_keeps_the_session_listed_without_a_length(tmp_path):
+    write(tmp_path, "session-20261125-200000",
+          [head("2026-11-25T20:00:00"), seg(), end(ended="2026-11-25T18:00:00", **STATS)])
+    (row,) = sr.list_recaps(directory=tmp_path)
+    assert row["duration_sec"] is None and row["heard_pct"] == 94
+    assert sr.recap_of("session-20261125-200000", tmp_path)["duration_sec"] is None
+
+
+def test_a_start_with_a_timezone_and_an_end_without_gives_no_length_not_an_error(tmp_path):
+    write(tmp_path, "session-20261125-200000",
+          [head("2026-11-25T20:00:00+08:00"), seg(), end(ended="2026-11-25T22:00:00", **STATS)])
+    (row,) = sr.list_recaps(directory=tmp_path)
+    assert row["duration_sec"] is None

@@ -195,7 +195,13 @@ def _duration(head, end, summary):
         stop = _when(summary.get("at"))
     if start is None or stop is None:
         return None
-    return max(0, int(round((stop - start).total_seconds())))
+    try:
+        sec = (stop - start).total_seconds()
+    except (TypeError, OverflowError):      # 一个带时区、一个不带：算不出
+        return None
+    if sec < 0:
+        return None                         # 系统时间往回调过：时长不明。不当 0，当 0 会被「短于 30 秒不列」藏掉
+    return int(round(sec))
 
 
 def _id_of(path):

@@ -3,7 +3,7 @@
 这个仓库是公开的，推上去的东西删不干净：提交历史、PR 页面、别人的 fork 都留着。真实的主播账号名、
 品牌名、店铺名不进仓库，测试和文档里的例子一律虚构（`acme` 这类）。以前靠推之前手动扫一遍，漏一次
 就公开了。`tools/prepush_realnames.py` 是一个 git pre-push 钩子：每次推送前拿本机名单扫一遍这次要推的
-提交，扫到就不推。
+提交，扫到就不推。**往公开仓库推，没有名单也不推**（见下面「松紧」）。
 
 名单不在仓库里，也不该在任何仓库里。每台开发用的电脑自己放一份。
 
@@ -14,24 +14,62 @@
 - 提交说明；
 - diff 里新增的行。删掉的行不扫：删真名正是要做的事；
 - 新加、改名、复制出来的文件路径（比如 `profiles/<主播>.txt`）；
-- 推附注标签时，标签说明。
+- 推附注标签时，标签说明；
+- 分支名、标签名本身（比如 `refs/heads/<某主播>-test`；命中时只报「分支名/标签名」，不打印名字）。
+
+二进制文件的内容不扫（扫不了）；二进制文件的路径照扫。
 
 合并提交只看合并时自己写的那部分（git 的 `--cc`）：把 main 合进分支、或者 rebase 到新 main 上再推，
-main 上早已公开的内容不会再挡一次。本机知道的远端分支上已有的提交都不重扫。
+main 上早已公开的内容不会再挡一次。本机知道的**公开仓库**的远端分支上已有的提交都不重扫。私有备份仓库的分支不算已公开：先推到私有备份、
+再推公开仓库（包括直接用地址推），那些提交照样要扫。
 
 匹配不分大小写、按子串。词内部的分隔符（连字符、下划线、点、空格，连着几个也算一处）彼此通用，
 也可以省掉：名单里写 `acme-fictional-shop`，`acme_fictional_shop`、`Acme Fictional Shop`、
-`AcmeFictionalShop` 都算命中；词两头的分隔符不算。同一处只算一个词。命中时只打印打码后的词（首字母加长度，如 `z9`）、提交号、文件和行号；路径里
-带着名单里的词也打码。名单原文不出现在输出里。
+`AcmeFictionalShop` 都算命中；词两头的分隔符不算。同一处只算一个词。命中时只打印「第几个提交（按旧到新数，括号里是短号）、哪个文件、命中几处」，
+**命中的词本身一个字也不打印**（连首字母和长度都不给）；路径里带着名单里的词的，那一段换成 `<*>`。
+名单原文不出现在输出里。想知道是哪个词，对着名单和那个文件自己查。
+
+## 松紧：看往哪推
+
+钩子拿到的远端地址决定松紧。地址是 `EM917/tiktok-live-translator`（`https://github.com/...`、
+`git@github.com:...`，带不带 `.git` 都算，不分大小写）的就是公开仓库；`-private` 的备份仓库不是。
+地址是空的、看不出往哪推，按公开算。
 
 | 情况 | 退出码 | 推不推 |
 |---|---|---|
-| 没有命中 | 0 | 推 |
-| 命中 | 1 | 不推 |
-| 扫的时候出错（git 读不出提交等） | 2 | 不推（这是挡真名的闸，宁可多挡一次） |
-| 没设 `TLT_REALNAMES`、名单不存在或是空的 | 0 | 推，打印一句提醒 |
+| 公开仓库，没有命中 | 0 | 推 |
+| 公开仓库，命中 | 1 | 不推 |
+| 公开仓库，扫的时候出错（git 读不出提交等） | 2 | 不推（这是挡真名的闸，宁可多挡一次） |
+| 公开仓库，没设 `TLT_REALNAMES`、名单不存在或是空的 | 3 | **不推**，中英各一两句说明怎么补名单 |
+| 公开仓库，找不到钩子要调的脚本，或找不到能用的 Python（3.9 以上） | 1 | **不推**：不能因为环境坏了就放行（这时连删分支也拦：脚本不在，看不出这次推的是什么） |
+| 公开仓库，只删远端分支 / 标签（`git push origin --delete <分支>`、`:<标签>`），本地提交号全是 0 | 0 | **推**：删东西没有新内容要查，不需要名单，只提醒一句 |
+| 公开仓库，同一次推送里删分支、同时还推了别的新内容 | 同上几行 | 照旧：没名单拒绝（3），有名单就扫新内容 |
+| 别的远端（比如私有备份仓库） | 0 | 推，只提醒一句「没扫」 |
+| 公开仓库，那一条命令前写了 `TLT_REALNAMES_SKIP=I-KNOW`，**在真终端里**并当场敲对确认词 | 0 | 推，提醒一句「跳过了」 |
+| 同上，但不是真终端（代理、脚本、CI），或确认词敲错 | 照没写逃生口算 | 逃生口无效，说明原因，照旧要名单、照旧扫 |
 
-没有名单的电脑（CI、别人的克隆）推送不受影响。
+CI、别人的克隆没有名单：往公开仓库推同样会被拦。要推的人先建好名单（哪怕只有几个词）。
+
+### 逃生口：`TLT_REALNAMES_SKIP=I-KNOW`
+
+只在这种情况下用：名单工具本身坏了、或名单暂时拿不到，**而且你已经亲手把这次要推的内容对过真名**
+（比如手动对着名单搜了一遍），又确实必须现在推。它不是「嫌麻烦」的开关。
+
+- 必须手敲在那一条命令前面，值必须正好是 `I-KNOW`：
+  `TLT_REALNAMES_SKIP=I-KNOW git push origin <分支>`。只管这一次。
+- **只在真终端里有效**：钩子会再打开 `/dev/tty`（git 把标准输入拿去传 ref 行，所以确认不走标准输入），
+  要求它是一个真的终端，并当场让你输入确认词 `live-translator`（仓库名的后半段），敲对才放行。
+  打不开 `/dev/tty`、它不是终端（代理、脚本、CI 跑的推送）、或确认词敲错，一律无效：钩子说明原因，
+  然后按没写逃生口处理（没名单拒绝，有名单照扫）。
+- 不要 `export`，不要写进 shell 配置、脚本或别人的命令里；钩子每次推送都重新看环境变量。
+- 用了它就不扫名单：这次推送的真名完全靠你自己把关。
+- `git push --no-verify` 是 git 自带的绕过方式，同样整个跳过钩子；用的场合和上面一样。
+- 这道关防的是顺手和误用，防不了有意造一个伪终端、或直接用 `--no-verify` 的人。
+  / This check guards against convenience and misuse; it cannot stop someone who deliberately fakes a
+  terminal or uses `--no-verify`.
+- 如果代理本身就跑在你的真终端里（比如命令行版的代理），钩子会在你的终端上弹出确认提示并等你；
+  那条推送命令在你回答前会一直停着，不是出错。 / If an agent runs inside your real terminal, the prompt
+  appears there and the push waits for you; that is not a failure.
 
 ## 名单
 
@@ -47,32 +85,26 @@ main 上早已公开的内容不会再挡一次。本机知道的远端分支上
 
 ## 装法（macOS）
 
-钩子装在 `.git/hooks/`，同一个仓库的所有 worktree 共用这一份。钩子调用的是拷到仓库外的那份脚本，
-不是工作目录里的 `tools/prepush_realnames.py`：推一个还没有这个文件的旧分支时，钩子照样能跑。
+在要装的仓库里跑一条命令（不装任何东西到仓库的工作目录里，名单永远不进仓库）：
 
 ```sh
-DEV="$HOME/Library/Application Support/tlt-dev"
-mkdir -p "$DEV" && chmod 700 "$DEV"
-cp tools/prepush_realnames.py "$DEV/pre-push.py"
-touch "$DEV/realnames.txt" && chmod 600 "$DEV/realnames.txt"   # 然后用编辑器填名单
+python3 tools/prepush_realnames.py --install              # 装到当前仓库
+python3 tools/prepush_realnames.py --install --repo <路径>  # 或指定一个仓库
 ```
 
-再写 `.git/hooks/pre-push`（在主仓库的 `.git` 里，不是 worktree 里的那个 `.git` 文件），`chmod 755`：
+它做两件事：把钩子写进该仓库的 `.git/hooks/pre-push`（同一个仓库的所有 worktree 共用这一份；原来
+别人写的钩子会改名留着，不覆盖），再把脚本拷到仓库外的 `~/Library/Application Support/tlt-dev/pre-push.py`
+（目录 700）。钩子调用的是这份拷贝，不是工作目录里的 `tools/prepush_realnames.py`：推一个还没有这个
+文件的旧分支时，钩子照样能跑。**它不建名单**，名单自己放：
 
 ```sh
-#!/bin/sh
-DEV="$HOME/Library/Application Support/tlt-dev"
-export TLT_REALNAMES="${TLT_REALNAMES:-$DEV/realnames.txt}"
-if [ ! -f "$DEV/pre-push.py" ]; then
-  echo "提醒：没找到 $DEV/pre-push.py，这次推送没扫真名（照常推）。" >&2
-  exit 0
-fi
-exec python3 -I "$DEV/pre-push.py" "$@"
+touch "$HOME/Library/Application Support/tlt-dev/realnames.txt"
+chmod 600 "$HOME/Library/Application Support/tlt-dev/realnames.txt"   # 然后用编辑器填名单
 ```
 
-`python3` 换成这台电脑上确定存在的那个（3.10 以上）。`-I` 让脚本不带当前目录的路径，脚本只用标准库。
-
-`tools/prepush_realnames.py` 改过以后，重新拷一次到 `$DEV/pre-push.py`。
+钩子找 Python 的顺序：仓库里 `.venv/bin/python`、`.venv/bin/python3`、`/usr/bin/python3`、`PATH` 里的 `python3`，取第一个
+能跑的（3.9 以上）；钩子里不写死任何 Python 路径。脚本或 Python 找不到时，往公开仓库推会被拒绝（见上表）。
+`tools/prepush_realnames.py` 改过以后，在仓库里重跑一次 `--install` 就把新的拷过去。
 
 ### 装好以后验一次
 
@@ -83,25 +115,27 @@ printf 'quillmoss_demo\n' > /tmp/test-names.txt
 git switch -c tmp/hook-demo
 echo 'HOST = "Quillmoss_Demo"' > demo_fixture.py && git add demo_fixture.py && git commit -m demo
 echo "refs/heads/tmp/hook-demo $(git rev-parse HEAD) refs/heads/tmp/hook-demo 0000000000000000000000000000000000000000" \
-  | TLT_REALNAMES=/tmp/test-names.txt "$(git rev-parse --git-common-dir)/hooks/pre-push" origin x
-# 应该打印 demo_fixture.py:1  q14，退出码 1。验完删掉临时分支和临时名单。
+  | TLT_REALNAMES=/tmp/test-names.txt "$(git rev-parse --git-common-dir)/hooks/pre-push" origin https://github.com/EM917/tiktok-live-translator.git
+# 钩子的第二个参数要是公开仓库的地址（这里照实写），应该打印「文件 demo_fixture.py  命中 1 处」，
+# 退出码 1。验完删掉临时分支和临时名单。
 ```
 
 ### Windows
 
-git 在 Git Bash 里跑钩子，上面那段 `.git/hooks/pre-push` 照样能用。把 `DEV` 换成仓库外的一个目录
-（比如 `$APPDATA/tlt-dev`），`python3` 换成 `py -3` 或 Python 的完整路径。
+git 在 Git Bash 里跑钩子，生成的钩子照样能用。把环境变量 `TLT_DEV_DIR` 设成仓库外的一个目录
+（比如 `%APPDATA%\tlt-dev`），`--install` 和钩子都认它，名单默认也放那里。
 
 ## 命中了怎么办
 
 - 还没推过的提交：改掉那几处，用 `git commit --amend` 或 `git rebase` 改写，再推。已经推过的历史不改写。
-- 打码只给首字母和长度，对照名单看是哪一个词。
-- 确认是误报（虚构的词碰巧和名单里的某条撞上）：这一次用 `git push --no-verify` 跳过。名单里某条
-  老误报，就把它从名单里拿掉或者写得更具体。
+- 命中的报告里不会印出逃生口的写法，免得被照抄；要不要用，看上面「逃生口」一节的条件，自己判断。
+- 报告里不给命中的词，只给提交、文件和处数；对着名单在那个文件里搜，看是哪一个词。
+- 确认是误报（虚构的词碰巧和名单里的某条撞上）：优先把测试里那个虚构词改掉；名单里某条老误报，就把它
+  从名单里拿掉或写得更具体。实在要推，才用上面的逃生口，一次一条命令。
 
 ## 手动扫一段提交
 
-不经 git、不推，直接扫一段提交（比如推一个已经攒了很多提交的分支之前先看一眼）：
+不经 git、不推，直接扫一段提交（按往公开仓库推的标准：没名单一样拒绝）（比如推一个已经攒了很多提交的分支之前先看一眼）：
 
 ```sh
 TLT_REALNAMES="$HOME/Library/Application Support/tlt-dev/realnames.txt" \
@@ -114,3 +148,33 @@ TLT_REALNAMES="$HOME/Library/Application Support/tlt-dev/realnames.txt" \
 
 钩子只挡新加的。main 上已经有的（以及历史里的）按「改当前文件、不改历史」处理，由人逐处决定怎么换成
 虚构的；不在这个工具里自动改。
+
+## English summary
+
+This repo is public, so a real streamer, brand or shop name pushed here cannot be fully removed.
+The pre-push hook scans the commits about to be pushed (messages, added lines, new file paths,
+annotated-tag messages) against a local names list that never lives in any repository.
+
+- **Pushing to the public repo (`EM917/tiktok-live-translator`, not `-private`) requires the list.**
+  If `TLT_REALNAMES` is unset, the file is missing, or it is empty, the push is refused (exit 3) with a
+  short Chinese/English message. A hit is refused too (exit 1); the report says which commit (counted
+  oldest first), which file and how many hits, and never prints the matched word. A missing scan
+  script or no usable Python (repo `.venv/bin/python`, `.venv/bin/python3`, then `/usr/bin/python3`, then `python3` on `PATH`) also
+  refuses a public push: a broken setup never lets a push through.
+- Branch and tag names are scanned too (reported without printing the name); binary file contents are
+  not scanned.
+  Commits that exist only on the private backup still count as unpublished when you push to the public repo,
+  including pushes made by raw address.
+- Pushing to any other remote (e.g. the private backup) is not scanned; the hook just says so.
+- Deleting remote branches or tags on the public repo (every local sha is all zeros) needs no list and is
+  let through, since there is no new content to scan; if the same push also carries anything new, the list
+  is required as before.
+- Escape hatch: type `TLT_REALNAMES_SKIP=I-KNOW git push ...` on that one command. It only works in a real
+  terminal: the hook opens `/dev/tty` (stdin carries the ref lines), requires it to be a terminal, and asks
+  you to type the confirmation word `live-translator`. No terminal (agents, scripts, CI) or a wrong word
+  means the variable is ignored and the normal checks apply. Use it only when the
+  tooling itself is broken or the list is unavailable **and** you have already checked the push by
+  hand. Never export it. The hit report deliberately does not print this variable. `git push --no-verify` bypasses the hook entirely and falls under the same rule.
+- Install with `python3 tools/prepush_realnames.py --install [--repo <path>]`: it writes
+  `.git/hooks/pre-push` and copies the script to `~/Library/Application Support/tlt-dev/pre-push.py`.
+  It does not create the list; put `realnames.txt` in that same folder yourself (mode 600).

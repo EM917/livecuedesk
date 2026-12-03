@@ -7,8 +7,17 @@
 名单不在仓库里。每台电脑自己放一份，用环境变量 TLT_REALNAMES 指它的路径：每行一个，空行和
 `#` 开头的行忽略，不分大小写、按子串匹配。词内部的分隔符（连字符、下划线、点、空格）彼此通用，
 也可以省掉：名单里写 aaa-bbb，aaa_bbb、aaa.bbb、aaa bbb、AaaBbb 都算命中（代码里的标识符、
-文件名多用下划线，只写连字符和空格两种写法会漏）。没设 TLT_REALNAMES、名单不存在或是空的：
-只打印一句提醒，照常放行（CI、别人的克隆没有名单，推送不受影响）。
+文件名多用下划线，只写连字符和空格两种写法会漏）。
+
+往哪推决定松紧：
+  * 往公开仓库（远端地址是 EM917/tiktok-live-translator，不含 -private）推：没设 TLT_REALNAMES、
+    名单不存在或是空的，一律拒绝（退出码 3）；脚本、Python、名单任何一样找不到也拒绝，不因为
+    环境坏了就放行。唯一的逃生口是在那一条命令前写 TLT_REALNAMES_SKIP=I-KNOW（只管这一次），
+    而且必须在真终端里（/dev/tty 打得开且是终端）当场敲确认词 live-translator 才放行；不是终端
+    （代理、脚本、CI 跑的）一律无效。
+  * 往公开仓库只删远端分支 / 标签（本地提交全是 0）：没有新内容要查，不需要名单，直接放行；
+    同一次推送里只要还有别的新内容，照旧要名单。
+  * 往别的远端（比如私有备份仓库）推：不扫，只提醒一句，照常放行。
 
 扫这次要推、远端还没有的每个提交：
   * 提交说明；
@@ -16,13 +25,16 @@
     （git 的 --cc），从别的分支带进来的不重扫：那些提交要么已经在远端，要么也在这次要推的提交里；
   * 新加、改名、复制出来的文件路径；
   * 推附注标签时，标签说明。
-命中时只打印打码后的词（首字母加长度，如 a7）、提交号、文件和行号，退出码 1，git 就不推。
-打印的路径里如果也带着名单里的词，同样打码。名单本身绝不打印。
+命中时只打印「第几个提交（短号）、哪个文件、命中几处」，退出码 1，git 就不推；命中的词本身一个
+字也不打印，路径里带着名单里的词的，那一段换成 <*>。名单本身绝不打印。
 扫的时候出错（git 读不出提交等）退出码 2，也不推：这是挡真名的闸，宁可多挡一次。
 
-装法、误报怎么办见 docs/prepush-realnames.md。不经 git、手动扫一段提交：
+装法：python3 tools/prepush_realnames.py --install（把钩子装进当前仓库的 .git/hooks/pre-push，
+脚本拷到仓库外）。误报怎么办见 docs/prepush-realnames.md。不经 git、手动扫一段提交：
 
     TLT_REALNAMES=/path/to/names.txt python3 tools/prepush_realnames.py --range origin/main..HEAD
+
+Public-repo pushes now require a real-names list; see docs/prepush-realnames.md.
 
 只用标准库，也不 import 本仓库的东西：装好的钩子用的是拷到仓库外的那一份，推哪个分支都一样跑。
 """
@@ -34,6 +46,18 @@ import sys
 from functools import lru_cache
 
 ENV_VAR = "TLT_REALNAMES"
+# 逃生口：只有值正好是这一串才生效，要人手敲在那一条 git push 前面，不要 export 进环境
+SKIP_VAR = "TLT_REALNAMES_SKIP"
+SKIP_VALUE = "I-KNOW"
+# 逃生口还要在真终端里当场敲这个确认词（仓库名的后半段）；代理、脚本、CI 没有终端，敲不了
+CONFIRM_WORD = "live-translator"
+TTY_PATH = "/dev/tty"
+# 钩子和脚本的家（名单也默认在这里）；TLT_DEV_DIR 只给测试和特殊布局用
+DEV_DIR_VAR = "TLT_DEV_DIR"
+HOOK_MARKER = "# tlt-prepush-realnames-hook v2"
+# 公开仓库的远端地址：https://github.com/EM917/tiktok-live-translator(.git) 或 git@github.com:EM917/...；
+# -private 备份仓库不匹配（后面不允许再接字符）
+PUBLIC_REMOTE = re.compile(r"[:/]em917/tiktok-live-translator(\.git)?/?$", re.IGNORECASE)
 # 名单里一个词内部的这几种分隔符（连着几个也算一处）彼此通用、也可以没有；词两头的不算
 SEPARATORS = "-_. "
 _SEP_RUN = re.compile(r"[-_. ]+")
@@ -97,11 +121,6 @@ def load_names(path):
     return names
 
 
-def mask(name):
-    """首字母加长度，如 b15。报命中时只给这个，名单里的词不出现在输出里。"""
-    return "{}{}".format(name[:1], len(name))
-
-
 def find_names(text, names):
     """text 里出现了名单里的哪些词，不重复。不分大小写；词内部的分隔符彼此通用、也可以没有。
 
@@ -118,12 +137,38 @@ def find_names(text, names):
     return found
 
 
+def _fold_map(text):
+    """text 逐字 casefold，返回 (折叠后的文本, 折叠后每个字符对应原文第几个字)。ß 这类字母折叠后会
+    变长（ß→ss），不能直接拿折叠后的位置去原文里切。"""
+    chars, back = [], []
+    for i, ch in enumerate(text):
+        folded = ch.casefold()
+        chars.append(folded)
+        back.extend([i] * len(folded))
+    return "".join(chars), back
+
+
 def mask_text(text, names):
-    """把 text 里名单中的词换成 <打码>，用来打印路径。长的先换，免得短词把长词拆开。"""
-    out = text or ""
+    """把 text 里名单中的词换成 <*>，用来打印路径（连首字母和长度都不留）。位置在折叠后的文本里
+    找（和 find_names 一致），再对回原文那一段；长的先认，免得短词把长词拆开。"""
+    text = text or ""
+    folded, back = _fold_map(text)
+    claimed = []
     for name in sorted(names, key=_bare_len, reverse=True):
-        out = re.sub(_pattern(name).pattern, "<{}>".format(mask(name)), out, flags=re.IGNORECASE)
-    return out
+        for m in _pattern(name).finditer(folded):
+            a, b = m.span()
+            if b > a and not any(x <= a and b <= y for x, y in claimed):
+                claimed.append((a, b))
+    spans = sorted((back[a], back[b - 1] + 1) for a, b in claimed)
+    out, pos = [], 0
+    for a, b in spans:
+        if b <= pos:
+            continue
+        out.append(text[pos:max(a, pos)])
+        out.append("<*>")
+        pos = b
+    out.append(text[pos:])
+    return "".join(out)
 
 
 # ---- 读 git -----------------------------------------------------------------------------------
@@ -153,19 +198,38 @@ def _commit_exists(sha, cwd=None):
         return False
 
 
+def _public_remote_names(cwd=None):
+    """本机配置的远端里，抓取地址和推送地址都是公开仓库的那些名字。取不到地址的不算（宁严勿松：
+    少排除一些，多扫一些）。"""
+    names = []
+    for remote in git(["remote"], cwd=cwd).split():
+        try:
+            urls = [git(["remote", "get-url", "--all"] + flag + [remote], cwd=cwd).split()
+                    for flag in ([], ["--push"])]
+        except ScanError:
+            continue
+        flat = [u for group in urls for u in group]
+        if flat and all(PUBLIC_REMOTE.search(u) for u in flat):
+            names.append(remote)
+    return names
+
+
 def commits_to_push(local_sha, remote_sha, remote, cwd=None):
     """一条 ref 更新要推上去、远端还没有的提交。删分支返回空。
 
-    远端这条分支原来的提交、以及本机知道的远端所有分支上的提交都不算：rebase 到新 main 上再
-    强推时，main 上那些提交早就公开了，不该再挡一次（远端名不是配置过的名字，比如直接推到一个
-    地址，就按所有远端算）。"""
+    远端这条分支原来的提交、以及本机知道的「公开仓库」的远端分支上的提交都不算：rebase 到新 main
+    上再强推时，main 上那些提交早就公开了，不该再挡一次。私有备份等别的远端的分支不算已公开：
+    先推到私有备份、再推公开仓库，那些提交照样要扫。（remote 参数留着给调用方，不影响结果：
+    不管推送时给的是远端名还是一个地址，排除的都只是公开远端。）"""
     if ZERO.match(local_sha):
         return []
     spec = [local_sha]
     if not ZERO.match(remote_sha) and _commit_exists(remote_sha, cwd):
         spec.append("^" + remote_sha)
-    remotes = set(git(["remote"], cwd=cwd).split())
-    spec += ["--not", ("--remotes=" + remote) if remote in remotes else "--remotes"]
+    public = _public_remote_names(cwd)
+    if public:
+        spec.append("--not")
+        spec += ["--glob=refs/remotes/{}/*".format(n) for n in public]
     return git(["rev-list"] + spec, cwd=cwd).split()
 
 
@@ -248,11 +312,11 @@ def scan_commit(sha, names, cwd=None):
     message = git(["log", "-1", "--format=%B", "--no-show-signature", sha], cwd=cwd)
     found.extend(("提交说明", n) for n in find_names(message, names))
     for path in new_paths(sha, cwd):
-        found.extend(("文件路径 " + mask_text(path, names), n) for n in find_names(path, names))
+        found.extend(("新文件路径 " + mask_text(path, names), n) for n in find_names(path, names))
     patch = git(["diff-tree", "-p", "-U0", "--cc", "-M", "--root", "--no-color", "--no-ext-diff",
                  "--no-textconv", "--no-commit-id", sha], cwd=cwd)
-    for path, line_no, n in scan_patch(patch, names):
-        found.append(("{}:{}".format(mask_text(path, names), line_no), n))
+    for path, _line_no, n in scan_patch(patch, names):
+        found.append(("文件 " + mask_text(path, names), n))
     return found
 
 
@@ -270,17 +334,22 @@ def parse_updates(text):
 
 
 def scan_updates(updates, remote, names, cwd=None):
-    """扫这次推送的每一条 ref 更新。返回 (扫过的提交数, [(提交号, 地点, 词)])。"""
-    seen, hits = set(), []
+    """扫这次推送的每一条 ref 更新。返回 (扫过的提交数, [(第几个, 提交号, 地点, 词)])。
+    提交按旧到新数，「第几个」就是这个次序。"""
+    seen, hits = {}, []
     for local_ref, local_sha, _remote_ref, remote_sha in updates:
         if ZERO.match(local_sha):
             continue                                     # 删远端分支，没有新内容
+        for ref in dict.fromkeys((local_ref, _remote_ref)):
+            hits.extend((0, local_sha[:7], "分支名/标签名 (ref name)", n)
+                        for n in find_names(ref, names))
         if local_ref.startswith("refs/tags/"):
-            hits.extend((local_sha[:7], where, n) for where, n in scan_tag(local_sha, names, cwd))
-        for sha in commits_to_push(local_sha, remote_sha, remote, cwd):
+            hits.extend((0, local_sha[:7], where, n) for where, n in scan_tag(local_sha, names, cwd))
+        for sha in reversed(commits_to_push(local_sha, remote_sha, remote, cwd)):
             if sha not in seen:
-                seen.add(sha)
-                hits.extend((sha[:7], where, n) for where, n in scan_commit(sha, names, cwd))
+                seen[sha] = len(seen) + 1
+                hits.extend((seen[sha], sha[:7], where, n)
+                            for where, n in scan_commit(sha, names, cwd))
     return len(seen), hits
 
 
@@ -288,50 +357,256 @@ def scan_ranges(ranges, names, cwd=None):
     """手动模式：扫 rev-list 给出的这几段提交。返回值同 scan_updates。"""
     shas = []
     for rng in ranges:
-        shas += [s for s in git(["rev-list"] + rng.split(), cwd=cwd).split() if s not in shas]
-    return len(shas), [(s[:7], where, n) for s in shas for where, n in scan_commit(s, names, cwd)]
+        shas += [s for s in reversed(git(["rev-list"] + rng.split(), cwd=cwd).split()) if s not in shas]
+    return len(shas), [(i, s[:7], where, n) for i, s in enumerate(shas, 1)
+                       for where, n in scan_commit(s, names, cwd)]
+
+
+def is_public_remote(url):
+    """往这个地址推算不算往公开仓库推。地址是空的（看不出往哪推）按公开算：宁严勿松。"""
+    url = (url or "").strip()
+    return not url or bool(PUBLIC_REMOTE.search(url))
+
+
+def dev_dir():
+    return os.environ.get(DEV_DIR_VAR) or os.path.join(
+        os.path.expanduser("~"), "Library", "Application Support", "tlt-dev")
+
+
+def confirm_skip(tty_path=TTY_PATH):
+    """逃生口的第二道关：必须有真终端，并当场敲确认词。返回 (是否放行, 不放行的原因中英)。
+    git 把标准输入拿去传 ref 行，所以确认只走 /dev/tty；打不开、或打开了不是终端，都算没有终端。"""
+    try:
+        fd = os.open(tty_path, os.O_RDWR | os.O_NOCTTY)
+    except OSError:
+        fd = None
+    if fd is None or not os.isatty(fd):
+        if fd is not None:
+            os.close(fd)
+        return False, ("{} 在这里无效：没有真终端（代理、脚本、CI 跑的推送不能用逃生口），按没写处理。 / "
+                       "{} is ignored here: no real terminal (pushes run by agents, scripts or CI cannot use "
+                       "the escape hatch).".format(SKIP_VAR, SKIP_VAR))
+    try:
+        os.write(fd, ("要跳过真名扫描，请输入 {} 确认（其他输入都不放行）： / Type {} to skip the real-name "
+                      "scan (anything else refuses): ".format(CONFIRM_WORD, CONFIRM_WORD)).encode("utf-8"))
+        with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as tty:
+            answer = tty.readline()
+    except (OSError, ValueError):
+        return False, "读不了终端，按没写处理。 / Could not read the terminal; treated as not set."
+    if answer.strip() == CONFIRM_WORD:
+        return True, ""
+    return False, "确认词不对，没有放行，按没写处理。 / Wrong confirmation word; the escape hatch was not used."
+
+
+# ---- 装钩子 ------------------------------------------------------------------------------------
+
+HOOK_TEXT = """#!/bin/sh
+__MARKER__
+# 推送前扫真名（本机钩子；由 python3 tools/prepush_realnames.py --install 生成，重装会覆盖）。
+# 脚本和名单都在仓库外：~/Library/Application Support/tlt-dev/
+#   pre-push.py    = 仓库里 tools/prepush_realnames.py 的一份拷贝（推哪个分支都跑同一份）
+#   realnames.txt  = 名单，每行一个，600，不进任何仓库
+# 往公开仓库推：没名单、找不到脚本、找不到 Python 都拒绝；往别的远端推：不扫，放行。
+# 逃生口（只这一次、要手敲、要真终端并敲确认词）：TLT_REALNAMES_SKIP=I-KNOW git push ...
+DEV="${TLT_DEV_DIR:-$HOME/Library/Application Support/tlt-dev}"
+export TLT_REALNAMES="${TLT_REALNAMES:-$DEV/realnames.txt}"
+SCRIPT="$DEV/pre-push.py"
+
+# 逃生口：值是 I-KNOW，并且 /dev/tty 是真终端、当场敲对确认词（git 把标准输入拿去传 ref 行，只能走 /dev/tty）
+skip_ok() {
+  [ "$TLT_REALNAMES_SKIP" = "I-KNOW" ] || return 1
+  # 正向写法：macOS 的 /bin/sh（bash 3.2）里「! { ... } </dev/tty」重定向失败时不会取反
+  if { [ -t 0 ]; } 2>/dev/null </dev/tty; then :; else
+    echo "TLT_REALNAMES_SKIP 在这里无效：没有真终端（代理、脚本、CI 不能用逃生口）。 / TLT_REALNAMES_SKIP is ignored: no real terminal." >&2
+    return 1
+  fi
+  printf '%s' "要跳过真名扫描，请输入 __CONFIRM__ 确认 / Type __CONFIRM__ to skip the scan: " >/dev/tty
+  ans=""
+  IFS= read -r ans </dev/tty || ans=""
+  [ "$ans" = "__CONFIRM__" ] && return 0
+  echo "确认词不对，没有放行。 / Wrong confirmation word; not skipped." >&2
+  return 1
+}
+
+is_public() {
+  u=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+  [ -z "$u" ] && return 0
+  u=${u%/}; u=${u%.git}; u=${u%/}
+  case "$u" in
+    *[:/]em917/tiktok-live-translator) return 0 ;;
+  esac
+  return 1
+}
+
+if [ ! -f "$SCRIPT" ] && is_public "$2"; then
+  if skip_ok; then
+    echo "提醒：已用 TLT_REALNAMES_SKIP 跳过真名扫描（只这一次）。 / Real-name scan skipped for this push only." >&2
+    exit 0
+  fi
+  echo "拒绝推送：找不到 $SCRIPT，没法扫真名。请在仓库里跑 python3 tools/prepush_realnames.py --install 重装。" >&2
+  echo "Push refused: $SCRIPT is missing, so the real-name scan cannot run. Re-run: python3 tools/prepush_realnames.py --install" >&2
+  exit 1
+fi
+if [ ! -f "$SCRIPT" ]; then
+  echo "提醒：没找到 $SCRIPT，这次往非公开远端的推送没扫真名（照常推）。 / Note: scan script missing; not scanned (non-public remote)." >&2
+  exit 0
+fi
+
+PY=""
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+SYSPY="${TLT_SYSTEM_PYTHON:-/usr/bin/python3}"
+for c in "${ROOT:+$ROOT/.venv/bin/python}" "${ROOT:+$ROOT/.venv/bin/python3}" "$SYSPY" "$(command -v python3 2>/dev/null)"; do
+  [ -n "$c" ] && [ -x "$c" ] || continue
+  if "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' >/dev/null 2>&1; then
+    PY=$c
+    break
+  fi
+done
+
+if [ -z "$PY" ]; then
+  if is_public "$2"; then
+    if skip_ok; then
+      echo "提醒：已用 TLT_REALNAMES_SKIP 跳过真名扫描（只这一次）。 / Real-name scan skipped for this push only." >&2
+      exit 0
+    fi
+    echo "拒绝推送：找不到可用的 Python（3.9 以上），没法扫真名。装好后再推。" >&2
+    echo "Push refused: no usable Python (3.9+) found, so the real-name scan cannot run." >&2
+    exit 1
+  fi
+  echo "提醒：找不到可用的 Python，这次往非公开远端的推送没扫真名（照常推）。 / Note: no Python found; not scanned (non-public remote)." >&2
+  exit 0
+fi
+exec "$PY" -I "$SCRIPT" "$@"
+""".replace("__MARKER__", HOOK_MARKER).replace("__CONFIRM__", CONFIRM_WORD)
+
+
+def install(repo=None):
+    """把钩子装进 repo 的 .git/hooks/pre-push，脚本拷到仓库外的 tlt-dev。不建名单。返回退出码。"""
+    import shutil
+    import time
+    try:
+        top = git(["rev-parse", "--show-toplevel"], cwd=repo).strip()
+        common = git(["rev-parse", "--git-common-dir"], cwd=top).strip()
+        try:
+            custom = git(["config", "--get", "core.hooksPath"], cwd=top).strip()
+        except ScanError:
+            custom = ""
+    except ScanError as exc:
+        say("装不了：{}（要在 git 仓库里跑，或用 --repo 指一个）。 / Cannot install: {} (run inside a git repo or pass --repo).".format(exc, exc))
+        return 2
+    if custom:
+        say("装不了：这个仓库设了 core.hooksPath（{}），钩子不在 .git/hooks 里。先处理它再装。 / Cannot install: core.hooksPath is set ({}); deal with it first.".format(custom, custom))
+        return 2
+    hooks = os.path.join(top, common, "hooks")
+    dev = dev_dir()
+    os.makedirs(dev, exist_ok=True)
+    os.makedirs(hooks, exist_ok=True)
+    try:
+        os.chmod(dev, 0o700)
+    except OSError:
+        pass
+    target = os.path.join(dev, "pre-push.py")
+    me = os.path.abspath(__file__)
+    if not (os.path.exists(target) and os.path.samefile(me, target)):
+        shutil.copyfile(me, target)
+    os.chmod(target, 0o644)
+    hook = os.path.join(hooks, "pre-push")
+    if os.path.exists(hook):
+        with open(hook, encoding="utf-8", errors="replace") as fh:
+            ours = HOOK_MARKER in fh.read()
+        if not ours:
+            old = "{}.old-{}".format(hook, time.strftime("%Y%m%d%H%M%S"))
+            os.replace(hook, old)
+            say("原来的 pre-push 钩子不是这个脚本装的，已改名留着：{} / The previous pre-push hook was not ours; renamed to {}".format(old, old))
+    with open(hook, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(HOOK_TEXT)
+    os.chmod(hook, 0o755)
+    say("已装好：钩子 {}；脚本 {}。 / Installed: hook {}; script {}.".format(hook, target, hook, target))
+    say("名单没建（也不会替你建）：往公开仓库推之前，要在 {} 放好名单。 / "
+        "No list was created (and none will be): put one at {} before pushing to the public repo.".format(
+            os.path.join(dev, "realnames.txt"), os.path.join(dev, "realnames.txt")))
+    return 0
 
 
 # ---- 入口 --------------------------------------------------------------------------------------
 
-def main(argv=None, stdin=None):
+def _refuse_no_list(why_zh, why_en):
+    say("拒绝推送：往公开仓库推之前必须有真名名单（{}）。先建好名单文件再推，装法见 docs/prepush-realnames.md。".format(why_zh))
+    say("Push refused: pushing to the public repo needs a real-names list first ({}). "
+        "Create the list file and push again; see docs/prepush-realnames.md.".format(why_en))
+    return 3
+
+
+def main(argv=None, stdin=None, confirm=None):
     harden_stdio()
     ap = argparse.ArgumentParser(description="推送前扫真名（git pre-push 钩子）")
     ap.add_argument("remote", nargs="?", default="origin", help="git 传来的远端名")
-    ap.add_argument("url", nargs="?", default="", help="git 传来的远端地址（不用）")
+    ap.add_argument("url", nargs="?", default="", help="git 传来的远端地址（用来判断是不是公开仓库）")
     ap.add_argument("--range", dest="ranges", action="append", default=[],
                     help="不读 stdin，直接扫这段提交（如 origin/main..HEAD），可写多次")
     ap.add_argument("--names", help="名单路径（默认读环境变量 {}）".format(ENV_VAR))
+    ap.add_argument("--install", action="store_true",
+                    help="把钩子装进 --repo（默认当前目录）的 .git/hooks/pre-push，脚本拷到仓库外")
+    ap.add_argument("--repo", help="--install 装到哪个仓库（默认当前目录）")
     args = ap.parse_args(argv)
+
+    if args.install:
+        return install(args.repo)
+
+    # 手动扫（--range）一律按公开仓库的标准来；钩子模式看地址
+    if not args.ranges and not is_public_remote(args.url):
+        say("提醒：这次推送的远端不是公开仓库，没扫真名（照常推）。 / Note: not the public repo; real names not scanned.")
+        return 0
+    stdin_text = None
+    if not args.ranges:
+        stdin_text = (stdin if stdin is not None else sys.stdin).read()
+        updates = parse_updates(stdin_text)
+        if updates and all(ZERO.match(u[1]) for u in updates):
+            say("提醒：这次推送只删远端分支/标签，没有新内容，没扫真名（照常推）。 / "
+                "Note: this push only deletes remote refs; nothing new to scan.")
+            return 0
+    if os.environ.get(SKIP_VAR) == SKIP_VALUE:
+        ok, why = (confirm or confirm_skip)()
+        if ok:
+            say("提醒：已用 {} 跳过真名扫描，只这一次。 / Real-name scan skipped for this push only.".format(SKIP_VAR))
+            return 0
+        say(why)
 
     path = args.names or os.environ.get(ENV_VAR, "")
     names = load_names(os.path.expanduser(path)) if path else None
     if not names:
-        why = ("没设 {}".format(ENV_VAR) if not path else
-               "名单 {} 不存在".format(path) if names is None else "名单 {} 是空的".format(path))
-        say("提醒：{}，这次推送没扫真名（照常推）。装法见 docs/prepush-realnames.md。".format(why))
-        return 0
+        if not path:
+            return _refuse_no_list("没设 {}".format(ENV_VAR), "{} is not set".format(ENV_VAR))
+        if names is None:
+            return _refuse_no_list("名单 {} 不存在".format(path), "the list file does not exist")
+        return _refuse_no_list("名单 {} 是空的".format(path), "the list file is empty")
 
     try:
         if args.ranges:
             n_commits, hits = scan_ranges(args.ranges, names)
         else:
-            text = (stdin if stdin is not None else sys.stdin).read()
-            n_commits, hits = scan_updates(parse_updates(text), args.remote, names)
+            n_commits, hits = scan_updates(parse_updates(stdin_text), args.remote, names)
     except ScanError as exc:
         say("推送前扫真名：扫的时候出错（{}），这次不推。".format(exc))
-        say("查清楚以后可以 git push --no-verify 跳过这一次。")
+        say("Real-name scan failed ({}); push refused.".format(exc))
         return 2
 
     if not hits:
         say("推送前扫真名：{} 个提交，没有命中。".format(n_commits))
         return 0
+    # 同一个提交、同一个地点合成一行，数命中几处
+    grouped = {}
+    for idx, sha, where, _name in hits:
+        grouped[(idx, sha, where)] = grouped.get((idx, sha, where), 0) + 1
     say("推送前扫真名：{} 个提交里命中 {} 处，这次不推。".format(n_commits, len(hits)))
-    for sha, where, name in hits:
-        say("  {}  {}  {}".format(sha, where, mask(name)))
-    say("词已打码（首字母加长度），对照名单（${}）看是哪一个。".format(ENV_VAR))
-    say("改掉再推：还没推过的提交可以 git commit --amend 或 git rebase 改；已经推过的历史不改写。")
-    say("确认是误报（比如虚构的词碰巧撞上）：git push --no-verify 跳过这一次。")
+    say("Real-name scan: {} hit(s) in {} commit(s); push refused.".format(len(hits), n_commits))
+    for (idx, sha, where), count in sorted(grouped.items()):
+        label = "第 {} 个提交 ({})".format(idx, sha) if idx else "推送的引用 ({})".format(sha)
+        say("  {}  {}  命中 {} 处".format(label, where, count))
+    say("命中的词不打印，对照名单（${}）自己查。 / Matched words are not printed; check against your list (${}).".format(ENV_VAR, ENV_VAR))
+    say("改掉再推：还没推过的提交可以 git commit --amend 或 git rebase 改；已经推过的历史不改写。 / "
+        "Fix and push again: amend or rebase commits not yet pushed; never rewrite pushed history.")
+    say("确认是误报怎么办，见 docs/prepush-realnames.md。 / If you think it is a false alarm, see docs/prepush-realnames.md.")
     return 1
 
 

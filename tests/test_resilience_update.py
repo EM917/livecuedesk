@@ -92,6 +92,8 @@ def make_updater(monkeypatch, server, events, git_overrides=None, pip_code=0):
         "merge-base:mainline": (0, "", ""),
         "merge-base": (0, "", ""),
         "merge": (0, "", ""),
+        # 这次更新会不会换闪购的文件（flash/）：默认不换（空）
+        "diff": (0, "", ""),
     }
     results.update(git_overrides or {})
 

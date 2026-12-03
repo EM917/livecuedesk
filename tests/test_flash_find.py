@@ -550,6 +550,10 @@ def test_open_failure_text_guesses_no_cause():
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = sorted((ROOT / "docs").rglob("*.md")) + sorted(ROOT.glob("README*.md"))
 LIST_ITEM = re.compile(r"(?:[-*+]|\d+\.)\s")
+# 闪购的代码有自己的规矩，说明见 docs/flash-status-contract.md。
+# 那份是闪购后台的接口说明，讲历史时会只提旧名字（某个老版本的启动脚本），所以旧名字检查跳过它。
+# 路径按相对仓库根目录比。
+OLD_NAME_CHECK_SKIP = {"docs/flash-status-contract.md"}
 
 
 def doc_units(text):
@@ -577,7 +581,8 @@ def test_no_doc_names_only_the_old_app():
     装了 Flash Sale Helper.app 的机器上就不对了。提到旧名字的段落（表格一行、列表一项）里要有新名字。"""
     new, old = fs.APP_NAMES
     stale = [f"{doc.relative_to(ROOT)}: {unit.strip()[:80]}"
-             for doc in DOCS for unit in doc_units(doc.read_text(encoding="utf-8"))
+             for doc in DOCS if doc.relative_to(ROOT).as_posix() not in OLD_NAME_CHECK_SKIP
+             for unit in doc_units(doc.read_text(encoding="utf-8"))
              if old in unit and new not in unit]
     assert stale == []
 

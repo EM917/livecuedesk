@@ -682,6 +682,18 @@ def test_other_engines_never_retranslate_and_never_touch_the_local_strong_model(
 
     async def scenario():
         await p.comments.accept({"items": [{"id": "c0", "user": USER, "text": SOURCE}]})
+        # 常驻本地引擎（hymt2、gemma）会先把这条弹幕正常翻一次：先等那一次走完，再清计数点重译。
+        # 不等的话，电脑一忙攒批的后台任务就在场景里醒来，engine.calls 偶尔变成 1（时间敏感的老毛病）。
+        # 清 engine.calls 的同时也清 sent：那次正常翻译留下的 ok 更新不算重译的，后面「不许出现 ok」只管重译这一段
+        pending = [m for m in p.server.of("comment") if m["id"] == "c0" and m["state"] == "pending"]
+        if pending:
+            for _ in range(1000):                          # 最多等 5 秒，等不到就让下面的断言红，不吞
+                if any(m["id"] == "c0" for m in p.server.of("comment_update")):
+                    break
+                await asyncio.sleep(0.005)
+            assert engine.calls == 1, "第一次正常翻译没走完"
+        engine.calls = 0
+        p.server.sent.clear()
         p.handle_control({"type": "retranslate_comment", "id": "c0"})
         await drain(p)
 

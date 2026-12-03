@@ -9,7 +9,7 @@
   断开超过 GAP_SEC 秒回来：先把所有没收的轮收掉（end=link_gap），表清空，每个商品从头算起，和一场刚开始一样：
   回来第一眼看到它正在 live，这一轮的开头没看到，按「中途才看到」（mid=True：卖了多少只算看到的这一段）；
   第一眼看到它停着（stopped、between_rounds 这类已知的非 live 状态），之后新开的那一轮是从头看到的，不算中途。
-  不超过的接着记；
+  不超过的接着记。续开的基线不清：断开那段里的续开，回来以后照差值算进新开的那一轮；
 - 续开：每个商品每一跳先算 renewals 的差值，变大才算续开、变小只重置基线；续开记在它换出来的那一轮上
   （轮号变了时记在新的一轮，不记在刚收的旧轮上）；
 - 一轮：商品 state 是 live 时累计。库存（stock_left）降了算卖出、涨了算补货；轮号（round）变了就收旧开新
@@ -76,6 +76,7 @@ class FlashRecap:
         self._rounds = {}             # 商品号 -> 还开着的一轮
         self._written = 0
         self._flushed = False
+        self._ren_carry = {}          # 断开超时回来的那一跳用：清表前各商品的续开基线，只为了续开不丢
         self._gap_tick = False        # 这一跳是断开超时后回来的第一跳：这一跳里新建的商品记录 mid 先带上它（第一眼停着的会被清掉，见 _product）
 
     # ---- 对外 ----
@@ -102,6 +103,7 @@ class FlashRecap:
             self._bad = False
             if self._good_mono is not None and mono - self._good_mono > GAP_SEC:
                 out.extend(self._close_all("link_gap", wall))
+                self._ren_carry = {pid: m["ren"] for pid, m in self._meta.items() if m["ren"] is not None}
                 self._meta.clear()          # 全表重来，和一场刚开始一样：回来第一眼就是 live 的那一轮算中途，第一眼停着的下一轮不算（见 _product）
                 self._gap_tick = True
         self._good_mono = mono
@@ -113,6 +115,7 @@ class FlashRecap:
             seen.add(pid)
             self._product(pid, product, mono, wall, dt, out)
         self._gap_tick = False
+        self._ren_carry = {}
         for pid in list(self._meta):
             if pid in seen:
                 continue
@@ -142,7 +145,7 @@ class FlashRecap:
         meta = self._meta.get(pid)
         first = meta is None
         if first:
-            meta = self._meta[pid] = {"ren": None, "absent": 0, "unk": None, "pending": 0, "seen": False,
+            meta = self._meta[pid] = {"ren": self._ren_carry.get(pid), "absent": 0, "unk": None, "pending": 0, "seen": False,
                                       "mid": self._gap_tick}
         meta["absent"] = 0
         delta = 0

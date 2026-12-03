@@ -268,3 +268,39 @@ def test_a_round_reopened_after_an_unknown_timeout_is_midway():
     out = feed(recap, [st(prod(left=10)), st(prod(state="unknown", left=None)), st(prod(left=8))])
     assert rounds_of(out) == []
     assert rounds_of(recap.flush(WALL))[0]["sold"] == 2
+
+
+def _long_drop(recap, before, back_steps):
+    """before 是断开前那一跳的状态；back_steps 是回来以后的几跳（第一跳在断开超过 GAP_SEC 之后）。返回所有记录。"""
+    down = {"conn": "unreachable", "products": []}
+    out = []
+    out += recap.note(before, 1000.0, WALL)
+    out += recap.note(down, 1003.0, WALL + 3)
+    mono = 1000.0 + GAP_SEC + 10
+    for state in back_steps:
+        out += recap.note(state, mono, WALL + (mono - 1000.0))
+        mono += 3.0
+    return out
+
+
+def test_renewals_made_during_a_long_link_drop_are_not_lost():
+    recap = FlashRecap()
+    out = _long_drop(recap, st(prod(left=10, ren=1)), [st(prod(left=6, ren=3))])
+    (old,) = rounds_of(out)
+    assert old["end"] == "link_gap" and old["renewals"] == 0
+    (new,) = rounds_of(recap.flush(WALL + 300))
+    assert new["mid"] is True and new["renewals"] == 2
+
+
+def test_renewals_made_during_a_long_drop_count_into_the_next_round_when_it_comes_back_stopped():
+    recap = FlashRecap()
+    _long_drop(recap, st(prod(ren=1)), [st(prod(state="stopped", ren=2)), st(prod(rnd=2, ren=2))])
+    (new,) = rounds_of(recap.flush(WALL + 300))
+    assert new["renewals"] == 1 and new["mid"] is False
+
+
+def test_a_renewal_count_that_went_down_during_a_long_drop_only_resets():
+    recap = FlashRecap()
+    _long_drop(recap, st(prod(ren=5)), [st(prod(ren=3)), st(prod(ren=4))])
+    (new,) = rounds_of(recap.flush(WALL + 300))
+    assert new["renewals"] == 1

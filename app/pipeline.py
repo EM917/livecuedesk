@@ -764,8 +764,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return self._open_transcripts_dir()
         elif mtype == "recap_get":
             # 设置里「每场回顾」点开、或翻到某一场：只读审计文件，不带 id 就是最近一场（app/pipeline_recap.py）。
-            # 只有本机页面发得出来：手机入站只认 retranslate，浮窗页的入站一律丢弃
-            return self._publish_recap(msg.get("id"))
+            # 只有本机页面发得出来：手机入站只认 retranslate，浮窗页的入站一律丢弃。
+            # 放后台算、立刻返回：读文件要一会儿，不让这个页面后面的消息（比如「开始」）排在它后面。
+            self._spawn(self._publish_recap(msg.get("id")))
+            return None
         elif mtype == "dismiss_incident":
             # 提示条上的 ×：只有 DISMISSABLE_INCIDENTS 里的那几条有。只有本机页面发得出来
             # （手机入站只认 retranslate，浮窗页只读）

@@ -3,6 +3,7 @@
 import asyncio
 import inspect
 import json
+import threading
 from types import SimpleNamespace
 
 from app import audit, i18n, viewer
@@ -32,6 +33,14 @@ def make():
     p.audit = None
     p._init_recap()
     return p
+
+
+def ask(p, msg):
+    """发一条 recap_get：控制消息不交回协程（服务端不等它），回包在后台任务里，这里等它们跑完。"""
+    async def go():
+        assert p.handle_control(msg) is None
+        await asyncio.gather(*list(p._bg_tasks))
+    asyncio.run(go())
 
 
 def write_session(name, day, caption="Esta crema quita las manchas"):
@@ -79,7 +88,7 @@ def test_recap_get_without_an_id_answers_with_the_latest_session_and_the_list():
     write_session("session-20261124-200000", 24)
     write_session("session-20261125-200000", 25)
     p = make()
-    asyncio.run(p.handle_control({"type": "recap_get"}))
+    ask(p, {"type": "recap_get"})
     (reply,) = p.server.of_type("recap")
     assert reply["asked"] == "latest" and reply["recap"]["id"] == "session-20261125-200000"
     assert [r["id"] for r in reply["list"]] == ["session-20261125-200000", "session-20261124-200000"]
@@ -89,7 +98,7 @@ def test_recap_get_with_an_id_answers_for_that_session_and_echoes_what_was_asked
     write_session("session-20261124-200000", 24)
     write_session("session-20261125-200000", 25)
     p = make()
-    asyncio.run(p.handle_control({"type": "recap_get", "id": "session-20261124-200000"}))
+    ask(p, {"type": "recap_get", "id": "session-20261124-200000"})
     (reply,) = p.server.of_type("recap")
     assert reply["asked"] == "session-20261124-200000" and reply["recap"]["id"] == "session-20261124-200000"
     assert len(reply["list"]) == 2
@@ -99,11 +108,11 @@ def test_an_unknown_or_malformed_id_gets_no_recap_but_still_the_list():
     write_session("session-20261125-200000", 25)
     p = make()
     for bad in ("session-20990101-000000", "../../etc/passwd"):
-        asyncio.run(p.handle_control({"type": "recap_get", "id": bad}))
+        ask(p, {"type": "recap_get", "id": bad})
     for reply in p.server.of_type("recap"):
         assert reply["recap"] is None and len(reply["list"]) == 1
     assert p.server.of_type("recap")[0]["asked"] == "session-20990101-000000"
-    asyncio.run(p.handle_control({"type": "recap_get", "id": 7}))     # 不是字符串的 id 当成没带：回最近一场
+    ask(p, {"type": "recap_get", "id": 7})     # 不是字符串的 id 当成没带：回最近一场
     last = p.server.of_type("recap")[-1]
     assert last["asked"] == "latest" and last["recap"]["id"] == "session-20261125-200000"
 
@@ -111,14 +120,14 @@ def test_an_unknown_or_malformed_id_gets_no_recap_but_still_the_list():
 def test_the_reply_has_no_caption_text():
     write_session("session-20261125-200000", 25, caption="Texto secreto de la locutora")
     p = make()
-    asyncio.run(p.handle_control({"type": "recap_get"}))
+    ask(p, {"type": "recap_get"})
     asyncio.run(p._publish_recap_summary())
     assert "Texto secreto" not in json.dumps(p.server.sent, ensure_ascii=False)
 
 
 def test_no_sessions_gives_an_empty_reply_not_an_error():
     p = make()
-    asyncio.run(p.handle_control({"type": "recap_get"}))
+    ask(p, {"type": "recap_get"})
     (reply,) = p.server.of_type("recap")
     assert reply["list"] == [] and reply["recap"] is None
 
@@ -130,8 +139,8 @@ def test_a_read_failure_is_said_once_and_still_answers(monkeypatch, capsys):
         raise OSError("disk")
     monkeypatch.setattr(session_recap, "list_recaps", boom)
     p = make()
-    asyncio.run(p.handle_control({"type": "recap_get"}))
-    asyncio.run(p.handle_control({"type": "recap_get"}))
+    ask(p, {"type": "recap_get"})
+    ask(p, {"type": "recap_get"})
     asyncio.run(p._publish_recap_summary())
     assert capsys.readouterr().out.count("每场回顾没能读出来") == 1
     assert all(r["recap"] is None and r["list"] == [] for r in p.server.of_type("recap"))
@@ -261,8 +270,8 @@ def test_demo_mode_reads_no_real_record_for_the_page_or_the_summary(monkeypatch)
     monkeypatch.setattr(session_recap, "recap_of", lambda *a, **k: calls.append("recap") or None)
     p = make()
     p.args = SimpleNamespace(demo=True)
-    asyncio.run(p.handle_control({"type": "recap_get"}))
-    asyncio.run(p.handle_control({"type": "recap_get", "id": "session-20261125-200000"}))
+    ask(p, {"type": "recap_get"})
+    ask(p, {"type": "recap_get", "id": "session-20261125-200000"})
     asyncio.run(p._publish_recap_summary())
     assert calls == []
     replies = p.server.of_type("recap")
@@ -271,5 +280,31 @@ def test_demo_mode_reads_no_real_record_for_the_page_or_the_summary(monkeypatch)
     assert p.server.config["recap_summary"] is None
     assert [m for m in p.server.sent if m.get("type") == "config"] == []
     p.args.demo = False                       # 不是演示：照常读
-    asyncio.run(p.handle_control({"type": "recap_get"}))
+    ask(p, {"type": "recap_get"})
     assert "list" in calls and len(p.server.of_type("recap")[-1]["list"]) == 1
+
+
+def test_recap_get_returns_at_once_and_answers_later(monkeypatch):
+    from app import session_recap
+
+    gate = threading.Event()
+    real_list = session_recap.list_recaps
+
+    def slow(*a, **k):
+        gate.wait(10)
+        return real_list(*a, **k)
+    monkeypatch.setattr(session_recap, "list_recaps", slow)
+    write_session("session-20261125-200000", 25)
+    p = make()
+
+    async def go():
+        try:
+            assert p.handle_control({"type": "recap_get"}) is None
+            assert len(p._bg_tasks) == 1 and not next(iter(p._bg_tasks)).done()
+            assert p.server.of_type("recap") == []
+        finally:
+            gate.set()
+        await asyncio.gather(*list(p._bg_tasks))
+    asyncio.run(go())
+    (reply,) = p.server.of_type("recap")
+    assert reply["asked"] == "latest"

@@ -46,3 +46,13 @@ comment_guard/retained/
 
 # 崩了自己起来的看护开关：在项目根目录建这个空文件，Start.command 就不走看护
 .no-supervise
+# 闪购（flash/）的运行时文件：它们本来在 ~/Library/Application Support/FlashSaleHelper/ 下，不在仓库里。
+# 写在这里，防止有人把数据目录里的东西拷进来：控制密钥、专用 Chrome 的登录、账号清单（有账号名）。
+control-token
+chrome-profile/
+endpoint.json
+slots.json
+slots/
+*.pid
+flash/*.app
+/dist/

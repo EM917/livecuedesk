@@ -57,6 +57,7 @@ _DETAILS = ("schema", "page", "not_ok", "bad_response", "unreachable", "missing"
 _EVENTS = ("done", "not_seen")
 _WHAT = ("running", "paused", "stop_reported")
 _SOURCES = ("tlt_command", "unknown")
+_BY = ("tlt", "panel", "auto", "launcher", "unknown")   # 闪购助手 last_stop.by 会报的几种（unknown = 发停止的没写来源）；别的程序自己起的名字不进文件，记 other
 _CAPPED = ("file", "stop", "rejected", "observed")
 
 
@@ -99,7 +100,7 @@ def _error(value):
 
 
 def _code(value):
-    """闪购助手自己报的代码（paused_reason、how、by）：只收小写字母数字下划线，别的当 other。"""
+    """闪购助手自己报的代码（paused_reason、how）：只收小写字母数字下划线，别的当 other。"""
     if value is None:
         return None
     if isinstance(value, str) and _CODE.fullmatch(value):
@@ -123,7 +124,7 @@ _SPECS = {
                    tries=_count(99), rejected=_flag, prev_cmd=_ID),
     "seen": dict(_COMMON, action=_enum(_ACTIONS), event=_enum(_EVENTS)),
     "observed": dict(_COMMON, what=_enum(_WHAT), value=_value, source=_enum(_SOURCES), matched_id=_ID,
-                     echo=_flag, how=_code, by=_code, reported_id=_ID, reported_at=_match(_ISO)),
+                     echo=_flag, how=_code, by=_enum(_BY), reported_id=_ID, reported_at=_match(_ISO)),
     "gap": {"lost": _count(10 ** 9), "since": _match(_ISO)},
     "capped": {"which": _enum(_CAPPED), "bytes": _count(10 ** 9)},
 }

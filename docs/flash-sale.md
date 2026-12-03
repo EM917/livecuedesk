@@ -707,7 +707,7 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
     和 `unknown`：指令在等生效、方向对得上（停止 ↔ running 变 false，开始、继续 ↔ 变 true，暂停原因只有继续时变成没有）算
     `tlt_command` 并带 `matched_id`，同一跳生效也算；指令收掉进度后 60 秒内（含第 60 秒）方向对得上的也算；没被接受的指令不认领任何变化；
     拿不准一律 `unknown`。`last_stop` 要这一跳和上一跳都是真读到的、`page` 都是 `ok`、`stop_pending` 不是 true 才读，第一次只当基线，
-    `at` 变大或同一个 `at` 下 `(how, by, request_id)` 变了才写 `stop_reported`；回显只记是不是我们最近 4 条发出去的指令的编号（被拒的没发出去，不算），别人的编号不记；
+    `at` 变大或同一个 `at` 下 `(how, by, request_id)` 变了才写 `stop_reported`；回显只记是不是我们最近 4 条发出去的指令的编号（被拒的没发出去，不算），别人的编号不记；`by` 只记 tlt、panel、auto、launcher、unknown（unknown 是闪购助手对没写来源的请求报的），别的记 other（别的程序自己起的名字不进文件）；`how` 照格式收；
   - `gap`：之前写失败过，下一次写成功时先补一行（丢了几条、从什么时候起）；
   - `capped`：封顶了，每一档只写一次。
 - **封顶**：一个文件最多 1 MB（停止另有 64 KB 余量只给停止的行）；被拒的开始、继续合起来另有 200 KB 预算（停止永远不占）；`observed` 另有 100 KB。

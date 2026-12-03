@@ -520,10 +520,10 @@ def test_last_stop_first_value_is_a_baseline_and_only_a_newer_one_is_written(tmp
     assert observed(tmp_path, "stop_reported") == []             # 第一次读到的是基线
     ticks(p, clock, doc("running", last_stop=base))
     assert observed(tmp_path, "stop_reported") == []             # 没变
-    newer = stop_record(at="2026-11-19T10:05:00.000Z", by="user")
+    newer = stop_record(at="2026-11-19T10:05:00.000Z", by="panel")
     ticks(p, clock, doc("running", last_stop=newer))
     (row,) = observed(tmp_path, "stop_reported")
-    assert row["how"] == "user" and row["by"] == "user" and row["reported_at"] == "2026-11-19T10:05:00.000Z"
+    assert row["how"] == "user" and row["by"] == "panel" and row["reported_at"] == "2026-11-19T10:05:00.000Z"
     assert row["source"] == "unknown" and row["echo"] is False and row["reported_id"] is None and row["matched_id"] is None
     ticks(p, clock, doc("running", last_stop=newer))
     assert len(observed(tmp_path, "stop_reported")) == 1

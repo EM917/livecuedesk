@@ -66,6 +66,16 @@ def test_values_outside_the_whitelist_become_other_or_null(tmp_path):
     assert c["error"] == "http_503" and c["detail"] == "schema" and c["tries"] == 3
 
 
+@pytest.mark.parametrize("by, kept", [("tlt", "tlt"), ("panel", "panel"), ("auto", "auto"), ("launcher", "launcher"),
+                                      ("unknown", "unknown"), (None, None), ("someone123", "other"), ("page", "other"),
+                                      ("Tlt", "other"), ("my-tool", "other"), (FAKE_TITLE, "other"), (7, "other")])
+def test_who_stopped_is_one_of_the_known_names_or_other(by, kept):
+    """强复查 D 建议 4：last_stop 的 by 只记闪购助手会报的那几种；全小写的别的名字（比如一个账号名）也记 other。
+    how 照旧只看格式。"""
+    row = ActionLog.build("observed", {"what": "stop_reported", "by": by, "how": "boot_guard"}, "2026-12-03T10:00:00.000")
+    assert row["by"] == kept and row["how"] == "boot_guard"
+
+
 def test_regexes_do_not_accept_a_trailing_newline_or_unicode_digits(tmp_path):
     log, _ = make(tmp_path)
     log.write("request", cmd="tlt-20270115-080000-0a1b\n", app_version="0.11.3\n")

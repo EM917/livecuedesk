@@ -142,7 +142,8 @@ class FlashSaleMixin:
         self._flash_now = time.time
         self._flash_rand = lambda: random.getrandbits(16)
         self._flash_actions = action_log.ActionLog(now=lambda: self._flash_now())
-        self._flash_cmds = []           # 最近 4 条指令 [{"cmd": 编号, "carried": 请求体里真带了 request_id 吗}]，最近的在后
+        self._flash_cmds = []           # 最近 4 条发出去的指令 [{"cmd": 编号, "carried": 请求体里真带了 request_id 吗}]，最近的在后；被拒的不在这里
+        self._flash_refused_ids = []    # 最近 4 条被拒的（没发出去的）指令编号：只用来让新编号不和它们撞，不算「我们的指令」
         self._flash_ctl_cmd = None      # 此刻 self._flash_ctl 是哪条指令的（None = 没有进度）；不放进 self._flash_ctl 本身
         self._flash_closed = None       # 最近一条被接受的指令在哪一刻收掉了进度 {"cmd", "at"（单调时钟）}，observed 对号用
         self._flash_arm_gap = None      # 最近一次 fire 离它的 arm 多少毫秒（_flash_take_arm 顺手存的）
@@ -385,7 +386,7 @@ class FlashSaleMixin:
         - running、paused_reason 变了写一行，source 只有 tlt_command 和 unknown（见 _flash_attribute）；
         - last_stop 要这一跳和上一跳都是真读到的、page 都是 ok、stop_pending 不是 true 才读（停止还在排队、页面在加载或没列表时
           那一项可能是旧的）；第一次读到的当基线；at 变大、或 at 一样而 (how, by, request_id) 变了才写 stop_reported。
-          request_id 是我们最近 4 条指令的编号之一，source 记 tlt_command、matched_id 记它；回显只记是不是，不记别人的编号。"""
+          request_id 是我们最近 4 条发出去的指令的编号之一（被拒的不算），source 记 tlt_command、matched_id 记它；回显只记是不是，不记别人的编号。"""
         fresh = self._flash_tracker.last_ok() and base.get("conn") == "ok"
         page = base.get("page")
         prev, prev_page = self._flash_obs_prev, self._flash_prev_page
@@ -563,9 +564,12 @@ class FlashSaleMixin:
         """一条指令开始：取一个编号、记进最近几条、写 request 行 → 编号。rejected 的（没发、不会发）with_id 恒为 False。
         编号取不出（不该发生）就返回 None：后面所有记录的位置都容许 None。"""
         try:
-            taken = {item["cmd"] for item in self._flash_cmds}
+            taken = {item["cmd"] for item in self._flash_cmds} | set(self._flash_refused_ids)
             cmd = action_log.new_command_id(self._flash_now(), self._flash_rand, taken)
-            self._flash_cmds = (self._flash_cmds + [{"cmd": cmd, "carried": False}])[-4:]
+            if rejected:
+                self._flash_refused_ids = (self._flash_refused_ids + [cmd])[-4:]
+            else:
+                self._flash_cmds = (self._flash_cmds + [{"cmd": cmd, "carried": False}])[-4:]
             base = self._flash_base or {}
             self._flash_record("request", cmd=cmd, action=action, origin="page" if CONTROL_SOURCE.get() == "page" else "local",
                                rejected=rejected, reason=reason, app_version=base.get("app_version"),

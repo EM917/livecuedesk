@@ -397,6 +397,37 @@ def test_a_record_that_cannot_be_written_does_not_stop_the_command_and_is_said_o
     assert all("afile" not in line for line in lines)
 
 
+def test_refused_clicks_do_not_push_a_sent_command_out_of_the_recent_four(tmp_path, capsys):
+    """强复查 D 建议 6：停止发出去、在等生效，再来 4 下被拒的点击（开始没带 step：no_step），它的编号还在最近几条里：
+    「已生效」那一行照样带编号，闪购助手报回来的 last_stop 带它的编号也认得出；被拒的编号没发出去过，报回来也不认。"""
+    post = FakePost()
+    p, clock = build(tmp_path, post)
+    press(p, clock, "stop")
+    (a,) = [r["cmd"] for r in of(tmp_path, "request")]
+
+    async def refuse():
+        for _ in range(4):
+            assert p.handle_control({"type": "flash_control", "action": "start"}) is None
+        await asyncio.gather(*list(p._bg_tasks))
+    asyncio.run(refuse())
+    refused = of(tmp_path, "request")[1:]
+    assert [r["reason"] for r in refused] == ["no_step"] * 4 and all(r["rejected"] is True for r in refused)
+    assert len({a} | {r["cmd"] for r in refused}) == 5              # 五个编号各不相同
+    assert post.request_ids == [a]                                  # 发出去的只有那一条停止，编号没变
+    assert p._flash_ctl["action"] == "stop" and p._flash_ctl["phase"] == "waiting" and p._flash_ctl_cmd == a
+    capsys.readouterr()
+    poll(p, clock, doc("idle"))                                     # 这一跳没有 last_stop：基线是「没有」
+    assert out_lines(capsys) == ["[信息] 闪购助手：中控请求停止 → 已生效（编号 {}）".format(a)]
+    clock["mono"] += 3
+    ticks(p, clock, doc("idle", last_stop=stop_record(at="2026-11-19T10:05:00.000Z", by="tlt", how="control", rid=a)))
+    (row,) = observed(tmp_path, "stop_reported")
+    assert row["source"] == "tlt_command" and row["matched_id"] == a and row["echo"] is True and row["reported_id"] == a
+    ticks(p, clock, doc("idle", last_stop=stop_record(at="2026-11-19T10:06:00.000Z", by="tlt", how="control",
+                                                      rid=refused[0]["cmd"])))
+    late = observed(tmp_path, "stop_reported")[-1]                  # 被拒的编号没发出去过：就算有人报回来也不认
+    assert late["source"] == "unknown" and late["echo"] is False and late["matched_id"] is None
+
+
 # ---- observed：轮询看到的变化 ------------------------------------------------------------------------
 
 def observed(tmp_path, what=None):

@@ -94,16 +94,16 @@ def _cases():
     """记号给的是「怎么造」：用例真跑时拿那一刻的 now 现造。参数化在收集阶段就求值，整套一起跑时收集完到跑到这里
     早过了 120 秒，收集时造好的心跳已经不新鲜，short_run、bad_url 会先被判成 stale_beat。"""
     return [
-        ("no_marker", None, _note(), ROW3),
-        ("pid_mismatch", lambda now: _marker(pid=999), _note(), ROW3),
-        ("pid_mismatch", lambda now: _marker(pid="123"), _note(), ROW3),     # 记号里写成字符串：两边都是 int 才比
-        ("stale_beat", lambda now: _marker(beat=now - 500), _note(), ROW4),
-        ("short_run", lambda now: _marker(started_at=now - 40, beat=now - 30), _note(), ROW4),
-        ("bad_url", lambda now: _marker(url="ftp://example.invalid/x"), _note(), ROW4),
-        ("bad_url", lambda now: _marker(url=None), _note(), ROW4),
-        ("not_first_crash", lambda now: _marker(), _note(restart_no=2), ROW5),
-        ("not_first_crash", lambda now: _marker(), _note(restart_no=None), ROW5),
-        ("not_first_crash", None, _note(restart_no=3), ROW5),
+        pytest.param("no_marker", None, _note(), ROW3, id="no_marker"),
+        pytest.param("pid_mismatch", lambda now: _marker(pid=999), _note(), ROW3, id="pid_mismatch-other_pid"),
+        pytest.param("pid_mismatch", lambda now: _marker(pid="123"), _note(), ROW3, id="pid_mismatch-pid_as_string"),     # 记号里写成字符串：两边都是 int 才比
+        pytest.param("stale_beat", lambda now: _marker(beat=now - 500), _note(), ROW4, id="stale_beat"),
+        pytest.param("short_run", lambda now: _marker(started_at=now - 40, beat=now - 30), _note(), ROW4, id="short_run"),
+        pytest.param("bad_url", lambda now: _marker(url="ftp://example.invalid/x"), _note(), ROW4, id="bad_url-not_http"),
+        pytest.param("bad_url", lambda now: _marker(url=None), _note(), ROW4, id="bad_url-no_url"),
+        pytest.param("not_first_crash", lambda now: _marker(), _note(restart_no=2), ROW5, id="not_first_crash-restart_2"),
+        pytest.param("not_first_crash", lambda now: _marker(), _note(restart_no=None), ROW5, id="not_first_crash-restart_unknown"),
+        pytest.param("not_first_crash", None, _note(restart_no=3), ROW5, id="not_first_crash-restart_3_no_marker"),
     ]
 
 

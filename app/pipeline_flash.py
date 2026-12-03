@@ -1106,7 +1106,8 @@ class FlashSaleMixin:
         （flash_sale.stop_precheck：连得上、schema 是 1 才往下走），再读密钥、发 POST /stop。密钥只在这里的一个
         局部变量里待到交给 _flash_post（同 _flash_control_run）。后端自己出错：failed，不再试。
         带不带编号看这一次当场读到的回话里的 app_version（先 normalize）：≥ 0.10.0 才带。带了编号却收到 http_400、
-        http_403（老一点的闪购助手不认新的请求体）：同一次尝试里马上不带编号再发一次，不睡、不算一次再试，detail 记
+        http_403：同一次尝试里马上不带编号再发一次（闪购助手 0.10 起编号不对回 400；403 是密钥、来源、Content-Type 没过，
+        不带编号多半照样 403。多发的一次没有害处，留着：停止的发法不改），不睡、不算一次再试，detail 记
         retry_no_id。没发出去的（当场读不了、读不到密钥）第四个值是 False。"""
         try:
             kind, value = await self._flash_fetch(self._flash_url)

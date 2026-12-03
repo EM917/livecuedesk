@@ -4,7 +4,7 @@
 
 ## Disk Space
 
-Everything runs locally, so the models live on your machine. The figures below come
+Speech recognition and the local translation models run on your machine, so the models live there. The figures below come
 from a reference installation; exact sizes vary with platform and package
 versions.
 

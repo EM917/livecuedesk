@@ -796,7 +796,7 @@ test("英文页：翻译引擎说明与密钥框、自检的读屏级别、复�
     select.fire("change");
     notes[engine] = page.el("engine-note").textContent;
   }
-  assert.equal(notes.auto, "Uses a local model: fully offline, unlimited, and captions never leave this computer.");
+  assert.equal(notes.auto, "Uses a local model when one is installed. Without one, captions are sent to Google.");
   assert.equal(notes.google, "Captions are sent to Google. Google caps how many requests one IP address can make.");
   // 弹幕和重译也走 Claude：数据去哪了要在选引擎的地方说清
   assert.equal(notes.claude, "Captions, viewer comments and retranslation requests are sent to Anthropic and billed by usage.");

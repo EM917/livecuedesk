@@ -30,7 +30,7 @@ It does not work for every stream. For some, TikTok gives the app no stream URL,
 <sub>[中文](#zh-features)</sub>
 
 - Captions in real time, with the translation under each line and the viewer comments in a panel beside them.
-- Translation through a local model in Ollama. DeepL, Google, Claude and OpenAI-compatible APIs are optional.
+- Translation through a local model in Ollama, or through Google's free endpoint when Ollama is not installed. DeepL, Claude and OpenAI-compatible APIs are optional.
 - Glossaries for each streamer and each brand keep product names consistent.
 - Switch Streamer moves to another live stream without stopping first.
 - Phone Viewing: colleagues on the same Wi-Fi scan a QR code and watch on their phones. They cannot change anything.
@@ -353,7 +353,7 @@ Copyright © 2026 [Elon Mei (EM917)](https://github.com/EM917). Released under t
 <sub>[English](#en-features)</sub>
 
 - 实时字幕：西语一识别出来就上屏，译文稍后补在下面，观众弹幕在旁边的面板里。
-- 翻译可以用本机的模型，通过 Ollama 运行。DeepL、Google、Claude 和 OpenAI 兼容 API 也能选。
+- 装了 Ollama 就用本机的模型翻译，没装时走 Google 的免费接口。DeepL、Claude 和 OpenAI 兼容 API 也能选。
 - 按主播、按品牌配词表，商品名翻得前后一致。
 - 「换主播」不用先停止，直接改听另一个直播间。
 - 手机同看：同事在同一个 Wi-Fi 下扫二维码，就能用手机看。只能看，不能操作。

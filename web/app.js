@@ -5074,10 +5074,10 @@
                   openai: "OPENAI_API_KEY" };
   // auto 那一句与 index.html #engine-note 的初值是同一句（首帧不闪另一种语言）
   var NOTES = {
-    auto: L("默认用本地模型：完全离线、不限量、字幕不出本机。",
-            "Uses a local model: fully offline, unlimited, and captions never leave this computer."),
-    hymt2: L("本地模型，离线免费。多数机器用这一档就够。",
-             "Local model, offline and free. Good enough for most computers."),
+    auto: L("装了本地模型就用本地模型翻译；没装时字幕文本会发送给 Google。",
+            "Uses a local model when one is installed. Without one, captions are sent to Google."),
+    hymt2: L("本地模型，免费，翻译在本机完成。多数机器用这一档就够。",
+             "Local model, free. Translation runs on this computer. Good enough for most computers."),
     "hymt2-7b": L("本地模型，术语更准，但会和语音识别抢内存，可能拖慢报警。",
                   "Local model with more accurate terms. It shares memory with speech recognition " +
                   "and can slow alerts."),

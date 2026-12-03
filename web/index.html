@@ -552,7 +552,7 @@
             <div id="engine-body" class="set-body hidden">
               <div class="engine-row">
                 <select id="engine-select">
-                  <option value="auto" data-en="Automatic (local first, free and offline)">自动（优先本地，离线免费）</option>
+                  <option value="auto" data-en="Automatic (local first, otherwise Google)">自动（优先本地，没有就用 Google）</option>
                   <option value="hymt2" data-en="Local Hy-MT2 1.8B">本地 Hy-MT2 1.8B</option>
                   <option value="hymt2-7b" data-en="Local Hy-MT2 7B (more accurate, uses more memory)">本地 Hy-MT2 7B（更准，更吃内存）</option>
                   <option value="deepl">DeepL API</option>
@@ -576,8 +576,8 @@
                        data-en-title="Only needed for an API key that isn’t scoped to a workspace. The ID is listed on the Workspaces page in the Claude Console. Leave it blank for a key scoped to a workspace.">
               </div>
               <div id="engine-note" class="engine-note"
-                   data-en="Uses a local model: fully offline, unlimited, and captions never leave this computer.">
-                默认用本地模型：完全离线、不限量、字幕不出本机。
+                   data-en="Uses a local model when one is installed. Without one, captions are sent to Google.">
+                装了本地模型就用本地模型翻译；没装时字幕文本会发送给 Google。
               </div>
             </div>
           </div>

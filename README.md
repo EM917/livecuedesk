@@ -326,6 +326,8 @@ A second file per session, the transcript, goes in `transcripts/`. It is written
 
 Copyright © 2026 [Elon Mei (EM917)](https://github.com/EM917). Released under the [MIT License](LICENSE).
 
+This is an independent project. It is not affiliated with, endorsed by, or sponsored by TikTok or ByteDance. TikTok is a trademark of its owner.
+
 ---
 
 <a id="zh"></a>
@@ -649,3 +651,5 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 - [Ollama](https://github.com/ollama/ollama)、[Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2) 和 [TranslateGemma](https://ollama.com/library/translategemma)：本地翻译
 
 Copyright © 2026 [Elon Mei (EM917)](https://github.com/EM917)，以 [MIT 许可](LICENSE) 发布。
+
+这是个人独立项目，与 TikTok 和字节跳动没有任何关联，也没有得到它们的认可或赞助。TikTok 是其所有者的商标。

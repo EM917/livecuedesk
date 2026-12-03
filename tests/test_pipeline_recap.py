@@ -179,10 +179,75 @@ def test_phone_viewing_and_the_float_window_never_get_recap():
     assert "recap" not in i18n.UI_FIELDS
 
 
+def _startup_flash_block():
+    """main.py 的 main_async 里那段「不是演示模式才接闪购、才算回顾摘要」的真代码（读语法树取出来，不 import main——
+    它导入时会 execv）。返回一个 async 函数 run(args, pipeline)：真的把那几行跑一遍。"""
+    import ast
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.AsyncFunctionDef) and n.name == "main_async")
+    node = next(n for n in ast.walk(fn)
+                if isinstance(n, ast.If) and ast.unparse(n.test) == "not args.demo"
+                and "attach_flash_sale" in ast.unparse(n))
+    wrapper = ast.parse("async def run(args, pipeline):\n    pass\n")
+    wrapper.body[0].body = [node]
+    ast.fix_missing_locations(wrapper)
+    scope = {}
+    exec(compile(wrapper, "main.py:startup-flash-block", "exec"), scope)
+    return scope["run"]
+
+
+def test_startup_does_not_wait_for_the_summary_even_if_it_hangs():
+    """审计文件多、摘要算得慢（这里让它永远算不完）时，启动这一段必须照样很快走完；摘要在后台任务里（真调了、没等）。"""
+    run_block = _startup_flash_block()
+    p = make()
+    calls = []
+
+    async def attach():
+        calls.append("attach")
+
+    async def hang():
+        calls.append("summary-started")
+        await asyncio.Event().wait()
+
+    p.attach_flash_sale = attach
+    p._publish_recap_summary = hang
+
+    async def go():
+        await asyncio.wait_for(run_block(SimpleNamespace(demo=False), p), timeout=2)   # 等了摘要就会在这里超时、红
+        await asyncio.sleep(0)                                                          # 让后台任务跑起来
+        started = list(calls)
+        pending = [t for t in p._bg_tasks if not t.done()]
+        for t in pending:
+            t.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+        return started, len(pending)
+
+    started, pending = asyncio.run(go())
+    assert started == ["attach", "summary-started"] and pending == 1
+
+
 def test_demo_mode_does_not_ask_for_the_summary():
-    src = (__import__("pathlib").Path(__file__).resolve().parent.parent / "main.py").read_text(encoding="utf-8")
-    block = src[src.index("if not args.demo:\n        await pipeline.attach_flash_sale()"):]
-    assert block.splitlines()[2].strip().startswith("pipeline._spawn(pipeline._publish_recap_summary())")
+    run_block = _startup_flash_block()
+    p = make()
+    calls = []
+
+    async def attach():
+        calls.append("attach")
+
+    async def summary():
+        calls.append("summary")
+
+    p.attach_flash_sale = attach
+    p._publish_recap_summary = summary
+
+    async def go():
+        await run_block(SimpleNamespace(demo=True), p)
+        await asyncio.sleep(0)
+        await asyncio.gather(*list(p._bg_tasks))
+    asyncio.run(go())
+    assert calls == [] and p.server.config["recap_summary"] is None
 
 
 def test_demo_mode_reads_no_real_record_for_the_page_or_the_summary(monkeypatch):

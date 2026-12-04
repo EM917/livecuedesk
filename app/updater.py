@@ -460,15 +460,18 @@ NODE_CHECK_TIMEOUT_SEC = 20
 FLASH_USERSCRIPT = FLASH_DIR + "/tiktok-flash-sale-autoroll.user.js"
 FLASH_HEADER_RE = re.compile(r"^(// @version\s+)(\S+)\s*$", re.M)
 FLASH_CONST_RE = re.compile(r"^(\s*const VERSION = ')([^']+)(';)", re.M)
+FLASH_PLAIN_VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 
 
 def _blank_flash_versions(text):
-    """把页面脚本里那两处版本号都抹成同一个占位。两处里任何一处不是正好一个 → None（调用方当作「换了」）。"""
+    """把页面脚本里那两处版本号都抹成同一个占位。两处里任何一处不是正好一个、或号不是「数字.数字.数字」 → None（调用方当作「换了」）。"""
     spans = []
     for regex in (FLASH_HEADER_RE, FLASH_CONST_RE):
         found = list(regex.finditer(text))
         if len(found) != 1:
             return None
+        if not FLASH_PLAIN_VERSION_RE.fullmatch(found[0].group(2)):
+            return None                           # 号不是「数字.数字.数字」（带反斜杠、引号之类的怪样子）：当作换了
         spans.append(found[0].span(2))            # 只换号本身那一段，别的字节（行尾空白、空行……）原样留着
     (s1, e1), (s2, e2) = sorted(spans)
     if s2 < e1:

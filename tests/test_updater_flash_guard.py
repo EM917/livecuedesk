@@ -821,9 +821,10 @@ def test_version_bump_with_launcher_also_changed_blocks(make_world, monkeypatch)
 
 
 def test_two_const_version_spots_in_the_new_version_block(make_world, monkeypatch):
-    # 新旧两版都有两处 const VERSION：抹完逐字节一样，只有「正好各一处」这条检查能把它挡下
-    w = _bump_world(make_world, _script("1.1.0", extra="run();\n", consts=2),
-                    old=_script("1.0.0", extra="run();\n", consts=2))
+    # 新旧两版都有两处 const VERSION；第二处两版一样，只有第一处升了号：抹掉第一处以后两版逐字节一样，
+    # 只有「正好各一处」这条检查能把它挡下
+    second = "  const VERSION = '9.9.9';\nrun();\n"
+    w = _bump_world(make_world, _script("1.1.0", extra=second), old=_script("1.0.0", extra=second))
     Fakes(monkeypatch, running=True)
     u, server, _pips = _updater()
 
@@ -899,3 +900,24 @@ def test_the_version_spot_patterns_match_the_stamping_tool():
         assert regex.flags & re.M
     script = re.findall(r'^SCRIPT_REL = "(.*)"$', source, re.M)
     assert script == [updater_mod.FLASH_USERSCRIPT]
+
+
+def test_two_header_version_spots_in_the_new_version_block(make_world, monkeypatch):
+    # 新旧两版都多带一行 // @version 9.9.9；只有第一处升了号：抹完两版一样，只有「正好各一处」能挡下
+    second = "run();\n// @version 9.9.9\n"
+    w = _bump_world(make_world, _script("1.1.0", extra=second), old=_script("1.0.0", extra=second))
+    Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+
+
+def test_a_version_written_in_a_odd_shape_counts_as_changed(make_world, monkeypatch):
+    # 新版 const VERSION 里的号写成 1.1.0\（带反斜杠），别处一字不差：号不是「数字.数字.数字」，当作换了
+    good = _script("1.1.0", extra="run();\n")
+    new = good.replace("const VERSION = '1.1.0';", "const VERSION = '1.1.0\\';")
+    assert new != good
+    _blocked_case(make_world, monkeypatch, new)

@@ -438,6 +438,8 @@ _HOME = "/ho" + "me/"
 
 _RE_ACCOUNT_LINK = re.compile(r"tiktok\.com/@([A-Za-z0-9_.]+)", re.IGNORECASE)
 _RE_AT_ACCOUNT = re.compile(r"(?<![A-Za-z0-9_.+%@\-])@([A-Za-z0-9_.]{3,30})(?![A-Za-z0-9_])")
+# 相对链接里的 /@账号/video/…、/@账号/live：@名字 后面紧跟 /video 或 /live（再后面是斜杠、问号、引号、空白或行尾）
+_RE_AT_ACCOUNT_PAGE = re.compile(r"/(?:video|live)(?=[/?\"'\s]|\Z)", re.IGNORECASE)
 _RE_EMAIL = re.compile(r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@"
                        r"(localhost\b|[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,})")
 _RE_PHONE_INTL = re.compile(r"\+\d(?:[ \-]?\d){7,14}(?!\d)")
@@ -451,10 +453,53 @@ _RE_PRIVATE_REPO = re.compile(r"github\.com[/:][^/\s]+/{}|[\w.\-]+/{}".format(
 _RE_LONG_NUMBER = re.compile(r"(?<!\d)\d{15,}(?!\d)")
 
 
+MASK_ALL_STARS_MAX = 3       # 这么多个字以内的词整个打成星号（两个字的名字不能露出一半）
+
+# 公开词表：这个项目的代码和文档本来就光明正大提到的平台名、产品名、域名、服务名、浏览器和系统名。
+# 只放任何人都知道的公开名字；不放任何主播、店铺、品牌、观众的名字。候选名单里的一条（去掉首尾空白、
+# 不分大小写）整条等于其中一个才去掉；只是包含、只是开头一样都不去。旧名拼着写，免得这个文件自己被扫到。
+PUBLIC_WORDS = frozenset(
+    [   # 直播平台和别的平台（名字和域名）
+        "tiktok", "tiktok shop", "tiktokshop", "tiktok live", "tiktok.com", "www.tiktok.com", "shop.tiktok.com",
+        "douyin", "抖音", "youtube", "youtube.com", "instagram", "facebook", "twitter", "telegram", "discord",
+        "wechat", "微信", "whatsapp", "amazon", "temu", "shopee", "lazada", "shopify", "ebay", "twitch",
+        # 店铺功能的叫法
+        "flash sale", "flashsale", "giveaway", "小黄车", "直播", "店铺", "商品", "订单", "闪购",
+        # 这个项目和闪购程序自己的新旧名字
+        "同传", "中控", "闪购助手", "livecuedesk", "live translator", "livetranslator", "tiktok-live-translator",
+        "tiktok live translator", "tiktok flash sale", "tlt", _PRIV_REPO_A, "flash sale helper", "flashsalehelper",
+        # 翻译、语音识别和模型服务
+        "deepl", "openai", "chatgpt", "gpt", "anthropic", "claude", "google", "google translate", "gemini",
+        "whisper", "azure", "microsoft", "baidu", "百度", "tencent", "腾讯", "alibaba", "阿里", "讯飞", "iflytek",
+        "deepseek", "elevenlabs",
+        # 浏览器、系统、常见工具和域名
+        "chrome", "google chrome", "safari", "firefox", "edge", "microsoft edge", "opera", "brave", "macos",
+        "mac", "windows", "linux", "ubuntu", "android", "ios", "iphone", "ipad", "apple", "python", "node",
+        "nodejs", "electron", "obs", "obs studio", "git", "github", "docker", "xcode", "github.com", "google.com",
+        "openai.com", "anthropic.com", "deepl.com", "apple.com", "microsoft.com", "localhost",
+    ])
+
+
+def filter_public(entries):
+    """公开词一道：整条等于公开词表里某个词才去掉。返回 (留下的条目, 去掉几条)。"""
+    kept, dropped = [], 0
+    for raw in entries:
+        if raw.strip().casefold() in PUBLIC_WORDS:
+            dropped += 1
+        else:
+            kept.append(raw)
+    return kept, dropped
+
+
 def mask(word):
-    """打码：首字母 + 星号 + 长度（只用来打印和对放行表，原词不出现）。"""
+    """打码：3 个字以内整个打成星号（只留长度）；更长的是首字母 + 星号 + 长度。
+    只用来打印和对放行表，原词不出现；所有打码输出都走这一个函数。"""
     word = word or ""
-    return "{}*{}".format(word[:1], len(word)) if word else "*0"
+    if not word:
+        return "*0"
+    if len(word) <= MASK_ALL_STARS_MAX:
+        return "*" * len(word)
+    return "{}*{}".format(word[:1], len(word))
 
 
 def current_login():
@@ -709,7 +754,9 @@ def shape_findings(text, login="", self_email=""):
             name = m.group(1).rstrip(".")
             if any(a <= m.start() < b for a, b in link_spans):     # 账号链接里的 @ 已经按链接报过了
                 continue
-            if len(name) < 3 or text[m.end():m.end() + 1] == "/":     # @scope/包名
+            if len(name) < 3:
+                continue
+            if text[m.end():m.end() + 1] == "/" and not _RE_AT_ACCOUNT_PAGE.match(text, m.end()):   # @scope/包名
                 continue
             if not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip():   # 行首的 @ 是装饰器
                 continue
@@ -962,11 +1009,13 @@ def run_scan(args):
     path = args.names or os.environ.get(ENV_VAR, "")
     listed = load_names(os.path.expanduser(path)) if path else None
     listed = listed or []
-    cands, by_dict, by_short, raw_cands, dict_lower = [], 0, 0, 0, None
+    cands, by_dict, by_short, raw_cands, dict_lower, public_n = [], 0, 0, 0, None, 0
     if deep:
         cand_path = os.path.expanduser(args.candidates or os.path.join(dev_dir(), CANDIDATES_FILE))
         raw = read_candidates(cand_path) or []
         raw_cands = len(raw)
+        if not args.no_public_filter:
+            raw, public_n = filter_public(raw)
         dict_path = os.path.expanduser(args.dict or DEFAULT_DICT)
         dict_lower = load_dict_lower(dict_path)
         if dict_lower is None:
@@ -1056,6 +1105,8 @@ def run_scan(args):
     if deep:
         out("候选名单 {} 条：词典去掉 {}、太短去掉 {}、变量名去掉 {}，剩 {} 条；人工名单 {} 条。".format(
             raw_cands, by_dict, by_short, len(var_notes), len(cands), len(listed)))
+        if not args.no_public_filter:
+            out("名单里有 {} 条被公开词过滤去掉。".format(public_n))
         for masked, n in var_notes:
             out("变量名那一道去掉：{}  出现 {} 行".format(masked, n))
         if args.no_self_allow:
@@ -1231,6 +1282,8 @@ def main(argv=None, stdin=None, confirm=None):
     ap.add_argument("--candidates", help="候选名单路径（默认 tlt-dev 目录下的 realnames-candidates.txt）")
     ap.add_argument("--dict", help="词典路径（默认 /usr/share/dict/words）")
     ap.add_argument("--allow", help="放行表路径（默认读环境变量 TLT_REALNAMES_ALLOW，再默认 tlt-dev 目录下的 realnames-allow.txt）")
+    ap.add_argument("--no-public-filter", action="store_true",
+                    help="关掉公开词过滤（候选名单里整条等于公开平台名、产品名那样的词本来会被去掉）")
     ap.add_argument("--no-self-allow", action="store_true", help="关掉主播本人放行")
     ap.add_argument("--install", action="store_true",
                     help="把钩子装进 --repo（默认当前目录）的 .git/hooks/pre-push，脚本拷到仓库外")

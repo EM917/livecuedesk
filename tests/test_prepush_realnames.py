@@ -737,8 +737,8 @@ def test_short_words_filter_keeps_four_letters_and_two_chinese_characters(mini):
     mini.commit("a.txt", "abc abcd 虚构 甲\n")
     code, out_, _ = mini.run()
     assert code == 1
-    assert "名单  a*4" in out_ and "名单  虚*2" in out_
-    assert "a*3" not in out_ and "甲*1" not in out_ and "甲" not in out_
+    assert "名单  a*4" in out_ and "名单  **" in out_          # 两个字的名字整个打成星号
+    assert "a*3" not in out_ and "甲*1" not in out_ and "甲" not in out_ and "虚" not in out_
 
 
 def _var_lines(n, word=FAKE_WORD):
@@ -784,7 +784,7 @@ def test_variable_name_filter_for_js_and_shell_ignores_strings_and_comments(mini
     assert "变量名那一道去掉" not in out_
 
 
-def _set_self(mini, name="Quentin Blorptastic", email="qblorp@mailhost.io"):
+def _set_self(mini, name="Quentin Blorptastic", email="qblorp" + "@" + "mailhost.io"):
     mini.gconf.write_text("[user]\n\tname = {}\n\temail = {}\n".format(name, email), encoding="utf-8")
 
 
@@ -805,12 +805,12 @@ def test_self_allow_hides_own_name_and_email_and_can_be_turned_off(mini):
 
 
 def test_self_identity_takes_whole_name_parts_of_four_or_more_letters_email_and_account(mini):
-    _set_self(mini, name="Jo Blorptastic", email="j.doe@mailhost.io")
+    _set_self(mini, name="Jo Blorptastic", email="j.doe" + "@" + "mailhost.io")
     _git(mini.repo, "remote", "add", "origin", "https://github.com/" + "acctname77" + "/something.git")
     bares, email = pr.self_identity()
     assert "jo" not in bares                               # 短于 4 个字的段不放行
     assert {"joblorptastic", "blorptastic", "jdoe@mailhostio", "jdoe", "acctname77"} <= bares
-    assert email == "j.doe@mailhost.io"
+    assert email == "j.doe" + "@" + "mailhost.io"
 
 
 def test_self_allow_needs_exact_equality_not_containment(mini):
@@ -840,13 +840,13 @@ def _shape_cases():
         ("@账号", "ping @" + "somehandle please", "ping @demo_anfitriona please", ("somehandle", "handle")),
         ("邮箱", "mail " + "carol" + "@" + "mailhost.io", "mail someone" + "@" + "example.com", ("carol", "mailhost")),
         ("手机号", "call " + "+" + "442079460123", "call +" + "1" * 10, ("442079460123", "79460123")),
-        ("手机号", "call " + "138" + "00138000", "call 13900000000", ("13800138000", "00138000")),
+        ("手机号", "call " + "138" + "00138000", "call 13900000000", ("138" + "00138000", "00138000")),
         ("本机路径", "cd " + users + "jdoe99/proj", "cd " + users + "x/proj", ("jdoe99",)),
         ("本机路径", "cd " + "C:\\" + "Us" + "ers\\jdoe99\\proj", "cd C:\\" + "Us" + "ers\\<name>\\proj", ("jdoe99",)),
         ("私有链接", "see https://acme." + "fei" + "shu" + ".cn/docx/abc", "see the docs", ("acme.", "docx/abc", "shu.cn")),
         ("私有链接", "https://github.com/someone/" + "flash-sale" + "-helper", "https://github.com/someone/other",
          ("flash-sale", "sale-helper")),
-        ("长编号", "id 20261203" + "123456789", "id 1" + "0" * 14 + "1", ("20261203123456789", "123456789")),
+        ("长编号", "id 20261203" + "123456789", "id 1" + "0" * 14 + "1", ("20261203" + "123456789", "123456789")),
     ]
 
 
@@ -873,7 +873,7 @@ def test_shapes_off_without_deep(mini, monkeypatch, tmp_path):
 
 
 def test_account_allowance_is_by_whole_name_and_prefix_not_containment(mini):
-    mini.commit("a.txt", "https://www.tiktok" + ".com/@my_test_streamer\n")
+    mini.commit("a.txt", "https://www.tiktok" + ".com/@" + "my_test_streamer\n")
     code, out_, _ = mini.run()
     assert code == 1 and "账号链接" in out_
     mini.commit("a.txt", "https://www.tiktok" + ".com/@test_streamer\nping @zzfoo\n")
@@ -1108,3 +1108,76 @@ def test_unreadable_object_exits_two_instead_of_scanning_zero(mini, tmp_path):
         assert code == 2, (deep, out_, err)
         assert "读不出内容" in err and "这次不算查过" in err, err
         assert "命中 0 条" not in out_
+
+
+# ---- 小补单一：公开词过滤、打码别露太多、相对链接里的账号 ----------------------------------------
+
+def test_public_word_candidates_are_dropped_and_only_the_count_is_reported(mini):
+    mini.cands.write_text("tiktok\n  Chrome  \nYOUTUBE.COM\n{}\n".format(FAKE_WORD), encoding="utf-8")
+    mini.commit("a.txt", "tiktok chrome youtube.com\n{}\n".format(FAKE_WORD))
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert out_.count("a.txt:") == 1 and "a.txt:2  名单  z*16" in out_, out_
+    assert "名单里有 3 条被公开词过滤去掉。" in out_.splitlines()
+    for word in ("tiktok", "chrome", "youtube"):
+        assert word not in out_.casefold().replace("tiktok shop", ""), word
+
+
+def test_public_filter_needs_the_whole_entry_not_a_part_of_it(mini):
+    mini.cands.write_text("tiktokfan99\nchromebookx\nmy tiktok shop\n", encoding="utf-8")
+    mini.commit("a.txt", "tiktokfan99\nchromebookx\nmy tiktok shop\n")
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert out_.count("a.txt:") == 3, out_                 # 只是包含、只是开头一样：都照拦
+    assert "名单里有 0 条被公开词过滤去掉。" in out_.splitlines()
+
+
+def test_no_public_filter_switch_gives_back_the_old_behavior(mini):
+    mini.cands.write_text("tiktok\nchrome\n{}\n".format(FAKE_WORD), encoding="utf-8")
+    mini.commit("a.txt", "tiktok\nchrome\n{}\n".format(FAKE_WORD))
+    code, out_, _ = mini.run("--no-public-filter")
+    assert code == 1 and out_.count("a.txt:") == 3, out_
+    assert "公开词" not in out_
+    assert "候选名单 3 条：词典去掉 0、太短去掉 0、变量名去掉 0，剩 3 条；人工名单 0 条。" in out_
+
+
+def test_public_filter_does_not_touch_the_hand_picked_list_or_the_plain_tree_mode(mini, monkeypatch, tmp_path):
+    names = tmp_path / "names.txt"
+    names.write_text("tiktok\n", encoding="utf-8")
+    monkeypatch.setenv(pr.ENV_VAR, str(names))
+    mini.commit("a.txt", "tiktok\n")
+    code, out_, _ = mini.run(deep=False, base=False)
+    assert code == 1 and "a.txt:1  名单  t*6" in out_, out_
+
+
+def test_public_word_table_is_lowercase_trimmed_and_has_no_person_like_entries():
+    assert all(w == w.strip().casefold() and w for w in pr.PUBLIC_WORDS)
+    assert "tiktok" in pr.PUBLIC_WORDS and "chrome" in pr.PUBLIC_WORDS
+
+
+@pytest.mark.parametrize("word,masked", [
+    ("甲", "*"), ("虚构", "**"), ("张三丰", "***"), ("ab", "**"), ("abc", "***"),
+    ("abcd", "a*4"), ("虚构小铺", "虚*4"), ("zorblaxfictional", "z*16"), ("", "*0")])
+def test_mask_stars_everything_up_to_three_characters(word, masked):
+    assert pr.mask(word) == masked
+
+
+def test_short_names_are_masked_in_the_real_output_too(mini):
+    mini.cands.write_text("虚构\n", encoding="utf-8")
+    mini.commit("a.txt", "x 虚构 y\n")
+    code, out_, err = mini.run("--no-public-filter")
+    assert code == 1 and "a.txt:1  名单  **" in out_, out_
+    assert "虚" not in out_ + err
+
+
+def test_relative_account_pages_are_reported_but_package_scopes_are_not(mini):
+    bad = ['<a href="/@' + 'qzxwvuhandle/video/123">x</a>', "go /@" + "qzxwvuhandle/live", "go /@" + "qzxwvuhandle/live?x=1",
+           "u = '/@" + "qzxwvuhandle/live'", "go /@" + "qzxwvuhandle/video"]
+    for i, line in enumerate(bad):
+        mini.commit("a.html", line + "\n", message="m{}".format(i))
+        code, out_, err = mini.run()
+        assert code == 1 and "a.html:1  @账号" in out_, (line, out_)
+        assert "qzxwvuhandle" not in (out_ + err), line
+    mini.commit("a.html", "import x  # @types/node, dir/@scope/pkg, /@scope/videos and /@scope/liveness\n")
+    code, out_, _ = mini.run()
+    assert code == 0, out_

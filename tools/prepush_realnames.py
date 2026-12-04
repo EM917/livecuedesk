@@ -469,11 +469,11 @@ PUBLIC_WORDS = frozenset(
         "同传", "中控", "闪购助手", "livecuedesk", "live translator", "livetranslator", "tiktok-live-translator",
         "tiktok live translator", "tlt", _PRIV_REPO_A, "flash sale helper", "flashsalehelper",
         # 翻译、语音识别和模型服务
-        "deepl", "openai", "gpt", "anthropic", "google", "google translate", "whisper", "microsoft",
+        "deepl", "openai", "gpt", "anthropic", "google", "google translate", "microsoft",
         "tencent", "腾讯",
         # 浏览器、系统、常见工具和域名
-        "chrome", "google chrome", "safari", "firefox", "edge", "microsoft edge", "brave", "macos",
-        "windows", "linux", "ubuntu", "ios", "iphone", "apple", "python", "node", "nodejs", "electron", "obs",
+        "chrome", "google chrome", "safari", "firefox", "microsoft edge", "macos",
+        "windows", "linux", "ubuntu", "ios", "iphone", "python", "node", "nodejs", "electron", "obs",
         "git", "github", "xcode", "github.com", "openai.com", "anthropic.com", "deepl.com", "apple.com",
         "localhost",
     ])

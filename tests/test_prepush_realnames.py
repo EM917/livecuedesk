@@ -1155,7 +1155,7 @@ def test_public_word_table_is_lowercase_trimmed_and_has_no_person_like_entries()
     assert "tiktok" in pr.PUBLIC_WORDS and "chrome" in pr.PUBLIC_WORDS
     # 像人名、昵称、星座、小名的词不放进公开词表；以及这棵树别处从没提过的公司名、平台名也不放
     for w in ("claude", "gemini", "阿里", "mac", "amazon", "opera", "ipad", "temu", "alibaba", "twitter",
-              "douyin", "shopee", "百度", "讯飞"):
+              "douyin", "shopee", "百度", "讯飞", "apple", "brave", "edge", "whisper"):
         assert w not in pr.PUBLIC_WORDS, w
 
 

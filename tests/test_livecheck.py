@@ -200,3 +200,93 @@ def test_asking_the_real_helper_from_a_test_is_caught(socket_net_hits):
     assert N.installed() and N.MODE == "strict"
     assert livecheck.helper_probe() is None
     assert [h[1:] for h in socket_net_hits] == [("connect", "127.0.0.1:9334", "live")]
+
+
+def recording_ps(table):
+    """假的 running：按 table（式子 -> 有没有）回答，并记下每次被问的式子。"""
+    asked = []
+
+    def running(pattern):
+        asked.append(pattern)
+        return table.get(pattern, False)
+    return running, asked
+
+
+def old_verdict(running, helper_probe):
+    """改之前的判法：照原来的写法一字不差（文件夹名写死在 and 后面）。"""
+    if running("tiktokcdn"):
+        return "live stream: 同传程序在拉直播流", 0
+    seen = helper_probe()
+    if seen is not None:
+        return "live stream: " + seen, 0
+    if running(r"main\.py") and running("tiktok-live-translator"):
+        return "app main: 同传程序开着", 0
+    return "idle", 1
+
+
+@pytest.mark.parametrize("stream", [True, False])
+@pytest.mark.parametrize("helper", ["9334 上有应答", None])
+@pytest.mark.parametrize("main_py", [True, False])
+@pytest.mark.parametrize("old_name", [True, False])
+def test_with_only_the_old_name_nothing_changed(monkeypatch, stream, helper, main_py, old_name):
+    """表里只有旧名字时，16 种进程表下：打印的行、退出码、被问的式子的顺序，和改之前的判法逐条一样。"""
+    table = {"tiktokcdn": stream, r"main\.py": main_py, "tiktok-live-translator": old_name}
+    probe_calls = []
+
+    def probe():
+        probe_calls.append(1)
+        return helper
+
+    old_running, old_asked = recording_ps(table)
+    expected = old_verdict(old_running, probe)
+    expected_probe_calls = len(probe_calls)
+    del probe_calls[:]
+    new_running, new_asked = recording_ps(table)
+    monkeypatch.setattr(livecheck, "running", new_running)
+    monkeypatch.setattr(livecheck, "helper_probe", probe)
+    assert livecheck.verdict() == expected
+    assert new_asked == old_asked
+    assert len(probe_calls) == expected_probe_calls
+    assert livecheck.INSTALL_DIR_NAMES == ("tiktok-live-translator",)
+
+
+@pytest.mark.parametrize("procs,line,code", [
+    ((r"main\.py", "zz-new-repo"), "app main: 同传程序开着", 0),
+    ((r"main\.py", "tiktok-live-translator"), "app main: 同传程序开着", 0),
+    ((r"main\.py",), "idle", 1),
+    (("zz-new-repo", "tiktok-live-translator"), "idle", 1),      # 没有 main.py：光有文件夹名不算
+])
+def test_either_name_in_the_table_counts(monkeypatch, procs, line, code):
+    monkeypatch.setattr(livecheck, "INSTALL_DIR_NAMES", ("tiktok-live-translator", "zz-new-repo"))
+    monkeypatch.setattr(livecheck, "running", fake_ps(*procs))
+    monkeypatch.setattr(livecheck, "helper_probe", lambda: None)
+    assert livecheck.verdict() == (line, code)
+
+
+def test_without_main_py_no_name_is_asked(monkeypatch):
+    monkeypatch.setattr(livecheck, "INSTALL_DIR_NAMES", ("tiktok-live-translator", "zz-new-repo"))
+    running, asked = recording_ps({})
+    monkeypatch.setattr(livecheck, "running", running)
+    monkeypatch.setattr(livecheck, "helper_probe", lambda: None)
+    assert livecheck.verdict() == ("idle", 1)
+    assert asked == ["tiktokcdn", r"main\.py"]
+
+
+def test_every_name_in_the_table_is_safe_as_a_pgrep_pattern():
+    import re
+    assert livecheck.INSTALL_DIR_NAMES
+    for name in livecheck.INSTALL_DIR_NAMES:
+        assert re.fullmatch(r"[A-Za-z0-9 -]+", name), name
+        assert name == name.strip(" "), name
+
+
+def test_names_are_case_sensitive(monkeypatch):
+    """pgrep 分大小写：表里怎么写就怎么认。进程表这里用假的，按式子原样比。"""
+    monkeypatch.setattr(livecheck, "INSTALL_DIR_NAMES", ("tiktok-live-translator", "Zz New Repo"))
+    monkeypatch.setattr(livecheck, "helper_probe", lambda: None)
+    cmdlines = ["python Zz New Repo/main.py"]
+    monkeypatch.setattr(livecheck, "running",
+                        lambda p: any(p.replace("\\.", ".") in c for c in cmdlines))     # 按原样、分大小写地比
+    assert livecheck.verdict() == ("app main: 同传程序开着", 0)
+    cmdlines[:] = ["python zz new repo/main.py"]
+    assert livecheck.verdict() == ("idle", 1)

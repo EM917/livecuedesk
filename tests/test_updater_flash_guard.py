@@ -50,7 +50,7 @@ def _git(cwd, *args):
     return r.stdout.strip()
 
 
-def _commit(repo, files, version=None):
+def _commit(repo, files, version=None, exec_bit=None):
     for name, text in files.items():
         path = repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -58,6 +58,8 @@ def _commit(repo, files, version=None):
     if version is not None:
         (repo / "VERSION").write_text(version + "\n", encoding="utf-8")
     _git(repo, "add", "-A")
+    if exec_bit:                                 # 造权限变化用 update-index（CI 有 Windows 那一格，不用 chmod）
+        _git(repo, "update-index", "--chmod=+x", exec_bit)
     _git(repo, "commit", "-q", "-m", "c")
     return _git(repo, "rev-parse", "HEAD")
 
@@ -80,7 +82,7 @@ def make_world(monkeypatch, tmp_path):
     monkeypatch.setattr(updater_mod.asyncio, "sleep", lambda *_a, **_k: real_sleep(0))
     monkeypatch.setattr(updater_mod, "managed_env", lambda root: False)
 
-    def make(flash=True, deleted=False, userscript=None, launcher_changes=False):
+    def make(flash=True, deleted=False, userscript=None, launcher_changes=False, exec_bit=False):
         origin, dev, install = tmp_path / "origin.git", tmp_path / "dev", tmp_path / "install"
         _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
         _git(tmp_path, "clone", "-q", str(origin), str(dev))
@@ -93,7 +95,7 @@ def make_world(monkeypatch, tmp_path):
             files = {USERSCRIPT: userscript[1]}
             if launcher_changes:
                 files[LAUNCHER] = "export const v = 2;\n"
-            c["v1.1.0"] = _commit(dev, files, "1.1.0")
+            c["v1.1.0"] = _commit(dev, files, "1.1.0", exec_bit=USERSCRIPT if exec_bit else None)
         elif flash and deleted:
             (dev / USERSCRIPT).unlink()
             c["v1.1.0"] = _commit(dev, {LAUNCHER: "export const v = 2;\n"}, "1.1.0")
@@ -767,9 +769,9 @@ def _script(old_ver, new_ver=None, extra="", consts=1):
         new_ver, const, extra)
 
 
-def _bump_world(make_world, new, launcher_changes=False, old=None):
+def _bump_world(make_world, new, launcher_changes=False, old=None, exec_bit=False):
     return make_world(userscript=(old if old is not None else _script("1.0.0", extra="run();\n"), new),
-                      launcher_changes=launcher_changes)
+                      launcher_changes=launcher_changes, exec_bit=exec_bit)
 
 
 def test_only_the_two_version_spots_changed_and_flash_running_does_not_block(make_world, monkeypatch):
@@ -859,6 +861,33 @@ def test_a_version_only_script_still_gets_the_old_treatment_when_not_utf8(make_w
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+
+
+def _blocked_case(make_world, monkeypatch, new, exec_bit=False):
+    w = _bump_world(make_world, new, exec_bit=exec_bit)
+    Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+
+
+def test_a_version_bump_plus_a_trailing_space_after_the_header_version_blocks(make_world, monkeypatch):
+    new = _script("1.1.0", extra="run();\n").replace("// @version 1.1.0\n", "// @version 1.1.0 \n")
+    assert new != _script("1.1.0", extra="run();\n")
+    _blocked_case(make_world, monkeypatch, new)
+
+
+def test_a_version_bump_plus_an_extra_blank_line_after_the_header_version_blocks(make_world, monkeypatch):
+    new = _script("1.1.0", extra="run();\n").replace("// @version 1.1.0\n", "// @version 1.1.0\n\n")
+    assert new != _script("1.1.0", extra="run();\n")
+    _blocked_case(make_world, monkeypatch, new)
+
+
+def test_a_version_bump_plus_a_permission_change_blocks(make_world, monkeypatch):
+    _blocked_case(make_world, monkeypatch, _script("1.1.0", extra="run();\n"), exec_bit=True)
 
 
 def test_the_version_spot_patterns_match_the_stamping_tool():

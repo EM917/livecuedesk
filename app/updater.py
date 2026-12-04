@@ -464,10 +464,16 @@ FLASH_CONST_RE = re.compile(r"^(\s*const VERSION = ')([^']+)(';)", re.M)
 
 def _blank_flash_versions(text):
     """把页面脚本里那两处版本号都抹成同一个占位。两处里任何一处不是正好一个 → None（调用方当作「换了」）。"""
-    if len(FLASH_HEADER_RE.findall(text)) != 1 or len(FLASH_CONST_RE.findall(text)) != 1:
+    spans = []
+    for regex in (FLASH_HEADER_RE, FLASH_CONST_RE):
+        found = list(regex.finditer(text))
+        if len(found) != 1:
+            return None
+        spans.append(found[0].span(2))            # 只换号本身那一段，别的字节（行尾空白、空行……）原样留着
+    (s1, e1), (s2, e2) = sorted(spans)
+    if s2 < e1:
         return None
-    text = FLASH_HEADER_RE.sub(lambda m: m.group(1) + "0.0.0", text)
-    return FLASH_CONST_RE.sub(lambda m: m.group(1) + "0.0.0" + m.group(3), text)
+    return text[:s1] + "0.0.0" + text[e1:s2] + "0.0.0" + text[e2:]
 
 
 def _on_macos():
@@ -1536,6 +1542,13 @@ class Updater:
     async def _userscript_only_version_changed(self, target):
         """页面脚本新旧两版只差那两处版本号吗？读不到、不是 UTF-8、某处版本号不是正好一个、抹完还有不同 → False
         （宁可多挡）。用的是 _flash_files_changed 同一套 git 子进程（同样的超时）。"""
+        code, raw, _ = await self._git("diff", "--raw", "--no-renames", "-z", "HEAD", target, "--", FLASH_USERSCRIPT)
+        fields = raw.split("\0")[0].split() if code == 0 else []
+        if len(fields) < 5 or not fields[0].startswith(":"):
+            return False
+        old_mode, new_mode = fields[0].lstrip(":"), fields[1]
+        if old_mode != new_mode or old_mode not in ("100644", "100755"):     # 权限变了、不是普通文件：当作换了
+            return False
         texts = []
         for rev in ("HEAD", target):
             code, content, _ = await self._git("cat-file", "blob", rev + ":" + FLASH_USERSCRIPT)

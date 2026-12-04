@@ -1,7 +1,7 @@
 """领域词表：一份数据，三处生效。
 
 带货直播的翻译错误里，商品名/成分名是最容易修也最值得修的一类——通用模型没
-见过 "Quema Lonja"、"moringa"、"sea moss"，换多大的模型都不会自动变对，但一张
+见过 "Cablecito"、"moringa"、"sea moss"，换多大的模型都不会自动变对，但一张
 几十条的词表就能钉死。三处注入：
 
   1. 识别热词  —— 拼成一句自然的西语提示喂给 Whisper 的 initial_prompt，
@@ -35,7 +35,7 @@ BRAND_ASR_TERMS = 3
 
 # 兜底替换的词边界只认**拉丁**字母、数字、下划线（含带重音的拉丁字母，如 ñ é ü）。
 # 不能用 \w：Python 3 里它把汉字也算词字符，而译文里品牌名两侧常紧挨着汉字——
-# 「试试Quema Lonja吧」「我喜欢moringa茶」——两侧都是 \w，整条词表永远替换不上。
+# 「试试Cablecito吧」「我喜欢moringa茶」——两侧都是 \w，整条词表永远替换不上。
 # 汉字相邻要放行；拉丁词内部（moringas、xmoringa）仍然拦住，免得把别的词切碎。
 _LATIN_WORD_CHARS = r"A-Za-z0-9_\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff"
 

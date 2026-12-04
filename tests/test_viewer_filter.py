@@ -104,8 +104,8 @@ def test_derived_english_fields_only_come_from_the_base_field(monkeypatch):
 
 def test_derived_english_fields_are_scrubbed_and_capped_too():
     """派生值同样过 scrub_text：英文里的绝对路径也换成「…」。上限另算（英文长 2–3 倍）。"""
-    text = L("审计日志写不进去：/Users/elonmei/logs/session-1.jsonl",
-             "Can’t write the audit log: /Users/elonmei/logs/session-1.jsonl " + "x" * 500)
+    text = L("审计日志写不进去：/Users/x/logs/session-1.jsonl",
+             "Can’t write the audit log: /Users/x/logs/session-1.jsonl " + "x" * 500)
     why = L("超时", "Timed out at https://api.example.com/v2?key=1 " + "y" * 500)
     with i18n.use("en"):
         inc = viewer.filter_payload({"type": "incident", "id": "audit", "text": text})
@@ -173,7 +173,7 @@ def test_comment_source_normalizes_backend_and_drops_detail():
 def test_incident_text_goes_through_scrub():
     out = viewer.filter_payload({
         "type": "incident", "id": "audit", "level": "warn", "ts": 3.0,
-        "text": "审计日志写不进去：/Users/elonmei/logs/session-1.jsonl"})
+        "text": "审计日志写不进去：/Users/x/logs/session-1.jsonl"})
     assert "/Users" not in out["text"]
     assert "…" in out["text"]
 
@@ -243,8 +243,8 @@ def test_demo_flag_only_survives_when_it_is_literally_true():
     ("看这里 https://tiktok.com/@a/live?sign=1 就是它", "https://"),
     ("ws://127.0.0.1:8765/ws 连不上", "ws://"),
     ("装在 example.com/downloads/x.zip 里", "example.com/"),
-    ("审计在 /Users/elonmei/logs/session.jsonl", "/Users"),
-    ("装在 C:\\Users\\elon\\AppData\\models 下", "C:\\Users"),
+    ("审计在 /Users/x/logs/session.jsonl", "/Users"),
+    ("装在 C:\\Users\\x\\AppData\\models 下", "C:\\Users"),
     ("模型在 ~/Library/Caches/whisper 里", "~/Library"),
 ])
 def test_scrub_text_removes_addresses_and_paths(raw, gone):

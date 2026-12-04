@@ -6758,7 +6758,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 始终指同一个对象，否则审计里的 engine 会记成换挡后的那个
         tr = self.translator
         # 词表两处生效：把本句命中的词条拼进提示词，译文回来再做兜底替换。
-        # 商品名/自造词（Quema Lonja、moringa）通用模型必错，而且换多大的
+        # 商品名/自造词（Cablecito、moringa）通用模型必错，而且换多大的
         # 模型都不会自动变对——这类错误只能靠词表钉死。
         text, hint = self._for_translation(job["text"])
         # 这一次调用的结局按任务隔离（见 translator.translate_call_outcome）：报警上下文翻译

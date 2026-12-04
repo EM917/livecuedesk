@@ -39,9 +39,11 @@ from app.translator import engine_label, mask_key, restore_engine
 from app.updater import RELEASES_URL, update_check_note
 
 FAKE_TOKEN = "fake-token-not-a-real-secret-0000000000"   # viewer.js 只认片段里的 #k=
-# 主播名是虚构的。docs/i18n-style.md §4、web/style.css 量版面写的也是这个名字：它和当初量版面用的那个
-# 15 个字母的名字同宽，SF 字体 11–20px、400–700 字重、中英两种页面下逐 1/64 像素量过，顶栏的余量数字不变
-STREAMER = "beltranlulaalal"
+# 主播名是虚构的。docs/i18n-style.md §4、web/style.css 量版面写的也是这个名字。字符数相同不等于同宽：
+# 它是按「画出来的宽度」挑的，用系统字体估算（没起浏览器），12px 常规字重下 "Live · @名字" 和当初量版面用的
+# 那个名字相差不到 1px（约 123px），11–20px、常规到粗体各档也在 1px 内。余量数字照这个估算沿用，没有逐像素重量过；
+# 页面扫描（--steps dom）跑过才算坐实，扫描红了先看这两处名字的宽度
+STREAMER = "demo_lilatrelli"
 RECENT = (STREAMER, "demo_cosas01", "demo_ropa01", "demo_moda01")
 BRAND_ID = "acme"
 BRAND_ZH = "艾可美天然护肤旗舰店"              # 中文品牌名（数据，虚构）
@@ -91,8 +93,9 @@ FLASH_BASES = ("live-flash", "live-flash" + EXTRA)
 FLASH_WIDE = 1400
 FLASH_WIDE_WIDTHS = (FLASH_WIDE, 1600)
 HOME_BASES = ("home-idle", "home-zh", "home-flash", "home-flash-zh")
-# §4.1 中文列的基线品牌（标签约 143px）；BRAND_ZH 的标签顶到 160px 上限。名字是虚构的，文档里的基线品牌也写它，
-# 和当初量 §4.1 用的那个品牌名同宽（同 STREAMER，逐 1/64 像素量过）
+# §4.1 中文列的基线品牌（标签约 143px）；BRAND_ZH 的标签顶到 160px 上限。名字是虚构的，文档里的基线品牌也写它。
+# 宽度是按系统字体估算的（同 STREAMER，没起浏览器）："Brand · 名字" 和当初量 §4.1 用的那个品牌名相差不到 1px；
+# 字符数不必一样，宽度对上才是要点
 ZH_QUIET_BRAND = "Estrella Mar Sur"
 # 首页标题区右上角的「中文 / English」两段切换（用户 2026-10-29）和它旁边的图标、标题，以及界面语言那一行的名字和摘要
 HOME_LANG_MEASURE = ("#lang-quick", "#lang-quick-zh", "#lang-quick-en", ".sp-glyph", ".sp-title",

@@ -8,6 +8,7 @@
   `tests/test_i18n_static_html.py`（G5 静态页）。按钮名、禁用词、例外清单这些规则表在 `tests/i18n_rules.py`，
   改表要写理由。本地看全仓的对：`python3 tools/i18n_pairs.py --list`。
 - 无损证明：`tools/i18n_strip_check.py`（只加英文的提交）、`tools/i18n_const_check.py`（只收常量的提交）。
+- 这份文档里出现的品牌名、账号名（如 Estrella Mar Sur、@demo_lilatrelli、@tiendademo101）都是编的示例，不对应任何真实品牌或账号。
 
 来源：2026-09-28 按 `web/index.html`、`web/*.js`、`web/style.css`、四份界面文字清单、9 张中文界面截图，
 以及 `README.md` 里已经在用的英文术语整理。文中的 `文件:行号` 指那一天的代码（584e1ea），之后会漂移，以文字内容为准。
@@ -775,7 +776,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 |---|---:|---:|---|
 | 左右内边距 16+16 | 32 | 32 | |
 | `.brand` 和 `.controls` 之间的 gap | 16 | 16 | |
-| 状态胶囊（点 + 文字 + 内边距） | 170 | 159 | “Live · @beltranlulaalal” 比中文还窄 |
+| 状态胶囊（点 + 文字 + 内边距） | 170 | 159 | “Live · @demo_lilatrelli” 比中文还窄 |
 | gap | 8 | 8 | |
 | 品牌标签（上限 160） | 143 | 154 | “Brand · Estrella Mar Sur” |
 | 「字幕译成」下拉 | 144 | 144 | 选项都是各语言的自称，**不受界面语言影响**。这一列是 2026-10-20 以前 13 种时量的，最宽的一项是 “Bahasa Indonesia”。现在只列四种，下拉是 116（G10 实测）；设置里存着四种以外的语言时会补一项，最宽的补出来的仍是 Bahasa Indonesia，回到 144。所以本表按 144 算的是上限。直播中的 G10 两种都量：`live-full@宽度`、`live-float@宽度` 等目标是 en（116），同名加 `-extra` 的目标是 id（144，下拉补了一项并选中它） |
@@ -907,7 +908,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 - **R2 1101–1199px 区间品牌标签被压扁。** 手机同看按钮露出文字的断点，英文版改到 1200，见 §4.2。
 - **R3 换主播的确认按钮会溢出（中文版已经有这个问题）。**
   - `#switch-confirm` 是 `width:100%`，而 `.btn` 设了 `white-space:nowrap`。浮层内宽只有 388px。
-  - 中文武装态「再点一次：改听 @tiendademo101（停止监听 @beltranlulaalal）」估算 415px，**现在就会溢出**。
+  - 中文武装态「再点一次：改听 @tiendademo101（停止监听 @demo_lilatrelli）」估算 415px，**现在就会溢出**。
   - 英文改成 “Click Again to Switch to @B”，TikTok 用户名最长 24 字符时约 335px，放得下。
   - 建议再加一道 CSS 保险：`#switch-confirm { white-space: normal; height: auto; min-height: 36px; }`，两种语言都受益。
 - **R4 手机页的状态胶囊不会缩。**
@@ -975,7 +976,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 ### 4.4 落地与实测（提交 L1，2026-09-29）
 
 上面 §4.1 的估算按「报警关」算。G10 的 `live-full` 场景是满编（主播 + 报警开 + 品牌 + 2 人在看），
-PR #69 的 CI dom-scan（macOS 跑器）截图逐项量出来：状态胶囊 154px（其中 “Live · @beltranlulaalal” 123）、
+PR #69 的 CI dom-scan（macOS 跑器）截图逐项量出来：状态胶囊 154px（其中 “Live · @demo_lilatrelli” 123）、
 “Alerts on” 68、品牌标签上限 160；1101px 时控件区 808（“Phone Viewing · 2” 147，两个 A 连间距 34）。
 按比例分摊负空间，五档宽度下主播名都被截（只剩 72–103px），1101px 时品牌标签只剩 58px。
 

@@ -70,7 +70,7 @@ def world(monkeypatch, tmp_path):
                                            encoding="utf-8")
     (tmp_path / "profiles").mkdir()
     (tmp_path / "profiles" / "brisafakeperson.example.txt").write_text(
-        "la limpieza => 排毒粉\nD3 K2 => D3 K2 维生素滴剂\n", encoding="utf-8")
+        "termo chiquito => 示例保温杯\nel cargador rápido => 20W 快充充电器\n", encoding="utf-8")
     (tmp_path / "brands").mkdir()
     # 虚构品牌：这份词表只给 test_dalia_with_brand_then_without 用，内容和 id
     # 都不对应任何真实品牌——个人使用的品牌词表不进仓库，见 brands/README.md
@@ -123,7 +123,7 @@ def test_brisa_elena_brisa_round_trip(world):
     try:
         # ---- 第一场：Brisa ----
         h1 = begin(BRISA)
-        assert p.glossary.matching("ya pagó la limpieza")[0][1] == "排毒粉"
+        assert p.glossary.matching("ya pagó termo chiquito")[0][1] == "示例保温杯"
         assert p.glossary.matching("todo en el carrito")[0][1] == "小黄车"
         gid_brisa = gid()
         name_brisa = deepl._glossary_ids[("es", "zh")][0]
@@ -135,7 +135,7 @@ def test_brisa_elena_brisa_round_trip(world):
 
         # ---- 第二场：Elena（无 profile）----
         h2 = begin(ELENA)
-        assert p.glossary.matching("ya pagó la limpieza") == []   # 不再排毒粉
+        assert p.glossary.matching("ya pagó termo chiquito") == []   # 不再示例保温杯
         assert p.glossary.matching("todo en el carrito")[0][1] == "小黄车"
         gid_elena = gid()
         name_elena = deepl._glossary_ids[("es", "zh")][0]
@@ -148,7 +148,7 @@ def test_brisa_elena_brisa_round_trip(world):
 
         # ---- 第三场：切回 Brisa ----
         h3 = begin(BRISA)
-        assert p.glossary.matching("ya pagó la limpieza")[0][1] == "排毒粉"
+        assert p.glossary.matching("ya pagó termo chiquito")[0][1] == "示例保温杯"
         gid_back = gid()
         name_back = deepl._glossary_ids[("es", "zh")][0]
         assert name_back == name_brisa                # 同内容 → 同指纹

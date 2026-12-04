@@ -285,17 +285,17 @@ def test_phone_plus_the_streamers_own_handle_is_just_a_phone_note():            
 
 
 def test_an_email_address_is_a_contact_not_a_link():                                # #31
-    assert cg.url_hits(cg.light("mi correo es maria.lopez88@gmail.com")) == []
-    assert cg.email_hits(cg.light("mi correo es maria.lopez88@gmail.com")) == ["maria.lopez88@gmail.com"]
-    r = judge("mi correo es maria.lopez88@gmail.com para el recibo")
+    assert cg.url_hits(cg.light("mi correo es maria.lopez88@example.com")) == []
+    assert cg.email_hits(cg.light("mi correo es maria.lopez88@example.com")) == ["maria.lopez88@example.com"]
+    r = judge("mi correo es maria.lopez88@example.com para el recibo")
     assert (r["lvl"], r["cats"], r["tier"]) == ("note", ["promo_contact"], "struct")
-    for text in ("mandame mensaje a maria.lopez88@gmail.com", "vengan a mi live maria@gmail.com",
-                 "escribeme a juan@gmail.com"):
+    for text in ("mandame mensaje a maria.lopez88@example.com", "vengan a mi live maria@example.com",
+                 "escribeme a juan@example.com"):
         r = judge(text)
         assert r["lvl"] == "alert" and "promo_link" not in r["cats"], text
         assert not cg.auto_markable(r) or r["tier"] == "red"
     # 邮箱用户名里的数字不是电话
-    assert cg.phone_hits(cg.light("juan5512345678@gmail.com")) == []
+    assert cg.phone_hits(cg.light("juan5512345678@example.com")) == []
 
 
 @pytest.mark.parametrize("text", [                                                  # #28
@@ -1547,8 +1547,8 @@ def test_a_link_with_an_x_at_in_front_of_the_domain_is_still_a_link(text):
     assert (r["lvl"], r["cats"]) == ("alert", ["promo_link"]), (text, r)
 
 
-@pytest.mark.parametrize("text", ["escribeme a ana@gmail.com", "ana@gmail.com.", "ana@gmail.com, gracias",
-                                  "ana@gmail.com.mx"])
+@pytest.mark.parametrize("text", ["escribeme a ana@example.com", "ana@example.com.", "ana@example.com, gracias",
+                                  "ana@example.com.mx"])
 def test_a_plain_email_address_is_still_an_email_not_a_link(text):
     assert cg.email_hits(cg.light(text)) and cg.url_hits(cg.light(text)) == [], text
 

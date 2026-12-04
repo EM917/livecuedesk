@@ -47,14 +47,16 @@ When the chosen engine cannot be used and the app falls back to another, the
 Translation Engine row says Fallback and opens by itself, so a switch to a
 network engine is visible rather than silent.
 
-Three lines from real streams where Google's free endpoint took colloquial
-Spanish literally and the local model did not (Spanish → Chinese):
+Colloquial Spanish is where word-for-word translation goes wrong, and it is the
+case the local model is meant to handle better than Google's free endpoint
+(Spanish → Chinese). Three constructed examples, for illustration only — no engine
+output was measured on these lines:
 
-| Source | Google | Local model |
+| Source | What it means | Where a literal reading goes wrong |
 |---|---|---|
-| *Se mueren lo rico* (extremely good) | ❌ 有钱人死 (the rich die) | ✅ 味道非常好 |
-| *tengo un sueño* (I am sleepy) | ❌ 我做了一个梦 (I had a dream) | ✅ 现在感觉很困 |
-| *Es vegano* (it is vegan) | ❌ 它是素食主义者 (he is a vegetarian) | ✅ 纯素的 |
+| *Me muero de ganas* | I really want it | "dying" taken at face value |
+| *Estoy en las nubes* | I am distracted | "in the clouds" taken at face value |
+| *Me cae gordo* | I do not like him | "falls fat" taken at face value |
 
 ## Choosing an engine
 
@@ -134,7 +136,8 @@ The following constraints are measured, not assumed:
   Only glossaries the app created are deleted — their names start with
   `tlt-`. Glossaries you created in the DeepL dashboard are left alone.
 - **A glossary is a hint, not a substitution.** `las gotas → 维生素滴剂` applies,
-  while `la limpieza → 排毒粉` does not fire inside `me paso a la limpieza`. The
+  while a colloquial nickname mapped to a product name (`<nickname> → <product name>`)
+  does not fire when the nickname sits inside a longer phrase such as `me paso a <nickname>`. The
   post-translation rule-based replacement is therefore retained.
 - **Traditional Chinese gets no native glossary.** DeepL offers a single `zh`
   glossary target and `glossary.txt` is written in Simplified Chinese; attaching

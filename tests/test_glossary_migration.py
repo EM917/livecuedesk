@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 from app import glossary as G
 
-TEMPLATE_LINE = "la limpieza | la limpiecita => 排毒粉"
+TEMPLATE_LINE = "termo chiquito | termito azul => 示例保温杯"
 
 
 def _files(monkeypatch, tmp_path, global_text):
@@ -20,7 +20,7 @@ def _files(monkeypatch, tmp_path, global_text):
     monkeypatch.setattr(G, "PROFILE_DIR", tmp_path / "profiles")
     (tmp_path / "profiles").mkdir()
     (tmp_path / "profiles" / "brisa.example.txt").write_text(
-        TEMPLATE_LINE + "\nD3 K2 => D3 K2 维生素滴剂\n", encoding="utf-8")
+        TEMPLATE_LINE + "\nel cargador rápido => 20W 快充充电器\n", encoding="utf-8")
     (tmp_path / "glossary.txt").write_text(global_text, encoding="utf-8")
     return tmp_path
 
@@ -54,11 +54,11 @@ def test_plan_only_matches_entries_identical_to_the_template(monkeypatch, tmp_pa
            "# 我的注释\n"
            "el carrito => 小黄车\n"                       # 用户自己的：不动
            + TEMPLATE_LINE + "   # 用户加的备注\n"          # 整条同模板：迁（备注无碍）
-           "la limpieza => 大扫除\n"                       # 中文改过：不迁
-           "la limpieza => 排毒粉\n")                      # 变体集不同：不迁
+           "termo chiquito => 大扫除\n"                       # 中文改过：不迁
+           "termo chiquito => 示例保温杯\n")                      # 变体集不同：不迁
     plan = G.migration_plan()
     assert [p["streamer"] for p in plan] == ["brisa"]
-    assert plan[0]["display"].startswith("la limpieza")
+    assert plan[0]["display"].startswith("termo chiquito")
 
 
 def test_migrate_backs_up_and_preserves_everything_else(monkeypatch, tmp_path):
@@ -77,7 +77,7 @@ def test_migrate_backs_up_and_preserves_everything_else(monkeypatch, tmp_path):
 
     # profile 副本由模板生成、本来就含该条 → 不重复追加
     prof = (root / "profiles" / "brisa.txt").read_text(encoding="utf-8")
-    assert prof.count("la limpieza | la limpiecita") == 1
+    assert prof.count("termo chiquito | termito azul") == 1
 
     assert G.migrate_legacy_entries() is None      # 幂等：第二次无事可做
     assert len(list(root.glob("glossary.txt.bak-*"))) == 1   # 也不再产生备份
@@ -233,7 +233,7 @@ def test_pipeline_flow_previews_then_migrates_on_confirm(monkeypatch, tmp_path):
         assert done["result"]["total"] == 1
         assert done["result"]["failed"] == 0
         # 热重载：全局表里不再有 brisa 的条目
-        assert not [1 for vs, zh in p.glossary.entries if zh == "排毒粉"]
+        assert not [1 for vs, zh in p.glossary.entries if zh == "示例保温杯"]
         # 迁完撤掉入口（重连后 hello 不再带它）
         assert "glossary_migration" not in p.server.config
     finally:

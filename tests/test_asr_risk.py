@@ -200,8 +200,8 @@ def test_the_master_switch(value, on):
 
 def test_prompt_fingerprint():
     assert asr_risk.prompt_sha16(None) is None and asr_risk.prompt_sha16("") is None
-    fp = asr_risk.prompt_sha16("Estrella Mar Sur, limpieza")
-    assert len(fp) == 16 and fp == asr_risk.prompt_sha16("Estrella Mar Sur, limpieza")
+    fp = asr_risk.prompt_sha16("MarcaDemo Uno Dos, limpieza")
+    assert len(fp) == 16 and fp == asr_risk.prompt_sha16("MarcaDemo Uno Dos, limpieza")
     assert fp != asr_risk.prompt_sha16("otra cosa")
 
 

@@ -57,7 +57,7 @@ def test_an_english_reply_to_a_spanish_line_is_caught_without_any_keyword():
 @pytest.mark.parametrize("source,out", [
     ("¿Tú tienes? Sí, sí. Ok, aquí está.", "¿Tienes tú? Sí, sí. Vale, aquí está."),     # 改写后回成西语
     ("Y no te pierdas de ninguno de nuestros...", "Y no te pierdas de ninguno de nuestros..."),
-    ("The mushroom coffee? Luna? Luna, ¿estás ahí?", "¿El café de hongos? ¿Luna? Luna, ¿estás ahí?"),
+    ("The strawberry coffee? Luna? Luna, ¿estás ahí?", "¿El café de fresa? ¿Luna? Luna, ¿estás ahí?"),
 ])
 def test_a_line_returned_in_its_own_language_is_caught(source, out):
     assert looks_like_reply(source, out, ZH) == "reply_untranslated"

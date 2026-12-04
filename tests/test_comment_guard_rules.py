@@ -68,7 +68,7 @@ SINGLE = [
     ('🖕🖕🖕', 'alert', 'insult', 'red', '表情：只有符号的词条按字面匹配'),
     ('estas buenota mamacita', 'note', 'sexual', 'clue', '性暗示软：只记 note'),
     # ---- A 辱骂：不该报
-    ('qué rico sabe el detox', None, None, None, 'rico/rica 是口味'),
+    ('qué rico sabe el termo', None, None, None, 'rico/rica 是口味'),
     ('estoy muy gorda necesito esto', None, None, None, '顾客自述（selfref）'),
     ('mi gordita hermosa', None, None, None, '昵称'),
     ('a toda madre el producto', None, None, None, '正面口语'),

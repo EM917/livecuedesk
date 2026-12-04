@@ -25,7 +25,7 @@ def test_filter_path_escapes_windows_and_filter_specials():
     """两级转义：冒号要 `\\\\:`（滤镜图一级、选项一级各吃一个反斜杠），
     逗号只在滤镜图一级特殊，`\\,` 即可。2026-09-09 用 -f lavfi 实测：单反斜杠
     的 `a\\:b` 报 "No option name near 'b/x.rnnn'"，双反斜杠才还原成 a:b。"""
-    assert filter_path(r"C:\Users\elon\models\bd.rnnn") == r"C\\:/Users/elon/models/bd.rnnn"
+    assert filter_path(r"C:\Users\x\models\bd.rnnn") == r"C\\:/Users/x/models/bd.rnnn"
     assert filter_path("/tmp/a:b,c/bd.rnnn") == r"/tmp/a\\:b\,c/bd.rnnn"
     assert filter_path("/plain/path/bd.rnnn") == "/plain/path/bd.rnnn"
 

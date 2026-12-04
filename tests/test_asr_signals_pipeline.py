@@ -361,7 +361,7 @@ def test_session_end_carries_only_this_sessions_counts(monkeypatch, tmp_path):
 def test_the_asr_config_fingerprints_the_prompt_instead_of_copying_it(monkeypatch, tmp_path):
     p, _ = make_pipeline(monkeypatch, tmp_path)
     t = SimpleNamespace(backend="mlx", model_size="large-v3", device="gpu",
-                        compute_type="float16", hotwords="Estrella Mar Sur, limpieza facial")
+                        compute_type="float16", hotwords="MarcaDemo Uno Dos, limpieza facial")
     record = p._asr_config_record({"backend": "mlx", "model": "large-v3", "device": "gpu",
                                    "compute_type": "float16", "language": "es,en",
                                    "temperature": 0.0, "hotwords": t.hotwords}, t)

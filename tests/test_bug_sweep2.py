@@ -442,7 +442,7 @@ def test_failed_template_probe_is_not_cached_as_raw(monkeypatch):
 # ---- #20 Latin 品牌名里的 hy- 不是特殊标记 ----------------------------------------------
 
 def test_brand_names_containing_hy_are_not_stripped():
-    assert translator._strip_special("Healthy-Life 排毒粉") == "Healthy-Life 排毒粉"
+    assert translator._strip_special("Healthy-Life 示例保温杯") == "Healthy-Life 示例保温杯"
     assert translator._strip_special("Shy_Girl 口红") == "Shy_Girl 口红"
     assert translator._strip_special("售罄。｜hy_begin▁of▁sentence") == "售罄。"
     assert translator._strip_special("<｜hy_Assistant｜>好的") == "好的"

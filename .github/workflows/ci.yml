@@ -185,6 +185,19 @@ jobs:
           path: dom-shots/
           if-no-files-found: ignore
 
+  # 闪购（flash/）的快检查：语法 + smallfix。只在 macOS 上跑（闪购只在 macOS 上用）。
+  # 不进必需检查；要起浏览器、要旧版对照的整套在本机发版前跑。
+  flash-quick:
+    timeout-minutes: 10
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Flash quick checks
+        run: bash tools/flash/run_checks.sh
+
   lint:
     timeout-minutes: 10
     runs-on: ubuntu-latest

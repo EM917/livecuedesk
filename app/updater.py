@@ -19,6 +19,8 @@ import importlib.util
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -32,6 +34,7 @@ from .bootstrap import (MLX_GIVEUP, OPTIONAL_DISTS, clear_mlx_giveup, filter_req
                         recorded_requirements_digest, requirements_digest,
                         skipped_for_this_machine, write_mlx_giveup, write_requirements_stamp)
 from .i18n import L
+from .macbundle import pip_python
 from .settings import load_settings, save_setting
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -402,8 +405,13 @@ def _in_shell(posix, windows):
 
 
 REPO = "EM917/tiktok-live-translator"
-API_LATEST = "https://api.github.com/repos/{}/releases/latest".format(REPO)
-RELEASES_URL = "https://github.com/{}/releases/latest".format(REPO)
+# 查新版按顺序试这些仓库：前一个回 404 才试下一个。改仓库名时把新名字放在最前面、旧名字留着
+# （改名前新地址是 404，改名后新地址直接通），REPO 始终是 REPOS[0]。别的错误不往下试。
+REPOS = (REPO,)
+_API_LATEST_FMT = "https://api.github.com/repos/{}/releases/latest"
+_RELEASES_FMT = "https://github.com/{}/releases/latest"
+API_LATEST = _API_LATEST_FMT.format(REPO)
+RELEASES_URL = _RELEASES_FMT.format(REPO)
 # release 的 tag_name 要拼进 git 的引用名和给中控粘贴的命令：只认这些字符（S3）
 _TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 # 一键更新和手动命令取新版本用的同一条 git fetch（S3）。--force：上游挪过任何一个标签（重新发版、把同名
@@ -437,6 +445,111 @@ def _parse(version):
     while len(parts) < 3:
         parts.append(0)
     return tuple(parts)
+
+
+# ---- 闪购的文件（flash/）：这次更新要换它时的保护（改名准备第 2 步 07） -------------------------------
+# 闪购助手在跑的时候不换它的文件；合并之前先用 node --check 看一遍变了的脚本。要读的常量和函数都在
+# app/flash_sale.py 里（STATUS_URL、find_node），这里只在调用的那一刻去取（tests/conftest.py 会把它们换掉）
+FLASH_DIR = "flash"
+FLASH_SCRIPT_SUFFIXES = (".mjs", ".js")
+FLASH_STATUS_TIMEOUT_SEC = 2
+FLASH_PS_TIMEOUT_SEC = 5
+NODE_CHECK_TIMEOUT_SEC = 20
+
+
+def _on_macos():
+    """测试换替身用。"""
+    return sys.platform == "darwin"
+
+
+async def _flash_status_answers():
+    """问一次闪购助手的状态口（flash_sale.STATUS_URL）：收到任何 HTTP 回答（不管状态码）= True；连不上（连接被拒、
+    连接阶段超时）= False；别的错误（读超时、半路断开、回的不是 HTTP……）= True：宁可多挡。"""
+    import aiohttp
+    from . import flash_sale
+
+    connect_timeout = getattr(aiohttp, "ConnectionTimeoutError", None)
+    timeouts = aiohttp.ClientTimeout(total=FLASH_STATUS_TIMEOUT_SEC * 2, connect=FLASH_STATUS_TIMEOUT_SEC,
+                                     sock_read=FLASH_STATUS_TIMEOUT_SEC)
+    try:
+        async with aiohttp.ClientSession(timeout=timeouts) as session:
+            async with session.get(flash_sale.STATUS_URL, allow_redirects=False):
+                return True
+    except asyncio.CancelledError:
+        raise
+    except aiohttp.ClientConnectorError:
+        return False
+    except Exception as exc:
+        if connect_timeout is not None and isinstance(exc, connect_timeout):
+            return False
+        return True
+
+
+async def _flash_process_running():
+    """只在 macOS 上：看进程表里有没有这份程序文件夹里的 flash/launcher.mjs 在跑。ps 起不来、出错、超时 = 在跑（宁可多挡）。"""
+    if not _on_macos():
+        return False
+    needle = str(ROOT / FLASH_DIR / "launcher.mjs")
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "/bin/ps", "-ww", "-ax", "-o", "command=",
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL)
+    except Exception:
+        return True
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=FLASH_PS_TIMEOUT_SEC)
+    except asyncio.CancelledError:
+        await _reap(proc)
+        raise
+    except Exception:
+        await _reap(proc)
+        return True
+    if proc.returncode != 0:
+        return True
+    return any(needle in line for line in out.decode(errors="replace").splitlines())
+
+
+async def _flash_running():
+    """闪购在不在跑：状态口有回答，或（macOS）进程表里有这份文件夹的 launcher.mjs。两项有一项就算在跑。测试换成假的。"""
+    if await _flash_status_answers():
+        return True
+    return await _flash_process_running()
+
+
+def _run_node_check(node, path):
+    """node --check <path>：语法过了返回 True；没过、超时（NODE_CHECK_TIMEOUT_SEC）、起不来都返回 False。
+    会阻塞：调用方放进后台线程。测试换成假的、只记下被查的路径。"""
+    try:
+        done = subprocess.run([str(node), "--check", str(path)], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=NODE_CHECK_TIMEOUT_SEC)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
+def _check_scripts_with_node(node, scripts):
+    """scripts：[(仓库里的路径, 文件内容)]。每个文件写进临时目录、**保留原来的文件名**（.mjs 就还是 .mjs：node 按后缀
+    决定怎么读，存成别的后缀会把 ESM 当成别的脚本读，一定报错）；同名的两个文件各放一个子目录。
+    交回第一个没过的路径，全过交回 None。会阻塞：放进后台线程。"""
+    tmp = tempfile.mkdtemp(prefix="tlt-flash-check-")
+    try:
+        used = set()
+        for index, (path, content) in enumerate(scripts):
+            name = path.rsplit("/", 1)[-1]
+            folder = Path(tmp)
+            if name in used:
+                folder = folder / str(index)
+                folder.mkdir()
+            used.add(name)
+            target = folder / name
+            target.write_text(content, encoding="utf-8", newline="")
+            if not _run_node_check(node, target):
+                return path
+        return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 class Updater:
@@ -564,8 +677,10 @@ class Updater:
                     print("[信息] 正在监听或一键更新，yt-dlp 自动更新这次跳过（{}）".format(reason))
                     return "busy"
                 before = {name: component_version(name) for name in ("yt-dlp", "curl_cffi")}
+                # 不用 sys.executable：在 .app 壳里时那是 Contents/MacOS/python，脚本会写进 .app、
+                # 旧版不卸（macbundle.pip_python）
                 proc = await asyncio.create_subprocess_exec(
-                    sys.executable, "-m", "pip", "install",
+                    pip_python(ROOT), "-m", "pip", "install",
                     "--disable-pip-version-check", "{}=={}".format(YTDLP_SPEC, pick),
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                     # 我们按 UTF-8 解它的输出，就得让它按 UTF-8 写（与 bootstrap.run_logged
@@ -670,7 +785,7 @@ class Updater:
             outcome = "异常"                        # i18n: terminal（写进 pip 日志文件）
             try:
                 proc = await asyncio.create_subprocess_exec(
-                    sys.executable, "-m", "pip", "install",
+                    pip_python(ROOT), "-m", "pip", "install",    # 同 freshen_ytdlp：不用壳里的 python
                     "--disable-pip-version-check", *args,
                     stdout=log if log is not None else asyncio.subprocess.DEVNULL,
                     stderr=(asyncio.subprocess.STDOUT if log is not None
@@ -971,18 +1086,24 @@ class Updater:
             async with aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=8)
             ) as session:
-                async with session.get(
-                    API_LATEST, headers={"Accept": "application/vnd.github+json"}
-                ) as resp:
-                    if resp.status != 200:
-                        await self._record_check("HTTP {}".format(resp.status))
-                        if manual:
-                            await self._notice(
-                                L("检查更新失败（GitHub 返回 {}）",
-                                  "Couldn’t check for updates (GitHub returned HTTP {}).")
-                                .format(resp.status))
-                        return
-                    data = await resp.json()
+                # 按 REPOS 的顺序问：回 404 且后面还有才试下一个；别的状态码、网络异常都不往下试
+                for index, repo in enumerate(REPOS):
+                    async with session.get(
+                        _API_LATEST_FMT.format(repo), headers={"Accept": "application/vnd.github+json"}
+                    ) as resp:
+                        if resp.status == 404 and index + 1 < len(REPOS):
+                            continue
+                        if resp.status != 200:
+                            await self._record_check("HTTP {}".format(resp.status))
+                            if manual:
+                                await self._notice(
+                                    L("检查更新失败（GitHub 返回 {}）",
+                                      "Couldn’t check for updates (GitHub returned HTTP {}).")
+                                    .format(resp.status))
+                            return
+                        data = await resp.json()
+                        releases_url = _RELEASES_FMT.format(repo)
+                        break
         except Exception as exc:
             await self._record_check(   # i18n: data（记进 settings；页脚上经 _ui_check_error 换说法）
                 "超时" if isinstance(exc, asyncio.TimeoutError) else type(exc).__name__)
@@ -1004,7 +1125,7 @@ class Updater:
         self.latest = {
             "version": tag,
             "notes": (data.get("body") or "")[:500],
-            "url": data.get("html_url") or RELEASES_URL,
+            "url": data.get("html_url") or releases_url,
             "can_auto": (ROOT / ".git").exists(),
         }
         # 提示降噪。这个项目的更新提示是**真实的打扰**——它会在直播中控的
@@ -1119,14 +1240,14 @@ class Updater:
         path = str(ROOT)
         tag = self._release_tag()
         if _on_windows():
-            return powershell_command(path, discard=discard, pip=pip, python=sys.executable, tag=tag)
+            return powershell_command(path, discard=discard, pip=pip, python=pip_python(ROOT), tag=tag)
         steps = ["git checkout -- ."] if discard else []
         steps += _git_steps(tag)
         if pip and not discard:
             # -c constraints.txt（I4）：装的是测试过的那一套版本。取到新版本之后工作区就是新版本，
-            # 它的 constraints.txt 已经在那里
+            # 它的 constraints.txt 已经在那里。解释器和程序自己跑 pip 用的同一个（macbundle.pip_python）
             steps.append('"{}" -m pip install -r requirements.txt -c constraints.txt'.format(
-                sys.executable))
+                pip_python(ROOT)))
         return 'cd "{}" && '.format(path) + " && ".join(steps)   # i18n: data（shell 命令）
 
     def _release_tag(self):
@@ -1268,6 +1389,9 @@ class Updater:
         if live:
             await self._notice(text + L("。监听没有中断", ". Monitoring continues."))
             return
+        if command is None:       # 没有手动命令可给（闪购在跑：手动合并同样会换掉它的文件）：只说原因
+            await self.server.status("idle", text)
+            return
         await self.server.status(
             "idle", text + _in_shell(L("。复制下面这行到「终端」里执行可以手动更新：",
                                        ". To update manually, run the line below in Terminal:"),
@@ -1383,6 +1507,50 @@ class Updater:
             return False
         lock.release()
         return True
+
+    async def _flash_files_changed(self, target):
+        """这次更新会不会换闪购的文件（flash/）：交回变了的路径；空 = 不换。git 出错当成会换（宁可多挡），交回
+        ["flash/"]（不是脚本，后面不会拿它去 node --check）。"""
+        code, out, _ = await self._git("diff", "--name-only", "-z", "HEAD", target, "--", FLASH_DIR + "/")
+        if code != 0:
+            return [FLASH_DIR + "/"]
+        return [name for name in out.split("\0") if name]
+
+    async def _flash_script_failure(self, target, changed):
+        """合并之前，对新版本里变了的闪购脚本（.mjs / .js）跑 node --check。→ 没通过的那个文件的路径；都通过、或者没有脚本
+        要查、或者没找到 Node（外面没装 Node 的人本来就用不了闪购）→ None。find_node 交回 (None, 原因)：missing、no_version、
+        too_old 都按没找到办（太旧的 node 不拿来查）。find_node 会起子进程、最坏十几秒，node --check 一个文件最多
+        NODE_CHECK_TIMEOUT_SEC 秒：都放在后台线程里，不卡事件循环。"""
+        wanted = [path for path in changed if path.endswith(FLASH_SCRIPT_SUFFIXES)]
+        if not wanted:
+            return None
+        from . import flash_sale
+        node, _why = await asyncio.to_thread(flash_sale.find_node)
+        if not node:
+            print("[信息] 没找到 Node，这次没检查闪购脚本的语法")
+            return None
+        # 先问新版本里 flash/ 下每个文件的内容编号，再按编号取内容（cat-file blob）：命令行里不带文件名。
+        # （git show <标签>:<路径> 也行，但测试总网（tests/socket_net.py）会拦下任何命令行里带 launcher.mjs 的子进程）
+        code, listing, _ = await self._git("ls-tree", "-r", "-z", target, "--", FLASH_DIR + "/")
+        if code != 0:
+            return wanted[0]                 # 读不了新版本里有什么：当没通过（宁可多挡）
+        blobs = {}
+        for entry in listing.split("\0"):
+            meta, _tab, name = entry.partition("\t")
+            fields = meta.split()
+            if name and len(fields) == 3 and fields[1] == "blob":
+                blobs[name] = fields[2]
+        scripts = []
+        for path in wanted:
+            if path not in blobs:            # 新版本把这个文件删了：没有东西可查
+                continue
+            code, content, _ = await self._git("cat-file", "blob", blobs[path])
+            if code != 0:
+                return path
+            scripts.append((path, content))
+        if not scripts:
+            return None
+        return await asyncio.to_thread(_check_scripts_with_node, node, scripts)
 
     async def _apply_inner(self, live=None, pause=None, resume=None, before_restart=None):
         def is_live():
@@ -1501,6 +1669,28 @@ class Updater:
                                     .format(int(UPDATE_LOCK_WAIT_SEC)), is_live())
             return
 
+        # 这次更新换不换闪购的文件。不换（空）：下面和闪购有关的几步整段跳过，更新过程和以前逐字一样。
+        # 换：闪购在跑就不更新（不给手动命令：他照着命令在闪购跑的时候手动合并，一样会换掉它的文件）；
+        # 新脚本没通过 node --check 也不更新。都在停监听、装组件之前，白等的那几分钟不要
+        flash_changed = await self._flash_files_changed(target)
+        if flash_changed:
+            if await _flash_running():
+                await self._not_updated(
+                    L("这次更新会换掉闪购助手的文件，而闪购助手正在运行。请先退出闪购的专用 Chrome"
+                      "（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），等十几秒，再点「一键更新」",
+                      "this update replaces Flash Sale Helper files and Flash Sale Helper is running. "
+                      "Quit the dedicated Chrome (if its windows are closed, click its Dock icon first, "
+                      "then press ⌘Q), wait ten-odd seconds, then click Update Now again"),
+                    is_live(), command=False)
+                return
+            bad_script = await self._flash_script_failure(target, flash_changed)
+            if bad_script:
+                await self._not_updated(
+                    L("新版本里闪购助手的脚本没通过检查（{}）",
+                      "a Flash Sale Helper script in the new version failed a check ({})").format(bad_script),
+                    is_live(), command=False)
+                return
+
         # 2. 确认能更新了，才停监听。要不要先装组件现在就定下来：暂停时告诉中控要等多久
         wanted = self._requirements_to_install(requirements, constraints)
         pip_minutes = int(math.ceil(UPDATE_PIP_TIMEOUT_SEC / 60.0)) if wanted is not None else None
@@ -1525,6 +1715,17 @@ class Updater:
                 await self._update_failed(text, token, resume, self._manual_command(pip=True),
                                           is_live())
                 return
+        # 装组件那几分钟里闪购助手起来了：这次会换它的文件，不能在它跑着的时候合并。没有手动命令可给（command=None）
+        if flash_changed and await _flash_running():
+            await self._update_failed(
+                L("更新期间闪购助手开始运行了，而这次更新会换掉它的文件，所以没有合并新版本 v{}。"
+                  "请先退出闪购的专用 Chrome（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），"
+                  "等十几秒，再点「一键更新」",
+                  "Flash Sale Helper started during the update and this update replaces its files, so "
+                  "v{} wasn’t merged. Quit the dedicated Chrome (if its windows are closed, click its "
+                  "Dock icon first, then press ⌘Q), wait ten-odd seconds, then click Update Now again").format(
+                    to_version.lstrip("vV")), token, resume, None, is_live())
+            return
         # 装组件那几分钟里中控又开始了监听：不能在他正听着的时候合并、重启
         if is_live():
             await self._update_failed(
@@ -1547,6 +1748,9 @@ class Updater:
                 await self.server.status(
                     "connecting" if resuming else "idle",
                     L("更新完成，正在自动重启…", "Update complete. Restarting…")
+                    + (L("闪购助手的新版本下次打开闪购助手时生效。",
+                         " The new Flash Sale Helper takes effect the next time you open it.")
+                       if flash_changed else "")
                     + (L("重启后自动恢复监听", " Monitoring resumes after the restart.")
                        if resuming else ""))
                 self._arm_update_guard(head, target, from_version, to_version)

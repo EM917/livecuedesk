@@ -12,6 +12,7 @@
 --check：只看两处是不是都等于 VERSION。0 = 一样，1 = 不一样，2 = 读不出或格式不对。
 --git-ref：只能和 --check 一起用，不读工作区，改读那个标签或提交里的两个文件。
 退出码 2 也用于各种读不到、格式不对、只许往大跳被拒。
+除了仓库里的 app/stdio.py，只用标准库。
 """
 import argparse
 import os
@@ -19,6 +20,12 @@ import re
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # -I 不会放脚本所在的目录
+from app.stdio import harden_stdio  # noqa: E402
+
+# 重定向、接管道时（Windows 上默认编码是 ANSI 代码页 + strict），中文那一行不该让工具自己崩掉：见 app/stdio.py
+harden_stdio()
 
 SCRIPT_REL = "flash/tiktok-flash-sale-autoroll.user.js"
 HEADER_RE = re.compile(r"^(// @version\s+)(\S+)\s*$", re.M)
@@ -57,10 +64,13 @@ def git_show(root, ref, rel):
         r = subprocess.run(["git", "-C", root, "show", "%s:%s" % (ref, rel)],
                            capture_output=True, check=False)
     except OSError as e:
-        raise Fail("跑不了 git：%s" % e)
+        raise Fail("跑不了 git：%s" % e) from None
     if r.returncode != 0:
         raise Fail("读不到 %s:%s" % (ref, rel))
-    return r.stdout.decode("utf-8")
+    try:
+        return r.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        raise Fail("%s:%s 不是 UTF-8" % (ref, rel)) from None
 
 
 def read_file(path):
@@ -68,7 +78,9 @@ def read_file(path):
         with open(path, "rb") as f:
             return f.read().decode("utf-8")
     except OSError as e:
-        raise Fail("读不到 %s：%s" % (path, e.strerror))
+        raise Fail("读不到 %s：%s" % (path, e.strerror)) from None
+    except UnicodeDecodeError:
+        raise Fail("%s 不是 UTF-8" % path) from None
 
 
 def main(argv=None):
@@ -105,7 +117,7 @@ def main(argv=None):
         try:
             cur = max(parse(old_h), parse(old_c))
         except ValueError:
-            raise Fail("页面脚本里现在的号不是 数字.数字.数字（%s / %s），不盖" % (old_h, old_c))
+            raise Fail("页面脚本里现在的号不是 数字.数字.数字（%s / %s），不盖" % (old_h, old_c)) from None
         if parse(version) < cur:
             raise Fail("新号 %s 比页面脚本现在的号小，只许往大跳，不盖" % version)
         # 从后往前替换，位置不乱
@@ -115,13 +127,20 @@ def main(argv=None):
             out = out[:s] + version + out[e:]
         d = os.path.dirname(js_path)
         fd, tmp = tempfile.mkstemp(prefix=".stamp-", dir=d)
-        with os.fdopen(fd, "wb") as f:
-            f.write(out.encode("utf-8"))
         try:
-            os.chmod(tmp, os.stat(js_path).st_mode & 0o7777)
-        except OSError:
-            pass
-        os.replace(tmp, js_path)
+            with os.fdopen(fd, "wb") as f:
+                f.write(out.encode("utf-8"))
+            try:
+                os.chmod(tmp, os.stat(js_path).st_mode & 0o7777)
+            except OSError:
+                pass
+            os.replace(tmp, js_path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
         print("stamped %s -> %s" % (old_h, version))
         return 0
     except Fail as e:

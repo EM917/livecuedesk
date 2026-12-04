@@ -27,9 +27,18 @@ FAKE_JS = (
 )
 
 
+def clean_git_env():
+    """起 git 用的环境：去掉从 git 钩子里带下来的 GIT_DIR 等，免得写进真仓库。"""
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+    env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null",
+               GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
+    return env
+
+
 def run(root, *args):
     p = subprocess.run([sys.executable, "-I", str(TOOL), "--root", str(root), *args],
-                       capture_output=True, text=True, timeout=60)
+                       capture_output=True, text=True, timeout=60, env=clean_git_env())
     return p.returncode, p.stdout, p.stderr
 
 
@@ -78,6 +87,10 @@ def test_check_when_only_one_spot_differs(tmp_path):
     root = make_repo(tmp_path, version="0.24.0", js_version="0.24.0")
     p = root / REL
     p.write_text(p.read_text(encoding="utf-8").replace("const VERSION = '0.24.0';", "const VERSION = '0.23.0';"),
+                 encoding="utf-8")
+    assert run(root, "--check")[0] == 1
+    # 反过来：只有 @version 一处不等
+    p.write_text(FAKE_JS.format(v="0.24.0").replace("// @version      0.24.0", "// @version      0.23.0"),
                  encoding="utf-8")
     assert run(root, "--check")[0] == 1
 
@@ -141,15 +154,8 @@ def test_same_version_does_not_write(tmp_path):
     assert p.stat().st_mtime == 1_000_000_000
 
 
-def test_git_ref_without_check_exit_2(tmp_path):
-    root = make_repo(tmp_path)
-    assert run(root, "--git-ref", "HEAD")[0] == 2
-
-
 def git(root, *args):
-    env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null",
-               GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
-               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
+    env = clean_git_env()
     subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, env=env, timeout=60)
 
 
@@ -170,6 +176,9 @@ def test_git_ref_reads_the_ref_not_the_worktree(tmp_path):
     assert run(root, "--check", "--git-ref", "a")[0] == 0
     assert run(root, "--check", "--git-ref", "b")[0] == 1
     assert run(root, "--check", "--git-ref", "no-such-tag")[0] == 2
+    before = js_bytes(root)
+    assert run(root, "--git-ref", "b")[0] == 2          # 不带 --check 的 --git-ref 不许盖
+    assert js_bytes(root) == before
     # 反过来：工作区不对，标签 a 仍然对
     make_repo(root, version="0.24.0", js_version="0.11.8")
     assert run(root, "--check")[0] == 1

@@ -831,29 +831,33 @@ def test_self_allow_skips_the_hand_picked_list(mini, monkeypatch, tmp_path):
     assert code == 1 and "本人放行 0 处" in out_
 
 
-# 每类形状：(类别, 会被拦的一行, 放行的一行)
+# 每类形状：(类别, 会被拦的一行, 放行的一行, 会被拦的那一截（输出里一个字都不许出现，含后半截）)
 def _shape_cases():
     users = "/Us" + "ers/"
     return [
-        ("账号链接", "see https://www.tiktok" + ".com/@" + "real_streamer_1 now", "see https://www.tiktok" + ".com/@demo_usuario_01"),
-        ("@账号", "ping @" + "somehandle please", "ping @demo_anfitriona please"),
-        ("邮箱", "mail " + "carol" + "@" + "mailhost.io", "mail someone" + "@" + "example.com"),
-        ("手机号", "call " + "+" + "442079460123", "call +" + "1" * 10),
-        ("手机号", "call " + "138" + "00138000", "call 13900000000"),
-        ("本机路径", "cd " + users + "jdoe99/proj", "cd " + users + "x/proj"),
-        ("本机路径", "cd " + "C:\\" + "Us" + "ers\\jdoe99\\proj", "cd C:\\" + "Us" + "ers\\<name>\\proj"),
-        ("私有链接", "see https://acme." + "fei" + "shu" + ".cn/docx/abc", "see the docs"),
-        ("私有链接", "https://github.com/someone/" + "flash-sale" + "-helper", "https://github.com/someone/other"),
-        ("长编号", "id 20261203" + "123456789", "id 1" + "0" * 14 + "1"),
+        ("账号链接", "see https://www.tiktok" + ".com/@" + "real_streamer_1 now", "see https://www.tiktok" + ".com/@demo_usuario_01",
+         ("real_streamer_1", "streamer_1")),
+        ("@账号", "ping @" + "somehandle please", "ping @demo_anfitriona please", ("somehandle", "handle")),
+        ("邮箱", "mail " + "carol" + "@" + "mailhost.io", "mail someone" + "@" + "example.com", ("carol", "mailhost")),
+        ("手机号", "call " + "+" + "442079460123", "call +" + "1" * 10, ("442079460123", "79460123")),
+        ("手机号", "call " + "138" + "00138000", "call 13900000000", ("13800138000", "00138000")),
+        ("本机路径", "cd " + users + "jdoe99/proj", "cd " + users + "x/proj", ("jdoe99",)),
+        ("本机路径", "cd " + "C:\\" + "Us" + "ers\\jdoe99\\proj", "cd C:\\" + "Us" + "ers\\<name>\\proj", ("jdoe99",)),
+        ("私有链接", "see https://acme." + "fei" + "shu" + ".cn/docx/abc", "see the docs", ("acme.", "docx/abc", "shu.cn")),
+        ("私有链接", "https://github.com/someone/" + "flash-sale" + "-helper", "https://github.com/someone/other",
+         ("flash-sale", "sale-helper")),
+        ("长编号", "id 20261203" + "123456789", "id 1" + "0" * 14 + "1", ("20261203123456789", "123456789")),
     ]
 
 
-@pytest.mark.parametrize("cat,bad,good", _shape_cases())
-def test_each_shape_has_one_block_and_one_pass(mini, cat, bad, good):
+@pytest.mark.parametrize("cat,bad,good,secrets", _shape_cases())
+def test_each_shape_has_one_block_and_one_pass(mini, cat, bad, good, secrets):
     mini.commit("a.txt", bad + "\n")
-    code, out_, _ = mini.run()
+    code, out_, err = mini.run()
     assert code == 1
     assert "a.txt:1  {}  ".format(cat) in out_
+    for frag in secrets:                      # 会被拦的那一截：输出（含后半截）里一个字都不许有
+        assert frag.casefold() not in (out_ + err).casefold(), "输出里出现了被拦的原样（" + cat + "）"
     mini.commit("a.txt", good + "\n")
     code, out_, _ = mini.run()
     assert code == 0, out_
@@ -981,7 +985,8 @@ def test_range_and_deep_work_together_and_read_the_allow_table(mini):
     assert "提交说明  名单  z*16" in out_
     assert "a.txt:2  名单  z*16" in out_
     assert out_.splitlines()[-1].startswith("扫了 1 个提交，命中 2 条")
-    mini.allow.write_text("提交说明\t说明\t名单\tz*16\tr\na.txt\t2\t名单\tz*16\tr\n", encoding="utf-8")
+    short = _git(mini.repo, "rev-parse", "HEAD")[:7]
+    mini.allow.write_text("提交说明\t{}\t名单\tz*16\tr\na.txt\t2\t名单\tz*16\tr\n".format(short), encoding="utf-8")
     code, out_, _ = mini.run("--range", "HEAD~1..HEAD", tree=False)
     assert code == 0
     assert out_.splitlines()[-1] == "扫了 1 个提交，命中 0 条，放行 2 条"
@@ -1004,3 +1009,102 @@ def test_the_script_itself_does_not_read_personal_settings_or_app_data():
     text = SCRIPT.read_text(encoding="utf-8")
     for needle in ("settings" + ".json", "glossary" + ".txt", "banned_" + "terms", "Flash" + "SaleHelper", "brands/", "profiles/"):
         assert needle not in text
+
+
+# ---- 06 第 2 遍：路径打码、斜杠后的 @账号、提交说明放行认提交、读不出内容 --------------------------------
+
+SECOND_WORD = "zanderquixoticxx"        # 和 FAKE_WORD 一样长（16）、首字母一样，打码一样（z*16）
+
+
+def _out_all(out_, err):
+    return (out_ + err).casefold()
+
+
+def test_path_masking_covers_the_word_itself_for_account_link_at_account_and_local_path(mini):
+    users = "/Us" + "ers/"
+    cases = [                                   # (放进目录或文件名的路径, 类别, 不许出现的整词和后半截)
+        ("tiktok" + ".com/@" + "qwertyuiopasdfg/f.txt", "账号链接", ("qwertyuiopasdfg", "uiopasdfg")),
+        ("dir/@" + "somehandle.txt", "@账号", ("somehandle", "handle.txt")),
+        ("docs" + users + "jdoe99/f.txt", "本机路径", ("jdoe99",)),
+        ("docs/C:\\" + "Us" + "ers\\jdoe99\\f.txt", "本机路径", ("jdoe99",)),
+    ]
+    for rel, cat, frags in cases:
+        mini.commit(rel, "fine\n")
+        code, out_, err = mini.run()
+        assert code == 1, rel
+        assert "  路径  " in out_, out_
+        for frag in frags:
+            assert frag not in _out_all(out_, err), "路径那一段里露出了原词（" + cat + "）"
+        assert "<*>" in out_, out_
+
+
+def test_redact_replaces_exactly_the_word_for_each_shape(mini):
+    sc = pr.Scanner([FAKE_WORD], True, (), "", "", ())
+    users = "/Us" + "ers/"
+    assert sc.redact("a" + users + "jdoe99/b") == "a" + users + "<*>/b"
+    assert sc.redact("t" + "iktok.com/@" + "qwertyuiopasdfg/b") == "t" + "iktok.com/@<*>/b"
+    assert sc.redact("d/@" + "somehandle.txt") == "d/@<*>"
+    assert sc.redact("d/" + FAKE_WORD + "/b") == "d/<*>/b"
+
+
+def test_slash_before_at_account_is_still_blocked(mini):
+    mini.commit("a.html", '<a href="/@' + 'qzxwvuhandle">x</a>\n')
+    code, out_, _ = mini.run()
+    assert code == 1 and "a.html:1  @账号" in out_, out_
+    assert "qzxwvuhandle" not in out_
+
+
+def test_account_link_reports_once_not_twice(mini):
+    mini.commit("a.txt", "see https://www.tiktok" + ".com/@" + "real_streamer_1 now\n")
+    code, out_, _ = mini.run()
+    assert code == 1
+    assert out_.count("a.txt:1") == 1 and "账号链接" in out_ and "@账号" not in out_, out_
+
+
+def test_at_scope_package_after_a_slash_is_still_not_reported(mini):
+    mini.commit("a.txt", "import x  # npm @types/node and dir/@scope/pkg\n")
+    code, out_, _ = mini.run()
+    assert code == 0, out_
+
+
+def test_a_file_name_starting_with_at_account_is_reported_as_a_path_hit(mini):
+    mini.commit("dir/@" + "somehandle.txt", "fine\n")
+    code, out_, err = mini.run()
+    assert code == 1 and "  路径  " in out_, out_
+    assert "somehandle" not in _out_all(out_, err)
+
+
+def test_commit_message_allow_row_is_per_commit(mini):
+    mini.cands.write_text(FAKE_WORD + "\n" + SECOND_WORD + "\n", encoding="utf-8")
+    mini.commit("a.txt", "base\n")
+    first = mini.commit("a.txt", "one\n", message="note " + FAKE_WORD)
+    second = mini.commit("a.txt", "two\n", message="note " + SECOND_WORD)
+    mini.allow.write_text("提交说明\t{}\t名单\tz*16\tr\n".format(first[:7]), encoding="utf-8")
+    code, out_, err = mini.run("--range", "HEAD~2..HEAD", tree=False)
+    assert code == 1
+    assert "[{}] 提交说明".format(second[:7]) in out_ and "[{}] 提交说明".format(first[:7]) not in out_, out_
+    assert out_.splitlines()[-1] == "扫了 2 个提交，命中 1 条，放行 1 条"
+    assert SECOND_WORD not in _out_all(out_, err)
+    mini.allow.write_text("提交说明\t{}\t名单\tz*16\tr\n".format(first[:7]) +
+                          "提交说明\t{}\t名单\tz*16\tr\n".format(second[:7]), encoding="utf-8")
+    code, out_, _ = mini.run("--range", "HEAD~2..HEAD", tree=False)
+    assert code == 0
+    mini.allow.write_text("提交说明\t说明\t名单\tz*16\tr\n", encoding="utf-8")   # 老写法（行号写「说明」）不再放行
+    assert mini.run("--range", "HEAD~2..HEAD", tree=False)[0] == 1
+
+
+def test_unreadable_object_exits_two_instead_of_scanning_zero(mini, tmp_path):
+    mini.commit("a.txt", "fine\n")
+    mini.commit("{}.txt".format(FAKE_WORD), "has {}\n".format(FAKE_WORD))
+    oid = _git(mini.repo, "rev-parse", "HEAD:{}.txt".format(FAKE_WORD))
+    obj = mini.repo / ".git" / "objects" / oid[:2] / oid[2:]
+    assert obj.exists()
+    moved = tmp_path / "moved-away"
+    obj.rename(moved)
+    names = tmp_path / "names.txt"
+    names.write_text(FAKE_WORD + "\n", encoding="utf-8")
+    for extra, deep in (((), True), (("--names", str(names)), False)):
+        code, out_, err = mini.run(*extra, deep=deep, base=deep)
+        assert code == 2, (deep, out_, err)
+        assert "读不出内容" in err and "这次不算查过" in err, err
+        assert "命中 0 条" not in out_

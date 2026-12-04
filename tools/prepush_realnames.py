@@ -437,7 +437,7 @@ _USERS = "/Us" + "ers/"
 _HOME = "/ho" + "me/"
 
 _RE_ACCOUNT_LINK = re.compile(r"tiktok\.com/@([A-Za-z0-9_.]+)", re.IGNORECASE)
-_RE_AT_ACCOUNT = re.compile(r"(?<![A-Za-z0-9_.+%/@\-])@([A-Za-z0-9_.]{3,30})(?![A-Za-z0-9_])")
+_RE_AT_ACCOUNT = re.compile(r"(?<![A-Za-z0-9_.+%@\-])@([A-Za-z0-9_.]{3,30})(?![A-Za-z0-9_])")
 _RE_EMAIL = re.compile(r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@"
                        r"(localhost\b|[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,})")
 _RE_PHONE_INTL = re.compile(r"\+\d(?:[ \-]?\d){7,14}(?!\d)")
@@ -690,12 +690,15 @@ def _long_number_ok(digits):
 
 def shape_findings(text, login="", self_email=""):
     """形状检查：返回 [(起点, 类别, 命中的原样文字, "hit" 或 "self")]。落在放行条件里的不返回。
+    起点是「命中的原样文字」自己的起点（打码路径要靠它把那一截换掉，不能是整段写法的起点）。
     self 是等于主播本人邮箱的（调用方数条数，受 --no-self-allow 管）。"""
     found = []
     if "@" in text:
+        link_spans = []
         for m in _RE_ACCOUNT_LINK.finditer(text):
+            link_spans.append((m.start(), m.end()))
             if not _fake_account(m.group(1)):
-                found.append((m.start(), "账号链接", m.group(1).rstrip("."), "hit"))
+                found.append((m.start(1), "账号链接", m.group(1).rstrip("."), "hit"))
         for m in _RE_EMAIL.finditer(text):
             email = m.group(0)
             if self_email and email.casefold() == self_email:
@@ -704,12 +707,14 @@ def shape_findings(text, login="", self_email=""):
                 found.append((m.start(), "邮箱", email, "hit"))
         for m in _RE_AT_ACCOUNT.finditer(text):
             name = m.group(1).rstrip(".")
+            if any(a <= m.start() < b for a, b in link_spans):     # 账号链接里的 @ 已经按链接报过了
+                continue
             if len(name) < 3 or text[m.end():m.end() + 1] == "/":     # @scope/包名
                 continue
             if not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip():   # 行首的 @ 是装饰器
                 continue
             if not _fake_account(name):
-                found.append((m.start(), "@账号", name, "hit"))
+                found.append((m.start(1), "@账号", name, "hit"))
     if "+" in text:
         for m in _RE_PHONE_INTL.finditer(text):
             digits = re.sub(r"\D", "", m.group(0))
@@ -720,11 +725,12 @@ def shape_findings(text, login="", self_email=""):
             found.append((m.start(), "手机号", m.group(0), "hit"))
     for rx in (_RE_PATH_POSIX, _RE_PATH_WIN):
         for m in rx.finditer(text):
-            seg = next(g for g in m.groups() if g is not None)
+            gi = next(i for i, g in enumerate(m.groups(), 1) if g is not None)
+            seg = m.group(gi)
             is_login = bool(login) and seg.casefold() == login.casefold()
             placeholder = seg in SAFE_PATH_SEGMENTS or (seg.startswith("<") and seg.endswith(">"))
             if is_login or not placeholder:
-                found.append((m.start(), "本机路径", seg, "hit"))
+                found.append((m.start(gi), "本机路径", seg, "hit"))
     for m in _RE_PRIVATE_LINK.finditer(text):
         found.append((m.start(), "私有链接", m.group(0), "hit"))
     for m in _RE_PRIVATE_REPO.finditer(text):
@@ -821,9 +827,11 @@ class Scanner:
         for rel, cat, word, kind in self._classify(text):
             self._record(path, rel if line_base is None else line_base, cat, word, kind, shown)
 
-    def scan_message(self, text):
+    def scan_message(self, text, sha=None):
+        """提交说明。放行表里「行号」那一列写提交短号（和输出方括号里的一样），不同提交的命中不能互相放行。"""
+        key = sha[:7] if sha else LINE_MESSAGE
         for _rel, cat, word, kind in self._classify(text):
-            self._record(FILE_MESSAGE, LINE_MESSAGE, cat, word, kind, FILE_MESSAGE)
+            self._record(FILE_MESSAGE, key, cat, word, kind, FILE_MESSAGE)
 
     def redact(self, path):
         """打印用的路径：名单里的词和形状命中的那段换成 <*>。"""
@@ -872,7 +880,7 @@ def tree_entries(rev, cwd=None):
 
 
 def read_blobs(oids, cwd=None):
-    """按 git cat-file --batch 一批批读 blob，产出 (blob 号, 字节)。读不到的跳过。"""
+    """按 git cat-file --batch 一批批读 blob，产出 (blob 号, 字节)。要了没读到的报 ScanError（退出码 2）。"""
     oids = list(dict.fromkeys(oids))
     for i in range(0, len(oids), 256):
         batch = oids[i:i + 256]
@@ -883,7 +891,7 @@ def read_blobs(oids, cwd=None):
             raise ScanError("跑不了 git：{}".format(exc)) from exc
         if res.returncode != 0:
             raise ScanError("git cat-file 失败")
-        buf, pos = res.stdout, 0
+        buf, pos, seen = res.stdout, 0, set()
         while pos < len(buf):
             nl = buf.find(b"\n", pos)
             if nl < 0:
@@ -892,8 +900,11 @@ def read_blobs(oids, cwd=None):
             pos = nl + 1
             if len(head) == 3 and head[1] == b"blob":
                 size = int(head[2])
+                seen.add(head[0].decode())
                 yield head[0].decode(), buf[pos:pos + size]
                 pos += size + 1
+        if len(seen) != len(batch):      # 要了没读到：不能悄悄跳过，宁可多挡一次
+            raise ScanError("有 {} 个文件读不出内容".format(len(batch) - len(seen)))
 
 
 def patch_added_lines(patch):
@@ -1029,7 +1040,7 @@ def run_scan(args):
             commits = len(shas)
             for sha in shas:
                 before = len(sc.hits)
-                sc.scan_message(git(["log", "-1", "--format=%B", "--no-show-signature", sha]))
+                sc.scan_message(git(["log", "-1", "--format=%B", "--no-show-signature", sha]), sha)
                 for p in new_paths(sha):
                     sc.scan_path(p)
                 patch = git(["diff-tree", "-p", "-U0", "--cc", "-M", "--root", "--no-color", "--no-ext-diff",

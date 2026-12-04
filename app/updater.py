@@ -455,6 +455,19 @@ FLASH_SCRIPT_SUFFIXES = (".mjs", ".js")
 FLASH_STATUS_TIMEOUT_SEC = 2
 FLASH_PS_TIMEOUT_SEC = 5
 NODE_CHECK_TIMEOUT_SEC = 20
+# 闪购页面脚本里的两处版本号（由仓库根目录的 VERSION 盖进去，见 tools/stamp_flash_version.py）。
+# 这两条正则要和盖号工具里的一字不差（tests/test_updater_flash_guard.py 有一条钉住）；不从 tools/ 里 import
+FLASH_USERSCRIPT = FLASH_DIR + "/tiktok-flash-sale-autoroll.user.js"
+FLASH_HEADER_RE = re.compile(r"^(// @version\s+)(\S+)\s*$", re.M)
+FLASH_CONST_RE = re.compile(r"^(\s*const VERSION = ')([^']+)(';)", re.M)
+
+
+def _blank_flash_versions(text):
+    """把页面脚本里那两处版本号都抹成同一个占位。两处里任何一处不是正好一个 → None（调用方当作「换了」）。"""
+    if len(FLASH_HEADER_RE.findall(text)) != 1 or len(FLASH_CONST_RE.findall(text)) != 1:
+        return None
+    text = FLASH_HEADER_RE.sub(lambda m: m.group(1) + "0.0.0", text)
+    return FLASH_CONST_RE.sub(lambda m: m.group(1) + "0.0.0" + m.group(3), text)
 
 
 def _on_macos():
@@ -1514,7 +1527,23 @@ class Updater:
         code, out, _ = await self._git("diff", "--name-only", "-z", "HEAD", target, "--", FLASH_DIR + "/")
         if code != 0:
             return [FLASH_DIR + "/"]
-        return [name for name in out.split("\0") if name]
+        changed = [name for name in out.split("\0") if name]
+        # 变了的只有页面脚本这一个，而且两处版本号抹成同一个占位后新旧两版逐字节一样 = 只是升了版本号，不算换闪购的文件
+        if changed == [FLASH_USERSCRIPT] and await self._userscript_only_version_changed(target):
+            return []
+        return changed
+
+    async def _userscript_only_version_changed(self, target):
+        """页面脚本新旧两版只差那两处版本号吗？读不到、不是 UTF-8、某处版本号不是正好一个、抹完还有不同 → False
+        （宁可多挡）。用的是 _flash_files_changed 同一套 git 子进程（同样的超时）。"""
+        texts = []
+        for rev in ("HEAD", target):
+            code, content, _ = await self._git("cat-file", "blob", rev + ":" + FLASH_USERSCRIPT)
+            if code != 0 or "\ufffd" in content:        # _git 按 errors="replace" 解码：出现替换字符 = 不是干净的 UTF-8
+                return False
+            texts.append(content)
+        old, new = (_blank_flash_versions(t) for t in texts)
+        return old is not None and old == new
 
     async def _flash_script_failure(self, target, changed):
         """合并之前，对新版本里变了的闪购脚本（.mjs / .js）跑 node --check。→ 没通过的那个文件的路径；都通过、或者没有脚本

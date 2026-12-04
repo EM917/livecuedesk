@@ -64,7 +64,8 @@ def _commit(repo, files, version=None):
 
 @pytest.fixture
 def make_world(monkeypatch, tmp_path):
-    """origin（裸仓库）+ dev（发版的人）+ install（用户的安装，停在 v1.0.0）。v1.0.0 里已经有 flash/ 两个文件；
+    """（userscript=(旧, 新)：v1.0.0、v1.1.0 里页面脚本的内容；launcher_changes：v1.1.0 里 launcher.mjs 也变。）
+    origin（裸仓库）+ dev（发版的人）+ install（用户的安装，停在 v1.0.0）。v1.0.0 里已经有 flash/ 两个文件；
     v1.1.0 换不换它们看 flash 参数。"""
     empty = tmp_path / "gitconfig"
     empty.write_text("", encoding="utf-8")
@@ -79,15 +80,21 @@ def make_world(monkeypatch, tmp_path):
     monkeypatch.setattr(updater_mod.asyncio, "sleep", lambda *_a, **_k: real_sleep(0))
     monkeypatch.setattr(updater_mod, "managed_env", lambda root: False)
 
-    def make(flash=True, deleted=False):
+    def make(flash=True, deleted=False, userscript=None, launcher_changes=False):
         origin, dev, install = tmp_path / "origin.git", tmp_path / "dev", tmp_path / "install"
         _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
         _git(tmp_path, "clone", "-q", str(origin), str(dev))
         c = {"v1.0.0": _commit(dev, {"requirements.txt": "aiohttp>=3.9\n",
                                      LAUNCHER: "export const v = 1;\n",
-                                     USERSCRIPT: "// ==UserScript==\nconsole.log(1);\n"}, "1.0.0")}
+                                     USERSCRIPT: userscript[0] if userscript else
+                                     "// ==UserScript==\nconsole.log(1);\n"}, "1.0.0")}
         _git(dev, "tag", "v1.0.0")
-        if flash and deleted:
+        if userscript:
+            files = {USERSCRIPT: userscript[1]}
+            if launcher_changes:
+                files[LAUNCHER] = "export const v = 2;\n"
+            c["v1.1.0"] = _commit(dev, files, "1.1.0")
+        elif flash and deleted:
             (dev / USERSCRIPT).unlink()
             c["v1.1.0"] = _commit(dev, {LAUNCHER: "export const v = 2;\n"}, "1.1.0")
         elif flash:
@@ -748,3 +755,118 @@ def test_the_shipped_table_has_only_the_current_address_and_the_request_is_uncha
     _github(monkeypatch, {updater_mod.API_LATEST: (404, {})})
     run(u.check_and_notify(delay=0))
     assert _check_error()["status_or_exc"] == "HTTP 404"
+
+
+# ---- 11. 页面脚本只有两处版本号变了 = 不算换闪购的文件（07b） -------------------------------------------
+
+def _script(old_ver, new_ver=None, extra="", consts=1):
+    """假的页面脚本：第 4 行的 // @version、const VERSION 各 consts 处（new_ver 缺省同 old_ver），extra 接在后面。"""
+    new_ver = new_ver or old_ver
+    const = "".join("  const VERSION = '%s';\n" % new_ver for _ in range(consts))
+    return "// ==UserScript==\n// @name x\n// @namespace y\n// @version %s\n// ==/UserScript==\n%s%s" % (
+        new_ver, const, extra)
+
+
+def _bump_world(make_world, new, launcher_changes=False, old=None):
+    return make_world(userscript=(old if old is not None else _script("1.0.0", extra="run();\n"), new),
+                      launcher_changes=launcher_changes)
+
+
+def test_only_the_two_version_spots_changed_and_flash_running_does_not_block(make_world, monkeypatch):
+    w = _bump_world(make_world, _script("1.1.0", extra="run();\n"))
+    fakes = Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+
+    run(u.apply(**_hooks([])))
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.1.0"] and w["execs"]
+    assert fakes.running_calls == 0 and fakes.node_calls == 0 and fakes.checked == []   # 走的是「不换闪购文件」那条路
+    assert FLASH_NOTE not in server.statuses()[-1][1]
+    assert server.statuses() == [("connecting", RESTART + "重启后自动恢复监听", None)]
+
+
+def test_a_version_bump_plus_one_more_byte_elsewhere_blocks(make_world, monkeypatch):
+    w = _bump_world(make_world, _script("1.1.0", extra="run();\n "))
+    Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+
+
+def test_a_change_other_than_the_version_spots_blocks(make_world, monkeypatch):
+    w = _bump_world(make_world, _script("1.0.0", extra="run2();\n"))      # 版本号没动，别处变了
+    Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+
+
+def test_version_bump_with_launcher_also_changed_blocks(make_world, monkeypatch):
+    w = _bump_world(make_world, _script("1.1.0", extra="run();\n"), launcher_changes=True)
+    Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+
+
+def test_two_const_version_spots_in_the_new_version_block(make_world, monkeypatch):
+    # 新旧两版都有两处 const VERSION：抹完逐字节一样，只有「正好各一处」这条检查能把它挡下
+    w = _bump_world(make_world, _script("1.1.0", extra="run();\n", consts=2),
+                    old=_script("1.0.0", extra="run();\n", consts=2))
+    Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+
+
+def test_failing_to_read_the_new_version_blocks(make_world, monkeypatch):
+    w = _bump_world(make_world, _script("1.1.0", extra="run();\n"))
+    Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+    real = u._git
+
+    async def git(*args, **kw):
+        if args and args[0] == "cat-file" and args[-1].endswith(":" + USERSCRIPT) and not args[-1].startswith("HEAD:"):
+            return 128, "", "fatal: boom"
+        return await real(*args, **kw)
+
+    u._git = git
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+
+
+def test_a_version_only_script_still_gets_the_old_treatment_when_not_utf8(make_world, monkeypatch):
+    bad = _script("1.0.0", extra="run();\n") + "\ufffd\n"        # 内容里本来就有替换字符：当成读不干净
+    w = _bump_world(make_world, bad.replace("1.0.0", "1.1.0"), old=bad)
+    Fakes(monkeypatch, running=True)
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
+
+
+def test_the_version_spot_patterns_match_the_stamping_tool():
+    import re
+    source = (Path(__file__).resolve().parent.parent / "tools" / "stamp_flash_version.py").read_text(encoding="utf-8")
+    for name, regex in (("HEADER_RE", updater_mod.FLASH_HEADER_RE), ("CONST_RE", updater_mod.FLASH_CONST_RE)):
+        found = re.findall(r'^%s = re\.compile\(r"(.*)", re\.M\)$' % name, source, re.M)
+        assert found == [regex.pattern]
+        assert regex.flags & re.M
+    script = re.findall(r'^SCRIPT_REL = "(.*)"$', source, re.M)
+    assert script == [updater_mod.FLASH_USERSCRIPT]

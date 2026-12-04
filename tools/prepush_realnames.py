@@ -438,8 +438,9 @@ _HOME = "/ho" + "me/"
 
 _RE_ACCOUNT_LINK = re.compile(r"tiktok\.com/@([A-Za-z0-9_.]+)", re.IGNORECASE)
 _RE_AT_ACCOUNT = re.compile(r"(?<![A-Za-z0-9_.+%@\-])@([A-Za-z0-9_.]{3,30})(?![A-Za-z0-9_])")
-# 相对链接里的 /@账号/video/…、/@账号/live：@名字 后面紧跟 /video 或 /live（再后面是斜杠、问号、引号、空白或行尾）
-_RE_AT_ACCOUNT_PAGE = re.compile(r"/(?:video|live)(?=[/?\"'\s]|\Z)", re.IGNORECASE)
+# 相对链接里的 /@账号/video/…、/@账号/live：@名字 后面紧跟 /video 或 /live，再后面不是字母数字下划线横线、
+# 也不是「点加字母数字」（那是 /videos、/live-server、/video.js 这类包名里的东西）；右括号、反引号、逗号等结尾都报
+_RE_AT_ACCOUNT_PAGE = re.compile(r"/(?:video|live)(?![A-Za-z0-9_\-]|\.[A-Za-z0-9])", re.IGNORECASE)
 _RE_EMAIL = re.compile(r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@"
                        r"(localhost\b|[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,})")
 _RE_PHONE_INTL = re.compile(r"\+\d(?:[ \-]?\d){7,14}(?!\d)")
@@ -461,22 +462,20 @@ MASK_ALL_STARS_MAX = 3       # 这么多个字以内的词整个打成星号（�
 PUBLIC_WORDS = frozenset(
     [   # 直播平台和别的平台（名字和域名）
         "tiktok", "tiktok shop", "tiktokshop", "tiktok live", "tiktok.com", "www.tiktok.com", "shop.tiktok.com",
-        "douyin", "抖音", "youtube", "youtube.com", "instagram", "facebook", "twitter", "telegram", "discord",
-        "wechat", "微信", "whatsapp", "amazon", "temu", "shopee", "lazada", "shopify", "ebay", "twitch",
+        "youtube", "youtube.com", "instagram", "facebook", "telegram", "discord", "wechat", "微信", "whatsapp",
         # 店铺功能的叫法
         "flash sale", "flashsale", "giveaway", "小黄车", "直播", "店铺", "商品", "订单", "闪购",
         # 这个项目和闪购程序自己的新旧名字
         "同传", "中控", "闪购助手", "livecuedesk", "live translator", "livetranslator", "tiktok-live-translator",
-        "tiktok live translator", "tiktok flash sale", "tlt", _PRIV_REPO_A, "flash sale helper", "flashsalehelper",
+        "tiktok live translator", "tlt", _PRIV_REPO_A, "flash sale helper", "flashsalehelper",
         # 翻译、语音识别和模型服务
-        "deepl", "openai", "chatgpt", "gpt", "anthropic", "claude", "google", "google translate", "gemini",
-        "whisper", "azure", "microsoft", "baidu", "百度", "tencent", "腾讯", "alibaba", "阿里", "讯飞", "iflytek",
-        "deepseek", "elevenlabs",
+        "deepl", "openai", "gpt", "anthropic", "google", "google translate", "whisper", "microsoft",
+        "tencent", "腾讯",
         # 浏览器、系统、常见工具和域名
-        "chrome", "google chrome", "safari", "firefox", "edge", "microsoft edge", "opera", "brave", "macos",
-        "mac", "windows", "linux", "ubuntu", "android", "ios", "iphone", "ipad", "apple", "python", "node",
-        "nodejs", "electron", "obs", "obs studio", "git", "github", "docker", "xcode", "github.com", "google.com",
-        "openai.com", "anthropic.com", "deepl.com", "apple.com", "microsoft.com", "localhost",
+        "chrome", "google chrome", "safari", "firefox", "edge", "microsoft edge", "brave", "macos",
+        "windows", "linux", "ubuntu", "ios", "iphone", "apple", "python", "node", "nodejs", "electron", "obs",
+        "git", "github", "xcode", "github.com", "openai.com", "anthropic.com", "deepl.com", "apple.com",
+        "localhost",
     ])
 
 

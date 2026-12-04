@@ -1153,6 +1153,10 @@ def test_public_filter_does_not_touch_the_hand_picked_list_or_the_plain_tree_mod
 def test_public_word_table_is_lowercase_trimmed_and_has_no_person_like_entries():
     assert all(w == w.strip().casefold() and w for w in pr.PUBLIC_WORDS)
     assert "tiktok" in pr.PUBLIC_WORDS and "chrome" in pr.PUBLIC_WORDS
+    # 像人名、昵称、星座、小名的词不放进公开词表；以及这棵树别处从没提过的公司名、平台名也不放
+    for w in ("claude", "gemini", "阿里", "mac", "amazon", "opera", "ipad", "temu", "alibaba", "twitter",
+              "douyin", "shopee", "百度", "讯飞"):
+        assert w not in pr.PUBLIC_WORDS, w
 
 
 @pytest.mark.parametrize("word,masked", [
@@ -1178,6 +1182,16 @@ def test_relative_account_pages_are_reported_but_package_scopes_are_not(mini):
         code, out_, err = mini.run()
         assert code == 1 and "a.html:1  @账号" in out_, (line, out_)
         assert "qzxwvuhandle" not in (out_ + err), line
+    tail = ["[x](/@" + "qzxwvuhandle/video)", "see `/@" + "qzxwvuhandle/live` here", "<a href=/@" + "qzxwvuhandle/video>x</a>",
+            "a /@" + "qzxwvuhandle/live, b", "a /@" + "qzxwvuhandle/live."]
+    for i, line in enumerate(tail):
+        mini.commit("a.html", line + "\n", message="t{}".format(i))
+        code, out_, err = mini.run()
+        assert code == 1 and "a.html:1  @账号" in out_, (line, out_)
+        assert "qzxwvuhandle" not in (out_ + err), line
+    mini.commit("a.html", "import x  # /@scope/video.js, /@scope/live-server, /@scope/video-player\n", message="pkg2")
+    code, out_, _ = mini.run()
+    assert code == 0, out_
     mini.commit("a.html", "import x  # @types/node, dir/@scope/pkg, /@scope/videos and /@scope/liveness\n")
     code, out_, _ = mini.run()
     assert code == 0, out_

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LiveCueDesk Flash Sale
 // @namespace    https://github.com/EM917
-// @version      0.24.0
+// @version      0.30.0
 // @author       Elon Mei (EM917)
 // @license      MIT
 // @description  LIVE Manager 里,Buy now 列表中的闪购停了就点 ⚡ 重新设成循环闪购再点 Start;"ready to start" 的也帮你点 Start。Buy now 列表最前面的几个商品(按列表顺序,置顶的算第 1 个;面板上设定,默认 2 个)和面板里取消勾选的商品不碰。
@@ -25,7 +25,7 @@
   'use strict';
   if (window.FSA && window.FSA.__v) { console.warn('[FSA] 已经加载过了'); return; }
 
-  const VERSION = '0.24.0';
+  const VERSION = '0.30.0';
   const PAGE_T0 = Date.now();
   let ui = null; // 面板,最后创建
 

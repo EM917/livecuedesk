@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/EM917/livecuedesk/releases/latest"><img src="https://img.shields.io/github/v/release/EM917/livecuedesk" alt="release"></a>
   <a href="https://github.com/EM917/livecuedesk/actions/workflows/ci.yml"><img src="https://github.com/EM917/livecuedesk/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey" alt="platform">
+  <img src="https://img.shields.io/badge/platform-macOS_%7C_Windows-lightgrey" alt="platform">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/EM917/livecuedesk" alt="license"></a>
 </p>
 
@@ -17,28 +17,25 @@
 
 ---
 
-Live captions for Spanish TikTok streams, with the translation under each line. Viewer comments are translated too. Paste a live link and click Start.
+**An operator console for live selling.**
 
-It is for teams who follow Spanish live selling without speaking Spanish. One person runs the app on a computer, and colleagues watch on their phones. In the caption list, the Spanish appears as soon as it is recognized and the translation fills in a moment later, so a slow translation never holds a line back. The large caption at the bottom changes the whole line at once as soon as the translation arrives, waiting at most 4 seconds for it. If none has come by then, or none will come for that line, it shows the Spanish first. Speech recognition runs on your computer, and translation can too once Ollama is installed. You need no account and no API key, and nothing to pay.
+It turns a live stream's speech into captions in two languages in real time: the original as soon as it is recognized, the translation under it. A flash-sale module restarts LIVE flash sales that have ended: it runs in a separate Chrome window that you sign in to yourself, and you start and stop it from the console. Teammates can follow the captions on their phones.
 
-It does not work for every stream. For some, TikTok gives the app no stream URL, and then there is nothing to caption. See [Limits](#en-limits).
+> **Before you use the flash-sale module:** it clicks buttons in your TikTok Shop seller account for you. Platform rules may not allow automated actions. Check them yourself before you use it; you use it at your own risk. This project is not affiliated with TikTok.
 
-<a id="en-features"></a>
+<a id="en-what-it-does"></a>
 
-## Features
+## What it does
 
-<sub>[中文](#zh-features)</sub>
+<sub>[中文](#zh-what-it-does)</sub>
 
-- Captions in real time, with the translation under each line and the viewer comments in a panel beside them.
-- Translation through a local model in Ollama when one is available; otherwise through Google's free endpoint, which receives the caption text. DeepL, Claude and OpenAI-compatible APIs are optional.
-- Glossaries for each streamer and each brand keep product names consistent.
-- Switch Streamer moves to another live stream without stopping first.
-- Phone Viewing: colleagues on the same Wi-Fi scan a QR code and watch on their phones. They cannot change anything.
-- Floating Window: the latest caption and the last few comments in a small window that stays on top of other apps.
-- Comment Review marks insults and threats, fake-product claims, flooding, and comments that pull viewers to another stream or shop. It never deletes or mutes.
-- Transcripts: every session is saved on your computer as it happens, and Settings → Transcripts exports the latest one as Markdown, CSV and SRT.
-- If the stream drops, the app reconnects and keeps the audio it has not recognized yet in a queue.
-- Banned-term alerts are available and off by default.
+LiveCueDesk does three things. Translation comes first; the other two are optional.
+
+1. **Live translation.** Captions in real time, with the translation under each line and viewer comments in a panel beside them. Speech recognition runs on your computer, and translation can too once Ollama is installed. You need no account and no API key for this part. It does not work for every stream: for some, TikTok gives the app no stream URL, and then there is nothing to caption. [More](#en-translation-engines)
+2. **Flash sales (macOS only, off until you open it).** A **Flash Sale** button in the top bar shows the state of the flash-sale module and has Start, Stop and Resume. The module itself works in a dedicated Chrome window: when a LIVE flash sale in LIVE Manager has ended, it sets it up again as a recurring flash sale and clicks Start. It also does a few more things, some of them off by default; all of them are listed in [Flash sales](#en-flash-sales). It does not change prices and does not add products.
+3. **Phone Viewing.** Colleagues on the same Wi-Fi scan a QR code and follow the captions on their phones. A phone can only watch and ask for one line to be retranslated. [More](#en-phone-viewing)
+
+Also part of the translation side: a Floating Window that stays on top of other apps, Comment Review (marks insulting, fake-product, flooding and pull-away comments; it never deletes or mutes), transcripts saved as you go, Switch Streamer without stopping, reconnecting when a stream drops, and banned-term alerts (off by default).
 
 <a id="en-screenshots"></a>
 
@@ -64,21 +61,16 @@ It does not work for every stream. For some, TikTok gives the app no stream URL,
 
 <sub>[中文](#zh-quick-start)</sub>
 
-You need macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The first launch downloads software and models from PyPI, Hugging Face, ollama.com and GitHub. A work network that cannot reach those sites stops the install.
+You need macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The first launch downloads software and models from PyPI, Hugging Face and GitHub. A work network that cannot reach those sites stops the install. The flash-sale module needs more: see [What the flash-sale module needs](#en-flash-needs).
 
 1. Open the [latest release](https://github.com/EM917/livecuedesk/releases/latest), download `Source code (zip)` under Assets, and unzip it anywhere.
-
-2. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) with the default options. Python 3.9 no longer runs the app. If the launcher finds no Python 3.10 or newer, it opens the download page.
-
-3. Install [Ollama](https://ollama.com/download), a free app that runs models on your computer, and open it once. On Windows the installer is about 1.5 GB and needs administrator rights. When the app starts, it downloads the Hy-MT2 1.8B translation model (about 1 GB). Without Ollama, the app translates through Google's free endpoint, which sends caption text to Google.
-
+2. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) with the default options. If the launcher finds no Python 3.10 or newer, it opens the download page.
+3. Install [Ollama](https://ollama.com/download), a free app that runs models on your computer, and open it once. On Windows the installer is about 1.5 GB and needs administrator rights. When the app starts, it has Ollama download the Hy-MT2 1.8B translation model (about 1 GB). Without Ollama, the app translates through Google's free endpoint, which sends caption text to Google.
 4. Start the app.
-
-   - On macOS, double-click `TikTok Live Translator.app` and keep it inside its folder. If macOS says it cannot be opened, go to System Settings → Privacy & Security and click Open Anyway. On macOS 14 and earlier, right-click the app and choose Open instead. `Start.command` starts the app from a Terminal window instead. If double-clicking says macOS didn't let the app read the folder it's in, follow the steps in that dialog or use `Start.command`; 0.19.0 and earlier asked for Python here even with Python installed. See [the FAQ](docs/faq.md#folder-permission).
+   - On macOS, double-click `TikTok Live Translator.app` (the app file still has its earlier name) and keep it inside its folder. If macOS says it cannot be opened, go to System Settings → Privacy & Security and click Open Anyway. On macOS 14 and earlier, right-click the app and choose Open instead. `Start.command` starts the app from a Terminal window instead. If double-clicking says macOS didn't let the app read the folder it's in, follow the steps in that dialog or use `Start.command`. See [the FAQ](docs/faq.md#folder-permission).
    - On Windows, double-click `Start.bat`. If a warning names an unknown publisher, click Run.
 
    `Start.bat` opens a black text window and `Start.command` opens a Terminal window. Each one is the app itself, so closing it quits the app.
-
 5. Paste a live link or `@username`, check Spoken language (Spanish + English by default), and click Start. Next time, Recent Streams under the box lists the streamers you opened lately, and one click starts one.
 
 The first launch takes a few minutes. The app sets up its own Python environment and installs what it needs, including ffmpeg and the noise-reduction model. The speech model (up to 3 GB) downloads the first time you click Start, and captions wait until it finishes. To get it before you go live, click Download Now below the input field on the home page (the same button is on the Speech Recognition row in Settings → Startup Check). The progress shows on the page either way.
@@ -110,6 +102,9 @@ The app checks GitHub for a new version when it starts. A banner at the top of t
 
 Update Now installs the release named in the banner, not changes made after it that are not released yet. If the new version then starts twice and its window does not connect either time, the third launch goes back to the version you had before and opens it again. A dialog says which version it went back to, on macOS and on Windows. On a Mac started from a Terminal window, for example with `Start.command`, that window shows the line instead. A single crash or force-quit before the window connects does not by itself bring the old version back: the next launch runs the new version again. Opening the app twice at once does not count either, and neither does force-quitting it after its window has connected. The app does not go back if files in its folder were changed by hand.
 
+If the update replaces flash-sale files while the flash-sale module is running, Update Now does not update and asks you to quit the dedicated Chrome first. After an update that replaced them, the new flash-sale module takes effect the next time you open it.
+
+
 The app also updates yt-dlp, which finds the stream URL, on its own. It installs only versions released at least 7 days earlier, and never while monitoring or during Update Now. When TikTok refuses the comment connection, the app looks for a newer TikTokLive, which fetches viewer comments, under the same rules: only a 7.x version released at least 7 days earlier, and not while monitoring or during Update Now. Refusals come while monitoring, so in practice this check installs nothing, and the Comments panel says the component isn't updated during monitoring. TikTokLive is also installed in these other ways. When it is missing, the app installs it at startup or when a stream needs comments, and at startup it upgrades a TikTokLive older than 7.0.1. Both take the newest 7.x version whatever its release date, do not wait for monitoring to stop, and are tried at most once an hour. Update Now also installs a newer TikTokLive when the new release requires one. [Details](docs/fault-tolerance.md#keeping-the-stream).
 
 <a id="en-updating-zip"></a>
@@ -132,6 +127,8 @@ Then start the new version, and delete the old folder once everything is there.
 ## Translation engines
 
 <sub>[中文](#zh-translation-engines)</sub>
+
+Captions for Spanish streams are what the app is tuned and tested on; other spoken languages can be picked in the Spoken language menu.
 
 Choose the engine in Settings → Translation Engine on the home page. API keys go there too and are saved in `settings.json` on your computer.
 
@@ -157,6 +154,87 @@ Glossaries keep product names right. There are three files:
 Changes apply after Stop and Start. These files stay on your computer. With DeepL, the app also keeps a glossary in your DeepL account.
 
 To translate one caption again with the strongest model you have, hover over it and click Retranslate. [docs/engine-benchmarks.md](docs/engine-benchmarks.md) compares four engines on captions from a real session. For glossaries, DeepL and Retranslate in detail, see [docs/translation-engines.md](docs/translation-engines.md).
+
+<a id="en-flash-sales"></a>
+
+## Flash sales
+
+<sub>[中文](#zh-flash-sales)</sub>
+
+The flash-sale module keeps LIVE flash sales going in TikTok Shop's LIVE Manager during a stream. It has two parts:
+
+- a **background program** (`flash/launcher.mjs`, run with Node.js) that opens a dedicated Chrome window and puts a small panel into the LIVE Manager page;
+- the **panel** inside that page (`flash/tiktok-flash-sale-autoroll.user.js`), which does the clicking.
+
+LiveCueDesk itself never opens TikTok's seller pages. It only starts the background program, reads its state and sends it Start, Stop and Resume, all on this computer.
+
+<a id="en-flash-needs"></a>
+
+### What the flash-sale module needs
+
+- **macOS.** On Windows the Flash Sale button does not appear.
+- **Google Chrome** in `/Applications/Google Chrome.app`.
+- **Node.js 22 or newer.** If it is missing or too old, Open Flash Sale Helper says it could not open, and captions and translation are not affected.
+- The app started normally, so that its window uses one of the ports 8765–8774 (this is the default).
+
+The `flash/` folder is part of this repository, so the Flash Sale button appears on macOS as soon as you start the app. There is no separate installer.
+
+### First time
+
+1. Click **Flash Sale** in the top bar, then **Open Flash Sale Helper**. The background program starts and opens its own Chrome window. This window keeps its own sign-in, separate from your normal Chrome, so sign in to TikTok Shop there yourself. The sign-in is remembered next time.
+2. The window opens TikTok Shop Partner Center first (the US address). Click Enter LIVE Manager for the stream's creator yourself, then open the Buy now tab. A small panel titled **Auto-restart** (闪购自动续开 when the panel is in Chinese) appears at the bottom right. The panel follows your Mac's language at first; 中文 / EN on its title bar switches it.
+3. On the panel, check the products. Every product starts out ticked; untick the ones you want it to leave alone. Only ticked products are handled. Before the stream, approve what it may do (next section).
+
+There is one sign-in only. Opened from LiveCueDesk, the module always uses the same dedicated Chrome sign-in; there is no account picker. (Choosing between several sign-ins is only possible from the separate Flash Sale Helper app; this repository does not include that app ready-built.)
+
+### What it does when it is running
+
+You switch it on with **Start** on the panel or in LiveCueDesk's Flash Sale panel. Start reloads the LIVE Manager page once; that is expected. While it runs, it:
+
+- **Restarts flash sales that have ended.** When a product's LIVE flash sale has ended, it clicks ⚡, sets the product up again as a recurring flash sale with the panel's Re-setup values, and clicks Start. It does not use Duplicate. The factory values are: All rounds 999 (capped at the stock the setup window shows for each variant), Limit per round 5, countdown 10 s, duration 10 min, 30 s between rounds. You can change them on the panel. In one run, one product is restarted at most 300 times.
+- **Restarts sales you ended with End.** Clicking End on a product does not keep it stopped; untick it on the panel instead.
+- **Starts flash sales that are ready.** It clicks Start on cards marked "ready to start".
+- **Clicks OK on the confirmation pop-up** that appears after Start, for each kind of pop-up you have approved. That includes the pop-up that appears when you click Start yourself: if that kind is approved and the pop-up stays open for about 3 seconds with nobody clicking it, it clicks OK for you.
+- **Publishes giveaways (off by default).** With **Auto-publish giveaways** switched on, it publishes the next ticked giveaway when the current one ends. A giveaway cannot be cancelled once it starts and viewers see it right away, so tick carefully.
+- **Sets up products with no rounds set (off by default).** With **Set up products with no rounds set** switched on, ticked products whose card shows ⚡ but no rounds or quantity are set up with the Re-setup values and started.
+- **Scrolls the Buy now list** to find products that stopped, and, after it has gone through the list, clicks ↻ next to Buy now once in a while. It may type a product ID into the list's search box to check one product, then clears it.
+- **Clicks Retry** when the product list shows System error.
+
+It does **not**:
+
+- change or type prices (it uses the price already filled in in the setup window, and does not check it);
+- add products;
+- touch the first products in the Buy now list (the first 2 by default, 0–10 on the panel) or products you unticked;
+- click other pop-ups it did not open, or solve captchas (it pauses and waits for you).
+
+### What needs your approval
+
+Before it sets up sales with a set of Re-setup values, clicks Start on "ready to start" cards, clicks a kind of confirmation pop-up, publishes a giveaway batch, or sets up products with no rounds set, you approve it **on the panel in the dedicated Chrome** ("Approve all for today" covers everything listed). Until then only that item waits. Approvals are recorded under the TikTok account that is signed in. They expire at the next 06:00, this Mac's time (approvals given between 04:00 and 05:59 last until the 06:00 after that), and when the signed-in account changes.
+
+LiveCueDesk shows how many items are waiting for approval, but it has no approve button.
+
+### When it stops by itself
+
+After a cut-off time you set on the panel, it no longer sets up sales, clicks Start or publishes giveaways; sales already running finish as usual. It stops on its own at the next 06:00 after Start (same rule as approvals), after 16 hours, when the signed-in TikTok account changes, when the Mac slept or the page hung for 10 minutes, if it never sees signs of a live stream within 3 hours of Start, or if it has seen none for 30 minutes after it last did (60 minutes while the list or the page is not in a normal state). After it stops by itself, click Start to run it again. A product that fails 3 times in a row is no longer restarted automatically, and 5 failures in a row, counted over all products together, pause the whole run; to carry on, click **▶ Resume** on the panel in the dedicated Chrome.
+
+### Controlling it from LiveCueDesk
+
+The **Flash Sale** button in the top bar turns orange when something needs a person, for example: the page needs a sign-in or a captcha, the module is paused, a product has been stopped for over a minute without being restarted, the module's state has not updated for 15 seconds or cannot be read, or there is a new problem record. Its panel shows the module's state, each product's flash-sale state and its recent records.
+
+- **Start** takes two clicks: click once, then again within 6 seconds.
+- **Stop** and **Resume** take one click. Resume in LiveCueDesk appears only when the module is paused because you clicked Don't approve. If Stop cannot get through (the module is not answering, busy or reloading the page), it is tried again every 3 seconds for up to 30 seconds. If the LIVE Manager page is showing a browser dialog box (the kind that freezes the page), Stop cannot be used from here until someone dismisses it in the dedicated Chrome. The module never opens such a dialog itself.
+- **Open Flash Sale Helper** starts the background program if it is not running.
+- Quitting, restarting or updating LiveCueDesk does not stop the module. To quit it, press ⌘Q in the dedicated Chrome; the background program quits with it.
+- Each Start, Stop and Resume sent from LiveCueDesk is recorded on this computer in `logs/actions-YYYYMMDD.jsonl`.
+- In demo mode (`--demo`) there is no Flash Sale button.
+
+<a id="en-flash-local"></a>
+
+### What stays on your computer
+
+The dedicated Chrome's sign-in, the control key, the panel's settings and the run log are on this Mac: `~/Library/Application Support/FlashSaleHelper/` and `~/Library/Logs/FlashSaleHelper.log`. LiveCueDesk talks to the module only at `127.0.0.1:9334` with that control key. The background program controls the dedicated Chrome through Chrome's remote debugging port on this Mac (9333). While the module is open, the Mac does not go to sleep from inactivity; closing the lid still puts it to sleep.
+
+More: [the flash-sale guide](docs/flash-sale-guide.md) (panel, approvals, troubleshooting), [the Flash Sale button in the console](docs/flash-sale-console.md), [the interface between the two](docs/flash-status-contract.md).
 
 <a id="en-phone-viewing"></a>
 
@@ -233,7 +311,7 @@ The notice has a close button (×). Once closed, it stays closed while the app k
 
 If the entry is already in the list with its switch on and you still see "macOS didn't allow access", select it, click −, and do step 2 again. The permission goes to the Python interpreter, not just this app, so any script run with that Python can read protected data on this computer. When you no longer need it, turn the switch off in the same list. If the audit log shows `cannot_decrypt`, click Start again. If a Keychain dialog then asks for "Chrome Safe Storage", enter your Mac login password and choose Always Allow.
 
-**Update Now does not start or finish.** The message says what went wrong. In most cases it also shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version.
+**Update Now does not start or finish.** The message says what went wrong. In most cases it also shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If the message says the update replaces flash-sale files while the flash-sale module is running, quit the dedicated Chrome with ⌘Q, wait a few seconds, then click Update Now again.
 
 **Captions fall behind and the window warns about a backlog.** In a terminal, run `ollama ps`. If more than one model is loaded, unload the extra one with `ollama stop <model>`. If that does not help, use a smaller speech model, which is a flag, so start the app from a terminal: `python3 main.py --model small`. On a Mac with 8 GB of RAM, `--model large-v3-turbo` or `--model small` fits better than the default.
 
@@ -256,6 +334,8 @@ If WeChat shows a warning, open the link in a browser from its top-right menu.
 
 For a stuck download, a busy port and other problems, see [docs/faq.md](docs/faq.md).
 
+**Open Flash Sale Helper says it could not open.** Check that Node.js 22 or newer is installed and Google Chrome is in Applications, then click it again. If it says the background program is still open but not answering, press ⌘Q in the dedicated Chrome, wait a few seconds and click again. For problems inside the panel, see [the flash-sale guide](docs/flash-sale-guide.md#troubleshooting).
+
 <a id="en-limits"></a>
 
 ## Limits
@@ -269,7 +349,8 @@ For a stuck download, a busy port and other problems, see [docs/faq.md](docs/faq
 - Phone Viewing needs the phone to be on the same network. It uses plain http, so phones get no system notifications, and sound may stop when a phone locks.
 - Select and copy text from the window, or export a whole session from Settings → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear in the top bar (captions) and Clear Comments in the comment column remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
 - The terminal, the logs and the audit log are always in Chinese, whatever the interface language.
-- Follow TikTok's Terms of Service and local laws. Do not rebroadcast or redistribute other people's content.
+- The flash-sale module runs on macOS only and with one dedicated Chrome sign-in. It depends on the LIVE Manager page as it looks now; when TikTok changes that page, it may stop finding buttons until it is updated.
+- Platform rules may not allow automated actions. Check them yourself before you use the flash-sale module; you use it at your own risk. Follow local laws, and do not rebroadcast or redistribute other people's content.
 
 <a id="en-privacy"></a>
 
@@ -291,6 +372,8 @@ Recognition audio clips stay on your computer too. The app keeps a few seconds o
 
 Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
 
+The flash-sale module works only in its own Chrome window, on your seller account, and its files stay on this Mac (see [What stays on your computer](#en-flash-local)). LiveCueDesk reads the module's state and product titles from it on this computer; product titles are not sent to phones and are not printed in the terminal.
+
 <a id="en-how-it-works"></a>
 
 ## How it works
@@ -311,6 +394,16 @@ A second file per session, the transcript, goes in `transcripts/`. It is written
 
 [Open the interactive diagram](https://em917.github.io/livecuedesk/architecture/audio-chain.en.html) to search components, trace a route and step through the chapters. The same chain as editable text is in [docs/architecture/mermaid.md](docs/architecture/mermaid.md), and [docs/fault-tolerance.md](docs/fault-tolerance.md) explains how the app keeps a stream alive.
 
+<a id="en-for-developers"></a>
+
+## For developers
+
+<sub>[中文](#zh-for-developers)</sub>
+
+- In the code, `tlt` and `fsa` are short for the earlier names of the two parts; they are kept inside the code.
+- Tests: `pytest tests/ -q` and `node --test tests/*.test.mjs`, as in `.github/workflows/ci.yml`. The flash-sale quick check (syntax and one test file, macOS, Node 22+): `bash tools/flash/run_checks.sh`.
+- The other flash-sale tests in `tests/flash_helper/` start headless Chrome and a background program on local ports; see the comments at the top of each file before you run them.
+
 <a id="en-credits-and-license"></a>
 
 ## Credits and license
@@ -330,6 +423,7 @@ This is an independent project. It is not affiliated with, endorsed by, or spons
 
 ---
 
+
 <a id="zh"></a>
 
 # LiveCueDesk
@@ -342,28 +436,25 @@ This is an independent project. It is not affiliated with, endorsed by, or spons
 
 ---
 
-给 TikTok 西语直播加实时字幕，每句话下面是译文，观众弹幕也一起翻。粘贴直播间地址，点「开始翻译」就行。
+**给 TikTok 直播用的中控。**
 
-给不懂西语、又要看西语带货直播的团队用：中控在电脑上开程序，同事用手机跟着看。字幕列表不等译文，识别出来先上屏，译文过一会儿补上；底部的大字幕最多等译文 4 秒，到了整句一起换；4 秒还没到、或者这一句不会有译文，就先显示西语。语音识别在你的电脑上跑，装了 Ollama 之后翻译也在本机，不用注册，不用 API Key，也不用花钱。
+它把直播里主播说的话实时变成两种语言的字幕：识别出来先上屏原文，译文补在下面。闪购部分会把已经结束的直播闪购重新开起来：它在一个你自己登录的专用 Chrome 窗口里工作，在中控里开始、停止。同事可以用手机跟着看字幕。
 
-不是每个直播间都能用：有些直播间 TikTok 不把流地址给程序，程序拿不到声音，就出不了字幕。见[已知限制](#zh-limits)。
+> **用闪购部分之前：** 它会替你在 TikTok Shop 的卖家后台里点按钮。平台规则可能不允许自动操作，用之前请自己看清楚，风险自负。本项目与 TikTok 无关联。
 
-<a id="zh-features"></a>
+<a id="zh-what-it-does"></a>
 
-## 特性
+## 能做什么
 
-<sub>[English](#en-features)</sub>
+<sub>[English](#en-what-it-does)</sub>
 
-- 实时字幕：西语一识别出来就上屏，译文稍后补在下面，观众弹幕在旁边的面板里。
-- 本机的模型能用时用它翻译（通过 Ollama 运行）；用不了时走 Google 的免费接口，这时字幕文本会发给 Google。DeepL、Claude 和 OpenAI 兼容 API 也能选。
-- 按主播、按品牌配词表，商品名翻得前后一致。
-- 「换主播」不用先停止，直接改听另一个直播间。
-- 手机同看：同事在同一个 Wi-Fi 下扫二维码，就能用手机看。只能看，不能操作。
-- 浮窗：把最新一条字幕和最近几条弹幕放进一个始终在最上面的小窗，盖在别的软件上也看得见。
-- 弹幕留意：标出辱骂、威胁、说商品是假货、刷屏和引流的弹幕。它只读，不会删弹幕，也不会禁言。
-- 字幕记录：每一场都边听边存在你的电脑上，「设置 → 字幕记录」可以把最近一场导出成 Markdown、CSV 和 SRT。
-- 直播流断了会自动重连，还没识别的音频在队列里等着。
-- 违禁词报警：有，默认关闭。
+LiveCueDesk 做三件事。翻译是第一样，另外两样用不用随你。
+
+1. **直播翻译。** 实时字幕，每句下面是译文，观众弹幕在旁边的面板里。语音识别在你的电脑上跑，装了 Ollama 之后翻译也在本机。这一部分不用注册，不用 API 密钥。不是每个直播间都能用：有些直播间 TikTok 不把流地址给程序，就出不了字幕。[详见](#zh-translation-engines)
+2. **闪购（只在 macOS 上，你打开它之前什么都不做）。** 顶栏有一颗「闪购」按钮，看得到闪购部分的状态，有「开始」「停止」「继续」。闪购部分本身在一个专用 Chrome 窗口里工作：LIVE Manager 里某个商品的直播闪购结束了，它就把它重新设成循环闪购，再点 Start。它还会做另外几件事，有的默认关着，全部列在[闪购](#zh-flash-sales)一节。它不改价格，也不加商品。
+3. **手机同看。** 同事在同一个 Wi-Fi 下扫二维码，用手机跟着看字幕。手机只能看，和请求重译某一句。[详见](#zh-phone-viewing)
+
+翻译这一边还有：始终在最上面的浮窗；弹幕留意（标出辱骂、说假货、刷屏、引流的弹幕，只标不删、不禁言）；边播边存的字幕记录；「换主播」不用先停；直播流断了自动重连；违禁词报警（默认关）。
 
 <a id="zh-screenshots"></a>
 
@@ -389,21 +480,16 @@ This is an independent project. It is not affiliated with, endorsed by, or spons
 
 <sub>[English](#en-quick-start)</sub>
 
-需要 macOS 12.3 或更新的系统，或者 Windows，另外留出约 6 GB 的磁盘空间。第一次启动要从 PyPI、Hugging Face、ollama.com 和 GitHub 下载组件和模型。公司网络连不上这几个网站，就装不下去。
+需要 macOS 12.3 或更新的系统，或者 Windows，另外留出约 6 GB 的磁盘空间。第一次启动要从 PyPI、Hugging Face 和 GitHub 下载组件和模型。公司网络连不上这几个网站，就装不下去。闪购部分还要别的东西，见[闪购部分要什么](#zh-flash-needs)。
 
 1. 打开[最新 Release](https://github.com/EM917/livecuedesk/releases/latest)，在 Assets 里下载 `Source code (zip)`，解压到任意位置。
-
-2. 从 [python.org](https://www.python.org/downloads/) 装 Python 3.10 或更新的版本，安装选项保持默认。Python 3.9 已经不能运行程序。找不到 Python 3.10 或更新的版本时，启动程序会自动打开下载页。
-
-3. 装 [Ollama](https://ollama.com/download)（免费的，在你电脑上运行模型的软件），装完打开一次。Windows 上安装包约 1.5 GB，需要管理员权限。程序启动后会下载翻译模型 Hy-MT2 1.8B（约 1 GB）。不装 Ollama 也能用，翻译会改走 Google 的免费接口，字幕文本会发给 Google。
-
+2. 从 [python.org](https://www.python.org/downloads/) 装 Python 3.10 或更新的版本，安装选项保持默认。找不到 Python 3.10 或更新的版本时，启动程序会打开下载页。
+3. 装 [Ollama](https://ollama.com/download)（免费的，在你电脑上运行模型的软件），装完打开一次。Windows 上安装包约 1.5 GB，需要管理员权限。程序启动后会让 Ollama 下载翻译模型 Hy-MT2 1.8B（约 1 GB）。不装 Ollama 也能用，翻译会改走 Google 的免费接口，字幕文本会发给 Google。
 4. 启动程序。
-
-   - macOS：双击 `TikTok Live Translator.app`，别把它拖出所在的文件夹。如果提示打不开，到「系统设置 → 隐私与安全性」点「仍要打开」；macOS 14 及更早的系统，改成右键点程序，选「打开」。`Start.command` 是另一种启动方式，会在「终端」窗口里启动。双击后提示「macOS 没让本程序读它所在的文件夹」时，照对话框里的几步做，或者改用 `Start.command`；0.19.0 和更早的版本这时会提示要装 Python，其实 Python 已经装了。见[常见问题](docs/faq.zh-CN.md#zh-folder-permission)。
+   - macOS：双击 `TikTok Live Translator.app`（程序文件还是原来的名字），别把它拖出所在的文件夹。如果提示打不开，到「系统设置 → 隐私与安全性」点「仍要打开」；macOS 14 及更早的系统，改成右键点程序，选「打开」。`Start.command` 是另一种启动方式，会在「终端」窗口里启动。双击后提示「macOS 没让本程序读它所在的文件夹」时，照对话框里的几步做，或者改用 `Start.command`。见[常见问题](docs/faq.zh-CN.md#zh-folder-permission)。
    - Windows：双击 `Start.bat`。如果弹出「发布者未知」的警告，点「运行」。
 
    `Start.bat` 会多开一个黑色的文字窗口，`Start.command` 会多开一个「终端」窗口。它们就是程序本身，关掉它们程序就退出。
-
 5. 粘贴直播间地址或 `@用户名`，确认「主播语言」（默认西语 + 英语），点「开始翻译」。下次可以直接点输入框下面的「最近的直播间」，列出的是你最近打开过的主播，点一下就开始。
 
 第一次启动要几分钟：程序会建好自己的 Python 环境，装上需要的组件，包括 ffmpeg 和降噪模型。语音模型最多约 3 GB，在第一次点「开始翻译」时下载，字幕要等它下完。想在开播前就下好，点首页输入框下面的「现在下载」（「设置 → 启动自检」里「语音识别」那一行也有同一个按钮）。两种方式页面上都有进度。
@@ -435,6 +521,9 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 
 「一键更新」装的是横幅上写的那个发布版本，不会装它之后还没发布的改动。新版本如果启动了两次、窗口两次都没连上，第三次打开时会自动退回更新前的版本，再重新打开。退回后会弹窗说明退回到了哪个版本，Mac 和 Windows 都弹；Mac 上从「终端」启动的话（比如用 `Start.command`），这句话写在「终端」窗口里，不弹窗。窗口连上之前只崩了一次、或者只被强行退出一次，不会因此退回，下一次打开照常用新版本。同时双击打开两次不算，窗口连上之后再强行退出也不算；程序文件夹里的文件被手动改过的话，不会退回。
 
+这次更新要换闪购的文件、而闪购部分正开着时，「一键更新」不更新，会请你先退出专用 Chrome。换过闪购文件的更新装好以后，新的闪购部分下次打开时生效。
+
+
 程序还会自己更新 yt-dlp（查找直播流地址用），只装发布满 7 天的版本，监听中和「一键更新」进行中都不装。TikTok 拒绝弹幕连接时，程序会按同样的规矩找新的 TikTokLive（获取观众弹幕用）：只装发布满 7 天的 7.x 版本，监听中和「一键更新」进行中都不装。拒绝都发生在监听中，所以实际上这一步什么也不装，「观众弹幕」面板会写「监听中不更新弹幕组件」。TikTokLive 另外还有这些安装途径：没装的话，启动时、或者一场直播要用弹幕时会装；启动时版本低于 7.0.1 的会升级。这两种装的都是 7.x 里最新的一版，不看发布满不满 7 天，也不等监听停下，一小时最多各试一次。新版本要求更新的 TikTokLive 时，「一键更新」也会装上。[详细说明](docs/fault-tolerance.zh-CN.md#保住直播流)。
 
 <a id="zh-updating-zip"></a>
@@ -457,6 +546,8 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 ## 翻译引擎
 
 <sub>[English](#en-translation-engines)</sub>
+
+程序主要按西语直播调过、测过；别的主播语言可以在「主播语言」菜单里选。
 
 引擎在首页的「设置 → 翻译引擎」里选，API 密钥也填在那里，保存在你电脑上的 `settings.json` 里。
 
@@ -482,6 +573,87 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 改完要点「停止」再点「开始翻译」才生效。这些文件只在你的电脑上。用 DeepL 时，程序还会在你的 DeepL 账号里建一份术语表。
 
 想用手头最强的模型重翻某一句，把鼠标移到字幕上，点「重译」。[docs/engine-benchmarks.zh-CN.md](docs/engine-benchmarks.zh-CN.md) 在一场真实直播的字幕上比较了四个引擎。词表、DeepL 和重译的细节，见 [docs/translation-engines.zh-CN.md](docs/translation-engines.zh-CN.md)。
+
+<a id="zh-flash-sales"></a>
+
+## 闪购
+
+<sub>[English](#en-flash-sales)</sub>
+
+闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的直播闪购一直开着。它分两块：
+
+- **后台程序**（`flash/launcher.mjs`，用 Node.js 运行）：打开一个专用 Chrome 窗口，把一个小面板放进 LIVE Manager 页面；
+- 页面里的**面板**（`flash/tiktok-flash-sale-autoroll.user.js`）：点按钮的是它。
+
+LiveCueDesk 自己从不打开 TikTok 的卖家页面。它只把后台程序拉起来、读它的状态、给它发「开始」「停止」「继续」，都在这台电脑上。
+
+<a id="zh-flash-needs"></a>
+
+### 闪购部分要什么
+
+- **macOS。** Windows 上没有「闪购」按钮。
+- **Google Chrome**，装在 `/Applications/Google Chrome.app`。
+- **Node.js 22 或更新的版本。** 没装或版本太低时，点「打开闪购助手」会说没能打开，字幕和翻译不受影响。
+- 程序照常启动，窗口用的是 8765–8774 里的一个端口（默认就是）。
+
+`flash/` 文件夹就在这个仓库里，所以在 macOS 上一启动程序就有「闪购」按钮，不用另外装。
+
+### 第一次用
+
+1. 点顶栏的「闪购」，再点「打开闪购助手」。后台程序会起来，打开它自己的 Chrome 窗口。这个窗口有自己的登录，和你平常用的 Chrome 分开，要你自己在里面登录 TikTok Shop。登录会记住，下次不用再登。
+2. 窗口先打开 TikTok Shop 的 Partner Center（美国站的地址）。自己找到这场直播的达人，点 Enter LIVE Manager，再打开 Buy now 标签。右下角会出现一个小面板，标题是「闪购自动续开」（面板是英文时叫 Auto-restart）。面板一开始跟着这台 Mac 的语言，标题栏上的「中文 / EN」可以切换。
+3. 在面板上看一遍商品。商品一开始都是打着勾的，不想让它碰的要自己取消勾选；只有打勾的才会处理。开播前先批准它要做的事（见下面）。
+
+只能用一个登录。从 LiveCueDesk 打开时，它一直用同一个专用 Chrome 登录，没有选账号的框。（在几个登录之间选，只有单独的 Flash Sale Helper 程序里才有；这个仓库不带打好的那个程序。）
+
+### 开着的时候它做什么
+
+在面板上，或者在 LiveCueDesk 的闪购浮层里点「开始」就开了。开始时 LIVE Manager 页面会先刷新一次，这是正常的。开着的时候它会：
+
+- **把结束了的闪购重新开起来。** 某个商品的直播闪购结束了，它点 ⚡，按面板上「重新设置用」的数字把它重新设成循环闪购，再点 Start。不用 Duplicate。出厂的数字是：总库存 999（每个规格超过设置窗口里的可用库存就按可用库存填）、每轮限购 5、倒计时 10 秒、时长 10 分钟、轮间 30 秒，面板上能改。一次运行里，一个商品最多续开 300 次。
+- **你点 End 结束的也照样重新开。** 只点 End 留不住它；不想续开的商品，在面板上取消勾选。
+- **把准备好的闪购开起来。** 卡片上写着 "ready to start" 的，它点 Start。
+- **点 Start 后弹出的确认框，它替你点 OK**：只点你批准过的那几种框。你自己手动点 Start 弹出来的那个框也算：这一种批准过、框开着约 3 秒没人点时，它替你点 OK。
+- **自动发 Giveaway（默认关）。** 打开「自动发 Giveaway」以后，上一场结束后，它就把下一个勾选的 Giveaway 发出去。Giveaway 开始以后取消不了，观众马上看得到，勾之前看清楚。
+- **给没设轮次的商品设上（默认关）。** 打开「没设轮次的也设上」以后，打着勾、卡片上带 ⚡ 却还没设轮次和数量的商品，它按「重新设置用」的数字设上，再点 Start。
+- **翻 Buy now 列表**找停了的商品，翻完一轮以后，隔一阵点一次 Buy now 旁边的 ↻；为了核对某一个商品，可能在列表的搜索框里输入它的商品 ID，查完清掉。
+- 商品列表出现 System error 时，**点 Retry**。
+
+它**不**做：
+
+- 不改价格、不填价格（用设置窗口里已经带好的价格，也不核价）；
+- 不加商品；
+- 不碰 Buy now 列表最前面的几个（默认 2 个，面板上能设 0–10）和你取消勾选的商品；
+- 别的不是它打开的弹窗不点，不过验证码（遇到验证码就暂停，等你处理）。
+
+### 哪些要你批准
+
+它按一组「重新设置用」的数字去设、替你点 "ready to start" 的 Start、点某一种确认框、发一批 Giveaway、给没设轮次的商品设上之前，都要你**在专用 Chrome 里的面板上**批准过（「今天都批准」一次批完列出来的全部）。没批准时只有那一件在等，别的照常。批准记在当时登录的 TikTok 账号下，到下一个早上 6 点失效（按这台 Mac 的时间；04:00–05:59 批的到再下一个早上 6 点），换了登录的账号也失效。
+
+LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
+
+### 什么时候它自己停
+
+到了你在面板上设的截止时间，它不再重新设置、不再点 Start、不再发 Giveaway，在跑的闪购照常跑完。下面这些情况它自己停：开始以后的下一个早上 6 点（和批准同一个规则）、开了满 16 个小时、登录的 TikTok 账号变了、电脑睡着或页面卡住满 10 分钟、开始以后 3 个小时一直没看到在播的迹象、看到过以后又 30 分钟没再看到（列表或页面不正常时放宽到 60 分钟）。它自己停了以后，要接着跑就再点「开始」。同一个商品连着 3 次没开成，就不再自动续开它；所有商品加起来连着 5 次，整个暂停，要接着跑，到专用 Chrome 的面板上点「▶ 继续」。
+
+### 在 LiveCueDesk 里管它
+
+需要人去看的时候，顶栏的「闪购」按钮会变橙色，比如：页面要登录或者出了验证码、闪购部分暂停了、有商品停了超过 1 分钟还没续开、状态 15 秒没更新或者读不出来、有新的出错记录。浮层里是闪购部分的状态、每个商品的闪购状态和最近的记录。
+
+- 「开始」要点两下：点一下，6 秒内再点一下。
+- 「停止」「继续」点一下。中控里的「继续」只在你点了「不批准」而暂停时才出现。「停止」没送到（闪购部分没回应、正忙、正在刷新页面）时，每 3 秒再试一次，最多 30 秒。LIVE Manager 页面上弹着浏览器自带的对话框（页面卡住的那种）时，这里的「停止」点不了，先到专用 Chrome 里把它点掉。闪购部分自己不弹这种框。
+- 「打开闪购助手」：后台程序没开时把它拉起来。
+- LiveCueDesk 退出、重开、更新，都不会停掉闪购部分。要退出它，在专用 Chrome 里按 ⌘Q，后台程序跟着退出。
+- 从 LiveCueDesk 发的每一次「开始」「停止」「继续」，这台电脑上都留一笔记录：`logs/actions-YYYYMMDD.jsonl`。
+- 演示模式（`--demo`）下没有「闪购」按钮。
+
+<a id="zh-flash-local"></a>
+
+### 哪些留在你的电脑上
+
+专用 Chrome 的登录、控制密钥、面板的设置和运行日志都在这台 Mac 上：`~/Library/Application Support/FlashSaleHelper/` 和 `~/Library/Logs/FlashSaleHelper.log`。LiveCueDesk 只在 `127.0.0.1:9334` 上、带着那把控制密钥和它说话。后台程序通过这台 Mac 上 Chrome 的远程调试端口（9333）操作专用 Chrome。闪购部分开着时，Mac 不会因为闲着而睡眠；合上盖子照样会睡。
+
+更多：[闪购使用说明](docs/flash-sale-guide.zh-CN.md)（面板、批准、遇到问题）、[中控里的「闪购」按钮](docs/flash-sale-console.zh-CN.md)、[两边的接口说明](docs/flash-status-contract.md)。
 
 <a id="zh-phone-viewing"></a>
 
@@ -558,7 +730,7 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 
 如果列表里已经有它、开关也开着，仍然显示「系统拒绝读取」，选中它点「−」删掉，再做一次第 2 步。这项权限给的是 Python 解释器，不只是本程序：用这个 Python 运行的任何脚本都能读取这台电脑上受保护的数据。不再需要时，在同一个列表里把开关关掉。审计日志里出现 `cannot_decrypt` 的话，再点一次「开始翻译」；如果这时弹出「钥匙串」对话框，要访问「Chrome Safe Storage」，输入这台电脑的登录密码，点「始终允许」。
 
-**「一键更新」启动不了，或者没做完。** 提示里写着哪里出了问题，多数时候下面有一条带「复制」按钮的命令，复制后在「终端」里运行，Windows 上在 PowerShell 里运行。如果提示列出了你改过的程序文件，这条命令会丢掉这些改动，改动是有意的就别运行。有三种情况提示里给的是下载页，没有命令：认不出新版本的标签，那个发布版本不在这份安装跟踪的分支上，或者那个分支上没有比你现在的版本更新的。正在监听时，这句话写在提示里，不给命令，程序继续用当前版本。
+**「一键更新」启动不了，或者没做完。** 提示里写着哪里出了问题，多数时候下面有一条带「复制」按钮的命令，复制后在「终端」里运行，Windows 上在 PowerShell 里运行。如果提示列出了你改过的程序文件，这条命令会丢掉这些改动，改动是有意的就别运行。有三种情况提示里给的是下载页，没有命令：认不出新版本的标签，那个发布版本不在这份安装跟踪的分支上，或者那个分支上没有比你现在的版本更新的。正在监听时，这句话写在提示里，不给命令，程序继续用当前版本。提示说这次更新要换闪购的文件、闪购部分正开着的话，在专用 Chrome 里按 ⌘Q 退出，等几秒，再点「一键更新」。
 
 **字幕越来越落后，窗口提示有积压。** 在终端里运行 `ollama ps`。如果载入了不止一个模型，用 `ollama stop <模型名>` 卸掉多余的那个。还不行就换小一点的语音模型，这要加启动参数，所以得从终端启动：`python3 main.py --model small`。8 GB 内存的 Mac 上，用 `--model large-v3-turbo` 或 `--model small` 比默认的更合适。
 
@@ -581,6 +753,8 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 
 下载卡住、端口被占用等其他问题，见 [docs/faq.zh-CN.md](docs/faq.zh-CN.md)。
 
+**「打开闪购助手」说没能打开。** 看一下装没装 Node.js 22 或更新的版本、Google Chrome 在不在「应用程序」里，再点一次。说后台还开着但没有回应的话，在专用 Chrome 里按 ⌘Q，等几秒再点。面板里的问题见[闪购使用说明](docs/flash-sale-guide.zh-CN.md#zh-troubleshooting)。
+
 <a id="zh-limits"></a>
 
 ## 已知限制
@@ -595,7 +769,8 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 - 手机同看只能在同一个局域网里用。它走的是普通 http，所以手机收不到系统通知，锁屏后声音可能会断。
 - 可以在窗口里选中文字复制，也可以在「设置 → 字幕记录」导出整场。窗口保留最近 300 条字幕和 100 条弹幕，刷新后原样放回来；点「清空字幕」「清空弹幕」会连程序里存着的一起清掉，刷新后不会再回来，但这一场的字幕记录文件里还有。两颗按钮都要点两次：第一次点下去按钮变成「再点确认」，6 秒内再点一次才清空。之后才连上的手机，每类只看到最近 100 条。程序不会删除字幕记录，不再需要时请自己清理 `transcripts` 文件夹。
 - 终端、日志和审计日志一直是中文，不随界面语言变。
-- 请遵守 TikTok 的服务条款和当地法律，不要转播或分发别人的内容。
+- 闪购部分只在 macOS 上用，只有一个专用 Chrome 登录。它认的是 LIVE Manager 页面现在的样子；TikTok 改了页面，可能就找不到按钮，要等更新。
+- 平台规则可能不允许自动操作，用闪购部分之前请自己看清楚，风险自负。请遵守当地法律，不要转播或分发别人的内容。
 
 <a id="zh-privacy"></a>
 
@@ -617,6 +792,8 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 
 手机同看只在打开期间才在你的网络上开一个端口。手机看到的是字幕，看不到设置、文件路径、Cookie 和流地址。你用来开始、停止和改设置的程序窗口，只能在这台电脑上打开。
 
+闪购部分只在它自己的 Chrome 窗口里、在你的卖家账号上工作，它的文件留在这台 Mac 上（见[哪些留在你的电脑上](#zh-flash-local)）。LiveCueDesk 在这台电脑上从它那里读状态和商品标题；商品标题不发给手机，也不打在终端里。
+
 <a id="zh-how-it-works"></a>
 
 ## 工作原理
@@ -636,6 +813,16 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 每一场另有一份字幕记录，放在 `transcripts/` 里。它是边发生边一行一行写下的：每条字幕和它的译文（「重译」的结果会替换最初那条译文），以及每条观众弹幕和它的译文。程序中途崩溃，写下的部分都还在。在「设置 → 字幕记录」点「导出最近一场」，会在它旁边生成三个文件并打开文件夹：字幕和弹幕分节的 Markdown，能用 Excel 打开的 CSV，以及译文在上、原文在下的 SRT 字幕文件。弹幕内容不会进审计日志，只在字幕记录里。
 
 [打开可交互的架构图](https://em917.github.io/livecuedesk/architecture/audio-chain.zh.html)，可以搜索组件、追踪一条路径、按章节播放。同一条链路的可编辑文字版在 [docs/architecture/mermaid.zh-CN.md](docs/architecture/mermaid.zh-CN.md)，程序怎么保住直播流见 [docs/fault-tolerance.zh-CN.md](docs/fault-tolerance.zh-CN.md)。
+
+<a id="zh-for-developers"></a>
+
+## 给开发者
+
+<sub>[English](#en-for-developers)</sub>
+
+- 代码里的 `tlt`、`fsa` 是两部分旧名字的缩写，内部沿用。
+- 测试：`pytest tests/ -q` 和 `node --test tests/*.test.mjs`，同 `.github/workflows/ci.yml`。闪购的快检查（语法加一个测试文件，macOS，Node 22 以上）：`bash tools/flash/run_checks.sh`。
+- `tests/flash_helper/` 里别的闪购测试会起无头 Chrome 和本机端口上的后台程序，跑之前先看每个文件开头的说明。
 
 <a id="zh-credits-and-license"></a>
 

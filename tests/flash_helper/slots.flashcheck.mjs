@@ -608,7 +608,7 @@ await run('S3', async () => {
     const log = lines(k.log).map(stripTime), notes = lines(k.notify).map(l => JSON.parse(l));
     check('S3a 别的账号的 Chrome:退出码 1', r.code === 1, r);
     check('S3a 假调试口只被问过 /json/version(没有 /json/list、/json/new、/json/activate)', dbg.seen.length > 0 && dbg.seen.every(s => s === 'GET /json/version'), dbg.seen);
-    check('S3a 通知:另一个账号的窗口还开着,先退出专用 Chrome(窗口关了就先点 Dock 图标再 ⌘Q),等十几秒', notes.some(n => n.text === '另一个账号的窗口还开着。请先退出专用 Chrome(窗口关了的话,先点一下 Dock 里的专用 Chrome 图标,再按 ⌘Q),等十几秒,再打开闪购助手。' && n.title === '闪购助手'), notes);
+    check('S3a 通知:另一个账号的窗口还开着,先退出专用 Chrome(窗口关了就先点 Dock 图标再 ⌘Q),等十几秒', notes.some(n => n.text === '另一个账号的窗口还开着。请先退出专用 Chrome(窗口关了的话,先点一下 Dock 里的专用 Chrome 图标,再按 ⌘Q),等十几秒,再打开闪购助手。' && n.title === '闪购'), notes);
     check(`S3a 运行日志有「[s2] 启动:${ports[0]} 上的专用 Chrome 不是这个账号的登录文件夹开的,不接管,退出」`, log.includes(`[s2] 启动:${ports[0]} 上的专用 Chrome 不是这个账号的登录文件夹开的,不接管,退出`), log);
     check('S3a 日志、通知里没有账号名', !/账号甲|账号乙/.test(read(k.log) + (read(k.notify) || '')));
     check('S3f 退出后 pid 文件没有留下', !exists(path.join(k.root, `launcher-${ports[0]}.pid`)), walk(k.root));
@@ -621,7 +621,7 @@ await run('S3', async () => {
     fs.writeFileSync(path.join(k.root, 'lang.json'), JSON.stringify({ lang: 'en', at: 5 }) + '\n');
     const r = await runOnce(LAUNCHER, env, ['--slot=s2'], 20000);
     const notes = lines(k.notify).map(l => JSON.parse(l));
-    check("S3a 英文:通知是 Another account's window is still open. Quit the dedicated Chrome first (…Dock…⌘Q…)", r.code === 1 && notes.some(n => n.text === "Another account's window is still open. Quit the dedicated Chrome first (if its windows are closed, click the dedicated Chrome icon in the Dock, then press ⌘Q), wait ten-odd seconds, then open Flash Sale Helper again." && n.title === 'Flash Sale Helper'), notes);
+    check("S3a 英文:通知是 Another account's window is still open. Quit the dedicated Chrome first (…Dock…⌘Q…)", r.code === 1 && notes.some(n => n.text === "Another account's window is still open. Quit the dedicated Chrome first (if its windows are closed, click the dedicated Chrome icon in the Dock, then press ⌘Q), wait ten-odd seconds, then open Flash Sale Helper again." && n.title === 'LiveCueDesk'), notes);
     await dbg.close();
   }
   // S3b pid 文件那一支(上一个闪购助手还在、Chrome 也答应)
@@ -630,7 +630,7 @@ await run('S3', async () => {
     const r = await runOnce(LAUNCHER, env, ['--slot=s2'], 20000);
     const log = lines(k.log).map(stripTime);
     check('S3b pid 文件里是活着的别的 launcher:退出码 1,不往那个 Chrome 里切标签页', r.code === 1 && dbg.seen.every(s => s === 'GET /json/version') && dbg.seen.length > 0, { code: r.code, seen: dbg.seen });
-    check('S3b 日志写的是「启动(已有一个闪购助手在运行)」那一句', log.some(l => l.startsWith('[s2] 启动(已有一个闪购助手在运行):')), log);
+    check('S3b 日志写的是「启动(已有一个闪购在运行)」那一句', log.some(l => l.startsWith('[s2] 启动(已有一个闪购在运行):')), log);
     check('S3b 别人的 pid 文件没被改(还是那个假 launcher 的进程号)', read(path.join(k.root, `launcher-${ports[0]}.pid`)) === String(holder.pid), read(path.join(k.root, `launcher-${ports[0]}.pid`)));
     try { holder.kill('SIGKILL'); } catch {}
     await dbg.close();
@@ -746,7 +746,7 @@ await run('S3', async () => {
       const log = lines(k.log).map(stripTime), notes = lines(k.notify).map(l => JSON.parse(l));
       check('S3i 别的账号(main)的 Chrome 开着、调试口不回话、--slot=s2:退出码 1(不是一直在跑)', r.code === 1, r);
       check('S3i 日志有「[s2] 启动(调试口没回话):… 不接管,退出」,没有「启动专用 Chrome」', log.some(l => l.startsWith('[s2] 启动(调试口没回话):') && l.includes('不接管,退出')) && !log.some(l => /启动专用 Chrome/.test(l)), log);
-      check('S3i 弹了通知(退出专用 Chrome、等十几秒)', notes.some(n => n.text === '另一个账号的窗口还开着。请先退出专用 Chrome(窗口关了的话,先点一下 Dock 里的专用 Chrome 图标,再按 ⌘Q),等十几秒,再打开闪购助手。' && n.title === '闪购助手'), notes);
+      check('S3i 弹了通知(退出专用 Chrome、等十几秒)', notes.some(n => n.text === '另一个账号的窗口还开着。请先退出专用 Chrome(窗口关了的话,先点一下 Dock 里的专用 Chrome 图标,再按 ⌘Q),等十几秒,再打开闪购助手。' && n.title === '闪购'), notes);
       check('S3i 没有 pid 文件留下', !exists(path.join(k.root, `launcher-${ports[0]}.pid`)), walk(k.root));
       check('S3i 日志、通知里没有账号名', !/账号甲|账号乙/.test(read(k.log) + (read(k.notify) || '')));
       try { lock.kill('SIGKILL'); } catch {}
@@ -786,7 +786,7 @@ await run('S4', async () => {
     const { k, ports, r, calls } = await front('S4a', { FAKE_OSA_CHOOSE: '2' });
     const c = calls[0] || {};
     check('S4a 弹了选账号框:只有一次调用,是 choose(没有读键)', calls.length === 1 && c.kind === 'choose', calls);
-    check('S4a 参数:标题、提示、打开、取消、默认行(=last 那一行 2. 账号乙)、各行、最后一行「＋ 加一个新账号…」', JSON.stringify(c.params) === JSON.stringify(['闪购助手', '要打开哪个账号?(30 秒内没选,就当取消。)', '打开', '取消', '2. 账号乙', ...ROWS, '＋ 加一个新账号…']), c.params);
+    check('S4a 参数:标题、提示、打开、取消、默认行(=last 那一行 2. 账号乙)、各行、最后一行「＋ 加一个新账号…」', JSON.stringify(c.params) === JSON.stringify(['闪购', '要打开哪个账号?(30 秒内没选,就当取消。)', '打开', '取消', '2. 账号乙', ...ROWS, '＋ 加一个新账号…']), c.params);
     check('S4a 名字走参数(on run argv),脚本文本里没有名字', !JSON.stringify(c.argv.filter((a, i) => c.argv[i - 1] === '-e')).includes('账号') && c.argv.includes('--'), c.argv);
     const kid = await reapChild(k, ports[0]);
     check('S4a 选了第 2 行:入口退出码 0,子进程命令行里是 --slot=s2、没有名字', r.code === 0 && /--slot=s2$/.test(kid.cmd) && !/账号/.test(kid.cmd), { code: r.code, kid, out: r.out, err: r.err });
@@ -795,7 +795,7 @@ await run('S4', async () => {
   {
     const { k, ports, r, calls } = await front('S4a-en', { FAKE_OSA_CHOOSE: '1' }, { lang: 'en' });
     const c = calls[0] || {};
-    check('S4a 英文(lang.json 是 en):标题、提示、按钮、最后一行都是英文', JSON.stringify(c.params) === JSON.stringify(['Flash Sale Helper', "Which account do you want to open? (If you don't choose within 30 seconds, it counts as Cancel.)", 'Open', 'Cancel', '2. 账号乙', ...ROWS, '+ Add a new account…']), c.params);
+    check('S4a 英文(lang.json 是 en):标题、提示、按钮、最后一行都是英文', JSON.stringify(c.params) === JSON.stringify(['Flash Sale', "Which account do you want to open? (If you don't choose within 30 seconds, it counts as Cancel.)", 'Open', 'Cancel', '2. 账号乙', ...ROWS, '+ Add a new account…']), c.params);
     await reapChild(k, ports[0]);
   }
   // S4a 默认行:last 不在清单里 → 第一行;last = main → 第一行
@@ -918,7 +918,7 @@ await run('S4', async () => {
       holder = sleeper(['--', 'launcher.mjs', '--slot=s2']); await sleep(250);
       fs.writeFileSync(path.join(k.root, `launcher-${ports[0]}.pid`), String(holder.pid));
     } });
-    check('S4e 英文「好」框', calls[0] && JSON.stringify(calls[0].params) === JSON.stringify(['Flash Sale Helper', '"账号乙" is open. To switch accounts, quit the dedicated Chrome first (if its windows are closed, click the dedicated Chrome icon in the Dock, then press ⌘Q), wait ten-odd seconds, then open Flash Sale Helper again.', 'OK']), calls[0] && calls[0].params);
+    check('S4e 英文「好」框', calls[0] && JSON.stringify(calls[0].params) === JSON.stringify(['Flash Sale', '"账号乙" is open. To switch accounts, quit the dedicated Chrome first (if its windows are closed, click the dedicated Chrome icon in the Dock, then press ⌘Q), wait ten-odd seconds, then open Flash Sale Helper again.', 'OK']), calls[0] && calls[0].params);
     try { lock.kill('SIGKILL'); holder.kill('SIGKILL'); } catch {}
   }
   {
@@ -958,7 +958,7 @@ await run('S4', async () => {
     check('S4d 30 秒没点:约 30 秒后被结束,退出码 0,什么都没起(不自动开 last)', r.code === 0 && ms >= 29000 && ms < 40000 && JSON.stringify(walk(k.root)) === JSON.stringify(['slots.json']) && !exists(path.join(k.root, `launcher-${ports[0]}.pid`)), { code: r.code, ms, files: walk(k.root) });
     check('S4d 日志只有那一行「取消(或超时)」,弹框只弹了一次', JSON.stringify(lines(k.log).map(stripTime)) === JSON.stringify(['前台启动:取消(或超时),什么都没起']) && calls.length === 1, { log: lines(k.log), calls: calls.length });
     const nt = lines(k.notify).map(l => JSON.parse(l));
-    check('S4d 超时:发了一条通知,中文、标题「闪购助手」、正文是「没选账号,闪购助手没有打开。要用的话再双击一次。」,没有账号名', nt.length === 1 && nt[0].lang === 'zh' && nt[0].title === '闪购助手' && nt[0].text === '没选账号,闪购助手没有打开。要用的话再双击一次。' && !/账号甲|账号乙/.test(JSON.stringify(nt)), nt);
+    check('S4d 超时:发了一条通知,中文、标题「闪购」、正文是「没选账号,闪购助手没有打开。要用的话再双击一次。」,没有账号名', nt.length === 1 && nt[0].lang === 'zh' && nt[0].title === '闪购' && nt[0].text === '没选账号,闪购助手没有打开。要用的话再双击一次。' && !/账号甲|账号乙/.test(JSON.stringify(nt)), nt);
     // 起名框超时没有现成的真等用例(不为它加开关、不加新的长等待):只做静态断言;英文那句也只能静态看
     const lsrc = fs.readFileSync(LAUNCHER, 'utf8');
     const fd = lsrc.slice(lsrc.indexOf('async function frontDoor()'), lsrc.indexOf('async function addAccountOnly()'));
@@ -989,7 +989,7 @@ await run('S5', async () => {
     const j = sj(k);
     check('S5a slots.json:main(默认名「原来的账号」)和 s2(名字清洗后「账号丙x y」),last = s2,v = 1', j.v === 1 && JSON.stringify(j.slots) === JSON.stringify([{ id: 'main', n: '原来的账号' }, { id: 's2', n: '账号丙x y' }]) && j.last === 's2', j);
     check('S5a slots.json 权限 600,没有临时文件留下,root 里只有 slots.json(没建 pid、登录文件夹、密钥)', mode(path.join(k.root, 'slots.json')) === '600' && JSON.stringify(walk(k.root)) === JSON.stringify(['slots.json']), walk(k.root));
-    check('S5a 只弹了一次起名框(没有读键、没有选择框),名字在参数里、不在脚本文本里,脚本文本里默认按钮是取消', calls.length === 1 && calls[0].kind === 'name' && calls[0].params.length === 4 && calls[0].params[0] === '闪购助手' && calls[0].params[2] === '好' && calls[0].params[3] === '取消' && !calls[0].argv.filter((a, i) => calls[0].argv[i - 1] === '-e').join('').includes('丙') && calls[0].argv.filter((a, i) => calls[0].argv[i - 1] === '-e').join('\n').includes('default button (item 4 of argv)'), calls);
+    check('S5a 只弹了一次起名框(没有读键、没有选择框),名字在参数里、不在脚本文本里,脚本文本里默认按钮是取消', calls.length === 1 && calls[0].kind === 'name' && calls[0].params.length === 4 && calls[0].params[0] === '闪购' && calls[0].params[2] === '好' && calls[0].params[3] === '取消' && !calls[0].argv.filter((a, i) => calls[0].argv[i - 1] === '-e').join('').includes('丙') && calls[0].argv.filter((a, i) => calls[0].argv[i - 1] === '-e').join('\n').includes('default button (item 4 of argv)'), calls);
     check('S5a 起名框提示语(中文)', calls[0] && calls[0].params[1] === '给新账号起个名字(只存在这台电脑上,最多 20 个字)。新账号第一次要你自己登录。打完名字请用鼠标点「好」(按回车是取消)。', calls[0] && calls[0].params);
     check('S5a 运行日志里只记了编号(加了一个账号:s2),没有名字', lines(k.log).map(stripTime).includes('加了一个账号:s2') && !/账号丙|原来的账号/.test(read(k.log)));
     // 再加一个 → s3,main 的名字不再变
@@ -1003,7 +1003,7 @@ await run('S5', async () => {
     const { k, r, calls } = await addRun('S5a2', { FAKE_OSA_NAME: JSON.stringify('Second') }, { lang: 'en' });
     const j = sj(k);
     check('S5a 英文:main 的默认名是 Original account,起名框是英文', r.code === 0 && j.slots[0].n === 'Original account' && j.slots[1].n === 'Second', j);
-    check('S5a 英文:起名框的提示语是 Name the new account (stored only on this Mac, up to 20 characters). You will sign in yourself the first time. After typing the name, click OK with the mouse (Return cancels).,按钮 OK / Cancel,标题 Flash Sale Helper', calls.length === 1 && calls[0].kind === 'name' && JSON.stringify(calls[0].params) === JSON.stringify(['Flash Sale Helper', 'Name the new account (stored only on this Mac, up to 20 characters). You will sign in yourself the first time. After typing the name, click OK with the mouse (Return cancels).', 'OK', 'Cancel']), calls[0] && calls[0].params);
+    check('S5a 英文:起名框的提示语是 Name the new account (stored only on this Mac, up to 20 characters). You will sign in yourself the first time. After typing the name, click OK with the mouse (Return cancels).,按钮 OK / Cancel,标题 Flash Sale', calls.length === 1 && calls[0].kind === 'name' && JSON.stringify(calls[0].params) === JSON.stringify(['Flash Sale', 'Name the new account (stored only on this Mac, up to 20 characters). You will sign in yourself the first time. After typing the name, click OK with the mouse (Return cancels).', 'OK', 'Cancel']), calls[0] && calls[0].params);
   }
   // S5b 名字过长 / 清洗完是空
   {

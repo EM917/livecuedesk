@@ -243,7 +243,7 @@ section('S11', () => {
   T('S11 helperOnPort 末尾有 && !srv.listening(问到的是自己就不算)', '去掉 && !srv.listening', body.includes('return yes && !srv.listening;'));
   const z = body.indexOf('const zh = `开始、停止请在页面面板上点'), z2 = body.indexOf('log(zh); notify(zh, en);', z);
   const text = z >= 0 && z2 > z ? body.slice(z, z2) : '';
-  T('S11 B3 通知原文(「LiveCueDesk现在管不到闪购」那两句)里没有「关掉」「退出它」「脚本还在运行」「重启」', '把通知改成叫主播关掉占着端口的程序', text.length > 100 && text.includes('LiveCueDesk现在管不到闪购') && !/关掉|退出它|脚本还在运行|重启|restart/i.test(text), text.length);
+  T('S11 B3 通知原文(「LiveCueDesk 现在管不到闪购」那两句)里没有「关掉」「退出它」「脚本还在运行」「重启」', '把通知改成叫主播关掉占着端口的程序', text.length > 100 && text.includes('LiveCueDesk 现在管不到闪购') && !/关掉|退出它|脚本还在运行|重启|restart/i.test(text), text.length);
   T('S11 startStatusServer 里没有 spawn( 和 .kill(:B3 不对任何进程发信号', '往 B3 里加杀进程', body.length > 0 && !/spawn\(|\.kill\(/.test(body));
 });
 

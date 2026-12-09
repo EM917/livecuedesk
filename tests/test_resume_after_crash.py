@@ -85,9 +85,9 @@ def test_demo_and_a_room_argument_are_silent_even_with_a_note(rig, capsys, attr,
 
 # ---- 没接着听：每一行只弹自己那一句，记号读完就删 --------------------------------------------------
 
-ROW3 = "LiveCueDesk刚才意外退出过，已自动重新打开。"
-ROW4 = "LiveCueDesk刚才意外退出过，已自动重新打开，这次没有自动接着听。请确认后点「开始翻译」。"
-ROW5 = "LiveCueDesk在 10 分钟里意外退出了不止一次，这次重新打开后没有自动接着听。请确认后点「开始翻译」。"
+ROW3 = "LiveCueDesk 刚才意外退出过，已自动重新打开。"
+ROW4 = "LiveCueDesk 刚才意外退出过，已自动重新打开，这次没有自动接着听。请确认后点「开始翻译」。"
+ROW5 = "LiveCueDesk 在 10 分钟里意外退出了不止一次，这次重新打开后没有自动接着听。请确认后点「开始翻译」。"
 
 
 def _cases():

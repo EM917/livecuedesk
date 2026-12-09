@@ -4225,8 +4225,8 @@ await run('takeover', async () => {
     check('takeover B2④ 旧的卡死、占着口:第 40 秒 launcher 还活着(甲的做法 33 秒就退了),日志有「已接手…最多 10 秒」「没有退出、也不回话:不等了,接手往下走」「中控接口没开起来」「控制密钥已还原成原来那把」「启动专用 Chrome」,没有「还在正常回话」,pid 文件是 launcher 自己的进程号,密钥文件是原来那把',
       aliveAt40 && /已接手\(进程号 \d+\);等上一个闪购助手\(进程号 \d+\)退出,最多 10 秒/.test(lg40) && /没有退出、也不回话:不等了,接手往下走/.test(lg40) && /中控接口没开起来/.test(lg40) && /控制密钥已还原成原来那把/.test(lg40) && /启动专用 Chrome/.test(lg40) && !/还在正常回话/.test(lg40)
       && pid40 === String(L.l.pid) && tok40 === ORIG, { aliveAt40, pid: pid40, launcher: L.l.pid, tokOrig: tok40 === ORIG, log: lg40.slice(-600) });
-    check('takeover B2④ 第 44 秒通知恰好两条:一条含「不用再点」和假后台的进程号、「名叫 node」;一条含「LiveCueDesk现在管不到闪购」',
-      notes44.length === 2 && /不用再点/.test(notes44[0].text) && /名叫 node/.test(notes44[0].text) && notes44[0].text.includes(`PID 那一栏是 ${h.pid} `) && /LiveCueDesk现在管不到闪购/.test(notes44[1].text), { notes: notes44 });
+    check('takeover B2④ 第 44 秒通知恰好两条:一条含「不用再点」和假后台的进程号、「名叫 node」;一条含「LiveCueDesk 现在管不到闪购」',
+      notes44.length === 2 && /不用再点/.test(notes44[0].text) && /名叫 node/.test(notes44[0].text) && notes44[0].text.includes(`PID 那一栏是 ${h.pid} `) && /LiveCueDesk 现在管不到闪购/.test(notes44[1].text), { notes: notes44 });
     check('takeover B2④ 按进程号结束假后台以后 8 秒内 GET /status 回 200、schema 是 1,日志有「中控接口端口让出来了,已开起来」,密钥换了(64 位十六进制、不是原来那把)',
       !!st && /中控接口端口让出来了,已开起来/.test(lgAfter) && !!tokAfter && HEX.test(tokAfter) && tokAfter !== ORIG, { st: st && st.json, tok: tokAfter && tokAfter !== ORIG, log: lgAfter.slice(-400) });
     check('takeover B2④ 最后因为没有 Chrome 退出 1(或被测试结束),用时 55–75 秒', (L.code === 1 || L.exit == null) && (L.exit == null || (ms >= 55000 && ms < 75000)), { code: L.code, ms });
@@ -4250,9 +4250,9 @@ await run('takeover', async () => {
     const ms = (L.exit || Date.now()) - L.t0, lg = logOfS(s);
     await occ.close();
     info('B3① 端口一直被占:', ms, 'ms,第 27 秒还活着:', aliveAt27);
-    const told = notes27.filter(n => /LiveCueDesk现在管不到闪购/.test(n.text));
-    check('takeover B3① 端口一直被别的程序占着:第 27 秒 launcher 还活着(老做法 25.5 秒就退了),日志有「中控接口没开起来」「控制密钥已还原成原来那把」「每秒再试一次」「LiveCueDesk现在管不到闪购」,通知恰好一条含「LiveCueDesk现在管不到闪购」、不含「关掉」「退出它」「脚本还在运行」',
-      aliveAt27 && /中控接口没开起来/.test(lg27) && /控制密钥已还原成原来那把/.test(lg27) && /每秒再试一次/.test(lg27) && /LiveCueDesk现在管不到闪购/.test(lg27) && notes27.length === 1 && told.length === 1 && !/关掉|退出它|脚本还在运行/.test(told[0].text),
+    const told = notes27.filter(n => /LiveCueDesk 现在管不到闪购/.test(n.text));
+    check('takeover B3① 端口一直被别的程序占着:第 27 秒 launcher 还活着(老做法 25.5 秒就退了),日志有「中控接口没开起来」「控制密钥已还原成原来那把」「每秒再试一次」「LiveCueDesk 现在管不到闪购」,通知恰好一条含「LiveCueDesk 现在管不到闪购」、不含「关掉」「退出它」「脚本还在运行」',
+      aliveAt27 && /中控接口没开起来/.test(lg27) && /控制密钥已还原成原来那把/.test(lg27) && /每秒再试一次/.test(lg27) && /LiveCueDesk 现在管不到闪购/.test(lg27) && notes27.length === 1 && told.length === 1 && !/关掉|退出它|脚本还在运行/.test(told[0].text),
       { aliveAt27, notes: notes27, log: lg27.slice(-600) });
     check('takeover B3① 最后退出码 1、用时 29.5–36 秒、日志有「Chrome 没有启动成功」(这是测试环境没有 Chrome,不是 B3)', L.code === 1 && ms >= 29500 && ms < 36000 && /Chrome 没有启动成功/.test(lg), { code: L.code, ms, log: lg.slice(-300) });
     check('takeover B3① 从日志出现「控制密钥已还原成原来那把」起每 200 毫秒读一次密钥文件,一直是原来那把', restored != null && reads.length > 20 && reads.every(x => x === ORIG), { restored: restored != null, n: reads.length, bad: reads.filter(x => x !== ORIG).slice(0, 3) });
@@ -4269,8 +4269,8 @@ await run('takeover', async () => {
     const ms = (L.exit || Date.now()) - L.t0, lg = logOfS(s), notes = notesOfS(s);
     await occ.close();
     info('B3② 占口的是闪购助手:', ms, 'ms');
-    check('takeover B3② 占口的是闪购助手:退出码 0、用时 5.5–10 秒,日志有「闪购助手已经在运行(端口 … 上的中控接口有应答),这个是多余的,退出」,没有「LiveCueDesk现在管不到闪购」,通知是空的,退出以后 pid 文件不在,密钥文件还是原来那把',
-      L.code === 0 && ms >= 5500 && ms < 10000 && /闪购助手已经在运行\(端口 \d+ 上的中控接口有应答\),这个是多余的,退出/.test(lg) && !/LiveCueDesk现在管不到闪购/.test(lg) && notes.length === 0 && !fs.existsSync(s.pidFile) && readT(s.tokenFile) === ORIG,
+    check('takeover B3② 占口的是闪购助手:退出码 0、用时 5.5–10 秒,日志有「闪购助手已经在运行(端口 … 上的中控接口有应答),这个是多余的,退出」,没有「LiveCueDesk 现在管不到闪购」,通知是空的,退出以后 pid 文件不在,密钥文件还是原来那把',
+      L.code === 0 && ms >= 5500 && ms < 10000 && /闪购助手已经在运行\(端口 \d+ 上的中控接口有应答\),这个是多余的,退出/.test(lg) && !/LiveCueDesk 现在管不到闪购/.test(lg) && notes.length === 0 && !fs.existsSync(s.pidFile) && readT(s.tokenFile) === ORIG,
       { code: L.code, ms, notes, pidExists: fs.existsSync(s.pidFile), token: readT(s.tokenFile) === ORIG, log: lg.slice(-400) });
   } catch (e) { check('takeover B3② 没有抛异常', false, e.stack || e.message); }
   finally { killAll(); }
@@ -4287,8 +4287,8 @@ await run('takeover', async () => {
     const lg = logOfS(s), tok = readT(s.tokenFile);
     let stop = null;
     if (tok) stop = await req(s.p2, 'POST', '/stop', { headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ source: 'qa' }) });
-    check('takeover B3③ 5 秒后让出来:12 秒内 GET /status 回 200、schema 是 1,日志有「中控接口端口让出来了,已开起来」和「中控接口:http://」,没有「LiveCueDesk现在管不到闪购」',
-      !!st && /中控接口端口让出来了,已开起来/.test(lg) && /中控接口:http:\/\//.test(lg) && !/LiveCueDesk现在管不到闪购/.test(lg) && L.exit == null, { st: st && st.json, log: lg.slice(-400) });
+    check('takeover B3③ 5 秒后让出来:12 秒内 GET /status 回 200、schema 是 1,日志有「中控接口端口让出来了,已开起来」和「中控接口:http://」,没有「LiveCueDesk 现在管不到闪购」',
+      !!st && /中控接口端口让出来了,已开起来/.test(lg) && /中控接口:http:\/\//.test(lg) && !/LiveCueDesk 现在管不到闪购/.test(lg) && L.exit == null, { st: st && st.json, log: lg.slice(-400) });
     check('takeover B3③ 密钥文件换了(不是原来那把、是 64 位十六进制),拿新密钥 POST /stop 回 200(queued,因为没有 Chrome)', !!tok && HEX.test(tok) && tok !== ORIG && !!stop && stop.status === 200 && !!stop.json && stop.json.queued === true, { tok: tok && tok !== ORIG, stop: stop && [stop.status, stop.json] });
   } catch (e) { check('takeover B3③ 没有抛异常', false, e.stack || e.message); }
   finally { killAll(); }
@@ -4311,12 +4311,12 @@ await run('takeover', async () => {
     const occ = await occupy(s.p2, { x: 1 });
     const L = startL(s);
     await sleep(9000 - (Date.now() - L.t0));
-    const noteBefore = notesOfS(s).filter(n => /LiveCueDesk现在管不到闪购/.test(n.text));
+    const noteBefore = notesOfS(s).filter(n => /LiveCueDesk 现在管不到闪购/.test(n.text));
     await sleep(10000 - (Date.now() - L.t0));
     await occ.close();
     const st = await waitFor(async () => { const r = await req(s.p2, 'GET', '/status'); return r.status === 200 && r.json && r.json.schema === 1 ? r : null; }, Math.max(1000, 17000 - (Date.now() - L.t0)), 300);
     const aliveAt = L.exit == null, lg = logOfS(s), tok = readT(s.tokenFile);
-    check('takeover B3⑤ 发过通知以后照样每 5 秒接着试:第 9 秒前 notify.log 已有一条「LiveCueDesk现在管不到闪购」,第 17 秒前 /status 回 200、schema 是 1,日志有「让出来了,已开起来」,密钥文件换了,launcher 全程没退出',
+    check('takeover B3⑤ 发过通知以后照样每 5 秒接着试:第 9 秒前 notify.log 已有一条「LiveCueDesk 现在管不到闪购」,第 17 秒前 /status 回 200、schema 是 1,日志有「让出来了,已开起来」,密钥文件换了,launcher 全程没退出',
       noteBefore.length === 1 && !!st && aliveAt && /让出来了,已开起来/.test(lg) && !!tok && HEX.test(tok) && tok !== ORIG, { notes: noteBefore.length, st: !!st, aliveAt, tokChanged: tok !== ORIG, log: lg.slice(-400) });
   } catch (e) { check('takeover B3⑤ 没有抛异常', false, e.stack || e.message); }
   finally { killAll(); }

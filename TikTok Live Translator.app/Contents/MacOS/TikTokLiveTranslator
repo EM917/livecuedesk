@@ -83,7 +83,7 @@ cannot_read() {
   zh="${zh}2. 列表里没有它时，到「隐私与安全性」→「完全磁盘访问权限」，点「+」，在选文件的窗口里按 ⌘⇧G，粘贴下面输入框里的路径后回车、点「打开」，再把它的开关打开。${NL}"
   zh="${zh}3. 重新双击本程序。${NL}${NL}也可以点「先用终端打开」：用「终端」运行同一文件夹里的 Start.command，以后也可以自己双击它。本程序不会自己改系统设置。"
   en="macOS didn’t let the app read the folder it’s in ($DIR). Reading a file there returned “$2”.${NL}${NL}Do this once:${NL}"
-  en="${en}1. Click Open System Settings. In Privacy & Security > Files & Folders, find TikTok Live Translator and turn on ${en_folder}.${NL}"
+  en="${en}1. Click Open System Settings. In Privacy & Security > Files & Folders, find TikTok Live Translator or LiveCueDesk and turn on ${en_folder}.${NL}"
   en="${en}2. If it isn’t in that list, go to Privacy & Security > Full Disk Access, click +, press ⌘⇧G in the file window, paste the path from the box below, press Return, click Open, and turn on its switch.${NL}"
   en="${en}3. Double-click the app again.${NL}${NL}Or click Open in Terminal to run Start.command from the same folder in Terminal. You can also double-click Start.command yourself later. The app never changes system settings itself."
   case "$(ask_folder "$zh$NL$NL$en" "$APP")" in

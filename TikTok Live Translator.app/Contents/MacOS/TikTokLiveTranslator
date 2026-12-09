@@ -4,7 +4,7 @@
 # 逐个探测，出问题时用系统对话框说话（print 没人看得见）。
 DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
 APP="$(cd "$(dirname "$0")/../.." && pwd)"
-TITLE="TikTok 直播同传 · TikTok Live Translator"
+TITLE="LiveCueDesk"
 NL='
 '
 
@@ -79,7 +79,7 @@ cannot_read() {
     *) zh_folder="本程序所在位置对应的那一项"; en_folder="the switch under it for the place the app is in" ;;
   esac
   zh="macOS 没让本程序读它所在的文件夹（$DIR），读文件时系统返回「$2」。${NL}${NL}照下面做一次：${NL}"
-  zh="${zh}1. 点「打开系统设置」，在「隐私与安全性」→「文件与文件夹」里找到本程序（TikTok Live Translator 或 TikTok 直播同传），打开它下面${zh_folder}的开关。${NL}"
+  zh="${zh}1. 点「打开系统设置」，在「隐私与安全性」→「文件与文件夹」里找到本程序（TikTok Live Translator 或 LiveCueDesk），打开它下面${zh_folder}的开关。${NL}"
   zh="${zh}2. 列表里没有它时，到「隐私与安全性」→「完全磁盘访问权限」，点「+」，在选文件的窗口里按 ⌘⇧G，粘贴下面输入框里的路径后回车、点「打开」，再把它的开关打开。${NL}"
   zh="${zh}3. 重新双击本程序。${NL}${NL}也可以点「先用终端打开」：用「终端」运行同一文件夹里的 Start.command，以后也可以自己双击它。本程序不会自己改系统设置。"
   en="macOS didn’t let the app read the folder it’s in ($DIR). Reading a file there returned “$2”.${NL}${NL}Do this once:${NL}"

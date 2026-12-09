@@ -165,7 +165,7 @@ def doctor():
     info = detect()
     rec = recommend(info)
     print("=" * 56)
-    print("tiktok-live-translator 环境体检 / Environment Doctor")
+    print("LiveCueDesk 环境体检 / Environment Doctor")
     print("=" * 56)
     print("系统 OS         : {} ({})".format(info["os"], info["machine"]))
     print("CPU 核数 Cores  : {}".format(info["cores"]))

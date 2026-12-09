@@ -1,4 +1,4 @@
-# TikTok 直播同传
+# LiveCueDesk
 
 中文说明现在和英文说明放在同一页：见 [README.md 里的中文部分](README.md#zh)。
 

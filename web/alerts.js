@@ -7,7 +7,7 @@
 if (typeof L === "undefined") { var I18N_ = require("./i18n.js"); var L = I18N_.L, LN = I18N_.LN, APP_NAME = I18N_.APP_NAME; }
 
 var ALERT_PANEL_CAP = 50;      // 面板只留最近这么多条（与 app.js / server.alerts 一致）
-var DEFAULT_TITLE = L("TikTok 直播同传", "TikTok Live Translator");
+var DEFAULT_TITLE = L("LiveCueDesk", "LiveCueDesk");
 
 /* 英文是标签式写法，不分单复数；和 app/window_attention.py 的 attention_title 必须逐字相同，
    两边的中文写法不同（这里拼接、那边模板），同中文→同英文的检查聚合不到一起，

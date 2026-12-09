@@ -4,7 +4,7 @@
 set -euo pipefail
 
 TAG="${1:?用法: bash release.sh v0.8.0}"
-NAME="TikTok-Live-Translator-${TAG}"
+NAME="LiveCueDesk-${TAG}"
 
 command -v gh >/dev/null || { echo "需要 GitHub CLI（brew install gh）"; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "gh 未登录：先运行 gh auth login"; exit 1; }

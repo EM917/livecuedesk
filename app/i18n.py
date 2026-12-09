@@ -108,7 +108,7 @@ def LN(n, zh, en_one, en_many):
 # 程序名，窗口标题、系统通知、启动期对话框、菜单栏兜底等处共用这一个。
 # 交给系统之前一律经 text() 渲染成普通 str（main.py、native_dialog、window_attention、
 # alert_notify、macbrand）
-APP_NAME = L("TikTok 直播同传", "TikTok Live Translator")
+APP_NAME = L("LiveCueDesk", "LiveCueDesk")
 
 
 def of(exc):

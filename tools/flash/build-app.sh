@@ -44,18 +44,18 @@ english() {
 }
 if [ -z "$NODE" ]; then
   if english; then
-    osascript -e 'display alert "Flash Sale Helper" message "Node.js is not installed on this Mac (version 22 or newer is required); please install it first: https://nodejs.org"'
+    osascript -e 'display alert "Flash Sale" message "Node.js is not installed on this Mac (version 22 or newer is required); please install it first: https://nodejs.org"'
   else
-    osascript -e 'display alert "闪购助手" message "这台电脑没有安装 Node.js(需要 22 或更新版本),请先安装:https://nodejs.org"'
+    osascript -e 'display alert "闪购" message "这台电脑没有安装 Node.js(需要 22 或更新版本),请先安装:https://nodejs.org"'
   fi
   exit 1
 fi
 if ! "$NODE" -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' 2>/dev/null; then
   V="$("$NODE" -v 2>/dev/null)"
   if english; then
-    osascript -e "display alert \"Flash Sale Helper\" message \"This Mac has Node.js $V, which is too old (version 22 or newer is required). Download and install the latest LTS version from https://nodejs.org.\""
+    osascript -e "display alert \"Flash Sale\" message \"This Mac has Node.js $V, which is too old (version 22 or newer is required). Download and install the latest LTS version from https://nodejs.org.\""
   else
-    osascript -e "display alert \"闪购助手\" message \"这台电脑的 Node.js 版本是 $V,太旧了(需要 22 或更新)。请到 https://nodejs.org 下载安装最新的 LTS 版本。\""
+    osascript -e "display alert \"闪购\" message \"这台电脑的 Node.js 版本是 $V,太旧了(需要 22 或更新)。请到 https://nodejs.org 下载安装最新的 LTS 版本。\""
   fi
   exit 1
 fi

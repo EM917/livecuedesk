@@ -404,10 +404,10 @@ def _in_shell(posix, windows):
     return windows if _on_windows() else posix
 
 
-REPO = "EM917/tiktok-live-translator"
+REPO = "EM917/livecuedesk"
 # 查新版按顺序试这些仓库：前一个回 404 才试下一个。改仓库名时把新名字放在最前面、旧名字留着
 # （改名前新地址是 404，改名后新地址直接通），REPO 始终是 REPOS[0]。别的错误不往下试。
-REPOS = (REPO,)
+REPOS = (REPO, "EM917/tiktok-live-translator")
 _API_LATEST_FMT = "https://api.github.com/repos/{}/releases/latest"
 _RELEASES_FMT = "https://github.com/{}/releases/latest"
 API_LATEST = _API_LATEST_FMT.format(REPO)
@@ -1721,9 +1721,9 @@ class Updater:
         if flash_changed:
             if await _flash_running():
                 await self._not_updated(
-                    L("这次更新会换掉闪购助手的文件，而闪购助手正在运行。请先退出闪购的专用 Chrome"
+                    L("这次更新会换掉闪购的文件，而闪购正在运行。请先退出闪购的专用 Chrome"
                       "（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），等十几秒，再点「一键更新」",
-                      "this update replaces Flash Sale Helper files and Flash Sale Helper is running. "
+                      "this update replaces Flash Sale files and Flash Sale is running. "
                       "Quit the dedicated Chrome (if its windows are closed, click its Dock icon first, "
                       "then press ⌘Q), wait ten-odd seconds, then click Update Now again"),
                     is_live(), command=False)
@@ -1731,8 +1731,8 @@ class Updater:
             bad_script = await self._flash_script_failure(target, flash_changed)
             if bad_script:
                 await self._not_updated(
-                    L("新版本里闪购助手的脚本没通过检查（{}）",
-                      "a Flash Sale Helper script in the new version failed a check ({})").format(bad_script),
+                    L("新版本里闪购的脚本没通过检查（{}）",
+                      "a Flash Sale script in the new version failed a check ({})").format(bad_script),
                     is_live(), command=False)
                 return
 
@@ -1763,10 +1763,10 @@ class Updater:
         # 装组件那几分钟里闪购助手起来了：这次会换它的文件，不能在它跑着的时候合并。没有手动命令可给（command=None）
         if flash_changed and await _flash_running():
             await self._update_failed(
-                L("更新期间闪购助手开始运行了，而这次更新会换掉它的文件，所以没有合并新版本 v{}。"
+                L("更新期间闪购开始运行了，而这次更新会换掉它的文件，所以没有合并新版本 v{}。"
                   "请先退出闪购的专用 Chrome（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），"
                   "等十几秒，再点「一键更新」",
-                  "Flash Sale Helper started during the update and this update replaces its files, so "
+                  "Flash Sale started during the update and this update replaces its files, so "
                   "v{} wasn’t merged. Quit the dedicated Chrome (if its windows are closed, click its "
                   "Dock icon first, then press ⌘Q), wait ten-odd seconds, then click Update Now again").format(
                     to_version.lstrip("vV")), token, resume, None, is_live())

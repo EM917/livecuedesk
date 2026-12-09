@@ -1,4 +1,4 @@
-# tiktok-live-translator 一键安装（Windows PowerShell）
+# livecuedesk 一键安装（Windows PowerShell）
 # 用法: 右键“使用 PowerShell 运行”，或在终端执行  powershell -ExecutionPolicy Bypass -File setup.ps1
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot

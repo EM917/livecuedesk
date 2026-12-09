@@ -9,7 +9,7 @@
 ## 1. 数据从哪来
 
 ```
-闪购助手 /status ──每 3 秒── app/pipeline_flash.py _flash_tick
+闪购 /status ──每 3 秒── app/pipeline_flash.py _flash_tick
                                  │  _flash_observe（T4 的动作记录）之后只多一行 self._flash_recap_note(base)
                                  ▼
                  app/pipeline_flash_recap.py FlashRecapMixin（只读 base，只在监听中）
@@ -31,7 +31,7 @@
 
 只有代码、数字、时间和截到 30 字的商品名（商品名只进本机的审计文件；终端、推给页面的闪购状态、手机同看里都没有）。
 
-- `flash_link`：和闪购助手的连接，首次和每次变化各一条。`state`：`ok`、`stale`（连上了但闪购助手的更新时间不动了）、
+- `flash_link`：和闪购的连接，首次和每次变化各一条。`state`：`ok`、`stale`（连上了但闪购的更新时间不动了）、
   `down`（连不上）、`bad`（回话读不懂）；`prev` 是上一个状态。
 - `flash_round`：一个商品的一轮收了，一条。`product_id`、`title`、`round`（轮号）、`mid`（中途才看到这一轮的开头）、
   `stock_total`、`start_left`、`end_left`、`sold`（约卖）、`restocked`（补货）、`renewals`（这一轮里续开几次）、

@@ -1,9 +1,9 @@
 @echo off
-REM Windows 双击启动器：双击本文件即可启动 TikTok 直播同传
+REM Windows 双击启动器：双击本文件即可启动 LiveCueDesk
 chcp 65001 >nul
-title TikTok 直播同传
+title LiveCueDesk
 echo ==============================================
-echo   TikTok 直播同传 正在启动…
+echo   LiveCueDesk 正在启动…
 echo   这个黑色窗口就是程序本身，请保持打开，
 echo   关掉它程序就会退出。
 echo   字幕会显示在弹出的应用窗口里。

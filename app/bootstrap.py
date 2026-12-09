@@ -894,8 +894,8 @@ LAUNCH_DIALOG_GIVE_UP_SEC = 300     # 最终进程没能关它（比如半路崩
 LAUNCH_DIALOG_ENV = "TLT_LAUNCH_DIALOG_PID"
 LAUNCH_LOG_ENV = "TLT_LAUNCH_LOG"
 LAUNCH_T0_ENV = "TLT_LAUNCH_T0"
-LAUNCH_TEXT = L("正在启动 TikTok 直播同传，窗口准备好后会自己打开。",
-                "Starting TikTok Live Translator. The window opens on its own when it’s ready.")
+LAUNCH_TEXT = L("正在启动 LiveCueDesk，窗口准备好后会自己打开。",
+                "Starting LiveCueDesk. The window opens on its own when it’s ready.")
 
 
 def launch_dialog_argv(lang=None):

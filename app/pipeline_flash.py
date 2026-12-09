@@ -866,25 +866,25 @@ class FlashSaleMixin:
     @staticmethod
     def _flash_opening_text():
         """确定要往下走（拉起，或等已经拉起的那个应答）时先说的一句；结果出来以后被结果那一句换掉。"""
-        return L("正在打开闪购助手…", "Opening Flash Sale Helper…")
+        return L("正在打开闪购…", "Opening Flash Sale…")
 
     @staticmethod
     def _flash_opened_text():
         """接口有应答了。只说到这一步：专用 Chrome 的窗口出没出来，这里看不到。"""
-        return L("闪购助手已打开。", "Flash Sale Helper is open.")
+        return L("闪购已打开。", "Flash Sale is open.")
 
     @staticmethod
     def _flash_already_text():
         """点的时候接口有应答、像闪购助手的回话：没有再拉一份。"""
-        return L("闪购助手已经开着，没有再打开一次。刚退出专用 Chrome 的话，等几秒再点。",
-                 "Flash Sale Helper is already open. It wasn’t opened again. "
+        return L("闪购已经开着，没有再打开一次。刚退出专用 Chrome 的话，等几秒再点。",
+                 "Flash Sale is already open. It wasn’t opened again. "
                  "If you just quit the dedicated Chrome, wait a few seconds, then click again.")
 
     @staticmethod
     def _flash_unreadable_text():
         """点的时候接口有应答、但读不出闪购助手的状态：没有再拉一份。"""
-        return L("闪购助手现在读不到状态，所以没有再打开一次。过几秒再看；一直这样的话，在专用 Chrome 里按 ⌘Q 退出，再点一次。",
-                 "Flash Sale Helper’s status can’t be read right now, so it wasn’t opened again. "
+        return L("闪购现在读不到状态，所以没有再打开一次。过几秒再看；一直这样的话，在专用 Chrome 里按 ⌘Q 退出，再点一次。",
+                 "Flash Sale’s status can’t be read right now, so it wasn’t opened again. "
                  "Check again in a few seconds. If it stays this way, press ⌘Q in the dedicated Chrome "
                  "to quit it, then click again.")
 
@@ -893,17 +893,17 @@ class FlashSaleMixin:
         """后台还在（这次运行里拉起的进程还在，或记下的进程号还是它），但等到点接口也没有应答。再点一次也不会再拉
         一份，所以说的是怎么让它退出。这一次点击拉起的进程自己以 0 退出、接口却一直连不上时也说这一句：那时再点一次、
         用回退入口多半还是同样的结果，能做的同样是在专用 Chrome 里按 ⌘Q。"""
-        return L("闪购助手的后台还开着，但没有回应。在专用 Chrome 里按 ⌘Q 退出，等几秒，再点一次「打开闪购助手」。",
-                 "Flash Sale Helper’s background process is still open, but it isn’t responding. "
+        return L("闪购的后台还开着，但没有回应。在专用 Chrome 里按 ⌘Q 退出，等几秒，再点一次「打开闪购助手」。",
+                 "Flash Sale’s background process is still open, but it isn’t responding. "
                  "Press ⌘Q in the dedicated Chrome to quit it, wait a few seconds, "
                  "then click Open Flash Sale Helper again.")
 
     @staticmethod
     def _flash_launch_failure_text():
         """没找到运行它要用的程序、起进程出错、拉起以后没起来（或起来以后又退出了）。"""
-        return L("闪购助手没能打开，字幕和翻译不受影响。可以再点一次「打开闪购助手」；还是打不开的话，"
+        return L("闪购没能打开，字幕和翻译不受影响。可以再点一次「打开闪购助手」；还是打不开的话，"
                  "先用回退文件夹里的入口单独打开闪购助手。",
-                 "Flash Sale Helper didn’t open. Captions and translation aren’t affected. "
+                 "Flash Sale didn’t open. Captions and translation aren’t affected. "
                  "Click Open Flash Sale Helper to try again. If it still doesn’t open, "
                  "open Flash Sale Helper on its own from the shortcut in the fallback folder.")
 

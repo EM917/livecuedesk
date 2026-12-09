@@ -61,7 +61,7 @@ DEV_DIR_VAR = "TLT_DEV_DIR"
 HOOK_MARKER = "# tlt-prepush-realnames-hook v2"
 # 公开仓库的远端地址：https://github.com/EM917/tiktok-live-translator(.git) 或 git@github.com:EM917/...；
 # -private 备份仓库不匹配（后面不允许再接字符）
-PUBLIC_REMOTE = re.compile(r"[:/]em917/tiktok-live-translator(\.git)?/?$", re.IGNORECASE)
+PUBLIC_REMOTE = re.compile(r"[:/]em917/(tiktok-live-translator|livecuedesk)(\.git)?/?$", re.IGNORECASE)
 # 名单里一个词内部的这几种分隔符（连着几个也算一处）彼此通用、也可以没有；词两头的不算
 SEPARATORS = "-_. "
 _SEP_RUN = re.compile(r"[-_. ]+")
@@ -1163,6 +1163,7 @@ is_public() {
   u=${u%/}; u=${u%.git}; u=${u%/}
   case "$u" in
     *[:/]em917/tiktok-live-translator) return 0 ;;
+    *[:/]em917/livecuedesk) return 0 ;;
   esac
   return 1
 }

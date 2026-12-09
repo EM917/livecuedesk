@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tiktok-live-translator 一键安装（macOS / Linux）
+# livecuedesk 一键安装（macOS / Linux）
 # 用法: bash setup.sh
 set -e
 cd "$(dirname "$0")"

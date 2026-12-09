@@ -127,12 +127,12 @@ function recapRoundText(r) {
  * 不解释为什么会断流（第八条）。 */
 function recapNotes(recap) {
   var notes = [
-    L("带「约」的数字是按闪购助手每 3 秒一次的查询数出来的，两次查询之间的变化看不到。",
-      "Numbers marked About are counted from Flash Sale Helper checks every 3 sec, so changes between two checks aren’t seen."),
+    L("带「约」的数字是按闪购每 3 秒一次的查询数出来的，两次查询之间的变化看不到。",
+      "Numbers marked About are counted from Flash Sale checks every 3 sec, so changes between two checks aren’t seen."),
     L("每轮卖多少只有新版本之后的场次才有；中途才看到的那一轮，只算看到的那一段。",
       "Per-round sales are only recorded for sessions after this version. For a round joined midway, only the part that was seen is counted."),
-    L("续开次数照闪购助手报的数；库存减少算卖出，库存增加算补货，补货不算卖出。",
-      "Renewals are as reported by Flash Sale Helper. A drop in stock counts as sold. A rise counts as restocked, not sold.")
+    L("续开次数照闪购报的数；库存减少算卖出，库存增加算补货，补货不算卖出。",
+      "Renewals are as reported by Flash Sale. A drop in stock counts as sold. A rise counts as restocked, not sold.")
   ];
   if (recap && recapUsageText(recap.api_usage) !== null) {
     notes.push(L("翻译用量只算拿到回应的请求，是这一场的下限，所以写「至少约」；不显示钱，账单请到各接口的后台看。",

@@ -212,7 +212,7 @@ create an empty file named `.no-supervise` in the app folder, or start the app w
   `session_end` with `unclean_exit`, and the new `session_start` has `resumed_after` set to `crash`,
   `resumed_from` and `crash_last_beat_at`. In Session Recap the two count as one session, and the gap counts as
   time not heard. The banner and the recap say how long, never why.
-- After a restart, phone sharing stays off, Flash Sale Helper is not started, and no Flash Sale command is sent.
+- After a restart, phone sharing stays off, Flash Sale is not started, and no Flash Sale command is sent.
 - Not covered: a frozen window that has not crashed, and the system killing the app (indistinguishable from you
   force-quitting it). Whether resuming works in a real live stream has not been verified yet.
 - A native crash leaves its stack in `logs/crash-*.txt` (the newest 10 non-empty files are kept).

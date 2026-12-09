@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# macOS 双击启动器：在 Finder 里双击本文件即可启动 TikTok 直播同传。
+# macOS 双击启动器：在 Finder 里双击本文件即可启动 LiveCueDesk。
 # 自动寻找本机已安装的 Python；找不到时弹窗引导去官网安装。
 cd "$(dirname "$0")"
 
 echo "=============================================="
-echo "  TikTok 直播同传 正在启动…"
+echo "  LiveCueDesk 正在启动…"
 echo "  这个窗口就是程序本身，请保持打开，"
 echo "  关掉它程序就会退出。"
 echo "  字幕会显示在弹出的应用窗口里。"
@@ -47,7 +47,7 @@ PY="$(find_python "$PWD")" || {
   open "https://www.python.org/downloads/"
   # 上面的终端说明保持中文；这个对话框在 Python 之前弹出、读不到界面语言设置，
   # 所以中文一段、英文一段并列（用户 09-28 决定 4；与 .app 启动器的同一句一致）
-  osascript -e 'display dialog "需要先安装 Python 3.10 或更新的版本才能运行本工具（免费，约 2 分钟）。\n\n已为你打开下载页面 python.org/downloads——下载 macOS 安装包并安装，装好后重新双击启动即可。\n\nPython 3.10 or later is needed to run this app (free, about 2 minutes).\n\nThe python.org/downloads page is now open. Download and install the macOS installer, then double-click the app again." with title "TikTok 直播同传 · TikTok Live Translator" buttons {"OK"} default button 1 with icon note' >/dev/null 2>&1
+  osascript -e 'display dialog "需要先安装 Python 3.10 或更新的版本才能运行本工具（免费，约 2 分钟）。\n\n已为你打开下载页面 python.org/downloads——下载 macOS 安装包并安装，装好后重新双击启动即可。\n\nPython 3.10 or later is needed to run this app (free, about 2 minutes).\n\nThe python.org/downloads page is now open. Download and install the macOS installer, then double-click the app again." with title "LiveCueDesk" buttons {"OK"} default button 1 with icon note' >/dev/null 2>&1
   exit 1
 }
 

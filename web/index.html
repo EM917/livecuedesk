@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="tlt-app" content="tiktok-live-translator">  <!-- 实例指纹，与界面语言无关：双击第二次时 main.py 靠它认出自己（app/instance.py），要留在文件前 4096 字节里 -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title data-en="TikTok Live Translator">TikTok 直播同传</title>
+  <title data-en="LiveCueDesk">LiveCueDesk</title>
   <link rel="icon" type="image/png" href="/static/icon.png">
   <link rel="stylesheet" href="/static/style.css?v=71">
   <!-- i18n: done -->
@@ -200,7 +200,7 @@
            首页和直播中都显示（开播前就看得到它开没开、要不要登录）。要人处理时按钮变橙色并带一个橙点（形状和颜色一起变），
            title / aria-label 跟着写「闪购助手 · 要处理」。窄于 1400px 只留图标（文字视觉隐藏，读屏照念，同 #float-btn），
            中文页放得下时露出「闪购」两个字（style.css）。不放在 #switch-btn 和「停止」之间：那段右边距是专门隔开那两颗的 -->
-      <button id="flash-btn" class="btn flash-btn hidden" type="button" title="闪购助手" data-en-title="Flash Sale Helper"
+      <button id="flash-btn" class="btn flash-btn hidden" type="button" title="闪购" data-en-title="Flash Sale"
               aria-expanded="false" aria-controls="flash-panel">
         <svg class="i" aria-hidden="true"><use href="#i-flash"/></svg>
         <span class="btn-label" data-en="Flash Sale">闪购</span>
@@ -211,10 +211,10 @@
            后端既没找到本程序文件夹里的 flash/、也没找到 .app（状态里 app_found 是 false）时连「打开」也藏起来）。打开浮层时 app.js 发 flash_find，后端再找一次。
            内容由 flash.js renderFlashPanel 在收到状态时就画好（不等打开），商品标题标 translate="no"，记录正文带 class i18n-data。
            报警（违禁词）不借这里：闪购的提醒只走这颗按钮的颜色和这个浮层（CLAUDE.md 第六条） -->
-      <div id="flash-panel" class="flash-panel popover hidden" role="dialog" aria-label="闪购助手" data-en-aria-label="Flash Sale Helper">
+      <div id="flash-panel" class="flash-panel popover hidden" role="dialog" aria-label="闪购" data-en-aria-label="Flash Sale">
         <div class="share-head">
-          <span class="share-title" data-en="Flash Sale Helper">
-            <svg class="i" aria-hidden="true"><use href="#i-flash"/></svg>闪购助手
+          <span class="share-title" data-en="Flash Sale">
+            <svg class="i" aria-hidden="true"><use href="#i-flash"/></svg>闪购
           </span>
           <div class="share-head-right">
             <span id="flash-state" class="flash-state" data-tone="checking" data-en="Checking…">正在查看…</span>
@@ -247,7 +247,7 @@
         <!-- 最底下一句随顶部那一排换（flash.js renderFlashControls）：开始、停止、继续一颗都没有时是第一步那句（版本太旧、
              发布闸关着；没收到状态之前也是它）；发布闸开着、够不着闪购助手（连不上、读不出、正在查看）时写「闪购助手开着以后，
              这里能开始、停止和继续。」；有的时候写「这里只能开始、停止和继续……」 -->
-        <p id="flash-desc" class="share-desc" data-en="This panel only shows status. Make changes in Flash Sale Helper.">这里只显示状态。要操作，请到闪购助手里。</p>
+        <p id="flash-desc" class="share-desc" data-en="This panel only shows status. Make changes in Flash Sale.">这里只显示状态。要操作，请到闪购里。</p>
       </div>
       <!-- 换主播：只在直播中/连接中露出，和停止按钮同一处切换（见 app.js setStatus）。
            跟停止之间留出明显间距（.switch-btn 的 margin-right），防止手滑点错——
@@ -753,8 +753,8 @@
                 <span class="switch" aria-hidden="true"></span>
               </label>
               <p class="set-note"
-                 data-en="One notice each when Flash Sale Helper stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the Close button on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing.">
-                闪购助手自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。
+                 data-en="One notice each when Flash Sale stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the Close button on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing.">
+                闪购自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。
                 不想看某一条，点它右边的关闭按钮收起；同一件事不会再出，下次再发生时才会再出。手机同看上不显示这些提醒。
               </p>
             </div>
@@ -910,7 +910,7 @@
   </footer>
 
 
-  <div class="copyright">Copyright &copy; 2026 Elon Mei (EM917) &middot; <a href="https://github.com/EM917/tiktok-live-translator" target="_blank" rel="noopener">MIT License</a><span id="app-version" title="点击检查更新" data-en-title="Click to check for updates"></span></div>
+  <div class="copyright">Copyright &copy; 2026 Elon Mei (EM917) &middot; <a href="https://github.com/EM917/livecuedesk" target="_blank" rel="noopener">MIT License</a><span id="app-version" title="点击检查更新" data-en-title="Click to check for updates"></span></div>
 
   <script>
     // 有人会解压后直接双击本文件——file:// 下 /static/ 绝对路径全部失效
@@ -918,7 +918,7 @@
     // i18n.js 也加载不出来、没有界面语言可读：中文一段、英文一段并列，不做语言判断，
     // 标题同样两种语言都写（docs/i18n-style.md #8、§4.3 R15）
     if (location.protocol === "file:") {
-      document.title = "TikTok 直播同传 · TikTok Live Translator";
+      document.title = "LiveCueDesk";
       document.body.innerHTML = "";
       var __note = document.createElement("div");
       __note.style.cssText = "max-width:520px;margin:80px auto;padding:28px;" +

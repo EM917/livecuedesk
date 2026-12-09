@@ -1,14 +1,14 @@
 <a id="en"></a>
 
-# TikTok Live Translator
+# LiveCueDesk
 
 <p align="center"><img src="assets/icon-1024.png" width="128" alt="icon"></p>
 
 <p align="center">
-  <a href="https://github.com/EM917/tiktok-live-translator/releases/latest"><img src="https://img.shields.io/github/v/release/EM917/tiktok-live-translator" alt="release"></a>
-  <a href="https://github.com/EM917/tiktok-live-translator/actions/workflows/ci.yml"><img src="https://github.com/EM917/tiktok-live-translator/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/EM917/livecuedesk/releases/latest"><img src="https://img.shields.io/github/v/release/EM917/livecuedesk" alt="release"></a>
+  <a href="https://github.com/EM917/livecuedesk/actions/workflows/ci.yml"><img src="https://github.com/EM917/livecuedesk/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey" alt="platform">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/EM917/tiktok-live-translator" alt="license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/EM917/livecuedesk" alt="license"></a>
 </p>
 
 <p align="center"><img src="assets/demo.en.gif" width="760" alt="Demo: Spanish captions with English translations underneath, and translated viewer comments on the right"></p>
@@ -66,7 +66,7 @@ It does not work for every stream. For some, TikTok gives the app no stream URL,
 
 You need macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The first launch downloads software and models from PyPI, Hugging Face, ollama.com and GitHub. A work network that cannot reach those sites stops the install.
 
-1. Open the [latest release](https://github.com/EM917/tiktok-live-translator/releases/latest), download `Source code (zip)` under Assets, and unzip it anywhere.
+1. Open the [latest release](https://github.com/EM917/livecuedesk/releases/latest), download `Source code (zip)` under Assets, and unzip it anywhere.
 
 2. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) with the default options. Python 3.9 no longer runs the app. If the launcher finds no Python 3.10 or newer, it opens the download page.
 
@@ -92,8 +92,8 @@ During a session, Switch Streamer moves to another streamer. Stop returns to the
 ### From a terminal
 
 ```bash
-git clone https://github.com/EM917/tiktok-live-translator.git
-cd tiktok-live-translator && python3 main.py     # python main.py on Windows
+git clone https://github.com/EM917/livecuedesk.git
+cd livecuedesk && python3 main.py     # python main.py on Windows
 ```
 
 ```bash
@@ -309,7 +309,7 @@ Each session also writes an audit log in `logs/`, one record per segment: the ac
 
 A second file per session, the transcript, goes in `transcripts/`. It is written line by line as things happen: each caption with its translation (a Retranslate result replaces the first one), and each viewer comment with its translation. If the app crashes, everything written so far is still there. In Settings → Transcripts, Export Latest Session writes three files next to it and opens the folder: a Markdown file with captions and comments in separate sections, a CSV file you can open in Excel, and an SRT subtitle file with the translation first and the original under it. Comments never go into the audit log; they are only in the transcript.
 
-[Open the interactive diagram](https://em917.github.io/tiktok-live-translator/architecture/audio-chain.en.html) to search components, trace a route and step through the chapters. The same chain as editable text is in [docs/architecture/mermaid.md](docs/architecture/mermaid.md), and [docs/fault-tolerance.md](docs/fault-tolerance.md) explains how the app keeps a stream alive.
+[Open the interactive diagram](https://em917.github.io/livecuedesk/architecture/audio-chain.en.html) to search components, trace a route and step through the chapters. The same chain as editable text is in [docs/architecture/mermaid.md](docs/architecture/mermaid.md), and [docs/fault-tolerance.md](docs/fault-tolerance.md) explains how the app keeps a stream alive.
 
 <a id="en-credits-and-license"></a>
 
@@ -332,7 +332,7 @@ This is an independent project. It is not affiliated with, endorsed by, or spons
 
 <a id="zh"></a>
 
-# TikTok 直播同传
+# LiveCueDesk
 
 <p align="center"><img src="assets/icon-1024.png" width="128" alt="icon"></p>
 
@@ -391,7 +391,7 @@ This is an independent project. It is not affiliated with, endorsed by, or spons
 
 需要 macOS 12.3 或更新的系统，或者 Windows，另外留出约 6 GB 的磁盘空间。第一次启动要从 PyPI、Hugging Face、ollama.com 和 GitHub 下载组件和模型。公司网络连不上这几个网站，就装不下去。
 
-1. 打开[最新 Release](https://github.com/EM917/tiktok-live-translator/releases/latest)，在 Assets 里下载 `Source code (zip)`，解压到任意位置。
+1. 打开[最新 Release](https://github.com/EM917/livecuedesk/releases/latest)，在 Assets 里下载 `Source code (zip)`，解压到任意位置。
 
 2. 从 [python.org](https://www.python.org/downloads/) 装 Python 3.10 或更新的版本，安装选项保持默认。Python 3.9 已经不能运行程序。找不到 Python 3.10 或更新的版本时，启动程序会自动打开下载页。
 
@@ -417,8 +417,8 @@ This is an independent project. It is not affiliated with, endorsed by, or spons
 ### 从命令行启动
 
 ```bash
-git clone https://github.com/EM917/tiktok-live-translator.git
-cd tiktok-live-translator && python3 main.py     # Windows 用 python main.py
+git clone https://github.com/EM917/livecuedesk.git
+cd livecuedesk && python3 main.py     # Windows 用 python main.py
 ```
 
 ```bash
@@ -635,7 +635,7 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 
 每一场另有一份字幕记录，放在 `transcripts/` 里。它是边发生边一行一行写下的：每条字幕和它的译文（「重译」的结果会替换最初那条译文），以及每条观众弹幕和它的译文。程序中途崩溃，写下的部分都还在。在「设置 → 字幕记录」点「导出最近一场」，会在它旁边生成三个文件并打开文件夹：字幕和弹幕分节的 Markdown，能用 Excel 打开的 CSV，以及译文在上、原文在下的 SRT 字幕文件。弹幕内容不会进审计日志，只在字幕记录里。
 
-[打开可交互的架构图](https://em917.github.io/tiktok-live-translator/architecture/audio-chain.zh.html)，可以搜索组件、追踪一条路径、按章节播放。同一条链路的可编辑文字版在 [docs/architecture/mermaid.zh-CN.md](docs/architecture/mermaid.zh-CN.md)，程序怎么保住直播流见 [docs/fault-tolerance.zh-CN.md](docs/fault-tolerance.zh-CN.md)。
+[打开可交互的架构图](https://em917.github.io/livecuedesk/architecture/audio-chain.zh.html)，可以搜索组件、追踪一条路径、按章节播放。同一条链路的可编辑文字版在 [docs/architecture/mermaid.zh-CN.md](docs/architecture/mermaid.zh-CN.md)，程序怎么保住直播流见 [docs/fault-tolerance.zh-CN.md](docs/fault-tolerance.zh-CN.md)。
 
 <a id="zh-credits-and-license"></a>
 

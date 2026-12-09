@@ -34,7 +34,7 @@ page — is in English or Chinese.
 - Phone Viewing pages follow each phone's own language, with a toggle at the
   bottom of the page.
 - The app name in the Dock, the menu bar and ⌘Tab follows the macOS system
-  language (TikTok 直播同传 on a Chinese system). The file is always
+  language (LiveCueDesk on a Chinese system). The file is always
   `TikTok Live Translator.app`.
 - Terminal output, logs and the audit log are always in Chinese, as is the
   text `Start.command` and `Start.bat` print in their terminal window. The

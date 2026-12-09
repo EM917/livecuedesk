@@ -20,7 +20,7 @@ the fix is delivered by the update that is being blocked. Those builds say to
 run `git pull`; don't, because it also brings in changes on the main branch that
 are not released yet. Instead, run these two commands once in the project
 directory, with the tag of the latest release from the
-[releases page](https://github.com/EM917/tiktok-live-translator/releases/latest)
+[releases page](https://github.com/EM917/livecuedesk/releases/latest)
 in place of `vX.Y.Z`:
 
 ```bash
@@ -488,7 +488,7 @@ macOS, launching that way now also copies them to
 that path, or look under **Log Reports** in the Console app). Each line carries a
 time and a process ID, and every launch starts with a line naming the version and
 the app folder. Before anything is written, API keys (and the Claude workspace
-ID), cookies, the Phone Viewing link’s key and Flash Sale Helper’s control key
+ID), cookies, the Phone Viewing link’s key and Flash Sale’s control key
 are removed, and web addresses keep only their path (everything after `?` or `#`
 is dropped); removed parts read `<已抹去>` (the log, like the terminal, is always
 in Chinese). At 5 MB the file is renamed `run.log.1`, and at most 3 older files
@@ -504,7 +504,7 @@ empty value turns it off.
 (`Start.command`), yes: after a crash (not after you quit, close the window or force-quit) it is started again after a
 few seconds. If it was monitoring a room and this was the first crash in 10 minutes, it resumes the same room and a
 banner says at least about how many seconds of captions are missing. After a second crash in 10 minutes it only
-opens, and you start monitoring yourself. It does not start phone sharing or Flash Sale Helper. To switch this off,
+opens, and you start monitoring yourself. It does not start phone sharing or Flash Sale. To switch this off,
 create an empty `.no-supervise` file in the app folder or start with `TLT_SUPERVISE=0`. See "What happens if the app
 crashes" in the fault tolerance page.
 

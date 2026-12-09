@@ -61,8 +61,8 @@ README 里那两张图由**窄版**临时 HTML 用 **Export → SVG 可编辑矢
 
 ## 已发布 · Published
 
-- 中文：https://em917.github.io/tiktok-live-translator/architecture/audio-chain.zh.html
-- English: https://em917.github.io/tiktok-live-translator/architecture/audio-chain.en.html
+- 中文：https://em917.github.io/livecuedesk/architecture/audio-chain.zh.html
+- English: https://em917.github.io/livecuedesk/architecture/audio-chain.en.html
 
 GitHub Pages 从 `main` 分支的 `/docs` 目录发布。改完 JSON 后重新 `deliver` 到
 `docs/architecture/audio-chain.{zh,en}.html`，推上去 Pages 会自动重建。

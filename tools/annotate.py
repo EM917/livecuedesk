@@ -238,7 +238,7 @@ def compare_relabel(first, second):
 
 
 PAGE = """<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
-<title>标注 · TikTok 同传</title><style>
+<title>标注 · LiveCueDesk</title><style>
 body{font-family:system-ui;margin:0;background:#111;color:#eee}
 main{max-width:880px;margin:0 auto;padding:16px}
 .ctx{color:#888;font-size:14px;margin:2px 0}

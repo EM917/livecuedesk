@@ -1,5 +1,5 @@
 // i18n: done
-/* TikTok 直播同传 —— 前端逻辑：WebSocket 收字幕、渲染历史 + 底部大字幕、启动/停止直播间。
+/* LiveCueDesk —— 前端逻辑：WebSocket 收字幕、渲染历史 + 底部大字幕、启动/停止直播间。
    界面文字写成 L("中文", "English") / LN(n, …)（web/i18n.js，docs/i18n-style.md）；数据不进 L */
 (function () {
   // 浏览器把 127.0.0.1 的站点数据整个禁掉（隐私开关/企业策略）时，localStorage
@@ -950,7 +950,7 @@
   // 设置、词表、审计日志（logs/，合规证据）、字幕记录都放在程序文件夹里，直接拿新解压的文件夹替换旧的，这些就
   // 一起没了。comment_guard 只列 local/ 和 marked/：它的 defaults/ 是随程序发的，整个文件夹盖过去会把新版本的
   // 默认规则换回旧的。README「更新（ZIP 安装）」一节写的是同一份清单（tests/banner.test.mjs 两边比对）
-  var README_URL = "https://github.com/EM917/tiktok-live-translator";
+  var README_URL = "https://github.com/EM917/livecuedesk";
   var zipKeepNote = null;
 
   function showZipKeepNote(on) {
@@ -1011,7 +1011,7 @@
     }
     // 静默模式：短时间内已经提示过了。按钮照常可用，但不再改标题——
     // 标题会闪在任务栏/标签页上，连续几个 patch 的日子那是纯粹的骚扰。
-    if (!info.quiet) document.title = L("有新版本 · TikTok 直播同传", "Update Available · TikTok Live Translator");
+    if (!info.quiet) document.title = L("有新版本 · LiveCueDesk", "Update Available · LiveCueDesk");
     updateBar.classList.toggle("quiet", !!info.quiet);
   }
 

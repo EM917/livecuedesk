@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # i18n: done
-"""TikTok 直播同传 —— 本地实时字幕翻译工具入口。
+"""LiveCueDesk —— 本地实时字幕翻译工具入口。
 
 用法示例：
     python main.py https://www.tiktok.com/@somebody/live          # 翻译成中文（默认）
@@ -586,7 +586,7 @@ def _load_settings():
 
 def parse_args():
     p = argparse.ArgumentParser(  # i18n: terminal
-        prog="tiktok-live-translator",
+        prog="livecuedesk",
         description="监听 TikTok 直播间，把主播的语音实时转写并翻译成字幕（全部本地运行，浏览器 UI 展示）。",
     )
     p.add_argument("url", nargs="?", default=None,  # i18n: terminal

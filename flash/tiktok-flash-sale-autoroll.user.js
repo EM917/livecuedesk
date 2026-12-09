@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         TikTok LIVE 闪购自动续开 (Flash Sale Auto-Roll)
+// @name         LiveCueDesk Flash Sale
 // @namespace    https://github.com/EM917
 // @version      0.24.0
 // @author       Elon Mei (EM917)
@@ -602,7 +602,7 @@
     // part-4.mjs
     ["🔎 搜索框里有「(光标在里面)」(不是脚本输入的),先不搜,也不动它", "🔎 The cursor is in the search box (not put there by the script); not searching, and leaving it alone"],
     // L3247 part-4.mjs, part-6.mjs
-    ["闪购自动续开", "Auto-restart"],
+    ["闪购", "Auto-restart"],
     // L3276 part-5.mjs
     ["▶ 已批准自动点 \"ready to start\" 的 Start,接着自动点", "▶ Approved auto-clicking Start on \"ready to start\" cards; auto-clicking again"],
     // L3300 part-5.mjs
@@ -630,13 +630,13 @@
     // L3405 part-5.mjs
     ["控制接口", "control API"],
     // L3405 part-5.mjs
-    ["闪购助手后台", "Flash Sale Helper (background)"],
+    ["闪购后台", "Flash Sale (background)"],
     // part-5.mjs
     ["模式切换为:实际执行", "Mode switched to: real run"],
     // part-5.mjs
     ["模式切换为:观察模式", "Mode switched to: observe mode"],
     // L3563 part-5.mjs
-    ["商品列表一直加载不出来,闪购助手现在续不了,请在页面上点停止再点开始(会刷新页面)", "The product list will not load, so Flash Sale Helper can't restart sales now. Click ⏸ Stop, then ▶ Start on the panel (this reloads the page)"],
+    ["商品列表一直加载不出来,闪购现在续不了,请在页面上点停止再点开始(会刷新页面)", "The product list will not load, so Flash Sale can't restart sales now. Click ⏸ Stop, then ▶ Start on the panel (this reloads the page)"],
     // L3565 part-5.mjs
     ["商品列表出错了(System error),脚本现在点不了 Retry:关掉开着的弹窗或 Giveaway 面板、停手几秒,脚本就会自己点;也可以直接点页面上的 Retry", "The product list shows System error and the script can't click Retry now: close the open pop-up or Giveaway panel and leave the page alone for a few seconds, and the script will click it itself; you can also click Retry on the page yourself"],
     // L3681 part-5.mjs
@@ -848,7 +848,7 @@
     // L4576 part-6.mjs
     ["▶ 页面已刷新,开始自动续开(现在已停的商品会依次续开)", "▶ Page reloaded, auto-restart started (products that are stopped now will be restarted one by one)"],
     // L4581 part-6.mjs
-    ["⏹ 页面加载前这次运行已经被停下了(闪购助手后台在页面刷新时停的),这次不接着运行", "⏹ This run was already stopped before the page loaded (Flash Sale Helper stopped it in the background during the reload), not resuming this time"],
+    ["⏹ 页面加载前这次运行已经被停下了(闪购后台在页面刷新时停的),这次不接着运行", "⏹ This run was already stopped before the page loaded (Flash Sale stopped it in the background during the reload), not resuming this time"],
   ]);
   const EN_PAT = [
     // dgSrchKind dgGw part-fix-0118diag.mjs#0 add0118.ev
@@ -886,7 +886,7 @@
     // apDesc part-fix-cold.mjs#6 cold.apDesc
     { k: "frag", re: /^给没闪购的商品新开闪购 (?<a>[^/ ]*)\/(?<p>[^/ ]*) · (?<c>[^/ ]*)秒\/(?<d>[^/ ]*)分钟\/(?<i>[^/ (]*)秒\(价格用设置窗口里带好的\)$/, en: g => `Set up flash sales for no-sale products ${g.a}/${g.p} · ${g.c}s/${g.d}min/${g.i}s (price as prefilled in the setup window)` },
     // coldAsk part-fix-cold.mjs#7 cold.askDetail
-    { k: "msg", re: /^打勾、现在没有直播闪购的商品有 (?<n>\d+) 个\(已加载 (?<got>\d+\/(?:\d+|\?))\)。脚本会一个一个点 ⚡,按这组数字设置成循环闪购并点 Start:总库存 (?<a>[\d.]+) · 每轮 (?<b>[\d.]+) · 倒计时 (?<c>[\d.]+) 秒 · 时长 (?<d>[\d.]+) 分钟 · 轮间 (?<e>[\d.]+) 秒\(每个规格的总库存超过可用库存就按可用库存填;价格、每人限购用窗口里带好的\(新开的是不限\),闪购助手不核价\)。(?:列表最前面 (?<top>\d+) 个、)?没打勾的和取消过勾的\(隔天也算\)不碰;之后加进列表的商品也照这样开。不批准:关掉「没闪购的也开」,停了的闪购照常续开$/, en: g => `${g.n} ticked ${pl(g.n, 'product has', 'products have')} no LIVE flash sale right now (${g.got} loaded). The script will click ⚡ on each, one at a time, set it up as a recurring flash sale with these values and click Start: All rounds ${g.a} · per round ${g.b} · countdown ${g.c} s · duration ${g.d} min · between rounds ${g.e} s (per SKU, All rounds is capped at the available stock; the price and the per-customer purchase limit are the ones prefilled in the setup window (new sales have no limit); Flash Sale Helper doesn't check prices). ${g.top ? (g.top === '1' ? 'The first product in the list, ' : `The first ${g.top} in the list, `) + 'unticked' : 'Unticked'} products and products you unticked before (also on later days) are not touched; products added to the list later are set up the same way. Don't approve: "Set up no-sale products" is turned off and stopped sales are still restarted` },
+    { k: "msg", re: /^打勾、现在没有直播闪购的商品有 (?<n>\d+) 个\(已加载 (?<got>\d+\/(?:\d+|\?))\)。脚本会一个一个点 ⚡,按这组数字设置成循环闪购并点 Start:总库存 (?<a>[\d.]+) · 每轮 (?<b>[\d.]+) · 倒计时 (?<c>[\d.]+) 秒 · 时长 (?<d>[\d.]+) 分钟 · 轮间 (?<e>[\d.]+) 秒\(每个规格的总库存超过可用库存就按可用库存填;价格、每人限购用窗口里带好的\(新开的是不限\),闪购不核价\)。(?:列表最前面 (?<top>\d+) 个、)?没打勾的和取消过勾的\(隔天也算\)不碰;之后加进列表的商品也照这样开。不批准:关掉「没闪购的也开」,停了的闪购照常续开$/, en: g => `${g.n} ticked ${pl(g.n, 'product has', 'products have')} no LIVE flash sale right now (${g.got} loaded). The script will click ⚡ on each, one at a time, set it up as a recurring flash sale with these values and click Start: All rounds ${g.a} · per round ${g.b} · countdown ${g.c} s · duration ${g.d} min · between rounds ${g.e} s (per SKU, All rounds is capped at the available stock; the price and the per-customer purchase limit are the ones prefilled in the setup window (new sales have no limit); Flash Sale doesn't check prices). ${g.top ? (g.top === '1' ? 'The first product in the list, ' : `The first ${g.top} in the list, `) + 'unticked' : 'Unticked'} products and products you unticked before (also on later days) are not touched; products added to the list later are set up the same way. Don't approve: "Set up no-sale products" is turned off and stopped sales are still restarted` },
     // panel #cold part-fix-cold.mjs#8 cold.switch
     { k: "msg", re: /^🆕 没闪购的也开:(?:(?<on>开\(批准过才会动手\))|关)$/, en: g => `🆕 Set up no-sale products: ${g.on ? 'on (nothing happens until you approve)' : 'off'}` },
     // coldNext part-fix-cold.mjs#9 cold.begin
@@ -1345,7 +1345,7 @@
     // L1982 part-3.mjs#14
     { k: "msg", re: /^✋ (?<name>.+?): 脚本打开的设置窗口还开着,留给你了\(没有提交\),脚本在等你:改好就点 Set up,不要就点右上角 × 关掉;关掉之前别的商品也不会重新设置$/, en: g => `✋ ${g.name}: the setup window the script opened is still open, left to you (not submitted); the script is waiting for you: click Set up once it's right, or click × at the top right to close it if you don't want it; until it's closed, no other product will be set up again` },
     // L1994 part-3.mjs#15 title = p.title.slice(0, 80) (raw)
-    { k: "msg", re: /^(?<title>.*?):总库存 (?<a>[\d.]+) · 每轮 (?<b>[\d.]+) · 倒计时 (?<c>[\d.]+) 秒 · 时长 (?<d>[\d.]+) 分钟 · 轮间 (?<e>[\d.]+) 秒\(每个规格的总库存超过可用库存就按可用库存填;价格用设置窗口里带好的,闪购助手不核价\)$/, en: (g, F) => { const s = F(`总库存 ${g.a} · 每轮 ${g.b} · 倒计时 ${g.c} 秒 · 时长 ${g.d} 分钟 · 轮间 ${g.e} 秒`); return `${g.title}: ${/[　-〿㐀-鿿＀-￯]/.test(s) ? `All rounds ${g.a} · per round ${g.b} · countdown ${g.c} s · duration ${g.d} min · between rounds ${g.e} s` : s} (per SKU, All rounds is capped at the available stock; price as prefilled in the setup window, Flash Sale Helper doesn't check prices)`; } },
+    { k: "msg", re: /^(?<title>.*?):总库存 (?<a>[\d.]+) · 每轮 (?<b>[\d.]+) · 倒计时 (?<c>[\d.]+) 秒 · 时长 (?<d>[\d.]+) 分钟 · 轮间 (?<e>[\d.]+) 秒\(每个规格的总库存超过可用库存就按可用库存填;价格用设置窗口里带好的,闪购不核价\)$/, en: (g, F) => { const s = F(`总库存 ${g.a} · 每轮 ${g.b} · 倒计时 ${g.c} 秒 · 时长 ${g.d} 分钟 · 轮间 ${g.e} 秒`); return `${g.title}: ${/[　-〿㐀-鿿＀-￯]/.test(s) ? `All rounds ${g.a} · per round ${g.b} · countdown ${g.c} s · duration ${g.d} min · between rounds ${g.e} s` : s} (per SKU, All rounds is capped at the available stock; price as prefilled in the setup window, Flash Sale doesn't check prices)`; } },
     // L2212 part-3.mjs#16 askApproval detail; (?!⚙ ) keeps L4168 "⚙ 已恢复出厂设置:<settingsText>" out of this pattern
     { k: "msg", re: /^(?!⚙ )(?<title>.*?):总库存 (?<a>[\d.]+) · 每轮 (?<b>[\d.]+) · 倒计时 (?<c>[\d.]+) 秒 · 时长 (?<d>[\d.]+) 分钟 · 轮间 (?<e>[\d.]+) 秒$/, en: (g, F) => { const s = F(`总库存 ${g.a} · 每轮 ${g.b} · 倒计时 ${g.c} 秒 · 时长 ${g.d} 分钟 · 轮间 ${g.e} 秒`); return `${g.title}: ${/[　-〿㐀-鿿＀-￯]/.test(s) ? `All rounds ${g.a} · per round ${g.b} · countdown ${g.c} s · duration ${g.d} min · between rounds ${g.e} s` : s}`; } },
     // L2003 part-3.mjs#17
@@ -1552,7 +1552,7 @@
     // L3228 part-4.mjs#39 p4.globalPause (S.paused: warning strip, ⏸ log, 🚨 alarm)
     { k: "msg", re: /^全局连续失败 (?<n>\d+) 次,已整体暂停$/, en: (g) => `Paused after ${g.n} ${pl(g.n, 'failure', 'failures')} in a row across all products` },
     // L3267 part-5.mjs#0 askApproval
-    { k: "msg", re: /^🙋 要你批准:(?<rest>[\s\S]+)。在闪购助手面板上点「批准」;批准之前这件事先不做,别的照常$/, en: (g, F) => {
+    { k: "msg", re: /^🙋 要你批准:(?<rest>[\s\S]+)。在闪购面板上点「批准」;批准之前这件事先不做,别的照常$/, en: (g, F) => {
         const C = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/, r = g.rest;
         const split = cjkTitle => {
           if (!r.endsWith(')')) return null;
@@ -1568,7 +1568,7 @@
         };
         let s = split(false);
         if (s === null) { s = F(r); if (C.test(s)) s = split(true) || s; }
-        return `🙋 Approval needed: ${s}. Click "Approve" on the Flash Sale Helper panel; until you approve, only this waits and everything else keeps running`;
+        return `🙋 Approval needed: ${s}. Click "Approve" on the Flash Sale panel; until you approve, only this waits and everything else keeps running`;
       } },
     // L3299,L3309,L3259 part-5.mjs#1 approveFps
     { k: "msg", re: /^✅ 已批准(?:今天要用的 (?<n>\d+) 项)?\(到(?<until>(?:今天|明天|\d{1,2}-\d{1,2}) \d{2}:\d{2})(?<acct>,换了账号也作废)?\):(?<list>[\s\S]*)$/, en: (g, F) => {
@@ -1616,7 +1616,7 @@
     // L3367 part-5.mjs#8 start.n
     { k: "msg", re: /^▶ 开始自动续开,现在已停的 (?<n>\d+) 个商品会依次续开$/, en: g => `▶ Start: ${g.n} stopped ${pl(g.n, 'product', 'products')} will be restarted one by one` },
     // L3411,L3405 part-5.mjs#9 stopReq
-    { k: "msg", re: /^⏹ 收到停止请求\((?<who>[\s\S]*)\),已停止$/, en: (g, F) => `⏹ Stop request received (${/^(中控|面板|控制接口|闪购助手后台|外部程序)$/.test(g.who) ? F(g.who) : g.who}), stopped` },
+    { k: "msg", re: /^⏹ 收到停止请求\((?<who>[\s\S]*)\),已停止$/, en: (g, F) => `⏹ Stop request received (${/^(中控|面板|控制接口|闪购后台|外部程序)$/.test(g.who) ? F(g.who) : g.who}), stopped` },
     // L3433,L3440,L3455,L3463,L3430 part-5.mjs#10 control
     { k: "msg", re: /^🖥 (?<who>中控|外部程序)请求(?<act>停止|开始|继续)$/, en: (g, F) => `🖥 ${F(g.who)} requested ${({ '停止': 'stop', '开始': 'start', '继续': 'resume' })[g.act]}` },
     // L3485 part-5.mjs#11 foreignModal
@@ -1724,7 +1724,7 @@
     // L4467 part-6.mjs#24 gwTbl.mins
     { k: "text", re: /^(?<n>\d+) 分钟$/, en: g => `${g.n} min` },
     // L4481 part-6.mjs#25 ask.h
-    { k: "text", re: /^🙋 要你批准:(?<desc>(?:(?!。在闪购助手面板上点「批准」)[\s\S])+)$/, en: (g, F) => `🙋 Approval needed: ${F(g.desc)}` },
+    { k: "text", re: /^🙋 要你批准:(?<desc>(?:(?!。在闪购面板上点「批准」)[\s\S])+)$/, en: (g, F) => `🙋 Approval needed: ${F(g.desc)}` },
     // L4491 part-6.mjs#26 apNote.need
     { k: "text", re: /^(?<n>\d+) 项没批准$/, en: g => `${g.n} not approved` },
     // L4491 part-6.mjs#27 apNote.ok
@@ -5712,7 +5712,7 @@
     if (st === 'wait') { p.retryAt = Date.now() + 3000; return 'acct_wait'; }   // 批准过,只是还读不到账号:过几秒再看,不问(复查 S4)
     if (st !== 'ok') {
       if (cold) coldAsk();
-      else askApproval(fp, `${p.title.slice(0, 80)}:${settingsText()}(每个规格的总库存超过可用库存就按可用库存填;价格用设置窗口里带好的,闪购助手不核价)`, p);
+      else askApproval(fp, `${p.title.slice(0, 80)}:${settingsText()}(每个规格的总库存超过可用库存就按可用库存填;价格用设置窗口里带好的,闪购不核价)`, p);
       p.retryAt = Date.now() + 30000;
       return 'awaiting_approval';
     }
@@ -7194,7 +7194,7 @@
   function alarm(msg) {
     log('🚨 ' + msg);
     beep(); setTimeout(beep, 500); setTimeout(beep, 1000);
-    try { if (window.Notification && Notification.permission === 'granted') new Notification(curLang() === 'en' ? 'Flash Sale Helper' : '闪购自动续开', { body: disp(msg), requireInteraction: true }); } catch (e) {}
+    try { if (window.Notification && Notification.permission === 'granted') new Notification(curLang() === 'en' ? 'LiveCueDesk' : '闪购', { body: disp(msg), requireInteraction: true }); } catch (e) {}
     document.title = '🚨 ' + titleBase();
   }
   function pause(reason, loud) {
@@ -7215,7 +7215,7 @@
       cold: !!(p && (p.coldTry || p.coldStart)) };   // 修(复查 F5):新开的那一步(设置 / 点 Start)遇到的问题:不批准只关掉「没闪购的也开」,不暂停整个运行
     asks.set(fp, a);
     bcast({ t: 'ask', a });
-    alarm(`🙋 要你批准:${a.desc}${p ? `(${short(p.title)})` : ''}。在闪购助手面板上点「批准」;批准之前这件事先不做,别的照常`);
+    alarm(`🙋 要你批准:${a.desc}${p ? `(${short(p.title)})` : ''}。在闪购面板上点「批准」;批准之前这件事先不做,别的照常`);
     renderPanel();
   }
   // 问题有了答案(或者在别处批准了):收起来;批准了的话,等着的商品 / Giveaway 马上再来
@@ -7373,7 +7373,7 @@
   }
   // r7(复查 2):n = runGuard 停下时话里的那个数(分钟 / 小时;只有 guardStop 带):跟随页照这条记原因时用它,不拿本页的数据现算(本页没见过在播证据时算出来是错的)
   const ackStop = (r, how, n) => saveJSON(LS_STOPACK, { at: +r.at, id: r.id || null, ackAt: Date.now(), how, ...(n === undefined ? {} : { n: +n || 0 }) });
-  const stopWho = r => ({ tlt: '中控', panel: '面板', control: '控制接口', launcher: '闪购助手后台' }[r && r.source] || (r && r.source ? String(r.source).slice(0, 20) : '外部程序'));
+  const stopWho = r => ({ tlt: '中控', panel: '面板', control: '控制接口', launcher: '闪购后台' }[r && r.source] || (r && r.source ? String(r.source).slice(0, 20) : '外部程序'));
   // 运行中每一拍:有比这次开始更晚的停止请求(闪购助手后台直接写进来的,或者别的标签页写的)就停
   function checkStopReq() {
     if (!S.running) return;
@@ -7731,7 +7731,7 @@
   // 返回那个 Retry,不是就 null。真实页面的结构没抓到过,所以不靠 class:文字完全是 Retry + 紧挨着的一小块里有出错文字 + 这一块在列表的位置上;
   // 弹窗、抽屉、Giveaway 面板、提示条里的都不算
   const LIST_ERR_TEXT = /system error|try again later/i;
-  const LIST_ERR_ALARM = '商品列表一直加载不出来,闪购助手现在续不了,请在页面上点停止再点开始(会刷新页面)';
+  const LIST_ERR_ALARM = '商品列表一直加载不出来,闪购现在续不了,请在页面上点停止再点开始(会刷新页面)';
   // 0.10.0(复查 LE-1):Retry 一次也没点成就不叫主播刷新页面,只说怎么让脚本点上
   const LIST_ERR_HOLD = '商品列表出错了(System error),脚本现在点不了 Retry:关掉开着的弹窗或 Giveaway 面板、停手几秒,脚本就会自己点;也可以直接点页面上的 Retry';   // 复查 LE-H2:点过、失败过以后也说得对
   const buyNowTab = () => [...document.querySelectorAll('[role="tab"]')].find(t => visible(t) && /^buy now\b/i.test(tc(t)) && (t.getAttribute('aria-selected') === 'true' || /tabs-header-title-active/.test(String(t.className)))) || null;
@@ -8309,7 +8309,7 @@
   .moved #home{display:grid}
 </style>
 <div class="box">
-  <div class="hd"><span class="icon"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.2.6 2 7h3.4l-.9 4.4L10 4.9H6.5z" fill="#fff"/></svg></span><span class="ttl">闪购自动续开<small>v${VERSION}</small></span><span class="lang" id="lang" role="group" aria-label="语言"><button type="button" data-lang="zh" class="on" aria-pressed="true">中文</button><button type="button" data-lang="en" aria-pressed="false">EN</button></span><span class="pill" id="st"></span><button id="home" class="icobtn" type="button" title="回到原位" aria-label="回到原位"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6 6 1.8 10.5 6M2.8 5.2v4.6h6.4V5.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="min" class="icobtn" title="收起/展开" aria-label="收起/展开"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 3.75 5 6.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  <div class="hd"><span class="icon"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.2.6 2 7h3.4l-.9 4.4L10 4.9H6.5z" fill="#fff"/></svg></span><span class="ttl">闪购<small>v${VERSION}</small></span><span class="lang" id="lang" role="group" aria-label="语言"><button type="button" data-lang="zh" class="on" aria-pressed="true">中文</button><button type="button" data-lang="en" aria-pressed="false">EN</button></span><span class="pill" id="st"></span><button id="home" class="icobtn" type="button" title="回到原位" aria-label="回到原位"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6 6 1.8 10.5 6M2.8 5.2v4.6h6.4V5.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="min" class="icobtn" title="收起/展开" aria-label="收起/展开"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 3.75 5 6.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
   <div class="bd">
     <button id="run" class="primary"></button>
     <div class="cap" id="clk"></div>
@@ -9095,7 +9095,7 @@
       //   没看到在进行是它自己不开造成的)
       if (staleStop) { ackStop(staleStop, 'load_stale'); log(`⏹ 刷新期间收到停止(${stopWho(staleStop)}),不再自动接着运行${ridText(staleStop.request_id)}`); }
       else if (staleRun) { const t = runStopText(staleWhy, staleN); if (staleLoud && pastCutoff() && (staleWhy === 'idle' || staleWhy === 'nolive')) log('⏹ ' + t); else if (staleLoud) alarm(t); else log('⚠️ ' + t); }
-      if (stoppedOutside) { log('⏹ 页面加载前这次运行已经被停下了(闪购助手后台在页面刷新时停的),这次不接着运行'); ackStop({ at: +saved.savedAt || Date.now(), id: null }, 'load_stored'); }
+      if (stoppedOutside) { log('⏹ 页面加载前这次运行已经被停下了(闪购后台在页面刷新时停的),这次不接着运行'); ackStop({ at: +saved.savedAt || Date.now(), id: null }, 'load_stored'); }
       log(`已加载 v${VERSION}(${ok ? 'Worker 计时' : '消息计时'})。点「▶ 开始」运行`);
     }
     bcast({ t: 'hello' });        // 如果别的标签页正在运行,让它把状态同步过来

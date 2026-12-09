@@ -401,7 +401,7 @@ const pairTag = useEn => PAIR === 2 ? (useEn ? '[Window 2] ' : '[窗口 2] ') : 
 // 测试模式不弹;设了 FSA_NOTIFY_FILE 时把要弹的(标题、文字、当时的语言)一行一个 JSON 记进那个文件
 function notify(msg, en) {
   const useEn = LANG.lang === 'en' && typeof en === 'string' && !!en;
-  const title = useEn ? 'Flash Sale Helper' : '闪购助手', text = pairTag(useEn) + (useEn ? en : msg);
+  const title = useEn ? 'LiveCueDesk' : '闪购', text = pairTag(useEn) + (useEn ? en : msg);
   if (TEST) {
     if (NOTIFY_FILE) { try { fs.appendFileSync(NOTIFY_FILE, JSON.stringify({ at: new Date().toISOString(), lang: LANG.lang, title, text }) + '\n', { mode: 0o600 }); } catch {} }
     return;
@@ -560,7 +560,7 @@ function loadLang() {
 function langDefault() {
   const sys = RAN_BEFORE ? null : systemLanguage();
   const v = { lang: RAN_BEFORE ? 'zh' : (sys && !/^zh/i.test(sys) ? 'en' : 'zh'), at: 1 };
-  LANG_DEFAULT = { v, why: RAN_BEFORE ? '这台电脑以前用过闪购助手,按中文' : `新装的,跟系统语言(${sys || '读不到'}),按${v.lang === 'en' ? '英文' : '中文'}` };
+  LANG_DEFAULT = { v, why: RAN_BEFORE ? '这台电脑以前用过闪购,按中文' : `新装的,跟系统语言(${sys || '读不到'}),按${v.lang === 'en' ? '英文' : '中文'}` };
   return v;
 }
 // 系统语言:`defaults read -g AppleLanguages` 的第一项(比如 "en-US"、"zh-Hans-CN");读不了、认不出 = ''(按中文)。
@@ -593,7 +593,7 @@ function runOsa(args, ms) {   // 返回 { ok, out, timedOut };spawnSync 的超�
   return { ok: r.status === 0 && !r.error, out: String(r.stdout || '').replace(/\r?\n$/, ''), timedOut: !!(r.error && r.error.code === 'ETIMEDOUT') };
 }
 const tt = (zh, en) => (LANG.lang === 'en' ? en : zh);
-const dlgTitle = () => tt('闪购助手', 'Flash Sale Helper');
+const dlgTitle = () => tt('闪购', 'Flash Sale');
 const osaScript = (lines, params) => { const a = []; for (const l of lines) a.push('-e', l); a.push('--', ...params); return a; };
 const CHOOSE_SCRIPT = ['on run argv', 'set rows to items 6 thru -1 of argv', 'set r to choose from list rows with title (item 1 of argv) with prompt (item 2 of argv) default items {item 5 of argv} OK button name (item 3 of argv) cancel button name (item 4 of argv)', 'if r is false then return "CANCEL"', 'return item 1 of r', 'end run'];
 // 只给第二步的多窗口入口(frontDoorMulti)在「已经有窗口开着、要再开一个」时用:和 CHOOSE_SCRIPT 一样,只是没有 default items,框弹出来什么都不选中,不点一下选一行就点不了「打开」(直播中双击再回车不会开出第二个窗口)。第 5 个参数留着占位,不用
@@ -775,37 +775,37 @@ const guideSrc = () => `(() => {
     const E = (tag, css, text, to) => { const e = document.createElement(tag); e.style.cssText = css; if (text) e.textContent = text; if (to) to.appendChild(e); return e; };
     const host = E('div', 'position:fixed;right:16px;bottom:16px;z-index:2147483646;display:none');
     host.id = 'fsa-guide';
-    host.dataset.i = '${GUIDE_INST}';   // 哪一次运行的闪购助手装的:同一次重连不用重装,换了闪购助手才顶掉
+    host.dataset.i = '${GUIDE_INST}';   // 哪一次运行的闪购装的:同一次重连不用重装,换了闪购才顶掉
     const root = host.attachShadow({ mode: 'open' });
     const box = E('div', 'box-sizing:border-box;width:320px;padding:14px 16px;background:rgba(255,255,255,.97);color:#1d1d1f;border:.5px solid rgba(0,0,0,.12);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.18);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif', '', root);
     box.addEventListener('mousedown', e => e.preventDefault());   // 点卡片不抢焦点
     const BTN = 'border:0;background:none;font:inherit;cursor:pointer;';
     let closedFor = null, shown = null, asking = false, langAsk = null, langAskAt = 0;
     const draw = (s, hasBtn) => {
-      // 0.11 起:按闪购助手写来的 s.lang 显示(中文的字和 0.10 一字不差)。刚点了语言开关、闪购助手还没写回来时先按点的那个显示,最多 6 秒
+      // 0.11 起:按闪购写来的 s.lang 显示(中文的字和 0.10 一字不差)。刚点了语言开关、闪购还没写回来时先按点的那个显示,最多 6 秒
       if (langAsk && (s.lang === langAsk || Date.now() - langAskAt > 6000)) langAsk = null;
       const L = langAsk || (s.lang === 'en' ? 'en' : 'zh'), en = L === 'en';
       const key = JSON.stringify([{ ...s, t: 0 }, hasBtn, asking, L]);
       if (key === shown) return;
       shown = key;
       box.replaceChildren();
-      const head = E('div', 'display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px', en ? 'Flash Sale Helper ready · next steps' : '闪购助手已就绪 · 下一步', box);
+      const head = E('div', 'display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px', en ? 'Flash Sale ready · next steps' : '闪购已就绪 · 下一步', box);
       const x = E('button', BTN + 'color:#86868b;padding:0 0 0 8px', '✕', head);
       x.tabIndex = -1;
       x.onclick = () => { closedFor = warnOf(s); host.style.display = 'none'; };
       const W = 'color:#b33000;background:rgba(255,149,0,.12);border-radius:8px;padding:6px 8px;margin-bottom:6px';
       if (s.failed) E('div', W, en ? (s.failed === 'manual' ? "Can't open the start page; the network may be down or the address may have changed" : "Can't open the start page; the address may have changed. Opened the Partner Center home page instead")
         : s.failed === 'manual' ? '启动页打不开,可能网络不通或地址变了' : '启动页打不开,可能地址变了,已改开 Partner Center 首页', box);
-      if (s.look) E('div', W, en ? "A page looks like LIVE Manager, but its address doesn't match the one Flash Sale Helper recognizes: " + s.look + ". The helper isn't installed there; please send the address to the developer"
-        : '有一个页面看起来是 LIVE Manager,但地址和闪购助手认的不一样:' + s.look + ',闪购助手没有装上去,请把地址发给开发者', box);
-      for (const t of en ? ["1) If you're not logged in, log in", "2) Find this stream's creator in the creator list (Creator) and click Enter LIVE Manager", "3) Once you're in the LIVE console, the Flash Sale Helper panel appears automatically"]
-        : ['1) 没登录就先登录', '2) 在达人列表（Creator）里找到这场要播的达人，点 Enter LIVE Manager', '3) 到了 LIVE console，闪购助手面板会自动出现']) E('div', 'margin-bottom:2px', t, box);
+      if (s.look) E('div', W, en ? "A page looks like LIVE Manager, but its address doesn't match the one Flash Sale recognizes: " + s.look + ". The helper isn't installed there; please send the address to the developer"
+        : '有一个页面看起来是 LIVE Manager,但地址和闪购认的不一样:' + s.look + ',闪购没有装上去,请把地址发给开发者', box);
+      for (const t of en ? ["1) If you're not logged in, log in", "2) Find this stream's creator in the creator list (Creator) and click Enter LIVE Manager", "3) Once you're in the LIVE console, the Flash Sale panel appears automatically"]
+        : ['1) 没登录就先登录', '2) 在达人列表（Creator）里找到这场要播的达人，点 Enter LIVE Manager', '3) 到了 LIVE console，闪购面板会自动出现']) E('div', 'margin-bottom:2px', t, box);
       if (hasBtn) E('div', 'color:#0058b9;font-weight:600;margin-top:6px', en ? 'This page has Enter LIVE Manager' : '这一页就有 Enter LIVE Manager', box);
       const row = E('div', 'display:flex;justify-content:space-between;align-items:baseline;margin-top:8px', '', box);   // 「把这一页设为启动页」和语言开关在同一行
       const set = E('button', BTN + 'display:block;color:#0066cc;padding:0;text-align:left', en ? 'Make this the start page' : '把这一页设为启动页', row);
       set.tabIndex = -1;
       set.onclick = e => { if (!e.isTrusted) return; asking = true; host.setAttribute('data-req', '${GUIDE_NONCE}'); shown = null; };
-      // 语言开关「中文 | EN」:只认人真的点(isTrusted),和上面一样写一个带 GUIDE_NONCE 的请求(data-lang-req),闪购助手取走、存下、再写回 data-s
+      // 语言开关「中文 | EN」:只认人真的点(isTrusted),和上面一样写一个带 GUIDE_NONCE 的请求(data-lang-req),闪购取走、存下、再写回 data-s
       const sw = E('span', 'flex:none;margin-left:8px;font-size:11px;color:#86868b;white-space:nowrap', '', row);
       sw.setAttribute('role', 'group');
       sw.setAttribute('aria-label', en ? 'Language' : '语言');
@@ -828,7 +828,7 @@ const guideSrc = () => `(() => {
       if (!cur) document.documentElement.appendChild(host);
       let s = null;
       try { s = JSON.parse(host.getAttribute('data-s')); } catch (e) {}
-      if (s && Date.now() - s.t > 15000) s = null;   // 闪购助手好久没写了(退出了、连接断了):不再说"已就绪"
+      if (s && Date.now() - s.t > 15000) s = null;   // 闪购好久没写了(退出了、连接断了):不再说"已就绪"
       if (s && (s.saved || s.bad)) asking = false;
       const show = here() && s && !s.hide && closedFor !== warnOf(s);
       host.style.display = show ? '' : 'none';
@@ -892,8 +892,8 @@ const otherAccountOnMyPair = () => MULTI && !(TEST && process.env.FSA_TEST_NO_PI
 });
 async function refuseOtherPair(why) {
   log(why === 'port' ? '这个账号的专用 Chrome 已经在另一个窗口开着,不再开第二个,退出'
-    : why === 'helper' ? '另一个窗口的闪购助手开的就是这个账号,不再开第二个,退出'
-    : why === 'pid2' ? 'ps 连着两次查不了这个账号的专用 Chrome,而窗口 2 的闪购助手还活着,保守不开,退出'
+    : why === 'helper' ? '另一个窗口的闪购开的就是这个账号,不再开第二个,退出'
+    : why === 'pid2' ? 'ps 连着两次查不了这个账号的专用 Chrome,而窗口 2 的闪购还活着,保守不开,退出'
     : 'ps 查不了这个账号的专用 Chrome 是谁开的(可能只是电脑忙),保守不开,退出');   // 只写编号(日志前缀里有),不写名字
   const sure = why === 'port' || why === 'helper';
   if (PAIR === 2) {
@@ -1018,11 +1018,11 @@ async function closeOneWindow(closable) {
   const pick = r.ok && !r.timedOut ? rows.find(x => x.row === r.out) : null;
   if (!pick) { log('前台启动:关窗口取消(或超时),什么都没关'); process.exit(0); }
   const { a, nm } = pick;
-  if (!confirmBox(tt(`要关掉窗口 ${a.pair}(『${nm}』)吗?它的专用 Chrome 会退出(里面的直播后台页面一起关),它的闪购助手跟着退出。正在用它播的话,先别关。`, `Close window ${a.pair} ("${nm}")? Its dedicated Chrome will quit (closing the LIVE Manager page in it), and its Flash Sale Helper will exit too. If you're live on it, don't close it yet.`))) { log(`前台启动:关窗口 ${a.pair} 没确认,什么都没关`); process.exit(0); }
+  if (!confirmBox(tt(`要关掉窗口 ${a.pair}(『${nm}』)吗?它的专用 Chrome 会退出(里面的直播后台页面一起关),它的闪购跟着退出。正在用它播的话,先别关。`, `Close window ${a.pair} ("${nm}")? Its dedicated Chrome will quit (closing the LIVE Manager page in it), and its Flash Sale will exit too. If you're live on it, don't close it yet.`))) { log(`前台启动:关窗口 ${a.pair} 没确认,什么都没关`); process.exit(0); }
   const res = await closeWindowAt(a);
-  if (res === 'closed') { log(`前台启动:窗口 ${a.pair}(${a.id})已关`); notify(`已关掉窗口 ${a.pair}。它的闪购助手会自己退出。`, `Closed window ${a.pair}. Its Flash Sale Helper will exit on its own.`); }
+  if (res === 'closed') { log(`前台启动:窗口 ${a.pair}(${a.id})已关`); notify(`已关掉窗口 ${a.pair}。它的闪购会自己退出。`, `Closed window ${a.pair}. Its Flash Sale will exit on its own.`); }
   else if (res === 'mismatch') { log(`前台启动:窗口 ${a.pair}(${a.id})动手前再核对不上(登录文件夹没被占着、或口不是这一对的),什么都没关`); notify(`窗口 ${a.pair} 已经不是刚才那样了(可能已经关了),这次什么都没关。`, `Window ${a.pair} has changed since a moment ago (it may already be closed), so nothing was closed.`); }
-  else if (res === 'no_port') { log(`前台启动:窗口 ${a.pair}(${a.id})的调试接口连不上,没关成`); notify(`窗口 ${a.pair} 没关掉(闪购助手连不上它的专用 Chrome),什么都没动。过一会儿再试一次。`, `Window ${a.pair} wasn't closed (Flash Sale Helper can't reach its dedicated Chrome), and nothing was changed. Try again in a moment.`); }
+  else if (res === 'no_port') { log(`前台启动:窗口 ${a.pair}(${a.id})的调试接口连不上,没关成`); notify(`窗口 ${a.pair} 没关掉(闪购连不上它的专用 Chrome),什么都没动。过一会儿再试一次。`, `Window ${a.pair} wasn't closed (Flash Sale can't reach its dedicated Chrome), and nothing was changed. Try again in a moment.`); }
   else { log(`前台启动:窗口 ${a.pair}(${a.id})发了关闭,20 秒后专用 Chrome 还在`); notify(`已经让窗口 ${a.pair} 关闭,但 20 秒后它还开着(可能弹了确认框)。去看一眼那个窗口。`, `Asked window ${a.pair} to close, but it's still open after 20 seconds (it may be showing a confirmation). Take a look at that window.`); }
   await sleep(500);
   process.exit(res === 'closed' || res === 'mismatch' ? 0 : 1);
@@ -1179,12 +1179,12 @@ const SNAPSHOT = `(() => {
   // 0.10 起:页面脚本给 /status 顶层的 approvals_pending、cutoff_at(FSA.statusFields(),只读);旧版本没有 → 0 / null(见 pageExtras)
   let extra = null;
   try { if (typeof F.statusFields === 'function') { const x = F.statusFields(); if (x && typeof x === 'object') extra = { approvals_pending: x.approvals_pending, cutoff_at: x.cutoff_at }; } } catch (e) {}
-  // 0.11 起:页面上选的语言(FSA.lang() → {lang, at},只读);旧版本没有 → null。只给闪购助手对语言用,不进 /status
+  // 0.11 起:页面上选的语言(FSA.lang() → {lang, at},只读);旧版本没有 → null。只给闪购对语言用,不进 /status
   let lang = null;
   try { if (typeof F.lang === 'function') { const x = F.lang(); if (x && typeof x === 'object') lang = { lang: String(x.lang), at: +x.at }; } } catch (e) {}
-  // 0.11.8 起:给"已停止的记录"用的几个数(只读,只给闪购助手用,不进 /status):st = 这一页知道的最近一次运行的开始时间(页面的 S.startedAt 和
+  // 0.11.8 起:给"已停止的记录"用的几个数(只读,只给闪购用,不进 /status):st = 这一页知道的最近一次运行的开始时间(页面的 S.startedAt 和
   // 存档 fsa.v3 的 startedAt 取大的;没接着跑的页面 S.startedAt 是 0),run = 存档里是不是写着在运行,now = 页面此刻的时间,
-  // guard = 开机守门留下的记号(只取那四个数;没有是 null)。存档读不了、内容坏了 → rs 是 null(闪购助手把这一页当作拿不准)。
+  // guard = 开机守门留下的记号(只取那四个数;没有是 null)。存档读不了、内容坏了 → rs 是 null(闪购把这一页当作拿不准)。
   // 记号两处都看:先看这个页面的 window.__FSA_RESUME_GUARD__;没有再看同一个标签页的 sessionStorage 里那一份(fsa.resumeGuard,守门动手时一起留的:
   // 动手以后页面又跳转、刷新过,window 上那个就没了,这一份还在)。sessionStorage 读不了只当没有记号,不连累前面三个数
   let rs = null;
@@ -1194,7 +1194,7 @@ const SNAPSHOT = `(() => {
     if (!g || typeof g !== 'object') { try { g = JSON.parse(sessionStorage.getItem('fsa.resumeGuard') || 'null'); } catch (e) { g = null; } }
     rs = { st: Math.max(+o.startedAt || 0, +S.startedAt || 0), run: !!o.running, now: Date.now(), guard: g && typeof g === 'object' ? { at: num(g.at), startedAt: num(g.startedAt), savedAt: num(g.savedAt), did: num(g.did) } : null };
   } catch (e) {}
-  // 后台小改合集:给 /status 的 last_stop 用(只读,只给闪购助手用):页面脚本自己的 FSA.stopRequest()(只读 fsa.stopReq、fsa.stopAck 和本页的
+  // 后台小改合集:给 /status 的 last_stop 用(只读,只给闪购用):页面脚本自己的 FSA.stopRequest()(只读 fsa.stopReq、fsa.stopAck 和本页的
   // window.__FSA_PENDING_STOP__,不写任何东西)。只挑几个数和短字符串;没有这个函数、出错 → sq 是 null
   let sq = null;
   try {
@@ -1431,8 +1431,8 @@ function startStatusServer(getStatus, control) {
       if (await helperOnPort()) { log(`闪购助手已经在运行(端口 ${STATUS_PORT} 上的中控接口有应答),这个是多余的,退出`); process.exit(0); }
       if (srv.listening) return;
       told = true;
-      const zh = `开始、停止请在页面面板上点:同传现在管不到闪购助手。闪购助手每 5 秒再试一次,能连上就自动接上,不用再打开一次。(原因:接口端口 ${STATUS_PORT} 被占着)`;
-      const en = `Use Start and Stop on the page panel: the control hub can't reach Flash Sale Helper right now. Flash Sale Helper retries every 5 seconds and reconnects by itself; no need to open it again. (Cause: its port ${STATUS_PORT} is taken.)`;
+      const zh = `开始、停止请在页面面板上点:LiveCueDesk现在管不到闪购。闪购每 5 秒再试一次,能连上就自动接上,不用再打开一次。(原因:接口端口 ${STATUS_PORT} 被占着)`;
+      const en = `Use Start and Stop on the page panel: the control hub can't reach Flash Sale right now. Flash Sale retries every 5 seconds and reconnects by itself; no need to open it again. (Cause: its port ${STATUS_PORT} is taken.)`;
       log(zh); notify(zh, en);
     }, PORT_BUSY_MS);
   });
@@ -1581,7 +1581,7 @@ async function main() {
       if (PAIR === 2 && pidAlive(pid)) { log(`上一个闪购助手(进程号 ${pid})20 秒后还活着,这个退出,不接手 pid 文件`); process.exit(1); }   // 0.11.9 起(只管第 2 对,第 1 对原样接手):不往下写 pid 文件,否则在播窗口的后台会因为 pid 文件不是自己而退出
       oldPid = pid;
     } else if (other) {
-      if (foreignChrome()) await refuseForeign('启动(已有一个闪购助手在运行)');
+      if (foreignChrome()) await refuseForeign('启动(已有一个闪购在运行)');
       const list = await getJSON('/json/list');
       if (!list) { log('闪购助手已经在运行,但读不到专用 Chrome 的标签页列表,没有另开标签页'); return; }   // 读不到不等于没有:不另开,免得盖住 LIVE Manager
       const pages = list.filter(p => p.type === 'page');
@@ -1617,9 +1617,9 @@ async function main() {
       const old = oldPid; oldPid = 0;   // 下面两条路都自己管 pid 文件,cleanup 不再管
       if (up) { try { fs.writeFileSync(PIDFILE, String(old)); } catch {} }   // 它是好的才还给它;它卡死了不还,pid 文件留着自己的
       if (up) { log(`上一个闪购助手(进程号 ${old})还在正常回话,这个是多余的,退出`); process.exit(0); }
-      const zh = `不用再点,闪购助手正在接着打开。同传上的开始、停止要是不灵,请在页面面板上点。原因:上一个闪购助手卡住了。想让同传重新管上:打开「活动监视器」,找到名叫 node、PID 那一栏是 ${old} 的那一行,点窗口上方带 ✕ 的按钮,选「强制退出」`;
-      const en = `No need to click again: Flash Sale Helper is opening. If Start and Stop in the control hub don't work, use them on the page panel. Cause: the previous Flash Sale Helper is stuck. To let the control hub reach it again, open Activity Monitor, find the row named node whose PID is ${old}, click the ✕ button at the top, and choose Force Quit.`;
-      log(`上一个闪购助手(进程号 ${old})没有退出、也不回话:不等了,接手往下走`); notify(zh, en);
+      const zh = `不用再点,闪购正在接着打开。LiveCueDesk上的开始、停止要是不灵,请在页面面板上点。原因:上一个闪购卡住了。想让LiveCueDesk重新管上:打开「活动监视器」,找到名叫 node、PID 那一栏是 ${old} 的那一行,点窗口上方带 ✕ 的按钮,选「强制退出」`;
+      const en = `No need to click again: Flash Sale is opening. If Start and Stop in the control hub don't work, use them on the page panel. Cause: the previous Flash Sale is stuck. To let the control hub reach it again, open Activity Monitor, find the row named node whose PID is ${old}, click the ✕ button at the top, and choose Force Quit.`;
+      log(`上一个闪购(进程号 ${old})没有退出、也不回话:不等了,接手往下走`); notify(zh, en);
     }
   }
   keepAwake();
@@ -1757,8 +1757,8 @@ async function main() {
   const locked = info || cold ? null : lockedChromePid();
   // 专用 Chrome 开着、调试接口连不上:闪购助手自己什么也做不了,一直等。15 秒后还连不上就告诉主播怎么办(屏幕上的通知 + /status);
   // 不马上说:Chrome 刚醒、正忙时一会儿就好,别让主播白白退出
-  const NO_PORT = '专用 Chrome 已经开着,但闪购助手连不上它。请在专用 Chrome 里按 ⌘Q 退出,再重新打开闪购助手';
-  const NO_PORT_EN = "The dedicated Chrome is open, but Flash Sale Helper can't connect to it. Press ⌘Q in the dedicated Chrome to quit it, then open Flash Sale Helper again";   // 0.11 起:只给系统通知用
+  const NO_PORT = '专用 Chrome 已经开着,但闪购连不上它。请在专用 Chrome 里按 ⌘Q 退出,再重新打开闪购助手';
+  const NO_PORT_EN = "The dedicated Chrome is open, but Flash Sale can't connect to it. Press ⌘Q in the dedicated Chrome to quit it, then open Flash Sale Helper again";   // 0.11 起:只给系统通知用
   const tellNoPort = () => setTimeout(() => { if (!cdp || linkDown) { note('warn', NO_PORT); notify(NO_PORT, NO_PORT_EN); } }, 15000);
   if (locked) {   // 这个配置目录的 Chrome 开着,只是调试口连不上:再 open -n 也起不来第二个,只会把它叫到前面。不开,等它(见 reconnect)
     knowPid(locked);
@@ -1929,7 +1929,7 @@ async function main() {
     else if (!S.running && !S.resumePending) r = 'not_running';
     else { F.stop(); r = 'accepted'; }
     if (forceStored() && r === 'not_running') r = 'accepted';   // 这一页没在跑,但存储里是"在运行"(刚点了开始正要刷新,或别的标签页):也停住了
-    // 页面卡住时,前几次送的会在 Chrome 里排队、过后才执行(闪购助手那边已经当没回应):同一次停止,先到的那一下才是真停下的
+    // 页面卡住时,前几次送的会在 Chrome 里排队、过后才执行(闪购那边已经当没回应):同一次停止,先到的那一下才是真停下的
     if (r === 'accepted') window.__FSA_STOP_DONE__ = ${JSON.stringify(id)};
     else if (r === 'not_running' && window.__FSA_STOP_DONE__ === ${JSON.stringify(id)}) r = 'accepted';
     return [r, logged];
@@ -2075,8 +2075,8 @@ async function main() {
   const takeSafe = t => take(t).catch(e => log(`接管标签页出错:${(e && e.message) || e}`));   // 出了意外只记一行,接口照常
   // 关了最后一个窗口:macOS 上 Chrome 和闪购助手都还在,再点闪购助手的图标也不会有反应(系统只是把它叫到前面)。告诉主播怎么办。
   // 等 3 秒再看:⌘Q 退出时标签页也是一个个关的,那时连接已经断了,不说
-  const ALL_CLOSED = '专用 Chrome 的窗口都关了,闪购助手还在后台。点 Dock 上的 Chrome 图标可以接着用;在 Chrome 里按 ⌘Q 才是退出';
-  const ALL_CLOSED_EN = 'All dedicated Chrome windows are closed; Flash Sale Helper is still running in the background. Click the Chrome icon in the Dock to carry on; to quit, press ⌘Q in Chrome';   // 0.11 起:只给系统通知用
+  const ALL_CLOSED = '专用 Chrome 的窗口都关了,闪购还在后台。点 Dock 上的 Chrome 图标可以接着用;在 Chrome 里按 ⌘Q 才是退出';
+  const ALL_CLOSED_EN = 'All dedicated Chrome windows are closed; Flash Sale is still running in the background. Click the Chrome icon in the Dock to carry on; to quit, press ⌘Q in Chrome';   // 0.11 起:只给系统通知用
   const allClosed = () => { if (pageTabs.size || linkDown || !cdp) return; note('warn', ALL_CLOSED); notify(ALL_CLOSED, ALL_CLOSED_EN); };
   const onCdpEvent = m => {
     if (m.method === 'Target.targetCreated' || m.method === 'Target.targetInfoChanged') { urls.set(m.params.targetInfo.targetId, m.params.targetInfo.url); if (m.params.targetInfo.type === 'page') pageTabs.add(m.params.targetInfo.targetId); takeSafe(m.params.targetInfo); }
@@ -2392,7 +2392,7 @@ async function main() {
         if (!LOOKS_LIVE.test(text.replace(/enter live manager/ig, ''))) continue;
         lookSeen.add(where);
         lookAlike = where;
-        note('warn', `有一个页面看起来是 LIVE Manager,但地址和闪购助手认的不一样:${where},闪购助手没有装上去,请把地址发给开发者`);
+        note('warn', `有一个页面看起来是 LIVE Manager,但地址和闪购认的不一样:${where},闪购没有装上去,请把地址发给开发者`);
       }
     } finally { lookBusy = false; }
   };
@@ -2437,7 +2437,7 @@ async function main() {
       }
       if (state !== 'complete' || href === 'about:blank') continue;
       if (shopUrl(href)) return;   // 开起来了。有的情况下 responseStatus 是 0,也算
-      note('warn', `启动页跳到了别的网站:${hostOf(href)},闪购助手没有另开标签页`);
+      note('warn', `启动页跳到了别的网站:${hostOf(href)},闪购没有另开标签页`);
       return;
     }
   };

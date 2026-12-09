@@ -32,6 +32,14 @@ const LAUNCHER = path.join(FLASH, 'launcher.mjs');
 const opts = {};
 for (let i = 2; i < process.argv.length; i++) { const k = process.argv[i].replace(/^--/, ''); opts[k] = process.argv[++i]; }
 const BASE = opts.base ? path.resolve(opts.base) : null;
+// 0.30.0 改名时加的:--base 是冻住的老后台,名字还是旧的;只套在老后台(--base)一侧的日志和通知上,新一侧一个字不动。以后 --base 换成 0.30.0 以后的版本时这张表可以删。
+const RENAME_TABLE = [
+  ['zh|闪购助手|', 'zh|闪购|'],
+  ['en|Flash Sale Helper|', 'en|LiveCueDesk|'],
+  ['这台电脑以前用过闪购助手,', '这台电脑以前用过闪购,'],
+];
+const unrename = t => RENAME_TABLE.reduce((x, [o, n]) => x.split(o).join(n), t);
+const unrenameBase = r => ({ ...r, log: r.log.map(unrename), notify: r.notify.map(unrename) });
 const SCRIPT = path.join(FLASH, 'tiktok-flash-sale-autoroll.user.js');   // 只被读(注入用的脚本);launcher 在这些测试里不会真去注入
 const WORK = path.resolve(opts.work || fs.mkdtempSync(path.join(os.tmpdir(), 'fsa-slots-test-')));
 const ONLY = opts.only ? new Set(opts.only.split(',')) : null;
@@ -400,6 +408,7 @@ await run('S1', async () => {
         const norm = s => s.split(k.C).join('<C>');
         res[which] = { code: r.code, log: lines(k.log).map(stripTime).map(norm), notify: lines(k.notify).map(l => { try { const j = JSON.parse(l); return norm(`${j.lang}|${j.title}|${j.text}`); } catch { return l; } }), files: walk(k.root).filter(f => !(which === 'new' && f === 'slots.json')), err: norm(r.err) };   // slots.json 是测试自己放的,不算 launcher 建的
       }
+      res.base = unrenameBase(res.base);
       const same = JSON.stringify(res.base) === JSON.stringify(res.new);
       check(`${vname}:${sname}(退出码、日志、通知、建出的文件和没改的一样)`, same, same ? undefined : res);
       if (v.startsWith('front')) check(`${vname}:${sname}:假 osascript 恰好被调用一次,是 -l JavaScript 读键,没有别的`, newCalls.length === 1 && newCalls[0].kind === 'key' && newCalls[0].argv[0] === '-l' && newCalls[0].argv[1] === 'JavaScript', newCalls);
@@ -425,6 +434,7 @@ await run('S1g', async () => {
       const norm = x => x.split(k.C).join('<C>');
       res[which] = { code: r.code, log: lines(k.log).map(stripTime).map(norm), notify: lines(k.notify).map(l => { try { const j = JSON.parse(l); return norm(`${j.lang}|${j.title}|${j.text}`); } catch { return l; } }), files: walk(k.root), err: norm(r.err) };
     }
+    res.base = unrenameBase(res.base);
     const noted = '测试模式没给假 osascript:弹框当作取消,读键当作没按';
     const newLog = kenv ? res.new.log : res.new.log.filter(l => l !== noted);
     check(`S1g ${label}:当没按:退出码、日志、通知、建出的文件和没改的一样${kenv ? '' : '(只多那一行「测试模式没给假 osascript」)'}`, JSON.stringify({ ...res.new, log: newLog }) === JSON.stringify(res.base) && (kenv || res.new.log.length === res.base.log.length + 1), res);

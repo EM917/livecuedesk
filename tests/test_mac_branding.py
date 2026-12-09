@@ -64,7 +64,7 @@ def test_sets_icon_and_name_through_fake_appkit(monkeypatch, tmp_path):
     icns.mkdir(parents=True)
     (icns / "AppIcon.icns").write_bytes(b"x")
     macbrand.brand_mac_app(tmp_path)
-    assert info["CFBundleName"] == "TikTok 直播同传"
+    assert info["CFBundleName"] == "LiveCueDesk"
     assert isinstance(calls["icon"], FakeImage)
 
 

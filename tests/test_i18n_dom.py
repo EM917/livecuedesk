@@ -811,7 +811,7 @@ def test_home_top_bar_says_what_the_caption_menu_is_for(dom, base, width):
         need(label and (label["width"] >= 20) == zh_label, "「闪购」的字应{}露出 {}".format("" if zh_label else "不", label))
         need(icon and (icon["width"] > 0) != zh_label, "闪购按钮的图标应{}露出 {}".format("不" if zh_label else "", icon))
     else:
-        need(flash and flash["width"] == 0, "没装闪购助手，按钮不该出现 {}".format(flash))
+        need(flash and flash["width"] == 0, "没装闪购，按钮不该出现 {}".format(flash))
     need(font and font["width"] == 0, "首页不该有「Aa」{}".format(font))
     assert not problems, "\n".join(problems)
 
@@ -988,34 +988,34 @@ FLASH_CTL_EXPECT = {
 # 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。flash.js 的文案，docs/i18n-style.md §3 K
 FLASH_CTL_TEXT = {
     "idle": {"flash-start": ("开始", "Start"), "flash-ctl-note": None,
-             "flash-desc": ("这里只能开始、停止和继续，其他操作请到闪购助手里。",
-                            "Only Start, Stop and Resume work here. Do everything else in Flash Sale Helper.")},
+             "flash-desc": ("这里只能开始、停止和继续，其他操作请到闪购里。",
+                            "Only Start, Stop and Resume work here. Do everything else in Flash Sale.")},
     "armed": {"flash-start": ("再点一次开始", "Click Again to Start"),
-              "flash-ctl-note": ("闪购助手里开着自动发 Giveaway 的话，会一起开始发。",
-                                 "If Auto-publish giveaways is on in Flash Sale Helper, giveaways start too.")},
+              "flash-ctl-note": ("闪购里开着自动发 Giveaway 的话，会一起开始发。",
+                                 "If Auto-publish giveaways is on in Flash Sale, giveaways start too.")},
     "running": {"flash-stop": ("停止", "Stop")},
     # 顶部有「继续」：主句不再叫人去闪购助手的面板上点
     "paused": {"flash-resume": ("继续", "Resume"),
                "flash-headline": ("已暂停：确认框里点了取消。", "Paused: a confirmation was canceled.")},
     "awaiting": {"flash-ctl-note": ("确认框处理完以后才能从这里停止。", "Stop works here once the confirmation is handled.")},
-    "old": {"flash-ctl-note": ("闪购助手 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale Helper 0.8.0 or later."),
-            "flash-desc": ("这里只显示状态。要操作，请到闪购助手里。", "This panel only shows status. Make changes in Flash Sale Helper.")},
+    "old": {"flash-ctl-note": ("闪购 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale 0.8.0 or later."),
+            "flash-desc": ("这里只显示状态。要操作，请到闪购里。", "This panel only shows status. Make changes in Flash Sale.")},
     # 胶囊也写「正在开始…」，不写「未开始」
     "starting": {"flash-start": ("正在开始…", "Starting…"), "flash-state": ("正在开始…", "Starting…"), "flash-ctl-note": None,
-                 "flash-headline": ("正在开始…（闪购助手在刷新页面）", "Starting… (Flash Sale Helper is reloading the page)")},
+                 "flash-headline": ("正在开始…（闪购在刷新页面）", "Starting… (Flash Sale is reloading the page)")},
     "skip": {"flash-headline": None},
-    "rejected": {"flash-note": ("闪购助手没有接受：正忙，稍等再试。", "Flash Sale Helper declined: It’s busy. Try again in a moment.")},
+    "rejected": {"flash-note": ("闪购没有接受：正忙，稍等再试。", "Flash Sale declined: It’s busy. Try again in a moment.")},
     # 发布闸关着（把闸改回去时的样子；0.20.0 起出厂开着）：只有停止，最底下那句只说停止
     "gated": {"flash-stop": ("停止", "Stop"), "flash-ctl-note": None,
-              "flash-desc": ("这里只能停止，其他操作请到闪购助手里。", "Only Stop works here. Do everything else in Flash Sale Helper.")},
+              "flash-desc": ("这里只能停止，其他操作请到闪购里。", "Only Stop works here. Do everything else in Flash Sale.")},
     # 停止收下了还在排队（stop_pending）：开始露着但不能点，胶囊不写「未开始」，主句不写「还没开始运行」
     "queued": {"flash-start": ("开始", "Start"), "flash-state": ("正在停止…", "Stopping…"),
                "flash-ctl-note": ("有一个停止还在排队，等它送到页面再开始。",
                                   "A Stop is still queued. Start again once it reaches the page."),
                "flash-headline": None},
     # 有批准在等：批准句是主句（2 件，用英文「多件」那一支）。截止句是按「现在 + 2 小时」造的，今天还是今晚看钟点，不钉整句
-    "approve": {"flash-headline": ("闪购助手里有 2 件事在等你批准。请到专用 Chrome 里闪购助手的面板上点「批准」。",
-                                   "2 items are waiting for your approval. Approve them in the Flash Sale Helper panel in the dedicated Chrome.")},
+    "approve": {"flash-headline": ("闪购里有 2 件事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。",
+                                   "2 items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome.")},
 }
 FLASH_SKIP_TEXT = (("1 号位，不续开", "Slot 1, not renewed"), ("下一个要置顶，不续开", "Next to pin, not renewed"),
                    ("没有库存，不续开", "Out of stock, not renewed"),

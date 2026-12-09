@@ -1040,7 +1040,7 @@ def test_the_panel_ranks_orders_and_quotes_numbers_like_the_backend():
     assert fs.POLL_DOWN_SEC == 15 and "每 15 秒再查一次" in js and "Checking again every 15 sec." in js
     assert fs.HTTP_TIMEOUT_SEC == 2 and "在 2 秒内没有回应" in js and "didn’t answer within 2 sec." in js
     assert fs.STUCK_SEC == 60 and "停了超过 1 分钟" in js and "Stopped for over 1 min" in js
-    assert fs.CONTROL_WAIT_SEC == 30 and js.count("30 秒内没看到闪购助手") == 3 and js.count("within 30 sec.") == 3
+    assert fs.CONTROL_WAIT_SEC == 30 and js.count("30 秒内没看到闪购") == 3 and js.count("within 30 sec.") == 3
     for name, want in (("FLASH_STOP_RETRY_SEC", fs.STOP_RETRY_SEC), ("FLASH_STOP_RETRY_GAP_SEC", fs.STOP_RETRY_GAP_SEC),
                        ("FLASH_START_CONFIRM_MS", fs.START_CONFIRM_SEC * 1000), ("FLASH_START_GUARD_MS", fs.START_GUARD_SEC * 1000)):
         assert int(re.search(r"var {} = (\d+);".format(name), js).group(1)) == want, name

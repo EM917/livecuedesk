@@ -185,7 +185,7 @@ UI_NAMES = {
 }
 
 # 产品名映射：中文臂含前者，英文臂必须含后者
-PRODUCT_NAME = ("TikTok 直播同传", "TikTok Live Translator")
+PRODUCT_NAME = ("LiveCueDesk", "LiveCueDesk")
 
 # ---- 禁用词两级（CLAUDE.md 第八条；docs/i18n-style.md §2.6） ------------------------------
 # 第一级「标签词」：全仓英文臂都查。放过产品术语 banned term / Banned-Term List。

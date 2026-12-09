@@ -72,7 +72,7 @@ LABELS = {
     "local": "本机上不是本进程起的端口",
     "outside": "本机以外",
     "lookup": "查域名、反查地址（会发 DNS 请求）",
-    "launcher": "闪购助手的后台（launcher.mjs）：测试里不许起",
+    "launcher": "闪购的后台（launcher.mjs）：测试里不许起",
     "desktop": "会弹系统对话框、或把别的程序叫到前台（osascript、带 -a 的 open）：测试里不许起",
 }
 # 拦下时抛出的异常里都带着这一句：认得出是这张网拦的，不是对面真的拒绝了
@@ -312,7 +312,7 @@ def _refusal(kind, where, verdict):
                                "或者把假程序放 tmp_path，用 tests/socket_net.py 的 allowing_desktop(path) 登记".format(
                                    MARK, where, LABELS[verdict]))
     if kind == "spawn":
-        return PermissionError(errno.EPERM, "{}：起进程 {}（{}）。测试里不许起闪购助手的后台；要起假的后台，"
+        return PermissionError(errno.EPERM, "{}：起进程 {}（{}）。测试里不许起闪购的后台；要起假的后台，"
                                "文件放 tmp_path，用 tests/socket_net.py 的 allowing_launcher(path) 登记".format(
                                    MARK, where, LABELS[verdict]))
     text = "{}：{} {}（{}）。测试只能连自己起的假服务器（绑 127.0.0.1:0）或 127.0.0.1:9 哨兵，见 tests/socket_net.py".format(

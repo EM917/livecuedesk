@@ -167,7 +167,7 @@ def test_only_real_calls_count_as_pairs():
     'L("⚠️ 识别开始落后（积压 {:.0f} 秒）", "⚠️ Speech recognition is falling behind ({:.0f} sec backlog).")',
     'LN(n, "已删除 {n} 项，释放 {size}", "Deleted 1 item and freed {size}.", "Deleted {n} items and freed {size}.")',
     'L("违禁词表已修改，点「停止」再「开始翻译」后生效", "The banned-term list changed. Click Stop, then Start, to apply it.")',
-    'L("有新版本 · TikTok 直播同传", "Update Available · TikTok Live Translator")',
+    'L("有新版本 · LiveCueDesk", "Update Available · LiveCueDesk")',
     'L("违禁词表", "Banned-Term List")',
     'L("新的疑似违禁词报警", "New banned-term alert.")',
     'i18n.L("待机", "Ready")',
@@ -194,7 +194,7 @@ def test_good_python_pairs_pass(call):
     ('L("⚠️ 识别开始落后", "Speech recognition is falling behind")', "R3"),   # emoji 丢了
     ('L("点「开始翻译」重试", "Click Go to try again.")', "R6"),
     ('L("到「设置」里换一个", "Choose another one in the settings.")', "R6"),  # 整词、大小写都要对
-    ('L("有新版本 · TikTok 直播同传", "Update Available")', "名称"),
+    ('L("有新版本 · LiveCueDesk", "Update Available")', "名称"),
     ('L("这个直播间看不了", "This stream is age-restricted.")', "第八条"),
     ('L("请求太多", "You were rate-limited.")', "第八条"),
     ('L("被拦下了", "The request was blocked.")', "第八条"),
@@ -455,7 +455,7 @@ def test_golden_sentences_are_valid_english():
     golden = json.loads((ROOT / "tests" / "i18n_golden.json").read_text(encoding="utf-8"))
     values = {k: v for k, v in golden.items() if not k.startswith("_")}
     assert values["app_name_en"] == rules.PRODUCT_NAME[1]
-    assert values["window_title_2_en"] == "(2) Possible Banned Terms · TikTok Live Translator"
+    assert values["window_title_2_en"] == "(2) Possible Banned Terms · LiveCueDesk"
     for key, value in values.items():
         assert re.fullmatch(r"[a-z0-9_]+_en", key), key
         assert isinstance(value, str) and value.strip(), key

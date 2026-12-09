@@ -26,18 +26,18 @@ def _before_esc_osa(text):
 
 def _before_info_argv(message):
     return ["osascript", "-e",
-            'display dialog "{}" with title "TikTok 直播同传" buttons {{"知道了"}} '
+            'display dialog "{}" with title "LiveCueDesk" buttons {{"知道了"}} '
             'default button 1 with icon note giving up after 600'.format(_before_esc_osa(message))]
 
 
 def _before_fail_argv(message):
     return ["osascript", "-e",
-            'display dialog "{}" with title "TikTok 直播同传" buttons {{"好"}} '
+            'display dialog "{}" with title "LiveCueDesk" buttons {{"好"}} '
             'default button 1 with icon caution'.format(_before_esc_osa(message))]
 
 
 def _before_messagebox(message):
-    return message, "TikTok 直播同传"           # MessageBoxW(None, message, APP_NAME, 0x30)
+    return message, "LiveCueDesk"           # MessageBoxW(None, message, APP_NAME, 0x30)
 
 
 MESSAGES = [
@@ -173,15 +173,15 @@ def test_english_dialogs_have_an_english_title_and_button_and_escape_the_text():
     info = native_dialog.osascript_argv(bi, button=native_dialog.INFO_BUTTON, icon="note",
                                         giving_up=600, lang="en")
     assert info == ["osascript", "-e",
-                    'display dialog "{}" with title "TikTok Live Translator" buttons {{"OK"}} '
+                    'display dialog "{}" with title "LiveCueDesk" buttons {{"OK"}} '
                     'default button 1 with icon note giving up after 600'.format(body)]
     fail = native_dialog.osascript_argv(bi, button=native_dialog.FAIL_BUTTON, icon="caution",
                                         lang="en")
     assert fail == ["osascript", "-e",
-                    'display dialog "{}" with title "TikTok Live Translator" buttons {{"OK"}} '
+                    'display dialog "{}" with title "LiveCueDesk" buttons {{"OK"}} '
                     'default button 1 with icon caution'.format(body)]
     box = native_dialog.messagebox_args(bi, lang="en")
-    assert box == (bi.en, "TikTok Live Translator")
+    assert box == (bi.en, "LiveCueDesk")
     for values in (info, fail, box):
         assert _all_plain_str(values) and not i18n.CJK.search("".join(values))
     with i18n.use("en"):                      # 缺省是当前界面语言

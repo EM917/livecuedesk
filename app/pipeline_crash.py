@@ -216,14 +216,14 @@ class CrashResumeMixin:
         """没接着听时界面上说的那句（A5 的第 3、4、5 行）：只写观察，不写原因。"""
         if reason == "not_first_crash":
             return L("LiveCueDesk在 {minutes} 分钟里意外退出了不止一次，这次重新打开后没有自动接着听。请确认后点「开始翻译」。",
-                     "The app quit unexpectedly more than once in {minutes} minutes, so it didn’t resume "
+                     "LiveCueDesk quit unexpectedly more than once in {minutes} minutes, so it didn’t resume "
                      "monitoring on its own. Check, then click Start.").format(
                          minutes=crash_exit.RESTART_WINDOW_SEC // 60)
         if reason in ("no_marker", "pid_mismatch"):
             return L("LiveCueDesk刚才意外退出过，已自动重新打开。",
-                     "The app quit unexpectedly and reopened by itself.")
+                     "LiveCueDesk quit unexpectedly and reopened by itself.")
         return L("LiveCueDesk刚才意外退出过，已自动重新打开，这次没有自动接着听。请确认后点「开始翻译」。",
-                 "The app quit unexpectedly and reopened by itself, but it didn’t resume monitoring on "
+                 "LiveCueDesk quit unexpectedly and reopened by itself, but it didn’t resume monitoring on "
                  "its own. Check, then click Start.")
 
     async def resume_after_crash(self, note):
@@ -257,7 +257,7 @@ class CrashResumeMixin:
         print("[信息] 崩溃后接着监听：{}，心跳距现在 {} 秒".format(streamer or "?", max(0, now - beat)))
         await self.server.status(
             "connecting", L("LiveCueDesk刚才意外退出过，已自动重新打开，正在接着听{}…",
-                            "The app quit unexpectedly and reopened by itself. Resuming monitoring{}…")
+                            "LiveCueDesk quit unexpectedly and reopened by itself. Resuming monitoring{}…")
             .format(" @" + streamer if streamer else ""))
         media = marker.get("media")
         await self.start_stream(url, media=media if isinstance(media, str) and media else None)
@@ -275,11 +275,11 @@ class CrashResumeMixin:
             sec = max(0, int(time.time()) - int(info["beat"]))
             if alerts_enabled:
                 text = L("LiveCueDesk刚才意外退出过，已自动重新打开并接着听。中间至少约 {sec} 秒的字幕和违禁词提醒没有。",
-                         "The app quit unexpectedly and reopened by itself, then resumed monitoring. At least "
+                         "LiveCueDesk quit unexpectedly and reopened by itself, then resumed monitoring. At least "
                          "about {sec} seconds of captions and banned-term alerts are missing.")
             else:
                 text = L("LiveCueDesk刚才意外退出过，已自动重新打开并接着听。中间至少约 {sec} 秒的字幕没有。",
-                         "The app quit unexpectedly and reopened by itself, then resumed monitoring. At least "
+                         "LiveCueDesk quit unexpectedly and reopened by itself, then resumed monitoring. At least "
                          "about {sec} seconds of captions are missing.")
             await self._incident(self.CRASH_RESUMED_INCIDENT, "warn", text.format(sec=sec))
         except Exception as exc:

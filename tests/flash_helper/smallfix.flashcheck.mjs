@@ -168,12 +168,15 @@ section('S3', () => {
   T('S3 newerStopRep(stopRep, roundRep) 在每页的 roundRep 累计之后、在循环后的 if (stale()) return; 之后', '把往 stopRep 里换的那一句挪到 stale 检查前面(连接断了的那一轮也会换)', ia > 0 && ib > ia && is > ia && ib - is < 80, { ia, ib, is });
   T('S3 LAUNCHER_T0 只定义一次(顶层常量)', '把 LAUNCHER_T0 挪进函数里(每次调用都变)', cnt(src, 'const LAUNCHER_T0 = Date.now();') === 1 && cnt(src, 'LAUNCHER_T0') >= 2, cnt(src, 'LAUNCHER_T0'));
   if (!bsrc) { skip('S3 停止相关的几段和 --base 逐字相同', '没给 --base'); return; }
+  // 0.30.0 改名时加的:--base 是冻住的老后台,名字还是旧的;只套在 --base 切出来的那一段上,新一侧不动。以后 --base 换成 0.30.0 以后的版本时这张表可以删。
+  const RENAME_TABLE = [['闪购助手那边已经当没回应', '闪购那边已经当没回应']];
+  const unrename = s => s == null ? s : RENAME_TABLE.reduce((t, [o, n]) => t.split(o).join(n), s);
   const defs = [['recordLastStop', '  const recordLastStop ', '\n'], ['voidLastStop', '  const voidLastStop ', '\n'], ['settleLastStop', '  const settleLastStop ', '\n  };\n'],
     ['BOOT_GUARD', '  const BOOT_GUARD ', '`;\n'], ['STOP_MARK', '  const STOP_MARK ', '`;\n'], ['STOP_NOW', '  const STOP_NOW ', '`;\n']];
   const cut = (s, start, end) => { const i = s.indexOf(start); if (i < 0) return null; const j = s.indexOf(end, i + start.length); return j < 0 ? null : s.slice(i, j + end.length); };
   const stripComments = s => s == null ? s : s.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');   // 只去掉整行的注释(行尾注释、字符串不动):settleLastStop 里有一行整行注释改成了中性说法,只比代码
   for (const [name, start, end] of defs) {
-    const sc = name === 'settleLastStop' ? stripComments : s => s, x = sc(cut(src, start, end)), y = sc(cut(bsrc, start, end));
+    const sc = name === 'settleLastStop' ? stripComments : s => s, x = sc(cut(src, start, end)), y = unrename(sc(cut(bsrc, start, end)));
     T(`S3 ${name} 和 --base 逐字相同(停止本身、已停止的记录、开机守门一个字不动)`, `改了 ${name}`, !!x && !!y && x === y, { x: x && x.length, y: y && y.length });
   }
 });

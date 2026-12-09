@@ -5,7 +5,7 @@
 
 只在 macOS 上才有：main.py 在第一次 hello 之前调 attach_flash_sale，接上了才往 server.config 里写 flash_sale
 这个键、起轮询；接不上就连这个键都没有，页面据此不画按钮（同浮窗的 float_window）。接得上的有三种：
-- 本程序文件夹里有 flash/launcher.mjs（flash_sale.find_launcher，0.21.0）：装机时单独放进去，不入库。点「打开闪购助手」
+- 本程序文件夹里有 flash/launcher.mjs（flash_sale.find_launcher，0.21.0）：在仓库里，随仓库装进来。点「打开闪购助手」
   时本程序自己把它拉起来（_flash_launch_run）；它仍是另一个进程，本程序退出、重启、崩溃都不动它；
 - 找到了闪购助手的 .app（flash_sale.find_app：settings.json 的 flash_sale.app_path 指定的位置优先，再看 /Applications、
   ~/Applications，先新名字 Flash Sale Helper.app、再旧名字 闪购助手.app，见 flash_sale.APP_NAMES；直播助手平台轮廓

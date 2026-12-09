@@ -242,7 +242,7 @@ def _chrome_argv(chrome, size, lang, profile):
     弹出系统对话框。"""
     return [chrome, "--headless=new", "--disable-gpu", "--no-first-run",
             "--no-default-browser-check", "--disable-extensions",
-            "--disable-background-networking", "--disable-sync", "--use-mock-keychain",
+            "--disable-background-networking", "--disable-sync", "--use-mock-keychain", "--mute-audio",
             "--user-data-dir={}".format(profile),
             "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
             "--lang={}".format("en-US" if lang == "en" else "zh-CN"),

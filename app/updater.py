@@ -1362,11 +1362,12 @@ class Updater:
                              "{}. Monitoring continues. After the stream, click Update Now "
                              "again to see what to do.").format(live_text))
 
-    async def _not_updated(self, text, live, command=True):
+    async def _not_updated(self, text, live, command=True, download=True):
         """还没停监听时的失败出口。直播中只发一次性提示——监听照常，不能把界面状态打回
         待机；没在监听时照旧给状态和一条能照做的命令（更新器不能把自己锁死）。
         command=False：手动命令也不会有变化（远端没有新提交），或者照做反而有害（标签不在主线上）的情形，
-        给下载页。"""
+        给下载页。download=False：连下载页也不给（等一等、照上面的话做就行，去下载反而是错路，比如闪购在跑时），
+        状态里只写 text 这句话。"""
         if command:
             print("[警告] 一键更新没完成：{}（手动更新：{}）".format(text, self._manual_command()))
         else:          # 给下载页的情形，终端里也不给那条命令（标签不在主线上时照做有害）
@@ -1377,6 +1378,9 @@ class Updater:
                                  "The update didn’t finish: {}. Monitoring continues.{}").format(
                 text, L("，停播后可以再点「一键更新」",
                         " After the stream, you can click Update Now again.") if command else ""))
+            return
+        if not command and not download:
+            await self.server.status("idle", L("本次没有更新：{}。", "The app wasn’t updated: {}.").format(text))
             return
         if not command:
             await self.server.status("idle", L("本次没有更新（{}）。新版本可以到 GitHub 下载：{}",
@@ -1735,7 +1739,7 @@ class Updater:
                       "this update replaces Flash Sale files and Flash Sale is running. "
                       "Quit the dedicated Chrome (if its windows are closed, click its Dock icon first, "
                       "then press ⌘Q), wait ten-odd seconds, then click Update Now again"),
-                    is_live(), command=False)
+                    is_live(), command=False, download=False)
                 return
             bad_script = await self._flash_script_failure(target, flash_changed)
             if bad_script:

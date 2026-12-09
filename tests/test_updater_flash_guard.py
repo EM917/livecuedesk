@@ -191,7 +191,7 @@ def test_flash_running_and_files_change_means_no_update(make_world, monkeypatch)
     assert server.of_type("update_aborted")
     state, detail, command = server.statuses()[-1]
     assert state == "idle" and command is None                                      # 不给手动命令
-    assert detail == "本次没有更新（{}）。新版本可以到 GitHub 下载：http://x/releases/latest".format(BLOCKED)
+    assert detail == "本次没有更新：{}。".format(BLOCKED)                              # 不接「到 GitHub 下载」那半句
     assert fakes.node_calls == 0                                                    # 在跑就不用查脚本了
 
 
@@ -215,8 +215,7 @@ def test_the_block_text_is_clean_english(make_world, monkeypatch):
     run(u.apply())
 
     detail = i18n.render(server.statuses()[-1][1], "en")
-    assert detail == ("The app wasn’t updated ({}). You can download the new version from GitHub: "
-                      "http://x/releases/latest").format(BLOCKED_EN)
+    assert detail == "The app wasn’t updated: {}.".format(BLOCKED_EN)
     assert_clean_english(detail, "flash block")
 
 
@@ -334,6 +333,7 @@ def test_a_script_that_fails_node_check_stops_the_update_and_names_the_file(make
     assert w["execs"] == [] and pips == [] and events == []                        # 停监听之前就挡住
     state, detail, command = server.statuses()[-1]
     assert command is None and "新版本里闪购的脚本没通过检查（flash/launcher.mjs）" in detail
+    assert detail.endswith("新版本可以到 GitHub 下载：http://x/releases/latest")     # 这一处照旧接下载页
     assert fakes.running_calls == 1
     en = i18n.render(detail, "en")
     assert "a Flash Sale script in the new version failed a check (flash/launcher.mjs)" in en
@@ -398,7 +398,7 @@ def test_a_failing_git_diff_counts_as_flash_files_changing(make_world, monkeypat
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
     assert fakes.running_calls == 1
 
 
@@ -937,7 +937,7 @@ def test_a_version_bump_plus_one_more_byte_elsewhere_blocks(make_world, monkeypa
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_a_change_other_than_the_version_spots_blocks(make_world, monkeypatch):
@@ -948,7 +948,7 @@ def test_a_change_other_than_the_version_spots_blocks(make_world, monkeypatch):
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_version_bump_with_launcher_also_changed_blocks(make_world, monkeypatch):
@@ -959,7 +959,7 @@ def test_version_bump_with_launcher_also_changed_blocks(make_world, monkeypatch)
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_two_const_version_spots_in_the_new_version_block(make_world, monkeypatch):
@@ -973,7 +973,7 @@ def test_two_const_version_spots_in_the_new_version_block(make_world, monkeypatc
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_failing_to_read_the_new_version_blocks(make_world, monkeypatch):
@@ -992,7 +992,7 @@ def test_failing_to_read_the_new_version_blocks(make_world, monkeypatch):
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_a_version_only_script_still_gets_the_old_treatment_when_not_utf8(make_world, monkeypatch):
@@ -1014,7 +1014,7 @@ def _blocked_case(make_world, monkeypatch, new, exec_bit=False):
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_a_version_bump_plus_a_trailing_space_after_the_header_version_blocks(make_world, monkeypatch):
@@ -1054,7 +1054,7 @@ def test_two_header_version_spots_in_the_new_version_block(make_world, monkeypat
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_a_version_written_in_a_odd_shape_counts_as_changed(make_world, monkeypatch):

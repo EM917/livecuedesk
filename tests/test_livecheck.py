@@ -228,8 +228,9 @@ def old_verdict(running, helper_probe):
 @pytest.mark.parametrize("helper", ["9334 上有应答", None])
 @pytest.mark.parametrize("main_py", [True, False])
 @pytest.mark.parametrize("old_name", [True, False])
-def test_with_only_the_old_name_nothing_changed(monkeypatch, stream, helper, main_py, old_name):
-    """表里只有旧名字时，16 种进程表下：打印的行、退出码、被问的式子的顺序，和改之前的判法逐条一样。"""
+def test_with_old_and_new_names_in_the_table_the_old_folder_is_judged_as_before(monkeypatch, stream, helper, main_py, old_name):
+    """表里新旧两个名字、进程表里没有新名字时，16 种进程表下：打印的行、退出码、被问的式子的集合和先后，
+    和改之前的判法一样；唯一多出来的是 main.py 在、旧名不在时才会再问一次新名字。"""
     table = {"tiktokcdn": stream, r"main\.py": main_py, "tiktok-live-translator": old_name}
     probe_calls = []
 
@@ -245,9 +246,24 @@ def test_with_only_the_old_name_nothing_changed(monkeypatch, stream, helper, mai
     monkeypatch.setattr(livecheck, "running", new_running)
     monkeypatch.setattr(livecheck, "helper_probe", probe)
     assert livecheck.verdict() == expected
-    assert new_asked == old_asked
+    expected_asked = list(old_asked)
+    if "tiktok-live-translator" in old_asked and not old_name:
+        expected_asked.append("livecuedesk")        # 旧名不在才轮到问新名字（新名字在进程表里是没有的）
+    assert new_asked == expected_asked
     assert len(probe_calls) == expected_probe_calls
-    assert livecheck.INSTALL_DIR_NAMES == ("tiktok-live-translator",)
+    assert livecheck.INSTALL_DIR_NAMES == ("tiktok-live-translator", "livecuedesk")
+
+
+@pytest.mark.parametrize("procs,line,code", [
+    ((r"main\.py", "livecuedesk"), "app main: 同传程序开着", 0),
+    ((r"main\.py", "tiktok-live-translator"), "app main: 同传程序开着", 0),
+    ((r"main\.py",), "idle", 1),
+    (("livecuedesk", "tiktok-live-translator"), "idle", 1),      # 没有 main.py：光有文件夹名不算
+])
+def test_the_real_table_counts_either_name(monkeypatch, procs, line, code):
+    monkeypatch.setattr(livecheck, "running", fake_ps(*procs))
+    monkeypatch.setattr(livecheck, "helper_probe", lambda: None)
+    assert livecheck.verdict() == (line, code)
 
 
 @pytest.mark.parametrize("procs,line,code", [
@@ -278,6 +294,7 @@ def test_every_name_in_the_table_is_safe_as_a_pgrep_pattern():
     for name in livecheck.INSTALL_DIR_NAMES:
         assert re.fullmatch(r"[A-Za-z0-9 -]+", name), name
         assert name == name.strip(" "), name
+        assert not name.startswith("-"), name       # pgrep 会把它当成选项
 
 
 def test_names_are_case_sensitive(monkeypatch):

@@ -4485,6 +4485,7 @@ await run('build', async () => {
   fs.mkdirSync(path.join(b, 'tools', 'flash'), { recursive: true });
   fs.mkdirSync(path.join(b, 'flash'), { recursive: true });
   fs.copyFileSync(path.join(REPO, 'tools', 'flash', 'build-app.sh'), path.join(b, 'tools', 'flash', 'build-app.sh'));
+  fs.copyFileSync(path.join(REPO, 'tools', 'flash', 'FlashSaleHelper.icns'), path.join(b, 'tools', 'flash', 'FlashSaleHelper.icns'));   // 0.30:build-app.sh 要把图标放进包里
   fs.copyFileSync(LAUNCHER, path.join(b, 'flash', 'launcher.mjs'));
   fs.copyFileSync(SCRIPT, path.join(b, 'flash', 'tiktok-flash-sale-autoroll.user.js'));
   fs.writeFileSync(path.join(b, 'LICENSE'), 'test\n');

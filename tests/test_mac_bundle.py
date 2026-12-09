@@ -194,16 +194,19 @@ def test_the_strings_reader_rejects_what_it_cannot_read(tmp_path):
 @pytest.mark.parametrize("prefs", [["zh-Hans-CN"], ["zh-CN"], ["zh-Hans-US", "en-US"], ["zh-Hant-TW"],
                                    ["zh-TW"], ["zh-HK"], ["zh-Hant-HK"], ["en-US"], ["en-GB", "zh-Hans"],
                                    ["ja-JP"], ["es-MX"]])
-def test_the_dock_name_and_the_ui_agree_on_chinese(prefs):
-    """复审（english-e2e）：以前只有 en、zh-Hans 两份，繁体中文系统上 macOS 挑 en.lproj，Dock 叫
-    LiveCueDesk，界面却是中文（用户决定 2：中文系统叫「LiveCueDesk」）。用系统自己
-    挑本地化的那个函数核对：程序名是中文，当且仅当界面按系统语言解析成中文。"""
+def test_the_dock_name_is_the_same_in_every_system_language(prefs):
+    """复审（english-e2e）留下的核对，前提变了：以前中文名和英文名不一样，要核「程序坞里的名字跟
+    界面语言走」；现在中英文都叫 LiveCueDesk，没有谁跟谁走的问题。改成照现在的事实断言：用系统自己
+    挑本地化的那个函数，各种系统语言设置（繁体、简体、混排、没做的语言）下都能挑出一份本地化，
+    挑出来的程序名是 LiveCueDesk，界面上按同一语言解析出来的程序名也是 LiveCueDesk。"""
     foundation = pytest.importorskip("Foundation")
     info = plistlib.loads((CONTENTS / "Info.plist").read_bytes())
     picked = foundation.NSBundle.preferredLocalizationsFromArray_forPreferences_(
         info["CFBundleLocalizations"], prefs)
-    name = BUNDLE_NAMES[str(picked[0])]
-    assert (name == i18n.text(i18n.APP_NAME, i18n.ZH)) is (i18n._lang_of_tag(prefs[0]) == i18n.ZH)
+    assert picked and str(picked[0]) in BUNDLE_NAMES           # 不管设置成什么，都挑得出一份
+    assert BUNDLE_NAMES[str(picked[0])] == "LiveCueDesk"
+    ui_lang = i18n.ZH if i18n._lang_of_tag(prefs[0]) == i18n.ZH else i18n.EN
+    assert i18n.text(i18n.APP_NAME, ui_lang) == "LiveCueDesk"
 
 
 @on_macos

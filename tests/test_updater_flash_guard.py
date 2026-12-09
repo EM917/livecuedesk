@@ -34,12 +34,12 @@ LAUNCHER = "flash/launcher.mjs"
 USERSCRIPT = "flash/tiktok-flash-sale-autoroll.user.js"
 RESTART = "更新完成，正在自动重启…"
 FLASH_NOTE = "闪购助手的新版本下次打开闪购助手时生效。"
-BLOCKED = ("这次更新会换掉闪购助手的文件，而闪购助手正在运行。请先退出闪购的专用 Chrome"
+BLOCKED = ("这次更新会换掉闪购的文件，而闪购正在运行。请先退出闪购的专用 Chrome"
            "（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），等十几秒，再点「一键更新」")
-BLOCKED_EN = ("this update replaces Flash Sale Helper files and Flash Sale Helper is running. "
+BLOCKED_EN = ("this update replaces Flash Sale files and Flash Sale is running. "
               "Quit the dedicated Chrome (if its windows are closed, click its Dock icon first, "
               "then press ⌘Q), wait ten-odd seconds, then click Update Now again")
-LATE_BLOCKED = ("更新期间闪购助手开始运行了，而这次更新会换掉它的文件，所以没有合并新版本 v1.1.0。"
+LATE_BLOCKED = ("更新期间闪购开始运行了，而这次更新会换掉它的文件，所以没有合并新版本 v1.1.0。"
                 "请先退出闪购的专用 Chrome（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），"
                 "等十几秒，再点「一键更新」")
 
@@ -191,7 +191,7 @@ def test_flash_running_and_files_change_means_no_update(make_world, monkeypatch)
     assert server.of_type("update_aborted")
     state, detail, command = server.statuses()[-1]
     assert state == "idle" and command is None                                      # 不给手动命令
-    assert detail == "本次没有更新（{}）。新版本可以到 GitHub 下载：http://x/releases/latest".format(BLOCKED)
+    assert detail == "本次没有更新：{}。".format(BLOCKED)                              # 不接「到 GitHub 下载」那半句
     assert fakes.node_calls == 0                                                    # 在跑就不用查脚本了
 
 
@@ -215,8 +215,7 @@ def test_the_block_text_is_clean_english(make_world, monkeypatch):
     run(u.apply())
 
     detail = i18n.render(server.statuses()[-1][1], "en")
-    assert detail == ("The app wasn’t updated ({}). You can download the new version from GitHub: "
-                      "http://x/releases/latest").format(BLOCKED_EN)
+    assert detail == "The app wasn’t updated: {}.".format(BLOCKED_EN)
     assert_clean_english(detail, "flash block")
 
 
@@ -333,10 +332,11 @@ def test_a_script_that_fails_node_check_stops_the_update_and_names_the_file(make
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
     assert w["execs"] == [] and pips == [] and events == []                        # 停监听之前就挡住
     state, detail, command = server.statuses()[-1]
-    assert command is None and "新版本里闪购助手的脚本没通过检查（flash/launcher.mjs）" in detail
+    assert command is None and "新版本里闪购的脚本没通过检查（flash/launcher.mjs）" in detail
+    assert detail.endswith("新版本可以到 GitHub 下载：http://x/releases/latest")     # 这一处照旧接下载页
     assert fakes.running_calls == 1
     en = i18n.render(detail, "en")
-    assert "a Flash Sale Helper script in the new version failed a check (flash/launcher.mjs)" in en
+    assert "a Flash Sale script in the new version failed a check (flash/launcher.mjs)" in en
     assert_clean_english(en, "script check")
 
 
@@ -398,7 +398,7 @@ def test_a_failing_git_diff_counts_as_flash_files_changing(make_world, monkeypat
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
     assert fakes.running_calls == 1
 
 
@@ -411,8 +411,48 @@ def test_a_failing_git_diff_with_flash_idle_still_updates(make_world, monkeypatc
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.1.0"]
-    assert fakes.checked == []                                          # 「flash/」不是脚本，不拿去查
+    # git diff 出错：新版本 flash/ 下所有 .mjs、.js 都拿去 node --check（以前整段跳过）
+    assert sorted(Path(p).name for p in fakes.checked) == ["launcher.mjs", "tiktok-flash-sale-autoroll.user.js"]
     assert server.statuses()[-1][1] == RESTART + FLASH_NOTE
+
+
+def test_a_failing_git_diff_still_checks_the_new_scripts_and_a_bad_one_blocks(make_world, monkeypatch):
+    w = make_world(flash=False)
+    fakes = Fakes(monkeypatch, running=False, fail=("launcher.mjs",))
+    u, server, _pips = _updater()
+    _diff_fails(u)
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]       # 没合并
+    state, detail, command = server.statuses()[-1]
+    assert command is None and "新版本里闪购的脚本没通过检查（flash/launcher.mjs）" in detail
+    assert fakes.node_calls == 1
+
+
+def test_files_changed_after_a_failing_diff_lists_the_new_scripts_in_the_normal_format(make_world, monkeypatch):
+    w = make_world(flash=False)
+    u, _server, _pips = _updater()
+    _diff_fails(u)
+
+    changed = run(u._flash_files_changed(w["commits"]["v1.1.0"]))
+
+    assert sorted(changed) == [LAUNCHER, USERSCRIPT]                                # 和正常时一样是仓库里的路径
+
+
+def test_files_changed_after_failing_diff_and_failing_listing_still_blocks(make_world):
+    w = make_world(flash=False)
+    u, _server, _pips = _updater()
+    real = u._git
+
+    async def git(*args, **kw):
+        if args and args[0] in ("diff", "ls-tree"):
+            return 1, "", "fatal: boom"
+        return await real(*args, **kw)
+
+    u._git = git
+
+    assert run(u._flash_files_changed(w["commits"]["v1.1.0"])) == ["flash/"]        # 连清单都读不出来：照旧宁可多挡
 
 
 # ---- 10. 临时文件保留原名 ----------------------------------------------------------------------------
@@ -437,6 +477,44 @@ def test_same_named_files_in_different_folders_get_their_own_folders(monkeypatch
     assert updater_mod._check_scripts_with_node("/fake/node", [("flash/a/x.mjs", "1"), ("flash/b/x.mjs", "2")]) is None
 
     assert [p.name for p in seen] == ["x.mjs", "x.mjs"] and seen[0].parent != seen[1].parent
+
+
+def test_a_temp_dir_that_cannot_be_made_counts_as_a_failed_check(monkeypatch):
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(updater_mod.tempfile, "mkdtemp", boom)
+    monkeypatch.setattr(updater_mod, "_run_node_check", lambda node, path: pytest.fail("不该查"))
+
+    assert updater_mod._check_scripts_with_node("/fake/node", [("flash/a.mjs", "1"), ("flash/b.mjs", "2")]) == "flash/a.mjs"
+
+
+def test_a_file_that_cannot_be_written_counts_as_a_failed_check(monkeypatch):
+    real_write = Path.write_text
+
+    def write(self, *a, **k):
+        if self.name == "b.mjs":
+            raise OSError("read-only")
+        return real_write(self, *a, **k)
+
+    monkeypatch.setattr(Path, "write_text", write)
+    monkeypatch.setattr(updater_mod, "_run_node_check", lambda node, path: True)
+
+    assert updater_mod._check_scripts_with_node("/fake/node", [("flash/a.mjs", "1"), ("flash/b.mjs", "2")]) == "flash/b.mjs"
+
+
+def test_a_temp_dir_failure_in_apply_gives_the_failed_check_exit_and_leaves_the_status_idle(make_world, monkeypatch):
+    w = make_world(flash=True)
+    Fakes(monkeypatch, running=False)
+    monkeypatch.setattr(updater_mod.tempfile, "mkdtemp", lambda *a, **k: (_ for _ in ()).throw(OSError("no space")))
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]       # 没合并
+    assert server.of_type("update_aborted")                                        # 界面不再挂在「更新中…」
+    state, detail, command = server.statuses()[-1]
+    assert state == "idle" and command is None and "没通过检查" in detail
 
 
 def test_a_deleted_script_is_not_checked_and_does_not_block(make_world, monkeypatch):
@@ -739,11 +817,75 @@ def test_table_all_404_records_the_404(monkeypatch, checker):
     assert server.of_type("notice")[-1]["text"] == "检查更新失败（GitHub 返回 404）"
 
 
-def test_the_shipped_table_has_only_the_current_address_and_the_request_is_unchanged(monkeypatch, tmp_path):
-    """没填新名字之前：表里只有现在的那一个，请求的地址、请求头、次数和记下的结果都和改之前一样。"""
+# 新地址还不存在（回 404）的那段日子：先新后旧要安静——手动点「检查更新」说清楚，自动检查一句提示都不出
+
+NEW, OLD = "acme/zz-new-repo", "acme/old"
+
+
+def _notices(server):
+    return [n["text"] for n in server.of_type("notice")]
+
+
+@pytest.mark.parametrize("manual", [True, False])
+def test_new_address_404_and_old_one_has_an_older_release_is_quiet(monkeypatch, checker, manual):
+    u, server = checker
+    asked = _github(monkeypatch, {_api(NEW): (404, {}), _api(OLD): (200, {"tag_name": "v0.19.0"})})
+
+    run(u.check_and_notify(delay=0, manual=manual))
+
+    assert [a[0] for a in asked] == [_api(NEW), _api(OLD)]
+    assert u.latest is None and not server.of_type("update_available")            # 不弹「有新版」
+    assert _check_error() is None                                                   # 页脚记录 = 成功（_record_check(None)）
+    assert _notices(server) == (["已是最新版本 v1.0.0"] if manual else [])
+
+
+def test_new_address_404_and_old_one_has_a_newer_release_gives_the_old_release_page(monkeypatch, checker):
+    u, server = checker
+    _github(monkeypatch, {_api(NEW): (404, {}), _api(OLD): (200, {"tag_name": "v1.2.0", "body": "n"})})   # 没有 html_url
+
+    run(u.check_and_notify(delay=0, manual=True))
+
+    sent = server.of_type("update_available")
+    assert len(sent) == 1 and sent[0]["version"] == "v1.2.0"
+    assert sent[0]["url"] == "https://github.com/{}/releases/latest".format(OLD)  # 旧地址那边的发布页
+    assert sent[0]["quiet"] is False and _check_error() is None
+
+
+@pytest.mark.parametrize("manual", [True, False])
+def test_new_address_200_and_not_newer_never_asks_the_old_one(monkeypatch, checker, manual):
+    u, server = checker
+    asked = _github(monkeypatch, {_api(NEW): (200, {"tag_name": "v0.9.0"}), _api(OLD): (500, {})})
+
+    run(u.check_and_notify(delay=0, manual=manual))
+
+    assert [a[0] for a in asked] == [_api(NEW)]                                     # 旧地址一次都没问
+    assert u.latest is None and not server.of_type("update_available") and _check_error() is None
+    assert _notices(server) == (["已是最新版本 v1.0.0"] if manual else [])
+
+
+@pytest.mark.parametrize("status", [500, 404])
+def test_automatic_check_failures_show_nothing_but_are_recorded(monkeypatch, checker, status):
+    """自动检查：新地址 500（不往下试），或新旧都 404——一句提示都不出，页脚记录里记下 HTTP 状态码。"""
+    u, server = checker
+    plan = {_api(NEW): (status, {}), _api(OLD): (404, {})}
+    asked = _github(monkeypatch, plan)
+
+    run(u.check_and_notify(delay=0, manual=False))
+
+    assert len(asked) == (1 if status == 500 else 2)
+    assert u.latest is None and _notices(server) == [] and not server.of_type("update_available")
+    assert _check_error()["status_or_exc"] == "HTTP {}".format(status)
+
+
+def test_the_shipped_table_has_the_new_address_first_then_the_old_one_and_the_request_is_unchanged(
+        monkeypatch, tmp_path):
+    """表里是两个：新名字在前、旧名字在后，账号一样；第一个回 200 时请求的地址、请求头、次数和记下的结果都和改之前一样。"""
     monkeypatch.setattr(settings_mod, "SETTINGS_FILE", tmp_path / "settings.json")
     monkeypatch.setattr(updater_mod, "local_version", lambda: "1.0.0")
-    assert updater_mod.REPOS == (updater_mod.REPO,)
+    repos = updater_mod.REPOS
+    assert len(repos) == 2 and repos[0] == updater_mod.REPO
+    assert updater_mod.REPO.endswith("/livecuedesk") and repos[1].endswith("/tiktok-live-translator")
+    assert repos[0].rsplit("/", 1)[0] == repos[1].rsplit("/", 1)[0]               # 账号一样（不在测试里写账号名）
     server = RecordingServer()
     u = Updater(server)
     asked = _github(monkeypatch, {updater_mod.API_LATEST: (200, {"tag_name": "v1.2.0"})})
@@ -754,7 +896,7 @@ def test_the_shipped_table_has_only_the_current_address_and_the_request_is_uncha
     assert u.latest["url"] == updater_mod.RELEASES_URL                              # html_url 缺时退回 releases 页
     assert _check_error() is None
     asked.clear()
-    _github(monkeypatch, {updater_mod.API_LATEST: (404, {})})
+    _github(monkeypatch, {updater_mod.API_LATEST: (404, {}), _api(repos[1]): (404, {})})    # 两个都 404 才算 404
     run(u.check_and_notify(delay=0))
     assert _check_error()["status_or_exc"] == "HTTP 404"
 
@@ -795,7 +937,7 @@ def test_a_version_bump_plus_one_more_byte_elsewhere_blocks(make_world, monkeypa
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_a_change_other_than_the_version_spots_blocks(make_world, monkeypatch):
@@ -806,7 +948,7 @@ def test_a_change_other_than_the_version_spots_blocks(make_world, monkeypatch):
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_version_bump_with_launcher_also_changed_blocks(make_world, monkeypatch):
@@ -817,7 +959,7 @@ def test_version_bump_with_launcher_also_changed_blocks(make_world, monkeypatch)
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_two_const_version_spots_in_the_new_version_block(make_world, monkeypatch):
@@ -831,7 +973,7 @@ def test_two_const_version_spots_in_the_new_version_block(make_world, monkeypatc
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_failing_to_read_the_new_version_blocks(make_world, monkeypatch):
@@ -850,7 +992,7 @@ def test_failing_to_read_the_new_version_blocks(make_world, monkeypatch):
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_a_version_only_script_still_gets_the_old_treatment_when_not_utf8(make_world, monkeypatch):
@@ -872,7 +1014,7 @@ def _blocked_case(make_world, monkeypatch, new, exec_bit=False):
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_a_version_bump_plus_a_trailing_space_after_the_header_version_blocks(make_world, monkeypatch):
@@ -912,7 +1054,7 @@ def test_two_header_version_spots_in_the_new_version_block(make_world, monkeypat
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
-    assert server.statuses()[-1][1].startswith("本次没有更新（" + BLOCKED)
+    assert server.statuses()[-1][1].startswith("本次没有更新：" + BLOCKED)
 
 
 def test_a_version_written_in_a_odd_shape_counts_as_changed(make_world, monkeypatch):

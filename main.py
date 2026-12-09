@@ -587,7 +587,7 @@ def _load_settings():
 def parse_args():
     p = argparse.ArgumentParser(  # i18n: terminal
         prog="livecuedesk",
-        description="监听 TikTok 直播间，把主播的语音实时转写并翻译成字幕（全部本地运行，浏览器 UI 展示）。",
+        description="LiveCueDesk：给 TikTok 直播用的中控。把主播的语音实时转写成字幕并翻译（识别在本机；翻译看选的引擎，本机没有翻译模型时会用在线服务），手机同看；macOS 上还能看闪购状态、开始和停止闪购。",
     )
     p.add_argument("url", nargs="?", default=None,  # i18n: terminal
                    help="直播间地址（可选——不填则启动后在网页里输入），"

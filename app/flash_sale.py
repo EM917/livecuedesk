@@ -307,7 +307,7 @@ def open_output_text(raw):
 # ---- 内置拉起（0.21.0 起） ------------------------------------------------------------------
 
 def launcher_dir():
-    """本程序文件夹里放闪购助手后台的那个子文件夹（flash/：装机时单独放进去，不入库）。每次调用时现算、不写成模块常量：
+    """本程序文件夹里放闪购助手后台的那个子文件夹（flash/：在仓库里，随仓库装进来）。每次调用时现算、不写成模块常量：
     tests/conftest.py 把这个函数换成指向不存在的路径，测试里走不到真的 launcher.mjs。"""
     return Path(__file__).resolve().parent.parent / LAUNCHER_DIR_NAME
 

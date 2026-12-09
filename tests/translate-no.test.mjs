@@ -173,7 +173,7 @@ function runPage(page, scripts) {
   const html = new FakeEl("html");
   html.setAttribute("lang", "zh-CN");
   const document = {
-    documentElement: html, body: new FakeEl("body"), title: "TikTok 直播同传", hidden: false,
+    documentElement: html, body: new FakeEl("body"), title: "LiveCueDesk", hidden: false,
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => new FakeEl(tag),
     createElementNS: (_, tag) => new FakeEl(tag),

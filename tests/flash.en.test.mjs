@@ -37,11 +37,11 @@ test("页面状态、暂停原因、商品状态的英文", () => {
   assert.equal(F.flashPageText("no_list"), "LIVE Manager isn’t showing the Buy now list.");
   assert.equal(F.flashPageText("captcha"), "A CAPTCHA appeared on the page. Someone needs to solve it.");
   assert.equal(F.flashPageText("error"), "The page isn’t responding, or reading it failed.");
-  assert.equal(F.flashPausedText("not_started"), "Flash Sale Helper is open but hasn’t started.");
+  assert.equal(F.flashPausedText("not_started"), "Flash Sale is open but hasn’t started.");
   assert.equal(F.flashPausedText("awaiting_approval"),
                "A confirmation is waiting in the dedicated Chrome. Check it, then confirm or cancel.");
   assert.equal(F.flashPausedText("user_interaction"),
-               "Paused: a confirmation was canceled. Resume it from the Flash Sale Helper panel.");
+               "Paused: a confirmation was canceled. Resume it from the Flash Sale panel.");
   assert.equal(F.flashPausedText("captcha"), "Paused for a CAPTCHA.");
   assert.equal(F.flashPausedText("error"), "Paused after too many failures in a row.");
   const states = { live: "Ongoing", between_rounds: "Between rounds", stopped: "Stopped", ended_by_user: "Ended manually",
@@ -53,25 +53,25 @@ test("页面状态、暂停原因、商品状态的英文", () => {
 });
 
 test("胶囊和按钮：Running / Needs attention / Not started / Not running / Checking…；按钮名 Flash Sale Helper", () => {
-  assert.equal(F.flashButtonState(null, 0).title, "Flash Sale Helper");
-  assert.equal(F.flashButtonState(calm(), 0).title, "Flash Sale Helper · Running");
-  assert.equal(F.flashButtonState(st(), 0).title, "Flash Sale Helper · Needs attention");
-  assert.equal(F.flashButtonState(calm({ running: false, paused_reason: "not_started" }), 0).title, "Flash Sale Helper · Not started");
-  assert.equal(F.flashButtonState({ conn: "unreachable" }, 0).title, "Flash Sale Helper · Not running");
-  assert.equal(F.flashButtonState({ conn: "checking" }, 0).title, "Flash Sale Helper · Checking…");
+  assert.equal(F.flashButtonState(null, 0).title, "Flash Sale");
+  assert.equal(F.flashButtonState(calm(), 0).title, "Flash Sale · Running");
+  assert.equal(F.flashButtonState(st(), 0).title, "Flash Sale · Needs attention");
+  assert.equal(F.flashButtonState(calm({ running: false, paused_reason: "not_started" }), 0).title, "Flash Sale · Not started");
+  assert.equal(F.flashButtonState({ conn: "unreachable" }, 0).title, "Flash Sale · Not running");
+  assert.equal(F.flashButtonState({ conn: "checking" }, 0).title, "Flash Sale · Checking…");
 });
 
 test("主句：连不上、读不出、陈旧（带本机时刻）、卡住和未读分单复数、认不出的代码原样", () => {
-  assert.deepEqual(lines({ conn: "checking" }), ["Checking Flash Sale Helper…"]);
+  assert.deepEqual(lines({ conn: "checking" }), ["Checking Flash Sale…"]);
   assert.deepEqual(lines({ conn: "unreachable" }),
-                   ["Flash Sale Helper isn’t running.", "Can’t connect to 127.0.0.1:9334. Checking again every 15 sec."]);
+                   ["Flash Sale isn’t running.", "Can’t connect to 127.0.0.1:9334. Checking again every 15 sec."]);
   assert.deepEqual(lines({ conn: "bad_response" }), ["Couldn’t read the response from 127.0.0.1:9334."]);
   assert.deepEqual(lines({ conn: "bad_response", why: "no_answer" }), ["127.0.0.1:9334 didn’t answer within 2 sec."]);
   const at = new Date(2026, 9, 27, 21, 36, 7).getTime();
   assert.deepEqual(lines(calm({ stale: true, updated_ms: at, attention: ["stale"] })),
-                   ["Flash Sale Helper hasn’t updated its status.", "Last updated at 21:36:07."]);
+                   ["Flash Sale hasn’t updated its status.", "Last updated at 21:36:07."]);
   assert.deepEqual(lines(calm({ stale: true, updated_ms: null, attention: ["stale"] })),
-                   ["Flash Sale Helper hasn’t updated its status.", "No status has come in yet."]);
+                   ["Flash Sale hasn’t updated its status.", "No status has come in yet."]);
   assert.deepEqual(lines(st()), ["1 product has stayed stopped for over 1 min."]);
   const two = st({ products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: p.state === "stopped" || p.state === "pending" })) });
   assert.deepEqual(lines(two), ["2 products have stayed stopped for over 1 min."]);
@@ -99,7 +99,7 @@ test("checked 不碰卡住和等续开：英文同样只认 enabled", () => {
   assert.equal(F.flashWaitingRenewal(quiet, running), false);
   assert.deepEqual(F.flashProductParts(quiet, running, NOW).detail, []);
   const odd = product("stopped", { checked: false, enabled: true });
-  assert.deepEqual(F.flashProductParts(odd, running, NOW).detail, ["Waiting for Flash Sale Helper to renew", "Auto-renew off"]);
+  assert.deepEqual(F.flashProductParts(odd, running, NOW).detail, ["Waiting for Flash Sale to renew", "Auto-renew off"]);
 });
 
 test("商品行和摘要：倒计时、轮次、库存、续开次数分单复数", () => {
@@ -108,7 +108,7 @@ test("商品行和摘要：倒计时、轮次、库存、续开次数分单复�
   assert.deepEqual(F.flashProductParts(SAMPLE.products[2], SAMPLE, NOW).detail,
                    ["Stopped for over 1 min", "Round 2", "30 of 30 in stock", "Renewed 3 times"]);
   assert.deepEqual(F.flashProductParts(product("stopped", { renewals: 1, stock_left: 4 }), { running: true }, NOW).detail,
-                   ["Waiting for Flash Sale Helper to renew", "4 in stock", "Renewed once"]);
+                   ["Waiting for Flash Sale to renew", "4 in stock", "Renewed once"]);
   assert.deepEqual(F.flashProductParts(product("stopped", { enabled: false }), {}, NOW).detail, ["Auto-renew off"]);
   assert.equal(F.flashSummary(SAMPLE.products),
                "9 products: 1 stopped · 1 ready to start · 1 unclear · 3 ongoing · 1 between rounds · " +
@@ -172,9 +172,9 @@ test("T3 批准句：1 件、2 件、99 件（英文）；写专用 Chrome 里�
   const two = F.flashApprovalsLine(t3calm({ approvals_pending: 2 }));
   const cap = F.flashApprovalsLine(t3calm({ approvals_pending: 99 }));
   assert.deepEqual([one.attn, two.attn, cap.attn], [true, true, true]);
-  assert.equal(one.text, "1 item is waiting for your approval. Approve it in the Flash Sale Helper panel in the dedicated Chrome.");
-  assert.equal(two.text, "2 items are waiting for your approval. Approve them in the Flash Sale Helper panel in the dedicated Chrome.");
-  assert.equal(cap.text, "99 or more items are waiting for your approval. Approve them in the Flash Sale Helper panel in the dedicated Chrome.");
+  assert.equal(one.text, "1 item is waiting for your approval. Approve it in the Flash Sale panel in the dedicated Chrome.");
+  assert.equal(two.text, "2 items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome.");
+  assert.equal(cap.text, "99 or more items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome.");
   for (const line of [one, two, cap]) assert.ok(!/because|as usual|probably/.test(line.text));
 });
 

@@ -236,7 +236,7 @@ for (const lang of ["en", "zh"]) {
     assert.ok(!shown(page.el("update-bar")));
     hello(page, "idle", { update: UPDATE });
     assert.ok(shown(page.el("update-bar")));
-    assert.equal(page.document.title, "TikTok Live Translator", "回放的提示不改标题");
+    assert.equal(page.document.title, "LiveCueDesk", "回放的提示不改标题");
   });
 
   test(lang + "：「迁移旧词表」条同理；迁移完收起；页脚版本号照旧能点来检查更新", () => {

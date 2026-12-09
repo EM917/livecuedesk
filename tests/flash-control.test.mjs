@@ -40,7 +40,7 @@ const idle = (extra = {}) => calm(Object.assign({ running: false, paused_reason:
 const view = (state, ui) => F.flashControlView(state, ui);
 const shown = (v) => ["start", "stop", "resume"].filter((k) => v[k].shown);
 const usable = (v) => ["start", "stop", "resume"].filter((k) => v[k].shown && !v[k].disabled);
-const STARTING = "正在开始…（闪购助手在刷新页面）";
+const STARTING = "正在开始…（闪购在刷新页面）";
 
 test("语言确实是中文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "zh");
@@ -94,7 +94,7 @@ test("开始后的过渡（同后端 starting / attention）：按钮变不变�
     if (c.starting && state.conn === "ok") {
       const want = state.control.action === "resume" ? "正在继续…" : STARTING;
       assert.ok(got.some((l) => l.text === want && !l.attn), c.why + "：没有过渡那一句");
-      assert.ok(!got.some((l) => l.text === "闪购助手没有更新状态。"), c.why + "：过渡里不写陈旧");
+      assert.ok(!got.some((l) => l.text === "闪购没有更新状态。"), c.why + "：过渡里不写陈旧");
     }
   }
   for (const bad of [null, {}, { control: [] }, { control: { action: "start", phase: "sending" } },
@@ -113,7 +113,7 @@ test("过渡 30 秒的边：29.9 秒（control 还在等）不变色、主句「
   assert.equal(F.flashNeedsAttention(before, 0), false);
   // 胶囊和顶栏按钮的 title 也不写「未开始」（读成「没开起来」又去点一次），写和按钮上同一句「正在开始…」，颜色不变
   assert.deepEqual(F.flashChip(before, 0), { tone: "idle", text: "正在开始…" });
-  assert.equal(F.flashButtonState(before, 0).title, "闪购助手 · 正在开始…");
+  assert.equal(F.flashButtonState(before, 0).title, "闪购 · 正在开始…");
   assert.deepEqual(F.flashChip(Object.assign(clone(before), { control: { action: "resume", phase: "waiting" } }), 0),
                    { tone: "idle", text: "正在继续…" });
   for (const control of [{ action: "start", phase: "sending" }, { action: "stop", phase: "waiting" }, null]) {
@@ -130,11 +130,11 @@ test("过渡 30 秒的边：29.9 秒（control 还在等）不变色、主句「
   // 30 秒：后端把 control 收掉、attention 照原规则重算
   const after = Object.assign(clone(base), { control: null, attention: ["stale", "page"] });
   assert.equal(F.flashNeedsAttention(after, 0), true);
-  assert.deepEqual(lines(after), ["闪购助手没有更新状态。", "上次更新 21:36:07。", "页面没有回应，或者读取出错。"]);
+  assert.deepEqual(lines(after), ["闪购没有更新状态。", "上次更新 21:36:07。", "页面没有回应，或者读取出错。"]);
   F.renderFlashPanel(doc, els, after, { now: NOW });
   assert.ok(els.headline.classList.contains("attn"));
   assert.equal(F.flashResultLine({ type: "flash_control_result", action: "start", ok: false, error: "not_seen" }).text,
-               "30 秒内没看到闪购助手开始运行。");
+               "30 秒内没看到闪购开始运行。");
   // 页面加载中、不在商品列表（列表回来之前），过渡里同样不写
   for (const page of ["loading", "no_list"]) {
     const s = Object.assign(clone(before), { page, stale: false, running: page === "no_list" });
@@ -185,7 +185,7 @@ test("过渡里要人处理的照常排在前面（登录、验证码、暂停�
 
 test("确认框里点了取消的暂停：浮层顶部有「继续」时主句不再叫人去闪购助手的面板上点；只剩「打开」时照旧指过去", () => {
   const PAUSED = "已暂停：确认框里点了取消。";
-  const ELSEWHERE = "已暂停：确认框里点了取消。要在闪购助手的面板上点继续。";
+  const ELSEWHERE = "已暂停：确认框里点了取消。要在闪购的面板上点继续。";
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
   assert.equal(view(paused, {}).resume.shown, true);
   assert.deepEqual(lines(paused), [PAUSED]);
@@ -254,9 +254,9 @@ test("renderFlashControls：「打开闪购助手」跟着 app_found 藏起、�
   assert.ok(els.open.classList.contains("hidden"));
   assert.ok(!els.note.classList.contains("hidden"));
   assert.equal(els.note.textContent, NOT_FOUND);
-  assert.equal(els.desc.textContent, "闪购助手开着以后，这里能开始、停止和继续。", "发布闸开着、连不上：0.20.0 起最底下换成这句");
+  assert.equal(els.desc.textContent, "闪购开着以后，这里能开始、停止和继续。", "发布闸开着、连不上：0.20.0 起最底下换成这句");
   F.renderFlashControls(doc, els, view({ conn: "unreachable", app_found: false }, { gated: true }));
-  assert.equal(els.desc.textContent, "这里只显示状态。要操作，请到闪购助手里。", "发布闸关着：照旧");
+  assert.equal(els.desc.textContent, "这里只显示状态。要操作，请到闪购里。", "发布闸关着：照旧");
   F.renderFlashControls(doc, els, view({ conn: "unreachable", app_found: true }, {}));
   assert.ok(!els.open.classList.contains("hidden"));
   assert.ok(els.note.classList.contains("hidden"));
@@ -271,7 +271,7 @@ test("renderFlashControls：「打开闪购助手」跟着 app_found 藏起、�
 
 test("版本门槛：认得出且低于 0.8.0 只留「打开」，旁边写「0.8.0 起才能……」；认不出的照常出按钮", () => {
   assert.deepEqual(F.FLASH_CONTROL_SINCE, [0, 8, 0]);
-  const gate = "闪购助手 0.8.0 起才能从这里开始、停止。";
+  const gate = "闪购 0.8.0 起才能从这里开始、停止。";
   // 四段的照样比（闪购助手真的发四段版本号，它的说明里有 0.9.2.1）：0.7.0.1、0.7.9.9 都比 0.8.0 旧
   for (const v of ["0.7.2", "0.7.10", "0.7", "0.1.0-beta", "0.7.99+build", "0.7.0.1", "0.7.9.9", "0.7.999999.999999",
                    "0.7.9.9-rc1"]) {
@@ -319,7 +319,7 @@ test("没在运行：出「开始」（页面 ok、不在商品列表时能点�
     assert.equal(v.any, true);
   }
   assert.equal(view(idle(), { armed: true }).start.text, "再点一次开始");
-  assert.deepEqual(view(idle(), { armed: true }).note, { text: "闪购助手里开着自动发 Giveaway 的话，会一起开始发。" });
+  assert.deepEqual(view(idle(), { armed: true }).note, { text: "闪购里开着自动发 Giveaway 的话，会一起开始发。" });
   assert.equal(view(calm({ running: null, paused_reason: null }), {}).start.shown, true, "running 读不出也当没在运行");
 });
 
@@ -455,7 +455,7 @@ test("停止还在排队（stop_pending，闪购助手 0.10 起）：开始、�
 });
 
 test("停止还在排队时主句不写「还没开始运行」（胶囊写着「正在停止…」，两句对不上）；不排队、别的暂停原因照旧写", () => {
-  const NOT_STARTED = "闪购助手开着，但还没开始运行。";
+  const NOT_STARTED = "闪购开着，但还没开始运行。";
   const queued = idle({ stop_pending: true });
   assert.deepEqual([queued.running, queued.paused_reason, queued.stop_pending], [false, "not_started", true]);
   assert.ok(!lines(queued).includes(NOT_STARTED));
@@ -535,17 +535,17 @@ test("发布闸关着（gated）：「开始」「继续」都不出，只剩停
   v = view(calm({ paused_reason: "awaiting_approval" }), gated);
   assert.deepEqual(v.note, { text: "确认框处理完以后才能从这里停止。" });
   v = view(idle({ app_version: "0.7.3" }), gated);
-  assert.deepEqual(v.note, { text: "闪购助手 0.8.0 起才能从这里停止。" });
+  assert.deepEqual(v.note, { text: "闪购 0.8.0 起才能从这里停止。" });
   observed(v.note.text);
   v = view(idle({ app_version: "0.7.3" }), {});
-  assert.deepEqual(v.note, { text: "闪购助手 0.8.0 起才能从这里开始、停止。" }, "开闸以后照旧");
+  assert.deepEqual(v.note, { text: "闪购 0.8.0 起才能从这里开始、停止。" }, "开闸以后照旧");
   v = view(calm({ control: { action: "stop", phase: "retrying" } }), gated);
   assert.equal(v.stop.text, "正在重试…");
   assert.equal(view(calm(), {}).gated, false);
   // 主句：没有「继续」按钮，照旧叫人去闪购助手的面板上点
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
   assert.equal(lines(paused)[0], "已暂停：确认框里点了取消。");
-  assert.equal(F.flashLines(paused, 0, gated).map(F.flashLineText)[0], "已暂停：确认框里点了取消。要在闪购助手的面板上点继续。");
+  assert.equal(F.flashLines(paused, 0, gated).map(F.flashLineText)[0], "已暂停：确认框里点了取消。要在闪购的面板上点继续。");
 });
 
 test("「开始」点两下：第一下武装；武装后 400 毫秒内的第二下不算；400 毫秒到 6 秒之间才发；满 6 秒（或时钟往回走）重新武装", () => {
@@ -589,14 +589,14 @@ test("接受了不写（状态自己会说）；本程序这边的代码说走�
   assert.equal(F.flashResultLine({ type: "flash_control_result", action: "start", ok: true, error: null }), null);
   assert.equal(F.flashResultLine(null), null);
   const want = {
-    no_status: "没有发出：刚才没查到闪购助手的状态。",
-    no_token: "没有发出：读不到闪购助手的控制密钥。确认它是 0.8.0 以上，重开它以后再试。",
+    no_status: "没有发出：刚才没查到闪购的状态。",
+    no_token: "没有发出：读不到闪购的控制密钥。确认它是 0.8.0 以上，重开它以后再试。",
     unreachable: "没有发出：连不上 127.0.0.1:9334。",
     no_answer: "发出了，但 127.0.0.1:9334 在 2 秒内没有回应。看看状态有没有变。",
     bad_reply: "发出了，但回话读不出来。看看状态有没有变。",
-    no_control: "这个版本的闪购助手没有控制接口。",
+    no_control: "这个版本的闪购没有控制接口。",
     failed: "没能处理这个指令：本程序出错，详情在终端里。",
-    local_only: "没有发出：本机脚本只能让闪购助手停止，开始、继续要在本程序里点。",
+    local_only: "没有发出：本机脚本只能让闪购停止，开始、继续要在本程序里点。",
     not_confirmed: "没有发出：「开始」要点两下，第二下在第一下之后 0.4 到 6 秒之间才算。请再点两下。",
     in_flight: "没有发出：开始或继续还在发送中。等它有了结果，再点一次停止。",
   };
@@ -608,10 +608,10 @@ test("接受了不写（状态自己会说）；本程序这边的代码说走�
 });
 
 test("等满 30 秒没看到生效（not_seen）：按动作各一句，只写没看到；动作认不出就原样显示代码", () => {
-  assert.deepEqual(result("not_seen", "start"), { text: "30 秒内没看到闪购助手开始运行。" });
-  assert.deepEqual(result("not_seen", "stop"), { text: "30 秒内没看到闪购助手停下。" });
-  assert.deepEqual(result("not_seen", "resume"), { text: "30 秒内没看到闪购助手继续运行。" });
-  assert.deepEqual(result("not_seen", "pause"), { text: "闪购助手没有接受：", code: "not_seen" });
+  assert.deepEqual(result("not_seen", "start"), { text: "30 秒内没看到闪购开始运行。" });
+  assert.deepEqual(result("not_seen", "stop"), { text: "30 秒内没看到闪购停下。" });
+  assert.deepEqual(result("not_seen", "resume"), { text: "30 秒内没看到闪购继续运行。" });
+  assert.deepEqual(result("not_seen", "pause"), { text: "闪购没有接受：", code: "not_seen" });
   for (const a of ["start", "stop", "resume"]) observed(result("not_seen", a).text);
 });
 
@@ -633,47 +633,47 @@ test("闪购助手 409 的代码：「闪购助手没有接受：」加契约里
     error: "页面报告出错。",
   };
   for (const [code, text] of Object.entries(want)) {
-    assert.deepEqual(result(code), { text: "闪购助手没有接受：" + text }, code);
+    assert.deepEqual(result(code), { text: "闪购没有接受：" + text }, code);
     observed(result(code).text);
   }
   // no_response：开始、继续是「说不准有没有执行」（闪购助手 0.10 起，指令刚发出去连接就断了也回它，不叫人马上再点）；
   // 停止照旧是「不会补做」（契约里停止现在不会收到它，旧版回它就是没执行；再点一次停止是安全的）
   assert.deepEqual(result("no_response", "resume"), result("no_response", "start"));
-  assert.deepEqual(result("no_response", "stop"), { text: "闪购助手没有接受：页面没有回应，这个指令不会补做。" });
+  assert.deepEqual(result("no_response", "stop"), { text: "闪购没有接受：页面没有回应，这个指令不会补做。" });
   observed(result("no_response", "stop").text);
   assert.equal(F.flashRefusedText("no_response"), want.no_response, "没说是哪个动作：照开始、继续的写");
-  assert.deepEqual(result("cooldown_x"), { text: "闪购助手没有接受：", code: "cooldown_x" });
-  assert.deepEqual(result("x".repeat(60)), { text: "闪购助手没有接受：", code: "x".repeat(40) }, "代码截到 40 个字符");
-  assert.deepEqual(result(null), { text: "闪购助手没有接受：", code: "?" });
-  assert.deepEqual(result(403), { text: "闪购助手没有接受：", code: "?" });
+  assert.deepEqual(result("cooldown_x"), { text: "闪购没有接受：", code: "cooldown_x" });
+  assert.deepEqual(result("x".repeat(60)), { text: "闪购没有接受：", code: "x".repeat(40) }, "代码截到 40 个字符");
+  assert.deepEqual(result(null), { text: "闪购没有接受：", code: "?" });
+  assert.deepEqual(result(403), { text: "闪购没有接受：", code: "?" });
 });
 
 test("停止被拒在确认框、验证码上（后端不再试）：说清去专用 Chrome 里点哪儿；开始、继续照旧是契约那句", () => {
   assert.deepEqual(result("awaiting_approval", "stop"),
-                   { text: "闪购助手没有接受停止：专用 Chrome 里弹着确认框。到那里点确定或取消，再点停止。" });
+                   { text: "闪购没有接受停止：专用 Chrome 里弹着确认框。到那里点确定或取消，再点停止。" });
   assert.deepEqual(result("captcha", "stop"),
-                   { text: "闪购助手没有接受停止：专用 Chrome 的页面上有验证码。到那里处理完验证码，再点停止。" });
+                   { text: "闪购没有接受停止：专用 Chrome 的页面上有验证码。到那里处理完验证码，再点停止。" });
   for (const code of ["awaiting_approval", "captcha"]) {
     observed(result(code, "stop").text);
     assert.equal(F.flashStopBlockedText(code), result(code, "stop").text);
-    assert.ok(result(code, "start").text.startsWith("闪购助手没有接受："), code);
-    assert.ok(result(code, "resume").text.startsWith("闪购助手没有接受："), code);
+    assert.ok(result(code, "start").text.startsWith("闪购没有接受："), code);
+    assert.ok(result(code, "resume").text.startsWith("闪购没有接受："), code);
   }
   assert.equal(F.flashStopBlockedText("busy"), null);
-  assert.deepEqual(result("busy", "stop"), { text: "闪购助手没有接受：正忙，稍等再试。" });
+  assert.deepEqual(result("busy", "stop"), { text: "闪购没有接受：正忙，稍等再试。" });
   assert.deepEqual(result("in_flight", "stop"), { text: "没有发出：开始或继续还在发送中。等它有了结果，再点一次停止。" });
 });
 
 test("后端再试过的停止（tries 2 起）：句子前面加「试了 n 次，」；认不出的代码照样原样放在后面；tries 不对的不加", () => {
   const tried = (error, tries) => F.flashResultLine({ type: "flash_control_result", action: "stop", ok: false, error, tries });
   assert.deepEqual(tried("unreachable", 11), { text: "试了 11 次，没有发出：连不上 127.0.0.1:9334。" });
-  assert.deepEqual(tried("busy", 3), { text: "试了 3 次，闪购助手没有接受：正忙，稍等再试。" });
-  assert.deepEqual(tried("no_status", 11), { text: "试了 11 次，没有发出：刚才没查到闪购助手的状态。" });
+  assert.deepEqual(tried("busy", 3), { text: "试了 3 次，闪购没有接受：正忙，稍等再试。" });
+  assert.deepEqual(tried("no_status", 11), { text: "试了 11 次，没有发出：刚才没查到闪购的状态。" });
   assert.deepEqual(tried("captcha", 2),
-                   { text: "试了 2 次，闪购助手没有接受停止：专用 Chrome 的页面上有验证码。到那里处理完验证码，再点停止。" });
-  assert.deepEqual(tried("cooldown_x", 2), { text: "试了 2 次，闪购助手没有接受：", code: "cooldown_x" });
+                   { text: "试了 2 次，闪购没有接受停止：专用 Chrome 的页面上有验证码。到那里处理完验证码，再点停止。" });
+  assert.deepEqual(tried("cooldown_x", 2), { text: "试了 2 次，闪购没有接受：", code: "cooldown_x" });
   for (const tries of [undefined, null, 1, 0, -3, 2.5, "3", NaN, Infinity]) {
-    assert.deepEqual(tried("busy", tries), { text: "闪购助手没有接受：正忙，稍等再试。" }, String(tries));
+    assert.deepEqual(tried("busy", tries), { text: "闪购没有接受：正忙，稍等再试。" }, String(tries));
   }
   assert.equal(F.flashResultLine({ type: "flash_control_result", action: "stop", ok: true, error: null, tries: 3 }), null,
                "再试以后接受了：不写，状态自己会说");
@@ -684,7 +684,7 @@ test("别的 HTTP 状态：写 127.0.0.1:9334 回了什么（9334 上回话的�
   assert.deepEqual(result("http_403"), { text: "没有接受：127.0.0.1:9334 回了 HTTP 403。" });
   assert.deepEqual(result("http_302"), { text: "没有接受：127.0.0.1:9334 回了 HTTP 302。" });
   assert.deepEqual(result("http_409"), { text: "没有接受：127.0.0.1:9334 回了 HTTP 409。" });
-  assert.deepEqual(result("http_4033"), { text: "闪购助手没有接受：", code: "http_4033" });
+  assert.deepEqual(result("http_4033"), { text: "闪购没有接受：", code: "http_4033" });
 });
 
 // ---- 不续开原因、卡片序号 ---------------------------------------------------------------------
@@ -705,7 +705,7 @@ test("商品一行：不续开的原因写在细节最前面（认不出的写�
   assert.deepEqual(odd.detail, [{ text: "不续开：", code: "brand_new_reason" }]);
   assert.equal(odd.position, null);
   const plain = F.flashProductParts(product("stopped"), running, NOW);
-  assert.deepEqual(plain.detail, ["等闪购助手续开"], "没有 skip 的照旧");
+  assert.deepEqual(plain.detail, ["等闪购续开"], "没有 skip 的照旧");
   const off = F.flashProductParts(product("stopped", { enabled: false, skip: "no_stock" }), running, NOW);
   assert.deepEqual(off.detail, ["没有库存，不续开", "不自动续开"]);
   assert.equal(F.flashProductParts(product("live", { position: -1 }), running, NOW).position, null);
@@ -755,17 +755,17 @@ test("renderFlashControls：发布闸关着时最底下那句只说停止；一�
   const els = {};
   for (const k of ["start", "stop", "resume", "note", "desc"]) els[k] = doc.createElement(k === "note" || k === "desc" ? "p" : "button");
   F.renderFlashControls(doc, els, view(calm(), { gated: true }));
-  assert.equal(els.desc.textContent, "这里只能停止，其他操作请到闪购助手里。");
+  assert.equal(els.desc.textContent, "这里只能停止，其他操作请到闪购里。");
   assert.ok(els.start.classList.contains("hidden") && els.resume.classList.contains("hidden"));
   F.renderFlashControls(doc, els, view(idle(), { gated: true }));
-  assert.equal(els.desc.textContent, "这里只显示状态。要操作，请到闪购助手里。");
+  assert.equal(els.desc.textContent, "这里只显示状态。要操作，请到闪购里。");
   F.renderFlashControls(doc, els, view(idle(), {}));
-  assert.equal(els.desc.textContent, "这里只能开始、停止和继续，其他操作请到闪购助手里。");
+  assert.equal(els.desc.textContent, "这里只能开始、停止和继续，其他操作请到闪购里。");
   // renderFlashPanel 把 gated 交给主句
   const pels = makeEls(doc);
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
   F.renderFlashPanel(doc, pels, paused, { now: NOW, gated: true });
-  assert.equal(pels.headline.textContent, "已暂停：确认框里点了取消。要在闪购助手的面板上点继续。");
+  assert.equal(pels.headline.textContent, "已暂停：确认框里点了取消。要在闪购的面板上点继续。");
   F.renderFlashPanel(doc, pels, paused, { now: NOW });
   assert.equal(pels.headline.textContent, "已暂停：确认框里点了取消。");
 });
@@ -778,26 +778,26 @@ test("renderFlashControls：显隐、禁用、按钮上的字、旁边那句、�
   assert.ok(!els.stop.classList.contains("hidden") && els.stop.disabled === true);
   assert.equal(els.resume.textContent, "正在发送…");
   assert.ok(els.note.classList.contains("hidden"));
-  assert.equal(els.desc.textContent, "这里只能开始、停止和继续，其他操作请到闪购助手里。");
+  assert.equal(els.desc.textContent, "这里只能开始、停止和继续，其他操作请到闪购里。");
   F.renderFlashControls(doc, els, view(idle({ app_version: "0.7.3" }), {}));
   assert.ok(["start", "stop", "resume"].every((k) => els[k].classList.contains("hidden")));
   assert.ok(!els.note.classList.contains("hidden"));
-  assert.equal(els.note.textContent, "闪购助手 0.8.0 起才能从这里开始、停止。");
-  assert.equal(els.desc.textContent, "这里只显示状态。要操作，请到闪购助手里。", "一颗都没有：换回第一步那句，不和版本句打架");
+  assert.equal(els.note.textContent, "闪购 0.8.0 起才能从这里开始、停止。");
+  assert.equal(els.desc.textContent, "这里只显示状态。要操作，请到闪购里。", "一颗都没有：换回第一步那句，不和版本句打架");
   F.renderFlashControls(doc, els, view({ conn: "unreachable" }, {}));
   assert.ok(els.note.classList.contains("hidden"));
-  assert.equal(els.desc.textContent, "闪购助手开着以后，这里能开始、停止和继续。", "发布闸开着、连不上：0.20.0 起最底下换成这句");
+  assert.equal(els.desc.textContent, "闪购开着以后，这里能开始、停止和继续。", "发布闸开着、连不上：0.20.0 起最底下换成这句");
   F.renderFlashControls(doc, els, view(idle(), { armed: true }));
   assert.ok(!els.start.classList.contains("hidden") && els.start.disabled === false);
   assert.equal(els.start.textContent, "再点一次开始");
   assert.ok(!els.note.classList.contains("hidden"));
-  assert.equal(els.note.textContent, "闪购助手里开着自动发 Giveaway 的话，会一起开始发。");
-  assert.equal(els.desc.textContent, "这里只能开始、停止和继续，其他操作请到闪购助手里。");
+  assert.equal(els.note.textContent, "闪购里开着自动发 Giveaway 的话，会一起开始发。");
+  assert.equal(els.desc.textContent, "这里只能开始、停止和继续，其他操作请到闪购里。");
 });
 
 test("最底下那句：发布闸开着、够不着闪购助手（连不上、读不出、正在查看）时写「闪购助手开着以后……」；闸关着、连得上但没有键可出时照旧", () => {
-  const ONCE_OPEN = "闪购助手开着以后，这里能开始、停止和继续。";
-  const STATUS_ONLY = "这里只显示状态。要操作，请到闪购助手里。";
+  const ONCE_OPEN = "闪购开着以后，这里能开始、停止和继续。";
+  const STATUS_ONLY = "这里只显示状态。要操作，请到闪购里。";
   const doc = makeFlashDoc();
   const desc = (state, ui) => {
     const els = ctlEls(doc);
@@ -827,8 +827,8 @@ test("最底下那句：发布闸开着、够不着闪购助手（连不上、�
   }
   // 连得上、有键：照旧
   assert.equal(view(calm(), {}).unreached, false);
-  assert.equal(desc(calm(), {}), "这里只能开始、停止和继续，其他操作请到闪购助手里。");
-  assert.equal(desc(calm(), { gated: true }), "这里只能停止，其他操作请到闪购助手里。");
+  assert.equal(desc(calm(), {}), "这里只能开始、停止和继续，其他操作请到闪购里。");
+  assert.equal(desc(calm(), { gated: true }), "这里只能停止，其他操作请到闪购里。");
 });
 
 test("开始、停止换键后的 1.5 秒里新换出来的那颗不收点击（flashStopTooSoon）：没换过键、满 1.5 秒、时钟往回走都不挡", () => {
@@ -844,14 +844,14 @@ test("开始、停止换键后的 1.5 秒里新换出来的那颗不收点击（
 });
 
 test("顶栏按钮：浮层关着时到的指令结果还没看过（unseenResult）就照「要处理」变色、title 写同一句；本来就要处理的不变；没有状态照旧不出现", () => {
-  assert.deepEqual(F.flashButtonState(idle(), 0), { hidden: false, attn: false, title: "闪购助手 · 未开始" });
-  assert.deepEqual(F.flashButtonState(idle(), 0, false), { hidden: false, attn: false, title: "闪购助手 · 未开始" });
-  assert.deepEqual(F.flashButtonState(idle(), 0, true), { hidden: false, attn: true, title: "闪购助手 · 要处理" });
-  assert.deepEqual(F.flashButtonState(calm(), 0, true), { hidden: false, attn: true, title: "闪购助手 · 要处理" });
-  assert.deepEqual(F.flashButtonState({ conn: "unreachable" }, 0, true), { hidden: false, attn: true, title: "闪购助手 · 要处理" },
+  assert.deepEqual(F.flashButtonState(idle(), 0), { hidden: false, attn: false, title: "闪购 · 未开始" });
+  assert.deepEqual(F.flashButtonState(idle(), 0, false), { hidden: false, attn: false, title: "闪购 · 未开始" });
+  assert.deepEqual(F.flashButtonState(idle(), 0, true), { hidden: false, attn: true, title: "闪购 · 要处理" });
+  assert.deepEqual(F.flashButtonState(calm(), 0, true), { hidden: false, attn: true, title: "闪购 · 要处理" });
+  assert.deepEqual(F.flashButtonState({ conn: "unreachable" }, 0, true), { hidden: false, attn: true, title: "闪购 · 要处理" },
                    "连不上时到的（停止试了 11 次没发出）也一样");
   assert.deepEqual(F.flashButtonState(idle({ attention: ["page"] }), 0, true), F.flashButtonState(idle({ attention: ["page"] }), 0));
-  assert.deepEqual(F.flashButtonState(null, 0, true), { hidden: true, attn: false, title: "闪购助手" });
+  assert.deepEqual(F.flashButtonState(null, 0, true), { hidden: true, attn: false, title: "闪购" });
   // 浮层里的胶囊不跟着变：它照状态写
   assert.deepEqual(F.flashChip(idle(), 0), { tone: "idle", text: "未开始" });
 });
@@ -860,7 +860,7 @@ test("renderFlashNote：认不出的代码放进 translate=\"no\" 的 span；纯
   const doc = makeFlashDoc();
   const el = doc.createElement("p");
   F.renderFlashNote(doc, el, result("cooldown_x"));
-  assert.equal(el.textContent, "闪购助手没有接受：cooldown_x");
+  assert.equal(el.textContent, "闪购没有接受：cooldown_x");
   assert.equal(el.querySelector(".flash-code").getAttribute("translate"), "no");
   F.renderFlashNote(doc, el, "与本地服务断开，正在重连——稍候再试。");
   assert.equal(el.textContent, "与本地服务断开，正在重连——稍候再试。");

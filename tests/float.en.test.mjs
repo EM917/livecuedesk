@@ -155,7 +155,7 @@ test("弹幕上的标记是英文：类别胶囊、琥珀理由", () => {
 test("float.html 的静态文字都挂着英文（G5 在 Python 里按同一套规则查整页，这里钉住 id 和 data-en 都在）", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../web/float.html", import.meta.url), "utf8");
-  assert.match(html, /<title data-en="Floating Window · TikTok Live Translator">浮窗 · TikTok 直播同传<\/title>/);
+  assert.match(html, /<title data-en="Floating Window · LiveCueDesk">浮窗 · LiveCueDesk<\/title>/);
   assert.match(html, /id="f-empty"[^>]*data-en="Waiting for the first caption…"/);
   assert.match(html, /aria-label="弹幕" data-en-aria-label="Comments"/);
   assert.match(html, /<button id="f-end-back"[^>]*data-en="Show Main Window">回到主窗口<\/button>/);

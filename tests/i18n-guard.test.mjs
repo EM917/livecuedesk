@@ -56,7 +56,7 @@ test("中文页：守卫不执行，L 还是 i18n.js 的那个，各模块照旧
   assert.equal(ctx.L, L0, "块里的 var L 不能把全局的 L 换掉");
   assert.equal(ctx.I18N_, undefined, "守卫那一块没执行");
   assert.equal(ctx.UI_LANG, "zh");
-  assert.equal(ctx.alertTitle(2), "(2) 疑似违禁词 · TikTok 直播同传");
+  assert.equal(ctx.alertTitle(2), "(2) 疑似违禁词 · LiveCueDesk");
   assert.equal(ctx.selfcheckSummary({ fail: 0, warn: 0, total: 11 }).text, "全部通过");
   assert.equal(ctx.shareButtonText(true, 2).text, "手机同看 · 2 人");
   assert.equal(ctx.switchButtonLabel(null, "").text, "确认换主播");

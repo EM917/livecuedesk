@@ -143,7 +143,7 @@ function runDesktop() {
   root.setAttribute("lang", "en");
   root.lang = "en";                                  // i18n.js 读的是 documentElement.lang
   const document = {
-    documentElement: root, body: new FakeEl("body"), title: "TikTok Live Translator", hidden: false,
+    documentElement: root, body: new FakeEl("body"), title: "LiveCueDesk", hidden: false,
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => new FakeEl(tag),
     createElementNS: (_, tag) => new FakeEl(tag),
@@ -741,10 +741,10 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   const note = () => page.el("app-version").textContent;
   assert.equal(page.el("update-text").textContent, "Version 1.3.0 is available");
   assert.equal(page.el("update-link").textContent, "Release Notes");
-  assert.equal(page.document.title, "TikTok Live Translator", "回放的更新提示不改标题");
+  assert.equal(page.document.title, "LiveCueDesk", "回放的更新提示不改标题");
   page.push({ type: "update_available", version: "1.3.1", can_auto: false, url: "https://example.invalid/dl" });
   assert.equal(page.el("update-link").textContent, "Download New Version");
-  assert.equal(page.document.title, "Update Available · TikTok Live Translator");
+  assert.equal(page.document.title, "Update Available · LiveCueDesk");
   const btn = page.el("update-btn");
   btn.click();                                                            // 直播中：先要再点一次
   assert.equal(btn.textContent, "Click Again to Update. Monitoring pauses and resumes afterward.");

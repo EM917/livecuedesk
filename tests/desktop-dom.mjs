@@ -139,7 +139,7 @@ export function runDesktop(lang = "en") {
   root.lang = lang === "en" ? "en" : "zh-CN";                                  // i18n.js 读的是 documentElement.lang
   const docListeners = {};                          // document 上的监听（visibilitychange 等），docFire() 触发
   const document = {
-    documentElement: root, body: new FakeEl("body"), title: "TikTok Live Translator", hidden: false,
+    documentElement: root, body: new FakeEl("body"), title: "LiveCueDesk", hidden: false,
     visibilityState: "visible",
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => new FakeEl(tag),

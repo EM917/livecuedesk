@@ -69,6 +69,16 @@ const lines = f => (read(f) || '').split('\n').filter(Boolean);
 const mode = f => (fs.statSync(f).mode & 0o777).toString(8);
 const aliveP = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const stripTime = l => { const i = l.indexOf('  '); return i < 0 ? l : l.slice(i + 2); };   // 运行日志每行 `时间  内容`
+// 0.30.0 改名时加的:--base 是冻住的老后台,名字还是旧的;只套在老后台(--base)一侧的输出上(老字 → 新字),新一侧一个字不动。以后 --base 换成 0.30.0 以后的版本时这张表可以删。
+// 每条带锚:F4 通知正文末尾的「再打开闪购助手」两边都没换,不能碰。
+const RENAME_TABLE = [
+  ['以前用过闪购助手,按中文', '以前用过闪购,按中文'],
+  ['zh|闪购助手|', 'zh|闪购|'],
+  ['en|Flash Sale Helper|', 'en|LiveCueDesk|'],
+  ['choose|闪购助手¦', 'choose|闪购¦'],
+  ['name|闪购助手¦', 'name|闪购¦'],
+];
+const unrename = t => RENAME_TABLE.reduce((x, [o, n]) => x.split(o).join(n), t);
 const walk = (d, rel = '') => {
   const out = [];
   let ents = [];
@@ -469,7 +479,8 @@ await run('P1', async () => {
       const r = await runOnce(launcher, env, args, 20000);
       code = r.code; files = walk(k.root);
     }
-    return { code, went, files, log: lines(k.log).map(stripTime).map(l => norm(k, l)), notify: notesOf(k).map(j => norm(k, `${j.lang}|${j.title}|${j.text}`)) };
+    const ren = which === 'base' ? unrename : x => x;
+    return { code, went, files, log: lines(k.log).map(stripTime).map(l => ren(norm(k, l))), notify: notesOf(k).map(j => ren(norm(k, `${j.lang}|${j.title}|${j.text}`))) };
   };
   const scenarios = [
     ['没有 Chrome(没开账号功能)', {}],
@@ -511,7 +522,8 @@ await run('P1', async () => {
     const stopped = [];
     for (const port of [ports[0], ports[3]]) stopped.push(await stopChildByPidfile(path.join(k.root, `launcher-${port}.pid`), { launcher }));
     await waitFor(() => stopped.every(s => !s.pid || !aliveP(s.pid)), 6000);
-    return { code: r.code, child: !!child, files, osa: osaCalls(k).map(c => `${c.kind}|${c.params.map(x => normF(k, x)).join('¦')}`), ...splitLog(lines(k.log).map(stripTime).map(l => normF(k, l))), notify: notesOf(k).map(j => normF(k, `${j.lang}|${j.title}|${j.text}`)), slots: read(path.join(k.root, 'slots.json')) };
+    const ren = which === 'base' ? unrename : x => x;
+    return { code: r.code, child: !!child, files, osa: osaCalls(k).map(c => ren(`${c.kind}|${c.params.map(x => normF(k, x)).join('¦')}`)), ...splitLog(lines(k.log).map(stripTime).map(l => ren(normF(k, l)))), notify: notesOf(k).map(j => ren(normF(k, `${j.lang}|${j.title}|${j.text}`))), slots: read(path.join(k.root, 'slots.json')) };
   };
   const frontScenarios = [
     ['F1 前台入口(两个账号、什么都没开着、没设 FSA_TEST_PAIRS、假 osascript 选第 2 行)', 'F1', { pairs: false, answers: { FAKE_OSA_CHOOSE: '2' }, child: true }, '没放出第二个窗口也走新入口'],
@@ -1160,7 +1172,7 @@ await run('P8', async () => {
       const L = startKeep(BASE, envFor(k, { ports, chrome: coldChromeOf(k), cold: true, ...o }), args);
       const went = await waitFor(() => /启动专用 Chrome/.test(read(k.log) || ''), 40000, 300);
       await sleep(300);
-      baseRes = { went: !!went, pidIsMe: read(path.join(k.root, `launcher-${ports[0]}.pid`)) === String(L.c.pid), log: lines(k.log).map(stripTime).map(l => l.replace(/进程号 \d+/g, '进程号 N').replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:PORT').split(k.C).join('<C>')) };
+      baseRes = { went: !!went, pidIsMe: read(path.join(k.root, `launcher-${ports[0]}.pid`)) === String(L.c.pid), log: lines(k.log).map(stripTime).map(unrename).map(l => l.replace(/进程号 \d+/g, '进程号 N').replace(/127\.0\.0\.1:\d+/g, '127.0.0.1:PORT').split(k.C).join('<C>')) };
       await L.stop();
       try { holder.kill('SIGKILL'); } catch {}
     }

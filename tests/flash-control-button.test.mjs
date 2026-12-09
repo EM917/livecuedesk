@@ -37,11 +37,11 @@ const text = (page, id) => page.el(id).textContent;
 for (const lang of ["zh", "en"]) {
   const name = (s) => s + "（" + lang + "）";
   const T = (zh, en) => (lang === "en" ? en : zh);
-  const ONLY_HERE = T("这里只能开始、停止和继续，其他操作请到闪购助手里。",
-                      "Only Start, Stop and Resume work here. Do everything else in Flash Sale Helper.");
-  const STATUS_ONLY = T("这里只显示状态。要操作，请到闪购助手里。", "This panel only shows status. Make changes in Flash Sale Helper.");
+  const ONLY_HERE = T("这里只能开始、停止和继续，其他操作请到闪购里。",
+                      "Only Start, Stop and Resume work here. Do everything else in Flash Sale.");
+  const STATUS_ONLY = T("这里只显示状态。要操作，请到闪购里。", "This panel only shows status. Make changes in Flash Sale.");
   // 发布闸开着、够不着闪购助手（连不上、读不出、正在查看）时最底下那句（0.20.0 起）
-  const ONCE_OPEN = T("闪购助手开着以后，这里能开始、停止和继续。", "Once Flash Sale Helper is open, you can start, stop and resume here.");
+  const ONCE_OPEN = T("闪购开着以后，这里能开始、停止和继续。", "Once Flash Sale is open, you can start, stop and resume here.");
   const GONE = { conn: "unreachable", stale: false, products: [], alerts: [], attention: [], control: null };
   const start = (page) => page.el("flash-start");
 
@@ -69,7 +69,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(text(page, "flash-resume"), T("继续", "Resume"));
     push(page, { conn: "unreachable", stale: false, products: [], alerts: [], attention: [], control: null });
     assert.deepEqual(visible(page), ["flash-open"], "连不上：只剩「打开」");
-    assert.equal(text(page, "flash-desc"), ONCE_OPEN, "一颗都没有、发布闸开着：说闪购助手开着以后这里能做什么");
+    assert.equal(text(page, "flash-desc"), ONCE_OPEN, "一颗都没有、发布闸开着：说闪购开着以后这里能做什么");
     assert.ok(hidden(page, "flash-ctl-note"));
     push(page, Object.assign({}, GONE, { conn: "bad_response" }));
     assert.equal(text(page, "flash-desc"), ONCE_OPEN, "读不出也一样");
@@ -78,7 +78,7 @@ for (const lang of ["zh", "en"]) {
   });
 
   test(name("发布闸：hello 的 flash_start_enabled 不是 true 就当关着，「开始」「继续」不出、最底下那句只说停止；重连的 hello 为准"), () => {
-    const ONLY_STOP = T("这里只能停止，其他操作请到闪购助手里。", "Only Stop works here. Do everything else in Flash Sale Helper.");
+    const ONLY_STOP = T("这里只能停止，其他操作请到闪购里。", "Only Stop works here. Do everything else in Flash Sale.");
     for (const gate of [undefined, false, "true", 1, null]) {
       const page = opened(idle(), gate === undefined ? {} : { flash_start_enabled: gate });
       assert.deepEqual(visible(page), ["flash-open"], String(gate));
@@ -89,8 +89,8 @@ for (const lang of ["zh", "en"]) {
       assert.deepEqual(visible(page), ["flash-stop", "flash-open"], "继续也在闸后面：" + String(gate));
       assert.deepEqual(usable(page), ["flash-stop", "flash-open"]);
       assert.equal(text(page, "flash-desc"), ONLY_STOP);
-      assert.equal(text(page, "flash-headline"), T("已暂停：确认框里点了取消。要在闪购助手的面板上点继续。",
-        "Paused: a confirmation was canceled. Resume it from the Flash Sale Helper panel."), "没有「继续」按钮：照旧指到面板上");
+      assert.equal(text(page, "flash-headline"), T("已暂停：确认框里点了取消。要在闪购的面板上点继续。",
+        "Paused: a confirmation was canceled. Resume it from the Flash Sale panel."), "没有「继续」按钮：照旧指到面板上");
       page.el("flash-stop").click();                              // 刚露出来就点：那个位置上从来没有「开始」，不算换键
       assert.deepEqual(sent(page), [{ type: "flash_control", action: "stop" }], "停止不受闸管，也不被换键防连点挡");
     }
@@ -105,7 +105,7 @@ for (const lang of ["zh", "en"]) {
     const page = opened(idle({ app_version: "0.7.3" }));
     assert.deepEqual(visible(page), ["flash-open"]);
     assert.ok(!hidden(page, "flash-ctl-note"));
-    assert.equal(text(page, "flash-ctl-note"), T("闪购助手 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale Helper 0.8.0 or later."));
+    assert.equal(text(page, "flash-ctl-note"), T("闪购 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale 0.8.0 or later."));
     assert.equal(text(page, "flash-desc"), STATUS_ONLY);
     push(page, idle({ app_version: "dev-build" }));
     assert.deepEqual(visible(page), ["flash-start", "flash-open"], "认不出的版本：照常出，回来 404 / 405 再说");
@@ -134,8 +134,8 @@ for (const lang of ["zh", "en"]) {
     start(page).click();
     assert.equal(text(page, "flash-start"), T("再点一次开始", "Click Again to Start"));
     assert.ok(!hidden(page, "flash-ctl-note"));
-    assert.equal(text(page, "flash-ctl-note"), T("闪购助手里开着自动发 Giveaway 的话，会一起开始发。",
-      "If Auto-publish giveaways is on in Flash Sale Helper, giveaways start too."));
+    assert.equal(text(page, "flash-ctl-note"), T("闪购里开着自动发 Giveaway 的话，会一起开始发。",
+      "If Auto-publish giveaways is on in Flash Sale, giveaways start too."));
     const [arm] = sent(page);
     assert.deepEqual(Object.keys(arm).sort(), ["action", "id", "step", "type"]);
     assert.deepEqual([arm.type, arm.action, arm.step], ["flash_control", "start", "arm"]);
@@ -293,14 +293,14 @@ for (const lang of ["zh", "en"]) {
     const page = opened(idle());
     result(page, "start", "busy");
     assert.ok(!hidden(page, "flash-note"));
-    assert.equal(text(page, "flash-note"), T("闪购助手没有接受：正忙，稍等再试。", "Flash Sale Helper declined: It’s busy. Try again in a moment."));
+    assert.equal(text(page, "flash-note"), T("闪购没有接受：正忙，稍等再试。", "Flash Sale declined: It’s busy. Try again in a moment."));
     result(page, "start", "cooldown_x");
-    assert.equal(text(page, "flash-note"), T("闪购助手没有接受：", "Flash Sale Helper declined: ") + "cooldown_x");
+    assert.equal(text(page, "flash-note"), T("闪购没有接受：", "Flash Sale declined: ") + "cooldown_x");
     const code = page.el("flash-note").children[0];
     assert.equal(code.getAttribute("translate"), "no");
     result(page, "start", "no_token");
-    assert.equal(text(page, "flash-note"), T("没有发出：读不到闪购助手的控制密钥。确认它是 0.8.0 以上，重开它以后再试。",
-      "Not sent: Couldn’t read Flash Sale Helper’s control key. Make sure it’s 0.8.0 or later, reopen it, then try again."));
+    assert.equal(text(page, "flash-note"), T("没有发出：读不到闪购的控制密钥。确认它是 0.8.0 以上，重开它以后再试。",
+      "Not sent: Couldn’t read Flash Sale’s control key. Make sure it’s 0.8.0 or later, reopen it, then try again."));
     result(page, "start", null);
     assert.ok(hidden(page, "flash-note"));
   });
@@ -312,7 +312,7 @@ for (const lang of ["zh", "en"]) {
     push(page, idle());                                           // 30 秒：后端收掉 control……
     result(page, "start", "not_seen");                            // ……另发 not_seen
     assert.ok(!hidden(page, "flash-note"));
-    assert.equal(text(page, "flash-note"), T("30 秒内没看到闪购助手开始运行。", "Flash Sale Helper didn’t show as running within 30 sec."));
+    assert.equal(text(page, "flash-note"), T("30 秒内没看到闪购开始运行。", "Flash Sale didn’t show as running within 30 sec."));
     push(page, calm());                                           // 35 秒：开始运行了
     assert.ok(hidden(page, "flash-note"), "生效了：那句收掉（浮层关着也收）");
     page.el("flash-btn").click();
@@ -323,9 +323,9 @@ for (const lang of ["zh", "en"]) {
     push(page, idle());
     assert.ok(hidden(page, "flash-note"));
     // open 没打开的那句：不是哪个动作的结果，状态怎么变都不收
-    page.push({ type: "notice", where: "flash", text: "Couldn’t open Flash Sale Helper (open returned 1)." });
+    page.push({ type: "notice", where: "flash", text: "Couldn’t open Flash Sale (open returned 1)." });
     push(page, calm());
-    assert.equal(text(page, "flash-note"), "Couldn’t open Flash Sale Helper (open returned 1).");
+    assert.equal(text(page, "flash-note"), "Couldn’t open Flash Sale (open returned 1).");
   });
 
   test(name("焦点：按下的那颗变成不能点或藏起来时挪到 #flash-ctl（不滚动）；鼠标点的（焦点不在按钮上）不去动"), () => {
@@ -365,8 +365,8 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!page.el("flash-btn").classList.contains("attn"), "不变橙");
     // 胶囊和顶栏按钮的 title / aria-label 也不写「未开始」（读起来像没开起来），写按钮上同一句
     assert.equal(text(page, "flash-state"), T("正在开始…", "Starting…"));
-    assert.equal(page.el("flash-btn").getAttribute("aria-label"), T("闪购助手 · 正在开始…", "Flash Sale Helper · Starting…"));
-    assert.equal(text(page, "flash-headline"), T("正在开始…（闪购助手在刷新页面）", "Starting… (Flash Sale Helper is reloading the page)"));
+    assert.equal(page.el("flash-btn").getAttribute("aria-label"), T("闪购 · 正在开始…", "Flash Sale · Starting…"));
+    assert.equal(text(page, "flash-headline"), T("正在开始…（闪购在刷新页面）", "Starting… (Flash Sale is reloading the page)"));
     assert.ok(!page.el("flash-headline").classList.contains("attn"), "不出红字");
     assert.equal(text(page, "flash-start"), T("正在开始…", "Starting…"));
     assert.equal(start(page).disabled, true);
@@ -375,12 +375,12 @@ for (const lang of ["zh", "en"]) {
     result(page, "start", "not_seen");
     assert.ok(page.el("flash-btn").classList.contains("attn"), "30 秒后：照原规则变色");
     assert.ok(page.el("flash-headline").classList.contains("attn"));
-    assert.equal(text(page, "flash-note"), T("30 秒内没看到闪购助手开始运行。", "Flash Sale Helper didn’t show as running within 30 sec."));
+    assert.equal(text(page, "flash-note"), T("30 秒内没看到闪购开始运行。", "Flash Sale didn’t show as running within 30 sec."));
   });
 
   test(name("停止还在排队（stop_pending）：武装作废、开始不能点，旁边写排队那句，胶囊和顶栏按钮的 title 写「正在停止…」，主句不写「还没开始运行」；送到了照旧"), () => {
     const QUEUED = T("有一个停止还在排队，等它送到页面再开始。", "A Stop is still queued. Start again once it reaches the page.");
-    const NOT_STARTED = T("闪购助手开着，但还没开始运行。", "Flash Sale Helper is open but hasn’t started.");
+    const NOT_STARTED = T("闪购开着，但还没开始运行。", "Flash Sale is open but hasn’t started.");
     const page = opened(idle());
     assert.equal(text(page, "flash-headline"), NOT_STARTED);
     start(page).click();                                          // 武装着
@@ -390,7 +390,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(text(page, "flash-start"), T("开始", "Start"), "不能点了：武装作废");
     assert.equal(text(page, "flash-ctl-note"), QUEUED);
     assert.equal(text(page, "flash-state"), T("正在停止…", "Stopping…"));
-    assert.equal(page.el("flash-btn").getAttribute("aria-label"), T("闪购助手 · 正在停止…", "Flash Sale Helper · Stopping…"));
+    assert.equal(page.el("flash-btn").getAttribute("aria-label"), T("闪购 · 正在停止…", "Flash Sale · Stopping…"));
     assert.ok(hidden(page, "flash-headline"), "主句不写「还没开始运行」");
     page.advance(500);
     start(page).click();
@@ -408,11 +408,11 @@ for (const lang of ["zh", "en"]) {
     // 在运行（没暂停）、停止在排队：胶囊和顶栏按钮的 title 也写「正在停止…」，不写「运行中」
     push(page, calm({ stop_pending: true }));
     assert.equal(text(page, "flash-state"), T("正在停止…", "Stopping…"));
-    assert.equal(page.el("flash-btn").getAttribute("aria-label"), T("闪购助手 · 正在停止…", "Flash Sale Helper · Stopping…"));
+    assert.equal(page.el("flash-btn").getAttribute("aria-label"), T("闪购 · 正在停止…", "Flash Sale · Stopping…"));
   });
 
   test(name("浮层关着时到的失败结果：顶栏按钮变橙、title 写「要处理」，那句话留到打开时看；打开即算看过；那句话收掉时橙色跟着收掉"), () => {
-    const NOT_SEEN = T("30 秒内没看到闪购助手开始运行。", "Flash Sale Helper didn’t show as running within 30 sec.");
+    const NOT_SEEN = T("30 秒内没看到闪购开始运行。", "Flash Sale didn’t show as running within 30 sec.");
     const btn = (page) => page.el("flash-btn");
     const attn = (page) => btn(page).classList.contains("attn");
     const label = (page) => btn(page).getAttribute("aria-label");
@@ -425,7 +425,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(hidden(page, "flash-panel") && !attn(page));
     result(page, "start", "not_seen");                            // 30 秒后：没看到开始运行。状态照旧是「未开始」，本来不变色
     assert.ok(attn(page), "顶栏上看得出这一下没成");
-    assert.equal(label(page), T("闪购助手 · 要处理", "Flash Sale Helper · Needs attention"));
+    assert.equal(label(page), T("闪购 · 要处理", "Flash Sale · Needs attention"));
     assert.equal(btn(page).title, label(page));
     // 别的浮层开合、点在外面、新的一份状态、重连的 hello（带着状态）都不收：没看过的还是没看过
     page.el("share-btn").click();
@@ -438,7 +438,7 @@ for (const lang of ["zh", "en"]) {
     btn(page).click();                                            // 打开
     assert.ok(!hidden(page, "flash-panel"));
     assert.ok(!attn(page), "打开即算看过：按钮恢复原色");
-    assert.equal(label(page), T("闪购助手 · 未开始", "Flash Sale Helper · Not started"));
+    assert.equal(label(page), T("闪购 · 未开始", "Flash Sale · Not started"));
     assert.ok(!hidden(page, "flash-note"));
     assert.equal(text(page, "flash-note"), NOT_SEEN, "那句话打开时还看得到");
     btn(page).click();                                            // 关上：那句话照旧收掉，也不再变色
@@ -474,7 +474,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(attn(page));
     btn(page).click();
     assert.ok(!attn(page));
-    assert.equal(label(page), T("闪购助手 · 没在运行", "Flash Sale Helper · Not running"));
+    assert.equal(label(page), T("闪购 · 没在运行", "Flash Sale · Not running"));
   });
 
   test(name("停止防连点：「开始」换成「停止」后的 1.5 秒里不收点击（开始生效后它顶到「开始」的位置）；之后正常；一直露着、页面刚加载就露着、连不上以后又连上的不挡"), () => {
@@ -627,7 +627,7 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
     }
   }
   assert.match(panel, /<p id="flash-note" class="flash-note hidden" aria-live="polite"><\/p>/);
-  assert.match(panel, /<p id="flash-desc" class="share-desc" data-en="This panel only shows status\. Make changes in Flash Sale Helper\.">这里只显示状态。要操作，请到闪购助手里。<\/p>/);
+  assert.match(panel, /<p id="flash-desc" class="share-desc" data-en="This panel only shows status\. Make changes in Flash Sale\.">这里只显示状态。要操作，请到闪购里。<\/p>/);
   assert.match(html, /<script src="\/static\/flash\.js\?v=8"><\/script>\n {2}<script src="\/static\/recap\.js\?v=3"><\/script>\n {2}<script src="\/static\/app\.js\?v=108"><\/script>/);
 });
 

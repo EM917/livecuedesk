@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const A = require("../web/alerts.js");
 
-const BASE = "TikTok 直播同传";
+const BASE = "LiveCueDesk";
 const fresh = () => ({ unseen: 0, restoreTo: null });
 
 test("回放的报警永远不改标题", () => {
@@ -27,9 +27,9 @@ test("窗口在前台时不改标题：人看得见", () => {
 
 test("窗口在后台时逐条累加，回到前台恢复原标题", () => {
   let s = A.noteAlert(fresh(), { type: "alert" }, false, BASE);
-  assert.equal(s.title, "(1) 疑似违禁词 · TikTok 直播同传");
+  assert.equal(s.title, "(1) 疑似违禁词 · LiveCueDesk");
   s = A.noteAlert(s, { type: "alert" }, false, s.title);
-  assert.equal(s.title, "(2) 疑似违禁词 · TikTok 直播同传");
+  assert.equal(s.title, "(2) 疑似违禁词 · LiveCueDesk");
   assert.equal(s.restoreTo, BASE);            // 记的是第一条之前的标题，不是提醒本身
   const back = A.noteActive(s, s.title);
   assert.equal(back.title, BASE);
@@ -37,24 +37,24 @@ test("窗口在后台时逐条累加，回到前台恢复原标题", () => {
 });
 
 test("回到前台时没有未看的报警就不动标题", () => {
-  assert.equal(A.noteActive(fresh(), "有新版本 · TikTok 直播同传").title, null);
+  assert.equal(A.noteActive(fresh(), "有新版本 · LiveCueDesk").title, null);
 });
 
 test("期间别的提示改过标题（有新版本）就留着它", () => {
   let s = A.noteAlert(fresh(), { type: "alert" }, false, BASE);
-  const back = A.noteActive(s, "有新版本 · TikTok 直播同传");
+  const back = A.noteActive(s, "有新版本 · LiveCueDesk");
   assert.equal(back.title, null);
   // 提示改过标题之后又来报警：回到前台时恢复成那条提示，不是更早的标题
   s = A.noteAlert(fresh(), { type: "alert" }, false, BASE);
-  s = A.noteAlert(s, { type: "alert" }, false, "有新版本 · TikTok 直播同传");
-  assert.equal(A.noteActive(s, s.title).title, "有新版本 · TikTok 直播同传");
+  s = A.noteAlert(s, { type: "alert" }, false, "有新版本 · LiveCueDesk");
+  assert.equal(A.noteActive(s, s.title).title, "有新版本 · LiveCueDesk");
 });
 
 test("只认 alertTitle 自己设的标题，不按标题里的中文认", () => {
   for (const n of [1, 2, 12]) assert.equal(A.isAlertTitle(A.alertTitle(n)), true);
   assert.equal(A.isAlertTitle(BASE), false);
-  assert.equal(A.isAlertTitle("有新版本 · TikTok 直播同传"), false);
-  assert.equal(A.isAlertTitle("(2) 有新版本 · TikTok 直播同传"), false);   // 开头像条数也不算
+  assert.equal(A.isAlertTitle("有新版本 · LiveCueDesk"), false);
+  assert.equal(A.isAlertTitle("(2) 有新版本 · LiveCueDesk"), false);   // 开头像条数也不算
   assert.equal(A.isAlertTitle(""), false);
   assert.equal(A.isAlertTitle(null), false);
 });

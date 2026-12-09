@@ -75,7 +75,7 @@ test("不设语言：UI_LANG 是 zh，L/LN 交出中文，程序名是中文", (
   assert.equal(i18n.UI_LANG, "zh");
   assert.equal(i18n.L("开始翻译", "Start"), "开始翻译");
   assert.equal(i18n.LN(1, "1 项", "1 item", "{n} items"), "1 项");
-  assert.equal(i18n.APP_NAME, "TikTok 直播同传");
+  assert.equal(i18n.APP_NAME, "LiveCueDesk");
 });
 
 test("英文：L 交出英文，英文缺了（null/undefined）退回中文，不会显示 null", () => {
@@ -85,7 +85,7 @@ test("英文：L 交出英文，英文缺了（null/undefined）退回中文，�
   assert.equal(i18n.L("开始翻译", null), "开始翻译");
   assert.equal(i18n.L("开始翻译", undefined), "开始翻译");
   assert.equal(i18n.L("", ""), "");
-  assert.equal(i18n.APP_NAME, "TikTok Live Translator");
+  assert.equal(i18n.APP_NAME, "LiveCueDesk");
 });
 
 test("英文 LN：n 为 1（含字符串 \"1\"）用单数，其余用复数", () => {

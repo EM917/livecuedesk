@@ -141,7 +141,7 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
   };
   const own = (el) => Object.assign(el, { ownerDocument: document });
   const document = {
-    documentElement: root, body: new FakeEl("body"), title: "TikTok Live Translator", hidden: false,
+    documentElement: root, body: new FakeEl("body"), title: "LiveCueDesk", hidden: false,
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => own(new FakeEl(tag)),
     createElementNS: (_, tag) => own(new FakeEl(tag)),

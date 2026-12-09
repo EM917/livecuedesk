@@ -45,13 +45,13 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "flash-btn"), "首页也在");
     assert.ok(page.body.classList.contains("has-flash-btn"));
     assert.ok(!attn(page));
-    assert.equal(btn(page).title, T("闪购助手 · 运行中", "Flash Sale Helper · Running"));
+    assert.equal(btn(page).title, T("闪购 · 运行中", "Flash Sale · Running"));
     assert.equal(btn(page).getAttribute("aria-label"), btn(page).title);
     page.push({ type: "status", state: "live", detail: "" });
     assert.ok(!hidden(page, "flash-btn"), "直播中也在");
     page.push({ type: "flash_sale", conn: "unreachable", stale: false, products: [], alerts: [], attention: [] });
     assert.ok(!hidden(page, "flash-btn") && !attn(page), "连不上：照样露出、不变色");
-    assert.equal(btn(page).title, T("闪购助手 · 没在运行", "Flash Sale Helper · Not running"));
+    assert.equal(btn(page).title, T("闪购 · 没在运行", "Flash Sale · Not running"));
   });
 
   test(name("变色：后端 attention 非空，或有没看过的问题记录；打开浮层才算看过，记进 localStorage"), () => {
@@ -60,7 +60,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!attn(page));
     page.push(Object.assign({ type: "flash_sale" }, calm({ attention: ["paused"], paused_reason: "awaiting_approval" })));
     assert.ok(attn(page));
-    assert.equal(btn(page).title, T("闪购助手 · 要处理", "Flash Sale Helper · Needs attention"));
+    assert.equal(btn(page).title, T("闪购 · 要处理", "Flash Sale · Needs attention"));
     page.push(Object.assign({ type: "flash_sale" }, calm({ alerts: SAMPLE.alerts })));   // 只有一条没看过的 ❌
     assert.ok(attn(page), "未读的问题记录也变色");
     assert.equal(page.store.get("flashSeen"), undefined);
@@ -213,7 +213,7 @@ for (const lang of ["zh", "en"]) {
     const page = loadDesktop({ lang });
     const gone = { conn: "unreachable", stale: false, products: [], alerts: [], attention: [], app_found: false };
     hello(page, { flash_sale: gone });
-    assert.ok(!hidden(page, "flash-btn"), "没找到 .app 也有按钮（后端只在 9334 像闪购助手时才给这份状态）");
+    assert.ok(!hidden(page, "flash-btn"), "没找到 .app 也有按钮（后端只在 9334 像闪购时才给这份状态）");
     btn(page).click();
     assert.ok(hidden(page, "flash-open"));
     assert.ok(!hidden(page, "flash-ctl-note"));
@@ -233,11 +233,11 @@ for (const lang of ["zh", "en"]) {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm() });
     btn(page).click();
-    page.push({ type: "notice", where: "flash", text: "Couldn’t open Flash Sale Helper (open returned 1)." });
-    assert.equal(page.el("flash-note").textContent, "Couldn’t open Flash Sale Helper (open returned 1).");
+    page.push({ type: "notice", where: "flash", text: "Couldn’t open Flash Sale (open returned 1)." });
+    assert.equal(page.el("flash-note").textContent, "Couldn’t open Flash Sale (open returned 1).");
     assert.ok(!hidden(page, "flash-note"));
     page.push({ type: "notice", text: "elsewhere" });             // 不带 where 的不写进来
-    assert.equal(page.el("flash-note").textContent, "Couldn’t open Flash Sale Helper (open returned 1).");
+    assert.equal(page.el("flash-note").textContent, "Couldn’t open Flash Sale (open returned 1).");
     btn(page).click();
     assert.ok(hidden(page, "flash-note"));
   });
@@ -332,7 +332,7 @@ test("按钮在浮窗之后、换主播之前，浮层紧跟着它；文字是�
   assert.ok(html.indexOf('id="flash-btn"') < html.indexOf('id="flash-panel"'));
   assert.ok(html.indexOf('id="flash-panel"') < html.indexOf('id="switch-btn"'));
   assert.match(tag, /class="btn flash-btn hidden"/);
-  assert.match(tag, /title="闪购助手" data-en-title="Flash Sale Helper"/);
+  assert.match(tag, /title="闪购" data-en-title="Flash Sale"/);
   assert.match(tag, /aria-expanded="false" aria-controls="flash-panel"/);
   assert.match(tag, /<span class="btn-label" data-en="Flash Sale">闪购<\/span>/);
   assert.match(tag, /<svg class="i" aria-hidden="true"><use href="#i-flash"\/><\/svg>/);

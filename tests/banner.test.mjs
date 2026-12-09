@@ -423,7 +423,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(note.textContent.includes(ownTxt), note.textContent);
     const link = note.children.find((el) => el.tagName === "A");
     assert.equal(link.textContent, W.howTo);
-    assert.equal(link.href, "https://github.com/EM917/tiktok-live-translator#" + W.zipAnchor);
+    assert.equal(link.href, "https://github.com/EM917/livecuedesk#" + W.zipAnchor);
     assert.equal(link.target, "_blank");
     // README 里真有这个锚点，那一节列的是同一份清单，并写明审计日志在 logs/
     const at = readme.indexOf('<a id="' + W.zipAnchor + '"></a>');

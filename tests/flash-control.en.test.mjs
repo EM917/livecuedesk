@@ -29,7 +29,7 @@ const calm = (extra = {}) => st(Object.assign({ attention: [], app_version: "0.9
   products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) }, extra));
 const idle = (extra = {}) => calm(Object.assign({ running: false, paused_reason: "not_started" }, extra));
 const result = (error, action = "start") => F.flashResultLine({ type: "flash_control_result", action, ok: false, error });
-const STARTING = "Starting… (Flash Sale Helper is reloading the page)";
+const STARTING = "Starting… (Flash Sale is reloading the page)";
 
 test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "en");
@@ -39,7 +39,7 @@ test("按钮：Start / Stop / Resume / Click Again to Start，在途、等生效
   assert.equal(F.flashControlView(idle(), {}).start.text, "Start");
   assert.equal(F.flashControlView(idle(), { armed: true }).start.text, "Click Again to Start");
   assert.equal(english(F.flashControlView(idle(), { armed: true }).note.text),
-               "If Auto-publish giveaways is on in Flash Sale Helper, giveaways start too.");
+               "If Auto-publish giveaways is on in Flash Sale, giveaways start too.");
   assert.equal(english(F.flashControlView(idle({ stop_pending: true }), {}).note.text),
                "A Stop is still queued. Start again once it reaches the page.");
   assert.deepEqual(F.flashChip(idle({ stop_pending: true }), 0), { tone: "idle", text: "Stopping…" });
@@ -55,7 +55,7 @@ test("按钮：Start / Stop / Resume / Click Again to Start，在途、等生效
 
 test("按钮旁边那句：版本门槛、页面没准备好、确认框弹着", () => {
   assert.equal(english(F.flashControlView(idle({ app_version: "0.7.3" }), {}).note.text),
-               "Start and Stop need Flash Sale Helper 0.8.0 or later.");
+               "Start and Stop need Flash Sale 0.8.0 or later.");
   // 页面没准备好：照 /status 的 page 那句（decisions-step2），认不出的代码原样，连 page 都没有时才是通用的那句
   assert.equal(english(F.flashControlView(idle({ page: "login_required", paused_reason: null }), {}).note.text),
                "The dedicated Chrome is on the TikTok sign-in page. Sign in to continue.");
@@ -82,9 +82,9 @@ test("浮层最底下那句：有开始、停止、继续时一句，一颗都�
   const els = {};
   for (const k of ["start", "stop", "resume", "note", "desc"]) els[k] = doc.createElement("p");
   F.renderFlashControls(doc, els, F.flashControlView(calm(), {}));
-  assert.equal(els.desc.textContent, "Only Start, Stop and Resume work here. Do everything else in Flash Sale Helper.");
+  assert.equal(els.desc.textContent, "Only Start, Stop and Resume work here. Do everything else in Flash Sale.");
   F.renderFlashControls(doc, els, F.flashControlView(idle({ app_version: "0.7.3" }), {}));
-  assert.equal(els.desc.textContent, "This panel only shows status. Make changes in Flash Sale Helper.");
+  assert.equal(els.desc.textContent, "This panel only shows status. Make changes in Flash Sale.");
 });
 
 test("浮层最底下那句：发布闸开着、够不着闪购助手时 Once Flash Sale Helper is open…；闸关着照旧是 This panel only shows status.", () => {
@@ -93,22 +93,22 @@ test("浮层最底下那句：发布闸开着、够不着闪购助手时 Once Fl
   for (const k of ["start", "stop", "resume", "note", "desc"]) els[k] = doc.createElement("p");
   for (const state of [{ conn: "unreachable" }, { conn: "bad_response" }, { conn: "checking" }]) {
     F.renderFlashControls(doc, els, F.flashControlView(state, {}));
-    assert.equal(english(els.desc.textContent), "Once Flash Sale Helper is open, you can start, stop and resume here.", state.conn);
+    assert.equal(english(els.desc.textContent), "Once Flash Sale is open, you can start, stop and resume here.", state.conn);
     F.renderFlashControls(doc, els, F.flashControlView(state, { gated: true }));
-    assert.equal(english(els.desc.textContent), "This panel only shows status. Make changes in Flash Sale Helper.", state.conn);
+    assert.equal(english(els.desc.textContent), "This panel only shows status. Make changes in Flash Sale.", state.conn);
   }
 });
 
 test("本程序这边的代码：Not sent / Sent, but… / no control interface / this app hit an error", () => {
   const want = {
-    no_status: "Not sent: Flash Sale Helper’s status didn’t come through just now.",
-    no_token: "Not sent: Couldn’t read Flash Sale Helper’s control key. Make sure it’s 0.8.0 or later, reopen it, then try again.",
+    no_status: "Not sent: Flash Sale’s status didn’t come through just now.",
+    no_token: "Not sent: Couldn’t read Flash Sale’s control key. Make sure it’s 0.8.0 or later, reopen it, then try again.",
     unreachable: "Not sent: Couldn’t connect to 127.0.0.1:9334.",
     no_answer: "Sent, but 127.0.0.1:9334 didn’t answer within 2 sec. Check whether the status changes.",
     bad_reply: "Sent, but the reply couldn’t be read. Check whether the status changes.",
-    no_control: "This version of Flash Sale Helper has no control interface.",
+    no_control: "This version of Flash Sale has no control interface.",
     failed: "Couldn’t handle the command: this app hit an error. Details are in the terminal.",
-    local_only: "Not sent: A local script can only stop Flash Sale Helper. Start and Resume have to be clicked in this app.",
+    local_only: "Not sent: A local script can only stop Flash Sale. Start and Resume have to be clicked in this app.",
     not_confirmed: "Not sent: Start needs two clicks, the second 0.4 to 6 sec after the first. Click twice again.",
     in_flight: "Not sent: Start or Resume is still being sent. Once it has a result, click Stop again.",
   };
@@ -117,9 +117,9 @@ test("本程序这边的代码：Not sent / Sent, but… / no control interface 
 });
 
 test("等满 30 秒没看到生效：只说状态里没显示，不说没执行", () => {
-  assert.equal(english(result("not_seen", "start").text), "Flash Sale Helper didn’t show as running within 30 sec.");
-  assert.equal(english(result("not_seen", "stop").text), "Flash Sale Helper didn’t show as stopped within 30 sec.");
-  assert.equal(english(result("not_seen", "resume").text), "Flash Sale Helper didn’t show as resumed within 30 sec.");
+  assert.equal(english(result("not_seen", "start").text), "Flash Sale didn’t show as running within 30 sec.");
+  assert.equal(english(result("not_seen", "stop").text), "Flash Sale didn’t show as stopped within 30 sec.");
+  assert.equal(english(result("not_seen", "resume").text), "Flash Sale didn’t show as resumed within 30 sec.");
 });
 
 test("闪购助手 409 的代码：Flash Sale Helper declined: 加契约里的意思；认不出的原样；别的 HTTP 状态", () => {
@@ -140,13 +140,13 @@ test("闪购助手 409 的代码：Flash Sale Helper declined: 加契约里的�
     error: "The page reported an error.",
   };
   for (const [code, text] of Object.entries(want)) {
-    assert.equal(english(result(code).text), "Flash Sale Helper declined: " + text, code);
+    assert.equal(english(result(code).text), "Flash Sale declined: " + text, code);
   }
   // no_response：Start、Resume 是说不准有没有执行的那句；Stop 照旧（旧版回它就是没执行，再点一次停止是安全的）
   assert.equal(result("no_response", "resume").text, result("no_response", "start").text);
   assert.equal(english(result("no_response", "stop").text),
-               "Flash Sale Helper declined: The page didn’t respond. This command won’t be carried out later.");
-  assert.deepEqual(result("cooldown_x"), { text: "Flash Sale Helper declined: ", code: "cooldown_x" });
+               "Flash Sale declined: The page didn’t respond. This command won’t be carried out later.");
+  assert.deepEqual(result("cooldown_x"), { text: "Flash Sale declined: ", code: "cooldown_x" });
   assert.equal(english(result("http_403").text), "Not accepted: 127.0.0.1:9334 replied with HTTP 403.");
 });
 
@@ -157,12 +157,12 @@ test("停止再试：Retrying… 和旁边那句；拒在确认框、验证码�
   assert.equal(english(v.note.text), "Stop hasn’t been accepted yet. Trying again every 3 sec for up to 30 sec.");
   assert.equal(english(F.flashControlView({ conn: "unreachable", control: retrying }, {}).note.text), v.note.text);
   assert.equal(english(result("awaiting_approval", "stop").text),
-               "Flash Sale Helper declined Stop: A confirmation is open in the dedicated Chrome. Confirm or cancel it there, then click Stop again.");
+               "Flash Sale declined Stop: A confirmation is open in the dedicated Chrome. Confirm or cancel it there, then click Stop again.");
   assert.equal(english(result("captcha", "stop").text),
-               "Flash Sale Helper declined Stop: There’s a CAPTCHA on the page in the dedicated Chrome. Solve it there, then click Stop again.");
+               "Flash Sale declined Stop: There’s a CAPTCHA on the page in the dedicated Chrome. Solve it there, then click Stop again.");
   const tried = (error, tries) => F.flashResultLine({ type: "flash_control_result", action: "stop", ok: false, error, tries });
   assert.equal(english(tried("unreachable", 11).text), "Tried 11 times. Not sent: Couldn’t connect to 127.0.0.1:9334.");
-  assert.equal(english(tried("busy", 2).text), "Tried 2 times. Flash Sale Helper declined: It’s busy. Try again in a moment.");
+  assert.equal(english(tried("busy", 2).text), "Tried 2 times. Flash Sale declined: It’s busy. Try again in a moment.");
 });
 
 test("发布闸关着：最底下那句 Only Stop works here.、版本那句只说 Stop；主句照旧叫人去面板上点 Resume", () => {
@@ -170,12 +170,12 @@ test("发布闸关着：最底下那句 Only Stop works here.、版本那句只�
   const els = {};
   for (const k of ["start", "stop", "resume", "note", "desc"]) els[k] = doc.createElement("p");
   F.renderFlashControls(doc, els, F.flashControlView(calm(), { gated: true }));
-  assert.equal(english(els.desc.textContent), "Only Stop works here. Do everything else in Flash Sale Helper.");
+  assert.equal(english(els.desc.textContent), "Only Stop works here. Do everything else in Flash Sale.");
   assert.equal(english(F.flashControlView(idle({ app_version: "0.7.3" }), { gated: true }).note.text),
-               "Stop needs Flash Sale Helper 0.8.0 or later.");
+               "Stop needs Flash Sale 0.8.0 or later.");
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
   assert.equal(english(F.flashLines(paused, 0, { gated: true })[0].text),
-               "Paused: a confirmation was canceled. Resume it from the Flash Sale Helper panel.");
+               "Paused: a confirmation was canceled. Resume it from the Flash Sale panel.");
 });
 
 test("开始后的过渡：Starting… (Flash Sale Helper is reloading the page)；继续是 Resuming…；和后端同一张表", () => {
@@ -191,7 +191,7 @@ test("开始后的过渡：Starting… (Flash Sale Helper is reloading the page)
   assert.deepEqual(F.flashLines(s, 0).map(F.flashLineText), [STARTING]);
   const button = F.flashButtonState(s, 0);
   assert.equal(button.attn, false, "按钮不变色");
-  assert.equal(button.title, "Flash Sale Helper · Starting…", "不写 Not started：读起来像没开起来");
+  assert.equal(button.title, "Flash Sale · Starting…", "不写 Not started：读起来像没开起来");
   assert.deepEqual(F.flashChip(s, 0), { tone: "idle", text: "Starting…" });
   assert.deepEqual(F.flashChip(Object.assign(clone(s), { control: { action: "resume", phase: "waiting" } }), 0),
                    { tone: "idle", text: "Resuming…" });
@@ -202,7 +202,7 @@ test("确认框里点了取消的暂停：浮层顶部有 Resume 时主句只说
   assert.deepEqual(F.flashLines(paused, 0).map(F.flashLineText).map(english), ["Paused: a confirmation was canceled."]);
   const old = calm({ paused_reason: "user_interaction", attention: ["paused"], app_version: "0.7.3" });
   assert.deepEqual(F.flashLines(old, 0).map(F.flashLineText).map(english),
-                   ["Paused: a confirmation was canceled. Resume it from the Flash Sale Helper panel."]);
+                   ["Paused: a confirmation was canceled. Resume it from the Flash Sale panel."]);
 });
 
 test("不续开原因和卡片序号", () => {

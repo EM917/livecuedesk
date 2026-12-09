@@ -1432,7 +1432,7 @@ function startStatusServer(getStatus, control) {
       if (srv.listening) return;
       told = true;
       const zh = `开始、停止请在页面面板上点:LiveCueDesk现在管不到闪购。闪购每 5 秒再试一次,能连上就自动接上,不用再打开一次。(原因:接口端口 ${STATUS_PORT} 被占着)`;
-      const en = `Use Start and Stop on the page panel: the control hub can't reach Flash Sale right now. Flash Sale retries every 5 seconds and reconnects by itself; no need to open it again. (Cause: its port ${STATUS_PORT} is taken.)`;
+      const en = `Use Start and Stop on the page panel: LiveCueDesk can't reach Flash Sale right now. Flash Sale retries every 5 seconds and reconnects by itself; no need to open it again. (Cause: its port ${STATUS_PORT} is taken.)`;
       log(zh); notify(zh, en);
     }, PORT_BUSY_MS);
   });
@@ -1618,7 +1618,7 @@ async function main() {
       if (up) { try { fs.writeFileSync(PIDFILE, String(old)); } catch {} }   // 它是好的才还给它;它卡死了不还,pid 文件留着自己的
       if (up) { log(`上一个闪购助手(进程号 ${old})还在正常回话,这个是多余的,退出`); process.exit(0); }
       const zh = `不用再点,闪购正在接着打开。LiveCueDesk上的开始、停止要是不灵,请在页面面板上点。原因:上一个闪购卡住了。想让LiveCueDesk重新管上:打开「活动监视器」,找到名叫 node、PID 那一栏是 ${old} 的那一行,点窗口上方带 ✕ 的按钮,选「强制退出」`;
-      const en = `No need to click again: Flash Sale is opening. If Start and Stop in the control hub don't work, use them on the page panel. Cause: the previous Flash Sale is stuck. To let the control hub reach it again, open Activity Monitor, find the row named node whose PID is ${old}, click the ✕ button at the top, and choose Force Quit.`;
+      const en = `No need to click again: Flash Sale is opening. If Start and Stop in LiveCueDesk don't work, use them on the page panel. Cause: the previous Flash Sale is stuck. To let LiveCueDesk reach it again, open Activity Monitor, find the row named node whose PID is ${old}, click the ✕ button at the top, and choose Force Quit.`;
       log(`上一个闪购(进程号 ${old})没有退出、也不回话:不等了,接手往下走`); notify(zh, en);
     }
   }

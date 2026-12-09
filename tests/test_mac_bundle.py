@@ -137,8 +137,8 @@ on_macos = pytest.mark.skipif(sys.platform != "darwin", reason="用系统自己�
 
 
 def test_the_bundle_names_are_the_app_name_pair():
-    assert BUNDLE_NAMES == {"en": "TikTok Live Translator", "zh-Hans": "TikTok 直播同传",
-                            "zh-Hant": "TikTok 直播同传"}
+    assert BUNDLE_NAMES == {"en": "LiveCueDesk", "zh-Hans": "LiveCueDesk",
+                            "zh-Hant": "LiveCueDesk"}
 
 
 def test_info_plist_localizes_the_name_but_keeps_the_finder_name():
@@ -147,7 +147,7 @@ def test_info_plist_localizes_the_name_but_keeps_the_finder_name():
     assert info["CFBundleLocalizations"] == ["en", "zh-Hans", "zh-Hant"]
     lproj = sorted(p.name[:-len(".lproj")] for p in (CONTENTS / "Resources").glob("*.lproj"))
     assert lproj == sorted(info["CFBundleLocalizations"])
-    # 访达保持文件名（用户决定 5）：设了它，中文系统的访达里显示「TikTok 直播同传」，
+    # 访达保持文件名（用户决定 5）：设了它，中文系统的访达里显示「LiveCueDesk」，
     # 程序和 README 里「双击 TikTok Live Translator.app」的指引就对不上了
     assert "LSHasLocalizedDisplayName" not in info
     assert info["CFBundleExecutable"] == LAUNCHER.name
@@ -196,7 +196,7 @@ def test_the_strings_reader_rejects_what_it_cannot_read(tmp_path):
                                    ["ja-JP"], ["es-MX"]])
 def test_the_dock_name_and_the_ui_agree_on_chinese(prefs):
     """复审（english-e2e）：以前只有 en、zh-Hans 两份，繁体中文系统上 macOS 挑 en.lproj，Dock 叫
-    TikTok Live Translator，界面却是中文（用户决定 2：中文系统叫「TikTok 直播同传」）。用系统自己
+    LiveCueDesk，界面却是中文（用户决定 2：中文系统叫「LiveCueDesk」）。用系统自己
     挑本地化的那个函数核对：程序名是中文，当且仅当界面按系统语言解析成中文。"""
     foundation = pytest.importorskip("Foundation")
     info = plistlib.loads((CONTENTS / "Info.plist").read_bytes())
@@ -221,7 +221,7 @@ def test_macos_parses_the_strings_the_same_way(lang):
 # osascript 的参数里。NO_MAIN、NO_FINDER 以前叫人放回「tiktok-live-translator 文件夹」，
 # 而 release 的 ZIP 解出来叫「TikTok Live Translator」（release.sh 的 --prefix），I3 改成
 # 「它原来所在的那个文件夹」；别的字没动
-DIALOG_TITLE = "TikTok 直播同传 · TikTok Live Translator"
+DIALOG_TITLE = "LiveCueDesk"
 NO_MAIN = (
     "找不到程序文件。\\n\\n请把「TikTok Live Translator」放回它原来所在的那个文件夹里再双击。"
     "想常驻可以把它拖到 Dock——但不要把它拖出文件夹。",
@@ -289,7 +289,7 @@ FOLDER_DENIED = (
     "macOS 没让本程序读它所在的文件夹（{dir}），读文件时系统返回「{why}」。\n\n"
     "照下面做一次：\n"
     "1. 点「打开系统设置」，在「隐私与安全性」→「文件与文件夹」里找到本程序（TikTok Live Translator 或 "
-    "TikTok 直播同传），打开它下面{folder}的开关。\n"
+    "LiveCueDesk），打开它下面{folder}的开关。\n"
     "2. 列表里没有它时，到「隐私与安全性」→「完全磁盘访问权限」，点「+」，在选文件的窗口里按 ⌘⇧G，"
     "粘贴下面输入框里的路径后回车、点「打开」，再把它的开关打开。\n"
     "3. 重新双击本程序。\n\n"
@@ -297,7 +297,7 @@ FOLDER_DENIED = (
     "本程序不会自己改系统设置。",
     "macOS didn’t let the app read the folder it’s in ({dir}). Reading a file there returned “{why}”.\n\n"
     "Do this once:\n"
-    "1. Click Open System Settings. In Privacy & Security > Files & Folders, find TikTok Live Translator "
+    "1. Click Open System Settings. In Privacy & Security > Files & Folders, find TikTok Live Translator or LiveCueDesk "
     "and turn on {folder}.\n"
     "2. If it isn’t in that list, go to Privacy & Security > Full Disk Access, click +, press ⌘⇧G in the "
     "file window, paste the path from the box below, press Return, click Open, and turn on its switch.\n"

@@ -669,13 +669,13 @@ def test_the_desktop_window_title_follows_unseen_alerts():
     assert window_attention.expose_attention(window) is not None
     call = window.exposed["set_attention"]                 # 页面里是 pywebview.api.set_attention
     assert call(2, "page-a", 1) is True
-    assert window.titles == ["(2) 疑似违禁词 · TikTok 直播同传"]   # 与 web/alerts.js 的 alertTitle 一致
+    assert window.titles == ["(2) 疑似违禁词 · LiveCueDesk"]   # 与 web/alerts.js 的 alertTitle 一致
     assert call(2, "page-a", 2) is False                  # 条数没变：不重设
     assert call(0, "page-a", 3) is True                   # 中控回到窗口
-    assert window.titles[-1] == "TikTok 直播同传"
+    assert window.titles[-1] == "LiveCueDesk"
     assert call(3, "page-a", 3) is False                  # JS 桥里晚到的旧调用：丢掉
     assert call(3, "page-a", 2) is False
-    assert window.titles[-1] == "TikTok 直播同传"
+    assert window.titles[-1] == "LiveCueDesk"
     assert call(1, "page-b", 1) is True                   # 刷新后的页面从头数 seq，照认
     assert window.titles[-1].startswith("(1) ")
     assert len(window.titles) == 3

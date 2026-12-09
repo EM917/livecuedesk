@@ -1038,7 +1038,7 @@ def test_fda_steps_name_the_interpreter_paths_not_the_bundle():
         assert "「{}」".format(path) in text
     assert "python3.14、python3.13" in text and "⌘⇧G" in text
     assert "完全磁盘访问权限" in text and "按 ⌘Q 完全退出本程序，再打开它。" in text
-    assert "TikTok Live Translator" not in text and "TikTok 直播同传" not in text
+    assert "LiveCueDesk" not in text and "LiveCueDesk" not in text
     assert not any(word in text for word in GUESSED_LABELS)
 
 
@@ -1113,9 +1113,9 @@ def test_started_from_terminal_reads_the_environment(monkeypatch):
 def test_blocked_message_and_selfcheck_row_use_the_runtime_paths(monkeypatch, tmp_path):
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: ["/opt/x/bin/python3.12"])
     message = browser_only_message(3, {"chrome": "blocked_by_system"})
-    assert "「/opt/x/bin/python3.12」" in message and "TikTok Live Translator" not in message
+    assert "「/opt/x/bin/python3.12」" in message and "LiveCueDesk" not in message
     row = selfcheck._browser_login_row({"chrome": "blocked_by_system"})
-    assert "「/opt/x/bin/python3.12」" in row["fix"] and "TikTok Live Translator" not in row["fix"]
+    assert "「/opt/x/bin/python3.12」" in row["fix"] and "LiveCueDesk" not in row["fix"]
 
 
 # ---- 专家审查 I8、S2、U10：步骤分行、路径单独一行、删掉再加、权限范围、4003110 那句单独在第一行 ----
@@ -1400,6 +1400,6 @@ def _doc_text(name):
 @pytest.mark.parametrize("name", ["docs/faq.md", "docs/faq.zh-CN.md", "README.md#en", "README.md#zh"])
 def test_readme_does_not_tell_the_operator_to_add_the_bundle(name):
     text = _doc_text(name)
-    assert 'add "TikTok Live Translator"' not in text
-    assert "加入「TikTok Live Translator」" not in text
+    assert 'add "LiveCueDesk"' not in text
+    assert "加入「LiveCueDesk」" not in text
     assert "cannot_decrypt" in text and "⌘⇧G" in text

@@ -174,10 +174,10 @@ def test_the_real_app_name_and_window_title_match_the_golden_sentences():
     """spec §8.1：Python 的模板与 web/alerts.js 的拼接中文键不同、G3 聚合不到，改由同一份金句
     两边各钉一次（node 那边是 tests/alerts.en.test.mjs）。"""
     golden = _golden()
-    assert i18n.APP_NAME == "TikTok 直播同传"
+    assert i18n.APP_NAME == "LiveCueDesk"
     assert i18n.text(i18n.APP_NAME, "en") == golden["app_name_en"]
     title = window_attention.attention_title(2)
-    assert i18n.text(title, "zh") == "(2) 疑似违禁词 · TikTok 直播同传"
+    assert i18n.text(title, "zh") == "(2) 疑似违禁词 · LiveCueDesk"
     assert i18n.text(title, "en") == golden["window_title_2_en"]
     assert window_attention.attention_title(0) is i18n.APP_NAME
     assert window_attention.DEFAULT_TITLE is i18n.APP_NAME
@@ -189,9 +189,9 @@ def test_the_real_title_follows_the_page_language():
     assert attention.set_attention(3, "p", 1) is True
     assert attention.set_lang("en") is True
     assert attention.set_attention(0, "p", 2) is True
-    assert window.titles == ["(3) 疑似违禁词 · TikTok 直播同传",
-                             "(3) Possible Banned Terms · TikTok Live Translator",
-                             "TikTok Live Translator"]
+    assert window.titles == ["(3) 疑似违禁词 · LiveCueDesk",
+                             "(3) Possible Banned Terms · LiveCueDesk",
+                             "LiveCueDesk"]
     assert _plain(window.titles)
 
 
@@ -371,17 +371,17 @@ def test_windows_toasts_escape_xml_and_double_every_single_quote(bilingual_notic
 def test_the_real_notification_reads_in_both_languages():
     assert alert_notify.command("darwin", lang="en") == [
         "osascript", "-e", 'display notification "New banned-term alert. Open the window to '
-                           'review it." with title "TikTok Live Translator"']
+                           'review it." with title "LiveCueDesk"']
     assert alert_notify.command("linux", which=_which, lang="en") == [
-        "/usr/bin/notify-send", "TikTok Live Translator",
+        "/usr/bin/notify-send", "LiveCueDesk",
         "New banned-term alert. Open the window to review it."]
     script = base64.b64decode(alert_notify.command("win32", lang="en")[-1]).decode("utf-16-le")
-    assert ("<text>TikTok Live Translator</text><text>New banned-term alert. Open the window to "
+    assert ("<text>LiveCueDesk</text><text>New banned-term alert. Open the window to "
             "review it.</text>") in script
     assert not CJK.search(script)
     # 中文：与改造前逐字节相同（上面 test_chinese_notifications_are_byte_identical_to_before）
     assert alert_notify.command("linux", which=_which) == [
-        "/usr/bin/notify-send", "TikTok 直播同传", "有新的疑似违禁词报警，请查看窗口"]
+        "/usr/bin/notify-send", "LiveCueDesk", "有新的疑似违禁词报警，请查看窗口"]
 
 
 def test_the_menu_bar_fallback_name_is_rendered_as_plain_str(monkeypatch, tmp_path):
@@ -417,8 +417,8 @@ def test_the_menu_bar_fallback_name_is_rendered_as_plain_str(monkeypatch, tmp_pa
         with i18n.use(lang):
             macbrand.brand_mac_app(tmp_path)            # 没有图标文件：设完名字就返回
         names[lang] = (info["CFBundleName"], info["CFBundleDisplayName"])
-    assert names == {"zh": ("TikTok 直播同传", "TikTok 直播同传"),
-                     "en": ("TikTok Live Translator", "TikTok Live Translator")}
+    assert names == {"zh": ("LiveCueDesk", "LiveCueDesk"),
+                     "en": ("LiveCueDesk", "LiveCueDesk")}
     assert _plain(names["zh"] + names["en"])
 
 
@@ -575,4 +575,4 @@ def test_the_other_copy_dialog_reaches_the_system_as_plain_text_in_both_language
     assert "另一份程序" in zh[-1] or "程序已经在运行" in zh[-1]
     assert not CJK.search(en[-1]) and "copy" in en[-1]
     text, title = native_dialog.messagebox_args(note, lang="en")
-    assert _plain((text, title)) and not CJK.search(text) and title == "TikTok Live Translator"
+    assert _plain((text, title)) and not CJK.search(text) and title == "LiveCueDesk"

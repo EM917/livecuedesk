@@ -62,7 +62,7 @@ def test_every_pair_form_strips_back_to_chinese():
             steps = "".join(names)
             await self.server.status("error", str(exc))
             out = msg
-            title = "TikTok 直播同传"
+            title = "LiveCueDesk"
             short = detail[:80]
             clean = strip_query(detail)
             return text, done, joined, steps, out, title, short, clean
@@ -82,7 +82,7 @@ def test_every_pair_form_strips_back_to_chinese():
             steps = i18n.L("", "").join(names)
             await self.server.status("error", i18n.of(exc))
             out = i18n.render(msg)
-            title = i18n.text("TikTok 直播同传", "en")
+            title = i18n.text("LiveCueDesk", "en")
             short = bimap(lambda s: s[:80], detail)
             clean = bimap(strip_query, detail)
             return text, done, joined, steps, out, title, short, clean
@@ -268,7 +268,7 @@ def test_html_data_en_and_the_marker_are_invisible():
     base = _d('''
         <!doctype html>
         <html lang="zh-CN">
-        <head><title>TikTok 直播同传</title></head>
+        <head><title>LiveCueDesk</title></head>
         <body><span id="s" class="a">待机</span>
         <pre>  两个空格</pre></body></html>
     ''')
@@ -276,7 +276,7 @@ def test_html_data_en_and_the_marker_are_invisible():
         <!doctype html>
         <!-- i18n: done -->
         <html lang="zh-CN">
-        <head><title data-en="TikTok Live Translator">TikTok 直播同传</title></head>
+        <head><title data-en="LiveCueDesk">LiveCueDesk</title></head>
         <body><span id="s" data-en="Ready" class="a">待机</span>
         <pre>  两个空格</pre></body></html>
     ''')
@@ -313,7 +313,7 @@ def test_literals_replaced_by_constants_that_resolve_to_them():
             asr = next((c for c in checks if c.get("name") == "语音识别"), None)
             status("ended", "直播已结束。可以往下翻看这一场的字幕，"
                             "或在上方输入新的直播间地址。")
-            title("TikTok 直播同传")
+            title("LiveCueDesk")
             return asr
     '''
     new = '''
@@ -330,7 +330,7 @@ def test_literals_replaced_by_constants_that_resolve_to_them():
             title(APP_NAME)
             return asr
     '''
-    others = {"app/i18n.py": 'APP_NAME = "TikTok 直播同传"\n',
+    others = {"app/i18n.py": 'APP_NAME = "LiveCueDesk"\n',
               "app/selfcheck.py": 'NAMES = {"asr": "语音识别", "ffmpeg": "音频组件 ffmpeg"}\n'}
     ok, cmp, why = _const(base, new, others)
     assert ok, why
@@ -341,9 +341,9 @@ def test_literals_replaced_by_constants_that_resolve_to_them():
 
 
 def test_an_existing_constant_may_become_an_alias():
-    base = 'DEFAULT_TITLE = "TikTok 直播同传"\n'
+    base = 'DEFAULT_TITLE = "LiveCueDesk"\n'
     new = 'from .i18n import APP_NAME\nDEFAULT_TITLE = APP_NAME\n'
-    ok, cmp, why = _const(base, new, {"app/i18n.py": 'APP_NAME = "TikTok 直播同传"\n'},
+    ok, cmp, why = _const(base, new, {"app/i18n.py": 'APP_NAME = "LiveCueDesk"\n'},
                           path="app/window_attention.py")
     assert ok, why
     assert [expr for _, _, expr in cmp.mapping] == ["APP_NAME"]
@@ -368,13 +368,13 @@ def test_a_lost_import_is_caught():
 
 
 def test_js_literal_to_top_level_constant():
-    base = 'var t = "TikTok 直播同传";\nfunction f() { return "TikTok 直播同传"; }\n'
-    new = ('var APP_NAME = "TikTok 直播同传";\nvar t = APP_NAME;\n'
+    base = 'var t = "LiveCueDesk";\nfunction f() { return "LiveCueDesk"; }\n'
+    new = ('var APP_NAME = "LiveCueDesk";\nvar t = APP_NAME;\n'
            'function f() { return APP_NAME; }\n')
     ok, cmp, why = C.compare_js("web/alerts.js", base, new)
     assert ok, why
     assert [expr for _, _, expr in cmp.mapping] == ["APP_NAME", "APP_NAME"]
-    ok, _, _ = C.compare_js("web/alerts.js", base, new.replace('"TikTok 直播同传";\nvar t', '"TikTok";\nvar t'))
+    ok, _, _ = C.compare_js("web/alerts.js", base, new.replace('"LiveCueDesk";\nvar t', '"TikTok";\nvar t'))
     assert not ok
 
 

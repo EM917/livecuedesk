@@ -95,7 +95,7 @@ def _left(src):
 
 def test_text_and_attributes_are_swapped_like_apply_static():
     src = '''
-        <html lang="zh-CN"><head><title data-en="TikTok Live Translator">TikTok 直播同传</title></head>
+        <html lang="zh-CN"><head><title data-en="LiveCueDesk">LiveCueDesk</title></head>
         <body>
         <button id="jump" title="回到最新" data-en-title="Jump to latest" data-en="Jump to Latest"><svg><use href="#i"/></svg>回到最新</button>
         <input placeholder="粘贴 API 密钥" data-en-placeholder="Paste API key">
@@ -195,4 +195,4 @@ def test_the_file_url_note_carries_both_languages():
     assert "Don’t open this file directly" in script
     assert "The caption window opens automatically" in script
     assert script.index("请不要直接打开这个文件") < script.index("Don’t open this file directly")  # 先中文
-    assert re.search(r'document\.title\s*=\s*"TikTok 直播同传 · TikTok Live Translator"', script)
+    assert re.search(r'document\.title\s*=\s*"LiveCueDesk"', script)

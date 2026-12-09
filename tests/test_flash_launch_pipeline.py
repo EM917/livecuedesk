@@ -38,22 +38,22 @@ WHERE = "127.0.0.1:9"                      # tests/conftest.py 换过的状态�
 WATCH = pipeline_flash._LAUNCH_WATCH_SEC   # 起来以后再看这么多秒
 
 # 浮层里的六句（和 app/pipeline_flash.py、docs/i18n-style.md 一字不差）
-OPENING = ("正在打开闪购助手…", "Opening Flash Sale Helper…")
-OPENED = ("闪购助手已打开。", "Flash Sale Helper is open.")
-ALREADY = ("闪购助手已经开着，没有再打开一次。刚退出专用 Chrome 的话，等几秒再点。",
-           "Flash Sale Helper is already open. It wasn’t opened again. "
+OPENING = ("正在打开闪购…", "Opening Flash Sale…")
+OPENED = ("闪购已打开。", "Flash Sale is open.")
+ALREADY = ("闪购已经开着，没有再打开一次。刚退出专用 Chrome 的话，等几秒再点。",
+           "Flash Sale is already open. It wasn’t opened again. "
            "If you just quit the dedicated Chrome, wait a few seconds, then click again.")
-UNREADABLE = ("闪购助手现在读不到状态，所以没有再打开一次。过几秒再看；一直这样的话，在专用 Chrome 里按 ⌘Q 退出，再点一次。",
-              "Flash Sale Helper’s status can’t be read right now, so it wasn’t opened again. "
+UNREADABLE = ("闪购现在读不到状态，所以没有再打开一次。过几秒再看；一直这样的话，在专用 Chrome 里按 ⌘Q 退出，再点一次。",
+              "Flash Sale’s status can’t be read right now, so it wasn’t opened again. "
               "Check again in a few seconds. If it stays this way, press ⌘Q in the dedicated Chrome "
               "to quit it, then click again.")
-SILENT = ("闪购助手的后台还开着，但没有回应。在专用 Chrome 里按 ⌘Q 退出，等几秒，再点一次「打开闪购助手」。",
-          "Flash Sale Helper’s background process is still open, but it isn’t responding. "
+SILENT = ("闪购的后台还开着，但没有回应。在专用 Chrome 里按 ⌘Q 退出，等几秒，再点一次「打开闪购助手」。",
+          "Flash Sale’s background process is still open, but it isn’t responding. "
           "Press ⌘Q in the dedicated Chrome to quit it, wait a few seconds, "
           "then click Open Flash Sale Helper again.")
-FAILED = ("闪购助手没能打开，字幕和翻译不受影响。可以再点一次「打开闪购助手」；还是打不开的话，"
+FAILED = ("闪购没能打开，字幕和翻译不受影响。可以再点一次「打开闪购助手」；还是打不开的话，"
           "先用回退文件夹里的入口单独打开闪购助手。",
-          "Flash Sale Helper didn’t open. Captions and translation aren’t affected. "
+          "Flash Sale didn’t open. Captions and translation aren’t affected. "
           "Click Open Flash Sale Helper to try again. If it still doesn’t open, "
           "open Flash Sale Helper on its own from the shortcut in the fallback folder.")
 
@@ -807,7 +807,7 @@ def test_launch_terminal_output_is_identical_in_both_ui_languages(tmp_path, monk
 
 
 def test_the_launch_sentences_use_one_name_and_no_technical_words():
-    """新加的六句：一律叫「闪购助手」/ Flash Sale Helper；不出现 Node、端口号这类词（哪一种技术原因只进终端）；
+    """新加的六句：一律叫「闪购」/ Flash Sale；不出现 Node、端口号这类词（哪一种技术原因只进终端）；
     只写看到的和人能做的，不贴标签、不猜原因（第八条）。"""
     p = bare_pipeline()
     texts = [p._flash_opening_text(), p._flash_opened_text(), p._flash_already_text(), p._flash_unreadable_text(),
@@ -818,7 +818,7 @@ def test_the_launch_sentences_use_one_name_and_no_technical_words():
             pairs.append((str(text), i18n.text(text)))
     assert pairs == [OPENING, OPENED, ALREADY, UNREADABLE, SILENT, FAILED]
     for zh, en in pairs:
-        assert "闪购助手" in zh and "Flash Sale Helper" in en
+        assert "闪购" in zh and "Flash Sale" in en
         assert not CJK.search(en)
         for word in ("Node", "node", "9334", "127.0.0.1", "端口", "launcher", "进程号"):
             assert word not in zh, (word, zh)

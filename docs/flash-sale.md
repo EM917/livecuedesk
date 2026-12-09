@@ -263,7 +263,7 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
 （stale → page → paused → stuck → bad_response → 认不出的提醒代码 → 未读记录），后面跟着只是说明现状的句子
 （商品后台正在打开、还没开始运行……）。只写看到的状态，不写原因（同 CLAUDE.md 第八条的规矩）。
 
-批准不进 `attention`，顶栏按钮不因批准变色；浮层里只写一句（`flashApprovalsLine`：闪购里有 N 件事在等你批准，请到专用 Chrome 里闪购的面板上点「批准」），排在未读问题之后。截止时间也不进 `attention`：`running` 为 true 且 `cutoff_ms` 有值时，浮层最后多一行小字（`flashCutoffLine`，只写设定的钟点，不写「到点后」「已过」；只有这一行时不当大号主句）。两句都只显示，LiveCueDesk里没有批准按钮。
+批准不进 `attention`，顶栏按钮不因批准变色；浮层里只写一句（`flashApprovalsLine`：闪购里有 N 件事在等你批准，请到专用 Chrome 里闪购的面板上点「批准」），排在未读问题之后。截止时间也不进 `attention`：`running` 为 true 且 `cutoff_ms` 有值时，浮层最后多一行小字（`flashCutoffLine`，只写设定的钟点，不写「到点后」「已过」；只有这一行时不当大号主句）。两句都只显示，LiveCueDesk 里没有批准按钮。
 
 ## 8. 「打开闪购助手」
 
@@ -438,7 +438,7 @@ no_list 的也不算：POST /start 先刷新页面，刷新期间 `/status` 会�
 - 等满 30 秒：`control` 收掉。一直没看到生效的另发一条 `{ok: false, error: "not_seen"}`，终端一行，只写看到的，不猜原因；
   看到过生效、只是页面一直没稳下来的不再报，之后照原规则变色。
 - 停止一直排着（比如页面没打开）时，30 秒后照旧写「30 秒内没看到闪购停下」，旁边排队那句一直留着；可以到专用 Chrome 的
-  闪购面板上处理（面板上点开始会让这次停止作废）。几个标签页里有一个没送到时，LiveCueDesk可能先报一次「30 秒内没看到停下」再自己收掉。
+  闪购面板上处理（面板上点开始会让这次停止作废）。几个标签页里有一个没送到时，LiveCueDesk 可能先报一次「30 秒内没看到停下」再自己收掉。
 - 开始的请求没等到回话（`no_answer`、`bad_reply`）时开始键马上放回来；重复开始靠闪购自己挡（开始后 20 秒内回 `busy`，已在运行回
   `already_running`）。开始、继续被回 `no_response` 时浮层写「页面没有回应，说不准有没有执行。先看状态有没有变，不要马上再点。」；
   停止被回 `no_response`（只有旧版闪购会回）仍写「页面没有回应，这个指令不会补做。」。
@@ -717,7 +717,7 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
 
 ## 15. 顶部提示：四类会让闪购停摆的事
 
-中控多半盯着字幕和弹幕，不会去看顶栏「闪购」按钮的颜色。下面四类事，在LiveCueDesk最顶上现有的持续提示（`Pipeline._incident`，
+中控多半盯着字幕和弹幕，不会去看顶栏「闪购」按钮的颜色。下面四类事，在 LiveCueDesk 最顶上现有的持续提示（`Pipeline._incident`，
 和「接口检查」「崩后重启」同一个通道）里各出一条。代码在 `app/pipeline_flash_remind.py`，`_flash_tick` 里每一跳调一次，
 只读轮询交出的状态，不多连闪购任何口、不发任何指令。页面、× 的画法都是现成的，只在 `web/app.js` 的
 `DISMISSABLE_INCIDENTS` 里加了四个 id。
@@ -729,8 +729,8 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
 | `flash:failing` | 连着没执行成 | `paused_reason` 是 `error` | 马上 |
 | `flash:dialog` | 专用 Chrome 里有确认框在等 | `paused_reason` 是 `awaiting_approval` | 连着 10 秒 |
 
-- **自己停了** 只认 `by=auto`。主播在面板上点的停止（`panel`）、LiveCueDesk发的停止（`tlt`）、认不出是谁（`by` 缺、别的字符串、`launcher`）
-  都不出条。`last_stop` 要连着两跳 `page` 是 `ok`、`stop_pending` 不是 true 才读，第一次读到的当基线，所以LiveCueDesk刚打开时就在那里的旧停止
+- **自己停了** 只认 `by=auto`。主播在面板上点的停止（`panel`）、LiveCueDesk 发的停止（`tlt`）、认不出是谁（`by` 缺、别的字符串、`launcher`）
+  都不出条。`last_stop` 要连着两跳 `page` 是 `ok`、`stop_pending` 不是 true 才读，第一次读到的当基线，所以 LiveCueDesk 刚打开时就在那里的旧停止
   不出条。闪购要自己报 `last_stop` 才有这一类；不报的版本里它一直是 null，这一类就不出条。
 - **每天都有的「等你批准」**（`approvals_pending`）和截止时间（`cutoff_ms`）不出条，只留在闪购面板里。验证码、登录页、卡住、
   陈旧、`user_interaction` 也不在这四类里，只让顶栏按钮变色。
@@ -739,9 +739,9 @@ Flash Sale。实测余量和 G10 场景在 `docs/i18n-style.md` §4.2。
 - **手机同看不显示**：四个 id 都在 `app/viewer.py` 的 `PRIVATE_INCIDENT_IDS` 里。
 - **总开关**：设置里「闪购提醒」一行（`web/index.html` 的 `#flash-remind-card`，默认收起），存设置键 `flash_remind_enabled`
   （缺省为真，出厂开）；环境变量 `TLT_FLASH_REMIND=0` 也能关（测试用）。关着时什么都不算：已挂的当场撤掉，状态丢掉，
-  再打开等于LiveCueDesk刚启动（第一次读到的停止只当基线）。设置分组在直播中隐藏；直播中不想看哪一条，点它右边的关闭按钮。
-- **LiveCueDesk没在听时**（下播了、还没开播）闪购退掉不算「没有回应」，连着没在听满 30 秒才当成下播了：这时已挂的撤掉、「确认框」「连续失败」也撤掉、记号清掉，不留到下一场；
-  不满 30 秒（点停止再开始、换直播间的那十来秒）一概不撤不清，没挂的也不新挂。所以「没有回应」「自己停了」只在LiveCueDesk正在翻译的时候提醒，
+  再打开等于 LiveCueDesk 刚启动（第一次读到的停止只当基线）。设置分组在直播中隐藏；直播中不想看哪一条，点它右边的关闭按钮。
+- **LiveCueDesk 没在听时**（下播了、还没开播）闪购退掉不算「没有回应」，连着没在听满 30 秒才当成下播了：这时已挂的撤掉、「确认框」「连续失败」也撤掉、记号清掉，不留到下一场；
+  不满 30 秒（点停止再开始、换直播间的那十来秒）一概不撤不清，没挂的也不新挂。所以「没有回应」「自己停了」只在 LiveCueDesk 正在翻译的时候提醒，
   「确认框」「连续失败」什么时候都提醒。
 - **「没有回应」挂出那一刻**，界面上还挂着的「确认框」「连续失败」先撤下（那时已经说不准了）；
   再连上、事情还在就马上再出；点过 × 的不再出。

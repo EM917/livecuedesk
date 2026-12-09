@@ -1,33 +1,31 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#16213a"/>
-      <stop offset="1" stop-color="#0a0d15"/>
-    </linearGradient>
-  </defs>
-
-  <!-- 圆角方块底 -->
-  <!-- Apple 图标网格：1024 画布里圆角方占 824、四周留 100 透明边距。渲染成 PNG 时
-       必须保留透明底——2026-09-08 之前的 PNG 渲染到了白底上，Dock 里显示成带白框的满幅方块。 -->
-  <rect x="100" y="100" width="824" height="824" rx="188" fill="url(#bg)"/>
-  <g transform="translate(100 100) scale(0.919643) translate(-64 -64)">
-
-  <!-- 对话气泡：青/品红错位残影 + 白色主体（TikTok 色彩语言） -->
-  <g>
-    <path transform="translate(-16,-12)" fill="#25F4EE" opacity="0.95"
-      d="M340,240 L684,240 A90 90 0 0 1 774,330 L774,550 A90 90 0 0 1 684,640 L470,640 L360,724 L360,640 L340,640 A90 90 0 0 1 250,550 L250,330 A90 90 0 0 1 340,240 Z"/>
-    <path transform="translate(16,14)" fill="#FE2C55" opacity="0.95"
-      d="M340,240 L684,240 A90 90 0 0 1 774,330 L774,550 A90 90 0 0 1 684,640 L470,640 L360,724 L360,640 L340,640 A90 90 0 0 1 250,550 L250,330 A90 90 0 0 1 340,240 Z"/>
-    <path fill="#ffffff"
-      d="M340,240 L684,240 A90 90 0 0 1 774,330 L774,550 A90 90 0 0 1 684,640 L470,640 L360,724 L360,640 L340,640 A90 90 0 0 1 250,550 L250,330 A90 90 0 0 1 340,240 Z"/>
-  </g>
-
-  <!-- 译 -->
-  <text x="512" y="543" font-size="286" font-weight="700" text-anchor="middle"
-        font-family="PingFang SC, Hiragino Sans GB, sans-serif" fill="#10151f">译</text>
-
-  <!-- 底部字幕线 -->
-  <rect x="272" y="762" width="480" height="46" rx="23" fill="#ffffff" opacity="0.94"/>
-  <rect x="352" y="840" width="320" height="34" rx="17" fill="#8fa0b8" opacity="0.85"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#20232C"/><stop offset=".5" stop-color="#15171D"/><stop offset="1" stop-color="#0B0C10"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".36"/><stop offset=".1" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset=".4" stop-color="#FFFFFF" stop-opacity=".06"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".08"/></linearGradient>
+<radialGradient id="lift" gradientUnits="userSpaceOnUse" cx="512" cy="100" r="640"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.05"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<linearGradient id="mark" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="702"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#F6F7FA"/><stop offset="1" stop-color="#E2E4EA"/></linearGradient>
+<filter id="tsh" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="16"/></filter>
+<filter id="msh" filterUnits="userSpaceOnUse" x="100" y="100" width="824" height="824"><feGaussianBlur stdDeviation="7"/></filter>
+<radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="695.4" cy="391.6" r="135.52"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.12"/><stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.12"/><stop offset="0.59" stop-color="#FFFFFF" stop-opacity="0.0675"/><stop offset="0.73" stop-color="#FFFFFF" stop-opacity="0.03"/><stop offset="0.86" stop-color="#FFFFFF" stop-opacity="0.0075"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<clipPath id="tileclip"><path d="M322,100 H702 C850.74,100 924,173.26 924,322 V702 C924,850.74 850.74,924 702,924 H322 C173.26,924 100,850.74 100,702 V322 C100,173.26 173.26,100 322,100 Z"/></clipPath>
+</defs>
+<!-- tile: one soft shadow, body, quiet top light, hairline rim -->
+<path d="M322,114 H702 C850.74,114 924,187.26 924,336 V716 C924,864.74 850.74,938 702,938 H322 C173.26,938 100,864.74 100,716 V336 C100,187.26 173.26,114 322,114 Z" fill="#000000" opacity="0.34" filter="url(#tsh)"/>
+<path d="M322,100 H702 C850.74,100 924,173.26 924,322 V702 C924,850.74 850.74,924 702,924 H322 C173.26,924 100,850.74 100,702 V322 C100,173.26 173.26,100 322,100 Z" fill="url(#tile)"/>
+<path d="M322,100 H702 C850.74,100 924,173.26 924,322 V702 C924,850.74 850.74,924 702,924 H322 C173.26,924 100,850.74 100,702 V322 C100,173.26 173.26,100 322,100 Z" fill="url(#lift)"/>
+<path d="M321.8,101 H702.2 C850.14,101 923,173.86 923,321.8 V702.2 C923,850.14 850.14,923 702.2,923 H321.8 C173.86,923 101,850.14 101,702.2 V321.8 C101,173.86 173.86,101 321.8,101 Z" fill="none" stroke="url(#edge)" stroke-width="2"/>
+<!-- faint shadow under the mark -->
+<g transform="translate(0 8)" opacity="0.45" filter="url(#msh)">
+<path d="M610.59,352 H382.6 C315.87,352 283,384.87 283,451.6 V580.4 C283,647.13 315.87,680 382.6,680 H635.4 C702.13,680 735,647.13 735,580.4 V476.41" fill="none" stroke="#000000" stroke-width="44" stroke-linecap="round"/>
+<circle cx="695.4" cy="391.6" r="61.6" fill="#000000"/>
+<rect x="349" y="490" width="204" height="44" rx="22" fill="#000000"/>
+<rect x="349" y="570" width="126" height="44" rx="22" fill="#000000"/>
+</g>
+<!-- soft halo around the lamp -->
+<circle cx="695.4" cy="391.6" r="135.52" fill="url(#glow)" clip-path="url(#tileclip)"/>
+<!-- mark: frame whose top-right corner is a lamp, two caption bars -->
+<path d="M610.59,352 H382.6 C315.87,352 283,384.87 283,451.6 V580.4 C283,647.13 315.87,680 382.6,680 H635.4 C702.13,680 735,647.13 735,580.4 V476.41" fill="none" stroke="url(#mark)" stroke-width="44" stroke-linecap="round"/>
+<circle cx="695.4" cy="391.6" r="61.6" fill="url(#mark)"/>
+<rect x="349" y="490" width="204" height="44" rx="22" fill="url(#mark)"/>
+<rect x="349" y="570" width="126" height="44" rx="22" fill="url(#mark)"/>
 </svg>

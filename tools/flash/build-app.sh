@@ -16,6 +16,7 @@ case "${OUT%/}" in
 esac
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$ROOT/flash/launcher.mjs" "$ROOT/flash/tiktok-flash-sale-autoroll.user.js" "$ROOT/LICENSE" "$APP/Contents/Resources/"
+cp "$ROOT/tools/flash/FlashSaleHelper.icns" "$APP/Contents/Resources/"
 VERSION="$(sed -n "s/.*const VERSION = '\([^']*\)'.*/\1/p" "$ROOT/flash/tiktok-flash-sale-autoroll.user.js" | head -1)"
 
 cat > "$APP/Contents/MacOS/FlashSaleHelper" <<'SH'
@@ -76,6 +77,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>com.em917.flashsalehelper</string>
   <key>NSHumanReadableCopyright</key><string>Copyright (c) 2026 Elon Mei (EM917). Licensed under the MIT License.</string>
   <key>CFBundleExecutable</key><string>FlashSaleHelper</string>
+  <key>CFBundleIconFile</key><string>FlashSaleHelper</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>

@@ -411,8 +411,48 @@ def test_a_failing_git_diff_with_flash_idle_still_updates(make_world, monkeypatc
     run(u.apply())
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.1.0"]
-    assert fakes.checked == []                                          # 「flash/」不是脚本，不拿去查
+    # git diff 出错：新版本 flash/ 下所有 .mjs、.js 都拿去 node --check（以前整段跳过）
+    assert sorted(Path(p).name for p in fakes.checked) == ["launcher.mjs", "tiktok-flash-sale-autoroll.user.js"]
     assert server.statuses()[-1][1] == RESTART + FLASH_NOTE
+
+
+def test_a_failing_git_diff_still_checks_the_new_scripts_and_a_bad_one_blocks(make_world, monkeypatch):
+    w = make_world(flash=False)
+    fakes = Fakes(monkeypatch, running=False, fail=("launcher.mjs",))
+    u, server, _pips = _updater()
+    _diff_fails(u)
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]       # 没合并
+    state, detail, command = server.statuses()[-1]
+    assert command is None and "新版本里闪购的脚本没通过检查（flash/launcher.mjs）" in detail
+    assert fakes.node_calls == 1
+
+
+def test_files_changed_after_a_failing_diff_lists_the_new_scripts_in_the_normal_format(make_world, monkeypatch):
+    w = make_world(flash=False)
+    u, _server, _pips = _updater()
+    _diff_fails(u)
+
+    changed = run(u._flash_files_changed(w["commits"]["v1.1.0"]))
+
+    assert sorted(changed) == [LAUNCHER, USERSCRIPT]                                # 和正常时一样是仓库里的路径
+
+
+def test_files_changed_after_failing_diff_and_failing_listing_still_blocks(make_world):
+    w = make_world(flash=False)
+    u, _server, _pips = _updater()
+    real = u._git
+
+    async def git(*args, **kw):
+        if args and args[0] in ("diff", "ls-tree"):
+            return 1, "", "fatal: boom"
+        return await real(*args, **kw)
+
+    u._git = git
+
+    assert run(u._flash_files_changed(w["commits"]["v1.1.0"])) == ["flash/"]        # 连清单都读不出来：照旧宁可多挡
 
 
 # ---- 10. 临时文件保留原名 ----------------------------------------------------------------------------
@@ -437,6 +477,44 @@ def test_same_named_files_in_different_folders_get_their_own_folders(monkeypatch
     assert updater_mod._check_scripts_with_node("/fake/node", [("flash/a/x.mjs", "1"), ("flash/b/x.mjs", "2")]) is None
 
     assert [p.name for p in seen] == ["x.mjs", "x.mjs"] and seen[0].parent != seen[1].parent
+
+
+def test_a_temp_dir_that_cannot_be_made_counts_as_a_failed_check(monkeypatch):
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(updater_mod.tempfile, "mkdtemp", boom)
+    monkeypatch.setattr(updater_mod, "_run_node_check", lambda node, path: pytest.fail("不该查"))
+
+    assert updater_mod._check_scripts_with_node("/fake/node", [("flash/a.mjs", "1"), ("flash/b.mjs", "2")]) == "flash/a.mjs"
+
+
+def test_a_file_that_cannot_be_written_counts_as_a_failed_check(monkeypatch):
+    real_write = Path.write_text
+
+    def write(self, *a, **k):
+        if self.name == "b.mjs":
+            raise OSError("read-only")
+        return real_write(self, *a, **k)
+
+    monkeypatch.setattr(Path, "write_text", write)
+    monkeypatch.setattr(updater_mod, "_run_node_check", lambda node, path: True)
+
+    assert updater_mod._check_scripts_with_node("/fake/node", [("flash/a.mjs", "1"), ("flash/b.mjs", "2")]) == "flash/b.mjs"
+
+
+def test_a_temp_dir_failure_in_apply_gives_the_failed_check_exit_and_leaves_the_status_idle(make_world, monkeypatch):
+    w = make_world(flash=True)
+    Fakes(monkeypatch, running=False)
+    monkeypatch.setattr(updater_mod.tempfile, "mkdtemp", lambda *a, **k: (_ for _ in ()).throw(OSError("no space")))
+    u, server, _pips = _updater()
+
+    run(u.apply())
+
+    assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]       # 没合并
+    assert server.of_type("update_aborted")                                        # 界面不再挂在「更新中…」
+    state, detail, command = server.statuses()[-1]
+    assert state == "idle" and command is None and "没通过检查" in detail
 
 
 def test_a_deleted_script_is_not_checked_and_does_not_block(make_world, monkeypatch):

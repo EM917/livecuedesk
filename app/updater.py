@@ -555,18 +555,24 @@ def _check_scripts_with_node(node, scripts):
     """scripts：[(仓库里的路径, 文件内容)]。每个文件写进临时目录、**保留原来的文件名**（.mjs 就还是 .mjs：node 按后缀
     决定怎么读，存成别的后缀会把 ESM 当成别的脚本读，一定报错）；同名的两个文件各放一个子目录。
     交回第一个没过的路径，全过交回 None。会阻塞：放进后台线程。"""
-    tmp = tempfile.mkdtemp(prefix="tlt-flash-check-")
+    try:
+        tmp = tempfile.mkdtemp(prefix="tlt-flash-check-")
+    except OSError:
+        return scripts[0][0] if scripts else None      # 临时目录建不了：当成没通过检查（宁可多挡）
     try:
         used = set()
         for index, (path, content) in enumerate(scripts):
             name = path.rsplit("/", 1)[-1]
-            folder = Path(tmp)
-            if name in used:
-                folder = folder / str(index)
-                folder.mkdir()
-            used.add(name)
-            target = folder / name
-            target.write_text(content, encoding="utf-8", newline="")
+            try:
+                folder = Path(tmp)
+                if name in used:
+                    folder = folder / str(index)
+                    folder.mkdir()
+                used.add(name)
+                target = folder / name
+                target.write_text(content, encoding="utf-8", newline="")
+            except OSError:
+                return path                            # 文件写不进：当成这个没通过检查
             if not _run_node_check(node, target):
                 return path
         return None
@@ -1531,11 +1537,14 @@ class Updater:
         return True
 
     async def _flash_files_changed(self, target):
-        """这次更新会不会换闪购的文件（flash/）：交回变了的路径；空 = 不换。git 出错当成会换（宁可多挡），交回
-        ["flash/"]（不是脚本，后面不会拿它去 node --check）。"""
+        """这次更新会不会换闪购的文件（flash/）：交回变了的路径；空 = 不换。git 出错当成会换（宁可多挡）：把新版本
+        flash/ 下所有 .mjs、.js 都当成变了的（格式和正常时一样，后面的 node --check 都查一遍）；连清单都读不出来
+        才交回 ["flash/"]（不是脚本，后面不会拿它去 node --check）。"""
         code, out, _ = await self._git("diff", "--name-only", "-z", "HEAD", target, "--", FLASH_DIR + "/")
         if code != 0:
-            return [FLASH_DIR + "/"]
+            code, listing, _ = await self._git("ls-tree", "-r", "--name-only", "-z", target, "--", FLASH_DIR + "/")
+            scripts = [name for name in listing.split("\0") if name.endswith(FLASH_SCRIPT_SUFFIXES)] if code == 0 else []
+            return scripts or [FLASH_DIR + "/"]
         changed = [name for name in out.split("\0") if name]
         # 变了的只有页面脚本这一个，而且两处版本号抹成同一个占位后新旧两版逐字节一样 = 只是升了版本号，不算换闪购的文件
         if changed == [FLASH_USERSCRIPT] and await self._userscript_only_version_changed(target):

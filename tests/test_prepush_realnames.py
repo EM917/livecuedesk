@@ -1041,6 +1041,8 @@ def test_path_masking_covers_the_word_itself_for_account_link_at_account_and_loc
         ("docs/C:\\" + "Us" + "ers\\jdoe99\\f.txt", "本机路径", ("jdoe99",)),
     ]
     for rel, cat, frags in cases:
+        if sys.platform == "win32" and "\\" in rel:   # 文件名里带反斜杠和冒号：只有 POSIX 才建得出这样的文件，Windows 上建不了
+            continue
         mini.commit(rel, "fine\n")
         code, out_, err = mini.run()
         assert code == 1, rel

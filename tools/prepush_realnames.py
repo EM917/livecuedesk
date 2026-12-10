@@ -381,7 +381,7 @@ def confirm_skip(tty_path=TTY_PATH):
     """逃生口的第二道关：必须有真终端，并当场敲确认词。返回 (是否放行, 不放行的原因中英)。
     git 把标准输入拿去传 ref 行，所以确认只走 /dev/tty；打不开、或打开了不是终端，都算没有终端。"""
     try:
-        fd = os.open(tty_path, os.O_RDWR | os.O_NOCTTY)
+        fd = os.open(tty_path, os.O_RDWR | getattr(os, "O_NOCTTY", 0))   # Windows 的 os 里没有 O_NOCTTY
     except OSError:
         fd = None
     if fd is None or not os.isatty(fd):

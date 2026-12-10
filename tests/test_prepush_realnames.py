@@ -326,6 +326,16 @@ def test_confirm_skip_refuses_a_path_that_is_not_a_terminal(tmp_path):
     assert pr.confirm_skip(str(tmp_path / "missing"))[0] is False
 
 
+def test_confirm_skip_still_refuses_where_os_has_no_o_noctty(tmp_path, monkeypatch):
+    """Windows 的 os 里没有 O_NOCTTY：不能抛「没有这个属性」，要照常按「没有真终端」拒绝。"""
+    monkeypatch.delattr(os, "O_NOCTTY", raising=False)
+    plain = tmp_path / "not-a-tty"
+    plain.write_text(pr.CONFIRM_WORD + "\n", encoding="utf-8")
+    ok, why = pr.confirm_skip(str(plain))
+    assert not ok and "没有真终端" in why
+    assert pr.confirm_skip(str(tmp_path / "missing"))[0] is False
+
+
 def test_removing_a_name_is_not_a_hit(world):
     dev = world["dev"]
     _commit(dev, "old.py", "HOST = 'zorbaflux'\nOTHER = 1\n")

@@ -35,7 +35,7 @@ def test_every_scene_builds_in_both_languages(built):
         for name, sc in built[lang].items():
             assert json.loads(json.dumps(sc)) == sc, name        # scenario.js 里原样可用
             assert sc["lang"] == sc["page_lang"] == lang, name
-            want = R.PHONE if name == "phone" else R.HOME_SIZE if name == "home" else R.DESKTOP
+            want = R.PHONE if name == "phone" else R.HOME_SIZE if name in R.TALL_SCENES else R.DESKTOP
             assert tuple(sc["size"]) == tuple(want), name
             if sc["page"] == "desktop":
                 config = _hello(sc)
@@ -183,7 +183,7 @@ def _facts(**over):
              "switchArmed": False, "sharePanel": False, "qr": 0, "langBody": False,
              "brandTag": True, "bars": [], "expanded": {}, "cut": [], "clipped": [],
              "visible": [{"at": "div", "text": "Today we have free shipping", "data": True}],
-             "viewport": {"width": R.DESKTOP[0], "height": R.DESKTOP[1]}}
+             "viewport": {"width": R.HOME_SIZE[0], "height": R.HOME_SIZE[1]}}   # 直播那一张和首页一样高
     facts.update(over)
     return facts
 
@@ -217,19 +217,23 @@ def test_the_pre_shot_check_catches_what_the_readme_must_not_show():
     def share(facts):
         return R.problems("share-panel", "en", facts, R.SCENE_CAPTIONS["share-panel"])
 
+    desk = {"width": R.DESKTOP[0], "height": R.DESKTOP[1]}                     # 浮层那两张仍是 1000×760
     folded = _facts(sharePanel=True, qr=580, commentPanel=False, commentFab=True,
-                    caps=len(R.SHARE_CAPTIONS))
+                    caps=len(R.SHARE_CAPTIONS), viewport=desk)
     assert share(folded) == []
     assert share(dict(folded, commentPanel=True, commentFab=False))
     assert share(dict(folded, commentFab=False))                                # 收起了但没有入口
     assert share(dict(folded, comments=0))                                      # 弹幕没到
     assert R.problems("switch-streamer", "zh", _facts(
         status="直播中 · luna.demo", switchPanel=True, switchArmed=True,
-        commentPanel=False, commentFab=True)) == []
+        commentPanel=False, commentFab=True, viewport=desk)) == []
     assert R.problems("live", "en", _facts(commentPanel=False, commentFab=True))   # 别的场景列必须开着
     assert share(dict(folded, straddle=["share-panel下沿：Today we have free shipping"]))
     assert share(dict(folded, straddle=["share-panel右沿：¿Cuánto cuesta el set completo?"]))
     assert R.problems("live", "en", _facts(viewport={"width": 1280, "height": 760}))
+    assert R.problems("live", "en", _facts(viewport=desk))                      # 直播那一张用回 760 高也要报
+    assert R.problems("share-panel", "en", dict(folded, viewport={"width": R.HOME_SIZE[0], "height": R.HOME_SIZE[1]}),
+                      R.SCENE_CAPTIONS["share-panel"])                          # 浮层那张用了加高的也要报
     leak = [{"at": "span.set-name", "text": "违禁词报警", "data": False}]
     hint = "button#lang-head.set-row > span.set-name > span#lang-head-zh.en-page-only"
     assert R.problems("live", "en", _facts(visible=[{"at": hint, "text": "界面语言", "data": True}])) == []

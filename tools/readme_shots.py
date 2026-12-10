@@ -70,7 +70,8 @@ from tests.i18n_dom import scenarios as S                    # noqa: E402
 LANGS = ("en", "zh")
 TARGET = {"en": "en", "zh": "zh-CN"}          # 英文界面译成英文，中文界面译成简体中文；原文都是西语
 DESKTOP = (1000, 760)                         # 程序默认窗口（web/index.html 顶栏注释）
-HOME_SIZE = (1000, 870)                       # 首页那一张：设置分组 9 行，760 高放不下，只把这一张加高
+HOME_SIZE = (1000, 870)                       # 首页那一张：设置分组 9 行，760 高放不下，要加高
+TALL_SCENES = ("home", "live")                # 直播那一张在 README 里和首页并排，跟着用同一个高度，两张底边才齐
 PHONE = S.PHONE                               # 390×844
 SHOT_SCALE = 2                                # 截图 2 倍像素，README 在高分屏上不糊
 GIF_SCALE = 1                                 # 动图按 CSS 像素出：1000px 宽
@@ -276,7 +277,7 @@ def _live_server(lang, tmp, *, captions=CAPTIONS, comments=COMMENTS, viewers=Non
 def _desktop(name, lang, server, *, clicks=(), live=()):
     sc = S._scenario(name, "desktop", lang, S._desktop_messages(server, lang, live),
                      clicks=clicks)
-    sc["size"] = list(HOME_SIZE if name == "home" else DESKTOP)
+    sc["size"] = list(HOME_SIZE if name in TALL_SCENES else DESKTOP)
     return sc
 
 
@@ -551,7 +552,7 @@ def problems(name, lang, facts, expect_caps=None):
         if not ok:
             out.append(what)
 
-    size = PHONE if name == "phone" else HOME_SIZE if name == "home" else DESKTOP
+    size = PHONE if name == "phone" else HOME_SIZE if name in TALL_SCENES else DESKTOP
     need([facts["viewport"]["width"], facts["viewport"]["height"]] == list(size),
          "视口不是 {}×{}：{}".format(size[0], size[1], facts["viewport"]))
     need(not facts["bars"], "露着提示条：{}".format(facts["bars"]))

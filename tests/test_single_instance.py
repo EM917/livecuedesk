@@ -280,7 +280,7 @@ def test_a_launch_that_is_not_plain_never_waits():
 
 @pytest.mark.parametrize("text", [instance.ALREADY_RUNNING_TEXT, instance.STARTING_TEXT])
 def test_the_two_lines_read_in_both_languages(text):
-    assert text.startswith("[信息] LiveCueDesk ")
+    assert text.startswith("[信息] ") and "LiveCueDesk " in text   # 第二句是「[信息] 另一份 LiveCueDesk 正在启动…」，不以产品名开头
     assert not re.search(r"LiveCueDesk[一-鿿]|[一-鿿]LiveCueDesk", text), "LiveCueDesk 和汉字之间留一个半角空格"
     english = i18n.text(text, "en")
     assert english.startswith("[Info] ") and not i18n.CJK.search(english)

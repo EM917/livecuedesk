@@ -12,6 +12,7 @@ import asyncio
 import os
 import subprocess
 import sys
+import time
 import webbrowser
 from pathlib import Path
 
@@ -338,7 +339,7 @@ def _existing_instance_url(base_port):
     import socket
     import urllib.request
 
-    from app.instance import PROBE_BYTES, Found, looks_like_us, peer_version, same_install
+    from app.instance import PROBE_BYTES, Found, looks_like_us, peer_ui, peer_version, same_install
     for port in range(base_port, base_port + 10):
         with socket.socket() as probe:
             probe.settimeout(0.3)
@@ -348,10 +349,32 @@ def _existing_instance_url(base_port):
         try:
             with urllib.request.urlopen(url, timeout=1.5) as resp:
                 if looks_like_us(resp.read(PROBE_BYTES).decode(errors="replace")):
-                    return Found(url, same_install(resp.headers, ROOT), peer_version(resp.headers))
+                    return Found(url, same_install(resp.headers, ROOT), peer_version(resp.headers),
+                                 peer_ui(resp.headers))
         except Exception:
             pass
     return None
+
+
+def _claim_start(args, mode):
+    """探测没认出别人、要自己起后端之前调（窗口模式在 run_with_window，浏览器模式在 main）。
+
+    同一个安装目录同一时间只许一个后端（app/instance.py take_instance_lock）：返回 None = 拿到了锁（或拿不了、
+    当作拿到），可以往下起；返回 Found = 另一份正在启动、我们等到它的端口起来了，调用方按「已有实例」办；
+    等了 WAIT_SECONDS 还没等到：打一句话、退出码 0（看护对 0 不重启）。
+    带网址、演示模式、--no-open 不拿锁、不等，照旧往下走（app/instance.py start_decision 的 plain）。"""
+    from app import instance
+    plain = args.url is None and not args.demo and not args.no_open
+    if instance.start_decision(mode, None, plain and instance.take_instance_lock(ROOT), plain) != instance.WAIT:
+        return None
+    deadline = time.monotonic() + instance.WAIT_SECONDS
+    while time.monotonic() < deadline:
+        time.sleep(instance.WAIT_STEP)
+        found = _existing_instance_url(args.port)
+        if found:
+            return found
+    print(i18n.text(instance.STARTING_TEXT, i18n.current()))
+    sys.exit(0)
 
 
 def ensure_env():
@@ -814,6 +837,15 @@ async def _resume_or_open_only(resume):
         return False
 
 
+def _ui_mode(args, state):
+    """这一份自己的界面方式，写进首页响应头 X-TLT-UI（app/instance.py）：state 不是 None 就是原生窗口模式
+    （run_with_window 传的），否则 --no-open 是 none，其余是浏览器。"""
+    from app import instance
+    if state is not None:
+        return instance.UI_WINDOW
+    return instance.UI_NONE if args.no_open else instance.UI_BROWSER
+
+
 async def main_async(args, state=None):
     from app.pipeline import Pipeline
     from app.server import CaptionServer
@@ -827,7 +859,7 @@ async def main_async(args, state=None):
     server = None
     last_exc = None
     for port in range(args.port, args.port + 10):
-        candidate = CaptionServer(port=port)
+        candidate = CaptionServer(port=port, ui=_ui_mode(args, state))
         try:
             await candidate.start()
         except OSError as exc:
@@ -1050,6 +1082,8 @@ def main():
             # 浏览器模式下双击两次：同样复用已有实例（窗口模式在 run_with_window 里处理）
             if not args.no_open and args.url is None:
                 existing = _existing_instance_url(args.port)
+                if not existing:
+                    existing = _claim_start(args, "browser")
                 if existing:
                     print("[信息] 检测到程序已在运行，直接打开现有界面 " + existing.url)
                     # 不是这个文件夹里的这一份：照旧打开它，但说一声（同 run_with_window）
@@ -1109,7 +1143,15 @@ def run_with_window(args):
 
     # 已有实例在跑（比如双击了两次）？直接把窗口开到现有实例上，不再起后端
     existing = _existing_instance_url(args.port)
+    if not existing:
+        existing = _claim_start(args, "window")
     if existing:
+        from app import instance
+        plain = args.url is None and not args.demo
+        if instance.start_decision("window", existing, True, plain) == instance.ALREADY_RUNNING:
+            # 对方已经开着窗口：不再开第二个（两个一模一样的窗口、两个程序坞图标）。退出码 0：看护不重启
+            print(i18n.text(instance.ALREADY_RUNNING_TEXT, i18n.current()))
+            return
         print("[信息] 检测到程序已在运行，打开已有实例的窗口")
         # 端口上那一份不是这个文件夹里的（新下了一版、旧的还开着；或者开着另一个副本）：照旧打开它，
         # 但说清楚打开的是哪一份，不然看起来像「界面自己变了」（app/instance.py other_install_text）。

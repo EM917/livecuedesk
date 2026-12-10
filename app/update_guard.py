@@ -30,7 +30,6 @@
 （L()）；Mac 上弹不弹由 main.py 的 _info_dialog 决定，Windows 的系统消息框也在这里（windows_notice）。
 终端行永远是中文。
 """
-import errno
 import hashlib
 import os
 import re
@@ -40,6 +39,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import filelock
 from .i18n import L
 from .settings import load_settings, save_setting
 
@@ -125,34 +125,18 @@ def _lock_path(root):
 def _take_lock(root):
     """拿本进程的锁，拿到返回 True。一直拿着：进程退出或崩溃时系统自动放掉。
     拿锁这件事本身出错（临时目录写不了）也返回 True：锁只防同时启动的第二个进程，没有它照旧按单实例
-    检查的结果走，不能因此卡住启动。"""
+    检查的结果走，不能因此卡住启动。拿锁的几行在 app/filelock.py，同一个安装目录的单实例锁（app/instance.py）也用它。"""
     if _state["lock"] is not None:
         return True
-    path = _lock_path(root)
-    try:
-        fd = os.open(str(path), os.O_RDWR | os.O_CREAT, 0o600)
-    except OSError:
-        return True
-    try:
-        if os.name == "nt":
-            import msvcrt
-            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError as exc:
-        os.close(fd)
-        return not _held_elsewhere(exc.errno, os.name == "nt")
-    _state["lock"] = fd
+    held, fd = filelock.try_lock(_lock_path(root))
+    if held:
+        return False
+    if fd is not None:
+        _state["lock"] = fd
     return True
 
 
-def _held_elsewhere(code, windows):
-    """拿锁失败的 errno 是不是「被别的进程拿着」：POSIX 是 EWOULDBLOCK/EAGAIN（个别系统 EACCES），Windows 的
-    msvcrt 报 EACCES 或 EDEADLK。别的错（文件系统不支持锁）不算：当作没有锁这道保险，照常往下走——两种系统
-    同一个口径（以前 Windows 上任何错都当成别的实例，这次启动不计数，也就永远不会退回）。"""
-    held = (errno.EACCES, errno.EDEADLK) if windows else (errno.EWOULDBLOCK, errno.EAGAIN, errno.EACCES)
-    return code in held
+_held_elsewhere = filelock.held_elsewhere
 
 
 def release_lock():

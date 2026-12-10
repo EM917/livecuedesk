@@ -196,7 +196,7 @@ class CaptionServer:
     # 由 Pipeline 注入：(reason, buffered_bytes) -> None，写审计、打一行日志
     on_client_dropped = None
 
-    def __init__(self, port=8765):
+    def __init__(self, port=8765, ui=None):
         self.port = port
         self.clients = set()
         self._transports = {}    # ws -> 这个连接的 transport（断开卡死的页面要 abort 它）
@@ -231,8 +231,9 @@ class CaptionServer:
         # 手机同看的观众面（app/viewer.ViewerHub），中控打开时由 Pipeline 挂上来。
         # 默认 None：这个功能默认关闭，也就默认不存在第二个监听面
         self.viewer = None
-        # 首页响应带的「我是哪一份」（app/instance.py）：双击打开时 main.py 靠它分清端口上的是不是同一个文件夹里的程序
-        self.install_headers = instance.install_headers(WEB_DIR.parent)
+        # 首页响应带的「我是哪一份」（app/instance.py）：双击打开时 main.py 靠它分清端口上的是不是同一个文件夹里的程序；
+        # ui 是这一份自己的界面方式（window / browser / none，X-TLT-UI），对方据此决定要不要再开一个窗口
+        self.install_headers = instance.install_headers(WEB_DIR.parent, ui)
 
     def build_app(self):
         """本机控制面的 aiohttp 应用（路由 + 响应头中间件）。单独成方法，测试可以不占固定端口直接拿来起。"""
@@ -271,7 +272,7 @@ class CaptionServer:
     async def _index(self, request):
         """桌面页。中文时照旧端文件本身，字节与改造前相同；英文时只把 <html lang> 换成 en，
         页面里的 web/i18n.js 按它换文字（spec §2.2）。桌面页不加 data-i18n：那是手机页的闸标记。
-        两种语言都带 X-TLT-Install / X-TLT-Version 两个头（install_headers）：页面本身不读它们，
+        两种语言都带 X-TLT-Install / X-TLT-Version / X-TLT-UI 三个头（install_headers）：页面本身不读它们，
         是给双击第二次时的 main.py 看的。"""
         path = WEB_DIR / "index.html"
         if i18n.current() == i18n.ZH:

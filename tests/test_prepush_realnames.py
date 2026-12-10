@@ -63,7 +63,9 @@ def world(monkeypatch, tmp_path):
     # 路径以 EM917/tiktok-live-translator.git 结尾：脚本按地址认公开仓库，本地裸仓库借这个名字冒充
     origin, dev = tmp_path / "EM917" / "tiktok-live-translator.git", tmp_path / "dev"
     _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    _git(tmp_path, "clone", "-q", str(origin), str(dev))
+    # 克隆用正斜杠的写法：git 把给的本地路径原样记成远端地址，Windows 的反斜杠写法过不了
+    # PUBLIC_REMOTE 按「/em917/」认公开仓库的正则，origin 就不算公开、main 上的提交被多扫一遍
+    _git(tmp_path, "clone", "-q", origin.as_posix(), str(dev))
     _commit(dev, "README.md", "hello\n", "start")
     _git(dev, "push", "-q", "origin", "main")
     names = tmp_path / "names.txt"

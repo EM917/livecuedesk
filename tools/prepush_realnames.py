@@ -64,6 +64,11 @@ HOOK_MARKER = "# tlt-prepush-realnames-hook v4"
 # 所以 -private 之类的备份仓库不匹配。外层那对括号是为了让钩子里的同一条正则和这里长得一样。
 PUBLIC_REMOTE = re.compile(
     r"([:/]em917/livecuedesk|[:/]em917/tiktok-live-translator)(\.git)?([^a-z0-9._~-]|\Z)")
+# 另一处用途要反过来认严：决定「哪些远端分支上的提交算已经公开、这次不再扫」时，认宽了会少扫。
+# 所以那里只认规规矩矩的写法——地址正好以「账号/仓库名(.git)(/)」结尾；古怪写法、名字后面多了字的备份仓库
+# 一律不算（多扫一遍没有坏处）。
+_EXACT_PUBLIC_REMOTE = re.compile(
+    r"[:/]em917/(tiktok-live-translator|livecuedesk)(\.git)?/?\Z", re.IGNORECASE)
 _PERCENT = re.compile(r"%([0-9a-f][0-9a-f])")
 _UPPER = re.compile(r"[A-Z]+")
 # 名单里一个词内部的这几种分隔符（连着几个也算一处）彼此通用、也可以没有；词两头的不算
@@ -208,7 +213,8 @@ def _commit_exists(sha, cwd=None):
 
 def _public_remote_names(cwd=None):
     """本机配置的远端里，抓取地址和推送地址都是公开仓库的那些名字。取不到地址的不算（宁严勿松：
-    少排除一些，多扫一些）。"""
+    少排除一些，多扫一些）。这里用严格的认法（_is_exactly_public）：只是「长得像」公开仓库的地址
+    （写法古怪、名字后面多了字的备份仓库）不算，它上面的提交照样要扫。"""
     names = []
     for remote in git(["remote"], cwd=cwd).split():
         try:
@@ -217,7 +223,7 @@ def _public_remote_names(cwd=None):
         except ScanError:
             continue
         flat = [u for group in urls for u in group]
-        if flat and all(_looks_public(u) for u in flat):
+        if flat and all(_is_exactly_public(u) for u in flat):
             names.append(remote)
     return names
 
@@ -399,6 +405,11 @@ def _looks_public(url):
     """规整以后的地址里出现「em917/新旧两个仓库名之一」就算公开：不看主机、不管写得多古怪，拿不准按公开算
     （宁可多扫，不可漏扫）。名字后面还有别的字（-private、2、.bak）的不算。"""
     return any(PUBLIC_REMOTE.search(form) for form in _normalized_forms(url))
+
+
+def _is_exactly_public(url):
+    """地址是规整写法、正好指向公开仓库。只给「排除已经公开的提交」用：这里认宽了会少扫，所以古怪写法不算。"""
+    return bool(_EXACT_PUBLIC_REMOTE.search((url or "").strip(" \t\r\n")))
 
 
 def is_public_remote(url):

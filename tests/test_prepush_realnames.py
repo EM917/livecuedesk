@@ -1285,12 +1285,45 @@ def test_blank_address_still_counts_as_public():
     assert pr.is_public_remote("") and pr.is_public_remote("  \n") and pr.is_public_remote(None)
 
 
-def test_public_remote_names_use_the_normalized_address(tmp_path, monkeypatch):
+def test_public_remote_names_only_trust_plainly_written_addresses(tmp_path, monkeypatch):
+    """哪些远端分支算「已经公开、这次不再扫」：只认规整写法。方向和 is_public_remote 相反——
+    那边认宽了只是多扫，这边认宽了会少扫。"""
     repo = tmp_path / "r"
     _git(tmp_path, "init", "-q", str(repo))
-    _git(repo, "remote", "add", "odd", f"https://github.com/{_ACCOUNT}/x/../{_OLD}.git//")
-    _git(repo, "remote", "add", "backup", f"https://github.com/{_ACCOUNT}/{_OLD}-private.git")
-    assert pr._public_remote_names(cwd=str(repo)) == ["odd"]
+    plain = {"p1": f"https://github.com/{_ACCOUNT}/{_OLD}.git",
+             "p2": f"git@github.com:{_ACCOUNT}/{_NEW}",
+             "p3": f"https://github.com/{_ACCOUNT.upper()}/{_NEW}.git/"}
+    odd = {"o1": f"https://github.com/{_ACCOUNT}/x/../{_OLD}.git//",
+           "o2": f"https://github.com/{_ACCOUNT}/./{_NEW}.git",
+           "o3": f"https://github.com/{_ACCOUNT}/{_OLD}+old.git",
+           "o4": f"https://github.com/{_ACCOUNT}/{_OLD}(backup).git",
+           "o5": f"https://github.com/{_ACCOUNT}/{_OLD}.git/../other.git",
+           "o6": f"https://github.com/{_ACCOUNT}%2F{_NEW}.git",
+           "o7": f"https://github.com/{_ACCOUNT}/{_OLD}-private.git"}
+    for name, url in {**plain, **odd}.items():
+        _git(repo, "remote", "add", name, url)
+    assert sorted(pr._public_remote_names(cwd=str(repo))) == sorted(plain)
+    for name, url in odd.items():
+        if name != "o7":                                   # 往这些地址推仍然按公开算（要扫），只是不拿它们当「已公开」
+            assert pr.is_public_remote(url), url
+    # 一个远端的抓取地址规整、推送地址古怪：也不算
+    _git(repo, "remote", "set-url", "--push", "p1", odd["o3"])
+    assert "p1" not in pr._public_remote_names(cwd=str(repo))
+
+
+@pytest.mark.parametrize("tail", ["+old.git", "(backup).git"])
+def test_a_backup_remote_that_only_looks_like_the_public_repo_is_not_already_public(world, tail):
+    """备份远端的地址只是「长得像」公开仓库（名字后面多了几个字）：先推到它、再往公开仓库推，
+    备份上已有的提交不算已公开，照样要扫、照样拦。"""
+    dev = world["dev"]
+    backup = world["origin"].parent / ("tiktok-live-translator" + tail)
+    _git(dev, "init", "-q", "--bare", "-b", "main", str(backup))
+    _git(dev, "remote", "add", "backup", backup.as_posix())
+    _commit(dev, "fixture.py", "HOST = 'zorbaflux'\n")
+    _git(dev, "push", "-q", "--no-verify", "backup", "HEAD:refs/heads/feature")
+    assert _git(dev, "rev-parse", "refs/remotes/backup/feature") == _git(dev, "rev-parse", "HEAD")
+    code, out = _hook(world, _new_branch(world))
+    assert code == 1 and "文件 fixture.py  命中 1 处" in out, out
 
 
 def test_hook_marker_is_bumped_because_the_hook_text_changed():

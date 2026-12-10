@@ -3,8 +3,6 @@
 import inspect
 import json
 
-import pytest
-
 from app.audit import AuditLog
 from app.pipeline import Pipeline
 from app.pipeline_flash import FlashSaleMixin

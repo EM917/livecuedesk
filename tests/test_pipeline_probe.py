@@ -10,7 +10,7 @@ import pytest
 
 from app import api_probe, pipeline_probe, resolver
 from app.i18n import Bi
-from app.settings import load_settings, update_setting
+from app.settings import update_setting
 from tests import i18n_rules as rules
 from tests.helpers import run
 from tests.test_resilience_stream import make_pipeline
@@ -317,7 +317,7 @@ def test_each_run_writes_one_line_without_content_or_unique_id_and_old_lines_are
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(old) + "\nnot json\n")
     pipeline_probe.ApiProbeMixin._probe_trim_log(NOW)
-    kept = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()]
+    kept = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines()]
     assert [k["ts"] for k in kept] == [int(NOW)]
 
 

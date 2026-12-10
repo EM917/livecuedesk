@@ -236,5 +236,5 @@ def test_a_short_write_gets_a_newline_so_the_next_row_starts_clean(tmp_path, mon
         except ValueError:
             pass                          # 半行本身读不出来没关系
     assert any(r.get("action") == "resume" for r in good)
-    assert not any(l and not l.startswith("{") for l in lines)
+    assert not any(ln and not ln.startswith("{") for ln in lines)
     assert lines[1].startswith("{") and "\n" not in lines[1]

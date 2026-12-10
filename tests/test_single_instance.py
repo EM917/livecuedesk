@@ -78,6 +78,7 @@ def test_the_lock_is_free_again_right_after_the_holding_process_exits(tmp_path):
     os.close(fd)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="单实例锁在 Windows 上设计成不拿（app/instance.py take_instance_lock 直接返回 True，见 app/filelock.py 说明）")
 def test_two_different_install_directories_do_not_get_in_each_others_way(tmp_path, monkeypatch):
     monkeypatch.setattr(instance.tempfile, "gettempdir", lambda: str(tmp_path))
     one, two = tmp_path / "one", tmp_path / "two"
@@ -99,6 +100,7 @@ def test_the_same_directory_written_two_ways_is_one_lock(tmp_path, monkeypatch):
     assert instance.lock_path(tmp_path / "x") == instance.lock_path(tmp_path / "x" / ".." / "x")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="单实例锁在 Windows 上设计成不拿（app/instance.py take_instance_lock 直接返回 True，见 app/filelock.py 说明）")
 def test_take_instance_lock_holds_on_and_a_second_copy_is_told_so(tmp_path):
     path = tmp_path / "a.lock"
     assert take_instance_lock(tmp_path, path) is True

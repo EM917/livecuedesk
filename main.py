@@ -373,7 +373,10 @@ def _claim_start(args, mode):
         found = _existing_instance_url(args.port)
         if found:
             return found
-    print(i18n.text(instance.STARTING_TEXT, i18n.current()))
+        if instance.take_instance_lock(ROOT):
+            # 拿着锁的那一份没开始监听就没了（启动失败、被关掉）：轮到这一份自己起
+            return None
+    print(i18n.text(instance.STARTING_TEXT, i18n.ZH))
     sys.exit(0)
 
 
@@ -1150,7 +1153,7 @@ def run_with_window(args):
         plain = args.url is None and not args.demo
         if instance.start_decision("window", existing, True, plain) == instance.ALREADY_RUNNING:
             # 对方已经开着窗口：不再开第二个（两个一模一样的窗口、两个程序坞图标）。退出码 0：看护不重启
-            print(i18n.text(instance.ALREADY_RUNNING_TEXT, i18n.current()))
+            print(i18n.text(instance.ALREADY_RUNNING_TEXT, i18n.ZH))
             return
         print("[信息] 检测到程序已在运行，打开已有实例的窗口")
         # 端口上那一份不是这个文件夹里的（新下了一版、旧的还开着；或者开着另一个副本）：照旧打开它，

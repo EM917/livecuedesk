@@ -379,7 +379,13 @@ def _claim(monkeypatch, args, *, lock, probes):
         return probes[min(len(seen) - 1, len(probes) - 1)] if probes else None
 
     taken = []
-    monkeypatch.setattr(instance, "take_instance_lock", lambda root, path=None: taken.append(root) or lock)
+    locks = list(lock) if isinstance(lock, list) else None  # 列表 = 每次拿锁依次返回的结果
+
+    def take(root, path=None):
+        taken.append(root)
+        return locks.pop(0) if locks else (lock if locks is None else True)
+
+    monkeypatch.setattr(instance, "take_instance_lock", take)
     printed = []
     ns = {"time": clock, "sys": sys, "i18n": i18n, "_existing_instance_url": existing,
           "ROOT": REPO, "print": lambda *a: printed.append(" ".join(a))}
@@ -420,5 +426,12 @@ def test_claim_gives_up_after_fifteen_seconds_with_one_line_and_exit_code_zero(m
     with pytest.raises(SystemExit) as exit_info:
         claim(_args(), "window")
     assert exit_info.value.code == 0
-    assert printed == [i18n.text(instance.STARTING_TEXT, i18n.current())]
+    assert printed == [i18n.text(instance.STARTING_TEXT, i18n.ZH)]
     assert 14.5 <= sum(clock.sleeps) <= 15.5 and instance.WAIT_SECONDS == 15 and instance.WAIT_STEP == 0.5
+
+
+def test_claim_takes_over_when_the_lock_holder_vanished_before_listening(monkeypatch):
+    """先拿锁的那一份没开始监听就没了：等的这一份再试锁，拿到就自己起，不打字也不退出。"""
+    claim, clock, seen, taken, printed = _claim(monkeypatch, _args(), lock=[False, True], probes=[None])
+    assert claim(_args(), "window") is None
+    assert not printed and len(taken) == 2 and len(clock.sleeps) == 1

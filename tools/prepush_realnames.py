@@ -58,10 +58,14 @@ CONFIRM_WORD = "live-translator"
 TTY_PATH = "/dev/tty"
 # 钩子和脚本的家（名单也默认在这里）；TLT_DEV_DIR 只给测试和特殊布局用
 DEV_DIR_VAR = "TLT_DEV_DIR"
-HOOK_MARKER = "# tlt-prepush-realnames-hook v3"
-# 公开仓库的远端地址：https://github.com/EM917/tiktok-live-translator(.git) 或 git@github.com:EM917/...；
-# -private 备份仓库不匹配（后面不允许再接字符）
-PUBLIC_REMOTE = re.compile(r"[:/]em917/(tiktok-live-translator|livecuedesk)(\.git)?/?$", re.IGNORECASE)
+HOOK_MARKER = "# tlt-prepush-realnames-hook v4"
+# 公开仓库的远端地址：https://github.com/EM917/tiktok-live-translator(.git) 或 git@github.com:EM917/...。
+# 先把地址规整（见 _normalized_forms）再认；仓库名后面必须是结尾或标点（不能再接字母、数字、. _ ~ -），
+# 所以 -private 之类的备份仓库不匹配。外层那对括号是为了让钩子里的同一条正则和这里长得一样。
+PUBLIC_REMOTE = re.compile(
+    r"([:/]em917/livecuedesk|[:/]em917/tiktok-live-translator)(\.git)?([^a-z0-9._~-]|\Z)")
+_PERCENT = re.compile(r"%([0-9a-f][0-9a-f])")
+_UPPER = re.compile(r"[A-Z]+")
 # 名单里一个词内部的这几种分隔符（连着几个也算一处）彼此通用、也可以没有；词两头的不算
 SEPARATORS = "-_. "
 _SEP_RUN = re.compile(r"[-_. ]+")
@@ -213,7 +217,7 @@ def _public_remote_names(cwd=None):
         except ScanError:
             continue
         flat = [u for group in urls for u in group]
-        if flat and all(PUBLIC_REMOTE.search(u) for u in flat):
+        if flat and all(_looks_public(u) for u in flat):
             names.append(remote)
     return names
 
@@ -366,10 +370,41 @@ def scan_ranges(ranges, names, cwd=None):
                        for where, n in scan_commit(s, names, cwd)]
 
 
+def _normalized_forms(url):
+    """把地址规整成两个写法再去认，钩子 shell（HOOK_TEXT 里的 awk）一步一步做同样的事，结论必须一致：
+    小写（只管 ASCII）、百分号解码（只解 ASCII 的 %01 到 %7f，解到不再变化为止，最多 8 轮）、
+    反斜杠当斜杠、连续斜杠并成一个、去掉 /./。然后一份保留 /../（拿不准时看字面），
+    一份把 x/../ 消掉（看真正指向哪）。"""
+    u = (url or "").strip(" \t\r\n")
+    u = _UPPER.sub(lambda m: m.group().lower(), u)
+    for _ in range(8):
+        new = _PERCENT.sub(lambda m: chr(int(m.group(1), 16)) if 0 < int(m.group(1), 16) < 128
+                           else m.group(0), u)
+        new = _UPPER.sub(lambda m: m.group().lower(), new)
+        if new == u:
+            break
+        u = new
+    u = re.sub("/+", "/", u.replace("\\", "/"))
+    literal = [seg for seg in u.split("/") if seg != "."]
+    resolved = []
+    for seg in literal:
+        if seg == ".." and resolved:
+            resolved.pop()
+        else:
+            resolved.append(seg)
+    return "/".join(literal), "/".join(resolved)
+
+
+def _looks_public(url):
+    """规整以后的地址里出现「em917/新旧两个仓库名之一」就算公开：不看主机、不管写得多古怪，拿不准按公开算
+    （宁可多扫，不可漏扫）。名字后面还有别的字（-private、2、.bak）的不算。"""
+    return any(PUBLIC_REMOTE.search(form) for form in _normalized_forms(url))
+
+
 def is_public_remote(url):
     """往这个地址推算不算往公开仓库推。地址是空的（看不出往哪推）按公开算：宁严勿松。"""
-    url = (url or "").strip()
-    return not url or bool(PUBLIC_REMOTE.search(url))
+    url = (url or "").strip(" \t\r\n")
+    return not url or _looks_public(url)
 
 
 def dev_dir():
@@ -1129,6 +1164,39 @@ def _print_hits_slice(sc, start, prefix):
 
 # ---- 装钩子 ------------------------------------------------------------------------------------
 
+_IS_PUBLIC_AWK = r"""
+function hexv(c) { return index("0123456789abcdef", c) - 1 }
+function hit(s) { return s ~ re }
+{ u = (NR > 1 ? u "\n" : "") $0 }
+END {
+  re = "([:/]em917/livecuedesk|[:/]em917/tiktok-live-translator)(\\.git)?([^a-z0-9._~-]|$)"
+  gsub(/^[ \t\r\n]+/, "", u); gsub(/[ \t\r\n]+$/, "", u)
+  if (u == "") { print 1; exit }
+  u = tolower(u)
+  for (iter = 0; iter < 8; iter++) {
+    out = ""; changed = 0; s = u
+    while (match(s, /%[0-9a-f][0-9a-f]/)) {
+      v = hexv(substr(s, RSTART + 1, 1)) * 16 + hexv(substr(s, RSTART + 2, 1))
+      if (v >= 1 && v < 128) { out = out substr(s, 1, RSTART - 1) sprintf("%c", v); changed = 1 }
+      else out = out substr(s, 1, RSTART + 2)
+      s = substr(s, RSTART + 3)
+    }
+    u = tolower(out s)
+    if (!changed) break
+  }
+  gsub(/\\/, "/", u); gsub(/\/+/, "/", u)
+  n = split(u, seg, "/"); lit = ""; res = ""; top = 0; m = 0
+  for (i = 1; i <= n; i++) {
+    if (seg[i] == ".") continue
+    lit = (m++ ? lit "/" : "") seg[i]
+    if (seg[i] == ".." && top > 0) top--
+    else stk[++top] = seg[i]
+  }
+  for (i = 1; i <= top; i++) res = (i > 1 ? res "/" : "") stk[i]
+  print (hit(lit) || hit(res)) ? 1 : 0
+}
+"""
+
 HOOK_TEXT = """#!/bin/sh
 __MARKER__
 # 推送前扫真名（本机钩子；由 python3 tools/prepush_realnames.py --install 生成，重装会覆盖）。
@@ -1157,15 +1225,14 @@ skip_ok() {
   return 1
 }
 
+# 认公开仓库：和 tools/prepush_realnames.py 的 _normalized_forms / _looks_public 一步一步对应（改一处要改两处）。
+# 地址先规整再认：小写、百分号解码、反斜杠当斜杠、连续斜杠并成一个、去掉 /./，再各看一遍「保留 /../」和
+# 「消掉 x/../」两个写法；里面出现 em917/新旧仓库名 且后面是结尾或标点就算公开。拿不准按公开算：awk 缺了也当公开。
 is_public() {
-  u=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
-  [ -z "$u" ] && return 0
-  u=${u%/}; u=${u%.git}; u=${u%/}
-  case "$u" in
-    *[:/]em917/tiktok-live-translator) return 0 ;;
-    *[:/]em917/livecuedesk) return 0 ;;
-  esac
-  return 1
+  [ -z "$1" ] && return 0
+  r=$(printf '%s' "$1" | LC_ALL=C awk '__AWK__') || return 0
+  [ "$r" = 0 ] && return 1
+  return 0
 }
 
 if [ ! -f "$SCRIPT" ] && is_public "$2"; then
@@ -1207,7 +1274,7 @@ if [ -z "$PY" ]; then
   exit 0
 fi
 exec "$PY" -I "$SCRIPT" "$@"
-""".replace("__MARKER__", HOOK_MARKER).replace("__CONFIRM__", CONFIRM_WORD)
+""".replace("__AWK__", _IS_PUBLIC_AWK).replace("__MARKER__", HOOK_MARKER).replace("__CONFIRM__", CONFIRM_WORD)
 
 
 def install(repo=None):

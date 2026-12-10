@@ -570,7 +570,7 @@ def test_hook_refuses_public_push_when_no_python_is_found(world, monkeypatch, tm
     hook, _dev = _install(world, monkeypatch, tmp_path)
     bare = tmp_path / "bare-bin"
     bare.mkdir()
-    for tool in ("git", "tr"):                       # 钩子要用的非 Python 工具；PATH 里不放 python3
+    for tool in ("git", "awk"):                      # 钩子要用的非 Python 工具（awk 认公开地址）；PATH 里不放 python3
         (bare / tool).symlink_to(shutil.which(tool))
     env = {"TLT_SYSTEM_PYTHON": str(tmp_path / "no-such-python")}
     stdin = _stdin_for(world)
@@ -1209,3 +1209,130 @@ def test_relative_account_pages_are_reported_but_package_scopes_are_not(mini):
     mini.commit("a.html", "import x  # @types/node, dir/@scope/pkg, /@scope/videos and /@scope/liveness\n")
     code, out_, _ = mini.run()
     assert code == 0, out_
+
+
+# ---- 认公开仓库：地址先规整再认，拿不准按公开算 ------------------------------------------------
+_ACCOUNT = "EM917"
+_OLD = "tiktok-live" + "-translator"
+_NEW = "livecue" + "desk"
+
+# 绕过去的写法：原来的正则只认规整的地址，这些都被判成「不是公开仓库」，其实指向同一个仓库
+_BYPASS_URLS = {
+    "斜杠加点 /./": f"https://github.com/{_ACCOUNT}/./{_OLD}.git",
+    "x/../ 退一级": f"https://github.com/{_ACCOUNT}/x/../{_OLD}.git",
+    "先进别处再退回账号": f"https://github.com/other/../{_ACCOUNT}/{_OLD}",
+    "结尾两个斜杠": f"https://github.com/{_ACCOUNT}/{_OLD}.git//",
+    "账号前后多斜杠": f"https://github.com//{_ACCOUNT}//{_OLD}",
+    "百分号转义的仓库名": f"https://github.com/{_ACCOUNT}/%74iktok-live-translator.git",
+    "百分号转义的斜杠": f"https://github.com/{_ACCOUNT}%2F{_OLD}.git",
+    "百分号转义的点和斜杠": f"https://github.com/{_ACCOUNT}/%2e/{_OLD}",
+    "转义两层": f"https://github.com/{_ACCOUNT}%252f{_OLD}",
+    "scp 写法里的 /./": f"git@github.com:{_ACCOUNT}/./{_NEW}.git",
+    "scp 写法里的 x/../": f"git@github.com:{_ACCOUNT}/x/../{_NEW}",
+    "scp 写法账号前绕一圈": f"git@github.com:x/../{_ACCOUNT}/{_NEW}.git",
+    "反斜杠": f"https://github.com\\{_ACCOUNT}\\{_NEW}.git",
+    "名字后面再跟 /..": f"https://github.com/{_ACCOUNT}/{_OLD}.git/..",
+    "名字后面跟 /. 和斜杠": f"https://github.com/{_ACCOUNT}/{_OLD}.git/.//",
+}
+
+# 正常写法：一直都认，不能认坏
+_NORMAL_URLS = [
+    f"https://github.com/{_ACCOUNT}/{_OLD}", f"https://github.com/{_ACCOUNT}/{_OLD}.git",
+    f"https://github.com/{_ACCOUNT}/{_OLD}/", f"https://github.com/{_ACCOUNT}/{_OLD}.git/",
+    f"https://www.github.com/{_ACCOUNT}/{_OLD}.git", f"http://github.com/{_ACCOUNT}/{_OLD}",
+    f"git@github.com:{_ACCOUNT}/{_OLD}.git", f"git@github.com:{_ACCOUNT}/{_OLD}",
+    f"ssh://git@github.com/{_ACCOUNT}/{_OLD}.git", f"ssh://git@github.com:22/{_ACCOUNT}/{_OLD}.git",
+    f"ssh://git@ssh.github.com:443/{_ACCOUNT}/{_OLD}.git", f"git://github.com/{_ACCOUNT}/{_OLD}.git",
+    f"https://someuser:secret@github.com/{_ACCOUNT}/{_OLD}.git",
+    f"https://github.com/{_ACCOUNT.lower()}/{_OLD}.git", f"https://GitHub.COM/{_ACCOUNT}/{_OLD.upper()}.GIT",
+    f"https://github.com/{_ACCOUNT}/{_NEW}", f"https://github.com/{_ACCOUNT}/{_NEW}.git/",
+    f"git@github.com:{_ACCOUNT}/{_NEW}.git", f"ssh://git@github.com/{_ACCOUNT}/{_NEW}",
+    f"https://github.com/{_ACCOUNT}/{_NEW.title()}.git",
+]
+
+# 不算公开：别的账号、别的仓库名（含名字只是以那两个名字开头的）、普通本机路径
+_NOT_PUBLIC_URLS = [
+    f"https://github.com/{_ACCOUNT}/{_OLD}-private.git", f"https://github.com/{_ACCOUNT}/{_OLD}-private",
+    f"git@github.com:{_ACCOUNT}/{_OLD}-private.git", f"https://github.com/{_ACCOUNT}/{_NEW}-private.git",
+    f"https://github.com/{_ACCOUNT}/{_OLD}2", f"https://github.com/{_ACCOUNT}/{_OLD}_backup",
+    f"https://github.com/{_ACCOUNT}/{_OLD}.bak", f"https://github.com/{_ACCOUNT}/{_NEW}.git.bak",
+    f"https://github.com/{_ACCOUNT}/{_OLD}%2dprivate.git",
+    f"https://github.com/{_ACCOUNT}-other/{_OLD}.git", f"https://github.com/other{_ACCOUNT}/{_OLD}.git",
+    f"https://github.com/someone/{_OLD}.git", f"https://github.com/{_ACCOUNT}/other-repo.git",
+    f"https://github.com/{_ACCOUNT}/other-repo/{_OLD[:4]}",
+    "https://github.com/someone/example-repo-private.git", "https://github.com/someone/else.git",
+    "/some/local/backup.git", "/Users/someone/Desktop/project/repo", "../sibling/repo.git",
+    "file:///tmp/backup.git", "C:\\Users\\someone\\backup.git",
+]
+
+
+@pytest.mark.parametrize("why", sorted(_BYPASS_URLS))
+def test_oddly_written_addresses_of_the_public_repo_still_count_as_public(why):
+    assert pr.is_public_remote(_BYPASS_URLS[why]), (why, _BYPASS_URLS[why])
+
+
+@pytest.mark.parametrize("url", _NORMAL_URLS)
+def test_normal_spellings_of_the_public_addresses_count_as_public(url):
+    assert pr.is_public_remote(url), url
+
+
+@pytest.mark.parametrize("url", _NOT_PUBLIC_URLS)
+def test_other_accounts_other_repos_and_local_paths_are_not_public(url):
+    assert not pr.is_public_remote(url), url
+
+
+def test_blank_address_still_counts_as_public():
+    assert pr.is_public_remote("") and pr.is_public_remote("  \n") and pr.is_public_remote(None)
+
+
+def test_public_remote_names_use_the_normalized_address(tmp_path, monkeypatch):
+    repo = tmp_path / "r"
+    _git(tmp_path, "init", "-q", str(repo))
+    _git(repo, "remote", "add", "odd", f"https://github.com/{_ACCOUNT}/x/../{_OLD}.git//")
+    _git(repo, "remote", "add", "backup", f"https://github.com/{_ACCOUNT}/{_OLD}-private.git")
+    assert pr._public_remote_names(cwd=str(repo)) == ["odd"]
+
+
+def test_hook_marker_is_bumped_because_the_hook_text_changed():
+    assert pr.HOOK_MARKER.endswith(" v4")
+    assert pr.HOOK_MARKER in pr.HOOK_TEXT
+
+
+def _hook_is_public(urls):
+    """钩子里的 is_public 函数，用 /bin/sh 对每个地址跑一遍，返回 {地址: 是否公开}。"""
+    text = pr.HOOK_TEXT
+    func = text[text.index("is_public() {"):text.index('if [ ! -f "$SCRIPT" ] && is_public')]
+    script = func + '\nwhile IFS= read -r u; do if is_public "$u"; then echo 1; else echo 0; fi; done\n'
+    run = subprocess.run(["/bin/sh", "-c", script], input="\n".join(urls) + "\n", capture_output=True,
+                         text=True, encoding="utf-8", timeout=60)
+    assert run.returncode == 0, run.stderr
+    verdicts = run.stdout.split()
+    assert len(verdicts) == len(urls), (verdicts, run.stderr)
+    return {u: v == "1" for u, v in zip(urls, verdicts)}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows 上没有 /bin/sh，钩子本来就走 Git 自带的 sh，这里不跑")
+def test_hook_shell_and_python_agree_on_every_address():
+    odd = [
+        f"https://github.com/{_ACCOUNT}/%7a/%2E%2e/{_OLD}", f"https://github.com/{_ACCOUNT}/%00{_OLD}",
+        f"https://github.com/{_ACCOUNT}/%zz{_OLD}", f"https://github.com/%{_ACCOUNT}/{_OLD}",
+        f"https://github.com/{_ACCOUNT}/{_OLD}%2f..%2f..", f"https://github.com/{_ACCOUNT}/..",
+        f"/{_ACCOUNT}/{_NEW}", f"{_ACCOUNT}/{_NEW}", f"x{_ACCOUNT}/{_NEW}", f"  https://github.com/{_ACCOUNT}/{_NEW}  ",
+        "../../..", ".", "/", "://",
+    ]
+    urls = list(dict.fromkeys(list(_BYPASS_URLS.values()) + _NORMAL_URLS + _NOT_PUBLIC_URLS + odd))
+    hook = _hook_is_public(urls)
+    for url in urls:
+        assert hook[url] == pr.is_public_remote(url), url
+    # 光看一致还不够：钩子这边也要把三类地址分对
+    assert all(hook[u] for u in _BYPASS_URLS.values()) and all(hook[u] for u in _NORMAL_URLS)
+    assert not any(hook[u] for u in _NOT_PUBLIC_URLS)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows 上没有 /bin/sh，钩子本来就走 Git 自带的 sh，这里不跑")
+def test_hook_shell_treats_blank_address_as_public():
+    text = pr.HOOK_TEXT
+    func = text[text.index("is_public() {"):text.index('if [ ! -f "$SCRIPT" ] && is_public')]
+    run = subprocess.run(["/bin/sh", "-c", func + '\nis_public "$1" && echo 1 || echo 0', "sh", ""],
+                         capture_output=True, text=True, timeout=30)
+    assert run.stdout.strip() == "1"

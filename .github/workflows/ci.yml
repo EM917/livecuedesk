@@ -12,7 +12,9 @@ on:
 
 jobs:
   test:
-    timeout-minutes: 15   # 测试里有靠预算收敛的循环，回归成死循环时要红而不是挂 6 小时
+    # 测试里有靠预算收敛的循环，回归成死循环时要红而不是挂 6 小时。Windows 那一格整套要跑 12 到 15 分钟，
+    # 原来的 15 分钟刚好卡在边上（跑到 97% 被取消过）；单个测试卡住由下面的 --timeout=120 管，这里只兜整体
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

@@ -290,6 +290,6 @@ class ActionLog:
         fd = os.open(path, flags, 0o600)
         try:
             os.fchmod(fd, 0o600)
-        except OSError:
+        except (OSError, AttributeError):   # Windows 上 Python 3.13 以前没有 os.fchmod：没有它也照常写
             pass
         return fd

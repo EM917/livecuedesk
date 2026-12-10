@@ -3,6 +3,7 @@ import json
 import os
 import re
 import stat
+import sys
 
 import pytest
 
@@ -31,13 +32,23 @@ def test_nothing_is_created_by_building_the_log(tmp_path):
     assert not (tmp_path / "rec").exists()
 
 
+def test_a_row_is_still_written_where_os_has_no_fchmod(tmp_path, monkeypatch):
+    """Windows 上 Python 3.13 以前 os 里没有 fchmod：不能因此一行都写不进去。"""
+    monkeypatch.delattr(os, "fchmod", raising=False)
+    log, _ = make(tmp_path)
+    assert log.write("request", cmd="tlt-20270115-080000-0a1b", action="stop", origin="page", rejected=False,
+                     with_id=True, app_version="0.11.3")
+    assert len(rows(tmp_path)) == 1 and log.write_failures == 0
+
+
 def test_a_row_is_one_json_line_in_a_day_file_with_mode_600(tmp_path):
     log, _ = make(tmp_path)
     assert log.write("request", cmd="tlt-20270115-080000-0a1b", action="stop", origin="page", rejected=False,
                      with_id=True, app_version="0.11.3")
     (path,) = list((tmp_path / "rec").iterdir())
     assert re.fullmatch(r"actions-[0-9]{8}\.jsonl", path.name)
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    if sys.platform != "win32":                 # Windows 没有 POSIX 权限位：stat 恒报 0o666，只在 macOS/Linux 上钉 600
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
     (row,) = rows(tmp_path)
     assert row["kind"] == "request" and row["cmd"] == "tlt-20270115-080000-0a1b" and row["action"] == "stop"
     assert row["with_id"] is True and row["app_version"] == "0.11.3" and row["rejected"] is False

@@ -12,6 +12,7 @@ from app import supervisor
 
 ROOT = Path(__file__).resolve().parent.parent
 CHILD = ["/fake/python", "main.py"]
+ABORT_CODE = -int(signal.SIGABRT)    # 被 SIGABRT 杀死的退出码：macOS 上是 -6，Windows 的信号号不一样（22），不写死
 
 
 class Clock:
@@ -272,7 +273,7 @@ def test_quit_intent_file_written_by_the_child_means_no_restart(tmp_path):
         supervisor.quit_intent_path().parent.mkdir(parents=True, exist_ok=True)
         supervisor.quit_intent_path().write_text('{"pid": %d, "at": 1}' % child.pid, encoding="utf-8")
 
-    rig = Rig([(-6, 100)], on_spawn=write_intent)
+    rig = Rig([(ABORT_CODE, 100)], on_spawn=write_intent)
     rig.run()
     assert len(rig.spawned) == 1
     assert not supervisor.quit_intent_path().exists()        # 读完就删
@@ -283,7 +284,7 @@ def test_a_quit_intent_from_another_pid_does_not_count():
         supervisor.quit_intent_path().parent.mkdir(parents=True, exist_ok=True)
         supervisor.quit_intent_path().write_text('{"pid": 1, "at": 1}', encoding="utf-8")
 
-    rig = Rig([(-6, 100), (0, 1)], on_spawn=write_intent)
+    rig = Rig([(ABORT_CODE, 100), (0, 1)], on_spawn=write_intent)
     rig.run()
     assert len(rig.spawned) == 2
 

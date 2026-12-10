@@ -133,7 +133,7 @@ def test_nothing_imports_usage_meter_at_module_level_and_global_comes_first():
     for path in files:
         if path.name == "usage_meter.py":
             continue
-        rel = str(path.relative_to(ROOT))
+        rel = path.relative_to(ROOT).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in _toplevel_imports(tree):
             names = [getattr(node, "module", None) or ""] + [a.name for a in node.names]
@@ -154,7 +154,7 @@ def _is_note_usage_call(call):
 def test_note_usage_gets_only_plain_names():
     counts = {}
     for path in sorted((ROOT / "app").glob("*.py")) + [ROOT / "main.py"]:
-        rel = str(path.relative_to(ROOT))
+        rel = path.relative_to(ROOT).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         n = 0
         for call in ast.walk(tree):

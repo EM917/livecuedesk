@@ -35,7 +35,7 @@ def test_every_scene_builds_in_both_languages(built):
         for name, sc in built[lang].items():
             assert json.loads(json.dumps(sc)) == sc, name        # scenario.js 里原样可用
             assert sc["lang"] == sc["page_lang"] == lang, name
-            want = R.PHONE if name == "phone" else R.DESKTOP
+            want = R.PHONE if name == "phone" else R.HOME_SIZE if name == "home" else R.DESKTOP
             assert tuple(sc["size"]) == tuple(want), name
             if sc["page"] == "desktop":
                 config = _hello(sc)
@@ -196,7 +196,8 @@ def test_the_pre_shot_check_catches_what_the_readme_must_not_show():
     assert R.problems("live", "en", _facts(bars=["guard-bar"]))              # 弹幕留意的顶部条弹出来了
     home = _facts(status="Ready", caps=0, startPanel=True, commentPanel=False, liveBar=False,
                   brandTag=False, expanded={"lang-head": False, "guard-head": False,
-                                            "transcript-head": False})
+                                            "transcript-head": False},
+                  viewport={"width": R.HOME_SIZE[0], "height": R.HOME_SIZE[1]})   # 首页这一张视口更高
     assert R.problems("home", "en", home) == []
     assert R.problems("home", "en", dict(home, expanded=dict(home["expanded"], **{"guard-head": True})))
     assert R.problems("home", "en", dict(home, expanded=dict(home["expanded"], **{"transcript-head": True})))
@@ -205,7 +206,9 @@ def test_the_pre_shot_check_catches_what_the_readme_must_not_show():
     assert R.problems("home", "zh", dict(home, status="待机", settingsCovered=11.5))
     assert R.problems("home", "zh", dict(home, status="待机", scrolled=R.HOME_MAX_SCROLL + 1))
     lang_open = dict(home, status="待机", langBody=True, scrolled=113,        # 设置那一张本来就滚得远
-                     expanded=dict(home["expanded"], **{"lang-head": True}))
+                     expanded=dict(home["expanded"], **{"lang-head": True}),
+                     viewport={"width": R.DESKTOP[0], "height": R.DESKTOP[1]})   # 这一张仍是 1000×760
+    assert R.problems("home", "zh", dict(home, status="待机", viewport=lang_open["viewport"]))   # 首页视口不对要报
     assert R.problems("settings-language", "zh", lang_open) == []
     assert R.problems("settings-language", "zh", dict(lang_open, settingsCovered=9))
     assert R.problems("live", "en", _facts(cut=["span#status-text：Live · @luna.de…"]))
@@ -228,6 +231,11 @@ def test_the_pre_shot_check_catches_what_the_readme_must_not_show():
     assert share(dict(folded, straddle=["share-panel右沿：¿Cuánto cuesta el set completo?"]))
     assert R.problems("live", "en", _facts(viewport={"width": 1280, "height": 760}))
     leak = [{"at": "span.set-name", "text": "违禁词报警", "data": False}]
+    hint = "button#lang-head.set-row > span.set-name > span#lang-head-zh.en-page-only"
+    assert R.problems("live", "en", _facts(visible=[{"at": hint, "text": "界面语言", "data": True}])) == []
+    assert R.problems("live", "en", _facts(visible=[{"at": hint.replace("lang-head-zh", "other-zh"),
+                                                       "text": "界面语言", "data": True}]))   # 只认这一个 id
+    assert R.problems("live", "en", _facts(visible=[{"at": hint, "text": "违禁词报警", "data": True}]))
     assert R.problems("live", "en", _facts(visible=leak))                    # 英文图里有汉字
     assert R.problems("live", "zh", _facts(visible=leak, status="直播中 · luna.demo")) == []
     autonym = [{"at": "button#lang-toggle", "text": "中文", "data": True}]

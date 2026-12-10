@@ -28,7 +28,8 @@ PATH 上有 pngquant 时 PNG 交给它压）。项目的 .venv 里没装 Pillow�
 提示条、没有被省略号截断的文字、没有被滚动切掉一截的字幕卡片、没有被浮层下沿或右沿切开的
 文字行、首页设置分组的底边没被底部版权行盖住（行数多了、中文行更高时一屏放不下，就把页面往上
 滚到分组底边离版权行 12px，滚掉的只是顶上的空白，最多 48px）、弹幕留意的顶部条没弹出来、英文图里没有
-一个汉字（切换语言按钮上的「中文」这个语言自称除外）。对不上就报错退出，不写这张图。同一台机器、同一版 Chrome 重跑，出来的文件逐字节相同（2026-09-29 实测），
+一个汉字（切换语言按钮上的「中文」这个语言自称、和英文页「App Language · 界面语言」那一行旁边故意留的
+中文提示 #lang-head-zh 除外，只放行这两处，别的汉字照旧拦）。对不上就报错退出，不写这张图。同一台机器、同一版 Chrome 重跑，出来的文件逐字节相同（2026-09-29 实测），
 所以图的 diff 就是界面的变化。
 
 直播转写进行中拒绝运行（CLAUDE.md 第三条）：无头 Chrome 是一整个浏览器进程。
@@ -69,6 +70,7 @@ from tests.i18n_dom import scenarios as S                    # noqa: E402
 LANGS = ("en", "zh")
 TARGET = {"en": "en", "zh": "zh-CN"}          # 英文界面译成英文，中文界面译成简体中文；原文都是西语
 DESKTOP = (1000, 760)                         # 程序默认窗口（web/index.html 顶栏注释）
+HOME_SIZE = (1000, 870)                       # 首页那一张：设置分组 9 行，760 高放不下，只把这一张加高
 PHONE = S.PHONE                               # 390×844
 SHOT_SCALE = 2                                # 截图 2 倍像素，README 在高分屏上不糊
 GIF_SCALE = 1                                 # 动图按 CSS 像素出：1000px 宽
@@ -274,7 +276,7 @@ def _live_server(lang, tmp, *, captions=CAPTIONS, comments=COMMENTS, viewers=Non
 def _desktop(name, lang, server, *, clicks=(), live=()):
     sc = S._scenario(name, "desktop", lang, S._desktop_messages(server, lang, live),
                      clicks=clicks)
-    sc["size"] = list(DESKTOP)
+    sc["size"] = list(HOME_SIZE if name == "home" else DESKTOP)
     return sc
 
 
@@ -520,10 +522,25 @@ FACTS_JS = r"""
 # 英文图里唯一允许出现的汉字：切换语言的按钮上写的是另一种语言的自称（手机页 #lang-toggle，
 # translate="no"），这是语言名，不是没翻的界面文字
 AUTONYMS = {"中文"}
+# 另一处故意留的中文：英文界面上语言设置那一行旁边留一个「界面语言」提示（web/index.html 里
+# #lang-head-zh，translate="no"），好让看中文的人找得到切换语言的地方。只按这个 id 放行、
+# 文字也必须是这四个字，不按 class 整类放行
+AUTONYM_IDS = {"lang-head-zh": "界面语言"}
 HOME_MAX_SCROLL = 48     # 首页最多滚这么多 CSS 像素（.start-panel 顶上的空白最多 72px，滚掉的只是空白）
 STARTING = {"等待连接…", "Starting…", "连接中…", "Connecting…"}
 STATUS_LIVE = {"en": "Live · ", "zh": "直播中 · "}
 STATUS_IDLE = {"en": "Ready", "zh": "待机"}
+
+
+def _autonym(v):
+    """这一处汉字是不是允许的：语言自称，或 AUTONYM_IDS 里按 id 点名的那个元素。"""
+    if not v["data"]:
+        return False
+    if v["text"] in AUTONYMS:
+        return True
+    last = v["at"].split(" > ")[-1]                      # 形如 span#lang-head-zh.en-page-only
+    return any(re.fullmatch(r"[a-z0-9]+#{}(\..*)?".format(re.escape(i)), last) and v["text"] == t
+               for i, t in AUTONYM_IDS.items())
 
 
 def problems(name, lang, facts, expect_caps=None):
@@ -534,7 +551,7 @@ def problems(name, lang, facts, expect_caps=None):
         if not ok:
             out.append(what)
 
-    size = PHONE if name == "phone" else DESKTOP
+    size = PHONE if name == "phone" else HOME_SIZE if name == "home" else DESKTOP
     need([facts["viewport"]["width"], facts["viewport"]["height"]] == list(size),
          "视口不是 {}×{}：{}".format(size[0], size[1], facts["viewport"]))
     need(not facts["bars"], "露着提示条：{}".format(facts["bars"]))
@@ -543,7 +560,7 @@ def problems(name, lang, facts, expect_caps=None):
     need(not facts.get("straddle"), "文字行被浮层切成两半：{}".format(facts.get("straddle")))
     if lang == "en":
         leaks = ["{}「{}」".format(v["at"], v["text"]) for v in facts["visible"]
-                 if CJK.search(v["text"]) and not (v["data"] and v["text"] in AUTONYMS)]
+                 if CJK.search(v["text"]) and not _autonym(v)]
         need(not leaks, "英文图里有汉字：\n  " + "\n  ".join(leaks))
     if facts["page"] == "phone":
         need(facts["conn"] not in STARTING and facts["conn"], "手机页没连上：{}".format(facts["conn"]))
@@ -682,6 +699,11 @@ class Page:
         await page.call("Emulation.setEmulatedMedia", {"features": [
             {"name": "prefers-color-scheme", "value": "light"},
             {"name": "prefers-reduced-motion", "value": "reduce"}]})
+        # 同一个 Chrome 里前一个场景留下的 localStorage 要清掉：现在页面会记住「弹幕列收起」
+        # （commentPanelCollapsed），换主播、手机同看那两张点过收起，后面的图就没有弹幕列了
+        parts = urlsplit(url)
+        await page.call("Storage.clearDataForOrigin", {
+            "origin": "{}://{}".format(parts.scheme, parts.netloc), "storageTypes": "local_storage"})
         await page.call("Page.navigate", {"url": url})
         deadline = time.monotonic() + LOAD_TIMEOUT_SEC
         while not await page.eval('!!document.getElementById("i18n-scan")', quiet=True):
@@ -819,7 +841,7 @@ SETTINGS_CLIP_JS = r"""
 """
 
 
-# 首页那一张：设置分组有七行，1000×760 的窗口里放不下时，把 .history 往上滚到分组底边离版权行
+# 首页那一张：设置分组有九行，窗口加高到 HOME_SIZE 后仍放不下时，把 .history 往上滚到分组底边离版权行
 # 12px（和手动滚一下一样；滚掉的是 .start-panel 顶上的空白）。放得下就不动
 HOME_FIT_JS = r"""
 (function () {

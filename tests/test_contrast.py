@@ -164,8 +164,8 @@ def test_wcag_formula_and_parser_on_known_values():
 
 # ---- V1：白字红底的整条提示 ---------------------------------------------------------------------
 
-V1_BARS = [("style.css", ".incident.error"), ("style.css", ".health-bar.degraded"),
-           ("viewer.css", ".incident.error"), ("viewer.css", ".health-line.degraded")]
+# 手机页（viewer.css）的两条红底条照旧；桌面样式表的提示条、出错条换成了设计的「状态行」（见下面「桌面主窗口的状态行」一节）
+V1_BARS = [("viewer.css", ".incident.error"), ("viewer.css", ".health-line.degraded")]
 
 
 @pytest.mark.parametrize("sheet,selector", V1_BARS)
@@ -201,6 +201,77 @@ def test_no_white_text_sits_on_the_red_text_token(sheet):
         if body.get("color") in ("#fff", "#ffffff", "white"):
             bg = body.get("background") or body.get("background-color") or ""
             assert "var(--fail)" not in bg, "{} {} 白字配 --fail（深色下 2.82:1）".format(sheet, ", ".join(sels))
+
+
+# ---- 桌面主窗口的状态行（界面换新配色，设计稿 v1） ----------------------------------------------------------
+# 以前 .incident.error、.health-bar.degraded 是白字红底（钉着白字配 --fail-bar ≥ 4.5:1）；黄条、蓝条也是整条彩色底。
+# 现在提示条、出错条都是 --surface 底、正文 --text，开头的图标用含义色（出错 --critical、要人处理 --attention、说明中性）。
+# 门槛不降：正文 4.5:1，图标在这里也按 4.5:1 钉（设计只要求 3:1）。
+
+STATE_ROWS = [".update-bar", ".status-banner", ".health-bar", ".incident"]
+STATE_ROW_ICONS = [(".health-bar .i", ".health-bar"), (".health-bar.degraded .i", ".health-bar"),
+                   (".incident .i", ".incident"), (".incident.error .i", ".incident"), (".incident.info .i", ".incident"),
+                   (".status-banner:not(.info) .i", ".status-banner"), (".status-banner.info .i", ".status-banner")]
+
+
+@pytest.mark.parametrize("selector", STATE_ROWS)
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_desktop_state_rows_text_reaches_4_5_to_1_on_surface(selector, dark):
+    toks = tokens("style.css", dark)
+    rule = decls("style.css", selector)
+    assert rule["background"] == "var(--surface)", "{} 不再有彩色底".format(selector)
+    bg = color(rule["background"], toks)
+    got = ratio(color(rule["color"], toks), bg)
+    assert got >= 4.5, "{}（{}）只有 {:.2f}:1".format(selector, "深色" if dark else "浅色", got)
+    assert resolve(rule["color"], toks) == resolve("var(--text)", toks)
+
+
+@pytest.mark.parametrize("selector,row", STATE_ROW_ICONS)
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_desktop_state_rows_icons_reach_4_5_to_1_on_surface(selector, row, dark):
+    toks = tokens("style.css", dark)
+    bg = color(decls("style.css", row)["background"], toks)
+    got = ratio(color(decls("style.css", selector)["color"], toks), bg)
+    assert got >= 4.5, "{}（{}）只有 {:.2f}:1".format(selector, "深色" if dark else "浅色", got)
+
+
+@pytest.mark.parametrize("selector", [".incident.error", ".incident.info", ".health-bar.degraded"])
+def test_desktop_state_row_variants_do_not_bring_back_a_coloured_fill(selector):
+    """红底白字、黄底、蓝底的整条已经去掉：这几个变体自己不带 background / color，只有图标换含义色。"""
+    rule = decls("style.css", selector)
+    assert not any(k in rule for k in ("background", "background-color", "color")), rule
+
+
+# ---- 新控件的几个固定对比度（界面换新配色，设计稿 v1）：门槛照旧，文字 4.5:1，灯和控件边 3:1 -----------------
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_desktop_control_edge_lamps_and_focus_ring_reach_3_to_1_on_every_surface(dark):
+    toks = tokens("style.css", dark)
+    for fg in ("--line-control", "--on", "--attention", "--critical"):
+        for bgname in ("--bg", "--surface", "--raised"):
+            got = ratio(color("var(" + fg + ")", toks), color("var(" + bgname + ")", toks))
+            assert got >= 3, "{} 在 {} 上只有 {:.2f}:1（{}）".format(fg, bgname, got, "深色" if dark else "浅色")
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_desktop_text_tokens_reach_4_5_to_1_on_every_surface(dark):
+    toks = tokens("style.css", dark)
+    for fg in ("--text", "--text-2", "--text-3", "--attention", "--critical"):
+        for bgname in ("--bg", "--surface", "--raised"):
+            got = ratio(color("var(" + fg + ")", toks), color("var(" + bgname + ")", toks))
+            assert got >= 4.5, "{} 在 {} 上只有 {:.2f}:1（{}）".format(fg, bgname, got, "深色" if dark else "浅色")
+
+
+@pytest.mark.parametrize("fg,bg", [("--ink-text", "--ink"), ("--on-ink", "--on")])
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_desktop_solid_buttons_reach_4_5_to_1(fg, bg, dark):
+    """实心按钮：ink（停止、浮层里的主动作）和 go（首页的开始翻译）上的字。"""
+    toks = tokens("style.css", dark)
+    got = ratio(color("var(" + fg + ")", toks), color("var(" + bg + ")", toks))
+    assert got >= 4.5, "{} 配 {} 只有 {:.2f}:1".format(fg, bg, got)
+    rules = {"--ink-text": ".btn.primary", "--on-ink": "#start-btn"}
+    rule = decls("style.css", rules[fg])
+    assert rule["color"] == "var(" + fg + ")" and rule["background-color"] == "var(" + bg + ")"
 
 
 # ---- V2：手机页的正文不用 --label-3 ---------------------------------------------------------------

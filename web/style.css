@@ -478,7 +478,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   body.has-flash-btn #font-ctl {
     position: absolute; top: calc(100% + 6px); right: 16px; z-index: 30;
     display: none; margin: 0; padding: 10px 14px;
-    border-radius: var(--r-group); background: var(--card); box-shadow: var(--popover-shadow);
+    border-radius: var(--r-group); background: var(--raised); box-shadow: var(--popover-shadow);
   }
   body.has-flash-btn:not(.home) #font-ctl.open { display: flex; }
   body.has-flash-btn #font-ctl .a-small,
@@ -565,8 +565,9 @@ input[type="range"] { accent-color: var(--on); width: 96px; }
   gap: 8px 12px;
   padding: 8px 20px;
   font-size: var(--fs-callout);
-  border-bottom: 0.5px solid var(--separator);
-  background: var(--tint-accent-8);
+  border-bottom: 0.5px solid var(--hairline);
+  background: var(--surface);
+  color: var(--text);
 }
 .update-bar a { color: var(--text-2); text-decoration: underline; font-size: var(--fs-footnote); }
 /* 直播中点「一键更新」的确认文案能长到约 320px（「再点一次确认更新：更新期间
@@ -591,11 +592,14 @@ input[type="range"] { accent-color: var(--on); width: 96px; }
   padding: 8px 20px;
   font-size: var(--fs-callout);
   text-align: center;
-  color: var(--label-2);
-  border-bottom: 0.5px solid var(--separator);
+  color: var(--text);
+  background: var(--surface);
+  border-bottom: 0.5px solid var(--hairline);
   white-space: pre-wrap;
 }
-.status-banner:not(.info) { color: var(--fail); }
+/* 出错的横幅：正文照旧 --text，开头的图标用 --critical；普通提示（.info）图标中性 */
+.status-banner:not(.info) .i { color: var(--critical); }
+.status-banner.info .i { color: var(--text-2); }
 /* 横幅按行画（web/app.js renderStatusBanner）：每行一块，照旧居中。路径行就是 .fix-command（下面那条可复制
    命令的样子），在横幅里上下各留一点空。超过 3 行的横幅默认只露第一行，「显示全部步骤」接在那一行的字后面（专家审查 U10） */
 .status-banner .banner-path { margin: 6px auto; text-align: left; white-space: normal; }
@@ -656,7 +660,7 @@ body.home .cap, body.home .session-sep { max-width: 600px; }
    用提醒的琥珀色，不用红色——红色留给「翻译失败」。图标是线性三角（#i-warn），不用 emoji */
 .cap .asr-chip {
   display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 9px;
-  text-transform: none; letter-spacing: 0; color: var(--warn-fg); background: var(--warn-bg);
+  text-transform: none; letter-spacing: 0; color: var(--attention); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
 }
 .asr-chip .i, .live-asr .i, .live-cov .i { width: 12px; height: 12px; }
 
@@ -910,13 +914,13 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .live-state {
   display: inline-block; padding: 0 8px; border-radius: 9px;
   font-size: var(--fs-footnote); line-height: 18px; font-weight: 500;
-  color: var(--label-2); background: var(--fill);
+  color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
 }
-/* 没译成：同卡片上的红色角标，底色取 14% 红（--red-ink 在上面 5:1），不只靠颜色——字本身就写着「未翻译」 */
-.live-state.fail { color: var(--red-ink); background: var(--a-red-14); }
-.live-state.live-asr { display: inline-flex; align-items: center; gap: 3px; color: var(--warn-fg); background: var(--warn-bg); }
+/* 没译成：红色角标，不上底、描一圈同色边（--critical 在 --bg 上 5.6:1），不只靠颜色——字本身就写着「未翻译」 */
+.live-state.fail { color: var(--critical); background: transparent; box-shadow: inset 0 0 0 1px var(--critical); }
+.live-state.live-asr { display: inline-flex; align-items: center; gap: 3px; color: var(--attention); background: transparent; }
 /* 覆盖率角标（web/live-ui.js coverageChip）：只在偏低时出现，和「语音识别不确定」同一种提醒色 */
-.live-state.live-cov { display: inline-flex; align-items: center; gap: 3px; color: var(--warn-fg); background: var(--warn-bg); font-variant-numeric: tabular-nums; }
+.live-state.live-cov { display: inline-flex; align-items: center; gap: 3px; color: var(--attention); background: transparent; font-variant-numeric: tabular-nums; }
 .live-lag { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 
 .hidden { display: none !important; }
@@ -932,8 +936,8 @@ html:not([lang="en"]) .en-page-only { display: none; }
    粉底 + 2px 红粗线；分级从每条左侧的彩色竖条改成条目开头的文字胶囊
    （命中/变体/疑似），颜色之外还有字可认 */
 .alert-panel {
-  border-bottom: 0.5px solid var(--a-red-28);
-  background: var(--a-red-8);
+  border-bottom: 0.5px solid var(--hairline);
+  background: var(--surface);
   max-height: 30vh;
   display: flex;
   flex-direction: column;
@@ -947,27 +951,26 @@ html:not([lang="en"]) .en-page-only { display: none; }
 }
 .alert-title {
   display: flex; align-items: center; gap: 6px;
-  font-size: var(--fs-callout); font-weight: 600; color: var(--red-ink);
+  font-size: var(--fs-callout); font-weight: 600; color: var(--text);
 }
-.alert-title .i { color: var(--red); }
+.alert-title .i { color: var(--text-2); }
 #alert-count {
   display: inline-block; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px;
-  background: var(--red-fill); color: #fff; text-align: center;
+  background: var(--ink); color: var(--ink-text); text-align: center;
   font-size: 11px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .alert-list { overflow-y: auto; padding: 0 20px 4px; }
-.alert-item { padding: 8px 0; border-top: 0.5px solid var(--a-red-20); }
+.alert-item { padding: 8px 0; border-top: 0.5px solid var(--hairline); }
 .alert-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-callout); font-weight: 600; }
-/* 分级胶囊：app.js renderAlert 按 alertTierText() 写字，颜色跟 .alert-item.tier-* 走 */
+/* 分级胶囊（设计的 .kind：1px 同色描边的小胶囊，不上底）：app.js renderAlert 按 alertTierText() 写字，颜色跟 .alert-item.tier-* 走。
+   精确（默认）红、变体黄、疑似中性——字也不同（命中 / 变体 / 疑似），不只靠颜色 */
 .alert-tier {
-  display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px;
+  display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px;
   font-size: var(--fs-footnote); font-weight: 600;
-  color: var(--red-ink); background: var(--a-red-14);
+  color: var(--critical); background: transparent; box-shadow: inset 0 0 0 1px var(--critical);
 }
-.alert-item.tier-variant .alert-tier { color: var(--warn-fg); background: var(--a-orange-16); }
-/* 最低一档用描边胶囊：实心/空心本身就是一层区分，不只靠颜色；灰底上 --label-2
-   只有 4.37:1，去掉底色后 4.86:1 */
-.alert-item.tier-fuzzy .alert-tier { color: var(--label-2); background: transparent; box-shadow: inset 0 0 0 0.5px var(--separator); }
+.alert-item.tier-variant .alert-tier { color: var(--attention); box-shadow: inset 0 0 0 1px var(--attention); }
+.alert-item.tier-fuzzy .alert-tier { color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-control); }
 .alert-ctx { font-size: var(--fs-footnote); color: var(--label-2); line-height: 1.5; margin-top: 2px; }
 .alert-note { margin-left: 2px; font-size: var(--fs-footnote); font-weight: 400; color: var(--label-2); }
 /* 上一场（换过主播/断线结束）的报警：留着但压暗，不能被当成眼前这个主播说的 */
@@ -975,7 +978,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .alert-prev {
   display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px;
   font-size: var(--fs-footnote); font-weight: 500;
-  color: var(--label-2); background: var(--fill);
+  color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 
@@ -984,10 +987,9 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .cap .trans.pending { color: var(--text-dim); font-style: italic; font-size: calc(14px * var(--cap-scale)); }
 
 /* ---------- 识别落后 / 降级 ---------- */
-/* 以前写死浅黄 #ffeaa7：深色模式下这条会变成一整条刺眼的亮黄带，跟 #1c1c1e
-   背景对比高达 14:1，偏偏出现在「识别落后」这种需要冷静判断的时刻——改用
-   --warn-bg/--warn-fg，深浅色各有自己的低饱和度版本（designer.md #8） */
-/* 图标（按级别换形状：提醒=三角、降级/出错=八角、说明=ⓘ）+ 文字，见 app.js
+/* 提示条（识别落后 / 降级）：照设计的「状态行」——--surface 底、--hairline 下边，正文 --text，
+   开头的图标用含义色（要人处理 --attention、出错 --critical、说明中性）。不再有白字红底、黄底、蓝底的整条。
+   图标（按级别换形状：提醒=三角、降级/出错=八角、说明=ⓘ）+ 文字，见 app.js
    setIconText；后端文字开头自带的 🔴⚠️ 由 stripStatusEmoji 去掉 */
 .health-bar, .incident {
   display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -997,12 +999,12 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font-size: 13px;
   font-weight: 600;
   text-align: center;
-  color: var(--warn-fg);
-  background: var(--warn-bg);
-  border-bottom: 0.5px solid var(--a-orange-40);
+  color: var(--text);
+  background: var(--surface);
+  border-bottom: 0.5px solid var(--hairline);
 }
-/* 白字红底用 --fail-bar 不用 --fail：深色下 --fail 是给红字用的亮红，配白字不到 3:1（V1，tests/test_contrast.py 算着） */
-.health-bar.degraded { color: #fff; background: var(--fail-bar); border-bottom-color: var(--fail-bar); }
+.health-bar .i { color: var(--attention); }
+.health-bar.degraded .i { color: var(--critical); }
 
 /* ---------- 持续提示：直到后端清除才消失 ---------- */
 .incident-bar { display: flex; flex-direction: column; }
@@ -1011,14 +1013,14 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font-size: 13px;
   font-weight: 600;
   text-align: center;
-  color: var(--warn-fg);
-  background: var(--warn-bg);
-  border-bottom: 0.5px solid var(--a-orange-40);
+  color: var(--text);
+  background: var(--surface);
+  border-bottom: 0.5px solid var(--hairline);
 }
+.incident .i { color: var(--attention); }
 /* 文字里的换行照着断（「没有读到 TikTok 登录」那条的完全磁盘访问权限步骤，路径单独一行，I8） */
 .incident > span { white-space: pre-line; }
-/* 超过 3 行的持续提示折着时只露第一行和「显示全部步骤」（web/app.js foldIncident）。按钮用这一条的字色加下划线：
-   橙底、红底上的蓝字对比不够 */
+/* 超过 3 行的持续提示折着时只露第一行和「显示全部步骤」（web/app.js foldIncident）。按钮用这一条的字色加下划线 */
 .incident .banner-more { color: inherit; text-decoration: underline; }
 /* 「我加好了，再查一次」（web/app.js recheckButton）：和「显示全部步骤」同一个样子，接在它后面 */
 .incident .incident-recheck {
@@ -1034,24 +1036,20 @@ html:not([lang="en"]) .en-page-only { display: none; }
   color: inherit; text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
 .incident .incident-fda:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
-.incident.error { color: #fff; background: var(--fail-bar); border-bottom-color: var(--fail-bar); }   /* 同 .health-bar.degraded */
-.incident.info {
-  color: var(--label);
-  background: var(--tint-blue-10);
-  border-bottom-color: var(--a-blue-30);
-}
+.incident.error .i { color: var(--critical); }
+.incident.info .i { color: var(--text-2); }
 /* 带 × 的那几条（时钟跳变、没有读到 TikTok 登录，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字照旧居中；
-   左右各让出同样的宽度，长句折行时也不压到 × 下面。× 跟着条的文字色走（黄条上是 --warn-fg） */
+   左右各让出同样的宽度，长句折行时也不压到 × 下面。× 是图标按钮：无底无边，图标 --text-2 */
 .incident.dismissible { position: relative; padding-left: 44px; padding-right: 44px; }
 .incident-close {
   position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; padding: 0;
   border: none; border-radius: 50%; cursor: pointer;
-  background: transparent; color: inherit;
+  background: transparent; color: var(--text-2);
 }
-.incident-close .i { width: 12px; height: 12px; stroke-width: 2; }   /* 同 .popover-close */
-.incident-close:hover { background: var(--fill-hover); }
+.incident-close .i { width: 12px; height: 12px; stroke-width: 2; color: inherit; }   /* 同 .popover-close */
+.incident-close:hover { background: var(--fill-hover); color: var(--text); }
 .incident-close:active { background: var(--fill-press); }
 .incident-close:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
@@ -1066,7 +1064,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
    那 4px 本来就是本次一起去掉的对不齐来源之一（designer.md #6） */
 .prev-caps-title { max-width: 600px; margin: 0 auto 8px; padding: 0; }
 /* 描边跟输入框/下拉统一，理由同上面的 .recent-chip（designer.md #12） */
-.group { background: var(--card); border-radius: var(--r-group); overflow: hidden; box-shadow: var(--ring); }
+.group { background: var(--surface); border-radius: var(--r-group); overflow: hidden; box-shadow: var(--ring); }
 .set-item { position: relative; }
 /* 行间发丝线从名称处开始（左缩进 = 16 边距 + 26 图标 + 10 间距，见 --set-indent），
    苹果列表的样子 */
@@ -1081,8 +1079,8 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font-family: inherit; font-size: var(--fs-body); text-align: left;
   cursor: pointer;
 }
-.set-row:hover { background: var(--a-label-4); }
-.set-row:active { background: var(--fill); }
+.set-row:hover { background: var(--fill-hover); }
+.set-row:active { background: var(--fill-press); }
 /* 内描边 + 圆角：以前是直角 2px 内描边，第一行/最后一行的角会被分组卡片
    12px 的圆角裁掉一块；焦点环统一是绿色外圈，这里画在行里面（负的 offset）
    （designer.md #10） */
@@ -1093,15 +1091,11 @@ html:not([lang="en"]) .en-page-only { display: none; }
 }
 .set-icon {
   flex: none; width: 26px; height: 26px; border-radius: 6px;
-  display: flex; align-items: center; justify-content: center; color: #ffffff;
+  display: flex; align-items: center; justify-content: center; color: var(--text-2);
 }
 .set-icon svg { width: 16px; height: 16px; }
-.set-icon.green { background: var(--green); }
-.set-icon.blue { background: var(--blue); }
-.set-icon.orange { background: var(--orange); }
-.set-icon.red { background: var(--red); }
-.set-icon.gray { background: var(--gray); }
-.set-icon.indigo { background: var(--indigo); }
+/* 九行设置左边的图标方块：不再有彩色底（.green/.blue/.orange/.red/.gray/.indigo 这几个 class 还在 index.html 里，
+   不改结构，只是不再用它们上色），图标统一 --text-2；自检失败那一行（.has-fail）图标是 --critical */
 .set-name { flex: none; }
 .set-value {
   flex: 1; min-width: 0; text-align: right;
@@ -1131,15 +1125,14 @@ html:not([lang="en"]) .en-page-only { display: none; }
   .set-body:not(.hidden) { animation: none; }
 }
 
-/* 自检失败：整行淡红底 + 摘要文字标红。#sc-icon 本身的颜色/图形由 app.js
+/* 自检失败：不再有淡红底，摘要文字和图标标红。#sc-icon 本身的颜色/图形由 app.js
    setSelfcheckIcon 按状态直接设置（checking/pass/warn/fail 四态），不依赖
    这里的 has-fail 派生。
    提醒状态不再有单独的摘要染色——之前用 --orange-ink，跟失败色 --fail
    亮度只差 1.02:1，色弱基本分不清；「提醒」已经由 #sc-icon 的图形表达，
    摘要文字维持普通的 --label-2 即可（designer.md #1） */
-.set-row.has-fail { background: var(--a-red-8); }
-.set-row.has-fail .set-value { color: var(--red-ink); font-weight: 500; }
-.set-row.has-fail .set-icon { background: var(--red); }
+.set-row.has-fail .set-value { color: var(--critical); font-weight: 500; }
+.set-row.has-fail .set-icon { color: var(--critical); }
 
 /* ---------- 设置行：违禁词报警 ---------- */
 .watch-toggle-row {
@@ -1208,8 +1201,8 @@ html:not([lang="en"]) .en-page-only { display: none; }
   overflow-y: auto;
   padding: 16px;
   border-radius: var(--r-group);
-  background: var(--card);
-  box-shadow: var(--popover-shadow);
+  background: var(--raised);
+  box-shadow: var(--popover-shadow);   /* 1px --hairline 边 + --shadow-pop；不加毛玻璃 */
   text-align: left;
   font-size: var(--fs-body);
   color: var(--label);
@@ -1230,10 +1223,10 @@ html:not([lang="en"]) .en-page-only { display: none; }
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 22px; height: 22px; padding: 0;
   border: none; border-radius: 50%; cursor: pointer;
-  background: var(--fill); color: var(--label-2);
+  background: transparent; color: var(--text-2);
 }
 .popover-close .i { width: 12px; height: 12px; stroke-width: 2; }   /* 12px 下 2 → 实际 1.5px */
-.popover-close:hover { color: var(--label); background: var(--fill-hover); }
+.popover-close:hover { color: var(--text); background: var(--surface); }
 .popover-close:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 /* 浮层里的 chip 跟首页同款；「当前」那颗不可点，只留一圈发丝线 */
 .popover .recent-chip:disabled {
@@ -1267,17 +1260,17 @@ html:not([lang="en"]) .en-page-only { display: none; }
   content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%;
   border: 1.5px solid currentColor; box-sizing: border-box;
 }
-.flash-state[data-tone="ok"], .flash-pill[data-tone="live"] { color: var(--green-ink); }
-.flash-state[data-tone="ok"]::before, .flash-pill[data-tone="live"]::before { background: var(--green); border-color: var(--green); }
-.flash-state[data-tone="attn"], .flash-pill[data-tone="stop"] { color: var(--orange-ink); }
+.flash-state[data-tone="ok"], .flash-pill[data-tone="live"] { color: var(--text); }
+.flash-state[data-tone="ok"]::before, .flash-pill[data-tone="live"]::before { background: var(--on); border-color: var(--on); }
+.flash-state[data-tone="attn"], .flash-pill[data-tone="stop"] { color: var(--attention); }
 .flash-state[data-tone="attn"]::before, .flash-pill[data-tone="stop"]::before {
-  width: 8px; border: 0; border-radius: 0; background: var(--orange); clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  width: 8px; border: 0; border-radius: 0; background: var(--attention); clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 .flash-headline { margin-top: 10px; font-size: var(--fs-callout); font-weight: 600; line-height: 18px; color: var(--label); word-break: break-word; }
-.flash-headline.attn { color: var(--orange-ink); }
+.flash-headline.attn { color: var(--attention); }
 .flash-detail { margin-top: 2px; }
 .flash-line { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
-.flash-line.attn { color: var(--label); }
+.flash-line.attn { color: var(--attention); }
 .flash-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .flash-summary { margin-top: 10px; font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
 /* 摘要的每一段（flash.js renderFlashPanel）：放不下时整段换到下一行，不从「两轮之间 1」中间折开；一段比一行还宽才在段里折 */
@@ -1307,13 +1300,13 @@ html:not([lang="en"]) .en-page-only { display: none; }
   border-left: 2px solid var(--separator); font-size: var(--fs-footnote); line-height: 16px;
 }
 .flash-alert + .flash-alert { margin-top: 4px; }
-.flash-alert[data-level="error"] { border-left-color: var(--red); }
-.flash-alert[data-level="warn"] { border-left-color: var(--orange); }
+.flash-alert[data-level="error"] { border-left-color: var(--critical); }
+.flash-alert[data-level="warn"] { border-left-color: var(--attention); }
 .flash-time { flex: none; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .flash-lv { display: inline-flex; flex: none; color: var(--label-2); }
 .flash-lv .i { width: 14px; height: 14px; margin-top: 1px; }
-.flash-alert[data-level="error"] .flash-lv { color: var(--red-ink); }
-.flash-alert[data-level="warn"] .flash-lv { color: var(--orange-ink); }
+.flash-alert[data-level="error"] .flash-lv { color: var(--critical); }
+.flash-alert[data-level="warn"] .flash-lv { color: var(--attention); }
 .flash-alert-text { min-width: 0; color: var(--label); word-break: break-word; }
 .flash-alert.new .flash-alert-text { font-weight: 600; }
 .flash-version { margin-top: 14px; font-size: var(--fs-footnote); color: var(--label-2); }
@@ -1326,11 +1319,11 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .share-title, .switch-title { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: 600; }
 .share-title > .i { color: var(--label-2); }
 .share-title .help-btn { margin: -4px 0 -4px -2px; }
-/* 状态字前加一个点：开＝绿色实心，关＝灰色——颜色之外位置和字也能认 */
+/* 状态字前加一个点：开＝绿色实心，关＝空心圈——颜色之外位置和字也能认 */
 .share-state { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-footnote); font-weight: 500; }
-.share-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gray); }
-.share-state.on { color: var(--green-ink); }
-.share-state.on::before { background: var(--green); }
+.share-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.share-state.on { color: var(--text); }
+.share-state.on::before { background: var(--on); box-shadow: none; }
 .share-state.off { color: var(--label-2); }
 .share-desc { font-size: var(--fs-footnote); color: var(--label-2); margin-top: 6px; line-height: 18px; word-break: break-word; }
 #share-toggle { margin-top: 12px; }
@@ -1361,14 +1354,14 @@ html:not([lang="en"]) .en-page-only { display: none; }
 }
 .share-ip-btn {
   height: var(--h-small); padding: 0 10px; font-size: var(--fs-caption); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  border: none; border-radius: 12px; background: var(--fill); color: var(--label);
+  border: none; border-radius: 12px; background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control);
   cursor: pointer;
 }
-.share-ip-btn.active { color: #fff; background: var(--blue); }
+.share-ip-btn.active { color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 2px var(--ink); }
 /* ⓘ 展开的排查说明：白卡片里用分组灰底衬一块，跟首页 .sp-help 同一个角色 */
 .share-help-box {
   margin-top: 12px; padding: 10px 12px;
-  border-radius: var(--r-control); background: var(--grouped-bg);
+  border-radius: var(--r-control); background: var(--surface);
 }
 .share-help { font-size: var(--fs-footnote); color: var(--label-2); line-height: 18px; }
 .share-help + .share-help { margin-top: 6px; }
@@ -1439,18 +1432,18 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 
 /* ---------- 回到最新 ---------- */
 /* bottom 由脚本按底部大字幕的实际高度算出——字号可调，写死会被盖住 */
-/* 中性悬浮胶囊（白底 + 投影），跟弹幕入口同款：蓝色实心只留给主要动作 */
+/* 中性悬浮胶囊（--raised 底 + 描边投影），跟弹幕入口同款 */
 .jump-latest {
   position: fixed; right: 20px; z-index: 5;
   display: inline-flex; align-items: center; gap: 6px;
   height: 32px; padding: 0 14px 0 11px;
   font-size: var(--fs-callout); font-weight: 500; font-family: inherit;
-  color: var(--label); background: var(--card);
+  color: var(--text); background: var(--raised);
   border: none; border-radius: 16px; cursor: pointer;
   box-shadow: var(--float-shadow);
   white-space: nowrap;      /* 带条数的「回到最新 · 12 条新字幕」比光秃秃的名字长，不许折行（高度是定死的） */
 }
-.jump-latest:hover { color: var(--blue); }
+.jump-latest:hover { background: var(--surface); }
 .jump-latest:active { transform: translateY(1px); }
 .jump-latest:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; box-shadow: var(--float-shadow); }
 
@@ -1468,7 +1461,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .redo:hover { color: var(--label); background: var(--fill-hover); }
 
 /* 强模型重译过的条目：左侧一道细标，可分辨看的是哪一版 */
-.cap.strong { border-left: 2px solid var(--accent); padding-left: 10px; }
+.cap.strong { border-left: 2px solid var(--line-control); padding-left: 10px; }
 .cap.strong .redo { opacity: .55; }
 
 /* 重译进行中：按钮常驻可见，让人知道自己点的那一下生效了；
@@ -1493,7 +1486,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .cmt-redo {
   position: absolute; top: 4px; right: 36px; z-index: 1;
   height: 22px; padding: 0 9px; font-size: var(--fs-footnote); font-family: inherit;
-  color: var(--label-2); background: var(--card);
+  color: var(--text-2); background: var(--raised);
   border: none; border-radius: 11px;
   box-shadow: var(--float-shadow);
   cursor: pointer; opacity: 0;
@@ -1570,9 +1563,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 
 /* ---------- 观众弹幕 ---------- */
-/* 中性侧栏：浅灰底 + 左侧发丝线，标题/计数/条目都用中性色（designer.md #4）。
-   以前靠 8% 蓝底把它跟红色报警区分开——两者位置本来就分得开（顶部红条 vs
-   右侧一列），不需要再用颜色 */
+/* 中性侧栏：--surface 底 + 左侧发丝线，标题/计数/条目都用中性色（designer.md #4） */
 .comment-panel {
   flex: none;
   width: 340px;
@@ -1631,10 +1622,10 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 .cmt-source::before {
   content: ""; position: absolute; left: 0; top: 5px; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--gray);
+  background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2);
 }
-.cmt-source.on::before { background: var(--green); }
-.cmt-source.warn::before { background: transparent; border: 1.5px solid var(--orange); width: 7px; height: 7px; top: 4.5px; }
+.cmt-source.on::before { background: var(--on); box-shadow: none; }
+.cmt-source.warn::before { background: transparent; box-shadow: none; border: 1.5px solid var(--attention); width: 7px; height: 7px; top: 4.5px; }
 /* 收起：整列让出去（字幕独占整行），弹幕继续在后台收；展开时全在 */
 .comment-panel.collapsed { display: none; }
 /* 收起后的入口：字幕区右上角一颗白色悬浮胶囊（同「回到最新」）；有未读红条时右边带红点数 */
@@ -1643,17 +1634,17 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   display: inline-flex; align-items: center; gap: 6px;
   height: 28px; padding: 0 8px 0 10px;
   font-size: var(--fs-callout); font-weight: 500; font-family: inherit;
-  color: var(--label); background: var(--card);
+  color: var(--text); background: var(--raised);
   border: none; border-radius: 14px; cursor: pointer;
   box-shadow: var(--float-shadow);
 }
-.comment-fab > .i { color: var(--label-2); }
-.comment-fab:hover { color: var(--blue); }
+.comment-fab > .i { color: var(--text-2); }
+.comment-fab:hover { background: var(--surface); }
 .comment-fab:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; box-shadow: var(--float-shadow); }
 
 /* ---------- 弹幕留意（Comment Review，web/guard.js） ----------
    颜色含义固定：红＝规则明确命中（计入「需要留意」），琥珀＝拿不准（单独计数，不算红条），
-   靛蓝＝关注的人；弱信号只是一圈浅灰描边。形状也跟着变（左边条的颜色之外有类别胶囊的字、
+   关注的人只有 ★（不用颜色）；弱信号只是一圈中性描边。形状也跟着变（左边条的颜色之外有类别胶囊的字、
    关注的人有 ★），不只靠颜色。令牌全部复用上面的，深浅色自动跟着走 */
 .cmt-item { position: relative; }
 /* 头一行：昵称、关系标签、时刻、类别胶囊排成一行，放不下就折行。间隔用 gap 而不是各自的 margin-left：
@@ -1664,26 +1655,25 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .cmt-item.guard-alert, .cmt-item.guard-amber, .cmt-item.guard-marked, .cmt-item.guard-weak {
   margin: 0 -16px; padding-left: 13px; padding-right: 16px; border-left: 3px solid transparent;   /* 3 + 13 = 列表自己的 16px 内边距：文字不挪位 */
 }
-.cmt-item.guard-marked { border-left-color: var(--indigo); }
-.cmt-item.guard-alert { border-left-color: var(--red); background: var(--a-red-8); }       /* 要写在 marked 之后：红 / 橙盖过靛蓝 */
-.cmt-item.guard-amber { border-left-color: var(--orange); background: var(--a-orange-8); }
-/* 关注的人同时又是红 / 橙条：靛蓝条紧贴在红 / 橙条右边 */
-.cmt-item.guard-alert.guard-marked, .cmt-item.guard-amber.guard-marked { box-shadow: inset 3px 0 0 var(--indigo); }
-.guard-star { margin-right: -2px; color: var(--indigo); font-weight: 600; }       /* 头里的 gap 是 5px，★ 与昵称之间留 3px */
+/* 关注的人（.guard-marked）不用颜色：★ 加名字就是标记，左边条不上色（设计：星号 + 名字加粗；现有结构做不到的部分只去掉颜色） */
+.cmt-item.guard-alert { border-left-color: var(--critical); }
+.cmt-item.guard-amber { border-left-color: var(--attention); }
+.cmt-item.guard-weak { border-left-color: var(--line-control); }       /* 弱信号：中性 */
+.guard-star { margin-right: -2px; color: var(--text); font-weight: 600; }       /* 头里的 gap 是 5px，★ 与昵称之间留 3px */
 .guard-pill {
   display: inline-block; max-width: 100%; padding: 0 6px; border-radius: 4px;
   font-size: var(--fs-footnote); font-weight: 600; line-height: 18px; vertical-align: baseline;
   overflow-wrap: anywhere; font-variant-numeric: normal;
 }
-.guard-pill.alert { color: var(--red-ink); background: var(--a-red-14); }
-.guard-pill.amber { color: var(--warn-fg); background: var(--a-orange-16); }
-/* 弱信号：空心，描边胶囊（同 .alert-tier 的最低一档），灰底上 --label-2 去掉底色后 4.86:1 */
-.guard-pill.weak { color: var(--label-2); background: transparent; font-weight: 500; box-shadow: inset 0 0 0 0.5px var(--separator); }
+/* 类别胶囊：同色字、不上底；弱信号是空心描边（同 .alert-tier 的疑似） */
+.guard-pill.alert { color: var(--critical); background: transparent; }
+.guard-pill.amber { color: var(--attention); background: transparent; }
+.guard-pill.weak { color: var(--text-2); background: transparent; font-weight: 500; box-shadow: inset 0 0 0 1px var(--line-control); }
 .guard-note { margin-top: 1px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--warn-fg); }
 .cmt-item.guard-alert .guard-note { color: var(--red-ink); }
 .guard-ev {
   display: inline-block; max-width: 100%; margin-top: 2px; padding: 0 5px; border-radius: 4px;
-  font-size: var(--fs-footnote); line-height: 1.5; color: var(--label); background: var(--a-red-14);
+  font-size: var(--fs-footnote); line-height: 1.5; color: var(--text); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
   overflow-wrap: anywhere;
 }
 .guard-mark-btn {
@@ -1692,26 +1682,26 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   font-family: inherit; font-size: 14px; line-height: 22px; text-align: center; cursor: pointer; opacity: 0;
 }
 .cmt-item:hover .guard-mark-btn, .guard-mark-btn:focus-visible, .guard-mark-btn.on { opacity: 1; }
-.guard-mark-btn.on { color: var(--indigo); }
+.guard-mark-btn.on { color: var(--text); }
 .guard-mark-btn:hover { background: var(--fill); }
 .guard-mark-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 /* 「定位」之后闪一下；减少动态效果时改成一圈描边 */
 .cmt-item.guard-flash { animation: guard-flash 1.4s ease; }
-@keyframes guard-flash { 0%, 55% { background-color: var(--a-blue-30); } 100% { background-color: transparent; } }
+@keyframes guard-flash { 0%, 55% { background-color: var(--fill-press); } 100% { background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) {
-  .cmt-item.guard-flash { animation: none; outline: 2px solid var(--blue); outline-offset: -2px; }
+  .cmt-item.guard-flash { animation: none; outline: 2px solid var(--on); outline-offset: -2px; }
 }
 /* 弹幕栏里的状态胶囊：另起一行，最多 3 行，圆点同 .cmt-source 的画法（绿＝Claude 在复核，橙环＝没在复核） */
 .guard-state {
   flex: 1 1 100%; display: flex; align-items: flex-start; gap: 6px;
   padding: 0; border: none; background: none; text-align: left; cursor: pointer;
-  font-family: inherit; font-size: var(--fs-footnote); font-weight: 400; line-height: 16px; color: var(--label-2);
+  font-family: inherit; font-size: var(--fs-footnote); font-weight: 400; line-height: 16px; color: var(--text-2);
 }
 .guard-state:hover #guard-state-text { text-decoration: underline; }
 .guard-state:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
-.guard-state-dot { flex: none; width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--gray); }
-.guard-state.on .guard-state-dot { background: var(--green); }
-.guard-state.warn .guard-state-dot { width: 7px; height: 7px; margin-top: 4.5px; background: transparent; border: 1.5px solid var(--orange); }
+.guard-state-dot { flex: none; width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.guard-state.on .guard-state-dot { background: var(--on); box-shadow: none; }
+.guard-state.warn .guard-state-dot { width: 7px; height: 7px; margin-top: 4.5px; background: transparent; box-shadow: none; border: 1.5px solid var(--attention); }
 #guard-state-text {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere;
 }
@@ -1719,16 +1709,16 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 弹幕列收起时浮钮上的未读红条数 */
 .fab-guard {
   display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-  background: var(--red-fill); color: #fff; text-align: center;
+  background: var(--ink); color: var(--ink-text); text-align: center;
   font-size: 11px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 
-/* 顶部条：永远一行，放不下用省略号（完整的在 title 里）。有红条就是红底，只有琥珀 / 关注的人发言就是琥珀底 */
+/* 顶部条：永远一行，放不下用省略号（完整的在 title 里）。有红条字是红的，只有琥珀 / 关注的人发言字是琥珀色；底都是 --surface */
 .guard-bar {
   flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 20px;
-  color: var(--warn-fg); background: var(--warn-bg); border-bottom: 0.5px solid var(--a-orange-40);
+  color: var(--attention); background: var(--surface); border-bottom: 0.5px solid var(--hairline);
 }
-.guard-bar.has-red { color: var(--red-ink); background: var(--a-red-8); border-bottom-color: var(--a-red-28); }
+.guard-bar.has-red { color: var(--critical); background: var(--surface); }
 .guard-bar-main {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 0;
   border: none; background: none; color: inherit; cursor: pointer; text-align: left;
@@ -1748,7 +1738,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .guard-drawer {
   position: relative; flex: none; display: flex; flex-direction: column;
   height: clamp(168px, 33vh, 340px); overflow-y: auto; padding: 8px 20px 0;
-  background: var(--card); border-bottom: 0.5px solid var(--separator);
+  background: var(--surface); border-bottom: 0.5px solid var(--hairline);
 }
 @media (max-width: 640px) {
   .guard-bar { padding: 4px 12px; }
@@ -1867,10 +1857,10 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    .disk-hint 一起改用 --fs-footnote（12px），见 designer.md #2 */
 .disk-role {
   display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 9px;
-  font-size: var(--fs-footnote); background: var(--fill); color: var(--label-2);
+  font-size: var(--fs-footnote); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text-2);
 }
-.disk-item.role-in_use .disk-role { color: var(--green-ink); background: var(--a-green-16); }
-.disk-item.role-other .disk-role { color: var(--orange-ink); background: var(--a-orange-16); }
+.disk-item.role-in_use .disk-role { color: var(--text); }
+.disk-item.role-other .disk-role { color: var(--attention); }
 .disk-size { font-variant-numeric: tabular-nums; color: var(--label-2); }
 .disk-note { grid-column: 2 / span 3; font-size: var(--fs-footnote); color: var(--label-2); }
 .disk-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }

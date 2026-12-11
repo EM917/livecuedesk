@@ -787,8 +787,9 @@ test("样式表：大字幕下面的一行说明（角标、滞后）字号固�
 });
 
 test("样式表：「翻译中…」占位提示不再用 --label-3（约 2:1），提到 --label-2 的档", () => {
-  // --text-dim 是 --label-2 的别名
-  assert.equal(rootVar("--text-dim"), "var(--label-2)");
+  // --text-dim 是 --label-2 的别名，两个都指到 --text-2（界面换新配色后）
+  assert.equal(rootVar("--text-dim"), "var(--text-2)");
+  assert.equal(rootVar("--label-2"), "var(--text-2)");
   for (const selector of [".cap .trans.pending", ".cmt-zh.pending", ".alert-zh.pending"]) {
     const color = ruleBody(selector).match(/color:\s*var\((--[\w-]+)\)/);
     assert.ok(color, selector);

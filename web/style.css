@@ -1,100 +1,95 @@
 /* ================= 设计令牌 =================
-   苹果系统色思路：label / secondaryLabel / tertiaryLabel、systemBlue、
-   分组背景 systemGroupedBackground + 卡片 secondarySystemGroupedBackground。
-   旧变量名（--bg/--text/--text-dim/--text-faint/--border/--accent/--fail）
-   保留为别名：直播中的字幕、报警、弹幕、同看、换主播这些没重做的部分
-   不用逐条改就跟着换成同一套颜色。 */
+   界面换新配色（设计稿 v1）：平时黑白，颜色只有三个含义——
+     --on         开着 / 在运行（绿）
+     --attention  要人处理 / 自己停了（黄）
+     --critical   正在出问题 / 两段式确认的武装态（红）
+   文字对背景 4.5:1，灯和控件边线 3:1（--line-control）；--hairline 只用来分隔。
+   深浅色照旧跟系统走（prefers-color-scheme）。
+   旧变量名（--label/--card/--separator/--green/--orange/--red/--blue……）全部保留、指到新值上：
+   没重做的部分（手机同看页读 viewer.css 自己的一套，不在这里）不用逐条改就跟着换色。
+   蓝、靛、各种半透明彩色底不再用来上色，变量留着只是免得别处的 var() 失效。 */
 :root {
   color-scheme: light dark;             /* 原生下拉列表、复选框、滚动条跟着深浅色走 */
 
-  /* 文字 */
-  --label: #1d1d1f;                     /* label：比纯黑柔和，3–6 小时盯屏不刺眼 */
-  --label-2: rgba(60, 60, 67, 0.75);    /* secondaryLabel（系统值 0.60/0.64 在白底/灰底分别只有
-                                            3.8:1/3.6:1，不达 WCAG AA 的 4.5:1；实测 0.75 才够，
-                                            见 scratchpad/reviews/designer.md #2） */
-  --label-3: rgba(60, 60, 67, 0.36);    /* tertiaryLabel：占位符、箭头、版权行——不用于正文文字 */
+  /* 新令牌（浅色） */
+  --bg: #ffffff;
+  --surface: #f5f5f5;
+  --raised: #ffffff;
+  --hairline: rgba(13, 13, 13, 0.12);
+  --line-control: #8a8a8a;              /* 控件边线：对 --bg 3:1 */
+  --track: #cccccc;
+  --text: #0d0d0d;
+  --text-2: #595959;
+  --text-3: #6b6b6b;
+  --ink: #0d0d0d;
+  --ink-text: #ffffff;                  /* 实心按钮（ink）上的字 */
+  --on: #12813f;
+  --on-ink: #ffffff;                    /* 绿色实心按钮（开始翻译）上的字 */
+  --attention: #9a6200;
+  --critical: #c6281d;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --scrim: rgba(0, 0, 0, 0.32);
 
-  /* 背景 */
-  --bg: #ffffff;                        /* systemBackground：直播中的字幕区 */
-  --grouped-bg: #f2f2f7;                /* systemGroupedBackground：待机首页 */
-  --card: #ffffff;                      /* secondarySystemGroupedBackground：分组列表、输入框 */
-  --bar-bg: #ffffff;                    /* 顶栏 */
-  --page-bg: var(--bg);                 /* body.home 时换成 --grouped-bg，见下 */
+  /* 旧名字 → 新值 */
+  --label: var(--text);
+  --label-2: var(--text-2);
+  --label-3: var(--text-3);
+  --text-dim: var(--text-2);
+  --text-faint: var(--text-3);
 
-  /* 填充与分隔 */
-  --fill: rgba(120, 120, 128, 0.16);    /* secondarySystemFill：灰底按钮、下拉、chip */
-  --fill-hover: rgba(120, 120, 128, 0.24);
-  --fill-press: rgba(120, 120, 128, 0.32);
-  --separator: rgba(60, 60, 67, 0.29);  /* separator：只配 0.5px 发丝线用 */
-  --border: #e5e5ea;                    /* 需要 1px 实线的旧组件（字幕卡分隔、同看二维码框） */
-  --ring: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.05);  /* 灰底上白色控件的轮廓 */
-  --focus-color: rgba(0, 122, 255, 0.55);   /* 焦点环颜色单独存一份：.set-row 的内描边要复用它 */
-  --focus: 0 0 0 3px var(--focus-color);                                  /* 键盘焦点环 */
+  --grouped-bg: var(--bg);
+  --page-bg: var(--bg);
+  --card: var(--surface);               /* 分组、卡片、抽屉；浮层、输入框、悬浮小钮直接写 --raised */
+  --bar-bg: var(--bg);                  /* 顶栏 */
+  --sidebar-bg: var(--surface);
+  --card-clear: rgba(245, 245, 245, 0); /* 抽屉底部渐隐的起点：与 --card 同色、全透明 */
 
-  /* 系统色：-ink 是小字号用的高对比版本（Increase Contrast 取值） */
-  --blue: #007aff;                    /* 链接、焦点环——「开始翻译」等主按钮改用 --blue-fill */
-  --blue-fill: #0071e3;               /* 主按钮实色：白字对比 4.7:1，#007aff 白字只有 4.0:1 不达标 */
-  --green: #34c759;   --green-ink: #1e7b34;   /* -ink 在 16% 绿底上 4.7:1（原 #248a3d 只有 3.9:1） */
-  --orange: #ff9500;  --orange-ink: #c93400;
-  --red: #ff3b30;     --fail: #d70015; --red-ink: #c8000f;  /* -ink：14% 红底上 5.0:1（--fail 本身只 4.46:1，临界） */
-  --gray: #8e8e93;
-  --indigo: #5856d6;  /* 违禁词报警行图标：不借用 orange，免得和「提醒」状态色撞在一起 */
-  --warn-bg: #fff6e0;
-  --warn-fg: #7a5200;
-  /* 红色计数徽标的底：深色模式下 --fail #ff6961 配白字只有 2.8:1，
-     #d70015 配白字 5.4:1，深浅色共用同一个实色 */
+  /* 填充：不再是灰色半透明底，按钮和下拉是透明底 + 描边；这几个只给淡中性底用（悬停、按下、标签） */
+  --fill: var(--surface);
+  --fill-hover: rgba(13, 13, 13, 0.08);
+  --fill-press: rgba(13, 13, 13, 0.14);
+  --separator: var(--hairline);
+  --border: var(--hairline);
+  --ring: 0 0 0 1px var(--hairline);    /* 卡片的轮廓；控件的边线直接写 inset 0 0 0 1px var(--line-control) */
+  --float-shadow: 0 0 0 1px var(--hairline), 0 2px 8px rgba(0, 0, 0, 0.10);
+  --popover-shadow: 0 0 0 1px var(--hairline), var(--shadow-pop);
+
+  /* 含义色：旧名字指到新的三个 */
+  --green: var(--on);       --green-ink: var(--on);
+  --orange: var(--attention);  --orange-ink: var(--attention);
+  --red: var(--critical);   --fail: var(--critical);  --red-ink: var(--critical);
+  --gray: var(--text-2);
+  --warn-bg: var(--surface);
+  --warn-fg: var(--attention);
+  /* 红色计数徽标的底（白字）：深浅色共用同一个实心红，白字 5.4:1 */
   --red-fill: #d70015;
-  /* 白字红底的整条提示（.incident.error、.health-bar.degraded）的底。浅色就是 --fail，外观不变（白字 5.4:1）；
-     深色另取一个更深的红（见下面 prefers-color-scheme: dark），理由同 --red-fill（专家审查 V1） */
+  /* 白字红底的整条提示不再有（提示条改用 --surface 底、含义色图标），变量留着：viewer.css 有自己的一份，这里没人用 */
   --fail-bar: #d70015;
-  /* 直播中右侧弹幕列：中性侧栏（macOS 侧栏的浅灰），不再是 8% 蓝底——蓝色只留给
-     主要动作，视野边缘一整列饱和色最容易累眼（designer.md #4） */
-  --sidebar-bg: #f5f5f7;
-  /* 弹幕入口、回到最新这类悬浮小按钮的投影：贴在字幕上方，要一眼看出
-     「浮在上面、不占位置」 */
-  --float-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.10);
-  /* 顶栏浮层（换主播 / 手机同看）的投影：浮层压在字幕上，要一眼看出「浮在
-     上面、不占位置」；深色模式同样的阴影几乎看不见，靠提高不透明度 + 一圈
-     亮色发丝线勾边 */
-  --popover-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.10);
+
+  /* 彩色强调：不再用来上色。变量留着、指到中性值，免得内联 SVG（index.html、app.js）里的 var(--blue) 之类变回蓝色 */
+  --blue: var(--text-2);
+  --blue-fill: var(--ink);
+  --accent: var(--text);
+  --indigo: var(--text-2);
 
   /* 半透明色阶：以前直接写 color-mix(in srgb, var(--x) N%, transparent)，
-     Safari 15.4–16.1（Intel Mac 走 CPU 路径、没升级系统的机器仍在支持范围内）
-     遇到 color-mix() 计算期整条声明失效——带 var() 的 color-mix 不回退到
-     前一条规则，直接吃初始值（背景变 transparent、box-shadow 变 none），
-     engineer.md #2。跟 transparent 混合数学上就是 rgba(色, N%)，这里按用到
-     的颜色/百分比各存一份，深浅色分别取各自主题下的 rgba，不再依赖
-     color-mix() 本身 */
-  --a-green-16: rgba(52, 199, 89, 0.16);
-  --a-orange-8: rgba(255, 149, 0, 0.08);
-  --a-orange-16: rgba(255, 149, 0, 0.16);
-  --a-orange-40: rgba(255, 149, 0, 0.40);
-  --a-red-8: rgba(255, 59, 48, 0.08);
-  --a-red-12: rgba(255, 59, 48, 0.12);
-  --a-red-14: rgba(255, 59, 48, 0.14);
-  --a-red-20: rgba(255, 59, 48, 0.20);
-  --a-red-28: rgba(255, 59, 48, 0.28);
-  --a-blue-30: rgba(0, 122, 255, 0.30);
-  --a-label-4: rgba(29, 29, 31, 0.04);
-  /* 抽屉底部渐隐的起点：与 --card 同色、全透明（不写 transparent：Safari 15.4 以前会渐变成灰） */
-  --card-clear: rgba(255, 255, 255, 0);
+     Safari 15.4–16.1 遇到 color-mix() 整条声明失效，所以按用到的颜色/百分比各存一份 rgba，
+     不再依赖 color-mix() 本身。这一版起这些是给彩色底用的，彩色底已不再用，变量留着。 */
+  --a-green-16: rgba(18, 129, 63, 0.16);
+  --a-orange-8: rgba(154, 98, 0, 0.08);
+  --a-orange-16: rgba(154, 98, 0, 0.16);
+  --a-orange-40: rgba(154, 98, 0, 0.40);
+  --a-red-8: rgba(198, 40, 29, 0.08);
+  --a-red-12: rgba(198, 40, 29, 0.12);
+  --a-red-14: rgba(198, 40, 29, 0.14);
+  --a-red-20: rgba(198, 40, 29, 0.20);
+  --a-red-28: rgba(198, 40, 29, 0.28);
+  --a-blue-30: rgba(13, 13, 13, 0.30);
+  --a-label-4: rgba(13, 13, 13, 0.04);
 
-  /* 弹幕栏里观众与主播的关系标签（粉丝 / 送过礼 / 订阅）：11px 的小字，浅色模式下要 4.5:1 以上。
-     底色一律不透明，免得落在红 / 琥珀的行底上对比度又掉下去（原来的 #007aff / #bf5af2 在自己的底色上只有 3.5 / 3.1，
-     送过礼落在红行上只有 2.6）。实测：蓝 #0062cc 在 #e6f2ff 上 5.1，紫 #8e24c4 在 #f3e6fb 上 5.5，
-     灰 #505056 在 #e5e5ea 上 6.4。深色模式的取值与改之前逐项相同（见下面 prefers-color-scheme: dark 里） */
-  --rel-blue-ink: #0062cc;
-  --rel-purple-ink: #8e24c4;  --rel-purple-bg: #f3e6fb;
-  --rel-gray-ink: #505056;    --rel-gray-bg: #e5e5ea;
-
-  /* 不透明的两色混合（旧代码里跟 var(--bg) 而不是 transparent 混，数学上不是
-     简单的 rgba，需要按主题各自预先算出混合结果）：update-bar/comment-panel
-     是 8% 强调色 + 92% 背景，alert-panel 是 10% --fail + 90% 背景，
-     fix-command 是 4% --label + 96% 背景，comment-fab 是 12% 强调色 +
-     88% 背景，用同一个换算脚本（scratchpad）算出 sRGB 线性混合再取整 */
-  --tint-accent-8: #ebf4ff;
-  --tint-blue-10: #e6f2ff;
-  --tint-label-4: #f6f6f6;
+  --tint-accent-8: var(--surface);
+  --tint-blue-10: var(--surface);
+  --tint-label-4: var(--surface);
 
   /* 字号层级（macOS 尺度，中文正文取 14 保证可读） */
   --fs-title: 22px;       /* 大标题 */
@@ -104,20 +99,14 @@
   --fs-caption: 11px;     /* 版权行、标签 */
 
   /* 圆角 / 高度（8pt 网格，4 为半步） */
-  --r-control: 8px;       /* 常规按钮、下拉 */
+  --r-control: 10px;      /* 常规按钮、下拉 */
   --r-field: 10px;        /* 主输入框、主按钮 */
-  --r-group: 12px;        /* 分组列表、卡片 */
+  --r-group: 14px;        /* 分组列表、卡片、浮层 */
   --h-small: 24px;
   --h-control: 28px;
   --h-large: 36px;
   --h-row: 44px;          /* 设置行 */
   --set-indent: 52px;     /* 设置行内容缩进 = 16 边距 + 26 图标 + 10 间距，见下面两处用法 */
-
-  /* 旧名别名 */
-  --text: var(--label);
-  --text-dim: var(--label-2);
-  --text-faint: var(--label-3);
-  --accent: var(--blue);
 
   --sub-size: 34px;
   /* 字幕字号滑块带动的比例：历史卡片和弹幕栏的译文/原文 = 今天的固定字号 × 这个数。
@@ -128,63 +117,40 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --label: #f5f5f7;
-    --label-2: rgba(235, 235, 245, 0.75);
-    --label-3: rgba(235, 235, 245, 0.36);
+    --bg: #0d0d0d;
+    --surface: #171717;
+    --raised: #1f1f1f;
+    --hairline: rgba(255, 255, 255, 0.10);
+    --line-control: #6e6e6e;
+    --track: #656565;
+    --text: #f5f5f5;
+    --text-2: #adadad;
+    --text-3: #888888;
+    --ink: #f5f5f5;
+    --ink-text: #0d0d0d;
+    --on: #46d37e;
+    --on-ink: #0d0d0d;
+    --attention: #f2b544;
+    --critical: #ff5d52;
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --scrim: rgba(0, 0, 0, 0.55);
 
-    --bg: #1c1c1e;
-    --grouped-bg: #1c1c1e;              /* macOS 深色窗口不用纯黑：分组底与字幕区同色，卡片抬亮一级 */
-    --card: #2c2c2e;
-    --bar-bg: #2c2c2e;
+    --card-clear: rgba(23, 23, 23, 0);
+    --fill-hover: rgba(255, 255, 255, 0.10);
+    --fill-press: rgba(255, 255, 255, 0.16);
+    --float-shadow: 0 0 0 1px var(--hairline), 0 2px 8px rgba(0, 0, 0, 0.45);
 
-    --fill: rgba(120, 120, 128, 0.32);
-    --fill-hover: rgba(120, 120, 128, 0.40);
-    --fill-press: rgba(120, 120, 128, 0.48);
-    --separator: rgba(84, 84, 88, 0.65);
-    --border: #38383a;
-    --ring: 0 0 0 0.5px rgba(255, 255, 255, 0.10);
-    --focus-color: rgba(10, 132, 255, 0.6);
-    --focus: 0 0 0 3px var(--focus-color);
-
-    --blue: #0a84ff;
-    --blue-fill: #0071e3;   /* 按钮自身背景色，跟页面深浅色无关，白字对比不随主题变 */
-    --green: #30d158;   --green-ink: #30d158;
-    --orange: #ff9f0a;  --orange-ink: #ff9f0a;
-    --red: #ff453a;     --fail: #ff6961; --red-ink: #ff6961;
-    --gray: #8e8e93;
-    --indigo: #5e5ce6;
-    --warn-bg: #3a2f14;
-    --warn-fg: #f0c674;
-    --red-fill: #d70015;
-    /* 以前红条直接用深色的 --fail #ff6961，白字只有 2.82:1（13px 粗体要 4.5:1），网络断开、识别持续失败、
-       审计写不进这几种出错提示在傍晚以后（系统外观自动切到深色）就读不清。#b3000f 配白字 7.18:1（V1） */
-    --fail-bar: #b3000f;
-    --sidebar-bg: #232325;
-    --float-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 2px 8px rgba(0, 0, 0, 0.45);
-    --popover-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
-
-    /* 同上，换成深色模式下 --green/--orange/--red/--label/--blue/--bg 各自的值 */
-    --a-green-16: rgba(48, 209, 88, 0.16);
-    --a-orange-8: rgba(255, 159, 10, 0.08);
-    --a-orange-16: rgba(255, 159, 10, 0.16);
-    --a-orange-40: rgba(255, 159, 10, 0.40);
-    --a-red-8: rgba(255, 69, 58, 0.08);
-    --a-red-12: rgba(255, 69, 58, 0.12);
-    --a-red-14: rgba(255, 69, 58, 0.14);
-    --a-red-20: rgba(255, 69, 58, 0.20);
-    --a-red-28: rgba(255, 69, 58, 0.28);
-    --a-blue-30: rgba(10, 132, 255, 0.30);
-    --a-label-4: rgba(245, 245, 247, 0.04);
-    --card-clear: rgba(44, 44, 46, 0);
-
-    /* 关系标签：深色模式保持原样（蓝取 --blue，紫是原来的 #bf5af2 加 12% 紫底，灰取 --label-2 配 --fill） */
-    --rel-blue-ink: var(--blue);
-    --rel-purple-ink: #bf5af2;  --rel-purple-bg: rgba(191, 90, 242, 0.12);
-    --rel-gray-ink: var(--label-2);  --rel-gray-bg: var(--fill);
-
-    --tint-accent-8: #1b2430;
-    --tint-blue-10: #1a2634;
-    --tint-label-4: #252527;
+    --a-green-16: rgba(70, 211, 126, 0.16);
+    --a-orange-8: rgba(242, 181, 68, 0.08);
+    --a-orange-16: rgba(242, 181, 68, 0.16);
+    --a-orange-40: rgba(242, 181, 68, 0.40);
+    --a-red-8: rgba(255, 93, 82, 0.08);
+    --a-red-12: rgba(255, 93, 82, 0.12);
+    --a-red-14: rgba(255, 93, 82, 0.14);
+    --a-red-20: rgba(255, 93, 82, 0.20);
+    --a-red-28: rgba(255, 93, 82, 0.28);
+    --a-blue-30: rgba(245, 245, 245, 0.30);
+    --a-label-4: rgba(245, 245, 245, 0.04);
   }
 }
 
@@ -254,9 +220,9 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 
 .brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
 
-/* 状态胶囊：点 + 文字。中性状态（待机/已结束）不再有灰底——之前跟按钮用
-   同一种灰色填充，看着像个禁用的按钮（designer.md #9）。只有直播中/连接中/
-   出错这几个真正有状态含义的时候才上色、恢复胶囊的内边距。
+/* 状态胶囊：点 + 文字。中性状态（待机/已结束）没有底、没有边；直播中/连接中/出错
+   只加一圈 --hairline 内描边（不占位），不再有彩色底。字：直播中 --text，连接中 --attention，
+   出错 --critical，其余 --text-2。
    状态判断不用 :has(.dot.live) 这类选择器——Safari 15.4 以下不支持
    :has()，一旦不支持就整条规则被丢弃（engineer.md #2）。改由 setStatus
    直接把状态写进 .status-pill 自己的 data-state，CSS 只用普通的属性选择器，
@@ -264,17 +230,18 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 .status-pill {
   display: inline-flex; align-items: center; gap: 6px; min-width: 0;
   height: 22px; padding: 0; border-radius: 11px;
-  background: transparent; color: var(--label-2);
+  background: transparent; color: var(--text-2);
   font-size: var(--fs-footnote); white-space: nowrap;
 }
 .status-pill[data-state="live"],
 .status-pill[data-state="connecting"],
 .status-pill[data-state="error"] {
   padding: 0 10px 0 8px;
+  box-shadow: inset 0 0 0 1px var(--hairline);
 }
-.status-pill[data-state="live"] { background: var(--a-green-16); color: var(--green-ink); }
-.status-pill[data-state="connecting"] { background: var(--a-orange-16); color: var(--orange-ink); }
-.status-pill[data-state="error"] { background: var(--a-red-14); color: var(--red-ink); }
+.status-pill[data-state="live"] { color: var(--text); }
+.status-pill[data-state="connecting"] { color: var(--attention); }
+.status-pill[data-state="error"] { color: var(--critical); }
 /* 主播名可能很长：顶栏放不下时省略号截断，不挤爆后面的控件（见 designer.md #3）。
    inline-block：纯 inline 元素不接受 max-width/overflow，省略号不会生效 */
 .status-text { display: inline-block; vertical-align: bottom; font-size: var(--fs-footnote); color: inherit; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -287,7 +254,7 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
   display: inline-flex; align-items: center; flex: none;
   height: 22px; padding: 0 8px; border-radius: 11px;
   font-size: var(--fs-footnote); font-weight: 500;
-  color: var(--green-ink); background: var(--a-green-16);
+  color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 /* 本场品牌标签：同样只在连接中/直播中露出（app.js 控制 hidden），但纯粹是
@@ -298,7 +265,7 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
   display: inline-block; line-height: 22px;   /* 不能是 inline-flex：flex 容器上 text-overflow 不生效，省略号出不来 */
   height: 22px; padding: 0 8px; border-radius: 11px;
   font-size: var(--fs-footnote); font-weight: 500;
-  color: var(--label-2); background: var(--fill);
+  color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
   max-width: 160px; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   flex: 0 2 auto;   /* 挤的时候品牌标签比主播名先缩 */
 }
@@ -318,11 +285,12 @@ html[lang="en"] .active-brand-tag { flex-shrink: 1000; }
   html[lang="en"] .status-pill { flex-shrink: 0; }
 }
 
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gray); flex: none; }
-.dot.live { background: var(--green); }
-.dot.connecting { background: var(--orange); }
-.dot.error { background: var(--red); }
-.dot.ended { background: var(--gray); }
+/* 灯：只改颜色，尺寸不动。开着绿、连接中黄、出错红；待机/已结束是空心圈 */
+.dot { width: 7px; height: 7px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); flex: none; }
+.dot.live { background: var(--on); box-shadow: none; }
+.dot.connecting { background: var(--attention); box-shadow: none; }
+.dot.error { background: var(--critical); box-shadow: none; }
+.dot.ended { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
 
 /* margin-left:auto 是折行前的最后一道兜底：真折成两行时至少让控件贴右边，
    跟左边的品牌区拉开，不会看着像纯粹堆在一起（见 designer.md #3） */
@@ -336,7 +304,9 @@ body.home .ctl-font { display: none; }
 .ctl-font .a-small { font-size: 11px; font-weight: 500; }
 .ctl-font .a-large { font-size: 16px; font-weight: 500; }
 
-/* ---------- 按钮与下拉（全站统一：灰色填充、无描边） ---------- */
+/* ---------- 按钮与下拉（全站统一：透明底、1px 控件边线） ----------
+   边线一律用内描边（box-shadow inset）画，不加 border：加 border 会让每个按钮宽 2px，
+   顶栏英文只剩约 8px 余量。顶栏里的东西只许改颜色、底色、圆角、内描边 */
 select, .btn {
   -webkit-appearance: none;
   appearance: none;
@@ -344,8 +314,9 @@ select, .btn {
   padding: 0 12px;
   border: none;
   border-radius: var(--r-control);
-  background-color: var(--fill);
-  color: var(--label);
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-control);
+  color: var(--text);
   font-family: inherit;
   font-size: var(--fs-callout);
   cursor: pointer;
@@ -355,49 +326,63 @@ select, .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   font-weight: 500; line-height: 1; white-space: nowrap;
 }
-/* 下拉：右侧上下双箭头（macOS 弹出按钮的样子），#8e8e93 深浅色通用 */
+/* 下拉：右侧上下双箭头（macOS 弹出按钮的样子），中性灰深浅色通用 */
 select {
   max-width: 100%;
   padding: 0 28px 0 10px;
   text-overflow: ellipsis;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3' fill='none' stroke='%238e8e93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16'%3E%3Cpath d='M2 6l3-3 3 3M2 10l3 3 3-3' fill='none' stroke='%23888888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   background-size: 8px 13px;
 }
-select:hover, .btn:hover { background-color: var(--fill-hover); }
-.btn:active { background-color: var(--fill-press); }
-select:focus-visible, .btn:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
-.btn:disabled { opacity: 0.4; cursor: default; background-color: var(--fill); }
+select:hover, .btn:hover { background-color: var(--surface); }
+.btn:active { background-color: var(--fill-hover); }
+select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+/* 禁用：字 --text-3、边 --hairline，不再整体半透明 */
+.btn:disabled { cursor: default; color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); background-color: transparent; }
 
 .btn.small { height: var(--h-small); padding: 0 10px; font-size: var(--fs-footnote); border-radius: 6px; flex: none; }
 .btn.large { height: var(--h-large); padding: 0 20px; font-size: var(--fs-body); border-radius: var(--r-field); }
 
-.btn.primary { background-color: var(--blue-fill); color: #ffffff; font-weight: 600; }
-.btn.primary:hover { background-color: var(--blue-fill); filter: brightness(1.08); }
-.btn.primary:active { filter: brightness(0.92); }
-/* 禁用主按钮：灰底 + 三级文字，不是半透明的蓝——40% 透明蓝看着像还在加载
-   （designer.md #10）。这条要写在通用 .btn:disabled 之后才能盖过它 */
-.btn.primary:disabled { background-color: var(--fill); color: var(--label-3); opacity: 1; filter: none; }
-
-/* 破坏性操作（停止、删除所选）：红字 + 淡红底，苹果 destructive 按钮的样子 */
-.btn.destructive, .btn.danger {
-  background-color: var(--a-red-12);
-  color: var(--red-ink);
+/* 实心主按钮（ink）：浮层里唯一的主动作（#share-toggle、#switch-confirm、#flash-start、#flash-resume）。
+   首页的「开始翻译」是绿色实心（#start-btn，下面），直播中的「停止」（#stop-btn）也是 ink 实心 */
+.btn.primary, #stop-btn { background-color: var(--ink); color: var(--ink-text); box-shadow: none; font-weight: 600; }
+.btn.primary:hover, #stop-btn:hover { background-color: var(--ink); opacity: .85; }
+.btn.primary:active, #stop-btn:active { background-color: var(--ink); opacity: .7; }
+/* 禁用的实心按钮：留一块 --surface 底让位置还看得见，字 --text-3 */
+.btn.primary:disabled, #stop-btn:disabled { background-color: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); opacity: 1; font-weight: 500; }
+/* 首页的「开始翻译」：设计里的 go（绿色实心），整个界面只有它 */
+#start-btn { background-color: var(--on); color: var(--on-ink); }
+#start-btn:hover, #start-btn:active { background-color: var(--on); }
+#start-btn:disabled { background-color: var(--surface); color: var(--text-3); }
+/* 提示条里的按钮（更新、迁移旧词表、下载新版本的链接）：首页只许有「开始」一个实心，这里是普通按钮 */
+#update-btn, #migrate-btn, .update-bar .btn.primary {
+  background-color: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control); font-weight: 500;
 }
-.btn.destructive { font-weight: 600; }
-.btn.destructive:hover, .btn.danger:hover { background-color: var(--a-red-20); }
-/* 按下态：以前没有独立的 :active，通用 .btn:active 又被这里的
-   .btn.destructive/.btn.danger 覆盖掉，按下和悬停其实是同一个颜色
-   （designer.md #10） */
-.btn.destructive:active, .btn.danger:active { background-color: var(--a-red-28); }
-.btn.danger:disabled { background-color: var(--a-red-12); }
+#update-btn:hover, #migrate-btn:hover, .update-bar .btn.primary:hover { background-color: var(--surface); opacity: 1; }
+#update-btn:active, #migrate-btn:active, .update-bar .btn.primary:active { background-color: var(--fill-hover); opacity: 1; }
+#update-btn:disabled, #migrate-btn:disabled, .update-bar .btn.primary:disabled {
+  background-color: transparent; color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline);
+}
+
+/* 停止、删除所选之类：平时就是普通按钮，不再红底红字（红色只给武装态） */
+.btn.destructive, .btn.danger { color: var(--text); }
+.btn.destructive:disabled, .btn.danger:disabled { color: var(--text-3); }
+/* 两段式确认的武装态：红字 + 红描边、不填底。app.js 点第一下时给按钮加 data-confirm="1"，6 秒后自己复原 */
+.btn[data-confirm="1"], .btn[data-confirm="1"]:hover, .btn[data-confirm="1"]:active,
+#update-btn[data-confirm="1"], #update-btn[data-confirm="1"]:hover {
+  color: var(--critical); background-color: transparent; box-shadow: inset 0 0 0 1px var(--critical); font-weight: 600; opacity: 1;
+}
 
 /* 手机同看：图标是内联 SVG（#i-iphone），文字由 app.js 写进 #share-btn-text。
-   同看打开时按钮变绿，跟其余「on」状态同一个颜色，中控一眼就能看出当前
-   是不是正对外广播着地址 */
-#share-btn { gap: 4px; padding: 0 10px 0 7px; }
-#share-btn.on { color: var(--green-ink); background-color: var(--a-green-16); }
+   同看打开时按钮保持普通样子，右上角亮一颗绿色小灯（绝对定位，不占位），一眼看出
+   当前是不是正对外广播着地址 */
+#share-btn { position: relative; gap: 4px; padding: 0 10px 0 7px; }
+#share-btn.on::after, #float-btn.on::after {
+  content: ""; position: absolute; top: 3px; right: 3px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--on);
+}
 /* 人数徽标只给窄窗口（按钮只剩图标）用；宽窗口人数已经写在文字里 */
 .btn-count { font-size: var(--fs-footnote); font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (min-width: 1101px) { #share-btn .btn-count { display: none; } }
@@ -413,8 +398,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid transparent; box-s
    宽屏才露出图标加文字。图标 28px 宽 + 8px 间距 = 顶栏多出 36px，默认窗口 1000px 下品牌标签只有约 25px 余量
    （docs/i18n-style.md §4.1），所以按钮露出时（app.js 给 body 加 has-float-btn）字号滑块从 96px 收到 72px，
    省回 24px，细节见下面 */
-#float-btn { gap: 4px; padding: 0 10px 0 7px; }
-#float-btn.on { color: var(--green-ink); background-color: var(--a-green-16); }
+#float-btn { position: relative; gap: 4px; padding: 0 10px 0 7px; }
 @media (max-width: 1399px) {
   #float-btn { padding: 0 6px; min-width: 28px; }
   #float-btn .btn-label {
@@ -452,10 +436,9 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid transparent; box-s
    窄于 1400px 只留图标，文字视觉隐藏（读屏照念，同 #float-btn）；中文页 1000–1399px 露「闪购」两个字，英文页到 1600px
    才露 Flash Sale，见下面两段。宽度账（G10 实测）在 docs/i18n-style.md §4.2 */
 #flash-btn { position: relative; gap: 4px; padding: 0 10px 0 7px; }
-#flash-btn.attn { color: var(--orange-ink); background-color: var(--a-orange-16); }
 #flash-btn.attn::after {
   content: ""; position: absolute; top: 3px; right: 3px;
-  width: 7px; height: 7px; border-radius: 50%; background: var(--orange-ink);
+  width: 7px; height: 7px; border-radius: 50%; background: var(--attention);
 }
 @media (max-width: 1399px) {
   #flash-btn { padding: 0 6px; min-width: 28px; }
@@ -507,7 +490,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid transparent; box-s
   body.has-flash-btn:not(.home) #font-ctl.open { display: none; }
 }
 
-input[type="range"] { accent-color: var(--blue); width: 96px; }
+input[type="range"] { accent-color: var(--on); width: 96px; }
 
 /* 窄窗口：顶栏先省掉「字幕译成」四个字（下拉本身有 title 和 aria-label），再让控件整行换到第二行。
    1080 这个阈值的依据：直播中顶栏满编（品牌区 + 状态胶囊 + 报警标签 + 控件簇）
@@ -585,7 +568,7 @@ input[type="range"] { accent-color: var(--blue); width: 96px; }
   border-bottom: 0.5px solid var(--separator);
   background: var(--tint-accent-8);
 }
-.update-bar a { color: var(--accent); font-size: var(--fs-footnote); }
+.update-bar a { color: var(--text-2); text-decoration: underline; font-size: var(--fs-footnote); }
 /* 直播中点「一键更新」的确认文案能长到约 320px（「再点一次确认更新：更新期间
    监听暂停，更新完自动恢复」），而 .btn 全站默认 white-space:nowrap + 固定
    高度——窗口窄于约 560px（最小可缩到 420px）时这句话会被裁掉而不是折行，
@@ -596,7 +579,7 @@ input[type="range"] { accent-color: var(--blue); width: 96px; }
   font-size: var(--fs-footnote); white-space: normal; text-align: center; line-height: 1.4;
 }
 /* ZIP 安装时「前往下载新版本」链接升级为主按钮 */
-.update-bar a.btn.primary { color: #ffffff; text-decoration: none; }
+.update-bar a.btn.primary { color: var(--text); text-decoration: none; }
 /* ZIP 安装的更新条：另起一行写要复制到新文件夹的那几样（专家审查 I2，web/app.js showZipKeepNote） */
 .update-zip-note {
   flex-basis: 100%; margin: 0;
@@ -620,10 +603,10 @@ input[type="range"] { accent-color: var(--blue); width: 96px; }
 .banner-more {
   margin-left: 4px; padding: 0 6px;
   font: inherit; font-size: var(--fs-footnote);
-  color: var(--accent); background: none; border: none; border-radius: 4px; cursor: pointer;
+  color: var(--text-2); text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
-.banner-more:hover { text-decoration: underline; }
-.banner-more:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+.banner-more:hover { color: var(--text); }
+.banner-more:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
 /* ---------- 历史字幕 ---------- */
 /* 字幕历史 + 右侧弹幕列的并排容器。min-height:0 让两列各自在内部滚动，
@@ -697,12 +680,12 @@ body.home .cap, body.home .session-sep { max-width: 600px; }
 .sp-title { display: flex; align-items: center; justify-content: center; gap: 2px; }
 /* 界面语言的两段切换（index.html #lang-quick，用户 2026-10-29）：叠在标题区右上角，和图标同一行高，
    不挤动居中的图标和标题——600px 一列里英文标题两边各只剩约 100px，和标题并排放不下。
-   样子同 macOS 的分段控件：灰底槽，按下的那段白底浮起、字加粗。窗口最窄 420px 时一列约 388px，
+   样子照设计的分段控件：一圈 --line-control 内描边，选中的那段 --raised 底、同色内描边、字加粗（段前的小绿点会让宽度变，这一步不加）。窗口最窄 420px 时一列约 388px，
    图标在正中约 44px 宽，切换约 130px 宽贴右，碰不到（G10 的 home-* 场景量 720–1000px） */
 .lang-quick {
   position: absolute; top: 0; right: 0;
   display: inline-flex; gap: 2px; padding: 2px;
-  border-radius: var(--r-control); background: var(--fill);
+  border-radius: var(--r-control); background: transparent; box-shadow: inset 0 0 0 1px var(--line-control);
 }
 .lang-quick-btn {
   min-width: 52px; height: var(--h-small); padding: 0 10px;
@@ -710,12 +693,12 @@ body.home .cap, body.home .session-sep { max-width: 600px; }
   font-family: inherit; font-size: var(--fs-callout); color: var(--label-2);
   cursor: pointer;
 }
-.lang-quick-btn:hover { color: var(--label); }
+.lang-quick-btn:hover { color: var(--text); }
 .lang-quick-btn[aria-pressed="true"] {
-  background: var(--card); color: var(--label); font-weight: 600; box-shadow: var(--ring); cursor: default;
+  background: var(--raised); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-control); cursor: default;
 }
-.lang-quick-btn:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
-.lang-quick-btn:disabled { opacity: 0.4; cursor: default; }
+.lang-quick-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.lang-quick-btn:disabled { color: var(--text-3); cursor: default; }
 /* 设置行名里带上的另一种语言名（index.html #lang-head）：中文页露 Language，英文页露「界面语言」。
    分成两条写：英文专属的规则不和别的选择器并在一个列表里（tests/test_i18n_layout_css.py） */
 html[lang="en"] .zh-page-only { display: none; }
@@ -734,9 +717,9 @@ html:not([lang="en"]) .en-page-only { display: none; }
   cursor: pointer;
 }
 .help-btn svg { width: 16px; height: 16px; }
-.help-btn:hover { background: var(--fill); color: var(--label); }
-.help-btn[aria-expanded="true"] { background: transparent; color: var(--blue); }
-.help-btn:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+.help-btn:hover { background: var(--surface); color: var(--text); }
+.help-btn[aria-expanded="true"] { background: transparent; color: var(--text); }
+.help-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
 .sp-input-row { display: flex; gap: 8px; }
 /* 文字输入框：首页 #room-input 与换主播浮层 #switch-input 同一个样子（白底 + 发丝
@@ -748,21 +731,20 @@ html:not([lang="en"]) .en-page-only { display: none; }
   padding: 0 12px;
   font-family: inherit;
   font-size: var(--fs-body);
-  color: var(--label);
-  background: var(--card);
+  color: var(--text);
+  background: var(--raised);
   border: none;
   border-radius: var(--r-field);
-  box-shadow: var(--ring);
-  outline: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px var(--line-control);
+  outline: none;
 }
-.field::placeholder { color: var(--label-3); }
-.field:focus { box-shadow: var(--ring), var(--focus); }
+.field::placeholder { color: var(--text-3); }
+.field:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 #room-input { flex: 1; }
 /* 输入框下面的就地错误提示（#room-input-error，专家审查 U9）：同换主播浮层的 .switch-error，红字小号。
-   输入框本身描一圈红边（aria-invalid），焦点环照旧叠在外面 */
-.field-error { font-size: var(--fs-footnote); color: var(--fail); margin-top: 8px; line-height: 18px; }
-.field[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--fail); }
-.field[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1px var(--fail), var(--focus); }
+   输入框本身描一圈红边（aria-invalid）——出了问题才有红 */
+.field-error { font-size: var(--fs-footnote); color: var(--critical); margin-top: 8px; line-height: 18px; }
+.field[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--critical); }
 
 /* 语音模型还没下载时输入框下面那一行（#asr-model-hint，2026-10-29 launch-2 A）：一句话 + 「现在下载」。
    白卡片同 .sp-help 那一档，灰字、普通灰底按钮（.btn），不用蓝色实心——首屏的蓝色只留给「开始翻译」；也不用橙色，
@@ -792,9 +774,8 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font-size: var(--fs-callout); color: var(--label-2);
 }
 .sp-opt { display: inline-flex; align-items: center; gap: 8px; }
-.sp-options select, .popover select { background-color: var(--card); box-shadow: var(--ring); max-width: 220px; }
-.sp-options select:hover, .popover select:hover { background-color: var(--card); filter: brightness(0.98); }
-.sp-options select:focus-visible, .popover select:focus-visible { box-shadow: var(--ring), var(--focus); }
+.sp-options select, .popover select { background-color: var(--raised); max-width: 220px; }
+.sp-options select:hover, .popover select:hover { background-color: var(--surface); }
 /* 品牌下拉旁边的空态提示：brands 文件夹里一个词表都没有时说明这个功能是
    干什么的、该去哪加（pm.md #6）。用 --label-2（跟 .disk-hint/.watch-desc
    同一档），--label-3 太浅快读不出来 */
@@ -802,24 +783,22 @@ html:not([lang="en"]) .en-page-only { display: none; }
 /* 句子里那个可点的「打开 brands 文件夹」：跟 .update-bar a 同一种「文字链接」
    处理，不单独起一块按钮底色——这句话本身就是一句提示，链接只是其中一段 */
 .brand-hint-link {
-  font: inherit; color: var(--blue); background: none; border: none; padding: 0;
-  cursor: pointer; text-decoration: none;
+  font: inherit; color: var(--text-2); background: none; border: none; padding: 0;
+  cursor: pointer; text-decoration: underline;
 }
-.brand-hint-link:hover { text-decoration: underline; }
-.brand-hint-link:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); border-radius: 2px; }
+.brand-hint-link:hover { color: var(--text); }
+.brand-hint-link:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 2px; }
 
-/* 图标按钮（打开词表文件夹）：以前常态透明、只有悬停才看得出是个按钮，
-   不知道它存在的人根本不会去悬停，等于找不到。改成常态就跟旁边的白色
-   下拉框同款（卡片底 + 描边），一眼就能看出这是可以点的（designer.md #7） */
+/* 图标按钮（打开词表文件夹）：设计里的图标按钮——无底无边，图标 --text-2，悬停加一层淡底 */
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: var(--h-control); height: var(--h-control); flex: none;
   border: none; border-radius: var(--r-control);
-  background: var(--card); box-shadow: var(--ring); color: var(--label-2); cursor: pointer;
+  background: transparent; color: var(--text-2); cursor: pointer;
 }
 .icon-btn svg { width: 17px; height: 17px; }
-.icon-btn:hover { background: var(--card); filter: brightness(0.98); color: var(--blue); }
-.icon-btn:focus-visible { outline: 2px solid transparent; box-shadow: var(--ring), var(--focus); color: var(--blue); }
+.icon-btn:hover { background: var(--surface); color: var(--text); }
+.icon-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; color: var(--text); }
 
 /* ---------- 底部大字幕 ---------- */
 /* 贴着底部署名（bottom 平时 22px）。以前下边留 36px 给叠在上面的延迟统计行；2026-10-15 统计行删了，
@@ -1047,14 +1026,14 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font: inherit; font-size: var(--fs-footnote);
   color: inherit; text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
-.incident .incident-recheck:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+.incident .incident-recheck:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 /* 「完全磁盘访问权限」那几步旁边的按钮（web/app.js drawFdaLines）：同「我加好了，再查一次」的样子，行内接在那一步的字后面 */
 .incident .incident-fda {
   margin-left: 4px; padding: 0 6px;
   font: inherit; font-size: var(--fs-footnote);
   color: inherit; text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
-.incident .incident-fda:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+.incident .incident-fda:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .incident.error { color: #fff; background: var(--fail-bar); border-bottom-color: var(--fail-bar); }   /* 同 .health-bar.degraded */
 .incident.info {
   color: var(--label);
@@ -1074,7 +1053,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .incident-close .i { width: 12px; height: 12px; stroke-width: 2; }   /* 同 .popover-close */
 .incident-close:hover { background: var(--fill-hover); }
 .incident-close:active { background: var(--fill-press); }
-.incident-close:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+.incident-close:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
 /* ---------- 设置分组列表（inset grouped list） ---------- */
 .settings { margin-top: 32px; }
@@ -1105,11 +1084,11 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .set-row:hover { background: var(--a-label-4); }
 .set-row:active { background: var(--fill); }
 /* 内描边 + 圆角：以前是直角 2px 内描边，第一行/最后一行的角会被分组卡片
-   12px 的圆角裁掉一块；焦点色也跟其余控件统一用加深过的 --focus-color
+   12px 的圆角裁掉一块；焦点环统一是绿色外圈，这里画在行里面（负的 offset）
    （designer.md #10） */
 .set-row:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow: inset 0 0 0 3px var(--focus-color);
+  outline: 2px solid var(--on);
+  outline-offset: -2px;             /* 画在行里面：外面会被分组卡片的 overflow:hidden 裁掉 */
   border-radius: 12px;
 }
 .set-icon {
@@ -1177,22 +1156,21 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .toggle-input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; pointer-events: none; }
 .switch {
   position: relative; flex: none;
-  width: 38px; height: 22px; border-radius: 11px;
-  /* 关闭态：--fill-hover 在白底上只有 1.3:1，轨道边界几乎看不出来；
-     换成更深的固定值 + 一圈极细的内描边（designer.md #12） */
-  background: rgba(120, 120, 128, .32);
-  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, .06);
+  width: 36px; height: 20px; border-radius: 10px;
+  /* 设计的开关：关 = 透明底 + --line-control 描边 + --text-2 圆钮；开 = --ink 底 + --bg 圆钮。永远不用绿 */
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-control);
   transition: background-color .2s ease;
 }
 .switch::before {
-  content: ""; position: absolute; top: 2px; left: 2px;
-  width: 18px; height: 18px; border-radius: 50%;
-  background: #ffffff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--text-2);
   transition: transform .2s ease;
 }
-.toggle-input:checked + .switch { background: var(--green); }
-.toggle-input:checked + .switch::before { transform: translateX(16px); }
-.toggle-input:focus-visible + .switch { box-shadow: var(--focus); }
+.toggle-input:checked + .switch { background: var(--ink); box-shadow: none; }
+.toggle-input:checked + .switch::before { transform: translateX(16px); background: var(--bg); }
+.toggle-input:focus-visible + .switch { outline: 2px solid var(--on); outline-offset: 2px; }
 
 /* Windows 高对比度模式：开关的轨道/圆钮全靠 background/box-shadow，
    forced-colors 会把这些都清成系统底色，开关状态整个看不见；焦点也是同理，
@@ -1256,13 +1234,11 @@ html:not([lang="en"]) .en-page-only { display: none; }
 }
 .popover-close .i { width: 12px; height: 12px; stroke-width: 2; }   /* 12px 下 2 → 实际 1.5px */
 .popover-close:hover { color: var(--label); background: var(--fill-hover); }
-.popover-close:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
-/* 浮层里的 chip 跟首页同款白底描边；「当前」那颗不可点，只留一圈发丝线 */
-.popover .recent-chip { background: var(--card); box-shadow: var(--ring); }
-.popover .recent-chip:hover { background: var(--card); }
+.popover-close:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+/* 浮层里的 chip 跟首页同款；「当前」那颗不可点，只留一圈发丝线 */
 .popover .recent-chip:disabled {
-  cursor: default; color: var(--label-2); background: transparent;
-  box-shadow: inset 0 0 0 0.5px var(--separator);
+  cursor: default; color: var(--text-2); background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
 /* 「字幕译成」下面的就地提示（index.html #target-hint，app.js showTargetHint）：一句话加一颗按钮，比别的浮层窄。
@@ -1281,7 +1257,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
    焦点落在这一排本身（app.js，tabindex="-1"）：键盘过来的才画焦点环，同 #flash-products */
 .flash-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .flash-ctl:focus { outline: none; }
-.flash-ctl:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); border-radius: 8px; }
+.flash-ctl:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 8px; }
 .flash-ctl-note { margin-top: 6px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
 .flash-state, .flash-pill {
   display: inline-flex; align-items: center; gap: 5px; flex: none;
@@ -1309,7 +1285,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .flash-products { list-style: none; margin-top: 6px; }
 /* 点开「还有 N 个」时焦点落在这张表上（app.js；按钮自己藏起来了）：键盘过来的才画焦点环 */
 .flash-products:focus { outline: none; }
-.flash-products:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); border-radius: 6px; }
+.flash-products:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
 .flash-row { padding: 7px 0; border-top: 0.5px solid var(--separator); }
 .flash-row:first-child { border-top: 0; }
 .flash-row-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1476,7 +1452,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 .jump-latest:hover { color: var(--blue); }
 .jump-latest:active { transform: translateY(1px); }
-.jump-latest:focus-visible { outline: 2px solid transparent; box-shadow: var(--float-shadow), var(--focus); }
+.jump-latest:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; box-shadow: var(--float-shadow); }
 
 /* ---------- 单条重译 ---------- */
 .cap { position: relative; }
@@ -1525,7 +1501,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 .cmt-item:hover .cmt-redo, .cmt-redo:focus-visible { opacity: 1; }
 .cmt-redo:hover { color: var(--label); }
-.cmt-redo:focus-visible { outline: 2px solid transparent; box-shadow: var(--float-shadow), var(--focus); }
+.cmt-redo:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; box-shadow: var(--float-shadow); }
 .cmt-redo:disabled { cursor: default; }
 .cmt-item:hover .cmt-redo:disabled { opacity: .55; }
 .cmt-redo:disabled:hover { color: var(--label-2); }
@@ -1575,11 +1551,11 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   flex: 1; min-width: 0; height: var(--h-control); padding: 0 10px;
   font-size: var(--fs-footnote);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--label); background: var(--fill);
-  border: none; border-radius: var(--r-control); outline: 2px solid transparent;
+  color: var(--text); background: var(--raised);
+  border: none; border-radius: var(--r-control); box-shadow: inset 0 0 0 1px var(--line-control); outline: none;
 }
 .engine-row input::placeholder { color: var(--label-3); }
-.engine-row input:focus { box-shadow: var(--focus); }
+.engine-row input:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .engine-workspace-row { margin-top: 8px; }   /* 选 Claude 时密钥那一行下面的工作区 ID 框 */
 .engine-note {
   margin-top: 8px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2);
@@ -1631,9 +1607,8 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .cmt-item:last-child { border-bottom: 0; }
 .cmt-head { font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
 .cmt-rel { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px;
-  line-height: 16px; color: var(--rel-gray-ink); background: var(--rel-gray-bg); }
-.cmt-rel-follower { color: var(--rel-blue-ink); background: var(--tint-blue-10); }
-.cmt-rel-gifter { color: var(--rel-purple-ink); background: var(--rel-purple-bg); }
+  line-height: 16px; color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
+/* 粉丝 / 送过礼 / 订阅：三种标签都是中性的小标签，靠字区分，不再有蓝、紫、灰三种底 */
 /* 长网址、长串没有空格可断：放大字号后会顶出弹幕栏被裁掉（2026-10-15 演示里一条带网址的弹幕） */
 .cmt-zh { font-size: calc(15px * var(--cap-scale)); line-height: 1.5; margin-top: 1px; overflow-wrap: anywhere; }
 .cmt-zh.pending { color: var(--label-2); font-style: italic; font-size: calc(var(--fs-callout) * var(--cap-scale)); }
@@ -1674,7 +1649,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 .comment-fab > .i { color: var(--label-2); }
 .comment-fab:hover { color: var(--blue); }
-.comment-fab:focus-visible { outline: 2px solid transparent; box-shadow: var(--float-shadow), var(--focus); }
+.comment-fab:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; box-shadow: var(--float-shadow); }
 
 /* ---------- 弹幕留意（Comment Review，web/guard.js） ----------
    颜色含义固定：红＝规则明确命中（计入「需要留意」），琥珀＝拿不准（单独计数，不算红条），
@@ -1719,7 +1694,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .cmt-item:hover .guard-mark-btn, .guard-mark-btn:focus-visible, .guard-mark-btn.on { opacity: 1; }
 .guard-mark-btn.on { color: var(--indigo); }
 .guard-mark-btn:hover { background: var(--fill); }
-.guard-mark-btn:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+.guard-mark-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 /* 「定位」之后闪一下；减少动态效果时改成一圈描边 */
 .cmt-item.guard-flash { animation: guard-flash 1.4s ease; }
 @keyframes guard-flash { 0%, 55% { background-color: var(--a-blue-30); } 100% { background-color: transparent; } }
@@ -1733,7 +1708,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   font-family: inherit; font-size: var(--fs-footnote); font-weight: 400; line-height: 16px; color: var(--label-2);
 }
 .guard-state:hover #guard-state-text { text-decoration: underline; }
-.guard-state:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); border-radius: 4px; }
+.guard-state:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
 .guard-state-dot { flex: none; width: 6px; height: 6px; margin-top: 5px; border-radius: 50%; background: var(--gray); }
 .guard-state.on .guard-state-dot { background: var(--green); }
 .guard-state.warn .guard-state-dot { width: 7px; height: 7px; margin-top: 4.5px; background: transparent; border: 1.5px solid var(--orange); }
@@ -1759,7 +1734,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   border: none; background: none; color: inherit; cursor: pointer; text-align: left;
   font-family: inherit; font-size: var(--fs-callout); font-weight: 600;
 }
-.guard-bar-main:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); border-radius: 6px; }
+.guard-bar-main:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
 .guard-bar-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .guard-bar-view { flex: none; margin-left: auto; font-weight: 500; }
 /* 箭头 ›：抽屉收着朝右（查看），开着转成朝上（收起） */
@@ -1787,8 +1762,8 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   padding: 4px 10px 6px; border: none; border-bottom: 2px solid transparent; background: none; cursor: pointer;
   font-family: inherit; font-size: var(--fs-callout); color: var(--label-2);
 }
-.guard-tab.on { color: var(--label); font-weight: 600; border-bottom-color: var(--blue); }
-.guard-tab:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); border-radius: 6px; }
+.guard-tab.on { color: var(--text); font-weight: 600; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-control); border-bottom-color: var(--line-control); border-radius: 6px 6px 0 0; }
+.guard-tab:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
 .guard-tab-n { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--fill); color: var(--label);
   font-size: 11px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .guard-tab-n:empty { display: none; }
@@ -1863,24 +1838,20 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   background: none; border: none; cursor: pointer; padding: 0;
 }
 .recent-clear:hover { color: var(--label); }
-.recent-clear:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); border-radius: 2px; }
+.recent-clear:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 2px; }
 .recent-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .recent-chip {
   display: inline-flex; align-items: center;
   max-width: 100%; height: var(--h-control); padding: 0 12px;
   font-family: inherit; font-size: var(--fs-callout);
-  color: var(--label); background: var(--fill);
-  border: 1px solid transparent; border-radius: 14px;
+  color: var(--text); background: transparent;
+  border: 1px solid transparent; border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--hairline);
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: background-color .12s, color .12s;
 }
-/* 灰底（首页）上的白色 chip：常态就带描边，不用等悬停才看得出边界——
-   白色和 #f2f2f7 只有 1.12:1，在素质一般的显示器上容易糊成一片
-   （designer.md #12，跟下面 .group 是同一个问题） */
-.start-panel .recent-chip { background: var(--card); box-shadow: var(--ring); }
-.recent-chip:hover { color: var(--blue); background: var(--fill-hover); }
-.start-panel .recent-chip:hover { background: var(--card); box-shadow: var(--ring); }
-.recent-chip:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+.recent-chip:hover { background: var(--surface); }
+.recent-chip:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
 /* ---------- 设置行：磁盘空间 ---------- */
 .disk-list { font-size: var(--fs-footnote); }
@@ -1890,7 +1861,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   cursor: pointer;
 }
 .disk-item:last-child { border-bottom: none; }
-.disk-item input[type="checkbox"] { accent-color: var(--blue); }
+.disk-item input[type="checkbox"] { accent-color: var(--ink); }
 .disk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 「正在用」「本程序」「非本程序」是中文，11px（--fs-caption）不够，跟 .disk-note/
    .disk-hint 一起改用 --fs-footnote（12px），见 designer.md #2 */
@@ -1909,7 +1880,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    整行在 config.ui_lang_available 不为 true 时隐藏（app.js renderLang）；
    有一次性覆盖（--ui-lang）时下拉置灰，悬停说明由启动参数固定 */
 #ui-lang-select { width: 100%; }
-#ui-lang-select:disabled { opacity: .5; cursor: default; background-color: var(--fill); }
+#ui-lang-select:disabled { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); cursor: default; background-color: transparent; }
 .set-note { margin-top: 8px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 
 /* ---------- 设置行：字幕记录 ----------

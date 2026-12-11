@@ -154,9 +154,12 @@ def test_wcag_formula_and_parser_on_known_values():
                         " @keyframes k { from { top: 0 } to { top: 1px } } .d { left: 0 }")
     assert [(sels, at) for sels, _, at in rules] == [([".a", ".b"], ""), ([".c"], "@media (x)"), ([".d"], "")]
     # 两份样式表都读得出深浅两套令牌（不然下面全是空转）
-    for sheet in RULES:
-        assert tokens(sheet, False)["--fail"] == "#d70015"
-        assert tokens(sheet, True)["--fail"] == "#ff6961"
+    assert tokens("viewer.css", False)["--fail"] == "#d70015"
+    assert tokens("viewer.css", True)["--fail"] == "#ff6961"
+    # 桌面样式表换了新配色（设计稿 v1）：--fail 是旧名字，指到 --critical，深浅两套的值是设计的
+    assert tokens("style.css", False)["--critical"] == "#c6281d" and tokens("style.css", True)["--critical"] == "#ff5d52"
+    assert color("var(--fail)", tokens("style.css", False)) == (0xc6, 0x28, 0x1d)
+    assert color("var(--fail)", tokens("style.css", True)) == (0xff, 0x5d, 0x52)
 
 
 # ---- V1：白字红底的整条提示 ---------------------------------------------------------------------
@@ -183,7 +186,7 @@ def test_red_bars_reach_4_5_to_1_in_both_appearances(sheet, selector, dark):
     assert got >= 4.5, "{} {}（{}）白字只有 {:.2f}:1".format(sheet, selector, "深色" if dark else "浅色", got)
 
 
-@pytest.mark.parametrize("sheet", ["style.css", "viewer.css"])
+@pytest.mark.parametrize("sheet", ["viewer.css"])
 def test_bar_token_light_is_unchanged_and_dark_is_the_deeper_red(sheet):
     """浅色外观一个像素不变（--fail-bar 就是浅色的 --fail）；深色是 #b3000f（7.18:1）。"""
     assert tokens(sheet, False)["--fail-bar"] == tokens(sheet, False)["--fail"] == "#d70015"
@@ -264,40 +267,39 @@ def test_phone_label_2_on_the_page_background_matches_the_review_numbers():
         assert round(ratio(color("var(--label-3)", toks, behind=bg), bg), 2) == before
 
 
-# ---- 顶栏「闪购」按钮的提醒态与浮层里的橙字（docs/flash-sale.md） -------------------------------------------
-# 按钮要人处理时橙字配 16% 橙底（叠在顶栏 --bar-bg 上）；不用红字配淡红底：那一对深色只有 4.27:1。
-# 浮层里「要处理」的主句、已停止的药丸是橙字配浮层底 --card。都要正文的 4.5:1
+# ---- 顶栏「闪购」按钮的提醒态与浮层里的黄字（docs/flash-sale.md） -------------------------------------------
+# 界面换新配色后：按钮要人处理时不再有黄底，字回 --text，右上角的 7px 小圆点用 --attention（形状和颜色一起变）；
+# 浮层里「要处理」的主句、已停止的药丸是 --attention 字配浮层底。文字 4.5:1，小圆点 3:1（WCAG 1.4.11）
 
-@pytest.mark.parametrize("dark,want", [(False, 4.64), (True, 4.98)], ids=["light", "dark"])
-def test_flash_button_attention_state_reaches_4_5_to_1(dark, want):
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_flash_button_attention_state_keeps_plain_text_on_the_bar(dark):
     toks = tokens("style.css", dark)
     rule = decls("style.css", "#flash-btn.attn")
-    assert rule["color"] == "var(--orange-ink)" and rule["background-color"] == "var(--a-orange-16)"
+    assert not rule.get("background") and not rule.get("background-color"), "要人处理时不再有黄底"
+    btn = decls("style.css", ".btn")
+    assert resolve(btn["color"], toks) == resolve("var(--text)", toks)
     bar = color("var(--bar-bg)", toks)
-    bg = color(rule["background-color"], toks, behind=bar)
-    got = ratio(color(rule["color"], toks, behind=bg), bg)
+    got = ratio(color(btn["color"], toks), bar)
     assert got >= 4.5, "{} 只有 {:.2f}:1".format("深色" if dark else "浅色", got)
-    assert round(got, 2) == want
 
 
 @pytest.mark.parametrize("selector", [".flash-headline.attn", ".flash-state[data-tone=\"attn\"]"])
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
-def test_flash_panel_orange_text_reaches_4_5_to_1_on_the_popover(selector, dark):
+def test_flash_panel_attention_text_reaches_4_5_to_1_on_the_popover(selector, dark):
     toks = tokens("style.css", dark)
-    bg = color("var(--card)", toks)
-    got = ratio(color(decls("style.css", selector)["color"], toks, behind=bg), bg)
-    assert got >= 4.5, "{}（{}）只有 {:.2f}:1".format(selector, "深色" if dark else "浅色", got)
+    for bg in (color("var(--card)", toks), color("var(--raised)", toks)):   # 浮层底（--raised），也核了卡片底（--card = --surface）
+        got = ratio(color(decls("style.css", selector)["color"], toks, behind=bg), bg)
+        assert got >= 4.5, "{}（{}）只有 {:.2f}:1".format(selector, "深色" if dark else "浅色", got)
 
 
-@pytest.mark.parametrize("dark,want", [(False, 4.64), (True, 4.98)], ids=["light", "dark"])
-def test_flash_button_attention_dot_reaches_3_to_1_on_the_orange_tint(dark, want):
-    """右上角的 7px 橙点是颜色以外的那道提示（形状和颜色一起变），色弱的人靠的就是它：非文字元素要 3:1
-    （WCAG 1.4.11），对的是按钮自己的橙底。以前用 --orange，浅色只有 1.93:1。"""
+@pytest.mark.parametrize("dark,want", [(False, 5.1), (True, 10.61)], ids=["light", "dark"])
+def test_flash_button_attention_dot_reaches_3_to_1_on_the_bar(dark, want):
+    """右上角的 7px 小圆点是颜色以外的那道提示（形状和颜色一起变），色弱的人靠的就是它：非文字元素要 3:1
+    （WCAG 1.4.11），现在直接落在顶栏底 --bar-bg 上（不再有黄底）。"""
     toks = tokens("style.css", dark)
     dot = decls("style.css", "#flash-btn.attn::after")
-    assert dot["background"] == "var(--orange-ink)"
+    assert dot["background"] == "var(--attention)"
     bar = color("var(--bar-bg)", toks)
-    bg = color(decls("style.css", "#flash-btn.attn")["background-color"], toks, behind=bar)
-    got = ratio(color(dot["background"], toks, behind=bg), bg)
+    got = ratio(color(dot["background"], toks, behind=bar), bar)
     assert got >= 3, "{} 只有 {:.2f}:1".format("深色" if dark else "浅色", got)
     assert round(got, 2) == want

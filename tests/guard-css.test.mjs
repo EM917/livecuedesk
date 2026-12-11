@@ -202,35 +202,22 @@ function rootToken(name, dark) {
   return m ? m[1].trim() : null;
 }
 
-test("关系标签（粉丝 / 送过礼 / 订阅）：浅色模式字对底 4.5:1 以上，底色不透明", () => {
-  const pairs = [
-    ["粉丝", rootToken("rel-blue-ink"), rootToken("tint-blue-10")],
-    ["送过礼", rootToken("rel-purple-ink"), rootToken("rel-purple-bg")],
-    ["订阅", rootToken("rel-gray-ink"), rootToken("rel-gray-bg")],
-  ];
-  for (const [name, ink, bg] of pairs) {
-    assert.match(ink || "", /^#[0-9a-f]{6}$/i, name + " 的字色要写成不透明的 6 位十六进制：" + ink);
-    assert.match(bg || "", /^#[0-9a-f]{6}$/i, name + " 的底色要不透明（落在红 / 琥珀的行底上对比度才不变）：" + bg);
-    const ratio = contrast(ink.slice(1), bg.slice(1));
-    assert.ok(ratio >= 4.5, name + " 对比度 " + ratio.toFixed(2) + " < 4.5");
+test("关系标签（粉丝 / 送过礼 / 订阅）：三种都是中性小标签（--text-2 字、不上彩色底），字对页面底 / 卡片底 / 弹幕栏底 4.5:1 以上", () => {
+  // 以前蓝（粉丝）、紫（送过礼）、灰（订阅）三种底色；换新配色后平时黑白，三种标签一个样，靠字区分
+  for (const dark of [false, true]) {
+    const ink = rootToken("text-2", dark);
+    assert.match(ink || "", /^#[0-9a-f]{6}$/i, "--text-2 要写成不透明的 6 位十六进制：" + ink);
+    for (const bgName of ["bg", "surface", "raised"]) {
+      const bg = rootToken(bgName, dark);
+      assert.match(bg || "", /^#[0-9a-f]{6}$/i, "--" + bgName + " 要写成不透明的 6 位十六进制：" + bg);
+      const ratio = contrast(ink.slice(1), bg.slice(1));
+      assert.ok(ratio >= 4.5, (dark ? "深色" : "浅色") + " --text-2 配 --" + bgName + " 对比度 " + ratio.toFixed(2) + " < 4.5");
+    }
   }
-  // 三种标签的样式确实取这几个令牌
-  assert.equal(decls(".cmt-rel-follower").color, "var(--rel-blue-ink)");
-  // 「互关」不再显示（2026-10-21，web/app.js relTags 把它标成「粉丝」），页面不会再画 .cmt-rel-mutual
-  assert.deepEqual(decls(".cmt-rel-mutual"), {});
-  assert.equal(decls(".cmt-rel-gifter").color, "var(--rel-purple-ink)");
-  assert.equal(decls(".cmt-rel-gifter").background, "var(--rel-purple-bg)");
-  assert.equal(decls(".cmt-rel").color, "var(--rel-gray-ink)");
-  assert.equal(decls(".cmt-rel").background, "var(--rel-gray-bg)");
-});
-
-test("关系标签：深色模式的取值和改之前逐项相同（蓝 --blue、紫 #bf5af2 加 12% 紫底、灰 --label-2 配 --fill）", () => {
-  assert.equal(rootToken("rel-blue-ink", true), "var(--blue)");
-  assert.equal(rootToken("rel-purple-ink", true), "#bf5af2");
-  assert.equal(rootToken("rel-purple-bg", true), "rgba(191, 90, 242, 0.12)");
-  assert.equal(rootToken("rel-gray-ink", true), "var(--label-2)");
-  assert.equal(rootToken("rel-gray-bg", true), "var(--fill)");
-  assert.equal(decls(".cmt-rel-follower").background, "var(--tint-blue-10)", "蓝标签的底色没动");
+  assert.equal(decls(".cmt-rel").color, "var(--text-2)");
+  assert.equal(decls(".cmt-rel").background, "transparent", "不上彩色底");
+  // 粉丝 / 送过礼不再有自己的颜色规则；「互关」也不显示（2026-10-21，web/app.js relTags 把它标成「粉丝」）
+  for (const sel of [".cmt-rel-follower", ".cmt-rel-gifter", ".cmt-rel-mutual"]) assert.deepEqual(decls(sel), {}, sel);
 });
 
 // ---- 条右侧的「查看 / 收起」 ----------------------------------------------------------------------

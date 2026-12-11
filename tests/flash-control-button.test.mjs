@@ -640,7 +640,7 @@ test("样式：那一排放不下就折行（不横向撑出浮层），焦点�
   };
   assert.match(rule(".flash-ctl"), /display: flex; flex-wrap: wrap;/);
   assert.match(rule(".flash-ctl:focus"), /outline: none/);
-  assert.match(rule(".flash-ctl:focus-visible"), /box-shadow: var\(--focus\)/);
+  assert.match(rule(".flash-ctl:focus-visible"), /outline: 2px solid var\(--on\)/);
   assert.match(rule(".flash-pos"), /flex: none/);
   assert.match(rule(".flash-version:empty"), /display: none/);
 });

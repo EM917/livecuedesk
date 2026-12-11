@@ -276,7 +276,7 @@ test("默认（英文页、没量过的宽度、报警标签亮着）：窄于 1
   // 1101–1139px 这一小段再收到 64px（CI 实测 1101px 状态字差 0.03px）
   assert.ok(/@media \(min-width: 1101px\) and \(max-width: 1139px\)\s*\{\s*body\.has-float-btn #font-size \{ width: 64px; \}/.test(css));
   // 宽屏（≥1400px）的图标加文字没有被中文那一段改动：基础规则在所有 @media 之外
-  assert.match(css, /#float-btn \{ gap: 4px; padding: 0 10px 0 7px; \}/);
+  assert.match(css, /#float-btn \{ position: relative; gap: 4px; padding: 0 10px 0 7px; \}/);
 });
 
 test("浮窗按钮的可访问名称不依赖露不露字：title 和 .btn-label 里的文字都在，图标 aria-hidden", () => {

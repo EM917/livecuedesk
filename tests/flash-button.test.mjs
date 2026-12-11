@@ -368,11 +368,12 @@ function blocksWith(text, needle) {
   return out;
 }
 
-test("样式：要处理时橙字橙底加一个不占宽度的橙点；窄于 1400px 只留图标（文字视觉隐藏，不是 display:none）", () => {
-  assert.match(css, /#flash-btn\.attn \{ color: var\(--orange-ink\); background-color: var\(--a-orange-16\); \}/);
+test("样式：要处理时不再有黄底黄字，只在右上角加一个不占宽度的黄点；窄于 1400px 只留图标（文字视觉隐藏，不是 display:none）", () => {
+  assert.ok(!/#flash-btn\.attn \{/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "按钮本身保持普通样子：#flash-btn.attn 不再有自己的底和字色");
   const dot = /#flash-btn\.attn::after \{([^}]*)\}/.exec(css)[1];
   assert.match(dot, /position: absolute/);
   assert.match(dot, /width: 7px; height: 7px/);
+  assert.match(dot, /background: var\(--attention\)/);
   assert.match(css, /#flash-btn \{ position: relative;/);
   const narrow = blocksWith(css, "#flash-btn .btn-label").find((b) => b.query === "(max-width: 1399px)");
   assert.ok(narrow, "没有 (max-width: 1399px) 里的 #flash-btn .btn-label");

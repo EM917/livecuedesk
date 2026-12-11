@@ -7,7 +7,8 @@
    深浅色照旧跟系统走（prefers-color-scheme）。
    旧变量名（--label/--card/--separator/--green/--orange/--red/--blue……）全部保留、指到新值上：
    没重做的部分（手机同看页读 viewer.css 自己的一套，不在这里）不用逐条改就跟着换色。
-   蓝、靛、各种半透明彩色底不再用来上色，变量留着只是免得别处的 var() 失效。 */
+   蓝、靛不再用来上色：--blue、--indigo、--accent 留着、指到中性值，只是免得内联 SVG 里的 var() 变回蓝色；
+   半透明的彩色底（以前的 --a-*、--tint-*）、白字红底的 --fail-bar、--red-fill 已经没有人用，删了。 */
 :root {
   color-scheme: light dark;             /* 原生下拉列表、复选框、滚动条跟着深浅色走 */
 
@@ -61,35 +62,11 @@
   --gray: var(--text-2);
   --warn-bg: var(--surface);
   --warn-fg: var(--attention);
-  /* 红色计数徽标的底（白字）：深浅色共用同一个实心红，白字 5.4:1 */
-  --red-fill: #d70015;
-  /* 白字红底的整条提示不再有（提示条改用 --surface 底、含义色图标），变量留着：viewer.css 有自己的一份，这里没人用 */
-  --fail-bar: #d70015;
 
   /* 彩色强调：不再用来上色。变量留着、指到中性值，免得内联 SVG（index.html、app.js）里的 var(--blue) 之类变回蓝色 */
   --blue: var(--text-2);
-  --blue-fill: var(--ink);
   --accent: var(--text);
   --indigo: var(--text-2);
-
-  /* 半透明色阶：以前直接写 color-mix(in srgb, var(--x) N%, transparent)，
-     Safari 15.4–16.1 遇到 color-mix() 整条声明失效，所以按用到的颜色/百分比各存一份 rgba，
-     不再依赖 color-mix() 本身。这一版起这些是给彩色底用的，彩色底已不再用，变量留着。 */
-  --a-green-16: rgba(18, 129, 63, 0.16);
-  --a-orange-8: rgba(154, 98, 0, 0.08);
-  --a-orange-16: rgba(154, 98, 0, 0.16);
-  --a-orange-40: rgba(154, 98, 0, 0.40);
-  --a-red-8: rgba(198, 40, 29, 0.08);
-  --a-red-12: rgba(198, 40, 29, 0.12);
-  --a-red-14: rgba(198, 40, 29, 0.14);
-  --a-red-20: rgba(198, 40, 29, 0.20);
-  --a-red-28: rgba(198, 40, 29, 0.28);
-  --a-blue-30: rgba(13, 13, 13, 0.30);
-  --a-label-4: rgba(13, 13, 13, 0.04);
-
-  --tint-accent-8: var(--surface);
-  --tint-blue-10: var(--surface);
-  --tint-label-4: var(--surface);
 
   /* 字号层级（macOS 尺度，中文正文取 14 保证可读） */
   --fs-title: 22px;       /* 大标题 */
@@ -139,18 +116,6 @@
     --fill-hover: rgba(255, 255, 255, 0.10);
     --fill-press: rgba(255, 255, 255, 0.16);
     --float-shadow: 0 0 0 1px var(--hairline), 0 2px 8px rgba(0, 0, 0, 0.45);
-
-    --a-green-16: rgba(70, 211, 126, 0.16);
-    --a-orange-8: rgba(242, 181, 68, 0.08);
-    --a-orange-16: rgba(242, 181, 68, 0.16);
-    --a-orange-40: rgba(242, 181, 68, 0.40);
-    --a-red-8: rgba(255, 93, 82, 0.08);
-    --a-red-12: rgba(255, 93, 82, 0.12);
-    --a-red-14: rgba(255, 93, 82, 0.14);
-    --a-red-20: rgba(255, 93, 82, 0.20);
-    --a-red-28: rgba(255, 93, 82, 0.28);
-    --a-blue-30: rgba(245, 245, 245, 0.30);
-    --a-label-4: rgba(245, 245, 245, 0.04);
   }
 }
 
@@ -1422,7 +1387,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   display: flex; align-items: center; gap: 10px;
   max-width: 760px; margin: 8px auto 0; padding: 9px 12px;
   border: 1px solid var(--border); border-radius: 8px;
-  background: var(--tint-label-4);
+  background: var(--surface);
 }
 .fix-command code {
   flex: 1; font-size: 12px; line-height: 1.5;

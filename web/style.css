@@ -1330,7 +1330,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
   border: none; border-radius: 12px; background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control);
   cursor: pointer;
 }
-.share-ip-btn.active { color: var(--text); font-weight: 600; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-control); }
+.share-ip-btn.active { color: var(--text); font-weight: 600; background: var(--raised); box-shadow: inset 0 0 0 2px var(--ink); }
 /* ⓘ 展开的排查说明：白卡片里用分组灰底衬一块，跟首页 .sp-help 同一个角色 */
 .share-help-box {
   margin-top: 12px; padding: 10px 12px;

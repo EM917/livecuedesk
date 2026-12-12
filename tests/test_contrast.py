@@ -246,7 +246,7 @@ def test_desktop_error_status_banner_text_reaches_4_5_to_1_on_surface(dark):
 
 
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
-def test_desktop_settings_row_hover_keeps_critical_and_attention_text_readable(dark):
+def test_desktop_settings_row_hover_keeps_critical_text_and_attention_icon_readable(dark):
     """设置行悬停、按下的底单独用淡的（--row-hover/--row-press）：自检失败那行的红字在上面仍 ≥4.5:1，黄图标 ≥3:1。"""
     toks = tokens("style.css", dark)
     for bgname in ("--row-hover", "--row-press"):

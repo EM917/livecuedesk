@@ -210,8 +210,7 @@ def test_no_white_text_sits_on_the_red_text_token(sheet):
 
 STATE_ROWS = [".update-bar", ".status-banner", ".health-bar", ".incident"]
 STATE_ROW_ICONS = [(".health-bar .i", ".health-bar"), (".health-bar.degraded .i", ".health-bar"),
-                   (".incident .i", ".incident"), (".incident.error .i", ".incident"), (".incident.info .i", ".incident"),
-                   (".status-banner:not(.info) .i", ".status-banner"), (".status-banner.info .i", ".status-banner")]
+                   (".incident .i", ".incident"), (".incident.error .i", ".incident"), (".incident.info .i", ".incident")]
 
 
 @pytest.mark.parametrize("selector", STATE_ROWS)
@@ -233,6 +232,27 @@ def test_desktop_state_rows_icons_reach_4_5_to_1_on_surface(selector, row, dark)
     bg = color(decls("style.css", row)["background"], toks)
     got = ratio(color(decls("style.css", selector)["color"], toks), bg)
     assert got >= 4.5, "{}（{}）只有 {:.2f}:1".format(selector, "深色" if dark else "浅色", got)
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_desktop_error_status_banner_text_reaches_4_5_to_1_on_surface(dark):
+    """出错的状态横幅（没有图标可挂含义色）整行字是 --critical，底仍是 --surface；原来钉在 .i 上的两组参数选不中任何元素，换成这条。"""
+    toks = tokens("style.css", dark)
+    bg = color(decls("style.css", ".status-banner")["background"], toks)
+    rule = decls("style.css", ".status-banner:not(.info)")
+    assert rule["color"] == "var(--critical)" and "background" not in rule
+    got = ratio(color(rule["color"], toks), bg)
+    assert got >= 4.5, "{} 只有 {:.2f}:1".format("深色" if dark else "浅色", got)
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_desktop_settings_row_hover_keeps_critical_and_attention_text_readable(dark):
+    """设置行悬停、按下的底单独用淡的（--row-hover/--row-press）：自检失败那行的红字在上面仍 ≥4.5:1，黄图标 ≥3:1。"""
+    toks = tokens("style.css", dark)
+    for bgname in ("--row-hover", "--row-press"):
+        for fg, floor in (("--critical", 4.5), ("--text-2", 4.5), ("--attention", 3)):   # 黄的只是图标（3:1）
+            got = ratio(color("var(" + fg + ")", toks), color("var(" + bgname + ")", toks))
+            assert got >= floor, "{} 在 {} 上只有 {:.2f}:1（{}）".format(fg, bgname, got, "深色" if dark else "浅色")
 
 
 @pytest.mark.parametrize("selector", [".incident.error", ".incident.info", ".health-bar.degraded"])

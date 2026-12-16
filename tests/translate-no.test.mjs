@@ -50,19 +50,20 @@ const staticBodies = (html) => staticTags(html, (attrs) => {
   return !!cls && cls[1].split(/\s+/).includes(BODY_CLASS);
 });
 
+// 同一批十一处，一处没少没多；只是新界面里元素在文档里的先后变了（命令在状态行、同看面板在最后），列表照文档次序重排
 test("index.html：静态标 translate=\"no\" 的正好是这几处名字、链接、地址", () => {
   assert.deepEqual(staticNames(web("index.html")), [
+    "code#fix-command-text",     // 带真实路径的命令（新界面里它在状态行里，排在字幕区标题行的「字幕译成」前面）
     "select#target-lang",        // 选项是各语言的自称；select 自己的 aria-label 照常要英文
     "button#target-hint-switch", // 「字幕译成」就地提示里的按钮：字是语言自称（中文 / English），aria-label 照常成对
-    "div#share-url",             // 同看链接
-    "ul#share-ip-list",          // 候选局域网地址，只有地址按钮
-    "code#fix-command-text",     // 带真实路径的命令
     "button#lang-quick-zh",      // 首页的「中文 / English」两段切换：字是语言自称（2026-10-29）
     "button#lang-quick-en",
     "span#lang-head-en",         // 界面语言行名带上的另一种语言名：中文页的 Language、英文页的「界面语言」
     "span#lang-head-zh",
     "option[value=zh]",          // 界面语言行的两个语言名（C5）
     "option[value=en]",
+    "div#share-url",             // 同看链接（整列面板挪到页面最后，按文档次序排在后面）
+    "ul#share-ip-list",          // 候选局域网地址，只有地址按钮
   ]);
 });
 
@@ -311,7 +312,8 @@ test("桌面：报警的词条、主播名是名字；原话、译文是正文�
   assert.deepEqual([zh.textContent, kind(zh)], ["这是奇迹", "body"]);
   page.push({ type: "alert_update", alert_id: "a2", why: "超时" });
   const failed = byClass(second, "alert-zh");
-  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看上面的原话", null]);
+  // 新界面报警卡片译文在上、原话在下（app.js 写的是「请看下面的原话」；手机同看页 viewer.js 仍是上面，见下面几条）
+  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看下面的原话", null]);
 
   page.push(REPLAYED_ALERT);
   const replayed = byClass(page.el("alert-list").querySelector('[data-alert-id="a4"]'), "alert-zh");
@@ -552,7 +554,7 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
   assertScan(runScan(desktopFull()),
     ["中文品牌", "李四", "王五", "治愈", "大家好", "你们好", "这是奇迹", "这能治愈", "全部免费", "多少钱", "好看"],
     [["翻译中…", /div\.trans$/], ["翻译中…", /div\.alert-zh$/], ["翻译中…", /div\.cmt-zh$/],
-     ["译文失败（超时）——请看上面的原话", /div\.alert-zh$/],
+     ["译文失败（超时）——请看下面的原话", /div\.alert-zh$/],
      ["直播中 ·", /span#status-text/], ["品牌 ·", /#active-brand-tag/], ["不限（默认）", /option$/],
      ["（当前）", /button\.recent-chip > span$/], ["早于 30 天的会话审计日志（3 个文件）", /span\.disk-name$/],
      ["识别音频片段（4 段，不含本场）", /span\.disk-name$/],

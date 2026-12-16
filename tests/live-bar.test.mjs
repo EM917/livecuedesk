@@ -917,18 +917,25 @@ test("样式表：字幕区和弹幕栏的底部不再按大字幕的高度留�
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.doesNotMatch(bare, /\b204px\b/, "注释之外不再有写死的 204px");
   assert.doesNotMatch(bare, /--live-bar-h/, "没人再写这个变量，样式表里也不再读它");
-  // --foot-h 没人写了：它只剩 ≥1000px 弹幕栏开着那条 min() 里的「一行页脚 22px」退路，不再出现在任何留白、bottom、max-height 里
+  // --foot-h 没人写了（12-16 起那条「≥1000px 弹幕栏开着」的 min() 也删了）：整个样式表（注释之外）一处都不剩
+  assert.doesNotMatch(bare, /--foot-h/, "没人再写这个变量，样式表里也不再读它");
   for (const selector of [".history", ".comment-list", ".live-bar", ".live-frame", ".history-wrap", ".stage"]) {
     assert.doesNotMatch(ruleBody(selector).replace(/\/\*[\s\S]*?\*\//g, ""), /--foot-h|--live-bar-h/, selector);
   }
   assert.equal(decls(".history").padding, "4px 24px 16px", "历史：底部就是普通的 16px");
   assert.equal(decls(".comment-list").padding, "0 14px 8px", "弹幕列表：底部就是普通的 8px");
   assert.doesNotMatch(bare, /body\.live \.history|\.history \{ padding: 4px 12px calc/, "窄屏那条按条高留白的 .history 也没了");
-  // 页脚是整页那一列的最后一项（不再 fixed），长高时上面的 .body 自己让
+  // 首页：页脚是整页那一列的最后一项（不再 fixed），长高时上面的 .body 自己让。
+  // 直播画面另有 body:not(.home) 的规则（平时 display:none；有提示时 fixed 叠在取景框下面，不占版面也不把画面顶动，
+  // 细节在 tests/live-layout.test.mjs），那边的 fixed 不靠 bottom 跟着页脚高度挪：bottom 写死 3px
   const foot = decls(".copyright");
-  assert.ok(foot.position !== "fixed" && !("bottom" in foot));
+  assert.ok(foot.position !== "fixed" && !("bottom" in foot), "首页的页脚不 fixed");
   assert.equal(foot.flex, "none");
   assert.equal(decls(".body")["min-height"], "0");
+  assert.match(ruleBody("body:not(.home) .copyright:not(.noting)"), /display: none;/, "直播画面平时不显示页脚");
+  const liveFoot = decls("body:not(.home) .copyright.noting");
+  assert.equal(liveFoot.position, "fixed", "直播画面有提示时叠着");
+  assert.equal(liveFoot.bottom, "3px");
 });
 
 // #143 审查：页脚显示一句长提示时长高，以前大字幕条 bottom 写死 22px，页脚多出来的几行盖住条子最下面一行，

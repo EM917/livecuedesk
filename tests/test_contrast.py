@@ -374,24 +374,59 @@ def test_phone_label_2_on_the_page_background_matches_the_review_numbers():
 # 界面换新配色后：按钮要人处理时不再有黄底，字回 --text，右上角的 7px 小圆点用 --attention（形状和颜色一起变）；
 # 浮层里「要处理」的主句、已停止的药丸是 --attention 字配浮层底。文字 4.5:1，小圆点 3:1（WCAG 1.4.11）
 
+# 顶栏换成状态条后闪购按钮是一颗小格（index.html：class="chip flash-btn"，不再带 .btn），字色看 .chip 系列的规则，
+# 不再看 .btn：小格本身 --text、简称 .chip-name 是 --text-2、要人处理时状态字和数（.chip-state / .chip-n）变 --attention。
+# 小格透明，落在状态条底 --bar-bg 上；指上去时小格自己的底是 --surface，两种底都核
+FLASH_CHIP_TEXT = [(".chip", "var(--text)"), (".chip-name", "var(--text-2)"),
+                   ("#flash-btn.attn .chip-state", "var(--attention)"), ("#flash-btn.attn .chip-n", "var(--attention)")]
+
+
+def test_flash_button_is_a_chip_not_a_btn():
+    html = read("index.html")
+    m = re.search(r'<button id="flash-btn" class="([^"]*)"', html)
+    assert m, "index.html 里找不到 #flash-btn"
+    classes = m.group(1).split()
+    assert "chip" in classes and "btn" not in classes, classes
+    tag = html[m.start():html.index("</button>", m.start())]
+    for cls in ("chip-name", "chip-state", "chip-n"):
+        assert 'class="{}'.format(cls) in tag, "小格里少了 ." + cls
+
+
+@pytest.mark.parametrize("selector,want", FLASH_CHIP_TEXT)
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
-def test_flash_button_attention_state_keeps_plain_text_on_the_bar(dark):
+def test_flash_button_attention_state_keeps_plain_text_on_the_bar(selector, want, dark):
     toks = tokens("style.css", dark)
     rule = decls("style.css", "#flash-btn.attn")
     assert not rule.get("background") and not rule.get("background-color"), "要人处理时不再有黄底"
-    btn = decls("style.css", ".btn")
-    assert resolve(btn["color"], toks) == resolve("var(--text)", toks)
-    bar = color("var(--bar-bg)", toks)
-    got = ratio(color(btn["color"], toks), bar)
-    assert got >= 4.5, "{} 只有 {:.2f}:1".format("深色" if dark else "浅色", got)
+    assert decls("style.css", ".chip")["background"] == "transparent"
+    assert decls("style.css", ".strip")["background"] == "var(--bar-bg)"
+    assert decls("style.css", ".chip:hover")["background-color"] == "var(--surface)"
+    ink = decls("style.css", selector).get("color")
+    assert ink == want, "{} 的字色是 {}".format(selector, ink)
+    for bgname in ("--bar-bg", "--surface"):
+        bg = color("var(" + bgname + ")", toks)
+        got = ratio(color(ink, toks, behind=bg), bg)
+        assert got >= 4.5, "{} 在 {} 上（{}）只有 {:.2f}:1".format(selector, bgname, "深色" if dark else "浅色", got)
 
 
-@pytest.mark.parametrize("selector", [".flash-headline.attn", ".flash-state[data-tone=\"attn\"]"])
+# 闪购那一格的标题行（.panel-head）里，状态字真正生效的是 .panel-head .flash-state[data-tone="attn"]（压过顶层那条），
+# 主句 .flash-headline.attn 在这一格的内容区里；两者都落在这一格（.panel）的底 --surface 上。
+# 浮层时代的两种底（--raised、--card）照旧一起核
+@pytest.mark.parametrize("selector", [".flash-headline.attn", ".panel-head .flash-state[data-tone=\"attn\"]"])
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
 def test_flash_panel_attention_text_reaches_4_5_to_1_on_the_popover(selector, dark):
     toks = tokens("style.css", dark)
-    for bg in (color("var(--card)", toks), color("var(--raised)", toks)):   # 浮层底（--raised），也核了卡片底（--card = --surface）
-        got = ratio(color(decls("style.css", selector)["color"], toks, behind=bg), bg)
+    html = read("index.html")
+    cell = html[html.index('<section id="flash-cell"'):]
+    head = cell[cell.index('<div class="panel-head">'):cell.index("</div>")]
+    assert 'id="flash-state" class="flash-state' in head, "#flash-state 在闪购那一格的标题行里"
+    assert 'class="panel ' in html[html.index('<section id="flash-cell"'):html.index('<section id="flash-cell"') + 80]
+    panel = decls("style.css", ".panel")["background"]
+    assert panel == "var(--surface)"
+    ink = decls("style.css", selector).get("color")
+    assert ink == "var(--attention)", "{} 的字色是 {}".format(selector, ink)
+    for bg in (color(panel, toks), color("var(--card)", toks), color("var(--raised)", toks)):
+        got = ratio(color(ink, toks, behind=bg), bg)
         assert got >= 4.5, "{}（{}）只有 {:.2f}:1".format(selector, "深色" if dark else "浅色", got)
 
 

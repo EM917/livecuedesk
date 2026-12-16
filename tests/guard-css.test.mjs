@@ -62,12 +62,13 @@ function decls(selector, atFilter) {
 }
 
 /* @ 前导在 w 宽的窗口里成不成立：只认这份样式表里按宽度分档的写法——@media 里的 (min-width: Npx) /
- * (max-width: Npx)，and 连起来、逗号隔开几组。别的条件（深浅色、减弱动效……）一律当不成立 */
+ * (max-width: Npx)，and 连起来、逗号隔开几组。N 可以带小数（新界面的断点写成 599.98px、859.98px 这种，
+ * 按数值比：599.98 宽以下成立、600 不成立）。别的条件（深浅色、减弱动效……）一律当不成立 */
 function mediaAt(at, w) {
   const m = /^@media\s+(.+)$/.exec(at);
   if (!m) return false;
   return m[1].split(",").some((alt) => alt.split(/\band\b/).every((cond) => {
-    const c = /^\s*\(\s*(min|max)-width:\s*(\d+)px\s*\)\s*$/.exec(cond);
+    const c = /^\s*\(\s*(min|max)-width:\s*(\d+(?:\.\d+)?)px\s*\)\s*$/.exec(cond);
     if (!c) return false;
     return c[1] === "min" ? w >= Number(c[2]) : w <= Number(c[2]);
   }));
@@ -102,8 +103,23 @@ test("样式表解析：规则、@media 里的规则、选择器列表都读得�
   assert.equal(mediaAt("@media (min-width: 1000px) and (max-width: 1100px), (min-width: 1140px) and (max-width: 1399px)", 1200), true);
   assert.equal(mediaAt("@media (prefers-color-scheme: dark)", 1000), false);
   assert.equal(mediaAt("@supports not selector(:has(a))", 1000), false);
-  assert.equal(declsAt(".live-bar", 1000)["--topbar-room"], "52px");
-  assert.equal(declsAt(".live-bar", 600)["--topbar-room"], "75px");
+  // 带小数的断点（新界面的写法）：按数值比，不是认不出就当不成立
+  assert.equal(mediaAt("@media (max-width: 599.98px)", 599), true);
+  assert.equal(mediaAt("@media (max-width: 599.98px)", 599.98), true);
+  assert.equal(mediaAt("@media (max-width: 599.98px)", 600), false);
+  assert.equal(mediaAt("@media (min-width: 860px) and (max-width: 1199.98px)", 1199), true);
+  assert.equal(mediaAt("@media (min-width: 860px) and (max-width: 1199.98px)", 1200), false);
+  assert.equal(mediaAt("@media (min-width: 860px) and (max-width: 979.98px), (max-width: 619.98px)", 619), true);
+  assert.equal(mediaAt("@media (min-width: 860px) and (max-width: 979.98px), (max-width: 619.98px)", 620), false);
+  assert.equal(mediaAt("@media (min-width: 860px) and (max-width: 979.98px), (max-width: 619.98px)", 979), true);
+  assert.equal(mediaAt("@media (min-width: 860px) and (max-width: 979.98px), (max-width: 619.98px)", 980), false);
+  // 真样式表里随宽度变的一个值：状态条的高度 --strip-h（≥600px 一行 52px，窄于 600px 折两行 88px，那一档写成 599.98px）。
+  // 以前这里钉的是 .live-bar 的 --topbar-room（52 / 75），新界面里已经没有任何地方读它了
+  assert.equal(declsAt(":root", 1200)["--strip-h"], "52px");
+  assert.equal(declsAt(":root", 600)["--strip-h"], "52px");
+  assert.equal(declsAt(":root", 599)["--strip-h"], "88px");
+  assert.equal(declsAt(":root", 420)["--strip-h"], "88px");
+  assert.equal(decls(".strip").height, "var(--strip-h)", "状态条的高度就是这个变量");
 });
 
 // ---- 抽屉 ----------------------------------------------------------------------------------------
@@ -310,15 +326,20 @@ test("大字幕：最小高度只有平时那一条（两行大字 + 两行小�
 });
 
 // 底部署名平时 22px；显示一句长提示时长高。以前 web/app.js 量了写进 --foot-h，条子和两栏的留白跟着多出那一截（#143 审查）；
-// 新界面里页脚是整页那一列的最后一项，长高时上面的 .body 自己让，不再需要量
-test("页脚和弹幕列表：条子不再盖着弹幕栏，弹幕列表底部不留条高和页脚的白；页脚是整页最后一项（不 fixed），平时 22px", () => {
+// 新界面里页脚在首页是整页那一列的最后一项，长高时上面的 .body 自己让，不再需要量。
+// 下面「relative、不 fixed、22px、长高」这几条只管首页：直播画面另有 body:not(.home) 的规则——平时 display:none，
+// 有临时提示时 fixed 叠在取景框下面（tests/live-layout.test.mjs 钉着细节），这里只钉那两条确实盖在首页规则上面
+test("页脚（首页）和弹幕列表：条子不再盖着弹幕栏，弹幕列表底部不留条高和页脚的白；首页的页脚是整页最后一项（不 fixed），平时 22px", () => {
   assert.equal(declsAt(".comment-list", OFFSET_FROM).padding, "0 14px 8px");
   const foot = decls(".copyright");
   assert.equal(parseInt(foot["min-height"], 10), 22, "底部署名平时 22px");
   assert.equal(foot.flex, "none");
-  assert.equal(foot.position, "relative", "不再 fixed：它长高时上面自己让");
+  assert.equal(foot.position, "relative", "首页不 fixed：它长高时上面自己让");
   assert.equal(decls(".copyright.noting").height, "auto", "显示长提示时自己长高");
   assert.equal(decls(".body").flex, "1 1 0", ".body 占页脚上面剩下的高度");
+  // 直播画面不走上面这套：平时不显示，有提示时 fixed 叠着（不占版面）
+  assert.equal(decls("body:not(.home) .copyright:not(.noting)").display, "none", "直播画面平时不显示页脚");
+  assert.equal(decls("body:not(.home) .copyright.noting").position, "fixed", "直播画面有提示时叠着，不是首页那种 relative");
 });
 
 // 浮窗（web/float.css）：同一列弹幕，没标记的行和标了的行（左边带色条、抻到窗口边缘）文字从同一处起，

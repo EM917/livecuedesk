@@ -155,19 +155,29 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样式：页脚显示提示时可以长高、长句换行，字用 --label-2；平时仍是一行 22px，版权那行字不动", () => {
+// 这一条的 .copyright / .copyright.noting 只管首页（整页那一列的最后一行）。直播画面另有 body:not(.home) 的规则：
+// 平时 display:none，有提示时 fixed 叠在取景框下面、padding 0、最多两行（细节在 tests/live-layout.test.mjs），
+// 这里只钉那两条确实盖在首页规则上面
+test("样式（首页）：页脚显示提示时可以长高、长句换行，字用 --label-2；平时仍是一行 22px，版权那行字不动", () => {
   const rule = (sel) => {
-    const m = style.match(new RegExp("(^|\\n)" + sel.replace(/[.#]/g, "\\$&") + " \\{([^}]*)\\}"));
+    const m = style.match(new RegExp("(^|\\n)" + sel.replace(/[.#()]/g, "\\$&") + " \\{([^}]*)\\}"));
     assert.ok(m, "找不到 " + sel);
     return m[2];
   };
-  assert.match(rule(".copyright"), /height: 22px;/);
+  // 平时一行 22px：最小高度和行高各 22（以前只写一条 /height: 22px;/，是靠这两条的子串碰上的）
+  assert.match(rule(".copyright"), /(^|[\s;])min-height: 22px;/);
+  assert.match(rule(".copyright"), /(^|[\s;])line-height: 22px;/);
   assert.match(rule(".copyright"), /color: var\(--label-3\);/);
   const noting = rule(".copyright.noting");
-  assert.match(noting, /height: auto;/);
-  assert.match(noting, /min-height: 22px;/);
-  assert.match(noting, /line-height: 16px;/);
-  assert.match(noting, /padding: 3px 16px;/, "一行时 3 + 16 + 3 = 22px，和平时一样高");
+  assert.match(noting, /(^|[\s;])height: auto;/);
+  assert.match(noting, /(^|[\s;])min-height: 22px;/);
+  assert.match(noting, /(^|[\s;])line-height: 16px;/);
+  assert.match(noting, /padding: 3px 16px;/, "一行时 3 + 16 + 3 = 22px，和平时一样高（首页）");
   assert.match(rule("#app-version.noting"), /color: var\(--label-2\);/);
+  // 直播画面：平时不显示；有提示时 fixed 叠着、不带首页那 3px 16px 的内边距
+  assert.match(rule("body:not(.home) .copyright:not(.noting)"), /display: none;/);
+  const liveNoting = rule("body:not(.home) .copyright.noting");
+  assert.match(liveNoting, /position: fixed;/);
+  assert.match(liveNoting, /(^|[\s;])padding: 0;/);
   assert.match(html, /<div class="copyright">Copyright &copy; 2026 Elon Mei \(EM917\) &middot; <a [^>]*>MIT License<\/a><span id="app-version"/);
 });

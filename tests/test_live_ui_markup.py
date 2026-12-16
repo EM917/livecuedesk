@@ -37,11 +37,41 @@ def test_every_use_in_html_points_to_a_symbol():
     assert not sorted(used - SYMBOLS)
 
 
+# 「正则真的抓到了名字」的下限：挑新界面里还画得出来的几颗。以前挑的是 warn / octagon / info / arrow-clockwise，
+# 可直播画面换新布局后状态行那几条开头的图标（setIconText 写的 octagon / info / warn / arrow-clockwise）都被样式藏了
+# （.conditions .incident > .i 那一组 display:none，级别改由左边的灯说），字幕旁的「语音识别不确定」三角也藏了
+# （.cap .asr-chip > .i、.live-state > .i）。还画着的：两颗「回到最新」的 arrow-down、状态行可关的那几条的 xmark、
+# 设置里翻译引擎说明前的 warn
+VISIBLE_ICONS = [
+    (r'setIconText\(jumpBtn, "arrow-down"', "arrow-down"),
+    (r'setIconText\(commentJump, "arrow-down"', "arrow-down"),
+    (r'closeBtn\.appendChild\(iconEl\("xmark"\)\)', "xmark"),
+    (r'setIconText\(engineNote, "warn"', "warn"),
+]
+
+
 def test_every_icon_name_in_js_points_to_a_symbol():
     names = set(re.findall(r'(?:iconEl|setIconText)\([^"\n]*"([a-z-]+)"', APP))
     names |= set(re.findall(r'return "([a-z-]+)";', LIVE_UI.split("function barIconFor")[1].split("function ")[0]))
-    assert {"warn", "octagon", "info", "arrow-clockwise"} <= names, names
+    assert {name for _, name in VISIBLE_ICONS} <= names, names
+    for call, name in VISIBLE_ICONS:
+        assert re.search(call, strip_js_comments(APP)), "app.js 里找不到画 {} 的那一处：{}".format(name, call)
     assert not sorted(names - SYMBOLS)
+
+
+def test_the_icons_picked_above_are_not_hidden_by_the_stylesheet():
+    """上面那几颗确实画得出来：样式表里没有把它们所在的位置的 .i 藏掉（藏图标的那几条都写成 … > .i { display: none; } /
+    … .i { display: none; }）；对照：状态行那几条开头的图标、字幕旁的三角是藏着的。"""
+    css = re.sub(r"/\*.*?\*/", "", (WEB_DIR / "style.css").read_text(encoding="utf-8"), flags=re.S)
+    hidden = set()
+    for sels, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if re.search(r"(^|;)\s*display:\s*none\s*(;|$)", body.strip()):
+            hidden |= {" ".join(sel.split()) for sel in sels.split(",") if re.search(r"\.i$", sel.strip())}
+    for host in (".jump-latest", ".incident-close", ".engine-note"):
+        assert not [sel for sel in hidden if host in sel], "{} 里的图标被藏了：{}".format(host, sorted(hidden))
+    for gone in (".conditions .incident > .i", ".conditions .health-bar > .i", ".conditions .status-banner > .i",
+                 ".conditions #update-text > .i", ".cap .asr-chip > .i", ".live-state > .i"):
+        assert gone in hidden, "{} 不再藏了：上面挑的下限要重新挑".format(gone)
 
 
 # emoji（含 ⚠ ✅ ❌ 所在的杂项符号区）与以前当图标用的 × ↓ ↻：Windows 上 emoji 换成
@@ -104,7 +134,7 @@ def tab_order_between(trigger, panel):
 #     触发按钮在状态条 header#strip 里，面板是 #app-body 里最后挂的整列，aria-controls 连着；
 #   闪购：停靠栏里 #flash-cell 的内容区，触发（标题行的箭头 #flash-toggle，状态条上的小格 #flash-btn 也连着它）在同一格里
 #     紧跟在前面，中间只隔这一格自己的关闭键；
-#   字号：不再是浮层，滑块就在字幕区标题行里，紧跟着「Aa」。
+#   字号：不再是浮层，滑块就在字幕区标题行里（「Aa」#font-btn 一直不露，见下面最后一条）。
 @pytest.mark.parametrize("panel,trigger", [("share-panel", "share-btn"), ("switch-panel", "switch-btn")])
 def test_sheets_live_in_the_app_body_and_their_trigger_in_the_strip(panel, trigger):
     out = ancestors_of(HTML)
@@ -127,10 +157,27 @@ def test_the_flash_panel_follows_its_toggle_in_the_same_cell():
     assert 'aria-controls="flash-panel"' in HTML[HTML.rindex("<button", 0, HTML.index('id="flash-btn"')):HTML.index('id="flash-btn"') + 500]
 
 
-def test_the_font_slider_follows_the_font_button_in_the_stage_head():
+# 以前钉的是「Aa」（#font-btn）→ 滑块的 Tab 顺序和 aria-controls；可新界面里 #font-btn 永远 display:none，没人点得到。
+# 现在钉看得见的那一样：滑块本身在字幕区标题行（.stage-head）里，排在「字幕译成」（.ctl-wrap）后面、「清空字幕」前面，
+# 中间不夹别的看得见的按钮；#font-btn 在样式里一直不露（元素留不留由网页作者定）
+def test_the_font_slider_sits_in_the_stage_head_between_target_lang_and_clear():
     out = ancestors_of(HTML)
-    assert "stage" in out["font-btn"] and "stage" in out["font-ctl"]
-    t, p, between = tab_order_between("font-btn", "font-ctl")
-    assert t < p
-    assert between.count("<button") == 0, "触发按钮和字号滑块之间不该夹别的按钮"
-    assert 'aria-controls="font-ctl"' in HTML[HTML.rindex("<button", 0, t):t + 400]
+    assert ".stage-head" in out["font-ctl"] and "stage" in out["font-ctl"], out["font-ctl"]
+    assert ".ctl-wrap" not in out["font-ctl"], "滑块不在 .ctl-wrap 里面，在它后面"
+    assert ".stage-head" in out["target-lang"] and ".ctl-wrap" in out["target-lang"], out["target-lang"]
+    assert ".stage-head" in out["clear-btn"], out["clear-btn"]
+    html = strip_html_comments(HTML)
+    wrap = html.index('<span class="ctl-wrap">')
+    wrap_end = html.index("</span>", html.index('id="target-hint"'))   # .ctl-wrap 收尾：#target-hint 那个 div 后面的 </span>
+    ctl = html.index('id="font-ctl"')
+    clear = html.index('id="clear-btn"')
+    assert wrap < wrap_end < ctl < clear
+    between = html[wrap_end:ctl] + html[html.index("</label>", ctl):clear]
+    buttons = re.findall(r'<button id="([a-z-]+)"', between)
+    assert buttons == ["font-btn"], "「字幕译成」、滑块、「清空字幕」之间只该有那颗不露的「Aa」：{}".format(buttons)
+    css = re.sub(r"/\*.*?\*/", "", (WEB_DIR / "style.css").read_text(encoding="utf-8"), flags=re.S)
+    assert re.search(r"(?m)^#font-btn \{ display: none; \}", css), "#font-btn 一直不露"
+    for sels, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        if any(re.search(r"#font-btn\b", sel) for sel in sels.split(",")):
+            shown = [v.strip() for v in re.findall(r"(?:^|;)\s*display:\s*([^;]+)", body) if v.strip() != "none"]
+            assert not shown, "有规则把 #font-btn 露出来了：{} {{{}}}".format(sels.strip(), body)

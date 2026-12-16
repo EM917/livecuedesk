@@ -106,9 +106,83 @@ def test_chinese_only_rules_never_reach_the_english_page():
     assert not leaked, "这些选择器列表里有一项没带 {} 前缀，会连英文页一起改：{}".format(ZH, leaked)
 
 
+def rules_with_media(css):
+    """[(外面包着的 @ 规则前导或 "", [选择器…], {属性: 值})]：只认这份样式表的写法（规则不嵌套，@media 里面是普通规则）。"""
+    text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out, stack, prelude, i = [], [], "", 0
+    while i < len(text):
+        ch = text[i]
+        if ch == "{":
+            head = " ".join(prelude.split())
+            prelude = ""
+            if head.startswith("@"):
+                stack.append(head)
+                i += 1
+                continue
+            end = text.index("}", i)
+            decl = {}
+            for part in text[i + 1:end].split(";"):
+                if ":" in part:
+                    key, value = part.split(":", 1)
+                    decl[key.strip()] = " ".join(value.split())
+            out.append((" ".join(stack), [p.strip() for p in head.split(",")], decl))
+            i = end + 1
+            continue
+        if ch == "}":
+            if stack:
+                stack.pop()
+            prelude = ""
+        else:
+            prelude += ch
+        i += 1
+    return out
+
+
+def test_rules_with_media_reads_the_media_condition_of_each_rule():
+    css = """/* @media (x) { .z { a: b } } */
+    .a { display: none; }
+    @media (max-width: 959.98px) {
+      .b, .c { display: block; }
+      .d { display: none; }
+    }
+    .e { color: red; }"""
+    assert rules_with_media(css) == [
+        ("", [".a"], {"display": "none"}),
+        ("@media (max-width: 959.98px)", [".b", ".c"], {"display": "block"}),
+        ("@media (max-width: 959.98px)", [".d"], {"display": "none"}),
+        ("", [".e"], {"color": "red"}),
+    ]
+
+
+# 换主播窄了只剩图标：真正起作用的是窄于 960px 那一档里的两条（图标露出、字藏起来），平时图标藏着。
+# 只查选择器名出没出现（上一条）的话，把这两条挪出 @media、换了声明、或换了断点都照样过——这里三样一起钉
+SWITCH_BTN_RULES = [
+    ("", "#switch-btn .i", {"display": "none"}),
+    ("@media (max-width: 959.98px)", "#switch-btn .i", {"display": "block"}),
+    ("@media (max-width: 959.98px)", "#switch-btn .lbl", {"display": "none"}),
+]
+
+
+@pytest.mark.parametrize("at,selector,want", SWITCH_BTN_RULES)
+def test_the_switch_button_drops_its_label_below_960(at, selector, want):
+    rules = rules_with_media((WEB_DIR / "style.css").read_text(encoding="utf-8"))
+    merged = {}
+    for rule_at, sels, decl in rules:
+        if rule_at == at and selector in sels:
+            merged.update(decl)
+    for key, value in want.items():
+        assert merged.get(key) == value, "{} {} 的 {} 是 {}，要 {}".format(at or "（顶层）", selector, key, merged.get(key), value)
+    # 顶层不许把字藏掉（不然宽窗口也只剩图标）；字只在那一档藏
+    top_lbl = {}
+    for rule_at, sels, decl in rules:
+        if rule_at == "" and "#switch-btn .lbl" in sels:
+            top_lbl.update(decl)
+    assert top_lbl.get("display") != "none", "宽窗口里换主播的字不该被藏"
+
+
 def test_the_chip_label_rules_do_not_depend_on_the_page_language():
     """原来中文页的「浮窗」「闪购」两个字要靠中文专属规则露出来（删掉就又只剩图标）。现在小格各档宽度的样子不分语言：
-    这些规则都在，而且没有哪一条是只给某一种语言的（挂 html[lang…] 的）。"""
+    这些规则都在，而且没有哪一条是只给某一种语言的（挂 html[lang…] 的）。换主播那两条的断点和声明见上一条。"""
     lists = selector_lists((WEB_DIR / "style.css").read_text(encoding="utf-8"))
     selectors = {part for sel in lists for part in sel}
     missing = [s for s in NEW_LAYOUT_RULES if s not in selectors]
@@ -119,8 +193,10 @@ def test_the_chip_label_rules_do_not_depend_on_the_page_language():
     assert not [sel for sel in chip_rules if any("html[lang" in part for part in sel)], "小格、品牌、换主播的规则不该只给一种语言"
 
 
-def test_the_alert_tag_class_the_float_label_waits_on_is_set_by_app_js():
-    """样式表选不到兄弟的兄弟（标签在 .brand、按钮在 .controls），has-alert-tag 只能由脚本给 body 加；
-    脚本里没人加，:not(.has-alert-tag) 就永远成立，报警标签亮着时「浮窗」两个字照样挤进已经满的顶栏。"""
+def test_app_js_still_sets_the_alert_tag_body_class_style_no_longer_uses_it():
+    """样式已不用，只钉 JS 行为。以前：样式表选不到兄弟的兄弟（标签在 .brand、按钮在 .controls），has-alert-tag 只能由脚本
+    给 body 加；脚本里没人加，:not(.has-alert-tag) 就永远成立，报警标签亮着时「浮窗」两个字照样挤进已经满的顶栏。
+    直播画面换成状态条以后，style.css 里已经没有规则用 has-alert-tag（报警开着看得见的是报警小格 #alert-btn.lit 的绿灯，
+    样式是 .chip.lit .lamp）；app.js 照旧切这个类，这里只钉脚本还在切。要不要连脚本一起删，由网页作者定。"""
     js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert re.search(r'document\.body\.classList\.toggle\("has-alert-tag",\s*!!show\)', js)

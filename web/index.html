@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-en="LiveCueDesk">LiveCueDesk</title>
   <link rel="icon" type="image/png" href="/static/icon.png?v=2">
-  <link rel="stylesheet" href="/static/style.css?v=75">
+  <link rel="stylesheet" href="/static/style.css?v=76">
   <!-- i18n: done -->
 </head>
 <body class="home">
@@ -110,13 +110,16 @@
     </nav>
     <div class="strip-actions">
       <!-- 换主播：只在直播中/连接中露出，和停止按钮同一处切换（见 app.js setStatus）。
-           跟停止之间隔开一道竖线，防止手滑点错——点错「换主播」可挽回（面板里还要再确认一次），点错「停止」是直接断流。
+           跟停止之间隔开一道竖线，防止手滑点错——点错「换主播」可挽回（面板里还要再确认一次）；「停止」在这一场播上过以后
+           要点两下（app.js stopConfirm），第一次连接中点一下就取消。
            窄于 960px 只剩图标（title、aria-label 照旧写全） -->
       <button id="switch-btn" class="btn switch-btn hidden" type="button" title="不停止监听，直接换成另一个主播"
               data-en-title="Switch to another streamer without stopping" aria-label="换主播" data-en-aria-label="Switch Streamer"
               aria-expanded="false" aria-controls="switch-panel"><svg class="i" aria-hidden="true"><use href="#i-switch"/></svg><span class="lbl" data-en="Switch Streamer">换主播</span></button>
       <span class="strip-vr" aria-hidden="true"></span>
-      <button id="stop-btn" class="btn destructive hidden" title="停止当前直播间" data-en-title="Stop monitoring this stream"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span></button>
+      <!-- 停止：平时是小方块加「停止」；播上过以后第一下武装，#stop-armed 写「再点停止」叠在同一个位置（平时的那份留在按钮里、
+           藏起来、撑着宽度，旁边的东西不挪），6 秒内再点才停（app.js stopConfirm） -->
+      <button id="stop-btn" class="btn destructive hidden" title="停止当前直播间" data-en-title="Stop monitoring this stream"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span><span id="stop-armed" class="stop-armed" aria-hidden="true"></span></button>
     </div>
   </header>
 
@@ -151,6 +154,10 @@
       <!-- 识别落后/降级：中控必须看得见「检测正在落后多少秒」 -->
       <div id="incident-bar" class="incident-bar hidden"></div>
       <div id="health-bar" class="health-bar hidden"></div>
+      <!-- 精确命中的违禁词：每条一行（app.js addExactLine），「标为已看」或「清空报警」撤掉。外面这层不占位 -->
+      <div id="alert-lines" class="alert-lines"></div>
+      <!-- 860 以下：变体、疑似的新报警汇总成一条（「新 N 条 · “词” · 时间」），点它展开报警那一格（app.js paintAlertNewLine） -->
+      <div id="alert-new" class="alert-new hidden"><button id="alert-new-btn" class="alert-new-btn" type="button"></button></div>
 
       <!-- 弹幕留意（Comment Review）：状态行里永远只有一行，点「查看」把弹幕格展开并切到「留意」那一页。只在直播中出现，
            不进首页或开始面板；不复用 #incident-bar（它会原样发到手机，而且点不开）。手机同看页上没有这些：
@@ -794,9 +801,11 @@
             <!-- 顶部一排（42 个商品时用户在最底下找不到「打开闪购助手」，用户 10-27 定挪上来）。「开始」点两下才发，停止、继续
                  点一下。按下的那颗变成不能点或藏起来时，焦点挪到这一排本身（tabindex="-1"，不滚动），键盘和读屏的人不会掉出浮层；
                  三颗为什么不能点写在 #flash-ctl-note 里，用 aria-describedby 连着 -->
+            <!-- 等批准那一句：放在这一格最上面、开始停止那一排上面（flash.js renderFlashPanel，设计 R1 第 3 条） -->
+            <p id="flash-approve" class="flash-headline attn flash-approve hidden"></p>
             <div id="flash-ctl" class="flash-ctl" tabindex="-1">
               <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
-              <button id="flash-stop" class="btn small destructive hidden" type="button" aria-describedby="flash-ctl-note" data-en="Stop">停止</button>
+              <button id="flash-stop" class="btn small destructive hidden" type="button" aria-describedby="flash-ctl-note" data-en="Stop Flash Sale">停止闪购</button>
               <button id="flash-resume" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Resume">继续</button>
               <button id="flash-open" class="btn small" type="button" data-en="Open Flash Sale Helper">打开闪购助手</button>
             </div>
@@ -1045,9 +1054,9 @@
   <script src="/static/settings-rows.js?v=4"></script>
   <script src="/static/live-ui.js?v=9"></script>
   <script src="/static/guard.js?v=6"></script>
-  <script src="/static/flash.js?v=9"></script>
+  <script src="/static/flash.js?v=10"></script>
   <script src="/static/recap.js?v=4"></script>
-  <script src="/static/conditions.js?v=1"></script>
-  <script src="/static/app.js?v=111"></script>
+  <script src="/static/conditions.js?v=2"></script>
+  <script src="/static/app.js?v=112"></script>
 </body>
 </html>

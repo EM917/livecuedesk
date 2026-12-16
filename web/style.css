@@ -222,7 +222,14 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
   font-size: var(--fs-callout); white-space: nowrap;
 }
 .status-pill[data-state="live"] { color: var(--text); }
-.status-pill[data-state="connecting"] { color: var(--attention); }
+/* 连接中按这一场播上过没有分（app.js sessionWentLive）：第一次连是中性（白字、空心灯，下面 .dot.connecting），
+   播到一半重连是黄（.relive）。和本机后台断开的两段里状态词和灯也是黄（body.reconnecting / body.offline） */
+.status-pill[data-state="connecting"] { color: var(--text); }
+.status-pill.relive, body.reconnecting .status-pill, body.offline .status-pill { color: var(--attention); }
+.status-pill.relive .dot, body.reconnecting .status-pill .dot, body.offline .status-pill .dot { background: var(--attention); box-shadow: none; }
+/* 已播时长（app.js paintElapsed）：等宽数字，跟在状态词后面 */
+.elapsed { white-space: pre; }
+.elapsed-time { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 400; font-size: var(--fs-footnote); }
 .status-pill[data-state="error"] { color: var(--critical); }
 /* 主播名可能很长：放不下时省略号截断（完整的在它的 title 里，也写在字幕区标题行）。
    inline-flex：状态词那一段不缩，只有主播名那一段缩 */
@@ -238,7 +245,7 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 /* 灯：开着绿、连接中黄、出错红；待机/已结束是空心圈 */
 .dot { width: var(--lamp); height: var(--lamp); border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); flex: none; }
 .dot.live { background: var(--on); box-shadow: none; }
-.dot.connecting { background: var(--attention); box-shadow: none; }
+.dot.connecting { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }   /* 第一次连接中：空心；重连见 .relive */
 .dot.error { background: var(--critical); box-shadow: none; }
 .dot.ended { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
 /* 模块的灯（小格、停靠栏标题行、取景框右角）：默认空心；.on 绿、.warn 黄、.fail 红 */
@@ -292,6 +299,26 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 .chip.fail { box-shadow: inset 0 0 0 1px var(--critical); }
 .chip.warn .chip-state, .chip.warn .chip-n, #flash-btn.attn .chip-state, #flash-btn.attn .chip-n { color: var(--attention); }
 .chip.fail .chip-state, .chip.fail .chip-n { color: var(--critical); }
+/* ---------- 和本机后台断开的两段（app.js syncOfflinePhase，设计 R1 第 12 条） ----------
+   第一段 body.reconnecting（前 20 秒）：各处的数换成 --text-3（换色、300ms，不用透明度；减少动态效果时不过渡）。
+   第二段 body.offline（超过 20 秒）：数换成「—」（只是样式，元素里的字、title、aria-label 照旧），模块的灯是「不知道」
+   （--text-3 虚线圈，和空心实线圈的「关着」分开），要处理、出问题的小格描边回到细线。两个类去掉就全回来 */
+.chip .chip-state, .chip .chip-n, .panel-state { transition: color 300ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .chip .chip-state, .chip .chip-n, .panel-state { transition: none; }
+}
+/* 选择器带上 #strip / #dock：要压过小格、标题行自己按状态上的颜色（#flash-btn.attn、.flash-state[data-tone] 这些） */
+body.reconnecting #strip .chip .chip-state, body.reconnecting #strip .chip .chip-n, body.reconnecting #dock .panel-state,
+body.offline #strip .chip .chip-state, body.offline #strip .chip .chip-n, body.offline #dock .panel-state { color: var(--text-3); }
+body.offline #strip .chip .lamp, body.offline #dock .panel-head .lamp {
+  background: none; box-shadow: none; border: 1.5px dashed var(--text-3); box-sizing: border-box;
+}
+body.offline #strip .chip { box-shadow: inset 0 0 0 1px var(--hairline); }
+body.offline #strip .chip .chip-state, body.offline #strip .chip .chip-n, body.offline #dock .panel-state { font-size: 0; }
+body.offline #strip .chip .chip-state::after, body.offline #strip .chip .chip-n::after, body.offline #dock .panel-state::after {
+  content: "\2014"; color: var(--text-3); font-size: var(--fs-callout); font-weight: 400;
+}
+
 /* 整列面板开着的那颗（手机同看；首页点开的闪购）描边变实。停靠栏里展开着的那一格不算（那不是浮层） */
 #share-btn[aria-expanded="true"], #flash-btn.sheet-open, #alert-btn.sheet-open { box-shadow: inset 0 0 0 1px var(--ink); }
 
@@ -383,6 +410,17 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .btn.primary:active, #stop-btn:active { background-color: var(--ink); opacity: .7; }
 /* 禁用的实心按钮：留一块 --surface 底让位置还看得见，字 --text-3 */
 .btn.primary:disabled, #stop-btn:disabled { background-color: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); opacity: 1; }
+/* 停止的武装态（app.js stopConfirm，设计 R1 第 8 条）：「再点停止 / Stop?」叠在平时那份上面，红字红边、不填底、没有小方块。
+   平时的小方块和字只是藏起来（visibility），还撑着按钮的宽度，旁边的东西不挪 */
+#stop-btn { position: relative; }
+.stop-armed {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center; white-space: nowrap;
+}
+#stop-btn[data-confirm="1"], #stop-btn[data-confirm="1"]:hover, #stop-btn[data-confirm="1"]:active {
+  background-color: transparent; color: var(--critical); box-shadow: inset 0 0 0 1px var(--critical); opacity: 1;
+}
+#stop-btn[data-confirm="1"] > .stop-glyph, #stop-btn[data-confirm="1"] > .lbl { visibility: hidden; }
+#stop-btn[data-confirm="1"] > .stop-armed { display: flex; }
 /* 首页的「开始翻译」：设计里的 go（绿色实心），整个界面只有它 */
 #start-btn { background-color: var(--on); color: var(--on-ink); }
 #start-btn:hover, #start-btn:active { background-color: var(--on); }
@@ -433,6 +471,19 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions:not(.open) .cond-rest { display: none; }
 /* 持续提示每一条各算状态行里的一条：外面这层不占位，里面的 .incident 直接排进状态行 */
 .incident-bar { display: contents; }
+/* 精确命中的违禁词（app.js addExactLine）：同上，每一行各算一条；行尾「标为已看」是行内的文字按钮 */
+.alert-lines { display: contents; }
+.alert-line .cond-act {
+  height: auto; min-height: 0; padding: 0 4px; margin-left: 2px; vertical-align: baseline;
+  font-size: var(--fs-callout); font-weight: 600; color: var(--text); background: transparent; box-shadow: none;
+}
+.alert-line .cond-act:hover { text-decoration: underline; background: transparent; }
+/* 860 以下变体、疑似的汇总那一条：整行是一颗按钮（点它展开报警那一格） */
+.alert-new-btn {
+  display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer;
+  font: inherit; color: inherit;
+}
+.alert-new-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
 /* 「另有 N 条 ▾」/「收起 ▴」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
    × 在它左边。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
    只有一条、又没有折起来的部分（「显示全部步骤」）时不出现（app.js paintCondToggle） */
@@ -1348,6 +1399,10 @@ body:not(.home) .copyright.noting #app-version {
 /* 顶部一排：放不下就折行，不横向撑出浮层（G10 的 flash-ctl-* 场景在 1000px 量）。按下的那颗变成不能点或藏起来时
    焦点落在这一排本身（app.js，tabindex="-1"）：键盘过来的才画焦点环，同 #flash-products */
 .flash-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+/* 「停止闪购」单独一行（设计 R1 第 3 条）：右外边距 100% 把后面的（继续、打开闪购助手）挤到下一行，自己不变宽 */
+#flash-stop { flex-shrink: 0; margin-right: 100%; }
+/* 等批准那一句在这一格最上面（flash.js renderFlashPanel 填），按钮排在它下面 */
+.flash-headline.flash-approve { margin: 2px 0 10px; }
 .flash-ctl:focus { outline: none; }
 .flash-ctl:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 8px; }
 .flash-ctl-note { margin-top: 6px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
@@ -2012,6 +2067,13 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   .stage-brand { display: none; }
   .chip-state { display: inline; }
   .chip-n { display: none; }
+}
+/* 860–1199（小格是简称 + 灯 + 数字）：已播时长（状态词后面「 · 12:30:00」，两位小时约 58px）挤进来以后，最坏的数据
+   （24 字符账号、两位数人数和条数）1000 宽时英文只剩约 20px。小格左右内边距 10 → 8、换主播和停止之间那道竖线两边 10 → 6，
+   各让出 16 和 8，1000 宽英文回到 40 以上。≥1200 的样子不动 */
+@media (min-width: 860px) and (max-width: 1199.98px) {
+  .chip { padding: 0 8px; }
+  .strip-vr { margin: 0 6px; }
 }
 @media (max-width: 959.98px) {
   #switch-btn { width: var(--h-control); padding: 0; }

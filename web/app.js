@@ -514,6 +514,7 @@
     var cssSize = parseInt(getComputedStyle(document.documentElement)
       .getPropertyValue("--sub-size"), 10);
     if (cssSize) fontSlider.value = cssSize;
+    paintSliderFill(cssSize);   // 没调过字号：滑块的填色照样按它现在的值画（以前漏了，轨道按默认的一半画，和圆钮对不上）
   }
 
   // 主播语言的 <select> 只认表里已有的 value（单个语言码，或默认那一种列表组合
@@ -820,24 +821,41 @@
   // 中文武装态写「再点确认」（用户 10-23 定）：四个字和「清空字幕」一样宽，武装时顶栏不变；
   // 以前的「再点一次清空」多 26px，中文直播顶栏武装那 6 秒会截状态胶囊
   var CLEAR_CONFIRM_MS = 6000;
-  function confirmTwice(btn, idleText, run) {
+  // opts（停止按钮用，清空的两颗不传，和以前逐字相同）：
+  //   face       写字的那一块。不传就是按钮本身（整个换字）；停止按钮传 #stop-armed，小方块和平时的字留在按钮里
+  //   armedText  武装时的字，不传是「再点确认 / Clear?」
+  //   armedLabel 武装时把同一句写进 aria-label（停止按钮的 #stop-armed 对读屏藏着），复原时去掉
+  //   when       每一下点之前问一次「这一下要不要确认」，答「不要」就直接 run（停止：这一场还没播上过）
+  // 返回 { reset }：别处要让武装作废（回首页、换主播、断线）时调
+  function confirmTwice(btn, idleText, run, opts) {
+    opts = opts || {};
+    var face = opts.face || btn;
+    var armedText = opts.armedText || L("再点确认", "Clear?");
     var timer = null;
     function reset() {
       if (timer) clearTimeout(timer);
       timer = null;
       delete btn.dataset.confirm;
-      btn.textContent = idleText;
+      face.textContent = idleText;
+      if (opts.armedLabel) btn.removeAttribute("aria-label");
     }
     btn.addEventListener("click", function () {
+      if (opts.when && !opts.when()) {
+        reset();
+        run();
+        return;
+      }
       if (btn.dataset.confirm !== "1") {
         btn.dataset.confirm = "1";
-        btn.textContent = L("再点确认", "Clear?");
+        face.textContent = armedText;
+        if (opts.armedLabel) btn.setAttribute("aria-label", armedText);
         timer = setTimeout(reset, CLEAR_CONFIRM_MS);
         return;
       }
       reset();
       run();
     });
+    return { reset: reset };
   }
 
   confirmTwice(clearBtn, L("清空字幕", "Clear"), function () {
@@ -980,11 +998,19 @@
       setAlertsEnabled(alertsToggle.checked);
     });
   }
-  stopBtn.addEventListener("click", function () {
+  // ---- 停止点两次（今天 → 现在） ----
+  // 今天：点一下就发 stop。现在：这一场播上过以后（sessionWentLive，和「连接中」画中性还是黄是同一个判断），第一下只武装——
+  // #stop-armed 写「再点停止 / Stop?」叠在平时那份上面（平时的小方块和字藏起来但还撑着宽度，按钮不变宽、旁边不挪），
+  // 红字红边、不填底（style.css #stop-btn[data-confirm="1"]），6 秒内（CLEAR_CONFIRM_MS，同清空）再点才发 stop，过时复原。
+  // 播到一半断流重连（状态也是「连接中」）照样两下；只有一开始还没播上的「连接中」点一下就取消（when 答「不要」，画法不变）。
+  // 为什么：直播中「停止」一直摆在手边，点错一下就断了整场（机主选的）。武装在回首页、换主播、断线时作废（stopConfirm.reset）
+  var stopArmed = document.getElementById("stop-armed");
+  var stopConfirm = confirmTwice(stopBtn, "", function () {
     pendingStart = null;                             // 在途的「开始」随之作废
     if (startWatchdog) clearTimeout(startWatchdog);
     send({ type: "stop" });
-  });
+  }, { face: stopArmed || stopBtn, armedText: L("再点停止", "Stop?"), armedLabel: true,
+       when: function () { return sessionWentLive(); } });
 
   function resetUpdateBtn() {
     if (updateConfirmTimer) clearTimeout(updateConfirmTimer);
@@ -1291,16 +1317,20 @@
   }
 
   // 滑块一个值带三处：底部大字幕的字号（--sub-size），历史卡片和弹幕栏的比例（--cap-scale）
+  // 滑块的填色（设计画法：填过的一段绿、空的一段灰）跟着值走：写一个百分比变量，不量任何东西。值认不出就不写（样式表按一半画）
+  function paintSliderFill(size) {
+    if (!fontSlider || !fontSlider.style || typeof fontSlider.style.setProperty !== "function") return;
+    var lo = Number(fontSlider.getAttribute("min")) || 20, hi = Number(fontSlider.getAttribute("max")) || 60;
+    var pct = (Number(size) - lo) / (hi - lo) * 100;
+    if (!isFinite(pct)) return;
+    fontSlider.style.setProperty("--slider-fill", Math.max(0, Math.min(100, pct)) + "%");
+  }
   function applyFont(size) {
     var vars = captionSizeVars(size);
     Object.keys(vars).forEach(function (name) {
       document.documentElement.style.setProperty(name, vars[name]);
     });
-    // 滑块的填色（设计画法：填过的一段绿、空的一段灰）跟着值走：写一个百分比变量，不量任何东西
-    if (fontSlider && fontSlider.style && typeof fontSlider.style.setProperty === "function") {
-      var lo = Number(fontSlider.getAttribute("min")) || 20, hi = Number(fontSlider.getAttribute("max")) || 60;
-      fontSlider.style.setProperty("--slider-fill", Math.max(0, Math.min(100, (Number(size) - lo) / (hi - lo) * 100)) + "%");
-    }
+    paintSliderFill(size);
     // 每条字幕、弹幕跟着变高变矮，列表的盒子却不一定变（ResizeObserver 不回调）：正跟随的两栏再贴一次底（两个函数自己看跟随状态）
     resync();
     resyncComments();
@@ -1309,6 +1339,9 @@
   // ---- WebSocket ----
   var offlineSince = 0;
   var stickyOfflineDetail = "";   // 看门狗留下的行动指引，重连成功前不许被空 detail 抹掉
+  // 断开超过这么久（今天就有的那条线：onclose 里的那句「超过 20 秒没有连上本地服务」）算第二段（body.offline）
+  var OFFLINE_GONE_MS = 20000;
+  function offlineGone() { return !!offlineSince && Date.now() - offlineSince > OFFLINE_GONE_MS; }
 
   function connect() {
     ws = new WebSocket("ws://" + location.host + "/ws");
@@ -1319,7 +1352,7 @@
       // 断开 20 秒还连不回来：说看到了什么（20 秒没连上）和程序关了的话怎么办，而不是永远「重连中…」。
       // 中文以前写「本地程序似乎已经关闭」，替中控认定了原因，英文却只说观察（专家审查 U4）：两边对齐成英文的意思
       if (!offlineSince) offlineSince = Date.now();
-      var gone = Date.now() - offlineSince > 20000;
+      var gone = offlineGone();
       setStatus({
         state: "offline",
         detail: gone
@@ -1442,6 +1475,10 @@
             });
           }
           drawIncidents();
+          // 这一场的开播时间（已播时长、「播上过没有」都用它）：hello 每次都带真实值，没有这个键就是没有。先于 setStatus，
+          // 断流重连途中刷新的页面第一眼就画成「播上过」的样子
+          sessionStartedAt = null;
+          setSessionStartedAt(msg.config.session_started_at);
           if (msg.config.status) setStatus(msg.config.status);
           // 识别落后提示同样以服务端为准（专家审查 F3）：先收起，再按 config.health 画。以前 hello 不碰它，
           // 断线期间那条「已追上」没收到的页面，一直挂着旧的「识别开始落后」到这一场停止。放在 setStatus
@@ -1540,6 +1577,8 @@
         // 用 "in" 而不是真值判断，是因为 set_target 等别的 config 广播不带这个
         // 键，不该被当成「清空品牌」处理
         if ("active_brand" in msg) setActiveBrand(msg.active_brand);
+        // 开播时间：这一场第一次到直播中时后端推一次，开新的一场、换主播时推 null
+        if ("session_started_at" in msg) setSessionStartedAt(msg.session_started_at);
         if (msg.alerts_session) setAlertSession(msg.alerts_session);
         if ("flash_remind_enabled" in msg) setFlashRemind(!!msg.flash_remind_enabled);
         // 弹幕留意：开场时事件表清空、名单换成这个主播的，状态变化时只带 guard_state。不带这些键的广播不动它
@@ -1575,6 +1614,7 @@
           healthBar.classList.add("hidden");
           syncHealthCond();
           sessionLiveSeen = false;      // 换主播：新的一场，总灯的「断流重连」从头算
+          if (stopConfirm) stopConfirm.reset();   // 停止的武装是对上一场的，作废
         }
         renderSessionBreak(msg);
         break;
@@ -1682,10 +1722,18 @@
   // 单独成函数：换主播时 config 先于新一场的 status 到，只重画这几个字（F5）
   // 字幕区标题行第二行写同一个主播名（完整的，等宽）：状态条上放不下时那里是省略号，完整的在它的 title 和这里
   var stageHandle = document.getElementById("stage-handle");
+  // 已播时长（设计 R1 第 7 条，今天没有）：状态词后面「 · 01:12:45」，等宽数字（style.css .elapsed）。一个节点，
+  // paintStatusText 每次把它接回状态词后面；paintElapsed 每秒只改它的字（不量任何东西）。没有字时整个页面上的字和以前逐字相同
+  var elapsedEl = document.createElement("span");
+  elapsedEl.className = "elapsed hidden";
+  // 主播账号前面的分隔：平时「 · 」（和以前逐字相同）；有已播时长时只空一格（设计稿「直播中 · 01:12:45 @账号」，状态条省一点宽度）
+  var handleSep = document.createTextNode(" · ");
   function paintStatusText(state) {
     var label = STATUS_TEXT[state] || state;
     var liveStreamer = isListening(state) ? streamerFromInput(roomInput.value) : "";
-    statusText.textContent = liveStreamer ? label + " · " : label;
+    statusText.textContent = label;
+    if (elapsedEl) statusText.appendChild(elapsedEl);
+    if (liveStreamer) statusText.appendChild(handleSep);
     if (liveStreamer) {
       var name = nameSpan("@" + liveStreamer);   // 主播名
       name.title = "@" + liveStreamer;
@@ -1705,7 +1753,11 @@
     // 只记最近一条的：下载完、开始识别后的那条 status 不带它，卡片就回到「正在连接」/ 收起
     statusProgress = msg.progress && typeof msg.progress === "object" ? msg.progress : null;
     statusDot.className = "dot " + state;
-    if (statusPill) statusPill.dataset.state = state;
+    if (statusPill) {
+      statusPill.dataset.state = state;
+      // 「连接中」按这一场播上过没有分颜色（今天一律黄）：第一次连是中性（空心灯、白字），播到一半重连是黄（style.css .relive）
+      statusPill.classList.toggle("relive", state === "connecting" && sessionWentLive());
+    }
     paintStatusText(state);
 
     // 更新失败/被拒绝后恢复「一键更新」按钮，允许再试
@@ -1728,7 +1780,7 @@
     // 和本地服务断开期间「打开闪购助手」和开始、停止、继续点了也发不出去：先禁用，重连后的 hello 再带回真实状态
     if (flashOpenBtn) flashOpenBtn.disabled = state === "offline";
     paintFlashControls();
-    startBtn.disabled = state === "connecting";
+    startBtn.disabled = state === "connecting" || state === "offline";   // 断开时首页的「开始」也点不了（今天只看连接中）
     syncAsrFetchBtn();      // 自检「语音识别」一行的「现在下载」：连接中、直播中置灰
     streamActive = active;
     updateFloatBtn();       // 浮窗按钮跟换主播同一条显示规则
@@ -1760,24 +1812,129 @@
     // detail 为空只收起横幅，不改写里面的字（tests/notice-trim.test.mjs 钉着）
     if (detail) {
       renderStatusBanner(detail, msg.paths);
-      statusBanner.classList.toggle("info", state !== "error");
+      // 状态行里这一条的级别（今天：出错是出问题，别的都是普通）。现在多两种：断开超过 20 秒那句是出问题（红，总灯跟着红）；
+      // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯、黄标题）
+      var bannerLevel = statusBannerLevel(state);
+      statusBanner.classList.toggle("info", bannerLevel === "info");
+      statusBanner.classList.toggle("attn", bannerLevel === "attn");
     }
     bannerCoveredBy = detail ? incidentSaying(detail) : null;
     statusBanner.classList.toggle("hidden", !detail || !!bannerCoveredBy);
     syncStatusCond();
     paintMasterLamp();
     paintFrameCorner();
+    paintElapsed();
+    syncOfflinePhase(state);
+    // 停止的武装：回首页、断线时作废（换主播在 session_break 里）
+    if ((state === "offline" || !active) && stopConfirm) stopConfirm.reset();
+  }
+
+  // 只在「直播中」显示；连接中（含断流重连）、断开时藏起来。开播时间是后端给的（config.session_started_at，这一场第一次到
+  // 直播中时记下）；没有、算出来是负数或超过 48 小时就不显示。两位小时 HH:MM:SS（48 小时封顶，不会有三位）
+  var ELAPSED_MAX_SEC = 48 * 3600;
+  function elapsedText() {
+    if (statusState !== "live" || sessionStartedAt == null) return "";
+    var sec = Math.floor(Date.now() / 1000 - Number(sessionStartedAt));
+    if (!isFinite(sec) || sec < 0 || sec > ELAPSED_MAX_SEC) return "";
+    return pad(Math.floor(sec / 3600)) + ":" + pad(Math.floor(sec / 60) % 60) + ":" + pad(sec % 60);
+  }
+  // 分隔的「 · 」和状态词同一种字体，只有数字等宽（.elapsed-time）。显示着时每秒只改数字那一小段的字
+  var elapsedTime = null;
+  function paintElapsed() {
+    if (!elapsedEl) return;
+    var text = elapsedText();
+    if (!text) {
+      if (elapsedTime) elapsedEl.textContent = "";
+      elapsedTime = null;
+      elapsedEl.classList.add("hidden");
+      if (handleSep.nodeValue !== " · ") handleSep.nodeValue = " · ";
+      return;
+    }
+    if (handleSep.nodeValue !== " ") handleSep.nodeValue = " ";
+    if (!elapsedTime) {
+      elapsedEl.textContent = " · ";
+      elapsedTime = document.createElement("span");
+      elapsedTime.className = "elapsed-time";
+      elapsedEl.appendChild(elapsedTime);
+    }
+    if (elapsedTime.textContent !== text) elapsedTime.textContent = text;
+    elapsedEl.classList.remove("hidden");
+  }
+  function setSessionStartedAt(value) {
+    var n = Number(value);
+    sessionStartedAt = value != null && isFinite(n) && n > 0 ? n : null;
+    paintElapsed();
+    if (statusPill) statusPill.classList.toggle("relive", statusState === "connecting" && sessionWentLive());
+    paintMasterLamp();
+    paintFrameCorner();
+  }
+  setInterval(paintElapsed, 1000);
+
+  function statusBannerLevel(state) {
+    if (state === "error") return "fail";
+    if (state === "offline" && offlineGone()) return "fail";
+    if (state === "connecting" && sessionWentLive()) return "attn";
+    return "info";
+  }
+
+  // ---- 和本机后台断开的两段（今天 → 现在） ----
+  // 今天：状态胶囊写「与本地服务断开，重连中…」，20 秒后横幅换成那句「超过 20 秒没有连上……」；按钮只有闪购那几颗置灰。
+  // 现在（设计 R1 第 12 条，用同一条 20 秒的线 offlineGone）：
+  //   第一段 body.reconnecting（断开起前 20 秒）：状态词和灯黄，各处的数变淡（style.css，换色不用透明度），会发指令的按钮置灰；
+  //   第二段 body.offline（超过 20 秒）：横幅那句是出问题的一条（statusBannerLevel，总灯跟着红），各模块的灯变「不知道」
+  //   （虚线圈），数写「—」（只是样式：元素里的字、title、aria-label 照旧），按钮照旧置灰。
+  // 连回来（hello 里的 setStatus 带回真实状态）：两个类都去掉，按钮按各自的规矩重画——样式全在这两个类上，去掉就干净
+  function syncOfflinePhase(state) {
+    var lost = state === "offline";
+    document.body.classList.toggle("reconnecting", lost && !offlineGone());
+    document.body.classList.toggle("offline", lost && offlineGone());
+    syncCommandLock();
+  }
+
+  // 断开期间点了也发不出去的按钮：从断开第一秒起置灰（disabled），连回来恢复。闪购的开始、停止、继续、「打开闪购助手」、首页的
+  // 「开始」、自检的「现在下载」今天就按断线置灰（各自的函数里看 statusState），不在这张表里。清空字幕、弹幕、报警只清本页，
+  // 不算。表里的按钮：断开时还能点的就置灰、记一个 data-cmd-lock；连回来只把自己置灰的那几颗放开，有自己规矩的再按自己的规矩画一遍
+  var COMMAND_LOCK = [
+    ["stop-btn"], ["switch-btn"], ["switch-confirm", function () { renderSwitchButton(); }],
+    ["float-btn", function () { updateFloatBtn(); }],
+    ["update-btn"], ["migrate-btn"],
+    ["share-toggle"], ["share-rotate"], ["share-close"],
+    ["guard-bar-seen"], ["target-hint-switch"],
+    ["recent-clear"], ["transcript-export"], ["transcript-dir-btn"], ["brands-dir-btn"],
+    ["guard-key-save"], ["guard-clear-auto"], ["guard-dir-btn"],
+  ];
+  function commandsLocked() { return statusState === "offline"; }
+  function syncCommandLock() {
+    var locked = commandsLocked();
+    (COMMAND_LOCK || []).forEach(function (entry) {
+      var el = document.getElementById(entry[0]);
+      if (!el) return;
+      if (locked) {
+        if (!el.disabled) {
+          el.disabled = true;
+          el.dataset.cmdLock = "1";
+        }
+      } else if (el.dataset.cmdLock === "1") {
+        delete el.dataset.cmdLock;
+        el.disabled = false;
+        if (entry[1]) entry[1]();
+      }
+    });
   }
 
   // 标志上的总灯（只是显示规则，读现有的状态和状态行）：状态行里有出问题的一条时红（首页也红）；直播中绿；
   // 这一场已经到过直播中、又回到连接中（断流重连）时黄；别的（待机、第一次连接中、已结束……）空心
   var stripMark = document.getElementById("strip-mark");
   var sessionLiveSeen = false;     // 这一场到过「直播中」：回首页、开新的一场、换主播（session_break）时清掉
+  var sessionStartedAt = null;     // 后端 config.session_started_at（秒）：这一场第一次到「直播中」的墙上时间，换主播、停了是 null
+  // 「这一场播上过没有」——只写这一处：停止要不要点两下（stopConfirm）、「连接中」画中性还是黄（状态词和灯、总灯、状态行、
+  // 取景框右角）都问它。页面上看到过「直播中」，或者后端说这一场有开播时间（断流重连途中刷新了页面、看不出到过直播中时靠它）
+  function sessionWentLive() { return sessionLiveSeen || sessionStartedAt != null; }
   function paintMasterLamp() {
     if (!stripMark) return;
     var tone = conds.worst() === "fail" ? "fail"
       : statusState === "live" ? "on"
-      : statusState === "connecting" && sessionLiveSeen ? "warn" : "idle";
+      : statusState === "connecting" && sessionWentLive() ? "warn" : "idle";
     stripMark.setAttribute("class", "mark " + tone);
   }
 
@@ -1788,14 +1945,16 @@
   var frameCornerText = document.getElementById("live-frame-corner-text");
   function paintFrameCorner() {
     if (!frameCorner) return;
-    var show = statusState === "live";
+    // 播上过以后断流重连：右角黄灯写「连接中…」（今天这时不写）。第一次连接中照旧不写
+    var relive = statusState === "connecting" && sessionWentLive();
+    var show = statusState === "live" || relive;
     var behind = !healthBar.classList.contains("hidden");
-    var tone = !show ? "" : !behind ? "on" : healthBar.classList.contains("degraded") ? "fail" : "warn";
+    var tone = !show ? "" : relive ? "warn" : !behind ? "on" : healthBar.classList.contains("degraded") ? "fail" : "warn";
     frameCorner.classList.toggle("hidden", !show);
     frameCorner.classList.toggle("on", tone === "on");
     frameCorner.classList.toggle("warn", tone === "warn");
     frameCorner.classList.toggle("fail", tone === "fail");
-    var text = !show ? "" : tone === "on" ? L("没有延迟", "On time")
+    var text = !show ? "" : relive ? STATUS_TEXT.connecting : tone === "on" ? L("没有延迟", "On time")
       : LN(healthBehindSec, "落后 " + healthBehindSec + " 秒", healthBehindSec + " sec behind", healthBehindSec + " sec behind");
     if (frameCornerText && frameCornerText.textContent !== text) frameCornerText.textContent = text;
     if (liveFrame) liveFrame.classList.toggle("healthy", tone === "on");
@@ -1819,7 +1978,8 @@
   function syncStatusCond() {
     var banner = !statusBanner.classList.contains("hidden");
     var cmd = !!fixCmd && !fixCmd.classList.contains("hidden");
-    var level = banner && statusBanner.classList.contains("info") ? "info" : "fail";
+    var level = !banner ? "fail" : statusBanner.classList.contains("attn") ? "attn"
+      : statusBanner.classList.contains("info") ? "info" : "fail";
     conds.toggle("status", banner || cmd, level, banner ? { node: statusBanner, extra: fixCmd } : { node: fixCmd });
   }
 
@@ -2009,6 +2169,7 @@
         boldTitle(statusBanner.lastChild);
         statusBanner.classList.remove("hidden");
         statusBanner.classList.remove("info");
+        statusBanner.classList.remove("attn");
         syncStatusCond();
       }
     } else if (msg.translate_state === "ok") {
@@ -2549,6 +2710,7 @@
       sessionTotal = Math.max(sessionTotal, msg.session_total || 0);
     }
     drawAlertNote();
+    noteAlertForConditions(msg);      // 精确命中进状态行；860 以下变体、疑似汇总成一条（见 noteAlertForConditions）
     // 窗口被别的软件盖住时，标题是任务栏/Dock/标签页上唯一看得到的地方。
     // 回放的报警不改标题（noteAlert 里挡掉）：那是补发的历史，不是新情况
     attention = noteAlert(attention, msg, pageActive(), document.title);
@@ -2641,6 +2803,7 @@
   if (window.pywebview && window.pywebview.api) { syncWindowLang(); syncWindowAttention(true); }
 
   function updateAlert(msg) {
+    updateExactLine(msg);             // 状态行里那一条的译文跟着补上（报警格里那一条不在了也照样补）
     var item = alertList.querySelector('[data-alert-id="' + msg.alert_id + '"]');
     if (!item) return;
     var zh = item.querySelector(".alert-zh");
@@ -2663,6 +2826,7 @@
   }
 
   clearAlertsBtn.addEventListener("click", function () {
+    clearAlertConditions();           // 「清空报警」也撤掉状态行里的精确命中和汇总那一条
     alertList.innerHTML = "";
     alertCount.textContent = "0";
     paintAlertHead();
@@ -4397,7 +4561,7 @@
     // 发出去的「开始」还没等到服务器接管（pendingStart 非空）时也保持禁用：
     // 换主播面板只在直播中/连接中才能打开，这时唯一可能在途的 pendingStart
     // 只会是换主播自己刚发的那条（开始面板此刻已经隐藏，发不出新的）
-    switchConfirmBtn.disabled = label.disabled || !!pendingStart;
+    switchConfirmBtn.disabled = label.disabled || !!pendingStart || commandsLocked();   // 和本机后台断开时也不能点（断线两段）
     // 第二下（「再点一次：改听 @B」）武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
     if (switchArmState && switchArmState.armed && switchArmState.target && !label.disabled) switchConfirmBtn.dataset.confirm = "1";
     else delete switchConfirmBtn.dataset.confirm;
@@ -4651,6 +4815,7 @@
   var flashStartShownAt = null;
   var flashEls = {
     state: document.getElementById("flash-state"),
+    approve: document.getElementById("flash-approve"),   // 等批准那一句，在这一格最上面（flash.js renderFlashPanel）
     headline: document.getElementById("flash-headline"),
     detail: document.getElementById("flash-detail"),
     summary: document.getElementById("flash-summary"),
@@ -5195,7 +5360,10 @@
   alertPanel.classList.toggle("open", alertCellOpen);
   setPanelChevron(alertToggleBtn, alertCellOpen);
   if (alertBtn) alertBtn.setAttribute("aria-expanded", alertCellOpen ? "true" : "false");
-  if (alertToggleBtn) alertToggleBtn.addEventListener("click", function () { setAlertCellOpen(!alertCellOpen); });
+  if (alertToggleBtn) alertToggleBtn.addEventListener("click", function () {
+    setAlertCellOpen(!alertCellOpen);
+    if (alertCellOpen) seeAlertNew();   // 他把报警那一格展开了：860 以下那条汇总算看过
+  });
   // 点报警小格：直播中展开那一格、滚到看得见，已经展开就不动（绝不因为点小格而收起）；首页开 / 关整列面板
   if (alertBtn) alertBtn.addEventListener("click", function () {
     if (!streamActive) {
@@ -5205,10 +5373,136 @@
     closeOtherPopovers(null);   // 手机同看、换主播的整列面板盖着停靠栏：先让开（用键盘点不会有「点外面」那一下）
     if (!alertCellOpen) setAlertCellOpen(true);
     revealPanel(alertPanel);
+    seeAlertNew();
   });
   if (alertCloseBtn) alertCloseBtn.addEventListener("click", closeAlertSheet);
   // 首页的报警整列面板登记成浮层（同首页闪购那一列，同一个 #dock）：Esc、点外面、打开别的浮层都关它，Esc 后焦点回到报警小格
   registerPopover(dockEl || alertPanel, alertBtn, closeAlertSheet, function () { return !streamActive && alertSheetOpen; });
+
+  // ---- 报警进状态行（今天 → 现在） ----
+  // 今天：报警只进报警那一格（和窗口标题），格子收着、或者停靠栏在下面看不见时，来了也看不到。
+  // 现在（设计 R1 第 2 条）：
+  //   * 精确命中（tier exact）：这一页收到的、不是回放的、报警开着时的，每一条立刻在状态行登记一条出问题的（任何宽度都出），
+  //     标题「违禁词“词”：」，正文是那句话，译文到了补上（updateExactLine），行内「标为已看」。同级里排最前（conditions.js 的 top）。
+  //     「标为已看」只撤这一条、不删报警格里的那一条；「清空报警」全撤；回首页全撤（红线不带回首页）。
+  //     只记在这一页的内存里：不发给后端、不同步手机，刷新以后回放进来的旧报警不再弹红（看 msg.replay，和窗口标题同一个判断）。
+  //   * 窗口窄于 860（停靠栏接在字幕下面）：变体、疑似不一条一条出，汇总成一条要留意的「新 N 条 · “词” · 时间」（T13），
+  //     点它展开报警那一格并滚到看得见；他展开过报警那一格（箭头、小格、点这一条）或清空报警就撤。860 及以上不出
+  var alertLinesBox = document.getElementById("alert-lines");
+  var alertNewRow = document.getElementById("alert-new");
+  var alertNewBtn = document.getElementById("alert-new-btn");
+  var exactLines = Object.create(null);   // alert_id → { row, msgEl }
+  var alertNew = { n: 0, term: "", ts: 0 };
+  var narrowQuery = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 859.98px)") : null;
+  function narrowWindow() { return !!(narrowQuery && narrowQuery.matches); }
+  if (narrowQuery) {
+    var onNarrowChange = function () { paintAlertNewLine(); };
+    if (typeof narrowQuery.addEventListener === "function") narrowQuery.addEventListener("change", onNarrowChange);
+    else if (typeof narrowQuery.addListener === "function") narrowQuery.addListener(onNarrowChange);   // Safari 13 及以前
+  }
+
+  function noteAlertForConditions(msg) {
+    if (msg.replay || !alertsEnabled || !streamActive) return;
+    var id = msg.alert_id != null ? String(msg.alert_id) : "";
+    if ((msg.tier || "exact") === "exact") {
+      if (id) addExactLine(id, msg);
+      return;
+    }
+    alertNew = { n: alertNew.n + 1, term: String(msg.term || ""), ts: msg.ts || Date.now() / 1000 };
+    paintAlertNewLine();
+  }
+
+  function addExactLine(id, msg) {
+    if (!alertLinesBox || exactLines[id]) return;
+    var row = document.createElement("div");
+    row.className = "alert-line";
+    var title = document.createElement("b");
+    title.className = "cond-title";
+    title.appendChild(document.createTextNode(L("违禁词“", "Banned term “")));
+    title.appendChild(nameSpan(String(msg.term || "")));     // 词条是名字
+    title.appendChild(document.createTextNode(L("”：", "”:")));
+    row.appendChild(title);
+    row.appendChild(document.createTextNode(" "));
+    var said = document.createElement("span");
+    said.className = "alert-line-msg";
+    row.appendChild(said);
+    row.appendChild(document.createTextNode(" "));
+    var seen = document.createElement("button");
+    seen.type = "button";
+    seen.className = "btn text small cond-act alert-line-seen";
+    seen.textContent = L("标为已看", "Mark as Seen");
+    seen.addEventListener("click", function () { removeExactLine(id); });
+    row.appendChild(seen);
+    alertLinesBox.appendChild(row);
+    exactLines[id] = { row: row, said: said, context: String(msg.context || ""), zh: msg.context_zh || "" };
+    paintExactLine(exactLines[id]);
+    conds.set("alert:" + id, "fail", { node: row, top: true });
+  }
+  // 那句话照原话写，译文到了接在后面的括号里（设计稿的写法）；译不出来就只有原话
+  function paintExactLine(line) {
+    line.said.textContent = "";
+    var orig = document.createElement("span");
+    orig.className = "alert-line-orig";
+    markBody(orig, true);
+    orig.textContent = "“" + line.context + "”";
+    line.said.appendChild(orig);
+    if (line.zh) {
+      line.said.appendChild(document.createTextNode(L("（", " (")));
+      var zh = document.createElement("span");
+      zh.className = "alert-line-zh";
+      markBody(zh, true);
+      zh.textContent = line.zh;
+      line.said.appendChild(zh);
+      line.said.appendChild(document.createTextNode(L("）", ")")));
+    }
+  }
+  function updateExactLine(msg) {
+    var line = exactLines[String(msg.alert_id)];
+    if (!line || !msg.context_zh) return;
+    line.zh = String(msg.context_zh);
+    paintExactLine(line);
+  }
+  function removeExactLine(id) {
+    var line = exactLines[id];
+    if (!line) return;
+    delete exactLines[id];
+    if (line.row.parentNode) line.row.parentNode.removeChild(line.row);
+    conds.remove("alert:" + id);
+  }
+
+  function paintAlertNewLine() {
+    var show = alertNew.n > 0 && narrowWindow();
+    if (alertNewRow) alertNewRow.classList.toggle("hidden", !show);
+    if (alertNewBtn && show) {
+      var d = new Date(alertNew.ts * 1000);
+      var when = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+      alertNewBtn.textContent = "";
+      var head = document.createElement("b");
+      head.className = "cond-title";
+      head.appendChild(document.createTextNode(LN(alertNew.n, "新 " + alertNew.n + " 条 · “", "1 new · “", alertNew.n + " new · “")));
+      head.appendChild(nameSpan(alertNew.term));
+      head.appendChild(document.createTextNode("” · " + when));
+      alertNewBtn.appendChild(head);
+    }
+    conds.toggle("alert-new", show, "attn", { node: alertNewRow });
+  }
+  function seeAlertNew() {
+    if (!alertNew || !alertNew.n) return;
+    alertNew = { n: 0, term: "", ts: 0 };
+    paintAlertNewLine();
+  }
+  if (alertNewBtn) alertNewBtn.addEventListener("click", function () {
+    if (!alertCellOpen) setAlertCellOpen(true);
+    revealPanel(alertPanel);
+    seeAlertNew();
+  });
+
+  // 「清空报警」、回首页：状态行里报警的那几条全撤
+  function clearAlertConditions() {
+    if (!exactLines) return;          // 页面还在加载（这一段还没跑到）时什么都没有
+    Object.keys(exactLines).forEach(removeExactLine);
+    seeAlertNew();
+  }
 
   // 本场品牌标签：config.active_brand（{id, name} 或 null）来自 hello/config
   // 广播，见 app/pipeline.py _active_brand_info。只存显示名——标签只负责
@@ -5545,6 +5839,8 @@
   // refreshCommentPanel（已在调用处按 streamActive 处理），这里不重复。
   function enterHomeLayout() {
     sessionLiveSeen = false;
+    sessionStartedAt = null;  // 停了：这一场的开播时间不算了（后端同时从配置里拿掉，见 app/server.py）
+    clearAlertConditions();   // 精确命中的红线、860 以下的汇总那一条不带回首页（首页的报警小格是中性的，乙段那套）
     hideLiveBar();
     following = false;
     captionsBelow = 0;

@@ -498,7 +498,7 @@ for (const lang of ["zh", "en"]) {
     push(page, calm());                                           // 这期间又来一份状态：它一直露着，不重新计时
     page.el("flash-stop").click();
     assert.deepEqual(stops(page), [], "换键后 1.5 秒里的都不算，什么都不发");
-    assert.equal(text(page, "flash-stop"), T("停止", "Stop"), "没发：不进在途");
+    assert.equal(text(page, "flash-stop"), T("停止闪购", "Stop Flash Sale"), "没发：不进在途");
     page.advance(1);                                              // 换键后正好 1.5 秒
     page.el("flash-stop").click();
     assert.deepEqual(stops(page), [{ type: "flash_control", action: "stop" }]);
@@ -612,7 +612,8 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   const cell = /<section id="flash-cell"[\s\S]*?<div id="flash-panel"/.exec(html)[0];
   for (const id of ["flash-lamp", "flash-title", "flash-state", "flash-toggle", "flash-close"]) assert.ok(cell.includes('id="' + id + '"'), "标题行里没有 " + id);
   assert.ok(html.indexOf('id="flash-toggle"') < html.indexOf('id="flash-panel"'));
-  const order = ['id="flash-ctl"', 'id="flash-start"', 'id="flash-stop"', 'id="flash-resume"', 'id="flash-open"',
+  // 12-16 起等批准那一句（#flash-approve）在这一排上面（设计 R1 第 3 条），平时藏着
+  const order = ['id="flash-approve"', 'id="flash-ctl"', 'id="flash-start"', 'id="flash-stop"', 'id="flash-resume"', 'id="flash-open"',
                  'id="flash-ctl-note"', 'id="flash-note"', 'id="flash-headline"', 'id="flash-products"', 'id="flash-alerts"',
                  'id="flash-version"', 'id="flash-desc"'];
   const pos = order.map(at);
@@ -622,7 +623,7 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   assert.ok(row, "#flash-ctl 带 tabindex=-1");
   const tags = [...row[1].matchAll(/<button [^>]*>[^<]*<\/button>/g)].map((m) => m[0]);
   assert.equal(tags.length, 4);
-  for (const [i, [id, zh, en]] of [["flash-start", "开始", "Start"], ["flash-stop", "停止", "Stop"], ["flash-resume", "继续", "Resume"],
+  for (const [i, [id, zh, en]] of [["flash-start", "开始", "Start"], ["flash-stop", "停止闪购", "Stop Flash Sale"], ["flash-resume", "继续", "Resume"],
                                    ["flash-open", "打开闪购助手", "Open Flash Sale Helper"]].entries()) {
     const tag = tags[i];
     assert.match(tag, new RegExp('id="' + id + '"'));
@@ -635,7 +636,7 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   }
   assert.match(panel, /<p id="flash-note" class="flash-note hidden" aria-live="polite"><\/p>/);
   assert.match(panel, /<p id="flash-desc" class="share-desc" data-en="This panel only shows status\. Make changes in Flash Sale\.">这里只显示状态。要操作，请到闪购里。<\/p>/);
-  assert.match(html, /<script src="\/static\/flash\.js\?v=9"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=1"><\/script>\n {2}<script src="\/static\/app\.js\?v=111"><\/script>/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=10"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js\?v=112"><\/script>/);
 });
 
 test("样式：那一排放不下就折行（不横向撑出浮层），焦点环只给键盘；卡片序号不跟标题一起缩", () => {

@@ -285,6 +285,10 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
     page.push({ type: "status", state, detail: "" });
     assert.equal(page.el("status-text").textContent, text, state);
   }
+  // 12-16 起和本地服务断开时首页的「开始」点不了（断线两段）；下面几步在连着的首页上点
+  assert.equal(page.el("start-btn").disabled, true, "断开时「开始」点不了");
+  page.push({ type: "status", state: "idle", detail: "" });
+  assert.equal(page.el("start-btn").disabled, false);
   // 认不出的输入：说明写在输入框下面（专家审查 U9），不再走状态横幅；连接断开时点开始
   page.el("room-input").value = "hola mundo";
   page.el("start-btn").click();
@@ -294,7 +298,10 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   page.el("start-btn").click();
   assert.equal(page.el("status-banner").textContent,
                "Lost connection to the local service. Reconnecting… Click Start again in a moment.");
+  assert.equal(page.el("start-btn").disabled, true, "12-16 起：状态成了断开，「开始」置灰");
   page.online();
+  page.push({ type: "status", state: "idle", detail: "" });             // 连回来（hello 带回真实状态）：「开始」恢复
+  assert.equal(page.el("start-btn").disabled, false);
   // 「开始」发出去一直没有回执：补发一次，再没回执就提示手点
   page.el("room-input").value = "@otra.tienda";
   page.el("start-btn").click();

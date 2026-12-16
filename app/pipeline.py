@@ -1168,6 +1168,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 清掉，免得上一场的地址泄漏到这一场。
             self._media_override = media
             self.server.config["room_url"] = url
+            # 新的一场（含换主播、恢复）：开播时间作废，等这一场第一次到「直播中」再记（_mark_session_live）
+            self.server.config["session_started_at"] = None
             self._save_setting("room_url", url)
             # source_lang 捎在同一条 config 里：开着的第二个页面也要跟上，
             # 不能等它重连才看到第一个页面刚选的语言。brands 同理捎带一份
@@ -1181,12 +1183,24 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                          "source_lang": getattr(self.args, "source",
                                                                 None) or "auto",
                                          "brands": self.server.config.get("brands", {}),
-                                         "active_brand": self.server.config.get("active_brand")})
+                                         "active_brand": self.server.config.get("active_brand"),
+                                         "session_started_at": None})
             # Ollama 没跑就趁解析地址/加载模型这几秒把它拉起来，别等第一句翻译失败
             self._spawn(self._heal_local_engine())
             self._stream_task = asyncio.create_task(self._run_stream(url))
             # 任务第一步还没跑：_begin_session 能把拿到了哪些防睡眠手段记进 session_start
             self._hold_sleep_guard(self._stream_task)
+
+    async def _mark_session_live(self):
+        """这一场第一次到「直播中」：记下墙上时间，放进页面的配置（config.session_started_at，秒）。页面拿它显示已播时长，
+        也拿它判断「这一场播上过没有」（断流重连途中刷新的页面看不出到过直播中）。同一场里断流重连再回到直播中不重记；
+        开新的一场、换主播时 start_stream 清成 None，停了（idle / ended / error）由 CaptionServer 清掉。
+        手机同看、浮窗不给：手机的白名单（app/viewer.py ALLOW）没有 config 这一类，浮窗只拿 FLOAT_CONFIG_KEYS 那几个键"""
+        if self.server.config.get("session_started_at"):
+            return
+        started = time.time()
+        self.server.config["session_started_at"] = started
+        await self.server.broadcast({"type": "config", "session_started_at": started})
 
     async def stop_stream(self, quiet=False):
         async with self._lock():
@@ -4100,6 +4114,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                         self._stage(sess, "streaming", None)
                         # 空 detail：横幅收起。「已连接，开始识别」是常态不是问题，
                         # 状态胶囊的「直播中」已经说了；横幅只留给真出了问题的时候
+                        await self._mark_session_live()     # 这一场第一次到直播中才记开播时间
                         await self.server.status("live", "")
                     audio_secs += FRAME_SEC
                     sess["last_frame_wall"] = now
@@ -6870,11 +6885,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         换成真实直播时旧循环也会被先取消（否则真假字幕会交错广播）。"""
         async with self._lock():
             await self._stop_locked(quiet=True)
+            self.server.config["session_started_at"] = None     # 新的一场，同 start_stream
+            await self.server.broadcast({"type": "config", "session_started_at": None})
             self._stream_task = asyncio.create_task(self.run_demo())
 
     async def run_demo(self):
         await self.server.status("connecting", L("演示模式启动中…", "Starting demo mode…"))
         await asyncio.sleep(1.0)
+        await self._mark_session_live()
         await self.server.status("live", L("演示模式：内置台词模拟直播字幕（未连接真实直播）",
                                            "Demo mode: built-in sample lines simulate live "
                                            "captions (not connected to a real stream)"))

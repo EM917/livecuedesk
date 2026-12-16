@@ -7,7 +7,8 @@
 
    次序：出问题（fail）> 要留意（attn）> 普通（info）；同一级里新登记的在前。
    「新」指第一次登记的先后：同一条只改了文字（比如倒计时每秒变一次）不算新，不会每秒跳到最前面；
-   级别变了（落后升级成降级）算一条新消息，排到新级别的最前面。撤掉再登记也算新的。 */
+   级别变了（落后升级成降级）算一条新消息，排到新级别的最前面。撤掉再登记也算新的。
+   data.top 为真的（精确命中的违禁词那几条）在同一级里排在别的前面，它们之间照旧新的在前。 */
 
 var COND_LEVELS = { fail: 0, attn: 1, info: 2 };
 
@@ -91,7 +92,9 @@ function createConditions() {
     return Object.keys(items).map(function (id) { return items[id]; })
       .sort(function (a, b) {
         var d = COND_LEVELS[a.level] - COND_LEVELS[b.level];
-        return d !== 0 ? d : b.seq - a.seq;
+        if (d !== 0) return d;
+        var t = (b.data && b.data.top ? 1 : 0) - (a.data && a.data.top ? 1 : 0);
+        return t !== 0 ? t : b.seq - a.seq;
       })
       .map(function (it) { return { id: it.id, level: it.level, data: it.data }; });
   }

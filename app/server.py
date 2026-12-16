@@ -626,6 +626,8 @@ class CaptionServer:
             # 下播发的是 ended，不是 idle，漏了它，之后每次重连都会再显示上一场的落后（专家审查 F3）
             if msg.get("state") in SESSION_OVER_STATES:
                 self.config.pop("health", None)
+                # 这一场的开播时间同理（Pipeline._mark_session_live 记的）：停了、下播、出错就不算在播了，刷新的页面不再拿到它
+                self.config.pop("session_started_at", None)
             hook = getattr(self, "on_status", None)
             if hook is not None:
                 try:

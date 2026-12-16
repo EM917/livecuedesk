@@ -118,8 +118,10 @@ export const ROOM = "https://www.tiktok.com/@luna_demo/live";
  *   dispatchWindow(type, event)  触发 window 上登记的监听（resize 这类）
  *   resized(el)         resizeObserver 为真时：假装 el 的大小变了，调盯着它的 ResizeObserver 回调
  * resizeObserver：给页面一个 ResizeObserver 的替身（默认没有，同老 WebKit / 以前的假页面）
+ * narrow：给页面一个 matchMedia 的替身，「窗口窄于 860」答 narrow 的值（默认没有 matchMedia，页面当宽窗口）
  */
-export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brokenStorage = false, resizeObserver = false } = {}) {
+export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brokenStorage = false, resizeObserver = false,
+                              narrow = undefined } = {}) {
   const html = web("index.html");
   const scripts = [...html.matchAll(/<script src="\/static\/([\w.-]+)\?v=\d+"><\/script>/g)].map((m) => m[1]);
   assert.equal(scripts[0], "i18n.js");
@@ -187,6 +189,10 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     __now: () => now,
   };
   sandbox.window = sandbox;
+  if (narrow !== undefined) {
+    sandbox.matchMedia = (q) => ({ media: q, matches: /max-width:\s*859/.test(q) ? !!narrow : false,
+                                   addEventListener() {}, removeEventListener() {} });
+  }
   if (resizeObserver) {
     sandbox.ResizeObserver = function (cb) { const o = { cb, els: [] }; observers.push(o); this.observe = (el) => o.els.push(el); };
   }
@@ -214,6 +220,20 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     // 断开：页面看到的 readyState 不是 OPEN，send() 返回 false，什么也发不出去
     disconnect: () => { ws().readyState = 3; },
     connect: () => { ws().readyState = 1; },
+    // 连接断了：页面收到 onclose（它会排一个重连的定时器）
+    closeSocket: () => { ws().readyState = 3; ws().onclose(); },
+    // 重连的定时器到点：页面新建一条连接。ok（默认）= 连上了（接着要 push 一条 hello，同真服务端）；
+    // ok 为 false = 这一次又没连上（只有 onclose，没有 onopen）
+    reopen: (ok = true) => {
+      const pending = timers.filter((t) => t.fn && t.fn.name === "connect");
+      assert.ok(pending.length, "页面没有排重连");
+      const t = pending[pending.length - 1];
+      const fn = t.fn;
+      t.fn = null;
+      fn();
+      if (ok) ws().onopen();
+      else { ws().readyState = 3; ws().onclose(); }
+    },
   };
 }
 

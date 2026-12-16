@@ -1181,8 +1181,11 @@ def run_with_window(args):
         # 这个窗口不 guard_close（后端在另一个进程里），localization 只给页面里 JS confirm()
         # 的按钮用。今天没传、用 pywebview 自带的文字；关窗表里有了 global.ok（M11）才传，与闸无关
         loc = confirm_localization_kwargs(webview.create_window, lang)
+        # 默认 1200×800、不超过屏幕可用的范围，拿不到退回 1000×760（app/window_size.py）
+        from app.window_size import MIN_SIZE, available_screen_size, main_window_size
+        width, height = main_window_size(available_screen_size(webview))
         window = webview.create_window(i18n.text(APP_NAME, lang), existing.url,
-                                       width=1000, height=760, min_size=(420, 480), **loc)
+                                       width=width, height=height, min_size=MIN_SIZE, **loc)
         _close_launch_dialog()
         # 语言切换发生在另一个进程里，这个进程收不到：页面重载后经 JS 桥告诉窗口。
         # 建窗时没传 localization 的，切换时也不往里写（app/window_lang.py）
@@ -1265,8 +1268,11 @@ def run_with_window(args):
         lang = i18n.current()
         # 正在监听时关窗口先确认；待机时直接关（判断和文案见 app/window_close.py）
         loc = localization_kwargs(webview.create_window, lang)
+        # 默认 1200×800、不超过屏幕可用的范围，拿不到退回 1000×760（app/window_size.py）
+        from app.window_size import MIN_SIZE, available_screen_size, main_window_size
+        width, height = main_window_size(available_screen_size(webview))
         window = webview.create_window(i18n.text(APP_NAME, lang), url,
-                                       width=1000, height=760, min_size=(420, 480), **loc)
+                                       width=width, height=height, min_size=MIN_SIZE, **loc)
         launch_mark("窗口创建")  # i18n: terminal
         end_launch()
         _close_launch_dialog()    # 窗口马上就出来（webview.start 要等窗口关了才返回，所以在它之前关）

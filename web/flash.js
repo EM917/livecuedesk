@@ -248,7 +248,9 @@ function flashNeedsAttention(st, unread) {
   if (!st || typeof st !== "object") return false;
   if (st.conn === "bad_response") return true;
   if (st.conn !== "ok") return false;
-  return flashAttention(st).length > 0 || (st.stale === true && !flashStarting(st)) || unread > 0;
+  // 有事在等批准（approvals_pending，flashApprovalsLine 写得出那一句时）也算要处理：今天只在浮层里写那一句、小格不变色；
+  // 现在小格和那一格的标题行跟着变黄「要处理」（设计 R1 第 3 条）。只用页面已经收到的这个数，不出状态行
+  return flashAttention(st).length > 0 || (st.stale === true && !flashStarting(st)) || unread > 0 || !!flashApprovalsLine(st);
 }
 
 /* 「要处理」：胶囊和顶栏按钮的 title 写的是同一句（flashChip、flashButtonState） */
@@ -732,7 +734,7 @@ function flashNotFoundNote() {
 function flashControlView(st, ui) {
   ui = ui || {};
   var view = { start: { shown: false, disabled: true, text: L("开始", "Start") },
-               stop: { shown: false, disabled: true, text: L("停止", "Stop") },
+               stop: { shown: false, disabled: true, text: L("停止闪购", "Stop Flash Sale") },   // 今天写「停止」；R1 第 3 条起写全（以前是它的 aria-label）
                resume: { shown: false, disabled: true, text: L("继续", "Resume") },
                open: { shown: true }, note: null, any: false, gated: !!ui.gated, unreached: false };
   if (!st || typeof st !== "object") return view;
@@ -1039,6 +1041,14 @@ function renderFlashPanel(doc, els, st, view) {
   els.state.setAttribute("data-tone", chip.tone);
 
   var lines = flashLines(st, unread.length, { gated: !!view.gated, now: now });
+  // 等批准那一句（设计 R1 第 3 条）：今天排在主句、详情里（在要处理的几句后面）；现在单独放在这一格最上面（#flash-approve，
+  // 在开始、停止那一排上面），主句、详情里不再重复。页面上没有 #flash-approve（老页面）时照旧留在主句、详情里
+  var approve = flashApprovalsLine(st);
+  if (els.approve) {
+    flashFillLine(doc, els.approve, approve);
+    els.approve.classList.toggle("hidden", !approve);
+    if (approve) lines = lines.filter(function (line) { return flashLineText(line) !== flashLineText(approve); });
+  }
   // 只有截止句（plain）一行时它是普通小字行，不当大号主句：headline 清空并藏起来，所有行都进 detail
   var head = lines.length && !lines[0].plain ? lines[0] : null;
   var rest = head ? lines.slice(1) : lines;

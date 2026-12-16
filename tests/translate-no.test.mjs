@@ -563,7 +563,7 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
     ["中文品牌", "李四", "王五", "治愈", "大家好", "你们好", "这是奇迹", "这能治愈", "全部免费", "多少钱", "好看"],
     [["翻译中…", /div\.trans$/], ["翻译中…", /div\.alert-zh$/], ["翻译中…", /div\.cmt-zh$/],
      ["译文失败（超时）——请看下面的原话", /div\.alert-zh$/],
-     ["直播中 ·", /span#status-text/], ["品牌", /#active-brand-tag\.active-brand-tag @title$/], ["不限（默认）", /option$/],
+     ["直播中", /span#status-text/], ["品牌", /#active-brand-tag\.active-brand-tag @title$/], ["不限（默认）", /option$/],
      ["（当前）", /button\.recent-chip > span$/], ["早于 30 天的会话审计日志（3 个文件）", /span\.disk-name$/],
      ["识别音频片段（4 段，不含本场）", /span\.disk-name$/],
      ["点击开始翻译 @maria.ventas", /button\.recent-chip @title$/],
@@ -606,7 +606,8 @@ function marksOnLeaves(page) {
 test("桌面：正文 class 只在正文叶子上，translate=\"no\" 只在没有子元素的名字上", () => {
   const { notLeaf, bodyKinds, names } = marksOnLeaves(desktopFull());
   assert.deepEqual(notLeaf, []);
-  assert.deepEqual(bodyKinds, ["#live-original", "#live-translated", ".alert-ctx", ".alert-zh",
+  // .alert-line-orig / .alert-line-zh：12-16 起精确命中进状态行，那一行里的原话和译文也是正文（app.js paintExactLine）
+  assert.deepEqual(bodyKinds, ["#live-original", "#live-translated", ".alert-ctx", ".alert-line-orig", ".alert-line-zh", ".alert-zh",
                                ".cmt-orig", ".cmt-zh", ".orig", ".trans"]);
   assert.ok(names >= 10, "这一页上标成名字的节点太少（" + names + "），fixture 没画出来");
 });

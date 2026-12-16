@@ -45,7 +45,8 @@ test("按钮：Start / Stop / Resume / Click Again to Start，在途、等生效
   assert.deepEqual(F.flashChip(idle({ stop_pending: true }), 0), { tone: "idle", text: "Stopping…" });
   assert.deepEqual(F.flashChip(calm({ stop_pending: true }), 0), { tone: "idle", text: "Stopping…" });   // 在运行、还在排队：不写 Running
   const paused = F.flashControlView(calm({ paused_reason: "user_interaction" }), {});
-  assert.deepEqual([paused.stop.text, paused.resume.text], ["Stop", "Resume"]);
+  // 12-16 起闪购的停止写全「Stop Flash Sale」（设计 R1 第 3 条，以前是它的 aria-label）
+  assert.deepEqual([paused.stop.text, paused.resume.text], ["Stop Flash Sale", "Resume"]);
   assert.equal(F.flashControlView(calm(), { pending: "stop" }).stop.text, "Sending…");
   assert.equal(F.flashControlView(idle({ control: { action: "start", phase: "waiting" } }), {}).start.text, "Starting…");
   assert.equal(F.flashControlView(calm({ control: { action: "stop", phase: "waiting" } }), {}).stop.text, "Stopping…");

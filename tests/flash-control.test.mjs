@@ -150,7 +150,7 @@ test("开始生效了、列表还没回来（running 已经是 true，后端还�
     const v = view(s, {});
     assert.deepEqual(shown(v), ["stop"], page);
     assert.deepEqual(usable(v), ["stop"], page + "：照「running 为 true」那一行，停是安全的方向");
-    assert.equal(v.stop.text, "停止");
+    assert.equal(v.stop.text, "停止闪购");   // 12-16 起写全（设计 R1 第 3 条）
     assert.equal(v.note, null);
     assert.deepEqual(lines(s), [STARTING], page);
     assert.ok(F.flashLines(s, 0).every((l) => !l.attn), page);
@@ -355,7 +355,7 @@ test("在运行：出「停止」；确认框里点了取消的暂停另出「�
   let v = view(calm(), {});
   assert.deepEqual(shown(v), ["stop"]);
   assert.deepEqual(usable(v), ["stop"]);
-  assert.equal(v.stop.text, "停止");
+  assert.equal(v.stop.text, "停止闪购");   // 12-16 起写全（设计 R1 第 3 条）
   v = view(calm({ paused_reason: "user_interaction" }), {});
   assert.deepEqual(shown(v), ["stop", "resume"]);
   assert.deepEqual(usable(v), ["stop", "resume"]);
@@ -483,7 +483,7 @@ test("和本地服务断开：三颗都不能点（点了也发不出去）；�
   const v = view(calm({ paused_reason: "user_interaction" }), { offline: true });
   assert.deepEqual(shown(v), ["stop", "resume"]);
   assert.deepEqual(usable(v), []);
-  assert.equal(v.stop.text, "停止");
+  assert.equal(v.stop.text, "停止闪购");   // 12-16 起写全（设计 R1 第 3 条）
   for (const control of [[], "start", { action: "pause", phase: "waiting" }, { action: "start", phase: "done" }, { action: "start" }]) {
     assert.equal(F.flashActiveControl(idle({ control })), null, JSON.stringify(control));
     assert.deepEqual(usable(view(idle({ control }), {})), ["start"], JSON.stringify(control));

@@ -112,6 +112,8 @@ test("没经过模型复核的条数：只在选了 Claude 时说，1 条和多�
   assert.equal(G.guardUnreviewedText(null), "");
 });
 
+// guardCapsule 的 tone 只给状态胶囊 #guard-state 用；胶囊已经不露出（style.css `#guard-state { display: none !important; }`），
+// 页面上还没有看得见的地方用到 tone（标题行的灯只说评论流）。断言先留着，等网页定 tone 落到哪
 test("状态胶囊：气色（tone）、重新启用、没有状态返回 null", () => {
   assert.equal(G.guardCapsule(null), null);
   assert.equal(G.guardCapsule({}), null);
@@ -130,28 +132,47 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
   assert.equal(G.guardCapsule({ status: "rules" }).reenable, false);
 });
 
-test("状态胶囊：只用规则 / 规则 + Claude 只画「弹幕留意」，完整一句在 title；关闭和所有 warn 照旧写全", () => {
-  // 常态：胶囊上只有名字；text（抽屉状态行、设置行用的）仍是整句；title 第一行是整句、第二行是点了会怎样
-  const rules = G.guardCapsule(STATE);
-  assert.equal(rules.label, "弹幕留意");
-  assert.equal(rules.text, "弹幕留意：只用规则");
-  assert.equal(rules.title, "弹幕留意：只用规则\n查看最近需要留意的弹幕");
+// 以前这里钉状态胶囊 #guard-state 的 label / title（常态只画「弹幕留意」、整句在 title）。胶囊已经不露出
+// （style.css `#guard-state { display: none !important; }`），label / title 只给藏着的胶囊用。看得见的是弹幕格标题行的状态字
+// #comment-head-state（app.js paintCommentHead / guardHeadText）：评论流连上、格子展开时写「评论流已连接 · 留意方式」——
+// 只用规则 / 规则 + Claude 写短词，别的状态（关闭、被环境变量关闭、每一个 warn）写 guard.js 的整句（没复核绝不显示成没问题）；
+// title 和字相同（放不下省略号时看全句）。英文在 guard.en.test.mjs
+test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和所有 warn 写全句，title 同字", () => {
+  // text（抽屉状态行、标题行的整句用的）仍是整句
+  assert.equal(G.guardCapsule(STATE).text, "弹幕留意：只用规则");
   const claude = G.guardCapsule({ status: "claude", backend: "claude", enabled: true });
-  assert.deepEqual([claude.label, claude.text, claude.tone], ["弹幕留意", "弹幕留意：规则 + Claude", "on"]);
-  assert.equal(claude.title, "弹幕留意：规则 + Claude\n查看最近需要留意的弹幕");
-  // 不是常态的都写全：关闭、被环境变量关闭，以及每一个 warn（没复核绝不显示成没问题）
+  assert.deepEqual([claude.text, claude.tone], ["弹幕留意：规则 + Claude", "on"]);
+  const page = loadDesktop({ lang: "zh" });
+  helloDesktop(page, { guard_state: STATE, guard_events: {}, guard_marked: {} });
+  page.push({ type: "comment_source", backend: "connected" });
+  const head = page.el("comment-head-state");
+  assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格展开着");
+  const shows = (text, why) => {
+    assert.equal(head.textContent, text, why);
+    assert.equal(head.title, text, why);
+  };
+  shows("评论流已连接 · 只用规则", "rules");
+  page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
+  shows("评论流已连接 · 规则 + Claude", "claude");
+  // 不是常态的都写全：关闭、被环境变量关闭，以及每一个 warn
   const others = STATUS_CODES.filter((c) => c !== "rules" && c !== "claude");
   assert.ok(others.length >= 10 && others.includes("tripped") && others.includes("off"), others.join());
   for (const status of others) {
-    const cap = G.guardCapsule({ status, lag_sec: 3, http: 401, wait_min: 2 });
-    assert.equal(cap.label, cap.text, status);
-    assert.equal(cap.title, "查看最近需要留意的弹幕", status);
-    assert.ok(cap.label.length > "弹幕留意".length, status);
+    const st = { status, lag_sec: 3, http: 401, wait_min: 2 };
+    page.push({ type: "config", guard_state: st });
+    const text = G.guardStateText(st);
+    assert.ok(text.length > "弹幕留意".length, status);
+    shows("评论流已连接 · " + text, status);
   }
-  assert.match(G.guardCapsule({ status: "env_off" }).label, /TLT_COMMENT_GUARD/);
-  assert.equal(G.guardCapsule({ status: "off" }).label, "弹幕留意：已关闭");
-  // 短标签不带「只用规则」这类字，也过第八条的中文臂
-  assert.ok(!ZH_LABELS.test(rules.label) && !ZH_CAUSAL.test(rules.label));
+  page.push({ type: "config", guard_state: { status: "env_off" } });
+  assert.match(head.textContent, /TLT_COMMENT_GUARD/);
+  page.push({ type: "config", guard_state: { status: "off" } });
+  shows("评论流已连接 · 弹幕留意：已关闭", "off");
+  // 短词不带「只用规则」以外的标签词、因果词，也过第八条的中文臂
+  for (const st of [STATE, { status: "claude", backend: "claude", enabled: true }]) {
+    page.push({ type: "config", guard_state: st });
+    assert.ok(!ZH_LABELS.test(head.textContent) && !ZH_CAUSAL.test(head.textContent), head.textContent);
+  }
 });
 
 test("设置行摘要：开关 · 实际在起作用的复核方式 · 关注人数", () => {
@@ -522,11 +543,6 @@ test("事件按最近更新排序，新的在前", () => {
   assert.deepEqual(list.map((e) => e.id), ["b", "c", "a"]);
 });
 
-test("浮钮上红点的提示", () => {
-  assert.equal(G.guardFabTitle(1), "1 件需要留意");
-  assert.equal(G.guardFabTitle(7), "7 件需要留意");
-});
-
 // ---- 抽屉 ------------------------------------------------------------------------------------------------
 
 test("抽屉：每行有时间、昵称、类别胶囊、原文、已有译文、琥珀理由和模型意见；最多 50 条", () => {
@@ -707,6 +723,8 @@ const COLLAPSED = { commentPanelCollapsed: "1" };
 function guardShown(page) {
   const bar = page.el("guard-bar"), head = page.el("comment-head-state");
   assert.ok(page.el("comment-panel").classList.contains("collapsed"), "弹幕格要是收起的");
+  // 样式表没有 .collapsed 规则，真正收起靠去掉 .open（style.css `.panel:not(.open) > .panel-body { display: none; }`）
+  assert.ok(!page.el("comment-panel").classList.contains("open"), "弹幕格收起 = 没有 .open");
   const m = /^(\d+) 件需要留意$/.exec(head.textContent);
   assert.equal(head.classList.contains("is-warn"), !!m, "有红条数时标题行状态字变黄，没有就不黄");
   return { bar: !bar.cls.includes("hidden"), fab: m ? m[1] : false,
@@ -715,6 +733,21 @@ function guardShown(page) {
 function guardHello(page, events) {
   helloDesktop(page, { guard_state: STATE, guard_events: events || {}, guard_marked: {} });
 }
+
+// 以前「浮钮上红点的提示」钉的是 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title）。浮钮没了，guardFabTitle 页面上
+// 已经没人调；同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead），title 同字
+test("接线：收起的弹幕格标题行写没看过的红条件数——1 件、7 件，title 同字", () => {
+  for (const n of [1, 7]) {
+    const events = {};
+    for (let i = 1; i <= n; i++) events["g" + i] = RED_EV("g" + i, T + i);
+    const page = loadDesktop({ lang: "zh", stored: { ...COLLAPSED, guardSeenTs: String(T) } });
+    guardHello(page, events);
+    assert.equal(guardShown(page).fab, String(n));
+    const head = page.el("comment-head-state");
+    assert.equal(head.textContent, n + " 件需要留意");
+    assert.equal(head.title, n + " 件需要留意");
+  }
+});
 
 test("接线：实时来了红色事件，之后页面重连（hello 回放同一件）：顶部条和浮钮红点都还在", () => {
   const page = loadDesktop({ lang: "zh", stored: COLLAPSED });

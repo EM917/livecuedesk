@@ -305,7 +305,13 @@ test("桌面：报警的词条、主播名是名字；原话、译文是正文�
   const page = desktopLive();
   const [second, first] = page.el("alert-list").children;       // 新的在上
   const head = byClass(first, "alert-head");
-  assert.equal(head.children.length, 2, ".alert-head 是 flex：分级胶囊之外仍只有一个子项");
+  // 计数照留：分级胶囊之外仍只有一个子项（.alert-headtext）。以前的理由是「.alert-head 是 flex」；12-16 起这一层
+  // 是 display: contents，里面三段（词、时间、主播）各自排进 .alert-head 这一行（时间靠 order / margin-left:auto 靠右）
+  assert.equal(head.children.length, 2, "分级胶囊之外仍只有一个子项（.alert-headtext）");
+  assert.equal(head.children[1].className, "alert-headtext");
+  const css = web("style.css");
+  assert.match(css, /^\.alert-head \{ display: flex;/m, ".alert-head 是一行 flex");
+  assert.match(css, /^\.alert-headtext \{ display: contents; \}$/m, "外面那层 display: contents，三段直接排进这一行");
   assert.equal(head.children[1].textContent, "「milagro」 " + hhmmss(T + 1) + " @maria.ventas");
   assert.deepEqual(nameTexts(head), ["milagro", "@maria.ventas"]);
   assert.equal(byClass(second, "alert-head").children[1].textContent, "「cura」 " + hhmmss(T + 2));
@@ -414,7 +420,11 @@ test("桌面：弹幕留意——昵称、账号是名字，原文、译文、�
   page.push({ type: "guard_event", ev: { id: "g1", kind: "comment", cat: "threat", lvl: "amber", amb: "review", n: 1,
     accounts: [], window_sec: 60, first_ts: Date.now() / 1000, ts: Date.now() / 1000, rv: "agree",
     sample: { cid: "c1", user: "李四", text: "te voy a matar", uid, uid_src: "id", handle: "lisi_demo" } } });
-  page.el("guard-state").click();
+  // 打开「留意」那一页：点弹幕格里看得见的「留意」那一项（以前点的状态胶囊 #guard-state 已经不露出）
+  assert.equal(page.el("comment-switch").classList.contains("hidden"), false, "「观众弹幕 / 留意」切换要看得见");
+  assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格要展开着");
+  page.el("comment-tab-review").click();
+  assert.equal(page.el("guard-drawer").classList.contains("hidden"), false, "「留意」那一页打开了");
   const row = byClass(page.el("guard-events"), "guard-ev-row");
   assert.deepEqual(nameTexts(row), ["李四"]);
   assert.equal(kind(byClass(row, "gev-text")), "body");

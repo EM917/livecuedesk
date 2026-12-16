@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import { CJK, makeDoc, makeItem, uiTexts } from "./guard-dom.mjs";
 import { ALL_CATS, AMBER_CODES, RV_CODES, STATUS_CODES, STATE, UID_A, comment, RED, AMBER, entry, event }
   from "./guard-fixtures.mjs";
+import { loadDesktop, hello as helloDesktop, T } from "./desktop-page.mjs";
 
 const require = createRequire(import.meta.url);
 const G = require("../web/guard.js");
@@ -147,20 +148,38 @@ test("没经过模型复核的条数：单复数各一句", () => {
   assert.equal(G.guardUnreviewedText({ backend: "none", unreviewed: 3 }), "");
 });
 
-test("状态胶囊和设置行摘要", () => {
+// 以前这里还钉状态胶囊 #guard-state 的 label / title。胶囊已经不露出（style.css `#guard-state { display: none !important; }`），
+// label / title 只给藏着的胶囊用；看得见的是弹幕格标题行的状态字 #comment-head-state（app.js paintCommentHead / guardHeadText）：
+// 评论流连上、格子展开时写「Connected · 留意方式」——Rules only / Rules + Claude 写短词，关闭和所有 warn 写 guard.js 的整句，
+// title 同字。tone 只给胶囊用、页面上还没有看得见的落点，断言先留着。中文在 guard.test.mjs
+test("状态（弹幕格标题行）和设置行摘要", () => {
   const cap = G.guardCapsule(STATE);
-  assert.deepEqual([cap.text, cap.label, cap.title, cap.tone],
-    ["Comment Review: rules only", "Comment Review", "Comment Review: rules only\nSee recent comments to review", "idle"]);
+  assert.deepEqual([cap.text, cap.tone], ["Comment Review: rules only", "idle"]);
   const claude = G.guardCapsule({ status: "claude", backend: "claude", enabled: true });
-  assert.deepEqual([claude.label, claude.text, claude.title],
-    ["Comment Review", "Comment Review: rules + Claude", "Comment Review: rules + Claude\nSee recent comments to review"]);
-  // 关闭和所有 warn 照旧写全：label 就是整句，title 只写点了会怎样
+  assert.equal(claude.text, "Comment Review: rules + Claude");
+  const page = loadDesktop({ lang: "en" });
+  helloDesktop(page, { guard_state: STATE, guard_events: {}, guard_marked: {} });
+  page.push({ type: "comment_source", backend: "connected" });
+  const head = page.el("comment-head-state");
+  assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格展开着");
+  const shows = (text, why) => {
+    assert.equal(head.textContent, text, why);
+    assert.equal(head.title, text, why);
+    english(head.textContent);
+  };
+  shows("Connected · Rules only", "rules");
+  page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
+  shows("Connected · Rules + Claude", "claude");
+  // 关闭和所有 warn 照旧写全：标题行写整句
   for (const status of STATUS_CODES.filter((c) => c !== "rules" && c !== "claude")) {
-    const other = G.guardCapsule({ status, lag_sec: 3, http: 401, wait_min: 2 });
-    assert.equal(other.label, other.text, status);
-    assert.equal(other.title, "See recent comments to review", status);
+    const st = { status, lag_sec: 3, http: 401, wait_min: 2 };
+    page.push({ type: "config", guard_state: st });
+    const text = G.guardStateText(st);
+    assert.ok(text.length > "Comment Review".length, status);
+    shows("Connected · " + text, status);
   }
-  english(cap.label); english(claude.label); english(cap.title.split("\n")[0]);
+  page.push({ type: "config", guard_state: { status: "off" } });
+  shows("Connected · Comment Review: off", "off");
   assert.equal(G.guardCapsule({ status: "tripped", lag_sec: 9 }).reenable, true);
   assert.equal(G.guardSummary(STATE, 0), "On · Rules only");
   assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "claude", backend: "claude" }), 12), "On · Rules + Claude · 12 marked");
@@ -225,8 +244,6 @@ test("顶部条：1 件用单数；按事件计（一次冲场只算 1 件）；
   assert.equal(sum.parts[2], "Possible threat of harm ×1, Possible insult ×1, Possible redirect (link) ×1, 2 more");
   for (const t of sum.parts) english(t);
   assert.equal(G.guardBarSummary(events, 5000).show, false);
-  assert.equal(G.guardFabTitle(1), "1 item to review");
-  assert.equal(G.guardFabTitle(4), "4 items to review");
   // 一次冲场、一次多账号同句：各 1 件，不是 60 件、12 件
   const flood = event({ id: "f", kind: "flood", cat: "flood_user", lvl: "alert", n: 60, window_sec: 20, ts: 2000 });
   const brigade = event({ id: "b", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade", n: 12, ts: 2001 });
@@ -234,6 +251,23 @@ test("顶部条：1 件用单数；按事件计（一次冲场只算 1 件）；
   assert.deepEqual(two.parts.slice(0, 2), ["1 item to review", "1 unclear"]);
   assert.equal(two.parts[2], "Possible flooding ×1, Same comment from several accounts ×1");
   assert.ok(!two.text.includes("comments to review"));
+});
+
+// 以前上面那条还钉 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title，「N items to review」）。浮钮没了，guardFabTitle
+// 页面上已经没人调；同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead，「N to review」），title 同字
+test("收起的弹幕格标题行：没看过的红条 1 件用单数写法、4 件，title 同字", () => {
+  for (const [n, text] of [[1, "1 to review"], [4, "4 to review"]]) {
+    const events = {};
+    for (let i = 1; i <= n; i++) events["g" + i] = event({ id: "g" + i, ts: T + i, first_ts: T + i });
+    const page = loadDesktop({ lang: "en", stored: { commentPanelCollapsed: "1", guardSeenTs: String(T) } });
+    helloDesktop(page, { guard_state: STATE, guard_events: events, guard_marked: {} });
+    const panel = page.el("comment-panel");
+    assert.ok(panel.classList.contains("collapsed") && !panel.classList.contains("open"), "弹幕格收起着");
+    const head = page.el("comment-head-state");
+    assert.equal(head.textContent, english(text));
+    assert.equal(head.title, text);
+    assert.ok(head.classList.contains("is-warn"));
+  }
 });
 
 test("顶部条：每个类别后面的计数都写成 “Name ×n”，一个写法，数字不紧贴名字（n 是事件数）", () => {

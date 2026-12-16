@@ -909,15 +909,34 @@ function helloGuard(page, extra) {
     guard_marked: { [GUARD_UID]: GUARD_ENTRY } }, extra || {}));
 }
 
-test("英文页：弹幕留意——胶囊、设置行都是英文，设置行默认收起；hello 里回放的事件不算新事件", () => {
+// 新界面里状态胶囊 #guard-state（style.css `display: none !important`）和抽屉右上角的 ×（#guard-drawer-close，display: none）
+// 都点不到了。看得见的入口：打开「留意」= 弹幕格里「留意」那一项 #comment-tab-review，收起 = 「观众弹幕」那一项 #comment-tab-list，
+// 开 / 收切换 = 状态行那一条 #guard-bar-main；留意方式写在标题行 #comment-head-state。点之前先确认点的东西看得见
+function tapVisible(page, id) {
+  assert.equal(page.el("comment-panel").cls.includes("hidden"), false, "弹幕格要看得见");
+  assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格要展开着（收起时 .panel-body 不显示）");
+  assert.equal(page.el("comment-switch").cls.includes("hidden"), false, "「观众弹幕 / 留意」切换要看得见");
+  page.el(id).click();
+}
+const openReview = (page) => tapVisible(page, "comment-tab-review");
+const backToComments = (page) => tapVisible(page, "comment-tab-list");
+function tapGuardBar(page) {
+  assert.equal(page.el("guard-bar").cls.includes("hidden"), false, "状态行那一条要看得见");
+  page.el("guard-bar-main").click();
+}
+
+test("英文页：弹幕留意——标题行、设置行都是英文，设置行默认收起；hello 里回放的事件不算新事件", () => {
   const page = runDesktop();
   helloGuard(page);
-  const cap = page.el("guard-state");
-  assert.ok(!cap.cls.includes("hidden"));
-  // 只用规则是常态：胶囊上只画名字，完整一句在按钮的 title 里；抽屉里的状态行（下面的 guard-drawer-state）仍是整句
-  assert.equal(page.el("guard-state-text").textContent, "Comment Review");
-  assert.equal(cap.title, "Comment Review: rules only\nSee recent comments to review");
-  assert.ok(cap.cls.includes("idle"));
+  // 以前看胶囊 #guard-state 露出来、上面写「Comment Review」、title 是整句。胶囊已经不露出：有这个功能、直播中时
+  // 露出的是「观众弹幕 / 留意」切换；留意方式写在标题行（评论流连上、格子展开时「Connected · Rules only」，title 同字）
+  assert.equal(page.el("comment-switch").cls.includes("hidden"), false);
+  page.push({ type: "comment_source", backend: "connected" });
+  const head = page.el("comment-head-state");
+  assert.equal(head.textContent, "Connected · Rules only");
+  assert.equal(head.title, "Connected · Rules only");
+  // 胶囊的气色（tone）现在没有看得见的落点（标题行的灯只说评论流），先照旧钉在藏着的胶囊上
+  assert.ok(page.el("guard-state").cls.includes("idle"));
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true, "回放里带来的事件不弹顶部条");
   const card = page.el("guard-card");
   assert.ok(!card.cls.includes("hidden"));
@@ -940,7 +959,10 @@ test("英文页：没有 guard_state（老后端）时整个功能不出现，�
   const page = runDesktop();
   hello(page);
   assert.equal(page.el("guard-card").cls.includes("hidden"), true);
-  assert.equal(page.el("guard-state").cls.includes("hidden"), true);
+  // 以前看胶囊 #guard-state 藏着；胶囊不露了，看得见的入口是「观众弹幕 / 留意」切换，标题行也不写留意方式
+  assert.equal(page.el("comment-switch").cls.includes("hidden"), true);
+  page.push({ type: "comment_source", backend: "connected" });
+  assert.equal(page.el("comment-head-state").textContent, "Connected");
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true);
   page.push(guardComment());                          // 老后端不会带 guard 字段
   const item = page.el("comment-list").querySelector(".cmt-item");
@@ -1046,6 +1068,7 @@ test("英文页：收起的弹幕格标题行上只显示未读红条的事件�
   helloGuard(page);
   page.el("toggle-comments").click();                  // 收起（标题行的箭头）
   assert.ok(page.el("comment-panel").classList.contains("collapsed"), "弹幕格要是收起的");
+  assert.ok(!page.el("comment-panel").classList.contains("open"), "收起 = 没有 .open（样式表只认 .panel:not(.open)）");
   const dot = page.el("comment-head-state");
   const warn = () => dot.classList.contains("is-warn");
   page.advance(1500);
@@ -1066,7 +1089,7 @@ test("英文页：收起的弹幕格标题行上只显示未读红条的事件�
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / 加入 / 定位 / 重新启用都发对的消息", () => {
+test("英文页：抽屉——点「留意」展开，两个页签，忽略 / 加入 / 定位 / 重新启用都发对的消息", () => {
   const page = runDesktop();
   helloGuard(page);
   page.push(guardComment({ id: "c1", guard: RED_GUARD }));
@@ -1076,9 +1099,10 @@ test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / �
     uid: "55", uid_src: "id", handle: "pedro" } }) });
   const drawer = page.el("guard-drawer");
   assert.equal(drawer.cls.includes("hidden"), true);
-  page.el("guard-state").click();
+  openReview(page);                                   // 以前点胶囊 #guard-state，看它的 aria-expanded
   assert.equal(drawer.cls.includes("hidden"), false);
-  assert.equal(page.el("guard-state").getAttribute("aria-expanded"), "true");
+  assert.equal(page.el("comment-tab-review").getAttribute("aria-selected"), "true");
+  assert.equal(page.el("comment-tab-list").getAttribute("aria-selected"), "false");
   assert.equal(page.el("guard-drawer-state").textContent, "Comment Review: rules only");
   const row = page.el("guard-events").querySelector(".guard-ev-row");
   assert.equal(row.querySelector(".gev-user").textContent, "Pedro");
@@ -1091,15 +1115,17 @@ test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / �
   // 定位：面板收起着就先展开。新界面里「留意」是弹幕格里的一页，定位要回到弹幕那一页才看得见那一行：
   // 先切回弹幕列表（留意页收起，以前抽屉和列表同时看得见），再定位
   page.el("comment-panel").classList.add("collapsed");
+  page.el("comment-panel").classList.remove("open");  // 收起 = 加 .collapsed、去 .open（样式表只认 .open）
   row.querySelectorAll(".btn")[0].click();
   assert.equal(page.el("comment-panel").cls.includes("collapsed"), false);
+  assert.ok(page.el("comment-panel").classList.contains("open"), "展开 = 带回 .open");
   assert.equal(drawer.cls.includes("hidden"), true, "定位后留意页收起，回到弹幕列表");
   assert.equal(page.el("comment-tab-list").getAttribute("aria-selected"), "true");
   assert.ok(page.el("comment-list").querySelector(".cmt-item").cls.includes("guard-flash"));
   page.fire(1600);
   assert.ok(!page.el("comment-list").querySelector(".cmt-item").cls.includes("guard-flash"));
   // 回到「留意」那一页（点标题行下的「留意」）再忽略：这一行没了，hello 里带来的那条（g0）还在；也忽略掉就是空态
-  page.el("comment-tab-review").click();
+  openReview(page);
   assert.equal(drawer.cls.includes("hidden"), false);
   assert.equal(page.el("comment-tab-review").getAttribute("aria-selected"), "true");
   const row2 = page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
@@ -1118,9 +1144,10 @@ test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / �
   assert.equal(page.el("guard-tab-marked-n").textContent, "1");
   page.el("guard-marked").querySelector(".gmk-un").click();
   assert.deepEqual(page.sent.pop(), { type: "guard_mark", key: GUARD_UID, on: false });
-  // 收起
-  page.el("guard-drawer-close").click();
+  // 收起（以前点抽屉右上角的 ×；× 不露了，点「观众弹幕」那一项回到列表）
+  backToComments(page);
   assert.equal(drawer.cls.includes("hidden"), true);
+  assert.equal(page.el("comment-tab-list").getAttribute("aria-selected"), "true");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1139,15 +1166,15 @@ test("英文页：顶部条右侧的控件写的是点了会怎样——抽屉�
     assert.equal(drawer.cls.includes("hidden"), !open);
   };
   shows("View", false);
-  main.click();                                   // 点条本身：展开
+  tapGuardBar(page);                              // 点条本身：展开
   shows("Hide", true);
-  main.click();                                   // 同一个控件再点：收起
+  tapGuardBar(page);                              // 同一个控件再点：收起
   shows("View", false);
-  page.el("guard-state").click();                 // 点弹幕栏里的胶囊展开：条上也跟着写 Hide
+  openReview(page);                               // 点弹幕格里的「留意」展开（以前点胶囊）：条上也跟着写 Hide
   shows("Hide", true);
-  page.el("guard-drawer-close").click();          // 抽屉右上角的 ×：收起
+  backToComments(page);                           // 点「观众弹幕」回到列表（以前点抽屉右上角的 ×）：收起
   shows("View", false);
-  page.el("guard-state").click();
+  openReview(page);
   page.el("guard-tab-marked").click();            // 换页签不改写它
   shows("Hide", true);
   // 直播停了：抽屉跟着收起，条上写回 View（下一场的条不会带着「Hide」出现）
@@ -1157,17 +1184,22 @@ test("英文页：顶部条右侧的控件写的是点了会怎样——抽屉�
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：模型复核熔断后，胶囊和抽屉都有原因和「本场重新启用」", () => {
+test("英文页：模型复核熔断后，标题行和抽屉都有原因和「本场重新启用」", () => {
   const page = runDesktop();
   helloGuard(page, { guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "tripped", lag_sec: 12, unreviewed: 3 }) });
-  assert.equal(page.el("guard-state-text").textContent, "Model review is off for this session: speech recognition fell 12 sec behind. Rules only.");
+  // 以前看胶囊上的字；胶囊不露了，原因写在标题行（评论流连上、格子展开时「Connected · 整句」，title 同字）
+  page.push({ type: "comment_source", backend: "connected" });
+  const tripped = "Connected · Model review is off for this session: speech recognition fell 12 sec behind. Rules only.";
+  assert.equal(page.el("comment-head-state").textContent, tripped);
+  assert.equal(page.el("comment-head-state").title, tripped);
+  // 胶囊的气色（tone）现在没有看得见的落点，先照旧钉在藏着的胶囊上
   assert.ok(page.el("guard-state").cls.includes("warn"));
-  // 不开抽屉也能重新启用：胶囊下面有同一个按钮
+  // 不开抽屉也能重新启用：子行里有同一个按钮
   const inline = page.el("guard-reenable-cap");
   assert.equal(inline.cls.includes("hidden"), false);
   inline.click();
   assert.deepEqual(page.sent.pop(), { type: "guard_reenable" });
-  page.el("guard-state").click();
+  openReview(page);
   const again = page.el("guard-reenable");
   assert.equal(again.cls.includes("hidden"), false);
   assert.equal(again.disabled, false);
@@ -1247,18 +1279,19 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：停止之后顶部条、胶囊、抽屉都收起；开场的 config 把事件表和名单整份换掉", () => {
+test("英文页：停止之后顶部条、「观众弹幕 / 留意」切换、抽屉都收起；开场的 config 把事件表和名单整份换掉", () => {
   const page = runDesktop();
   helloGuard(page);
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   assert.equal(page.el("guard-bar").cls.includes("hidden"), false);
   assert.equal(page.el("guard-drawer").cls.includes("hidden"), false);
   page.push({ type: "status", state: "idle", detail: "" });
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true);
   assert.equal(page.el("guard-drawer").cls.includes("hidden"), true);
-  assert.equal(page.el("guard-state").cls.includes("hidden"), true);
+  // 以前看胶囊 #guard-state 收起；胶囊不露了，看「观众弹幕 / 留意」切换收起
+  assert.equal(page.el("comment-switch").cls.includes("hidden"), true);
   // 再开一场：config 里事件表清空、名单是这个主播的
   page.push({ type: "status", state: "live", detail: "" });
   page.push({ type: "config", guard_events: {}, guard_marked: {} });
@@ -1322,11 +1355,11 @@ test("英文页：刷新或重连时 hello 里的事件照常显示在抽屉里�
   // 页面一开始就知道是待机，随后 hello 说其实在直播（比如另一个窗口开的）
   page.push({ type: "status", state: "idle", detail: "" });
   helloGuard(page);
-  page.el("guard-state").click();
+  openReview(page);
   assert.equal(page.el("guard-events").querySelectorAll(".guard-ev-row").length, 1);
 });
 
-test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不在列表里时说一声；胶囊再点一次收起", () => {
+test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不在列表里时说一声；状态行那一条再点一次收起", () => {
   const page = runDesktop();
   helloGuard(page);
   const list = page.el("comment-list");
@@ -1336,7 +1369,7 @@ test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不�
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
   page.push({ type: "guard_event", ev: guardEvent({ id: "g2", ts: T + 6, sample: { cid: "gone", user: "Ana", text: "x",
     uid: GUARD_UID, uid_src: "id", handle: "ana_demo" } }) });
-  page.el("guard-state").click();
+  openReview(page);
   const drawer = page.el("guard-drawer");
   assert.equal(drawer.cls.includes("hidden"), false);
   const locate = (id) => page.el("guard-events").querySelectorAll(".guard-ev-row")
@@ -1350,22 +1383,22 @@ test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不�
   page.push(guardComment({ id: "c2", ts: T + 10, text: "hola" }));
   assert.equal(list.scrollTop, 4700, "定位之后不再自动跟随");
   // 那条弹幕已经滚出列表：在页脚版本号旁说一声，视野不动（先点「留意」回到那一页）
-  page.el("comment-tab-review").click();
+  openReview(page);
   assert.equal(drawer.cls.includes("hidden"), false);
   locate("g2").click();
   assert.equal(page.el("app-version").textContent, " \u00b7 That comment is no longer in the list");
   assert.equal(list.scrollTop, 4700);
   assert.equal(drawer.cls.includes("hidden"), false, "找不到那条弹幕时没有地方可定位：留在留意页，不切走");
-  // 同一个入口再点一次收起；点「留意」打开、点「弹幕」收起也是同一个开关
-  page.el("guard-state").click();
+  // 同一个入口再点一次收起（以前点胶囊；现在是状态行那一条 #guard-bar-main）；点「留意」打开、点「弹幕」收起也是同一个开关
+  tapGuardBar(page);
   assert.equal(drawer.cls.includes("hidden"), true);
-  page.el("guard-state").click();
+  tapGuardBar(page);
   assert.equal(drawer.cls.includes("hidden"), false);
-  page.el("comment-tab-list").click();
+  backToComments(page);
   assert.equal(drawer.cls.includes("hidden"), true);
-  page.el("comment-tab-review").click();
+  openReview(page);
   assert.equal(drawer.cls.includes("hidden"), false);
-  page.el("comment-tab-list").click();
+  backToComments(page);
   assert.equal(drawer.cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
 });
@@ -1418,7 +1451,7 @@ test("英文页：抽屉——事件先到、译文后到时，译文一到就�
   page.push(guardComment({ id: "c1", guard: RED_GUARD }));                 // 还在翻译
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   assert.equal(row().querySelector(".gev-zh"), null, "还没有译文");
   assert.equal(row().querySelector(".gev-redo"), null, "还在翻译：没有可重译的");
@@ -1440,7 +1473,7 @@ test("英文页：抽屉里的「重译」——没译出来的也能点；只�
   page.push({ type: "comment_update", id: "c1", state: "failed" });       // Haiku 没译出来
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   const redo = () => row().querySelector(".gev-redo");
   assert.deepEqual([redo().textContent, redo().disabled, redo().title], ["Retranslate", true, REDO_OFF],
@@ -1482,7 +1515,7 @@ test("英文页：重译进行中断了线——重连（hello + 回放）后按
   page.push({ type: "comment_update", id: "c1", state: "failed" });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
   const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   assert.equal(row().querySelector(".gev-redo").textContent, "Retranslating…");
@@ -1491,7 +1524,7 @@ test("英文页：重译进行中断了线——重连（hello + 回放）后按
   page.push(guardComment({ id: "c1", guard: RED_GUARD, state: "ok", translated: "I'm going to kill you", replay: true }));
   const btn = page.el("comment-list").querySelector(".cmt-redo");
   assert.deepEqual([btn.textContent, btn.disabled], ["Retranslate", false]);
-  if (page.el("guard-drawer").cls.includes("hidden")) page.el("guard-state").click();
+  if (page.el("guard-drawer").cls.includes("hidden")) openReview(page);
   assert.deepEqual([row().querySelector(".gev-redo").textContent, row().querySelector(".gev-redo").disabled],
                    ["Retranslate", false]);
   assert.equal(row().querySelector(".gev-zh").textContent, "I'm going to kill you");
@@ -1506,7 +1539,7 @@ test("英文页：服务端只留最近 200 条弹幕的原文——更早的弹
   page.push({ type: "comment_update", id: "c1", state: "ok", translated: "I'm going to kill you" });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   assert.ok(row().querySelector(".gev-redo"));
   for (let i = 0; i < 200; i++) page.push({ type: "comment", id: "y" + i, ts: T + 10, user: "u", text: "hola", state: "same" });
@@ -1525,7 +1558,7 @@ test("英文页：抽屉里正显示着的那一行，重译的说明只出现�
   for (let i = 0; i < 105; i++) page.push({ type: "comment", id: "z" + i, ts: T + 10, user: "u", text: "hola", state: "same" });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   const footer = () => page.el("app-version").textContent;
   const before = footer();
   const sorry = "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 500. The comment still shows the original text.";

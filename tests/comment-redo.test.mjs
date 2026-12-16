@@ -149,7 +149,11 @@ for (const lang of ["zh", "en"]) {
                          rv: null, ev: "g1", why: ["insult/threat:te voy a matar"] } });
     page.advance(1500);
     page.push({ type: "guard_event", ev });
-    page.el("guard-state").click();
+    // 打开「留意」那一页：点弹幕格里看得见的「留意」那一项（以前点的状态胶囊 #guard-state 已经不露出）
+    assert.equal(page.el("comment-switch").classList.contains("hidden"), false, "「观众弹幕 / 留意」切换要看得见");
+    assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格要展开着");
+    page.el("comment-tab-review").click();
+    assert.equal(page.el("guard-drawer").classList.contains("hidden"), false, "「留意」那一页打开了");
     const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row")
       .find((r) => r.getAttribute("data-ev") === "g1");
     const said9 = () => row().querySelector(".gev-redo-note");

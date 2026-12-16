@@ -1,8 +1,8 @@
 """弹幕留意在 web/index.html 里的初始状态（CLAUDE.md 第六条：不要把它放在一进来就看到的位置）。
 
 JS 在 hello 之后才会切换 hidden，所以接线测试（用真的 index.html 搭假 DOM、再推消息）看不到「还没连上」
-和「连不上」那一刻页面是什么样。这里直接读静态 HTML：顶部条、抽屉、状态胶囊、重新启用、浮钮红点
-一开始都是 hidden；设置行的正文默认收起；开始面板里和弹幕留意有关的东西只有设置行那一块。
+和「连不上」那一刻页面是什么样。这里直接读静态 HTML：顶部条、抽屉、弹幕格（留意方式写在它的标题行）、重新启用、
+「弹幕 / 留意」切换一开始都是 hidden；设置行的正文默认收起；开始面板里和弹幕留意有关的东西只有设置行那一块。
 
 纯静态：不起浏览器、不 import main.py。
 """
@@ -14,8 +14,10 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 
 # 直播中才出现的：待机页面和连不上的页面上都不能有它们
 # （弹幕栏收起按钮 #comment-fab 和它上面的留意小标 #comment-fab-guard 没了；新界面里弹幕格标题行下面
-#  「弹幕 / 留意」两页的切换条 #comment-switch 是同一类东西——只有留意开着、直播中才露出来——换它顶这一位）
-LIVE_ONLY = ("guard-bar", "guard-drawer", "guard-state", "guard-reenable-cap", "comment-switch")
+#  「弹幕 / 留意」两页的切换条 #comment-switch 是同一类东西——只有留意开着、直播中才露出来——换它顶这一位。
+#  状态胶囊 #guard-state 也不露了（style.css `#guard-state { display: none !important; }`），留意方式写在弹幕格标题行：
+#  换成整个弹幕格 #comment-panel 顶它那一位——直播中才露出来（app.js refreshCommentPanel：hidden = !streamActive））
+LIVE_ONLY = ("guard-bar", "guard-drawer", "comment-panel", "guard-reenable-cap", "comment-switch")
 # 其余带 hidden 起步的：按状态才露出来
 STARTS_HIDDEN = LIVE_ONLY + ("guard-body", "guard-reenable", "guard-key-row", "guard-privacy", "guard-clear-auto",
                              "guard-pane-marked")

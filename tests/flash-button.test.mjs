@@ -445,7 +445,7 @@ test("样式：字号滑块一直在字幕区标题行里（首页不显示）�
   assert.ok(!/#font-ctl/.test(css), "没有把 #font-ctl 原地变成浮层的规则");
 });
 
-test("样式：小格各档宽度的样子不分语言：≥1200px 简称 + 灯 + 字；960–1199px 数字（<860px 才只剩图标 + 灯）", () => {
+test("样式：小格各档宽度的样子不分语言：≥1200px 简称 + 灯 + 字；860–1199px 简称 + 灯 + 数字（<860px 才只剩图标 + 灯）", () => {
   const wide = blocksWith(css, ".chip-state { display: inline; }").find((b) => b.query === "(min-width: 1200px)");
   assert.ok(wide, "没有 (min-width: 1200px) 里的小格规则");
   assert.match(wide.body, /\.chip-state \{ display: inline; \}/);

@@ -47,6 +47,9 @@ for (const lang of ["zh", "en"]) {
 
   // 开始、继续在发布闸后面（后端 flash_sale.START_ENABLED，0.20.0 起出厂开着）：这里 hello 照旧显式带上开闸，不靠出厂的值；
   // 闸关着的样子在「发布闸」那一条
+  // 直播中闪购是停靠栏里的一格：「关上」= 点标题行的箭头（再点小格不收起，只当又打开看了一次）
+  const closeCell = (page) => page.el("flash-toggle").click();
+
   function opened(state, cfg = { flash_start_enabled: true }) {
     const page = loadDesktop({ lang });
     hello(page, Object.assign({ flash_sale: state }, cfg));
@@ -191,7 +194,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(fired(page), []);
     assert.deepEqual(sent(page).map((m) => m.step), ["arm", "arm", "arm"], "每一次重新武装都是新的第一下");
     assert.equal(text(page, "flash-start"), T("再点一次开始", "Click Again to Start"));
-    page.el("flash-btn").click();                                 // 关上
+    closeCell(page);                                              // 关上
     assert.equal(text(page, "flash-start"), T("开始", "Start"), "关上浮层：武装作废");
     page.el("flash-btn").click();
     page.advance(1000);
@@ -421,7 +424,7 @@ for (const lang of ["zh", "en"]) {
     page.advance(500);
     start(page).click();                                          // 点了两下开始
     result(page, "start", null);                                  // 闪购助手接受了
-    btn(page).click();                                            // 关上浮层，去看字幕
+    closeCell(page);                                              // 关上这一格，去看字幕
     assert.ok(hidden(page, "flash-panel") && !attn(page));
     result(page, "start", "not_seen");                            // 30 秒后：没看到开始运行。状态照旧是「未开始」，本来不变色
     assert.ok(attn(page), "顶栏上看得出这一下没成");
@@ -441,13 +444,13 @@ for (const lang of ["zh", "en"]) {
     assert.equal(label(page), T("闪购 · 未开始", "Flash Sale · Not started"));
     assert.ok(!hidden(page, "flash-note"));
     assert.equal(text(page, "flash-note"), NOT_SEEN, "那句话打开时还看得到");
-    btn(page).click();                                            // 关上：那句话照旧收掉，也不再变色
+    closeCell(page);                                              // 关上：那句话照旧收掉，也不再变色
     assert.ok(hidden(page, "flash-note") && !attn(page));
     // 浮层开着时到的不记：点的人正看着那儿
     btn(page).click();
     result(page, "start", "busy");
     assert.ok(!attn(page));
-    btn(page).click();
+    closeCell(page);
     assert.ok(!attn(page));
     // 关着时到的，之后状态显示生效了：那句话收掉，橙色跟着收掉
     result(page, "start", "not_seen");
@@ -605,7 +608,11 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
     assert.ok(i >= 0, "浮层里没有 " + needle);
     return i;
   };
-  const order = ['class="share-head"', 'id="flash-ctl"', 'id="flash-start"', 'id="flash-stop"', 'id="flash-resume"', 'id="flash-open"',
+  // 标题行（灯、名字、状态胶囊、箭头、×）现在是外面 #flash-cell 的 .panel-head，内容区 #flash-panel 从顶部那一排起
+  const cell = /<section id="flash-cell"[\s\S]*?<div id="flash-panel"/.exec(html)[0];
+  for (const id of ["flash-lamp", "flash-title", "flash-state", "flash-toggle", "flash-close"]) assert.ok(cell.includes('id="' + id + '"'), "标题行里没有 " + id);
+  assert.ok(html.indexOf('id="flash-toggle"') < html.indexOf('id="flash-panel"'));
+  const order = ['id="flash-ctl"', 'id="flash-start"', 'id="flash-stop"', 'id="flash-resume"', 'id="flash-open"',
                  'id="flash-ctl-note"', 'id="flash-note"', 'id="flash-headline"', 'id="flash-products"', 'id="flash-alerts"',
                  'id="flash-version"', 'id="flash-desc"'];
   const pos = order.map(at);
@@ -628,7 +635,7 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   }
   assert.match(panel, /<p id="flash-note" class="flash-note hidden" aria-live="polite"><\/p>/);
   assert.match(panel, /<p id="flash-desc" class="share-desc" data-en="This panel only shows status\. Make changes in Flash Sale\.">这里只显示状态。要操作，请到闪购里。<\/p>/);
-  assert.match(html, /<script src="\/static\/flash\.js\?v=9"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/app\.js\?v=109"><\/script>/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=9"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=1"><\/script>\n {2}<script src="\/static\/app\.js\?v=110"><\/script>/);
 });
 
 test("样式：那一排放不下就折行（不横向撑出浮层），焦点环只给键盘；卡片序号不跟标题一起缩", () => {

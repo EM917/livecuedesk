@@ -95,12 +95,20 @@ function hello(page, extra) {
 const status = (page, state, detail, more) => page.push(Object.assign({ type: "status", state, detail }, more || {}));
 const incident = (page, id, level, text) => page.push({ type: "incident", id, level, text });
 
+// 一块自己的字：直接挂在它下面的文字节点，加上状态行把第一段分出来的标题（<b class="cond-title">，app.js boldTitle：
+// 画出来的第一段文字拆成「标题 + 正文」两截，字符串本身不拆不改）；按钮之类别的子元素不算。
+// 原来只数文字节点，因为那时第一行整句就是一个文字节点；现在标题挪进了 <b>，不加上它整句就缺了前半
+function ownText(el) {
+  return el.childNodes
+    .filter((n) => n.nodeType === 3 || (n.nodeType === 1 && n.cls.includes("cond-title")))
+    .map((n) => n.textContent).join("");
+}
 // 横幅里每一块：{ kind: "line" | "path", text, rest }。行的 text 只算它自己的字（第一行后面可能接着按钮）
 function blocks(page) {
   return page.el("status-banner").children.map((el) => ({
     kind: el.cls.includes("banner-path") ? "path" : "line",
     text: el.cls.includes("banner-path") ? el.children[0].textContent
-      : el.childNodes.filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""),
+      : ownText(el),
     rest: el.cls.includes("banner-rest"),
     el,
   }));
@@ -304,7 +312,7 @@ for (const lang of ["zh", "en"]) {
     incident(page, "login-unreadable", "warn", three + "\nfour");
     assert.ok(more(), "4 行：折起来");
     assert.equal(more().textContent, W.more);
-    assert.equal(span().childNodes.filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""), "one");
+    assert.equal(ownText(span()), "one");
   });
 
   // 「没有读到 TikTok 登录」那条持续提示带完全磁盘访问权限那几步时，读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
@@ -318,7 +326,7 @@ for (const lang of ["zh", "en"]) {
     const more = () => span().children.find((el) => el.cls.includes("banner-more"));
     const rest = () => span().children.find((el) => el.cls.includes("incident-rest"));
     const lines = W.loginNotice.split("\n");
-    const head = () => span().childNodes.filter((n) => n.nodeType === 3).map((n) => n.textContent).join("");
+    const head = () => ownText(span());
     assert.equal(head(), lines[0], "第一行：登录优先那一步看到了什么、授权那几步的头一句");
     assert.equal(more().textContent, W.more);
     assert.equal(more().getAttribute("aria-expanded"), "false");
@@ -441,7 +449,8 @@ for (const lang of ["zh", "en"]) {
 
 test("样式：折叠时只藏 .banner-rest；路径行在横幅里有上下空；ZIP 说明独占一行", () => {
   assert.match(style, /\.status-banner\.folded \.banner-rest \{ display: none; \}/);
-  assert.match(style, /\.status-banner \.banner-path \{[^}]*margin: 6px auto/);
+  // 路径行上下各空 6px：状态行里的横幅左对齐，路径行不再靠 auto 居中（原来写 margin: 6px auto），改 margin: 6px 0 + text-align: left
+  assert.match(style, /\.status-banner \.banner-path \{[^}]*margin: 6px 0; text-align: left/);
   assert.match(style, /\.update-zip-note \{[^}]*flex-basis: 100%/);
   // 「完全磁盘访问权限」那几步分了行：自检那一行和「没有读到登录」那条持续提示都照着换行显示
   assert.match(style, /\.sc-item \.sc-fix \{[^}]*white-space: pre-line/);

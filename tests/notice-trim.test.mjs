@@ -5,7 +5,7 @@
 //      照旧显示；直播已结束那句换成短的；
 //   2. 评论流已连接：#comment-source 整个收起（圆点是绝对定位在它里面的，只清文字会留下一颗孤点），
 //      句子挪进标题的 title；别的状态（连接中、断开、出错）照旧写在标题旁边；
-//   3. 弹幕条数：标题上和收起后的入口上都没有数字了（列表封顶 100，数字一直停在 100），入口上的红点照旧；
+//   3. 弹幕条数：标题上和收起后的标题行上都没有评论总数了（列表封顶 100，数字一直停在 100），红条提醒照旧（收起后写在标题行，以前在浮钮红点上）；
 //   4. 「有新版本」条和「迁移旧词表」条：直播中不摆，回到首页再摆；更新进行中（updating）不收；
 //      直播中点页脚版本号手动检查、找到新版本时，条仍不摆，页脚写一句作答（否则那次点击没有任何回应）；
 //   5. 首页标题把「或 @用户名」并进去，下面那行字没了，ⓘ 按钮还在、还管着 #input-help；
@@ -120,21 +120,40 @@ for (const lang of ["en", "zh"]) {
   });
 
   // ---- 3. 条数 -------------------------------------------------------------------------------------
-  test(lang + "：弹幕标题和收起后的入口上都没有条数，红点照旧", () => {
+  // 收起弹幕栏的做法换了（直播画面换新布局）：以前收起后剩一颗悬浮入口 #comment-fab（红点是它上面的 #comment-fab-guard，
+  // 有数）；现在收起 = 弹幕格只剩标题行（面板加 .collapsed），入口和它的红点都没有了，没看过的红条数改写在标题行的状态字上
+  // （#comment-head-state：有红条写「N 件需要留意」并加 .is-warn，没有就写评论流状态）。下面三处各钉旧的哪一条：
+  //   标题上没有条数（评论总数）→ 标题和标题行状态字里都没有数字；收起后的入口上没有条数 → 收起后没有入口、标题行也没有评论总数；
+  //   「红点照旧」→ 有没看过的红条时标题行照旧提醒（数字是红条数，不是评论总数）、没有时不提醒
+  test(lang + "：弹幕标题和收起后的标题行上都没有评论条数，红条提醒照旧", () => {
     const page = runDesktop(lang);
     hello(page, "live");
     assert.equal(page.el("comment-count"), undefined);
     assert.equal(page.el("comment-fab-count"), undefined);
+    assert.equal(page.el("comment-fab"), undefined, "收起按钮没了");
+    assert.equal(page.el("comment-fab-guard"), undefined, "它上面的红点也没了");
     for (let i = 1; i <= 120; i++) {              // 超过封顶的 100 条：不报错，列表留 100 条
       page.push({ type: "comment", id: "c" + i, user: "ana", text: "hola " + i, ts: T + i, state: "same" });
     }
     assert.equal(page.el("comment-list").children.length, 100);
-    page.el("toggle-comments").click();           // 收起：入口出现，里面没有数字
-    assert.ok(shown(page.el("comment-fab")));
-    assert.ok(!/\d/.test(page.el("comment-fab").textContent));
-    assert.ok(page.el("comment-fab-guard"), "红点还在");
+    const panel = page.el("comment-panel");
+    const headState = page.el("comment-head-state");
+    assert.ok(!/\d/.test(page.el("comment-title-text").textContent) && !/\d/.test(headState.textContent), "展开时标题和状态字里没有数字");
+    page.el("toggle-comments").click();           // 收起：只剩标题行，里面没有评论总数
+    assert.ok(panel.classList.contains("collapsed"));
+    assert.ok(shown(page.el("comment-title-text")), "标题行还在");
     assert.ok(!/\d/.test(page.el("comment-title-text").textContent));
+    assert.ok(!/\d/.test(headState.textContent), "收起后状态字里没有评论总数：" + headState.textContent);
+    assert.ok(!headState.classList.contains("is-warn"), "没有没看过的红条：不提醒");
+    // 红条提醒照旧：来一条红色事件，标题行写件数（1，不是评论总数）并变黄
     page.push({ type: "config", guard_state: { enabled: true, status: "rules", backend: "none", rules: { count: 1, warnings: 0 } } });
+    page.advance(1500);
+    page.push({ type: "guard_event", ev: { id: "g1", kind: "comment", cat: "threat", lvl: "alert", amb: null, n: 1, accounts: [],
+      window_sec: 60, first_ts: T + 200, ts: T + 200, rv: null,
+      sample: { cid: "c1", user: "Ana", text: "te voy a matar", uid: "u1", uid_src: "id", handle: "ana_demo" } } });
+    assert.ok(headState.classList.contains("is-warn"), "有没看过的红条：标题行变黄");
+    assert.ok(headState.textContent.includes("1"), headState.textContent);
+    assert.ok(!headState.textContent.includes("100"), "写的是红条件数，不是评论总数");
     page.el("clear-comments").click();
     page.el("clear-comments").click();            // 清空也不碰已删的数字元素（两段式确认，V3：第二次才清）
     assert.equal(page.el("comment-list").children.length, 0);

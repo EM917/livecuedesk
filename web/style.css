@@ -410,8 +410,10 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions:not(.open) .cond-rest { display: none; }
 /* 持续提示每一条各算状态行里的一条：外面这层不占位，里面的 .incident 直接排进状态行 */
 .incident-bar { display: contents; }
-/* 「另有 N 条 ▾」/「收起 ▴」：贴在第一条的右上角。是这个容器里的第一项（order 0，各条从 1 起），上下的负外边距让它
-   不占高度、叠在第一条上；展开后在里面滚的时候 sticky 让它一直贴在可见区的右上角，滚到下面也点得到「收起」 */
+/* 「另有 N 条 ▾」/「收起 ▴」：是这个容器里的第一项（order 0，各条从 1 起）。
+   收着：贴在第一条的右上角，上下的负外边距让它不占高度、叠在第一条上。
+   展开（在里面滚的时候）：变成一整行宽的 sticky 小标题条，实底、按钮靠右、占自己的高度，各条从它下面滚过，
+   不会有可点的东西被它盖住 */
 .cond-toggle {
   position: sticky; top: 5px; z-index: 1;
   order: 0; align-self: flex-end;
@@ -421,7 +423,13 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   border: none; border-radius: 6px; background: transparent; cursor: pointer;
   font-family: inherit; font-size: var(--fs-callout); color: var(--text-2); white-space: nowrap;
 }
+.conditions.open .cond-toggle {
+  top: 0; align-self: stretch; justify-content: flex-end;
+  margin: 0; padding: 0 16px; height: 34px; border-radius: 0;
+  background: var(--surface);
+}
 .cond-toggle:hover { color: var(--text); background: var(--fill-hover); }
+.conditions.open .cond-toggle:hover { background: var(--surface); }
 .cond-toggle:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .cond-toggle .i { width: 12px; height: 12px; }
 .conditions.open .cond-toggle .i { transform: rotate(180deg); }
@@ -643,10 +651,11 @@ body.home #dock { display: none; }
 .panel:not(.open) .panel-chev .i { transform: rotate(-90deg); }
 .panel-chev .i { width: 14px; height: 14px; }
 /* 弹幕展开：吃掉剩下的全部高度，列表最少 160px（+ 切换那一行 + 子行） */
-/* 弹幕展开：吃掉剩下的全部高度，列表本身最少 160px。加上标题行、子行（上内边距 8 + 留一行字 16：评论流断开时那一句）、
+/* 弹幕展开：吃掉剩下的全部高度，列表本身最少 160px。加上标题行、子行（上内边距 8 + 外边距 2 + 「本场重新启用」按钮 24 = 34：
+   模型复核熔断时子行里露出那颗按钮；只有一行字的 16 比这个矮）、
    「弹幕 / 留意」切换行（上下 8 + 外框 2 + 按钮 26 + 2 + 下边线 1 = 47） */
 #comment-panel {
-  --cmt-subline-h: 24px;
+  --cmt-subline-h: 34px;
   --cswitch-h: 47px;
 }
 #comment-panel.open { flex: 1 1 0; min-height: calc(var(--h-panel-head) + var(--cmt-subline-h) + var(--cswitch-h) + var(--dock-fill-min)); }

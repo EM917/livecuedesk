@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-en="LiveCueDesk">LiveCueDesk</title>
   <link rel="icon" type="image/png" href="/static/icon.png?v=2">
-  <link rel="stylesheet" href="/static/style.css?v=73">
+  <link rel="stylesheet" href="/static/style.css?v=74">
   <!-- i18n: done -->
 </head>
 <body class="home">
@@ -765,8 +765,9 @@
 
         <!-- 闪购：今天浮层里的内容原样搬进来（web/flash.js renderFlashPanel 在收到状态时就画好，不等打开）。
              直播中是停靠栏里的一格（#flash-cell，标题行一直在）；首页点闪购小格时，同一个元素用整列面板的样子出现
-             （#dock.home-sheet），这时才有 ×。#flash-panel 是这一格的内容：看得见（展开着、或首页的整列面板开着）时才没有 .hidden，
-             和原来浮层的开合同一个意思（app.js flashPanelShown）。
+             （#dock.home-sheet），这时才有 ×。#flash-panel 是这一格的内容：它的 .hidden 只管看不看得见（展开着、或首页的整列面板开着时没有，app.js syncFlashShown）。
+             「打开」（算看过、再查一次闪购助手装在哪）只在手上的动作时做（app.js flashMarkOpened，收起走 flashMarkClosed）；
+             开播、下播、刷新只切显隐，不算打开。
              按钮只替人按下闪购助手面板上的那个大按钮（开始、停止、继续，闪购助手 0.8.0 起，app.js 发 flash_control）和
              「打开闪购助手」；不新建闪购、不改价、不加商品、不批准、不续开。报警（违禁词）不借这里 -->
         <section id="flash-cell" class="panel cap-flash hidden" tabindex="-1" aria-labelledby="flash-title">

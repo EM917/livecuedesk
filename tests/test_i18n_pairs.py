@@ -50,7 +50,7 @@ def test_every_pair_in_the_repo_passes_g2_and_g3():
 # 光写 “in Translation Engine” 读着像个地名，用户不知道去哪找
 _BARE_SETTINGS_POINTER = re.compile(
     r"\b(?:in|of|See) (?:the )?(?:Translation Engine|Startup Check|Storage|Banned-Term Alerts)\b"
-    r"(?! row)")
+    r"(?! row| panel)")   # 「… in the Banned-Term Alerts panel」说的是停靠栏那一格，不是设置行
 
 
 def test_english_pointers_to_a_settings_row_start_from_settings():

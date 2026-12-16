@@ -124,7 +124,7 @@
        元素和里面的字、按钮照旧由 app.js 原来那几段代码写、显示和隐藏；它们每变一次就到清单里登记或撤掉，
        app.js renderConditions 只负责按次序摆（出问题 > 要留意 > 普通，同级新的在前）、套上统一的样子。
        收着只露第一条，右边「另有 N 条 ▾」（#cond-toggle）点开就地向下展开（把下面推下去，不盖住）。没有提示时整块不占位 -->
-  <section id="conditions" class="conditions empty" aria-label="提示" data-en-aria-label="Notices">
+  <section id="conditions" class="conditions empty">
     <button id="cond-toggle" class="cond-toggle hidden" type="button" aria-expanded="false" aria-controls="conditions">
       <span id="cond-toggle-text"></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
     </button>
@@ -464,9 +464,9 @@
               </label>
               <p id="watch-desc" class="watch-desc"></p>
               <p class="watch-how"
-                 data-en-html="Edit <code>banned_terms.txt</code> in the app folder, one word or phrase per line. Save, then click Stop and Start to apply. Matches show a red alert at the top of the window and are written to the audit log.">
+                 data-en-html="Edit <code>banned_terms.txt</code> in the app folder, one word or phrase per line. Save, then click Stop and Start to apply. Exact matches show a red line at the top of the window. Other matches appear in the Banned-Term Alerts panel.">
                 编辑项目文件夹里的 <code>banned_terms.txt</code>，一行一个词或短语，
-                保存后点「停止」再「开始翻译」即可生效。命中时页面顶部会弹出红色报警并写入审计日志。
+                保存后点「停止」再「开始翻译」即可生效。精确命中会在窗口顶部显示红色提示，其他命中在违禁词报警面板里。
               </p>
             </div>
           </div>

@@ -72,13 +72,24 @@
 | 直播已结束 | **Stream ended** | Offline, Finished | |
 | 出错了 | **Error** | Something went wrong, Failed | 胶囊里只放一个词，具体内容看横幅 |
 | 与本地服务断开 | **lost connection to the local service**；胶囊里写 **Reconnecting…** | backend, server | 用户能理解的层级只到 local service |
+| 没有延迟（当前字幕取景框右角，识别没在落后时；整个画面唯一的绿字） | **On time** | No delay, In sync, Live | 2026-12-16 新界面加（设计 N8）。状态字，句首大写 |
+| 落后 N 秒（取景框右角，识别落后、已降级时） | **{n} sec behind** | {n}s behind, lagging {n} sec | 2026-12-16 加（设计 N9）：§3 #108「识别开始落后（积压 N 秒）」的短写。sec 是缩写，单复数同形 |
+| 另有 N 条（状态行收着时右边，第一条以外还有几条提示） | **{n} more** | +{n}, {n} others | 2026-12-16 加（设计 N12）。展开后同一处写 **Hide / 收起**，只有一条时只有箭头，title 写 **View / 查看**（§1.6 的那一对） |
+| 开启 · 词表 N 条（停靠栏违禁词报警那一格的标题行，开着、还没有报警时） | **On · {n} terms** | On · {n} words, enabled | 2026-12-16 加（设计 T2）。不知道条数时只写 **On / 开启**；关着写 **Off / 关闭** |
+| N 条报警（同一处有报警时；状态条报警小格上的字） | **{n} alert / {n} alerts** | {n} hits, {n} warnings | 2026-12-16 加（设计 N10）。§2.3 的单复数 |
+| 还没有报警（违禁词报警那一格，开着、空着时） | **No alerts yet.** | No alerts, Nothing yet | 2026-12-16 加（设计 N17），和 “No comments to review yet.” 同一种空态写法 |
+| 开播后不报警；命中只记入审计。（违禁词报警那一格，报警关着时） | **No alerts during the stream. Matches are still written to the audit log.** | | 2026-12-16 加（设计 N18）：watchSummary 前两句单独成一句 |
+| 评论流已连接 · 只用规则（弹幕那一格的标题行：评论流状态 · 留意方式） | **Connected · Rules only**；另一种常态 **Connected · Rules + Claude** | | 2026-12-16 加（设计 T6）。两半都是已有的词（「评论流已连接」「只用规则 / 规则 + Claude」）。评论流断开时标题行写已有的 **Not connected / 未连接**、黄灯，下面一行照旧写 “Disconnected. Reconnecting…”（设计 N16：「Reconnecting… / 重连中…」只留给和本地服务断开那一种意思） |
+| N 件需要留意（弹幕那一格收起时，有没看过的红条） | **{n} to review** | {n} items to review（放不下）、{n} flagged | 2026-12-16 加（设计 N11）：§1.6「{n} items to review」的短写，中文同 guard.js 原句 |
+| N 人在看（状态条手机小格上的字，≥1200px） | **{n} watching**；开着没人看写 **On / 开着**，关着写 **Off / 关着** | {n} viewers | 2026-12-16 加（设计 T1 的后半）：§1.1「watching」 |
+| 进行中 N / 已停止 N（状态条闪购小格上的字） | **{n} ongoing / {n} stopped** | {n} live, {n} running | 2026-12-16 加（设计 T4）：闪购摘要里已有的两段（flash.js flashSummaryParts） |
 
 ### 1.3 功能
 
 | 中文 | English | 不用 | 理由 |
 |---|---|---|---|
 | 手机同看 | **Phone Viewing** | Phone Viewer, Phone view, Mirror to Phone, Screen Share | README 写的是 “Phone viewer”，但界面里 viewer(s) 还要用来指人；用作功能名会和人数打架。Viewing 跟 Screen Mirroring 的构词一样。建议 README 顺手改成 “Phone viewing” |
-| 浮窗 | **Floating Window** | Float, Mini Player, Pop-out, Overlay, Picture in Picture | 顶栏按钮、窗口标题、页面标题都叫这个。开着的是一个始终在最上面的小窗，放最新一条字幕和最近几条弹幕。Overlay 会被读成盖在直播画面上；Picture in Picture 是苹果的视频画中画；Float 单独做名词不成立 |
+| 浮窗 | **Floating Window** | Float（状态条小格的简称除外，见下一段的简称）, Mini Player, Pop-out, Overlay, Picture in Picture | 顶栏按钮、窗口标题、页面标题都叫这个。开着的是一个始终在最上面的小窗，放最新一条字幕和最近几条弹幕。Overlay 会被读成盖在直播画面上；Picture in Picture 是苹果的视频画中画；Float 单独做名词不成立。2026-12-16：状态条上那颗小格的简称写 **Float**（只此一处，设计 N2），title、读屏、窗口标题照旧写全称 |
 | 主窗口 | **main window**；浮窗结束卡片上的按钮写 **Show Main Window** | main app, control window | 2026-10-26 补进术语表（b3-float-end）：浮窗以外那个大窗口。按钮名 Title Case，动词用 Show（把已经开着的窗口提到最前，不是新开一个） |
 | 闪购 | **Flash Sale** | Flash Deal, Lightning Deal, Flash Sale Status | 2026-10-27 补进术语表：顶栏按钮名（按钮打开的是闪购的状态浮层；2026-10-28 起，闪购 0.8.0 及以上时浮层顶部还能开始、停止、继续，见下面「闪购」「开始 / 停止 / 继续」两行）。TikTok Shop 直播里的限时促销就叫 flash sale；Flash Deal 在 TikTok Shop 里指另一种不在直播里的促销，容易混 |
 | 闪购（本机另一个程序，原叫闪购助手） | **Flash Sale**（原 Flash Sale Helper） | Flash Sale Assistant, Flash Sale Bot, the helper | 2026-10-27 补进术语表：本机另一个程序，不随本程序分发，本程序读它的状态、能把它打开（0.21.0 起，本程序文件夹里有 `flash/` 时直接拉起它的后台，不经 `.app`；这样拉起的那一个在访达里没有图标）（2026-10-28 起，闪购助手 0.8.0 及以上时还能替人按开始、停止、继续，见下面「开始 / 停止 / 继续」那一行）。它有两个名字（2026-11-05）：闪购助手 0.10.0 起每台 Mac 都装成 `Flash Sale Helper.app`，Info.plist 里的名字也换成了英文，程序坞和访达里显示「Flash Sale Helper」；旧版装的 `闪购助手.app` 只有中文名，显示「闪购助手」（本程序两个都认，见 docs/flash-sale.md §2）。界面上（中文、英文）一律照新名字叫闪购 / **Flash Sale**（LiveCueDesk 改名后，原来的闪购助手 / Flash Sale Helper 不再用作界面上的叫法）；只有打开按钮这一版仍是 **Open Flash Sale Helper**（「打开闪购助手」），按钮和提示第二期一起换。正文里不加 the。浮层标题、按钮的 tooltip 也用它 |
@@ -117,6 +128,12 @@
 | 工作区 / 工作区 ID（Claude） | **workspace** / **workspace ID** | project, org, space | Anthropic 自己的叫法：新版 Claude Console 里建密钥时可以不选工作区，这种密钥每个请求要带 `wrkspc_` 开头的工作区 ID（`app/translator.py` `WORKSPACE_ENV`，2026-10-29 加）。说这件事照接口原话写「这把密钥没有绑定工作区」/ **this API key isn’t scoped to a workspace**，前面挂上「Anthropic 说」/ **Anthropic says**——是对方说的，不是我们猜的（第八条）。**Claude Console**、Console 上的页面名 **Workspaces** 和默认工作区的名字 **Default** 照写不译，中文也写英文原名（用户照着去 Console 里找的就是这几个字） |
 | token（接口的计量单位，只在回顾页「翻译用量」那一行出现） | **tokens**（计数时用复数：60 input and 12 output tokens） | — | 2026-12-01。接口按它计费、回应里报的就是它，中文也写 token，不译成「词元」。和上面「密钥」那一行（密钥不叫 token）不冲突：这里是计量单位，不是凭证。「模型复核」沿用 §1.6 的 **model review** |
 | 字幕 | **captions** | subtitles | 苹果 Live Captions、Zoom、Meet 在直播场景都叫 captions；subtitles 偏影视。README 宣传语可以继续说 subtitles，界面统一用 captions |
+| 状态条小格的简称：手机 / 浮窗 / 闪购 / 报警 | **Phone / Float / Flash / Alerts** | | 2026-12-16 新界面加（设计 N1–N4）：只用作状态条上那几颗小格的简称（全称在 title 和读屏里：Phone Viewing、Floating Window、Flash Sale、Banned-Term Alerts）。别处一律写全称。Float 见上面「浮窗」那一行 |
+| 模块（状态条那一排小格、右边停靠栏的读屏名） | **Modules** | Features, Panels | 2026-12-16 加（设计 N5）。只作 aria-label，Title Case 的分组名 |
+| 字幕（字幕区标题行的模块名） | **Captions** | Subtitles, Transcript | 2026-12-16：字幕区标题行左边那个词，和停靠栏每一格的标题同一种写法 |
+| 留意（弹幕那一格里「弹幕 / 留意」两项切换的第二项） | **Review** | Flagged, To Review | 2026-12-16 加（设计 N7）：§1.6「弹幕留意 / Comment Review」的短写，挨着 Comments 用 |
+| 弹幕菜单 / 报警菜单（停靠栏标题行「⋯」按钮的 title、aria-label） | **Comments menu / Alerts menu** | More, Options | 2026-12-16 加（设计 N13、N14）。tooltip，句首大写。清空弹幕、清空报警放在里面 |
+| 查看 / 收起（停靠栏每一格标题行的箭头、状态行的箭头） | **View / Hide** | Show / Hide, Expand / Collapse | 2026-12-16（设计 N26）：沿用 §1.6 已有的这一对，不用 Show |
 | 字幕字号 | **Caption size** | Font size | |
 | 清空字幕 | **Clear**（顶栏按钮），tooltip 写 **Clear caption history** | Clear Captions（放不下，见 §4） | 2026-10-23 专家审查 V3 想把按钮上的字改成 Clear Captions，G10 重量了一次：默认 1000px 窗口里品牌标签被挤到 95px（live-full）、83px（带浮窗按钮）、67 / 55px（下拉补了第五种语言），都低于 100px 的下限，1101px 也有三档低于 120px。所以按钮上仍写 Clear，「字幕」两个字交给 tooltip 说。§4 R1 原来建议的 aria-label “Clear captions” 也没有加：它对应的中文是按钮上的「清空字幕」，这句中文的英文已经是 Clear，同一句中文对应两种英文过不了 G3。换成沿用 title 那一对（清空历史字幕 / Clear caption history）不违反 G3，但和 title 是同一句话，没有多给信息，所以也不加。点第一下之后（两段式确认的武装态）写「再点确认 / Clear?」，见 §3 第 24a 行 |
 | 清空弹幕 | **Clear Comments**（弹幕栏按钮），tooltip 写 **Clear comment history** | Clear（和顶栏清空字幕同名） | 2026-10-23 以前英文也只写 Clear、没有 tooltip，和顶栏那颗分不开（专家审查 V3）。弹幕栏里不挤，写全。点第一下之后和顶栏那颗同一句「再点确认 / Clear?」（同一句中文只许一种英文） |
@@ -552,7 +569,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 | 64 | settings-rows.js:48/49 | 开启 / 关闭 · 词表 {n} 条 / 词表为空 · 检查中… | On / Off · {n} terms / List empty · Checking… | 99 → 86 |
 | 65 | index.html:430 | 命中时弹出报警 | Show alert on match | 开关标签，Sentence case |
 | 66 | settings-rows.js:51/53/54 | 三种说明 | On: Listens to what the streamer says and alerts on a match right away. Translation speed doesn’t affect alerts. · Off: No alerts during the stream. Matches are still written to the audit log. Turn this on to get alerts. · Empty: The banned-term list is empty, so no alerts will be raised. | |
-| 67 | index.html:437 | 编辑项目文件夹里的 banned_terms.txt，一行一个词或短语，保存后点「停止」再「开始翻译」即可生效。命中时页面顶部会弹出红色报警并写入审计日志。 | Edit banned_terms.txt in the app folder, one word or phrase per line. Save, then click Stop and Start to apply. Matches show a red alert at the top of the window and are written to the audit log. | 2026-10-26 以前中文写「红色警报」（专家审查 V5，见 §1.3「报警」） |
+| 67 | index.html:437 | 编辑项目文件夹里的 banned_terms.txt，一行一个词或短语，保存后点「停止」再「开始翻译」即可生效。精确命中会在窗口顶部显示红色提示，其他命中在违禁词报警面板里。 | Edit banned_terms.txt in the app folder, one word or phrase per line. Save, then click Stop and Start to apply. Exact matches show a red line at the top of the window. Other matches appear in the Banned-Term Alerts panel. | 2026-10-26 以前中文写「红色警报」（专家审查 V5，见 §1.3「报警」）；2026-12-16 新界面改成这两句（精确命中在状态行，其他在停靠栏的违禁词报警那一格） |
 | 68 | index.html:455 | 磁盘空间 | Storage | 56 → 52 |
 | 69 | app.js:1667 | 剩余 {free} · 本机模型与日志 {total} | {free} available · Models and logs {total} | 238 → 约 250 |
 | 70 | app.js:1676、index.html:462 | 正在用 / 本程序 / 非本程序 + 说明 | In use / This app / Not this app · Items marked In use can’t be deleted. Models marked This app download again when needed. Items marked Not this app may be used by other tools, so check before deleting. | 标签和说明里的用词必须逐字一致。「自动重下」只说模型（中文「标『本程序』的模型删了……」、英文 Models marked）：审计日志和识别音频片段也标「本程序」，删了就没了，各自的说明写着 |

@@ -191,10 +191,10 @@ for (const lang of ["en", "zh"]) {
     scrollAway(page.el("comment-list"), { client: 400, height: 3000 });
     comment(page, 3);
     assert.equal(commentJump.textContent, W.comments(1));
-    page.el("toggle-comments").click();                       // 收起：面板整列不显示
+    page.el("toggle-comments").click();                       // 收起：弹幕格只剩标题行（列表和按钮都不显示）
     comment(page, 4);
     assert.equal(isShown(commentJump), false);
-    page.el("comment-fab").click();                           // 展开
+    page.el("toggle-comments").click();                       // 展开（原来是字幕区右上角的浮钮 #comment-fab，浮钮没了，开合都是标题行的同一个箭头）
     assert.equal(isShown(commentJump), true);
     assert.equal(commentJump.textContent, W.comments(2), "收起期间来的也算");
   });

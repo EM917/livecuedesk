@@ -115,8 +115,11 @@ export const ROOM = "https://www.tiktok.com/@luna_demo/live";
  *   disconnect()/connect()  切断 / 恢复发送
  *   dispatch(type, event)   触发 document 上登记的监听（Esc、点外面关这类）
  *   active()            document.activeElement（el.focus() 改它，起始是 body）
+ *   dispatchWindow(type, event)  触发 window 上登记的监听（resize 这类）
+ *   resized(el)         resizeObserver 为真时：假装 el 的大小变了，调盯着它的 ResizeObserver 回调
+ * resizeObserver：给页面一个 ResizeObserver 的替身（默认没有，同老 WebKit / 以前的假页面）
  */
-export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brokenStorage = false } = {}) {
+export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brokenStorage = false, resizeObserver = false } = {}) {
   const html = web("index.html");
   const scripts = [...html.matchAll(/<script src="\/static\/([\w.-]+)\?v=\d+"><\/script>/g)].map((m) => m[1]);
   assert.equal(scripts[0], "i18n.js");
@@ -166,6 +169,8 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     : { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) });
   const timers = [];
   const intervals = [];
+  const winListeners = {};                      // window.addEventListener 记下来，dispatchWindow() 手动触发
+  const observers = [];                         // ResizeObserver 替身：{ cb, els }
   let now = startMs;
   const sandbox = {
     document, console, WebSocket: FakeWebSocket,
@@ -177,10 +182,14 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     clearInterval() {}, requestAnimationFrame: () => 0,
     getComputedStyle: () => ({ getPropertyValue: () => "34px" }),
     getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
-    addEventListener() {}, removeEventListener() {}, confirm: () => false,
+    addEventListener: (type, cb) => { (winListeners[type] = winListeners[type] || []).push(cb); },
+    removeEventListener() {}, confirm: () => false,
     __now: () => now,
   };
   sandbox.window = sandbox;
+  if (resizeObserver) {
+    sandbox.ResizeObserver = function (cb) { const o = { cb, els: [] }; observers.push(o); this.observe = (el) => o.els.push(el); };
+  }
   vm.createContext(sandbox);
   vm.runInContext("Date.now = function () { return __now(); };", sandbox);
   for (const name of scripts) compiled(name).runInContext(sandbox);
@@ -196,6 +205,8 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     // document 上的监听（捕获阶段的 pointerdown、Esc 的 keydown……）：照登记顺序逐个调，event 原样传进去
     dispatch: (type, event) => { (docListeners[type] || []).slice().forEach((cb) => cb(event)); },
     active: () => document.activeElement,
+    dispatchWindow: (type, event) => { (winListeners[type] || []).slice().forEach((cb) => cb(event || {})); },
+    resized: (el) => { observers.filter((o) => o.els.includes(el)).forEach((o) => o.cb([])); },
     advance: (ms) => { now += ms; },
     now: () => now,
     tick: (ms) => { intervals.filter((t) => t.ms === ms).forEach((t) => t.fn()); },

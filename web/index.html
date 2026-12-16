@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-en="LiveCueDesk">LiveCueDesk</title>
   <link rel="icon" type="image/png" href="/static/icon.png?v=2">
-  <link rel="stylesheet" href="/static/style.css?v=72">
+  <link rel="stylesheet" href="/static/style.css?v=73">
   <!-- i18n: done -->
 </head>
 <body class="home">
@@ -28,346 +28,201 @@
     <symbol id="i-warn" viewBox="0 0 16 16"><path d="M7.13 2.5a1 1 0 0 1 1.74 0l5.58 9.75a1 1 0 0 1-.87 1.5H2.42a1 1 0 0 1-.87-1.5Z"/><path d="M8 6.25V9.5"/><circle cx="8" cy="11.4" r=".8" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-octagon" viewBox="0 0 16 16"><path d="M5.5 1.75h5l3.75 3.75v5l-3.75 3.75h-5L1.75 10.5v-5Z"/><path d="M8 5v3.75"/><circle cx="8" cy="11" r=".8" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-alert-fill" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M7.13 2.5a1 1 0 0 1 1.74 0l5.58 9.75a1 1 0 0 1-.87 1.5H2.42a1 1 0 0 1-.87-1.5ZM8 5.6a.8.8 0 0 0-.8.8v3.1a.8.8 0 0 0 1.6 0V6.4a.8.8 0 0 0-.8-.8Zm0 5.05a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4.25 10.6V7.4a3.75 3.75 0 0 1 7.5 0v3.2l1.25 1.65H3l1.25-1.65Z"/><path d="M6.6 14.25h2.8"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></symbol>
+    <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-switch" viewBox="0 0 16 16"><path d="M2.75 5.25h9.5M9.75 2.75l2.5 2.5-2.5 2.5M13.25 10.75h-9.5M6.25 8.25l-2.5 2.5 2.5 2.5"/></symbol>
   </svg>
-  <header class="topbar">
-    <div class="brand">
-      <!-- 原来这里有个 <h1>TikTok 直播同传</h1>：pywebview 的原生窗口标题栏已经显示
-           同一句话（<title> 保留，标题栏和浏览器标签页都还认得出这是什么程序），
-           默认窗口 1000×760 下直播中一行放不下顶栏时，这是最先能省的 110px，
-           不损失任何信息（见 designer.md #3） -->
-      <!-- 状态胶囊：点 + 文字包在一起。#status-dot 的 className 与 #status-text 的
-           文字仍由 app.js setStatus 写，这层 span 只负责外观（直播中变绿靠 :has） -->
+  <!-- 状态条（新界面，替掉原来的顶栏）：左边标志（它的点 = 总灯）、状态词、本场品牌（≥1200px 才在这里）；
+       中间是各模块的小格（报警、闪购、手机、浮窗，这个次序）；右边换主播、停止。
+       各个按钮什么时候露出、能不能点，照旧由 app.js 原来那几个函数管（setStatus、updateFloatBtn、paintFlash……），
+       这里只是放在哪、长什么样。窗口宽度一档档怎么收：style.css「状态条」那一节 -->
+  <header id="strip" class="strip">
+    <div class="strip-status">
+      <!-- 标志：圆点是总灯（app.js paintMasterLamp 按状态和状态行写 class：idle 空心、on 绿、warn 黄、fail 红） -->
+      <svg id="strip-mark" class="mark idle" viewBox="261 330 496 372" aria-hidden="true" focusable="false">
+        <path d="M610.59,352 H382.6 C315.87,352 283,384.87 283,451.6 V580.4 C283,647.13 315.87,680 382.6,680 H635.4 C702.13,680 735,647.13 735,580.4 V476.41" fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round"/>
+        <circle class="mark-lamp" cx="695.4" cy="391.6" r="61.6"/>
+        <rect x="349" y="490" width="204" height="44" rx="22" fill="currentColor"/>
+        <rect x="349" y="570" width="126" height="44" rx="22" fill="currentColor"/>
+      </svg>
+      <!-- 状态：灯 + 文字。#status-dot 的 className 与 #status-text 的文字仍由 app.js setStatus 写，
+           这层 span 只负责外观；状态写进它的 data-state（不用 :has，Safari 15.4 以下不认） -->
       <span class="status-pill">
         <span id="status-dot" class="dot idle"></span>
         <span id="status-text" class="status-text" data-en="Starting…">等待连接…</span>
       </span>
-      <!-- 违禁词报警开关的状态：只在连接中/直播中露出，待机时没有场次可言 -->
-      <span id="alert-mode-tag" class="alert-mode-tag hidden"></span>
-      <!-- 本场品牌：同样只在连接中/直播中且这一场选了品牌时露出，见 app.js
-           updateActiveBrandTag。中性配色，纯说明性质，不是开关 -->
+      <!-- 本场品牌：只在连接中/直播中且这一场选了品牌时露出（app.js updateActiveBrandTag）。窗口 1200px 起在这里，
+           更窄时同一个名字写在字幕区标题行（#stage-brand） -->
       <span id="active-brand-tag" class="active-brand-tag hidden"></span>
     </div>
-    <div class="controls">
-      <!-- 字幕译成哪种语言。界面语言不在这里，在「设置 > 界面语言」（#ui-lang-select）：用户 2026-10-20
-           把这个下拉当成界面语言切成过 English，所以标签不叫「目标语言」，改叫「字幕译成」，只列四种
-           （简体中文、繁体中文、英语、西语）。设置里存着别的语言、或者 --target 指定了别的语言时，
-           app.js showTargetLang 补一项把它显示出来（live-ui.js targetLangExtra），后端照旧什么语言都收。
-           标签在直播中窄窗口（≤1080px）省掉，首页一直露出来（style.css） -->
-      <label class="ctl" title="字幕译成这种语言。界面语言在「设置 > 界面语言」里改"
-             data-en-title="Captions are translated into this language. To change the app language, go to Settings > App Language.">
-        <span class="ctl-text" data-en="Captions in">字幕译成</span>
-        <!-- 固定 aria-label：.ctl-text 在窄宽度（≤1080px）会被隐藏，不依赖它做可访问名称
-             （和同一行 #font-size 的 aria-label="字幕字号" 保持同一种更稳的写法）。
-             translate="no"：选项是各语言的自称，属于数据，哪种界面语言都不翻；只豁免选项文字，
-             select 自己的 aria-label 照常要英文（spec §4.1 R7） -->
-        <select id="target-lang" aria-label="字幕译成" data-en-aria-label="Captions in" translate="no">
-          <option value="zh-CN">中文（简体）</option>
-          <option value="zh-TW">中文（繁體）</option>
-          <option value="en">English</option>
-          <option value="es">Español</option>
-        </select>
-      </label>
-      <!-- 就地提示（2026-10-29）：这一页的人在英文界面里选了中文、或在中文界面里选了 English 时（live-ui.js
-           captionsLangHint），下拉下面弹一次，几秒后自己收起（app.js showTargetHint）。正文就是上面 tooltip 那一句，
-           由 app.js 按界面语言写进来：role="status" 的内容是弹出时才换的，读屏会念。按钮写那种语言的自称
-           （中文 / English，settings-rows.js langName），是数据，标 translate="no"，名字就是它，提示那句由
-           aria-describedby 接上；点了发 set_ui_lang。连接中、直播中也给（用户 2026-10-29 定）：这时设置分组
-           整块藏着，这颗按钮是切界面语言唯一的入口，切换只让页面重载一次，不停监听。只有 --ui-lang 固定时不给。
-           开合登记在顶栏浮层那张表里 -->
-      <div id="target-hint" class="target-hint popover hidden" role="status">
-        <p id="target-hint-text" class="target-hint-text"></p>
-        <button id="target-hint-switch" class="btn small hidden" type="button" translate="no" aria-describedby="target-hint-text"></button>
-      </div>
-      <!-- 字号：小 A —— 滑块 —— 大 A（苹果「图书」的做法），省掉「字号」两个字。
-           装了闪购助手、窗口窄于 1400px 时（body.has-flash-btn），顶栏放不下这一整条：收成一颗 28px 的「Aa」按钮，
-           点开的小浮层就是下面这个 label 本身（不挪 DOM，style.css 原地改成浮层样式，开合同另外几个顶栏浮层，
-           app.js registerPopover）。按钮的名字同滑块（字幕字号），Aa 两种语言一样。宽窗口、没装闪购助手时按钮不出现，
-           一切照旧（docs/i18n-style.md §4.2） -->
-      <button id="font-btn" class="btn font-btn" type="button" title="字幕字号" aria-label="字幕字号"
-              data-en-title="Caption size" data-en-aria-label="Caption size"
-              aria-expanded="false" aria-controls="font-ctl"><span aria-hidden="true">Aa</span></button>
-      <label id="font-ctl" class="ctl ctl-font" title="字幕字号" data-en-title="Caption size">
-        <span class="a-small" aria-hidden="true">A</span>
-        <input type="range" id="font-size" min="20" max="60" step="2" aria-label="字幕字号" data-en-aria-label="Caption size">
-        <span class="a-large" aria-hidden="true">A</span>
-      </label>
-      <!-- 没有字幕（含上一场留下的历史）时按钮没有意义，一直亮着占地方，见
-           pm.md #8；显示由 app.js syncCaptionDependentUi 按 #history 里有没有
-           .cap 决定，不跟直播/待机状态本身绑定——停止后只要历史还在就仍可点。
-           英文按钮上只写 Clear：Clear Captions 在默认 1000px 窗口把品牌标签挤到 100px 以下（G10 实测，
-           docs/i18n-style.md §1.3、§4 R1），「字幕」两个字交给 title 说；弹幕栏那颗在弹幕栏里写全 -->
-      <button id="clear-btn" class="btn hidden" title="清空历史字幕" data-en-title="Clear caption history" data-en="Clear">清空字幕</button>
-      <!-- 手机同看的入口常驻顶栏：这张卡片曾经放在 #start-panel 里，直播开始后
-           整块面板被隐藏，中控恰好在这时候想扫码给同事看，却找不到入口。
-           按钮本身在待机/直播两种状态下都不隐藏，只负责开关下面的 #share-panel。
-           图标是内联 SVG（#i-iphone），文字由 app.js updateShareBtn 写进 #share-btn-text；
-           #share-btn-count 只在窄窗口（只剩图标）且有人在看时露出人数 -->
-      <button id="share-btn" class="btn" type="button" title="打开/收起手机同看面板"
+    <!-- 模块小格：每一颗 = 简称 + 灯 + 状态字（≥1200px）/ 数字（860–1199px）/ 只有图标和灯（<860px）。
+         全称在 .chip-full 里（视觉隐藏，读屏照念）。点报警、闪购 = 把右边停靠栏里那一格展开并滚到看得见（已经展开就不动）；
+         点手机 = 打开整列面板 #share-panel；点浮窗 = 直接开关浮窗 -->
+    <nav class="chips" aria-label="模块" data-en-aria-label="Modules">
+      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（开启 / 关闭 / N 条报警） -->
+      <button id="alert-btn" class="chip hidden" type="button" title="违禁词报警" data-en-title="Banned-Term Alerts"
+              aria-controls="alert-panel">
+        <svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>
+        <span class="chip-name" aria-hidden="true" data-en="Alerts">报警</span>
+        <span class="lamp" aria-hidden="true"></span>
+        <span id="alert-mode-tag" class="chip-state" aria-hidden="true"></span>
+        <span id="alert-chip-n" class="chip-n hidden" aria-hidden="true"></span>
+        <span class="chip-full" data-en="Banned-Term Alerts">违禁词报警</span>
+      </button>
+      <!-- 闪购：本机另一个程序「闪购助手」的状态（app/pipeline_flash.py 每 3 秒查一次它的 127.0.0.1:9334/status，
+           文案在 web/flash.js）。只有 macOS 上找到了它（或者没找到、但启动时 9334 上的回话像它的，launch-7），
+           hello 的 config 里才有 flash_sale 这个键，小格才出现；首页和直播中都有。要人处理时灯变黄、描边变黄，
+           title / aria-label 跟着写「闪购 · 要处理」（app.js paintFlash） -->
+      <button id="flash-btn" class="chip flash-btn hidden" type="button" title="闪购" data-en-title="Flash Sale"
+              aria-expanded="false" aria-controls="flash-panel">
+        <svg class="i" aria-hidden="true"><use href="#i-flash"/></svg>
+        <span class="chip-name" aria-hidden="true" data-en="Flash">闪购</span>
+        <span class="lamp" aria-hidden="true"></span>
+        <span id="flash-chip-state" class="chip-state" aria-hidden="true"></span>
+        <span id="flash-chip-n" class="chip-n hidden" aria-hidden="true"></span>
+        <span class="btn-label chip-full" data-en="Flash Sale">闪购</span>
+      </button>
+      <!-- 手机同看：待机和直播中都在，只负责开关下面的整列面板 #share-panel（不碰同看开关本身）。
+           #share-btn-text 是全称加状态（读屏念），由 app.js updateShareBtn 写；#share-btn-count 是人数 -->
+      <button id="share-btn" class="chip" type="button" title="打开/收起手机同看面板"
               data-en-title="Show or hide Phone Viewing"
               aria-expanded="false" aria-controls="share-panel">
         <svg class="i" aria-hidden="true"><use href="#i-iphone"/></svg>
-        <span id="share-btn-text" class="btn-label" data-en="Phone Viewing">手机同看</span>
-        <span id="share-btn-count" class="btn-count hidden"></span>
+        <span class="chip-name" aria-hidden="true" data-en="Phone">手机</span>
+        <span class="lamp" aria-hidden="true"></span>
+        <span id="share-chip-state" class="chip-state" aria-hidden="true"></span>
+        <span id="share-btn-count" class="chip-n btn-count hidden" aria-hidden="true"></span>
+        <span id="share-btn-text" class="btn-label chip-full" data-en="Phone Viewing">手机同看</span>
       </button>
-      <!-- 手机同看：局域网内扫码只读观看，只在打开期间监听 0.0.0.0，关闭即停。
-           文案表见 spec §11——状态 1/2/3/6/7 由这里的结构化字段拼出来，
-           状态 4/5/8（没读到地址 / 端口被占 / 二维码生成失败）是后端已经拼好
-           的整段话（server.viewer.note），前端原样显示，不再二次改写。
-
-           这块面板以前放在 #start-panel 里：直播一开始整块面板就被隐藏，
-           中控恰恰是在直播中才想扫码给同事看，结果找不到入口。现在挪到顶栏
-           按钮下面、字幕历史上面，跟报警条一个层级，待机和直播中都能打开。 -->
-      <div id="share-panel" class="share-panel popover hidden" role="dialog" aria-label="手机同看" data-en-aria-label="Phone Viewing">
-        <div id="share-card" class="share-card">
-          <div class="share-head">
-            <span class="share-title" data-en="Phone Viewing">
-              <svg class="i" aria-hidden="true"><use href="#i-iphone"/></svg>手机同看
-              <!-- 三段连不上时的排查说明收进 ⓘ，跟首页输入框旁那颗同一种交互（designer.md #11） -->
-              <button id="share-help-btn" class="help-btn" type="button" aria-expanded="false"
-                      aria-controls="share-help" title="手机连不上时" data-en-title="If a phone can’t connect">
-                <svg class="i" aria-hidden="true"><use href="#i-info"/></svg>
-              </button>
-            </span>
-            <div class="share-head-right">
-              <span id="share-state" class="share-state off" data-en="Off">关着</span>
-              <!-- 只收起面板，不碰同看开关——跟下面「停止同看」（真的断开在看的手机）
-                   是两件事，照换主播面板 #switch-close 的外观和语义（app.js） -->
-              <button id="share-collapse" class="popover-close" type="button" title="收起面板" aria-label="收起面板"
-                      data-en-title="Close panel" data-en-aria-label="Close panel">
-                <svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg>
-              </button>
-            </div>
-          </div>
-          <!-- 手机同看开着时一直在（app.js updateShareNote 写字、显隐）；关着时隐藏。不是条子，用面板里的说明文字样式 -->
-          <p id="share-live-note" class="share-desc share-live-note hidden" role="status"></p>
-          <p id="share-desc" class="share-desc"
-             data-en="When this is on, phones on the same Wi-Fi can scan to view captions and alerts. They can only view, not control the app.">
-            打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，只能看，不能操作本程序。
-          </p>
-          <button id="share-toggle" class="btn primary" type="button" data-en="Start Sharing">开始同看</button>
-
-          <div id="share-body" class="share-body hidden">
-            <div class="share-main">
-              <canvas id="share-qr" class="share-qr" width="0" height="0"></canvas>
-              <div class="share-right">
-                <div id="share-url" class="share-url" tabindex="0" translate="no"></div>
-                <div class="share-actions">
-                  <button id="share-copy" class="btn small" type="button" data-en="Copy Link">复制链接</button>
-                  <button id="share-rotate" class="btn small" type="button" data-en="New Link">换一个链接</button>
-                  <!-- 断开全部在看的手机，跟上面只收起面板的 × 不是同一件事，
-                       红字标出来避免和「关闭=收起」混淆（pm.md #3） -->
-                  <button id="share-close" class="btn small danger" type="button" data-en="Stop Sharing">停止同看</button>
-                </div>
-                <div id="share-count" class="share-count"></div>
-              </div>
-            </div>
-            <p id="share-addr-changed" class="share-addr-changed hidden"></p>
-            <p id="share-note" class="share-note hidden"></p>
-            <ul id="share-ip-list" class="share-ip-list hidden" translate="no"></ul>
-          </div>
-          <div id="share-help" class="share-help-box hidden">
-            <p class="share-help"
-               data-en="The phone needs to be on the same Wi-Fi as this computer. If it can’t connect, ask the network administrator whether this Wi-Fi allows devices to connect to each other.">
-              手机要和这台电脑连同一个 Wi-Fi。连不上时，可以问网络管理员这个 Wi-Fi 是否允许设备互相访问。
-            </p>
-            <p class="share-help"
-               data-en="If the link gets stuck or shows a warning in WeChat, tap the menu in the top-right corner to open it in a browser, or scan with the phone’s camera instead.">
-              在微信里打开卡住或提示风险时，点右上角用浏览器打开，或改用手机相机扫码。
-            </p>
-            <p class="share-help"
-               data-en="If the page won’t open on the phone, all the app can tell is that no connection came in. Try these in order: make sure the phone is on the same Wi-Fi, type in another address from the list, then open the same link in a browser on this computer to check that the service is running.">
-              手机打不开时，程序这边只知道没有连接进来。可以依次试：确认手机连的是同一个 Wi-Fi；
-              用列表里另一个地址手工输入；在本机浏览器打开同一个链接，确认服务本身在跑。
-            </p>
-          </div>
-        </div>
-      </div>
-      <!-- 浮窗：把最新一条字幕和最近几条弹幕放进一个始终在最上面的小窗（app/float_window.py），
-           开着时按钮变绿。只在桌面应用窗口里、监听中/连接中才露出：config.float_window.available 由 main.py 在窗口模式
-           挂上宿主时才有（--browser 模式没有这个键），显示规则同下面的换主播（见 app.js updateFloatBtn）。
-           顶栏放不下图标加文字，窄于 1400px 只留图标（文字视觉隐藏，读屏照念，同 #share-btn）；
-           中文页放得下「浮窗」两个字的宽度（1000–1100px、1140–1399px，且「报警开」标签没亮）露出文字、去掉图标，
-           见 style.css 的 html[lang^="zh"] 那一段。 -->
-      <button id="float-btn" class="btn float-btn hidden" type="button" aria-pressed="false"
+      <!-- 浮窗：把最新一条字幕和最近几条弹幕放进一个始终在最上面的小窗（app/float_window.py），点了直接开关。
+           只在桌面应用窗口里、监听中/连接中才露出（app.js updateFloatBtn，同换主播的显示规则）。
+           「Float / 浮窗」只作这颗小格的简称（docs/i18n-style.md §1.3），全称照旧是「浮窗 / Floating Window」 -->
+      <button id="float-btn" class="chip float-btn hidden" type="button" aria-pressed="false"
               title="在始终置顶的小窗里看最新字幕和弹幕"
               data-en-title="Show the latest caption and comments in a window that stays on top">
         <svg class="i" aria-hidden="true"><use href="#i-float"/></svg>
-        <span class="btn-label" data-en="Floating Window">浮窗</span>
+        <span class="chip-name" aria-hidden="true" data-en="Float">浮窗</span>
+        <span class="lamp" aria-hidden="true"></span>
+        <span id="float-chip-state" class="chip-state" aria-hidden="true"></span>
+        <span class="btn-label chip-full" data-en="Floating Window">浮窗</span>
       </button>
-      <!-- 闪购：本机另一个程序「闪购助手」的状态（app/pipeline_flash.py 每 3 秒查一次它的 127.0.0.1:9334/status，
-           文案在 web/flash.js），闪购助手 0.8.0 起浮层里还能开始、停止、继续。只有 macOS 上找到了它（或者没找到、但启动时 9334 上的回话像它的，
-           launch-7），hello 的 config 里才有 flash_sale 这个键，按钮才出现；
-           首页和直播中都显示（开播前就看得到它开没开、要不要登录）。要人处理时按钮变橙色并带一个橙点（形状和颜色一起变），
-           title / aria-label 跟着写「闪购助手 · 要处理」。窄于 1400px 只留图标（文字视觉隐藏，读屏照念，同 #float-btn），
-           中文页放得下时露出「闪购」两个字（style.css）。不放在 #switch-btn 和「停止」之间：那段右边距是专门隔开那两颗的 -->
-      <button id="flash-btn" class="btn flash-btn hidden" type="button" title="闪购" data-en-title="Flash Sale"
-              aria-expanded="false" aria-controls="flash-panel">
-        <svg class="i" aria-hidden="true"><use href="#i-flash"/></svg>
-        <span class="btn-label" data-en="Flash Sale">闪购</span>
-      </button>
-      <!-- 闪购浮层：状态，加顶部一排按钮。按钮只替人按下闪购助手面板上的那个大按钮（开始、停止、继续，闪购助手 0.8.0 起，
-           app.js 发 flash_control，后端带着控制密钥 POST 过去）和「打开闪购助手」；不新建闪购、不改价、不加商品、不批准、
-           不续开。哪几颗露出来、能不能点由 flash.js flashControlView 按状态定（连不上、版本认得出且低于 0.8.0 时只剩「打开」；
-           后端既没找到本程序文件夹里的 flash/、也没找到 .app（状态里 app_found 是 false）时连「打开」也藏起来）。打开浮层时 app.js 发 flash_find，后端再找一次。
-           内容由 flash.js renderFlashPanel 在收到状态时就画好（不等打开），商品标题标 translate="no"，记录正文带 class i18n-data。
-           报警（违禁词）不借这里：闪购的提醒只走这颗按钮的颜色和这个浮层（CLAUDE.md 第六条） -->
-      <div id="flash-panel" class="flash-panel popover hidden" role="dialog" aria-label="闪购" data-en-aria-label="Flash Sale">
-        <div class="share-head">
-          <span class="share-title" data-en="Flash Sale">
-            <svg class="i" aria-hidden="true"><use href="#i-flash"/></svg>闪购
-          </span>
-          <div class="share-head-right">
-            <span id="flash-state" class="flash-state" data-tone="checking" data-en="Checking…">正在查看…</span>
-            <button id="flash-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
-                    data-en-title="Close" data-en-aria-label="Close">
-              <svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg>
-            </button>
-          </div>
-        </div>
-        <!-- 顶部一排（42 个商品时用户在最底下找不到「打开闪购助手」，用户 10-27 定挪上来）。「开始」点两下才发，停止、继续
-             点一下。按下的那颗变成不能点或藏起来时，焦点挪到这一排本身（tabindex="-1"，不滚动），键盘和读屏的人不会掉出浮层；
-             三颗为什么不能点写在 #flash-ctl-note 里，用 aria-describedby 连着 -->
-        <div id="flash-ctl" class="flash-ctl" tabindex="-1">
-          <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
-          <button id="flash-stop" class="btn small destructive hidden" type="button" aria-describedby="flash-ctl-note" data-en="Stop">停止</button>
-          <button id="flash-resume" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Resume">继续</button>
-          <button id="flash-open" class="btn small" type="button" data-en="Open Flash Sale Helper">打开闪购助手</button>
-        </div>
-        <p id="flash-ctl-note" class="flash-ctl-note hidden"></p>
-        <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开、内置拉起的进度和结果。挨着按钮，点的人正看着那儿 -->
-        <p id="flash-note" class="flash-note hidden" aria-live="polite"></p>
-        <p id="flash-headline" class="flash-headline hidden"></p>
-        <div id="flash-detail" class="flash-detail hidden"></div>
-        <p id="flash-summary" class="flash-summary hidden"></p>
-        <ul id="flash-products" class="flash-products hidden" tabindex="-1"></ul>
-        <button id="flash-more" class="btn small flash-more hidden" type="button"></button>
-        <p id="flash-alerts-title" class="flash-sub hidden" role="heading" aria-level="3" data-en="Recent Activity">最近记录</p>
-        <ol id="flash-alerts" class="flash-alerts hidden"></ol>
-        <p id="flash-version" class="flash-version"></p>
-        <!-- 最底下一句随顶部那一排换（flash.js renderFlashControls）：开始、停止、继续一颗都没有时是第一步那句（版本太旧、
-             发布闸关着；没收到状态之前也是它）；发布闸开着、够不着闪购助手（连不上、读不出、正在查看）时写「闪购助手开着以后，
-             这里能开始、停止和继续。」；有的时候写「这里只能开始、停止和继续……」 -->
-        <p id="flash-desc" class="share-desc" data-en="This panel only shows status. Make changes in Flash Sale.">这里只显示状态。要操作，请到闪购里。</p>
-      </div>
+    </nav>
+    <div class="strip-actions">
       <!-- 换主播：只在直播中/连接中露出，和停止按钮同一处切换（见 app.js setStatus）。
-           跟停止之间留出明显间距（.switch-btn 的 margin-right），防止手滑点错——
-           点错「换主播」是可挽回的（面板里还要再确认一次），点错「停止」是直接断流。 -->
+           跟停止之间隔开一道竖线，防止手滑点错——点错「换主播」可挽回（面板里还要再确认一次），点错「停止」是直接断流。
+           窄于 960px 只剩图标（title、aria-label 照旧写全） -->
       <button id="switch-btn" class="btn switch-btn hidden" type="button" title="不停止监听，直接换成另一个主播"
-              data-en-title="Switch to another streamer without stopping"
-              aria-expanded="false" aria-controls="switch-panel" data-en="Switch Streamer">换主播</button>
-      <!-- 换主播：直播中不停止监听、直接改听另一个主播。照 #share-panel 的位置与
-           收放方式放在 #start-panel/#history 之外——直播中 #start-panel 整块隐藏，
-           这个面板不能跟着一起被藏起来。两段式确认的状态机在 web/switch.js（可测），
-           这里只是纯 DOM 结构；点「换主播」打开，× 或 Esc 关闭（app.js）。 -->
-      <div id="switch-panel" class="switch-panel popover hidden" role="dialog" aria-label="换主播" data-en-aria-label="Switch Streamer">
-        <div class="switch-card">
-          <div class="switch-head">
-            <span class="switch-title" data-en="Switch Streamer">换主播</span>
-            <button id="switch-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
-                    data-en-title="Close" data-en-aria-label="Close">
-              <svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg>
-            </button>
-          </div>
-          <p id="switch-sub" class="switch-sub"></p>
-          <div class="switch-row">
-            <input id="switch-input" class="field" type="text" spellcheck="false"
-                   placeholder="新主播的直播间地址或 @用户名"
-                   data-en-placeholder="New streamer’s live link or @username">
-          </div>
-          <!-- 最近直播间：同开始面板的数据，但这里点了只填入并武装，绝不直接开始——
-               直播中误触一下 chip 不该立刻断流（见 app.js 的两段式确认）。
-               当前正在监听的那个主播标「当前」且不可点。 -->
-          <div id="switch-recent" class="recent-rooms hidden">
-            <div class="recent-head"><span class="recent-label" data-en="Recent Streams">最近的直播间</span></div>
-            <div id="switch-recent-list" class="recent-list"></div>
-          </div>
-          <div class="switch-row secondary">
-            <label data-en="Brand ">本场品牌
-              <select id="switch-brand-select" title="整场只卖这个牌子时选它：加载该品牌的商品词表。混卖别家货时选「不限」。"
-                      data-en-title="If this stream sells only one brand, choose it to load that brand’s product glossary. For mixed brands, choose Any.">
-                <option value="" data-en="Any (default)">不限（默认）</option>
-              </select>
-            </label>
-          </div>
-          <p class="switch-carry" data-en="Keeps spoken language: ">沿用：主播语言 <span id="switch-source-echo"></span></p>
-          <p id="switch-error" class="switch-error hidden"></p>
-          <button id="switch-confirm" class="btn primary" type="button" disabled data-en="Switch Streamer">确认换主播</button>
-          <p id="switch-hint" class="switch-hint"
-             data-en="No captions from either streamer until the new streamer starts speaking.">切换期间两个主播都没有字幕，直到新主播出现第一句。</p>
-        </div>
-      </div>
-      <button id="stop-btn" class="btn destructive hidden" title="停止当前直播间" data-en-title="Stop monitoring this stream" data-en="Stop">停止</button>
+              data-en-title="Switch to another streamer without stopping" aria-label="换主播" data-en-aria-label="Switch Streamer"
+              aria-expanded="false" aria-controls="switch-panel"><svg class="i" aria-hidden="true"><use href="#i-switch"/></svg><span class="lbl" data-en="Switch Streamer">换主播</span></button>
+      <span class="strip-vr" aria-hidden="true"></span>
+      <button id="stop-btn" class="btn destructive hidden" title="停止当前直播间" data-en-title="Stop monitoring this stream"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span></button>
     </div>
   </header>
 
-  <div id="migrate-bar" class="update-bar hidden">
-    <span id="migrate-text" data-en="The glossary has streamer-specific entries left over from an old template.">词表里有旧模板遗留的主播专属条目</span>
-    <button id="migrate-btn" class="btn primary" data-en="Migrate Old Entries">迁移旧词表</button>
-  </div>
-  <div id="update-bar" class="update-bar hidden">
-    <span id="update-text" data-en="A new version is available">发现新版本</span>
-    <button id="update-btn" class="btn primary" data-en="Update Now">一键更新</button>
-    <a id="update-link" href="#" target="_blank" rel="noopener" data-en="Release Notes">更新说明</a>
-  </div>
+  <!-- 状态行：状态条下面一整行，几条提示统一成一张清单（web/conditions.js）。下面这几块就是今天的几根提示条，
+       元素和里面的字、按钮照旧由 app.js 原来那几段代码写、显示和隐藏；它们每变一次就到清单里登记或撤掉，
+       app.js renderConditions 只负责按次序摆（出问题 > 要留意 > 普通，同级新的在前）、套上统一的样子。
+       收着只露第一条，右边「另有 N 条 ▾」（#cond-toggle）点开就地向下展开（把下面推下去，不盖住）。没有提示时整块不占位 -->
+  <section id="conditions" class="conditions empty" aria-label="提示" data-en-aria-label="Notices">
+    <button id="cond-toggle" class="cond-toggle hidden" type="button" aria-expanded="false" aria-controls="conditions">
+      <span id="cond-toggle-text"></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
+    </button>
+    <div id="migrate-bar" class="update-bar hidden">
+      <span id="migrate-text" data-en="The glossary has streamer-specific entries left over from an old template.">词表里有旧模板遗留的主播专属条目</span>
+      <button id="migrate-btn" class="btn primary" data-en="Migrate Old Entries">迁移旧词表</button>
+    </div>
+    <div id="update-bar" class="update-bar hidden">
+      <span id="update-text" data-en="A new version is available">发现新版本</span>
+      <button id="update-btn" class="btn primary" data-en="Update Now">一键更新</button>
+      <a id="update-link" href="#" target="_blank" rel="noopener" data-en="Release Notes">更新说明</a>
+    </div>
 
-  <div id="status-banner" class="status-banner hidden"></div>
-    <!-- 走投无路时的出口：一条带真实路径、可一键复制的命令。
+    <div id="status-banner" class="status-banner hidden"></div>
+    <!-- 走投无路时的出口：一条带真实路径、可一键复制的命令。和上面的状态横幅算状态行里的同一条。
          更新器曾经把自己锁死过——修好它的代码只能靠更新送达。 -->
     <div id="fix-command" class="fix-command hidden">
       <code id="fix-command-text" translate="no"></code>
       <button id="fix-command-copy" class="btn small" data-en="Copy">复制</button>
     </div>
 
-  <!-- 识别落后/降级：中控必须看得见「检测正在落后多少秒」 -->
-  <div id="incident-bar" class="incident-bar hidden"></div>
-  <div id="health-bar" class="health-bar hidden"></div>
+    <!-- 识别落后/降级：中控必须看得见「检测正在落后多少秒」 -->
+    <div id="incident-bar" class="incident-bar hidden"></div>
+    <div id="health-bar" class="health-bar hidden"></div>
 
-  <!-- 弹幕留意（Comment Review）：顶部永远只有一行，点开是下方的抽屉（不是弹窗）。只在直播中出现，
-       不进首页或开始面板；不复用 #incident-bar（它会原样发到手机，而且点不开）。手机同看页上没有这些：
-       标红、提示条、关注名单一律不发手机（用户决定 8）。文字全部由 web/guard.js 按后端的代码写。 -->
-  <div id="guard-bar" class="guard-bar hidden">
-    <button id="guard-bar-main" class="guard-bar-main" type="button" aria-expanded="false" aria-controls="guard-drawer">
-      <svg class="i" aria-hidden="true"><use href="#i-bubble"/></svg>
-      <span id="guard-bar-text" class="guard-bar-text"></span>
-      <span id="guard-bar-view" class="guard-bar-view" data-en="View">查看</span>
-    </button>
-    <button id="guard-bar-seen" class="btn small" type="button" data-en="All Seen">全部看过</button>
-  </div>
-  <section id="guard-drawer" class="guard-drawer hidden" aria-label="弹幕留意" data-en-aria-label="Comment Review">
-    <div class="guard-drawer-top">
-      <div id="guard-drawer-state" class="guard-drawer-state"></div>
-      <button id="guard-reenable" class="btn small hidden" type="button" data-en="Turn Back On for This Session">本场重新启用</button>
-      <button id="guard-drawer-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
-              data-en-title="Close" data-en-aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg></button>
-    </div>
-    <div class="guard-tabs" role="tablist">
-      <button id="guard-tab-recent" class="guard-tab on" type="button" role="tab" aria-selected="true"
-              aria-controls="guard-pane-recent" data-en="Recent">最近需要留意</button>
-      <button id="guard-tab-marked" class="guard-tab" type="button" role="tab" aria-selected="false"
-              aria-controls="guard-pane-marked"><span data-en="Marked Viewers">关注名单</span> <span id="guard-tab-marked-n" class="guard-tab-n"></span></button>
-    </div>
-    <!-- 两个页签共用同一块固定高度的区域（切页签时抽屉不跳），区域里的列表自己滚动；底部的渐隐是滚动的提示
-         （style.css .guard-panes::after） -->
-    <div class="guard-panes">
-      <div id="guard-pane-recent" class="guard-pane" role="tabpanel"><div id="guard-events"></div></div>
-      <div id="guard-pane-marked" class="guard-pane hidden" role="tabpanel"><div id="guard-marked"></div></div>
+    <!-- 弹幕留意（Comment Review）：状态行里永远只有一行，点「查看」把弹幕格展开并切到「留意」那一页。只在直播中出现，
+         不进首页或开始面板；不复用 #incident-bar（它会原样发到手机，而且点不开）。手机同看页上没有这些：
+         标红、提示条、关注名单一律不发手机（用户决定 8）。文字全部由 web/guard.js 按后端的代码写。 -->
+    <div id="guard-bar" class="guard-bar hidden">
+      <button id="guard-bar-main" class="guard-bar-main" type="button" aria-expanded="false" aria-controls="guard-drawer">
+        <svg class="i" aria-hidden="true"><use href="#i-bubble"/></svg>
+        <span id="guard-bar-text" class="guard-bar-text"></span>
+        <span id="guard-bar-view" class="guard-bar-view" data-en="View">查看</span>
+      </button>
+      <button id="guard-bar-seen" class="btn small" type="button" data-en="All Seen">全部看过</button>
     </div>
   </section>
 
-  <!-- 违禁词报警：本工具的核心产出，不自动消失，只能手动清空 -->
-  <section id="alert-panel" class="alert-panel hidden">
-    <div class="alert-bar">
-      <span class="alert-title" data-en="Possible Banned Terms "><svg class="i" aria-hidden="true"><use href="#i-alert-fill"/></svg>疑似违禁词
-        <span id="alert-count">0</span><span id="alert-note" class="alert-note hidden"></span></span>
-      <button id="clear-alerts" class="btn small" data-en="Clear Alerts">清空报警</button>
-    </div>
-    <div id="alert-list" class="alert-list"></div>
-  </section>
-
-  <!-- 字幕历史与观众弹幕并排：弹幕放右侧一列，不挤占主播字幕的阅读区
-       （放顶部时中控反映挡住了看主播翻译）。收起后整列让出去，右上角留一个
-       带条数的小按钮随时展开。 -->
-  <div id="workspace" class="workspace">
+  <!-- 字幕区（左）+ 停靠栏（右，360px）。整列面板（换主播、手机同看、首页点开的闪购）盖在停靠栏那一列上，字幕区不被盖。
+       高度全靠样式（style.css「骨架和高度」）：状态条、状态行、页脚固定，这一块占剩下的；窄于 860px 时停靠栏接在字幕区下面，
+       这一块自己滚 -->
+  <div id="app-body" class="body">
+    <section id="stage" class="stage" aria-label="字幕" data-en-aria-label="Captions">
+      <!-- 字幕区标题行：左边模块名、品牌（窄于 1200px 时在这里）、主播名（完整的，等宽）；右边字幕译成、字号、清空字幕。
+           字幕区窄于 620px（窗口 860–979px，或窄于 620px）时折成两行 -->
+      <div class="stage-head">
+        <div class="stage-title">
+          <span class="stage-l1"><span class="module-name" data-en="Captions">字幕</span><span id="stage-brand" class="stage-brand hidden"></span></span>
+          <span id="stage-handle" class="stage-handle hidden"></span>
+        </div>
+        <!-- 字幕译成哪种语言。界面语言不在这里，在「设置 > 界面语言」（#ui-lang-select）：用户 2026-10-20
+             把这个下拉当成界面语言切成过 English，所以标签不叫「目标语言」，改叫「字幕译成」，只列四种
+             （简体中文、繁体中文、英语、西语）。设置里存着别的语言、或者 --target 指定了别的语言时，
+             app.js showTargetLang 补一项把它显示出来（live-ui.js targetLangExtra），后端照旧什么语言都收。
+             首页、直播中都在这一行 -->
+        <span class="ctl-wrap">
+          <label class="ctl" title="字幕译成这种语言。界面语言在「设置 > 界面语言」里改"
+                 data-en-title="Captions are translated into this language. To change the app language, go to Settings > App Language.">
+            <span class="ctl-text" data-en="Captions in">字幕译成</span>
+            <!-- 固定 aria-label：.ctl-text 在窄宽度可能被隐藏，不依赖它做可访问名称。
+                 translate="no"：选项是各语言的自称，属于数据，哪种界面语言都不翻；只豁免选项文字，
+                 select 自己的 aria-label 照常要英文（spec §4.1 R7） -->
+            <select id="target-lang" aria-label="字幕译成" data-en-aria-label="Captions in" translate="no">
+              <option value="zh-CN">中文（简体）</option>
+              <option value="zh-TW">中文（繁體）</option>
+              <option value="en">English</option>
+              <option value="es">Español</option>
+            </select>
+          </label>
+          <!-- 就地提示（2026-10-29）：这一页的人在英文界面里选了中文、或在中文界面里选了 English 时（live-ui.js
+               captionsLangHint），下拉下面弹一次，几秒后自己收起（app.js showTargetHint）。正文就是上面 tooltip 那一句，
+               由 app.js 按界面语言写进来：role="status" 的内容是弹出时才换的，读屏会念。按钮写那种语言的自称
+               （中文 / English，settings-rows.js langName），是数据，标 translate="no"，名字就是它，提示那句由
+               aria-describedby 接上；点了发 set_ui_lang。连接中、直播中也给（用户 2026-10-29 定）：这时设置分组
+               整块藏着，这颗按钮是切界面语言唯一的入口，切换只让页面重载一次，不停监听。只有 --ui-lang 固定时不给。
+               开合登记在浮层那张表里；位置贴着下拉的左下（.ctl-wrap），不按按钮算 -->
+          <div id="target-hint" class="target-hint popover pop-anchored hidden" role="status">
+            <p id="target-hint-text" class="target-hint-text"></p>
+            <button id="target-hint-switch" class="btn small hidden" type="button" translate="no" aria-describedby="target-hint-text"></button>
+          </div>
+        </span>
+        <!-- 字号：小 A —— 滑块 —— 大 A。只影响直播时的字幕，首页不显示。
+           #font-btn（「Aa」）是旧顶栏放不下时的收法，新的标题行放得下，按钮一直不露（留着元素和开合的登记，没有人点得到） -->
+        <button id="font-btn" class="btn font-btn" type="button" title="字幕字号" aria-label="字幕字号"
+                data-en-title="Caption size" data-en-aria-label="Caption size"
+                aria-expanded="false" aria-controls="font-ctl"><span aria-hidden="true">Aa</span></button>
+        <label id="font-ctl" class="ctl ctl-font" title="字幕字号" data-en-title="Caption size">
+          <span class="a-small" aria-hidden="true">A</span>
+          <input type="range" id="font-size" min="20" max="60" step="2" aria-label="字幕字号" data-en-aria-label="Caption size">
+          <span class="a-large" aria-hidden="true">A</span>
+        </label>
+        <!-- 没有字幕（含上一场留下的历史）时按钮没有意义；显示由 app.js syncCaptionDependentUi 按 #history 里有没有
+             .cap 决定，不跟直播/待机状态本身绑定——停止后只要历史还在就仍可点。
+             英文按钮上只写 Clear，「字幕」两个字交给 title 说；弹幕格那颗（在「⋯」菜单里）写全 -->
+        <button id="clear-btn" class="btn text hidden" title="清空历史字幕" data-en-title="Clear caption history" data-en="Clear">清空字幕</button>
+      </div>
+      <!-- 历史字幕：自己滚（跟随最新绑在 #history 上）。「回到最新」用样式贴在它下沿居中 -->
+      <div class="history-wrap">
   <main id="history" class="history">
     <div id="start-panel" class="start-panel">
       <!-- 首屏只突出一件事：输入/点最近直播间 → 开始。其余按使用频率往下排：
@@ -819,97 +674,329 @@
         </div>
       </section>
     </div>
-    <!-- 连接中：字幕区中央一个转圈 + 「正在连接 @xxx…」（designer.md #12）。以前整片
-         空白，只有顶栏一行小字，点错主播要等连上才看得出来（pm.md #5）。已经有字幕
-         （换主播、停止后再开）时改成字幕末尾的一行（.inline），不遮旧字幕。
-         显隐由 app.js syncConnectHint 按 connectHint()（web/live-ui.js）决定 -->
-    <div id="connect-hint" class="connect-hint hidden" role="status">
-      <!-- macOS 活动指示器画法：8 根辐条透明度递减，整体按 8 步旋转 -->
-      <svg class="spinner" viewBox="0 0 20 20" aria-hidden="true">
-        <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M10 2v3.2"/>
-          <path d="M15.66 4.34l-2.27 2.27" opacity=".2"/>
-          <path d="M18 10h-3.2" opacity=".28"/>
-          <path d="M15.66 15.66l-2.27-2.27" opacity=".36"/>
-          <path d="M10 18v-3.2" opacity=".45"/>
-          <path d="M4.34 15.66l2.27-2.27" opacity=".55"/>
-          <path d="M2 10h3.2" opacity=".7"/>
-          <path d="M4.34 4.34l2.27 2.27" opacity=".85"/>
-        </g>
-      </svg>
-      <span id="connect-hint-text" data-en="Connecting…">正在连接…</span>
-    </div>
     <!-- 停止后如果历史里还留着上一场的字幕，加一个和分组标题同款的小标题，
          跟设置面板一样宽（body.home 下 .cap 收到 600px，见 style.css），页面上
          不再出现「面板 600 / 字幕 760」两条左边线（designer.md #6）。
          显隐由 app.js syncCaptionDependentUi 按「是否在首页 + 是否还有字幕」决定 -->
     <h3 id="prev-caps-title" class="group-title prev-caps-title hidden" data-en="Previous Session">上一场字幕</h3>
   </main>
-
-  <!-- 观众弹幕：程序自己通过 TikTokLive 抓取评论流；只翻译、只显示，不进报警链路 -->
-  <aside id="comment-panel" class="comment-panel hidden">
-    <div class="comment-bar">
-      <!-- 标题上不放条数（列表封顶 100 条，数字一直停在 100）。评论流已连接时，「评论流已连接」写在
-           #comment-title-text 的 title 里、#comment-source 整个收起；别的状态 #comment-source 照旧写在标题旁边
-           （app.js refreshCommentPanel） -->
-      <span class="comment-title"><svg class="i" aria-hidden="true"><use href="#i-bubble"/></svg><span id="comment-title-text" data-en="Comments">观众弹幕</span>
-        <span id="comment-source" class="cmt-source" data-en="Not connected">未连接</span>
-        <!-- 弹幕留意的覆盖情况（只用规则 / 规则 + Claude / 已停用……）；点它打开上面的抽屉。文字由 guard.js 写 -->
-        <button id="guard-state" class="guard-state hidden" type="button" aria-expanded="false" aria-controls="guard-drawer">
-          <span class="guard-state-dot" aria-hidden="true"></span><span id="guard-state-text"></span>
+        <!-- 回到最新。自动跟随依赖几何量判断，而页面不可渲染时那些值不可信；
+             这个按钮是用户随时可用的直接出口，不依赖任何启发式判断。位置用样式贴在 #history 下沿居中（不再由脚本量） -->
+        <button id="jump-latest" class="jump-latest hidden" type="button" data-en="Jump to Latest">
+          <svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg>回到最新
         </button>
-        <!-- 模型复核熔断后，胶囊下面就能重新启用（抽屉的状态行里也有同一个按钮）；设置分组在直播中是隐藏的 -->
-        <button id="guard-reenable-cap" class="btn small guard-reenable-cap hidden" type="button"
-                data-en="Turn Back On for This Session">本场重新启用</button></span>
-      <span class="comment-actions">
-        <button id="toggle-comments" class="btn small" title="收起弹幕列，字幕独占整行"
-                data-en-title="Hide comments to widen captions" data-en="Hide">收起</button>
-        <!-- 以前没有 title，英文也只写 Clear，和顶栏清空字幕那颗同名（专家审查 V3）。弹幕栏不挤，英文写全 -->
-        <button id="clear-comments" class="btn small" title="清空历史弹幕" data-en-title="Clear comment history"
-                data-en="Clear Comments">清空弹幕</button>
-      </span>
+      </div>
+      <!-- 当前字幕的取景框：四个角和抬头（左：这一句的时间 · 语言；右角：直播中时「没有延迟 / 落后 N 秒」）画在这一层，
+           #live-bar 本身的滚动写法一个字没动。直播画面（不是首页）才显示。抬头的字由 app.js paintFrameHead /
+           paintFrameCorner 写（textContent，不量任何东西）。连接中那张卡片（#connect-hint，不是 .inline 的那种）也放在这里 -->
+      <div id="live-frame" class="live-frame">
+        <span class="tick tl" aria-hidden="true"></span><span class="tick bl" aria-hidden="true"></span><span class="tick br" aria-hidden="true"></span>
+        <div class="frame-head">
+          <span id="live-frame-tag" class="frame-tag"></span>
+          <span id="live-frame-corner" class="frame-corner hidden"><span id="live-frame-corner-text"></span><span class="lamp" aria-hidden="true"></span></span>
+        </div>
+        <!-- 连接中：字幕区中央一个转圈 + 「正在连接 @xxx…」（designer.md #12）。以前整片
+             空白，只有顶栏一行小字，点错主播要等连上才看得出来（pm.md #5）。已经有字幕
+             （换主播、停止后再开）时改成字幕末尾的一行（.inline），不遮旧字幕。
+             显隐由 app.js syncConnectHint 按 connectHint()（web/live-ui.js）决定 -->
+        <div id="connect-hint" class="connect-hint hidden" role="status">
+          <!-- macOS 活动指示器画法：8 根辐条透明度递减，整体按 8 步旋转 -->
+          <svg class="spinner" viewBox="0 0 20 20" aria-hidden="true">
+            <g stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M10 2v3.2"/>
+              <path d="M15.66 4.34l-2.27 2.27" opacity=".2"/>
+              <path d="M18 10h-3.2" opacity=".28"/>
+              <path d="M15.66 15.66l-2.27-2.27" opacity=".36"/>
+              <path d="M10 18v-3.2" opacity=".45"/>
+              <path d="M4.34 15.66l2.27-2.27" opacity=".55"/>
+              <path d="M2 10h3.2" opacity=".7"/>
+              <path d="M4.34 4.34l2.27 2.27" opacity=".85"/>
+            </g>
+          </svg>
+          <span id="connect-hint-text" data-en="Connecting…">正在连接…</span>
+        </div>
+      <footer id="live-bar" class="live-bar hidden">
+        <div id="live-translated" class="live-translated i18n-data"></div>
+        <div id="live-original" class="live-original i18n-data"></div>
+        <!-- 翻译状态角标 + 「语音识别不确定」角标（默认关，见 web/live-ui.js captionAsrChip）+ 「约 N 秒前」：
+             界面文字（app.js 用 L() 写），不是字幕，所以不带 i18n-data。整行没内容时 app.js 加 hidden -->
+        <div id="live-meta" class="live-meta hidden">
+          <span id="live-state" class="live-state hidden"></span>
+          <span id="live-asr" class="live-state live-asr hidden"></span>
+          <!-- 覆盖率角标（web/live-ui.js coverageChip）：近几分钟收到的直播音频偏低时才出现 -->
+          <span id="live-cov" class="live-state live-cov hidden"></span>
+          <span id="live-lag" class="live-lag hidden"></span>
+        </div>
+      </footer>
+      </div>
+    </section>
+
+    <!-- 停靠栏：直播中要中控照看的三格，次序固定：违禁词报警、闪购、弹幕。每格一个 36px 的标题行一直在，收起只剩它。
+         高度怎么分全靠样式（style.css「停靠栏」）；任何一格都不会自己展开或收起：第一次用弹幕展开、报警和闪购收起，
+         之后记住他上次的开合（app.js setPanelOpen）。首页不显示（首页点闪购小格时，#flash-panel 用整列面板的样子出现） -->
+    <aside id="dock" class="dock" aria-label="模块" data-en-aria-label="Modules">
+      <div class="dock-share">
+        <!-- 违禁词报警：本工具的核心产出，不自动消失，只能手动清空。直播中这一格一直在，空着写「还没有报警」，
+             报警关着写 N18。标题和小格的颜色跟着页面上还在的最重那条走（精确红、变体黄、只有疑似是普通亮灯） -->
+        <section id="alert-panel" class="panel cap-alerts hidden" aria-labelledby="alert-title">
+          <div class="panel-head">
+            <span id="alert-lamp" class="lamp off" aria-hidden="true"></span>
+            <span id="alert-title" class="module-name" data-en="Banned-Term Alerts">违禁词报警</span>
+            <span id="alert-state" class="panel-state"></span>
+            <!-- 列表封顶 50 条：这个数字只在旧测试和读屏里用，看得见的条数在状态字里 -->
+            <span id="alert-count" class="sr-only">0</span>
+            <span class="menu-wrap">
+              <button id="alert-menu-btn" class="btn icon" type="button" title="报警菜单" aria-label="报警菜单"
+                      data-en-title="Alerts menu" data-en-aria-label="Alerts menu"
+                      aria-haspopup="true" aria-expanded="false" aria-controls="alert-menu"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
+              <div id="alert-menu" class="menu hidden">
+                <button id="clear-alerts" type="button" data-en="Clear Alerts">清空报警</button>
+              </div>
+            </span>
+            <button id="alert-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
+                    data-en-title="View" data-en-aria-label="View" aria-expanded="false" aria-controls="alert-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+          </div>
+          <div id="alert-body" class="panel-body">
+            <p id="alert-note" class="alert-note hidden"></p>
+            <p id="alert-empty" class="empty-state"></p>
+            <div id="alert-list" class="alert-list"></div>
+          </div>
+        </section>
+
+        <!-- 闪购：今天浮层里的内容原样搬进来（web/flash.js renderFlashPanel 在收到状态时就画好，不等打开）。
+             直播中是停靠栏里的一格（#flash-cell，标题行一直在）；首页点闪购小格时，同一个元素用整列面板的样子出现
+             （#dock.home-sheet），这时才有 ×。#flash-panel 是这一格的内容：看得见（展开着、或首页的整列面板开着）时才没有 .hidden，
+             和原来浮层的开合同一个意思（app.js flashPanelShown）。
+             按钮只替人按下闪购助手面板上的那个大按钮（开始、停止、继续，闪购助手 0.8.0 起，app.js 发 flash_control）和
+             「打开闪购助手」；不新建闪购、不改价、不加商品、不批准、不续开。报警（违禁词）不借这里 -->
+        <section id="flash-cell" class="panel cap-flash hidden" aria-labelledby="flash-title">
+          <div class="panel-head">
+            <span id="flash-lamp" class="lamp off" aria-hidden="true"></span>
+            <span id="flash-title" class="module-name" data-en="Flash Sale">闪购</span>
+            <span id="flash-state" class="flash-state panel-state" data-tone="checking" data-en="Checking…">正在查看…</span>
+            <button id="flash-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
+                    data-en-title="View" data-en-aria-label="View" aria-expanded="false" aria-controls="flash-panel"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button id="flash-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
+                    data-en-title="Close" data-en-aria-label="Close">
+              <svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg>
+            </button>
+          </div>
+          <div id="flash-panel" class="panel-body flash-panel hidden" role="region" aria-label="闪购" data-en-aria-label="Flash Sale">
+            <!-- 顶部一排（42 个商品时用户在最底下找不到「打开闪购助手」，用户 10-27 定挪上来）。「开始」点两下才发，停止、继续
+                 点一下。按下的那颗变成不能点或藏起来时，焦点挪到这一排本身（tabindex="-1"，不滚动），键盘和读屏的人不会掉出浮层；
+                 三颗为什么不能点写在 #flash-ctl-note 里，用 aria-describedby 连着 -->
+            <div id="flash-ctl" class="flash-ctl" tabindex="-1">
+              <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
+              <button id="flash-stop" class="btn small destructive hidden" type="button" aria-describedby="flash-ctl-note" data-en="Stop">停止</button>
+              <button id="flash-resume" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Resume">继续</button>
+              <button id="flash-open" class="btn small" type="button" data-en="Open Flash Sale Helper">打开闪购助手</button>
+            </div>
+            <p id="flash-ctl-note" class="flash-ctl-note hidden"></p>
+            <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开、内置拉起的进度和结果。挨着按钮，点的人正看着那儿 -->
+            <p id="flash-note" class="flash-note hidden" aria-live="polite"></p>
+            <p id="flash-headline" class="flash-headline hidden"></p>
+            <div id="flash-detail" class="flash-detail hidden"></div>
+            <p id="flash-summary" class="flash-summary hidden"></p>
+            <ul id="flash-products" class="flash-products hidden" tabindex="-1"></ul>
+            <button id="flash-more" class="btn small flash-more hidden" type="button"></button>
+            <p id="flash-alerts-title" class="flash-sub hidden" role="heading" aria-level="3" data-en="Recent Activity">最近记录</p>
+            <ol id="flash-alerts" class="flash-alerts hidden"></ol>
+            <p id="flash-version" class="flash-version"></p>
+            <!-- 最底下一句随顶部那一排换（flash.js renderFlashControls）：开始、停止、继续一颗都没有时是第一步那句（版本太旧、
+                 发布闸关着；没收到状态之前也是它）；发布闸开着、够不着闪购助手（连不上、读不出、正在查看）时写「闪购助手开着以后，
+                 这里能开始、停止和继续。」；有的时候写「这里只能开始、停止和继续……」 -->
+            <p id="flash-desc" class="share-desc" data-en="This panel only shows status. Make changes in Flash Sale.">这里只显示状态。要操作，请到闪购里。</p>
+          </div>
+        </section>
+
+        <!-- 观众弹幕：程序自己通过 TikTokLive 抓取评论流；只翻译、只显示，不进报警链路。直播中才有（app.js refreshCommentPanel）。
+             收起只剩标题行（标题行写评论流状态、留意方式；收起时有要留意的变黄）。标题行下「弹幕 / 留意」两项切换：
+             「留意」就是原来顶部抽屉 #guard-drawer 的全部内容 -->
+        <section id="comment-panel" class="panel fill comment-panel open hidden" aria-labelledby="comment-title-text">
+          <div class="panel-head">
+            <span id="comment-lamp" class="lamp off" aria-hidden="true"></span>
+            <span id="comment-title-text" class="module-name" data-en="Comments">观众弹幕</span>
+            <span id="comment-head-state" class="panel-state"></span>
+            <span class="menu-wrap">
+              <button id="comment-menu-btn" class="btn icon" type="button" title="弹幕菜单" aria-label="弹幕菜单"
+                      data-en-title="Comments menu" data-en-aria-label="Comments menu"
+                      aria-haspopup="true" aria-expanded="false" aria-controls="comment-menu"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
+              <div id="comment-menu" class="menu hidden">
+                <!-- 以前没有 title，英文也只写 Clear，和清空字幕那颗同名（专家审查 V3）。这里写全 -->
+                <button id="clear-comments" type="button" title="清空历史弹幕" data-en-title="Clear comment history"
+                        data-en="Clear Comments">清空弹幕</button>
+              </div>
+            </span>
+            <button id="toggle-comments" class="btn icon panel-chev" type="button" title="收起" aria-label="收起"
+                    data-en-title="Hide" data-en-aria-label="Hide" aria-expanded="true" aria-controls="comment-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+          </div>
+          <div id="comment-body" class="panel-body comments-body">
+            <!-- 子行：评论流没连上时的那句（「评论流断开，重连中…」、后端给的原因；连上了整个收起，app.js refreshCommentPanel），
+                 模型复核本场关掉以后的「本场重新启用」 -->
+            <div class="cmt-subline">
+              <span id="comment-source" class="cmt-source" data-en="Not connected">未连接</span>
+              <!-- 原来弹幕栏标题旁的「弹幕留意」胶囊：标题行已经写了留意方式，这颗不再露出（元素和它的开合照旧，测试认它的 id） -->
+              <button id="guard-state" class="guard-state hidden" type="button" aria-expanded="false" aria-controls="guard-drawer">
+                <span class="guard-state-dot" aria-hidden="true"></span><span id="guard-state-text"></span>
+              </button>
+              <button id="guard-reenable-cap" class="btn small guard-reenable-cap hidden" type="button"
+                      data-en="Turn Back On for This Session">本场重新启用</button>
+            </div>
+            <!-- 弹幕 / 留意：留意那一页就是原来的抽屉（app.js 的 guardDrawerOpen 说了算）。没有弹幕留意这个功能的后端不露这一行 -->
+            <div id="comment-switch" class="cswitch hidden">
+              <div class="seg" role="tablist">
+                <button id="comment-tab-list" class="on" type="button" role="tab" aria-selected="true" data-en="Comments">弹幕</button>
+                <button id="comment-tab-review" type="button" role="tab" aria-selected="false" aria-controls="guard-drawer" data-en="Review">留意</button>
+              </div>
+            </div>
+            <!-- 空态要说清楚是「没人发」还是「评论流没连上」，两者对中控意义完全不同 -->
+            <div id="comment-empty" class="cmt-empty hidden"></div>
+            <div class="cmt-list-wrap">
+              <div id="comment-list" class="comment-list"></div>
+              <!-- 回到最新（弹幕的）：弹幕列表自己滚，往上翻着看时新弹幕不会把视野拉走，按钮上数着又来了几条。
+                   位置用样式贴在列表下沿居中 -->
+              <button id="comment-jump" class="jump-latest hidden" type="button" data-en="Jump to Latest">
+                <svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg>回到最新
+              </button>
+            </div>
+            <!-- 弹幕留意（Comment Review）：原来顶部条下面的抽屉，整块挪进来当「留意」那一页。只在直播中出现，不进首页或开始面板；
+                 手机同看页上没有这些（用户决定 8）。文字全部由 web/guard.js 按后端的代码写 -->
+            <section id="guard-drawer" class="guard-drawer hidden" aria-label="弹幕留意" data-en-aria-label="Comment Review">
+              <div class="guard-drawer-top">
+                <div id="guard-drawer-state" class="guard-drawer-state"></div>
+                <button id="guard-reenable" class="btn small hidden" type="button" data-en="Turn Back On for This Session">本场重新启用</button>
+                <button id="guard-drawer-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
+                        data-en-title="Close" data-en-aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg></button>
+              </div>
+              <div class="guard-tabs" role="tablist">
+                <button id="guard-tab-recent" class="guard-tab on" type="button" role="tab" aria-selected="true"
+                        aria-controls="guard-pane-recent" data-en="Recent">最近需要留意</button>
+                <button id="guard-tab-marked" class="guard-tab" type="button" role="tab" aria-selected="false"
+                        aria-controls="guard-pane-marked"><span data-en="Marked Viewers">关注名单</span> <span id="guard-tab-marked-n" class="guard-tab-n"></span></button>
+              </div>
+              <!-- 两个页签共用同一块固定高度的区域（切页签时抽屉不跳），区域里的列表自己滚动；底部的渐隐是滚动的提示
+                   （style.css .guard-panes::after） -->
+              <div class="guard-panes">
+                <div id="guard-pane-recent" class="guard-pane" role="tabpanel"><div id="guard-events"></div></div>
+                <div id="guard-pane-marked" class="guard-pane hidden" role="tabpanel"><div id="guard-marked"></div></div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- 整列面板（换主播、手机同看共用一套）：≥860px 时是右边 360px 宽、上下贴满的一列，盖住停靠栏，字幕区不被盖；
+         更窄时是状态条下面整宽的一块，自己滚。开合照今天浮层那张登记表（app.js registerPopover：Esc、点关闭、点外面关、互斥） -->
+    <!-- 手机同看：局域网内扫码只读观看，只在打开期间监听 0.0.0.0，关闭即停。
+         文案表见 spec §11——状态 1/2/3/6/7 由这里的结构化字段拼出来，
+         状态 4/5/8（没读到地址 / 端口被占 / 二维码生成失败）是后端已经拼好
+         的整段话（server.viewer.note），前端原样显示，不再二次改写。待机和直播中都能打开 -->
+    <div id="share-panel" class="share-panel sheet popover hidden" role="dialog" aria-label="手机同看" data-en-aria-label="Phone Viewing">
+      <div id="share-card" class="share-card">
+        <div class="share-head">
+          <span class="share-title" data-en="Phone Viewing">
+            <svg class="i" aria-hidden="true"><use href="#i-iphone"/></svg>手机同看
+            <!-- 三段连不上时的排查说明收进 ⓘ，跟首页输入框旁那颗同一种交互（designer.md #11） -->
+            <button id="share-help-btn" class="help-btn" type="button" aria-expanded="false"
+                    aria-controls="share-help" title="手机连不上时" data-en-title="If a phone can’t connect">
+              <svg class="i" aria-hidden="true"><use href="#i-info"/></svg>
+            </button>
+          </span>
+          <div class="share-head-right">
+            <span id="share-state" class="share-state off" data-en="Off">关着</span>
+            <!-- 只收起面板，不碰同看开关——跟下面「停止同看」（真的断开在看的手机）
+                 是两件事，照换主播面板 #switch-close 的外观和语义（app.js） -->
+            <button id="share-collapse" class="popover-close" type="button" title="收起面板" aria-label="收起面板"
+                    data-en-title="Close panel" data-en-aria-label="Close panel">
+              <svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg>
+            </button>
+          </div>
+        </div>
+        <!-- 手机同看开着时一直在（app.js updateShareNote 写字、显隐）；关着时隐藏。不是条子，用面板里的说明文字样式 -->
+        <p id="share-live-note" class="share-desc share-live-note hidden" role="status"></p>
+        <p id="share-desc" class="share-desc"
+           data-en="When this is on, phones on the same Wi-Fi can scan to view captions and alerts. They can only view, not control the app.">
+          打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，只能看，不能操作本程序。
+        </p>
+        <button id="share-toggle" class="btn primary" type="button" data-en="Start Sharing">开始同看</button>
+
+        <div id="share-body" class="share-body hidden">
+          <div class="share-main">
+            <canvas id="share-qr" class="share-qr" width="0" height="0"></canvas>
+            <div class="share-right">
+              <div id="share-url" class="share-url" tabindex="0" translate="no"></div>
+              <div class="share-actions">
+                <button id="share-copy" class="btn small" type="button" data-en="Copy Link">复制链接</button>
+                <button id="share-rotate" class="btn small" type="button" data-en="New Link">换一个链接</button>
+                <!-- 断开全部在看的手机，跟上面只收起面板的 × 不是同一件事，
+                     红字标出来避免和「关闭=收起」混淆（pm.md #3） -->
+                <button id="share-close" class="btn small danger" type="button" data-en="Stop Sharing">停止同看</button>
+              </div>
+              <div id="share-count" class="share-count"></div>
+            </div>
+          </div>
+          <p id="share-addr-changed" class="share-addr-changed hidden"></p>
+          <p id="share-note" class="share-note hidden"></p>
+          <ul id="share-ip-list" class="share-ip-list hidden" translate="no"></ul>
+        </div>
+        <div id="share-help" class="share-help-box hidden">
+          <p class="share-help"
+             data-en="The phone needs to be on the same Wi-Fi as this computer. If it can’t connect, ask the network administrator whether this Wi-Fi allows devices to connect to each other.">
+            手机要和这台电脑连同一个 Wi-Fi。连不上时，可以问网络管理员这个 Wi-Fi 是否允许设备互相访问。
+          </p>
+          <p class="share-help"
+             data-en="If the link gets stuck or shows a warning in WeChat, tap the menu in the top-right corner to open it in a browser, or scan with the phone’s camera instead.">
+            在微信里打开卡住或提示风险时，点右上角用浏览器打开，或改用手机相机扫码。
+          </p>
+          <p class="share-help"
+             data-en="If the page won’t open on the phone, all the app can tell is that no connection came in. Try these in order: make sure the phone is on the same Wi-Fi, type in another address from the list, then open the same link in a browser on this computer to check that the service is running.">
+            手机打不开时，程序这边只知道没有连接进来。可以依次试：确认手机连的是同一个 Wi-Fi；
+            用列表里另一个地址手工输入；在本机浏览器打开同一个链接，确认服务本身在跑。
+          </p>
+        </div>
+      </div>
     </div>
-    <!-- 空态要说清楚是「没人发」还是「评论流没连上」，两者对中控意义完全不同 -->
-    <div id="comment-empty" class="cmt-empty hidden"></div>
-    <div id="comment-list" class="comment-list"></div>
-    <!-- 回到最新（弹幕栏的）：弹幕栏自己滚，往上翻着看时新弹幕不会把视野拉走，按钮上数着又来了几条。
-         和字幕区那颗同样式、同样是 fixed，位置由 app.js updateCommentJump 定（躲开底部大字幕） -->
-    <button id="comment-jump" class="jump-latest hidden" type="button" data-en="Jump to Latest">
-      <svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg>回到最新
-    </button>
-  </aside>
-  <!-- 弹幕列收起后的入口。不带条数（列表封顶 100 条，数字一直停在 100）；有未读红条时右边是红点数。
-       data-en 末尾的空格留着：中文文字节点挨着后面的红点 span，test_i18n_static_html 查这个 -->
-  <button id="comment-fab" class="comment-fab hidden" type="button" title="展开观众弹幕"
-          data-en-title="Show comments" data-en="Comments ">
-    <svg class="i" aria-hidden="true"><use href="#i-bubble"/></svg>弹幕
-    <span id="comment-fab-guard" class="fab-guard hidden"></span>
-  </button>
+    <!-- 换主播：直播中不停止监听、直接改听另一个主播。只在直播中/连接中露出（按钮同停止）。
+         两段式确认的状态机在 web/switch.js（可测），这里只是纯 DOM 结构；点「换主播」打开，× 或 Esc 关闭（app.js） -->
+    <div id="switch-panel" class="switch-panel sheet popover hidden" role="dialog" aria-label="换主播" data-en-aria-label="Switch Streamer">
+      <div class="switch-card">
+        <div class="switch-head">
+          <span class="switch-title" data-en="Switch Streamer">换主播</span>
+          <button id="switch-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
+                  data-en-title="Close" data-en-aria-label="Close">
+            <svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg>
+          </button>
+        </div>
+        <p id="switch-sub" class="switch-sub"></p>
+        <div class="switch-row">
+          <input id="switch-input" class="field" type="text" spellcheck="false"
+                 placeholder="新主播的直播间地址或 @用户名"
+                 data-en-placeholder="New streamer’s live link or @username">
+        </div>
+        <!-- 最近直播间：同开始面板的数据，但这里点了只填入并武装，绝不直接开始——
+             直播中误触一下 chip 不该立刻断流（见 app.js 的两段式确认）。
+             当前正在监听的那个主播标「当前」且不可点。 -->
+        <div id="switch-recent" class="recent-rooms hidden">
+          <div class="recent-head"><span class="recent-label" data-en="Recent Streams">最近的直播间</span></div>
+          <div id="switch-recent-list" class="recent-list"></div>
+        </div>
+        <div class="switch-row secondary">
+          <label data-en="Brand ">本场品牌
+            <select id="switch-brand-select" title="整场只卖这个牌子时选它：加载该品牌的商品词表。混卖别家货时选「不限」。"
+                    data-en-title="If this stream sells only one brand, choose it to load that brand’s product glossary. For mixed brands, choose Any.">
+              <option value="" data-en="Any (default)">不限（默认）</option>
+            </select>
+          </label>
+        </div>
+        <p class="switch-carry" data-en="Keeps spoken language: ">沿用：主播语言 <span id="switch-source-echo"></span></p>
+        <p id="switch-error" class="switch-error hidden"></p>
+        <button id="switch-confirm" class="btn primary" type="button" disabled data-en="Switch Streamer">确认换主播</button>
+        <p id="switch-hint" class="switch-hint"
+           data-en="No captions from either streamer until the new streamer starts speaking.">切换期间两个主播都没有字幕，直到新主播出现第一句。</p>
+      </div>
+    </div>
   </div>
-
-  <!-- 回到最新。自动跟随依赖几何量判断，而页面不可渲染时那些值不可信；
-       这个按钮是用户随时可用的直接出口，不依赖任何启发式判断。 -->
-  <button id="jump-latest" class="jump-latest hidden" type="button" data-en="Jump to Latest">
-    <svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg>回到最新
-  </button>
-
-  <!-- 底部大字幕只放译文和原文，都是正文：不标 translate="no"，留给浏览器「翻译此页」；
-       class i18n-data 让英文界面的检查把它们当数据豁免（用户决定 6，同 app.js 的 markBody） -->
-  <footer id="live-bar" class="live-bar hidden">
-    <div id="live-translated" class="live-translated i18n-data"></div>
-    <div id="live-original" class="live-original i18n-data"></div>
-    <!-- 翻译状态角标 + 「语音识别不确定」角标（默认关，见 web/live-ui.js captionAsrChip）+ 「约 N 秒前」：
-         界面文字（app.js 用 L() 写），不是字幕，所以不带 i18n-data。整行没内容时 app.js 加 hidden -->
-    <div id="live-meta" class="live-meta hidden">
-      <span id="live-state" class="live-state hidden"></span>
-      <span id="live-asr" class="live-state live-asr hidden"></span>
-      <!-- 覆盖率角标（web/live-ui.js coverageChip）：近几分钟收到的直播音频偏低时才出现 -->
-      <span id="live-cov" class="live-state live-cov hidden"></span>
-      <span id="live-lag" class="live-lag hidden"></span>
-    </div>
-  </footer>
-
-
   <div class="copyright">Copyright &copy; 2026 Elon Mei (EM917) &middot; <a href="https://github.com/EM917/livecuedesk" target="_blank" rel="noopener">MIT License</a><span id="app-version" title="点击检查更新" data-en-title="Click to check for updates"></span></div>
 
   <script>
@@ -947,6 +1034,7 @@
   <script src="/static/guard.js?v=6"></script>
   <script src="/static/flash.js?v=9"></script>
   <script src="/static/recap.js?v=4"></script>
-  <script src="/static/app.js?v=109"></script>
+  <script src="/static/conditions.js?v=1"></script>
+  <script src="/static/app.js?v=110"></script>
 </body>
 </html>

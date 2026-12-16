@@ -169,110 +169,149 @@ body.home { --page-bg: var(--grouped-bg); }
 html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-reveal 0s 1.5s forwards; }
 @keyframes i18n-reveal { to { visibility: visible; } }
 
-/* ---------- 顶栏 ---------- */
-/* 顶栏固定一行：浮层（.popover）挂在这里面，top:100% 就是顶栏底边；顶栏自己
-   z-index 20 是为了让浮层盖住后面 fixed 的大字幕/回到最新（都 ≤5）。
-   放不下时左边的状态区先省略号截断（.brand 可以缩到 0），控件区不缩；
-   再窄就按 media query 一档档收起次要控件，最后 600px 以下才允许折行 */
-.topbar {
+/* ---------- 新界面的几个尺寸 ----------
+   状态条在各档宽度下的高度是写死的（整列面板窄于 860px 时贴在状态条下面，按这个变量定位，不用脚本量）。
+   断点只有四个：600、860、960、1200（媒体查询读不了变量，各处照写数字）。不用容器查询、color-mix()、毛玻璃 */
+:root {
+  --strip-h: 52px;          /* 状态条：≥600px 一行 */
+  --dock-w: 360px;          /* 停靠栏、整列面板的宽 */
+  --h-panel-head: 36px;     /* 停靠栏每一格的标题行，展开收起都在 */
+  --h-condition: 38px;      /* 状态行一条的最小高度 */
+  --stage-head-h: 48px;     /* 字幕区标题行（一行时） */
+  --chip-h: 28px;           /* 状态条小格 */
+  --lamp: 8px;              /* 灯 */
+  --dock-fill-min: 160px;   /* 弹幕展开时列表最少这么高 */
+  --dock-floor: 96px;       /* 报警、闪购展开时内容最少这么高 */
+  --cond-max: 40vh;         /* 状态行展开后最高占窗口四成，再多在里面滚 */
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+}
+@media (max-width: 599.98px) {
+  :root { --strip-h: 88px; }   /* 状态条两行：状态一行，小格和停止一行 */
+}
+
+/* ---------- 状态条 ----------
+   一行：左边标志、状态、本场品牌（≥1200px）；右边小格、换主播、停止。高度固定（--strip-h），放不下时只有主播名
+   用省略号截断（完整的在 title 里，也写在字幕区标题行），别的不缩。窄于 600px 折成两行 */
+.strip {
   position: relative;
   z-index: 20;
+  flex: none;
+  height: var(--strip-h);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  min-height: 52px;
-  padding: 8px 16px;
-  border-bottom: 0.5px solid var(--separator);
+  gap: 8px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--hairline);
   background: var(--bar-bg);
-  flex-wrap: nowrap;
+  white-space: nowrap;
 }
+.strip-status { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; }
 
-.brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
+/* 标志：它的圆点是总灯（app.js paintMasterLamp）。不在直播空心；直播中绿；断流重连黄；状态行里有出问题的红 */
+.mark { display: block; flex: none; height: 30px; width: 40px; color: var(--text); }
+.mark .mark-lamp { fill: none; stroke: var(--text-2); stroke-width: 18.5; r: 52.35px; }
+.mark.on .mark-lamp { fill: var(--on); stroke: none; r: 61.6px; }
+.mark.warn .mark-lamp { fill: var(--attention); stroke: none; r: 61.6px; }
+.mark.fail .mark-lamp { fill: var(--critical); stroke: none; r: 61.6px; }
 
-/* 状态胶囊：点 + 文字。中性状态（待机/已结束）没有底、没有边；直播中/连接中/出错
-   只加一圈 --hairline 内描边（不占位），不再有彩色底。字：直播中 --text，连接中 --attention，
-   出错 --critical，其余 --text-2。
-   状态判断不用 :has(.dot.live) 这类选择器——Safari 15.4 以下不支持
-   :has()，一旦不支持就整条规则被丢弃（engineer.md #2）。改由 setStatus
-   直接把状态写进 .status-pill 自己的 data-state，CSS 只用普通的属性选择器，
-   兼容性只取决于属性选择器本身（所有現代浏览器都支持） */
+/* 状态：灯 + 状态词 + 主播名（等宽）。状态判断不用 :has(.dot.live)：setStatus 把状态写进 .status-pill 的 data-state */
 .status-pill {
-  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
-  height: 22px; padding: 0; border-radius: 11px;
-  background: transparent; color: var(--text-2);
-  font-size: var(--fs-footnote); white-space: nowrap;
-}
-.status-pill[data-state="live"],
-.status-pill[data-state="connecting"],
-.status-pill[data-state="error"] {
-  padding: 0 10px 0 8px;
-  box-shadow: inset 0 0 0 1px var(--hairline);
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto;
+  height: 24px; color: var(--text-2);
+  font-size: var(--fs-callout); white-space: nowrap;
 }
 .status-pill[data-state="live"] { color: var(--text); }
 .status-pill[data-state="connecting"] { color: var(--attention); }
 .status-pill[data-state="error"] { color: var(--critical); }
-/* 主播名可能很长：顶栏放不下时省略号截断，不挤爆后面的控件（见 designer.md #3）。
-   inline-block：纯 inline 元素不接受 max-width/overflow，省略号不会生效 */
-.status-text { display: inline-block; vertical-align: bottom; font-size: var(--fs-footnote); color: inherit; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* 违禁词报警开关的状态标签：只在「连接中/直播中且报警开着」时露出（app.js
-   updateAlertModeTag），关闭是默认值，常驻显示一个「报警关」不但占顶栏空间，
-   对新人也是看不懂的术语——关闭就直接不显示这个标签（pm.md #4）。
-   因此这里只需要「开」一种视觉，不再需要 .off 的样式 */
-.alert-mode-tag {
-  display: inline-flex; align-items: center; flex: none;
-  height: 22px; padding: 0 8px; border-radius: 11px;
-  font-size: var(--fs-footnote); font-weight: 500;
-  color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
+/* 主播名可能很长：放不下时省略号截断（完整的在它的 title 里，也写在字幕区标题行）。
+   inline-flex：状态词那一段不缩，只有主播名那一段缩 */
+.status-text {
+  display: inline-flex; align-items: baseline; min-width: 0; overflow: hidden;
+  font-size: var(--fs-callout); font-weight: 600; color: inherit; white-space: pre;
+}
+.status-text [translate="no"] {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--mono); font-weight: 400; color: var(--text);
 }
 
-/* 本场品牌标签：同样只在连接中/直播中露出（app.js 控制 hidden），但纯粹是
-   说明性质（「正在按哪份词表监听」），不是开关，配色固定用中性灰，不跟着
-   开/关变色。名字可能很长（用户自己起的），超宽度截断加省略号，完整名字
-   放 title 里 */
-.active-brand-tag {
-  display: inline-block; line-height: 22px;   /* 不能是 inline-flex：flex 容器上 text-overflow 不生效，省略号出不来 */
-  height: 22px; padding: 0 8px; border-radius: 11px;
-  font-size: var(--fs-footnote); font-weight: 500;
-  color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
-  max-width: 160px; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  flex: 0 2 auto;   /* 挤的时候品牌标签比主播名先缩 */
-}
-/* 英文页：品牌标签缩到底（48px）之前，主播名一个像素都不让（spec §11，L1）。上面的 2 只是
-   「比主播名缩得快一点」：负空间按 缩放系数 × 自身宽度 分摊，主播名照样要分走三成左右。
-   CI dom-scan（PR #69）实测：直播满编时英文状态字 "Live · @demo_lilatrelli" 要 123px，按比例
-   分摊下来五档窗口宽度都只剩 72–103px，主播名被截掉一截，品牌标签反倒还有余。给 1000 之后，
-   同一段负空间里品牌标签分走 99.9% 以上；缩到 48px 冻住以后，剩下的才轮到主播名。
-   报警标签（"Alerts on"）照旧不缩：它是开关状态，截成 "Aler…" 就没意义了（R6 的铃铛胶囊
-   按 spec §11 第 9 条不做）。中文页不受影响 */
-html[lang="en"] .active-brand-tag { flex-shrink: 1000; }
-/* 但只要主播名还参与收缩，哪怕只分到 0.05px，text-overflow 也会把最后几个字母换成「…」
-   （PR #70 实测：1000px 下 "@demo_lilatrelli" 显示成 "@demo_lilatre…"，品牌标签还剩 125px）。
-   默认窗口 1000px 及以上，状态胶囊干脆不缩，缺的全部由品牌标签让出；更窄时仍允许缩，
-   否则品牌标签到底以后顶栏会挤爆 */
-@media (min-width: 1000px) {
-  html[lang="en"] .status-pill { flex-shrink: 0; }
-}
-
-/* 灯：只改颜色，尺寸不动。开着绿、连接中黄、出错红；待机/已结束是空心圈 */
-.dot { width: 7px; height: 7px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); flex: none; }
+/* 灯：开着绿、连接中黄、出错红；待机/已结束是空心圈 */
+.dot { width: var(--lamp); height: var(--lamp); border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); flex: none; }
 .dot.live { background: var(--on); box-shadow: none; }
 .dot.connecting { background: var(--attention); box-shadow: none; }
 .dot.error { background: var(--critical); box-shadow: none; }
 .dot.ended { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+/* 模块的灯（小格、停靠栏标题行、取景框右角）：默认空心；.on 绿、.warn 黄、.fail 红 */
+.lamp { display: inline-block; flex: none; width: var(--lamp); height: var(--lamp); border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.lamp.on { background: var(--on); box-shadow: none; }
+.lamp.warn { background: var(--attention); box-shadow: none; }
+.lamp.fail { background: var(--critical); box-shadow: none; }
 
-/* margin-left:auto 是折行前的最后一道兜底：真折成两行时至少让控件贴右边，
-   跟左边的品牌区拉开，不会看着像纯粹堆在一起（见 designer.md #3） */
-.controls { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: nowrap; margin-left: auto; }
+/* 本场品牌：中性，纯说明，不是开关。窗口 1200px 起在状态条（前面一道竖线），更窄时写在字幕区标题行（#stage-brand）。
+   名字可能很长（用户自己起的）：省略号截断，完整名字在 title 里 */
+/* 挤的时候品牌比主播名先缩（flex-shrink 1000：负空间几乎全由它让出），缩到 48px 为止；主播名才轮到 */
+.active-brand-tag {
+  display: none;
+  flex: 0 1000 auto;
+  min-width: 48px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding-left: 10px; border-left: 1px solid var(--hairline);
+  font-size: var(--fs-callout); font-weight: 500; color: var(--text-2);
+}
 
+/* 模块小格：报警、闪购、手机、浮窗（这个次序）。描边是发丝线（简称、灯、状态字已经说明它是什么）；
+   要处理黄、出问题红时灯和描边同色；整列面板开着的那颗（aria-expanded）描边变实。
+   一颗里各种宽度的样子都在：≥1200px 简称 + 灯 + 字；860–1199px 简称 + 灯 + 数字（没有数字的只有灯）；<860px 图标 + 灯 */
+.chips { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+.chip {
+  position: relative;
+  height: var(--chip-h);
+  padding: 0 10px;
+  display: inline-flex; align-items: center; gap: 6px;
+  border: none; border-radius: 999px;
+  background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
+  font-family: inherit; font-size: var(--fs-callout); font-weight: 500; color: var(--text);
+  white-space: nowrap; cursor: pointer;
+  transition: background-color .12s;
+}
+.chip:hover { background-color: var(--surface); }
+.chip:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.chip:disabled { cursor: default; color: var(--text-3); }
+.chip .i { display: none; color: var(--text-2); }
+.chip-name { color: var(--text-2); }
+.chip-state { display: none; }
+.chip-n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.chip-full {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
+}
+/* 灯：手机同看、浮窗开着（.on）、闪购运行中（data-tone="ok"）、报警开着（.lit）是绿；要处理黄；出问题红 */
+.chip.on .lamp, .chip.lit .lamp, .chip[data-tone="ok"] .lamp { background: var(--on); box-shadow: none; }
+.chip.warn .lamp, #flash-btn.attn .lamp { background: var(--attention); box-shadow: none; }
+.chip.fail .lamp { background: var(--critical); box-shadow: none; }
+.chip.warn, #flash-btn.attn { box-shadow: inset 0 0 0 1px var(--attention); }
+.chip.fail { box-shadow: inset 0 0 0 1px var(--critical); }
+.chip.warn .chip-state, .chip.warn .chip-n, #flash-btn.attn .chip-state, #flash-btn.attn .chip-n { color: var(--attention); }
+.chip.fail .chip-state, .chip.fail .chip-n { color: var(--critical); }
+.chip[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--ink); }
+
+/* 换主播、停止：隔开一道竖线。停止是直播画面唯一的实心按钮（ink），前面一个停止小方块 */
+.strip-actions { display: flex; align-items: center; gap: 0; flex: none; }
+.strip-vr { width: 1px; height: 24px; background: var(--hairline); margin: 0 10px; }
+.strip-actions .strip-vr:first-child, .strip-actions .hidden + .strip-vr { display: none; }
+#switch-btn .i { display: none; }
+#stop-btn { gap: 8px; padding: 0 14px; }
+.stop-glyph { width: 9px; height: 9px; border-radius: 2px; background: currentColor; flex: none; }
+
+/* ---------- 字幕区标题行里的控件 ---------- */
 .ctl { display: flex; align-items: center; gap: 6px; font-size: var(--fs-callout); color: var(--label-2); }
-/* 字号：小 A — 滑块 — 大 A。只影响直播时底部的大字幕，待机首页拖动看不到
-   任何效果，索性首页不显示（pm.md #8） */
-.ctl-font { margin: 0 8px; gap: 8px; }
+.ctl-wrap { position: relative; display: flex; align-items: center; }
+/* 字号：小 A — 滑块 — 大 A。只影响直播时的字幕，待机首页拖动看不到任何效果，索性首页不显示（pm.md #8） */
+.ctl-font { margin: 0 4px; gap: 8px; }
 body.home .ctl-font { display: none; }
 .ctl-font .a-small { font-size: 11px; font-weight: 500; }
 .ctl-font .a-large { font-size: 16px; font-weight: 500; }
+input[type="range"] { accent-color: var(--on); width: 88px; }
+/* 「Aa」：旧顶栏放不下字号滑块时的收法。新的标题行放得下，按钮一直不露 */
+#font-btn { display: none; }
 
 /* ---------- 按钮与下拉（全站统一：透明底、1px 控件边线） ----------
    边线一律用内描边（box-shadow inset）画，不加 border：加 border 会让每个按钮宽 2px，
@@ -345,199 +384,84 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   color: var(--critical); background-color: transparent; box-shadow: inset 0 0 0 1px var(--critical); opacity: 1;
 }
 
-/* 手机同看：图标是内联 SVG（#i-iphone），文字由 app.js 写进 #share-btn-text。
-   同看打开时按钮保持普通样子，右上角亮一颗绿色小灯（绝对定位，不占位），一眼看出
-   当前是不是正对外广播着地址 */
-#share-btn { position: relative; gap: 4px; padding: 0 10px 0 7px; }
-#share-btn.on::after, #float-btn.on::after {
-  content: ""; position: absolute; top: 3px; right: 3px;
-  width: 7px; height: 7px; border-radius: 50%; background: var(--on);
+/* ---------- 状态行 ----------
+   状态条下面一整行。今天的几根提示条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别落后、
+   弹幕留意）都放在 #conditions 里，各自什么时候出现、消失照旧由 app.js 原来那几段代码管；它们一变就到清单
+   （web/conditions.js）里登记或撤掉，app.js renderConditions 照清单的次序给每一块写 order 和下面这几个类：
+     .cond          在清单里；.cond-head 是这一条的第一块（左边的灯画在它身上）；.cond-sep 是第二条起的第一块（上边一道线）
+     .cond-first / .cond-rest   清单里的第一条 / 其余的（收着时只露第一条）
+     .cond-fail / .cond-attn / .cond-info   级别：灯和冒号前的标题（<b class="cond-title">）用状态色，普通提示的标题不上色
+   收着：只露第一条（可以折行，不截断），右边「另有 N 条 ▾」；点开就地向下展开整张清单，把下面推下去（不盖住），
+   最高占窗口四成，再多在里面滚。没有提示时整块不占位（.empty） */
+.conditions {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
 }
-/* 人数徽标只给窄窗口（按钮只剩图标）用；宽窗口人数已经写在文字里 */
-.btn-count { font-size: var(--fs-footnote); font-weight: 600; font-variant-numeric: tabular-nums; }
-@media (min-width: 1101px) { #share-btn .btn-count { display: none; } }
+.conditions.empty { display: none; }
+.conditions.open { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
+.conditions:not(.open) .cond-rest { display: none; }
+/* 持续提示每一条各算状态行里的一条：外面这层不占位，里面的 .incident 直接排进状态行 */
+.incident-bar { display: contents; }
+/* 「另有 N 条 ▾」/「收起 ▴」：贴在第一条的右上角 */
+.cond-toggle {
+  position: absolute; top: 5px; right: 8px; z-index: 1;
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 28px; padding: 0 8px;
+  border: none; border-radius: 6px; background: transparent; cursor: pointer;
+  font-family: inherit; font-size: var(--fs-callout); color: var(--text-2); white-space: nowrap;
+}
+.cond-toggle:hover { color: var(--text); background: var(--fill-hover); }
+.cond-toggle:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.cond-toggle .i { width: 12px; height: 12px; }
+.conditions.open .cond-toggle .i { transform: rotate(180deg); }
+.conditions.has-toggle .cond-first.cond-head { padding-right: 48px; }
+.conditions.has-toggle .cond-first .incident-close { right: 44px; }
+.conditions.has-label .cond-first.cond-head { padding-right: 120px; }
+.conditions.has-label .cond-first .incident-close { right: 116px; }
 
-/* 换主播：和停止按钮之间留出明显间距，防止手滑点错——点错「换主播」还能
-   在面板里反悔，点错「停止」是直接断流，两个按钮不能挨得太近。间距要加在
-   switch-btn 右侧（挨着 stop-btn 那一侧），加在左侧只会把 share-btn 和
-   switch-btn 推开，对「点错换主播/停止」这个风险毫无帮助 */
-.switch-btn { margin-right: 16px; }
+/* 一条：左边灯（画在 .cond-head 上），后面是正文；冒号前的标题用状态色 */
+.cond {
+  position: relative;
+  min-height: var(--h-condition);
+  padding: 9px 16px 9px 36px;
+  font-size: var(--fs-callout);
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+}
+.cond.cond-sep { border-top: 1px solid var(--hairline); }
+.cond-head::before {
+  content: ""; position: absolute; left: 16px; top: 15px;
+  width: var(--lamp); height: var(--lamp); border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--text-2);
+}
+.cond-head.cond-fail::before { background: var(--critical); box-shadow: none; }
+.cond-head.cond-attn::before { background: var(--attention); box-shadow: none; }
+.cond-title { font-weight: 600; }
+.cond-fail .cond-title { color: var(--critical); }
+.cond-attn .cond-title { color: var(--attention); }
+/* 原来条子开头那颗图标（setIconText 写的）：灯已经说了级别，不再画 */
+.conditions .incident > .i, .conditions .health-bar > .i, .conditions .status-banner > .i,
+.conditions #update-text > .i, .conditions .guard-bar-main > .i { display: none; }
+/* 可复制命令跟在状态横幅后面，同一条：不再画灯、不再画上边线 */
+.conditions .fix-command { min-height: 0; margin: 0 16px 9px 36px; padding: 6px 8px 6px 12px; }
 
-/* 浮窗：和手机同看同一种画法（图标 + .btn-label），打开时变绿，跟其余「on」状态同一个颜色。
-   顶栏放不下图标加文字：窄于 1400px 默认只留图标，文字视觉隐藏而不是 display:none（读屏照念，同 #share-btn 的写法）；
-   宽屏才露出图标加文字。图标 28px 宽 + 8px 间距 = 顶栏多出 36px，默认窗口 1000px 下品牌标签只有约 25px 余量
-   （docs/i18n-style.md §4.1），所以按钮露出时（app.js 给 body 加 has-float-btn）字号滑块从 96px 收到 72px，
-   省回 24px，细节见下面 */
-#float-btn { position: relative; gap: 4px; padding: 0 10px 0 7px; }
-@media (max-width: 1399px) {
-  #float-btn { padding: 0 6px; min-width: 28px; }
-  #float-btn .btn-label {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
-  }
-  body.has-float-btn #font-size { width: 72px; }
-}
-/* 1101–1139px：「手机同看」刚露出文字（+63px），只有浮窗图标时按账只剩约 +2px；CI 的 Linux 字体实测
-   状态字已被挤出 0.03px（中文页 G10 live-float-zh-quiet@1101）。这一小段把滑块再收 8px，留出余量 */
-@media (min-width: 1101px) and (max-width: 1139px) {
-  body.has-float-btn #font-size { width: 64px; }
-}
-/* 中文页：「浮窗」两个字（2 × 13px = 26px）比图标好认，顶栏放得下的地方就把字露出来，放不下才退回只有图标。
-   窄于 1400px 时不带图标（图标 16px + 间距 4px 放不下）：左右内边距各 10px，按钮 46px，比只有图标的 28px 多 18px。
-   按 docs/i18n-style.md §4.2 的账，字号滑块已收到 72px，1000px 时品牌标签还剩约 +26px 余量，1140px 起约 +23px：
-   ① 1000–1100px：默认窗口 1000×760 就在这一段；再窄没量过，退回只有图标
-   ② 1140–1399px：1101px 起「手机同看」露出文字（+63px），按钮带字后只剩 −16px，要到约 1117px 才回到 0，
-      再留一点估算误差，所以 1101–1139px 这一小段仍是只有图标
-   ③ 顶栏「报警开」标签亮着（app.js 给 body 加 has-alert-tag，标签在 .brand 里，样式选不到它）：标签占约 60px，
-      中文页 1000px 时只有图标就已经是 −16px，不再加字；1400px 起宽屏有的是地方，图标加文字照旧
-   只挂在 html[lang^="zh"] 下：英文页的文字约 110px，放不进 1000px 的顶栏，照旧只有图标（tests/test_i18n_layout_css.py 静态钉住） */
-@media (min-width: 1000px) and (max-width: 1100px), (min-width: 1140px) and (max-width: 1399px) {
-  html[lang^="zh"] body:not(.has-alert-tag) #float-btn { padding: 0 10px; }
-  html[lang^="zh"] body:not(.has-alert-tag) #float-btn .i { display: none; }
-  html[lang^="zh"] body:not(.has-alert-tag) #float-btn .btn-label {
-    position: static; width: auto; height: auto; margin: 0; overflow: visible;
-  }
-}
-
-/* 闪购（本机闪购助手的状态，0.8.0 起可开始、停止、继续，docs/flash-sale.md）：和浮窗同一种画法（图标 + .btn-label），首页和直播中都在。
-   要人处理时（app.js 给它加 .attn）橙字橙底，右上角再加一个 7px 的实心橙点：形状和颜色一起变（designer.md #1），
-   橙点绝对定位、不占宽度。点用 --orange-ink 不用 --orange：色弱的人靠的就是这个点，--orange 叠在橙底上浅色只有
-   1.93:1，不到非文字元素的 3:1（tests/test_contrast.py 钉着）。不用红字配淡红底：深色下只有 4.27:1（tests/test_contrast.py 钉着橙色这一对 ≥ 4.5）。
-   窄于 1400px 只留图标，文字视觉隐藏（读屏照念，同 #float-btn）；中文页 1000–1399px 露「闪购」两个字，英文页到 1600px
-   才露 Flash Sale，见下面两段。宽度账（G10 实测）在 docs/i18n-style.md §4.2 */
-#flash-btn { position: relative; gap: 4px; padding: 0 10px 0 7px; }
-#flash-btn.attn::after {
-  content: ""; position: absolute; top: 3px; right: 3px;
-  width: 7px; height: 7px; border-radius: 50%; background: var(--attention);
-}
-@media (max-width: 1399px) {
-  #flash-btn { padding: 0 6px; min-width: 28px; }
-  #flash-btn .btn-label {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
-  }
-}
-/* 中文页：「闪购」两个字（26px）比图标好认，照「浮窗」的做法窄于 1400px 时去掉图标、只留字（左右各 10px，46px，
-   比只有图标多 18px）。G10 实测（§4.2）：有闪购按钮时「Aa」省出来的地方，报警关着的中文顶栏 1000–1399px 只有图标时
-   最紧的一档（live-flash-zh-quiet-extra@1101）还空着约 64px，露字后约 46px。报警标签亮着（has-alert-tag）时
-   照浮窗的规矩不加字；窄于 1000px 没量过，也不加 */
-@media (min-width: 1000px) and (max-width: 1399px) {
-  html[lang^="zh"] body:not(.has-alert-tag) #flash-btn { padding: 0 10px; }
-  html[lang^="zh"] body:not(.has-alert-tag) #flash-btn .i { display: none; }
-  html[lang^="zh"] body:not(.has-alert-tag) #flash-btn .btn-label {
-    position: static; width: auto; height: auto; margin: 0; overflow: visible;
-  }
-}
-/* 英文页：1400px 起「Aa」退场，字号控件（146px）回到顶栏，Flash Sale 文字（按钮约 100px）再露出来的话，
-   live-flash@1400 的品牌标签被挤到 82px、下拉最宽时 54px（G10 实测，§4.2）。所以英文页到 1600px 才露字，
-   1400–1599px 仍只有图标：品牌标签 1400px 时约 154 / 126px */
-@media (min-width: 1400px) and (max-width: 1599px) {
-  html[lang="en"] #flash-btn { padding: 0 6px; min-width: 28px; }
-  html[lang="en"] #flash-btn .btn-label {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
-  }
-}
-/* 字号的「Aa」（docs/i18n-style.md §4.2）：多了闪购按钮（+36px），窄于 1400px 时顶栏放不下整条字号控件
-   （中文约 122px，英文 ≤1199px 约 88px），收成一颗 28px 的 #font-btn；点开的小浮层就是 label#font-ctl 本身，
-   原地改成浮层样式（app.js 用 .open 开合，登记在顶栏浮层表里）。浮层里两个 A 都露出来、滑条放宽到 160px。
-   首页（body.home）和 ≤720px 跟原来的字号控件一样不显示。宽窗口、没装闪购助手时这一段都不生效 */
-#font-btn { display: none; min-width: 28px; padding: 0 6px; }
-@media (max-width: 1399px) {
-  body.has-flash-btn:not(.home) #font-btn { display: inline-flex; }
-  body.has-flash-btn #font-ctl {
-    position: absolute; top: calc(100% + 6px); right: 16px; z-index: 30;
-    display: none; margin: 0; padding: 10px 14px;
-    border-radius: var(--r-group); background: var(--raised); box-shadow: var(--popover-shadow);
-  }
-  body.has-flash-btn:not(.home) #font-ctl.open { display: flex; }
-  body.has-flash-btn #font-ctl .a-small,
-  body.has-flash-btn #font-ctl .a-large { display: inline; }
-  body.has-flash-btn #font-ctl #font-size { width: 160px; }
-}
-@media (max-width: 720px) {
-  body.has-flash-btn:not(.home) #font-btn,
-  body.has-flash-btn:not(.home) #font-ctl.open { display: none; }
-}
-
-input[type="range"] { accent-color: var(--on); width: 96px; }
-
-/* 窄窗口：顶栏先省掉「字幕译成」四个字（下拉本身有 title 和 aria-label），再让控件整行换到第二行。
-   1080 这个阈值的依据：直播中顶栏满编（品牌区 + 状态胶囊 + 报警标签 + 控件簇）
-   实测约需 1030–1060px（da4d4dc 提交说明，designer.md #3、pm.md #4 的像素量法），
-   留出一点余量，在真正挤到下一行之前先把这四个字省掉（engineer.md #8）。
-   首页（body.home：待机 / 已结束 / 出错）例外，标签一直露出来：用户 2026-10-20 在默认 1000px 的首页
-   只看到一个写着「中文（简体）」的下拉，当成了界面语言。首页顶栏只有状态胶囊、这个下拉、「手机同看」
-   图标（停止后还有「清空字幕」），放得下；G10 的 home-idle@宽度、home-zh@宽度 两组场景量着 */
-@media (max-width: 1080px) {
-  .ctl-text { display: none; }
-  body.home .ctl-text { display: inline; }
-}
-
-/* 更窄的窗口（默认 1000×760 属于这一档）：「手机同看」只留图标，省掉约 114px。
-   视觉隐藏而不是 display:none（同 .sr-only 的写法）：读屏照样能念到
-   「手机同看」/「手机同看 · 2 人」，文字本身还在 DOM 里，由 app.js
-   updateShareBtn 写进 #share-btn-text（designer.md #3）。有人在看时露出
-   #share-btn-count 数字，图标本身固定 16px 宽高，不随字号缩放 */
-@media (max-width: 1100px) {
-  #share-btn { padding: 0 6px; min-width: 28px; }
-  #share-btn .btn-label {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
-  }
-}
-/* 英文页的两条断点（spec §11 第 1、2 条，L1），都只挂在 html[lang="en"] 下：中文的 1100/1101
-   与 860 断点一条不动，中文页在 1101–1199px 照旧显示「手机同看 · 2 人」和两个 A。
-   量法：PR #69 的 CI dom-scan 截图逐项量出的宽度——状态胶囊 154、报警标签 68、品牌标签上限 160，
-   1101px 时控件区 808（其中「Phone Viewing · 2」147、两个 A 连间距 34）。
-   ① ≤1199px 收起字号控件的两个 A（纯装饰，aria-hidden；滑块有 aria-label，外层有 title）。
-      spec 原写 ≤1100；只到 1100 的话，1101px 时品牌标签只分到约 114px，低于 G10 的 120px 下限，
-      所以跟 ② 同一档收起。1000px 时（主播名完整的前提下）品牌标签也由约 91px 放宽到约 125px
-   ② 1101–1199px「手机同看」只留图标加人数（中文到 1100 为止）。1101px 时控件区 808 → 667，
-      主播名完整，品牌标签约 148px。1200px 起两条都不生效：控件区 808，品牌标签约 106px */
-@media (max-width: 1199px) {
-  html[lang="en"] .ctl-font .a-small,
-  html[lang="en"] .ctl-font .a-large { display: none; }
-}
-@media (min-width: 1101px) and (max-width: 1199px) {
-  html[lang="en"] #share-btn { padding: 0 6px; min-width: 28px; }
-  html[lang="en"] #share-btn .btn-label {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
-  }
-  /* 盖过上面 ≥1101px 藏徽标那条；没人在看时 .hidden（!important）照样藏着 */
-  html[lang="en"] #share-btn .btn-count { display: inline; }
-}
-/* 再窄：字号滑块只剩滑条（省掉两个 A），然后整个收起——字号只是偏好，
-   随时可以把窗口拉宽再调；顶栏折成两行会让浮层、按钮位置全跟着跳 */
-@media (max-width: 860px) {
-  .ctl-font .a-small, .ctl-font .a-large { display: none; }
-  .ctl-font { margin: 0; }
-}
-@media (max-width: 720px) {
-  .ctl-font { display: none; }
-}
-/* 最后一档（窗口最小 420 宽）：实在放不下才允许折行。浮层 top 取的是顶栏
-   底边（100%），折行后照样贴着顶栏下沿，不需要跟着改 */
-@media (max-width: 600px) {
-  .topbar { flex-wrap: wrap; }
-  .controls { flex-wrap: wrap; }
-}
-
-/* ---------- 更新横幅 ---------- */
+/* ---------- 更新、迁移旧词表 ---------- */
 .update-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   /* 窄窗口下换行，而不是让内容在水平方向被裁掉——见下面 .update-bar .btn.primary
      的注释（engineer.md #9） */
   flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 8px 20px;
-  font-size: var(--fs-callout);
-  border-bottom: 0.5px solid var(--hairline);
-  background: var(--surface);
-  color: var(--text);
+  gap: 6px 12px;
 }
 .update-bar a { color: var(--text-2); text-decoration: underline; font-size: var(--fs-footnote); }
 /* 直播中点「一键更新」的确认文案能长到约 320px（「再点一次确认更新：更新期间
@@ -554,24 +478,15 @@ input[type="range"] { accent-color: var(--on); width: 96px; }
 /* ZIP 安装的更新条：另起一行写要复制到新文件夹的那几样（专家审查 I2，web/app.js showZipKeepNote） */
 .update-zip-note {
   flex-basis: 100%; margin: 0;
-  text-align: center; font-size: var(--fs-footnote); line-height: 1.5; color: var(--label-2);
+  font-size: var(--fs-footnote); line-height: 1.5; color: var(--label-2);
 }
 
-/* ---------- 状态横幅 ---------- */
-.status-banner {
-  padding: 8px 20px;
-  font-size: var(--fs-callout);
-  text-align: center;
-  color: var(--text);
-  background: var(--surface);
-  border-bottom: 0.5px solid var(--hairline);
-  white-space: pre-wrap;
-}
-/* 出错的横幅（没有图标可挂含义色）：整行字用 --critical，不加底；普通提示（.info）照旧 --text */
-.status-banner:not(.info) { color: var(--critical); }
-/* 横幅按行画（web/app.js renderStatusBanner）：每行一块，照旧居中。路径行就是 .fix-command（下面那条可复制
+/* ---------- 状态横幅 ----------
+   出错的（没有 .info）是出问题的一条，普通提示（.info）是普通的一条；标题（第一句或冒号前那段）上色，正文照旧 --text */
+.status-banner { white-space: pre-wrap; }
+/* 横幅按行画（web/app.js renderStatusBanner）：每行一块。路径行就是 .fix-command（下面那条可复制
    命令的样子），在横幅里上下各留一点空。超过 3 行的横幅默认只露第一行，「显示全部步骤」接在那一行的字后面（专家审查 U10） */
-.status-banner .banner-path { margin: 6px auto; text-align: left; white-space: normal; }
+.status-banner .banner-path { margin: 6px 0; text-align: left; white-space: normal; }
 .status-banner.folded .banner-rest { display: none; }
 .banner-more {
   margin-left: 4px; padding: 0 6px;
@@ -582,36 +497,213 @@ input[type="range"] { accent-color: var(--on); width: 96px; }
 .banner-more:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
 /* ---------- 历史字幕 ---------- */
-/* 字幕历史 + 右侧弹幕列的并排容器。min-height:0 让两列各自在内部滚动，
-   而不是把 body 撑高 */
-.workspace {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  position: relative;
+/* ---------- 骨架和高度（纯样式，没有布局脚本） ----------
+   body 是一列：状态条、状态行、.body、页脚。状态条、状态行、页脚不伸缩，.body 占剩下的高度。
+   ≥860px：.body 横排，左边字幕区 .stage（竖排弹性列），右边停靠栏 #dock（360px，自己竖着滚）。
+   字幕区里：标题行固定；历史 .history-wrap 占剩下的；当前字幕的取景框 .live-frame 在最下面，按内容高，
+   放不下时先缩它（它缩得比历史快得多，flex-shrink 1000），缩到能整个放下「两行大字 + 两行小字」那么高为止，
+   再不够才轮到历史让出它的那 20vh。#live-bar 是取景框里的弹性子项：超长的一句在条内滚（贴底），
+   状态行出现、展开、窗口变矮时它自动让出空间，不再按 100vh 减顶栏的式子封顶。
+   来一句字幕不量任何几何量：两栏底部不再按大字幕的高度留白（大字幕不盖在它们上面了） */
+.body { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
+.stage { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* 字幕区标题行：左边模块名、品牌（<1200px）、完整的主播名（等宽）；右边字幕译成、字号、清空字幕 */
+.stage-head {
+  flex: none;
+  min-height: var(--stage-head-h);
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 16px 0 24px;
+  white-space: nowrap;
 }
+.stage-title { display: flex; flex-direction: column; justify-content: center; min-width: 0; margin-right: auto; line-height: 1.25; }
+.stage-l1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.module-name { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
+.stage-brand {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  padding-left: 10px; border-left: 1px solid var(--hairline);
+  font-size: var(--fs-callout); font-weight: 500; color: var(--text-2);
+}
+.stage-handle { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-size: var(--fs-footnote); color: var(--text-2); }
+/* 首页：标题行只放「字幕译成」（和停止后还在的「清空字幕」） */
+body.home .stage-title { visibility: hidden; }
+.stage-head #clear-btn { box-shadow: none; color: var(--text-2); padding: 0 8px; }
+.stage-head #clear-btn:hover { color: var(--text); }
+.stage-head #clear-btn[data-confirm="1"] { color: var(--critical); box-shadow: inset 0 0 0 1px var(--critical); }
+
+/* 历史：自己滚，跟随最新绑在 #history 上。最少留窗口高的 20%（取景框实在放不下时才再让） */
+.history-wrap { position: relative; flex: 1 1 20vh; min-height: 0; display: flex; flex-direction: column; }
 .history {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
+  min-height: 0;
   overflow-y: auto;
-  /* 底部留白 = 大字幕条的实测高度（web/app.js syncLiveBarHeight 写的 --live-bar-h）+ 底部署名 + 8px 空隙，
-     最后一条不被盖住。以前写死 204px，字号调大后条子比这高，会盖住最后几条；没量到之前（刚打开、
-     首页还没出过大字幕）按 174px 算，合起来仍是以前的 204px。
-     底部署名平时 22px；显示一句提示时会长高（.copyright.noting），web/app.js syncFootHeight 量了写进 --foot-h，
-     条子跟着往上挪（见 .live-bar），留白也跟着多出这一截（#143 审查） */
-  padding: 4px 20px calc(var(--live-bar-h, 174px) + var(--foot-h, 22px) + 8px);
+  padding: 4px 24px 16px;
   scroll-behavior: smooth;
 }
+body.home .history { padding-bottom: 24px; }
 
+/* 当前字幕的取景框：四个角 + 抬头（时间 · 语言；右角没有延迟 / 落后 N 秒）。只有正常（绿灯）时四个角是绿色。
+   最小高度 = 抬头 + 上下留白 + #live-bar 自己的最小高度（同一个式子，见 .live-bar），保证缩到最小时当前字幕也整句在框里 */
+.live-frame {
+  --frame-head-h: 22px;
+  position: relative;
+  flex: 0 1000 auto;
+  min-height: calc(var(--frame-head-h) + 20px + var(--sub-size) * 2.7 + var(--sub-size) * 1.176 + 34px);
+  display: flex;
+  flex-direction: column;
+  margin: 14px 24px 14px;
+  padding: 0 28px 10px;
+}
+body.home .live-frame { display: none; }
+.tick { position: absolute; width: 22px; height: 22px; border: 0 solid var(--text-2); pointer-events: none; }
+.tick.tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 7px; }
+.tick.bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 7px; }
+.tick.br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 7px; }
+.live-frame.healthy .tick { border-color: var(--on); }
+/* 抬头坐在取景框敞开的上沿：左边时间 · 语言接在左上角后面，右角的灯贴着框的右边 */
+.frame-head {
+  flex: none;
+  height: var(--frame-head-h);
+  margin: -11px -28px 0 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: var(--fs-callout); color: var(--text-2); white-space: nowrap;
+}
+.frame-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-variant-numeric: tabular-nums; text-transform: uppercase; }
+.frame-corner { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.frame-corner.on { color: var(--on); }
+.frame-corner.warn { color: var(--attention); font-weight: 600; }
+.frame-corner.fail { color: var(--critical); font-weight: 600; }
+.frame-corner.on .lamp { background: var(--on); box-shadow: none; }
+.frame-corner.warn .lamp { background: var(--attention); box-shadow: none; }
+.frame-corner.fail .lamp { background: var(--critical); box-shadow: none; }
+
+/* ---------- 停靠栏 ----------
+   直播中要中控照看的三格：违禁词报警、闪购、弹幕。每格 36px 的标题行一直在，收起只剩它；展开时怎么分高度全靠样式：
+   - 弹幕（.fill）展开：占别的两格让出来的全部高度，列表最少 160px；
+   - 报警（.cap-alerts）展开：按内容高，最多 35%，先保住高度（不往下缩）；闪购（.cap-flash）展开：按内容高，最多 45%，先让；
+     两格都最少「标题行 + 96px」，内容自己滚，下面还有内容时最后 24px 渐隐；
+   - 最小值放不下时整栏滚。任何一格都不会自己展开或收起 */
+.dock {
+  width: var(--dock-w);
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-left: 1px solid var(--hairline);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body.home #dock { display: none; }
+.dock-share { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.panel {
+  position: relative;
+  flex: none;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: var(--r-group);
+  box-shadow: var(--ring);
+}
+.panel-head {
+  flex: none;
+  height: var(--h-panel-head);
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 6px 0 14px;
+  white-space: nowrap;
+}
+.panel-head .module-name { flex: none; }
+.panel-state { min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-callout); color: var(--text-2); }
+.panel-state.is-warn { color: var(--attention); }
+.panel-state.is-fail { color: var(--critical); }
+.panel-head .btn.icon, .btn.icon {
+  flex: none; width: 26px; height: 26px; padding: 0;
+  box-shadow: none; color: var(--text-2); border-radius: 6px;
+}
+.btn.icon:hover { color: var(--text); background-color: var(--fill-hover); }
+.panel-body { flex: 1 1 auto; min-height: 0; padding: 8px 14px 10px; overflow: hidden; }
+.panel.open > .panel-head { border-bottom: 1px solid var(--hairline); }
+.panel:not(.open) > .panel-body { display: none; }
+.panel:not(.open) .panel-chev .i { transform: rotate(-90deg); }
+.panel-chev .i { width: 14px; height: 14px; }
+/* 弹幕展开：吃掉剩下的全部高度，列表最少 160px（+ 切换那一行 + 子行） */
+#comment-panel.open { flex: 1 1 0; min-height: calc(var(--h-panel-head) + var(--dock-fill-min) + 46px + 3px); }
+/* 报警、闪购展开：按内容高，最少「标题行 + 96px」，内容自己滚 */
+.panel.open.cap-alerts, .panel.open.cap-flash { flex: 0 1 auto; min-height: calc(var(--h-panel-head) + var(--dock-floor)); }
+.panel.open.cap-alerts { flex-shrink: 0; max-height: 35%; }
+.panel.open.cap-flash { max-height: 45%; }
+.panel.open.cap-alerts > .panel-body, .panel.open.cap-flash > .panel-body { overflow-y: auto; scrollbar-width: thin; }
+/* 下面还有内容时最后 24px 渐隐（按滚动位置换，不量几何量）；浏览器不支持按滚动驱动的动画时一直不渐隐 */
+@keyframes cut-edge {
+  0%, 99% { -webkit-mask-image: linear-gradient(to top, transparent, black 24px); mask-image: linear-gradient(to top, transparent, black 24px); }
+  100% { -webkit-mask-image: none; mask-image: none; }
+}
+@supports (animation-timeline: scroll()) {
+  .panel.open.cap-alerts > .panel-body, .panel.open.cap-flash > .panel-body { animation: cut-edge linear both; animation-timeline: scroll(self); }
+}
+
+/* 面板里的「⋯」菜单：清空报警、清空弹幕放在这里。开合登记在浮层那张表里（点外面、Esc、互斥） */
+.menu-wrap { position: relative; flex: none; display: inline-flex; }
+.menu {
+  position: absolute; top: calc(100% + 4px); right: 0; z-index: 25;
+  min-width: 160px; padding: 4px;
+  display: flex; flex-direction: column;
+  background: var(--raised); border-radius: var(--r-control); box-shadow: var(--popover-shadow);
+}
+.menu > button {
+  height: 30px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; cursor: pointer;
+  display: flex; align-items: center; text-align: left; white-space: nowrap;
+  font-family: inherit; font-size: var(--fs-callout); color: var(--text);
+}
+.menu > button:hover { background: var(--fill-hover); }
+.menu > button:focus-visible { outline: 2px solid var(--on); outline-offset: -2px; }
+.menu > button[data-confirm="1"] { color: var(--critical); font-weight: 600; }
+
+/* ---------- 整列面板（换主播、手机同看；首页点开的闪购） ----------
+   ≥860px：.body 右边 360px 宽、上下贴满的一列，盖住停靠栏，字幕区不被盖。<860px：状态条下面整宽的一块，自己滚 */
+.sheet {
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 30;
+  width: var(--dock-w);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 16px;
+  background: var(--bg);
+  border-left: 1px solid var(--hairline);
+  text-align: left;
+  font-size: var(--fs-body);
+  color: var(--label);
+}
+/* 首页点闪购小格：停靠栏变成右边那一列，只露闪购这一格（同一个元素），这时才有 × */
+body.home #dock.home-sheet {
+  display: flex;
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 30;
+  overflow: hidden;
+  background: var(--bg);
+}
+#dock.home-sheet #alert-panel, #dock.home-sheet #comment-panel { display: none; }
+#dock.home-sheet #flash-cell { flex: 1 1 auto; max-height: none; }
+#dock.home-sheet #flash-cell > .panel-body { overflow-y: auto; }
+#dock.home-sheet #flash-toggle { display: none; }
+#flash-close { display: none; }
+#dock.home-sheet #flash-close { display: inline-flex; }
+
+
+/* 一条字幕：时间 · 语言一行，下面译文在上、原文在下（原文 --text-2）。只换显示的先后（order），元素的建法和
+   文档里的先后（原文、译文）不动；「重译」按钮是绝对定位的，说明（.redo-note）排在最后 */
 .cap {
-  max-width: 760px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
   padding: 12px 0;
   border-bottom: 0.5px solid var(--separator);
 }
-/* 待机首页（停止后留着上一场字幕）跟 .start-panel 同宽，不再出现「面板 600 /
-   字幕 760」两条左边线（designer.md #6）；直播中维持原来的 760，读起来更宽松 */
-body.home .cap, body.home .session-sep { max-width: 600px; }
+.cap > * { order: 3; }
+.cap > .meta { order: 0; }
+.cap > .trans { order: 1; }
+.cap > .orig { order: 2; }
+/* 待机首页（停止后留着上一场字幕）跟 .start-panel 同宽、居中，不再出现「面板 600 /
+   字幕 760」两条左边线（designer.md #6）；直播中占满字幕区的宽 */
+body.home .cap, body.home .session-sep { max-width: 600px; margin-left: auto; margin-right: auto; }
 
 .cap .meta {
   /* 时间戳/语言码本身是纯数字或拉丁字母，但 state-chip 里可能出现中文
@@ -635,6 +727,7 @@ body.home .cap, body.home .session-sep { max-width: 600px; }
 
 .cap .orig { font-size: calc(13px * var(--cap-scale)); color: var(--text-dim); line-height: 1.5; overflow-wrap: anywhere; }
 .cap .trans { font-size: calc(17px * var(--cap-scale)); line-height: 1.55; margin-top: 2px; overflow-wrap: anywhere; }
+.cap .orig { margin-top: 2px; }
 
 /* ---------- 启动面板（待机首页） ----------
    一列 600px，从上到下：标题区 → 输入框 + 开始 → 常用选项 → 最近直播间 → 设置分组。
@@ -773,12 +866,12 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .icon-btn:hover { background: var(--surface); color: var(--text); }
 .icon-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; color: var(--text); }
 
-/* ---------- 底部大字幕 ---------- */
-/* 贴着底部署名（bottom 平时 22px）。以前下边留 36px 给叠在上面的延迟统计行；2026-10-15 统计行删了，
-   下边距和上边距一样。
-   底部署名显示一句提示时会长高、长句换行（.copyright.noting）：760 宽、英文约 260 字的提示折成 3 行，以前条子
-   bottom 写死 22px，页脚长出来的那两行盖住条子最下面一行（西语原文、角标）约 12 秒（#143 审查）。现在 bottom
-   和高度上限都按页脚的实测高度 --foot-h 算（web/app.js syncFootHeight 写；一行时不写，退路就是 22px，和以前一样）。
+/* ---------- 当前字幕（大字幕） ----------
+   新界面里它在取景框 .live-frame 里正常排（不再 fixed 贴底、不再盖在字幕区和弹幕栏上），是取景框的弹性子项：
+   能被压缩，超出时在条内滚；最大高度由弹性列封顶（不再按「100vh − 页脚 − 顶栏 − 8px」算）。
+   改了的只有「放在哪、长什么样」：position、left/right/bottom、左右内边距、文字对齐、背景、上边线、max-height、
+   多了 flex（弹性子项）。下面这些一个字没动：display、flex-direction、justify-content、overflow、overflow-anchor、
+   min-height 那个式子、子元素的 order。
    条高稳定（专家审查 U1，2026-10-22）：以前条子的高度跟着每一句的行数走，一句高一句矮，字幕区和弹幕栏的
    可见范围跟着跳。现在条子最少有「两行大字 + 两行小字」那么高（min-height 里的 2.7 = 两行 × 行高 1.35，
    1.176 = 两行 × 小字 0.42 × 行高 1.4；34px = 上下内边距 28 + 小字的 margin-top 4 + 上边框按 1px 算（Chrome
@@ -786,58 +879,52 @@ html:not([lang="en"]) .en-page-only { display: none; }
    中文一到两行、西语一到两行的句子条高不变，短的句子上面空着。
    小字也留两行，是按 11,945 句真实长度量出来的：只留一行时，字号 34 下 12% 的西语原文折成两行（字号 48 下 34%），
    这些句子照样一句高一句矮；留两行以后，中文两行以内的句子条高 100% 相同（b1-livebar 的验证记录）。
-   超长句不截断（用户定的 D13）：三行以上的少数句子让条子临时变高，完整显示、不丢字。
-   高度上限：条子最高到顶栏下面 8px，上限 = 窗口高 − 底部署名 22 − 顶栏 − 8（顶栏 600px 以上一行 52px，
-   600px 及以下折成两行 75px，见 --topbar-room）。超出时在条内滚动，不截断（D13 照旧）。没有上限时，超长句会把
-   开头几行推到顶栏底下和窗口外面，读不到也滚不到。
+   超长句不截断（用户定的 D13）：三行以上的少数句子让条子临时变高，完整显示、不丢字；高到取景框放不下时在条内滚动。
    贴底：column-reverse 让滚动的原点在底边，超出时一打开就是句子的结尾、西语原文和角标，往上滚看开头；order 把
-   三块排回原来的上下顺序（大字、小字、角标，也是文档顺序）。没超出时和以前逐像素一样。
+   三块排回原来的上下顺序（大字、小字、角标，也是文档顺序）。
    overflow-anchor: none 不能删：有了它，内容一变（换句、译文到达、变长）都按离底边的距离保持，没往上滚过的一直
    停在最底下。开着滚动锚定时，macOS 的 WKWebView（真 app 用的）会把句子结尾和角标推到条子下沿外面；无头 Chrome
    里看不出来，靠 tests/live-bar.test.mjs 钉着。
-   往上滚过、没滚回的：换句后仍保持离底边同样的距离，不跳到最新；换句时自动回底要改 web/app.js。
-   --live-bar-h（web/app.js syncLiveBarHeight）量到的是封顶后的高度，两栏底部的留白跟着封顶。 */
+   往上滚过、没滚回的：换句后仍保持离底边同样的距离，不跳到最新；换句时自动回底要改 web/app.js。 */
 .live-bar {
-  position: fixed;
-  left: 0; right: 0; bottom: var(--foot-h, 22px);
-  padding: 14px 24px 14px;
-  text-align: center;
-  background: var(--bg);
-  border-top: 0.5px solid var(--separator);
+  position: relative;
+  flex: 0 1 auto;
+  padding: 14px 0 14px;
+  text-align: left;
+  background: transparent;
+  border-top: 0;
   display: flex; flex-direction: column-reverse; justify-content: flex-start;
   min-height: calc(var(--sub-size) * 2.7 + var(--sub-size) * 1.176 + 34px);
   --topbar-room: 52px;
-  max-height: calc(100vh - var(--foot-h, 22px) - var(--topbar-room) - 8px);
+  max-height: none;
   overflow-y: auto;
   overflow-anchor: none;
 }
-/* 顶栏在 600px 及以下折成两行（见 .topbar 那一档），给它留两行的高度 */
+/* 顶栏在 600px 及以下折成两行（见 .topbar 那一档），给它留两行的高度。
+   （--topbar-room 现在只剩下面那条「最小高度不超过窗口」的式子在用） */
 @media (max-width: 600px) {
   .live-bar { --topbar-room: 75px; }
 }
-/* 弹幕栏开着、窗口 1000px 及以上时，条子让出弹幕栏，大字幕在字幕栏里居中（专家审查 V6）。整宽时文字中心偏右
-   半个弹幕栏宽，条子还盖着弹幕栏下沿。右边缩进和 .comment-panel 的宽同一个式子（width 340px、max-width 42vw）。
-   条子窄了，一行放的字少三分之一，最小高度跟着多留一行大字（2.7 → 4.05，三行 × 行高 1.35），条高稳定（U1）才保得住；
-   代价是字幕栏底下多被盖住一行大字的高度。最小高度不超过上面的高度上限。
-   1000px 以下不让：字幕栏只剩窗口的六成不到，条子再让一截，一句话折成好几行，字幕栏的可见区被吃掉一大半。那里
-   照旧整宽、盖着弹幕栏下沿，弹幕列表按条高留白（.comment-list 的退路）。1000px 是默认窗口宽，也是顶栏已有的一档。
-   :has 要 Safari 15.4（macOS 12.3）以上，README 已经要求 12.3；不支持时下面两条一起被丢掉，退回整宽。
-   收起弹幕栏（.collapsed）或不在直播（.hidden）时不命中。 */
+/* 弹幕栏开着、窗口 1000px 及以上时，条子窄（一行放的字少三分之一），最小高度跟着多留一行大字（2.7 → 4.05，
+   三行 × 行高 1.35），条高稳定（U1）才保得住；最小高度不超过窗口。新界面里条子一直在字幕区里（不再让出弹幕栏），
+   这条只剩最小高度，式子没动。:has 要 Safari 15.4（macOS 12.3）以上，README 已经要求 12.3。
+   收起弹幕格（.collapsed）或不在直播（.hidden）时不命中。取景框的最小高度跟着用同一个式子 */
 @media (min-width: 1000px) {
   body:has(#comment-panel:not(.hidden):not(.collapsed)) .live-bar {
-    right: min(340px, 42vw);
     min-height: min(calc(var(--sub-size) * 4.05 + var(--sub-size) * 1.176 + 34px), calc(100vh - var(--foot-h, 22px) - var(--topbar-room) - 8px));
   }
-  /* 条子不再盖着弹幕栏，弹幕列表底部只需要让出底部署名（平时 22px，长高时按 --foot-h）+ 8px 空隙；没有 :has、
-     或窗口窄于 1000px 时仍按条高留（见 .comment-list） */
-  body:has(#comment-panel:not(.hidden):not(.collapsed)) .comment-list { padding-bottom: calc(var(--foot-h, 22px) + 8px); }
+  body:has(#comment-panel:not(.hidden):not(.collapsed)) .live-frame {
+    min-height: calc(var(--frame-head-h) + 20px + min(calc(var(--sub-size) * 4.05 + var(--sub-size) * 1.176 + 34px), calc(100vh - var(--foot-h, 22px) - 52px - 8px)));
+  }
 }
 
-/* ---------- 底部署名 ---------- */
+/* ---------- 底部署名 ----------
+   整页那一列的最后一项（不再 fixed）：直播中也照旧显示（点版本号检查更新的入口在这里）。
+   版本号旁正在显示一句提示时（web/app.js putFooterNote，专家审查 U2）长高、长句换行，上面的 .body 跟着让出高度 */
 .copyright {
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  height: 22px;
+  flex: none;
+  position: relative;
+  min-height: 22px;
   line-height: 22px;
   text-align: center;
   font-size: var(--fs-caption);
@@ -848,9 +935,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .copyright a:hover { color: var(--label-2); text-decoration: underline; }
 #app-version { cursor: pointer; }
 #app-version:hover { color: var(--label-2); text-decoration: underline; }
-/* 版本号旁正在显示一句提示（web/app.js putFooterNote，专家审查 U2）：字用 --label-2，长句换行、页脚跟着
-   往上长高，不再固定一行把第二行挤到窗口外。一行时仍是 22px 高（3 + 16 + 3）；版权那行字本身不动。
-   长高了多少由 web/app.js syncFootHeight 量了写进 --foot-h，大字幕条和两栏的留白跟着让（#143 审查） */
+/* 版本号旁正在显示一句提示：字用 --label-2，长句换行。一行时仍是 22px 高（3 + 16 + 3）；版权那行字本身不动 */
 .copyright.noting { height: auto; min-height: 22px; line-height: 16px; padding: 3px 16px; }
 #app-version.noting { color: var(--label-2); }
 
@@ -895,42 +980,21 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .hidden { display: none !important; }
 
 @media (max-width: 640px) {
-  .topbar { padding: 8px 12px; }
-  .history { padding: 4px 12px calc(var(--live-bar-h, 144px) + var(--foot-h, 22px) + 8px); }   /* 没量到之前合起来仍是以前的 174px */
   :root { --sub-size: 26px; }
 }
 
-/* ---------- 违禁词报警 ---------- */
-/* 报警功能已搁置但保留：配色换成新令牌（半透明红底 + 发丝线），不再是写死的
-   粉底 + 2px 红粗线；分级从每条左侧的彩色竖条改成条目开头的文字胶囊
-   （命中/变体/疑似），颜色之外还有字可认 */
-.alert-panel {
-  border-bottom: 0.5px solid var(--hairline);
-  background: var(--surface);
-  max-height: 30vh;
-  display: flex;
-  flex-direction: column;
-}
-.alert-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 20px;
-}
-.alert-title {
-  display: flex; align-items: center; gap: 6px;
-  font-size: var(--fs-callout); font-weight: 600; color: var(--text);
-}
-.alert-title .i { color: var(--text-2); }
-#alert-count {
-  display: inline-block; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px;
-  background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control); text-align: center;
-  font-size: 11px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums;
-}
-.alert-list { overflow-y: auto; padding: 0 20px 4px; }
-.alert-item { padding: 8px 0; border-top: 0.5px solid var(--hairline); }
+/* ---------- 违禁词报警（停靠栏第一格） ----------
+   每条：分级胶囊 + 词条 + 时刻 + 主播一行，下面译文在上、原文在下（原文 --text-2）。分级是条目开头的文字胶囊
+   （精确 / 变体 / 疑似），颜色之外还有字可认。标题行的灯、状态字按页面上还在的最重那条上色（app.js paintAlertHead） */
+.alert-note { margin: 0 0 6px; font-size: var(--fs-footnote); font-weight: 400; color: var(--label-2); }
+.alert-list { display: flex; flex-direction: column; }
+.alert-item { display: flex; flex-direction: column; padding: 8px 0; border-top: 0.5px solid var(--hairline); }
+.alert-item:first-child { border-top: 0; padding-top: 2px; }
 .alert-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-callout); font-weight: 600; }
+/* 译文在上、原文在下：只换显示的先后（order），元素和建法不动 */
+.alert-item > .alert-head { order: 0; }
+.alert-item > .alert-zh { order: 1; }
+.alert-item > .alert-ctx { order: 2; }
 /* 分级胶囊（设计的 .kind：1px 同色描边的小胶囊，不上底）：app.js renderAlert 按 alertTierText() 写字，颜色跟 .alert-item.tier-* 走。
    精确（默认）红、变体黄、疑似中性——字也不同（命中 / 变体 / 疑似），不只靠颜色 */
 .alert-tier {
@@ -941,7 +1005,6 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .alert-item.tier-variant .alert-tier { color: var(--attention); box-shadow: inset 0 0 0 1px var(--attention); }
 .alert-item.tier-fuzzy .alert-tier { color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-control); }
 .alert-ctx { font-size: var(--fs-footnote); color: var(--label-2); line-height: 1.5; margin-top: 2px; }
-.alert-note { margin-left: 2px; font-size: var(--fs-footnote); font-weight: 400; color: var(--label-2); }
 /* 上一场（换过主播/断线结束）的报警：留着但压暗，不能被当成眼前这个主播说的 */
 .alert-item.prev-session { opacity: 0.55; }
 .alert-prev {
@@ -949,44 +1012,19 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font-size: var(--fs-footnote); font-weight: 500;
   color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
 }
+/* 空着（还没有报警）、报警关着：一句话，13px --text-2，没有灯、没有图 */
+.empty-state { margin: 2px 0; font-size: var(--fs-callout); line-height: 1.5; color: var(--text-2); }
 
 
 /* 译文未到达时的占位。以前用 --label-3（占位符那一档，约 2:1），这一行是中控此刻要读的状态提示，
    提到 --label-2 的 4.5:1 以上；斜体和字号不变（字号跟着字幕字号滑块走，同 .trans） */
 .cap .trans.pending { color: var(--text-dim); font-style: italic; font-size: calc(14px * var(--cap-scale)); }
 
-/* ---------- 识别落后 / 降级 ---------- */
-/* 提示条（识别落后 / 降级）：照设计的「状态行」——--surface 底、--hairline 下边，正文 --text，
-   开头的图标用含义色（要人处理 --attention、出错 --critical、说明中性）。不再有白字红底、黄底、蓝底的整条。
-   图标（按级别换形状：提醒=三角、降级/出错=八角、说明=ⓘ）+ 文字，见 app.js
-   setIconText；后端文字开头自带的 🔴⚠️ 由 stripStatusEmoji 去掉 */
-.health-bar, .incident {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-}
-.health-bar {
-  padding: 7px 20px;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-  color: var(--text);
-  background: var(--surface);
-  border-bottom: 0.5px solid var(--hairline);
-}
-.health-bar .i { color: var(--attention); }
-.health-bar.degraded .i { color: var(--critical); }
-
-/* ---------- 持续提示：直到后端清除才消失 ---------- */
-.incident-bar { display: flex; flex-direction: column; }
-.incident {
-  padding: 7px 20px;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-  color: var(--text);
-  background: var(--surface);
-  border-bottom: 0.5px solid var(--hairline);
-}
-.incident .i { color: var(--attention); }
+/* ---------- 识别落后 / 降级、持续提示（都是状态行里的一条，外观见上面「状态行」） ----------
+   识别落后（lagging）是要留意的一条，降级（degraded）是出问题的一条；持续提示按自己的 error / warn / info。
+   后端文字开头自带的 🔴⚠️ 由 stripStatusEmoji 去掉；原来条子开头的图标不再画（灯说了级别） */
+.health-bar, .incident { display: block; }
+.incident-bar { display: contents; }
 /* 文字里的换行照着断（「没有读到 TikTok 登录」那条的完全磁盘访问权限步骤，路径单独一行，I8） */
 .incident > span { white-space: pre-line; }
 /* 超过 3 行的持续提示折着时只露第一行和「显示全部步骤」（web/app.js foldIncident）。按钮用这一条的字色加下划线 */
@@ -1005,11 +1043,9 @@ html:not([lang="en"]) .en-page-only { display: none; }
   color: inherit; text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
 .incident .incident-fda:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
-.incident.error .i { color: var(--critical); }
-.incident.info .i { color: var(--text-2); }
-/* 带 × 的那几条（时钟跳变、没有读到 TikTok 登录，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字照旧居中；
-   左右各让出同样的宽度，长句折行时也不压到 × 下面。× 是图标按钮：无底无边，图标 --text-2 */
-.incident.dismissible { position: relative; padding-left: 44px; padding-right: 44px; }
+/* 带 × 的那几条（时钟跳变、没有读到 TikTok 登录，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字靠左；
+   右边让出 × 的宽度，长句折行时也不压到 × 下面。× 是图标按钮：无底无边，图标 --text-2 */
+.incident.dismissible { padding-right: 44px; }
 .incident-close {
   position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   display: inline-flex; align-items: center; justify-content: center;
@@ -1157,13 +1193,9 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
 }
 
-/* ---------- 顶栏浮层：换主播 / 手机同看 ----------
-   以前是把字幕区整体往下推 340–430px 的横带（designer.md #11），直播中布局会跳。
-   现在挂在各自按钮正下方、浮在字幕上面：position:absolute 相对 .topbar，
-   top:100% 就是顶栏底边（顶栏万一折行也照样贴着）；right 由 app.js
-   placePopover 按按钮右边缘算（popoverRight，web/live-ui.js），夹在窗口内。
+/* ---------- 浮层（「字幕译成」下面的提示、面板的「⋯」菜单）和整列面板（换主播、手机同看）的共用部分 ----------
    开合：按钮再点一次 / × / Esc / 点浮层外。不因窗口失焦关闭——中控要切到浏览器
-   复制新主播地址再回来粘贴 */
+   复制新主播地址再回来粘贴。整列面板（.sheet）的位置见上面「整列面板」；这里的 .popover 是浮起来的那种 */
 .popover {
   position: absolute;
   top: calc(100% + 6px);
@@ -1180,9 +1212,16 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font-size: var(--fs-body);
   color: var(--label);
 }
-/* 二维码实际 232（qrCanvasPlan 按整数模块像素向上取整，29 模块 × 8）+ 间距 16
-   + 右列 200 + 内边距 32 = 480；420 放不下会把二维码挤到链接上面一行 */
-.share-panel.popover { width: min(480px, calc(100vw - 24px)); }
+/* 整列面板不是浮起来的那种：贴满停靠栏那一列，没有圆角、投影、出场动画 */
+.popover.sheet {
+  top: 0; right: 0; bottom: 0; width: var(--dock-w); max-height: none;
+  border-radius: 0; background: var(--bg); box-shadow: none; animation: none;
+}
+@media (max-width: 859.98px) {
+  .popover.sheet { top: var(--strip-h); left: 0; width: auto; }
+}
+/* 浮层贴着控件的左下角（.ctl-wrap），不按按钮位置算 */
+.popover.pop-anchored { top: calc(100% + 6px); left: 0; right: auto; }
 @keyframes popover-in {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1208,7 +1247,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 }
 
 /* 「字幕译成」下面的就地提示（index.html #target-hint，app.js showTargetHint）：一句话加一颗按钮，比别的浮层窄。
-   位置、开合同上面几个顶栏浮层；几秒后自己收起，不一直盖着字幕区顶上 */
+   开合同别的浮层；几秒后自己收起，不一直盖着字幕区顶上 */
 .target-hint.popover { width: min(300px, calc(100vw - 24px)); padding: 12px 14px; }
 .target-hint-text { margin: 0; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 .target-hint .btn { margin-top: 10px; }
@@ -1218,10 +1257,11 @@ html:not([lang="en"]) .en-page-only { display: none; }
    指令结果的一句；一两句最要紧的话；摘要；商品表（每行 #序号 + 标题一行省略号 + 状态药丸，下面一行细节）；
    「最近记录」（时刻 + 级别图标 + 闪购助手的原话）。颜色之外都带形状：胶囊和药丸里
    要处理 / 已停止是三角、运行中 / 进行中是实心点、其余是空心圈；记录的级别是八角 / 三角 / ⓘ 加左边线 */
-.flash-panel.popover { width: min(440px, calc(100vw - 24px)); }
+/* 停靠栏标题行里的状态字：前面的灯是 #flash-lamp（app.js paintFlash 按同一个 tone 上色），这里不再画点 */
+.panel-head .flash-state::before { display: none; }
 /* 顶部一排：放不下就折行，不横向撑出浮层（G10 的 flash-ctl-* 场景在 1000px 量）。按下的那颗变成不能点或藏起来时
    焦点落在这一排本身（app.js，tabindex="-1"）：键盘过来的才画焦点环，同 #flash-products */
-.flash-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.flash-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
 .flash-ctl:focus { outline: none; }
 .flash-ctl:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 8px; }
 .flash-ctl-note { margin-top: 6px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
@@ -1404,10 +1444,11 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 
 /* ---------- 回到最新 ---------- */
-/* bottom 由脚本按底部大字幕的实际高度算出——字号可调，写死会被盖住 */
-/* 中性悬浮胶囊（--raised 底 + 描边投影），跟弹幕入口同款 */
+/* 中性悬浮胶囊（--raised 底 + 描边投影），用样式贴在各自列表的下沿居中（字幕的在 .history-wrap 里，
+   弹幕的在 .cmt-list-wrap 里，这两层都是 position:relative）。大字幕不再盖在列表上，不用脚本量位置 */
 .jump-latest {
-  position: fixed; right: 20px; z-index: 5;
+  position: absolute; left: 50%; bottom: 12px; z-index: 5;
+  transform: translateX(-50%);
   display: inline-flex; align-items: center; gap: 6px;
   height: 32px; padding: 0 14px 0 11px;
   font-size: var(--fs-callout); font-weight: 500; font-family: inherit;
@@ -1417,7 +1458,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   white-space: nowrap;      /* 带条数的「回到最新 · 12 条新字幕」比光秃秃的名字长，不许折行（高度是定死的） */
 }
 .jump-latest:hover { background: var(--surface); }
-.jump-latest:active { transform: translateY(1px); }
+.jump-latest:active { transform: translate(-50%, 1px); }
 .jump-latest:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; box-shadow: var(--float-shadow); }
 
 /* ---------- 单条重译 ---------- */
@@ -1486,7 +1527,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 
 /* 字幕列表 / 观众弹幕列表里的场次分隔条，两处共用同一个类名 */
 .session-sep {
-  max-width: 760px; margin: 10px auto; padding: 4px 0;
+  margin: 10px 0; padding: 4px 0;
   text-align: center; font-size: var(--fs-footnote); color: var(--text-dim);
 }
 
@@ -1535,38 +1576,28 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   color: var(--orange); flex: none;
 }
 
-/* ---------- 观众弹幕 ---------- */
-/* 中性侧栏：--surface 底 + 左侧发丝线，标题/计数/条目都用中性色（designer.md #4） */
-.comment-panel {
-  flex: none;
-  width: 340px;
-  max-width: 42vw;
-  min-height: 0;
-  border-left: 0.5px solid var(--separator);
-  background: var(--sidebar-bg);
-  display: flex;
-  flex-direction: column;
+/* ---------- 观众弹幕（停靠栏第三格） ----------
+   标题行：灯、观众弹幕、状态（评论流状态 · 留意方式；收起时有要留意的变黄）、「⋯」（清空弹幕）、收起/查看。
+   下面：子行（评论流没连上时的那句、熔断后的「本场重新启用」）、「弹幕 / 留意」两项切换、列表（或「留意」那一页）。
+   列表自己滚（跟随最新绑在 #comment-list 上），大字幕不再盖在它下面，底部不用按大字幕留白 */
+.comments-body { display: flex; flex-direction: column; padding: 0; }
+.cmt-subline { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 14px 0; }
+.cmt-subline:empty { display: none; }
+/* 原来弹幕栏标题旁的「弹幕留意」胶囊：标题行已经写了留意方式，不再露出（元素和开合照旧） */
+#guard-state { display: none !important; }
+.cswitch { flex: none; padding: 8px 14px; border-bottom: 1px solid var(--hairline); }
+.seg { display: flex; padding: 2px; gap: 2px; border-radius: var(--r-control); box-shadow: inset 0 0 0 1px var(--line-control); }
+.seg > button {
+  flex: 1; height: 26px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: inherit; font-size: var(--fs-callout); color: var(--text-2);
 }
-.comment-bar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px 8px 16px;
-  border-bottom: 0.5px solid var(--separator);
-}
-.comment-title {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
-  min-height: var(--h-small);
-  font-size: var(--fs-callout); font-weight: 600; color: var(--label);
-}
-.comment-title > .i { color: var(--label-2); }
-.comment-actions { display: flex; gap: 6px; flex: none; }
-/* 底部留白与 .history 一致：底部通栏大字幕是 fixed 的，不留就会盖住最后几条。按条子的实测高度算
-   （--live-bar-h，见 .history）：以前写死 204px，字号 48 时 p90 长度的句子把最新一条弹幕整条盖住。
-   窗口 1000px 及以上、支持 :has 时条子让出了弹幕栏（V6，见 .live-bar 后面那两条），这里的留白被盖成 30px；
-   这一条是更窄的窗口和不支持 :has 时的退路 */
-.comment-list { flex: 1; overflow-y: auto; padding: 0 16px calc(var(--live-bar-h, 174px) + var(--foot-h, 22px) + 8px); }
+.seg > button.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-control); }
+.seg > button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.cmt-list-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.comment-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 14px 8px; }
+/* 「留意」那一页开着时（app.js drawGuardDrawer 给面板加 .review）：列表和空态藏起来，抽屉的内容占这块地方 */
+#comment-panel.review .cmt-list-wrap, #comment-panel.review #comment-empty { display: none; }
 .cmt-item { padding: 8px 0; border-bottom: 0.5px solid var(--separator); }
 .cmt-item:last-child { border-bottom: 0; }
 .cmt-head { font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
@@ -1578,7 +1609,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .cmt-zh.pending { color: var(--label-2); font-style: italic; font-size: calc(var(--fs-callout) * var(--cap-scale)); }
 .cmt-zh.failed { color: var(--label-2); }
 .cmt-orig { font-size: calc(var(--fs-footnote) * var(--cap-scale)); color: var(--label-2); overflow-wrap: anywhere; }
-.cmt-empty { padding: 12px 16px; font-size: var(--fs-footnote); color: var(--label-2); line-height: 1.5; }
+.cmt-empty { padding: 10px 14px; font-size: var(--fs-footnote); color: var(--label-2); line-height: 1.5; }
 /* 评论流状态：前面一个小圆点表达状态（连上＝绿色实心、有问题＝橙色空心环、
    其余＝灰），文字本身不上色——跟自检列表同一种画法（designer.md #1）。
    后端给的说明可能很长：截断交给 CSS，最多 6 行，多出来的补省略号（spec §11 第 6 条；以前是
@@ -1599,22 +1630,6 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 .cmt-source.on::before { background: var(--on); box-shadow: none; }
 .cmt-source.warn::before { background: transparent; box-shadow: none; border: 1.5px solid var(--attention); width: 7px; height: 7px; top: 4.5px; }
-/* 收起：整列让出去（字幕独占整行），弹幕继续在后台收；展开时全在 */
-.comment-panel.collapsed { display: none; }
-/* 收起后的入口：字幕区右上角一颗白色悬浮胶囊（同「回到最新」）；有未读红条时右边带红点数 */
-.comment-fab {
-  position: absolute; top: 10px; right: 16px; z-index: 4;
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 28px; padding: 0 8px 0 10px;
-  font-size: var(--fs-callout); font-weight: 500; font-family: inherit;
-  color: var(--text); background: var(--raised);
-  border: none; border-radius: 14px; cursor: pointer;
-  box-shadow: var(--float-shadow);
-}
-.comment-fab > .i { color: var(--text-2); }
-.comment-fab:hover { background: var(--surface); }
-.comment-fab:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; box-shadow: var(--float-shadow); }
-
 /* ---------- 弹幕留意（Comment Review，web/guard.js） ----------
    颜色含义固定：红＝规则明确命中（计入「需要留意」），琥珀＝拿不准（单独计数，不算红条），
    关注的人只有 ★（不用颜色）；弱信号只是一圈中性描边。形状也跟着变（左边条的颜色之外有类别胶囊的字、
@@ -1679,44 +1694,29 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere;
 }
 .guard-reenable-cap { margin-top: 2px; }
-/* 弹幕列收起时浮钮上的未读红条数 */
-.fab-guard {
-  display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-  background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control); text-align: center;
-  font-size: 11px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums;
-}
-
-/* 顶部条：永远一行，放不下用省略号（完整的在 title 里）。有红条字是红的，只有琥珀 / 关注的人发言字是琥珀色；底都是 --surface */
-.guard-bar {
-  flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 20px;
-  color: var(--attention); background: var(--surface); border-bottom: 0.5px solid var(--hairline);
-}
-.guard-bar.has-red { color: var(--critical); background: var(--surface); }
+/* 状态行里的弹幕留意那一条：永远一行，放不下用省略号（完整的在 title 里）。级别照 guard.js：有红条是出问题的一条，
+   只有琥珀 / 关注的人发言是要留意的一条（app.js drawGuardBar）；颜色只上在灯和冒号前的标题上 */
+.guard-bar { display: flex; align-items: center; gap: 8px; padding-top: 5px; padding-bottom: 5px; }
 .guard-bar-main {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 0;
   border: none; background: none; color: inherit; cursor: pointer; text-align: left;
-  font-family: inherit; font-size: var(--fs-callout); font-weight: 600;
+  font-family: inherit; font-size: var(--fs-callout); font-weight: 400;
 }
 .guard-bar-main:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
 .guard-bar-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.guard-bar-view { flex: none; margin-left: auto; font-weight: 500; }
+.guard-bar-view { flex: none; margin-left: auto; font-weight: 500; color: var(--text-2); }
 /* 箭头 ›：抽屉收着朝右（查看），开着转成朝上（收起） */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
 
-/* 抽屉：在条的正下方展开（不是弹窗）。高度固定为窗口的三分之一（上下限 168 / 340px，1000×760 的默认窗口里约 250px），
-   两个页签共用同一块列表区，所以切页签时抽屉不跳；列表在这块区域里自己滚动，状态行和页签不跟着滚走。
-   自己的 overflow-y 只是兜底：状态行折得很长（熔断的几行说明 + 按钮）、窗口又很矮时，列表区缩到最小高度后整个抽屉可滚，
-   不会盖住下面的字幕 */
+/* 「留意」那一页（原来的抽屉，整块挪进弹幕格）：占弹幕列表的位置，两个小页签共用同一块列表区，列表在里面自己滚动，
+   状态行和小页签不跟着滚走。自己的 overflow-y 只是兜底：状态行折得很长、格子又很矮时整页可滚。抽屉原来的 × 不再露出
+   （回到列表点「弹幕」那一项） */
 .guard-drawer {
-  position: relative; flex: none; display: flex; flex-direction: column;
-  height: clamp(168px, 33vh, 340px); overflow-y: auto; padding: 8px 20px 0;
-  background: var(--surface); border-bottom: 0.5px solid var(--hairline);
+  position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
+  overflow-y: auto; padding: 8px 14px 0;
 }
-@media (max-width: 640px) {
-  .guard-bar { padding: 4px 12px; }
-  .guard-drawer { padding: 8px 12px 0; }
-}
+#guard-drawer-close { display: none; }
 .guard-drawer-top { flex: none; display: flex; align-items: center; gap: 8px; }
 .guard-drawer-state { flex: 1; min-width: 0; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 .guard-drawer-state .gds-extra { display: block; color: var(--warn-fg); }
@@ -1868,17 +1868,19 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .recap-foot { margin-top: 8px; }
 
 /* ---------- 连接中 ----------
-   字幕区中央：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」。
-   已有字幕时（.inline）改成字幕末尾一行、跟 .cap 同宽左对齐，不遮旧字幕 */
+   当前字幕的取景框里：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」（或模型下载的进度、
+   「等待第一句字幕…」）。已有字幕时（.inline）改成字幕历史末尾一行、左对齐，不遮旧字幕。放在哪由 app.js syncConnectHint 挪 */
 .connect-hint {
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  max-width: 480px; margin: clamp(96px, 26vh, 220px) auto 0;
-  font-size: var(--fs-body); color: var(--label-2); text-align: center;
+  flex: 1 1 auto;
+  display: flex; flex-direction: row; align-items: center; gap: 12px;
+  margin: 8px 0 0;
+  font-size: var(--fs-title); font-weight: 600; color: var(--text); text-align: left;
   overflow-wrap: anywhere;
 }
 .connect-hint.inline {
+  flex: none;
   flex-direction: row; justify-content: flex-start; gap: 8px;
-  max-width: 760px; margin: 16px auto 0; font-size: var(--fs-callout);
+  margin: 16px 0 0; font-size: var(--fs-callout); font-weight: 400; color: var(--label-2);
 }
 .spinner { width: 20px; height: 20px; flex: none; color: var(--label-2); animation: spinner-turn .8s steps(8) infinite; }
 .connect-hint.inline .spinner { width: 16px; height: 16px; }
@@ -1895,4 +1897,66 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 减少动态效果：所有过渡都关掉（放在最后，盖过上面各处的 transition；动画那几处各自已有 reduce 规则） */
 @media (prefers-reduced-motion: reduce) {
   select, .btn, .recent-chip, .switch, .switch::before, .set-chevron, .cmt-redo, .redo { transition: none; }
+}
+
+/* ---------- 各档宽度（断点 600、860、960、1200；用窗口宽度写，不用容器查询） ----------
+   ≥1200：品牌在状态条；小格 = 简称 + 灯 + 字。
+   960–1199：品牌挪到字幕区标题行；小格 = 简称 + 灯 + 数字（没有数字的只有灯）；换主播带字。
+   860–959：换主播只剩图标（title、aria-label 照旧）。
+   字幕区标题行：字幕区窄于 620px 时折成两行（停靠栏固定 360，所以是窗口 860–979px；窄于 860px 时字幕区占满整宽，是窗口窄于 620px）。
+   600–859：小格 = 图标 + 灯；停靠栏接在字幕区下面（.body 自己滚，字幕区正好一屏高）。
+   <600：状态条两行（状态一行，小格和停止一行） */
+@media (min-width: 1200px) {
+  .active-brand-tag:not(.hidden) { display: inline-block; }
+  .stage-brand { display: none; }
+  .chip-state { display: inline; }
+  .chip-n { display: none; }
+}
+@media (max-width: 959.98px) {
+  #switch-btn { width: var(--h-control); padding: 0; }
+  #switch-btn .i { display: block; }
+  #switch-btn .lbl { display: none; }
+}
+@media (min-width: 860px) and (max-width: 979.98px), (max-width: 619.98px) {
+  body:not(.home) .stage-head {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "title title title clear" "lang size . .";
+    align-items: center;
+    column-gap: 10px; row-gap: 4px;
+    padding-top: 6px; padding-bottom: 8px;
+  }
+  .stage-title { grid-area: title; margin-right: 0; }
+  .stage-head #clear-btn { grid-area: clear; }
+  .stage-head .ctl-wrap { grid-area: lang; }
+  .stage-head .ctl-font { grid-area: size; }
+}
+@media (max-width: 859.98px) {
+  .chip { padding: 0 8px; gap: 6px; }
+  .chip .i { display: block; }
+  .chip-name, .chip-state, .chip-n { display: none; }
+  /* 停靠栏接在字幕区下面，.body 自己滚（状态条不随着滚走，停止一直点得到）；字幕区正好占满状态条和状态行下面那一屏，
+     历史照旧自己滚，当前字幕照旧钉在框里 */
+  .body { flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+  .stage { flex: none; height: 100%; }
+  .dock { width: auto; flex: none; overflow: visible; border-left: 0; border-top: 1px solid var(--hairline); }
+  .dock-share { flex: none; }
+  #comment-panel.open { flex: none; height: 60vh; }
+  .panel.open.cap-flash { max-height: 45vh; }
+  .panel.open.cap-alerts { max-height: 35vh; }
+  /* 整列面板：状态条下面整宽的一块，自己滚（盖住状态行和下面的一切；状态条在各档宽度下高度固定，用变量定位） */
+  .sheet, body.home #dock.home-sheet {
+    position: fixed; top: var(--strip-h); left: 0; right: 0; bottom: 0; width: auto;
+    border-left: 0; border-top: 1px solid var(--hairline);
+  }
+}
+@media (max-width: 599.98px) {
+  .strip { flex-wrap: wrap; align-content: center; row-gap: 6px; padding: 0 12px; }
+  .strip-status { flex: 1 0 100%; }
+  .chips { margin-left: 0; }
+  .strip-actions { margin-left: auto; }
+  .stage-head { padding-left: 16px; padding-right: 12px; }
+  .history { padding-left: 16px; padding-right: 16px; }
+  .live-frame { margin: 12px 16px 8px; padding-left: 20px; padding-right: 20px; }
+  .live-frame .frame-head { margin-right: -20px; }
 }

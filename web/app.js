@@ -117,7 +117,6 @@
   var commentList = document.getElementById("comment-list");
   var toggleCommentsBtn = document.getElementById("toggle-comments");
   var clearCommentsBtn = document.getElementById("clear-comments");
-  var commentFab = document.getElementById("comment-fab");
   var commentEmpty = document.getElementById("comment-empty");
   var commentSource = document.getElementById("comment-source");
   var commentTitleEl = document.getElementById("comment-title-text");
@@ -142,7 +141,6 @@
   var guardMarkedEl = document.getElementById("guard-marked");
   var guardStateBtn = document.getElementById("guard-state");
   var guardStateTextEl = document.getElementById("guard-state-text");
-  var commentFabGuard = document.getElementById("comment-fab-guard");
   var guardCard = document.getElementById("guard-card");
   var guardHead = document.getElementById("guard-head");
   var guardBodyEl = document.getElementById("guard-body");
@@ -247,6 +245,88 @@
   var flashRemindSummaryEl = document.getElementById("flash-remind-summary");
   var wantedRecapId = "latest";    // 页面等的是哪一场的回包："latest" 或场次 id；回包带 asked，对不上的是迟到的旧回包，丢掉
 
+  // ---- 状态行：几根提示条统一成一张清单（web/conditions.js） ----
+  // 今天的几根条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别落后、弹幕留意）都放在 #conditions 里。
+  // 每一根什么时候出现、消失，照旧由原来那段代码定（它们照旧切自己的 .hidden）；切完马上到清单里登记或撤掉
+  // （conds.toggle，条件就是刚切的那个）。renderConditions 只在清单变了时画：按清单的次序给每一块写 order 和几个类
+  // （外观见 style.css「状态行」），不挪节点、不跟字幕走。条目的身体就是原来的元素（字、按钮、折叠、可复制命令、关闭照旧）
+  var conds = createConditions();
+  var condsEl = document.getElementById("conditions");
+  var condToggle = document.getElementById("cond-toggle");
+  var condToggleText = document.getElementById("cond-toggle-text");
+  var condsOpen = false;           // 展开与否是页面上的一个状态：清单变了不自动收、也不自动开
+  var condMarked = [];             // 上一次画时打过类的节点
+  var COND_CLASSES = ["cond", "cond-head", "cond-sep", "cond-first", "cond-rest", "cond-fail", "cond-attn", "cond-info"];
+  function condNodes(item) {
+    var d = item.data || {};
+    return [d.node].concat(d.extra ? [d.extra] : []).filter(function (n) { return !!n; });
+  }
+  function renderConditions() {
+    if (!condsEl) return;
+    condMarked.forEach(function (n) {
+      COND_CLASSES.forEach(function (c) { n.classList.remove(c); });
+      n.style.order = "";
+    });
+    condMarked = [];
+    var all = conds.list();
+    all.forEach(function (it, i) {
+      condNodes(it).forEach(function (n, k) {
+        n.classList.add("cond", "cond-" + it.level, i === 0 ? "cond-first" : "cond-rest");
+        if (k === 0) n.classList.add("cond-head");
+        if (k === 0 && i > 0) n.classList.add("cond-sep");
+        n.style.order = String(i + 1);
+        condMarked.push(n);
+      });
+    });
+    condsEl.classList.toggle("empty", !all.length);
+    condsEl.classList.toggle("has-toggle", all.length > 0);
+    if (condToggle) condToggle.classList.toggle("hidden", !all.length);
+    paintCondToggle();
+    paintMasterLamp();
+  }
+  // 收着：「另有 N 条 ▾」；只有一条时只有箭头（title「查看」）；开着：「收起 ▴」
+  function paintCondToggle() {
+    if (!condToggle) return;
+    var n = conds.more();
+    condsEl.classList.toggle("open", condsOpen);
+    condToggle.setAttribute("aria-expanded", condsOpen ? "true" : "false");
+    var label = condsOpen ? L("收起", "Hide") : n ? LN(n, "另有 " + n + " 条", n + " more", n + " more") : "";
+    condsEl.classList.toggle("has-label", !!label);
+    if (condToggleText.textContent !== label) condToggleText.textContent = label;
+    var name = label || L("查看", "View");
+    condToggle.title = name;
+    condToggle.setAttribute("aria-label", name);
+  }
+  if (condToggle) condToggle.addEventListener("click", function () {
+    condsOpen = !condsOpen;
+    paintCondToggle();
+  });
+  conds.onChange(renderConditions);
+  // 一根条照它此刻的 .hidden 登记或撤掉（条件就是原来那段代码刚切的那个）
+  function mirrorCond(id, el, level, extra) {
+    if (!el) return;
+    conds.toggle(id, !el.classList.contains("hidden"), level, extra ? { node: el, extra: extra } : { node: el });
+  }
+  // 冒号前那段（没有冒号就是第一句）包成 <b class="cond-title">：字符串本身不拆、不改，只把画出来的第一段文字分两截
+  // （web/conditions.js splitTitle）。出问题、要留意的标题用状态色，普通提示的不上色（style.css）
+  function boldTitle(el) {
+    if (!el) return;
+    var kids = el.childNodes;
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i];
+      if (n.nodeType === 3 && n.nodeValue.trim()) {
+        var parts = splitTitle(n.nodeValue);
+        var b = document.createElement("b");
+        b.className = "cond-title";
+        b.textContent = parts.title;
+        el.insertBefore(b, n);
+        if (parts.rest) n.nodeValue = parts.rest;
+        else el.removeChild(n);
+        return;
+      }
+    }
+  }
+
   // 设置分组的行：展开状态记在行的 aria-expanded 上（CSS 据此转箭头），内容区
   // 照旧靠 .hidden 收放。引擎、报警、输入说明这三行没有额外的开合时机，直接
   // bindRow 挂点击；自检、磁盘各自在展开时还要多做一件事（自检失败自动展开、
@@ -306,6 +386,7 @@
   // （config.float_window.available），而且只在监听中/连接中露出，和 #switch-btn 同一处切换（setStatus）；
   // 监听结束服务端会把浮窗关掉，按钮的点亮状态以服务端回执（config.float_window.open）为准
   var floatBtn = document.getElementById("float-btn");
+  var floatChipState = document.getElementById("float-chip-state");
   var floatAvailable = false;      // config.float_window.available
   var floatOpen = false;           // config.float_window.open
   var floatPending = false;        // 点过了、还没等到服务端回执：按钮暂时禁用
@@ -317,6 +398,7 @@
     floatBtn.classList.toggle("hidden", st.hidden);
     floatBtn.classList.toggle("on", st.on);
     floatBtn.setAttribute("aria-pressed", st.pressed ? "true" : "false");
+    if (floatChipState) floatChipState.textContent = st.on ? L("开着", "On") : L("关着", "Off");   // 小格上的状态字（≥1200px）
     floatBtn.disabled = st.disabled;
     // 顶栏多了一个按钮：样式表据此把字号滑块收窄一点（style.css 的 has-float-btn）
     document.body.classList.toggle("has-float-btn", !st.hidden);
@@ -944,6 +1026,8 @@
   function syncNoticeBars() {
     updateBar.classList.toggle("hidden", !updateOffered || (streamActive && !updateRunning));
     if (migrateBar) migrateBar.classList.toggle("hidden", !migrateOffered || streamActive);
+    mirrorCond("update", updateBar, "info");      // 状态行：普通的一条
+    mirrorCond("migrate", migrateBar, "info");
   }
 
   // ZIP 安装的更新条上多一行：要复制到新文件夹的那几样（专家审查 I2；用户 10-22 选「先补说明，挪数据另外排期」）。
@@ -988,6 +1072,7 @@
     if (!info || !info.version) return;
     setIconText(updateText, "arrow-clockwise", L("发现新版本 " + info.version,
                                                  "Version " + info.version + " is available"));
+    boldTitle(updateText.lastChild);
     if (info.can_auto) {
       updateBtn.classList.remove("hidden");
       updateLink.textContent = L("更新说明", "Release Notes");
@@ -1038,6 +1123,7 @@
         "It also affects other streamers’ translations.",
         "glossary.txt has " + msg.count + " streamer-specific entries left over from the old template. " +
         "They also affect other streamers’ translations.");
+      boldTitle(migrateText);
       migrateOffered = true;
       syncNoticeBars();
     } else if (msg.stage === "plan") {
@@ -1158,7 +1244,6 @@
     versionEl.textContent = " · " + note.text;
     versionEl.classList.add("noting");
     if (copyrightEl && copyrightEl.classList) copyrightEl.classList.add("noting");
-    syncFootHeight();
     footerTimer = setTimeout(endFooterNote, note.ms);
   }
 
@@ -1183,32 +1268,10 @@
     if (currentVersion) {
       versionEl.textContent = " · v" + currentVersion + (updateCheckNote ? " · " + updateCheckNote : "");
     }
-    syncFootHeight();
   }
 
-  // ---- 页脚的实测高度 → CSS 变量 --foot-h（#143 审查） ----
-  // 页脚显示一句提示时会长高、长句换行（style.css .copyright.noting）。大字幕条是 fixed 的，以前 bottom 写死 22px：
-  // 760 宽、英文约 260 字的提示折成 3 行，页脚多出来的两行盖住条子最下面一行（西语原文、角标）约 12 秒。现在量页脚
-  // 的真实高度写进变量，条子的 bottom、高度上限和两栏的底部留白都按它算（style.css）。一行（22px 及以下）时不写，
-  // 样式里的退路就是 22px，和以前逐像素一样。变量只挪条子和留白，不影响页脚自己的高度，写一次就停（不会循环）。
-  // 窗口变宽变窄时提示重新折行：有 ResizeObserver 就盯着页脚；没有的环境（老 WebKit、node 测试的假页面）在换字时量。
-  // 页脚取版本号的父元素，量的时候现取（真页面里就是 copyrightEl；node 的假页面不建树，测试量之前才给它挂上父元素）
-  var footH = 0;
-  function syncFootHeight() {
-    var foot = versionEl ? versionEl.parentNode : null;
-    if (!foot || typeof foot.getBoundingClientRect !== "function") return;
-    var h = Math.ceil(foot.getBoundingClientRect().height);
-    if (!(h > 22)) h = 0;
-    if (h === footH) return;
-    footH = h;
-    document.documentElement.style.setProperty("--foot-h", h ? h + "px" : "");   // 空值＝去掉这条声明
-    // 留白变了：正贴底看的人要再贴一次，不然条子往上挪的那一截正好盖住最新一条
-    if (following) scrollToBottomNow();
-    if (commentFollowing) commentsToBottomNow();
-  }
-  if (copyrightEl && typeof ResizeObserver === "function") {
-    new ResizeObserver(function () { syncFootHeight(); }).observe(copyrightEl);
-  }
+  // 页脚长高（显示一句提示、长句换行）不用再量：新界面里页脚是整页那一列的最后一项，上面的字幕区、停靠栏自己让出高度
+  // （以前大字幕条是 fixed 的，按页脚的实测高度 --foot-h 挪，见 #143 审查）。列表变矮时正贴底看的人怎么不被落下，见 followOnResize
 
   // 连续很多天没连上更新服务器：只在页脚版本号旁边安静地提一句，不进自检、不进横幅
   function renderUpdateCheck(info) {
@@ -1222,7 +1285,6 @@
     Object.keys(vars).forEach(function (name) {
       document.documentElement.style.setProperty(name, vars[name]);
     });
-    liveBarChanged();       // 字号变了，大字幕条跟着变高变矮：两栏底部的留白要重新量（见 syncLiveBarHeight）
   }
 
   // ---- WebSocket ----
@@ -1289,7 +1351,7 @@
         // 重连时服务器会重发历史（含警报），先清掉本地已有的，避免重复
         alertList.innerHTML = "";
         alertCount.textContent = "0";
-        alertPanel.classList.add("hidden");
+        paintAlertHead();
         // 当前场次先于回放的报警到：回放进来的每一条都要据此判断是不是上一场的
         setAlertSession(msg.config && msg.config.alerts_session);
         // 弹幕同理：服务器会重放最近的评论，先清掉本地已有的
@@ -1365,6 +1427,7 @@
           // 断线期间那条「已追上」没收到的页面，一直挂着旧的「识别开始落后」到这一场停止。放在 setStatus
           // 之后：renderHealth 只在这一场还在进行时才揭开它
           healthBar.classList.add("hidden");
+          syncHealthCond();
           if (msg.config.health) renderHealth(msg.config.health);
           if (msg.config.target_lang) showTargetLang(msg.config.target_lang);
           if (msg.config.source_lang && !sourceTouched) selectSourceLang(msg.config.source_lang);
@@ -1488,7 +1551,11 @@
         // 新的一场开始：上一场的识别落后提示作废（专家审查 F3）。换主播走 quiet 停止、不发 idle，新一场的
         // 统计循环又从 ok 数起、等级不变就不广播，不在这里收起，它会一直挂到下一次等级变化。
         // 回放里的分隔线是历史，不碰：此刻的状态由 hello 的 config.health 定
-        if (!msg.replay) healthBar.classList.add("hidden");
+        if (!msg.replay) {
+          healthBar.classList.add("hidden");
+          syncHealthCond();
+          sessionLiveSeen = false;      // 换主播：新的一场，总灯的「断流重连」从头算
+        }
         renderSessionBreak(msg);
         break;
       // 服务端清掉了一类缓存（这一页或别的本机页面点了「清空」）：这一页也跟着清。
@@ -1593,16 +1660,28 @@
   // 不带这半句。连接中也要带：点错了要等连上才看得出来，而失败的连接中位
   // 要等约 28 秒，这段时间里主播名是唯一能核对「点没点对」的线索（pm.md #5）。
   // 单独成函数：换主播时 config 先于新一场的 status 到，只重画这几个字（F5）
+  // 字幕区标题行第二行写同一个主播名（完整的，等宽）：状态条上放不下时那里是省略号，完整的在它的 title 和这里
+  var stageHandle = document.getElementById("stage-handle");
   function paintStatusText(state) {
     var label = STATUS_TEXT[state] || state;
     var liveStreamer = isListening(state) ? streamerFromInput(roomInput.value) : "";
     statusText.textContent = liveStreamer ? label + " · " : label;
-    if (liveStreamer) statusText.appendChild(nameSpan("@" + liveStreamer));   // 主播名
+    if (liveStreamer) {
+      var name = nameSpan("@" + liveStreamer);   // 主播名
+      name.title = "@" + liveStreamer;
+      statusText.appendChild(name);
+    }
+    if (stageHandle) {
+      stageHandle.textContent = "";
+      if (liveStreamer) stageHandle.appendChild(nameSpan("@" + liveStreamer));   // 主播名
+      stageHandle.classList.toggle("hidden", !liveStreamer);
+    }
   }
 
   function setStatus(msg) {
     var state = msg.state || "idle";
     statusState = state;
+    if (state === "live") sessionLiveSeen = true;
     // 只记最近一条的：下载完、开始识别后的那条 status 不带它，卡片就回到「正在连接」/ 收起
     statusProgress = msg.progress && typeof msg.progress === "object" ? msg.progress : null;
     statusDot.className = "dot " + state;
@@ -1633,8 +1712,9 @@
     syncAsrFetchBtn();      // 自检「语音识别」一行的「现在下载」：连接中、直播中置灰
     streamActive = active;
     updateFloatBtn();       // 浮窗按钮跟换主播同一条显示规则
-    updateAlertModeTag();   // 标签只在连接中/直播中露出，别的状态下退回隐藏
+    updateAlertModeTag();   // 报警小格和那一格只在连接中/直播中露出，别的状态下退回隐藏
     updateActiveBrandTag(); // 本场品牌标签同一个显示条件，见该函数注释
+    syncFlashShown();       // 闪购那一格：直播中按它自己的开合，首页按整列面板开没开
     syncCaptionDependentUi(); // 「上一场字幕」标题只在首页才显示，随 streamActive 变化
     syncConnectHint(state);
     refreshCommentPanel();
@@ -1664,6 +1744,63 @@
     }
     bannerCoveredBy = detail ? incidentSaying(detail) : null;
     statusBanner.classList.toggle("hidden", !detail || !!bannerCoveredBy);
+    syncStatusCond();
+    paintMasterLamp();
+    paintFrameCorner();
+  }
+
+  // 标志上的总灯（只是显示规则，读现有的状态和状态行）：状态行里有出问题的一条时红（首页也红）；直播中绿；
+  // 这一场已经到过直播中、又回到连接中（断流重连）时黄；别的（待机、第一次连接中、已结束……）空心
+  var stripMark = document.getElementById("strip-mark");
+  var sessionLiveSeen = false;     // 这一场到过「直播中」：回首页、开新的一场、换主播（session_break）时清掉
+  function paintMasterLamp() {
+    if (!stripMark) return;
+    var tone = conds.worst() === "fail" ? "fail"
+      : statusState === "live" ? "on"
+      : statusState === "connecting" && sessionLiveSeen ? "warn" : "idle";
+    stripMark.setAttribute("class", "mark " + tone);
+  }
+
+  // 当前字幕取景框的右角：直播中时照今天的「识别落后」消息写（health 的 level 和 backlog_sec）——落后黄灯「落后 N 秒」、
+  // 降级红灯「落后 N 秒」；没收到过或已追上是绿灯「没有延迟」（整个画面唯一的绿字），这时四个角也是绿的。
+  // 连接中、首页不写。判断只看识别落后那一条此刻露没露、是哪一级（renderHealth 和收起它的几处），不另造
+  var frameCorner = document.getElementById("live-frame-corner");
+  var frameCornerText = document.getElementById("live-frame-corner-text");
+  function paintFrameCorner() {
+    if (!frameCorner) return;
+    var show = statusState === "live";
+    var behind = !healthBar.classList.contains("hidden");
+    var tone = !show ? "" : !behind ? "on" : healthBar.classList.contains("degraded") ? "fail" : "warn";
+    frameCorner.classList.toggle("hidden", !show);
+    frameCorner.classList.toggle("on", tone === "on");
+    frameCorner.classList.toggle("warn", tone === "warn");
+    frameCorner.classList.toggle("fail", tone === "fail");
+    var text = !show ? "" : tone === "on" ? L("没有延迟", "On time")
+      : LN(healthBehindSec, "落后 " + healthBehindSec + " 秒", healthBehindSec + " sec behind", healthBehindSec + " sec behind");
+    if (frameCornerText && frameCornerText.textContent !== text) frameCornerText.textContent = text;
+    if (liveFrame) liveFrame.classList.toggle("healthy", tone === "on");
+  }
+
+  // 取景框抬头左边：大字幕上这一句的「时间 · 语言」（这一句自己带的 ts、src_lang，写字，不量任何东西）
+  var frameTag = document.getElementById("live-frame-tag");
+  function paintFrameTag(msg) {
+    if (!frameTag) return;
+    var text = "";
+    if (msg) {
+      var ts = new Date((msg.ts || Date.now() / 1000) * 1000);
+      text = pad(ts.getHours()) + ":" + pad(ts.getMinutes()) + ":" + pad(ts.getSeconds());
+      if (msg.src_lang) text += " · " + msg.src_lang;
+    }
+    if (frameTag.textContent !== text) frameTag.textContent = text;
+  }
+
+  // 状态行里的「状态横幅」那一条（连同可复制命令）：出错的（没有 .info）是出问题的一条，.info 是普通的一条。
+  // 横幅和命令各自的显示照旧由上面几段代码切 .hidden，这里照着登记
+  function syncStatusCond() {
+    var banner = !statusBanner.classList.contains("hidden");
+    var cmd = !!fixCmd && !fixCmd.classList.contains("hidden");
+    var level = banner && statusBanner.classList.contains("info") ? "info" : "fail";
+    conds.toggle("status", banner || cmd, level, banner ? { node: statusBanner, extra: fixCmd } : { node: fixCmd });
   }
 
   // ---- 状态横幅（专家审查 U10、I8、U6） ----
@@ -1709,6 +1846,7 @@
         el = document.createElement("div");
         el.className = "banner-line";
         el.textContent = line;
+        if (i === 0) boldTitle(el);   // 状态行里这一条的标题：第一行冒号前那段（或第一句）
       }
       if (i > 0) el.classList.add("banner-rest");
       else if (el.className === "banner-line") head = el;
@@ -1794,11 +1932,13 @@
     }
     if (transBannerOn || !bannerHoldsStatus) return;
     statusBanner.classList.toggle("hidden", !statusDetail || !!bannerCoveredBy);
+    syncStatusCond();
   }
 
-  // 连接中：字幕区中央的转圈 + 「正在连接 @xxx…」；首次下载识别模型时写下载进度；直播中这一场还没出过
-  // 字幕时写「等待第一句字幕…」（显示规则见 web/live-ui.js connectHint）。已有字幕时挪到 #history 末尾
-  // 当一行，并跟到底部——停止后再开、换主播时历史还在，中央那一版会盖在旧字幕上
+  // 连接中：当前字幕的取景框里写转圈 + 「正在连接 @xxx…」；首次下载识别模型时写下载进度；直播中这一场还没出过
+  // 字幕时写「等待第一句字幕…」（显示规则见 web/live-ui.js connectHint）。已有字幕时（.inline）挪到 #history 末尾
+  // 当一行，并跟到底部——停止后再开、换主播时历史还在。显示、隐藏的判断不动，只是放在哪儿
+  var liveFrame = document.getElementById("live-frame");
   function syncConnectHint(state) {
     if (!connectHintEl) return;
     var hint = connectHint(state, streamerFromInput(roomInput.value),
@@ -1808,8 +1948,12 @@
     connectHintEl.classList.toggle("inline", hint.inline);
     if (!hint.show) return;
     connectHintText.textContent = hint.text;
-    if (connectHintEl !== historyEl.lastElementChild) historyEl.appendChild(connectHintEl);
-    if (hint.inline) stickToBottom(false);
+    if (hint.inline) {
+      if (connectHintEl !== historyEl.lastElementChild) historyEl.appendChild(connectHintEl);
+      stickToBottom(false);
+    } else if (liveFrame && connectHintEl.parentNode !== liveFrame) {
+      liveFrame.insertBefore(connectHintEl, liveBar);
+    }
   }
 
   // 翻译连续失败时给一条全局解释——每条字幕角落的小标签太容易被忽略，
@@ -1842,8 +1986,10 @@
         // 英文还叫人直接去「设置 > 翻译引擎」，可设置分组在直播中整块收起，所以写明先点「停止」（用户 10-22 定 D2）。
         // 两臂不含「可能 / 似乎 / might」由 tests/translate-fail-banner.test.mjs 钉着（D3：只管这一条）
         setIconText(statusBanner, "warn", translateFailText());
+        boldTitle(statusBanner.lastChild);
         statusBanner.classList.remove("hidden");
         statusBanner.classList.remove("info");
+        syncStatusCond();
       }
     } else if (msg.translate_state === "ok") {
       failStreak = 0;
@@ -1853,6 +1999,7 @@
         // 当下的）：照 status 的规则显示，不跟着翻译恢复一起收掉——否则之后持续提示一变又把它放出来，忽隐忽现
         if (bannerHoldsStatus) syncBannerCover();
         else statusBanner.classList.add("hidden");
+        syncStatusCond();
       }
     }
   }
@@ -1968,6 +2115,7 @@
     liveOriginal.textContent = msg.translated ? (msg.original || "") : "";
     liveOriginal.classList.toggle("hidden", !msg.translated);
     liveBarId = msg.id;
+    paintFrameTag(msg);
     paintLiveState(msg);
     paintLiveAsr(msg);
     liveAudioEndAt = captionAudioEndAt(msg, receivedAt);
@@ -2021,7 +2169,6 @@
       || (liveAsr && !liveAsr.classList.contains("hidden"))
       || (liveCov && !liveCov.classList.contains("hidden"));
     liveMeta.classList.toggle("hidden", !any);
-    liveBarChanged();       // 大字幕的每一处改动最后都走到这里：条高可能变了
   }
 
   // 覆盖率角标跟着 stats 走（每 10 秒），不跟着某一句字幕：近几分钟收到的直播音频偏低时才出现
@@ -2078,6 +2225,7 @@
   function hideLiveBar() {
     cancelLiveHold();
     liveBar.classList.add("hidden");
+    paintFrameTag(null);
     liveBarId = null;
     liveAudioEndAt = null;
     liveState.textContent = "";
@@ -2095,45 +2243,10 @@
       liveCov.classList.add("hidden");
     }
     liveMeta.classList.add("hidden");
-    forgetLiveBarHeight();
   }
 
-  // ---- 大字幕条的实测高度 → CSS 变量 --live-bar-h ----
-  // 大字幕条是 fixed 的，盖在字幕区和弹幕栏的下沿上，两栏底部要留出它那么高的空。以前写死 204px：
-  // 字号调到 48、60 或者句子长时条子比这高，弹幕栏最新一条被整条盖住（专家审查 U1）。现在量条子的真实
-  // 高度写进变量，.history / .comment-list 的底部留白按它算（web/style.css）。
-  // 防布局循环：值没变就不写（ResizeObserver 回调里写样式，值不变也写会白白再触发一轮）；变量只影响两栏的
-  // 内边距，不影响条子自己的高度，所以写一次就停。条子收起时量出来是 0，不写（见 forgetLiveBarHeight）。
-  var liveBarH = 0;
-  function syncLiveBarHeight() {
-    if (liveBar.classList.contains("hidden")) return;
-    var h = Math.ceil(liveBar.getBoundingClientRect().height);
-    if (!(h > 0) || h === liveBarH) return;
-    liveBarH = h;
-    document.documentElement.style.setProperty("--live-bar-h", h + "px");
-    // 留白变了：正贴底看的人要再贴一次，不然条子新长高的那一截正好盖住最新一条
-    if (following) scrollToBottomNow();
-    if (commentFollowing) commentsToBottomNow();
-  }
-  // 条子收起（清空字幕、换场、回首页）：变量清掉，两栏的留白回到没量过时的样子（合起来 204px，同改之前）。
-  // 不留上一次的值：上一场最后一句若是超长句（字号 60 时条子可达 625px），回到首页后两栏底下会多出一大段
-  // 能滚的空白，要等下一场第一句出来才纠正。liveBarH 归零，条子下次出来时一定重新写
-  function forgetLiveBarHeight() {
-    if (!liveBarH) return;
-    liveBarH = 0;
-    document.documentElement.style.setProperty("--live-bar-h", "");   // 空值＝去掉这条声明（CSSOM 规定）
-  }
-  var liveBarObserver = null;
-  if (typeof ResizeObserver === "function") {
-    liveBarObserver = new ResizeObserver(function () { syncLiveBarHeight(); });
-    liveBarObserver.observe(liveBar);
-  }
-  // 条子的内容、字号、窗口宽度变了。有 ResizeObserver 时它自己会报，这里什么都不做；没有它的环境
-  // （老版本 WebKit、node 测试里的假页面）在这些地方直接量一次
-  function liveBarChanged() {
-    if (!liveBarObserver) syncLiveBarHeight();
-  }
-  window.addEventListener("resize", liveBarChanged);
+  // 大字幕条不再量高度：新界面里它在取景框里正常排（不盖在字幕区和弹幕栏上），两栏底部不用按它留白
+  // （以前的 syncLiveBarHeight / --live-bar-h）。来一句字幕不量任何几何量：不然几个小时下来每一句都要重排一次整页。
 
   // 点「重译」没有开始或没成功时，服务端发 retranslate_note：显示在被点的那条字幕旁边几秒。
   // 以前这些话走 notice，落在页脚版本号那一行（6 秒、小字），中控点完像是什么都没发生。
@@ -2322,7 +2435,6 @@
   var windowPage = Math.random().toString(36).slice(2);
 
   function renderAlert(msg) {
-    alertPanel.classList.remove("hidden");
     var item = document.createElement("div");
     item.className = "alert-item tier-" + (msg.tier || "exact");
 
@@ -2373,6 +2485,7 @@
       alertList.removeChild(alertList.lastChild);
     }
     alertCount.textContent = alertList.children.length;
+    paintAlertHead();
     if (!msg.replay && alertSession && msg.session === alertSession.session) {
       sessionTotal = Math.max(sessionTotal, msg.session_total || 0);
     }
@@ -2483,23 +2596,42 @@
     // 译不出来要说出来。以前这里把整行清空，中控看到一片空白，比停在
     // 「翻译中…」还糟——上面那行西语原话才是他真正要看的东西。
     // why 是服务端渲染好的界面文字；英文没有原因时整句不带括号
-    zh.textContent = L("译文失败（" + (msg.why || "未知原因") + "）——请看上面的原话",
-                       msg.why ? "Couldn’t translate (" + msg.why + "). See the original above."
-                               : "Couldn’t translate. See the original above.");
+    // 新界面里译文在上、原文在下：说「下面的原话」（手机页 viewer.js 这一步不动）
+    zh.textContent = L("译文失败（" + (msg.why || "未知原因") + "）——请看下面的原话",
+                       msg.why ? "Couldn’t translate (" + msg.why + "). See the original below."
+                               : "Couldn’t translate. See the original below.");
     zh.classList.add("failed");
   }
 
   clearAlertsBtn.addEventListener("click", function () {
     alertList.innerHTML = "";
     alertCount.textContent = "0";
-    alertPanel.classList.add("hidden");
+    paintAlertHead();
     drawAlertNote();
+    closePanelMenus();
   });
 
   // ---- 观众弹幕 ----
   // 弹幕只翻译、只显示，不进报警链路；面板折叠状态与警报面板无关，单独记忆。
   if (lsGet("commentPanelCollapsed") === "1") {
     commentPanel.classList.add("collapsed");
+    commentPanel.classList.remove("open");
+  }
+  setPanelChevron(toggleCommentsBtn, !commentPanel.classList.contains("collapsed"));
+
+  // ---- 停靠栏每一格的开合（报警、闪购、弹幕） ----
+  // 第一次用弹幕展开、报警和闪购收起；之后记住他上次的开合（localStorage）。任何一格都不会自己展开或收起：
+  // 只有点标题行的箭头、点状态条上的小格（只展开不收起）、点状态行里弹幕留意那一条的「查看」
+  function setPanelChevron(btn, open) {
+    if (!btn) return;
+    var t = open ? L("收起", "Hide") : L("查看", "View");
+    btn.title = t;
+    btn.setAttribute("aria-label", t);
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  // 点小格展开那一格以后滚到看得见（窄于 860px 时停靠栏在字幕区下面，要整页滚过去）
+  function revealPanel(panel) {
+    if (panel && typeof panel.scrollIntoView === "function") panel.scrollIntoView({ block: "nearest" });
   }
 
   // 弹幕栏里这一场有没有弹幕（专家审查 U8）：从末尾往前看，到最近一条场次分隔线为止。
@@ -2523,15 +2655,9 @@
   function refreshCommentPanel() {
     var has = sessionHasComments();
     var show = streamActive;
-    var collapsed = commentPanel.classList.contains("collapsed");
     commentPanel.classList.toggle("hidden", !show);
     commentEmpty.classList.toggle("hidden", has);
-    // 收起时整列不显示，只在字幕区右上角留一个入口（不带条数：列表封顶 100 条，数字一直停在 100）
-    commentFab.classList.toggle("hidden", !(show && collapsed));
-    scheduleGuardBar();       // 浮钮上的未读红条数跟顶部条同一份数，同一个节流
-    // 「回到最新」是 fixed 定位在右下角的，弹幕列展开时把它往左挪，别盖在弹幕上
-    var panelOpen = show && !collapsed;
-    jumpBtn.style.right = (panelOpen ? commentPanel.offsetWidth + 20 : 20) + "px";
+    scheduleGuardBar();       // 收起时标题行的「N 件需要留意」跟状态行那一条同一份数，同一个节流
     updateCommentJump();      // 面板收起/展开、直播起止都会改变这颗按钮该不该露面
 
     // 标题旁的小字状态 + 空态文案：中控要能一眼分清「没人发弹幕」和
@@ -2539,22 +2665,30 @@
     // 后端说明原样写进去，太长由 CSS 截成最多 6 行（style.css .cmt-source）：以前在这里按
     // 80 个字符截，英文只截得出半句话（spec §11 第 6 条）
     var title, cls = "cmt-source", emptyText, headTip = "";
-    // 小字状态就放在 Comments 标题旁边，英文不再重复「评论流」这个主语
+    // 小字状态在标题行下面的子行里（#comment-source），英文不再重复「评论流」这个主语。
+    // 标题行另写一个短的状态词配灯（commentHeadWord / commentHeadTone，paintCommentHead 画）：断开时写「未连接」配黄灯，
+    // 子行照旧写「评论流断开，重连中…」（「重连中…」只留给和本地服务断开那一种意思）
     if (backendState === "connected") {
       // 连上是常态，不占一行：整个小字元素收起（圆点是绝对定位在它里面的，只清文字会留下一颗孤零零的点），
-      // 这句话挪进标题的 title。其余状态（连接中、断开、出错、带原因的）照旧写在标题旁边
+      // 这句话挪进标题的 title。其余状态（连接中、断开、出错、带原因的）照旧写在子行里
       title = "";
       cls += " on hidden";
       headTip = L("评论流已连接", "Connected");
       emptyText = L("已连接，等待观众发评论…", "Connected. Waiting for comments…");
+      commentHeadWord = headTip;
+      commentHeadTone = "on";
     } else if (backendState === "connecting") {
       // 带说明的连接中（读浏览器登录态、组件刚更新完正在重连）要让中控看得见
       var cdetail = backendDetail || L("正在连接评论流…", "Connecting…");
       title = cdetail;
       emptyText = cdetail;
+      commentHeadWord = L("正在连接评论流…", "Connecting…");
+      commentHeadTone = "warn";
     } else if (backendState === "disconnected") {
       title = L("评论流断开，重连中…", "Disconnected. Reconnecting…");
       emptyText = title;
+      commentHeadWord = L("未连接", "Not connected");
+      commentHeadTone = "warn";
     } else if (backendState === "error" || backendState === "unavailable"
                || (backendState && backendState !== "idle" && backendDetail)) {
       // 后端还会发 offline / not_found / login_required / blocked 之类带原因的
@@ -2564,9 +2698,13 @@
       title = detail;
       cls += " warn";
       emptyText = detail;
+      commentHeadWord = L("未连接", "Not connected");
+      commentHeadTone = "fail";
     } else {
       title = L("未连接", "Not connected");
       emptyText = L("开播后自动连接评论流", "Comments connect when the stream starts.");
+      commentHeadWord = title;
+      commentHeadTone = "";
     }
 
     commentSource.textContent = title;
@@ -2576,6 +2714,35 @@
       else commentTitleEl.removeAttribute("title");
     }
     if (!has) commentEmpty.textContent = emptyText;
+    paintCommentHead();
+  }
+
+  // 弹幕格的标题行：灯 + 一行状态字。展开时写「评论流状态 · 留意方式」（如「评论流已连接 · 只用规则」）；收起时有没看过的
+  // 红条写「N 件需要留意」（黄字），没有就照写评论流状态。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
+  // 留意方式的几个词是 guard.js guardSummary 已有的（只用规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
+  // 的整句，放不下省略号，完整的在 title 里
+  var commentHeadState = document.getElementById("comment-head-state");
+  var commentLamp = document.getElementById("comment-lamp");
+  var commentHeadWord = L("未连接", "Not connected");
+  var commentHeadTone = "";
+  function guardHeadText(st) {
+    if (!st || !st.status) return "";
+    if (st.status === "rules") return L("只用规则", "Rules only");
+    if (st.status === "claude") return L("规则 + Claude", "Rules + Claude");
+    var cap = guardCapsule(st);
+    return cap ? cap.text : "";
+  }
+  function paintCommentHead() {
+    if (!commentHeadState) return;
+    var collapsed = commentPanel.classList.contains("collapsed");
+    var review = collapsed && guardRedUnseen > 0;
+    var mode = guardState && streamActive ? guardHeadText(guardState) : "";
+    var text = review ? LN(guardRedUnseen, guardRedUnseen + " 件需要留意", "1 to review", guardRedUnseen + " to review")
+                      : (mode ? commentHeadWord + " · " + mode : commentHeadWord);
+    if (commentHeadState.textContent !== text) commentHeadState.textContent = text;
+    commentHeadState.title = text;
+    commentHeadState.classList.toggle("is-warn", review);
+    if (commentLamp) commentLamp.className = "lamp" + (commentHeadTone ? " " + commentHeadTone : "");
   }
 
   // 弹幕作者和主播的关系：TikTok 随每条弹幕发的标记（app/comment_source.py _REL_FLAGS）。
@@ -2869,15 +3036,14 @@
     updateCommentJump();
   }, { passive: true });
 
-  // 弹幕栏自己滚（和字幕区各管各的），所以自己也要有一个「回到最新」：往上翻着看时，按钮在
-  // 弹幕栏右下角，写着翻上去之后又来了几条。bottom 与字幕那颗取同一个值（躲开底部大字幕）
+  // 弹幕栏自己滚（和字幕区各管各的），所以自己也要有一个「回到最新」：往上翻着看时，按钮贴在
+  // 弹幕列表下沿居中，写着翻上去之后又来了几条
   var commentsBelow = 0;
   var commentJumpLabel = jumpLatestCommentsText(0);   // 与 index.html 里的静态文字相同，没变就不重写
   function updateCommentJump() {
     if (!commentJump) return;
     var show = streamActive && !commentPanel.classList.contains("collapsed")
       && isMeasurable(commentList) && !atBottom(commentList);
-    if (show) commentJump.style.bottom = jumpBottomPx() + "px";
     commentJump.classList.toggle("hidden", !show);
     var label = jumpLatestCommentsText(commentsBelow);
     if (label !== commentJumpLabel) {
@@ -2908,17 +3074,17 @@
     requestAnimationFrame(function () { if (commentFollowing) commentsToBottomNow(); });  // 理由同 resync
   }
 
+  // 标题行的箭头：收起到只剩标题行 / 展开（以前是「收起整列 + 字幕区右上角的浮钮」）。记在 commentPanelCollapsed 里
+  function setCommentsOpen(open) {
+    commentPanel.classList.toggle("collapsed", !open);
+    commentPanel.classList.toggle("open", open);
+    lsSet("commentPanelCollapsed", open ? "0" : "1");
+    setPanelChevron(toggleCommentsBtn, open);
+    refreshCommentPanel();
+    if (open) resyncComments();   // 收起期间来的弹幕没法滚动，展开时补到最新
+  }
   toggleCommentsBtn.addEventListener("click", function () {
-    commentPanel.classList.add("collapsed");
-    lsSet("commentPanelCollapsed", "1");
-    refreshCommentPanel();
-  });
-
-  commentFab.addEventListener("click", function () {
-    commentPanel.classList.remove("collapsed");
-    lsSet("commentPanelCollapsed", "0");
-    refreshCommentPanel();
-    resyncComments();         // 收起期间来的弹幕没法滚动，展开时补到最新
+    setCommentsOpen(commentPanel.classList.contains("collapsed"));
   });
 
   window.addEventListener("resize", refreshCommentPanel);
@@ -2939,6 +3105,7 @@
   confirmTwice(clearCommentsBtn, L("清空弹幕", "Clear Comments"), function () {
     clearCommentsView();
     forgetOnServer("comments");   // 服务端缓存也清，刷新后不会又回来
+    closePanelMenus();
   });
 
   // ---- 弹幕留意（Comment Review，web/guard.js；spec §7） ----
@@ -2959,6 +3126,7 @@
   var commentMeta = Object.create(null);       // 弹幕 id -> 账号字段和判定：关注名单或设置变了，按它重画标记
   var markedSpoke = [];                        // 关注的人本场发言的时刻（秒）：顶部条的「关注的人发言 n」
   var guardBarTimer = null, guardBarAt = 0;
+  var guardRedUnseen = 0;                      // 未读红条数（drawGuardBar 记下）：弹幕格收起时标题行写「N 件需要留意」
   var guardPressing = false, guardDrawerDirty = false;     // 鼠标按着时不重画抽屉，免得点击落空
 
   function guardCtx() {
@@ -3098,15 +3266,15 @@
     guardBar.classList.toggle("hidden", !show);
     if (show) {
       guardBarText.textContent = sum.text;
+      boldTitle(guardBarText);
       guardBarMain.title = sum.text;
       guardBar.classList.toggle("has-red", sum.red > 0);
     }
-    // 弹幕列收起时，浮钮上显示未读红条数（琥珀不出红点）
-    var dot = streamActive && !!guardState && !!guardState.enabled && sum.red > 0;
-    if (commentFabGuard) {
-      commentFabGuard.classList.toggle("hidden", !dot);
-      if (dot) { commentFabGuard.textContent = String(sum.red); commentFabGuard.title = guardFabTitle(sum.red); }
-    }
+    // 状态行：有红条是出问题的一条，只有琥珀 / 关注的人发言是要留意的一条（颜色照 guard.js 给的）
+    mirrorCond("guard", guardBar, guardBar.classList.contains("has-red") ? "fail" : "attn");
+    // 弹幕格收起时，标题行写有几件要留意（只数红条，琥珀不算；以前是弹幕列浮钮上的红点数）
+    guardRedUnseen = streamActive && !!guardState && !!guardState.enabled ? sum.red : 0;
+    paintCommentHead();
   }
 
   function drawGuardCapsule() {
@@ -3154,10 +3322,25 @@
     return t && t.state === "ok" ? t.text : "";
   }
 
+  // 「留意」那一页（原来的抽屉，整块挪进弹幕格）：开着时弹幕列表让位（#comment-panel.review），标题行下的两项切换跟着走。
+  // 开不开照旧只看 guardDrawerOpen（点状态行那一条的「查看」、点「留意」打开；点「弹幕」、再点「查看」那一条收起）
+  var commentSwitch = document.getElementById("comment-switch");
+  var commentTabList = document.getElementById("comment-tab-list");
+  var commentTabReview = document.getElementById("comment-tab-review");
   function drawGuardDrawer() {
     if (!guardDrawer) return;
     var open = guardDrawerOpen && streamActive && !!guardState;
     guardDrawer.classList.toggle("hidden", !open);
+    commentPanel.classList.toggle("review", open);
+    if (commentSwitch) commentSwitch.classList.toggle("hidden", !(streamActive && !!guardState));
+    if (commentTabList) {
+      commentTabList.classList.toggle("on", !open);
+      commentTabList.setAttribute("aria-selected", open ? "false" : "true");
+    }
+    if (commentTabReview) {
+      commentTabReview.classList.toggle("on", open);
+      commentTabReview.setAttribute("aria-selected", open ? "true" : "false");
+    }
     if (guardBarMain) guardBarMain.setAttribute("aria-expanded", open ? "true" : "false");
     if (guardStateBtn) guardStateBtn.setAttribute("aria-expanded", open ? "true" : "false");
     // 条右侧的控件写的是点了会怎样：抽屉开着就是「收起」，不再写「查看」
@@ -3245,10 +3428,12 @@
       showVersionNote(L("这条弹幕已经不在列表里", "That comment is no longer in the list"), 4000);
       return;
     }
-    if (commentPanel.classList.contains("collapsed")) {     // 面板收起着就先展开
-      commentPanel.classList.remove("collapsed");
-      lsSet("commentPanelCollapsed", "0");
-      refreshCommentPanel();
+    if (commentPanel.classList.contains("collapsed")) setCommentsOpen(true);   // 面板收起着就先展开
+    // 「留意」那一页开着时弹幕列表是让位的：切回列表才定位得到（以前抽屉在上、列表在右，两样同时看得见）
+    if (guardDrawerOpen) {
+      guardDrawerOpen = false;
+      drawGuardDrawer();
+      drawGuardCapsule();
     }
     commentFollowing = false;       // 不然自动跟随下一条弹幕来时又把视野拉回底部
     var delta = item.getBoundingClientRect().top - commentList.getBoundingClientRect().top
@@ -3265,12 +3450,27 @@
     scheduleGuardBar();
   }
 
+  // 打开「留意」：弹幕格收着就先展开（这是点出来的，不是自己展开），滚到看得见
   function openGuardDrawer(tab) {
     if (tab) guardTab = tab;
     guardDrawerOpen = !(guardDrawerOpen && !tab);      // 同一个入口再点一次收起；指明页签（点胶囊 / 条）就只展开
+    if (guardDrawerOpen && commentPanel.classList.contains("collapsed")) setCommentsOpen(true);
     drawGuardDrawer();
     drawGuardCapsule();
+    if (guardDrawerOpen) revealPanel(commentPanel);
   }
+  // 弹幕格里「弹幕 / 留意」两项切换
+  function showCommentList() {
+    if (!guardDrawerOpen) return;
+    guardDrawerOpen = false;
+    drawGuardDrawer();
+    drawGuardCapsule();
+    resyncComments();         // 列表让位期间来的弹幕没法滚动，回来时补到最新
+  }
+  if (commentTabList) commentTabList.addEventListener("click", showCommentList);
+  if (commentTabReview) commentTabReview.addEventListener("click", function () {
+    if (!guardDrawerOpen) openGuardDrawer();
+  });
 
   if (guardBarMain) guardBarMain.addEventListener("click", function () { openGuardDrawer(); });
   if (guardStateBtn) guardStateBtn.addEventListener("click", function () { openGuardDrawer(); });
@@ -3512,6 +3712,7 @@
     if (!incidentBar) return;
     for (var gone in incidentOpen) if (!incidents[gone]) delete incidentOpen[gone];
     incidentBar.innerHTML = "";
+    var rows = Object.create(null);
     var keys = Object.keys(incidents).sort(function (a, b) {
       return (incidents[a].since || 0) - (incidents[b].since || 0);
     });
@@ -3523,6 +3724,7 @@
       var text = stripStatusEmoji(incidents[k].text);
       setIconText(row, barIconFor(level), text);
       foldIncident(row.lastChild, k, text, incidents[k].fda);
+      boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
       if (incidents[k].recheck) {
         // 接在第一行的字（和「显示全部步骤」）后面：折着时也看得见
         var span = row.lastChild;
@@ -3540,8 +3742,16 @@
         row.appendChild(closeBtn);
       }
       incidentBar.appendChild(row);
+      rows[k] = row;
     });
     incidentBar.classList.toggle("hidden", keys.length === 0);
+    // 状态行：每一条持续提示各算一条（id 是 "incident:" + key）。整组重画：已经不在的撤掉，还在的换成新画的这一块
+    // （不算新的一条，次序不变）。级别照它自己的：error 出问题、info 普通、其余要留意
+    conds.removePrefix("incident:", keys.map(function (k) { return "incident:" + k; }));
+    keys.forEach(function (k) {
+      var lv = incidents[k].level;
+      conds.set("incident:" + k, lv === "error" ? "fail" : lv === "info" ? "info" : "attn", { node: rows[k] });
+    });
     // 同一句话只说一遍：状态横幅（U6）和页脚正在显示的服务端提示（改发 Google 时后端 notice 和持续提示各发
     // 一次，U2）跟顶部这几条一字不差时让给顶部
     syncBannerCover();
@@ -3553,11 +3763,23 @@
     // 晚到的一条不该再把它揭开
     if (msg.level === "ok" || !streamActive) {
       healthBar.classList.add("hidden");
+      syncHealthCond();
       return;
     }
     setIconText(healthBar, barIconFor(msg.level), stripStatusEmoji(msg.text || ""));
+    boldTitle(healthBar.lastChild);
     healthBar.classList.remove("hidden");
     healthBar.classList.toggle("degraded", msg.level === "degraded");
+    healthBehindSec = Math.round(Number(msg.backlog_sec) || 0);
+    syncHealthCond();
+  }
+
+  // 状态行里「识别落后」那一条：落后（lagging）要留意，降级（degraded）出问题。显示、隐藏照旧由上面和收起它的几处切 .hidden；
+  // 取景框右角的「没有延迟 / 落后 N 秒」跟着同一份（paintFrameCorner）
+  var healthBehindSec = 0;
+  function syncHealthCond() {
+    mirrorCond("health", healthBar, healthBar.classList.contains("degraded") ? "fail" : "attn");
+    paintFrameCorner();
   }
 
   // 首页的违禁词监控状态。词表默认为空，用户不看到这个就不知道要去配
@@ -3803,6 +4025,8 @@
   // 中控可能收起面板但没关同看，这时按钮要接着显示「开着」
   // 有人在看时写人数（shareButtonText，web/live-ui.js）；文字写进 #share-btn-text，
   // 不再整段覆盖按钮（按钮里还有图标和窄窗口用的人数）
+  // 小格上的状态字（窗口 1200px 起露出）：关着 / 开着 / N 人在看；人数（860–1199px 露出）照旧是 #share-btn-count
+  var shareChipState = document.getElementById("share-chip-state");
   function updateShareBtn(on, viewers) {
     if (!shareBtn) return;
     var label = shareButtonText(on, viewers);
@@ -3812,7 +4036,12 @@
       shareBtnCount.classList.toggle("hidden", !label.count);
     }
     shareBtn.classList.toggle("on", on);
-  }
+    if (shareChipState) {
+      var n = Math.floor(Number(viewers));
+      shareChipState.textContent = !on ? L("关着", "Off") : n > 0 ? L(n + " 人在看", n + " watching") : L("开着", "On");
+    }
+  }  updateShareBtn(false, 0);   // 页面刚加载：小格上先写「关着」，收到同看的状态再改
+
 
   // 手机同看开着时：完整的那句话常驻在面板顶部，也写进顶栏按钮的悬停说明。走的是明文 http，
   // 同一个 Wi-Fi 里的人都有可能看到字幕和弹幕。每次启动都是关的，要手动打开（app/viewer_share.py）。
@@ -3943,8 +4172,12 @@
     popovers.push({ panel: panel, trigger: trigger, close: close,
                     isOpen: isOpen || function () { return isPopoverOpen(panel); } });
   }
+  // 整列面板（.sheet：换主播、手机同看）和贴着控件的浮层（.pop-anchored：「字幕译成」下面的提示、面板的「⋯」菜单）
+  // 位置由样式定，不按按钮算
   function placePopover(entry) {
     if (!entry.isOpen() || !entry.trigger) return;
+    var cls = entry.panel.classList;
+    if (cls.contains("sheet") || cls.contains("pop-anchored") || cls.contains("menu")) return;
     var r = entry.trigger.getBoundingClientRect();
     entry.panel.style.right = popoverRight(r.right, window.innerWidth, entry.panel.offsetWidth, 12) + "px";
   }
@@ -3979,6 +4212,22 @@
       if (p.isOpen() && !p.panel.contains(t) && !(p.trigger && p.trigger.contains(t))) p.close();
     });
   }, true);
+
+  // 停靠栏标题行的「⋯」菜单（报警菜单：清空报警；弹幕菜单：清空弹幕）：贴着按钮往下开，开合登记在这张表里
+  // （点外面、Esc、互斥）。菜单里点完那一下（清空）就收起
+  var panelMenus = [];
+  function bindPanelMenu(btn, menu) {
+    if (!btn || !menu) return;
+    function close() { hidePopover(menu, btn); }
+    btn.addEventListener("click", function () {
+      if (isPopoverOpen(menu)) close(); else showPopover(menu, btn);
+    });
+    registerPopover(menu, btn, close);
+    panelMenus.push(close);
+  }
+  function closePanelMenus() { panelMenus.forEach(function (close) { close(); }); }
+  bindPanelMenu(document.getElementById("alert-menu-btn"), document.getElementById("alert-menu"));
+  bindPanelMenu(document.getElementById("comment-menu-btn"), document.getElementById("comment-menu"));
 
   // 不主动挪焦点：浮层在 DOM 里紧跟着 #share-btn，键盘用户按 Tab 就进去了；
   // 鼠标用户点开后焦点跳到某个按钮上反而会亮出一圈焦点环
@@ -4340,12 +4589,43 @@
   var FLASH_SEEN_KEY = "flashSeen";
   var flashSeen = flashParseSeen(lsGet(FLASH_SEEN_KEY));
 
+  // 闪购小格和那一格标题行的灯、小格上的字（只是显示规则，读 flash.js 已有的判断）：运行中绿、要处理黄（flashButtonState 的 attn）、
+  // 别的（没在运行、未开始、正在查看）空心。小格上的字（≥1200px）：运行中写进行中几个、要处理写已停止几个（没有就写「要处理」）、
+  // 别的写 flash.js 的状态词；数字（860–1199px）同一个数，没有数字就只有灯
+  var flashChipState = document.getElementById("flash-chip-state");
+  var flashChipN = document.getElementById("flash-chip-n");
+  var flashLamp = document.getElementById("flash-lamp");
+  function flashCount(state) {
+    var list = flashState && Array.isArray(flashState.products) ? flashState.products : [];
+    return list.filter(function (p) { return p && p.state === state; }).length;
+  }
+  function paintFlashChip(b, unread) {
+    var chip = flashState ? flashChip(flashState, unread) : { tone: "off", text: "" };
+    var tone = b.attn ? "attn" : chip.tone;
+    flashBtn.setAttribute("data-tone", tone);
+    if (flashLamp) flashLamp.className = "lamp" + (tone === "attn" ? " warn" : tone === "ok" ? " on" : "");
+    var n = 0, words = chip.text;
+    if (tone === "attn") {
+      n = flashCount("stopped");
+      words = n ? L("已停止 " + n, n + " stopped") : flashAttnText();
+    } else if (tone === "ok") {
+      n = flashCount("live");
+      words = L("进行中 " + n, n + " ongoing");
+    }
+    if (flashChipState) flashChipState.textContent = words;
+    if (flashChipN) {
+      flashChipN.textContent = n ? String(n) : "";
+      flashChipN.classList.toggle("hidden", !n);
+    }
+  }
+
   function paintFlash() {
     if (!flashBtn) return;
     var unread = flashState ? flashUnread(flashState.alerts, flashSeen) : [];
     var b = flashButtonState(flashState, unread.length, flashResultUnseen);
     flashBtn.classList.toggle("hidden", b.hidden);
     flashBtn.classList.toggle("attn", b.attn);
+    paintFlashChip(b, unread.length);
     flashBtn.title = b.title;
     flashBtn.setAttribute("aria-label", b.title);
     // 顶栏多了一颗按钮：样式表据此在窄于 1400px 时把字号滑块收成「Aa」（style.css 的 has-flash-btn）
@@ -4355,6 +4635,7 @@
       closeFontPopover();       // 没有「Aa」了：字号控件回到顶栏里，它的小浮层不能还开着
       return;
     }
+    syncFlashShown();
     // 收到就画，不等打开（G10 的扫描也扫隐藏的元素）。开着时「新的」按打开前的已看过算：打开那一刻没看过的、
     // 和开着时新来的，都照样列出来、加粗（按打开后的算，只会比它少，见 flashSeenAtOpen）
     if (flashPanel) {
@@ -4394,7 +4675,7 @@
     // 只看重画前焦点在哪：真浏览器里按钮一禁用，焦点就可能已经回到 body
     var ctlBtns = [flashCtlEls.start, flashCtlEls.stop, flashCtlEls.resume];
     if (flashCtl && ctlBtns.indexOf(had) >= 0 && (had.disabled || had.classList.contains("hidden")) &&
-        isPopoverOpen(flashPanel)) {
+        flashPanelShown()) {
       flashCtl.focus({ preventScroll: true });
     }
   }
@@ -4435,7 +4716,7 @@
     var line = flashResultLine(msg);
     if (line) {
       showFlashNote(line, FLASH_ACTIONS.indexOf(msg.action) >= 0 ? msg.action : null);
-      if (flashPanel && !isPopoverOpen(flashPanel)) flashResultUnseen = true;
+      if (flashPanel && !flashPanelShown()) flashResultUnseen = true;
     } else if (msg.ok === true) clearFlashNote();
     paintFlash();
   }
@@ -4488,39 +4769,98 @@
     clearFlashNote();
   }
 
-  // 不挪焦点（同手机同看）：浮层紧跟着按钮，键盘用户按 Tab 就进去了。
-  // 打开即算看过了眼下的问题记录（用户 10-27 定）：按钮恢复原色，浮层里那几条照样加粗列着，直到关上；
-  // 开着时新来的照样算没看过（按钮再变色），下次打开才记。
+  // 闪购那一格（#flash-panel）：直播中是停靠栏里的一格，展开、收起由中控点（标题行的箭头、闪购小格），记在 localStorage
+  // （第一次用收起），任何时候都不会自己展开或收起；首页点闪购小格时，同一个元素用整列面板的样子出现（#dock.home-sheet），
+  // 这个才登记成浮层（Esc、点外面、点 ×、互斥照旧）。
+  // 原来「浮层开着」的规矩照旧，「开着」= 这一格此刻展开着、看得见（flashPanelShown）：
+  // 打开即算看过了眼下的问题记录（用户 10-27 定）：小格恢复原色，里面那几条照样加粗列着，直到关上；开着时新来的照样算没看过
+  // （小格再变色），下次打开才记。直播中这一格已经展开时再点闪购小格不收起，只当又打开看了一次（算看过）、滚到看得见。
   // 打开时发 flash_find：后端再找一次闪购助手装在哪（只看本机文件系统），装完、挪完不用重启；找到的变了才推新状态
-  // （app_found）。断线发不出去就算了：浮层照常打开，不写断线那句（打开浮层不是要它做什么）。
-  // 浮层关着时到的那条指令结果也是打开即算看过：按钮恢复原色，那句话照样在 #flash-note 里，关上浮层时才收
-  function openFlashPanel() {
-    if (!flashPanel || !flashState) return;
+  // （app_found）。断线发不出去就算了：照常打开，不写断线那句（打开不是要它做什么）。
+  // 关着时到的那条指令结果也是打开即算看过：小格恢复原色，那句话照样在 #flash-note 里，关上时才收
+  var dockEl = document.getElementById("dock");
+  var flashCell = document.getElementById("flash-cell");
+  var flashToggleBtn = document.getElementById("flash-toggle");
+  var flashCellOpen = lsGet("flashPanelOpen") === "1";    // 直播中那一格展开着（没存过就当收起）
+  var flashSheetOpen = false;                             // 首页的整列面板开着
+  var flashShownNow = false;                              // 上一次 syncFlashShown 时看得见没有
+  function flashPanelShown() {
+    return !!flashState && (streamActive ? flashCellOpen : flashSheetOpen);
+  }
+  function flashMarkOpened() {
     flashSeenAtOpen = flashSeen;
     markFlashSeen();
     flashResultUnseen = false;
     paintFlash();
-    showPopover(flashPanel, flashBtn);
     send({ type: "flash_find" });
   }
-  function closeFlashPanel() {
+  // 看得见与否变了：变得看得见 = 打开（算看过、发 flash_find），变得看不见 = 关上（收掉那句结果、「开始」的武装作废、
+  // 「还有 N 个」收回）。直播开始、回到首页、闪购的状态没了也都走这里
+  function syncFlashShown() {
     if (!flashPanel) return;
-    var wasOpen = isPopoverOpen(flashPanel);
-    hidePopover(flashPanel, flashBtn);
-    if (!wasOpen) return;
-    clearFlashNote();
-    flashDisarm();                // 关上浮层：「开始」的武装作废，下次打开从第一下算
-    flashExpanded = false;
-    flashSeenAtOpen = undefined;
-    paintFlash();
+    var shown = flashPanelShown();
+    var sheet = !streamActive && flashSheetOpen && !!flashState;
+    flashPanel.classList.toggle("hidden", !shown);
+    if (flashCell) {
+      flashCell.classList.toggle("hidden", !flashState);
+      flashCell.classList.toggle("open", shown);
+    }
+    if (dockEl) dockEl.classList.toggle("home-sheet", sheet);
+    if (flashBtn) {
+      flashBtn.classList.toggle("sheet-open", sheet);
+      flashBtn.setAttribute("aria-expanded", shown ? "true" : "false");
+    }
+    setPanelChevron(flashToggleBtn, shown);
+    if (shown === flashShownNow) return;
+    flashShownNow = shown;
+    if (shown) {
+      flashMarkOpened();
+    } else {
+      clearFlashNote();
+      flashDisarm();                // 关上：「开始」的武装作废，下次打开从第一下算
+      flashExpanded = false;
+      flashSeenAtOpen = undefined;
+      paintFlash();
+    }
+  }
+  function openFlashPanel() {
+    if (!flashPanel || !flashState) return;
+    if (streamActive) {
+      if (flashCellOpen && flashShownNow) flashMarkOpened();   // 已经展开：不收起，只当又打开看了一次
+      flashCellOpen = true;
+      lsSet("flashPanelOpen", "1");
+    } else {
+      closeOtherPopovers(flashCell || flashPanel);
+      flashSheetOpen = true;
+    }
+    syncFlashShown();
+    if (streamActive) revealPanel(flashPanel);
+  }
+  // 首页的整列面板关上（×、Esc、点外面、打开别的浮层）。直播中那一格不是浮层，这些都不碰它
+  function closeFlashSheet() {
+    if (!flashSheetOpen) return;
+    flashSheetOpen = false;
+    syncFlashShown();
+  }
+  // 闪购的状态没了（hello 里没有这个键）：首页的整列面板关上；直播中那一格跟着整格藏起来（syncFlashShown 按 flashState 算）
+  function closeFlashPanel() {
+    flashSheetOpen = false;
+    syncFlashShown();
   }
 
   if (flashBtn && flashPanel) {
     flashBtn.addEventListener("click", function () {
-      if (isPopoverOpen(flashPanel)) closeFlashPanel(); else openFlashPanel();
+      if (!streamActive && flashSheetOpen) closeFlashSheet(); else openFlashPanel();
     });
   }
-  if (flashCloseBtn) flashCloseBtn.addEventListener("click", closeFlashPanel);
+  if (flashToggleBtn) {
+    flashToggleBtn.addEventListener("click", function () {
+      flashCellOpen = !flashCellOpen;
+      lsSet("flashPanelOpen", flashCellOpen ? "1" : "0");
+      syncFlashShown();
+    });
+  }
+  if (flashCloseBtn) flashCloseBtn.addEventListener("click", closeFlashSheet);
   if (flashMore) {
     flashMore.addEventListener("click", function () {
       // 点开以后「还有 N 个」自己藏起来（flash.js renderFlashPanel）：焦点要是在它身上，挪到商品列表上
@@ -4592,11 +4932,12 @@
     });
   }
   if (flashCtlEls.resume) flashCtlEls.resume.addEventListener("click", function () { sendFlashControl("resume"); paintFlashControls(); });
-  registerPopover(flashPanel, flashBtn, closeFlashPanel);
+  // 登记的是整格（标题行也算面板里面：点标题行不算点外面）
+  registerPopover(flashCell || flashPanel, flashBtn, closeFlashSheet, function () { return !streamActive && flashSheetOpen; });
 
   // 倒计时：浮层开着才每秒改字；页面不可见时跳过，同 paintLiveLag
   setInterval(function () {
-    if (flashCountdowns.length && isPopoverOpen(flashPanel) && !document.hidden) flashTick(flashCountdowns, Date.now());
+    if (flashCountdowns.length && flashPanelShown() && !document.hidden) flashTick(flashCountdowns, Date.now());
   }, 1000);
 
   // 字号的「Aa」小浮层：装了闪购助手、窗口窄于 1400px 时（body.has-flash-btn），顶栏上的字号滑块收成 #font-btn，
@@ -4644,19 +4985,78 @@
     updateAlertModeTag();
   }
 
-  // 顶栏标签：只在「连接中/直播中且报警开着」才露出。关闭是默认值，常驻显示
-  // 一个「警示关」既占顶栏空间（默认窗口下顶栏本就放不下一行，见 designer.md #3），
-  // 对新人也是看不懂的术语；不像开关本身，这里没有「什么都不显示」会被误解的
-  // 风险——顶栏别的地方也不会暗示这个功能存在（pm.md #4）
+  // 报警小格（状态条）和违禁词报警那一格（停靠栏）：连接中/直播中才有（待机时没有场次可言）。#alert-mode-tag 是小格里的
+  // 状态字（以前是「报警开」标签，关着时整个不显示；新界面里报警关着照样有这一格，写「关闭」，那一格里写 N18）
   function updateAlertModeTag() {
     if (!alertModeTag) return;
     var show = streamActive && alertsEnabled;
-    alertModeTag.classList.toggle("hidden", !show);
-    if (show) alertModeTag.textContent = L("报警开", "Alerts on");
-    // 标签在 .brand 里，「浮窗」按钮在 .controls 里，样式选不到兄弟的兄弟：标签亮着时由 body 的类告诉样式表，
-    // 顶栏已经没有余量给「浮窗」两个字（style.css 的 has-alert-tag）
+    // 「报警开着」仍由 body 的类告诉样式表（以前顶栏要据此给「浮窗」两个字让位，新界面里没有样式再用它）
     document.body.classList.toggle("has-alert-tag", !!show);
+    if (alertBtn) alertBtn.classList.toggle("hidden", !streamActive);
+    alertPanel.classList.toggle("hidden", !streamActive);
+    paintAlertHead();
   }
+
+  // 违禁词报警那一格的标题行和报警小格：颜色跟着页面上还在的最重那条走（有精确红，只有变体黄，只有疑似是普通亮灯），
+  // 读每条报警已有的分级（.tier-*）。没有报警时：开着写「开启 · 词表 N 条」（不知道条数就只写开启），关着写「关闭」
+  var alertBtn = document.getElementById("alert-btn");
+  var alertLamp = document.getElementById("alert-lamp");
+  var alertStateEl = document.getElementById("alert-state");
+  var alertEmpty = document.getElementById("alert-empty");
+  var alertChipN = document.getElementById("alert-chip-n");
+  var alertToggleBtn = document.getElementById("alert-toggle");
+  var alertCellOpen = lsGet("alertPanelOpen") === "1";   // 第一次用收起
+  function alertWorst() {
+    if (alertList.querySelector(".tier-exact")) return "fail";
+    if (alertList.querySelector(".tier-variant")) return "warn";
+    return alertList.children.length ? "on" : "";
+  }
+  function paintAlertHead() {
+    if (!alertStateEl) return;
+    var n = alertList.children.length;
+    var tone = n ? alertWorst() : (alertsEnabled ? "on" : "");
+    var head = n ? LN(n, n + " 条报警", "1 alert", n + " alerts")
+                 : !alertsEnabled ? L("关闭", "Off")
+                 : watchlistCount > 0 ? L("开启 · 词表 " + watchlistCount + " 条", "On · " + watchlistCount + " terms")
+                 : L("开启", "On");
+    alertStateEl.textContent = head;
+    alertStateEl.classList.toggle("is-fail", tone === "fail");
+    alertStateEl.classList.toggle("is-warn", tone === "warn");
+    if (alertLamp) alertLamp.className = "lamp" + (tone ? " " + tone : "");
+    if (alertEmpty) {
+      alertEmpty.classList.toggle("hidden", n > 0);
+      alertEmpty.textContent = n ? "" : alertsEnabled
+        ? L("还没有报警", "No alerts yet.")
+        : L("开播后不报警；命中只记入审计。", "No alerts during the stream. Matches are still written to the audit log.");
+    }
+    if (alertBtn) {
+      alertBtn.classList.toggle("lit", tone === "on");
+      alertBtn.classList.toggle("warn", tone === "warn");
+      alertBtn.classList.toggle("fail", tone === "fail");
+      alertBtn.setAttribute("aria-label", L("违禁词报警：", "Banned-Term Alerts: ") + head);
+    }
+    alertModeTag.textContent = n ? LN(n, n + " 条报警", "1 alert", n + " alerts") : alertsEnabled ? L("开启", "On") : L("关闭", "Off");
+    if (alertChipN) {
+      alertChipN.textContent = n ? String(n) : "";
+      alertChipN.classList.toggle("hidden", !n);
+    }
+  }
+  function setAlertCellOpen(open) {
+    alertCellOpen = open;
+    lsSet("alertPanelOpen", open ? "1" : "0");
+    alertPanel.classList.toggle("open", open);
+    setPanelChevron(alertToggleBtn, open);
+    if (alertBtn) alertBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  alertPanel.classList.toggle("open", alertCellOpen);
+  setPanelChevron(alertToggleBtn, alertCellOpen);
+  if (alertBtn) alertBtn.setAttribute("aria-expanded", alertCellOpen ? "true" : "false");
+  if (alertToggleBtn) alertToggleBtn.addEventListener("click", function () { setAlertCellOpen(!alertCellOpen); });
+  // 点报警小格：展开那一格、滚到看得见；已经展开就不动（绝不因为点小格而收起）
+  if (alertBtn) alertBtn.addEventListener("click", function () {
+    if (!alertCellOpen) setAlertCellOpen(true);
+    revealPanel(alertPanel);
+  });
 
   // 本场品牌标签：config.active_brand（{id, name} 或 null）来自 hello/config
   // 广播，见 app/pipeline.py _active_brand_info。只存显示名——标签只负责
@@ -4672,6 +5072,8 @@
   // 只在连接中/直播中且这一场选了品牌时露出（跟 updateAlertModeTag 同一个
   // 逻辑），过长的名字交给 CSS text-overflow 省略号，这里把完整名字放进
   // title 供悬停查看
+  // 窗口 1200px 起品牌在状态条（#active-brand-tag），更窄时写在字幕区标题行（#stage-brand）；两处同一个名字、同一个显示条件
+  var stageBrand = document.getElementById("stage-brand");
   function updateActiveBrandTag() {
     if (!activeBrandTag) return;
     var show = streamActive && !!activeBrandName;
@@ -4680,6 +5082,14 @@
       activeBrandTag.textContent = L("品牌 · ", "Brand · ");
       activeBrandTag.appendChild(nameSpan(activeBrandName));   // 品牌名（标签是 inline-block，省略号照样生效）
       activeBrandTag.title = activeBrandName;
+    }
+    if (stageBrand) {
+      stageBrand.classList.toggle("hidden", !show);
+      stageBrand.textContent = "";
+      if (show) {
+        stageBrand.appendChild(nameSpan(activeBrandName));   // 品牌名
+        stageBrand.title = activeBrandName;
+      }
     }
   }
 
@@ -4695,6 +5105,7 @@
     var sum = watchSummary(alertsEnabled, watchlistCount);
     watchState.textContent = sum.state;
     if (watchDesc) watchDesc.textContent = sum.desc;
+    paintAlertHead();         // 违禁词报警那一格的「开启 · 词表 N 条」
   }
 
   // 自检总览图标：颜色和图形一起变，不是只换背景色——「自检中…」还没出结果时
@@ -4979,6 +5390,7 @@
   // 让人以为还在直播（2026-09-24 用户报告的残留）。弹幕面板本身的隐藏交给
   // refreshCommentPanel（已在调用处按 streamActive 处理），这里不重复。
   function enterHomeLayout() {
+    sessionLiveSeen = false;
     hideLiveBar();
     following = false;
     captionsBelow = 0;
@@ -4987,6 +5399,7 @@
     // 识别落后提示只描述正在进行的那一场：后端停止时不会补发 level=ok，
     // 一场在落后状态下结束，这条会一直留在首页上
     healthBar.classList.add("hidden");
+    syncHealthCond();
     // 换主播面板只在直播中有意义（按钮本身这时也被隐藏了）：停止之后若还开着，
     // 关掉它，不然会变成一块摆在待机页面上的残留浮层
     closeSwitchPanel();
@@ -5001,6 +5414,7 @@
   // 它等第一条真正的字幕到达时由 renderCaption 自己揭开；这里只需要让接下来到达的新字幕照常跟到底部。
   function exitHomeLayout() {
     following = true;
+    closeFlashSheet();      // 首页打开的闪购整列面板：开播后闪购在停靠栏里，那一列不再是浮层
     clearRoomInputError();  // 开始面板要收起了；回到首页时输入框里多半已是服务端回填的地址，旧提示不再对得上
     syncNoticeBars();       // 开播：「有新版本」「迁移旧词表」两条先收起（更新进行中的除外）
   }
@@ -5011,7 +5425,6 @@
   function updateJumpButton() {
     if (!jumpBtn) return;
     var show = streamActive && isMeasurable(historyEl) && !atBottom(historyEl);
-    if (show) jumpBtn.style.bottom = jumpBottomPx() + "px";
     jumpBtn.classList.toggle("hidden", !show);
     var label = jumpLatestCaptionsText(captionsBelow);
     if (label !== jumpLabel) {
@@ -5020,17 +5433,7 @@
     }
   }
 
-  // 两颗「回到最新」（字幕区的、弹幕栏的）共用的 bottom 值：底部大字幕是 fixed 且高度随字号
-  // 变化，按钮得让开它。上限夹在视口 40% 处：布局异常时测出的 barTop 可能贴近顶部，
-  // 不夹的话按钮会被顶到屏幕上方，看起来像个飞出来的东西。
-  function jumpBottomPx() {
-    var vh = window.innerHeight || 800;
-    var barTop = (liveBar && !liveBar.classList.contains("hidden"))
-      ? liveBar.getBoundingClientRect().top : vh - 56;
-    var offset = vh - barTop + 12;
-    if (!(offset > 0)) offset = 68;                 // NaN / 负数兜底
-    return Math.min(Math.max(offset, 56), vh * 0.4);
-  }
+  // 两颗「回到最新」的位置由样式定：各自贴在列表下沿居中（以前大字幕是 fixed 的，要按它的高度算 bottom，jumpBottomPx）
 
   if (jumpBtn) {
     jumpBtn.addEventListener("click", function () {
@@ -5059,6 +5462,12 @@
   window.addEventListener("resize", resyncComments);
   // 兜底：桌面窗口被遮挡时 visibilitychange 未必触发。跟随状态下若发现
   // 不在底部就补上，代价是每 2 秒读一次几何量。
+  // 列表自己变矮（当前字幕换成长句、状态行展开、页脚长高、停靠栏里别的格子展开）时，正贴底看的人不被落下：
+  // 盯着两个滚动容器自己的大小，变了而且正跟随着就再贴一次底。只在大小真的变了时回调，不是每来一句字幕都量
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(function () { if (following && !document.hidden) scrollToBottomNow(); }).observe(historyEl);
+    new ResizeObserver(function () { if (commentFollowing && !document.hidden) commentsToBottomNow(); }).observe(commentList);
+  }
   setInterval(function () {
     if (document.hidden) return;
     if (needsResync(historyEl, following)) scrollToBottomNow();

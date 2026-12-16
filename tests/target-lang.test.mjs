@@ -52,12 +52,16 @@ test("index.html：标签、title、aria-label 说的是字幕译成，中英成
   assert.doesNotMatch(label + attrs, /目标语言|Translate to/, "旧的叫法会被读成界面语言");
 });
 
-test("style.css：直播中窄窗口照旧省掉标签，首页（body.home）一直露出来", () => {
+// 以前顶栏窄于 1080px 时直播中省掉「字幕译成」那几个字（.ctl-text { display: none }），首页一直露着。新布局里它在字幕区标题行（.stage-head），
+// 放不下时标题行自己折成两行（语言一行，见 style.css 的 grid-template-areas "lang size"），不再省字：标签任何宽度、首页和直播中都露着
+test("style.css：「字幕译成」的标签任何宽度都不省（标题行放不下时折成两行，语言单独一行）；首页也一直露出来", () => {
   const css = web("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  const block = /@media \(max-width: 1080px\) \{([^@]*?)\n\}/.exec(css);
-  assert.ok(block, "找不到 ≤1080px 那一段");
-  assert.match(block[1], /^\s*\.ctl-text \{ display: none; \}$/m);
-  assert.match(block[1], /^\s*body\.home \.ctl-text \{ display: inline; \}$/m);
+  assert.ok(!/\.ctl-text[^{]*\{[^}]*display:\s*none/.test(css), "没有任何规则把 .ctl-text 藏起来");
+  assert.ok(!/@media \(max-width: 1080px\)/.test(css), "1080px 那一档省字的规则没有了");
+  const block = /@media \(min-width: 860px\) and \(max-width: 979\.98px\), \(max-width: 619\.98px\) \{([^@]*?)\n\}/.exec(css);
+  assert.ok(block, "找不到标题行折两行的那一段");
+  assert.match(block[1], /grid-template-areas: "title title title clear" "lang size \. \."/);
+  assert.match(block[1], /\.stage-head \.ctl-wrap \{ grid-area: lang; \}/);
 });
 
 test("targetLangExtra：四种以内（和空值）不补；别的语言补一项，名字是自称，没收录的显示代码本身", () => {
@@ -155,7 +159,7 @@ test("index.html：提示浮层紧跟在「字幕译成」后面，默认藏着�
   const html = web("index.html").replace(/<!--[\s\S]*?-->/g, "");
   const hint = /<div id="target-hint"([^>]*)>([\s\S]*?)<\/div>/.exec(html);
   assert.ok(hint, "index.html 里找不到 #target-hint");
-  assert.match(hint[1], /\sclass="target-hint popover hidden"/);
+  assert.match(hint[1], /\sclass="target-hint popover pop-anchored hidden"/, "贴着下拉的左下角开（.ctl-wrap 里的 .pop-anchored），不按按钮算位置");
   assert.match(hint[1], /\srole="status"/);
   assert.match(hint[2], /<p id="target-hint-text" class="target-hint-text"><\/p>/, "正文由 app.js 按界面语言写（role=status 才会念）");
   const btn = /<button id="target-hint-switch"([^>]*)><\/button>/.exec(hint[2]);

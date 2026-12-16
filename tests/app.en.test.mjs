@@ -274,7 +274,8 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   const page = runDesktop();
   hello(page);
   assert.equal(page.el("status-text").textContent, "Live · @maria.ventas");
-  assert.equal(page.el("alert-mode-tag").textContent, "Alerts on");
+  // 小格的名字（Alerts）和状态字分开写：状态字是 On / Off / N alerts，全称在 .chip-full（读屏念的）里
+  assert.equal(page.el("alert-mode-tag").textContent, "On");
   assert.equal(page.el("active-brand-tag").textContent, "Brand · MarcaDemo");
   const states = { connecting: "Connecting… · @maria.ventas", ended: "Stream ended", error: "Error",
                    idle: "Ready", offline: "Reconnecting…" };
@@ -576,9 +577,9 @@ test("英文页：报警头用弯双引号，译不出来的说明按有没有�
   assert.match(head, /^“milagro” \d\d:\d\d:\d\d @maria\.ventas$/);
   assert.equal(first.querySelector(".alert-zh").textContent, "Translating…");
   page.push({ type: "alert_update", alert_id: "a1", why: "timeout" });
-  assert.equal(first.querySelector(".alert-zh").textContent, "Couldn’t translate (timeout). See the original above.");
+  assert.equal(first.querySelector(".alert-zh").textContent, "Couldn’t translate (timeout). See the original below.");   // 新界面报警卡片译文在上、原话在下
   page.push({ type: "alert_update", alert_id: "a2" });
-  assert.equal(second.querySelector(".alert-zh").textContent, "Couldn’t translate. See the original above.");
+  assert.equal(second.querySelector(".alert-zh").textContent, "Couldn’t translate. See the original below.");
   page.push({ type: "config", alerts_session: { session: "s2", streamer: "otra.tienda", total: 0 } });
   assert.equal(first.querySelector(".alert-prev").textContent, "Previous");
   assert.deepEqual(leftoverChinese(page), []);
@@ -1021,24 +1022,31 @@ test("英文页：顶部条——新事件弹出，每秒最多重画一次；�
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：浮钮上只显示未读红条的事件数（一个事件里有几条弹幕不算），琥珀不出红点", () => {
+// 以前红点在弹幕栏收起后的浮钮上（#comment-fab-guard，数字 + title「N items to review」）。浮钮没了：弹幕格收起时只剩标题行，
+// 没看过的红条数写在标题行的状态字 #comment-head-state 里（黄字 is-warn，title 同字），数法不变（一个事件算 1 件，琥珀不算）
+test("英文页：收起的弹幕格标题行上只显示未读红条的事件数（一个事件里有几条弹幕不算），琥珀不变黄", () => {
   const page = runDesktop();
   helloGuard(page);
-  const dot = page.el("comment-fab-guard");
+  page.el("toggle-comments").click();                  // 收起（标题行的箭头）
+  assert.ok(page.el("comment-panel").classList.contains("collapsed"), "弹幕格要是收起的");
+  const dot = page.el("comment-head-state");
+  const warn = () => dot.classList.contains("is-warn");
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "a1", lvl: "amber", cat: "insult", ts: T + 5 }) });
-  assert.equal(dot.cls.includes("hidden"), true);
+  assert.equal(warn(), false);
+  assert.doesNotMatch(dot.textContent, /to review/);
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "a2", n: 3, ts: T + 6 }) });
-  assert.equal(dot.cls.includes("hidden"), false);
-  assert.equal(dot.textContent, "1", "一个事件里有 3 条弹幕，还是 1 件");
-  assert.equal(dot.title, "1 item to review");
+  assert.equal(warn(), true);
+  assert.equal(dot.textContent, "1 to review", "一个事件里有 3 条弹幕，还是 1 件");
+  assert.equal(dot.title, "1 to review");
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "a3", cat: "promo_link", ts: T + 7 }) });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "a4", kind: "flood", cat: "flood_user", n: 40, ts: T + 8 }) });
-  assert.equal(dot.textContent, "3");
-  assert.equal(dot.title, "3 items to review");
+  assert.equal(dot.textContent, "3 to review");
+  assert.equal(dot.title, "3 to review");
+  assert.deepEqual(leftoverChinese(page), []);
 });
 
 test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / 加入 / 定位 / 重新启用都发对的消息", () => {
@@ -1063,15 +1071,22 @@ test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / �
   // 加入
   row.querySelectorAll(".btn")[1].click();
   assert.deepEqual(page.sent.pop(), { type: "guard_mark", key: "55", on: true, nick: "Pedro", handle: "pedro", uid_src: "id" });
-  // 定位：面板收起着就先展开
+  // 定位：面板收起着就先展开。新界面里「留意」是弹幕格里的一页，定位要回到弹幕那一页才看得见那一行：
+  // 先切回弹幕列表（留意页收起，以前抽屉和列表同时看得见），再定位
   page.el("comment-panel").classList.add("collapsed");
   row.querySelectorAll(".btn")[0].click();
   assert.equal(page.el("comment-panel").cls.includes("collapsed"), false);
+  assert.equal(drawer.cls.includes("hidden"), true, "定位后留意页收起，回到弹幕列表");
+  assert.equal(page.el("comment-tab-list").getAttribute("aria-selected"), "true");
   assert.ok(page.el("comment-list").querySelector(".cmt-item").cls.includes("guard-flash"));
   page.fire(1600);
   assert.ok(!page.el("comment-list").querySelector(".cmt-item").cls.includes("guard-flash"));
-  // 忽略：这一行没了，hello 里带来的那条（g0）还在；也忽略掉就是空态
-  row.querySelectorAll(".btn")[2].click();
+  // 回到「留意」那一页（点标题行下的「留意」）再忽略：这一行没了，hello 里带来的那条（g0）还在；也忽略掉就是空态
+  page.el("comment-tab-review").click();
+  assert.equal(drawer.cls.includes("hidden"), false);
+  assert.equal(page.el("comment-tab-review").getAttribute("aria-selected"), "true");
+  const row2 = page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
+  row2.querySelectorAll(".btn")[2].click();
   assert.deepEqual(page.sent.pop(), { type: "guard_dismiss", ev_id: "g1" });
   const left = page.el("guard-events").querySelectorAll(".guard-ev-row");
   assert.deepEqual(left.map((r) => r.getAttribute("data-ev")), ["g0"]);
@@ -1314,17 +1329,27 @@ test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不�
   list.querySelector(".cmt-item").getBoundingClientRect = () => ({ top: -300 });
   locate("g1").click();
   assert.equal(list.scrollTop, 4700);
+  assert.equal(drawer.cls.includes("hidden"), true, "新界面：定位后切回弹幕列表，留意页收起");
   page.push(guardComment({ id: "c2", ts: T + 10, text: "hola" }));
   assert.equal(list.scrollTop, 4700, "定位之后不再自动跟随");
-  // 那条弹幕已经滚出列表：在页脚版本号旁说一声，视野不动
+  // 那条弹幕已经滚出列表：在页脚版本号旁说一声，视野不动（先点「留意」回到那一页）
+  page.el("comment-tab-review").click();
+  assert.equal(drawer.cls.includes("hidden"), false);
   locate("g2").click();
   assert.equal(page.el("app-version").textContent, " \u00b7 That comment is no longer in the list");
   assert.equal(list.scrollTop, 4700);
-  // 同一个入口再点一次收起
+  assert.equal(drawer.cls.includes("hidden"), false, "找不到那条弹幕时没有地方可定位：留在留意页，不切走");
+  // 同一个入口再点一次收起；点「留意」打开、点「弹幕」收起也是同一个开关
   page.el("guard-state").click();
   assert.equal(drawer.cls.includes("hidden"), true);
   page.el("guard-state").click();
   assert.equal(drawer.cls.includes("hidden"), false);
+  page.el("comment-tab-list").click();
+  assert.equal(drawer.cls.includes("hidden"), true);
+  page.el("comment-tab-review").click();
+  assert.equal(drawer.cls.includes("hidden"), false);
+  page.el("comment-tab-list").click();
+  assert.equal(drawer.cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
 });
 

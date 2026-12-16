@@ -203,23 +203,31 @@ def test_no_white_text_sits_on_the_red_text_token(sheet):
             assert "var(--fail)" not in bg, "{} {} 白字配 --fail（深色下 2.82:1）".format(sheet, ", ".join(sels))
 
 
-# ---- 桌面主窗口的状态行（界面换新配色，设计稿 v1） ----------------------------------------------------------
+# ---- 桌面主窗口的状态行（界面换新配色，设计稿 v1；直播画面换新布局后搬了家） ----------------------------------------------
 # 以前 .incident.error、.health-bar.degraded 是白字红底（钉着白字配 --fail-bar ≥ 4.5:1）；黄条、蓝条也是整条彩色底。
 # 现在提示条、出错条都是 --surface 底、正文 --text，开头的图标用含义色（出错 --critical、要人处理 --attention、说明中性）。
-# 门槛不降：正文 4.5:1，图标在这里也按 4.5:1 钉（设计只要求 3:1）。
+# 直播画面换新布局后：这几根条子都排进状态行 .conditions（底 --surface），每一条是 .cond（正文 --text、自己不带底色）；
+# 开头的图标不再画，含义色改由左边的灯（.cond-head::before）和冒号前的标题（.cond-title）带。
+# 门槛不降：正文 4.5:1，灯和标题（原来的图标）在这里也按 4.5:1 钉（设计只要求 3:1）。
 
 STATE_ROWS = [".update-bar", ".status-banner", ".health-bar", ".incident"]
-STATE_ROW_ICONS = [(".health-bar .i", ".health-bar"), (".health-bar.degraded .i", ".health-bar"),
-                   (".incident .i", ".incident"), (".incident.error .i", ".incident"), (".incident.info .i", ".incident")]
+# （含义色的元素，它落在哪一层的底上）：灯画在 .cond-head 上、标题在 .cond 里，底都是 .conditions 的 --surface
+STATE_ROW_ICONS = [(".cond-head.cond-fail::before", ".conditions"), (".cond-head.cond-attn::before", ".conditions"),
+                   (".cond-fail .cond-title", ".conditions"), (".cond-attn .cond-title", ".conditions"),
+                   (".cond-head::before", ".conditions")]
 
 
 @pytest.mark.parametrize("selector", STATE_ROWS)
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
 def test_desktop_state_rows_text_reaches_4_5_to_1_on_surface(selector, dark):
+    """原来每根条子自己写 --surface 底和 --text 字；现在底在 .conditions、字在 .cond，条子自己不许再带底色和字色（不然就绕过了这两层）。"""
     toks = tokens("style.css", dark)
-    rule = decls("style.css", selector)
-    assert rule["background"] == "var(--surface)", "{} 不再有彩色底".format(selector)
-    bg = color(rule["background"], toks)
+    own = decls("style.css", selector)
+    assert not any(k in own for k in ("background", "background-color", "color")), "{} 自己带了底色或字色：{}".format(selector, own)
+    rule = decls("style.css", ".cond")
+    assert rule["background"] == "transparent", ".cond 不再有彩色底"
+    assert decls("style.css", ".conditions")["background"] == "var(--surface)", "{} 不再有彩色底".format(selector)
+    bg = color(decls("style.css", ".conditions")["background"], toks)
     got = ratio(color(rule["color"], toks), bg)
     assert got >= 4.5, "{}（{}）只有 {:.2f}:1".format(selector, "深色" if dark else "浅色", got)
     assert resolve(rule["color"], toks) == resolve("var(--text)", toks)
@@ -230,16 +238,20 @@ def test_desktop_state_rows_text_reaches_4_5_to_1_on_surface(selector, dark):
 def test_desktop_state_rows_icons_reach_4_5_to_1_on_surface(selector, row, dark):
     toks = tokens("style.css", dark)
     bg = color(decls("style.css", row)["background"], toks)
-    got = ratio(color(decls("style.css", selector)["color"], toks), bg)
+    rule = decls("style.css", selector)
+    # 灯的实心是 background，标题是 color；中性的灯（.cond-head::before）只有描边（--text-2）
+    value = rule.get("color") or rule.get("background") or re.search(r"var\(--[\w-]+\)", rule["box-shadow"]).group(0)
+    got = ratio(color(value, toks), bg)
     assert got >= 4.5, "{}（{}）只有 {:.2f}:1".format(selector, "深色" if dark else "浅色", got)
 
 
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
 def test_desktop_error_status_banner_text_reaches_4_5_to_1_on_surface(dark):
-    """出错的状态横幅（没有图标可挂含义色）整行字是 --critical，底仍是 --surface；原来钉在 .i 上的两组参数选不中任何元素，换成这条。"""
+    """出错的状态横幅整行字曾是 --critical、底 --surface。现在出问题的一条只有冒号前的标题（.cond-fail .cond-title）是 --critical，
+    落在 .conditions 的 --surface 上；横幅出错时清单里记的是 fail 级，标题怎么上色见 conditions.test.mjs / app.js boldTitle。"""
     toks = tokens("style.css", dark)
-    bg = color(decls("style.css", ".status-banner")["background"], toks)
-    rule = decls("style.css", ".status-banner:not(.info)")
+    bg = color(decls("style.css", ".conditions")["background"], toks)
+    rule = decls("style.css", ".cond-fail .cond-title")
     assert rule["color"] == "var(--critical)" and "background" not in rule
     got = ratio(color(rule["color"], toks), bg)
     assert got >= 4.5, "{} 只有 {:.2f}:1".format("深色" if dark else "浅色", got)
@@ -385,11 +397,15 @@ def test_flash_panel_attention_text_reaches_4_5_to_1_on_the_popover(selector, da
 
 @pytest.mark.parametrize("dark,want", [(False, 5.1), (True, 10.61)], ids=["light", "dark"])
 def test_flash_button_attention_dot_reaches_3_to_1_on_the_bar(dark, want):
-    """右上角的 7px 小圆点是颜色以外的那道提示（形状和颜色一起变），色弱的人靠的就是它：非文字元素要 3:1
-    （WCAG 1.4.11），现在直接落在顶栏底 --bar-bg 上（不再有黄底）。"""
+    """原来右上角的 7px 小圆点（#flash-btn.attn::after）是颜色以外的那道提示（形状和颜色一起变）：非文字元素要 3:1
+    （WCAG 1.4.11），落在顶栏底 --bar-bg 上。顶栏换成状态条后闪购是一颗小格（.chip），小圆点没了，同一件事由小格里的灯
+    （#flash-btn.attn .lamp：实心灯 + 描边，和没事时的空心圈形状不同）来做，灯是透明小格的一部分，直接落在状态条底 --bar-bg 上。
+    门槛和具体比值都不变：≥3，浅色 5.1、深色 10.61。"""
     toks = tokens("style.css", dark)
-    dot = decls("style.css", "#flash-btn.attn::after")
+    dot = decls("style.css", "#flash-btn.attn .lamp")
     assert dot["background"] == "var(--attention)"
+    assert decls("style.css", ".chip")["background"] == "transparent"
+    assert decls("style.css", ".strip")["background"] == "var(--bar-bg)"
     bar = color("var(--bar-bg)", toks)
     got = ratio(color(dot["background"], toks, behind=bar), bar)
     assert got >= 3, "{} 只有 {:.2f}:1".format("深色" if dark else "浅色", got)

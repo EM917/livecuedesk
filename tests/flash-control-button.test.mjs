@@ -33,6 +33,21 @@ const ARM_ID = /^[0-9a-f]{16}$/;
 const push = (page, state) => page.push(Object.assign({ type: "flash_sale" }, state));
 const result = (page, action, error) => page.push({ type: "flash_control_result", action, ok: error == null, error: error || null });
 const text = (page, id) => page.el(id).textContent;
+// 闪购那一格此刻看得见（同 tests/flash-button.test.mjs 的 open）：#flash-panel 没藏，外面那一格 #flash-cell 没藏且带 .open
+// （style.css `.panel:not(.open) > .panel-body { display: none; }`），首页还要 #dock 是闪购的整列面板（首页平时 #dock 整列不显示）。
+// 三样对不上直接判错，不当成「关着」放过去
+function shown(page) {
+  const panel = !hidden(page, "flash-panel");
+  const cell = !hidden(page, "flash-cell") && page.el("flash-cell").classList.contains("open");
+  assert.equal(cell, panel, "#flash-panel 的显隐和 #flash-cell 的 .open 对不上（cell=" + cell + "，panel=" + panel + "）");
+  if (!panel) return false;
+  if (page.body.classList.contains("home")) {
+    const dock = page.el("dock");
+    assert.ok(dock.classList.contains("home-sheet") && dock.classList.contains("sheet-flash"),
+              "首页：#flash-panel 露着，但 #dock 不是闪购的整列面板");
+  }
+  return true;
+}
 
 for (const lang of ["zh", "en"]) {
   const name = (s) => s + "（" + lang + "）";
@@ -54,7 +69,7 @@ for (const lang of ["zh", "en"]) {
     const page = loadDesktop({ lang });
     hello(page, Object.assign({ flash_sale: state }, cfg));
     page.el("flash-btn").click();
-    assert.ok(!hidden(page, "flash-panel"));
+    assert.ok(shown(page), "点了小格：闪购那一格看得见");
     return page;
   }
 
@@ -425,7 +440,7 @@ for (const lang of ["zh", "en"]) {
     start(page).click();                                          // 点了两下开始
     result(page, "start", null);                                  // 闪购助手接受了
     closeCell(page);                                              // 关上这一格，去看字幕
-    assert.ok(hidden(page, "flash-panel") && !attn(page));
+    assert.ok(!shown(page) && !attn(page));
     result(page, "start", "not_seen");                            // 30 秒后：没看到开始运行。状态照旧是「未开始」，本来不变色
     assert.ok(attn(page), "顶栏上看得出这一下没成");
     assert.equal(label(page), T("闪购 · 要处理", "Flash Sale · Needs attention"));
@@ -439,7 +454,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(attn(page));
     assert.equal(text(page, "flash-note"), NOT_SEEN);
     btn(page).click();                                            // 打开
-    assert.ok(!hidden(page, "flash-panel"));
+    assert.ok(shown(page));
     assert.ok(!attn(page), "打开即算看过：按钮恢复原色");
     assert.equal(label(page), T("闪购 · 未开始", "Flash Sale · Not started"));
     assert.ok(!hidden(page, "flash-note"));
@@ -602,7 +617,10 @@ for (const lang of ["zh", "en"]) {
 
 test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购助手（挪上来了），说明和结果的那两句跟在后面，最底下那句有 id", () => {
   const html = web("index.html");
-  const panel = /<div id="flash-panel"[\s\S]*?\n {6}<\/div>\n/.exec(html)[0];
+  // 截到 #flash-panel 自己的结束标签：它在 #flash-cell（<section>）里缩进 10 格，后面紧跟 </section>（以前截到 6 格缩进的
+  // </div>，新布局里那是整个停靠栏之后，截进了弹幕格）
+  const panel = /<div id="flash-panel"[\s\S]*?\n {10}<\/div>\n {8}<\/section>/.exec(html)[0];
+  assert.ok(!panel.includes('id="comment-panel"'), "只截到闪购那一格，没截进后面的弹幕格");
   const at = (needle) => {
     const i = panel.indexOf(needle);
     assert.ok(i >= 0, "浮层里没有 " + needle);

@@ -8,7 +8,8 @@
 //   4. 监听结束，服务端关掉浮窗并广播，按钮跟着藏起来、点亮清掉；
 //   5. 直播画面换新布局后，「浮窗」是状态条上的一颗小格（.chip），按宽度换样子（≥1200px 简称 + 灯 + 字，860–1199px 简称 + 灯，
 //      <860px 图标 + 灯），两种语言同一套规则；以前中文页露「浮窗」两个字的那段中文专属规则、报警标签亮着时退回只有图标的让位、
-//      字号滑块收到 72px 的规则都没有了。body 的 has-alert-tag 仍跟「报警开」同进同出（页面照旧写，样式表不再用它）；
+//      字号滑块收到 72px 的规则都没有了。「报警开着」看得见的是报警小格亮绿灯（#alert-btn.lit，样式 .chip.lit .lamp），
+//      这里钉它；body 的 has-alert-tag / has-float-btn 样式表已不用（app.js 照旧切，has-float-btn 那条只钉 JS 行为）；
 //      样式（小格各档宽度、不分语言、可访问名称）在文件末尾静态钉住。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -130,11 +131,18 @@ for (const lang of ["zh", "en"]) {
   });
 
   // 报警关着时标签（#alert-mode-tag，现在是报警小格里的状态字）也照样显示「关闭」，不再靠 .hidden 显隐（甲的笔记「拿不准」4），
-  // 所以原来「标签藏着 = 类没有」那半句换成「标签从不加 .hidden」，类的条件（连接中/直播中 + 报警开）一字不变
-  test(L("给 body 加 / 去掉 has-alert-tag：连接中 / 直播中且报警开着才有（页面照旧写；报警小格的状态字不再加 .hidden）"), () => {
+  // 所以原来「标签藏着 = 类没有」那半句换成「标签从不加 .hidden」，条件（连接中/直播中 + 报警开）一字不变。
+  // 原来看 body 的 has-alert-tag（样式表已经不用它）；现在看看得见的那个：报警小格亮绿灯（#alert-btn.lit，app.js paintAlertHead，
+  // 这里没有报警，亮不亮只看「连接中/直播中 + 报警开」），亮着时小格本身露着
+  test(L("报警小格亮绿灯（#alert-btn.lit）：连接中 / 直播中且报警开着才亮（报警小格的状态字不再加 .hidden）"), () => {
     const page = loadDesktop({ lang });
     const tag = () => page.el("alert-mode-tag");
-    const marked = () => page.body.classList.contains("has-alert-tag");
+    const marked = () => {
+      const chip = page.el("alert-btn");
+      const lit = chip.classList.contains("lit");
+      if (lit) assert.ok(!chip.classList.contains("hidden"), "亮着的报警小格得露着");
+      return lit;
+    };
     assert.ok(!marked(), "页面刚加载：没有");
     hello(page, { float_window: FLOAT });                         // 报警关着（默认）：类没有
     assert.ok(!marked());
@@ -153,7 +161,8 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!tag().classList.contains("hidden"), "状态字不再靠 .hidden 显隐（关着写「关闭」）");
   });
 
-  test(L("给 body 加 / 去掉 has-float-btn（样式表据此收窄字号滑块）"), () => {
+  // has-float-btn：样式表已不用（以前据此收窄字号滑块），只钉 JS 行为（app.js updateFloatBtn 照旧切）。留不留由网页作者定
+  test(L("给 body 加 / 去掉 has-float-btn（样式表已不用，只钉 JS 行为）"), () => {
     const page = loadDesktop({ lang });
     assert.ok(!page.body.classList.contains("has-float-btn"));
     hello(page, { float_window: FLOAT });
@@ -183,13 +192,18 @@ test("小格在手机同看之后、换主播之前，带 aria-pressed 和中英
   assert.match(html, /<symbol id="i-float"/);
 });
 
-test("版本号：app.js、live-ui.js、style.css 改了，?v= 跟着涨；浮窗页引用的脚本版本与桌面页一致", () => {
+// app.js、style.css 的 ?v= 钉成 index.html 里的现值（同 tests/flash-control-button.test.mjs 钉 app.js 的写法）：改了这两个文件
+// 没涨号这里不会知道，但涨了号要跟着改这里，免得「≥ 某个老数」一直成立、等于没钉
+test("版本号：app.js、style.css 钉成现值，live-ui.js 不低于 3；浮窗页引用的脚本版本与桌面页一致", () => {
   const index = web("index.html");
   const float = web("float.html");
   const ver = (html, file) => (new RegExp(file.replace(".", "\\.") + "\\?v=(\\d+)").exec(html) || [])[1];
   for (const file of ["live-ui.js", "guard.js", "i18n.js"]) assert.equal(ver(index, file), ver(float, file), file);
-  assert.ok(Number(ver(index, "app.js")) >= 74 && Number(ver(index, "live-ui.js")) >= 3);
-  assert.ok(Number(ver(index, "style.css")) >= 44);
+  assert.equal(ver(index, "app.js"), "113");
+  assert.ok(Number(ver(index, "live-ui.js")) >= 3);
+  assert.equal(ver(index, "style.css"), "77");
+  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=77">/);
+  assert.match(index, /<script src="\/static\/app\.js\?v=113"><\/script>/);
 });
 
 // ---- 样式：小格各档宽度（不分语言） ---------------------------------------------
@@ -250,6 +264,12 @@ test("小格的宽度档：≥1200px 简称 + 灯 + 字；<860px 图标 + 灯；
   for (const b of [wide, narrow]) assert.ok(!/#float-btn|html\[lang/.test(b.body), "浮窗和别的小格同一套，两种语言同一套");
   assert.ok(!/html\[lang[^\]]*\][^{]*#float-btn/.test(css), "没有只给某一种语言的浮窗规则了（原来的中文露字那段）");
   assert.ok(!/has-alert-tag|has-float-btn/.test(css), "样式表不再靠 has-alert-tag / has-float-btn 让位或收窄字号滑块");
+  // 「报警开着」看得见的是报警小格的灯变绿（上面 has-alert-tag 那条 JS 用例改看 #alert-btn.lit）
+  assert.match(css, /\.chip\.on \.lamp, \.chip\.lit \.lamp, \.chip\[data-tone="ok"\] \.lamp \{ background: var\(--on\); box-shadow: none; \}/);
+  const alertChip = /<button id="alert-btn"[\s\S]*?<\/button>/.exec(web("index.html"));
+  assert.ok(alertChip, "index.html 里没有 #alert-btn");
+  assert.match(alertChip[0], /^<button id="alert-btn" class="chip[ "]/);
+  assert.match(alertChip[0], /<span class="lamp" aria-hidden="true"><\/span>/, "报警小格里有那颗灯");
 });
 
 test("字号滑块不再随浮窗按钮收窄：固定 88px，窗口再窄只换行（标题行折成两行的规则），没有 72px / 64px 那两档", () => {
@@ -262,6 +282,13 @@ test("字号滑块不再随浮窗按钮收窄：固定 88px，窗口再窄只换
   assert.equal((css.match(/(^|[\n,]\s*)input\[type="range"\]\s*[,{][^}]*\bwidth:/g) || []).length, 1, "宽度只写在这一条里，没有收窄的档");
   assert.ok(!/#font-size/.test(css), "样式表里没有按 #font-size 收窄的规则");
   assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; \}/);
+  // 上面那条只在标题行折两行的那档宽度里（@media），证明不了滑块在标题行里：另从页面源码钉它落在 .stage-head 和 .history-wrap 之间
+  const html = web("index.html");
+  const headAt = html.indexOf('<div class="stage-head">');
+  const ctlAt = html.indexOf('<label id="font-ctl"');
+  const histAt = html.indexOf('<div class="history-wrap">');
+  assert.ok(headAt >= 0 && ctlAt >= 0 && histAt >= 0, "index.html 里该有 .stage-head、#font-ctl、.history-wrap");
+  assert.ok(headAt < ctlAt && ctlAt < histAt, "#font-ctl 落在 <div class=\"stage-head\"> 和 <div class=\"history-wrap\"> 之间");
 });
 
 test("浮窗按钮的可访问名称不依赖露不露字：title 和 .btn-label 里的文字都在，图标 aria-hidden", () => {

@@ -22,6 +22,27 @@ const hidden = (page, id) => page.el(id).classList.contains("hidden");
 const sentFind = (page) => page.sent.filter((m) => m.type === "flash_find");
 const attn = (page) => page.el("flash-btn").classList.contains("attn");
 const has = (page, id, cls) => page.el(id).classList.contains(cls);
+// 闪购那一格此刻看得见（同 tests/flash-button.test.mjs 的 open）：#flash-panel 没藏，外面那一格 #flash-cell 没藏且带 .open
+// （style.css `.panel:not(.open) > .panel-body { display: none; }`），首页还要 #dock 是闪购的整列面板（首页平时 #dock 整列不显示）。
+// 三样对不上直接判错，不当成「关着」放过去
+function flashShown(page) {
+  const panel = !hidden(page, "flash-panel");
+  const cell = !hidden(page, "flash-cell") && page.el("flash-cell").classList.contains("open");
+  assert.equal(cell, panel, "#flash-panel 的显隐和 #flash-cell 的 .open 对不上（cell=" + cell + "，panel=" + panel + "）");
+  if (!panel) return false;
+  if (page.body.classList.contains("home")) {
+    const dock = page.el("dock");
+    assert.ok(dock.classList.contains("home-sheet") && dock.classList.contains("sheet-flash"),
+              "首页：#flash-panel 露着，但 #dock 不是闪购的整列面板");
+  }
+  return true;
+}
+// 弹幕格收起：样式表里没有 .collapsed 的规则，真正让内容不显示的是去掉 .open（`.panel:not(.open) > .panel-body`）
+const commentsCollapsed = (page) => {
+  const panel = page.el("comment-panel");
+  assert.equal(panel.classList.contains("collapsed"), !panel.classList.contains("open"), "#comment-panel 的 .collapsed 和 .open 对不上");
+  return !panel.classList.contains("open");
+};
 const alertMsg = (id, tier) => ({ type: "alert", alert_id: id, term: "cura", tier, ts: T, matched: "cura", session: "s1", context: "esto cura" });
 
 for (const lang of ["zh", "en"]) {
@@ -47,15 +68,15 @@ for (const lang of ["zh", "en"]) {
     hello(page, { flash_sale: calm({ alerts: SAMPLE.alerts }), status: { state: "idle", detail: "" } });
     assert.ok(attn(page), "有一条没看过的问题记录：小格是黄的");
     page.push({ type: "status", state: "live", detail: "" });
-    assert.ok(!hidden(page, "flash-panel"), "开播：上次记着展开，这一格展开着");
+    assert.ok(flashShown(page), "开播：上次记着展开，这一格展开着");
     assert.equal(sentFind(page).length, 0, "开播带出来的显示不发 flash_find");
     assert.equal(page.store.get("flashSeen"), undefined, "也不算看过");
     assert.ok(attn(page), "小格还是黄的");
     page.el("flash-toggle").click();                 // 收起
-    assert.ok(hidden(page, "flash-panel"));
+    assert.ok(!flashShown(page));
     assert.equal(sentFind(page).length, 0);
     page.el("flash-toggle").click();                 // 他点箭头展开：这才算打开
-    assert.ok(!hidden(page, "flash-panel"));
+    assert.ok(flashShown(page));
     assert.equal(sentFind(page).length, 1, "点箭头展开发一次 flash_find");
     assert.ok(page.store.get("flashSeen"), "记下看过");
     assert.ok(!attn(page), "打开即算看过：小格恢复原色");
@@ -95,11 +116,11 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "guard-drawer"), "点「查看」：留意那一页开着");
     assert.equal(view.textContent, T2("收起", "Hide"));
     page.el("toggle-comments").click();              // 收起弹幕格
-    assert.ok(page.el("comment-panel").classList.contains("collapsed"));
+    assert.ok(commentsCollapsed(page), "弹幕格收起（去掉 .open）");
     assert.equal(view.textContent, T2("查看", "View"), "弹幕格收起了，那一条回到「查看」");
     assert.equal(main.getAttribute("aria-expanded"), "false");
     main.click();
-    assert.ok(!page.el("comment-panel").classList.contains("collapsed"), "点一下就展开弹幕格");
+    assert.ok(!commentsCollapsed(page), "点一下就展开弹幕格（带回 .open）");
     assert.ok(!hidden(page, "guard-drawer"), "而且在「留意」页");
     assert.equal(main.getAttribute("aria-expanded"), "true");
   });
@@ -147,7 +168,6 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "status", state: "idle", detail: "" });       // 下播，报警没清
     assert.ok(!hidden(page, "alert-btn"), "回到首页：还有没清的报警，小格照样在");
     for (const c of ["lit", "warn", "fail"]) assert.ok(!has(page, "alert-btn", c), "首页那是上一场的事：中性，不上 " + c);
-    assert.equal(page.el("alert-lamp").className, "lamp", "空心灯");
     assert.equal(page.el("alert-chip-n").textContent, "1", "带数字");
     assert.ok(!has(page, "strip-mark", "fail"), "标志的灯不因它变红");
     assert.ok(hidden(page, "alert-panel"), "没点开之前那一格不出来");
@@ -157,6 +177,8 @@ for (const lang of ["zh", "en"]) {
     assert.ok(dock.classList.contains("home-sheet") && dock.classList.contains("sheet-alerts"), "整列面板，是报警那一格");
     assert.ok(!dock.classList.contains("sheet-flash"));
     assert.ok(!hidden(page, "alert-panel"));
+    // 那一格标题行的灯（#alert-lamp）在点开之前看不见（#alert-panel 藏着、首页 #dock 整列不显示）：点开以后再看它是空心灯
+    assert.equal(page.el("alert-lamp").className, "lamp", "点开以后标题行的灯照样中性：空心灯");
     assert.equal(page.el("alert-btn").getAttribute("aria-expanded"), "true");
     assert.ok(has(page, "alert-btn", "sheet-open"));
     // 和首页的闪购整列面板互斥
@@ -166,7 +188,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("alert-btn").getAttribute("aria-expanded"), "false");
     page.el("alert-btn").click();
     assert.ok(dock.classList.contains("sheet-alerts") && !dock.classList.contains("sheet-flash"), "点回报警：闪购那一列关上");
-    assert.ok(hidden(page, "flash-panel"));
+    assert.ok(!flashShown(page));
     // Esc 关，焦点回到小格
     let focused = 0;
     page.el("alert-btn").focus = () => { focused += 1; };
@@ -332,6 +354,8 @@ test("样式表：直播画面的页脚平时不占高度；有临时提示时�
   assert.match(rule("body:not(.home) .copyright:not(.noting)"), /display: none;/);
   const noting = rule("body:not(.home) .copyright.noting");
   assert.match(noting, /position: fixed;/, "叠着，不在版面里占位");
+  assert.match(noting, /(^|[\s;])bottom: 3px;/, "叠在字幕区最底下（取景框下面的留白里），不是旧的 22px");
+  assert.match(noting, /(^|[\s;])right: calc\(var\(--dock-w\) \+ 52px\);/, "右边让开停靠栏和取景框右下角（停靠栏宽 + 52px）");
   assert.match(noting, /pointer-events: none;/);
   assert.match(rule("body:not(.home) .copyright.noting #app-version"), /-webkit-line-clamp: 2;/);
   assert.match(rule("body:not(.home) .copyright.noting a, body:not(.home) .copyright.noting .foot-sep"), /display: none;/, "不显示版权，也不要接在版权后面的那个分隔点");

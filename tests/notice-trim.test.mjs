@@ -71,6 +71,10 @@ for (const lang of ["en", "zh"]) {
     assert.ok(shown(page.el("status-banner")));
     assert.equal(page.el("status-banner").textContent, W.demo);
     assert.ok(page.el("status-banner").classList.contains("info"));
+    // .info 只是页面内部的记号（新界面里状态横幅是状态行的一条，样式没有按 .info 上色）：看得见的是这一条按「普通」排、
+    // 不上红（cond-info，不是 cond-fail）
+    assert.ok(page.el("status-banner").classList.contains("cond-info"), "状态行里是普通的一条");
+    assert.ok(!page.el("status-banner").classList.contains("cond-fail"), "不当成出问题的那一条");
     status(page, "live", "");
     assert.ok(!shown(page.el("status-banner")));
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
@@ -141,6 +145,7 @@ for (const lang of ["en", "zh"]) {
     assert.ok(!/\d/.test(page.el("comment-title-text").textContent) && !/\d/.test(headState.textContent), "展开时标题和状态字里没有数字");
     page.el("toggle-comments").click();           // 收起：只剩标题行，里面没有评论总数
     assert.ok(panel.classList.contains("collapsed"));
+    assert.ok(!panel.classList.contains("open"), "真正收起靠去掉 .open（样式表没有 .collapsed 的规则）");
     assert.ok(shown(page.el("comment-title-text")), "标题行还在");
     assert.ok(!/\d/.test(page.el("comment-title-text").textContent));
     assert.ok(!/\d/.test(headState.textContent), "收起后状态字里没有评论总数：" + headState.textContent);

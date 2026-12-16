@@ -170,7 +170,32 @@ test("index.html：提示浮层紧跟在「字幕译成」后面，默认藏着�
   assert.match(btn[1], /\saria-describedby="target-hint-text"/, "读屏念完按钮名，接着念提示那一句");
   assert.doesNotMatch(btn[1], /\saria-label=/);
   assert.ok(html.indexOf('id="target-hint"') > html.indexOf('<select id="target-lang"'), "浮层在下拉后面：键盘按 Tab 就进去");
-  assert.ok(html.indexOf('id="target-hint"') < html.indexOf('id="font-btn"'), "紧跟在「字幕译成」后面");
+  // 「紧跟在『字幕译成』后面」：原来拿 #font-btn 当锚点（它一直不露，见 style.css #font-btn { display: none; }），
+  // 现在直接钉 .ctl-wrap 里的先后：先是包着 #target-lang 的 label.ctl，紧跟着 #target-hint，再没有别的
+  assert.equal(html.split('<span class="ctl-wrap">').length, 2, "index.html 里该有且只有一个 .ctl-wrap");
+  const kids = [];
+  {
+    // 只数 .ctl-wrap 的直接子元素：按标签配对走一遍
+    const inner = html.slice(html.indexOf('<span class="ctl-wrap">') + '<span class="ctl-wrap">'.length);
+    const re = /<(\/?)([a-z]+)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+    const VOID = new Set(["input", "br", "img", "hr", "meta", "link"]);
+    let depth = 0;
+    let m;
+    while ((m = re.exec(inner))) {
+      if (m[1]) {
+        if (depth === 0) { assert.equal(m[2], "span", ".ctl-wrap 该由 </span> 收尾"); break; }
+        depth -= 1;
+        continue;
+      }
+      if (depth === 0) kids.push({ tag: m[2], attrs: m[3], at: m.index });
+      if (!VOID.has(m[2]) && !/\/\s*$/.test(m[3])) depth += 1;
+    }
+    kids.forEach((k, i) => { k.body = inner.slice(k.at, i + 1 < kids.length ? kids[i + 1].at : undefined); });
+  }
+  assert.deepEqual(kids.map((k) => k.tag), ["label", "div"], ".ctl-wrap 里只有两项：label.ctl 和 #target-hint");
+  assert.match(kids[0].attrs, /^\s+class="ctl"(\s|$)/, "第一项是 label.ctl");
+  assert.match(kids[0].body, /<select id="target-lang"/, "label.ctl 里包着 #target-lang");
+  assert.match(kids[1].attrs, /^\s+id="target-hint"\s/, "紧跟着的是 #target-hint");
   const css = web("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /\.target-hint\.popover \{[^}]*width: min\(/, "比别的浮层窄：只有一句话和一颗按钮");
 });

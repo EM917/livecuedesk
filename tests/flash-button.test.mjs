@@ -1,5 +1,5 @@
-// 状态条上的「闪购」小格、停靠栏里的闪购那一格（直播中）/ 整列面板（首页）和「Aa」字号按钮的接线
-// （web/index.html #flash-btn / #flash-cell / #flash-panel / #font-btn，web/app.js）。
+// 状态条上的「闪购」小格、停靠栏里的闪购那一格（直播中）/ 整列面板（首页）的接线，和字号滑块在字幕区标题行里的位置
+// （web/index.html #flash-btn / #flash-cell / #flash-panel / #font-ctl，web/app.js）。
 // 直播画面换新布局后：直播中闪购是停靠栏里的一格（展开、收起由标题行的箭头 #flash-toggle 管，记在 localStorage），点小格 = 展开
 // 并滚到看得见，已经展开时不收起（只当又打开看了一次）；首页点小格才是整列面板（#dock.home-sheet），这个才算浮层（Esc、点外面、×、
 // 和同看 / 换主播互斥）。下面凡说「关上」，直播中指点箭头，首页指 ×、Esc、再点小格。
@@ -9,10 +9,15 @@
 //      没有这个键整颗不出现，重连到一个没有它的服务端时藏起来、浮层关掉；
 //   2. 变色：后端的 attention 非空、或有没看过的问题记录（error、❌ 开头的 warn）就加 .attn，title / aria-label 跟着写；
 //      打开浮层才算看过，记进 localStorage（读写都抛也照常跑，只在这一页记着）；
-//   3. 浮层和同看、换主播、「Aa」互斥；Esc、点外面关；点「打开闪购助手」发 open_flash_helper，断线时不装作发出去了；
+//   3. 首页的整列面板和同看、换主播互斥；Esc、点外面关；点「打开闪购助手」发 open_flash_helper，断线时不装作发出去了；
 //      notice where=flash 写进浮层；倒计时每秒走；「还有 N 个」点开全列、关上收回（浮层顶部那一排开始、停止、继续的
 //      接线在 tests/flash-control-button.test.mjs）；
-//   4. 「Aa」：has-flash-btn 时字号控件收成按钮（样式在 style.css，这里查开合和 aria-expanded）；回首页、没了闪购按钮时关掉。
+//   4. 字号滑块（#font-ctl）一直在字幕区标题行里（.stage-head，「字幕译成」之后、「清空字幕」之前）；「Aa」（#font-btn）
+//      样式里一直 display: none，用户点不到（按钮元素和 app.js 里它的开合登记还留着，留不留由网页作者定，这里不钉它的开合）。
+//      body 的 has-flash-btn 样式表已不用，下面只钉 JS 行为（app.js 照旧切它）。
+// 「这一格看得见」不只看 #flash-panel 的 .hidden：外面那一格 #flash-cell 要没藏且带 .open（style.css
+// `.panel:not(.open) > .panel-body { display: none; }`），首页还要 #dock 是闪购的整列面板（`body.home #dock { display: none; }`），
+// 见下面的 open()。
 // Esc 和点外面关靠 page.dispatch 触发 document 上的监听；真浏览器里的版面由 G10 的 live-flash* / home-flash* 场景量。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +29,21 @@ const calm = (extra = {}) => st(Object.assign({ attention: [], alerts: [],
 const hidden = (page, id) => page.el(id).classList.contains("hidden");
 const btn = (page) => page.el("flash-btn");
 const attn = (page) => btn(page).classList.contains("attn");
-const open = (page) => !hidden(page, "flash-panel");
+// 闪购那一格此刻看得见：#flash-panel 没藏，外面那一格 #flash-cell 没藏且带 .open（不带 .open 时 .panel-body 被样式藏掉），
+// 首页还要停靠栏是闪购的整列面板（#dock.home-sheet.sheet-flash；首页平时 #dock 整列 display: none）。
+// 三样必须一致：#flash-panel 露着而外面那一格没展开、或首页 #dock 不是闪购整列面板，都直接判错（不当成「关着」放过去）
+function open(page) {
+  const panel = !hidden(page, "flash-panel");
+  const cell = !hidden(page, "flash-cell") && page.el("flash-cell").classList.contains("open");
+  assert.equal(cell, panel, "#flash-panel 的显隐和 #flash-cell 的 .open 对不上（cell=" + cell + "，panel=" + panel + "）");
+  if (!panel) return false;
+  if (page.body.classList.contains("home")) {
+    const dock = page.el("dock");
+    assert.ok(dock.classList.contains("home-sheet") && dock.classList.contains("sheet-flash"),
+              "首页：#flash-panel 露着，但 #dock 不是闪购的整列面板（首页 #dock 平时整列不显示）");
+  }
+  return true;
+}
 const closeCell = (page) => page.el("flash-toggle").click();          // 直播中收起这一格（标题行的箭头）
 const idleHello = (page, flash = calm()) => hello(page, { flash_sale: flash, status: { state: "idle", detail: "" } });
 const sentOpen = (page) => page.sent.filter((m) => m.type === "open_flash_helper");
@@ -34,7 +53,7 @@ for (const lang of ["zh", "en"]) {
   const name = (s) => s + "（" + lang + "）";
   const T = (zh, en) => (lang === "en" ? en : zh);
 
-  test(name("hello 里没有 flash_sale：整颗不出现，状态怎么变都不露；body 没有 has-flash-btn"), () => {
+  test(name("hello 里没有 flash_sale：整颗不出现，状态怎么变都不露；body 没有 has-flash-btn（has-flash-btn 样式表已不用，只钉 JS 行为）"), () => {
     const page = loadDesktop({ lang });
     assert.ok(hidden(page, "flash-btn"), "页面刚加载、还没 hello：藏着");
     hello(page);
@@ -45,7 +64,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!page.body.classList.contains("has-flash-btn"));
   });
 
-  test(name("有 flash_sale：首页和直播中都露出；body 加 has-flash-btn；正常时不变色"), () => {
+  test(name("有 flash_sale：首页和直播中都露出；body 加 has-flash-btn（样式表已不用，只钉 JS 行为）；正常时不变色"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm(), status: { state: "idle", detail: "" } });
     assert.ok(!hidden(page, "flash-btn"), "首页也在");
@@ -125,7 +144,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(open(page) && !attn(page), "存不了也照样记成看过");
   });
 
-  test(name("重连后的 hello 没有这个键：按钮藏起来、浮层关掉、has-flash-btn 去掉"), () => {
+  test(name("重连后的 hello 没有这个键：按钮藏起来、浮层关掉、has-flash-btn 去掉（has-flash-btn 样式表已不用，只钉 JS 行为）"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm() });
     btn(page).click();
@@ -344,41 +363,6 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.active(), page.el("history"));
     assert.equal(how.length, 1);
   });
-
-  // 「Aa」今天一直不露（字号滑块固定在字幕区标题行，style.css 里 #font-btn { display: none }），元素和开合的登记还留着，没人点得到。
-  // 原来这条钉的「和闪购浮层互斥」现在只剩首页的整列面板还是浮层（直播中那一格不是浮层，开着它不碰「Aa」）
-  test(name("「Aa」（登记还在）：点开合 #font-ctl（.open）、aria-expanded 跟着；和首页的闪购整列面板互斥；Esc、回首页、没了闪购按钮时关掉"), () => {
-    const page = loadDesktop({ lang });
-    hello(page, { flash_sale: calm() });
-    const fontBtn = page.el("font-btn");
-    const fontOpen = () => page.el("font-ctl").classList.contains("open");
-    fontBtn.click();
-    assert.ok(fontOpen());
-    assert.equal(fontBtn.getAttribute("aria-expanded"), "true");
-    fontBtn.click();
-    assert.ok(!fontOpen());
-    assert.equal(fontBtn.getAttribute("aria-expanded"), "false");
-    btn(page).click();
-    assert.ok(open(page), "直播中闪购那一格展开着");
-    fontBtn.click();
-    assert.ok(fontOpen() && open(page), "直播中那一格不是浮层：开「Aa」不关它");
-    page.dispatch("keydown", { key: "Escape" });
-    assert.ok(!fontOpen());
-    fontBtn.click();
-    page.push({ type: "status", state: "idle", detail: "" });
-    assert.ok(!fontOpen(), "回首页：字号控件不显示，小浮层也关掉");
-    btn(page).click();
-    assert.ok(open(page) && !fontOpen(), "首页：开闪购整列面板");
-    fontBtn.click();
-    assert.ok(fontOpen() && !open(page), "首页开「Aa」关掉闪购整列面板");
-    btn(page).click();
-    assert.ok(open(page) && !fontOpen(), "反过来也一样");
-    page.push({ type: "status", state: "live", detail: "" });
-    fontBtn.click();
-    hello(page);
-    assert.ok(!fontOpen(), "没了闪购按钮：小浮层关掉");
-    assert.equal(fontBtn.getAttribute("aria-expanded"), "false");
-  });
 }
 
 // ---- 页面文件本身 -------------------------------------------------------------------------
@@ -402,14 +386,67 @@ test("小格在状态条的小格那一排里：报警之后、手机同看之�
   assert.match(html, /<script src="\/static\/flash\.js\?v=10"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js/);
 });
 
-test("「Aa」紧挨着字号控件、名字同滑块（字幕字号 / Caption size），两种语言都写 Aa", () => {
+// index.html 去掉注释后按标签配对建的一棵最简单的树（只记标签名、id、class 和父子），给「在谁里面、排在谁前后」用。
+// 标签配不上就直接判错（index.html 是手写的、标签都写全了）
+const VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+function htmlTree(src) {
+  const html = src.replace(/<!--[\s\S]*?-->/g, (c) => " ".repeat(c.length));
+  const root = { tag: "#root", id: "", cls: [], children: [], parent: null };
+  const stack = [root];
+  const re = /<(\/?)([a-zA-Z][\w-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const tag = m[2].toLowerCase();
+    if (m[1]) {
+      const top = stack.pop();
+      assert.equal(top.tag, tag, "index.html 的标签没配上：" + m.index + " 处的 </" + tag + ">");
+      continue;
+    }
+    const node = { tag, id: (/\sid="([^"]*)"/.exec(m[3]) || [])[1] || "",
+                   cls: ((/\sclass="([^"]*)"/.exec(m[3]) || [])[1] || "").split(/\s+/).filter(Boolean),
+                   children: [], parent: stack[stack.length - 1] };
+    node.parent.children.push(node);
+    if (!VOID_TAGS.has(tag) && !/\/\s*$/.test(m[3])) stack.push(node);
+    if (tag === "script" || tag === "style") {                   // 里面的字不当标签
+      const close = new RegExp("</" + tag + "\\s*>", "g");
+      close.lastIndex = re.lastIndex;
+      re.lastIndex = close.exec(html).index;
+    }
+  }
+  assert.equal(stack.length, 1, "index.html 末尾还有没关的标签");
+  return root;
+}
+const findNode = (n, pred) => (pred(n) ? n : n.children.reduce((hit, c) => hit || findNode(c, pred), null));
+const ancestors = (n) => { const out = []; for (let x = n.parent; x; x = x.parent) out.push(x); return out; };
+
+// 「Aa」（#font-btn）一直不露（下面样式那条钉 display: none），原来这里钉它的名字和「紧挨着字号控件」；现在钉看得见的那个：
+// 字号滑块本身在字幕区标题行里的位置和名字。#font-btn 这个元素留不留由网页作者定：在不在都行，在的话只能夹在
+// 「字幕译成」和滑块之间
+test("字号滑块（#font-ctl）在字幕区标题行 .stage-head 里：「字幕译成」（.ctl-wrap）之后、「清空字幕」（#clear-btn）之前，不在 .ctl-wrap 里；名字（字幕字号 / Caption size）写在滑块自己身上", () => {
   const html = web("index.html");
-  const tag = /<button id="font-btn"[\s\S]*?<\/button>/.exec(html)[0];
-  assert.match(tag, /title="字幕字号" aria-label="字幕字号"/);
-  assert.match(tag, /data-en-title="Caption size" data-en-aria-label="Caption size"/);
-  assert.match(tag, /aria-expanded="false" aria-controls="font-ctl"><span aria-hidden="true">Aa<\/span>/);
-  const after = html.slice(html.indexOf(tag) + tag.length).replace(/^\s+/, "");
-  assert.ok(after.startsWith('<label id="font-ctl" class="ctl ctl-font"'), "按钮后面紧跟着字号控件：" + after.slice(0, 60));
+  const tree = htmlTree(html);
+  const ctl = findNode(tree, (n) => n.id === "font-ctl");
+  assert.ok(ctl, "index.html 里没有 #font-ctl");
+  assert.equal(ctl.tag, "label");
+  const up = ancestors(ctl);
+  const head = up.find((n) => n.cls.includes("stage-head"));
+  assert.ok(head && head.tag === "div", "#font-ctl 不在 div.stage-head 里");
+  assert.equal(ctl.parent, head, "#font-ctl 是 .stage-head 的直接子项（不套在别的容器里）");
+  assert.ok(!up.some((n) => n.cls.includes("ctl-wrap")), "#font-ctl 不在 .ctl-wrap（字幕译成那一组）里");
+  assert.ok(up.some((n) => n.id === "stage"), "#font-ctl 在字幕区 #stage 里");
+  const row = head.children.filter((n) => n.id !== "font-btn");
+  const at = (pred, what) => { const i = row.findIndex(pred); assert.ok(i >= 0, ".stage-head 里没有 " + what); return i; };
+  const wrap = at((n) => n.cls.includes("ctl-wrap"), ".ctl-wrap");
+  const me = row.indexOf(ctl);
+  const clear = at((n) => n.id === "clear-btn", "#clear-btn");
+  assert.deepEqual([wrap + 1, me + 1], [me, clear], "顺序该是 .ctl-wrap → #font-ctl → #clear-btn，中间没有别的（只允许不露的 #font-btn）");
+  const btn = head.children.findIndex((n) => n.id === "font-btn");
+  if (btn >= 0) assert.equal(head.children[btn + 1], ctl, "#font-btn 还留着的话只能紧挨在滑块前面");
+  const tag = /<label id="font-ctl"[^>]*>/.exec(html)[0];
+  assert.match(tag, /\sclass="ctl ctl-font"/);
+  assert.match(tag, /\stitle="字幕字号" data-en-title="Caption size"/);
+  const range = /<label id="font-ctl"[^>]*>([\s\S]*?)<\/label>/.exec(html)[1];
+  assert.match(range, /<input type="range" id="font-size" [^>]*aria-label="字幕字号" data-en-aria-label="Caption size">/);
 });
 
 // ---- 样式：静态钉住几条（真实宽度由 G10 量） --------------------------------------------------------
@@ -444,6 +481,17 @@ test("样式：字号滑块一直在字幕区标题行里（首页不显示）�
   assert.match(css, /#font-btn \{ display: none; \}/);
   assert.match(css, /body\.home \.ctl-font \{ display: none; \}/);
   assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; \}/);
+  // 上面那条只在标题行折两行的那档宽度里（@media），证明不了滑块在标题行里：另从页面源码钉它落在 .stage-head 和
+  // .history-wrap 之间（位置的细节见上面「字号滑块（#font-ctl）在字幕区标题行」那条）
+  const html = web("index.html");
+  const headAt = html.indexOf('<div class="stage-head">');
+  const ctlAt = html.indexOf('<label id="font-ctl"');
+  const histAt = html.indexOf('<div class="history-wrap">');
+  assert.ok(headAt >= 0 && ctlAt >= 0 && histAt >= 0, "index.html 里该有 .stage-head、#font-ctl、.history-wrap");
+  assert.ok(headAt < ctlAt && ctlAt < histAt, "#font-ctl 落在 <div class=\"stage-head\"> 和 <div class=\"history-wrap\"> 之间");
+  // 「Aa」一直不露：样式表里提到 font-btn 的只有 display: none 这一条（没有哪档宽度、哪种状态把它露出来）
+  const fontBtnRules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((r) => /font-btn/.test(r[1]));
+  assert.deepEqual(fontBtnRules.map((r) => [r[1].trim(), r[2].trim()]), [["#font-btn", "display: none;"]]);
   assert.ok(!/has-flash-btn/.test(css), "has-flash-btn 不再有样式表规则");
   assert.ok(!/#font-ctl/.test(css), "没有把 #font-ctl 原地变成浮层的规则");
 });

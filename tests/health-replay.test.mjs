@@ -12,15 +12,20 @@ const LAGGING = { level: "lagging", backlog_sec: 23.0, text: "⚠️ 识别开�
 const ASR_FAILING = { level: "degraded", backlog_sec: 0.0,
                       text: "🔴 识别连续出错。程序自动恢复不了——请关闭程序重新打开；若仍出错请反馈" };
 
+// 新界面里 #health-bar 是状态行的一条：样式表已经没有 .health-bar.degraded 的规则，看得见的是它在状态行里的级别
+// （app.js syncHealthCond：降级 → cond-fail 红，落后 → cond-attn 黄；收起时两样都没有）。degraded 照旧记下（页面内部的记号），
+// tone 是看得见的那个
 function bar(page) {
   const el = page.el("health-bar");
-  return { shown: !el.cls.includes("hidden"), text: el.textContent, degraded: el.cls.includes("degraded") };
+  const tones = ["fail", "attn", "info"].filter((t) => el.cls.includes("cond-" + t));
+  assert.ok(tones.length <= 1, "#health-bar 同时带了几种级别：" + tones.join(","));
+  return { shown: !el.cls.includes("hidden"), text: el.textContent, degraded: el.cls.includes("degraded"), tone: tones[0] || null };
 }
 
 test("hello 带着 lagging：重连 / 刷新后的页面照样显示落后提示，字以服务端为准", () => {
   const page = loadDesktop({ lang: "zh" });
   hello(page, { health: LAGGING });
-  assert.deepEqual(bar(page), { shown: true, text: "识别开始落后（积压 23 秒），报警会相应延迟", degraded: false });
+  assert.deepEqual(bar(page), { shown: true, text: "识别开始落后（积压 23 秒），报警会相应延迟", degraded: false, tone: "attn" });
 });
 
 test("断线期间「已追上」了：重连的 hello 里没有 health，旧的落后提示收起（以前一直挂到这一场停止）", () => {
@@ -28,6 +33,7 @@ test("断线期间「已追上」了：重连的 hello 里没有 health，旧的
   hello(page);
   page.push(Object.assign({ type: "health" }, LAGGING));
   assert.equal(bar(page).shown, true);
+  assert.equal(bar(page).tone, "attn", "落后：状态行里是要留意的黄");
   // 页面断线；服务端在这期间发了 level=ok，config["health"] 已经删掉。页面重连：
   hello(page);
   assert.equal(bar(page).shown, false);
@@ -62,11 +68,14 @@ test("stats 带 health=ok 不收提示：识别连续出错时「检测已降级
   hello(page);
   page.push(Object.assign({ type: "health" }, ASR_FAILING));
   assert.ok(bar(page).shown && bar(page).degraded);
+  assert.equal(bar(page).tone, "fail", "降级：状态行里是出问题的红");
   for (let i = 0; i < 3; i++) page.push({ type: "stats", health: "ok", audio_backlog_sec: 0.0 });
   assert.equal(bar(page).shown, true, "pipeline 有意不让按积压算的 ok 盖掉它（Pipeline._announce_health）");
+  assert.equal(bar(page).tone, "fail", "还是红的");
   // 真正的「已追上」（health level=ok）才收起
   page.push({ type: "health", level: "ok", backlog_sec: 0.0, text: "✅ 识别已追上，检测恢复正常" });
   assert.equal(bar(page).shown, false);
+  assert.equal(bar(page).tone, null, "收起了：状态行里没有这一条");
 });
 
 test("停止、下播、出错之后晚到的 health 不揭开（服务端也不再存它，重连的 hello 里没有）", () => {

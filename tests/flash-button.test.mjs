@@ -1,4 +1,8 @@
-// 顶栏「闪购」按钮、浮层和「Aa」字号按钮的接线（web/index.html #flash-btn / #flash-panel / #font-btn，web/app.js）。
+// 状态条上的「闪购」小格、停靠栏里的闪购那一格（直播中）/ 整列面板（首页）和「Aa」字号按钮的接线
+// （web/index.html #flash-btn / #flash-cell / #flash-panel / #font-btn，web/app.js）。
+// 直播画面换新布局后：直播中闪购是停靠栏里的一格（展开、收起由标题行的箭头 #flash-toggle 管，记在 localStorage），点小格 = 展开
+// 并滚到看得见，已经展开时不收起（只当又打开看了一次）；首页点小格才是整列面板（#dock.home-sheet），这个才算浮层（Esc、点外面、×、
+// 和同看 / 换主播互斥）。下面凡说「关上」，直播中指点箭头，首页指 ×、Esc、再点小格。
 //
 // 页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs），中文、英文两种界面各跑一遍：
 //   1. 什么时候露出：hello 的 config 里有 flash_sale（后端只在 macOS 装了闪购助手时才放）就露出，首页和直播中都在；
@@ -21,6 +25,8 @@ const hidden = (page, id) => page.el(id).classList.contains("hidden");
 const btn = (page) => page.el("flash-btn");
 const attn = (page) => btn(page).classList.contains("attn");
 const open = (page) => !hidden(page, "flash-panel");
+const closeCell = (page) => page.el("flash-toggle").click();          // 直播中收起这一格（标题行的箭头）
+const idleHello = (page, flash = calm()) => hello(page, { flash_sale: flash, status: { state: "idle", detail: "" } });
 const sentOpen = (page) => page.sent.filter((m) => m.type === "open_flash_helper");
 const sentFind = (page) => page.sent.filter((m) => m.type === "flash_find");
 
@@ -71,7 +77,7 @@ for (const lang of ["zh", "en"]) {
     const later = SAMPLE.alerts.concat([{ at_ms: SAMPLE.alerts[5].at_ms + 1000, level: "error", text: "x" }]);
     page.push(Object.assign({ type: "flash_sale" }, calm({ alerts: later })));
     assert.ok(attn(page), "开着时新来的照样算没看过");
-    btn(page).click();                                            // 关上
+    closeCell(page);                                              // 关上（直播中点箭头；再点小格不收起）
     assert.ok(attn(page), "关上不算看过");
     btn(page).click();                                            // 再打开
     assert.ok(!attn(page));
@@ -97,7 +103,7 @@ for (const lang of ["zh", "en"]) {
     // 开着时状态又推来一份（同样的记录）：照样列着
     page.push(Object.assign({ type: "flash_sale" }, calm({ alerts: SAMPLE.alerts })));
     assert.ok(xRow() && xRow().classList.contains("new"));
-    btn(page).click();                                            // 关上
+    closeCell(page);                                              // 关上
     btn(page).click();                                            // 再打开：已经看过了
     assert.equal(xRow(), undefined, "看过的、比最后 5 条早的不再列");
     assert.equal(rows().filter((li) => li.classList.contains("new")).length, 0);
@@ -128,7 +134,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!page.body.classList.contains("has-flash-btn"));
   });
 
-  test(name("浮层：点按钮开合、aria-expanded 跟着；收到状态就画（不等打开）；回首页不关"), () => {
+  test(name("浮层：直播中点小格展开、点箭头收起、再点小格不收起，aria-expanded 跟着，记进 localStorage；收到状态就画（不等打开）；回首页这一格看不见按关上算"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: st() });
     assert.ok(!open(page));
@@ -138,16 +144,44 @@ for (const lang of ["zh", "en"]) {
     btn(page).click();
     assert.ok(open(page));
     assert.equal(btn(page).getAttribute("aria-expanded"), "true");
+    assert.equal(page.el("flash-toggle").getAttribute("aria-expanded"), "true");
+    assert.equal(page.store.get("flashPanelOpen"), "1");
+    btn(page).click();
+    assert.ok(open(page), "直播中已经展开时再点小格不收起（只当又打开看了一次）");
+    closeCell(page);
+    assert.ok(!open(page));
+    assert.equal(btn(page).getAttribute("aria-expanded"), "false");
+    assert.equal(page.store.get("flashPanelOpen"), "0");
+    btn(page).click();
     page.push({ type: "status", state: "idle", detail: "" });
-    assert.ok(open(page), "闪购按钮首页也在：回首页不关它的浮层");
+    assert.ok(!open(page), "回首页：直播中那一格看不见了，按关上算（以前浮层回首页不关）");
+    assert.equal(btn(page).getAttribute("aria-expanded"), "false");
+    assert.ok(!hidden(page, "flash-btn"), "闪购小格首页也在");
+    page.push({ type: "status", state: "live", detail: "" });
+    assert.ok(open(page), "开播时上次记的是展开，按打开算");
+  });
+
+  test(name("首页：点小格 = 整列面板（#dock.home-sheet）；再点小格、× 都关上，回直播后恢复这一格自己的展开状态"), () => {
+    const page = loadDesktop({ lang });
+    idleHello(page);
+    assert.ok(!open(page));
+    btn(page).click();
+    assert.ok(open(page));
+    assert.ok(page.el("dock").classList.contains("home-sheet"));
+    assert.ok(btn(page).classList.contains("sheet-open"));
+    assert.equal(btn(page).getAttribute("aria-expanded"), "true");
+    btn(page).click();
+    assert.ok(!open(page) && !page.el("dock").classList.contains("home-sheet"), "首页再点小格关上（以前第二下关上）");
+    btn(page).click();
     page.el("flash-close").click();
     assert.ok(!open(page));
     assert.equal(btn(page).getAttribute("aria-expanded"), "false");
+    assert.equal(page.store.get("flashPanelOpen"), undefined, "首页的整列面板不记进「这一格展开着」");
   });
 
-  test(name("和同看、换主播互斥；Esc 关掉它并把焦点还给按钮；点外面关"), () => {
+  test(name("首页的整列面板和同看、换主播互斥；Esc 关掉它并把焦点还给小格；点外面关。直播中那一格不是浮层，这些都不碰它"), () => {
     const page = loadDesktop({ lang });
-    hello(page, { flash_sale: calm() });
+    idleHello(page);
     btn(page).click();
     page.el("share-btn").click();
     assert.ok(!open(page) && !hidden(page, "share-panel"), "打开同看关掉闪购");
@@ -163,10 +197,19 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!open(page));
     assert.equal(focused, 1);
     btn(page).click();
-    page.dispatch("pointerdown", { target: page.el("flash-panel") });
-    assert.ok(open(page));
+    // 登记成浮层的是整格 #flash-cell（标题行也算里面；假页面不建树，所以直接拿整格当点击目标，原来拿 #flash-panel 的位置）
+    page.dispatch("pointerdown", { target: page.el("flash-cell") });
+    assert.ok(open(page), "点在这一格里面不关");
     page.dispatch("pointerdown", { target: page.el("history") });
     assert.ok(!open(page));
+    // 直播中：这一格展开着，Esc、点外面、打开同看都不碰它
+    const live = loadDesktop({ lang });
+    hello(live, { flash_sale: calm() });
+    btn(live).click();
+    live.dispatch("keydown", { key: "Escape" });
+    live.dispatch("pointerdown", { target: live.el("history") });
+    live.el("share-btn").click();
+    assert.ok(open(live) && !hidden(live, "share-panel"), "直播中展开的这一格不是浮层：不被 Esc、点外面、同看关掉");
   });
 
   test(name("「打开闪购助手」：发 open_flash_helper；断线时不装作发出去了，浮层里说一句；和本地服务断开期间禁用"), () => {
@@ -200,12 +243,14 @@ for (const lang of ["zh", "en"]) {
     assert.ok(open(page));
     assert.deepEqual(sentFind(page), [{ type: "flash_find" }]);
     btn(page).click();
+    assert.equal(sentFind(page).length, 2, "已经展开时再点小格：当又打开看了一次，再找一次");
+    closeCell(page);
     assert.ok(!open(page));
-    assert.equal(sentFind(page).length, 1, "关上不发");
+    assert.equal(sentFind(page).length, 2, "关上不发");
     page.disconnect();
     btn(page).click();
     assert.ok(open(page), "发不出去也照常打开（状态还是上一份）");
-    assert.equal(sentFind(page).length, 1);
+    assert.equal(sentFind(page).length, 2);
     assert.ok(hidden(page, "flash-note"), "打开浮层不是用户要的操作：不写断线那句");
   });
 
@@ -238,7 +283,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "flash-note"));
     page.push({ type: "notice", text: "elsewhere" });             // 不带 where 的不写进来
     assert.equal(page.el("flash-note").textContent, "Couldn’t open Flash Sale (open returned 1).");
-    btn(page).click();
+    closeCell(page);
     assert.ok(hidden(page, "flash-note"));
   });
 
@@ -268,7 +313,7 @@ for (const lang of ["zh", "en"]) {
     page.el("flash-more").click();
     assert.equal(rows(), 45);
     assert.ok(hidden(page, "flash-more"));
-    btn(page).click();
+    closeCell(page);
     assert.equal(rows(), 40);
   });
 
@@ -297,7 +342,9 @@ for (const lang of ["zh", "en"]) {
     assert.equal(how.length, 1);
   });
 
-  test(name("「Aa」：点开合 #font-ctl（.open）、aria-expanded 跟着；和闪购浮层互斥；回首页、没了闪购按钮时关掉"), () => {
+  // 「Aa」今天一直不露（字号滑块固定在字幕区标题行，style.css 里 #font-btn { display: none }），元素和开合的登记还留着，没人点得到。
+  // 原来这条钉的「和闪购浮层互斥」现在只剩首页的整列面板还是浮层（直播中那一格不是浮层，开着它不碰「Aa」）
+  test(name("「Aa」（登记还在）：点开合 #font-ctl（.open）、aria-expanded 跟着；和首页的闪购整列面板互斥；Esc、回首页、没了闪购按钮时关掉"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm() });
     const fontBtn = page.el("font-btn");
@@ -305,39 +352,51 @@ for (const lang of ["zh", "en"]) {
     fontBtn.click();
     assert.ok(fontOpen());
     assert.equal(fontBtn.getAttribute("aria-expanded"), "true");
-    btn(page).click();
-    assert.ok(open(page) && !fontOpen(), "打开闪购浮层关掉 Aa");
-    assert.equal(fontBtn.getAttribute("aria-expanded"), "false");
     fontBtn.click();
-    assert.ok(fontOpen() && !open(page), "反过来也一样");
+    assert.ok(!fontOpen());
+    assert.equal(fontBtn.getAttribute("aria-expanded"), "false");
+    btn(page).click();
+    assert.ok(open(page), "直播中闪购那一格展开着");
+    fontBtn.click();
+    assert.ok(fontOpen() && open(page), "直播中那一格不是浮层：开「Aa」不关它");
     page.dispatch("keydown", { key: "Escape" });
     assert.ok(!fontOpen());
     fontBtn.click();
     page.push({ type: "status", state: "idle", detail: "" });
     assert.ok(!fontOpen(), "回首页：字号控件不显示，小浮层也关掉");
+    btn(page).click();
+    assert.ok(open(page) && !fontOpen(), "首页：开闪购整列面板");
+    fontBtn.click();
+    assert.ok(fontOpen() && !open(page), "首页开「Aa」关掉闪购整列面板");
+    btn(page).click();
+    assert.ok(open(page) && !fontOpen(), "反过来也一样");
     page.push({ type: "status", state: "live", detail: "" });
     fontBtn.click();
     hello(page);
-    assert.ok(!fontOpen(), "没了闪购按钮：字号控件回到顶栏里");
+    assert.ok(!fontOpen(), "没了闪购按钮：小浮层关掉");
     assert.equal(fontBtn.getAttribute("aria-expanded"), "false");
   });
 }
 
 // ---- 页面文件本身 -------------------------------------------------------------------------
 
-test("按钮在浮窗之后、换主播之前，浮层紧跟着它；文字是视觉隐藏的 .btn-label，图标是 #i-flash（不是 emoji）", () => {
+test("小格在状态条的小格那一排里：报警之后、手机同看之前，浮窗在最后；全称在视觉隐藏的 .chip-full 里，图标是 #i-flash（不是 emoji）；闪购那一格在停靠栏里", () => {
   const html = web("index.html");
   const tag = /<button id="flash-btn"[\s\S]*?<\/button>/.exec(html)[0];
-  assert.ok(html.indexOf('id="float-btn"') < html.indexOf('id="flash-btn"'));
-  assert.ok(html.indexOf('id="flash-btn"') < html.indexOf('id="flash-panel"'));
-  assert.ok(html.indexOf('id="flash-panel"') < html.indexOf('id="switch-btn"'));
-  assert.match(tag, /class="btn flash-btn hidden"/);
+  assert.ok(html.indexOf('id="alert-btn"') < html.indexOf('id="flash-btn"'));
+  assert.ok(html.indexOf('id="flash-btn"') < html.indexOf('id="share-btn"'));
+  assert.ok(html.indexOf('id="share-btn"') < html.indexOf('id="float-btn"'));
+  assert.ok(html.indexOf('id="float-btn"') < html.indexOf('id="switch-btn"'));
+  assert.ok(html.indexOf('<nav class="chips"') < html.indexOf('id="flash-btn"') && html.indexOf('id="flash-btn"') < html.indexOf("</nav>"));
+  assert.ok(html.indexOf('id="dock"') < html.indexOf('id="flash-cell"') && html.indexOf('id="flash-cell"') < html.indexOf('id="flash-panel"'));
+  assert.match(tag, /class="chip flash-btn hidden"/);
   assert.match(tag, /title="闪购" data-en-title="Flash Sale"/);
   assert.match(tag, /aria-expanded="false" aria-controls="flash-panel"/);
-  assert.match(tag, /<span class="btn-label" data-en="Flash Sale">闪购<\/span>/);
+  assert.match(tag, /<span class="btn-label chip-full" data-en="Flash Sale">闪购<\/span>/);
+  assert.match(tag, /<span class="chip-name" aria-hidden="true" data-en="Flash">闪购<\/span>/);
   assert.match(tag, /<svg class="i" aria-hidden="true"><use href="#i-flash"\/><\/svg>/);
   assert.match(html, /<symbol id="i-flash" viewBox="0 0 16 16">/);
-  assert.match(html, /<script src="\/static\/flash\.js\?v=9"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/app\.js/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=9"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=1"><\/script>\n {2}<script src="\/static\/app\.js/);
 });
 
 test("「Aa」紧挨着字号控件、名字同滑块（字幕字号 / Caption size），两种语言都写 Aa", () => {
@@ -368,45 +427,34 @@ function blocksWith(text, needle) {
   return out;
 }
 
-test("样式：要处理时不再有黄底黄字，只在右上角加一个不占宽度的黄点；窄于 1400px 只留图标（文字视觉隐藏，不是 display:none）", () => {
-  assert.ok(!/#flash-btn\.attn \{/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "按钮本身保持普通样子：#flash-btn.attn 不再有自己的底和字色");
-  const dot = /#flash-btn\.attn::after \{([^}]*)\}/.exec(css)[1];
-  assert.match(dot, /position: absolute/);
-  assert.match(dot, /width: 7px; height: 7px/);
-  assert.match(dot, /background: var\(--attention\)/);
-  assert.match(css, /#flash-btn \{ position: relative;/);
-  const narrow = blocksWith(css, "#flash-btn .btn-label").find((b) => b.query === "(max-width: 1399px)");
-  assert.ok(narrow, "没有 (max-width: 1399px) 里的 #flash-btn .btn-label");
-  assert.match(narrow.body, /#flash-btn \.btn-label \{\s*position: absolute; width: 1px; height: 1px;[^}]*clip: rect\(0, 0, 0, 0\);/);
-  assert.ok(!/#float-btn/.test(narrow.body), "不和浮窗那一段混在一起（tests/float-button.test.mjs 按块找它）");
+test("样式：要处理时不再有黄底黄字，小格只加黄灯、黄描边和黄色状态字（灯不占宽度）；字全称留在视觉隐藏的 .chip-full 里", () => {
+  assert.ok(!/#flash-btn\.attn \{[^}]*(background|color)\s*:/.test(css), "小格本身保持普通样子：#flash-btn.attn 不再有自己的底和字色");
+  assert.match(css, /\.chip\.warn \.lamp, #flash-btn\.attn \.lamp \{ background: var\(--attention\); box-shadow: none; \}/);
+  assert.match(css, /\.chip\.warn, #flash-btn\.attn \{ box-shadow: inset 0 0 0 1px var\(--attention\); \}/);
+  assert.match(css, /#flash-btn\.attn \.chip-state, #flash-btn\.attn \.chip-n \{ color: var\(--attention\); \}/);
+  assert.match(css, /\.chip \{[^}]*position: relative;/);
+  const full = /\.chip-full \{([^}]*)\}/.exec(css)[1];
+  assert.match(full, /position: absolute; width: 1px; height: 1px;[^}]*clip: rect\(0, 0, 0, 0\);/);
 });
 
-test("样式：「Aa」只在有闪购按钮、窄于 1400px、不在首页时出现；字号控件原地变成浮层，.open 才显示；≤720px 都收起", () => {
-  assert.match(css, /#font-btn \{ display: none;/);
-  const compact = blocksWith(css, "#font-btn").find((b) => b.query === "(max-width: 1399px)");
-  assert.ok(compact);
-  assert.match(compact.body, /body\.has-flash-btn:not\(\.home\) #font-btn \{ display: inline-flex; \}/);
-  assert.match(compact.body, /body\.has-flash-btn #font-ctl \{[^}]*position: absolute;[^}]*display: none;/);
-  assert.match(compact.body, /body\.has-flash-btn:not\(\.home\) #font-ctl\.open \{ display: flex; \}/);
-  const tiny = blocksWith(css, "#font-btn").find((b) => b.query === "(max-width: 720px)");
-  assert.ok(tiny);
-  assert.match(tiny.body, /body\.has-flash-btn:not\(\.home\) #font-btn,\s*body\.has-flash-btn:not\(\.home\) #font-ctl\.open \{ display: none; \}/);
+test("样式：字号滑块一直在字幕区标题行里（首页不显示），「Aa」按钮不露；不再按有没有闪购按钮、窗口宽度把滑块收成浮层", () => {
+  assert.match(css, /#font-btn \{ display: none; \}/);
+  assert.match(css, /body\.home \.ctl-font \{ display: none; \}/);
+  assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; \}/);
+  assert.ok(!/has-flash-btn/.test(css), "has-flash-btn 不再有样式表规则");
+  assert.ok(!/#font-ctl/.test(css), "没有把 #font-ctl 原地变成浮层的规则");
 });
 
-test("样式：中文页 1000–1399px 露「闪购」两个字（报警标签亮着时不露）；每个选择器都只作用在中文页", () => {
-  const ZH = 'html[lang^="zh"] body:not(.has-alert-tag) #flash-btn';
-  const found = blocksWith(css, ZH);
-  assert.equal(found.length, 1);
-  assert.equal(found[0].query, "(min-width: 1000px) and (max-width: 1399px)");
-  const sels = [...found[0].body.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",").map((x) => x.trim()));
-  assert.ok(sels.length >= 3 && sels.every((x) => x === ZH || x.startsWith(ZH + " ")), sels.join(" | "));
-  assert.match(found[0].body, new RegExp(ZH.replace(/[[\]^().:]/g, "\\$&") + " \\.i \\{ display: none; \\}"));
-  assert.match(found[0].body, /#flash-btn \.btn-label \{\s*position: static; width: auto; height: auto; margin: 0; overflow: visible;/);
-});
-
-test("样式：英文页 1400–1599px 仍只有图标（字视觉隐藏），1600px 起才露 Flash Sale", () => {
-  const found = blocksWith(css, 'html[lang="en"] #flash-btn');
-  assert.equal(found.length, 1);
-  assert.equal(found[0].query, "(min-width: 1400px) and (max-width: 1599px)");
-  assert.match(found[0].body, /html\[lang="en"\] #flash-btn \.btn-label \{\s*position: absolute; width: 1px;[^}]*clip: rect\(0, 0, 0, 0\);/);
+test("样式：小格各档宽度的样子不分语言：≥1200px 简称 + 灯 + 字；960–1199px 数字（<860px 才只剩图标 + 灯）", () => {
+  const wide = blocksWith(css, ".chip-state { display: inline; }").find((b) => b.query === "(min-width: 1200px)");
+  assert.ok(wide, "没有 (min-width: 1200px) 里的小格规则");
+  assert.match(wide.body, /\.chip-state \{ display: inline; \}/);
+  assert.match(wide.body, /\.chip-n \{ display: none; \}/);
+  assert.match(css, /\.chip-state \{ display: none; \}/, "窄一点时字不露，只留数字");
+  const narrow = blocksWith(css, ".chip .i { display: block; }").find((b) => b.query === "(max-width: 859.98px)");
+  assert.ok(narrow, "没有 (max-width: 859.98px) 里的小格规则");
+  assert.match(narrow.body, /\.chip \.i \{ display: block; \}/);
+  assert.match(narrow.body, /\.chip-name, \.chip-state, \.chip-n \{ display: none; \}/);
+  assert.ok(!/html\[lang/.test(wide.body + narrow.body), "不分语言：原来中文 1000–1399px 露字、英文 1400–1599px 只有图标的分法没有了");
+  assert.ok(!/#float-btn/.test(wide.body + narrow.body), "三颗小格走同一套规则");
 });

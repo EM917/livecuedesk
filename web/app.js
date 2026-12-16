@@ -1271,7 +1271,7 @@
   }
 
   // 页脚长高（显示一句提示、长句换行）不用再量：新界面里页脚是整页那一列的最后一项，上面的字幕区、停靠栏自己让出高度
-  // （以前大字幕条是 fixed 的，按页脚的实测高度 --foot-h 挪，见 #143 审查）。列表变矮时正贴底看的人怎么不被落下，见 followOnResize
+  // （以前大字幕条是 fixed 的，按页脚的实测高度 --foot-h 挪，见 #143 审查）。列表变矮时正贴底看的人怎么不被落下，见下面「列表自己变矮」那两个 ResizeObserver
 
   // 连续很多天没连上更新服务器：只在页脚版本号旁边安静地提一句，不进自检、不进横幅
   function renderUpdateCheck(info) {
@@ -1285,6 +1285,9 @@
     Object.keys(vars).forEach(function (name) {
       document.documentElement.style.setProperty(name, vars[name]);
     });
+    // 每条字幕、弹幕跟着变高变矮，列表的盒子却不一定变（ResizeObserver 不回调）：正跟随的两栏再贴一次底（两个函数自己看跟随状态）
+    resync();
+    resyncComments();
   }
 
   // ---- WebSocket ----
@@ -1361,6 +1364,7 @@
         pendingCommentBreaks = [];
         resetCommentRedo();         // 断线期间那次重译的结果收不到了：「重译中…」不能一直挂着
         commentFollowing = true;   // 回放重建整个列表：从最新处开始看
+        commentsNewWhileCollapsed = 0;
         commentsBelow = 0;
         commentPanel.classList.add("hidden");
         // 失败连击也归零——回放的陈旧字幕不该累积成新警告
@@ -2718,13 +2722,14 @@
   }
 
   // 弹幕格的标题行：灯 + 一行状态字。展开时写「评论流状态 · 留意方式」（如「评论流已连接 · 只用规则」）；收起时有没看过的
-  // 红条写「N 件需要留意」（黄字），没有就照写评论流状态。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
+  // 红条写「N 件需要留意」（黄字），没有就写「评论流状态 · 新 N 条」（收起后新来几条，没有就只写状态）。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
   // 留意方式的几个词是 guard.js guardSummary 已有的（只用规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
   // 的整句，放不下省略号，完整的在 title 里
   var commentHeadState = document.getElementById("comment-head-state");
   var commentLamp = document.getElementById("comment-lamp");
   var commentHeadWord = L("未连接", "Not connected");
   var commentHeadTone = "";
+  var commentsNewWhileCollapsed = 0;     // 弹幕格收着期间新来了几条（renderComment 数，展开、清空、重连时清零）
   function guardHeadText(st) {
     if (!st || !st.status) return "";
     if (st.status === "rules") return L("只用规则", "Rules only");
@@ -2737,8 +2742,10 @@
     var collapsed = commentPanel.classList.contains("collapsed");
     var review = collapsed && guardRedUnseen > 0;
     var mode = guardState && streamActive ? guardHeadText(guardState) : "";
+    var n = commentsNewWhileCollapsed;
     var text = review ? LN(guardRedUnseen, guardRedUnseen + " 件需要留意", "1 to review", guardRedUnseen + " to review")
-                      : (mode ? commentHeadWord + " · " + mode : commentHeadWord);
+      : collapsed ? (n ? L(commentHeadWord + " · 新 " + n + " 条", commentHeadWord + " · " + n + " new") : commentHeadWord)
+      : (mode ? commentHeadWord + " · " + mode : commentHeadWord);
     if (commentHeadState.textContent !== text) commentHeadState.textContent = text;
     commentHeadState.title = text;
     commentHeadState.classList.toggle("is-warn", review);
@@ -2838,6 +2845,8 @@
     }
     // 往上翻着看时，新弹幕不会把视野拉走：数着，「回到最新」按钮上显示（回放的不算）
     if (!msg.replay && streamActive && !commentFollowing) commentsBelow++;
+    // 弹幕格收着时另数一份（只给标题行的「新 N 条」用，展开时清零；不碰跟随、不存）
+    if (!msg.replay && streamActive && commentPanel.classList.contains("collapsed")) commentsNewWhileCollapsed++;
     refreshCommentPanel();
     if (commentFollowing) commentsToBottomNow();
     updateCommentJump();
@@ -3080,6 +3089,13 @@
     commentPanel.classList.toggle("open", open);
     lsSet("commentPanelCollapsed", open ? "0" : "1");
     setPanelChevron(toggleCommentsBtn, open);
+    if (open) commentsNewWhileCollapsed = 0;
+    // 收起整格时「留意」那一页也一起收：不然状态行那一条还写「收起」，点第一下看不出反应
+    if (!open && guardDrawerOpen) {
+      guardDrawerOpen = false;
+      drawGuardDrawer();
+      drawGuardCapsule();
+    }
     refreshCommentPanel();
     if (open) resyncComments();   // 收起期间来的弹幕没法滚动，展开时补到最新
   }
@@ -3097,6 +3113,7 @@
     commentMeta = Object.create(null);
     commentFollowing = true;
     commentsBelow = 0;
+    commentsNewWhileCollapsed = 0;
     refreshCommentPanel();    // 直播中清空后面板留着，只是回到空态
     updateCommentJump();
   }
@@ -4172,12 +4189,12 @@
     popovers.push({ panel: panel, trigger: trigger, close: close,
                     isOpen: isOpen || function () { return isPopoverOpen(panel); } });
   }
-  // 整列面板（.sheet：换主播、手机同看）和贴着控件的浮层（.pop-anchored：「字幕译成」下面的提示、面板的「⋯」菜单）
-  // 位置由样式定，不按按钮算
+  // 整列面板（.sheet：换主播、手机同看；.dock：首页的闪购那一列）和贴着控件的浮层（.pop-anchored：「字幕译成」下面的提示；
+  // .menu：面板的「⋯」菜单）位置由样式定，不按按钮算
   function placePopover(entry) {
     if (!entry.isOpen() || !entry.trigger) return;
     var cls = entry.panel.classList;
-    if (cls.contains("sheet") || cls.contains("pop-anchored") || cls.contains("menu")) return;
+    if (cls.contains("sheet") || cls.contains("pop-anchored") || cls.contains("menu") || cls.contains("dock")) return;
     var r = entry.trigger.getBoundingClientRect();
     entry.panel.style.right = popoverRight(r.right, window.innerWidth, entry.panel.offsetWidth, 12) + "px";
   }
@@ -4229,11 +4246,16 @@
   bindPanelMenu(document.getElementById("alert-menu-btn"), document.getElementById("alert-menu"));
   bindPanelMenu(document.getElementById("comment-menu-btn"), document.getElementById("comment-menu"));
 
-  // 不主动挪焦点：浮层在 DOM 里紧跟着 #share-btn，键盘用户按 Tab 就进去了；
-  // 鼠标用户点开后焦点跳到某个按钮上反而会亮出一圈焦点环
+  // 打开时焦点挪进面板本身（tabindex="-1"，不滚动，不画焦点框）：整列面板在 DOM 里排在停靠栏后面，离 #share-btn 很远，
+  // 不挪的话键盘用户要 Tab 过整个字幕区和停靠栏才进得去。挪到面板本身而不是某个按钮：鼠标点开的人不会看到一圈焦点环。
+  // Esc 关掉时焦点照旧回到 #share-btn（浮层登记表）
   function openSharePanel() {
     if (!sharePanel) return;
     showPopover(sharePanel, shareBtn);
+    focusPanel(sharePanel);
+  }
+  function focusPanel(panel) {
+    if (panel && typeof panel.focus === "function") panel.focus({ preventScroll: true });
   }
   // 顶栏按钮只管面板的展开/收起，不碰同看开关本身——同看是否广播局域网端口
   // 完全由卡片里的「打开/关闭」决定，两件事故意分开，收起面板不应该顺手断掉正在看的手机
@@ -4769,24 +4791,33 @@
     clearFlashNote();
   }
 
-  // 闪购那一格（#flash-panel）：直播中是停靠栏里的一格，展开、收起由中控点（标题行的箭头、闪购小格），记在 localStorage
-  // （第一次用收起），任何时候都不会自己展开或收起；首页点闪购小格时，同一个元素用整列面板的样子出现（#dock.home-sheet），
-  // 这个才登记成浮层（Esc、点外面、点 ×、互斥照旧）。
-  // 原来「浮层开着」的规矩照旧，「开着」= 这一格此刻展开着、看得见（flashPanelShown）：
+  // 闪购那一格（#flash-cell，内容是 #flash-panel）：直播中是停靠栏里的一格，展开、收起由中控点（标题行的箭头、闪购小格），
+  // 记在 localStorage（第一次用收起），任何时候都不会自己展开或收起；首页点闪购小格时，同一个元素用整列面板的样子出现
+  // （#dock.home-sheet），这个才登记成浮层（Esc、点外面、点 ×、互斥照旧）。
+  // 原来「浮层开着 / 关上」的规矩照旧，只挂在**他手上的动作**上（点闪购小格、点箭头展开、首页打开整列面板 = 打开；
+  // 点箭头收起、关上整列面板 = 关上）。开播、下播、hello、刷新带出来的显示或隐藏只切显隐：不算看过、不发 flash_find、
+  // 不收那句结果、不作废「开始」的武装（以前回首页不关闪购浮层，武装也不因回首页作废）。
   // 打开即算看过了眼下的问题记录（用户 10-27 定）：小格恢复原色，里面那几条照样加粗列着，直到关上；开着时新来的照样算没看过
   // （小格再变色），下次打开才记。直播中这一格已经展开时再点闪购小格不收起，只当又打开看了一次（算看过）、滚到看得见。
   // 打开时发 flash_find：后端再找一次闪购助手装在哪（只看本机文件系统），装完、挪完不用重启；找到的变了才推新状态
   // （app_found）。断线发不出去就算了：照常打开，不写断线那句（打开不是要它做什么）。
-  // 关着时到的那条指令结果也是打开即算看过：小格恢复原色，那句话照样在 #flash-note 里，关上时才收
+  // 关着时到的那条指令结果也是打开即算看过：小格恢复原色，那句话照样在 #flash-note 里，关上时才收。
+  // 「看不看得见」（flashPanelShown：结果到了要不要让小格变色、倒计时走不走）：这一格展开着、而且没被手机同看或换主播的
+  // 整列面板盖住（以前这两个浮层和闪购浮层互斥，打开它们闪购浮层就关了）
   var dockEl = document.getElementById("dock");
   var flashCell = document.getElementById("flash-cell");
   var flashToggleBtn = document.getElementById("flash-toggle");
   var flashCellOpen = lsGet("flashPanelOpen") === "1";    // 直播中那一格展开着（没存过就当收起）
   var flashSheetOpen = false;                             // 首页的整列面板开着
-  var flashShownNow = false;                              // 上一次 syncFlashShown 时看得见没有
-  function flashPanelShown() {
+  // 这一格此刻展开着（直播中看那一格的开合，首页看整列面板）：只管显示
+  function flashPanelOpenNow() {
     return !!flashState && (streamActive ? flashCellOpen : flashSheetOpen);
   }
+  function flashPanelShown() {
+    if (!flashPanelOpenNow()) return false;
+    return !(streamActive && (isPopoverOpen(sharePanel) || isPopoverOpen(switchPanel)));
+  }
+  // 打开（手上的动作）：算看过、发 flash_find
   function flashMarkOpened() {
     flashSeenAtOpen = flashSeen;
     markFlashSeen();
@@ -4794,58 +4825,59 @@
     paintFlash();
     send({ type: "flash_find" });
   }
-  // 看得见与否变了：变得看得见 = 打开（算看过、发 flash_find），变得看不见 = 关上（收掉那句结果、「开始」的武装作废、
-  // 「还有 N 个」收回）。直播开始、回到首页、闪购的状态没了也都走这里
+  // 关上（手上的动作）：收掉那句结果、「开始」的武装作废、「还有 N 个」收回
+  function flashMarkClosed() {
+    clearFlashNote();
+    flashDisarm();                // 关上：「开始」的武装作废，下次打开从第一下算
+    flashExpanded = false;
+    flashSeenAtOpen = undefined;
+    paintFlash();
+  }
+  // 只切显示：开没开、整格在不在、首页那一列、小格的 aria-expanded 和实描边、箭头的字
   function syncFlashShown() {
     if (!flashPanel) return;
-    var shown = flashPanelShown();
+    var open = flashPanelOpenNow();
     var sheet = !streamActive && flashSheetOpen && !!flashState;
-    flashPanel.classList.toggle("hidden", !shown);
+    flashPanel.classList.toggle("hidden", !open);
     if (flashCell) {
       flashCell.classList.toggle("hidden", !flashState);
-      flashCell.classList.toggle("open", shown);
+      flashCell.classList.toggle("open", open);
     }
     if (dockEl) dockEl.classList.toggle("home-sheet", sheet);
     if (flashBtn) {
       flashBtn.classList.toggle("sheet-open", sheet);
-      flashBtn.setAttribute("aria-expanded", shown ? "true" : "false");
+      flashBtn.setAttribute("aria-expanded", open ? "true" : "false");
     }
-    setPanelChevron(flashToggleBtn, shown);
-    if (shown === flashShownNow) return;
-    flashShownNow = shown;
-    if (shown) {
-      flashMarkOpened();
-    } else {
-      clearFlashNote();
-      flashDisarm();                // 关上：「开始」的武装作废，下次打开从第一下算
-      flashExpanded = false;
-      flashSeenAtOpen = undefined;
-      paintFlash();
-    }
+    setPanelChevron(flashToggleBtn, open);
   }
   function openFlashPanel() {
     if (!flashPanel || !flashState) return;
+    // 直播中：手机同看、换主播的整列面板盖着停靠栏，先让开（用键盘点不会有「点外面」那一下）；首页：和别的浮层互斥
+    closeOtherPopovers(streamActive ? null : (dockEl || flashCell));
     if (streamActive) {
-      if (flashCellOpen && flashShownNow) flashMarkOpened();   // 已经展开：不收起，只当又打开看了一次
       flashCellOpen = true;
       lsSet("flashPanelOpen", "1");
     } else {
-      closeOtherPopovers(flashCell || flashPanel);
       flashSheetOpen = true;
     }
     syncFlashShown();
-    if (streamActive) revealPanel(flashPanel);
+    flashMarkOpened();
+    if (streamActive) revealPanel(flashCell);
+    else focusPanel(flashCell);   // 首页的整列面板：焦点挪进去（键盘用户不用 Tab 过整个开始面板），Esc 关时回到小格
   }
   // 首页的整列面板关上（×、Esc、点外面、打开别的浮层）。直播中那一格不是浮层，这些都不碰它
   function closeFlashSheet() {
     if (!flashSheetOpen) return;
     flashSheetOpen = false;
     syncFlashShown();
+    flashMarkClosed();
   }
-  // 闪购的状态没了（hello 里没有这个键）：首页的整列面板关上；直播中那一格跟着整格藏起来（syncFlashShown 按 flashState 算）
+  // 闪购的状态没了（hello 里没有这个键）：整列面板关上、整格藏起来。那句结果、武装由 applyFlashConfig、hello 自己收
   function closeFlashPanel() {
     flashSheetOpen = false;
     syncFlashShown();
+    flashExpanded = false;
+    flashSeenAtOpen = undefined;
   }
 
   if (flashBtn && flashPanel) {
@@ -4858,6 +4890,7 @@
       flashCellOpen = !flashCellOpen;
       lsSet("flashPanelOpen", flashCellOpen ? "1" : "0");
       syncFlashShown();
+      if (flashCellOpen) flashMarkOpened(); else flashMarkClosed();
     });
   }
   if (flashCloseBtn) flashCloseBtn.addEventListener("click", closeFlashSheet);
@@ -4932,8 +4965,8 @@
     });
   }
   if (flashCtlEls.resume) flashCtlEls.resume.addEventListener("click", function () { sendFlashControl("resume"); paintFlashControls(); });
-  // 登记的是整格（标题行也算面板里面：点标题行不算点外面）
-  registerPopover(flashCell || flashPanel, flashBtn, closeFlashSheet, function () { return !streamActive && flashSheetOpen; });
+  // 登记的是首页那一整列 #dock（标题行、那 10px 内边距都算面板里面：点在上面不算点外面）；位置由样式定（placePopover 跳过 .dock）
+  registerPopover(dockEl || flashCell, flashBtn, closeFlashSheet, function () { return !streamActive && flashSheetOpen; });
 
   // 倒计时：浮层开着才每秒改字；页面不可见时跳过，同 paintLiveLag
   setInterval(function () {
@@ -5054,6 +5087,7 @@
   if (alertToggleBtn) alertToggleBtn.addEventListener("click", function () { setAlertCellOpen(!alertCellOpen); });
   // 点报警小格：展开那一格、滚到看得见；已经展开就不动（绝不因为点小格而收起）
   if (alertBtn) alertBtn.addEventListener("click", function () {
+    closeOtherPopovers(null);   // 手机同看、换主播的整列面板盖着停靠栏：先让开（用键盘点不会有「点外面」那一下）
     if (!alertCellOpen) setAlertCellOpen(true);
     revealPanel(alertPanel);
   });
@@ -5414,7 +5448,11 @@
   // 它等第一条真正的字幕到达时由 renderCaption 自己揭开；这里只需要让接下来到达的新字幕照常跟到底部。
   function exitHomeLayout() {
     following = true;
-    closeFlashSheet();      // 首页打开的闪购整列面板：开播后闪购在停靠栏里，那一列不再是浮层
+    // 首页打开的闪购整列面板：开播后闪购在停靠栏里，那一列不再是浮层。只切显隐，不算关上（不收那句结果、不作废武装）
+    if (flashSheetOpen) {
+      flashSheetOpen = false;
+      syncFlashShown();
+    }
     clearRoomInputError();  // 开始面板要收起了；回到首页时输入框里多半已是服务端回填的地址，旧提示不再对得上
     syncNoticeBars();       // 开播：「有新版本」「迁移旧词表」两条先收起（更新进行中的除外）
   }

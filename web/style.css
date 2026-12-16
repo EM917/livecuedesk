@@ -404,12 +404,18 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 .conditions.empty { display: none; }
 .conditions.open { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
+/* 展开后超过四成高时在里面滚，不许把各条压扁（竖排弹性容器默认会按比例缩每一条，字就叠到下一条上）。
+   display: contents 里的每一条 .incident 也是这个容器的直接项，一样不缩 */
+.conditions > *, .incident-bar > * { flex-shrink: 0; }
 .conditions:not(.open) .cond-rest { display: none; }
 /* 持续提示每一条各算状态行里的一条：外面这层不占位，里面的 .incident 直接排进状态行 */
 .incident-bar { display: contents; }
-/* 「另有 N 条 ▾」/「收起 ▴」：贴在第一条的右上角 */
+/* 「另有 N 条 ▾」/「收起 ▴」：贴在第一条的右上角。是这个容器里的第一项（order 0，各条从 1 起），上下的负外边距让它
+   不占高度、叠在第一条上；展开后在里面滚的时候 sticky 让它一直贴在可见区的右上角，滚到下面也点得到「收起」 */
 .cond-toggle {
-  position: absolute; top: 5px; right: 8px; z-index: 1;
+  position: sticky; top: 5px; z-index: 1;
+  order: 0; align-self: flex-end;
+  margin: 5px 8px -33px 0;
   display: inline-flex; align-items: center; gap: 4px;
   height: 28px; padding: 0 8px;
   border: none; border-radius: 6px; background: transparent; cursor: pointer;
@@ -507,7 +513,10 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
    状态行出现、展开、窗口变矮时它自动让出空间，不再按 100vh 减顶栏的式子封顶。
    来一句字幕不量任何几何量：两栏底部不再按大字幕的高度留白（大字幕不盖在它们上面了） */
 .body { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
-.stage { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* 字幕区：空间够时历史把余量吃掉（justify-content 不起作用）；空间是负数时（状态行展开填满、字号很大、窗口很矮）
+   从顶上吃掉标题行和历史，取景框的底永远贴着字幕区的底，当前字幕的句尾不会被挤到页脚、停靠栏底下 */
+.stage { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  justify-content: flex-end; overflow: hidden; }
 /* 字幕区标题行：左边模块名、品牌（<1200px）、完整的主播名（等宽）；右边字幕译成、字号、清空字幕 */
 .stage-head {
   flex: none;
@@ -538,22 +547,26 @@ body.home .stage-title { visibility: hidden; }
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;   /* 窄于 860 时整页会滚：历史滚到头不带着整页滚（取景框不被带走） */
   padding: 4px 24px 16px;
   scroll-behavior: smooth;
 }
 body.home .history { padding-bottom: 24px; }
 
 /* 当前字幕的取景框：四个角 + 抬头（时间 · 语言；右角没有延迟 / 落后 N 秒）。只有正常（绿灯）时四个角是绿色。
-   最小高度 = 抬头 + 上下留白 + #live-bar 自己的最小高度（同一个式子，见 .live-bar），保证缩到最小时当前字幕也整句在框里 */
+   最小高度 = 抬头露在框里的那半截 + 下留白 + #live-bar 自己的最小高度（同一个式子，见 .live-bar），保证缩到最小时当前字幕也整句在框里。
+   抬头 22px 高，上一半坐在框的上沿外面（负外边距），框里只占 11px；下留白 10px */
 .live-frame {
   --frame-head-h: 22px;
+  --frame-pad-b: 10px;
+  --frame-chrome: calc(var(--frame-head-h) / 2 + var(--frame-pad-b));
   position: relative;
   flex: 0 1000 auto;
-  min-height: calc(var(--frame-head-h) + 20px + var(--sub-size) * 2.7 + var(--sub-size) * 1.176 + 34px);
+  min-height: calc(var(--frame-chrome) + var(--sub-size) * 2.7 + var(--sub-size) * 1.176 + 34px);
   display: flex;
   flex-direction: column;
   margin: 14px 24px 14px;
-  padding: 0 28px 10px;
+  padding: 0 28px var(--frame-pad-b);
 }
 body.home .live-frame { display: none; }
 .tick { position: absolute; width: 22px; height: 22px; border: 0 solid var(--text-2); pointer-events: none; }
@@ -565,7 +578,7 @@ body.home .live-frame { display: none; }
 .frame-head {
   flex: none;
   height: var(--frame-head-h);
-  margin: -11px -28px 0 0;
+  margin: calc(var(--frame-head-h) / -2) -28px 0 0;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   font-size: var(--fs-callout); color: var(--text-2); white-space: nowrap;
 }
@@ -630,7 +643,13 @@ body.home #dock { display: none; }
 .panel:not(.open) .panel-chev .i { transform: rotate(-90deg); }
 .panel-chev .i { width: 14px; height: 14px; }
 /* 弹幕展开：吃掉剩下的全部高度，列表最少 160px（+ 切换那一行 + 子行） */
-#comment-panel.open { flex: 1 1 0; min-height: calc(var(--h-panel-head) + var(--dock-fill-min) + 46px + 3px); }
+/* 弹幕展开：吃掉剩下的全部高度，列表本身最少 160px。加上标题行、子行（上内边距 8 + 留一行字 16：评论流断开时那一句）、
+   「弹幕 / 留意」切换行（上下 8 + 外框 2 + 按钮 26 + 2 + 下边线 1 = 47） */
+#comment-panel {
+  --cmt-subline-h: 24px;
+  --cswitch-h: 47px;
+}
+#comment-panel.open { flex: 1 1 0; min-height: calc(var(--h-panel-head) + var(--cmt-subline-h) + var(--cswitch-h) + var(--dock-fill-min)); }
 /* 报警、闪购展开：按内容高，最少「标题行 + 96px」，内容自己滚 */
 .panel.open.cap-alerts, .panel.open.cap-flash { flex: 0 1 auto; min-height: calc(var(--h-panel-head) + var(--dock-floor)); }
 .panel.open.cap-alerts { flex-shrink: 0; max-height: 35%; }
@@ -687,6 +706,8 @@ body.home #dock.home-sheet {
 #dock.home-sheet #flash-cell > .panel-body { overflow-y: auto; }
 #dock.home-sheet #flash-toggle { display: none; }
 #flash-close { display: none; }
+/* 打开时焦点挪进面板（tabindex="-1"，键盘用户从这里接着 Tab）：面板本身不画焦点框 */
+.sheet:focus, #flash-cell:focus { outline: none; }
 #dock.home-sheet #flash-close { display: inline-flex; }
 
 
@@ -909,13 +930,14 @@ html:not([lang="en"]) .en-page-only { display: none; }
 /* 弹幕栏开着、窗口 1000px 及以上时，条子窄（一行放的字少三分之一），最小高度跟着多留一行大字（2.7 → 4.05，
    三行 × 行高 1.35），条高稳定（U1）才保得住；最小高度不超过窗口。新界面里条子一直在字幕区里（不再让出弹幕栏），
    这条只剩最小高度，式子没动。:has 要 Safari 15.4（macOS 12.3）以上，README 已经要求 12.3。
-   收起弹幕格（.collapsed）或不在直播（.hidden）时不命中。取景框的最小高度跟着用同一个式子 */
+   收起弹幕格（.collapsed）或不在直播（.hidden）时不命中。取景框的最小高度跟着用 4.05 的式子（框自己的那条不再按
+   旧的 fixed 大字幕封顶：放不下时字幕区从顶上让，见 .stage） */
 @media (min-width: 1000px) {
   body:has(#comment-panel:not(.hidden):not(.collapsed)) .live-bar {
     min-height: min(calc(var(--sub-size) * 4.05 + var(--sub-size) * 1.176 + 34px), calc(100vh - var(--foot-h, 22px) - var(--topbar-room) - 8px));
   }
   body:has(#comment-panel:not(.hidden):not(.collapsed)) .live-frame {
-    min-height: calc(var(--frame-head-h) + 20px + min(calc(var(--sub-size) * 4.05 + var(--sub-size) * 1.176 + 34px), calc(100vh - var(--foot-h, 22px) - 52px - 8px)));
+    min-height: calc(var(--frame-chrome) + var(--sub-size) * 4.05 + var(--sub-size) * 1.176 + 34px);
   }
 }
 
@@ -1596,9 +1618,12 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .seg > button.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-control); }
 .seg > button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .cmt-list-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-.comment-list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 14px 8px; }
+/* overscroll-behavior: contain：窄于 860 时整页（.body）会滚，列表滚到头不带着整页滚 */
+.comment-list { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 8px; }
 /* 「留意」那一页开着时（app.js drawGuardDrawer 给面板加 .review）：列表和空态藏起来，抽屉的内容占这块地方 */
-#comment-panel.review .cmt-list-wrap, #comment-panel.review #comment-empty { display: none; }
+/* 「留意」那一页叠在弹幕列表上面（列表只是看不见，不藏起来）：来回切一次，往上翻着看的位置还在 */
+#comment-panel.review .comment-list, #comment-panel.review #comment-jump { visibility: hidden; }
+#comment-panel.review #comment-empty { display: none; }
 .cmt-item { padding: 8px 0; border-bottom: 0.5px solid var(--separator); }
 .cmt-item:last-child { border-bottom: 0; }
 .cmt-head { font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
@@ -1714,8 +1739,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    状态行和小页签不跟着滚走。自己的 overflow-y 只是兜底：状态行折得很长、格子又很矮时整页可滚。抽屉原来的 × 不再露出
    （回到列表点「弹幕」那一项） */
 .guard-drawer {
-  position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
+  position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column;
   overflow-y: auto; padding: 8px 14px 0;
+  background: var(--surface);
 }
 #guard-drawer-close { display: none; }
 .guard-drawer-top { flex: none; display: flex; align-items: center; gap: 8px; }

@@ -117,9 +117,14 @@ test("抽屉（弹幕格里的「留意」页）：占满弹幕格里列表的�
   assert.equal(d.display, "flex");
   assert.equal(d["flex-direction"], "column");
   assert.ok(!("max-height" in d), "max-height 会让两个页签各自按内容算高度，切页签时抽屉就跳");
-  assert.ok(!("height" in d), "抽屉不再自己定高：高度由弹幕格给（flex）");
-  assert.match(d.flex, /^1 1 0/, "占满弹幕格里列表的位置");
-  assert.equal(d["min-height"], "0");
+  assert.ok(!("height" in d), "抽屉不再自己定高：高度由弹幕格给（叠在列表那一块上）");
+  // 复查后第 1 轮：叠在弹幕列表那一块上面（.cmt-list-wrap 是 relative），列表只是看不见、不藏起来——来回切一次往上翻着看的位置还在
+  assert.equal(d.position, "absolute", "占满弹幕格里列表的位置：叠在列表上");
+  assert.equal(d.inset, "0");
+  assert.equal(decls(".cmt-list-wrap").position, "relative");
+  assert.match(CSS, /#comment-panel\.review \.comment-list, #comment-panel\.review #comment-jump \{ visibility: hidden; \}/,
+               "留意开着时列表只是看不见（visibility），不 display:none（那样滚动位置会丢）");
+  assert.doesNotMatch(CSS, /#comment-panel\.review \.cmt-list-wrap/, "不再把整块列表藏起来");
   assert.equal(d["overflow-y"], "auto", "状态行折得很长、格子又很矮时整页可滚（兜底）");
   assert.equal(decls("#guard-drawer-close").display, "none", "抽屉自己的 × 不再露出，回到列表点「弹幕」那一页");
   // 状态行和页签不跟着滚走；列表区吃掉剩下的高度

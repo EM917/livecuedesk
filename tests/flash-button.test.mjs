@@ -197,9 +197,10 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!open(page));
     assert.equal(focused, 1);
     btn(page).click();
-    // 登记成浮层的是整格 #flash-cell（标题行也算里面；假页面不建树，所以直接拿整格当点击目标，原来拿 #flash-panel 的位置）
-    page.dispatch("pointerdown", { target: page.el("flash-cell") });
-    assert.ok(open(page), "点在这一格里面不关");
+    // 登记成浮层的是首页那一整列 #dock（标题行、那 10px 内边距都算里面；假页面不建树，所以直接拿 #dock 当点击目标，
+    // 原来拿 #flash-panel、#flash-cell 的位置）
+    page.dispatch("pointerdown", { target: page.el("dock") });
+    assert.ok(open(page), "点在这一列里面不关");
     page.dispatch("pointerdown", { target: page.el("history") });
     assert.ok(!open(page));
     // 直播中：这一格展开着，Esc、点外面、打开同看都不碰它

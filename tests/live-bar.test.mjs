@@ -860,16 +860,26 @@ test("样式表：条子封顶（#125 审查）——超出时条内滚动并停
   const frame = decls(".live-frame");
   assert.equal(frame.flex, "0 1000 auto", "取景框缩得比历史快得多");
   assert.deepEqual([frame.display, frame["flex-direction"]], ["flex", "column"]);
-  // 取景框的最小高度 = 抬头 22 + 上下留白 20 + 条子的最小高度：字号 26–60 都一样（缩到最小时当前字幕也整句在框里）
+  // 取景框的最小高度 = 框里抬头占的那半截（22 / 2）+ 下留白 10 + 条子的最小高度：字号 26–60 都一样（缩到最小时当前字幕也整句在框里，
+  // 框底下不多留白）。复查后第 1 轮：以前多算了 21（抬头整 22 + 上下留白 20）
+  assert.equal(frame["--frame-head-h"], "22px");
+  assert.equal(frame["--frame-pad-b"], "10px");
+  assert.equal(frame["--frame-chrome"], "calc(var(--frame-head-h) / 2 + var(--frame-pad-b))");
+  assert.equal(frame.padding, "0 28px var(--frame-pad-b)");
+  assert.equal(decls(".frame-head").margin, "calc(var(--frame-head-h) / -2) -28px 0 0", "抬头上一半坐在框的上沿外面");
   for (const size of [26, 34, 48, 60]) {
-    const vars = { "--sub-size": size, "--frame-head-h": 22 };
-    const want = 22 + 20 + calcPx(bar["min-height"], vars);
+    const vars = { "--sub-size": size, "--frame-chrome": 22 / 2 + 10 };
+    const want = 21 + calcPx(bar["min-height"], vars);
     const got = calcPx(frame["min-height"], vars);
     assert.ok(Math.abs(got - want) < 0.01, "字号 " + size + "：取景框最小高度 " + got + " ≠ " + want);
   }
-  // 弹幕栏开着、窗口 ≥1000px 时条子窄，最小高度多留一行大字（2.7 → 4.05）；取景框跟着用同一个式子，两处的最小高度仍然差 42
+  // 框本身也不许被挤出字幕区（复查 M1）：空间是负数时字幕区从顶上让（标题行、历史先被裁），框底一直贴着字幕区的底
+  assert.equal(decls(".stage")["justify-content"], "flex-end");
+  assert.equal(decls(".stage").overflow, "hidden");
+  // 弹幕栏开着、窗口 ≥1000px 时条子窄，最小高度多留一行大字（2.7 → 4.05）；条子那条式子没动，取景框跟着用 4.05 的式子
+  // （不再按旧的 fixed 大字幕套「100vh − 页脚 − 顶栏」的上限），两处的最小高度仍然差 --frame-chrome
   assert.match(css, /@media \(min-width: 1000px\) \{\s*body:has\(#comment-panel:not\(\.hidden\):not\(\.collapsed\)\) \.live-bar \{\s*min-height: min\(calc\(var\(--sub-size\) \* 4\.05 \+ var\(--sub-size\) \* 1\.176 \+ 34px\)/);
-  assert.match(css, /body:has\(#comment-panel:not\(\.hidden\):not\(\.collapsed\)\) \.live-frame \{\s*min-height: calc\(var\(--frame-head-h\) \+ 20px \+ min\(calc\(var\(--sub-size\) \* 4\.05 \+ var\(--sub-size\) \* 1\.176 \+ 34px\)/);
+  assert.match(css, /body:has\(#comment-panel:not\(\.hidden\):not\(\.collapsed\)\) \.live-frame \{\s*min-height: calc\(var\(--frame-chrome\) \+ var\(--sub-size\) \* 4\.05 \+ var\(--sub-size\) \* 1\.176 \+ 34px\);/);
   // 停在最底下：column-reverse 的滚动原点在底边。三块用 order 排回原来的上下顺序（大字、小字、角标），
   // 和 index.html 里的文档顺序一致（读屏照文档顺序念，看到的也是这个顺序）
   assert.equal(bar["overflow-y"], "auto");

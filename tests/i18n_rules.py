@@ -87,6 +87,10 @@ NON_UI_CHINESE = {
         "CJK 字符范围的正则本身（界面语言的判定工具，数据）": (
             "[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]",),
     },
+    "web/conditions.js": {
+        "状态行拆标题用的全角标点（冒号、句号、叹号、问号）：splitTitle 在已经画好的提示文字里找第一个冒号或句末标点，"
+        "把前面一段包成加粗标题，只是比对用的数据，不显示": ("：", "。", "！", "？"),
+    },
     "app/provenance.py": {
         "训练侧工具（tools/ 下的 mine、annotate、bench_live 等）读冻结评测清单失败时的说明："
         "strict 时 SystemExit 打到终端，否则拼进以 [警告] 开头的终端行": (

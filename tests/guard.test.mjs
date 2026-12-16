@@ -700,9 +700,16 @@ test("抽屉：redoOf 给了就画「重译」按钮和说明，点了回调 onR
 // 钉着）。桌面页在 node:vm 里真跑（tests/desktop-page.mjs）
 const RED_EV = (id, ts) => event({ id: id, ts: ts, first_ts: ts, sample: { cid: "c-" + id, user: "Ana", text: "te voy a matar" } });
 
+// 以前「浮钮红点」是弹幕栏收起后的浮钮 #comment-fab 上的小红点（#comment-fab-guard，数 = 没看过的红色事件数）。
+// 浮钮没了：弹幕格收起时只剩标题行，没看过的红条数写在标题行的状态字 #comment-head-state 里（「N 件需要留意」，黄字 is-warn）。
+// 下面 fab 一项仍然是「收起的弹幕格上没看过的红条数」：有就是那个数字（字符串），没有就是 false。弹幕格一律先收起再测
+const COLLAPSED = { commentPanelCollapsed: "1" };
 function guardShown(page) {
-  const bar = page.el("guard-bar"), fab = page.el("comment-fab-guard");
-  return { bar: !bar.cls.includes("hidden"), fab: !fab.cls.includes("hidden") && fab.textContent,
+  const bar = page.el("guard-bar"), head = page.el("comment-head-state");
+  assert.ok(page.el("comment-panel").classList.contains("collapsed"), "弹幕格要是收起的");
+  const m = /^(\d+) 件需要留意$/.exec(head.textContent);
+  assert.equal(head.classList.contains("is-warn"), !!m, "有红条数时标题行状态字变黄，没有就不黄");
+  return { bar: !bar.cls.includes("hidden"), fab: m ? m[1] : false,
            text: page.el("guard-bar-text").textContent };
 }
 function guardHello(page, events) {
@@ -710,7 +717,7 @@ function guardHello(page, events) {
 }
 
 test("接线：实时来了红色事件，之后页面重连（hello 回放同一件）：顶部条和浮钮红点都还在", () => {
-  const page = loadDesktop({ lang: "zh" });
+  const page = loadDesktop({ lang: "zh", stored: COLLAPSED });
   guardHello(page);
   const seen = page.store.get("guardSeenTs");          // 这台浏览器第一次打开：记下此刻（见下一条用例）
   page.advance(1500);                                  // 离上一次重画超过 1 秒：这一条立刻画
@@ -725,12 +732,12 @@ test("接线：实时来了红色事件，之后页面重连（hello 回放同�
 });
 
 test("接线：这台浏览器从没记过「已看」时，第一次打开页面不为早先的事件弹条；记下之后刷新照常算未读", () => {
-  const first = loadDesktop({ lang: "zh", startMs: (T + 60) * 1000 });
+  const first = loadDesktop({ lang: "zh", stored: COLLAPSED, startMs: (T + 60) * 1000 });
   guardHello(first, { g1: RED_EV("g1", T + 5) });
   assert.deepEqual([guardShown(first).bar, guardShown(first).fab], [false, false]);
   assert.equal(first.store.get("guardSeenTs"), String(T + 60));
   // 刷新（同一台浏览器，localStorage 还在）：刷新前那一刻之后来的事件是没看过的
-  const reload = loadDesktop({ lang: "zh", stored: { guardSeenTs: first.store.get("guardSeenTs") },
+  const reload = loadDesktop({ lang: "zh", stored: { ...COLLAPSED, guardSeenTs: first.store.get("guardSeenTs") },
                                startMs: (T + 120) * 1000 });
   guardHello(reload, { g1: RED_EV("g1", T + 5), g2: RED_EV("g2", T + 90) });
   assert.deepEqual([guardShown(reload).bar, guardShown(reload).fab], [true, "1"]);
@@ -739,7 +746,7 @@ test("接线：这台浏览器从没记过「已看」时，第一次打开页�
 
 test("接线：断线期间新到的事件只随回放到达，也算未读；已看之前的那件不算", () => {
   // 这台机器上一次点「已看」是在 T+10（localStorage 里留着）
-  const page = loadDesktop({ lang: "zh", stored: { guardSeenTs: String(T + 10) }, startMs: (T + 60) * 1000 });
+  const page = loadDesktop({ lang: "zh", stored: { ...COLLAPSED, guardSeenTs: String(T + 10) }, startMs: (T + 60) * 1000 });
   guardHello(page, { g1: RED_EV("g1", T + 5), g2: RED_EV("g2", T + 30) });
   const shown = guardShown(page);
   assert.deepEqual([shown.bar, shown.fab], [true, "1"]);
@@ -747,7 +754,7 @@ test("接线：断线期间新到的事件只随回放到达，也算未读；�
 });
 
 test("接线：点了「已看」之后再重连，不再亮", () => {
-  const page = loadDesktop({ lang: "zh" });
+  const page = loadDesktop({ lang: "zh", stored: COLLAPSED });
   guardHello(page);
   page.advance(1500);
   page.push({ type: "guard_event", ev: RED_EV("g1", T + 1) });

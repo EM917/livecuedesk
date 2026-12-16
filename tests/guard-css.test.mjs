@@ -108,17 +108,20 @@ test("样式表解析：规则、@media 里的规则、选择器列表都读得�
 
 // ---- 抽屉 ----------------------------------------------------------------------------------------
 
-test("抽屉：高度是固定的（不是 max-height），1000×760 的窗口里约占三分之一，列表区自己滚动", () => {
+test("抽屉（弹幕格里的「留意」页）：占满弹幕格里列表的位置、自己不定高也不设 max-height，两个页签共用同一块列表区，列表区自己滚动", () => {
+  // 以前抽屉是弹幕栏上面单独的一块，高度写死 clamp(下限, 33vh, 上限)，1000×760 的窗口里约占三分之一。
+  // 新界面里它整块挪进弹幕格，当「留意」那一页，占的就是弹幕列表原来的位置（flex: 1 1 0 吃掉标题行下面剩下的高度）；
+  // 「不让两个页签各按内容算高度、切页签时抽屉不跳」这件事还在，靠的是：抽屉自己没有 max-height、没有按内容的高度，
+  // 两个页签的列表区叠在同一个 .guard-panes 里，格子多高它就多高
   const d = decls(".guard-drawer");
   assert.equal(d.display, "flex");
   assert.equal(d["flex-direction"], "column");
   assert.ok(!("max-height" in d), "max-height 会让两个页签各自按内容算高度，切页签时抽屉就跳");
-  const m = /^clamp\((\d+)px,\s*(\d+)vh,\s*(\d+)px\)$/.exec(d.height || "");
-  assert.ok(m, "height 应该是 clamp(下限px, N vh, 上限px)：" + d.height);
-  const at = (vh) => Math.min(Math.max(Number(m[1]), vh * Number(m[2]) / 100), Number(m[3]));
-  const h760 = at(760);
-  assert.ok(h760 <= 760 / 3 + 4 && h760 >= 760 / 3 - 12, "760px 高的窗口里抽屉 " + h760 + "px，应当约三分之一（253px）");
-  assert.ok(at(1400) <= 360, "很高的窗口里也不无限长");
+  assert.ok(!("height" in d), "抽屉不再自己定高：高度由弹幕格给（flex）");
+  assert.match(d.flex, /^1 1 0/, "占满弹幕格里列表的位置");
+  assert.equal(d["min-height"], "0");
+  assert.equal(d["overflow-y"], "auto", "状态行折得很长、格子又很矮时整页可滚（兜底）");
+  assert.equal(decls("#guard-drawer-close").display, "none", "抽屉自己的 × 不再露出，回到列表点「弹幕」那一页");
   // 状态行和页签不跟着滚走；列表区吃掉剩下的高度
   assert.equal(decls(".guard-drawer-top").flex, "none");
   assert.equal(decls(".guard-tabs").flex, "none");
@@ -232,73 +235,78 @@ test("顶部条右侧的箭头：抽屉收着朝右，开着（aria-expanded=tru
 
 const PANEL_OPEN = "body:has(#comment-panel:not(.hidden):not(.collapsed))";
 
-/* 让出弹幕栏的那两条规则（大字幕条、弹幕列表）在样式表里的位置 */
+/* 弹幕栏开着时的那几条规则在样式表里的位置 */
 const panelRules = (tail) => RULES.filter((r) => r.sel.split(",").map((s) => s.trim()).includes(PANEL_OPEN + " " + tail));
-// 从这个宽度起让出弹幕栏：默认窗口宽，也是顶栏已有的一档（第 2 轮审查：更窄时让出的代价太大，见下面第二条）
+// 弹幕栏开着时窄条要多留一行大字的窗口宽度：默认窗口宽，也是状态条已有的一档
 const OFFSET_FROM = 1000;
 
-test("大字幕：窗口 1000px 及以上、弹幕栏开着时让出弹幕栏，在字幕栏里居中（以前横跨整个窗口，文字中心偏右 170px）", () => {
-  // 让出的宽度和弹幕栏的宽是同一个式子：弹幕栏 width 340px、max-width 42vw，条子右边缩进 min(340px, 42vw)
-  const panel = decls(".comment-panel");
-  assert.equal(panel.width, "340px");
-  assert.equal(panel["max-width"], "42vw");
-  assert.equal(panel.flex, "none", "弹幕栏不伸缩，宽度就是这个式子");
-  // 两条都只写在 @media (min-width: 1000px) 里（不在最外层），所以窄窗口和不支持 :has 时一起退回
-  for (const tail of [".live-bar", ".comment-list"]) {
+// 以前（顶栏 + fixed 大字幕条）：条子横跨整个窗口，弹幕栏开着时靠 right: min(340px, 42vw) 让出弹幕栏，文字中心才和字幕栏对上。
+// 新界面里大字幕条在取景框里、取景框在字幕区 .stage 里，字幕区和右边停靠栏是 .body 里并排的两个弹性项：条子根本不盖弹幕栏，
+// 不用让、也没有让出的式子。「居中在字幕栏里」这件事靠的就是：条子相对定位、没有 left/right 钉在窗口边上，
+// 字幕区自己是 窗口 − 停靠栏（固定 --dock-w）的那一块
+test("大字幕：窗口 1000px 及以上、弹幕栏开着时，条子在字幕区里（不盖弹幕栏，也不再靠 right 让出）；字幕区正好是窗口减停靠栏", () => {
+  assert.equal(decls(".live-bar").position, "relative");
+  for (const k of ["left", "right", "bottom"]) assert.ok(!(k in decls(".live-bar")), ".live-bar 不再用 " + k + " 钉在窗口边上");
+  assert.equal(decls(".live-bar")["text-align"], "left");
+  // 停靠栏（弹幕格在里面）固定宽、不伸缩；字幕区吃剩下的，所以条子所在的那一块 = 窗口 − 停靠栏
+  assert.equal(decls(":root")["--dock-w"] ?? CSS.match(/--dock-w:\s*([^;]+);/)[1].trim(), "360px");
+  assert.equal(decls(".dock").width, "var(--dock-w)");
+  assert.equal(decls(".dock").flex, "none", "停靠栏不伸缩，宽度就是这个式子");
+  assert.match(decls(".stage").flex, /^1 1 auto/);
+  assert.equal(decls(".stage")["min-width"], "0");
+  assert.equal(decls(".body").display, "flex");
+  // 弹幕栏开着、窗口够宽时只剩「最小高度多留一行大字」那两条（条子、取景框），都只写在 @media (min-width: 1000px) 里；
+  // 不再有给弹幕列表留白的那一条
+  for (const tail of [".live-bar", ".live-frame"]) {
     const rules = panelRules(tail);
-    assert.equal(rules.length, 1, tail + " 只有一条让出规则");
+    assert.equal(rules.length, 1, tail + " 只有一条");
     assert.equal(rules[0].at, "@media (min-width: " + OFFSET_FROM + "px)", tail + " 这条只在窗口够宽时生效：" + JSON.stringify(rules[0].at));
+    assert.ok(!/\b(left|right)\s*:/.test(rules[0].body), tail + " 不再让出弹幕栏");
   }
-  const offset = declsAt(PANEL_OPEN + " .live-bar", OFFSET_FROM);
-  assert.equal(offset.right, "min(" + panel.width + ", " + panel["max-width"] + ")");
-  // 收起或不在直播（弹幕栏 .hidden / .collapsed）时不命中，条子照旧整宽
-  assert.equal(decls(".live-bar").left, "0");
-  assert.equal(decls(".live-bar").right, "0");
+  assert.equal(panelRules(".comment-list").length, 0, "弹幕列表不再按条高留白，也就没有这一条");
+  assert.equal(declsAt(PANEL_OPEN + " .live-bar", OFFSET_FROM).right, undefined);
+  // 收起或不在直播（弹幕格 .hidden / .collapsed）时不命中
   assert.match(PANEL_OPEN, /:not\(\.hidden\):not\(\.collapsed\)/);
-  // 按这个式子算：大字幕条的中心 = 字幕栏的中心（字幕栏 = 窗口 − 弹幕栏）。1000/1200/1440 是审查量的三档
-  const px = (v, w) => (v.endsWith("vw") ? (w * parseFloat(v)) / 100 : parseFloat(v));
-  for (const w of [1000, 1200, 1440, 1920]) {
-    const right = declsAt(PANEL_OPEN + " .live-bar", w).right;
-    assert.ok(right, w + "px：弹幕栏开着时条子要让出弹幕栏");
-    const panelW = Math.min(px(panel.width, w), px(panel["max-width"], w));
-    const m = /^min\(([\d.]+px), ([\d.]+vw)\)$/.exec(right);
-    const barRight = Math.min(px(m[1], w), px(m[2], w));
-    const historyCenter = (w - panelW) / 2;
-    const barCenter = (0 + (w - barRight)) / 2;
-    assert.equal(barCenter, historyCenter, w + "px：条子中心 " + barCenter + "，字幕栏中心 " + historyCenter);
-  }
 });
 
-test("大字幕：窗口窄于 1000px 时弹幕栏开着也不让，条子照旧整宽，弹幕列表照旧按条高留白（第 2 轮审查）", () => {
-  // 窄窗口下字幕栏只剩窗口的六成不到，条子再让出弹幕栏，一句话折成好几行，字幕栏的可见区被吃掉一大半
-  // （无头 Chrome，弹幕栏开着、中文 45 字：420×452 字号 34 时条子上面看得见的从 53px 剩 8px，800×700 字号 48
-  // 时从 277px 剩 120px）。所以这几档和改之前一样：整宽，盖着弹幕栏下沿，弹幕列表按条高留白
+test("大字幕：窗口窄于 1000px 时弹幕栏开着也不改条子；条子照旧不盖弹幕、最小高度照旧两行大字，弹幕列表底部不按条高留白（第 2 轮审查）", () => {
+  // 窄窗口下字幕区只剩窗口的六成不到，条子再多留一行大字，字幕区的可见区被吃掉一大半。所以这几档和平常一样：两行大字
+  // （以前这里还钉着「整宽、盖着弹幕栏下沿、弹幕列表按条高留白」，新界面里条子不盖弹幕，留白那一半没有了，见上一条）
   const base = decls(".live-bar");
   for (const w of [420, 600, 601, 800, 999]) {
     const bar = declsAt(PANEL_OPEN + " .live-bar", w);
     assert.deepEqual(bar, {}, w + "px：弹幕栏开着时条子不该被改：" + JSON.stringify(bar));
-    assert.equal(declsAt(".live-bar", w).left, "0", w + "px");
-    assert.equal(declsAt(".live-bar", w).right, "0", w + "px：条子整宽");
+    assert.deepEqual(declsAt(PANEL_OPEN + " .live-frame", w), {}, w + "px：取景框的最小高度也不该被改");
+    assert.equal(declsAt(".live-bar", w).position, "relative", w + "px");
+    assert.ok(!("right" in declsAt(".live-bar", w)), w + "px：条子不钉在窗口边上");
     assert.equal(declsAt(".live-bar", w)["min-height"], base["min-height"], w + "px：最小高度照旧两行大字");
     assert.deepEqual(declsAt(PANEL_OPEN + " .comment-list", w), {}, w + "px：弹幕列表的留白不该被盖掉");
-    assert.match(declsAt(".comment-list", w).padding, /calc\(var\(--live-bar-h, [\d.]+px\) \+ var\(--foot-h, 22px\) \+ 8px\)$/, w + "px");
+    assert.equal(declsAt(".comment-list", w).padding, "0 14px 8px", w + "px：弹幕列表底部不按条高和页脚留白");
   }
-  // 1000 起两条一起生效
-  assert.ok(declsAt(PANEL_OPEN + " .live-bar", OFFSET_FROM).right);
-  assert.equal(declsAt(PANEL_OPEN + " .comment-list", OFFSET_FROM)["padding-bottom"], "calc(var(--foot-h, 22px) + 8px)");
+  // 1000 起条子和取景框的最小高度一起多留一行
+  assert.ok(declsAt(PANEL_OPEN + " .live-bar", OFFSET_FROM)["min-height"]);
+  assert.ok(declsAt(PANEL_OPEN + " .live-frame", OFFSET_FROM)["min-height"]);
 });
 
-test("大字幕：让出弹幕栏后条子窄了，最小高度多留一行大字（三行），条高稳定（U1）不因此变差；不超过高度上限", () => {
+test("大字幕：弹幕栏开着、窗口够宽时条子窄了，最小高度多留一行大字（三行），条高稳定（U1）不因此变差；不超过窗口，条子自己不再有 max-height", () => {
   const base = decls(".live-bar");
   const offset = declsAt(PANEL_OPEN + " .live-bar", OFFSET_FROM);
-  // 平常（整宽）：两行大字 + 两行小字 + 34px（tests/live-bar.test.mjs 算着）；让出弹幕栏后：大字多一行
+  // 平常：两行大字 + 两行小字 + 34px（tests/live-bar.test.mjs 算着）；弹幕栏开着、够宽时：大字多一行
   const two = /^calc\(var\(--sub-size\) \* 2\.7 \+ var\(--sub-size\) \* 1\.176 \+ 34px\)$/;
   assert.match(base["min-height"], two);
   const m = /^min\((calc\(var\(--sub-size\) \* ([\d.]+) \+ var\(--sub-size\) \* 1\.176 \+ 34px\)), (calc\(.+\))\)$/.exec(offset["min-height"] || "");
   assert.ok(m, "min-height：" + offset["min-height"]);
   assert.ok(Math.abs(Number(m[2]) - 3 * 1.35) < 1e-9, "三行大字 × 行高 1.35：" + m[2]);
-  // 让给高度上限：第二项就是 .live-bar 的 max-height，窗口很矮、字号很大时条子也不压到顶栏
-  assert.equal(m[3], base["max-height"]);
+  // 最小高度不超过窗口：第二项还是那个式子（窗口高 − 页脚 − 状态条留的位置 − 8px）。
+  // 以前它和 .live-bar 的 max-height 是同一个式子（条子最高到顶栏下面 8px）；现在条子不再自己封顶（max-height: none），
+  // 由取景框的弹性列封顶，这一项只管「最小高度」本身不超过窗口
+  assert.equal(m[3], "calc(100vh - var(--foot-h, 22px) - var(--topbar-room) - 8px)");
+  assert.equal(base["max-height"], "none", "封顶交给弹性列，条子自己不再有 max-height");
+  assert.equal(base.flex, "0 1 auto", "条子是取景框里能被压缩的弹性子项");
+  assert.equal(base["overflow-y"], "auto", "超出时在条内滚");
+  // 取景框的最小高度用同一个三行式子（抬头 + 留白 + 条子的最小高度），放得下整句
+  const frame = declsAt(PANEL_OPEN + " .live-frame", OFFSET_FROM)["min-height"];
+  assert.ok(frame.includes("var(--sub-size) * 4.05"), "取景框的最小高度跟着用同一个三行式子：" + frame);
   // 多出来的正好一行大字：字号 34 时 45.9px
   for (const size of [26, 34, 48, 60]) {
     const lines = (k) => size * k + size * 1.176 + 34;
@@ -306,12 +314,16 @@ test("大字幕：让出弹幕栏后条子窄了，最小高度多留一行大�
   }
 });
 
-// 底部署名平时 22px；显示一句长提示时长高，web/app.js 量了写进 --foot-h，留白跟着多出那一截（#143 审查）
-test("弹幕列表：条子不再盖着弹幕栏时，底部只让出底部署名（22px + 8px），不再按条高空出一大段", () => {
-  assert.equal(declsAt(PANEL_OPEN + " .comment-list", OFFSET_FROM)["padding-bottom"], "calc(var(--foot-h, 22px) + 8px)");
-  assert.equal(parseInt(decls(".copyright").height, 10), 22, "底部署名平时 22px，就是 --foot-h 没写时的退路");
-  // 不支持 :has（或窗口窄于 1000px）时两条一起不生效：条子整宽，弹幕列表照旧按条高留白（退路还在）
-  assert.match(decls(".comment-list").padding, /calc\(var\(--live-bar-h, [\d.]+px\) \+ var\(--foot-h, 22px\) \+ 8px\)$/);
+// 底部署名平时 22px；显示一句长提示时长高。以前 web/app.js 量了写进 --foot-h，条子和两栏的留白跟着多出那一截（#143 审查）；
+// 新界面里页脚是整页那一列的最后一项，长高时上面的 .body 自己让，不再需要量
+test("页脚和弹幕列表：条子不再盖着弹幕栏，弹幕列表底部不留条高和页脚的白；页脚是整页最后一项（不 fixed），平时 22px", () => {
+  assert.equal(declsAt(".comment-list", OFFSET_FROM).padding, "0 14px 8px");
+  const foot = decls(".copyright");
+  assert.equal(parseInt(foot["min-height"], 10), 22, "底部署名平时 22px");
+  assert.equal(foot.flex, "none");
+  assert.equal(foot.position, "relative", "不再 fixed：它长高时上面自己让");
+  assert.equal(decls(".copyright.noting").height, "auto", "显示长提示时自己长高");
+  assert.equal(decls(".body").flex, "1 1 0", ".body 占页脚上面剩下的高度");
 });
 
 // 浮窗（web/float.css）：同一列弹幕，没标记的行和标了的行（左边带色条、抻到窗口边缘）文字从同一处起，

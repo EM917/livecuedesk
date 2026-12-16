@@ -924,6 +924,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                  # 本场生效的品牌词表要跟着走，否则更新重启后这一场会静默
                  # 丢掉品牌词表（getattr 兜底：老记号/半成品实例可能没有这个属性）
                  "brand": getattr(self, "brand", None)}
+        # 这一场的开播时间（可选）：恢复以后算同一场（已播时长接着走、停止照样两下）。还没播上过就不带
+        started_at = (self.server.config or {}).get("session_started_at")
+        if started_at:
+            token["session_started_at"] = started_at
         self._update_pause = token
         if self.audit is not None:
             self.audit.update_stop(from_version, to_version)
@@ -967,6 +971,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # token）按不限处理，和「缺字段按不限」的宽容原则一致
         self.brand = token.get("brand")
         self.server.config["active_brand"] = self._active_brand_info()
+        self._restore_started_at = self._valid_started_at(token.get("session_started_at"))   # 同一场
         await self.start_stream(url, media=token.get("media"))
 
     def _save_update_resume(self, token, to_version, commits=None):
@@ -983,6 +988,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return False
         marker = {"url": token["url"], "media": token.get("media"), "brand": token.get("brand"),
                   "at": time.time(), "to_version": to_version}
+        # 开播时间是可选的键：重启后的新进程读到就接着这一场（算同一场），旧版本（退回去的）读不懂就不用（只 .get 它认识的键）
+        if token.get("session_started_at"):
+            marker["session_started_at"] = token["session_started_at"]
         if commits:
             marker["from"] = commits.get("from")
             marker["to"] = commits.get("to")
@@ -1027,6 +1035,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         brand = marker.get("brand")
         self.brand = brand if isinstance(brand, str) and brand else None
         self.server.config["active_brand"] = self._active_brand_info()
+        # 开播时间：记号里有就算同一场（老记号没有这个键，当新的一场）
+        self._restore_started_at = self._valid_started_at(marker.get("session_started_at"), now)
         if rolled_back_from:
             text = L("一键更新到 v{} 之后字幕界面一直没有连上，已退回 v{}，正在自动恢复监听{}…",
                      "After the update to v{}, the caption window never connected. The app went back "
@@ -1168,8 +1178,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 清掉，免得上一场的地址泄漏到这一场。
             self._media_override = media
             self.server.config["room_url"] = url
-            # 新的一场（含换主播、恢复）：开播时间作废，等这一场第一次到「直播中」再记（_mark_session_live）
-            self.server.config["session_started_at"] = None
+            # 新的一场（含换主播）：开播时间作废，等这一场第一次到「直播中」再记（_mark_session_live）。
+            # 一键更新恢复、崩后恢复算同一场：恢复的那几处先把记号里带着的开播时间放进 _restore_started_at
+            # （_take_restored_started_at 校验过），这里接着用它；老记号没有这个字段就是 None（当新的一场）
+            started_at = getattr(self, "_restore_started_at", None)
+            self._restore_started_at = None
+            self.server.config["session_started_at"] = started_at
             self._save_setting("room_url", url)
             # source_lang 捎在同一条 config 里：开着的第二个页面也要跟上，
             # 不能等它重连才看到第一个页面刚选的语言。brands 同理捎带一份
@@ -1184,7 +1198,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                                                 None) or "auto",
                                          "brands": self.server.config.get("brands", {}),
                                          "active_brand": self.server.config.get("active_brand"),
-                                         "session_started_at": None})
+                                         "session_started_at": started_at})
             # Ollama 没跑就趁解析地址/加载模型这几秒把它拉起来，别等第一句翻译失败
             self._spawn(self._heal_local_engine())
             self._stream_task = asyncio.create_task(self._run_stream(url))
@@ -1200,7 +1214,20 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return
         started = time.time()
         self.server.config["session_started_at"] = started
+        self._note_live_marker_started(started)     # 崩后恢复时算同一场（pipeline_crash.py）
         await self.server.broadcast({"type": "config", "session_started_at": started})
+
+    @staticmethod
+    def _valid_started_at(value, now=None):
+        """恢复记号里带回来的开播时间（秒）还能用吗：是数、不是布尔、在现在之前（容 60 秒钟差）、不早于 48 小时前。
+        不能用返回 None（当新的一场）"""
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        value = float(value)
+        now = time.time() if now is None else float(now)
+        if value != value or not (now - 48 * 3600 <= value <= now + 60):
+            return None
+        return value
 
     async def stop_stream(self, quiet=False):
         async with self._lock():

@@ -467,7 +467,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.open .cond-list { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
 /* 展开后超过四成高时在里面滚，不许把各条压扁（竖排弹性容器默认会按比例缩每一条，字就叠到下一条上）。
    display: contents 里的每一条 .incident 也是这个容器的直接项，一样不缩 */
-.cond-list > *, .incident-bar > * { flex-shrink: 0; }
+.cond-list > *, .incident-bar > *, .alert-lines > * { flex-shrink: 0; }   /* 外面一层 display: contents 的，里面的每一条也要写上 */
 .conditions:not(.open) .cond-rest { display: none; }
 /* 持续提示每一条各算状态行里的一条：外面这层不占位，里面的 .incident 直接排进状态行 */
 .incident-bar { display: contents; }
@@ -1399,8 +1399,13 @@ body:not(.home) .copyright.noting #app-version {
 /* 顶部一排：放不下就折行，不横向撑出浮层（G10 的 flash-ctl-* 场景在 1000px 量）。按下的那颗变成不能点或藏起来时
    焦点落在这一排本身（app.js，tabindex="-1"）：键盘过来的才画焦点环，同 #flash-products */
 .flash-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
-/* 「停止闪购」单独一行（设计 R1 第 3 条）：右外边距 100% 把后面的（继续、打开闪购助手）挤到下一行，自己不变宽 */
-#flash-stop { flex-shrink: 0; margin-right: 100%; }
+/* 「停止闪购」单独一行（设计 R1 第 3 条）：它后面跟一个整行宽、零高的断行（.flash-ctl-break，只在停止露着时出现），
+   继续、打开闪购助手排到下一行，停止自己不变宽。不用外边距撑（复查第 1 轮该改 5：有的引擎把外边距算进横向溢出）。
+   行间距改成每颗按钮自己的上外边距：零高的那一行不多占一道间距 */
+.flash-ctl { row-gap: 0; margin-top: -6px; }
+.flash-ctl > .btn { margin-top: 8px; }
+.flash-ctl-break { display: none; flex-basis: 100%; height: 0; }
+#flash-stop:not(.hidden) + .flash-ctl-break { display: block; }
 /* 等批准那一句在这一格最上面（flash.js renderFlashPanel 填），按钮排在它下面 */
 .flash-headline.flash-approve { margin: 2px 0 10px; }
 .flash-ctl:focus { outline: none; }

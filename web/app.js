@@ -1341,6 +1341,8 @@
   var stickyOfflineDetail = "";   // 看门狗留下的行动指引，重连成功前不许被空 detail 抹掉
   // 断开超过这么久（今天就有的那条线：onclose 里的那句「超过 20 秒没有连上本地服务」）算第二段（body.offline）
   var OFFLINE_GONE_MS = 20000;
+  var lostAt = 0;                 // 这次断开的时刻（毫秒）；hello 里交给 alertReplayAfter 后清零
+  var alertReplayAfter = null;    // 这条连接上回放的精确命中，ts（秒）晚于它的算断着时来的；刷新后的第一条 hello 是 null
   function offlineGone() { return !!offlineSince && Date.now() - offlineSince > OFFLINE_GONE_MS; }
 
   function connect() {
@@ -1352,6 +1354,7 @@
       // 断开 20 秒还连不回来：说看到了什么（20 秒没连上）和程序关了的话怎么办，而不是永远「重连中…」。
       // 中文以前写「本地程序似乎已经关闭」，替中控认定了原因，英文却只说观察（专家审查 U4）：两边对齐成英文的意思
       if (!offlineSince) offlineSince = Date.now();
+      if (!lostAt) lostAt = Date.now();   // 断开的那一刻（连回来以后判断回放里哪些精确命中是断着时来的）
       var gone = offlineGone();
       setStatus({
         state: "offline",
@@ -1400,6 +1403,13 @@
         // 服务端换了一套页面文件（一键更新重启之后旧标签页重连上来，F8）：重新载入，跑新的 JS。这一条 hello
         // 不再往下画——页面马上就换掉了
         if (reloadForBuild(msg.config)) break;
+        // 下面十几步重画里哪一步抛了，也要让 setStatus 跑到：断线时置灰的停止、换主播靠它放开（复查第 1 轮该改 3）
+        var helloStatusDone = false;
+        // 断开期间来的精确命中：回放里 ts 晚于断开那一刻的照样进状态行（noteAlertForConditions）。页面刚打开的第一条 hello
+        // 没有断开的时刻，回放的一律不登记（不让旧报警重新弹红）
+        alertReplayAfter = lostAt ? lostAt / 1000 : null;
+        lostAt = 0;
+        try {
         // 重连时服务器会重发历史（含警报），先清掉本地已有的，避免重复
         alertList.innerHTML = "";
         alertCount.textContent = "0";
@@ -1478,7 +1488,9 @@
           // 这一场的开播时间（已播时长、「播上过没有」都用它）：hello 每次都带真实值，没有这个键就是没有。先于 setStatus，
           // 断流重连途中刷新的页面第一眼就画成「播上过」的样子
           sessionStartedAt = null;
+          sessionLiveSeen = false;    // 「播上过没有」完全听后端：有开播时间就算（下面 setStatus 收到 live 时照旧置上）
           setSessionStartedAt(msg.config.session_started_at);
+          helloStatusDone = true;
           if (msg.config.status) setStatus(msg.config.status);
           // 识别落后提示同样以服务端为准（专家审查 F3）：先收起，再按 config.health 画。以前 hello 不碰它，
           // 断线期间那条「已追上」没收到的页面，一直挂着旧的「识别开始落后」到这一场停止。放在 setStatus
@@ -1510,6 +1522,9 @@
           reloadForLang(msg.config);
           renderTranscripts(msg.config.transcripts);
           renderRecapSummary(msg.config.recap_summary);
+        }
+        } finally {
+          if (!helloStatusDone && msg.config && msg.config.status) setStatus(msg.config.status);
         }
         break;
       case "update_available":
@@ -1615,6 +1630,7 @@
           syncHealthCond();
           sessionLiveSeen = false;      // 换主播：新的一场，总灯的「断流重连」从头算
           if (stopConfirm) stopConfirm.reset();   // 停止的武装是对上一场的，作废
+          markAlertConditionsPrevious();          // 状态行里上一场的报警：留着、标「上一场」
         }
         renderSessionBreak(msg);
         break;
@@ -1749,6 +1765,9 @@
   function setStatus(msg) {
     var state = msg.state || "idle";
     statusState = state;
+    // 断线两段的类和按钮的锁：一进来就按新状态切一次（后面哪一步出错，连回来也不会一直灰着），末尾再切一次
+    // （中间有自己规矩的按钮重画过，锁着时要再压回去）
+    syncOfflinePhase(state);
     if (state === "live") sessionLiveSeen = true;
     // 只记最近一条的：下载完、开始识别后的那条 status 不带它，卡片就回到「正在连接」/ 收起
     statusProgress = msg.progress && typeof msg.progress === "object" ? msg.progress : null;
@@ -1860,13 +1879,12 @@
     if (elapsedTime.textContent !== text) elapsedTime.textContent = text;
     elapsedEl.classList.remove("hidden");
   }
+  // 只重画已播时长。连接中的颜色、总灯、取景框右角不在这里重画：config 和 status 两条消息之间（这一场第一次到直播中时
+  // 后端先发 config、再发 live）会把第一次连接中画成黄的、闪一下；它们跟着紧接着的那条 status 一起画（复查第 1 轮该改 4）
   function setSessionStartedAt(value) {
     var n = Number(value);
     sessionStartedAt = value != null && isFinite(n) && n > 0 ? n : null;
     paintElapsed();
-    if (statusPill) statusPill.classList.toggle("relive", statusState === "connecting" && sessionWentLive());
-    paintMasterLamp();
-    paintFrameCorner();
   }
   setInterval(paintElapsed, 1000);
 
@@ -1914,12 +1932,18 @@
           el.disabled = true;
           el.dataset.cmdLock = "1";
         }
-      } else if (el.dataset.cmdLock === "1") {
-        delete el.dataset.cmdLock;
-        el.disabled = false;
+      } else {
+        if (el.dataset.cmdLock === "1") {
+          delete el.dataset.cmdLock;
+          el.disabled = false;
+        }
+        // 有自己规矩的（换主播确认、浮窗）放开时不管有没有记号都按自己的规矩再画一遍：断着时本来就灰（没打记号），
+        // 断着时又在换主播框里敲了人，连回来不重画的话「确认」会一直灰着（复查第 1 轮该改 1）
         if (entry[1]) entry[1]();
       }
     });
+    // 手机同看面板里选地址的那几颗（动态的，没有 id）：跟着锁置灰、放开
+    if (shareIpList) shareIpList.querySelectorAll(".share-ip-btn").forEach(function (b) { b.disabled = locked; });
   }
 
   // 标志上的总灯（只是显示规则，读现有的状态和状态行）：状态行里有出问题的一条时红（首页也红）；直播中绿；
@@ -4251,6 +4275,7 @@
       btn.type = "button";
       btn.className = "share-ip-btn" + (ip === activeIp ? " active" : "");
       btn.textContent = ip;            // 地址当数据，不当 HTML
+      btn.disabled = commandsLocked(); // 和本机后台断开时点了也发不出去（断线两段）
       btn.addEventListener("click", function () {
         shareSelectedIp = ip;
         if (lastShareState) renderShare(lastShareState);   // 先改文字，给个即时反馈
@@ -5391,8 +5416,14 @@
   var alertLinesBox = document.getElementById("alert-lines");
   var alertNewRow = document.getElementById("alert-new");
   var alertNewBtn = document.getElementById("alert-new-btn");
-  var exactLines = Object.create(null);   // alert_id → { row, msgEl }
+  var alertNewPrevRow = document.getElementById("alert-new-prev");
+  var alertNewPrevBtn = document.getElementById("alert-new-prev-btn");
+  // 一条精确命中的键是「编号 + ts」：后端重启以后编号从 1 重新数，只按编号认会把新的一场的第一条当成见过的（复查第 1 轮该改 2）
+  var exactLines = Object.create(null);   // 键 → { row, said, context, zh, prevTag }
+  var exactLatest = Object.create(null);  // alert_id → 最新那一条的键（译文到了补给它）
+  function exactKey(id, msg) { return id + "|" + (msg.ts != null ? msg.ts : ""); }
   var alertNew = { n: 0, term: "", ts: 0 };
+  var alertNewPrev = { n: 0, term: "", ts: 0 };   // 换主播以前那一场的汇总（标「上一场」）
   var narrowQuery = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 859.98px)") : null;
   function narrowWindow() { return !!(narrowQuery && narrowQuery.matches); }
   if (narrowQuery) {
@@ -5402,9 +5433,13 @@
   }
 
   function noteAlertForConditions(msg) {
-    if (msg.replay || !alertsEnabled || !streamActive) return;
+    if (!alertsEnabled || !streamActive) return;
+    var exact = (msg.tier || "exact") === "exact";
+    // 回放的不登记——只有一种例外：断线、被后端踢掉以后连回来，回放里 ts 晚于断开那一刻的精确命中（断着时来的，
+    // 本页没见过）照样登记。刷新后的第一条 hello 没有断开的时刻，回放的一律不登记（复查第 1 轮要拍板 2）
+    if (msg.replay && !(exact && alertReplayAfter != null && Number(msg.ts) > alertReplayAfter)) return;
     var id = msg.alert_id != null ? String(msg.alert_id) : "";
-    if ((msg.tier || "exact") === "exact") {
+    if (exact) {
       if (id) addExactLine(id, msg);
       return;
     }
@@ -5413,7 +5448,8 @@
   }
 
   function addExactLine(id, msg) {
-    if (!alertLinesBox || exactLines[id]) return;
+    var key = exactKey(id, msg);
+    if (!alertLinesBox || exactLines[key]) return;
     var row = document.createElement("div");
     row.className = "alert-line";
     var title = document.createElement("b");
@@ -5431,12 +5467,14 @@
     seen.type = "button";
     seen.className = "btn text small cond-act alert-line-seen";
     seen.textContent = L("标为已看", "Mark as Seen");
-    seen.addEventListener("click", function () { removeExactLine(id); });
+    seen.addEventListener("click", function () { removeExactLine(key); });
     row.appendChild(seen);
     alertLinesBox.appendChild(row);
-    exactLines[id] = { row: row, said: said, context: String(msg.context || ""), zh: msg.context_zh || "" };
-    paintExactLine(exactLines[id]);
-    conds.set("alert:" + id, "fail", { node: row, top: true });
+    exactLines[key] = { row: row, title: title, said: said, context: String(msg.context || ""), zh: msg.context_zh || "",
+                        previous: false };
+    exactLatest[id] = key;
+    paintExactLine(exactLines[key]);
+    conds.set("alert:" + key, "fail", { node: row, top: true });
   }
   // 那句话照原话写，译文到了接在后面的括号里（设计稿的写法）；译不出来就只有原话
   function paintExactLine(line) {
@@ -5457,44 +5495,72 @@
     }
   }
   function updateExactLine(msg) {
-    var line = exactLines[String(msg.alert_id)];
+    var line = exactLines[exactLatest[String(msg.alert_id)]];
     if (!line || !msg.context_zh) return;
     line.zh = String(msg.context_zh);
     paintExactLine(line);
   }
-  function removeExactLine(id) {
-    var line = exactLines[id];
+  function removeExactLine(key) {
+    var line = exactLines[key];
     if (!line) return;
-    delete exactLines[id];
+    delete exactLines[key];
+    for (var id in exactLatest) if (exactLatest[id] === key) delete exactLatest[id];
     if (line.row.parentNode) line.row.parentNode.removeChild(line.row);
-    conds.remove("alert:" + id);
+    conds.remove("alert:" + key);
+  }
+  // 换主播（不是回放的 session_break）：上一场的红线留着，标题前加「上一场 · 」（他别以为是新主播说的）；
+  // 860 以下那条汇总也一样，换成「上一场」的那一条，新主播的另起一条。回首页、清空报警、标为已看照旧撤（复查第 1 轮要拍板 5）
+  function markAlertConditionsPrevious() {
+    if (!exactLines) return;
+    Object.keys(exactLines).forEach(function (key) {
+      var line = exactLines[key];
+      if (line.previous) return;
+      line.previous = true;
+      var tag = document.createElement("span");
+      tag.className = "alert-line-prev";
+      tag.textContent = L("上一场 · ", "Previous Session · ");
+      line.title.insertBefore(tag, line.title.firstChild);
+    });
+    if (alertNew && alertNew.n) {
+      alertNewPrev = { n: alertNewPrev.n + alertNew.n, term: alertNew.term, ts: alertNew.ts };
+      alertNew = { n: 0, term: "", ts: 0 };
+    }
+    paintAlertNewLine();
   }
 
   function paintAlertNewLine() {
-    var show = alertNew.n > 0 && narrowWindow();
-    if (alertNewRow) alertNewRow.classList.toggle("hidden", !show);
-    if (alertNewBtn && show) {
-      var d = new Date(alertNew.ts * 1000);
+    paintAlertSummary(alertNewRow, alertNewBtn, alertNew, false, "alert-new");
+    paintAlertSummary(alertNewPrevRow, alertNewPrevBtn, alertNewPrev, true, "alert-new-prev");
+  }
+  function paintAlertSummary(row, btn, sum, previous, condId) {
+    var show = !!sum && sum.n > 0 && narrowWindow();
+    if (row) row.classList.toggle("hidden", !show);
+    if (btn && show) {
+      var d = new Date(sum.ts * 1000);
       var when = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
-      alertNewBtn.textContent = "";
+      btn.textContent = "";
       var head = document.createElement("b");
       head.className = "cond-title";
-      head.appendChild(document.createTextNode(LN(alertNew.n, "新 " + alertNew.n + " 条 · “", "1 new · “", alertNew.n + " new · “")));
-      head.appendChild(nameSpan(alertNew.term));
+      if (previous) head.appendChild(document.createTextNode(L("上一场 · ", "Previous Session · ")));
+      head.appendChild(document.createTextNode(LN(sum.n, "新 " + sum.n + " 条 · “", "1 new · “", sum.n + " new · “")));
+      head.appendChild(nameSpan(sum.term));
       head.appendChild(document.createTextNode("” · " + when));
-      alertNewBtn.appendChild(head);
+      btn.appendChild(head);
     }
-    conds.toggle("alert-new", show, "attn", { node: alertNewRow });
+    conds.toggle(condId, show, "attn", { node: row });
   }
   function seeAlertNew() {
-    if (!alertNew || !alertNew.n) return;
+    if (!alertNew || (!alertNew.n && !alertNewPrev.n)) return;
     alertNew = { n: 0, term: "", ts: 0 };
+    alertNewPrev = { n: 0, term: "", ts: 0 };
     paintAlertNewLine();
   }
-  if (alertNewBtn) alertNewBtn.addEventListener("click", function () {
-    if (!alertCellOpen) setAlertCellOpen(true);
-    revealPanel(alertPanel);
-    seeAlertNew();
+  [alertNewBtn, alertNewPrevBtn].forEach(function (b) {
+    if (b) b.addEventListener("click", function () {
+      if (!alertCellOpen) setAlertCellOpen(true);
+      revealPanel(alertPanel);
+      seeAlertNew();
+    });
   });
 
   // 「清空报警」、回首页：状态行里报警的那几条全撤

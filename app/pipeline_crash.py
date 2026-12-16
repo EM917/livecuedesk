@@ -111,8 +111,23 @@ class CrashResumeMixin:
             marker = {"pid": os.getpid(), "url": config.get("room_url"),
                       "media": getattr(self, "_media_override", None), "brand": getattr(self, "brand", None),
                       "audit_file": audit_file, "started_at": now, "beat": now}
+            # 可选的键：这一场的开播时间（页面上的已播时长、「播上过没有」用）。崩后恢复的这一场一开始就带着；
+            # 新的一场第一次到直播中时由 _note_live_marker_started 补上。崩后恢复时读到就算同一场
+            if config.get("session_started_at"):
+                marker["session_started_at"] = config["session_started_at"]
             self._write_json_atomic(crash_exit.live_marker_path(), marker)
             self._live_marker = dict(marker)
+        except Exception as exc:
+            self._live_marker_warn("write", exc)
+
+    def _note_live_marker_started(self, started):
+        """这一场第一次到直播中（Pipeline._mark_session_live）：把开播时间补进直播中记号并马上写一次（每场一次）。不抛"""
+        try:
+            marker = getattr(self, "_live_marker", None)
+            if marker is None:
+                return
+            marker["session_started_at"] = started
+            self._write_json_atomic(crash_exit.live_marker_path(), marker)
         except Exception as exc:
             self._live_marker_warn("write", exc)
 
@@ -254,6 +269,8 @@ class CrashResumeMixin:
         self.server.config["active_brand"] = self._active_brand_info()
         audit_file = marker.get("audit_file")
         self._crash_resume = {"from_audit": audit_file if isinstance(audit_file, str) else None, "beat": beat}
+        # 记号里带着开播时间就算同一场（已播时长接着走、停止照样两下）；没有（老记号、还没播上过）当新的一场
+        self._restore_started_at = self._valid_started_at(marker.get("session_started_at"), now)
         print("[信息] 崩溃后接着监听：{}，心跳距现在 {} 秒".format(streamer or "?", max(0, now - beat)))
         await self.server.status(
             "connecting", L("LiveCueDesk 刚才意外退出过，已自动重新打开，正在接着听{}…",

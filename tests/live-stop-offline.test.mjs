@@ -349,3 +349,145 @@ test("断线两段的样式：第一段数换色（--text-3，不用透明度）
   assert.match(rule("@media (prefers-reduced-motion: reduce) {\n  .chip .chip-state, .chip .chip-n, .panel-state") || "", /transition: none;/);
 });
 
+
+// ---- 复查后第 1 轮 ----
+for (const lang of ["zh", "en"]) {
+  const name = (s) => s + "（" + lang + "）";
+  const T2 = (zh, en) => (lang === "en" ? en : zh);
+
+  test(name("断着时在换主播框里敲了人：连回来以后不再动任何东西，「确认」就能点"), () => {
+    const page = loadDesktop({ lang });
+    hello(page);
+    page.el("switch-btn").click();
+    assert.equal(page.el("switch-confirm").disabled, true, "还没选人");
+    page.closeSocket();
+    const input = page.el("switch-input");
+    input.value = "@otra.tienda";
+    input.fire("input");
+    assert.equal(page.el("switch-confirm").disabled, true, "断着：选了人也点不了");
+    page.reopen();
+    hello(page);
+    assert.equal(page.el("switch-confirm").disabled, false, "连回来就按真实状态画：选了人，能点");
+  });
+
+  test(name("hello 里前面哪一步抛了，setStatus 照样跑到：停止、换主播放开，断线的类去掉"), () => {
+    const page = loadDesktop({ lang });
+    hello(page);
+    page.closeSocket();
+    assert.equal(page.el("stop-btn").disabled, true);
+    page.reopen();
+    // 假装 hello 里 setStatus 之前的某一步抛了（清报警计数那一步）
+    Object.defineProperty(page.el("alert-count"), "textContent", { configurable: true, get: () => "", set() { throw new Error("boom"); } });
+    assert.throws(() => hello(page), /boom/, "这一步抛出来了");
+    assert.equal(page.el("stop-btn").disabled, false, "停止放开了");
+    assert.equal(page.el("switch-btn").disabled, false);
+    assert.ok(!page.body.classList.contains("reconnecting") && !page.body.classList.contains("offline"));
+  });
+
+  test(name("这一场第一次到直播中：开播时间那条 config 先到时，第一次连接中不被画成重连（不闪黄）"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { status: { state: "connecting", detail: T2("正在解析直播地址…", "Resolving the stream…") } });
+    page.push({ type: "config", session_started_at: T - 1 });
+    assert.equal(mark(page), "mark idle", "总灯还是空心");
+    assert.ok(hidden(page, "live-frame-corner"), "右角不写「连接中…」");
+    assert.ok(has(page, "status-banner", "cond-info"), "状态行那一条还是普通的");
+    status(page, "live");
+    assert.equal(mark(page), "mark on");
+    assert.match(page.el("status-text").textContent, / · 00:00:01 /);
+  });
+
+  test(name("hello 里「播上过没有」完全听后端：没有开播时间的连接中，停止一下就停（页面以前见过直播中也一样）"), () => {
+    const page = loadDesktop({ lang });
+    hello(page);                                     // 见过直播中
+    page.closeSocket();
+    page.reopen();
+    hello(page, { status: { state: "connecting", detail: "" } });   // 断着时那一场停了，又开了新的一场
+    page.el("stop-btn").click();
+    assert.equal(stops(page), 1, "新的一场还没播上：一下");
+  });
+
+  test(name("报警编号撞号（后端重启后从 1 重新数）：编号相同、ts 不同的照样各登记一条；译文补给最新那条"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true });
+    page.push(alertMsg("1", "exact", { ts: T }));
+    page.push(alertMsg("1", "exact", { ts: T + 600, term: "milagro" }));
+    const lines = page.el("alert-lines").children;
+    assert.equal(lines.length, 2, "第二条没被当成见过的");
+    page.push({ type: "alert_update", alert_id: "1", context_zh: "新译文" });
+    assert.ok(lines[1].textContent.includes("新译文"), "补给最新那条");
+    assert.ok(!lines[0].textContent.includes("新译文"));
+  });
+
+  test(name("断线、被踢掉重连：回放里 ts 晚于断开那一刻的精确命中照样登记；早于的不登记；刷新后的第一条 hello 一律不登记"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true });
+    page.advance(10000);                             // 现在 T + 10
+    page.closeSocket();                              // 断开那一刻：T + 10
+    page.advance(5000);
+    page.reopen();
+    hello(page, { alerts_enabled: true });
+    page.push(alertMsg("a1", "exact", { replay: true, ts: T + 5 }));     // 断开以前的：本页见过
+    page.push(alertMsg("a2", "exact", { replay: true, ts: T + 12 }));    // 断着时来的
+    assert.equal(page.el("alert-lines").children.length, 1, "只登记断着时来的那条");
+    assert.ok(page.el("alert-lines").children[0].textContent.includes("cura"));
+    const fresh = loadDesktop({ lang, startMs: (T + 20) * 1000 });
+    hello(fresh, { alerts_enabled: true });
+    fresh.push(alertMsg("a3", "exact", { replay: true, ts: T + 19 }));
+    assert.equal(fresh.el("alert-lines").children.length, 0, "刷新后的第一条 hello：回放的不弹红");
+  });
+
+  test(name("换主播以后上一场的红线留着、标「上一场 · 」；新主播的照常；标为已看、清空、回首页照旧撤；860 以下的汇总同样"), () => {
+    const page = loadDesktop({ lang, narrow: true });
+    hello(page, { alerts_enabled: true });
+    page.push(alertMsg("a1", "exact"));
+    page.push(alertMsg("a2", "variant"));
+    page.push({ type: "session_break", ts: T + 5, streamer: "otra" });
+    const title = (n) => page.el("alert-lines").children[n].querySelectorAll(".cond-title")[0].textContent;
+    assert.equal(page.el("alert-lines").children.length, 1, "换主播：不撤");
+    assert.equal(title(0), T2("上一场 · 违禁词“cura”：", "Previous Session · Banned term “cura”:"));
+    assert.ok(!hidden(page, "alert-new-prev"), "汇总那一条也标「上一场」");
+    assert.match(page.el("alert-new-prev-btn").textContent, lang === "en" ? /^Previous Session · 1 new · “gratis” · / : /^上一场 · 新 1 条 · “gratis” · /);
+    assert.ok(hidden(page, "alert-new"), "新主播还没有变体：当前那条不出");
+    page.push(alertMsg("a3", "exact", { term: "milagro", ts: T + 6 }));
+    assert.equal(title(1), T2("违禁词“milagro”：", "Banned term “milagro”:"), "新主播的照常");
+    page.push(alertMsg("a4", "variant", { ts: T + 7 }));
+    assert.ok(!hidden(page, "alert-new") && !hidden(page, "alert-new-prev"), "两条汇总各是各的");
+    page.el("alert-lines").children[0].querySelectorAll(".alert-line-seen")[0].click();
+    assert.equal(page.el("alert-lines").children.length, 1, "标为已看照旧撤");
+    page.el("alert-new-prev-btn").click();
+    assert.ok(hidden(page, "alert-new") && hidden(page, "alert-new-prev"), "点汇总（展开报警那一格）两条都算看过");
+    page.push({ type: "session_break", ts: T + 9, streamer: "tercera" });
+    status(page, "idle");
+    assert.equal(page.el("alert-lines").children.length, 0, "回首页全撤");
+  });
+
+  test(name("手机同看面板里选地址的按钮：断着时置灰，连回来能点"), () => {
+    const page = loadDesktop({ lang });
+    const viewer = { on: true, ambiguous: true, ip: "192.168.1.5", ips: ["192.168.1.5", "10.0.0.7"], url: "http://192.168.1.5:8766/#k=x",
+                     viewers: 0, max_viewers: 12, note: "" };
+    hello(page, { viewer });
+    page.el("share-btn").click();
+    const btns = () => page.el("share-ip-list").querySelectorAll(".share-ip-btn");
+    assert.equal(btns().length, 2);
+    assert.ok(btns().every((b) => !b.disabled));
+    page.closeSocket();
+    assert.ok(btns().every((b) => b.disabled), "断着：选地址的按钮置灰");
+    page.reopen();
+    hello(page, { viewer });
+    assert.ok(btns().length === 2 && btns().every((b) => !b.disabled), "连回来能点");
+  });
+}
+
+test("样式表：精确命中那几行也不许被压扁（外面那层 display: contents，里面每一条写 flex-shrink: 0）", () => {
+  assert.match(rule(".cond-list > *, .incident-bar > *, .alert-lines > *"), /flex-shrink: 0;/);
+  assert.match(rule(".alert-lines"), /display: contents;/);
+});
+
+test("「停止闪购」单独一行：后面跟一个零高的断行（只在停止露着时出现），不用外边距撑", () => {
+  const row = /<div id="flash-ctl" class="flash-ctl" tabindex="-1">([\s\S]*?)<\/div>/.exec(web("index.html"))[1];
+  assert.match(row, /<button id="flash-stop"[^>]*>停止闪购<\/button>\s*<span class="flash-ctl-break" aria-hidden="true"><\/span>/);
+  assert.match(rule(".flash-ctl-break"), /display: none;/);
+  assert.match(rule(".flash-ctl-break"), /flex-basis: 100%;/);
+  assert.match(rule("#flash-stop:not(.hidden) + .flash-ctl-break"), /display: block;/);
+  assert.ok(!/#flash-stop[^{]*\{[^}]*margin-right/.test(CSS), "不再用 margin-right 撑");
+});

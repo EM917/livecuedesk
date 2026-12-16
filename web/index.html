@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-en="LiveCueDesk">LiveCueDesk</title>
   <link rel="icon" type="image/png" href="/static/icon.png?v=2">
-  <link rel="stylesheet" href="/static/style.css?v=76">
+  <link rel="stylesheet" href="/static/style.css?v=77">
   <!-- i18n: done -->
 </head>
 <body class="home">
@@ -158,6 +158,8 @@
       <div id="alert-lines" class="alert-lines"></div>
       <!-- 860 以下：变体、疑似的新报警汇总成一条（「新 N 条 · “词” · 时间」），点它展开报警那一格（app.js paintAlertNewLine） -->
       <div id="alert-new" class="alert-new hidden"><button id="alert-new-btn" class="alert-new-btn" type="button"></button></div>
+      <!-- 同上，换主播以前那一场的（标「上一场」），新主播的另起一条 -->
+      <div id="alert-new-prev" class="alert-new hidden"><button id="alert-new-prev-btn" class="alert-new-btn" type="button"></button></div>
 
       <!-- 弹幕留意（Comment Review）：状态行里永远只有一行，点「查看」把弹幕格展开并切到「留意」那一页。只在直播中出现，
            不进首页或开始面板；不复用 #incident-bar（它会原样发到手机，而且点不开）。手机同看页上没有这些：
@@ -806,6 +808,7 @@
             <div id="flash-ctl" class="flash-ctl" tabindex="-1">
               <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
               <button id="flash-stop" class="btn small destructive hidden" type="button" aria-describedby="flash-ctl-note" data-en="Stop Flash Sale">停止闪购</button>
+              <span class="flash-ctl-break" aria-hidden="true"></span>
               <button id="flash-resume" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Resume">继续</button>
               <button id="flash-open" class="btn small" type="button" data-en="Open Flash Sale Helper">打开闪购助手</button>
             </div>
@@ -1057,6 +1060,6 @@
   <script src="/static/flash.js?v=10"></script>
   <script src="/static/recap.js?v=4"></script>
   <script src="/static/conditions.js?v=2"></script>
-  <script src="/static/app.js?v=112"></script>
+  <script src="/static/app.js?v=113"></script>
 </body>
 </html>

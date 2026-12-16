@@ -48,18 +48,31 @@ def test_english_only_rules_never_reach_the_chinese_page(name):
 
 # L1 落下的英文专属规则（spec §11 第 1、2、4、7 条，外加「品牌标签先让」）。删掉任何一条，
 # 英文顶栏在 G10 的五档宽度上就又放不下了——而 G10 只在 CI 的 macOS 跑器上跑
+# 直播画面换新布局后，顶栏的几条英文专属规则没有对应物了（品牌先缩、小格按宽度换样子、换主播只剩图标，现在对两种语言一视同仁，
+# 见下面 NEW_LAYOUT_RULES）；还在的英文专属规则（正文字体、首帧先藏、中文页专属块、换主播列表的名字宽度）照旧钉着
 L1_RULES = {
     "style.css": [
         'html[lang="en"] body',
-        'html[lang="en"] .active-brand-tag',
-        'html[lang="en"] .ctl-font .a-small',
-        'html[lang="en"] .ctl-font .a-large',
-        'html[lang="en"] #share-btn .btn-label',
-        'html[lang="en"] #share-btn .btn-count',
+        'html[lang="en"]:not(.i18n-done) body',
+        'html[lang="en"] .zh-page-only',
         'html[lang="en"] .sc-item .sc-name',
     ],
     "viewer.css": ['html[lang="en"] body'],
 }
+
+# 原来靠英文专属规则挤进顶栏的那几件事，现在由不分语言的规则做：品牌比主播名先缩、小格各档宽度的样子（简称 + 灯 + 字 /
+# 数字 / 只有图标）、换主播窄了只剩图标。删掉任何一条，状态条在 1200 / 960 / 860 这几档上就又放不下了。
+# 具体宽度和数值在 tests/live-bar.test.mjs、float-button.test.mjs、flash-button.test.mjs 里钉住
+NEW_LAYOUT_RULES = [
+    ".active-brand-tag",
+    ".active-brand-tag:not(.hidden)",
+    ".chip-state",
+    ".chip-n",
+    ".chip-name",
+    ".chip .i",
+    "#switch-btn .lbl",
+    "#switch-btn .i",
+]
 
 
 @pytest.mark.parametrize("name", sorted(L1_RULES))
@@ -70,28 +83,40 @@ def test_the_english_layout_rules_are_there(name):
     assert not missing, "{} 里少了这些英文版面规则：{}".format(name, missing)
 
 
-# 中文专属的规则（目前只有顶栏「浮窗」两个字，docs/i18n-style.md §4.2）挂在 html[lang^="zh"] 下，
-# 同样的陷阱：选择器列表只给第一项加前缀，第二项就连英文页一起改了。英文页的顶栏只量英文页（G10 的
-# live-float@宽度），所以这里静态查；写法和上面英文那条一样
+# 中文专属的规则（以前是顶栏「浮窗」两个字，docs/i18n-style.md §4.2）挂在 html[lang^="zh"] 下，
+# 同样的陷阱：选择器列表只给第一项加前缀，第二项就连英文页一起改了。写法和上面英文那条一样。
+# 换新布局后小格（含浮窗、闪购）按宽度换样子，两种语言走同一套规则，style.css 里已经没有中文专属的规则了；
+# 解析和检查本身仍然钉着（下面先用一段现成的样式表验一遍），再加一条：以后谁再写中文专属规则，每一项都得带前缀
 ZH = 'html[lang^="zh"]'
+
+
+def test_chinese_only_rules_never_reach_the_english_page_parser_check():
+    css = """a { color: red; }
+    html[lang^="zh"] .p, .q { display: none; }
+    html[lang^="zh"] .r { display: none; }"""
+    chinese = [sel for sel in selector_lists(css) if any(ZH in part for part in sel)]
+    assert chinese == [['html[lang^="zh"] .p', ".q"], ['html[lang^="zh"] .r']]
+    assert [sel for sel in chinese if not all(part.startswith(ZH) for part in sel)] == [['html[lang^="zh"] .p', ".q"]]
 
 
 def test_chinese_only_rules_never_reach_the_english_page():
     lists = selector_lists((WEB_DIR / "style.css").read_text(encoding="utf-8"))
     chinese = [sel for sel in lists if any(ZH in part for part in sel)]
-    assert chinese, "style.css 里一条中文专属的规则都没找到，检查解析"
     leaked = [sel for sel in chinese if not all(part.startswith(ZH) for part in sel)]
     assert not leaked, "这些选择器列表里有一项没带 {} 前缀，会连英文页一起改：{}".format(ZH, leaked)
 
 
-def test_the_chinese_float_label_rules_are_there():
-    """删掉任何一条，中文页的「浮窗」就又只剩图标（或者露字时图标和文字一起挤进顶栏）。
-    宽度范围和各规则的内容在 tests/float-button.test.mjs 里钉住。"""
-    selectors = {part for sel in selector_lists((WEB_DIR / "style.css").read_text(encoding="utf-8"))
-                 for part in sel}
-    base = ZH + " body:not(.has-alert-tag) #float-btn"
-    missing = [s for s in (base, base + " .i", base + " .btn-label") if s not in selectors]
-    assert not missing, "style.css 里少了这些中文版的浮窗规则：{}".format(missing)
+def test_the_chip_label_rules_do_not_depend_on_the_page_language():
+    """原来中文页的「浮窗」「闪购」两个字要靠中文专属规则露出来（删掉就又只剩图标）。现在小格各档宽度的样子不分语言：
+    这些规则都在，而且没有哪一条是只给某一种语言的（挂 html[lang…] 的）。"""
+    lists = selector_lists((WEB_DIR / "style.css").read_text(encoding="utf-8"))
+    selectors = {part for sel in lists for part in sel}
+    missing = [s for s in NEW_LAYOUT_RULES if s not in selectors]
+    assert not missing, "style.css 里少了这些不分语言的版面规则：{}".format(missing)
+    chip_rules = [sel for sel in lists if any(("chip" in part or "#float-btn" in part or "#flash-btn" in part
+                                                or "#switch-btn" in part or "active-brand-tag" in part) for part in sel)]
+    assert chip_rules
+    assert not [sel for sel in chip_rules if any("html[lang" in part for part in sel)], "小格、品牌、换主播的规则不该只给一种语言"
 
 
 def test_the_alert_tag_class_the_float_label_waits_on_is_set_by_app_js():

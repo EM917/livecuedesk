@@ -13,7 +13,9 @@ INDEX = Path(__file__).resolve().parent.parent / "web" / "index.html"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 # 直播中才出现的：待机页面和连不上的页面上都不能有它们
-LIVE_ONLY = ("guard-bar", "guard-drawer", "guard-state", "guard-reenable-cap", "comment-fab-guard")
+# （弹幕栏收起按钮 #comment-fab 和它上面的留意小标 #comment-fab-guard 没了；新界面里弹幕格标题行下面
+#  「弹幕 / 留意」两页的切换条 #comment-switch 是同一类东西——只有留意开着、直播中才露出来——换它顶这一位）
+LIVE_ONLY = ("guard-bar", "guard-drawer", "guard-state", "guard-reenable-cap", "comment-switch")
 # 其余带 hidden 起步的：按状态才露出来
 STARTS_HIDDEN = LIVE_ONLY + ("guard-body", "guard-reenable", "guard-key-row", "guard-privacy", "guard-clear-auto",
                              "guard-pane-marked")

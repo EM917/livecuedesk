@@ -279,8 +279,11 @@
       });
     });
     condsEl.classList.toggle("empty", !all.length);
-    condsEl.classList.toggle("has-toggle", all.length > 0);
-    if (condToggle) condToggle.classList.toggle("hidden", !all.length);
+    // 只有一条、又没有折起来的部分（状态横幅、持续提示那种「显示全部步骤」）时，右边不要箭头：展开也看不到更多
+    var folded = all.length === 1 && condNodes(all[0]).some(function (n) { return !!n.querySelector(".banner-more"); });
+    var showToggle = all.length > 1 || folded;
+    condsEl.classList.toggle("has-toggle", showToggle);
+    if (condToggle) condToggle.classList.toggle("hidden", !showToggle);
     paintCondToggle();
     paintMasterLamp();
   }
@@ -379,6 +382,7 @@
   var shareAddrChanged = document.getElementById("share-addr-changed");
   var shareNote = document.getElementById("share-note");
   var shareIpList = document.getElementById("share-ip-list");
+  var shareFirstNote = document.getElementById("share-first-note");
   // 浮层标题旁的 ⓘ：三段「手机连不上时」的排查说明，跟首页输入框旁那颗同一种收放
   bindRow(shareHelpBtn, shareHelp);
 
@@ -1241,7 +1245,14 @@
   function putFooterNote(note) {
     if (footerTimer) clearTimeout(footerTimer);
     footerNote = note;
-    versionEl.textContent = " · " + note.text;
+    // 分隔的「 · 」单独一层：首页接在版权后面照旧露着；直播画面里页脚只露这句提示（版权不显示），那层藏起来（style.css）。
+    // 拼起来的字和原来逐字相同
+    versionEl.textContent = "";
+    var sep = document.createElement("span");
+    sep.className = "foot-sep";
+    sep.textContent = " · ";
+    versionEl.appendChild(sep);
+    versionEl.appendChild(document.createTextNode(note.text));
     versionEl.classList.add("noting");
     if (copyrightEl && copyrightEl.classList) copyrightEl.classList.add("noting");
     footerTimer = setTimeout(endFooterNote, note.ms);
@@ -1285,6 +1296,11 @@
     Object.keys(vars).forEach(function (name) {
       document.documentElement.style.setProperty(name, vars[name]);
     });
+    // 滑块的填色（设计画法：填过的一段绿、空的一段灰）跟着值走：写一个百分比变量，不量任何东西
+    if (fontSlider && fontSlider.style && typeof fontSlider.style.setProperty === "function") {
+      var lo = Number(fontSlider.getAttribute("min")) || 20, hi = Number(fontSlider.getAttribute("max")) || 60;
+      fontSlider.style.setProperty("--slider-fill", Math.max(0, Math.min(100, (Number(size) - lo) / (hi - lo) * 100)) + "%");
+    }
     // 每条字幕、弹幕跟着变高变矮，列表的盒子却不一定变（ResizeObserver 不回调）：正跟随的两栏再贴一次底（两个函数自己看跟随状态）
     resync();
     resyncComments();
@@ -2115,15 +2131,30 @@
   function showOnLiveBar(msg, receivedAt) {
     cancelLiveHold();
     liveBar.classList.remove("hidden");
+    // 还在等译文、先放原文时：大字灰（别把原文当成译文读），下面小字写「翻译中…」（界面文字，不是字幕）；译文到了再换
+    var waiting = !msg.translated && msg.translate_state === "pending";
     liveTranslated.textContent = msg.translated || msg.original || "";
-    liveOriginal.textContent = msg.translated ? (msg.original || "") : "";
-    liveOriginal.classList.toggle("hidden", !msg.translated);
+    liveTranslated.classList.toggle("pending", waiting);
+    markBody(liveOriginal, !waiting);
+    liveOriginal.textContent = msg.translated ? (msg.original || "") : waiting ? L("翻译中…", "Translating…") : "";
+    liveOriginal.classList.toggle("hidden", !msg.translated && !waiting);
     liveBarId = msg.id;
+    markOnAir(msg.id);
     paintFrameTag(msg);
     paintLiveState(msg);
     paintLiveAsr(msg);
     liveAudioEndAt = captionAudioEndAt(msg, receivedAt);
     paintLiveLag();
+  }
+
+  // 正在取景框里的那一句：它在历史里的那张卡片加 .on-air，直播画面里藏起来（设计稿的历史不含当前句，style.css）。
+  // 只加减一个类，不动跟随（滚动、「回到最新」、新来几条的数都照旧）；取景框收起（回首页、清空、换场）就去掉。
+  // 字幕记录、导出是后端写的，不读页面
+  var onAirCard = null;
+  function markOnAir(id) {
+    if (onAirCard) onAirCard.classList.remove("on-air");
+    onAirCard = id != null ? (cardsById[id] || null) : null;
+    if (onAirCard) onAirCard.classList.add("on-air");
   }
 
   // 只有「明确在翻译中、还没有译文」的一句才等。skipped（同语言、不用翻译）、一到就带着结局的、
@@ -2229,6 +2260,8 @@
   function hideLiveBar() {
     cancelLiveHold();
     liveBar.classList.add("hidden");
+    liveTranslated.classList.remove("pending");
+    markOnAir(null);
     paintFrameTag(null);
     liveBarId = null;
     liveAudioEndAt = null;
@@ -2304,9 +2337,20 @@
       // 小字永远是西语原文（从卡片取）。以前拿当前大字顶上去：第二次译文
       // （重译）到来时大字已经是中文，顶栏就变成两行中文，原文不见了
       var origEl = card ? card.querySelector(".orig") : null;
-      liveOriginal.textContent = origEl ? origEl.textContent : liveOriginal.textContent;
-      liveOriginal.classList.remove("hidden");
+      // 先放原文、小字写着「翻译中…」的那一句：小字换回原文（卡片上的），大字不再是灰的
+      var wasWaiting = liveTranslated.classList.contains("pending");
+      liveOriginal.textContent = origEl ? origEl.textContent : wasWaiting ? "" : liveOriginal.textContent;
+      markBody(liveOriginal, true);
+      liveOriginal.classList.toggle("hidden", !liveOriginal.textContent);
       liveTranslated.textContent = msg.translated;
+      liveTranslated.classList.remove("pending");
+    } else if (liveBarId === msg.id && msg.translate_state && msg.translate_state !== "pending"
+               && liveTranslated.classList.contains("pending")) {
+      // 确定不会有译文了（失败、跳过……）：大字照旧是原文，不再是灰的；「翻译中…」收起，角标说结局
+      liveTranslated.classList.remove("pending");
+      liveOriginal.textContent = "";
+      markBody(liveOriginal, true);
+      liveOriginal.classList.add("hidden");
     }
     // 角标跟着这一句的翻译状态走。只带 strong_state 的重译进度消息不动它——和 applyTranslation
     // 对卡片的处理一致（那类消息不带 translate_state，没有话可说）
@@ -2453,15 +2497,26 @@
     head.appendChild(tierTag);
     // 词条和主播名是名字，各包一层 translate="no"。外面再套一个 span：.alert-head 是 flex，
     // 原来这一整段文字是一个匿名 flex 项，拆成几个直接子节点会多出几道 gap
+    // 三段各包一层（词、主播、时间），样式按段上（词加粗、主播和时间常规灰、时间靠右等宽）；拼起来的字和原来逐字相同
     var headText = document.createElement("span");
+    headText.className = "alert-headtext";
     // 英文引用用户内容用弯双引号（docs/i18n-style.md §2.2）
-    headText.appendChild(document.createTextNode(L("「", "“")));
-    headText.appendChild(nameSpan(String(msg.term)));   // 与原来的字符串拼接逐字相同
-    headText.appendChild(document.createTextNode(L("」 ", "” ") +
-      pad(ts.getHours()) + ":" + pad(ts.getMinutes()) + ":" + pad(ts.getSeconds())));
+    var termEl = document.createElement("span");
+    termEl.className = "alert-term";
+    termEl.appendChild(document.createTextNode(L("「", "“")));
+    termEl.appendChild(nameSpan(String(msg.term)));   // 与原来的字符串拼接逐字相同
+    termEl.appendChild(document.createTextNode(L("」", "”")));
+    headText.appendChild(termEl);
+    var timeEl = document.createElement("span");
+    timeEl.className = "alert-time";
+    timeEl.textContent = " " + pad(ts.getHours()) + ":" + pad(ts.getMinutes()) + ":" + pad(ts.getSeconds());
+    headText.appendChild(timeEl);
     if (msg.streamer) {
-      headText.appendChild(document.createTextNode(" "));
-      headText.appendChild(nameSpan("@" + msg.streamer));
+      var whoEl = document.createElement("span");
+      whoEl.className = "alert-who";
+      whoEl.appendChild(document.createTextNode(" "));
+      whoEl.appendChild(nameSpan("@" + msg.streamer));
+      headText.appendChild(whoEl);
     }
     head.appendChild(headText);
     item.appendChild(head);
@@ -2706,6 +2761,8 @@
       commentHeadTone = "fail";
     } else {
       title = L("未连接", "Not connected");
+      // 没有原因、也不在重连：标题行已经写「未连接」，下面那行不再重复（只在有原因或在重连时出现）
+      cls += " hidden";
       emptyText = L("开播后自动连接评论流", "Comments connect when the stream starts.");
       commentHeadWord = title;
       commentHeadTone = "";
@@ -2745,7 +2802,7 @@
     var n = commentsNewWhileCollapsed;
     var text = review ? LN(guardRedUnseen, guardRedUnseen + " 件需要留意", "1 to review", guardRedUnseen + " to review")
       : collapsed ? (n ? L(commentHeadWord + " · 新 " + n + " 条", commentHeadWord + " · " + n + " new") : commentHeadWord)
-      : (mode ? commentHeadWord + " · " + mode : commentHeadWord);
+      : (mode && commentHeadTone === "on" ? commentHeadWord + " · " + mode : commentHeadWord);   // 没连上时只写「未连接」
     if (commentHeadState.textContent !== text) commentHeadState.textContent = text;
     commentHeadState.title = text;
     commentHeadState.classList.toggle("is-warn", review);
@@ -2785,10 +2842,12 @@
     var head = document.createElement("div");
     head.className = "cmt-head";
     var ts = new Date((msg.ts || Date.now() / 1000) * 1000);
-    head.appendChild(nameSpan(msg.user || ""));   // 观众名
+    head.appendChild(nameSpan(msg.user || ""));   // 观众名（昵称，普通字体、不加 @）
     relTags(msg.rel).forEach(function (tag) { head.appendChild(tag); });
-    head.appendChild(document.createTextNode(" " +
-      pad(ts.getHours()) + ":" + pad(ts.getMinutes()) + ":" + pad(ts.getSeconds())));
+    var timeEl = document.createElement("span");   // 时间：靠右、等宽（style.css .cmt-time），字照旧
+    timeEl.className = "cmt-time";
+    timeEl.textContent = " " + pad(ts.getHours()) + ":" + pad(ts.getMinutes()) + ":" + pad(ts.getSeconds());
+    head.appendChild(timeEl);
     item.appendChild(head);
 
     // 译文行：pending 时占位提示，same/skipped 时直接就是原文本身（不会再更新）
@@ -3767,6 +3826,9 @@
     conds.removePrefix("incident:", keys.map(function (k) { return "incident:" + k; }));
     keys.forEach(function (k) {
       var lv = incidents[k].level;
+      // 「电脑休眠了约 N 分钟」说的是过去的事：状态行里算普通的一条（排在要留意的后面）。只改它在状态行里的级别和次序，
+      // 出现、消失、能不能关照旧
+      if (k === "session:clock_gap") lv = "info";
       conds.set("incident:" + k, lv === "error" ? "fail" : lv === "info" ? "info" : "attn", { node: rows[k] });
     });
     // 同一句话只说一遍：状态横幅（U6）和页脚正在显示的服务端提示（改发 Google 时后端 notice 和持续提示各发
@@ -4087,6 +4149,7 @@
     // 顶栏按钮同一个状态写的是「开着」（updateShareBtn），这里跟着改成
     // 「开着/关着」，别再各写各的（pm.md #3）
     shareState.textContent = on ? L("开着", "On") : L("关着", "Off");
+    if (shareFirstNote) shareFirstNote.classList.toggle("hidden", on);   // 「第一次打开时…」只在关着时说
     shareState.className = "share-state " + (on ? "on" : "off");
     shareToggle.classList.toggle("hidden", on);   // 打开后靠卡片里的「关闭」按钮，不重复放一个
 
@@ -4163,15 +4226,9 @@
     }
     if (state.ip) shareLastIp = state.ip;
 
-    // A8：从关到开的这一刻，一次性提示系统可能弹出的网络权限确认框；
-    // 覆盖掉上面刚设的正常描述，下一次真实状态广播到达（如 A9 的地址重发）会把它换回来
-    if (justOpened) {
-      if (sharePanel) sharePanel.scrollTop = 0;   // 面板顶部那句提示第一眼看得到
-      shareDesc.textContent = L("第一次打开时，系统可能弹出是否允许接受网络连接的确认框（macOS）" +
-        "或防火墙提示（Windows），请选允许。",
-        "The first time you turn this on, macOS may ask to allow incoming network connections, " +
-        "or Windows Firewall may ask for access. Choose Allow.");
-    }
+    // A8：系统可能弹出的网络权限确认框，改成开之前就说（#share-first-note，关着时露出），开着以后不再盖掉正常描述。
+    // 从关到开的这一刻照旧把面板滚回顶上
+    if (justOpened && sharePanel) sharePanel.scrollTop = 0;
     shareOn = on;
   }
 
@@ -4341,6 +4398,9 @@
     // 换主播面板只在直播中/连接中才能打开，这时唯一可能在途的 pendingStart
     // 只会是换主播自己刚发的那条（开始面板此刻已经隐藏，发不出新的）
     switchConfirmBtn.disabled = label.disabled || !!pendingStart;
+    // 第二下（「再点一次：改听 @B」）武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
+    if (switchArmState && switchArmState.armed && switchArmState.target && !label.disabled) switchConfirmBtn.dataset.confirm = "1";
+    else delete switchConfirmBtn.dataset.confirm;
     if (switchHint) {
       switchHint.textContent = switchArmState.target
         ? L("切换期间两个主播都没有字幕，直到 @" + switchArmState.target + " 出现第一句。",
@@ -4664,6 +4724,11 @@
       var shown = flashSeenAtOpen !== undefined ? flashUnread(flashState.alerts, flashSeenAtOpen) : unread;
       flashCountdowns = renderFlashPanel(document, flashEls, flashState,
                                          { now: Date.now(), expanded: flashExpanded, unread: shown, gated: flashStartGated });
+      // 那一格标题行平静（运行中）时写「运行中 · 进行中 N」（小格上已有这个数）；要处理、暂停、没在运行照旧是 flash.js 的词
+      if (flashEls.state && flashEls.state.getAttribute("data-tone") === "ok") {
+        var ongoing = flashCount("live");
+        flashEls.state.textContent = L("运行中 · 进行中 " + ongoing, "Running · " + ongoing + " ongoing");
+      }
     }
     paintFlashControls();
   }
@@ -4692,6 +4757,11 @@
       flashCtlShown = showing;
     }
     renderFlashControls(document, flashCtlEls, view);
+    // 「再点一次开始」武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
+    if (flashCtlEls.start) {
+      if (ui.armed && view.start.shown && !view.start.disabled) flashCtlEls.start.dataset.confirm = "1";
+      else delete flashCtlEls.start.dataset.confirm;
+    }
     // 按下的那颗变成不能点（正在发送…）或藏起来（开始运行了，换成停止）时，焦点挪到这一排本身（#flash-ctl 带
     // tabindex="-1"），不滚动：键盘和读屏的人不会掉出浮层、掉回页面开头（同「还有 N 个」挪到商品列表的做法）。
     // 只看重画前焦点在哪：真浏览器里按钮一禁用，焦点就可能已经回到 body
@@ -4843,7 +4913,7 @@
       flashCell.classList.toggle("hidden", !flashState);
       flashCell.classList.toggle("open", open);
     }
-    if (dockEl) dockEl.classList.toggle("home-sheet", sheet);
+    syncHomeSheet();
     if (flashBtn) {
       flashBtn.classList.toggle("sheet-open", sheet);
       flashBtn.setAttribute("aria-expanded", open ? "true" : "false");
@@ -4854,6 +4924,7 @@
     if (!flashPanel || !flashState) return;
     // 直播中：手机同看、换主播的整列面板盖着停靠栏，先让开（用键盘点不会有「点外面」那一下）；首页：和别的浮层互斥
     closeOtherPopovers(streamActive ? null : (dockEl || flashCell));
+    if (!streamActive) closeAlertSheet();   // 和首页的报警整列面板互斥（两个登记的都是 #dock）
     if (streamActive) {
       flashCellOpen = true;
       lsSet("flashPanelOpen", "1");
@@ -5025,8 +5096,6 @@
     var show = streamActive && alertsEnabled;
     // 「报警开着」仍由 body 的类告诉样式表（以前顶栏要据此给「浮窗」两个字让位，新界面里没有样式再用它）
     document.body.classList.toggle("has-alert-tag", !!show);
-    if (alertBtn) alertBtn.classList.toggle("hidden", !streamActive);
-    alertPanel.classList.toggle("hidden", !streamActive);
     paintAlertHead();
   }
 
@@ -5044,10 +5113,23 @@
     if (alertList.querySelector(".tier-variant")) return "warn";
     return alertList.children.length ? "on" : "";
   }
+  // 首页：页面上还留着上一场没清的报警时，状态条照样有报警小格（中性：空心灯加数字，标志的灯不因它变色），
+  // 点开是整列面板（和首页的闪购小格同一种做法：#dock.home-sheet.sheet-alerts 只露这一格）；清空了小格就没了。
+  // 直播中照旧：小格一直在，那一格在停靠栏里
+  var alertSheetOpen = false;
+  var alertCloseBtn = document.getElementById("alert-close");
+  var alertMenuBtnEl = document.getElementById("alert-menu-btn");
+  var alertMenu = document.getElementById("alert-menu");
   function paintAlertHead() {
     if (!alertStateEl) return;
     var n = alertList.children.length;
-    var tone = n ? alertWorst() : (alertsEnabled ? "on" : "");
+    if (!streamActive && !n && alertSheetOpen) closeAlertSheet();      // 清空了：首页的整列面板跟着关、小格没了
+    if (alertBtn) alertBtn.classList.toggle("hidden", !(streamActive || n > 0));
+    alertPanel.classList.toggle("hidden", !(streamActive || alertSheetOpen));
+    if (alertMenuBtnEl) alertMenuBtnEl.classList.toggle("hidden", !n);  // 没有报警时标题行不要「⋯」（里面只有清空报警）
+    if (!n && alertMenu && isPopoverOpen(alertMenu)) closePanelMenus();
+    // 首页那些是上一场的事：中性（空心灯，不上红黄）
+    var tone = !streamActive ? "" : n ? alertWorst() : (alertsEnabled ? "on" : "");
     var head = n ? LN(n, n + " 条报警", "1 alert", n + " alerts")
                  : !alertsEnabled ? L("关闭", "Off")
                  : watchlistCount > 0 ? L("开启 · 词表 " + watchlistCount + " 条", "On · " + watchlistCount + " terms")
@@ -5081,16 +5163,52 @@
     setPanelChevron(alertToggleBtn, open);
     if (alertBtn) alertBtn.setAttribute("aria-expanded", open ? "true" : "false");
   }
+  // 首页的报警整列面板：开（点报警小格）、关（×、Esc、点外面、打开别的浮层、清空了、开播）
+  function openAlertSheet() {
+    closeOtherPopovers(dockEl);
+    closeFlashSheet();                // 和首页的闪购整列面板互斥（两个登记的都是 #dock，互斥要自己关）
+    alertSheetOpen = true;
+    alertPanel.classList.remove("hidden");
+    syncHomeSheet();
+    focusPanel(alertPanel);
+  }
+  function closeAlertSheet() {
+    if (!alertSheetOpen) return;
+    alertSheetOpen = false;
+    if (!streamActive) alertPanel.classList.add("hidden");
+    syncHomeSheet();
+  }
+  // 首页那一整列（#dock.home-sheet）现在是哪一格：闪购（.sheet-flash）或报警（.sheet-alerts），都不开就不显示
+  function syncHomeSheet() {
+    if (!dockEl) return;
+    var flash = !streamActive && flashSheetOpen && !!flashState;
+    var alerts = !streamActive && alertSheetOpen;
+    dockEl.classList.toggle("home-sheet", flash || alerts);
+    dockEl.classList.toggle("sheet-flash", flash);
+    dockEl.classList.toggle("sheet-alerts", alerts);
+    if (alertBtn) {
+      alertBtn.classList.toggle("sheet-open", alerts);
+      if (!streamActive) alertBtn.setAttribute("aria-expanded", alerts ? "true" : "false");
+      else alertBtn.setAttribute("aria-expanded", alertCellOpen ? "true" : "false");
+    }
+  }
   alertPanel.classList.toggle("open", alertCellOpen);
   setPanelChevron(alertToggleBtn, alertCellOpen);
   if (alertBtn) alertBtn.setAttribute("aria-expanded", alertCellOpen ? "true" : "false");
   if (alertToggleBtn) alertToggleBtn.addEventListener("click", function () { setAlertCellOpen(!alertCellOpen); });
-  // 点报警小格：展开那一格、滚到看得见；已经展开就不动（绝不因为点小格而收起）
+  // 点报警小格：直播中展开那一格、滚到看得见，已经展开就不动（绝不因为点小格而收起）；首页开 / 关整列面板
   if (alertBtn) alertBtn.addEventListener("click", function () {
+    if (!streamActive) {
+      if (alertSheetOpen) closeAlertSheet(); else openAlertSheet();
+      return;
+    }
     closeOtherPopovers(null);   // 手机同看、换主播的整列面板盖着停靠栏：先让开（用键盘点不会有「点外面」那一下）
     if (!alertCellOpen) setAlertCellOpen(true);
     revealPanel(alertPanel);
   });
+  if (alertCloseBtn) alertCloseBtn.addEventListener("click", closeAlertSheet);
+  // 首页的报警整列面板登记成浮层（同首页闪购那一列，同一个 #dock）：Esc、点外面、打开别的浮层都关它，Esc 后焦点回到报警小格
+  registerPopover(dockEl || alertPanel, alertBtn, closeAlertSheet, function () { return !streamActive && alertSheetOpen; });
 
   // 本场品牌标签：config.active_brand（{id, name} 或 null）来自 hello/config
   // 广播，见 app/pipeline.py _active_brand_info。只存显示名——标签只负责
@@ -5113,16 +5231,18 @@
     var show = streamActive && !!activeBrandName;
     activeBrandTag.classList.toggle("hidden", !show);
     if (show) {
-      activeBrandTag.textContent = L("品牌 · ", "Brand · ");
+      // 状态条上只写名字（前面那道竖线已经把它和主播分开），「品牌」两个字放进悬停提示（设计稿 title="Brand"）。
+      // 悬停提示只写这两个字、不带名字：名字是数据，夹进界面提示的属性里英文页的检查分不开（tests/i18n_dom/scan.js mirrorsData）
+      activeBrandTag.textContent = "";
       activeBrandTag.appendChild(nameSpan(activeBrandName));   // 品牌名（标签是 inline-block，省略号照样生效）
-      activeBrandTag.title = activeBrandName;
+      activeBrandTag.title = L("品牌", "Brand");
     }
     if (stageBrand) {
       stageBrand.classList.toggle("hidden", !show);
       stageBrand.textContent = "";
       if (show) {
         stageBrand.appendChild(nameSpan(activeBrandName));   // 品牌名
-        stageBrand.title = activeBrandName;
+        stageBrand.title = L("品牌", "Brand");                // 同状态条：悬停提示写「品牌」
       }
     }
   }
@@ -5453,6 +5573,11 @@
       flashSheetOpen = false;
       syncFlashShown();
     }
+    if (alertSheetOpen) {
+      alertSheetOpen = false;
+      syncHomeSheet();
+    }
+    paintAlertHead();
     clearRoomInputError();  // 开始面板要收起了；回到首页时输入框里多半已是服务端回填的地址，旧提示不再对得上
     syncNoticeBars();       // 开播：「有新版本」「迁移旧词表」两条先收起（更新进行中的除外）
   }

@@ -271,11 +271,16 @@ test("桌面：状态胶囊、本场品牌、品牌下拉——只把名字那�
   assert.equal(kind(status), null, "「直播中」是界面文字，胶囊本身不标");
   assert.deepEqual(nameTexts(status), ["@maria.ventas"]);
 
+  // 12-16 起状态条上只写名字，「品牌」两个字是悬停提示（设计稿 title="Brand"）；字幕区标题行那一份同样
   const brand = page.el("active-brand-tag");
-  assert.equal(brand.textContent, "品牌 · 中文品牌");
-  assert.equal(brand.title, "中文品牌");
+  assert.equal(brand.textContent, "中文品牌");
+  assert.equal(brand.title, "品牌");
   assert.equal(kind(brand), null);
   assert.deepEqual(nameTexts(brand), ["中文品牌"]);
+  const stageBrand = page.el("stage-brand");
+  assert.equal(stageBrand.textContent, "中文品牌");
+  assert.equal(stageBrand.title, "品牌");
+  assert.deepEqual(nameTexts(stageBrand), ["中文品牌"]);
 
   for (const id of ["brand-select", "switch-brand-select"]) {
     const opts = page.el(id).options.map((o) => [o.textContent, kind(o)]);
@@ -304,6 +309,9 @@ test("桌面：报警的词条、主播名是名字；原话、译文是正文�
   assert.equal(head.children[1].textContent, "「milagro」 " + hhmmss(T + 1) + " @maria.ventas");
   assert.deepEqual(nameTexts(head), ["milagro", "@maria.ventas"]);
   assert.equal(byClass(second, "alert-head").children[1].textContent, "「cura」 " + hhmmss(T + 2));
+  // 12-16 起那一段里再分三层（词加粗、时间靠右等宽、主播灰），拼起来的字照旧；名字照旧只有词条和主播名两截
+  assert.deepEqual(head.children[1].children.map((c) => c.className), ["alert-term", "alert-time", "alert-who"]);
+  assert.equal(byClass(head, "alert-time").textContent, " " + hhmmss(T + 1));
   assert.equal(kind(byClass(first, "alert-ctx")), "body");
 
   const zh = byClass(first, "alert-zh");
@@ -555,11 +563,11 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
     ["中文品牌", "李四", "王五", "治愈", "大家好", "你们好", "这是奇迹", "这能治愈", "全部免费", "多少钱", "好看"],
     [["翻译中…", /div\.trans$/], ["翻译中…", /div\.alert-zh$/], ["翻译中…", /div\.cmt-zh$/],
      ["译文失败（超时）——请看下面的原话", /div\.alert-zh$/],
-     ["直播中 ·", /span#status-text/], ["品牌 ·", /#active-brand-tag/], ["不限（默认）", /option$/],
+     ["直播中 ·", /span#status-text/], ["品牌", /#active-brand-tag\.active-brand-tag @title$/], ["不限（默认）", /option$/],
      ["（当前）", /button\.recent-chip > span$/], ["早于 30 天的会话审计日志（3 个文件）", /span\.disk-name$/],
      ["识别音频片段（4 段，不含本场）", /span\.disk-name$/],
      ["点击开始翻译 @maria.ventas", /button\.recent-chip @title$/],
-     ["疑似", /span\.alert-tier$/], ["」 " + hhmmss(T + 2), /div\.alert-head > span$/],
+     ["疑似", /span\.alert-tier$/], ["」", /div\.alert-head > span\.alert-headtext > span\.alert-term$/],   // 12-16 起词、时间、主播各包一层：引号在词那层里，时间那层没有中文
      ["重译", /button\.redo$/], ["翻译失败", /div\.meta > span\.lang-chip$/],
      ["重译", /button\.cmt-redo$/], ["弹幕重译需要 Claude 引擎", /button\.cmt-redo @title$/]]);
 });

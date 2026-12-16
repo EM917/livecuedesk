@@ -5,9 +5,15 @@
 //   3. 「留意」开着时收起弹幕格：状态行那一条回到「查看」，再点一下弹幕格展开并在「留意」页（复查 S2）；
 //   4. 跟随最新（「最怕」第 1 条）：#history、#comment-list 的大小变了（长句、状态行展开、页脚长高…），正跟随的再贴一次底，
 //      往上翻着看的（离底超过 120px）不动。假页面没有版面：scrollHeight / clientHeight / scrollTop 由测试给。
+//   5. 首页的报警小格：上一场没清的报警回到首页照样有小格（中性），点开是整列面板（同首页闪购那一列，两者互斥，
+//      Esc / 点外面 / × 关），清空了小格就没了；直播中照旧是停靠栏里的一格。报警关着时小格照露、写「关闭」、空心灯；
+//   6. 正在取景框里的那一句：历史里那张卡片加 .on-air（直播画面里藏起来），换句挪到新的那张，回首页去掉；卡片本身不删，
+//      跟随用的计数不变；
+//   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「再点一次开始」、换主播「再点一次：改听 @B」；
+//   8. 状态行：只有一条、又没有折起来的部分时不要右边的箭头；「电脑休眠过」那条按普通的一条排（在要留意的后面）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadDesktop, hello, caption, T } from "./desktop-page.mjs";
+import { loadDesktop, hello, caption, T, web } from "./desktop-page.mjs";
 import { SAMPLE, st } from "./flash-fixtures.mjs";
 
 const calm = (extra = {}) => st(Object.assign({ attention: [], alerts: [],
@@ -15,6 +21,8 @@ const calm = (extra = {}) => st(Object.assign({ attention: [], alerts: [],
 const hidden = (page, id) => page.el(id).classList.contains("hidden");
 const sentFind = (page) => page.sent.filter((m) => m.type === "flash_find");
 const attn = (page) => page.el("flash-btn").classList.contains("attn");
+const has = (page, id, cls) => page.el(id).classList.contains(cls);
+const alertMsg = (id, tier) => ({ type: "alert", alert_id: id, term: "cura", tier, ts: T, matched: "cura", session: "s1", context: "esto cura" });
 
 for (const lang of ["zh", "en"]) {
   const name = (s) => s + "（" + lang + "）";
@@ -127,4 +135,223 @@ for (const lang of ["zh", "en"]) {
     assert.equal(hist.scrollTop, 500, "往上翻着看的字幕历史不被拽回底部");
     assert.equal(list.scrollTop, 300, "往上翻着看的弹幕列表不被拽回底部");
   });
+
+  test(name("首页的报警小格：上一场没清的报警回到首页照样有小格（中性），点开是整列面板；和闪购那一列互斥；Esc、点外面、× 关；清空了小格就没了"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true, flash_sale: calm(), status: { state: "idle", detail: "" } });
+    assert.ok(hidden(page, "alert-btn"), "首页、页面上没有报警：没有报警小格");
+    page.push({ type: "status", state: "live", detail: "" });
+    assert.ok(!hidden(page, "alert-btn") && !hidden(page, "alert-panel"), "直播中：小格和停靠栏里那一格都在");
+    page.push(alertMsg("a1", "exact"));
+    assert.ok(has(page, "alert-btn", "fail"), "直播中有精确命中：小格红");
+    page.push({ type: "status", state: "idle", detail: "" });       // 下播，报警没清
+    assert.ok(!hidden(page, "alert-btn"), "回到首页：还有没清的报警，小格照样在");
+    for (const c of ["lit", "warn", "fail"]) assert.ok(!has(page, "alert-btn", c), "首页那是上一场的事：中性，不上 " + c);
+    assert.equal(page.el("alert-lamp").className, "lamp", "空心灯");
+    assert.equal(page.el("alert-chip-n").textContent, "1", "带数字");
+    assert.ok(!has(page, "strip-mark", "fail"), "标志的灯不因它变红");
+    assert.ok(hidden(page, "alert-panel"), "没点开之前那一格不出来");
+    // 点开：整列面板只露报警那一格
+    page.el("alert-btn").click();
+    const dock = page.el("dock");
+    assert.ok(dock.classList.contains("home-sheet") && dock.classList.contains("sheet-alerts"), "整列面板，是报警那一格");
+    assert.ok(!dock.classList.contains("sheet-flash"));
+    assert.ok(!hidden(page, "alert-panel"));
+    assert.equal(page.el("alert-btn").getAttribute("aria-expanded"), "true");
+    assert.ok(has(page, "alert-btn", "sheet-open"));
+    // 和首页的闪购整列面板互斥
+    page.el("flash-btn").click();
+    assert.ok(dock.classList.contains("sheet-flash") && !dock.classList.contains("sheet-alerts"), "点闪购：换成闪购那一列");
+    assert.ok(hidden(page, "alert-panel"), "报警那一格收回去");
+    assert.equal(page.el("alert-btn").getAttribute("aria-expanded"), "false");
+    page.el("alert-btn").click();
+    assert.ok(dock.classList.contains("sheet-alerts") && !dock.classList.contains("sheet-flash"), "点回报警：闪购那一列关上");
+    assert.ok(hidden(page, "flash-panel"));
+    // Esc 关，焦点回到小格
+    let focused = 0;
+    page.el("alert-btn").focus = () => { focused += 1; };
+    page.dispatch("keydown", { key: "Escape" });
+    assert.ok(!dock.classList.contains("home-sheet") && hidden(page, "alert-panel"), "Esc 关上");
+    assert.equal(focused, 1, "焦点回到报警小格");
+    // 点外面关；点在这一列里面不关
+    page.el("alert-btn").click();
+    page.dispatch("pointerdown", { target: dock });
+    assert.ok(dock.classList.contains("sheet-alerts"), "点在这一列里面不关");
+    page.dispatch("pointerdown", { target: page.el("history") });
+    assert.ok(!dock.classList.contains("home-sheet"), "点外面关上");
+    // × 关
+    page.el("alert-btn").click();
+    page.el("alert-close").click();
+    assert.ok(!dock.classList.contains("home-sheet") && hidden(page, "alert-panel"), "× 关上");
+    // 再点一下小格也关（开着时小格是开关）
+    page.el("alert-btn").click();
+    page.el("alert-btn").click();
+    assert.ok(!dock.classList.contains("home-sheet"));
+    // 打开着清空：整列面板关上、小格没了
+    page.el("alert-btn").click();
+    page.el("clear-alerts").click();
+    assert.ok(hidden(page, "alert-btn"), "清空了：小格没了");
+    assert.ok(!dock.classList.contains("home-sheet") && hidden(page, "alert-panel"), "整列面板跟着关上");
+    // 再开播：照旧是停靠栏里的一格
+    page.push({ type: "status", state: "live", detail: "" });
+    assert.ok(!hidden(page, "alert-btn") && !hidden(page, "alert-panel"));
+    assert.ok(!dock.classList.contains("home-sheet"));
+  });
+
+  test(name("首页的报警整列面板开着时开播：整列面板收掉，那一格回到停靠栏；直播中点报警小格只展开不收起"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true, status: { state: "idle", detail: "" } });
+    page.push(alertMsg("a1", "variant"));
+    page.el("alert-btn").click();
+    assert.ok(page.el("dock").classList.contains("sheet-alerts"));
+    page.push({ type: "status", state: "live", detail: "" });
+    assert.ok(!page.el("dock").classList.contains("home-sheet") && !page.el("dock").classList.contains("sheet-alerts"));
+    assert.ok(!hidden(page, "alert-panel"), "直播中那一格在停靠栏里");
+    assert.ok(has(page, "alert-btn", "warn"), "直播中只有变体：小格黄");
+    page.el("alert-btn").click();
+    page.el("alert-btn").click();
+    assert.ok(has(page, "alert-panel", "open"), "点两下小格也不收起");
+    page.dispatch("keydown", { key: "Escape" });
+    assert.ok(!hidden(page, "alert-panel") && has(page, "alert-panel", "open"), "直播中那一格不是浮层：Esc 不碰它");
+  });
+
+  test(name("报警关着：直播中小格照露、写「关闭」、空心灯；没有报警时标题行没有「⋯」"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: false });
+    assert.ok(!hidden(page, "alert-btn"));
+    assert.equal(page.el("alert-mode-tag").textContent, T2("关闭", "Off"));
+    for (const c of ["lit", "warn", "fail"]) assert.ok(!has(page, "alert-btn", c), c);
+    assert.equal(page.el("alert-lamp").className, "lamp", "空心灯");
+    assert.ok(hidden(page, "alert-menu-btn"), "没有报警：标题行不要「⋯」（里面只有清空报警）");
+    page.push(alertMsg("a1", "exact"));
+    assert.ok(!hidden(page, "alert-menu-btn"), "有报警了：「⋯」出来");
+    page.el("clear-alerts").click();
+    assert.ok(hidden(page, "alert-menu-btn"));
+  });
+
+  test(name("正在取景框里的那一句：历史里那张加 .on-air，换句挪到新的那张；回首页、清空就去掉；卡片本身一直在"), () => {
+    const page = loadDesktop({ lang });
+    hello(page);
+    const cards = () => page.el("history").querySelectorAll(".cap");
+    const onAir = () => cards().filter((c) => c.classList.contains("on-air")).map((c) => c.querySelector(".orig").textContent);
+    page.push(caption(1, "uno"));
+    assert.deepEqual(onAir(), [], "还在等译文、大字幕还停在上一句（没有）：没有哪张在取景框里");
+    page.push({ type: "caption_update", id: 1, translated: T2("一", "one"), translate_state: "ok", quality: 1 });
+    assert.deepEqual(onAir(), ["uno"], "上了取景框的那一句");
+    page.push(caption(2, "dos", { translated: T2("二", "two"), translate_state: "ok" }));
+    assert.deepEqual(onAir(), ["dos"], "换句：挪到新的那张，上一张回到历史里");
+    assert.equal(cards().length, 2, "卡片一张不少（藏只靠样式）");
+    page.push(caption(3, "tres", { replay: true, translated: "x", translate_state: "ok" }));
+    assert.deepEqual(onAir(), ["dos"], "回放的句子不上取景框，也不挪");
+    page.push({ type: "status", state: "idle", detail: "" });
+    assert.deepEqual(onAir(), [], "回首页：取景框收起，那一句照样在历史里");
+    assert.equal(cards().length, 3);
+  });
+
+  test(name("两下确认的武装态：闪购「再点一次开始」、换主播「再点一次」都是红字红边（data-confirm），复原就去掉"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { flash_start_enabled: true,
+                  flash_sale: calm({ app_version: "0.9.0", running: false, paused_reason: "not_started" }) });
+    page.el("flash-btn").click();
+    const start = page.el("flash-start");
+    assert.ok(!hidden(page, "flash-start"));
+    assert.equal(start.dataset.confirm, undefined, "没武装：不红");
+    start.click();
+    assert.equal(start.textContent, T2("再点一次开始", "Click Again to Start"));
+    assert.equal(start.dataset.confirm, "1", "武装着：红字红边");
+    page.fire(6000);
+    assert.equal(start.textContent, T2("开始", "Start"));
+    assert.equal(start.dataset.confirm, undefined, "6 秒复原：红边去掉");
+    start.click();
+    page.advance(500);
+    start.click();                                   // 第二下：发出去了，「正在发送…」
+    assert.equal(start.dataset.confirm, undefined, "发出去了就不再是武装态");
+    // 换主播
+    page.el("switch-btn").click();
+    const confirm = page.el("switch-confirm");
+    assert.equal(confirm.dataset.confirm, undefined, "还没选人：不红");
+    const input = page.el("switch-input");
+    input.value = "@otra.tienda";
+    input.fire("input");
+    assert.match(confirm.textContent, lang === "en" ? /^Click Again to Switch to @otra\.tienda$/ : /^再点一次：改听 @otra\.tienda/);
+    assert.equal(confirm.dataset.confirm, "1", "第二下等着：红字红边");
+    input.value = "@luna_demo";                      // 改回正在听的那个：不能点，也就不红
+    input.fire("input");
+    assert.equal(confirm.dataset.confirm, undefined);
+  });
+
+  test(name("状态行：只有一条、又没有折起来的部分时右边没有箭头；两条就有「另有 1 条」；「电脑休眠过」那条排在要留意的后面、用普通的级别"), () => {
+    const page = loadDesktop({ lang });
+    hello(page);
+    page.push({ type: "incident", id: "api_probe", level: "warn", text: T2("翻译接口没回应：稍后再试", "Translation API not responding: try later") });
+    const items = () => page.el("incident-bar").querySelectorAll(".incident");
+    assert.equal(items().length, 1);
+    assert.ok(hidden(page, "cond-toggle"), "只有一条、没有折起来的部分：不要箭头");
+    page.push({ type: "incident", id: "session:clock_gap", level: "warn",
+                text: T2("电脑休眠了约 5 分钟：这段时间没有字幕", "The computer slept for about 5 min: no captions for that time") });
+    assert.ok(!hidden(page, "cond-toggle"), "两条：有「另有 1 条」");
+    assert.equal(page.el("cond-toggle-text").textContent, T2("另有 1 条", "1 more"));
+    const byOrder = items().slice().sort((a, b) => Number(a.style.order) - Number(b.style.order));
+    assert.ok(byOrder[0].classList.contains("cond-attn"), "要留意的那条排第一");
+    assert.ok(byOrder[0].textContent.includes(T2("翻译接口", "Translation API")));
+    assert.ok(byOrder[1].classList.contains("cond-info"), "休眠那条是普通的一条、排在后面");
+    assert.ok(!byOrder[1].classList.contains("cond-attn"));
+    // 只有一条、但它折着（有「显示全部步骤」）：箭头照旧在（「没被截断」只看折没折，不量几何量）
+    const one = loadDesktop({ lang });
+    hello(one);
+    one.push({ type: "incident", id: "login-unreadable", level: "warn",
+               text: T2("没有读到登录\n第一步\n第二步\n第三步\n第四步", "Couldn’t read the sign-in\nStep one\nStep two\nStep three\nStep four") });
+    assert.equal(one.el("incident-bar").querySelectorAll(".banner-more").length, 1, "这一条折着");
+    assert.ok(!hidden(one, "cond-toggle"), "折着的那一条：右边的箭头在");
+  });
 }
+
+// ---- 样式表（语言无关） ----
+const CSS = web("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
+const rule = (sel) => {
+  const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const m = new RegExp("(^|\\n)" + esc + " \\{([^}]*)\\}").exec(CSS);
+  assert.ok(m, "style.css 里找不到 " + sel);
+  return m[2];
+};
+
+test("样式表：正在取景框里的那一句只在直播画面里藏（首页照样在历史里）", () => {
+  assert.match(rule("body:not(.home) .cap.on-air"), /^\s*display: none;\s*$/);
+  assert.ok(!/body\.home[^{]*\.on-air/.test(CSS), "首页没有藏它的规则");
+  assert.equal((CSS.match(/\.on-air/g) || []).length, 1, "只有这一条规则用到 .on-air");
+});
+
+test("样式表：首页的整列面板按 .sheet-flash / .sheet-alerts 只露那一格；报警那一格的 × 只在报警整列面板里出现", () => {
+  assert.match(rule("#dock.home-sheet #comment-panel, #dock.sheet-flash #alert-panel, #dock.sheet-alerts #flash-cell"), /display: none;/);
+  assert.match(rule("#flash-close, #alert-close"), /display: none;/);
+  assert.match(rule("#dock.sheet-alerts #alert-close"), /display: inline-flex;/);
+  assert.match(rule("#dock.sheet-alerts #alert-panel > .panel-body"), /display: block;/, "整列面板里报警内容一直看得见（不看那一格的开合）");
+});
+
+test("样式表：直播画面的页脚平时不占高度；有临时提示时叠在取景框下面的留白里（fixed，不把画面顶动），最多两行；首页照旧", () => {
+  assert.match(rule("body:not(.home) .copyright:not(.noting)"), /display: none;/);
+  const noting = rule("body:not(.home) .copyright.noting");
+  assert.match(noting, /position: fixed;/, "叠着，不在版面里占位");
+  assert.match(noting, /pointer-events: none;/);
+  assert.match(rule("body:not(.home) .copyright.noting #app-version"), /-webkit-line-clamp: 2;/);
+  assert.match(rule("body:not(.home) .copyright.noting a, body:not(.home) .copyright.noting .foot-sep"), /display: none;/, "不显示版权，也不要接在版权后面的那个分隔点");
+  // 首页那条（整页那一列的最后一项）不动
+  assert.match(rule(".copyright"), /position: relative;/);
+});
+
+test("样式表：字号滑块的填色变量不和 :root 里已有的变量重名（以前叫 --fill，撞上了设置行的底色，渐变整条作废、轨道不画）", () => {
+  const track = rule('input[type="range"]::-webkit-slider-runnable-track');
+  const v = /var\((--[\w-]+), 50%\)/.exec(track);
+  assert.ok(v, "轨道的渐变按一个百分比变量分两段：" + track);
+  assert.ok(!new RegExp("\\n\\s*" + v[1] + ":").test(web("style.css")), v[1] + " 不能在样式表里另有定义");
+  assert.match(web("app.js"), new RegExp('fontSlider\\.style\\.setProperty\\("' + v[1] + '"'), "脚本写的是同一个变量");
+});
+
+test("样式表：两下确认的武装态是红字红边（闪购开始、换主播确认都是 .btn，用同一条）", () => {
+  const armed = rule('.btn[data-confirm="1"], .btn[data-confirm="1"]:hover, .btn[data-confirm="1"]:active,\n#update-btn[data-confirm="1"], #update-btn[data-confirm="1"]:hover');
+  assert.match(armed, /color: var\(--critical\);/);
+  assert.match(armed, /box-shadow: inset 0 0 0 1px var\(--critical\);/);
+  const html = web("index.html");
+  assert.match(html, /<button id="flash-start" class="btn /);
+  assert.match(html, /<button id="switch-confirm" class="btn /);
+});

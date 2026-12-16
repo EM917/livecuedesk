@@ -84,6 +84,8 @@
 | 评论流状态 · 新 N 条（弹幕那一格收起时，收起后新来了几条；没有新的只写状态） | **{state} · {n} new**（如 Connected · 5 new） | {n} unread, +{n} | 2026-12-16 加（设计 T5）。新的那半句是 **{n} new / 新 {n} 条**，单复数同形；有没看过的红条时改写「N 件需要留意」 |
 | N 人在看（状态条手机小格上的字，≥1200px） | **{n} watching**；开着没人看写 **On / 开着**，关着写 **Off / 关着** | {n} viewers | 2026-12-16 加（设计 T1 的后半）：§1.1「watching」 |
 | 进行中 N / 已停止 N（状态条闪购小格上的字） | **{n} ongoing / {n} stopped** | {n} live, {n} running | 2026-12-16 加（设计 T4）：闪购摘要里已有的两段（flash.js flashSummaryParts） |
+| 运行中 · 进行中 N（闪购那一格的标题行，平静时） | **Running · {n} ongoing** | Running ({n} live) | 2026-12-16 加（设计 T3）：「运行中」是 flash.js 的状态词，后半句同小格上的 T4，数是同一个。要处理、暂停、没在运行照旧只写 flash.js 的状态词 |
+| 翻译中…（取景框里还在等译文、先放原文时，原文下面那行小字） | **Translating…** | Pending… | 2026-12-16 加：和历史卡片上的占位同一个词；这时大字是灰的原文，译文到了换成白的译文、小字换回原文 |
 
 ### 1.3 功能
 
@@ -105,7 +107,7 @@
 | 不续开（闪购说了故意不续开某个商品，契约 `skip`） | **not renewed** | skipped, excluded | 2026-10-28 补（闪购 0.8.2 的 skip；0.9.2 又加了 next_to_pin；0.9.2.1 起有置顶时只报 next_to_pin、不报 slot_1，没有置顶（或看不出有没有、置顶的不在已加载的列表里）时才报 slot_1、no_position，短说明不变，见 docs/flash-sale.md §3；0.9.2.2 起改成只看位置：列表最前面的 N 个报 top_n，不再报 slot_1、next_to_pin）。七种原因的短说明见 §3 #175；认不出的原因代码写「不续开：{code}」/ Not renewed: {code}，代码原样放进 translate="no" |
 | 序号（商品卡片左边的序号，契约 `position`） | 写成 **#12**，两种语言一样 | No. 12, Position 12, Card 12 | 2026-10-28 补：浮层每一行标题前。只是卡片上看得到的那个数，不加字；读不到（null）就不写 |
 | 开始同看 / 停止同看 | **Start Sharing / Stop Sharing** | Turn On / Turn Off | 动词加对象，两个按钮成对 |
-| 本场品牌 | **Brand**（标签），**this stream’s brand**（正文） | Session Brand | 顶栏标签 “Brand · Estrella Mar Sur” 和中文差不多宽 |
+| 本场品牌 | **Brand**（标签、悬停提示），**this stream’s brand**（正文） | Session Brand | 2026-12-16 起状态条和字幕区标题行上只写名字，「品牌 / Brand」是悬停提示（设计稿 title="Brand"）。以前的顶栏标签写 “Brand · Estrella Mar Sur” |
 | 不限（默认） | **Any (default)** | None, All brands | None 会被读成「没有品牌」，实际意思是「不限定某一个品牌」 |
 | 品牌词表 | **brand glossary** | brand list | |
 | 粉丝 / 送过礼 / 订阅（弹幕作者旁的小标签） | **Follower / Gifter / Subscriber** | Fan, Friend, Donor | TikTok 随弹幕发的「和主播的关系」。Fan 太泛（粉丝团另有等级），Friend 不等于互关，Donor 带慈善含义。「互关 / Mutual」2026-10-21 起不显示：中控看到有的标了互关的并不是互关，本机核实不了；带互关标记的只标「粉丝 / Follower」 |
@@ -132,7 +134,7 @@
 | 状态条小格的简称：手机 / 浮窗 / 闪购 / 报警 | **Phone / Float / Flash / Alerts** | | 2026-12-16 新界面加（设计 N1–N4）：只用作状态条上那几颗小格的简称（全称在 title 和读屏里：Phone Viewing、Floating Window、Flash Sale、Banned-Term Alerts）。别处一律写全称。Float 见上面「浮窗」那一行 |
 | 模块（状态条那一排小格、右边停靠栏的读屏名） | **Modules** | Features, Panels | 2026-12-16 加（设计 N5）。只作 aria-label，Title Case 的分组名 |
 | 字幕（字幕区标题行的模块名） | **Captions** | Subtitles, Transcript | 2026-12-16：字幕区标题行左边那个词，和停靠栏每一格的标题同一种写法 |
-| 留意（弹幕那一格里「弹幕 / 留意」两项切换的第二项） | **Review** | Flagged, To Review | 2026-12-16 加（设计 N7）：§1.6「弹幕留意 / Comment Review」的短写，挨着 Comments 用 |
+| 留意（弹幕那一格里「观众弹幕 / 留意」两项切换的第二项） | **Review** | Flagged, To Review | 2026-12-16 加（设计 N7）：§1.6「弹幕留意 / Comment Review」的短写，挨着 Comments 用。第一项和那一格的标题同写「观众弹幕 / Comments」（§3 #95），不另起一个「弹幕」 |
 | 弹幕菜单 / 报警菜单（停靠栏标题行「⋯」按钮的 title、aria-label） | **Comments menu / Alerts menu** | More, Options | 2026-12-16 加（设计 N13、N14）。tooltip，句首大写。清空弹幕、清空报警放在里面 |
 | 查看 / 收起（停靠栏每一格标题行的箭头、状态行的箭头） | **View / Hide** | Show / Hide, Expand / Collapse | 2026-12-16（设计 N26）：沿用 §1.6 已有的这一对，不用 Show |
 | 字幕字号 | **Caption size** | Font size | |
@@ -508,7 +510,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 | 17 | app.js:195 offline | 与本地服务断开，重连中… | Reconnecting… | 141 → 91。完整说明放在横幅里（见 #75） |
 | 18 | app.js:878 | 直播中 · @x / 连接中… · @x | Live · @x / Connecting… · @x | 胶囊整体 170 → 159 / 179 → 211 |
 | 19 | app.js:2240 | 报警开 | Alerts on | 52 → 74（含内边距），见 §4 R6 |
-| 20 | app.js:2262 | 品牌 · {name} | Brand · {name} | 143 → 154 |
+| 20 | app.js updateActiveBrandTag | {name}，悬停提示「品牌」 | {name}, title “Brand” | 2026-12-16 起只写名字（以前「品牌 · {name}」143 → 154） |
 | 21 | index.html:55–62 | 字幕译成（标签 / aria）；title 见 §1 | Captions in | 2026-10-20 由「目标语言 / Translate to」改名。直播中 ≤1080px 时隐藏，首页一直露出；52 → 68（G10 实测，旧的 Translate to 是 74） |
 | 21a | index.html #target-hint、app.js showTargetHint | 正文同 #21 的 title（同一对，不新增句子）；按钮字是那种语言的自称（中文 / English，translate="no"） | 正文同 #21 的 title；按钮字同左 | 2026-10-29 加。英文界面选了中文（简体或繁体）、中文界面选了 English 时，下拉下面弹一次（每页一次，8 秒后自己收起，指针或焦点进去就不再按时收）。按钮在待机、连接中、直播中都给（用户 10-29 定：直播中设置分组藏着，这是那时唯一的入口；切换只让页面重载一次，不停监听），只有 `--ui-lang` 固定时不给。按钮不另写 aria-label：名字就是自称本身，读屏照按钮的 `lang` 念（aria-label 也会跟着 `lang` 被念成另一种语言的声音，英文页上还多一处中文），提示那句由 aria-describedby 接上。同首页的两段切换（#33a） |
 | 22 | index.html:68–70 | 字幕字号（title / aria） | Caption size | |

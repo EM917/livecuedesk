@@ -108,7 +108,9 @@ for (const lang of ["zh", "en"]) {
     assert.equal(xRow(), undefined, "看过的、比最后 5 条早的不再列");
     assert.equal(rows().filter((li) => li.classList.contains("new")).length, 0);
     assert.ok(!said().includes(newLine));
-    assert.equal(page.el("flash-state").textContent, T("运行中", "Running"));
+    // 12-16 起平静时标题行写「运行中 · 进行中 N」（T3），N 和小格上的数是同一个
+    assert.equal(page.el("flash-state").textContent, T("运行中 · 进行中 3", "Running · 3 ongoing"));
+    assert.equal(page.el("flash-chip-n").textContent, "3");
   });
 
   test(name("看过的记录跨页面记着；localStorage 读写都抛时照常跑，只在这一页记着"), () => {

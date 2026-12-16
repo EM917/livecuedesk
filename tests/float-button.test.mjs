@@ -253,7 +253,13 @@ test("小格的宽度档：≥1200px 简称 + 灯 + 字；<860px 图标 + 灯；
 });
 
 test("字号滑块不再随浮窗按钮收窄：固定 88px，窗口再窄只换行（标题行折成两行的规则），没有 72px / 64px 那两档", () => {
-  assert.match(css, /input\[type="range"\] \{ accent-color: var\(--on\); width: 88px; \}/);
+  // 12-16 起滑块换成设计的画法（圆钮实心加一圈绿、空的一段 --track），宽度照旧固定 88px
+  const range = /\ninput\[type="range"\] \{([^}]*)\}/.exec(css);
+  assert.ok(range, "滑块的规则还在");
+  assert.match(range[1], /\bwidth: 88px;/);
+  assert.match(range[1], /accent-color: var\(--on\);/);
+  // 滑块本身（不算 ::-webkit-slider-thumb 这些伪元素）的宽度只写在这一条里，没有收窄的档
+  assert.equal((css.match(/(^|[\n,]\s*)input\[type="range"\]\s*[,{][^}]*\bwidth:/g) || []).length, 1, "宽度只写在这一条里，没有收窄的档");
   assert.ok(!/#font-size/.test(css), "样式表里没有按 #font-size 收窄的规则");
   assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; \}/);
 });

@@ -77,9 +77,14 @@ for (const lang of ["zh", "en"]) {
     page.advance(3999);
     assert.equal(bar(page).big, "你好", "还没到 4 秒：停在上一句");
     page.fire(HOLD_MS);
-    assert.deepEqual([bar(page).big, bar(page).small, bar(page).chip], ["esto tarda mucho", null, null]);
+    // 12-16 起：先放的原文大字是灰的（.pending），下面小字写「翻译中…」（界面文字，不算正文），不画角标
+    assert.deepEqual([bar(page).big, bar(page).small, bar(page).chip], ["esto tarda mucho", X.pending, null]);
+    assert.ok(page.el("live-translated").classList.contains("pending"), "先放原文：大字灰");
+    assert.ok(!page.el("live-original").classList.contains("i18n-data"), "「翻译中…」是界面文字，照样要查");
     page.push({ type: "caption_update", id: 2, translated: "这个要很久", translate_state: "ok", quality: 1 });
     assert.deepEqual([bar(page).big, bar(page).small], ["这个要很久", "esto tarda mucho"]);
+    assert.ok(!page.el("live-translated").classList.contains("pending"), "译文到了：大字不再是灰的");
+    assert.ok(page.el("live-original").classList.contains("i18n-data"), "小字换回原文：是正文");
   });
 
   test(L("待译停留：没译成的结局一到就整句换上——原文大字 + 角标，和卡片上同一句；不等 4 秒"), () => {
@@ -126,7 +131,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(bar(page).big, "你好", "没有为第 3 句重新排一个 4 秒的计时器");
     page.advance(1000);
     page.fire(1000);                                                     // 第 2 句到达后满 4 秒
-    assert.deepEqual([bar(page).big, bar(page).small], ["dos", null], "到点放的是还在等的那一句（最新的）");
+    assert.deepEqual([bar(page).big, bar(page).small], ["dos", X.pending], "到点放的是还在等的那一句（最新的）");
     page.advance(2000);
     page.push(caption(4, "tres"));                                       // 新的一轮：从第 4 句重新数
     page.push({ type: "caption_update", id: 3, translated: "二", translate_state: "ok", quality: 1 });
@@ -137,7 +142,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(bar(page).big, "二");
     page.advance(1000);
     page.fire(1000);
-    assert.deepEqual([bar(page).big, bar(page).small], ["cuatro", null]);
+    assert.deepEqual([bar(page).big, bar(page).small], ["cuatro", X.pending]);
     page.push({ type: "caption_update", id: 4, translated: "三", translate_state: "ok", quality: 1 });
     assert.equal(bar(page).big, "cuatro", "被顶掉的第 4 句：译文后到也不上大字幕");
   });
@@ -164,7 +169,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual([bar(page).big, bar(page).small], ["已经译好", "ya traducida"]);
     page.push(caption(3, "en espera"));
     page.push(caption(4, "ultima", { replay: true, restore: true }));    // 重连回放：断线前屏幕上就是它
-    assert.deepEqual([bar(page).big, bar(page).small], ["ultima", null]);
+    assert.deepEqual([bar(page).big, bar(page).small], ["ultima", X.pending], "restore 那句还在翻译：同样先灰、写「翻译中…」");
     page.fire(HOLD_MS);                                                  // 第 3 句的等待已经被 restore 取代
     assert.equal(bar(page).big, "ultima");
   });
@@ -402,9 +407,10 @@ for (const lang of ["zh", "en"]) {
     const page = loadDesktop({ lang });
     hello(page);
     onBar(page, caption(1, "no se oye", LATE));
-    assert.deepEqual(bar(page), { big: "no se oye", small: null, chip: null, lag: X.sec(20), meta: true }, "只有滞后");
+    assert.deepEqual(bar(page), { big: "no se oye", small: X.pending, chip: null, lag: X.sec(20), meta: true }, "只有滞后");
     page.push({ type: "caption_update", id: 1, translated: null, translate_state: "failed", refused: true });
     assert.deepEqual(bar(page), { big: "no se oye", small: null, chip: X.refused, lag: X.sec(20), meta: true }, "角标 + 滞后");
+    assert.ok(!page.el("live-translated").classList.contains("pending"), "确定没有译文了：大字不再是灰的，「翻译中…」收起");
     page.push({ type: "caption_update", id: 1, translated: "听不清", translate_state: "ok", quality: 2 });
     assert.deepEqual([bar(page).chip, bar(page).lag, bar(page).meta], [null, X.sec(20), true]);
     onBar(page, caption(2, "sin datos"));
@@ -738,10 +744,11 @@ function fontPx(selector, scale) {
   assert.ok(px, selector + " 的基准不是 px：" + base);
   return Number(px[1]) * scale;
 }
-// 读在滑块之前的固定字号（这次改动之前就是这些数）：没调过字号的人看到的必须和以前一样
+// 没调过滑块时的字号（--cap-scale = 1）。12-16 起历史字幕、弹幕照设计稿放大一号：卡片译文 17 → 19、原文 13 → 14、
+// 「翻译中…」14 → 15，弹幕原文 12 → 13（弹幕译文设计稿也是 15，不动）。滑块照旧按比例带
 const TODAY = {
-  ".cap .orig": 13, ".cap .trans": 17, ".cap .trans.pending": 14,
-  ".cmt-zh": 15, ".cmt-zh.pending": 13, ".cmt-orig": 12,
+  ".cap .orig": 14, ".cap .trans": 19, ".cap .trans.pending": 15,
+  ".cmt-zh": 15, ".cmt-zh.pending": 13, ".cmt-orig": 13,
 };
 
 test("样式表：--cap-scale 默认是 1，卡片和弹幕的字号逐个等于今天的固定值（没调过滑块的人看不出变化）", () => {
@@ -758,10 +765,11 @@ test("样式表：滑块的值按比例带动历史卡片和弹幕栏（译文�
       assert.ok(Math.abs(fontPx(selector, scale) - px * scale) < 1e-9, selector + " @" + size);
     }
   }
-  // 往大调：34 → 51 是 1.5 倍，卡片译文 17px → 25.5px
-  assert.equal(fontPx(".cap .trans", Number(captionSizeVars(51)["--cap-scale"])), 25.5);
-  // 往小调到底也不小于 85%：17px 的译文最小 14.45px，12px 的弹幕原文最小 10.2px
-  assert.ok(Math.abs(fontPx(".cap .trans", Number(captionSizeVars(20)["--cap-scale"])) - 14.45) < 1e-9);
+  // 往大调：34 → 51 是 1.5 倍，卡片译文 19px → 28.5px
+  assert.equal(fontPx(".cap .trans", Number(captionSizeVars(51)["--cap-scale"])), 28.5);
+  // 往小调到底也不小于 85%：19px 的译文最小 16.15px，13px 的弹幕原文最小 11.05px
+  assert.ok(Math.abs(fontPx(".cap .trans", Number(captionSizeVars(20)["--cap-scale"])) - 16.15) < 1e-9);
+  assert.ok(Math.abs(fontPx(".cmt-orig", Number(captionSizeVars(20)["--cap-scale"])) - 11.05) < 1e-9);
 });
 
 test("样式表：大字幕下面的一行说明（角标、滞后）字号固定，不跟滑块走", () => {
@@ -876,10 +884,13 @@ test("样式表：条子封顶（#125 审查）——超出时条内滚动并停
   // 框本身也不许被挤出字幕区（复查 M1）：空间是负数时字幕区从顶上让（标题行、历史先被裁），框底一直贴着字幕区的底
   assert.equal(decls(".stage")["justify-content"], "flex-end");
   assert.equal(decls(".stage").overflow, "hidden");
-  // 弹幕栏开着、窗口 ≥1000px 时条子窄，最小高度多留一行大字（2.7 → 4.05）；条子那条式子没动，取景框跟着用 4.05 的式子
-  // （不再按旧的 fixed 大字幕套「100vh − 页脚 − 顶栏」的上限），两处的最小高度仍然差 --frame-chrome
-  assert.match(css, /@media \(min-width: 1000px\) \{\s*body:has\(#comment-panel:not\(\.hidden\):not\(\.collapsed\)\) \.live-bar \{\s*min-height: min\(calc\(var\(--sub-size\) \* 4\.05 \+ var\(--sub-size\) \* 1\.176 \+ 34px\)/);
-  assert.match(css, /body:has\(#comment-panel:not\(\.hidden\):not\(\.collapsed\)\) \.live-frame \{\s*min-height: calc\(var\(--frame-chrome\) \+ var\(--sub-size\) \* 4\.05 \+ var\(--sub-size\) \* 1\.176 \+ 34px\);/);
+  // 12-16 起：「弹幕开着、窗口 ≥1000px 时最少三行（4.05）」那条删了（停靠栏宽度固定，那条的前提没了，取景框里短句上面空一大截）。
+  // 条子、取景框各只剩平时那一条最小高度（两行大字 + 一行原文），弹幕开不开都一样；也不再有任何按弹幕栏开合改条子的规则
+  const noComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(noComments, /4\.05/, "三行那条的式子不在了");
+  assert.doesNotMatch(noComments, /:has\(#comment-panel[^{]*\{[^}]*min-height/, "没有按弹幕栏开合改最小高度的规则");
+  assert.equal((noComments.match(/(^|[,}\s])\.live-bar\s*\{[^}]*min-height/g) || []).length, 1, ".live-bar 的最小高度只有平时那一条");
+  assert.equal((noComments.match(/(^|[,}\s])\.live-frame\s*\{[^}]*min-height/g) || []).length, 1, ".live-frame 的最小高度只有平时那一条");
   // 停在最底下：column-reverse 的滚动原点在底边。三块用 order 排回原来的上下顺序（大字、小字、角标），
   // 和 index.html 里的文档顺序一致（读屏照文档顺序念，看到的也是这个顺序）
   assert.equal(bar["overflow-y"], "auto");

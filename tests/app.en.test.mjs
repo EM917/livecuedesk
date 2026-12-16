@@ -276,7 +276,9 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   assert.equal(page.el("status-text").textContent, "Live · @maria.ventas");
   // 小格的名字（Alerts）和状态字分开写：状态字是 On / Off / N alerts，全称在 .chip-full（读屏念的）里
   assert.equal(page.el("alert-mode-tag").textContent, "On");
-  assert.equal(page.el("active-brand-tag").textContent, "Brand · MarcaDemo");
+  // 12-16 起状态条上只写名字，「Brand」放进悬停提示
+  assert.equal(page.el("active-brand-tag").textContent, "MarcaDemo");
+  assert.equal(page.el("active-brand-tag").title, "Brand");
   const states = { connecting: "Connecting… · @maria.ventas", ended: "Stream ended", error: "Error",
                    idle: "Ready", offline: "Reconnecting…" };
   for (const [state, text] of Object.entries(states)) {
@@ -591,7 +593,9 @@ test("英文页：弹幕面板的状态与空态、统计消息不画", () => {
   const source = () => [page.el("comment-source").textContent, page.el("comment-empty").textContent];
   const sourceShown = () => !page.el("comment-source").cls.includes("hidden");
   assert.deepEqual(source(), ["Not connected", "Comments connect when the stream starts."]);
-  assert.equal(sourceShown(), true);
+  // 12-16 起：没有原因、也不在重连时下面那行不出现（标题行已经写 “Not connected”，不重复）
+  assert.equal(sourceShown(), false);
+  assert.equal(page.el("comment-head-state").textContent, "Not connected", "标题行只写「未连接」，不带后半句");
   assert.equal(page.el("comment-title-text").title, "");
   // 连上是常态：小字整个收起（圆点在它里面），“Connected” 挪进标题的 title；空态那句照旧
   page.push({ type: "comment_source", backend: "connected" });
@@ -676,9 +680,15 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   assert.equal(page.el("share-state").textContent, "Off");
   assert.equal(desc(), "When this is on, phones on the same Wi-Fi can scan to view captions and alerts. " +
                        "They can only view, not control the app.");
-  page.push({ type: "viewer", on: true, note: "" });                     // 刚打开：先提示系统权限框
+  // 12-16 起系统权限框那句开之前就说（#share-first-note，只在关着时露出），开着以后不再盖掉正常描述
+  // 那一句是页面上的静态字（假 DOM 不带静态字，英文看 data-en；静态字的中英对照由 tests/test_i18n_static_html.py 查）
+  const firstNoteShown = () => !page.el("share-first-note").cls.includes("hidden");
+  assert.match(page.el("share-first-note").getAttribute("data-en"), /^The first time you turn this on, macOS may ask .* Choose Allow\.$/);
+  assert.equal(firstNoteShown(), true, "关着：说「第一次打开时…」");
+  page.push({ type: "viewer", on: true, note: "" });                     // 刚打开
   assert.equal(page.el("share-state").textContent, "On");
-  assert.match(desc(), /^The first time you turn this on, macOS may ask .* Choose Allow\.$/);
+  assert.equal(firstNoteShown(), false, "开着：不再说「第一次打开时…」");
+  assert.equal(desc(), "On, but the app couldn’t find this computer’s local network address.");
   page.push({ type: "viewer", on: true, note: "" });                     // 没读到局域网地址
   assert.equal(desc(), "On, but the app couldn’t find this computer’s local network address.");
   const url = "http://192.168.1.5:8766/#k=fake";

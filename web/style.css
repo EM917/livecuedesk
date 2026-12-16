@@ -179,7 +179,8 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
   --h-condition: 38px;      /* 状态行一条的最小高度 */
   --stage-head-h: 48px;     /* 字幕区标题行（一行时） */
   --chip-h: 28px;           /* 状态条小格 */
-  --lamp: 8px;              /* 灯 */
+  --lamp: 10px;             /* 灯（小格、状态、停靠栏标题行、状态行、取景框右角） */
+  --lamp-dense: 8px;        /* 列表里的灯（商品行、弹幕、字幕旁的记号） */
   --dock-fill-min: 160px;   /* 弹幕展开时列表最少这么高 */
   --dock-floor: 96px;       /* 报警、闪购展开时内容最少这么高 */
   --cond-max: 40vh;         /* 状态行展开后最高占窗口四成，再多在里面滚 */
@@ -292,7 +293,7 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 .chip.warn .chip-state, .chip.warn .chip-n, #flash-btn.attn .chip-state, #flash-btn.attn .chip-n { color: var(--attention); }
 .chip.fail .chip-state, .chip.fail .chip-n { color: var(--critical); }
 /* 整列面板开着的那颗（手机同看；首页点开的闪购）描边变实。停靠栏里展开着的那一格不算（那不是浮层） */
-#share-btn[aria-expanded="true"], #flash-btn.sheet-open { box-shadow: inset 0 0 0 1px var(--ink); }
+#share-btn[aria-expanded="true"], #flash-btn.sheet-open, #alert-btn.sheet-open { box-shadow: inset 0 0 0 1px var(--ink); }
 
 /* 换主播、停止：隔开一道竖线。停止是直播画面唯一的实心按钮（ink），前面一个停止小方块 */
 .strip-actions { display: flex; align-items: center; gap: 0; flex: none; }
@@ -301,6 +302,8 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 #switch-btn .i { display: none; }
 #stop-btn { gap: 8px; padding: 0 14px; }
 .stop-glyph { width: 9px; height: 9px; border-radius: 2px; background: currentColor; flex: none; }
+/* 别的「停止」类按钮（停止同看、闪购的停止）：同一个停止小方块，画在字前面（字不变） */
+#share-close::before, #flash-stop::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; flex: none; }
 
 /* ---------- 字幕区标题行里的控件 ---------- */
 .ctl { display: flex; align-items: center; gap: 6px; font-size: var(--fs-callout); color: var(--label-2); }
@@ -310,7 +313,25 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 body.home .ctl-font { display: none; }
 .ctl-font .a-small { font-size: 11px; font-weight: 500; }
 .ctl-font .a-large { font-size: 16px; font-weight: 500; }
-input[type="range"] { accent-color: var(--on); width: 88px; }
+/* 字号滑块（设计画法）：填过的一段绿、空的一段 --track，圆钮实心（ink）加一圈绿 */
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 88px; height: 16px; margin: 0; background: transparent; cursor: pointer;
+  accent-color: var(--on);
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 2px; border-radius: 1px;
+  background: linear-gradient(to right, var(--on) 0 var(--slider-fill, 50%), var(--track) var(--slider-fill, 50%) 100%);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; margin-top: -6px; border-radius: 50%;
+  background: var(--ink); box-shadow: inset 0 0 0 2px var(--on);
+}
+input[type="range"]::-moz-range-track { height: 2px; border-radius: 1px; background: var(--track); }
+input[type="range"]::-moz-range-progress { height: 2px; border-radius: 1px; background: var(--on); }
+input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: inset 0 0 0 2px var(--on); }
+input[type="range"]:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
 /* 「Aa」：旧顶栏放不下字号滑块时的收法。新的标题行放得下，按钮一直不露 */
 #font-btn { display: none; }
 
@@ -403,40 +424,34 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   border-bottom: 1px solid var(--hairline);
 }
 .conditions.empty { display: none; }
-.conditions.open { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
+/* 各条放在 #cond-list 里，展开时是它在里面滚（「收起」在滚动区外面，不跟着滚走、也不盖住滚过来的条） */
+.cond-list { display: flex; flex-direction: column; }
+.conditions.open .cond-list { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
 /* 展开后超过四成高时在里面滚，不许把各条压扁（竖排弹性容器默认会按比例缩每一条，字就叠到下一条上）。
    display: contents 里的每一条 .incident 也是这个容器的直接项，一样不缩 */
-.conditions > *, .incident-bar > * { flex-shrink: 0; }
+.cond-list > *, .incident-bar > * { flex-shrink: 0; }
 .conditions:not(.open) .cond-rest { display: none; }
 /* 持续提示每一条各算状态行里的一条：外面这层不占位，里面的 .incident 直接排进状态行 */
 .incident-bar { display: contents; }
-/* 「另有 N 条 ▾」/「收起 ▴」：是这个容器里的第一项（order 0，各条从 1 起）。
-   收着：贴在第一条的右上角，上下的负外边距让它不占高度、叠在第一条上。
-   展开（在里面滚的时候）：变成一整行宽的 sticky 小标题条，实底、按钮靠右、占自己的高度，各条从它下面滚过，
-   不会有可点的东西被它盖住 */
+/* 「另有 N 条 ▾」/「收起 ▴」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
+   × 在它左边。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
+   只有一条、又没有折起来的部分（「显示全部步骤」）时不出现（app.js paintCondToggle） */
 .cond-toggle {
-  position: sticky; top: 5px; z-index: 1;
-  order: 0; align-self: flex-end;
-  margin: 5px 8px -33px 0;
+  position: absolute; top: 5px; right: 8px; z-index: 2;
   display: inline-flex; align-items: center; gap: 4px;
   height: 28px; padding: 0 8px;
   border: none; border-radius: 6px; background: transparent; cursor: pointer;
   font-family: inherit; font-size: var(--fs-callout); color: var(--text-2); white-space: nowrap;
 }
-.conditions.open .cond-toggle {
-  top: 0; align-self: stretch; justify-content: flex-end;
-  margin: 0; padding: 0 16px; height: 34px; border-radius: 0;
-  background: var(--surface);
-}
 .cond-toggle:hover { color: var(--text); background: var(--fill-hover); }
-.conditions.open .cond-toggle:hover { background: var(--surface); }
 .cond-toggle:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .cond-toggle .i { width: 12px; height: 12px; }
 .conditions.open .cond-toggle .i { transform: rotate(180deg); }
 .conditions.has-toggle .cond-first.cond-head { padding-right: 48px; }
 .conditions.has-toggle .cond-first .incident-close { right: 44px; }
-.conditions.has-label .cond-first.cond-head { padding-right: 120px; }
-.conditions.has-label .cond-first .incident-close { right: 116px; }
+.conditions.has-label .cond-first.cond-head, .conditions.open .cond.cond-head { padding-right: 120px; }
+.conditions.has-label .cond-first .incident-close, .conditions.open .incident-close { right: 116px; }
+.conditions.open .fix-command { margin-right: 120px; }
 
 /* 一条：左边灯（画在 .cond-head 上），后面是正文；冒号前的标题用状态色 */
 .cond {
@@ -453,7 +468,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 .cond.cond-sep { border-top: 1px solid var(--hairline); }
 .cond-head::before {
-  content: ""; position: absolute; left: 16px; top: 15px;
+  content: ""; position: absolute; left: 15px; top: 14px;
   width: var(--lamp); height: var(--lamp); border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--text-2);
 }
@@ -560,6 +575,11 @@ body.home .stage-title { visibility: hidden; }
   scroll-behavior: smooth;
 }
 body.home .history { padding-bottom: 24px; }
+/* 直播画面：历史顶上 24px 渐隐（静态的，一直在），往上滚走的字不会被标题行横着切一半 */
+body:not(.home) .history {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px);
+          mask-image: linear-gradient(to bottom, transparent, #000 24px);
+}
 
 /* 当前字幕的取景框：四个角 + 抬头（时间 · 语言；右角没有延迟 / 落后 N 秒）。只有正常（绿灯）时四个角是绿色。
    最小高度 = 抬头露在框里的那半截 + 下留白 + #live-bar 自己的最小高度（同一个式子，见 .live-bar），保证缩到最小时当前字幕也整句在框里。
@@ -703,20 +723,23 @@ body.home #dock { display: none; }
   font-size: var(--fs-body);
   color: var(--label);
 }
-/* 首页点闪购小格：停靠栏变成右边那一列，只露闪购这一格（同一个元素），这时才有 × */
+/* 首页点闪购小格或报警小格：停靠栏变成右边那一列，只露那一格（同一个元素），这时才有 ×。
+   .sheet-flash / .sheet-alerts 说是哪一格（两个互斥）；报警那一格在首页只在页面上还有没清的报警时有小格（app.js） */
 body.home #dock.home-sheet {
   display: flex;
   position: absolute; top: 0; right: 0; bottom: 0; z-index: 30;
   overflow: hidden;
   background: var(--bg);
 }
-#dock.home-sheet #alert-panel, #dock.home-sheet #comment-panel { display: none; }
-#dock.home-sheet #flash-cell { flex: 1 1 auto; max-height: none; }
-#dock.home-sheet #flash-cell > .panel-body { overflow-y: auto; }
-#dock.home-sheet #flash-toggle { display: none; }
-#flash-close { display: none; }
+#dock.home-sheet #comment-panel, #dock.sheet-flash #alert-panel, #dock.sheet-alerts #flash-cell { display: none; }
+#dock.home-sheet #flash-cell, #dock.home-sheet #alert-panel { flex: 1 1 auto; max-height: none; }
+#dock.home-sheet #flash-cell > .panel-body, #dock.home-sheet #alert-panel > .panel-body { overflow-y: auto; }
+#dock.home-sheet #flash-toggle, #dock.home-sheet #alert-toggle { display: none; }
+#dock.sheet-alerts #alert-panel > .panel-body { display: block; }
+#flash-close, #alert-close { display: none; }
+#dock.sheet-alerts #alert-close { display: inline-flex; }
 /* 打开时焦点挪进面板（tabindex="-1"，键盘用户从这里接着 Tab）：面板本身不画焦点框 */
-.sheet:focus, #flash-cell:focus { outline: none; }
+.sheet:focus, #flash-cell:focus, #alert-panel:focus { outline: none; }
 #dock.home-sheet #flash-close { display: inline-flex; }
 
 
@@ -729,6 +752,8 @@ body.home #dock.home-sheet {
   border-bottom: 0.5px solid var(--separator);
 }
 .cap > * { order: 3; }
+/* 正在取景框里的那一句（app.js markOnAir）：直播画面的历史里不再重复一遍；取景框收起时（回首页、清空、换场）类就去掉了 */
+body:not(.home) .cap.on-air { display: none; }
 .cap > .meta { order: 0; }
 .cap > .trans { order: 1; }
 .cap > .orig { order: 2; }
@@ -743,21 +768,25 @@ body.home .cap, body.home .session-sep { max-width: 600px; margin-left: auto; ma
   display: flex; gap: 10px; align-items: center;
   font-size: var(--fs-footnote); color: var(--text-dim); margin-bottom: 3px;
 }
+/* 时间 · 语言：等宽数字，写法和取景框抬头统一（「19:57:37 · ES」）；后面的状态记号照旧是普通字 */
+.cap .meta > span:first-child, .cap .meta > .lang-chip:not(.state-chip):not(.asr-chip) { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.cap .meta > .lang-chip:not(.state-chip):not(.asr-chip)::before { content: "·"; margin: 0 6px 0 -4px; }
 
 .cap .lang-chip { text-transform: uppercase; letter-spacing: 0.5px; }
 
-.cap .fail-chip { color: var(--fail); text-transform: none; letter-spacing: 0; }
+.cap .fail-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--fail); text-transform: none; letter-spacing: 0; font-weight: 600; }
 
 /* 「语音识别不确定」角标（默认关，web/live-ui.js captionAsrChip）：是一句话，不是语言码，所以不转大写；
    用提醒的琥珀色，不用红色——红色留给「翻译失败」。图标是线性三角（#i-warn），不用 emoji */
 .cap .asr-chip {
-  display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 9px;
-  text-transform: none; letter-spacing: 0; color: var(--attention); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
+  display: inline-flex; align-items: center; gap: 6px; padding: 0;
+  text-transform: none; letter-spacing: 0; color: var(--attention); background: transparent; font-weight: 600;
 }
 .asr-chip .i, .live-asr .i, .live-cov .i { width: 12px; height: 12px; }
 
-.cap .orig { font-size: calc(13px * var(--cap-scale)); color: var(--text-dim); line-height: 1.5; overflow-wrap: anywhere; }
-.cap .trans { font-size: calc(17px * var(--cap-scale)); line-height: 1.55; margin-top: 2px; overflow-wrap: anywhere; }
+/* 字号照设计稿：译文 19、原文 14（以前 17 / 13，他离屏幕远）；滑块照旧按比例带 */
+.cap .orig { font-size: calc(14px * var(--cap-scale)); color: var(--text-dim); line-height: 1.5; overflow-wrap: anywhere; }
+.cap .trans { font-size: calc(19px * var(--cap-scale)); line-height: 1.5; margin-top: 2px; overflow-wrap: anywhere; }
 .cap .orig { margin-top: 2px; }
 
 /* ---------- 启动面板（待机首页） ----------
@@ -785,6 +814,7 @@ body.home .cap, body.home .session-sep { max-width: 600px; margin-left: auto; ma
   border-radius: var(--r-control); background: transparent; box-shadow: inset 0 0 0 1px var(--line-control);
 }
 .lang-quick-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   min-width: 52px; height: var(--h-small); padding: 0 10px;
   border: none; border-radius: 6px; background: transparent;
   font-family: inherit; font-size: var(--fs-callout); color: var(--label-2);
@@ -936,20 +966,6 @@ html:not([lang="en"]) .en-page-only { display: none; }
 @media (max-width: 600px) {
   .live-bar { --topbar-room: 75px; }
 }
-/* 弹幕栏开着、窗口 1000px 及以上时，条子窄（一行放的字少三分之一），最小高度跟着多留一行大字（2.7 → 4.05，
-   三行 × 行高 1.35），条高稳定（U1）才保得住；最小高度不超过窗口。新界面里条子一直在字幕区里（不再让出弹幕栏），
-   这条只剩最小高度，式子没动。:has 要 Safari 15.4（macOS 12.3）以上，README 已经要求 12.3。
-   收起弹幕格（.collapsed）或不在直播（.hidden）时不命中。取景框的最小高度跟着用 4.05 的式子（框自己的那条不再按
-   旧的 fixed 大字幕封顶：放不下时字幕区从顶上让，见 .stage） */
-@media (min-width: 1000px) {
-  body:has(#comment-panel:not(.hidden):not(.collapsed)) .live-bar {
-    min-height: min(calc(var(--sub-size) * 4.05 + var(--sub-size) * 1.176 + 34px), calc(100vh - var(--foot-h, 22px) - var(--topbar-room) - 8px));
-  }
-  body:has(#comment-panel:not(.hidden):not(.collapsed)) .live-frame {
-    min-height: calc(var(--frame-chrome) + var(--sub-size) * 4.05 + var(--sub-size) * 1.176 + 34px);
-  }
-}
-
 /* ---------- 底部署名 ----------
    整页那一列的最后一项（不再 fixed）：直播中也照旧显示（点版本号检查更新的入口在这里）。
    版本号旁正在显示一句提示时（web/app.js putFooterNote，专家审查 U2）长高、长句换行，上面的 .body 跟着让出高度 */
@@ -970,6 +986,27 @@ html:not([lang="en"]) .en-page-only { display: none; }
 /* 版本号旁正在显示一句提示：字用 --label-2，长句换行。一行时仍是 22px 高（3 + 16 + 3）；版权那行字本身不动 */
 .copyright.noting { height: auto; min-height: 22px; line-height: 16px; padding: 3px 16px; }
 #app-version.noting { color: var(--label-2); }
+/* 直播画面：页脚平时不占高度，也不显示版权和版本；版本号那里有临时提示（putFooterNote）时才出来，
+   叠在取景框下面那一截空白里（条子的下内边距 14 + 框的下留白 10 + 框的下外边距 14 = 38px，正好两行 16px），
+   左右让开取景框下面两个角（角 22px + 6px），不盖角线和原文，也不把画面顶动。最多两行，再长的末尾省略。
+   首页照旧（整页那一列的最后一行） */
+body:not(.home) .copyright:not(.noting) { display: none; }
+body:not(.home) .copyright.noting {
+  position: fixed; z-index: 15; bottom: 3px; left: 52px; right: calc(var(--dock-w) + 52px);
+  min-height: 0; height: auto; padding: 0;
+  font-size: 0; line-height: 16px; background: transparent; pointer-events: none;
+}
+body:not(.home) .copyright.noting a, body:not(.home) .copyright.noting .foot-sep { display: none; }
+body:not(.home) .copyright.noting #app-version {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-size: var(--fs-caption); pointer-events: auto;
+}
+@media (max-width: 859.98px) {
+  body:not(.home) .copyright.noting { right: 52px; }
+}
+@media (max-width: 599.98px) {
+  body:not(.home) .copyright.noting { left: 44px; right: 44px; }
+}
 
 .live-translated {
   font-size: var(--sub-size);
@@ -977,7 +1014,10 @@ html:not([lang="en"]) .en-page-only { display: none; }
   line-height: 1.35;
   order: 3;                  /* .live-bar 是 column-reverse，从底边往上排：order 小的在下面（大字、小字、角标） */
   overflow-wrap: anywhere;   /* 一长串断不开的字符（网址之类）在条内折行，不在封了顶的条子里横向滚动 */
+  text-wrap: balance;        /* 两三行的句子各行差不多长；只改每行断在哪，不改行数，条高照旧。老系统不认就照旧 */
 }
+/* 还在等译文、先放原文时：大字灰（别把原文当成译文读），下面小字写「翻译中…」；译文到了变白（app.js showOnLiveBar） */
+.live-translated.pending { color: var(--text-2); }
 
 .live-original {
   margin-top: 4px;
@@ -997,22 +1037,27 @@ html:not([lang="en"]) .en-page-only { display: none; }
   gap: 4px 8px; margin-top: 6px; min-height: 18px;
   order: 1;                  /* 见 .live-translated：最下面 */
 }
+/* 当前字幕下面的记号：圆灯加字（不再有胶囊框、三角）。不只靠颜色——字本身就写着「未翻译」「语音识别不确定」 */
 .live-state {
-  display: inline-block; padding: 0 8px; border-radius: 9px;
-  font-size: var(--fs-footnote); line-height: 18px; font-weight: 500;
-  color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
+  display: inline-flex; align-items: center; gap: 6px; padding: 0;
+  font-size: var(--fs-footnote); line-height: 18px; font-weight: 600;
+  color: var(--text-2); background: transparent;
 }
-/* 没译成：红色角标，不上底、描一圈同色边（--critical 在 --bg 上 5.6:1），不只靠颜色——字本身就写着「未翻译」 */
-.live-state.fail { color: var(--critical); background: transparent; box-shadow: inset 0 0 0 1px var(--critical); }
-.live-state.live-asr { display: inline-flex; align-items: center; gap: 3px; color: var(--attention); background: transparent; }
+.live-state::before, .cap .asr-chip::before, .cap .fail-chip::before {
+  content: ""; flex: none; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%; background: currentColor;
+}
+.live-state > .i, .cap .asr-chip > .i { display: none; }
+/* 没译成：红灯红字（--critical 在 --bg 上 5.6:1） */
+.live-state.fail { color: var(--critical); background: transparent; }
+.live-state.live-asr { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; }
 /* 覆盖率角标（web/live-ui.js coverageChip）：只在偏低时出现，和「语音识别不确定」同一种提醒色 */
-.live-state.live-cov { display: inline-flex; align-items: center; gap: 3px; color: var(--attention); background: transparent; font-variant-numeric: tabular-nums; }
+.live-state.live-cov { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; font-variant-numeric: tabular-nums; }
 .live-lag { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 
 .hidden { display: none !important; }
 
-@media (max-width: 640px) {
-  :root { --sub-size: 26px; }
+@media (max-width: 599.98px) {
+  :root { --sub-size: 26px; }   /* 默认字号分档：和别的断点对齐到 600（以前是 640） */
 }
 
 /* ---------- 违禁词报警（停靠栏第一格） ----------
@@ -1022,7 +1067,14 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .alert-list { display: flex; flex-direction: column; }
 .alert-item { display: flex; flex-direction: column; padding: 8px 0; border-top: 0.5px solid var(--hairline); }
 .alert-item:first-child { border-top: 0; padding-top: 2px; }
-.alert-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-callout); font-weight: 600; }
+/* 报警条目的头一行：分级胶囊、词（加粗，精确的用红）、账号（常规字重、灰），时间靠右、等宽、灰（app.js renderAlert 把三段各包一层，
+   外面那层 display: contents，三段直接排进这一行）。程序没给命中位置，不加下划线 */
+.alert-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-callout); font-weight: 400; }
+.alert-headtext { display: contents; }
+.alert-term { font-weight: 600; color: var(--text); }
+.alert-item.tier-exact .alert-term { color: var(--critical); }
+.alert-who { color: var(--text-2); }
+.alert-time { order: 3; margin-left: auto; color: var(--text-2); font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 译文在上、原文在下：只换显示的先后（order），元素和建法不动 */
 .alert-item > .alert-head { order: 0; }
 .alert-item > .alert-zh { order: 1; }
@@ -1050,7 +1102,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 
 /* 译文未到达时的占位。以前用 --label-3（占位符那一档，约 2:1），这一行是中控此刻要读的状态提示，
    提到 --label-2 的 4.5:1 以上；斜体和字号不变（字号跟着字幕字号滑块走，同 .trans） */
-.cap .trans.pending { color: var(--text-dim); font-style: italic; font-size: calc(14px * var(--cap-scale)); }
+.cap .trans.pending { color: var(--text-dim); font-style: normal; font-size: calc(15px * var(--cap-scale)); }
 
 /* ---------- 识别落后 / 降级、持续提示（都是状态行里的一条，外观见上面「状态行」） ----------
    识别落后（lagging）是要留意的一条，降级（degraded）是出问题的一条；持续提示按自己的 error / warn / info。
@@ -1291,6 +1343,8 @@ html:not([lang="en"]) .en-page-only { display: none; }
    要处理 / 已停止是三角、运行中 / 进行中是实心点、其余是空心圈；记录的级别是八角 / 三角 / ⓘ 加左边线 */
 /* 停靠栏标题行里的状态字：前面的灯是 #flash-lamp（app.js paintFlash 按同一个 tone 上色），这里不再画点 */
 .panel-head .flash-state::before { display: none; }
+.panel-head .flash-state, .panel-head .flash-state[data-tone="ok"] { color: var(--text-2); font-weight: 400; font-size: var(--fs-callout); }
+.panel-head .flash-state[data-tone="attn"] { color: var(--attention); }
 /* 顶部一排：放不下就折行，不横向撑出浮层（G10 的 flash-ctl-* 场景在 1000px 量）。按下的那颗变成不能点或藏起来时
    焦点落在这一排本身（app.js，tabindex="-1"）：键盘过来的才画焦点环，同 #flash-products */
 .flash-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
@@ -1302,15 +1356,14 @@ html:not([lang="en"]) .en-page-only { display: none; }
   font-size: var(--fs-footnote); font-weight: 500; color: var(--label-2); white-space: nowrap;
 }
 .flash-state::before, .flash-pill::before {
-  content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%;
+  content: ""; flex: none; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%;
   border: 1.5px solid currentColor; box-sizing: border-box;
 }
 .flash-state[data-tone="ok"], .flash-pill[data-tone="live"] { color: var(--text); }
 .flash-state[data-tone="ok"]::before, .flash-pill[data-tone="live"]::before { background: var(--on); border-color: var(--on); }
 .flash-state[data-tone="attn"], .flash-pill[data-tone="stop"] { color: var(--attention); }
-.flash-state[data-tone="attn"]::before, .flash-pill[data-tone="stop"]::before {
-  width: 8px; border: 0; border-radius: 0; background: var(--attention); clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
+/* 要处理 / 已停止：黄色圆灯（以前是三角）；字照旧写着「要处理」「已停止」，不只靠颜色 */
+.flash-state[data-tone="attn"]::before, .flash-pill[data-tone="stop"]::before { border: 0; background: var(--attention); }
 .flash-headline { margin-top: 10px; font-size: var(--fs-callout); font-weight: 600; line-height: 18px; color: var(--label); word-break: break-word; }
 .flash-headline.attn { color: var(--attention); }
 .flash-detail { margin-top: 2px; }
@@ -1362,11 +1415,11 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .share-head, .switch-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .share-head-right { display: flex; align-items: center; gap: 10px; }
 .share-title, .switch-title { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: 600; }
-.share-title > .i { color: var(--label-2); }
+.share-title > .i { display: none; }   /* 整列面板的标题前不放图标 */
 .share-title .help-btn { margin: -4px 0 -4px -2px; }
 /* 状态字前加一个点：开＝绿色实心，关＝空心圈——颜色之外位置和字也能认 */
 .share-state { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-footnote); font-weight: 500; }
-.share-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.share-state::before { content: ""; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
 .share-state.on { color: var(--text); }
 .share-state.on::before { background: var(--on); box-shadow: none; }
 .share-state.off { color: var(--label-2); }
@@ -1402,7 +1455,8 @@ html:not([lang="en"]) .en-page-only { display: none; }
   border: none; border-radius: 12px; background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control);
   cursor: pointer;
 }
-.share-ip-btn.active { color: var(--text); font-weight: 600; background: var(--raised); box-shadow: inset 0 0 0 2px var(--ink); }
+/* 选中的地址：分段按钮那种选中样子（浮起底 + 控件边、字加粗），不用粗白框 */
+.share-ip-btn.active { color: var(--text); font-weight: 600; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-control); }
 /* ⓘ 展开的排查说明：白卡片里用分组灰底衬一块，跟首页 .sp-help 同一个角色 */
 .share-help-box {
   margin-top: 12px; padding: 10px 12px;
@@ -1577,7 +1631,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   font-style: normal;
   opacity: 1;
 }
-.alert-zh.pending { color: var(--text-dim); font-style: italic; }   /* 同 .cap .trans.pending：占位提示不用 --label-3 */
+.alert-zh.pending { color: var(--text-dim); font-style: normal; }   /* 同 .cap .trans.pending：占位提示不用 --label-3 */
 
 /* 短时间内已提示过：条目仍在、按钮可用，但不抢注意力 */
 .update-bar.quiet { opacity: .62; }
@@ -1625,6 +1679,10 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   font-family: inherit; font-size: var(--fs-callout); color: var(--text-2);
 }
 .seg > button.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-control); }
+/* 分段控件选中的那一段前面一个绿色小点（「弹幕 / 留意」、留意的两个小页签、首页中文 / English） */
+.seg > button.on::before, .guard-tab.on::before, .lang-quick-btn[aria-pressed="true"]::before {
+  content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--on);
+}
 .seg > button:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .cmt-list-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 /* overscroll-behavior: contain：窄于 860 时整页（.body）会滚，列表滚到头不带着整页滚 */
@@ -1641,9 +1699,10 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 粉丝 / 送过礼 / 订阅：三种标签都是中性的小标签，靠字区分，不再有蓝、紫、灰三种底 */
 /* 长网址、长串没有空格可断：放大字号后会顶出弹幕栏被裁掉（2026-10-15 演示里一条带网址的弹幕） */
 .cmt-zh { font-size: calc(15px * var(--cap-scale)); line-height: 1.5; margin-top: 1px; overflow-wrap: anywhere; }
-.cmt-zh.pending { color: var(--label-2); font-style: italic; font-size: calc(var(--fs-callout) * var(--cap-scale)); }
+.cmt-zh.pending { color: var(--label-2); font-style: normal; font-size: calc(var(--fs-callout) * var(--cap-scale)); }
 .cmt-zh.failed { color: var(--label-2); }
-.cmt-orig { font-size: calc(var(--fs-footnote) * var(--cap-scale)); color: var(--label-2); overflow-wrap: anywhere; }
+/* 原文照设计稿 13（以前 12）；译文照旧 15（设计稿也是 15） */
+.cmt-orig { font-size: calc(13px * var(--cap-scale)); color: var(--label-2); overflow-wrap: anywhere; }
 .cmt-empty { padding: 10px 14px; font-size: var(--fs-footnote); color: var(--label-2); line-height: 1.5; }
 /* 评论流状态：前面一个小圆点表达状态（连上＝绿色实心、有问题＝橙色空心环、
    其余＝灰），文字本身不上色——跟自检列表同一种画法（designer.md #1）。
@@ -1660,11 +1719,11 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   overflow-wrap: anywhere;
 }
 .cmt-source::before {
-  content: ""; position: absolute; left: 0; top: 5px; width: 6px; height: 6px; border-radius: 50%;
+  content: ""; position: absolute; left: 0; top: 4px; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%;
   background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2);
 }
 .cmt-source.on::before { background: var(--on); box-shadow: none; }
-.cmt-source.warn::before { background: transparent; box-shadow: none; border: 1.5px solid var(--attention); width: 7px; height: 7px; top: 4.5px; }
+.cmt-source.warn::before { background: var(--attention); box-shadow: none; }
 /* ---------- 弹幕留意（Comment Review，web/guard.js） ----------
    颜色含义固定：红＝规则明确命中（计入「需要留意」），琥珀＝拿不准（单独计数，不算红条），
    关注的人只有 ★（不用颜色）；弱信号只是一圈中性描边。形状也跟着变（左边条的颜色之外有类别胶囊的字、
@@ -1674,9 +1733,12 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    折到下一行的那个胶囊不会带着左边距缩进（以前是 6px），每一行都从同一条左边线开始。右边给 ☆ 按钮留位置 */
 .cmt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; padding-right: 26px; }
 .cmt-head > * { max-width: 100%; overflow-wrap: anywhere; }
+/* 时间靠右、等宽（名字用普通字体：程序给的是昵称，不一定是账号）。类别胶囊排在时间前面 */
+.cmt-head > .cmt-time { order: 5; margin-left: auto; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmt-item.guard-marked .cmt-head > span[translate="no"] { font-weight: 600; color: var(--text); }
 /* 标了的弹幕整行抻到列表边缘（列表自己有 16px 左右内边距），左边条贴着边 */
 .cmt-item.guard-alert, .cmt-item.guard-amber, .cmt-item.guard-marked, .cmt-item.guard-weak {
-  margin: 0 -16px; padding-left: 13px; padding-right: 16px; border-left: 3px solid transparent;   /* 3 + 13 = 列表自己的 16px 内边距：文字不挪位 */
+  margin: 0 -14px; padding-left: 12px; padding-right: 14px; border-left: 2px solid transparent;   /* 2 + 12 = 列表自己的 14px 内边距：文字不挪位 */
 }
 /* 关注的人（.guard-marked）不用颜色：★ 加名字就是标记，左边条不上色（设计：星号 + 名字加粗；现有结构做不到的部分只去掉颜色） */
 .cmt-item.guard-alert { border-left-color: var(--critical); }
@@ -1704,8 +1766,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   border: none; border-radius: 6px; background: transparent; color: var(--label-2);
   font-family: inherit; font-size: 14px; line-height: 22px; text-align: center; cursor: pointer; opacity: 0;
 }
-.cmt-item:hover .guard-mark-btn, .guard-mark-btn:focus-visible, .guard-mark-btn.on { opacity: 1; }
-.guard-mark-btn.on { color: var(--text); }
+/* 右边那颗是按钮（加入 / 移出关注名单）：只在鼠标移上这一条、或键盘选中它时出现；标记过的人名字前已经有星 */
+.cmt-item:hover .guard-mark-btn, .guard-mark-btn:focus-visible { opacity: 1; }
+.guard-mark-btn.on { color: var(--text-2); }
 .guard-mark-btn:hover { background: var(--fill-hover); }
 .guard-mark-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 /* 「定位」之后闪一下；减少动态效果时改成一圈描边 */
@@ -1756,12 +1819,14 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .guard-drawer-top { flex: none; display: flex; align-items: center; gap: 8px; }
 .guard-drawer-state { flex: 1; min-width: 0; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 .guard-drawer-state .gds-extra { display: block; color: var(--warn-fg); }
-.guard-tabs { flex: none; display: flex; gap: 4px; margin: 6px 0 4px; border-bottom: 0.5px solid var(--separator); }
+/* 两个小页签：分段控件的样子（同「弹幕 / 留意」），选中段浮起、前面一个绿色小点 */
+.guard-tabs { flex: none; display: flex; gap: 2px; margin: 6px 0 6px; padding: 2px; border-radius: var(--r-control); box-shadow: inset 0 0 0 1px var(--line-control); }
 .guard-tab {
-  padding: 4px 10px 6px; border: none; border-bottom: 2px solid transparent; background: none; cursor: pointer;
+  flex: 1; height: 26px; padding: 0 10px; border: none; border-radius: 8px; background: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   font-family: inherit; font-size: var(--fs-callout); color: var(--label-2);
 }
-.guard-tab.on { color: var(--text); font-weight: 600; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-control); border-bottom-color: var(--line-control); border-radius: 6px 6px 0 0; }
+.guard-tab.on { color: var(--text); font-weight: 600; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-control); }
 .guard-tab:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
 .guard-tab-n { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--fill-hover); color: var(--label);
   font-size: 11px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -1993,6 +2058,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   .strip-actions { margin-left: auto; }
   .stage-head { padding-left: 16px; padding-right: 12px; }
   .history { padding-left: 16px; padding-right: 16px; }
-  .live-frame { margin: 12px 16px 8px; padding-left: 20px; padding-right: 20px; }
-  .live-frame .frame-head { margin-right: -20px; }
+  .live-frame { margin: 12px 16px 14px; padding-left: 20px; padding-right: 20px; }
+  /* 左上角的线 22px 宽：时间至少隔开 6px */
+  .live-frame .frame-head { margin-left: 8px; margin-right: -20px; }
+  /* 框里的原文不小于历史里的原文（这一档默认字号 26，0.42 倍只有 11px） */
+  .live-original { font-size: max(calc(var(--sub-size) * 0.42), calc(14px * var(--cap-scale))); }
 }

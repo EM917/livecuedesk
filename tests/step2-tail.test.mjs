@@ -314,6 +314,7 @@ test("第 13 条：品牌占状态词后面到小格之间剩下的地方，放�
   const block = RAW_CSS.slice(at, RAW_CSS.indexOf("\n}\n", at));
   assert.match(block, /\.brand-slot\s*\{[^}]*flex-wrap:\s*wrap[^}]*height:\s*18px[^}]*overflow:\s*hidden/, "槽：一行高、折行、裁掉第二行");
   assert.match(block, /\.strip-status\s*\{\s*flex:\s*1 1 0/, "状态区占满到小格的左边（槽才有宽度可量）");
+  assert.match(block, /\.brand-slot::before\s*\{[^}]*content:\s*""[^}]*height:\s*18px/, "槽里先放一个没有宽度、一行高的空块：折行盒子里第一个东西不会折走，没有它品牌放不下时只会缩到几个像素");
   assert.match(rule(".brand-slot"), /display:\s*none/, "1200 以下不显示（品牌写在字幕区标题行）");
   // 没有任何量尺寸的脚本：app.js 里品牌只管显示、隐藏
   const app = web("app.js");

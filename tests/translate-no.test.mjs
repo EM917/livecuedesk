@@ -271,15 +271,15 @@ test("桌面：状态胶囊、本场品牌、品牌下拉——只把名字那�
   assert.equal(kind(status), null, "「直播中」是界面文字，胶囊本身不标");
   assert.deepEqual(nameTexts(status), ["@maria.ventas"]);
 
-  // 12-16 起状态条上只写名字，「品牌」两个字是悬停提示（设计稿 title="Brand"）；字幕区标题行那一份同样
+  // 12-16 起状态条上只写名字，悬停提示写「品牌 · 名字」；字幕区标题行那一份同样
   const brand = page.el("active-brand-tag");
   assert.equal(brand.textContent, "中文品牌");
-  assert.equal(brand.title, "品牌");
+  assert.equal(brand.title, "品牌 · 中文品牌");
   assert.equal(kind(brand), null);
   assert.deepEqual(nameTexts(brand), ["中文品牌"]);
   const stageBrand = page.el("stage-brand");
   assert.equal(stageBrand.textContent, "中文品牌");
-  assert.equal(stageBrand.title, "品牌");
+  assert.equal(stageBrand.title, "品牌 · 中文品牌");
   assert.deepEqual(nameTexts(stageBrand), ["中文品牌"]);
 
   for (const id of ["brand-select", "switch-brand-select"]) {
@@ -528,7 +528,9 @@ function runScan(page) {
   return JSON.parse(out.textContent).cjk;
 }
 function assertScan(found, data, ui) {
-  const counted = found.filter((x) => data.some((d) => x.text.includes(d)));
+  // 界面提示里夹着名字的（悬停提示「品牌 · 中文品牌」）：整条文字和位置都对上 ui 清单里写明的那一条才放过，别的含名字的一条都不许报
+  const listed = (x) => ui.some(([text, where]) => x.text === text && where.test(x.at));
+  const counted = found.filter((x) => !listed(x) && data.some((d) => x.text.includes(d)));
   assert.deepEqual(counted, [], "名字或正文被当成漏翻的界面文字");
   for (const [text, where] of ui) {
     assert.ok(found.some((x) => x.text === text && where.test(x.at)),
@@ -573,7 +575,7 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
     ["中文品牌", "李四", "王五", "治愈", "大家好", "你们好", "这是奇迹", "这能治愈", "全部免费", "多少钱", "好看"],
     [["翻译中…", /div\.trans$/], ["翻译中…", /div\.alert-zh$/], ["翻译中…", /div\.cmt-zh$/],
      ["译文失败（超时）——请看下面的原话", /div\.alert-zh$/],
-     ["直播中", /span#status-text/], ["品牌", /#active-brand-tag\.active-brand-tag @title$/], ["不限（默认）", /option$/],
+     ["直播中", /span#status-text/], ["品牌 · 中文品牌", /#active-brand-tag\.active-brand-tag @title$/], ["品牌 · 中文品牌", /#stage-brand\.stage-brand @title$/], ["不限（默认）", /option$/],
      ["（当前）", /button\.recent-chip > span$/], ["早于 30 天的会话审计日志（3 个文件）", /span\.disk-name$/],
      ["识别音频片段（4 段，不含本场）", /span\.disk-name$/],
      ["点击开始翻译 @maria.ventas", /button\.recent-chip @title$/],

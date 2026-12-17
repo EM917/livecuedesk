@@ -199,11 +199,11 @@ test("版本号：app.js、style.css 钉成现值，live-ui.js 不低于 3；浮
   const float = web("float.html");
   const ver = (html, file) => (new RegExp(file.replace(".", "\\.") + "\\?v=(\\d+)").exec(html) || [])[1];
   for (const file of ["live-ui.js", "guard.js", "i18n.js"]) assert.equal(ver(index, file), ver(float, file), file);
-  assert.equal(ver(index, "app.js"), "113");
+  assert.equal(ver(index, "app.js"), "114");
   assert.ok(Number(ver(index, "live-ui.js")) >= 3);
-  assert.equal(ver(index, "style.css"), "77");
-  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=77">/);
-  assert.match(index, /<script src="\/static\/app\.js\?v=113"><\/script>/);
+  assert.equal(ver(index, "style.css"), "78");
+  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=78">/);
+  assert.match(index, /<script src="\/static\/app\.js\?v=114"><\/script>/);
 });
 
 // ---- 样式：小格各档宽度（不分语言） ---------------------------------------------
@@ -281,7 +281,7 @@ test("字号滑块不再随浮窗按钮收窄：固定 88px，窗口再窄只换
   // 滑块本身（不算 ::-webkit-slider-thumb 这些伪元素）的宽度只写在这一条里，没有收窄的档
   assert.equal((css.match(/(^|[\n,]\s*)input\[type="range"\]\s*[,{][^}]*\bwidth:/g) || []).length, 1, "宽度只写在这一条里，没有收窄的档");
   assert.ok(!/#font-size/.test(css), "样式表里没有按 #font-size 收窄的规则");
-  assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; \}/);
+  assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; justify-self: start; \}/);
   // 上面那条只在标题行折两行的那档宽度里（@media），证明不了滑块在标题行里：另从页面源码钉它落在 .stage-head 和 .history-wrap 之间
   const html = web("index.html");
   const headAt = html.indexOf('<div class="stage-head">');

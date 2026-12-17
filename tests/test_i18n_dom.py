@@ -24,6 +24,7 @@ import asyncio
 import base64
 import contextlib
 import copy
+import html as html_lib
 import itertools
 import json
 import os
@@ -551,7 +552,12 @@ def test_the_scan_is_not_blind(dom):
         wanted = [d for d in S.DATA_ZH if name.startswith("live") or d != S.BRAND_ZH]
         missing = [d for d in wanted if d not in result["dom"]]
         assert not missing, "{}：场景里的中文数据没画到页面上 {}".format(name, missing)
-        counted = [x for x in result["cjk"] if any(d in x["text"] for d in S.DATA_ZH)]
+        # 中文页上品牌的悬停提示是「品牌 · 名字」：「品牌」是界面提示，该扫到，所以整条文字对上、位置是 title 属性的这两条放过
+        # （只放这一种写法；名字单独被扫到、或夹在别的文字里，照旧算数据被计入）
+        brand_title = "品牌 · " + S.BRAND_ZH
+        counted = [x for x in result["cjk"] if any(d in x["text"] for d in S.DATA_ZH)
+                   and not (x["text"] == brand_title and x["at"].endswith(("#active-brand-tag.active-brand-tag @title",
+                                                                           "#stage-brand.stage-brand @title")))]
         assert not counted, "{}：数据区里的中文被计入了：\n{}".format(
             name, _listing(counted))
         # 豁免得对还不够，还要豁免在对的标法上：品牌名是名字，浏览器不许翻；两条译文是正文，
@@ -564,6 +570,32 @@ def test_the_scan_is_not_blind(dom):
                 body = "i18n-data" in _classes(tag)
                 ok = named and not body if text == S.BRAND_ZH else body and not named
                 assert ok, "{}：「{}」的标法不对：{}".format(name, text, tag)
+
+
+def _tag_title(html, element_id):
+    """--dump-dom 里某个元素开标签上的 title（没有就是 None）。"""
+    tag = re.search(r'<[a-z]+\b[^>]*\bid="{}"[^>]*>'.format(re.escape(element_id)), html)
+    assert tag, "页面里找不到 #{}".format(element_id)
+    title = re.search(r'\btitle="([^"]*)"', tag.group(0))
+    return html_lib.unescape(title.group(1)) if title else None
+
+
+@needs_chrome
+@pytest.mark.parametrize("scenario, element_id, expected", (
+    ("strip-worst@1200x800", "active-brand-tag", "Brand · " + S.WORST_BRAND["en"]),
+    ("strip-worst@1000x760", "stage-brand", "Brand · " + S.WORST_BRAND["en"]),
+    ("live-full", "active-brand-tag", "Brand · " + S.BRAND_ZH),
+    (S.CONTROL_ZH, "active-brand-tag", "品牌 · " + S.BRAND_ZH),
+    ("strip-worst@1200x800-zh", "active-brand-tag", "品牌 · " + S.WORST_BRAND["zh"]),
+))
+def test_the_brand_tooltip_carries_the_whole_name(dom, scenario, element_id, expected):
+    """状态条品牌（和字幕区标题行里的那一份）被省略号截断时，悬停提示要能看到全名：英文页「Brand · 名字」、
+    中文页「品牌 · 名字」。名字是数据（原样接在标签后面，哪种语言都不翻），所以英文页上带着中文品牌名的这条
+    也不算漏翻：scan.js 的 mirrorsData 认「标签（不含中文）· 里面 translate=no 那段」。"""
+    result = dom.scan(scenario)
+    assert _tag_title(result["dom"], element_id) == expected
+    if not scenario.endswith("-zh") and scenario != S.CONTROL_ZH:
+        assert not result["cjk"], "英文页「Brand · 名字」被当成漏翻：\n{}".format(_listing(result["cjk"]))
 
 
 def _holders(html, text):

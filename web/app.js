@@ -5591,18 +5591,18 @@
     var show = streamActive && !!activeBrandName;
     activeBrandTag.classList.toggle("hidden", !show);
     if (show) {
-      // 状态条上只写名字（前面那道竖线已经把它和主播分开），「品牌」两个字放进悬停提示（设计稿 title="Brand"）。
-      // 悬停提示只写这两个字、不带名字：名字是数据，夹进界面提示的属性里英文页的检查分不开（tests/i18n_dom/scan.js mirrorsData）
+      // 状态条上只写名字（前面那道竖线已经把它和主播分开）。悬停提示写「品牌 · 名字」：名字被省略号截断时在这里看全名。
+      // 名字是数据，原样接在标签后面（扫描认「标签 · 数据」这种写法，tests/i18n_dom/scan.js mirrorsData）
       activeBrandTag.textContent = "";
       activeBrandTag.appendChild(nameSpan(activeBrandName));   // 品牌名（标签是 inline-block，省略号照样生效）
-      activeBrandTag.title = L("品牌", "Brand");
+      activeBrandTag.title = L("品牌", "Brand") + " · " + activeBrandName;
     }
     if (stageBrand) {
       stageBrand.classList.toggle("hidden", !show);
       stageBrand.textContent = "";
       if (show) {
         stageBrand.appendChild(nameSpan(activeBrandName));   // 品牌名
-        stageBrand.title = L("品牌", "Brand");                // 同状态条：悬停提示写「品牌」
+        stageBrand.title = L("品牌", "Brand") + " · " + activeBrandName;   // 同状态条：悬停提示写「品牌 · 名字」
       }
     }
   }

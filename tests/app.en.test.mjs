@@ -276,9 +276,9 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   assert.equal(page.el("status-text").textContent, "Live · @maria.ventas");
   // 小格的名字（Alerts）和状态字分开写：状态字是 On / Off / N alerts，全称在 .chip-full（读屏念的）里
   assert.equal(page.el("alert-mode-tag").textContent, "On");
-  // 12-16 起状态条上只写名字，「Brand」放进悬停提示
+  // 12-16 起状态条上只写名字，悬停提示写「Brand · 名字」（名字被省略号截断时在这里看全名）
   assert.equal(page.el("active-brand-tag").textContent, "MarcaDemo");
-  assert.equal(page.el("active-brand-tag").title, "Brand");
+  assert.equal(page.el("active-brand-tag").title, "Brand · MarcaDemo");
   const states = { connecting: "Connecting… · @maria.ventas", ended: "Stream ended", error: "Error",
                    idle: "Ready", offline: "Reconnecting…" };
   for (const [state, text] of Object.entries(states)) {

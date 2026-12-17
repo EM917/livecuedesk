@@ -2068,6 +2068,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    600–859：小格 = 图标 + 灯；停靠栏接在字幕区下面（.body 自己滚，字幕区正好一屏高）。
    <600：状态条两行（状态一行，小格和停止一行） */
 @media (min-width: 1200px) {
+  /* 状态字（直播中 · 时长）不许被压：挤的时候只有品牌（再不够才是主播名）让，状态字的 flex-shrink 写 0。
+     品牌 flex-shrink 是 1000、状态字是 1 时，品牌还有余地也会分到状态字短 0.05px（亚像素），主播名最后一个字母就换成省略号 */
+  .status-pill { flex-shrink: 0; }
   .active-brand-tag:not(.hidden) { display: inline-block; }
   .stage-brand { display: none; }
   .chip-state { display: inline; }
@@ -2079,6 +2082,15 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 @media (min-width: 860px) and (max-width: 1199.98px) {
   .chip { padding: 0 8px; }
   .strip-vr { margin: 0 6px; }
+  /* 1000 宽最坏数据（英文）上面两处省下来以后还差 4px 到 40：状态条两边的内边距 16 → 12，又让出 8（两头各 4） */
+  .strip { padding-left: 12px; padding-right: 12px; }
+}
+/* 980–1199：字幕区（窗口 − 停靠栏 360）620–839px，标题行一行放「标题 + 字幕译成 + 字号滑块 + 清空字幕」。
+   最坏数据（24 字符的主播名等宽约 181px）在 1000 宽时标题那一块只剩 173px，主播名被省略号截了；
+   标题行的间距 10 → 8（三处，让出 6）、字号滑块两边的外边距 4 → 0（让出 8），标题那一块在 1000 宽多出 14px */
+@media (min-width: 980px) and (max-width: 1199.98px) {
+  .stage-head { gap: 8px; }
+  .stage-head .ctl-font { margin-left: 0; margin-right: 0; }
 }
 @media (max-width: 959.98px) {
   #switch-btn { width: var(--h-control); padding: 0; }
@@ -2089,7 +2101,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   body:not(.home) .stage-head {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "title title title clear" "lang size . .";
+    /* 第二行「字幕译成 + 字号滑块」：滑块跨后三列，清空字幕放在第一行右边。以前滑块只占第二列，
+       420 宽最坏数据（字幕译成补了一项）时前三列被第二行撑到 358px，第四列的清空字幕被挤到窗口外（标题行溢出 23px） */
+    grid-template-areas: "title title title clear" "lang size size size";
     align-items: center;
     column-gap: 10px; row-gap: 4px;
     padding-top: 6px; padding-bottom: 8px;
@@ -2097,7 +2111,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   .stage-title { grid-area: title; margin-right: 0; }
   .stage-head #clear-btn { grid-area: clear; }
   .stage-head .ctl-wrap { grid-area: lang; }
-  .stage-head .ctl-font { grid-area: size; }
+  .stage-head .ctl-font { grid-area: size; justify-self: start; }
 }
 @media (max-width: 859.98px) {
   .chip { padding: 0 8px; gap: 6px; }
@@ -2117,6 +2131,21 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
     position: fixed; top: var(--strip-h); left: 0; right: 0; bottom: 0; width: auto;
     border-left: 0; border-top: 1px solid var(--hairline);
   }
+}
+/* 600–719：状态条一行放不下「直播中 · 时长 · 主播名」再加四颗小格和换主播、停止，主播名被挤到 52–62px（设计要 ≥120px）。
+   直播中时灯（绿）已经说明状态，状态词「直播中 / Live」和后面的分隔点「·」收掉，只留灯、已播时长、主播名（字号 0，
+   读屏照念）；别的状态（连接中、重连、出错）没有时长也没有这么长，状态词照旧。720 起放得下，照旧写全 */
+@media (min-width: 600px) and (max-width: 719.98px) {
+  /* 只收这一档里的闲处，让出 38px：状态条两边内边距 16 → 12（8）、小格之间 4 → 2（6）、小格左右内边距 8 → 6（16）、
+     换主播和停止之间的竖线两边 10 → 6（8）。小格还是 44 × 28，点得到 */
+  .strip { padding-left: 12px; padding-right: 12px; }
+  .chips { gap: 2px; }
+  .chip { padding: 0 6px; }
+  .strip-vr { margin: 0 6px; }
+  .status-pill[data-state="live"] .status-text { font-size: 0; }
+  .status-pill[data-state="live"] .status-text [translate="no"] { font-size: var(--fs-callout); margin-left: 8px; }
+  .status-pill[data-state="live"] .status-text .elapsed { font-size: 0; }
+  .status-pill[data-state="live"] .status-text .elapsed .elapsed-time { font-size: var(--fs-footnote); }
 }
 @media (max-width: 599.98px) {
   .strip { flex-wrap: wrap; align-content: center; row-gap: 6px; padding: 0 12px; }

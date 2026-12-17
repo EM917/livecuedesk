@@ -480,7 +480,7 @@ test("样式：要处理时不再有黄底黄字，小格只加黄灯、黄描�
 test("样式：字号滑块一直在字幕区标题行里（首页不显示），「Aa」按钮不露；不再按有没有闪购按钮、窗口宽度把滑块收成浮层", () => {
   assert.match(css, /#font-btn \{ display: none; \}/);
   assert.match(css, /body\.home \.ctl-font \{ display: none; \}/);
-  assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; \}/);
+  assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; justify-self: start; \}/);
   // 上面那条只在标题行折两行的那档宽度里（@media），证明不了滑块在标题行里：另从页面源码钉它落在 .stage-head 和
   // .history-wrap 之间（位置的细节见上面「字号滑块（#font-ctl）在字幕区标题行」那条）
   const html = web("index.html");

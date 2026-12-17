@@ -9,10 +9,14 @@ from tests.i18n_dom import scenarios as S
 
 # 每个断点两侧各一档，再加默认窗口和最小窗口。1200×800 是默认，1000×760 是原来的默认，420×480 是最小
 BREAKS = ((599, 600), (859, 860), (959, 960), (1199, 1200))
+# 网页里还有几处用窗口宽度写的分界，也各量两侧：719/720（600–719 收闲处）、659/660 和 999/1000（字幕区标题行两行变一行：
+# 窗口窄于 660 或在 860–999 折两行，其余一行；停靠栏 360，所以 1000 时字幕区 640）；619/620、979/980 是这条分界以前的位置，
+# 现在两侧都是同一种样子，留着量，免得有人把分界挪回去。状态条和字幕区标题行的规则都按 SIZES + EXTRA_SIZES 量
+EXTRA_BREAKS = ((619, 620), (659, 660), (719, 720), (979, 980), (999, 1000))
+EXTRA_SIZES = tuple((w, 760) for pair in EXTRA_BREAKS for w in pair if (w, 760) not in S.SIZES)
 BAR_SIZES = ((1000, 760), (1200, 800), (720, 760), (420, 480))        # 当前字幕：最怕 1 要查的几档
 DOCK_SIZES = ((1000, 600), (1200, 600), (860, 600), (720, 600), (420, 600))
 SHEET_SIZES = ((1200, 800), (860, 760), (859, 760), (420, 480))
-FLASH_SIZES = ((1200, 800), (1000, 760), (1000, 600))
 FAMILIES = ("strip-base", "strip-worst")
 SIZES = S.SIZES
 
@@ -40,7 +44,7 @@ def strip_scenarios(tmp):
     for family, variant in (("strip-base", "base"), ("strip-worst", "worst")):
         for lang in ("en", "zh"):
             base = _live(tmp, lang, variant)
-            for w, h in SIZES:
+            for w, h in SIZES + EXTRA_SIZES:
                 name = family + _tag(w, h, lang)
                 out[name] = _sized(base, name, w, h)
     return out
@@ -202,7 +206,13 @@ def dock_scenarios(tmp):
 
 # ---- 整列面板 ------------------------------------------------------------------------------
 
-SHEET_SEL = ["#dock", "#stage", "#strip", "#conditions", "#app-body", "#share-panel", "#switch-panel", "#flash-cell"]
+SHEET_SEL = ["#dock", "#stage", "#strip", "#conditions", "#app-body", "#share-panel", "#switch-panel", "#flash-cell", "#switch-confirm"]
+# 换主播确认按钮武装后（点开面板、再点一个最近直播间）：上面写「再点一次：改听 @B（停止监听 @A）」，带两个主播名，最长。
+# 旧的 test_live_top_bar_fits 在 5 档宽度 × 6 个直播场景量过它不被截；这里每个断点两侧加默认窗口、最小窗口都量，
+# 平常数据一份、最坏数据（当前 24 字符账号、要换的那个也是 24 字符）一份
+ARMED_SIZES = ((420, 480), (599, 760), (600, 760), (720, 760), (859, 760), (860, 760), (960, 760), (1000, 760), (1200, 800))
+ARMED_OTHER = "demo_otra_lumaflor_store"                              # 24 字符，最坏数据里要换去的那个主播
+PICK_RECENT = "#switch-recent-list .recent-chip:not([disabled])"
 
 
 def sheet_scenarios(tmp):
@@ -215,6 +225,17 @@ def sheet_scenarios(tmp):
                 sc = _sized(base, name, w, h)
                 sc["steps"] = [{"wait": 300}, {"click": click}, {"wait": 400}, {"mark": "open", "sel": SHEET_SEL}]
                 sc["scanAt"] = 1500
+                out[name] = sc
+        for family, src in (("base", base), ("worst", _live(tmp, lang, "worst"))):
+            if family == "worst":                  # 当前主播（最长）不能点；排在最前能点的是另一个同样长的
+                config = src["messages"][0]["config"]
+                config["recent_rooms"] = [{"streamer": s, "url": S.room_url(s), "at": ""} for s in (S.WORST_HANDLE, ARMED_OTHER) + S.RECENT]
+            for w, h in ARMED_SIZES:
+                name = "sheet-armed-{}".format(family) + _tag(w, h, lang)
+                sc = _sized(src, name, w, h)
+                sc["steps"] = [{"wait": 300}, {"click": "#switch-btn"}, {"wait": 400}, {"click": PICK_RECENT}, {"wait": 300},
+                               {"mark": "open", "sel": SHEET_SEL}]
+                sc["scanAt"] = 1800
                 out[name] = sc
         with S.i18n.use(lang):
             server = S._server(lang, tmp)
@@ -250,6 +271,7 @@ def stop_scenarios(tmp):
 
 
 OFFLINE_SEL = ["#strip", "#status-text", "#stop-btn", "#switch-btn", "#share-btn", "#flash-start", "#flash-stop", "#start-btn",
+               "#font-size", "#target-lang",
                "#strip-mark", ".strip-status", ".chips", ".strip-actions", "#alert-btn", "#flash-btn", "#float-btn", "#conditions"]
 
 
@@ -299,10 +321,14 @@ def sheet_names():
     return ["sheet-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("share", "switch", "home-flash") for w, h in SHEET_SIZES]
 
 
+def armed_names():
+    return ["sheet-armed-{}".format(f) + _tag(w, h, lang) for lang in ("en", "zh") for f in ("base", "worst") for w, h in ARMED_SIZES]
+
+
 def english_names():
     """版面场景里英文页的名字（进「英文页不剩中文」「首帧不闪」的扫描）。"""
-    names = ["{}{}".format(f, _tag(w, h, "en")) for f in FAMILIES for w, h in SIZES]
-    for fn in (bar_names, scroll_names, cond_names, dock_names, sheet_names, stop_names, offline_names):
+    names = ["{}{}".format(f, _tag(w, h, "en")) for f in FAMILIES for w, h in SIZES + EXTRA_SIZES]
+    for fn in (bar_names, scroll_names, cond_names, dock_names, sheet_names, armed_names, stop_names, offline_names):
         names += [n for n in fn() if not n.endswith("-zh")]
     names += ["{}@{}x{}".format(b, w, h) for b in ("home-idle", "home-flash") for w, h in SIZES]
     return tuple(names)

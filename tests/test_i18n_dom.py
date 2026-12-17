@@ -72,6 +72,9 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "application/javascript; ch
          ".css": "text/css; charset=utf-8", ".png": "image/png", ".json": "application/json"}
 EN_SCENARIOS = S.DESKTOP_EN + S.PHONE_EN + S.FLOAT_EN + S_LAYOUT.english_names()
 SIZE_IDS = ["{}x{}".format(w, h) for w, h in S.SIZES]
+# 状态条和字幕区标题行再加网页里几处分界的两侧（619/620、659/660、719/720、979/980、999/1000，见 layout_scenarios.EXTRA_BREAKS）
+STRIP_SIZES = tuple(S.SIZES) + tuple(S_LAYOUT.EXTRA_SIZES)
+STRIP_SIZE_IDS = ["{}x{}".format(w, h) for w, h in STRIP_SIZES]
 
 
 def find_chrome(environ=None):
@@ -715,7 +718,6 @@ def test_guard_panels_do_not_overflow(dom, name):
 
 
 @needs_chrome
-@needs_mac
 def test_guard_review_page_fills_the_list_area_and_scrolls_inside(dom):
     """「留意」页（原来的顶部抽屉，现在叠在弹幕列表的位置上）：最近需要留意、关注名单、熔断三个场景里都正好铺满列表区
     （上下左右和 .cmt-list-wrap 一样），不比弹幕格高；滚的是列表区（.guard-pane），不是整个页；列表区在页里面。"""
@@ -723,7 +725,7 @@ def test_guard_review_page_fills_the_list_area_and_scrolls_inside(dom):
         got = dom.scan(name)["measure"]
         drawer, pane, wrap = got[".guard-drawer"], got[".guard-pane:not(.hidden)"], got[".cmt-list-wrap"]
         assert _vis(drawer) and _vis(wrap), (name, drawer, wrap)
-        assert abs(drawer["height"] - wrap["height"]) < 1.5 and abs(drawer["top"] - wrap["top"]) < 1.5, "{}：没有铺满列表区 {} / {}".format(name, drawer, wrap)
+        assert abs(drawer["height"] - wrap["height"]) < 1 and abs(drawer["top"] - wrap["top"]) < 1, "{}：没有铺满列表区 {} / {}".format(name, drawer, wrap)
         assert drawer["scrollHeight"] <= drawer["clientHeight"] + 1, "{}：整页在滚，应该是列表区在滚 {}".format(name, drawer)
         assert pane["scrollHeight"] > pane["clientHeight"], "{}：场景里的内容应该多到要滚动 {}".format(name, pane)
         assert pane["bottom"] <= drawer["bottom"] + 1 and pane["top"] >= drawer["top"], "{}：列表区跑出了页 {}".format(name, pane)
@@ -1155,6 +1157,12 @@ def _suffix(w, h, lang):
     return "@{}x{}".format(w, h) + ("-zh" if lang == "zh" else "")
 
 
+HANDLE_FLOOR = 120                  # 主播名露出的下限（px）：v1-decisions §1
+HANDLE_FLOOR_600_859 = 72           # 600–859 这一档的下限：设计 HANDOFF「600–859: … handle floor 72px」
+STAGE_BRAND_FLOOR = 64              # 字幕区标题行里品牌的下限（px）：style.css .stage-brand 的 min-width
+LIVE_WORD = {"en": r"Live\b", "zh": r"直播中"}
+
+
 def strip_problems(result, w, h, worst, lang):
     """状态条一整套：不溢出、不重叠、点得到、字不被截、各档小格的样子、品牌在哪、余量。交回问题清单。"""
     got, view, doc = result["measure"], result["viewport"], result["doc"]
@@ -1175,6 +1183,9 @@ def strip_problems(result, w, h, worst, lang):
     if all(_vis(m) for m in (status, chips, actions)):
         if w >= 600:           # 一行：左边状态、中间小格、右边两颗，彼此不重叠
             need(status["right"] <= chips["left"] + EDGE, "状态区压到了小格 {} / {}".format(status, chips))
+            pill = got[".status-pill"]
+            if _vis(pill):      # ≥1200 状态胶囊 flex-shrink: 0，内容可以溢出 .strip-status 的盒子：胶囊本身的右边也不许压到小格
+                need(pill["right"] <= chips["left"] + EDGE, "状态胶囊压到了小格 {} / {}".format(pill, chips))
             need(chips["right"] <= actions["left"] + EDGE, "小格压到了换主播和停止 {} / {}".format(chips, actions))
             slack = chips["left"] - status["right"] - 8          # 状态区和小格之间除掉固定间距 8 以后剩的
             need(slack >= -EDGE, "状态区和小格挤在一起了（余量 {:.1f}）".format(slack))
@@ -1184,13 +1195,17 @@ def strip_problems(result, w, h, worst, lang):
             need(status["bottom"] <= chips["top"] + EDGE and status["bottom"] <= actions["top"] + EDGE, "两行没分开 {} / {} / {}".format(status, chips, actions))
             need(chips["right"] <= actions["left"] + EDGE, "小格压到了换主播和停止 {} / {}".format(chips, actions))
     # 状态词和主播名：只有主播名可以被省略号截（完整的在 title 和字幕区标题行里），但状态字不许被截；
-    # 主播名露出来的宽度不少于 120px（设计的下限；名字本来就比它短的话要全露），平常数据在 ≥860 时一个像素也不许截
+    # 主播名露出来的宽度不少于下限（名字本来就比它短的话要全露）：600–859 是 72px（设计 HANDOFF「600–859: … handle floor 72px」），
+    # 其余档（<600 状态一行独占、≥860）仍是 120px（v1-decisions §1 的通用数）；平常数据在 ≥860 时一个像素也不许截
     text = got["#status-text"]
     name = got["#status-text [translate=no]"]
     need(_vis(text) and _vis(name), "状态词或主播名没露出 {} / {}".format(text, name))
+    floor = HANDLE_FLOOR_600_859 if 600 <= w < 860 else HANDLE_FLOOR
     if _vis(text) and _vis(name):
         cut = text["textWidth"] > text["innerWidth"] + 0.01
-        need(name["width"] >= min(name["textWidth"], 120) - EDGE, "主播名露出的宽度 {:.1f}px 不到 120px（或没露全）{}".format(name["width"], name))
+        need(name["width"] >= min(name["textWidth"], floor) - EDGE, "主播名露出的宽度 {:.1f}px 不到 {}px（或没露全）{}".format(name["width"], floor, name))
+        # 直播中的状态词（「直播中 / Live」）每一档都要写出来、字号不是 0：状态不只靠灯的颜色说（600–719 一度把它收成字号 0，扫描没发现）
+        need(re.match(LIVE_WORD[lang], text["text"]) and text["fontSize"] >= 10, "直播中的状态词没写出来或字号太小 {}".format(text))
         if cut and not worst and w >= 860:
             need(False, "平常数据在 ≥860 时状态字被省略号截了 {}".format(text))
     # 已播时长在状态词后面，不压别的
@@ -1206,6 +1221,11 @@ def strip_problems(result, w, h, worst, lang):
     else:
         need(not _vis(tag), "<1200 时状态条里不该有品牌 {}".format(tag))
         need(_vis(stage_brand), "<1200 时品牌该写在字幕区标题行 {}".format(stage_brand))
+        # 字幕区标题行里的品牌：再挤也留 64px（style.css .stage-brand min-width；名字本来就比它短的话全露）。
+        # 以前品牌在顶栏时的下限是 1000 档 ≥100、1101–1199 档 ≥120；现在同一行还要写全主播名，取 64
+        if _vis(stage_brand):
+            need(stage_brand["width"] >= min(stage_brand["scrollWidth"], STAGE_BRAND_FLOOR) - EDGE,
+                 "字幕区标题行里的品牌被挤到 {:.1f}px，不到 {}px {}".format(stage_brand["width"], STAGE_BRAND_FLOOR, stage_brand))
     # 换主播：≥960 带字，更窄只剩图标；停止的字一直在
     sw_lbl, sw_icon = got["#switch-btn .lbl"], got["#switch-btn .i"]
     need((_vis(sw_lbl)) == (w >= 960), "换主播的字应{}露出 {}".format("" if w >= 960 else "不", sw_lbl))
@@ -1250,7 +1270,7 @@ def strip_problems(result, w, h, worst, lang):
 @needs_mac
 @pytest.mark.parametrize("family", S_LAYOUT.FAMILIES)
 @pytest.mark.parametrize("lang", ("en", "zh"))
-@pytest.mark.parametrize("size", S.SIZES, ids=SIZE_IDS)
+@pytest.mark.parametrize("size", STRIP_SIZES, ids=STRIP_SIZE_IDS)
 def test_strip_fits_at_every_width(dom, family, lang, size):
     """状态条（取代旧顶栏的宽度规则）：每个断点两侧各一档（599/600、859/860、959/960、1199/1200）加默认 1200×800、
     1000×760 和最小 420×480，中英文都量，平常数据和最坏数据（24 字符账号、两位数人数和条数、最长品牌名、报警和闪购都要处理、
@@ -1284,7 +1304,7 @@ def test_the_worst_data_scenario_really_is_the_worst_data(dom, lang):
 @needs_mac
 @pytest.mark.parametrize("family", S_LAYOUT.FAMILIES)
 @pytest.mark.parametrize("lang", ("en", "zh"))
-@pytest.mark.parametrize("size", S.SIZES, ids=SIZE_IDS)
+@pytest.mark.parametrize("size", STRIP_SIZES, ids=STRIP_SIZE_IDS)
 def test_stage_head_fits_at_every_width(dom, family, lang, size):
     """字幕区标题行：不横向溢出；「字幕译成」的下拉、字号滑块在窗口里、点得到；「Aa」一直不露（新标题行放得下，滑块一直在）；
     主播名完整写在这里（等宽、不被省略号截）；最坏数据里下拉补了一项（最宽的样子）。"""
@@ -1502,6 +1522,11 @@ def test_stop_arms_without_moving_anything(dom, name):
     assert armed["#stop-btn"]["hit"] and armed["#strip"]["scrollWidth"] <= armed["#strip"]["clientWidth"]
 
 
+# 断线时都要置灰的几颗（node 里 offline-command-lock.test.mjs / live-stop-offline.test.mjs 钉着全表，这里量真页面上的）：
+# 停止、换主播、同看、闪购的开始和停止、浮窗、字号滑块、字幕译成
+LOCKED_WHEN_OFFLINE = ("#stop-btn", "#switch-btn", "#share-btn", "#flash-start", "#flash-stop", "#float-btn", "#font-size", "#target-lang")
+
+
 @needs_chrome
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.offline_names())
@@ -1512,12 +1537,14 @@ def test_offline_has_two_stages_and_nothing_overflows(dom, name):
     live, early, late = (_mark(result, n) for n in ("live", "early", "late"))
     classes = lambda m: set(m["body"].split())                    # noqa: E731
     assert not ({"reconnecting", "offline"} & classes(live)), live["body"]
+    for sel in ("#stop-btn", "#switch-btn", "#font-size", "#target-lang"):
+        assert live["one"][sel] and not (live["one"][sel]["disabled"] or live["one"][sel]["cmdLock"]), "连着时 {} 不该置灰 {}".format(sel, live["one"][sel])
     assert "reconnecting" in classes(early) and "offline" not in classes(early), early["body"]
     assert "offline" in classes(late) and "reconnecting" not in classes(late), late["body"]
     for stage in (early, late):
         one = stage["one"]
-        for sel in ("#stop-btn", "#switch-btn"):
-            assert one[sel]["disabled"] or one[sel]["cmdLock"], "断线时 {} 该置灰 {}".format(sel, one[sel])
+        for sel in LOCKED_WHEN_OFFLINE:
+            assert one[sel] and (one[sel]["disabled"] or one[sel]["cmdLock"]), "断线时 {} 该置灰 {}".format(sel, one[sel])
         assert one["#strip"]["scrollWidth"] <= one["#strip"]["clientWidth"], one["#strip"]
         if result["viewport"]["width"] >= 600:
             assert one[".strip-status"]["right"] <= one[".chips"]["left"] + EDGE, one
@@ -1532,7 +1559,7 @@ def test_offline_has_two_stages_and_nothing_overflows(dom, name):
 
 @needs_chrome
 @needs_mac
-@pytest.mark.parametrize("name", [n for n in S_LAYOUT.sheet_names()])
+@pytest.mark.parametrize("name", S_LAYOUT.sheet_names() + S_LAYOUT.armed_names())
 def test_full_column_sheets_cover_the_dock_and_not_the_stage(dom, name):
     """≥860：整列面板盖住停靠栏那一列（左、上、下贴着它），字幕区不被盖，右边贴窗口；<860：状态条下面整宽、一直到窗口底。
     手机同看、换主播、首页的闪购三种。面板中心点点得到（不被别的盖住）。"""
@@ -1560,6 +1587,29 @@ def test_full_column_sheets_cover_the_dock_and_not_the_stage(dom, name):
     if _vis(sheet) and not sheet["hit"]:
         problems.append("面板中心点点不到（被别的盖住）{}".format(sheet))
     assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.armed_names())
+def test_the_armed_switch_confirm_is_not_cut(dom, name):
+    """换主播确认按钮武装后（点开换主播面板、再点一个最近直播间）：按钮上写「再点一次：改听 @B（停止监听 @A）」，带两个主播名，
+    是它最长的时候。不被截（scrollWidth ≤ clientWidth+1，文字宽 ≤ 内宽，同旧的那条；面板在 420×480 里可以滚，不要求整颗在窗口里）；最坏数据（两个 24 字符的账号）也一样。
+    这是旧 test_live_top_bar_fits 里「#switch-confirm 不被截」那条的新版（5 档宽度 × 6 个场景 → 每个断点两侧 × 平常/最坏 × 中英）。"""
+    result = dom.scan(name)
+    w = result["viewport"]["width"]
+    confirm = _mark(result, "open")["one"]["#switch-confirm"]
+    problems = []
+    if not _vis(confirm):
+        problems.append("确认按钮没有露出（没有武装？）{}".format(confirm))
+    else:
+        if confirm["scrollWidth"] > confirm["clientWidth"] + 1:
+            problems.append("确认按钮被截（scrollWidth {} > clientWidth {}）{}".format(confirm["scrollWidth"], confirm["clientWidth"], confirm))
+        if confirm["textWidth"] > confirm["innerWidth"] + 0.01:
+            problems.append("确认按钮里的字比内宽还宽 {}".format(confirm))
+        if not re.search(r"@\S+", confirm["text"]) or not confirm["confirm"]:
+            problems.append("确认按钮没有武装（该写着要换去的主播，且带 data-confirm）{}".format(confirm))
+    assert not problems, "[{} 宽]\n".format(w) + "\n".join(problems)
 
 
 # ---- 不开 Chrome 的用例（平时照常跑） --------------------------------------------------------
@@ -1677,14 +1727,19 @@ def test_the_layout_scenarios_exist_with_the_sizes_and_worst_data_they_claim(tmp
     widths = {w for w, _ in S.SIZES}
     for pair in S_LAYOUT.BREAKS:
         assert set(pair) <= widths, pair
+    strip_widths = {w for w, _ in STRIP_SIZES}
+    for pair in S_LAYOUT.BREAKS + S_LAYOUT.EXTRA_BREAKS:           # 网页里每处用窗口宽度写的分界，两侧都量（619/620、659/660、719/720、979/980、999/1000 也在）
+        assert set(pair) <= strip_widths, pair
+    for edge in (619, 620, 659, 660, 719, 720, 979, 980, 999, 1000):
+        assert edge in strip_widths, edge
     assert {(1200, 800), (1000, 760), (420, 480)} <= set(S.SIZES)
     names = set()
     for fn in (S_LAYOUT.bar_names, S_LAYOUT.scroll_names, S_LAYOUT.cond_names, S_LAYOUT.dock_names, S_LAYOUT.sheet_names,
-               S_LAYOUT.stop_names, S_LAYOUT.offline_names):
+               S_LAYOUT.armed_names, S_LAYOUT.stop_names, S_LAYOUT.offline_names):
         names |= set(fn())
     for family in S_LAYOUT.FAMILIES:
         for lang in ("en", "zh"):
-            for w, h in S.SIZES:
+            for w, h in STRIP_SIZES:
                 name = family + "@{}x{}".format(w, h) + ("-zh" if lang == "zh" else "")
                 names.add(name)
                 assert built[name]["size"] == [w, h] and built[name]["lang"] == lang, name
@@ -1693,7 +1748,9 @@ def test_the_layout_scenarios_exist_with_the_sizes_and_worst_data_they_claim(tmp
     worst, base = built["strip-worst@1200x800"], built["strip-base@1200x800"]
     config = worst["messages"][0]["config"]
     assert len(S.WORST_HANDLE) == 24 and config["room_url"].endswith("@{}/live".format(S.WORST_HANDLE))
-    assert config["alerts_session"]["total"] == 11 and config["viewer"]["viewers"] == 12 if "viewers" in config["viewer"] else True
+    assert config["alerts_session"]["total"] == 11
+    if "viewers" in config["viewer"]:
+        assert config["viewer"]["viewers"] == 12
     assert config["float_window"]["open"] is True and config["target_lang"] == S.EXTRA_TARGET
     assert sum(1 for p in config["flash_sale"]["products"] if p["state"] == "stopped") == 14
     assert time.time() - config["session_started_at"] > 36 * 3600

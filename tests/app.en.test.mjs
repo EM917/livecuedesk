@@ -941,7 +941,9 @@ test("英文页：弹幕留意——标题行、设置行都是英文，设置�
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true, "回放里带来的事件不弹顶部条");
   const card = page.el("guard-card");
   assert.ok(!card.cls.includes("hidden"));
-  assert.equal(page.el("guard-summary").textContent, "On · Rules only · 1 marked");
+  // 原来整句「On · Rules only · 1 marked」在设置行右边的摘要里：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
+  assert.equal(page.el("guard-tile-state").textContent, "On");
+  assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
   assert.equal(page.el("guard-body").cls.includes("hidden"), true, "永不自动展开");
   assert.equal(page.el("guard-head").getAttribute("aria-expanded"), "false");
   assert.equal(page.el("guard-toggle").checked, true);
@@ -1251,7 +1253,9 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   assert.equal(page.el("guard-key-row").cls.includes("hidden"), true);
   // 状态变化：选了 Claude 但这个版本还没有模型复核，摘要写实际在起作用的，也不说「会发给 Anthropic」
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "no_review" }) });
-  assert.equal(page.el("guard-summary").textContent, "On · Rules only · 1 marked");
+  // 原来整句「On · Rules only · 1 marked」在设置行右边的摘要里：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
+  assert.equal(page.el("guard-tile-state").textContent, "On");
+  assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
   assert.equal(page.el("guard-status").textContent, "Model review isn’t in this version yet. Using rules only.");
   assert.equal(page.el("guard-backend").value, "claude");
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), true, "没有复核就没有东西发出去");
@@ -1276,7 +1280,8 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   // 应急开关关着：开关灰掉
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { enabled: false, status: "env_off" }) });
   assert.equal(page.el("guard-toggle").disabled, true);
-  assert.equal(page.el("guard-summary").textContent, "Off · 1 marked");
+  assert.equal(page.el("guard-tile-state").textContent, "Off");
+  assert.equal(page.el("guard-summary").textContent, "1 marked");
   assert.deepEqual(leftoverChinese(page), []);
 });
 

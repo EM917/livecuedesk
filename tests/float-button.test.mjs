@@ -199,11 +199,11 @@ test("版本号：app.js、style.css 钉成现值，live-ui.js 不低于 3；浮
   const float = web("float.html");
   const ver = (html, file) => (new RegExp(file.replace(".", "\\.") + "\\?v=(\\d+)").exec(html) || [])[1];
   for (const file of ["live-ui.js", "guard.js", "i18n.js"]) assert.equal(ver(index, file), ver(float, file), file);
-  assert.equal(ver(index, "app.js"), "119");
+  assert.equal(ver(index, "app.js"), "120");
   assert.ok(Number(ver(index, "live-ui.js")) >= 3);
   assert.equal(ver(index, "style.css"), "83");
   assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=83">/);
-  assert.match(index, /<script src="\/static\/app\.js\?v=119"><\/script>/);
+  assert.match(index, /<script src="\/static\/app\.js\?v=120"><\/script>/);
 });
 
 // ---- 样式：小格各档宽度（不分语言） ---------------------------------------------
@@ -284,11 +284,11 @@ test("字号滑块不再随浮窗按钮收窄：固定 88px，窗口再窄只换
   assert.match(css, /\.stage-head \.ctl-font \{ grid-area: size; justify-self: start; \}/);
   // 上面那条只在标题行折两行的那档宽度里（@media），证明不了滑块在标题行里：另从页面源码钉它落在 .stage-head 和 .history-wrap 之间
   const html = web("index.html");
-  const headAt = html.indexOf('<div class="stage-head">');
+  const headAt = html.indexOf('<div id="stage-head" class="stage-head">');
   const ctlAt = html.indexOf('<label id="font-ctl"');
   const histAt = html.indexOf('<div class="history-wrap">');
   assert.ok(headAt >= 0 && ctlAt >= 0 && histAt >= 0, "index.html 里该有 .stage-head、#font-ctl、.history-wrap");
-  assert.ok(headAt < ctlAt && ctlAt < histAt, "#font-ctl 落在 <div class=\"stage-head\"> 和 <div class=\"history-wrap\"> 之间");
+  assert.ok(headAt < ctlAt && ctlAt < histAt, "#font-ctl 落在 <div id=\"stage-head\" class=\"stage-head\"> 和 <div class=\"history-wrap\"> 之间");
 });
 
 test("浮窗按钮的可访问名称不依赖露不露字：title 和 .btn-label 里的文字都在，图标 aria-hidden", () => {

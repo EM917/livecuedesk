@@ -1,12 +1,12 @@
 // 新界面（状态条、停靠栏、整列面板）里几样容易回归的接线：页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs）。
-//   1. 首页闪购整列面板开着时窗口变大小：位置由样式定，脚本不许往 #flash-cell、#dock 上写 style.right（复查 M3）；
+//   1. 首页闪购卡片展开着时窗口变大小：位置由样式定，脚本不许往 #flash-cell、#dock、#flash-area 上写 style.right（复查 M3）；
 //   2. 闪购那一格「看得见」不等于「他打开了」：开播、下播带出来的显示只切显隐，不算看过、不发 flash_find；
 //      只有点小格、点箭头展开才算打开（复查 S1）；手机同看的整列面板盖着时，结果到了小格照样变黄；
 //   3. 「留意」开着时收起弹幕格：状态行那一条回到「查看」，再点一下弹幕格展开并在「留意」页（复查 S2）；
 //   4. 跟随最新（「最怕」第 1 条）：#history、#comment-list 的大小变了（长句、状态行展开、页脚长高…），正跟随的再贴一次底，
 //      往上翻着看的（离底超过 120px）不动。假页面没有版面：scrollHeight / clientHeight / scrollTop 由测试给。
-//   5. 首页的报警小格：上一场没清的报警回到首页照样有小格（中性），点开是整列面板（同首页闪购那一列，两者互斥，
-//      Esc / 点外面 / × 关），清空了小格就没了；直播中照旧是停靠栏里的一格。报警关着时小格照露、写「关闭」、空心灯；
+//   5. 首页的报警小格：上一场没清的报警回到首页照样有小格（中性），点开是整列面板（只有报警一列；闪购在首页是模块卡片，
+//      和它互不牵连；Esc / 点外面 / × 关），清空了小格就没了；直播中照旧是停靠栏里的一格。报警关着时小格照露、写「关闭」、空心灯；
 //   6. 正在取景框里的那一句：历史里那张卡片加 .on-air（直播画面里藏起来），换句挪到新的那张，回首页去掉；卡片本身不删，
 //      跟随用的计数不变；
 //   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「再点一次开始」、换主播「再点一次：改听 @B」；
@@ -23,7 +23,8 @@ const sentFind = (page) => page.sent.filter((m) => m.type === "flash_find");
 const attn = (page) => page.el("flash-btn").classList.contains("attn");
 const has = (page, id, cls) => page.el(id).classList.contains(cls);
 // 闪购那一格此刻看得见（同 tests/flash-button.test.mjs 的 open）：#flash-panel 没藏，外面那一格 #flash-cell 没藏且带 .open
-// （style.css `.panel:not(.open) > .panel-body { display: none; }`），首页还要 #dock 是闪购的整列面板（首页平时 #dock 整列不显示）。
+// （style.css `.panel:not(.open) > .panel-body { display: none; }`），首页还要闪购卡片（#flash-tile）选中、展开区 #flash-area 没藏
+// （第三步起首页没有闪购整列面板）。
 // 三样对不上直接判错，不当成「关着」放过去
 function flashShown(page) {
   const panel = !hidden(page, "flash-panel");
@@ -31,9 +32,9 @@ function flashShown(page) {
   assert.equal(cell, panel, "#flash-panel 的显隐和 #flash-cell 的 .open 对不上（cell=" + cell + "，panel=" + panel + "）");
   if (!panel) return false;
   if (page.body.classList.contains("home")) {
-    const dock = page.el("dock");
-    assert.ok(dock.classList.contains("home-sheet") && dock.classList.contains("sheet-flash"),
-              "首页：#flash-panel 露着，但 #dock 不是闪购的整列面板");
+    const tile = page.el("flash-tile");
+    assert.ok(tile.getAttribute("aria-expanded") === "true" && tile.classList.contains("sel") && !hidden(page, "flash-area"),
+              "首页：#flash-panel 露着，但闪购卡片没选中、展开区还藏着");
   }
   return true;
 }
@@ -49,12 +50,13 @@ for (const lang of ["zh", "en"]) {
   const name = (s) => s + "（" + lang + "）";
   const T2 = (zh, en) => (lang === "en" ? en : zh);
 
-  test(name("首页闪购整列面板开着时窗口变大小：#flash-cell、#dock 上都不写 style.right（位置由样式定）"), () => {
+  test(name("首页闪购卡片展开着时窗口变大小：#flash-cell、#dock、#flash-area 上都不写 style.right（位置由样式定）"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm(), status: { state: "idle", detail: "" } });
-    page.el("flash-btn").click();
-    assert.ok(page.el("dock").classList.contains("home-sheet"), "首页：闪购那一格用整列面板的样子出现");
+    page.el("flash-tile").click();
+    assert.ok(flashShown(page) && !page.el("dock").classList.contains("home-sheet"), "首页：闪购在卡片展开区里出现，不再是整列面板");
     page.dispatchWindow("resize");
+    assert.ok(!page.el("flash-area").style.right, "#flash-area 不被挪：" + page.el("flash-area").style.right);
     assert.ok(!page.el("flash-cell").style.right, "#flash-cell 不被挪：" + page.el("flash-cell").style.right);
     assert.ok(!page.el("dock").style.right, "#dock 不被挪：" + page.el("dock").style.right);
     // 开播后同一个元素进了停靠栏：也没有残留的 right
@@ -157,7 +159,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(list.scrollTop, 300, "往上翻着看的弹幕列表不被拽回底部");
   });
 
-  test(name("首页的报警小格：上一场没清的报警回到首页照样有小格（中性），点开是整列面板；和闪购那一列互斥；Esc、点外面、× 关；清空了小格就没了"), () => {
+  test(name("首页的报警小格：上一场没清的报警回到首页照样有小格（中性），点开是整列面板（只有报警一列，不和闪购卡片牵连）；Esc、点外面、× 关；清空了小格就没了"), () => {
     const page = loadDesktop({ lang });
     hello(page, { alerts_enabled: true, flash_sale: calm(), status: { state: "idle", detail: "" } });
     assert.ok(hidden(page, "alert-btn"), "首页、页面上没有报警：没有报警小格");
@@ -181,13 +183,18 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("alert-lamp").className, "lamp", "点开以后标题行的灯照样中性：空心灯");
     assert.equal(page.el("alert-btn").getAttribute("aria-expanded"), "true");
     assert.ok(has(page, "alert-btn", "sheet-open"));
-    // 和首页的闪购整列面板互斥
-    page.el("flash-btn").click();
-    assert.ok(dock.classList.contains("sheet-flash") && !dock.classList.contains("sheet-alerts"), "点闪购：换成闪购那一列");
-    assert.ok(hidden(page, "alert-panel"), "报警那一格收回去");
-    assert.equal(page.el("alert-btn").getAttribute("aria-expanded"), "false");
+    // 原来钉「和首页的闪购整列面板互斥」：闪购在首页现在是模块卡片展开区里的一块，不再是整列面板，
+    // 报警整列面板和它互不牵连——换成钉：选中闪购卡片不动报警那一列，点回报警小格那一列不动闪购卡片，整列面板里从头到尾只有报警那一格
+    page.el("flash-tile").click();
+    assert.ok(flashShown(page), "闪购卡片选中，展开区里的闪购露着");
+    assert.ok(dock.classList.contains("sheet-alerts") && !dock.classList.contains("sheet-flash"), "整列面板还是报警那一列，不会变成闪购那一列");
+    assert.ok(!hidden(page, "alert-panel"), "选中闪购卡片不收报警那一格");
     page.el("alert-btn").click();
-    assert.ok(dock.classList.contains("sheet-alerts") && !dock.classList.contains("sheet-flash"), "点回报警：闪购那一列关上");
+    assert.ok(!dock.classList.contains("home-sheet"), "再点报警小格：整列面板关上（开着时小格是开关）");
+    assert.ok(flashShown(page), "闪购卡片不受报警整列面板开合影响");
+    page.el("alert-btn").click();
+    assert.ok(dock.classList.contains("sheet-alerts") && flashShown(page), "报警整列面板再开：闪购卡片仍选中");
+    page.el("flash-tile").click();
     assert.ok(!flashShown(page));
     // Esc 关，焦点回到小格
     let focused = 0;
@@ -343,9 +350,12 @@ test("样式表：正在取景框里的那一句只在直播画面里藏（首�
   assert.equal((CSS.match(/\.on-air/g) || []).length, 1, "只有这一条规则用到 .on-air");
 });
 
-test("样式表：首页的整列面板按 .sheet-flash / .sheet-alerts 只露那一格；报警那一格的 × 只在报警整列面板里出现", () => {
-  assert.match(rule("#dock.home-sheet #comment-panel, #dock.sheet-flash #alert-panel, #dock.sheet-alerts #flash-cell"), /display: none;/);
-  assert.match(rule("#flash-close, #alert-close"), /display: none;/);
+test("样式表：首页的整列面板只有报警那一格（.sheet-alerts）；报警那一格的 × 只在报警整列面板里出现；闪购不再有整列面板和 ×", () => {
+  // 原来钉 .sheet-flash / .sheet-alerts 各露一格、#flash-close 和 #alert-close 平时都藏：闪购的那一半没了（首页闪购在卡片展开区里），
+  // 换成钉它真没了（样式表里没有 .sheet-flash、#flash-close），报警那一半原样
+  assert.match(rule("#dock.home-sheet #comment-panel, #dock.home-sheet #flash-cell"), /display: none;/);
+  assert.match(rule("#alert-close"), /display: none;/);
+  assert.doesNotMatch(CSS, /sheet-flash|#flash-close/);
   assert.match(rule("#dock.sheet-alerts #alert-close"), /display: inline-flex;/);
   assert.match(rule("#dock.sheet-alerts #alert-panel > .panel-body"), /display: block;/, "整列面板里报警内容一直看得见（不看那一格的开合）");
 });

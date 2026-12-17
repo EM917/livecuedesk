@@ -30,17 +30,18 @@ const hidden = (page, id) => page.el(id).classList.contains("hidden");
 const btn = (page) => page.el("flash-btn");
 const attn = (page) => btn(page).classList.contains("attn");
 // 闪购那一格此刻看得见：#flash-panel 没藏，外面那一格 #flash-cell 没藏且带 .open（不带 .open 时 .panel-body 被样式藏掉），
-// 首页还要停靠栏是闪购的整列面板（#dock.home-sheet.sheet-flash；首页平时 #dock 整列 display: none）。
-// 三样必须一致：#flash-panel 露着而外面那一格没展开、或首页 #dock 不是闪购整列面板，都直接判错（不当成「关着」放过去）
+// 首页还要闪购卡片（#flash-tile）是选中的：aria-expanded=true、带 .sel，展开区 #flash-area 没藏（第三步起首页没有整列面板，
+// #flash-panel 挪进了展开区）。
+// 三样必须一致：#flash-panel 露着而外面那一格没展开、或首页卡片没选中、展开区还藏着，都直接判错（不当成「关着」放过去）
 function open(page) {
   const panel = !hidden(page, "flash-panel");
   const cell = !hidden(page, "flash-cell") && page.el("flash-cell").classList.contains("open");
   assert.equal(cell, panel, "#flash-panel 的显隐和 #flash-cell 的 .open 对不上（cell=" + cell + "，panel=" + panel + "）");
   if (!panel) return false;
   if (page.body.classList.contains("home")) {
-    const dock = page.el("dock");
-    assert.ok(dock.classList.contains("home-sheet") && dock.classList.contains("sheet-flash"),
-              "首页：#flash-panel 露着，但 #dock 不是闪购的整列面板（首页 #dock 平时整列不显示）");
+    const tile = page.el("flash-tile");
+    assert.ok(tile.getAttribute("aria-expanded") === "true" && tile.classList.contains("sel") && !hidden(page, "flash-area"),
+              "首页：#flash-panel 露着，但闪购卡片没选中、展开区还藏着");
   }
   return true;
 }
@@ -182,48 +183,52 @@ for (const lang of ["zh", "en"]) {
     assert.ok(open(page), "开播时上次记的是展开，按打开算");
   });
 
-  test(name("首页：点小格 = 整列面板（#dock.home-sheet）；再点小格、× 都关上，回直播后恢复这一格自己的展开状态"), () => {
+  test(name("首页：点闪购卡片 = 展开区里的 #flash-panel；再点卡片、换成别的卡片都收起，不写 flashPanelOpen（原来：点小格 = 整列面板 #dock.home-sheet，再点小格、× 关上）"), () => {
     const page = loadDesktop({ lang });
     idleHello(page);
+    const tile = page.el("flash-tile");
     assert.ok(!open(page));
+    assert.equal(tile.getAttribute("aria-expanded"), "false");
+    tile.click();
+    assert.ok(open(page));
+    assert.equal(page.el("flash-panel").parentNode, page.el("flash-area"), "首页 #flash-panel 在展开区里");
+    assert.ok(!page.el("dock").classList.contains("home-sheet"), "首页不再有闪购整列面板");
+    assert.equal(tile.getAttribute("aria-expanded"), "true");
+    tile.click();
+    assert.ok(!open(page) && tile.getAttribute("aria-expanded") === "false", "首页再点卡片收起（以前再点小格关上）");
+    tile.click();
+    page.el("engine-head").click();                                // 换成字幕卡片：闪购收起（以前的 × 关上换成这一条）
+    assert.ok(!open(page));
+    assert.equal(page.el("engine-head").getAttribute("aria-expanded"), "true");
+    assert.equal(page.el("flash-close"), undefined, "#flash-close 已删（卡片自己收起）");
+    assert.equal(page.store.get("flashPanelOpen"), undefined, "首页的展开不记进「这一格展开着」");
+    // 首页那颗被样式藏着的 #flash-btn：万一被点到 = 选中闪购卡片，已经选中不收起（同直播中点小格不收起）
     btn(page).click();
     assert.ok(open(page));
-    assert.ok(page.el("dock").classList.contains("home-sheet"));
-    assert.ok(btn(page).classList.contains("sheet-open"));
-    assert.equal(btn(page).getAttribute("aria-expanded"), "true");
     btn(page).click();
-    assert.ok(!open(page) && !page.el("dock").classList.contains("home-sheet"), "首页再点小格关上（以前第二下关上）");
-    btn(page).click();
-    page.el("flash-close").click();
-    assert.ok(!open(page));
-    assert.equal(btn(page).getAttribute("aria-expanded"), "false");
-    assert.equal(page.store.get("flashPanelOpen"), undefined, "首页的整列面板不记进「这一格展开着」");
+    assert.ok(open(page), "点藏着的小格第二下不收起");
   });
 
-  test(name("首页的整列面板和同看、换主播互斥；Esc 关掉它并把焦点还给小格；点外面关。直播中那一格不是浮层，这些都不碰它"), () => {
+  test(name("首页的闪购卡片和手机同看卡片一次开一张；Esc、点外面、打开换主播都不收卡片（它们不是浮层）；直播中那一格也不被这些碰"), () => {
     const page = loadDesktop({ lang });
     idleHello(page);
-    btn(page).click();
-    page.el("share-btn").click();
-    assert.ok(!open(page) && !hidden(page, "share-panel"), "打开同看关掉闪购");
-    btn(page).click();
-    assert.ok(open(page) && hidden(page, "share-panel"), "反过来也一样");
+    page.el("flash-tile").click();
+    page.el("share-tile").click();
+    assert.ok(!open(page), "选手机同看：闪购收起");
+    assert.equal(page.el("share-tile").getAttribute("aria-expanded"), "true");
+    assert.ok(!hidden(page, "share-area"));
+    page.el("flash-tile").click();
+    assert.ok(open(page) && hidden(page, "share-area") && page.el("share-tile").getAttribute("aria-expanded") === "false",
+              "反过来也一样");
+    // 原来钉「和换主播互斥、Esc 关掉并把焦点还给小格、点外面关」：这几样是浮层才有的。卡片不在浮层登记表里，改钉它们不碰卡片
     page.el("switch-btn").click();
-    assert.ok(!open(page) && !hidden(page, "switch-panel"));
-    btn(page).click();
-    assert.ok(open(page) && hidden(page, "switch-panel"));
-    let focused = 0;
-    btn(page).focus = () => { focused += 1; };
+    assert.ok(!hidden(page, "switch-panel"));
+    assert.ok(open(page), "打开换主播面板不收闪购卡片");
     page.dispatch("keydown", { key: "Escape" });
-    assert.ok(!open(page));
-    assert.equal(focused, 1);
-    btn(page).click();
-    // 登记成浮层的是首页那一整列 #dock（标题行、那 10px 内边距都算里面；假页面不建树，所以直接拿 #dock 当点击目标，
-    // 原来拿 #flash-panel、#flash-cell 的位置）
-    page.dispatch("pointerdown", { target: page.el("dock") });
-    assert.ok(open(page), "点在这一列里面不关");
+    assert.ok(hidden(page, "switch-panel"), "Esc 照样关换主播面板");
+    assert.ok(open(page), "Esc 不收卡片");
     page.dispatch("pointerdown", { target: page.el("history") });
-    assert.ok(!open(page));
+    assert.ok(open(page), "点外面不收卡片");
     // 直播中：这一格展开着，Esc、点外面、打开同看都不碰它
     const live = loadDesktop({ lang });
     hello(live, { flash_sale: calm() });
@@ -484,11 +489,11 @@ test("样式：字号滑块一直在字幕区标题行里（首页不显示）�
   // 上面那条只在标题行折两行的那档宽度里（@media），证明不了滑块在标题行里：另从页面源码钉它落在 .stage-head 和
   // .history-wrap 之间（位置的细节见上面「字号滑块（#font-ctl）在字幕区标题行」那条）
   const html = web("index.html");
-  const headAt = html.indexOf('<div class="stage-head">');
+  const headAt = html.indexOf('<div id="stage-head" class="stage-head">');
   const ctlAt = html.indexOf('<label id="font-ctl"');
   const histAt = html.indexOf('<div class="history-wrap">');
   assert.ok(headAt >= 0 && ctlAt >= 0 && histAt >= 0, "index.html 里该有 .stage-head、#font-ctl、.history-wrap");
-  assert.ok(headAt < ctlAt && ctlAt < histAt, "#font-ctl 落在 <div class=\"stage-head\"> 和 <div class=\"history-wrap\"> 之间");
+  assert.ok(headAt < ctlAt && ctlAt < histAt, "#font-ctl 落在 <div id=\"stage-head\" class=\"stage-head\"> 和 <div class=\"history-wrap\"> 之间");
   // 「Aa」一直不露：样式表里提到 font-btn 的只有 display: none 这一条（没有哪档宽度、哪种状态把它露出来）
   const fontBtnRules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((r) => /font-btn/.test(r[1]));
   assert.deepEqual(fontBtnRules.map((r) => [r[1].trim(), r[2].trim()]), [["#font-btn", "display: none;"]]);

@@ -41,7 +41,9 @@ test("引擎摘要：不翻译、免费额度（紧凑写法）、回退前缀�
   assert.equal(R.engineSummary({ active_label: "DeepL", usage: { used: 500000, limit: 500000 } }).text,
     "DeepL · 100% of free quota used (~0 hr left)");
   const fell = R.engineSummary({ active_label: "Local Hy-MT2 1.8B", note: "DeepL has no API key yet." });
-  assert.deepEqual(fell, { text: "Fallback · Local Hy-MT2 1.8B", hasNote: true, sig: "DeepL has no API key yet." });
+  // 原来整份对象只有 text / hasNote / sig；第三步起多一个 label（同一行去掉「Fallback · 」前缀：首页字幕卡片上的引擎名，回退另由卡片写「Fallback」）
+  assert.deepEqual(fell, { text: "Fallback · Local Hy-MT2 1.8B", label: "Local Hy-MT2 1.8B", hasNote: true, sig: "DeepL has no API key yet." });
+  assert.equal(quota.label, quota.text, "没回退时 label 就是整句");
   assert.equal(R.engineSummary({ engine: "none", note: "x" }).text, "Fallback · No translation");
   assert.equal(R.engineSummary({}).text, "", "什么都没有：和中文一样是空串");
 });

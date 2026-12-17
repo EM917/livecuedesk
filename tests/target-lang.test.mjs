@@ -172,11 +172,11 @@ test("index.html：提示浮层紧跟在「字幕译成」后面，默认藏着�
   assert.ok(html.indexOf('id="target-hint"') > html.indexOf('<select id="target-lang"'), "浮层在下拉后面：键盘按 Tab 就进去");
   // 「紧跟在『字幕译成』后面」：原来拿 #font-btn 当锚点（它一直不露，见 style.css #font-btn { display: none; }），
   // 现在直接钉 .ctl-wrap 里的先后：先是包着 #target-lang 的 label.ctl，紧跟着 #target-hint，再没有别的
-  assert.equal(html.split('<span class="ctl-wrap">').length, 2, "index.html 里该有且只有一个 .ctl-wrap");
+  assert.equal(html.split('<span id="target-lang-wrap" class="ctl-wrap">').length, 2, "index.html 里该有且只有一个 .ctl-wrap");
   const kids = [];
   {
     // 只数 .ctl-wrap 的直接子元素：按标签配对走一遍
-    const inner = html.slice(html.indexOf('<span class="ctl-wrap">') + '<span class="ctl-wrap">'.length);
+    const inner = html.slice(html.indexOf('<span id="target-lang-wrap" class="ctl-wrap">') + '<span id="target-lang-wrap" class="ctl-wrap">'.length);
     const re = /<(\/?)([a-z]+)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
     const VOID = new Set(["input", "br", "img", "hr", "meta", "link"]);
     let depth = 0;

@@ -62,17 +62,22 @@ function staticQuick() {
   return { attrs: m[1], buttons, html };
 }
 
-test("index.html：两段切换在首页标题区（.sp-hero）里，默认藏着，是一组带名字的按钮", () => {
+test("index.html：两段切换在状态条（header#strip）里、排在最后，默认藏着，是一组带名字的按钮", () => {
   const { attrs, buttons, html } = staticQuick();
   assert.match(attrs, /\sclass="lang-quick hidden"/, "闸关着时 config 里没有 ui_lang_available：必须一直藏着");
   assert.match(attrs, /\srole="group"/);
   assert.match(attrs, /\saria-label="界面语言"/);
   assert.match(attrs, /\sdata-en-aria-label="App Language"/, "组名和设置行名同一对");
-  const hero = html.indexOf('<div class="sp-hero">');
-  const title = html.indexOf('<div class="sp-title">');
+  // 原来钉在首页标题区（.sp-hero）里、排在标题后面：第三步起 .sp-hero 没了，这一组静态挪到状态条 header#strip 的最后一项
+  const strip = html.indexOf('<header id="strip"');
+  const stripEnd = html.indexOf("</header>", strip);
   const quick = html.indexOf('id="lang-quick"');
-  assert.ok(hero > 0 && hero < quick && quick < html.indexOf('<div class="sp-input-row"'), "在标题区里");
-  assert.ok(quick > title, "排在标题后面：读屏和 Tab 先到标题和「输入说明」");
+  assert.ok(strip > 0 && strip < quick && quick < stripEnd, "在状态条里");
+  assert.ok(!html.includes('class="sp-hero"'), "首页标题区的老容器已经没了");
+  const quickEnd = html.indexOf("</div>", quick);
+  assert.equal(html.slice(quickEnd + "</div>".length, stripEnd).replace(/\s+/g, ""), "", "排在状态条最后：后面再没有别的东西");
+  const wordmark = html.indexOf('id="strip-wordmark"');
+  assert.ok(wordmark > strip && wordmark < quick, "字标在前、中英切换在最后");
   assert.equal(buttons.length, 2);
   const want = [["lang-quick-zh", "zh-CN", "中文"], ["lang-quick-en", "en", "English"]];
   buttons.forEach(([a, text], i) => {
@@ -103,10 +108,13 @@ test("index.html：设置行名中文页「界面语言 · Language」，英文�
   assert.equal(enText, "App Language · 界面语言");
 });
 
-test("style.css：两段切换叠在标题区右上角，不挤动居中的图标和标题；行名的另一种语言名按页面语言二选一", () => {
+test("style.css：两段切换在状态条最右边、只在首页显示；行名的另一种语言名按页面语言二选一", () => {
   const css = stripCssComments(web("style.css"));
-  assert.match(css, /\.sp-hero \{[^}]*position: relative;/);
-  assert.match(css, /\.lang-quick \{[^}]*position: absolute;[^}]*top: 0;[^}]*right: 0;/);
+  // 原来钉 .sp-hero relative + .lang-quick 绝对定位在右上角：现在不再叠在标题区上，改钉「贴着状态条最右、非首页不显示、不再绝对定位」
+  assert.match(css, /#lang-quick \{ margin-left: auto; \}/);
+  assert.match(css, /body:not\(\.home\) #strip-wordmark, body:not\(\.home\) #lang-quick \{ display: none; \}/);
+  assert.doesNotMatch(css, /\.sp-hero/);
+  assert.doesNotMatch(/\.lang-quick \{[^}]*\}/.exec(css)[0], /position: absolute/);
   assert.match(css, /\.lang-quick-btn\[aria-pressed="true"\] \{/);
   assert.match(css, /\.lang-quick-btn:disabled \{/);
   assert.match(css, /\nhtml\[lang="en"\] \.zh-page-only \{ display: none; \}/);

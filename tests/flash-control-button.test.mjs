@@ -628,7 +628,9 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   };
   // 标题行（灯、名字、状态胶囊、箭头、×）现在是外面 #flash-cell 的 .panel-head，内容区 #flash-panel 从顶部那一排起
   const cell = /<section id="flash-cell"[\s\S]*?<div id="flash-panel"/.exec(html)[0];
-  for (const id of ["flash-lamp", "flash-title", "flash-state", "flash-toggle", "flash-close"]) assert.ok(cell.includes('id="' + id + '"'), "标题行里没有 " + id);
+  // 原来标题行还要有 ×（flash-close，只在首页整列面板里露）：第三步起首页没有闪购整列面板，× 删了，改钉它不在
+  for (const id of ["flash-lamp", "flash-title", "flash-state", "flash-toggle"]) assert.ok(cell.includes('id="' + id + '"'), "标题行里没有 " + id);
+  assert.ok(!html.includes('id="flash-close"'), "#flash-close 已删（首页的闪购卡片自己收起）");
   assert.ok(html.indexOf('id="flash-toggle"') < html.indexOf('id="flash-panel"'));
   // 12-16 起等批准那一句（#flash-approve）在这一排上面（设计 R1 第 3 条），平时藏着
   // 12-16 设计第 5 条：要处理的那句（待批准、主句）最上面，截止时间跟在后面，再是开始 / 停止那一排；闪购助手在运行时「打开」是标题行里的图标
@@ -659,7 +661,7 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   }
   assert.match(panel, /<p id="flash-note" class="flash-note hidden" aria-live="polite"><\/p>/);
   assert.match(panel, /<p id="flash-desc" class="share-desc" data-en="This panel only shows status\. Make changes in Flash Sale\.">这里只显示状态。要操作，请到闪购里。<\/p>/);
-  assert.match(html, /<script src="\/static\/flash\.js\?v=12"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js\?v=119"><\/script>/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=12"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js\?v=120"><\/script>/);
 });
 
 test("样式：那一排放不下就折行（不横向撑出浮层），焦点环只给键盘；卡片序号不跟标题一起缩", () => {

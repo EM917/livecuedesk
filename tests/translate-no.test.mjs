@@ -50,14 +50,16 @@ const staticBodies = (html) => staticTags(html, (attrs) => {
   return !!cls && cls[1].split(/\s+/).includes(BODY_CLASS);
 });
 
-// 同一批十一处，一处没少没多；只是新界面里元素在文档里的先后变了（命令在状态行、同看面板在最后），列表照文档次序重排
+// 同一批十一处加一处，一处没少没多；只是新界面里元素在文档里的先后变了（命令在状态行、同看面板在最后），列表照文档次序重排。
+// 第三步起：状态条里多了字标（#strip-wordmark，产品名「LiveCueDesk」不翻），首页的中英切换挪进状态条，排在文档最前面
 test("index.html：静态标 translate=\"no\" 的正好是这几处名字、链接、地址", () => {
   assert.deepEqual(staticNames(web("index.html")), [
+    "span#strip-wordmark",       // 状态条上的字标「LiveCueDesk」：产品名，哪种界面都不翻（第三步新加）
+    "button#lang-quick-zh",      // 中英两段切换：字是语言自称（2026-10-29）；第三步起在状态条最右边，排在文档最前面
+    "button#lang-quick-en",
     "code#fix-command-text",     // 带真实路径的命令（新界面里它在状态行里，排在字幕区标题行的「字幕译成」前面）
     "select#target-lang",        // 选项是各语言的自称；select 自己的 aria-label 照常要英文
     "button#target-hint-switch", // 「字幕译成」就地提示里的按钮：字是语言自称（中文 / English），aria-label 照常成对
-    "button#lang-quick-zh",      // 首页的「中文 / English」两段切换：字是语言自称（2026-10-29）
-    "button#lang-quick-en",
     "span#lang-head-en",         // 界面语言行名带上的另一种语言名：中文页的 Language、英文页的「界面语言」
     "span#lang-head-zh",
     "option[value=zh]",          // 界面语言行的两个语言名（C5）
@@ -438,7 +440,9 @@ test("桌面：弹幕留意——昵称、账号是名字，原文、译文、�
   // 设置行里的名单标题：「关注名单 · @主播」只有主播名是名字
   assert.deepEqual(nameTexts(page.el("guard-marked-heading")), ["@luna_demo"]);
   assert.equal(page.el("guard-marked-heading").textContent, "关注名单 · @luna_demo");
-  assert.equal(page.el("guard-summary").textContent, "开启 · 只用规则 · 关注 1 人");
+  // 原来整句「开启 · 只用规则 · 关注 1 人」在行右边的摘要里：第三步起开关在卡片状态字上，其余在卡片第二行
+  assert.equal(page.el("guard-tile-state").textContent, "开启");
+  assert.equal(page.el("guard-summary").textContent, "只用规则 · 关注 1 人");
 });
 
 // ---- 3. 手机 viewer.js ------------------------------------------------------------------------

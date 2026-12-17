@@ -154,7 +154,9 @@ def test_the_flash_panel_follows_its_toggle_in_the_same_cell():
     assert "flash-cell" in out["flash-panel"] and "flash-cell" in out["flash-toggle"] and "dock" in out["flash-cell"]
     t, p, between = tab_order_between("flash-toggle", "flash-panel")
     assert t < p
-    assert between.count("<button") == 1 and 'id="flash-close"' in between, "标题行的箭头和内容区之间只隔这一格自己的关闭键"
+    # 原来钉「箭头和内容区之间只隔这一格自己的关闭键 #flash-close」：第三步起首页的整列面板没了，#flash-close 删了，
+    # 现在钉更紧的一条：中间一颗按钮都没有，页面里也没有 #flash-close
+    assert between.count("<button") == 0 and 'id="flash-close"' not in HTML, "标题行的箭头和内容区之间不再隔着按钮"
     assert 'aria-controls="flash-panel"' in HTML[HTML.rindex("<button", 0, t):t + 400]
     assert 'aria-controls="flash-panel"' in HTML[HTML.rindex("<button", 0, HTML.index('id="flash-btn"')):HTML.index('id="flash-btn"') + 500]
 
@@ -164,12 +166,13 @@ def test_the_flash_panel_follows_its_toggle_in_the_same_cell():
 # 中间不夹别的看得见的按钮；#font-btn 在样式里一直不露（元素留不留由网页作者定）
 def test_the_font_slider_sits_in_the_stage_head_between_target_lang_and_clear():
     out = ancestors_of(HTML)
-    assert ".stage-head" in out["font-ctl"] and "stage" in out["font-ctl"], out["font-ctl"]
-    assert ".ctl-wrap" not in out["font-ctl"], "滑块不在 .ctl-wrap 里面，在它后面"
-    assert ".stage-head" in out["target-lang"] and ".ctl-wrap" in out["target-lang"], out["target-lang"]
-    assert ".stage-head" in out["clear-btn"], out["clear-btn"]
+    # 第三步起标题行有了 id（stage-head），「字幕译成」那一组也有了 id（target-lang-wrap，首页时整组挪进字幕卡片展开区，静态位置不变）
+    assert "stage-head" in out["font-ctl"] and "stage" in out["font-ctl"], out["font-ctl"]
+    assert "target-lang-wrap" not in out["font-ctl"], "滑块不在「字幕译成」那一组里面，在它后面"
+    assert "stage-head" in out["target-lang"] and "target-lang-wrap" in out["target-lang"], out["target-lang"]
+    assert "stage-head" in out["clear-btn"], out["clear-btn"]
     html = strip_html_comments(HTML)
-    wrap = html.index('<span class="ctl-wrap">')
+    wrap = html.index('<span id="target-lang-wrap" class="ctl-wrap">')
     wrap_end = html.index("</span>", html.index('id="target-hint"'))   # .ctl-wrap 收尾：#target-hint 那个 div 后面的 </span>
     ctl = html.index('id="font-ctl"')
     clear = html.index('id="clear-btn"')

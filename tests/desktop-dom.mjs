@@ -158,6 +158,7 @@ export function runDesktop(lang = "en") {
   const storage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
   const timers = [];
   const frames = [];                                 // requestAnimationFrame 排下的回调，nextFrame() 才跑
+  const intervals = [];                              // setInterval 排下的：只记不跑，tickInterval(ms) 才跑一轮
   const winListeners = {};                           // window 上的监听（focus / resize），winFire() 触发
   const confirms = [];
   let confirmAnswer = false;
@@ -168,7 +169,7 @@ export function runDesktop(lang = "en") {
     navigator: {}, localStorage: storage(), sessionStorage: storage(),
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
-    setInterval: () => 0, clearInterval() {},
+    setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {},
     requestAnimationFrame: (fn) => { frames.push(fn); return 0; },
     getComputedStyle: () => ({ getPropertyValue: () => "17px" }),
     getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
@@ -201,6 +202,8 @@ export function runDesktop(lang = "en") {
     docFire: (type) => (docListeners[type] || []).slice().forEach((cb) => cb({ type, target: document })),
     // 跑完当前排着的那一帧（回调里再排的留到下一次）
     nextFrame: () => frames.splice(0).forEach((fn) => fn()),
+    // 某个周期的 setInterval 到点一次（按注册顺序各跑一遍）
+    tickInterval: (ms) => intervals.filter((t) => t.ms === ms).forEach((t) => t.fn()),
     // 触发某个时长的定时器（按注册顺序，每个只触发一次）
     fire: (ms) => {
       for (const t of timers.slice()) if (t.fn && t.ms === ms) { const fn = t.fn; t.fn = null; fn(); }

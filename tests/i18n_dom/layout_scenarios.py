@@ -100,9 +100,10 @@ def _scroll_steps():
         {"wait": 300}, {"push": many}, {"wait": 400}, {"scroll": "#history", "top": "bottom"}, {"wait": 200},
         {"push": [cap(150, "uno", src="en", target="en")]}, {"wait": 300}, mk("follow-before"),
         {"push": [cap(151, "dos", src="en", target="en")]}, {"wait": 300}, mk("follow-after"),
-        {"scroll": "#history", "top": 0}, {"wait": 300}, mk("up-before"),
-        {"push": [cap(152, "tres", src="en", target="en")]}, {"wait": 400}, mk("up-after"),
-        {"push": [cap(153, "cuatro", src="en", target="en")]}, {"wait": 400}, mk("up-after2"),
+        # 滚到顶的同一刻来一句（scroll 事件还没来）：12-17 查到页面会在这个空档里把人拽回底部，见 tests/scroll-catch-up.test.mjs
+        {"scroll": "#history", "top": 0, "pushAfter": [cap(152, "tres", src="en", target="en")]}, {"wait": 300}, mk("up-before"),
+        {"push": [cap(153, "cuatro", src="en", target="en")]}, {"wait": 400}, mk("up-after"),
+        {"push": [cap(154, "cinco", src="en", target="en")]}, {"wait": 400}, mk("up-after2"),
     ]
 
 

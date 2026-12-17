@@ -63,6 +63,9 @@ CHROME_TIMEOUT_SEC = 60
 # 与 1100 这个宽度无关。
 # Z0 起整个 dom-scan 严格跑，偶发一次就会让 PR 红；真的每次都卡住的话两次都到点，照样红。
 # 重试过的在 pytest 的 warnings 摘要里留一条，连同当时已经端出去的资源，下回好对照。
+# 同样重试一次的还有 ChromeGone（经 DevTools 扫到一半，Chrome 那头把调试连接关了）：12-17 整套扫描里
+# offline@420x480 碰到过一次，往连接里写下一条命令时 aiohttp 报 ClientConnectionResetError（Cannot write to closing
+# transport），那一刻没有 Chrome 的崩溃报告；页面自己崩了只断它那个会话，不会断整条连接，所以这不是页面的问题。
 CHROME_RETRIES = 1
 # 桌面、浮窗截图（TLT_DOM_SHOTS）另加的参数。--force-prefers-reduced-motion：浮层弹出有 .16 秒的 popover-in 动画
 # （style.css，减少动态效果时关掉），截图可能截在动画半路，整个浮层半透明发灰——闪购「再点一次开始」那张就截成过这样
@@ -282,7 +285,11 @@ def _tail(err):
 
 
 class ChromeNoResult(AssertionError):
-    """Chrome 到点（CHROME_TIMEOUT_SEC）还没给出结果，已经杀掉整个进程组。_Runner 只对它重试。"""
+    """Chrome 到点（CHROME_TIMEOUT_SEC）还没给出结果，已经杀掉整个进程组。_Runner 只对它（含 ChromeGone）重试。"""
+
+
+class ChromeGone(ChromeNoResult):
+    """经 DevTools 扫到一半，调试连接已经在关（Chrome 那头断了），下一条命令写不进去：没有结果。见 CHROME_RETRIES。"""
 
 
 def run_chrome(chrome, url, size, lang, profile, extra, finished):
@@ -349,7 +356,10 @@ class _CDP:
         msg = {"id": self.last, "method": method, "params": params or {}}
         if session:
             msg["sessionId"] = session
-        await self.ws.send_str(json.dumps(msg))
+        try:
+            await self.ws.send_str(json.dumps(msg))
+        except ConnectionResetError as exc:   # 只接这一种：连接已经在关，写不进去（aiohttp 3.10 起是它的子类 ClientConnectionResetError）
+            raise ChromeGone("DevTools 连接已经被 Chrome 那头关了，{} 发不出去：{}".format(method, exc)) from exc
         while True:
             frame = await self.ws.receive()
             if frame.type != aiohttp.WSMsgType.TEXT:
@@ -426,6 +436,8 @@ def run_chrome_cdp(chrome, url, size, lang, profile, shot=None, scale=PHONE_SCAL
         except asyncio.TimeoutError:
             raise ChromeNoResult("Chrome {} 秒没有给出结果，已杀掉整个进程组：{}\n{}".format(
                 CHROME_TIMEOUT_SEC, url, _tail(err))) from None
+        except ChromeGone as exc:             # 带上 Chrome 自己的输出，下回好查它为什么断
+            raise ChromeGone("{}：{}\n{}".format(exc, url, _tail(err))) from exc
     if shot is not None:
         Path(shot).write_bytes(png)
     return dom
@@ -1468,7 +1480,8 @@ def test_the_current_caption_fades_at_the_top_and_short_lines_stay_clear_of_it(d
 @needs_mac
 @pytest.mark.parametrize("name", [n for n in S_LAYOUT.scroll_names()])
 def test_scrolling_back_in_history_is_not_pulled_down_and_following_still_follows(dom, name):
-    """在底下时来新句照样跟（离底 ≤2px）；往上翻到顶再来两句不被拽回（scrollTop 不动）、「回到最新」露出来，页面确实长高了（新句真的进来了）。"""
+    """在底下时来新句照样跟（离底 ≤2px）；往上翻到顶的同一刻来一句、之后再来两句，都不被拽回（scrollTop 不动）、「回到最新」露出来，
+    页面确实长高了（新句真的进来了）。"""
     result = dom.scan(name)
     one = lambda n: _mark(result, n)["one"]               # noqa: E731
     hist = lambda n: one(n)["#history"]                    # noqa: E731
@@ -2416,8 +2429,38 @@ def test_a_chrome_that_gives_no_result_in_time_is_retried_once(tmp_path, monkeyp
         site.server_close()
 
 
+def test_a_chrome_that_drops_the_devtools_connection_is_retried_once(tmp_path, monkeypatch):
+    """12-17 那种偶发：扫到一半 Chrome 那头把调试连接关了（ChromeGone），换一个新配置目录再起一次。"""
+    runner, profiles, site = _runner_with(monkeypatch, tmp_path, [
+        ChromeGone("DevTools 连接已经被 Chrome 那头关了，Runtime.evaluate 发不出去：Cannot write to closing transport"), SCAN_DOM])
+    try:
+        with pytest.warns(UserWarning, match=r"G10 x：DevTools 连接已经被 Chrome 那头关了.*重试"):
+            assert runner.scan("x")["cjk"] == []
+        assert len(profiles) == 2 and profiles[0] != profiles[1]
+    finally:
+        site.server_close()
+
+
+def test_only_a_closing_devtools_connection_turns_into_chrome_gone():
+    """_CDP.call 只把「连接已经在关、写不进去」变成 ChromeGone；别的错原样抛。"""
+    class _WS:
+        def __init__(self, exc):
+            self.exc = exc
+
+        async def send_str(self, data):
+            raise self.exc
+
+    closing = getattr(aiohttp, "ClientConnectionResetError", ConnectionResetError)("Cannot write to closing transport")
+    with pytest.raises(ChromeGone, match="Runtime.evaluate 发不出去"):
+        asyncio.run(_CDP(_WS(closing)).call("Runtime.evaluate"))
+    other = aiohttp.ClientPayloadError("别的毛病")
+    with pytest.raises(aiohttp.ClientPayloadError):
+        asyncio.run(_CDP(_WS(other)).call("Runtime.evaluate"))
+
+
 @pytest.mark.parametrize("outcomes,raised", [
     ([ChromeNoResult("到点 1"), ChromeNoResult("到点 2")], ChromeNoResult),   # 每次都卡：照样红
+    ([ChromeGone("断 1"), ChromeGone("断 2")], ChromeGone),                   # 每次都断：照样红
     ([AssertionError("Chrome 没给出结果就退出了（退出码 1）")], AssertionError),  # 自己退出：不重试
 ])
 def test_only_one_retry_and_only_for_no_result_in_time(tmp_path, monkeypatch, outcomes, raised):

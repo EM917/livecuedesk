@@ -1404,6 +1404,7 @@
     ws.onmessage = function (evt) {
       var msg;
       try { msg = JSON.parse(evt.data); } catch (e) { return; }
+      catchUpScrolls();     // 见 catchUpScrolls：消息里来的字幕、分隔线会贴底
       handle(msg);
     };
   }
@@ -3370,12 +3371,16 @@
       }, { passive: true });
     });
 
-  commentList.addEventListener("scroll", function () {
+  // 页面最后一次看到的弹幕列表位置：scroll 事件里记，自己滚完也记（用处见 catchUpScrolls）
+  var commentSeenTop = 0;
+  function commentScrolled() {
     commentFollowing = nextFollowing(commentList, commentFollowing,
                                      Date.now() - lastCommentInput < 700);
+    commentSeenTop = commentList.scrollTop;
     if (commentFollowing) commentsBelow = 0;
     updateCommentJump();
-  }, { passive: true });
+  }
+  commentList.addEventListener("scroll", commentScrolled, { passive: true });
 
   // 弹幕栏自己滚（和字幕区各管各的），所以自己也要有一个「回到最新」：往上翻着看时，按钮贴在
   // 弹幕列表下沿居中，写着翻上去之后又来了几条
@@ -3408,6 +3413,7 @@
     commentList.style.scrollBehavior = "auto";
     commentList.scrollTop = commentList.scrollHeight;
     commentList.style.scrollBehavior = prev;
+    commentSeenTop = commentList.scrollTop;
   }
 
   function resyncComments() {
@@ -5974,12 +5980,16 @@
       }, { passive: true });
     });
 
-  historyEl.addEventListener("scroll", function () {
+  // 页面最后一次看到的字幕区位置：scroll 事件里记，自己滚完也记（用处见 catchUpScrolls）
+  var historySeenTop = 0;
+  function historyScrolled() {
     following = nextFollowing(historyEl, following,
                               Date.now() - lastUserInput < 700);
+    historySeenTop = historyEl.scrollTop;
     if (following) captionsBelow = 0;
     updateJumpButton();
-  }, { passive: true });
+  }
+  historyEl.addEventListener("scroll", historyScrolled, { passive: true });
 
   // 程序化滚到底必须是**瞬时**的。
   //
@@ -5996,6 +6006,7 @@
     historyEl.style.scrollBehavior = "auto";
     historyEl.scrollTop = historyEl.scrollHeight;
     historyEl.style.scrollBehavior = prev;
+    historySeenTop = historyEl.scrollTop;
   }
 
   // 同上，瞬时滚到顶：#start-panel 是 #history 的第一个子元素，进首页状态时
@@ -6006,6 +6017,7 @@
     historyEl.style.scrollBehavior = "auto";
     historyEl.scrollTop = 0;
     historyEl.style.scrollBehavior = prev;
+    historySeenTop = historyEl.scrollTop;
   }
 
   function stickToBottom(force) {
@@ -6104,6 +6116,17 @@
   document.addEventListener("visibilitychange", resyncComments);
   window.addEventListener("focus", resyncComments);
   window.addEventListener("resize", resyncComments);
+  // 用户的滚动先改了位置、scroll 事件要等浏览器下一帧才发：系统网页引擎（WKWebView，Mac 上的桌面窗口用的就是它）里真滚轮也有这段
+  // 空档（12-17 实测）。空档里来一句字幕、或者 2 秒补滚到点，读到的还是旧的「在跟随」，就把他刚翻上去的拽回底部，
+  // 随后那个 scroll 事件又读到「在底部」，跟随照旧开着——往上翻被拽回。所以这几处动手之前，先照 scroll 事件的规则把这次
+  // 滚动认下来。只在刚有用户输入时认（别的原因改了位置，等 scroll 事件照旧处理）；要在本轮改动页面之前认：
+  // 消息处理里新加的字幕会让离底变远，那不是用户翻的
+  function catchUpScrolls() {
+    var now = Date.now();
+    if (now - lastUserInput < 700 && historyEl.scrollTop !== historySeenTop) historyScrolled();
+    if (now - lastCommentInput < 700 && commentList.scrollTop !== commentSeenTop) commentScrolled();
+  }
+
   // 兜底：桌面窗口被遮挡时 visibilitychange 未必触发。跟随状态下若发现
   // 不在底部就补上，代价是每 2 秒读一次几何量。
   // 列表自己变矮（当前字幕换成长句、状态行展开、页脚长高、停靠栏里别的格子展开）时，正贴底看的人不被落下：
@@ -6114,6 +6137,7 @@
   }
   setInterval(function () {
     if (document.hidden) return;
+    catchUpScrolls();
     if (needsResync(historyEl, following)) scrollToBottomNow();
     if (needsResync(commentList, commentFollowing)) commentsToBottomNow();
     updateJumpButton();

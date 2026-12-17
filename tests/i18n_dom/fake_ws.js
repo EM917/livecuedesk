@@ -33,7 +33,7 @@
   FakeWS.prototype.close = function () {};
   window.WebSocket = FakeWS;
 
-  // 场景里的 steps（点击之后依次做）：{wait:ms} {push:[消息]} {click:选择器} {scroll:选择器, top:数字|"bottom"}
+  // 场景里的 steps（点击之后依次做）：{wait:ms} {push:[消息]} {click:选择器} {scroll:选择器, top:数字|"bottom", pushAfter:[消息]}
   // {focus:选择器} {set:选择器, value} {mark:名字, sel:[选择器], all:[选择器], reach:[选择器]}（记一次量的结果，终局扫描一并交出）
   function runSteps() {
     var steps = S.steps || [], k = 0, M = window.__I18N_MEASURE;
@@ -53,6 +53,8 @@
         if (el) {              // 同用户的手：先来一下滚轮（页面据此认「用户在翻」，700ms 内的滚动才算），再瞬时滚过去（列表上有 scroll-behavior: smooth）
           el.dispatchEvent(new WheelEvent("wheel", { deltaY: st.top === "bottom" ? 100 : -100, bubbles: true }));
           el.scrollTo({ top: st.top === "bottom" ? el.scrollHeight : st.top, behavior: "instant" });
+          // 滚完紧跟着在同一个任务里来消息：位置已经变了、scroll 事件要下一帧才来，正是「翻上去的那一刻来一句」的空档
+          if (st.pushAfter) st.pushAfter.forEach(function (m) { if (liveWS && liveWS.onmessage) liveWS.onmessage({ data: JSON.stringify(m) }); });
         }
       }
       if (st.set) {

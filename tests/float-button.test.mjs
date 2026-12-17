@@ -199,11 +199,11 @@ test("版本号：app.js、style.css 钉成现值，live-ui.js 不低于 3；浮
   const float = web("float.html");
   const ver = (html, file) => (new RegExp(file.replace(".", "\\.") + "\\?v=(\\d+)").exec(html) || [])[1];
   for (const file of ["live-ui.js", "guard.js", "i18n.js"]) assert.equal(ver(index, file), ver(float, file), file);
-  assert.equal(ver(index, "app.js"), "117");
+  assert.equal(ver(index, "app.js"), "118");
   assert.ok(Number(ver(index, "live-ui.js")) >= 3);
   assert.equal(ver(index, "style.css"), "82");
   assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=82">/);
-  assert.match(index, /<script src="\/static\/app\.js\?v=117"><\/script>/);
+  assert.match(index, /<script src="\/static\/app\.js\?v=118"><\/script>/);
 });
 
 // ---- 样式：小格各档宽度（不分语言） ---------------------------------------------

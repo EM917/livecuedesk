@@ -1212,7 +1212,7 @@ def strip_problems(result, w, h, worst, lang):
     elapsed = got["#status-text .elapsed"]
     need(_vis(elapsed) and re.search(r"\d\d:\d\d:\d\d", elapsed["text"]), "已播时长没有露出 {}".format(elapsed))
     if worst and elapsed:
-        need(re.match(r"·\s*(3[89]):", elapsed["text"]), "最坏数据的已播时长该是两位数小时 {}".format(elapsed["text"]))
+        need(re.match(r"·\s*(3[89]|4[0-7]):", elapsed["text"]), "最坏数据的已播时长该是两位数小时（38–47：场景造的是 38 小时，扫描跑得久会往上走，48 起页面不显示） {}".format(elapsed["text"]))
     # 品牌：≥1200 在状态条（不缩过 48px），更窄时写在字幕区标题行
     tag, stage_brand = got["#active-brand-tag"], got["#stage-brand"]
     if w >= 1200:
@@ -1297,7 +1297,7 @@ def test_the_worst_data_scenario_really_is_the_worst_data(dom, lang):
     assert got[S.CHIP_STATE["float"]]["text"] in ("On", "开着"), got[S.CHIP_STATE["float"]]
     assert got["#active-brand-tag"]["text"].startswith(S.WORST_BRAND[lang][:20]), got["#active-brand-tag"]
     assert got[S.TARGET_EXTRA_SELECTED] is not None, "目标语言该补了一项"
-    assert re.match(r"·\s*3[89]:", got["#status-text .elapsed"]["text"]), got["#status-text .elapsed"]
+    assert re.match(r"·\s*(3[89]|4[0-7]):", got["#status-text .elapsed"]["text"]), got["#status-text .elapsed"]
 
 
 @needs_chrome

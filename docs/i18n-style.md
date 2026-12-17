@@ -79,8 +79,8 @@
 | N 条报警（同一处有报警时；状态条报警小格上的字） | **{n} alert / {n} alerts** | {n} hits, {n} warnings | 2026-12-16 加（设计 N10）。§2.3 的单复数 |
 | 还没有报警（违禁词报警那一格，开着、空着时） | **No alerts yet.** | No alerts, Nothing yet | 2026-12-16 加（设计 N17），和 “No comments to review yet.” 同一种空态写法 |
 | 开播后不报警；命中只记入审计。（违禁词报警那一格，报警关着时） | **No alerts during the stream. Matches are still written to the audit log.** | | 2026-12-16 加（设计 N18）：watchSummary 前两句单独成一句 |
-| 评论流已连接 · 只用规则（弹幕那一格的标题行：评论流状态 · 留意方式） | **Connected · Rules only**；另一种常态 **Connected · Rules + Claude** | | 2026-12-16 加（设计 T6）。两半都是已有的词（「评论流已连接」「只用规则 / 规则 + Claude」）。评论流断开时标题行写已有的 **Not connected / 未连接**、黄灯，下面一行照旧写 “Disconnected. Reconnecting…”（设计 N16：「Reconnecting… / 重连中…」只留给和本地服务断开那一种意思） |
-| N 件需要留意（弹幕那一格收起时，有没看过的红条） | **{n} to review** | {n} items to review（放不下）、{n} flagged | 2026-12-16 加（设计 N11）：§1.6「{n} items to review」的短写，中文同 guard.js 原句 |
+| 评论流已连接 · 只用规则（弹幕那一格展开时的标题行：评论流状态 · 留意方式；有没看过的红条时整句换成「N 件需要留意」） | **Connected · Rules only**；另一种常态 **Connected · Rules + Claude** | | 2026-12-16 加（设计 T6）。两半都是已有的词（「评论流已连接」「只用规则 / 规则 + Claude」）。评论流断开时标题行写已有的 **Not connected / 未连接**、黄灯，下面一行照旧写 “Disconnected. Reconnecting…”（设计 N16：「Reconnecting… / 重连中…」只留给和本地服务断开那一种意思） |
+| N 件需要留意（弹幕那一格的标题行，展开、收起都写；有没看过的红条、评论流没出错时） | **{n} to review** | {n} items to review（放不下）、{n} flagged | 2026-12-16 加（设计 N11）：§1.6「{n} items to review」的短写，中文同 guard.js 原句 |
 | 评论流状态 · 新 N 条（弹幕那一格收起时，收起后新来了几条；没有新的只写状态） | **{state} · {n} new**（如 Connected · 5 new） | {n} unread, +{n} | 2026-12-16 加（设计 T5）。新的那半句是 **{n} new / 新 {n} 条**，单复数同形；有没看过的红条时改写「N 件需要留意」 |
 | N 人在看（状态条手机小格上的字，≥1200px） | **{n} watching**；开着没人看写 **On / 开着**，关着写 **Off / 关着** | {n} viewers | 2026-12-16 加（设计 T1 的后半）：§1.1「watching」 |
 | 进行中 N / 已停止 N（状态条闪购小格上的字） | **{n} ongoing / {n} stopped** | {n} live, {n} running | 2026-12-16 加（设计 T4）：闪购摘要里已有的两段（flash.js flashSummaryParts） |

@@ -120,7 +120,7 @@ def scroll_scenarios(tmp):
 
 # ---- 状态行（最怕 5） ----------------------------------------------------------------------
 
-COND_SEL = ["#conditions", "#cond-list", "#cond-toggle", "#alert-new"]
+COND_SEL = ["#conditions", "#cond-list", "#cond-toggle", "#alert-new", "#comment-panel > .panel-head", "#comment-switch", "#comment-switch .seg", ".cmt-subline"]
 
 
 def _live_alert(aid, tier, term):
@@ -204,6 +204,36 @@ def dock_scenarios(tmp):
     return out
 
 
+# 三格全开、闪购在跑（最坏数据：商品多，还有待批准和截止时间）：弹幕列表的顶边要在窗口里，不用滚就看得到弹幕（设计稿：闪购先让）
+FULL_SIZES = ((1000, 760), (1200, 800), (1000, 600))
+
+
+def dockfull_scenarios(tmp):
+    out = {}
+    for lang in ("en", "zh"):
+        with S.i18n.use(lang):
+            server, live = S._live_server(lang, tmp, "worst")
+            S._feed(server, S._comments())
+            flash = server.config["flash_sale"]
+            flash["approvals_pending"] = 2
+            flash["app_version"] = "0.9.0"
+            flash["cutoff_ms"] = int(S.time.time() * 1000) + 3 * 3600 * 1000
+            server.config["flash_start_enabled"] = True
+            msgs = S._desktop_messages(server, lang, live)
+        base = S._scenario("tmp", "desktop", lang, msgs, storage={"alertPanelOpen": "1", "flashPanelOpen": "1"})
+        for w, h in FULL_SIZES:
+            name = "dockfull" + _tag(w, h, lang)
+            sc = _sized(base, name, w, h)
+            sc["steps"] = [{"wait": 500}, {"mark": "top", "sel": DOCK_SEL + ["#flash-approve", "#flash-products"], "all": [".flash-row"]}]
+            sc["scanAt"] = 2000
+            out[name] = sc
+    return out
+
+
+def dockfull_names():
+    return ["dockfull" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in FULL_SIZES]
+
+
 # ---- 整列面板 ------------------------------------------------------------------------------
 
 SHEET_SEL = ["#dock", "#stage", "#strip", "#conditions", "#app-body", "#share-panel", "#switch-panel", "#flash-cell", "#switch-confirm",
@@ -235,7 +265,7 @@ def sheet_scenarios(tmp):
                 name = "sheet-armed-{}".format(family) + _tag(w, h, lang)
                 sc = _sized(src, name, w, h)
                 sc["steps"] = [{"wait": 300}, {"click": "#switch-btn"}, {"wait": 400}, {"click": PICK_RECENT}, {"wait": 300},
-                               {"mark": "open", "sel": SHEET_SEL}]
+                               {"mark": "open", "sel": SHEET_SEL, "all": ["#switch-confirm > *", "#switch-confirm .handle"]}]
                 sc["scanAt"] = 1800
                 out[name] = sc
         with S.i18n.use(lang):
@@ -342,6 +372,9 @@ TWO_LINE = {
     420: ("Hoy les traigo el sérum de vitamina C",
           "Today I brought the vitamin C serum"),
 }
+# 多行的句子（大字三行上下 + 原文两行上下，放得下就不滚）：第一行进渐隐带的已知情形（设计查后第 9 条，量过影响极小，接受），只钉下限
+MULTI_ES = "Les cuento que esta crema lleva tres meses en el mercado y ya la usan miles de personas todos los días, porque aclara las manchas"
+MULTI_EN = "I'll tell you this cream has been on the market for three months and thousands of people already use it every day, because it fades spots"
 FADE_SEL = ["#live-bar", "#live-translated", "#live-original", "#live-meta", "#live-frame", ".frame-head", "#history", "#stage"]
 
 
@@ -353,6 +386,7 @@ def _fade_steps(w):
         {"wait": 300},
         {"push": [cap(40, "Ok, gracias", src="en", target="en")]}, {"wait": 300}, mark("short"),
         {"push": [cap(41, two_es), upd(41, two_en)]}, {"wait": 300}, mark("two"),
+        {"push": [cap(45, MULTI_ES), upd(45, MULTI_EN)]}, {"wait": 300}, mark("multi"),
         {"push": [cap(42, LONG_ES), upd(42, LONG_EN)]}, {"wait": 300}, mark("long"),
         {"set": "#font-size", "value": 60}, {"wait": 400},
         {"push": [cap(43, "Ok, gracias", src="en", target="en")]}, {"wait": 300}, mark("font-max-short"),
@@ -423,6 +457,8 @@ DESIGN_FLASH_SIZES = ((1000, 760), (1200, 800), (720, 760))
 FLASH_SEL = ["#flash-cell", "#flash-panel", "#flash-approve", "#flash-headline", "#flash-cutoff", "#flash-ctl", "#flash-stop",
              "#flash-open", "#flash-open-icon", "#flash-toggle", "#flash-products"]
 CMT_SEL = ["#comment-list", ".cmt-item:focus-within .cmt-head > .cmt-time", ".guard-mark-btn:focus"]
+# 弹幕格「弹幕 / 留意」分段上下的空隙：标题行、分段整行、分段本身（第 10 条：子行没东西时不占位）
+SEG_SEL = ["#comment-panel > .panel-head", "#comment-switch", "#comment-switch .seg", ".cmt-subline"]
 
 
 def design_scenarios(tmp):
@@ -447,7 +483,7 @@ def design_scenarios(tmp):
         name = "design-cmt" + _tag(w, h, "en")
         sc = _sized(many, name, w, h)
         sc["steps"] = [{"wait": 500},
-                       {"mark": "rest", "sel": CMT_SEL, "all": [".cmt-item", ".cmt-head > .cmt-time", ".guard-mark-btn"]},
+                       {"mark": "rest", "sel": CMT_SEL + SEG_SEL, "all": [".cmt-item", ".cmt-head > .cmt-time", ".guard-mark-btn"]},
                        {"focus": ".cmt-item .guard-mark-btn"}, {"wait": 200},
                        {"mark": "focus", "sel": CMT_SEL, "all": [".cmt-item"]}]
         sc["scanAt"] = 2500
@@ -500,7 +536,7 @@ def armed_names():
 def english_names():
     """版面场景里英文页的名字（进「英文页不剩中文」「首帧不闪」的扫描）。"""
     names = ["{}{}".format(f, _tag(w, h, "en")) for f in FAMILIES for w, h in SIZES + EXTRA_SIZES]
-    for fn in (bar_names, scroll_names, cond_names, dock_names, sheet_names, armed_names, stop_names, offline_names, design_cmt_names,
+    for fn in (bar_names, scroll_names, cond_names, dock_names, dockfull_names, sheet_names, armed_names, stop_names, offline_names, design_cmt_names,
                sheet_red_names, sheet_late_names, sheet_home_cond_names, fade_names):
         names += [n for n in fn() if not n.endswith("-zh")]
     names += [n for n in design_flash_names() if not n.endswith("-zh")]
@@ -510,7 +546,7 @@ def english_names():
 
 def build(tmp):
     out = {}
-    for fn in (strip_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios,
+    for fn in (strip_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, dockfull_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios,
                design_scenarios, sheet_narrow_scenarios, fade_scenarios):
         out.update(fn(tmp))
     return out

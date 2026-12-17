@@ -903,6 +903,8 @@ FLASH_CTL_EXPECT = {
     "gated": (("stop", "open-icon"), ("stop", "open-icon")),
     "queued": (("start", "open-icon"), ("open-icon",)),
     "approve": (("stop", "open-icon"), ("stop", "open-icon")),
+    # 闪购助手没在运行（连不上）：标题行图标收起，文字按钮「打开闪购助手」是唯一入口
+    "unreachable": (("open",), ("open",)),
 }
 # 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。flash.js 的文案，docs/i18n-style.md §3 K
 FLASH_CTL_TEXT = {
@@ -937,6 +939,7 @@ FLASH_CTL_TEXT = {
     "approve": {"flash-approve": ("闪购里有 2 件事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。",
                                   "2 items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome."),
                 "flash-headline": None},
+    "unreachable": {"flash-desc": ("闪购开着以后，这里能开始、停止和继续。", "Once Flash Sale is open, you can start, stop and resume here.")},
 }
 FLASH_SKIP_TEXT = (("1 号位，不续开", "Slot 1, not renewed"), ("下一个要置顶，不续开", "Next to pin, not renewed"),
                    ("没有库存，不续开", "Out of stock, not renewed"),
@@ -1014,11 +1017,27 @@ def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
 
 @needs_chrome
 @needs_mac
+@pytest.mark.parametrize("name", S.FLASH_CTL_SMALL)
+def test_flash_open_text_button_fits_in_the_smallest_window(dom, name):
+    """420×480：闪购助手没在运行时，文字按钮「打开闪购助手」（唯一入口）露着、不被截、不出窗口的左右边、不撑出横向滚动；
+    图标收起。（窄档整栏在字幕区下面滚，按钮不一定在第一屏里，所以不要求 inView。）"""
+    result = dom.scan(name)
+    got, view = result["measure"], result["viewport"]
+    btn, icon, panel = got["#flash-open"], got["#flash-open-icon"], got["#flash-panel"]
+    assert view["width"] == 420 and _vis(panel), (view, panel)
+    assert _vis(btn) and not _vis(icon), "文字按钮该露着、图标收起 {} / {}".format(btn, icon)
+    assert btn["scrollWidth"] <= btn["clientWidth"] + 1 and btn["textWidth"] <= btn["innerWidth"] + 0.01, "「打开闪购助手」被截 {}".format(btn)
+    assert btn["left"] >= -EDGE and btn["right"] <= view["width"] + EDGE and btn["right"] <= panel["right"] + EDGE, "按钮出了窗口或浮层 {} / {}".format(btn, panel)
+    assert result["doc"]["scrollWidth"] <= result["doc"]["clientWidth"] + 1, "整页横向溢出 {}".format(result["doc"])
+
+
+@needs_chrome
+@needs_mac
 @pytest.mark.parametrize("lang", ("en", "zh"))
 @pytest.mark.parametrize("kind", S.FLASH_CTL_KINDS)
 def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
-    """默认窗口 1000px：闪购浮层不出窗口、不横向溢出；顶部那一排（最宽的是英文的 Click Again to Start、
-    Open Flash Sale Helper）不溢出、按钮都在浮层里、露出来的排在同一行、字不被截；旁边那句、结果那句、主句、商品表不横向溢出。
+    """默认窗口 1000px：闪购浮层不出窗口、不横向溢出；顶部那一排（最宽的是英文的 Click Again to Start；
+    闪购助手没在运行时文字按钮 Open Flash Sale Helper 是唯一入口，unreachable 种类量它）不溢出、按钮都在浮层里、露出来的排在同一行、字不被截；旁边那句、结果那句、主句、商品表不横向溢出。
     顶栏照 test_live_top_bar_fits 的下限（1000px 品牌标签不窄于 100px），一条都不放宽：点开浮层不该挤到顶栏。"""
     result = dom.scan(_flash_ctl_name(kind, lang))
     got, view = result["measure"], result["viewport"]
@@ -1400,10 +1419,12 @@ def test_the_current_caption_fades_at_the_top_and_short_lines_stay_clear_of_it(d
     """设计第 17 条：#live-bar 顶上 24px 渐隐（mask-image）。短句、两行的句子（大字两行、原文一行）、字号最大的短句：第一行大字的顶边
     离 #live-bar 顶边 ≥24px，碰不到渐隐；超长句（含字号最大）大字在条内往上滚，取景框的抬头（时间 · 语言那一行）整个在条子上面，
     被淡掉的那一截在抬头下面，抬头后面不出现字。历史 #history 上下两头都是 24px 静态渐隐；在底下跟着最新时，最新一条的字
-    碰不到底边那 24px。1200×800、1000×760、720×760、420×480。"""
+    碰不到底边那 24px。1200×800、1000×760、720×760、420×480。
+    已知并接受（设计查后第 9 条）：大字两行 + 原文两行的句子，第一行大字进渐隐带约 8px（离条子顶约 16px），量过对字影响极小，
+    不改样式。为防止比这更糟，另钉一条下限：放得下（条子不滚）的多行句，第一行行框顶离条子顶 ≥14px（条子上内边距）。"""
     result = dom.scan(name)
     marks = {m["name"]: m for m in result["marks"]}
-    assert list(marks) == ["short", "two", "long", "font-max-short", "font-max-long"], list(marks)
+    assert list(marks) == ["short", "two", "multi", "long", "font-max-short", "font-max-long"], list(marks)
     problems = []
     for key, mk in marks.items():
         one = mk["one"]
@@ -1415,10 +1436,12 @@ def test_the_current_caption_fades_at_the_top_and_short_lines_stay_clear_of_it(d
             problems.append("{}：#live-bar 顶上没有 24px 渐隐（mask-image 是 {}）".format(key, bar["mask"]))
         if not HISTORY_FADE.match(hist["mask"]):
             problems.append("{}：历史上下两头不是 24px 渐隐（mask-image 是 {}）".format(key, hist["mask"]))
+        if key in ("two", "multi") and bar["scrollHeight"] <= bar["clientHeight"] + 1 and big["top"] - bar["top"] < 14 - EDGE:
+            problems.append("{}：放得下的多行句第一行行框顶离条子顶只有 {:.1f}px（下限 14px）".format(key, big["top"] - bar["top"]))
         if key in ("short", "two", "font-max-short"):
             if big["top"] - bar["top"] < FADE - EDGE:
                 problems.append("{}：第一行大字顶边离条子顶边只有 {:.1f}px，被渐隐淡掉了".format(key, big["top"] - bar["top"]))
-        else:
+        elif key != "multi":
             if not bar["scrollHeight"] > bar["clientHeight"] + 1 or not big["top"] < bar["top"]:
                 problems.append("{}：长句没有在条内往上滚（场景没到）{} / {}".format(key, bar, big))
             if head["bottom"] > bar["top"] + EDGE:
@@ -1435,6 +1458,8 @@ def test_the_current_caption_fades_at_the_top_and_short_lines_stay_clear_of_it(d
     lines = two["#live-translated"]["height"] / (two["#live-translated"]["fontSize"] * 1.35)
     assert 1.5 < lines < 2.5, "两行的句子没折成两行大字（{:.2f} 行）".format(lines)
     assert two["#live-original"]["height"] < two["#live-original"]["fontSize"] * 1.4 * 1.5, "两行的句子原文该是一行 {}".format(two["#live-original"])
+    multi = marks["multi"]["one"]["#live-translated"]
+    assert multi["height"] / (multi["fontSize"] * 1.35) > 1.5, "多行的句子没折成多行大字 {}".format(multi)
     assert marks["font-max-short"]["one"]["#live-translated"]["fontSize"] == 60, "字号没有调到最大"
     assert not problems, "\n".join(problems)
 
@@ -1559,6 +1584,39 @@ def test_dock_keeps_its_minimum_heights_and_scrolls_to_the_end(dom, name):
     assert not problems, "\n".join(problems)
 
 
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.dockfull_names())
+def test_dock_all_open_keeps_the_comment_list_in_view(dom, name):
+    """三格全开、闪购在跑（商品多、有待批准和截止时间）：1000×760、1200×800、1000×600 里弹幕列表的顶边在窗口里，
+    不用滚就看得到弹幕（设计稿：闪购那一格最高 45%、先让；以前改成「不让、60%」，三格全开时弹幕被挤出窗口）。
+    场景真是三格全开：报警内容区、闪购内容区、待批准都露着，闪购里商品多于一条。"""
+    result = dom.scan(name)
+    vh = result["viewport"]["height"]
+    mk = _mark(result, "top")
+    one = mk["one"]
+    for sel in ("#alert-body", "#flash-panel", "#flash-approve", "#comment-list"):
+        assert _vis(one[sel]), "{}：{} 没露出来".format(name, sel)
+    assert len(mk["all"][".flash-row"]) > 1, "场景里闪购的商品该有好几条"
+    lst = one["#comment-list"]
+    assert lst["top"] >= 0 and lst["top"] + 60 <= vh, "{}：弹幕列表顶边 {}，窗口高 {}，不滚看不到弹幕 {}".format(name, lst["top"], vh, lst)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.cond_names() if n.startswith("cond-many")] + S_LAYOUT.design_cmt_names())
+def test_comment_segment_has_equal_gaps_above_and_below(dom, name):
+    """设计第 10 条：弹幕格「弹幕 / 留意」分段上边的空隙（标题行下沿到分段）和下边的空隙（分段到分段行下沿）差不超过 1px。
+    子行（.cmt-subline）里没有可见的东西时不占位，包括留意开着、#guard-state 只靠 display:none 藏着的直播中。"""
+    result = dom.scan(name)
+    mk = _mark(result, "collapsed" if name.startswith("cond-many") else "rest")
+    one = mk["one"]
+    head, row, seg = one["#comment-panel > .panel-head"], one["#comment-switch"], one["#comment-switch .seg"]
+    assert _vis(head) and _vis(row) and _vis(seg), "{}：场景里该有分段 {}".format(name, (head, row, seg))
+    above, below = seg["top"] - head["bottom"], row["bottom"] - seg["bottom"]
+    assert abs(above - below) <= 1.01, "{}：分段上边空隙 {}、下边空隙 {} 差超过 1px（子行 {}）".format(name, above, below, one[".cmt-subline"])
+
+
 # ---- 停止点两次（按钮宽度不变）、断线两段 ------------------------------------------------------------
 
 @needs_chrome
@@ -1653,6 +1711,10 @@ def test_design_flash_cell_order_icon_and_a_product_stay_visible(dom, name):
     rows = mk["all"][".flash-row"]
     bottom = panel["top"] + panel["clientHeight"]
     seen = [m for m in rows if _vis(m) and m["top"] >= panel["top"] - EDGE and m["bottom"] <= bottom + EDGE]
+    if result["viewport"]["width"] >= 860:
+        # 1000、1200 两档：整栏不用滚就看得到，所以那条商品还要真的在窗口里、点得到（只在内容区里不够：那一格可能被挤到窗口下面）；
+        # 720 是整页滚的窄档，只要滚得过去（上面的 reach）
+        seen = [m for m in seen if m["inView"] and m["hit"]]
     assert seen, "{}：那一格里一条完整的商品都看不到（内容区 {} 到 {}，商品 {}）".format(name, panel["top"], bottom, [(m["top"], m["bottom"]) for m in rows])
 
 
@@ -1879,6 +1941,20 @@ def test_the_armed_switch_confirm_is_not_cut(dom, name):
             problems.append("确认按钮里的字比内宽还宽 {}".format(confirm))
         if not re.search(r"@\S+", confirm["text"]) or not confirm["confirm"]:
             problems.append("确认按钮没有武装（该写着要换去的主播，且带 data-confirm）{}".format(confirm))
+        # 设计查后：按钮是 inline-flex，句子被 .handle 切开时每一段各成一栏（账号被挤成窄窄几行、按钮长高）。
+        # 整句外面套一个 span：按钮里只有一个元素子节点；账号不各自成栏（每个账号至多折两行高）
+        mk = _mark(result, "open")
+        kids = mk["all"]["#switch-confirm > *"]
+        if len(kids) != 1:
+            problems.append("确认按钮里该只有一个元素子节点（外层 span），实际 {} 个 {}".format(len(kids), kids))
+        handles = [m for m in mk["all"]["#switch-confirm .handle"] if _vis(m)]
+        if not handles:
+            problems.append("确认按钮里该有账号（.handle）")
+        # 一个 24 字符的等宽账号最多折成两行；自成一栏时只有 95px 宽、三行高
+        line = confirm["fontSize"] * 1.5
+        for hmark in handles:
+            if hmark["height"] > 2 * line + 2:
+                problems.append("账号自成一栏、被挤成好几行（高 {}，一个账号至多折两行）{}".format(hmark["height"], hmark))
     assert not problems, "[{} 宽]\n".format(w) + "\n".join(problems)
 
 
@@ -2004,7 +2080,7 @@ def test_the_layout_scenarios_exist_with_the_sizes_and_worst_data_they_claim(tmp
         assert edge in strip_widths, edge
     assert {(1200, 800), (1000, 760), (420, 480)} <= set(S.SIZES)
     names = set()
-    for fn in (S_LAYOUT.bar_names, S_LAYOUT.scroll_names, S_LAYOUT.cond_names, S_LAYOUT.dock_names, S_LAYOUT.sheet_names,
+    for fn in (S_LAYOUT.bar_names, S_LAYOUT.scroll_names, S_LAYOUT.cond_names, S_LAYOUT.dock_names, S_LAYOUT.dockfull_names, S_LAYOUT.sheet_names,
                S_LAYOUT.armed_names, S_LAYOUT.stop_names, S_LAYOUT.offline_names, S_LAYOUT.sheet_red_names, S_LAYOUT.sheet_late_names,
                S_LAYOUT.sheet_home_cond_names, S_LAYOUT.fade_names):
         names |= set(fn())
@@ -2092,9 +2168,9 @@ def test_the_flash_control_scenarios_differ_from_live_float_only_where_they_say(
             assert sc["clicks"] == ["#flash-btn"] + (["#flash-start"] if kind == "armed" else [])
             assert set(S.FLASH_CTL_MEASURE) <= set(sc["measure"]) and set(S.DESKTOP_MEASURE) <= set(sc["measure"])
             state = sc["messages"][0]["config"]["flash_sale"]
-            assert state["conn"] == "ok" and state["attention"] == flash_sale.attention(state), kind
+            assert state["conn"] == ("unreachable" if kind == "unreachable" else "ok") and state["attention"] == flash_sale.attention(state), kind
             assert not [a for a in state["alerts"] if a["level"] == "error" or a["text"].startswith("❌")], kind
-            assert any(a["text"] == S.FLASH_ZH_ALERT for a in state["alerts"]), kind
+            assert kind == "unreachable" and state["alerts"] == [] or any(a["text"] == S.FLASH_ZH_ALERT for a in state["alerts"]), kind
             states.setdefault(kind, state)
             assert state == states[kind], "{}：两种语言的状态不一样".format(kind)
             stripped = json.loads(json.dumps(sc))
@@ -2106,7 +2182,8 @@ def test_the_flash_control_scenarios_differ_from_live_float_only_where_they_say(
             for key in ("name", "clicks", "size", "measure"):
                 stripped[key] = built[base][key]
             assert stripped == built[base], kind
-    versions = {kind: states[kind]["app_version"] for kind in S.FLASH_CTL_KINDS}
+    assert states["unreachable"]["products"] == [] and states["unreachable"].get("app_found") is not False
+    versions = {kind: states[kind]["app_version"] for kind in S.FLASH_CTL_KINDS if kind != "unreachable"}
     assert versions.pop("old") == S.FLASH_CTL_OLD_VERSION and set(versions.values()) == {S.FLASH_CTL_VERSION}
     for kind in ("idle", "armed", "rejected", "old", "queued"):
         assert (states[kind]["running"], states[kind]["paused_reason"]) == (False, "not_started"), kind

@@ -10,6 +10,8 @@ import assert from "node:assert/strict";
 import { loadDesktop, hello, T, web } from "./desktop-page.mjs";
 import { SAMPLE, st } from "./flash-fixtures.mjs";
 import { RED, UID_A, STATE as GUARD_STATE } from "./guard-fixtures.mjs";
+const condOrder = (nodes) => nodes.slice().sort((a, b) => Number(a.style.order) - Number(b.style.order));
+const T2L = (lang, zh, en) => (lang === "en" ? en : zh);
 
 const CSS = web("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const rule = (sel) => {
@@ -160,5 +162,64 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "comment_source", backend: "error", detail: "boom" });
     assert.equal(page.el("comment-head-state").textContent, lang === "zh" ? "未连接" : "Not connected");
     assert.ok(page.el("comment-lamp").cls.includes("fail"));
+  });
+  test(name("设计查后：两颗「打开闪购助手」互相换着露时，焦点跟着给露着的那颗（藏掉的那颗有焦点时）"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { flash_sale: calm(), flash_start_enabled: true });
+    assert.ok(!hidden(page, "flash-open-icon") && hidden(page, "flash-open"));
+    const gone = { type: "flash_sale", conn: "unreachable", stale: false, products: [], alerts: [], attention: [], control: null };
+    page.el("flash-open-icon").focus();
+    page.push(gone);
+    assert.ok(!hidden(page, "flash-open") && hidden(page, "flash-open-icon"));
+    assert.equal(page.active(), page.el("flash-open"), "图标藏了：焦点给文字按钮");
+    page.push(Object.assign({ type: "flash_sale" }, calm()));
+    assert.ok(hidden(page, "flash-open") && !hidden(page, "flash-open-icon"));
+    assert.equal(page.active(), page.el("flash-open-icon"), "文字按钮藏了：焦点给图标");
+    page.el("flash-btn").focus();
+    page.push(gone);
+    assert.equal(page.active(), page.el("flash-btn"), "焦点不在这两颗上：不动");
+    page.el("flash-open").focus();
+    page.push(Object.assign({ type: "flash_sale" }, calm({ app_found: false })));
+    assert.ok(hidden(page, "flash-open") && hidden(page, "flash-open-icon"), "两颗都不出：没有地方可给，不报错");
+  });
+
+  test(name("设计查后：红级弹幕的说明行（列表里那条、留意页里的模型意见行）不再用红字，红只留在标签和左边线上"), () => {
+    assert.doesNotMatch(CSS, /\.cmt-item\.guard-alert\s+\.guard-note\s*\{[^}]*color/, "红级弹幕的说明行不另设红字");
+    assert.doesNotMatch(CSS, /\.guard-ev-row\.alert\s+\.gev-note\s*\{[^}]*color/, "留意页红级那条的模型意见行不另设红字");
+    assert.doesNotMatch(rule(".guard-note"), /red|critical|fail/, "说明行的字色不是红");
+    assert.doesNotMatch(rule(".gev-note"), /red|critical|fail/);
+  });
+
+  test(name("设计查后：新来的没看过的红级排到状态行黄条最前面；之后红级数字增减不再挪位置；级别仍是要留意（黄）"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { guard_state: GUARD_STATE, alerts_enabled: false });
+    const ev = (id, lvl, ts) => ({ type: "guard_event", ev: { id, kind: "comment", cat: "threat", lvl, amb: null, n: 1, accounts: [],
+      window_sec: 60, first_ts: ts, ts, rv: null, sample: { cid: "c" + id, user: "Ana", text: "x", uid: UID_A, uid_src: "id", handle: "ana_demo" } } });
+    page.push(ev("g0", "amber", T + 5));
+    page.fire(1000);
+    assert.ok(!hidden(page, "guard-bar"));
+    page.push({ type: "health", level: "lagging", backlog_sec: 30, text: T2L(lang, "识别落后：落后 30 秒", "Recognition behind: 30 sec") });
+    page.push({ type: "incident", id: "api_probe", level: "warn", text: T2L(lang, "翻译接口没回应：稍后再试", "Translation API not responding: try later") });
+    const guard = page.el("guard-bar"), health = page.el("health-bar"), inc = page.el("incident-bar").children[0];
+    const first = () => { const n = condOrder([guard, health, inc])[0]; return n === guard ? "guard" : n === health ? "health" : "incident"; };
+    assert.notEqual(first(), "guard", "红级来之前，留意排在后来的黄条后面");
+    page.push(ev("g1", "alert", T + 10));
+    page.fire(1000);
+    assert.ok(has(page, "guard-bar", "has-red") && has(page, "guard-bar", "cond-attn") && !has(page, "guard-bar", "cond-fail"), "仍是黄、不是红");
+    assert.equal(first(), "guard", "新来的红级：留意排到黄条最前");
+    const lead = Number(guard.style.order);
+    page.push(ev("g2", "alert", T + 20));
+    page.fire(1000);
+    assert.equal(Number(guard.style.order), lead, "红级数字增加不挪位置");
+    page.push({ type: "health", level: "lagging", backlog_sec: 40, text: T2L(lang, "识别落后：落后 40 秒", "Recognition behind: 40 sec") });
+    assert.equal(first(), "guard", "同级里别的黄条只改字，不抢回第一");
+  });
+
+  test(name("设计查后：.live-bar 和 #history 的渐隐都同时写了 -webkit-mask-image 和 mask-image"), () => {
+    for (const sel of [".live-bar", "body:not(.home) .history"]) {
+      const body = rule(sel);
+      assert.match(body, /-webkit-mask-image:/, sel + " 要带 -webkit- 前缀");
+      assert.match(body.replace(/-webkit-mask-image/g, ""), /mask-image:/, sel + " 要有不带前缀的");
+    }
   });
 }

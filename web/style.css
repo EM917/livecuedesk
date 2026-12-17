@@ -687,7 +687,7 @@ body.home .live-frame { display: none; }
 /* ---------- 停靠栏 ----------
    直播中要中控照看的三格：违禁词报警、闪购、弹幕。每格 36px 的标题行一直在，收起只剩它；展开时怎么分高度全靠样式：
    - 弹幕（.fill）展开：占别的两格让出来的全部高度，列表最少 160px；
-   - 报警（.cap-alerts）展开：按内容高，最多 35%，先保住高度（不往下缩）；闪购（.cap-flash）展开：按内容高，最多 60%，也先保住高度（设计第 5 条）；
+   - 报警（.cap-alerts）展开：按内容高，最多 35%，先保住高度（不往下缩）；闪购（.cap-flash）展开：按内容高，最多 45%，先让（放不下时先往下缩，最少「标题行 + 96px」）；
      两格都最少「标题行 + 96px」，内容自己滚，下面还有内容时最后 24px 渐隐；
    - 最小值放不下时整栏滚。任何一格都不会自己展开或收起 */
 .dock {
@@ -747,7 +747,7 @@ body.home #dock { display: none; }
 /* 报警、闪购展开：按内容高，最少「标题行 + 96px」，内容自己滚 */
 .panel.open.cap-alerts, .panel.open.cap-flash { flex: 0 1 auto; min-height: calc(var(--h-panel-head) + var(--dock-floor)); }
 .panel.open.cap-alerts { flex-shrink: 0; max-height: 35%; }
-.panel.open.cap-flash { flex-shrink: 0; max-height: 60%; }   /* 45% → 60%，不再往下缩（和报警一样先保住高度，放不下整栏滚）：待批准、主句、截止时间排到按钮上面以后，1000×760 里那一格上半截占满了，一条商品都看不到（设计第 5 条） */
+.panel.open.cap-flash { max-height: 50%; }   /* 设计稿：闪购最高 45%、先让（可以压到「标题行 + 96px」）；三格全开时弹幕列表要留在窗口里（设计查后第 6 条） */
 .panel.open.cap-alerts > .panel-body, .panel.open.cap-flash > .panel-body { overflow-y: auto; scrollbar-width: thin; }
 /* 下面还有内容时最后 24px 渐隐（按滚动位置换，不量几何量）；浏览器不支持按滚动驱动的动画时一直不渐隐 */
 @keyframes cut-edge {
@@ -1427,10 +1427,12 @@ body:not(.home) .copyright.noting #app-version {
 .flash-ctl-break { display: none; flex-basis: 100%; height: 0; }
 #flash-stop:not(.hidden) + .flash-ctl-break { display: block; }
 /* 等批准那一句在这一格最上面（flash.js renderFlashPanel 填），按钮排在它下面 */
-.flash-headline.flash-approve { margin: 2px 0 8px; }
+.flash-headline.flash-approve { margin: 0 0 4px; }
 /* 次序是：待批准、主句、截止时间、按钮一排（设计第 5 条）。主句在最上面时贴着顶；截止时间是小字，紧跟在它们后面 */
 .flash-approve.hidden + .flash-headline { margin-top: 2px; }
-.flash-cutoff { margin-top: 4px; }
+/* 待批准后面的主句、待批准自己的上下边距、截止时间的上边距都收紧（共省约 12px；摘要上边距 10→6、商品表上边距 6→4 再省 6px，给闪购那一格上半截省位置：闪购先让以后，1000×760 里要看得到一条完整商品，设计查后第 6 条） */
+.flash-approve + .flash-headline { margin-top: 4px; }
+.flash-cutoff { margin-top: 0; }
 .flash-ctl { margin-top: -4px; }
 .flash-ctl:focus { outline: none; }
 .flash-ctl:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 8px; }
@@ -1454,10 +1456,10 @@ body:not(.home) .copyright.noting #app-version {
 .flash-line { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
 .flash-line.attn { color: var(--attention); }
 .flash-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.flash-summary { margin-top: 10px; font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
+.flash-summary { margin-top: 6px; font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
 /* 摘要的每一段（flash.js renderFlashPanel）：放不下时整段换到下一行，不从「两轮之间 1」中间折开；一段比一行还宽才在段里折 */
 .flash-summary-part { display: inline-block; }
-.flash-products { list-style: none; margin-top: 6px; }
+.flash-products { list-style: none; margin-top: 4px; }
 /* 点开「还有 N 个」时焦点落在这张表上（app.js；按钮自己藏起来了）：键盘过来的才画焦点环 */
 .flash-products:focus { outline: none; }
 .flash-products:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
@@ -1754,7 +1756,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .cmt-subline { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 14px 0; }
 .cmt-subline:empty { display: none; }
 /* 子行里一条可见的都没有时整行不占位：以前空着也占 8px 上内边距，「弹幕 / 留意」上边的空隙比下边大（设计第 10 条） */
-.cmt-subline:not(:has(> :not(.hidden):not(#guard-reenable-cap))) { display: none; }
+.cmt-subline:not(:has(> :not(.hidden):not(#guard-reenable-cap):not(#guard-state))) { display: none; }   /* #guard-state 直播中不带 .hidden、靠下面的 display:none !important 藏，要自己排除 */
 /* 原来弹幕栏标题旁的「弹幕留意」胶囊：标题行已经写了留意方式，不再露出（元素和开合照旧） */
 #guard-state { display: none !important; }
 .cswitch { flex: none; padding: 8px 14px; border-bottom: 1px solid var(--hairline); }
@@ -1844,7 +1846,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .guard-pill.amber { color: var(--attention); background: transparent; }
 .guard-pill.weak { color: var(--text-2); background: transparent; font-weight: 500; box-shadow: inset 0 0 0 1px var(--line-control); }
 .guard-note { margin-top: 1px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--warn-fg); }
-.cmt-item.guard-alert .guard-note { color: var(--red-ink); }
+/* 红级那条的说明行不再用红字：红只留在那一条自己的标签（胶囊）和左边线上（设计第 14 条），字色和非红级那行一样 */
 .guard-ev {
   display: inline-block; max-width: 100%; margin-top: 2px; padding: 0 5px; border-radius: 4px;
   font-size: var(--fs-footnote); line-height: 1.5; color: var(--text); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
@@ -1956,7 +1958,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .gev-text { margin-top: 2px; font-size: var(--fs-callout); line-height: 1.45; overflow-wrap: anywhere; }
 .gev-zh { font-size: var(--fs-callout); line-height: 1.45; color: var(--label-2); overflow-wrap: anywhere; }
 .gev-note { margin-top: 2px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--warn-fg); }
-.guard-ev-row.alert .gev-note { color: var(--red-ink); }
+/* 同上：留意页里红级那条的模型意见行也不用红字 */
 .gev-redo-note { margin-top: 2px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); }
 .gev-accounts { margin-top: 2px; font-size: var(--fs-footnote); color: var(--label-2); }
 .gev-accounts summary { cursor: pointer; }

@@ -2982,7 +2982,7 @@
     var show = streamActive;
     commentPanel.classList.toggle("hidden", !show);
     commentEmpty.classList.toggle("hidden", has);
-    scheduleGuardBar();       // 收起时标题行的「N 件需要留意」跟状态行那一条同一份数，同一个节流
+    scheduleGuardBar();       // 标题行（展开、收起都写）的「N 件需要留意」跟状态行那一条同一份数，同一个节流
     updateCommentJump();      // 面板收起/展开、直播起止都会改变这颗按钮该不该露面
 
     // 标题旁的小字状态 + 空态文案：中控要能一眼分清「没人发弹幕」和
@@ -3047,8 +3047,8 @@
     paintCommentHead();
   }
 
-  // 弹幕格的标题行：灯 + 一行状态字。展开时写「评论流状态 · 留意方式」（如「评论流已连接 · 只用规则」）；收起时有没看过的
-  // 红条写「N 件需要留意」（黄字），没有就写「评论流状态 · 新 N 条」（收起后新来几条，没有就只写状态）。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
+  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「评论流已连接 · 只用规则」），收起写「评论流状态 · 新 N 条」
+  // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
   // 留意方式的几个词是 guard.js guardSummary 已有的（只用规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
   // 的整句，放不下省略号，完整的在 title 里
   var commentHeadState = document.getElementById("comment-head-state");
@@ -3475,7 +3475,8 @@
   var commentMeta = Object.create(null);       // 弹幕 id -> 账号字段和判定：关注名单或设置变了，按它重画标记
   var markedSpoke = [];                        // 关注的人本场发言的时刻（秒）：顶部条的「关注的人发言 n」
   var guardBarTimer = null, guardBarAt = 0;
-  var guardRedUnseen = 0;                      // 未读红条数（drawGuardBar 记下）：弹幕格收起时标题行写「N 件需要留意」
+  var guardRedPrev = 0;                        // 上一次画顶部条时的红级数（drawGuardBar：从 0 变成大于 0 才算新来的红级，排到状态行黄条最前）
+  var guardRedUnseen = 0;                      // 未读红条数（drawGuardBar 记下）：弹幕格标题行（展开、收起都写）写「N 件需要留意」
   var guardPressing = false, guardDrawerDirty = false;     // 鼠标按着时不重画抽屉，免得点击落空
 
   function guardCtx() {
@@ -3625,8 +3626,12 @@
     }
     // 状态行：留意那一条一律是「要留意」（黄），总灯不因它变红（设计第 14 条；以前有红级的是 fail）。
     // 红色只留在「留意」列表里那一条自己的标签和左边线上（guard.js 的 alert 级）；分级、出现和消失的时机不变，只改画法
+    // 没看过的红级从 0 变成大于 0（新来的红级）：先撤掉再登记，排到黄条最前面（级别照旧 attn，只是次序）；之后红级的数字增减不再挪位置
+    var redNow = show ? sum.red : 0;
+    if (redNow > 0 && guardRedPrev === 0) conds.remove("guard");
+    guardRedPrev = redNow;
     mirrorCond("guard", guardBar, "attn");
-    // 弹幕格收起时，标题行写有几件要留意（只数红条，琥珀不算；以前是弹幕列浮钮上的红点数）
+    // 弹幕格标题行（展开、收起都写）写有几件要留意（只数红条，琥珀不算；以前是弹幕列浮钮上的红点数）
     guardRedUnseen = streamActive && !!guardState && !!guardState.enabled ? sum.red : 0;
     paintCommentHead();
   }
@@ -4678,7 +4683,12 @@
   function renderSwitchButton() {
     if (!switchConfirmBtn) return;
     var label = switchButtonLabel(switchArmState, currentStreamerName());
-    setTextWithHandle(switchConfirmBtn, label.text, [switchArmState && switchArmState.target, currentStreamerName()]);
+    // 外面再套一个 span（写法同「当前」那颗 chip）：.btn 是 inline-flex，句子被 .handle 切成几段时，
+    // 每一段会各自成一栏（账号被挤成窄窄几行）；套一层后整句仍是一个 flex 项
+    var confirmText = document.createElement("span");
+    setTextWithHandle(confirmText, label.text, [switchArmState && switchArmState.target, currentStreamerName()]);
+    switchConfirmBtn.textContent = "";
+    switchConfirmBtn.appendChild(confirmText);
     // 发出去的「开始」还没等到服务器接管（pendingStart 非空）时也保持禁用：
     // 换主播面板只在直播中/连接中才能打开，这时唯一可能在途的 pendingStart
     // 只会是换主播自己刚发的那条（开始面板此刻已经隐藏，发不出新的）
@@ -5059,6 +5069,14 @@
     if (flashCtl && ctlBtns.indexOf(had) >= 0 && (had.disabled || had.classList.contains("hidden")) &&
         flashPanelShown()) {
       flashCtl.focus({ preventScroll: true });
+    }
+    // 两颗「打开闪购助手」（文字按钮、标题行里的图标）按闪购助手有没有在运行互相换着露：焦点在藏掉的那颗上、另一颗露着，
+    // 就把焦点给另一颗（不滚动），键盘和读屏的人不会掉回页面开头
+    var openPair = [flashCtlEls.open, flashCtlEls.openIcon];
+    var openAt = had ? openPair.indexOf(had) : -1;
+    if (openAt >= 0 && had.classList.contains("hidden")) {
+      var openOther = openPair[1 - openAt];
+      if (openOther && !openOther.classList.contains("hidden")) openOther.focus({ preventScroll: true });
     }
   }
 

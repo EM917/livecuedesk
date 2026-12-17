@@ -292,7 +292,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "flash-open"));
     assert.ok(hidden(page, "flash-ctl-note"));
     page.push(Object.assign({ type: "flash_sale" }, calm({ app_found: false, app_version: "0.9.0" })));
-    assert.ok(hidden(page, "flash-open"), "在运行时也不出「打开」");
+    assert.ok(hidden(page, "flash-open") && hidden(page, "flash-open-icon"), "在运行时也不出「打开」（文字按钮和标题行图标都不出）");
     assert.ok(!hidden(page, "flash-stop"), "停止照常（0.8.0 起的版本）");
   });
 

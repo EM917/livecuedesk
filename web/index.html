@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-en="LiveCueDesk">LiveCueDesk</title>
   <link rel="icon" type="image/png" href="/static/icon.png?v=2">
-  <link rel="stylesheet" href="/static/style.css?v=79">
+  <link rel="stylesheet" href="/static/style.css?v=80">
   <!-- i18n: done -->
 </head>
 <body class="home">
@@ -30,6 +30,7 @@
     <symbol id="i-alert-fill" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M7.13 2.5a1 1 0 0 1 1.74 0l5.58 9.75a1 1 0 0 1-.87 1.5H2.42a1 1 0 0 1-.87-1.5ZM8 5.6a.8.8 0 0 0-.8.8v3.1a.8.8 0 0 0 1.6 0V6.4a.8.8 0 0 0-.8-.8Zm0 5.05a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z"/></symbol>
     <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4.25 10.6V7.4a3.75 3.75 0 0 1 7.5 0v3.2l1.25 1.65H3l1.25-1.65Z"/><path d="M6.6 14.25h2.8"/></symbol>
     <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5l-6 6M12 9.5v2.75a1.25 1.25 0 0 1-1.25 1.25h-7a1.25 1.25 0 0 1-1.25-1.25v-7A1.25 1.25 0 0 1 3.75 4H6.5"/></symbol>
     <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
     <symbol id="i-switch" viewBox="0 0 16 16"><path d="M2.75 5.25h9.5M9.75 2.75l2.5 2.5-2.5 2.5M13.25 10.75h-9.5M6.25 8.25l-2.5 2.5 2.5 2.5"/></symbol>
   </svg>
@@ -792,6 +793,9 @@
             <span id="flash-lamp" class="lamp off" aria-hidden="true"></span>
             <span id="flash-title" class="module-name" data-en="Flash Sale">闪购</span>
             <span id="flash-state" class="flash-state panel-state" data-tone="checking" data-en="Checking…">正在查看…</span>
+            <!-- 闪购助手在运行（连得上）时「打开闪购助手」收成这颗图标（设计第 5 条）；没在运行时用下面那一排里的文字按钮。两颗同一个动作 -->
+            <button id="flash-open-icon" class="btn icon flash-open-icon hidden" type="button" title="打开闪购助手" aria-label="打开闪购助手"
+                    data-en-title="Open Flash Sale Helper" data-en-aria-label="Open Flash Sale Helper"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></button>
             <button id="flash-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
                     data-en-title="View" data-en-aria-label="View" aria-expanded="false" aria-controls="flash-panel"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
             <button id="flash-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
@@ -804,7 +808,10 @@
                  点一下。按下的那颗变成不能点或藏起来时，焦点挪到这一排本身（tabindex="-1"，不滚动），键盘和读屏的人不会掉出浮层；
                  三颗为什么不能点写在 #flash-ctl-note 里，用 aria-describedby 连着 -->
             <!-- 等批准那一句：放在这一格最上面、开始停止那一排上面（flash.js renderFlashPanel，设计 R1 第 3 条） -->
+            <!-- 次序（设计第 5 条）：要处理的那句（待批准、有商品停了……）、截止时间、再是停止 / 开始那一排 -->
             <p id="flash-approve" class="flash-headline attn flash-approve hidden"></p>
+            <p id="flash-headline" class="flash-headline hidden"></p>
+            <p id="flash-cutoff" class="flash-line flash-cutoff hidden"></p>
             <div id="flash-ctl" class="flash-ctl" tabindex="-1">
               <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
               <button id="flash-stop" class="btn small destructive hidden" type="button" aria-describedby="flash-ctl-note" data-en="Stop Flash Sale">停止闪购</button>
@@ -815,7 +822,6 @@
             <p id="flash-ctl-note" class="flash-ctl-note hidden"></p>
             <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开、内置拉起的进度和结果。挨着按钮，点的人正看着那儿 -->
             <p id="flash-note" class="flash-note hidden" aria-live="polite"></p>
-            <p id="flash-headline" class="flash-headline hidden"></p>
             <div id="flash-detail" class="flash-detail hidden"></div>
             <p id="flash-summary" class="flash-summary hidden"></p>
             <ul id="flash-products" class="flash-products hidden" tabindex="-1"></ul>
@@ -867,7 +873,7 @@
             <div id="comment-switch" class="cswitch hidden">
               <div class="seg" role="tablist">
                 <button id="comment-tab-list" class="on" type="button" role="tab" aria-selected="true" data-en="Comments">观众弹幕</button>
-                <button id="comment-tab-review" type="button" role="tab" aria-selected="false" aria-controls="guard-drawer" data-en="Review">留意</button>
+                <button id="comment-tab-review" type="button" role="tab" aria-selected="false" aria-controls="guard-drawer"><span data-en="Review">留意</span> <span id="comment-tab-review-n" class="guard-tab-n"></span></button>
               </div>
             </div>
             <!-- 空态要说清楚是「没人发」还是「评论流没连上」，两者对中控意义完全不同 -->
@@ -1057,9 +1063,9 @@
   <script src="/static/settings-rows.js?v=4"></script>
   <script src="/static/live-ui.js?v=9"></script>
   <script src="/static/guard.js?v=7"></script>
-  <script src="/static/flash.js?v=10"></script>
+  <script src="/static/flash.js?v=11"></script>
   <script src="/static/recap.js?v=4"></script>
   <script src="/static/conditions.js?v=2"></script>
-  <script src="/static/app.js?v=115"></script>
+  <script src="/static/app.js?v=116"></script>
 </body>
 </html>

@@ -383,7 +383,7 @@ test("小格在状态条的小格那一排里：报警之后、手机同看之�
   assert.match(tag, /<span class="chip-name" aria-hidden="true" data-en="Flash">闪购<\/span>/);
   assert.match(tag, /<svg class="i" aria-hidden="true"><use href="#i-flash"\/><\/svg>/);
   assert.match(html, /<symbol id="i-flash" viewBox="0 0 16 16">/);
-  assert.match(html, /<script src="\/static\/flash\.js\?v=10"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=11"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js/);
 });
 
 // index.html 去掉注释后按标签配对建的一棵最简单的树（只记标签名、id、class 和父子），给「在谁里面、排在谁前后」用。

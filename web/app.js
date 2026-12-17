@@ -52,6 +52,26 @@
     span.textContent = text;
     return span;
   }
+  // 换主播面板里的主播账号用等宽字（设计第 13 条，style.css .handle）；昵称、句子里别的字照旧
+  function handleSpan(text) {
+    var span = nameSpan(text);
+    span.className = "handle";
+    return span;
+  }
+  // 一句话里夹着 @账号（handles 是一个或几个账号，不带 @）：把账号那一截包成 .handle，整句的字（textContent）不变
+  function setTextWithHandle(el, text, handles) {
+    var list = (Array.isArray(handles) ? handles : [handles]).filter(Boolean)
+      .sort(function (x, y) { return String(y).length - String(x).length; })   // 长的在前：@ab 不抢 @abc 的头
+      .map(function (h) { return "@" + String(h).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); });
+    el.textContent = "";
+    if (!list.length) { el.textContent = text; return; }
+    var parts = text.split(new RegExp("(" + list.join("|") + ")", "i"));
+    parts.forEach(function (part, i) {
+      if (!part) return;
+      if (i % 2) el.appendChild(handleSpan(part));
+      else el.appendChild(document.createTextNode(part));
+    });
+  }
 
   var historyEl = document.getElementById("history");
   var startPanel = document.getElementById("start-panel");
@@ -1280,6 +1300,9 @@
     versionEl.appendChild(sep);
     versionEl.appendChild(document.createTextNode(note.text));
     versionEl.classList.add("noting");
+    // 直播画面里页脚只露两行、长句末尾省略：整句也放进 title（设计第 13 条），平时的「点击检查更新」到点后换回来
+    footerTitled = true;
+    versionEl.title = note.text;
     if (copyrightEl && copyrightEl.classList) copyrightEl.classList.add("noting");
     footerTimer = setTimeout(endFooterNote, note.ms);
   }
@@ -1299,8 +1322,13 @@
     restoreVersion();
   }
 
+  var footerTitled = false;   // 版本号上的 title 正借给临时提示用着；提示收掉时换回「点击检查更新」（和 index.html 里那一对同一句）
   function restoreVersion() {
     versionEl.classList.remove("noting");
+    if (footerTitled) {
+      versionEl.title = L("点击检查更新", "Click to check for updates");
+      footerTitled = false;
+    }
     if (copyrightEl && copyrightEl.classList) copyrightEl.classList.remove("noting");
     if (currentVersion) {
       versionEl.textContent = " · v" + currentVersion + (updateCheckNote ? " · " + updateCheckNote : "");
@@ -1744,9 +1772,14 @@
   elapsedEl.className = "elapsed hidden";
   // 主播账号前面的分隔：平时「 · 」（和以前逐字相同）；有已播时长时只空一格（设计稿「直播中 · 01:12:45 @账号」，状态条省一点宽度）
   var handleSep = document.createTextNode(" · ");
+  // 断线（和本机后台断开，state=offline）时留着最后听的那个主播名（设计第 2 条）：只在听着时记，停了、回首页（别的非听的状态）照旧清
+  var keptStreamer = "";
   function paintStatusText(state) {
     var label = STATUS_TEXT[state] || state;
     var liveStreamer = isListening(state) ? streamerFromInput(roomInput.value) : "";
+    if (isListening(state)) keptStreamer = liveStreamer;
+    else if (state !== "offline") keptStreamer = "";
+    else liveStreamer = keptStreamer;
     statusText.textContent = label;
     if (elapsedEl) statusText.appendChild(elapsedEl);
     if (liveStreamer) statusText.appendChild(handleSep);
@@ -1798,6 +1831,7 @@
     if (switchBtn) switchBtn.classList.toggle("hidden", !active);
     // 和本地服务断开期间「打开闪购助手」和开始、停止、继续点了也发不出去：先禁用，重连后的 hello 再带回真实状态
     if (flashOpenBtn) flashOpenBtn.disabled = state === "offline";
+    if (flashOpenIcon) flashOpenIcon.disabled = state === "offline";
     paintFlashControls();
     startBtn.disabled = state === "connecting" || state === "offline";   // 断开时首页的「开始」也点不了（今天只看连接中）
     syncAsrFetchBtn();      // 自检「语音识别」一行的「现在下载」：连接中、直播中置灰
@@ -1862,6 +1896,8 @@
   function paintElapsed() {
     if (!elapsedEl) return;
     var text = elapsedText();
+    // 空格在 flex 容器里不渲染：已播时长和主播名之间的空隙靠主播名的左边距（style.css .status-text.has-elapsed），不靠空格
+    if (statusText && statusText.classList) statusText.classList.toggle("has-elapsed", !!text);
     if (!text) {
       if (elapsedTime) elapsedEl.textContent = "";
       elapsedTime = null;
@@ -1988,7 +2024,7 @@
   }
 
   // 标志上的总灯（只是显示规则，读现有的状态和状态行）：状态行里有出问题的一条时红（首页也红）；直播中绿；
-  // 这一场已经到过直播中、又回到连接中（断流重连）时黄；别的（待机、第一次连接中、已结束……）空心
+  // 这一场已经到过直播中、又回到连接中（断流重连）、或和本机后台断开的前 20 秒（设计第 3 条）时黄；断开超过 20 秒走状态行的红；别的（待机、第一次连接中、已结束……）空心
   var stripMark = document.getElementById("strip-mark");
   var sessionLiveSeen = false;     // 这一场到过「直播中」：回首页、开新的一场、换主播（session_break）时清掉
   var sessionStartedAt = null;     // 后端 config.session_started_at（秒）：这一场第一次到「直播中」的墙上时间，换主播、停了是 null
@@ -1999,7 +2035,7 @@
     if (!stripMark) return;
     var tone = conds.worst() === "fail" ? "fail"
       : statusState === "live" ? "on"
-      : statusState === "connecting" && sessionWentLive() ? "warn" : "idle";
+      : (statusState === "connecting" || (statusState === "offline" && !offlineGone())) && sessionWentLive() ? "warn" : "idle";
     stripMark.setAttribute("class", "mark " + tone);
   }
 
@@ -2954,6 +2990,7 @@
     // 后端说明原样写进去，太长由 CSS 截成最多 6 行（style.css .cmt-source）：以前在这里按
     // 80 个字符截，英文只截得出半句话（spec §11 第 6 条）
     var title, cls = "cmt-source", emptyText, headTip = "";
+    commentHeadWarnText = false;     // 只有「评论流断开，重连中…」这一种：标题行的「未连接」和子行那句都用黄字（设计第 4 条）
     // 小字状态在标题行下面的子行里（#comment-source），英文不再重复「评论流」这个主语。
     // 标题行另写一个短的状态词配灯（commentHeadWord / commentHeadTone，paintCommentHead 画）：断开时写「未连接」配黄灯，
     // 子行照旧写「评论流断开，重连中…」（「重连中…」只留给和本地服务断开那一种意思）
@@ -2975,6 +3012,8 @@
       commentHeadTone = "warn";
     } else if (backendState === "disconnected") {
       title = L("评论流断开，重连中…", "Disconnected. Reconnecting…");
+      cls += " warn disc";
+      commentHeadWarnText = true;
       emptyText = title;
       commentHeadWord = L("未连接", "Not connected");
       commentHeadTone = "warn";
@@ -3016,6 +3055,7 @@
   var commentLamp = document.getElementById("comment-lamp");
   var commentHeadWord = L("未连接", "Not connected");
   var commentHeadTone = "";
+  var commentHeadWarnText = false;
   var commentsNewWhileCollapsed = 0;     // 弹幕格收着期间新来了几条（renderComment 数，展开、清空、重连时清零）
   function guardHeadText(st) {
     if (!st || !st.status) return "";
@@ -3027,7 +3067,8 @@
   function paintCommentHead() {
     if (!commentHeadState) return;
     var collapsed = commentPanel.classList.contains("collapsed");
-    var review = collapsed && guardRedUnseen > 0;
+    // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；评论流出错（tone=fail）时仍以出错为准
+    var review = guardRedUnseen > 0 && commentHeadTone !== "fail";
     var mode = guardState && streamActive ? guardHeadText(guardState) : "";
     var n = commentsNewWhileCollapsed;
     var text = review ? LN(guardRedUnseen, guardRedUnseen + " 件需要留意", "1 to review", guardRedUnseen + " to review")
@@ -3035,8 +3076,10 @@
       : (mode && commentHeadTone === "on" ? commentHeadWord + " · " + mode : commentHeadWord);   // 没连上时只写「未连接」
     if (commentHeadState.textContent !== text) commentHeadState.textContent = text;
     commentHeadState.title = text;
-    commentHeadState.classList.toggle("is-warn", review);
-    if (commentLamp) commentLamp.className = "lamp" + (commentHeadTone ? " " + commentHeadTone : "");
+    commentHeadState.classList.toggle("is-warn", review || commentHeadWarnText);
+    if (commentLamp) commentLamp.className = "lamp" + (review ? " warn" : commentHeadTone ? " " + commentHeadTone : "");
+    // 「弹幕 / 留意」里「留意」带数字：同一个数（没看过的红级留意）
+    if (commentTabReviewN) commentTabReviewN.textContent = guardRedUnseen > 0 ? String(guardRedUnseen) : "";
   }
 
   // 弹幕作者和主播的关系：TikTok 随每条弹幕发的标记（app/comment_source.py _REL_FLAGS）。
@@ -3580,8 +3623,9 @@
       guardBarMain.title = sum.text;
       guardBar.classList.toggle("has-red", sum.red > 0);
     }
-    // 状态行：有红条是出问题的一条，只有琥珀 / 关注的人发言是要留意的一条（颜色照 guard.js 给的）
-    mirrorCond("guard", guardBar, guardBar.classList.contains("has-red") ? "fail" : "attn");
+    // 状态行：留意那一条一律是「要留意」（黄），总灯不因它变红（设计第 14 条；以前有红级的是 fail）。
+    // 红色只留在「留意」列表里那一条自己的标签和左边线上（guard.js 的 alert 级）；分级、出现和消失的时机不变，只改画法
+    mirrorCond("guard", guardBar, "attn");
     // 弹幕格收起时，标题行写有几件要留意（只数红条，琥珀不算；以前是弹幕列浮钮上的红点数）
     guardRedUnseen = streamActive && !!guardState && !!guardState.enabled ? sum.red : 0;
     paintCommentHead();
@@ -3638,6 +3682,7 @@
   var commentSwitch = document.getElementById("comment-switch");
   var commentTabList = document.getElementById("comment-tab-list");
   var commentTabReview = document.getElementById("comment-tab-review");
+  var commentTabReviewN = document.getElementById("comment-tab-review-n");
   function drawGuardDrawer() {
     if (!guardDrawer) return;
     var open = guardDrawerOpen && streamActive && !!guardState;
@@ -4427,8 +4472,8 @@
       var url = buildViewerUrl(state.url, activeIp) || state.url || "";
       var n = state.viewers || 0;
       var max = state.max_viewers || 12;
-      shareDesc.textContent = L("已打开。手机连同一个 Wi-Fi，扫下面的二维码，或直接打开：" + url,
-        "On. On a phone connected to the same Wi-Fi, scan the QR code or open: " + url);
+      shareDesc.textContent = L("已打开。手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。",
+        "On. On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");
       shareUrl.textContent = url;      // 大号可选中：用户可以直接长按复制，不必点按钮
       shareUrl.title = L("这个链接里带着一把钥匙，当密码看待；发给谁，谁就能看到字幕和报警。",
         "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");
@@ -4633,7 +4678,7 @@
   function renderSwitchButton() {
     if (!switchConfirmBtn) return;
     var label = switchButtonLabel(switchArmState, currentStreamerName());
-    switchConfirmBtn.textContent = label.text;
+    setTextWithHandle(switchConfirmBtn, label.text, [switchArmState && switchArmState.target, currentStreamerName()]);
     // 发出去的「开始」还没等到服务器接管（pendingStart 非空）时也保持禁用：
     // 换主播面板只在直播中/连接中才能打开，这时唯一可能在途的 pendingStart
     // 只会是换主播自己刚发的那条（开始面板此刻已经隐藏，发不出新的）
@@ -4642,11 +4687,11 @@
     if (switchArmState && switchArmState.armed && switchArmState.target && !label.disabled) switchConfirmBtn.dataset.confirm = "1";
     else delete switchConfirmBtn.dataset.confirm;
     if (switchHint) {
-      switchHint.textContent = switchArmState.target
+      setTextWithHandle(switchHint, switchArmState.target
         ? L("切换期间两个主播都没有字幕，直到 @" + switchArmState.target + " 出现第一句。",
             "No captions from either streamer until @" + switchArmState.target + " starts speaking.")
         : L("切换期间两个主播都没有字幕，直到新主播出现第一句。",
-            "No captions from either streamer until the new streamer starts speaking.");
+            "No captions from either streamer until the new streamer starts speaking."), switchArmState.target);
     }
   }
 
@@ -4713,11 +4758,12 @@
         // 主播名是名字，「（当前）」是界面文字：只包前一截。外面再套一个 span，理由同报警头——
         // .recent-chip 是 inline-flex，原来整段文字是一个匿名 flex 项
         var curText = document.createElement("span");
-        curText.appendChild(nameSpan("@" + e.streamer));
+        curText.appendChild(handleSpan("@" + e.streamer));
         curText.appendChild(document.createTextNode(L("（当前）", " (current)")));
         chip.appendChild(curText);
       } else {
         markName(chip);
+        chip.classList.add("handle");
         chip.textContent = "@" + e.streamer;      // textContent：主播名当数据，不当 HTML
         // 不写「武装」：那是代码里两段式确认的叫法（web/switch.js），不是给中控看的词（专家审查 V5）
         chip.title = L("填入 @" + e.streamer + "，再点一次确认才会换",
@@ -4746,9 +4792,9 @@
       // 「当前 @A」跟最近直播间 chip 的「（当前）」用同一个词，不再说「监听中」——
       // 顶栏是「直播中 · @A」，这里以前的「当前监听」/chip 的「监听中」是第三种
       // 说法，混用容易让人以为指的不是同一件事（pm.md #7）
-      switchSub.textContent = cur
+      setTextWithHandle(switchSub, cur
         ? L("当前 @" + cur + "，确认前不会中断", "Now monitoring @" + cur + ". Nothing changes until you confirm.")
-        : L("确认前不会中断当前监听", "Monitoring continues until you confirm.");
+        : L("确认前不会中断当前监听", "Monitoring continues until you confirm."), cur);
     }
     if (switchSourceEcho) {
       var opt = sourceSel.options[sourceSel.selectedIndex];
@@ -4852,6 +4898,7 @@
   var flashPanel = document.getElementById("flash-panel");
   var flashCloseBtn = document.getElementById("flash-close");
   var flashOpenBtn = document.getElementById("flash-open");
+  var flashOpenIcon = document.getElementById("flash-open-icon");   // 闪购助手在运行时「打开闪购助手」收成这颗图标（标题行里），同一个动作
   var flashNote = document.getElementById("flash-note");
   var flashMore = document.getElementById("flash-more");
   var flashCtl = document.getElementById("flash-ctl");
@@ -4859,6 +4906,7 @@
     start: document.getElementById("flash-start"),
     stop: document.getElementById("flash-stop"),
     resume: document.getElementById("flash-resume"),
+    openIcon: flashOpenIcon,
     open: flashOpenBtn,               // 「打开闪购助手」：后端既没找到 flash/、也没找到 .app（app_found=false）时藏起来，禁用照旧在 setStatus 里管
     note: document.getElementById("flash-ctl-note"),
     desc: document.getElementById("flash-desc"),
@@ -4893,6 +4941,7 @@
     state: document.getElementById("flash-state"),
     approve: document.getElementById("flash-approve"),   // 等批准那一句，在这一格最上面（flash.js renderFlashPanel）
     headline: document.getElementById("flash-headline"),
+    cutoff: document.getElementById("flash-cutoff"),     // 截止时间那一句，在要处理的几句后面、停止那一排上面
     detail: document.getElementById("flash-detail"),
     summary: document.getElementById("flash-summary"),
     products: document.getElementById("flash-products"),
@@ -5217,16 +5266,16 @@
       if (hadFocus && flashEls.products) flashEls.products.focus({ preventScroll: true });
     });
   }
-  if (flashOpenBtn) {
-    flashOpenBtn.addEventListener("click", function () {
-      // 没发出去（断线）就不装作点成了，同换主播面板的那一句；成没成由后端的状态和 notice（where=flash）说
-      if (!send({ type: "open_flash_helper" })) {
-        showFlashOffline();
-        return;
-      }
-      clearFlashNote();
-    });
+  function openFlashHelper() {
+    // 没发出去（断线）就不装作点成了，同换主播面板的那一句；成没成由后端的状态和 notice（where=flash）说
+    if (!send({ type: "open_flash_helper" })) {
+      showFlashOffline();
+      return;
+    }
+    clearFlashNote();
   }
+  if (flashOpenBtn) flashOpenBtn.addEventListener("click", openFlashHelper);
+  if (flashOpenIcon) flashOpenIcon.addEventListener("click", openFlashHelper);
   // 「开始」点两下（用户 10-27 定）：第一下变「再点一次开始」，6 秒内再点才发，到点复原；武装后 400 毫秒内的第二下不算
   // ——鼠标双击一次就发出开始的话，专用 Chrome 里的页面会被刷新（flash.js flashStartClick）。只改这一颗：
   // 清空字幕那套（confirmTwice）不动。
@@ -5505,9 +5554,9 @@
     row.className = "alert-line";
     var title = document.createElement("b");
     title.className = "cond-title";
-    title.appendChild(document.createTextNode(L("违禁词“", "Banned term “")));
+    title.appendChild(document.createTextNode(L("违禁词「", "Banned term “")));
     title.appendChild(nameSpan(String(msg.term || "")));     // 词条是名字
-    title.appendChild(document.createTextNode(L("”：", "”:")));
+    title.appendChild(document.createTextNode(L("」：", "”:")));
     row.appendChild(title);
     row.appendChild(document.createTextNode(" "));
     var said = document.createElement("span");
@@ -5533,7 +5582,7 @@
     var orig = document.createElement("span");
     orig.className = "alert-line-orig";
     markBody(orig, true);
-    orig.textContent = "“" + line.context + "”";
+    orig.textContent = L("「", "“") + line.context + L("」", "”");
     line.said.appendChild(orig);
     if (line.zh) {
       line.said.appendChild(document.createTextNode(L("（", " (")));
@@ -5593,9 +5642,9 @@
       var head = document.createElement("b");
       head.className = "cond-title";
       if (previous) head.appendChild(document.createTextNode(L("上一场 · ", "Previous Session · ")));
-      head.appendChild(document.createTextNode(LN(sum.n, "新 " + sum.n + " 条 · “", "1 new · “", sum.n + " new · “")));
+      head.appendChild(document.createTextNode(LN(sum.n, "新 " + sum.n + " 条 · 「", "1 new · “", sum.n + " new · “")));
       head.appendChild(nameSpan(sum.term));
-      head.appendChild(document.createTextNode("” · " + when));
+      head.appendChild(document.createTextNode(L("」", "”") + " · " + when));
       btn.appendChild(head);
     }
     conds.toggle(condId, show, "attn", { node: row });

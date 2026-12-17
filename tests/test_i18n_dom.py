@@ -888,20 +888,21 @@ def test_flash_panel_keeps_the_helpers_chinese_text_in_the_data_area(dom):
 
 
 # 闪购浮层顶部那一排（S.FLASH_CTL_KINDS，docs/flash-sale.md §9）：种类 -> (露出来的按钮, 能点的按钮)
-FLASH_CTL_BUTTONS = ("start", "stop", "resume", "open")
+# 闪购助手在运行（这些种类的状态都是连得上的）时「打开闪购助手」是标题行里的图标 open-icon，文字按钮 open 收起（设计第 5 条）
+FLASH_CTL_BUTTONS = ("start", "stop", "resume", "open", "open-icon")
 FLASH_CTL_EXPECT = {
-    "idle": (("start", "open"), ("start", "open")),
-    "armed": (("start", "open"), ("start", "open")),
-    "running": (("stop", "open"), ("stop", "open")),
-    "paused": (("stop", "resume", "open"), ("stop", "resume", "open")),
-    "awaiting": (("stop", "open"), ("open",)),
-    "old": (("open",), ("open",)),
-    "starting": (("start", "open"), ("open",)),
-    "skip": (("stop", "open"), ("stop", "open")),
-    "rejected": (("start", "open"), ("start", "open")),
-    "gated": (("stop", "open"), ("stop", "open")),
-    "queued": (("start", "open"), ("open",)),
-    "approve": (("stop", "open"), ("stop", "open")),
+    "idle": (("start", "open-icon"), ("start", "open-icon")),
+    "armed": (("start", "open-icon"), ("start", "open-icon")),
+    "running": (("stop", "open-icon"), ("stop", "open-icon")),
+    "paused": (("stop", "resume", "open-icon"), ("stop", "resume", "open-icon")),
+    "awaiting": (("stop", "open-icon"), ("open-icon",)),
+    "old": (("open-icon",), ("open-icon",)),
+    "starting": (("start", "open-icon"), ("open-icon",)),
+    "skip": (("stop", "open-icon"), ("stop", "open-icon")),
+    "rejected": (("start", "open-icon"), ("start", "open-icon")),
+    "gated": (("stop", "open-icon"), ("stop", "open-icon")),
+    "queued": (("start", "open-icon"), ("open-icon",)),
+    "approve": (("stop", "open-icon"), ("stop", "open-icon")),
 }
 # 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。flash.js 的文案，docs/i18n-style.md §3 K
 FLASH_CTL_TEXT = {
@@ -991,9 +992,11 @@ def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
         need(not _hidden(html, element_id), "#{} 没露出".format(element_id))
         need(_inner(html, element_id) == want, "#{} 的字不对：{!r}，应为 {!r}".format(element_id, _inner(html, element_id), want))
     if kind == "approve":
-        detail = _inner(html, "flash-detail") or ""
+        # 截止句单独放在 #flash-cutoff（待批准、主句后面，按钮上面），不再混在 #flash-detail 里（设计第 5 条）
+        cutoff, detail = _inner(html, "flash-cutoff") or "", _inner(html, "flash-detail") or ""
         marker = "截止时间：" if lang == "zh" else "Cutoff:"
-        need(marker in detail, "#flash-detail 里没有截止句（{}）：{!r}".format(marker, detail))
+        need(cutoff.startswith(marker) and "hidden" not in _classes(_tag(html, "flash-cutoff")), "#flash-cutoff 里没有截止句（{}）：{!r}".format(marker, cutoff))
+        need(marker not in detail, "#flash-detail 里不该再有截止句：{!r}".format(detail))
     if kind == "queued":
         need("attn" not in _classes(_tag(html, "flash-btn")), "停止在排队时顶栏按钮不该变色")
     if kind == "starting":
@@ -1035,11 +1038,11 @@ def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
     buttons = {b: got["#flash-" + b] for b in FLASH_CTL_BUTTONS if got.get("#flash-" + b) and got["#flash-" + b]["width"] > 0}
     need(set(buttons) == set(FLASH_CTL_EXPECT[kind][0]), "露出来的按钮 {} 不对".format(sorted(buttons)))
     for b, m in buttons.items():
-        need(row and m["right"] <= row["right"] + 0.5, "#flash-{} 出了这一排 {}".format(b, m))
+        need(b == "open-icon" or (row and m["right"] <= row["right"] + 0.5), "#flash-{} 出了这一排 {}".format(b, m))
         need(m["scrollWidth"] <= m["clientWidth"] + 1, "#flash-{} 的字被截 {}".format(b, m))
         need(m["inView"] and m["hit"], "#flash-{} 不在窗口里或被别的盖住（点不到）{}".format(b, m))
     # 「停止闪购」单独一行（在最上面）；别的（开始、继续、打开闪购助手）排在同一行
-    rest = {b: m for b, m in buttons.items() if b != "stop"}
+    rest = {b: m for b, m in buttons.items() if b not in ("stop", "open-icon")}
     need(len({round(m["top"]) for m in rest.values()}) <= 1, "这一排没排在同一行：{}".format({b: m["top"] for b, m in rest.items()}))
     if "stop" in buttons and rest:
         need(buttons["stop"]["bottom"] <= min(m["top"] for m in rest.values()) + 0.5, "「停止闪购」该单独一行、在别的按钮上面：{}".format(
@@ -1553,6 +1556,100 @@ def test_offline_has_two_stages_and_nothing_overflows(dom, name):
     assert "cond-fail" in first["cls"] and re.search(r"20 (seconds|秒)", first["text"]), "20 秒后状态行第一条该是红的「超过 20 秒没有连上」：{}".format(first)
     assert not any(re.search(r"20 (seconds|秒)", m["text"]) for m in early["all"][".cond-head"]), "第一段还不该有那一条"
     assert "fail" in late["one"]["#strip-mark"]["cls"], "20 秒后总灯该红 {}".format(late["one"]["#strip-mark"])
+
+
+# ---- 12-16 设计补的几条：几何（逻辑部分在 tests/design-fixes.test.mjs） -------------------------------------------------
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.offline_names())
+def test_design_elapsed_gap_and_kept_streamer_while_offline(dom, name):
+    """第 1 条：已播时长和主播名之间真的隔开（主播名的左边在时长右边之外）；
+    第 2 条：断线两段里状态条和字幕区标题下面都留着主播名。（第 3 条总灯的黄和红：这个场景里本来就有红的报警，总灯一直红，
+    量不出区别，在 tests/design-fixes.test.mjs 里钉。）"""
+    result = dom.scan(name)
+    live, early, late = (_mark(result, n) for n in ("live", "early", "late"))
+    elapsed, handle = live["one"]["#status-text .elapsed"], live["one"]['#status-text [translate="no"]']
+    assert _vis(elapsed) and _vis(handle), (elapsed, handle)
+    assert handle["left"] - elapsed["right"] >= 3, "已播时长和主播名粘在一起 {} / {}".format(elapsed, handle)
+    for stage in (early, late):
+        one = stage["one"]
+        assert _vis(one['#status-text [translate="no"]']) and one['#status-text [translate="no"]']["text"].startswith("@"), "状态条里的主播名没了 {}".format(one)
+        assert _vis(one["#stage-handle"]) and one["#stage-handle"]["text"].startswith("@"), "字幕区标题下面的主播名没了 {}".format(one["#stage-handle"])
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.design_flash_names())
+def test_design_flash_cell_order_icon_and_a_product_stay_visible(dom, name):
+    """第 5 条：待批准、主句、截止时间、停止 / 开始那一排，自上而下；闪购助手在运行时「打开闪购助手」是标题行里的图标
+    （点得到、文字按钮收起）；停止点得到；窗口只有 1000×760 时那一格里至少完整看得到一条商品。"""
+    result = dom.scan(name)
+    mk = _mark(result, "rest")
+    one = mk["one"]
+    approve, headline, cutoff, ctl = (one[k] for k in ("#flash-approve", "#flash-headline", "#flash-cutoff", "#flash-ctl"))
+    for what, m in (("待批准", approve), ("主句", headline), ("截止时间", cutoff), ("按钮一排", ctl)):
+        assert _vis(m), "{}没露出来 {}".format(what, m)
+    assert approve["top"] < headline["top"] < cutoff["top"] < ctl["top"], "次序不对 {}".format([approve["top"], headline["top"], cutoff["top"], ctl["top"]])
+    icon, text_btn, panel = one["#flash-open-icon"], one["#flash-open"], one["#flash-panel"]
+    assert _vis(icon) and not _vis(text_btn), "在运行时该是图标、文字按钮收起 {} / {}".format(icon, text_btn)
+    assert icon["bottom"] <= panel["top"] + EDGE, "图标该在标题行里（内容区上面）{} / {}".format(icon, panel)
+    assert icon["right"] <= one["#flash-toggle"]["left"] + EDGE, "图标在收起箭头左边"
+    for sel, what in (("#flash-open-icon", "图标"), ("#flash-stop", "停止闪购")):
+        items = mk["reach"][sel]
+        assert items and all(_vis(m) and m["inView"] and m["hit"] for m in items), "{}点不到 {}".format(what, items)
+    rows = mk["all"][".flash-row"]
+    bottom = panel["top"] + panel["clientHeight"]
+    seen = [m for m in rows if _vis(m) and m["top"] >= panel["top"] - EDGE and m["bottom"] <= bottom + EDGE]
+    assert seen, "{}：那一格里一条完整的商品都看不到（内容区 {} 到 {}，商品 {}）".format(name, panel["top"], bottom, [(m["top"], m["bottom"]) for m in rows])
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.design_cmt_names())
+def test_design_comment_time_sits_at_the_right_edge_and_the_star_covers_it(dom, name):
+    """第 7 条：每条弹幕的时间右端和列表内容的右端（分隔线右端）对齐；键盘走到星上时，星的右端就是时间的右端，时间先藏（visibility）。"""
+    result = dom.scan(name)
+    rest, focus = _mark(result, "rest"), _mark(result, "focus")
+    lst = rest["one"]["#comment-list"]
+    edge = lst["left"] + lst["clientWidth"] - 14                     # 列表右内边距 14px：分隔线的右端
+    times = [m for m in rest["all"][".cmt-head > .cmt-time"] if _vis(m)]
+    assert times, "场景里该有带时间的弹幕"
+    for m in times:
+        assert abs(m["right"] - edge) <= 1.5, "时间没靠到最右 {} / 右端 {}".format(m, edge)
+    assert rest["all"][".guard-mark-btn"], "场景里该有星按钮"
+    star, time = focus["one"][".guard-mark-btn:focus"], focus["one"][".cmt-item:focus-within .cmt-head > .cmt-time"]
+    assert _vis(star) and _vis(time), (star, time)
+    assert abs(star["right"] - time["right"]) <= 1.5, "星没盖在时间的位置 {} / {}".format(star, time)
+    assert time["visibility"] == "hidden" and star["opacity"] == 1, "星出来时时间该先藏 {} / {}".format(time, star)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.cond_names() if n.startswith("cond-many")])
+def test_design_open_conditions_give_the_close_button_its_own_column(dom, name):
+    """第 8、12 条：状态行展开时，字一直用到「收起」那一列的左边为止（右内边距不超过那一列的宽度加一点），
+    第一行以外的 × 和「收起」右边对齐、× 那一列在字的右边（右内边距盖得住它）；第一行带 × 时它在「收起」左边。"""
+    result = dom.scan(name)
+    opened = _mark(result, "open")
+    toggle = opened["one"]["#cond-toggle"]
+    problems = []
+    rows = [m for m in opened["all"][".cond"] if _vis(m)]
+    for m in rows:
+        if m["top"] > toggle["bottom"] and m["padR"] > toggle["width"] + 30:
+            problems.append("字没用到「收起」那一列的左边：右内边距 {} > {} + 30 {}".format(m["padR"], toggle["width"], m["text"]))
+    closes = [m for m in opened["all"][".incident-close"] if _vis(m)]
+    assert closes, "场景里该有带 × 的条"
+    for c in closes:
+        row = next(r for r in rows if r["top"] - EDGE <= c["top"] and c["bottom"] <= r["bottom"] + EDGE)
+        if row["padR"] < row["right"] - c["left"] - EDGE:
+            problems.append("× 压在字上：这一条右内边距 {}，× 左边离条的右边 {}".format(row["padR"], row["right"] - c["left"]))
+        if c["top"] > toggle["bottom"]:
+            if abs((toggle["right"] - c["right"]) - 3) > 2:
+                problems.append("× 没和「收起」右边对齐：收起右 {}，× 右 {}".format(toggle["right"], c["right"]))
+        elif c["right"] > toggle["left"] + EDGE:
+            problems.append("第一行的 × 该在「收起」左边 {} / {}".format(c, toggle))
+    assert not problems, "\n".join(problems)
 
 
 # ---- 整列面板 ---------------------------------------------------------------------------------

@@ -700,7 +700,8 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   assert.equal(desc(), "On, but the app couldn’t find this computer’s local network address.");
   const url = "http://192.168.1.5:8766/#k=fake";
   page.push({ type: "viewer", on: true, ip: "192.168.1.5", url, viewers: 2, max_viewers: 12, note: "" });
-  assert.equal(desc(), "On. On a phone connected to the same Wi-Fi, scan the QR code or open: " + url);
+  assert.equal(desc(), "On. On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");   // 网址只写在下面的 #share-url 里，这句不再带
+  assert.equal(page.el("share-url").textContent, url);
   assert.equal(page.el("share-count").textContent, "2 watching (limit 12)");
   assert.equal(page.el("share-url").title,
                "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");

@@ -270,7 +270,7 @@ def stop_scenarios(tmp):
     return out
 
 
-OFFLINE_SEL = ["#strip", "#status-text", "#stop-btn", "#switch-btn", "#share-btn", "#flash-start", "#flash-stop", "#start-btn",
+OFFLINE_SEL = ["#stage-handle", "#status-text .elapsed", '#status-text [translate="no"]', "#strip", "#status-text", "#stop-btn", "#switch-btn", "#share-btn", "#flash-start", "#flash-stop", "#start-btn",
                "#font-size", "#target-lang", "#share-toggle",
                "#strip-mark", ".strip-status", ".chips", ".strip-actions", "#alert-btn", "#flash-btn", "#float-btn", "#conditions"]
 
@@ -289,6 +289,52 @@ def offline_scenarios(tmp):
             sc["scanAt"] = 24000
             out[name] = sc
     return out
+
+
+# ---- 12-16 设计补的几条（闪购那一格的次序和图标、弹幕时间和星、状态行展开时的 ×） ------------------------------------
+
+DESIGN_FLASH_SIZES = ((1000, 760), (1200, 800), (720, 760))
+FLASH_SEL = ["#flash-cell", "#flash-panel", "#flash-approve", "#flash-headline", "#flash-cutoff", "#flash-ctl", "#flash-stop",
+             "#flash-open", "#flash-open-icon", "#flash-toggle", "#flash-products"]
+CMT_SEL = ["#comment-list", ".cmt-item:focus-within .cmt-head > .cmt-time", ".guard-mark-btn:focus"]
+
+
+def design_scenarios(tmp):
+    out = {}
+    for lang in ("en", "zh"):
+        # 闪购：运行中、有商品停了、等批准、有截止时间；那一格展开
+        base = _live(tmp, lang, "base")
+        flash = base["messages"][0]["config"]["flash_sale"]
+        flash["approvals_pending"] = 2
+        flash["app_version"] = "0.9.0"                       # 0.8.0 起才有开始 / 停止那一排（样例里是 0.7.2）
+        base["messages"][0]["config"]["flash_start_enabled"] = True
+        flash["cutoff_ms"] = int(S.time.time() * 1000) + 3 * 3600 * 1000
+        base["storage"] = {"flashPanelOpen": "1"}
+        for w, h in DESIGN_FLASH_SIZES:
+            name = "design-flash" + _tag(w, h, lang)
+            sc = _sized(base, name, w, h)
+            sc["steps"] = [{"wait": 500}, {"mark": "rest", "sel": FLASH_SEL, "all": [".flash-row"], "reach": ["#flash-open-icon", "#flash-stop"]}]
+            sc["scanAt"] = 2000
+            out[name] = sc
+    many = _many_conditions(tmp, "en")
+    for w, h in ((1200, 800), (420, 480)):
+        name = "design-cmt" + _tag(w, h, "en")
+        sc = _sized(many, name, w, h)
+        sc["steps"] = [{"wait": 500},
+                       {"mark": "rest", "sel": CMT_SEL, "all": [".cmt-item", ".cmt-head > .cmt-time", ".guard-mark-btn"]},
+                       {"focus": ".cmt-item .guard-mark-btn"}, {"wait": 200},
+                       {"mark": "focus", "sel": CMT_SEL, "all": [".cmt-item"]}]
+        sc["scanAt"] = 2500
+        out[name] = sc
+    return out
+
+
+def design_flash_names():
+    return ["design-flash" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in DESIGN_FLASH_SIZES]
+
+
+def design_cmt_names():
+    return ["design-cmt" + _tag(w, h, "en") for w, h in ((1200, 800), (420, 480))]
 
 
 # 场景名单（测试用；和上面各 *_scenarios 造出来的名字一一对应，tests/test_i18n_dom.py 有一条核对）
@@ -328,14 +374,16 @@ def armed_names():
 def english_names():
     """版面场景里英文页的名字（进「英文页不剩中文」「首帧不闪」的扫描）。"""
     names = ["{}{}".format(f, _tag(w, h, "en")) for f in FAMILIES for w, h in SIZES + EXTRA_SIZES]
-    for fn in (bar_names, scroll_names, cond_names, dock_names, sheet_names, armed_names, stop_names, offline_names):
+    for fn in (bar_names, scroll_names, cond_names, dock_names, sheet_names, armed_names, stop_names, offline_names, design_cmt_names):
         names += [n for n in fn() if not n.endswith("-zh")]
+    names += [n for n in design_flash_names() if not n.endswith("-zh")]
     names += ["{}@{}x{}".format(b, w, h) for b in ("home-idle", "home-flash") for w, h in SIZES]
     return tuple(names)
 
 
 def build(tmp):
     out = {}
-    for fn in (strip_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios):
+    for fn in (strip_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios,
+               design_scenarios):
         out.update(fn(tmp))
     return out

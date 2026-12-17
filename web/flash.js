@@ -736,7 +736,7 @@ function flashControlView(st, ui) {
   var view = { start: { shown: false, disabled: true, text: L("开始", "Start") },
                stop: { shown: false, disabled: true, text: L("停止闪购", "Stop Flash Sale") },   // 今天写「停止」；R1 第 3 条起写全（以前是它的 aria-label）
                resume: { shown: false, disabled: true, text: L("继续", "Resume") },
-               open: { shown: true }, note: null, any: false, gated: !!ui.gated, unreached: false };
+               open: { shown: true }, helperUp: false, note: null, any: false, gated: !!ui.gated, unreached: false };
   if (!st || typeof st !== "object") return view;
   var appFound = st.app_found !== false;
   view.open.shown = appFound;
@@ -748,6 +748,7 @@ function flashControlView(st, ui) {
     else if (!appFound && st.conn !== "checking") view.note = flashNotFoundNote();
     return view;
   }
+  view.helperUp = true;      // conn 是 ok：闪购助手在运行，「打开」收成标题行里的图标（renderFlashControls）
   if (flashControlTooOld(st)) {
     view.note = { text: view.gated
       ? L("闪购 0.8.0 起才能从这里停止。", "Stop needs Flash Sale 0.8.0 or later.")
@@ -1049,6 +1050,13 @@ function renderFlashPanel(doc, els, st, view) {
     els.approve.classList.toggle("hidden", !approve);
     if (approve) lines = lines.filter(function (line) { return flashLineText(line) !== flashLineText(approve); });
   }
+  // 截止时间那一句（plain）单独放在要处理的那几句后面、停止那一排上面（#flash-cutoff，设计第 5 条）；老页面没有它时照旧进 detail
+  if (els.cutoff) {
+    var cut = null;
+    lines = lines.filter(function (line) { if (line.plain && !cut) { cut = line; return false; } return true; });
+    flashFillLine(doc, els.cutoff, cut);
+    els.cutoff.classList.toggle("hidden", !cut);
+  }
   // 只有截止句（plain）一行时它是普通小字行，不当大号主句：headline 清空并藏起来，所有行都进 detail
   var head = lines.length && !lines[0].plain ? lines[0] : null;
   var rest = head ? lines.slice(1) : lines;
@@ -1117,7 +1125,12 @@ function renderFlashControls(doc, els, view) {
     el.disabled = !b.shown || !!b.disabled;
     if (el.textContent !== b.text) el.textContent = b.text;
   });
-  if (els.open && view.open) els.open.classList.toggle("hidden", !view.open.shown);
+  // 「打开闪购助手」：闪购助手在运行（连得上，view.helperUp）时收成标题行里的图标按钮，没在运行时才用文字按钮；
+  // 找不到闪购助手装在哪（view.open.shown 为假）两颗都不出
+  if (view.open) {
+    if (els.open) els.open.classList.toggle("hidden", !view.open.shown || !!(els.openIcon && view.helperUp));
+    if (els.openIcon) els.openIcon.classList.toggle("hidden", !view.open.shown || !view.helperUp);
+  }
   if (els.note) {
     flashFillLine(doc, els.note, view.note);
     els.note.classList.toggle("hidden", !view.note);

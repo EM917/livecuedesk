@@ -160,8 +160,8 @@ for (const lang of ["zh", "en"]) {
     const all = condOrder(page, [line, page.el("health-bar"), page.el("incident-bar").children[0]]);
     assert.deepEqual(all.map((n) => n === line ? "alert" : n === page.el("health-bar") ? "health" : "incident"),
                      ["alert", "health", "incident"]);
-    assert.equal(line.querySelectorAll(".cond-title")[0].textContent, T2("违禁词“cura”：", "Banned term “cura”:"));
-    assert.ok(line.textContent.includes("“esta crema cura todo”"));
+    assert.equal(line.querySelectorAll(".cond-title")[0].textContent, T2("违禁词「cura」：", "Banned term “cura”:"));
+    assert.ok(line.textContent.includes(T2("「esta crema cura todo」", "“esta crema cura todo”")));
     page.push({ type: "alert_update", alert_id: "a1", context_zh: "这面霜包治百病" });
     assert.ok(line.textContent.includes(T2("（这面霜包治百病）", " (这面霜包治百病)")), "译文到了补上：" + line.textContent);
     line.querySelectorAll(".alert-line-seen")[0].click();
@@ -200,7 +200,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("alert-new").style.order || "", "");
   });
 
-  test(name("860 以下：变体、疑似汇总成一条要留意的「新 N 条 · “词” · 时间」；点它展开报警那一格；展开过、清空就撤；精确的照旧一条一条"), () => {
+  test(name("860 以下：变体、疑似汇总成一条要留意的「新 N 条 · 「词」 · 时间」；点它展开报警那一格；展开过、清空就撤；精确的照旧一条一条"), () => {
     const page = loadDesktop({ lang, narrow: true });
     hello(page, { alerts_enabled: true });
     page.push(alertMsg("a1", "variant"));
@@ -209,7 +209,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(has(page, "alert-new", "cond-attn"), "要留意的一条");
     const d = new Date((T + 61) * 1000);
     const hhmmss = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
-    assert.equal(page.el("alert-new-btn").textContent, T2("新 2 条 · “garantizado” · ", "2 new · “garantizado” · ") + hhmmss);
+    assert.equal(page.el("alert-new-btn").textContent, T2("新 2 条 · 「garantizado」 · ", "2 new · “garantizado” · ") + hhmmss);
     page.push(alertMsg("a3", "exact"));
     assert.equal(page.el("alert-lines").children.length, 1, "精确的照旧单独一条（红）");
     page.el("alert-new-btn").click();
@@ -444,12 +444,12 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "session_break", ts: T + 5, streamer: "otra" });
     const title = (n) => page.el("alert-lines").children[n].querySelectorAll(".cond-title")[0].textContent;
     assert.equal(page.el("alert-lines").children.length, 1, "换主播：不撤");
-    assert.equal(title(0), T2("上一场 · 违禁词“cura”：", "Previous Session · Banned term “cura”:"));
+    assert.equal(title(0), T2("上一场 · 违禁词「cura」：", "Previous Session · Banned term “cura”:"));
     assert.ok(!hidden(page, "alert-new-prev"), "汇总那一条也标「上一场」");
-    assert.match(page.el("alert-new-prev-btn").textContent, lang === "en" ? /^Previous Session · 1 new · “gratis” · / : /^上一场 · 新 1 条 · “gratis” · /);
+    assert.match(page.el("alert-new-prev-btn").textContent, lang === "en" ? /^Previous Session · 1 new · “gratis” · / : /^上一场 · 新 1 条 · 「gratis」 · /);
     assert.ok(hidden(page, "alert-new"), "新主播还没有变体：当前那条不出");
     page.push(alertMsg("a3", "exact", { term: "milagro", ts: T + 6 }));
-    assert.equal(title(1), T2("违禁词“milagro”：", "Banned term “milagro”:"), "新主播的照常");
+    assert.equal(title(1), T2("违禁词「milagro」：", "Banned term “milagro”:"), "新主播的照常");
     page.push(alertMsg("a4", "variant", { ts: T + 7 }));
     assert.ok(!hidden(page, "alert-new") && !hidden(page, "alert-new-prev"), "两条汇总各是各的");
     page.el("alert-lines").children[0].querySelectorAll(".alert-line-seen")[0].click();

@@ -34,7 +34,7 @@
   window.WebSocket = FakeWS;
 
   // 场景里的 steps（点击之后依次做）：{wait:ms} {push:[消息]} {click:选择器} {scroll:选择器, top:数字|"bottom"}
-  // {set:选择器, value} {mark:名字, sel:[选择器], all:[选择器], reach:[选择器]}（记一次量的结果，终局扫描一并交出）
+  // {focus:选择器} {set:选择器, value} {mark:名字, sel:[选择器], all:[选择器], reach:[选择器]}（记一次量的结果，终局扫描一并交出）
   function runSteps() {
     var steps = S.steps || [], k = 0, M = window.__I18N_MEASURE;
     function go() {
@@ -47,6 +47,7 @@
       }
       if (st.push) st.push.forEach(function (m) { if (liveWS && liveWS.onmessage) liveWS.onmessage({ data: JSON.stringify(m) }); });
       if (st.click) { el = document.querySelector(st.click); if (el) el.click(); }
+      if (st.focus) { el = document.querySelector(st.focus); if (el) el.focus(); }   // 键盘走到它上面（同 Tab）
       if (st.scroll) {
         el = document.querySelector(st.scroll);
         if (el) {              // 同用户的手：先来一下滚轮（页面据此认「用户在翻」，700ms 内的滚动才算），再瞬时滚过去（列表上有 scroll-behavior: smooth）

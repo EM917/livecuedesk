@@ -528,8 +528,9 @@ function runScan(page) {
   return JSON.parse(out.textContent).cjk;
 }
 function assertScan(found, data, ui) {
-  // 界面提示里夹着名字的（悬停提示「品牌 · 中文品牌」）：整条文字和位置都对上 ui 清单里写明的那一条才放过，别的含名字的一条都不许报
-  const listed = (x) => ui.some(([text, where]) => x.text === text && where.test(x.at));
+  // 界面提示里夹着名字的（悬停提示「品牌 · 中文品牌」）：只有清单里显式标了 "withName" 的那几条，整条文字和位置都对上才放过；
+  // 没标的清单项即使含名字也照报，别的含名字的一条都不许报
+  const listed = (x) => ui.some(([text, where, mode]) => mode === "withName" && x.text === text && where.test(x.at));
   const counted = found.filter((x) => !listed(x) && data.some((d) => x.text.includes(d)));
   assert.deepEqual(counted, [], "名字或正文被当成漏翻的界面文字");
   for (const [text, where] of ui) {
@@ -575,7 +576,7 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
     ["中文品牌", "李四", "王五", "治愈", "大家好", "你们好", "这是奇迹", "这能治愈", "全部免费", "多少钱", "好看"],
     [["翻译中…", /div\.trans$/], ["翻译中…", /div\.alert-zh$/], ["翻译中…", /div\.cmt-zh$/],
      ["译文失败（超时）——请看下面的原话", /div\.alert-zh$/],
-     ["直播中", /span#status-text/], ["品牌 · 中文品牌", /#active-brand-tag\.active-brand-tag @title$/], ["品牌 · 中文品牌", /#stage-brand\.stage-brand @title$/], ["不限（默认）", /option$/],
+     ["直播中", /span#status-text/], ["品牌 · 中文品牌", /#active-brand-tag\.active-brand-tag @title$/, "withName"], ["品牌 · 中文品牌", /#stage-brand\.stage-brand @title$/, "withName"], ["不限（默认）", /option$/],
      ["（当前）", /button\.recent-chip > span$/], ["早于 30 天的会话审计日志（3 个文件）", /span\.disk-name$/],
      ["识别音频片段（4 段，不含本场）", /span\.disk-name$/],
      ["点击开始翻译 @maria.ventas", /button\.recent-chip @title$/],

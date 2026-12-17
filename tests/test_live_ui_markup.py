@@ -54,6 +54,8 @@ def test_every_icon_name_in_js_points_to_a_symbol():
     names = set(re.findall(r'(?:iconEl|setIconText)\([^"\n]*"([a-z-]+)"', APP))
     names |= set(re.findall(r'return "([a-z-]+)";', LIVE_UI.split("function barIconFor")[1].split("function ")[0]))
     assert {name for _, name in VISIBLE_ICONS} <= names, names
+    # 正则真的抓到了 live-ui.js 的 barIconFor 里返回的名字（这两颗在 app.js 里没有，只来自那一处；抓空的话这条要红）
+    assert {"octagon", "info"} <= names, names
     for call, name in VISIBLE_ICONS:
         assert re.search(call, strip_js_comments(APP)), "app.js 里找不到画 {} 的那一处：{}".format(name, call)
     assert not sorted(names - SYMBOLS)

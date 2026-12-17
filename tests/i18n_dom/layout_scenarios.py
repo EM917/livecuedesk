@@ -1,0 +1,315 @@
+"""新界面（状态条、状态行、字幕区 + 取景框、停靠栏、整列面板）的版面场景。名字是编的（demo / Lumaflor 一类），不含真实的人名、店名、账号。
+
+场景里的 steps（见 fake_ws.js）在页面里依次推消息、点、滚、量：mark 步骤把当时的几何量记下来，终局扫描一并交出，
+断言在 tests/test_i18n_dom.py 里。窗口大小（含 420 宽、600 高）经 DevTools 定死。
+"""
+import copy
+
+from tests.i18n_dom import scenarios as S
+
+# 每个断点两侧各一档，再加默认窗口和最小窗口。1200×800 是默认，1000×760 是原来的默认，420×480 是最小
+BREAKS = ((599, 600), (859, 860), (959, 960), (1199, 1200))
+BAR_SIZES = ((1000, 760), (1200, 800), (720, 760), (420, 480))        # 当前字幕：最怕 1 要查的几档
+DOCK_SIZES = ((1000, 600), (1200, 600), (860, 600), (720, 600), (420, 600))
+SHEET_SIZES = ((1200, 800), (860, 760), (859, 760), (420, 480))
+FLASH_SIZES = ((1200, 800), (1000, 760), (1000, 600))
+FAMILIES = ("strip-base", "strip-worst")
+SIZES = S.SIZES
+
+
+def _tag(w, h, lang):
+    return "@{}x{}".format(w, h) + ("-zh" if lang == "zh" else "")
+
+
+def _sized(sc, name, w, h):
+    out = copy.deepcopy(sc)
+    out["name"], out["size"] = name, [w, h]
+    return out
+
+
+def _live(tmp, lang, variant):
+    with S.i18n.use(lang):
+        server, live = S._live_server(lang, tmp, variant)
+        return S._scenario("tmp", "desktop", lang, S._desktop_messages(server, lang, live))
+
+
+# ---- 状态条 ------------------------------------------------------------------------------
+
+def strip_scenarios(tmp):
+    out = {}
+    for family, variant in (("strip-base", "base"), ("strip-worst", "worst")):
+        for lang in ("en", "zh"):
+            base = _live(tmp, lang, variant)
+            for w, h in SIZES:
+                name = family + _tag(w, h, lang)
+                out[name] = _sized(base, name, w, h)
+    return out
+
+
+# ---- 当前字幕（最怕 1） --------------------------------------------------------------------
+
+LONG_ES = ("Les cuento que esta crema lleva tres meses en el mercado y ya la usan miles de personas todos los días, "
+           "porque aclara las manchas, hidrata la piel y no deja sensación grasosa; además viene con un descuento "
+           "que solo dura esta noche, así que si la quieren, agárrenla ahora antes de que se acabe el inventario. ") * 2
+LONG_EN = ("I'll tell you this cream has been on the market for three months and thousands of people already use it "
+           "every day, because it fades spots, hydrates the skin and leaves no greasy feel; it also comes with a "
+           "discount that only lasts tonight, so if you want it, grab it now before the stock runs out. ") * 2
+BAR_SEL = ["#stage", "#live-frame", "#live-bar", "#live-translated", "#live-original", "#live-meta", "#history",
+           "#conditions", "#jump-latest"]
+
+
+def _bar_steps():
+    cap = S._caption
+    upd = S._caption_update
+    mark = lambda name: {"mark": name, "sel": BAR_SEL}           # noqa: E731
+    return [
+        {"wait": 300}, mark("replay"),
+        {"push": [cap(40, "Ok, gracias", src="en", target="en")]}, {"wait": 200}, mark("short"),
+        {"push": [cap(41, LONG_ES), upd(41, LONG_EN)]}, {"wait": 300}, mark("long"),
+        # 译文晚到：先放原文（等满 4 秒），大字灰、小字「翻译中…」；译文到了再换
+        {"push": [cap(42, LONG_ES)]}, {"wait": 4400}, mark("late-original"),
+        {"push": [upd(42, LONG_EN)]}, {"wait": 300}, mark("late-done"),
+        {"click": "#cond-toggle"}, {"wait": 300}, mark("cond-open"),
+        {"set": "#font-size", "value": 60}, {"wait": 400}, mark("font-max"),
+        {"push": [cap(43, LONG_ES), upd(43, LONG_EN)]}, {"wait": 300}, mark("font-max-long"),
+    ]
+
+
+def bar_scenarios(tmp):
+    out = {}
+    for lang, sizes in (("en", BAR_SIZES), ("zh", ((1000, 760), (420, 480)))):
+        base = _live(tmp, lang, "base")
+        for w, h in sizes:
+            name = "bar" + _tag(w, h, lang)
+            sc = _sized(base, name, w, h)
+            sc["steps"] = _bar_steps()
+            sc["scanAt"] = 10000
+            out[name] = sc
+    return out
+
+
+def _scroll_steps():
+    cap = S._caption
+    many = [S._caption(100 + i, "Frase número {} de la historia".format(i), src="en", target="en") for i in range(40)]
+    mk = lambda name: {"mark": name, "sel": ["#history", "#jump-latest", "#live-bar"]}      # noqa: E731
+    return [
+        {"wait": 300}, {"push": many}, {"wait": 400}, {"scroll": "#history", "top": "bottom"}, {"wait": 200},
+        {"push": [cap(150, "uno", src="en", target="en")]}, {"wait": 300}, mk("follow-before"), 
+        {"push": [cap(151, "dos", src="en", target="en")]}, {"wait": 300}, mk("follow-after"),
+        {"scroll": "#history", "top": 0}, {"wait": 300}, mk("up-before"),
+        {"push": [cap(152, "tres", src="en", target="en")]}, {"wait": 400}, mk("up-after"),
+        {"push": [cap(153, "cuatro", src="en", target="en")]}, {"wait": 400}, mk("up-after2"),
+    ]
+
+
+def scroll_scenarios(tmp):
+    out = {}
+    base = _live(tmp, "en", "base")
+    for w, h in ((1200, 800), (1000, 760), (420, 480)):
+        name = "scroll" + _tag(w, h, "en")
+        sc = _sized(base, name, w, h)
+        sc["steps"] = _scroll_steps()
+        sc["scanAt"] = 4500
+        out[name] = sc
+    return out
+
+
+# ---- 状态行（最怕 5） ----------------------------------------------------------------------
+
+COND_SEL = ["#conditions", "#cond-list", "#cond-toggle", "#alert-new"]
+
+
+def _live_alert(aid, tier, term):
+    """页面收到的一条新报警（不带 replay：精确的会在状态行立刻出一条红的；变体、疑似在 <860 汇总成一条黄的）。"""
+    return {"type": "alert", "alert_id": aid, "term": term, "tier": tier, "matched": term, "ts": S.NOW + 5,
+            "context": "esta crema {} las manchas".format(term), "streamer": S.STREAMER, "session": "s1",
+            "ui_clients": 1, "session_total": aid}
+
+
+def _cond_steps():
+    return [
+        {"wait": 300}, {"push": [_live_alert(98, "variant", "curan"), _live_alert(99, "exact", "cura")]}, {"wait": 300},
+        {"mark": "collapsed", "sel": COND_SEL, "all": [".cond", ".cond-head", ".alert-line"]},
+        {"click": "#cond-toggle"}, {"wait": 300},
+        {"mark": "open", "sel": COND_SEL, "all": [".cond", ".cond-head", ".incident-close", ".alert-line"],
+         "reach": [".incident-close", "#cond-toggle", ".alert-line .cond-act", "#guard-bar-seen", "#guard-bar-main"]},
+        {"scroll": "#cond-list", "top": "bottom"}, {"wait": 200},
+        {"mark": "open-bottom", "sel": COND_SEL, "all": [".cond", ".incident-close"]},
+        {"click": "#cond-toggle"}, {"wait": 300}, {"mark": "closed-again", "sel": COND_SEL, "all": [".cond", ".cond-head"]},
+    ]
+
+
+def _many_conditions(tmp, lang):
+    """直播中、状态行里有一堆：时钟间隙、覆盖率、没有声音、识别降级、弹幕留意、精确命中的报警。"""
+    with S.i18n.use(lang):
+        server, live = S._live_server(lang, tmp, "base")
+        S._coverage_notice(server)
+        server.config["guard_state"] = dict(S.GUARD_STATE)
+        S._feed(server, S._guard_marked() + S._guard_events() + S._guard_comments())
+        msgs = S._desktop_messages(server, lang, live)
+        return S._scenario("tmp", "desktop", lang, msgs)
+
+
+def cond_scenarios(tmp):
+    out = {}
+    one = _live(tmp, "en", "base")
+    one["messages"] = [m for m in one["messages"] if m.get("type") not in ("health", "incident")]
+    cfg = one["messages"][0]["config"]
+    cfg["incidents"] = {}
+    cfg["alerts_enabled"] = False
+    for lang in ("en", "zh"):
+        many = _many_conditions(tmp, lang)
+        for w, h in ((1200, 800), (420, 480)):
+            name = "cond-many" + _tag(w, h, lang)
+            sc = _sized(many, name, w, h)
+            sc["steps"] = _cond_steps()
+            sc["scanAt"] = 3500
+            out[name] = sc
+    for w, h in ((1200, 800), (420, 480)):
+        name = "cond-one" + _tag(w, h, "en")
+        sc = _sized(one, name, w, h)
+        sc["steps"] = [{"wait": 300}, {"mark": "collapsed", "sel": COND_SEL, "all": [".cond", ".cond-head"]}]
+        out[name] = sc
+    return out
+
+
+# ---- 停靠栏（三格全开，窗口只有 600 高） ----------------------------------------------------
+
+DOCK_SEL = ["#dock", "#app-body", "#alert-panel", "#alert-body", "#flash-cell", "#flash-panel", "#comment-panel",
+            "#comment-body", "#comment-list", "#strip", "#conditions"]
+
+
+def dock_scenarios(tmp):
+    out = {}
+    for lang in ("en", "zh"):
+        with S.i18n.use(lang):
+            server, live = S._live_server(lang, tmp, "worst")
+            S._feed(server, S._comments())
+            msgs = S._desktop_messages(server, lang, live)
+        base = S._scenario("tmp", "desktop", lang, msgs, storage={"alertPanelOpen": "1", "flashPanelOpen": "1"})
+        for w, h in DOCK_SIZES:
+            name = "dock" + _tag(w, h, lang)
+            sc = _sized(base, name, w, h)
+            sc["steps"] = [
+                {"wait": 400}, {"mark": "top", "sel": DOCK_SEL},
+                {"scroll": "#dock", "top": "bottom"}, {"scroll": "#app-body", "top": "bottom"}, {"wait": 300},
+                {"mark": "bottom", "sel": DOCK_SEL},
+            ]
+            sc["scanAt"] = 1800
+            out[name] = sc
+    return out
+
+
+# ---- 整列面板 ------------------------------------------------------------------------------
+
+SHEET_SEL = ["#dock", "#stage", "#strip", "#conditions", "#app-body", "#share-panel", "#switch-panel", "#flash-cell"]
+
+
+def sheet_scenarios(tmp):
+    out = {}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        for w, h in SHEET_SIZES:
+            for which, click in (("share", "#share-btn"), ("switch", "#switch-btn")):
+                name = "sheet-{}".format(which) + _tag(w, h, lang)
+                sc = _sized(base, name, w, h)
+                sc["steps"] = [{"wait": 300}, {"click": click}, {"wait": 400}, {"mark": "open", "sel": SHEET_SEL}]
+                sc["scanAt"] = 1500
+                out[name] = sc
+        with S.i18n.use(lang):
+            server = S._server(lang, tmp)
+            server.config["flash_sale"] = S.flash_state()
+            home = S._scenario("tmp", "desktop", lang, S._desktop_messages(server, lang))
+        for w, h in SHEET_SIZES:
+            name = "sheet-home-flash" + _tag(w, h, lang)
+            sc = _sized(home, name, w, h)
+            sc["steps"] = [{"wait": 300}, {"click": "#flash-btn"}, {"wait": 400}, {"mark": "open", "sel": SHEET_SEL}]
+            sc["scanAt"] = 1500
+            out[name] = sc
+    return out
+
+
+# ---- 停止点两次、断线两段（丙） ---------------------------------------------------------------
+
+STOP_SIZES = ((1200, 800), (1000, 760), (420, 480))
+STOP_SEL = ["#stop-btn", "#stop-btn .lbl", "#stop-armed", "#switch-btn", ".chips", ".strip-actions", "#strip", "#status-text"]
+
+
+def stop_scenarios(tmp):
+    out = {}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        for w, h in STOP_SIZES:
+            name = "stop" + _tag(w, h, lang)
+            sc = _sized(base, name, w, h)
+            sc["steps"] = [{"wait": 300}, {"mark": "idle", "sel": STOP_SEL}, {"click": "#stop-btn"}, {"wait": 200},
+                           {"mark": "armed", "sel": STOP_SEL}]
+            sc["scanAt"] = 1500
+            out[name] = sc
+    return out
+
+
+OFFLINE_SEL = ["#strip", "#status-text", "#stop-btn", "#switch-btn", "#share-btn", "#flash-start", "#flash-stop", "#start-btn",
+               "#strip-mark", ".strip-status", ".chips", ".strip-actions", "#alert-btn", "#flash-btn", "#float-btn", "#conditions"]
+
+
+def offline_scenarios(tmp):
+    """真的和本机后台断开：第 1 秒起 body.reconnecting，满 20 秒 body.offline（红的一条、总灯红）；不重连（steps 的 drop）。"""
+    out = {}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        for w, h in ((1200, 800), (420, 480)):
+            name = "offline" + _tag(w, h, lang)
+            sc = _sized(base, name, w, h)
+            sc["steps"] = [{"wait": 300}, {"mark": "live", "sel": OFFLINE_SEL, "all": [".cond-head"]}, {"drop": True},
+                           {"wait": 1500}, {"mark": "early", "sel": OFFLINE_SEL, "all": [".cond-head"]},
+                           {"wait": 19500}, {"mark": "late", "sel": OFFLINE_SEL, "all": [".cond-head"]}]
+            sc["scanAt"] = 24000
+            out[name] = sc
+    return out
+
+
+# 场景名单（测试用；和上面各 *_scenarios 造出来的名字一一对应，tests/test_i18n_dom.py 有一条核对）
+def bar_names():
+    return ["bar" + _tag(w, h, "en") for w, h in BAR_SIZES] + ["bar" + _tag(w, h, "zh") for w, h in ((1000, 760), (420, 480))]
+
+
+def scroll_names():
+    return ["scroll" + _tag(w, h, "en") for w, h in ((1200, 800), (1000, 760), (420, 480))]
+
+
+def cond_names():
+    return (["cond-many" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in ((1200, 800), (420, 480))]
+            + ["cond-one" + _tag(w, h, "en") for w, h in ((1200, 800), (420, 480))])
+
+
+def dock_names():
+    return ["dock" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in DOCK_SIZES]
+
+
+def stop_names():
+    return ["stop" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in STOP_SIZES]
+
+
+def offline_names():
+    return ["offline" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in ((1200, 800), (420, 480))]
+
+
+def sheet_names():
+    return ["sheet-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("share", "switch", "home-flash") for w, h in SHEET_SIZES]
+
+
+def english_names():
+    """版面场景里英文页的名字（进「英文页不剩中文」「首帧不闪」的扫描）。"""
+    names = ["{}{}".format(f, _tag(w, h, "en")) for f in FAMILIES for w, h in SIZES]
+    for fn in (bar_names, scroll_names, cond_names, dock_names, sheet_names, stop_names, offline_names):
+        names += [n for n in fn() if not n.endswith("-zh")]
+    names += ["{}@{}x{}".format(b, w, h) for b in ("home-idle", "home-flash") for w, h in SIZES]
+    return tuple(names)
+
+
+def build(tmp):
+    out = {}
+    for fn in (strip_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios):
+        out.update(fn(tmp))
+    return out

@@ -44,6 +44,7 @@ import pytest
 
 from app import i18n
 from tests import socket_net
+from tests.i18n_dom import layout_scenarios as S_LAYOUT
 from tests.i18n_dom import scenarios as S
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -68,7 +69,8 @@ CHROME_RETRIES = 1
 SHOT_FLAGS = ("--hide-scrollbars", "--force-prefers-reduced-motion")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
          ".css": "text/css; charset=utf-8", ".png": "image/png", ".json": "application/json"}
-EN_SCENARIOS = S.DESKTOP_EN + S.PHONE_EN + S.FLOAT_EN
+EN_SCENARIOS = S.DESKTOP_EN + S.PHONE_EN + S.FLOAT_EN + S_LAYOUT.english_names()
+SIZE_IDS = ["{}x{}".format(w, h) for w, h in S.SIZES]
 
 
 def find_chrome(environ=None):
@@ -309,7 +311,7 @@ def run_chrome(chrome, url, size, lang, profile, extra, finished):
 # Emulation.setDeviceMetricsOverride 直接定 CSS 视口，不受窗口最小宽度限制。
 
 DEVTOOLS_LINE = re.compile(rb"DevTools listening on (ws://\S+)")
-PHONE_SCALE = 2          # 手机截图按 2 倍像素出，README 用得上；量出来的 CSS 像素不受影响
+PHONE_SCALE = 2          # 手机截图按 2 倍像素出，README 用得上；量出来的 CSS 像素不受影响（桌面按 1 倍）
 READY_JS = 'document.getElementById("i18n-scan") ? document.documentElement.outerHTML : ""'
 
 
@@ -355,7 +357,7 @@ class _CDP:
                 return reply.get("result", {})
 
 
-async def cdp_scan(ws_url, url, size, deadline, shot=False):
+async def cdp_scan(ws_url, url, size, deadline, shot=False, scale=PHONE_SCALE):
     """新开一个标签页，把 CSS 视口定成 size，打开 url，等 scan.js 写出 #i18n-scan，交回
     (整页 DOM, PNG 字节或 None)。DOM 取的是 documentElement.outerHTML，跟 --dump-dom 一样是
     <html>…</html>。mobile 取 False：移动模式会套用 Chrome 安卓的缩放规则，内容溢出时可能把整页
@@ -369,7 +371,7 @@ async def cdp_scan(ws_url, url, size, deadline, shot=False):
                                       {"targetId": target, "flatten": True}))["sessionId"]
             await cdp.call("Page.enable", session=session)
             await cdp.call("Emulation.setDeviceMetricsOverride", {
-                "width": size[0], "height": size[1], "deviceScaleFactor": PHONE_SCALE,
+                "width": size[0], "height": size[1], "deviceScaleFactor": scale,
                 "mobile": False}, session=session)
             await cdp.call("Page.navigate", {"url": url}, session=session)
             while True:
@@ -392,7 +394,7 @@ async def cdp_scan(ws_url, url, size, deadline, shot=False):
             return dom, png
 
 
-def run_chrome_cdp(chrome, url, size, lang, profile, shot=None):
+def run_chrome_cdp(chrome, url, size, lang, profile, shot=None, scale=PHONE_SCALE):
     """手机场景的跑法：Chrome 开着调试端口起在 about:blank，经 DevTools 定视口、开页面、等扫描。
     交回整页 DOM；shot 是路径时同一次页面顺手截图写进去。60 秒没完就杀掉整组并判失败。
     --hide-scrollbars：滚动条不占版面宽度，390 就是 390。"""
@@ -415,7 +417,7 @@ def run_chrome_cdp(chrome, url, size, lang, profile, shot=None):
         try:
             with socket_net.allowing(urlsplit(ws_url).port):
                 dom, png = asyncio.run(asyncio.wait_for(
-                    cdp_scan(ws_url, url, size, deadline, shot is not None),
+                    cdp_scan(ws_url, url, size, deadline, shot is not None, scale),
                     timeout=max(1.0, deadline - time.monotonic())))
         except asyncio.TimeoutError:
             raise ChromeNoResult("Chrome {} 秒没有给出结果，已杀掉整个进程组：{}\n{}".format(
@@ -463,9 +465,10 @@ class _Runner:
         if name not in self._done:
             sc = self.site.scenario = self.scenarios[name]
             url, shot = self._url(sc), self._shot(name)
-            if sc["page"] == "phone":
+            if sc["page"] in ("phone", "desktop"):        # 视口经 DevTools 定死：420 宽、600 高这些档才量得准
+                scale = PHONE_SCALE if sc["page"] == "phone" else 1
                 dom = self._launch(name, lambda profile: run_chrome_cdp(
-                    self.chrome, url, sc["size"], sc["lang"], profile, shot))
+                    self.chrome, url, sc["size"], sc["lang"], profile, shot, scale))
             else:
                 dom = self._launch(name, lambda profile: run_chrome(
                     self.chrome, url, sc["size"], sc["lang"], profile, ["--dump-dom"], dumped))
@@ -479,7 +482,7 @@ class _Runner:
                     name, dom[:300]))
             result["probe"] = dump_json(dom, "i18n-probe")
             result["dom"] = dom
-            if shot is not None and sc["page"] in ("desktop", "float"):
+            if shot is not None and sc["page"] == "float":
                 self._launch(name, lambda profile: run_chrome(
                     self.chrome, url, sc["size"], sc["lang"], profile,
                     list(SHOT_FLAGS) + ["--screenshot={}".format(shot)], shot_written))
@@ -491,7 +494,8 @@ class _Runner:
 def dom(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("i18n_dom")
     web = tmp / "web"
-    shutil.copytree(str(WEB_DIR), str(web))
+    # TLT_DOM_WEB：量别处的一份 web/（故意改坏网页确认规则会红时用，改在临时拷贝里，工作区的不动）
+    shutil.copytree(os.environ.get("TLT_DOM_WEB") or str(WEB_DIR), str(web))
     site = _Site(web)
     thread = threading.Thread(target=site.serve_forever, daemon=True)
     thread.start()
@@ -638,14 +642,14 @@ def test_home_model_row_fits_on_one_line(dom, name):
 @needs_chrome
 def test_guard_scenario_clicks_took_effect(dom):
     """弹幕留意的场景：点击没点到的话，展开后才有的文字就没被扫到而扫描照样绿。设置行展开了；
-    直播中顶部条弹出、红条和琥珀和关注的人都画到弹幕栏里、抽屉在正确的页签；熔断的场景有重新启用按钮。"""
+    直播中状态行里的留意条出现、红条和琥珀和关注的人都画到弹幕栏里、「留意」页在正确的页签；熔断的场景有重新启用按钮。"""
     home = dom.scan("home-guard")["dom"]
     assert _expanded(home, "guard-head"), "设置行没展开"
     assert not _hidden(home, "guard-card") and not _hidden(home, "guard-key-row"), "选了 Claude 且没有密钥：密钥框该出现"
     live = dom.scan("live-guard")
     html = live["dom"]
-    assert not _hidden(html, "guard-bar") and not _hidden(html, "guard-state"), "顶部条或状态胶囊没出现"
-    assert not _hidden(html, "guard-drawer") and _expanded(html, "guard-state"), "抽屉没展开"
+    assert not _hidden(html, "guard-bar") and not _hidden(html, "comment-switch"), "状态行里的留意条或弹幕格的「弹幕 / 留意」切换没出现"
+    assert not _hidden(html, "guard-drawer") and 'aria-selected="true"' in _tag(html, "comment-tab-review"), "「留意」页没展开"
     assert not _hidden(html, "guard-pane-recent") and _hidden(html, "guard-pane-marked")
     for cls in ("guard-alert", "guard-amber", "guard-marked"):
         assert cls in html, "弹幕栏里没有 {} 的行".format(cls)
@@ -677,22 +681,20 @@ def test_guard_panels_do_not_overflow(dom, name):
     assert not problems, "\n".join(problems)
 
 
+
 @needs_chrome
-def test_guard_drawer_is_a_third_of_the_window_and_both_tabs_are_equally_tall(dom):
-    """抽屉的高度是固定的：最近需要留意、关注名单、熔断的三个场景（状态行长短不一）里一样高，不超过窗口的约三分之一；
-    滚的是列表区（.guard-pane），不是整个抽屉。静态的规则在 tests/guard-css.test.mjs，这里量真的排版。"""
-    names = ("live-guard", "live-guard-marked", "live-guard-tripped")
-    scans = {name: dom.scan(name) for name in names}
-    heights = {name: scans[name]["measure"][".guard-drawer"]["height"] for name in names}
-    viewport = scans["live-guard"]["viewport"]["height"]
-    assert max(heights.values()) - min(heights.values()) < 1, "切页签或状态行变长时抽屉高度变了：{}".format(heights)
-    assert max(heights.values()) <= viewport / 3 + 4, "抽屉 {} 超过窗口 {} 的三分之一".format(heights, viewport)
-    for name in names:
-        got = scans[name]["measure"]
-        drawer, pane = got[".guard-drawer"], got[".guard-pane:not(.hidden)"]
-        assert drawer["scrollHeight"] <= drawer["clientHeight"] + 1, "{}：整个抽屉在滚，应该是列表区在滚 {}".format(name, drawer)
+@needs_mac
+def test_guard_review_page_fills_the_list_area_and_scrolls_inside(dom):
+    """「留意」页（原来的顶部抽屉，现在叠在弹幕列表的位置上）：最近需要留意、关注名单、熔断三个场景里都正好铺满列表区
+    （上下左右和 .cmt-list-wrap 一样），不比弹幕格高；滚的是列表区（.guard-pane），不是整个页；列表区在页里面。"""
+    for name in ("live-guard", "live-guard-marked", "live-guard-tripped"):
+        got = dom.scan(name)["measure"]
+        drawer, pane, wrap = got[".guard-drawer"], got[".guard-pane:not(.hidden)"], got[".cmt-list-wrap"]
+        assert _vis(drawer) and _vis(wrap), (name, drawer, wrap)
+        assert abs(drawer["height"] - wrap["height"]) < 1.5 and abs(drawer["top"] - wrap["top"]) < 1.5, "{}：没有铺满列表区 {} / {}".format(name, drawer, wrap)
+        assert drawer["scrollHeight"] <= drawer["clientHeight"] + 1, "{}：整页在滚，应该是列表区在滚 {}".format(name, drawer)
         assert pane["scrollHeight"] > pane["clientHeight"], "{}：场景里的内容应该多到要滚动 {}".format(name, pane)
-        assert pane["bottom"] <= drawer["bottom"] + 1 and pane["top"] >= drawer["top"], "{}：列表区跑出了抽屉".format(name)
+        assert pane["bottom"] <= drawer["bottom"] + 1 and pane["top"] >= drawer["top"], "{}：列表区跑出了页 {}".format(name, pane)
 
 
 @needs_chrome
@@ -710,110 +712,7 @@ def test_guard_chinese_pages_are_chinese(dom, name):
         assert text in html, "{}：页面上没有「{}」".format(name, text)
 
 
-def _caption_menu_problems(dom, base, width, got):
-    """直播中量顶栏的几条共用：「字幕译成」下拉是不是场景要量的那个样子。
-    名字带 S.EXTRA 后缀的场景目标在四种以外：下拉必须真的补了一项、选中它，而且比同一宽度、目标在四种之内的
-    那份场景宽（约 144 对 116px，docs/i18n-style.md §4.1）——否则这份场景量的仍是 116px，那 28px 等于没量。
-    其余场景目标在四种之内，不该有补出来的那一项。"""
-    problems = []
-    extra = got[S.TARGET_EXTRA_SELECTED]
-    if not base.endswith(S.EXTRA):
-        if extra is not None:
-            problems.append("目标在四种之内，下拉不该有补出来的那一项 {}".format(extra))
-        return problems
-    if extra is None:
-        problems.append("当前目标 {} 不在四种里，下拉该补一项并选中它".format(S.EXTRA_TARGET))
-    menu = got["#target-lang"]
-    plain = dom.scan("{}@{}".format(base[:-len(S.EXTRA)], width))["measure"]["#target-lang"]
-    if not (menu and plain and menu["width"] > plain["width"]):
-        problems.append("补了一项的下拉应比只有四种时宽：{} 对 {}".format(menu, plain))
-    return problems
 
-
-@needs_chrome
-@needs_mac
-@pytest.mark.parametrize("base", S.LIVE_BASES)
-@pytest.mark.parametrize("width", S.LIVE_WIDTHS + S.NARROW_WIDTHS)
-def test_live_top_bar_fits(dom, base, width):
-    """live-full 在各档窗口宽度下：顶栏整行不溢出；状态字、「换主播」确认按钮不被截；
-    品牌标签留得出宽度。860/720 两档只看顶栏（spec §12.3 第 7 条）。
-    live-float 是同一个场景加上窗口模式才有的「浮窗」按钮（顶栏多 36px，字号滑块收窄 24px 抵消，
-    见 web/style.css）：下限和 live-full 一样，这是窗口模式（所有人的默认模式）真实的顶栏。
-    -extra 的两个是同一场景、当前目标换成四种以外的 id：「字幕译成」下拉补了一项，是它最宽的样子（约 144px，
-    只有四种时约 116px）。§4.1/§4.2 的余量按 144 算，存着 id / vi / pt 的中控直播中看到的就是这个顶栏。"""
-    result = dom.scan("{}@{}".format(base, width))
-    got = result["measure"]
-    problems = []
-
-    def need(ok, what):
-        if not ok:
-            problems.append(what)
-
-    need(result["viewport"]["width"] == width, "窗口不是 {}px 宽：{}".format(width, result["viewport"]))
-    bar = got[".topbar"]
-    need(bar and bar["scrollWidth"] <= bar["clientWidth"], ".topbar 溢出 {}".format(bar))
-    if width in S.LIVE_WIDTHS:
-        status, confirm = got[".status-text"], got["#switch-confirm"]
-        need(status and status["scrollWidth"] <= status["clientWidth"] + 1,
-             ".status-text 被截 {}".format(status))
-        # 整数宽度看不出零点几个像素的截断，省略号却已经换掉了最后几个字母（scan.js 的注释）。
-        # Chrome 只要文字比盒子宽一点点就出省略号：PR #70 在 1000px 实测文字 123.0625、盒子
-        # 123.015625，只差 3/64 像素，15 个字母的主播名就被省略号吃掉最后三个字母。
-        # 排版单位是 1/64 像素，容差取 0.01 只挡浮点噪声
-        need(status and status["textWidth"] <= status["innerWidth"] + 0.01,
-             ".status-text 文字比盒子宽（省略号已出现） {}".format(status))
-        need(confirm and confirm["width"] > 0, "换主播面板没打开，#switch-confirm 量不到 {}".format(confirm))
-        need(confirm and confirm["scrollWidth"] <= confirm["clientWidth"] + 1,
-             "#switch-confirm 被截 {}".format(confirm))
-        brand = got["#active-brand-tag"]
-        floor = 100 if width == 1000 else 120 if 1101 <= width <= 1199 else 0
-        need(brand and brand["width"] >= floor,
-             "#active-brand-tag 窄于 {}px {}".format(floor, brand))
-    problems.extend(_caption_menu_problems(dom, base, width, got))
-    assert not problems, "\n".join(problems)
-
-
-@needs_chrome
-@needs_mac
-@pytest.mark.parametrize("base", S.HOME_BASES)
-@pytest.mark.parametrize("width", S.HOME_WIDTHS)
-def test_home_top_bar_says_what_the_caption_menu_is_for(dom, base, width):
-    """待机首页的顶栏（用户 2026-10-20 在默认 1000px 的首页把这个下拉当成了界面语言）：
-    标签「Captions in / 字幕译成」每一档都露出来（直播中 ≤1080px 才省掉，web/style.css），顶栏不溢出，
-    状态字不被截。home-zh 的当前目标是四种以外的 id：浏览器里下拉确实补了一项并选中它（也是它最宽的样子）；
-    home-idle 的目标是 en，在四种之内，没有补的那一项。"""
-    result = dom.scan("{}@{}".format(base, width))
-    got = result["measure"]
-    problems = []
-
-    def need(ok, what):
-        if not ok:
-            problems.append(what)
-
-    need(result["viewport"]["width"] == width, "窗口不是 {}px 宽：{}".format(width, result["viewport"]))
-    bar, status, label = got[".topbar"], got[".status-text"], got[".ctl-text"]
-    need(bar and bar["scrollWidth"] <= bar["clientWidth"], ".topbar 溢出 {}".format(bar))
-    need(status and status["textWidth"] <= status["innerWidth"] + 0.01,
-         ".status-text 文字比盒子宽（省略号已出现） {}".format(status))
-    need(label and label["width"] > 20, "「字幕译成」标签没露出来 {}".format(label))
-    need(label and label["right"] <= result["viewport"]["width"], "「字幕译成」标签出了窗口 {}".format(label))
-    extra = got[S.TARGET_EXTRA_SELECTED]
-    if base in ("home-zh", "home-flash-zh"):
-        need(extra is not None, "当前目标 {} 不在四种里，下拉该补一项并选中它".format(S.HOME_ZH_TARGET))
-    else:
-        need(extra is None, "目标在四种之内，下拉不该有补出来的那一项 {}".format(extra))
-    # home-flash*：装了闪购助手，首页也有「闪购」按钮（用户 10-27 定）；首页没有字号控件，「Aa」也不出现
-    flash, font = got["#flash-btn"], got["#font-btn"]
-    if "flash" in base:
-        need(flash and flash["width"] > 0 and flash["right"] <= result["viewport"]["width"], "首页的闪购按钮没露出 {}".format(flash))
-        label, icon = got["#flash-btn .btn-label"], got["#flash-btn .i"]
-        zh_label = base == "home-flash-zh" and width >= 1000          # 中文 1000–1399px 只有字，其余只有图标
-        need(label and (label["width"] >= 20) == zh_label, "「闪购」的字应{}露出 {}".format("" if zh_label else "不", label))
-        need(icon and (icon["width"] > 0) != zh_label, "闪购按钮的图标应{}露出 {}".format("不" if zh_label else "", icon))
-    else:
-        need(flash and flash["width"] == 0, "没装闪购，按钮不该出现 {}".format(flash))
-    need(font and font["width"] == 0, "首页不该有「Aa」{}".format(font))
-    assert not problems, "\n".join(problems)
 
 
 @needs_chrome
@@ -832,13 +731,16 @@ def test_the_caption_menu_hint_offers_the_switch_while_live(dom, name):
             problems.append(what)
 
     need(vw == S.HINT_WIDTH, "窗口不是 {}px 宽：{}".format(S.HINT_WIDTH, result["viewport"]))
-    hint, btn, bar = got["#target-hint"], got["#target-hint-switch"], got[".topbar"]
-    need(bar and bar["scrollWidth"] <= bar["clientWidth"], ".topbar 溢出 {}".format(bar))
+    hint, btn, bar = got["#target-hint"], got["#target-hint-switch"], got["#strip"]
+    menu = got["#target-lang"]
+    need(bar and bar["scrollWidth"] <= bar["clientWidth"], "#strip 溢出 {}".format(bar))
     need(hint and hint["width"] > 0, "提示没弹出来 {}".format(hint))
     need(btn and btn["width"] > 0, "直播中提示里该有切换按钮 {}".format(btn))
     if hint and hint["width"] > 0 and btn and btn["width"] > 0:
         need(hint["right"] <= vw and hint["right"] - hint["width"] >= 0, "提示出了窗口 {}".format(hint))
-        need(bar and hint["top"] >= bar["bottom"] - 0.5, "提示该在顶栏下面 {} / {}".format(hint, bar))
+        need(bar and hint["top"] >= bar["bottom"] - 0.5, "提示该在状态条下面 {} / {}".format(hint, bar))
+        need(menu and hint["top"] >= menu["bottom"] - 0.5, "提示该贴着下拉的下面 {} / {}".format(hint, menu))
+        need(hint["bottom"] <= result["viewport"]["height"], "提示出了窗口底边 {}".format(hint))
         need(btn["right"] <= hint["right"] and btn["right"] - btn["width"] >= hint["right"] - hint["width"]
              and btn["bottom"] <= hint["bottom"], "按钮出了提示 {} / {}".format(btn, hint))
         need(btn["textWidth"] <= btn["innerWidth"] + 0.01, "按钮的字没露全 {}".format(btn))
@@ -858,13 +760,14 @@ def _pressed(html, element_id):
 @needs_chrome
 @needs_mac
 @pytest.mark.parametrize("base", S.HOME_BASES)
-@pytest.mark.parametrize("width", S.HOME_WIDTHS)
-def test_home_language_switch_sits_in_the_title_area_corner(dom, base, width):
+@pytest.mark.parametrize("size", S.SIZES, ids=SIZE_IDS)
+def test_home_language_switch_sits_in_the_title_area_corner(dom, base, size):
     """待机首页标题区右上角的「中文 / English」两段切换（用户 2026-10-29）：露出来、在窗口里，不压住居中的
     图标（横向在它右边）和标题（整个在标题上面）；两颗都露全，按下的是本页的语言。设置里界面语言那一行
     的名字（英文页「App Language · 界面语言」）和摘要都露全，摘要没被省略号截掉。"""
-    result = dom.scan("{}@{}".format(base, width))
-    got, html, lang = result["measure"], result["dom"], dom.scenarios["{}@{}".format(base, width)]["lang"]
+    name = "{}@{}x{}".format(base, *size)
+    result = dom.scan(name)
+    got, html, lang = result["measure"], result["dom"], dom.scenarios[name]["lang"]
     problems = []
 
     def need(ok, what):
@@ -890,68 +793,6 @@ def test_home_language_switch_sits_in_the_title_area_corner(dom, base, width):
     assert not problems, "\n".join(problems)
 
 
-def _flash_shape_problems(got, width, viewport, lang="en", alert_tag=False):
-    """带闪购按钮的顶栏共用的几条（docs/i18n-style.md §4.2 的表）：按钮露出、在窗口里；
-    - 「Aa」：窄于 1400px（且宽于 720px）时露出、约 28px，字号控件收起（小浮层没开）；1400px 起「Aa」不出现、
-      字号控件回到顶栏；≤720px 两样都不显示（同原来的字号控件）；
-    - 按钮上的字：中文页 1000–1399px 只有字（报警标签亮着时除外），1400px 起图标加字；英文页 1600px 起才露字；
-      其余只有图标（字视觉隐藏，1px）。"""
-    problems = []
-    flash, font_btn, font_ctl = got["#flash-btn"], got["#font-btn"], got["#font-ctl"]
-    label, icon = got["#flash-btn .btn-label"], got["#flash-btn .i"]
-    if not (flash and flash["width"] > 0 and flash["right"] <= viewport["width"]):
-        problems.append("闪购按钮没露出或出了窗口 {}".format(flash))
-    if width <= 720:
-        if not (font_btn and font_btn["width"] == 0 and font_ctl and font_ctl["width"] == 0):
-            problems.append("≤720px：「Aa」和字号控件都该收起 {} {}".format(font_btn, font_ctl))
-    elif width < S.FLASH_WIDE:
-        if not (font_btn and 26 <= font_btn["width"] <= 34):
-            problems.append("窄于 1400px：「Aa」该露出、约 28px 宽 {}".format(font_btn))
-        if not (font_ctl and font_ctl["width"] == 0):
-            problems.append("窄于 1400px：字号控件该收进「Aa」（小浮层没开时不占地方）{}".format(font_ctl))
-    else:
-        if not (font_btn and font_btn["width"] == 0):
-            problems.append("1400px 起不该有「Aa」{}".format(font_btn))
-        if not (font_ctl and font_ctl["width"] > 60):
-            problems.append("1400px 起字号控件该在顶栏里 {}".format(font_ctl))
-    if lang == "zh":
-        label_shown = width >= S.FLASH_WIDE or (width >= 1000 and not alert_tag)
-        icon_shown = width >= S.FLASH_WIDE or not label_shown
-    else:                        # 英文页图标一直在，1600px 起再加上字
-        label_shown, icon_shown = width >= 1600, True
-    if not (label and (label["width"] >= 20) == label_shown):
-        problems.append("按钮上的字应{}露出 {}".format("" if label_shown else "不", label))
-    if not (icon and (icon["width"] > 0) == icon_shown):
-        problems.append("按钮的图标应{}露出 {}".format("" if icon_shown else "不", icon))
-    if lang == "zh" and label_shown and not icon_shown and not (flash and 40 <= flash["width"] <= 52):
-        problems.append("只有字的按钮应约 46px 宽 {}".format(flash))
-    return problems
-
-
-@needs_chrome
-@needs_mac
-@pytest.mark.parametrize("base", S.FLASH_BASES)
-@pytest.mark.parametrize("width", S.LIVE_WIDTHS + S.NARROW_WIDTHS + S.FLASH_WIDE_WIDTHS)
-def test_flash_button_and_the_aa_button_in_the_live_top_bar(dom, base, width):
-    """装了闪购助手的直播顶栏（live-flash：浮窗、闪购都在，英文页）：闪购按钮露出，「Aa」在窄于 1400px 时替下字号控件。
-    版面下限在 test_live_top_bar_fits 里（live-flash 在 LIVE_BASES 里，下限一条没放宽）；这里另量 1400、1600px 两档：
-    「Aa」退场、字号控件回到顶栏，顶栏照样一行放下、状态字不被截，品牌标签不窄于 1101–1199px 那一档的 120px
-    （1400px 时英文仍只有图标，就是为了这一条：露字的话 live-flash-extra@1400 只剩 54px）。"""
-    result = dom.scan("{}@{}".format(base, width))
-    got = result["measure"]
-    problems = _flash_shape_problems(got, width, result["viewport"])
-    if width in S.FLASH_WIDE_WIDTHS:
-        bar, status, brand = got[".topbar"], got[".status-text"], got["#active-brand-tag"]
-        if not (bar and bar["scrollWidth"] <= bar["clientWidth"]):
-            problems.append(".topbar 溢出 {}".format(bar))
-        if not (status and status["textWidth"] <= status["innerWidth"] + 0.01):
-            problems.append(".status-text 文字比盒子宽（省略号已出现） {}".format(status))
-        if not (brand and brand["width"] >= 120):
-            problems.append("#active-brand-tag 窄于 120px {}".format(brand))
-    body = _body_classes(result["dom"])
-    if "has-flash-btn" not in body:
-        problems.append("body 该有 has-flash-btn：{}".format(body))
-    assert not problems, "\n".join(problems)
 
 
 @needs_chrome
@@ -993,7 +834,7 @@ FLASH_CTL_TEXT = {
     "armed": {"flash-start": ("再点一次开始", "Click Again to Start"),
               "flash-ctl-note": ("闪购里开着自动发 Giveaway 的话，会一起开始发。",
                                  "If Auto-publish giveaways is on in Flash Sale, giveaways start too.")},
-    "running": {"flash-stop": ("停止", "Stop")},
+    "running": {"flash-stop": ("停止闪购", "Stop Flash Sale")},
     # 顶部有「继续」：主句不再叫人去闪购助手的面板上点
     "paused": {"flash-resume": ("继续", "Resume"),
                "flash-headline": ("已暂停：确认框里点了取消。", "Paused: a confirmation was canceled.")},
@@ -1006,7 +847,7 @@ FLASH_CTL_TEXT = {
     "skip": {"flash-headline": None},
     "rejected": {"flash-note": ("闪购没有接受：正忙，稍等再试。", "Flash Sale declined: It’s busy. Try again in a moment.")},
     # 发布闸关着（把闸改回去时的样子；0.20.0 起出厂开着）：只有停止，最底下那句只说停止
-    "gated": {"flash-stop": ("停止", "Stop"), "flash-ctl-note": None,
+    "gated": {"flash-stop": ("停止闪购", "Stop Flash Sale"), "flash-ctl-note": None,
               "flash-desc": ("这里只能停止，其他操作请到闪购里。", "Only Stop works here. Do everything else in Flash Sale.")},
     # 停止收下了还在排队（stop_pending）：开始露着但不能点，胶囊不写「未开始」，主句不写「还没开始运行」
     "queued": {"flash-start": ("开始", "Start"), "flash-state": ("正在停止…", "Stopping…"),
@@ -1014,8 +855,10 @@ FLASH_CTL_TEXT = {
                                   "A Stop is still queued. Start again once it reaches the page."),
                "flash-headline": None},
     # 有批准在等：批准句是主句（2 件，用英文「多件」那一支）。截止句是按「现在 + 2 小时」造的，今天还是今晚看钟点，不钉整句
-    "approve": {"flash-headline": ("闪购里有 2 件事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。",
-                                   "2 items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome.")},
+    # 批准句挪到这一格最上面（#flash-approve，按钮上面）；主句里不再重复
+    "approve": {"flash-approve": ("闪购里有 2 件事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。",
+                                  "2 items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome."),
+                "flash-headline": None},
 }
 FLASH_SKIP_TEXT = (("1 号位，不续开", "Slot 1, not renewed"), ("下一个要置顶，不续开", "Next to pin, not renewed"),
                    ("没有库存，不续开", "Out of stock, not renewed"),
@@ -1109,6 +952,7 @@ def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
     panel, row = got["#flash-panel"], got["#flash-ctl"]
     need(panel and panel["width"] > 0, "浮层没打开 {}".format(panel))
     need(panel and panel["right"] <= view["width"] + 0.5, "浮层出了窗口 {}".format(panel))
+    need(panel and panel["bottom"] <= view["height"] + 0.5, "闪购那一格的内容区出了窗口底边 {}".format(panel))
     need(panel and panel["scrollWidth"] <= panel["clientWidth"] + 1, "浮层横向溢出 {}".format(panel))
     need(row and row["scrollWidth"] <= row["clientWidth"] + 1, "#flash-ctl 横向溢出 {}".format(row))
     buttons = {b: got["#flash-" + b] for b in FLASH_CTL_BUTTONS if got.get("#flash-" + b) and got["#flash-" + b]["width"] > 0}
@@ -1116,14 +960,19 @@ def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
     for b, m in buttons.items():
         need(row and m["right"] <= row["right"] + 0.5, "#flash-{} 出了这一排 {}".format(b, m))
         need(m["scrollWidth"] <= m["clientWidth"] + 1, "#flash-{} 的字被截 {}".format(b, m))
-    need(len({round(m["top"]) for m in buttons.values()}) <= 1, "这一排没排在同一行：{}".format(
-        {b: m["top"] for b, m in buttons.items()}))
+        need(m["inView"] and m["hit"], "#flash-{} 不在窗口里或被别的盖住（点不到）{}".format(b, m))
+    # 「停止闪购」单独一行（在最上面）；别的（开始、继续、打开闪购助手）排在同一行
+    rest = {b: m for b, m in buttons.items() if b != "stop"}
+    need(len({round(m["top"]) for m in rest.values()}) <= 1, "这一排没排在同一行：{}".format({b: m["top"] for b, m in rest.items()}))
+    if "stop" in buttons and rest:
+        need(buttons["stop"]["bottom"] <= min(m["top"] for m in rest.values()) + 0.5, "「停止闪购」该单独一行、在别的按钮上面：{}".format(
+            {b: (m["top"], m["bottom"]) for b, m in buttons.items()}))
     for sel in ("#flash-ctl-note", "#flash-note", "#flash-headline", "#flash-products"):
         m = got.get(sel)
         need(not m or m["width"] == 0 or m["scrollWidth"] <= m["clientWidth"] + 1, "{} 横向溢出 {}".format(sel, m))
-    bar, brand = got[".topbar"], got["#active-brand-tag"]
-    need(bar and bar["scrollWidth"] <= bar["clientWidth"], ".topbar 溢出 {}".format(bar))
-    need(brand and brand["width"] >= 100, "#active-brand-tag 窄于 100px {}".format(brand))
+    bar, text = got["#strip"], got["#status-text"]
+    need(bar and bar["scrollWidth"] <= bar["clientWidth"], "#strip 溢出 {}".format(bar))
+    need(text and text["textWidth"] <= text["innerWidth"] + 0.01, "状态字被省略号截了 {}".format(text))
     assert not problems, "\n".join(problems)
 
 
@@ -1140,72 +989,6 @@ ZH_FLOAT_SHAPE = {1000: (True, False), 1100: (True, False), 1101: (False, True),
                   1140: (True, False), 1399: (True, False), 1400: (True, True)}
 
 
-@needs_chrome
-@needs_mac
-@pytest.mark.parametrize("base", S.ZH_QUIET_BASES)
-@pytest.mark.parametrize("width", S.ZH_FLOAT_WIDTHS)
-def test_zh_float_button_shows_its_label_where_it_fits(dom, base, width):
-    """报警关着的中文直播顶栏（品牌 Estrella Mar Sur，和 §4.2 余量表的基线品牌同宽）：
-    顶栏不溢出、状态字不被截（中文页的品牌标签只比状态胶囊先缩一倍，余量为负时主播名先被截）、品牌标签下限同英文页、
-    「浮窗」两个字和图标露不露出符合表里的宽度范围，只有字的按钮约 46px 宽。
-    -extra 是同一场景、当前目标是四种以外的 id，下拉约 144px：§4.2 的余量表按它算，1101px 只有图标时只剩约 +2px
-    （web/style.css 1101–1139px 再收 8px 滑块就是在 144px 的下拉上量出来的）。"""
-    result = dom.scan("{}@{}".format(base, width))
-    got = result["measure"]
-    label_shown, icon_shown = ZH_FLOAT_SHAPE[width]
-    problems = []
-
-    def need(ok, what):
-        if not ok:
-            problems.append(what)
-
-    need(result["viewport"]["width"] == width, "窗口不是 {}px 宽：{}".format(width, result["viewport"]))
-    bar, status, button = got[".topbar"], got[".status-text"], got["#float-btn"]
-    label, icon = got["#float-btn .btn-label"], got["#float-btn .i"]
-    need(bar and bar["scrollWidth"] <= bar["clientWidth"], ".topbar 溢出 {}".format(bar))
-    need(status and status["scrollWidth"] <= status["clientWidth"] + 1, ".status-text 被截 {}".format(status))
-    need(status and status["textWidth"] <= status["innerWidth"] + 0.01,
-         ".status-text 文字比盒子宽（省略号已出现） {}".format(status))
-    brand = got["#active-brand-tag"]
-    floor = 100 if width == 1000 else 120 if 1101 <= width <= 1199 else 0
-    need(brand and brand["width"] >= floor, "#active-brand-tag 窄于 {}px {}".format(floor, brand))
-    need(button and button["width"] > 0, "浮窗按钮没露出 {}".format(button))
-    # 视觉隐藏的文字是 1px 宽；露出来的两个 13px 汉字是 26px
-    need(label and (label["width"] >= 20) == label_shown,
-         "「浮窗」两个字应{}露出 {}".format("" if label_shown else "不", label))
-    need(icon and (icon["width"] > 0) == icon_shown, "图标应{}露出 {}".format("" if icon_shown else "不", icon))
-    if label_shown and not icon_shown:
-        need(button and 40 <= button["width"] <= 52, "只有字的按钮应约 46px 宽 {}".format(button))
-    body = _body_classes(result["dom"])
-    need("has-float-btn" in body and "has-alert-tag" not in body, "body 的类不对（该有 has-float-btn、没有 has-alert-tag）：{}".format(body))
-    if "flash" in base:          # 带闪购按钮的那两份：「浮窗」的露法同上，闪购按钮（露「闪购」两个字）和「Aa」另查
-        problems.extend(_flash_shape_problems(got, width, result["viewport"], lang="zh"))
-    problems.extend(_caption_menu_problems(dom, base, width, got))
-    assert not problems, "\n".join(problems)
-
-
-@needs_chrome
-@needs_mac
-@pytest.mark.parametrize("base", S.ZH_FULL_BASES)
-def test_zh_float_button_gives_way_to_the_alert_tag(dom, base):
-    """满编（报警开、长品牌名）的中文 1000px：「报警开」标签亮着，body 带 has-alert-tag，「浮窗」退回只有图标。
-    不断言状态字不被截：这一档在没有浮窗按钮时就只有 −4px，只有图标的按钮再多 −12px（§4.2），这一条不是这次引入的。
-    -extra 是同一场景、目标在四种以外，下拉约 144px（§4.2 的账按它算）。"""
-    result = dom.scan("{}@1000".format(base))
-    menu_problems = _caption_menu_problems(dom, base, 1000, result["measure"])
-    assert not menu_problems, "\n".join(menu_problems)
-    got = result["measure"]
-    body = _body_classes(result["dom"])
-    assert "has-alert-tag" in body and "has-float-btn" in body, "body 的类不对：{}".format(body)
-    bar, label, icon = got[".topbar"], got["#float-btn .btn-label"], got["#float-btn .i"]
-    brand = got["#active-brand-tag"]
-    assert bar and bar["scrollWidth"] <= bar["clientWidth"], ".topbar 溢出 {}".format(bar)
-    assert label and label["width"] < 20, "报警标签亮着，「浮窗」两个字该是视觉隐藏的 {}".format(label)
-    assert icon and icon["width"] > 0, "报警标签亮着，图标该露出 {}".format(icon)
-    assert brand and brand["width"] >= 100, "#active-brand-tag 窄于 100px {}".format(brand)
-    if "flash" in base:          # 带闪购按钮的那两份：「闪购」同样退回只有图标，「Aa」替下字号控件
-        flash_problems = _flash_shape_problems(got, 1000, result["viewport"], lang="zh", alert_tag=True)
-        assert not flash_problems, "\n".join(flash_problems)
 
 
 @needs_chrome
@@ -1287,6 +1070,429 @@ def test_float_page_fits_its_window(dom):
     comments = got.get("#f-comments")
     if comments and comments["bottom"] > view["height"] + 1:
         problems.append("弹幕列表超出窗口底边 {} > {}".format(comments["bottom"], view["height"]))
+    assert not problems, "\n".join(problems)
+
+
+# ---- 新界面的版面（状态条、字幕区、状态行、停靠栏、整列面板） --------------------------------------
+# 每条规则对着页面扫描量出来的几何量断言（tests/i18n_dom/scan.js 的 measure / marks）。数字的出处在 docs/i18n-style.md §4。
+
+CHIP_NAMES = {"en": {"alert": "Alerts", "flash": "Flash", "share": "Phone", "float": "Float"},
+              "zh": {"alert": "报警", "flash": "闪购", "share": "手机", "float": "浮窗"}}
+EDGE = 0.5
+
+
+def _vis(m):
+    return bool(m) and m["width"] > 0 and m["height"] > 0
+
+
+def _suffix(w, h, lang):
+    return "@{}x{}".format(w, h) + ("-zh" if lang == "zh" else "")
+
+
+def strip_problems(result, w, h, worst, lang):
+    """状态条一整套：不溢出、不重叠、点得到、字不被截、各档小格的样子、品牌在哪、余量。交回问题清单。"""
+    got, view, doc = result["measure"], result["viewport"], result["doc"]
+    problems = []
+
+    def need(ok, what):
+        if not ok:
+            problems.append(what)
+
+    need((view["width"], view["height"]) == (w, h), "窗口不是 {}×{}：{}".format(w, h, view))
+    need(doc["scrollWidth"] <= doc["clientWidth"], "整页横向溢出 {}".format(doc))
+    strip = got["#strip"]
+    need(_vis(strip) and abs(strip["height"] - (88 if w < 600 else 52)) < EDGE, "状态条高度不对（<600 两行 88，其余 52）{}".format(strip))
+    need(strip and strip["scrollWidth"] <= strip["clientWidth"], "#strip 溢出 {}".format(strip))
+    status, chips, actions = got[".strip-status"], got[".chips"], got[".strip-actions"]
+    for what, m in (("状态区", status), ("小格", chips), ("换主播和停止", actions)):
+        need(_vis(m) and m["left"] >= -EDGE and m["right"] <= w + EDGE, "{}出了窗口 {}".format(what, m))
+    if all(_vis(m) for m in (status, chips, actions)):
+        if w >= 600:           # 一行：左边状态、中间小格、右边两颗，彼此不重叠
+            need(status["right"] <= chips["left"] + EDGE, "状态区压到了小格 {} / {}".format(status, chips))
+            need(chips["right"] <= actions["left"] + EDGE, "小格压到了换主播和停止 {} / {}".format(chips, actions))
+            slack = chips["left"] - status["right"] - 8          # 状态区和小格之间除掉固定间距 8 以后剩的
+            need(slack >= -EDGE, "状态区和小格挤在一起了（余量 {:.1f}）".format(slack))
+            if w == 1000:    # 默认窗口（最坏数据也一样）：状态条还剩 40px 以上
+                need(slack >= 40, "1000 宽时状态条只剩 {:.1f}px，应 ≥40".format(slack))
+        else:                  # <600 两行：状态一行；小格和停止一行
+            need(status["bottom"] <= chips["top"] + EDGE and status["bottom"] <= actions["top"] + EDGE, "两行没分开 {} / {} / {}".format(status, chips, actions))
+            need(chips["right"] <= actions["left"] + EDGE, "小格压到了换主播和停止 {} / {}".format(chips, actions))
+    # 状态词和主播名：只有主播名可以被省略号截（完整的在 title 和字幕区标题行里），但状态字不许被截；
+    # 主播名露出来的宽度不少于 120px（设计的下限；名字本来就比它短的话要全露），平常数据在 ≥860 时一个像素也不许截
+    text = got["#status-text"]
+    name = got["#status-text [translate=no]"]
+    need(_vis(text) and _vis(name), "状态词或主播名没露出 {} / {}".format(text, name))
+    if _vis(text) and _vis(name):
+        cut = text["textWidth"] > text["innerWidth"] + 0.01
+        need(name["width"] >= min(name["textWidth"], 120) - EDGE, "主播名露出的宽度 {:.1f}px 不到 120px（或没露全）{}".format(name["width"], name))
+        if cut and not worst and w >= 860:
+            need(False, "平常数据在 ≥860 时状态字被省略号截了 {}".format(text))
+    # 已播时长在状态词后面，不压别的
+    elapsed = got["#status-text .elapsed"]
+    need(_vis(elapsed) and re.search(r"\d\d:\d\d:\d\d", elapsed["text"]), "已播时长没有露出 {}".format(elapsed))
+    if worst and elapsed:
+        need(re.match(r"·\s*(3[89]):", elapsed["text"]), "最坏数据的已播时长该是两位数小时 {}".format(elapsed["text"]))
+    # 品牌：≥1200 在状态条（不缩过 48px），更窄时写在字幕区标题行
+    tag, stage_brand = got["#active-brand-tag"], got["#stage-brand"]
+    if w >= 1200:
+        need(_vis(tag) and tag["width"] >= 48 - EDGE, "状态条里的品牌不见了或窄于 48px {}".format(tag))
+        need(not _vis(stage_brand), "≥1200 时品牌只在状态条，字幕区标题行不该再写 {}".format(stage_brand))
+    else:
+        need(not _vis(tag), "<1200 时状态条里不该有品牌 {}".format(tag))
+        need(_vis(stage_brand), "<1200 时品牌该写在字幕区标题行 {}".format(stage_brand))
+    # 换主播：≥960 带字，更窄只剩图标；停止的字一直在
+    sw_lbl, sw_icon = got["#switch-btn .lbl"], got["#switch-btn .i"]
+    need((_vis(sw_lbl)) == (w >= 960), "换主播的字应{}露出 {}".format("" if w >= 960 else "不", sw_lbl))
+    need(_vis(sw_icon) == (w < 960), "换主播的图标应{}露出 {}".format("" if w < 960 else "不", sw_icon))
+    for sel in ("#switch-btn", "#stop-btn"):
+        m = got[sel]
+        need(_vis(m) and m["inView"] and m["hit"], "{} 在窗口里、点得到（不被盖住）{}".format(sel, m))
+    stop_lbl = got["#stop-btn .lbl"]
+    need(_vis(stop_lbl) and stop_lbl["textWidth"] <= stop_lbl["innerWidth"] + 0.01, "停止的字被截 {}".format(stop_lbl))
+    # 小格四颗：在窗口里、点得到、彼此不重叠；各档露什么（≥1200 简称+灯+字；860–1199 简称+灯+数字；<860 图标+灯）
+    shown = []
+    for chip in S.CHIPS:
+        btn = got["#{}-btn".format(chip)]
+        need(_vis(btn), "小格 {} 没露出 {}".format(chip, btn))
+        if not _vis(btn):
+            continue
+        shown.append(btn)
+        need(btn["inView"] and btn["hit"], "小格 {} 在窗口里、点得到 {}".format(chip, btn))
+        name_m, lamp, icon = got["#{}-btn .chip-name".format(chip)], got["#{}-btn .lamp".format(chip)], got["#{}-btn .i".format(chip)]
+        state_m = got[S.CHIP_STATE[chip]]
+        n_m = got[S.CHIP_N[chip]] if S.CHIP_N[chip] else None
+        need(_vis(lamp), "小格 {} 的灯在每一档都要有 {}".format(chip, lamp))
+        if w >= 860:
+            need(_vis(name_m) and name_m["text"] == CHIP_NAMES[lang][chip], "小格 {} 的简称应是「{}」{}".format(chip, CHIP_NAMES[lang][chip], name_m))
+            need(not _vis(icon), "≥860 小格 {} 不画图标 {}".format(chip, icon))
+        else:
+            need(not _vis(name_m) and _vis(icon), "<860 小格 {} 只有图标和灯 {} / {}".format(chip, name_m, icon))
+        need(_vis(state_m) == (w >= 1200), "小格 {} 的状态字应{}露出 {}".format(chip, "" if w >= 1200 else "不", state_m))
+        if n_m is not None and n_m["text"]:
+            need(_vis(n_m) == (860 <= w < 1200), "小格 {} 的数字应{}露出 {}".format(chip, "" if 860 <= w < 1200 else "不", n_m))
+        for m in (state_m, n_m, name_m):
+            if _vis(m):
+                need(m["textWidth"] <= m["innerWidth"] + 0.01 and m["right"] <= btn["right"] + EDGE, "小格 {} 里的字被截或出了小格 {}".format(chip, m))
+    shown.sort(key=lambda m: (m["top"] // 20, m["left"]))
+    for a, b in zip(shown, shown[1:]):
+        if abs(a["top"] - b["top"]) < 20:
+            need(a["right"] <= b["left"] + EDGE, "两颗小格重叠 {} / {}".format(a, b))
+    return problems
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("family", S_LAYOUT.FAMILIES)
+@pytest.mark.parametrize("lang", ("en", "zh"))
+@pytest.mark.parametrize("size", S.SIZES, ids=SIZE_IDS)
+def test_strip_fits_at_every_width(dom, family, lang, size):
+    """状态条（取代旧顶栏的宽度规则）：每个断点两侧各一档（599/600、859/860、959/960、1199/1200）加默认 1200×800、
+    1000×760 和最小 420×480，中英文都量，平常数据和最坏数据（24 字符账号、两位数人数和条数、最长品牌名、报警和闪购都要处理、
+    已播两位数小时）各一份。不溢出、不重叠、停止和换主播点得到、状态字不被截（只许主播名被截，露出 ≥120px；平常数据 ≥860 时一点不许截）、
+    1000 宽余量 ≥40px、各档小格的样子、品牌在哪。"""
+    w, h = size
+    result = dom.scan("{}{}".format(family, _suffix(w, h, lang)))
+    problems = strip_problems(result, w, h, family == "strip-worst", lang)
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@pytest.mark.parametrize("lang", ("en", "zh"))
+def test_the_worst_data_scenario_really_is_the_worst_data(dom, lang):
+    """最坏数据的场景真的带着那些数：24 个字符的账号、12 人在看、11 条报警、已停止 14、浮窗开着、最长品牌名、
+    已播 38 小时以上、目标语言补了一项（下拉最宽）。场景没造对的话上面的宽度断言就是在量平常数据。"""
+    result = dom.scan("strip-worst@1200x800" + ("-zh" if lang == "zh" else ""))
+    got = result["measure"]
+    handle = got["#status-text [translate=no]"]
+    assert handle and handle["text"] == "@" + S.WORST_HANDLE and len(S.WORST_HANDLE) == 24, handle
+    assert "12" in got[S.CHIP_STATE["share"]]["text"] and "12" in got[S.CHIP_N["share"]]["text"], got["#share-btn"]
+    assert "11" in got["#alert-btn"]["text"], got["#alert-btn"]
+    assert "14" in got[S.CHIP_STATE["flash"]]["text"], got[S.CHIP_STATE["flash"]]
+    assert got[S.CHIP_STATE["float"]]["text"] in ("On", "开着"), got[S.CHIP_STATE["float"]]
+    assert got["#active-brand-tag"]["text"].startswith(S.WORST_BRAND[lang][:20]), got["#active-brand-tag"]
+    assert got[S.TARGET_EXTRA_SELECTED] is not None, "目标语言该补了一项"
+    assert re.match(r"·\s*3[89]:", got["#status-text .elapsed"]["text"]), got["#status-text .elapsed"]
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("family", S_LAYOUT.FAMILIES)
+@pytest.mark.parametrize("lang", ("en", "zh"))
+@pytest.mark.parametrize("size", S.SIZES, ids=SIZE_IDS)
+def test_stage_head_fits_at_every_width(dom, family, lang, size):
+    """字幕区标题行：不横向溢出；「字幕译成」的下拉、字号滑块在窗口里、点得到；「Aa」一直不露（新标题行放得下，滑块一直在）；
+    主播名完整写在这里（等宽、不被省略号截）；最坏数据里下拉补了一项（最宽的样子）。"""
+    w, h = size
+    got = dom.scan("{}{}".format(family, _suffix(w, h, lang)))["measure"]
+    head, lang_menu, slider, aa = got[".stage-head"], got["#target-lang"], got["#font-ctl"], got["#font-btn"]
+    problems = []
+
+    def need(ok, what):
+        if not ok:
+            problems.append(what)
+
+    need(_vis(head) and head["scrollWidth"] <= head["clientWidth"], ".stage-head 溢出 {}".format(head))
+    for what, m in (("字幕译成的下拉", lang_menu), ("字号滑块", slider)):
+        need(_vis(m) and m["inView"] and m["hit"], "{}在窗口里、点得到 {}".format(what, m))
+    need(not _vis(aa), "「Aa」不该露出 {}".format(aa))
+    handle = got["#stage-handle"]
+    need(_vis(handle) and handle["textWidth"] <= handle["innerWidth"] + 0.01, "字幕区标题行里的主播名被截 {}".format(handle))
+    if family == "strip-worst":
+        need(lang_menu and lang_menu["width"] >= 140, "最坏数据下拉该是最宽的样子（≥140px）{}".format(lang_menu))
+    assert not problems, "\n".join(problems)
+
+
+# ---- 当前字幕（最怕 1：字幕不跟、当前字幕被推出视线、往上翻被拽回） --------------------------------
+
+def _mark(result, name):
+    return next(m for m in result["marks"] if m["name"] == name)
+
+
+def _last_row(one):
+    """#live-bar 里最后一行：角标行，没有就原文，再没有就大字。"""
+    for sel in ("#live-meta", "#live-original", "#live-translated"):
+        m = one.get(sel)
+        if _vis(m):
+            return sel, m
+    return None, None
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.bar_names()])
+def test_the_current_caption_stays_inside_the_stage(dom, name):
+    """短句、超长句、译文晚到（先放原文：大字灰、小字「翻译中…」）、状态行展开、字号最大：#live-bar 最后一行（原文和角标行）
+    的底边 ≤ 字幕区 #stage 的底边，也在窗口里，而且没被 #live-bar、取景框自己的下沿裁掉。1000×760、1200×800、720×760、420×480。"""
+    result = dom.scan(name)
+    vh = result["viewport"]["height"]
+    problems = []
+    seen = {}
+    for mark in result["marks"]:
+        one = mark["one"]
+        stage, frame, bar = one["#stage"], one["#live-frame"], one["#live-bar"]
+        sel, row = _last_row(one)
+        seen[mark["name"]] = one
+        if not (_vis(stage) and _vis(frame) and _vis(bar) and row):
+            problems.append("{}：量不到 {} {} {} {}".format(mark["name"], stage, frame, bar, row))
+            continue
+        where = "{}：{} {}".format(mark["name"], sel, row)
+        if not row["bottom"] <= stage["bottom"] + EDGE:
+            problems.append("{} 底边超出字幕区 {}".format(where, stage["bottom"]))
+        if not row["bottom"] <= vh + EDGE:
+            problems.append("{} 底边超出窗口 {}".format(where, vh))
+        if not row["bottom"] <= bar["bottom"] + EDGE and bar["bottom"] > 0:
+            problems.append("{} 底边超出 #live-bar（{}）".format(where, bar["bottom"]))
+        if not (frame["bottom"] <= stage["bottom"] + EDGE and bar["bottom"] <= frame["bottom"] + EDGE):
+            problems.append("{}：取景框或 #live-bar 超出字幕区 {} {} {}".format(mark["name"], stage["bottom"], frame["bottom"], bar["bottom"]))
+        if not row["bottom"] >= stage["top"]:
+            problems.append("{} 整行都在字幕区上面（句尾被推出视线）".format(where))
+    names = [m["name"] for m in result["marks"]]
+    assert names == ["replay", "short", "long", "late-original", "late-done", "cond-open", "font-max", "font-max-long"], names
+    # 场景真的到过这几种状态（不然上面都是在量别的）
+    assert seen["short"]["#live-translated"]["text"].startswith("Ok, gracias")
+    assert seen["long"]["#live-translated"]["text"].startswith("I'll tell you")
+    assert "pending" in seen["late-original"]["#live-translated"]["cls"] and seen["late-original"]["#live-translated"]["text"].startswith("Les cuento")
+    assert "pending" not in seen["late-done"]["#live-translated"]["cls"]
+    assert seen["cond-open"]["#conditions"]["height"] > seen["long"]["#conditions"]["height"], "状态行没有展开"
+    assert seen["font-max-long"]["#live-translated"]["height"] > seen["cond-open"]["#live-translated"]["height"], "字号没有调到最大"
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.scroll_names()])
+def test_scrolling_back_in_history_is_not_pulled_down_and_following_still_follows(dom, name):
+    """在底下时来新句照样跟（离底 ≤2px）；往上翻到顶再来两句不被拽回（scrollTop 不动）、「回到最新」露出来，页面确实长高了（新句真的进来了）。"""
+    result = dom.scan(name)
+    one = lambda n: _mark(result, n)["one"]               # noqa: E731
+    hist = lambda n: one(n)["#history"]                    # noqa: E731
+    dist = lambda m: m["scrollHeight"] - m["clientHeight"] - m["scrollTop"]      # noqa: E731
+    assert hist("follow-before")["scrollHeight"] > hist("follow-before")["clientHeight"] + 100, "历史不够长，没有翻页可言"
+    assert dist(hist("follow-before")) <= 2 and dist(hist("follow-after")) <= 2, (hist("follow-before"), hist("follow-after"))
+    assert hist("up-before")["scrollTop"] <= 1, hist("up-before")
+    assert hist("up-after")["scrollTop"] <= 1 and hist("up-after2")["scrollTop"] <= 1, "往上翻着看时被拽回了底部"
+    assert hist("up-after2")["scrollHeight"] > hist("up-before")["scrollHeight"], "新句没有进来"
+    assert _vis(one("up-after2")["#jump-latest"]), "往上翻着时「回到最新」该露出来"
+    assert not _vis(one("follow-after")["#jump-latest"]), "在底下跟着时不该有「回到最新」"
+
+
+# ---- 状态行（最怕 5：一条、多条、展开、容器能滚、收起和每条的 × 点得到） ---------------------------
+
+def _heads(m):
+    return [x for x in m if x["height"] > 0]
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.cond_names() if n.startswith("cond-many")])
+def test_conditions_open_close_and_scroll(dom, name):
+    """多条提示：收着只露第一条、右边「另有 N 条」；展开后各条互不重叠、容器最高四成窗口、超过时能滚到最后一条；
+    「收起」和每条的 ×（滚到看得见以后）点得到；再点一下收回只剩一条。"""
+    result = dom.scan(name)
+    vh = result["viewport"]["height"]
+    problems = []
+    collapsed, opened, bottom, again = (_mark(result, n) for n in ("collapsed", "open", "open-bottom", "closed-again"))
+    heads = _heads(collapsed["all"][".cond-head"])
+    if len(heads) != 1:
+        problems.append("收着时应只露第一条，实际 {} 条".format(len(heads)))
+    toggle = collapsed["one"]["#cond-toggle"]
+    if not (_vis(toggle) and re.search(r"\d", toggle["text"])):
+        problems.append("收着时右边该有「另有 N 条」{}".format(toggle))
+    # 精确命中：新来的一条立刻在状态行出一条红的，排在别的前面；行内「标为已看」点得到。<860 变体汇总成一条「新 N 条」
+    lines = _heads(opened["all"][".alert-line"])
+    if len(lines) != 1:
+        problems.append("精确命中应出一条红的，实际 {}".format(len(lines)))
+    elif min(_heads(opened["all"][".cond-head"]), key=lambda m: m["top"])["top"] < lines[0]["top"] - EDGE:
+        problems.append("精确命中没排在最前面 {}".format(lines[0]))
+    new_line = opened["one"]["#alert-new"]
+    narrow = result["viewport"]["width"] < 860
+    if _vis(new_line) != narrow:
+        problems.append("变体、疑似的「新 N 条」应{}出现（<860 才有）{}".format("" if narrow else "不", new_line))
+    open_heads = _heads(opened["all"][".cond-head"])
+    if len(open_heads) < 4:
+        problems.append("场景里状态行应有 ≥4 条，展开后实际 {}".format(len(open_heads)))
+    conds = sorted(_heads(opened["all"][".cond"]), key=lambda m: m["top"])
+    for a, b in zip(conds, conds[1:]):
+        if b["top"] < a["bottom"] - EDGE:
+            problems.append("两条互相重叠 {} / {}".format(a["text"], b["text"]))
+    for m in conds:        # 每一条的字都装在自己的框里（框被压扁的话字会叠到下一条上，框的位置却不重叠）
+        if m["scrollHeight"] > m["clientHeight"] + 1:
+            problems.append("这一条的字比它的框高，叠到别的条上了 {}".format(m))
+    box = opened["one"]["#cond-list"]
+    if box["height"] > vh * 0.4 + 1:
+        problems.append("展开后的状态行高过窗口四成 {} > {}".format(box["height"], vh * 0.4))
+    last = bottom["one"]["#cond-list"]
+    if last["scrollHeight"] > last["clientHeight"] + 1:
+        if last["scrollTop"] + last["clientHeight"] < last["scrollHeight"] - 1.5:
+            problems.append("容器没能滚到底 {}".format(last))
+        tail = sorted(_heads(bottom["all"][".cond"]), key=lambda m: m["bottom"])[-1]
+        if tail["bottom"] > last["bottom"] + 1:
+            problems.append("滚到底后最后一条仍在容器外 {} / {}".format(tail, last))
+    elif "420x480" in name:
+        problems.append("420×480 下状态行该多到要滚，场景没造够 {}".format(last))
+    for sel, what in (("#cond-toggle", "「收起」"), (".incident-close", "条上的 ×"), (".alert-line .cond-act", "「标为已看」")):
+        items = opened["reach"][sel]
+        if not items:
+            problems.append("{} 一个都没有".format(what))
+        for m in items:
+            if not (_vis(m) and m["inView"] and m["hit"]):
+                problems.append("{} 点不到 {}".format(what, m))
+    if len(_heads(again["all"][".cond-head"])) != 1:
+        problems.append("再点一下该收回只剩一条")
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.cond_names() if n.startswith("cond-one")])
+def test_a_single_condition_shows_without_a_toggle(dom, name):
+    """只有一条提示：露出来、不截断，没有「另有 N 条」。"""
+    mark = _mark(dom.scan(name), "collapsed")
+    heads = _heads(mark["all"][".cond-head"])
+    assert len(heads) == 1, heads
+    assert heads[0]["scrollHeight"] <= heads[0]["clientHeight"] + 1
+    assert not _vis(mark["one"]["#cond-toggle"]) or not re.search(r"\d", mark["one"]["#cond-toggle"]["text"]), mark["one"]["#cond-toggle"]
+
+
+# ---- 停靠栏（最小高度、整栏能滚到底） -----------------------------------------------------------
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.dock_names()])
+def test_dock_keeps_its_minimum_heights_and_scrolls_to_the_end(dom, name):
+    """三格全开、窗口只有 600 高：弹幕列表 ≥160、报警和闪购的内容区 ≥96、整栏能滚到底（最后一格的底边、列表底边滚进窗口）。
+    ≥860 滚的是 #dock，更窄时是 #app-body。"""
+    result = dom.scan(name)
+    vh = result["viewport"]["height"]
+    top, bottom = _mark(result, "top")["one"], _mark(result, "bottom")["one"]
+    problems = []
+    for what, m, floor in (("弹幕列表", top["#comment-list"], 160), ("报警内容区", top["#alert-body"], 96), ("闪购内容区", top["#flash-panel"], 96)):
+        if not (_vis(m) and m["clientHeight"] >= floor - EDGE):
+            problems.append("{}高度 {} 小于 {}".format(what, m and m["clientHeight"], floor))
+    w = result["viewport"]["width"]
+    scroller = bottom["#dock"] if w >= 860 else bottom["#app-body"]
+    if scroller["scrollHeight"] > scroller["clientHeight"] + 1 and scroller["scrollTop"] + scroller["clientHeight"] < scroller["scrollHeight"] - 1.5:
+        problems.append("整栏没能滚到底 {}".format(scroller))
+    for what, m in (("弹幕格", bottom["#comment-panel"]), ("弹幕列表", bottom["#comment-list"])):
+        if not (_vis(m) and m["bottom"] <= vh + EDGE):
+            problems.append("滚到底后{}还在窗口外 {}".format(what, m))
+    assert not problems, "\n".join(problems)
+
+
+# ---- 停止点两次（按钮宽度不变）、断线两段 ------------------------------------------------------------
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.stop_names())
+def test_stop_arms_without_moving_anything(dom, name):
+    """直播中点一下停止：变成「再点停止 / Stop?」（data-confirm=1），按钮宽度不变、旁边的小格和换主播一点不挪，状态条不溢出。"""
+    result = dom.scan(name)
+    idle, armed = _mark(result, "idle")["one"], _mark(result, "armed")["one"]
+    assert armed["#stop-btn"]["confirm"] == "1" and not idle["#stop-btn"]["confirm"], (idle["#stop-btn"], armed["#stop-btn"])
+    assert _vis(armed["#stop-armed"]) and armed["#stop-armed"]["text"] in ("再点停止", "Stop?"), armed["#stop-armed"]
+    assert armed["#stop-armed"]["textWidth"] <= armed["#stop-btn"]["width"] - 8, "武装的字贴边或被截 {} / {}".format(armed["#stop-armed"], armed["#stop-btn"])
+    for sel in ("#stop-btn", "#switch-btn", ".chips", ".strip-actions", "#status-text"):
+        for key in ("left", "width"):
+            assert abs(idle[sel][key] - armed[sel][key]) < EDGE, "{} 的 {} 变了：{} → {}".format(sel, key, idle[sel][key], armed[sel][key])
+    assert armed["#stop-btn"]["hit"] and armed["#strip"]["scrollWidth"] <= armed["#strip"]["clientWidth"]
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.offline_names())
+def test_offline_has_two_stages_and_nothing_overflows(dom, name):
+    """和本机后台断开（真等满 20 秒）：连着时没有两个类；第一秒起 body.reconnecting（停止、换主播、闪购的开始停止都点不了）；
+    满 20 秒 body.offline、状态行里多出红的一条；两段里状态条都不溢出、不重叠。"""
+    result = dom.scan(name)
+    live, early, late = (_mark(result, n) for n in ("live", "early", "late"))
+    classes = lambda m: set(m["body"].split())                    # noqa: E731
+    assert not ({"reconnecting", "offline"} & classes(live)), live["body"]
+    assert "reconnecting" in classes(early) and "offline" not in classes(early), early["body"]
+    assert "offline" in classes(late) and "reconnecting" not in classes(late), late["body"]
+    for stage in (early, late):
+        one = stage["one"]
+        for sel in ("#stop-btn", "#switch-btn"):
+            assert one[sel]["disabled"] or one[sel]["cmdLock"], "断线时 {} 该置灰 {}".format(sel, one[sel])
+        assert one["#strip"]["scrollWidth"] <= one["#strip"]["clientWidth"], one["#strip"]
+        if result["viewport"]["width"] >= 600:
+            assert one[".strip-status"]["right"] <= one[".chips"]["left"] + EDGE, one
+            assert one[".chips"]["right"] <= one[".strip-actions"]["left"] + EDGE, one
+    first = sorted(_heads(late["all"][".cond-head"]), key=lambda m: m["top"])[0]
+    assert "cond-fail" in first["cls"] and re.search(r"20 (seconds|秒)", first["text"]), "20 秒后状态行第一条该是红的「超过 20 秒没有连上」：{}".format(first)
+    assert not any(re.search(r"20 (seconds|秒)", m["text"]) for m in early["all"][".cond-head"]), "第一段还不该有那一条"
+    assert "fail" in late["one"]["#strip-mark"]["cls"], "20 秒后总灯该红 {}".format(late["one"]["#strip-mark"])
+
+
+# ---- 整列面板 ---------------------------------------------------------------------------------
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.sheet_names()])
+def test_full_column_sheets_cover_the_dock_and_not_the_stage(dom, name):
+    """≥860：整列面板盖住停靠栏那一列（左、上、下贴着它），字幕区不被盖，右边贴窗口；<860：状态条下面整宽、一直到窗口底。
+    手机同看、换主播、首页的闪购三种。面板中心点点得到（不被别的盖住）。"""
+    result = dom.scan(name)
+    w, h = result["viewport"]["width"], result["viewport"]["height"]
+    one = _mark(result, "open")["one"]
+    sheet_sel = "#dock" if "home-flash" in name else "#share-panel" if "sheet-share" in name else "#switch-panel"
+    sheet, dock, stage, strip = one[sheet_sel], one["#dock"], one["#stage"], one["#strip"]
+    problems = []
+    if not _vis(sheet):
+        problems.append("面板没有打开 {}".format(sheet))
+    elif w >= 860:
+        if sheet_sel != "#dock":
+            if not (sheet["left"] <= dock["left"] + 1 and sheet["top"] <= dock["top"] + 1 and sheet["bottom"] >= dock["bottom"] - 1):
+                problems.append("没有盖满停靠栏那一列 {} / {}".format(sheet, dock))
+            if not _vis(dock) or sheet["left"] < dock["left"] - 1:
+                problems.append("面板比停靠栏那一列还宽 {} / {}".format(sheet, dock))
+        if "home-flash" not in name and not sheet["left"] >= stage["right"] - 1:      # 首页没有停靠栏，字幕区整宽铺着，这一条只管直播画面
+            problems.append("盖住了字幕区 {} / {}".format(sheet, stage))
+        if abs(sheet["right"] - w) > 1:
+            problems.append("右边没贴着窗口 {}".format(sheet))
+    else:
+        if not (abs(sheet["left"]) <= 1 and abs(sheet["right"] - w) <= 1 and abs(sheet["top"] - strip["bottom"]) <= 1 and sheet["bottom"] >= h - 1):
+            problems.append("<860 应在状态条下面整宽、到窗口底 {} / 状态条 {}".format(sheet, strip))
+    if _vis(sheet) and not sheet["hit"]:
+        problems.append("面板中心点点不到（被别的盖住）{}".format(sheet))
     assert not problems, "\n".join(problems)
 
 
@@ -1397,6 +1603,38 @@ def test_guard_scenarios_carry_the_data_the_page_needs(tmp_path):
             built[name]["messages"][0]["config"].get("guard_events")
 
 
+def test_the_layout_scenarios_exist_with_the_sizes_and_worst_data_they_claim(tmp_path):
+    """不开 Chrome：新界面的版面场景名单和造出来的一致；每个断点两侧各一档（599/600、859/860、959/960、1199/1200）加默认 1200×800、
+    1000×760、最小 420×480，中英文各一份，平常数据、最坏数据各一份；最坏数据真的是最坏的（24 字符账号、12 人、11 条报警、已停止 14、
+    浮窗开着、目标语言补一项、已播两位数小时）；最坏数据和平常数据只差这几处。"""
+    built = S.build(tmp_path)
+    widths = {w for w, _ in S.SIZES}
+    for pair in S_LAYOUT.BREAKS:
+        assert set(pair) <= widths, pair
+    assert {(1200, 800), (1000, 760), (420, 480)} <= set(S.SIZES)
+    names = set()
+    for fn in (S_LAYOUT.bar_names, S_LAYOUT.scroll_names, S_LAYOUT.cond_names, S_LAYOUT.dock_names, S_LAYOUT.sheet_names,
+               S_LAYOUT.stop_names, S_LAYOUT.offline_names):
+        names |= set(fn())
+    for family in S_LAYOUT.FAMILIES:
+        for lang in ("en", "zh"):
+            for w, h in S.SIZES:
+                name = family + "@{}x{}".format(w, h) + ("-zh" if lang == "zh" else "")
+                names.add(name)
+                assert built[name]["size"] == [w, h] and built[name]["lang"] == lang, name
+    assert names <= set(built), sorted(names - set(built))
+    assert set(S_LAYOUT.english_names()) <= set(built)
+    worst, base = built["strip-worst@1200x800"], built["strip-base@1200x800"]
+    config = worst["messages"][0]["config"]
+    assert len(S.WORST_HANDLE) == 24 and config["room_url"].endswith("@{}/live".format(S.WORST_HANDLE))
+    assert config["alerts_session"]["total"] == 11 and config["viewer"]["viewers"] == 12 if "viewers" in config["viewer"] else True
+    assert config["float_window"]["open"] is True and config["target_lang"] == S.EXTRA_TARGET
+    assert sum(1 for p in config["flash_sale"]["products"] if p["state"] == "stopped") == 14
+    assert time.time() - config["session_started_at"] > 36 * 3600
+    assert base["messages"][0]["config"]["target_lang"] != S.EXTRA_TARGET
+    assert sum(1 for m in worst["messages"] if m["type"] == "alert") == 11
+
+
 def test_the_float_button_scenario_differs_from_live_full_only_by_the_config_key(tmp_path):
     built = S.build(tmp_path)
     full, float_ = built["live-full"], built["live-float"]
@@ -1406,9 +1644,6 @@ def test_the_float_button_scenario_differs_from_live_full_only_by_the_config_key
     del stripped["messages"][0]["config"]["float_window"]
     stripped["name"] = full["name"]
     assert stripped == full
-    for width in S.LIVE_WIDTHS + S.NARROW_WIDTHS:       # 每档宽度两个基础场景都有
-        assert built["live-float@{}".format(width)]["size"][0] == width
-        assert built["live-full@{}".format(width)]["size"][0] == width
 
 
 def test_the_flash_scenarios_differ_from_their_base_only_by_the_config_key_and_the_first_click(tmp_path):
@@ -1417,8 +1652,7 @@ def test_the_flash_scenarios_differ_from_their_base_only_by_the_config_key_and_t
     计满 60 秒后的样子：有卡住的商品（后端排在最前）、有没看过的 ❌ 记录，按钮是变色的样子；倒计时的时刻在「现在」之后。
     每档宽度都有。"""
     built = S.build(tmp_path)
-    pairs = {"live-flash": "live-float", "live-flash-zh": "live-float-zh", "live-flash-zh-quiet": "live-float-zh-quiet",
-             "home-flash": "home-idle", "home-flash-zh": "home-zh"}
+    pairs = {"live-flash": "live-float", "home-flash": "home-idle", "home-flash-zh": "home-zh"}
     now_ms = time.time() * 1000
     for name, base in pairs.items():
         sc = built[name]
@@ -1436,13 +1670,10 @@ def test_the_flash_scenarios_differ_from_their_base_only_by_the_config_key_and_t
         stripped["clicks"] = stripped["clicks"][1:]
         assert stripped == built[base], name
         assert "flash_sale" not in built[base]["messages"][0]["config"]
-    assert set(S.DESKTOP_MEASURE) >= {"#flash-btn", "#flash-btn .btn-label", "#font-btn", "#font-ctl"}
-    for base in S.FLASH_BASES:
-        for width in S.LIVE_WIDTHS + S.NARROW_WIDTHS + S.FLASH_WIDE_WIDTHS:
-            assert built["{}@{}".format(base, width)]["size"][0] == width
+    assert set(S.DESKTOP_MEASURE) >= {"#flash-btn", "#flash-btn .chip-name", "#font-btn", "#font-ctl"}
     for base in ("home-flash", "home-flash-zh"):
-        for width in S.HOME_WIDTHS:
-            assert built["{}@{}".format(base, width)]["size"][0] == width
+        for width, height in S.SIZES:
+            assert built["{}@{}x{}".format(base, width, height)]["size"] == [width, height]
     assert "live-flash" in S.DESKTOP_EN and "home-flash" in S.DESKTOP_EN
 
 
@@ -1513,7 +1744,7 @@ def test_screenshots_turn_off_the_popover_animation(tmp_path, monkeypatch):
     """不开 Chrome：截图（TLT_DOM_SHOTS）那一次 Chrome 带 --force-prefers-reduced-motion，浮层不会截在弹出动画半路、
     半透明发灰（审查第 8 条：「再点确认」那张截图就是这样）；扫描那一次不带。"""
     site = _Site(WEB_DIR)
-    sc = {"page": "desktop", "page_lang": "en", "lang": "en", "size": [1000, 760]}
+    sc = {"page": "float", "page_lang": "en", "lang": "en", "size": [460, 330]}
     calls = []
 
     def fake_run(chrome, url, size, lang, profile, extra, finished):
@@ -1545,9 +1776,9 @@ def test_the_home_scenarios_carry_a_target_inside_and_one_outside_the_four(tmp_p
     assert S.HOME_ZH_TARGET not in four
     assert zh["messages"][0]["config"]["status"]["state"] == "idle"
     for base in ("home-idle", "home-zh"):
-        for width in S.HOME_WIDTHS:
-            sc = built["{}@{}".format(base, width)]
-            assert sc["size"][0] == width and S.TARGET_EXTRA_SELECTED in sc["measure"]
+        for width, height in S.SIZES:
+            sc = built["{}@{}x{}".format(base, width, height)]
+            assert sc["size"] == [width, height] and S.TARGET_EXTRA_SELECTED in sc["measure"]
 
 
 def test_the_hint_scenarios_differ_from_their_base_only_by_size_target_and_the_one_pick(tmp_path):
@@ -1576,76 +1807,13 @@ def test_the_home_scenarios_show_the_language_switch(tmp_path):
     built = S.build(tmp_path)
     assert set(S.DESKTOP_MEASURE) >= set(S.HOME_LANG_MEASURE)
     for base in S.HOME_BASES:
-        for width in S.HOME_WIDTHS:
-            sc = built["{}@{}".format(base, width)]
+        for width, height in S.SIZES:
+            sc = built["{}@{}x{}".format(base, width, height)]
             config = sc["messages"][0]["config"]
             assert config["ui_lang_available"] is True and config["ui_lang_locked"] is False, sc["name"]
             assert config["ui_lang"] == sc["lang"], sc["name"]
 
 
-def test_every_live_top_bar_scenario_has_a_copy_with_the_widest_caption_menu(tmp_path):
-    """不开 Chrome：直播中量顶栏的每个基础场景（live-full、live-float、live-float-zh、live-float-zh-quiet）都有一份
-    名字带 S.EXTRA 后缀的，只差 hello 里的 target_lang——四种以外的 id，页面给下拉补一项 Bahasa Indonesia，
-    是它最宽的样子。2026-10-20 以前 13 种一直都在下拉里，这些场景量的都是这个宽度；只列四种以后，
-    基础场景的目标是 en，少量了约 28px。之后的消息里也没有 config 改目标（不然页面会把补的那项撤掉），
-    每档宽度两份都有，补出来的那一项和下拉都量得到。"""
-    built = S.build(tmp_path)
-    four = ("zh-CN", "zh-TW", "en", "es")
-    assert S.EXTRA_TARGET not in four and S.HOME_ZH_TARGET == S.EXTRA_TARGET
-    groups = ((S.LIVE_BASES, S.LIVE_WIDTHS + S.NARROW_WIDTHS), (S.ZH_FULL_BASES, (1000,)),
-              (S.ZH_QUIET_BASES, S.ZH_FLOAT_WIDTHS))
-    plain_names = []
-    for bases, widths in groups:
-        plain = [b for b in bases if not b.endswith(S.EXTRA)]
-        assert sorted(bases) == sorted(plain + [b + S.EXTRA for b in plain]), bases
-        plain_names += plain
-        for name in bases:
-            for width in widths:
-                sc = built["{}@{}".format(name, width)]
-                assert sc["size"][0] == width
-                assert {S.TARGET_EXTRA_SELECTED, "#target-lang"} <= set(sc["measure"])
-    assert plain_names == ["live-full", "live-float", "live-flash", "live-float-zh", "live-flash-zh",
-                           "live-float-zh-quiet", "live-flash-zh-quiet"]
-    for name in plain_names:
-        plain, extra = built[name], built[name + S.EXTRA]
-        assert plain["messages"][0]["type"] == extra["messages"][0]["type"] == "hello"
-        assert plain["messages"][0]["config"]["target_lang"] in four
-        assert extra["messages"][0]["config"]["target_lang"] == S.EXTRA_TARGET
-        same = json.loads(json.dumps(extra))
-        same["name"] = plain["name"]
-        same["messages"][0]["config"]["target_lang"] = plain["messages"][0]["config"]["target_lang"]
-        assert same == plain
-        assert not [m for m in extra["messages"][1:] if m.get("type") == "config" and "target_lang" in m]
-
-
-def test_the_chinese_float_scenarios_differ_from_the_chinese_control_only_where_they_say(tmp_path):
-    """中文页的浮窗场景（顶栏「浮窗」两个字的 G10）：live-float-zh 是 live-full-zh 加 config.float_window；
-    live-float-zh-quiet 再把报警关掉、品牌换成和 §4.1 基线同宽的 Estrella Mar Sur，别的一样。"""
-    built = S.build(tmp_path)
-    control, zh, quiet = built[S.CONTROL_ZH], built["live-float-zh"], built["live-float-zh-quiet"]
-    assert zh["lang"] == quiet["lang"] == "zh" and zh["page"] == quiet["page"] == "desktop"
-    assert control["messages"][0]["config"]["alerts_enabled"] is True        # 满编：报警开着
-    assert zh["messages"][0]["config"]["float_window"] == {"available": True, "open": False}
-    stripped = json.loads(json.dumps(zh))
-    del stripped["messages"][0]["config"]["float_window"]
-    stripped["name"] = control["name"]
-    assert stripped == control
-    assert quiet["messages"][0]["config"]["float_window"] == {"available": True, "open": False}
-    assert quiet["messages"][0]["config"]["alerts_enabled"] is False
-    assert quiet["messages"][0]["config"]["active_brand"] == {"id": S.BRAND_ID, "name": S.ZH_QUIET_BRAND}
-    rest = json.loads(json.dumps(quiet))
-    for key, value in (("alerts_enabled", True), ("active_brand", zh["messages"][0]["config"]["active_brand"])):
-        rest["messages"][0]["config"][key] = value
-    rest["name"] = zh["name"]
-    assert rest == zh
-    assert built["live-float-zh@1000"]["size"][0] == 1000
-    assert built["live-float-zh@1000"]["messages"][0]["config"]["alerts_enabled"] is True
-    for width in S.ZH_FLOAT_WIDTHS:
-        sc = built["live-float-zh-quiet@{}".format(width)]
-        assert sc["size"][0] == width and sc["messages"][0]["config"]["alerts_enabled"] is False
-    assert set(S.ZH_FLOAT_WIDTHS) == set(ZH_FLOAT_SHAPE)       # 每一档宽度都有预期的样子
-    for selector in ("#float-btn", "#float-btn .btn-label", "#float-btn .i", ".topbar", ".status-text"):
-        assert selector in built["live-float-zh@1000"]["measure"]
 
 
 def test_float_scenario_is_what_the_float_connection_really_receives(tmp_path):
@@ -1748,7 +1916,7 @@ def _runner_with(monkeypatch, tmp_path, outcomes):
     """_Runner 接一个不开 Chrome 的 run_chrome：按 outcomes 依次抛出或交回 DOM（交回前把页面引用的
     资源都记成端出去过）。交回 (runner, 每次拿到的配置目录, site)。"""
     site = _Site(WEB_DIR)
-    sc = {"page": "desktop", "page_lang": "en", "lang": "en", "size": [1000, 760]}
+    sc = {"page": "float", "page_lang": "en", "lang": "en", "size": [460, 330]}
     profiles, script = [], iter(outcomes)
 
     def fake_run(chrome, url, size, lang, profile, extra, finished):

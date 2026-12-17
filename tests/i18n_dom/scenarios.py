@@ -58,56 +58,42 @@ FUTURE = NOW + 10 * 365 * 86400
 DESKTOP = (1280, 860)
 PHONE = (390, 844)
 FLOAT = (460, 330)                             # 浮窗的默认大小（app/float_window.py DEFAULT_SIZE）
-LIVE_WIDTHS = (1000, 1100, 1101, 1199, 1200)   # 版面断言的五档（spec §12.3 第 7 条）
-NARROW_WIDTHS = (860, 720)                     # 这两档只断言 .topbar 不溢出
+# 窗口大小：每个断点（600、860、960、1200）两侧各一档，加默认的 1200×800、原来的默认 1000×760 和最小的 420×480（宽、高）。
+# 版面场景（tests/i18n_dom/layout_scenarios.py）都按这几档量，中英文各一份；名字加「@宽x高」
+SIZES = ((420, 480), (599, 760), (600, 760), (859, 760), (860, 760), (959, 760), (960, 760), (1000, 760), (1199, 760), (1200, 800))
 # 「字幕译成」下拉最宽的样子：当前目标是四种以外、名字最长的 Bahasa Indonesia，下拉补了一项并选中它（约 144px；
-# 只有四种时约 116px）。2026-10-20 以前 13 种一直都在下拉里，直播中的 G10 量的都是 144px，
-# docs/i18n-style.md §4.1/§4.2 的余量也按 144 算；只列四种以后 live-* 场景的目标是 en，量到的只有 116px。
-# settings.json 里存着 id / vi / pt、或者 --target id 启动的中控，直播中看到的是 144px 的那个顶栏：
-# 直播中量顶栏的场景都另有一份名字带 EXTRA 后缀的（with_extra_target），把这 28px 量回来
+# 只有四种时约 116px）。最坏数据的场景用它（字幕区标题行最宽的样子，layout_scenarios.py）；
+# 首页的 home-zh 也用它
 EXTRA_TARGET = "id"
-EXTRA = "-extra"
-# 首页顶栏的「字幕译成」标签（web/style.css body.home .ctl-text）：直播中 ≤1080px 省掉，首页一直露出来。
-# 量英文首页（home-idle）和中文首页（home-zh，当前目标是 EXTRA_TARGET，下拉补了一项、是它最宽的样子）。
-# 1000 是默认窗口，720 是直播中量过的最窄一档
-HOME_WIDTHS = (1000, 860, 720)
+# 首页的标签「字幕译成」在字幕区标题行里（新界面）；首页的四个基础场景按 SIZES 各量一遍
 HOME_ZH_TARGET = EXTRA_TARGET
 # 下拉里补出来的那一项（web/app.js showTargetLang 标 data-extra）而且是选中的：量得到（不是 null）就说明
 # 浏览器里真的补了这一项、显示的就是它，而不是静默落到第一项「中文（简体）」
 TARGET_EXTRA_SELECTED = "#target-lang option[data-extra]:checked"
-# 中文页「浮窗」两个字（web/style.css 的 html[lang^="zh"] 那一段，docs/i18n-style.md §4.2）的六档：
-# 1000 / 1100 是露字范围的两头，1101 是「手机同看」露出文字之后仍是只有图标的第一档，1140 是第二段露字的起点，
-# 1399 是它的另一头，1400 起图标加文字。1101–1139 这一段样式不变（同一组媒体查询），窗口越宽余量越多，
-# 最紧的是 1101，所以 1117、1139 不另量。英文页「手机同看」到 1200 才露字，1101–1199 宽松（§4.4：品牌标签约 148–160px）
-ZH_FLOAT_WIDTHS = (1000, 1100, 1101, 1140, 1399, 1400)
-# 直播中量顶栏的基础场景（各自再按宽度出「名字@宽度」）：目标在四种之内的，和同一个场景目标换成 EXTRA_TARGET 的
-LIVE_BASES = ("live-full", "live-float", "live-flash",
-              "live-full" + EXTRA, "live-float" + EXTRA, "live-flash" + EXTRA)          # LIVE_WIDTHS + NARROW_WIDTHS
-ZH_FULL_BASES = ("live-float-zh", "live-flash-zh", "live-float-zh" + EXTRA, "live-flash-zh" + EXTRA)   # 只量 1000
-ZH_QUIET_BASES = ("live-float-zh-quiet", "live-flash-zh-quiet",
-                  "live-float-zh-quiet" + EXTRA, "live-flash-zh-quiet" + EXTRA)           # ZH_FLOAT_WIDTHS
-# 顶栏「闪购」按钮（装了闪购助手才有，首页和直播中都在；docs/i18n-style.md §4.2）：live-flash 是 live-float 再加上
-# config.flash_sale，是窗口模式里最满的顶栏；1400px 起「Aa」不出现、字号控件回到顶栏，再量两档 FLASH_WIDE_WIDTHS
-# （英文页 1400px 仍只有图标，1600px 起露出 Flash Sale）。首页的 home-flash（英文）/ home-flash-zh（中文）按 HOME_WIDTHS 量
-FLASH_BASES = ("live-flash", "live-flash" + EXTRA)
-FLASH_WIDE = 1400
-FLASH_WIDE_WIDTHS = (FLASH_WIDE, 1600)
 HOME_BASES = ("home-idle", "home-zh", "home-flash", "home-flash-zh")
-# §4.1 中文列的基线品牌（标签约 143px）；BRAND_ZH 的标签顶到 160px 上限。名字是虚构的，文档里的基线品牌也写它。
-# 宽度是按系统字体估算的（同 STREAMER，没起浏览器）："Brand · 名字" 和当初量 §4.1 用的那个品牌名相差不到 1px；
-# 字符数不必一样，宽度对上才是要点
-ZH_QUIET_BRAND = "Estrella Mar Sur"
 # 首页标题区右上角的「中文 / English」两段切换（用户 2026-10-29）和它旁边的图标、标题，以及界面语言那一行的名字和摘要
 HOME_LANG_MEASURE = ("#lang-quick", "#lang-quick-zh", "#lang-quick-en", ".sp-glyph", ".sp-title",
                      "#lang-head .set-name", "#lang-summary")
 # 「字幕译成」下面的就地提示和里面的切换按钮（用户 2026-10-29：直播中也给按钮）
 HINT_MEASURE = ("#target-hint", "#target-hint-switch")
-DESKTOP_MEASURE = (".topbar", "#active-brand-tag", ".status-text", "#switch-confirm",
-                   "#float-btn", "#float-btn .btn-label", "#float-btn .i", ".ctl-text", "#target-lang",
-                   TARGET_EXTRA_SELECTED, "#flash-btn", "#flash-btn .btn-label", "#flash-btn .i", "#font-btn",
-                   "#font-ctl") + HOME_LANG_MEASURE + HINT_MEASURE
+# 新界面（状态条 + 状态行 + 字幕区 + 停靠栏）要量的元素。小格四颗：每颗量自己、简称、灯、状态字、数字、图标
+CHIPS = ("alert", "flash", "share", "float")
+CHIP_STATE = {"alert": "#alert-mode-tag", "flash": "#flash-chip-state", "share": "#share-chip-state", "float": "#float-chip-state"}
+CHIP_N = {"alert": "#alert-chip-n", "flash": "#flash-chip-n", "share": "#share-btn-count", "float": None}
+CHIP_MEASURE = tuple(sel for c in CHIPS for sel in (
+    "#{}-btn".format(c), "#{}-btn .chip-name".format(c), "#{}-btn .lamp".format(c), "#{}-btn .i".format(c),
+    CHIP_STATE[c]) + ((CHIP_N[c],) if CHIP_N[c] else ()))
+STRIP_MEASURE = ("#strip", ".strip-status", ".status-pill", "#status-text", "#status-text [translate=no]", "#active-brand-tag",
+                 "#strip-mark", ".chips", "#switch-btn", "#switch-btn .lbl", "#switch-btn .i", "#stop-btn", "#stop-btn .lbl",
+                 ".strip-actions", "#status-text .elapsed") + CHIP_MEASURE
+LAYOUT_MEASURE = ("#conditions", "#cond-list", "#cond-toggle", "#app-body", "#stage", ".stage-head", "#stage-brand", "#stage-handle",
+                  ".history-wrap", "#history", "#live-frame", "#live-bar", "#live-translated", "#live-original", "#live-meta",
+                  "#live-frame-tag", "#live-frame-corner", "#dock", ".dock-share", "#alert-panel", "#alert-body", "#flash-cell",
+                  "#flash-panel", "#comment-panel", "#comment-body", "#comment-list", "#share-panel", "#switch-panel")
+DESKTOP_MEASURE = (STRIP_MEASURE + LAYOUT_MEASURE + (".ctl-text", "#target-lang", TARGET_EXTRA_SELECTED, "#font-btn", "#font-ctl",
+                   "#switch-confirm") + HOME_LANG_MEASURE + HINT_MEASURE)
 GUARD_MEASURE = (".guard-bar", ".guard-bar-text", ".guard-drawer", ".guard-panes", ".guard-pane:not(.hidden)", ".comment-list",
-                 ".guard-state")
+                 ".cmt-list-wrap", "#comment-head-state", "#comment-switch")
 PHONE_MEASURE = (".status-pill", "#conn-text")
 FLOAT_MEASURE = (".f-root", "#f-caption", "#f-comments")
 
@@ -367,18 +353,23 @@ def _comments():
     ]
 
 
-def _alerts():
-    """三档报警。形状同 Pipeline：detector 的命中 + _alert_stamp + _count_alert。"""
+def _alerts(n=3):
+    """三档报警（n 大于 3 时按精确、变体、疑似的次序往后补，最坏数据用）。形状同 Pipeline：detector 的命中 + _alert_stamp + _count_alert。"""
     def alert(aid, tier, term, context):
         return {"type": "alert", "alert_id": aid, "term": term, "tier": tier, "matched": term,
                 "ts": NOW - 90 + aid * 10, "context": context, "streamer": STREAMER,
                 "session": "s1", "ui_clients": 1, "session_total": aid}
-    return [
+    out = [
         alert(1, "exact", "cura", "esta crema cura las manchas en una semana"),
         {"type": "alert_update", "alert_id": 1, "context_zh": CONTEXT_ZH, "failed": False, "why": ""},
         alert(2, "variant", "curan", "estas vitaminas curan todo"),
         alert(3, "fuzzy", "kura", "la crema kura rápido"),
     ]
+    tiers = ("exact", "variant", "fuzzy")
+    for aid in range(4, n + 1):
+        tier = tiers[aid % 3]
+        out.append(alert(aid, tier, "cura" + "n" * (aid % 4), "frase de ejemplo número {} que menciona la cura".format(aid)))
+    return out
 
 
 # ---- 组装 --------------------------------------------------------------------------------
@@ -511,15 +502,53 @@ def _home_selfcheck_fail(tmp):
                                  '#disk-list input[value="logs:old"]', "#disk-delete"])
 
 
-def _live_server(lang, tmp):
+# 最坏数据（新界面的状态条最挤的样子）：24 个字符的账号、两位数的人数和条数、最长的品牌名、报警和闪购都在要处理的状态、
+# 浮窗开着、目标语言是下拉最宽的那一种、已播时长两位数小时。账号、品牌是虚构的
+WORST_HANDLE = "demo_luna_lumaflor_store"
+WORST_BRAND = {"en": "Lumaflor Botanical Skincare Flagship Store Official Authorized Dealer",
+               "zh": "艾可美天然护肤旗舰店官方授权全国连锁母婴专营店"}
+WORST_VIEWERS = 12
+WORST_ALERTS = 11
+WORST_STOPPED = 14
+WORST_HOURS = 38
+BASE_SECONDS = 4521                    # 平常数据：已播 01:15:21
+
+
+def flash_state_many(n_stopped):
+    """flash_state() 的状态里再补商品，凑成 n_stopped 个「已停止」（小格上写「已停止 14」），别的不动。"""
+    state = flash_state()
+    stopped = [p for p in state["products"] if p["state"] == "stopped"]
+    have = len(stopped)
+    for i in range(n_stopped - have):
+        clone = copy.deepcopy(stopped[0])
+        for key in ("id", "product_id"):
+            if key in clone:
+                clone[key] = "{}-x{:02d}".format(clone[key], i)
+        clone["title"] = "Fictional Extra {:02d}".format(i)
+        state["products"].append(clone)
+    state["products_total"] = len(state["products"])
+    state["stuck_count"] = n_stopped
+    return state
+
+
+def _live_server(lang, tmp, variant=None):
     """直播中：主播 + 品牌 + 报警开 + 2 人在看 + 各种状态的字幕 + 场次分隔线 + 弹幕 +
-    三档报警带 why + 时钟间隙提示条。返回 (server, 不进缓存的实时消息)。"""
+    三档报警带 why + 时钟间隙提示条。返回 (server, 不进缓存的实时消息)。
+    variant："base" = 新界面的平常数据（已播时长、浮窗、闪购都有）；"worst" = 最坏数据（WORST_*）；None = 原来的 live-full。"""
+    worst = variant == "worst"
     server = _server(lang, tmp)
-    server.config.update(alerts_enabled=True, active_brand={"id": BRAND_ID, "name": BRAND_ZH},
-                         alerts_session={"session": "s1", "streamer": STREAMER, "total": 3},
-                         viewer=_share_on(2))
+    brand = {"id": BRAND_ID, "name": WORST_BRAND[lang] if worst else BRAND_ZH}
+    server.config.update(alerts_enabled=True, active_brand=brand,
+                         alerts_session={"session": "s1", "streamer": STREAMER, "total": WORST_ALERTS if worst else 3},
+                         viewer=_share_on(WORST_VIEWERS if worst else 2))
+    if variant:
+        server.config["session_started_at"] = time.time() - (WORST_HOURS * 3600 + 3725 if worst else BASE_SECONDS)
+        server.config["float_window"] = {"available": True, "open": worst}
+        server.config["flash_sale"] = flash_state_many(WORST_STOPPED) if worst else flash_state()
+    if worst:
+        server.config.update(room_url=room_url(WORST_HANDLE), brands={WORST_HANDLE: BRAND_ID}, target_lang=EXTRA_TARGET)
     _feed(server, [{"type": "status", "state": "live", "detail": ""}])
-    _feed(server, _captions() + _comments() + _alerts())
+    _feed(server, _captions() + _comments() + _alerts(WORST_ALERTS if worst else 3))
     whys = _alert_whys(server, "estas vitaminas curan todo")
     _clock_gap(server)
     live = whys + _health(server, dropped=3) + [_stats()]
@@ -714,6 +743,7 @@ def _guard_scenario(tmp, lang, name, *, live, state=None, clicks=()):
         sc_name = name + ("" if lang == "en" else "-zh")
         sc = _scenario(sc_name, "desktop", lang, _desktop_messages(server, lang, fresh), clicks=clicks)
         sc["measure"] = list(DESKTOP_MEASURE + GUARD_MEASURE)
+        sc["size"] = [1000, 600]        # 矮窗口：「留意」页里的名单、事件多到要在列表区里滚
         return sc
 
 
@@ -722,9 +752,9 @@ def _guard_scenarios(tmp):
     for lang in ("en", "zh"):
         out.append(_guard_scenario(tmp, lang, "home-guard", live=False, clicks=["#guard-head"],
                                    state={"backend": "claude", "status": "no_sdk"}))
-        out.append(_guard_scenario(tmp, lang, "live-guard", live=True, clicks=["#guard-state"]))
-        out.append(_guard_scenario(tmp, lang, "live-guard-marked", live=True, clicks=["#guard-state", "#guard-tab-marked"]))
-        out.append(_guard_scenario(tmp, lang, "live-guard-tripped", live=True, clicks=["#guard-state"],
+        out.append(_guard_scenario(tmp, lang, "live-guard", live=True, clicks=["#comment-tab-review"]))
+        out.append(_guard_scenario(tmp, lang, "live-guard-marked", live=True, clicks=["#comment-tab-review", "#guard-tab-marked"]))
+        out.append(_guard_scenario(tmp, lang, "live-guard-tripped", live=True, clicks=["#comment-tab-review"],
                                    state={"backend": "claude", "status": "tripped", "lag_sec": 14, "unreviewed": 6}))
     return out
 
@@ -921,16 +951,6 @@ def zh_quiet(scenario, name):
     return out
 
 
-def with_extra_target(scenario):
-    """同一个场景，hello 里的当前目标换成四种以外的 EXTRA_TARGET，名字加 EXTRA 后缀：页面照 web/app.js
-    showTargetLang 给下拉补一项 Bahasa Indonesia 并选中它，下拉是它最宽的样子。别的一个字节不动——
-    字幕回放里的 target_lang 仍是 en，页面不看它（直播中途从 en 换过去的中控就是这样）。"""
-    out = copy.deepcopy(scenario)
-    out["name"] = scenario["name"] + EXTRA
-    out["messages"][0]["config"]["target_lang"] = EXTRA_TARGET
-    return out
-
-
 def with_target_hint(scenario, name, target, pick):
     """同一个直播中场景，窗口 HINT_WIDTH 宽，当前目标换成 target；开页后只做一件事：在「字幕译成」里选 pick
     （另一种界面语言）。原场景的点击（同看、换主播）不做：那几个浮层和这个提示互斥，开着别的就量不到它。
@@ -946,7 +966,7 @@ def with_target_hint(scenario, name, target, pick):
 def resized(scenario, width, height=None):
     """同一个场景换一个窗口大小：live-full@1100 这样命名。"""
     out = copy.deepcopy(scenario)
-    out["name"] = "{}@{}".format(scenario["name"], width)
+    out["name"] = "{}@{}x{}".format(scenario["name"], width, height or scenario["size"][1])
     out["size"] = [width, height or scenario["size"][1]]
     return out
 
@@ -967,38 +987,14 @@ def build(tmp):
     flash = flash_state()
     out["live-float"] = with_float_button(out["live-full"], "live-float")
     out["live-flash"] = with_flash_button(out["live-float"], "live-flash", flash)
-    for base in ("live-full", "live-float", "live-flash"):
-        out[base + EXTRA] = with_extra_target(out[base])
-    for base in LIVE_BASES:
-        for width in LIVE_WIDTHS + NARROW_WIDTHS:
-            sc = resized(out[base], width)
-            out[sc["name"]] = sc
-    for base in FLASH_BASES:
-        for width in FLASH_WIDE_WIDTHS:
-            sc = resized(out[base], width)
-            out[sc["name"]] = sc
     out["home-flash"] = with_flash_button(out["home-idle"], "home-flash", flash)
     out["home-flash-zh"] = with_flash_button(out["home-zh"], "home-flash-zh", flash)
     for base in HOME_BASES:
-        for width in HOME_WIDTHS:
-            sc = resized(out[base], width)
+        for width, height in SIZES:
+            sc = resized(out[base], width, height)
             out[sc["name"]] = sc
-    # 中文页的浮窗按钮：满编（报警开）的 1000px 一档，和报警关着的六档（ZH_FLOAT_WIDTHS）；各有一份目标在四种以外的。
-    # 再各加一份带闪购按钮的（live-flash-zh*）：「浮窗」两个字的露法和不带的一样，「Aa」省出来的地方只多不少
     out["live-float-zh"] = with_float_button(out[CONTROL_ZH], "live-float-zh")
-    out["live-float-zh-quiet"] = zh_quiet(out["live-float-zh"], "live-float-zh-quiet")
-    out["live-flash-zh"] = with_flash_button(out["live-float-zh"], "live-flash-zh", flash)
-    out["live-flash-zh-quiet"] = with_flash_button(out["live-float-zh-quiet"], "live-flash-zh-quiet", flash)
-    for base in ("live-float-zh", "live-float-zh-quiet", "live-flash-zh", "live-flash-zh-quiet"):
-        out[base + EXTRA] = with_extra_target(out[base])
-    for base in ZH_FULL_BASES:
-        sc = resized(out[base], 1000)
-        out[sc["name"]] = sc
-    for base in ZH_QUIET_BASES:
-        for width in ZH_FLOAT_WIDTHS:
-            sc = resized(out[base], width)
-            out[sc["name"]] = sc
-    # 闪购浮层顶部那一排：英文页和中文满编的直播顶栏各一份（中文满编的品牌标签最长，顶栏最挤）
+    # 闪购浮层顶部那一排：英文页和中文满编的直播画面各一份
     for kind in FLASH_CTL_KINDS:
         state = flash_ctl_state(kind)
         for base in ("live-float", "live-float-zh"):
@@ -1006,4 +1002,6 @@ def build(tmp):
             out[sc["name"]] = sc
     for name, (base, target, pick) in HINTS.items():
         out[name] = with_target_hint(out[base], name, target, pick)
+    from tests.i18n_dom import layout_scenarios
+    out.update(layout_scenarios.build(tmp))
     return out

@@ -19,9 +19,13 @@
     for (var p = el.parentElement; p; p = p.parentElement) if (isData(p)) return true;
     return false;
   }
-  function mirrorsData(el, v) {                   // 属性只是把自己里面 translate=no 那段数据原样再写一遍（#active-brand-tag 的 title 就是品牌名）
-    var marked = el.querySelectorAll('[translate="no"]');
-    for (var i = 0; i < marked.length; i++) if (marked[i].textContent === v) return true;
+  function mirrorsData(el, v) {                   // 属性只是把自己里面 translate=no 那段数据原样再写一遍（#active-brand-tag 的 title 就是品牌名）；
+    var marked = el.querySelectorAll('[translate="no"]');   // 或者是「标签 · 数据」：标签那一半不含 CJK、数据那一半原样等于里面的数据（品牌 · 名字 / Brand · {name}）
+    var cut = v.indexOf(" · "), label = cut > 0 ? v.slice(0, cut) : null, rest = cut > 0 ? v.slice(cut + 3) : null;
+    for (var i = 0; i < marked.length; i++) {
+      if (marked[i].textContent === v) return true;
+      if (label !== null && !CJK.test(label) && marked[i].textContent === rest) return true;
+    }
     return false;
   }
   function where(el) {
@@ -31,6 +35,41 @@
     }
     return parts.join(" > ");
   }
+  // 量一个元素：位置、尺寸、文字宽（Range，抓省略号）、能不能点到（中心点上最上面的就是它或它里面的东西）、在不在窗口里。
+  // 供终局扫描和场景里的 mark 步骤共用（fake_ws.js 经 window.__I18N_MEASURE 调）
+  function record(el) {
+    var r = el.getBoundingClientRect();
+    var cs = getComputedStyle(el), rg = document.createRange();
+    rg.selectNodeContents(el);
+    var inner = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+              - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+    var vw = window.innerWidth, vh = window.innerHeight, hit = false, over = "";
+    if (r.width > 0 && r.height > 0) {
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      if (cx >= 0 && cy >= 0 && cx < vw && cy < vh) {
+        var top = document.elementFromPoint(cx, cy);
+        hit = !!top && (top === el || el.contains(top));
+        if (!hit && top) over = top.tagName.toLowerCase() + (top.id ? "#" + top.id : "") + (top.className && top.className.baseVal === undefined ? "." + String(top.className).split(" ")[0] : "");
+      }
+    }
+    return { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, width: r.width, right: r.right, left: r.left,
+             textWidth: rg.getBoundingClientRect().width, innerWidth: inner,
+             height: r.height, top: r.top, bottom: r.bottom, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
+             scrollTop: el.scrollTop, hit: hit, over: over, disabled: !!el.disabled, cmdLock: el.getAttribute("data-cmd-lock"), confirm: el.getAttribute("data-confirm"),
+             inView: r.width > 0 && r.height > 0 && r.left >= -0.5 && r.top >= -0.5 && r.right <= vw + 0.5 && r.bottom <= vh + 0.5,
+             text: (el.textContent || "").trim().slice(0, 60), cls: el.getAttribute("class") || "" };
+  }
+  window.__I18N_MEASURE = {
+    one: function (sel) { var el = document.querySelector(sel); return el ? record(el) : null; },
+    many: function (sel) { return [].slice.call(document.querySelectorAll(sel)).map(record); },
+    // 滚到看得见再量（点得到的判断：用户可以滚过去）
+    reach: function (sel) {
+      return [].slice.call(document.querySelectorAll(sel)).map(function (el) {
+        if (el.getBoundingClientRect().width > 0) el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        return record(el);
+      });
+    }
+  };
   setTimeout(function () {
     var out = { cjk: [], bridge: [], confirms: [], measure: {} };
     var w = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
@@ -49,26 +88,16 @@
     (rec.confirms || []).forEach(function (t) { if (CJK.test(t)) out.cjk.push({ at: "confirm", text: t.slice(0, 80) }); });
     out.bridge = rec.bridge || [];
     out.confirms = rec.confirms || [];               // 全部原生弹窗（不论语言）：用来核对场景里的点击真的点到了
-    ((window.__SCENARIO || {}).measure || []).forEach(function (sel) {
-      var el = document.querySelector(sel);
-      if (!el) { out.measure[sel] = null; return; }
-      var r = el.getBoundingClientRect();
-      // scrollWidth/clientWidth 是取整后的整数：文字只比盒子宽零点几个像素时两者相等，
-      // 可 text-overflow 已经用「…」换掉了最后几个字母（PR #70 在 1000px 实测过）。
-      // Range 量的是排好版的文字本身（省略号只影响绘制，不改排版宽度），与盒子的
-      // 内容宽度按小数比较才抓得到。内容宽度 = 盒子宽 - 左右内边距 - 左右边框
-      var cs = getComputedStyle(el), rg = document.createRange();
-      rg.selectNodeContents(el);
-      var inner = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
-                - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
-      out.measure[sel] = { scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, width: r.width, right: r.right,
-                           textWidth: rg.getBoundingClientRect().width, innerWidth: inner,
-                           // 竖向的几项：弹幕留意的抽屉高度、列表区会不会滚（tests/test_i18n_dom.py 的 guard 抽屉那条）
-                           height: r.height, top: r.top, bottom: r.bottom, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight };
-    });
+    var M = window.__I18N_MEASURE;
+    ((window.__SCENARIO || {}).measure || []).forEach(function (sel) { out.measure[sel] = M.one(sel); });
+    out.all = {};
+    ((window.__SCENARIO || {}).measureAll || []).forEach(function (sel) { out.all[sel] = M.many(sel); });
+    out.doc = { scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
+                bodyScrollWidth: document.body.scrollWidth };
+    out.marks = rec.marks || [];
     out.viewport = { width: window.innerWidth, height: window.innerHeight };
     var s = document.createElement("script");
     s.type = "application/json"; s.id = "i18n-scan"; s.textContent = JSON.stringify(out);
     document.body.appendChild(s);
-  }, 2500);
+  }, (window.__SCENARIO || {}).scanAt || 2500);
 })();

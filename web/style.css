@@ -184,6 +184,9 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
   --dock-fill-min: 160px;   /* 弹幕展开时列表最少这么高 */
   --dock-floor: 96px;       /* 报警、闪购展开时内容最少这么高 */
   --cond-max: 40vh;         /* 状态行展开后最高占窗口四成，再多在里面滚 */
+  --home-w: 872px;          /* 首页那一列最宽（设计 tokens.css）；更窄的窗口里它跟着缩，两边各留 16px */
+  --sp-1: 2px; --sp-2: 4px; --sp-3: 6px; --sp-4: 8px; --sp-5: 10px; --sp-6: 12px; --sp-7: 14px; --sp-8: 16px; --sp-9: 24px; --sp-10: 30px;   /* 设计的间距台阶 */
+  --h-control-lg: 44px;     /* 首页的输入框和开始 */
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
 }
 @media (max-width: 599.98px) {
@@ -834,7 +837,7 @@ body:not(.home) .cap.on-air { display: none; }
 .cap > .orig { order: 2; }
 /* 待机首页（停止后留着上一场字幕）跟 .start-panel 同宽、居中，不再出现「面板 600 /
    字幕 760」两条左边线（designer.md #6）；直播中占满字幕区的宽 */
-body.home .cap, body.home .session-sep { max-width: 600px; margin-left: auto; margin-right: auto; }
+body.home .cap, body.home .session-sep { max-width: var(--home-w); margin-left: auto; margin-right: auto; }
 
 .cap .meta {
   /* 时间戳/语言码本身是纯数字或拉丁字母，但 state-chip 里可能出现中文
@@ -867,16 +870,16 @@ body.home .cap, body.home .session-sep { max-width: 600px; margin-left: auto; ma
 .cap .orig { margin-top: 2px; }
 
 /* ---------- 启动面板（待机首页） ----------
-   一列 600px，从上到下：标题区 → 输入框 + 开始 → 常用选项 → 最近直播间 → 设置分组。
+   一列最宽 872px（设计的 --home-w），从上到下见下面「首页（第三步）」那几节。
    只有「开始翻译」是蓝色实心，其余一律灰/白，视线只落在一个主要动作上。 */
 .start-panel {
-  max-width: 600px;
-  margin: clamp(32px, 7vh, 72px) auto 48px;
+  width: min(var(--home-w), 100%);
+  margin: var(--sp-8) auto var(--sp-8);
 }
 
 .start-panel h2 { font-size: var(--fs-title); line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 /* 标题和「输入说明」ⓘ 并排居中。ⓘ 不放进 <h2> 里：它会进标题的无障碍名称，读屏会念成「输入……输入说明」 */
-.sp-title { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.sp-title { display: flex; align-items: center; justify-content: flex-start; gap: 2px; min-width: 0; }
 /* 界面语言的两段切换（index.html #lang-quick，用户 2026-10-29）：第三步起在状态条最右边，只在首页显示（见「首页（第三步）」那一节）。
    样子照设计的分段控件：一圈 --line-control 内描边，选中的那段 --raised 底、同色内描边、字加粗（段前的小绿点会让宽度变，这一步不加） */
 .lang-quick {
@@ -1289,7 +1292,7 @@ body:not(.home) .copyright.noting #app-version {
 /* 停止后留在 #history 里的上一场字幕：跟 .start-panel 同宽、同一条左边线
    （见 body.home .cap 的 600px 覆写），不用 .group-title 默认的 0 4px 内边距——
    那 4px 本来就是本次一起去掉的对不齐来源之一（designer.md #6） */
-.prev-caps-title { max-width: 600px; margin: 0 auto 8px; padding: 0; }
+.prev-caps-title { margin: 0; padding: 0; }
 /* 描边跟输入框/下拉统一，理由同上面的 .recent-chip（designer.md #12） */
 .group { background: var(--surface); border-radius: var(--r-group); overflow: hidden; box-shadow: var(--ring); }
 .set-item { position: relative; }
@@ -1808,13 +1811,6 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 .engine-note.warn { color: var(--warn-fg); }
 
-/* 引擎被回退：摘要（#engine-active）前面加一个小三角，跟文字「已回退 · …」
-   一起说明状态，不是只靠摘要行标橙（designer.md #1，见 app.js renderEngine） */
-.set-fallback-icon {
-  display: inline-block; width: 12px; height: 12px; margin: 0 3px -1px 0;
-  color: var(--orange); flex: none;
-}
-
 /* ---------- 观众弹幕（停靠栏第三格） ----------
    标题行：灯、观众弹幕、状态（评论流状态 · 留意方式；收起时有要留意的变黄）、「⋯」（清空弹幕）、收起/查看。
    下面：子行（评论流没连上时的那句、熔断后的「本场重新启用」）、「弹幕 / 留意」两项切换、列表（或「留意」那一页）。
@@ -2290,3 +2286,132 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   /* 框里的原文不小于历史里的原文（这一档默认字号 26，0.42 倍只有 11px） */
   .live-original { font-size: max(calc(var(--sub-size) * 0.42), calc(14px * var(--cap-scale))); }
 }
+
+/* ---------- 首页（第三步）：样子 ----------
+   照设计 components.css 的 home 几节：取景框、自检结论、最近直播间、模块卡片和它的展开区、记录与系统的列表、上一场字幕的标题行、页脚。
+   结构上的（谁显示、几列、展开区的 order 和直角）在上面「首页（第三步）：结构」那一节，这里只加样子。
+   所有文字折行不截断（最坏数据：24 字符账号、长品牌、长引擎名、英文）；最低 Safari 15.4：不用容器查询、:has、color-mix()、毛玻璃 */
+body.home .history { padding: 4px var(--sp-8) var(--sp-9); }
+/* 状态条：字标和状态词之间一道发丝线（设计 .home-top .stream）；中英切换在最右边 */
+.wordmark { flex: none; font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; color: var(--text); }
+body.home .strip-status .status-pill { height: var(--sp-9); padding-left: var(--sp-6); border-left: 1px solid var(--hairline); }
+#lang-quick { margin-left: auto; }
+
+/* 取景框：四角 18px、里面 16px（下面 30px，让下面两个角离开下拉）；标题的右边是自检结论，右边贴着框的右边线 */
+.field-frame { padding: var(--sp-8) var(--sp-8) var(--sp-10); }
+.field-frame .tick { width: 18px; height: 18px; }
+.field-frame .tick.tl { border-top-left-radius: 6px; }
+.field-frame .tick.bl { border-bottom-left-radius: 6px; }
+.field-frame .tick.br { border-bottom-right-radius: 6px; }
+.ff-head { align-items: flex-start; gap: var(--sp-6); margin: 0 calc(-1 * var(--sp-8)) var(--sp-7) 0; }
+.ff-head .sp-title { flex: 1 1 auto; align-items: flex-start; }
+.ff-head h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ff-head .help-btn { margin-top: 2px; flex: none; }
+.verdict {
+  flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); max-width: 60%;
+  margin-top: var(--sp-1); padding: 0; border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: var(--fs-callout); line-height: 1.4; color: var(--text-2); text-align: right;
+}
+.verdict-text { text-decoration: underline; text-decoration-color: var(--line-control); text-underline-offset: 2px; overflow-wrap: anywhere; }
+.verdict.warn .verdict-text { color: var(--attention); font-weight: 600; }
+.verdict.fail .verdict-text { color: var(--critical); font-weight: 600; }
+.verdict:hover .verdict-text { color: var(--text); }
+.verdict.warn:hover .verdict-text { color: var(--attention); }
+.verdict.fail:hover .verdict-text { color: var(--critical); }
+.verdict:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 2px; }
+body.reconnecting .verdict-text, body.offline .verdict-text { text-decoration: none; }
+body.reconnecting .verdict.warn .verdict-text, body.reconnecting .verdict.fail .verdict-text { color: var(--text-3); font-weight: 400; }
+body.offline .verdict-text { text-decoration: none; }
+
+/* 输入框和开始：44px 高；输入框里的地址用等宽字，放不下时在框里结尾省略（编辑时可滚） */
+.sp-input-row { gap: var(--sp-5); }
+#room-input { height: var(--h-control-lg); padding: 0 var(--sp-7); font-family: var(--mono); font-size: var(--fs-body); text-overflow: ellipsis; }
+#room-input::placeholder { font-family: var(--mono); }
+#start-btn { height: var(--h-control-lg); padding: 0 var(--sp-9); font-size: 15px; flex: none; }
+.field-error { margin-top: var(--sp-3); }
+.sp-model-hint { margin-top: var(--sp-5); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-6); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); border-radius: var(--r-control); }
+.sp-help { margin-top: var(--sp-5); }
+/* 主播语言、品牌：窄了折行。品牌、下拉、文件夹按钮是一组（.sp-opt），整组一起折，文件夹按钮不会单独落一行 */
+.sp-options { gap: var(--sp-4) var(--sp-8); margin-top: var(--sp-6); font-size: var(--fs-callout); color: var(--text-2); }
+.sp-opt { flex-wrap: nowrap; max-width: 100%; min-width: 0; }
+.sp-opt select { min-width: 0; }
+.sp-opt .icon-btn { margin-left: calc(-1 * var(--sp-2)); }
+#brand-empty-hint { flex: 1 0 100%; max-width: none; margin-top: 0; }
+
+/* 最近直播间：一行 —— 标签、账号（等宽）、右边「清除记录」；放不下就折行，账号不截断 */
+.start-panel .recent-rooms { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin-top: var(--sp-7); }
+.start-panel .recent-head, .start-panel .recent-list { display: contents; }
+.start-panel .recent-label { order: 0; margin-right: var(--sp-3); font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
+.start-panel .recent-chip { order: 1; height: auto; min-height: var(--h-control); padding: var(--sp-2) var(--sp-6); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; text-align: left; font-size: var(--fs-callout); }
+.start-panel .recent-clear { order: 2; margin-left: auto; padding: var(--sp-2) 0; font-size: var(--fs-callout); }
+
+/* 分区标题（模块、记录与系统、上一场字幕）：13px 600 --text-2 */
+.group-title, .prev-caps-title { margin: 0 0 var(--sp-5); font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
+#modules, #records { margin-top: var(--sp-8); }
+
+/* 模块卡片：surface 底、1px 发丝边、14px 圆角；按钮的默认样子全部重置；字一律折行 */
+.tiles { gap: var(--sp-4); align-items: stretch; }
+.tile {
+  appearance: none; -webkit-appearance: none; box-sizing: border-box; min-width: 0; margin: 0;
+  display: flex; flex-direction: column; align-items: stretch; text-align: left;
+  padding: var(--sp-6) var(--sp-6) var(--sp-7);
+  background: var(--surface); color: var(--text); border: 1px solid var(--hairline); border-radius: var(--r-group);
+  font: inherit; cursor: pointer;
+}
+.tile:hover { background: var(--row-hover); }
+.tile:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.tile .ti { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); }
+.tile .ti .go { width: var(--sp-7); height: var(--sp-7); }
+.tile .tn { margin-top: var(--sp-5); font-size: var(--fs-body); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.tile .ts { display: flex; align-items: flex-start; gap: var(--sp-4); margin-top: var(--sp-2); font-size: var(--fs-callout); line-height: 1.4; }
+.tile .ts .lamp { margin-top: calc((1.4em - var(--lamp)) / 2); }
+.tile .tile-state { min-width: 0; overflow-wrap: anywhere; }
+.tile .tv { margin-top: var(--sp-4); font-size: var(--fs-footnote); line-height: 1.4; color: var(--text-2); min-height: calc(2 * 1.4em); }
+.tile .tile-line { display: block; overflow-wrap: anywhere; }
+/* 选中的卡片和它的展开区共用一圈 1px 墨色边：卡片往下盖过展开区上沿 1px，边线不断；箭头转下；不加绿点（设计第 3 条） */
+.tile.sel {
+  position: relative; z-index: 1; border-color: var(--ink); border-bottom-color: transparent; background: var(--surface);
+  border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+  margin-bottom: calc(-1 * (var(--sp-4) + 1px)); padding-bottom: calc(var(--sp-7) + var(--sp-4) + 1px);
+}
+.tile.sel .ti .go { transform: rotate(90deg); }
+.tile-area {
+  min-width: 0; background: var(--surface); border: 1px solid var(--ink); border-radius: var(--r-group);
+  padding: var(--sp-6) var(--sp-8) var(--sp-8); overflow-wrap: anywhere;
+}
+.tile-area > :first-child { margin-top: 0; }
+.tile-area .set-sub { margin: var(--sp-2) 0 var(--sp-2); font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
+.tile-area .flash-remind { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--hairline); }
+.tile-area .flash-remind > .set-sub { margin-top: 0; }
+/* 手机同看的展开区：#share-panel 自己的标题行和卡片名重复，只留成一行小字（名字、ⓘ、状态）不再当标题，内容一点没动 */
+#share-area .share-panel { padding: 0; background: transparent; box-shadow: none; border: 0; }
+#share-area .share-head { margin-bottom: var(--sp-3); }
+#share-area .share-title { font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
+#share-area .share-state { font-size: var(--fs-callout); }
+#share-area .share-desc:first-of-type, #share-area .share-live-note + .share-desc { margin-top: 0; }
+/* 「开始同看」：开始翻译是首页唯一的实心按钮，这里画成描边（设计 phone-viewing）；开着以后同一颗是「停止」的位置另有按钮，不受影响 */
+#share-area #share-toggle { margin-top: var(--sp-6); background-color: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control); font-weight: 500; }
+#share-area #share-toggle:hover { background-color: var(--surface); opacity: 1; }
+#share-area #share-toggle:disabled { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); }
+/* 闪购的展开区里 #flash-panel 还带着停靠栏里的内边距，在这里贴边 */
+#flash-area #flash-panel { padding: 0; }
+
+/* 记录与系统：不是卡片，是一条发丝线下面的列表；左边没有图标；行可以长高，摘要折行靠右不截断 */
+#records .group { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; border-top: 1px solid var(--hairline); }
+#records .set-icon { display: none; }
+#records .set-item { border-bottom: 1px solid var(--hairline); }
+#records .set-item + .set-item::before { display: none; }
+#records .set-row { padding: var(--sp-3) var(--sp-1) var(--sp-3) var(--sp-4); gap: var(--sp-6); font-size: 15px; }
+#records .set-name { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+#records .set-value { flex: 1 1 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; font-size: var(--fs-callout); }
+#records .set-body { padding: 0 var(--sp-4) var(--sp-8); }
+
+/* 上一场字幕：标题在左、清空在右 */
+.prev-caps-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); max-width: var(--home-w); margin: 0 auto var(--sp-3); }
+.prev-caps-head .prev-caps-title { margin: 0; }
+.prev-caps-head #clear-btn { margin-right: calc(-1 * var(--sp-4)); font-size: var(--fs-callout); }
+
+/* 页脚：12px --text-2 */
+body.home .copyright:not(.noting) { font-size: var(--fs-footnote); color: var(--text-2); }
+body.home .copyright:not(.noting) a, body.home .copyright:not(.noting) #app-version { color: var(--text-2); }
+body.home .copyright:not(.noting) a:hover, body.home .copyright:not(.noting) #app-version:hover { color: var(--text); }

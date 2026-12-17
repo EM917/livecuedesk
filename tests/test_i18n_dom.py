@@ -767,7 +767,7 @@ def test_home_strip_and_caption_menu_fit_at_every_width(dom, base, size):
 
     need((result["viewport"]["width"], result["viewport"]["height"]) == (w, h), "窗口不是 {}×{}：{}".format(w, h, result["viewport"]))
     need(doc["scrollWidth"] <= doc["clientWidth"], "整页横向溢出 {}".format(doc))
-    strip, status, chips, actions = got["#strip"], got[".strip-status"], got[".chips"], got[".strip-actions"]
+    strip, status, chips = got["#strip"], got[".strip-status"], got[".chips"]
     need(_vis(strip) and strip["scrollWidth"] <= strip["clientWidth"], "#strip 溢出 {}".format(strip))
     text = got["#status-text"]
     need(_vis(text) and text["textWidth"] <= text["innerWidth"] + 0.01, "状态字被省略号截了 {}".format(text))
@@ -1052,18 +1052,10 @@ def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
 
 
 # 中文页的「浮窗」按钮（web/style.css 的 html[lang^="zh"] 那一段，docs/i18n-style.md §4.2）：
-# 宽度 -> (两个字露出, 图标露出)。1000–1100 和 1140–1399 去图标露字；1101 起「手机同看」露出文字，
-# 按钮带字会超出余量，仍是只有图标；1400 起图标加文字
 def _body_classes(html):
     """--dump-dom 里 <body> 开标签上的类（顺序不论）。"""
     tag = re.search(r"<body\b[^>]*>", html)
     return _classes(tag.group(0)) if tag else []
-
-
-ZH_FLOAT_SHAPE = {1000: (True, False), 1100: (True, False), 1101: (False, True),
-                  1140: (True, False), 1399: (True, False), 1400: (True, True)}
-
-
 
 
 @needs_chrome

@@ -939,18 +939,6 @@ def with_flash_button(scenario, name, state):
     return out
 
 
-def zh_quiet(scenario, name):
-    """中文的直播中场景，报警关着（顶栏没有「报警开」标签）、品牌是 ZH_QUIET_BRAND：「浮窗」两个字才露得出来。
-    live-full-zh 是满编（报警开、BRAND_ZH），顶栏已经满了，按钮在那里是只有图标（has-alert-tag）；
-    docs/i18n-style.md §4.2 的余量表按这里的基线算（报警关、品牌标签约 143px）。"""
-    out = copy.deepcopy(scenario)
-    out["name"] = name
-    config = out["messages"][0]["config"]
-    config["alerts_enabled"] = False
-    config["active_brand"] = {"id": BRAND_ID, "name": ZH_QUIET_BRAND}
-    return out
-
-
 def with_target_hint(scenario, name, target, pick):
     """同一个直播中场景，窗口 HINT_WIDTH 宽，当前目标换成 target；开页后只做一件事：在「字幕译成」里选 pick
     （另一种界面语言）。原场景的点击（同看、换主播）不做：那几个浮层和这个提示互斥，开着别的就量不到它。

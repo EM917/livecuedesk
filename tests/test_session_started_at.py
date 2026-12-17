@@ -6,9 +6,12 @@
 * 手机同看、浮窗不给：手机的白名单没有 config 这一类，浮窗只拿 FLOAT_CONFIG_KEYS。
 """
 import asyncio
+import json as _json
+import time as _time
 from pathlib import Path
 
-from app import viewer
+from app import crash_exit, viewer
+from app import settings as settings_mod
 from app.pipeline import Pipeline
 from app.server import FLOAT_CONFIG_KEYS, CaptionServer
 
@@ -98,12 +101,6 @@ def test_start_stream_and_demo_clear_it_for_the_new_session():
 
 
 # ---- 复查后第 1 轮：一键更新恢复、崩后恢复算同一场（记号里带着开播时间就接着用） ----
-
-import json as _json
-import time as _time
-
-from app import crash_exit
-from app import settings as settings_mod
 
 URL = "https://www.tiktok.com/@someone/live"
 

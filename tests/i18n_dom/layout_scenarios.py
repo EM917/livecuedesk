@@ -94,7 +94,7 @@ def _scroll_steps():
     mk = lambda name: {"mark": name, "sel": ["#history", "#jump-latest", "#live-bar"]}      # noqa: E731
     return [
         {"wait": 300}, {"push": many}, {"wait": 400}, {"scroll": "#history", "top": "bottom"}, {"wait": 200},
-        {"push": [cap(150, "uno", src="en", target="en")]}, {"wait": 300}, mk("follow-before"), 
+        {"push": [cap(150, "uno", src="en", target="en")]}, {"wait": 300}, mk("follow-before"),
         {"push": [cap(151, "dos", src="en", target="en")]}, {"wait": 300}, mk("follow-after"),
         {"scroll": "#history", "top": 0}, {"wait": 300}, mk("up-before"),
         {"push": [cap(152, "tres", src="en", target="en")]}, {"wait": 400}, mk("up-after"),

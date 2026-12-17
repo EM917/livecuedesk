@@ -258,11 +258,47 @@
   var recapSummaryEl = document.getElementById("recap-summary");
   var recapSelect = document.getElementById("recap-select");
   var recapView = document.getElementById("recap-view");
-  // 设置里「闪购提醒」一行（app/pipeline_flash_remind.py 的总开关）：默认收起、永不自动展开（CLAUDE.md 第六条）
-  var flashRemindHead = document.getElementById("flash-remind-head");
-  var flashRemindBody = document.getElementById("flash-remind-body");
+  // 「闪购提醒」（app/pipeline_flash_remind.py 的总开关）：第三步起是闪购卡片展开区里常显的一小组（#flash-remind-card）
   var flashRemindToggle = document.getElementById("flash-remind-toggle");
-  var flashRemindSummaryEl = document.getElementById("flash-remind-summary");
+  var flashRemindSummaryEl = document.getElementById("flash-remind-summary");   // 第三步起在闪购卡片上：「闪购提醒：开启」（设计 T8）
+  // ---- 首页（第三步）：取景框右上角的自检结论、模块卡片、上一场字幕的标题行 ----
+  // 卡片和它的展开区：字幕 = #engine-head / #engine-body，弹幕留意 = #guard-head / #guard-body，违禁词报警 = #watch-head / #watch-body
+  // （以前设置分组里的行头和行身，id 照旧），闪购 = #flash-tile / #flash-area，手机同看 = #share-tile / #share-area。
+  // 外面那层 .tile-card 只管这一张在不在（#guard-card、#flash-tile-card 会整张藏起来）
+  var scVerdict = document.getElementById("selfcheck-verdict");
+  var scVerdictText = document.getElementById("selfcheck-verdict-text");
+  var scVerdictLamp = document.getElementById("selfcheck-verdict-lamp");
+  var tilesEl = document.getElementById("tiles");
+  var engineCard = document.getElementById("engine-card");
+  var engineTileLamp = document.getElementById("engine-tile-lamp");
+  var engineTileState = document.getElementById("engine-tile-state");
+  var captionsTileLang = document.getElementById("captions-tile-lang");
+  var watchCard = document.getElementById("watch-card");
+  var watchTileLamp = document.getElementById("watch-tile-lamp");
+  var guardTileLamp = document.getElementById("guard-tile-lamp");
+  var guardTileState = document.getElementById("guard-tile-state");
+  var flashTileCard = document.getElementById("flash-tile-card");
+  var flashTile = document.getElementById("flash-tile");
+  var flashTileLamp = document.getElementById("flash-tile-lamp");
+  var flashTileState = document.getElementById("flash-tile-state");
+  var flashArea = document.getElementById("flash-area");
+  var flashRemindCard = document.getElementById("flash-remind-card");
+  var shareTileCard = document.getElementById("share-tile-card");
+  var shareTile = document.getElementById("share-tile");
+  var shareTileLamp = document.getElementById("share-tile-lamp");
+  var shareTileState = document.getElementById("share-tile-state");
+  var shareArea = document.getElementById("share-area");
+  var prevCapsHead = document.getElementById("prev-caps-head");
+  // 卡片上那一行灯和状态字：tone 是 "on"（绿）/ "warn"（黄）/ "fail"（红）/ ""（空心）。卡片本身带同名的类，样式据此给状态字上色。
+  // text 为 null 时不碰字（字由别处写，例如违禁词报警的 #watch-mode）
+  function paintTile(tile, lamp, stateEl, tone, text) {
+    if (lamp) lamp.className = "lamp" + (tone ? " " + tone : "");
+    if (tile) {
+      tile.classList.toggle("warn", tone === "warn");
+      tile.classList.toggle("fail", tone === "fail");
+    }
+    if (stateEl && text != null && stateEl.textContent !== text) stateEl.textContent = text;
+  }
   var wantedRecapId = "latest";    // 页面等的是哪一场的回包："latest" 或场次 id；回包带 asked，对不上的是迟到的旧回包，丢掉
 
   // ---- 状态行：几根提示条统一成一张清单（web/conditions.js） ----
@@ -366,13 +402,11 @@
       setRowOpen(row, body, body.classList.contains("hidden"));
     });
   }
-  bindRow(engineHead, engineBody);
-  bindRow(watchHead, watchBody);
-  bindRow(guardHead, guardBodyEl);        // 弹幕留意：默认收起，永不自动展开（会自己展开的只有自检和翻译引擎）
+  // 翻译引擎、违禁词报警、弹幕留意第三步起是首页的模块卡片（一次开一张），开合见下面「首页的模块卡片」（selectTile）；
+  // 闪购提醒那一组在闪购卡片的展开区里常显，不再开合
   bindRow(inputHelpBtn, inputHelp);
   bindRow(langHead, langBody);
   bindRow(transcriptHead, transcriptBody);
-  bindRow(flashRemindHead, flashRemindBody);
   // 每场回顾（#recap-card）不用 bindRow：展开时还要向后端要整页数据。先读这一刻是不是收着的，再改开合，
   // 再发 recap_get（不带 id = 最近一场）。每次展开都回到最近一场（选过某一场、收起、再展开也一样）；永不自动展开
 
@@ -380,8 +414,9 @@
   // 127.0.0.1；这张卡片只发/收 viewer_share / viewer_rotate，看不到任何观众数据
   //
   // 卡片以前挂在 #start-panel 下面，直播开始后整块面板被隐藏，中控恰恰是在
-  // 直播中才想扫码给同事看，却找不到入口。现在卡片单独放进 #share-panel，
-  // 由顶栏的 #share-btn 开关，跟直播状态无关，待机/直播都能点开。
+  // 直播中才想扫码给同事看，却找不到入口。现在卡片单独放进 #share-panel：
+  // 直播中由状态条的 #share-btn 开关（整列面板）；首页（第三步起）整个 #share-panel 挪进模块卡片「手机同看」的展开区，
+  // 跟着卡片开合（placeMovables）。待机、直播都看得到。
   var shareBtn = document.getElementById("share-btn");
   var shareBtnText = document.getElementById("share-btn-text");
   var shareBtnCount = document.getElementById("share-btn-count");
@@ -708,6 +743,7 @@
   // 目标语言以服务端为准（跟随 --target 启动参数），UI 切换即时生效但不做本地持久化
   targetSel.addEventListener("change", function () {
     send({ type: "set_target", value: targetSel.value });
+    paintCaptionsTile();
     // 选的是另一种界面语言（英文界面选了中文、中文界面选了 English）：多半是把它当成了界面语言，就地说一声
     showTargetHint(captionsLangHint(UI_LANG, targetSel.value));
   });
@@ -793,7 +829,23 @@
       targetSel.appendChild(added);
     }
     targetSel.value = value;
+    paintCaptionsTile();
   }
+
+  // 首页「字幕」卡片上的「字幕译成{语言}」（设计 T7）：语言名就是下拉里选中那一项的字（各语言的自称，是数据，标 translate="no"）
+  function paintCaptionsTile() {
+    if (!captionsTileLang || !targetSel) return;
+    var opt = targetSel.options ? targetSel.options[targetSel.selectedIndex] : null;
+    var name = opt && opt.textContent ? String(opt.textContent).trim() : "";
+    if (!name) name = targetSel.value || "";
+    captionsTileLang.textContent = "";
+    if (!name) return;
+    var parts = L("字幕译成{lang}", "Captions in {lang}").split("{lang}");
+    if (parts[0]) captionsTileLang.appendChild(document.createTextNode(parts[0]));
+    captionsTileLang.appendChild(nameSpan(name));
+    if (parts[1]) captionsTileLang.appendChild(document.createTextNode(parts[1]));
+  }
+  paintCaptionsTile();
 
   // 「清空字幕」按钮本身，以及停止后停留在待机首页的「上一场字幕」小标题，
   // 都只在 #history 里确实还有 .cap 时才该出现（pm.md #8、designer.md #6）。
@@ -803,6 +855,8 @@
     var hasCaps = !!historyEl.querySelector(".cap");
     if (clearBtn) clearBtn.classList.toggle("hidden", !hasCaps);
     if (prevCapsTitle) prevCapsTitle.classList.toggle("hidden", streamActive || !hasCaps);
+    // 标题行的外层（首页时「清空字幕」挪在它右边）同一个条件
+    if (prevCapsHead) prevCapsHead.classList.toggle("hidden", streamActive || !hasCaps);
   }
 
   // 只清这一页的字幕：点「清空」、hello 重建前的清场、别的页面点了清空后的同步，都走这里
@@ -1841,7 +1895,8 @@
     updateFloatBtn();       // 浮窗按钮跟换主播同一条显示规则
     updateAlertModeTag();   // 报警小格和那一格只在连接中/直播中露出，别的状态下退回隐藏
     updateActiveBrandTag(); // 本场品牌标签同一个显示条件，见该函数注释
-    syncFlashShown();       // 闪购那一格：直播中按它自己的开合，首页按整列面板开没开
+    syncFlashShown();       // 闪购那一格：直播中按它自己的开合，首页按闪购卡片选中没有
+    syncHomeSheet();        // 首页报警整列面板和报警小格的 aria-expanded（首页看整列面板，直播中看那一格）
     syncCaptionDependentUi(); // 「上一场字幕」标题只在首页才显示，随 streamActive 变化
     syncConnectHint(state);
     refreshCommentPanel();
@@ -3758,10 +3813,14 @@
   function syncGuardSettings() {
     if (!guardCard) return;
     var st = guardState;
-    guardCard.classList.toggle("hidden", !st);         // 老后端没有这个功能：整行不出现
+    var wasShown = !guardCard.classList.contains("hidden");
+    guardCard.classList.toggle("hidden", !st);         // 老后端没有这个功能：整张卡片不出现
+    if (wasShown !== !!st) syncTiles();                // 卡片多了、少了一张：重排第几张（正开着它时悄悄收起）
     if (!st) return;
     var nMarked = Object.keys(guardMarked).length;
-    guardSummaryEl.textContent = guardSummary(st, nMarked);
+    // 卡片上：开关的「开启 / 关闭」、下面「只用规则 · 关注 N 人」（设计 T9）
+    paintTile(guardHead, guardTileLamp, guardTileState, st.enabled ? "on" : "", st.enabled ? L("开启", "On") : L("关闭", "Off"));
+    guardSummaryEl.textContent = guardTileDetail(st, nMarked);
     guardToggle.checked = !!st.enabled;
     guardToggle.disabled = st.status === "env_off" || commandsLocked();     // 应急开关关着：设置里改不动
     guardBackendSel.value = st.backend === "claude" ? "claude" : "none";
@@ -3892,7 +3951,10 @@
   // set_flash_remind，服务端存设置、关掉时当场撤下挂着的那几条、再把生效的值广播回来；发不出去（断线）就扳回去
   function setFlashRemind(on) {
     if (flashRemindToggle) flashRemindToggle.checked = !!on;
-    if (flashRemindSummaryEl) flashRemindSummaryEl.textContent = on ? L("开启", "On") : L("关闭", "Off");
+    // 闪购卡片上的第二行（设计 T8）
+    if (flashRemindSummaryEl) {
+      flashRemindSummaryEl.textContent = on ? L("闪购提醒：开启", "Flash Sale Notices: On") : L("闪购提醒：关闭", "Flash Sale Notices: Off");
+    }
   }
   if (flashRemindToggle) flashRemindToggle.addEventListener("change", function () {
     if (!send({ type: "set_flash_remind", value: flashRemindToggle.checked })) setFlashRemind(!flashRemindToggle.checked);
@@ -4182,7 +4244,7 @@
         recentRoomsEntries.forEach(function (e) {
           if (!e || !e.streamer || !e.url) return;
           var chip = document.createElement("button");
-          chip.className = "recent-chip";
+          chip.className = "recent-chip handle";    // 账号用等宽字（.handle，同换主播面板里的最近直播间）
           chip.type = "button";
           markName(chip);                           // 整个 chip 只有主播名；title 仍要双语（R7：自己的属性不豁免）
           chip.textContent = "@" + e.streamer;      // textContent：主播名当数据，不当 HTML
@@ -4421,10 +4483,13 @@
       shareBtnCount.classList.toggle("hidden", !label.count);
     }
     shareBtn.classList.toggle("on", on);
+    var n = Math.floor(Number(viewers));
     if (shareChipState) {
-      var n = Math.floor(Number(viewers));
       shareChipState.textContent = !on ? L("关着", "Off") : n > 0 ? L(n + " 人在看", n + " watching") : L("开着", "On");
     }
+    // 首页「手机同看」卡片：开着 · N 人在看（设计 T1；没人看时只写开着）/ 关着，和小格、面板同一组词
+    paintTile(shareTile, shareTileLamp, shareTileState, on ? "on" : "",
+              !on ? L("关着", "Off") : n > 0 ? L("开着 · " + n + " 人在看", "On · " + n + " watching") : L("开着", "On"));
   }  updateShareBtn(false, 0);   // 页面刚加载：小格上先写「关着」，收到同看的状态再改
 
 
@@ -4552,7 +4617,7 @@
     popovers.push({ panel: panel, trigger: trigger, close: close,
                     isOpen: isOpen || function () { return isPopoverOpen(panel); } });
   }
-  // 整列面板（.sheet：换主播、手机同看；.dock：首页的闪购那一列）和贴着控件的浮层（.pop-anchored：「字幕译成」下面的提示；
+  // 整列面板（.sheet：换主播、手机同看；.dock：首页上一场报警那一列）和贴着控件的浮层（.pop-anchored：「字幕译成」下面的提示；
   // .menu：面板的「⋯」菜单）位置由样式定，不按按钮算
   function placePopover(entry) {
     if (!entry.isOpen() || !entry.trigger) return;
@@ -4614,6 +4679,11 @@
   // Esc 关掉时焦点照旧回到 #share-btn（浮层登记表）
   function openSharePanel() {
     if (!sharePanel) return;
+    // 首页没有手机小格（样式藏着）：万一点到，等于选中「手机同看」卡片（面板这时在卡片的展开区里，不是浮层）
+    if (homePlaced) {
+      if (tileSel !== "share") setTileSel("share");
+      return;
+    }
     showPopover(sharePanel, shareBtn);
     focusPanel(sharePanel);
   }
@@ -4624,7 +4694,7 @@
   // 完全由卡片里的「打开/关闭」决定，两件事故意分开，收起面板不应该顺手断掉正在看的手机
   if (shareBtn && sharePanel) {
     shareBtn.addEventListener("click", function () {
-      if (isPopoverOpen(sharePanel)) closeSharePanel(); else openSharePanel();
+      if (sharePanelSheetOpen()) closeSharePanel(); else openSharePanel();
     });
   }
   if (shareToggle) {
@@ -4635,15 +4705,20 @@
   if (shareClose) {
     shareClose.addEventListener("click", function () {
       send({ type: "viewer_share", on: false });
-      // 浮层也一起收起：点「停止同看」的人是要结束同看
+      // 浮层也一起收起：点「停止同看」的人是要结束同看（首页时面板在卡片的展开区里，不收卡片，见 closeSharePanel）
       closeSharePanel();
     });
   }
   // 卡片右上角的 ×：只收起面板，不发 viewer_share——跟上面「停止同看」故意
-  // 是两个控件，别把两件事并回一个按钮（pm.md #3；closeSharePanel 给 Esc 复用）
+  // 是两个控件，别把两件事并回一个按钮（pm.md #3；closeSharePanel 给 Esc 复用）。
+  // 首页时面板是「手机同看」卡片展开区里的普通一块，不是浮层：没有「收起面板」这回事（Esc、点外面、开别的浮层、
+  // 「停止同看」都走到这里，一概不收；卡片自己开合），× 也藏着（placeMovables）
   function closeSharePanel() {
+    if (homePlaced) return;
     hidePopover(sharePanel, shareBtn);
   }
+  // 直播中那张整列面板开着（首页时它在展开区里，不算浮层开着）
+  function sharePanelSheetOpen() { return !homePlaced && isPopoverOpen(sharePanel); }
   if (shareCollapse) {
     shareCollapse.addEventListener("click", closeSharePanel);
   }
@@ -4898,7 +4973,8 @@
   // 顶栏浮层登记（见上面 registerPopover）：换主播在前，同看在后，Esc 的先后同以前的 if/else 链。
   // 同看面板走 closeSharePanel——只收起，不碰同看开关，跟卡片里的 × 同一个函数（pm.md #3）
   registerPopover(switchPanel, switchBtn, closeSwitchPanel);
-  registerPopover(sharePanel, shareBtn, closeSharePanel);
+  // 手机同看只在直播中算浮层（首页时它在卡片的展开区里、不带 .hidden，只看 .hidden 会把它当成一直开着，点页面任何地方都去收它）
+  registerPopover(sharePanel, shareBtn, closeSharePanel, sharePanelSheetOpen);
   // 「字幕译成」下面的就地提示：位置按下拉算，Esc 之后焦点回到下拉
   registerPopover(targetHint, targetSel, closeTargetHint);
   // Esc 关闭：只在有浮层确实打开时处理，不吞掉页面别处的 Esc（没有别处在用）。
@@ -4922,7 +4998,6 @@
   // 提醒只走这颗按钮的颜色和浮层，不借报警、状态胶囊、顶部提示条（CLAUDE.md 第六条）
   var flashBtn = document.getElementById("flash-btn");
   var flashPanel = document.getElementById("flash-panel");
-  var flashCloseBtn = document.getElementById("flash-close");
   var flashOpenBtn = document.getElementById("flash-open");
   var flashOpenIcon = document.getElementById("flash-open-icon");   // 闪购助手在运行时「打开闪购助手」收成这颗图标（标题行里），同一个动作
   var flashNote = document.getElementById("flash-note");
@@ -5015,6 +5090,8 @@
       flashChipN.textContent = n ? String(n) : "";
       flashChipN.classList.toggle("hidden", !n);
     }
+    // 首页「闪购」卡片：灯和状态字和这颗小格同一个判断、同一个字（要处理时黄：首页去掉小格以后，这是首页唯一看得到的地方）
+    paintTile(flashTile, flashTileLamp, flashTileState, tone === "attn" ? "warn" : tone === "ok" ? "on" : "", words);
   }
 
   function paintFlash() {
@@ -5022,6 +5099,9 @@
     var unread = flashState ? flashUnread(flashState.alerts, flashSeen) : [];
     var b = flashButtonState(flashState, unread.length, flashResultUnseen);
     flashBtn.classList.toggle("hidden", b.hidden);
+    // 首页的闪购卡片：和这颗小格同一个出现条件（有闪购状态）。多了、少了一张时重排第几张
+    var tileWas = flashTileCard ? !flashTileCard.classList.contains("hidden") : false;
+    if (flashTileCard) flashTileCard.classList.toggle("hidden", b.hidden);
     flashBtn.classList.toggle("attn", b.attn);
     paintFlashChip(b, unread.length);
     flashBtn.title = b.title;
@@ -5031,8 +5111,10 @@
     if (b.hidden) {
       closeFlashPanel();
       closeFontPopover();       // 没有「Aa」了：字号控件回到顶栏里，它的小浮层不能还开着
+      if (tileWas) syncTiles();
       return;
     }
+    if (!tileWas) syncTiles();
     syncFlashShown();
     // 收到就画，不等打开（G10 的扫描也扫隐藏的元素）。开着时「新的」按打开前的已看过算：打开那一刻没看过的、
     // 和开着时新来的，都照样列出来、加粗（按打开后的算，只会比它少，见 flashSeenAtOpen）
@@ -5072,7 +5154,9 @@
       if (flashCtlShown === "stop" && showing === "start") flashStartShownAt = Date.now();
       flashCtlShown = showing;
     }
-    renderFlashControls(document, flashCtlEls, view);
+    // 首页没有闪购那一格的标题行（图标那颗在标题行里，首页看不到）：「打开闪购助手」文字按钮在首页任何状态都露（找不到装在哪时
+    // 照旧不出，能不能点照旧），直播中闪购助手在运行时照旧收成标题行里那颗图标。四样挪位置时（placeMovables）重画一次
+    renderFlashControls(document, homePlaced ? Object.assign({}, flashCtlEls, { openIcon: null }) : flashCtlEls, view);
     // 「再点一次开始」武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
     if (flashCtlEls.start) {
       if (ui.armed && view.start.shown && !view.start.disabled) flashCtlEls.start.dataset.confirm = "1";
@@ -5186,10 +5270,10 @@
   }
 
   // 闪购那一格（#flash-cell，内容是 #flash-panel）：直播中是停靠栏里的一格，展开、收起由中控点（标题行的箭头、闪购小格），
-  // 记在 localStorage（第一次用收起），任何时候都不会自己展开或收起；首页点闪购小格时，同一个元素用整列面板的样子出现
-  // （#dock.home-sheet），这个才登记成浮层（Esc、点外面、点 ×、互斥照旧）。
-  // 原来「浮层开着 / 关上」的规矩照旧，只挂在**他手上的动作**上（点闪购小格、点箭头展开、首页打开整列面板 = 打开；
-  // 点箭头收起、关上整列面板 = 关上）。开播、下播、hello、刷新带出来的显示或隐藏只切显隐：不算看过、不发 flash_find、
+  // 记在 localStorage（第一次用收起），任何时候都不会自己展开或收起。首页（第三步起）没有闪购小格，#flash-panel 挪进模块卡片
+  // 「闪购」的展开区（placeMovables），开合跟着卡片走（tileSel === "flash"），不是浮层：Esc、点外面都不收它。
+  // 原来「浮层开着 / 关上」的规矩照旧，只挂在**他手上的动作**上（点闪购小格、点箭头展开、首页选中闪购卡片 = 打开；
+  // 点箭头收起、首页收起闪购卡片或换成别的卡片 = 关上）。开播、下播、hello、刷新带出来的显示或隐藏只切显隐：不算看过、不发 flash_find、
   // 不收那句结果、不作废「开始」的武装（以前回首页不关闪购浮层，武装也不因回首页作废）。
   // 打开即算看过了眼下的问题记录（用户 10-27 定）：小格恢复原色，里面那几条照样加粗列着，直到关上；开着时新来的照样算没看过
   // （小格再变色），下次打开才记。直播中这一格已经展开时再点闪购小格不收起，只当又打开看了一次（算看过）、滚到看得见。
@@ -5202,14 +5286,13 @@
   var flashCell = document.getElementById("flash-cell");
   var flashToggleBtn = document.getElementById("flash-toggle");
   var flashCellOpen = lsGet("flashPanelOpen") === "1";    // 直播中那一格展开着（没存过就当收起）
-  var flashSheetOpen = false;                             // 首页的整列面板开着
-  // 这一格此刻展开着（直播中看那一格的开合，首页看整列面板）：只管显示
+  // 这一格此刻展开着（直播中看那一格的开合，首页看闪购卡片选中没有）：只管显示
   function flashPanelOpenNow() {
-    return !!flashState && (streamActive ? flashCellOpen : flashSheetOpen);
+    return !!flashState && (streamActive ? flashCellOpen : tileSel === "flash");
   }
   function flashPanelShown() {
     if (!flashPanelOpenNow()) return false;
-    return !(streamActive && (isPopoverOpen(sharePanel) || isPopoverOpen(switchPanel)));
+    return !(streamActive && (sharePanelSheetOpen() || isPopoverOpen(switchPanel)));
   }
   // 打开（手上的动作）：算看过、发 flash_find
   function flashMarkOpened() {
@@ -5227,58 +5310,44 @@
     flashSeenAtOpen = undefined;
     paintFlash();
   }
-  // 只切显示：开没开、整格在不在、首页那一列、小格的 aria-expanded 和实描边、箭头的字
+  // 只切显示：开没开、整格在不在、小格的 aria-expanded、箭头的字
   function syncFlashShown() {
     if (!flashPanel) return;
     var open = flashPanelOpenNow();
-    var sheet = !streamActive && flashSheetOpen && !!flashState;
     flashPanel.classList.toggle("hidden", !open);
     if (flashCell) {
       flashCell.classList.toggle("hidden", !flashState);
       flashCell.classList.toggle("open", open);
     }
-    syncHomeSheet();
-    if (flashBtn) {
-      flashBtn.classList.toggle("sheet-open", sheet);
-      flashBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    }
+    if (flashBtn) flashBtn.setAttribute("aria-expanded", open ? "true" : "false");
     setPanelChevron(flashToggleBtn, open);
   }
   function openFlashPanel() {
     if (!flashPanel || !flashState) return;
-    // 直播中：手机同看、换主播的整列面板盖着停靠栏，先让开（用键盘点不会有「点外面」那一下）；首页：和别的浮层互斥
-    closeOtherPopovers(streamActive ? null : (dockEl || flashCell));
-    if (!streamActive) closeAlertSheet();   // 和首页的报警整列面板互斥（两个登记的都是 #dock）
-    if (streamActive) {
-      flashCellOpen = true;
-      lsSet("flashPanelOpen", "1");
-    } else {
-      flashSheetOpen = true;
+    // 首页没有闪购小格（样式藏着）：万一点到，等于选中闪购卡片（已经选中就不动，同直播中「点小格不收起」）
+    if (!streamActive) {
+      if (tileSel !== "flash") setTileSel("flash");
+      return;
     }
+    // 直播中：手机同看、换主播的整列面板盖着停靠栏，先让开（用键盘点不会有「点外面」那一下）
+    closeOtherPopovers(null);
+    flashCellOpen = true;
+    lsSet("flashPanelOpen", "1");
     syncFlashShown();
     flashMarkOpened();
-    if (streamActive) revealPanel(flashCell);
-    else focusPanel(flashCell);   // 首页的整列面板：焦点挪进去（键盘用户不用 Tab 过整个开始面板），Esc 关时回到小格
+    revealPanel(flashCell);
   }
-  // 首页的整列面板关上（×、Esc、点外面、打开别的浮层）。直播中那一格不是浮层，这些都不碰它
-  function closeFlashSheet() {
-    if (!flashSheetOpen) return;
-    flashSheetOpen = false;
-    syncFlashShown();
-    flashMarkClosed();
-  }
-  // 闪购的状态没了（hello 里没有这个键）：整列面板关上、整格藏起来。那句结果、武装由 applyFlashConfig、hello 自己收
+  // 闪购的状态没了（hello 里没有这个键）：整格藏起来；首页正选中闪购卡片的话悄悄收起（不算他关上：那句结果、武装由
+  // applyFlashConfig、hello 自己收）
   function closeFlashPanel() {
-    flashSheetOpen = false;
+    if (tileSel === "flash") tileSel = null;
     syncFlashShown();
     flashExpanded = false;
     flashSeenAtOpen = undefined;
   }
 
   if (flashBtn && flashPanel) {
-    flashBtn.addEventListener("click", function () {
-      if (!streamActive && flashSheetOpen) closeFlashSheet(); else openFlashPanel();
-    });
+    flashBtn.addEventListener("click", openFlashPanel);
   }
   if (flashToggleBtn) {
     flashToggleBtn.addEventListener("click", function () {
@@ -5288,7 +5357,6 @@
       if (flashCellOpen) flashMarkOpened(); else flashMarkClosed();
     });
   }
-  if (flashCloseBtn) flashCloseBtn.addEventListener("click", closeFlashSheet);
   if (flashMore) {
     flashMore.addEventListener("click", function () {
       // 点开以后「还有 N 个」自己藏起来（flash.js renderFlashPanel）：焦点要是在它身上，挪到商品列表上
@@ -5360,8 +5428,6 @@
     });
   }
   if (flashCtlEls.resume) flashCtlEls.resume.addEventListener("click", function () { sendFlashControl("resume"); paintFlashControls(); });
-  // 登记的是首页那一整列 #dock（标题行、那 10px 内边距都算面板里面：点在上面不算点外面）；位置由样式定（placePopover 跳过 .dock）
-  registerPopover(dockEl || flashCell, flashBtn, closeFlashSheet, function () { return !streamActive && flashSheetOpen; });
 
   // 倒计时：浮层开着才每秒改字；页面不可见时跳过，同 paintLiveLag
   setInterval(function () {
@@ -5410,6 +5476,8 @@
     var sum = watchSummary(alertsEnabled, watchlistCount);
     if (watchMode) watchMode.textContent = sum.mode;
     if (watchDesc) watchDesc.textContent = sum.desc;
+    // 首页「违禁词报警」卡片的灯：开着绿、关着空心（字是上面的 #watch-mode）
+    paintTile(watchHead, watchTileLamp, null, alertsEnabled ? "on" : "", null);
     updateAlertModeTag();
   }
 
@@ -5490,7 +5558,6 @@
   // 首页的报警整列面板：开（点报警小格）、关（×、Esc、点外面、打开别的浮层、清空了、开播）
   function openAlertSheet() {
     closeOtherPopovers(dockEl);
-    closeFlashSheet();                // 和首页的闪购整列面板互斥（两个登记的都是 #dock，互斥要自己关）
     alertSheetOpen = true;
     alertPanel.classList.remove("hidden");
     syncHomeSheet();
@@ -5502,13 +5569,12 @@
     if (!streamActive) alertPanel.classList.add("hidden");
     syncHomeSheet();
   }
-  // 首页那一整列（#dock.home-sheet）现在是哪一格：闪购（.sheet-flash）或报警（.sheet-alerts），都不开就不显示
+  // 首页那一整列（#dock.home-sheet）：只有报警那一格（.sheet-alerts）会这样出现，不开就不显示。
+  // （第三步以前首页的闪购也用这一列，.sheet-flash；现在闪购在首页的模块卡片里）
   function syncHomeSheet() {
     if (!dockEl) return;
-    var flash = !streamActive && flashSheetOpen && !!flashState;
     var alerts = !streamActive && alertSheetOpen;
-    dockEl.classList.toggle("home-sheet", flash || alerts);
-    dockEl.classList.toggle("sheet-flash", flash);
+    dockEl.classList.toggle("home-sheet", alerts);
     dockEl.classList.toggle("sheet-alerts", alerts);
     if (alertBtn) {
       alertBtn.classList.toggle("sheet-open", alerts);
@@ -5865,6 +5931,7 @@
     scSummary.textContent = scSum.text;
     setSelfcheckIcon(scSum.icon);
     scSummary.title = scSummary.textContent;
+    paintSelfcheckVerdict(sum);       // 取景框右上角的自检结论，同一份 summary
     scList.innerHTML = "";
     asrFetchBtn = null;
     asrFetchBusy = false;
@@ -6039,6 +6106,126 @@
     updateJumpButton();
   }
 
+  // ---- 首页的模块卡片（第三步） ----
+  // 五张：字幕、弹幕留意、违禁词报警、闪购、手机同看（设计 R5 的次序）。DOM 里卡片和它的展开区交替排（键盘 Tab 从卡片直接进
+  // 它的展开区），外面各一层 .tile-card 只管这一张在不在（弹幕留意：后端没有这个功能时整张不在，syncGuardSettings；闪购：
+  // 和直播时的闪购小格同一个出现条件，paintFlash）。
+  // 一次开一张：点开着的那张收起，点别的换成它。开着哪张只记在页面内存里（tileSel，不存本地）：开播时不动它，回首页还是那张，
+  // 回首页恢复时也不算「他打开了」（闪购不发 flash_find、不记看过）。会自己开的只有一种：启动时翻译引擎被回退（renderEngine，
+  // 条件照旧，自动选中字幕卡片）；别的一概不自动开合。开着的那张没了（闪购没了、弹幕留意没了）：悄悄收起。
+  // 展开区排在那一张所在行的正下方是纯样式：这里只写「这是第几张显示着的卡片」（卡片和展开区上的 data-pos，1 起数），
+  // style.css「首页：模块卡片」按窗口宽度换成 order 和展开区左上 / 右上的直角；四张时 .tiles 带 n4。不量任何东西。
+  // 卡片只开合页面上的东西、不发指令，不进断线置灰的名单（断线时照样能点开看）。
+  // 闪购卡片：选中 = 以前首页打开闪购整列面板那一下（flashMarkOpened：算看过、发 flash_find）；收起（再点一次、或换成别的卡片）
+  // = 关上那一下（flashMarkClosed：收掉那句结果、「开始」的武装作废、「还有 N 个」收回）
+  var TILES = [
+    { key: "captions", card: engineCard, tile: engineHead, area: engineBody },
+    { key: "guard", card: guardCard, tile: guardHead, area: guardBodyEl },
+    { key: "watch", card: watchCard, tile: watchHead, area: watchBody },
+    { key: "flash", card: flashTileCard, tile: flashTile, area: flashArea },
+    { key: "share", card: shareTileCard, tile: shareTile, area: shareArea },
+  ];
+  var tileSel = null;      // 开着的那张（TILES 的 key）；都收着是 null
+  function tileShown(t) { return !!t.tile && !!t.area && !(t.card && t.card.classList.contains("hidden")); }
+  function syncTiles() {
+    if (!TILES) return;    // 页面加载到一半（这一段还没跑到）时别处先调了：跑到这里时会整份画一次
+    var pos = 0;
+    TILES.forEach(function (t) {
+      if (!t.tile || !t.area) return;
+      var shown = tileShown(t);
+      if (shown) pos++;
+      var p = shown ? String(pos) : "";
+      t.tile.setAttribute("data-pos", p);
+      t.area.setAttribute("data-pos", p);
+      if (!shown && tileSel === t.key) tileSel = null;
+      var open = shown && tileSel === t.key;
+      setRowOpen(t.tile, t.area, open);
+      t.tile.classList.toggle("sel", open);
+    });
+    if (tilesEl) tilesEl.classList.toggle("n4", pos === 4);
+    syncFlashShown();
+  }
+  function setTileSel(next) {
+    var prev = tileSel;
+    if (next === prev) return;
+    tileSel = next;
+    syncTiles();
+    if (prev === "flash") flashMarkClosed();
+    if (next === "flash" && tileSel === "flash") flashMarkOpened();
+  }
+  // 点卡片（手上的动作）：开着就收起，别的开着就换成它
+  function selectTile(key) { setTileSel(tileSel === key ? null : key); }
+  TILES.forEach(function (t) {
+    if (t.tile) t.tile.addEventListener("click", function () { selectTile(t.key); });
+  });
+  syncTiles();
+
+  // ---- 取景框右上角的自检结论（设计 R4） ----
+  // 数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict 算字和颜色）：还没结果是空心灯「自检中…」。
+  // 点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见（在 #history 里滚），焦点给 #sc-head。
+  // 不弹浮层、不发指令，不进断线置灰的名单。断开超过 20 秒写「—」配虚线灯只是样式（style.css body.offline）
+  function paintSelfcheckVerdict(summary) {
+    if (!scVerdict) return;
+    var v = selfcheckVerdict(summary);
+    if (scVerdictText && scVerdictText.textContent !== v.text) scVerdictText.textContent = v.text;
+    if (scVerdictLamp) scVerdictLamp.className = "lamp" + (v.tone ? " " + v.tone : "");
+    scVerdict.classList.toggle("on", v.tone === "on");
+    scVerdict.classList.toggle("warn", v.tone === "warn");
+    scVerdict.classList.toggle("fail", v.tone === "fail");
+  }
+  if (scVerdict) scVerdict.addEventListener("click", function () {
+    if (!scBox || scBox.classList.contains("hidden")) return;   // 还没收到自检结果：那一行还不在
+    setSelfcheckOpen(true);
+    revealPanel(scBox);
+    if (scHead && typeof scHead.focus === "function") scHead.focus({ preventScroll: true });
+  });
+
+  // ---- 首页 / 直播画面之间挪的四样（第三步） ----
+  // 只有一份元素，首页和直播画面各放一处。只在页面第一次加载（首页）、回首页（enterHomeLayout）、开播（exitHomeLayout）时各挪一次；
+  // 和本机后台断线（offline）不改首页 / 直播的布局，也就不挪。位置用固定的邻居认：父元素 + 排在它前面的那一个（"first" = 最前面）：
+  //   #flash-panel       直播：停靠栏 #flash-cell 里最后；首页：闪购卡片的展开区 #flash-area 里，「闪购提醒」那一组前面
+  //   #share-panel       直播：#app-body 里 #switch-panel 前面（整列面板）；首页：手机同看卡片的展开区 #share-area 里
+  //   #target-lang-wrap  直播：字幕区标题行 #stage-head 里、字号前面；首页：字幕卡片的展开区 #engine-body 最上面
+  //   #clear-btn         直播：字幕区标题行最后；首页：上一场字幕的标题行 #prev-caps-head 里、标题右边
+  // 事件都绑在元素自己（和里面的按钮）身上，没有在祖先上委托、没有 closest() 找祖先，挪了照样灵、不用重绑；样式里靠祖先认它们的
+  // 几条已经改成不靠祖先（style.css #clear-btn）。挪之前焦点在它里面的，挪完把焦点放回原来那个元素（不滚动）
+  var MOVABLES = [
+    { el: flashPanel, live: [flashCell, null], home: [flashArea, flashRemindCard] },
+    { el: sharePanel, live: [document.getElementById("app-body"), switchPanel], home: [shareArea, null] },
+    { el: document.getElementById("target-lang-wrap"), live: [document.getElementById("stage-head"), document.getElementById("font-btn")],
+      home: [engineBody, "first"] },
+    { el: clearBtn, live: [document.getElementById("stage-head"), null], home: [prevCapsHead, null] },
+  ];
+  var homePlaced = null;   // 四样此刻在首页的位置（true）还是直播的位置（false）；页面刚加载、还没摆过是 null
+  function moveTo(el, parent, before) {
+    if (!el || !parent || el.parentNode === parent) return;    // 已经在那里：什么都不做
+    var focused = document.activeElement;
+    var had = !!focused && focused !== document.body && typeof el.contains === "function" && el.contains(focused);
+    var ref = before === "first" ? parent.firstChild : before;
+    parent.insertBefore(el, ref && ref.parentNode === parent ? ref : null);
+    if (had && document.activeElement !== focused && typeof focused.focus === "function") focused.focus({ preventScroll: true });
+  }
+  function placeMovables(home) {
+    MOVABLES.forEach(function (m) {
+      var at = home ? m.home : m.live;
+      moveTo(m.el, at[0], at[1]);
+    });
+    if (homePlaced === home) return;
+    homePlaced = home;
+    // 手机同看：首页是展开区里的普通一块（没有 .sheet / .popover、不是对话框、不带 .hidden，看不看得见跟着卡片），
+    // 它自己的收起 × 首页不显示；直播中照旧是整列面板，开播时是关着的
+    if (sharePanel) {
+      sharePanel.classList.toggle("sheet", !home);
+      sharePanel.classList.toggle("popover", !home);
+      sharePanel.classList.toggle("hidden", !home);
+      if (home) sharePanel.removeAttribute("role"); else sharePanel.setAttribute("role", "dialog");
+    }
+    if (shareBtn && !home) shareBtn.setAttribute("aria-expanded", "false");
+    if (shareCollapse) shareCollapse.classList.toggle("hidden", home);
+    paintFlashControls();    // 「打开闪购助手」首页用文字按钮、直播中闪购助手在运行时用标题行的图标
+  }
+  placeMovables(true);     // 页面刚加载就是首页（body.home）
+
   // 进入首页状态（viewTransition 的 enterHome）：直播状态从活跃变为非活跃，
   // 或页面刚加载就是非活跃。把上一场直播留下的视觉残留收掉——大字幕、
   // 弹幕面板都是「直播中才有意义」的 UI，赖在待机页面上会压住开始面板、或
@@ -6060,8 +6247,11 @@
     // 换主播面板只在直播中有意义（按钮本身这时也被隐藏了）：停止之后若还开着，
     // 关掉它，不然会变成一块摆在待机页面上的残留浮层
     closeSwitchPanel();
-    // 字号控件首页不显示（style.css body.home），它的「Aa」小浮层也一样。闪购浮层不关：按钮首页也在
+    // 字号控件首页不显示（style.css body.home），它的「Aa」小浮层也一样
     closeFontPopover();
+    // 直播中开着的手机同看整列面板先关上，再把四样（闪购、手机同看、字幕译成、清空字幕）挪到首页的位置
+    closeSharePanel();
+    placeMovables(true);
     // 直播中收起着的「有新版本」「迁移旧词表」两条，回到首页再露出来
     syncNoticeBars();
   }
@@ -6071,11 +6261,9 @@
   // 它等第一条真正的字幕到达时由 renderCaption 自己揭开；这里只需要让接下来到达的新字幕照常跟到底部。
   function exitHomeLayout() {
     following = true;
-    // 首页打开的闪购整列面板：开播后闪购在停靠栏里，那一列不再是浮层。只切显隐，不算关上（不收那句结果、不作废武装）
-    if (flashSheetOpen) {
-      flashSheetOpen = false;
-      syncFlashShown();
-    }
+    // 四样挪回直播画面的位置：闪购按停靠栏那一格自己记住的开合显示（和首页选没选闪购卡片无关，只切显隐，不算打开或关上），
+    // 手机同看整列面板是关着的。首页选中的那张卡片照旧记着，回首页还是它
+    placeMovables(false);
     if (alertSheetOpen) {
       alertSheetOpen = false;
       syncHomeSheet();
@@ -6187,15 +6375,6 @@
   var WORKSPACE_ID_RE = /^wrkspc_[A-Za-z0-9_-]+$/;
   var engineNoteSig = null;   // 上一次的回退提示；变了才自动展开，重连回放不反复弹开
 
-  // 引擎被回退时摘要前面加的小三角（跟 .sc-icon 同一套线性画法，颜色固定橙——
-  // 这是「提醒」级别，不是失败），配合摘要文字改写成「已回退 · …」一起说明，
-  // 不再只靠摘要标橙一种视觉（designer.md #1）
-  var ENGINE_FALLBACK_ICON =
-    '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" ' +
-    'stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">' +
-    '<path d="M8 2.3 14.2 13.2H1.8Z"/><path d="M8 6.6v3"/>' +
-    '<circle cx="8" cy="11.1" r=".55" fill="currentColor" stroke="none"/></svg>';
-
   function renderEngine(info) {
     if (!engineSelect) return;
     engineKeys = info.keys || {};
@@ -6209,17 +6388,11 @@
     // openai 一边叫「OpenAI 兼容接口」一边叫「OpenAI」，见 pm.md #7）。摘要文案
     // 本身由 engineSummary（settings-rows.js）算，这里只管把它塞进 DOM
     var engSum = engineSummary(info);
-    if (engSum.hasNote) {
-      engineActive.innerHTML = "";
-      var triangle = document.createElement("span");
-      triangle.className = "set-fallback-icon";
-      triangle.setAttribute("aria-hidden", "true");
-      triangle.innerHTML = ENGINE_FALLBACK_ICON;
-      engineActive.appendChild(triangle);
-      engineActive.appendChild(document.createTextNode(engSum.text));
-    } else {
-      engineActive.textContent = engSum.text;
-    }
+    // 首页「字幕」卡片：灯和状态字「开启」，启动时被回退是黄「已回退」（设计 T10，以前是行头摘要前面的橙色三角加「已回退 · …」）；
+    // 下面一行是在用的引擎名（#engine-active，不带「已回退 · 」，整句在它的 title 里）
+    paintTile(engineHead, engineTileLamp, engineTileState, engSum.hasNote ? "warn" : "on",
+              engSum.hasNote ? L("已回退", "Fallback") : L("开启", "On"));
+    engineActive.textContent = engSum.label;
     engineActive.title = engSum.text;
     syncEngineRow();
     // 启动时引擎被回退的提示（如「上次选的翻译引擎 DeepL 还没有密钥，本次先用
@@ -6229,15 +6402,15 @@
       setIconText(engineNote, "warn", info.note);
       engineNote.classList.add("warn");
     }
-    // 卡片收进设置列表后，「上次的选择被改掉了」不能藏在折叠里：
-    // 摘要标橙，提示内容变了就自动展开这一行
+    // 「上次的选择被改掉了」不能藏在折叠里：卡片标黄（上面），提示内容变了就自动选中字幕卡片
+    // （一次开一张：别的卡片开着就换成它。这是首页唯一会自己开的卡片）
     if (engineHead) engineHead.classList.toggle("has-warn", engSum.hasNote);
     // 同一条提示重放（sig 没变）不重开；换了新提示才展开；提示被清除时签名
-    // 也会变，但只有 engSum.hasNote 为真才应用 open——不能把用户正开着看的行
+    // 也会变，但只有 engSum.hasNote 为真才应用 open——不能把用户正开着看的卡片
     // 强制收起（nextAutoOpen 的注释里解释了这一步为什么不能合并进纯函数）
     var r = nextAutoOpen(engineNoteSig, engSum.sig, true);
     engineNoteSig = r.sig;
-    if (r.changed && engSum.hasNote) setRowOpen(engineHead, engineBody, true);
+    if (r.changed && engSum.hasNote) setTileSel("captions");
     syncGuardSettings();      // 弹幕留意选了 Claude 时要不要显示密钥框，看的是同一个 Claude 密钥
   }
 

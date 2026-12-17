@@ -94,6 +94,14 @@
 | 手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。（手机同看面板里的说明句，链接已经写在二维码旁边，这句不再带网址） | **On a phone connected to the same Wi-Fi, scan the QR code or open the link below.** | On. On a phone…（状态字已经写着开着，开头不再重复）, …or open: {url}（网址写了两遍） | 2026-12-16 加（设计，第 10 条），2026-12-17 去掉开头的「已打开。」「On.」（设计 R1 后第 10 条）。后端 NOTE_OPEN（#87）也跟着去掉，只带网址那一点不同 |
 | 上一场 · （状态行里换主播以前那一场的精确命中、860 以下汇总那一条的前缀） | **Previous Session ·** | Previous ·, Last stream · | 2026-12-16 加：§1.1「上一场」，同 #52「上一场字幕 / Previous Session」的写法；报警格里那颗小标签照旧是 Previous |
 | 停止闪购（闪购那一格里的停止） | **Stop Flash Sale** | Stop | 2026-12-16 起是按钮上看得见的字（设计 R1 第 3 条），以前只是它的 aria-label，按钮上写「停止 / Stop」 |
+| 记录与系统（首页「模块」下面那一组列表的标题：启动自检、字幕记录、每场回顾、磁盘空间、界面语言） | **Records and System** | Settings, System, More | 2026-12-17 加（设计 N6，第三步首页）。Title Case 的分组名，也是这一组的 aria-label。首页从这一步起没有「设置 / Settings」这一组了：翻译引擎、违禁词报警、弹幕留意、闪购提醒在上面的模块卡片里 |
+| 字幕译成{语言}（首页「字幕」卡片上的第二行） | **Captions in {language}** | Translating to {language}, Target: {language} | 2026-12-17 加（设计 T7）。{语言} 是「字幕译成」下拉里选中那一项的字（各语言的自称，是数据，标 translate="no"），中文不加空格：「字幕译成English」 |
+| 已回退（首页「字幕」卡片的状态字，启动时翻译引擎被回退） | **Fallback** | Fell back, Downgraded | 2026-12-17 加（设计 T10 的卡片那一半）：灯和字黄；展开区里那一句照旧是回退原因（engine-note），引擎名那一行不再带「已回退 · 」前缀（整句在 title 里） |
+| 只用规则 · 关注 N 人（首页「弹幕留意」卡片的第二行） | **Rules only · {n} marked** | Rules · {n} followed | 2026-12-17 加（设计 T9）：guardSummary 去掉开头的开关（开关在卡片的灯和状态字上）；用 Claude 复核时写 **Rules + Claude**；关着时只剩关注人数 |
+| 闪购提醒：开启 / 闪购提醒：关闭（首页「闪购」卡片的第二行） | **Flash Sale Notices: On / Flash Sale Notices: Off** | Notices on | 2026-12-17 加（设计 T8）：「标签：值」的写法，两种整句各一条，不拼。「闪购提醒」这一组（开关和说明）在闪购卡片的展开区里，组标题照旧写 **Flash Sale Notices** |
+| 开着 · N 人在看（首页「手机同看」卡片的状态字） | **On · {n} watching**；没人看写 **On / 开着**，关着写 **Off / 关着** | On · {n} viewers | 2026-12-17 加（设计 T1 整句）：和状态条手机小格、同看面板同一组词（开着 / 关着），{n} watching 不变形 |
+| 只能看（首页「手机同看」卡片的第二行） | **View only** | Read-only, Watch only | 2026-12-17 加（设计 N25）：「只能看，不能操作本程序」的短写，同上面「只看模式」那个词 |
+| 全部通过 / N 项提醒 / N 项功能用不了 / N 项提醒 · N 项功能用不了（首页取景框右上角的自检结论，设计 R4） | **All passed / {n} warnings / {n} feature isn’t working / {n} warnings · {n} feature isn’t working** | Ready, OK, {n} issues | 2026-12-17 加（设计 R4、R1 新词表那一行）：单复数照 §2.3 自检那两行（1 warning / {n} warnings；1 feature isn’t working / {n} features aren’t working）。还没收到自检结果时写 **Checking… / 自检中…**；有失败时红、只有提醒时黄、全过绿。中文「功能用不了」只用在这一句，「记录与系统 > 启动自检」那一行的摘要照旧「N 项功能未生效」。按钮的 title 是 **Startup Check / 启动自检** |
 
 ### 1.3 功能
 
@@ -140,7 +148,7 @@
 | token（接口的计量单位，只在回顾页「翻译用量」那一行出现） | **tokens**（计数时用复数：60 input and 12 output tokens） | — | 2026-12-01。接口按它计费、回应里报的就是它，中文也写 token，不译成「词元」。和上面「密钥」那一行（密钥不叫 token）不冲突：这里是计量单位，不是凭证。「模型复核」沿用 §1.6 的 **model review** |
 | 字幕 | **captions** | subtitles | 苹果 Live Captions、Zoom、Meet 在直播场景都叫 captions；subtitles 偏影视。README 宣传语可以继续说 subtitles，界面统一用 captions |
 | 状态条小格的简称：手机 / 浮窗 / 闪购 / 报警 | **Phone / Float / Flash / Alerts** | | 2026-12-16 新界面加（设计 N1–N4）：只用作状态条上那几颗小格的简称（全称在 title 和读屏里：Phone Viewing、Floating Window、Flash Sale、Banned-Term Alerts）。别处一律写全称。Float 见上面「浮窗」那一行 |
-| 模块（状态条那一排小格、右边停靠栏的读屏名） | **Modules** | Features, Panels | 2026-12-16 加（设计 N5）。只作 aria-label，Title Case 的分组名 |
+| 模块（状态条那一排小格、右边停靠栏的读屏名；首页模块卡片那一组的标题） | **Modules** | Features, Panels | 2026-12-16 加（设计 N5）。Title Case 的分组名；2026-12-17 起也是首页那一组卡片看得见的标题（第三步，设计 N5「Home section label」） |
 | 字幕（字幕区标题行的模块名） | **Captions** | Subtitles, Transcript | 2026-12-16：字幕区标题行左边那个词，和停靠栏每一格的标题同一种写法 |
 | 留意（弹幕那一格里「观众弹幕 / 留意」两项切换的第二项） | **Review** | Flagged, To Review | 2026-12-16 加（设计 N7）：§1.6「弹幕留意 / Comment Review」的短写，挨着 Comments 用。第一项和那一格的标题同写「观众弹幕 / Comments」（§3 #95），不另起一个「弹幕」 |
 | 弹幕菜单 / 报警菜单（停靠栏标题行「⋯」按钮的 title、aria-label） | **Comments menu / Alerts menu** | More, Options | 2026-12-16 加（设计 N13、N14）。tooltip，句首大写。清空弹幕、清空报警放在里面 |

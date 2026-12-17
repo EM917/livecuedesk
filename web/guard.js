@@ -198,7 +198,7 @@ function guardCapsule(state) {
 }
 
 /* 设置行右侧的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「只用规则」 */
-function guardSummary(state, nMarked) {
+function guardSummaryParts(state, nMarked) {
   var st = state || {};
   var on = !!st.enabled;
   var parts = [on ? L("开启", "On") : L("关闭", "Off")];
@@ -208,7 +208,15 @@ function guardSummary(state, nMarked) {
   }
   var n = Math.max(0, Math.round(Number(nMarked != null ? nMarked : st.n_marked) || 0));
   if (n > 0) parts.push(LN(n, "关注 " + n + " 人", n + " marked", n + " marked"));
-  return parts.join(" · ");
+  return parts;
+}
+function guardSummary(state, nMarked) {
+  return guardSummaryParts(state, nMarked).join(" · ");
+}
+/* 首页「弹幕留意」卡片的第二行（设计 T9）：上面那句去掉开关（开关在卡片的灯和状态字上），「只用规则 · 关注 N 人」。
+ * 关着时只剩关注人数（没有关注的人就是空串） */
+function guardTileDetail(state, nMarked) {
+  return guardSummaryParts(state, nMarked).slice(1).join(" · ");
 }
 
 /* 设置行底部：规则条数和体检警告数。state.rules 还没有（没载过词表）返回空串 */
@@ -648,7 +656,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     GUARD_CAT_ORDER, GUARD_BAR_CATS, GUARD_EVENTS_MAX, GUARD_ACCOUNTS_MAX,
     guardCatLabel, guardAmberText, guardReviewText, guardCountText, guardStateText, guardUnreviewedText,
-    guardCapsule, guardSummary, guardRulesText, guardTimeText, guardLastSeenText,
+    guardCapsule, guardSummary, guardTileDetail, guardRulesText, guardTimeText, guardLastSeenText,
     guardKeys, guardMarkIndex, guardIsMarked, guardMarkKey, guardMarkMessage, guardCommentView,
     guardDecorateComment, guardEventList, guardCatCount, guardBarViewText, guardBarSummary, guardEventRow, guardRenderEvents,
     guardMarkedRows, guardRenderMarked, guardFillHeading, guardFabTitle,

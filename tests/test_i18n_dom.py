@@ -1051,7 +1051,6 @@ def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
     assert not problems, "\n".join(problems)
 
 
-# 中文页的「浮窗」按钮（web/style.css 的 html[lang^="zh"] 那一段，docs/i18n-style.md §4.2）：
 def _body_classes(html):
     """--dump-dom 里 <body> 开标签上的类（顺序不论）。"""
     tag = re.search(r"<body\b[^>]*>", html)

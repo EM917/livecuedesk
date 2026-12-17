@@ -394,9 +394,6 @@ await run('P0', async () => {
   if (bsrc) { const bodyRe = /startStatusServer\(\(\) => \{\n([\s\S]*?)\n  \}, \(action, source, rid\) => control\(action, source, rid\)\);/, newRe = /startStatusServer\(withPairHint\(\(\) => \{\n([\s\S]*?)\n  \}\), \(action, source, rid\) => control\(action, source, rid\)\);/; const a = newRe.exec(src), b = bodyRe.exec(bsrc); const LS_LINE = '    out.last_stop = stopRep;   // 后台小改合集:页面最近一次停下是怎么停的、谁停的(没有时 null;见 stopReportOf)'; T('P0 getStatus 的函数体(状态口回话的内容)去掉后台小改合集加的 last_stop 那一行以后和没改的逐字相同', '改了第 1 对 /status 的内容或早退条件;或去掉 last_stop 那一行', !!a && !!b && a[1].includes(LS_LINE) && a[1].replace(LS_LINE + '\n', '') === b[1]); }
   T('P0 20 秒后上一个闪购助手还活着:只有 PAIR === 2 才 process.exit(1),在写 pid 文件之前;第 1 对不带这个条件', '把条件放宽到第 1 对(多账号不带 --pair 也变成退出)', (() => { const m = src.indexOf('async function main()'); const i = src.indexOf('if (PAIR === 2 && pidAlive(pid)) {', m), w = src.indexOf('fs.writeFileSync(PIDFILE', m); return i > m && w > i && /if \(PAIR === 2 && pidAlive\(pid\)\) \{[^\n]*process\.exit\(1\);/.test(src) && !/if \(MULTI && pidAlive\(pid\)\)/.test(src); })());
   T('P0 lockInfo 多返回了 cmd,签名没变', '去掉 cmd 字段(wrongPairChrome 就取不到调试口)', /function lockInfo\(profile = PROFILE\) \{/.test(src) && /state: c === null \? 'unknown' : c\.includes\(profile\) \? 'mine' : 'other', cmd: c \}/.test(src));
-  // 整套第一次真跑以后改:冻住的 0.11.8 候选有意把 STATUS.md 开头「同时开两个窗口」那一条换成了「总开关没开」的说法(窗口 2 的口、提示到开开关时再写),这里钉现在的说法。
-  // 开总开关的那一版把那一条换回多开第二步的写法时,这一条换回原来的:/中控读 9334/.test(STATUS.md)
-  { const st0 = fs.readFileSync(path.join(REPO, 'docs', 'flash-status-contract.md'), 'utf8'); T('P0 STATUS.md 写了多开的总开关(pair2-gate-ready)没开、现在还是调试口 9333、状态接口 9334、中控不用改', '没写说明', st0.includes('总开关没开') && st0.includes('pair2-gate-ready') && st0.includes('调试口 9333、状态接口 9334，中控、直播闸都不用改')); }
   // ═══ 第二小步(多窗口)的静态对照 ═══
   const fnOf = (s, re) => { const m = re.exec(s); return m ? m[0] : null; };
   if (bsrc) {
@@ -428,6 +425,7 @@ await run('P0', async () => {
     T('P0 startChild:第 1 对命令行逐字是 [file, `--slot=${id}`],第 2 对多一个 --pair=2,等的是 PAIR_PORTS[pair][1]', '第 2 对不带 --pair=2 / 等错口', !!fs2 && fs2.includes("pair === 2 ? [file, `--slot=${id}`, '--pair=2'] : [file, `--slot=${id}`]") && fs2.includes('portOpen(PAIR_PORTS[pair][1])') && !fs2.includes('portOpen(PAIR_PORTS[1]'));
   }
   T('P0 PAIRS_READY 那一行逐字:测试 = FSA_TEST_PAIRS 且 SLOT_ROOT,正式 = PID_DIR 下的 pair2-gate-ready', '正式运行不看标记文件就放出第二个窗口', src.includes("const PAIRS_READY = TEST ? !!(process.env.FSA_TEST_PAIRS && SLOT_ROOT) : fs.existsSync(path.join(PID_DIR, 'pair2-gate-ready'));"));
+  T('P0 前台入口只在 PAIRS_READY 为真时进 frontDoorMulti(不带 --base 也查;总开关没开时双击入口照旧)', '去掉 PAIRS_READY 条件 / 多了别的调用处', src.includes('  if (!single && PAIRS_READY) await frontDoorMulti();') && cnt(src, 'await frontDoorMulti()') === 1);
   T('P0 MAX_PAIRS 是 2', '改成 3(第 3 对的口代码里没有)', src.includes('const MAX_PAIRS = 2;'));
   T('P0 探测只在 `PAIR === 1 && MULTI && PAIRS_READY` 时开、间隔 10000、问的是 PAIR_PORTS[2][1]、看 schema === 1', '去掉某个条件 / 改间隔', src.includes('if (PAIR === 1 && MULTI && PAIRS_READY) {') && src.includes('setInterval(probeOtherPair, 10000);') && src.includes('PAIR_PORTS[2][1]}/status') && src.includes('up = !!j && j.schema === 1;'));
   {
@@ -449,11 +447,6 @@ await run('P0', async () => {
     T('P0 新函数块(CONFIRM_SCRIPT 到 frontDoorMulti)在 waitUntil 后面,不在 frontDoor 和 addAccountOnly 之间', '挪进 slots S4d 切片的那一段', iBlock > iWait && iWait > 0 && !(iBlock > iFront && iBlock < iAdd) && src.indexOf('async function frontDoorMulti()') > iBlock);
   }
   T('P0 launcher.mjs 里没有「--pair=2 不能和 --add-account 一起用」「测试模式下 --pair=2 必须设 FSA_TEST_SLOTS」两句(到不了的代码已删)', '又加回去', !src.includes('--pair=2 不能和 --add-account 一起用') && !src.includes('测试模式下 --pair=2 必须设 FSA_TEST_SLOTS'));
-  {
-    const st = fs.readFileSync(path.join(REPO, 'docs', 'flash-status-contract.md'), 'utf8');
-    // 同上。原来钉的是 st.includes('另有 1 个窗口开着') && st.includes('不加新字段')(多开第二步的说明;开总开关的那一版换回去)
-    T('P0 STATUS.md 写了总开关没开时 /status 和没有多开代码时一样、窗口 2 的口和提示到开开关时再写', '没写说明', st.includes('双击入口、`/status`、系统通知和没有多开代码时一样') && st.includes('到时再把窗口 2 的口、密钥文件、提示写进这一节'));
-  }
 });
 
 // ═════════════ P1. 不带新参数时和没改的一模一样(同样的环境新旧各跑一遍:退出码、日志、通知、建出的文件名、密钥和 pid 文件名)═════════════

@@ -43,8 +43,6 @@ KNOWN_BROKEN = {
     "claude-md": {},
     "section": {},
     "md-path": {
-        ("flash/launcher.mjs", "app/STATUS.md 文件不存在"):
-            "注释指向一份仓库里已经没有的状态文档（第 10 行和 1231 行各一处）；删字的人改成指向现在的说明，或删掉这句",
         ("tests/test_prepush_realnames.py", "docs/x.md 文件不存在"):
             "不是真引用：推送前真名检查的测试里拿 docs/x.md 当示例路径，文件本来就不该存在",
         ("tests/test_agent_guard.py", "docs/flash.md 文件不存在"):

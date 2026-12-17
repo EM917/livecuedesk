@@ -7,14 +7,14 @@
 // 另外给这个 Chrome 加了"后台不降速"的启动参数:窗口被挡住或切到后台,脚本也照常每秒检查。
 //
 // 另外开一个本机接口给直播同传程序("中控")用:GET http://127.0.0.1:9334/status 读状态;
-// POST /start /stop /resume 等于人在面板上点那个大按钮(要带本机密钥,网页发不了)。说明见 app/STATUS.md。
+// POST /start /stop /resume 等于人在面板上点那个大按钮(要带本机密钥,网页发不了)。说明见 docs/flash-status-contract.md。
 // 0.9.3 起:
 //   - 控制密钥每次启动换一把(先写好文件、再开始监听);/status 不再回任何跨域(CORS)头。
 //   - 每个控制请求(接受的、拒绝的、为什么拒)都记进控制记录:~/Library/Application Support/FlashSaleHelper/control.log
 //     (一行一个 JSON,权限 600,满 1 MB 轮转成 control.log.1,只留一份旧的;不记密钥、不记请求头)。
 //   - 停止更好收:页面在刷新、脚本还没装好、没有页面时也收下,排队,页面脚本一起来就停(页面起来时就是停着的);
 //     "两次指令不到 2 秒""刚点了开始 20 秒内"这两条不拦停止;停止本身不带"过时作废"的截止时间(一直送到为止,
-//     只是每一次送的尝试过了 1.5 秒还没在页面里执行就作废、重送)。细节见 STATUS.md「停止」。
+//     只是每一次送的尝试过了 1.5 秒还没在页面里执行就作废、重送)。细节见 docs/flash-status-contract.md「停止」。
 //     但收下停止以后又有人点了开始(页面存储里的 startedAt 比最后一次停止请求晚):以开始为准,这次停止作废(superseded)。
 //     排着的停止存进 <配置目录>/pending-stop.json,闪购助手中途退出(热更新、崩溃)而 Chrome 还开着时,下次启动 3 小时内接着送。
 //   - 开着就起 caffeinate -i -w <本进程号> 挡空闲睡眠,本进程一退它就跟着退。
@@ -46,7 +46,7 @@
 //   - 点了停止以后专用 Chrome 很快被强关、短时间内又打开:磁盘上留的可能还是更早一份"在运行"的存档(Chrome 把页面存储落盘有滞后),页面会照它自己接着跑。
 //     闪购助手自己记一笔"这个账号最后一次停下的时间":<配置目录>/last-stop.json = {"at":毫秒,"source":…}(权限 600,先写临时文件再改名,跟账号走)。
 //     下次由它自己新开专用 Chrome 时,抢在页面脚本前面把那份旧存档改成"停"(开机守门)。接管已经开着的 Chrome、重连都不上场;
-//     对正在运行的页面只读,不发停止、不改它的存档。/status 的字段不变。见下面「已停止的记录」「开机守门」和 STATUS.md。
+//     对正在运行的页面只读,不发停止、不改它的存档。/status 的字段不变。见下面「已停止的记录」「开机守门」和 docs/flash-status-contract.md。
 // 0.11.9 起(同时开两个窗口,第一小步:只管起得来、互不踩;由我在终端开第二个,没有弹框、没有桌面入口;第二小步见下):
 //   - 命令行 --pair=<1|2>:第几对口。不写 = 第 1 对(调试口 9333、状态口 9334),和以前一模一样。--pair=2 必须同时带 --slot=<账号编号>、清单里要有两个以上账号:
 //     第 2 对 = 调试口 9335、状态口 9336、pid 文件 launcher-9335.pid、控制密钥 control-token-9336、运行日志前缀 [编号@2]。--pair、--pair=、--pair=3 等写错的退出码 2,什么文件都不建。最多 2 个窗口。
@@ -1228,7 +1228,7 @@ function pageExtras(x) {
 }
 const ALERT_LEVEL = m => /^🚨/u.test(m) ? 'error' : /^(❌|⚠️|⏸|↪|❓|✋|🛑|📦)/u.test(m) ? 'warn' : /^(✅|🖥)/u.test(m) ? 'info' : null;
 const ALERT_MAX_AGE = 12 * 3600e3;
-// 把页面快照换成对外的格式(字段说明见 app/STATUS.md)
+// 把页面快照换成对外的格式(字段说明见 docs/flash-status-contract.md)
 function toStatus(raw, dialogMsg) {
   const now = Date.now();
   const productState = p => p.state === 'active' ? (p.expEnd && now - p.expEnd > 30000 ? 'unknown' : 'live')   // 结束时间已过还说进行中:不可信
@@ -1636,7 +1636,7 @@ async function main() {
     } else { ownAlerts.push({ at: new Date().toISOString(), level, text: full, base: full, n: 1 }); if (ownAlerts.length > 5) { const k = ownAlerts.findIndex(x => x.base !== GUARD_TOLD); ownAlerts.splice(k >= 0 ? k : 0, 1); } }   // 超过 5 条丢最早的一条「不是开机守门那条提示」的(GUARD_TOLD 在下面才定义,note 只会在它定义以后被调用)
     log(full);
   };
-  // 收下了、还没送到页面的停止(见下面「停止」和 STATUS.md)。有它的时候,开始和继续一律回 stop_pending
+  // 收下了、还没送到页面的停止(见下面「停止」和 docs/flash-status-contract.md)。有它的时候,开始和继续一律回 stop_pending
   // { id, at: 第一次收下(ISO), lastAt: 最后一次收下(毫秒), sources, requestIds: 各次请求带的 request_id(0.10 起), gen: 每收下一次 +1, acked: Set<sessionId>,
   //   markers: Map<sessionId, { gen, id: 登记号|null, dead }>, delivered, superseded, pageLogged, answered, firstAckAt, restored }
   let pendingStop = null;

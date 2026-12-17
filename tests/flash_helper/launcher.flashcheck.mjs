@@ -4347,7 +4347,7 @@ await run('lsrep', async () => {
       rs.status === 200 && !!s2 && s2.last_stop.how === 'control' && s2.last_stop.by === 'tlt' && !!sr && !!sr.ack && s2.last_stop.at === new Date(sr.ack.at).toISOString(), { rs: rs.json, last: s2 && s2.last_stop, ack: sr && sr.ack });
     if (!s2) return;
     const at2 = s2.last_stop.at;
-    // r2b:同传开始拿到 200 以后不等,马上同传停止。页面这一遍记成哪种停法,看停止落在哪一刻;每种各有各的报法(STATUS.md「last_stop」那一行),都钉死:
+    // r2b:同传开始拿到 200 以后不等,马上同传停止。页面这一遍记成哪种停法,看停止落在哪一刻;每种各有各的报法(docs/flash-status-contract.md「last_stop」那一行),都钉死:
     //   load_stored = 停止送到时页面没在跑、存档却已经写着在运行(点了开始还没刷新完的旧页面,或新页面里页面脚本还没起来):后台只能直接把存档改成停,
     //                 页面起来以后自己记 load_stored,它的 at 是存档的时间,和停止请求的 at 对不上 → 报 load_stored / null / null(这台电脑上实测走的是这一种);
     //   control = 新页面的页面脚本已经起来、正要接着跑时送到;load / load_stale / tick = 页面照后台登记的记号或停止请求停的 → 这四种都报 control / tlt / rid-lsrep-2;

@@ -1082,11 +1082,13 @@ def test_fixture_lexicon_equals_the_defaults_without_pending(name):
     assert drop(fixture[1:]) == drop(defaults)
 
 
-def test_readme_documents_the_pending_confirmation_flow():
-    text = (HERE.parent / "comment_guard" / "README.md").read_text(encoding="utf-8")
-    assert "[段名:pending]" in text and "RED_CONFIRMED" in text
-    assert "tests/comment_guard_confirmed.py" in text
-    assert "待业务确认" not in text, "旧的「待业务确认」注释块约定已取消"
+def test_the_confirmation_flow_is_driven_by_red_confirmed_in_the_confirmed_module():
+    """确认流程的钉子在代码里：RED_CONFIRMED 是（文件，段名）的集合，出厂词表里已确认的段由
+    check_defaults_state 对着它查；这里只钉集合的形状，以及出厂词表里不再有旧的「待业务确认」注释块约定。"""
+    from tests.comment_guard_confirmed import RED_CONFIRMED
+    assert RED_CONFIRMED and all(isinstance(x, tuple) and len(x) == 2 for x in RED_CONFIRMED)
+    for f in DEFAULTS.glob("*.txt"):
+        assert "待业务确认" not in f.read_text(encoding="utf-8"), f.name
 
 
 # ------------------------------------------------------------------------------------------

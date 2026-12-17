@@ -544,11 +544,11 @@ function guardRenderEvents(doc, box, events, ctx) {
       actions.appendChild(locate);
     }
     if (row.markKey) {
-      var mark = guardButton(doc, "btn small", row.marked ? L("移出关注名单", "Unmark") : L("加入关注名单", "Mark"));
+      var mark = guardButton(doc, "btn small gev-mark", row.marked ? L("移出关注名单", "Unmark") : L("加入关注名单", "Mark"));
       mark.addEventListener("click", function () { if (ctx && ctx.onMark) ctx.onMark(ev.sample || {}, !row.marked); });
       actions.appendChild(mark);
     }
-    var dismiss = guardButton(doc, "btn small", L("忽略", "Dismiss"));
+    var dismiss = guardButton(doc, "btn small gev-dismiss", L("忽略", "Dismiss"));
     dismiss.addEventListener("click", function () { if (ctx && ctx.onDismiss) ctx.onDismiss(ev); });
     actions.appendChild(dismiss);
     // 「重译」放最后：它是后出现的（译文回来以后才有），字也会变（重译中… / 重译失败），放前面会把

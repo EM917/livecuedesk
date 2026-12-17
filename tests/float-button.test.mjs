@@ -199,11 +199,11 @@ test("版本号：app.js、style.css 钉成现值，live-ui.js 不低于 3；浮
   const float = web("float.html");
   const ver = (html, file) => (new RegExp(file.replace(".", "\\.") + "\\?v=(\\d+)").exec(html) || [])[1];
   for (const file of ["live-ui.js", "guard.js", "i18n.js"]) assert.equal(ver(index, file), ver(float, file), file);
-  assert.equal(ver(index, "app.js"), "114");
+  assert.equal(ver(index, "app.js"), "115");
   assert.ok(Number(ver(index, "live-ui.js")) >= 3);
-  assert.equal(ver(index, "style.css"), "78");
-  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=78">/);
-  assert.match(index, /<script src="\/static\/app\.js\?v=114"><\/script>/);
+  assert.equal(ver(index, "style.css"), "79");
+  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=79">/);
+  assert.match(index, /<script src="\/static\/app\.js\?v=115"><\/script>/);
 });
 
 // ---- 样式：小格各档宽度（不分语言） ---------------------------------------------
@@ -276,7 +276,7 @@ test("字号滑块不再随浮窗按钮收窄：固定 88px，窗口再窄只换
   // 12-16 起滑块换成设计的画法（圆钮实心加一圈绿、空的一段 --track），宽度照旧固定 88px
   const range = /\ninput\[type="range"\] \{([^}]*)\}/.exec(css);
   assert.ok(range, "滑块的规则还在");
-  assert.match(range[1], /\bwidth: 88px;/);
+  assert.match(range[1], /(^|[\s;])width: 88px;/);
   assert.match(range[1], /accent-color: var\(--on\);/);
   // 滑块本身（不算 ::-webkit-slider-thumb 这些伪元素）的宽度只写在这一条里，没有收窄的档
   assert.equal((css.match(/(^|[\n,]\s*)input\[type="range"\]\s*[,{][^}]*\bwidth:/g) || []).length, 1, "宽度只写在这一条里，没有收窄的档");

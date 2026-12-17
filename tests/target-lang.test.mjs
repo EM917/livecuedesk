@@ -58,7 +58,7 @@ test("style.css：「字幕译成」的标签任何宽度都不省（标题行�
   const css = web("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/\.ctl-text[^{]*\{[^}]*display:\s*none/.test(css), "没有任何规则把 .ctl-text 藏起来");
   assert.ok(!/@media \(max-width: 1080px\)/.test(css), "1080px 那一档省字的规则没有了");
-  const block = /@media \(min-width: 860px\) and \(max-width: 979\.98px\), \(max-width: 619\.98px\) \{([^@]*?)\n\}/.exec(css);
+  const block = /@media \(min-width: 860px\) and \(max-width: 999\.98px\), \(max-width: 659\.98px\) \{([^@]*?)\n\}/.exec(css);
   assert.ok(block, "找不到标题行折两行的那一段");
   assert.match(block[1], /grid-template-areas: "title title title clear" "lang size size size"/);
   assert.match(block[1], /\.stage-head \.ctl-wrap \{ grid-area: lang; \}/);

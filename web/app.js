@@ -1920,8 +1920,35 @@
     ["guard-bar-seen"], ["target-hint-switch"],
     ["recent-clear"], ["transcript-export"], ["transcript-dir-btn"], ["brands-dir-btn"],
     ["guard-key-save"], ["guard-clear-auto"], ["guard-dir-btn"],
+    // 终查后加的一批：点了会发指令、发不出去就静默丢掉（或只在连回来时补发）的。字号滑块、字幕译成、界面语言（设置下拉、
+    // 「中文 / English」两段、字幕译成下面那条提示里的切换）、翻译引擎的选择和保存、弹幕留意的开关和模式、闪购提醒、品牌下拉
+    // （点开时会发刷新）、打开 brands 文件夹；有自己置灰规矩的（留意的开关、本场重新启用两颗、磁盘删除）放开时按各自的规矩重画
+    ["font-size"], ["target-lang"], ["lang-quick-zh"], ["lang-quick-en"], ["ui-lang-select"],
+    ["engine-select"], ["engine-save"], ["brand-select"], ["brand-hint-open"],
+    ["guard-toggle", function () { syncGuardSettings(); }], ["guard-backend"], ["guard-weak"], ["flash-remind-toggle"],
+    ["guard-reenable", function () { drawGuardDrawer(); }], ["guard-reenable-cap", function () { drawGuardCapsule(); }],
+    ["disk-delete", function () { if (diskItems) syncDiskButton(); }],
   ];
+  // 动态画出来的那几类（没有 id，每次重画都是新元素）：每条字幕的「重译」、弹幕的「重译」和星标、留意里每条的加入关注名单 / 忽略 / 重译、
+  // 关注名单里的「移出」、持续提示的 × 和「我加好了，再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
+  // 画完（或断开时）对它们所在的容器扫一遍：断开时还能点的置灰并打记号，连回来只放开自己置灰的
+  var COMMAND_LOCK_SEL = ".redo, .cmt-redo, .guard-mark-btn, .gev-mark, .gev-dismiss, .gev-redo, .gmk-un, "
+    + ".incident-close, .incident-recheck, .incident-fda, .sc-recheck, .sc-fda, .recent-chip";
+  function commandLockRoots() {
+    return [historyEl, commentList, guardEventsEl, guardMarkedEl, incidentBar, scList, recentList];
+  }
   function commandsLocked() { return statusState === "offline"; }
+  // 刚画出来的一块里（卡片、一条弹幕、整个容器），断开着就把这几类置灰
+  function lockCommandsIn(root) {
+    if (!root || !root.querySelectorAll || !commandsLocked()) return;
+    var list = root.querySelectorAll(COMMAND_LOCK_SEL);
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i].disabled) {
+        list[i].disabled = true;
+        list[i].dataset.cmdLock = "1";
+      }
+    }
+  }
   function syncCommandLock() {
     var locked = commandsLocked();
     (COMMAND_LOCK || []).forEach(function (entry) {
@@ -1939,9 +1966,23 @@
         }
         // 有自己规矩的（换主播确认、浮窗）放开时不管有没有记号都按自己的规矩再画一遍：断着时本来就灰（没打记号），
         // 断着时又在换主播框里敲了人，连回来不重画的话「确认」会一直灰着（复查第 1 轮该改 1）
-        if (entry[1]) entry[1]();
+        // 回调抛了也不能让后面的按钮留在灰着的状态：每个各自兜住
+        if (entry[1]) { try { entry[1](); } catch (e) { /* 照旧往下放开别的 */ } }
       }
     });
+    commandLockRoots().forEach(function (root) {
+      if (!root || !root.querySelectorAll) return;
+      if (locked) {
+        lockCommandsIn(root);
+      } else {
+        var held = root.querySelectorAll('[data-cmd-lock="1"]');
+        for (var i = 0; i < held.length; i++) {
+          delete held[i].dataset.cmdLock;
+          held[i].disabled = false;
+        }
+      }
+    });
+    if (!locked) syncAllCommentRedo();       // 弹幕的「重译」自己按状态置灰（看引擎和是否在翻），放开后按各自的规矩再算一遍
     // 手机同看面板里选地址的那几颗（动态的，没有 id）：跟着锁置灰、放开
     if (shareIpList) shareIpList.querySelectorAll(".share-ip-btn").forEach(function (b) { b.disabled = locked; });
   }
@@ -2269,6 +2310,7 @@
       send({ type: "retranslate", id: msg.id });
     });
     card.appendChild(redo);
+    lockCommandsIn(card);
 
     historyEl.appendChild(card);
     cardsById[msg.id] = card;
@@ -3189,7 +3231,7 @@
       btn.addEventListener("click", function () { sendCommentRedo(item.dataset.cmtId); });
       item.appendChild(btn);
     }
-    btn.disabled = view.disabled;
+    btn.disabled = view.disabled || commandsLocked();
     btn.textContent = view.text;
     btn.title = view.title;
   }
@@ -3422,6 +3464,7 @@
     commentMeta[msg.id] = { uid: msg.uid, uid_ok: msg.uid_ok, sec: msg.sec, handle: msg.handle,
                             user: msg.user, guard: msg.guard };
     var view = guardDecorateComment(document, item, commentMeta[msg.id], guardCtx());
+    lockCommandsIn(item);
     if (view && view.marked && !msg.replay) {
       markedSpoke.push(msg.ts || Date.now() / 1000);
       if (markedSpoke.length > 200) markedSpoke.splice(0, markedSpoke.length - 200);
@@ -3431,7 +3474,10 @@
 
   function decorateComment(id, ctx) {
     var item = commentById[id], meta = commentMeta[id];
-    if (item && meta) guardDecorateComment(document, item, meta, ctx || guardCtx());
+    if (item && meta) {
+      guardDecorateComment(document, item, meta, ctx || guardCtx());
+      lockCommandsIn(item);
+    }
   }
 
   function decorateAllComments() {
@@ -3557,8 +3603,9 @@
     // 熔断后胶囊下面也有「本场重新启用」：不必先打开抽屉
     if (guardReenableCap) {
       guardReenableCap.classList.toggle("hidden", !cap.reenable);
-      guardReenableCap.disabled = !!(cap.reenable && !cap.reenableOk);
-      guardReenableCap.title = guardReenableCap.disabled ? REENABLE_WAIT_NOTE : "";
+      var capWait = !!(cap.reenable && !cap.reenableOk);
+      guardReenableCap.disabled = capWait || commandsLocked();
+      guardReenableCap.title = capWait ? REENABLE_WAIT_NOTE : "";
     }
   }
 
@@ -3621,8 +3668,9 @@
       guardDrawerState.appendChild(extra);
     }
     guardReenableBtn.classList.toggle("hidden", !(cap && cap.reenable));
-    guardReenableBtn.disabled = !!(cap && cap.reenable && !cap.reenableOk);
-    guardReenableBtn.title = guardReenableBtn.disabled ? REENABLE_WAIT_NOTE : "";
+    var drawerWait = !!(cap && cap.reenable && !cap.reenableOk);
+    guardReenableBtn.disabled = drawerWait || commandsLocked();
+    guardReenableBtn.title = drawerWait ? REENABLE_WAIT_NOTE : "";
     var recent = guardTab === "recent";
     guardTabRecent.classList.toggle("on", recent);
     guardTabMarked.classList.toggle("on", !recent);
@@ -3637,6 +3685,7 @@
     var focusAt = guardFocusedButton();
     if (recent) guardRenderEvents(document, guardEventsEl, guardEvents, ctx);
     else guardRenderMarked(document, guardMarkedEl, guardMarked, ctx);
+    lockCommandsIn(recent ? guardEventsEl : guardMarkedEl);
     if (focusAt) guardRestoreFocus(focusAt);
   }
 
@@ -3648,7 +3697,7 @@
     var nMarked = Object.keys(guardMarked).length;
     guardSummaryEl.textContent = guardSummary(st, nMarked);
     guardToggle.checked = !!st.enabled;
-    guardToggle.disabled = st.status === "env_off";     // 应急开关关着：设置里改不动
+    guardToggle.disabled = st.status === "env_off" || commandsLocked();     // 应急开关关着：设置里改不动
     guardBackendSel.value = st.backend === "claude" ? "claude" : "none";
     guardWeak.checked = !!st.weak;
     var statusText = guardStateText(st), unrev = guardUnreviewedText(st);
@@ -4008,6 +4057,7 @@
       incidentBar.appendChild(row);
       rows[k] = row;
     });
+    lockCommandsIn(incidentBar);
     incidentBar.classList.toggle("hidden", keys.length === 0);
     // 状态行：每一条持续提示各算一条（id 是 "incident:" + key）。整组重画：已经不在的撤掉，还在的换成新画的这一块
     // （不算新的一条，次序不变）。级别照它自己的：error 出问题、info 普通、其余要留意
@@ -4090,6 +4140,7 @@
           });
           recentList.appendChild(chip);
         });
+        lockCommandsIn(recentList);
         recentRooms.classList.remove("hidden");
       }
     }
@@ -4193,7 +4244,7 @@
     var ids = diskSelected();
     var bytes = 0;
     diskItems.forEach(function (it) { if (ids.indexOf(it.id) !== -1) bytes += it.size || 0; });
-    diskDelete.disabled = ids.length === 0;
+    diskDelete.disabled = ids.length === 0 || commandsLocked();
     diskDelete.textContent = ids.length
       ? LN(ids.length, "删除所选（" + ids.length + " 项，" + humanSize(bytes) + "）",
            "Delete 1 Item (" + humanSize(bytes) + ")",
@@ -5774,6 +5825,7 @@
       li.appendChild(detail);
       scList.appendChild(li);
     });
+    lockCommandsIn(scList);
     renderAsrHint(asrRow);
     syncAsrFetchBtn();
     // 只有结论真的变了才自动展开/收起。重连会重放一次 hello，

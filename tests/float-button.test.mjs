@@ -201,8 +201,8 @@ test("版本号：app.js、style.css 钉成现值，live-ui.js 不低于 3；浮
   for (const file of ["live-ui.js", "guard.js", "i18n.js"]) assert.equal(ver(index, file), ver(float, file), file);
   assert.equal(ver(index, "app.js"), "116");
   assert.ok(Number(ver(index, "live-ui.js")) >= 3);
-  assert.equal(ver(index, "style.css"), "80");
-  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=80">/);
+  assert.equal(ver(index, "style.css"), "81");
+  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=81">/);
   assert.match(index, /<script src="\/static\/app\.js\?v=116"><\/script>/);
 });
 

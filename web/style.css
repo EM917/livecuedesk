@@ -170,7 +170,7 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 @keyframes i18n-reveal { to { visibility: visible; } }
 
 /* ---------- 新界面的几个尺寸 ----------
-   状态条在各档宽度下的高度是写死的（整列面板窄于 860px 时贴在状态条下面，按这个变量定位，不用脚本量）。
+   状态条在各档宽度下的高度是写死的（整列面板不按它定位：窄于 860px 时贴在状态行下面，靠 .body-wrap 的上沿，见「骨架和高度」）。
    断点只有四个：600、860、960、1200（媒体查询读不了变量，各处照写数字）。不用容器查询、color-mix()、毛玻璃 */
 :root {
   --strip-h: 52px;          /* 状态条：≥600px 一行 */
@@ -593,8 +593,11 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
    放不下时先缩它（它缩得比历史快得多，flex-shrink 1000），缩到能整个放下「两行大字 + 两行小字」那么高为止，
    再不够才轮到历史让出它的那 20vh。#live-bar 是取景框里的弹性子项：超长的一句在条内滚（贴底），
    状态行出现、展开、窗口变矮时它自动让出空间，不再按 100vh 减顶栏的式子封顶。
-   来一句字幕不量任何几何量：两栏底部不再按大字幕的高度留白（大字幕不盖在它们上面了） */
-.body { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
+   来一句字幕不量任何几何量：两栏底部不再按大字幕的高度留白（大字幕不盖在它们上面了）。
+   .body 外面包一层 .body-wrap：不滚、定了位，整列面板（.sheet、首页的 #dock.home-sheet）按它摆（上沿 = 状态行的下沿）。
+   .body 自己不定位：窄于 860px 时它在里面滚，面板的包含块是外面这层，不跟着滚走 */
+.body-wrap { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.body { flex: 1 1 0; min-height: 0; display: flex; }
 /* 字幕区：空间够时历史把余量吃掉（justify-content 不起作用）；空间是负数时（状态行展开填满、字号很大、窗口很矮）
    从顶上吃掉标题行和历史，取景框的底永远贴着字幕区的底，当前字幕的句尾不会被挤到页脚、停靠栏底下 */
 .stage { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column;
@@ -636,10 +639,11 @@ body.home .stage-title { visibility: hidden; }
   scroll-behavior: smooth;
 }
 body.home .history { padding-bottom: 24px; }
-/* 直播画面：历史顶上 24px 渐隐（静态的，一直在），往上滚走的字不会被标题行横着切一半 */
+/* 直播画面：历史顶上 24px 渐隐（静态的，一直在），往上滚走的字不会被标题行横着切一半；底边同样 24px（往上翻着看时，
+   下沿被切的那一句淡出去，不是硬生生切一刀；同样是静态的） */
 body:not(.home) .history {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px);
-          mask-image: linear-gradient(to bottom, transparent, #000 24px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
 
 /* 当前字幕的取景框：四个角 + 抬头（时间 · 语言；右角没有延迟 / 落后 N 秒）。只有正常（绿灯）时四个角是绿色。
@@ -772,7 +776,8 @@ body.home #dock { display: none; }
 .menu > button[data-confirm="1"] { color: var(--critical); font-weight: 600; }
 
 /* ---------- 整列面板（换主播、手机同看；首页点开的闪购） ----------
-   ≥860px：.body 右边 360px 宽、上下贴满的一列，盖住停靠栏，字幕区不被盖。<860px：状态条下面整宽的一块，自己滚 */
+   ≥860px：.body-wrap 右边 360px 宽、上下贴满的一列，盖住停靠栏，字幕区不被盖。
+   <860px：状态行下面整宽的一块，按内容高、最高到 .body-wrap 的底，超出自己滚（见「各档宽度」<860 那一档） */
 .sheet {
   position: absolute; top: 0; right: 0; bottom: 0; z-index: 30;
   width: var(--dock-w);
@@ -1007,7 +1012,10 @@ html:not([lang="en"]) .en-page-only { display: none; }
    overflow-anchor: none 不能删：有了它，内容一变（换句、译文到达、变长）都按离底边的距离保持，没往上滚过的一直
    停在最底下。开着滚动锚定时，macOS 的 WKWebView（真 app 用的）会把句子结尾和角标推到条子下沿外面；无头 Chrome
    里看不出来，靠 tests/live-bar.test.mjs 钉着。
-   往上滚过、没滚回的：换句后仍保持离底边同样的距离，不跳到最新；换句时自动回底要改 web/app.js。 */
+   往上滚过、没滚回的：换句后仍保持离底边同样的距离，不跳到最新；换句时自动回底要改 web/app.js。
+   顶上 24px 渐隐（mask-image，静态的，同历史顶上那条；老 WebKit 要带 -webkit- 前缀）：超长句、字号最大时大字在条内往上滚，
+   滚到条子顶上那一截就淡掉，不和取景框的抬头（时间 · 语言那一行）叠在一起。短句、两行的句子上面本来空着（贴底排），
+   碰不到这 24px（页面扫描钉着）。这是加的唯一一个样子属性，上面说的那几样照旧 */
 .live-bar {
   position: relative;
   flex: 0 1 auto;
@@ -1021,6 +1029,8 @@ html:not([lang="en"]) .en-page-only { display: none; }
   max-height: none;
   overflow-y: auto;
   overflow-anchor: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px);
+          mask-image: linear-gradient(to bottom, transparent, #000 24px);
 }
 /* 顶栏在 600px 及以下折成两行（见 .topbar 那一档），给它留两行的高度。
    （--topbar-room 现在只剩下面那条「最小高度不超过窗口」的式子在用） */
@@ -1363,7 +1373,7 @@ body:not(.home) .copyright.noting #app-version {
   border-radius: 0; background: var(--bg); box-shadow: none; animation: none;
 }
 @media (max-width: 859.98px) {
-  .popover.sheet { top: var(--strip-h); left: 0; width: auto; }
+  .popover.sheet { top: 0; left: 0; bottom: auto; width: auto; max-height: 100%; }
 }
 /* 浮层贴着控件的左下角（.ctl-wrap），不按按钮位置算 */
 .popover.pop-anchored { top: calc(100% + 6px); left: 0; right: auto; white-space: normal; }
@@ -2157,11 +2167,16 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   #comment-panel.open { flex: none; height: 60vh; }
   .panel.open.cap-flash { max-height: 45vh; }
   .panel.open.cap-alerts { max-height: 35vh; }
-  /* 整列面板：状态条下面整宽的一块，自己滚（盖住状态行和下面的一切；状态条在各档宽度下高度固定，用变量定位） */
+  /* 整列面板：状态行下面整宽的一块（.body-wrap 的上沿；没有状态行时就是状态条下面），按内容高，最高到 .body-wrap 的底
+     （直播画面 = 窗口底，首页 = 页脚上沿），超出自己滚；剩下的露字幕。状态行一直露在上面：新来红条、状态行展开时它长高，
+     .body-wrap 往下让，面板跟着让，不用脚本量。.body 滚的时候面板不跟着走（包含块是不滚的 .body-wrap）。
+     上沿不画线（状态行、状态条自己底下有一条），底边一条发丝线 */
   .sheet, body.home #dock.home-sheet {
-    position: fixed; top: var(--strip-h); left: 0; right: 0; bottom: 0; width: auto;
-    border-left: 0; border-top: 1px solid var(--hairline);
+    position: absolute; top: 0; left: 0; right: 0; bottom: auto; width: auto; max-height: 100%;
+    border-left: 0; border-top: 0; border-bottom: 1px solid var(--hairline);
   }
+  /* 首页那一列按内容高时，里面那一格的内容区要能缩（窄档的 .dock-share 是 flex: none），放不下在内容区里滚 */
+  body.home #dock.home-sheet .dock-share { flex: 1 1 auto; }
 }
 /* 600–719：状态条一行放「直播中 · 时长 · 主播名」再加四颗小格和换主播、停止，主播名被挤到 52–62px。
    设计（HANDOFF「600–859: … handle floor 72px」）这一档主播名下限是 72px，状态词「直播中 / Live」照写，

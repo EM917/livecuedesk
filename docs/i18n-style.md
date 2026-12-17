@@ -1092,7 +1092,11 @@ G10 的手机场景改经 DevTools 协议定视口（`Emulation.setDeviceMetrics
 | 往上翻历史再来新句不被拽回（scrollTop 不动、「回到最新」露出）；在底下照样跟 | `#history`、`#jump-latest` | `scroll@…` | 1200×800、1000×760、420×480 |
 | 状态行：收着一条、「另有 N 条」；展开后各条不重叠、字不超出自己的框、容器 ≤ 窗口四成、能滚到底；「收起」、每条的 ×、「标为已看」点得到；精确命中排最前；<860 变体汇总一条 | `#conditions`、`.cond`、`#cond-toggle`、`.incident-close`、`.alert-line` | `cond-many@…`、`cond-one@…` | 1200×800、420×480 |
 | 停靠栏三格全开、窗口 600 高：弹幕列表 ≥160、报警和闪购内容区 ≥96、整栏滚到底 | `#comment-list`、`#alert-body`、`#flash-panel`、`#dock` / `#app-body` | `dock@…` | 1000、1200、860、720、420 宽 × 600 高 |
-| 整列面板：≥860 盖住停靠栏那一列、不盖字幕区；<860 在状态条下面整宽 | `#share-panel`、`#switch-panel`、首页的 `#dock` | `sheet-share/switch/home-flash@…` | 1200×800、860、859、420×480 |
+| 整列面板：≥860 盖住停靠栏那一列、不盖字幕区；<860 在状态行（没有时状态条）下面整宽，按内容高、最高到 `#app-body-wrap` 的底（直播是窗口底、首页是页脚上沿），放不下时到底并在里面滚，底边发丝线 | `#share-panel`、`#switch-panel`、首页的 `#dock` | `sheet-share/switch/home-flash@…`、`sheet-red-*`、`sheet-home-cond-*` | 1200×800、860、859、720×760、420×480 |
+| 窄于 860 状态行有红条时开手机同看 / 换主播：红条整条露在面板上面、点得到；720×760 取景框（连抬头）不被盖；`.body` 滚到底面板不动 | `.alert-line`、`#live-frame`、`.frame-head`、`#app-body` | `sheet-red-share/switch@…` | 720×760、420×480，中英 |
+| 面板先开着、红条后来：状态行出现、红条点得到，面板往下让出状态行那么高 | 同上 | `sheet-late-share/switch@…` | 720×760、420×480 |
+| 首页窄窗口：闪购、上一场报警的整列面板在状态行（有新版本）下面，不盖它 | 首页的 `#dock`、`#conditions` | `sheet-home-cond-flash/alerts@…` | 859×760、420×480，中英 |
+| 当前字幕顶上 24px 渐隐：短句、两行句（大字两行、原文一行）、字号最大的短句，第一行大字离 `#live-bar` 顶边 ≥24px；长句时抬头那一行整个在条子上面；历史上下两头 24px 渐隐，在底下跟着时最新一条的字离历史底边 ≥24px | `#live-bar`、`#live-translated`、`.frame-head`、`#history` | `fade@…` | 1200×800、1000×760、720×760、420×480 |
 | 换主播确认按钮武装后（「再点一次：改听 @B（停止监听 @A）」）不被截；平常、最坏（两个 24 字符账号）各一份 | `#switch-confirm` | `sheet-armed-base/worst@…` | 420、599、600、720、859、860、960、1000、1200 |
 | 停止点一下变「再点停止」，按钮宽度和旁边的东西一点不挪 | `#stop-btn`、`#stop-armed` | `stop@…` | 1200×800、1000×760、420×480 |
 | 断线：第 1 秒起 `body.reconnecting`、满 20 秒 `body.offline`、红的一条、总灯红，按钮置灰 | `body`、`#stop-btn`、`#strip-mark` | `offline@…`（真等 20 秒） | 1200×800、420×480 |

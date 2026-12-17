@@ -56,7 +56,8 @@
     return { textRight: tr.right, textLeft: tr.left, visibility: cs.visibility, opacity: parseFloat(cs.opacity), padR: parseFloat(cs.paddingRight),
              scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, width: r.width, right: r.right, left: r.left,
              textWidth: rg.getBoundingClientRect().width, innerWidth: inner,
-             fontSize: parseFloat(cs.fontSize),
+             fontSize: parseFloat(cs.fontSize), bdB: parseFloat(cs.borderBottomWidth),
+             mask: cs.maskImage || cs.webkitMaskImage || "",   // 渐隐（mask-image 的计算值，没有是 none）
              height: r.height, top: r.top, bottom: r.bottom, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
              scrollTop: el.scrollTop, hit: hit, over: over, disabled: !!el.disabled, cmdLock: el.getAttribute("data-cmd-lock"), confirm: el.getAttribute("data-confirm"),
              inView: r.width > 0 && r.height > 0 && r.left >= -0.5 && r.top >= -0.5 && r.right <= vw + 0.5 && r.bottom <= vh + 0.5,

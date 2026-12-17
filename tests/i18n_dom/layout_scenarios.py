@@ -206,7 +206,8 @@ def dock_scenarios(tmp):
 
 # ---- 整列面板 ------------------------------------------------------------------------------
 
-SHEET_SEL = ["#dock", "#stage", "#strip", "#conditions", "#app-body", "#share-panel", "#switch-panel", "#flash-cell", "#switch-confirm"]
+SHEET_SEL = ["#dock", "#stage", "#strip", "#conditions", "#app-body", "#share-panel", "#switch-panel", "#flash-cell", "#switch-confirm",
+             "#app-body-wrap", "#flash-panel", "#alert-panel", "#alert-body", "#live-frame", ".frame-head"]
 # 换主播确认按钮武装后（点开面板、再点一个最近直播间）：上面写「再点一次：改听 @B（停止监听 @A）」，带两个主播名，最长。
 # 旧的 test_live_top_bar_fits 在 5 档宽度 × 6 个直播场景量过它不被截；这里每个断点两侧加默认窗口、最小窗口都量，
 # 平常数据一份、最坏数据（当前 24 字符账号、要换的那个也是 24 字符）一份
@@ -248,6 +249,131 @@ def sheet_scenarios(tmp):
             sc["scanAt"] = 1500
             out[name] = sc
     return out
+
+
+# ---- 整列面板在窄窗口里不盖状态行（设计第 11 条） -----------------------------------------------
+# 窄于 860 时整列面板从状态行下面开始、按内容高：状态行里的红条（精确命中）一直看得见，720×760 时取景框也看得见；
+# 面板开着时来了新的红条，状态行长高、面板往下让；.body 滚的时候面板不跟着走。首页的闪购、上一场报警两个整列面板同样，
+# 首页先来一条「有新版本」（普通的一条状态行），面板要在它下面
+RED_SIZES = ((720, 760), (420, 480))
+HOME_COND_SIZES = ((1200, 800), (859, 760), (420, 480))
+UPDATE = {"type": "update_available", "version": "9.9.10", "can_auto": True, "url": "https://example.invalid/rel"}
+SHEET_ALL = [".alert-line"]
+
+
+def _fresh_exact():
+    """页面连上以后新来的一条精确命中（不是回放）：状态行里立刻出一条红的（app.js addExactLine）。"""
+    return _live_alert(99, "exact", "cura")
+
+
+def sheet_narrow_scenarios(tmp):
+    out = {}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        for which, click in (("share", "#share-btn"), ("switch", "#switch-btn")):
+            for w, h in RED_SIZES:
+                # 红条先在，再点开面板；量完让 .body 滚到底再量一次（面板不该跟着滚走）
+                name = "sheet-red-{}".format(which) + _tag(w, h, lang)
+                sc = _sized(base, name, w, h)
+                sc["steps"] = [{"wait": 300}, {"push": [_fresh_exact()]}, {"wait": 300}, {"click": click}, {"wait": 400},
+                               {"mark": "open", "sel": SHEET_SEL, "all": SHEET_ALL},
+                               {"scroll": "#app-body", "top": "bottom"}, {"wait": 300},
+                               {"mark": "scrolled", "sel": SHEET_SEL, "all": SHEET_ALL}]
+                sc["scanAt"] = 2200
+                out[name] = sc
+        # 面板先开着、红条后来：状态行原来是空的（去掉识别降级、时钟间隙这些：实时消息和 hello 里的 health、incidents），
+        # 新来一条精确命中，状态行出现，面板往下让
+        if lang == "en":
+            quiet = copy.deepcopy(base)
+            quiet["messages"] = [m for m in quiet["messages"] if m.get("type") not in ("health", "incident")]
+            quiet["messages"][0]["config"]["incidents"] = {}
+            quiet["messages"][0]["config"].pop("health", None)
+            for which, click in (("share", "#share-btn"), ("switch", "#switch-btn")):
+                for w, h in RED_SIZES:
+                    name = "sheet-late-{}".format(which) + _tag(w, h, lang)
+                    sc = _sized(quiet, name, w, h)
+                    sc["steps"] = [{"wait": 300}, {"click": click}, {"wait": 400}, {"mark": "before", "sel": SHEET_SEL, "all": SHEET_ALL},
+                                   {"push": [_fresh_exact()]}, {"wait": 400},
+                                   {"mark": "open", "sel": SHEET_SEL, "all": SHEET_ALL}]
+                    sc["scanAt"] = 2000
+                    out[name] = sc
+        # 首页：闪购整列面板、上一场报警的整列面板（页面上还有没清的报警时才有报警小格），状态行里先有一条「有新版本」
+        with S.i18n.use(lang):
+            server = S._server(lang, tmp)
+            server.config["flash_sale"] = S.flash_state()
+            server.config["alerts_enabled"] = True
+            S._feed(server, S._alerts(3))
+            home = S._scenario("tmp", "desktop", lang, S._desktop_messages(server, lang))
+        for which, click in (("flash", "#flash-btn"), ("alerts", "#alert-btn")):
+            for w, h in HOME_COND_SIZES:
+                name = "sheet-home-cond-{}".format(which) + _tag(w, h, lang)
+                sc = _sized(home, name, w, h)
+                sc["steps"] = [{"wait": 300}, {"push": [UPDATE]}, {"wait": 200}, {"click": click}, {"wait": 400},
+                               {"mark": "open", "sel": SHEET_SEL}]
+                sc["scanAt"] = 1800
+                out[name] = sc
+    return out
+
+
+def sheet_red_names():
+    return ["sheet-red-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("share", "switch") for w, h in RED_SIZES]
+
+
+def sheet_late_names():
+    return ["sheet-late-{}".format(k) + _tag(w, h, "en") for k in ("share", "switch") for w, h in RED_SIZES]
+
+
+def sheet_home_cond_names():
+    return ["sheet-home-cond-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("flash", "alerts") for w, h in HOME_COND_SIZES]
+
+
+# ---- 当前字幕顶上的渐隐（设计第 17 条） -------------------------------------------------------------
+# #live-bar 顶上 24px 渐隐：短句、两行的句子（大字两行、原文一行）上面本来空着，第一行大字顶边离条子顶边 ≥24px，不被淡掉；
+# 超长句（含字号最大）大字在条内往上滚，抬头那一行（时间 · 语言）整个在条子上面，被淡掉的那一截在抬头下面。
+# 两行的句子按窗口宽度挑：大字正好折成两行、原文一行
+FADE_SIZES = BAR_SIZES
+TWO_LINE = {
+    1200: ("Hoy les traigo el sérum de vitamina C que tanto me pidieron",
+           "Today I brought you the vitamin C serum you kept asking me for, it is here"),
+    1000: ("Hoy les traigo el sérum de vitamina C que tanto me pidieron",
+           "Today I brought you the vitamin C serum you kept asking me for"),
+    720: ("Hoy les traigo el sérum de vitamina C que me pidieron",
+          "Today I brought the vitamin C serum you asked for"),
+    420: ("Hoy les traigo el sérum de vitamina C",
+          "Today I brought the vitamin C serum"),
+}
+FADE_SEL = ["#live-bar", "#live-translated", "#live-original", "#live-meta", "#live-frame", ".frame-head", "#history", "#stage"]
+
+
+def _fade_steps(w):
+    cap, upd = S._caption, S._caption_update
+    mark = lambda name: {"mark": name, "sel": FADE_SEL, "all": ["#history .cap > *"]}       # noqa: E731
+    two_es, two_en = TWO_LINE[w]
+    return [
+        {"wait": 300},
+        {"push": [cap(40, "Ok, gracias", src="en", target="en")]}, {"wait": 300}, mark("short"),
+        {"push": [cap(41, two_es), upd(41, two_en)]}, {"wait": 300}, mark("two"),
+        {"push": [cap(42, LONG_ES), upd(42, LONG_EN)]}, {"wait": 300}, mark("long"),
+        {"set": "#font-size", "value": 60}, {"wait": 400},
+        {"push": [cap(43, "Ok, gracias", src="en", target="en")]}, {"wait": 300}, mark("font-max-short"),
+        {"push": [cap(44, LONG_ES), upd(44, LONG_EN)]}, {"wait": 300}, mark("font-max-long"),
+    ]
+
+
+def fade_scenarios(tmp):
+    out = {}
+    base = _live(tmp, "en", "base")
+    for w, h in FADE_SIZES:
+        name = "fade" + _tag(w, h, "en")
+        sc = _sized(base, name, w, h)
+        sc["steps"] = _fade_steps(w)
+        sc["scanAt"] = 3500
+        out[name] = sc
+    return out
+
+
+def fade_names():
+    return ["fade" + _tag(w, h, "en") for w, h in FADE_SIZES]
 
 
 # ---- 停止点两次、断线两段（丙） ---------------------------------------------------------------
@@ -374,7 +500,8 @@ def armed_names():
 def english_names():
     """版面场景里英文页的名字（进「英文页不剩中文」「首帧不闪」的扫描）。"""
     names = ["{}{}".format(f, _tag(w, h, "en")) for f in FAMILIES for w, h in SIZES + EXTRA_SIZES]
-    for fn in (bar_names, scroll_names, cond_names, dock_names, sheet_names, armed_names, stop_names, offline_names, design_cmt_names):
+    for fn in (bar_names, scroll_names, cond_names, dock_names, sheet_names, armed_names, stop_names, offline_names, design_cmt_names,
+               sheet_red_names, sheet_late_names, sheet_home_cond_names, fade_names):
         names += [n for n in fn() if not n.endswith("-zh")]
     names += [n for n in design_flash_names() if not n.endswith("-zh")]
     names += ["{}@{}x{}".format(b, w, h) for b in ("home-idle", "home-flash") for w, h in SIZES]
@@ -384,6 +511,6 @@ def english_names():
 def build(tmp):
     out = {}
     for fn in (strip_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios,
-               design_scenarios):
+               design_scenarios, sheet_narrow_scenarios, fade_scenarios):
         out.update(fn(tmp))
     return out

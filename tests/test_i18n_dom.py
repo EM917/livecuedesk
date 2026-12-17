@@ -1387,6 +1387,58 @@ def test_the_current_caption_stays_inside_the_stage(dom, name):
     assert not problems, "\n".join(problems)
 
 
+FADE = 24                                               # 渐隐的高度（px）：style.css .live-bar、直播画面 .history
+_CLEAR, _INK = r"(?:transparent|rgba\(0, 0, 0, 0\))", r"(?:#000|black|rgb\(0, 0, 0\))"
+BAR_FADE = re.compile(r"^linear-gradient\((?:to bottom, )?{0}, {1} 24px\)$".format(_CLEAR, _INK))
+HISTORY_FADE = re.compile(r"^linear-gradient\((?:to bottom, )?{0}, {1} 24px, {1} calc\(100% - 24px\), {0}\)$".format(_CLEAR, _INK))
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.fade_names())
+def test_the_current_caption_fades_at_the_top_and_short_lines_stay_clear_of_it(dom, name):
+    """设计第 17 条：#live-bar 顶上 24px 渐隐（mask-image）。短句、两行的句子（大字两行、原文一行）、字号最大的短句：第一行大字的顶边
+    离 #live-bar 顶边 ≥24px，碰不到渐隐；超长句（含字号最大）大字在条内往上滚，取景框的抬头（时间 · 语言那一行）整个在条子上面，
+    被淡掉的那一截在抬头下面，抬头后面不出现字。历史 #history 上下两头都是 24px 静态渐隐；在底下跟着最新时，最新一条的字
+    碰不到底边那 24px。1200×800、1000×760、720×760、420×480。"""
+    result = dom.scan(name)
+    marks = {m["name"]: m for m in result["marks"]}
+    assert list(marks) == ["short", "two", "long", "font-max-short", "font-max-long"], list(marks)
+    problems = []
+    for key, mk in marks.items():
+        one = mk["one"]
+        bar, big, head, hist = one["#live-bar"], one["#live-translated"], one[".frame-head"], one["#history"]
+        if not (_vis(bar) and _vis(big) and _vis(head)):
+            problems.append("{}：量不到 {} {} {}".format(key, bar, big, head))
+            continue
+        if not BAR_FADE.match(bar["mask"]):
+            problems.append("{}：#live-bar 顶上没有 24px 渐隐（mask-image 是 {}）".format(key, bar["mask"]))
+        if not HISTORY_FADE.match(hist["mask"]):
+            problems.append("{}：历史上下两头不是 24px 渐隐（mask-image 是 {}）".format(key, hist["mask"]))
+        if key in ("short", "two", "font-max-short"):
+            if big["top"] - bar["top"] < FADE - EDGE:
+                problems.append("{}：第一行大字顶边离条子顶边只有 {:.1f}px，被渐隐淡掉了".format(key, big["top"] - bar["top"]))
+        else:
+            if not bar["scrollHeight"] > bar["clientHeight"] + 1 or not big["top"] < bar["top"]:
+                problems.append("{}：长句没有在条内往上滚（场景没到）{} / {}".format(key, bar, big))
+            if head["bottom"] > bar["top"] + EDGE:
+                problems.append("{}：抬头那一行压进了条子（大字会滚到它后面）抬头 {} / 条子 {}".format(key, head, bar))
+        # 在底下跟着最新（历史够高时）：最新一条的字（时间、译文、原文）离历史底边 ≥24px，不被底边的渐隐碰到
+        if hist["clientHeight"] >= 100 and hist["scrollHeight"] - hist["clientHeight"] - hist["scrollTop"] <= 2:
+            texts = [m["bottom"] for m in mk["all"]["#history .cap > *"] if _vis(m) and m["bottom"] <= hist["bottom"] + EDGE]
+            if not texts:
+                problems.append("{}：历史里量不到字".format(key))
+            elif hist["bottom"] - max(texts) < FADE - EDGE:
+                problems.append("{}：在底下时最新一条的字离历史底边只有 {:.1f}px，被底边的渐隐淡掉了".format(key, hist["bottom"] - max(texts)))
+    # 场景真的到过这几种状态：两行的句子是两行大字、一行原文；字号真的调到了最大
+    two = marks["two"]["one"]
+    lines = two["#live-translated"]["height"] / (two["#live-translated"]["fontSize"] * 1.35)
+    assert 1.5 < lines < 2.5, "两行的句子没折成两行大字（{:.2f} 行）".format(lines)
+    assert two["#live-original"]["height"] < two["#live-original"]["fontSize"] * 1.4 * 1.5, "两行的句子原文该是一行 {}".format(two["#live-original"])
+    assert marks["font-max-short"]["one"]["#live-translated"]["fontSize"] == 60, "字号没有调到最大"
+    assert not problems, "\n".join(problems)
+
+
 @needs_chrome
 @needs_mac
 @pytest.mark.parametrize("name", [n for n in S_LAYOUT.scroll_names()])
@@ -1654,35 +1706,156 @@ def test_design_open_conditions_give_the_close_button_its_own_column(dom, name):
 
 # ---- 整列面板 ---------------------------------------------------------------------------------
 
+def _sheet_sel(name):
+    """场景名 → 量哪一块：首页的整列面板是 #dock 本身（.home-sheet），直播画面是手机同看 / 换主播。"""
+    return "#dock" if "sheet-home" in name else "#share-panel" if "-share" in name else "#switch-panel"
+
+
+def _narrow_sheet_problems(one, sheet_sel, w, h, home):
+    """窄于 860 的整列面板（设计第 11 条）。以前是「状态条下面整宽、一直到窗口底」，盖住状态行（精确命中的红条）和字幕；
+    现在：状态行下面整宽（没有状态行时贴着状态条），不盖状态条、状态行；按内容高，最高到 #app-body-wrap 的底（直播画面就是窗口底，
+    首页是页脚的上沿），放不下时一直到那里、在里面滚（直播画面是面板自己滚，首页那一列是里面那一格的内容区滚），放得下时不撑到底；
+    底边一条发丝线。原来要的整宽、贴着上面那一条、放不下时到底，照旧要。交回问题清单。"""
+    sheet, strip, cond, wrap = one[sheet_sel], one["#strip"], one["#conditions"], one["#app-body-wrap"]
+    above, what = (cond, "状态行") if _vis(cond) else (strip, "状态条")
+    problems = []
+    if not (abs(sheet["left"]) <= 1 and abs(sheet["right"] - w) <= 1):
+        problems.append("<860 应整宽 {}".format(sheet))
+    if abs(sheet["top"] - above["bottom"]) > 1:
+        problems.append("<860 应贴在{}下面（不盖它、也不空一截）{} / {}".format(what, sheet, above))
+    if not (_vis(wrap) and abs(wrap["top"] - above["bottom"]) <= 1):
+        problems.append("#app-body-wrap 的上沿该是{}的下沿 {} / {}".format(what, wrap, above))
+        return problems
+    limit = wrap["bottom"]
+    if not home and abs(limit - h) > 1:
+        problems.append("直播画面 #app-body-wrap 该到窗口底 {}".format(wrap))
+    if sheet["bottom"] > limit + 1 or sheet["bottom"] > h + EDGE:
+        problems.append("面板超出了{}（到 {}）{}".format("页脚上沿" if home else "窗口底", limit, sheet))
+    inner = one["#flash-panel" if "sheet-flash" in sheet["cls"] else "#alert-body"] if home else sheet
+    full = _vis(inner) and inner["scrollHeight"] > inner["clientHeight"] + 1
+    if full and sheet["bottom"] < limit - 1:
+        problems.append("内容放不下，面板却没用到底（{}）{}".format(limit, sheet))
+    if not full and sheet["bottom"] >= limit - 1:
+        problems.append("内容区没在滚（放得下，或者被裁掉了滚不到），面板却撑到了底（该按内容高）{} / 内容 {}".format(sheet, inner))
+    if sheet["bdB"] < 1:
+        problems.append("面板底边没有发丝线 {}".format(sheet))
+    return problems
+
+
 @needs_chrome
 @needs_mac
-@pytest.mark.parametrize("name", S_LAYOUT.sheet_names() + S_LAYOUT.armed_names())
+@pytest.mark.parametrize("name", S_LAYOUT.sheet_names() + S_LAYOUT.armed_names() + S_LAYOUT.sheet_red_names() + S_LAYOUT.sheet_home_cond_names())
 def test_full_column_sheets_cover_the_dock_and_not_the_stage(dom, name):
-    """≥860：整列面板盖住停靠栏那一列（左、上、下贴着它），字幕区不被盖，右边贴窗口；<860：状态条下面整宽、一直到窗口底。
-    手机同看、换主播、首页的闪购三种。面板中心点点得到（不被别的盖住）。"""
+    """≥860：整列面板盖住停靠栏那一列（左、上、下贴着它），字幕区不被盖，右边贴窗口；<860：状态行下面整宽、按内容高、最高到窗口底
+    （设计第 11 条，见 _narrow_sheet_problems；以前是状态条下面、一直到窗口底，盖住状态行）。
+    手机同看、换主播、首页的闪购和上一场报警。面板中心点点得到（不被别的盖住）。"""
     result = dom.scan(name)
     w, h = result["viewport"]["width"], result["viewport"]["height"]
     one = _mark(result, "open")["one"]
-    sheet_sel = "#dock" if "home-flash" in name else "#share-panel" if "sheet-share" in name else "#switch-panel"
-    sheet, dock, stage, strip = one[sheet_sel], one["#dock"], one["#stage"], one["#strip"]
+    sheet_sel = _sheet_sel(name)
+    home = sheet_sel == "#dock"
+    sheet, dock, stage = one[sheet_sel], one["#dock"], one["#stage"]
     problems = []
     if not _vis(sheet):
         problems.append("面板没有打开 {}".format(sheet))
     elif w >= 860:
-        if sheet_sel != "#dock":
+        if not home:
             if not (sheet["left"] <= dock["left"] + 1 and sheet["top"] <= dock["top"] + 1 and sheet["bottom"] >= dock["bottom"] - 1):
                 problems.append("没有盖满停靠栏那一列 {} / {}".format(sheet, dock))
             if not _vis(dock) or sheet["left"] < dock["left"] - 1:
                 problems.append("面板比停靠栏那一列还宽 {} / {}".format(sheet, dock))
-        if "home-flash" not in name and not sheet["left"] >= stage["right"] - 1:      # 首页没有停靠栏，字幕区整宽铺着，这一条只管直播画面
+        if not home and not sheet["left"] >= stage["right"] - 1:      # 首页没有停靠栏，字幕区整宽铺着，这一条只管直播画面
             problems.append("盖住了字幕区 {} / {}".format(sheet, stage))
         if abs(sheet["right"] - w) > 1:
             problems.append("右边没贴着窗口 {}".format(sheet))
     else:
-        if not (abs(sheet["left"]) <= 1 and abs(sheet["right"] - w) <= 1 and abs(sheet["top"] - strip["bottom"]) <= 1 and sheet["bottom"] >= h - 1):
-            problems.append("<860 应在状态条下面整宽、到窗口底 {} / 状态条 {}".format(sheet, strip))
+        problems += _narrow_sheet_problems(one, sheet_sel, w, h, home)
     if _vis(sheet) and not sheet["hit"]:
         problems.append("面板中心点点不到（被别的盖住）{}".format(sheet))
+    assert not problems, "\n".join(problems)
+
+
+def _red_lines_problems(mk, sheet):
+    """状态行里的红条（精确命中）都露在面板上面：整条在面板上沿以上、中心点点得到。场景里一条都没有也算错（没到要量的状态）。"""
+    reds = [m for m in mk["all"][".alert-line"] if _vis(m)]
+    if not reds:
+        return ["{}：状态行里没有红条（场景没推进去？）".format(mk["name"])]
+    return ["{}：红条被面板盖住 {} / 面板 {}".format(mk["name"], r, sheet)
+            for r in reds if not (r["hit"] and r["bottom"] <= sheet["top"] + EDGE)]
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.sheet_red_names())
+def test_narrow_sheets_leave_the_red_line_and_the_live_frame_in_sight(dom, name):
+    """设计第 11 条（施工单「最怕」2：警报来了看不见）：窄于 860、状态行里有一条红的（精确命中）时点开手机同看 / 换主播，
+    红条整条露在面板上面、点得到；720×760 时取景框连抬头整个在面板下面、点得到；.body 滚到底以后面板一动不动（不跟着滚走），
+    红条照样点得到。720×760、420×480，中英。"""
+    result = dom.scan(name)
+    w, h = result["viewport"]["width"], result["viewport"]["height"]
+    sheet_sel = _sheet_sel(name)
+    opened, scrolled = _mark(result, "open"), _mark(result, "scrolled")
+    problems = []
+    for mk in (opened, scrolled):
+        sheet = mk["one"][sheet_sel]
+        if not _vis(sheet):
+            problems.append("{}：面板没有打开 {}".format(mk["name"], sheet))
+            continue
+        problems += ["{}：{}".format(mk["name"], p) for p in _narrow_sheet_problems(mk["one"], sheet_sel, w, h, False)]
+        problems += _red_lines_problems(mk, sheet)
+    o, s = opened["one"], scrolled["one"]
+    if (w, h) == (720, 760):
+        frame, head, sheet = o["#live-frame"], o[".frame-head"], o[sheet_sel]
+        if not (_vis(frame) and frame["hit"] and head["hit"] and sheet["bottom"] <= min(frame["top"], head["top"]) + EDGE):
+            problems.append("720×760 时取景框被面板盖住：面板 {} / 取景框 {} / 抬头 {}".format(sheet, frame, head))
+    if not s["#app-body"]["scrollTop"] > 50:
+        problems.append(".body 没有滚动（场景没到）{}".format(s["#app-body"]))
+    if any(abs(s[sheet_sel][k] - o[sheet_sel][k]) > 0.5 for k in ("top", "bottom", "height")):
+        problems.append(".body 滚动时面板跟着走了：{} → {}".format(o[sheet_sel], s[sheet_sel]))
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.sheet_late_names())
+def test_a_red_line_that_comes_while_a_narrow_sheet_is_open_pushes_it_down(dom, name):
+    """设计第 11 条：窄于 860，面板先开着（状态行原来是空的，面板贴着状态条），再来一条精确命中：状态行出现那条红的，
+    整条露在面板上面、点得到；面板往下让了正好状态行那么高，没有盖住它。720×760、420×480。"""
+    result = dom.scan(name)
+    w, h = result["viewport"]["width"], result["viewport"]["height"]
+    sheet_sel = _sheet_sel(name)
+    before, after = _mark(result, "before"), _mark(result, "open")
+    b, a = before["one"], after["one"]
+    assert _vis(b[sheet_sel]) and _vis(a[sheet_sel]), "面板该一直开着 {} / {}".format(b[sheet_sel], a[sheet_sel])
+    assert not _vis(b["#conditions"]) and not any(_vis(m) for m in before["all"][".alert-line"]), "场景里状态行原来该是空的 {}".format(b["#conditions"])
+    problems = []
+    for mk in (before, after):
+        problems += ["{}：{}".format(mk["name"], p) for p in _narrow_sheet_problems(mk["one"], sheet_sel, w, h, False)]
+    problems += _red_lines_problems(after, a[sheet_sel])
+    cond = a["#conditions"]
+    if not _vis(cond):
+        problems.append("红条来了状态行却没出现 {}".format(cond))
+    elif abs((a[sheet_sel]["top"] - b[sheet_sel]["top"]) - cond["height"]) > 1:
+        problems.append("面板没有往下让出状态行那么高：{} → {}，状态行高 {}".format(b[sheet_sel]["top"], a[sheet_sel]["top"], cond["height"]))
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.sheet_home_cond_names() if "@1200x800" not in n])
+def test_narrow_home_sheets_sit_under_the_conditions_row(dom, name):
+    """设计第 11 条：首页窄于 860，状态行里有一条（有新版本）时点开闪购、上一场报警的整列面板：面板在状态行下面，不盖它，
+    状态行点得到；按内容高、最高到页脚上沿、底边发丝线（_narrow_sheet_problems）。859×760、420×480，中英。"""
+    result = dom.scan(name)
+    w, h = result["viewport"]["width"], result["viewport"]["height"]
+    one = _mark(result, "open")["one"]
+    dock, cond = one["#dock"], one["#conditions"]
+    which = "sheet-flash" if "-flash" in name else "sheet-alerts"
+    assert _vis(dock) and "home-sheet" in dock["cls"] and which in dock["cls"], "{} 没有打开 {}".format(which, dock)
+    assert _vis(cond), "场景里状态行该有一条（有新版本）{}".format(cond)
+    problems = _narrow_sheet_problems(one, "#dock", w, h, True)
+    if not cond["hit"]:
+        problems.append("状态行被盖住了（中心点点不到）{}".format(cond))
     assert not problems, "\n".join(problems)
 
 
@@ -1832,7 +2005,8 @@ def test_the_layout_scenarios_exist_with_the_sizes_and_worst_data_they_claim(tmp
     assert {(1200, 800), (1000, 760), (420, 480)} <= set(S.SIZES)
     names = set()
     for fn in (S_LAYOUT.bar_names, S_LAYOUT.scroll_names, S_LAYOUT.cond_names, S_LAYOUT.dock_names, S_LAYOUT.sheet_names,
-               S_LAYOUT.armed_names, S_LAYOUT.stop_names, S_LAYOUT.offline_names):
+               S_LAYOUT.armed_names, S_LAYOUT.stop_names, S_LAYOUT.offline_names, S_LAYOUT.sheet_red_names, S_LAYOUT.sheet_late_names,
+               S_LAYOUT.sheet_home_cond_names, S_LAYOUT.fade_names):
         names |= set(fn())
     for family in S_LAYOUT.FAMILIES:
         for lang in ("en", "zh"):

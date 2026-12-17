@@ -622,3 +622,39 @@ test("T3 只显示不替人批准：三个动作不变，浮层里没有新按�
   assert.equal(count(els.headline) + count(els.detail), before);
   assert.equal(before, 0);
 });
+
+// 闪购面板显示的是闪购助手报来的文字（商品名、记录正文），当网页标签解释就是把别人的字塞进页面：web/flash.js 不许碰任何「按 HTML 解释」的写法。
+// 上面 tests/flash-fixtures.mjs 的假 DOM 只拦得住运行时走到的 innerHTML 赋值；这里按源码查，也拦 outerHTML、insertAdjacentHTML，
+// 和没被测试走到的分支。别的 web/*.js 用 innerHTML 清空列表、塞自己写死的图标，那是它们的事，这里只管 flash.js。
+function stripJsComments(src) {
+  let out = "";
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i], d = src[i + 1];
+    if (c === "/" && d === "/") { while (i < src.length && src[i] !== "\n") i++; continue; }
+    if (c === "/" && d === "*") { const e = src.indexOf("*/", i + 2); i = e < 0 ? src.length : e + 2; continue; }
+    if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < src.length && src[j] !== c) j += src[j] === "\\" ? 2 : 1;
+      out += src.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+test("web/flash.js 注释以外不用 innerHTML、outerHTML、insertAdjacentHTML（闪购助手报来的字一律 textContent）", () => {
+  const code = stripJsComments(readFileSync(new URL("../web/flash.js", import.meta.url), "utf8"));
+  assert.ok(code.includes("textContent"), "注释剥掉以后没剩下代码，检查本身坏了");
+  assert.ok(!/\/\*|\*\//.test(code.replace(/"[^"\n]*"|'[^'\n]*'/g, "")), "剥注释没剥干净，检查本身坏了");
+  for (const bad of [/\.innerHTML\s*[+\-*]?=(?!=)/, /\.outerHTML\s*[+\-*]?=(?!=)/, /insertAdjacentHTML/, /\binnerHTML\b/, /\bouterHTML\b/]) {
+    const m = bad.exec(code);
+    assert.ok(!m, "web/flash.js 里出现了「" + (m && m[0]) + "」：显示闪购助手来的字只许 textContent");
+  }
+  // 检查本身会不会红
+  assert.ok(/\binnerHTML\b/.test(stripJsComments('el.innerHTML = x; // y')), "该认出 innerHTML");
+  assert.ok(!/\binnerHTML\b/.test(stripJsComments('// el.innerHTML = x\n/* innerHTML */ el.textContent = "a // b"')), "注释里的不算");
+});

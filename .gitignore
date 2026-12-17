@@ -56,3 +56,8 @@ slots/
 *.pid
 flash/*.app
 /dist/
+
+# Claude Code 项目级钩子配置（只注册 tools/agent_guard.py）：要入库，别被上面的 settings.json 盖住
+!.claude/settings.json
+# Claude Code 把本机批准过的命令写进这个文件：个人配置，不入库
+.claude/settings.local.json

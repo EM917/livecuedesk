@@ -379,3 +379,45 @@ test("样式表：两下确认的武装态是红字红边（闪购开始、换�
   assert.match(html, /<button id="flash-start" class="btn /);
   assert.match(html, /<button id="switch-confirm" class="btn /);
 });
+
+// 违禁词报警的面板和开关不许挪回首页 / 开始面板这类一进来就看到的位置（CLAUDE.md 第六条）。
+// 读 web/index.html 的真实标签嵌套（忽略注释和 <script> 里的字符串）：#start-panel 是开始面板（在首页的 <main id="history"> 里），
+// 报警的整列面板 #alert-panel 在停靠栏 #dock 里，报警小格 #alert-btn 在顶上的小格那一排；开关 #alerts-toggle 只许在设置分组里
+// 默认收起的那一行（#watch-body，class 带 hidden）里。
+function ancestorsOf(html, id) {
+  const src = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<script[\s\S]*?<\/script>/gi, "");
+  const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+  const tag = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+  const stack = [];
+  let m;
+  while ((m = tag.exec(src))) {
+    const [, close, name, attrs] = m;
+    const lname = name.toLowerCase();
+    if (close) {
+      const i = stack.map((e) => e.name).lastIndexOf(lname);
+      if (i >= 0) stack.length = i;
+      continue;
+    }
+    const own = { name: lname, id: (/\bid="([^"]*)"/.exec(attrs) || [])[1], cls: ((/\bclass="([^"]*)"/.exec(attrs) || [])[1] || "").split(/\s+/) };
+    if (own.id === id) return stack.slice();
+    if (!VOID.has(lname) && !/\/\s*$/.test(attrs)) stack.push(own);
+  }
+  return null;
+}
+
+test("页面结构：报警面板、报警小格不在首页的开始面板里；报警开关只在设置分组里默认收起的那一行（CLAUDE.md 第六条）", () => {
+  const html = web("index.html");
+  const home = ["start-panel", "history"];
+  for (const id of ["alert-panel", "alert-btn", "alerts-toggle"]) {
+    assert.ok(ancestorsOf(html, id), "#" + id + " 在 web/index.html 里找不到（改了 id 的话，这条检查跟着改）");
+  }
+  for (const id of ["alert-panel", "alert-btn"]) {
+    const ids = ancestorsOf(html, id).map((e) => e.id);
+    for (const h of home) assert.ok(!ids.includes(h), "#" + id + " 跑进了首页的 #" + h + " 里：报警面板和小格不许挪回开始面板");
+  }
+  assert.ok(ancestorsOf(html, "alert-panel").some((e) => e.id === "dock"), "#alert-panel 应该在停靠栏 #dock 里");
+  const toggle = ancestorsOf(html, "alerts-toggle");
+  const body = toggle.find((e) => e.id === "watch-body");
+  assert.ok(body, "#alerts-toggle 只许在设置分组的「违禁词报警」那一行（#watch-body）里，现在的祖先：" + toggle.map((e) => e.id || e.name).join(" > "));
+  assert.ok(body.cls.includes("hidden"), "#watch-body 默认要是收起的（class 带 hidden），不是一进来就看到");
+});

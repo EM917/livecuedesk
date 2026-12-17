@@ -7,7 +7,7 @@ C3 同人同句、C2 多账号同句，以及内存有界。
   * 多账号同句（C2）：引擎照常数（`last_flood` 里的 "brigade" 事件），但判定不报——不同账号发同一句几乎都是
     主播要求的抽奖口令（用户 2026-10-14 决定），所以 `judge()` 对它没有琥珀、没有类别、没有 why。
 
-所有序列都传真实时间戳（CLAUDE.md 第七条：不传 ts，滑动窗口永不过期）。纯 CPU，不碰模型和网络，
+所有序列都传真实时间戳（不传 ts，滑动窗口永不过期，见 app/detector.py 里 scan 的文档字符串）。纯 CPU，不碰模型和网络，
 不 import main.py。用 tests/fixtures/comment_guard 的测试词表；主播名用虚构的 luna_demo。
 
 这个文件不测的（在 PR-3 的 tests/test_comment_guard_pipeline.py）：`accept` 去重之后弹幕栏只显示 1 条、

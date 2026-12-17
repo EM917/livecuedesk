@@ -86,7 +86,7 @@ _FRESHEN_NOTES = {
 _CONNECT_ERROR = L("评论连接出错，稍后自动重试", "Comments connection error. Retrying shortly.")
 
 
-# 终端那行「[弹幕] 字段：…」里各计数键的中文名（终端永远是中文，见 CLAUDE.md 第九条）
+# 终端那行「[弹幕] 字段：…」里各计数键的中文名（终端永远是中文）
 _FIELD_NAMES = {
     "id": "id", "id_str": "id_str", "sec_uid": "sec_uid",
     "display_id": "账号名",  # i18n: terminal

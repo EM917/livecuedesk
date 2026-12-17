@@ -25,7 +25,7 @@ applicationShouldTerminate 同意之后直接 exit()，webview.start() 不返回
     15 分钟）靠这一道（第 2 轮审查）。
 
 这个模块不含中文字面量、自己不打印：结果（Report）交给调用方（main.py），由它用中文写终端
-（CLAUDE.md 第九条：终端永远是中文）。
+（终端永远是中文）。
 """
 import json
 import math

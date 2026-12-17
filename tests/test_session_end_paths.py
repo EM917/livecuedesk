@@ -1,4 +1,4 @@
-"""不管是哪条路径关的审计，session_end 都带这一场的汇总（2026-10-19，live-stability session-end 调查）。
+"""不管是哪条路径关的审计，session_end 都带这一场的汇总（2026-10-19，当时的 session-end 调查，记录不在本仓库）。
 
 10-19 那场直播中点停止：音频源收尾比 Pipeline.STOP_GRACE_SEC 慢（生产里 ffmpeg 收到 SIGTERM 不退，
 FFmpegAudioSource.stop() 要等满 5 秒才 kill），_stop_locked 撒手、替这一场写了 session_end，只有

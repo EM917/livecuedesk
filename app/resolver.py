@@ -658,7 +658,7 @@ async def _room_status(session, user):
 # 对同一个在播房间解析 1 次、各 ffprobe 一次低档和原画（只走接口层，绝不开浏览器，CLAUDE.md 第八条），比对音轨
 # 的 codec、采样率、声道、码率和同一时刻的延迟；一致且不更晚，结果给用户看、用户点头才改这里的默认值。
 # 试用不改代码：启动时设 TLT_LOW_BITRATE_STREAM=1 打开，=0 强制关（和 TLT_FFMPEG_LEGACY 一个路数）。
-# 测试要测哪一边就显式 monkeypatch 这一项或环境变量（CLAUDE.md 第九条那次的教训：别靠默认值变绿）
+# 测试要测哪一边就显式 monkeypatch 这一项或环境变量（开闸那天有 5 条测试是靠默认值才绿的，别靠默认值变绿）
 LOW_BITRATE_PICK = False
 LOW_BITRATE_ENV = "TLT_LOW_BITRATE_STREAM"
 

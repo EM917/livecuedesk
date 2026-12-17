@@ -1,6 +1,6 @@
 """假 ffmpeg：不联网、不解码，只模仿 ffmpeg 在管道两头的行为（tests/test_audio_stop.py 用）。
 
-照 asr-bench/live-stability/repro/fake_ffmpeg/ 写的：10-18 那种永久卡住，在真 ffmpeg 上是「探测阶段把
+照当时的复现脚本（不在本仓库）写的：10-18 那种永久卡住，在真 ffmpeg 上是「探测阶段把
 音频攒在手里、收到 SIGTERM 才一次写出来、之后不退」，这里用几行 Python 造出同样的管道行为。
 
   python -I fake_ffmpeg.py <mode> [N]

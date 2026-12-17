@@ -207,7 +207,7 @@ class StderrLines:
 class FFmpegAudioSource:
     """一轮拉流：起一个 ffmpeg，把它 stdout 上的 PCM 切成 0.1 秒一帧交出去，结束时把它收干净。
 
-    收尾的规矩（2026-10-19 复现了 10-18 那 91 分钟的卡住，见 asr-bench/live-stability/design.md）：
+    收尾的规矩（2026-10-19 复现了 10-18 那 91 分钟的卡住；设计记录不在本仓库）：
 
       * stdout 只有 frames() 一个读者。asyncio 的 StreamReader 不许两个协程同时 read()（会抛
         RuntimeError），所以 stop() 从不读，只发信号、等收尾任务做完。

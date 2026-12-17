@@ -40,7 +40,7 @@ comment_guard/
   所以没有琥珀、没有顶部条的数、没有抽屉事件；引擎照常数，记在 `session_end.comment_guard.chorus`。
   同一条弹幕被别的规则命中（红条档词条、链接电话、单人刷屏）时照旧按那条规则标。
   口令里只带语气线索的弹幕，口令成形后不再送模型复核，免得一场抽奖口令占满复核额度。
-- **只在中控电脑上**：标红、顶部条、关注名单、模型意见都不发手机同看，也不放首页（CLAUDE.md 第六条）；
+- **只在中控电脑上**：标红、顶部条、关注名单、模型意见都不发手机同看，也不放首页；
   `tests/test_viewer_filter.py` 的 `test_the_three_guard_message_types_are_known_and_never_allowed` 钉着。
   程序对 TikTok 只读：不删弹幕、不禁言、不拉黑。不改 `banned_terms.txt`、`app/detector.py`。
 

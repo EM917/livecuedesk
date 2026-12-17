@@ -1410,7 +1410,7 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   const body = page.el("transcript-body");
   const status = page.el("transcript-status");
   assert.equal(page.el("transcript-summary").textContent, "3 sessions");
-  // CLAUDE.md 第六条：和违禁词报警、弹幕留意一样默认收起，hello 和后面的消息都不会替中控展开它
+  // 和违禁词报警、弹幕留意一样默认收起，hello 和后面的消息都不会替中控展开它
   assert.equal(head.getAttribute("aria-expanded"), "false");
   assert.ok(body.cls.includes("hidden"));
   page.push({ type: "config", transcripts: { count: 1 } });

@@ -180,7 +180,7 @@ def test_end_launch_stops_later_restarts_from_writing_into_this_log():
 
 
 def test_the_marks_are_chinese_in_both_ui_languages(tmp_path, monkeypatch):
-    """第九条：日志永远是中文。英文界面下写的时间点和中文界面下逐字节相同。"""
+    """日志永远是中文。英文界面下写的时间点和中文界面下逐字节相同。"""
     out = {}
     for lang in (i18n.ZH, EN):
         monkeypatch.setitem(i18n._state, "lang", lang)

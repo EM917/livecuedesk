@@ -439,7 +439,7 @@ class GuardRuntime:
     # ------------------------------------------------------------------------------------
     def observe(self, items, now=None):
         """给一批弹幕加上守卫的标注，返回新的列表（不改传进来的字典）。永不抛：整批出错就原样返回，
-        单条出错这一条原样返回。`now` 是真实时间戳（刷屏窗口靠它过期，CLAUDE.md 第七条）。"""
+        单条出错这一条原样返回。`now` 是真实时间戳（刷屏窗口靠它过期；道理同 app/detector.py 里 scan 的文档字符串）。"""
         if not self.enabled or not isinstance(items, list):
             return items
         try:

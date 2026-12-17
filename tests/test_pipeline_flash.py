@@ -39,7 +39,7 @@ START_WALL = datetime(2026, 10, 27, 21, 36, 8, tzinfo=timezone.utc).timestamp()
 def start_gate_open(monkeypatch):
     """开始、继续在发布闸后面（flash_sale.START_ENABLED，0.20.0 起出厂开着，直播助手平台轮廓 §9.2 第 8 条）。这个文件里别的用例
     测的是闸打开以后开始、继续怎么走，照旧显式打开，不靠出厂的值；闸关着的样子在 test_the_start_gate_* 那几条里显式关上
-    （CLAUDE.md 第九条：测闸某一边的语义要显式 monkeypatch 它）。"""
+    （测闸某一边的语义要显式 monkeypatch 它，别靠默认值变绿）。"""
     monkeypatch.setattr(fs, "START_ENABLED", True)
 
 
@@ -852,7 +852,7 @@ def test_handle_control_routes_open_flash_helper_and_returns_at_once(tmp_path):
 
 
 def test_pipeline_flash_sends_only_its_own_type_and_notices_and_touches_no_audit_or_settings():
-    """第六条：不借 status、incident、报警来提醒；不写审计、不写 settings。读语法树，注释和文档串不算。
+    """不借 status、incident、报警来提醒；不写审计、不写 settings。读语法树，注释和文档串不算。
     settings 只读：pipeline_flash.py 读 flash_sale 这个键里本机指定的位置（直播助手平台轮廓 §7.2 第 2 步）；
     写它是第 6 步首页「工具」行的事。flash_sale.py 是纯函数，连读都不读（读出来的那份由调用方交给 configured_app）。"""
     for name in ("pipeline_flash.py", "flash_sale.py"):

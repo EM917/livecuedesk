@@ -931,7 +931,7 @@ async def check_comments(args):
 async def check_comment_guard(guard):
     """弹幕留意：规则条数和体检警告；选了 Claude 复核就再问一次接口（列模型，不花 token，最多等 5 秒）。
 
-    **这一行最高只到 OK（info 级）**：弹幕留意是次要功能（CLAUDE.md 第六条），不能让「启动自检」因为它
+    **这一行最高只到 OK（info 级）**：弹幕留意是次要功能，不能让「启动自检」因为它
     变成要自己展开的状态。复核有问题（没密钥、密钥被拒、连不上）写在这一行的字里，复核先退回只用规则，
     规则照常。只写观察到的事和能做的事。"""
     name = NAMES["comment_guard"]

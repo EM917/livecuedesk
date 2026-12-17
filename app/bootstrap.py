@@ -888,7 +888,7 @@ def new_log_path(root, kind, now=None, keep=KEEP_LOGS):
 # 仍是最终进程的子进程；PID 放进环境变量（LAUNCH_DIALOG_ENV），最终进程开好窗口、或者要弹出错对话框之前，
 # 核对过确实是自己的 osascript 子进程再关（close_handed_dialog）。
 # 时间点写进这一次启动的 logs/bootstrap-*.log（pip 的输出也接在同一个文件里），文件路径和起点同样经环境变量
-# 带过 exec。终端、日志永远是中文（CLAUDE.md 第九条）。
+# 带过 exec。终端、日志永远是中文（英文界面下 logs/bootstrap-*.log 的时间点也逐字节相同，tests/test_bootstrap_launch.py 的 test_the_marks_are_chinese_in_both_ui_languages 钉着）。
 LAUNCH_DIALOG_DELAY_SEC = 4.0
 LAUNCH_DIALOG_GIVE_UP_SEC = 300     # 最终进程没能关它（比如半路崩了）时它自己消失
 LAUNCH_DIALOG_ENV = "TLT_LAUNCH_DIALOG_PID"

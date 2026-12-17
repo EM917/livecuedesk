@@ -10,7 +10,7 @@
 规矩：
   * 只认这一场自己的会话状态（sess is self._session_state，且审计是这一场的）：晚到的旧任务碰不到新一场；
   * 每一项检查各自 try/except——统计循环遇到异常会整个退出，而它是唯一能发现「卡住」的地方；
-  * 文字只写观察和能做的事，不写为什么（CLAUDE.md 第八条、第九条）。终端、审计是中文（G8）。
+  * 文字只写观察和能做的事，不写为什么（CLAUDE.md 第八条）。终端、审计是中文（G8，中英界面下审计逐字节相同，tests/test_audit_guard.py 的 test_chinese_and_english_sessions_write_byte_identical_guard_blocks 钉着）。
 """
 import asyncio
 import contextlib

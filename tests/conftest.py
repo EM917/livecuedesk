@@ -84,7 +84,7 @@ def _usage_meter_starts_clean(monkeypatch):
 @pytest.fixture
 def v1_reconnect(monkeypatch):
     """用例测的是 V1 的重连规则（每次都重新解析、连续无声几轮就放弃、「第 N/M 次」）：显式钉在 V1 上，
-    不靠 RECONNECT_V2 的默认值（CLAUDE.md 第九条）。V2 的规则在 tests/test_reconnect_v2.py。"""
+    不靠 RECONNECT_V2 的默认值（开闸那天有 5 条测试是靠默认值才绿的，所以测哪一边就显式 monkeypatch 哪一边）。V2 的规则在 tests/test_reconnect_v2.py。"""
     from app import reconnect_policy
     monkeypatch.setattr(reconnect_policy, "RECONNECT_V2", False)
 

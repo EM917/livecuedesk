@@ -48,6 +48,6 @@ def test_the_retranslate_tooltip_does_not_claim_the_most_accurate_model():
     assert (zh, en) == ("用更强的模型重新翻译这一条", "Retranslate with the stronger model")
     for claim in ("最强模型", "最准", "most accurate"):
         assert claim not in zh + en
-    # 术语表是改词的源头（CLAUDE.md 第九条：改词先改它）
+    # 术语表（docs/i18n-style.md）是改词的源头：改词先改它，这里再核对
     style = (ROOT / "docs" / "i18n-style.md").read_text(encoding="utf-8")
     assert "Retranslate with the stronger model" in style and "most accurate model" not in style

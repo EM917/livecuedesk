@@ -321,7 +321,7 @@ def test_windows_failures_say_to_paste_into_powershell(monkeypatch, isolated, ov
 
 
 def test_macos_failures_still_say_terminal_in_chinese(isolated, monkeypatch):
-    """macOS 那一路的中文一字不动（第九条）。"""
+    """macOS 那一路的中文一字不动。"""
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events,
                                    git_overrides={"fetch": (None, "", "timeout")})

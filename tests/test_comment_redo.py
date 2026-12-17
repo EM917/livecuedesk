@@ -1175,7 +1175,7 @@ def test_after_stop_there_is_no_session_to_write_to_and_a_broken_audit_breaks_no
 
 
 def test_the_rows_are_the_same_under_either_interface_language(monkeypatch, tmp_path):
-    """审计永远是中文界面下那一份（CLAUDE.md 第九条，G8）：comment_redo 只有代码、数字和布尔，英文界面下
+    """审计永远是中文界面下那一份（G8）：comment_redo 只有代码、数字和布尔，英文界面下
     逐字段相同（时刻和用时除外），一个汉字都没有。"""
     def one_session(lang, folder):
         audit = AuditLog(room_url=ROOM, log_dir=tmp_path / folder)

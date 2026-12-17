@@ -276,7 +276,7 @@ def test_detector_captions_and_jobs_are_the_same_with_the_master_switch_on_or_of
 
 
 def test_alerts_never_carry_the_asr_risk(monkeypatch, tmp_path):
-    """角标不是报警，也不挂在报警上（CLAUDE.md 第六条）：报警消息和报警审计里没有 asr 的任何键，
+    """角标不是报警，也不挂在报警上：报警消息和报警审计里没有 asr 的任何键，
     同一段既命中又被标记时，报警和总闸关着时一样。"""
     (tmp_path / "on").mkdir()
     (tmp_path / "off").mkdir()

@@ -877,15 +877,18 @@ test("小字的对比度：窗口透明、盖在白色或黑色的软件上，�
   const bodyBg = decl("body", "background");
   const pairs = [
     ["正文的暗字（原文、昵称、约 N 秒前）", decl(".f-small", "color"), [bodyBg]],
-    ["角标", decl(".f-chip", "color"), [bodyBg, decl(".f-chip", "background")]],
-    ["角标·没译成", decl(".f-chip.fail", "color"), [bodyBg, decl(".f-chip.fail", "background")]],
-    ["连接中…", decl(".f-conn", "color"), [bodyBg, decl(".f-chip", "background")]],
-    ["红色类别胶囊", decl(".guard-pill.alert", "color"), [bodyBg, decl(".f-cmt.guard-alert", "background"), decl(".guard-pill.alert", "background")]],
-    ["琥珀胶囊", decl(".guard-pill.amber", "color"), [bodyBg, decl(".f-cmt.guard-amber", "background"), decl(".guard-pill.amber", "background")]],
-    ["红行里的说明", decl(".f-cmt.guard-alert .guard-note", "color"), [bodyBg, decl(".f-cmt.guard-alert", "background")]],
-    ["琥珀行里的说明", decl(".guard-note", "color"), [bodyBg, decl(".f-cmt.guard-amber", "background")]],
+    // v1 之后状态行、旗、说明都不着底色（灯 + 字）：原来的「胶囊底色叠两层」换成只叠窗口底色，对象换了，4.5:1 不松
+    ["角标", decl(".f-chip", "color"), [bodyBg]],
+    ["角标·没译成", decl(".f-chip.fail", "color"), [bodyBg]],
+    ["连接中…", decl(".f-conn", "color"), [bodyBg]],
+    ["字幕时间", decl(".f-time", "color"), [bodyBg]],
+    ["红色类别旗", decl(".guard-pill.alert", "color"), [bodyBg]],
+    ["琥珀类别旗", decl(".guard-pill.amber", "color"), [bodyBg]],
+    ["弱信号旗", decl(".guard-pill.weak", "color"), [bodyBg]],
+    ["红行里的说明", decl(".f-cmt.guard-alert .guard-note", "color"), [bodyBg]],
+    ["琥珀行里的说明", decl(".guard-note", "color"), [bodyBg]],
     ["结束卡片的说明", decl(".f-end-note", "color"), [bodyBg]],
-    ["「回到主窗口」按钮", decl(".f-end-back", "color"), [bodyBg, decl(".f-end-back", "background")]],
+    ["「回到主窗口」按钮", decl(".f-end-back", "color"), [bodyBg]],
     ["「回到主窗口」按钮·按下", decl(".f-end-back", "color"), [bodyBg, decl(".f-end-back:active", "background")]],
   ];
   for (const [behindName, behind] of [["白底", [255, 255, 255, 1]], ["黑底", [0, 0, 0, 1]]]) {

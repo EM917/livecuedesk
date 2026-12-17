@@ -347,7 +347,42 @@ function floatPaintMeta(els, state, nowMs) {
   els.chip.classList.toggle("fail", !!(cv && cv.fail));
   els.lag.textContent = meta.lag;
   els.lag.classList.toggle("hidden", !meta.lag);
+  // 这一句的时间（本机时钟的时分秒，只显示，不新发消息）；不知道这一句的声音什么时候结束就不写
+  var at = cv && state.caption ? floatClockText(state.caption.audioEndAt) : "";
+  if (els.time) {
+    els.time.textContent = at;
+    els.time.classList.toggle("hidden", !at);
+  }
   els.meta.classList.toggle("hidden", !(meta.connecting || chip || meta.lag));
+  // 取景框的角：有字幕、不在连接中、没有「约 N 秒前」才是绿的（浮窗收不到识别落后消息，
+  // 它的「落后」就是这里自己算的「约 N 秒前」）；译文失败的角标不影响角的颜色，同主窗口
+  if (els.frame) els.frame.classList.toggle("healthy", !!cv && !floatEndView(state) && !meta.connecting && !meta.lag);
+}
+
+/* 毫秒时间戳 → 「时:分:秒」（本机时区）；认不得的返回空串 */
+function floatClockText(ms) {
+  if (typeof ms !== "number" || !isFinite(ms)) return "";
+  var d = new Date(ms);
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds());
+}
+
+/* 取景框的位置：框画在 #f-root 里、字幕的外面一层（不进 #f-caption，它的滚动和裁切一点没动），
+ * 高度和位置跟着当前露着的那一块走：结束卡片、字幕、没字幕时的占位，三选一，都没露就把框收起。
+ * 假 DOM 里没有版面（offsetTop 不是数），只切 hidden。字幕装不装得下（clipped）、状态行出现消失都会改变高度，
+ * 所以每次重画、每秒、窗口缩放都要调 */
+function floatPaintFrame(els) {
+  var frame = els.frame;
+  if (!frame) return;
+  var target = null;
+  [els.end, els.caption, els.empty].forEach(function (el) {
+    if (!target && el && !el.classList.contains("hidden")) target = el;
+  });
+  frame.classList.toggle("hidden", !target);
+  if (target && typeof target.offsetTop === "number" && typeof target.offsetHeight === "number" && frame.style) {
+    frame.style.top = target.offsetTop + "px";
+    frame.style.height = target.offsetHeight + "px";
+  }
 }
 
 /* 结束卡片：end 是 floatEndView 的结果（null 就收起）；canGoMain：有没有 JS 桥，没有就不画按钮。
@@ -361,7 +396,7 @@ function floatPaintEnd(els, end, canGoMain) {
   els.endBack.classList.toggle("hidden", !(end && canGoMain));
 }
 
-/* 把状态画出来。els：{ empty, caption, meta, conn, chip, lag, big, small, comments }，可选
+/* 把状态画出来。els：{ empty, caption, meta, conn, chip, lag, big, small, comments }，可选 { time, frame }（时间、取景框的角），可选
  * { end, endTitle, endNote, endBack }（结束卡片）。opts.canGoMain：有没有「回到主窗口」的 JS 桥。
  * 整个重画：最多 5 条，不值得做差量。nowMs 缺省是此刻 */
 function floatRender(doc, els, state, nowMs, opts) {
@@ -383,6 +418,7 @@ function floatRender(doc, els, state, nowMs, opts) {
   var ctx = floatGuardCtx(state);
   for (var i = 0; i < state.comments.length; i++) els.comments.appendChild(floatBuildComment(doc, state.comments[i], ctx));
   floatMarkClipped(els);
+  floatPaintFrame(els);
 }
 
 // ---- 页面里的胶水 -------------------------------------------------------------------------
@@ -395,6 +431,7 @@ function floatRender(doc, els, state, nowMs, opts) {
   var els = { empty: document.getElementById("f-empty"), caption: document.getElementById("f-caption"),
               meta: document.getElementById("f-meta"), conn: document.getElementById("f-conn"),
               chip: document.getElementById("f-chip"), lag: document.getElementById("f-lag"),
+              time: document.getElementById("f-time"), frame: document.getElementById("f-frame"),
               big: document.getElementById("f-big"), small: document.getElementById("f-small"),
               comments: document.getElementById("f-comments"),
               end: document.getElementById("f-end"), endTitle: document.getElementById("f-end-title"),
@@ -465,7 +502,7 @@ function floatRender(doc, els, state, nowMs, opts) {
   }
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
     // 拉大缩小窗口会改变装不装得下：重新量一次
-    window.addEventListener("resize", function () { floatMarkClipped(els); });
+    window.addEventListener("resize", function () { floatMarkClipped(els); floatPaintFrame(els); });
     // pywebview 在页面加载之后才注入 JS 桥，注入完发这个事件：按钮这时才画得出来
     window.addEventListener("pywebviewready", render);
   }
@@ -475,6 +512,7 @@ function floatRender(doc, els, state, nowMs, opts) {
       if (!state.caption || document.hidden) return;
       floatPaintMeta(els, state, Date.now());
       floatMarkClipped(els);
+      floatPaintFrame(els);
     }, 1000);
   }
 })();
@@ -489,5 +527,6 @@ if (typeof module !== "undefined" && module.exports) {
                      floatPlaceholder: floatPlaceholder, floatCommentView: floatCommentView,
                      floatSizes: floatSizes, floatBuildComment: floatBuildComment,
                      floatGuardCtx: floatGuardCtx, floatRender: floatRender, floatMarkClipped: floatMarkClipped,
-                     floatCaptionMeta: floatCaptionMeta, floatPaintMeta: floatPaintMeta };
+                     floatCaptionMeta: floatCaptionMeta, floatPaintMeta: floatPaintMeta,
+                     floatPaintFrame: floatPaintFrame, floatClockText: floatClockText };
 }

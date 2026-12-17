@@ -717,6 +717,49 @@ def test_guard_chinese_pages_are_chinese(dom, name):
 
 @needs_chrome
 @needs_mac
+@pytest.mark.parametrize("base", S.HOME_BASES)
+@pytest.mark.parametrize("size", S.SIZES, ids=SIZE_IDS)
+def test_home_strip_and_caption_menu_fit_at_every_width(dom, base, size):
+    """待机首页（用户 2026-10-20 在默认窗口的首页把「字幕译成」当成了界面语言）：同样十档窗口、中英文；整页不横向溢出，状态条不溢出、
+    各块不重叠，状态字不被截，「字幕译成」的标签和下拉露出来、在窗口里；home-zh 的目标是四种以外的 id，下拉补了一项并选中（最宽的样子），
+    home-idle 没有补的那一项；home-flash* 装了闪购助手，首页状态条上有闪购小格、点得到，没装的没有；首页没有字号控件，「Aa」不露。"""
+    w, h = size
+    name = "{}@{}x{}".format(base, w, h)
+    result = dom.scan(name)
+    got, doc = result["measure"], result["doc"]
+    problems = []
+
+    def need(ok, what):
+        if not ok:
+            problems.append(what)
+
+    need((result["viewport"]["width"], result["viewport"]["height"]) == (w, h), "窗口不是 {}×{}：{}".format(w, h, result["viewport"]))
+    need(doc["scrollWidth"] <= doc["clientWidth"], "整页横向溢出 {}".format(doc))
+    strip, status, chips, actions = got["#strip"], got[".strip-status"], got[".chips"], got[".strip-actions"]
+    need(_vis(strip) and strip["scrollWidth"] <= strip["clientWidth"], "#strip 溢出 {}".format(strip))
+    text = got["#status-text"]
+    need(_vis(text) and text["textWidth"] <= text["innerWidth"] + 0.01, "状态字被省略号截了 {}".format(text))
+    if w >= 600 and all(_vis(m) for m in (status, chips)):
+        need(status["right"] <= chips["left"] + EDGE, "状态区压到了小格 {} / {}".format(status, chips))
+    label, menu = got[".ctl-text"], got["#target-lang"]
+    need(_vis(menu) and menu["inView"], "字幕译成的下拉没露出或出了窗口 {}".format(menu))
+    need(_vis(label) and label["right"] <= w and label["width"] > 20, "「字幕译成」标签没露出来 {}".format(label))
+    extra = got[S.TARGET_EXTRA_SELECTED]
+    if base in ("home-zh", "home-flash-zh"):
+        need(extra is not None, "当前目标 {} 不在四种里，下拉该补一项并选中它".format(S.HOME_ZH_TARGET))
+    else:
+        need(extra is None, "目标在四种之内，下拉不该有补出来的那一项 {}".format(extra))
+    flash = got["#flash-btn"]
+    if "flash" in base:
+        need(_vis(flash) and flash["inView"] and flash["hit"], "首页的闪购小格没露出或点不到 {}".format(flash))
+    else:
+        need(not _vis(flash), "没装闪购，小格不该出现 {}".format(flash))
+    need(not _vis(got["#font-btn"]) and not _vis(got["#font-ctl"]), "首页不该有字号控件和「Aa」{} {}".format(got["#font-btn"], got["#font-ctl"]))
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@needs_mac
 @pytest.mark.parametrize("name", sorted(S.HINTS))
 def test_the_caption_menu_hint_offers_the_switch_while_live(dom, name):
     """直播中、窗口模式默认 1000px：在「字幕译成」里选了另一种界面语言，下拉下面弹出就地提示，

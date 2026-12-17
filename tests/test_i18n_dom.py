@@ -1884,6 +1884,30 @@ def test_tail_all_seen_is_underlined_text_without_a_box(dom, name):
     assert "underline" in seen["td"] and seen["shadow"] == "none" and seen["fw"] == "400" and seen["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), seen
 
 
+def _handle_gap(w):
+    """已播时长（或状态词）和主播名之间的空隙：1200 以上、860 以下 8px；860–1199 用最坏数据放得下的最大值：量过是 3px
+    （1000 宽英文最坏数据的余量 40.7px，再加 1px 就破 40，见 strip_problems 的 1000 宽那条；860 宽英文最坏数据的主播名本来就只露 195/196px）。"""
+    return 3 if 860 <= w < 1200 else 8
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("family", S_LAYOUT.FAMILIES)
+@pytest.mark.parametrize("lang", ("en", "zh"))
+@pytest.mark.parametrize("size", STRIP_SIZES, ids=STRIP_SIZE_IDS)
+def test_tail_elapsed_time_and_streamer_are_a_gap_apart(dom, family, lang, size):
+    """第 14 条前半：已播时长和主播名之间的空隙（每一档、平常和最坏数据、中英）——主播名的左边距和量出来的空隙都是 8px（1200 以上、860 以下），
+    860–1199 是最坏数据放得下的最大值 3px；已播时长的「·」只在状态词和时长之间（时长文字以「·」开头，主播名那一段里没有）。"""
+    w, h = size
+    got = dom.scan("{}{}".format(family, _suffix(w, h, lang)))["measure"]
+    elapsed, name = got["#status-text .elapsed"], got["#status-text [translate=no]"]
+    assert _vis(elapsed) and _vis(name), (elapsed, name)
+    want = _handle_gap(w)
+    assert abs(name["marginLeft"] - want) <= 0.01, "{}：主播名的左边距 {} 该是 {}px".format(w, name["marginLeft"], want)
+    assert abs((name["left"] - elapsed["right"]) - want) <= 0.5, "{}：时长和主播名之间 {:.1f}px，该是 {}px".format(w, name["left"] - elapsed["right"], want)
+    assert elapsed["text"].startswith("·") and "·" not in name["text"], (elapsed["text"], name["text"])
+
+
 @needs_chrome
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.tail_connecting_names())

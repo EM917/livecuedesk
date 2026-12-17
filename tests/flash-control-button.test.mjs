@@ -107,8 +107,8 @@ for (const lang of ["zh", "en"]) {
       assert.deepEqual(visible(page), ["flash-stop", "flash-open-icon"], "继续也在闸后面：" + String(gate));
       assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"]);
       assert.equal(text(page, "flash-desc"), ONLY_STOP);
-      assert.equal(text(page, "flash-headline"), T("已暂停：确认框里点了取消。要在闪购的面板上点继续。",
-        "Paused: a confirmation was canceled. Resume it from the Flash Sale panel."), "没有「继续」按钮：照旧指到面板上");
+      assert.equal(text(page, "flash-headline"), T("已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。",
+        "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel."), "没有「继续」按钮：照旧指到面板上");
       page.el("flash-stop").click();                              // 刚露出来就点：那个位置上从来没有「开始」，不算换键
       assert.deepEqual(sent(page), [{ type: "flash_control", action: "stop" }], "停止不受闸管，也不被换键防连点挡");
     }
@@ -659,7 +659,7 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   }
   assert.match(panel, /<p id="flash-note" class="flash-note hidden" aria-live="polite"><\/p>/);
   assert.match(panel, /<p id="flash-desc" class="share-desc" data-en="This panel only shows status\. Make changes in Flash Sale\.">这里只显示状态。要操作，请到闪购里。<\/p>/);
-  assert.match(html, /<script src="\/static\/flash\.js\?v=11"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js\?v=118"><\/script>/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=12"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js\?v=119"><\/script>/);
 });
 
 test("样式：那一排放不下就折行（不横向撑出浮层），焦点环只给键盘；卡片序号不跟标题一起缩", () => {

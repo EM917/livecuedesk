@@ -241,8 +241,9 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
   flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
   font-family: var(--mono); font-weight: 400; color: var(--text);
 }
-/* 有已播时长时，时长和主播名之间的空隙：flex 容器里空格不渲染，所以靠主播名的左边距，不靠空格（设计第 1 条；3px：最坏数据 1000 宽时状态条要留 ≥40px，再宽就不够了） */
-.status-text.has-elapsed [translate="no"] { margin-left: 3px; }
+/* 状态词（或已播时长）和主播名之间的空隙：flex 容器里空格不渲染，所以靠主播名的左边距，不靠空格。
+   1200 以上和 860 以下 8px；860–1199 的值（--handle-gap）见下面那一档：最坏数据 1000 宽时状态条要留 ≥40px，放得下的最大值（设计 12-17 第 14 条） */
+.status-text [translate="no"] { margin-left: var(--handle-gap, 8px); }
 
 /* 灯：开着绿、连接中黄、出错红；待机/已结束是空心圈 */
 .dot { width: var(--lamp); height: var(--lamp); border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); flex: none; }
@@ -258,14 +259,17 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 
 /* 本场品牌：中性，纯说明，不是开关。窗口 1200px 起在状态条（前面一道竖线），更窄时写在字幕区标题行（#stage-brand）。
    名字可能很长（用户自己起的）：省略号截断，完整名字在 title 里 */
-/* 挤的时候品牌比主播名先缩（flex-shrink 1000：负空间几乎全由它让出），缩到 48px 为止；主播名才轮到 */
+/* 品牌在状态条里占剩下的地方（窗口 1200px 起，.brand-slot 见下面）：缩得放不下约 4 个字符（68px：左边线 + 10px 内边距 + 约 4 个字）
+   就整个不显示——.brand-slot 是一行高、会折行、裁掉第二行的盒子，品牌放不下时折到第二行被裁掉，纯样式，不量任何尺寸；
+   放得下时和右边的小格至少隔 8px（状态条本来的间距）。以前缩到 48px 为止，最坏数据 1200 宽时只剩「Lu…」还压到报警那一格上（设计 12-17 第 13 条） */
 .active-brand-tag {
   display: none;
-  flex: 0 1000 auto;
-  min-width: 48px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  flex: 1 1 68px;
+  min-width: 0; max-width: 220px; height: 18px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding-left: 10px; border-left: 1px solid var(--hairline);
   font-size: var(--fs-callout); font-weight: 500; color: var(--text-2);
 }
+.brand-slot { display: none; }
 
 /* 模块小格：报警、闪购、手机、浮窗（这个次序）。描边是发丝线（简称、灯、状态字已经说明它是什么）；
    要处理黄、出问题红时灯和描边同色；整列面板开着的那颗（aria-expanded）描边变实。
@@ -476,7 +480,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 /* 精确命中的违禁词（app.js addExactLine）：同上，每一行各算一条；行尾「标为已看」是行内的文字按钮 */
 .alert-lines { display: contents; }
 .alert-line .cond-act {
-  height: auto; min-height: 0; padding: 0 4px; margin-left: 2px; vertical-align: baseline;
+  height: auto; min-height: 0; padding: 0; margin: 0; vertical-align: baseline;   /* 左右都不留：折到第二行时和上一行左边对齐，以前的 4px + 2px 让它多缩 6px（设计 12-17 第 7 条） */
   font-size: var(--fs-callout); font-weight: 400; color: var(--text); background: transparent; box-shadow: none;
   text-decoration: underline;   /* 「标为已看」加下划线、常规字重，看得出能点（设计第 6 条） */
 }
@@ -730,6 +734,8 @@ body.home #dock { display: none; }
   box-shadow: none; color: var(--text-2); border-radius: 6px;
 }
 .btn.icon:hover { color: var(--text); background-color: var(--fill-hover); }
+/* 禁用的图标按钮（断开后闪购标题上的外链图标）：.btn.icon 的字色压过了 .btn:disabled，这里改回 --text-3，悬停也不变亮（设计 12-17 第 4 条） */
+.panel-head .btn.icon:disabled, .btn.icon:disabled { color: var(--text-3); background-color: transparent; }
 .panel-body { flex: 1 1 auto; min-height: 0; padding: 8px 14px 10px; overflow: hidden; }
 .panel.open > .panel-head { border-bottom: 1px solid var(--hairline); }
 .panel:not(.open) > .panel-body { display: none; }
@@ -740,9 +746,10 @@ body.home #dock { display: none; }
    模型复核熔断时子行里露出那颗按钮；只有一行字的 16 比这个矮）、
    「弹幕 / 留意」切换行（上下 8 + 外框 2 + 按钮 26 + 2 + 下边线 1 = 47） */
 #comment-panel {
-  --cmt-subline-h: 34px;
+  --cmt-subline-h: 0px;     /* 子行没露出来时不算（设计 12-17 第 5 条）；露出来（app.js syncCmtSubline 加 .has-subline）才算 34 */
   --cswitch-h: 47px;
 }
+#comment-panel.has-subline { --cmt-subline-h: 34px; }
 #comment-panel.open { flex: 1 1 0; min-height: calc(var(--h-panel-head) + var(--cmt-subline-h) + var(--cswitch-h) + var(--dock-fill-min)); }
 /* 报警、闪购展开：按内容高，最少「标题行 + 96px」，内容自己滚 */
 .panel.open.cap-alerts, .panel.open.cap-flash { flex: 0 1 auto; min-height: calc(var(--h-panel-head) + var(--dock-floor)); }
@@ -755,7 +762,8 @@ body.home #dock { display: none; }
   100% { -webkit-mask-image: none; mask-image: none; }
 }
 @supports (animation-timeline: scroll()) {
-  .panel.open.cap-alerts > .panel-body, .panel.open.cap-flash > .panel-body { animation: cut-edge linear both; animation-timeline: scroll(self); }
+  .panel.open.cap-alerts > .panel-body, .panel.open.cap-flash > .panel-body,
+  .conditions.open .cond-list { animation: cut-edge linear both; animation-timeline: scroll(self); }   /* 状态行展开、超过窗口四成要滚时同样（设计 12-17 第 11 条） */
 }
 
 /* 面板里的「⋯」菜单：清空报警、清空弹幕放在这里。开合登记在浮层那张表里（点外面、Esc、互斥） */
@@ -839,6 +847,8 @@ body.home .cap, body.home .session-sep { max-width: 600px; margin-left: auto; ma
 .cap .meta > .lang-chip:not(.state-chip):not(.asr-chip)::before { content: "·"; margin: 0 6px 0 -4px; }
 
 .cap .lang-chip { text-transform: uppercase; letter-spacing: 0.5px; }
+/* 状态标签（「Skipped (backlog)」、翻译失败一类）是一句话，不是语言码：照原文的大小写，只有语言码转大写（设计 12-17 第 8 条） */
+.cap .state-chip { text-transform: none; }
 
 .cap .fail-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--fail); text-transform: none; letter-spacing: 0; font-weight: 600; }
 
@@ -1845,7 +1855,12 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .guard-pill.alert { color: var(--critical); background: transparent; }
 .guard-pill.amber { color: var(--attention); background: transparent; }
 .guard-pill.weak { color: var(--text-2); background: transparent; font-weight: 500; box-shadow: inset 0 0 0 1px var(--line-control); }
-.guard-note { margin-top: 1px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--warn-fg); }
+/* 带标签的条目固定两行（设计 12-17 第 1 条）：第一行名字 + 时间，第二行 .guard-line = 标签 · 说明，放不下折行。
+   说明一律次要字色（红级黄级都是）：黄和红只留在标签字、左边线上。「·」前面用不换行空格，贴着标签，折行不会落到行首 */
+.guard-line { margin-top: 1px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); overflow-wrap: anywhere; }
+.guard-line .guard-pill:not(.weak) { padding-left: 0; }   /* 第二行从名字同一条左边线起，不再缩进胶囊的内边距 */
+.guard-sep { color: var(--label-2); }
+.guard-note { color: var(--label-2); }
 /* 红级那条的说明行不再用红字：红只留在那一条自己的标签（胶囊）和左边线上（设计第 14 条），字色和非红级那行一样 */
 .guard-ev {
   display: inline-block; max-width: 100%; margin-top: 2px; padding: 0 5px; border-radius: 4px;
@@ -1860,7 +1875,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   font-family: inherit; font-size: 14px; line-height: 22px; text-align: center; cursor: pointer; opacity: 0;
 }
 /* 右边那颗是按钮（加入 / 移出关注名单）：只在鼠标移上这一条、或键盘选中它时出现；标记过的人名字前已经有星 */
-.cmt-item:hover .guard-mark-btn, .guard-mark-btn:focus-visible { opacity: 1; }
+.cmt-item:hover .guard-mark-btn, .cmt-item:focus-within .guard-mark-btn, .guard-mark-btn:focus-visible { opacity: 1; }   /* 和上面藏时间是同一个条件：键盘焦点停在「重新翻译」上时，时间藏了、星也要出来（设计第 12 条） */
 .cmt-item.guard-alert .guard-mark-btn, .cmt-item.guard-amber .guard-mark-btn, .cmt-item.guard-marked .guard-mark-btn, .cmt-item.guard-weak .guard-mark-btn { right: 14px; }   /* 标了的整行抻出去了 14px，内容的右端还是原来那条线 */
 .guard-mark-btn.on { color: var(--text-2); }
 .guard-mark-btn:hover { background: var(--fill-hover); }
@@ -1900,6 +1915,13 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 箭头 ›：抽屉收着朝右（查看），开着转成朝上（收起） */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
+/* 「全部看过」：和「标为已看」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
+#guard-bar-seen, #guard-bar-seen:hover, #guard-bar-seen:active {
+  flex: none; height: auto; min-height: 0; padding: 0 2px; border-radius: 4px;
+  font-size: var(--fs-callout); font-weight: 400; color: var(--text); background: transparent; box-shadow: none;
+  text-decoration: underline;
+}
+#guard-bar-seen:disabled { color: var(--text-3); background: transparent; box-shadow: none; }
 
 /* 「留意」那一页（原来的抽屉，整块挪进弹幕格）：占弹幕列表的位置，两个小页签共用同一块列表区，列表在里面自己滚动，
    状态行和小页签不跟着滚走。自己的 overflow-y 只是兜底：状态行折得很长、格子又很矮时整页可滚。抽屉原来的 × 不再露出
@@ -1908,6 +1930,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column;
   overflow-y: auto; padding: 8px 14px 0;
   background: var(--surface);
+  border-radius: 0 0 var(--r-group) var(--r-group);   /* 弹幕格的底边是圆角：底色跟着圆角裁，不露出方角（设计 12-17 第 6 条） */
 }
 #guard-drawer-close { display: none; }
 /* 说明整宽写（给右边的 × 留出它那一列），「本场重新启用」按钮另起一行在下面（设计第 15 条；子行里的那一颗不露，两颗的 id 都还在） */
@@ -1953,11 +1976,13 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .guard-ev-row:first-child { border-top: none; }
 .guard-ev-row.alert { border-left-color: var(--red); }
 .gev-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-footnote); color: var(--label-2); }
-.gev-time { font-variant-numeric: tabular-nums; }
+.gev-time { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }   /* 时间贴右；第二行 .gev-line 是标签 · 说明 */
 .gev-user { font-weight: 600; color: var(--label); }
 .gev-text { margin-top: 2px; font-size: var(--fs-callout); line-height: 1.45; overflow-wrap: anywhere; }
 .gev-zh { font-size: var(--fs-callout); line-height: 1.45; color: var(--label-2); overflow-wrap: anywhere; }
-.gev-note { margin-top: 2px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--warn-fg); }
+.gev-line { margin-top: 2px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); overflow-wrap: anywhere; }
+.gev-line .guard-pill:not(.weak) { padding-left: 0; }
+.gev-note { color: var(--label-2); }
 /* 同上：留意页里红级那条的模型意见行也不用红字 */
 .gev-redo-note { margin-top: 2px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); }
 .gev-accounts { margin-top: 2px; font-size: var(--fs-footnote); color: var(--label-2); }
@@ -2110,10 +2135,14 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    600–859：小格 = 图标 + 灯；停靠栏接在字幕区下面（.body 自己滚，字幕区正好一屏高）。
    <600：状态条两行（状态一行，小格和停止一行） */
 @media (min-width: 1200px) {
-  /* 状态字（直播中 · 时长）不许被压：挤的时候只有品牌（再不够才是主播名）让，状态字的 flex-shrink 写 0。
-     品牌 flex-shrink 是 1000、状态字是 1 时，品牌还有余地也会分到状态字短 0.05px（亚像素），主播名最后一个字母就换成省略号 */
+  /* 状态字（直播中 · 时长）不许被压：挤的时候只有品牌让（缩到放不下 68px 就整个折走），状态字的 flex-shrink 写 0。
+     状态字是 1 时，品牌还有余地也会分到状态字短 0.05px（亚像素），主播名最后一个字母就换成省略号 */
   .status-pill { flex-shrink: 0; }
-  .active-brand-tag:not(.hidden) { display: inline-block; }
+  .strip-status { flex: 1 1 0; }   /* 品牌要占「状态词后面到小格之间」剩下的整段，放不下 68px 才折走 */
+  .brand-slot { display: flex; flex: 1 1 0; min-width: 0; flex-wrap: wrap; align-content: flex-start; height: 18px; overflow: hidden; }
+  /* 折行的盒子里第一个东西永远留在第一行（一行至少放一个），所以先放一个没有宽度、一行高的空块，品牌才有「折到第二行」可去 */
+  .brand-slot::before { content: ""; flex: none; width: 0; height: 18px; }
+  .active-brand-tag:not(.hidden) { display: block; }
   .stage-brand { display: none; }
   .chip-state { display: inline; }
   .chip-n { display: none; }
@@ -2122,6 +2151,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    （24 字符账号、两位数人数和条数）1000 宽时英文只剩约 20px。小格左右内边距 10 → 8、换主播和停止之间那道竖线两边 10 → 6，
    各让出 16 和 8，1000 宽英文回到 40 以上。≥1200 的样子不动 */
 @media (min-width: 860px) and (max-width: 1199.98px) {
+  .status-text { --handle-gap: 3px; }
   .chip { padding: 0 8px; }
   .strip-vr { margin: 0 6px; }
   /* 1000 宽最坏数据（英文）上面两处省下来以后还差 4px 到 40：状态条两边的内边距 16 → 12，又让出 8（两头各 4） */

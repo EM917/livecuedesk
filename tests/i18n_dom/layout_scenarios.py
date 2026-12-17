@@ -500,6 +500,183 @@ def design_cmt_names():
     return ["design-cmt" + _tag(w, h, "en") for w, h in ((1200, 800), (420, 480))]
 
 
+# ---- 第二步收尾 15 条（设计 12-17 看终图提的 13 条加负责人挑的 2 条，甲 0）----------------------------------------------
+# 几何那一半的钉子（逻辑和样式文字在 tests/step2-tail.test.mjs）。场景名都以 tail- 开头
+TAIL_CMT_SIZES = ((1200, 800), (420, 480))
+TAIL_CMT_ALL = [".cmt-item", ".cmt-head", ".cmt-head > .cmt-time", ".cmt-head > .guard-pill", ".guard-line", ".guard-line .guard-pill",
+                ".guard-line .guard-note", ".guard-line .guard-sep", ".guard-mark-btn"]
+TAIL_REVIEW_ALL = [".guard-ev-row", ".gev-top", ".gev-user", ".gev-time", ".gev-line", ".gev-line .guard-pill", ".gev-note"]
+TAIL_CMT_SEL = ["#comment-list", "#comment-panel", ".guard-drawer", ".cmt-item:focus-within .cmt-head > .cmt-time",
+                ".cmt-item:focus-within .guard-mark-btn"]
+
+
+def tail_cmt_scenarios(tmp):
+    """带标签的弹幕（弹幕页、留意页）两行：名字 + 时间 / 标签 · 说明；说明是次要字色；留意页底边的圆角；键盘焦点落在「重新翻译」上时星出来。"""
+    out = {}
+    many = _many_conditions(tmp, "en")
+    for w, h in TAIL_CMT_SIZES:
+        name = "tail-cmt" + _tag(w, h, "en")
+        sc = _sized(many, name, w, h)
+        sc["messages"][0]["config"]["engine"]["active"] = "claude"      # 弹幕的「重译」按钮可点（引擎是 Claude），键盘才走得到
+        sc["steps"] = [{"wait": 500},
+                       {"mark": "rest", "sel": TAIL_CMT_SEL, "all": TAIL_CMT_ALL},
+                       {"focus": ".cmt-item .cmt-redo:not(:disabled)"}, {"wait": 200},
+                       {"mark": "redo-focus", "sel": TAIL_CMT_SEL, "all": [".cmt-item"]},
+                       {"click": "#comment-tab-review"}, {"wait": 400},
+                       {"mark": "review", "sel": TAIL_CMT_SEL, "all": TAIL_REVIEW_ALL}]
+        sc["scanAt"] = 2500
+        out[name] = sc
+    return out
+
+
+def tail_cmt_names():
+    return ["tail-cmt" + _tag(w, h, "en") for w, h in TAIL_CMT_SIZES]
+
+
+def tail_dock_scenarios(tmp):
+    """三格全开：评论流连着（子行不露）和断开（子行露出来）各一份；弹幕格的最小高度只在子行露出来时多算那 34px；连着时右栏不超出窗口。"""
+    out = {}
+    for lang in ("en",):
+        with S.i18n.use(lang):
+            server, live = S._live_server(lang, tmp, "worst")
+            S._feed(server, S._comments())
+            flash = server.config["flash_sale"]
+            flash["approvals_pending"] = 2
+            flash["app_version"] = "0.9.0"
+            flash["cutoff_ms"] = int(S.time.time() * 1000) + 3 * 3600 * 1000
+            server.config["flash_start_enabled"] = True
+            msgs = S._desktop_messages(server, lang, live)
+        base = S._scenario("tmp", "desktop", lang, msgs, storage={"alertPanelOpen": "1", "flashPanelOpen": "1"})
+        for source in ("connected", "disconnected"):
+            for w, h in ((1000, 760), (1200, 800), (1000, 600)):
+                name = "tail-dock-{}".format(source) + _tag(w, h, lang)
+                sc = _sized(base, name, w, h)
+                sc["steps"] = [{"wait": 400}, {"push": [{"type": "comment_source", "backend": source}]}, {"wait": 400},
+                               {"mark": "top", "sel": DOCK_SEL + [".cmt-subline", "#comment-source"]}]
+                sc["scanAt"] = 1800
+                out[name] = sc
+    return out
+
+
+def tail_dock_names():
+    return ["tail-dock-{}".format(src) + _tag(w, h, "en") for src in ("connected", "disconnected") for w, h in ((1000, 760), (1200, 800), (1000, 600))]
+
+
+TAIL_FLASH_SIZES = ((1000, 760), (1200, 800))
+TAIL_FLASH_SEL = ["#flash-cell", "#flash-panel", "#flash-approve", "#flash-headline", "#flash-detail", "#flash-cutoff", "#flash-ctl", "#flash-stop"]
+
+
+def tail_flash_scenarios(tmp):
+    """闪购那一格里要处理的句子不止一句：有商品停了、专用 Chrome 停在登录页、确认框点了不批准而暂停，外加待批准和截止时间。
+    所有要处理的句子（待批准、主句、其余几句）都排在截止时间前面，停止那一排在最后（设计 12-17 第 2 条）。"""
+    out = {}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        flash = base["messages"][0]["config"]["flash_sale"]
+        flash.update(approvals_pending=2, app_version="0.9.0", attention=["page", "stuck", "paused"], page="login_required",
+                     paused_reason="user_interaction", cutoff_ms=int(S.time.time() * 1000) + 3 * 3600 * 1000)
+        base["messages"][0]["config"]["flash_start_enabled"] = True
+        base["storage"] = {"flashPanelOpen": "1"}
+        for w, h in TAIL_FLASH_SIZES:
+            name = "tail-flash" + _tag(w, h, lang)
+            sc = _sized(base, name, w, h)
+            sc["steps"] = [{"wait": 500}, {"mark": "rest", "sel": TAIL_FLASH_SEL + ["#flash-state"], "all": ["#flash-detail > p"]}]
+            sc["scanAt"] = 2000
+            out[name] = sc
+    return out
+
+
+def tail_flash_names():
+    return ["tail-flash" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in TAIL_FLASH_SIZES]
+
+
+def tail_wrap_scenarios(tmp):
+    """420 宽、精确命中的那句话从短到长排了一串：总有一两条正好让「标为已看」整个折到第二行去（第 7 条），它要和上一行左边对齐。"""
+    out = {}
+    pad = {"en": ("esta crema cura las manchas ", 18, 44), "zh": ("这款霜能治好斑点保湿也不油腻只到今晚所以赶紧抢一份", 6, 24)}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        name = "tail-wrap" + _tag(420, 480, lang)
+        sc = _sized(base, name, 420, 480)
+        text, lo, hi = pad[lang]
+        text = (text * 3)
+        alerts = [dict(_live_alert(200 + n, "exact", "cura{}".format(n)), context=text[:n]) for n in range(lo, hi, 2)]
+        sc["steps"] = [{"wait": 300}, {"push": alerts}, {"wait": 400}, {"click": "#cond-toggle"}, {"wait": 300},
+                       {"mark": "rest", "sel": ["#conditions"], "all": [".alert-line", ".alert-line .cond-act"]}]
+        sc["scanAt"] = 1500
+        out[name] = sc
+    return out
+
+
+def tail_wrap_names():
+    return ["tail-wrap" + _tag(420, 480, lang) for lang in ("en", "zh")]
+
+
+def tail_seen_scenarios(tmp):
+    """弹幕留意那一条（状态行里，直播中有新事件时弹出）右边的「全部看过」：画成下划线文字（第 9 条）。同 live-guard，不点开留意页。"""
+    out = {}
+    for lang in ("en", "zh"):
+        sc = S._guard_scenario(tmp, lang, "live-guard", live=True)
+        name = "tail-seen" + _tag(1000, 600, lang)
+        sc["name"], sc["size"] = name, [1000, 600]
+        sc["measure"] = list(sc["measure"]) + ["#guard-bar", "#guard-bar-seen", "#guard-bar-main"]
+        out[name] = sc
+    return out
+
+
+def tail_seen_names():
+    return ["tail-seen" + _tag(1000, 600, lang) for lang in ("en", "zh")]
+
+
+def tail_chip_scenarios(tmp):
+    """历史里的状态标签（「Skipped (backlog)」）照原文大小写，语言码照旧大写。直播画面的字幕里有一条被积压跳过的。"""
+    out = {}
+    base = _live(tmp, "en", "base")
+    name = "tail-chip@1200x800"
+    sc = _sized(base, name, 1200, 800)
+    sc["steps"] = [{"wait": 500}, {"mark": "rest", "sel": ["#history"], "all": [".cap .lang-chip", ".cap .state-chip", ".cap .fail-chip"]}]
+    sc["scanAt"] = 1500
+    out[name] = sc
+    return out
+
+
+# 状态行里精确命中那一条的右边「标为已看」、弹幕留意那一条的「全部看过」：cond-many 里都有（420 宽「标为已看」会折到第二行）。
+# 状态行展开超过窗口四成时底部的渐隐也在 cond-many 的 open / open-bottom 里量（COND_SEL 带 #cond-list）
+
+
+# 状态条：品牌右边、时长和主播名的间距（第 13、14 条）。最坏数据 1200 宽、平常数据，中英；连接中没有时长
+TAIL_STRIP_SIZES = ((1200, 800), (1000, 760), (1199, 760), (860, 760), (859, 760), (420, 480))
+TAIL_STRIP_SEL = ["#strip", ".strip-status", ".chips", "#status-text", '#status-text [translate="no"]', "#status-text .elapsed",
+                  "#active-brand-tag", ".status-pill", "#alert-btn", "#stage-handle"]
+
+
+def tail_connecting_scenarios(tmp):
+    """连接中（没有已播时长）：状态词和主播名之间只有空隙，没有「·」。播到一半重连、第一次连接中各一份。"""
+    out = {}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        for kind in ("first", "re"):
+            for w, h in ((1200, 800), (420, 480)):
+                name = "tail-connecting-{}".format(kind) + _tag(w, h, lang)
+                sc = _sized(base, name, w, h)
+                steps = [{"wait": 400}]
+                if kind == "first":      # 这一场没播上过：hello 里就是连接中，没有开播时间
+                    config = sc["messages"][0]["config"]
+                    config["status"] = {"state": "connecting", "detail": ""}
+                    config.pop("session_started_at", None)
+                else:                    # 播到一半重连
+                    steps += [{"push": [{"type": "status", "state": "connecting", "detail": ""}]}, {"wait": 300}]
+                steps += [{"mark": "rest", "sel": TAIL_STRIP_SEL}]
+                sc["steps"] = steps
+                sc["scanAt"] = 1500
+                out[name] = sc
+    return out
+
+
+def tail_connecting_names():
+    return ["tail-connecting-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("first", "re") for w, h in ((1200, 800), (420, 480))]
+
+
 # 场景名单（测试用；和上面各 *_scenarios 造出来的名字一一对应，tests/test_i18n_dom.py 有一条核对）
 def bar_names():
     return ["bar" + _tag(w, h, "en") for w, h in BAR_SIZES] + ["bar" + _tag(w, h, "zh") for w, h in ((1000, 760), (420, 480))]
@@ -541,6 +718,9 @@ def english_names():
                sheet_red_names, sheet_late_names, sheet_home_cond_names, fade_names):
         names += [n for n in fn() if not n.endswith("-zh")]
     names += [n for n in design_flash_names() if not n.endswith("-zh")]
+    for fn in (tail_cmt_names, tail_dock_names, tail_connecting_names, tail_flash_names, tail_seen_names, tail_wrap_names):
+        names += [n for n in fn() if not n.endswith("-zh")]
+    names += ["tail-chip@1200x800"]
     names += ["{}@{}x{}".format(b, w, h) for b in ("home-idle", "home-flash") for w, h in SIZES]
     return tuple(names)
 
@@ -548,6 +728,7 @@ def english_names():
 def build(tmp):
     out = {}
     for fn in (strip_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, dockfull_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios,
-               design_scenarios, sheet_narrow_scenarios, fade_scenarios):
+               design_scenarios, sheet_narrow_scenarios, fade_scenarios, tail_wrap_scenarios, tail_seen_scenarios, tail_flash_scenarios, tail_cmt_scenarios, tail_dock_scenarios, tail_chip_scenarios,
+               tail_connecting_scenarios):
         out.update(fn(tmp))
     return out

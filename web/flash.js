@@ -87,10 +87,13 @@ function flashPausedText(code, resumeHere) {
       return L("专用 Chrome 里弹出了确认框，核对后点确定或取消。",
                "A confirmation is waiting in the dedicated Chrome. Check it, then confirm or cancel.");
     case "user_interaction":
+      // 把后果写出来（设计 12-17 第 3 条）：暂停时闪购助手的主循环整个不跑，自动续开、重新设置、自动发 Giveaway 都停；
+      // 例外是人手动点某个商品续开、平台自己排好的循环下一轮，所以写「自动」，不写「所有闪购都停了」
       return resumeHere
-        ? L("已暂停：确认框里点了取消。", "Paused: a confirmation was canceled.")
-        : L("已暂停：确认框里点了取消。要在闪购的面板上点继续。",
-            "Paused: a confirmation was canceled. Resume it from the Flash Sale panel.");
+        ? L("已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。",
+            "Paused: an approval was declined. No flash sale renews automatically until you resume.")
+        : L("已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。",
+            "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel.");
     case "captcha": return L("出现验证码，已暂停。", "Paused for a CAPTCHA.");
     case "error": return L("连续失败太多次，已暂停。", "Paused after too many failures in a row.");
     default: return null;
@@ -258,6 +261,16 @@ function flashAttnText() {
   return L("要处理", "Needs attention");
 }
 
+/* 要处理的唯一原因是「确认框里点了不批准而暂停」（paused_reason 是 user_interaction）时，标题写「已暂停」（设计 12-17 第 3 条）。
+ * 只换字：颜色照旧是黄（tone 还是 attn），要不要处理的判断（flashNeedsAttention）一条不动。别的原因（陈旧、页面、卡住、
+ * 未读记录、等批准……）也在的时候还是「要处理」 */
+function flashPausedOnly(st, unread) {
+  if (!st || st.conn !== "ok" || flashCode(st.paused_reason) !== "user_interaction") return false;
+  var mine = [flashPausedText("user_interaction", true), flashPausedText("user_interaction", false)];
+  var attn = flashLines(st, unread, {}).filter(function (line) { return line.attn; });
+  return attn.length > 0 && attn.every(function (line) { return !line.code && mine.indexOf(line.text) >= 0; });
+}
+
 /* 浮层标题旁的状态胶囊：{tone, text}。tone 是 ok、attn、idle、off、checking 之一（style.css .flash-state）。
  * 开始、继续被接受、等生效的那段时间（flashStarting）不写「未开始」：按钮上写着「正在开始…」，胶囊（和顶栏按钮的 title）
  * 要是写「未开始」，很容易读成「没开起来」，又去点一次——用户 10-27 定这段过渡就是为了免得这样。写同一句「正在开始…」
@@ -266,7 +279,9 @@ function flashAttnText() {
 function flashChip(st, unread) {
   var conn = st && st.conn;
   if (conn === "unreachable") return { tone: "off", text: L("没在运行", "Not running") };
-  if (flashNeedsAttention(st, unread)) return { tone: "attn", text: flashAttnText() };
+  if (flashNeedsAttention(st, unread)) {
+    return { tone: "attn", text: flashPausedOnly(st, unread) ? L("已暂停", "Paused") : flashAttnText() };
+  }
   if (conn !== "ok") return { tone: "checking", text: L("正在查看…", "Checking…") };
   if (flashStarting(st)) return { tone: "idle", text: flashWaitingText(st.control.action) };
   // 闪购助手收下了停止、还没送到页面（/status 的 stop_pending，0.10 起）：running 可能已经报 false，不写「未开始」「运行中」

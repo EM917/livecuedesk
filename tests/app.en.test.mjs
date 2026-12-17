@@ -273,13 +273,13 @@ test("查漏本身不瞎：app.js 写出的中文文字、写过的属性（哪�
 test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   const page = runDesktop();
   hello(page);
-  assert.equal(page.el("status-text").textContent, "Live · @maria.ventas");
+  assert.equal(page.el("status-text").textContent, "Live @maria.ventas");
   // 小格的名字（Alerts）和状态字分开写：状态字是 On / Off / N alerts，全称在 .chip-full（读屏念的）里
   assert.equal(page.el("alert-mode-tag").textContent, "On");
   // 12-16 起状态条上只写名字，悬停提示写「Brand · 名字」（名字被省略号截断时在这里看全名）
   assert.equal(page.el("active-brand-tag").textContent, "MarcaDemo");
   assert.equal(page.el("active-brand-tag").title, "Brand · MarcaDemo");
-  const states = { connecting: "Connecting… · @maria.ventas", ended: "Stream ended", error: "Error",
+  const states = { connecting: "Connecting… @maria.ventas", ended: "Stream ended", error: "Error",
                    idle: "Ready", offline: "Reconnecting…" };
   for (const [state, text] of Object.entries(states)) {
     page.push({ type: "status", state, detail: "" });
@@ -700,7 +700,7 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   assert.equal(desc(), "On, but the app couldn’t find this computer’s local network address.");
   const url = "http://192.168.1.5:8766/#k=fake";
   page.push({ type: "viewer", on: true, ip: "192.168.1.5", url, viewers: 2, max_viewers: 12, note: "" });
-  assert.equal(desc(), "On. On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");   // 网址只写在下面的 #share-url 里，这句不再带
+  assert.equal(desc(), "On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");   // 网址只写在下面的 #share-url 里，这句不再带
   assert.equal(page.el("share-url").textContent, url);
   assert.equal(page.el("share-count").textContent, "2 watching (limit 12)");
   assert.equal(page.el("share-url").title,
@@ -1009,13 +1009,13 @@ test("英文页：同一条弹幕既有关系标签（Gifter）又有守卫标�
   const item = page.el("comment-list").querySelector(".cmt-item");
   const head = item.querySelector(".cmt-head");
   assert.deepEqual([...head.querySelectorAll(".cmt-rel")].map((c) => c.textContent), ["Follower", "Gifter"]);
-  assert.equal(head.querySelector(".guard-pill").textContent, "Possible threat of harm");
+  assert.equal(item.querySelector(".guard-pill").textContent, "Possible threat of harm");   // 标签在第二行（.guard-line），不在头里
   assert.ok(head.querySelector(".guard-star"), "名单里的人有 ★");
   assert.ok(item.cls.includes("guard-alert") && item.cls.includes("guard-marked"));
   // 复核结果经 comment_guard 补上来：守卫的节点重画，关系标签不被一并撤掉
   page.push({ type: "comment_guard", id: "c1", guard: Object.assign({}, RED_GUARD, { rv: "agree", src: "review" }) });
   assert.deepEqual([...head.querySelectorAll(".cmt-rel")].map((c) => c.textContent), ["Follower", "Gifter"]);
-  assert.equal(head.querySelectorAll(".guard-pill").length, 1, "守卫的节点重画而不是叠加");
+  assert.equal(item.querySelectorAll(".guard-pill").length, 1, "守卫的节点重画而不是叠加");
   assert.deepEqual(leftoverChinese(page), []);
 });
 

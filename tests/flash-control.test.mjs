@@ -177,15 +177,15 @@ test("过渡里要人处理的照常排在前面（登录、验证码、暂停�
   assert.deepEqual(lines(stuck, 1), ["1 个商品停了超过 1 分钟。", "最近记录里有 1 条新的问题。", STARTING]);
   const resume = calm({ page: "loading", stale: true, paused_reason: "user_interaction", attention: ["paused"],
                         control: { action: "resume", phase: "waiting" } });
-  assert.deepEqual(lines(resume), ["已暂停：确认框里点了取消。", "正在继续…"]);
+  assert.deepEqual(lines(resume), ["已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。", "正在继续…"]);
   assert.equal(F.flashStartingText("start"), STARTING);
   assert.equal(F.flashStartingText("resume"), "正在继续…");
   for (const l of [...lines(login), ...lines(resume)]) observed(l);
 });
 
 test("确认框里点了取消的暂停：浮层顶部有「继续」时主句不再叫人去闪购助手的面板上点；只剩「打开」时照旧指过去", () => {
-  const PAUSED = "已暂停：确认框里点了取消。";
-  const ELSEWHERE = "已暂停：确认框里点了取消。要在闪购的面板上点继续。";
+  const PAUSED = "已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。";
+  const ELSEWHERE = "已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。";
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
   assert.equal(view(paused, {}).resume.shown, true);
   assert.deepEqual(lines(paused), [PAUSED]);
@@ -475,7 +475,7 @@ test("停止还在排队时主句不写「还没开始运行」（胶囊写着�
   }
   // 排着队、但停着的原因是别的（确认框里点了取消的暂停）：那句照常写，是要处理的
   const paused = calm({ paused_reason: "user_interaction", stop_pending: true, attention: ["paused"] });
-  assert.deepEqual(lines(paused), ["已暂停：确认框里点了取消。"]);
+  assert.deepEqual(lines(paused), ["已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。"]);
   assert.equal(F.flashLines(paused, 0)[0].attn, true);
 });
 
@@ -544,8 +544,8 @@ test("发布闸关着（gated）：「开始」「继续」都不出，只剩停
   assert.equal(view(calm(), {}).gated, false);
   // 主句：没有「继续」按钮，照旧叫人去闪购助手的面板上点
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
-  assert.equal(lines(paused)[0], "已暂停：确认框里点了取消。");
-  assert.equal(F.flashLines(paused, 0, gated).map(F.flashLineText)[0], "已暂停：确认框里点了取消。要在闪购的面板上点继续。");
+  assert.equal(lines(paused)[0], "已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。");
+  assert.equal(F.flashLines(paused, 0, gated).map(F.flashLineText)[0], "已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。");
 });
 
 test("「开始」点两下：第一下武装；武装后 400 毫秒内的第二下不算；400 毫秒到 6 秒之间才发；满 6 秒（或时钟往回走）重新武装", () => {
@@ -765,9 +765,9 @@ test("renderFlashControls：发布闸关着时最底下那句只说停止；一�
   const pels = makeEls(doc);
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
   F.renderFlashPanel(doc, pels, paused, { now: NOW, gated: true });
-  assert.equal(pels.headline.textContent, "已暂停：确认框里点了取消。要在闪购的面板上点继续。");
+  assert.equal(pels.headline.textContent, "已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。");
   F.renderFlashPanel(doc, pels, paused, { now: NOW });
-  assert.equal(pels.headline.textContent, "已暂停：确认框里点了取消。");
+  assert.equal(pels.headline.textContent, "已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。");
 });
 
 test("renderFlashControls：显隐、禁用、按钮上的字、旁边那句、最底下那句随那一排换", () => {

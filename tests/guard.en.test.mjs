@@ -217,11 +217,11 @@ test("渲染的标记：按钮 Mark / Unmark，整棵子树里没有汉字（昵
   const btn = item.querySelector(".guard-mark-btn");
   assert.equal(btn.getAttribute("aria-label"), "Mark");
   assert.equal(btn.getAttribute("title"), "Mark");
-  assert.equal(item.children[1].textContent, "Short, with no question mark · Model: agrees with rules");
+  assert.equal(item.children[1].querySelector(".guard-note").textContent, "Short, with no question mark · Model: agrees with rules");
   G.guardDecorateComment(doc, item, comment({ guard: AMBER }), Object.assign({}, ctx, { marked: { [UID_A]: entry() } }));
   assert.equal(item.querySelector(".guard-mark-btn").getAttribute("aria-label"), "Unmark");
   // 头里的昵称是 makeItem 放的数据，这里只查守卫自己加的节点
-  const mine = item.querySelector(".cmt-head").querySelectorAll(".guard-part");
+  const mine = item.querySelectorAll(".guard-part");
   assert.ok(mine.length >= 3);
   for (const el of mine) for (const t of uiTexts(el, false)) english(t.replace(/[★☆]/g, ""));
 });

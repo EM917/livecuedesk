@@ -131,7 +131,10 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 .guard-pill.alert { color: var(--f-red-ink); background: rgba(255, 69, 58, 0.24); }
 .guard-pill.amber { color: var(--f-amber-ink); background: rgba(255, 159, 10, 0.22); }
 .guard-pill.weak { color: var(--f-dim); background: transparent; font-weight: 500; box-shadow: inset 0 0 0 0.5px var(--f-line); }
-.guard-note { margin-top: 1px; font-size: var(--f-cmt-small); line-height: 1.4; color: var(--f-amber-ink); }
+/* 带标签的弹幕两行（guard.js guardDecorateComment，同中控页）：头里只有名字，第二行是标签 · 说明 */
+.guard-line { margin-top: 1px; font-size: var(--f-cmt-small); line-height: 1.4; overflow-wrap: anywhere; }
+.guard-sep { color: var(--f-dim); }
+.guard-note { font-size: var(--f-cmt-small); line-height: 1.4; color: var(--f-amber-ink); }
 .f-cmt.guard-alert .guard-note { color: var(--f-red-ink); }
 .guard-ev {
   display: inline-block; max-width: 100%; margin-top: 2px; padding: 0 5px; border-radius: 4px;

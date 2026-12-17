@@ -929,7 +929,7 @@ FLASH_CTL_TEXT = {
     "running": {"flash-stop": ("停止闪购", "Stop Flash Sale")},
     # 顶部有「继续」：主句不再叫人去闪购助手的面板上点
     "paused": {"flash-resume": ("继续", "Resume"),
-               "flash-headline": ("已暂停：确认框里点了取消。", "Paused: a confirmation was canceled.")},
+               "flash-headline": ("已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。", "Paused: an approval was declined. No flash sale renews automatically until you resume.")},
     "awaiting": {"flash-ctl-note": ("确认框处理完以后才能从这里停止。", "Stop works here once the confirmation is handled.")},
     "old": {"flash-ctl-note": ("闪购 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale 0.8.0 or later."),
             "flash-desc": ("这里只显示状态。要操作，请到闪购里。", "This panel only shows status. Make changes in Flash Sale.")},
@@ -1193,6 +1193,7 @@ def _suffix(w, h, lang):
 
 HANDLE_FLOOR = 120                  # 主播名露出的下限（px）：v1-decisions §1
 HANDLE_FLOOR_600_859 = 72           # 600–859 这一档的下限：设计 HANDOFF「600–859: … handle floor 72px」
+BRAND_MIN = 68                      # 状态条里的品牌放得下才露出来的下限（px）：style.css .active-brand-tag 的 flex-basis（左边线 + 10px 内边距 + 约 4 个字符）
 STAGE_BRAND_FLOOR = 64              # 字幕区标题行里品牌的下限（px）：style.css .stage-brand 的 min-width
 LIVE_WORD = {"en": r"Live\b", "zh": r"直播中"}
 
@@ -1247,10 +1248,18 @@ def strip_problems(result, w, h, worst, lang):
     need(_vis(elapsed) and re.search(r"\d\d:\d\d:\d\d", elapsed["text"]), "已播时长没有露出 {}".format(elapsed))
     if worst and elapsed:
         need(re.match(r"·\s*(3[89]|4[0-7]):", elapsed["text"]), "最坏数据的已播时长该是两位数小时（38–47：场景造的是 38 小时，扫描跑得久会往上走，48 起页面不显示） {}".format(elapsed["text"]))
-    # 品牌：≥1200 在状态条（不缩过 48px），更窄时写在字幕区标题行
-    tag, stage_brand = got["#active-brand-tag"], got["#stage-brand"]
+    # 品牌：≥1200 在状态条——放得下约 4 个字符（68px）就露出来、和右边的小格至少隔 8px，放不下就整个不显示（折到第二行被裁掉）；
+    # 更窄时写在字幕区标题行（设计 12-17 第 13 条；以前缩到 48px 为止，最坏数据 1200 宽只剩「Lu…」压到报警那一格上）
+    tag, stage_brand, slot = got["#active-brand-tag"], got["#stage-brand"], got[".brand-slot"]
     if w >= 1200:
-        need(_vis(tag) and tag["width"] >= 48 - EDGE, "状态条里的品牌不见了或窄于 48px {}".format(tag))
+        need(_vis(slot) and _vis(tag), "状态条里的品牌槽或品牌没有盒子 {} / {}".format(slot, tag))
+        if _vis(slot) and _vis(tag):
+            shown = tag["top"] < slot["bottom"] - EDGE          # 折到第二行的被裁掉
+            need(shown == (slot["width"] >= BRAND_MIN - EDGE), "品牌该{}显示：槽宽 {:.1f}px（{}px 以上才放）{} / {}".format(
+                "" if slot["width"] >= BRAND_MIN - EDGE else "不", slot["width"], BRAND_MIN, slot, tag))
+            if shown:
+                need(tag["width"] >= BRAND_MIN - EDGE, "露出来的品牌窄于 {}px {}".format(BRAND_MIN, tag))
+                need(chips["left"] - tag["right"] >= 8 - EDGE, "品牌和右边的小格只隔了 {:.1f}px，该 ≥8 {} / {}".format(chips["left"] - tag["right"], tag, chips))
         need(not _vis(stage_brand), "≥1200 时品牌只在状态条，字幕区标题行不该再写 {}".format(stage_brand))
     else:
         need(not _vis(tag), "<1200 时状态条里不该有品牌 {}".format(tag))
@@ -1681,6 +1690,213 @@ def test_offline_has_two_stages_and_nothing_overflows(dom, name):
     assert "fail" in late["one"]["#strip-mark"]["cls"], "20 秒后总灯该红 {}".format(late["one"]["#strip-mark"])
 
 
+# ---- 第二步收尾 15 条（设计 12-17）：几何（逻辑和样式文字在 tests/step2-tail.test.mjs） ----------------------------------------
+
+def _within(inner, outer, slack=1.0):
+    return inner["top"] >= outer["top"] - slack and inner["bottom"] <= outer["bottom"] + slack
+
+
+def _above(heads, line):
+    """这一行（.guard-line / .gev-line）上面紧挨着的那个头（离它最近、底边不低于它的顶边）。"""
+    cands = [h for h in heads if _vis(h) and h["bottom"] <= line["top"] + 1.0]
+    return max(cands, key=lambda h: h["bottom"]) if cands else None
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.tail_cmt_names())
+def test_tail_tagged_comments_have_two_lines_and_the_note_is_secondary_text(dom, name):
+    """第 1 条：带标签的弹幕（弹幕页）固定两行：第一行只有名字和时间（时间贴右），标签在第二行、从名字同一条左边线起；标签不进头里；
+    说明用次要字色（和头同色，不是红、不是黄），标签自己还是红 / 黄。红级和黄级的都有。留意页（第 1 条后半）同样：名字和时间一行（时间贴右），
+    标签 · 说明第二行。"""
+    result = dom.scan(name)
+    rest, review = _mark(result, "rest"), _mark(result, "review")
+    items, heads = rest["all"][".cmt-item"], rest["all"][".cmt-head"]
+    lines, notes, pills = rest["all"][".guard-line"], rest["all"][".guard-line .guard-note"], rest["all"][".guard-line .guard-pill"]
+    problems = []
+    assert not rest["all"][".cmt-head > .guard-pill"], "标签不该在头里"
+    kinds = {"guard-alert": 0, "guard-amber": 0}
+    for line in lines:
+        item = next((i for i in items if _within(line, i)), None)
+        head = _above(heads, line)
+        if not (item and head):
+            problems.append("找不到这一行的弹幕或头 {}".format(line))
+            continue
+        for k in kinds:
+            if k in item["cls"].split():
+                kinds[k] += 1
+        if head["height"] > 24:
+            problems.append("头不止一行（名字和时间以外还有别的）{}".format(head))
+        pill = next((p for p in pills if _within(p, line)), None)
+        if not pill or abs(pill["left"] - head["left"]) > 1.5:
+            problems.append("标签没有从名字同一条左边线起 {} / 头 {}".format(pill, head))
+        time_ = next((t for t in rest["all"][".cmt-head > .cmt-time"] if _within(t, head)), None)
+        if not time_ or time_["bottom"] > line["top"] + 1 or abs(time_["right"] - head["right"]) > 1.5:
+            problems.append("时间没在第一行贴右 {} / 头 {}".format(time_, head))
+        note = next((n for n in notes if _within(n, line)), None)
+        if note:
+            if note["color"] != head["color"]:
+                problems.append("说明不是次要字色（和头的字色不同）：{} / {}".format(note["color"], head["color"]))
+            if pill and pill["color"] == note["color"]:
+                problems.append("标签的颜色该和说明不一样（红 / 黄留在标签上）{} / {}".format(pill["color"], note["color"]))
+            if note["top"] < line["top"] - 1 or note["bottom"] > line["bottom"] + 1:
+                problems.append("说明跑出了第二行 {} / {}".format(note, line))
+    assert kinds["guard-alert"] >= 1 and kinds["guard-amber"] >= 1, "场景里红级、黄级的标签都要有：{}".format(kinds)
+    assert any(notes), "场景里要有带说明的标签"
+    # 留意页
+    tops, times, glines = review["all"][".gev-top"], review["all"][".gev-time"], review["all"][".gev-line"]
+    users, gnotes, gpills = review["all"][".gev-user"], review["all"][".gev-note"], review["all"][".gev-line .guard-pill"]
+    assert tops and len(tops) == len(glines), (len(tops), len(glines))
+    for top, gline in zip(tops, glines):
+        t = next((m for m in times if _within(m, top)), None)
+        u = next((m for m in users if _within(m, top)), None)
+        pill = next((p for p in gpills if _within(p, gline)), None)
+        if not (t and u and pill):
+            problems.append("留意页这一条缺名字、时间或标签 {} {} {}".format(u, t, pill))
+            continue
+        if not (u["left"] < t["left"] and abs(t["right"] - top["right"]) <= 1.5):
+            problems.append("留意页：名字在前、时间贴右 {} / {} / {}".format(u, t, top))
+        if gline["top"] < top["bottom"] - 1:
+            problems.append("留意页：标签该在第二行 {} / {}".format(gline, top))
+        if abs(pill["left"] - top["left"]) > 1.5:
+            problems.append("留意页：标签没有从名字同一条左边线起 {} / {}".format(pill, top))
+        note = next((n for n in gnotes if _within(n, gline)), None)
+        if note and note["color"] != top["color"]:
+            problems.append("留意页：说明不是次要字色 {} / {}".format(note["color"], top["color"]))
+    assert any(gnotes), "留意页场景里要有带说明的一条"
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.tail_flash_names())
+def test_tail_every_sentence_that_needs_attention_sits_above_the_cutoff_time(dom, name):
+    """第 2 条：闪购那一格里要处理的句子不管几句，都在截止时间上面（待批准、主句、其余几句），截止时间在停止那一排上面；
+    其余几句不再落到停止按钮下面。标题写「已暂停」（第 3 条：只有暂停这一个原因时；这里还有别的原因，写「要处理」）。"""
+    one = _mark(dom.scan(name), "rest")["one"]
+    approve, headline, detail, cutoff, ctl = (one[k] for k in ("#flash-approve", "#flash-headline", "#flash-detail", "#flash-cutoff", "#flash-ctl"))
+    for what, m in (("待批准", approve), ("主句", headline), ("其余几句", detail), ("截止时间", cutoff), ("按钮一排", ctl)):
+        assert _vis(m), "{}没露出来 {}".format(what, m)
+    assert approve["top"] < headline["top"] < detail["top"] < cutoff["top"] < ctl["top"], "次序不对 {}".format(
+        [m["top"] for m in (approve, headline, detail, cutoff, ctl)])
+    assert detail["bottom"] <= cutoff["top"] + EDGE and headline["bottom"] <= detail["top"] + EDGE, "其余几句压在主句或截止时间上 {} / {} / {}".format(headline, detail, cutoff)
+    assert _mark(dom.scan(name), "rest")["all"]["#flash-detail > p"], "其余几句该有（每句一段）"
+    assert one["#flash-state"]["text"] in ("要处理", "Needs attention"), one["#flash-state"]
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.tail_cmt_names())
+def test_tail_review_page_follows_the_round_bottom_corners_and_the_star_follows_the_keyboard(dom, name):
+    """第 6 条：留意页（.guard-drawer）有自己的底色，底边在弹幕格的底边上，两个底角的圆角和弹幕格一样（不露方角）。
+    第 12 条：键盘焦点停在弹幕的「重新翻译」上时，时间藏了、星出来（和鼠标移上去同一个条件）。"""
+    result = dom.scan(name)
+    review, focus = _mark(result, "review"), _mark(result, "redo-focus")
+    drawer, panel = review["one"][".guard-drawer"], review["one"]["#comment-panel"]
+    assert _vis(drawer) and _vis(panel), (drawer, panel)
+    assert abs(drawer["bottom"] - panel["bottom"]) <= 1.5, "留意页的底边该在弹幕格的底边上 {} / {}".format(drawer, panel)
+    assert panel["radBL"] > 0 and drawer["radBL"] == panel["radBL"] and drawer["radBR"] == panel["radBR"], \
+        "留意页底角的圆角没跟弹幕格 {} / {}".format((drawer["radBL"], drawer["radBR"]), (panel["radBL"], panel["radBR"]))
+    star = focus["one"][".cmt-item:focus-within .guard-mark-btn"]
+    time_ = focus["one"][".cmt-item:focus-within .cmt-head > .cmt-time"]
+    assert star and time_, "场景里该有一条弹幕的「重新翻译」能拿到焦点 {} / {}".format(star, time_)
+    assert time_["visibility"] == "hidden" and star["opacity"] == 1, "键盘焦点在「重新翻译」上：时间该藏、星该出来 {} / {}".format(time_, star)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("w,h", ((1000, 760), (1200, 800), (1000, 600)))
+def test_tail_comment_panel_min_height_counts_the_subline_only_when_it_shows(dom, w, h):
+    """第 5 条：#comment-panel 的最小高度只在子行露出来时才多算那 34px；评论流连着（子行收起）时少 34px，右栏三格全开不超出窗口
+    （1000 / 1200 宽的默认窗口；600 高本来就要滚）。"""
+    on = dom.scan("tail-dock-connected@{}x{}".format(w, h))
+    off = dom.scan("tail-dock-disconnected@{}x{}".format(w, h))
+    a, b = _mark(on, "top")["one"], _mark(off, "top")["one"]
+    assert not _vis(a[".cmt-subline"]) and _vis(b[".cmt-subline"]), "连着时子行收起、断开时露出 {} / {}".format(a[".cmt-subline"], b[".cmt-subline"])
+    assert abs((b["#comment-panel"]["minH"] - a["#comment-panel"]["minH"]) - 34) <= 0.5, \
+        "子行露出来才多算 34px：连着 {} / 断开 {}".format(a["#comment-panel"]["minH"], b["#comment-panel"]["minH"])
+    if h >= 760:
+        dock = a["#dock"]
+        assert dock["scrollHeight"] <= dock["clientHeight"] + 1, "三格全开、评论流连着：右栏超出窗口 {}".format(dock)
+
+
+@needs_chrome
+@needs_mac
+def test_tail_state_chip_keeps_its_case_and_language_codes_stay_uppercase(dom):
+    """第 8 条：历史里的状态标签（「Skipped (backlog)」）照原文大小写，语言码（ES、EN）照旧大写。"""
+    got = _mark(dom.scan("tail-chip@1200x800"), "rest")["all"]
+    states = [m for m in got[".cap .state-chip"] if m["text"].startswith("Skipped")]
+    assert states, "场景里该有一条被积压跳过的字幕 {}".format([m["text"] for m in got[".cap .state-chip"]])
+    for m in states:
+        assert m["tt"] == "none" and m["text"] == "Skipped (backlog)", m
+    codes = [m for m in got[".cap .lang-chip"] if "state-chip" not in m["cls"] and "asr-chip" not in m["cls"]]
+    assert codes and all(m["tt"] == "uppercase" for m in codes), codes
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", [n for n in S_LAYOUT.cond_names() if n.startswith("cond-many")])
+def test_tail_condition_row_button_is_underlined_text_and_the_open_list_fades(dom, name):
+    """第 7、9 条的样子：精确命中那一条行尾的「标为已看」是下划线文字、常规字重、没有框和底色；
+    第 11 条：状态行展开、超过窗口四成要滚时底部渐隐 24px，滚到底就没有了。"""
+    result = dom.scan(name)
+    opened, bottom = _mark(result, "open"), _mark(result, "open-bottom")
+    problems = []
+    acts = [m for m in opened["reach"][".alert-line .cond-act"] if _vis(m)]
+    assert acts, acts
+    for m in acts:
+        if "underline" not in m["td"] or m["shadow"] != "none" or m["fw"] != "400" or m["bg"] not in ("rgba(0, 0, 0, 0)", "transparent"):
+            problems.append("「标为已看」该是下划线文字、常规字重、没有框和底色 {}".format(m))
+    lst, lst_bottom = opened["one"]["#cond-list"], bottom["one"]["#cond-list"]
+    if lst["scrollHeight"] > lst["clientHeight"] + 1:      # 内容超过四成：真的在滚
+        if lst["mask"] == "none" or "24px" not in lst["mask"]:
+            problems.append("展开的状态行内容超过四成，底部该有 24px 渐隐 {}".format(lst["mask"]))
+        if lst_bottom["scrollTop"] + lst_bottom["clientHeight"] >= lst_bottom["scrollHeight"] - 1 and lst_bottom["mask"] != "none":
+            problems.append("滚到底以后渐隐该撤掉 {}".format(lst_bottom["mask"]))
+    elif "@420x480" in name:
+        problems.append("420×480 展开状态行该多到要滚 {}".format(lst))
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.tail_wrap_names())
+def test_tail_wrapped_mark_as_seen_lines_up_with_the_line_above(dom, name):
+    """第 7 条：420 宽时精确命中那一条的「标为已看」折到第二行，左边和上一行对齐（以前多缩 6px：4px 内边距加 2px 外边距）。"""
+    one = _mark(dom.scan(name), "rest")
+    rows = [m for m in one["all"][".alert-line"] if _vis(m)]
+    acts = [m for m in one["all"][".alert-line .cond-act"] if _vis(m)]
+    assert rows and acts, (rows, acts)
+    # 折到第二行、而且是那一行的第一个东西（左边在内容左边 36px 附近：文字没折过去的才算；文字自己折了两行、按钮跟在后面的不算）
+    starts = [(a, r) for a in acts for r in rows if _within(a, r) and a["top"] > r["top"] + 28 and a["left"] < r["left"] + 36 + 20]
+    assert starts, "场景里该有「标为已看」整个折到第二行去的一条（不然上面的对齐没量到）{}".format([(a["left"] - r["left"], a["top"] - r["top"]) for a in acts for r in rows if _within(a, r)])
+    for a, r in starts:
+        assert abs(a["left"] - (r["left"] + 36)) <= 1.0, "折到第二行的「标为已看」没和上一行左边对齐：{} / 行内容左边 {}".format(a["left"], r["left"] + 36)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.tail_seen_names())
+def test_tail_all_seen_is_underlined_text_without_a_box(dom, name):
+    """第 9 条：弹幕留意那一条右边的「全部看过 / All Seen」画成和「标为已看」一样的下划线文字：下划线、常规字重、没有框和底色；点得到。"""
+    seen = dom.scan(name)["measure"]["#guard-bar-seen"]
+    assert _vis(seen) and seen["inView"] and seen["hit"], "场景里该有露出来的「全部看过」{}".format(seen)
+    assert "underline" in seen["td"] and seen["shadow"] == "none" and seen["fw"] == "400" and seen["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), seen
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.tail_connecting_names())
+def test_tail_no_dot_before_the_streamer_when_there_is_no_elapsed_time(dom, name):
+    """第 14 条后半：没有已播时长（第一次连接中、播到一半重新连接中）时，状态词和主播名之间只留空隙，没有「·」；主播名的左边距是 8px（≥1200、<860）。"""
+    got = _mark(dom.scan(name), "rest")["one"]
+    text, handle = got["#status-text"], got['#status-text [translate="no"]']
+    assert _vis(text) and _vis(handle) and handle["text"].startswith("@"), (text, handle)
+    assert "·" not in text["text"], "没有时长时主播名前不该有「·」：{!r}".format(text["text"])
+    assert not _vis(got["#status-text .elapsed"]), got["#status-text .elapsed"]
+    assert abs(handle["marginLeft"] - 8) <= 0.01, "主播名的左边距该是 8px {}".format(handle)
+
+
 # ---- 12-16 设计补的几条：几何（逻辑部分在 tests/design-fixes.test.mjs） -------------------------------------------------
 
 @needs_chrome
@@ -1694,7 +1910,7 @@ def test_design_elapsed_gap_and_kept_streamer_while_offline(dom, name):
     live, early, late = (_mark(result, n) for n in ("live", "early", "late"))
     elapsed, handle = live["one"]["#status-text .elapsed"], live["one"]['#status-text [translate="no"]']
     assert _vis(elapsed) and _vis(handle), (elapsed, handle)
-    assert handle["left"] - elapsed["right"] >= 3, "已播时长和主播名粘在一起 {} / {}".format(elapsed, handle)
+    assert handle["left"] - elapsed["right"] >= 8 - EDGE, "已播时长和主播名只隔了 {}px，该是 8px（1200 以上、860 以下）{} / {}".format(handle["left"] - elapsed["right"], elapsed, handle)
     for stage in (early, late):
         one = stage["one"]
         assert _vis(one['#status-text [translate="no"]']) and one['#status-text [translate="no"]']["text"].startswith("@"), "状态条里的主播名没了 {}".format(one)
@@ -2095,8 +2311,10 @@ def test_the_layout_scenarios_exist_with_the_sizes_and_worst_data_they_claim(tmp
     names = set()
     for fn in (S_LAYOUT.bar_names, S_LAYOUT.scroll_names, S_LAYOUT.cond_names, S_LAYOUT.dock_names, S_LAYOUT.dockfull_names, S_LAYOUT.sheet_names,
                S_LAYOUT.armed_names, S_LAYOUT.stop_names, S_LAYOUT.offline_names, S_LAYOUT.sheet_red_names, S_LAYOUT.sheet_late_names,
-               S_LAYOUT.sheet_home_cond_names, S_LAYOUT.fade_names):
+               S_LAYOUT.sheet_home_cond_names, S_LAYOUT.fade_names, S_LAYOUT.tail_cmt_names, S_LAYOUT.tail_dock_names,
+               S_LAYOUT.tail_connecting_names, S_LAYOUT.tail_flash_names, S_LAYOUT.tail_seen_names, S_LAYOUT.tail_wrap_names):
         names |= set(fn())
+    names.add("tail-chip@1200x800")
     for family in S_LAYOUT.FAMILIES:
         for lang in ("en", "zh"):
             for w, h in STRIP_SIZES:

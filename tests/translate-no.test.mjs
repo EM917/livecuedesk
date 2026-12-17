@@ -267,7 +267,7 @@ const REPLAYED_ALERT = { type: "alert", alert_id: "a4", ts: T + 8, term: "gratis
 test("桌面：状态胶囊、本场品牌、品牌下拉——只把名字那一截标 translate=\"no\"，拼起来与原来相同", () => {
   const page = desktopLive();
   const status = page.el("status-text");
-  assert.equal(status.textContent, "直播中 · @maria.ventas");
+  assert.equal(status.textContent, "直播中 @maria.ventas");
   assert.equal(kind(status), null, "「直播中」是界面文字，胶囊本身不标");
   assert.deepEqual(nameTexts(status), ["@maria.ventas"]);
 
@@ -411,11 +411,11 @@ test("桌面：弹幕留意——昵称、账号是名字，原文、译文、�
   const item = page.el("comment-list").children[0];
   const head = byClass(item, "cmt-head");
   assert.deepEqual(nameTexts(head), ["李四"], "昵称之外，★ 和胶囊都不是名字");
-  assert.equal(kind(byClass(head, "guard-pill")), null);
+  assert.equal(kind(byClass(item, "guard-pill")), null);
   assert.equal(kind(byClass(head, "guard-mark-btn")), null);
   assert.equal(kind(byClass(item, "guard-note")), null);
   assert.equal(kind(byClass(item, "guard-ev")), "body");
-  assert.equal(byClass(head, "guard-pill").textContent, "疑似人身威胁");
+  assert.equal(byClass(item, "guard-pill").textContent, "疑似人身威胁");
   // 抽屉：事件行和关注名单
   page.push({ type: "guard_event", ev: { id: "g1", kind: "comment", cat: "threat", lvl: "amber", amb: "review", n: 1,
     accounts: [], window_sec: 60, first_ts: Date.now() / 1000, ts: Date.now() / 1000, rv: "agree",

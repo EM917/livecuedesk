@@ -160,7 +160,7 @@ def test_every_share_note_reads_as_plain_english(case):
 def test_the_share_note_english_wording():
     note = i18n.render(viewer_mod.share_note(**_SHARE_CASES["several addresses"]), "en")
     lines = note.split("\n")
-    assert lines[0] == "On. On a phone connected to the same Wi-Fi, scan the QR code or open: " \
+    assert lines[0] == "On a phone connected to the same Wi-Fi, scan the QR code or open: " \
                        "http://192.168.1.23:8766/#k=abc"
     assert lines[1] == "1 watching (limit {})".format(viewer_mod.MAX_VIEWERS)
     assert lines[3] == ("This computer has several network addresses: 192.168.1.23, 10.0.0.5. "

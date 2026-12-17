@@ -1771,8 +1771,9 @@
   // paintStatusText 每次把它接回状态词后面；paintElapsed 每秒只改它的字（不量任何东西）。没有字时整个页面上的字和以前逐字相同
   var elapsedEl = document.createElement("span");
   elapsedEl.className = "elapsed hidden";
-  // 主播账号前面的分隔：平时「 · 」（和以前逐字相同）；有已播时长时只空一格（设计稿「直播中 · 01:12:45 @账号」，状态条省一点宽度）
-  var handleSep = document.createTextNode(" · ");
+  // 主播账号前面的分隔：永远只是一个空格（flex 里不渲染，空隙靠主播名的左边距，style.css .status-text [translate="no"]）。
+  // 「·」只放在状态词和已播时长之间（「直播中 · 01:12:45 @账号」）；连接中、重新连接中没有时长，状态词和主播名之间只留空隙（设计 12-17 第 14 条）
+  var handleSep = document.createTextNode(" ");
   // 断线（和本机后台断开，state=offline）时留着最后听的那个主播名（设计第 2 条）：只在听着时记，停了、回首页（别的非听的状态）照旧清
   var keptStreamer = "";
   function paintStatusText(state) {
@@ -1903,10 +1904,8 @@
       if (elapsedTime) elapsedEl.textContent = "";
       elapsedTime = null;
       elapsedEl.classList.add("hidden");
-      if (handleSep.nodeValue !== " · ") handleSep.nodeValue = " · ";
       return;
     }
-    if (handleSep.nodeValue !== " ") handleSep.nodeValue = " ";
     if (!elapsedTime) {
       elapsedEl.textContent = " · ";
       elapsedTime = document.createElement("span");
@@ -3040,6 +3039,7 @@
 
     commentSource.textContent = title;
     commentSource.className = cls;
+    syncCmtSubline();
     if (commentTitleEl) {
       if (headTip) commentTitleEl.title = headTip;
       else commentTitleEl.removeAttribute("title");
@@ -3642,11 +3642,20 @@
     paintCommentHead();
   }
 
+  /* 弹幕格的子行（#comment-source 那句、「本场重新启用」）露出来时，给面板加 has-subline：
+     style.css 的最小高度只在这时才把子行那 34px 算进去（设计 12-17 第 5 条）。只管样子，不改任何状态判断 */
+  function syncCmtSubline() {
+    var shown = !commentSource.classList.contains("hidden")
+      || !!(guardReenableCap && !guardReenableCap.classList.contains("hidden"));
+    commentPanel.classList.toggle("has-subline", shown);
+  }
+
   function drawGuardCapsule() {
     var cap = guardCapsule(guardState);
     var show = streamActive && !!cap;
     if (guardStateBtn) guardStateBtn.classList.toggle("hidden", !show);
     if (guardReenableCap && !show) guardReenableCap.classList.add("hidden");
+    syncCmtSubline();
     if (!show || !guardStateBtn) return;
     guardStateTextEl.textContent = cap.label;     // 常态只画「弹幕留意」，完整一句在 title 里
     guardStateBtn.className = "guard-state " + cap.tone;
@@ -3662,6 +3671,7 @@
       guardReenableCap.disabled = capWait || commandsLocked();
       guardReenableCap.title = capWait ? REENABLE_WAIT_NOTE : "";
     }
+    syncCmtSubline();
   }
 
   function guardFocusedButton() {
@@ -4483,8 +4493,8 @@
       var url = buildViewerUrl(state.url, activeIp) || state.url || "";
       var n = state.viewers || 0;
       var max = state.max_viewers || 12;
-      shareDesc.textContent = L("已打开。手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。",
-        "On. On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");
+      shareDesc.textContent = L("手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。",
+        "On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");
       shareUrl.textContent = url;      // 大号可选中：用户可以直接长按复制，不必点按钮
       shareUrl.title = L("这个链接里带着一把钥匙，当密码看待；发给谁，谁就能看到字幕和报警。",
         "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");

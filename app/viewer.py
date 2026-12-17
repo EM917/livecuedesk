@@ -520,8 +520,8 @@ NOTE_OFF = L("关闭。打开后，连着同一个 Wi-Fi 的手机可以扫码�
              "只能看，不能操作本程序。",
              "Off. When this is on, phones on the same Wi-Fi can scan to view captions and "
              "alerts. They can only view, not control the app.")
-NOTE_OPEN = L("已打开。手机连同一个 Wi-Fi，扫下面的二维码，或直接打开：{url}",
-              "On. On a phone connected to the same Wi-Fi, scan the QR code or open: {url}")
+NOTE_OPEN = L("手机连同一个 Wi-Fi，扫下面的二维码，或直接打开：{url}",
+              "On a phone connected to the same Wi-Fi, scan the QR code or open: {url}")
 # 人数不变形（「N watching」单复数同形），不用 LN
 NOTE_COUNT = L("当前 {n} 人在看，最多 {max} 人。", "{n} watching (limit {max})")
 NOTE_KEY = L("这个链接里带着一把钥匙，当密码看待；发给谁，谁就能看到字幕和报警。",

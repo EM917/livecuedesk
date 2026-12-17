@@ -34,8 +34,9 @@ for (const lang of ["zh", "en"]) {
     hello(page, { session_started_at: T - 4369 });
     assert.ok(has(page, "status-text", "has-elapsed"), "有已播时长：状态词上带 has-elapsed");
     assert.match(page.el("status-text").textContent, /01:12:49/);
-    const margin = /margin-left:\s*(\d+)px/.exec(rule('.status-text.has-elapsed [translate="no"]'));
-    assert.ok(margin && Number(margin[1]) >= 3, "主播名的左边距至少 3px");
+    // 间距挪到 .status-text [translate="no"] 上（没有时长时也要留空隙，设计 12-17 第 14 条）：默认 8px，860–1199 一档单独的值见 tests/step2-tail.test.mjs
+    const margin = /\.status-text \[translate="no"\]\s*\{\s*margin-left:\s*var\(--handle-gap,\s*(\d+)px\)/.exec(CSS);
+    assert.ok(margin && Number(margin[1]) >= 8, "主播名的左边距默认至少 8px");
     status(page, "idle");
     assert.ok(!has(page, "status-text", "has-elapsed"), "停了：没有时长，类也撤掉");
   });

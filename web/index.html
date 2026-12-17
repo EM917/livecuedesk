@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-en="LiveCueDesk">LiveCueDesk</title>
   <link rel="icon" type="image/png" href="/static/icon.png?v=2">
-  <link rel="stylesheet" href="/static/style.css?v=82">
+  <link rel="stylesheet" href="/static/style.css?v=83">
   <!-- i18n: done -->
 </head>
 <body class="home">
@@ -55,7 +55,7 @@
       </span>
       <!-- 本场品牌：只在连接中/直播中且这一场选了品牌时露出（app.js updateActiveBrandTag）。窗口 1200px 起在这里，
            更窄时同一个名字写在字幕区标题行（#stage-brand） -->
-      <span id="active-brand-tag" class="active-brand-tag hidden"></span>
+      <span class="brand-slot"><span id="active-brand-tag" class="active-brand-tag hidden"></span></span>
     </div>
     <!-- 模块小格：每一颗 = 简称 + 灯 + 状态字（≥1200px）/ 数字（860–1199px）/ 只有图标和灯（<860px）。
          全称在 .chip-full 里（视觉隐藏，读屏照念）。点报警、闪购 = 把右边停靠栏里那一格展开并滚到看得见（已经展开就不动）；
@@ -811,9 +811,11 @@
                  点一下。按下的那颗变成不能点或藏起来时，焦点挪到这一排本身（tabindex="-1"，不滚动），键盘和读屏的人不会掉出浮层；
                  三颗为什么不能点写在 #flash-ctl-note 里，用 aria-describedby 连着 -->
             <!-- 等批准那一句：放在这一格最上面、开始停止那一排上面（flash.js renderFlashPanel，设计 R1 第 3 条） -->
-            <!-- 次序（设计第 5 条）：要处理的那句（待批准、有商品停了……）、截止时间、再是停止 / 开始那一排 -->
+            <!-- 次序（设计第 5 条，12-17 第 2 条）：要处理的所有句子（待批准、主句、其余几句：有商品停了、暂停了……）、截止时间、
+                 再是停止 / 开始那一排。其余几句（#flash-detail）以前落在停止按钮下面，现在和主句挨着、在截止时间前面 -->
             <p id="flash-approve" class="flash-headline attn flash-approve hidden"></p>
             <p id="flash-headline" class="flash-headline hidden"></p>
+            <div id="flash-detail" class="flash-detail hidden"></div>
             <p id="flash-cutoff" class="flash-line flash-cutoff hidden"></p>
             <div id="flash-ctl" class="flash-ctl" tabindex="-1">
               <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
@@ -825,7 +827,6 @@
             <p id="flash-ctl-note" class="flash-ctl-note hidden"></p>
             <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开、内置拉起的进度和结果。挨着按钮，点的人正看着那儿 -->
             <p id="flash-note" class="flash-note hidden" aria-live="polite"></p>
-            <div id="flash-detail" class="flash-detail hidden"></div>
             <p id="flash-summary" class="flash-summary hidden"></p>
             <ul id="flash-products" class="flash-products hidden" tabindex="-1"></ul>
             <button id="flash-more" class="btn small flash-more hidden" type="button"></button>
@@ -1066,10 +1067,10 @@
   <script src="/static/session-divider.js?v=1"></script>
   <script src="/static/settings-rows.js?v=4"></script>
   <script src="/static/live-ui.js?v=9"></script>
-  <script src="/static/guard.js?v=7"></script>
-  <script src="/static/flash.js?v=11"></script>
+  <script src="/static/guard.js?v=8"></script>
+  <script src="/static/flash.js?v=12"></script>
   <script src="/static/recap.js?v=4"></script>
   <script src="/static/conditions.js?v=2"></script>
-  <script src="/static/app.js?v=118"></script>
+  <script src="/static/app.js?v=119"></script>
 </body>
 </html>

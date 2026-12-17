@@ -176,7 +176,7 @@ test("发布闸关着：最底下那句 Only Stop works here.、版本那句只�
                "Stop needs Flash Sale 0.8.0 or later.");
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
   assert.equal(english(F.flashLines(paused, 0, { gated: true })[0].text),
-               "Paused: a confirmation was canceled. Resume it from the Flash Sale panel.");
+               "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel.");
 });
 
 test("开始后的过渡：Starting… (Flash Sale Helper is reloading the page)；继续是 Resuming…；和后端同一张表", () => {
@@ -200,10 +200,10 @@ test("开始后的过渡：Starting… (Flash Sale Helper is reloading the page)
 
 test("确认框里点了取消的暂停：浮层顶部有 Resume 时主句只说暂停了；只剩 Open 时照旧指到闪购助手的面板", () => {
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
-  assert.deepEqual(F.flashLines(paused, 0).map(F.flashLineText).map(english), ["Paused: a confirmation was canceled."]);
+  assert.deepEqual(F.flashLines(paused, 0).map(F.flashLineText).map(english), ["Paused: an approval was declined. No flash sale renews automatically until you resume."]);
   const old = calm({ paused_reason: "user_interaction", attention: ["paused"], app_version: "0.7.3" });
   assert.deepEqual(F.flashLines(old, 0).map(F.flashLineText).map(english),
-                   ["Paused: a confirmation was canceled. Resume it from the Flash Sale panel."]);
+                   ["Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel."]);
 });
 
 test("不续开原因和卡片序号", () => {

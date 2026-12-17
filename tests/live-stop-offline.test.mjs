@@ -127,20 +127,20 @@ for (const lang of ["zh", "en"]) {
     page.tick(1000);
     assert.equal(text(), T2("直播中", "Live") + " · 01:02:04 @luna_demo", "每秒走一次（主播前面只空一格）");
     status(page, "connecting");
-    assert.equal(text(), T2("连接中…", "Connecting…") + " · @luna_demo", "连接中（断流重连）不显示");
+    assert.equal(text(), T2("连接中…", "Connecting…") + " @luna_demo", "连接中（断流重连）不显示");
     status(page, "live");
     assert.match(text(), / · 01:02:04 @/);
     page.closeSocket();
     assert.ok(!/\d\d:\d\d:\d\d/.test(text()), "断线不显示");
     page.reopen();
     hello(page, { session_started_at: T - 48 * 3600 - 5 });
-    assert.equal(text(), T2("直播中", "Live") + " · @luna_demo", "超过 48 小时不显示");
+    assert.equal(text(), T2("直播中", "Live") + " @luna_demo", "超过 48 小时不显示");
     page.push({ type: "config", session_started_at: T + 1000 });
-    assert.equal(text(), T2("直播中", "Live") + " · @luna_demo", "负数不显示");
+    assert.equal(text(), T2("直播中", "Live") + " @luna_demo", "负数不显示");
     page.push({ type: "config", session_started_at: T - 58 });          // 页面的钟上面走了 1 秒
     assert.equal(text(), T2("直播中", "Live") + " · 00:00:59 @luna_demo", "两位小时");
     page.push({ type: "config", session_started_at: null });
-    assert.equal(text(), T2("直播中", "Live") + " · @luna_demo", "新的一场（null）不显示");
+    assert.equal(text(), T2("直播中", "Live") + " @luna_demo", "新的一场（null）不显示");
   });
 
   // ---- 3. 报警进状态行 ----

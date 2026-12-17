@@ -85,7 +85,7 @@ CHIP_MEASURE = tuple(sel for c in CHIPS for sel in (
     CHIP_STATE[c]) + ((CHIP_N[c],) if CHIP_N[c] else ()))
 STRIP_MEASURE = ("#strip", ".strip-status", ".status-pill", "#status-text", "#status-text [translate=no]", "#active-brand-tag",
                  "#strip-mark", ".chips", "#switch-btn", "#switch-btn .lbl", "#switch-btn .i", "#stop-btn", "#stop-btn .lbl",
-                 ".strip-actions", "#status-text .elapsed") + CHIP_MEASURE
+                 ".strip-actions", "#status-text .elapsed", ".brand-slot") + CHIP_MEASURE
 LAYOUT_MEASURE = ("#conditions", "#cond-list", "#cond-toggle", "#app-body", "#stage", ".stage-head", "#stage-brand", "#stage-handle",
                   ".history-wrap", "#history", "#live-frame", "#live-bar", "#live-translated", "#live-original", "#live-meta",
                   "#live-frame-tag", "#live-frame-corner", "#dock", ".dock-share", "#alert-panel", "#alert-body", "#flash-cell",

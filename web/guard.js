@@ -372,11 +372,20 @@ function guardDecorateComment(doc, item, c, ctx) {
     head.insertBefore(star, head.firstChild);
     added.push(star);
   }
-  if (view.pill) {
-    var pill = guardEl(doc, "span", "guard-part guard-pill " + view.pill.level, view.pill.text);
-    pill.setAttribute("title", view.pill.title);
-    head.appendChild(pill);
-    added.push(pill);
+  /* 带标签的条目固定两行（设计 12-17 第 1 条）：第一行只有名字和时间（时间贴右、和 ☆ 同一个位置），
+   * 第二行是标签，说明用「·」接在同一行后面，放不下折行。标签再短也这样排，所以标签不进 .cmt-head */
+  var line = null;
+  if (view.pill || view.note) {
+    line = guardEl(doc, "div", "guard-part guard-line");
+    if (view.pill) {
+      var pill = guardEl(doc, "span", "guard-pill " + view.pill.level, view.pill.text);
+      pill.setAttribute("title", view.pill.title);
+      line.appendChild(pill);
+    }
+    if (view.note) {
+      if (view.pill) line.appendChild(guardEl(doc, "span", "guard-sep", "\u00a0· "));
+      line.appendChild(guardEl(doc, "span", "guard-note", view.note));
+    }
   }
   if (view.showMark) {
     var label = view.marked ? L("移出关注名单", "Unmark") : L("加入关注名单", "Mark");
@@ -387,10 +396,9 @@ function guardDecorateComment(doc, item, c, ctx) {
     added.push(btn);
   }
   var anchor = item.querySelector(".cmt-zh");
-  if (view.note) {
-    var note = guardEl(doc, "div", "guard-part guard-note", view.note);
-    item.insertBefore(note, anchor);
-    added.push(note);
+  if (line) {
+    item.insertBefore(line, anchor);      // 紧跟在头后面（头和译文行之间），证据接在它后面
+    added.push(line);
   }
   if (view.evidence) {
     var ev = guardBody(guardEl(doc, "div", "guard-part guard-ev", view.evidence));
@@ -511,15 +519,21 @@ function guardRenderEvents(doc, box, events, ctx) {
     var el = guardEl(doc, "div", "guard-ev-row " + row.level);
     el.setAttribute("data-ev", row.id);
     var top = guardEl(doc, "div", "gev-top");
-    top.appendChild(guardEl(doc, "span", "gev-time", row.timeText));
+    /* 同弹幕栏：第一行只有名字和时间（时间贴右），第二行是标签 · 说明 */
     if (row.user) top.appendChild(guardName(guardEl(doc, "span", "gev-user", row.user)));
-    top.appendChild(guardEl(doc, "span", "guard-pill " + row.level, row.catText));
+    top.appendChild(guardEl(doc, "span", "gev-time", row.timeText));
     el.appendChild(top);
+    var gline = guardEl(doc, "div", "gev-line");
+    gline.appendChild(guardEl(doc, "span", "guard-pill " + row.level, row.catText));
+    if (row.note) {
+      gline.appendChild(guardEl(doc, "span", "guard-sep", "\u00a0· "));
+      gline.appendChild(guardEl(doc, "span", "gev-note", row.note));
+    }
+    el.appendChild(gline);
     if (row.text) el.appendChild(guardBody(guardEl(doc, "div", "gev-text", row.text)));
     if (row.translation && row.translation !== row.text) {
       el.appendChild(guardBody(guardEl(doc, "div", "gev-zh", row.translation)));
     }
-    if (row.note) el.appendChild(guardEl(doc, "div", "gev-note", row.note));
     var redo = row.cid && ctx && ctx.redoOf ? ctx.redoOf(row.cid) : null;
     if (redo && redo.note) {
       var said = guardEl(doc, "div", "gev-redo-note", redo.note);

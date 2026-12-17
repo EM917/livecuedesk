@@ -41,7 +41,7 @@ test("页面状态、暂停原因、商品状态的英文", () => {
   assert.equal(F.flashPausedText("awaiting_approval"),
                "A confirmation is waiting in the dedicated Chrome. Check it, then confirm or cancel.");
   assert.equal(F.flashPausedText("user_interaction"),
-               "Paused: a confirmation was canceled. Resume it from the Flash Sale panel.");
+               "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel.");
   assert.equal(F.flashPausedText("captcha"), "Paused for a CAPTCHA.");
   assert.equal(F.flashPausedText("error"), "Paused after too many failures in a row.");
   const states = { live: "Ongoing", between_rounds: "Between rounds", stopped: "Stopped", ended_by_user: "Ended manually",

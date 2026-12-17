@@ -326,7 +326,7 @@ body.offline #strip .chip .chip-state::after, body.offline #strip .chip .chip-n:
 }
 
 /* 整列面板开着的那颗（手机同看；首页点开的闪购）描边变实。停靠栏里展开着的那一格不算（那不是浮层） */
-#share-btn[aria-expanded="true"], #flash-btn.sheet-open, #alert-btn.sheet-open { box-shadow: inset 0 0 0 1px var(--ink); }
+#share-btn[aria-expanded="true"], #alert-btn.sheet-open { box-shadow: inset 0 0 0 1px var(--ink); }
 
 /* 换主播、停止：隔开一道竖线。停止是直播画面唯一的实心按钮（ink），前面一个停止小方块 */
 .strip-actions { display: flex; align-items: center; gap: 0; flex: none; }
@@ -626,10 +626,12 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 .stage-handle { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); font-size: var(--fs-footnote); color: var(--text-2); }
 /* 首页：标题行只放「字幕译成」（和停止后还在的「清空字幕」） */
-body.home .stage-title { visibility: hidden; }
-.stage-head #clear-btn { box-shadow: none; color: var(--text-2); padding: 0 8px; }
-.stage-head #clear-btn:hover { color: var(--text); }
-.stage-head #clear-btn[data-confirm="1"] { color: var(--critical); box-shadow: inset 0 0 0 1px var(--critical); }
+/* 首页：整行不显示（第三步起「字幕译成」挪进字幕卡片的展开区、「清空字幕」挪到上一场字幕的标题行，app.js placeMovables） */
+body.home .stage-head { display: none; }
+/* 「清空字幕」：首页时在上一场字幕的标题行里、直播中在这一行里（只有一份元素），样子不靠祖先认它 */
+#clear-btn { box-shadow: none; color: var(--text-2); padding: 0 8px; }
+#clear-btn:hover { color: var(--text); }
+#clear-btn[data-confirm="1"] { color: var(--critical); box-shadow: inset 0 0 0 1px var(--critical); }
 
 /* 历史：自己滚，跟随最新绑在 #history 上。最少留窗口高的 20%（取景框实在放不下时才再让） */
 .history-wrap { position: relative; flex: 1 1 20vh; min-height: 0; display: flex; flex-direction: column; }
@@ -797,24 +799,23 @@ body.home #dock { display: none; }
   font-size: var(--fs-body);
   color: var(--label);
 }
-/* 首页点闪购小格或报警小格：停靠栏变成右边那一列，只露那一格（同一个元素），这时才有 ×。
-   .sheet-flash / .sheet-alerts 说是哪一格（两个互斥）；报警那一格在首页只在页面上还有没清的报警时有小格（app.js） */
+/* 首页点报警小格（页面上还有上一场没清的报警时才有）：停靠栏变成右边那一列，只露报警那一格（同一个元素），这时才有 ×。
+   （第三步以前首页的闪购也这样出现，.sheet-flash；现在闪购在首页的模块卡片里） */
 body.home #dock.home-sheet {
   display: flex;
   position: absolute; top: 0; right: 0; bottom: 0; z-index: 30;
   overflow: hidden;
   background: var(--bg);
 }
-#dock.home-sheet #comment-panel, #dock.sheet-flash #alert-panel, #dock.sheet-alerts #flash-cell { display: none; }
-#dock.home-sheet #flash-cell, #dock.home-sheet #alert-panel { flex: 1 1 auto; max-height: none; }
-#dock.home-sheet #flash-cell > .panel-body, #dock.home-sheet #alert-panel > .panel-body { overflow-y: auto; }
-#dock.home-sheet #flash-toggle, #dock.home-sheet #alert-toggle { display: none; }
+#dock.home-sheet #comment-panel, #dock.home-sheet #flash-cell { display: none; }
+#dock.home-sheet #alert-panel { flex: 1 1 auto; max-height: none; }
+#dock.home-sheet #alert-panel > .panel-body { overflow-y: auto; }
+#dock.home-sheet #alert-toggle { display: none; }
 #dock.sheet-alerts #alert-panel > .panel-body { display: block; }
-#flash-close, #alert-close { display: none; }
+#alert-close { display: none; }
 #dock.sheet-alerts #alert-close { display: inline-flex; }
 /* 打开时焦点挪进面板（tabindex="-1"，键盘用户从这里接着 Tab）：面板本身不画焦点框 */
 .sheet:focus, #flash-cell:focus, #alert-panel:focus { outline: none; }
-#dock.home-sheet #flash-close { display: inline-flex; }
 
 
 /* 一条字幕：时间 · 语言一行，下面译文在上、原文在下（原文 --text-2）。只换显示的先后（order），元素的建法和
@@ -873,19 +874,13 @@ body.home .cap, body.home .session-sep { max-width: 600px; margin-left: auto; ma
   margin: clamp(32px, 7vh, 72px) auto 48px;
 }
 
-.sp-hero { text-align: center; margin-bottom: 24px; position: relative; }
-/* 中性灰而不是蓝：蓝色只留给「开始翻译」这一个主要动作，引导页大图标
-   跟随系统惯例用 labelColor（次级），不是 tintColor */
-.sp-glyph { display: block; width: 44px; height: 44px; margin: 0 auto 12px; color: var(--label-2); }
 .start-panel h2 { font-size: var(--fs-title); line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 /* 标题和「输入说明」ⓘ 并排居中。ⓘ 不放进 <h2> 里：它会进标题的无障碍名称，读屏会念成「输入……输入说明」 */
 .sp-title { display: flex; align-items: center; justify-content: center; gap: 2px; }
-/* 界面语言的两段切换（index.html #lang-quick，用户 2026-10-29）：叠在标题区右上角，和图标同一行高，
-   不挤动居中的图标和标题——600px 一列里英文标题两边各只剩约 100px，和标题并排放不下。
-   样子照设计的分段控件：一圈 --line-control 内描边，选中的那段 --raised 底、同色内描边、字加粗（段前的小绿点会让宽度变，这一步不加）。窗口最窄 420px 时一列约 388px，
-   图标在正中约 44px 宽，切换约 130px 宽贴右，碰不到（G10 的 home-* 场景量 720–1000px） */
+/* 界面语言的两段切换（index.html #lang-quick，用户 2026-10-29）：第三步起在状态条最右边，只在首页显示（见「首页（第三步）」那一节）。
+   样子照设计的分段控件：一圈 --line-control 内描边，选中的那段 --raised 底、同色内描边、字加粗（段前的小绿点会让宽度变，这一步不加） */
 .lang-quick {
-  position: absolute; top: 0; right: 0;
+  flex: none;
   display: inline-flex; gap: 2px; padding: 2px;
   border-radius: var(--r-control); background: transparent; box-shadow: inset 0 0 0 1px var(--line-control);
 }
@@ -902,6 +897,68 @@ body.home .cap, body.home .session-sep { max-width: 600px; margin-left: auto; ma
 }
 .lang-quick-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .lang-quick-btn:disabled { color: var(--text-3); cursor: default; }
+
+/* ---------- 首页（第三步）：结构 ----------
+   这里只写让结构成立的部分：谁显示、谁藏、卡片网格几列、展开区排在哪一行下面、哪个角是直角、要处理时字跟灯一起变色、
+   断线两段。颜色、间距、字号、边框的样子在后面补（设计 components.css 的 home 那几节）。
+   首页从上到下：取景框（输入框、开始、主播语言、品牌，右上角自检结论）→ 最近直播间 → 模块卡片 → 记录与系统 → 上一场字幕 */
+/* 状态条：首页加字标，最右边中英切换；手机、闪购两颗小格首页不显示（模块卡片代替，元素留着）；上一场没清的报警那颗照旧 */
+body:not(.home) #strip-wordmark, body:not(.home) #lang-quick { display: none; }
+body.home #share-btn, body.home #flash-btn { display: none; }
+/* 取景框：四个角是字幕取景框那套 .tick（绝对定位，贴着这一层）；标题和右上角的自检结论在一行 */
+.field-frame { position: relative; }
+.ff-head { display: flex; align-items: center; justify-content: space-between; }
+/* 模块卡片：外面那层 .tile-card 只管这一张在不在，自己不占格子，里面的卡片和展开区直接排进 .tiles 的网格 */
+.tile-card { display: contents; }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tiles.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 展开区占整行，用 order 推到它那张卡片所在那一行的末尾，不量任何东西。卡片是第几张显示着的写在 data-pos 上（app.js syncTiles，
+   闪购没有时手机同看是第 4 张）：卡片 order = 2 × 第几张；展开区 order = 2 × 它那一行最后一格是第几张 + 1（最后一行不满也一样）。
+   一次只有一个展开区显示着。选中的卡片在一行的最左 / 最右时，展开区那一角是直角，和卡片接成一块（设计的 .first / .last） */
+.tile[data-pos="1"] { order: 2; }
+.tile[data-pos="2"] { order: 4; }
+.tile[data-pos="3"] { order: 6; }
+.tile[data-pos="4"] { order: 8; }
+.tile[data-pos="5"] { order: 10; }
+.tile-area { grid-column: 1 / -1; }
+/* 860 以上：一排（五张；四张时四张） */
+@media (min-width: 860px) {
+  .tile-area { order: 11; }
+  .tile-area[data-pos="1"] { border-top-left-radius: 0; }
+  .tile-area[data-pos="5"], .tiles.n4 .tile-area[data-pos="4"] { border-top-right-radius: 0; }
+}
+/* 600–859：三张一排 */
+@media (min-width: 600px) and (max-width: 859.98px) {
+  .tiles, .tiles.n4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tile-area[data-pos="1"], .tile-area[data-pos="2"], .tile-area[data-pos="3"] { order: 7; }
+  .tile-area[data-pos="4"], .tile-area[data-pos="5"] { order: 11; }
+  .tile-area[data-pos="1"], .tile-area[data-pos="4"] { border-top-left-radius: 0; }
+  .tile-area[data-pos="3"] { border-top-right-radius: 0; }
+}
+/* 600 以下：两张一排 */
+@media (max-width: 599.98px) {
+  .tiles, .tiles.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile-area[data-pos="1"], .tile-area[data-pos="2"] { order: 5; }
+  .tile-area[data-pos="3"], .tile-area[data-pos="4"] { order: 9; }
+  .tile-area[data-pos="5"] { order: 11; }
+  .tile-area[data-pos="1"], .tile-area[data-pos="3"], .tile-area[data-pos="5"] { border-top-left-radius: 0; }
+  .tile-area[data-pos="2"], .tile-area[data-pos="4"] { border-top-right-radius: 0; }
+}
+/* 卡片上要处理的（闪购要处理、引擎启动时被回退）：状态字跟灯一起黄（灯本身是 .lamp.warn，app.js paintTile） */
+.tile.warn .tile-state { color: var(--attention); }
+.tile.fail .tile-state { color: var(--critical); }
+/* 和本机后台断开（app.js syncOfflinePhase，设计第 24 条、R1 第 12 条），同直播画面那一套：前 20 秒卡片的状态字、自检结论变淡；
+   超过 20 秒灯是「不知道」（虚线圈），字写「—」（只是样式：元素里的字、title、aria-label 照旧），「记录与系统 > 启动自检」那一行的
+   摘要同样。卡片和自检结论照样点得开 */
+body.reconnecting .tile .tile-state, body.offline .tile .tile-state,
+body.reconnecting #selfcheck-verdict-text, body.offline #selfcheck-verdict-text { color: var(--text-3); }
+body.offline .tile .ts .lamp, body.offline #selfcheck-verdict-lamp {
+  background: none; box-shadow: none; border: 1.5px dashed var(--text-3); box-sizing: border-box;
+}
+body.offline .tile .tile-state, body.offline #selfcheck-verdict-text, body.offline #sc-summary { font-size: 0; }
+body.offline .tile .tile-state::after, body.offline #selfcheck-verdict-text::after, body.offline #sc-summary::after {
+  content: "\2014"; color: var(--text-3); font-size: var(--fs-callout); font-weight: 400;
+}
 /* 设置行名里带上的另一种语言名（index.html #lang-head）：中文页露 Language，英文页露「界面语言」。
    分成两条写：英文专属的规则不和别的选择器并在一个列表里（tests/test_i18n_layout_css.py） */
 html[lang="en"] .zh-page-only { display: none; }

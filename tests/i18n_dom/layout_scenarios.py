@@ -271,7 +271,7 @@ def stop_scenarios(tmp):
 
 
 OFFLINE_SEL = ["#strip", "#status-text", "#stop-btn", "#switch-btn", "#share-btn", "#flash-start", "#flash-stop", "#start-btn",
-               "#font-size", "#target-lang",
+               "#font-size", "#target-lang", "#share-toggle",
                "#strip-mark", ".strip-status", ".chips", ".strip-actions", "#alert-btn", "#flash-btn", "#float-btn", "#conditions"]
 
 

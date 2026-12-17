@@ -1523,8 +1523,8 @@ def test_stop_arms_without_moving_anything(dom, name):
 
 
 # 断线时都要置灰的几颗（node 里 offline-command-lock.test.mjs / live-stop-offline.test.mjs 钉着全表，这里量真页面上的）：
-# 停止、换主播、同看、闪购的开始和停止、浮窗、字号滑块、字幕译成
-LOCKED_WHEN_OFFLINE = ("#stop-btn", "#switch-btn", "#share-btn", "#flash-start", "#flash-stop", "#float-btn", "#font-size", "#target-lang")
+# 停止、换主播、同看（面板里的开始 / 换链接 / 停止那颗，不是小格）、闪购的开始和停止、浮窗、字号滑块、字幕译成
+LOCKED_WHEN_OFFLINE = ("#stop-btn", "#switch-btn", "#share-toggle", "#flash-start", "#flash-stop", "#float-btn", "#font-size", "#target-lang")
 
 
 @needs_chrome

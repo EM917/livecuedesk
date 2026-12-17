@@ -69,6 +69,7 @@ export class FakeEl {
   removeEventListener() {}
   fire(type) { (this.listeners[type] || []).slice().forEach((cb) => cb({ target: this, key: "", preventDefault() {} })); }
   click() { if (!this.disabled) this.fire("click"); }
+  select() {}                                   // textarea.select()：复制链接的后备办法（app.js fallbackCopyText）
   // 焦点：属于哪一页（ownerDocument，loadDesktop 给它的元素都挂上）就记进那一页的 document.activeElement
   focus() { if (this.ownerDocument) this.ownerDocument.activeElement = this; }
   getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
@@ -91,6 +92,8 @@ function matches(el, sel) {
 }
 
 const START_TAG = /<([a-z]+)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+// 标签名带数字（h2、h3、h4）的也建出来：digitTags 打开时用（默认不开，已有的测试看到的页面一个元素都不多）
+const START_TAG_DIGITS = /<([a-z][a-z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
 const ATTR = /([\w-]+)=(?:"([^"]*)"|'([^']*)')/g;
 
 // 脚本只编译一次（app.js 三千多行；每个页面都重新编译会让并行跑的 node 子进程不稳，见 app.en.test.mjs）
@@ -118,16 +121,18 @@ export const ROOM = "https://www.tiktok.com/@luna_demo/live";
  *   dispatchWindow(type, event)  触发 window 上登记的监听（resize 这类）
  *   resized(el)         resizeObserver 为真时：假装 el 的大小变了，调盯着它的 ResizeObserver 回调
  * resizeObserver：给页面一个 ResizeObserver 的替身（默认没有，同老 WebKit / 以前的假页面）
+ * digitTags：标签名带数字的（h2、h3、h4）带 id 的也建（默认不建，同以前）
+ * confirmAnswer：页面里 window.confirm 的答复（默认 false = 点「取消」；page.confirms 记着问过什么）
  * narrow：给页面一个 matchMedia 的替身，「窗口窄于 860」答 narrow 的值（默认没有 matchMedia，页面当宽窗口）
  */
 export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brokenStorage = false, resizeObserver = false,
-                              narrow = undefined } = {}) {
+                              narrow = undefined, confirmAnswer = false, digitTags = false } = {}) {
   const html = web("index.html");
   const scripts = [...html.matchAll(/<script src="\/static\/([\w.-]+)\?v=\d+"><\/script>/g)].map((m) => m[1]);
   assert.equal(scripts[0], "i18n.js");
   assert.equal(scripts[scripts.length - 1], "app.js");
   const byId = new Map();
-  for (const m of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(START_TAG)) {
+  for (const m of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(digitTags ? START_TAG_DIGITS : START_TAG)) {
     if (!/\sid="/.test(m[2])) continue;
     const el = new FakeEl(m[1]);
     for (const a of m[2].matchAll(ATTR)) {
@@ -169,6 +174,7 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
   const broken = () => { throw new Error("SecurityError: localStorage 不可用"); };
   const storage = () => (brokenStorage ? { getItem: broken, setItem: broken }
     : { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) });
+  const confirms = [];                          // window.confirm 问过的话（confirmAnswer 决定答是还是否，默认否）
   const timers = [];
   const intervals = [];
   const winListeners = {};                      // window.addEventListener 记下来，dispatchWindow() 手动触发
@@ -185,7 +191,7 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     getComputedStyle: () => ({ getPropertyValue: () => "34px" }),
     getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
     addEventListener: (type, cb) => { (winListeners[type] = winListeners[type] || []).push(cb); },
-    removeEventListener() {}, confirm: () => false,
+    removeEventListener() {}, confirm: (text) => { confirms.push(String(text)); return confirmAnswer; },
     __now: () => now,
   };
   sandbox.window = sandbox;
@@ -207,7 +213,7 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     el: (id) => byId.get(id),
     all: () => [...byId.values()],
     push: (msg) => ws().onmessage({ data: JSON.stringify(msg) }),
-    sent, cssVars, store, root, body: document.body,
+    sent, confirms, cssVars, store, root, body: document.body,
     // document 上的监听（捕获阶段的 pointerdown、Esc 的 keydown……）：照登记顺序逐个调，event 原样传进去
     dispatch: (type, event) => { (docListeners[type] || []).slice().forEach((cb) => cb(event)); },
     active: () => document.activeElement,

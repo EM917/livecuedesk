@@ -337,13 +337,25 @@ test("面板占的地方：凡是配得上 .box（连同它身上会挂的 .min 
 const HIDE_OK = new Set([".min .bd|display:none", ".why:empty|display:none", ".sw:disabled::before|pointer-events:none", "#coldSt:empty|display:none", "#coldAll[hidden]|display:none",
   "td.t|max-width:0", "details.logw summary::-webkit-details-marker|display:none", "#c_msg:empty|display:none", ".ask:empty|display:none", "#cutMsg:empty|display:none",
   "#leaderMsg:empty|display:none", "#apNeed:empty|display:none", "#apBox[hidden],#apHintRow[hidden],#apAll[hidden]|display:none", "#apBox>.note:empty|display:none", "#home|display:none"]);
-const isHide = (p, v) => (p === "display" && /^none\b/.test(v)) || (p === "visibility" && /hidden|collapse/.test(v)) || (p === "pointer-events" && /^none\b/.test(v)) || (p === "opacity" && parseFloat(v) < 0.5)
+// 「藏起来」的几种写法（换写法也要认得）：
+// - 不显示、看不见、点不到：display:none、visibility、pointer-events:none、opacity<.5、content-visibility、clip、scale(0)；
+// - 字色透明：transparent、#rgb0 / #rrggbb00、rgba()/hsla() 透明度 0、rgb()/hsl() 斜杠后 0；
+// - 缩得太小：宽、高、最大宽高 < 8px（em/rem 按 12px 算；面板里最小的是 8px 的小灯）——只查元素本身，伪元素画的小灯、勾、旋钮不算；字号 < 9px（面板里最小 11px）；
+// - 挪得太远：left/top/right/bottom/inset、margin、text-indent、translate 正负 ≥ 100px（或 ≥ 100%、≥ 10vw/vh）。
+const LEN = t => { const m = /^(-?\d*\.?\d+)(px|em|rem|vh|vw|%)?$/.exec(t); return m ? { n: +m[1], u: m[2] || "" } : null; };
+const asPx = L => !L ? null : L.u === "px" || (L.u === "" && L.n === 0) ? L.n : L.u === "em" || L.u === "rem" ? L.n * 12 : null;
+const tiny = (v, lim) => { const x = asPx(LEN(v.trim())); return x !== null && x < lim; };
+const far = v => v.split(/[\s,()]+/).some(t => { const L = LEN(t); if (!L) return false; const x = L.u === "%" ? L.n : L.u === "vw" || L.u === "vh" ? L.n * 10 : asPx(L); return x !== null && Math.abs(x) >= 100; });
+const clear = v => /^transparent$/i.test(v) || /^#([0-9a-f]{3}0|[0-9a-f]{6}00)$/i.test(v) || /^(rgba|hsla)\(.*,\s*(0*\.?0+)%?\s*\)$/i.test(v) || /^(rgb|hsl)a?\(.*\/\s*(0*\.?0+)%?\s*\)$/i.test(v);
+const isHide = (p, v, pseudoOnly = false) => (p === "display" && /^none\b/.test(v)) || (p === "visibility" && /hidden|collapse/.test(v)) || (p === "pointer-events" && /^none\b/.test(v)) || (p === "opacity" && parseFloat(v) < 0.5)
   || (p === "content-visibility" && /hidden/.test(v)) || p === "clip" || p === "clip-path" || (/transform|scale/.test(p) && /scale[XY]?\(\s*0(\.0*)?\s*[,)]/.test(v))
-  || (/^(max-)?(width|height)$/.test(p) && /^0(px|%|em|rem)?$/.test(v)) || (p === "font-size" && /^0(px)?$/.test(v)) || (/^(left|top|right|bottom|text-indent)$/.test(p) && /^-\d{3,}/.test(v));
+  || (/^(color|-webkit-text-fill-color)$/.test(p) && clear(v))
+  || (!pseudoOnly && /^(max-)?(width|height)$/.test(p) && tiny(v, 8)) || (p === "font-size" && tiny(v, 9))
+  || (/^(left|top|right|bottom|inset(-[a-z-]+)?|margin(-[a-z]+)?|text-indent|translate)$/.test(p) && far(v)) || (p === "transform" && /translate/.test(v) && far(v));
 
-test("不许藏、不许点不到：全部规则里，藏东西、关掉点击的只许是原来就有的那几条〔改坏：加 .alert #run.stop{display:none}、#tbl input[type=checkbox]{pointer-events:none}〕", () => {
+test("不许藏、不许点不到：全部规则里，藏东西、关掉点击的只许是原来就有的那几条（含字色透明、缩成一条线、挪到面板外）〔改坏：加 .alert #run.stop{display:none}、#tbl input[type=checkbox]{pointer-events:none}、.ask .btns button{color:#0000}〕", () => {
   for (const r of RULES) for (const [p, v] of Object.entries(decls(r.body))) {
-    if (!isHide(p, v)) continue;
+    if (!isHide(p, v, splitTop(r.sel).every(x => parseCompound(lastCompound(x)).pe))) continue;
     assert.ok(HIDE_OK.has(`${r.sel}|${p}:${v}`), `${where(r, r.sel)} 写了 ${p}:${v}：会把按钮、勾选框藏起来或点不到（停止、批准、商品的勾都在面板里）`);
   }
 });

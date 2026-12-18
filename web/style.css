@@ -592,6 +592,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 /* 横幅按行画（web/app.js renderStatusBanner）：每行一块。路径行就是 .fix-command（下面那条可复制
    命令的样子），在横幅里上下各留一点空。超过 3 行的横幅默认只露第一行，「显示全部步骤」接在那一行的字后面（专家审查 U10） */
 .status-banner .banner-path { margin: 6px 0; text-align: left; white-space: normal; }
+/* 展开后的每一段（第一行之后的普通文字行）段前留 6px，一段折成两行和新起一段才看得出区别（同设计稿 components.css 的 .cond-step） */
+.status-banner .banner-line.banner-rest { margin-top: 6px; }
 .status-banner.folded .banner-rest { display: none; }
 .banner-more {
   margin-left: 4px; padding: 0 6px;
@@ -961,10 +963,12 @@ body.home #share-btn, body.home #flash-btn { display: none; }
 .tile.fail .tile-state { color: var(--critical); }
 /* 和本机后台断开（app.js syncOfflinePhase，设计第 24 条、R1 第 12 条），同直播画面那一套：前 20 秒卡片的状态字、自检结论变淡；
    超过 20 秒灯是「不知道」（虚线圈），字写「—」（只是样式：元素里的字、title、aria-label 照旧），「记录与系统 > 启动自检」那一行的
-   摘要同样。卡片和自检结论照样点得开 */
+   摘要同样。卡片和自检结论照样点得开。卡片小字（.tv）和「记录与系统」的摘要超过 20 秒（body.offline）也一直淡着：
+   情况变坏的那一刻字不能反而变亮（设计第三步第二轮 a） */
 body.reconnecting .tile .tile-state, body.offline .tile .tile-state,
 body.reconnecting #selfcheck-verdict-text, body.offline #selfcheck-verdict-text,
-body.reconnecting .tile .tv, body.reconnecting #records .set-value { color: var(--text-3); }
+body.reconnecting .tile .tv, body.offline .tile .tv,
+body.reconnecting #records .set-value, body.offline #records .set-value { color: var(--text-3); }
 /* 前 20 秒变淡换色用 300ms（同直播画面小格的状态字）；减少动态效果时不过渡 */
 .tile .tv, #records .set-value { transition: color 300ms ease; }
 @media (prefers-reduced-motion: reduce) {

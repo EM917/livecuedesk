@@ -1039,7 +1039,12 @@ row(84, "#clear-alerts 清空报警：菜单项，本地清空列表、不发消
   toIdle(home);
   home.el("alert-btn").click();
   assert.ok(has(home, "dock", "sheet-alerts"));
-  home.el("clear-alerts").click();                 // 「⋯」菜单在首页整列面板里点不开（改版前就这样，见笔记「真问题」），这里直接点菜单项
+  // 假页面不建树：把 index.html 里的嵌套（alert-menu < alert-panel < dock）补上，「包着它的浮层」才算得出来
+  if (!home.el("alert-menu").parentNode) home.el("alert-menu").parentNode = home.el("alert-panel");
+  if (!home.el("alert-panel").parentNode) home.el("alert-panel").parentNode = home.el("dock");
+  home.el("alert-menu-btn").click();               // 经「⋯」点：整列面板不会被自己的菜单收掉
+  assertShown(home, "clear-alerts");
+  home.el("clear-alerts").click();
   assert.equal(home.el("alert-list").children.length, 0);
   assert.ok(hiddenNow(home, "alert-btn"), "小格消失");
   assert.ok(!has(home, "dock", "sheet-alerts"), "整列面板自动关");

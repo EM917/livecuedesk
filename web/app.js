@@ -4660,7 +4660,12 @@
   }
   // 关掉 panel 以外的所有浮层
   function closeOtherPopovers(panel) {
-    popovers.forEach(function (p) { if (p.panel !== panel) p.close(); });
+    popovers.forEach(function (p) {
+      if (p.panel === panel) return;
+      // 包着这个面板的浮层（首页整列报警面板里的「⋯」菜单）不能被它自己的菜单关掉
+      if (panel && p.panel && p.panel.contains(panel)) return;
+      p.close();
+    });
   }
   function showPopover(panel, trigger) {
     closeOtherPopovers(panel);

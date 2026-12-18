@@ -8192,7 +8192,7 @@
   .cell+.cell::before,.cell+.cfg::before,.cfg+.cell::before,#coldSt+.cell::before{content:"";position:absolute;top:0;left:12px;right:0;border-top:1px solid var(--hairline)}
   .cfg{position:relative}
   .k{flex:1 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* 设置行右边的摘要(重新设置用、截止时间):放不下就折到第二行,不省略 */
+  /* 设置项右边的摘要(重新设置用、截止时间):放不下就折到第二行,不省略 */
   .v{flex:1000 1 0;min-width:0;padding:6px 0;font-size:12px;line-height:1.35;color:var(--text2);text-align:right;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
   .link{flex:none;padding:6px 0 6px 4px;border:0;background:none;color:var(--text);font-size:13px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
   .link:disabled{color:var(--text3);text-decoration:none;cursor:default}

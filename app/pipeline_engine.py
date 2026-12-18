@@ -37,13 +37,23 @@ import time
 
 from .i18n import L, bimap
 
-# 「自动」在直播中途从本地模型改走 Google 时说的那句（ensure_local_translator）：字幕开始发给 Google，
-# 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）
+# 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
+# 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
+# 两句分工：AUTO_GOOGLE_NOTICE 是短句（页脚 notice 和顶部持续提示 incident 用），AUTO_GOOGLE_NOTE 是全文
+# （只写进 translator_note，设置里引擎那一行显示）。
+# 注意：路径那半句（设置 > 翻译引擎）以后要跟界面上其它写路径的句子同一次换成
+# 「字幕 > 翻译引擎 / Captions > Translation Engine」，不要单独先换。
+AUTO_GOOGLE_NOTICE = L(
+    "本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
+    "要换回本地模型，点「停止」后到「设置 > 翻译引擎」。",
+    "The local translation model isn’t available right now, so Automatic switched to Google (free) "
+    "to keep translating. Captions are now sent to Google. To switch back, click Stop, then go to "
+    "Settings > Translation Engine.")
 AUTO_GOOGLE_NOTE = L(
-    "本地翻译模型暂时用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
-    "本地模型恢复了，点「停止」后在「设置 > 翻译引擎」里重新保存一次「自动」，就会换回本地模型；"
+    "本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
+    "等本地模型恢复了，点「停止」后在「设置 > 翻译引擎」里重新保存一次「自动」，就会换回本地模型；"
     "想让字幕一直留在本机，请在那里选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」。",
-    "The local translation model is not available right now, so Automatic switched to Google (free) "
+    "The local translation model isn’t available right now, so Automatic switched to Google (free) "
     "to keep translating. Captions are now sent to Google. Once the local model is back, click Stop, "
     "then save Automatic again in Settings > Translation Engine to switch back. To keep captions on "
     "this computer at all times, choose Local Hy-MT2 1.8B or Local Hy-MT2 7B there.")
@@ -216,15 +226,15 @@ class EngineProvisionMixin:
     async def _announce_auto_google(self):
         """「自动」中途改走 Google：写 translator_note、发一条 notice、挂持续提示（同 _quota_fallback 的
         Google 一支）。任何一步出错都不往外抛——换引擎和 _publish_engine 不能被它带崩。"""
-        note = AUTO_GOOGLE_NOTE
-        self.args.translator_note = note
+        self.args.translator_note = AUTO_GOOGLE_NOTE
+        notice = AUTO_GOOGLE_NOTICE
         try:
-            print("[警告] " + note)
-            await self.server.broadcast({"type": "notice", "text": note})
+            print("[警告] " + notice)
+            await self.server.broadcast({"type": "notice", "text": notice})
         except Exception:
             pass
         try:
-            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", note)
+            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", notice)
         except Exception:
             pass
 

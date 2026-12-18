@@ -10,7 +10,7 @@ import pytest
 
 from app import i18n, localmodel, pipeline as pipeline_mod, translator
 from app.pipeline import Pipeline
-from app.pipeline_engine import AUTO_GOOGLE_NOTE
+from app.pipeline_engine import AUTO_GOOGLE_NOTE, AUTO_GOOGLE_NOTICE
 from tests.helpers import run
 
 
@@ -132,9 +132,13 @@ def test_auto_going_from_local_to_google_says_so(monkeypatch, world):
     p, notices, incidents, at_publish = rebuild_auto(monkeypatch, world, "hymt2", "google")
     assert len(notices) == 1 and "发送给 Google" in notices[0]["text"]
     assert "Captions are now sent to Google" in i18n.render(notices[0]["text"], i18n.EN)
+    assert notices[0]["text"] is AUTO_GOOGLE_NOTICE
+    assert "设置 > 翻译引擎" in i18n.render(notices[0]["text"], i18n.ZH)
+    assert "Settings > Translation Engine" in i18n.render(notices[0]["text"], i18n.EN)
     (inc,) = incidents
     assert inc["id"] == Pipeline.GOOGLE_FALLBACK_INCIDENT and inc["level"] == "warn"
-    assert inc["text"] == notices[0]["text"] == p.args.translator_note
+    assert inc["text"] == notices[0]["text"] == AUTO_GOOGLE_NOTICE
+    assert p.args.translator_note is AUTO_GOOGLE_NOTE and AUTO_GOOGLE_NOTICE != AUTO_GOOGLE_NOTE
     # 先写 note、再公布引擎：设置里引擎那一行读的是公布出去的 note（挪到后面，「已回退」要等下一次公布才显示）
     assert at_publish == [AUTO_GOOGLE_NOTE]
 

@@ -5096,7 +5096,8 @@
   var flashSeen = flashParseSeen(lsGet(FLASH_SEEN_KEY));
 
   // 闪购小格和那一格标题行的灯、小格上的字（只是显示规则，读 flash.js 已有的判断）：运行中绿、要处理黄（flashButtonState 的 attn）、
-  // 别的（没在运行、未开始、正在查看）空心。小格上的字（≥1200px）：运行中写进行中几个、要处理写已停止几个（没有就写「要处理」）、
+  // 别的（没在运行、未开始、正在查看）空心。小格上的字（≥1200px）：运行中写进行中几个、要处理写已停止几个（没有就写「要处理」；
+  // 点了不批准而暂停时写「已暂停」）、
   // 别的写 flash.js 的状态词；数字（860–1199px）同一个数，没有数字就只有灯
   var flashChipState = document.getElementById("flash-chip-state");
   var flashChipN = document.getElementById("flash-chip-n");
@@ -5113,7 +5114,8 @@
     var n = 0, words = chip.text;
     if (tone === "attn") {
       n = flashCount("stopped");
-      words = n ? L("已停止 " + n, n + " stopped") : flashAttnText();
+      // 点了不批准而暂停（flash.js flashPausedByUser）：字写「已暂停」，排在「已停止 N」「要处理」前面；数（n）照旧，颜色照旧黄
+      words = flashPausedByUser(flashState) ? flashPausedWord() : n ? L("已停止 " + n, n + " stopped") : flashAttnText();
     } else if (tone === "ok") {
       n = flashCount("live");
       words = L("进行中 " + n, n + " ongoing");

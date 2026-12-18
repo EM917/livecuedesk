@@ -261,14 +261,17 @@ function flashAttnText() {
   return L("要处理", "Needs attention");
 }
 
-/* 要处理的唯一原因是「确认框里点了不批准而暂停」（paused_reason 是 user_interaction）时，标题写「已暂停」（设计 12-17 第 3 条）。
- * 只换字：颜色照旧是黄（tone 还是 attn），要不要处理的判断（flashNeedsAttention）一条不动。别的原因（陈旧、页面、卡住、
- * 未读记录、等批准……）也在的时候还是「要处理」 */
-function flashPausedOnly(st, unread) {
-  if (!st || st.conn !== "ok" || flashCode(st.paused_reason) !== "user_interaction") return false;
-  var mine = [flashPausedText("user_interaction", true), flashPausedText("user_interaction", false)];
-  var attn = flashLines(st, unread, {}).filter(function (line) { return line.attn; });
-  return attn.length > 0 && attn.every(function (line) { return !line.code && mine.indexOf(line.text) >= 0; });
+/* 确认框里点了不批准而暂停（paused_reason 是 user_interaction）：要处理时浮层标题、首页卡片、1200 以上的小格都写「已暂停」，
+ * 不管有没有别的原因（陈旧、页面、卡住、未读记录、等批准……），排在「已停止 N」「要处理」前面。暂停时什么都不会自动续开，
+ * 这是最要紧的一句；别的原因多半是它带出来的，展开以后都列着。
+ * 只换字：颜色照旧是黄（tone 还是 attn），要不要处理的判断（flashNeedsAttention、app.js 小格的 attn）一条不动——
+ * 只在已经算作要处理的地方才拿它换字 */
+function flashPausedByUser(st) {
+  return !!st && typeof st === "object" && st.conn === "ok" && flashCode(st.paused_reason) === "user_interaction";
+}
+
+function flashPausedWord() {
+  return L("已暂停", "Paused");
 }
 
 /* 浮层标题旁的状态胶囊：{tone, text}。tone 是 ok、attn、idle、off、checking 之一（style.css .flash-state）。
@@ -280,7 +283,7 @@ function flashChip(st, unread) {
   var conn = st && st.conn;
   if (conn === "unreachable") return { tone: "off", text: L("没在运行", "Not running") };
   if (flashNeedsAttention(st, unread)) {
-    return { tone: "attn", text: flashPausedOnly(st, unread) ? L("已暂停", "Paused") : flashAttnText() };
+    return { tone: "attn", text: flashPausedByUser(st) ? flashPausedWord() : flashAttnText() };
   }
   if (conn !== "ok") return { tone: "checking", text: L("正在查看…", "Checking…") };
   if (flashStarting(st)) return { tone: "idle", text: flashWaitingText(st.control.action) };
@@ -361,7 +364,7 @@ function flashCutoffLine(st, now) {
 }
 
 /* 浮层顶上的几句话，最要紧的在前：[{text, code, attn}]。code 是要原样显示的代码（放进 translate="no"），
- * attn 表示这一句是要人处理的。先排要处理的（按 FLASH_ATTN_ORDER，再是认不出的提醒代码，最后是未读记录），
+ * attn 表示这一句是要人处理的。先排要处理的（按 FLASH_ATTN_ORDER，点了不批准而暂停的那句提到最前；再是认不出的提醒代码，最后是未读记录），
  * 再排只是说明现状的（页面正在打开、还没开始运行……）。ui：{gated}，同 flashControlView（发布闸关着时没有「继续」，
  * 确认框里点了取消的暂停照旧叫人去闪购助手的面板上点）。
  * 开始、继续被接受、等生效的那段时间（flashStarting，最多 30 秒，用户 10-27 定）：POST /start 先刷新页面，
@@ -424,7 +427,11 @@ function flashLines(st, unread, ui) {
       : L("有商品停了超过 1 分钟。", "A product has stayed stopped for over 1 min.") }];
   }
   var lines = [];
-  FLASH_ATTN_ORDER.forEach(function (code) { if (byCode[code]) lines = lines.concat(byCode[code]); });
+  // 点了不批准而暂停的那一句排在要处理的几句最前面（当主句），别的暂停原因照 FLASH_ATTN_ORDER 的先后
+  var order = paused === "user_interaction"
+    ? ["paused"].concat(FLASH_ATTN_ORDER.filter(function (code) { return code !== "paused"; }))
+    : FLASH_ATTN_ORDER;
+  order.forEach(function (code) { if (byCode[code]) lines = lines.concat(byCode[code]); });
   attention.forEach(function (code) {               // 后端以后加的提醒代码：原样显示，不丢
     if (FLASH_ATTN_ORDER.indexOf(code) < 0) lines.push({ text: L("要处理：", "Needs attention: "), code: flashCode(code), attn: true });
   });
@@ -1178,7 +1185,7 @@ if (typeof module !== "undefined" && module.exports) {
     flashPageText, flashPausedText, flashStateText, flashSkipText, flashStateTone, flashLevel,
     flashCountdown, flashClock, flashCountdownText,
     flashIsProblem, flashIsNewer, flashUnread, flashSeenMark, flashParseSeen,
-    flashNeedsAttention, flashChip, flashButtonState, flashLines, flashLineText,
+    flashNeedsAttention, flashPausedByUser, flashPausedWord, flashChip, flashButtonState, flashLines, flashLineText,
     flashApprovalsLine, flashCutoffDay, flashCutoffLine,
     flashWaitingRenewal, flashRank, flashPosition, flashSortProducts, flashSummaryParts, flashSummary, flashAutoRenewOff, flashProductParts,
     flashRowsToShow, flashMoreText, flashAlertsToShow,

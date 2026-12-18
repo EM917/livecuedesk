@@ -1778,7 +1778,7 @@ def test_tail_tagged_comments_have_two_lines_and_the_note_is_secondary_text(dom,
 @pytest.mark.parametrize("name", S_LAYOUT.tail_flash_names())
 def test_tail_every_sentence_that_needs_attention_sits_above_the_cutoff_time(dom, name):
     """第 2 条：闪购那一格里要处理的句子不管几句，都在截止时间上面（待批准、主句、其余几句），截止时间在停止那一排上面；
-    其余几句不再落到停止按钮下面。标题写「已暂停」（第 3 条：只有暂停这一个原因时；这里还有别的原因，写「要处理」）。"""
+    其余几句不再落到停止按钮下面。标题写「已暂停」（点了不批准而暂停时，不管有没有别的原因；这里还有别的原因，也写「已暂停」）。"""
     one = _mark(dom.scan(name), "rest")["one"]
     approve, headline, detail, cutoff, ctl = (one[k] for k in ("#flash-approve", "#flash-headline", "#flash-detail", "#flash-cutoff", "#flash-ctl"))
     for what, m in (("待批准", approve), ("主句", headline), ("其余几句", detail), ("截止时间", cutoff), ("按钮一排", ctl)):
@@ -1787,7 +1787,7 @@ def test_tail_every_sentence_that_needs_attention_sits_above_the_cutoff_time(dom
         [m["top"] for m in (approve, headline, detail, cutoff, ctl)])
     assert detail["bottom"] <= cutoff["top"] + EDGE and headline["bottom"] <= detail["top"] + EDGE, "其余几句压在主句或截止时间上 {} / {} / {}".format(headline, detail, cutoff)
     assert _mark(dom.scan(name), "rest")["all"]["#flash-detail > p"], "其余几句该有（每句一段）"
-    assert one["#flash-state"]["text"] in ("要处理", "Needs attention"), one["#flash-state"]
+    assert one["#flash-state"]["text"] in ("已暂停", "Paused"), one["#flash-state"]
 
 
 @needs_chrome

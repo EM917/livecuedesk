@@ -154,15 +154,15 @@ for (const lang of ["zh", "en"]) {
     }
   });
 
-  test(name("第 3 条：别的原因也在时标题还是「要处理」；其余暂停原因、没暂停的标题不变；要不要处理的判断不动"), () => {
+  test(name("第 3 条：别的原因也在时标题也写「已暂停」；其余暂停原因、没暂停的标题不变；要不要处理的判断不动"), () => {
     const T2L = (zh, en) => (lang === "en" ? en : zh);
     const text = (state) => { const p = loadDesktop({ lang }); hello(p, { flash_sale: state }); return [p.el("flash-state").textContent, p.el("flash-state").getAttribute("data-tone")]; };
     const base = { attention: ["paused"], paused_reason: "user_interaction" };
     assert.deepEqual(text(calm(base)), [T2L("已暂停", "Paused"), "attn"]);
-    assert.deepEqual(text(calm(Object.assign({}, base, { approvals_pending: 2 }))), [T2L("要处理", "Needs attention"), "attn"], "还有事在等批准");
-    assert.deepEqual(text(calm(Object.assign({}, base, { attention: ["paused", "page"], page: "captcha" }))), [T2L("要处理", "Needs attention"), "attn"], "页面也要处理");
+    assert.deepEqual(text(calm(Object.assign({}, base, { approvals_pending: 2 }))), [T2L("已暂停", "Paused"), "attn"], "还有事在等批准");
+    assert.deepEqual(text(calm(Object.assign({}, base, { attention: ["paused", "page"], page: "captcha" }))), [T2L("已暂停", "Paused"), "attn"], "页面也要处理");
     const stuck = calm(base); stuck.products[0].stuck = true;
-    assert.deepEqual(text(stuck), [T2L("要处理", "Needs attention"), "attn"], "有商品卡住");
+    assert.deepEqual(text(stuck), [T2L("已暂停", "Paused"), "attn"], "有商品卡住");
     assert.deepEqual(text(calm({ attention: ["paused"], paused_reason: "captcha", page: "ok" })), [T2L("要处理", "Needs attention"), "attn"], "验证码暂停不是不批准");
     assert.deepEqual(text(calm({ attention: [], paused_reason: "user_interaction" }))[1] === "attn", false, "后端没算要处理：判断不动，不变黄");
     const calmText = text(calm());

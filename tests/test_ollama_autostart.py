@@ -133,8 +133,8 @@ def test_auto_going_from_local_to_google_says_so(monkeypatch, world):
     assert len(notices) == 1 and "发送给 Google" in notices[0]["text"]
     assert "Captions are now sent to Google" in i18n.render(notices[0]["text"], i18n.EN)
     assert notices[0]["text"] is AUTO_GOOGLE_NOTICE
-    assert "设置 > 翻译引擎" in i18n.render(notices[0]["text"], i18n.ZH)
-    assert "Settings > Translation Engine" in i18n.render(notices[0]["text"], i18n.EN)
+    assert "字幕 > 翻译引擎" in i18n.render(notices[0]["text"], i18n.ZH)
+    assert "Captions > Translation Engine" in i18n.render(notices[0]["text"], i18n.EN)
     (inc,) = incidents
     assert inc["id"] == Pipeline.GOOGLE_FALLBACK_INCIDENT and inc["level"] == "warn"
     assert inc["text"] == notices[0]["text"] == AUTO_GOOGLE_NOTICE

@@ -167,7 +167,7 @@ def test_auto_to_google_notice_is_short_pair_with_way_back():
     from app.pipeline_engine import AUTO_GOOGLE_NOTE, AUTO_GOOGLE_NOTICE as short
     zh, en = i18n.render(short, i18n.ZH), i18n.render(short, i18n.EN)
     assert zh != en and "字幕文本会发送给 Google" in zh and "Captions are now sent to Google." in en
-    assert "设置 > 翻译引擎" in zh and "Settings > Translation Engine" in en
+    assert "字幕 > 翻译引擎" in zh and "Captions > Translation Engine" in en
     assert len(zh) < len(i18n.render(AUTO_GOOGLE_NOTE, i18n.ZH))
     for label in ("年龄", "限流", "封禁", "可能", "似乎"):
         assert label not in zh
@@ -182,8 +182,8 @@ def test_auto_to_google_text_is_a_pair_and_names_no_cause():
     assert zh != en and "发送给 Google" in zh and "Captions are now sent to Google" in en
     assert "字幕文本会发送给 Google" in zh and "Captions are now sent to Google." in en
     assert "Google 免费接口" in zh and "Google (free)" in en
-    assert "点「停止」后在「设置 > 翻译引擎」里" in zh and "click Stop" in en
-    assert "Settings > Translation Engine" in en
+    assert "点「停止」后在「字幕 > 翻译引擎」里" in zh and "click Stop" in en
+    assert "Captions > Translation Engine" in en
     for label in ("年龄", "限流", "封禁", "可能", "似乎"):
         assert label not in zh
     for label in ("might", "maybe", "probably", "rate limit", "banned"):

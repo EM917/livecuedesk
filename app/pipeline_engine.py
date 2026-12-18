@@ -41,21 +41,21 @@ from .i18n import L, bimap
 # 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
 # 两句分工：AUTO_GOOGLE_NOTICE 是短句（页脚 notice 和顶部持续提示 incident 用），AUTO_GOOGLE_NOTE 是全文
 # （只写进 translator_note，设置里引擎那一行显示）。
-# 注意：路径那半句（设置 > 翻译引擎）以后要跟界面上其它写路径的句子同一次换成
-# 「字幕 > 翻译引擎 / Captions > Translation Engine」，不要单独先换。
+# 路径那半句写「字幕 > 翻译引擎 / Captions > Translation Engine」，和界面上其它写路径的句子同一个写法
+# （docs/i18n-style.md 术语表「翻译引擎」一行）。
 AUTO_GOOGLE_NOTICE = L(
     "本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
-    "要换回本地模型，点「停止」后到「设置 > 翻译引擎」。",
+    "要换回本地模型，点「停止」后到「字幕 > 翻译引擎」。",
     "The local translation model isn’t available right now, so Automatic switched to Google (free) "
     "to keep translating. Captions are now sent to Google. To switch back, click Stop, then go to "
-    "Settings > Translation Engine.")
+    "Captions > Translation Engine.")
 AUTO_GOOGLE_NOTE = L(
     "本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
-    "等本地模型恢复了，点「停止」后在「设置 > 翻译引擎」里重新保存一次「自动」，就会换回本地模型；"
+    "等本地模型恢复了，点「停止」后在「字幕 > 翻译引擎」里重新保存一次「自动」，就会换回本地模型；"
     "想让字幕一直留在本机，请在那里选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」。",
     "The local translation model isn’t available right now, so Automatic switched to Google (free) "
     "to keep translating. Captions are now sent to Google. Once the local model is back, click Stop, "
-    "then save Automatic again in Settings > Translation Engine to switch back. To keep captions on "
+    "then save Automatic again in Captions > Translation Engine to switch back. To keep captions on "
     "this computer at all times, choose Local Hy-MT2 1.8B or Local Hy-MT2 7B there.")
 
 

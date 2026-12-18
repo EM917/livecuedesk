@@ -300,6 +300,19 @@
     if (stateEl && text != null && stateEl.textContent !== text) stateEl.textContent = text;
   }
   var wantedRecapId = "latest";    // 页面等的是哪一场的回包："latest" 或场次 id；回包带 asked，对不上的是迟到的旧回包，丢掉
+  // 播完的小结卡片（#last-summary，#start-panel 最上面；逻辑见下面「播完的小结卡片」）。sumTrack 是本页正在跟的那一场，没有是 null；
+  // 卡片自己等的回包是 sumTrack.asked，和上面「每场回顾」那一行的 wantedRecapId 各认各的
+  var sumCard = document.getElementById("last-summary");
+  var sumHandleEl = document.getElementById("sum-handle");
+  var sumWhenEl = document.getElementById("sum-when");
+  var sumWaitEl = document.getElementById("sum-wait");
+  var sumFigsEl = document.getElementById("sum-figs");
+  var sumNoteEl = document.getElementById("sum-note");
+  var sumOpenTranscript = document.getElementById("sum-open-transcript");
+  var sumOpenRecap = document.getElementById("sum-open-recap");
+  var sumTrack = null;
+  var sumLastId = null;            // 最近一次收到的 config.recap_summary 的 id（hello 或广播；没有场次是 null）
+  var sumDemoSeen = false;         // 这条连接上（最近一次 hello 之后）见过演示字幕（demo: true）：后端是演示模式
 
   // ---- 状态行：几根提示条统一成一张清单（web/conditions.js） ----
   // 今天的几根条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别落后、弹幕留意）都放在 #conditions 里。
@@ -1491,6 +1504,7 @@
         // 断开期间来的精确命中：回放里 ts 晚于断开那一刻的照样进状态行（noteAlertForConditions）。页面刚打开的第一条 hello
         // 没有断开的时刻，回放的一律不登记（不让旧报警重新弹红）
         alertReplayAfter = lostAt ? lostAt / 1000 : null;
+        sumDemoSeen = false;        // 演示模式看的是这条连接上的字幕（接下来的回放会再带上 demo: true），见「播完的小结卡片」
         lostAt = 0;
         try {
         // 重连时服务器会重发历史（含警报），先清掉本地已有的，避免重复
@@ -1605,6 +1619,7 @@
           reloadForLang(msg.config);
           renderTranscripts(msg.config.transcripts);
           renderRecapSummary(msg.config.recap_summary);
+          summaryHeard(msg.config.recap_summary, true);   // 播完的小结卡片：断开期间推来的摘要在这里补上（重连前要过的回包可能丢了，再要一次）
         }
         } finally {
           if (!helloStatusDone && msg.config && msg.config.status) setStatus(msg.config.status);
@@ -1691,7 +1706,10 @@
         // 新的一场开始时后端推一次已经存了几场（字幕记录行的摘要）
         if ("transcripts" in msg) renderTranscripts(msg.transcripts);
         // 每一场收尾后后端重算一次最近一场的摘要（每场回顾行的小字）
-        if ("recap_summary" in msg) renderRecapSummary(msg.recap_summary);
+        if ("recap_summary" in msg) {
+          renderRecapSummary(msg.recap_summary);
+          summaryHeard(msg.recap_summary, false);   // 播完的小结卡片等的就是这一条（不轮询）
+        }
         // 浮窗开了 / 关了（含监听结束时服务端替我们关掉）：按钮跟着变
         if ("float_window" in msg) applyFloatConfig(msg.float_window);
         break;
@@ -1699,6 +1717,7 @@
         handleMigration(msg);
         break;
       case "caption":
+        if (msg.demo === true) summaryDemo();   // 演示的字幕都带 demo: true：这一场不出小结卡片
         renderCaption(msg);
         break;
       case "caption_update":
@@ -1714,6 +1733,7 @@
           sessionLiveSeen = false;      // 换主播：新的一场，总灯的「断流重连」从头算
           if (stopConfirm) stopConfirm.reset();   // 停止的武装是对上一场的，作废
           markAlertConditionsPrevious();          // 状态行里上一场的报警：留着、标「上一场」
+          summaryOnBreak(msg);                    // 小结卡片：换主播是新的一场，换之前那段的摘要作废
         }
         renderSessionBreak(msg);
         break;
@@ -1794,6 +1814,7 @@
         break;
       // 点开「每场回顾」或翻到某一场的回包（只在页面要过才有；asked 对不上的是迟到的旧回包）
       case "recap":
+        applySummaryRecap(msg);   // 小结卡片要的（asked 是它自己的 id）；每场回顾那一行照旧只认自己的 wantedRecapId
         applyRecap(msg);
         break;
       // 闪购助手的状态变了（形状同 hello 的 config.flash_sale）
@@ -1858,6 +1879,8 @@
     // （中间有自己规矩的按钮重画过，锁着时要再压回去）
     syncOfflinePhase(state);
     if (state === "live") sessionLiveSeen = true;
+    // 小结卡片另记一份「这一场播上过」：hello 会把 sessionLiveSeen 清掉（听后端的开播时间），断开期间停了的那一场回首页时还要认得
+    if (state === "live" && sumTrack && !sumTrack.home) sumTrack.live = true;
     // 只记最近一条的：下载完、开始识别后的那条 status 不带它，卡片就回到「正在连接」/ 收起
     statusProgress = msg.progress && typeof msg.progress === "object" ? msg.progress : null;
     statusDot.className = "dot " + state;
@@ -1875,6 +1898,8 @@
     // 停止按钮/弹幕面板/大字幕的显示状态）原样不动，viewTransition 对这个状态
     // 直接把 active 原样传回来，下面几行也就什么都不会改——只有状态点和状态
     // 文字（上面已经写完）该刷新。重连后 hello 带回真实状态会再算一次。
+    // 小结卡片只跟本页看着从首页开起来的那一场：页面刚加载（homeActive 是 null）就在连接中、直播中的不算（刷新后不补出）
+    var fromHome = homeActive === false;
     var transition = viewTransition(homeActive, state);
     homeActive = transition.active;
     var active = transition.active;
@@ -1905,7 +1930,10 @@
     // 上一场弹幕还挂着）：这两步把「直播中才有意义」的 UI 收掉/摆好，
     // 只在活跃↔非活跃真正切换的那一刻各触发一次
     if (transition.enterHome) enterHomeLayout();
-    if (transition.exitHome) exitHomeLayout();
+    if (transition.exitHome) {
+      summaryLeaveHome(fromHome);   // 再开一场：收起上一场的小结卡片，开始跟这一场
+      exitHomeLayout();
+    }
 
     // 附带的命令：程序自己已经帮不上忙时，至少让用户有一条能照做的路
     if (fixCmd) {
@@ -6232,6 +6260,8 @@
   // 让人以为还在直播（2026-09-24 用户报告的残留）。弹幕面板本身的隐藏交给
   // refreshCommentPanel（已在调用处按 streamActive 处理），这里不重复。
   function enterHomeLayout() {
+    // 小结卡片：「这一场播上过没有」要在下面两行清掉之前问
+    summaryEnterHome(sessionWentLive());
     sessionLiveSeen = false;
     sessionStartedAt = null;  // 停了：这一场的开播时间不算了（后端同时从配置里拿掉，见 app/server.py）
     clearAlertConditions();   // 精确命中的红线、860 以下的汇总那一条不带回首页（首页的报警小格是中性的，乙段那套）
@@ -6527,6 +6557,227 @@
   if (recapSelect) {
     recapSelect.addEventListener("change", function () {
       if (recapSelect.value) askRecap(recapSelect.value);
+    });
+  }
+
+  // ---- 播完的小结卡片（#last-summary，设计 R9） ----
+  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音听到、断了几次、
+  // 违禁词提醒、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
+  //   - config.recap_summary {id, started_at, …}：每一场收尾（关审计）以后，后端在后台重算「最近一场」，变了才推（app/pipeline_recap.py）；
+  //   - recap_get {id} → {type: "recap", asked: id, recap}：「每场回顾」那一行用的同一条，带 id 只要那一场。
+  // 不轮询：回首页时先出等的样子（空心灯「正在整理本场概况…」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
+  // 30 秒（SUMMARY_WAIT_MS）没来就收起，不报错。
+  //
+  // 不许冒出上上场的。后端的次序：点停止是先发 status idle（「正在停止…」）、再关审计、再在后台算摘要；
+  // 下播是先发 status ended 再关；出错收尾是先关审计（摘要已经在后台算了）、外层才发 status error，摘要可能比回首页先到；
+  // 换主播不发 idle，上一位那段的审计在新一场的 session_break 前后关，它的摘要在这一场进行中的任何时候都可能到。
+  // 所以一条摘要要过两关才算这一场的（summaryUsable）：
+  //   1. id 和这一场开始时手上那条不一样（sumTrack.baseId：从首页进到连接中那一刻记，这一场的 session_break 来了再记一次）；
+  //   2. started_at 不早于这一场开始（sumTrack.since，秒：先记页面的时钟，收到这一场的 session_break 换成它带的 ts，两个都是这台电脑的
+  //      墙上时间）。上一场、换主播以前那段要进回顾的列表至少播了 30 秒（app/session_recap.py MIN_SESSION_SEC），开始时间一定早于这一刻
+  //      30 秒以上；这一场的审计在 session_break 之后才建，started_at 只到秒，往前放 SUMMARY_SLACK_SEC 秒。
+  //   第 2 关挡的是第 1 关挡不住的两种：上一场停了马上又开、它的摘要这一场开始以后才到；换主播以前那段的摘要换完才到。
+  // 两关都过、却比回首页先到的，先存着（sumTrack.cand），回首页时直接要。
+  // 不出的：页面打开时已经在连接中、直播中的那一场（刷新后不补出）；一开始就没连上（没到过直播中）；演示模式（演示的字幕都带
+  // demo: true，后端演示模式也从来不推摘要）：这一场里、或这条连接上见过一条演示字幕就不出。
+  // 不碰每场回顾那一行：卡片只认自己发的那个 id（sumTrack.asked），那一行只认 wantedRecapId。点「打开每场回顾」才是那一行自己的请求。
+  // 卡片和两个按钮只开合页面上的东西（不进 COMMAND_LOCK）：断线时照旧显示、照样能点。
+  var SUMMARY_WAIT_MS = 30000;
+  var SUMMARY_SLACK_SEC = 5;
+
+  // "2026-12-17T19:54:03"（后端写的本地时间，不带时区）→ 秒。按本地时间拆开算，不交给 Date 去猜时区；认不出返回 null
+  function recapLocalSec(iso) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d))?/.exec(typeof iso === "string" ? iso : "");
+    if (!m) return null;
+    var t = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0)).getTime();
+    return isFinite(t) ? t / 1000 : null;
+  }
+  // 同上 → "19:54"；认不出返回 null
+  function recapClock(iso) {
+    var m = /^\d{4}-\d\d-\d\d[T ](\d\d):(\d\d)/.exec(typeof iso === "string" ? iso : "");
+    return m ? m[1] + ":" + m[2] : null;
+  }
+  // 卡片上的五个数：[名字, 字或 null]，null 画成「—」。和每场回顾那一页同一份数据、同一套函数：时长 recapDuration(duration_sec)、
+  // 声音听到 recapHeardText(heard)、断了几次 breaks、违禁词提醒 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
+  // 记录 has_rounds 不是 true 时没有）。后三个只写数，单位在名字里（设计 R9 的画法）
+  function summaryFigures(recap) {
+    var num = function (v) { var n = recapCount(v); return n === null ? null : String(n); };
+    var flash = recap.flash && typeof recap.flash === "object" ? recap.flash : null;
+    return [
+      ["length", recapDuration(recap.duration_sec)],
+      ["heard", recapHeardText(recap.heard)],
+      ["breaks", num(recap.breaks)],
+      ["alerts", num(recap.alerts)],
+      ["renewals", flash && flash.has_rounds === true ? num(flash.renewals) : null],
+    ];
+  }
+  // 没有收尾记录时那一句：照回顾的说法（recap.js recapNotes 里只在 complete 为 false 时才有的那几句）
+  function summaryIncompleteNote() {
+    var without = recapNotes({ complete: true });
+    return recapNotes({ complete: false }).filter(function (s) { return without.indexOf(s) < 0; }).join(" ");
+  }
+
+  function summaryUsable(info) {
+    var t = sumTrack;
+    if (!t || !info || typeof info !== "object" || typeof info.id !== "string" || !info.id) return false;
+    if (info.id === t.baseId) return false;
+    var at = recapLocalSec(info.started_at);
+    return at !== null && at >= t.since - SUMMARY_SLACK_SEC;
+  }
+  function summaryCollapse() {
+    if (sumTrack && sumTrack.timer) clearTimeout(sumTrack.timer);
+    sumTrack = null;
+    if (sumCard) sumCard.classList.add("hidden");
+  }
+  function summaryTimer() {
+    var t = sumTrack;
+    if (t.timer) clearTimeout(t.timer);
+    t.timer = setTimeout(function () {
+      t.timer = null;
+      if (sumTrack === t && !t.shown) summaryCollapse();     // 摘要或回包 30 秒没来：收起，不报错
+    }, SUMMARY_WAIT_MS);
+  }
+  // 头一行：@账号（这一场的 session_break 带的主播名，没有就取输入框里的；名字，标 translate="no"、等宽），开始–结束（回顾里的；
+  // 没有收尾记录的不写结束时间）。等的时候还不知道回顾里的时间，只写账号
+  function paintSummaryHead(recap) {
+    var handle = sumTrack && sumTrack.handle ? "@" + sumTrack.handle : "";
+    if (sumHandleEl) {
+      sumHandleEl.textContent = "";
+      if (handle) sumHandleEl.appendChild(handleSpan(handle));   // 主播名
+      sumHandleEl.classList.toggle("hidden", !handle);
+    }
+    var start = recap ? recapClock(recap.started_at) : null;
+    var end = recap && recap.complete === true ? recapClock(recap.ended_at) : null;
+    var when = start ? (end ? start + " – " + end : start) : "";
+    if (sumWhenEl) {
+      sumWhenEl.textContent = when;
+      sumWhenEl.classList.toggle("hidden", !when);
+    }
+  }
+  function showSummaryWait() {
+    paintSummaryHead(null);
+    if (sumWaitEl) sumWaitEl.classList.remove("hidden");
+    if (sumFigsEl) sumFigsEl.classList.add("hidden");
+    if (sumNoteEl) sumNoteEl.classList.add("hidden");
+    if (sumOpenRecap) sumOpenRecap.disabled = true;      // 还不知道是哪一场
+    if (sumCard) sumCard.classList.remove("hidden");
+  }
+  function paintSummary(recap) {
+    paintSummaryHead(recap);
+    summaryFigures(recap).forEach(function (f) {
+      var value = document.getElementById("sum-" + f[0]);
+      var box = document.getElementById("sum-fig-" + f[0]);
+      if (value) value.textContent = f[1] === null ? "—" : f[1];
+      if (box) box.classList.toggle("missing", f[1] === null);
+    });
+    var whole = recap.complete === true;
+    if (sumNoteEl) {
+      sumNoteEl.textContent = whole ? "" : summaryIncompleteNote();
+      sumNoteEl.classList.toggle("hidden", whole);
+    }
+    if (sumWaitEl) sumWaitEl.classList.add("hidden");
+    if (sumFigsEl) sumFigsEl.classList.remove("hidden");
+    if (sumOpenRecap) sumOpenRecap.disabled = false;
+    if (sumCard) sumCard.classList.remove("hidden");
+  }
+  function askSummaryRecap(id) {
+    var t = sumTrack;
+    t.cand = id;
+    // 发不出去（和后台断开着）不算要过：连回来的 hello 会再带上这条摘要，那时再要
+    t.asked = send({ type: "recap_get", id: id }) ? id : null;
+    summaryTimer();     // 回包也只等 30 秒
+  }
+
+  // 收到一条摘要（config 广播，或 hello 里带的）
+  function summaryHeard(info, fromHello) {
+    sumLastId = info && typeof info === "object" && typeof info.id === "string" && info.id ? info.id : null;
+    var t = sumTrack;
+    if (!summaryUsable(info)) return;
+    if (!t.home) {                                   // 比回首页先到（出错收尾）：先存着
+      t.cand = info.id;
+      return;
+    }
+    if (t.shown === info.id) return;                 // 已经画着这一场
+    if (t.asked === info.id && !fromHello) return;   // 要过了、在等回包；hello 是重连上来的，断开前那次的回包可能丢了，再要一次
+    if (t.shown) showSummaryWait();                  // 画着的不是它（碰不到，兜底）：回到等的样子再要
+    t.shown = null;
+    askSummaryRecap(info.id);
+  }
+  // 离开首页（进到连接中、直播中）：收起上一场的卡片。fromHome（本页看着从首页开起来的）才开始跟这一场
+  function summaryLeaveHome(fromHome) {
+    summaryCollapse();
+    if (!fromHome) return;
+    sumTrack = { baseId: sumLastId, since: Date.now() / 1000, live: false, demo: sumDemoSeen, handle: "",
+                 cand: null, home: false, asked: null, shown: null, timer: null };
+  }
+  // 这一场的 session_break（不是回放的）：记下主播名；开新的一场（含换主播）时重记两关的起点，换之前那段作废
+  function summaryOnBreak(msg) {
+    var t = sumTrack;
+    if (!t || t.home) return;
+    if (typeof msg.streamer === "string") t.handle = msg.streamer;
+    // 一键更新、崩后接着听：后端带回了这一场的开播时间（那条 config 先于 session_break 到），算同一场，不重记
+    if (sessionStartedAt != null) return;
+    var ts = Number(msg.ts);
+    t.baseId = sumLastId;
+    t.since = isFinite(ts) && ts > 0 ? ts : Date.now() / 1000;
+    t.live = false;
+    t.cand = null;
+  }
+  function summaryDemo() {
+    sumDemoSeen = true;
+    if (sumTrack && !sumTrack.home) sumTrack.demo = true;
+  }
+  // 回到首页（enterHomeLayout 一进来、清「播上过」之前调）：这一场播上过、不是演示，就出等的样子；已经有这一场的摘要就直接要
+  function summaryEnterHome(went) {
+    var t = sumTrack;
+    if (!t || t.home) return;
+    if (!(went || t.live) || t.demo) {
+      summaryCollapse();
+      return;
+    }
+    t.home = true;
+    if (!t.handle) t.handle = streamerFromInput(roomInput.value) || "";
+    showSummaryWait();
+    if (t.cand) askSummaryRecap(t.cand);
+    else summaryTimer();
+  }
+  // recap 回包：asked 是卡片自己要的那个 id 才用（每场回顾那一行的、别的页面要的别的场次、迟到的都不认）。读不出那一场：收起，不报错
+  function applySummaryRecap(msg) {
+    var t = sumTrack;
+    if (!t || !t.home || t.shown || !t.asked || msg.asked !== t.asked) return;
+    var recap = msg.recap;
+    if (!recap || typeof recap !== "object" || recap.id !== t.asked) {
+      summaryCollapse();
+      return;
+    }
+    if (t.timer) {
+      clearTimeout(t.timer);
+      t.timer = null;
+    }
+    t.shown = t.asked;
+    paintSummary(recap);
+  }
+  // 两个按钮：展开「记录与系统」里那一行（已经开着就不收）、滚到看得见，焦点给那一行。不发指令，断线时照样能点
+  if (sumOpenTranscript) {
+    sumOpenTranscript.addEventListener("click", function () {
+      if (!transcriptHead || !transcriptBody) return;
+      // 收着才替他点一下那一行（就是那一行自己的开合，bindRow）：字幕记录那一行只有人点才开（tests/test_transcript_ui.py 钉着）
+      if (transcriptBody.classList.contains("hidden")) transcriptHead.click();
+      revealPanel(document.getElementById("transcript-card"));
+      if (typeof transcriptHead.focus === "function") transcriptHead.focus({ preventScroll: true });
+    });
+  }
+  if (sumOpenRecap) {
+    sumOpenRecap.disabled = true;     // 等的时候不可点：还不知道是哪一场
+    sumOpenRecap.addEventListener("click", function () {
+      var id = sumTrack && sumTrack.shown;
+      if (!id || !recapHead || !recapBody) return;
+      setRowOpen(recapHead, recapBody, true);
+      // 那一行自己的请求（改的是它的 wantedRecapId）：要卡片上这一场，两边是同一份回顾。断开着时那一行照旧写「与本地服务断开…」
+      recapNote(L("正在读取…", "Loading…"));
+      askRecap(id);
+      revealPanel(document.getElementById("recap-card"));
+      if (typeof recapHead.focus === "function") recapHead.focus({ preventScroll: true });
     });
   }
 

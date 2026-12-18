@@ -102,6 +102,12 @@
 | 开着 · N 人在看（首页「手机同看」卡片的状态字） | **On · {n} watching**；没人看写 **On / 开着**，关着写 **Off / 关着** | On · {n} viewers | 2026-12-17 加（设计 T1 整句）：和状态条手机小格、同看面板同一组词（开着 / 关着），{n} watching 不变形 |
 | 只能看（首页「手机同看」卡片的第二行） | **View only** | Read-only, Watch only | 2026-12-17 加（设计 N25）：「只能看，不能操作本程序」的短写，同上面「只看模式」那个词 |
 | 全部通过 / N 项提醒 / N 项功能用不了 / N 项提醒 · N 项功能用不了（首页取景框右上角的自检结论，设计 R4） | **All passed / {n} warnings / {n} feature isn’t working / {n} warnings · {n} feature isn’t working** | Ready, OK, {n} issues | 2026-12-17 加（设计 R4、R1 新词表那一行）：单复数照 §2.3 自检那两行（1 warning / {n} warnings；1 feature isn’t working / {n} features aren’t working）。还没收到自检结果时写 **Checking… / 自检中…**；有失败时红、只有提醒时黄、全过绿。中文「功能用不了」只用在这一句，「记录与系统 > 启动自检」那一行的摘要照旧「N 项功能未生效」。按钮的 title 是 **Startup Check / 启动自检** |
+| 上一场直播（首页播完的小结卡片的标题） | **Last Stream** | Previous Session, Last Session | 2026-12-17 加（设计 R9、R1 新词表）。只用在这一处：卡片说的是刚播完的那一场，标题照设计的整句写。上面「上一场 / previous session」那一行管的是别处说「上一场」的地方（上一场字幕、状态行里的「上一场 ·」），那里照旧不用 last stream。标题后面是 @账号（数据，等宽）和开始–结束 `HH:MM – HH:MM`（同回顾页「开始时间」的写法，只到分），没有收尾记录的只写开始 |
+| 时长 · 声音听到 · 断了几次 · 违禁词提醒（小结卡片上前四个数的名字） | **Length · Heard · Interruptions · Banned-term alerts** | Duration, Captions heard, Alerts raised | 2026-12-17（设计 R9）：不是新词，就是每场回顾概况的行名（§3 #190），数也是回顾里同一份。断了几次、违禁词提醒、闪购续开在卡片上只写数（单位在名字里）；违禁词提醒是一个总数，和回顾一样不分档 |
+| 闪购续开（小结卡片第五个数的名字） | **Flash Sale renewals** | Renewals, Flash restarts | 2026-12-17 加（设计 R9）：回顾页「闪购」那一行的「续开 {n} 次」单拿出来当一个数，名字写全。续开照 §1.3「续开」那一行写 renew。这一场没有闪购记录时写「—」 |
+| 正在整理本场概况…（小结卡片在等这一场的回顾，空心灯那一行） | **Putting the summary together…** | Loading…, Summarizing… | 2026-12-17 加（设计 R9）。summary 只用在这一句里说「卡片上的这几个数」；行名照旧是 Session Recap，不叫 Summary。30 秒没等到就收起，不另写出错的话 |
+| 打开字幕记录 / 打开每场回顾（小结卡片右上角两个文字按钮） | **Open Transcript / Open Session Recap** | View Transcript, Show Recap | 2026-12-17 加（设计 R9）：点了是展开「记录与系统」里的字幕记录、每场回顾那一行并滚过去，不弹窗。Transcript 照 §1.3「字幕记录」那一行（说一场的那份文件时写单数 transcript）；等回顾的时候「打开每场回顾」不可点 |
+| —（小结卡片上回顾里没有的数；没有收尾记录的场次常见） | **—** | 0, N/A, Unknown | 2026-12-17（设计 R9）：两种语言一样，用次要字色。缺数的场次在下面照回顾的说法加一句「这一场没有收尾记录，数字只到最后一次保存的汇总。」（§3 #194 第四句），开始–结束只写开始 |
 
 ### 1.3 功能
 

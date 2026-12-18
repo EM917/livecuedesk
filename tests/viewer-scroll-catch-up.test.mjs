@@ -169,3 +169,41 @@ for (const lang of ["en", "zh"]) {
     assert.equal(box.scrollTop, BOTTOM, "回来之后仍在跟随");
   });
 }
+
+// 容差的上限：翻上去超出容差就是翻上去了。上面那条只钉了下限（60px、30px 算跟随），容差改大（比如 600）照样绿，
+// 往上翻几百像素以内照旧被拽回底部，就是原来那个毛病。这里钉住：字幕区翻上去 200px、弹幕翻上去 80px，
+// 空档里来一句 / 一条、scroll 事件之后再来、补滚到点，都不拽（容差可以在 120–200、48–80 之间调，再大就红）
+for (const lang of ["en", "zh"]) {
+  test(lang + "：字幕区往上翻 200px（出了容差），来一句字幕、补滚到点都不拽回底部", () => {
+    const page = liveAtBottom(lang);
+    const box = page.el("caption-section");
+    const up = BOTTOM - 200;
+    userScrollsTo(page, box, up);
+    caption(page, 6);
+    assert.equal(box.scrollTop, up, "翻上去 200px，空档里来一句字幕就被拽回了底部（字幕区的容差太大）");
+    page.advance(10);
+    page.fire(box, "scroll");
+    assert.equal(box.scrollTop, up);
+    assert.ok(isShown(page.el("jump-latest")), "翻上去 200px 算翻上去了，「最新」应当露出来");
+    page.advance(1000);
+    caption(page, 7);
+    page.tickInterval(2000);
+    assert.equal(box.scrollTop, up, "翻上去 200px 以后，后来的字幕、补滚把字幕区拽回了底部（字幕区的容差太大）");
+  });
+
+  test(lang + "：弹幕列表往上翻 80px（出了容差），来一条弹幕、补滚到点都不拽回底部", () => {
+    const page = liveAtBottom(lang);
+    const box = page.el("comment-list");
+    const up = BOTTOM - 80;
+    userScrollsTo(page, box, up);
+    comment(page, 6);
+    assert.equal(box.scrollTop, up, "翻上去 80px，空档里来一条弹幕就被拽回了底部（弹幕的容差太大）");
+    page.advance(10);
+    page.fire(box, "scroll");
+    assert.equal(box.scrollTop, up);
+    page.advance(1000);
+    comment(page, 7);
+    page.tickInterval(2000);
+    assert.equal(box.scrollTop, up, "翻上去 80px 以后，后来的弹幕、补滚把列表拽回了底部（弹幕的容差太大）");
+  });
+}

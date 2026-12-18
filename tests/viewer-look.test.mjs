@@ -442,3 +442,201 @@ test("字幕区对 .main 的最小高度只贡献 160px（直播中字幕自动�
   assert.equal(d["min-height"], "160px");
   assert.equal(d["overflow-y"], "auto");
 });
+
+// ==== 换个写法也绕不过去（@media 里、复合选择器、后写盖前写、HTML 和脚本里） ===============================================
+// 上面几条钉的是「顶层、选择器原样」。下面这几条对整份样式的每一条规则查（tests/css-rules.mjs 拆规则、对元素），
+// 页面和脚本也一起查：SVG 自带的动画、没有 id 的按钮、行内脚本、把字当 HTML 画。
+// import 写在这一节开头：ES 模块的 import 不管写在哪都先执行
+import { cssRules, htmlTree, ancestorsOf, subjectOf, couldMatch, matchesExactly, hides } from "./css-rules.mjs";
+
+const squashSel = (s) => s.replace(/\s+/g, " ").trim();
+// 去掉 JS 注释（字符串里的不动）
+function stripJs(src) {
+  let out = "", q = null;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i], nx = src[i + 1];
+    if (q) { out += ch; if (ch === "\\") out += src[++i] ?? ""; else if (ch === q) q = null; continue; }
+    if (ch === '"' || ch === "'" || ch === "`") { q = ch; out += ch; continue; }
+    if (ch === "/" && nx === "/") { while (i < src.length && src[i] !== "\n") i++; out += "\n"; continue; }
+    if (ch === "/" && nx === "*") { const e = src.indexOf("*/", i + 2); i = e < 0 ? src.length : e + 1; out += " "; continue; }
+    out += ch;
+  }
+  return out;
+}
+const JS = stripJs(VIEWER_JS);
+const jsStrings = (src) => (src.match(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g) || []).map((s) => s.slice(1, -1));
+const HTML_BARE = VIEWER_HTML.replace(/<!--[\s\S]*?-->/g, "");
+
+test("（最怕 4）不会一直转圈：viewer.html 和 viewer.js 里也没有 SVG 自带的动画（<animate…>、<set>、repeatCount），脚本不做动画", () => {
+  const SMIL = /<\s*(animate|animateTransform|animateMotion|animateColor|set|discard)\b|\brepeat(Count|Dur)\s*=/i;
+  assert.deepEqual(HTML_BARE.match(new RegExp(SMIL.source, "gi")) || [], [], "viewer.html 里有 SVG 自带的动画（标志、图标会一直转，链接失效时也转）");
+  assert.deepEqual(jsStrings(JS).filter((s) => SMIL.test(s)), [], "viewer.js 里画的图标带 SVG 动画");
+  assert.ok(!/\.animate\s*\(|\bAnimation\s*\(|\bKeyframeEffect\b/.test(JS), "viewer.js 用脚本做动画（Web Animations）");
+  assert.ok(jsStrings(JS).some((s) => s.startsWith("<svg")), "确实读到了 viewer.js 里的图标");
+});
+
+// 取景框、「该怎么办」那一行、状态字、灯：这几样本身（self），和它们外面的每一层（ancestor）。
+// dyn = 脚本会给它加的类（连接灯的几种状态、标志总灯的三种）；skip = 带着这个类就是本来该藏的时候（.hidden、直播状态的 .stale）
+const VT = htmlTree(VIEWER_HTML);
+const vEl = (id) => {
+  const e = VT.find((x) => x.id === id);
+  assert.ok(e, "viewer.html 里找不到 #" + id);
+  return e;
+};
+const CONN_STATES = ["connecting", "connected", "reconnecting", "denied", "nokey", "full", "off"];
+function guardedViewer() {
+  const self = [
+    { el: vEl("state-frame"), name: "取景框 #state-frame" },
+    { el: vEl("state-title"), name: "取景框的标题 #state-title" },
+    { el: vEl("state-next"), name: "「该怎么办」那一行 #state-next" },
+    { el: vEl("end-frame"), name: "「直播已结束」的框 #end-frame" },
+    { el: vEl("end-title"), name: "「直播已结束」那一句 #end-title" },
+    { el: vEl("conn-dot"), name: "连接灯 #conn-dot", dyn: CONN_STATES },
+    { el: vEl("conn-text"), name: "连接状态字 #conn-text" },
+    { el: vEl("stream-text"), name: "直播状态字 #stream-text", skip: ["stale"] },
+    { el: vEl("page-mark"), name: "标志（总灯）#page-mark", dyn: ["idle", "on", "fail"] },
+  ];
+  for (const e of VT) {
+    if (e.cls.includes("tick") && ancestorsOf(e).some((a) => a.cls.includes("frame"))) self.push({ el: e, name: "取景框的角 " + e.raw });
+    if (e.cls.includes("mark-lamp")) self.push({ el: e, name: "标志上的总灯 " + e.raw, dyn: [] });
+  }
+  const seen = new Set(self.map((g) => g.el));
+  const outer = [];
+  for (const g of self) {
+    for (const a of ancestorsOf(g.el)) {
+      if (seen.has(a)) continue;
+      seen.add(a);
+      outer.push({ el: a, name: "外面一层 " + a.raw, kind: "ancestor" });
+    }
+  }
+  return self.map((g) => Object.assign({ kind: "self", dyn: [], skip: [] }, g))
+    .concat(outer.map((g) => Object.assign({ dyn: [], skip: [] }, g)))
+    .map((g) => Object.assign(g, { skip: g.skip.concat("hidden") }));
+}
+// 原来就有、本来该藏的：英文页首帧防闪（1.5 秒后一定露出来）
+const VIEWER_HIDE_OK = ['html[data-i18n="on"]:not(.i18n-done) body|visibility: hidden'];
+
+test("（最怕 4）整份样式里（含 @media、复合选择器、后写的）没有一条规则把取景框、「该怎么办」那一行、状态字、灯藏掉", () => {
+  const guarded = guardedViewer();
+  const ids = guarded.map((g) => g.el.id).filter(Boolean);
+  for (const id of ["state-frame", "state-next", "conn-text", "conn-dot", "top-bar", "caption-section"]) assert.ok(ids.includes(id), "要护着的里面少了 #" + id);
+  assert.ok(guarded.some((g) => g.el.tag === "body") && guarded.some((g) => g.el.tag === "main"), "外面那几层也要护着");
+  const rules = cssRules(VIEWER_CSS);
+  assert.ok(rules.some((r) => r.media && r.selectors), "确实拆到了 @media 里的规则");
+  const bad = [];
+  for (const r of rules) {
+    if (!r.selectors) continue;
+    for (const sel of r.selectors) {
+      const c = subjectOf(sel);
+      for (const g of guarded) {
+        if (c.classes.some((k) => g.skip.includes(k)) || !couldMatch(c, g.el, g.dyn)) continue;
+        for (const d of r.decls) {
+          if (!hides(d, g.kind) || VIEWER_HIDE_OK.includes(squashSel(sel) + "|" + d.prop + ": " + d.value)) continue;
+          bad.push((r.media || "顶层") + " 的 " + sel + " { " + d.prop + ": " + d.value + " } 会藏掉" + g.name);
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, [], "有规则把该露出来的藏掉了");
+
+  // 被拒的那几种，连接灯在哪条规则里上色都只能是红（@media 里、后写的也算）
+  for (const s of ["denied", "nokey", "full", "off"]) {
+    const dot = { tag: "span", id: "conn-dot", cls: ["dot", s] };
+    const paints = [];
+    for (const r of rules) {
+      if (!r.selectors || !r.selectors.some((sel) => matchesExactly(subjectOf(sel), dot))) continue;
+      for (const d of r.decls) if (/^background(-color)?$/.test(d.prop)) paints.push((r.media || "顶层") + " " + r.text + " → " + d.value);
+    }
+    assert.ok(paints.length >= 1, s + "：找不到给连接灯上色的规则");
+    for (const p of paints) assert.match(p, /→ var\(--critical\)$/, s + "：连接灯被改成了别的颜色（或者透明）：" + p);
+  }
+
+  // 只有 viewer.css 定样子：页面里没有 <style>、style=，脚本不写行内样式、不加样式表
+  assert.ok(!/<style\b/i.test(HTML_BARE) && !VT.some((e) => "style" in e.attrs), "viewer.html 里有行内样式");
+  assert.ok(!/\.style\b|cssText|setAttribute\(\s*["']style|insertRule|adoptedStyleSheets|CSSStyleSheet|createElement\(\s*["'](style|link)["']/.test(JS),
+    "viewer.js 写行内样式或加样式表（绕开 viewer.css）");
+});
+
+test("（最怕 5）viewer.html 里每颗按钮都带清单里的 id；没有 onclick= 这类行内脚本、没有链接（<a>）；viewer.js 不往别处跳", () => {
+  const clickable = VT.filter((e) => e.tag === "button" || e.tag === "summary" || e.tag === "label" ||
+    /^(button|link|menuitem|tab|checkbox|switch|option|radio)$/.test(e.attrs.role || "") || "tabindex" in e.attrs || "contenteditable" in e.attrs);
+  assert.ok(clickable.length >= 5, "确实读到了按钮");
+  for (const b of clickable) assert.ok(b.id && PHONE_IDS.includes(b.id), "这颗按钮没有清单里的 id：" + b.raw);
+  assert.deepEqual(VT.filter((e) => Object.keys(e.attrs).some((k) => /^on/.test(k))).map((e) => e.raw), [], "行内脚本（onclick= 之类）");
+  assert.deepEqual(VT.filter((e) => /^(a|area|base|object|embed|portal|frame|frameset|form|iframe)$/.test(e.tag)).map((e) => e.raw), [],
+    "手机页没有链接、没有嵌别的页面");
+  assert.ok(!/javascript:/i.test(HTML_BARE));
+  assert.ok(!VT.some((e) => e.tag === "meta" && /refresh/i.test(e.attrs["http-equiv"] || "")), "不自动跳转");
+  assert.ok(!/window\.open\s*\(|location\.(assign|replace)\s*\(|\blocation(\.href)?\s*=(?!=)|\.href\s*=(?!=)|createElement\(\s*["']a["']/.test(JS),
+    "viewer.js 往别的页面跳或开新窗口");
+});
+
+// viewer.js 里写死的图标：var ICON_X = '<svg …>'; 一整个字面量，只赋一次
+function jsIcons() {
+  const icons = {};
+  for (const m of JS.matchAll(/\bvar\s+(ICON_[A-Z0-9_]+)\s*=\s*('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")\s*;/g)) icons[m[1]] = m[2].slice(1, -1);
+  return icons;
+}
+
+test("（最怕 5）viewer.js 里 innerHTML 只赋空串或写死的图标；不用 outerHTML、insertAdjacentHTML、document.write 这些把字当 HTML 的口子", () => {
+  const icons = jsIcons();
+  assert.ok(Object.keys(icons).length >= 1, "确实读到了写死的图标");
+  for (const [name, svg] of Object.entries(icons)) {
+    assert.match(svg, /^<svg\b[\s\S]*<\/svg>$/, name + " 是一整段写死的 SVG");
+    assert.ok(!/<script|<foreignObject|\bon\w+\s*=|javascript:|href/i.test(svg), name + " 里有脚本或链接");
+    assert.equal((JS.match(new RegExp("\\b" + name + "\\s*=(?!=)", "g")) || []).length, 1, name + " 只在定义时赋一次");
+  }
+  const uses = [...JS.matchAll(/innerHTML/g)];
+  assert.ok(uses.length >= 5, "确实读到了 innerHTML");
+  const bad = [];
+  for (const m of uses) {
+    const line = JS.slice(JS.lastIndexOf("\n", m.index) + 1, JS.indexOf("\n", m.index)).trim();
+    if (JS[m.index - 1] !== ".") { bad.push("不是 .innerHTML 的写法：" + line); continue; }
+    const after = JS.slice(m.index + "innerHTML".length);
+    if (!/^\s*(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?!=)/.test(after)) continue;   // 只是读（+=、||= 这些都算写）
+    const rhs = /^\s*=\s*([^;\n]*?)\s*;/.exec(after);
+    const v = rhs ? rhs[1] : "";
+    const ok = v === '""' || v === "''" || (/^ICON_[A-Z0-9_]+$/.test(v) && v in icons) ||
+               /^\w+\.getAttribute\("data-en-html"\)$/.test(v);              // 界面语言：只来自我们自己 viewer.html 里写死的属性
+    if (!ok) bad.push(line);
+  }
+  assert.deepEqual(bad, [], "innerHTML 赋了空串、写死的图标以外的东西（观众、服务端来的字不可信）");
+  assert.ok(!/outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|DOMParser|parseFromString|srcdoc|setHTML|HTMLUnsafe|\beval\s*\(|new\s+Function\b/.test(JS),
+    "viewer.js 用了别的把字当 HTML / 代码的口子");
+});
+
+test("（最怕 5）观众和服务端来的字一律当字画：每种消息的字符串字段都塞上 HTML，页面上没有一处被当成 HTML", () => {
+  const X = '<img src=x onerror="alert(1)">';
+  const page = hello(runViewer());
+  page.push({ type: "status", state: "live", ts: T });
+  page.push({ type: "alert_mode", on: false });
+  page.push({ type: "comment_source", backend: "live" });
+  page.click(page.el("comment-toggle"));
+  page.push({ type: "caption", id: 1, ts: T, original: X + "orig", translated: X + "trans", translate_state: "ok", src_lang: "es", target_lang: "zh" });
+  page.push({ type: "caption", id: 2, ts: T, original: X + "orig2", failed: true, why: X + "cwhy" });
+  page.push({ type: "caption", id: 3, ts: T, original: X + "orig3", translate_state: "pending" });
+  page.push({ type: "caption_update", id: 3, translated: X + "upd", translate_state: "ok" });
+  page.push(alert("a1", "exact", { term: X + "term", matched: X + "matched", context: X + "ctx", context_zh: X + "zh" }));
+  page.push(alert("a2", "variant", { term: X + "term2", context: X + "ctx2" }));
+  page.push({ type: "alert_update", alert_id: "a2", failed: true, why: X + "awhy" });
+  page.push({ type: "comment", id: "c1", user: X + "user", text: X + "text", ts: T, translated: X + "ctr", state: "translated" });
+  page.push({ type: "comment", id: "c2", user: X + "user2", text: X + "text2", ts: T, state: "pending" });
+  page.push({ type: "comment_update", id: "c2", translated: X + "ctr2", state: "translated" });
+  page.push({ type: "incident", id: "i1", level: "warn", text: X + "inc", ts: T });
+  const icons = Object.values(jsIcons());
+  const htmls = [];
+  let texts = "";
+  const seen = new Set();
+  const walk = (n) => {
+    if (!n || seen.has(n)) return;
+    seen.add(n);
+    if (n._html) htmls.push(n._html);
+    if (!n.children.length) texts += "\n" + n._text;
+    n.children.forEach(walk);
+  };
+  Object.values(page.elements).forEach(walk);
+  assert.deepEqual(htmls.filter((h) => !icons.includes(h)), [], "被当成 HTML 画的");
+  for (const tag of ["orig", "trans", "orig3", "upd", "cwhy", "term", "ctx", "zh", "awhy", "user", "text", "ctr", "ctr2", "inc"]) {
+    assert.ok(texts.includes(X + tag), "「" + tag + "」那一格没当字画出来");
+  }
+});

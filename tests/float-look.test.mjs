@@ -207,3 +207,126 @@ test("float.js 里新加的东西没有 send / 存储 / 网络", () => {
   assert.ok(!/\.send\(|localStorage|sessionStorage|fetch\(|XMLHttpRequest/.test(src));
   assert.equal(typeof F.floatPaintFrame, "function");
 });
+
+// ==== 换个写法也绕不过去：对整份 float.css 的每一条规则查（含 @media、复合选择器、后写盖前写） ====================================
+// 上面那几条只取第一条 `.f-caption`、`.f-end-back` 规则来比，后面再写一条（或者写进 @media）就盖掉了。下面拿页面上的元素去对
+// 每一条规则：这条有没有可能选中它（tests/css-rules.mjs）。FLOAT_CSS / FLOAT_HTML 可以指到另一份（故意改坏、对别人的副本时用）。
+//
+// 「只许一次」的意思：
+//   字幕那一块（#f-caption）：能选中它的规则只有三条——全局归零的 `*`、`.f-caption`（顶层一条，内容上面逐字钉住）、
+//     `.f-caption.clipped`（顶层一条，同）。别的写法（@media 里的、`section.f-caption`、`.f-root > .f-caption`、`section`、
+//     再写一条 `.f-caption`）一律不许。`.hidden` 不算（那是藏的时候）；伪元素（::before）不算（选的不是它本身）。
+//     哪条选择器里都不许出现 #f-caption（id 的分量比类重，写了就盖掉 .f-caption）。
+//   「回到主窗口」按钮（#f-end-back）：定样子的 `.f-end-back` 顶层只许一条；@media 里每个只许一条、只许改外边距（现在矮窗口
+//     那条 margin-top: 2px）；带 :hover / :active / :focus-visible / :focus 的各一条、只许改底色、字色、边框色、焦点框；
+//     别的写法一律不许。另外，任何一条（含 @media）都不许把按钮、它外面那几层藏掉或者弄成点不到。
+import { cssRules as floatCssRules, htmlTree as floatHtmlTree, ancestorsOf as floatAncestorsOf, subjectOf as floatSubjectOf,
+         compoundsOf as floatCompoundsOf, couldMatch as floatCouldMatch, hides as floatHides } from "./css-rules.mjs";
+
+const FLOAT_CSS_SRC = process.env.FLOAT_CSS ? readFileSync(process.env.FLOAT_CSS, "utf8") : read("float.css");
+const FLOAT_HTML_SRC = process.env.FLOAT_HTML ? readFileSync(process.env.FLOAT_HTML, "utf8") : read("float.html");
+const FRULES = () => floatCssRules(FLOAT_CSS_SRC).filter((r) => r.selectors);
+const FT = floatHtmlTree(FLOAT_HTML_SRC);
+const fEl = (id) => {
+  const e = FT.find((x) => x.id === id);
+  assert.ok(e, "float.html 里找不到 #" + id);
+  return e;
+};
+const declText = (r) => r.decls.map((d) => d.prop + ": " + d.value + (d.important ? " !important" : "")).join("; ");
+// 能选中 el 的每一条（规则 × 选择器）；带 .hidden 的、伪元素的不算
+function rulesHitting(el, dyn = []) {
+  const out = [];
+  for (const r of FRULES()) {
+    for (const sel of r.selectors) {
+      const c = floatSubjectOf(sel);
+      if (c.classes.includes("hidden") || !floatCouldMatch(c, el, dyn)) continue;
+      out.push({ r, sel: sel.replace(/\s+/g, " ").trim(), c, where: r.media || "顶层" });
+    }
+  }
+  return out;
+}
+const RESET = "margin: 0; padding: 0; box-sizing: border-box";     // 全局归零的 `*`
+
+test("字幕那一块：整份样式里能选中它的只有 `*`、`.f-caption`、`.f-caption.clipped` 各一条（都在顶层）；没有 #f-caption 的规则", () => {
+  const cap = fEl("f-caption");
+  const hits = rulesHitting(cap, ["clipped"]);
+  assert.deepEqual(hits.map((h) => h.where + " " + h.sel), ["顶层 *", "顶层 .f-caption", "顶层 .f-caption.clipped"],
+    "能选中字幕那一块的规则多了（后写的、@media 里的、换了写法的都会盖掉上面逐字钉住的那两条）");
+  assert.equal(declText(hits[0].r), RESET, "`*` 只做全局归零");
+  // 哪条选择器（哪一段）里都不许出现 #f-caption、[id=f-caption]
+  const byId = [];
+  for (const r of FRULES()) {
+    for (const sel of r.selectors) {
+      for (const c of floatCompoundsOf(sel)) {
+        if (c.ids.includes("f-caption") || c.attrs.some((a) => a.name === "id" && floatCouldMatch({ ...c, ids: [], classes: [], pseudoElement: "" }, cap))) {
+          byId.push((r.media || "顶层") + " " + sel);
+        }
+      }
+    }
+  }
+  assert.deepEqual(byId, [], "不许有 #f-caption 的规则");
+});
+
+test("「回到主窗口」：整份样式里（含 @media、后写的）没有一条把按钮、它外面那几层藏掉或者弄成点不到", () => {
+  const btn = fEl("f-end-back");
+  const guarded = [{ el: btn, kind: "button", name: "按钮 #f-end-back" }]
+    .concat(floatAncestorsOf(btn).map((a) => ({ el: a, kind: "ancestor-of-button", name: "按钮外面一层 " + a.raw })));
+  assert.deepEqual(guarded.map((g) => g.el.tag), ["button", "section", "main", "body", "html"]);
+  const rules = FRULES();
+  assert.ok(rules.some((r) => r.media), "确实拆到了 @media 里的规则");
+  const OK = ['html[lang="en"]:not(.i18n-done) body|visibility: hidden'];   // 英文页首帧防闪，1.5 秒后一定露出来
+  const bad = [];
+  for (const g of guarded) {
+    for (const h of rulesHitting(g.el)) {
+      for (const d of h.r.decls) {
+        if (floatHides(d, g.kind) && !OK.includes(h.sel + "|" + d.prop + ": " + d.value)) {
+          bad.push(h.where + " 的 " + h.sel + " { " + d.prop + ": " + d.value + " } 会让" + g.name + "看不见或点不到");
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, [], "@media 里（或者后写的）把按钮藏了");
+  // 点击区的高不缩：任何一条都不许把 min-height / height / max-height 改到 30px 以下
+  for (const h of rulesHitting(btn)) {
+    for (const d of h.r.decls) {
+      if (!/^(min-height|height|max-height)$/.test(d.prop)) continue;
+      const m = /^(\d+(?:\.\d+)?)px$/.exec(d.value);
+      assert.ok(m && Number(m[1]) >= 30, h.where + " 的 " + h.sel + " 把按钮的高改成了 " + d.value);
+    }
+  }
+});
+
+test("「回到主窗口」：能选中按钮的规则只有这几种——定样子的一条、@media 里只改外边距的、:hover / :active / :focus-visible 只改颜色和焦点框", () => {
+  const btn = fEl("f-end-back");
+  const STATES = ["hover", "active", "focus-visible", "focus"];
+  const STATE_PROPS = /^(background|background-color|color|border-color|outline|outline-color|outline-offset|outline-style|outline-width)$/;
+  const hits = rulesHitting(btn);
+  const base = hits.filter((h) => h.where === "顶层" && h.sel === ".f-end-back");
+  assert.equal(base.length, 1, "定样子的 `.f-end-back` 顶层只许一条（后面再写一条就盖掉了上面查的边框、底色、30px 的高）");
+  const bad = [];
+  const perMedia = {};
+  const perState = {};
+  for (const h of hits) {
+    if (h.sel === "*" && h.where === "顶层" && declText(h.r) === RESET) continue;
+    if (h === base[0]) continue;
+    const only = h.c.classes.length === 1 && h.c.classes[0] === "f-end-back" && !h.c.tag && !h.c.ids.length && !h.c.attrs.length;
+    const state = h.c.pseudos.length === 1 && !h.c.pseudos[0].arg && STATES.includes(h.c.pseudos[0].name) ? h.c.pseudos[0].name : "";
+    const plain = only && !h.c.pseudos.length && h.sel === ".f-end-back";
+    if (h.where !== "顶层" && plain) {
+      perMedia[h.where] = (perMedia[h.where] || 0) + 1;
+      const notMargin = h.r.decls.filter((d) => !/^margin(-(top|right|bottom|left|block|inline)(-(start|end))?)?$/.test(d.prop));
+      if (notMargin.length) bad.push(h.where + " 的 .f-end-back 只许改外边距，写了：" + declText({ decls: notMargin }));
+      continue;
+    }
+    if (h.where === "顶层" && only && state && h.sel === ".f-end-back:" + state) {
+      perState[state] = (perState[state] || 0) + 1;
+      const other = h.r.decls.filter((d) => !STATE_PROPS.test(d.prop));
+      if (other.length) bad.push(h.sel + " 只许改颜色和焦点框，写了：" + declText({ decls: other }));
+      continue;
+    }
+    bad.push(h.where + " 的 " + h.sel + " { " + declText(h.r) + " } 也能选中按钮：这种写法不许");
+  }
+  for (const [where, n] of Object.entries(perMedia)) if (n > 1) bad.push(where + " 里 .f-end-back 写了 " + n + " 条");
+  for (const [state, n] of Object.entries(perState)) if (n > 1) bad.push(".f-end-back:" + state + " 写了 " + n + " 条");
+  assert.deepEqual(bad, []);
+});

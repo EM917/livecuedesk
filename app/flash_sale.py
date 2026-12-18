@@ -13,7 +13,7 @@ app/pipeline_flash.py 直接拉起它的后台，这里只给位置、argv、环
 
 接口契约（闪购助手那边定的）：
 - `GET http://127.0.0.1:9334/status`，只监听本机；Host 必须是 127.0.0.1:9334 或 localhost:9334，
-  aiohttp 默认发的就是前者。CORS 只放 8765，所以页面不直连，由后端来取（控制端口可能漂到 8766–8774）。
+  aiohttp 默认发的就是前者。闪购 0.9.3 起不回任何 CORS 头（docs/flash-status-contract.md），网页读不到，所以页面不直连，由后端取、再推给页面。
 - 连不上（连接被拒）就当作闪购助手没在运行：它和专用 Chrome 同生共死，Chrome 一关它就退出。
   连得上却不回话不算「没在运行」，见 fetch_status。
 - `updated_at` 每次成功判断都刷新（后台每 2 秒一次），UTC、以 Z 结尾；page=error 时不刷新；

@@ -391,6 +391,7 @@ function floatPaintFrame(els) {
 function floatPaintEnd(els, end, canGoMain) {
   if (!els.end) return;
   els.end.classList.toggle("hidden", !end);
+  els.end.classList.toggle("is-error", !!end && end.state === "error");   // 出错卡片标题前画红灯（只是样子，见 float.css）
   els.endTitle.textContent = end ? end.title : "";
   els.endNote.textContent = end ? end.note : "";
   els.endBack.textContent = L("回到主窗口", "Show Main Window");

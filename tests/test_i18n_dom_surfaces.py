@@ -567,14 +567,8 @@ def test_float_clock_label_only_belongs_to_a_caption(surf, name):
     assert shown == _vis(got["measure"]["#f-caption"]), (surf.scenarios[name]["kind"], got["measure"]["#f-time"]["text"])
 
 
-# 已知的版面问题（要动字幕块自己的 62% 上限，那一块的写法不许动，见笔记「要问设计的」）：最小窗口 260×140、译文字号 40（顶栏滑块 20–60，
-# 默认 34）、状态行里英文的「连接中 / 没译成 / 约 N 秒前」占两三行（中文版 reconnecting 也是）时，字幕正文被挤到字幕块底下，第一行只剩半截
-_FIRST_LINE_SQUEEZED = {"fl-connecting@260x140-en", "fl-lag@260x140-en", "fl-reconnecting@260x140-en", "fl-reconnecting@260x140-zh"}
-_SQUEEZED = pytest.mark.xfail(strict=True, reason="最小窗口 + 大字号 + 三样状态同时出现，字幕正文第一行被状态行挤出字幕块（62% 上限）")
-
-
 @needs_chrome
-@pytest.mark.parametrize("name", [pytest.param(n, marks=_SQUEEZED if n in _FIRST_LINE_SQUEEZED else ()) for n in FLOAT])
+@pytest.mark.parametrize("name", FLOAT)
 def test_float_first_line_of_the_caption_can_always_be_read(surf, name):
     """有字幕时，译文（或没译成时的原文）的第一整行在字幕块里面：状态行再长，也不能把字幕正文整个挤出可见区。"""
     got = surf.scan(name)

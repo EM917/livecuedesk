@@ -253,12 +253,15 @@ def test_flash_sale_sends_requests_only_from_fetch_status_and_post_control():
     assert _session_requests(sources["app/flash_sale.py"]) == {("fetch_status", "get"), ("post_control", "post")}
 
 
-CONTROL_ADDRESS_NAMES = ("CONTROL_BASE", "control_url")
+CONTROL_ADDRESS_NAMES = ("CONTROL_BASE", "control_url", "STATUS_URL")
+MODULE_LEVEL = "<模块级>"       # 文件最外层的「别的」出现记在这个名下：它不会被放行
 
 
 def _control_address_uses(source):
     """字样检查：一份源码里（不算注释、文档串）提到控制地址的地方，返回 (名字用到的 {(名字, 所在函数)}, 带 9334 的字符串所在函数的列表)。
-    所在函数是语法树里最近的那个 def 的名字，模块级是 None；定义 control_url 的 def 本身记在它外面（模块级）。"""
+    所在函数是语法树里最近的那个 def 的名字。只有「定义本身」记成 None：文件最外层的 `CONTROL_BASE = "…"`、`STATUS_URL = "…"`
+    （单个名字、等号右边是字符串）和最外层的 `def control_url`，而且每个名字只算第一次；第二次定义不算。
+    文件最外层别的出现（读这些名字、别名、拼地址、lambda、推导式、别的带 9334 的常量）一律记在 "<模块级>" 名下。"""
     tree = ast.parse(source)
     docstrings = set()
     for node in ast.walk(tree):
@@ -266,7 +269,7 @@ def _control_address_uses(source):
             first = node.body[0] if node.body else None
             if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
                 docstrings.add(id(first.value))
-    names, strings = set(), []
+    names, strings, defined = set(), [], set()
 
     def walk(node, func):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -283,33 +286,75 @@ def _control_address_uses(source):
         for child in ast.iter_child_nodes(node):
             walk(child, func)
 
-    walk(tree, None)
+    for stmt in tree.body:
+        place = None
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name) \
+                and stmt.targets[0].id in ("CONTROL_BASE", "STATUS_URL") \
+                and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+            name = stmt.targets[0].id
+            place = MODULE_LEVEL if name in defined else None       # 第二次定义同一个名字：违规
+            defined.add(name)
+            names.add((name, place))
+            if "9334" in stmt.value.value:
+                strings.append(place)
+        elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)) and stmt.name == "control_url":
+            place = MODULE_LEVEL if stmt.name in defined else None
+            defined.add(stmt.name)
+            names.add((stmt.name, place))
+            for child in ast.iter_child_nodes(stmt):                # 里面的出现记在 control_url 名下，同 walk 里的 def
+                walk(child, stmt.name)
+        else:
+            walk(stmt, MODULE_LEVEL)
     return names, strings
 
 
-# flash_sale.py 里现在提到控制地址的全部地方：CONTROL_BASE 在模块级定义、在 control_url 里用；control_url 在模块级定义、
-# 只有 post_control 调它。以后有别的函数要用，得回到这里登记，也就得想一想它会不会往白名单以外的路径发。
-CONTROL_ADDRESS_ALLOWED = {("CONTROL_BASE", None), ("CONTROL_BASE", "control_url"),
+# flash_sale.py 里现在提到控制地址的全部地方：STATUS_URL、CONTROL_BASE 在最外层各定义一次，STATUS_URL 只有 fetch_status 用；
+# CONTROL_BASE 只有 control_url 用；control_url 在最外层定义一次、只有 post_control 调它。以后有别的函数要用，得回到这里登记，
+# 也就得想一想它会不会往白名单以外的路径发。STATUS_URL 也登记，挡的是新函数拿 STATUS_URL 改写成 /approve 再发。
+CONTROL_ADDRESS_ALLOWED = {("STATUS_URL", None), ("STATUS_URL", "fetch_status"),
+                           ("CONTROL_BASE", None), ("CONTROL_BASE", "control_url"),
                            ("control_url", None), ("control_url", "post_control")}
 
 
 def test_flash_sale_keeps_the_control_address_to_its_definition_and_post_control():
-    """字样检查，挡不住存心绕的（拼字符串、动态 getattr）：app/flash_sale.py 里 CONTROL_BASE、control_url 这两个名字只出现在
-    它们自己的定义处、control_url 里取 CONTROL_BASE、post_control 里调 control_url；带 9334 的字符串常量只在模块级
-    （定义地址那几行）。别的函数拿它们发请求，不管用会话的 request、urllib 还是别的，写出 CONTROL_BASE + "/approve"
-    或直接写 "http://127.0.0.1:9334/…" 的，这条都会红。"""
-    probe = ("CONTROL_BASE = 'http://127.0.0.1:9334'\n"
+    """字样检查，挡不住存心绕的（拼字符串、动态 getattr）：app/flash_sale.py 里 STATUS_URL、CONTROL_BASE、control_url 这三个名字只出现在
+    它们自己的定义处（文件最外层各一次）、fetch_status 里取 STATUS_URL、control_url 里取 CONTROL_BASE、post_control 里调 control_url；
+    带 9334 的字符串常量正好两个，就是 STATUS_URL 和 CONTROL_BASE 那两行的值。文件最外层只放行定义本身，别的最外层写法也算违规：
+    `APPROVE_URL = CONTROL_BASE + "/approve"`、`BASE = CONTROL_BASE`、新的带 9334 的常量、最外层 lambda、
+    第二次定义同一个名字。别的函数拿它们发请求，不管用会话的 request、urllib 还是别的，写出 CONTROL_BASE + "/approve"、
+    把 STATUS_URL 的 /status 换成 /approve、或直接写 "http://127.0.0.1:9334/…" 的，这条都会红。"""
+    legit = ("STATUS_URL = 'http://127.0.0.1:9334/status'\n"
+             "CONTROL_BASE = 'http://127.0.0.1:9334'\n"
              "def control_url(a):\n    return CONTROL_BASE + '/' + a\n"
              "async def post_control(a):\n    return control_url(a)\n"
-             "async def sneaky_a(session):\n    await session.request('POST', CONTROL_BASE + '/approve')\n"
-             "def sneaky_b(urllib):\n    urllib.request.urlopen(control_url('x'))\n"
-             "def sneaky_c():\n    return 'http://127.0.0.1:9334/price'\n")
-    names, strings = _control_address_uses(probe)
-    assert names - CONTROL_ADDRESS_ALLOWED == {("CONTROL_BASE", "sneaky_a"), ("control_url", "sneaky_b")}   # 防空转：两种写法认得出
-    assert strings == [None, "sneaky_c"]
+             "async def fetch_status():\n    return STATUS_URL\n")
+    names, strings = _control_address_uses(legit)
+    assert names == CONTROL_ADDRESS_ALLOWED and strings == [None, None]               # 防空转：合法的定义和用法落在放行表里
+    probes = {                                                                        # 每种写法加在合法源码后面，各自认得出
+        "sneaky_a": ("async def sneaky_a(session):\n    await session.request('POST', CONTROL_BASE + '/approve')\n",
+                     {("CONTROL_BASE", "sneaky_a")}, [None, None]),
+        "sneaky_b": ("def sneaky_b(urllib):\n    urllib.request.urlopen(control_url('x'))\n",
+                     {("control_url", "sneaky_b")}, [None, None]),
+        "sneaky_c": ("def sneaky_c():\n    return 'http://127.0.0.1:9334/price'\n",
+                     set(), [None, None, "sneaky_c"]),
+        "最外层拼地址": ("APPROVE_URL = CONTROL_BASE + '/approve'\n",
+                       {("CONTROL_BASE", MODULE_LEVEL)}, [None, None]),
+        "最外层别名": ("BASE = CONTROL_BASE\n", {("CONTROL_BASE", MODULE_LEVEL)}, [None, None]),
+        "最外层新常量": ("Y = 'http://localhost:9334/approve'\n", set(), [None, None, MODULE_LEVEL]),
+        "最外层 lambda": ("_go = lambda s: s.request('POST', CONTROL_BASE + '/approve')\n",
+                       {("CONTROL_BASE", MODULE_LEVEL)}, [None, None]),
+        "第二次定义 CONTROL_BASE": ("CONTROL_BASE = 'http://localhost:9334'\n",
+                                {("CONTROL_BASE", MODULE_LEVEL)}, [None, None, MODULE_LEVEL]),
+        "第二次定义 control_url": ("def control_url(a):\n    return a\n", {("control_url", MODULE_LEVEL)}, [None, None]),
+        "函数里改写 STATUS_URL": ("def sneaky_d():\n    return STATUS_URL.replace('/status', '/approve')\n",
+                              {("STATUS_URL", "sneaky_d")}, [None, None]),
+    }
+    for label, (extra, bad_names, bad_strings) in probes.items():
+        names, strings = _control_address_uses(legit + extra)
+        assert (names - CONTROL_ADDRESS_ALLOWED, strings) == (bad_names, bad_strings), label
     names, strings = _control_address_uses(_app_sources()["app/flash_sale.py"])
     assert names == CONTROL_ADDRESS_ALLOWED
-    assert strings and set(strings) == {None}
+    assert strings == [None, None]
 
 
 def test_only_start_stop_and_resume_ever_reach_the_network(tmp_path, net_spy):

@@ -326,7 +326,7 @@ test("桌面：报警的词条、主播名是名字；原话、译文是正文�
   assert.deepEqual([zh.textContent, kind(zh)], ["这是奇迹", "body"]);
   page.push({ type: "alert_update", alert_id: "a2", why: "超时" });
   const failed = byClass(second, "alert-zh");
-  // 新界面报警卡片译文在上、原话在下（app.js 写的是「请看下面的原话」；手机同看页 viewer.js 仍是上面，见下面几条）
+  // 新界面报警卡片译文在上、原话在下（app.js 写的是「请看下面的原话」；手机同看页 viewer.js 换新界面后也是下面，见下面几条）
   assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看下面的原话", null]);
 
   page.push(REPLAYED_ALERT);
@@ -463,14 +463,14 @@ test("手机：字幕原文和译文是正文；「翻译中…」和译文失�
   page.push({ type: "caption_update", id: 1, translated: "大家好" });
   assert.deepEqual([trans.textContent, kind(trans)], ["大家好", "body"]);
   const failed = byClass(second, "cap-trans");
-  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看上面的原话", null]);
+  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看下面的原话", null]);
 });
 
 test("手机：报警头只把词条标成名字，拼起来与原来相同；原话、译文是正文", () => {
   const page = phoneLive();
   const [second, first] = page.el("alert-list").children;
   const label = byClass(first, "alert-head-label");
-  assert.equal(label.children.length, 2, ".alert-head-label 是 inline-flex：图标 + 一段文字，子项不变");
+  assert.equal(label.children.length, 2, ".alert-head-label 两个子项：分级小标签（新界面代替以前的三角图标）+ 一段文字");
   assert.equal(label.textContent, "精确 「milagro」 " + hhmmss(T + 2));
   assert.deepEqual(nameTexts(label), ["milagro"]);
   assert.equal(kind(byClass(first, "alert-ctx")), "body");
@@ -481,7 +481,7 @@ test("手机：报警头只把词条标成名字，拼起来与原来相同；�
   assert.deepEqual([zh.textContent, kind(zh)], ["这是奇迹", "body"]);
   page.push({ type: "alert_update", alert_id: "a2", failed: true, why: "超时" });
   const failed = byClass(second, "alert-zh");
-  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看上面的原话", null]);
+  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看下面的原话", null]);
 });
 
 test("手机：弹幕的观众名是名字；原文、译文是正文；「翻译中…」是界面提示", () => {
@@ -588,10 +588,11 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
 test("G10 scan.js 扫手机：名字和正文都豁免，界面提示照查", () => {
   assertScan(runScan(phoneFull()),
     ["李四", "王五", "治愈", "大家好", "你们好", "这能治愈", "多少钱", "好看"],
-    [["翻译中…", /div\.cap-trans$/], ["译文失败（超时）——请看上面的原话", /div\.cap-trans$/],
-     ["译文正在补…", /div\.alert-zh$/], ["译文失败（超时）——请看上面的原话", /div\.alert-zh$/],
+    [["翻译中…", /div\.cap-trans$/], ["译文失败（超时）——请看下面的原话", /div\.cap-trans$/],
+     ["译文正在补…", /div\.alert-zh$/], ["译文失败（超时）——请看下面的原话", /div\.alert-zh$/],
      ["翻译中…", /div\.cmt-zh$/],
-     ["精确 「", /span\.alert-head-label > span > span$/],
+     // 新界面：分级是单独的小标签，引号在词那层里（同桌面 12-16 的做法），时间那层没有中文
+     ["精确", /span\.alert-head-label > span\.alert-kind$/], ["」", /span\.alert-head-label > span > span\.alert-term > span$/],
      ["取消这条报警（只在本机隐藏）", /button\.alert-dismiss @aria-label$/], ["重译", /button\.cap-retranslate$/]]);
 });
 

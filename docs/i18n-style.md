@@ -81,7 +81,7 @@
 | 开播后不报警；命中只记入审计。（违禁词报警那一格，报警关着时） | **No alerts during the stream. Matches are still written to the audit log.** | | 2026-12-16 加（设计 N18）：watchSummary 前两句单独成一句 |
 | 评论流已连接 · 只用规则（弹幕那一格展开时的标题行：评论流状态 · 留意方式；有没看过的红条时整句换成「N 件需要留意」） | **Connected · Rules only**；另一种常态 **Connected · Rules + Claude** | | 2026-12-16 加（设计 T6）。两半都是已有的词（「评论流已连接」「只用规则 / 规则 + Claude」）。评论流断开时标题行写已有的 **Not connected / 未连接**、黄灯，下面一行照旧写 “Disconnected. Reconnecting…”（设计 N16：「Reconnecting… / 重连中…」只留给和本地服务断开那一种意思） |
 | N 件需要留意（弹幕那一格的标题行，展开、收起都写；有没看过的红条、评论流没出错时） | **{n} to review** | {n} items to review（放不下）、{n} flagged | 2026-12-16 加（设计 N11）：§1.6「{n} items to review」的短写，中文同 guard.js 原句 |
-| 评论流状态 · 新 N 条（弹幕那一格收起时，收起后新来了几条；没有新的只写状态） | **{state} · {n} new**（如 Connected · 5 new） | {n} unread, +{n} | 2026-12-16 加（设计 T5）。新的那半句是 **{n} new / 新 {n} 条**，单复数同形；有没看过的红条时改写「N 件需要留意」 |
+| 评论流状态 · 新 N 条（弹幕那一格收起时，收起后新来了几条；没有新的只写状态） | **{state} · {n} new**（如 Connected · 5 new） | {n} unread, +{n} | 2026-12-16 加（设计 T5）。新的那半句是 **{n} new / 新 {n} 条**，单复数同形；有没看过的红条时改写「N 件需要留意」。2026-12-17：手机同看页弹幕那一行收起时同样写（{state} 是手机自己的弹幕状态字，#130 一带：弹幕已连接 · 新 3 条 / Connected · 3 new）；手机没有留意，没有「N 件需要留意」那一种；还没收到弹幕状态时只写新的那半句 |
 | N 人在看（状态条手机小格上的字，≥1200px） | **{n} watching**；开着没人看写 **On / 开着**，关着写 **Off / 关着** | {n} viewers | 2026-12-16 加（设计 T1 的后半）：§1.1「watching」 |
 | 进行中 N / 已停止 N（状态条闪购小格上的字） | **{n} ongoing / {n} stopped** | {n} live, {n} running | 2026-12-16 加（设计 T4）：闪购摘要里已有的两段（flash.js flashSummaryParts） |
 | 运行中 · 进行中 N（闪购那一格的标题行，平静时） | **Running · {n} ongoing** | Running ({n} live) | 2026-12-16 加（设计 T3）：「运行中」是 flash.js 的状态词，后半句同小格上的 T4，数是同一个。要处理、暂停、没在运行照旧只写 flash.js 的状态词 |
@@ -139,7 +139,7 @@
 | 工作区 / 工作区 ID（Claude） | **workspace** / **workspace ID** | project, org, space | Anthropic 自己的叫法：新版 Claude Console 里建密钥时可以不选工作区，这种密钥每个请求要带 `wrkspc_` 开头的工作区 ID（`app/translator.py` `WORKSPACE_ENV`，2026-10-29 加）。说这件事照接口原话写「这把密钥没有绑定工作区」/ **this API key isn’t scoped to a workspace**，前面挂上「Anthropic 说」/ **Anthropic says**——是对方说的，不是我们猜的（第八条）。**Claude Console**、Console 上的页面名 **Workspaces** 和默认工作区的名字 **Default** 照写不译，中文也写英文原名（用户照着去 Console 里找的就是这几个字） |
 | token（接口的计量单位，只在回顾页「翻译用量」那一行出现） | **tokens**（计数时用复数：60 input and 12 output tokens） | — | 2026-12-01。接口按它计费、回应里报的就是它，中文也写 token，不译成「词元」。和上面「密钥」那一行（密钥不叫 token）不冲突：这里是计量单位，不是凭证。「模型复核」沿用 §1.6 的 **model review** |
 | 字幕 | **captions** | subtitles | 苹果 Live Captions、Zoom、Meet 在直播场景都叫 captions；subtitles 偏影视。README 宣传语可以继续说 subtitles，界面统一用 captions |
-| 状态条小格的简称：手机 / 浮窗 / 闪购 / 报警 | **Phone / Float / Flash / Alerts** | | 2026-12-16 新界面加（设计 N1–N4）：只用作状态条上那几颗小格的简称（全称在 title 和读屏里：Phone Viewing、Floating Window、Flash Sale、Banned-Term Alerts）。别处一律写全称。Float 见上面「浮窗」那一行 |
+| 状态条小格的简称：手机 / 浮窗 / 闪购 / 报警 | **Phone / Float / Flash / Alerts** | | 2026-12-16 新界面加（设计 N1–N4）：只用作状态条上那几颗小格的简称（全称在 title 和读屏里：Phone Viewing、Floating Window、Flash Sale、Banned-Term Alerts）。别处一律写全称。Float 见上面「浮窗」那一行。2026-12-17：手机同看页顶栏的报警小格（`#alert-badge`，字 + 灯 + 条数）也写 **报警 / Alerts**（设计 N4），同一颗小格的画法；那一块的标题照旧是「疑似违禁词 / Possible Banned Terms」（#128） |
 | 模块（状态条那一排小格、右边停靠栏的读屏名） | **Modules** | Features, Panels | 2026-12-16 加（设计 N5）。只作 aria-label，Title Case 的分组名 |
 | 字幕（字幕区标题行的模块名） | **Captions** | Subtitles, Transcript | 2026-12-16：字幕区标题行左边那个词，和停靠栏每一格的标题同一种写法 |
 | 留意（弹幕那一格里「观众弹幕 / 留意」两项切换的第二项） | **Review** | Flagged, To Review | 2026-12-16 加（设计 N7）：§1.6「弹幕留意 / Comment Review」的短写，挨着 Comments 用。第一项和那一格的标题同写「观众弹幕 / Comments」（§3 #95），不另起一个「弹幕」 |
@@ -641,7 +641,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 | 105a | live-ui.js captionStateChip / liveBarChip，app.js paintLiveState | （大字幕下面的角标，与历史卡片同一句）翻译失败 / 未翻译（接口拒答） / 未翻译（结果不像译文） / 翻译已跳过（积压） | Translation failed / Not translated (API refusal) / Not translated (the result didn’t look like a translation) / Skipped (backlog) | 2026-10-15 起大字幕也画角标，字取自同一个函数，卡片和大字幕不会分叉。只写看到的结局，不写原因（第八条）。还在等译文（翻译中…）的不画角标：每句都要走几秒，会闪 |
 | 105b | live-ui.js captionAgeText，app.js paintLiveLag | 约 {n} 秒前 / 约 {n} 分钟前（悬停：从这一句的声音结束算起，超过 15 秒才显示） | About {n} sec ago / About {n} min ago（hover: Counted from when the audio for this line ended. Shown after 15 sec） | 按 ts − e2e_ms（这一段音频结束的时刻）算，每秒涨一次。**超过 15 秒才出现**：健康的直播里一句上屏时是 2～3 秒，下一句 8～10 秒后来，换句前最老 12 秒上下（2026-10-13～15 的 3216 次换句：p50 10.4、p99 13.0 秒），所以平时这一行不在，它出现就是这一句停得比平常久（主播停了，或者积压了——只写数字，不猜是哪一种）。不到 15 秒、负数、缺 e2e_ms、超过 6 小时不写。不从最早一个词算：那样上屏就是 10 秒上下、一直在 10～18 秒之间转圈，中控没有基线。数字和单位不变形，不用分单复数 |
 | 105 | app.js updateAlert | 译文失败（{why}）——请看下面的原话 | Couldn’t translate ({why}). See the original below. | 报警译到本场的目标语言，不一定是中文，中文也只说「译文」。2026-12-16 新界面里主窗口的报警译文在上、原文在下，改成「下面 / below」（设计 C1、C2）；没有原因时英文写 “Couldn’t translate. See the original below.” |
-| 105c | viewer.js updateAlert / applyCaptionState | 译文失败（{why}）——请看上面的原话 | Couldn’t translate ({why}). See the original above. | 手机同看页还是原文在上，照旧写「上面 / above」；手机页改成译文在上时一起改（新界面以后的那一步）。手机报警的「译文正在补…」写 Translating…，不提具体语言 |
+| 105c | viewer.js updateAlert / applyCaptionState | 译文失败（{why}）——请看下面的原话 | Couldn’t translate ({why}). See the original below. | 2026-12-17 手机同看页换新界面：译文在上、原文在下，跟主窗口（#105）一起改成「下面 / below」（设计 C1、C2）；没有原因时英文写 “Couldn’t translate. See the original below.”。手机报警的「译文正在补…」写 Translating…，不提具体语言 |
 | 134 | live-ui.js jumpLatestCaptionsText / jumpLatestCommentsText | 回到最新 · {n} 条新字幕 / 回到最新 · {n} 条新弹幕（没有新的就只写「回到最新」） | Jump to Latest · {n} new captions / Jump to Latest · {n} new comments (nothing new: Jump to Latest) | 按钮名 Title Case，条数用 ` · ` 接在后面、小写（同 Passed · 1 warning）；字幕叫 captions，弹幕叫 comments（§1.3）。弹幕栏有自己的一颗，字幕区那颗不数弹幕 |
 | 145 | live-ui.js captionAsrChip，app.js renderCaption / paintLiveAsr（卡片 .meta 行、#live-asr） | 语音识别不确定，建议查看原文（悬停：识别出的字数和有声时长对不上。/ 识别置信度偏低。/ 这一段没有拿到识别置信度。/ 识别出的文字有重复。/ 这一段的识别被标记为不确定。+ 原文和译文都照识别结果显示，没有删改。） | Recognition unclear · check the original（hover: The word count didn’t match how long there was sound. / Recognition confidence was low. / No recognition confidence was reported for this segment. / The recognized text repeats. / This segment’s recognition was marked unclear. + The original and translation are shown as recognized, with nothing removed.） | **默认关**（settings.json 的 asr_uncertain_chip）。胶囊 sentence case、不加句号，分隔用 ` · `，后半是祈使句、不写 please（§0、§2.2）。图标是线性三角 #i-warn，不用 ⚠️（桌面界面禁 emoji）。悬停说明按命中的规则逐句写观察，每句都是整句（nan_lp 是没拿到置信度，不写成「偏低」），最后接同一句「照原样显示」；认不出的规则代码用笼统那一句。「有声时长」不写成「说话时长」：切段器量的是能量，背景音乐也算（第八条）。手机页、浮窗、报警面板都不显示 |
 | 146 | live-ui.js coverageChip，app.js paintLiveCoverage（#live-cov） | 近 {m} 分钟收到 {p}%（悬停：近 {m} 分钟里实际收到的直播音频占比；本场已中断 {n} 次） | Last {m} min: {p}% received（悬停：Share of stream audio received in the last {m} min. 1 interruption / {n} interruptions this session.） | 2026-10-19：底部大字幕元信息行的角标，只在跨轮覆盖率偏低（#121d 挂着的同一个条件）时出现；数字随 stats 来（coverage_pct、coverage_window_min、coverage_low、breaks），字在页面上成对写。手机页、浮窗不画 |
@@ -695,16 +695,16 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 
 | # | 中文 | English | 备注 |
 |---|---|---|---|
-| 122 | 连接中… / 已连接 / 已断开，{n} 秒后重连… | Connecting… / Connected / Reconnecting in {n} sec… | 状态胶囊（见 §4 R4） |
-| 123 | 链接已失效，请向中控要新的二维码 | Link expired · Ask for a new QR code | 305 → 222px。只用于服务端不认这把口令（关闭码 4401） |
-| 123a | 手机上没有同看钥匙，请重新扫码 | No access key · Scan the QR code | 2026-10-26 加（#148 / D5 之后）：地址栏和这台手机的存储里都没有口令时（从主屏幕图标打开读不到 Safari 存的那份、电脑换了地址或端口、Safari 清掉了网站数据）。这时链接并没有失效、墙上的二维码照样能用，以前却和 #123 共用「链接已失效」。只写看到的（这台手机上没有）和能做的（重新扫码），不说为什么没有（第八条）。「钥匙 / access key」同 #90。胶囊里放得下：中英都不比 #123 长（R4） |
-| 124 | 同看人数已满（12 人），稍后再试 | Full (12 max) · Try again later | |
-| 125 | 中控已关闭手机同看 / {n} 秒没有新消息 / 状态未知 | Operator stopped sharing / No updates for {n} sec / Status unknown | |
+| 122 | 连接中… / 已连接 / 已断开，{n} 秒后重连… | Connecting… / Connected / Reconnecting in {n} sec… | 状态胶囊（见 §4 R4）。新界面（2026-12-17）是顶栏第二行：连接灯 + 这几个字；「连接中…」同时写在取景框里 |
+| 123 | 链接已失效 / 请向中控要新的二维码 | Link expired / Ask for a new QR code | 305 → 222px。只用于服务端不认这把口令（关闭码 4401）。2026-12-17 新界面拆成两半（设计 N22、N23）：前半句在顶栏和取景框标题，后半句（该怎么办）是取景框第二行；两半在同一个 role="status" 的框里，读屏连着读，意思同原来的整句「链接已失效，请向中控要新的二维码 / Link expired · Ask for a new QR code」 |
+| 123a | 手机上没有同看钥匙 / 请重新扫码 | No access key / Scan the QR code | 2026-10-26 加（#148 / D5 之后）：地址栏和这台手机的存储里都没有口令时（从主屏幕图标打开读不到 Safari 存的那份、电脑换了地址或端口、Safari 清掉了网站数据）。这时链接并没有失效、墙上的二维码照样能用，以前却和 #123 共用「链接已失效」。只写看到的（这台手机上没有）和能做的（重新扫码），不说为什么没有（第八条）。「钥匙 / access key」同 #90。2026-12-17 照 #123 拆成两半；整句中英都不比 #123 的整句长（R4） |
+| 124 | 同看人数已满（12 人） / 稍后再试 | Full (12 max) / Try again later | 2026-12-17 照 #123 拆成两半（设计 N19、N24）。原来的整句「同看人数已满（12 人），稍后再试 / Full (12 max) · Try again later」 |
+| 125 | 中控已关闭手机同看 / {n} 秒没有新消息 / 状态未知 | Operator stopped sharing / No updates for {n} sec / Status unknown | 「中控已关闭手机同看」新界面整句做取景框标题，没有第二行。「状态未知」只在已连上、真不知道直播状态时露出（连上之后、状态回放到之前）；连接中、重连、被拒时直播状态那一截整个不画（2026-12-17，设计的 phone-connecting） |
 | 126 | 未开始 / 连接中 / 直播中 / 已停止 | Not started / Connecting / Live / Stopped | |
 | 127 | 已经 {n} 秒没连上。请找中控确认同看是否还开着，或重新扫码 | Not connected for {n} sec. Ask the operator whether sharing is still on, or scan the QR code again. | can’t 不跟一段时长连用 |
 | 128 | 疑似违禁词 / 清除已看过的报警 / 只在这台手机上隐藏，中控电脑和记录不受影响 | Possible Banned Terms / Clear Seen / Hides alerts on this phone only. The operator’s computer and records aren’t affected. | |
 | 129 | 重译会用更强的模型重新翻这一句，稍等几秒 | Retranslation uses a stronger model and takes a few seconds. | 2026-10-13 改：字幕引擎是 Claude 时重译用的是 Claude Sonnet 5.5，不在中控电脑上 |
-| 130 | 最新 / 弹幕 / 只看模式 · 不能操作 / 提示音 | Latest / Comments / View only / Sound | |
+| 130 | 最新 / 弹幕 / 只看模式 · 不能操作 / 提示音 | Latest / Comments / View only / Sound | 弹幕那一行收起时：弹幕 + 「弹幕已连接 · 新 3 条」（§1 T5 那一行）；这台手机自己没连着时状态字写「弹幕连接中…」（第一次连）或「弹幕未连接」，不留着断开前的「已连接」 |
 | 131 | 页面切到后台或锁屏后，手机可能停掉提示音。 | Sounds may stop when this page is in the background or the phone is locked. | |
 | 132 | 演示数据，不是真实直播 / 违禁词报警已关闭（中控开播时未开启） | Demo data, not a real stream / Banned-term alerts are off for this session. | 2026-10-26 以前中文写「违禁词警示已关闭」（专家审查 V5，见 §1.3「报警」） |
 | 133 | 识别开始落后，报警会有延迟 / 检测已降级，识别明显落后 | Recognition is falling behind. Alerts will be delayed. / Detection degraded: recognition is far behind. | |
@@ -942,7 +942,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
   - 中文武装态「再点一次：改听 @tiendademo101（停止监听 @demo_lilatrelli）」估算 415px，**现在就会溢出**。
   - 英文改成 “Click Again to Switch to @B”，TikTok 用户名最长 24 字符时约 335px，放得下。
   - 建议再加一道 CSS 保险：`#switch-confirm { white-space: normal; height: auto; min-height: 36px; }`，两种语言都受益。
-- **R4 手机页的状态胶囊不会缩。**
+- **R4 手机页的状态胶囊不会缩。**（2026-12-17 新界面：胶囊换成顶栏第二行，独占一行、带省略号；被拒的几种只写前半句，整句在取景框里，见 §4.6）
   - viewer.css 里 `.status-pill` 没设 `min-width:0`，`.conn-text` 是 `nowrap` 而且没有省略号。
   - 如果把 “Link expired. Ask the operator for a new QR code.” 放进胶囊，宽度是 305+32=337px，320px 宽的手机上会横向溢出。
   - 用 #122–#125 的短写法（最长约 222px），并给 `.conn-text` 加上省略号。
@@ -1102,3 +1102,13 @@ G10 的手机场景改经 DevTools 协议定视口（`Emulation.setDeviceMetrics
 | 断线：第 1 秒起 `body.reconnecting`、满 20 秒 `body.offline`、红的一条、总灯红，按钮置灰 | `body`、`#stop-btn`、`#strip-mark` | `offline@…`（真等 20 秒） | 1200×800、420×480 |
 
 故意改坏网页样式、确认上面每一类规则会红的记录在 `step2-work/丁-做-笔记.md`。
+
+### 4.6 手机同看页（新界面，2026-12-17）
+
+- **320–480 宽一套版面**（设计 v1 的 phone-*，画在 390）。顶栏两行：标志 + 字标 + 报警小格；连接灯 + 连接状态 + 直播状态。
+  底栏贴底：只看模式（放不下时折行）、语言、提示音（两颗 44px 高的描边按钮）。中英文、最坏数据（两位数的报警条数、长句、长词）
+  都不截字、不互相压；连接状态和直播状态放不下时各自省略号。
+- **被拒的几种拆成两半**（#123、#123a、#124）：顶栏只写前半句（最长的是「Operator stopped sharing」，320 宽也放得下），
+  整句在取景框里（标题 + 第二行，能折行）。取景框只在连接中、被拒（链接失效、手机上没有钥匙、中控关了同看）、满员、
+  直播已结束时用。
+- 能点的东西点击区都至少 44×44（重译是文字按钮，字小、点击区照样 44）。

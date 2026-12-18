@@ -5551,6 +5551,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 # 启动时引擎被回退的提示（如「deepl 缺密钥，本次先用自动」）。
                 # 终端里 print 过一遍，但窗口应用的用户看不到终端
                 "note": getattr(self.args, "translator_note", None),
+                # 选了本地引擎、模型还没下好、先用着别的引擎时，在等哪个引擎的模型（引擎名，如 hymt2-7b）；
+                # 没在等是 None。页面据此把摘要前缀写成「等模型」而不是「已回退」（只在这一份里，
+                # 手机同看页和浮窗收不到引擎信息：viewer.DENY 里有 engine，浮窗只转发 FLOAT_TYPES）
+                "pending_engine": getattr(self, "_engine_pending", None),
                 "keys": {env: mask_key(os.environ.get(env) or stored.get(env, ""))
                          for env in self.ENGINE_KEY_ENV.values()},
                 # Claude 的工作区 ID 不是密钥：照原样给页面，框里显示的就是在用的那个（环境变量优先，同 api_key）

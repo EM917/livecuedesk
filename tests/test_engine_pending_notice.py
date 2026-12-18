@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import i18n, localmodel, pipeline as pipeline_mod, translator
+from app import i18n, localmodel, pipeline as pipeline_mod, translator, viewer as viewer_mod
 from app.pipeline import Pipeline
 from tests.helpers import poll_until, run
 
@@ -731,3 +731,71 @@ def test_ollama_started_by_this_call_does_not_swap_in_a_model_that_is_still_miss
         assert zh(text) == wz and en(text) == we
     else:
         assert p.server.notices() == [] and p.server.statuses == []     # 没在直播时这类话走 status，两路都没有
+
+
+# ---- 合并后小改（2b 第 1、2 条）----
+
+BRACE_MODEL = "x{y}z"
+
+
+@pytest.mark.parametrize("before", ["google", None])
+@pytest.mark.parametrize("live", [False, True])
+def test_a_model_name_with_braces_does_not_make_the_sentence_raise(world, before, live):
+    """模型名带花括号（只能是环境变量改出来的）：以前英文里的 {{model}} 要 format 第二遍，名字里的 {y}
+    会抛 KeyError。现在只 format 一次：不抛，模型名原样出现在中英两句里，英文说了两遍。"""
+    p = world.p
+    p.translator = Named(before) if before else None
+    text = p._pending_engine_text(BRACE_MODEL, live=live)
+    assert BRACE_MODEL in zh(text) and zh(text).count(BRACE_MODEL) == 1
+    assert en(text).count(BRACE_MODEL) == 2
+    assert "{model}" not in zh(text) and "{model}" not in en(text)
+
+
+def test_the_ordinary_sentences_are_unchanged_by_the_single_format(world):
+    """松紧不变：普通模型名时中英原文照旧（Hy-MT2 7B 在英文里出现两次）。"""
+    p = world.p
+    p.translator = Named("google")
+    text = p._pending_engine_text(translator.HYMT2_LARGE)
+    assert zh(text) == ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」，"
+                        "字幕文本仍会发送给 Google；下好后自动换上。")
+    assert en(text).count("Hy-MT2 7B") == 2
+
+
+def test_published_engine_says_which_engine_it_waits_for(world):
+    """2b 第 1 条：_publish_engine 发的那份多一个 pending_engine：等模型时是引擎名，下好换上、
+    选了别的引擎之后回到 None；发出去的这份里还是只有这一个新键，其余原样。"""
+    w, p = world, world.p
+    p.args.translator = "google"
+    p.translator = Named("google")
+    seen = {}
+
+    async def scenario():
+        await p._publish_engine()
+        seen["idle"] = dict(p.server.config["engine"])
+        w.gate = asyncio.Event()
+        await p.set_engine("hymt2-7b")
+        await poll_until(lambda: w.pulls, 2, "下载没有起")
+        seen["waiting"] = dict(p.server.config["engine"])
+        seen["msg"] = [m for m in p.server.broadcasts if m.get("type") == "engine"][-1]
+        w.gate.set()
+        await drain(p)
+        seen["done"] = dict(p.server.config["engine"])
+
+    run(scenario())
+    assert seen["idle"]["pending_engine"] is None
+    assert seen["waiting"]["pending_engine"] == "hymt2-7b" and seen["msg"]["pending_engine"] == "hymt2-7b"
+    assert seen["waiting"]["note"]                                    # 说明照旧在
+    assert seen["done"]["pending_engine"] is None and seen["done"]["note"] is None
+    assert set(seen["waiting"]) == set(seen["idle"])                  # 键的集合没有别的变化
+
+
+def test_the_pending_engine_never_reaches_the_phone_page_or_the_float_window():
+    """手机同看页：engine 不在 viewer 的 ALLOW 里（默认拒绝），带不带 pending_engine 都不发；
+    浮窗：广播只转发 FLOAT_TYPES、hello / config 只留 FLOAT_CONFIG_KEYS，里面没有 engine。"""
+    from app import server as server_mod
+    msg = {"type": "engine", "engine": "hymt2-7b", "pending_engine": "hymt2-7b", "note": "x"}
+    assert viewer_mod.filter_payload(msg) is None
+    assert "engine" not in viewer_mod.ALLOW
+    assert "engine" not in server_mod.FLOAT_TYPES
+    assert "engine" not in server_mod.FLOAT_CONFIG_KEYS and "pending_engine" not in server_mod.FLOAT_CONFIG_KEYS
+    assert all("pending" not in k for allowed in viewer_mod.ALLOW.values() for k in allowed)

@@ -35,7 +35,7 @@ while_idle_downloads_then_switches）。所以这两个方法改成运行时从 
 import asyncio
 import time
 
-from .i18n import L, bimap
+from .i18n import Bi, L, bimap
 
 # 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
 # 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
@@ -298,8 +298,9 @@ class EngineProvisionMixin:
                          "for this session, {sent}. It downloads {{model}} automatically after monitoring "
                          "stops.")
         # 定稿的英文里模型名说了两遍、中文只一遍；i18n_pairs 的 R2 要两臂占位符一样，所以英文的第二处写成
-        # {{model}}（第一遍 format 后变成 {model}），再 format 一次填上；中文没有花括号，不受影响
-        return text.format(**args).format(model=args["model"])
+        # {{model}}。只 format 这一次：先把 {{model}} 换回 {model}，值（模型名、引擎名、外发那半句）原样填进去，
+        # 不再对填完的整句 format 第二遍——模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
+        return Bi(str(text), text.en.replace("{{model}}", "{model}")).format(**args)
 
     async def _say_engine_pending(self, model):
         """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（设置里一直看得到）。

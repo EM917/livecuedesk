@@ -220,7 +220,7 @@ test("float.js 里新加的东西没有 send / 存储 / 网络", () => {
 //   「回到主窗口」按钮（#f-end-back）：定样子的 `.f-end-back` 顶层只许一条；@media 里每个只许一条、只许改外边距（现在矮窗口
 //     那条 margin-top: 2px）；带 :hover / :active / :focus-visible / :focus 的各一条、只许改底色、字色、边框色、焦点框；
 //     别的写法一律不许。另外，任何一条（含 @media）都不许把按钮、它外面那几层藏掉或者弄成点不到。
-import { cssRules as floatCssRules, htmlTree as floatHtmlTree, ancestorsOf as floatAncestorsOf, subjectOf as floatSubjectOf,
+import { cssRules as floatCssRules, cssVars as floatCssVars, htmlTree as floatHtmlTree, ancestorsOf as floatAncestorsOf, subjectOf as floatSubjectOf,
          compoundsOf as floatCompoundsOf, couldMatch as floatCouldMatch, hides as floatHides } from "./css-rules.mjs";
 
 const FLOAT_CSS_SRC = process.env.FLOAT_CSS ? readFileSync(process.env.FLOAT_CSS, "utf8") : read("float.css");
@@ -273,13 +273,14 @@ test("「回到主窗口」：整份样式里（含 @media、后写的）没有�
     .concat(floatAncestorsOf(btn).map((a) => ({ el: a, kind: "ancestor-of-button", name: "按钮外面一层 " + a.raw })));
   assert.deepEqual(guarded.map((g) => g.el.tag), ["button", "section", "main", "body", "html"]);
   const rules = FRULES();
+  const vars = floatCssVars(rules);
   assert.ok(rules.some((r) => r.media), "确实拆到了 @media 里的规则");
   const OK = ['html[lang="en"]:not(.i18n-done) body|visibility: hidden'];   // 英文页首帧防闪，1.5 秒后一定露出来
   const bad = [];
   for (const g of guarded) {
     for (const h of rulesHitting(g.el)) {
       for (const d of h.r.decls) {
-        if (floatHides(d, g.kind) && !OK.includes(h.sel + "|" + d.prop + ": " + d.value)) {
+        if (floatHides(d, g.kind, vars) && !OK.includes(h.sel + "|" + d.prop + ": " + d.value)) {
           bad.push(h.where + " 的 " + h.sel + " { " + d.prop + ": " + d.value + " } 会让" + g.name + "看不见或点不到");
         }
       }

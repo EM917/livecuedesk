@@ -13,7 +13,8 @@
 //   compoundsOf(selector) → 每一段复合选择器（组合符 空格 > + ~ 拆开）
 //   couldMatch(c, el, dyn) → 往宽里算：这一段有没有可能选中 el（类名可以是脚本后加的，见函数说明）
 //   matchesExactly(c, el) → 照 el 现在的 tag / id / 类严格算（:not() 也算），给「某一种状态下」用
-//   hides(decl, kind)     → 这一句声明会不会让元素看不见（kind：self 元素本身、ancestor 外面一层、button 按钮还要点得到）
+//   hides(decl, kind, vars) → 这一句声明会不会让元素看不见（kind：self 元素本身、ancestor 外面一层、button 按钮还要点得到；
+//                           vars 是 cssVars(rules)，var(--x) 照每一种值算；阈值见 hidesOne）
 
 // 在 ()、[]、引号外面按 sep 拆
 export function splitTop(s, sep) {
@@ -210,12 +211,21 @@ function attrTest(a, value) {
 //   标签、#id、[id…]、:root 必须对得上；别的属性、伪类（:hover、:not() 之类）一律当成可能成立。
 //   类：一个类都没写 → 只看标签和 id；写了类 → 至少有一个是 el 身上的（HTML 里写的，或 dyn 里列的脚本会加的），
 //   其余的类当成脚本随时可能加上去（比如 `.frame.x`、`.dot.denied` 都算选得中；`.retranslate-hint` 选不中取景框）。
+const IS_LIKE = /^(is|where|matches|any|-webkit-any|-moz-any)$/;
+
 export function couldMatch(c, el, dyn = []) {
   if (!c || c.pseudoElement) return false;
   if (c.tag && c.tag !== "*" && c.tag !== el.tag) return false;
   if (c.pseudos.some((p) => p.name === "root") && el.tag !== "html") return false;
   if (c.ids.some((id) => id !== el.id)) return false;
   for (const a of c.attrs) if (a.name === "id" && !attrTest(a, el.id)) return false;
+  // :is() / :where()：括号里那几个，至少一个选得中才算；选得中就算有了着落（`:is(.f-caption)` 只选字幕那一块）
+  let viaIs = false;
+  for (const p of c.pseudos) {
+    if (!IS_LIKE.test(p.name)) continue;
+    if (!splitTop(p.arg, ",").some((x) => couldMatch(subjectOf(x), el, dyn))) return false;
+    viaIs = true;
+  }
   const known = new Set(el.cls.concat(dyn));
   const named = c.classes.slice();
   let fuzzy = false;
@@ -226,7 +236,7 @@ export function couldMatch(c, el, dyn = []) {
     else fuzzy = fuzzy || attrTest(a, [...known].join(" "));
   }
   if (!named.length && !c.attrs.some((a) => a.name === "class")) return true;
-  return c.ids.length > 0 || fuzzy || named.some((k) => known.has(k));
+  return c.ids.length > 0 || fuzzy || viaIs || named.some((k) => known.has(k));
 }
 
 // 照 el 现在的样子严格算（给「连接灯在被拒的那几种状态下」这种具体状态用）
@@ -242,6 +252,7 @@ export function matchesExactly(c, el) {
   }
   for (const p of c.pseudos) {
     if (p.name === "not" && splitTop(p.arg, ",").some((x) => matchesExactly(parseCompound(x), el))) return false;
+    if (IS_LIKE.test(p.name) && !splitTop(p.arg, ",").some((x) => matchesExactly(subjectOf(x), el))) return false;
   }
   return true;
 }
@@ -294,19 +305,63 @@ export function ancestorsOf(el) {
 
 // ---- 看不见 ----
 
-const isZero = (v) => /^[-+]?0*\.?0+(px|em|rem|%|vh|vw|vmin|vmax|dvh|svh|lvh|ch|ex|pt|cm|mm|in|q)?$/i.test(v);
-// 负得很远：-100px 以上、或者 -50 个 em / % / 屏宽屏高 以上（挪到屏幕外面）
-const farNegative = (v) => {
-  for (const m of v.matchAll(/-\s*(\d+(?:\.\d+)?)\s*(px|em|rem|%|vh|vw|vmin|vmax|dvh|svh|lvh|ch)?/gi)) {
-    const n = Number(m[1]), unit = (m[2] || "").toLowerCase();
-    if (unit === "px" ? n >= 100 : n >= 50) return true;
+// 长度折成 px 来比：em / rem 按 16px，ch / ex 按 8px；百分比和屏宽屏高按 320 宽的手机（字号的百分比按 16px 的百分之几）；
+// min() / max() / clamp() 照算；calc() 和别的算不出来，返回 NaN（不算藏）
+function lengthPx(s, mode) {
+  s = String(s).trim();
+  let m = /^(min|max|clamp)\((.*)\)$/i.exec(s);
+  if (m) {
+    const name = m[1].toLowerCase();
+    const args = splitTop(m[2], ",").map((a) => lengthPx(a, mode));
+    const known = args.filter((n) => !Number.isNaN(n));
+    if (name === "min") return known.length ? Math.min(...known) : NaN;     // 哪一个算得出来就够小了
+    if (name === "clamp") return args.length === 3 ? args[2] : NaN;         // 上限
+    return known.length === args.length ? Math.max(...args) : NaN;
+  }
+  m = /^([-+]?\d*\.?\d+)(px|em|rem|ch|ex|pt|%|vh|vw|vmin|vmax|dvh|svh|lvh)?$/i.exec(s);
+  if (!m) return NaN;
+  const n = Number(m[1]), u = (m[2] || "px").toLowerCase();
+  if (u === "px") return n;
+  if (u === "pt") return n * 4 / 3;
+  if (u === "em" || u === "rem") return n * 16;
+  if (u === "ch" || u === "ex") return n * 8;
+  if (u === "%" && mode === "font") return n * 0.16;
+  return n * 3.2;
+}
+const tiny = (v, limit, mode) => { const n = lengthPx(v, mode); return !Number.isNaN(n) && n < limit; };
+// 透不透明：transparent、alpha < 0.3 的 rgba / hsla / 斜杠写法、#rgba / #rrggbbaa
+function seeThrough(v) {
+  if (v === "transparent") return true;
+  let m = /^#([0-9a-f]{4}|[0-9a-f]{8})$/.exec(v);
+  if (m) {
+    const h = m[1];
+    return (h.length === 4 ? parseInt(h[3], 16) / 15 : parseInt(h.slice(6), 16) / 255) < 0.3;
+  }
+  m = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\((.*)\)$/.exec(v);
+  if (!m) return false;
+  const slash = splitTop(m[1], "/");
+  const commas = splitTop(m[1], ",");
+  const a = slash.length === 2 ? slash[1] : commas.length === 4 ? commas[3] : null;
+  if (a == null) return false;
+  const n = a.endsWith("%") ? parseFloat(a) / 100 : parseFloat(a);
+  return !Number.isNaN(n) && n < 0.3;
+}
+// 挪走：任何一个长度往回超过 20px，或往前超过 300px（百分比、屏宽屏高照 320 宽折算）
+function farAway(v) {
+  for (const m of v.matchAll(/([-+]?\d*\.?\d+)(px|em|rem|ch|ex|pt|%|vh|vw|vmin|vmax|dvh|svh|lvh)(?![\w-])/gi)) {
+    const n = lengthPx(m[1] + m[2], "len");
+    if (n <= -20 || n >= 300) return true;
   }
   return false;
-};
+}
+const SIZE = /^(width|height|max-width|max-height|block-size|inline-size|max-block-size|max-inline-size)$/;
+const OFFSET = /^(left|top|right|bottom|inset(-[\w-]+)?|margin(-[\w-]+)?|text-indent|translate|transform)$/;
 
-export function hides(d, kind = "self") {
-  const p = d.prop, v = String(d.value).toLowerCase();
-  if (p === "display" && /^none$/.test(v)) return true;
+// 阈值（换写法也算）：
+//   宽 / 高 / 最大宽高 < 6px（灯是 8–10px）；字号 < 9px（这几页最小的字 11–12px）；字色 alpha < 0.3；
+//   opacity < 0.5；scale 小于 0.3；任何 clip-path / clip；位置、外边距、缩进、平移往回超过 20px 或往前超过 300px
+function hidesOne(p, v, kind) {
+  if (p === "display" && v === "none") return true;
   if (p === "visibility" && /^(hidden|collapse)$/.test(v)) return true;
   if (p === "content-visibility" && v === "hidden") return true;
   if (p === "opacity") {
@@ -314,13 +369,38 @@ export function hides(d, kind = "self") {
     if (!Number.isNaN(n) && n < 0.5) return true;
   }
   if ((kind === "button" || kind === "ancestor-of-button") && p === "pointer-events" && v === "none") return true;
-  // 字色、字号会传给里面的字：外面一层写成透明、0 也一样看不见
-  if (p === "color" && /^(transparent|rgba\([^)]*,\s*0*\.?0+\s*\)|hsla\([^)]*,\s*0*\.?0+\s*\))$/.test(v)) return true;
-  if (p === "font-size" && isZero(v)) return true;
+  // 字色、字号会传给里面的字：外面一层写成透明、极小也一样看不见
+  if (p === "color" && seeThrough(v)) return true;
+  if (p === "font-size" && tiny(v, 9, "font")) return true;
   if (kind === "ancestor" || kind === "ancestor-of-button") return false;
-  if (/^(width|height|max-width|max-height|block-size|inline-size|max-block-size|max-inline-size)$/.test(p) && isZero(v)) return true;
-  if (p === "transform" && /scale[xyz3d]*\(\s*[-+]?0*\.?0+\s*[,)]/.test(v)) return true;
+  if (SIZE.test(p) && tiny(v, 6, "len")) return true;
+  if ((p === "transform" || p === "scale") && [...v.matchAll(/(?:scale[xyz3d]*\(|^)\s*([-+]?\d*\.?\d+)(?![\w.%])/g)].some((m) => Math.abs(Number(m[1])) < 0.3)) return true;
   if ((p === "clip-path" || p === "clip") && !/^(none|auto)$/.test(v)) return true;
-  if (/^(left|top|right|bottom|inset(-[\w-]+)?|margin(-[\w-]+)?|text-indent|translate|transform)$/.test(p) && farNegative(v)) return true;
+  if (OFFSET.test(p) && farAway(v)) return true;
   return false;
+}
+
+// 自定义属性（--x）都记下来，var(--x) 照每一种可能的值去算
+export function cssVars(rules) {
+  const vars = new Map();
+  for (const r of rules) {
+    for (const d of r.decls || []) {
+      if (!d.prop.startsWith("--")) continue;
+      if (!vars.has(d.prop)) vars.set(d.prop, []);
+      vars.get(d.prop).push(d.value);
+    }
+  }
+  return vars;
+}
+function expandVars(v, vars, depth = 0) {
+  const m = /var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/.exec(v);
+  if (!m || depth > 4) return [v];
+  const opts = (vars && vars.get(m[1])) || (m[2] != null ? [m[2].trim()] : [""]);
+  const out = [];
+  for (const o of opts) out.push(...expandVars(v.slice(0, m.index) + o + v.slice(m.index + m[0].length), vars, depth + 1));
+  return out.slice(0, 64);
+}
+
+export function hides(d, kind = "self", vars = null) {
+  return expandVars(String(d.value), vars).some((v) => hidesOne(d.prop, v.toLowerCase().trim(), kind));
 }

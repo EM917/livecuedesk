@@ -465,7 +465,7 @@ test("字幕区对 .main 的最小高度只贡献 160px（直播中字幕自动�
 // 上面几条钉的是「顶层、选择器原样」。下面这几条对整份样式的每一条规则查（tests/css-rules.mjs 拆规则、对元素），
 // 页面和脚本也一起查：SVG 自带的动画、没有 id 的按钮、行内脚本、把字当 HTML 画。
 // import 写在这一节开头：ES 模块的 import 不管写在哪都先执行
-import { cssRules, htmlTree, ancestorsOf, subjectOf, couldMatch, matchesExactly, hides } from "./css-rules.mjs";
+import { cssRules, cssVars, htmlTree, ancestorsOf, subjectOf, couldMatch, matchesExactly, hides } from "./css-rules.mjs";
 
 const squashSel = (s) => s.replace(/\s+/g, " ").trim();
 // 去掉 JS 注释（字符串里的不动）
@@ -540,6 +540,7 @@ test("（最怕 4）整份样式里（含 @media、复合选择器、后写的�
   for (const id of ["state-frame", "state-next", "conn-text", "conn-dot", "top-bar", "caption-section"]) assert.ok(ids.includes(id), "要护着的里面少了 #" + id);
   assert.ok(guarded.some((g) => g.el.tag === "body") && guarded.some((g) => g.el.tag === "main"), "外面那几层也要护着");
   const rules = cssRules(VIEWER_CSS);
+  const vars = cssVars(rules);
   assert.ok(rules.some((r) => r.media && r.selectors), "确实拆到了 @media 里的规则");
   const bad = [];
   for (const r of rules) {
@@ -549,7 +550,7 @@ test("（最怕 4）整份样式里（含 @media、复合选择器、后写的�
       for (const g of guarded) {
         if (c.classes.some((k) => g.skip.includes(k)) || !couldMatch(c, g.el, g.dyn)) continue;
         for (const d of r.decls) {
-          if (!hides(d, g.kind) || VIEWER_HIDE_OK.includes(squashSel(sel) + "|" + d.prop + ": " + d.value)) continue;
+          if (!hides(d, g.kind, vars) || VIEWER_HIDE_OK.includes(squashSel(sel) + "|" + d.prop + ": " + d.value)) continue;
           bad.push((r.media || "顶层") + " 的 " + sel + " { " + d.prop + ": " + d.value + " } 会藏掉" + g.name);
         }
       }
@@ -576,7 +577,7 @@ test("（最怕 4）整份样式里（含 @media、复合选择器、后写的�
 });
 
 test("（最怕 5）viewer.html 里每颗按钮都带清单里的 id；没有 onclick= 这类行内脚本、没有链接（<a>）；viewer.js 不往别处跳", () => {
-  const clickable = VT.filter((e) => e.tag === "button" || e.tag === "summary" || e.tag === "label" ||
+  const clickable = VT.filter((e) => /^(button|summary|label|input|select|textarea|details)$/.test(e.tag) ||
     /^(button|link|menuitem|tab|checkbox|switch|option|radio)$/.test(e.attrs.role || "") || "tabindex" in e.attrs || "contenteditable" in e.attrs);
   assert.ok(clickable.length >= 5, "确实读到了按钮");
   for (const b of clickable) assert.ok(b.id && PHONE_IDS.includes(b.id), "这颗按钮没有清单里的 id：" + b.raw);
@@ -619,8 +620,10 @@ test("（最怕 5）viewer.js 里 innerHTML 只赋空串或写死的图标；不
     if (!ok) bad.push(line);
   }
   assert.deepEqual(bad, [], "innerHTML 赋了空串、写死的图标以外的东西（观众、服务端来的字不可信）");
-  assert.ok(!/outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|DOMParser|parseFromString|srcdoc|setHTML|HTMLUnsafe|\beval\s*\(|new\s+Function\b/.test(JS),
-    "viewer.js 用了别的把字当 HTML / 代码的口子");
+  const HOLES = ["outerHTML", "insertAdjacentHTML", "document.write", "createContextualFragment", "DOMParser", "parseFromString",
+    "setHTMLUnsafe", "parseHTMLUnsafe", "setHTML", "srcdoc", "createRange", "execCommand", "eval(", "new Function"];
+  const found = HOLES.filter((h) => JS.replace(/\beval\s+\(/g, "eval(").replace(/new\s+Function/g, "new Function").includes(h));
+  assert.deepEqual(found, [], "viewer.js 用了把字当 HTML / 代码的口子");
 });
 
 test("（最怕 5）观众和服务端来的字一律当字画：每种消息的字符串字段都塞上 HTML，页面上没有一处被当成 HTML", () => {

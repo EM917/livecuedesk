@@ -171,12 +171,26 @@ class EngineProvisionMixin:
             from .pipeline import create_translator
 
             # 启动时 Ollama 还没起来，auto 已经落到了 Google；现在本地模型能用了
-            was_local = self._engine_name(self.translator) in self.LOCAL_ENGINES   # 重建之前取
-            self.translator = await loop.run_in_executor(
-                None, create_translator, "auto")
-            if was_local and self._engine_name(self.translator) == "google":
-                await self._announce_auto_google()       # 之前是本地、现在是 Google：数据去向变了
-            await self._publish_engine()
+            old = self.translator                                              # 重建之前取
+            was_local = self._engine_name(old) in self.LOCAL_ENGINES
+            new = await loop.run_in_executor(None, create_translator, "auto")
+            if self.translator is not old:
+                # 探测那一两秒里别处已经换过翻译器（用户在设置里换了引擎，或另一路 ensure_local_translator
+                # 先换好了）：以后来的为准，丢掉这里建的，也不再提示（写法同 _quota_fallback）
+                try:
+                    await new.close()
+                except Exception:
+                    pass
+            else:
+                self.translator = new
+                if self._engine_name(new) == "google":
+                    if was_local:
+                        await self._announce_auto_google()   # 之前是本地、现在是 Google：数据去向变了
+                elif getattr(self.args, "translator_note", None) is AUTO_GOOGLE_NOTE:
+                    # 先前改走 Google 时写的那句，现在换回本地了：不清的话设置里会一边「已回退」
+                    # 一边还写着字幕发给 Google。按对象比，不碰启动时 restore_engine 写的说明
+                    self.args.translator_note = None
+                await self._publish_engine()
         elif pulled and getattr(self, "_engine_pending", None) == engine:
             await self._apply_pending_engine(engine)
         if pulled:
@@ -196,9 +210,8 @@ class EngineProvisionMixin:
 
     @staticmethod
     def _engine_name(translator):
-        """翻译器的引擎名；外面套着缓存层时 name 转给里面那层（取不到就看 inner）。"""
-        return (getattr(translator, "name", None)
-                or getattr(getattr(translator, "inner", None), "name", None))
+        """翻译器的引擎名（外面套着的缓存层 CachedTranslator 自己的 name 会转给里面那层）。"""
+        return getattr(translator, "name", None)
 
     async def _announce_auto_google(self):
         """「自动」中途改走 Google：写 translator_note、发一条 notice、挂持续提示（同 _quota_fallback 的

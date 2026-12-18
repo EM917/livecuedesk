@@ -1,4 +1,4 @@
-"""闪购控制「钱」那一组的后端保护（保护条表第二版，裁决 1.2）：开始、继续这条路（_flash_control_run）补齐停止那条路
+"""闪购控制「钱」那一组的后端保护：开始、继续这条路（_flash_control_run）补齐停止那条路
 已有的用例，再钉几件只在注释里写着的事。
 
 和 test_pipeline_flash.py 一样：POST 换成记账的假的（或本机临时端口上的假闪购助手），密钥是假值，绝不碰真的 9334；
@@ -9,6 +9,7 @@ import asyncio
 import copy
 import json
 import re
+import stat
 from pathlib import Path
 
 import aiohttp
@@ -108,7 +109,7 @@ def net_spy(monkeypatch):
     return spy
 
 
-# ---- #1 后端：能往闪购控制地址发请求的路只有开始、停止、继续 -----------------------------------------
+# ---- 后端：能往闪购控制地址发请求的路只有开始、停止、继续 -----------------------------------------
 
 def _scan(source):
     """一份源码里「真的在用」的名字和字符串常量（不算注释、文档串）：(名字集合, 字符串列表, 调用 → 所在函数)。"""
@@ -182,6 +183,74 @@ def test_only_the_flash_modules_can_reach_the_control_address_and_only_with_thre
         ("_flash_stop_attempt", "stop"), ("_flash_control_run", "action")}
 
 
+def _int_constants(source):
+    """一份源码里所有的整数常量（ast 的 Constant，不含布尔）。"""
+    return {node.value for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.Constant) and type(node.value) is int}
+
+
+def test_no_module_but_flash_sale_writes_the_helpers_port_as_a_number():
+    """字样检查：flash_sale.py 以外的 app/*.py 和 main.py 里不许有整数常量 9333、9334（闪购助手的两个本机端口）。
+    只查字符串查不到 `PORT = 9334` 再拼成地址的写法。"""
+    assert _int_constants("PORT = 9334\nx = f'http://127.0.0.1:{PORT}/approve'") == {9334}      # 防空转：这把扫描找得到
+    sources = _app_sources()
+    assert any("9334" in text for text in _scan(sources["app/flash_sale.py"])[1])                # 防空转：flash_sale.py 里确实提到它
+    for rel, source in sources.items():
+        if rel != "app/flash_sale.py":
+            assert not {9333, 9334} & _int_constants(source), rel
+
+
+SESSION_REQUEST_METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "request", "ws_connect"}
+
+
+def _session_requests(source):
+    """字样检查：一份源码里「发请求」的写法，返回 {(所在函数, 方法名)}。认两种：aiohttp.ClientSession(...) 绑出来的名字
+    （`as session` 或 `session = ...`）上调 get、post、put、patch、delete、head、options、request、ws_connect；
+    以及直接的 aiohttp.request(...)（记成方法名 aiohttp.request）。"""
+    tree = ast.parse(source)
+    found = set()
+
+    def is_session_call(node):
+        return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "ClientSession")
+
+    def walk(node, func, sessions):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            func, sessions = node.name, set()
+        if isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if is_session_call(item.context_expr) and isinstance(item.optional_vars, ast.Name):
+                    sessions.add(item.optional_vars.id)
+        elif isinstance(node, ast.Assign) and is_session_call(node.value):
+            sessions.update(t.id for t in node.targets if isinstance(t, ast.Name))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            owner = node.func.value
+            if isinstance(owner, ast.Name) and owner.id in sessions and node.func.attr in SESSION_REQUEST_METHODS:
+                found.add((func, node.func.attr))
+            elif is_session_call(owner) and node.func.attr in SESSION_REQUEST_METHODS:
+                found.add((func, node.func.attr))
+            elif isinstance(owner, ast.Name) and owner.id == "aiohttp" and node.func.attr == "request":
+                found.add((func, "aiohttp.request"))
+        for child in ast.iter_child_nodes(node):
+            walk(child, func, sessions)
+
+    walk(tree, None, set())
+    return found
+
+
+def test_flash_sale_sends_requests_only_from_fetch_status_and_post_control():
+    """字样检查，挡不住存心绕的（比如拿 STATUS_URL 改写成别的地址）：app/flash_sale.py 里发网络请求的写法不管叫
+    post、request、put、patch、delete、ws_connect 还是 get，也不管是会话上的还是 aiohttp.request，只有两处：
+    fetch_status 的 GET 和 post_control 的 POST。新加一个函数用 session.request("POST", CONTROL_BASE + ...) 发请求，这条就红。"""
+    probe = ("import aiohttp\n"
+             "async def a(u):\n    async with aiohttp.ClientSession() as s:\n        s.request('POST', u)\n"
+             "async def b(u):\n    s = aiohttp.ClientSession()\n    s.put(u)\n    aiohttp.request('GET', u)\n"
+             "async def c(u, d):\n    d.get(u)\n")
+    assert _session_requests(probe) == {("a", "request"), ("b", "put"), ("b", "aiohttp.request")}   # 防空转：这把扫描认得出
+    sources = _app_sources()
+    assert _session_requests(sources["app/flash_sale.py"]) == {("fetch_status", "get"), ("post_control", "post")}
+
+
 def test_only_start_stop_and_resume_ever_reach_the_network(tmp_path, net_spy):
     """行为那一半：真的 post_control 走一遍（ClientSession 换成只记账的替身），页面发来的别的消息类型、别的动作名
     一概不碰网；三个动作各只打到自己的路径，方法只有 POST，没有别的发请求的办法被碰。"""
@@ -206,7 +275,7 @@ def test_only_start_stop_and_resume_ever_reach_the_network(tmp_path, net_spy):
     assert {method for method, _ in net_spy.calls} == {"POST"} and net_spy.other == []
 
 
-# ---- #28、#38 开始、继续这条路（_flash_control_run）补齐停止那条路已有的用例 --------------------------
+# ---- 开始、继续这条路（_flash_control_run）补齐停止那条路已有的用例 --------------------------
 
 EXTRAS = {"url": "http://evil.example/x", "base": "http://evil.example", "token": "0" * 64,
           "headers": {"Origin": "http://evil.example"}, "body": {"a": 1}, "request_id": "page-chosen-id",
@@ -294,7 +363,47 @@ def test_start_and_resume_post_goes_out_while_a_slow_page_holds_the_sending_broa
     assert results(p) == [dict(ACCEPTED, action=action)]
 
 
-# ---- #30 回 200 带 queued 算接受 ---------------------------------------------------------------------
+@pytest.mark.parametrize("error", ["bad_reply", "no_answer"])
+@pytest.mark.parametrize("action", ["start", "resume"])
+def test_a_start_or_resume_the_helper_answers_badly_is_sent_once_and_the_button_comes_back(action, error, tmp_path,
+                                                                                         capsys):
+    """开始、继续发出去以后，闪购助手没回话或回话读不出：只发这一次（不自动重发，免得重复开始），control 马上换回
+    发之前的（这里发之前没有在等的，就是没有），页面收到的结果码就是对应的那个，按钮放回来。"""
+    post = FakePost(result=error)
+    p, clock = control_pipeline(tmp_path, post=post)
+    poll(p, clock, status_for(action))
+    press(p, clock, action)
+    assert [c[0] for c in post.calls] == [action] and clock["slept"] == []
+    assert results(p) == [{"action": action, "ok": False, "error": error}]
+    assert p._flash_ctl is None and p.server.config["flash_sale"]["control"] is None
+    assert p._flash_boost_until is None
+    assert error in out_lines(capsys)[-1]
+
+
+@pytest.mark.parametrize("action", ["start", "resume"])
+def test_a_closed_gate_writes_one_rejected_pair_for_start_and_for_resume(action, tmp_path, capsys, monkeypatch):
+    """开始、继续还没开放（闸关着）时点开始或继续：不发、不读密钥，终端一行旧的说明，动作记录里只写一对被拒的行
+    （一行 request、一行 result，编号相同、都标 rejected、原因 gate_closed），control 不动。"""
+    post, token = FakePost(), FakeToken()
+    p, clock = control_pipeline(tmp_path, post=post, token=token)
+    poll(p, clock, status_for(action))
+    monkeypatch.setattr(fs, "START_ENABLED", False)
+    capsys.readouterr()
+    msg = {"type": "flash_control", "action": action}
+    if action == "start":
+        msg.update(step="fire", id="0123456789abcdef")
+    assert p.handle_control(msg) is None
+    assert out_lines(capsys) == ["[信息] 闪购助手：中控请求{} → 没有发出（开始、继续还没开放）".format(NAMES[action])]
+    rows = record_rows(tmp_path)
+    assert [r["kind"] for r in rows] == ["request", "result"]                       # 防空转：真写了，而且只有这一对
+    request, result = rows
+    assert request["cmd"] == result["cmd"] and request["action"] == result["action"] == action
+    assert request["rejected"] is True and request["reason"] == "gate_closed"
+    assert result["rejected"] is True and result["ok"] is False and result["error"] == "gate_closed"
+    assert post.calls == [] and token.calls == 0 and p._flash_ctl is None and p._flash_ctl_cmd is None
+
+
+# ---- 回 200 带 queued 算接受 ---------------------------------------------------------------------
 
 @pytest.mark.parametrize("action", ACTIONS)
 def test_a_200_with_queued_is_accepted(action):
@@ -309,7 +418,7 @@ def test_a_200_with_queued_is_accepted(action):
     assert fs.control_reply(200, b'{"queued":true}', action) == "bad_reply"
 
 
-# ---- #31 schema 或 page 对不上时，继续也不发 ----------------------------------------------------------
+# ---- schema 或 page 对不上时，继续也不发 ----------------------------------------------------------
 
 @pytest.mark.parametrize("change, why", [({"schema": 2}, "schema"), ({"page": "maintenance"}, "page")])
 @pytest.mark.parametrize("action", ["start", "resume"])
@@ -334,11 +443,11 @@ def test_resume_and_start_are_not_sent_when_the_status_does_not_look_like_the_he
     assert out_lines(capsys)[-1] == "[警告] 闪购助手：中控请求{} → 没有发出（no_status：{}）".format(NAMES[action], why)
 
 
-# ---- #35 在途的是停止时，新来的开始、继续怎么处理 ------------------------------------------------------
+# ---- 在途的是停止时，新来的开始、继续怎么处理 ------------------------------------------------------
 
 @pytest.mark.parametrize("second", ["start", "resume", "stop"])
 def test_a_command_sent_while_a_stop_is_in_flight_is_dropped_without_a_word(second, tmp_path, capsys):
-    """docs/flash-sale.md：在途时（phase=sending）新的指令不发；只有在途的是开始、继续而新来的是停止时才回 in_flight、
+    """在途时（phase=sending）新的指令不发；只有在途的是开始、继续而新来的是停止时才回 in_flight、
     写一对被拒的行。在途的是停止时，新来的开始（连第一下 arm 也算）、继续、停止都静静丢掉：不发、不读密钥、不回话、
     不写记录；在途那一条回来以后同一个动作照常能发。"""
     async def go():
@@ -372,7 +481,7 @@ def test_a_command_sent_while_a_stop_is_in_flight_is_dropped_without_a_word(seco
 
 @pytest.mark.parametrize("action", ["start", "resume"])
 def test_a_stop_that_waits_to_retry_is_not_in_flight_so_start_and_resume_go_out(action, tmp_path):
-    """docs/flash-sale.md：停止在等着再试（retrying）时不算在途：新来的开始、继续照发，还没发的重试作废。"""
+    """停止在等着再试（retrying）时不算在途：新来的开始、继续照发，还没发的重试作废。"""
     async def go():
         p, clock = control_pipeline(tmp_path)
         await apoll(p, clock, status_for(action))
@@ -402,7 +511,7 @@ def test_a_stop_that_waits_to_retry_is_not_in_flight_so_start_and_resume_go_out(
     assert p._flash_ctl["action"] == action and p._flash_ctl["phase"] == "waiting"
 
 
-# ---- #36、#45 开始、继续每次发之前重读密钥，不缓存在对象上；出异常时终端不带密钥 ---------------------------
+# ---- 开始、继续每次发之前重读密钥，不缓存在对象上；出异常时终端不带密钥 ---------------------------
 
 class SeqToken:
     """每次读都给一个不一样的假密钥（64 位十六进制），记下给过哪些。"""
@@ -461,7 +570,7 @@ def test_start_and_resume_read_the_key_again_before_every_send_and_keep_it_nowhe
 
 
 def test_the_real_key_reader_is_asked_again_for_every_send_and_a_rewritten_key_file_is_used(tmp_path, monkeypatch):
-    """#36 的另一半：上一条把读密钥的函数换成了假的，真函数自己加了缓存它就看不见。这里走真的 read_control_token，
+    """上一条把读密钥的函数换成了假的，真函数自己加了缓存它就看不见。这里走真的 read_control_token，
     密钥文件指到 tmp：发开始，中途把文件改写成第二把，再发继续，第二次请求带的必须是第二把
     （契约：每次请求前读一遍，闪购助手下次启动会换新的）。"""
     key_file = tmp_path / "token"
@@ -479,8 +588,19 @@ def test_the_real_key_reader_is_asked_again_for_every_send_and_a_rewritten_key_f
     assert [c[:2] for c in post.calls] == [("start", first), ("resume", second)]
 
 
+@pytest.mark.parametrize("mode", [0o600, 0o644, 0o640, 0o666])
+def test_the_key_file_is_read_whatever_its_permissions_are(mode, tmp_path):
+    """读密钥不查文件权限位：权限是 644、640、666 的密钥文件照样读得出 (密钥, None)。给读密钥加一道「必须是 600」的检查，
+    看着更稳妥，实际上读的一方查了也不会让密钥更安全，却会让权限宽一点的文件读不出来，停止就发不出去。"""
+    path = tmp_path / "control-token"
+    path.write_text(FAKE_TOKEN + "\n", encoding="ascii")
+    path.chmod(mode)
+    assert stat.S_IMODE(path.stat().st_mode) == mode                                  # 防空转：权限真的是这个
+    assert fs.read_control_token(path) == (FAKE_TOKEN, None)
+
+
 def test_a_stop_goes_out_while_the_helper_is_still_being_opened(tmp_path):
-    """docs/flash-sale.md §8：open、拉起放后台，不挡同一页面后面的「停止」。打开卡在半路（open 的子进程一直不返回）时
+    """open、拉起放后台，不挡同一页面后面的「停止」。打开卡在半路（open 的子进程一直不返回）时
     发停止，停止照发：「正在打开」不算在途。"""
     async def go():
         p, clock = control_pipeline(tmp_path)
@@ -507,7 +627,7 @@ def test_a_stop_goes_out_while_the_helper_is_still_being_opened(tmp_path):
 
 
 def test_a_start_is_not_done_while_the_page_still_reports_user_interaction(tmp_path):
-    """docs/flash-sale.md §9.3：开始也要 paused_reason 不是 user_interaction 才算生效（running=true 加
+    """开始也要 paused_reason 不是 user_interaction 才算生效（running=true 加
     user_interaction 是确认框被点了取消的暂停，不是开始了）。生效前不报「已生效」；换成没有暂停原因的状态才报。"""
     post = FakePost()
     p, clock = control_pipeline(tmp_path, post=post)
@@ -554,7 +674,7 @@ def test_an_error_while_sending_start_or_resume_leaves_the_key_out_of_everything
     assert not any(piece in blob for piece in LEAKS)
 
 
-# ---- #58 闪购的指令不写审计 -------------------------------------------------------------------------
+# ---- 闪购的指令不写审计 -------------------------------------------------------------------------
 
 class BookAudit:
     """会记账的假审计：任何方法调用、任何没见过的属性、任何属性赋值都记下来。path 是合法的只读项（本机动作记录取这一场的名字用），
@@ -596,7 +716,7 @@ def test_the_three_commands_write_nothing_to_the_audit(tmp_path):
     assert audit.calls == [] and audit.touched == [] and audit.sets == []
 
 
-# ---- #62 被拒的继续怎么算、余量只给停止 ------------------------------------------------------------
+# ---- 被拒的继续怎么算、余量只给停止 ------------------------------------------------------------
 
 def _make_log(tmp_path):
     return ActionLog(now=lambda: 1_800_000_000.0, directory=tmp_path / "rec")
@@ -638,7 +758,7 @@ def test_the_reserve_after_the_file_is_capped_goes_to_stop_rows_only(tmp_path, m
     assert log.write("seen", action="stop", event="done") is True                        # 防空转：余量是真的留着的
 
 
-# ---- #61 _SPECS 收哪些键、各是什么类型 ------------------------------------------------------------------
+# ---- _SPECS 收哪些键、各是什么类型 ------------------------------------------------------------------
 
 def _describe(clean):
     """一个白名单函数的样子：顶层函数就是名字；闭包（枚举、正则、上限）带上它收的东西。"""
@@ -710,7 +830,7 @@ def test_no_key_of_the_action_record_lets_free_text_through():
 # ---- 一行就能钉的数 ----------------------------------------------------------------------------------
 
 def test_the_status_read_limit_is_at_most_one_mib():
-    """#9：读 /status 的体上限不超过 1 MiB（常量和行为各一句：多一个字节的体就是 too_large）。防空转：小体照常读得进来。"""
+    """读 /status 的体上限不超过 1 MiB（常量和行为各一句：多一个字节的体就是 too_large）。防空转：小体照常读得进来。"""
     assert fs.MAX_BYTES <= MIB
     assert fetch_from(json_handler(b'{"a": 1}')) == ("ok", {"a": 1})
     huge = b'{"pad": "' + b"x" * MIB + b'"}'
@@ -718,7 +838,7 @@ def test_the_status_read_limit_is_at_most_one_mib():
 
 
 def test_the_control_reply_read_limit_is_at_most_one_mib():
-    """#40：读控制回话的体上限不超过 1 MiB（常量和行为各一句）。防空转：正常的回话照常收下。"""
+    """读控制回话的体上限不超过 1 MiB（常量和行为各一句）。防空转：正常的回话照常收下。"""
     assert fs.CONTROL_REPLY_MAX <= MIB
     seen = []
     assert post_to(fake_helper(seen), "start") is None
@@ -732,7 +852,7 @@ def test_the_control_reply_read_limit_is_at_most_one_mib():
 
 
 def test_http_timeouts_are_two_seconds_to_connect_two_to_read_four_in_all(net_spy):
-    """#37：连接 2 秒、读 2 秒、总共最多 4 秒（读 /status 和发控制请求都是）。"""
+    """连接 2 秒、读 2 秒、总共最多 4 秒（读 /status 和发控制请求都是）。"""
     assert fs.HTTP_TIMEOUT_SEC == 2
     assert asyncio.run(fs.fetch_status(BASE + "/status")) == ("unreachable", None)
     assert asyncio.run(fs.post_control("stop", FAKE_TOKEN, base=BASE)) == "unreachable"
@@ -741,7 +861,7 @@ def test_http_timeouts_are_two_seconds_to_connect_two_to_read_four_in_all(net_sp
 
 
 def test_an_accepted_command_waits_thirty_seconds_and_polls_every_three(tmp_path):
-    """#40：接受以后等 30 秒（CONTROL_WAIT_SEC）、加速轮询 30 秒（BOOST_SEC）、每 3 秒一次（POLL_OK_SEC），写成字面值。"""
+    """接受以后等 30 秒（CONTROL_WAIT_SEC）、加速轮询 30 秒（BOOST_SEC）、每 3 秒一次（POLL_OK_SEC），写成字面值。"""
     assert (fs.CONTROL_WAIT_SEC, fs.BOOST_SEC, fs.POLL_OK_SEC) == (30, 30, 3)
     p, clock = control_pipeline(tmp_path)
     poll(p, clock, status_for("start"))

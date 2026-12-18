@@ -1,5 +1,5 @@
-"""闪购助手的「直播」「隐私」两组保护，补第 4 步裁决 1.2 里点名的后端缺口（保护条表 #4、5、6、7、11、13、14、20、
-21、22、52、56、60、67、69、75）。每条都是行为：调真函数、喂假状态、给探子或假 Popen；只有标了「字样检查」的几条读源码语法树
+"""闪购助手的「直播」「隐私」两组保护：演示模式不碰闪购、构造时不找后台、轮询不因出错停下、用单调时钟、不跑 mdfind、
+不结束也不自动重启闪购后台、顶部提示只走现成的提示通道、回顾记账不往页面发商品名、终端和翻译入口里没有商品标题和记录正文。每条都是行为：调真函数、喂假状态、给探子或假 Popen；只有标了「字样检查」的几条读源码语法树
 （挡不住存心绕的写法，只拦顺手写进去的）。
 
 绝不碰本机真的闪购助手、真的 9334、真的后台：状态、Popen、拉起都是假的。tests/conftest.py 把程序位置、状态地址、flash/ 的位置、
@@ -8,6 +8,7 @@
 """
 import ast
 import asyncio
+import copy
 import inspect
 import re
 import socket
@@ -29,11 +30,11 @@ from app.pipeline_flash_remind import (DIALOG_INCIDENT, FAILING_INCIDENT, GONE_I
 from tests.helpers import run
 from tests.test_flash_launch_pipeline import OK, UNREACH, FakeProc, flash_folder, launching
 from tests.test_pipeline_flash import (FakePost, FakeToken, RecordingServer, Script, apoll, bare_pipeline,
-                                       click, control_pipeline, full_pipeline, press, run_watch,
+                                       click, control_pipeline, full_pipeline, iso, press, run_watch,
                                        sample)
 from tests.test_pipeline_flash_recap import make as make_recap_pipeline
 from tests.test_pipeline_flash_recap import prod, rows, state
-from tests.test_pipeline_flash_remind import Rig, doc
+from tests.test_pipeline_flash_remind import START_WALL, Rig, doc
 
 FLASH_REMIND_ON = True        # tests/conftest.py 默认关掉顶部提示；有这个标记的文件不关（同 tests/test_pipeline_flash_remind.py）
 ROOT = Path(__file__).resolve().parent.parent
@@ -129,12 +130,12 @@ class LaunchProbe:
 
 
 # =====================================================================================================
-# #6 演示模式整条路不接闪购、不起轮询
+# 演示模式整条路不接闪购、不起轮询
 # =====================================================================================================
 
 def test_demo_mode_never_attaches_polls_or_launches_the_flash_helper(monkeypatch, tmp_path):
-    """--demo 是拿来截图、录屏的，9334 上是真实店铺的真实商品，不能进截图。整条演示路（start_demo → run_demo、
-    演示期间页面发来的 flash_control / open_flash_helper / flash_find）不接闪购：不查、不发、不拉起、不起轮询。
+    """--demo 是拿来截图、录屏的，9334 上是真实店铺的真实商品，不能进截图。整条演示路（start_demo → run_demo，一直走到
+    第一条字幕广播出去、也就是 run_demo 开头的等待之后；演示期间页面发来的 flash_control / open_flash_helper / flash_find）不接闪购：不查、不发、不拉起、不起轮询。
     探子装在所有入口上（attach、轮询、拉起、读密钥、发请求），任何一个被碰到都红。"""
     probe = LaunchProbe(monkeypatch)
     for name in ("attach_flash_sale", "_start_flash_watch", "_flash_watch", "_flash_tick"):
@@ -151,14 +152,25 @@ def test_demo_mode_never_attaches_polls_or_launches_the_flash_helper(monkeypatch
     fetched = []
     monkeypatch.setattr(fs, "fetch_status", lambda *a, **k: fetched.append(1))
     p = full_pipeline(monkeypatch, tmp_path)
+    real_sleep = asyncio.sleep
+
+    async def quick_sleep(delay, *a, **k):          # run_demo 开头那个 1 秒的等待换成立刻返回，其余的等待照旧
+        return await real_sleep(0 if delay == 1.0 else delay, *a, **k)
+
+    monkeypatch.setattr(asyncio, "sleep", quick_sleep)
 
     async def go():
         await p.start_demo()
         assert p._stream_task is not None              # 防空转：演示真的起了
+        for _ in range(500):                           # 防空转：等到第一条字幕真的广播出去，也就是 run_demo 开头的等待之后的代码走过了
+            if p.server.of_type("caption"):
+                break
+            await real_sleep(0)
+        assert p.server.of_type("caption") and p.server.of_type("status")
         for msg in (PAGE, {"type": "flash_control", "action": "start", "step": "arm", "id": "0123456789abcdef"},
                     {"type": "open_flash_helper"}, {"type": "flash_find"}):
             assert p.handle_control(msg) is None
-        await asyncio.sleep(0)
+        await real_sleep(0)
         task = p._stream_task
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
@@ -199,7 +211,7 @@ def test_only_main_calls_attach_and_never_in_demo_and_the_demo_code_names_no_fla
 
 
 # =====================================================================================================
-# #7 构造 Pipeline 时不找后台、不读状态地址
+# 构造 Pipeline 时不找后台、不读状态地址
 # =====================================================================================================
 
 def test_constructing_a_pipeline_does_not_look_for_the_launcher_or_read_the_status_address(monkeypatch, tmp_path):
@@ -240,7 +252,7 @@ def test_constructing_a_pipeline_does_not_look_for_the_launcher_or_read_the_stat
 
 
 # =====================================================================================================
-# #13 _flash_fetch 之后的环节出异常，轮询也不停
+# _flash_fetch 之后的环节出异常，轮询也不停
 # =====================================================================================================
 
 def test_an_error_after_the_fetch_never_stops_the_poll(monkeypatch):
@@ -277,13 +289,44 @@ def test_an_error_after_the_fetch_never_stops_the_poll(monkeypatch):
 
 
 # =====================================================================================================
-# #14 轮询用的是单调时钟    #5 找后台、找 .app 时不跑 mdfind
+# 轮询用的是单调时钟；找后台、找 .app 时不跑 mdfind
 # =====================================================================================================
 
 def test_the_poll_clock_is_the_monotonic_clock():
-    """陈旧、卡住、等生效都按单调时钟计（合盖睡眠时它不走）。换成墙钟的话合盖醒来第一跳就会误变色。"""
+    """陈旧、卡住、等生效都按单调时钟计（合盖睡眠时它不走）。换成墙钟的话合盖醒来第一跳就会误变色。
+    看读数：默认钟的读数夹在前后两次 time.monotonic() 之间（墙钟是 epoch 秒，差出十几亿，夹不进去）；
+    写成 lambda: time.monotonic() 这类等价写法照样过。"""
     import time
-    assert bare_pipeline()._flash_mono is time.monotonic
+    p = bare_pipeline()
+    before = time.monotonic()
+    reading = p._flash_mono()
+    after = time.monotonic()
+    assert before <= reading <= after, (before, reading, after)
+    assert abs(reading - time.time()) > 1000                  # 防空转：墙钟读数离这个读数很远，这条比较分得出两种钟
+
+
+def test_the_tick_hands_the_status_tracker_the_poll_clock_reading():
+    """跑一跳真的 _flash_tick：交给 StatusTracker.update 的时刻必须就是 p._flash_mono() 的读数，不是墙钟、不是别的钟。
+    钟换成返回固定数的假钟，update 换成会记账的，收到的第三个参数得是那个数。"""
+    p = bare_pipeline()
+    p._stream_active = lambda: True
+    p._flash_mono = lambda: 12345.5
+    got = []
+    real_update = p._flash_tracker.update
+
+    def update(kind, value, mono):
+        got.append(mono)
+        return real_update(kind, value, mono)
+
+    p._flash_tracker.update = update
+
+    async def fetch(url):
+        return "unreachable", None
+
+    p._flash_fetch = fetch
+    asyncio.run(p._flash_tick())
+    assert got, "这一跳没有调 StatusTracker.update"             # 防空转
+    assert got == [12345.5], got
 
 
 def test_finding_the_app_never_runs_a_search_command(monkeypatch, tmp_path):
@@ -332,7 +375,7 @@ def test_no_code_in_the_app_names_mdfind():
 
 
 # =====================================================================================================
-# #20 缺省的 spawn_launcher 那条分支（注入假 Popen）
+# 缺省的 spawn_launcher 那条分支（注入假 Popen）
 # =====================================================================================================
 
 def test_the_default_launch_branch_goes_through_spawn_launcher_with_a_detached_popen(monkeypatch, tmp_path):
@@ -372,7 +415,7 @@ def test_the_default_launch_branch_goes_through_spawn_launcher_with_a_detached_p
 
 
 # =====================================================================================================
-# #21、#52 不结束、不重启闪购后台：扫描扩到整个 app/ 和 main.py
+# 不结束、不重启闪购后台：扫描扩到整个 app/ 和 main.py
 # =====================================================================================================
 
 _END_WORDS = re.compile(r"kill|terminat|send_signal|pkill|taskkill", re.IGNORECASE)
@@ -456,7 +499,7 @@ def test_the_end_scan_itself_catches_the_usual_ways():
 
 
 # =====================================================================================================
-# #22 轮询发现连不上，也不自动再拉
+# 轮询发现连不上，也不自动再拉
 # =====================================================================================================
 
 def _poll_down_after_up(tmp_path, monkeypatch, proc):
@@ -478,7 +521,6 @@ def _poll_down_after_up(tmp_path, monkeypatch, proc):
 
     p._flash_sleep = sleep
     run_watch(p)
-    assert probe.calls == [] and t.started == [] and t.written == []    # 先看有没有再拉：这是这几条要钉的事
     assert probe.calls == [] and t.started == [] and t.written == []    # 先看有没有再拉：这是这几条要钉的事
     assert len(script.urls) == 26                                       # 防空转：26 跳都跑了
     return p, t, probe, conns
@@ -505,17 +547,41 @@ def test_a_helper_we_launched_that_exits_by_itself_is_not_launched_again(rc, tmp
 
 
 # =====================================================================================================
-# #56 四类顶部提示那个文件也不许改 server.status、不许推报警类型的消息
+# 四类顶部提示那个文件也不许改 server.status、不许推报警类型的消息
 # =====================================================================================================
 
 def test_the_four_notices_use_only_incident_and_config_messages_and_never_the_status_or_alert_channels(monkeypatch):
     """四类提示全挂出一遍（确认框、连续失败、没有回应、自己停了），再关掉提醒开关：发出去的消息类型只有 flash_sale（闪购小格自己的）、
     incident（现成的持续提示）、config（开关）；server.status 一次没调；报警入口（_notify_alert_burst、_count_alert、AlertNotifier 的实例和类、
-    window_attention.request_attention）都换成探子，一次没碰。"""
+    window_attention.request_attention）都换成探子，一次没碰。
+    另外：往闪购助手发请求、读它的密钥的两个入口（_flash_post、_flash_read_token）也是探子，一次没碰；每一跳 _flash_fetch
+    只调一次（提示文件自己再读一次 /status 也算违反）。"""
     async def go():
         rig = Rig()
         p = rig.p
         touched = []
+        fetched = []
+
+        async def tick(step, dt=3.0):             # 同 Rig.tick，只是数一数这一跳读了几次 /status
+            rig.mono += dt
+
+            async def fetch(url):
+                fetched.append(url)
+                if isinstance(step, dict):
+                    body = copy.deepcopy(step)
+                    body["updated_at"] = iso(START_WALL + rig.mono)
+                    return "ok", body
+                return step
+            p._flash_fetch = fetch
+            before = len(fetched)
+            await p._flash_tick()
+            assert len(fetched) - before == 1, "这一跳读了 {} 次 /status".format(len(fetched) - before)
+
+        async def post(*a, **k):
+            touched.append("_flash_post")
+
+        p._flash_post = post
+        p._flash_read_token = lambda *a, **k: touched.append("_flash_read_token") or (None, "probe")
 
         async def status(*a, **k):
             touched.append("server.status")
@@ -529,20 +595,20 @@ def test_the_four_notices_use_only_incident_and_config_messages_and_never_the_st
             monkeypatch.setattr(AlertNotifier, name, lambda *a, _n=name, **k: touched.append("AlertNotifier." + _n))
         monkeypatch.setattr(window_attention, "request_attention", lambda *a, **k: touched.append("request_attention"))
         for _ in range(6):
-            await rig.tick(doc("awaiting"))
-        await rig.tick(doc("running", paused_reason="error"))
+            await tick(doc("awaiting"))
+        await tick(doc("running", paused_reason="error"))
         rig.listening = True
         stop_doc = doc("running", last_stop={"at": "2026-11-27T21:10:00+08:00", "how": "crash", "by": "auto",
                                               "request_id": None})
-        await rig.tick(doc("running"))
-        await rig.tick(stop_doc)
-        await rig.tick(dict(stop_doc, running=False))
-        await rig.tick(dict(stop_doc, running=False))
+        await tick(doc("running"))
+        await tick(stop_doc)
+        await tick(dict(stop_doc, running=False))
+        await tick(dict(stop_doc, running=False))
         for _ in range(4):
-            await rig.tick(doc("running"))
-            await rig.tick(("unreachable", None), dt=15)
+            await tick(doc("running"))
+            await tick(("unreachable", None), dt=15)
         for _ in range(3):
-            await rig.tick(("unreachable", None), dt=15)
+            await tick(("unreachable", None), dt=15)
         raised = {m["id"] for m in rig.sent() if m.get("level") == "warn"}
         assert {DIALOG_INCIDENT, FAILING_INCIDENT, GONE_INCIDENT} <= raised, raised     # 防空转：提示真的挂出过
         await p._set_flash_remind(False)
@@ -568,20 +634,26 @@ def test_the_remind_file_has_no_status_alert_or_notification_words():
     assert "self._incident(" in src                                       # 防空转：它挂提示确实走 _incident
 
 
-# 往闪购助手发请求、拉起它、读它的密钥的方法和函数名（app/pipeline_flash.py 的 Mixin 方法、app/flash_sale.py 的函数）
+# 往闪购助手发请求、拉起它、读它的密钥的名字：app/pipeline_flash.py 的 Mixin 方法、Pipeline 构造时挂上的可替换入口（实例属性）、
+# app/flash_sale.py 的函数和地址常量
 _SEND_OR_LAUNCH_NAMES = {"_flash_stop_run", "_flash_stop_attempt", "_flash_control_run", "_flash_control", "_flash_launch_run",
                          "_flash_launch_try", "_flash_open_run", "_open_flash_helper", "_flash_arm_start", "post_control",
                          "fetch_status", "read_control_token", "spawn_launcher", "find_node", "write_launch_record",
-                         "launch_argv", "_spawn"}
+                         "launch_argv", "_spawn",
+                         "_flash_post", "_flash_read_token", "_flash_fetch", "_flash_url", "_flash_ctl_base", "_flash_exec",
+                         "_flash_start_launcher", "_flash_find_node", "_flash_write_record", "_flash_recorded", "_flash_tick",
+                         "STATUS_URL", "CONTROL_BASE"}
 
 
 def test_the_remind_file_names_nothing_that_sends_to_or_launches_the_flash_helper():
     """字样检查，挡不住存心绕的（比如 getattr 拼名字）：app/pipeline_flash_remind.py 的语法树里，名字、属性、字符串常量都不许是
-    会往闪购助手发请求、拉起它、读它密钥的方法或函数（_flash_stop_run、_flash_control_run、_flash_launch_run、post_control 这类，
-    先在 app/pipeline_flash.py、app/flash_sale.py 里核出来的清单），也不许 import subprocess、aiohttp、urllib、socket、http。
+    会往闪购助手发请求、拉起它、读它密钥、直接读它状态地址的方法、函数、实例属性或地址常量（_flash_stop_run、_flash_control_run、
+    _flash_launch_run、post_control、_flash_post、_flash_fetch、_flash_tick、STATUS_URL、CONTROL_BASE 这类，先在 app/pipeline_flash.py、
+    app/flash_sale.py 里核出来的清单），也不许 import subprocess、aiohttp、urllib、socket、http。
     四类提示只读轮询交出的状态。"""
     banned = _SEND_OR_LAUNCH_NAMES
-    assert all(hasattr(FlashSaleMixin, n) or hasattr(fs, n) or n == "_spawn" for n in banned)   # 防空转：清单里的名字都真有
+    pipeline = bare_pipeline()
+    assert all(hasattr(FlashSaleMixin, n) or hasattr(fs, n) or hasattr(pipeline, n) for n in banned)   # 防空转：清单里的名字都真有（含构造时挂上的实例属性）
     src = _source("app/pipeline_flash_remind.py")
     tree = ast.parse(src)
     assert [w for _q, w in _words_in_code(src) if w == "_incident"]                      # 防空转：扫描真的读到了它的代码
@@ -593,7 +665,7 @@ def test_the_remind_file_names_nothing_that_sends_to_or_launches_the_flash_helpe
 
 
 # =====================================================================================================
-# #67 登录页、卡住不出顶部条    #69 没在听但连得上    #75 确认框要「连着」10 秒
+# 登录页、卡住不出顶部条；没在听但连得上照样提醒；确认框要「连着」10 秒
 # =====================================================================================================
 
 def test_a_login_page_or_a_stuck_product_never_raises_a_top_bar_notice():
@@ -672,27 +744,40 @@ def test_the_four_incident_ids_are_exactly_these():
 
 
 # =====================================================================================================
-# 隐私 #4 回顾记账那两个文件不往页面广播商品名；审计的检查把字符串常量也算进去
+# 隐私：回顾记账那两个文件不往页面广播商品名；审计的检查把字符串常量也算进去
 # =====================================================================================================
 
-def test_the_recap_bookkeeping_never_broadcasts_or_publishes_a_title(tmp_path):
+def test_the_recap_bookkeeping_never_broadcasts_or_publishes_a_title(tmp_path, capsys):
     """回顾记账（app/pipeline_flash_recap.py）整条路走一遍：服务端发出的消息一条没有、config 一个键没变、server.status 没调；
-    商品名只进本机审计文件（防空转：审计里真的有标题）。"""
+    商品名只进本机审计文件（防空转：审计里真的有标题）。记账是放在事件循环里跑的，调完让出几次、把挂着的任务等完再数：
+    要是记账里起了异步的广播或 server.status，在这里会真的发出去；终端里也不许有「回顾记账出错」（出错被吞掉时，
+    只会留下这一行）。"""
     p, audit, clock = make_recap_pipeline(tmp_path)
     p.server = RecordingServer()
+    p._bg_tasks = set()
     statuses = []
 
     async def status(*a, **k):
         statuses.append(1)
     p.server.status = status
     before = dict(p.server.config)
-    for left in (10, 8, 5):
-        p._flash_recap_note(state(prod(left)))
-        clock.tick()
+
+    async def go():
+        for left in (10, 8, 5):
+            p._flash_recap_note(state(prod(left)))
+            clock.tick()
+        for _ in range(5):
+            await asyncio.sleep(0)
+        pending = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+        await asyncio.gather(*pending, return_exceptions=True)
+        await asyncio.gather(*p._bg_tasks, return_exceptions=True)
+
+    asyncio.run(go())
     audit.close(reason="user_stop")
     written = [r for r in rows(audit) if r["type"] in ("flash_round", "flash_link")]
     assert any(r.get("title") for r in written)                         # 标题进了本机审计
     assert p.server.sent == [] and statuses == [] and p.server.config == before
+    assert "回顾记账出错" not in capsys.readouterr().out
 
 
 def test_the_recap_files_have_no_way_to_reach_the_page_and_the_audit_ban_counts_string_constants():
@@ -721,7 +806,7 @@ def test_the_recap_files_have_no_way_to_reach_the_page_and_the_audit_ban_counts_
 
 
 # =====================================================================================================
-# 隐私 #11 终端输出不带商品标题、记录正文    #60 后端不把它们送去翻译
+# 隐私：终端输出不带商品标题、记录正文；后端不把它们送去翻译
 # =====================================================================================================
 
 def _hostile(name="running", **over):
@@ -778,15 +863,16 @@ def _drive_everything(tmp_path, monkeypatch):
         press(p, clock, action)
     log.close(reason="user_stop")
     # 拉起后台那几条路
-    for kind, steps in (("answered", [OK]),
-                        ("launched", [UNREACH, UNREACH, UNREACH, ("ok", _hostile("idle"))]),
-                        ("silent", [UNREACH, UNREACH])):
+    marked_down = ("unreachable", "{} {}".format(TITLE_MARK, BODY_MARK))        # 连不上也带着记号
+    for kind, steps in (("answered", [("ok", _hostile("idle"))]),
+                        ("launched", [marked_down, marked_down, marked_down, ("ok", _hostile("idle"))]),
+                        ("silent", [marked_down, marked_down])):
         (tmp_path / kind).mkdir()
         q, _t = launching(tmp_path / kind, monkeypatch, steps)
         click(q)
         seen.pipelines.append(q)
     (tmp_path / "nonode").mkdir()
-    q, _t = launching(tmp_path / "nonode", monkeypatch, [UNREACH])
+    q, _t = launching(tmp_path / "nonode", monkeypatch, [marked_down])
     q._flash_find_node = lambda: (None, "missing")
     click(q)
     seen.pipelines.append(q)
@@ -794,7 +880,7 @@ def _drive_everything(tmp_path, monkeypatch):
 
 
 def test_the_terminal_never_prints_a_product_title_or_a_log_text_on_any_path(tmp_path, monkeypatch, capsys):
-    """裁决 1.2 #11：老用例只跑了四跳轮询，没走到卡住翻转、控制结果、拉起。这里这几条路全走，数据全是带记号的标题和记录正文，
+    """老用例只跑了四跳轮询，没走到卡住翻转、控制结果、拉起。这里这几条路全走，数据全是带记号的标题和记录正文，
     终端（stdout）里一个记号都不许有；每一行仍以 [信息]/[警告]/[提示] 开头。防空转：卡住翻转真的发生过、三种控制结果都打过、
     拉起后台打过、顶部提示打过、记号真的进了页面状态和本机审计（只是没进终端）。"""
     seen = _drive_everything(tmp_path, monkeypatch)
@@ -810,7 +896,7 @@ def test_the_terminal_never_prints_a_product_title_or_a_log_text_on_any_path(tmp
 
 
 def test_the_backend_never_sends_a_product_title_or_a_log_text_to_a_translator(tmp_path, monkeypatch):
-    """裁决 1.2 #60：后端不把商品标题、记录正文送去翻译（会发到外部接口，正是这条要护的隐私）。同一套走一遍，所有翻译引擎类的
+    """后端不把商品标题、记录正文送去翻译（会发到外部接口，正是这条要护的隐私）。同一套走一遍，所有翻译引擎类的
     translate、缓存包装、Pipeline.translator 上都放探子：一次都不许被调到。防空转：探子装在了几个类上，走的路和上一条一样多。"""
     calls = []
     classes = [c for c in vars(translator_mod).values() if inspect.isclass(c) and "translate" in vars(c)]
@@ -847,3 +933,16 @@ def test_the_flash_files_have_no_way_to_reach_a_translator():
                 "app/pipeline_flash_recap.py", "app/flash_recap.py"):
         hits = [(q, w[:40]) for q, w in _words_in_code(_source(rel)) if " " not in w and word.search(w)]
         assert hits == [], (rel, hits)
+
+
+def test_a_helper_that_connects_but_does_not_answer_drops_its_old_log_records_too():
+    """连得上但回话不对（bad_response）时，页面上的商品和记录都得清空，不能留着上一次读到的旧记录当现在的。
+    先断言上一跳发布的记录非空（防空转），再断言 bad_response 那一跳发布的 alerts、products 都是空的。"""
+    p = bare_pipeline()
+    p._flash_conn_prev = "checking"
+    Script(p, [sample("running"), ("bad_response", "no_answer"), ("bad_response", "no_answer"), sample("running")])
+    run_watch(p)
+    sent = p.server.of_type("flash_sale")
+    assert [m["conn"] for m in sent] == ["ok", "bad_response", "ok"]
+    assert sent[0]["alerts"] != []                                     # 防空转：上一跳确实有记录
+    assert sent[1]["products"] == [] and sent[1]["alerts"] == []

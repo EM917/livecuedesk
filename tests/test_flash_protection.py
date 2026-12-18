@@ -1,11 +1,12 @@
-"""闪购保护钱和直播的几条规矩里，原先只写在 docs/flash-sale.md、没有别的测试钉着的那几条。
+"""闪购保护钱和直播的几条规矩里，没有别的测试钉着的那几条。
 
 每条都调真代码、喂假状态（或读真的页面文件），不连真的 9334、不读真的密钥、不起真的进程；
 违反了会红（做法见每条的说明）。已经有测试钉着的规矩不在这里重复。
 
-第 4、5 条（以及 5b、5c）是字样检查，挡不住存心绕的（拼字符串凑端口、换个解析器插 HTML）。它们扫 web/ 下的
-文件，界面那两条线还在改：**最终的头上要再跑一遍这个文件**（尤其第 4、5、5b、5c 条）。
+第 3d、4、5 条（以及 5b、5c）是字样检查，挡不住存心绕的（拼字符串凑端口、换个解析器插 HTML）。它们扫 web/ 下的
+文件，界面那两条线还在改：**最终的头上要再跑一遍这个文件**（尤其第 3d、4、5、5b、5c 条）。
 """
+import ast
 import asyncio
 import builtins
 import io
@@ -23,6 +24,7 @@ from app import action_log, alert_notify, audit, window_attention
 from app import flash_sale as fs
 from app.pipeline import Pipeline
 from tests.helpers import run
+from tests.test_flash_guard_money import BookAudit
 from tests.test_flash_launch_pipeline import UNREACH, launching
 from tests.test_flash_launch_pipeline import OK as LAUNCH_OK
 from tests.test_pipeline_flash_remind import Rig, stopped_run
@@ -44,7 +46,7 @@ def start_gate_open(monkeypatch):
 
 
 
-# ---- 1. 轮询发现连不上，也不会自己再把闪购后台拉起来（docs §8）-------------------------------------
+# ---- 1. 轮询发现连不上，也不会自己再把闪购后台拉起来-------------------------------------
 # 人在专用 Chrome 里按 ⌘Q 就是要它退出：只有人点「打开闪购助手」那一下才拉起。
 
 async def _poll_while_down(p, t, tick=None):
@@ -73,7 +75,7 @@ def test_polling_a_helper_that_is_down_never_launches_it(tmp_path, monkeypatch):
     _nothing_was_launched(p, t)
 
 
-# ---- 2. 发控制指令、拉起后台，都不往闪购自己的数据目录里写东西（docs §14、§8）-------------------------
+# ---- 2. 发控制指令、拉起后台，都不往闪购自己的数据目录里写东西-------------------------
 # 只许读密钥一个文件；动作记录写在自己的目录里。
 
 def _helper_data_folder(tmp_path, monkeypatch):
@@ -211,7 +213,23 @@ def test_the_launch_record_path_is_in_this_programs_folder_never_under_the_helpe
         assert "FlashSaleHelper" not in str(record)
 
 
-# ---- 3. 闪购的提醒不借系统通知、不借报警的通知路径（docs §11，CLAUDE.md 第六条）------------------------
+def test_opening_the_helper_writes_nothing_to_the_audit(tmp_path, monkeypatch):
+    """点「打开闪购助手」、拉起后台这条路上，已有的审计一笔不记（调用、碰没见过的属性、赋值都算）。
+    和三条指令不写审计的那条一个写法：同一个会记账的假审计放在 p.audit 和 p._session_state["audit"] 两处。
+    防空转：拉起确实走到了（起了一次进程、写了一次记录）；同一个假审计在后来的轮询那条路上确实记得到。"""
+    audit = BookAudit()
+    (tmp_path / "p").mkdir()
+    p, t = launching(tmp_path / "p", monkeypatch, [UNREACH, UNREACH, UNREACH, LAUNCH_OK])
+    p.audit = audit
+    p._session_state = {"audit": audit}
+    click(p)
+    assert len(t.started) == 1 and len(t.written) == 1             # 拉起真的走了一遍
+    assert audit.calls == [] and audit.touched == [] and audit.sets == []
+    asyncio.run(p._flash_tick())
+    assert audit.calls or audit.touched or audit.sets, "假审计在轮询那条路上也没被碰到，这条就测了个空"
+
+
+# ---- 3. 闪购的提醒不借系统通知、不借报警的通知路径------------------------
 # 两层：Python 里发通知的几个入口；再往下，任何子进程的参数里不出现发通知的命令。
 
 NOTIFY_COMMAND = re.compile(r"osascript|notify-send|powershell", re.IGNORECASE)
@@ -309,8 +327,58 @@ def test_flash_states_and_command_results_never_send_a_system_notification(monke
     assert _notification_commands(argvs) == []
 
 
+def test_pending_approvals_and_the_cutoff_time_never_send_a_system_notification(monkeypatch):
+    """有批准在等、有截止时间，不发系统通知（每天都有的「等你批准」要是弹通知，会把真要处理的事淹掉）。
+    喂带着批准件数和截止时间的状态；先断言这两样真进了广播出去的状态，再断言通知探子和子进程账本都是空的。
+    按模块属性调用（window_attention.request_attention()）和起 osascript 子进程两种写法都拦；
+    按名字导入的写法探子拦不住，由下面 3d 的字样检查拦。"""
+    calls = _record_notifications(monkeypatch)
+    argvs = _record_subprocesses(monkeypatch)
+    p = bare_pipeline()
+    p._alert_notifier = alert_notify.AlertNotifier()
+    doc = dict(sample("running"), approvals_pending=3, cutoff_at="2026-10-29T23:30:00+08:00")
+    Script(p, [doc, doc])
+    run_watch(p)
+    sent = p.server.of_type("flash_sale")
+    assert sent and sent[-1]["approvals_pending"] == 3 and sent[-1]["cutoff_ms"], "批准件数和截止时间没进状态，这条就测了个空"
+    assert calls == []
+    assert _notification_commands(argvs) == []
+
+
+# ---- 3d. 闪购后端的代码里不出现发系统通知的名字（字样检查）-----------------------------------------
+# 探子只换模块属性；在文件头按名字导入（from .window_attention import request_attention）的写法拿到的是真函数，探子看不见。
+
+FLASH_BACKEND_FILES = ("pipeline_flash.py", "flash_sale.py", "pipeline_flash_remind.py", "pipeline_flash_recap.py")
+NOTIFY_NAMES = re.compile(r"window_attention|request_attention|alert_notify|AlertNotifier|_notify_alert_burst|osascript|notify-send")
+
+
+def python_code_only(src):
+    """剥掉注释和文档串后的代码文本（注释经 ast 就不见了；文档串是函数、类、模块开头的那句字符串）。"""
+    tree = ast.parse(src)
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and body \
+                and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant) \
+                and isinstance(body[0].value.value, str):
+            node.body = body[1:] or [ast.Pass()]
+    return ast.unparse(tree)
+
+
+def test_the_flash_backend_code_names_no_notification_helper():
+    """字样检查，挡不住存心绕的。"""
+    for name in FLASH_BACKEND_FILES:
+        code = python_code_only((ROOT / "app" / name).read_text(encoding="utf-8"))
+        assert len(code) > 500, name + " 剥完几乎是空的，这条就测了个空"
+        found = NOTIFY_NAMES.search(code)
+        assert not found, "{}：代码里出现 {!r}".format(name, found.group(0))
+    # 自测：名字导入、字符串里的命令抓得到；文档串和注释里提到的不算
+    assert NOTIFY_NAMES.search(python_code_only("from .window_attention import request_attention\nrequest_attention()"))
+    assert NOTIFY_NAMES.search(python_code_only("import subprocess\nsubprocess.run(['osascript', '-e', 'x'])"))
+    assert not NOTIFY_NAMES.search(python_code_only('"""不要调 request_attention"""\ndef f():\n    """别发 osascript"""\n    # window_attention\n    return 1'))
+
+
 def test_the_four_top_notices_never_send_a_system_notification(monkeypatch):
-    """§15 的四类顶部提示（确认框、连续失败、没有回应、自己停了）本来就是因为中控不看顶栏才有的，最容易有人想「干脆发个系统通知」。"""
+    """四类顶部提示（确认框、连续失败、没有回应、自己停了）本来就是因为中控不看顶栏才有的，最容易有人想「干脆发个系统通知」。"""
     from app.pipeline_flash_remind import REMIND_INCIDENTS
     assert len(REMIND_INCIDENTS) == 4                          # 哪天加了第五类，这条要跟着补
     monkeypatch.delenv("TLT_FLASH_REMIND", raising=False)      # conftest 默认把提醒关了
@@ -350,15 +418,14 @@ def test_the_four_top_notices_never_send_a_system_notification(monkeypatch):
     assert _notification_commands(argvs) == []
 
 
-# ---- 3b. 批准在等、截止时间不进后端的 attention 名单（docs §7，设计 R1 第 3 条）----------------------------
+# ---- 3b. 批准在等、截止时间不进后端的 attention 名单----------------------------
 # 每天都有的「等你批准」要是进了后端 attention，名单天天不空，真要处理的事就被淹了。
 
 def test_approvals_and_the_cutoff_time_stay_out_of_the_backend_attention_list():
     """只钉后端：StatusTracker 算的 attention 名单里不放批准件数和截止时间。
 
-    前端那一半不在这里：有批准在等时，顶栏的闪购按钮和小格会变成「要处理」（web/flash.js 的 flashNeedsAttention，
-    设计 R1 第 3 条）；截止时间不让任何东西变色；两者都不发系统通知（见上一条）。前端那半没有 node 测试钉着，
-    等最终的头再写（裁决 1.3）。"""
+    前端那一半不在这里：有批准在等时，顶栏的闪购按钮和小格会变成「要处理」（web/flash.js 的 flashNeedsAttention）；
+    截止时间不让任何东西变色；两者都不发系统通知（见 3 里的 test_pending_approvals_and_the_cutoff_time_never_send_a_system_notification）。批准在等时的按钮由 tests/live-stop-offline.test.mjs 里的一条 node 测试钉着；截止时间不变色那一半没有 node 测试，等最终的头再写。"""
     from app.flash_sale import StatusTracker
     from tests.test_pipeline_flash import START_WALL, iso
     doc = dict(sample("running"), updated_at=iso(START_WALL), approvals_pending=3, cutoff_at="2026-10-29T23:30:00+08:00")
@@ -372,7 +439,8 @@ def test_approvals_and_the_cutoff_time_stay_out_of_the_backend_attention_list():
 
 # 注释里写「全局函数」「var 不会清掉它」这样的句子很常见（8 个文件都有），所以不是见到 function / var 就算：
 # 要像代码——function 后面跟（名字和）括号，var 后面跟「名字 =」，或者有 =>。
-CODE_WORDS = re.compile(r"\bfunction\s*\w*\s*\(|\bvar\s+\w+\s*[=;,]|=>")
+# 箭头函数只认 `) =>` 和 `名字 => {` / `名字 => (`：注释里写「状态 => 颜色」这样的说明不算代码。
+CODE_WORDS = re.compile(r"\bfunction\s*\w*\s*\(|\bvar\s+\w+\s*[=;,]|\)\s*=>|\b[A-Za-z_$][\w$]*\s*=>\s*[{(]")
 SCRIPT_SUFFIXES = (".js", ".mjs", ".html")
 MIN_WEB_FILES = 20                 # 写这条时 web/ 里是 17 个 .js + 3 个 .html；界面合并后只许多不许少
 
@@ -455,6 +523,16 @@ def test_stripping_comments_by_line_keeps_the_code_after_a_comment_that_mentions
     assert not [r for r in removed if CODE_WORDS.search(r)]
 
 
+def test_the_code_words_see_arrow_functions_but_not_an_arrow_in_prose():
+    """自检的自检：真的箭头函数认得出；注释里「状态 => 颜色」这样的说明不会误红，被它吞掉的真代码仍认得出。"""
+    assert CODE_WORDS.search("const f = (a) => a + 1;") and CODE_WORDS.search("list.map(x => { y(x); });")
+    assert not CODE_WORDS.search("// 状态 => 颜色：看 flash.js") and not CODE_WORDS.search("state => color")
+    code, removed = strip_comments("// 状态 => 颜色：看 flash.js\nx();\n")
+    assert code.strip() == "x();" and not [r for r in removed if CODE_WORDS.search(r)]
+    code, removed = strip_comments("/* 说明\nconst f = (a) => a;\n*/\nx();\n")      # 块注释吞掉了真代码：自检要红
+    assert [r for r in removed if CODE_WORDS.search(r)]
+
+
 def test_trailing_comment_is_cut_by_pairing_quotes_not_by_any_quote_seen():
     """纯函数自测：行尾 // 只在落进没闭合的字符串时才不剥（旧写法只要前面出现过一个引号就不剥）。"""
     cases = [
@@ -485,7 +563,7 @@ def test_the_comment_stripper_removes_prose_and_never_code_in_every_web_file():
     assert swallowed == []
 
 
-# ---- 4. 浮窗页不加载闪购脚本（docs §11）-----------------------------------------------------------
+# ---- 4. 浮窗页不加载闪购脚本-----------------------------------------------------------
 # 只认闪购自己的标识（web/flash.js 实际导出的名字、flash_sale、flash_control、flash.js），不查任意的 flash 字样；
 # 内联脚本、子目录里的脚本都不抛错；从浮窗页直接加载的脚本再往下多跟一层。
 
@@ -586,7 +664,7 @@ def test_the_float_page_check_copes_with_inline_scripts_subfolders_and_a_second_
     assert referenced_scripts("import x from './b.js'; s.src = '/static/c.js?v=1';") == ["./b.js", "/static/c.js"]
 
 
-# ---- 5. 页面不直连闪购的 9333/9334；闪购的渲染脚本不发请求、不发系统通知（docs §1、§11）-----------------------
+# ---- 5. 页面不直连闪购的 9333/9334；闪购的渲染脚本不发请求、不发系统通知-----------------------
 # 页面直连的话，后端那一整套「发之前看状态、读密钥只给后端」就绕过去了。
 
 DIRECT = re.compile(r"(?i)(?:https?|wss?)://[^\s\"'`]*933[34]|(?:localhost|127\.0\.0\.1):933[34]/")
@@ -633,6 +711,8 @@ def test_no_page_script_talks_to_the_helpers_ports_and_flash_scripts_make_no_req
     for path in files:
         code, _removed = stripped(path)
         problems += port_problems(path, code)
+        if re.search(r"\bNotification\b", code):           # 任何页面脚本都不发系统通知，不只闪购的
+            problems.append(path.name + "：出现 Notification")
     flash = flash_scripts()
     assert flash, "没有任何 flash*.js，这条就测了个空"
     for path in flash:
@@ -652,10 +732,11 @@ def test_the_port_check_catches_the_usual_ways_of_reaching_the_helper_directly()
     assert NETWORK.search("new Notification('x')") and NETWORK.search("fetch(u)") and not NETWORK.search("flashFetchCount")
 
 
-# ---- 5b. 闪购的数据不经 innerHTML（docs §11）---------------------------------------------------------
+# ---- 5b. 闪购的数据不经 innerHTML---------------------------------------------------------
 # 商品标题、记录正文是闪购助手从 TikTok 页面抄来的字，进页面只能走 textContent。字样检查，挡不住存心绕的。
 
-HTML_SINKS = re.compile(r"\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b|\bdocument\.write(?:ln)?\s*\(|\bsrcdoc\b")
+HTML_SINKS = re.compile(r"\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b|\bdocument\.write(?:ln)?\s*\(|\bsrcdoc\b"
+                        r"|\bDOMParser\b|\bcreateContextualFragment\b|\bparseFromString\b")
 
 
 def test_flash_data_never_goes_through_innerHTML():
@@ -677,7 +758,7 @@ def test_flash_data_never_goes_through_innerHTML():
     assert problems == []
 
 
-# ---- 6. 测试夹具和样例里只有编出来的名字（docs §12、§13）-----------------------------------------
+# ---- 6. 测试夹具和样例里只有编出来的名字-----------------------------------------
 
 def _fixture_docs():
     return {path.name: json.loads(path.read_text(encoding="utf-8")) for path in sorted(FIXTURES.glob("*.json"))
@@ -695,16 +776,30 @@ def fixture_problems(docs):
                 bad.append("{}：shop {!r}".format(name, product.get("shop")))
         if doc.get("shop") not in (None, "example_shop"):
             bad.append("{}：shop {!r}".format(name, doc.get("shop")))
+        for alert in doc.get("alerts") or []:
+            bad += record_name_problems(str(alert.get("text")), name)
     return bad
 
 
 def test_the_flash_fixtures_hold_only_made_up_titles_and_the_example_shop():
     docs = _fixture_docs()
     assert len(docs) >= 6 and sum(len(d.get("products") or []) for d in docs.values()) > 20
+    assert sum(len(d.get("alerts") or []) for d in docs.values()) > 5, "夹具里没有记录正文，这半条就测了个空"
     assert fixture_problems(docs) == []
+    bad = dict(docs["running.json"], alerts=[{"text": "❌ Real Shoes: 续开后出现提示"}])
+    assert fixture_problems({"x.json": bad})                      # 自测：记录正文里的商品名不带 (Fictional) 要红
 
 
-NODE_TITLE = re.compile(r"\btitle:\s*([\"'`])(.*?)\1")
+NODE_TITLE = re.compile(r"""["']?\btitle["']?\s*:\s*(["'`])(.*?)\1""")        # 键带不带引号都认：从 JSON 粘来的常带引号
+# 记录正文：「❌ 商品名: 说明」这种，开头是个符号，商品名在第一个冒号之前
+RECORD_TEXT = re.compile(r"""\btext["']?\s*:\s*(["'`])(.*?)\1""")
+RECORD_NAME = re.compile(r"^[^\w\s]+\s*([^:：]+?)\s*[:：]")
+
+
+def record_name_problems(text, where):
+    """记录正文里取出的商品名也要带 (Fictional)。没有「符号 商品名:」这种形状的句子（如「✅ 已批准这种弹窗…」）不查。"""
+    name = RECORD_NAME.match(text)
+    return ["{}：记录正文里的商品名 {!r}".format(where, name.group(1))] if name and "(Fictional)" not in name.group(1) else []
 
 
 def node_title_problems(text, name):
@@ -725,6 +820,41 @@ def test_the_node_tests_hold_only_made_up_product_titles():
         text = path.read_text(encoding="utf-8")
         seen += len([m for m in NODE_TITLE.finditer(text) if "(Fictional)" in m.group(2)])
         problems += node_title_problems(text, path.name)
-    assert seen >= 6, "一个带 (Fictional) 的标题都没扫到，这条就测了个空"
+    records = 0
+    for path in files:
+        for m in RECORD_TEXT.finditer(path.read_text(encoding="utf-8")):
+            records += 1 if RECORD_NAME.match(m.group(2)) else 0
+            problems += record_name_problems(m.group(2), path.name)
+    assert seen >= 1, "只扫到 {} 个带 (Fictional) 的标题，这条就测了个空".format(seen)
+    assert records >= 1, "一条带商品名的记录正文都没扫到，记录正文这半条就测了个空"
     assert problems == []
     assert node_title_problems('product({ title: "Real Shoes" })', "x") and not node_title_problems('title: "闪购 · 要处理"', "x")
+    assert node_title_problems('{"title": "Real Shoes"}', "x") and node_title_problems("{'title': 'Real Shoes'}", "x")
+    assert record_name_problems("❌ Real Shoes: 续开后出现提示", "x") and not record_name_problems("❌ Toner Mist (Fictional): 续开", "x")
+    assert not record_name_problems("✅ 已批准这种弹窗，以后自动确认", "x") and not record_name_problems("x", "x")
+
+
+# ---- 7. 一键更新不动 logs/ ------------------------------------------------------------------------
+# 本机动作记录（logs/actions-*.jsonl）和闪购拉起记录（logs/flash-launcher.json）都在 logs/ 里：它们不进仓库，
+# 一键更新（快进式合并）也碰不到它们；更新只许丢弃已跟踪文件的改动（git checkout -- .），不许清未跟踪的文件。
+
+@pytest.mark.parametrize("name", ["logs/actions-20261217.jsonl", "logs/flash-launcher.json"])
+def test_the_action_record_and_the_launch_record_are_ignored_by_git(name):
+    """用 git check-ignore --no-index 问 git 本身（和 test_gitignore_secrets.py 同一个写法）。"""
+    try:
+        done = subprocess.run(["git", "check-ignore", "--no-index", "-q", "--", name], cwd=str(ROOT),
+                              capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        pytest.skip("没有可用的 git")
+    if done.returncode == 128:
+        pytest.skip("{} 不在 git 仓库里".format(ROOT))
+    assert done.returncode == 0, name + " 没被 .gitignore 盖住"
+
+
+def test_the_updater_never_cleans_untracked_files_or_hard_resets():
+    """字样检查：app/updater.py 剥掉注释和文档串后，不出现 git clean、reset --hard。（checkout -- . 是允许的：只动已跟踪的文件。）"""
+    code = python_code_only((ROOT / "app" / "updater.py").read_text(encoding="utf-8"))
+    assert "merge" in code and "--ff-only" in code, "没读到更新的代码，这条就测了个空"
+    found = re.search(r"git\s+clean|\bclean\s+-[a-z]*[fdx]|reset\s+--hard|[\"']clean[\"']|[\"']--hard[\"']", code)
+    assert not found, "app/updater.py 出现 " + repr(found.group(0))
+    assert re.search(r"reset\s+--hard", python_code_only("steps = ['git reset --hard']"))      # 自测

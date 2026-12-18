@@ -217,6 +217,7 @@ def test_the_disk_cleanup_does_not_list_or_delete_the_action_files(tmp_path):
     from app import diskspace
     log, _ = make(tmp_path)
     log.write("seen", action="stop", event="done")
+    assert list((tmp_path / "rec").glob("actions-*.jsonl"))     # 防空转：记录文件真的写出来了
     found = diskspace._log_files(tmp_path / "rec", None)
     assert found == []
 

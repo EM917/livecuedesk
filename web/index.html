@@ -431,8 +431,9 @@
               <span class="tv"><span id="captions-tile-lang" class="tile-line"></span><span id="engine-active" class="tile-line"></span></span>
             </button>
             <div id="engine-body" class="tile-area hidden" role="region" aria-labelledby="engine-tile-name">
+              <h4 id="engine-title" class="set-sub" data-en="Translation Engine">翻译引擎</h4>
               <div class="engine-row">
-                <select id="engine-select">
+                <select id="engine-select" aria-labelledby="engine-title">
                   <option value="auto" data-en="Automatic (local first, otherwise Google)">自动（优先本地，没有就用 Google）</option>
                   <option value="hymt2" data-en="Local Hy-MT2 1.8B">本地 Hy-MT2 1.8B</option>
                   <option value="hymt2-7b" data-en="Local Hy-MT2 7B (more accurate, uses more memory)">本地 Hy-MT2 7B（更准，更吃内存）</option>
@@ -615,7 +616,7 @@
               </span>
               <span class="set-name" data-en="Startup Check">启动自检</span>
               <span id="sc-summary" class="set-value" data-en="Checking…">自检中…</span>
-              <span id="sc-toggle" class="set-chevron" aria-hidden="true"></span>
+              <span id="sc-toggle" class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <ul id="sc-list" class="sc-list set-body hidden"></ul>
           </div>
@@ -636,7 +637,7 @@
               </span>
               <span class="set-name" data-en="Transcripts">字幕记录</span>
               <span id="transcript-summary" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
+              <span class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <div id="transcript-body" class="set-body hidden">
               <p class="set-note"
@@ -665,7 +666,7 @@
               </span>
               <span class="set-name" data-en="Session Recap">每场回顾</span>
               <span id="recap-summary" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
+              <span class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <div id="recap-body" class="set-body hidden">
               <select id="recap-select" aria-label="选择场次" data-en-aria-label="Choose a session"></select>
@@ -687,7 +688,7 @@
               </span>
               <span class="set-name" data-en="Storage">磁盘空间</span>
               <span id="disk-summary" class="set-value"></span>
-              <span id="disk-toggle" class="set-chevron" aria-hidden="true"></span>
+              <span id="disk-toggle" class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <div id="disk-body" class="disk-body set-body hidden">
               <div id="disk-list" class="disk-list"></div>
@@ -717,7 +718,8 @@
                    哪一段露出来按 <html lang> 二选一（style.css .zh-page-only / .en-page-only） -->
               <span class="set-name"><span data-en="App Language">界面语言</span> · <span id="lang-head-en" class="zh-page-only" lang="en" translate="no">Language</span><span id="lang-head-zh" class="en-page-only" lang="zh-CN" translate="no">界面语言</span></span>
               <span id="lang-summary" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
+              <!-- 箭头和别的行一样（#i-right 的路径）；这一张卡片里不引用 sprite（tests/i18n.test.mjs 钉着），所以直接写路径 -->
+              <span class="set-chevron" aria-hidden="true"><svg class="i" viewBox="0 0 16 16"><path d="M6.25 4.5 9.75 8l-3.5 3.5"/></svg></span>
             </button>
             <div id="lang-body" class="set-body hidden">
               <select id="ui-lang-select" aria-labelledby="lang-head">

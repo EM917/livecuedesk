@@ -520,6 +520,12 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.open .cond-first.cond-head.dismissible { padding-right: 120px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
+/* 只有一条、它折着（带「显示全部步骤 / 收起」）时：右边那个箭头不画，那一条里已经有自己的开关；
+   有「另有 N 条」或已展开（「收起」）时照旧。条的右内边距也还给正文 */
+.conditions:not(.has-label):not(.open) .cond-toggle { display: none; }
+.conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head { padding-right: 16px; }
+.conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head.dismissible { padding-right: 44px; }
+.conditions.has-toggle:not(.has-label):not(.open) .cond-first .incident-close { right: 12px; }
 
 /* 一条：左边灯（画在 .cond-head 上），后面是正文；冒号前的标题用状态色 */
 .cond {
@@ -956,7 +962,13 @@ body.home #share-btn, body.home #flash-btn { display: none; }
    超过 20 秒灯是「不知道」（虚线圈），字写「—」（只是样式：元素里的字、title、aria-label 照旧），「记录与系统 > 启动自检」那一行的
    摘要同样。卡片和自检结论照样点得开 */
 body.reconnecting .tile .tile-state, body.offline .tile .tile-state,
-body.reconnecting #selfcheck-verdict-text, body.offline #selfcheck-verdict-text { color: var(--text-3); }
+body.reconnecting #selfcheck-verdict-text, body.offline #selfcheck-verdict-text,
+body.reconnecting .tile .tv, body.reconnecting #records .set-value { color: var(--text-3); }
+/* 前 20 秒变淡换色用 300ms（同直播画面小格的状态字）；减少动态效果时不过渡 */
+.tile .tv, #records .set-value { transition: color 300ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .tile .tv, #records .set-value { transition: none; }
+}
 body.offline .tile .ts .lamp, body.offline #selfcheck-verdict-lamp {
   background: none; box-shadow: none; border: 1.5px dashed var(--text-3); box-sizing: border-box;
 }
@@ -1527,6 +1539,7 @@ body:not(.home) .copyright.noting #app-version {
 .flash-detail { margin-top: 2px; }
 .flash-line { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
 .flash-line.attn { color: var(--attention); }
+#flash-detail .flash-line.attn { font-size: var(--fs-body); }   /* 要处理的句子 14px，和主句一样醒目；粗细不变 */
 .flash-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .flash-summary { margin-top: 6px; font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
 /* 摘要的每一段（flash.js renderFlashPanel）：放不下时整段换到下一行，不从「两轮之间 1」中间折开；一段比一行还宽才在段里折 */
@@ -1914,6 +1927,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    说明一律次要字色（红级黄级都是）：黄和红只留在标签字、左边线上。「·」前面用不换行空格，贴着标签，折行不会落到行首 */
 .guard-line { margin-top: 1px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); overflow-wrap: anywhere; }
 .guard-line .guard-pill:not(.weak) { padding-left: 0; }   /* 第二行从名字同一条左边线起，不再缩进胶囊的内边距 */
+.guard-line .guard-pill:not(.weak) { padding-right: 0; }  /* 右边也不留：「·」前面只剩一个不换行空格，不是 10px 的空 */
 .guard-sep { color: var(--label-2); }
 .guard-note { color: var(--label-2); }
 /* 红级那条的说明行不再用红字：红只留在那一条自己的标签（胶囊）和左边线上（设计第 14 条），字色和非红级那行一样 */
@@ -2207,6 +2221,8 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    各让出 16 和 8，1000 宽英文回到 40 以上。≥1200 的样子不动 */
 @media (min-width: 860px) and (max-width: 1199.98px) {
   .status-text { --handle-gap: 3px; }
+  /* 连接中、重连（没有已播时长，也就没有「·」）时状态词和主播名之间用 8px：3px 是为「时长 + 主播名」最坏数据放得下留的 */
+  .status-text:not(.has-elapsed) { --handle-gap: 8px; }
   .chip { padding: 0 8px; }
   .strip-vr { margin: 0 6px; }
   /* 1000 宽最坏数据（英文）上面两处省下来以后还差 4px 到 40：状态条两边的内边距 16 → 12，又让出 8（两头各 4） */
@@ -2278,6 +2294,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 @media (max-width: 599.98px) {
   .strip { flex-wrap: wrap; align-content: center; row-gap: 6px; padding: 0 12px; }
   .strip-status { flex: 1 0 100%; }
+
   .chips { margin-left: 0; }
   .strip-actions { margin-left: auto; }
   .stage-head { padding-left: 16px; padding-right: 12px; }
@@ -2287,6 +2304,12 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   .live-frame .frame-head { margin-left: 8px; margin-right: -20px; }
   /* 框里的原文不小于历史里的原文（这一档默认字号 26，0.42 倍只有 11px） */
   .live-original { font-size: max(calc(var(--sub-size) * 0.42), calc(14px * var(--cap-scale))); }
+}
+/* 首页 450–599：字标 + 状态词放得下时，右边的中英切换和它同一行（放不下 flex-wrap 自己折下去；窄于 450 照旧两行、88px）。
+   这一档首页的状态条按内容高、最矮 52px，不再多出一条只放切换的空带 */
+@media (min-width: 450px) and (max-width: 599.98px) {
+  body.home .strip-status { flex: 0 1 auto; }
+  body.home .strip { height: auto; min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
 }
 
 /* ---------- 首页（第三步）：样子 ----------
@@ -2365,6 +2388,10 @@ body.offline .verdict-text { text-decoration: none; }
 .tile .ti { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); }
 .tile .ti .go { width: var(--sp-7); height: var(--sp-7); }
 .tile .tn { margin-top: var(--sp-5); font-size: var(--fs-body); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+/* 860–900：英文「Banned-Term Alerts」这一档会折成两行（量过，约 880 以下），那张卡片的灯就比别的低一行：卡片名统一留两行的高（断点不动） */
+@media (min-width: 860px) and (max-width: 900px) {
+  .tile .tn { min-height: 2.5em; }
+}
 .tile .ts { display: flex; align-items: flex-start; gap: var(--sp-4); margin-top: var(--sp-2); font-size: var(--fs-callout); line-height: 1.4; }
 .tile .ts .lamp { margin-top: calc((1.4em - var(--lamp)) / 2); }
 .tile .tile-state { min-width: 0; overflow-wrap: anywhere; }
@@ -2383,6 +2410,9 @@ body.offline .verdict-text { text-decoration: none; }
 }
 .tile-area > :first-child { margin-top: 0; }
 .tile-area .set-sub { margin: var(--sp-2) 0 var(--sp-2); font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
+/* 字幕卡片展开区里「翻译引擎」的小标题：上面离「字幕译成」12px、下面离引擎下拉 6px；它排在最前面时（不在首页）不留上边 */
+#engine-title { margin: var(--sp-6) 0 var(--sp-3); }
+#engine-title:first-child { margin-top: 0; }
 .tile-area .flash-remind { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--hairline); }
 .tile-area .flash-remind > .set-sub { margin-top: 0; }
 /* 手机同看的展开区：#share-panel 自己的标题行和卡片名重复，只留成一行小字（名字、ⓘ、状态）不再当标题，内容一点没动 */
@@ -2401,6 +2431,25 @@ body.offline .verdict-text { text-decoration: none; }
 /* 记录与系统：不是卡片，是一条发丝线下面的列表；左边没有图标；行可以长高，摘要折行靠右不截断 */
 #records .group { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; border-top: 1px solid var(--hairline); }
 #records .set-icon { display: none; }
+/* 启动自检那一行：左边的图标方块整列不画，但这一行的状态要有灯。灯画在摘要前面，8px，颜色跟 #sc-icon 上 app.js setSelfcheckIcon
+   写的类（green 绿、orange 黄、red 红、gray 空心；#sc-icon 排在摘要前面，用 ~ 认）；和本机后台断开超过 20 秒是虚线圈。
+   尺寸一律 px：断线时 #sc-summary 的字号是 0，em 会塌成 0 */
+#sc-summary::before {
+  content: ""; display: inline-block; flex: none; box-sizing: border-box; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%;
+  background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2);
+}
+#sc-icon.green ~ #sc-summary::before { background: var(--on); box-shadow: none; }
+#sc-icon.orange ~ #sc-summary::before { background: var(--attention); box-shadow: none; }
+#sc-icon.red ~ #sc-summary::before { background: var(--critical); box-shadow: none; }
+body.offline #sc-icon ~ #sc-summary::before { background: none; box-shadow: none; border: 1.5px dashed var(--text-3); }
+/* 点了取景框右上角的自检结论滚到这一行时，「记录与系统」这个标题（在它上面）正好落在状态条（或状态行）下面，不是露半截下拉 */
+#selfcheck { scroll-margin-top: 32px; }
+/* 每行末尾的箭头：和卡片右上角同一个（#i-right，14px 的框，index.html 里 .set-chevron 里的 svg）；右边留 4px（行自己的 2px 加这里的 2px） */
+#records .set-chevron {
+  display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; margin-right: var(--sp-1);
+  background: none; -webkit-mask: none; mask: none; color: var(--text-2);
+}
+#records .set-chevron .i { width: 14px; height: 14px; }
 #records .set-item { border-bottom: 1px solid var(--hairline); }
 #records .set-item + .set-item::before { display: none; }
 #records .set-row { padding: var(--sp-3) var(--sp-1) var(--sp-3) var(--sp-4); gap: var(--sp-6); font-size: 15px; }

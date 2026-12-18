@@ -320,4 +320,27 @@ for (const lang of ["zh", "en"]) {
     const calmPage = fresh();
     assert.ok(!expanded(calmPage, "captions"), "没回退：不自动开");
   });
+
+  test(name("闪购在跑、首页选中着闪购卡片：引擎回退自动选中字幕卡片 → 闪购卡片收起，但闪购本身照旧在跑、一条停或继续的指令都没发"), () => {
+    const page = fresh();
+    assert.equal(page.el("flash-tile-state").textContent !== "", true, "闪购卡片有状态字");
+    page.el("flash-tile").click();                            // 选中闪购卡片
+    assert.ok(expanded(page, "flash"));
+    const before = {
+      word: page.el("flash-tile-state").textContent, lamp: page.el("flash-tile-lamp").className,
+      dockCls: page.el("flash-btn").className, dockTitle: page.el("flash-btn").title, tileCls: page.el("flash-tile").className,
+    };
+    const sentBefore = page.sent.length;
+    page.push({ type: "engine", engine: "hymt2", keys: {}, active: "google", active_label: "Google",
+      note: "Local model unavailable, using Google." });      // 引擎被回退
+    assert.ok(expanded(page, "captions"), "字幕卡片自动选中");
+    assert.ok(!expanded(page, "flash"), "闪购卡片收起（一次只开一张）");
+    const after = page.sent.slice(sentBefore);
+    assert.equal(after.filter((m) => m.type === "flash_control").length, 0, "没发过任何 flash_control（停、继续、开始）：" + JSON.stringify(after));
+    assert.equal(page.sent.filter((m) => m.type === "flash_control").length, 0);
+    assert.equal(page.el("flash-tile-state").textContent, before.word, "闪购状态字照旧");
+    assert.equal(page.el("flash-tile-lamp").className.replace(/\bsel\b/g, "").trim(), before.lamp.replace(/\bsel\b/g, "").trim(), "灯照旧");
+    assert.equal(page.el("flash-btn").className, before.dockCls, "停靠栏小格照旧");
+    assert.equal(page.el("flash-btn").title, before.dockTitle);
+  });
 }

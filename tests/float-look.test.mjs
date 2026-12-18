@@ -328,5 +328,5 @@ test("「回到主窗口」：能选中按钮的规则只有这几种——定�
   }
   for (const [where, n] of Object.entries(perMedia)) if (n > 1) bad.push(where + " 里 .f-end-back 写了 " + n + " 条");
   for (const [state, n] of Object.entries(perState)) if (n > 1) bad.push(".f-end-back:" + state + " 写了 " + n + " 条");
-  assert.deepEqual(bad, []);
+  assert.deepEqual(bad, [], "能选中按钮的规则里有不许的写法（会盖掉上面查的那条）");
 });

@@ -473,6 +473,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.empty { display: none; }
 /* 各条放在 #cond-list 里，展开时是它在里面滚（「收起」在滚动区外面，不跟着滚走、也不盖住滚过来的条） */
 .cond-list { display: flex; flex-direction: column; }
+/* 收着时只有第一条，但它自己可以很长（出错的长说明展开「显示全部步骤」）：同样最高四成、在里面滚，不让整页跟着长高（首页 420×480 量出来的） */
+.cond-list { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
 .conditions.open .cond-list { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
 /* 展开后超过四成高时在里面滚，不许把各条压扁（竖排弹性容器默认会按比例缩每一条，字就叠到下一条上）。
    display: contents 里的每一条 .incident 也是这个容器的直接项，一样不缩 */

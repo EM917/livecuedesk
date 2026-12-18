@@ -978,7 +978,7 @@ if (typeof document !== "undefined") {
       captionsById = Object.create(null);
       commentsById = Object.create(null);
       lastRetranslateTapAt = Object.create(null);   // 新的一场：seq 从头计，旧的冷却时间戳不该跟过来
-      if (alertList) { alertList.innerHTML = ""; alertList.classList.remove("more"); }
+      if (alertList) alertList.innerHTML = "";
       if (captionList) captionList.innerHTML = "";
       if (commentList) commentList.innerHTML = "";
       if (alertCountEl) alertCountEl.textContent = "0";
@@ -1282,18 +1282,8 @@ if (typeof document !== "undefined") {
       if (alertBadge && !alertList.children.length) alertBadge.classList.add("hidden");
       paintAlertBadge();
     }
-    // 报警列表装不下、要在里面滚时加 .more（viewer.css：上下各 24px 渐隐）。先摘掉类再量：带着类时内边距多出的 48px 会让「装不装得下」量歪。只是显示
-    function paintAlertFade() {
-      if (!alertList) return;
-      alertList.classList.remove("more");
-      if (alertList.scrollHeight > alertList.clientHeight + 1) alertList.classList.add("more");
-    }
-    if (typeof window !== "undefined") {
-      ["resize", "orientationchange", "pageshow"].forEach(function (name) { window.addEventListener(name, paintAlertFade); });
-    }
     // 报警小格的颜色：还列着的报警里最重的那一档（纯函数 alertBadgeTone）。只改样子
     function paintAlertBadge() {
-      paintAlertFade();
       if (!alertBadge) return;
       var tiers = Object.keys(alertsById).map(function (key) { return alertsById[key].msg.tier; });
       var tone = alertBadgeTone(tiers);
@@ -1525,7 +1515,7 @@ if (typeof document !== "undefined") {
     }
     // 弹幕那一行：灯 + 「弹幕」 + 状态字（收起时后面接「· 新 N 条」）。灯只说弹幕这一路：连上绿；连接中、暂时不可用黄；
     // 没连空心（同主窗口）。这台手机自己没连着的时候不知道弹幕的情况：灯空心，字写「弹幕连接中…」（第一次连）或
-    // 留空（重连、被拒；补改：「未连接」会被读成中控那边坏了），不留着断开前的「已连接」。只是显示
+    // 「弹幕未连接」（重连、被拒），不留着断开前的「已连接」。只是显示
     function paintCommentHead() {
       var word, tone;
       if (connState !== "connected") {

@@ -200,13 +200,12 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 /* 列表两边各伸出 16px 再各补回 16px 内边距：取消按钮的 -14px 外边距（让 44px 的点击区贴着右边缘）落在列表自己的内边距里，
    不再把列表撑出 14px 的横向滚动（页面扫描 ph-* 量出来的：往旁边一划，卡片整体左移，分级小标签被切掉一半） */
 /* 上限跟屏高挂钩（补改必 2）：先写 vh 的（老浏览器认），再写 dvh 的（Safari 15.4 起认）。640 = 有一条常驻提示时，顶栏、提示、抬头、
-   字幕区 160、弹幕行、底栏加起来的高；屏越矮列表越先缩，但不矮过 144px（滚动条里还看得到一条半），不高过 40vh。
-   不改回 overflow:hidden：最坏数据会被裁掉 */
+   字幕区 160、弹幕行、底栏加起来的高；屏越矮列表越先缩，但不矮过 144px，不高过 40vh。box-sizing 是 border-box，上下各 24px 的内边距算在
+   max-height 里。不改回 overflow:hidden：最坏数据会被裁掉 */
+/* 上下各 24px 静态渐隐（遮罩一直在，不看装不装得下，同字幕区三.1）：列表到了上限、在里面滚时，内容从渐隐底下过，表示上下还有。
+   内边距同样 24px，滚到头时第一条、最后一条不落在渐隐里。只有一两条报警时多出来的这点空是这么做的代价 */
 .alert-list { max-height: 40vh; max-height: clamp(144px, calc(100vh - 640px), 40vh); max-height: clamp(144px, calc(100dvh - 640px), 40vh);
-  overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px -16px 0; padding: 0 16px; }
-/* 列表装不下、要在里面滚时（viewer.js paintAlertFade 加 .more）：上下各 24px 静态渐隐，表示上下还有；内边距同样 24px，
-   滚到头时第一条、最后一条不落在渐隐里。装得下的时候不画，也不占这 48px */
-.alert-list.more { padding-top: 24px; padding-bottom: 24px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px -16px 0; padding: 24px 16px;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
           mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .alert-item { padding: 8px 0 10px; border-top: 1px solid var(--hairline); }

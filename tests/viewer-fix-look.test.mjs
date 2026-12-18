@@ -4,10 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { runViewer, hello, VIEWER_CSS, VIEWER_HTML } from "./viewer-dom.mjs";
+import { runViewer, hello, VIEWER_CSS, VIEWER_HTML, VIEWER_JS } from "./viewer-dom.mjs";
 
 const CSS = VIEWER_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
-const T = 1765972800;
 
 // 选择器恰好是 selector（整条选择器列表里含它）的所有规则，按先后排；@media 里的不算
 function rules(selector) {
@@ -44,32 +43,16 @@ test("必 2：报警列表的上限跟屏高挂钩（clamp + dvh，前面带 vh 
   assert.ok(floor >= 96 && floor <= 200, "下限 " + floor + "px：不会把列表缩到一条都看不全");
 });
 
-test("必 2：报警列表在里面滚时（.more）上下各 24px 静态渐隐，内边距也留 24px；两种前缀都写；装得下时不画", () => {
-  const more = body(".alert-list.more");
-  assert.match(more, /-webkit-mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 24px,\s*#000 calc\(100% - 24px\),\s*transparent\)/);
-  assert.match(more, /(^|;|\s)mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 24px,\s*#000 calc\(100% - 24px\),\s*transparent\)/);
-  assert.match(more, /padding-top:\s*24px/);
-  assert.match(more, /padding-bottom:\s*24px/);
-  assert.ok(!/mask-image/.test(body(".alert-list")), "平时（装得下）不带遮罩");
-  assert.ok(!/animation|transition/.test(more), "静态的，不动");
+test("必 2：报警列表一直带上下各 24px 的静态渐隐（两种前缀）和 24px 内边距，不靠 JS 加类", () => {
+  const b = body(".alert-list");
+  assert.match(b, /-webkit-mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 24px,\s*#000 calc\(100% - 24px\),\s*transparent\)/);
+  assert.match(b, /(^|;|\s)mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 24px,\s*#000 calc\(100% - 24px\),\s*transparent\)/);
+  assert.match(b, /padding:\s*24px 16px(;|$)/, "上下 24px、左右 16px");
+  assert.ok(!/animation|transition/.test(b), "静态的，不动");
+  assert.ok(!rules(".alert-list.more").length, "不再有 .more 这个类");
+  assert.ok(!/\.more\b|paintAlertFade/.test(VIEWER_JS), "viewer.js 里没有加 .more 的代码");
+  assert.match(CSS, /\*,\s*\*::before,\s*\*::after\s*\{[^}]*box-sizing:\s*border-box/, "内边距算在 max-height 里");
 });
-
-for (const lang of ["zh", "en"]) {
-  test(lang + "：报警列表装不下才加 .more，装得下就摘掉", () => {
-    const page = hello(runViewer({ lang }));
-    const list = page.el("alert-list");
-    const alert = (n) => ({ type: "alert", alert_id: "a" + n, tier: "exact", term: "cura", ts: T + n, context: "esta crema cura", context_zh: "这款面霜能治" });
-    list.scrollHeight = 500; list.clientHeight = 200;
-    page.push(alert(1));
-    assert.ok(list.classList.contains("more"), "内容比框高：加 .more");
-    list.scrollHeight = 120; list.clientHeight = 120;
-    page.push(alert(2));
-    assert.ok(!list.classList.contains("more"), "装得下：摘掉");
-    list.scrollHeight = 500; list.clientHeight = 200;
-    page.push(alert(3));
-    assert.ok(list.classList.contains("more"));
-  });
-}
 
 test("一.2：弹幕展开的列表高度跟屏高挂钩（同报警列表的规矩），顶上 24px 静态渐隐，在里面滚", () => {
   const mh = values(".comment-list", "max-height");

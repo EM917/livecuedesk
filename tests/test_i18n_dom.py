@@ -2447,10 +2447,14 @@ def test_home_tile_area_opens_right_under_its_own_row_at_full_width(dom, name):
     if key == "captions":     # 「字幕译成」那几个字：搬进展开区时只搬了下拉也不行——标签要露着、字不截、右边不超出展开区
         label = one[".ctl-text"]
         need(_vis(label) and _fits_text(label) and label["width"] > 20, "「字幕译成」标签没露出、被截或太窄 {}".format(label))
+        need(_vis(label) and label["opacity"] >= 0.99 and label["visibility"] == "visible",
+             "「字幕译成」标签透明或不可见（opacity {} / visibility {}）{}".format(label["opacity"], label["visibility"], label))
         need(_vis(label) and label["left"] >= area["left"] - 1 and label["right"] <= area["right"] + 1 and label["top"] >= area["top"] - 1,
              "「字幕译成」标签出了展开区 {} / {}".format(label, area))
         title, engine = one["#engine-title"], one["#engine-select"]     # 「翻译引擎」小标题：露着、字不截、在引擎下拉上面
         need(_vis(title) and _fits_text(title) and title["width"] > 20, "「翻译引擎」小标题没露出、被截或太窄 {}".format(title))
+        need(_vis(title) and title["opacity"] >= 0.99 and title["visibility"] == "visible",
+             "「翻译引擎」小标题透明或不可见（opacity {} / visibility {}）{}".format(title["opacity"], title["visibility"], title))
         need(_vis(title) and _vis(engine) and title["bottom"] <= engine["top"] + 1, "「翻译引擎」小标题该在引擎下拉上面 {} / {}".format(title, engine))
         need(_vis(title) and title["left"] >= area["left"] - 1 and title["right"] <= area["right"] + 1 and title["top"] >= area["top"] - 1,
              "「翻译引擎」小标题出了展开区 {} / {}".format(title, area))

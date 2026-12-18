@@ -94,7 +94,7 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("缓存号：viewer.css、viewer.js 都是 v=12", () => {
+test("缓存号：viewer.css 是 v=12、viewer.js 是 v=13（弹幕行中文状态字改短，合并后 2b 第 8 条）", () => {
   assert.match(VIEWER_HTML, /viewer\.css\?v=12"/);
-  assert.match(VIEWER_HTML, /viewer\.js\?v=12"/);
+  assert.match(VIEWER_HTML, /viewer\.js\?v=13"/);
 });

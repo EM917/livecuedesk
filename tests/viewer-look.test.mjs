@@ -359,7 +359,7 @@ test("顶上有标志和字标；底栏贴底；缓存号跟着改了（viewer.c
   assert.equal(decls(".bottom-bar").bottom, "0");
   assert.equal(decls(".top-bar").position, "sticky");
   assert.match(VIEWER_HTML, /href="\/v\/viewer\.css\?v=12"/);
-  assert.match(VIEWER_HTML, /src="\/v\/viewer\.js\?v=12"/);
+  assert.match(VIEWER_HTML, /src="\/v\/viewer\.js\?v=13"/);
 });
 
 // ---- 最怕 5：不多露 --------------------------------------------------------------------------------
@@ -377,7 +377,7 @@ const PHONE_IDS = [
 test("（最怕 5）手机页的元素清单一个不多；只加载自己的样式和脚本", () => {
   assert.deepEqual(htmlElements().map((e) => e.id).sort(), PHONE_IDS.slice().sort());
   const links = VIEWER_HTML.match(/(?:href|src)="[^"]*"/g);
-  assert.deepEqual(links, ['href="/v/icon.png?v=2"', 'href="/v/viewer.css?v=12"', 'src="/v/viewer.js?v=12"']);
+  assert.deepEqual(links, ['href="/v/icon.png?v=2"', 'href="/v/viewer.css?v=12"', 'src="/v/viewer.js?v=13"']);
   assert.equal((VIEWER_HTML.match(/<script\b/g) || []).length, 1);
   assert.ok(!/<form\b|<input\b|<select\b|<textarea\b|<iframe\b/.test(VIEWER_HTML), "手机页没有输入框和表单：只看");
 });

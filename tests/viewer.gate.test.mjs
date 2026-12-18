@@ -298,7 +298,7 @@ test("pick 调用点：持续提示和译文失败的原因，英文页用 *_en�
     });
     assert.deepEqual(incidentText(page), [text]);
     const card = page.elements["caption-list"].children[0];
-    const trans = card.children[2];
+    const trans = card.children[1];   // 新界面译文在上：时间行、译文、原文、重译
     assert.equal(trans.className, "cap-trans");
     assert.ok(trans.textContent.includes(why), trans.textContent);
   }

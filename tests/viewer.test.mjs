@@ -12,15 +12,25 @@ const require = createRequire(import.meta.url);
 const V = require("../web/viewer.js");
 
 // ---- statusText ----
-test("statusText 覆盖 8 个状态", () => {
+// 被拒的几种（denied / nokey / full）以前是一整句塞在胶囊里；新界面拆成两半：statusText 是前半句（顶栏和取景框的标题），
+// statusNext 是后半句（取景框的第二行，该怎么办）。两半用「，」接起来就是原来那一整句
+test("statusText 覆盖 8 个状态；被拒的几种拆成两半，接起来是原来的整句", () => {
   assert.equal(V.statusText("connecting"), "连接中…");
   assert.equal(V.statusText("connected"), "已连接");
   assert.equal(V.statusText("reconnecting", 3), "已断开，3 秒后重连…");
-  assert.equal(V.statusText("denied"), "链接已失效，请向中控要新的二维码");
-  assert.equal(V.statusText("nokey"), "手机上没有同看钥匙，请重新扫码");
-  assert.equal(V.statusText("full"), "同看人数已满（12 人），稍后再试");
+  assert.equal(V.statusText("denied"), "链接已失效");
+  assert.equal(V.statusNext("denied"), "请向中控要新的二维码");
+  assert.equal(V.statusText("denied") + "，" + V.statusNext("denied"), "链接已失效，请向中控要新的二维码");
+  assert.equal(V.statusText("nokey"), "手机上没有同看钥匙");
+  assert.equal(V.statusNext("nokey"), "请重新扫码");
+  assert.equal(V.statusText("nokey") + "，" + V.statusNext("nokey"), "手机上没有同看钥匙，请重新扫码");
+  assert.equal(V.statusText("full"), "同看人数已满（12 人）");
+  assert.equal(V.statusNext("full"), "稍后再试");
+  assert.equal(V.statusText("full") + "，" + V.statusNext("full"), "同看人数已满（12 人），稍后再试");
   assert.equal(V.statusText("off"), "中控已关闭手机同看");
+  assert.equal(V.statusNext("off"), "", "中控关了同看：整句做标题，没有第二行");
   assert.equal(V.statusText("stale", 50), "50 秒没有新消息");
+  for (const s of ["connecting", "connected", "reconnecting", "stale", "offline", "weird"]) assert.equal(V.statusNext(s), "");
 });
 test("statusText 未知值有兜底文案", () => {
   assert.equal(V.statusText("weird-state"), "状态未知");
@@ -40,8 +50,10 @@ test("reconnectTexts：断开超过 60 秒，胶囊只写「未连接 N 秒」�
   assert.deepEqual(V.reconnectTexts(61, 15), { pill: "未连接 61 秒", line: "请找中控确认同看是否还开着，或重新扫码" });
   assert.equal(V.statusText("offline", 1800), "未连接 1800 秒");
 });
+// R4 量过的是改之前胶囊里最长的那几句；被拒的几种现在拆成两半（顶栏只写前半句），量过的那一句就是两半接起来的整句
+const wholeStatus = (s) => V.statusText(s) + (V.statusNext(s) ? "，" + V.statusNext(s) : "");
 test("胶囊长度：断开再久，也不比已有最长的胶囊文案长（R4 量过它在 320 宽放得下）", () => {
-  const longest = Math.max(...["connecting", "connected", "denied", "full", "off"].map((s) => V.statusText(s).length),
+  const longest = Math.max(...["connecting", "connected", "denied", "full", "off"].map((s) => wholeStatus(s).length),
                            V.statusText("reconnecting", 15).length);
   for (const sec of [61, 1800, 86400, 999999]) {
     const pill = V.reconnectTexts(sec, 15).pill;
@@ -954,7 +966,7 @@ test("掉线后在「重连中 / 已满 / 已关闭」之间转：秒数仍从�
   withFakeViewerPage(({ elements, ws, clock, tick, fireReconnect }) => {
     clock.now += 10 * 60 * 1000;
     ws.onclose({ code: 4429 });                 // 已满：胶囊写自己的字，不显示秒数
-    assert.equal(elements["conn-text"].textContent, "同看人数已满（12 人），稍后再试");
+    assert.equal(elements["conn-text"].textContent, "同看人数已满（12 人）");
     assert.equal(elements["stale-line"].classList.contains("hidden"), true);
     clock.now += 50 * 1000;
     fireReconnect().onclose({ code: 1006 });   // 下一次重连没有关闭帧就断了：回到普通重连
@@ -979,9 +991,9 @@ test("已连接时 #stale-line 照旧是「N 秒没有新消息」，和断线�
 
 // ---- DOM 回归：翻译失败 / 因积压跳过的字幕要有字（F4）----
 // 服务端发的是 translate_state（failed / dropped），不带 failed/why：以前译文行写成空串，只剩一行空白
-function captionTrans(elements, i) {
+function captionTrans(elements, i) {   // 新界面译文在上：卡片的第二个孩子（时间行、译文、原文、重译）
   const card = elements["caption-list"].children[i];
-  return card.children[2];
+  return card.children[1];
 }
 test("字幕的翻译结局：failed、dropped、ok、pending 各显示对应的字，不再留空行", () => {
   withFakeViewerPage(({ elements, ws }) => {
@@ -1026,7 +1038,7 @@ test("字幕的翻译结局经 caption_update 到达（pipeline 的实际路径�
     assert.equal(captionTrans(elements, 0).classList.contains("failed"), false);
     // 老的 failed/why 写法照旧：带原因的那句更具体，优先
     send({ type: "caption", id: 3, ts: 3, original: "tres", failed: true, why: "超时", translate_state: "failed" });
-    assert.equal(captionTrans(elements, 2).textContent, "译文失败（超时）——请看上面的原话");
+    assert.equal(captionTrans(elements, 2).textContent, "译文失败（超时）——请看下面的原话");
   });
 });
 
@@ -1479,7 +1491,8 @@ test("viewer_ping 不算回放里的一条：回放照旧按 hello 给的条数�
 
 // ---- viewer.css：不再用带 var() 的 color-mix（F8）----
 // Safari 15.4–16.1 认 :has 却不认带 var() 的 color-mix：整条声明在计算期失效、不回退，状态胶囊的底色和
-// 报警卡片的浅红底都变透明（桌面 d3386e7 已经换过）。现在按主题预先算好，这里核对算得对
+// 报警卡片的浅红底都变透明（桌面 d3386e7 已经换过）。后来按主题预先算好；新界面（设计 v1）干脆不着底色了：
+// 状态行、报警卡片都没有彩色底，也就没有预先混好的那几个浅色
 const VIEWER_CSS = readFileSync(new URL("../web/viewer.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const CSS_NO_COMMENTS = VIEWER_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
 function rootTokens(dark) {
@@ -1494,20 +1507,21 @@ test("viewer.css 里没有带 var() 的 color-mix 了", () => {
   assert.doesNotMatch(CSS_NO_COMMENTS, /color-mix\([^;]*var\(/);
 });
 
-test("预先算好的半透明色和报警卡片底色：深浅两套都等于原来 color-mix 算出的颜色", () => {
+test("不着底色：状态行和报警卡片没有彩色底，没有一个底色靠 color-mix 或半透明的含义色；深浅两套令牌都是不透明的实色", () => {
   for (const dark of [false, true]) {
     const t = rootTokens(dark);
-    const rgba = (name, a) => "rgba(" + rgbOf(t[name]).join(", ") + ", " + a + ")";
-    assert.equal(t["--a-green-16"], rgba("--green", "0.16"), dark ? "深色" : "浅色");
-    assert.equal(t["--a-orange-16"], rgba("--orange", "0.16"));
-    assert.equal(t["--a-red-14"], rgba("--red", "0.14"));
-    assert.equal(t["--a-fail-15"], rgba("--fail", "0.15"));
-    const bg = rgbOf(t["--bg"]);
-    const mixed = rgbOf(t["--fail"]).map((v, i) => Math.round(v * 0.08 + bg[i] * 0.92));
-    assert.equal(t["--tint-fail-8"], "#" + mixed.map((v) => v.toString(16).padStart(2, "0")).join(""));
+    for (const name of ["--bg", "--surface", "--raised", "--text", "--text-2", "--text-3", "--on", "--attention", "--critical", "--line-control"]) {
+      assert.match(t[name], /^#[0-9a-f]{6}$/i, (dark ? "深色 " : "浅色 ") + name + " = " + t[name]);
+      assert.equal(rgbOf(t[name]).length, 3);
+    }
+    assert.deepEqual(Object.keys(t).filter((k) => /^--(a|tint)-/.test(k)), [], "预混的浅色底一个都不剩");
   }
-  assert.match(CSS_NO_COMMENTS, /\.status-pill:has\(\.dot\.connected\)\s*\{[^}]*background:\s*var\(--a-green-16\)/);
-  assert.match(CSS_NO_COMMENTS, /\.alert-item\s*\{[^}]*background:\s*var\(--tint-fail-8\)/);
+  assert.doesNotMatch(CSS_NO_COMMENTS, /\.status-pill[^{]*\{[^}]*background/);
+  assert.doesNotMatch(CSS_NO_COMMENTS, /\.alert-item\s*\{[^}]*background/);
+  // 有底色的只有这几块，都是中性的 --bg / --surface / --raised（含义色只上灯、字和边）
+  const bgs = [...CSS_NO_COMMENTS.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "")
+    .matchAll(/background(?:-color)?\s*:\s*([^;}]+)/g)].map((m) => m[1].trim());
+  for (const v of bgs) assert.ok(/^(var\(--(bg|surface|raised|on|attention|critical|hairline|text-2)\)|transparent|none)$/.test(v), v);
 });
 
 // 报警卡片右上角的 ×（.alert-dismiss）要到 3:1（WCAG 1.4.11）：#148 时先钉在这里，现在挪回
@@ -1605,7 +1619,7 @@ test("被拒（4401）：清掉存着的口令，显示链接已失效，不再�
     authOf(sockets[0]);
     sockets[0].onclose({ code: 4401 });
     assert.equal(store.has(KEY), false, "作废的口令不留在手机上");
-    assert.equal(elements["conn-text"].textContent, "链接已失效，请向中控要新的二维码");
+    assert.equal(elements["conn-text"].textContent, "链接已失效");
     assert.equal(timeouts.length, 0, "不排重连");
   });
 });
@@ -1637,7 +1651,7 @@ test("没有 history 接口：口令照旧留在地址栏，照常连上", () =>
 test("地址栏和存储里都没有（换了地址或端口，或主屏幕图标读不到 Safari 存的那份）：不发起连接，说手机上没有、请重新扫码，不说链接已失效", () => {
   withPhone({ hash: "", stored: { "tlt.viewer.k:8767": "tok-other-port" } }, ({ elements, sockets, timeouts }) => {
     assert.equal(sockets.length, 0);
-    assert.equal(elements["conn-text"].textContent, "手机上没有同看钥匙，请重新扫码");
+    assert.equal(elements["conn-text"].textContent, "手机上没有同看钥匙");
     assert.doesNotMatch(elements["conn-text"].textContent, /失效/);
     assert.equal(elements["conn-dot"].className, "dot nokey", "胶囊和 denied 一样是红的（viewer.css）");
     assert.equal(timeouts.length, 0, "不排重连：没有口令，连了也白连");
@@ -1649,20 +1663,23 @@ test("4401 被拒之后再打开：存储里已经清掉了，这次说手机上
   withPhone({ hash: "", stored: { [KEY]: "tok-rotated-away" } }, ({ elements, store, sockets }) => {
     authOf(sockets[0]);
     sockets[0].onclose({ code: 4401 });
-    assert.equal(elements["conn-text"].textContent, "链接已失效，请向中控要新的二维码", "被拒的这一次照旧说失效");
+    assert.equal(elements["conn-text"].textContent, "链接已失效", "被拒的这一次照旧说失效");
     left = Object.fromEntries(store);
   });
   assert.deepEqual(left, {});
   withPhone({ hash: "", stored: left }, ({ elements, sockets }) => {
     assert.equal(sockets.length, 0);
-    assert.equal(elements["conn-text"].textContent, "手机上没有同看钥匙，请重新扫码");
+    assert.equal(elements["conn-text"].textContent, "手机上没有同看钥匙");
   });
 });
 
+// 新界面：顶栏只写前半句，整句在取景框里（标题 + 第二行）。整句照旧不比 denied 的整句长，前半句不比顶栏上已有最长的那句
+// （中控关了同看、满员）长；红色样式同 denied：灯红（.dot.nokey），紧跟的字红（相邻选择器，不再用 :has）
 test("nokey 的胶囊和红色样式同 denied；胶囊不比 denied 长（R4 量过 denied 在 320 宽放得下）", () => {
-  assert.ok(V.statusText("nokey").length <= V.statusText("denied").length);
-  assert.match(CSS_NO_COMMENTS, /\.status-pill:has\(\.dot\.denied\), \.status-pill:has\(\.dot\.nokey\)/);
-  assert.match(CSS_NO_COMMENTS, /\.dot\.denied, \.dot\.nokey,[^{]*\{ background: var\(--red\); \}/);
+  assert.ok(wholeStatus("nokey").length <= wholeStatus("denied").length);
+  assert.ok(V.statusText("nokey").length <= Math.max(V.statusText("full").length, V.statusText("off").length));
+  assert.match(CSS_NO_COMMENTS, /\.dot\.denied \+ \.conn-text, \.dot\.nokey \+ \.conn-text,[^{]*\{ color: var\(--critical\); \}/);
+  assert.match(CSS_NO_COMMENTS, /\.dot\.denied, \.dot\.nokey,[^{]*\{ background: var\(--critical\);[^}]*\}/);
 });
 
 // ---- 持续提示里的换行（顺延事项：手机上换行被折成空格）----

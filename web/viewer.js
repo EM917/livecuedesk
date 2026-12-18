@@ -67,19 +67,21 @@ function applyStatic(root) {
 // ============ 一、纯函数 ============
 
 // 连接状态文案。n 用于 reconnecting 的倒计时秒数 / stale 的静默秒数 / offline 的断开秒数。
-// 英文放在窄屏的状态胶囊里，用短写法（docs/i18n-style.md §3 #122–#125、§4.3 R4）；
-// 「12」照写：被拒的手机收不到 max_viewers（spec §7.2）
+// 写在顶栏第二行（连接灯后面），用短写法（docs/i18n-style.md §3 #122–#125、§4.3 R4）；
+// 「12」照写：被拒的手机收不到 max_viewers（spec §7.2）。
+// 被拒的几种（denied / nokey / full）以前是一整句「看到的，该做的」塞在胶囊里；新界面拆成两半：前半句是短的状态，
+// 写在顶栏和取景框的标题，后半句（该怎么办）是取景框的第二行，见下面 CONN_NEXT。两半在同一个 role="status" 的框里，
+// 读屏连着读，意思和原来的整句一样
 var CONN_TEXT = {
   connecting: L("连接中…", "Connecting…"),
   connected: L("已连接", "Connected"),
   reconnecting: L("已断开，{n} 秒后重连…", "Reconnecting in {n} sec…"),
-  denied: L("链接已失效，请向中控要新的二维码", "Link expired · Ask for a new QR code"),
+  denied: L("链接已失效", "Link expired"),
   // 地址栏和这台手机的存储里都没有口令（顺延事项，#148 / D5 的后果）：从主屏幕图标打开读不到 Safari 存的那份、
   // 电脑换了地址或端口、Safari 清掉了网站数据。这时链接并没有失效，墙上的二维码照样能用，以前却和 4401（服务端
-  // 不认这把口令）共用「链接已失效」。按第八条只写看到的（这台手机上没有）和能做的（重新扫码），不说为什么没有。
-  // 英文和 denied 一样放在胶囊里，不比它长（R4）
-  nokey: L("手机上没有同看钥匙，请重新扫码", "No access key · Scan the QR code"),
-  full: L("同看人数已满（12 人），稍后再试", "Full (12 max) · Try again later"),
+  // 不认这把口令）共用「链接已失效」。按第八条只写看到的（这台手机上没有）和能做的（重新扫码），不说为什么没有
+  nokey: L("手机上没有同看钥匙", "No access key"),
+  full: L("同看人数已满（12 人）", "Full (12 max)"),
   off: L("中控已关闭手机同看", "Operator stopped sharing"),
   stale: L("{n} 秒没有新消息", "No updates for {n} sec"),
   // 断开超过 STALE_RECONNECT_SEC 之后胶囊里的字（V4）：只放这一个短句。胶囊不换行，
@@ -91,6 +93,52 @@ function statusText(state, n) {
   var t = CONN_TEXT[state];
   if (!t) return L("状态未知", "Status unknown");
   return t.replace("{n}", String(n == null ? 0 : n));
+}
+
+// 被拒的几种的后半句：该怎么办（取景框的第二行，设计 N23、N24）。中控关了同看（off）没有第二行
+var CONN_NEXT = {
+  denied: L("请向中控要新的二维码", "Ask the operator for a new QR code"),
+  nokey: L("请重新扫码", "Scan the QR code again"),
+  full: L("稍后再试", "Try again later"),
+};
+function statusNext(state) {
+  return CONN_NEXT[state] || "";
+}
+
+// ---- 这一页的取景框和总灯（新界面）：只看连接状态和直播状态，纯显示 ----
+// 取景框只在这几种时候用（设计 v1 的手机页）：连接中、被拒（链接失效、手机上没有钥匙、中控关了同看）、满员，
+// 和直播已结束。前五种是顶上那个框（标题 + 该怎么办），直播已结束是接在字幕列表末尾的那个
+var REFUSED_STATES = { denied: true, nokey: true, full: true, off: true };
+function stateFrameText(connState) {
+  if (connState !== "connecting" && !REFUSED_STATES[connState]) return null;
+  return { title: statusText(connState), next: statusNext(connState) };
+}
+function showEndFrame(connState, streamState) {
+  return connState === "connected" && streamState === "ended";
+}
+// 标志里的圆点：连着而且在直播 → 绿（on）；被拒 → 红（fail，这一页用不了了）；别的时候空心（idle）
+function markTone(connState, streamState) {
+  if (REFUSED_STATES[connState]) return "fail";
+  return connState === "connected" && streamState === "live" ? "on" : "idle";
+}
+
+// 顶栏报警小格的颜色：这台手机上还列着的报警（没在本机隐藏的）里最重的那一档。精确 → 红（fail）；
+// 否则有变体 → 黄（warn）；只有相似 → 中性（空串）。认不出的分级卡片上写「精确」，这里也按精确算
+function alertBadgeTone(tiers) {
+  var tone = "";
+  for (var i = 0; i < (tiers || []).length; i++) {
+    var t = tiers[i];
+    if (t === "variant") tone = "warn";
+    else if (t !== "fuzzy") return "fail";
+  }
+  return tone;
+}
+
+// 弹幕那一行收起时的字（设计 T5，同主窗口 app.js paintCommentHead）：「弹幕状态 · 新 N 条」，
+// N 是收起期间新来的条数；没有新的只写状态
+function commentHeadText(word, n) {
+  if (!word) return n ? L("新 " + n + " 条", n + " new") : "";   // 还没收到弹幕状态：只写新的那半句
+  return n ? L(word + " · 新 " + n + " 条", word + " · " + n + " new") : word;
 }
 
 // 断线拖得够久（A9），光说「N 秒后重连」已经不够：告诉看的人能做什么。这句放在胶囊下面
@@ -401,11 +449,10 @@ if (typeof document !== "undefined") {
     var STALE_MS = 45000;     // 已连接但 45 秒没有新消息：叠加显示，不改变连接状态本身
     // 断开超过 STALE_RECONNECT_SEC（60 秒，A9）文案升级为找中控确认：常量在上面纯函数段，reconnectTexts 用它
 
-    // 图标：描边 1.5、currentColor，跟桌面端设置行同一套画法（见 web/index.html）。
-    // 只放这两个——其余（提示音、弹幕、回到最新、报警角标）是静态文案，直接写在
-    // viewer.html 里；这两个是 JS 拼接出来的卡片内容，只能在这里内联。
-    var ICON_ALERT_TRIANGLE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.3 14.3 13.3H1.7Z"/><path d="M8 6.6v3"/><circle cx="8" cy="11.4" r="0.6" fill="currentColor" stroke="none"/></svg>';
-    var ICON_XMARK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6"/></svg>';
+    // 图标：描边 1.75、currentColor，跟设计稿同一套画法。只剩报警卡片上的 ×：它是 JS 拼接出来的卡片内容，
+    // 只能在这里内联；其余（提示音、弹幕、回到最新）直接写在 viewer.html 里。以前的三角图标（报警分级、识别落后）
+    // 换成了圆灯（新界面：灯代替三角），由 viewer.css 画
+    var ICON_XMARK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4.25 4.25l7.5 7.5M11.75 4.25l-7.5 7.5"/></svg>';
 
     // 数据不进 L()（spec §4.1 R7），承载数据的节点分两类标，写法同桌面 app.js（用户决定 6，
     // 改了 spec §6）：
@@ -444,10 +491,18 @@ if (typeof document !== "undefined") {
     var captionList = document.getElementById("caption-list");
     var jumpBtn = document.getElementById("jump-latest");
     var commentToggle = document.getElementById("comment-toggle");
-    var commentCountEl = document.getElementById("comment-count");
+    var commentLamp = document.getElementById("comment-lamp");
+    var commentStateEl = document.getElementById("comment-state");
     var commentList = document.getElementById("comment-list");
     var ringToggle = document.getElementById("ring-toggle");
     var alertClearSeenBtn = document.getElementById("alert-clear-seen");
+    // 新界面：标志（总灯）、两个取景框
+    var pageMark = document.getElementById("page-mark");
+    var stateFrame = document.getElementById("state-frame");
+    var stateTitle = document.getElementById("state-title");
+    var stateNext = document.getElementById("state-next");
+    var endFrame = document.getElementById("end-frame");
+    var endTitle = document.getElementById("end-title");
 
     function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 忽略 */ } }
@@ -545,22 +600,28 @@ if (typeof document !== "undefined") {
       // 只在量得出来、且确实有内容在下面时才显示：量不出来时摆个按钮只会添乱
       if (jumpBtn) jumpBtn.classList.toggle("hidden", !(measurable() && !atBottom()));
     }
+    // 页面最后一次看到的字幕区位置：scroll 事件里记，自己滚完也记（用处见 catchUpScrolls）
+    var captionSeenTop = 0;
     function stickNow() {
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+      if (!scroller) return;
+      scroller.scrollTop = scroller.scrollHeight;
+      captionSeenTop = scroller.scrollTop;
+    }
+    function captionScrolled() {
+      // 不可测量：沿用原意图，不猜。到了底部：一律恢复跟随。没在底部：只有用户
+      // 自己滚上去才停止跟随——页面从后台回来时那次 scrollTop 重置不算数
+      if (measurable()) {
+        if (atBottom()) following = true;
+        else if (Date.now() - lastUserInput < USER_INPUT_WINDOW_MS) following = false;
+      }
+      captionSeenTop = scroller.scrollTop;
+      updateJump();
     }
     if (scroller) {
       ["wheel", "touchstart", "touchmove", "keydown", "mousedown"].forEach(function (name) {
         scroller.addEventListener(name, function () { lastUserInput = Date.now(); }, { passive: true });
       });
-      scroller.addEventListener("scroll", function () {
-        // 不可测量：沿用原意图，不猜。到了底部：一律恢复跟随。没在底部：只有用户
-        // 自己滚上去才停止跟随——页面从后台回来时那次 scrollTop 重置不算数
-        if (measurable()) {
-          if (atBottom()) following = true;
-          else if (Date.now() - lastUserInput < USER_INPUT_WINDOW_MS) following = false;
-        }
-        updateJump();
-      }, { passive: true });
+      scroller.addEventListener("scroll", captionScrolled, { passive: true });
     }
     function stickCaptions() {
       if (!scroller) return;
@@ -582,9 +643,12 @@ if (typeof document !== "undefined") {
         window.addEventListener(name, resyncCaptions);
       });
     }
-    // 兜底：有的手机浏览器切回来时上面几个事件一个都不发。跟随着却不在底部就补上
+    // 兜底：有的手机浏览器切回来时上面几个事件一个都不发。跟随着却不在底部就补上。
+    // 补之前先把用户刚滚、scroll 事件还没到的那一下认下来（catchUpScrolls），不然把他刚翻上去的拽回底部
     setInterval(function () {
-      if (document.hidden || !following || !measurable()) return;
+      if (document.hidden) return;
+      catchUpScrolls();
+      if (!following || !measurable()) return;
       if (!atBottom()) stickNow();
       updateJump();
     }, 2000);
@@ -612,12 +676,24 @@ if (typeof document !== "undefined") {
     function commentsAtBottom() {
       return commentList.scrollHeight - commentList.scrollTop - commentList.clientHeight < COMMENT_FOLLOW_SLACK;
     }
+    // 页面最后一次看到的弹幕列表位置：scroll 事件里记，自己滚完也记（用处见 catchUpScrolls）
+    var commentSeenTop = 0;
     function stickCommentsNow() {
-      if (commentList) commentList.scrollTop = commentList.scrollHeight;
+      if (!commentList) return;
+      commentList.scrollTop = commentList.scrollHeight;
+      commentSeenTop = commentList.scrollTop;
     }
     function followCommentsNow() {   // 强制：恢复跟随并滚到底
       commentsFollowing = true;
       stickCommentsNow();
+    }
+    function commentScrolled() {
+      // 收起着、量不出来：沿用原意图，同字幕区
+      if (commentsMeasurable()) {
+        if (commentsAtBottom()) commentsFollowing = true;
+        else if (Date.now() - lastCommentInput < USER_INPUT_WINDOW_MS) commentsFollowing = false;
+      }
+      commentSeenTop = commentList.scrollTop;
     }
     if (commentList) {
       ["wheel", "touchstart", "touchmove", "keydown", "mousedown"].forEach(function (name) {
@@ -626,12 +702,19 @@ if (typeof document !== "undefined") {
           commentReplayStick = false;   // 回放结束前用户已经自己在翻：回放结束时不再替他滚
         }, { passive: true });
       });
-      commentList.addEventListener("scroll", function () {
-        // 收起着、量不出来：沿用原意图，同字幕区
-        if (!commentsMeasurable()) return;
-        if (commentsAtBottom()) commentsFollowing = true;
-        else if (Date.now() - lastCommentInput < USER_INPUT_WINDOW_MS) commentsFollowing = false;
-      }, { passive: true });
+      commentList.addEventListener("scroll", commentScrolled, { passive: true });
+    }
+
+    // 往上翻的那一刻不被拽回底部（同桌面 web/app.js 的 catchUpScrolls，12-17）：用户的滚动先改了位置，scroll 事件要等
+    // 浏览器下一帧才发（Mac 上桌面窗口用的系统网页引擎里真滚轮也有这段空档，手机上的 Safari 是同一个引擎）。空档里来一句
+    // 字幕、一条弹幕，或者 2 秒的补滚到点，读到的还是旧的「在跟随」，就把他刚翻上去的拽回底部，随后那个 scroll 事件又读到
+    // 「在底部」，跟随照旧开着。所以收到消息、补滚之前，先照 scroll 事件的规则把这次滚动认下来。只在刚有用户输入时认
+    // （别的原因改了位置，比如从后台回来时浏览器把位置清零，等 scroll 事件照旧处理）；要在本轮改动页面之前认：
+    // 消息处理里新加的字幕会让离底变远，那不是用户翻的
+    function catchUpScrolls() {
+      var now = Date.now();
+      if (scroller && now - lastUserInput < USER_INPUT_WINDOW_MS && scroller.scrollTop !== captionSeenTop) captionScrolled();
+      if (commentList && now - lastCommentInput < USER_INPUT_WINDOW_MS && commentList.scrollTop !== commentSeenTop) commentScrolled();
     }
     // 重新可见 / 获得焦点 / 窗口变化时补一次，另有 2 秒一次的兜底：同字幕区，后台期间的滚动请求会落空
     function resyncComments() {
@@ -648,13 +731,18 @@ if (typeof document !== "undefined") {
       });
     }
     setInterval(function () {
-      if (document.hidden || !commentsFollowing || !commentsMeasurable()) return;
+      if (document.hidden) return;
+      catchUpScrolls();   // 同字幕区：补滚之前先认下用户刚滚的那一下
+      if (!commentsFollowing || !commentsMeasurable()) return;
       if (!commentsAtBottom()) stickCommentsNow();
     }, 2000);
 
     // ---- 弹幕区：默认折叠，展开/收起记忆在 localStorage ----
     var commentsOpen = lsGet("viewerCommentsOpen") === "1";
+    var commentsNew = 0;          // 收起期间新来了几条（renderComment 数；展开、换一场清零），只是显示
+    var commentBackend = null;    // 最近一条 comment_source 的 backend
     function syncCommentPanel() {
+      if (commentToggle && commentToggle.setAttribute) commentToggle.setAttribute("aria-expanded", commentsOpen ? "true" : "false");
       if (!commentList) return;
       commentList.classList.toggle("hidden", !commentsOpen);
     }
@@ -664,6 +752,8 @@ if (typeof document !== "undefined") {
         commentsOpen = !commentsOpen;
         lsSet("viewerCommentsOpen", commentsOpen ? "1" : "0");
         syncCommentPanel();
+        if (commentsOpen) commentsNew = 0;
+        paintCommentHead();
         // F6：展开就看最新的。收起时列表是 display:none，期间的滚动请求都不生效
         if (commentsOpen) followCommentsNow();
       });
@@ -729,6 +819,8 @@ if (typeof document !== "undefined") {
       }
       staleLine.textContent = text;
       staleLine.classList.toggle("hidden", !text);
+      // 灯：断开太久那句要人处理（黄）；已连接时的「N 秒没有新消息」只是说明（空心）
+      staleLine.classList.toggle("warn", connState === "reconnecting");
     }
 
     // 静默断开（F8）：先撒手再关——网络已经断了的连接，close() 之后 onclose 可能很久才来，来了也不再管它
@@ -765,6 +857,30 @@ if (typeof document !== "undefined") {
       renderStaleLine();   // 连上时立刻收起「请找中控确认…」，不等下一秒的秒表
       renderStreamStale();
       refreshAllRetranslateButtons();   // 断线/重连都要跟着刷「重译」按钮的可点状态
+      renderPageState();
+      paintCommentHead();
+    }
+
+    // 新界面：标志的总灯、顶上的取景框（连接中、被拒、满员）、字幕末尾的「直播已结束」。只看 connState 和
+    // streamState（纯函数 markTone / stateFrameText / showEndFrame），只改样子，不改状态
+    var endShown = false;
+    function renderPageState() {
+      if (pageMark && typeof pageMark.setAttribute === "function") {
+        pageMark.setAttribute("class", "mark " + markTone(connState, streamState));
+      }
+      var f = stateFrameText(connState);
+      if (stateFrame) stateFrame.classList.toggle("hidden", !f);
+      if (stateTitle) stateTitle.textContent = f ? f.title : "";
+      if (stateNext) {
+        stateNext.textContent = f ? f.next : "";
+        stateNext.classList.toggle("hidden", !(f && f.next));
+      }
+      var ended = showEndFrame(connState, streamState);
+      if (endFrame) endFrame.classList.toggle("hidden", !ended);
+      if (endTitle) endTitle.textContent = ended ? streamText("ended") : "";
+      // 「直播已结束」接在字幕列表末尾：刚露出来时，正贴底看的人跟着看到它（同新来一句字幕）
+      if (ended && !endShown) stickCaptions();
+      endShown = ended;
     }
 
     // 断线（reconnecting/denied/nokey/full/off）时不能让 stream-text 停在最后一次
@@ -821,6 +937,7 @@ if (typeof document !== "undefined") {
         // viewer_ping 只说明连接还活着：不算新消息、不进 handle（不能被数成回放里的一条）
         if (msg && msg.type === "viewer_ping") return;
         lastMessageAt = lastFrameAt;
+        catchUpScrolls();     // 见 catchUpScrolls：消息里来的字幕、弹幕会贴底，先认下用户刚滚的那一下
         if (msg) handle(msg);
       };
       socket.onclose = function (evt) {
@@ -866,7 +983,8 @@ if (typeof document !== "undefined") {
       if (commentList) commentList.innerHTML = "";
       if (alertCountEl) alertCountEl.textContent = "0";
       if (alertBadge) alertBadge.classList.add("hidden");
-      if (commentCountEl) commentCountEl.textContent = "0";
+      paintAlertBadge();
+      commentsNew = 0;            // 换一场：「新 N 条」从头数（paintCommentHead 随后由 setConnState 画）
       demoMode = false;
       updateDemoBanner();
       // 新场次先隐藏，等 replay_snapshot 里的 alert_mode（跟 status 一样紧跟
@@ -944,6 +1062,7 @@ if (typeof document !== "undefined") {
         case "status":
           streamState = msg.state;
           if (streamTextEl) streamTextEl.textContent = streamText(msg.state);
+          renderPageState();
           if (msg.state === "live" || msg.state === "connecting") {
             demoMode = false;
             updateDemoBanner();
@@ -1042,10 +1161,9 @@ if (typeof document !== "undefined") {
       var text = msg && HEALTH_TEXT[msg.level];
       if (!text || sessionOver(streamState)) { healthLine.classList.add("hidden"); return; }
       healthLine.innerHTML = "";
-      var icon = document.createElement("span");
-      icon.className = "icon";
+      var icon = document.createElement("span");   // 开头一颗灯（新界面：圆灯代替三角），颜色按 level 由 viewer.css 定
+      icon.className = "lamp";
       icon.setAttribute("aria-hidden", "true");
-      icon.innerHTML = ICON_ALERT_TRIANGLE;
       healthLine.appendChild(icon);
       var label = document.createElement("span");
       label.textContent = text;
@@ -1076,20 +1194,23 @@ if (typeof document !== "undefined") {
       head.className = "alert-head";
       var headLabel = document.createElement("span");
       headLabel.className = "alert-head-label";
-      var tierIcon = document.createElement("span");
-      // 借 .icon 定尺寸（跟 renderHealth 的图标同一套用法）：只有 .alert-tier-icon
-      // 不给宽高，SVG 自己也没有 width/height，会撑成浏览器默认的 300x150、
-      // 在卡片里等于看不见。
-      tierIcon.className = "alert-tier-icon icon";
-      tierIcon.setAttribute("aria-hidden", "true");
-      tierIcon.innerHTML = ICON_ALERT_TRIANGLE;
-      headLabel.appendChild(tierIcon);
+      // 分级是一个描边小标签（新界面：代替以前的三角图标；颜色按 .tier-* 由 viewer.css 定，精确红、变体黄、相似中性）
+      var kindTag = document.createElement("span");
+      kindTag.className = "alert-kind";
+      kindTag.textContent = TIER_LABEL[msg.tier] || L("精确", "Exact");
+      headLabel.appendChild(kindTag);
       var labelText = document.createElement("span");
-      // 词条是名字，单独一截；三截都在 labelText 里，.alert-head-label 的 flex 子项不变
-      // 引号跟着语言换：中文「」，英文弯双引号 “”（docs/i18n-style.md §2.2）
-      labelText.appendChild(textSpan((TIER_LABEL[msg.tier] || L("精确", "Exact")) + L(" 「", " “")));
-      labelText.appendChild(textSpan(msg.term || "", true));
-      labelText.appendChild(textSpan(L("」 ", "” ") + hhmmss(msg.ts)));
+      // 「词」和时间。词条是名字，单独一截；四截拼起来、前面接上分级，与以前的整串逐字相同（「精确 「词」 12:00:00」）。
+      // 引号跟着语言换：中文「」，英文弯双引号 “”（docs/i18n-style.md §2.2）。时间单独一截，靠右、等宽
+      var termText = document.createElement("span");
+      termText.className = "alert-term";
+      termText.appendChild(textSpan(L(" 「", " “")));
+      termText.appendChild(textSpan(msg.term || "", true));
+      termText.appendChild(textSpan(L("」", "”")));
+      labelText.appendChild(termText);
+      var timeText = textSpan(" " + hhmmss(msg.ts));
+      timeText.className = "alert-time";
+      labelText.appendChild(timeText);
       headLabel.appendChild(labelText);
       head.appendChild(headLabel);
       var dismissBtn = document.createElement("button");
@@ -1101,12 +1222,7 @@ if (typeof document !== "undefined") {
       head.appendChild(dismissBtn);
       item.appendChild(head);
 
-      var ctx = document.createElement("div");
-      ctx.className = "alert-ctx";
-      markBody(ctx, true);
-      ctx.textContent = msg.context || "";
-      item.appendChild(ctx);
-
+      // 译文在上、原话在下（新界面：同字幕和主窗口的报警）
       var zh = document.createElement("div");
       zh.className = "alert-zh" + (msg.context_zh ? "" : " pending");
       markBody(zh, !!msg.context_zh);
@@ -1114,6 +1230,12 @@ if (typeof document !== "undefined") {
       // 所以只说「译文」。class 名 alert-zh、字段名 context_zh 是历史叫法，不是界面文字
       zh.textContent = msg.context_zh || L("译文正在补…", "Translating…");
       item.appendChild(zh);
+
+      var ctx = document.createElement("div");
+      ctx.className = "alert-ctx";
+      markBody(ctx, true);
+      ctx.textContent = msg.context || "";
+      item.appendChild(ctx);
 
       alertsById[item.dataset.key] = { msg: msg, el: item, zhEl: zh };
       alertList.insertBefore(item, alertList.firstChild);
@@ -1124,6 +1246,7 @@ if (typeof document !== "undefined") {
       }
       if (alertCountEl) alertCountEl.textContent = String(alertList.children.length);
       if (alertBadge) alertBadge.classList.remove("hidden");
+      paintAlertBadge();
 
       if (shouldRing(msg, ringEnabled)) playRing();
     }
@@ -1139,10 +1262,11 @@ if (typeof document !== "undefined") {
         markBody(entry.zhEl, false);
         // 与桌面 app.js 报警、本页字幕失败同一句：目标语言不一定是中文，只说「译文」。
         // 英文没有原因时整句不带括号
-        entry.zhEl.textContent = L("译文失败（" + (pick(entry.msg, "why") || "未知原因") + "）——请看上面的原话",
+        // 新界面译文在上、原话在下：「下面 / below」（设计 C1、C2，同主窗口）
+        entry.zhEl.textContent = L("译文失败（" + (pick(entry.msg, "why") || "未知原因") + "）——请看下面的原话",
                                    pick(entry.msg, "why")
-                                     ? "Couldn’t translate (" + pick(entry.msg, "why") + "). See the original above."
-                                     : "Couldn’t translate. See the original above.");
+                                     ? "Couldn’t translate (" + pick(entry.msg, "why") + "). See the original below."
+                                     : "Couldn’t translate. See the original below.");
         entry.zhEl.classList.remove("pending");
         entry.zhEl.classList.add("failed");
       }
@@ -1156,6 +1280,15 @@ if (typeof document !== "undefined") {
       if (entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
       if (alertCountEl) alertCountEl.textContent = String(alertList.children.length);
       if (alertBadge && !alertList.children.length) alertBadge.classList.add("hidden");
+      paintAlertBadge();
+    }
+    // 报警小格的颜色：还列着的报警里最重的那一档（纯函数 alertBadgeTone）。只改样子
+    function paintAlertBadge() {
+      if (!alertBadge) return;
+      var tiers = Object.keys(alertsById).map(function (key) { return alertsById[key].msg.tier; });
+      var tone = alertBadgeTone(tiers);
+      alertBadge.classList.toggle("warn", tone === "warn");
+      alertBadge.classList.toggle("fail", tone === "fail");
     }
     // 取消按钮：只取消这一条。只在这台手机上隐藏，桌面报警面板和审计日志都不受影响。
     function dismissAlert(alertId) {
@@ -1206,15 +1339,16 @@ if (typeof document !== "undefined") {
       meta.textContent = hhmmss(msg.ts) + (msg.src_lang ? " · " + msg.src_lang : "");
       card.appendChild(meta);
 
+      // 译文在上（大一号、正文色），原文在下（新界面）。「重译」在 DOM 里排最后，viewer.css 用网格把它摆到第一行右边
+      var trans = document.createElement("div");
+      trans.className = "cap-trans";
+      card.appendChild(trans);
+
       var orig = document.createElement("div");
       orig.className = "cap-orig";
       markBody(orig, true);
       orig.textContent = msg.original || "";
       card.appendChild(orig);
-
-      var trans = document.createElement("div");
-      trans.className = "cap-trans";
-      card.appendChild(trans);
 
       var retranslateBtn = document.createElement("button");
       retranslateBtn.type = "button";
@@ -1239,10 +1373,10 @@ if (typeof document !== "undefined") {
       if (msg.translated) {
         transEl.textContent = msg.translated;
       } else if (msg.failed) {
-        transEl.textContent = L("译文失败（" + (pick(msg, "why") || "未知原因") + "）——请看上面的原话",
+        transEl.textContent = L("译文失败（" + (pick(msg, "why") || "未知原因") + "）——请看下面的原话",
                                 pick(msg, "why")
-                                  ? "Couldn’t translate (" + pick(msg, "why") + "). See the original above."
-                                  : "Couldn’t translate. See the original above.");
+                                  ? "Couldn’t translate (" + pick(msg, "why") + "). See the original below."
+                                  : "Couldn’t translate. See the original below.");
         transEl.classList.add("failed");
       } else if (msg.translate_state === "failed" || msg.translate_state === "dropped") {
         // F4：服务端说「这条不会有译文了」用的是 translate_state（pipeline 的 _publish_translation
@@ -1341,7 +1475,11 @@ if (typeof document !== "undefined") {
         commentList.removeChild(oldest);
         if (shift) commentList.scrollTop = Math.max(0, commentList.scrollTop - shift);
       }
-      if (commentCountEl) commentCountEl.textContent = String(commentList.children.length);
+      // 收起着时数新来的（回放里的不算，同主窗口）：弹幕那一行写「弹幕状态 · 新 N 条」
+      if (!msg.replay && !commentsOpen) {
+        commentsNew++;
+        paintCommentHead();
+      }
       if (commentsFollowing) stickCommentsNow();   // F6：追加、裁剪之后，跟随中就滚到底
     }
     function updateComment(msg) {
@@ -1372,9 +1510,27 @@ if (typeof document !== "undefined") {
       var backend = msg && msg.backend;
       var text = COMMENT_SOURCE_TEXT[backend] || COMMENT_SOURCE_TEXT.unavailable;
       commentToggle.dataset.sourceText = text;
-      // 标题旁的小字状态；条数照旧显示在 commentCountEl 里，两者不互相覆盖
-      var label = commentToggle.querySelector(".cmt-source-label");
-      if (label) label.textContent = text;
+      commentBackend = COMMENT_SOURCE_TEXT[backend] ? backend : "unavailable";
+      paintCommentHead();
+    }
+    // 弹幕那一行：灯 + 「弹幕」 + 状态字（收起时后面接「· 新 N 条」）。灯只说弹幕这一路：连上绿；连接中、暂时不可用黄；
+    // 没连空心（同主窗口）。这台手机自己没连着的时候不知道弹幕的情况：灯空心，字写「弹幕连接中…」（第一次连）或
+    // 「弹幕未连接」（重连、被拒），不留着断开前的「已连接」。只是显示
+    function paintCommentHead() {
+      var word, tone;
+      if (connState !== "connected") {
+        word = connState === "connecting" ? COMMENT_SOURCE_TEXT.connecting : "";
+        tone = "";
+      } else if (commentBackend) {
+        word = COMMENT_SOURCE_TEXT[commentBackend];
+        tone = commentBackend === "live" ? "on" : commentBackend === "idle" ? "" : "warn";
+      } else {
+        word = "";
+        tone = "";
+      }
+      var text = commentHeadText(word, commentsOpen ? 0 : commentsNew);
+      if (commentStateEl) commentStateEl.textContent = text;
+      if (commentLamp) commentLamp.className = "lamp" + (tone ? " " + tone : "");
     }
 
     connect();
@@ -1384,6 +1540,12 @@ if (typeof document !== "undefined") {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     statusText: statusText,
+    statusNext: statusNext,
+    stateFrameText: stateFrameText,
+    showEndFrame: showEndFrame,
+    markTone: markTone,
+    alertBadgeTone: alertBadgeTone,
+    commentHeadText: commentHeadText,
     streamText: streamText,
     alertModeText: alertModeText,
     backoffDelay: backoffDelay,

@@ -334,13 +334,13 @@ test("能点的东西点击区至少 44×44：重译、清除已看过、取消�
   assert.match(redo["text-decoration"], /underline/);
 });
 
-test("顶上有标志和字标；底栏贴底；缓存号跟着改了（viewer.css 9、viewer.js 11）", () => {
+test("顶上有标志和字标；底栏贴底；缓存号跟着改了（viewer.css 11、viewer.js 11）", () => {
   assert.match(VIEWER_HTML, /<svg id="page-mark" class="mark idle"/);
   assert.match(VIEWER_HTML, /<span class="wordmark">LiveCueDesk<\/span>/);
   assert.equal(decls(".bottom-bar").position, "sticky");
   assert.equal(decls(".bottom-bar").bottom, "0");
   assert.equal(decls(".top-bar").position, "sticky");
-  assert.match(VIEWER_HTML, /href="\/v\/viewer\.css\?v=9"/);
+  assert.match(VIEWER_HTML, /href="\/v\/viewer\.css\?v=11"/);
   assert.match(VIEWER_HTML, /src="\/v\/viewer\.js\?v=11"/);
 });
 
@@ -359,7 +359,7 @@ const PHONE_IDS = [
 test("（最怕 5）手机页的元素清单一个不多；只加载自己的样式和脚本", () => {
   assert.deepEqual(htmlElements().map((e) => e.id).sort(), PHONE_IDS.slice().sort());
   const links = VIEWER_HTML.match(/(?:href|src)="[^"]*"/g);
-  assert.deepEqual(links, ['href="/v/icon.png?v=2"', 'href="/v/viewer.css?v=9"', 'src="/v/viewer.js?v=11"']);
+  assert.deepEqual(links, ['href="/v/icon.png?v=2"', 'href="/v/viewer.css?v=11"', 'src="/v/viewer.js?v=11"']);
   assert.equal((VIEWER_HTML.match(/<script\b/g) || []).length, 1);
   assert.ok(!/<form\b|<input\b|<select\b|<textarea\b|<iframe\b/.test(VIEWER_HTML), "手机页没有输入框和表单：只看");
 });
@@ -431,4 +431,14 @@ test("（最怕 5）viewer.js 读的消息字段都在白名单里（加上 view
   assert.deepEqual(extra, [], "viewer.js 在读白名单以外的字段");
   // 派生的英文只有这两个（app/viewer.py DERIVED_EN），pick 也只用它们
   assert.deepEqual([...new Set([...VIEWER_JS.matchAll(/pick\((?:entry\.)?msg,\s*"(\w+)"\)/g)].map((m) => m[1]))].sort(), ["text", "why"]);
+});
+
+test("字幕区对 .main 的最小高度只贡献 160px（直播中字幕自动跟到最新一句靠它）", () => {
+  // flex: 1 1 auto 时字幕区整段内容的高度被算进 .main 的 min-height:auto，.main 和 body 被撑到几千像素，字幕区不再是滚动容器、
+  // 整页在滚，viewer.js 设的 scrollTop 没处可滚（离屏验 WKWebView 量到）。页面扫描 ph-many@* 在真浏览器里量同一件事
+  const d = decls(".caption-section");
+  assert.equal(d.flex, "1 1 0");
+  assert.equal(d.height, "0");
+  assert.equal(d["min-height"], "160px");
+  assert.equal(d["overflow-y"], "auto");
 });

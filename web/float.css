@@ -103,6 +103,15 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 .f-end-back:hover { background: rgba(255, 255, 255, 0.08); }
 .f-end-back:active { background: rgba(255, 255, 255, 0.14); }
 .f-end-back:focus-visible { outline: 2px solid var(--f-on); outline-offset: 2px; }
+/* 窗口拉到最矮（app/float_window.py MIN_SIZE 高 140）时结束卡片放不下：标题两行 + 说明两行 + 按钮 + 24px 的内边距要 150–175px，
+   卡片 overflow:hidden、竖向居中，标题的上半截被裁掉（页面扫描 fl-ended / fl-error @260x140 量出来的）。矮窗口里收紧：内边距、
+   标题和说明的字号、间距都缩小，从上往下排（不居中，装不下时被裁的是最下面而不是标题）。字都留着，只是小一点 */
+@media (max-height: 200px) {
+  .f-end { justify-content: flex-start; gap: 2px; padding: 8px 14px; }
+  .f-end-title { font-size: min(var(--f-big), 17px); line-height: 1.25; }
+  .f-end-note { font-size: 12px; line-height: 1.35; }
+  .f-end-back { margin-top: 2px; }              /* 按钮的高（30px 点击区）不缩 */
+}
 
 /* ---- 最近的弹幕：新的在底部，放不下时挤掉最旧的（上面被裁，最新那条永远在） ----
    被挤出去的那一行不能被分隔线拦腰切开（以前就是这样，看着像坏了）。列表顶上留 --f-fade 高的一段空：

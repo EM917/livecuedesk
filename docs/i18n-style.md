@@ -788,6 +788,27 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 | 200 | index.html #flash-remind-card、app.js setFlashRemind（设置里「闪购提醒」一行，#199 那四条提示的总开关） | 闪购提醒 / 闪购不会再自动续上时，在窗口顶部出一条提醒 / 闪购自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。不想看某一条，点它右边的关闭按钮收起；同一件事不会再出，下次再发生时才会再出。手机同看上不显示这些提醒。 / 摘要 开启、关闭 | Flash Sale Notices / Show a notice at the top when Flash Sales won’t renew on their own / One notice each when Flash Sale stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the Close button on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing. / On, Off | 2026-12-01。界面上收起是那个关闭按钮（title 和 aria-label 是「关闭」/ Close），不写「知道了」（强复查 F 建议 5）。术语照术语表：闪购 = Flash Sale、闪购 = Flash Sale、专用 Chrome = the dedicated Chrome、续开 / 续上 = renew、手机同看 = Phone Viewing。摘要「开启 / 关闭」同违禁词报警那一行（settings-rows.js watchSummary） |
 | 201 | recap.js recapRows、recapUsageText、recapNotes（每场回顾「翻译用量」那一行和它的页脚，只在这一场用过 Claude、正常收尾时有） | 翻译用量 / {名字} 至少 {n} 次，输入至少约 {in}、输出至少约 {out} token / {名字} 至少 {n} 次（用量没报上来） / Claude：用量没报上来 / 名字：Claude Haiku、Claude Sonnet、Claude 其它模型、Claude 模型复核 / 翻译用量只算拿到回应的请求，是这一场的下限，所以写「至少约」；不显示钱，账单请到各接口的后台看。 | Translation usage / {name}: at least 1 call, at least about {in} input and {out} output tokens（at least {n} calls, …） / {name}: at least 1 call (usage not reported)（at least {n} calls (usage not reported)） / Claude: usage not reported / Claude Haiku, Claude Sonnet, Claude (other model), Claude model review / Translation usage counts only requests that got a reply, so it’s a lower bound for this session (“at least about”). No cost is shown. Check each API’s billing page for charges. | 2026-12-01。数都是下限，带「至少」「约」；段与段之间用「 · 」，段序固定。中文数字 1 万起写「X.Y 万」（四舍五入一位），英文千位加逗号（§2.3），两臂都经 recapUsageNum(n, unit)，只差第二个参数（R2 要两臂引用的名字相同）。不写钱、不写「不花钱」。英文不用 provider（术语表「翻译引擎」一行），页脚拆成两句（§2.2） |
 
+### K2. 卖家后台里的闪购面板（用户脚本 flash/tiktok-flash-sale-autoroll.user.js 自己画的那块）
+
+2026-12-17（界面大改第四步）。面板的中文写死在脚本里，英文在脚本自己的英文表（`EN_TEXT` / `EN_PAT`）里，不走本程序的翻译。
+照 §2.1 把按钮、分组标题、设置行名改成 Title Case，中文一个字不改。面板标题照旧写 Auto-restart（例外：照旧）。
+引用这些名字的整句（说明、提示、日志）这一步不改，所以英文界面里暂时会有「按钮写 Read List、句子里引作 "Read list"」的不一致，留到合并时一起改。
+
+| # | 位置 | 中文 | English（旧 → 新） | 备注 |
+|---|---|---|---|---|
+| C8 | renderApprovals 问题框标题（`.ask .h`）；英文表里认这句的那条正则 | 要你批准:{名字}（去掉开头的 🙋） | 🙋 Approval needed: {name} → Approval needed: {name} | 彩色 emoji 算第四种颜色，换成样式画的黄灯。日志那句照旧带 🙋（脚本回头读日志认 🙋 开头）。正则带不带 🙋 都认，带的照旧翻成带的 |
+| C9 | Giveaway 分区的按钮 | 读取列表 | Read list → Read List | |
+| C10 | 商品分区的按钮 | 加载全部商品 | Load all → Load All | |
+| C11 | 批准详情里的按钮 | 清空批准 | Clear approvals → Clear Approvals | |
+| C12 | 问题框的按钮（批准在左、它在右） | 不批准 | Don't approve → Don’t Approve | 弯撇号（§2.2） |
+| C13 | 重新设置用 → 修改 里的按钮 | 临时使用 | Use for now → Use for Now | |
+| C14 | 同上 | 保存为默认 | Save as default → Save as Default | |
+| C15 | 批准那一栏的按钮 | 今天都批准(共 {n} 项) | Approve all for today ({n}) → Approve All for Today ({n}) | 表里单独的「今天都批准」同改 |
+| C16 | 分组标题 | 续开设置 | Restart settings → Restart Settings | |
+| C17 | 设置行名 | 重新设置用 | Re-setup values → Re-Setup Values | 带连字符的两部分都大写 |
+| C18 | 设置行名 | 截止时间 | Cut-off time → Cut-Off Time | |
+| — | 开关旁边的字 | 开 / 关 | On / Off | 字没改：从开关里面（9–10px）挪到开关左边，12px；禁用的开关照旧不写字 |
+
 ---
 
 ## 4. 布局风险

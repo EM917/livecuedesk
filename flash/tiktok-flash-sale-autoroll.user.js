@@ -662,11 +662,11 @@
     // L4103 part-6.mjs
     ["把 Buy now 列表从上到下翻一遍,加载出全部商品(一页 30 个),再回到顶部。只滚动列表,不点任何东西;你一碰页面就停。开始前用,好在下面取消勾选", "Scrolls the Buy now list from top to bottom to load all products (30 per page), then returns to the top. It only scrolls the list and clicks nothing; touching the page stops it. Use it before the start so you can untick products below"],
     // L4103,L4338,L4417 part-6.mjs
-    ["加载全部商品", "Load all"],
+    ["加载全部商品", "Load All"],
     // L4105 part-6.mjs
     ["打开一下 Giveaway 面板,读取未发布的列表,再关上", "Opens the Giveaway panel briefly, reads the unpublished list, then closes it"],
     // L4105,L4440 part-6.mjs
-    ["读取列表", "Read list"],
+    ["读取列表", "Read List"],
     // L4107,L4230,L4340 part-6.mjs
     ["自动发 Giveaway", "Auto-publish giveaways"],
     // L4107 part-6.mjs
@@ -676,15 +676,15 @@
     // L4111 part-6.mjs
     ["所有批准都作废;以后重新设置、点 Start、发 Giveaway 前都要重新批准", "Voids all approvals; re-setups, Start clicks and giveaways will need approval again"],
     // L4111 part-6.mjs
-    ["清空批准", "Clear approvals"],
+    ["清空批准", "Clear Approvals"],
     // L4114 part-6.mjs
     ["把上面列的(这组续开数字、自动点 Start、见过的弹窗、勾选的 Giveaway)一次批准,到下一个早上 6 点(04:00–05:59 批的到再下一个早上 6 点)", "Approves everything listed above at once (these re-setup values, auto-clicking Start, pop-ups seen before, ticked giveaways) until the next 06:00 (approvals given 04:00–05:59 last until the 06:00 after that)"],
     // L4114 part-6.mjs
-    ["今天都批准", "Approve all for today"],
+    ["今天都批准", "Approve All for Today"],
     // L4116 part-6.mjs
-    ["续开设置", "Restart settings"],
+    ["续开设置", "Restart Settings"],
     // L4118,L4332 part-6.mjs
-    ["重新设置用", "Re-setup values"],
+    ["重新设置用", "Re-Setup Values"],
     // L4118 part-6.mjs
     ["修改", "Edit"],
     // L4120 part-6.mjs
@@ -700,15 +700,15 @@
     // L4125 part-6.mjs
     ["只在这个标签页有效;关掉标签页就回到默认", "Only for this tab; closing the tab goes back to the default"],
     // L4125 part-6.mjs
-    ["临时使用", "Use for now"],
+    ["临时使用", "Use for Now"],
     // L4125 part-6.mjs
     ["以后都用这些数字", "Use these values from now on"],
     // L4125,L4159 part-6.mjs
-    ["保存为默认", "Save as default"],
+    ["保存为默认", "Save as Default"],
     // L4125 part-6.mjs
     ["恢复 5/5/10/10/30", "Reset 5/5/10/10/30"],
     // L4128,L4215,L4332,L4343 part-6.mjs
-    ["截止时间", "Cut-off time"],
+    ["截止时间", "Cut-Off Time"],
     // L4111,L4116,L4118,L4128,… part-6.mjs
     ["设置", "Set"],
     // L4130 part-6.mjs
@@ -830,7 +830,7 @@
     // L4461 part-6.mjs
     ["奖品没库存", "prize out of stock"],
     // L4484 part-6.mjs
-    ["不批准", "Don't approve"],
+    ["不批准", "Don’t Approve"],
     // L4493 part-6.mjs
     ["读不到登录的账号:现在批准不绑账号,换号不会自动作废", "Can't read the logged-in account: approvals now aren't tied to an account and won't expire on an account change"],
     // L4495 part-6.mjs
@@ -1724,7 +1724,7 @@
     // L4467 part-6.mjs#24 gwTbl.mins
     { k: "text", re: /^(?<n>\d+) 分钟$/, en: g => `${g.n} min` },
     // L4481 part-6.mjs#25 ask.h
-    { k: "text", re: /^🙋 要你批准:(?<desc>(?:(?!。在闪购面板上点「批准」)[\s\S])+)$/, en: (g, F) => `🙋 Approval needed: ${F(g.desc)}` },
+    { k: "text", re: /^(?<e>🙋 )?要你批准:(?<desc>(?:(?!。在闪购面板上点「批准」)[\s\S])+)$/, en: (g, F) => `${g.e ? '🙋 ' : ''}Approval needed: ${F(g.desc)}` },
     // L4491 part-6.mjs#26 apNote.need
     { k: "text", re: /^(?<n>\d+) 项没批准$/, en: g => `${g.n} not approved` },
     // L4491 part-6.mjs#27 apNote.ok
@@ -8142,171 +8142,191 @@
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
 <style>
-  .box{color-scheme:light;--bg:#f2f2f7;--card:#fff;--label:#1d1d1f;--label2:#636366;--label3:rgba(60,60,67,.3);--sep:rgba(60,60,67,.16);--fill:rgba(118,118,128,.12);--fill2:rgba(120,120,128,.22);
-    --blue:#007aff;--link:#0066cc;--green:#34c759;--red:#ff3b30;--orange:#ff9500;--t-live:#1a7431;--t-wait:#0058b9;--t-stop:#c4000f;--t-ready:#b33000;--shadow:0 12px 32px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.08);
+  .box{color-scheme:light;--bg:#fff;--surface:#f5f5f5;--raised:#fff;--hairline:rgba(13,13,13,.12);--line:#8a8a8a;--text:#0d0d0d;--text2:#595959;--text3:#6b6b6b;--ink:#0d0d0d;--on:#12813f;--attn:#9a6200;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;--shadow:0 8px 24px rgba(0,0,0,.14);
     width:380px;max-height:min(64vh,max(44px,calc(100vh - var(--fsa-y,0px) - 2px)));display:flex;flex-direction:column;overflow:hidden;
-    font:13px/1.38 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;letter-spacing:-.01em;color:var(--label);-webkit-font-smoothing:antialiased;
-    background:var(--bg);border:.5px solid rgba(0,0,0,.12);border-radius:16px;box-shadow:var(--shadow)}
-  /* 固定浅色:面板浮在 LIVE Manager 的白色页面上,跟着页面走,不跟系统的深色模式;不透明底色(不用毛玻璃),页面滚动时不用一直重算模糊 */
-  .box.alert{box-shadow:0 0 0 2px rgba(255,59,48,.6),var(--shadow)}
+    font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;font-variant-emoji:text;
+    background:var(--surface);border:.5px solid var(--hairline);border-radius:14px;box-shadow:var(--shadow)}
+  /* 固定浅色:面板浮在 LIVE Manager 的白色页面上,跟着页面走,不跟系统的深色模式;不透明底色(不用毛玻璃),页面滚动时不用一直重算模糊。
+     颜色的意思和主窗口一样:绿 = 开着、在运行;黄 = 要人处理(等批准、暂停、已停、没在工作);不着底色,灯和字表示。字形(▶ ⏸ ⚡)当文字画,不出彩色 emoji。
+     占的地方不变:宽 380、最高那个算式、边框 .5px、标题条高 42px(最小化以后就剩它),一个数都不动 */
+  .box.alert{border-color:var(--attn);box-shadow:0 0 0 2px var(--attn),var(--shadow)}
   button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(0,122,255,.35)}
-  .hd{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px}
-  .icon{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:linear-gradient(180deg,#ffb340,#ff9500);box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
-  .ttl{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ttl small{margin-left:5px;font-size:11px;font-weight:400;color:var(--label2)}
-  .pill{flex:none;display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 7px;border-radius:999px;font-size:11px;font-weight:600;color:var(--label2);background:var(--fill)}
-  .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--label3)}
-  .pill.run{color:var(--t-live);background:rgba(52,199,89,.15)}.pill.run::before{background:var(--green)}
-  .pill.obs{color:var(--t-wait);background:rgba(0,122,255,.12)}.pill.obs::before{background:var(--blue)}
-  .pill.pause{color:var(--t-stop);background:rgba(255,59,48,.13)}.pill.pause::before{background:var(--red)}
-  .pill.warn{color:var(--t-ready);background:rgba(255,149,0,.16)}.pill.warn::before{background:var(--orange)}
-  .icobtn{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--label2)}
-  .icobtn:hover{background:var(--fill2)}
+  button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+  .hd{flex:none;box-sizing:border-box;height:42px;display:flex;align-items:center;gap:6px;padding:10px 10px 10px 12px}
+  .icon{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--ink)}
+  .ttl{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ttl small{margin-left:4px;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--text2)}
+  .pill{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap}
+  .pill::before{content:"";flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--text2)}
+  .pill.run,.pill.obs{color:var(--text)}.pill.run::before,.pill.obs::before{border:0;background:var(--on)}
+  .pill.pause,.pill.warn,.alert .pill.run,.alert .pill.obs{color:var(--attn)}
+  .pill.pause::before,.pill.warn::before,.alert .pill.run::before,.alert .pill.obs::before{border:0;background:var(--attn)}
+  .icobtn{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:none;color:var(--text2)}
+  .icobtn:hover{color:var(--text);background:rgba(13,13,13,.06)}
   .icobtn svg{display:block;transition:transform .2s}
   .min #min svg{transform:rotate(180deg)}
   .bd{flex:1;overflow:auto;padding:0 12px 12px;overscroll-behavior:contain}
   .min .bd{display:none}
-  .bd,.tw,.log{scrollbar-width:thin;scrollbar-color:rgba(60,60,67,.28) transparent}
-  .primary{display:block;width:100%;height:38px;margin:0 0 8px;border:0;border-radius:11px;font-size:14px;font-weight:600;color:#fff;background:#208838;box-shadow:0 1px 2px rgba(0,0,0,.1);transition:filter .15s}
-  .primary.stop{color:var(--t-stop);background:rgba(255,59,48,.12);box-shadow:none}
-  .primary:hover{filter:brightness(1.05)}.primary:active{filter:brightness(.9)}
-  .cap{margin:0 4px 12px;font-size:11px;color:var(--label2);text-align:center}
+  .bd,.tw,.log{scrollbar-width:thin;scrollbar-color:rgba(13,13,13,.28) transparent}
+  .primary{display:block;width:100%;height:40px;margin:0 0 6px;border:1px solid var(--ink);border-radius:10px;font-size:14px;font-weight:600;color:#fff;background:var(--ink)}
+  .primary.go{border-color:var(--on);background:var(--on)}
+  .alert .primary.stop{color:var(--text);border-color:var(--line);background:transparent}
+  .primary:hover{filter:brightness(1.15)}.primary:active{filter:brightness(.9)}
+  .cap{margin:0 4px 12px;font-size:12px;line-height:1.45;color:var(--text2);text-align:center}
   .why:empty{display:none}
-  .why{margin:0 0 12px;padding:8px 10px;border-radius:10px;font-size:12px;font-weight:500;line-height:1.45;color:var(--t-ready);background:rgba(255,149,0,.15)}
-  .why.bad{color:var(--t-stop);background:rgba(255,59,48,.12);font-weight:600}
-  .sec{display:flex;align-items:baseline;gap:6px;margin:0 12px 6px;font-size:12px;font-weight:600;color:var(--label2)}
+  .why{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:8px;margin:0 0 12px;padding:8px 10px;border:1px solid var(--hairline);border-radius:10px;font-size:12px;line-height:1.45;color:var(--text2);background:var(--raised);overflow-wrap:anywhere}
+  .why::before{content:"";box-sizing:border-box;width:10px;height:10px;margin-top:calc((1.45em - 10px) / 2);border-radius:50%;border:1.5px solid var(--text2)}
+  .why.bad{color:var(--attn);font-weight:600;border-color:var(--attn)}
+  .why.bad::before{border:0;background:var(--attn)}
+  .sec{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;min-height:30px;margin:0 4px 2px 12px;font-size:12px;font-weight:600;color:var(--text2)}
   .sec .note{margin-left:0;font-weight:400}
-  .sec .link{margin-left:auto;padding:0;font-size:12px;font-weight:400}
-  .group{margin-bottom:16px;border-radius:11px;overflow:hidden;background:var(--card);box-shadow:0 .5px 0 rgba(0,0,0,.04)}
+  .sec .link{margin-left:auto;padding:4px 0 4px 4px;font-size:12px}
+  .group{margin-bottom:12px;border:1px solid var(--hairline);border-radius:10px;overflow:hidden;background:var(--raised)}
   .cell{position:relative;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px}
-  .cell+.cell::before,.cell+.cfg::before,.cfg+.cell::before{content:"";position:absolute;top:0;left:12px;right:0;border-top:.5px solid var(--sep)}
+  .cell+.cell::before,.cell+.cfg::before,.cfg+.cell::before{content:"";position:absolute;top:0;left:12px;right:0;border-top:1px solid var(--hairline)}
   .cfg{position:relative}
   .k{flex:1 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .v{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--label2);white-space:nowrap;font-variant-numeric:tabular-nums}
-  .link{flex:none;padding:6px 0 6px 4px;border:0;background:none;color:var(--link);font-size:13px}
-  .link:disabled{color:var(--label3);cursor:default}
-  .sw{flex:none;position:relative;width:42px;height:25px;padding:0;border:0;border-radius:13px;background:var(--fill2);transition:background .2s}
-  .sw::before{content:"关";position:absolute;top:0;right:6px;font-size:10px;font-weight:600;line-height:25px;color:var(--label2)}
-  .sw.on::before{content:"开";right:auto;left:6px;color:#fff}
-  .sw::after{content:"";position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2),0 0 0 .5px rgba(0,0,0,.05);transition:transform .22s cubic-bezier(.3,.7,.4,1)}
-  .sw.on{background:var(--green)}.sw.on::after{transform:translateX(17px)}
-  .sw:disabled{opacity:.4;cursor:default}
+  /* 设置行右边的摘要(重新设置用、截止时间):放不下就折到第二行,不省略 */
+  .v{flex:1000 1 0;min-width:0;padding:6px 0;font-size:12px;line-height:1.35;color:var(--text2);text-align:right;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .link{flex:none;padding:6px 0 6px 4px;border:0;background:none;color:var(--text);font-size:13px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
+  .link:disabled{color:var(--text3);text-decoration:none;cursor:default}
+  /* 开关:关 = 描边,开 = 墨色(不用绿);开、关两个字在开关左边 12px(::before 挪出开关外面,点不到它),禁用的开关照旧不写字 */
+  .sw{flex:none;position:relative;box-sizing:border-box;width:36px;height:20px;margin-left:28px;padding:0;border:1px solid var(--line);border-radius:999px;background:transparent}
+  .sw::before{content:"关";position:absolute;top:50%;right:calc(100% + 8px);transform:translateY(-50%);font-size:12px;font-weight:400;line-height:1;color:var(--text2);white-space:nowrap;pointer-events:none}
+  .sw.on::before{content:"开"}
+  .sw::after{content:"";position:absolute;top:50%;left:2px;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--text2);transition:transform .2s}
+  .sw.on{border-color:var(--ink);background:var(--ink)}.sw.on::after{background:#fff;transform:translateX(16px)}
+  .sw:disabled{border-color:var(--hairline);cursor:default}.sw:disabled::after{background:var(--text3)}
   .sw:disabled::before{content:""}
-  .cell:has(#jos:disabled) .k::after{content:" 直接跳模式下不需要";font-size:11px;color:var(--label2)}
-  .seg{flex:none;display:inline-flex;padding:2px;border:0;border-radius:9px;background:var(--fill)}
-  .seg span{padding:3px 12px;border-radius:7px;font-size:12px;color:var(--label);transition:background .15s}
-  .seg[data-mode="sweep"] .sweep,.seg[data-mode="jump"] .jump{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.05)}
+  .cell:has(#jos:disabled) .k::after{content:" 直接跳模式下不需要";font-size:11px;color:var(--text2)}
+  .seg{flex:none;display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:none}
+  .seg span{display:inline-flex;align-items:center;padding:3px 10px;border-radius:8px;font-size:12px;color:var(--text2)}
+  .seg[data-mode="sweep"] .sweep,.seg[data-mode="jump"] .jump{color:var(--text);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+  .seg[data-mode="sweep"] .sweep::before,.seg[data-mode="jump"] .jump::before,.seg[data-mode="small"] .lsm::before,.seg[data-mode="big"] .lbg::before{content:"";flex:none;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--on)}
   .topn{gap:8px}
-  .step{flex:none;display:inline-flex;align-items:center;padding:2px;border-radius:9px;background:var(--fill)}
-  .step button{width:26px;height:22px;padding:0;border:0;border-radius:7px;background:none;font-size:16px;font-weight:500;line-height:22px;color:var(--label)}
-  .step button:hover:not(:disabled){background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.14)}
-  .step button:disabled{color:var(--label3);cursor:default}
-  .step b{min-width:20px;text-align:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+  .step{flex:none;display:inline-flex;align-items:center;padding:2px;border:1px solid var(--line);border-radius:10px}
+  .step button{width:26px;height:22px;padding:0;border:0;border-radius:8px;background:none;font-size:16px;font-weight:500;line-height:22px;color:var(--text)}
+  .step button:hover:not(:disabled){background:var(--surface)}
+  .step button:disabled{color:var(--text3);cursor:default}
+  .step b{min-width:20px;text-align:center;font-family:var(--mono);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
   .cfgin{padding:2px 12px 12px}
-  .cfgin label{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:34px;font-size:13px;border-top:.5px solid var(--sep)}
+  .cfgin label{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;font-size:13px;border-top:1px solid var(--hairline)}
   .cfgin label:first-child{border-top:0}
-  .cfgin input{width:76px;padding:5px 8px;border:0;border-radius:8px;outline:none;font:inherit;text-align:right;color:var(--label);background:var(--fill);font-variant-numeric:tabular-nums}
-  .cfgin input:focus{box-shadow:0 0 0 3px rgba(0,122,255,.3)}
+  .cfgin input{box-sizing:border-box;width:76px;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:8px;font:13px var(--mono);text-align:right;color:var(--text);background:var(--bg);font-variant-numeric:tabular-nums}
   .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-  .tint{padding:6px 11px;border:0;border-radius:8px;font-size:12px;font-weight:600;color:var(--link);background:rgba(0,122,255,.12)}
-  .tint.gray{color:var(--label);background:var(--fill)}
-  .gwst{padding:9px 12px;font-size:12px;line-height:1.45;color:var(--label);border-top:.5px solid var(--sep);font-variant-numeric:tabular-nums}
-  .gwst.bad{color:var(--t-ready)}
+  .tint{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:10px;font-size:12px;font-weight:500;color:var(--text);background:transparent;white-space:nowrap}
+  .tint:hover:not(:disabled){background:var(--surface)}
+  .gwst{padding:8px 12px 10px;font-size:12px;line-height:1.45;color:var(--text);border-top:1px solid var(--hairline);font-variant-numeric:tabular-nums}
+  .gwst.bad{color:var(--attn)}
   #coldSt:empty{display:none}
   #coldAll[hidden]{display:none}
   #coldAllN{white-space:normal;font-size:12px;line-height:1.4;padding:6px 0}
-  .gwst .chip{margin-right:4px}
+  .gwst .chip{display:flex;width:fit-content;margin:0 0 2px}
   .tw{max-height:26vh;overflow:auto}
-  .gw .tw{max-height:22vh;border-top:.5px solid var(--sep)}
+  .gw .tw{max-height:22vh;border-top:1px solid var(--hairline)}
   table{width:100%;border-collapse:collapse}
-  td{padding:9px 4px;border-top:.5px solid var(--sep);white-space:nowrap;vertical-align:middle;font-size:13px}
+  td{padding:8px 4px;border-top:1px solid var(--hairline);white-space:nowrap;vertical-align:middle;font-size:13px}
   tr:first-child td,tr.first td{border-top:0}
   td:first-child{width:20px;padding-left:12px;border-top-color:transparent}
-  td:last-child{padding-right:12px;text-align:right;font-size:11px;color:var(--label2);font-variant-numeric:tabular-nums}
+  td:last-child{padding-right:12px;text-align:right;font-size:11px;color:var(--text2);font-variant-numeric:tabular-nums}
   td.t{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis}
   td.s .note{display:block;margin:2px 0 0 1px}
-  tr.bad td{background:rgba(255,59,48,.06)}
-  .chip{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
-  .c-live{color:var(--t-live);background:rgba(52,199,89,.15)}
-  .c-wait{color:var(--t-wait);background:rgba(0,122,255,.12)}
-  .c-stop{color:var(--t-stop);background:rgba(255,59,48,.13)}
-  .c-ready{color:var(--t-ready);background:rgba(255,149,0,.16)}
-  .c-mute{color:var(--label2);background:var(--fill)}
-  .note{margin-left:5px;font-size:11px;color:var(--label2)}
-  .badge{display:inline-block;margin-right:6px;padding:0 5px;border-radius:5px;font-size:10px;font-weight:700;color:var(--label2);background:var(--fill);font-variant-numeric:tabular-nums}
-  input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;display:block;width:18px;height:18px;margin:0;border:1.5px solid var(--label3);border-radius:50%;background:transparent;cursor:pointer;transition:background .15s,border-color .15s}
-  input[type=checkbox]:checked{border-color:var(--blue);background:var(--blue)}
+  /* 商品行两行:第一行勾、名字(写全,不截断)、轮次和续开次数;第二行状态(小灯加字)和说明。四格还是原来那四格,只换摆法 */
+  #tbl,#tbl tbody{display:block}
+  #tbl tr{display:grid;grid-template-columns:18px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:5px 12px;border-top:1px solid var(--hairline);line-height:1.3}
+  #tbl tr:first-child,#tbl tr.first{border-top:0}
+  #tbl td{width:auto;max-width:none;padding:0;border:0}
+  #tbl td:first-child{grid-row:1 / 3;grid-column:1}
+  #tbl td.t{grid-row:1;grid-column:2;font-weight:500;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+  #tbl td.r{grid-row:1;grid-column:3;align-self:start;padding-top:1px}
+  #tbl td.s{grid-row:2;grid-column:2 / 4;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;white-space:normal}
+  #tbl td.s .note{display:inline;margin:0}
+  /* 状态:小灯加字,不着底色。进行中 = 绿灯;已停 = 黄灯黄字;等着的几种(轮间、待开始、没设轮次…)= 空心灯 */
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text2);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .chip::before{content:"";flex:none;box-sizing:border-box;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--text2)}
+  .c-live{color:var(--text)}.c-live::before{border:0;background:var(--on)}
+  .c-stop{color:var(--attn);font-weight:600}.c-stop::before{border:0;background:var(--attn)}
+  .note{margin-left:4px;font-size:11px;font-weight:400;color:var(--text2)}
+  .badge{display:inline-block;margin-right:6px;padding:0 4px;border:1px solid var(--line);border-radius:6px;font:11px/1.4 var(--mono);color:var(--text2)}
+  input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;display:block;width:18px;height:18px;margin:0;border:1.5px solid var(--line);border-radius:50%;background:transparent;cursor:pointer}
+  input[type=checkbox]:checked{border-color:var(--ink);background:var(--ink)}
   input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:1.5px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
   details.logw summary{list-style:none;cursor:pointer}
   details.logw summary::-webkit-details-marker{display:none}
-  .chev{flex:none;color:var(--label3);font-weight:600;transition:transform .2s}
+  .chev{flex:none;color:var(--text2);font-weight:600;transition:transform .2s}
   details.logw[open] .chev{transform:rotate(90deg)}
-  .log{max-height:120px;overflow:auto;padding:8px 12px 10px;border-top:.5px solid var(--sep);font:11px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;color:var(--label2);white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
-  .muted{color:var(--label2)}
-  .warn{color:var(--t-stop);font-weight:600}
+  /* 日志:时间等宽、正文 text-2;日志里的 ✅ 🚨 这类字符没有文字字形,整块去色,不出第四种颜色(日志的字本身一个不动) */
+  .log{max-height:120px;overflow:auto;padding:8px 12px 10px;border-top:1px solid var(--hairline);font:11px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;color:var(--text2);white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;filter:grayscale(1)}
+  .log .t{font-family:var(--mono);color:var(--text)}
+  .muted{color:var(--text2)}
+  .warn{color:var(--attn);font-weight:600}
   #c_msg:empty{display:none}
   #c_msg{margin-top:8px;font-size:12px}
+  /* 问题框(等你批准):白卡片、左边 2px 黄边;黄灯加标题,下一行「批准」「不批准」两个描边按钮(批准在左),再下面是详情,写全 */
   .ask:empty{display:none}
-  .ask{margin:0 0 12px;border-radius:10px;overflow:hidden;background:rgba(255,149,0,.15)}
-  .ask .it{padding:8px 10px;font-size:12px;line-height:1.45;color:var(--t-ready)}
-  .ask .it+.it{border-top:.5px solid rgba(179,48,0,.18)}
-  .ask .h{font-weight:600}
-  .ask .dt{margin-top:2px;max-height:4.4em;overflow:auto;color:var(--label2);overflow-wrap:anywhere}
-  .ask .btns{margin-top:6px}
-  .tint:disabled{opacity:.45;cursor:default}
+  .ask{margin:0 0 12px;border:1px solid var(--hairline);border-radius:10px;overflow:hidden;background:var(--raised);box-shadow:inset 2px 0 0 var(--attn)}
+  .ask .it{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px 10px 12px;font-size:12px;line-height:1.45;color:var(--text)}
+  .ask .it+.it{border-top:1px solid var(--hairline)}
+  .ask .h{flex:0 0 100%;display:grid;grid-template-columns:8px minmax(0,1fr);column-gap:6px;min-width:0;color:var(--attn);font-weight:600;overflow-wrap:anywhere}
+  .ask .h::before{content:"";width:8px;height:8px;margin-top:calc((1.45em - 8px) / 2);border-radius:50%;background:var(--attn)}
+  .ask .dt{order:3;flex:0 0 100%;margin-top:0;color:var(--text2);overflow-wrap:anywhere}
+  .ask .btns{order:2;flex:none;flex-wrap:nowrap;margin-top:0}
+  .ask .tint:not(.gray){font-weight:600}
+  .tint:disabled{color:var(--text3);border-color:var(--hairline);cursor:default}
   .ap .tw{max-height:18vh}
-  .ap td.r.need{color:var(--t-ready);font-weight:600}
-  #apHint{flex:1 1 auto;font-size:12px}#apHint.warn{color:var(--t-ready)}
-  #apAll{flex:none;white-space:nowrap}
-  .dot{display:block;width:8px;height:8px;margin-left:5px;border-radius:50%;background:var(--label3)}
-  .dot.ok{background:var(--green)}.dot.need{background:var(--orange)}
+  .ap td{vertical-align:top}
+  .ap td.t{font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+  .ap td:first-child .dot{margin-top:5px}
+  .ap td.r{padding-top:9px}
+  .ap td.r.need{color:var(--attn);font-weight:600}
+  #apHint{flex:1 1 auto;font-size:12px}#apHint.warn{color:var(--attn)}
+  #apAll{flex:none;margin-left:16px;white-space:nowrap}
+  .dot{display:block;box-sizing:border-box;width:8px;height:8px;margin-left:5px;border-radius:50%;border:1.5px solid var(--text2)}
+  .dot.ok{border:0;background:var(--on)}.dot.need{border:0;background:var(--attn)}
   #laNote{font-variant-numeric:tabular-nums;white-space:nowrap}
   #pcount:not(:empty)+#laNote:not(:empty)::before{content:"· "}
   #cutIn{width:96px}
   #cutMsg:empty{display:none}
   #cutMsg{margin-top:8px;font-size:12px}
-  .cfgin .hint{margin-top:6px;font-size:11px;color:var(--label2)}
-  .lang{flex:none;display:inline-flex;padding:2px;border-radius:8px;background:var(--fill)}
-  .lang button{padding:1px 5px;border:0;border-radius:6px;background:none;font-size:11px;font-weight:500;line-height:16px;color:var(--label2);transition:background .15s}
-  .lang button.on{background:var(--card);color:var(--label);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.05);cursor:default}
-  .lang button:not(.on):hover{color:var(--label)}
-  .lang button:focus-visible{box-shadow:0 0 0 3px rgba(0,122,255,.35)}
-  .en .sw::before{content:"Off";right:3px;font-size:9px}
-  .en .sw.on::before{content:"On";right:auto;left:4px}
+  .cfgin .hint{margin-top:6px;font-size:11px;line-height:1.45;color:var(--text2)}
+  .lang{flex:none;display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px}
+  .lang button{height:16px;padding:0 6px;border:0;border-radius:5px;background:none;font-size:11px;font-weight:500;line-height:16px;color:var(--text2)}
+  .lang button.on{color:var(--text);font-weight:600;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
+  .lang button:not(.on):hover{color:var(--text)}
+  .en .sw::before{content:"Off"}
+  .en .sw.on::before{content:"On"}
   .en .sw:disabled::before{content:""}
   .en .cell:has(#jos:disabled) .k::after{content:" (not needed in Jump mode)"}
-  .seg[data-mode="small"] .lsm,.seg[data-mode="big"] .lbg{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.05)}
-  #leader span{text-align:center;line-height:1.25}
-  #leader b{display:block;font-weight:inherit}
-  #leader i{display:block;font-style:normal;font-size:10px;font-weight:400;color:var(--label2)}
+  .seg[data-mode="small"] .lsm,.seg[data-mode="big"] .lbg{color:var(--text);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+  #leader span{display:inline-grid;grid-template-columns:auto auto;align-items:center;padding:2px 10px;text-align:left;line-height:1.25}
+  #leader span::before{grid-column:1;grid-row:1 / 3}
+  #leader b{display:block;grid-column:2;font-weight:inherit}
+  #leader i{display:block;grid-column:2;font-style:normal;font-size:11px;font-weight:400;color:var(--text2)}
   #leaderNote{display:block;margin:0;font-size:11px}
   .lead .k{flex:1 1 0;white-space:normal;line-height:1.25}
   #leaderMsg:empty{display:none}
-  #leaderMsg{color:var(--t-ready);padding:6px 12px}
-  .apsum{flex-wrap:wrap;gap:4px 8px;padding-top:7px;padding-bottom:7px}
-  .apsum.need{background:rgba(255,149,0,.15)}
-  .apsum.need #apSumT{color:var(--t-ready);font-weight:600}
-  #apSumT{flex:1 1 auto;min-width:0;white-space:normal}
+  #leaderMsg{color:var(--attn);padding:6px 12px}
+  /* 批准那一栏:灯 + 一句话;「今天都批准」放不下就和「详情」一起折到第二行,和字对齐 */
+  .apsum{flex-wrap:wrap;gap:4px 8px;padding-top:8px;padding-bottom:8px}
+  .apsum.need #apSumT{color:var(--attn);font-weight:600}
+  #apSumT{flex:1 1 200px;min-width:0;white-space:normal;line-height:1.4}
   #apSum .dot{flex:none;margin-left:0}
   #apNeed:empty{display:none}
-  .apit{display:flex;align-items:flex-start;gap:8px;padding:7px 12px;font-size:12px;line-height:1.45;border-top:.5px solid var(--sep)}
+  .apit{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;font-size:12px;line-height:1.45;border-top:1px solid var(--hairline)}
   .apit .dot{margin:5px 0 0}
   .apit .t{flex:1;min-width:0;overflow-wrap:anywhere}
-  #apHintRow{padding-top:6px;padding-bottom:6px;border-top:.5px solid var(--sep)}
+  #apHintRow{padding-top:6px;padding-bottom:6px;border-top:1px solid var(--hairline)}
   #apHintRow #apHint{white-space:normal}
   #apBox[hidden],#apHintRow[hidden],#apAll[hidden]{display:none}
-  #apBox>.note{display:block;margin:0;padding:6px 12px;border-top:.5px solid var(--sep)}
+  #apBox>.note{display:block;margin:0;padding:8px 12px;border-top:1px solid var(--hairline);font-size:12px}
   #apBox>.note:empty{display:none}
-  .ask .it{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
-  .ask .h{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
-  .ask .dt{order:3;flex:0 0 100%;margin-top:0}
-  .ask .btns{order:2;flex:none;flex-wrap:nowrap;margin-top:0}
   .hd{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
   .hd button{cursor:pointer}
   .dragging .hd{cursor:grabbing}
   #home{display:none}
   .moved #home{display:grid}
+  @media (prefers-reduced-motion:reduce){.icobtn svg,.sw::after,.chev{transition:none}}
 </style>
 <div class="box">
   <div class="hd"><span class="icon"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M7.2.6 2 7h3.4l-.9 4.4L10 4.9H6.5z" fill="#fff"/></svg></span><span class="ttl">闪购<small>v${VERSION}</small></span><span class="lang" id="lang" role="group" aria-label="语言"><button type="button" data-lang="zh" class="on" aria-pressed="true">中文</button><button type="button" data-lang="en" aria-pressed="false">EN</button></span><span class="pill" id="st"></span><button id="home" class="icobtn" type="button" title="回到原位" aria-label="回到原位"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6 6 1.8 10.5 6M2.8 5.2v4.6h6.4V5.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="min" class="icobtn" title="收起/展开" aria-label="收起/展开"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 3.75 5 6.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
@@ -8674,6 +8694,7 @@
     const run = ui.$('#run');
     run.textContent = !S.running ? '▶ 开始自动续开' : S.paused ? '▶ 继续' : '⏸ 停止';
     run.classList.toggle('stop', S.running && !S.paused);
+    run.classList.toggle('go', !S.running);   // 开始(还没运行)画成绿色实心,同各处的开始;停止、继续是墨色
     const cut = cutoffAt() ? cutoffText() : '';
     ui.$('#clk').textContent = S.running ? `本次已续开 ${total} 次 · 共 ${S.loaded} 个商品${cut ? ` · ${cut} 截止` : ''}` : `点开始后页面会先刷新一次。停了的闪购会用 ⚡ 按"重新设置用"的数字重开;${topN() ? `列表最前面 ${topN()} 个(按列表顺序,置顶的算第 1 个)和` : ''}没打勾的商品不碰。${cut ? `截止时间:${cut}${pastCutoff() ? '(已经过了,开始时会清掉)' : ''}。` : ''}`;
     ui.$('#cutSum').textContent = cut ? `${cut}${pastCutoff() ? '(已过)' : ''}` : '没设';
@@ -8834,10 +8855,10 @@
       ui.askFps = list.map(a => a.fp);
       list.forEach((a, i) => {
         const it = document.createElement('div'); it.className = 'it';
-        const h = document.createElement('div'); h.className = 'h'; h.textContent = zhEn(`🙋 要你批准:${apLabel(a)}`, `🙋 Approval needed: ${apLabel(a)}`);   // 0.11.5:名字换成大白话;下面 a.detail(批准的内容)照旧默认可见
+        const h = document.createElement('div'); h.className = 'h'; h.textContent = zhEn(`要你批准:${apLabel(a)}`, `Approval needed: ${apLabel(a)}`);   // 0.11.5:名字换成大白话;下面 a.detail(批准的内容)照旧默认可见。标题前的 🙋 换成样式里画的黄灯(.ask .h::before);日志那句照旧带 🙋
         const dt = document.createElement('div'); dt.className = 'dt'; dt.textContent = a.detail;   // 页面上的字,只用 textContent
         const bs = document.createElement('div'); bs.className = 'btns';
-        bs.innerHTML = curLang() === 'en' ? `<button class="tint" data-i="${i}" data-ok="1">Approve</button><button class="tint gray" data-i="${i}" data-ok="0">Don't approve</button>` : `<button class="tint" data-i="${i}" data-ok="1">批准</button><button class="tint gray" data-i="${i}" data-ok="0">不批准</button>`;
+        bs.innerHTML = curLang() === 'en' ? `<button class="tint" data-i="${i}" data-ok="1">Approve</button><button class="tint gray" data-i="${i}" data-ok="0">Don’t Approve</button>` : `<button class="tint" data-i="${i}" data-ok="1">批准</button><button class="tint gray" data-i="${i}" data-ok="0">不批准</button>`;
         it.append(h, dt, bs);
         box.appendChild(it);
       });
@@ -8851,7 +8872,7 @@
     ui.$('#apSum').classList.toggle('need', M > 0);
     ui.$('#apDot').className = 'dot ' + (M ? 'need' : 'ok');
     ui.$('#apAll').hidden = !(M > 0 && !asked.length);
-    aTxt(ui.$('#apAll'), zhEn(`今天都批准(共 ${M} 项)`, `Approve all for today (${M})`));
+    aTxt(ui.$('#apAll'), zhEn(`今天都批准(共 ${M} 项)`, `Approve All for Today (${M})`));
     { const nb = ui.$('#apNeed'), names = rest.map(x => apLabel(x)), key = JSON.stringify([rest.map(x => x.fp), names]);   // 还没批准的(问题框里正在问的除外)直接列出来,不收起
       if (nb.dataset.key !== key) { nb.dataset.key = key; nb.textContent = ''; rest.forEach((x, i) => { const r = document.createElement('div'); r.className = 'apit'; r.innerHTML = '<span class="dot need"></span><span class="t"></span>'; r.querySelector('.t').textContent = names[i]; r.title = x.desc; nb.appendChild(r); }); } }
     if (ui.apTipCold !== S.cold.on) {   // 第四轮(H2):开关开着时,「今天都批准」的说明里写上"给没闪购的商品新开闪购"(只在开关变的时候改,免得和英文翻译抢)
@@ -8887,7 +8908,9 @@
     if (!ui) return;
     const el = ui.$('#log');
     // 🔬 0.11.5 补丁 13 唯一的显示改动:面板的日志框不显示 🔬 开头的行(它们只记在日志里),先滤掉再取最近 40 行。S.log 本身、落盘、/status 不动。
-    el.textContent = S.log.filter(e => !String(e.msg).startsWith('🔬')).slice(-40).map(e => `${e.t} ${disp(e.msg)}`).join('\n');
+    const rows = S.log.filter(e => !String(e.msg).startsWith('🔬')).slice(-40), f = document.createDocumentFragment();
+    rows.forEach((e, i) => { const t = document.createElement('span'); t.className = 't'; t.textContent = e.t; f.append(t, ` ${disp(e.msg)}${i < rows.length - 1 ? '\n' : ''}`); });   // 时间放进 <span class="t">(等宽);整块的字和以前一字不差:每条「时间 空格 内容」,条与条之间一个换行
+    el.replaceChildren(f);
     el.scrollTop = el.scrollHeight;
   }
 

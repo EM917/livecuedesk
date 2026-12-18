@@ -45,7 +45,7 @@ Also part of the translation side: a Floating Window that stays on top of other 
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screenshots/en/home.png" width="100%" alt="Home page: live link, Start button, Spoken language and Brand menus, Settings"><br><sub>Home: paste a live link and click Start. Settings are below, one line each.</sub></td>
+    <td width="50%"><img src="assets/screenshots/en/home.png" width="100%" alt="Home page: live link, Start button, Spoken language and Brand menus, module cards, Records and System"><br><sub>Home: paste a live link and click Start. Below are the module cards (Captions, Comment Review, Banned-Term Alerts, Flash Sale, Phone Viewing) and Records and System, one line each.</sub></td>
     <td width="50%"><img src="assets/screenshots/en/live.png" width="100%" alt="During a session: Spanish lines with English translations, comments on the right"><br><sub>Live: the original first, the translation under it, comments beside.</sub></td>
   </tr>
   <tr>
@@ -75,9 +75,9 @@ You need macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The
 
 The first launch takes a few minutes. The app sets up its own Python environment and installs what it needs, including ffmpeg and the noise-reduction model. The speech model (up to 3 GB) downloads the first time you click Start, and captions wait until it finishes. To get it before you go live, click Download Now below the input field on the home page (the same button is on the Speech Recognition row in Records and System → Startup Check). The progress shows on the page either way.
 
-Choose the language captions are translated into from the Captions in menu in the top bar: Simplified Chinese, Traditional Chinese, English or Spanish. It starts on Chinese, or on English for a new install with an English interface. This menu changes only the captions, not the interface. If an earlier version saved another language here, or the app starts with `--target` and another language code, captions stay in that language and the menu shows it as an extra item.
+Choose the language captions are translated into from the Captions in menu (on the home page it is in the Captions card; during a session, above the captions): Simplified Chinese, Traditional Chinese, English or Spanish. It starts on Chinese, or on English for a new install with an English interface. This menu changes only the captions, not the interface. If an earlier version saved another language here, or the app starts with `--target` and another language code, captions stay in that language and the menu shows it as an extra item.
 
-The interface is in English or Chinese. A new install follows your system language, or uses Chinese when Chinese is anywhere in your macOS preferred languages. An install that was already in use before the English interface existed stays in Chinese after updating. To change it, click 中文 or English at the top right of the home page, or use Records and System → App Language.
+The interface is in English or Chinese. A new install follows your system language, or uses Chinese when Chinese is anywhere in your macOS preferred languages. An install that was already in use before the English interface existed stays in Chinese after updating. To change it, click 中文 or English at the top right of the home page (the right end of the status bar), or use Records and System → App Language.
 
 During a session, Switch Streamer moves to another streamer. Stop returns to the home page and keeps that session's captions under Previous Session.
 
@@ -172,12 +172,12 @@ LiveCueDesk itself never opens TikTok's seller pages. It only starts the backgro
 
 ### What the flash-sale module needs
 
-- **macOS.** On Windows the Flash Sale button does not appear.
+- **macOS.** On Windows the Flash Sale card does not appear.
 - **Google Chrome** in `/Applications/Google Chrome.app`.
 - **Node.js 22 or newer.** If it is missing or too old, Open Flash Sale Helper says it could not open, and captions and translation are not affected.
 - The app started normally, so that its window uses one of the ports 8765–8774 (this is the default).
 
-The `flash/` folder is part of this repository, so the Flash Sale button appears on macOS as soon as you start the app. There is no separate installer.
+The `flash/` folder is part of this repository, so the Flash Sale card appears on macOS as soon as you start the app. There is no separate installer.
 
 ### First time
 
@@ -219,14 +219,14 @@ After a cut-off time you set on the panel, it no longer sets up sales, clicks St
 
 ### Controlling it from LiveCueDesk
 
-The **Flash Sale** card (during a session, its cell in the top bar) turns orange when something needs a person, for example: the page needs a sign-in or a captcha, the module is paused, a product has been stopped for over a minute without being restarted, the module's state has not updated for 15 seconds or cannot be read, or there is a new problem record. Its panel shows the module's state, each product's flash-sale state and its recent records.
+The **Flash Sale** card (during a session, its cell in the top bar) turns yellow when something needs a person, for example: the page needs a sign-in or a captcha, the module is paused, a product has been stopped for over a minute without being restarted, the module's state has not updated for 15 seconds or cannot be read, or there is a new problem record. Its panel shows the module's state, each product's flash-sale state and its recent records.
 
 - **Start** takes two clicks: click once, then again within 6 seconds.
 - **Stop** and **Resume** take one click. Resume in LiveCueDesk appears only when the module is paused because you clicked Don't approve. If Stop cannot get through (the module is not answering, busy or reloading the page), it is tried again every 3 seconds for up to 30 seconds. If the LIVE Manager page is showing a browser dialog box (the kind that freezes the page), Stop cannot be used from here until someone dismisses it in the dedicated Chrome. The module never opens such a dialog itself.
 - **Open Flash Sale Helper** starts the background program if it is not running.
 - Quitting, restarting or updating LiveCueDesk does not stop the module. To quit it, press ⌘Q in the dedicated Chrome; the background program quits with it.
 - Each Start, Stop and Resume sent from LiveCueDesk is recorded on this computer in `logs/actions-YYYYMMDD.jsonl`.
-- In demo mode (`--demo`) there is no Flash Sale button.
+- In demo mode (`--demo`) there is no Flash Sale card.
 
 <a id="en-flash-local"></a>
 
@@ -246,7 +246,7 @@ Colleagues can follow the captions on their phones. Click **Phone Viewing**, the
 
 A phone shows captions and alerts. It can ask for one line to be retranslated, and it cannot start, stop or change anything. Each page uses the phone's own language, and up to 12 phones can watch at once.
 
-The link contains an access key, so treat it like a password. Once a phone opens the link, the key leaves the address bar and is kept in that phone's browser, so the phone can reopen the page without scanning again. The QR code keeps working until you click New Link, which disconnects every phone; they then scan the new code. If the computer's local network address changes, the panel shows a new QR code: scan that one, since a code printed earlier points to the old address. For an iPhone Home Screen icon, see [the FAQ](docs/faq.md#phone-viewing). Sharing starts off every time the app starts and stays off until you turn it on; while it is on, a line under the top bar says so and goes away only when you turn sharing off. The link (key) stays the same, so a phone that scanned it before can reuse it once you turn sharing on again. The phone must be on the same network, but anyone on that Wi-Fi may be able to see captions and comments, so turn it off when you stream away from home.
+The link contains an access key, so treat it like a password. Once a phone opens the link, the key leaves the address bar and is kept in that phone's browser, so the phone can reopen the page without scanning again. The QR code keeps working until you click New Link, which disconnects every phone; they then scan the new code. If the computer's local network address changes, the panel shows a new QR code: scan that one, since a code printed earlier points to the old address. For an iPhone Home Screen icon, see [the FAQ](docs/faq.md#phone-viewing). Sharing starts off every time the app starts and stays off until you turn it on; while it is on, a line at the top of the Phone Viewing panel says so and goes away only when you turn sharing off. The link (key) stays the same, so a phone that scanned it before can reuse it once you turn sharing on again. The phone must be on the same network, but anyone on that Wi-Fi may be able to see captions and comments, so turn it off when you stream away from home.
 
 <a id="en-floating-window"></a>
 
@@ -347,7 +347,7 @@ For a stuck download, a busy port and other problems, see [docs/faq.md](docs/faq
 - On a computer without Apple Silicon or an NVIDIA GPU, recognition can fall behind. Audio more than 60 seconds behind is dropped, oldest first, and the window shows how much.
 - Hy-MT2 1.8B, TranslateGemma and Claude translate viewer comments; the other engines show the original.
 - Phone Viewing needs the phone to be on the same network. It uses plain http, so phones get no system notifications, and sound may stop when a phone locks.
-- Select and copy text from the window, or export a whole session from Records and System → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear in the top bar (captions) and Clear Comments in the comment column remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
+- Select and copy text from the window, or export a whole session from Records and System → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear above the captions and Clear Comments in the comment column remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
 - The terminal, the logs and the audit log are always in Chinese, whatever the interface language.
 - The flash-sale module runs on macOS only and with one dedicated Chrome sign-in. It depends on the LIVE Manager page as it looks now; when TikTok changes that page, it may stop finding buttons until it is updated.
 - Platform rules may not allow automated actions. Check them yourself before you use the flash-sale module; you use it at your own risk. Follow local laws, and do not rebroadcast or redistribute other people's content.
@@ -464,7 +464,7 @@ LiveCueDesk 做三件事。翻译是第一样，另外两样用不用随你。
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screenshots/zh/home.png" width="100%" alt="首页：直播间地址、开始翻译按钮、主播语言和本场品牌下拉、设置"><br><sub>首页：粘贴直播间地址，点「开始翻译」。「设置」在下面，每项一行。</sub></td>
+    <td width="50%"><img src="assets/screenshots/zh/home.png" width="100%" alt="首页：直播间地址、开始翻译按钮、主播语言和本场品牌下拉、模块卡片、记录与系统"><br><sub>首页：粘贴直播间地址，点「开始翻译」。下面是模块卡片（字幕、弹幕留意、违禁词报警、闪购、手机同看）和「记录与系统」，每项一行。</sub></td>
     <td width="50%"><img src="assets/screenshots/zh/live.png" width="100%" alt="直播中：每句西语原文下面是中文译文，右边是弹幕"><br><sub>直播中：原文在上，译文在下，弹幕在旁边。</sub></td>
   </tr>
   <tr>
@@ -494,9 +494,9 @@ LiveCueDesk 做三件事。翻译是第一样，另外两样用不用随你。
 
 第一次启动要几分钟：程序会建好自己的 Python 环境，装上需要的组件，包括 ffmpeg 和降噪模型。语音模型最多约 3 GB，在第一次点「开始翻译」时下载，字幕要等它下完。想在开播前就下好，点首页输入框下面的「现在下载」（「记录与系统 → 启动自检」里「语音识别」那一行也有同一个按钮）。两种方式页面上都有进度。
 
-字幕译成哪种语言，在顶栏的「字幕译成」菜单里选：简体中文、繁体中文、英语、西班牙语。默认是中文，新装且界面是英文时默认是英文。这个菜单只改字幕，不改界面。以前的版本在这里存过别的语言，或者用 `--target` 加别的语言代码启动时，字幕照旧译成那种语言，菜单里多出这一项。
+字幕译成哪种语言，在「字幕译成」菜单里选（首页在「字幕」卡片里，直播中在字幕区上方）：简体中文、繁体中文、英语、西班牙语。默认是中文，新装且界面是英文时默认是英文。这个菜单只改字幕，不改界面。以前的版本在这里存过别的语言，或者用 `--target` 加别的语言代码启动时，字幕照旧译成那种语言，菜单里多出这一项。
 
-界面有中文和英文两种。新装的程序跟着系统语言走，macOS 首选语言里只要有中文就用中文；英文界面出现之前就在用的安装，升级后仍是中文。想改就点首页标题上方右侧的「中文」或「English」，或者到「记录与系统 → 界面语言 · Language」。
+界面有中文和英文两种。新装的程序跟着系统语言走，macOS 首选语言里只要有中文就用中文；英文界面出现之前就在用的安装，升级后仍是中文。想改就点首页右上角（状态条最右边）的「中文」或「English」，或者到「记录与系统 → 界面语言 · Language」。
 
 直播中点「换主播」，可以改听另一个主播。点「停止」回到首页，这一场的字幕留在「上一场字幕」里。
 
@@ -591,12 +591,12 @@ LiveCueDesk 自己从不打开 TikTok 的卖家页面。它只把后台程序拉
 
 ### 闪购部分要什么
 
-- **macOS。** Windows 上没有「闪购」按钮。
+- **macOS。** Windows 上没有「闪购」卡片。
 - **Google Chrome**，装在 `/Applications/Google Chrome.app`。
 - **Node.js 22 或更新的版本。** 没装或版本太低时，点「打开闪购助手」会说没能打开，字幕和翻译不受影响。
 - 程序照常启动，窗口用的是 8765–8774 里的一个端口（默认就是）。
 
-`flash/` 文件夹就在这个仓库里，所以在 macOS 上一启动程序就有「闪购」按钮，不用另外装。
+`flash/` 文件夹就在这个仓库里，所以在 macOS 上一启动程序就有「闪购」卡片，不用另外装。
 
 ### 第一次用
 
@@ -638,14 +638,14 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 ### 在 LiveCueDesk 里管它
 
-需要人去看的时候，「闪购」卡片（直播时是顶栏上的小格）会变橙色，比如：页面要登录或者出了验证码、闪购部分暂停了、有商品停了超过 1 分钟还没续开、状态 15 秒没更新或者读不出来、有新的出错记录。浮层里是闪购部分的状态、每个商品的闪购状态和最近的记录。
+需要人去看的时候，「闪购」卡片（直播时是顶栏上的小格）会变黄色，比如：页面要登录或者出了验证码、闪购部分暂停了、有商品停了超过 1 分钟还没续开、状态 15 秒没更新或者读不出来、有新的出错记录。浮层里是闪购部分的状态、每个商品的闪购状态和最近的记录。
 
 - 「开始」要点两下：点一下，6 秒内再点一下。
 - 「停止」「继续」点一下。中控里的「继续」只在你点了「不批准」而暂停时才出现。「停止」没送到（闪购部分没回应、正忙、正在刷新页面）时，每 3 秒再试一次，最多 30 秒。LIVE Manager 页面上弹着浏览器自带的对话框（页面卡住的那种）时，这里的「停止」点不了，先到专用 Chrome 里把它点掉。闪购部分自己不弹这种框。
 - 「打开闪购助手」：后台程序没开时把它拉起来。
 - LiveCueDesk 退出、重开、更新，都不会停掉闪购部分。要退出它，在专用 Chrome 里按 ⌘Q，后台程序跟着退出。
 - 从 LiveCueDesk 发的每一次「开始」「停止」「继续」，这台电脑上都留一笔记录：`logs/actions-YYYYMMDD.jsonl`。
-- 演示模式（`--demo`）下没有「闪购」按钮。
+- 演示模式（`--demo`）下没有「闪购」卡片。
 
 <a id="zh-flash-local"></a>
 
@@ -665,7 +665,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 手机上能看字幕和报警，也能请求重译某一句，不能开始、停止或改设置。每台手机按自己的语言显示，最多 12 台一起看。
 
-链接里带着同看钥匙，要像密码一样保管。手机打开链接以后，钥匙会从地址栏去掉，记在那台手机的浏览器里，之后再打开这个页面不用重新扫码。二维码一直有效，直到你点「换一个链接」：所有手机都会断开，要扫新的二维码。电脑的局域网地址变了，面板上会换成新的二维码，要扫这个新的：之前贴出去的二维码指向原来的地址。从 iPhone 主屏幕图标打开的情况，见[常见问题](docs/faq.zh-CN.md#zh-phone-viewing)。同看每次启动都是关的，要你在面板上点开；点开以后顶栏下面一直有一行提示，关掉同看才消失。链接（钥匙）不变，上次扫过码的手机再点开后还能用。只能在同一个局域网里用，但同一个 Wi-Fi 里的人都有可能看到字幕和弹幕，在外面直播时建议关掉。
+链接里带着同看钥匙，要像密码一样保管。手机打开链接以后，钥匙会从地址栏去掉，记在那台手机的浏览器里，之后再打开这个页面不用重新扫码。二维码一直有效，直到你点「换一个链接」：所有手机都会断开，要扫新的二维码。电脑的局域网地址变了，面板上会换成新的二维码，要扫这个新的：之前贴出去的二维码指向原来的地址。从 iPhone 主屏幕图标打开的情况，见[常见问题](docs/faq.zh-CN.md#zh-phone-viewing)。同看每次启动都是关的，要你在面板上点开；点开以后面板顶部一直有一行提示，关掉同看才消失。链接（钥匙）不变，上次扫过码的手机再点开后还能用。只能在同一个局域网里用，但同一个 Wi-Fi 里的人都有可能看到字幕和弹幕，在外面直播时建议关掉。
 
 <a id="zh-floating-window"></a>
 

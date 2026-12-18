@@ -204,7 +204,7 @@ each one changes, and what the evaluation has to check, is in
 [Switches that stay off by default](fault-tolerance.md#switches-that-stay-off-by-default).
 
 <a id="captions-in"></a>**Switching Captions in to English didn't change the interface.** The
-**Captions in** menu in the top bar sets only the language captions are
+**Captions in** menu (in the Captions card on the home page; above the captions during a session) sets only the language captions are
 translated into: Simplified Chinese, Traditional Chinese, English or Spanish.
 The interface language is a separate setting, **Records and System → App Language** on
 the home page ([Interface language](interface-language.md)). If an earlier
@@ -450,8 +450,8 @@ at most the line being written. It is separate from the audit log, which never
 holds comment text, and the app never uploads or deletes it.
 
 The page keeps the most recent 300 captions and 100 comments, and the app
-replays the same ones after a reload or reconnection. **Clear** in the top bar
-(captions) and **Clear Comments** in the comment column remove them from the
+replays the same ones after a reload or reconnection. **Clear** above the captions
+(the Previous Session heading on the home page) and **Clear Comments** in the comment column remove them from the
 app as well, so a cleared caption or comment does not come back after a reload;
 the transcript and the audit log are not touched. Each takes two clicks: the
 first turns the button into **Clear?**, and a second click within 6 seconds

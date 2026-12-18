@@ -19,7 +19,7 @@
 估算脚本和截图没有进仓库。
 
 相对最初的文案稿，这一版按实现规格覆盖了八处：§1.5 不用的词、§2.3 换链接确认、§2.6 BLOCKED 的写法与禁用词两级、
-§2.8 设置行、§3 #8 的 file:// 提示、§3 #107–#109 保留 emoji、§4.3 R17 关窗框。另外 §3 #2 与 §4.3 R14 的
+§2.8 界面语言那一行、§3 #8 的 file:// 提示、§3 #107–#109 保留 emoji、§4.3 R17 关窗框。另外 §3 #2 与 §4.3 R14 的
 `isAlertTitle` 跟着实现改成了与语言无关的写法。
 
 ---
@@ -136,7 +136,7 @@
 | 词表 / 领域词表（glossary.txt） | **glossary** | dictionary, term list | 帮助翻译用的 |
 | 违禁词表（banned_terms.txt） | **banned-term list** | blacklist, banned glossary | 必须和 glossary 分开：list 决定报不报警，glossary 决定怎么翻译 |
 | 违禁词 | **banned term** | prohibited word, prohibited term, forbidden word, blacklisted word | README 已经在用。term 也覆盖短语 |
-| 违禁词报警 | **Banned-Term Alerts**（设置行名），正文写 **banned-term alerts** | Compliance Alerts, Warnings | |
+| 违禁词报警 | **Banned-Term Alerts**（卡片名），正文写 **banned-term alerts** | Compliance Alerts, Warnings | |
 | 疑似违禁词 | **possible banned term(s)**；面板标题写 **Possible Banned Terms** | suspected violation | 「疑似」是还没人工确认；violation 是法律判断，不该由程序下 |
 | 报警 | **alert** | alarm, warning | warning 留给自检的「提醒」这一级。界面上「报警」是唯一的说法，不写「警报」「警示」：2026-10-26（专家审查 V5）以前桌面有「清空警报」「红色警报」、手机有「违禁词警示已关闭」，都改成了「报警」。终端那行 `[警报] …` 是终端前缀（`tests/i18n_rules.py` 的 `TERMINAL_PREFIXES`），终端永远中文、不在统一范围内 |
 | 命中 | **match** | hit, trigger | 只说「匹配到了」这件事（「命中时弹出报警 / Show alert on match」），不当分级名（下一行） |
@@ -176,14 +176,14 @@
 | 磁盘空间 | **Storage** | Disk Space, Disk Usage | macOS 系统设置里同一个功能就叫 Storage，而且更短。自检那一行也用 Storage |
 | 模型与日志 | **models and logs** | data | |
 | 识别音频片段（logs/asr-evidence/，「磁盘空间」里的一行） | **recognition audio clips**；数量写 **{n} clips** | evidence audio, recordings | Recordings 会被读成整场录音，而这里只有零散几秒的片段；evidence 在「违禁词证据」里已经指审计日志，再用会混。按段数（clip）数，不按文件数：一段一个 WAV，索引文件不算 |
-| 字幕记录（设置行；一场一个文件，含字幕、译文和观众弹幕） | **Transcripts**（设置行名）；正文说一场的那份文件时写 **transcript** | Caption History, Recordings, Logs | Recordings 会被读成录音录像；Logs 是审计日志的叫法，而审计日志里没有弹幕内容，字幕记录里有，两者不能混着叫。Caption History 撞「清空字幕」的 tooltip（Clear caption history） |
-| 每场回顾（设置行；一场直播过后数出这一场的概况） | **Session Recap**（设置行名）；一场里的各项写 **Heard**（声音听到）、**Interruptions**（断了几次）、**Captions**、**Comments**、**Banned-term alerts**、**Flash Sale** | Summary, Report, Review, Stats, Analytics | 2026-11-27 补进术语表（每场回顾，T6）。session 同上（一场）。「断了几次」按术语表「中断」写 interruption，不写 drop、break。Summary、Report 会被读成要人去看的报告或提醒，这一行不提醒任何事（CLAUDE.md 第六条）；Stats 同顶栏的统计 |
+| 字幕记录（记录与系统里的一行；一场一个文件，含字幕、译文和观众弹幕） | **Transcripts**（行名）；正文说一场的那份文件时写 **transcript** | Caption History, Recordings, Logs | Recordings 会被读成录音录像；Logs 是审计日志的叫法，而审计日志里没有弹幕内容，字幕记录里有，两者不能混着叫。Caption History 撞「清空字幕」的 tooltip（Clear caption history） |
+| 每场回顾（记录与系统里的一行；一场直播过后数出这一场的概况） | **Session Recap**（行名）；一场里的各项写 **Heard**（声音听到）、**Interruptions**（断了几次）、**Captions**、**Comments**、**Banned-term alerts**、**Flash Sale** | Summary, Report, Review, Stats, Analytics | 2026-11-27 补进术语表（每场回顾，T6）。session 同上（一场）。「断了几次」按术语表「中断」写 interruption，不写 drop、break。Summary、Report 会被读成要人去看的报告或提醒，这一行不提醒任何事（CLAUDE.md 第六条）；Stats 同顶栏的统计 |
 | 导出最近一场 | **Export Latest Session** | Export Last, Download | session 同上；Latest 不会被读成「最后一条字幕」 |
 | 打开文件夹 | **Open Folder** | Show in Finder, Reveal | 要跨平台，访达和资源管理器的叫法不通用。与 Open Brands Folder、Open Rules Folder 同一个构词 |
 | 正在用 / 本程序 / 非本程序 | **In use / This app / Not this app** | Other | 「非本程序」的意思是「不一定是别人的」，照字面翻最诚实 |
 | 更新 / 一键更新 / 更新说明 | **Update / Update Now / Release Notes** | Upgrade | |
 | 设置 | **Settings** | Preferences | |
-| 字幕译成（顶栏下拉：字幕译成哪种语言；2026-10-20 以前叫「目标语言」） | **Captions in**（标签、aria-label）；tooltip 写 **Captions are translated into this language. To change the app language, go to Records and System > App Language.**；正文写 **the language captions are translated into**，参数说明里可以简写 **caption language** | Translate to, Target Language, Language | 用户 2026-10-20 把旧标签「目标语言 / Translate to」当成了界面语言，切成 English 等界面变。标签要一眼读得出管的是字幕：标签连着选项读就是 “Captions in English”「字幕译成 English」。只写 Language 会和界面语言（App Language）分不开。中文 tooltip 是「字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改」。2026-10-29 同一种误会又来了一次（连接中、1000px 窗口里标签被省掉）：英文界面选了中文、中文界面选了 English 时，下拉下面就地弹一次这句 tooltip，外加一颗切换界面的按钮（§2.8、§3 #21a） |
+| 字幕译成（首页「字幕」卡片里、直播中字幕区上方的下拉：字幕译成哪种语言；2026-10-20 以前叫「目标语言」） | **Captions in**（标签、aria-label）；tooltip 写 **Captions are translated into this language. To change the app language, go to Records and System > App Language.**；正文写 **the language captions are translated into**，参数说明里可以简写 **caption language** | Translate to, Target Language, Language | 用户 2026-10-20 把旧标签「目标语言 / Translate to」当成了界面语言，切成 English 等界面变。标签要一眼读得出管的是字幕：标签连着选项读就是 “Captions in English”「字幕译成 English」。只写 Language 会和界面语言（App Language）分不开。中文 tooltip 是「字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改」。2026-10-29 同一种误会又来了一次（连接中、1000px 窗口里标签被省掉）：英文界面选了中文、中文界面选了 English 时，下拉下面就地弹一次这句 tooltip，外加一颗切换界面的按钮（§2.8、§3 #21a） |
 | 主播语言 | **Spoken language** | Source language, Streamer language | 说的是「识别听哪种语言」，普通用户能懂；source 是翻译行业的行话 |
 | 界面语言（新加的设置） | **App Language** | Language, Display Language | 必须和顶栏的 Captions in 一眼就能分开 |
 | 跟随系统 | **System ({resolved})**，如 “System (English)” | Auto, Default | |
@@ -242,9 +242,9 @@
 | 拿不准 | **unclear** | uncertain, maybe | maybe 撞 `EN_CAUSAL` |
 | 关注名单 | **Marked Viewers** | Watch List, Follow List, Block List | Watch 已被手机同看的在看人数占用；Follow 撞 TikTok 的关注；Block List 撞 `EN_LABELS` |
 | 加入关注名单 / 移出关注名单 | **Mark / Unmark** | Follow / Unfollow, Add to List, Watch | 动词对，短。中文按钮写全，不用单独一个「关注」：在中文 TikTok 语境里它就是 follow |
-| 模型复核 | **model review**；设置行的字段标签写 **Model review** | AI review, Auto review | 「AI」不说明做了什么 |
+| 模型复核 | **model review**；卡片展开区里的字段标签写 **Model review** | AI review, Auto review | 「AI」不说明做了什么 |
 | 模型意见 | **Model: …**（如 “Model: agrees with rules”） | Review: …, AI says | 单独的 “Review: …” 会跟 “Comment Review: …” 挨在一起读不清 |
-| 同一人的前一条（随弹幕一起送去复核的上下文） | **the same viewer’s previous comment** | the last message, context, history | 设置行的隐私说明里用；弹幕在界面里一律叫 comment，看直播的人叫 viewer（同 Marked Viewers） |
+| 同一人的前一条（随弹幕一起送去复核的上下文） | **the same viewer’s previous comment** | the last message, context, history | 展开区的隐私说明里用；弹幕在界面里一律叫 comment，看直播的人叫 viewer（同 Marked Viewers） |
 | 刷屏 | **flooding**；类别名 “Possible flooding” | spam | spam 带判断 |
 | 引流 | **redirect**；类别名 “Possible redirect (link)” 等 | promotion, traffic diversion, spam | 说的是「把人引去别处」这个动作 |
 | 本场重新启用 | **Turn Back On for This Session** | Re-enable, Restart | |
@@ -299,11 +299,11 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 |---|---|---|
 | 窗口标题、产品名 | Title Case | LiveCueDesk |
 | 按钮、顶栏按钮、链接式按钮、二段确认的武装态 | Title Case | Start, Stop, Switch Streamer, Copy Link, Click Again to Clear, Clear?, Show All Steps, How to Update, Show Main Window, Update Now, Release Notes |
-| 浮层 / 面板标题、分组标题、设置行名、自检项名 | Title Case | Phone Viewing, Recent Streams, Settings, Startup Check, Noise Reduction |
+| 浮层 / 面板标题、分组标题、卡片名、记录与系统的行名、自检项名 | Title Case | Phone Viewing, Recent Streams, Records and System, Startup Check, Noise Reduction |
 | 下拉菜单项 | 项名用 Title Case，括号里的补充说明用小写开头 | Spanish + English (default), Local Hy-MT2 7B (more accurate, uses more memory) |
 | 控件左边的字段标签 | Sentence case | Spoken language, Brand, Captions in |
 | 开关 / 复选框标签 | Sentence case | Show alert on match |
-| 状态文字、胶囊、标签、设置行右侧的摘要 | Sentence case | Live, Stream ended, Alerts on, All passed, Off · 53 terms, In use |
+| 状态文字、胶囊、标签、卡片和行上的摘要 | Sentence case | Live, Stream ended, Alerts on, All passed, Off · 53 terms, In use |
 | 说明、提示条、横幅、错误、对话框正文、通知正文 | Sentence case，完整句子带句号 | The previous session’s captions are below. |
 | 输入框占位文字 | Sentence case，不加句号 | New streamer’s live link or @username |
 | tooltip（title）、aria-label | Sentence case；只有一个短语时不加句号，完整句子才加 | Clear caption history |
@@ -480,11 +480,11 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 - 读屏专用的级别说明 `（提醒）/（未通过）` → ` (warning)` / ` (failed)`，前面带空格。
 - `<html lang>` 要跟着界面语言改成 `en` 或 `zh-CN`。拼写检查、读屏和字体回退都看这个属性（见 §4 R13）。
 
-### 2.8 新加的「界面语言」设置
+### 2.8 新加的「界面语言」那一行
 
 | 位置 | 中文界面 | 英文界面 |
 |---|---|---|
-| 设置行名 | 界面语言 · Language（带上英文，困在中文界面里的英文用户也找得到） | App Language · 界面语言（2026-10-29 起对称地带上中文，困在英文界面里的中文用户也找得到。带上的那段是名字：`lang` 是它自己的语言、标 translate="no"，按页面语言二选一露出） |
+| 行名 | 界面语言 · Language（带上英文，困在中文界面里的英文用户也找得到） | App Language · 界面语言（2026-10-29 起对称地带上中文，困在英文界面里的中文用户也找得到。带上的那段是名字：`lang` 是它自己的语言、标 translate="no"，按页面语言二选一露出） |
 | 行右侧摘要 | 跟随系统 · 中文 / 中文 / English | System · English / 中文 / English |
 | 选项 1 | 跟随系统（中文） | System (English) |
 | 选项 2 / 3 | 中文 / English | 中文 / English |
@@ -575,7 +575,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 | 51 | index.html:346 | 设置 | Settings | |
 | 52 | index.html:495 | 上一场字幕 | Previous Session | |
 
-### D. 设置分组的四行
+### D. 「记录与系统」里的行（原来叫设置分组）
 
 | # | 位置 | 中文 | English | 宽度 / 备注 |
 |---|---|---|---|---|
@@ -786,8 +786,8 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 | 184 | pipeline_flash.py `_flash_opening_text`、`_flash_opened_text`、`_flash_already_text`、`_flash_unreadable_text`、`_flash_silent_text`、`_flash_launch_failure_text`（notice，where=flash；0.21.0，本程序文件夹里有 `flash/` 时点「打开闪购助手」） | 正在打开闪购助手… / 闪购已打开。 / 闪购已经开着，没有再打开一次。刚退出专用 Chrome 的话，等几秒再点。 / 闪购现在读不到状态，所以没有再打开一次。过几秒再看；一直这样的话，在专用 Chrome 里按 ⌘Q 退出，再点一次。 / 闪购的后台还开着，但没有回应。在专用 Chrome 里按 ⌘Q 退出，等几秒，再点一次「打开闪购助手」。 / 闪购没能打开，字幕和翻译不受影响。可以再点一次「打开闪购助手」；还是打不开的话，先用回退文件夹里的入口单独打开闪购助手。 | Opening Flash Sale… / Flash Sale is open. / Flash Sale is already open. It wasn’t opened again. If you just quit the dedicated Chrome, wait a few seconds, then click again. / Flash Sale’s status can’t be read right now, so it wasn’t opened again. Check again in a few seconds. If it stays this way, press ⌘Q in the dedicated Chrome to quit it, then click again. / Flash Sale’s background process is still open, but it isn’t responding. Press ⌘Q in the dedicated Chrome to quit it, wait a few seconds, then click Open Flash Sale Helper again. / Flash Sale didn’t open. Captions and translation aren’t affected. Click Open Flash Sale Helper to try again. If it still doesn’t open, open Flash Sale Helper on its own from the shortcut in the fallback folder. | 2026-11（0.21.0）。六句按先后：点下去先说「正在打开」，接口有应答后换成「已打开」（只表示后台的接口有应答，专用 Chrome 没弹出来时看系统通知）；点的时候已经有应答（像闪购的回话 / 读不出状态）就不再拉一次；后台还在但等满没有应答，或这一次点击拉起的进程自己以 0 退出而接口一直连不上，说怎么让它退出；找不到运行它要用的程序、起不了、拉起后以非 0 退出（或以前拉起、这次只是在等的那个进程退出了，或记下的那个进程不在了）、起来以后又非 0 退出，统一说这一块没打开、别的不受影响、能做什么。具体是哪一种（没找到 Node、返回码、等了几秒）只进终端。界面文字里不出现 Node、端口号。回退文件夹里的入口是装机时放的可双击文件。没有 `flash/` 的电脑走 `open -a`，失败仍是 #165 |
 | 185 | flash.js flashApprovalsLine（浮层，闪购 /status 的 approvals_pending 大于 0；T3） | 闪购里有 {n} 件事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。 / 闪购里有 99 件以上的事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。 | 1 item is waiting for your approval. Approve it in the Flash Sale panel in the dedicated Chrome. / {n} items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome. / 99 or more items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome. | 2026-11-19。只写看到的件数和该去哪，不写原因，不写别的是否照常；LiveCueDesk 里没有批准按钮 |
 | 186 | flash.js flashCutoffLine、flashCutoffDay（浮层最后一行小字，running 为 true 且设了截止时间；T3） | 截止时间：今天 {HH:MM}。 / 截止时间：今晚 {HH:MM}（过了午夜）。 / 截止时间：{Y} 年 {M} 月 {D} 日 {HH:MM}。 | Cutoff: today {HH:MM}. / Cutoff: tonight {HH:MM} (after midnight). / Cutoff: {Mon} {D}, {Y} {HH:MM}. | 2026-11-19。`HH:MM`：设定值，不是事件时刻，§2.4 的例外。不写「到点后」「已过」 |
-| 187 | index.html #recap-head、#recap-select（aria-label）（每场回顾，设置分组里的一行） | 每场回顾 / 选择场次 | Session Recap / Choose a session | 2026-11-27（T6）。行名见术语表。下拉是读屏用的名字，选项本身是日期时间加时长（#190） |
-| 188 | recap.js recapSummary（#recap-summary，设置行右边的小字；config.recap_summary） | 还没有 / 最近一场：听到 {p}%，断了 {n} 次 / 最近一场：听到 {p}% / 最近一场：断了 {n} 次 / 最近一场 | None yet / Latest: heard {p}%, 1 interruption（{n} interruptions） / Latest: heard {p}% / Latest: 1 interruption（{n} interruptions） / Latest session | 2026-11-27。「还没有」同字幕记录那一行（None yet）。只写次数，不写为什么断（第八条）；听到的比例是估的，这一行不加「约」（用户给的写法）。摘要不变色、不提醒 |
+| 187 | index.html #recap-head、#recap-select（aria-label）（每场回顾，记录与系统里的一行） | 每场回顾 / 选择场次 | Session Recap / Choose a session | 2026-11-27（T6）。行名见术语表。下拉是读屏用的名字，选项本身是日期时间加时长（#190） |
+| 188 | recap.js recapSummary（#recap-summary，行右边的小字；config.recap_summary） | 还没有 / 最近一场：听到 {p}%，断了 {n} 次 / 最近一场：听到 {p}% / 最近一场：断了 {n} 次 / 最近一场 | None yet / Latest: heard {p}%, 1 interruption（{n} interruptions） / Latest: heard {p}% / Latest: 1 interruption（{n} interruptions） / Latest session | 2026-11-27。「还没有」同字幕记录那一行（None yet）。只写次数，不写为什么断（第八条）；听到的比例是估的，这一行不加「约」（用户给的写法）。摘要不变色、不提醒 |
 | 189 | recap.js recapWhen、recapDuration、recapOptionText（场次下拉、「开始时间」「时长」） | {M} 月 {D} 日 {HH:MM}（不是当年：{Y} 年 {M} 月 {D} 日 {HH:MM}） / {h} 小时 {m} 分 / {h} 小时 / {m} 分 / 不到 1 分 / 时间不明 / （没有收尾记录） | {Mon} {D}, {HH:MM}（{Mon} {D}, {Y} {HH:MM}） / {h} hr {m} min / {h} hr / {m} min / Under 1 min / Time unknown /  (no closing record) | 2026-11-27。月份名取自一张中英成对的表（RECAP_MONTHS，同 #186 的做法）。钟点写 HH:MM（不带秒：场次的起点用来认是哪一场，不拿去对日志，§2.4 的例外，同 #186）。没有 session_end 的场次（崩了、被强杀）列在下拉里时加后缀，只说「没有收尾记录」，不说为什么 |
 | 190 | recap.js recapRows（概况的行名） | 开始时间 / 时长 / 声音听到 / 断了几次 / 字幕 / 违禁词提醒 / 弹幕 / 闪购 | Started / Length / Heard / Interruptions / Captions / Banned-term alerts / Comments / Flash Sale | 2026-11-27。「开始」单独写是 Start（按钮），所以这里的中文是「开始时间」。字幕、弹幕同字幕记录导出（Captions、Comments），闪购同 #150 |
 | 191 | recap.js recapHeardText、recapBreaksText | 约 {p}% / {n} 次 | About {p}% / 1 time（{n} times） | 2026-11-27。估的数带「约」（About）；数出来的次数不带 |
@@ -799,7 +799,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 | 197 | recap.js recapCrashText、renderRecap（被崩溃切成几份、按一场算的那一场，概况下面多一行小字） | 这一场中间崩过 {n} 次，约 {sec} 秒没有听到（已算进听到的占比里） / 这一场中间崩过 {n} 次（缺口秒数读不出时） | The app quit unexpectedly once during this session; about {sec} seconds weren’t heard (included in the heard percentage) / The app quit unexpectedly {n} times during this session; about {sec} seconds weren’t heard (included in the heard percentage) / The app quit unexpectedly once during this session（{n} times） | 2026-11-27（T7）。只写观察，不写原因；缺口秒数前面带「约」（它是崩前最后一次心跳到接着听后第一条字幕的差，心跳约 30 秒一次）。缺口已经算进「声音听到」的占比，所以那个占比比没崩时低 |
 | 198 | pipeline_probe.py _probe_text、_probe_code_text（每天检查接口那条持续提示 api_probe，带 ×、手机不转发） | 最近一次检查（{time}）里，TikTok 直播间接口没有得到预期的回话（{codes}）。不一定影响你这一场；开播前先点一次「开始翻译」试试。 / 连不上 {host} / 回的不是 JSON / 回话里少了 {key} / 回话的结构和上次不一样（少了 {keys}） / 没在时限内回话 | In the latest check ({time}), TikTok’s live-room service didn’t return the expected reply ({codes}). It may not affect your stream; before going live, click Start once to try it. / Couldn’t connect to {host} / The reply wasn’t JSON / The reply was missing {key} / The reply’s structure differs from last time (missing {keys}) / No reply in time | 2026-11-27（T7）。只写观察，不写原因（第八条）；{time} 是本地 MM-DD HH:MM，{codes} 用顿号/逗号连起来，HTTP 状态码写成 HTTP {n}、认不出的失败（异常类名）原样写，它们是数据。「不一定影响你这一场」是对中控的提醒，不是在说原因 |
 | 199 | pipeline_flash_remind.py _flash_remind_text（闪购的四条持续提示 flash:self_stopped、flash:gone、flash:failing、flash:dialog，带 ×、手机不转发） | 闪购在 {time} 自己停了，闪购不会再自动续上。要继续，点顶栏的「闪购」，再点「开始」。 / 闪购没有回应，闪购不会再自动续上。请检查专用 Chrome 和闪购是否还开着。 / 闪购连续失败太多次，已暂停，闪购不会再自动续上。请去专用 Chrome 里看一眼闪购的面板。 / 专用 Chrome 里弹出了确认框，处理之前闪购不会续开。请核对后点确定或取消。 | Flash Sale stopped by itself at {time}, so Flash Sales won’t renew on their own. To continue, open Flash Sale in the top bar and click Start. / Flash Sale isn’t responding, so Flash Sales won’t renew on their own. Check that the dedicated Chrome and Flash Sale are still open. / Flash Sale paused after too many failures in a row, so Flash Sales won’t renew on their own. Check the Flash Sale panel in the dedicated Chrome. / A confirmation is waiting in the dedicated Chrome, and Flash Sales won’t renew until you answer it. Check it, then confirm or cancel. | 2026-11-27。先说对直播的影响（闪购不会再自动续上），再说能做的事；只写看到的，不猜原因（第八条）。{time} 是本地 HH:MM（闪购自己报的停下时刻）。术语照术语表：闪购 = Flash Sale、闪购 = Flash Sale、专用 Chrome = the dedicated Chrome、续开 = renew、开始 = Start。第 4 句同浮层里「专用 Chrome 里弹出了确认框……」（#14x）说的是同一件事，但这是另一句话，不共用 |
-| 200 | index.html #flash-remind-card、app.js setFlashRemind（设置里「闪购提醒」一行，#199 那四条提示的总开关） | 闪购提醒 / 闪购不会再自动续上时，在窗口顶部出一条提醒 / 闪购自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。不想看某一条，点它右边的关闭按钮收起；同一件事不会再出，下次再发生时才会再出。手机同看上不显示这些提醒。 / 摘要 开启、关闭 | Flash Sale Notices / Show a notice at the top when Flash Sales won’t renew on their own / One notice each when Flash Sale stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the Close button on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing. / On, Off | 2026-12-01。界面上收起是那个关闭按钮（title 和 aria-label 是「关闭」/ Close），不写「知道了」（强复查 F 建议 5）。术语照术语表：闪购 = Flash Sale、闪购 = Flash Sale、专用 Chrome = the dedicated Chrome、续开 / 续上 = renew、手机同看 = Phone Viewing。摘要「开启 / 关闭」同违禁词报警那一行（settings-rows.js watchSummary） |
+| 200 | index.html #flash-remind-card、app.js setFlashRemind（闪购卡片里的「闪购提醒」一小组，#199 那四条提示的总开关） | 闪购提醒 / 闪购不会再自动续上时，在窗口顶部出一条提醒 / 闪购自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。不想看某一条，点它右边的关闭按钮收起；同一件事不会再出，下次再发生时才会再出。手机同看上不显示这些提醒。 / 摘要 开启、关闭 | Flash Sale Notices / Show a notice at the top when Flash Sales won’t renew on their own / One notice each when Flash Sale stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the Close button on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing. / On, Off | 2026-12-01。界面上收起是那个关闭按钮（title 和 aria-label 是「关闭」/ Close），不写「知道了」（强复查 F 建议 5）。术语照术语表：闪购 = Flash Sale、闪购 = Flash Sale、专用 Chrome = the dedicated Chrome、续开 / 续上 = renew、手机同看 = Phone Viewing。摘要「开启 / 关闭」同违禁词报警那一行（settings-rows.js watchSummary） |
 | 201 | recap.js recapRows、recapUsageText、recapNotes（每场回顾「翻译用量」那一行和它的页脚，只在这一场用过 Claude、正常收尾时有） | 翻译用量 / {名字} 至少 {n} 次，输入至少约 {in}、输出至少约 {out} token / {名字} 至少 {n} 次（用量没报上来） / Claude：用量没报上来 / 名字：Claude Haiku、Claude Sonnet、Claude 其它模型、Claude 模型复核 / 翻译用量只算拿到回应的请求，是这一场的下限，所以写「至少约」；不显示钱，账单请到各接口的后台看。 | Translation usage / {name}: at least 1 call, at least about {in} input and {out} output tokens（at least {n} calls, …） / {name}: at least 1 call (usage not reported)（at least {n} calls (usage not reported)） / Claude: usage not reported / Claude Haiku, Claude Sonnet, Claude (other model), Claude model review / Translation usage counts only requests that got a reply, so it’s a lower bound for this session (“at least about”). No cost is shown. Check each API’s billing page for charges. | 2026-12-01。数都是下限，带「至少」「约」；段与段之间用「 · 」，段序固定。中文数字 1 万起写「X.Y 万」（四舍五入一位），英文千位加逗号（§2.3），两臂都经 recapUsageNum(n, unit)，只差第二个参数（R2 要两臂引用的名字相同）。不写钱、不写「不花钱」。英文不用 provider（术语表「翻译引擎」一行），页脚拆成两句（§2.2） |
 
 ---

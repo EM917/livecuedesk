@@ -44,7 +44,7 @@ and is listed on the Workspaces page of the Console
 is not a secret, so the box shows it in full; it is kept out of the audit log.
 
 When the chosen engine cannot be used and the app falls back to another, the
-Translation Engine row says Fallback and opens by itself, so a switch to a
+Captions card says Fallback (in yellow) and opens by itself, so a switch to a
 network engine is visible rather than silent.
 
 Colloquial Spanish is where word-for-word translation goes wrong, and it is the

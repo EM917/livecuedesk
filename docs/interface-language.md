@@ -15,19 +15,19 @@ page — is in English or Chinese.
   interface is set to Chinese instead of following the system.
 - An install that was already in use before the English interface existed
   stays in Chinese after updating.
-- To switch, click 中文 or English at the top right of the home page, above
-  the title. Or open **Records and System → App Language** on the home page and choose
+- To switch, click 中文 or English at the top right of the home page (the
+  right end of the status bar). Or open **Records and System → App Language** on the home page and choose
   System, 中文 or English. The window reloads once.
 - During a session the home page is hidden. If you choose the
-  other interface language in the Captions in menu (中文 in the English
+  other interface language in the Captions in menu, which is above the captions then (中文 in the English
   interface, English in the Chinese one), a note under the menu offers a
   button to switch the interface. The window reloads once, and monitoring
   keeps running.
 - `python3 main.py --ui-lang en` (or `zh`) sets the language for one launch
   and saves nothing.
 - On a new install with an English interface, captions are translated into
-  English until you choose another language in the Captions in menu in the
-  top bar.
+  English until you choose another language in the Captions in menu (in the
+  Captions card on the home page).
 - The Captions in menu sets only the language captions are translated into
   (Simplified Chinese, Traditional Chinese, English or Spanish). It doesn't
   change the interface, and App Language doesn't change the captions.

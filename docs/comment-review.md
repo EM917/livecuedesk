@@ -10,8 +10,8 @@ window, so the operator sees it at a glance. It reads the same comment feed that
 comment is up to the operator.
 
 **Comment Review is on by default, using rules only.** The rules run on your computer, make no network calls and
-use no model. The switch is in **Comment Review** on the home page, which
-never opens by itself and has a summary of whether it is on, how it reviews, and how many viewers are marked. With no
+use no model. The switch is in the **Comment Review** card on the home page, which
+never opens by itself; the card shows whether it is on, how it reviews, and how many viewers are marked. With no
 comments there is nothing to review (`--no-comments`, or the comment component not installed).
 `python3 main.py --demo` runs without a stream and plays fictional comments, to see what the marks look like.
 

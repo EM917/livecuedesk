@@ -234,7 +234,7 @@ The **Flash Sale** card (during a session, its cell in the top bar) turns yellow
 
 The dedicated Chrome's sign-in, the control key, the panel's settings and the run log are on this Mac: `~/Library/Application Support/FlashSaleHelper/` and `~/Library/Logs/FlashSaleHelper.log`. LiveCueDesk talks to the module only at `127.0.0.1:9334` with that control key. The background program controls the dedicated Chrome through Chrome's remote debugging port on this Mac (9333). While the module is open, the Mac does not go to sleep from inactivity; closing the lid still puts it to sleep.
 
-More: [the flash-sale guide](docs/flash-sale-guide.md) (panel, approvals, troubleshooting), [the Flash Sale button in the console](docs/flash-sale-console.md), [the interface between the two](docs/flash-status-contract.md).
+More: [the flash-sale guide](docs/flash-sale-guide.md) (panel, approvals, troubleshooting), [the Flash Sale card in the console](docs/flash-sale-console.md), [the interface between the two](docs/flash-status-contract.md).
 
 <a id="en-phone-viewing"></a>
 
@@ -653,7 +653,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 专用 Chrome 的登录、控制密钥、面板的设置和运行日志都在这台 Mac 上：`~/Library/Application Support/FlashSaleHelper/` 和 `~/Library/Logs/FlashSaleHelper.log`。LiveCueDesk 只在 `127.0.0.1:9334` 上、带着那把控制密钥和它说话。后台程序通过这台 Mac 上 Chrome 的远程调试端口（9333）操作专用 Chrome。闪购部分开着时，Mac 不会因为闲着而睡眠；合上盖子照样会睡。
 
-更多：[闪购使用说明](docs/flash-sale-guide.zh-CN.md)（面板、批准、遇到问题）、[中控里的「闪购」按钮](docs/flash-sale-console.zh-CN.md)、[两边的接口说明](docs/flash-status-contract.md)。
+更多：[闪购使用说明](docs/flash-sale-guide.zh-CN.md)（面板、批准、遇到问题）、[中控里的「闪购」卡片](docs/flash-sale-console.zh-CN.md)、[两边的接口说明](docs/flash-status-contract.md)。
 
 <a id="zh-phone-viewing"></a>
 

@@ -208,7 +208,7 @@ def browser_only_message(retries, login=None, first=None):
     # 带在英文开头：第一段英文以句号收尾、不带空格，advice（browser_login）和最后一段的英文
     # 都以一个空格开头，advice 为空时拼出来也正好一个空格。
     return (LN(retries,
-               "TikTok 不把这个直播间的流地址给程序（代码 4003110），已自动重试 {} 次，"
+               "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 {} 次，"
                "原因 TikTok 不说明；"
                "有时过一会儿再点「开始翻译」就好，有时整场都不给。",
                "TikTok didn’t provide a stream URL for this live stream (code 4003110). "

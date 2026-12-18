@@ -1,4 +1,4 @@
-# The Flash Sale button
+# The Flash Sale card
 
 This page is about the **Flash Sale** card on LiveCueDesk's home page (during a session, the cell in the top bar): what it shows and what Start, Stop, Resume and Open Flash Sale Helper do. What the flash-sale module does inside LIVE Manager is in [the flash-sale guide](flash-sale-guide.md). The exact interface between the two is in [flash-status-contract.md](flash-status-contract.md) (Chinese).
 

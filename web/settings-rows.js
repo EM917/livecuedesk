@@ -28,15 +28,15 @@ function selfcheckSummary(summary) {
 
 /* 首页取景框右上角的自检结论（index.html #selfcheck-verdict，设计 R4）：同一份 summary，字和灯的颜色。
  * 还没收到自检结果（summary 是 null / undefined）：「自检中…」空心灯（tone ""）。有失败红，同时有提醒写
- * 「N 项提醒 · N 项功能用不了」（设计 R1 那一句）；只有提醒黄；都没有绿「全部通过」。
- * 「功能用不了」是首页这一句的说法（设计 R1），「记录与系统」那一行的摘要照旧是 selfcheckSummary 的「功能未生效」 */
+ * 「N 项提醒 · N 项功能未生效」（设计 R1 那一句）；只有提醒黄；都没有绿「全部通过」。
+ * 「功能未生效」和「记录与系统」那一行的摘要（selfcheckSummary）是同一个说法（2026-12-18 设计定，以前这一句写「功能用不了」） */
 function selfcheckVerdict(summary) {
   "use strict";
   if (!summary) return { text: L("自检中…", "Checking…"), tone: "" };
   var fail = Math.max(0, Math.floor(Number(summary.fail)) || 0);
   var warn = Math.max(0, Math.floor(Number(summary.warn)) || 0);
   var warnText = LN(warn, warn + " 项提醒", "1 warning", warn + " warnings");
-  var failText = LN(fail, fail + " 项功能用不了", "1 feature isn’t working", fail + " features aren’t working");
+  var failText = LN(fail, fail + " 项功能未生效", "1 feature isn’t working", fail + " features aren’t working");
   if (fail && warn) return { text: warnText + " · " + failText, tone: "fail" };
   if (fail) return { text: failText, tone: "fail" };
   if (warn) return { text: warnText, tone: "warn" };

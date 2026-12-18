@@ -266,12 +266,12 @@
            后面（#prev-caps-head 和之后的 .cap）。首页滚的是 #history；连接中、直播中 setStatus 只切这一整块的显隐 -->
       <!-- 播完的小结卡片（设计 R9）：本页看着从首页开起来、播上过的那一场，停了 / 下播 / 出错回到首页时才出，再开一场就收起；
            刷新页面后不补出，演示模式不出。五个数就是这一场「每场回顾」里的（recap_get 带这一场的 id，字和格式用 recap.js 的）；
-           等后端推来这一场的摘要（config.recap_summary）才要，不轮询，没到之前一行空心灯「正在整理本场概况…」，30 秒没来就收起。
+           等后端推来这一场的摘要（config.recap_summary）才要，不轮询，没到之前一行空心灯「正在整理这一场的概况…」，30 秒没来就收起。
            没有收尾记录的场次：缺的数写「—」，不写结束时间，下面照回顾的说法加一句。两个按钮只展开「记录与系统」里那一行并滚过去，
            不发指令（「打开每场回顾」要的是这一场），断线时照样能点。逻辑见 app.js「播完的小结卡片」 -->
       <section id="last-summary" class="summary hidden" aria-labelledby="sum-title">
         <div class="sum-head">
-          <span id="sum-title" class="sum-title" data-en="Last Stream">上一场直播</span>
+          <span id="sum-title" class="sum-title" data-en="Latest Session">最近一场</span>
           <span id="sum-handle" class="sum-handle hidden"></span>
           <span id="sum-when" class="sum-when hidden"></span>
           <span class="sum-acts">
@@ -279,13 +279,13 @@
             <button id="sum-open-recap" class="btn sum-link" type="button" aria-controls="recap-body" data-en="Open Session Recap" disabled>打开每场回顾</button>
           </span>
         </div>
-        <div id="sum-wait" class="sum-wait" role="status"><span class="lamp" aria-hidden="true"></span><span data-en="Putting the summary together…">正在整理本场概况…</span></div>
+        <div id="sum-wait" class="sum-wait" role="status"><span class="lamp" aria-hidden="true"></span><span data-en="Putting the summary together…">正在整理这一场的概况…</span></div>
         <!-- 五个数：名字在前（读屏先读名字），样式把数放到上面（style.css .summary .fig .v 的 order） -->
         <dl id="sum-figs" class="figs hidden">
           <div id="sum-fig-length" class="fig"><dt class="k" data-en="Length">时长</dt><dd id="sum-length" class="v"></dd></div>
           <div id="sum-fig-heard" class="fig"><dt class="k" data-en="Heard">声音听到</dt><dd id="sum-heard" class="v"></dd></div>
           <div id="sum-fig-breaks" class="fig"><dt class="k" data-en="Interruptions">断了几次</dt><dd id="sum-breaks" class="v"></dd></div>
-          <div id="sum-fig-alerts" class="fig"><dt class="k" data-en="Banned-term alerts">违禁词提醒</dt><dd id="sum-alerts" class="v"></dd></div>
+          <div id="sum-fig-alerts" class="fig"><dt class="k" data-en="Banned-term alerts">违禁词报警</dt><dd id="sum-alerts" class="v"></dd></div>
           <div id="sum-fig-renewals" class="fig"><dt class="k" data-en="Flash Sale renewals">闪购续开</dt><dd id="sum-renewals" class="v"></dd></div>
         </dl>
         <p id="sum-note" class="sum-note hidden"></p>
@@ -307,7 +307,7 @@
             </button>
           </div>
           <!-- 自检结论（设计 R4）：文字按钮加灯，数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict）：
-               还没结果「自检中…」空心灯；全过绿「全部通过」；只有提醒黄「N 项提醒」；有失败红「N 项功能用不了」。
+               还没结果「自检中…」空心灯；全过绿「全部通过」；只有提醒黄「N 项提醒」；有失败红「N 项功能未生效」。
                点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见，焦点给 #sc-head（app.js）。
                只开合页面上的东西、不发指令，不进断线置灰的名单；断开超过 20 秒写「—」配虚线灯（style.css body.offline） -->
           <button id="selfcheck-verdict" class="verdict" type="button" aria-controls="sc-list"
@@ -458,7 +458,7 @@
                        data-en-title="Only needed for an API key that isn’t scoped to a workspace. The ID is listed on the Workspaces page in the Claude Console. Leave it blank for a key scoped to a workspace.">
               </div>
               <div id="engine-note" class="engine-note"
-                   data-en="Uses a local model when one is available. When it is not (not installed, not running, or still downloading), caption text is sent to Google.">
+                   data-en="Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google.">
                 本地模型能用时，用本地模型翻译；用不了时（没装、没在运行，或模型还没下载好），字幕文本会发送给 Google。
               </div>
             </div>
@@ -563,7 +563,7 @@
                 <h4 id="flash-remind-head" class="set-sub" data-en="Flash Sale Notices">闪购提醒</h4>
                 <div id="flash-remind-body">
                   <label class="watch-toggle-row">
-                    <span data-en="Show a notice at the top when Flash Sales won’t renew on their own">闪购不会再自动续上时，在窗口顶部出一条提醒</span>
+                    <span data-en="Show a notice at the top when flash sales won’t renew on their own">闪购不会再自动续上时，在窗口顶部出一条提醒</span>
                     <input type="checkbox" id="flash-remind-toggle" class="toggle-input">
                     <span class="switch" aria-hidden="true"></span>
                   </label>

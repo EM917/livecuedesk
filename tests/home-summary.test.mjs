@@ -81,7 +81,7 @@ const digits = (s) => (/\d+/.exec(s) || [null])[0];
 // ---------------------------------------------------------------- 1. 五个数和每场回顾一致
 
 const ROW_NAMES = {
-  zh: { length: "时长", heard: "声音听到", breaks: "断了几次", alerts: "违禁词提醒", flash: "闪购" },
+  zh: { length: "时长", heard: "声音听到", breaks: "断了几次", alerts: "违禁词报警", flash: "闪购" },
   en: { length: "Length", heard: "Heard", breaks: "Interruptions", alerts: "Banned-term alerts", flash: "Flash Sale" },
 };
 const CASES = [
@@ -110,7 +110,7 @@ for (const lang of ["zh", "en"]) {
       assert.equal(card5[0], row[N.length], "时长");
       assert.equal(card5[1], row[N.heard], "声音听到");
       assert.equal(card5[2], digits(row[N.breaks]), "断了几次（那一页带单位，卡片只写数）");
-      assert.equal(card5[3], row[N.alerts], "违禁词提醒");
+      assert.equal(card5[3], row[N.alerts], "违禁词报警");
       if (card5[4] === "—") assert.equal(row[N.flash], undefined, "没有闪购记录：那一页没有这一行，卡片写「—」");
       else assert.ok(row[N.flash].match(/\d+/g).includes(card5[4]), "闪购续开：那一页「续开 N 次」的 N");
       // 画着的数不被之后别的回包改

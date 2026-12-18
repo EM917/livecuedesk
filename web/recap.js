@@ -228,7 +228,7 @@ function recapRows(recap, nowMs) {
     { k: L("声音听到", "Heard"), v: recapHeardText(recap.heard) },
     { k: L("断了几次", "Interruptions"), v: recapBreaksText(recap.breaks) },
     { k: L("字幕", "Captions"), v: recapCount(recap.captions) === null ? null : String(recapCount(recap.captions)) },
-    { k: L("违禁词提醒", "Banned-term alerts"), v: recapCount(recap.alerts) === null ? null : String(recapCount(recap.alerts)) },
+    { k: L("违禁词报警", "Banned-term alerts"), v: recapCount(recap.alerts) === null ? null : String(recapCount(recap.alerts)) },
     { k: L("弹幕", "Comments"), v: recapCount(recap.comments) === null ? null : String(recapCount(recap.comments)) }
   ];
   var usage = recapUsageText(recap.api_usage);

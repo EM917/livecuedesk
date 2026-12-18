@@ -1,4 +1,4 @@
-# 「闪购」按钮
+# 「闪购」卡片
 
 这一页讲 LiveCueDesk 首页的「闪购」卡片（直播时是顶栏上的小格）：它显示什么，「开始」「停止」「继续」「打开闪购助手」各做什么。闪购部分在 LIVE Manager 里做什么，见[闪购使用说明](flash-sale-guide.zh-CN.md)。两边接口的细节见 [flash-status-contract.md](flash-status-contract.md)。
 

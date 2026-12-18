@@ -1498,12 +1498,13 @@ if (typeof document !== "undefined") {
       if (commentsFollowing) stickCommentsNow();
     }
 
-    // 这行小字紧挨着「弹幕 / Comments」标题：英文不再重复 Comments（同桌面，docs/i18n-style.md §3 #96）
+    // 这行小字紧挨着「弹幕 / Comments」标题：英文不再重复 Comments（同桌面，docs/i18n-style.md §3 #96），
+    // 中文也不再重复「弹幕」（以前写「弹幕　弹幕已连接」，设计第四步建议 3）：写短的「已连接」「连接中…」
     var COMMENT_SOURCE_TEXT = {
-      idle: L("弹幕未连接", "Not connected"),
-      connecting: L("弹幕连接中…", "Connecting…"),
-      live: L("弹幕已连接", "Connected"),
-      unavailable: L("弹幕暂时不可用", "Temporarily unavailable"),
+      idle: L("未连接", "Not connected"),
+      connecting: L("连接中…", "Connecting…"),
+      live: L("已连接", "Connected"),
+      unavailable: L("暂时不可用", "Temporarily unavailable"),
     };
     function renderCommentSource(msg) {
       if (!commentToggle) return;
@@ -1514,8 +1515,8 @@ if (typeof document !== "undefined") {
       paintCommentHead();
     }
     // 弹幕那一行：灯 + 「弹幕」 + 状态字（收起时后面接「· 新 N 条」）。灯只说弹幕这一路：连上绿；连接中、暂时不可用黄；
-    // 没连空心（同主窗口）。这台手机自己没连着的时候不知道弹幕的情况：灯空心，字写「弹幕连接中…」（第一次连）或
-    // 「弹幕未连接」（重连、被拒），不留着断开前的「已连接」。只是显示
+    // 没连空心（同主窗口）。这台手机自己没连着的时候不知道弹幕的情况：灯空心，字写「连接中…」（第一次连）或
+    // 留空（重连、被拒），不留着断开前的「已连接」。只是显示
     function paintCommentHead() {
       var word, tone;
       if (connState !== "connected") {

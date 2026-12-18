@@ -241,10 +241,11 @@ def restore_engine(cli_value, saved, key_lookup=None):
     if env and not (key_lookup or api_key)(env):
         # 说人话的引擎名，不露内部代号（deepl/auto）——跟「不猜原因」是同一条规矩：
         # 面向用户的文字里不能有代号，只能有引擎选择菜单里那种名字（engine_label）
-        return "auto", (L("上次选的翻译引擎 {} 还没有密钥，本次先用{}——"
+        return "auto", (L("上次选的翻译引擎 {} 还没有密钥，本次先用{}（没有本地模型时会用 Google）——"
                           "在「字幕 > 翻译引擎」里重新填一次即可",
                           "The last engine you chose, {}, doesn’t have an API key yet, so {} "
-                          "is used for now. Enter the key again in Captions > Translation Engine.")
+                          "is used for now. If there is no local model, Google is used. "
+                          "Enter the key again in Captions > Translation Engine.")
                         .format(engine_label(name), engine_label("auto")))
     return name, None
 

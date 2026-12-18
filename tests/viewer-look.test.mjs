@@ -269,7 +269,7 @@ const cmt = (id, extra) => Object.assign({ type: "comment", id: "c" + id, user: 
 
 for (const lang of ["zh", "en"]) {
   test(lang + "：弹幕收起时写「弹幕状态 · 新 N 条」，N 是收起期间新来的（回放的不算），展开、换一场清零；灯跟弹幕状态", () => {
-    const say = (n) => lang === "en" ? (n ? "Connected · " + n + " new" : "Connected") : (n ? "弹幕已连接 · 新 " + n + " 条" : "弹幕已连接");
+    const say = (n) => lang === "en" ? (n ? "Connected · " + n + " new" : "Connected") : (n ? "已连接 · 新 " + n + " 条" : "已连接");
     const page = hello(runViewer({ lang }));
     page.push({ type: "comment_source", backend: "live" });
     const state = page.el("comment-state");
@@ -309,14 +309,14 @@ for (const lang of ["zh", "en"]) {
     const page = hello(runViewer({ lang }));
     const state = page.el("comment-state");
     page.push({ type: "comment_source", backend: "idle" });
-    assert.equal(state.textContent, lang === "en" ? "Not connected" : "弹幕未连接", "手机连着、弹幕源没连：表里那句照旧");
+    assert.equal(state.textContent, lang === "en" ? "Not connected" : "未连接", "手机连着、弹幕源没连：表里那句");
     page.push({ type: "comment_source", backend: "live" });
     page.close(1006);
     assert.equal(state.textContent, "", "手机自己断开、一条新弹幕也没有：整句留空");
     assert.ok(!/未连接|Not connected/.test(state.textContent));
     assert.equal(page.el("comment-lamp").className, "lamp", "灯是空心的");
     assert.match(VIEWER_JS, /connState === "connecting" \? COMMENT_SOURCE_TEXT\.connecting : ""/, "viewer.js 里断开时用空串，不是表里的 idle");
-    assert.match(VIEWER_JS, /idle: L\("弹幕未连接", "Not connected"\)/, "COMMENT_SOURCE_TEXT 表本身一个字没改");
+    assert.match(VIEWER_JS, /idle: L\("未连接", "Not connected"\)/, "COMMENT_SOURCE_TEXT 表里 idle 是短写「未连接」（弹幕两个字在旁边的标题上）");
   });
 }
 

@@ -772,6 +772,26 @@ def test_a_full_bucket_4003110_message_is_unchanged(monkeypatch, tmp_path, capsy
     assert "程序自己的上限" not in capsys.readouterr().out
 
 
+def test_the_4003110_chinese_first_sentence_stops_at_the_code(monkeypatch, tmp_path):
+    """设计第二轮 c：中文第一句整句是红的，句中只许逗号和分号；「（代码 4003110）」后面是句号，和英文断在同一处
+    （英文「(code 4003110). Retried …」）。以前是逗号，红色一路红到「原因 TikTok 不说明」。"""
+    p, server = make_pipeline(monkeypatch, tmp_path)
+    sess = p._new_session_state(None)
+    sess["policy"] = V2Policy(False, clock=Clock())
+
+    async def refuse(url, cookies=None, cookies_browser="auto", trace=None):
+        raise ResolveError("TikTok 不给（代码 4003110）", kind="browser_only")
+
+    monkeypatch.setattr(resolver, "resolve_stream_url", refuse)
+    with pytest.raises(ResolveError) as err:
+        run(p._resolve_media(ROOM, sess=sess))
+    msg = err.value.args[0]
+    zh, en = str(msg), getattr(msg, "en", "")
+    assert zh.startswith("TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 3 次，原因 TikTok 不说明；")
+    assert "（代码 4003110），" not in zh
+    assert en.startswith("TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried")
+
+
 # ---- 文字 ----------------------------------------------------------------------------------
 
 def _text(p, sess, plan):

@@ -19,7 +19,7 @@ const SAID = {
   zh: {
     fail: "连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
           "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
-    offline: "超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开：macOS 双击「TikTok Live Translator.app」，" +
+    offline: "超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开。Mac 双击「TikTok Live Translator.app」，" +
              "Windows 双击「Start.bat」。",
     stop: "点「停止」后", where: "「字幕 > 翻译引擎」",
   },

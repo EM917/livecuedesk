@@ -1455,7 +1455,7 @@
       setStatus({
         state: "offline",
         detail: gone
-          ? L("超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开：macOS 双击「TikTok Live Translator.app」，" +
+          ? L("超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开。Mac 双击「TikTok Live Translator.app」，" +
               "Windows 双击「Start.bat」。",
               "No connection to the app’s local service for over 20 seconds. If the app has quit, reopen it. " +
               "On Mac, double-click TikTok Live Translator.app. On Windows, double-click Start.bat.")
@@ -6388,7 +6388,7 @@
   // auto 那一句与 index.html #engine-note 的初值是同一句（首帧不闪另一种语言）
   var NOTES = {
     auto: L("本地模型能用时，用本地模型翻译；用不了时（没装、没在运行，或模型还没下载好），字幕文本会发送给 Google。",
-            "Uses a local model when one is available. When it is not (not installed, not running, or still downloading), caption text is sent to Google."),
+            "Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google."),
     hymt2: L("本地模型，免费，翻译在本机完成。多数机器用这一档就够。",
              "Local model, free. Translation runs on this computer. Good enough for most computers."),
     "hymt2-7b": L("本地模型，术语更准，但会和语音识别抢内存，可能拖慢报警。",
@@ -6572,10 +6572,10 @@
 
   // ---- 播完的小结卡片（#last-summary，设计 R9） ----
   // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音听到、断了几次、
-  // 违禁词提醒、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
+  // 违禁词报警、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
   //   - config.recap_summary {id, started_at, …}：每一场收尾（关审计）以后，后端在后台重算「最近一场」，变了才推（app/pipeline_recap.py）；
   //   - recap_get {id} → {type: "recap", asked: id, recap}：「每场回顾」那一行用的同一条，带 id 只要那一场。
-  // 不轮询：回首页时先出等的样子（空心灯「正在整理本场概况…」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
+  // 不轮询：回首页时先出等的样子（空心灯「正在整理这一场的概况…」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
   // 30 秒（SUMMARY_WAIT_MS）没来就收起，不报错。
   //
   // 不许冒出上上场的。后端的次序：点停止是先发 status idle（「正在停止…」）、再关审计、再在后台算摘要；
@@ -6608,7 +6608,7 @@
     return m ? m[1] + ":" + m[2] : null;
   }
   // 卡片上的五个数：[名字, 字或 null]，null 画成「—」。和每场回顾那一页同一份数据、同一套函数：时长 recapDuration(duration_sec)、
-  // 声音听到 recapHeardText(heard)、断了几次 breaks、违禁词提醒 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
+  // 声音听到 recapHeardText(heard)、断了几次 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
   // 记录 has_rounds 不是 true 时没有）。后三个只写数，单位在名字里（设计 R9 的画法）
   function summaryFigures(recap) {
     var num = function (v) { var n = recapCount(v); return n === null ? null : String(n); };

@@ -96,7 +96,7 @@ test("下拉的一项：日期、时长，没有收尾记录的加后缀", () =>
 
 test("概况各行：有闪购记录才有闪购那一行；算不出的行是 null", () => {
   const rows = R.recapRows(RECAP, NOW);
-  assert.deepEqual(rows.map((r) => r.k), ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词提醒", "弹幕", "闪购"]);
+  assert.deepEqual(rows.map((r) => r.k), ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词报警", "弹幕", "闪购"]);
   assert.equal(rows.find((r) => r.k === "声音听到").v, "约 96%");
   assert.equal(rows.find((r) => r.k === "字幕").v, "410");
   assert.equal(rows.find((r) => r.k === "闪购").v, "约卖 12 件，续开 3 次");
@@ -125,7 +125,7 @@ test("渲染：没有场次、读不出、完整一页", () => {
   assert.equal(box.textContent, "读不出这一场的记录。");
   R.renderRecap(doc, box, RECAP, LIST, NOW);
   assert.deepEqual(box.querySelectorAll(".recap-k").map((e) => e.textContent),
-                   ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词提醒", "弹幕", "闪购"]);
+                   ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词报警", "弹幕", "闪购"]);
   const names = box.querySelectorAll(".recap-product-name");
   assert.equal(names[0].textContent, "Calm Gel Mask (Fictional)");
   assert.equal(names[0].getAttribute("translate"), "no");
@@ -228,9 +228,9 @@ test("翻译用量：只有 in 没有 out（或反过来）也算没报上来", 
 test("概况各行：有翻译用量才多一行，在弹幕之后、闪购之前", () => {
   const rows = R.recapRows(Object.assign({}, RECAP, { api_usage: U4 }), NOW);
   assert.deepEqual(rows.map((r) => r.k),
-                   ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词提醒", "弹幕", "翻译用量", "闪购"]);
+                   ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词报警", "弹幕", "翻译用量", "闪购"]);
   assert.equal(rows.find((r) => r.k === "翻译用量").v, R.recapUsageText(U4));
-  const plain = ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词提醒", "弹幕", "闪购"];
+  const plain = ["开始时间", "时长", "声音听到", "断了几次", "字幕", "违禁词报警", "弹幕", "闪购"];
   for (const empty of [null, {}]) {
     assert.deepEqual(R.recapRows(Object.assign({}, RECAP, { api_usage: empty }), NOW).map((r) => r.k), plain);
   }

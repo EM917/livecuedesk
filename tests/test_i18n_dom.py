@@ -2550,7 +2550,7 @@ def test_home_record_row_opens_in_place(dom, name):
 @needs_mac
 @pytest.mark.parametrize("name", S_HOME.summary_names())
 def test_home_summary_card_shows_the_five_figures_in_all_three_states(dom, name):
-    """播完的小结卡片三种样子：等（空心灯 + 正在整理本场概况…，没有数，「打开每场回顾」点不了）、齐（五个数、头一行写开始–结束）、缺（缺的写「—」、
+    """播完的小结卡片三种样子：等（空心灯 + 正在整理这一场的概况…，没有数，「打开每场回顾」点不了）、齐（五个数、头一行写开始–结束）、缺（缺的写「—」、
     不写结束时间、多一句说明）；五个数 860 以上一排五个、600–859 三个、600 以下两个；字不截断；两个按钮点得到；卡片在取景框上面；账号是这一场的。"""
     w, h, zh = _hm_name(name)
     kind = re.match(r"hm-sum-(\w+)-", name).group(1)

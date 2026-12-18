@@ -2473,7 +2473,7 @@ body.home .copyright:not(.noting) a, body.home .copyright:not(.noting) #app-vers
 body.home .copyright:not(.noting) a:hover, body.home .copyright:not(.noting) #app-version:hover { color: var(--text); }
 
 /* ---------- 首页（第三步）：播完的小结卡片（#last-summary，设计 R9，照 components.css 的 .summary） ----------
-   取景框上面，有才出（app.js「播完的小结卡片」）。头一行：上一场直播、@账号（等宽）、开始–结束，右边两个文字按钮；放不下就折行，字不截断。
+   取景框上面，有才出（app.js「播完的小结卡片」）。头一行：最近一场、@账号（等宽）、开始–结束，右边两个文字按钮；放不下就折行，字不截断。
    五个数：860 以上一排五个，600–859 三个一排，600 以下两个一排；数用等宽、表格数字，缺的写「—」用次要字色。等的时候是一行空心灯。
    只按窗口宽度，不量任何东西 */
 .summary { margin: 0 0 var(--sp-7); padding: var(--sp-6) var(--sp-8) var(--sp-7); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-group); }

@@ -238,6 +238,52 @@ class EngineProvisionMixin:
         except Exception:
             pass
 
+    # 这几个引擎会把字幕文本发到这台电脑以外（OpenAI 兼容接口的地址是用户自己填的，可能就在本机，不替他下结论）
+    REMOTE_TEXT_ENGINES = ("google", "deepl", "claude")
+
+    def _pending_engine_text(self, model):
+        """选了本地引擎、模型还没下好：下好之前用的是谁。下载中、下载失败以后都成立，所以不写「正在下载」。"""
+        from .translator import engine_label, model_label
+
+        current = self._engine_name(getattr(self, "translator", None))
+        if current:
+            keep = L("继续用", "keeps using ") + engine_label(current)
+            if current in self.REMOTE_TEXT_ENGINES:
+                keep += L("，字幕文本仍会发到这台电脑以外", ", and caption text still leaves this computer")
+        else:
+            keep = L("继续不翻译", "continues without translation")
+        return L("本机 Ollama 里还没有 {}。下好之前{}；下好后自动换上。",
+                 "Ollama on this computer doesn’t have {} yet. Until the download finishes, the app {}. "
+                 "It switches automatically when the model is ready.").format(model_label(model), keep)
+
+    async def _say_engine_pending(self, model):
+        """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（设置里一直看得到）。"""
+        text = self._pending_engine_text(model)
+        print("[信息] " + text)
+        self.args.translator_note = text
+        try:
+            await self.server.broadcast({"type": "notice", "text": text})
+        except Exception:
+            pass
+
+    async def _remind_engine_pending(self, session_task):
+        """开播时选的引擎还在等模型（下载中、或下载失败过）：把同一句再说一次，同一场只说一次。
+        直播中推迟下载那一支（_pull_deferred 还在）已经有自己的话，不叠。"""
+        from .translator import local_engine_model
+
+        engine = getattr(self, "_engine_pending", None)
+        model = local_engine_model(engine) if engine else None
+        if model is None or getattr(self, "_pull_deferred", None) \
+                or getattr(self, "_pending_told_session", None) is session_task:
+            return
+        self._pending_told_session = session_task
+        text = self._pending_engine_text(model)
+        print("[信息] " + text)
+        try:
+            await self.server.broadcast({"type": "notice", "text": text})
+        except Exception:
+            pass
+
     _NOT_NOTED = object()
 
     @staticmethod

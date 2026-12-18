@@ -1204,6 +1204,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._stream_task = asyncio.create_task(self._run_stream(url))
             # 任务第一步还没跑：_begin_session 能把拿到了哪些防睡眠手段记进 session_start
             self._hold_sleep_guard(self._stream_task)
+            if getattr(self, "_engine_pending", None):    # 选的本地引擎还在等模型：开播时再说一次
+                self._spawn(self._remind_engine_pending(self._stream_task))
 
     async def _mark_session_live(self):
         """这一场第一次到「直播中」：记下墙上时间，放进页面的配置（config.session_started_at，秒）。页面拿它显示已播时长，
@@ -5511,8 +5513,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._pull_deferred_session = getattr(self, "audit", None)
             self._audit_pull("deferred", model)
             await self.server.broadcast({"type": "notice", "text": text})
-        elif hasattr(self, "_bg_tasks"):
-            self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
+        else:
+            await self._say_engine_pending(model)           # 下好之前用谁，说一句，也留在设置里
+            if hasattr(self, "_bg_tasks"):
+                self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
         await self._publish_engine()
         await self.run_selfcheck()
 

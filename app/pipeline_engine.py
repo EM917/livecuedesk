@@ -37,6 +37,17 @@ import time
 
 from .i18n import L, bimap
 
+# 「自动」在直播中途从本地模型改走 Google 时说的那句（ensure_local_translator）：字幕开始发给 Google，
+# 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）
+AUTO_GOOGLE_NOTE = L(
+    "本地翻译模型暂时用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
+    "本地模型恢复了，点「停止」后在「设置 > 翻译引擎」里重新保存一次「自动」，就会换回本地模型；"
+    "想让字幕一直留在本机，请在那里选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」。",
+    "The local translation model is not available right now, so Automatic switched to Google (free) "
+    "to keep translating. Captions are now sent to Google. Once the local model is back, click Stop, "
+    "then save Automatic again in Settings > Translation Engine to switch back. To keep captions on "
+    "this computer at all times, choose Local Hy-MT2 1.8B or Local Hy-MT2 7B there.")
+
 
 class EngineProvisionMixin:
     def _init_engine_provision(self):
@@ -160,8 +171,11 @@ class EngineProvisionMixin:
             from .pipeline import create_translator
 
             # 启动时 Ollama 还没起来，auto 已经落到了 Google；现在本地模型能用了
+            was_local = self._engine_name(self.translator) in self.LOCAL_ENGINES   # 重建之前取
             self.translator = await loop.run_in_executor(
                 None, create_translator, "auto")
+            if was_local and self._engine_name(self.translator) == "google":
+                await self._announce_auto_google()       # 之前是本地、现在是 Google：数据去向变了
             await self._publish_engine()
         elif pulled and getattr(self, "_engine_pending", None) == engine:
             await self._apply_pending_engine(engine)
@@ -179,6 +193,27 @@ class EngineProvisionMixin:
                 except Exception:
                     pass
             await self.run_selfcheck()
+
+    @staticmethod
+    def _engine_name(translator):
+        """翻译器的引擎名；外面套着缓存层时 name 转给里面那层（取不到就看 inner）。"""
+        return (getattr(translator, "name", None)
+                or getattr(getattr(translator, "inner", None), "name", None))
+
+    async def _announce_auto_google(self):
+        """「自动」中途改走 Google：写 translator_note、发一条 notice、挂持续提示（同 _quota_fallback 的
+        Google 一支）。任何一步出错都不往外抛——换引擎和 _publish_engine 不能被它带崩。"""
+        note = AUTO_GOOGLE_NOTE
+        self.args.translator_note = note
+        try:
+            print("[警告] " + note)
+            await self.server.broadcast({"type": "notice", "text": note})
+        except Exception:
+            pass
+        try:
+            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", note)
+        except Exception:
+            pass
 
     _NOT_NOTED = object()
 

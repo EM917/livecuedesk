@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import localmodel, pipeline as pipeline_mod, translator
+from app import i18n, localmodel, pipeline as pipeline_mod, translator
 from app.pipeline import Pipeline
 from tests.helpers import run
 
@@ -91,6 +91,92 @@ def test_auto_engine_switches_off_google_once_ollama_is_up(world):
     run(p.ensure_local_translator())
     assert calls["start"] == 1
     assert calls["create"] == ["auto"]          # 启动时落到 Google 的要换回本地
+    assert calls["publish"] == 1 and calls["selfcheck"] == 1
+
+
+class Named:
+    """只有引擎名的翻译器；wrapped=True 时像 CachedTranslator 那样把名字放在 inner 上（外层没有 name）。"""
+
+    def __init__(self, name, wrapped=False):
+        if wrapped:
+            self.inner = SimpleNamespace(name=name)
+        else:
+            self.name = name
+
+
+def rebuild_auto(monkeypatch, world, before, after, wrapped=False):
+    """「自动」+ 正在用 before、服务被重新拉起后重选出 after；返回提示相关的各处记录。"""
+    p, calls, state = world
+    p.args.translator = "auto"
+    p.args.translator_note = None
+    p.translator = Named(before, wrapped)
+    new = Named(after)
+    monkeypatch.setattr(pipeline_mod, "create_translator",
+                        lambda name: calls["create"].append(name) or new)
+    run(p.ensure_local_translator())
+    assert p.translator is new                      # 不管提不提示，翻译器都换好了
+    assert calls["publish"] == 1 and calls["selfcheck"] == 1
+    sent = p.server.broadcasts
+    return (p, [m for m in sent if m.get("type") == "notice"],
+            [m for m in sent if m.get("type") == "incident"])
+
+
+def test_auto_going_from_local_to_google_says_so(monkeypatch, world):
+    """本地模型中途用不了、「自动」改走 Google：字幕开始发给 Google，要明说（同 DeepL 额度用完那一支）。"""
+    p, notices, incidents = rebuild_auto(monkeypatch, world, "hymt2", "google")
+    assert len(notices) == 1 and "发送给 Google" in notices[0]["text"]
+    assert "Captions are now sent to Google" in i18n.render(notices[0]["text"], i18n.EN)
+    (inc,) = incidents
+    assert inc["id"] == Pipeline.GOOGLE_FALLBACK_INCIDENT and inc["level"] == "warn"
+    assert inc["text"] == notices[0]["text"] == p.args.translator_note
+
+
+def test_auto_going_from_wrapped_local_to_google_says_so(monkeypatch, world):
+    """翻译器外面套着缓存层（name 只在 inner 上）也认得出之前是本地。"""
+    _, notices, incidents = rebuild_auto(monkeypatch, world, "gemma", "google", wrapped=True)
+    assert len(notices) == 1 and len(incidents) == 1
+
+
+@pytest.mark.parametrize("before, after", [("hymt2", "hymt2"), ("google", "google"),
+                                           ("google", "hymt2")])
+def test_auto_only_speaks_when_local_became_google(monkeypatch, world, before, after):
+    """之前是 Google（开播时就落在 Google，或改回本地）、或本地换本地：不发、不挂、不写说明。"""
+    p, notices, incidents = rebuild_auto(monkeypatch, world, before, after)
+    assert notices == [] and incidents == [] and p.args.translator_note is None
+
+
+def test_auto_going_back_to_local_takes_the_google_notice_down(monkeypatch, world):
+    """原来挂着「改发 Google」：重选出本地时 _publish_engine 末尾会撤（这里用真的 _publish_engine）。"""
+    p, calls, state = world
+    key = Pipeline.GOOGLE_FALLBACK_INCIDENT
+    p.args.translator = "auto"
+    p.translator = Named("google")
+    p.server.config["incidents"] = {key: {"id": key, "level": "warn", "text": "x"}}
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: Named("hymt2"))
+    monkeypatch.delattr(p, "_publish_engine")       # 去掉 world 里的桩，走真的
+    run(p.ensure_local_translator())
+    assert p.translator.name == "hymt2"
+    assert [m for m in p.server.broadcasts if m.get("type") == "notice"] == []
+    clears = [m for m in p.server.broadcasts
+              if m.get("type") == "incident" and m["id"] == key]
+    assert [m["level"] for m in clears] == ["clear"]
+
+
+def test_a_failing_notice_does_not_stop_the_engine_switch(monkeypatch, world):
+    """发 notice、挂提示条这几步抛错：翻译器照样换成新的，_publish_engine 照样走到。"""
+    p, calls, state = world
+
+    async def broken(*a, **k):
+        raise RuntimeError("boom")
+
+    p.args.translator = "auto"
+    p.translator = Named("hymt2")
+    new = Named("google")
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: new)
+    monkeypatch.setattr(p.server, "broadcast", broken)
+    monkeypatch.setattr(p, "_incident", broken)
+    run(p.ensure_local_translator())
+    assert p.translator is new
     assert calls["publish"] == 1 and calls["selfcheck"] == 1
 
 

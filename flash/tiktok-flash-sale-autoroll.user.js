@@ -8152,12 +8152,15 @@
      占的地方不变:宽 380、最高那个算式、边框 .5px、标题条高 42px(最小化以后就剩它),一个数都不动 */
   .box.alert{border-color:var(--attn);box-shadow:0 0 0 2px var(--attn),var(--shadow)}
   button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+  button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+  /* 开始 / 停止(贴着可滚区的上沿)、「日志」那一行和每轮时长的段选(撑满圆角组的高)画在外面会被裁掉,这几处画在里面;开始是绿底,里面那圈用白、再往里 2px */
+  #run:focus-visible,details.logw summary:focus-visible,#leader:focus-visible{outline-offset:-2px}
+  .primary.go:focus-visible{outline-color:#fff;outline-offset:-4px}
   .hd{flex:none;box-sizing:border-box;height:42px;display:flex;align-items:center;gap:6px;padding:10px 10px 10px 12px}
   .icon{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--ink)}
   .ttl{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ttl small{margin-left:4px;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--text2)}
-  .pill{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap}
+  .pill{flex:none;display:inline-flex;align-items:center;gap:6px;min-width:84px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap}
   .pill::before{content:"";flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--text2)}
   .pill.run,.pill.obs{color:var(--text)}.pill.run::before,.pill.obs::before{border:0;background:var(--on)}
   .pill.pause,.pill.warn,.alert .pill.run,.alert .pill.obs{color:var(--attn)}
@@ -8166,6 +8169,7 @@
   .icobtn:hover{color:var(--text);background:rgba(13,13,13,.06)}
   .icobtn svg{display:block;transition:transform .2s}
   .min #min svg{transform:rotate(180deg)}
+  #min svg{width:12px;height:12px;color:var(--text)}
   .bd{flex:1;overflow:auto;padding:0 12px 12px;overscroll-behavior:contain}
   .min .bd{display:none}
   .bd,.tw,.log{scrollbar-width:thin;scrollbar-color:rgba(13,13,13,.28) transparent}
@@ -8184,7 +8188,7 @@
   .sec .link{margin-left:auto;padding:4px 0 4px 4px;font-size:12px}
   .group{margin-bottom:12px;border:1px solid var(--hairline);border-radius:10px;overflow:hidden;background:var(--raised)}
   .cell{position:relative;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px}
-  .cell+.cell::before,.cell+.cfg::before,.cfg+.cell::before{content:"";position:absolute;top:0;left:12px;right:0;border-top:1px solid var(--hairline)}
+  .cell+.cell::before,.cell+.cfg::before,.cfg+.cell::before,#coldSt+.cell::before{content:"";position:absolute;top:0;left:12px;right:0;border-top:1px solid var(--hairline)}
   .cfg{position:relative}
   .k{flex:1 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* 设置行右边的摘要(重新设置用、截止时间):放不下就折到第二行,不省略 */
@@ -8258,7 +8262,7 @@
   .chev{flex:none;color:var(--text2);font-weight:600;transition:transform .2s}
   details.logw[open] .chev{transform:rotate(90deg)}
   /* 日志:时间等宽、正文 text-2;日志里的 ✅ 🚨 这类字符没有文字字形,整块去色,不出第四种颜色(日志的字本身一个不动) */
-  .log{max-height:120px;overflow:auto;padding:8px 12px 10px;border-top:1px solid var(--hairline);font:11px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;color:var(--text2);white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;filter:grayscale(1)}
+  .log{max-height:120px;overflow:auto;padding:8px 12px 10px;border-top:1px solid var(--hairline);font:11px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-emoji:text;font-variant-numeric:tabular-nums;color:var(--text2);white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;filter:grayscale(1)}
   .log .t{font-family:var(--mono);color:var(--text)}
   .muted{color:var(--text2)}
   .warn{color:var(--attn);font-weight:600}
@@ -8286,7 +8290,7 @@
   .dot{display:block;box-sizing:border-box;width:8px;height:8px;margin-left:5px;border-radius:50%;border:1.5px solid var(--text2)}
   .dot.ok{border:0;background:var(--on)}.dot.need{border:0;background:var(--attn)}
   #laNote{font-variant-numeric:tabular-nums;white-space:nowrap}
-  #pcount:not(:empty)+#laNote:not(:empty)::before{content:"· "}
+  #pcount:not(:empty)+#laNote:not(:empty)::before{content:"· ";margin-left:-3px}
   #cutIn{width:96px}
   #cutMsg:empty{display:none}
   #cutMsg{margin-top:8px;font-size:12px}
@@ -8739,7 +8743,7 @@
     }
     const why = ui.$('#why');
     why.textContent = curLang() === 'en' ? warns.map(dispWarn).join(' · ') : warns.join(' · ');   // 0.11.0:英文一条一条地换
-    why.classList.toggle('bad', !!S.paused || (S.running && (!S.buyNow || !S.listOk)) || alarmed || leftOpen);   // 需要人处理:红色;只是提示:橙色
+    why.classList.toggle('bad', !!S.paused || (S.running && (!S.buyNow || !S.listOk)) || alarmed || leftOpen || warns.some(w => w.startsWith('Giveaway 面板开着:') || (S.running && w.startsWith('页面在后台已 '))));   // 要人处理:黄;只是提示:灰。Giveaway 面板开着、运行中页面在后台也要人动手;「已到截止时间」是照设定停的,不算
     renderGiveaway();
     renderApprovals();
     const tbl = ui.$('#tbl'), idle = !S.running && !S.resumePending;

@@ -12,6 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const SRC = readFileSync(new URL("../flash/tiktok-flash-sale-autoroll.user.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -51,6 +52,51 @@ const RULES = parseRules(STYLE);
 const decls = body => Object.fromEntries(body.split(/;(?![^(]*\))/).map(d => d.trim()).filter(Boolean).map(d => { const k = d.indexOf(":"); return [d.slice(0, k).trim(), d.slice(k + 1).trim()]; }));
 const rulesFor = sel => RULES.filter(r => r.sel.split(",").map(s => s.trim()).includes(sel));
 const prop = (sel, p) => { const hits = rulesFor(sel).map(r => decls(r.body)[p]).filter(v => v !== undefined); return hits.length ? hits[hits.length - 1] : undefined; };
+
+/* 选择器能不能配上某个元素：不照选择器原样比，而是看最后一节（复合选择器）里的标签、id、类、伪元素。
+   拿不准的（属性、:not()、:hover 这类伪类、前面的祖先 / 兄弟那几节）一律算配得上，宁可多查。 */
+const splitTop = (s, sep = ",") => { const out = []; let d = 0, cur = ""; for (const ch of s) { if (ch === "(" || ch === "[") d++; else if (ch === ")" || ch === "]") d--; if (ch === sep && d === 0) { out.push(cur.trim()); cur = ""; } else cur += ch; } out.push(cur.trim()); return out.filter(Boolean); };
+function lastCompound(sel) {
+  let d = 0, start = 0;
+  for (let i = 0; i < sel.length; i++) {
+    const ch = sel[i];
+    if (ch === "(" || ch === "[") d++; else if (ch === ")" || ch === "]") d--;
+    else if (d === 0 && (/\s/.test(ch) || ch === ">" || ch === "+" || ch === "~")) start = i + 1;
+  }
+  return sel.slice(start).trim();
+}
+function parseCompound(c) {
+  const out = { tag: "", ids: [], classes: [], attrs: [], pseudos: [], pe: "" };
+  let i = 0;
+  const m0 = /^(\*|[a-zA-Z][\w-]*)/.exec(c); if (m0) { out.tag = m0[1].toLowerCase(); i = m0[1].length; }
+  const balanced = j => { let d = 0; for (let k = j; k < c.length; k++) { if (c[k] === "(" || c[k] === "[") d++; else if (c[k] === ")" || c[k] === "]") { d--; if (d === 0) return k + 1; } } return c.length; };
+  while (i < c.length) {
+    const rest = c.slice(i);
+    let m;
+    if ((m = /^#([\w-]+)/.exec(rest))) { out.ids.push(m[1]); i += m[0].length; }
+    else if ((m = /^\.([\w-]+)/.exec(rest))) { out.classes.push(m[1]); i += m[0].length; }
+    else if (rest[0] === "[") { const e = balanced(i); out.attrs.push(c.slice(i, e)); i = e; }
+    else if ((m = /^::?([\w-]+)/.exec(rest))) {
+      let e = i + m[0].length; if (c[e] === "(") e = balanced(e);
+      const tok = c.slice(i, e);
+      if (tok.startsWith("::") || /^:(before|after|first-line|first-letter)$/.test(tok)) out.pe = tok.replace(/^:+/, "::"); else out.pseudos.push(tok);
+      i = e;
+    } else throw new Error(`看不懂的选择器：${c}`);
+  }
+  return out;
+}
+/* el = { tag, ids:Set, classes:Set }：元素上可能有的 id、类（全部可能的都列上）。伪元素另算（pe 不空就不算配上元素本身）。 */
+function couldMatch(c, el) {
+  if (c.pe) return false;
+  if (c.tag && c.tag !== "*" && c.tag !== el.tag) return false;
+  if (c.ids.some(id => !el.ids.has(id))) return false;
+  if (c.classes.some(k => !el.classes.has(k))) return false;
+  if (c.pseudos.some(p => /^:host\b/.test(p))) return false;   // :host 配的是宿主，下面另外整条禁掉
+  return true;
+}
+const withoutPe = c => ({ ...c, pe: "" });
+const eachSel = fn => { for (const r of RULES) for (const sel of splitTop(r.sel)) fn(r, sel, parseCompound(lastCompound(sel))); };
+const where = (r, sel) => (r.at ? `${r.at} 里的 ` : "") + sel;
 
 test("宿主还在右下角 12px、层级不变（面板没挪）〔改坏：把 right:12px 改成 24px〕", () => {
   assert.ok(UI.includes("host.style.cssText = 'position:fixed;z-index:2147483646;right:12px;bottom:12px;';"), "宿主那一行变了");
@@ -256,4 +302,159 @@ test("日志框：时间等宽，但整块的字和以前一字不差（时间 �
   assert.ok(m, "renderLog 的写法变了，这条要跟着改");
   new Function("rows", "document", "disp", `const f = document.createDocumentFragment(); ${m[2]}`)(rows, fake, s => s);
   assert.equal(parts.join(""), rows.map(e => `${e.t} ${e.msg}`).join("\n"));
+});
+
+// ── 钉牢：下面几条对样式里全部规则都查（含 @media 里的、复合选择器、后写盖前写的），不照选择器原样比 ──
+// 面板里几样要紧的元素：.box（面板本身，身上会挂的类从脚本里认）、.hd（标题条，最小化以后就剩它）、.bd（最小化时收起的那块）
+const PANEL_JS = SRC.slice(SRC.indexOf("  ui = (() => {\n"));
+const BOX_CLASSES = new Set(["box", ...[...PANEL_JS.matchAll(/(?:ui\.\$\('\.box'\)|\bbox)\.classList\.(?:add|remove|toggle)\('([\w-]+)'/g)].map(m => m[1])]);
+const EL = {
+  ".box": { tag: "div", ids: new Set(), classes: BOX_CLASSES },
+  ".hd": { tag: "div", ids: new Set(), classes: new Set(["hd"]) },
+  ".bd": { tag: "div", ids: new Set(), classes: new Set(["bd"]) },
+};
+
+test("面板占的地方：凡是配得上 .box（连同它身上会挂的 .min .alert .moved .dragging .en）、标题条 .hd、.bd 的规则，除了它们自己那一条，都不许改宽高、边距、边框粗细、位置、显示〔改坏：加 .min{width:240px}、.alert{max-height:…}〕", () => {
+  for (const c of ["min", "alert", "moved", "dragging", "en"]) assert.ok(BOX_CLASSES.has(c), `脚本里认不出 .box 身上会挂 .${c} 了（这条测试认类的写法要跟着改）`);
+  const own = { ".box": rulesFor(".box")[0], ".hd": rulesFor(".hd")[0], ".bd": rulesFor(".bd")[0] };
+  // 只许改颜色、阴影、光标这类不占地方的；.bd 另外许滚动条的样子；.min .bd 只许 display:none（最小化以后就剩标题条）
+  const OK = /^(color|background(-color)?|border-color|box-shadow|cursor|user-select|-webkit-user-select|touch-action|-webkit-tap-highlight-color|outline(-[a-z]+)?|--(?!fsa-y)[\w-]+)$/;
+  eachSel((r, sel, c) => {
+    for (const [name, el] of Object.entries(EL)) {
+      if (c.pe && couldMatch(withoutPe(c), el) && name !== ".bd") assert.fail(`${where(r, sel)}：给${name === ".box" ? "面板" : "标题条"}加 ${c.pe}，会把它撑大`);
+      if (!couldMatch(c, el) || r === own[name]) continue;
+      for (const [p, v] of Object.entries(decls(r.body))) {
+        if (name === ".bd" && (/^scrollbar-/.test(p) || (sel === ".min .bd" && p === "display" && v === "none"))) continue;
+        assert.ok(OK.test(p), `${where(r, sel)} 配得上 ${name}，改了它的 ${p}:${v}（面板占的地方会变）`);
+      }
+    }
+  });
+  assert.ok(!/--fsa-y\s*:/.test(STYLE), "样式里不许写 --fsa-y（只许脚本写在宿主上，它管面板最高多少）");
+  assert.ok(!/:host/.test(STYLE), "样式里不许有 :host 规则（会改到宿主的位置和大小）");
+});
+
+// 原来就有的「藏起来 / 点不到」：没有字时收起、[hidden] 收起、最小化收起 .bd、禁用的开关不接事件、拖过才出现的回原位按钮、表格省略号的老写法
+const HIDE_OK = new Set([".min .bd|display:none", ".why:empty|display:none", ".sw:disabled::before|pointer-events:none", "#coldSt:empty|display:none", "#coldAll[hidden]|display:none",
+  "td.t|max-width:0", "details.logw summary::-webkit-details-marker|display:none", "#c_msg:empty|display:none", ".ask:empty|display:none", "#cutMsg:empty|display:none",
+  "#leaderMsg:empty|display:none", "#apNeed:empty|display:none", "#apBox[hidden],#apHintRow[hidden],#apAll[hidden]|display:none", "#apBox>.note:empty|display:none", "#home|display:none"]);
+const isHide = (p, v) => (p === "display" && /^none\b/.test(v)) || (p === "visibility" && /hidden|collapse/.test(v)) || (p === "pointer-events" && /^none\b/.test(v)) || (p === "opacity" && parseFloat(v) < 0.5)
+  || (p === "content-visibility" && /hidden/.test(v)) || p === "clip" || p === "clip-path" || (/transform|scale/.test(p) && /scale[XY]?\(\s*0(\.0*)?\s*[,)]/.test(v))
+  || (/^(max-)?(width|height)$/.test(p) && /^0(px|%|em|rem)?$/.test(v)) || (p === "font-size" && /^0(px)?$/.test(v)) || (/^(left|top|right|bottom|text-indent)$/.test(p) && /^-\d{3,}/.test(v));
+
+test("不许藏、不许点不到：全部规则里，藏东西、关掉点击的只许是原来就有的那几条〔改坏：加 .alert #run.stop{display:none}、#tbl input[type=checkbox]{pointer-events:none}〕", () => {
+  for (const r of RULES) for (const [p, v] of Object.entries(decls(r.body))) {
+    if (!isHide(p, v)) continue;
+    assert.ok(HIDE_OK.has(`${r.sel}|${p}:${v}`), `${where(r, r.sel)} 写了 ${p}:${v}：会把按钮、勾选框藏起来或点不到（停止、批准、商品的勾都在面板里）`);
+  }
+});
+
+test("按钮的左右次序：样式里不许 direction / unicode-bidi / writing-mode、不许 *-reverse；order 只许问题框里原来那两条〔改坏：.ask .btns 加 direction:rtl〕", () => {
+  for (const r of RULES) for (const [p, v] of Object.entries(decls(r.body))) {
+    assert.ok(!/^(direction|unicode-bidi|writing-mode)$/.test(p), `${where(r, r.sel)} 写了 ${p}:${v}：「批准」「不批准」会左右对调`);
+    assert.ok(!/reverse/.test(v), `${where(r, r.sel)} 写了 ${p}:${v}：会把按钮倒过来排`);
+    if (p === "order") assert.ok([".ask .btns|2", ".ask .dt|3"].includes(`${r.sel}|${v}`), `${where(r, r.sel)} 写了 order:${v}`);
+  }
+});
+
+test("开关的透明点击区有上限：不超过 30 高、往上最多伸 6px（盖不到上下邻行），不另加外边距、位移〔改坏：.sw::before 改成 top:-13px;height:44px〕", () => {
+  const SW = { tag: "button", ids: new Set(["gwOn", "cold", "jos"]), classes: new Set(["sw", "on"]) };
+  const px = v => parseFloat(String(v));
+  let n = 0;
+  eachSel((r, sel, c) => {
+    if (c.pe !== "::before" || !couldMatch(withoutPe(c), SW)) return;
+    n++;
+    const d = decls(r.body);
+    if (d.height !== undefined) assert.ok(/^\d+(\.\d+)?px$/.test(d.height) && px(d.height) >= 25 && px(d.height) <= 30, `${where(r, sel)} 点击区高 ${d.height}：要在 25–30px`);
+    if (d.top !== undefined) assert.ok(/^-?\d+(\.\d+)?px$/.test(d.top) && px(d.top) >= -6 && px(d.top) <= -2, `${where(r, sel)} 点击区 top ${d.top}：往上最多伸 6px`);
+    if (d["line-height"] !== undefined) assert.ok(px(d["line-height"]) <= 30, `${where(r, sel)} line-height ${d["line-height"]}`);
+    for (const p of Object.keys(d)) assert.ok(!/^(bottom|inset|margin|transform|translate|scale|padding$|padding-top|padding-bottom|min-height)/.test(p), `${where(r, sel)} 写了 ${p}：点击区会伸出去盖到邻行`);
+  });
+  assert.ok(n >= 3, "找不到开关的 ::before 规则了");
+});
+
+test("问题框两颗按钮都是 data-i=\"${i}\"，i 就是 ui.askFps 的下标：点哪一件就批准 / 不批准哪一件〔改坏：data-i 改成 ${i + 1}〕", () => {
+  const body = fnBody("renderApprovals");
+  const line = body.split("\n").find(l => l.includes("bs.innerHTML = "));
+  assert.ok(line, "找不到画两颗按钮的那一行");
+  const btns = [...line.matchAll(/<button\b[^>]*>/g)].map(m => m[0]);
+  assert.equal(btns.length, 4, "中英文各两颗按钮");
+  for (const b of btns) assert.equal((/\bdata-i="([^"]*)"/.exec(b) || [])[1], "${i}", `${b}：data-i 不是 \${i}，点了会批准 / 不批准到另一件事上`);
+  assert.ok(body.includes("      ui.askFps = list.map(a => a.fp);\n      list.forEach((a, i) => {\n"), "ui.askFps 和画按钮用的不是同一张 list、同一个下标了");
+  const seg = between(body, "list.forEach((a, i) => {", "bs.innerHTML = ");
+  assert.ok(!/(^|[^\w.])i\s*([-+*/]?=(?!=)|\+\+|--)|\+\+i|--i/.test(seg), "画按钮之前把下标 i 改了");
+  assert.ok(SRC.includes(`  ui.$('#ask').addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest('button[data-i]');
+    const fp = b && (ui.askFps || [])[+b.dataset.i];
+    if (!fp) return;
+    if (b.dataset.ok === '1') approveFps([fp], 'panel', ''); else rejectAsk(fp, 'panel');
+  });\n`), "点问题框按钮的那段变了（按 data-i 找 ui.askFps）");
+});
+
+test("不许用负的外边距、负的位移把东西叠到按钮上（伪元素画的点击区、旋钮、分隔点除外）〔改坏：.ask .dt 的 margin-top 改成 -30px〕", () => {
+  eachSel((r, sel, c) => {
+    if (c.pe) return;
+    for (const [p, v] of Object.entries(decls(r.body))) {
+      if (/^(margin|top|left|right|bottom|inset)/.test(p)) assert.ok(!/(^|[\s(,])-(\d|\.)/.test(v), `${where(r, sel)} 写了 ${p}:${v}：会叠到别的东西上，按钮可能点不到`);
+      if (/^(transform|translate)$/.test(p)) assert.ok(!/translate[XY]?\(\s*-|^-/.test(v), `${where(r, sel)} 写了 ${p}:${v}`);
+    }
+  });
+});
+
+// 续开逻辑：面板回到右下角那一行逐字钉住；画能点的按钮、勾选框的三个 render 函数全文钉指纹
+test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：right 12px 改成 16px〕", () => {
+  assert.ok(SRC.includes("      if (!pos) { host.style.left = host.style.top = ''; host.style.right = '12px'; host.style.bottom = '12px'; host.style.removeProperty('--fsa-y'); box.classList.remove('moved'); return null; }\n"),
+    "place() 回到右下角那一行变了：面板没拖过、点了回原位时不在右下角 12px 了");
+});
+
+const FINGERPRINT = {
+  renderPanel: "9de87c6c325cea10dfba75d2ca8bb3a55388397e8f756fa2e951754027011378",
+  renderGiveaway: "bc0da6e6bef481d8ad40acf7be14871f4fb706f5dc3331f9b46d495e79500d93",
+  renderApprovals: "5195da8bfdf3a8d8df22fb438d7e9b726d4d1c13dc82754b5a97369956b6e37f",
+};
+test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPanel、renderGiveaway、renderApprovals）全文指纹不变〔改坏：删掉 renderPanel 里 jos.disabled 那一行〕", () => {
+  for (const [fn, want] of Object.entries(FINGERPRINT)) {
+    const got = createHash("sha256").update(fnBody(fn)).digest("hex");
+    assert.equal(got, want, `${fn} 改了。它决定面板上的按钮、勾选框开不开、点了批哪一件、续开时按什么画。改了这里要重跑闪购对照和假页面点击，再更新指纹（新的是 ${got}）`);
+  }
+});
+
+test("#why：「Giveaway 面板开着」变黄，「页面在后台」只在运行中变黄，「已到截止时间」照旧不黄；按中文原句的开头认，中英界面一样〔改坏：改了「页面在后台已」的措辞〕", () => {
+  const body = fnBody("renderPanel"), lines = body.split("\n");
+  const one = (re, what) => { const i = lines.findIndex(l => re.test(l)); assert.ok(i >= 0 && lines.filter(l => re.test(l)).length === 1, `找不到或不止一处：${what}`); return [i, re.exec(lines[i])]; };
+  const [iGw, mGw] = one(/^\s*if \(S\.running && S\.gw\.on && !S\.gw\.ours && gwPanel\(\)\) warns\.push\((.*)\);\s*$/, "Giveaway 面板开着那句");
+  const [iCut, mCut] = one(/^\s*if \(S\.running && pastCutoff\(\)\) warns\.push\((.*)\);\s*$/, "已到截止时间那句");
+  const [iHid, mHid] = one(/^\s*if \(S\.hiddenSince && Date\.now\(\) - S\.hiddenSince > 60000\) warns\.push\((.*)\);\s*$/, "页面在后台那句");
+  const [iBad] = one(/^\s*why\.classList\.toggle\('bad', /, "#why 定颜色那一行");
+  const [iTxt] = one(/^\s*why\.textContent = curLang\(\) === 'en' \? warns\.map\(dispWarn\)\.join\(' · '\) : warns\.join\(' · '\);/, "#why 写字那一行（英文界面也是拿中文原句一条一条换）");
+  assert.ok(iBad > Math.max(iGw, iCut, iHid, iTxt), "定颜色那一行要在几句都推完以后");
+  // 照脚本里推的原句造出来（改了措辞，这里造出来的也跟着变）
+  const gw = new Function(`return ${mGw[1]};`)();
+  const cut = new Function("S", `return ${mCut[1]};`)({ cutoff: "23:00" });
+  const hid = new Function("S", `return ${mHid[1]};`)({ hiddenSince: Date.now() - 75000 });
+  const bad = (warns, s = {}) => { let got; const why = { classList: { toggle: (k, v) => { assert.equal(k, "bad"); got = v; } } };
+    new Function("why", "S", "warns", "alarmed", "leftOpen", lines[iBad])(why, { paused: "", running: true, buyNow: true, listOk: true, ...s }, warns, false, false); return got; };
+  assert.equal(bad([gw]), true, `「${gw}」没变黄`);
+  assert.equal(bad([hid]), true, `运行中「${hid}」没变黄`);
+  assert.equal(bad([hid], { running: false }), false, "没在运行时「页面在后台」也变黄了");
+  assert.equal(bad([cut]), false, `「${cut}」变黄了（到截止时间是照设定停的）`);
+  for (const w of ["另一个 LIVE Manager 标签页在负责续开,本页不点击", "最久没看到:3 分钟", "正在往下翻,加载全部商品(30/59)…"]) assert.equal(bad([w]), false, `只是提示的「${w}」也变黄了`);
+  assert.equal(bad([]), false);
+  assert.equal(bad([], { paused: "x" }), true, "暂停不黄了");
+  // 两句的开头，中英都钉住
+  assert.match(gw, /^Giveaway 面板开着:/);
+  assert.match(hid, /^页面在后台已 75 秒;/);
+  assert.match(cut, /^已到截止时间 23:00$/);
+  assert.match(toEn(gw), /^The Giveaway panel is open: /);
+  assert.match(toEn(hid), /^The page has been in the background for 75 seconds; /);
+  assert.equal(toEn(cut), "Cut-off reached: 23:00");
+});
+
+test("焦点框：绿、偏移 2px；开始 / 停止、「日志」那一行、每轮时长的段选画在里面（外面会被裁）；设置组「发现停了立刻跳过去」上面有分隔线；日志里的 ⚡ 当文字画〔改坏：偏移改回 1px〕", () => {
+  for (const s of ["button:focus-visible", "input:focus-visible", "summary:focus-visible"]) { assert.equal(prop(s, "outline"), "2px solid var(--on)", s); assert.equal(prop(s, "outline-offset"), "2px", s); }
+  for (const s of ["#run:focus-visible", "details.logw summary:focus-visible", "#leader:focus-visible"]) assert.equal(prop(s, "outline-offset"), "-2px", s);
+  assert.equal(prop(".primary.go:focus-visible", "outline-color"), "#fff", "绿底的开始按钮上，里面那圈用白");
+  assert.ok(rulesFor("#coldSt+.cell::before").length === 1 && rulesFor("#coldSt+.cell::before")[0] === rulesFor(".cell+.cell::before")[0], "「发现停了立刻跳过去」上面的分隔线要和别的行同一条规则");
+  const log = rulesFor(".log").map(r => r.body).filter(b => /(^|;)\s*font:/.test(b));
+  assert.equal(log.length, 1, ".log 的 font 简写不止一处或找不到了");
+  assert.ok(log[0].indexOf("font-variant-emoji:text") > log[0].search(/(^|;)\s*font:/), ".log 的 font 简写会冲掉 font-variant-emoji，要写在它后面");
 });

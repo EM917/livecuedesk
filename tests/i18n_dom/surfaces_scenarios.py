@@ -34,6 +34,9 @@ END_FRAME_KINDS = ("ended",)
 # 报警小格的几种颜色（390 宽，各一份）：有精确 → 红；没精确有变体 → 黄；只有相似 → 中性；精确的在本机取消了、剩变体 → 黄
 TONE_KINDS = ("tone-variant", "tone-fuzzy", "tone-dismissed")
 TONE_EXPECT = {"live": "fail", "worst": "fail", "tone-variant": "warn", "tone-fuzzy": "", "tone-dismissed": "warn"}
+# 横屏（补改）：844×390，视口比一屏内容还矮，整页会竖着滚，字幕区、弹幕行、底栏不许被顶出视口（手机页跟随验收 二）
+LANDSCAPE_KIND = "landscape"
+LANDSCAPE_SIZE = (844, 390)
 # 手机收到了不该收到的东西（带着主窗口才有的字段）：页面也不许画出来
 RAW_KIND = "raw"
 
@@ -206,7 +209,7 @@ def _only_tiers(messages, tiers):
 def _tail_steps(drop=False):
     """量几次：先等页面稳住（需要的话先断开），再记一次顶上的样子、整页滚到底记一次。
     全在 scan.js 的 2500ms 之前做完（断开在 ~0.45s，拨快时钟在 0.9s，记录从 1.4s 起）。"""
-    sel = list(PHONE_MEASURE)
+    sel = ["html"] + list(PHONE_MEASURE)      # html：整页滚没滚（scrollHeight / clientHeight / scrollWidth）
     steps = [{"wait": 300}]
     if drop:
         steps += [{"drop": True}]
@@ -266,6 +269,10 @@ def phone_scenarios(tmp):
                 add("full", w, h, lang, scheme, full, close={"code": 4429}, steps=_tail_steps())
                 add("off", w, h, lang, scheme, off, close={"code": 4403}, steps=_tail_steps())
                 add("ended", w, h, lang, scheme, base + [ended], steps=_tail_steps())
+    # 横屏 844×390 × 中英 × 浅深：平常数据；整页滚、字幕区至少 160px、底栏贴底、整页滚到底后弹幕行在底栏上面
+    for lang in LANGS:
+        for scheme in SCHEMES:
+            add(LANDSCAPE_KIND, LANDSCAPE_SIZE[0], LANDSCAPE_SIZE[1], lang, scheme, base, steps=_tail_steps())
     # 字幕多到超出一屏：320/390/480 × 中英（浅色）
     for (w, h) in PHONE_SIZES:
         for lang in LANGS:

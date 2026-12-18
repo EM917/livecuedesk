@@ -201,7 +201,7 @@ PHONE = names("phone")
 FLOAT = names("float")
 EN = names(lang="en")
 # 手机页里有字幕卡片和报警卡片的几种：平常、最坏、被拒之外的（断开后列表照留）、直播已结束、报警小格那几种
-PHONE_WITH_CARDS = names("phone", ("live", "worst", "reconnecting", "reconnecting-long", "ended") + SS.TONE_KINDS)
+PHONE_WITH_CARDS = names("phone", ("live", "worst", "reconnecting", "reconnecting-long", "ended", SS.LANDSCAPE_KIND) + SS.TONE_KINDS)
 PHONE_STATES = names("phone", SS.PHONE_STATE_KINDS)
 
 
@@ -338,14 +338,16 @@ def test_phone_live_caption_list_is_the_scroller_and_keeps_following(surf, name)
     assert after["scrollTop"] <= 5, "往上翻以后来了一句，被拽回了：scrollTop {}".format(after["scrollTop"])
 
 
-# 已知：断开太久的提示行出现，字幕区矮了一截，viewer.js 的跟随（atBottom 容差 120px）认为「还算在底部」不补滚，最后一句最多被挡 ~120px，
-# 直到下一条消息来。脚本的规矩，不在这一步范围（见笔记）；时间点不同时有的宽度碰得到、有的碰不到，所以不严格（non-strict）
-_RECONNECT_TAIL = pytest.mark.xfail(strict=False, reason="断开太久的提示行出现后字幕区矮了，跟随容差内不补滚，最后一句被挡一截")
+# 断开太久的提示行（reconnecting-long）出现，字幕区矮了一截，viewer.js 的跟随（FOLLOW_SLACK = 120px 容差）认为「还算在底部」不补滚，
+# 最后一句最多有 120px 在字幕区的下沿外面，直到下一条消息来（断着的时候不会有）。这是 f250f21 就有的跟随规矩，不在样子这一步范围。
+# 查过：不是探针滚出来的（场景的探针在量之后才动，把探针里的滚动整段去掉，红的照旧、数字一样），是这个容差。
+# 所以这几个场景不再整条放过（以前是 xfail 不严格，底栏贴底、整宽、字幕区不压底栏这几条断言也跟着不查了）：别的断言照查，
+# 只有「最后一句整句在底栏上面」这一条对它放到容差的上限
+FOLLOW_SLACK_PX = 120
 
 
 @needs_chrome
-@pytest.mark.parametrize("name", [pytest.param(n, marks=_RECONNECT_TAIL if _built()[n]["kind"] == "reconnecting-long" else ())
-                                  for n in PHONE_WITH_CARDS])
+@pytest.mark.parametrize("name", PHONE_WITH_CARDS)
 def test_phone_bottom_bar_sticks_to_the_bottom_and_covers_nothing(surf, name):
     """底栏贴着视口下边（页面短时在最下面，页面长时 sticky 贴着）；整页滚到底以后最后一句字幕整句在底栏上面。"""
     got = surf.scan(name)
@@ -359,9 +361,48 @@ def test_phone_bottom_bar_sticks_to_the_bottom_and_covers_nothing(surf, name):
     items = [m for m in bottom["all"][".cap-item"] if _vis(m)]
     assert items, "没有字幕卡片"
     last = items[-1]
-    assert last["bottom"] <= bar["top"] + 1.0, "最后一句被底栏盖住：卡片底 {} > 底栏顶 {}".format(last["bottom"], bar["top"])
+    # 断开太久那一种：提示行出现、字幕区变矮、跟随容差内不补滚，最多漏出一个容差（见上面 FOLLOW_SLACK_PX）；别的状态一分都不许
+    slack = FOLLOW_SLACK_PX if surf.scenarios[name]["kind"] == "reconnecting-long" else 0
+    assert last["bottom"] <= bar["top"] + 1.0 + slack, "最后一句被底栏盖住：卡片底 {} > 底栏顶 {}（允许 {}）".format(last["bottom"], bar["top"], slack)
     section = bottom["one"]["#caption-section"]
     assert section["bottom"] <= bar["top"] + 1.0, (section["bottom"], bar["top"])
+
+
+@needs_chrome
+@pytest.mark.parametrize("name", names("phone", ("live", "reconnecting-long")))
+def test_phone_normal_data_fits_one_screen_on_a_normal_phone(surf, name):
+    """补改必 2：平常的数据（三条报警，断开太久时再加一条常驻提示）在 390×844、480×900 上一屏放得下：整页不竖着滚、
+    「弹幕」那一行整行在视口里（不被贴底的底栏压住）、字幕区不矮于 160px。320×640 放不下，整页滚动接受（设计）。"""
+    got, sc = surf.scan(name), surf.scenarios[name]
+    if sc["size"][0] < 390:
+        pytest.skip("320 宽放不下，整页滚动接受")
+    top = _mark(got, "top")["one"]
+    view = got["viewport"]["height"]
+    html, sec, toggle, bar = top["html"], top["#caption-section"], top["#comment-toggle"], top["#bottom-bar"]
+    assert html["scrollHeight"] <= html["clientHeight"] + 1, "整页在竖着滚：{} > {}".format(html["scrollHeight"], html["clientHeight"])
+    assert _vis(toggle) and toggle["bottom"] <= bar["top"] + 1 and toggle["bottom"] <= view + 1, ("弹幕行被压住", toggle, bar)
+    assert sec["clientHeight"] >= 160 - 1, "字幕区只剩 {}px".format(sec["clientHeight"])
+    alert = top["#alert-list"]
+    assert _vis(alert) and alert["clientHeight"] <= alert["scrollHeight"] + 1
+
+
+@needs_chrome
+@pytest.mark.parametrize("name", names("phone", (SS.LANDSCAPE_KIND,)))
+def test_phone_landscape_keeps_bar_sticky_caption_area_and_comment_row_reachable(surf, name):
+    """补改：横屏 844×390 比一屏内容矮，整页会竖着滚（接受），但底栏一直贴在视口下边、字幕区不矮于 160px、
+    整页滚到底以后「弹幕」那一行整行在底栏上面（滚得到），页面没有横向滚动。"""
+    got = surf.scan(name)
+    view, vw = got["viewport"]["height"], got["viewport"]["width"]
+    assert (vw, view) == SS.LANDSCAPE_SIZE, (vw, view)
+    for label in ("top", "bottom"):
+        one = _mark(got, label)["one"]
+        bar = one["#bottom-bar"]
+        assert _vis(bar) and abs(bar["bottom"] - view) <= 1.0, (label, "底栏没贴在视口下边", bar["bottom"], view)
+        assert one["#caption-section"]["clientHeight"] >= 160 - 1, (label, one["#caption-section"])
+        assert one["html"]["scrollWidth"] <= one["html"]["clientWidth"] + 1, (label, "横向滚动", one["html"])
+    one = _mark(got, "bottom")["one"]
+    toggle, bar = one["#comment-toggle"], one["#bottom-bar"]
+    assert _vis(toggle) and toggle["bottom"] <= bar["top"] + 1 and toggle["top"] >= -0.5, ("滚到底以后弹幕行不在底栏上面", toggle, bar)
 
 
 @needs_chrome
@@ -630,9 +671,10 @@ def test_the_scenario_set_covers_what_the_task_lists():
             for lang in SS.LANGS:
                 for scheme in SS.SCHEMES:
                     assert (kind, w, lang, scheme) in phone, (kind, w, lang, scheme)
-    assert sorted({k[1] for k in phone}) == [320, 390, 480]
-    for kind in SS.TONE_KINDS + (SS.RAW_KIND,):
+    assert sorted({k[1] for k in phone}) == [320, 390, 480, SS.LANDSCAPE_SIZE[0]]   # 竖屏三档 + 横屏一档（只有 landscape 这一种）
+    for kind in SS.TONE_KINDS + (SS.RAW_KIND, SS.LANDSCAPE_KIND):
         assert {k[2] for k in phone if k[0] == kind} == {"en", "zh"}
+    assert {k[1] for k in phone if k[0] == SS.LANDSCAPE_KIND} == {SS.LANDSCAPE_SIZE[0]}
     flt = {(sc["kind"], tuple(sc["size"]), sc["lang"]) for sc in built.values() if sc["page"] == "float"}
     for kind in SS.FLOAT_KINDS:
         for size in SS.FLOAT_SIZES:

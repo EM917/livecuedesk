@@ -38,15 +38,18 @@ BANNED = re.compile(
     r"|no local model is installed|能用|用不了|没下载好|没装就走|没装本地模型时|一个本地模型都没装"
     r"|没装就用", re.I)
 
-# 隐私段要写全：每一项 = (锚点那一句, 这一句里还必须有的)
+# 隐私段要写全：每一项 = (锚点那一句, 这一句里还必须有的, 这一句里不许有的或 None)
+# TranslateGemma 设置里选不到，只能命令行 --translator gemma 选：不许写成在设置里选
 PRIVACY_PARTS = {
     "en": [
-        (r"^It looks when the app starts", r"pick Automatic again"),
-        (r"\bpick Hy-MT2 or TranslateGemma\b", r"Google"),
+        (r"^It looks when the app starts", r"pick Automatic again", None),
+        (r'pick "Local Hy-MT2 1\.8B" or "Local Hy-MT2 7B"', r"does not switch to Google",
+         r"Settings\b[^;:]*TranslateGemma|TranslateGemma[^;:]*\bSettings\b"),
     ],
     "zh": [
-        (r"「自动」会在本机 Ollama 里查", r"程序启动.*重新选「自动」"),
-        (r"想保证字幕不出本机", r"Hy-MT2.*TranslateGemma.*不会自己改走 Google"),
+        (r"「自动」会在本机 Ollama 里查", r"程序启动.*重新选「自动」", None),
+        (r"自己选「本地 Hy-MT2 1\.8B」或「本地 Hy-MT2 7B」", r"不会自己改走 Google",
+         r"设置里[^；;]*TranslateGemma"),
     ],
 }
 
@@ -84,10 +87,13 @@ def _check(text, rel, lang, pattern):
 
 
 def _check_privacy(text, rel, lang):
-    for anchor, need in PRIVACY_PARTS[lang]:
+    for anchor, need, forbid in PRIVACY_PARTS[lang]:
         u = _unit(text, anchor)
         assert u is not None, "{}：隐私段定位不到（{}）".format(rel, anchor)
         assert re.search(need, u), "{}：隐私段这一句缺了（{}）：{}".format(rel, need, u[:120])
+        if forbid:
+            assert not re.search(forbid, u), \
+                "{}：隐私段把 TranslateGemma 写成设置里能选的（{}）：{}".format(rel, forbid, u[:120])
 
 
 @pytest.mark.parametrize("rel,lang,pattern", SPOTS)
@@ -144,7 +150,9 @@ def test_检查本身_同一段里别的句子写了查不到不算():
 
 def test_检查本身_隐私段缺了保证不出本机的那句会红():
     good = ("Automatic looks for X. It looks when the app starts, when you pick Automatic again. "
-            "To keep it local, pick Hy-MT2 or TranslateGemma yourself: otherwise Google is not used.")
+            'To keep it local, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Settings yourself: '
+            "the app does not switch to Google on its own. "
+            "From the command line, `--translator gemma` picks TranslateGemma.")
     _check_privacy(good, "x", "en")
     bad = "Automatic looks for X. It looks when the app starts, when you pick Automatic again."
     with pytest.raises(AssertionError):
@@ -152,6 +160,15 @@ def test_检查本身_隐私段缺了保证不出本机的那句会红():
     bad2 = good.replace("when you pick Automatic again", "sometimes")
     with pytest.raises(AssertionError):
         _check_privacy(bad2, "x", "en")
+    # TranslateGemma 写成设置里能选的：要红（中英各一）
+    with pytest.raises(AssertionError):
+        _check_privacy(good.replace('7B" in Settings', '7B" or TranslateGemma in Settings'), "x", "en")
+    zh_good = ("「自动」会在本机 Ollama 里查，查的时刻是程序启动、你重新选「自动」之后。"
+               "想保证字幕不出本机，就在设置里自己选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」，"
+               "不会自己改走 Google；命令行可用 `--translator gemma` 选 TranslateGemma。")
+    _check_privacy(zh_good, "x", "zh")
+    with pytest.raises(AssertionError):
+        _check_privacy(zh_good.replace("在设置里自己选", "在设置里自己选 TranslateGemma、"), "x", "zh")
     zh_bad = "「自动」会在本机 Ollama 里查模型，查的时刻是程序启动、你重新选「自动」之后。"
     with pytest.raises(AssertionError):
         _check_privacy(zh_bad, "x", "zh")

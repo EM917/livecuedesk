@@ -256,7 +256,7 @@ def test_constructing_a_pipeline_does_not_look_for_the_launcher_or_read_the_stat
 # =====================================================================================================
 
 def test_an_error_after_the_fetch_never_stops_the_poll(monkeypatch):
-    """点名的老用例只让 _flash_fetch 抛异常。这里让抓取之后的三个环节（StatusTracker.update、_flash_check_control、
+    """老用例 tests/test_pipeline_flash.py 的 test_an_exception_in_one_poll_does_not_stop_the_loop 只让 _flash_fetch 抛异常。这里让抓取之后的三个环节（StatusTracker.update、_flash_check_control、
     _flash_log_transition）各抛一次，第四跳一切照常：轮询一共跑了四跳、每跳之后都睡了、第四跳的状态照常发布。"""
     p = bare_pipeline()
     script = Script(p, [sample("running")] * 4)

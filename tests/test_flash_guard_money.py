@@ -211,8 +211,9 @@ def _session_requests(source):
     found = set()
 
     def is_session_call(node):
-        return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "ClientSession")
+        func = node.func if isinstance(node, ast.Call) else None
+        return ((isinstance(func, ast.Attribute) and func.attr == "ClientSession")
+                or (isinstance(func, ast.Name) and func.id == "ClientSession"))      # 含 from aiohttp import ClientSession
 
     def walk(node, func, sessions):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -245,8 +246,9 @@ def test_flash_sale_sends_requests_only_from_fetch_status_and_post_control():
     probe = ("import aiohttp\n"
              "async def a(u):\n    async with aiohttp.ClientSession() as s:\n        s.request('POST', u)\n"
              "async def b(u):\n    s = aiohttp.ClientSession()\n    s.put(u)\n    aiohttp.request('GET', u)\n"
-             "async def c(u, d):\n    d.get(u)\n")
-    assert _session_requests(probe) == {("a", "request"), ("b", "put"), ("b", "aiohttp.request")}   # 防空转：这把扫描认得出
+             "async def c(u, d):\n    d.get(u)\n"
+             "async def e(u):\n    async with ClientSession() as t:\n        t.delete(u)\n")
+    assert _session_requests(probe) == {("a", "request"), ("b", "put"), ("b", "aiohttp.request"), ("e", "delete")}   # 防空转：这把扫描认得出
     sources = _app_sources()
     assert _session_requests(sources["app/flash_sale.py"]) == {("fetch_status", "get"), ("post_control", "post")}
 

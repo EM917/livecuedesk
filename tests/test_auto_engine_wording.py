@@ -51,7 +51,9 @@ PRIVACY_PARTS = {
          r"Settings\b[^;:]*TranslateGemma|TranslateGemma[^;:]*\bSettings\b"),
         # 改选了本机还没有模型的本地引擎：模型下好之前仍用原来的引擎；直播中改选的，停止后才下载
         (r"^\(If you pick a local engine whose model",
-         (r"not on this computer yet", r"previous engine", r"until the model has downloaded"), None),
+         (r"not on this computer yet", r"while Ollama is running", r"previous engine",
+          r"until the model has downloaded"), None),
+        (r"^If the previous engine is Google", (r"still go to Google",), None),
         (r"^If you pick it during a live stream", (r"after you stop",), None),
         # 查不到走 Google 那一句：几种查不到的情形和「自己启动不会再查」都要写全
         (r"If it finds none", (r"only the 7B", r"timed out", r"does not look again"), None),
@@ -60,7 +62,8 @@ PRIVACY_PARTS = {
         (r"「自动」会在本机 Ollama 里查", (r"程序启动.*重新选「自动」",), None),
         (r"自己选「本地 Hy-MT2 1\.8B」或「本地 Hy-MT2 7B」", (r"不会自己改走 Google",),
          r"设置里[^；;]*TranslateGemma"),
-        (r"^（改选一个本机还没有模型", (r"还没有模型", r"模型下好之前", r"原来的引擎"), None),
+        (r"^（改选一个本机还没有模型", (r"Ollama 正在运行", r"模型下好之前", r"原来的引擎"), None),
+        (r"原来用的是 Google 的话", (r"仍会发给 Google",), None),
         (r"直播中改选的", (r"停止后",), None),
         (r"把字幕文本发给 Google", (r"只装了 7B", r"查超时", r"不会再查"), None),
     ],
@@ -107,6 +110,8 @@ def _check_privacy(text, rel, lang):
         assert u is not None, "{}：隐私段定位不到（{}）".format(rel, anchor)
         for n in need:
             assert re.search(n, u), "{}：隐私段这一句缺了（{}）：{}".format(rel, n, u[:120])
+        m = ABSOLUTE.search(u)
+        assert not m, "{}：隐私段这一句用了包不住的话「{}」：{}".format(rel, m.group(0), u[:120])
         if forbid:
             assert not re.search(forbid, u), \
                 "{}：隐私段把 TranslateGemma 写成设置里能选的（{}）：{}".format(rel, forbid, u[:120])
@@ -188,7 +193,7 @@ PRIVACY_EN = (
     'To keep it local, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Settings yourself: '
     "the app does not switch to Google on its own. "
     "From the command line, `--translator gemma` picks TranslateGemma. "
-    "(If you pick a local engine whose model is not on this computer yet, the app keeps using the previous engine "
+    "(If you pick a local engine whose model is not on this computer yet while Ollama is running, the app keeps using the previous engine "
     "until the model has downloaded, then switches. If you pick it during a live stream, the download starts "
     "after you stop. If the previous engine is Google, captions still go to Google until the switch.)")
 PRIVACY_ZH = (
@@ -196,7 +201,7 @@ PRIVACY_ZH = (
     "查不到（只装了 7B，或这一下查超时了）就把字幕文本发给 Google，而且你自己启动 Ollama，它不会再查。"
     "想保证字幕不出本机，就在设置里自己选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」，"
     "不会自己改走 Google；命令行可用 `--translator gemma` 选 TranslateGemma。"
-    "（改选一个本机还没有模型的本地引擎时，模型下好之前一直用原来的引擎，下好才换上；"
+    "（改选一个本机还没有模型的本地引擎、而 Ollama 正在运行时，模型下好之前一直用原来的引擎，下好才换上；"
     "直播中改选的，停止后才开始下载。原来用的是 Google 的话，换上之前字幕仍会发给 Google。）")
 
 
@@ -218,6 +223,8 @@ def test_检查本身_隐私段合格的句子过():
     ("en", PRIVACY_EN, "after you stop"),
     ("en", PRIVACY_EN, "not on this computer yet"),
     ("en", PRIVACY_EN, "using the previous engine"),
+    ("en", PRIVACY_EN, "while Ollama is running"),
+    ("en", PRIVACY_EN, "captions still go to Google until the switch"),
     ("zh", PRIVACY_ZH, "程序启动、你重新选「自动」"),
     ("zh", PRIVACY_ZH, "不会自己改走 Google"),
     ("zh", PRIVACY_ZH, "只装了 7B，或"),
@@ -225,11 +232,12 @@ def test_检查本身_隐私段合格的句子过():
     ("zh", PRIVACY_ZH, "不会再查"),
     ("zh", PRIVACY_ZH, "停止后"),
     ("zh", PRIVACY_ZH, "模型下好之前"),
-    ("zh", PRIVACY_ZH, "还没有模型"),
+    ("zh", PRIVACY_ZH, "Ollama 正在运行"),
+    ("zh", PRIVACY_ZH, "字幕仍会发给 Google"),
 ])
 def test_检查本身_隐私段缺了一处会红(lang, full, drop):
     assert drop in full                                  # 防空转：要删的字样真在好句子里
-    with pytest.raises(AssertionError, match="隐私段"):
+    with pytest.raises(AssertionError, match="缺了"):
         _check_privacy(full.replace(drop, "…", 1), "x", lang)
 
 

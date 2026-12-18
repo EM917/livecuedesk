@@ -30,7 +30,8 @@ from tests.test_flash_launch_pipeline import OK as LAUNCH_OK
 from tests.test_pipeline_flash_remind import Rig, stopped_run
 from tests.test_pipeline_flash_remind import doc as remind_doc
 from tests.test_pipeline_flash import (FAKE_TOKEN, REAL_CONTROL_TOKEN_PATH, FakePost, Script, bare_pipeline, click,
-                                       control_pipeline, paused_doc, poll, press, results, run_watch, sample)
+                                       control_pipeline, opening_pipeline, paused_doc, poll, press, results, run_watch, sample,
+                                       FakeExec)
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -226,6 +227,21 @@ def test_opening_the_helper_writes_nothing_to_the_audit(tmp_path, monkeypatch):
     assert len(t.started) == 1 and len(t.written) == 1             # 拉起真的走了一遍
     assert audit.calls == [] and audit.touched == [] and audit.sets == []
     asyncio.run(p._flash_tick())
+    assert audit.calls or audit.touched or audit.sets, "假审计在轮询那条路上也没被碰到，这条就测了个空"
+
+
+def test_opening_the_installed_app_with_open_a_writes_nothing_to_the_audit(tmp_path):
+    """同上，走另一条路：用 open -a 打开装好的 .app（不是内置拉起）。
+    防空转：假的 exec 真的收到了 open -a <app 路径>；同一个假审计在后来的轮询那条路上确实记得到。"""
+    audit = BookAudit()
+    exe = FakeExec(rc=0)
+    p, clock = opening_pipeline(tmp_path, exe)
+    p.audit = audit
+    p._session_state = {"audit": audit}
+    click(p)
+    assert [list(argv) for argv, _kw in exe.calls] == [["open", "-a", str(p._flash_app)]]     # 真的走到了打开
+    assert audit.calls == [] and audit.touched == [] and audit.sets == []
+    poll(p, clock, sample("running"))
     assert audit.calls or audit.touched or audit.sets, "假审计在轮询那条路上也没被碰到，这条就测了个空"
 
 
@@ -784,7 +800,8 @@ def fixture_problems(docs):
 def test_the_flash_fixtures_hold_only_made_up_titles_and_the_example_shop():
     docs = _fixture_docs()
     assert len(docs) >= 6 and sum(len(d.get("products") or []) for d in docs.values()) > 20
-    assert sum(len(d.get("alerts") or []) for d in docs.values()) > 5, "夹具里没有记录正文，这半条就测了个空"
+    named = [a["text"] for d in docs.values() for a in d.get("alerts") or [] if RECORD_NAME.match(str(a.get("text")))]
+    assert named, "夹具的记录正文里一个商品名都没取出来，这半条就测了个空"
     assert fixture_problems(docs) == []
     bad = dict(docs["running.json"], alerts=[{"text": "❌ Real Shoes: 续开后出现提示"}])
     assert fixture_problems({"x.json": bad})                      # 自测：记录正文里的商品名不带 (Fictional) 要红

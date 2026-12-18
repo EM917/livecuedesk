@@ -1204,6 +1204,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._stream_task = asyncio.create_task(self._run_stream(url))
             # 任务第一步还没跑：_begin_session 能把拿到了哪些防睡眠手段记进 session_start
             self._hold_sleep_guard(self._stream_task)
+            if getattr(self, "_engine_pending", None):    # 选的本地引擎还在等模型：开播时再说一次
+                self._spawn(self._remind_engine_pending(self._stream_task))
 
     async def _mark_session_live(self):
         """这一场第一次到「直播中」：记下墙上时间，放进页面的配置（config.session_started_at，秒）。页面拿它显示已播时长，
@@ -5491,28 +5493,23 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     async def _keep_engine_until_model(self, engine, model):
         """记下用户的选择，但先不换引擎：模型还没有（见 set_engine）。"""
         from .settings import save_setting
-        from .translator import engine_label, model_label
 
         self.args.translator = engine
         self.args.translator_note = None
         self._engine_pending = engine
         save_setting("translator", engine)
         if self._stream_active():
-            current = getattr(self.translator, "name", None)
-            text = L("本机 Ollama 里还没有 {}，本场{}；停止后自动下载",
-                     "Ollama on this computer doesn’t have {} yet. This session {}. It "
-                     "downloads automatically after monitoring stops.").format(
-                model_label(model),
-                L("继续用", "keeps using ") + engine_label(current) if current
-                else L("继续不翻译", "continues without translation"))
+            text = self._pending_engine_text(model, live=True)
             print("[信息] " + text)
             self.args.translator_note = text     # 引擎面板上一直看得到，直到下次选引擎
             self._pull_deferred = model
             self._pull_deferred_session = getattr(self, "audit", None)
             self._audit_pull("deferred", model)
             await self.server.broadcast({"type": "notice", "text": text})
-        elif hasattr(self, "_bg_tasks"):
-            self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
+        else:
+            await self._say_engine_pending(model)           # 下好之前用谁，说一句，也留在设置里
+            if hasattr(self, "_bg_tasks"):
+                self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
         await self._publish_engine()
         await self.run_selfcheck()
 

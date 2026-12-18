@@ -8155,7 +8155,7 @@
   button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--on);outline-offset:2px}
   /* 开始 / 停止(贴着可滚区的上沿)、「日志」那一行和每轮时长的段选(撑满圆角组的高)画在外面会被裁掉,这几处画在里面;开始是绿底,里面那圈用白、再往里 2px */
   #run:focus-visible,details.logw summary:focus-visible,#leader:focus-visible{outline-offset:-2px}
-  .primary.go:focus-visible{outline-color:#fff;outline-offset:-4px}
+  #run.go:focus-visible{outline-color:#fff;outline-offset:-4px}
   /* 能滚、里面又没有能点的东西的框(日志、批准详情的表),浏览器会让它能用 Tab 聚焦:也画绿框、画在里面,不用浏览器默认的蓝框 */
   .log:focus-visible,.tw:focus-visible{outline:2px solid var(--on);outline-offset:-2px}
   .hd{flex:none;box-sizing:border-box;height:42px;display:flex;align-items:center;gap:6px;padding:10px 10px 10px 12px}

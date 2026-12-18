@@ -453,7 +453,8 @@ test("焦点框：绿、偏移 2px；开始 / 停止、「日志」那一行、�
   for (const s of ["button:focus-visible", "input:focus-visible", "summary:focus-visible"]) { assert.equal(prop(s, "outline"), "2px solid var(--on)", s); assert.equal(prop(s, "outline-offset"), "2px", s); }
   for (const s of ["#run:focus-visible", "details.logw summary:focus-visible", "#leader:focus-visible", ".log:focus-visible", ".tw:focus-visible"]) assert.equal(prop(s, "outline-offset"), "-2px", s);
   for (const s of [".log:focus-visible", ".tw:focus-visible"]) assert.equal(prop(s, "outline"), "2px solid var(--on)", `${s}：能用 Tab 聚焦的滚动框也画绿框，不用浏览器默认的蓝框`);
-  assert.equal(prop(".primary.go:focus-visible", "outline-color"), "#fff", "绿底的开始按钮上，里面那圈用白");
+  assert.equal(prop("#run.go:focus-visible", "outline-color"), "#fff", "绿底的开始按钮上，里面那圈用白");
+  assert.equal(prop("#run.go:focus-visible", "outline-offset"), "-4px", "白圈往里 4px（外面留绿边）；选择器要压得过 #run:focus-visible");
   assert.ok(rulesFor("#coldSt+.cell::before").length === 1 && rulesFor("#coldSt+.cell::before")[0] === rulesFor(".cell+.cell::before")[0], "「发现停了立刻跳过去」上面的分隔线要和别的行同一条规则");
   const log = rulesFor(".log").map(r => r.body).filter(b => /(^|;)\s*font:/.test(b));
   assert.equal(log.length, 1, ".log 的 font 简写不止一处或找不到了");

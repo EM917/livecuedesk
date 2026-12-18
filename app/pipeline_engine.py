@@ -241,45 +241,52 @@ class EngineProvisionMixin:
     # 这几个引擎会把字幕文本发到这台电脑以外（OpenAI 兼容接口的地址是用户自己填的，可能就在本机，不替他下结论）
     REMOTE_TEXT_ENGINES = ("google", "deepl", "claude")
 
-    def _pending_engine_text(self, model):
-        """选了本地引擎、模型还没下好：下好之前用的是谁。下载中、下载失败以后都成立，所以不写「正在下载」。"""
-        from .translator import engine_label, model_label
+    def _keeps_using(self):
+        """现在这一刻字幕是谁在翻：「继续用 X」（X 会把字幕发到电脑以外时带半句）/「继续不翻译」。
+        _pending_engine_text 和 _defer_pull 共用。"""
+        from .translator import engine_label
 
         current = self._engine_name(getattr(self, "translator", None))
-        if current:
-            keep = L("继续用", "keeps using ") + engine_label(current)
-            if current in self.REMOTE_TEXT_ENGINES:
-                keep += L("，字幕文本仍会发到这台电脑以外", ", and caption text still leaves this computer")
-        else:
-            keep = L("继续不翻译", "continues without translation")
+        if not current:
+            return L("继续不翻译", "continues without translation")
+        keep = L("继续用", "keeps using ") + engine_label(current)
+        if current in self.REMOTE_TEXT_ENGINES:
+            keep += L("，字幕文本仍会发到这台电脑以外", ", and caption text still leaves this computer")
+        return keep
+
+    def _pending_engine_text(self, model):
+        """选了本地引擎、模型还没下好：下好之前用的是谁。下载中、下载失败以后都成立，所以不写「正在下载」。"""
+        from .translator import model_label
+
         return L("本机 Ollama 里还没有 {}。下好之前{}；下好后自动换上。",
                  "Ollama on this computer doesn’t have {} yet. Until the download finishes, the app {}. "
-                 "It switches automatically when the model is ready.").format(model_label(model), keep)
+                 "It switches automatically when the model is ready.").format(model_label(model), self._keeps_using())
 
     async def _say_engine_pending(self, model):
-        """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（设置里一直看得到）。"""
-        text = self._pending_engine_text(model)
-        print("[信息] " + text)
-        self.args.translator_note = text
+        """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（设置里一直看得到）。
+        这句话出什么错都不许挡住后面的起下载、公布引擎、自检。"""
         try:
+            text = self._pending_engine_text(model)
+            print("[信息] " + text)
+            self.args.translator_note = text
             await self.server.broadcast({"type": "notice", "text": text})
         except Exception:
             pass
 
     async def _remind_engine_pending(self, session_task):
-        """开播时选的引擎还在等模型（下载中、或下载失败过）：把同一句再说一次，同一场只说一次。
-        直播中推迟下载那一支（_pull_deferred 还在）已经有自己的话，不叠。"""
+        """开播时选的引擎还在等模型、而且下载正在跑：把同一句再说一次，同一场只说一次。
+        下载没在跑（失败过）时不说：_begin_session 里备货会走 _defer_pull，那一句已经带了「用的是谁」。"""
         from .translator import local_engine_model
 
-        engine = getattr(self, "_engine_pending", None)
-        model = local_engine_model(engine) if engine else None
-        if model is None or getattr(self, "_pull_deferred", None) \
-                or getattr(self, "_pending_told_session", None) is session_task:
-            return
-        self._pending_told_session = session_task
-        text = self._pending_engine_text(model)
-        print("[信息] " + text)
         try:
+            engine = getattr(self, "_engine_pending", None)
+            model = local_engine_model(engine) if engine else None
+            if model is None or model not in self._pulls_running() or getattr(self, "_pull_deferred", None) \
+                    or getattr(self, "_pending_told_session", None) is session_task:
+                return
+            self._pending_told_session = session_task
+            text = self._pending_engine_text(model)
+            print("[信息] " + text)
             await self.server.broadcast({"type": "notice", "text": text})
         except Exception:
             pass
@@ -331,6 +338,13 @@ class EngineProvisionMixin:
         text = L("本地翻译模型 {} 还没下载，{}自动下载",
                  "The local translation model {} isn’t downloaded yet. It downloads "
                  "automatically {}.").format(model_label(need), when)
+        from .translator import local_engine_model
+        waiting = getattr(self, "_engine_pending", None)
+        if waiting and local_engine_model(waiting) == need and not self._update_in_progress():
+            # 选了、在等的就是这个模型：这一句要说清本场用的是谁
+            text = L("本机 Ollama 里还没有 {}。本场{}；停止后自动下载。",
+                     "Ollama on this computer doesn’t have {} yet. This session {}. It downloads "
+                     "automatically after monitoring stops.").format(model_label(need), self._keeps_using())
         print("[信息] " + text)
         await self._provision_note(text)
 

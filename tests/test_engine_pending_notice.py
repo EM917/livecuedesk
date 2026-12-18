@@ -188,8 +188,11 @@ def test_note_is_cleared_when_user_picks_another_engine_midway(world):
     assert p.server.config["engine"]["note"] is None
 
 
-def reminder(w, pending="hymt2-7b", before="google"):
+def reminder(w, pending="hymt2-7b", before="google", downloading=True):
     p = w.p
+    p._pulls_running().clear()
+    if downloading:                                            # 这个模型的下载正在跑
+        p._pulls_running().add(translator.HYMT2_LARGE)
     p.args.translator = pending
     p._engine_pending = pending
     p.translator = Named(before)
@@ -286,3 +289,95 @@ def test_sentence_is_a_pair_in_both_languages_and_has_no_cause_labels(world):
         assert label not in z
     for label in ("might", "maybe", "probably", "rate limit", "banned"):
         assert label not in e.lower()
+
+
+# ---- 补改 2：开播时只许一句话；说句子出错不许带崩选引擎 ----
+
+SAID_ZH = ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续用Google 免费接口，字幕文本仍会发到这台电脑以外；"
+           "停止后自动下载。")
+SAID_EN = ("Ollama on this computer doesn’t have Hy-MT2 7B yet. This session keeps using Google (free), "
+           "and caption text still leaves this computer. It downloads automatically after monitoring stops.")
+
+
+def live_start(w, before, downloading):
+    """开播这一刻：start_stream 起的提醒先跑，_begin_session 备货里的 ensure_local_translator 在直播中再跑。"""
+    p = reminder(w, before=before, downloading=downloading)
+    p.server.broadcasts.clear()
+
+    async def scenario():
+        p._stream_task = asyncio.get_running_loop().create_future()
+        await p._remind_engine_pending(p._stream_task)
+        await p.ensure_local_translator()
+        p._stream_task.cancel()
+
+    run(scenario())
+    return p
+
+
+@pytest.mark.parametrize("before, leaves", [("google", True), ("hymt2", False)])
+def test_start_after_failed_download_says_exactly_one_sentence(world, before, leaves):
+    """下载失败过再开播：只有 _defer_pull 那一句（带「本场继续用谁」），不叠提醒。"""
+    p = live_start(world, before, downloading=False)
+    (text,) = p.server.notices()
+    assert p._pull_deferred == translator.HYMT2_LARGE
+    z, e = zh(text), en(text)
+    assert "本场继续用" in z and "停止后自动下载。" in z and "keeps using" in e
+    assert (LEAVES_ZH in z) is leaves and (LEAVES_EN in e) is leaves
+    if leaves:
+        assert z == SAID_ZH and e == SAID_EN
+    assert "下好之前" not in z and "下好后自动换上" not in z
+
+
+def test_start_while_download_runs_says_exactly_the_reminder(world):
+    """下载正在跑时开播：只有「下好之前…下好后自动换上」那一句；备货走 in_progress，不再说。"""
+    p = live_start(world, "google", downloading=True)
+    (text,) = p.server.notices()
+    assert zh(text).startswith("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用Google 免费接口")
+    assert "下好后自动换上" in zh(text) and getattr(p, "_pull_deferred", None) is None
+
+
+def test_defer_pull_without_waiting_engine_keeps_the_old_sentence(world):
+    """没有在等的引擎（或在等的不是这个模型）：_defer_pull 的字和改动前逐字一样。"""
+    p = world.p
+    p.translator = Named("google")
+    for waiting in (None, "gemma"):
+        p._engine_pending = waiting
+        p._pull_deferred = None
+        p.server.broadcasts.clear()
+        run(p._defer_pull(translator.HYMT2_LARGE))
+        (text,) = [m["text"] for m in p.server.broadcasts if m.get("type") == "notice"] or [None]
+        status = p.server.statuses
+        out = text or status[-1][1]
+        assert zh(out) == "本地翻译模型 Hy-MT2 7B 还没下载，停止后自动下载"
+        assert en(out) == ("The local translation model Hy-MT2 7B isn’t downloaded yet. It downloads "
+                           "automatically after monitoring stops.")
+
+
+def test_a_failing_sentence_does_not_break_picking_an_engine(world, monkeypatch):
+    """_pending_engine_text 抛异常：选引擎照样走完（不往外抛）、下载照样起、引擎信息照样公布。"""
+    w, p = world, world.p
+    p.args.translator = "google"
+    p.translator = Named("google")
+
+    def boom(model):
+        raise RuntimeError("坏了")
+
+    monkeypatch.setattr(p, "_pending_engine_text", boom)
+
+    async def scenario():
+        await p.set_engine("hymt2-7b")
+        await drain(p)
+
+    run(scenario())
+    assert w.pulls == [translator.HYMT2_LARGE]
+    assert p.server.config["engine"] is not None and p.args.translator == "hymt2-7b"
+
+
+def test_a_failing_reminder_does_not_raise(world, monkeypatch):
+    p = reminder(world)
+
+    def boom(model):
+        raise RuntimeError("坏了")
+
+    monkeypatch.setattr(p, "_pending_engine_text", boom)
+    run(p._remind_engine_pending(object()))

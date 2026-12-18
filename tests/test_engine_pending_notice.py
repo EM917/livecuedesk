@@ -745,7 +745,12 @@ def test_a_model_name_with_braces_does_not_make_the_sentence_raise(world, before
     会抛 KeyError。现在只 format 一次：不抛，模型名原样出现在中英两句里，英文说了两遍。"""
     p = world.p
     p.translator = Named(before) if before else None
-    text = p._pending_engine_text(BRACE_MODEL, live=live)
+    raised, text = None, None
+    try:
+        text = p._pending_engine_text(BRACE_MODEL, live=live)
+    except Exception as exc:                       # 以前这里是 KeyError: 'y'
+        raised = exc
+    assert raised is None, "模型名带花括号时这句话抛了 {!r}".format(raised)
     assert BRACE_MODEL in zh(text) and zh(text).count(BRACE_MODEL) == 1
     assert en(text).count(BRACE_MODEL) == 2
     assert "{model}" not in zh(text) and "{model}" not in en(text)

@@ -241,6 +241,17 @@ def test_检查本身_隐私段缺了一处会红(lang, full, drop):
         _check_privacy(full.replace(drop, "…", 1), "x", lang)
 
 
+@pytest.mark.parametrize("lang,full,old,new", [
+    ("en", PRIVACY_EN, "pick Automatic again", "pick Automatic again, always"),
+    ("zh", PRIVACY_ZH, "查的时刻是", "查的时刻一定是"),
+])
+def test_检查本身_隐私段里有包不住的话会红(lang, full, old, new):
+    assert old in full                                   # 防空转：要改的字样真在好句子里
+    _check_privacy(full, "x", lang)                      # 防空转：没改之前是过的
+    with pytest.raises(AssertionError, match="包不住"):
+        _check_privacy(full.replace(old, new, 1), "x", lang)
+
+
 def test_检查本身_隐私段把TranslateGemma写成设置里能选的会红():
     with pytest.raises(AssertionError, match="TranslateGemma"):
         _check_privacy(PRIVACY_EN.replace('7B" in Settings', '7B" or TranslateGemma in Settings'), "x", "en")

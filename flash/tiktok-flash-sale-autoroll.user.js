@@ -8162,7 +8162,7 @@
   .icon{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--ink)}
   .ttl{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ttl small{margin-left:4px;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--text2)}
-  .pill{flex:none;display:inline-flex;align-items:center;gap:6px;min-width:84px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap}
+  .pill{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap}
   .pill::before{content:"";flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--text2)}
   .pill.run,.pill.obs{color:var(--text)}.pill.run::before,.pill.obs::before{border:0;background:var(--on)}
   .pill.pause,.pill.warn,.alert .pill.run,.alert .pill.obs{color:var(--attn)}
@@ -8171,7 +8171,6 @@
   .icobtn:hover{color:var(--text);background:rgba(13,13,13,.06)}
   .icobtn svg{display:block;transition:transform .2s}
   .min #min svg{transform:rotate(180deg)}
-  #min svg{width:12px;height:12px;color:var(--text)}
   .bd{flex:1;overflow:auto;padding:0 12px 12px;overscroll-behavior:contain}
   .min .bd{display:none}
   .bd,.tw,.log{scrollbar-width:thin;scrollbar-color:rgba(13,13,13,.28) transparent}
@@ -8292,7 +8291,7 @@
   .dot{display:block;box-sizing:border-box;width:8px;height:8px;margin-left:5px;border-radius:50%;border:1.5px solid var(--text2)}
   .dot.ok{border:0;background:var(--on)}.dot.need{border:0;background:var(--attn)}
   #laNote{font-variant-numeric:tabular-nums;white-space:nowrap}
-  #pcount:not(:empty)+#laNote:not(:empty)::before{content:"· ";margin-left:-3px}
+  #pcount:not(:empty)+#laNote:not(:empty)::before{content:"· "}
   #cutIn{width:96px}
   #cutMsg:empty{display:none}
   #cutMsg{margin-top:8px;font-size:12px}

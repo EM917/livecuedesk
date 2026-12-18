@@ -442,9 +442,10 @@ test("不轮询：整个过程没有 setInterval、没有定时发的消息，�
     page.advance(10 * 60 * 1000);
     for (const t of intervals) t.fn();
     for (const ms of new Set(intervals.map((t) => t.ms).concat([250, 500, 1000, 2000, 3000, 5000, 10000, 15000, 20000, 60000]))) page.tickInterval(ms);
-    // 所有还没触发的 setTimeout 连着触发 6 轮（回调里再排的下一轮接着触发）；30 秒收起的那一个留着，别的测试管它
+    // 所有还没触发的 setTimeout 连着触发 6 轮（回调里再排的下一轮接着触发），不论多长（隔 30 秒以上再要一次也是轮询）；
+    // 只放过「30 秒没来就收起」那一个（认回调里的 summaryCollapse()），它归别的测试管
     for (let round = 0; round < 6; round++) {
-      for (const t of timeouts.slice()) if (!t.done && t.ms < 30000) { t.done = true; t.fn(); }
+      for (const t of timeouts.slice()) if (!t.done && !String(t.fn).includes("summaryCollapse()")) { t.done = true; t.fn(); }
     }
     assert.equal(page.sent.length, n, label + "：时间走了、定时器都响了，不该有新消息");
   };

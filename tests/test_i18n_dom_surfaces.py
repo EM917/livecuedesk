@@ -558,14 +558,8 @@ def test_float_status_row_end_card_and_placeholder(surf, name):
         assert not _vis(m["#f-end-back"])
 
 
-# 已知的页面问题（要动 web/float.js 的 floatPaintMeta，不在这一步的范围里，见笔记）：结束卡片露着时，框的上边线上还留着
-# 最后一句字幕的时间，卡片上看不出它是什么。改好以后这两条会变成「意外通过」，strict 会让它们红，到时把 xfail 去掉
-_CLOCK_ON_END_CARD = pytest.mark.xfail(strict=True, reason="结束卡片上还写着最后一句字幕的时间（float.js floatPaintMeta 要加一个判断）")
-
-
 @needs_chrome
-@pytest.mark.parametrize("name", [pytest.param(n, marks=_CLOCK_ON_END_CARD if _built()[n]["kind"] in ("ended", "error") else ())
-                                  for n in FLOAT])
+@pytest.mark.parametrize("name", FLOAT)
 def test_float_clock_label_only_belongs_to_a_caption(surf, name):
     """框上边线上的时间是当前这一句字幕的：没有字幕块（等第一句、结束卡片）时不该有。"""
     got = surf.scan(name)

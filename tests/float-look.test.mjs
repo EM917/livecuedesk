@@ -110,8 +110,10 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "status", state: "ended", detail: "" });
     assert.ok(!hidden(page, "f-end") && hidden(page, "f-caption") && hidden(page, "f-comments"));
     assert.ok(!hidden(page, "f-frame") && !healthy(page), "结束卡片：框在、不绿");
+    assert.ok(hidden(page, "f-time") && page.el("f-time").textContent === "", "结束卡片上不挂最后一句的时间");
     page.push({ type: "status", state: "live", detail: "" });
     assert.ok(hidden(page, "f-end") && healthy(page));
+    assert.ok(!hidden(page, "f-time"), "回到直播中，时间回来");
   });
 
   test(L("框的位置跟着露着的那一块走（有版面时写 top / height）；每秒、窗口缩放都重量"), () => {

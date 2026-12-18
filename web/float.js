@@ -347,8 +347,9 @@ function floatPaintMeta(els, state, nowMs) {
   els.chip.classList.toggle("fail", !!(cv && cv.fail));
   els.lag.textContent = meta.lag;
   els.lag.classList.toggle("hidden", !meta.lag);
-  // 这一句的时间（本机时钟的时分秒，只显示，不新发消息）；不知道这一句的声音什么时候结束就不写
-  var at = cv && state.caption ? floatClockText(state.caption.audioEndAt) : "";
+  // 这一句的时间（本机时钟的时分秒，只显示，不新发消息）；不知道这一句的声音什么时候结束就不写。
+  // 结束卡片露着时字幕那一块收起了，框上边这个时间也不写（不然卡片上挂着一个说不清是什么的时间）
+  var at = cv && state.caption && !floatEndView(state) ? floatClockText(state.caption.audioEndAt) : "";
   if (els.time) {
     els.time.textContent = at;
     els.time.classList.toggle("hidden", !at);

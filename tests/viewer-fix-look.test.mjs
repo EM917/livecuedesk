@@ -52,6 +52,8 @@ test("必 2：报警列表一直带上下各 24px 的静态渐隐（两种前缀
   assert.ok(!rules(".alert-list.more").length, "不再有 .more 这个类");
   assert.ok(!/\.more\b|paintAlertFade/.test(VIEWER_JS), "viewer.js 里没有加 .more 的代码");
   assert.match(CSS, /\*,\s*\*::before,\s*\*::after\s*\{[^}]*box-sizing:\s*border-box/, "内边距算在 max-height 里");
+  // 报警全清掉以后列表是空的，不能还留着上下 48px 的空白（必 2 本来就是为了省竖着的地方）
+  assert.deepEqual(values(".alert-list:empty", "padding"), ["0"], "空的报警列表不留内边距");
 });
 
 test("一.2：弹幕展开的列表高度跟屏高挂钩（同报警列表的规矩），顶上 24px 静态渐隐，在里面滚", () => {

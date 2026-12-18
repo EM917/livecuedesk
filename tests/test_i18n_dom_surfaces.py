@@ -361,29 +361,33 @@ def test_phone_bottom_bar_sticks_to_the_bottom_and_covers_nothing(surf, name):
     items = [m for m in bottom["all"][".cap-item"] if _vis(m)]
     assert items, "没有字幕卡片"
     last = items[-1]
-    # 断开太久那一种：提示行出现、字幕区变矮、跟随容差内不补滚，最多漏出一个容差（见上面 FOLLOW_SLACK_PX）；别的状态一分都不许
-    slack = FOLLOW_SLACK_PX if surf.scenarios[name]["kind"] == "reconnecting-long" else 0
-    assert last["bottom"] <= bar["top"] + 1.0 + slack, "最后一句被底栏盖住：卡片底 {} > 底栏顶 {}（允许 {}）".format(last["bottom"], bar["top"], slack)
     section = bottom["one"]["#caption-section"]
     assert section["bottom"] <= bar["top"] + 1.0, (section["bottom"], bar["top"])
+    # 拿字幕区的下沿比，不拿底栏顶：两者中间还隔着「弹幕」那一行（390 宽约 53px），拿底栏比会多放过一截。
+    # 断开太久那一种：提示行出现、字幕区变矮、跟随容差内不补滚，最多漏出一个容差（见上面 FOLLOW_SLACK_PX）；别的状态一分都不许
+    slack = FOLLOW_SLACK_PX if surf.scenarios[name]["kind"] == "reconnecting-long" else 0
+    assert last["bottom"] <= section["bottom"] + 1.0 + slack, \
+        "最后一句在字幕区外面：卡片底 {} > 字幕区底 {}（允许 {}）".format(last["bottom"], section["bottom"], slack)
 
 
 @needs_chrome
-@pytest.mark.parametrize("name", names("phone", ("live", "reconnecting-long")))
+# 320×640 放不下，整页滚动接受（设计），收集时就不收，免得和「没 Chrome 跳过」混在一起
+@pytest.mark.parametrize("name", [n for n in names("phone", ("live", "reconnecting-long")) if _built()[n]["size"][0] >= 390])
 def test_phone_normal_data_fits_one_screen_on_a_normal_phone(surf, name):
     """补改必 2：平常的数据（三条报警，断开太久时再加一条常驻提示）在 390×844、480×900 上一屏放得下：整页不竖着滚、
     「弹幕」那一行整行在视口里（不被贴底的底栏压住）、字幕区不矮于 160px。320×640 放不下，整页滚动接受（设计）。"""
-    got, sc = surf.scan(name), surf.scenarios[name]
-    if sc["size"][0] < 390:
-        pytest.skip("320 宽放不下，整页滚动接受")
+    got = surf.scan(name)
     top = _mark(got, "top")["one"]
     view = got["viewport"]["height"]
     html, sec, toggle, bar = top["html"], top["#caption-section"], top["#comment-toggle"], top["#bottom-bar"]
     assert html["scrollHeight"] <= html["clientHeight"] + 1, "整页在竖着滚：{} > {}".format(html["scrollHeight"], html["clientHeight"])
     assert _vis(toggle) and toggle["bottom"] <= bar["top"] + 1 and toggle["bottom"] <= view + 1, ("弹幕行被压住", toggle, bar)
     assert sec["clientHeight"] >= 160 - 1, "字幕区只剩 {}px".format(sec["clientHeight"])
+    # 报警列表的上限真的跟屏高走：min(40vh, max(144px, 视口高 − 640px))（390×844 时 204，480×900 时 260）。
+    # 浏览器里 clamp / dvh 没生效、回到 40vh，这里就红
     alert = top["#alert-list"]
-    assert _vis(alert) and alert["clientHeight"] <= alert["scrollHeight"] + 1
+    cap = min(0.4 * view, max(144.0, view - 640.0))
+    assert _vis(alert) and alert["clientHeight"] <= cap + 1, "报警列表高 {}，上限该是 {}".format(alert["clientHeight"], cap)
 
 
 @needs_chrome

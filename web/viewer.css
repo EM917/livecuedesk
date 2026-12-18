@@ -208,6 +208,9 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
   overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px -16px 0; padding: 24px 16px;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
           mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+/* 报警全清掉（点「清除已看过」、换了一场）以后列表是空的，不留那 48px 内边距。删卡片用 removeChild、清空用 innerHTML = ""，
+   不留空白字，:empty 配得上 */
+.alert-list:empty { padding: 0; }
 .alert-item { padding: 8px 0 10px; border-top: 1px solid var(--hairline); }
 .alert-item:first-child { border-top: 0; }
 .alert-head { display: flex; align-items: center; gap: 8px; min-height: var(--h-chip); }

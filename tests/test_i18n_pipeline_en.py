@@ -663,10 +663,11 @@ def test_choosing_an_engine_that_is_not_ready_is_english(monkeypatch, tmp_path,
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     assert notices_en(server) == [
-        "Ollama on this computer doesn’t have Hy-MT2 7B yet. This session keeps using DeepL. It "
-        "downloads automatically after monitoring stops.",
-        "Ollama on this computer doesn’t have Hy-MT2 7B yet. This session continues without "
-        "translation. It downloads automatically after monitoring stops.",
+        "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using DeepL for this "
+        "session, so captions are still sent to DeepL. It downloads Hy-MT2 7B automatically after "
+        "monitoring stops.",
+        "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app continues without "
+        "translation for this session. It downloads Hy-MT2 7B automatically after monitoring stops.",
         "The API key is missing."]
 
 

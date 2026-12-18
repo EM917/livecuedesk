@@ -12,8 +12,8 @@ from app import i18n, localmodel, pipeline as pipeline_mod, translator
 from app.pipeline import Pipeline
 from tests.helpers import poll_until, run
 
-LEAVES_ZH = "字幕文本仍会发到这台电脑以外"
-LEAVES_EN = "caption text still leaves this computer"
+LEAVES_ZH = "字幕文本仍会发送给"
+LEAVES_EN = "so captions are still sent to"
 
 
 class StubServer:
@@ -150,10 +150,10 @@ def test_idle_pick_from_google_says_who_translates_until_download_finishes(world
 
 
 @pytest.mark.parametrize("before, leaves", [
-    ("google", True), ("deepl", True), ("claude", True),
-    ("hymt2", False), ("gemma", False), ("openai", False), (None, False)])
+    ("google", True), ("deepl", True), ("claude", True), ("openai", True),
+    ("hymt2", False), ("gemma", False), (None, False)])
 def test_only_off_computer_engines_get_the_leaves_half_sentence(world, before, leaves):
-    """2：只有 Google / DeepL / Claude 加「发到这台电脑以外」；本地、OpenAI 兼容接口不加；不翻译写「继续不翻译」。"""
+    """2：Google / DeepL / Claude / OpenAI 兼容接口加外发半句；本地引擎不加；不翻译写「继续不翻译」。"""
     p = pick(world, before)
     (text,) = p.server.notices()
     assert (LEAVES_ZH in zh(text)) is leaves and (LEAVES_EN in en(text)) is leaves
@@ -222,12 +222,12 @@ def test_start_reminds_once_per_session_and_only_while_waiting(world):
     assert q.server.notices() == []
 
 
-def test_start_reminder_does_not_stack_on_deferred_pull_sentence(world):
-    """4：直播中选引擎那一支（_pull_deferred 还在、有自己的话）：开播时不再叠一条。"""
+def test_start_reminder_speaks_even_when_a_pull_is_deferred_but_download_runs(world):
+    """3：_pull_deferred 还留着、下载正在跑（直播中又选过一次、停止时下载没完）：开播提醒照说，不因它沉默。"""
     p = reminder(world)
     p._pull_deferred = translator.HYMT2_LARGE
     run(p._remind_engine_pending(object()))
-    assert p.server.notices() == []
+    assert len(p.server.notices()) == 1
 
 
 def test_live_pick_still_says_only_its_own_sentence(world):
@@ -280,11 +280,11 @@ def test_sentence_is_a_pair_in_both_languages_and_has_no_cause_labels(world):
     (text,) = p.server.notices()
     z, e = zh(text), en(text)
     assert z != e
-    assert z == ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用Google 免费接口，字幕文本仍会发到这台电脑以外；"
+    assert z == ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」，字幕文本仍会发送给 Google；"
                  "下好后自动换上。")
-    assert e == ("Ollama on this computer doesn’t have Hy-MT2 7B yet. Until the download finishes, the app "
-                 "keeps using Google (free), and caption text still leaves this computer. "
-                 "It switches automatically when the model is ready.")
+    assert e == ("Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using Google (free) for "
+                 "now, so captions are still sent to Google. It switches to Hy-MT2 7B automatically when "
+                 "the download finishes.")
     for label in ("年龄", "限流", "封禁", "可能", "似乎"):
         assert label not in z
     for label in ("might", "maybe", "probably", "rate limit", "banned"):
@@ -293,15 +293,18 @@ def test_sentence_is_a_pair_in_both_languages_and_has_no_cause_labels(world):
 
 # ---- 补改 2：开播时只许一句话；说句子出错不许带崩选引擎 ----
 
-SAID_ZH = ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续用Google 免费接口，字幕文本仍会发到这台电脑以外；"
+SAID_ZH = ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续用「Google 免费接口」，字幕文本仍会发送给 Google；"
            "停止后自动下载。")
-SAID_EN = ("Ollama on this computer doesn’t have Hy-MT2 7B yet. This session keeps using Google (free), "
-           "and caption text still leaves this computer. It downloads automatically after monitoring stops.")
+SAID_EN = ("Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using Google (free) for this "
+           "session, so captions are still sent to Google. It downloads Hy-MT2 7B automatically after "
+           "monitoring stops.")
 
 
-def live_start(w, before, downloading):
+def live_start(w, before, downloading, deferred=False):
     """开播这一刻：start_stream 起的提醒先跑，_begin_session 备货里的 ensure_local_translator 在直播中再跑。"""
     p = reminder(w, before=before, downloading=downloading)
+    if deferred:
+        p._pull_deferred = translator.HYMT2_LARGE
     p.server.broadcasts.clear()
 
     async def scenario():
@@ -332,7 +335,7 @@ def test_start_while_download_runs_says_exactly_the_reminder(world):
     """下载正在跑时开播：只有「下好之前…下好后自动换上」那一句；备货走 in_progress，不再说。"""
     p = live_start(world, "google", downloading=True)
     (text,) = p.server.notices()
-    assert zh(text).startswith("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用Google 免费接口")
+    assert zh(text).startswith("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」")
     assert "下好后自动换上" in zh(text) and getattr(p, "_pull_deferred", None) is None
 
 
@@ -381,3 +384,307 @@ def test_a_failing_reminder_does_not_raise(world, monkeypatch):
 
     monkeypatch.setattr(p, "_pending_engine_text", boom)
     run(p._remind_engine_pending(object()))
+
+
+# ---- 施工单 3：六句文案定稿（期望值手抄自定稿原文，不用产品代码拼）----
+
+# 外发那半句：引擎 → (中, 英)。收件人和界面上引擎说明里写的是同一个
+SENT = {
+    "google": ("字幕文本仍会发送给 Google", "so captions are still sent to Google"),
+    "deepl": ("字幕文本仍会发送给 DeepL", "so captions are still sent to DeepL"),
+    "claude": ("字幕文本仍会发送给 Anthropic", "so captions are still sent to Anthropic"),
+    "openai": ("字幕文本仍会发送给该接口的提供方", "so captions are still sent to this API’s provider"),
+}
+# 引擎显示名（中, 英）
+LABEL = {
+    "google": ("Google 免费接口", "Google (free)"), "deepl": ("DeepL", "DeepL"),
+    "claude": ("Claude", "Claude"), "openai": ("OpenAI", "OpenAI"),
+    "hymt2": ("本地 Hy-MT2 1.8B", "Local Hy-MT2 1.8B"), "gemma": ("本地 TranslateGemma", "Local TranslateGemma"),
+}
+
+
+def want_a(before):
+    """A：下载在跑 / 失败过，选了 Hy-MT2 7B 之前用的是 before（None = 不翻译）。"""
+    if before is None:
+        return ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续不翻译；下好后自动换上。",
+                "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app continues without translation "
+                "for now. It switches to Hy-MT2 7B automatically when the download finishes.")
+    lz, le = LABEL[before]
+    if before in SENT:
+        sz, se = SENT[before]
+        return ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「%s」，%s；下好后自动换上。" % (lz, sz),
+                "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using %s for now, %s. "
+                "It switches to Hy-MT2 7B automatically when the download finishes." % (le, se))
+    return ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「%s」；下好后自动换上。" % lz,
+            "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using %s for now. "
+            "It switches to Hy-MT2 7B automatically when the download finishes." % le)
+
+
+def want_b(before):
+    """B：直播中，要等停止才下载。"""
+    if before is None:
+        return ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续不翻译；停止后自动下载。",
+                "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app continues without translation "
+                "for this session. It downloads Hy-MT2 7B automatically after monitoring stops.")
+    lz, le = LABEL[before]
+    if before in SENT:
+        sz, se = SENT[before]
+        return ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续用「%s」，%s；停止后自动下载。" % (lz, sz),
+                "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using %s for this "
+                "session, %s. It downloads Hy-MT2 7B automatically after monitoring stops." % (le, se))
+    return ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续用「%s」；停止后自动下载。" % lz,
+            "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using %s for this "
+            "session. It downloads Hy-MT2 7B automatically after monitoring stops." % le)
+
+
+BEFORES = ["google", "deepl", "claude", "openai", "hymt2", "gemma", None]
+
+
+@pytest.mark.parametrize("before", BEFORES)
+def test_sentence_a_exact_words_in_both_languages(world, before):
+    """A 的七种情况（四种外发引擎、本地引擎、不翻译）：中英整句逐字比，设置里那行和弹出的是同一句。"""
+    p = pick(world, before)
+    (text,) = p.server.notices()
+    wz, we = want_a(before)
+    assert zh(text) == wz and en(text) == we
+    assert p.args.translator_note == text and zh(p.server.config["engine"]["note"]) == wz
+
+
+@pytest.mark.parametrize("before", BEFORES)
+def test_sentence_b_exact_words_for_a_pick_made_during_the_stream(world, before):
+    """B（直播中选了缺模型的引擎，原来是 _keep_engine_until_model 那一支）：逐字比；弹的和设置里留的是同一句；
+    别的行为不变（不下载、推迟下载、翻译器没换）。"""
+    w, p = world, world.p
+    p.args.translator = before or "none"
+    old = p.translator = Named(before) if before else None
+
+    async def scenario():
+        p._stream_task = asyncio.get_running_loop().create_future()
+        await p.set_engine("hymt2-7b")
+        p._stream_task.cancel()
+
+    run(scenario())
+    (text,) = p.server.notices()
+    wz, we = want_b(before)
+    assert zh(text) == wz and en(text) == we
+    assert p.args.translator_note == text
+    assert p._pull_deferred == translator.HYMT2_LARGE and p._engine_pending == "hymt2-7b"
+    assert p.translator is old and w.pulls == []
+
+
+@pytest.mark.parametrize("before", ["google", "deepl", "claude", "openai", "hymt2", None])
+def test_sentence_b_exact_words_when_start_finds_the_model_missing(world, before):
+    """B（下载失败过再开播，走 _defer_pull）：同一句话、同样逐字。"""
+    p = live_start(world, before, downloading=False)
+    (text,) = p.server.notices()
+    wz, we = want_b(before)
+    assert zh(text) == wz and en(text) == we
+
+
+@pytest.mark.parametrize("before", ["google", "openai", "gemma", None])
+def test_sentence_a_exact_words_when_start_finds_the_download_running(world, before):
+    """A（下载在跑时开播再说一次）：和选的那一刻同一句。"""
+    p = live_start(world, before, downloading=True)
+    (text,) = p.server.notices()
+    wz, we = want_a(before)
+    assert zh(text) == wz and en(text) == we
+
+
+def failed_status(w, before):
+    """原来是 before，选 7B 下载失败：返回 _pull_model 失败那一句（最后一条 status）。"""
+    p = pick(w, before)
+    return p.server.statuses[-1][1]
+
+
+def test_download_failure_sentence_has_quotes_and_unchanged_english(world):
+    text = failed_status(world, "google")
+    assert zh(text) == "本地翻译模型下载失败：boom；继续用「Google 免费接口」，下一场停止后会自动再试"
+    assert en(text) == ("Couldn’t download the local translation model: boom. The app keeps using "
+                        "Google (free), and tries again after the next session stops.")
+
+
+def test_download_failure_sentence_without_translation(world):
+    text = failed_status(world, None)
+    assert zh(text) == "本地翻译模型下载失败：boom；继续不翻译，下一场停止后会自动再试"
+    assert en(text) == ("Couldn’t download the local translation model: boom. The app continues without "
+                        "translation, and tries again after the next session stops.")
+
+
+def test_sent_half_list_matches_the_engines_the_page_counts_as_sending_out():
+    """名单对齐：后端有外发半句的引擎 = 界面（web/app.js）算作外发的引擎（KEY_ENV 的键加 google）；
+    ENGINE_LABELS 里每个不是本地、不是「自动」的引擎都有半句，本地引擎都没有。新加远程引擎忘了加半句这条要红。"""
+    import re
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parent.parent / "web" / "app.js").read_text(encoding="utf-8")
+    block = re.search(r"var KEY_ENV = \{(.*?)\};", src, re.S).group(1)
+    page = set(re.findall(r"([A-Za-z][\w-]*)\s*:", block)) | {"google"}
+    assert {"deepl", "claude", "openai", "google"} <= page
+    backend = {e for e in translator.ENGINE_LABELS if Pipeline._sent_half(e) is not None}
+    assert backend == page
+    for engine in translator.ENGINE_LABELS:
+        local = translator.local_engine_model(engine) is not None
+        if engine == "auto":
+            continue
+        assert (Pipeline._sent_half(engine) is None) is local, engine
+
+
+def test_every_sentence_is_built_when_spoken_not_at_import(world):
+    """L(...) 在说话那一刻才取：说出来的是中英一起带着的一个对象（不是模块顶上存死的一种语言）。"""
+    p = pick(world, "deepl")
+    (text,) = p.server.notices()
+    assert zh(text) != en(text)
+    assert hasattr(text, "en")                                   # 中英两句一起带着
+
+
+# ---- 施工单 4 ----
+
+def auto_world(w, monkeypatch):
+    """启动时是「自动」、正落在 Google、本机一个本地模型都没有；每个模型有自己的下载闸门。"""
+    p = w.p
+    w.have = set()
+    w.gates = {}
+    w.pulls = []
+
+    async def pull(model, on_progress=None):
+        w.pulls.append(model)
+        gate = w.gates.setdefault(model, asyncio.Event())
+        await gate.wait()
+        w.have.add(model)
+        return True, None
+
+    def create(name):
+        w.created.append(name)
+        if name == "auto":
+            return Named("hymt2") if w.have else Named("google")
+        return Named(name)
+
+    monkeypatch.setattr(localmodel, "pull", pull)
+    monkeypatch.setattr(translator, "_ollama_models_or_none", lambda: sorted(w.have))
+    monkeypatch.setattr(pipeline_mod, "create_translator", create)
+    p.args.translator = "auto"
+    p.translator = Named("google")
+    return p
+
+
+def test_pick_small_model_while_auto_downloads_it_leaves_no_stale_note(world, monkeypatch):
+    """1：「自动」正在下 1.8B，途中用户选「本地 1.8B」：下好后翻译器就是用户选的那个、在等的清空、
+    设置里和页面上那句「下好之前继续用…」都没有了；也不走「自动」那一支重建。"""
+    w = world
+    p = auto_world(w, monkeypatch)
+
+    async def scenario():
+        p._spawn(p.ensure_local_translator())                  # 启动时那次备货：自动缺 1.8B，开始下载
+        await poll_until(lambda: w.pulls, 2, "下载没有起")
+        await p.set_engine("hymt2")                            # 下载途中选了「本地 1.8B」
+        mid = (p._engine_pending, bool(p.args.translator_note))
+        w.gates[translator.HYMT2_SMALL].set()
+        await drain(p)
+        return mid
+
+    mid = run(scenario())
+    assert mid == ("hymt2", True)                              # 途中确实在等、说明确实写了
+    assert w.pulls == [translator.HYMT2_SMALL]                 # 没有起第二个下载
+    assert p.translator.name == "hymt2" and "auto" not in w.created
+    assert p._engine_pending is None and p.args.translator_note is None
+    assert p.server.config["engine"]["note"] is None
+    assert p.args.translator == "hymt2"
+
+
+def test_pick_large_model_while_auto_downloads_small_does_not_swap_in_the_large(world, monkeypatch):
+    """1：途中选的是 7B：下好的是 1.8B、在等的是 7B，不许把 7B 换上；「还没有 Hy-MT2 7B」那句照旧在；
+    7B 自己下好以后才换上。"""
+    w = world
+    p = auto_world(w, monkeypatch)
+
+    async def scenario():
+        p._spawn(p.ensure_local_translator())
+        await poll_until(lambda: w.pulls, 2, "下载没有起")
+        await p.set_engine("hymt2-7b")
+        await poll_until(lambda: len(w.pulls) == 2, 2, "7B 的下载没有起")
+        note = p.args.translator_note
+        w.gates[translator.HYMT2_SMALL].set()                  # 1.8B 先下好
+        await poll_until(lambda: translator.HYMT2_SMALL in w.have, 2, "1.8B 没下好")
+        for _ in range(20):
+            await asyncio.sleep(0)
+        mid = (p._engine_pending, p.args.translator_note, "hymt2-7b" in w.created, p.translator.name)
+        w.gates[translator.HYMT2_LARGE].set()
+        await drain(p)
+        return note, mid
+
+    note, mid = run(scenario())
+    assert "还没有 Hy-MT2 7B" in zh(note)
+    assert mid[0] == "hymt2-7b" and mid[1] is note and mid[2] is False and mid[3] != "hymt2-7b"
+    assert p.translator.name == "hymt2-7b" and p._engine_pending is None and p.args.translator_note is None
+
+
+def test_pick_other_engine_while_auto_downloads_keeps_the_picked_engine(world, monkeypatch):
+    """2：「自动」下载途中用户改选 DeepL（已成功换上）：下好以后不许被「自动」建出来的本地模型顶掉。"""
+    w = world
+    p = auto_world(w, monkeypatch)
+
+    async def scenario():
+        p._spawn(p.ensure_local_translator())
+        await poll_until(lambda: w.pulls, 2, "下载没有起")
+        await p.set_engine("deepl")
+        assert p.translator.name == "deepl"
+        w.gates[translator.HYMT2_SMALL].set()
+        await drain(p)
+
+    run(scenario())
+    assert p.translator.name == "deepl" and p.args.translator == "deepl"
+    assert "auto" not in w.created
+
+
+def test_switch_back_to_auto_while_downloading_rebuilds_local_when_done(world, monkeypatch):
+    """2：途中改选 DeepL 又改回「自动」：下好后按「现在是自动」重建成本地。"""
+    w = world
+    p = auto_world(w, monkeypatch)
+
+    async def scenario():
+        p._spawn(p.ensure_local_translator())
+        await poll_until(lambda: w.pulls, 2, "下载没有起")
+        await p.set_engine("deepl")
+        await p.set_engine("auto")
+        w.gates[translator.HYMT2_SMALL].set()
+        await drain(p)
+
+    run(scenario())
+    assert p.args.translator == "auto" and p.translator.name == "hymt2"
+    assert w.created.count("auto") == 2                        # 改回自动时一次、下好重建一次
+
+
+def test_remind_start_after_deferred_leftover_says_exactly_one_sentence(world):
+    """3：不在直播时选了 7B 下载在跑 → 开播 → 直播中又选一次（_pull_deferred 设上）→ 停止，下载还在跑 →
+    下一场开播：_pull_deferred 还留着，开播时正好一句「下好之前…」，备货走 in_progress 不再说。"""
+    p = live_start(world, "google", downloading=True, deferred=True)
+    (text,) = p.server.notices()
+    wz, we = want_a("google")
+    assert zh(text) == wz and en(text) == we
+
+
+def test_defer_pull_during_update_says_the_old_sentence_word_for_word(world, monkeypatch):
+    """4：一键更新进行中、在等的正是这个模型：_defer_pull 说的仍是旧句「…更新结束后自动下载」，不换新句。"""
+    p = world.p
+    p.translator = Named("google")
+    p._engine_pending = "hymt2-7b"
+    monkeypatch.setattr(p, "_update_in_progress", lambda: True)
+    run(p._defer_pull(translator.HYMT2_LARGE))
+    out = ([m["text"] for m in p.server.broadcasts if m.get("type") == "notice"] or [p.server.statuses[-1][1]])[-1]
+    assert zh(out) == "本地翻译模型 Hy-MT2 7B 还没下载，更新结束后自动下载"
+    assert en(out) == ("The local translation model Hy-MT2 7B isn’t downloaded yet. It downloads "
+                       "automatically after the update finishes.")
+
+
+def test_defer_pull_when_the_model_in_use_vanished_keeps_the_old_sentence(world):
+    """4：正在用的本地模型中途被删掉：args.translator 是 hymt2-7b、可没有在等的引擎（_engine_pending 空）：
+    仍说旧句，不说「本场继续用」。"""
+    p = world.p
+    p.args.translator = "hymt2-7b"
+    p.translator = Named("hymt2-7b")
+    p._engine_pending = None
+    run(p._defer_pull(translator.HYMT2_LARGE))
+    out = ([m["text"] for m in p.server.broadcasts if m.get("type") == "notice"] or [p.server.statuses[-1][1]])[-1]
+    assert zh(out) == "本地翻译模型 Hy-MT2 7B 还没下载，停止后自动下载"
+    assert en(out) == ("The local translation model Hy-MT2 7B isn’t downloaded yet. It downloads "
+                       "automatically after monitoring stops.")

@@ -5493,20 +5493,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     async def _keep_engine_until_model(self, engine, model):
         """记下用户的选择，但先不换引擎：模型还没有（见 set_engine）。"""
         from .settings import save_setting
-        from .translator import engine_label, model_label
 
         self.args.translator = engine
         self.args.translator_note = None
         self._engine_pending = engine
         save_setting("translator", engine)
         if self._stream_active():
-            current = getattr(self.translator, "name", None)
-            text = L("本机 Ollama 里还没有 {}，本场{}；停止后自动下载",
-                     "Ollama on this computer doesn’t have {} yet. This session {}. It "
-                     "downloads automatically after monitoring stops.").format(
-                model_label(model),
-                L("继续用", "keeps using ") + engine_label(current) if current
-                else L("继续不翻译", "continues without translation"))
+            text = self._pending_engine_text(model, live=True)
             print("[信息] " + text)
             self.args.translator_note = text     # 引擎面板上一直看得到，直到下次选引擎
             self._pull_deferred = model

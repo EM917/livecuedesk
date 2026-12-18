@@ -53,7 +53,7 @@ PRIVACY_PARTS = {
         (r"^\(If you pick a local engine whose model",
          (r"not on this computer yet", r"while Ollama is running", r"previous engine",
           r"until the model has downloaded"), None),
-        (r"^If the previous engine is Google", (r"still go to Google",), None),
+        (r"^If the previous engine is Google", (r"still go to Google", r"until the switch"), None),
         (r"^If you pick it during a live stream", (r"after you stop",), None),
         # 查不到走 Google 那一句：几种查不到的情形和「自己启动不会再查」都要写全
         (r"If it finds none", (r"only the 7B", r"timed out", r"does not look again"), None),
@@ -63,7 +63,7 @@ PRIVACY_PARTS = {
         (r"自己选「本地 Hy-MT2 1\.8B」或「本地 Hy-MT2 7B」", (r"不会自己改走 Google",),
          r"设置里[^；;]*TranslateGemma"),
         (r"^（改选一个本机还没有模型", (r"Ollama 正在运行", r"模型下好之前", r"原来的引擎"), None),
-        (r"原来用的是 Google 的话", (r"仍会发给 Google",), None),
+        (r"原来用的是 Google 的话", (r"仍会发给 Google", r"换上之前"), None),
         (r"直播中改选的", (r"停止后",), None),
         (r"把字幕文本发给 Google", (r"只装了 7B", r"查超时", r"不会再查"), None),
     ],
@@ -224,6 +224,7 @@ def test_检查本身_隐私段合格的句子过():
     ("en", PRIVACY_EN, "not on this computer yet"),
     ("en", PRIVACY_EN, "using the previous engine"),
     ("en", PRIVACY_EN, "while Ollama is running"),
+    ("en", PRIVACY_EN, "until the switch"),
     ("en", PRIVACY_EN, "captions still go to Google until the switch"),
     ("zh", PRIVACY_ZH, "程序启动、你重新选「自动」"),
     ("zh", PRIVACY_ZH, "不会自己改走 Google"),
@@ -233,6 +234,7 @@ def test_检查本身_隐私段合格的句子过():
     ("zh", PRIVACY_ZH, "停止后"),
     ("zh", PRIVACY_ZH, "模型下好之前"),
     ("zh", PRIVACY_ZH, "Ollama 正在运行"),
+    ("zh", PRIVACY_ZH, "换上之前"),
     ("zh", PRIVACY_ZH, "字幕仍会发给 Google"),
 ])
 def test_检查本身_隐私段缺了一处会红(lang, full, drop):

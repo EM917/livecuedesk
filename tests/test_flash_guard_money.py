@@ -253,6 +253,65 @@ def test_flash_sale_sends_requests_only_from_fetch_status_and_post_control():
     assert _session_requests(sources["app/flash_sale.py"]) == {("fetch_status", "get"), ("post_control", "post")}
 
 
+CONTROL_ADDRESS_NAMES = ("CONTROL_BASE", "control_url")
+
+
+def _control_address_uses(source):
+    """字样检查：一份源码里（不算注释、文档串）提到控制地址的地方，返回 (名字用到的 {(名字, 所在函数)}, 带 9334 的字符串所在函数的列表)。
+    所在函数是语法树里最近的那个 def 的名字，模块级是 None；定义 control_url 的 def 本身记在它外面（模块级）。"""
+    tree = ast.parse(source)
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            first = node.body[0] if node.body else None
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+                docstrings.add(id(first.value))
+    names, strings = set(), []
+
+    def walk(node, func):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name in CONTROL_ADDRESS_NAMES:
+                names.add((node.name, func))
+            func = node.name
+        elif isinstance(node, ast.Name) and node.id in CONTROL_ADDRESS_NAMES:
+            names.add((node.id, func))
+        elif isinstance(node, ast.Attribute) and node.attr in CONTROL_ADDRESS_NAMES:
+            names.add((node.attr, func))
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings \
+                and "9334" in node.value:
+            strings.append(func)
+        for child in ast.iter_child_nodes(node):
+            walk(child, func)
+
+    walk(tree, None)
+    return names, strings
+
+
+# flash_sale.py 里现在提到控制地址的全部地方：CONTROL_BASE 在模块级定义、在 control_url 里用；control_url 在模块级定义、
+# 只有 post_control 调它。以后有别的函数要用，得回到这里登记，也就得想一想它会不会往白名单以外的路径发。
+CONTROL_ADDRESS_ALLOWED = {("CONTROL_BASE", None), ("CONTROL_BASE", "control_url"),
+                           ("control_url", None), ("control_url", "post_control")}
+
+
+def test_flash_sale_keeps_the_control_address_to_its_definition_and_post_control():
+    """字样检查，挡不住存心绕的（拼字符串、动态 getattr）：app/flash_sale.py 里 CONTROL_BASE、control_url 这两个名字只出现在
+    它们自己的定义处、control_url 里取 CONTROL_BASE、post_control 里调 control_url；带 9334 的字符串常量只在模块级
+    （定义地址那几行）。别的函数拿它们发请求，不管用会话的 request、urllib 还是别的，写出 CONTROL_BASE + "/approve"
+    或直接写 "http://127.0.0.1:9334/…" 的，这条都会红。"""
+    probe = ("CONTROL_BASE = 'http://127.0.0.1:9334'\n"
+             "def control_url(a):\n    return CONTROL_BASE + '/' + a\n"
+             "async def post_control(a):\n    return control_url(a)\n"
+             "async def sneaky_a(session):\n    await session.request('POST', CONTROL_BASE + '/approve')\n"
+             "def sneaky_b(urllib):\n    urllib.request.urlopen(control_url('x'))\n"
+             "def sneaky_c():\n    return 'http://127.0.0.1:9334/price'\n")
+    names, strings = _control_address_uses(probe)
+    assert names - CONTROL_ADDRESS_ALLOWED == {("CONTROL_BASE", "sneaky_a"), ("control_url", "sneaky_b")}   # 防空转：两种写法认得出
+    assert strings == [None, "sneaky_c"]
+    names, strings = _control_address_uses(_app_sources()["app/flash_sale.py"])
+    assert names == CONTROL_ADDRESS_ALLOWED
+    assert strings and set(strings) == {None}
+
+
 def test_only_start_stop_and_resume_ever_reach_the_network(tmp_path, net_spy):
     """行为那一半：真的 post_control 走一遍（ClientSession 换成只记账的替身），页面发来的别的消息类型、别的动作名
     一概不碰网；三个动作各只打到自己的路径，方法只有 POST，没有别的发请求的办法被碰。"""

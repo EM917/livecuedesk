@@ -752,7 +752,7 @@ def test_the_port_check_catches_the_usual_ways_of_reaching_the_helper_directly()
 # 商品标题、记录正文是闪购助手从 TikTok 页面抄来的字，进页面只能走 textContent。字样检查，挡不住存心绕的。
 
 HTML_SINKS = re.compile(r"\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b|\bdocument\.write(?:ln)?\s*\(|\bsrcdoc\b"
-                        r"|\bDOMParser\b|\bcreateContextualFragment\b|\bparseFromString\b")
+                        r"|\bDOMParser\b|\bcreateContextualFragment\b|\bparseFromString\b|\bsetHTMLUnsafe\b|\bparseHTMLUnsafe\b")
 
 
 def test_flash_data_never_goes_through_innerHTML():

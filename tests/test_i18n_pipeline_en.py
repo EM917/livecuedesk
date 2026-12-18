@@ -534,24 +534,24 @@ def test_engine_trouble_is_explained_in_english(monkeypatch, tmp_path, ascii_eng
     assert incidents_en(server, Pipeline.ENGINE_INCIDENT) == [
         "Claude returned HTTP 401. Captions show the original text (banned-term alerts aren’t "
         "affected). The app tries again every 120 sec. After you click Stop, you can re-enter "
-        "the API key or choose another engine in Settings > Translation Engine.",
+        "the API key or choose another engine in Captions > Translation Engine.",
         "Claude returned HTTP 401. Captions after that showed only the original text "
         "(banned-term alerts weren’t affected). The app tries again when the next session "
-        "starts. In Settings > Translation Engine, you can re-enter the API key or choose "
+        "starts. In Captions > Translation Engine, you can re-enter the API key or choose "
         "another engine.",
         "OpenAI returned HTTP 404 (model gpt-x). Captions show the original text (banned-term "
         "alerts aren’t affected). The app tries again every 120 sec. After you click Stop, you "
-        "can choose another engine in Settings > Translation Engine.",
+        "can choose another engine in Captions > Translation Engine.",
         "Local Hy-MT2 1.8B returned no translation 3 times in a row. Ollama returned HTTP 500: "
         "model not found. Captions show the original text (banned-term alerts aren’t "
-        "affected). After you click Stop, you can choose another engine in Settings > "
+        "affected). After you click Stop, you can choose another engine in Captions > "
         "Translation Engine."]
     # 直播中挂着的那几条先说「停止」（设置分组直播中收起，专家审查 U4）；停止后改写的那条（第二条）不用说。
-    # 中文臂同样，位置一律写「设置 > 翻译引擎」（V5）
+    # 中文臂同样，位置一律写「字幕 > 翻译引擎」（V5）
     zh = [i18n.render(m["text"], i18n.ZH) for m in server.incidents(Pipeline.ENGINE_INCIDENT)
           if m["level"] != "clear"]
     assert len(zh) == 4
-    assert all("在「设置 > 翻译引擎」里" in t for t in zh), zh
+    assert all("在「字幕 > 翻译引擎」里" in t for t in zh), zh
     assert ["点「停止」后" in t for t in zh] == [True, False, True, True], zh
 
 
@@ -578,7 +578,7 @@ def test_engine_fallbacks_are_explained_in_english(monkeypatch, tmp_path, ascii_
     assert_no_chinese(english_ui(server.messages))
     assert notices_en(server) == [
         "Claude returned HTTP 403. This session switched to Local Hy-MT2 1.8B to keep "
-        "translating. To switch back, click Stop, re-enter the API key in Settings > "
+        "translating. To switch back, click Stop, re-enter the API key in Captions > "
         "Translation Engine, then choose Claude again.",
         "The DeepL free quota is used up, and no local model is available on this computer, so "
         "the app switched to Google (free) to keep translating. Captions are now sent to "
@@ -591,7 +591,7 @@ def test_engine_fallbacks_are_explained_in_english(monkeypatch, tmp_path, ascii_
 def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
         monkeypatch, tmp_path, ascii_engine_labels):
     """直播中出现的引擎提示，叫人去换引擎、换模型、填密钥之前都先说「停止」：设置分组直播中整块收起
-    （专家审查 U4）。位置一律写「设置 > 翻译引擎」（V5）。上面两条只钉了其中几句；这里把直播中会出现的
+    （专家审查 U4）。位置一律写「字幕 > 翻译引擎」（V5）。上面两条只钉了其中几句；这里把直播中会出现的
     每一句都过一遍，中英两臂都查：401、404 的持续提示，Claude 连续 400、402 的持续提示，本地引擎连续
     出错的持续提示，以及本场改用本地模型后 403 和 404 两种「怎么换回来」。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
@@ -624,21 +624,21 @@ def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
     assert len(shown) == 7, shown
     zh = [i18n.render(t, i18n.ZH) for t in shown]
     en = [i18n.render(t, EN) for t in shown]
-    assert all("点「停止」后" in t and "「设置 > 翻译引擎」里" in t for t in zh), zh
-    assert all("click Stop" in t and "Settings > Translation Engine" in t for t in en), en
+    assert all("点「停止」后" in t and "「字幕 > 翻译引擎」里" in t for t in zh), zh
+    assert all("click Stop" in t and "Captions > Translation Engine" in t for t in en), en
     # 审查时没有断言钉住的两句，写出全文：Claude 连续 400 的持续提示、改用本地模型后 404 的换回办法
     assert zh[2] == ("Claude 返回 HTTP 400（模型 claude-x）：invalid_request_error: bad request。"
-                     "字幕先显示原文（违禁词报警不受影响）；点「停止」后可以在「设置 > 翻译引擎」里"
+                     "字幕先显示原文（违禁词报警不受影响）；点「停止」后可以在「字幕 > 翻译引擎」里"
                      "换一个引擎")
     assert en[2] == ("Claude returned HTTP 400 (model claude-x): invalid_request_error: bad "
                      "request. Captions show the original text (banned-term alerts aren’t "
-                     "affected). After you click Stop, you can choose another engine in Settings > "
+                     "affected). After you click Stop, you can choose another engine in Captions > "
                      "Translation Engine.")
-    assert "点「停止」后可以在「设置 > 翻译引擎」里换一个引擎" in zh[3]
-    assert zh[6].endswith("点「停止」后在「设置 > 翻译引擎」里换好模型、重选 OpenAI 即可回来。"), zh[6]
+    assert "点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎" in zh[3]
+    assert zh[6].endswith("点「停止」后在「字幕 > 翻译引擎」里换好模型、重选 OpenAI 即可回来。"), zh[6]
     assert en[6] == ("OpenAI returned HTTP 404 (model gpt-x). This session switched to Local "
                      "Hy-MT2 1.8B to keep translating. To switch back, click Stop, change the "
-                     "model in Settings > Translation Engine, then choose OpenAI again.")
+                     "model in Captions > Translation Engine, then choose OpenAI again.")
 
 
 def test_choosing_an_engine_that_is_not_ready_is_english(monkeypatch, tmp_path,
@@ -785,7 +785,7 @@ def test_demo_terms_brands_and_retranslate_notes_are_english(monkeypatch, tmp_pa
     assert note["id"] == 7
     assert i18n.render(note["text"], EN) == (
         "No local model is available, so this can’t be retranslated. See the Translation Engine "
-        "row in Settings > Startup Check.")
+        "row in Records and System > Startup Check.")
 
 
 def test_local_model_download_notes_are_english(monkeypatch, tmp_path):

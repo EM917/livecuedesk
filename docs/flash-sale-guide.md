@@ -36,7 +36,7 @@ To find stopped products it scrolls the Buy now list one screen at a time, and w
 
 ## 3. First time: sign in
 
-1. In LiveCueDesk, click **Flash Sale** in the top bar, then **Open Flash Sale Helper**.
+1. In LiveCueDesk, click **Flash Sale**, then **Open Flash Sale Helper**.
 2. A separate Chrome window opens. It keeps its own sign-in, apart from your normal Chrome, so sign in to TikTok Shop there. The sign-in is remembered.
 3. It opens Partner Center first, with a guide card at the bottom right. Find the stream's creator and click Enter LIVE Manager, then open the **Buy now** tab.
 4. When the panel (**Auto-restart**) appears at the bottom right, you are set.

@@ -21,13 +21,13 @@ ollama pull hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M     # 4.6 GB, ~16 GB RAM
 | `hymt2` | Hy-MT2 1.8B (Tencent, Apache 2.0). Recommended for most machines |
 | `hymt2-7b` | Hy-MT2 7B, the larger local tier. Opt-in only; see [Choosing an engine](#choosing-an-engine) |
 | `gemma` | TranslateGemma 4B. `OLLAMA_TRANSLATE_MODEL` selects `translategemma:12b`/`27b`. Not in the Translation Engine menu; pass `--translator gemma` |
-| `deepl` | Key entered in Settings → Translation Engine (or `DEEPL_API_KEY`). A key ending in `:fx` is routed to the free endpoint automatically. Builds and maintains a native DeepL glossary from your [glossaries](#glossaries); see below. Caption text is sent to DeepL |
+| `deepl` | Key entered in Captions → Translation Engine (or `DEEPL_API_KEY`). A key ending in `:fx` is routed to the free endpoint automatically. Builds and maintains a native DeepL glossary from your [glossaries](#glossaries); see below. Caption text is sent to DeepL |
 | `google` | Google Translate's free endpoint, no key required. Caption text is sent to Google; rate-limited per IP |
-| `claude` | Key entered in Settings → Translation Engine (or `ANTHROPIC_API_KEY`). Default model Claude Haiku 5.5 (`claude-haiku-5-5`), with thinking turned off to keep each caption fast; `CLAUDE_TRANSLATE_MODEL` selects another model. Caption text is sent to Anthropic. A caption Claude declines to translate shows the original text and is recorded in the audit log; a declined Retranslate is recorded there too, with the trigger. With this engine, viewer comments are translated by Claude Haiku 5.5 on its own connection (a pause there never pauses captions), and Retranslate and the alert-context translation use Claude Sonnet 5.5 instead of a local model, so no local model is needed for them. A viewer comment can be retranslated only with this engine (see below) |
-| `openai` | Key entered in Settings → Translation Engine (or `OPENAI_API_KEY`); optional `OPENAI_BASE_URL`, `OPENAI_MODEL`. Compatible with any OpenAI-style API including local LM Studio / vLLM |
+| `claude` | Key entered in Captions → Translation Engine (or `ANTHROPIC_API_KEY`). Default model Claude Haiku 5.5 (`claude-haiku-5-5`), with thinking turned off to keep each caption fast; `CLAUDE_TRANSLATE_MODEL` selects another model. Caption text is sent to Anthropic. A caption Claude declines to translate shows the original text and is recorded in the audit log; a declined Retranslate is recorded there too, with the trigger. With this engine, viewer comments are translated by Claude Haiku 5.5 on its own connection (a pause there never pauses captions), and Retranslate and the alert-context translation use Claude Sonnet 5.5 instead of a local model, so no local model is needed for them. A viewer comment can be retranslated only with this engine (see below) |
+| `openai` | Key entered in Captions → Translation Engine (or `OPENAI_API_KEY`); optional `OPENAI_BASE_URL`, `OPENAI_MODEL`. Compatible with any OpenAI-style API including local LM Studio / vLLM |
 | `none` | Transcription only, no translation |
 
-The engine is chosen in Settings → Translation Engine on the home page, where API
+The engine is chosen in Captions → Translation Engine on the home page, where API
 keys are entered too — no terminal and no environment variables. Keys are stored
 in `settings.json`, which is git-ignored, and are never sent back to the page;
 only the last four characters are shown so you can tell which key is in place.
@@ -154,7 +154,7 @@ densely the streamer talks — two measured sessions differ by 2.3×:
 | Dense (38.4 min, 567 lines) | 95,824 chars/hour | ~10 hours |
 | Sparser (4.4 h, 2,041 lines) | 41,363 chars/hour | ~24 hours |
 
-Read your own remaining budget in Settings → Translation Engine, which shows how
+Read your own remaining budget in Captions → Translation Engine, which shows how
 much of the free quota your key has used (from the `used / limit` DeepL returns),
 rather than from this table; DeepL's allowance size and renewal terms are theirs
 to change, so check their current pricing before planning around a number here.

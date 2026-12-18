@@ -32,7 +32,7 @@ It turns a live stream's speech into captions in two languages in real time: the
 LiveCueDesk does three things. Translation comes first; the other two are optional.
 
 1. **Live translation.** Captions in real time, with the translation under each line and viewer comments in a panel beside them. Speech recognition runs on your computer, and translation can too once Ollama is installed. You need no account and no API key for this part. It does not work for every stream: for some, TikTok gives the app no stream URL, and then there is nothing to caption. [More](#en-translation-engines)
-2. **Flash sales (macOS only, off until you open it).** A **Flash Sale** button in the top bar shows the state of the flash-sale module and has Start, Stop and Resume. The module itself works in a dedicated Chrome window: when a LIVE flash sale in LIVE Manager has ended, it sets it up again as a recurring flash sale and clicks Start. It also does a few more things, some of them off by default; all of them are listed in [Flash sales](#en-flash-sales). It does not change prices and does not add products.
+2. **Flash sales (macOS only, off until you open it).** A **Flash Sale** card on the home page (during a session, a cell in the top bar) shows the state of the flash-sale module and has Start, Stop and Resume. The module itself works in a dedicated Chrome window: when a LIVE flash sale in LIVE Manager has ended, it sets it up again as a recurring flash sale and clicks Start. It also does a few more things, some of them off by default; all of them are listed in [Flash sales](#en-flash-sales). It does not change prices and does not add products.
 3. **Phone Viewing.** Colleagues on the same Wi-Fi scan a QR code and follow the captions on their phones. A phone can only watch and ask for one line to be retranslated. [More](#en-phone-viewing)
 
 Also part of the translation side: a Floating Window that stays on top of other apps, Comment Review (marks insulting, fake-product, flooding and pull-away comments; it never deletes or mutes), transcripts saved as you go, Switch Streamer without stopping, reconnecting when a stream drops, and banned-term alerts (off by default).
@@ -73,11 +73,11 @@ You need macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The
    `Start.bat` opens a black text window and `Start.command` opens a Terminal window. Each one is the app itself, so closing it quits the app.
 5. Paste a live link or `@username`, check Spoken language (Spanish + English by default), and click Start. Next time, Recent Streams under the box lists the streamers you opened lately, and one click starts one.
 
-The first launch takes a few minutes. The app sets up its own Python environment and installs what it needs, including ffmpeg and the noise-reduction model. The speech model (up to 3 GB) downloads the first time you click Start, and captions wait until it finishes. To get it before you go live, click Download Now below the input field on the home page (the same button is on the Speech Recognition row in Settings → Startup Check). The progress shows on the page either way.
+The first launch takes a few minutes. The app sets up its own Python environment and installs what it needs, including ffmpeg and the noise-reduction model. The speech model (up to 3 GB) downloads the first time you click Start, and captions wait until it finishes. To get it before you go live, click Download Now below the input field on the home page (the same button is on the Speech Recognition row in Records and System → Startup Check). The progress shows on the page either way.
 
 Choose the language captions are translated into from the Captions in menu in the top bar: Simplified Chinese, Traditional Chinese, English or Spanish. It starts on Chinese, or on English for a new install with an English interface. This menu changes only the captions, not the interface. If an earlier version saved another language here, or the app starts with `--target` and another language code, captions stay in that language and the menu shows it as an extra item.
 
-The interface is in English or Chinese. A new install follows your system language, or uses Chinese when Chinese is anywhere in your macOS preferred languages. An install that was already in use before the English interface existed stays in Chinese after updating. To change it, click 中文 or English at the top right of the home page, or use Settings → App Language.
+The interface is in English or Chinese. A new install follows your system language, or uses Chinese when Chinese is anywhere in your macOS preferred languages. An install that was already in use before the English interface existed stays in Chinese after updating. To change it, click 中文 or English at the top right of the home page, or use Records and System → App Language.
 
 During a session, Switch Streamer moves to another streamer. Stop returns to the home page and keeps that session's captions under Previous Session.
 
@@ -130,7 +130,7 @@ Then start the new version, and delete the old folder once everything is there.
 
 Captions for Spanish streams are what the app is tuned and tested on; other spoken languages can be picked in the Spoken language menu.
 
-Choose the engine in Settings → Translation Engine on the home page. API keys go there too and are saved in `settings.json` on your computer.
+Choose the engine in Captions → Translation Engine on the home page. API keys go there too and are saved in `settings.json` on your computer.
 
 | Engine | Runs | Key |
 |---|---|---|
@@ -181,7 +181,7 @@ The `flash/` folder is part of this repository, so the Flash Sale button appears
 
 ### First time
 
-1. Click **Flash Sale** in the top bar, then **Open Flash Sale Helper**. The background program starts and opens its own Chrome window. This window keeps its own sign-in, separate from your normal Chrome, so sign in to TikTok Shop there yourself. The sign-in is remembered next time.
+1. Click **Flash Sale**, then **Open Flash Sale Helper**. The background program starts and opens its own Chrome window. This window keeps its own sign-in, separate from your normal Chrome, so sign in to TikTok Shop there yourself. The sign-in is remembered next time.
 2. The window opens TikTok Shop Partner Center first (the US address). Click Enter LIVE Manager for the stream's creator yourself, then open the Buy now tab. A small panel titled **Auto-restart** (闪购自动续开 when the panel is in Chinese) appears at the bottom right. The panel follows your Mac's language at first; 中文 / EN on its title bar switches it.
 3. On the panel, check the products. Every product starts out ticked; untick the ones you want it to leave alone. Only ticked products are handled. Before the stream, approve what it may do (next section).
 
@@ -219,7 +219,7 @@ After a cut-off time you set on the panel, it no longer sets up sales, clicks St
 
 ### Controlling it from LiveCueDesk
 
-The **Flash Sale** button in the top bar turns orange when something needs a person, for example: the page needs a sign-in or a captcha, the module is paused, a product has been stopped for over a minute without being restarted, the module's state has not updated for 15 seconds or cannot be read, or there is a new problem record. Its panel shows the module's state, each product's flash-sale state and its recent records.
+The **Flash Sale** card (during a session, its cell in the top bar) turns orange when something needs a person, for example: the page needs a sign-in or a captcha, the module is paused, a product has been stopped for over a minute without being restarted, the module's state has not updated for 15 seconds or cannot be read, or there is a new problem record. Its panel shows the module's state, each product's flash-sale state and its recent records.
 
 - **Start** takes two clicks: click once, then again within 6 seconds.
 - **Stop** and **Resume** take one click. Resume in LiveCueDesk appears only when the module is paused because you clicked Don't approve. If Stop cannot get through (the module is not answering, busy or reloading the page), it is tried again every 3 seconds for up to 30 seconds. If the LIVE Manager page is showing a browser dialog box (the kind that freezes the page), Stop cannot be used from here until someone dismisses it in the dedicated Chrome. The module never opens such a dialog itself.
@@ -242,7 +242,7 @@ More: [the flash-sale guide](docs/flash-sale-guide.md) (panel, approvals, troubl
 
 <sub>[中文](#zh-phone-viewing)</sub>
 
-Colleagues can follow the captions on their phones. Click the phone icon in the top bar, then Start Sharing. A phone on the same Wi-Fi scans the QR code or types the address shown. Allow incoming connections if macOS or Windows asks.
+Colleagues can follow the captions on their phones. Click **Phone Viewing**, then Start Sharing. A phone on the same Wi-Fi scans the QR code or types the address shown. Allow incoming connections if macOS or Windows asks.
 
 A phone shows captions and alerts. It can ask for one line to be retranslated, and it cannot start, stop or change anything. Each page uses the phone's own language, and up to 12 phones can watch at once.
 
@@ -275,7 +275,7 @@ During a session, a line at the top of the window counts what you have not looke
 
 A flagged comment gets a bar on its left edge: red when a rule matched clearly, orange when the rules are not sure. A rule you have not confirmed makes an orange bar at most, even on a clear match. The threat and report rules that come with the app are mostly confirmed. The rest, insults for example, stay orange until you confirm them.
 
-Comment Review only reads: it cannot delete comments or mute anyone, and phones do not show it. It is on by default, and its rules run on your computer without any model. To turn it off, go to Settings → Comment Review. For confirming rules, marking viewers, the optional Claude review and the rules folder, see [docs/comment-review.md](docs/comment-review.md).
+Comment Review only reads: it cannot delete comments or mute anyone, and phones do not show it. It is on by default, and its rules run on your computer without any model. To turn it off, go to Comment Review. For confirming rules, marking viewers, the optional Claude review and the rules folder, see [docs/comment-review.md](docs/comment-review.md).
 
 <a id="en-banned-term-alerts"></a>
 
@@ -283,7 +283,7 @@ Comment Review only reads: it cannot delete comments or mute anyone, and phones 
 
 <sub>[中文](#zh-banned-term-alerts)</sub>
 
-Alerts are off by default. Turn them on in Settings → Banned-Term Alerts with Show alert on match.
+Alerts are off by default. Turn them on in Banned-Term Alerts with Show alert on match.
 
 Matching runs on the recognized Spanish text, so an alert does not wait for the translation. A match opens a red Possible Banned Terms panel at the top of the window. The list is `banned_terms.txt` in the app folder, one word or phrase per line. Save it, then click Stop and Start. With alerts off, matches are still written to the audit log. The shipped list is a starting point, so review it before you rely on it. Details: [docs/banned-terms.md](docs/banned-terms.md).
 
@@ -295,9 +295,9 @@ Matching runs on the recognized Spanish text, so an alert does not wait for the 
 
 **The app says TikTok didn't provide a stream URL for this live stream (code 4003110).** TikTok's interface gave the app no stream URL for this live link, and it does not say why. Click Start again a little later. If the stream plays in your browser, you can copy its `.flv` address from there and paste it after the live link, separated by a space ([details](docs/fault-tolerance.md)). To check your own logs for this streamer, run `python3 tools/diagnose_room.py @streamer --history-only` in a terminal. It sends no requests.
 
-**A Startup Check row is red.** Open Settings → Startup Check. Each row shows its fix underneath, and a failing check stays in a banner at the top of the window until a later check passes. A common cause is an incomplete noise-reduction model: delete `models/bd.rnnn` and start again.
+**A Startup Check row is red.** Open Records and System → Startup Check. Each row shows its fix underneath, and a failing check stays in a banner at the top of the window until a later check passes. A common cause is an incomplete noise-reduction model: delete `models/bd.rnnn` and start again.
 
-**The notice at the top, or the Browser Login row, says macOS did not allow access.** Only streams where TikTok gives the stream URL to signed-in viewers need this step. macOS wants Full Disk Access for the Python interpreter, not for the app. The notice at the top of the window (it appears after you click Start) shows the path to add, and so does the Browser Login row in Settings → Startup Check when no browser has a TikTok sign-in. On a Mac, click **Show All Steps** on the notice: steps 1 and 2 each have a button.
+**The notice at the top, or the Browser Login row, says macOS did not allow access.** Only streams where TikTok gives the stream URL to signed-in viewers need this step. macOS wants Full Disk Access for the Python interpreter, not for the app. The notice at the top of the window (it appears after you click Start) shows the path to add, and so does the Browser Login row in Records and System → Startup Check when no browser has a TikTok sign-in. On a Mac, click **Show All Steps** on the notice: steps 1 and 2 each have a button.
 
 1. Click **Open Full Disk Access Settings**. It opens System Settings → Privacy & Security → Full Disk Access.
 2. Click **Show Python in Finder**, drag the selected file into the list, and turn its switch on. It is listed as `python3.x`, not under the app's name. Do this for each path shown. Only if you started the app from a terminal (for example with `Start.command`): click **Show Terminal in Finder** and drag Terminal into the list too.
@@ -347,7 +347,7 @@ For a stuck download, a busy port and other problems, see [docs/faq.md](docs/faq
 - On a computer without Apple Silicon or an NVIDIA GPU, recognition can fall behind. Audio more than 60 seconds behind is dropped, oldest first, and the window shows how much.
 - Hy-MT2 1.8B, TranslateGemma and Claude translate viewer comments; the other engines show the original.
 - Phone Viewing needs the phone to be on the same network. It uses plain http, so phones get no system notifications, and sound may stop when a phone locks.
-- Select and copy text from the window, or export a whole session from Settings → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear in the top bar (captions) and Clear Comments in the comment column remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
+- Select and copy text from the window, or export a whole session from Records and System → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear in the top bar (captions) and Clear Comments in the comment column remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
 - The terminal, the logs and the audit log are always in Chinese, whatever the interface language.
 - The flash-sale module runs on macOS only and with one dedicated Chrome sign-in. It depends on the LIVE Manager page as it looks now; when TikTok changes that page, it may stop finding buttons until it is updated.
 - Platform rules may not allow automated actions. Check them yourself before you use the flash-sale module; you use it at your own risk. Follow local laws, and do not rebroadcast or redistribute other people's content.
@@ -368,7 +368,7 @@ Comment Review's rules run on your computer. If you choose the Claude review, co
 
 Transcripts stay on your computer. A transcript holds what the streamer said, its translation, and the viewers' comments with their display names. It is a separate file from the audit log, which never holds comment text. The app never uploads transcripts or deletes them.
 
-Recognition audio clips stay on your computer too. The app keeps a few seconds of stream audio around flagged segments, banned-term matches, captions you retranslate and one segment in 50 for comparison, in `logs/asr-evidence/`, and removes the oldest past 1 GB or 14 days. It is the stream's mixed audio, so other voices on the stream are in it. Settings → Storage shows the clips and deletes them, and `"asr_evidence": false` in `settings.json` stops saving new ones. Details: [docs/faq.md](docs/faq.md#recognition-audio).
+Recognition audio clips stay on your computer too. The app keeps a few seconds of stream audio around flagged segments, banned-term matches, captions you retranslate and one segment in 50 for comparison, in `logs/asr-evidence/`, and removes the oldest past 1 GB or 14 days. It is the stream's mixed audio, so other voices on the stream are in it. Records and System → Storage shows the clips and deletes them, and `"asr_evidence": false` in `settings.json` stops saving new ones. Details: [docs/faq.md](docs/faq.md#recognition-audio).
 
 Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
 
@@ -390,7 +390,7 @@ When the app starts, Startup Check runs each part once (noise reduction, transla
 
 Each session also writes an audit log in `logs/`, one record per segment: the accepted text, the candidates the quality filter rejected, banned-term matches and the translation.
 
-A second file per session, the transcript, goes in `transcripts/`. It is written line by line as things happen: each caption with its translation (a Retranslate result replaces the first one), and each viewer comment with its translation. If the app crashes, everything written so far is still there. In Settings → Transcripts, Export Latest Session writes three files next to it and opens the folder: a Markdown file with captions and comments in separate sections, a CSV file you can open in Excel, and an SRT subtitle file with the translation first and the original under it. Comments never go into the audit log; they are only in the transcript.
+A second file per session, the transcript, goes in `transcripts/`. It is written line by line as things happen: each caption with its translation (a Retranslate result replaces the first one), and each viewer comment with its translation. If the app crashes, everything written so far is still there. In Records and System → Transcripts, Export Latest Session writes three files next to it and opens the folder: a Markdown file with captions and comments in separate sections, a CSV file you can open in Excel, and an SRT subtitle file with the translation first and the original under it. Comments never go into the audit log; they are only in the transcript.
 
 [Open the interactive diagram](https://em917.github.io/livecuedesk/architecture/audio-chain.en.html) to search components, trace a route and step through the chapters. The same chain as editable text is in [docs/architecture/mermaid.md](docs/architecture/mermaid.md), and [docs/fault-tolerance.md](docs/fault-tolerance.md) explains how the app keeps a stream alive.
 
@@ -451,7 +451,7 @@ This is an independent project. It is not affiliated with, endorsed by, or spons
 LiveCueDesk 做三件事。翻译是第一样，另外两样用不用随你。
 
 1. **直播翻译。** 实时字幕，每句下面是译文，观众弹幕在旁边的面板里。语音识别在你的电脑上跑，装了 Ollama 之后翻译也在本机。这一部分不用注册，不用 API 密钥。不是每个直播间都能用：有些直播间 TikTok 不把流地址给程序，就出不了字幕。[详见](#zh-translation-engines)
-2. **闪购（只在 macOS 上，你打开它之前什么都不做）。** 顶栏有一颗「闪购」按钮，看得到闪购部分的状态，有「开始」「停止」「继续」。闪购部分本身在一个专用 Chrome 窗口里工作：LIVE Manager 里某个商品的直播闪购结束了，它就把它重新设成循环闪购，再点 Start。它还会做另外几件事，有的默认关着，全部列在[闪购](#zh-flash-sales)一节。它不改价格，也不加商品。
+2. **闪购（只在 macOS 上，你打开它之前什么都不做）。** 首页有一张「闪购」卡片（直播时是顶栏上的小格），看得到闪购部分的状态，有「开始」「停止」「继续」。闪购部分本身在一个专用 Chrome 窗口里工作：LIVE Manager 里某个商品的直播闪购结束了，它就把它重新设成循环闪购，再点 Start。它还会做另外几件事，有的默认关着，全部列在[闪购](#zh-flash-sales)一节。它不改价格，也不加商品。
 3. **手机同看。** 同事在同一个 Wi-Fi 下扫二维码，用手机跟着看字幕。手机只能看，和请求重译某一句。[详见](#zh-phone-viewing)
 
 翻译这一边还有：始终在最上面的浮窗；弹幕留意（标出辱骂、说假货、刷屏、引流的弹幕，只标不删、不禁言）；边播边存的字幕记录；「换主播」不用先停；直播流断了自动重连；违禁词报警（默认关）。
@@ -492,11 +492,11 @@ LiveCueDesk 做三件事。翻译是第一样，另外两样用不用随你。
    `Start.bat` 会多开一个黑色的文字窗口，`Start.command` 会多开一个「终端」窗口。它们就是程序本身，关掉它们程序就退出。
 5. 粘贴直播间地址或 `@用户名`，确认「主播语言」（默认西语 + 英语），点「开始翻译」。下次可以直接点输入框下面的「最近的直播间」，列出的是你最近打开过的主播，点一下就开始。
 
-第一次启动要几分钟：程序会建好自己的 Python 环境，装上需要的组件，包括 ffmpeg 和降噪模型。语音模型最多约 3 GB，在第一次点「开始翻译」时下载，字幕要等它下完。想在开播前就下好，点首页输入框下面的「现在下载」（「设置 → 启动自检」里「语音识别」那一行也有同一个按钮）。两种方式页面上都有进度。
+第一次启动要几分钟：程序会建好自己的 Python 环境，装上需要的组件，包括 ffmpeg 和降噪模型。语音模型最多约 3 GB，在第一次点「开始翻译」时下载，字幕要等它下完。想在开播前就下好，点首页输入框下面的「现在下载」（「记录与系统 → 启动自检」里「语音识别」那一行也有同一个按钮）。两种方式页面上都有进度。
 
 字幕译成哪种语言，在顶栏的「字幕译成」菜单里选：简体中文、繁体中文、英语、西班牙语。默认是中文，新装且界面是英文时默认是英文。这个菜单只改字幕，不改界面。以前的版本在这里存过别的语言，或者用 `--target` 加别的语言代码启动时，字幕照旧译成那种语言，菜单里多出这一项。
 
-界面有中文和英文两种。新装的程序跟着系统语言走，macOS 首选语言里只要有中文就用中文；英文界面出现之前就在用的安装，升级后仍是中文。想改就点首页标题上方右侧的「中文」或「English」，或者到「设置 → 界面语言 · Language」。
+界面有中文和英文两种。新装的程序跟着系统语言走，macOS 首选语言里只要有中文就用中文；英文界面出现之前就在用的安装，升级后仍是中文。想改就点首页标题上方右侧的「中文」或「English」，或者到「记录与系统 → 界面语言 · Language」。
 
 直播中点「换主播」，可以改听另一个主播。点「停止」回到首页，这一场的字幕留在「上一场字幕」里。
 
@@ -549,7 +549,7 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 
 程序主要按西语直播调过、测过；别的主播语言可以在「主播语言」菜单里选。
 
-引擎在首页的「设置 → 翻译引擎」里选，API 密钥也填在那里，保存在你电脑上的 `settings.json` 里。
+引擎在首页的「字幕 → 翻译引擎」里选，API 密钥也填在那里，保存在你电脑上的 `settings.json` 里。
 
 | 引擎 | 在哪里跑 | 要密钥吗 |
 |---|---|---|
@@ -600,7 +600,7 @@ LiveCueDesk 自己从不打开 TikTok 的卖家页面。它只把后台程序拉
 
 ### 第一次用
 
-1. 点顶栏的「闪购」，再点「打开闪购助手」。后台程序会起来，打开它自己的 Chrome 窗口。这个窗口有自己的登录，和你平常用的 Chrome 分开，要你自己在里面登录 TikTok Shop。登录会记住，下次不用再登。
+1. 点「闪购」，再点「打开闪购助手」。后台程序会起来，打开它自己的 Chrome 窗口。这个窗口有自己的登录，和你平常用的 Chrome 分开，要你自己在里面登录 TikTok Shop。登录会记住，下次不用再登。
 2. 窗口先打开 TikTok Shop 的 Partner Center（美国站的地址）。自己找到这场直播的达人，点 Enter LIVE Manager，再打开 Buy now 标签。右下角会出现一个小面板，标题是「闪购自动续开」（面板是英文时叫 Auto-restart）。面板一开始跟着这台 Mac 的语言，标题栏上的「中文 / EN」可以切换。
 3. 在面板上看一遍商品。商品一开始都是打着勾的，不想让它碰的要自己取消勾选；只有打勾的才会处理。开播前先批准它要做的事（见下面）。
 
@@ -638,7 +638,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 ### 在 LiveCueDesk 里管它
 
-需要人去看的时候，顶栏的「闪购」按钮会变橙色，比如：页面要登录或者出了验证码、闪购部分暂停了、有商品停了超过 1 分钟还没续开、状态 15 秒没更新或者读不出来、有新的出错记录。浮层里是闪购部分的状态、每个商品的闪购状态和最近的记录。
+需要人去看的时候，「闪购」卡片（直播时是顶栏上的小格）会变橙色，比如：页面要登录或者出了验证码、闪购部分暂停了、有商品停了超过 1 分钟还没续开、状态 15 秒没更新或者读不出来、有新的出错记录。浮层里是闪购部分的状态、每个商品的闪购状态和最近的记录。
 
 - 「开始」要点两下：点一下，6 秒内再点一下。
 - 「停止」「继续」点一下。中控里的「继续」只在你点了「不批准」而暂停时才出现。「停止」没送到（闪购部分没回应、正忙、正在刷新页面）时，每 3 秒再试一次，最多 30 秒。LIVE Manager 页面上弹着浏览器自带的对话框（页面卡住的那种）时，这里的「停止」点不了，先到专用 Chrome 里把它点掉。闪购部分自己不弹这种框。
@@ -661,7 +661,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 <sub>[English](#en-phone-viewing)</sub>
 
-同事可以用手机跟着看字幕。点顶栏的手机图标，再点「开始同看」。手机连上同一个 Wi-Fi，扫二维码，或者输入面板里显示的地址。第一次打开时，macOS 可能问是否允许接受网络连接，Windows 可能弹出防火墙提示，都选允许。
+同事可以用手机跟着看字幕。点「手机同看」，再点「开始同看」。手机连上同一个 Wi-Fi，扫二维码，或者输入面板里显示的地址。第一次打开时，macOS 可能问是否允许接受网络连接，Windows 可能弹出防火墙提示，都选允许。
 
 手机上能看字幕和报警，也能请求重译某一句，不能开始、停止或改设置。每台手机按自己的语言显示，最多 12 台一起看。
 
@@ -694,7 +694,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 命中的弹幕左边会有一条色条：红条表示规则明确命中，橙色表示规则拿不准。没确认过的词条，命中了也只显示橙色。出厂词表里，威胁类和举报类的词条大多已经确认，辱骂等其他类别还没有，要你逐条确认。
 
-弹幕留意只读，不能删弹幕，也不能禁言，手机页上看不到它。它默认开着，规则在你的电脑上跑，不用模型。要关掉，到「设置 → 弹幕留意」。怎么确认词条，以及关注名单、可选的 Claude 复核和规则文件夹，见 [docs/comment-review.zh-CN.md](docs/comment-review.zh-CN.md)。
+弹幕留意只读，不能删弹幕，也不能禁言，手机页上看不到它。它默认开着，规则在你的电脑上跑，不用模型。要关掉，到「弹幕留意」。怎么确认词条，以及关注名单、可选的 Claude 复核和规则文件夹，见 [docs/comment-review.zh-CN.md](docs/comment-review.zh-CN.md)。
 
 <a id="zh-banned-term-alerts"></a>
 
@@ -702,7 +702,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 <sub>[English](#en-banned-term-alerts)</sub>
 
-报警默认关闭。要用的话，到「设置 → 违禁词报警」，打开「命中时弹出报警」。
+报警默认关闭。要用的话，到「违禁词报警」，打开「命中时弹出报警」。
 
 匹配跑在识别出的西语原文上，不用等译文。命中后，窗口顶部会出现红色的「疑似违禁词」面板。词表是程序文件夹里的 `banned_terms.txt`，一行一个词或短语。保存后点「停止」再点「开始翻译」才生效。报警关着的时候，命中照样写进审计日志。出厂词表只是个起点，用之前请自己过一遍。详见 [docs/banned-terms.zh-CN.md](docs/banned-terms.zh-CN.md)。
 
@@ -714,9 +714,9 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 **TikTok 不把这个直播间的流地址给程序（代码 4003110）。** TikTok 的接口没有给这个直播间返回流地址，也不说明原因。过一会儿再点「开始翻译」。如果这场直播在浏览器里能播放，也可以从浏览器里复制它的 `.flv` 地址，接在直播间地址后面粘进来，中间用空格隔开（[做法说明](docs/fault-tolerance.zh-CN.md)）。想看你自己的日志里这个主播的记录，在终端里运行 `python3 tools/diagnose_room.py @主播用户名 --history-only`，它不发任何请求。
 
-**「启动自检」有一行是红的。** 打开「设置 → 启动自检」，每一行下面写着怎么处理。没处理好的项会一直在窗口顶部显示提示，直到下一次自检通过。常见的原因是降噪模型没下载完整：删掉 `models/bd.rnnn`，再启动一次。
+**「启动自检」有一行是红的。** 打开「记录与系统 → 启动自检」，每一行下面写着怎么处理。没处理好的项会一直在窗口顶部显示提示，直到下一次自检通过。常见的原因是降噪模型没下载完整：删掉 `models/bd.rnnn`，再启动一次。
 
-**窗口顶部的提示或「浏览器登录态」说系统拒绝读取。** 只有 TikTok 要登录才给流地址的直播间需要这一步。要加进「完全磁盘访问权限」的是 Python 解释器，不是程序本身。窗口顶部那条提示（点「开始翻译」后出现）里有要加的路径；没有哪个浏览器读到 TikTok 登录时，「设置 → 启动自检」里「浏览器登录态」那一行也有。在 Mac 上点提示里的「**显示全部步骤**」，第 1、2 步旁边各有一个按钮。
+**窗口顶部的提示或「浏览器登录态」说系统拒绝读取。** 只有 TikTok 要登录才给流地址的直播间需要这一步。要加进「完全磁盘访问权限」的是 Python 解释器，不是程序本身。窗口顶部那条提示（点「开始翻译」后出现）里有要加的路径；没有哪个浏览器读到 TikTok 登录时，「记录与系统 → 启动自检」里「浏览器登录态」那一行也有。在 Mac 上点提示里的「**显示全部步骤**」，第 1、2 步旁边各有一个按钮。
 
 1. 点「**打开完全磁盘访问设置**」，会打开「系统设置 → 隐私与安全性 → 完全磁盘访问权限」。
 2. 点「**在访达里选中 Python**」，把访达里选中的文件拖进那个列表，再打开它的开关。列表里它叫 `python3.x`。给出几个路径就各做一遍。只有从终端启动程序时（比如双击 `Start.command`）：再点「**在访达里选中终端**」，把「终端」也拖进列表。
@@ -767,7 +767,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 - 音频积压超过 60 秒，才会开始丢最旧的，窗口会显示丢了多少。
 - 观众弹幕只有用 Hy-MT2 1.8B、TranslateGemma 或 Claude 时才翻译。
 - 手机同看只能在同一个局域网里用。它走的是普通 http，所以手机收不到系统通知，锁屏后声音可能会断。
-- 可以在窗口里选中文字复制，也可以在「设置 → 字幕记录」导出整场。窗口保留最近 300 条字幕和 100 条弹幕，刷新后原样放回来；点「清空字幕」「清空弹幕」会连程序里存着的一起清掉，刷新后不会再回来，但这一场的字幕记录文件里还有。两颗按钮都要点两次：第一次点下去按钮变成「再点确认」，6 秒内再点一次才清空。之后才连上的手机，每类只看到最近 100 条。程序不会删除字幕记录，不再需要时请自己清理 `transcripts` 文件夹。
+- 可以在窗口里选中文字复制，也可以在「记录与系统 → 字幕记录」导出整场。窗口保留最近 300 条字幕和 100 条弹幕，刷新后原样放回来；点「清空字幕」「清空弹幕」会连程序里存着的一起清掉，刷新后不会再回来，但这一场的字幕记录文件里还有。两颗按钮都要点两次：第一次点下去按钮变成「再点确认」，6 秒内再点一次才清空。之后才连上的手机，每类只看到最近 100 条。程序不会删除字幕记录，不再需要时请自己清理 `transcripts` 文件夹。
 - 终端、日志和审计日志一直是中文，不随界面语言变。
 - 闪购部分只在 macOS 上用，只有一个专用 Chrome 登录。它认的是 LIVE Manager 页面现在的样子；TikTok 改了页面，可能就找不到按钮，要等更新。
 - 平台规则可能不允许自动操作，用闪购部分之前请自己看清楚，风险自负。请遵守当地法律，不要转播或分发别人的内容。
@@ -788,7 +788,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 字幕记录只留在你的电脑上。里面有主播说的话、译文，以及观众弹幕和他们的昵称。它和审计日志是两个文件，审计日志里从来没有弹幕内容。程序不会上传字幕记录，也不会删除它。
 
-识别音频片段也只留在你的电脑上。程序会把被标记的段、违禁词命中的段、点过「重译」的字幕，以及每 50 段里抽 1 段对照，前后几秒的直播音频存进 `logs/asr-evidence/`，超过 1 GB 或 14 天从最旧的删起。存的是直播的混音，同场其他人的声音也在里面。「设置 > 磁盘空间」里能看到、也能删掉；在 `settings.json` 里写 `"asr_evidence": false` 就不再存。详见 [docs/faq.zh-CN.md](docs/faq.zh-CN.md#zh-recognition-audio)。
+识别音频片段也只留在你的电脑上。程序会把被标记的段、违禁词命中的段、点过「重译」的字幕，以及每 50 段里抽 1 段对照，前后几秒的直播音频存进 `logs/asr-evidence/`，超过 1 GB 或 14 天从最旧的删起。存的是直播的混音，同场其他人的声音也在里面。「记录与系统 → 磁盘空间」里能看到、也能删掉；在 `settings.json` 里写 `"asr_evidence": false` 就不再存。详见 [docs/faq.zh-CN.md](docs/faq.zh-CN.md#zh-recognition-audio)。
 
 手机同看只在打开期间才在你的网络上开一个端口。手机看到的是字幕，看不到设置、文件路径、Cookie 和流地址。你用来开始、停止和改设置的程序窗口，只能在这台电脑上打开。
 
@@ -810,7 +810,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 每一场还会在 `logs/` 里写一份审计日志，每段一条记录：采用的文字、被质量过滤丢掉的候选、违禁词命中和译文。
 
-每一场另有一份字幕记录，放在 `transcripts/` 里。它是边发生边一行一行写下的：每条字幕和它的译文（「重译」的结果会替换最初那条译文），以及每条观众弹幕和它的译文。程序中途崩溃，写下的部分都还在。在「设置 → 字幕记录」点「导出最近一场」，会在它旁边生成三个文件并打开文件夹：字幕和弹幕分节的 Markdown，能用 Excel 打开的 CSV，以及译文在上、原文在下的 SRT 字幕文件。弹幕内容不会进审计日志，只在字幕记录里。
+每一场另有一份字幕记录，放在 `transcripts/` 里。它是边发生边一行一行写下的：每条字幕和它的译文（「重译」的结果会替换最初那条译文），以及每条观众弹幕和它的译文。程序中途崩溃，写下的部分都还在。在「记录与系统 → 字幕记录」点「导出最近一场」，会在它旁边生成三个文件并打开文件夹：字幕和弹幕分节的 Markdown，能用 Excel 打开的 CSV，以及译文在上、原文在下的 SRT 字幕文件。弹幕内容不会进审计日志，只在字幕记录里。
 
 [打开可交互的架构图](https://em917.github.io/livecuedesk/architecture/audio-chain.zh.html)，可以搜索组件、追踪一条路径、按章节播放。同一条链路的可编辑文字版在 [docs/architecture/mermaid.zh-CN.md](docs/architecture/mermaid.zh-CN.md)，程序怎么保住直播流见 [docs/fault-tolerance.zh-CN.md](docs/fault-tolerance.zh-CN.md)。
 

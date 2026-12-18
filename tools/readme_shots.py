@@ -26,7 +26,7 @@ PATH 上有 pngquant 时 PNG 交给它压）。项目的 .venv 里没装 Pillow�
 
 每张图出图前都核对一遍：视口对、数据真的到了（状态不是「等待连接…」、字幕条数对）、没有
 提示条、没有被省略号截断的文字、没有被滚动切掉一截的字幕卡片、没有被浮层下沿或右沿切开的
-文字行、首页设置分组的底边没被底部版权行盖住（行数多了、中文行更高时一屏放不下，就把页面往上
+文字行、首页「记录与系统」的底边没被底部版权行盖住（行数多了、中文行更高时一屏放不下，就把页面往上
 滚到分组底边离版权行 12px，滚掉的只是顶上的空白，最多 48px）、弹幕留意的顶部条没弹出来、英文图里没有
 一个汉字（切换语言按钮上的「中文」这个语言自称、和英文页「App Language · 界面语言」那一行旁边故意留的
 中文提示 #lang-head-zh 除外，只放行这两处，别的汉字照旧拦）。对不上就报错退出，不写这张图。同一台机器、同一版 Chrome 重跑，出来的文件逐字节相同（2026-09-29 实测），
@@ -70,7 +70,7 @@ from tests.i18n_dom import scenarios as S                    # noqa: E402
 LANGS = ("en", "zh")
 TARGET = {"en": "en", "zh": "zh-CN"}          # 英文界面译成英文，中文界面译成简体中文；原文都是西语
 DESKTOP = (1000, 760)                         # 程序默认窗口（web/index.html 顶栏注释）
-HOME_SIZE = (1000, 870)                       # 首页那一张：设置分组 9 行，760 高放不下，要加高
+HOME_SIZE = (1000, 870)                       # 首页那一张：首页下半的五张卡片和五行，760 高放不下，要加高
 TALL_SCENES = ("home", "live")                # 直播那一张在 README 里和首页并排，跟着用同一个高度，两张底边才齐
 PHONE = S.PHONE                               # 390×844
 SHOT_SCALE = 2                                # 截图 2 倍像素，README 在高分屏上不糊
@@ -188,9 +188,9 @@ def _clean_checks():
             disk]
 
 
-# 弹幕留意（#75–#82）默认开、只用规则：新装的首页「设置」里有这一行。页面只在 config.guard_state 到了
-# 才画它（老后端没有这个键就整个功能不出现），所以场景要带上这个键，否则 README 的设置分组比真机少
-# 一行，正文里的「设置 → 弹幕留意」在图上找不到。干净状态：没有关注的人、没有待看的、没有规则体检警告，
+# 弹幕留意（#75–#82）默认开、只用规则：新装的首页有这一张卡片。页面只在 config.guard_state 到了
+# 才画它（老后端没有这个键就整个功能不出现），所以场景要带上这个键，否则 README 的首页比真机少
+# 一张卡片，正文里的「弹幕留意」在图上找不到。干净状态：没有关注的人、没有待看的、没有规则体检警告，
 # 顶部条和抽屉都不会弹出来（出图前的核对会拦）
 GUARD_STATE = dict(S.GUARD_STATE, n_marked=0, unreviewed=0, trip=None, streamer=STREAMER,
                    rules={"count": S.GUARD_STATE["rules"]["count"], "warnings": 0})
@@ -282,13 +282,13 @@ def _desktop(name, lang, server, *, clicks=(), live=()):
 
 
 def home(lang, tmp):
-    """首页待机：开始面板 + 最近直播间 + 设置分组（全部收起、自检全绿）。"""
+    """首页待机：开始面板 + 最近直播间 + 「记录与系统」（全部收起、自检全绿）。"""
     with i18n.use(lang):
         return _desktop("home", lang, _server(lang, tmp))
 
 
 def settings_language(lang, tmp):
-    """首页往下，设置分组里「界面语言 · Language」那一行展开。"""
+    """首页往下，「记录与系统」里「界面语言 · Language」那一行展开。"""
     with i18n.use(lang):
         return _desktop("settings-language", lang, _server(lang, tmp), clicks=["#lang-head"])
 
@@ -486,7 +486,7 @@ FACTS_JS = r"""
       }
     }
   });
-  // 首页「设置」分组的底边被底部版权行（position: fixed）盖住多少：行数多了、中文行更高时，
+  // 首页「记录与系统」的底边被底部版权行（position: fixed）盖住多少：行数多了、中文行更高时，
   // 最后一行的下半截会被盖住，截图里看着像卡片被切了一刀
   var settings = document.querySelector("#start-panel .settings");
   var foot = document.querySelector(".copyright");
@@ -573,15 +573,15 @@ def problems(name, lang, facts, expect_caps=None):
         need(facts["status"] == STATUS_IDLE[lang], "首页状态应为待机：{}".format(facts["status"]))
         need(facts["startPanel"] and facts["caps"] == 0, "首页应只有开始面板")
         need(facts.get("settingsCovered", 0) <= 0.5,
-             "设置分组的底边被底部版权行盖住 {}px".format(facts.get("settingsCovered")))
+             "「记录与系统」那一块的底边被底部版权行盖住 {}px".format(facts.get("settingsCovered")))
         if name == "home":       # 设置那一张本来就滚到展开行底下，不看这一条
             need(facts.get("scrolled", 0) <= HOME_MAX_SCROLL,
-                 "首页滚了 {}px 才放下设置分组（上限 {}）：行太多，一屏放不下".format(
+                 "首页滚了 {}px 才放下「记录与系统」（上限 {}）：行太多，一屏放不下".format(
                      facts.get("scrolled"), HOME_MAX_SCROLL))
         opened = [k for k in ("sc-head", "engine-head", "guard-head", "watch-head",
                               "transcript-head", "disk-head")
                   if facts["expanded"].get(k)]
-        need(not opened, "设置分组里这些行展开了：{}".format(opened))
+        need(not opened, "卡片或行展开了：{}".format(opened))
         need(facts["expanded"].get("lang-head") == (name == "settings-language"),
              "界面语言那一行的展开状态不对")
         if name == "settings-language":
@@ -827,7 +827,7 @@ async def _check(page, name, lang, expect_caps=None):
     return facts
 
 
-# 设置分组那一张只截分组本身：先把展开的界面语言那一行滚到底部版权行（fixed）上面，
+# 界面语言那一张只截「记录与系统」本身：先把展开的界面语言那一行滚到底部版权行（fixed）上面，
 # 再量分组的位置。.history 是 scroll-behavior: smooth，要显式 instant，否则量到的是动画半途
 SETTINGS_CLIP_JS = r"""
 (function () {
@@ -842,7 +842,7 @@ SETTINGS_CLIP_JS = r"""
 """
 
 
-# 首页那一张：设置分组有九行，窗口加高到 HOME_SIZE 后仍放不下时，把 .history 往上滚到分组底边离版权行
+# 首页那一张：首页下半有五张卡片和五行，窗口加高到 HOME_SIZE 后仍放不下时，把 .history 往上滚到「记录与系统」底边离版权行
 # 12px（和手动滚一下一样；滚掉的是 .start-panel 顶上的空白）。放得下就不动
 HOME_FIT_JS = r"""
 (function () {

@@ -743,8 +743,8 @@ def recheck_notice(first, terminal=None):
         blocked = L("、", ", ").join(label(b) for b, c in first.items() if c == BLOCKED)
         return (L("系统仍然拒绝读取 {} 的数据。", "macOS still doesn’t allow the app to read {} data.").format(blocked)
                 + _space_before(quit_step(terminal))
-                + _space_before(L("重新打开后，「设置 > 启动自检」的「浏览器登录态」一行写着现在读到了什么。",
-                                  "After it reopens, the Browser Login row in Settings > Startup Check shows "
+                + _space_before(L("重新打开后，「记录与系统 > 启动自检」的「浏览器登录态」一行写着现在读到了什么。",
+                                  "After it reopens, the Browser Login row in Records and System > Startup Check shows "
                                   "what the app reads now.")))
     sign_in = SAFARI_LOGIN_STEPS if list(first) == ["safari"] else _SIGN_IN_STEPS.format(names)
     if codes <= {NOT_LOGGED_IN, NO_TIKTOK}:

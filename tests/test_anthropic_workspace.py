@@ -1,7 +1,7 @@
 """不绑工作区的 Anthropic 密钥（2026-10-29 用户在 v0.19.0 上实测）：新版 Claude Console 里建密钥时没选工作区，
 每句翻译都回 HTTP 400 invalid_request_error，红色横幅把接口的英文原话照抄给了中控。
 
-现在：「设置 > 翻译引擎」选 Claude 时可以填工作区 ID（api_keys 里的 ANTHROPIC_WORKSPACE_ID，环境变量优先），
+现在：「字幕 > 翻译引擎」选 Claude 时可以填工作区 ID（api_keys 里的 ANTHROPIC_WORKSPACE_ID，环境变量优先），
 填了每个 Anthropic 请求都带 anthropic-workspace-id 头；没填、接口又回这一种 400 时，横幅、自检、重译失败的
 提示换成成对的一句，说接口说了什么、能做哪两件事。密钥不进任何输出；工作区 ID 不进审计。
 
@@ -201,8 +201,8 @@ def test_the_comment_reviewer_sends_the_same_header_and_is_rebuilt_when_the_id_c
     assert en == ("The Claude API returned HTTP 400: Anthropic says this API key isn’t scoped to a workspace, "
                   "so requests need a workspace ID. Rules only")
     fix_zh, fix_en = both(bad_note[1])
-    assert "wrkspc_" in fix_zh and "「设置 > 翻译引擎」" in fix_zh and "Default" in fix_zh
-    assert "wrkspc_" in fix_en and "Settings > Translation Engine" in fix_en and not CJK.search(fix_en)
+    assert "wrkspc_" in fix_zh and "「字幕 > 翻译引擎」" in fix_zh and "Default" in fix_zh
+    assert "wrkspc_" in fix_en and "Captions > Translation Engine" in fix_en and not CJK.search(fix_en)
     assert "key verified" in i18n.render(ok_note[0], EN)
     assert KEY not in json.dumps([zh, en, fix_zh, fix_en], ensure_ascii=False)
 
@@ -224,8 +224,8 @@ def test_the_selfcheck_row_says_what_anthropic_said_and_what_to_do(key_only):
     assert detail == "Claude 接口返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID"
     assert detail_en == ("The Claude API returned HTTP 400: Anthropic says this API key isn’t scoped to a "
                          "workspace, so requests need a workspace ID.")
-    assert fix == ("在 Claude Console 新建一把选了工作区（例如 Default）的密钥、在「设置 > 翻译引擎」里重新填写；"
-                   "或者在「设置 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 Workspaces 页面上有）")
+    assert fix == ("在 Claude Console 新建一把选了工作区（例如 Default）的密钥、在「字幕 > 翻译引擎」里重新填写；"
+                   "或者在「字幕 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 Workspaces 页面上有）")
     assert not CJK.search(detail_en + fix_en)
     assert KEY not in json.dumps(row, ensure_ascii=False) + detail_en + fix_en
 
@@ -270,13 +270,13 @@ def test_the_banner_explains_it_on_the_first_400_and_the_audit_keeps_the_origina
     zh, en = both(shown[0])
     assert zh == ("Claude 返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID。"
                   "字幕先显示原文（违禁词报警不受影响）。点「停止」后，可以在 Claude Console 新建一把选了工作区"
-                  "（例如 Default）的密钥、在「设置 > 翻译引擎」里重新填写；或者在「设置 > 翻译引擎」里填上工作区 ID"
+                  "（例如 Default）的密钥、在「字幕 > 翻译引擎」里重新填写；或者在「字幕 > 翻译引擎」里填上工作区 ID"
                   "（wrkspc_ 开头，Console 的 Workspaces 页面上有）")
     assert en == ("Claude returned HTTP 400: Anthropic says this API key isn’t scoped to a workspace, so requests "
                   "need a workspace ID. Captions show the original text (banned-term alerts aren’t affected). "
                   "After you click Stop, you can create a key with a workspace selected (for example, Default) in "
-                  "the Claude Console and enter it in Settings > Translation Engine, or enter the workspace ID in "
-                  "Settings > Translation Engine. It starts with wrkspc_ and is listed on the Workspaces page in "
+                  "the Claude Console and enter it in Captions > Translation Engine, or enter the workspace ID in "
+                  "Captions > Translation Engine. It starts with wrkspc_ and is listed on the Workspaces page in "
                   "the Console.")
     assert "This API key" not in zh and "This API key" not in en       # 接口原话不再照抄进横幅
     # 审计照旧写接口原话（证据），终端也是；两处都没有密钥

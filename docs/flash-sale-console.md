@@ -1,6 +1,6 @@
 # The Flash Sale button
 
-This page is about the **Flash Sale** button in LiveCueDesk's top bar: what it shows and what Start, Stop, Resume and Open Flash Sale Helper do. What the flash-sale module does inside LIVE Manager is in [the flash-sale guide](flash-sale-guide.md). The exact interface between the two is in [flash-status-contract.md](flash-status-contract.md) (Chinese).
+This page is about the **Flash Sale** card on LiveCueDesk's home page (during a session, the cell in the top bar): what it shows and what Start, Stop, Resume and Open Flash Sale Helper do. What the flash-sale module does inside LIVE Manager is in [the flash-sale guide](flash-sale-guide.md). The exact interface between the two is in [flash-status-contract.md](flash-status-contract.md) (Chinese).
 
 > The flash-sale module clicks buttons in your TikTok Shop seller account for you. Platform rules may not allow automated actions. Check them yourself before you use it; you use it at your own risk. This project is not affiliated with TikTok.
 

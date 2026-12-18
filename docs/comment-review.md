@@ -10,8 +10,8 @@ window, so the operator sees it at a glance. It reads the same comment feed that
 comment is up to the operator.
 
 **Comment Review is on by default, using rules only.** The rules run on your computer, make no network calls and
-use no model. The switch is the **Comment Review** row in the Settings group on the home page: collapsed by default,
-never opened by itself, with a summary of whether it is on, how it reviews, and how many viewers are marked. With no
+use no model. The switch is in **Comment Review** on the home page, which
+never opens by itself and has a summary of whether it is on, how it reviews, and how many viewers are marked. With no
 comments there is nothing to review (`--no-comments`, or the comment component not installed).
 `python3 main.py --demo` runs without a stream and plays fictional comments, to see what the marks look like.
 
@@ -44,7 +44,7 @@ comments there is nothing to review (`--no-comments`, or the comment component n
   is not marked red and not added to Marked Viewers automatically. What counts as a violation is a business call, so
   the app does not switch an entry on for you. The procedure is in
   [`comment_guard/README.md`](../comment_guard/README.md).
-- Under Settings you can tick **Also show weak signals (light)** to show the faint hints that are otherwise only
+- In Comment Review you can tick **Also show weak signals (light)** to show the faint hints that are otherwise only
   counted. Off by default.
 
 A line at the top of the window appears during a session when there is something unseen, for example
@@ -68,12 +68,12 @@ notification and no sound.
   marked viewers" separately.
 - The list is kept per streamer and is still there next session. An automatically added viewer who does not
   comment for 30 days is removed at the start of the next session; one you added by hand is not. Each streamer holds
-  at most 500 viewers; when full, the automatically added viewer who has been silent longest goes first. Under
-  Settings → Comment Review you can view the list, **Unmark** a viewer, or **Clear Auto-Added**.
+  at most 500 viewers; when full, the automatically added viewer who has been silent longest goes first. In
+  Comment Review you can view the list, **Unmark** a viewer, or **Clear Auto-Added**.
 
 ## Optional: Claude Haiku 5.5 review
 
-Under **Settings → Comment Review → Model review**, choose **Claude Haiku 5.5 (cloud)**. The default is **None
+In **Comment Review → Model review**, choose **Claude Haiku 5.5 (cloud)**. The default is **None
 (rules only)**. It runs on Anthropic's servers, so it uses none of this computer's GPU memory, and no local model is
 loaded during a session.
 
@@ -96,7 +96,7 @@ loaded during a session.
   a session costs about $0.25 at the very most. At the current pace of the stream the estimate is 1 to 20 calls an
   hour, under a cent; a whole session has not been measured yet, so go by the token counts in the audit log.
 - **Key.** It shares the translation engine's Claude API key: the `ANTHROPIC_API_KEY` environment variable first,
-  otherwise the key entered under Settings → Translation Engine. If you choose Claude and have no key yet, the row
+  otherwise the key entered under Captions → Translation Engine. If you choose Claude and have no key yet, the row
   shows a key field; saving a key there does not switch the translation engine. The key is stored in `settings.json`
   (already gitignored) and never goes into the audit log.
 - **It stops by itself.** Review pauses while recognition is 10 seconds or more behind and resumes on its own. With
@@ -107,7 +107,7 @@ loaded during a session.
 
 - **Phone Viewing has none of this.** Red, amber, the top line, Marked Viewers and the model's opinions go only to
   the operator's page. Phones still see the comments, with no marks, and their page does not load this code.
-- **Turning it off.** Switch it off in Settings (changed while idle, effective from the next session). The
+- **Turning it off.** Switch it off in Comment Review (changed while idle, effective from the next session). The
   environment variable `TLT_COMMENT_GUARD=off` is an emergency master switch: it turns the whole feature off no
   matter what Settings says, and comments keep showing.
 

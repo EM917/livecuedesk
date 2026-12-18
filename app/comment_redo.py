@@ -113,15 +113,15 @@ def note_demo():
 
 def note_needs_claude(translator):
     name = getattr(translator, "name", None)
-    return L("弹幕重译需要 Claude 翻译引擎，现在用的是{}（在「设置 > 翻译引擎」里选择 Claude）",
+    return L("弹幕重译需要 Claude 翻译引擎，现在用的是{}（在「字幕 > 翻译引擎」里选择 Claude）",
              "Retranslating comments needs the Claude engine, and the current engine is {}. "
-             "Choose Claude in Settings > Translation Engine.").format(engine_label(name))
+             "Choose Claude in Captions > Translation Engine.").format(engine_label(name))
 
 
 def note_no_key():
-    return L("弹幕重译需要 Claude 密钥，现在没有可用的密钥（在「设置 > 翻译引擎」里重新填写）",
+    return L("弹幕重译需要 Claude 密钥，现在没有可用的密钥（在「字幕 > 翻译引擎」里重新填写）",
              "Retranslating comments needs a Claude API key, and none is available. Enter one "
-             "in Settings > Translation Engine.")
+             "in Captions > Translation Engine.")
 
 
 def note_busy():

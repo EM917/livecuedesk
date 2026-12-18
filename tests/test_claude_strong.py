@@ -329,10 +329,10 @@ def test_no_local_model_says_so_where_the_caption_is(monkeypatch, tmp_path):
     monkeypatch.setattr(translator, "create_strong_translator", lambda: None)
     p = retranslate_pipeline(tmp_path, Fast("hymt2", model=HYMT2_SMALL))
     run(p.retranslate(7))
-    assert only_note(p) == "没有可用的本地模型，无法重译（见首页自检的「翻译引擎」一项）"
+    assert only_note(p) == "没有可用的本地模型，无法重译（见「记录与系统 > 启动自检」里的「翻译引擎」一项）"
     assert en(notes(p)[0]["text"]) == (
         "No local model is available, so this can’t be retranslated. See the Translation Engine "
-        "row in Settings > Startup Check.")
+        "row in Records and System > Startup Check.")
     assert not of(p, "notice")                        # 不再是页脚那一行
     assert [m.get("strong_state") for m in of(p, "caption_update")] == ["failed"]
 
@@ -345,7 +345,7 @@ def test_a_claude_engine_without_a_key_does_not_blame_a_missing_local_model(
     text = only_note(p)
     assert "本地模型" not in text and "Claude" in text
     assert en(text) == ("Retranslating needs a Claude API key, and none is available. Enter one "
-                        "in Settings > Translation Engine.")
+                        "in Captions > Translation Engine.")
 
 
 def test_an_already_retranslated_caption_answers_the_click(tmp_path):

@@ -620,7 +620,7 @@ def parse_args():
                         "例如 https://www.tiktok.com/@user/live；也可以直接给 .flv/.m3u8 流地址")
     p.add_argument("--target", default=None,  # i18n: terminal
                    help="字幕译成哪种语言（语言代码），默认 zh-CN（简体中文）；界面里改过的话记住上次的选择。"
-                        "顶栏「字幕译成」菜单只列 zh-CN/zh-TW/en/es，这里给别的代码（如 ja）照样生效，菜单里会多出这一项")
+                        "「字幕译成」菜单只列 zh-CN/zh-TW/en/es，这里给别的代码（如 ja）照样生效，菜单里会多出这一项")
     p.add_argument("--source", default=None,  # i18n: terminal
                    help="主播语言代码，例如 es/en/ja；也可以是逗号分隔的列表如 es,en"
                         "（自动检测但只在列表里选，最多 4 个，第一个是主语言，"
@@ -888,7 +888,7 @@ async def main_async(args, state=None):
                         args.port, args.port + 9, last_exc))
         sys.exit(1)
     server.config["version"] = local_version()
-    # 界面语言的几个字段（设置行、页面重载用）。闸关着、没有一次性覆盖时一个键都不加：
+    # 界面语言的几个字段（记录与系统里的界面语言那一行、页面重载用）。闸关着、没有一次性覆盖时一个键都不加：
     # hello 里的 config 与改造前逐字节相同
     if i18n.enabled():
         server.config.update(i18n.config_info())
@@ -1264,7 +1264,7 @@ def run_with_window(args):
         print("[警告] 浮窗不可用：{}".format(exc))
     try:
         # 标题和关窗确认框先用启动时的界面语言；页面加载好后经 JS 桥告诉窗口它的语言（运行中
-        # 在设置里换了语言，页面会重载），标题与确认框再跟着换（app/window_lang.py）
+        # 在「记录与系统 > 界面语言」里换了语言，页面会重载），标题与确认框再跟着换（app/window_lang.py）
         lang = i18n.current()
         # 正在监听时关窗口先确认；待机时直接关（判断和文案见 app/window_close.py）
         loc = localization_kwargs(webview.create_window, lang)

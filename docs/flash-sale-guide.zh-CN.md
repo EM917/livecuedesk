@@ -36,7 +36,7 @@ LiveCueDesk 的闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的�
 
 ## 3. 第一次：登录
 
-1. 在 LiveCueDesk 里点顶栏的「闪购」，再点「打开闪购助手」。
+1. 在 LiveCueDesk 里点「闪购」，再点「打开闪购助手」。
 2. 会打开一个单独的 Chrome 窗口。它有自己的登录，和你平常用的 Chrome 分开，要在这里登录 TikTok Shop。登录会记住。
 3. 它先打开 Partner Center，右下角有一张引导卡片。找到这场直播的达人，点 Enter LIVE Manager，再打开 **Buy now** 标签。
 4. 右下角出现面板（「闪购自动续开」）就好了。

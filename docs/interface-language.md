@@ -16,9 +16,9 @@ page — is in English or Chinese.
 - An install that was already in use before the English interface existed
   stays in Chinese after updating.
 - To switch, click 中文 or English at the top right of the home page, above
-  the title. Or open **Settings → App Language** on the home page and choose
+  the title. Or open **Records and System → App Language** on the home page and choose
   System, 中文 or English. The window reloads once.
-- During a session the home page and Settings are hidden. If you choose the
+- During a session the home page is hidden. If you choose the
   other interface language in the Captions in menu (中文 in the English
   interface, English in the Chinese one), a note under the menu offers a
   button to switch the interface. The window reloads once, and monitoring

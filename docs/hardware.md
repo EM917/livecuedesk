@@ -45,7 +45,7 @@ the rate varies with how many segments are flagged. They are a few seconds of
 the stream's mixed audio around flagged segments, banned-term matches, captions
 you retranslate and one segment in 50. They are capped at 1 GB (1024 MB), 6000
 files and 14 days, oldest session first, so at that rate the folder holds about
-five five-hour sessions. Settings → Storage can delete them. See
+five five-hour sessions. Records and System → Storage can delete them. See
 [the FAQ](faq.md#recognition-audio).
 
 ## Minimum system and the window engine

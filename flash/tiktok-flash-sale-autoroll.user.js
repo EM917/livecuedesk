@@ -8191,14 +8191,15 @@
   .v{flex:1000 1 0;min-width:0;padding:6px 0;font-size:12px;line-height:1.35;color:var(--text2);text-align:right;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
   .link{flex:none;padding:6px 0 6px 4px;border:0;background:none;color:var(--text);font-size:13px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
   .link:disabled{color:var(--text3);text-decoration:none;cursor:default}
-  /* 开关:关 = 描边,开 = 墨色(不用绿);开、关两个字在开关左边 12px(::before 挪出开关外面,点不到它),禁用的开关照旧不写字 */
+  /* 开关:关 = 描边,开 = 墨色(不用绿);开、关两个字在开关左边 8px;禁用的开关照旧不写字。
+     画出来 36×20,但能点到的地方不比改前的 42×25 小:::before 是一块不画东西的透明区(上下各多 3px、右边多 3px,再往左盖住那个字),点它等于点开关;禁用时不接事件 */
   .sw{flex:none;position:relative;box-sizing:border-box;width:36px;height:20px;margin-left:28px;padding:0;border:1px solid var(--line);border-radius:999px;background:transparent}
-  .sw::before{content:"关";position:absolute;top:50%;right:calc(100% + 8px);transform:translateY(-50%);font-size:12px;font-weight:400;line-height:1;color:var(--text2);white-space:nowrap;pointer-events:none}
+  .sw::before{content:"关";position:absolute;top:-4px;right:-4px;height:26px;padding-right:calc(100% + 12px);font-size:12px;font-weight:400;line-height:26px;color:var(--text2);white-space:nowrap}
   .sw.on::before{content:"开"}
   .sw::after{content:"";position:absolute;top:50%;left:2px;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--text2);transition:transform .2s}
   .sw.on{border-color:var(--ink);background:var(--ink)}.sw.on::after{background:#fff;transform:translateX(16px)}
   .sw:disabled{border-color:var(--hairline);cursor:default}.sw:disabled::after{background:var(--text3)}
-  .sw:disabled::before{content:""}
+  .sw:disabled::before{content:"";pointer-events:none}
   .cell:has(#jos:disabled) .k::after{content:" 直接跳模式下不需要";font-size:11px;color:var(--text2)}
   .seg{flex:none;display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:none}
   .seg span{display:inline-flex;align-items:center;padding:3px 10px;border-radius:8px;font-size:12px;color:var(--text2)}

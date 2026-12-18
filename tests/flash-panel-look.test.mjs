@@ -114,7 +114,9 @@ test("问题框：批准在前（在左）、不批准在后，中英文都是�
   assert.ok(order(zh, 'data-ok="1">批准</button>', 'data-ok="0">不批准</button>'), "中文：批准不在前面了");
   for (const r of RULES) if (/\.btns|\.tint|button/.test(r.sel)) assert.ok(!/row-reverse|column-reverse|(^|;)\s*order\s*:/.test(r.body) || r.sel === ".ask .btns", `${r.sel} 会把两颗按钮的次序倒过来`);
   assert.ok(!/reverse/.test(decls(rulesFor(".ask .btns")[0].body)["flex-direction"] || ""), "问题框的按钮排反了");
-  assert.ok(!/(^|\n)\s*\.ask[^{]*button[^{]*\{[^}]*(pointer-events:\s*none|display:\s*none|visibility:\s*hidden)/.test(STYLE), "问题框里的按钮被藏起来或点不到了");
+  // 选择器里带 .tint / .gray / .btns / button / .primary / .ask 的所有规则（不管写在哪个 @media 里）都不许把按钮藏起来或点不到
+  // （没有问题时整个 .ask 空着就收起来：.ask:empty 不算）
+  for (const r of RULES) if (/\.tint|\.gray|\.btns|button|\.primary|\.ask/.test(r.sel) && !/:empty/.test(r.sel)) assert.ok(!/pointer-events:\s*none|display:\s*none|visibility:\s*hidden|opacity:\s*0(?![.\d])/.test(r.body), `${r.sel} 把问题框里的按钮藏起来或点不到了`);
   assert.ok(SRC.includes("    if (b.dataset.ok === '1') approveFps([fp], 'panel', ''); else rejectAsk(fp, 'panel');\n"), "批准 / 不批准点下去走的路变了");
 });
 
@@ -136,12 +138,23 @@ test("「开始 / 停止 / 继续」那颗按钮：点下去的三条路不变�
   for (const r of RULES) if (/\.primary/.test(r.sel)) assert.ok(!/display:\s*none|visibility:\s*hidden|pointer-events:\s*none|opacity:\s*0/.test(r.body), `${r.sel} 把主按钮藏起来了`);
 });
 
-test("开关上的「开 / 关」挪到开关左边，不扩大能点到的地方、禁用的开关不写字〔改坏：去掉 pointer-events:none〕", () => {
-  const sw = decls(rulesFor(".sw::before")[0].body);
-  assert.equal(sw["pointer-events"], "none");
-  assert.equal(sw["font-size"], "12px");
-  assert.match(sw.right, /^calc\(100% \+ /, "字不在开关外面");
+test("开关：画出来 36×20，但能点到的地方不比改前的 42×25 小；字在开关左边；禁用的开关不写字、不接事件〔改坏：把 .sw::before 的 pointer-events 或 height 改掉〕", () => {
+  const sw = Object.assign({}, ...rulesFor(".sw").map(r => decls(r.body)));
+  assert.equal(sw.width, "36px");
+  assert.equal(sw.height, "20px");
+  const b = decls(rulesFor(".sw::before")[0].body);
+  assert.notEqual(b["pointer-events"], "none", "开关外扩的点击区被关掉了");
+  assert.equal(b.position, "absolute");
+  assert.equal(b["font-size"], "12px");
+  // 点击区 = 伪元素：上下各比开关多 3px（开关边框 1px，top 从内边量），右边多 3px；高 ≥ 25
+  const px = s => parseFloat(String(s).replace("px", ""));
+  assert.ok(px(b.height) >= 25, `点击区高 ${b.height} 不到 25`);
+  assert.ok(-px(b.top) - 1 >= 2.5 && -px(b.top) - 1 + px(b.height) - 20 >= 2.5, "点击区上下没盖住开关");   // 向上多出 -top-1，向下多出 height-20-(-top-1)
+  assert.ok(-px(b.right) - 1 >= 2.5, "点击区右边没盖住开关外面");
+  // 字右边缘仍在开关左边 8px：padding-right = 内边宽(100%) + 右多出的 4px + 8px
+  assert.equal(b["padding-right"], "calc(100% + 12px)", "字的位置挪了");
   assert.equal(prop(".sw:disabled::before", "content"), '""');
+  assert.equal(prop(".sw:disabled::before", "pointer-events"), "none", "禁用的开关不该接事件");
   assert.equal(prop(".en .sw:disabled::before", "content"), '""');
 });
 

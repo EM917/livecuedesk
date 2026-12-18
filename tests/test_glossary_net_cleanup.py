@@ -114,11 +114,16 @@ def test_the_exemption_needs_every_one_of_its_conditions(stack, name, flags, exe
 
 
 def test_a_directory_handle_style_name_inside_the_net_is_never_exempt_for_other_events(probe, monkeypatch):
-    """只豁免 open：删、改名、建目录照旧（这几类自己就带目录句柄的处理在 _repo_glossary_path 里）。"""
+    """只豁免 open：改名照旧算命中。
+
+    喂一个 os.rename 事件 (源, 目标, -1, -1)：参数个数和 open 一样多，目标名里没有 w/a/x/+，
+    栈里两层也都造齐。这样如果判定函数不再先看「是不是 open」，它会把这条当成只读的相对路径而豁免，这条就红；
+    （以前喂只有两个参数的 os.remove，判定函数取第三个参数会抛错，被当成命中，改坏了也照样绿。）"""
     asked, hits = probe
     monkeypatch.chdir(REPO)
     net = _conftest()._glossary_net
     inner = _frame(shutil.__file__, "rmtree", _frame(pytest_pathlib.__file__, "rm_rf",
-                                                      lambda: net("os.remove", (ABSENT, None))))
+                                                      lambda: net("os.rename", (ABSENT, "b", -1, -1))))
     inner()
-    assert [(e, rel) for _t, e, rel in hits] == [("os.remove", ABSENT)]
+    assert [(e, n) for e, n, _a in asked] == [("os.rename", ABSENT)]    # 防空转：被判成命中、真的问到了
+    assert [(e, rel) for _t, e, rel in hits] == [("os.rename", ABSENT)]

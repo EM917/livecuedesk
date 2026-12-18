@@ -278,8 +278,11 @@ def _glossary_net(event, args):
         key = (os.environ.get("PYTEST_CURRENT_TEST", ""), event, rel)
         _GLOSSARY_NET["hits"].append(key)
         if key not in _GLOSSARY_NET["stacks"]:           # 只在命中时多记一份栈，不改任何用例过不过
-            import traceback
-            _GLOSSARY_NET["stacks"][key] = traceback.format_stack(limit=9)[:-1]
+            try:
+                import traceback
+                _GLOSSARY_NET["stacks"][key] = traceback.format_stack(limit=9)[:-1]
+            except Exception:
+                pass                                      # 记栈只是帮忙找人，出岔子不能影响被测代码
 
 
 sys.addaudithook(_glossary_net)

@@ -73,7 +73,8 @@
   // 挪来挪去的四样东西在哪：父元素、前一个和后一个兄弟（id；没有 id 的写第一个 class 或标签名；没有是 ""）
   function tagOf(n) { return n ? (n.id || String(n.getAttribute("class") || "").split(" ")[0] || n.tagName.toLowerCase()) : ""; }
   function placed(sel) {
-    var el = document.querySelector(sel);
+    // 假页面（tests/translate-no.test.mjs 的替身 document）没有 querySelector：当没找到
+    var el = typeof document.querySelector === "function" ? document.querySelector(sel) : null;
     return el ? { parent: tagOf(el.parentElement), next: tagOf(el.nextElementSibling), prev: tagOf(el.previousElementSibling) } : null;
   }
   window.__I18N_MEASURE = {

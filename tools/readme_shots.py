@@ -224,6 +224,7 @@ def _server(lang, tmp, *, viewers=None, alerts=False, flash=False):
     })
     if flash:
         server.config["flash_sale"] = _flash_state()
+        server.config["flash_remind_enabled"] = True       # 闪购卡片第三行「闪购提醒：开」，出厂就是开
     S._produce(server, lambda p: p._publish_selfcheck(_clean_checks()))
     return server
 

@@ -1927,6 +1927,19 @@ def test_tail_no_dot_before_the_streamer_when_there_is_no_elapsed_time(dom, name
     assert abs(handle["marginLeft"] - 8) <= 0.01, "主播名的左边距该是 8px {}".format(handle)
 
 
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_HOME.connecting_names())
+def test_home_connecting_status_word_and_streamer_are_8px_apart_in_the_mid_width_band(dom, name):
+    """860–1199 宽、连接中（第一次连接中、播到一半重连；没有已播时长）：状态词和主播名之间至少 8px（这一档有已播时长时只留 3px，
+    没有时长就该是 8px），不挤在一起；也没有「·」。"""
+    got = _mark(dom.scan(name), "rest")["one"]
+    text, handle = got["#status-text"], got['#status-text [translate="no"]']
+    assert _vis(text) and _vis(handle) and handle["text"].startswith("@"), (text, handle)
+    assert not _vis(got["#status-text .elapsed"]) and "·" not in text["text"], (text, got["#status-text .elapsed"])
+    assert abs(handle["marginLeft"] - 8) <= 0.01, "主播名的左边距该是 8px {}".format(handle)
+
+
 # ---- 12-16 设计补的几条：几何（逻辑部分在 tests/design-fixes.test.mjs） -------------------------------------------------
 
 @needs_chrome
@@ -2436,6 +2449,11 @@ def test_home_tile_area_opens_right_under_its_own_row_at_full_width(dom, name):
         need(_vis(label) and _fits_text(label) and label["width"] > 20, "「字幕译成」标签没露出、被截或太窄 {}".format(label))
         need(_vis(label) and label["left"] >= area["left"] - 1 and label["right"] <= area["right"] + 1 and label["top"] >= area["top"] - 1,
              "「字幕译成」标签出了展开区 {} / {}".format(label, area))
+        title, engine = one["#engine-title"], one["#engine-select"]     # 「翻译引擎」小标题：露着、字不截、在引擎下拉上面
+        need(_vis(title) and _fits_text(title) and title["width"] > 20, "「翻译引擎」小标题没露出、被截或太窄 {}".format(title))
+        need(_vis(title) and _vis(engine) and title["bottom"] <= engine["top"] + 1, "「翻译引擎」小标题该在引擎下拉上面 {} / {}".format(title, engine))
+        need(_vis(title) and title["left"] >= area["left"] - 1 and title["right"] <= area["right"] + 1 and title["top"] >= area["top"] - 1,
+             "「翻译引擎」小标题出了展开区 {} / {}".format(title, area))
     for sel_id in HM_AREA_WITHIN.get(key, ()):
         m = one[sel_id]
         need(_vis(m) and m["left"] >= area["left"] - 1 and m["right"] <= area["right"] + 1 and m["top"] >= area["top"] - 1,

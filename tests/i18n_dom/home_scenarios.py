@@ -13,7 +13,7 @@
 import time
 
 from tests.i18n_dom import scenarios as S
-from tests.i18n_dom.layout_scenarios import _sized, _tag
+from tests.i18n_dom.layout_scenarios import TAIL_STRIP_SEL, _live, _sized, _tag
 
 SIZES = S.SIZES
 # 卡片：key → (卡片按钮, 展开区)。顺序就是页面上的次序（设计 R5）
@@ -37,6 +37,7 @@ SUM_SIZES = {("base", "en"): ((420, 480), (599, 760), (600, 760), (859, 760), (8
 ERROR_SIZES = ((420, 480), (600, 760), (1000, 760), (1200, 800))
 BADURL_SIZES = ((420, 480), (1200, 800))
 OFFLINE_SIZES = ((1200, 800), (420, 480))
+CONNECTING_SIZES = ((1000, 760),)
 
 # 页面上量的东西。top：首页最上面（滚动位置 0）；reach：滚到看得见再量（点得到）；bottom：滚到最底
 TOP_ONE = ["#strip", ".strip-status", "#strip-wordmark", ".chips", "#lang-quick", "#lang-quick-zh", "#lang-quick-en", "#share-btn", "#flash-btn",
@@ -47,7 +48,7 @@ TOP_ONE = ["#strip", ".strip-status", "#strip-wordmark", ".chips", "#lang-quick"
            "#status-banner", ".banner-more", "#sc-summary", "#target-lang", "#target-lang-wrap", "#flash-panel", "#share-panel",
            "#engine-body", "#guard-body", "#watch-body", "#flash-area", "#share-area", "#sc-list", "#transcript-body", "#recap-body", "#disk-body",
            "#lang-body", "#engine-key", "#engine-save", "#guard-key-row", "#guard-key", "#guard-key-save", "#conditions", "#app-body", "#stage", "#flash-remind-card",
-           ".ctl-text"]
+           ".ctl-text", "#engine-title", "#engine-select"]
 TOP_ALL = [".tile", ".tile .tn", ".tile .tile-state", ".tile .tile-line", ".tile-area", "#records .set-row", "#records .set-name", "#records .set-value",
            ".recent-chip", ".sp-opt", "#sum-figs .fig", "#sum-figs .k", "#sum-figs .v", ".sum-acts .btn", ".cap"]
 REACH = ["#start-btn", "#selfcheck-verdict", "#lang-quick-zh", "#lang-quick-en", ".tile", "#records .set-row", ".recent-chip", "#clear-btn",
@@ -266,6 +267,29 @@ def offline_scenarios(tmp):
     return out
 
 
+def connecting_scenarios(tmp):
+    """860–1199 宽、连接中（没有已播时长：第一次连接中、播到一半重连各一份）：状态词和主播名之间要留 8px。"""
+    out = {}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        for kind in ("first", "re"):
+            for w, h in CONNECTING_SIZES:
+                name = "hm-connecting-{}".format(kind) + _tag(w, h, lang)
+                sc = _sized(base, name, w, h)
+                steps = [{"wait": 400}]
+                if kind == "first":
+                    config = sc["messages"][0]["config"]
+                    config["status"] = {"state": "connecting", "detail": ""}
+                    config.pop("session_started_at", None)
+                else:
+                    steps += [{"push": [{"type": "status", "state": "connecting", "detail": ""}]}, {"wait": 300}]
+                steps += [{"mark": "rest", "sel": TAIL_STRIP_SEL}]
+                sc["steps"] = steps
+                sc["scanAt"] = 1500
+                out[name] = sc
+    return out
+
+
 # ---- 名字表（测试和英文页扫描用） -------------------------------------------------------------------
 
 def base_names():
@@ -297,8 +321,12 @@ def offline_names():
     return ["hm-offline" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in OFFLINE_SIZES]
 
 
+def connecting_names():
+    return ["hm-connecting-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("first", "re") for w, h in CONNECTING_SIZES]
+
+
 def all_names():
-    return base_names() + tile_names() + row_names() + summary_names() + error_names() + badurl_names() + offline_names()
+    return base_names() + tile_names() + row_names() + summary_names() + error_names() + badurl_names() + offline_names() + connecting_names()
 
 
 def english_names():
@@ -307,6 +335,6 @@ def english_names():
 
 def build(tmp):
     out = {}
-    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, badurl_scenarios, offline_scenarios):
+    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, badurl_scenarios, offline_scenarios, connecting_scenarios):
         out.update(fn(tmp))
     return out

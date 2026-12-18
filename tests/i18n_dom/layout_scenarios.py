@@ -269,16 +269,7 @@ def sheet_scenarios(tmp):
                                {"mark": "open", "sel": SHEET_SEL, "all": ["#switch-confirm > *", "#switch-confirm .handle"]}]
                 sc["scanAt"] = 1800
                 out[name] = sc
-        with S.i18n.use(lang):
-            server = S._server(lang, tmp)
-            server.config["flash_sale"] = S.flash_state()
-            home = S._scenario("tmp", "desktop", lang, S._desktop_messages(server, lang))
-        for w, h in SHEET_SIZES:
-            name = "sheet-home-flash" + _tag(w, h, lang)
-            sc = _sized(home, name, w, h)
-            sc["steps"] = [{"wait": 300}, {"click": "#flash-btn"}, {"wait": 400}, {"mark": "open", "sel": SHEET_SEL}]
-            sc["scanAt"] = 1500
-            out[name] = sc
+        # 首页的闪购整列面板第三步起没有了（闪购改成模块卡片，见 home_scenarios.py 的 hm-tile-flash）；首页只剩上一场报警那一个整列面板，在 sheet_narrow_scenarios 里
     return out
 
 
@@ -335,7 +326,7 @@ def sheet_narrow_scenarios(tmp):
             server.config["alerts_enabled"] = True
             S._feed(server, S._alerts(3))
             home = S._scenario("tmp", "desktop", lang, S._desktop_messages(server, lang))
-        for which, click in (("flash", "#flash-btn"), ("alerts", "#alert-btn")):
+        for which, click in (("alerts", "#alert-btn"),):
             for w, h in HOME_COND_SIZES:
                 name = "sheet-home-cond-{}".format(which) + _tag(w, h, lang)
                 sc = _sized(home, name, w, h)
@@ -355,7 +346,7 @@ def sheet_late_names():
 
 
 def sheet_home_cond_names():
-    return ["sheet-home-cond-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("flash", "alerts") for w, h in HOME_COND_SIZES]
+    return ["sheet-home-cond-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("alerts",) for w, h in HOME_COND_SIZES]
 
 
 # ---- 当前字幕顶上的渐隐（设计第 17 条） -------------------------------------------------------------
@@ -704,7 +695,7 @@ def offline_names():
 
 
 def sheet_names():
-    return ["sheet-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("share", "switch", "home-flash") for w, h in SHEET_SIZES]
+    return ["sheet-{}".format(k) + _tag(w, h, lang) for lang in ("en", "zh") for k in ("share", "switch") for w, h in SHEET_SIZES]
 
 
 def armed_names():

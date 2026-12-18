@@ -1007,6 +1007,7 @@ def build(tmp):
                 out[small["name"]] = small
     for name, (base, target, pick) in HINTS.items():
         out[name] = with_target_hint(out[base], name, target, pick)
-    from tests.i18n_dom import layout_scenarios
+    from tests.i18n_dom import home_scenarios, layout_scenarios
     out.update(layout_scenarios.build(tmp))
+    out.update(home_scenarios.build(tmp))
     return out

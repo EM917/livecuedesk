@@ -45,8 +45,10 @@
               - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
     var vw = window.innerWidth, vh = window.innerHeight, hit = false, over = "";
     if (r.width > 0 && r.height > 0) {
-      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      if (cx >= 0 && cy >= 0 && cx < vw && cy < vh) {
+      // 比窗口还高 / 宽的（展开的闪购面板）：取它露在窗口里那一块的中心；整个在窗口里的照旧取自己的中心
+      var vl = Math.max(r.left, 0), vr = Math.min(r.right, vw), vt = Math.max(r.top, 0), vb = Math.min(r.bottom, vh);
+      var cx = (vl + vr) / 2, cy = (vt + vb) / 2;
+      if (vr > vl && vb > vt) {
         var top = document.elementFromPoint(cx, cy);
         hit = !!top && (top === el || el.contains(top));
         if (!hit && top) over = top.tagName.toLowerCase() + (top.id ? "#" + top.id : "") + (top.className && top.className.baseVal === undefined ? "." + String(top.className).split(" ")[0] : "");
@@ -64,6 +66,7 @@
              radBL: parseFloat(cs.borderBottomLeftRadius), radBR: parseFloat(cs.borderBottomRightRadius),     // 第二步收尾 15 条：圆角、大小写、下划线、框、字重、字色、外边距
              tt: cs.textTransform, td: cs.textDecorationLine, shadow: cs.boxShadow, fw: cs.fontWeight, color: cs.color,
              minH: parseFloat(cs.minHeight), display: cs.display, marginLeft: parseFloat(cs.marginLeft), marginRight: parseFloat(cs.marginRight), bg: cs.backgroundColor,
+             bs: cs.borderTopStyle, lh: parseFloat(cs.lineHeight), pos: cs.position,     // 第三步首页：灯的虚线、行高、定位
              text: (el.textContent || "").trim().slice(0, 60), cls: el.getAttribute("class") || "" };
   }
   window.__I18N_MEASURE = {
@@ -72,7 +75,7 @@
     // 滚到看得见再量（点得到的判断：用户可以滚过去）
     reach: function (sel) {
       return [].slice.call(document.querySelectorAll(sel)).map(function (el) {
-        if (el.getBoundingClientRect().width > 0) el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (el.getBoundingClientRect().width > 0) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });   // 瞬时：#history 上有 scroll-behavior: smooth，不关的话量的时候还没滚到
         return record(el);
       });
     }
@@ -100,7 +103,8 @@
     out.all = {};
     ((window.__SCENARIO || {}).measureAll || []).forEach(function (sel) { out.all[sel] = M.many(sel); });
     out.doc = { scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
-                bodyScrollWidth: document.body.scrollWidth };
+                bodyScrollWidth: document.body.scrollWidth, scrollHeight: document.documentElement.scrollHeight,
+                clientHeight: document.documentElement.clientHeight, scrollY: window.scrollY };
     out.marks = rec.marks || [];
     out.viewport = { width: window.innerWidth, height: window.innerHeight };
     var s = document.createElement("script");

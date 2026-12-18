@@ -191,12 +191,12 @@ There is one sign-in only. Opened from LiveCueDesk, the module always uses the s
 
 You switch it on with **Start** on the panel or in LiveCueDesk's Flash Sale panel. Start reloads the LIVE Manager page once; that is expected. While it runs, it:
 
-- **Restarts flash sales that have ended.** When a product's LIVE flash sale has ended, it clicks ⚡, sets the product up again as a recurring flash sale with the panel's Re-setup values, and clicks Start. It does not use Duplicate. The factory values are: All rounds 999 (capped at the stock the setup window shows for each variant), Limit per round 5, countdown 10 s, duration 10 min, 30 s between rounds. You can change them on the panel. In one run, one product is restarted at most 300 times.
+- **Restarts flash sales that have ended.** When a product's LIVE flash sale has ended, it clicks ⚡, sets the product up again as a recurring flash sale with the panel's Re-Setup Values, and clicks Start. It does not use Duplicate. The factory values are: All rounds 999 (capped at the stock the setup window shows for each variant), Limit per round 5, countdown 10 s, duration 10 min, 30 s between rounds. You can change them on the panel. In one run, one product is restarted at most 300 times.
 - **Restarts sales you ended with End.** Clicking End on a product does not keep it stopped; untick it on the panel instead.
 - **Starts flash sales that are ready.** It clicks Start on cards marked "ready to start".
 - **Clicks OK on the confirmation pop-up** that appears after Start, for each kind of pop-up you have approved. That includes the pop-up that appears when you click Start yourself: if that kind is approved and the pop-up stays open for about 3 seconds with nobody clicking it, it clicks OK for you.
 - **Publishes giveaways (off by default).** With **Auto-publish giveaways** switched on, it publishes the next ticked giveaway when the current one ends. A giveaway cannot be cancelled once it starts and viewers see it right away, so tick carefully.
-- **Sets up products with no rounds set (off by default).** With **Set up products with no rounds set** switched on, ticked products whose card shows ⚡ but no rounds or quantity are set up with the Re-setup values and started.
+- **Sets up products with no rounds set (off by default).** With **Set up products with no rounds set** switched on, ticked products whose card shows ⚡ but no rounds or quantity are set up with the Re-Setup Values and started.
 - **Scrolls the Buy now list** to find products that stopped, and, after it has gone through the list, clicks ↻ next to Buy now once in a while. It may type a product ID into the list's search box to check one product, then clears it.
 - **Clicks Retry** when the product list shows System error.
 
@@ -209,7 +209,7 @@ It does **not**:
 
 ### What needs your approval
 
-Before it sets up sales with a set of Re-setup values, clicks Start on "ready to start" cards, clicks a kind of confirmation pop-up, publishes a giveaway batch, or sets up products with no rounds set, you approve it **on the panel in the dedicated Chrome** ("Approve all for today" covers everything listed). Until then only that item waits. Approvals are recorded under the TikTok account that is signed in. They expire at the next 06:00, this Mac's time (approvals given between 04:00 and 05:59 last until the 06:00 after that), and when the signed-in account changes.
+Before it sets up sales with a set of Re-Setup Values, clicks Start on "ready to start" cards, clicks a kind of confirmation pop-up, publishes a giveaway batch, or sets up products with no rounds set, you approve it **on the panel in the dedicated Chrome** ("Approve All for Today" covers everything listed). Until then only that item waits. Approvals are recorded under the TikTok account that is signed in. They expire at the next 06:00, this Mac's time (approvals given between 04:00 and 05:59 last until the 06:00 after that), and when the signed-in account changes.
 
 LiveCueDesk shows how many items are waiting for approval, but it has no approve button.
 
@@ -222,7 +222,7 @@ After a cut-off time you set on the panel, it no longer sets up sales, clicks St
 The **Flash Sale** card (during a session, its cell in the top bar) turns yellow when something needs a person, for example: the page needs a sign-in or a captcha, the module is paused, a product has been stopped for over a minute without being restarted, the module's state has not updated for 15 seconds or cannot be read, or there is a new problem record. Its panel shows the module's state, each product's flash-sale state and its recent records.
 
 - **Start** takes two clicks: click once, then again within 6 seconds.
-- **Stop** and **Resume** take one click. Resume in LiveCueDesk appears only when the module is paused because you clicked Don't approve. If Stop cannot get through (the module is not answering, busy or reloading the page), it is tried again every 3 seconds for up to 30 seconds. If the LIVE Manager page is showing a browser dialog box (the kind that freezes the page), Stop cannot be used from here until someone dismisses it in the dedicated Chrome. The module never opens such a dialog itself.
+- **Stop** and **Resume** take one click. Resume in LiveCueDesk appears only when the module is paused because you clicked Don’t Approve. If Stop cannot get through (the module is not answering, busy or reloading the page), it is tried again every 3 seconds for up to 30 seconds. If the LIVE Manager page is showing a browser dialog box (the kind that freezes the page), Stop cannot be used from here until someone dismisses it in the dedicated Chrome. The module never opens such a dialog itself.
 - **Open Flash Sale Helper** starts the background program if it is not running.
 - Quitting, restarting or updating LiveCueDesk does not stop the module. To quit it, press ⌘Q in the dedicated Chrome; the background program quits with it.
 - Each Start, Stop and Resume sent from LiveCueDesk is recorded on this computer in `logs/actions-YYYYMMDD.jsonl`.

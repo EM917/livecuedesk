@@ -281,15 +281,15 @@ test("字对底 4.5:1、控件边和灯 3:1；固定浅色，不用毛玻璃、c
 const CATALOG = between(SRC, "/* EN-CORE BEGIN */", "/* EN-CATALOG END */");
 const toEn = new Function(`${CATALOG}\nreturn makeToEn(EN_TEXT, EN_PAT);`)();
 
-test("英文表 C9–C18：按钮、标题、设置行名是 Title Case，弯撇号；引用它们的整句一个字不动〔改坏：Read List 改回 Read list〕", () => {
+test("英文表 C9–C18：按钮、标题、设置行名是 Title Case，弯撇号；引用它们的整句跟着用同样的大小写〔改坏：Read List 改回 Read list〕", () => {
   const want = { "加载全部商品": "Load All", "读取列表": "Read List", "清空批准": "Clear Approvals", "今天都批准": "Approve All for Today", "续开设置": "Restart Settings",
     "重新设置用": "Re-Setup Values", "临时使用": "Use for Now", "保存为默认": "Save as Default", "截止时间": "Cut-Off Time", "不批准": "Don’t Approve" };
   for (const [zh, en] of Object.entries(want)) assert.equal(toEn(zh), en, zh);
   assert.equal(toEn("闪购"), "Auto-restart", "面板标题照旧");
   assert.ok(fnBody("renderApprovals").includes("`Approve All for Today (${M})`"));
-  // 整句照旧（第二节 7：只改按钮、标题、行名本身）
-  assert.equal(toEn("列表还没读到:点「读取列表」,或者自己打开一次 Giveaway 面板"), 'List not read yet: click "Read list" or open the Giveaway panel once yourself');
-  assert.equal(toEn("⏰ 已清除截止时间"), "⏰ Cut-off time cleared");
+  // 引用按钮名的整句跟着改（合并单 2c：和按钮上的字大小写一致）
+  assert.equal(toEn("列表还没读到:点「读取列表」,或者自己打开一次 Giveaway 面板"), 'List not read yet: click "Read List" or open the Giveaway panel once yourself');
+  assert.equal(toEn("⏰ 已清除截止时间"), "⏰ Cut-Off Time cleared");
 });
 
 test("C8：问题框标题去掉 🙋（灯画在样式里），切英文时照样翻；日志那句带 🙋 的一字不变〔改坏：把正则改回只认带 🙋 的〕", () => {

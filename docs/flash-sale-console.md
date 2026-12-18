@@ -30,7 +30,7 @@ The card (during a session, the cell in the top bar) turns yellow, with a yellow
 | **Open Flash Sale Helper** | If the module is not running, starts its background program (`node flash/launcher.mjs`), which opens the dedicated Chrome. Waits up to 40 seconds for it to answer. If it is already running, it does nothing more. |
 | **Start** | Two clicks: click once, then again within 6 seconds. Same as Start on the module's panel: the page reloads once, then stopped sales are restarted one by one. |
 | **Stop** | One click. Same as Stop on the panel. If it cannot get through, it is tried again every 3 seconds for up to 30 seconds. If the LIVE Manager page is showing a browser dialog box (the kind that freezes the page), Stop cannot be used from here until someone dismisses it in the dedicated Chrome. The module never opens such a dialog itself. |
-| **Resume** | One click, after the module paused because you clicked Don't approve on the panel. |
+| **Resume** | One click, after the module paused because you clicked Don’t Approve on the panel. |
 
 None of them creates a flash sale, changes a price, adds a product or approves anything. Each one is recorded on this computer in `logs/actions-YYYYMMDD.jsonl`, and the module keeps its own record of it.
 

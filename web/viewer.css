@@ -199,7 +199,16 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 /* 报警多了在自己的框里滚（V4）：以前没有高度上限，15 条报警时下面的字幕区只剩 12px 高 */
 /* 列表两边各伸出 16px 再各补回 16px 内边距：取消按钮的 -14px 外边距（让 44px 的点击区贴着右边缘）落在列表自己的内边距里，
    不再把列表撑出 14px 的横向滚动（页面扫描 ph-* 量出来的：往旁边一划，卡片整体左移，分级小标签被切掉一半） */
-.alert-list { max-height: 40vh; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px -16px 0; padding: 0 16px; }
+/* 上限跟屏高挂钩（补改必 2）：先写 vh 的（老浏览器认），再写 dvh 的（Safari 15.4 起认）。640 = 有一条常驻提示时，顶栏、提示、抬头、
+   字幕区 160、弹幕行、底栏加起来的高；屏越矮列表越先缩，但不矮过 144px（滚动条里还看得到一条半），不高过 40vh。
+   不改回 overflow:hidden：最坏数据会被裁掉 */
+.alert-list { max-height: 40vh; max-height: clamp(144px, calc(100vh - 640px), 40vh); max-height: clamp(144px, calc(100dvh - 640px), 40vh);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px -16px 0; padding: 0 16px; }
+/* 列表装不下、要在里面滚时（viewer.js paintAlertFade 加 .more）：上下各 24px 静态渐隐，表示上下还有；内边距同样 24px，
+   滚到头时第一条、最后一条不落在渐隐里。装得下的时候不画，也不占这 48px */
+.alert-list.more { padding-top: 24px; padding-bottom: 24px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .alert-item { padding: 8px 0 10px; border-top: 1px solid var(--hairline); }
 .alert-item:first-child { border-top: 0; }
 .alert-head { display: flex; align-items: center; gap: 8px; min-height: var(--h-chip); }
@@ -249,7 +258,10 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 /* flex: 1 1 0 + height: 0 + min-height: 160px：字幕区对 .main 的最小高度只贡献 160px。以前 flex: 1 1 auto，字幕区（overflow:auto）
    整段内容的高度被算进 .main 的 min-height:auto，.main 和 body 一起被撑到几千像素，字幕区不再是滚动容器、整页在滚，
    viewer.js 给它设的 scrollTop 没处可滚，直播中不会自动跟到最新一句（离屏验 WKWebView 390×844 量到：字幕区高 5950 = 内容高 5950） */
-.caption-section { flex: 1 1 0; height: 0; min-height: 160px; overflow-y: auto; padding: 0 16px 8px; -webkit-overflow-scrolling: touch; background: var(--bg); }
+/* 顶上 24px 静态渐隐（补改三.1，同主窗口的历史）：往上滚走的那一条不被抬头下面那道线横着切开；padding-top 24px，滚到最顶时
+   第一条不落在渐隐里。-webkit- 前缀带上（Safari 15.4 要）。只是遮罩，不改滚动的任何数 */
+.caption-section { flex: 1 1 0; height: 0; min-height: 160px; overflow-y: auto; padding: 24px 16px 8px; -webkit-overflow-scrolling: touch; background: var(--bg);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px); mask-image: linear-gradient(to bottom, transparent, #000 24px); }
 /* 一条：第一行时间 · 语言码，右边是「重译」；下面译文、原文。「重译」在 DOM 里排最后（先读字、后读按钮），用网格摆到第一行右边 */
 .cap-item {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px;
@@ -268,7 +280,7 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
   grid-column: 2; grid-row: 1; align-self: center;
   min-width: var(--h-control); height: var(--h-control); margin: -7px -6px -7px 0; padding: 0 6px;
   border: none; background: transparent; cursor: pointer;
-  font-size: var(--fs-label); color: var(--text-2);
+  font-size: var(--fs-label); color: var(--text-2); text-align: right;
   text-decoration: underline; text-decoration-color: var(--line-control); text-underline-offset: 2px;
   white-space: nowrap;
 }
@@ -310,7 +322,10 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 /* overflow-anchor:none（F6）：贴底跟随和「翻上去时从顶上裁掉一条、把 scrollTop 减回去」都由 viewer.js
    自己做。浏览器自带的滚动锚定（Chromium 有；10-22 在 macOS 的 WKWebView 里看，WebKit 也有）再调一遍
    就会减两次。关掉之后只剩脚本这一处在调，不随浏览器变 */
-.comment-list { max-height: 34vh; overflow-y: auto; overflow-anchor: none; padding: 0 16px 8px; -webkit-overflow-scrolling: touch; }
+/* 高度跟屏高挂钩（同 .alert-list 的规矩）：一屏放得下时整页不滚，放不下时列表先缩；顶上 24px 静态渐隐（同主窗口的弹幕列表） */
+.comment-list { max-height: 34vh; max-height: clamp(96px, calc(100vh - 760px), 34vh); max-height: clamp(96px, calc(100dvh - 760px), 34vh);
+  overflow-y: auto; overflow-anchor: none; padding: 0 16px 8px; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px); mask-image: linear-gradient(to bottom, transparent, #000 24px); }
 .cmt-item { padding: 8px 0; border-top: 1px solid var(--hairline); }
 .cmt-item:first-child { border-top: none; }
 .cmt-head { font-size: var(--fs-label); color: var(--text-2); word-break: break-word; }

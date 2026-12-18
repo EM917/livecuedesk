@@ -37,11 +37,11 @@ test("连接状态胶囊：短写法，{n} 填上秒数", () => {
   assert.equal(V.statusText("reconnecting"), "Reconnecting in 0 sec…");
   // 被拒的几种拆成两半（新界面）：前半句在顶栏和取景框标题，后半句（该怎么办）是取景框第二行；用 “ · ” 接起来就是原来的整句
   assert.equal(V.statusText("denied"), "Link expired");
-  assert.equal(V.statusNext("denied"), "Ask for a new QR code");
-  assert.equal(V.statusText("denied") + " · " + V.statusNext("denied"), "Link expired · Ask for a new QR code");
+  assert.equal(V.statusNext("denied"), "Ask the operator for a new QR code");
+  assert.equal(V.statusText("denied") + " · " + V.statusNext("denied"), "Link expired · Ask the operator for a new QR code");
   // 地址栏和这台手机上都没有口令：链接并没有失效，不和 4401 共用 denied（顺延事项，#148 / D5 的后果）
   assert.equal(V.statusText("nokey"), "No access key");
-  assert.equal(V.statusNext("nokey"), "Scan the QR code");
+  assert.equal(V.statusNext("nokey"), "Scan the QR code again");
   assert.ok(wholeStatus("nokey").length <= wholeStatus("denied").length, "整句放得下（R4）");
   assert.equal(V.statusText("full"), "Full (12 max)");
   assert.equal(V.statusNext("full"), "Try again later");

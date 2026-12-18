@@ -48,7 +48,7 @@ const px = (v) => {
 const WHOLE = {
   zh: { denied: "链接已失效，请向中控要新的二维码", nokey: "手机上没有同看钥匙，请重新扫码",
         full: "同看人数已满（12 人），稍后再试", off: "中控已关闭手机同看" },
-  en: { denied: "Link expired · Ask for a new QR code", nokey: "No access key · Scan the QR code",
+  en: { denied: "Link expired · Ask the operator for a new QR code", nokey: "No access key · Scan the QR code again",
         full: "Full (12 max) · Try again later", off: "Operator stopped sharing" },
 };
 const SEP = { zh: "，", en: " · " };
@@ -289,16 +289,34 @@ for (const lang of ["zh", "en"]) {
     assert.equal(state.textContent, say(0));
     page.push(cmt(6));
     assert.equal(state.textContent, say(1));
-    // 这台手机断开：不知道弹幕的情况，空心灯、「未连接」，「新 N 条」照旧
+    // 这台手机断开：不知道弹幕的情况，空心灯、状态字留空（补改：「未连接」会被读成中控那边坏了），「新 N 条」照旧
     page.close(1006);
     assert.equal(lamp.className, "lamp");
-    assert.equal(state.textContent, lang === "en" ? "Not connected · 1 new" : "弹幕未连接 · 新 1 条");
+    assert.equal(state.textContent, lang === "en" ? "1 new" : "新 1 条");
     // 重新连上（新的一场回放）：清零
     page.fireReconnect();
     page.push({ type: "viewer_hello", ok: true, ts: T, share_since: 0, viewers: 1, max_viewers: 12, read_only: true, replay_len: 0 });
     assert.equal(state.textContent, say(0));
     page.push({ type: "comment_source", backend: "unavailable" });
     assert.equal(lamp.className, "lamp warn");
+  });
+}
+
+// 补改（设计 一.3）：这台手机自己没连着时，弹幕行的状态字留空。主窗口里「未连接」专指弹幕那一路断了，手机上同一句话指的是手机自己掉线，
+// 读起来像中控那边坏了；顶栏已经用灯和字说了手机没连上。只换 viewer.js 里那一处三元表达式的 idle，COMMENT_SOURCE_TEXT 表不动
+for (const lang of ["zh", "en"]) {
+  test(lang + "：手机自己断开时弹幕行的状态字是空的（不写「未连接」），连着、弹幕源 idle 时那句照旧", () => {
+    const page = hello(runViewer({ lang }));
+    const state = page.el("comment-state");
+    page.push({ type: "comment_source", backend: "idle" });
+    assert.equal(state.textContent, lang === "en" ? "Not connected" : "弹幕未连接", "手机连着、弹幕源没连：表里那句照旧");
+    page.push({ type: "comment_source", backend: "live" });
+    page.close(1006);
+    assert.equal(state.textContent, "", "手机自己断开、一条新弹幕也没有：整句留空");
+    assert.ok(!/未连接|Not connected/.test(state.textContent));
+    assert.equal(page.el("comment-lamp").className, "lamp", "灯是空心的");
+    assert.match(VIEWER_JS, /connState === "connecting" \? COMMENT_SOURCE_TEXT\.connecting : ""/, "viewer.js 里断开时用空串，不是表里的 idle");
+    assert.match(VIEWER_JS, /idle: L\("弹幕未连接", "Not connected"\)/, "COMMENT_SOURCE_TEXT 表本身一个字没改");
   });
 }
 
@@ -340,8 +358,8 @@ test("顶上有标志和字标；底栏贴底；缓存号跟着改了（viewer.c
   assert.equal(decls(".bottom-bar").position, "sticky");
   assert.equal(decls(".bottom-bar").bottom, "0");
   assert.equal(decls(".top-bar").position, "sticky");
-  assert.match(VIEWER_HTML, /href="\/v\/viewer\.css\?v=11"/);
-  assert.match(VIEWER_HTML, /src="\/v\/viewer\.js\?v=11"/);
+  assert.match(VIEWER_HTML, /href="\/v\/viewer\.css\?v=12"/);
+  assert.match(VIEWER_HTML, /src="\/v\/viewer\.js\?v=12"/);
 });
 
 // ---- 最怕 5：不多露 --------------------------------------------------------------------------------
@@ -359,7 +377,7 @@ const PHONE_IDS = [
 test("（最怕 5）手机页的元素清单一个不多；只加载自己的样式和脚本", () => {
   assert.deepEqual(htmlElements().map((e) => e.id).sort(), PHONE_IDS.slice().sort());
   const links = VIEWER_HTML.match(/(?:href|src)="[^"]*"/g);
-  assert.deepEqual(links, ['href="/v/icon.png?v=2"', 'href="/v/viewer.css?v=11"', 'src="/v/viewer.js?v=11"']);
+  assert.deepEqual(links, ['href="/v/icon.png?v=2"', 'href="/v/viewer.css?v=12"', 'src="/v/viewer.js?v=12"']);
   assert.equal((VIEWER_HTML.match(/<script\b/g) || []).length, 1);
   assert.ok(!/<form\b|<input\b|<select\b|<textarea\b|<iframe\b/.test(VIEWER_HTML), "手机页没有输入框和表单：只看");
 });

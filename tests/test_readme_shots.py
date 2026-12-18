@@ -66,6 +66,20 @@ def test_readme_data_is_fictional_and_the_english_set_has_no_chinese(built):
     assert all(m["src_lang"] == "es" for m in live if m["type"] == "caption")
 
 
+def test_the_home_scene_has_the_flash_card_in_a_calm_state(built):
+    """首页五张卡片里有「闪购」：只有头两个商品（一个在闪购、一个在两轮之间）、没有记录、没有卡住的，
+    所以不是「要处理」；别的场景不带闪购状态（直播那几张的顶栏不多一格）。"""
+    for lang in R.LANGS:
+        flash = _hello(built[lang]["home"])["flash_sale"]
+        assert [p["state"] for p in flash["products"]] == ["live", "between_rounds"], flash["products"]
+        assert not flash["alerts"] and flash["attention"] == [], flash
+        for name, sc in built[lang].items():
+            if name != "home" and sc["page"] == "desktop":
+                assert "flash_sale" not in _hello(sc), (lang, name)
+    for row in R._flash_state()["products"]:
+        assert row["title"].endswith("(Fictional)")                 # 样例商品的名字一看就是虚构的
+
+
 def test_scenes_are_the_clean_state(built):
     """README 的图不带提示条：自检全绿、没有持续提示、没有识别积压、没有报警。"""
     for lang in R.LANGS:
@@ -197,20 +211,45 @@ def test_the_pre_shot_check_catches_what_the_readme_must_not_show():
     home = _facts(status="Ready", caps=0, startPanel=True, commentPanel=False, liveBar=False,
                   brandTag=False, expanded={"lang-head": False, "guard-head": False,
                                             "transcript-head": False},
+                  tiles=list(R.HOME_TILES), tilesSel=[], stripChips=[], wordmark=True,
+                  summaryCard=False, verdict=R.VERDICT_OK["en"],
                   viewport={"width": R.HOME_SIZE[0], "height": R.HOME_SIZE[1]})   # 首页这一张视口更高
     assert R.problems("home", "en", home) == []
     assert R.problems("home", "en", dict(home, expanded=dict(home["expanded"], **{"guard-head": True})))
     assert R.problems("home", "en", dict(home, expanded=dict(home["expanded"], **{"transcript-head": True})))
-    # 设置分组七行时一屏放不下：最后一行被底部版权行盖住的图不能进 README，滚得太多（放不下）也不行
-    assert R.problems("home", "zh", dict(home, status="待机", settingsCovered=0, scrolled=14)) == []
-    assert R.problems("home", "zh", dict(home, status="待机", settingsCovered=11.5))
-    assert R.problems("home", "zh", dict(home, status="待机", scrolled=R.HOME_MAX_SCROLL + 1))
-    lang_open = dict(home, status="待机", langBody=True, scrolled=113,        # 设置那一张本来就滚得远
+    # 首页新结构（取景框、五张模块卡片、记录与系统）：卡片一张都不能展开 / 选中，数目和次序对，状态条上没有
+    # 手机同看和闪购的小格，有 LiveCueDesk 字标，取景框右上角是全绿的自检结论，没有上一场的小结卡片
+    assert R.HOME_TILES == ["engine-head", "guard-head", "watch-head", "flash-tile", "share-tile"]
+    assert R.problems("home", "en", dict(home, expanded=dict(home["expanded"], **{"share-tile": True})))
+    assert R.problems("home", "en", dict(home, expanded=dict(home["expanded"], **{"flash-tile": True})))
+    assert R.problems("home", "en", dict(home, expanded=dict(home["expanded"], **{"recap-head": True})))
+    assert R.problems("home", "en", dict(home, tilesSel=["engine-head"]))
+    assert R.problems("home", "en", dict(home, tiles=R.HOME_TILES[:4]))                # 少了「手机同看」
+    assert R.problems("home", "en", dict(home, tiles=R.HOME_TILES[:3] + R.HOME_TILES[4:]))   # 少了「闪购」
+    assert R.problems("home", "en", dict(home, tiles=R.HOME_TILES[::-1]))              # 次序不对
+    assert R.problems("home", "en", dict(home, stripChips=["share-btn"]))
+    assert R.problems("home", "en", dict(home, stripChips=["flash-btn"]))
+    assert R.problems("home", "en", dict(home, wordmark=False))
+    assert R.problems("home", "en", dict(home, summaryCard=True))
+    assert R.problems("home", "en", dict(home, verdict="2 warnings"))
+    assert R.problems("home", "en", dict(home, verdict="Checking…"))
+    assert R.problems("home", "zh", dict(home, status="待机", verdict=R.VERDICT_OK["zh"])) == []
+    assert R.problems("home", "zh", dict(home, status="待机", verdict=R.VERDICT_OK["en"]))
+    # 记录与系统五行一屏放不下时：最后一行被底部版权行盖住的图不能进 README，滚得太多（放不下）也不行
+    assert R.problems("home", "zh", dict(home, status="待机", verdict=R.VERDICT_OK["zh"],
+                                         recordsCovered=0, scrolled=14)) == []
+    assert R.problems("home", "zh", dict(home, status="待机", verdict=R.VERDICT_OK["zh"], recordsCovered=11.5))
+    assert R.problems("home", "zh", dict(home, status="待机", verdict=R.VERDICT_OK["zh"],
+                                         scrolled=R.HOME_MAX_SCROLL + 1))
+    lang_open = dict(home, status="待机", langBody=True, scrolled=113,        # 界面语言那一张本来就滚得远
                      expanded=dict(home["expanded"], **{"lang-head": True}),
                      viewport={"width": R.DESKTOP[0], "height": R.DESKTOP[1]})   # 这一张仍是 1000×760
-    assert R.problems("home", "zh", dict(home, status="待机", viewport=lang_open["viewport"]))   # 首页视口不对要报
+    assert R.problems("home", "zh", dict(home, status="待机", verdict=R.VERDICT_OK["zh"],
+                                         viewport=lang_open["viewport"]))   # 首页视口不对要报
     assert R.problems("settings-language", "zh", lang_open) == []
-    assert R.problems("settings-language", "zh", dict(lang_open, settingsCovered=9))
+    assert R.problems("settings-language", "zh", dict(lang_open, recordsCovered=9))
+    assert R.problems("settings-language", "zh", dict(lang_open, tilesSel=["guard-head"]))
+    assert R.problems("settings-language", "zh", dict(lang_open, stripChips=["flash-btn"]))
     assert R.problems("live", "en", _facts(cut=["span#status-text：Live · @luna.de…"]))
     assert R.problems("live", "en", _facts(clipped=["19:57:30 ES Hoy les…"]))
     # 浮层那两张：弹幕列收起（右上角留入口）、弹幕已经到了；列开着就是没收起，浮层会盖住它的左半边

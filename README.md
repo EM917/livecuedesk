@@ -273,7 +273,7 @@ Different accounts sending the same sentence are not flagged, because that is us
 
 During a session, a line at the top of the window counts what you have not looked at yet, for example "2 items to review · 1 unclear".
 
-A flagged comment gets a bar on its left edge: red when a rule matched clearly, yellow when the rules are not sure. A rule you have not confirmed makes an yellow bar at most, even on a clear match. The threat and report rules that come with the app are mostly confirmed. The rest, insults for example, stay yellow until you confirm them.
+A flagged comment gets a bar on its left edge: red when a rule matched clearly, yellow when the rules are not sure. A rule you have not confirmed makes a yellow bar at most, even on a clear match. The threat and report rules that come with the app are mostly confirmed. The rest, insults for example, stay yellow until you confirm them.
 
 Comment Review only reads: it cannot delete comments or mute anyone, and phones do not show it. It is on by default, and its rules run on your computer without any model. To turn it off, go to Comment Review. For confirming rules, marking viewers, the optional Claude review and the rules folder, see [docs/comment-review.md](docs/comment-review.md).
 

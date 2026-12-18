@@ -255,8 +255,9 @@ def test_flash_sale_sends_requests_only_from_fetch_status_and_post_control():
 def test_pipeline_flash_sends_no_requests_of_its_own():
     """字样检查：app/pipeline_flash.py 手里拿着闪购控制地址（`_flash_ctl_base`），它只许把地址交给 `_flash_post`
     （也就是 flash_sale.post_control）去发，自己不许发请求：不能拿它拼上 "/approve" 之类再用 aiohttp 会话或
-    aiohttp.request 发出去。只认 aiohttp 会话和 aiohttp.request；用 urllib 之类别的库发，或者用别处传进来的会话发，
-    这条认不出。「调 `_flash_post` 的只有停止和开始/继续」由
+    aiohttp.request 发出去。这条只认 aiohttp 会话和 aiohttp.request；用 urllib 之类别的库发、用别处传进来的会话发，
+    由紧跟着的 test_pipeline_flash_hands_the_control_address_only_to_flash_post（看「地址去哪了」）挡。两条都是字样检查，
+    挡不住 `getattr(self, "_flash_ctl_base")` 这种拿字符串取的。「调 `_flash_post` 的只有停止和开始/继续」由
     test_only_the_flash_modules_can_reach_the_control_address_and_only_with_three_actions 钉着。"""
     via_session = ("import aiohttp\n"
                    "class Pipeline:\n"
@@ -270,6 +271,118 @@ def test_pipeline_flash_sends_no_requests_of_its_own():
     assert _session_requests(via_session) == {("sneaky", "post")}                    # 防空转：这把扫描认得出会话上的 POST
     assert _session_requests(via_request) == {("sneaky", "aiohttp.request")}         # 防空转：也认得出 aiohttp.request
     assert _session_requests(_app_sources()["app/pipeline_flash.py"]) == set()
+
+
+FLASH_ADDRESS_NAMES = ("_flash_ctl_base", "CONTROL_BASE")
+
+
+def _control_address_scan(source):
+    """字样检查：pipeline_flash.py 里「闪购控制地址」（`_flash_ctl_base`、`CONTROL_BASE`）出现的每个地方。
+    只放行两类：`_init_flash_sale` 里那句 `self._flash_ctl_base = flash_sale.CONTROL_BASE`；以及 `self._flash_post(...)`
+    的参数本身就是 `self._flash_ctl_base`（位置参数、关键字参数都行；拼成 `self._flash_ctl_base + "/x"` 的不行）。
+    认三种写法：属性（self._flash_ctl_base、flash_sale.CONTROL_BASE）、名字（`from … import CONTROL_BASE` 之后直接用，
+    含 `as` 别名）、import 语句里的名字本身（import 算违规）。所在函数是语法树里最近的 def，在最外层记 MODULE_LEVEL。
+    返回 (总出现次数, 违规 [(名字, 所在函数, 行号)] 排序列表, 放行的赋值句数, 放行的 _flash_post 参数个数)。"""
+    tree = ast.parse(source)
+    names = set(FLASH_ADDRESS_NAMES)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.alias) and node.name in FLASH_ADDRESS_NAMES and node.asname:
+            names.add(node.asname)
+
+    def is_self_attr(node, attr):
+        return isinstance(node, ast.Attribute) and node.attr == attr and isinstance(node.value, ast.Name) \
+            and node.value.id == "self"
+
+    allowed, assigns, post_args = set(), [0], [0]
+    seen = []                                           # [(节点id, 名字, 所在函数, 行号)]
+
+    def walk(node, func):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            func = node.name
+        if isinstance(node, ast.Assign) and func == "_init_flash_sale" and len(node.targets) == 1 \
+                and is_self_attr(node.targets[0], "_flash_ctl_base") \
+                and isinstance(node.value, ast.Attribute) and node.value.attr == "CONTROL_BASE" \
+                and isinstance(node.value.value, ast.Name) and node.value.value.id == "flash_sale":
+            allowed.update((id(node.targets[0]), id(node.value)))
+            assigns[0] += 1
+        elif isinstance(node, ast.Call) and is_self_attr(node.func, "_flash_post"):
+            for arg in list(node.args) + [kw.value for kw in node.keywords]:
+                if is_self_attr(arg, "_flash_ctl_base"):
+                    allowed.add(id(arg))
+                    post_args[0] += 1
+        if isinstance(node, ast.Attribute) and node.attr in names:
+            seen.append((id(node), node.attr, func, node.lineno))
+        elif isinstance(node, ast.Name) and node.id in names:
+            seen.append((id(node), node.id, func, node.lineno))
+        elif isinstance(node, ast.alias) and node.name in FLASH_ADDRESS_NAMES:
+            seen.append((id(node), node.name, func, node.lineno if hasattr(node, "lineno") else 0))
+        elif isinstance(node, ast.alias) and node.asname in names:
+            seen.append((id(node), node.asname, func, node.lineno if hasattr(node, "lineno") else 0))
+        for child in ast.iter_child_nodes(node):
+            walk(child, func if func else MODULE_LEVEL)
+
+    walk(tree, MODULE_LEVEL)
+    stray = sorted((name, func, line) for nid, name, func, line in seen if nid not in allowed)
+    return len(seen), stray, assigns[0], post_args[0]
+
+
+def _stray_control_address(source):
+    """返回 (控制地址总出现次数, 不在放行处的违规 [(名字, 所在函数, 行号)] 排序列表)。放行规则见 _control_address_scan。"""
+    total, stray, _, _ = _control_address_scan(source)
+    return total, stray
+
+
+LEGIT_PIPELINE = ("class Pipeline:\n"
+                  "    def _init_flash_sale(self):\n"
+                  "        self._flash_ctl_base = flash_sale.CONTROL_BASE\n"
+                  "    async def stop(self, t):\n"
+                  "        return await self._flash_post('stop', t, self._flash_ctl_base)\n"
+                  "    async def go(self, t):\n"
+                  "        return await self._flash_post('go', t, base=self._flash_ctl_base)\n")
+
+
+def test_pipeline_flash_hands_the_control_address_only_to_flash_post():
+    """字样检查：app/pipeline_flash.py 拿着闪购控制地址（`_flash_ctl_base`，来自 flash_sale.CONTROL_BASE），
+    只许交给 `_flash_post` 去发。这条不看「用什么发」，看「地址去哪了」：这两个名字只许出现在 `_init_flash_sale`
+    里那句赋值，和 `self._flash_post(...)` 的参数本身；存到别的属性、传给别的函数、拼上 "/approve" 再发、
+    别处重新赋值、`from … import CONTROL_BASE` 直接引入，不管用 aiohttp、urllib 还是别处传来的会话发，都红。
+    和上一条一样是字样检查，挡不住 `getattr(self, "_flash_ctl_base")` 这种拿字符串取的。"""
+    total, stray, assigns, post_args = _control_address_scan(LEGIT_PIPELINE)
+    assert (total, stray, assigns, post_args) == (4, [], 1, 2)      # 防空转：合法写法认得出、不误报
+
+    base = LEGIT_PIPELINE.count("\n")
+    ADDR = "self._flash_ctl_base"
+    cases = {                                                         # 名字：(追加的方法体, [(违规名字, 体内第几行)])
+        "q1": (["async with aiohttp.ClientSession() as s:", f"    await s.post({ADDR} + '/approve')"],
+               [("_flash_ctl_base", 2)]),
+        "q2": ([f"await aiohttp.request('POST', {ADDR} + '/approve')"], [("_flash_ctl_base", 1)]),
+        "q3": ([f"urlopen(Request({ADDR} + '/approve', method='POST'))"], [("_flash_ctl_base", 1)]),
+        "q4": ([f"await self.some_session.post({ADDR} + '/approve')"], [("_flash_ctl_base", 1)]),
+        "q5": (["from aiohttp import ClientSession", "async with ClientSession() as s:",
+                f"    await s.post({ADDR} + '/approve')"], [("_flash_ctl_base", 3)]),
+        "q6": (["s = aiohttp.ClientSession()", f"await s.post({ADDR} + '/approve')"], [("_flash_ctl_base", 2)]),
+        "q7": (["self._sess = aiohttp.ClientSession()", f"await self._sess.post({ADDR} + '/approve')"],
+               [("_flash_ctl_base", 2)]),
+        "存到别的属性": ([f"self._other = {ADDR}"], [("_flash_ctl_base", 1)]),
+        "传给别的函数": ([f"helper({ADDR})"], [("_flash_ctl_base", 1)]),
+        "别处重新赋值": (["self._flash_ctl_base = 'http://127.0.0.1:9334/approve'"], [("_flash_ctl_base", 1)]),
+        "参数里拼地址": ([f"self._flash_post('stop', t, {ADDR} + '/approve')"], [("_flash_ctl_base", 1)]),
+        "直接引入名字": (["from .flash_sale import CONTROL_BASE", "x = CONTROL_BASE + '/approve'"],
+                    [("CONTROL_BASE", 1), ("CONTROL_BASE", 2)]),
+        "别名引入": (["from .flash_sale import CONTROL_BASE as CB", "x = CB + '/approve'"],
+                  [("CB", 2), ("CONTROL_BASE", 1)]),
+    }
+    for label, (body, hits) in cases.items():
+        source = LEGIT_PIPELINE + "    async def sneaky(self, t):\n" + "".join(f"        {line}\n" for line in body)
+        want = sorted((name, "sneaky", base + 1 + n) for name, n in hits)
+        total, stray = _stray_control_address(source)
+        assert stray == want, label                                  # 防空转：每种绕法精确认得出
+        assert total == 4 + len(hits), label
+
+    real = (ROOT / "app" / "pipeline_flash.py").read_text(encoding="utf-8")
+    total, stray, assigns, post_args = _control_address_scan(real)
+    assert assigns == 1 and post_args >= 1 and total >= 3, (total, assigns, post_args)     # 防空转：真文件里放行处确实被认到
+    assert stray == []
 
 
 CONTROL_ADDRESS_NAMES = ("CONTROL_BASE", "control_url", "STATUS_URL")

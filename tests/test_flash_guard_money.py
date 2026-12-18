@@ -189,15 +189,14 @@ def _int_constants(source):
             if isinstance(node, ast.Constant) and type(node.value) is int}
 
 
-def test_no_module_but_flash_sale_writes_the_helpers_port_as_a_number():
-    """字样检查：flash_sale.py 以外的 app/*.py 和 main.py 里不许有整数常量 9333、9334（闪购助手的两个本机端口）。
-    只查字符串查不到 `PORT = 9334` 再拼成地址的写法。"""
+def test_no_module_writes_the_helpers_port_as_a_number():
+    """字样检查：app/ 下所有 .py 和 main.py（连 flash_sale.py 也算）里不许有整数常量 9333、9334（闪购助手的两个本机端口）。
+    只查字符串查不到 `HELPER_PORT = 9334` 再拼成 f-string 地址的写法，这条挡的就是这种。"""
     assert _int_constants("PORT = 9334\nx = f'http://127.0.0.1:{PORT}/approve'") == {9334}      # 防空转：这把扫描找得到
     sources = _app_sources()
     assert any("9334" in text for text in _scan(sources["app/flash_sale.py"])[1])                # 防空转：flash_sale.py 里确实提到它
     for rel, source in sources.items():
-        if rel != "app/flash_sale.py":
-            assert not {9333, 9334} & _int_constants(source), rel
+        assert not {9333, 9334} & _int_constants(source), rel
 
 
 SESSION_REQUEST_METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "request", "ws_connect"}
@@ -251,6 +250,26 @@ def test_flash_sale_sends_requests_only_from_fetch_status_and_post_control():
     assert _session_requests(probe) == {("a", "request"), ("b", "put"), ("b", "aiohttp.request"), ("e", "delete")}   # 防空转：这把扫描认得出
     sources = _app_sources()
     assert _session_requests(sources["app/flash_sale.py"]) == {("fetch_status", "get"), ("post_control", "post")}
+
+
+def test_pipeline_flash_sends_no_requests_of_its_own():
+    """字样检查：app/pipeline_flash.py 手里拿着闪购控制地址（`_flash_ctl_base`），它只许把地址交给 `_flash_post`
+    （也就是 flash_sale.post_control）去发，自己不许发请求：不能拿它拼上 "/approve" 之类再用 aiohttp 会话或
+    aiohttp.request 发出去。只认 aiohttp 会话和 aiohttp.request；用 urllib 之类别的库发，或者用别处传进来的会话发，
+    这条认不出。「调 `_flash_post` 的只有停止和开始/继续」由
+    test_only_the_flash_modules_can_reach_the_control_address_and_only_with_three_actions 钉着。"""
+    via_session = ("import aiohttp\n"
+                   "class Pipeline:\n"
+                   "    async def sneaky(self):\n"
+                   "        async with aiohttp.ClientSession() as s:\n"
+                   "            await s.post(self._flash_ctl_base + '/approve')\n")
+    via_request = ("import aiohttp\n"
+                   "class Pipeline:\n"
+                   "    async def sneaky(self):\n"
+                   "        await aiohttp.request('POST', self._flash_ctl_base + '/approve')\n")
+    assert _session_requests(via_session) == {("sneaky", "post")}                    # 防空转：这把扫描认得出会话上的 POST
+    assert _session_requests(via_request) == {("sneaky", "aiohttp.request")}         # 防空转：也认得出 aiohttp.request
+    assert _session_requests(_app_sources()["app/pipeline_flash.py"]) == set()
 
 
 CONTROL_ADDRESS_NAMES = ("CONTROL_BASE", "control_url", "STATUS_URL")

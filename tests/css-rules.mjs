@@ -314,11 +314,13 @@ export function hides(d, kind = "self") {
     if (!Number.isNaN(n) && n < 0.5) return true;
   }
   if ((kind === "button" || kind === "ancestor-of-button") && p === "pointer-events" && v === "none") return true;
+  // 字色、字号会传给里面的字：外面一层写成透明、0 也一样看不见
+  if (p === "color" && /^(transparent|rgba\([^)]*,\s*0*\.?0+\s*\)|hsla\([^)]*,\s*0*\.?0+\s*\))$/.test(v)) return true;
+  if (p === "font-size" && isZero(v)) return true;
   if (kind === "ancestor" || kind === "ancestor-of-button") return false;
-  if (/^(width|height|max-width|max-height|block-size|inline-size|max-block-size|max-inline-size|font-size)$/.test(p) && isZero(v)) return true;
+  if (/^(width|height|max-width|max-height|block-size|inline-size|max-block-size|max-inline-size)$/.test(p) && isZero(v)) return true;
   if (p === "transform" && /scale[xyz3d]*\(\s*[-+]?0*\.?0+\s*[,)]/.test(v)) return true;
   if ((p === "clip-path" || p === "clip") && !/^(none|auto)$/.test(v)) return true;
-  if (p === "color" && /^(transparent|rgba\([^)]*,\s*0*\.?0+\s*\)|hsla\([^)]*,\s*0*\.?0+\s*\))$/.test(v)) return true;
   if (/^(left|top|right|bottom|inset(-[\w-]+)?|margin(-[\w-]+)?|text-indent|translate|transform)$/.test(p) && farNegative(v)) return true;
   return false;
 }

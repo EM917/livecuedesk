@@ -17,7 +17,7 @@ ollama pull hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M     # 4.6 GB, ~16 GB RAM
 
 | Value | Engine |
 |---|---|
-| `auto` (default) | Selects the best usable engine: `hymt2` → `gemma` → `google`. Google is used when no local model is usable (not installed, not running, or still downloading). 7B is never selected automatically |
+| `auto` (default) | Selects the first engine present: `hymt2` → `gemma` → `google`. Google is used when no local model is found (not installed, not running, or not downloaded yet). 7B is never selected automatically |
 | `hymt2` | Hy-MT2 1.8B (Tencent, Apache 2.0). Recommended for most machines |
 | `hymt2-7b` | Hy-MT2 7B, the larger local tier. Opt-in only; see [Choosing an engine](#choosing-an-engine) |
 | `gemma` | TranslateGemma 4B. `OLLAMA_TRANSLATE_MODEL` selects `translategemma:12b`/`27b`. Not in the Translation Engine menu; pass `--translator gemma` |

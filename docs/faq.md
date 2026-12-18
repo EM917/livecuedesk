@@ -135,7 +135,7 @@ Startup Check). The button appears only while the model is missing and is
 unavailable while connecting or live.
 
 **All translations fail and captions show only the source language.** Google's
-free endpoint, which `auto` uses when no local model is usable (not installed, not running, or still downloading),
+free endpoint, which `auto` uses when it finds no local model (not installed, not running, or not downloaded yet),
 rate-limits per IP and returns 429 under sustained use. The app pauses
 requests for two minutes and recovers automatically, with a banner on the page.
 Speech recognition is unaffected. For extended sessions, install a local Hy-MT2

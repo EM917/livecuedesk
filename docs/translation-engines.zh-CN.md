@@ -15,7 +15,7 @@ ollama pull hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M     # 4.6 GB，建议 16 GB 以�
 
 | 取值 | 引擎 |
 |---|---|
-| `auto`（默认） | 在能用的引擎中选择：`hymt2` → `gemma` → `google`。本地模型用不了（没装、没在运行或没下载好）时用 Google。7B 不会被自动选用 |
+| `auto`（默认） | 在已安装的引擎中选择：`hymt2` → `gemma` → `google`。查不到本地模型（没装、没在运行或还没下载）时用 Google。7B 不会被自动选用 |
 | `hymt2` | Hy-MT2 1.8B（腾讯，Apache 2.0）。多数机器的推荐档位 |
 | `hymt2-7b` | Hy-MT2 7B，较大的本地档位。需显式指定，见[怎么选引擎](#怎么选引擎) |
 | `gemma` | TranslateGemma 4B。`OLLAMA_TRANSLATE_MODEL` 可切换至 `translategemma:12b`/`27b`。「翻译引擎」菜单里没有这一项，用 `--translator gemma` 指定 |

@@ -103,7 +103,7 @@ class V1Policy:
 # ---- V2（2026-10-19，改进清单第 3 条；设计记录不在本仓库）----
 
 # 默认开。应急退回 V1 不改代码：环境变量 TLT_RECONNECT_V2=0（和 TLT_COMMENT_GUARD=off 一个路数）。
-# 测试要测哪一边就显式 monkeypatch 这一项（开闸那天有 5 条测试是靠默认值才绿的，别靠默认值变绿）
+# 测试要测哪一边就显式 monkeypatch 这一项，别靠默认值变绿
 RECONNECT_V2 = True
 REUSE_MODES = ("reuse", "reuse_capped", "reuse_failed_capped")
 

@@ -84,7 +84,7 @@ def _usage_meter_starts_clean(monkeypatch):
 @pytest.fixture
 def v1_reconnect(monkeypatch):
     """用例测的是 V1 的重连规则（每次都重新解析、连续无声几轮就放弃、「第 N/M 次」）：显式钉在 V1 上，
-    不靠 RECONNECT_V2 的默认值（开闸那天有 5 条测试是靠默认值才绿的，所以测哪一边就显式 monkeypatch 哪一边）。V2 的规则在 tests/test_reconnect_v2.py。"""
+    不靠 RECONNECT_V2 的默认值（测哪一边就显式 monkeypatch 哪一边）。V2 的规则在 tests/test_reconnect_v2.py。"""
     from app import reconnect_policy
     monkeypatch.setattr(reconnect_policy, "RECONNECT_V2", False)
 
@@ -187,7 +187,7 @@ _REPO_PRIVATE_FILES = tuple(os.path.normcase(str(_REPO / name))
 _GLOSSARY_EVENTS = frozenset(("open", "os.mkdir", "os.remove", "os.rmdir", "os.rename"))
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 # (PYTEST_CURRENT_TEST, 事件, 仓库内相对路径)。专测这张网本身的用例用 glossary_net 换成自己的列表
-_GLOSSARY_NET = {"hits": []}
+_GLOSSARY_NET = {"hits": [], "stacks": {}}      # stacks：同一条命中第一次出现时的调用栈，只在汇总时用
 
 
 def _repo_glossary_path(event, args):
@@ -234,7 +234,11 @@ def _glossary_net(event, args):
         # 审计钩子里抛出的异常会落到被观察的那次 open 上：这张网绝不能改变被测代码的行为
         return
     if rel is not None:
-        _GLOSSARY_NET["hits"].append((os.environ.get("PYTEST_CURRENT_TEST", ""), event, rel))
+        key = (os.environ.get("PYTEST_CURRENT_TEST", ""), event, rel)
+        _GLOSSARY_NET["hits"].append(key)
+        if key not in _GLOSSARY_NET["stacks"]:           # 只在命中时多记一份栈，不改任何用例过不过
+            import traceback
+            _GLOSSARY_NET["stacks"][key] = traceback.format_stack(limit=9)[:-1]
 
 
 sys.addaudithook(_glossary_net)
@@ -361,6 +365,10 @@ def _glossary_net_summary(tr):
     counts = Counter((_net_test_id(test) or "（不在用例里）", event, rel) for test, event, rel in hits)
     for (test, event, rel), n in sorted(counts.items()):
         tr.write_line("  {}  {} {}  ×{}".format(test, event, rel, n))
+    for key, stack in _GLOSSARY_NET["stacks"].items():   # 不在用例里的那几条：打出栈尾，找得到是谁碰的
+        if not _net_test_id(key[0]):
+            tr.write_line("  {} {} 的调用栈（尾部）：".format(key[1], key[2]))
+            tr.write_line("".join(stack[-4:]).rstrip())
 
 
 def pytest_sessionfinish(session):

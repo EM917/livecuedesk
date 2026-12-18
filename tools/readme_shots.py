@@ -138,15 +138,10 @@ DEMO_COMMENTS = (
     ("vale.demo", "¿Se puede usar con retinol?", "Can you use it with retinol?", "能和A醇一起用吗？"),
     ("anita.demo", "Necesito dos, ya lo agregué", "I need two, I already added them", "我要两瓶，已经加购了"),
 )
-# 打开浮层（换主播、手机同看）的那两张：浮层不能把一行字切开，一半盖在浮层底下、另一半露在
-# 外面（出图前的核对会拦）。浮层盖住弹幕列的左半边，弹幕那几行字从浮层右沿后面冒出半截
-# （「ew」「eto?」），所以这两张先点「收起」把弹幕列收掉（字幕独占整行，右上角留一个「弹幕」入口），
-# 再开浮层。英文换主播那一张里浮层的右沿还压着「Comments」入口的图标（字是完整的），是浮层盖在
-# 按钮上的样子，不算切字，接受。1000×760 里手机同看面板的下沿正好压在第 4 张字幕卡片的译文行上
-# （英文），所以同看那一张少放几条字幕
-FOLD_COMMENTS = "#toggle-comments"
+# 打开面板（换主播、手机同看）的那两张：直播画面右边那一整列（报警、弹幕）换成这个面板，面板从顶栏下面
+# 一直到窗口底，字幕区在左边不受影响，不会有一行字被面板切开（出图前的核对仍拦）。以前这是盖在弹幕列上的
+# 浮层，要先收起弹幕列、少放几条字幕；现在不用，字幕和直播那一张一样多
 POPOVER_SCENES = ("switch-streamer", "share-panel")
-SHARE_CAPTIONS = CAPTIONS[:3]
 # 动图时间轴（秒）：("cap", DEMO_CAPTIONS 下标) 在 t 秒出原文、t + TRANSLATE_SEC 秒补译文；
 # ("cmt", DEMO_COMMENTS 下标) 在 t 秒出原文、t + COMMENT_TRANSLATE_SEC 秒补译文
 TRANSLATE_SEC = 0.9            # 本地 Hy-MT2 1.8B 一句的量级（Telemetry 里的 translate p50）
@@ -320,16 +315,15 @@ def switch_streamer(lang, tmp):
     with i18n.use(lang):
         server = _live_server(lang, tmp)
         return _desktop("switch-streamer", lang, server, live=[_stats()],
-                        clicks=[FOLD_COMMENTS, "#switch-btn",
-                                "#switch-recent-list .recent-chip:not([disabled])"])
+                        clicks=["#switch-btn", "#switch-recent-list .recent-chip:not([disabled])"])
 
 
 def share_panel(lang, tmp):
-    """直播中打开顶栏「手机同看」面板：二维码、链接、在看人数。"""
+    """直播中点顶栏「手机同看」，右边整列换成手机同看面板：二维码、链接、在看人数（首页的「手机同看」
+    卡片展开区里是同一份面板，直播画面这一张更清楚，README 用这个）。"""
     with i18n.use(lang):
-        server = _live_server(lang, tmp, captions=SHARE_CAPTIONS, viewers=1)
-        return _desktop("share-panel", lang, server, live=[_stats()],
-                        clicks=[FOLD_COMMENTS, "#share-btn"])
+        server = _live_server(lang, tmp, viewers=1)
+        return _desktop("share-panel", lang, server, live=[_stats()], clicks=["#share-btn"])
 
 
 def phone(lang, tmp):
@@ -376,8 +370,6 @@ def timeline(lang):
 SCENES = {"home": home, "settings-language": settings_language, "live": live,
           "switch-streamer": switch_streamer, "share-panel": share_panel, "phone": phone}
 GIF = "demo"
-# 直播中的场景里该有几条字幕（没列出的是 CAPTIONS 全部）
-SCENE_CAPTIONS = {"share-panel": len(SHARE_CAPTIONS)}
 
 
 def build(lang, tmp, names=None):
@@ -455,7 +447,7 @@ FACTS_JS = r"""
     }
     if (over) cut.push(where(el) + "：" + el.textContent.trim().slice(0, 60));
   });
-  var bars = ["incident-bar", "health-bar", "alert-panel", "status-banner", "update-bar",
+  var bars = ["incident-bar", "health-bar", "status-banner", "update-bar",
               "migrate-bar", "fix-command", "alert-mode-tag",
               "alert-mode-line", "stale-line", "demo-banner", "health-line", "alert-section",
               "alert-badge", "guard-bar", "guard-drawer"].filter(function (id) { var el = byId(id); return el && shown(el); });
@@ -535,13 +527,13 @@ FACTS_JS = r"""
     liveBar: !!(byId("live-bar") && shown(byId("live-bar"))),
     startPanel: !!(byId("start-panel") && shown(byId("start-panel"))),
     commentPanel: !!(byId("comment-panel") && shown(byId("comment-panel"))),
-    commentFab: !!(byId("comment-fab") && shown(byId("comment-fab"))),
     switchPanel: !!(byId("switch-panel") && shown(byId("switch-panel"))),
     switchArmed: !!(confirm && !confirm.disabled),
     sharePanel: !!(byId("share-panel") && shown(byId("share-panel"))),
     qr: qr ? qr.width : 0,
     langBody: !!(byId("lang-body") && shown(byId("lang-body"))),
     brandTag: !!(byId("active-brand-tag") && shown(byId("active-brand-tag"))),
+    stageBrand: !!(byId("stage-brand") && shown(byId("stage-brand"))),
     bars: bars, expanded: expanded, visible: visible, cut: cut, clipped: clipped,
     straddle: straddle,
     viewport: { width: innerWidth, height: innerHeight }
@@ -558,7 +550,8 @@ AUTONYMS = {"中文"}
 AUTONYM_IDS = {"lang-head-zh": "界面语言"}
 HOME_MAX_SCROLL = 48     # 首页最多滚这么多 CSS 像素（.start-panel 顶上的空白最多 72px，滚掉的只是空白）
 STARTING = {"等待连接…", "Starting…", "连接中…", "Connecting…"}
-STATUS_LIVE = {"en": "Live · ", "zh": "直播中 · "}
+# 没有已播时长时状态词后面直接接空格和 @主播名（图里不放时长：它每秒在变，两次出的图就不逐字节相同了）
+STATUS_LIVE = {"en": "Live @", "zh": "直播中 @"}
 STATUS_IDLE = {"en": "Ready", "zh": "待机"}
 # 首页的模块卡片，从左到右：字幕、弹幕留意、违禁词报警、闪购、手机同看（按钮 id）；取景框右上角自检全绿的那句
 HOME_TILES = ["engine-head", "guard-head", "watch-head", "flash-tile", "share-tile"]
@@ -635,11 +628,10 @@ def problems(name, lang, facts, expect_caps=None):
     need(facts["caps"] == wanted, "字幕 {} 条，应为 {}".format(facts["caps"], wanted))
     need(facts["liveBar"], "底部大字幕没露出来")
     if name in POPOVER_SCENES:
-        need(not facts["commentPanel"] and facts.get("commentFab") and facts["comments"] > 0,
-             "弹幕列该收起（右上角留「弹幕」入口）、弹幕已经到了")
+        need(facts["comments"] > 0, "弹幕已经到了")      # 弹幕栏被右边整列的面板盖住，不看它露不露
     else:
         need(facts["commentPanel"] and facts["comments"] > 0, "右侧弹幕列没有内容")
-    need(facts["brandTag"], "顶栏没有本场品牌")
+    need(facts["brandTag"] or facts.get("stageBrand"), "状态条（窗口 1200 起）和字幕区标题行都没有本场品牌")
     if name == "switch-streamer":
         need(facts["switchPanel"] and facts["switchArmed"], "换主播面板没打开或没武装")
     if name == "share-panel":
@@ -905,7 +897,7 @@ async def _shoot(page, name, lang, out):
     elif name == "home":
         if await page.eval(HOME_FIT_JS):
             await asyncio.sleep(SETTLE_SEC)
-    facts = await _check(page, name, lang, expect_caps=SCENE_CAPTIONS.get(name))
+    facts = await _check(page, name, lang)
     path = shot_path(out, lang, name)
     size = save_png(await page.screenshot(clip), path)
     note = "，首页滚了 {}px".format(facts["scrolled"]) if name == "home" and facts["scrolled"] else ""

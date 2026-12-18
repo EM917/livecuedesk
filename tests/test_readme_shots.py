@@ -104,21 +104,21 @@ def test_scenes_are_the_clean_state(built):
         assert phone[-1]["type"] != "status" or phone[-1]["state"] == "live"
 
 
-def test_popover_scenes_fold_the_comment_column_before_opening_the_popover(built):
-    """浮层盖住弹幕列的左半边，弹幕的字从浮层右沿后面冒出半截：这两张先点「收起」，再开浮层。
-    同看那张的字幕少放几条（浮层下沿不压在第 4 张卡片的译文行上）。"""
+def test_panel_scenes_open_the_right_hand_column_panel_with_the_full_caption_set(built):
+    """换主播、手机同看：直播画面右边整列换成面板（不再是盖在弹幕列上的浮层，所以不用先收起弹幕列、
+    也不用少放字幕）。两张都和直播那一张一样五句字幕、五条弹幕，点的是各自那颗按钮。"""
     assert set(R.POPOVER_SCENES) == {"switch-streamer", "share-panel"}
     for lang in R.LANGS:
         for name in R.POPOVER_SCENES:
-            sc = built[lang][name]
-            msgs = sc["messages"]
-            caps = [m for m in msgs if m["type"] == "caption"]
-            assert len(caps) == R.SCENE_CAPTIONS.get(name, len(R.CAPTIONS)), (lang, name)
-            assert len([m for m in msgs if m["type"] == "comment"]) == len(R.COMMENTS)
-            assert sc["clicks"][0] == R.FOLD_COMMENTS == "#toggle-comments", (lang, name)
-            assert len(sc["clicks"]) > 1, (lang, name)        # 收起之后才点开浮层
+            msgs = built[lang][name]["messages"]
+            assert len([m for m in msgs if m["type"] == "caption"]) == len(R.CAPTIONS), (lang, name)
+            assert len([m for m in msgs if m["type"] == "comment"]) == len(R.COMMENTS), (lang, name)
+        assert built[lang]["share-panel"]["clicks"] == ["#share-btn"]
+        assert built[lang]["switch-streamer"]["clicks"][0] == "#switch-btn"
+        assert len(built[lang]["switch-streamer"]["clicks"]) == 2      # 再点一个最近直播间才算武装
+    assert not hasattr(R, "FOLD_COMMENTS") and not hasattr(R, "SHARE_CAPTIONS")   # 旧的收起弹幕列那套没了
     for name in set(R.SCENES) - set(R.POPOVER_SCENES):
-        assert R.FOLD_COMMENTS not in built["en"][name]["clicks"], name   # 别的场景弹幕列照常开着
+        assert "#toggle-comments" not in built["en"][name]["clicks"], name
 
 
 def test_live_scenes_fit_one_screen(built):
@@ -191,9 +191,9 @@ def test_refuses_while_live_transcription_runs(monkeypatch):
 
 
 def _facts(**over):
-    facts = {"page": "desktop", "status": "Live · luna.demo", "conn": None, "stream": None,
+    facts = {"page": "desktop", "status": "Live @luna.demo", "conn": None, "stream": None,
              "caps": len(R.CAPTIONS), "comments": 5, "liveBar": True,
-             "startPanel": False, "commentPanel": True, "commentFab": False, "switchPanel": False,
+             "startPanel": False, "commentPanel": True, "switchPanel": False,
              "switchArmed": False, "sharePanel": False, "qr": 0, "langBody": False,
              "brandTag": True, "bars": [], "expanded": {}, "cut": [], "clipped": [],
              "visible": [{"at": "div", "text": "Today we have free shipping", "data": True}],
@@ -250,29 +250,40 @@ def test_the_pre_shot_check_catches_what_the_readme_must_not_show():
     assert R.problems("settings-language", "zh", dict(lang_open, recordsCovered=9))
     assert R.problems("settings-language", "zh", dict(lang_open, tilesSel=["guard-head"]))
     assert R.problems("settings-language", "zh", dict(lang_open, stripChips=["flash-btn"]))
-    assert R.problems("live", "en", _facts(cut=["span#status-text：Live · @luna.de…"]))
+    assert R.problems("live", "en", _facts(cut=["span#status-text：Live @luna.de…"]))
     assert R.problems("live", "en", _facts(clipped=["19:57:30 ES Hoy les…"]))
-    # 浮层那两张：弹幕列收起（右上角留入口）、弹幕已经到了；列开着就是没收起，浮层会盖住它的左半边
+    # 直播中状态词：「Live @主播」（没有已播时长）；还写着旧的「Live · 」前缀、或者不是直播中，都要报
+    assert R.problems("live", "en", _facts(status="Live · luna.demo"))
+    assert R.problems("live", "en", _facts(status="Ready"))
+    # 品牌：窗口 1200 起写在状态条，更窄时写在字幕区标题行（1000 宽的图是后者）；两处都没有就是没带品牌
+    assert R.problems("live", "en", _facts(brandTag=False, stageBrand=True)) == []
+    assert R.problems("live", "en", _facts(brandTag=False, stageBrand=False))
+    # 直播画面右边的「违禁词报警」那一格一直在（空着写「还没有报警」），不算提示条；真有提示条仍要报
+    assert R.problems("live", "en", _facts(bars=["incident-bar"]))
+    assert "alert-panel" not in R.FACTS_JS.split("var bars = [")[1].split("]")[0]
+    # 换主播、手机同看：右边整列换成面板，面板要打开、弹幕已经到了；面板边上不许切开文字行
     def share(facts):
-        return R.problems("share-panel", "en", facts, R.SCENE_CAPTIONS["share-panel"])
+        return R.problems("share-panel", "en", facts)
 
-    desk = {"width": R.DESKTOP[0], "height": R.DESKTOP[1]}                     # 浮层那两张仍是 1000×760
-    folded = _facts(sharePanel=True, qr=580, commentPanel=False, commentFab=True,
-                    caps=len(R.SHARE_CAPTIONS), viewport=desk)
-    assert share(folded) == []
-    assert share(dict(folded, commentPanel=True, commentFab=False))
-    assert share(dict(folded, commentFab=False))                                # 收起了但没有入口
-    assert share(dict(folded, comments=0))                                      # 弹幕没到
+    desk = {"width": R.DESKTOP[0], "height": R.DESKTOP[1]}                     # 面板那两张仍是 1000×760
+    opened = _facts(sharePanel=True, qr=580, commentPanel=False, viewport=desk)
+    assert share(opened) == []
+    assert share(dict(opened, commentPanel=True)) == []                         # 弹幕栏露不露不管
+    assert share(dict(opened, comments=0))                                      # 弹幕没到
+    assert share(dict(opened, caps=3))                                          # 字幕条数和直播那张一样
+    assert share(dict(opened, sharePanel=False))                                # 面板没打开
+    assert share(dict(opened, qr=0))                                            # 二维码没画
     assert R.problems("switch-streamer", "zh", _facts(
-        status="直播中 · luna.demo", switchPanel=True, switchArmed=True,
-        commentPanel=False, commentFab=True, viewport=desk)) == []
-    assert R.problems("live", "en", _facts(commentPanel=False, commentFab=True))   # 别的场景列必须开着
-    assert share(dict(folded, straddle=["share-panel下沿：Today we have free shipping"]))
-    assert share(dict(folded, straddle=["share-panel右沿：¿Cuánto cuesta el set completo?"]))
+        status="直播中 @luna.demo", switchPanel=True, switchArmed=True,
+        commentPanel=False, viewport=desk)) == []
+    assert R.problems("switch-streamer", "zh", _facts(
+        status="直播中 @luna.demo", switchPanel=True, switchArmed=False, viewport=desk))   # 没武装
+    assert R.problems("live", "en", _facts(commentPanel=False))                 # 直播那张弹幕栏必须开着
+    assert share(dict(opened, straddle=["share-panel下沿：Today we have free shipping"]))
+    assert share(dict(opened, straddle=["share-panel右沿：¿Cuánto cuesta el set completo?"]))
     assert R.problems("live", "en", _facts(viewport={"width": 1280, "height": 760}))
     assert R.problems("live", "en", _facts(viewport=desk))                      # 直播那一张用回 760 高也要报
-    assert R.problems("share-panel", "en", dict(folded, viewport={"width": R.HOME_SIZE[0], "height": R.HOME_SIZE[1]}),
-                      R.SCENE_CAPTIONS["share-panel"])                          # 浮层那张用了加高的也要报
+    assert R.problems("share-panel", "en", dict(opened, viewport={"width": R.HOME_SIZE[0], "height": R.HOME_SIZE[1]}))   # 面板那张用了加高的也要报
     leak = [{"at": "span.set-name", "text": "违禁词报警", "data": False}]
     hint = "button#lang-head.set-row > span.set-name > span#lang-head-zh.en-page-only"
     assert R.problems("live", "en", _facts(visible=[{"at": hint, "text": "界面语言", "data": True}])) == []
@@ -280,7 +291,7 @@ def test_the_pre_shot_check_catches_what_the_readme_must_not_show():
                                                        "text": "界面语言", "data": True}]))   # 只认这一个 id
     assert R.problems("live", "en", _facts(visible=[{"at": hint, "text": "违禁词报警", "data": True}]))
     assert R.problems("live", "en", _facts(visible=leak))                    # 英文图里有汉字
-    assert R.problems("live", "zh", _facts(visible=leak, status="直播中 · luna.demo")) == []
+    assert R.problems("live", "zh", _facts(visible=leak, status="直播中 @luna.demo")) == []
     autonym = [{"at": "button#lang-toggle", "text": "中文", "data": True}]
     phone = _facts(page="phone", status=None, conn="Connected", caps=len(R.PHONE_CAPTIONS),
                    visible=autonym, viewport={"width": R.PHONE[0], "height": R.PHONE[1]})

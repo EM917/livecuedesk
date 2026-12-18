@@ -344,6 +344,7 @@ def test_phone_live_caption_list_is_the_scroller_and_keeps_following(surf, name)
 # 所以这几个场景不再整条放过（以前是 xfail 不严格，底栏贴底、整宽、字幕区不压底栏这几条断言也跟着不查了）：别的断言照查，
 # 只有「最后一句整句在底栏上面」这一条对它放到容差的上限
 FOLLOW_SLACK_PX = 120
+CAP_ITEM_PAD_BOTTOM_PX = 12   # viewer.css .cap-item 的下内边距；改了那边，这里跟着改
 
 
 @needs_chrome
@@ -365,7 +366,9 @@ def test_phone_bottom_bar_sticks_to_the_bottom_and_covers_nothing(surf, name):
     assert section["bottom"] <= bar["top"] + 1.0, (section["bottom"], bar["top"])
     # 拿字幕区的下沿比，不拿底栏顶：两者中间还隔着「弹幕」那一行（390 宽约 53px），拿底栏比会多放过一截。
     # 断开太久那一种：提示行出现、字幕区变矮、跟随容差内不补滚，最多漏出一个容差（见上面 FOLLOW_SLACK_PX）；别的状态一分都不许
-    slack = FOLLOW_SLACK_PX if surf.scenarios[name]["kind"] == "reconnecting-long" else 0
+    # 量的是卡片底，卡片底下还有 12px 内边距（viewer.css .cap-item），字在它上面：卡片底超出字幕区下沿不到 12px，字整句还在里面。
+    # （报警区刚出现、字幕区矮了几 px 时会这样：在跟随容差里，不补滚，只吃掉卡片的内边距。）
+    slack = CAP_ITEM_PAD_BOTTOM_PX + (FOLLOW_SLACK_PX if surf.scenarios[name]["kind"] == "reconnecting-long" else 0)
     assert last["bottom"] <= section["bottom"] + 1.0 + slack, \
         "最后一句在字幕区外面：卡片底 {} > 字幕区底 {}（允许 {}）".format(last["bottom"], section["bottom"], slack)
 

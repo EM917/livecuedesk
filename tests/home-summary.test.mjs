@@ -205,6 +205,37 @@ test("摘要到了、回包没回来时，别的摘要（上一场的）再来�
   assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
 });
 
+test("要过、回包没回来就断线：重连后 hello 带回同一条摘要，再要一次（同一个 id），回包来了画出五个数", () => {
+  const page = boot();
+  goLive(page);
+  stop(page);
+  page.push({ type: "config", recap_summary: sum("session-new", NOW + 2) });
+  assert.deepEqual(asks(page), [{ type: "recap_get", id: "session-new" }]);
+  page.closeSocket();                                    // 回包丢在路上
+  page.push({ type: "hello", config: { status: { state: "idle", detail: "" }, room_url: ROOM, recap_summary: sum("session-new", NOW + 2) } });
+  assert.deepEqual(asks(page), [{ type: "recap_get", id: "session-new" }, { type: "recap_get", id: "session-new" }], "重连后又要了一次");
+  page.push({ type: "config", recap_summary: sum("session-new", NOW + 2) });
+  assert.equal(asks(page).length, 2, "同一条在线广播再来不重复要");
+  const recap = recapOf("session-new", NOW + 2);
+  page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
+  assert.ok(figures(page));
+  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
+});
+
+test("直播中断线、断线期间这一场结束：重连的 hello 直接带着收尾状态和摘要，也出卡片并要回顾（靠记下的「播上过」）", () => {
+  const page = boot();
+  goLive(page);
+  page.closeSocket();                                    // 播着时和本地服务断开
+  page.push({ type: "hello", config: { status: { state: "ended", detail: "" }, room_url: ROOM, session_started_at: null,
+    recap_summary: sum("session-new", NOW + 2) } });
+  assert.ok(card(page), "播上过：出卡片");
+  assert.deepEqual(asks(page), [{ type: "recap_get", id: "session-new" }]);
+  const recap = recapOf("session-new", NOW + 2);
+  page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
+  assert.ok(figures(page));
+  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
+});
+
 // ---------------------------------------------------------------- 3. 摘要比回首页先到
 
 test("摘要比回首页先到（出错收尾）：存着，回首页的那一下就要，只要一次", () => {
@@ -396,11 +427,25 @@ test("不轮询：整个过程没有 setInterval、没有定时发的消息，�
   const intervals = [];
   const realInterval = page.sandbox.setInterval;
   page.sandbox.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return realInterval(fn, ms); };
+  // 再盯着以后排下的 setTimeout（一串隔几秒再要一次的写法也是轮询）：记下来，quiet() 里连着触发几轮
+  const timeouts = [];
+  const realTimeout = page.sandbox.setTimeout, realClear = page.sandbox.clearTimeout;
+  page.sandbox.setTimeout = (fn, ms) => {
+    const rec = { fn, ms, done: false };
+    rec.id = realTimeout(() => { if (!rec.done) { rec.done = true; fn(); } }, ms);
+    timeouts.push(rec);
+    return rec.id;
+  };
+  page.sandbox.clearTimeout = (id) => { for (const t of timeouts) if (t.id === id) t.done = true; return realClear(id); };
   const quiet = (label) => {
     const n = page.sent.length;
     page.advance(10 * 60 * 1000);
     for (const t of intervals) t.fn();
     for (const ms of new Set(intervals.map((t) => t.ms).concat([250, 500, 1000, 2000, 3000, 5000, 10000, 15000, 20000, 60000]))) page.tickInterval(ms);
+    // 所有还没触发的 setTimeout 连着触发 6 轮（回调里再排的下一轮接着触发）；30 秒收起的那一个留着，别的测试管它
+    for (let round = 0; round < 6; round++) {
+      for (const t of timeouts.slice()) if (!t.done && t.ms < 30000) { t.done = true; t.fn(); }
+    }
     assert.equal(page.sent.length, n, label + "：时间走了、定时器都响了，不该有新消息");
   };
   goLive(page);
@@ -414,6 +459,20 @@ test("不轮询：整个过程没有 setInterval、没有定时发的消息，�
   quiet("画完以后");
   assert.deepEqual(intervals.map((t) => t.ms), [], "小结卡片这一路没排过 setInterval");
   assert.equal(asks(page).length, 1, "整个过程 recap_get 只发了一条");
+});
+
+test("不轮询（读源码）：小结卡片那一节里，recap_get 只在 askSummaryRecap 一处发出", async () => {
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
+  const a = app.indexOf("// ---- 播完的小结卡片（");
+  const b = app.indexOf("// ---- 界面语言（spec");
+  assert.ok(a > 0 && b > a, "找不到小结卡片那一节的头尾");
+  const code = app.slice(a, b).split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+  assert.equal((code.match(/recap_get/g) || []).length, 1, "recap_get 只该出现一次");
+  const fnStart = code.indexOf("function askSummaryRecap(");
+  assert.ok(fnStart >= 0);
+  const fnEnd = code.indexOf("\n  }\n", fnStart);
+  assert.ok(code.slice(fnStart, fnEnd).includes("recap_get"), "那一处该在 askSummaryRecap 里");
 });
 
 // ---------------------------------------------------------------- 7. 回顾 complete 不是 true

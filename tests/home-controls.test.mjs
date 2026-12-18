@@ -774,6 +774,14 @@ row(63, "#ui-lang-select 界面语言下拉：发 set_ui_lang；发不出去退�
   const other = lang === "zh" ? "en" : "zh";
   change(page, "ui-lang-select", other);
   assert.deepEqual(sentOf(page, "set_ui_lang"), [{ type: "set_ui_lang", value: other }]);
+  // 发不出去（和后台断开）：不发、下拉退回上一个值（服务端最后告诉页面的那个设置），不是停在刚选的上面
+  const off = homePage(lang);
+  open(off, "lang");
+  assert.equal(off.el("ui-lang-select").value, "system", "起点：服务端说的是「跟随系统」");
+  off.disconnect();
+  change(off, "ui-lang-select", other);
+  assert.equal(sentOf(off, "set_ui_lang").length, 0, "断开着：发不出去");
+  assert.equal(off.el("ui-lang-select").value, "system", "下拉退回上一个值");
 });
 
 // =====================================================================================================================

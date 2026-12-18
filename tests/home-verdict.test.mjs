@@ -48,6 +48,24 @@ for (const lang of ["zh", "en"]) {
     assert.ok(SC_OPEN(page));
   });
 
+  test(name("数大于 1：失败 2 项、提醒 3 项，写真数；英文用复数"), () => {
+    const sc = (fail, warn) => ({ summary: { fail, warn, total: fail + warn + 1 },
+      checks: SELFCHECK(1, 1).checks.concat([{ name: "Extra", level: "ok", detail: "ok" }]) });
+    const N = {
+      zh: { both: "3 项提醒 · 2 项功能用不了", fail: "2 项功能用不了", warn: "3 项提醒", failRow: "2 项功能未生效" },
+      en: { both: "3 warnings · 2 features aren’t working", fail: "2 features aren’t working", warn: "3 warnings", failRow: "2 features aren’t working" },
+    }[lang];
+    const both = homePage(lang, { selfcheck: sc(2, 3) });
+    assert.equal(verdict(both).text, N.both);
+    assert.match(verdict(both).lamp, /\bfail\b/);
+    assert.equal(homePage(lang, { selfcheck: sc(2, 0) }).el("selfcheck-verdict-text").textContent, N.fail);
+    const warn = homePage(lang, { selfcheck: sc(0, 3) });
+    assert.equal(verdict(warn).text, N.warn);
+    assert.match(verdict(warn).lamp, /\bwarn\b/);
+    assert.equal(both.el("sc-summary").textContent.includes("3") || both.el("sc-summary").textContent.includes("2"), true);
+    assert.equal(homePage(lang, { selfcheck: sc(2, 0) }).el("sc-summary").textContent, N.failRow, "那一行的摘要也写 2");
+  });
+
   test(name("只有提醒：结论黄、那一行不自己展开；全部通过：绿；还没结果：空心灯「自检中…」"), () => {
     const warn = homePage(lang, { selfcheck: SELFCHECK(0, 1) });
     assert.equal(verdict(warn).text, W.warn);

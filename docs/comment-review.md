@@ -109,7 +109,7 @@ loaded during a session.
   the operator's page. Phones still see the comments, with no marks, and their page does not load this code.
 - **Turning it off.** Switch it off in Comment Review (changed while idle, effective from the next session). The
   environment variable `TLT_COMMENT_GUARD=off` is an emergency master switch: it turns the whole feature off no
-  matter what Settings says, and comments keep showing.
+  matter what the Comment Review switch says, and comments keep showing.
 
 | Where | What |
 |---|---|

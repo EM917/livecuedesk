@@ -9,7 +9,7 @@ This page is about the **Flash Sale** card on LiveCueDesk's home page (during a 
 - Only on macOS.
 - When the program folder has `flash/launcher.mjs` (it does when you install from this repository), and the app's window uses one of the ports 8765–8774 (the default).
 - A copy of the separate Flash Sale Helper app in `/Applications` or `~/Applications` is also recognized.
-- The button is on the home page and during a stream. In demo mode (`--demo`) there is no Flash Sale card.
+- The card is on the home page and during a stream. In demo mode (`--demo`) there is no Flash Sale card.
 
 ## What the panel shows
 

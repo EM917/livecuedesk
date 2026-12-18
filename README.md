@@ -273,7 +273,7 @@ Different accounts sending the same sentence are not flagged, because that is us
 
 During a session, a line at the top of the window counts what you have not looked at yet, for example "2 items to review · 1 unclear".
 
-A flagged comment gets a bar on its left edge: red when a rule matched clearly, orange when the rules are not sure. A rule you have not confirmed makes an orange bar at most, even on a clear match. The threat and report rules that come with the app are mostly confirmed. The rest, insults for example, stay orange until you confirm them.
+A flagged comment gets a bar on its left edge: red when a rule matched clearly, yellow when the rules are not sure. A rule you have not confirmed makes an yellow bar at most, even on a clear match. The threat and report rules that come with the app are mostly confirmed. The rest, insults for example, stay yellow until you confirm them.
 
 Comment Review only reads: it cannot delete comments or mute anyone, and phones do not show it. It is on by default, and its rules run on your computer without any model. To turn it off, go to Comment Review. For confirming rules, marking viewers, the optional Claude review and the rules folder, see [docs/comment-review.md](docs/comment-review.md).
 
@@ -608,7 +608,7 @@ LiveCueDesk 自己从不打开 TikTok 的卖家页面。它只把后台程序拉
 
 ### 开着的时候它做什么
 
-在面板上，或者在 LiveCueDesk 的闪购浮层里点「开始」就开了。开始时 LIVE Manager 页面会先刷新一次，这是正常的。开着的时候它会：
+在面板上，或者在 LiveCueDesk 的闪购面板里点「开始」就开了。开始时 LIVE Manager 页面会先刷新一次，这是正常的。开着的时候它会：
 
 - **把结束了的闪购重新开起来。** 某个商品的直播闪购结束了，它点 ⚡，按面板上「重新设置用」的数字把它重新设成循环闪购，再点 Start。不用 Duplicate。出厂的数字是：总库存 999（每个规格超过设置窗口里的可用库存就按可用库存填）、每轮限购 5、倒计时 10 秒、时长 10 分钟、轮间 30 秒，面板上能改。一次运行里，一个商品最多续开 300 次。
 - **你点 End 结束的也照样重新开。** 只点 End 留不住它；不想续开的商品，在面板上取消勾选。
@@ -638,7 +638,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 ### 在 LiveCueDesk 里管它
 
-需要人去看的时候，「闪购」卡片（直播时是顶栏上的小格）会变黄色，比如：页面要登录或者出了验证码、闪购部分暂停了、有商品停了超过 1 分钟还没续开、状态 15 秒没更新或者读不出来、有新的出错记录。浮层里是闪购部分的状态、每个商品的闪购状态和最近的记录。
+需要人去看的时候，「闪购」卡片（直播时是顶栏上的小格）会变黄色，比如：页面要登录或者出了验证码、闪购部分暂停了、有商品停了超过 1 分钟还没续开、状态 15 秒没更新或者读不出来、有新的出错记录。面板里是闪购部分的状态、每个商品的闪购状态和最近的记录。
 
 - 「开始」要点两下：点一下，6 秒内再点一下。
 - 「停止」「继续」点一下。中控里的「继续」只在你点了「不批准」而暂停时才出现。「停止」没送到（闪购部分没回应、正忙、正在刷新页面）时，每 3 秒再试一次，最多 30 秒。LIVE Manager 页面上弹着浏览器自带的对话框（页面卡住的那种）时，这里的「停止」点不了，先到专用 Chrome 里把它点掉。闪购部分自己不弹这种框。
@@ -692,7 +692,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 直播时，窗口顶部有一行提示，汇总还没看的标记，比如「需要留意 2 件 · 拿不准 1 件」。
 
-命中的弹幕左边会有一条色条：红条表示规则明确命中，橙色表示规则拿不准。没确认过的词条，命中了也只显示橙色。出厂词表里，威胁类和举报类的词条大多已经确认，辱骂等其他类别还没有，要你逐条确认。
+命中的弹幕左边会有一条色条：红条表示规则明确命中，黄色表示规则拿不准。没确认过的词条，命中了也只显示黄色。出厂词表里，威胁类和举报类的词条大多已经确认，辱骂等其他类别还没有，要你逐条确认。
 
 弹幕留意只读，不能删弹幕，也不能禁言，手机页上看不到它。它默认开着，规则在你的电脑上跑，不用模型。要关掉，到「弹幕留意」。怎么确认词条，以及关注名单、可选的 Claude 复核和规则文件夹，见 [docs/comment-review.zh-CN.md](docs/comment-review.zh-CN.md)。
 

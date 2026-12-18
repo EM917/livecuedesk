@@ -97,6 +97,7 @@
 | 记录与系统（首页「模块」下面那一组列表的标题：启动自检、字幕记录、每场回顾、磁盘空间、界面语言） | **Records and System** | Settings, System, More | 2026-12-17 加（设计 N6，第三步首页）。Title Case 的分组名，也是这一组的 aria-label。首页从这一步起没有「设置 / Settings」这一组了：翻译引擎、违禁词报警、弹幕留意、闪购提醒在上面的模块卡片里 |
 | 字幕译成{语言}（首页「字幕」卡片上的第二行） | **Captions in {language}** | Translating to {language}, Target: {language} | 2026-12-17 加（设计 T7）。{语言} 是「字幕译成」下拉里选中那一项的字（各语言的自称，是数据，标 translate="no"），中文不加空格：「字幕译成English」 |
 | 已回退（首页「字幕」卡片的状态字，启动时翻译引擎被回退） | **Fallback** | Fell back, Downgraded | 2026-12-17 加（设计 T10 的卡片那一半）：灯和字黄；展开区里那一句照旧是回退原因（engine-note），引擎名那一行不再带「已回退 · 」前缀（整句在 title 里） |
+| 等模型 · {引擎名}（设置里「翻译引擎」那一行的摘要前缀：选了本地引擎、模型还没下好、先用着别的引擎） | **Waiting for model · {engine}** | Downloading, Pending, Fallback | 2026-12-18 加（设计定的词）：后端公布引擎信息时带 `pending_engine`（在等哪个引擎的模型），页面见到它写这个前缀，没有才按有没有回退说明写上一行的 **Fallback ·**。这时首页「字幕」卡片照旧绿灯「开启 / On」，不变黄、不写 Fallback（模型下好之前翻译并没有坏，只是用着别的引擎）；展开区里那一句说明照旧是 `_pending_engine_text` 的整句 |
 | 只用规则 · 关注 N 人（首页「弹幕留意」卡片的第二行） | **Rules only · {n} marked** | Rules · {n} followed | 2026-12-17 加（设计 T9）：guardSummary 去掉开头的开关（开关在卡片的灯和状态字上）；用 Claude 复核时写 **Rules + Claude**；关着时只剩关注人数 |
 | 闪购提醒：开启 / 闪购提醒：关闭（首页「闪购」卡片的第二行） | **Flash Sale Notices: On / Flash Sale Notices: Off** | Notices on | 2026-12-17 加（设计 T8）：「标签：值」的写法，两种整句各一条，不拼。「闪购提醒」这一组（开关和说明）在闪购卡片的展开区里，组标题照旧写 **Flash Sale Notices** |
 | 开着 · N 人在看（首页「手机同看」卡片的状态字） | **On · {n} watching**；没人看写 **On / 开着**，关着写 **Off / 关着** | On · {n} viewers | 2026-12-17 加（设计 T1 整句）：和状态条手机小格、同看面板同一组词（开着 / 关着），{n} watching 不变形 |
@@ -589,7 +590,7 @@ because / likely / maybe / probably。`pending`（命中的词条还没经业务
 | 60 | index.html:401、app.js:2606 | 粘贴 API 密钥 / 已填 {tail}（留空则沿用） | Paste API key / Key ending in {tail} saved (leave blank to keep) | 占位文字 |
 | 60a | index.html #engine-workspace、app.js syncEngineRow | 工作区 ID（选填，wrkspc_ 开头）；悬停说明「只有建密钥时没选工作区的才要填……」 | Workspace ID (optional, starts with wrkspc_); tooltip “Only needed for an API key that isn’t scoped to a workspace. …” | 占位文字，只在选 Claude 时显示（2026-10-29）。不像 `wrkspc_…` 的不发，提示 “A workspace ID starts with wrkspc_ …”（app.js 和 pipeline.py set_engine 同一句）；这把 400 的横幅和自检那一行见术语表「工作区」 |
 | 61 | index.html:402、app.js:2620/2626 | 保存 / 切换中… | Save / Switching… | |
-| 62 | settings-rows.js:30/34/37 | 不翻译 / · 免费额度已用 {pct}%（按近期速度约剩 {h} 小时）/ 已回退 · | No translation / · {pct}% of free quota used (~{h} hr left) / Fallback · | 用短写法，见 §4 R11 |
+| 62 | settings-rows.js:30/34/37 | 不翻译 / · 免费额度已用 {pct}%（按近期速度约剩 {h} 小时）/ 已回退 · / 等模型 · | No translation / · {pct}% of free quota used (~{h} hr left) / Fallback · / Waiting for model · | 用短写法，见 §4 R11；「等模型 ·」「Waiting for model ·」见 §1 上面那一行（在等模型时代替「已回退 ·」） |
 | 63 | index.html:422 | 违禁词报警 | Banned-Term Alerts | 70 → 130 |
 | 64 | settings-rows.js:48/49 | 开启 / 关闭 · 词表 {n} 条 / 词表为空 · 检查中… | On / Off · {n} terms / List empty · Checking… | 99 → 86 |
 | 65 | index.html:430 | 命中时弹出报警 | Show alert on match | 开关标签，Sentence case |

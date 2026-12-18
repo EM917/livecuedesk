@@ -6428,8 +6428,10 @@
     var engSum = engineSummary(info);
     // 首页「字幕」卡片：灯和状态字「开启」，启动时被回退是黄「已回退」（设计 T10，以前是行头摘要前面的橙色三角加「已回退 · …」）；
     // 下面一行是在用的引擎名（#engine-active，不带「已回退 · 」，整句在它的 title 里）
-    paintTile(engineHead, engineTileLamp, engineTileState, engSum.hasNote ? "warn" : "on",
-              engSum.hasNote ? L("已回退", "Fallback") : L("开启", "On"));
+    // 等模型（选了本地引擎、还没下好、先用着别的）不算回退：卡片照旧绿灯「开启」，不变黄（说明在展开区里）
+    var fellBack = engSum.hasNote && !engSum.waiting;
+    paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
+              fellBack ? L("已回退", "Fallback") : L("开启", "On"));
     engineActive.textContent = engSum.label;
     engineActive.title = engSum.text;
     syncEngineRow();
@@ -6442,7 +6444,7 @@
     }
     // 「上次的选择被改掉了」不能藏在折叠里：卡片标黄（上面），提示内容变了就自动选中字幕卡片
     // （一次开一张：别的卡片开着就换成它。这是首页唯一会自己开的卡片）
-    if (engineHead) engineHead.classList.toggle("has-warn", engSum.hasNote);
+    if (engineHead) engineHead.classList.toggle("has-warn", fellBack);
     // 同一条提示重放（sig 没变）不重开；换了新提示才展开；提示被清除时签名
     // 也会变，但只有 engSum.hasNote 为真才应用 open——不能把用户正开着看的卡片
     // 强制收起（nextAutoOpen 的注释里解释了这一步为什么不能合并进纯函数）

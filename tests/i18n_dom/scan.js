@@ -45,10 +45,11 @@
               - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
     var vw = window.innerWidth, vh = window.innerHeight, hit = false, over = "";
     if (r.width > 0 && r.height > 0) {
-      // 比窗口还高 / 宽的（展开的闪购面板）：取它露在窗口里那一块的中心；整个在窗口里的照旧取自己的中心
+      // 比窗口还高 / 宽的（展开的闪购面板）：取它露在窗口里那一块的中心；其余照旧取自己的中心，中心在窗口外就算点不到
+      var big = r.height > vh || r.width > vw;
       var vl = Math.max(r.left, 0), vr = Math.min(r.right, vw), vt = Math.max(r.top, 0), vb = Math.min(r.bottom, vh);
-      var cx = (vl + vr) / 2, cy = (vt + vb) / 2;
-      if (vr > vl && vb > vt) {
+      var cx = big ? (vl + vr) / 2 : (r.left + r.right) / 2, cy = big ? (vt + vb) / 2 : (r.top + r.bottom) / 2;
+      if (big ? (vr > vl && vb > vt) : (cx >= 0 && cx < vw && cy >= 0 && cy < vh)) {
         var top = document.elementFromPoint(cx, cy);
         hit = !!top && (top === el || el.contains(top));
         if (!hit && top) over = top.tagName.toLowerCase() + (top.id ? "#" + top.id : "") + (top.className && top.className.baseVal === undefined ? "." + String(top.className).split(" ")[0] : "");

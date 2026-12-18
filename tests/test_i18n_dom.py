@@ -2223,6 +2223,8 @@ def test_the_armed_switch_confirm_is_not_cut(dom, name):
 HM_GRID = S_HOME.base_names() + S_HOME.tile_names() + S_HOME.row_names() + S_HOME.summary_names() + S_HOME.error_names()
 HM_BODY = {"selfcheck": "#sc-list", "transcript": "#transcript-body", "recap": "#recap-body", "disk": "#disk-body", "lang": "#lang-body"}
 HM_AREA = {key: area for key, _head, area in S_HOME.TILES}
+# 这两张卡片点开时密钥框要露着（场景里选了要密钥的引擎 / 弹幕留意选了 Claude）：在展开区里、点得到
+HM_KEYS = {"captions": ("#engine-key", "#engine-save"), "guard": ("#guard-key-row", "#guard-key", "#guard-key-save")}
 HM_AREA_WITHIN = {"captions": ("#target-lang",), "flash": ("#flash-panel", "#flash-remind-card"), "share": ("#share-panel",)}
 
 
@@ -2434,6 +2436,18 @@ def test_home_tile_area_opens_right_under_its_own_row_at_full_width(dom, name):
     for sel_id in HM_AREA_WITHIN.get(key, ())[:1]:
         for m in _shown(reach["reach"].get(sel_id, [])):
             need(m["hit"], "{} 滚到看得见点不到 {}".format(sel_id, m))
+    for sel_id in HM_KEYS.get(key, ()):
+        m = one[sel_id]
+        need(_vis(m) and m["left"] >= area["left"] - 1 and m["right"] <= area["right"] + 1 and m["top"] >= area["top"] - 1,
+             "{} 该露在这块展开区里（场景数据没把密钥框露出来，或被藏了）{} / {}".format(sel_id, m, area))
+        if sel_id == "#guard-key-row":       # 行本身只看露着；点得到量的是里面的输入框和保存
+            continue
+        shown = _shown(reach["reach"].get(sel_id, []))
+        need(shown, "{} 滚到看得见量不到".format(sel_id))
+        for r in shown:
+            need(r["hit"] and r["left"] >= -EDGE and r["right"] <= w + EDGE, "{} 滚到看得见点不到（被 {} 盖着）{}".format(sel_id, r["over"], r))
+        if sel_id.endswith("-save"):
+            need(all(_fits_text(r) for r in shown), "{} 字被截 {}".format(sel_id, shown))
     need.done(name)
 
 
@@ -2540,6 +2554,33 @@ def test_home_long_error_text_unfolds_without_hiding_the_start_button(dom, name)
     cond, hist = one["#conditions"], one["#history"]
     need(_vis(cond) and cond["bottom"] <= hist["top"] + 1, "状态行压住了首页 {} / {}".format(cond, hist))
     need(cond["height"] <= 0.4 * h + 70, "状态行最高占窗口四成，再多在里面滚（展开的长说明别把整页撑高）{}".format(cond))
+    need.done(name)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_HOME.badurl_names())
+def test_home_unrecognized_address_shows_its_hint_under_the_input(dom, name):
+    """输入框里填认不出的字、点开始：输入框下面的就地提示（#room-input-error）露出、在取景框里、字不截断、没盖住开始按钮，点开始 / 输入框照样点得到。"""
+    w, h, zh = _hm_name(name)
+    result = dom.scan(name)
+    mk = _mark(result, "bad")
+    one, reach = mk["one"], mk["reach"]
+    need = _Need()
+    err, frame, start, field = one["#room-input-error"], one["#field-frame"], one["#start-btn"], one["#room-input"]
+    need(_vis(err) and "hidden" not in err["cls"].split() and err["text"], "输错地址的提示没露出 {}".format(err))
+    need(_vis(frame) and _vis(start) and _vis(field), "取景框 / 开始 / 输入框没露出 {} {} {}".format(frame, start, field))
+    if _vis(err) and _vis(frame):
+        need(err["left"] >= frame["left"] - 1 and err["right"] <= frame["right"] + 1 and err["top"] >= frame["top"] - 1 and err["bottom"] <= frame["bottom"] + 1,
+             "提示出了取景框 {} / {}".format(err, frame))
+        need(_fits_text(err), "提示的字被截断 {}".format(err))
+        need(err["scrollHeight"] <= err["clientHeight"] + 1, "提示里的字被藏了一截 {}".format(err))
+        if _vis(start):
+            apart = err["right"] <= start["left"] + 1 or err["left"] >= start["right"] - 1 or err["bottom"] <= start["top"] + 1 or err["top"] >= start["bottom"] - 1
+            need(apart, "提示盖住了开始按钮 {} / {}".format(err, start))
+    for sel in ("#room-input-error", "#start-btn"):
+        for m in _shown(reach.get(sel, [])):
+            need(m["hit"] or sel == "#room-input-error", "{} 点不到（被 {} 盖着）{}".format(sel, m["over"], m))
     need.done(name)
 
 

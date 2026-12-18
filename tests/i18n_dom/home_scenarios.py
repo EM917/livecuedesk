@@ -23,6 +23,8 @@ TILES = (("captions", "#engine-head", "#engine-body"), ("guard", "#guard-head", 
          ("share", "#share-tile", "#share-area"))
 ROWS = (("selfcheck", "#sc-head"), ("transcript", "#transcript-head"), ("recap", "#recap-head"),
         ("disk", "#disk-head"), ("lang", "#lang-head"))
+# 这两张卡片点开时把密钥框露出来（点得到的扫描才有东西可量）：字幕卡片选要密钥的引擎；弹幕留意卡片选 Claude、没存密钥
+TILE_KEYS = {"captions": "engine", "guard": "guard"}
 SUMS = ("wait", "full", "part")
 
 # 卡片点开：每张 × 十档（平常，英）；最坏数据和中文只量几档（卡片宽度、折行在这几档各是一种样子）
@@ -34,6 +36,7 @@ ROW_SIZES = {("base", "en"): ((420, 480), (600, 760), (860, 760), (1000, 760), (
 SUM_SIZES = {("base", "en"): ((420, 480), (599, 760), (600, 760), (859, 760), (860, 760), (1000, 760), (1200, 800)),
              ("base", "zh"): ((420, 480), (1000, 760)), ("worst", "en"): ((420, 480), (1200, 800))}
 ERROR_SIZES = ((420, 480), (600, 760), (1000, 760), (1200, 800))
+BADURL_SIZES = ((420, 480), (1200, 800))
 OFFLINE_SIZES = ((1200, 800), (420, 480))
 
 # 页面上量的东西。top：首页最上面（滚动位置 0）；reach：滚到看得见再量（点得到）；bottom：滚到最底
@@ -44,11 +47,12 @@ TOP_ONE = ["#strip", ".strip-status", "#strip-wordmark", ".chips", "#lang-quick"
            "#sum-open-transcript", "#sum-open-recap", "#records", "#prev-caps-head", "#clear-btn", ".copyright", "#room-input-error",
            "#status-banner", ".banner-more", "#sc-summary", "#target-lang", "#target-lang-wrap", "#flash-panel", "#share-panel",
            "#engine-body", "#guard-body", "#watch-body", "#flash-area", "#share-area", "#sc-list", "#transcript-body", "#recap-body", "#disk-body",
-           "#lang-body", "#conditions", "#app-body", "#stage", "#flash-remind-card"]
+           "#lang-body", "#engine-key", "#engine-save", "#guard-key-row", "#guard-key", "#guard-key-save", "#conditions", "#app-body", "#stage", "#flash-remind-card"]
 TOP_ALL = [".tile", ".tile .tn", ".tile .tile-state", ".tile .tile-line", ".tile-area", "#records .set-row", "#records .set-name", "#records .set-value",
            ".recent-chip", ".sp-opt", "#sum-figs .fig", "#sum-figs .k", "#sum-figs .v", ".sum-acts .btn", ".cap"]
 REACH = ["#start-btn", "#selfcheck-verdict", "#lang-quick-zh", "#lang-quick-en", ".tile", "#records .set-row", ".recent-chip", "#clear-btn",
-         "#sum-open-transcript", "#sum-open-recap", ".banner-more", "#target-lang", "#flash-panel", "#share-panel"]
+         "#sum-open-transcript", "#sum-open-recap", ".banner-more", "#target-lang", "#flash-panel", "#share-panel",
+         "#engine-key", "#engine-save", "#guard-key", "#guard-key-save"]
 BOTTOM_ONE = ["#history", ".copyright", "#prev-caps-head", "#records", "#tiles"]
 BOTTOM_ALL = [".cap"]
 
@@ -62,8 +66,9 @@ def _top_steps(extra=(), settle=300):
             {"mark": "bottom", "sel": BOTTOM_ONE, "all": BOTTOM_ALL}])
 
 
-def _home_server(tmp, lang, family, flash=True):
+def _home_server(tmp, lang, family, flash=True, keys=None):
     """待机的首页：装了闪购助手（五张卡片）、弹幕留意有、上一场留下的字幕和三条没清的报警都在。
+    keys："engine" 选要密钥的翻译引擎（Claude，没存密钥，露出 #engine-key、#engine-save）、"guard" 弹幕留意选 Claude（没存密钥，露出 #guard-key-row）。
     worst：24 字符账号、12 个关注的人、11 条报警、14 个已停止、最长品牌名、下拉最宽的目标语言、自检失败 + 提醒（结论最长）、长引擎名。"""
     worst = family == "worst"
     with S.i18n.use(lang):
@@ -79,13 +84,17 @@ def _home_server(tmp, lang, family, flash=True):
                 brand_options=[{"id": S.BRAND_ID, "name": brand_name}, {"id": "xyz", "name": "Xyz Beauty"}],
                 recent_rooms=[{"streamer": s, "url": S.room_url(s), "at": ""} for s in (S.WORST_HANDLE,) + S.RECENT],
                 engine=dict(S._engine(), active="hymt2-7b", active_label=S.engine_label("hymt2-7b")))
+        if keys == "engine":
+            server.config["engine"] = dict(server.config.get("engine") or S._engine(), engine="claude")
+        if keys == "guard":
+            server.config["guard_state"] = dict(server.config["guard_state"], backend="claude")
         S._feed(server, S._guard_marked() + (S._guard_marked_more() if worst else []))
         S._feed(server, S._captions() + S._alerts(S.WORST_ALERTS if worst else 3))
         return server
 
 
-def _scenario(tmp, lang, family, name, w, h, steps, scan_at=2600, flash=True, replies=None, extra=None):
-    server = _home_server(tmp, lang, family, flash)
+def _scenario(tmp, lang, family, name, w, h, steps, scan_at=2600, flash=True, replies=None, extra=None, keys=None):
+    server = _home_server(tmp, lang, family, flash, keys)
     with S.i18n.use(lang):
         msgs = S._desktop_messages(server, lang, extra or ())
         rep = dict(S._disk_reply(server, lang), recap_get=S._recap_reply())
@@ -121,14 +130,16 @@ def tile_scenarios(tmp):
     out = {}
     for (family, lang), sizes in TILE_SIZES.items():
         for key, head, _area in TILES:
-            base = _scenario(tmp, lang, family, "tmp", 1200, 800, _top_steps([{"click": head}]), scan_at=3200)
+            base = _scenario(tmp, lang, family, "tmp", 1200, 800, _top_steps([{"click": head}]), scan_at=3200,
+                             keys=TILE_KEYS.get(key))
             for w, h in sizes:
                 name = "hm-tile-{}-{}".format(key, family) + _tag(w, h, lang)
                 out[name] = _sized(base, name, w, h)
     for key, head, _area in TILES:
         if key == "flash":
             continue
-        base = _scenario(tmp, "en", "base", "tmp", 1200, 800, _top_steps([{"click": head}]), scan_at=3200, flash=False)
+        base = _scenario(tmp, "en", "base", "tmp", 1200, 800, _top_steps([{"click": head}]), scan_at=3200, flash=False,
+                         keys=TILE_KEYS.get(key))
         for w, h in TILE4_SIZES:
             name = "hm-tile4-{}-base".format(key) + _tag(w, h, "en")
             out[name] = _sized(base, name, w, h)
@@ -220,6 +231,22 @@ def error_scenarios(tmp):
     return out
 
 
+BADURL_SEL = ["#field-frame", "#room-input", "#room-input-error", "#start-btn", "#strip", "#history"]
+
+
+def badurl_scenarios(tmp):
+    """输入框填认不出的字、点开始：就地提示（#room-input-error）露出，不动全局状态。"""
+    out = {}
+    for lang in ("en", "zh"):
+        base = _scenario(tmp, lang, "base", "tmp", 1200, 800,
+                         [{"wait": 300}, {"set": "#room-input", "value": "not a live room"}, {"wait": 100}, {"click": "#start-btn"}, {"wait": 400},
+                          {"mark": "bad", "sel": BADURL_SEL, "reach": ["#room-input-error", "#start-btn"]}], scan_at=1800)
+        for w, h in BADURL_SIZES:
+            name = "hm-badurl" + _tag(w, h, lang)
+            out[name] = _sized(base, name, w, h)
+    return out
+
+
 OFFLINE_SEL = ["#strip", ".strip-status", "#strip-wordmark", "#selfcheck-verdict", "#selfcheck-verdict-text", "#selfcheck-verdict-lamp", "#start-btn",
                "#room-input", "#sc-summary", "#field-frame", "#lang-quick"]
 OFFLINE_ALL = [".tile", ".tile .tile-state", ".tile .lamp"]
@@ -262,12 +289,16 @@ def error_names():
     return ["hm-error" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in ERROR_SIZES]
 
 
+def badurl_names():
+    return ["hm-badurl" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in BADURL_SIZES]
+
+
 def offline_names():
     return ["hm-offline" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in OFFLINE_SIZES]
 
 
 def all_names():
-    return base_names() + tile_names() + row_names() + summary_names() + error_names() + offline_names()
+    return base_names() + tile_names() + row_names() + summary_names() + error_names() + badurl_names() + offline_names()
 
 
 def english_names():
@@ -276,6 +307,6 @@ def english_names():
 
 def build(tmp):
     out = {}
-    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, offline_scenarios):
+    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, badurl_scenarios, offline_scenarios):
         out.update(fn(tmp))
     return out

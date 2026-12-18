@@ -78,6 +78,8 @@ OLD_SETTINGS_PATH = re.compile(
     r"|在设置里|设置的「"                    # 在设置里 / 设置的「弹幕留意」
     r"|(?<!System )Settings ?[>›→]"         # Settings > X
     r"|\bin Settings\b|\bunder Settings\b|Settings (?:group|row|list|section)\b"
+    r"|(?<!系统)到设置里|(?<!系统)设置中|(?<!系统)设置页|打开设置(?!窗口)"      # 到设置里 / 设置中 / 设置页 / 打开设置（「打开设置窗口」是 TikTok 页面的窗口，放过）
+    r"|(?<!System )Settings (?:page|tab|menu|panel)\b|(?<!System )Settings ?-{1,2}>"   # Settings page / tab / menu / panel、Settings ->
 )
 
 
@@ -93,8 +95,10 @@ def test_old_settings_paths_do_not_come_back_in_the_ui_and_backend_text():
 
 # PAIRS 看不到的几处（不是 L() 对）：终端提示、命令行帮助、.app 启动脚本、出图工具的提示。
 # 整个文件按行扫，连注释一起（这几个文件里的注释也不该再写旧路径）。
+# 闪购面板的用户脚本和启动器也扫（只读它们的字：闪购助手自己的「设置窗口」「重新设置」「settings.json」不带这些搭配）
 _EXTRA_TEXT_FILES = ("app/hwdetect.py", "main.py", "tools/readme_shots.py",
-                     "TikTok Live Translator.app/Contents/MacOS/TikTokLiveTranslator")
+                     "TikTok Live Translator.app/Contents/MacOS/TikTokLiveTranslator",
+                     "flash/launcher.mjs", "flash/tiktok-flash-sale-autoroll.user.js")
 
 
 def test_old_settings_paths_do_not_come_back_in_the_terminal_and_tool_text():
@@ -109,12 +113,14 @@ def test_old_settings_paths_do_not_come_back_in_the_terminal_and_tool_text():
 def test_the_old_path_pattern_catches_what_it_should_and_lets_system_settings_through():
     for hit in ("在「设置 > 翻译引擎」里", "「设置 › 启动自检」", "打开「设置」里的开关", "在设置里关掉",
                 "Open Settings > Storage.", "go to Settings > App Language", "turn it off in Settings",
-                "Enter a key under Settings", "the Settings row"):
+                "Enter a key under Settings", "the Settings row", "到设置里关掉", "在设置中打开", "去设置页看", "先打开设置再选",
+                "the Settings page", "the Settings tab", "from the Settings menu", "the Settings panel", "Settings -> Storage"):
         assert OLD_SETTINGS_PATH.search(hit), hit
     for ok in ("「系统设置」→「隐私与安全性」", "系统设置 > 隐私与安全性", "System Settings > Privacy & Security",
                "Click Open System Settings.", "Open Full Disk Access Settings", "点「打开完全磁盘访问设置」",
                "settings.json", "改了设置键 ui_lang", "在「字幕 > 翻译引擎」里", "Captions > Translation Engine",
-               "Records and System > Startup Check", "in Comment Review"):
+               "Records and System > Startup Check", "in Comment Review",
+               "设置里留下的 ui_lang", "settings.json 里的 ui_lang", "点 ⚡ 打开设置窗口看过", "System Settings page", "系统设置中允许"):
         assert not OLD_SETTINGS_PATH.search(ok), ok
 
 

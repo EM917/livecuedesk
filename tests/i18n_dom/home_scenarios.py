@@ -10,7 +10,6 @@
   hm-error@WxH[-zh]                          4003110 那句出错长说明，展开「显示全部步骤」
   hm-offline@WxH[-zh]                        和后台断开：前 20 秒、超过 20 秒（真等）
 """
-import copy
 import time
 
 from tests.i18n_dom import scenarios as S
@@ -47,7 +46,8 @@ TOP_ONE = ["#strip", ".strip-status", "#strip-wordmark", ".chips", "#lang-quick"
            "#sum-open-transcript", "#sum-open-recap", "#records", "#prev-caps-head", "#clear-btn", ".copyright", "#room-input-error",
            "#status-banner", ".banner-more", "#sc-summary", "#target-lang", "#target-lang-wrap", "#flash-panel", "#share-panel",
            "#engine-body", "#guard-body", "#watch-body", "#flash-area", "#share-area", "#sc-list", "#transcript-body", "#recap-body", "#disk-body",
-           "#lang-body", "#engine-key", "#engine-save", "#guard-key-row", "#guard-key", "#guard-key-save", "#conditions", "#app-body", "#stage", "#flash-remind-card"]
+           "#lang-body", "#engine-key", "#engine-save", "#guard-key-row", "#guard-key", "#guard-key-save", "#conditions", "#app-body", "#stage", "#flash-remind-card",
+           ".ctl-text"]
 TOP_ALL = [".tile", ".tile .tn", ".tile .tile-state", ".tile .tile-line", ".tile-area", "#records .set-row", "#records .set-name", "#records .set-value",
            ".recent-chip", ".sp-opt", "#sum-figs .fig", "#sum-figs .k", "#sum-figs .v", ".sum-acts .btn", ".cap"]
 REACH = ["#start-btn", "#selfcheck-verdict", "#lang-quick-zh", "#lang-quick-en", ".tile", "#records .set-row", ".recent-chip", "#clear-btn",

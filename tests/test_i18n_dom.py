@@ -1261,6 +1261,8 @@ def strip_problems(result, w, h, worst, lang):
             shown = tag["top"] < slot["bottom"] - EDGE          # 折到第二行的被裁掉
             need(shown == (slot["width"] >= BRAND_MIN - EDGE), "品牌该{}显示：槽宽 {:.1f}px（{}px 以上才放）{} / {}".format(
                 "" if slot["width"] >= BRAND_MIN - EDGE else "不", slot["width"], BRAND_MIN, slot, tag))
+            if not worst:       # 平常数据（品牌名短）：1200 以上状态条一定放得下，品牌必须露着（只有最坏数据的最长品牌名才可能挤到不显示）
+                need(shown and tag["width"] >= BRAND_MIN - EDGE, "平常数据在 ≥1200 时品牌该露出来、不窄于 {}px：槽宽 {:.1f}px {} / {}".format(BRAND_MIN, slot["width"], slot, tag))
             if shown:
                 need(tag["width"] >= BRAND_MIN - EDGE, "露出来的品牌窄于 {}px {}".format(BRAND_MIN, tag))
                 need(chips["left"] - tag["right"] >= 8 - EDGE, "品牌和右边的小格只隔了 {:.1f}px，该 ≥8 {} / {}".format(chips["left"] - tag["right"], tag, chips))
@@ -2429,6 +2431,11 @@ def test_home_tile_area_opens_right_under_its_own_row_at_full_width(dom, name):
     need(abs(area["left"] - tilebox["left"]) <= 1.5 and abs(area["right"] - tilebox["right"]) <= 1.5, "展开区该和卡片网格一样宽 {} / {}".format(area, tilebox))
     need(area["scrollWidth"] <= area["clientWidth"] + 1, "展开区里横向溢出 {}".format(area))
     need(area["bottom"] > area["top"] + 20, "展开区是空的 {}".format(area))
+    if key == "captions":     # 「字幕译成」那几个字：搬进展开区时只搬了下拉也不行——标签要露着、字不截、右边不超出展开区
+        label = one[".ctl-text"]
+        need(_vis(label) and _fits_text(label) and label["width"] > 20, "「字幕译成」标签没露出、被截或太窄 {}".format(label))
+        need(_vis(label) and label["left"] >= area["left"] - 1 and label["right"] <= area["right"] + 1 and label["top"] >= area["top"] - 1,
+             "「字幕译成」标签出了展开区 {} / {}".format(label, area))
     for sel_id in HM_AREA_WITHIN.get(key, ()):
         m = one[sel_id]
         need(_vis(m) and m["left"] >= area["left"] - 1 and m["right"] <= area["right"] + 1 and m["top"] >= area["top"] - 1,
@@ -2449,6 +2456,46 @@ def test_home_tile_area_opens_right_under_its_own_row_at_full_width(dom, name):
         if sel_id.endswith("-save"):
             need(all(_fits_text(r) for r in shown), "{} 字被截 {}".format(sel_id, shown))
     need.done(name)
+
+
+# 四样会在直播和首页之间来回挪的东西，挪到哪个父元素里、排在哪个兄弟前面（app.js MOVABLES）。scan.js 的 out.movables 带每样的
+# parent / next / prev（id，没有 id 的写 class 或标签名；没有这个兄弟是 ""）。node 测试的假页面没有静态的树，
+# 这一条路只有真浏览器走得到
+MOVED_LIVE = {"#target-lang-wrap": ("stage-head", "font-btn"), "#clear-btn": ("stage-head", ""),
+              "#flash-panel": ("flash-cell", ""), "#share-panel": ("app-body", "switch-panel")}
+MOVED_HOME = {"#target-lang-wrap": ("engine-body", None), "#clear-btn": ("prev-caps-head", ""),
+              "#flash-panel": ("flash-area", "flash-remind-card"), "#share-panel": ("share-area", "")}
+
+
+def _moved_problems(result, want, first=("#target-lang-wrap",)):
+    problems = []
+    for sel, (parent, nxt) in want.items():
+        m = result["movables"][sel]
+        if m is None:
+            problems.append("{} 不在页面里".format(sel))
+            continue
+        if m["parent"] != parent:
+            problems.append("{} 该在 #{} 里，实际在 {}".format(sel, parent, m["parent"]))
+        if nxt is None:                        # 该是父元素里的第一个
+            if m["prev"] != "":
+                problems.append("{} 该是 #{} 里的第一个，前面还有 {}".format(sel, parent, m["prev"]))
+        elif m["next"] != nxt:
+            problems.append("{} 的下一个兄弟该是 {}，实际是 {!r}".format(sel, nxt or "（没有，排在最后）", m["next"]))
+    return problems
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("lang", ("en", "zh"))
+def test_moved_things_sit_before_the_right_sibling_while_live_and_on_the_home_page(dom, lang):
+    """直播时：「字幕译成」在标题行里、下一个是字号按钮，清空按钮是标题行最后一个，闪购面板是闪购那一格里的最后一个，
+    手机同看面板在整列里、下一个是换主播面板。首页时：「字幕译成」是字幕卡片展开区里的第一个，清空按钮在「上一场字幕」标题行里，
+    闪购面板在闪购展开区里、下一个是「闪购提醒」，手机同看面板在手机同看展开区里。
+    原来没有测试管排在哪个兄弟前面：把 app.js 里四处的兄弟都改成放到最后，node 测试一条不红。"""
+    live = dom.scan("strip-base" + _suffix(1200, 800, lang))
+    home = dom.scan("hm-base" + _suffix(1200, 800, lang))
+    problems = ["直播：" + p for p in _moved_problems(live, MOVED_LIVE)] + ["首页：" + p for p in _moved_problems(home, MOVED_HOME)]
+    assert not problems, "\n".join(problems)
 
 
 @needs_chrome
@@ -2569,6 +2616,7 @@ def test_home_unrecognized_address_shows_its_hint_under_the_input(dom, name):
     need = _Need()
     err, frame, start, field = one["#room-input-error"], one["#field-frame"], one["#start-btn"], one["#room-input"]
     need(_vis(err) and "hidden" not in err["cls"].split() and err["text"], "输错地址的提示没露出 {}".format(err))
+    need(_vis(err) and err["opacity"] >= 0.99 and err["visibility"] == "visible", "输错地址的提示透明或不可见（opacity {} / visibility {}）{}".format(err["opacity"], err["visibility"], err))
     need(_vis(frame) and _vis(start) and _vis(field), "取景框 / 开始 / 输入框没露出 {} {} {}".format(frame, start, field))
     if _vis(err) and _vis(frame):
         need(err["left"] >= frame["left"] - 1 and err["right"] <= frame["right"] + 1 and err["top"] >= frame["top"] - 1 and err["bottom"] <= frame["bottom"] + 1,
@@ -2580,7 +2628,7 @@ def test_home_unrecognized_address_shows_its_hint_under_the_input(dom, name):
             need(apart, "提示盖住了开始按钮 {} / {}".format(err, start))
     for sel in ("#room-input-error", "#start-btn"):
         for m in _shown(reach.get(sel, [])):
-            need(m["hit"] or sel == "#room-input-error", "{} 点不到（被 {} 盖着）{}".format(sel, m["over"], m))
+            need(m["hit"], "{} 点不到（被 {} 盖着）{}".format(sel, m["over"], m))
     need.done(name)
 
 

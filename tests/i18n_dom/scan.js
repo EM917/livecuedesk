@@ -70,6 +70,12 @@
              bs: cs.borderTopStyle, lh: parseFloat(cs.lineHeight), pos: cs.position,     // 第三步首页：灯的虚线、行高、定位
              text: (el.textContent || "").trim().slice(0, 60), cls: el.getAttribute("class") || "" };
   }
+  // 挪来挪去的四样东西在哪：父元素、前一个和后一个兄弟（id；没有 id 的写第一个 class 或标签名；没有是 ""）
+  function tagOf(n) { return n ? (n.id || String(n.getAttribute("class") || "").split(" ")[0] || n.tagName.toLowerCase()) : ""; }
+  function placed(sel) {
+    var el = document.querySelector(sel);
+    return el ? { parent: tagOf(el.parentElement), next: tagOf(el.nextElementSibling), prev: tagOf(el.previousElementSibling) } : null;
+  }
   window.__I18N_MEASURE = {
     one: function (sel) { var el = document.querySelector(sel); return el ? record(el) : null; },
     many: function (sel) { return [].slice.call(document.querySelectorAll(sel)).map(record); },
@@ -106,6 +112,8 @@
     out.doc = { scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
                 bodyScrollWidth: document.body.scrollWidth, scrollHeight: document.documentElement.scrollHeight,
                 clientHeight: document.documentElement.clientHeight, scrollY: window.scrollY };
+    out.movables = {};
+    ["#target-lang-wrap", "#clear-btn", "#flash-panel", "#share-panel"].forEach(function (sel) { out.movables[sel] = placed(sel); });
     out.marks = rec.marks || [];
     out.viewport = { width: window.innerWidth, height: window.innerHeight };
     var s = document.createElement("script");

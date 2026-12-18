@@ -210,7 +210,7 @@ def test_good_python_pairs_pass(call):
     ('L("停止", "Stop 停止")', "R3"),
     ('L("⚠️ 识别开始落后", "Speech recognition is falling behind")', "R3"),   # emoji 丢了
     ('L("点「开始翻译」重试", "Click Go to try again.")', "R6"),
-    ('L("到「磁盘空间」里看一下", "Look in the settings.")', "R6"),  # 整词、大小写都要对
+    ('L("到「磁盘空间」里看一下", "Look in storage.")', "R6"),  # 整词、大小写都要对（storage 是 Storage 的小写，单独钉这一条）
     ('L("有新版本 · LiveCueDesk", "Update Available")', "名称"),
     ('L("这个直播间看不了", "This stream is age-restricted.")', "第八条"),
     ('L("请求太多", "You were rate-limited.")', "第八条"),

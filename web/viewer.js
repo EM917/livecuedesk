@@ -545,22 +545,28 @@ if (typeof document !== "undefined") {
       // 只在量得出来、且确实有内容在下面时才显示：量不出来时摆个按钮只会添乱
       if (jumpBtn) jumpBtn.classList.toggle("hidden", !(measurable() && !atBottom()));
     }
+    // 页面最后一次看到的字幕区位置：scroll 事件里记，自己滚完也记（用处见 catchUpScrolls）
+    var captionSeenTop = 0;
     function stickNow() {
-      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+      if (!scroller) return;
+      scroller.scrollTop = scroller.scrollHeight;
+      captionSeenTop = scroller.scrollTop;
+    }
+    function captionScrolled() {
+      // 不可测量：沿用原意图，不猜。到了底部：一律恢复跟随。没在底部：只有用户
+      // 自己滚上去才停止跟随——页面从后台回来时那次 scrollTop 重置不算数
+      if (measurable()) {
+        if (atBottom()) following = true;
+        else if (Date.now() - lastUserInput < USER_INPUT_WINDOW_MS) following = false;
+      }
+      captionSeenTop = scroller.scrollTop;
+      updateJump();
     }
     if (scroller) {
       ["wheel", "touchstart", "touchmove", "keydown", "mousedown"].forEach(function (name) {
         scroller.addEventListener(name, function () { lastUserInput = Date.now(); }, { passive: true });
       });
-      scroller.addEventListener("scroll", function () {
-        // 不可测量：沿用原意图，不猜。到了底部：一律恢复跟随。没在底部：只有用户
-        // 自己滚上去才停止跟随——页面从后台回来时那次 scrollTop 重置不算数
-        if (measurable()) {
-          if (atBottom()) following = true;
-          else if (Date.now() - lastUserInput < USER_INPUT_WINDOW_MS) following = false;
-        }
-        updateJump();
-      }, { passive: true });
+      scroller.addEventListener("scroll", captionScrolled, { passive: true });
     }
     function stickCaptions() {
       if (!scroller) return;
@@ -582,9 +588,12 @@ if (typeof document !== "undefined") {
         window.addEventListener(name, resyncCaptions);
       });
     }
-    // 兜底：有的手机浏览器切回来时上面几个事件一个都不发。跟随着却不在底部就补上
+    // 兜底：有的手机浏览器切回来时上面几个事件一个都不发。跟随着却不在底部就补上。
+    // 补之前先把用户刚滚、scroll 事件还没到的那一下认下来（catchUpScrolls），不然把他刚翻上去的拽回底部
     setInterval(function () {
-      if (document.hidden || !following || !measurable()) return;
+      if (document.hidden) return;
+      catchUpScrolls();
+      if (!following || !measurable()) return;
       if (!atBottom()) stickNow();
       updateJump();
     }, 2000);
@@ -612,12 +621,24 @@ if (typeof document !== "undefined") {
     function commentsAtBottom() {
       return commentList.scrollHeight - commentList.scrollTop - commentList.clientHeight < COMMENT_FOLLOW_SLACK;
     }
+    // 页面最后一次看到的弹幕列表位置：scroll 事件里记，自己滚完也记（用处见 catchUpScrolls）
+    var commentSeenTop = 0;
     function stickCommentsNow() {
-      if (commentList) commentList.scrollTop = commentList.scrollHeight;
+      if (!commentList) return;
+      commentList.scrollTop = commentList.scrollHeight;
+      commentSeenTop = commentList.scrollTop;
     }
     function followCommentsNow() {   // 强制：恢复跟随并滚到底
       commentsFollowing = true;
       stickCommentsNow();
+    }
+    function commentScrolled() {
+      // 收起着、量不出来：沿用原意图，同字幕区
+      if (commentsMeasurable()) {
+        if (commentsAtBottom()) commentsFollowing = true;
+        else if (Date.now() - lastCommentInput < USER_INPUT_WINDOW_MS) commentsFollowing = false;
+      }
+      commentSeenTop = commentList.scrollTop;
     }
     if (commentList) {
       ["wheel", "touchstart", "touchmove", "keydown", "mousedown"].forEach(function (name) {
@@ -626,12 +647,19 @@ if (typeof document !== "undefined") {
           commentReplayStick = false;   // 回放结束前用户已经自己在翻：回放结束时不再替他滚
         }, { passive: true });
       });
-      commentList.addEventListener("scroll", function () {
-        // 收起着、量不出来：沿用原意图，同字幕区
-        if (!commentsMeasurable()) return;
-        if (commentsAtBottom()) commentsFollowing = true;
-        else if (Date.now() - lastCommentInput < USER_INPUT_WINDOW_MS) commentsFollowing = false;
-      }, { passive: true });
+      commentList.addEventListener("scroll", commentScrolled, { passive: true });
+    }
+
+    // 往上翻的那一刻不被拽回底部（同桌面 web/app.js 的 catchUpScrolls，12-17）：用户的滚动先改了位置，scroll 事件要等
+    // 浏览器下一帧才发（Mac 上桌面窗口用的系统网页引擎里真滚轮也有这段空档，手机上的 Safari 是同一个引擎）。空档里来一句
+    // 字幕、一条弹幕，或者 2 秒的补滚到点，读到的还是旧的「在跟随」，就把他刚翻上去的拽回底部，随后那个 scroll 事件又读到
+    // 「在底部」，跟随照旧开着。所以收到消息、补滚之前，先照 scroll 事件的规则把这次滚动认下来。只在刚有用户输入时认
+    // （别的原因改了位置，比如从后台回来时浏览器把位置清零，等 scroll 事件照旧处理）；要在本轮改动页面之前认：
+    // 消息处理里新加的字幕会让离底变远，那不是用户翻的
+    function catchUpScrolls() {
+      var now = Date.now();
+      if (scroller && now - lastUserInput < USER_INPUT_WINDOW_MS && scroller.scrollTop !== captionSeenTop) captionScrolled();
+      if (commentList && now - lastCommentInput < USER_INPUT_WINDOW_MS && commentList.scrollTop !== commentSeenTop) commentScrolled();
     }
     // 重新可见 / 获得焦点 / 窗口变化时补一次，另有 2 秒一次的兜底：同字幕区，后台期间的滚动请求会落空
     function resyncComments() {
@@ -648,7 +676,9 @@ if (typeof document !== "undefined") {
       });
     }
     setInterval(function () {
-      if (document.hidden || !commentsFollowing || !commentsMeasurable()) return;
+      if (document.hidden) return;
+      catchUpScrolls();   // 同字幕区：补滚之前先认下用户刚滚的那一下
+      if (!commentsFollowing || !commentsMeasurable()) return;
       if (!commentsAtBottom()) stickCommentsNow();
     }, 2000);
 
@@ -821,6 +851,7 @@ if (typeof document !== "undefined") {
         // viewer_ping 只说明连接还活着：不算新消息、不进 handle（不能被数成回放里的一条）
         if (msg && msg.type === "viewer_ping") return;
         lastMessageAt = lastFrameAt;
+        catchUpScrolls();     // 见 catchUpScrolls：消息里来的字幕、弹幕会贴底，先认下用户刚滚的那一下
         if (msg) handle(msg);
       };
       socket.onclose = function (evt) {

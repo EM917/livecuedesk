@@ -449,9 +449,10 @@ test("#why：「Giveaway 面板开着」变黄，「页面在后台」只在运�
   assert.equal(toEn(cut), "Cut-off reached: 23:00");
 });
 
-test("焦点框：绿、偏移 2px；开始 / 停止、「日志」那一行、每轮时长的段选画在里面（外面会被裁）；设置组「发现停了立刻跳过去」上面有分隔线；日志里的 ⚡ 当文字画〔改坏：偏移改回 1px〕", () => {
+test("焦点框：绿、偏移 2px；开始 / 停止、「日志」那一行、每轮时长的段选、能聚焦的滚动框画在里面（外面会被裁）；设置组「发现停了立刻跳过去」上面有分隔线；日志里的 ⚡ 当文字画〔改坏：偏移改回 1px〕", () => {
   for (const s of ["button:focus-visible", "input:focus-visible", "summary:focus-visible"]) { assert.equal(prop(s, "outline"), "2px solid var(--on)", s); assert.equal(prop(s, "outline-offset"), "2px", s); }
-  for (const s of ["#run:focus-visible", "details.logw summary:focus-visible", "#leader:focus-visible"]) assert.equal(prop(s, "outline-offset"), "-2px", s);
+  for (const s of ["#run:focus-visible", "details.logw summary:focus-visible", "#leader:focus-visible", ".log:focus-visible", ".tw:focus-visible"]) assert.equal(prop(s, "outline-offset"), "-2px", s);
+  for (const s of [".log:focus-visible", ".tw:focus-visible"]) assert.equal(prop(s, "outline"), "2px solid var(--on)", `${s}：能用 Tab 聚焦的滚动框也画绿框，不用浏览器默认的蓝框`);
   assert.equal(prop(".primary.go:focus-visible", "outline-color"), "#fff", "绿底的开始按钮上，里面那圈用白");
   assert.ok(rulesFor("#coldSt+.cell::before").length === 1 && rulesFor("#coldSt+.cell::before")[0] === rulesFor(".cell+.cell::before")[0], "「发现停了立刻跳过去」上面的分隔线要和别的行同一条规则");
   const log = rulesFor(".log").map(r => r.body).filter(b => /(^|;)\s*font:/.test(b));

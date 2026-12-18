@@ -688,3 +688,38 @@ def test_defer_pull_when_the_model_in_use_vanished_keeps_the_old_sentence(world)
     assert zh(out) == "本地翻译模型 Hy-MT2 7B 还没下载，停止后自动下载"
     assert en(out) == ("The local translation model Hy-MT2 7B isn’t downloaded yet. It downloads "
                        "automatically after monitoring stops.")
+
+
+@pytest.mark.parametrize("how", ["deferred_live", "download_running"])
+def test_ollama_started_by_this_call_does_not_swap_in_a_model_that_is_still_missing(world, monkeypatch, how):
+    """补改：这次调用把 Ollama 拉起来了（started），可在等的 7B 没下好（直播中被推迟 / 另一个下载正在跑）：
+    不许把还没有模型的 7B 换上；在等的记号和那句话照旧。"""
+    p = world.p
+    state = {"up": False}
+
+    async def is_running(timeout=2):
+        return state["up"]
+
+    async def start():
+        state["up"] = True
+        return True
+
+    monkeypatch.setattr(localmodel, "is_running", is_running)
+    monkeypatch.setattr(localmodel, "is_installed", lambda: True)
+    monkeypatch.setattr(localmodel, "start", start)
+    p.args.translator = "hymt2-7b"
+    p.translator = Named("google")
+    p._engine_pending = "hymt2-7b"
+
+    async def scenario():
+        if how == "deferred_live":
+            p._stream_task = asyncio.get_running_loop().create_future()
+        else:
+            p._pulling = {translator.HYMT2_LARGE}
+        await p.ensure_local_translator()
+        if how == "deferred_live":
+            p._stream_task.cancel()
+
+    run(scenario())
+    assert p.translator.name == "google" and world.created == []
+    assert p._engine_pending == "hymt2-7b"

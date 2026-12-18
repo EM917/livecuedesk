@@ -1539,7 +1539,7 @@ body:not(.home) .copyright.noting #app-version {
 .flash-detail { margin-top: 2px; }
 .flash-line { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
 .flash-line.attn { color: var(--attention); }
-#flash-detail .flash-line.attn { font-size: var(--fs-body); }   /* 要处理的句子 14px，和主句一样醒目；粗细不变 */
+#flash-detail .flash-line.attn { font-size: var(--fs-callout); }   /* 要处理的句子和主句（.flash-headline）一样大（13px），一样醒目；粗细不变 */
 .flash-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .flash-summary { margin-top: 6px; font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
 /* 摘要的每一段（flash.js renderFlashPanel）：放不下时整段换到下一行，不从「两轮之间 1」中间折开；一段比一行还宽才在段里折 */

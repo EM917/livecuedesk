@@ -63,9 +63,10 @@ test("建 1 启动自检那一行补回灯：8px、跟 #sc-icon 的类走、断�
   assert.equal(get("#records .set-icon").display, "none", "其余几行不加灯");
 });
 
-test("建 3 #flash-detail 里黄色的句子 14px，粗细不变", () => {
+test("建 3 #flash-detail 里黄色的句子和主句一样大（主句 .flash-headline 是 13px），粗细不变", () => {
   const r = get("#flash-detail .flash-line.attn");
-  assert.equal(size(r["font-size"]), 14);
+  assert.equal(size(r["font-size"]), size(get(".flash-headline")["font-size"]));
+  assert.equal(size(r["font-size"]), 13);
   assert.equal(r["font-weight"], undefined);
   assert.equal(get(".flash-line.attn")["font-weight"], undefined);
 });

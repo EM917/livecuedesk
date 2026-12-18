@@ -66,6 +66,8 @@ export class FakeNode {
   set textContent(v) { this.children = []; this._text = v == null ? "" : String(v); }
   set innerHTML(v) { this.children = []; this._text = ""; this._html = String(v || ""); }
   get innerHTML() { return this._html || ""; }
+  // 和 innerHTML 一样把字当 HTML 记进 _html（「不被当成 HTML 画」那条动态测试靠它抓住 insertAdjacentHTML；不拆成子节点、只追加记下来）
+  insertAdjacentHTML(_pos, v) { this._html = (this._html || "") + String(v == null ? "" : v); }
   get firstChild() { return this.children[0] || null; }
   get lastChild() { return this.children[this.children.length - 1] || null; }
   setAttribute(k, v) { this.attrs.set(k, String(v)); if (k === "class") this.className = v; }

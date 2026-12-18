@@ -1262,7 +1262,8 @@ def strip_problems(result, w, h, worst, lang):
             need(shown == (slot["width"] >= BRAND_MIN - EDGE), "品牌该{}显示：槽宽 {:.1f}px（{}px 以上才放）{} / {}".format(
                 "" if slot["width"] >= BRAND_MIN - EDGE else "不", slot["width"], BRAND_MIN, slot, tag))
             if not worst:       # 平常数据（品牌名短）：1200 以上状态条一定放得下，品牌必须露着（只有最坏数据的最长品牌名才可能挤到不显示）
-                need(shown and tag["width"] >= BRAND_MIN - EDGE, "平常数据在 ≥1200 时品牌该露出来、不窄于 {}px：槽宽 {:.1f}px {} / {}".format(BRAND_MIN, slot["width"], slot, tag))
+                need(shown and tag["width"] >= BRAND_MIN - EDGE and tag["opacity"] >= 0.99 and tag["visibility"] == "visible",
+                     "平常数据在 ≥1200 时品牌该露出来、不窄于 {}px、不透明也不是 visibility:hidden：槽宽 {:.1f}px {} / {}".format(BRAND_MIN, slot["width"], slot, tag))
             if shown:
                 need(tag["width"] >= BRAND_MIN - EDGE, "露出来的品牌窄于 {}px {}".format(BRAND_MIN, tag))
                 need(chips["left"] - tag["right"] >= 8 - EDGE, "品牌和右边的小格只隔了 {:.1f}px，该 ≥8 {} / {}".format(chips["left"] - tag["right"], tag, chips))
@@ -2448,13 +2449,13 @@ def test_home_tile_area_opens_right_under_its_own_row_at_full_width(dom, name):
         label = one[".ctl-text"]
         need(_vis(label) and _fits_text(label) and label["width"] > 20, "「字幕译成」标签没露出、被截或太窄 {}".format(label))
         need(_vis(label) and label["opacity"] >= 0.99 and label["visibility"] == "visible",
-             "「字幕译成」标签透明或不可见（opacity {} / visibility {}）{}".format(label["opacity"], label["visibility"], label))
+             "「字幕译成」标签透明或不可见（opacity {} / visibility {}）{}".format((label or {}).get("opacity"), (label or {}).get("visibility"), label))
         need(_vis(label) and label["left"] >= area["left"] - 1 and label["right"] <= area["right"] + 1 and label["top"] >= area["top"] - 1,
              "「字幕译成」标签出了展开区 {} / {}".format(label, area))
         title, engine = one["#engine-title"], one["#engine-select"]     # 「翻译引擎」小标题：露着、字不截、在引擎下拉上面
         need(_vis(title) and _fits_text(title) and title["width"] > 20, "「翻译引擎」小标题没露出、被截或太窄 {}".format(title))
         need(_vis(title) and title["opacity"] >= 0.99 and title["visibility"] == "visible",
-             "「翻译引擎」小标题透明或不可见（opacity {} / visibility {}）{}".format(title["opacity"], title["visibility"], title))
+             "「翻译引擎」小标题透明或不可见（opacity {} / visibility {}）{}".format((title or {}).get("opacity"), (title or {}).get("visibility"), title))
         need(_vis(title) and _vis(engine) and title["bottom"] <= engine["top"] + 1, "「翻译引擎」小标题该在引擎下拉上面 {} / {}".format(title, engine))
         need(_vis(title) and title["left"] >= area["left"] - 1 and title["right"] <= area["right"] + 1 and title["top"] >= area["top"] - 1,
              "「翻译引擎」小标题出了展开区 {} / {}".format(title, area))
@@ -2638,7 +2639,7 @@ def test_home_unrecognized_address_shows_its_hint_under_the_input(dom, name):
     need = _Need()
     err, frame, start, field = one["#room-input-error"], one["#field-frame"], one["#start-btn"], one["#room-input"]
     need(_vis(err) and "hidden" not in err["cls"].split() and err["text"], "输错地址的提示没露出 {}".format(err))
-    need(_vis(err) and err["opacity"] >= 0.99 and err["visibility"] == "visible", "输错地址的提示透明或不可见（opacity {} / visibility {}）{}".format(err["opacity"], err["visibility"], err))
+    need(_vis(err) and err["opacity"] >= 0.99 and err["visibility"] == "visible", "输错地址的提示透明或不可见（opacity {} / visibility {}）{}".format((err or {}).get("opacity"), (err or {}).get("visibility"), err))
     need(_vis(frame) and _vis(start) and _vis(field), "取景框 / 开始 / 输入框没露出 {} {} {}".format(frame, start, field))
     if _vis(err) and _vis(frame):
         need(err["left"] >= frame["left"] - 1 and err["right"] <= frame["right"] + 1 and err["top"] >= frame["top"] - 1 and err["bottom"] <= frame["bottom"] + 1,

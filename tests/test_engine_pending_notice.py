@@ -615,6 +615,7 @@ def test_pick_large_model_while_auto_downloads_small_does_not_swap_in_the_large(
     note, mid = run(scenario())
     assert "还没有 Hy-MT2 7B" in zh(note)
     assert mid[0] == "hymt2-7b" and mid[1] is note and mid[2] is False and mid[3] != "hymt2-7b"
+    assert mid[3] == "google"          # 1.8B 下好了也没换上：手上用的还是原来的 Google（不是「自动」建出来的本地 1.8B）
     assert p.translator.name == "hymt2-7b" and p._engine_pending is None and p.args.translator_note is None
 
 
@@ -723,3 +724,10 @@ def test_ollama_started_by_this_call_does_not_swap_in_a_model_that_is_still_miss
     run(scenario())
     assert p.translator.name == "google" and world.created == []
     assert p._engine_pending == "hymt2-7b"
+    # 那句话：推迟那一种（直播中）说 B「本场继续用…停止后自动下载」，一句；下载已经在跑的那一种这次调用不再说话（在跑的那条自己的进度不算：这里没有起它）
+    if how == "deferred_live":
+        (text,) = p.server.notices()
+        wz, we = want_b("google")
+        assert zh(text) == wz and en(text) == we
+    else:
+        assert p.server.notices() == [] and p.server.statuses == []     # 没在直播时这类话走 status，两路都没有

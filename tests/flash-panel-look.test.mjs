@@ -166,13 +166,27 @@ test("问题框：批准在前（在左）、不批准在后，中英文都是�
   assert.ok(SRC.includes("    if (b.dataset.ok === '1') approveFps([fp], 'panel', ''); else rejectAsk(fp, 'panel');\n"), "批准 / 不批准点下去走的路变了");
 });
 
+// 带 .btns / .tint / button / .ask / .primary 的规则不许用绝对 / 固定定位：否则能把「批准」叠到「不批准」上、点不到的地方变成批准
+// （只在真页面里量得出来，所以在样式表里钉死）。白名单只留脚本里原来就有的；现在一条都没有。
+const ABS_OK = {};
+test("问题框和按钮的规则不许写 position:absolute / fixed（白名单只留原来就有的）〔改坏：给 .ask .btns .tint 写 position:absolute〕", () => {
+  const bad = [];
+  eachSel((r, sel, c) => {
+    if (!/\.btns|\.tint|button|\.ask|\.primary/.test(sel)) return;
+    if (c.pe) return;       // 伪元素（开关外扩的点击区、箭头之类）不是按钮本身，另有「不许藏、点击区上限」那几条管
+    const pos = decls(r.body).position;
+    if (pos && /^(absolute|fixed)\b/.test(pos) && !(where(r, sel) in ABS_OK)) bad.push(`${where(r, sel)} 写了 position:${pos}`);
+  });
+  assert.deepEqual(bad, [], "这些规则把按钮或问题框画成了绝对 / 固定定位，可能叠到别的按钮上、点歪");
+});
+
 test("「开始 / 停止 / 继续」那颗按钮：点下去的三条路不变，样子只靠类名〔改坏：把 stop('panel') 换掉〕", () => {
   assert.ok(SRC.includes(`  ui.$('#run').onclick = () => {
     userGestureSetup();
     if (!S.running) { cmdNote('start', 'accepted', 'panel'); startWithReload(); }
     else if (S.paused) { cmdNote('resume', 'accepted', 'panel'); resume(); }
     else { cmdNote('stop', 'accepted', 'panel'); stop('panel'); }
-  };`));
+  };`), "#run 点下去的三条路（开始 / 继续 / 停止）变了：这一段在 SRC 里要逐字在");
   const body = fnBody("renderPanel");
   assert.ok(body.includes("run.textContent = !S.running ? '▶ 开始自动续开' : S.paused ? '▶ 继续' : '⏸ 停止';"), "按钮上的字变了（中控、日志、说明都按这几个字）");
   assert.ok(body.includes("run.classList.toggle('stop', S.running && !S.paused);"));
@@ -428,6 +442,15 @@ test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPan
     const got = createHash("sha256").update(fnBody(fn)).digest("hex");
     assert.equal(got, want, `${fn} 改了。它决定面板上的按钮、勾选框开不开、点了批哪一件、续开时按什么画。改了这里要重跑闪购对照和假页面点击，再更新指纹（新的是 ${got}）`);
   }
+});
+
+// 面板的 HTML 模板（`</style>` 到 `` `; ``）整段钉指纹：模板里的 id 全不全、按钮次序、有没有 disabled、输入框的上下限，
+// 光靠别的测试查「id 都在」「批准在前」抓不全（把问题框挪到「停止」上面、给「停止」加 disabled 都能绿）。
+// 指纹取自合并副本 ui/v1-merge 的 a9ba697（第一段并完的头；模板在这个提交上和第四步的 064773e 一样）。
+const TEMPLATE_FINGERPRINT = "042ef325e7f6e68e98fcbe6fd3ecb87e873b879f79676a32b465891a7a0639f2";
+test("面板的 HTML 模板整段指纹不变〔改坏：给 #run 加 disabled，或把 #ask 挪到 #run 上面〕", () => {
+  const got = createHash("sha256").update(TEMPLATE).digest("hex");
+  assert.equal(got, TEMPLATE_FINGERPRINT, `面板的 HTML 模板改了。它决定面板上有哪些按钮、勾选框、输入框，按什么次序摆、能不能点。改了这里要重跑闪购对照和假页面点击，再更新指纹（新的是 ${got}）`);
 });
 
 test("#why：「Giveaway 面板开着」变黄，「页面在后台」只在运行中变黄，「已到截止时间」照旧不黄；按中文原句的开头认，中英界面一样〔改坏：改了「页面在后台已」的措辞〕", () => {

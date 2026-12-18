@@ -474,6 +474,9 @@ test("不轮询（读源码）：小结卡片那一节里，recap_get 只在 ask
   assert.ok(fnStart >= 0);
   const fnEnd = code.indexOf("\n  }\n", fnStart);
   assert.ok(code.slice(fnStart, fnEnd).includes("recap_get"), "那一处该在 askSummaryRecap 里");
+  // 光认「回调里有 summaryCollapse()」放不过轮询：这一节的定时器就一个（30 秒没回包就收起），不许再多一个 setTimeout、不许有 setInterval
+  assert.equal((code.match(/setTimeout\(/g) || []).length, 1, "小结卡片这一节 setTimeout( 只该出现一次（收起的那个）");
+  assert.equal((code.match(/setInterval\(/g) || []).length, 0, "小结卡片这一节不该有 setInterval(");
 });
 
 // ---------------------------------------------------------------- 7. 回顾 complete 不是 true

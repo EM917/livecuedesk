@@ -10,7 +10,7 @@
 //   6. 正在取景框里的那一句：历史里那张卡片加 .on-air（直播画面里藏起来），换句挪到新的那张，回首页去掉；卡片本身不删，
 //      跟随用的计数不变；
 //   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「再点一次开始」、换主播「再点一次：改听 @B」；
-//   8. 状态行：只有一条、又没有折起来的部分时不要右边的箭头；「电脑休眠过」那条按普通的一条排（在要留意的后面）。
+//   8. 状态行：只有一条时不要右边的箭头（没有折起来的部分时脚本藏它；那一条折着时样式不画它）；「电脑休眠过」那条按普通的一条排（在要留意的后面）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadDesktop, hello, caption, T, web } from "./desktop-page.mjs";
@@ -325,13 +325,19 @@ for (const lang of ["zh", "en"]) {
     assert.ok(byOrder[0].textContent.includes(T2("翻译接口", "Translation API")));
     assert.ok(byOrder[1].classList.contains("cond-info"), "休眠那条是普通的一条、排在后面");
     assert.ok(!byOrder[1].classList.contains("cond-attn"));
-    // 只有一条、但它折着（有「显示全部步骤」）：箭头照旧在（「没被截断」只看折没折，不量几何量）
+    // 只有一条、但它折着（有「显示全部步骤」）：脚本照旧留着箭头（只看折没折），样式不画它——那一条自己带
+    // 「显示全部步骤 / 收起」，右边再一个箭头像是还有东西没展开
     const one = loadDesktop({ lang });
     hello(one);
     one.push({ type: "incident", id: "login-unreadable", level: "warn",
                text: T2("没有读到登录\n第一步\n第二步\n第三步\n第四步", "Couldn’t read the sign-in\nStep one\nStep two\nStep three\nStep four") });
     assert.equal(one.el("incident-bar").querySelectorAll(".banner-more").length, 1, "这一条折着");
-    assert.ok(!hidden(one, "cond-toggle"), "折着的那一条：右边的箭头在");
+    assert.ok(!hidden(one, "cond-toggle"), "脚本没藏它（藏它的是样式）");
+    assert.ok(!one.el("conditions").classList.contains("has-label") && !one.el("conditions").classList.contains("open"),
+              "只有一条、收着：没有「另有 N 条」，样式那条规则对得上");
+    assert.match(web("style.css").replace(/\/\*[\s\S]*?\*\//g, ""),
+                 /\.conditions:not\(\.has-label\):not\(\.open\) \.cond-toggle\s*\{\s*display:\s*none;?\s*\}/,
+                 "折着的那一条：右边的箭头不画");
   });
 }
 

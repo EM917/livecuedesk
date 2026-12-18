@@ -356,7 +356,8 @@
     paintCondToggle();
     paintMasterLamp();
   }
-  // 收着：「另有 N 条 ▾」；只有一条时只有箭头（title「查看」）；开着：「收起 ▴」
+  // 收着：「另有 N 条 ▾」；只有一条（折着、带「显示全部步骤」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
+  // 那一条自己带「显示全部步骤 / 收起」）；开着：「收起 ▴」
   function paintCondToggle() {
     if (!condToggle) return;
     var n = conds.more();

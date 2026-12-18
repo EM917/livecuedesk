@@ -498,7 +498,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .alert-new-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
 /* 「另有 N 条 ▾」/「收起 ▴」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
    × 在它左边。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
-   只有一条、又没有折起来的部分（「显示全部步骤」）时不出现（app.js paintCondToggle） */
+   只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条折着、自己带「显示全部步骤 / 收起」时
+   脚本留着它，下面 `.conditions:not(.has-label):not(.open) .cond-toggle` 不画它，免得像还有东西没展开 */
 .cond-toggle {
   position: absolute; top: 5px; right: 8px; z-index: 2;
   display: inline-flex; align-items: center; gap: 4px;

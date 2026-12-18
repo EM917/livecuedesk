@@ -358,7 +358,7 @@ For a stuck download, a busy port and other problems, see [docs/faq.md](docs/faq
 
 <sub>[中文](#zh-privacy)</sub>
 
-Speech recognition always runs on your computer. So do Hy-MT2 and TranslateGemma, and Don't Translate sends nothing out. Automatic looks for Hy-MT2 1.8B, then TranslateGemma, in Ollama on your computer. It looks when the app starts, when you pick Automatic again, and after the app itself starts Ollama or finishes downloading a model. If it finds one, captions stay on your computer. If it finds none (not installed, not running, not downloaded yet, only the 7B model installed, or the lookup timed out), it sends caption text to Google, and it does not look again if you start Ollama or download a model yourself while the app is open. To keep captions on your computer, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Settings yourself: when they fail, the app shows only the original text and does not switch to Google on its own. If you start the app from the command line, `--translator gemma` picks TranslateGemma the same way. (If you pick a local engine during a live stream and its model is not on this computer yet, this session keeps using the previous engine and the model downloads after you stop; if that engine is Google, captions still go to Google until then.)
+Speech recognition always runs on your computer. So do Hy-MT2 and TranslateGemma, and Don't Translate sends nothing out. Automatic looks for Hy-MT2 1.8B, then TranslateGemma, in Ollama on your computer. It looks when the app starts, when you pick Automatic again, and after the app itself starts Ollama or finishes downloading a model. If it finds one, captions stay on your computer. If it finds none (not installed, not running, not downloaded yet, only the 7B model installed, or the lookup timed out), it sends caption text to Google, and it does not look again if you start Ollama or download a model yourself while the app is open. To keep captions on your computer, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Settings yourself: when they fail, the app shows only the original text and does not switch to Google on its own. If you start the app from the command line, `--translator gemma` picks TranslateGemma the same way. (If you pick a local engine whose model is not on this computer yet, the app keeps using the previous engine until the model has downloaded, then switches. If you pick it during a live stream, the download starts after you stop. If the previous engine is Google, captions still go to Google until the switch.)
 
 With DeepL, Google or Claude, caption text goes to that provider. With an OpenAI-compatible API it goes to the server you set up, which can be your own. If your DeepL quota runs out, the app switches to a local model, or to Google when there is none, and the Translation Engine row says so. A switch to Google also puts a notice at the top of the window, and it stays there until you choose an engine again. With Claude, viewer comments and Retranslate requests go to Anthropic too.
 
@@ -450,7 +450,7 @@ This is an independent project. It is not affiliated with, endorsed by, or spons
 
 LiveCueDesk 做三件事。翻译是第一样，另外两样用不用随你。
 
-1. **直播翻译。** 实时字幕，每句下面是译文，观众弹幕在旁边的面板里。语音识别在你的电脑上跑，装了 Ollama 之后翻译也在本机。这一部分不用注册，不用 API 密钥。不是每个直播间都能用：有些直播间 TikTok 不把流地址给程序，就出不了字幕。[详见](#zh-translation-engines)
+1. **直播翻译。** 实时字幕，每句下面是译文，观众弹幕在旁边的面板里。语音识别在你的电脑上跑，装了 Ollama 之后翻译也可以在本机。这一部分不用注册，不用 API 密钥。不是每个直播间都能用：有些直播间 TikTok 不把流地址给程序，就出不了字幕。[详见](#zh-translation-engines)
 2. **闪购（只在 macOS 上，你打开它之前什么都不做）。** 顶栏有一颗「闪购」按钮，看得到闪购部分的状态，有「开始」「停止」「继续」。闪购部分本身在一个专用 Chrome 窗口里工作：LIVE Manager 里某个商品的直播闪购结束了，它就把它重新设成循环闪购，再点 Start。它还会做另外几件事，有的默认关着，全部列在[闪购](#zh-flash-sales)一节。它不改价格，也不加商品。
 3. **手机同看。** 同事在同一个 Wi-Fi 下扫二维码，用手机跟着看字幕。手机只能看，和请求重译某一句。[详见](#zh-phone-viewing)
 
@@ -778,7 +778,7 @@ LiveCueDesk 里看得到有几件事在等批准，但没有批准按钮。
 
 <sub>[English](#en-privacy)</sub>
 
-语音识别一直在你的电脑上跑。Hy-MT2 和 TranslateGemma 也在本机，和「不翻译」一样，不会往外发任何东西。「自动」会在本机 Ollama 里查 Hy-MT2 1.8B，再查 TranslateGemma，查的时刻是程序启动、你重新选「自动」、程序自己启动 Ollama 或自己下完模型之后。查到就留在本机；查不到（没装、没在运行、还没下载、只装了 7B，或这一下查超时了）就把字幕文本发给 Google，而且程序开着时你自己启动 Ollama 或自己下载模型，它不会再查。想保证字幕不出本机，就在设置里自己选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」，出错时只显示原文，不会自己改走 Google；用命令行启动的，也可以用 `--translator gemma` 选 TranslateGemma。（直播中改选一个本机还没有模型的本地引擎时，这一场会继续用原来的引擎，停止后才下载、换上；原来用的是 Google 的话，这一场的字幕仍会发给 Google。）
+语音识别一直在你的电脑上跑。Hy-MT2 和 TranslateGemma 也在本机，和「不翻译」一样，不会往外发任何东西。「自动」会在本机 Ollama 里查 Hy-MT2 1.8B，再查 TranslateGemma，查的时刻是程序启动、你重新选「自动」、程序自己启动 Ollama 或自己下完模型之后。查到就留在本机；查不到（没装、没在运行、还没下载、只装了 7B，或这一下查超时了）就把字幕文本发给 Google，而且程序开着时你自己启动 Ollama 或自己下载模型，它不会再查。想保证字幕不出本机，就在设置里自己选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」，出错时只显示原文，不会自己改走 Google；用命令行启动的，也可以用 `--translator gemma` 选 TranslateGemma。（改选一个本机还没有模型的本地引擎时，模型下好之前一直用原来的引擎，下好才换上；直播中改选的，停止后才开始下载。原来用的是 Google 的话，换上之前字幕仍会发给 Google。）
 
 用 DeepL、Google 或 Claude 时，字幕文本会发给对应的服务商。用 OpenAI 兼容 API 时，发给你设置的那个服务器，可以是你自己的。DeepL 的额度用完后，程序会改用本地模型，没有本地模型就改用 Google，「翻译引擎」那一行会写明；改用 Google 时，窗口顶部还会挂着一条提示，直到你重新选一次引擎。用 Claude 时，观众弹幕和「重译」请求也会发给 Anthropic。
 

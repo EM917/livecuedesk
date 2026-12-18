@@ -47,7 +47,7 @@ const TEXT = {
     reconnect: "直播流中断，正在重连…",
     // 专家审查 U4 改过：不猜原因、写明先点「停止」（tests/translate-fail-banner.test.mjs 钉着文字本身）
     transFail: "连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
-      "一直这样的话，点「停止」后可以在「设置 > 翻译引擎」里换一个引擎。",
+      "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
     clockGap: "电脑时钟跳了一下",
     // app/browser_login.py no_login_notice：Safari 被系统拒绝读取（带完全磁盘访问权限那几步，分行）
     loginNotice: "解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：系统拒绝读取。照下面三步给 Python 打开「完全磁盘访问权限」：\n1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n2. 点「+」，在选文件的窗口里按 ⌘⇧G，粘贴下面的路径后回车、点「打开」，再把它的开关打开（每个路径各做一遍）：\n「/opt/homebrew/bin/python3.14」\n「/Users/demo user/miniconda3/bin/python3.13」\n列表里显示的名字是 python3.14、python3.13，不是本程序的名字。\n3. 按 ⌘Q 完全退出本程序，再打开它。\n列表里已经有它、开关也开着还是这样：选中它点「−」删掉，再做一次第 2 步。\n这项权限给的是 Python 解释器，不只是本程序：用它运行的任何脚本都能读取这台电脑上受保护的数据。不再需要借用浏览器里的 TikTok 登录时，可以回到同一个列表把它的开关关掉。\n有的直播间 TikTok 只把流地址给已登录的观众，这一步读到登录之前，这类直播间可能解析不出流地址；其余直播间照常监听，监听不会因此停下。读到登录后这条提示自动消失。",
@@ -75,7 +75,7 @@ const TEXT = {
     reconnect: "The stream was interrupted. Reconnecting…",
     transFail: "The last several captions couldn’t be translated, so captions show the original text. " +
       "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
-      "Settings > Translation Engine after you click Stop.",
+      "Captions > Translation Engine after you click Stop.",
     clockGap: "The computer clock jumped",
     loginNotice: "When looking up the stream URL, the app first reads the TikTok sign-in from Safari only. Safari: macOS didn’t allow access. Follow these three steps to turn on Full Disk Access for Python:\n1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +. In the file window, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch (do this for each path):\n“/opt/homebrew/bin/python3.14”\n“/Users/demo user/miniconda3/bin/python3.13”\nThe list shows python3.14, python3.13, not the app’s name.\n3. Press ⌘Q to quit the app completely, then open it again.\nIf it’s already in the list with its switch on and you still see this, select it, click −, and do step 2 again.\nThis permission goes to the Python interpreter, not just this app, so any script it runs can read protected data on this computer. When you no longer need the TikTok sign-in from your browser, you can turn its switch off in the same list.\nFor some live streams, TikTok provides the stream URL only to signed-in viewers, so those live streams may not get a stream URL until this step finds a sign-in. Other live streams are monitored as usual. This notice disappears once a sign-in is found.",
     loginShort: "When looking up the stream URL, the app first reads the TikTok sign-in from Safari only. Safari: readable, but no TikTok sign-in cookie (sessionid or similar). For some live streams, TikTok provides the stream URL only to signed-in viewers, so those live streams may not get a stream URL until this step finds a sign-in. Other live streams are monitored as usual. Sign in to TikTok in Safari. This notice disappears once a sign-in is found.",

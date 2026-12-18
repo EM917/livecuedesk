@@ -275,7 +275,7 @@ function captionSizeFromConfig(value) {
 
 /* 顶栏「字幕译成」下拉（#target-lang）。用户 2026-10-20 决定只列四种：简体中文、繁体中文、英语、西语。
  * 原来列 13 种、标签叫「目标语言」，他把它当成了界面语言，切成 English 等着界面变（界面语言在
- * 「设置 > 界面语言」，#ui-lang-select）。四种写死在 index.html 的 <option> 里，tests/target-lang.test.mjs
+ * 「记录与系统 > 界面语言」，#ui-lang-select）。四种写死在 index.html 的 <option> 里，tests/target-lang.test.mjs
  * 钉着两边一致。后端照旧什么语言代码都收：settings.json 里存着以前选的日语、或者 --target ja 启动时，
  * 下拉补一项把它显示出来，不能静默落到第一项——那样中控以为字幕是简体中文，实际出的是日语。
  * 补的那项只在它是当前目标时存在（app.js showTargetLang）。名字是各语言的自称，是数据，哪种界面

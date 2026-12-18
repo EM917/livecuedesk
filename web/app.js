@@ -790,8 +790,8 @@
     if (targetHintShown || !lang || !langAvailable) return;
     targetHintShown = true;
     targetHintLang = lang;
-    targetHintText.textContent = L("字幕译成这种语言。界面语言在「设置 > 界面语言」里改",
-      "Captions are translated into this language. To change the app language, go to Settings > App Language.");
+    targetHintText.textContent = L("字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改",
+      "Captions are translated into this language. To change the app language, go to Records and System > App Language.");
     // 按钮的名字就是语言自称本身（同首页的两段切换 #lang-quick），读屏照按钮的 lang 用那种语言的声音念；
     // 不另写 aria-label——它也会跟着 lang 被念成另一种语言的声音，英文页上还会多一处中文。提示那句话
     // 由 index.html 上的 aria-describedby 接上
@@ -2327,10 +2327,10 @@
 
   function translateFailText() {
     return L("连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
-             "一直这样的话，点「停止」后可以在「设置 > 翻译引擎」里换一个引擎。",
+             "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
              "The last several captions couldn’t be translated, so captions show the original text. " +
              "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
-             "Settings > Translation Engine after you click Stop.");
+             "Captions > Translation Engine after you click Stop.");
   }
 
   function trackTranslateHealth(msg) {
@@ -2347,7 +2347,7 @@
         bannerHoldsStatus = false;           // 横幅里不再是 status 的字，见 bannerHoldsStatus
         statusBanner.classList.remove("folded");
         // 只写看到的事和能做的事（专家审查 U4）：中文以前写「翻译服务可能暂时连不上」，猜了原因，英文却没猜；
-        // 英文还叫人直接去「设置 > 翻译引擎」，可设置分组在直播中整块收起，所以写明先点「停止」（用户 10-22 定 D2）。
+        // 英文原来叫人直接去换引擎，可首页在直播中整块收起，所以写明先点「停止」（用户 10-22 定 D2）。
         // 两臂不含「可能 / 似乎 / might」由 tests/translate-fail-banner.test.mjs 钉着（D3：只管这一条）
         setIconText(statusBanner, "warn", translateFailText());
         boldTitle(statusBanner.lastChild);
@@ -5934,7 +5934,7 @@
     return btn;
   }
 
-  // 首页输入框下面那一行（#asr-model-hint，2026-10-29 用户选的 launch-2 A）：自检那一行收在「设置 > 启动自检」里，
+  // 首页输入框下面那一行（#asr-model-hint，2026-10-29 用户选的 launch-2 A）：自检那一行收在「记录与系统 > 启动自检」里，
   // 只有提醒时整行折叠成「通过 · N 项提醒」，新装机的中控开播前看不到它。这一行跟自检那一行看同一个 action：
   // 带着才出现（row 是那一行，没有就是 null），下好后服务端重发那一行、没有 action 了，这一行自己消失。
   // 下载中这句话不变（确实还没下完），只有按钮变成灰的「正在下载…」；进度在顶部横幅里（_provision_note）。

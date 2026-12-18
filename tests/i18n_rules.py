@@ -141,7 +141,8 @@ UI_NAMES = {
     "重译": "Retranslate",
     "不限": "Any",
     "不限（默认）": "Any (default)",
-    "设置": "Settings",
+    # 「设置」→ Settings 一项去掉：首页的「设置」分组没了（模块卡片 + 「记录与系统」），
+    # 句子里也不许再写它（tests/test_ui_wording.py 的旧路径那几条钉着）
     "翻译引擎": "Translation Engine",
     "启动自检": "Startup Check",
     "音频组件 ffmpeg": "Audio (ffmpeg)",

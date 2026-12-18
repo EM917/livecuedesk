@@ -1,7 +1,7 @@
 // 顶栏「字幕译成」下拉（#target-lang；web/index.html、web/live-ui.js targetLangExtra、web/app.js showTargetLang）。
 //
 // 用户 2026-10-20：原来列 13 种、标签叫「目标语言」，他把它当成界面语言切成了 English。决定只列四种
-// （简体中文、繁体中文、英语、西语），标签改说「字幕译成」，界面语言照旧在「设置 > 界面语言」。
+// （简体中文、繁体中文、英语、西语），标签改说「字幕译成」，界面语言照旧在「记录与系统 > 界面语言」。
 //   1. 页面上写死的正好是这四种，顺序同 live-ui.js 的 TARGET_LANGS；选项是语言自称，在 translate="no" 里；
 //   2. 标签、title、aria-label 都说的是字幕，中英成对；窄窗口直播中省掉标签，首页一直露出来；
 //   3. 设置里存着、或 --target 指定了四种以外的语言：下拉补一项显示它（不是静默显示成第一项），
@@ -47,8 +47,8 @@ test("index.html：标签、title、aria-label 说的是字幕译成，中英成
   assert.match(attrs, /\saria-label="字幕译成"/);
   assert.match(attrs, /\sdata-en-aria-label="Captions in"/);
   assert.match(label, /<span class="ctl-text" data-en="Captions in">字幕译成<\/span>/);
-  assert.match(label, /\stitle="字幕译成这种语言。界面语言在「设置 > 界面语言」里改"/);
-  assert.match(label, /\sdata-en-title="Captions are translated into this language\. To change the app language, go to Settings > App Language\."/);
+  assert.match(label, /\stitle="字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改"/);
+  assert.match(label, /\sdata-en-title="Captions are translated into this language\. To change the app language, go to Records and System > App Language\."/);
   assert.doesNotMatch(label + attrs, /目标语言|Translate to/, "旧的叫法会被读成界面语言");
 });
 
@@ -201,8 +201,8 @@ test("index.html：提示浮层紧跟在「字幕译成」后面，默认藏着�
 });
 
 const HINT = {
-  en: "Captions are translated into this language. To change the app language, go to Settings > App Language.",
-  zh: "字幕译成这种语言。界面语言在「设置 > 界面语言」里改",
+  en: "Captions are translated into this language. To change the app language, go to Records and System > App Language.",
+  zh: "字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改",
 };
 // 每种界面「选了另一种语言」时：选哪一项、按钮写什么、lang 属性、发什么、aria-label
 const OTHER = {

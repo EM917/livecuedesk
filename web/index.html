@@ -211,14 +211,14 @@
           <span class="stage-l1"><span class="module-name" data-en="Captions">字幕</span><span id="stage-brand" class="stage-brand hidden"></span></span>
           <span id="stage-handle" class="stage-handle hidden"></span>
         </div>
-        <!-- 字幕译成哪种语言。界面语言不在这里，在「设置 > 界面语言」（#ui-lang-select）：用户 2026-10-20
+        <!-- 字幕译成哪种语言。界面语言不在这里，在「记录与系统 > 界面语言」（#ui-lang-select）：用户 2026-10-20
              把这个下拉当成界面语言切成过 English，所以标签不叫「目标语言」，改叫「字幕译成」，只列四种
              （简体中文、繁体中文、英语、西语）。设置里存着别的语言、或者 --target 指定了别的语言时，
              app.js showTargetLang 补一项把它显示出来（live-ui.js targetLangExtra），后端照旧什么语言都收。
              直播中在这一行；首页时整个 #target-lang-wrap 挪进「字幕」卡片展开区的最上面（只有一份元素，app.js placeMovables） -->
         <span id="target-lang-wrap" class="ctl-wrap">
-          <label class="ctl" title="字幕译成这种语言。界面语言在「设置 > 界面语言」里改"
-                 data-en-title="Captions are translated into this language. To change the app language, go to Settings > App Language.">
+          <label class="ctl" title="字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改"
+                 data-en-title="Captions are translated into this language. To change the app language, go to Records and System > App Language.">
             <span class="ctl-text" data-en="Captions in">字幕译成</span>
             <!-- 固定 aria-label：.ctl-text 在窄宽度可能被隐藏，不依赖它做可访问名称。
                  translate="no"：选项是各语言的自称，属于数据，哪种界面语言都不翻；只豁免选项文字，
@@ -326,7 +326,7 @@
         <p id="room-input-error" class="field-error hidden" role="alert"></p>
 
         <!-- 语音模型还没下载时的一行（2026-10-29 用户选的 launch-2 A）：自检「语音识别」一行的「现在下载」收在
-             「设置 > 启动自检」里，只有提醒时整行折叠，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。
+             「记录与系统 > 启动自检」里，只有提醒时整行折叠，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。
              app.js renderAsrHint 看自检那一行带不带 download_asr_model：带着才出现，下好后服务端重发那一行就自己消失。
              按钮发同一条指令。连接中、直播中整个开始面板藏着，这一行跟着藏。文字由 app.js 写，这里留空 -->
         <div id="asr-model-hint" class="sp-model-hint hidden">
@@ -1107,11 +1107,11 @@
   <script src="/static/switch.js?v=2"></script>
   <script src="/static/session-divider.js?v=1"></script>
   <script src="/static/settings-rows.js?v=5"></script>
-  <script src="/static/live-ui.js?v=9"></script>
+  <script src="/static/live-ui.js?v=10"></script>
   <script src="/static/guard.js?v=9"></script>
   <script src="/static/flash.js?v=12"></script>
   <script src="/static/recap.js?v=4"></script>
   <script src="/static/conditions.js?v=2"></script>
-  <script src="/static/app.js?v=122"></script>
+  <script src="/static/app.js?v=123"></script>
 </body>
 </html>

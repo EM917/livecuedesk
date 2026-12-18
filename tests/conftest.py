@@ -225,6 +225,42 @@ def _repo_glossary_path(event, args):
     return None
 
 
+_PYTEST_CLEANUP_FUNCS = frozenset(("rm_rf", "maybe_delete_a_numbered_dir"))
+_PYTEST_PATHLIB_TAIL = os.sep + os.path.join("_pytest", "pathlib.py")
+
+
+def _is_pytest_old_dir_cleanup(event, args):
+    """pytest 清理以前留下的临时目录（_pytest/pathlib.py 的 rm_rf、maybe_delete_a_numbered_dir → shutil.rmtree）
+    用「目录句柄 + 相对名字」去 os.open 旧用例造在里面的 banned_terms.txt 之类；open 事件里看不到句柄，按仓库根
+    拼出来就成了假命中。只豁免同时满足四样的 open：名字是相对路径、只读、调用栈有 shutil 的 rmtree 那几层、
+    调用栈有 pytest 清旧目录那几层。少一样照旧算命中。只在已判成命中、记一笔之前才调用；
+    用 sys._getframe 比对文件名和函数名，不读源码（读源码会再触发 open 事件）。"""
+    if event != "open":
+        return False
+    path, mode, flags = args[0], args[1], args[2]
+    if isinstance(path, int) or not isinstance(path, (str, bytes, os.PathLike)):
+        return False
+    if os.path.isabs(os.fsdecode(path)):
+        return False
+    writes = any(c in mode for c in "wax+") if isinstance(mode, str) else bool(flags & _WRITE_FLAGS)
+    if writes:
+        return False
+    in_rmtree = in_cleanup = False
+    frame = sys._getframe(1)
+    while frame is not None:
+        code = frame.f_code
+        name, fname = code.co_name, code.co_filename
+        if (os.path.basename(fname) == "shutil.py"
+                and (name == "rmtree" or name.startswith("_rmtree"))):
+            in_rmtree = True
+        elif name in _PYTEST_CLEANUP_FUNCS and fname.endswith(_PYTEST_PATHLIB_TAIL):
+            in_cleanup = True
+        if in_rmtree and in_cleanup:
+            return True
+        frame = frame.f_back
+    return False
+
+
 def _glossary_net(event, args):
     if event not in _GLOSSARY_EVENTS:
         return
@@ -234,6 +270,11 @@ def _glossary_net(event, args):
         # 审计钩子里抛出的异常会落到被观察的那次 open 上：这张网绝不能改变被测代码的行为
         return
     if rel is not None:
+        try:
+            if _is_pytest_old_dir_cleanup(event, args):
+                return
+        except Exception:
+            pass                                          # 看栈出了岔子就照旧算命中，宁可误报
         key = (os.environ.get("PYTEST_CURRENT_TEST", ""), event, rel)
         _GLOSSARY_NET["hits"].append(key)
         if key not in _GLOSSARY_NET["stacks"]:           # 只在命中时多记一份栈，不改任何用例过不过

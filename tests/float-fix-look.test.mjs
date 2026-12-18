@@ -87,6 +87,13 @@ test("「约 N 秒前」用样式挪到时间那一行，所有窗口大小都�
 test("被标弹幕：说明是次要字色（红级也一样）、昵称 400 被关注的 600、下面两个角的臂 10px", () => {
   assert.match(rule(topLevel, ".guard-note"), /color: var\(--f-dim\)/);
   assert.ok(!/\.guard-note\s*\{[^}]*(--f-amber-ink|--f-red-ink)/.test(css), "说明不着黄着红");
+  assert.match(rule(topLevel, ".guard-sep"), /color: var\(--f-dim\)/, "「·」也是次要字色");
+  assert.ok(!/\.guard-sep\s*\{[^}]*(--f-amber-ink|--f-red-ink)/.test(css), "「·」不着黄着红");
+  const gl = rule(topLevel, ".guard-line");
+  assert.match(gl, /font-size: var\(--f-cmt-small\)/, "第二行小字号");
+  assert.match(gl, /line-height: 1\.4/);
+  assert.match(gl, /margin-top: 1px/);
+  assert.match(gl, /color: var\(--f-dim\)/, "第二行次要字色");
   assert.match(rule(topLevel, ".f-user"), /font-weight: 400/);
   assert.match(rule(topLevel, ".f-cmt.guard-marked .f-user"), /font-weight: 600/);
   for (const c of ["bl", "br"]) {

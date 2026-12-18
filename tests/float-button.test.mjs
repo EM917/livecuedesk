@@ -204,6 +204,10 @@ test("版本号：app.js、style.css 钉成现值，live-ui.js 不低于 3；浮
   assert.equal(ver(index, "style.css"), "89");
   assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=89">/);
   assert.match(index, /<script src="\/static\/app\.js\?v=125"><\/script>/);
+  // 浮窗页的样式表号、两边共用的 guard.js 号钉成现值（只钉「两边一样」，号退回去也是绿的）
+  assert.match(float, /<link rel="stylesheet" href="\/static\/float\.css\?v=9">/);
+  assert.equal(ver(index, "guard.js"), "9");
+  assert.equal(ver(float, "guard.js"), "9");
 });
 
 // ---- 样式：小格各档宽度（不分语言） ---------------------------------------------

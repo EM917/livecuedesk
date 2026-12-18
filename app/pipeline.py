@@ -5553,7 +5553,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 "note": getattr(self.args, "translator_note", None),
                 # 选了本地引擎、模型还没下好、先用着别的引擎时，在等哪个引擎的模型（引擎名，如 hymt2-7b）；
                 # 没在等是 None。页面据此把摘要前缀写成「等模型」而不是「已回退」（只在这一份里，
-                # 手机同看页和浮窗收不到引擎信息：viewer.DENY 里有 engine，浮窗只转发 FLOAT_TYPES）
+                # 手机同看页和浮窗收不到引擎信息：engine 不在 viewer.ALLOW 里（默认拒绝），浮窗只转发 FLOAT_TYPES）
                 "pending_engine": getattr(self, "_engine_pending", None),
                 "keys": {env: mask_key(os.environ.get(env) or stored.get(env, ""))
                          for env in self.ENGINE_KEY_ENV.values()},

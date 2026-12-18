@@ -290,6 +290,17 @@ test("英文表 C9–C18：按钮、标题、设置行名是 Title Case，弯撇
   // 引用按钮名的整句跟着改（合并单 2c：和按钮上的字大小写一致）
   assert.equal(toEn("列表还没读到:点「读取列表」,或者自己打开一次 Giveaway 面板"), 'List not read yet: click "Read List" or open the Giveaway panel once yourself');
   assert.equal(toEn("⏰ 已清除截止时间"), "⏰ Cut-Off Time cleared");
+  // 引用按钮名的 14 句（合并单 2c）全部钉住：新写法都在表里，旧大小写一处都不许回来
+  const CAT = CATALOG.replace(/\\"/g, '"');   // 字表里有的句子把引号写成 \"
+  const quoted14 = [
+    "with the Re-Setup Values, then clicks Start", "Approves everything listed above (the Re-Setup Values,", "and sets them up with the Re-Setup Values.",
+    'Click "Load All" first so every product', "Approve everything listed above (these Re-Setup Values,", "⏰ Cut-Off Time cleared",
+    'click "Read List" again later', 'click "Read List" or open the Giveaway panel', 'Don’t Approve: "Set up no-sale products"',
+    'after you click "Approve All for Today" in the panel', "Re-Setup Values ${g.a}/${g.p}", 'click "Load All")',
+    'in "Restart Settings" if needed', 'using the "Re-Setup Values";'];
+  for (const frag of quoted14) assert.ok(CAT.includes(frag), "英文表里没有这句：" + frag);
+  const oldCase = CAT.match(/Re-setup [Vv]alues|"Read list"|Cut-off [Tt]ime cleared|"Load all(?: products)?"|"Restart settings"|"Approve all for [Tt]oday"|Don['’]t approve/g);
+  assert.equal(oldCase, null, "引用按钮名的句子又用回了旧大小写：" + oldCase);
 });
 
 test("C8：问题框标题去掉 🙋（灯画在样式里），切英文时照样翻；日志那句带 🙋 的一字不变〔改坏：把正则改回只认带 🙋 的〕", () => {

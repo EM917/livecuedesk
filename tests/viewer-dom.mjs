@@ -9,6 +9,7 @@
 // 这个仓库的 viewer.html（除非 VIEWER_HTML 也指到别处）。
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const read = (rel) => readFileSync(new URL("../" + rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -17,7 +18,8 @@ const read = (rel) => readFileSync(new URL("../" + rel, import.meta.url), "utf8"
 const readEnv = (name, rel) => (process.env[name] ? readFileSync(process.env[name], "utf8").replace(/\r\n/g, "\n") : read(rel));
 export const VIEWER_HTML = readEnv("VIEWER_HTML", "web/viewer.html");
 export const VIEWER_CSS = readEnv("VIEWER_CSS", "web/viewer.css");
-export const VIEWER_JS_PATH = process.env.VIEWER_JS || new URL("../web/viewer.js", import.meta.url).pathname;
+// 用 fileURLToPath 不用 URL.pathname：目录名里有中文时 pathname 是百分号编码的，读不到文件
+export const VIEWER_JS_PATH = process.env.VIEWER_JS || fileURLToPath(new URL("../web/viewer.js", import.meta.url));
 export const VIEWER_JS = readFileSync(VIEWER_JS_PATH, "utf8").replace(/\r\n/g, "\n");
 export const FAKE_TOKEN = "fake-token-not-a-real-secret-0000000000";
 

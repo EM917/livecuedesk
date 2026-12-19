@@ -94,6 +94,12 @@ test("被标弹幕：说明是次要字色（红级也一样）、昵称 400 被
   assert.match(gl, /line-height: 1\.4/);
   assert.match(gl, /margin-top: 1px/);
   assert.match(gl, /color: var\(--f-dim\)/, "第二行次要字色");
+  const pill = rule(topLevel, ".guard-pill");
+  assert.match(pill, /font-size: inherit/, "小旗跟着弹幕字号走（设计 12-18 第 1 条），不固定 11px");
+  assert.match(pill, /line-height: inherit/);
+  assert.match(pill, /font-weight: 600/, "粗细不动");
+  assert.ok(!/font-size: 11px/.test(pill), "小旗不再固定 11px");
+  assert.match(rule(topLevel, ".guard-pill::before"), /width: \.67em; height: \.67em/, "圆点跟着字号走（默认字号下 ≈ 8px）");
   assert.match(rule(topLevel, ".f-user"), /font-weight: 400/);
   assert.match(rule(topLevel, ".f-cmt.guard-marked .f-user"), /font-weight: 600/);
   for (const c of ["bl", "br"]) {
@@ -102,4 +108,15 @@ test("被标弹幕：说明是次要字色（红级也一样）、昵称 400 被
     assert.match(r, /height: 10px/);
   }
   assert.match(rule(topLevel, ".f-tick"), /width: 18px; height: 18px/, "上面的角还是 18px");
+});
+
+test("中文「模型意见：…」全角冒号后面没有空格（英文写法不动，英文那边由 guard.en.test.mjs 钉着）", () => {
+  const G = require("../web/guard.js");
+  for (const rv of ["agree", "question", "complaint", "friendly", "neutral", "unsure"]) {
+    const t = G.guardReviewText(rv);
+    assert.match(t, /^模型意见：\S/, rv + "：全角冒号后面直接是字");
+    assert.ok(!/：[\s\u00a0]/.test(t), rv + "：冒号后面没有空白");
+  }
+  const src = readFileSync(new URL("../web/guard.js", import.meta.url), "utf8");
+  assert.ok(!/：[ \u00a0]|：\\u00a0/.test(src), "guard.js 里没有「全角冒号 + 空格」的写法");
 });

@@ -35,8 +35,12 @@ for (const lang of ["zh", "en"]) {
   test(lang + "：等模型：摘要写「等模型 ·」，卡片照旧绿灯「开启」、不变黄", () => {
     const page = start(lang, { engine: "hymt2-7b", note: T.note, pending_engine: "hymt2-7b" });
     assert.equal(page.el("engine-active").title, T.wait);
-    assert.equal(page.el("engine-active").textContent, T.plain, "引擎名那一行不带前缀");
+    assert.equal(page.el("engine-active").textContent, T.wait, "卡片第三行写带前缀的整句（设计 12-18 第 2 条）");
     assert.deepEqual(card(page), [T.on, true, false, false, false]);
+    const note = page.el("engine-note");
+    assert.equal(note.textContent, T.note, "展开区那句说明照写");
+    assert.ok(!note.cls.includes("warn"), "等模型的说明不带 warn（不是黄的）");
+    assert.equal(note.descendants().filter((d) => String(d.tagName).toLowerCase() === "svg").length, 0, "不带三角图标");
     assert.doesNotMatch(page.el("engine-active").title, lang === "zh" ? /已回退/ : /Fallback/);
     if (lang === "en") assert.deepEqual(leftoverChinese(page).filter((s) => /engine/.test(s)), []);
   });
@@ -45,6 +49,7 @@ for (const lang of ["zh", "en"]) {
     const page = start(lang, { engine: "auto", note: "x fell back", pending_engine: null });
     assert.equal(page.el("engine-active").title, T.fell);
     assert.deepEqual(card(page), [T.fb, false, true, true, true]);
+    assert.equal(page.el("engine-active").textContent, T.plain, "已回退：卡片第三行不带前缀");
   });
 
   test(lang + "：两样都没有：没有前缀，卡片绿灯「开启」；等模型之后下好（pending_engine 回到空）前缀跟着没了", () => {
@@ -57,5 +62,17 @@ for (const lang of ["zh", "en"]) {
     const bare = start(lang);
     assert.equal(bare.el("engine-active").title, T.plain);
     assert.deepEqual(card(bare), [T.on, true, false, false, false]);
+    assert.equal(bare.el("engine-active").textContent, T.plain, "两样都没有：第三行只写引擎名");
+    assert.equal(page.el("engine-active").textContent, T.plain, "下好之后第三行的前缀跟着没了");
+  });
+}
+
+for (const lang of ["zh", "en"]) {
+  test(lang + "：已回退（缺密钥等）：展开区那句说明照旧是黄的警告样式（带 warn）", () => {
+    const page = start(lang, { engine: "auto", note: "x fell back", pending_engine: null });
+    const note = page.el("engine-note");
+    assert.ok(note.cls.includes("warn"), "已回退的说明带 warn");
+    assert.match(note.textContent, /x fell back/);
+    assert.equal(note.descendants().filter((d) => String(d.tagName).toLowerCase() === "svg").length, 1, "已回退的说明带三角图标");
   });
 }

@@ -60,8 +60,8 @@ def test_engine_labels_are_unchanged_in_chinese_and_named_in_english():
 def test_the_engine_fallback_note_reads_in_both_languages():
     name, note = translator.restore_engine(None, "deepl", key_lookup=lambda env: None)
     assert name == "auto"
-    assert note == ("上次选的翻译引擎 DeepL 还没有密钥，本次先用自动（没有本地模型时会用 Google）——"
-                    "在「字幕 > 翻译引擎」里重新填一次即可")
+    assert note == ("上次选的翻译引擎 DeepL 还没有密钥，本次先用「自动」（没有本地模型时会用 Google）。"
+                    "在「字幕 > 翻译引擎」里重新填一次密钥即可。")
     assert en(note) == ("The last engine you chose, DeepL, doesn’t have an API key yet, so "
                         "Automatic is used for now. If there is no local model, Google is used. "
                         "Enter the key again in Captions > Translation Engine.")

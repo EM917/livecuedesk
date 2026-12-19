@@ -160,9 +160,9 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 .guard-star { margin-right: -2px; color: var(--f-fg); font-weight: 600; }
 .guard-pill {
   display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0; border-radius: 0;
-  font-size: 11px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere;
+  font-size: inherit; line-height: inherit; font-weight: 600; overflow-wrap: anywhere;
 }
-.guard-pill::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.guard-pill::before { content: ""; flex: none; width: .67em; height: .67em; border-radius: 50%; }
 .guard-pill.alert { color: var(--f-red-ink); }
 .guard-pill.alert::before { background: var(--f-red); }
 .guard-pill.amber { color: var(--f-amber-ink); }

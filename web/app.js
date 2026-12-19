@@ -6432,13 +6432,18 @@
     var fellBack = engSum.hasNote && !engSum.waiting;
     paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
               fellBack ? L("已回退", "Fallback") : L("开启", "On"));
-    engineActive.textContent = engSum.label;
+    // 等模型：第三行写带前缀的整句（次要字色、可折两行），灯和状态字仍是绿的「开启」；回退照旧只写引擎名（黄灯说回退）
+    engineActive.textContent = engSum.waiting ? engSum.text : engSum.label;
     engineActive.title = engSum.text;
     syncEngineRow();
     // 启动时引擎被回退的提示（如「上次选的翻译引擎 DeepL 还没有密钥，本次先用
     // 自动」，来自 app/translator.py restore_engine），压过常规注记——
     // 用户上次的选择被改掉了，必须看得见
-    if (engSum.hasNote) {
+    // 等模型（程序自己在下，下好自己换）不要人动手：普通说明，次要字色、不带三角、不带 warn；回退（缺密钥等）才是黄的警告
+    if (engSum.hasNote && engSum.waiting) {
+      engineNote.textContent = info.note;
+      engineNote.classList.remove("warn");
+    } else if (engSum.hasNote) {
       setIconText(engineNote, "warn", info.note);
       engineNote.classList.add("warn");
     }

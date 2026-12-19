@@ -321,8 +321,11 @@ for (const lang of ["zh", "en"]) {
 }
 
 // ---- 样子的硬规矩 --------------------------------------------------------------------------------
-test("样式表：不用 :has、color-mix()、毛玻璃、容器查询；不用斜体；译文不用蓝；不引用桌面样式", () => {
-  assert.ok(!/:has\(/.test(CSS), ":has（Safari 15.4 以下不认）");
+test("样式表：:has 只用在弹幕展开高度那三条上；不用 color-mix()、毛玻璃、容器查询；不用斜体；译文不用蓝；不引用桌面样式", () => {
+  // 设计 12-18：弹幕展开的高度让浏览器自己算，用三条 :has 规则（Safari 15.4 起认，不认的整条作废、照 clamp）；别处仍不许用
+  const HAS_SEL = ".comment-section:has(> .comment-list:not(.hidden) > .cmt-item:nth-child(2))";
+  assert.equal(CSS.split(HAS_SEL).length - 1, 3, "弹幕展开高度的 :has 规则应是三条");
+  assert.ok(!/:has\(/.test(CSS.split(HAS_SEL).join("")), "除弹幕展开高度那三条外不许用 :has（Safari 15.4 以下不认）");
   assert.ok(!/color-mix\(/.test(CSS));
   assert.ok(!/backdrop-filter/.test(CSS));
   assert.ok(!/@container|container-type/.test(CSS));
@@ -358,8 +361,8 @@ test("顶上有标志和字标；底栏贴底；缓存号跟着改了（viewer.c
   assert.equal(decls(".bottom-bar").position, "sticky");
   assert.equal(decls(".bottom-bar").bottom, "0");
   assert.equal(decls(".top-bar").position, "sticky");
-  assert.match(VIEWER_HTML, /href="\/v\/viewer\.css\?v=12"/);
-  assert.match(VIEWER_HTML, /src="\/v\/viewer\.js\?v=13"/);
+  assert.match(VIEWER_HTML, /href="\/v\/viewer\.css\?v=13"/);
+  assert.match(VIEWER_HTML, /src="\/v\/viewer\.js\?v=14"/);
 });
 
 // ---- 最怕 5：不多露 --------------------------------------------------------------------------------
@@ -377,7 +380,7 @@ const PHONE_IDS = [
 test("（最怕 5）手机页的元素清单一个不多；只加载自己的样式和脚本", () => {
   assert.deepEqual(htmlElements().map((e) => e.id).sort(), PHONE_IDS.slice().sort());
   const links = VIEWER_HTML.match(/(?:href|src)="[^"]*"/g);
-  assert.deepEqual(links, ['href="/v/icon.png?v=2"', 'href="/v/viewer.css?v=12"', 'src="/v/viewer.js?v=13"']);
+  assert.deepEqual(links, ['href="/v/icon.png?v=2"', 'href="/v/viewer.css?v=13"', 'src="/v/viewer.js?v=14"']);
   assert.equal((VIEWER_HTML.match(/<script\b/g) || []).length, 1);
   assert.ok(!/<form\b|<input\b|<select\b|<textarea\b|<iframe\b/.test(VIEWER_HTML), "手机页没有输入框和表单：只看");
 });

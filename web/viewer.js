@@ -652,6 +652,16 @@ if (typeof document !== "undefined") {
       if (!atBottom()) stickNow();
       updateJump();
     }, 2000);
+    // 字幕区自己变矮或变高（点开 / 收起弹幕、提示条增减、报警来去）：跟随着就贴一次底。变矮不到 FOLLOW_SLACK 时 atBottom() 仍是真，
+    // 2 秒的兜底不补，最新一句就被切在下沿，要等下一句来。不在跟随（人往上翻了）时什么都不动。
+    // 先认下用户刚滚、scroll 事件还没到的那一下（catchUpScrolls），同 2 秒兜底
+    if (scroller && typeof ResizeObserver === "function") {
+      new ResizeObserver(function () {
+        if (document.hidden) return;
+        catchUpScrolls();
+        if (following && measurable()) { stickNow(); updateJump(); }
+      }).observe(scroller);
+    }
     if (jumpBtn) {
       jumpBtn.addEventListener("click", function () {
         following = true;                 // 点了就是要看最新，恢复跟随

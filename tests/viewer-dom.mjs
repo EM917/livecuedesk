@@ -131,13 +131,19 @@ export function runViewer(opts = {}) {
     fire(type) { (docListeners[type] || []).slice().forEach((cb) => cb()); },
   };
   // 替身只在驱动页面的那一下挂到全局上（加载脚本、收消息、定时器、点击），完了还回去，不影响别的测试文件
-  const KEYS = ["document", "location", "WebSocket", "localStorage", "setTimeout", "setInterval", "history"];
+  const KEYS = ["document", "location", "WebSocket", "localStorage", "setTimeout", "setInterval", "history", "ResizeObserver"];
   const fakes = {
     document, location: fakeLocation, WebSocket: FakeWebSocket, localStorage: fakeStorage,
     setTimeout: (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; },
     setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
     history: { state: null, replaceState() {} },
   };
+  // 假的 ResizeObserver：记下谁在盯哪个元素，page.resized(node) 当作「这个元素的大小变了」叫一下回调
+  const observers = [];
+  function FakeResizeObserver(cb) { this.cb = cb; }
+  FakeResizeObserver.prototype.observe = function (node) { observers.push({ cb: this.cb, node }); };
+  FakeResizeObserver.prototype.disconnect = function () {};
+  fakes.ResizeObserver = FakeResizeObserver;
   const during = (fn) => {
     const keep = {};
     KEYS.forEach((k) => { keep[k] = global[k]; global[k] = fakes[k]; });
@@ -176,6 +182,7 @@ export function runViewer(opts = {}) {
       during(() => { const q = timeouts.splice(0); q.forEach((t) => t.fn()); });
       return page.open();
     },
+    resized: (node) => during(() => observers.filter((o) => o.node === node).forEach((o) => o.cb([]))),
     during,
   };
   return page;

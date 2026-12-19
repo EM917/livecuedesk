@@ -43,16 +43,16 @@ test("必 2：报警列表的上限跟屏高挂钩（clamp + dvh，前面带 vh 
   assert.ok(floor >= 96 && floor <= 200, "下限 " + floor + "px：不会把列表缩到一条都看不全");
 });
 
-test("必 2：报警列表一直带上下各 24px 的静态渐隐（两种前缀）和 24px 内边距，不靠 JS 加类", () => {
+test("必 2：报警列表一直带上下各 12px 的静态渐隐（两种前缀）和 12px 内边距，不靠 JS 加类（12-18 设计从 24 改 12）", () => {
   const b = body(".alert-list");
-  assert.match(b, /-webkit-mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 24px,\s*#000 calc\(100% - 24px\),\s*transparent\)/);
-  assert.match(b, /(^|;|\s)mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 24px,\s*#000 calc\(100% - 24px\),\s*transparent\)/);
-  assert.match(b, /padding:\s*24px 16px(;|$)/, "上下 24px、左右 16px");
+  assert.match(b, /-webkit-mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 12px,\s*#000 calc\(100% - 12px\),\s*transparent\)/);
+  assert.match(b, /(^|;|\s)mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 12px,\s*#000 calc\(100% - 12px\),\s*transparent\)/);
+  assert.match(b, /padding:\s*12px 16px(;|$)/, "上下 12px、左右 16px");
   assert.ok(!/animation|transition/.test(b), "静态的，不动");
   assert.ok(!rules(".alert-list.more").length, "不再有 .more 这个类");
   assert.ok(!/\.more\b|paintAlertFade/.test(VIEWER_JS), "viewer.js 里没有加 .more 的代码");
   assert.match(CSS, /\*,\s*\*::before,\s*\*::after\s*\{[^}]*box-sizing:\s*border-box/, "内边距算在 max-height 里");
-  // 报警全清掉以后列表是空的，不能还留着上下 48px 的空白（必 2 本来就是为了省竖着的地方）
+  // 报警全清掉以后列表是空的，不能还留着上下 24px 的空白（必 2 本来就是为了省竖着的地方）
   assert.deepEqual(values(".alert-list:empty", "padding"), ["0"], "空的报警列表不留内边距");
 });
 
@@ -70,8 +70,9 @@ test("一.2：弹幕展开的列表高度跟屏高挂钩（同报警列表的规
 
 test("三.1：字幕列表顶上 24px 静态渐隐（两种前缀），padding-top 24px；滚动用的那几个数（flex、height、min-height、overflow-y）没动", () => {
   const b = body(".caption-section");
-  assert.match(b, /-webkit-mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 24px\)/);
-  assert.match(b, /(^|;|\s)mask-image:\s*linear-gradient\(to bottom,\s*transparent,\s*#000 24px\)/);
+  // 12-18 设计：最上面 6px 全透明，不透出上一条的线（原来是 transparent 直接到 #000 24px）
+  assert.match(b, /-webkit-mask-image:\s*linear-gradient\(to bottom,\s*transparent 0,\s*transparent 6px,\s*#000 24px\)/);
+  assert.match(b, /(^|;|\s)mask-image:\s*linear-gradient\(to bottom,\s*transparent 0,\s*transparent 6px,\s*#000 24px\)/);
   assert.match(b, /padding:\s*24px 16px 8px/);
   assert.match(b, /flex:\s*1 1 0/);
   assert.match(b, /height:\s*0/);
@@ -94,7 +95,7 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("缓存号：viewer.css 是 v=12、viewer.js 是 v=13（弹幕行中文状态字改短，合并后 2b 第 8 条）", () => {
-  assert.match(VIEWER_HTML, /viewer\.css\?v=12"/);
-  assert.match(VIEWER_HTML, /viewer\.js\?v=13"/);
+test("缓存号：viewer.css 是 v=13、viewer.js 是 v=14（弹幕行中文状态字改短，合并后 2b 第 8 条）", () => {
+  assert.match(VIEWER_HTML, /viewer\.css\?v=13"/);
+  assert.match(VIEWER_HTML, /viewer\.js\?v=14"/);
 });

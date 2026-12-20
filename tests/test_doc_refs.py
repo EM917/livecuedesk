@@ -1,6 +1,6 @@
 """文档里的引用要指得到。
 
-写「CLAUDE.md 第八条」「docs/flash-sale.md §9.4」「`app/xxx.py`」的人，是在指一个真实存在的地方。
+写「CLAUDE.md 第八条」「docs/session-recap.md §8」「`app/xxx.py`」的人，是在指一个真实存在的地方。
 文档改了标题、文件挪了位置而引用没跟着改，读的人（和智能体）就会被带到一个不存在的地方。
 这几条只查「指得到」，不查引用说得对不对。
 
@@ -18,9 +18,6 @@ SELF = "tests/test_doc_refs.py"
 # 维护者文档：里面用反引号写的仓库路径也要存在
 MAINTAINER_DOCS = [
     "CLAUDE.md",
-    "docs/i18n.md",
-    "docs/i18n-style.md",
-    "docs/flash-sale.md",
     "docs/flash-status-contract.md",
     "docs/session-recap.md",
     "docs/prepush-realnames.md",
@@ -30,10 +27,16 @@ MAINTAINER_DOCS = [
 
 # 能被「某份文档 §x」指到的文档（简称 -> 仓库路径）。别的 spec / 规格 / 轮廓不在仓库里，不查。
 DOC_STEMS = {
-    "i18n-style": "docs/i18n-style.md",
-    "flash-sale": "docs/flash-sale.md",
     "session-recap": "docs/session-recap.md",
     "flash-status-contract": "docs/flash-status-contract.md",
+}
+
+# 已经删掉的三份维护者文档（简称 -> 原路径）。它们的要点已经搬进测试和代码注释：术语在 tests/i18n_terms.tsv，
+# 写法规则在 tests/i18n_rules.py，闪购的约定在 web/flash.js、app/flash_sale.py 和各自的测试里。
+# 还有谁写「i18n-style §2.6」这种指到它们的引用，就是漏改，下面的节号检查会报出来。
+GONE_DOC_STEMS = {
+    "i18n-style": "docs/i18n-style.md",
+    "flash-sale": "docs/flash-sale.md",
     "i18n": "docs/i18n.md",
 }
 
@@ -154,14 +157,16 @@ _DOC_REF = re.compile(
 
 def test_某份文档的_节号_都有对应小节标题():
     sections = {stem: _section_ids(path) for stem, path in DOC_STEMS.items()}
-    assert "2.6" in sections["i18n-style"] and "9.4" in sections["flash-sale"], "没读到小节标题，检查本身坏了"
+    assert {"1", "8"} <= sections["session-recap"], "没读到小节标题，检查本身坏了"
     broken = {}
     for rel, text in FILES.items():
         for m in _DOC_REF.finditer(text):
             stem = m.group("stem")
             nums = [m.group("first")] + re.findall(r"§\s*(\d+(?:\.\d+)?)", m.group("more"))
             for n in nums:
-                if n not in sections[stem]:
+                if stem in GONE_DOC_STEMS:
+                    _add(broken, rel, "{} §{}：{} 已经删了，引用要改成指向测试或代码".format(stem, n, GONE_DOC_STEMS[stem]), text, m.start())
+                elif n not in sections[stem]:
                     _add(broken, rel, "{} §{}：{} 里没有这个小节标题".format(stem, n, DOC_STEMS[stem]), text, m.start())
     _report(broken, "section")
 

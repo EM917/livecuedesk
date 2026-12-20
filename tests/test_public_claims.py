@@ -21,9 +21,6 @@ ROOT = Path(__file__).resolve().parent.parent
 # 维护者文档不在范围内（写给智能体和维护者看的，里面会引用这些词当反例）
 MAINTAINER_DOCS = {
     "CLAUDE.md",
-    "docs/i18n.md",
-    "docs/i18n-style.md",
-    "docs/flash-sale.md",
     "docs/flash-status-contract.md",
     "docs/session-recap.md",
     "docs/prepush-realnames.md",

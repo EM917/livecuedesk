@@ -903,7 +903,7 @@ def test_flash_panel_keeps_the_helpers_chinese_text_in_the_data_area(dom):
         assert titles and all('translate="no"' in t for t in titles), titles
 
 
-# 闪购浮层顶部那一排（S.FLASH_CTL_KINDS，docs/flash-sale.md §9）：种类 -> (露出来的按钮, 能点的按钮)
+# 闪购浮层顶部那一排（S.FLASH_CTL_KINDS）：种类 -> (露出来的按钮, 能点的按钮)
 # 闪购助手在运行（这些种类的状态都是连得上的）时「打开闪购助手」是标题行里的图标 open-icon，文字按钮 open 收起（设计第 5 条）
 FLASH_CTL_BUTTONS = ("start", "stop", "resume", "open", "open-icon")
 FLASH_CTL_EXPECT = {

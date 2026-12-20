@@ -754,7 +754,7 @@ def test_terminal_output_is_identical_in_both_ui_languages_and_nothing_is_audite
     assert zh_out == en_out and zh_out
     assert [m["type"] for m in zh_sent] == [m["type"] for m in en_sent]
     assert not audit_calls
-    # 0.21.3 起闪购另写本机动作记录（app/action_log.py，docs/flash-sale.md §14），默认就放在会话日志那个 logs/ 目录里。
+    # 0.21.3 起闪购另写本机动作记录（app/action_log.py），默认就放在会话日志那个 logs/ 目录里。
     # 审计照旧一条不许写：目录里只许有当天那一个动作记录文件；每行的键是这个种类固定的那一套，值再过一遍白名单
     # 也不变（没有放自由文本的地方）；剧本里的商品标题一个都不出现；两种界面语言各写一行，逐字节相同。
     assert audit.LOG_DIR.is_dir()

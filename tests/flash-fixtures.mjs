@@ -1,7 +1,7 @@
 // 闪购浮层（web/flash.js）测试共用的数据和假 DOM：tests/flash.test.mjs、flash.en.test.mjs、flash-button.test.mjs。
 // 不是测试文件（不以 .test.mjs 结尾，`node --test tests/*.test.mjs` 不会把它当用例跑）。
 //
-// SAMPLE 是推给页面的那份状态（hello 的 config.flash_sale、type:"flash_sale" 消息，形状见 docs/flash-sale.md），
+// SAMPLE 是推给页面的那份状态（hello 的 config.flash_sale、type:"flash_sale" 消息，形状见 docs/flash-status-contract.md 和 app/flash_sale.py 的 normalize），
 // 由闪购助手接口契约的虚构样例 status-sample-running.json 规整而来：时间换成毫秒，product_id → id，
 // 丢掉 shop、page_version；已停止的那个商品标成 stuck（后端计满 60 秒以后的样子），attention 是 ["stuck"]，
 // 另带后端的 products_total、stuck_count（「还有 N 个」按商品表的长度算，卡住的个数按 stuck 数；products_total 只在

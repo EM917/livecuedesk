@@ -70,7 +70,8 @@ FLOAT_REPLAY_CAPTIONS = 3
 #   "local"  没带 Origin 的本机进程（curl、本地脚本，包括 Claude 替人跑的）。
 # 不改 on_control 的签名：直接调 handle_control 的测试和老写法拿到缺省的 "page"（按控制页算）。现在只有闪购的
 # 开始、继续看它（app/pipeline_flash.py：本机脚本只能让闪购助手停，直播助手平台轮廓 §5.6、§9.2 第 6 条）。防的是误触
-# （自己的截图脚本、测试工具），不是安全边界：同一用户的进程想带什么 Origin 就带什么（docs/flash-sale.md §9.4）
+# （自己的截图脚本、测试工具），不是安全边界：同一用户的进程想带什么 Origin 就带什么（app/pipeline_flash.py 文件头「控制谁能发」）。
+# 没做「没带 Origin 的连接丢掉 flash_control」：停止要让本机脚本也发得出去，而且这道检查挡不住真想绕过的进程。
 CONTROL_SOURCE = contextvars.ContextVar("control_source", default="page")
 FLOAT_REPLAY_COMMENTS = 10
 # history 里除了字幕还混着场次分隔（session_break），它们不算字幕、页面也不把它们算进 300 张卡片。

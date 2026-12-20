@@ -674,6 +674,6 @@ def test_the_new_file_leaves_no_secrets_or_requests_behind():
     names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     names |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     for banned in ("post_control", "_flash_post", "_flash_read_token", "read_control_token", "fetch_status",
-                   "_flash_fetch", "_flash_control", "_open_flash_helper", "spawn_launcher", "audit"):
+                   "_flash_fetch", "_flash_control", "_open_flash_helper", "_flash_launch_run", "spawn_launcher", "audit"):
         assert banned not in names, banned
     assert json.dumps(sorted(names))                                         # 名字都是纯字符串

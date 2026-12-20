@@ -763,7 +763,8 @@ def test_flash_data_never_goes_through_innerHTML():
         found = HTML_SINKS.search(stripped(path)[0])
         if found:
             problems.append("{}：用了 {}".format(path.name, found.group(0)))
-    # 别的脚本里同一行既写了闪购的名字又往 innerHTML 里放：不放行（别的行的 innerHTML 与闪购无关，不查）
+    # 别的脚本里同一行既写了闪购的名字又往 innerHTML 里放：不放行（别的脚本里不带闪购字样的 innerHTML 由下面
+    # test_other_scripts_only_clear_with_innerHTML_or_set_listed_constants 管：先把闪购的字取进变量、下一行再塞 innerHTML 也逃不掉）
     ids = flash_identifiers()
     for path in web_files():
         if path in flash or path.suffix == ".html":
@@ -772,6 +773,68 @@ def test_flash_data_never_goes_through_innerHTML():
             if HTML_SINKS.search(line) and (ids.search(line) or re.search(r"(?i)flash", line)):
                 problems.append("{}：闪购相关的一行里用了 innerHTML：{}".format(path.name, line.strip()[:70]))
     assert problems == []
+
+
+# 别的脚本（app.js、viewer.js、i18n.js、index.html 里的内联脚本……）也不许把变量塞进 innerHTML：闪购助手来的商品名、记录正文
+# 可能先被取进一个变量、下一行再塞进去，上面「同一行写了闪购名字」的检查看不见。所以别的脚本里 innerHTML / outerHTML 只许赋空串，
+# 外加下面逐处放行的几处写死的内容；别的「按 HTML 解释」的写法（insertAdjacentHTML、document.write、srcdoc、DOMParser……）一处都不许有。
+# 字样检查，挡不住存心绕的（比如拿字符串拼出属性名再取）。
+
+HTML_ASSIGN = re.compile(r"\.(?:innerHTML|outerHTML)\s*[+|]?=(?!=)\s*(?P<rhs>[^;\n]*)")
+HTML_SINKS_OTHER = re.compile(r"\b(?:insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe)\b"
+                              r"|\bdocument\.write(?:ln)?\s*\(|\bsrcdoc\b|\bDOMParser\b")
+EMPTY_STRING = re.compile(r"""^(?:""|'')$""")
+# 每一条：(文件, 那一行里的一小段原文, 为什么这里的内容不是闪购助手来的)
+ALLOWED_HTML_ASSIGNMENTS = [
+    ("i18n.js", 'el.innerHTML = el.getAttribute("data-en-html")', "英文界面：放进去的是我们自己写在页面源码里的 data-en-html"),
+    ("viewer.js", 'el.innerHTML = el.getAttribute("data-en-html")', "同上（手机同看页）"),
+    ("viewer.js", "dismissBtn.innerHTML = ICON_XMARK", "写死的叉号图标（viewer.js 里 ICON_XMARK 是一整段写死的 svg）"),
+    ("app.js", "scIcon.innerHTML = SC_ICON_SVG[state] || SC_ICON_SVG.checking", "自检图标：SC_ICON_SVG 是 app.js 里写死的几段 svg，下标是自检状态码"),
+    ("index.html", "__note.innerHTML = ", "直接打开页面文件时那段写死的说明（含中英文，没有任何运行时的内容）"),
+]
+
+
+def html_assign_problems(name, code):
+    bad = []
+    for line in code.split("\n"):
+        for m in HTML_ASSIGN.finditer(line):
+            if EMPTY_STRING.match(m.group("rhs").strip()):
+                continue
+            if any(name == f and frag in line for f, frag, _why in ALLOWED_HTML_ASSIGNMENTS):
+                continue
+            bad.append("{}：往 innerHTML/outerHTML 里放了空串以外的东西：{}".format(name, line.strip()[:70]))
+        if HTML_SINKS_OTHER.search(line):
+            bad.append("{}：用了按 HTML 解释的写法：{}".format(name, line.strip()[:70]))
+    return bad
+
+
+def test_other_scripts_only_clear_with_innerHTML_or_set_listed_constants():
+    """字样检查，挡不住存心绕的。"""
+    flash = flash_scripts()
+    others = [p for p in web_files() if p not in flash]
+    assert len(others) >= MIN_WEB_FILES - len(flash) and "app.js" in [p.name for p in others], [p.name for p in others]
+    problems, cleared, seen = [], 0, set()
+    for path in others:
+        code = stripped(path)[0]
+        problems += html_assign_problems(path.name, code)
+        cleared += sum(1 for m in HTML_ASSIGN.finditer(code) if EMPTY_STRING.match(m.group("rhs").strip()))
+        seen |= {(path.name, frag) for f, frag, _why in ALLOWED_HTML_ASSIGNMENTS if f == path.name and frag in code}
+    # 防空转：真的读到了一批清空、也认出了放行表里的每一处（放行表里有读不到的死项，说明页面改过、该来改这张表）
+    assert cleared >= 10, cleared
+    assert seen == {(f, frag) for f, frag, _why in ALLOWED_HTML_ASSIGNMENTS}, sorted({(f, frag) for f, frag, _why in ALLOWED_HTML_ASSIGNMENTS} - seen)
+    assert problems == []
+
+
+def test_the_innerHTML_check_catches_a_variable_set_on_the_next_line():
+    """自检：先取进变量、下一行再塞进去的写法要红；清空和放行的几处不红。"""
+    sneaky = ("var t = p.title;\nrow.innerHTML = t;", "row.innerHTML = '<b>' + t + '</b>';", "row.innerHTML += t;", "row.outerHTML = t;",
+              "row.insertAdjacentHTML('beforeend', t);", "document.write(t);", "f.srcdoc = t;", "new DOMParser().parseFromString(t, 'text/html');")
+    for code in sneaky:
+        assert html_assign_problems("app.js", code), code
+    assert not html_assign_problems("app.js", "list.innerHTML = '';\nlist.innerHTML = \"\";\nx.innerHTML = '';")
+    assert not html_assign_problems("i18n.js", 'if (a) el.innerHTML = el.getAttribute("data-en-html");')
+    assert html_assign_problems("app.js", 'if (a) el.innerHTML = el.getAttribute("data-en-html");'), "放行是按文件名的：别的文件里同样的写法不放行"
+    assert not html_assign_problems("app.js", "if (a.innerHTML === '') { b.textContent = ''; }"), "比较不算赋值"
 
 
 # ---- 6. 测试夹具和样例里只有编出来的名字-----------------------------------------

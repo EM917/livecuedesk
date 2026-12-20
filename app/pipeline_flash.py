@@ -25,15 +25,16 @@
 - 不借报警、incident、status、顶部提示条来提醒（tests/test_pipeline_flash.py 读语法树钉着）：提醒只是顶栏按钮自己变色。唯一的例外是四类会让闪购停摆的事
   （自己停了、没有回应、连续失败暂停、确认框在等），由 app/pipeline_flash_remind.py 另在顶部持续提示里各出一条，这个文件只多一行调用；
 - 不碰 TikTok。控制只替人按开始、停止、继续，再就是拉起它的后台（开专用 Chrome、进 TikTok 页面的是那个后台，不是本程序）：
-  不新建闪购、不改价、不加商品，第一次的确认框照旧在专用 Chrome 里点。
-不写审计、不写 session 日志；另写本机动作记录（app/action_log.py，§14：开始、停止、继续每按一次留一笔带编号的记录，
+  不批准、不续开、不新建闪购、不改价、不加商品，第一次的确认框照旧在专用 Chrome 里点。
+不写审计、不写 session 日志；另写本机动作记录（app/action_log.py：开始、停止、继续每按一次留一笔带编号的记录，
 界面上看不到，写失败只计数、不挡指令）。settings 只读 flash_sale 这个键里本机指定的位置，不写（写是第 6 步「选一下它在哪」）。
 每场回顾的记账例外（app/pipeline_flash_recap.py）：监听中每一跳把这里交出的状态原样交给它，由它往本场的记录里写一轮一条；
 这个文件只多一行调用，不改状态、不发布、不碰密钥，推给页面的内容不变。
 终端只在状态跳变、找没找到、发控制指令、open 没打开、拉起后台时打一行（中文），不打印商品标题、记录正文，也绝不打印控制密钥。
 
 内置拉起（0.21.0，_open_flash_helper 走 flash/ 那条路）的几条底线：
-- 只在人点「打开闪购助手」那一下拉起。启动、轮询、打开浮层时再找（_flash_find）都不拉起；
+- 只在人点「打开闪购助手」那一下拉起。启动、轮询、打开闪购面板时再找（_flash_find）都不拉起；轮询发现连不上、
+  或自己拉起的后台退出了，也不自动再拉（人在专用 Chrome 里按 ⌘Q 就是要它退出）；
 - 任何时候最多一份后台：点了以后先当场读 /status（连不上要隔 1 秒再读一次，两次都连不上才往下走），有应答就不拉；
   这次运行里拉起的那个进程还在、或上次记下的进程号还是它，也不拉，只等它应答；起进程之前再读一次；
 - 只拉起、绝不结束它：这个文件里对那个进程只调 poll（看它还在不在、回收它）。本程序退出时只停轮询（stop_flash_watch）；
@@ -47,7 +48,7 @@
 脚本」，不是安全边界：所以闪购控制的安全边界仍是「连得上本机 127.0.0.1 的控制端口」，不是密钥文件的 600 权限。同一用户的
 进程本来就能直接读那个文件、自己去 POST 9334，借这条路不多得什么；多出来的只是连得上回环、却读不到这个用户
 ~/Library 的进程（别的账户、带网络权限的沙盒应用），在单用户的中控电脑上可以接受（没带 Origin 的连接现在
-本来就能发 disk_delete、apply_update）。剩下一个契约本身的限制：有进程占了 9334、照着契约回 /status，
+本来就能发 disk_delete、apply_update，这两个比开始、停止危险）。剩下一个契约本身的限制：有进程占了 9334、照着契约回 /status，
 就拿得到密钥（本机回环上的明文 HTTP，客户端没法认证服务端）。这里能做的是看过 /status 的回话像闪购助手才读密钥、
 才发（不然 no_status）：开始、继续看最近一次轮询（连上并读懂了、schema 是 1、page 是契约里的代码，见
 StatusTracker.control_refusal）；停止不看上一次读得怎么样，发之前当场读一次，连得上、schema 是 1 就发（见
@@ -1145,13 +1146,16 @@ class FlashSaleMixin:
 
     async def _flash_control_run(self, action, prev, cmd=None, prev_cmd=None, use_id=False):
         """开始、继续（停止走 _flash_stop_run）：读密钥 → 发 POST → 收结果，结果用 flash_control_result 广播给控制页。
-        不自动重发（直播助手平台轮廓 §9.2 第 7 条：只有停止再试）。
+        不自动重发（只有停止再试；tests/test_pipeline_flash.py::test_start_and_resume_are_never_sent_again 钉着）。
         - 读不到密钥：不发，error=no_token（终端带原因代码，例如 missing）；
         - 发出去以后同时把 phase=sending 发布出去（别的控制页也把按钮禁用），不等广播再发：广播最坏被卡住的页面
           拖 2 秒，「停止」不该跟着晚；
         - 接受了（200）：phase 换成 waiting，CONTROL_WAIT_SEC 秒里每 3 秒查一次 /status、每一跳看它生效没有、
           开始和继续还看页面稳下来没有（_flash_check_control），并马上查一次；
-        - 没接受、没发出、出错：控制进度换回发之前的那一份（在等生效的上一个指令照旧等着）。
+        - 没接受、没发出、出错：控制进度换回发之前的那一份（在等生效的上一个指令照旧等着）。开始的请求没等到回话
+          （no_answer、bad_reply）时按钮马上放回来，不重发；重复开始靠闪购自己挡（busy、already_running）。
+          前一半由 tests/test_flash_guard_money.py::test_a_start_or_resume_the_helper_answers_badly_is_sent_once_and_the_button_comes_back 钉着，
+          后一半是闪购那边的行为，这里没有东西能钉；
         密钥只在这里的一个局部变量里待到交给 _flash_post：不打印、不广播、不进 config；出错时终端只打异常的
         类型名（aiohttp 的 ClientResponseError 的 repr 里带着 Authorization）。退出时不取消，见 stop_flash_watch。"""
         sending = self._flash_ctl

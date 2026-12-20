@@ -28,35 +28,35 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 出错了	Error	Something went wrong	胶囊里只放一个词，细节看横幅
 与本地服务断开	lost connection to the local service	backend	用户能理解的层级只到 local service
 没有延迟	On time	No delay | In sync	识别没在落后时的绿字，句首大写
-落后 N 秒	{n} sec behind	{n}s behind | lagging {n} sec	sec 是缩写，单复数同形
-另有 N 条	{n} more	+{n} | {n} others	状态行收着时，第一条以外还有几条提示
+落后 N 秒	{n} sec behind	lagging {n} sec	sec 是缩写，单复数同形
+另有 N 条	{n} more	others	状态行收着时，第一条以外还有几条提示
 开启 · 词表 N 条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
-N 条报警	{n} alerts	{n} hits	同一处有报警时；单数写 {n} alert
+N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
 还没有报警	No alerts yet.	Nothing yet	和 No comments to review yet. 同一种空态写法
 开播后不报警；命中只记入审计。	No alerts during the stream. Matches are still written to the audit log.		违禁词报警关着时那一格的说明
 评论流已连接 · 只用规则	Connected · Rules only		弹幕那一格展开时的标题行
 评论流已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
-N 件需要留意	{n} to review	{n} flagged	弹幕那一格标题行；是 items to review 的短写
-评论流状态 · 新 N 条	{state} · {n} new	{n} unread	弹幕那一格收起时新来的条数；单复数同形
+N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
+评论流状态 · 新 N 条	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
 N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Off
-进行中 N	{n} ongoing	{n} running	状态条闪购小格上的字
+进行中 N	{n} ongoing		状态条闪购小格上的字
 已停止 N	{n} stopped		同上，闪购小格的另一半
 运行中 · 进行中 N	Running · {n} ongoing		闪购那一格平静时的标题行
 翻译中…	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
-直播中 · 01:12:45	Live · {hh:mm:ss}	Elapsed	状态条上的已播时长，等宽数字
+直播中 · 01:12:45	Live · {hh:mm:ss}	Elapsed | Live for 1h 12m	状态条上的已播时长，等宽数字
 再点停止	Stop?	Click Again to Stop | Confirm Stop	停止按钮的二次确认态；状态条只留了平时的宽度
 违禁词「{词}」：	Banned term “{term}”:	Banned word	状态行里精确命中的标题；英文用弯双引号
 标为已看	Mark as Seen	Got It	只撤状态行那一条，报警格里的不删
-新 N 条 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	{n} new alerts	窗口窄于 860 时状态行的汇总写法
+新 N 条 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	new alerts	窗口窄于 860 时状态行的汇总写法
 手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。	On a phone connected to the same Wi-Fi, scan the QR code or open the link below.		同看面板的说明句，网址已写在二维码旁
-上一场 ·	Previous Session ·	Last stream ·	状态行里换主播以前那一场的前缀
+上一场 ·	Previous Session ·	Last stream · | Previous ·	状态行里换主播以前那一场的前缀
 停止闪购	Stop Flash Sale		闪购那一格里停止按钮上的字，写全
 记录与系统	Records and System		首页一组列表的标题，原来的设置分组
-字幕译成{语言}	Captions in {language}	Translating to {language}	首页字幕卡片的第二行
+字幕译成{语言}	Captions in {language}	Translating to	首页字幕卡片的第二行
 已回退	Fallback	Fell back | Downgraded	首页字幕卡片的黄色状态字
 等模型 · {引擎名}	Waiting for model · {engine}		选了本地引擎、模型没下好、先用别的引擎时
 只用规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
-闪购提醒：开启	Flash Sale Notices: On		首页闪购卡片第二行；整句各一条，不拼
+闪购提醒：开启	Flash Sale Notices: On	Notices on	首页闪购卡片第二行；整句各一条，不拼
 闪购提醒：关闭	Flash Sale Notices: Off		同上
 开着 · N 人在看	On · {n} watching	On · {n} viewers	首页手机同看卡片的状态字
 只能看	View only	Watch only	「只能看，不能操作本程序」的短写
@@ -64,27 +64,28 @@ N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Of
 N 项提醒	{n} warnings		单数写 1 warning
 N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t working
 最近一场	Latest Session	Last Stream | Last Session	首页播完的小结卡片标题；Latest 不会被读成最后一条
-时长	Length	Duration	小结卡片上的数的名字
+时长	Length	Duration | Alerts raised	小结卡片上的数的名字
 声音听到	Heard	Captions heard	同上
 闪购续开	Flash Sale renewals	Flash restarts	小结卡片第五个数的名字
 正在整理这一场的概况…	Putting the summary together…	Summarizing…	小结卡片在等回顾时；summary 只用在这一句
 打开字幕记录	Open Transcript	View Transcript	小结卡片右上角的文字按钮
+没有这个数（小结卡片）	—	N/A	小结卡片上回顾里没有的数写 —，两种语言一样
 打开每场回顾	Open Session Recap	Show Recap	同上
 手机同看	Phone Viewing	Phone Viewer | Phone view | Mirror to Phone | Screen Share	viewer 留给人；构词同 Screen Mirroring
-浮窗	Floating Window	Mini Player | Pop-out | Picture in Picture	Overlay 会被读成盖在画面上
+浮窗	Floating Window	Mini Player | Pop-out | Picture in Picture | Overlay	Overlay 会被读成盖在画面上
 主窗口	main window	main app | control window	浮窗以外的大窗口
 回到主窗口	Show Main Window		浮窗结束卡片上的按钮；Show 是把已开的窗口提到最前
 闪购	Flash Sale	Flash Deal | Lightning Deal | Flash Sale Status	顶栏按钮名，也是本机另一个程序的名字
-闪购（原叫闪购助手）	Flash Sale	Flash Sale Assistant | Flash Sale Bot	本机另一个程序，不随本程序分发；英文旧名 Helper
-专用 Chrome	the dedicated Chrome	automation browser	闪购接口契约的叫法，只在闪购浮层里出现
+闪购（原叫闪购助手）	Flash Sale	Flash Sale Assistant | Flash Sale Bot | the helper	本机另一个程序，不随本程序分发；英文旧名 Helper
+专用 Chrome	the dedicated Chrome	automation browser | Chrome profile	闪购接口契约的叫法，只在闪购浮层里出现
 商品后台	LIVE Manager	Seller Center | product backend	TikTok 自己的页面名，照抄，大写 LIVE 也照抄
 验证码	CAPTCHA	verification code	全大写
 续开	renew	relaunch	闪购停了以后再开一次；勾选项叫自动续开
 第 n 轮	Round {n}	cycle | loop	循环闪购的轮次
 两轮之间	Between rounds		同上
 继续	Resume	Pause	闪购浮层顶部按钮；开始、停止同顶栏
-再点一次开始	Click Again to Start	Start?	闪购开始按钮的二次确认态，和 Clear? 分开写
-控制密钥	control key	control token	闪购的 control-token 文件；密钥不叫 token
+再点一次开始	Click Again to Start	Start? | Click again to confirm	闪购开始按钮的二次确认态，和 Clear? 分开写
+控制密钥	control key	control token | secret	闪购的 control-token 文件；密钥不叫 token
 不续开	not renewed	excluded	闪购说了故意不续开某个商品
 序号	#12	No. 12 | Position 12 | Card 12	商品卡片左边的序号，只写数，两种语言一样
 开始同看	Start Sharing		动词加对象，两个按钮成对
@@ -92,7 +93,7 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 本场品牌	Brand	Session Brand	状态条和字幕区标题行只写名字，Brand 是悬停提示
 不限（默认）	Any (default)	All brands	None 会被读成「没有品牌」
 品牌词表	brand glossary	brand list	帮助翻译用的品牌词
-粉丝	Follower	Fan	TikTok 随弹幕发的「和主播的关系」；Fan 太泛
+粉丝	Follower	Fan | Friend	TikTok 随弹幕发的「和主播的关系」；Fan 太泛
 送过礼	Gifter	Donor	Donor 带慈善含义
 订阅	Subscriber		同上
 词表	glossary	dictionary	帮助翻译用的
@@ -172,13 +173,13 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 登录（动作）	sign in	log in | logged in	苹果的说法；名词写 sign-in
 登录（名词）	sign-in		同上
 完全磁盘访问权限	Full Disk Access		照抄 macOS 原名
-登录优先这一步	the app first reads the TikTok sign-in from {browser} only	the login-first layer	解析流地址时先只读一个浏览器里的登录
+登录优先这一步	the app first reads the TikTok sign-in from {browser} only	the login-first layer | signed-in step	解析流地址时先只读一个浏览器里的登录
 完全磁盘访问权限那几步	Follow these three steps to turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
 打开完全磁盘访问设置	Open Full Disk Access Settings	Open Privacy Settings	按钮名 Title Case；只在 macOS 上有
 在访达里选中 Python	Show Python in Finder		Show … in Finder 是访达菜单的原词
 在访达里选中终端	Show Terminal in Finder		同上
 再查一次	Check Again	Recheck | I’ve Added It	点了让程序当场重看一次
-文件与文件夹	Files & Folders	Files and Folders	照抄 macOS 系统设置里的原名
+文件与文件夹	Files & Folders	Files and Folders | Desktop access	照抄 macOS 系统设置里的原名
 打开系统设置	Open System Settings	Open Settings	启动器读不了自己文件夹时的对话框按钮
 先用终端打开	Open in Terminal	Use Terminal	同上
 应用程序	Applications	Applications folder	照抄 macOS 原名；句子里写 drag it to Applications
@@ -191,7 +192,7 @@ Giveaway	Giveaway		指 TikTok 后台的功能，中文也不译成赠品、抽�
 疑似（弹幕留意的类别名）	Possible	Suspected | Likely	类别名的固定前缀；程序只看文字，不下结论
 弹幕留意	Comment Review	Moderation | Comment Moderation | Comment Guard	Moderation 暗示能处理，而本程序只读
 需要留意的弹幕	comments to review	flagged comments	alert 已是违禁词报警的名字；flagged 带判断
-需要留意 n 件	{n} items to review	{n} comments to review | incidents	数的是事件，一次刷屏算 1 件
+需要留意 n 件	{n} items to review	incidents	数的是事件，一次刷屏算 1 件
 拿不准	unclear	uncertain | maybe	maybe 撞「因果词」检查
 关注名单	Marked Viewers	Watch List | Follow List | Block List	Watch、Follow、Block 各撞别的词
 加入关注名单	Mark	Add to List	动词对，短；中文按钮写全

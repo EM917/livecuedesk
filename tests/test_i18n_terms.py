@@ -4,12 +4,19 @@
 avoid（不许用的英文写法，多个用 " | " 隔开）、why（一句理由）。
 
 - 格式：表头、四列、zh 不重复、En 不空、why 不超过 40 个字。
-- 对得上代码：每行的 En 在 web/*.js、web/*.html、app/*.py、main.py 里至少出现一次（整词、不分大小写），
-  防止表和代码各改各的。En 里的 {…} 是占位符，" · " 是拼起来的分隔：把它们切开，每一段文字都要在代码里出现
+- 对得上代码：每行的 En 在英文界面字里（L()/LN() 的英文臂、data-en*，抽法见下）至少出现一次（整词、不分大小写），
+  防止表和代码各改各的。En 里的 {…} 是占位符，" · " 是拼起来的分隔：把它们切开，每一段文字都要出现
   （代码里这些句子是一段一段拼出来的）。找不到的在 NOT_IN_CODE 里逐条写理由，表里多出已经找得到的也报错。
+  只在英文界面字里找，注释和变量名不算，所以 Stop、On 这类通用词改了也会红。
 - 不许用：英文界面字（L()/LN() 的英文臂、data-en*，抽法用 tools/i18n_pairs.py 现成的；标成数据的区域不查，
   认法同 tests/i18n_rules.py 的 R7）里不许出现 avoid 写法。这是字样检查，挡不住存心绕的。
   avoid 只收不会在别处正常出现的写法，所以这一列比「不用」的完整清单短。
+  avoid 里可以带 {…}（如 "On · {n} viewers"）：JS 拼出来的英文里变量是被抽掉的，抽出来是 "On ·  viewers"，
+  所以 {…} 按「可有可无的一小段」匹配；占位符两边都必须有文字（开头、结尾不许是占位符，那样会匹配到处都是）。
+  每条 avoid 另有造出来的样例英文自测，保证它真的拦得住。
+
+不在检查范围里的：闪购用户脚本（flash/tiktok-flash-sale-autoroll.user.js）的英文自带一张表、不走 L()，
+这份检查管不到它；它由 tests/flash-panel-look.test.mjs 钉着。
 
 按钮名中→英的那张表（tests/i18n_rules.py 的 UI_NAMES，R6）照旧在原处；这里只核对两边都有的中文词，英文要一致。
 """
@@ -27,10 +34,12 @@ WHY_MAX = 40
 
 # 表里的 En 在代码里整词找不到的几行：zh -> 理由。每条都要说清为什么，不许整类放过。
 NOT_IN_CODE = {
-    "查流地址": "动词原形 look up 在代码里只以 looks up、Looking up 的变形出现，整词对不上；用法已落在代码里",
-    "评论流": "表里写的是「实在需要时才说」，代码里目前没有用到 comment stream 这个词组",
-    "文件与文件夹": "macOS 系统设置里的原名；程序的句子只指到 Full Disk Access 那一页，没有写到这一项",
-    "先用终端打开": "这个按钮在 .app 启动器里，不在上面搜的几类文件里",
+    "查流地址": "动词原形 look up 在界面里只以 looks up、Looking up 的变形出现，整词对不上；用法已落在代码里",
+    "评论流": "表里写的是「实在需要时才说」，界面里目前没有用到 comment stream 这个词组",
+    "文件与文件夹": "macOS 系统设置里的原名；只出现在 .app 启动器的对话框正文里，由 tests/test_mac_bundle.py 约 303 行那句钉着",
+    "先用终端打开": "这个按钮在 .app 启动器里，由 tests/test_mac_bundle.py 的 ASK_BUTTONS（「先用终端打开 · Open in Terminal」）钉着",
+    "Giveaway": "英文句子里写小写复数 giveaways，整词对不上单数；中文臂里原样写 Giveaway",
+    "没有这个数（小结卡片）": "写法是 —，没有字母可搜",
     "序号": "写法是 # 加数字，没有字母可搜",
 }
 
@@ -64,6 +73,23 @@ def _word(text):
     return re.compile(r"(?<![A-Za-z])" + re.escape(text) + r"(?![A-Za-z])", re.I)
 
 
+_PLACEHOLDER = re.compile(r"\{[^{}]*\}")
+# 占位符的位置在英文界面字里可能是：原样的 {n}、Python 的 {}、或者 JS 拼接时被抽掉后的空位（一两个空格）
+_GAP = r"\s*(?:\{[^{}]*\}|\S+)?\s*"
+
+
+def _avoid_rx(form):
+    """avoid 写法的正则：整词、不分大小写；{…} 换成「可有可无的一小段」。"""
+    parts = [x.strip() for x in _PLACEHOLDER.split(form)]
+    body = _GAP.join(re.escape(x) for x in parts)
+    return re.compile(r"(?<![A-Za-z])" + body + r"(?![A-Za-z])", re.I)
+
+
+def _avoid_samples(form):
+    """造两句样例英文：占位符换成数字、占位符整个抽掉（JS 拼接后的样子）。avoid 自己必须都命中。"""
+    return [_PLACEHOLDER.sub("7", form), _PLACEHOLDER.sub("", form)]
+
+
 def _fragments(en):
     """En 里要在代码里找的文字段：按 {…} 和 " · " 切开，只留带字母的。"""
     return [x.strip() for x in re.split(r"\{[^{}]*\}| · ", en) if re.search(r"[A-Za-z]", x)]
@@ -74,7 +100,7 @@ def _fragments(en):
 def test_the_terms_file_has_four_columns_and_well_formed_rows():
     header, rows = load_terms()
     assert header == HEADER, header
-    assert len(rows) >= 100, len(rows)            # 防空转：表读空了，下面的逐行检查就什么都没查
+    assert len(rows) >= 200, len(rows)            # 防空转：表读空了或被删掉一大截，下面的逐行检查就什么都没查
     problems = []
     for n, cells in rows:
         if len(cells) != 4:
@@ -93,6 +119,9 @@ def test_the_terms_file_has_four_columns_and_well_formed_rows():
             problems.append("第 {} 行（{}）why 在指文档：那些文档不在仓库里".format(n, zh))
         if avoid.strip() != avoid or any(not a.strip() for a in avoid.split(" | ") if avoid):
             problems.append("第 {} 行（{}）avoid 里有空项或多余空格".format(n, zh))
+        for a in (x for x in avoid.split(" | ") if "{" in x):
+            if any(not re.search(r"[A-Za-z]", part) for part in _PLACEHOLDER.split(a)):
+                problems.append("第 {} 行（{}）avoid “{}”的占位符两边都要有带字母的文字".format(n, zh, a))
     assert not problems, "\n".join(problems)
 
 
@@ -102,7 +131,7 @@ def test_the_zh_column_has_no_repeats():
         if t["zh"] in seen:
             repeats.append("第 {} 行和第 {} 行 zh 都是「{}」".format(seen[t["zh"]], t["line"], t["zh"]))
         seen[t["zh"]] = t["line"]
-    assert len(seen) >= 100, len(seen)
+    assert len(seen) >= 200, len(seen)
     assert not repeats, "\n".join(repeats)
 
 
@@ -111,21 +140,20 @@ def test_an_avoid_form_is_never_a_canonical_term_itself():
     terms = _terms()
     canonical = {t["en"].lower(): t["zh"] for t in terms}
     clashes = [(t["zh"], a, canonical[a.lower()]) for t in terms for a in t["avoid"] if a.lower() in canonical]
-    assert sum(len(t["avoid"]) for t in terms) >= 100       # 防空转：avoid 列读空了
+    assert sum(len(t["avoid"]) for t in terms) >= 190       # 防空转：avoid 列读空了
     assert not clashes, clashes
 
 
 # ---- 对得上代码 ---------------------------------------------------------------------------
 
-def _code_text():
-    parts = [(ROOT / p).read_text(encoding="utf-8") for p in P.source_files(ROOT, CODE_PATTERNS)]
-    # JS 源码里的撇号写成 ’：还原成字面的 ’ 再比
-    return "\n".join(parts).replace("\\u2019", "’")
+def _english_text():
+    """全部英文界面字拼成一段（抽取见下面的 english_ui_strings）。"""
+    return "\n".join(en for _, _, en in _all_english())
 
 
-def test_every_english_term_in_the_file_is_used_in_the_code():
-    code = _code_text()
-    assert _word("Flash Sale").search(code) and _word("Startup Check").search(code), "没读到代码，检查本身坏了"
+def test_every_english_term_in_the_file_is_used_in_the_english_ui_text():
+    code = _english_text()
+    assert _word("Flash Sale").search(code) and _word("Startup Check").search(code), "没读到英文界面字，检查本身坏了"
     missing, checked = [], 0
     for t in _terms():
         if t["zh"] in NOT_IN_CODE:
@@ -134,13 +162,13 @@ def test_every_english_term_in_the_file_is_used_in_the_code():
         checked += 1
         absent = [f for f in frags if not _word(f).search(code)]
         if not frags or absent:
-            missing.append("第 {} 行 {} → {}：代码里找不到 {}".format(t["line"], t["zh"], t["en"], absent or "（没有可搜的字）"))
-    assert checked >= 100, checked
+            missing.append("第 {} 行 {} → {}：英文界面字里找不到 {}".format(t["line"], t["zh"], t["en"], absent or "（没有可搜的字）"))
+    assert checked >= 190, checked
     assert not missing, "\n".join(missing)
 
 
 def test_the_not_in_code_list_has_no_stale_entries():
-    code = _code_text()
+    code = _english_text()
     by_zh = {t["zh"]: t for t in _terms()}
     stale = []
     for zh, why in NOT_IN_CODE.items():
@@ -151,7 +179,7 @@ def test_the_not_in_code_list_has_no_stale_entries():
             continue
         frags = _fragments(t["en"])
         if frags and all(_word(f).search(code) for f in frags):
-            stale.append("{} → {}：现在代码里找得到了，从 NOT_IN_CODE 里删掉".format(zh, t["en"]))
+            stale.append("{} → {}：现在英文界面字里找得到了，从 NOT_IN_CODE 里删掉".format(zh, t["en"]))
     assert not stale, "\n".join(stale)
 
 
@@ -208,10 +236,10 @@ def test_no_avoid_form_appears_in_the_english_ui_text():
     assert len(strings) >= 1000, len(strings)            # 防空转：抽到的英文界面字比这少，说明抽取坏了
     terms = _terms()
     forms = [(t["zh"], a) for t in terms for a in t["avoid"]]
-    assert len(forms) >= 100, len(forms)
+    assert len(forms) >= 190, len(forms)
     hits = []
     for zh, form in forms:
-        rx = _word(form)
+        rx = _avoid_rx(form)
         for path, line, en in strings:
             if rx.search(en) and (zh, form) not in AVOID_EXCEPTIONS:
                 hits.append("{}:{} 「{}」的 avoid 写法 “{}”：{!r}".format(path, line, zh, form, en[:80]))
@@ -223,10 +251,29 @@ def test_the_avoid_exceptions_are_still_needed():
     stale = []
     for (zh, form), why in AVOID_EXCEPTIONS.items():
         assert why.strip()
-        rx = _word(form)
+        rx = _avoid_rx(form)
         if not any(rx.search(en) for _, _, en in strings):
             stale.append("({!r}, {!r}) 已经不出现了，从 AVOID_EXCEPTIONS 里删掉".format(zh, form))
     assert not stale, "\n".join(stale)
+
+
+def test_every_avoid_form_catches_its_own_made_up_sample():
+    """avoid 写法自己拿造出来的样例英文要能命中（含占位符的，换成数字和整个抽掉各试一次）：
+    这样一条 avoid 因为写法问题永远匹配不上时，这里会红，不会静默变成没人拦。"""
+    forms = [a for t in _terms() for a in t["avoid"]]
+    assert len(forms) >= 190, len(forms)
+    dead = [(a, sample) for a in forms for sample in _avoid_samples(a) if not _avoid_rx(a).search(sample)]
+    assert not dead, dead
+
+
+def test_the_alert_tier_names_stay_exact_variant_similar():
+    """「疑似（分级）」不能整词拦 Possible（面板标题 Possible Banned Terms 要用它），改成钉死两处分级字。"""
+    tiers = [("精确", "Exact"), ("变体", "Variant"), ("疑似", "Similar")]
+    for name in ("live-ui.js", "viewer.js"):
+        src = (ROOT / "web" / name).read_text(encoding="utf-8")
+        m = re.search(r"(?:ALERT_TIER_TEXT|TIER_LABEL)\s*=\s*\{([^}]*)\}", src)
+        assert m, name
+        assert re.findall(r'L\("([^"]*)",\s*"([^"]*)"\)', m.group(1)) == tiers, (name, m.group(1))
 
 
 def test_the_avoid_matcher_and_the_extractor_work_on_fixtures():
@@ -246,5 +293,13 @@ def test_the_avoid_matcher_and_the_extractor_work_on_fixtures():
     assert [en for _, _, en in english_ui_strings("app/x.py", py)] == ["Switch Room"]
     js = 'el.textContent = L("换主播", "Switch Room");\n'
     assert [en for _, _, en in english_ui_strings("web/x.js", js)] == ["Switch Room"]
+    # 带占位符的 avoid：JS 拼出来的英文里变量被抽掉（"On · " + n + " viewers" 抽成 "On ·  viewers"），照样要抓到
+    on_viewers = _avoid_rx("On · {n} viewers")
+    js_concat = 'el.textContent = L("开着 · " + n + " 人在看", "On · " + n + " viewers");\n'
+    assert [en for _, _, en in english_ui_strings("web/x.js", js_concat)] == ["On ·  viewers"]
+    assert all(on_viewers.search(en) for _, _, en in english_ui_strings("web/x.js", js_concat))
+    assert on_viewers.search("On · 3 viewers") and on_viewers.search("On · {n} viewers")
+    assert not on_viewers.search("On · 3 watching") and not on_viewers.search("Marked Viewers")
+    assert not _avoid_rx("On · {n} words").search("On · 3 watching")
     # 上面三种夹具都带着 avoid 写法：真去匹配，能抓到
     assert any(_word("Switch Room").search(en) for _, _, en in english_ui_strings("web/x.html", html))

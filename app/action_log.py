@@ -1,7 +1,8 @@
 """本机动作记录：同传替人按下闪购助手的开始、停止、继续，每一次在这台电脑上留一笔带编号的记录。
 界面上看不到，不进审计、不进 session 日志、不进手机同看；给人事后对「那一下到底是谁按的、闪购助手收没收到、
 后来页面有没有变」用。接线在 app/pipeline_flash.py。
-logs/ 在 .gitignore 里，一键更新只做 git merge/pull --ff-only，不动它（手动重装不在此列）；
+logs/ 在 .gitignore 里。一键更新用的几条 git 命令（fetch、merge/pull --ff-only，丢改动时 checkout -- .）都不碰未跟踪的
+logs/（手动重装不在此列）；
 tests/test_flash_protection.py 钉着这两件。
 
 文件：`<目录>/actions-YYYYMMDD.jsonl`，一天一个、权限 600、只追加、一行一条 JSON。目录每次写的时候才取（不在构造时

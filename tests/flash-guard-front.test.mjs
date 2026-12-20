@@ -12,7 +12,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { loadDesktop, hello, web, T as BASE_SEC } from "./desktop-page.mjs";
-import { homePage, calm, hiddenNow } from "./home-helpers.mjs";
+import { homePage, calm, flashIdle, hiddenNow } from "./home-helpers.mjs";
 import { makeFlashDoc, makeEls, st } from "./flash-fixtures.mjs";
 
 const require = createRequire(import.meta.url);
@@ -24,7 +24,8 @@ const F = require("../web/flash.js");
 const SCOPE_ROOTS = ["flash-btn", "flash-tile-card", "flash-cell"];
 // 替人按闪购助手上的按钮：开始、停止、继续，和「打开闪购助手」（文字按钮、标题行里的图标是同一个动作）
 const ACTION_IDS = ["flash-start", "flash-stop", "flash-resume", "flash-open", "flash-open-icon"];
-// 只管本程序自己的显示：顶栏小格、卡片按钮（展开收起）、标题行的箭头、「还有 N 个」
+// 只管本程序自己的显示：顶栏小格、卡片按钮（展开收起）、标题行的箭头、「还有 N 个」。打开时会发 flash_find：后端只看文件系统
+// 再找一次闪购助手装在哪，不连 9334、不拉起（app/pipeline_flash.py 的 _flash_find）
 const VIEW_ONLY_IDS = ["flash-btn", "flash-tile", "flash-toggle", "flash-more"];
 // 本程序自己的设置：闪购停摆时要不要在窗口顶部出一条提醒（发 set_flash_remind，不发 flash_control）
 const OWN_SETTING_IDS = ["flash-remind-toggle"];
@@ -111,10 +112,16 @@ function stripJsComments(src) {
 // flash.js 造节点只有两条路：doc.createElement / createElementNS，和它自己的 flashEl(doc, 标签, …)
 const MAKES_CONTROL = /(?:createElement(?:NS)?|flashEl)\(\s*(?:[^,()]*,\s*)?["'](?:button|a|input|select|textarea|form)["']/i;
 
+const HANDLER = /\baddEventListener\b|\.on[a-z]+\s*=(?!=)/;
+
 test("1d 源码：web/flash.js 里不造按钮、链接、输入（字样检查，挡不住存心绕的）", () => {
   const code = stripJsComments(web("flash.js"));
   assert.ok(/flashEl\(\s*doc,\s*["'](?:div|span|p|li)["']/.test(code), "防空转：flash.js 里应该认得到 flashEl(doc, \"span\", …) 这类造节点的写法，不然这条没读到代码");
   assert.ok(!MAKES_CONTROL.test(code), "web/flash.js 里造了按钮、链接或输入：" + (MAKES_CONTROL.exec(code) || [""])[0]);
+  // 渲染出来的节点上挂点击处理：flash.js 现在一处 addEventListener、.onxxx = 都没有，加了就是要让谁能点
+  assert.ok(!HANDLER.test(code), "web/flash.js 里挂了事件处理：" + (HANDLER.exec(code) || [""])[0]);
+  assert.ok(HANDLER.test("el.addEventListener('click', f);") && HANDLER.test("li.onclick = function () {};") && !HANDLER.test("if (a.online === b) {}"),
+            "检查本身：该认出 addEventListener 和 .onclick =，不误报比较");
   // 检查本身会不会红
   assert.ok(MAKES_CONTROL.test('var b = doc.createElement("button");'), "该认出 createElement(\"button\")");
   assert.ok(MAKES_CONTROL.test("var a = doc.createElementNS(NS, 'a');"), "该认出 createElementNS(NS, 'a')");
@@ -188,6 +195,26 @@ for (const lang of ["zh", "en"]) {
       assert.deepEqual(isAttn(page), NOT_ATTN, "批准处理完、只剩截止时间：退回平静");
     });
 
+    test(name("1d 页面运行时（" + where + "）：app.js 往顶栏小格、首页卡片里写的东西里，没有按钮、链接、输入、带监听的节点"), () => {
+      const page = homePage(lang, { flash_sale: calm() }, opts);
+      const staticIds = new Set([...web("index.html").matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+      const scopeIds = [...staticIds].filter((id) => id.startsWith("flash-"));
+      const states = [calm(), calm({ attention: ["paused"], paused_reason: "awaiting_approval", approvals_pending: 2 }),
+                      calm({ attention: ["paused"], paused_reason: "user_interaction" }), flashIdle(), st()];
+      let seen = 0;
+      for (const state of states) {
+        page.push(Object.assign({ type: "flash_sale" }, state));
+        for (const id of scopeIds) {
+          const nodes = page.el(id) ? page.el(id).descendants() : [];
+          seen += nodes.length;
+          const bad = nodes.filter((n) => !staticIds.has(n.id) && (["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "FORM", "SUMMARY"].includes(n.tagName)
+            || Object.keys(n.listeners).length > 0 || n.hasAttribute("onclick") || /button|link|switch|checkbox/.test(n.getAttribute("role") || "")));
+          assert.deepEqual(bad.map((n) => n.tagName), [], "#" + id + " 里运行时多出了能动手的节点");
+        }
+      }
+      assert.ok(seen > 20, "防空转：5 种状态一共只看到 " + seen + " 个运行时节点，页面没真的画出东西");
+    });
+
     test(name("26d 闪购面板关着时到的拉起结果句子（" + where + "）：顶栏小格和首页卡片不变色；指令没成的结果才会让它们变"), () => {
       const page = homePage(lang, { flash_sale: calm() }, opts);
       assert.ok(hiddenNow(page, "flash-panel"), "前提：闪购面板是关着的");
@@ -201,6 +228,10 @@ for (const lang of ["zh", "en"]) {
         assert.ok(hiddenNow(page, "flash-panel"), "面板还关着");
         assert.deepEqual(isAttn(page), NOT_ATTN, "关着时到的拉起句子：" + text);
       }
+      // notice 这条路本来不重画：有人在那里顺手置「没看过」时，要等下一份状态到了重画才露出来。所以先推一份平静的状态
+      // （走 applyFlashConfig → paintFlash），再看一次
+      page.push(Object.assign({ type: "flash_sale" }, calm()));
+      assert.deepEqual(isAttn(page), NOT_ATTN, "拉起句子到过之后再来一份平静的状态：小格、卡片仍不该变色");
       // 前提的另一半：同样关着的面板，指令没成的结果（flash_control_result）到了，会让小格和卡片变（不然上面的「不变」说明不了什么）
       page.push({ type: "flash_control_result", action: "start", ok: false, error: "not_confirmed" });
       assert.deepEqual(isAttn(page), ALL_ATTN, "指令没成的结果：关着的面板也要让小格、卡片变成要处理");

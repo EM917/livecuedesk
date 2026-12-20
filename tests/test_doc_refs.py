@@ -171,6 +171,16 @@ def test_某份文档的_节号_都有对应小节标题():
     _report(broken, "section")
 
 
+def test_指向已删文档的引用写法会被节号检查认出来():
+    """上面那条对 GONE_DOC_STEMS 的分支只有真有人写了这种引用才会触发；这里用造出来的句子证明正则认得它们，
+    简称表里留着的文档则不在 GONE 里。"""
+    for text in ("见 i18n-style §2.6", "docs/flash-sale.md §9.4", "docs/i18n.md §3", "i18n §1"):
+        m = _DOC_REF.search(text)
+        assert m and m.group("stem") in GONE_DOC_STEMS, text
+    m = _DOC_REF.search("docs/session-recap.md §8")
+    assert m and m.group("stem") in DOC_STEMS and m.group("stem") not in GONE_DOC_STEMS
+
+
 _MD_PATH = re.compile(r"(?<![\w./~-])((?:" + "|".join(PATH_ROOTS) + r")/[\w./-]*[\w-]\.md)\b")
 
 

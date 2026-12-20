@@ -101,7 +101,7 @@ FLOAT_MEASURE = (".f-root", "#f-caption", "#f-comments")
 # 设置行展开、直播中抽屉的「最近需要留意」页签、抽屉的「关注名单」页签、熔断后的胶囊与「本场重新启用」
 GUARD_NAMES = ("home-guard", "live-guard", "live-guard-marked", "live-guard-tripped")
 GUARD_ZH = tuple(n + "-zh" for n in GUARD_NAMES)
-# 闪购浮层顶部那一排（开始、停止、继续、打开闪购助手；闪购助手 0.8.0 起，docs/flash-sale.md §9）的几种样子，
+# 闪购浮层顶部那一排（开始、停止、继续、打开闪购助手；闪购助手 0.8.0 起，接口见 docs/flash-status-contract.md「控制」）的几种样子，
 # 英文页进 G10 的扫描，中文页（-zh）核对中文、出截图；两种都在默认窗口 1000px 量浮层和这一排（flash_ctl_state、
 # flash_ctl_scenario）。idle 没在运行（出开始）、armed 点了一下开始（「再点一次开始」）、running 在运行（出停止）、
 # paused 确认框里点了取消的暂停（停止加继续）、awaiting 弹着确认框（停止不能点）、old 闪购助手 0.7.3（只剩打开）、

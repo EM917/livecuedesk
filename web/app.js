@@ -5290,7 +5290,7 @@
     flashArmId = null;
   }
   // 发一个指令。没发出去（断线）就不装作点成了，写那一句；发出去了把上一句收掉，那一排马上禁用（flashPending）。
-  // 开始的第二下另带 step=fire 和第一下的编号（后端的两步确认，docs/flash-sale.md §9.6）
+  // 开始的第二下另带 step=fire 和第一下的编号（后端的两步确认，app/pipeline_flash.py 的 _flash_take_arm）
   function sendFlashControl(action, armId) {
     var msg = { type: "flash_control", action: action };
     if (armId != null) {

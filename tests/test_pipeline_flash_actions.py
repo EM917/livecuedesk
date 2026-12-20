@@ -1,4 +1,4 @@
-"""闪购控制的本机动作记录接线（app/pipeline_flash.py 写 app/action_log.py，docs/flash-sale.md §14）。
+"""闪购控制的本机动作记录接线（app/pipeline_flash.py 写 app/action_log.py）。
 
 和 test_pipeline_flash.py 一样：POST 换成记账的假的（或本机临时端口上的假闪购助手），密钥是假值，绝不碰真的 9334。
 记录写进 tmp_path 里的 rec/（环境变量 TLT_ACTION_LOG_DIR）。时间和编号的随机数钉死，编号才逐字节可比。

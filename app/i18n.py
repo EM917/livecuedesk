@@ -19,6 +19,20 @@ f-string、普通模板 "…{}".format(bi)、切片、.strip()、re.sub、str(ex
   （老装机写 zh；新装的系统首选语言列表里有中文、首项却不是中文写 zh；其余新装写 system）；
   新装且界面是英文时，顺带把没设置过的翻译目标语言默认成 English（提交 T）。结束时把装机状态
   记成 existing：之后 exec 出来的进程（一键更新重启）不再算新装。
+
+为什么老装机和某些新装写 zh：升级的老用户不该因为系统是英文，界面和字幕一夜之间变英文；系统首选语言
+首项是英文、第二项是中文的新装也写 zh——这样的机器，用户多半是中文中控，按首项会落进英文界面加英文字幕
+（tests/test_i18n_core.py 有这台机器的例子）。「装成功过」看 INSTALL_STAMP：光有 .venv 不算，setup.sh 一开头
+就建它，第一次启动装到一半失败也会留下它，这两种都还没真正用过。设置里已经存着 "system" 的安装不受影响。
+
+不在这套机制里的几处：程序名（InfoPlist.strings）、.app 启动器和 Start.command 的出错对话框、直接双击
+web/index.html 的提示，它们读不到闸和设置。故意不设 LSHasLocalizedDisplayName，访达里仍显示文件名
+（tests/test_mac_bundle.py 钉着）。手机同看页跟手机自己的语言（accept_lang 读 Accept-Language），与桌面选的无关。
+
+回退：整体回到纯中文，只要把 I18N_ENABLED 改回 False，不用回退任何迁移，测试也不用改——每个用例默认从中文
+界面开始、发布闸用生产里的值（tests/conftest.py 的 _chinese_ui_on_any_machine），要测闸某一边语义的用例自己
+monkeypatch 它。设置里留着的 ui_lang 无影响（闸关着不读它）；已写成 "en" 的 target_lang 也留着，
+用户能在「字幕译成」下拉里改。
 """
 import json
 import os

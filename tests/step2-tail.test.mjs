@@ -170,16 +170,6 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("第 3 条：术语表里有「已暂停 / Paused」和两句新话", () => {
-  const doc = require("node:fs").readFileSync(new URL("../docs/i18n-style.md", import.meta.url), "utf8");
-  for (const s of ["已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。",
-                   "Paused: an approval was declined. No flash sale renews automatically until you resume.",
-                   "已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。",
-                   "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel."]) {
-    assert.ok(doc.includes(s), "术语表缺：" + s);
-  }
-});
-
 // ---- 4 禁用的图标按钮 ----------------------------------------------------------------------------------------
 
 test("第 4 条：禁用的图标按钮字色用 --text-3，悬停不变亮、不换底（.btn.icon 压过了 .btn:disabled）", () => {

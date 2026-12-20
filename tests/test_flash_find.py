@@ -585,16 +585,3 @@ def test_no_doc_names_only_the_old_app():
              for unit in doc_units(doc.read_text(encoding="utf-8"))
              if old in unit and new not in unit]
     assert stale == []
-
-
-def test_the_glossary_row_says_what_dock_and_finder_show_under_either_name():
-    """docs/i18n-style.md §1.3「闪购助手」那一行讲英文名的来历。0.10.0 起程序坞和访达里显示的是 Flash Sale Helper，
-    旧版的 闪购助手.app 才只有中文名：那一行两个 .app 名字都要写到，不能再说它只有中文名、访达里显示「闪购助手」。"""
-    style = (ROOT / "docs" / "i18n-style.md").read_text(encoding="utf-8")
-    rows = [line for line in style.splitlines() if line.startswith("| 闪购（本机另一个程序，原叫闪购助手） | **Flash Sale**（原 Flash Sale Helper） |")]
-    assert len(rows) == 1
-    row = rows[0]
-    for name in fs.APP_NAMES:
-        assert f"`{name}`" in row, name
-    assert "显示「Flash Sale Helper」" in row
-    assert "它自己只有中文名" not in row

@@ -48,6 +48,12 @@ def test_the_retranslate_tooltip_does_not_claim_the_most_accurate_model():
     assert (zh, en) == ("用更强的模型重新翻译这一条", "Retranslate with the stronger model")
     for claim in ("最强模型", "最准", "most accurate"):
         assert claim not in zh + en
-    # 术语表（docs/i18n-style.md）是改词的源头：改词先改它，这里再核对
-    style = (ROOT / "docs" / "i18n-style.md").read_text(encoding="utf-8")
-    assert "Retranslate with the stronger model" in style and "most accurate model" not in style
+    # 术语表（tests/i18n_terms.tsv）是改词的源头：改词先改它，这里再核对。
+    # 「重译」那一行的英文定论是这句 tooltip 的开头，它的 avoid 写法（Redo、Translate Again）不许出现
+    rows = [line.split("\t") for line in (ROOT / "tests" / "i18n_terms.tsv").read_text(encoding="utf-8").splitlines()
+            if line.startswith("重译\t")]
+    assert len(rows) == 1, rows
+    _zh, term, avoid, _why = rows[0]
+    assert term == "Retranslate" and avoid, rows[0]
+    assert en.startswith(term)
+    assert not [a for a in avoid.split(" | ") if a.lower() in en.lower()]

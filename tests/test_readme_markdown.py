@@ -136,17 +136,13 @@ _OLD_PATH_DOCS = re.compile(
     r"|Settings (?:is|are) hidden"
     r"|(?<!系统)到设置里|(?<!系统)设置中|(?<!系统)设置页|打开设置(?!窗口)"      # 「到设置里」「设置中」「设置页」「打开设置」（「打开设置窗口」是闪购助手说的 TikTok 页面窗口，放过）
     r"|(?<!System )Settings (?:page|tab|menu|panel)\b|(?<!System )Settings ?-{1,2}>")      # Settings page / tab / menu / panel、Settings ->
-# docs/i18n-style.md 是写给维护者的用词表，里面要引用旧写法本身（「替掉原来的『设置 > 翻译引擎』」、
-# 旧版本的句子编号）；这一份不扫，规则本身见 `tests/i18n_terms.tsv`：翻译引擎
-_OLD_PATH_SKIP = {"docs/i18n-style.md"}
 
 
 def _old_path_files():
     # 闪购面板的用户脚本和启动器也扫（只读它们的字；闪购助手自己的「设置窗口」「重新设置」「settings.json」不带这些搭配，不命中）
     files = ["README.md#en", "README.md#zh", "CLAUDE.md", "comment_guard/README.md",
              "flash/launcher.mjs", "flash/tiktok-flash-sale-autoroll.user.js"]
-    files += sorted(str(p.relative_to(REPO)) for p in (REPO / "docs").rglob("*.md")
-                    if str(p.relative_to(REPO)) not in _OLD_PATH_SKIP)
+    files += sorted(str(p.relative_to(REPO)) for p in (REPO / "docs").rglob("*.md"))
     return files
 
 

@@ -171,7 +171,7 @@ def test_scripts_styles_and_comments_are_not_page_text():
     assert _left(src) == []
 
 
-# ---- file:// 指引（docs/i18n-style.md #8、§4.3 R15；spec §6、§9 R1-11） ---------------------
+# ---- file:// 指引（spec §6、§9 R1-11） ---------------------
 
 def _file_url_script():
     scripts = re.findall(r"<script>([\s\S]*?)</script>", P.read("web/index.html"))

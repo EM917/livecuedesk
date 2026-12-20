@@ -1,7 +1,7 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 弹幕留意前端的英文（web/guard.js，spec §12.1 G6）。中文断言在 tests/guard.test.mjs。
-// 术语照 docs/i18n-style.md §1.6：Comment Review、comments to review、unclear、Marked Viewers、Mark / Unmark、
-// “Model: …”、Possible …。复数照 §2.3 的表：n=0/1/2 都跑一遍，1 用单数。
+// 术语见 `tests/i18n_terms.tsv`（弹幕留意、关注名单、模型意见等；Comment Review、comments to review、unclear、Marked Viewers、
+// Mark / Unmark、“Model: …”、Possible …）。复数用 LN()：n=0/1/2 都跑一遍，1 用单数。
 // 每一句英文都过三道筛：没有汉字、没有没填的占位符、没有第八条的两级禁用词（EN_LABELS / EN_CAUSAL，
 // 与 tests/i18n_rules.py 同一份正则；guard.js 整个文件在第八条家族里）。
 import { test } from "node:test";

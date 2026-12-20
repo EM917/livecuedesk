@@ -39,7 +39,7 @@ from app.translator import engine_label, mask_key, restore_engine
 from app.updater import RELEASES_URL, update_check_note
 
 FAKE_TOKEN = "fake-token-not-a-real-secret-0000000000"   # viewer.js 只认片段里的 #k=
-# 主播名是虚构的。docs/i18n-style.md §4、web/style.css 量版面写的也是这个名字。字符数相同不等于同宽：
+# 主播名是虚构的。web/style.css 量版面写的也是这个名字。字符数相同不等于同宽：
 # 它是按「画出来的宽度」挑的，用系统字体估算（没起浏览器），12px 常规字重下 "Live · @名字" 和当初量版面用的
 # 那个名字相差不到 1px（约 123px），11–20px、常规到粗体各档也在 1px 内。余量数字照这个估算沿用，没有逐像素重量过；
 # 页面扫描（--steps dom）跑过才算坐实，扫描红了先看这两处名字的宽度
@@ -117,7 +117,7 @@ FLASH_CTL_OPEN = {"flash_start_enabled": True}
 FLASH_CTL_NAMES = tuple("flash-ctl-" + k for k in FLASH_CTL_KINDS)
 FLASH_CTL_ZH = tuple(n + "-zh" for n in FLASH_CTL_NAMES)
 FLASH_CTL_SMALL = tuple("flash-ctl-unreachable@420x480" + suffix for suffix in ("", "-zh"))   # 最小窗口里的「打开闪购助手」
-FLASH_CTL_SIZE = (1000, 760)              # 默认窗口（docs/i18n-style.md §4.1）
+FLASH_CTL_SIZE = (1000, 760)              # 默认窗口 1000×760
 FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-start", "#flash-stop", "#flash-resume", "#flash-open", "#flash-open-icon",
                      "#flash-ctl-note", "#flash-note", "#flash-headline", "#flash-products")
 # 直播中在「字幕译成」里选了另一种界面语言（英文页选简体中文、中文页选 English）：下拉下面弹出就地提示，

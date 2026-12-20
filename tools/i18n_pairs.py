@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""抽出全仓的中英对，并跑英文界面的几道静态闸（docs/i18n-style.md；规则表在 tests/i18n_rules.py）。
+"""抽出全仓的中英对，并跑英文界面的几道静态闸（规则表在 tests/i18n_rules.py，术语在 `tests/i18n_terms.tsv`）。
 
 - G2 成对检查：两臂非空、占位符一致（R2）、英文臂无 CJK 且 emoji 与中文相同（R3）、
   按钮名引用（R6）、产品名映射、禁用词两级（CLAUDE.md 第八条；第八条家族的中文臂也查）。

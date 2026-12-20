@@ -1,4 +1,4 @@
-"""界面用词统一（专家审查 V5，2026-10-26；术语见 docs/i18n-style.md §1.3、§3）。
+"""界面用词统一（专家审查 V5，2026-10-26；术语见 `tests/i18n_terms.tsv`）。
 
 这几道是 grep 闸，但只查**界面字段**：全仓的中英对（tools/i18n_pairs.py 抽出来的，Python 的 L()/LN()、
 JS 的 L()/LN()、HTML 的 data-en*），不做全文替换。终端那行 print("[警报] …")（app/pipeline.py）不是对，
@@ -125,7 +125,7 @@ def test_the_old_path_pattern_catches_what_it_should_and_lets_system_settings_th
 
 
 def test_the_exact_tier_is_called_jingque_on_both_pages():
-    # 分级：精确 / 变体 / 疑似（docs/i18n-style.md §1.3）。「命中」留给 match，不当分级名
+    # 分级：精确 / 变体 / 疑似（术语见 `tests/i18n_terms.tsv`：分级）。「命中」留给 match，不当分级名
     tiers = [p for p in PAIRS if p.ens == ["Exact"]]
     assert {p.path for p in tiers} >= {"web/live-ui.js", "web/viewer.js"}
     assert {p.zh for p in tiers} == {"精确"}, [_where(p) for p in tiers]

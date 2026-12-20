@@ -3,7 +3,7 @@ globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时
 //
 // 两件事：
 //   1. 英文措辞：每一句都过三道筛——没有汉字、没有没填的占位符、没有第八条的两级禁用词（EN_LABELS / EN_CAUSAL，
-//      与 tests/i18n_rules.py 同一份正则）；术语照 docs/i18n-style.md（captions、comments、Floating Window）；
+//      与 tests/i18n_rules.py 同一份正则）；术语见 `tests/i18n_terms.tsv`（字幕、弹幕、浮窗；captions、comments、Floating Window）；
 //   2. 英文页上一个汉字都不剩：页面写到 DOM 里的字（文字节点和它写过的 title / aria-label 等）里，
 //      数据区（带 class i18n-data 的字幕和弹幕正文、标 translate="no" 的昵称）可以有中文，别处不行。
 //      先拿一个故意写了中文界面文字的节点证明这个扫描真的会报，再扫真页面。
@@ -53,7 +53,7 @@ test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "en");
 });
 
-test("占位、弹幕占位、角标：英文措辞照术语表，且过三道筛", () => {
+test("占位、弹幕占位、角标：英文措辞照 tests/i18n_terms.tsv，且过三道筛", () => {
   const s = F.floatInitialState();
   assert.equal(english(F.floatPlaceholder(s)), "Waiting for the first caption…");
   s.status = "connecting";
@@ -76,7 +76,7 @@ test("结束卡片（专家审查 U3）：英文只写状态和去哪儿看，�
   const s = F.floatInitialState();
   F.floatReduce(s, { type: "status", state: "ended", detail: "The previous session’s captions are below." });
   const ended = F.floatEndView(s);
-  assert.equal(english(ended.title), "Stream ended");              // 同 web/app.js STATUS_TEXT.ended（docs/i18n-style.md §1.2）
+  assert.equal(english(ended.title), "Stream ended");              // 同 web/app.js STATUS_TEXT.ended（术语见 `tests/i18n_terms.tsv`：直播已结束）
   assert.equal(english(ended.note), "See the main window for details.");
   F.floatReduce(s, { type: "status", state: "error", detail: "" });
   assert.equal(english(F.floatEndView(s).title), "Monitoring stopped");

@@ -2,7 +2,7 @@
 /* 顶栏「闪购」按钮和浮层的前端（web/flash.js）：文案、判断、渲染浮层的 DOM。
  * 后端（app/pipeline_flash.py）每 3 秒查一次本机闪购助手的 /status，规整成一份只带代码、数字和闪购助手原话的
  * 状态（hello 的 config.flash_sale，变化时再推一条 type:"flash_sale"）；文案全在这里按代码映射，中英成对写
- * （docs/i18n-style.md §1.3、§3 K）。页面不直接请求 9334：闪购助手的 CORS 只放 8765，控制端口可能是 8766–8774。
+ * （术语见 `tests/i18n_terms.tsv`：闪购）。页面不直接请求 9334：闪购助手的 CORS 只放 8765，控制端口可能是 8766–8774。
  * 浮层顶部那一排「开始」「停止」「继续」（闪购助手 0.8.0 起，docs/flash-sale.md §9）也一样：页面只发
  * {type:"flash_control", action}，后端读密钥、POST 过去，结果只回代码（type:"flash_control_result"），句子在这里。
  *
@@ -162,7 +162,7 @@ function flashCode(v) {
 
 function flashPad2(n) { return (n < 10 ? "0" : "") + n; }
 
-/* 倒计时：不到 1 小时写 m:ss，以上写 h:mm:ss，已经过了写 0:00。两种语言写法一样（docs/i18n-style.md §2.4） */
+/* 倒计时：不到 1 小时写 m:ss，以上写 h:mm:ss，已经过了写 0:00。两种语言写法一样 */
 function flashCountdown(ms) {
   var s = Number(ms);
   s = isFinite(s) && s > 0 ? Math.ceil(s / 1000) : 0;
@@ -172,7 +172,7 @@ function flashCountdown(ms) {
   return h > 0 ? h + ":" + flashPad2(m) + ":" + flashPad2(sec) : m + ":" + flashPad2(sec);
 }
 
-/* 本机时间 HH:MM:SS（24 小时制，§2.4）。不是有限的数写 --:--:-- */
+/* 本机时间 HH:MM:SS（24 小时制）。不是有限的数写 --:--:-- */
 function flashClock(ms) {
   var v = Number(ms);
   if (ms == null || !isFinite(v)) return "--:--:--";
@@ -337,7 +337,7 @@ function flashApprovalsLine(st) {
 
 /* 截止的那一刻（毫秒）按本机日历说成哪一天，now 必须传进来（这里不取系统时间）：
  * 同一个日历日 → 今天；不同日、钟点早于 06:00、且不超过 24 小时 → 今晚（过了午夜）；其余 → 日期。
- * 钟点是用户按分钟设的设定值，写 HH:MM（不是事件时刻，docs/i18n-style.md §2.4 的例外）。返回 {kind, text}，text 含钟点 */
+ * 钟点是用户按分钟设的设定值，写 HH:MM（不是事件时刻，所以和别处的 HH:MM:SS 不同）。返回 {kind, text}，text 含钟点 */
 function flashCutoffDay(cutoffMs, now) {
   var at = new Date(cutoffMs);
   var cur = new Date(now);

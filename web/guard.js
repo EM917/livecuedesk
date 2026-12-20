@@ -1,7 +1,7 @@
 // i18n: done
 /* 弹幕留意（Comment Review）的前端（web/guard.js，spec §7）：文案、判断、渲染弹幕栏标记 / 顶部条 / 抽屉
  * 的 DOM。后端（app/pipeline_guard.py）只发代码——类别、琥珀理由、模型意见、状态——文案全在这里按代码映射，
- * 中英成对写（docs/i18n-style.md §1.6）。
+ * 中英成对写（术语见 `tests/i18n_terms.tsv`：弹幕留意）。
  *
  * 分三层，都不碰 app.js 里的状态：
  *   1. 纯函数（文案、摘要、匹配、排序）：node 测试直接 require，tests/guard.test.mjs / guard.en.test.mjs；
@@ -108,7 +108,7 @@ function guardCountText(ev) {
   return LN(m, "共 " + m + " 条", "1 comment", m + " comments");
 }
 
-/* 冒号后面除非是专有名词或完整句子，否则小写（docs/i18n-style.md §2.2）。类别名是标签式的 “Possible …”；
+/* 冒号后面除非是专有名词或完整句子，否则小写（标点规则见 tests/i18n_rules.py 的 R13）。类别名是标签式的 “Possible …”；
  * 第二个字母也是大写的（缩写、TikTok 这类专有名词）就原样留着 */
 function guardLowerFirst(text) {
   var s = String(text == null ? "" : text);
@@ -233,7 +233,7 @@ function guardRulesText(state) {
 
 function guardPad(n) { return (n < 10 ? "0" : "") + n; }
 
-/* 24 小时制 HH:MM:SS（docs/i18n-style.md §2.4），ts 是秒 */
+/* 24 小时制 HH:MM:SS，ts 是秒 */
 function guardTimeText(ts) {
   var t = Number(ts);
   if (!(t > 0)) return "";
@@ -431,7 +431,7 @@ function guardEventList(events) {
             .sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
 }
 
-/* 类别名后面的计数：「疑似刷屏 ×2」/ “Possible flooding ×2”。两种语言同一个写法（docs/i18n-style.md §1.6）：
+/* 类别名后面的计数：「疑似刷屏 ×2」/ “Possible flooding ×2”。两种语言同一个写法：
  * 数字紧贴名字读不出是计数；用括号会撞类别名自带的括号（“Possible redirect (link) (1)”）。n 是事件数 */
 function guardCatCount(label, n) {
   return label + " \u00d7" + Math.max(0, Math.round(Number(n) || 0));

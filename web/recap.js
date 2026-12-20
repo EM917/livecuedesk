@@ -2,7 +2,7 @@
 /* 设置里「每场回顾」那一行的前端（web/recap.js）：摘要小字、场次下拉、整页回顾的文案和渲染。
  * 后端（app/pipeline_recap.py、app/session_recap.py）只发数字、代码、时间和截到 30 字的商品名：
  * config.recap_summary（一行摘要，hello 带、每场收尾后再推）和 type:"recap"（点开才有的整页：最近 30 场的列表加选中那一场的概况）。
- * 句子全在这里按数字拼，中英成对写（docs/i18n-style.md §3 的 #187 起）。
+ * 句子全在这里按数字拼，中英成对写（术语见 `tests/i18n_terms.tsv`：每场回顾）。
  *
  * 分两层，都不碰 app.js 里的状态（照 web/flash.js、web/guard.js 的分法）：
  *   1. 纯函数（日期、时长、各行的字、页脚几句）：node 测试直接 require（tests/recap.test.mjs、recap.en.test.mjs）；
@@ -176,7 +176,7 @@ function recapUsageName(kind) {
 }
 
 /* token 数。unit 是 "万"（中文臂）：1 万以下写整数，1 万起写「X.Y 万」，四舍五入到一位小数（12,960 → 1.3 万），.0 去掉；
- * unit 是 ","（英文臂）：千位加逗号（docs/i18n-style.md §2.3）。两臂都调它、只差第二个参数：tools/i18n_pairs.py 的 R2
+ * unit 是 ","（英文臂）：千位加逗号（tests/i18n_rules.py 的 R16）。两臂都调它、只差第二个参数：tools/i18n_pairs.py 的 R2
  * 要求一对 L/LN 两臂引用的名字相同，一臂调一个函数会红。 */
 function recapUsageNum(n, unit) {
   if (unit === ",") return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");

@@ -1,6 +1,6 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 场次分隔线的英文（web/session-divider.js，spec §12.1 G6）。中文断言在 tests/session-divider.test.mjs。
-// 时间两种语言都是 24 小时制 HH:MM:SS（docs/i18n-style.md §2.4），前后的 ── 不变。
+// 时间两种语言都是 24 小时制 HH:MM:SS，前后的 ── 不变。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";

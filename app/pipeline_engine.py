@@ -42,7 +42,7 @@ from .i18n import Bi, L, bimap
 # 两句分工：AUTO_GOOGLE_NOTICE 是短句（页脚 notice 和顶部持续提示 incident 用），AUTO_GOOGLE_NOTE 是全文
 # （只写进 translator_note，设置里引擎那一行显示）。
 # 路径那半句写「字幕 > 翻译引擎 / Captions > Translation Engine」，和界面上其它写路径的句子同一个写法
-# （docs/i18n-style.md 术语表「翻译引擎」一行）。
+# （术语见 `tests/i18n_terms.tsv`：翻译引擎）。
 AUTO_GOOGLE_NOTICE = L(
     "本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
     "要换回本地模型，点「停止」后到「字幕 > 翻译引擎」。",

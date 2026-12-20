@@ -46,7 +46,7 @@ def test_every_pair_in_the_repo_passes_g2_and_g3():
     assert not violations, "\n".join(map(str, violations))
 
 
-# 句子里指路到首页某一行 / 某个小项：要带上它在哪一块里（docs/i18n-style.md §1.3、§2.1）——
+# 句子里指路到首页某一行 / 某个小项：要带上它在哪一块里（术语见 `tests/i18n_terms.tsv`：翻译引擎）——
 # 翻译引擎是「字幕 > 翻译引擎」，启动自检、字幕记录、磁盘空间等是「记录与系统 > …」。
 # 光写 “in Translation Engine” 读着像个地名，用户不知道去哪找。
 # 模块卡片本身（违禁词报警、弹幕留意）现在直接写卡片名（“in Banned-Term Alerts”），所以它不再要前缀；
@@ -79,7 +79,7 @@ def test_english_cards_are_named_without_settings():
     assert not _SETTINGS_CARD_POINTER.search("Enter a key in Comment Review.")
 
 
-# 括号里以命令或文件名收尾时右括号前不加句号（docs/i18n-style.md §2.2）：照着复制会把
+# 括号里以命令或文件名收尾时右括号前不加句号（标点规则见 tests/i18n_rules.py 的 R13）：照着复制会把
 # “requirements.txt.” 带进 pip
 _COMMAND_THEN_PERIOD = re.compile(
     r"(?:requirements\.txt|setup\.sh|setup\.ps1|Start\.command|Start\.bat|\.app)\.\)")

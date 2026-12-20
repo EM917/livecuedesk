@@ -395,7 +395,7 @@ def test_every_selfcheck_row_reads_as_english(scenario, monkeypatch, tmp_path):
 
 
 def test_the_twelve_row_names_follow_the_glossary():
-    """12 行的英文名与规范（docs/i18n-style.md §1.3；「弹幕留意」那一行见 §1.6）一字不差。"""
+    """12 行的英文名与术语文件 tests/i18n_terms.tsv（含「弹幕留意」那一行）一字不差。"""
     assert {i18n.text(n, i18n.EN) for n in selfcheck.NAMES.values()} == ENGLISH_NAMES
     assert selfcheck.NAMES["asr"] == "语音识别"        # 中文照旧：pipeline 按它认出识别那一行
 
@@ -616,7 +616,7 @@ def test_browser_login_scope_reads_after_any_observation(monkeypatch, tmp_path):
     assert OBSERVED + scope in details
     assert ("Didn’t find Chrome, Safari, or another browser with a TikTok sign-in the app can "
             "use" + scope) in details
-    # 「登录」这个动作全仓只用 sign in / sign-in（docs/i18n-style.md §1.3）
+    # 「登录」这个动作全仓只用 sign in / sign-in（术语见 `tests/i18n_terms.tsv`：登录）
     assert not [d for d in details if "log in" in d.lower() or "login" in d.lower()], details
 
 

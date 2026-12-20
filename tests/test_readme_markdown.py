@@ -137,7 +137,7 @@ _OLD_PATH_DOCS = re.compile(
     r"|(?<!系统)到设置里|(?<!系统)设置中|(?<!系统)设置页|打开设置(?!窗口)"      # 「到设置里」「设置中」「设置页」「打开设置」（「打开设置窗口」是闪购助手说的 TikTok 页面窗口，放过）
     r"|(?<!System )Settings (?:page|tab|menu|panel)\b|(?<!System )Settings ?-{1,2}>")      # Settings page / tab / menu / panel、Settings ->
 # docs/i18n-style.md 是写给维护者的用词表，里面要引用旧写法本身（「替掉原来的『设置 > 翻译引擎』」、
-# 旧版本的句子编号）；这一份不扫，规则本身在 §1.3「翻译引擎」那一行
+# 旧版本的句子编号）；这一份不扫，规则本身见 `tests/i18n_terms.tsv`：翻译引擎
 _OLD_PATH_SKIP = {"docs/i18n-style.md"}
 
 

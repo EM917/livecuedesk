@@ -43,4 +43,4 @@ page — is in English or Chinese.
   glossaries, captions and comments are data; the interface language never
   changes them.
 
-Notes for maintainers: [docs/i18n.md](i18n.md) (in Chinese).
+Notes for maintainers: [app/i18n.py](../app/i18n.py) (the comment at the top of the file, in Chinese).

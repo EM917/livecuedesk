@@ -1,6 +1,6 @@
 // i18n: done
 /* LiveCueDesk —— 前端逻辑：WebSocket 收字幕、渲染历史 + 底部大字幕、启动/停止直播间。
-   界面文字写成 L("中文", "English") / LN(n, …)（web/i18n.js，docs/i18n-style.md）；数据不进 L */
+   界面文字写成 L("中文", "English") / LN(n, …)（web/i18n.js，术语见 `tests/i18n_terms.tsv`）；数据不进 L */
 (function () {
   // 浏览器把 127.0.0.1 的站点数据整个禁掉（隐私开关/企业策略）时，localStorage
   // 一碰就抛 SecurityError——不兜住的话整个初始化脚本在第一行就断掉，页面停在
@@ -905,7 +905,7 @@
   // 没有撤销；而这两颗按钮直播中一直摆在中控手边。不用 window.confirm——应用窗口（pywebview）里它可能弹不出来。
   // 窗口 6 秒，和「清除记录」「一键更新」的确认一样长。
   // 英文武装态写 Clear?，不写「清除记录」那句 Click Again to Clear：顶栏只给这颗按钮留了 Clear 的宽度，
-  // 145px 的那句在 1000px 窗口里把品牌标签挤到 48px（docs/i18n-style.md §3 第 24a 行）。
+  // 145px 的那句在 1000px 窗口里把品牌标签挤到 48px。
   // 中文武装态写「再点确认」（用户 10-23 定）：四个字和「清空字幕」一样宽，武装时顶栏不变；
   // 以前的「再点一次清空」多 26px，中文直播顶栏武装那 6 秒会截状态胶囊
   var CLEAR_CONFIRM_MS = 6000;
@@ -2847,7 +2847,7 @@
     // 三段各包一层（词、主播、时间），样式按段上（词加粗、主播和时间常规灰、时间靠右等宽）；拼起来的字和原来逐字相同
     var headText = document.createElement("span");
     headText.className = "alert-headtext";
-    // 英文引用用户内容用弯双引号（docs/i18n-style.md §2.2）
+    // 英文引用用户内容用弯双引号（tests/i18n_rules.py 的 R13）
     var termEl = document.createElement("span");
     termEl.className = "alert-term";
     termEl.appendChild(document.createTextNode(L("「", "“")));
@@ -4592,7 +4592,7 @@
       shareUrl.textContent = url;      // 大号可选中：用户可以直接长按复制，不必点按钮
       shareUrl.title = L("这个链接里带着一把钥匙，当密码看待；发给谁，谁就能看到字幕和报警。",
         "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");
-      // 英文 “N watching” 单复数同形（docs/i18n-style.md §2.3），不用 LN
+      // 英文 “N watching” 单复数同形，不用 LN
       shareCount.textContent = L("当前 " + n + " 人在看，最多 " + max + " 人。", n + " watching (limit " + max + ")");
 
       var ok = (typeof renderQR === "function") && renderQR(shareQr, state.qr_rows, 220);

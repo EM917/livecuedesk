@@ -1,7 +1,7 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 设置里「每场回顾」的英文（web/recap.js）。中文断言在 tests/recap.test.mjs。
-// 术语照 docs/i18n-style.md（Session Recap、interruption、Renewed once / Renewed {n} times、Flash Sale Helper、
-// Banned-term alerts）；每一句都不许剩中文、不许有没填的占位符，也不许出现 EN_LABELS 的标签词或猜原因的词。
+// 术语见 `tests/i18n_terms.tsv`（每场回顾、断了几次、闪购续开、违禁词报警；Session Recap、interruption、
+// Renewed once / Renewed {n} times、Flash Sale、Banned-term alerts）；每一句都不许剩中文、不许有没填的占位符，也不许出现 EN_LABELS 的标签词或猜原因的词。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -58,7 +58,7 @@ test("日期、时长、下拉的一项", () => {
   assert.equal(english(R.recapOptionText({}, NOW)), "Time unknown");
 });
 
-test("估的数带 About，数出来的不带；续开单复数照术语表", () => {
+test("估的数带 About，数出来的不带；续开单复数照 tests/i18n_terms.tsv 的写法", () => {
   assert.equal(english(R.recapHeardText({ pct: 96 })), "About 96%");
   assert.equal(english(R.recapBreaksText(1)), "1 time");
   assert.equal(english(R.recapBreaksText(2)), "2 times");

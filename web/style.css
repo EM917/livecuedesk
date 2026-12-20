@@ -150,7 +150,7 @@ body {
   flex-direction: column;
   overflow: hidden;
 }
-/* 英文页的字体栈（spec §11 第 7 条，i18n-style §4.3 R12）：Windows 上排在前面的苹果字体都不存在，
+/* 英文页的字体栈（spec §11 第 7 条）：Windows 上排在前面的苹果字体都不存在，
    上面那一串会先落到微软雅黑，英文就用雅黑自带的拉丁字形——更宽，也不像 Windows 的界面字。
    英文页把 "Segoe UI" 提到中文字体前面；中文字体仍排在 system-ui 前，英文界面里的中文字幕
    不会落到日文字形。macOS 上打头的 -apple-system 不变，版面与中文页用的是同一套字体 */

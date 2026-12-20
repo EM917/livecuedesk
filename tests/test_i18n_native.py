@@ -6,7 +6,7 @@
 
 机制部分的用例把双语对临时换进去（替身表、带引号和撇号的刁钻英文），验证的是渲染与转义
 本身；M11 之后生产里的程序名、窗口标题、关窗框、通知都已是 L()，另有用例直接钉生产文字
-（中文与改造前逐字节相同，英文照 docs/i18n-style.md 与 tests/i18n_golden.json）。
+（中文与改造前逐字节相同，英文照 `tests/i18n_terms.tsv` 与 tests/i18n_golden.json）。
 """
 import ast
 import base64

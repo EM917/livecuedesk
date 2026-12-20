@@ -37,7 +37,7 @@ OK = ("ok", sample("idle"))
 WHERE = "127.0.0.1:9"                      # tests/conftest.py 换过的状态地址（没人听）
 WATCH = pipeline_flash._LAUNCH_WATCH_SEC   # 起来以后再看这么多秒
 
-# 浮层里的六句（和 app/pipeline_flash.py、docs/i18n-style.md 一字不差）
+# 浮层里的六句（和 app/pipeline_flash.py 一字不差）
 OPENING = ("正在打开闪购…", "Opening Flash Sale…")
 OPENED = ("闪购已打开。", "Flash Sale is open.")
 ALREADY = ("闪购已经开着，没有再打开一次。刚退出专用 Chrome 的话，等几秒再点。",

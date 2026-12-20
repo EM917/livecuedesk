@@ -104,7 +104,7 @@ CONTROL_ACTIONS = ("start", "stop", "resume")
 # 发布闸（先例 i18n.I18N_ENABLED）：开始、继续会让闪购助手对观众做事。0.20.0 起出厂打开（2026-11-09，第 1 步）。
 # 原先定的是等动作记录（直播助手平台轮廓第 3 步）合进来再开（§9.2 第 8 条）；指令来源、开始点两下、停止再试已经在，
 # 0.21.3 起动作记录也有了：每个指令留下终端一行（双击 .app 启动时进运行日志）、本机一笔带编号的记录
-# （app/action_log.py，docs/flash-sale.md §14）和闪购助手自己记的那一条。
+# （app/action_log.py）和闪购助手自己记的那一条。
 # 关着时页面不画「开始」「继续」，后端也不发；停止不受它管（停是安全的方向）。回退就是改回 False。
 # 测闸某一边的语义要显式 monkeypatch 它
 START_ENABLED = True
@@ -939,7 +939,7 @@ def _product(raw):
         # 看到这张卡片时的值），skip 是「故意不续开」的原因代码（slot_1、no_stock、max_renewals、
         # auto_start_off、no_position，0.9.2 起还有 next_to_pin，0.9.2.2 起改成 top_n、不再发 slot_1 和 next_to_pin；认不出的原样交给前端）。哪个商品标 slot_1、
         # next_to_pin、no_position，0.9.2 和 0.9.2.1 不一样（0.9.2.1 起有置顶时只标 next_to_pin，没置顶（或看不出）时才标
-        # slot_1、no_position；docs/flash-sale.md §3），这里不分版本：不为 null 就不算卡住
+        # slot_1、no_position），这里不分版本：不为 null 就不算卡住
         "position": _int(raw.get("position")),
         "skip": _code(raw.get("skip")),
     }
@@ -1016,7 +1016,8 @@ def attention(state):
     - page：page 是 login_required / captcha / error，或 page=no_list 且 running=true；
     - paused：paused_reason 不是 null 也不是 not_started（认不出的代码也算）；
     - stuck：有商品卡住（stopped 且该续开，连续 STUCK_SEC 秒，见 StatusTracker）；
-    - bad_response：9334 上有东西，但没拿到能用的回话（读不出、或者连上了不回话，原因在 why）。
+    - bad_response：9334 上有东西，但没拿到能用的回话（读不出、或者连上了不回话，原因在 why）
+      （连得上但 2 秒内没回完也算：闪购卡住时就是这样，按「漏报代价大」归到变色这一边）。
     不变色：连不上（连接被拒）、正在查看、not_started、loading、no_page、enabled=false 的 stopped、
     ended_by_user、no_sale、unknown。「有没看过的报警」由前端判断，不在这里。
 
@@ -1121,7 +1122,7 @@ class StatusTracker:
         - page：连上读懂了，但 page 不是契约里的代码（PAGE_CODES；缺了也算）。
         后两条挡的是 9334 上碰巧回了一个 JSON 对象的别的服务：normalize 收任何对象，{"status":"ok"} 甚至 {} 也算
         「连上并读懂了」，契约的回话却一定带 schema=1 和七个 page 代码之一。挡不住存心冒充的进程（照着契约回就是了），
-        见 docs/flash-sale.md §9.4。代价：闪购助手以后改了 schema、加了 page 代码，控制会一直 no_status，直到这里跟上
+        见 app/pipeline_flash.py 文件头「控制谁能发」。代价：闪购助手以后改了 schema、加了 page 代码，控制会一直 no_status，直到这里跟上
         （终端那一行带着原因；schema 不是 1 另有一行）。"""
         if not self.last_ok():
             return "not_ok"

@@ -2,8 +2,9 @@
 /* 顶栏「闪购」按钮和浮层的前端（web/flash.js）：文案、判断、渲染浮层的 DOM。
  * 后端（app/pipeline_flash.py）每 3 秒查一次本机闪购助手的 /status，规整成一份只带代码、数字和闪购助手原话的
  * 状态（hello 的 config.flash_sale，变化时再推一条 type:"flash_sale"）；文案全在这里按代码映射，中英成对写
- * （docs/i18n-style.md §1.3、§3 K）。页面不直接请求 9334：闪购助手的 CORS 只放 8765，控制端口可能是 8766–8774。
- * 浮层顶部那一排「开始」「停止」「继续」（闪购助手 0.8.0 起，docs/flash-sale.md §9）也一样：页面只发
+ * （docs/i18n-style.md §1.3、§3 K）。
+ * 页面不直接请求 9334：闪购助手 0.9.3 起不回任何 CORS 头（docs/flash-status-contract.md），网页读不到，所以由后端取、再推给页面。
+ * 浮层顶部那一排「开始」「停止」「继续」（闪购助手 0.8.0 起，接口见 docs/flash-status-contract.md「控制」）也一样：页面只发
  * {type:"flash_control", action}，后端读密钥、POST 过去，结果只回代码（type:"flash_control_result"），句子在这里。
  *
  * 分两层，都不碰 app.js 里的状态（照 web/guard.js 的分法）：
@@ -38,10 +39,10 @@ var FLASH_ALERTS = 5;          // 「最近记录」平时列最后几条（新�
 var FLASH_ALERTS_MAX = 20;     // 接口最多给 20 条
 var FLASH_SEEN_TEXTS = 20;     // 记「已看过」时同一时刻最多记几句正文
 var FLASH_X_MARK = "❌";   // 闪购助手的失败记录以 ❌ 开头（warn 级）；error 级本身就要人处理
-// 顶栏按钮变色、浮层主句的先后（docs/flash-sale.md 的变色规则）；未读的问题记录排在这几条后面
+// 顶栏按钮变色、浮层主句的先后（同后端 app/flash_sale.py attention() 的顺序）；未读的问题记录排在这几条后面
 var FLASH_ATTN_ORDER = ["stale", "page", "paused", "stuck", "bad_response"];
 
-// 开始、停止、继续（docs/flash-sale.md §9）
+// 开始、停止、继续（接口见 docs/flash-status-contract.md「控制」）
 var FLASH_ACTIONS = ["start", "stop", "resume"];        // 同后端 flash_sale.CONTROL_ACTIONS
 var FLASH_CONTROL_SINCE = [0, 8, 0];                     // 闪购助手从这个版本起才有控制接口（契约「控制(0.8.0 起)」）
 // 「开始」点两下，两下都发给后端（第一下 step=arm、第二下 step=fire，带同一个编号），后端照同样的两个数再判一次
@@ -56,7 +57,7 @@ var FLASH_STOP_RETRY_GAP_SEC = 3;
 // 其余的是 http_<状态码>，或者闪购助手 409 给的代码
 var FLASH_OWN_ERRORS = ["no_status", "no_token", "unreachable", "no_answer", "bad_reply", "no_control", "failed", "not_seen",
                         "local_only", "not_confirmed", "in_flight"];
-var FLASH_READY_PAGES = ["ok", "no_list"];               // 能开始、继续的页面状态（decisions-step2：其余的开始不可用）
+var FLASH_READY_PAGES = ["ok", "no_list"];               // 能开始、继续的页面状态（其余的开始不可用）
 // 开始、继续被接受、等生效的那段时间里不算要人处理的页面状态，同后端 flash_sale.START_QUIET_PAGES
 var FLASH_QUIET_PAGES = ["loading", "error", "no_list"];
 
@@ -116,7 +117,7 @@ function flashStateText(code) {
 
 /* 闪购助手为什么故意不续开这个商品（契约 products[].skip，0.8.2 起；前五个的文案是闪购助手会话 10-27 给的，
  * next_to_pin 是 0.9.2 起的：置顶商品正下方、下一个要置顶的那个，文案照它的说明写）。0.9.2.1 起有置顶时只标
- * next_to_pin、没置顶（或看不出）时才标 slot_1、no_position（docs/flash-sale.md §3），这里不分版本，每个代码的意思没变。
+ * next_to_pin、没置顶（或看不出）时才标 slot_1、no_position，这里不分版本，每个代码的意思没变。
  * top_n 是 0.9.2.2 起的：Buy now 列表从上往下的前 N 个（N 在闪购助手面板上设，默认 2），不点 Start、也不重新设置；
  * 0.9.2.2 起不再发 slot_1、next_to_pin，这两句留给旧版（用户 10-29 定，文案照 slot_1 的句式）。
  * 认不出的返回 null，由调用方写「不续开：」加原样的代码 */
@@ -620,7 +621,7 @@ function flashAlertsToShow(alerts, unread) {
   }).reverse();
 }
 
-// ---- 开始、停止、继续（闪购助手 0.8.0 起，docs/flash-sale.md §9） ------------------------------------
+// ---- 开始、停止、继续（闪购助手 0.8.0 起） ------------------------------------
 // 页面只发 {type:"flash_control", action}；后端发出去以后把进度写进状态的 control（{action, phase}：sending 在途，
 // waiting 闪购助手接受了、等它生效，最多 30 秒，不带时刻，等多久由后端判），结果另发 flash_control_result（只有代码）
 
@@ -676,7 +677,7 @@ function flashStarting(st) {
   return !!c && typeof c === "object" && c.phase === "waiting" && (c.action === "start" || c.action === "resume");
 }
 
-/* 过渡时的主句：开始会先刷新页面（契约），继续不说在刷新页面（契约没说，不猜） */
+/* 过渡时的主句：开始会先刷新页面（契约），继续不说在刷新页面（契约没说，不猜；要给继续也写「在刷新页面」，要先问用户） */
 function flashStartingText(action) {
   return action === "resume" ? L("正在继续…", "Resuming…")
                              : L("正在开始…（闪购在刷新页面）", "Starting… (Flash Sale is reloading the page)");
@@ -710,9 +711,10 @@ function flashGiveawayNote() {
                    "If Auto-publish giveaways is on in Flash Sale, giveaways start too.") };
 }
 
-/* 开始、继续因为页面没准备好不能点时，按钮旁边那句（#flash-ctl-note）：照 decisions-step2（用户 10-27 定的），
+/* 开始、继续因为页面没准备好不能点时，按钮旁边那句（#flash-ctl-note）：照用户 10-27 定的，
  * 说的就是 /status 的 page 那句话（flashPageText，和下面主句里那句同一句）；认不出的代码写「页面状态：」加原样的代码；
- * 连 page 都没有时写「页面准备好以后才能从这里开始、继续。」 */
+ * 连 page 都没有时写「页面准备好以后才能从这里开始、继续。」
+ * 旁边那句现在写的是 flashPageText 的页面状态；要换成通用的，改 flashNotReadyNote 一处并请用户拍板 */
 function flashNotReadyNote(page) {
   var code = flashCode(page);
   if (!code) return { text: L("页面准备好以后才能从这里开始、继续。", "Start and Resume work here once the page is ready.") };
@@ -735,7 +737,7 @@ function flashNotFoundNote() {
  * conn 不是 ok（闪购助手没开、读不出、还在查看）——三颗一颗都不出是因为够不着它，最底下那句照这个说（renderFlashControls）。
  * ui：{armed: 「开始」点了第一下, pending: 刚点出去、后端还没回话的动作, offline: 和本地服务断开,
  *      gated: 发布闸关着（hello 的 config.flash_start_enabled 不是 true，后端 flash_sale.START_ENABLED）}。
- * 规则（decisions-step2，docs/flash-sale.md §9.6）：
+ * 规则（tests/flash-control.test.mjs 逐条钉着）：
  * - 连不上、读不出、正在查看：三颗都不出；版本认得出且低于 0.8.0：也不出，note 写「0.8.0 起才能……」；
  * - 闪购助手没在运行（running 不是 true）出「开始」，在运行出「停止」，确认框里点了取消的暂停另出「继续」；
  * - page 不是 ok、no_list：开始、继续不能点（契约：闪购助手这时不接），note 写 page 那句（flashNotReadyNote）；

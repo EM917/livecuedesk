@@ -912,7 +912,8 @@ async def main_async(args, state=None):
     await pipeline.restore_viewer_share()
     # 顶栏「闪购」：macOS 上装了闪购助手（本程序文件夹里有 flash/，或找到了它的 .app）才往 config 里写 flash_sale、起轮询（只读 127.0.0.1:9334/status）。
     # 同样要赶在第一次 hello 之前，按钮才不会晚一拍冒出来。自己吞掉所有异常，不会挡住启动。
-    # 演示模式不接：--demo 是拿来截图、录屏验界面的，9334 上是真实店铺的真实商品，不能进截图
+    # 演示模式不接：--demo 是拿来截图、录屏验界面的，9334 上是真实店铺的真实商品，不能进截图，更不能被演示时的一次点击停掉。
+    # 演示时页面发来的 flash_control 也什么都不做（_flash_on 为假，app/pipeline_flash.py handle_control 开头就返回）
     if not args.demo:
         await pipeline.attach_flash_sale()
         pipeline._spawn(pipeline._publish_recap_summary())   # 设置里「每场回顾」那一行的摘要：不等（审计文件多时不拖慢启动），自己吞异常

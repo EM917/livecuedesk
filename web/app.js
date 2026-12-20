@@ -140,7 +140,7 @@
   var commentEmpty = document.getElementById("comment-empty");
   var commentSource = document.getElementById("comment-source");
   var commentTitleEl = document.getElementById("comment-title-text");
-  // 弹幕留意（Comment Review，web/guard.js）：顶部条 + 抽屉 + 弹幕栏状态胶囊 + 设置行。
+  // 弹幕留意（Comment Review，web/guard.js）：顶部条 + 抽屉 + 弹幕栏状态胶囊 + 首页的弹幕留意卡片。
   // 规则 / 文案 / 渲染在 guard.js，这里只接线：收消息、存状态、把回调传进去
   var guardBar = document.getElementById("guard-bar");
   var guardBarMain = document.getElementById("guard-bar-main");
@@ -227,7 +227,7 @@
   var diskBody = document.getElementById("disk-body");
   var diskList = document.getElementById("disk-list");
   var diskDelete = document.getElementById("disk-delete");
-  // 设置分组里新增的可展开行（自检、磁盘沿用原来的 #sc-head / #disk-head）
+  // 「记录与系统」里新增的可展开行（自检、磁盘沿用原来的 #sc-head / #disk-head）
   var engineHead = document.getElementById("engine-head");
   var engineBody = document.getElementById("engine-body");
   var watchHead = document.getElementById("watch-head");
@@ -246,7 +246,7 @@
   // 待机首页标题区右上角的「中文 / English」两段切换（用户 2026-10-29，见 renderLangQuick）
   var langQuick = document.getElementById("lang-quick");
   var langQuickBtns = { zh: document.getElementById("lang-quick-zh"), en: document.getElementById("lang-quick-en") };
-  // 字幕记录行：和违禁词报警、弹幕留意一样默认收起、永不自动展开（CLAUDE.md 第六条）
+  // 字幕记录行：默认收起、永不自动展开（tests/test_transcript_ui.py 钉着收起）
   var transcriptHead = document.getElementById("transcript-head");
   var transcriptBody = document.getElementById("transcript-body");
   var transcriptSummaryEl = document.getElementById("transcript-summary");
@@ -263,7 +263,7 @@
   var flashRemindSummaryEl = document.getElementById("flash-remind-summary");   // 第三步起在闪购卡片上：「闪购提醒：开启」（设计 T8）
   // ---- 首页（第三步）：取景框右上角的自检结论、模块卡片、上一场字幕的标题行 ----
   // 卡片和它的展开区：字幕 = #engine-head / #engine-body，弹幕留意 = #guard-head / #guard-body，违禁词报警 = #watch-head / #watch-body
-  // （以前设置分组里的行头和行身，id 照旧），闪购 = #flash-tile / #flash-area，手机同看 = #share-tile / #share-area。
+  // （以前是设置分组里的行头和行身，现在是卡片和展开区，id 照旧），闪购 = #flash-tile / #flash-area，手机同看 = #share-tile / #share-area。
   // 外面那层 .tile-card 只管这一张在不在（#guard-card、#flash-tile-card 会整张藏起来）
   var scVerdict = document.getElementById("selfcheck-verdict");
   var scVerdictText = document.getElementById("selfcheck-verdict-text");
@@ -400,7 +400,7 @@
     }
   }
 
-  // 设置分组的行：展开状态记在行的 aria-expanded 上（CSS 据此转箭头），内容区
+  // 可折叠的行（「记录与系统」里的行）：展开状态记在行的 aria-expanded 上（CSS 据此转箭头），内容区
   // 照旧靠 .hidden 收放。引擎、报警、输入说明这三行没有额外的开合时机，直接
   // bindRow 挂点击；自检、磁盘各自在展开时还要多做一件事（自检失败自动展开、
   // 磁盘展开时才向服务端要盘点），改成自己接管点击、调用 setRowOpen——收放
@@ -767,7 +767,7 @@
   // 每页只弹一次；TARGET_HINT_MS 后自己收起，不一直盖着字幕区顶上。指针移进来、或焦点进到里面，就不再按时收起
   // （要点按钮的人不会被它躲开），点外面、Esc 照旧收（顶栏浮层那张登记表，见下面 registerPopover）。
   // 界面语言这一行不存在时（闸关着、又没有 --ui-lang 一次性覆盖）不弹：那句话指向的地方不存在。
-  // 按钮在待机、连接中、直播中都给（用户 2026-10-29 定，lang-4 选 A）：连接中、直播中设置分组整块藏着，
+  // 按钮在待机、连接中、直播中都给（用户 2026-10-29 定，lang-4 选 A）：连接中、直播中首页整块隐藏，
   // 这颗按钮是这时切界面语言唯一的入口，顶栏不另加按钮。切换只让页面重载一次，监听不停（app/pipeline.py
   // _set_ui_lang 的注释）。只有界面语言被启动参数固定时不给，只说那句话
   var TARGET_HINT_MS = 8000;
@@ -808,7 +808,7 @@
     targetHint.addEventListener("focusin", stopTargetHintTimer);
   }
   if (targetHintSwitch) {
-    // 和设置行的下拉发同一条 set_ui_lang：服务端存设置、广播新语言，本页见到不一样就重载（reloadForLang）
+    // 和「记录与系统」里「界面语言」那一行的下拉发同一条 set_ui_lang：服务端存设置、广播新语言，本页见到不一样就重载（reloadForLang）
     targetHintSwitch.addEventListener("click", function () {
       if (!targetHintCanSwitch()) return;
       var value = targetHintLang;
@@ -1698,7 +1698,7 @@
         // 弹幕留意：开场时事件表清空、名单换成这个主播的，状态变化时只带 guard_state。不带这些键的广播不动它
         if ("guard_state" in msg || "guard_events" in msg || "guard_marked" in msg) applyGuardConfig(msg, false);
         if ("update_check" in msg) renderUpdateCheck(msg.update_check);
-        // 设置里换了界面语言（app/pipeline.py _set_ui_lang 广播语言那几个键）：刷新这一行，
+        // 在「记录与系统」里换了界面语言（app/pipeline.py _set_ui_lang 广播语言那几个键）：刷新这一行，
         // 本页语言和新的不一样就重载。别的 config 广播（set_target 等）不带这些键，不动这一行
         if ("ui_lang_available" in msg) {
           renderLang(msg);
@@ -3549,8 +3549,8 @@
 
   // ---- 弹幕留意（Comment Review，web/guard.js；spec §7） ----
   // 规则判定随 comment 消息的 guard 字段到；复核结果经 comment_guard 补；事件聚合成 guard_event；关注名单经
-  // guard_mark 增删。状态都存在这里，文案、匹配、渲染在 guard.js。守卫的东西只在直播中出现，不进首页或开始
-  // 面板（CLAUDE.md 第六条）；设置分组在直播中整块隐藏，所以直播中要用的（看名单、移出、重新启用）都在抽屉里。
+  // guard_mark 增删。状态都存在这里，文案、匹配、渲染在 guard.js。守卫的东西在直播中出现在顶部条、抽屉和弹幕栏里，首页上只有
+  // 一张默认收起的卡片；直播中首页整块隐藏，所以直播中要用的（看名单、移出、重新启用）都在抽屉里。
   // 手机同看页上没有这些（用户决定 8）：后端不发，手机页也不加载 guard.js。
   var GUARD_SEEN_KEY = "guardSeenTs";
   var REENABLE_WAIT_NOTE = L("识别稳定追上 60 秒后可用", "Available after speech recognition has kept up for 60 sec");
@@ -3694,7 +3694,7 @@
     lsSet(GUARD_SEEN_KEY, String(guardSeenTs));
   }
 
-  // ---- 画：顶部条（节流）、浮钮红点、胶囊、抽屉、设置行 ----
+  // ---- 画：顶部条（节流）、浮钮红点、胶囊、抽屉、弹幕留意卡片 ----
   function scheduleGuardBar() {
     var wait = GUARD_BAR_GAP_MS - (Date.now() - guardBarAt);
     if (wait <= 0) { drawGuardBar(); return; }
@@ -3965,7 +3965,7 @@
     });
   }
 
-  // ---- 设置行里的控件（直播中设置分组是隐藏的，这些只在待机时用） ----
+  // ---- 弹幕留意卡片展开区里的控件（直播中首页是隐藏的，这些只在待机时用） ----
   if (guardToggle) guardToggle.addEventListener("change", function () {
     send({ type: "guard_set", enabled: guardToggle.checked });
   });
@@ -5029,7 +5029,7 @@
   // 状态变了再推一条 type:"flash_sale"，形状相同。文案、排序、渲染都在 flash.js，这里只接线：存状态、算未读、
   // 画按钮和浮层、开合、每秒改倒计时、点「打开闪购助手」，以及浮层顶部那一排「开始」「停止」「继续」（闪购助手 0.8.0 起，
   // 发 flash_control；结果是 flash_control_result，只有代码）。首页和直播中都显示（用户 10-27 定），不跟 streamActive 走。
-  // 提醒只走这颗按钮的颜色和浮层，不借报警、状态胶囊、顶部提示条（CLAUDE.md 第六条）
+  // 提醒只走这颗按钮的颜色和浮层，不借报警、状态胶囊、顶部提示条
   var flashBtn = document.getElementById("flash-btn");
   var flashPanel = document.getElementById("flash-panel");
   var flashOpenBtn = document.getElementById("flash-open");
@@ -5507,7 +5507,7 @@
   function setAlertsEnabled(on) {
     alertsEnabled = !!on;
     if (alertsToggle) alertsToggle.checked = alertsEnabled;
-    // 统一叫「报警」：这一行摘要「开启/关闭 · 词表 N 条」，跟设置行名称
+    // 统一叫「报警」：这一行摘要「开启/关闭 · 词表 N 条」，跟卡片名称
     // 「违禁词报警」、顶栏标签「报警开」用同一个词，不再是「警示」（pm.md #7）
     var sum = watchSummary(alertsEnabled, watchlistCount);
     if (watchMode) watchMode.textContent = sum.mode;
@@ -6509,7 +6509,7 @@
     });
   }
 
-  // ---- 字幕记录（设置分组里的一行，app/pipeline_transcript.py） ----
+  // ---- 字幕记录（「记录与系统」里的一行，app/pipeline_transcript.py） ----
   function renderTranscripts(info) {
     if (transcriptSummaryEl) transcriptSummaryEl.textContent = transcriptSummary(info);
   }
@@ -6529,7 +6529,7 @@
     transcriptDirBtn.addEventListener("click", function () { send({ type: "open_transcripts_dir" }); });
   }
 
-  // ---- 每场回顾（设置分组里的一行，app/pipeline_recap.py、web/recap.js） ----
+  // ---- 每场回顾（「记录与系统」里的一行，app/pipeline_recap.py、web/recap.js） ----
   function renderRecapSummary(info) {
     if (recapSummaryEl) recapSummaryEl.textContent = recapSummary(info);
   }
@@ -6800,7 +6800,7 @@
   // 语言名、摘要、要不要重载都由 settings-rows.js 的纯函数算，这里只管 DOM 和存储
   var LANG_RELOAD_KEY = "tlt.langReload";
   var langSetting = null;   // 服务端此刻存的选择（system / zh / en）：发送失败时下拉退回它
-  var langAvailable = false;   // 设置里有没有界面语言这一行（「字幕译成」的就地提示看它）
+  var langAvailable = false;   // 「记录与系统」里有没有界面语言这一行（「字幕译成」的就地提示看它）
   var langLocked = false;      // 界面语言被 --ui-lang 固定：提示里不给切换按钮
 
   // 首页两段切换：显隐、按下态、置灰都由 settings-rows.js langQuickState 算。按下态只跟服务端说的
@@ -6823,7 +6823,7 @@
   ["zh", "en"].forEach(function (code) {
     var btn = langQuickBtns[code];
     if (!btn) return;
-    // 和设置行的下拉发同一条 set_ui_lang：服务端存设置、广播新语言，本页见到不一样就重载（reloadForLang）
+    // 和「记录与系统」里「界面语言」那一行的下拉发同一条 set_ui_lang：服务端存设置、广播新语言，本页见到不一样就重载（reloadForLang）
     btn.addEventListener("click", function () {
       var value = langQuickSend(langQuickNow, code);
       if (!value) return;

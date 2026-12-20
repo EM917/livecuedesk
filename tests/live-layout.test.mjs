@@ -398,7 +398,7 @@ test("样式表：两下确认的武装态是红字红边（闪购开始、换�
 
 // 违禁词报警的面板和开关不许挪回首页 / 开始面板这类一进来就看到的位置（CLAUDE.md 第六条）。
 // 读 web/index.html 的真实标签嵌套（忽略注释和 <script> 里的字符串）：#start-panel 是开始面板（在首页的 <main id="history"> 里），
-// 报警的整列面板 #alert-panel 在停靠栏 #dock 里，报警小格 #alert-btn 在顶上的小格那一排；开关 #alerts-toggle 只许在设置分组里
+// 报警的整列面板 #alert-panel 在停靠栏 #dock 里，报警小格 #alert-btn 在顶上的小格那一排；开关 #alerts-toggle 只许在「违禁词报警」卡片的展开区里
 // 默认收起的那一行（#watch-body，class 带 hidden）里。
 function ancestorsOf(html, id) {
   const src = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<script[\s\S]*?<\/script>/gi, "");

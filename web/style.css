@@ -43,7 +43,7 @@
   --card: var(--surface);               /* 分组、卡片、抽屉；浮层、输入框、悬浮小钮直接写 --raised */
   --bar-bg: var(--bg);                  /* 顶栏 */
   --sidebar-bg: var(--surface);
-  /* 设置行的悬停、按下底：比 --fill-hover 淡（红字在上面要 ≥4.5:1）。不透明的值，图标里的镂空记号要跟它同色 */
+  /* 「记录与系统」里各行（.set-row）的悬停、按下底：比 --fill-hover 淡（红字在上面要 ≥4.5:1）。不透明的值，图标里的镂空记号要跟它同色 */
   --row-hover: #ececec;
   --row-press: #e7e7e7;
   --card-clear: rgba(245, 245, 245, 0); /* 抽屉底部渐隐的起点：与 --card 同色、全透明 */
@@ -73,7 +73,7 @@
 
   /* 字号层级（macOS 尺度，中文正文取 14 保证可读） */
   --fs-title: 22px;       /* 大标题 */
-  --fs-body: 14px;        /* 正文：输入框、设置行名称 */
+  --fs-body: 14px;        /* 正文：输入框、「记录与系统」里的行名称 */
   --fs-callout: 13px;     /* 次要：控件文字、摘要、chip */
   --fs-footnote: 12px;    /* 说明：分组标题、帮助文字 */
   --fs-caption: 11px;     /* 版权行、标签 */
@@ -85,8 +85,8 @@
   --h-small: 24px;
   --h-control: 28px;
   --h-large: 36px;
-  --h-row: 44px;          /* 设置行 */
-  --set-indent: 52px;     /* 设置行内容缩进 = 16 边距 + 26 图标 + 10 间距，见下面两处用法 */
+  --h-row: 44px;          /* 「记录与系统」里的一行 */
+  --set-indent: 52px;     /* 行内容缩进 = 16 边距 + 26 图标 + 10 间距，见下面两处用法 */
 
   --sub-size: 34px;
   /* 字幕字号滑块带动的比例：历史卡片和弹幕栏的译文/原文 = 今天的固定字号 × 这个数。
@@ -981,7 +981,7 @@ body.offline .tile .tile-state, body.offline #selfcheck-verdict-text, body.offli
 body.offline .tile .tile-state::after, body.offline #selfcheck-verdict-text::after, body.offline #sc-summary::after {
   content: "\2014"; color: var(--text-3); font-size: var(--fs-callout); font-weight: 400;
 }
-/* 设置行名里带上的另一种语言名（index.html #lang-head）：中文页露 Language，英文页露「界面语言」。
+/* 「界面语言」行名里带上的另一种语言名（index.html #lang-head）：中文页露 Language，英文页露「界面语言」。
    分成两条写：英文专属的规则不和别的选择器并在一个列表里（tests/test_i18n_layout_css.py） */
 html[lang="en"] .zh-page-only { display: none; }
 html:not([lang="en"]) .en-page-only { display: none; }
@@ -1004,7 +1004,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .help-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
 .sp-input-row { display: flex; gap: 8px; }
-/* 文字输入框：首页 #room-input 与换主播浮层 #switch-input 同一个样子（白底 + 发丝
+/* 文字输入框：首页 #room-input 与换主播面板 #switch-input 同一个样子（白底 + 发丝
    描边 + 焦点环）。以前浮层里是灰色填充，同一种控件两种样子（designer.md #11） */
 .field {
   width: 100%;
@@ -1023,7 +1023,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .field::placeholder { color: var(--text-3); }
 .field:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 #room-input { flex: 1; }
-/* 输入框下面的就地错误提示（#room-input-error，专家审查 U9）：同换主播浮层的 .switch-error，红字小号。
+/* 输入框下面的就地错误提示（#room-input-error，专家审查 U9）：同换主播面板的 .switch-error，红字小号。
    输入框本身描一圈红边（aria-invalid）——出了问题才有红 */
 .field-error { font-size: var(--fs-footnote); color: var(--critical); margin-top: 8px; line-height: 18px; }
 .field[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--critical); }
@@ -1302,7 +1302,7 @@ body:not(.home) .copyright.noting #app-version {
 .incident-close:active { background: var(--fill-press); }
 .incident-close:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
-/* ---------- 设置分组列表（inset grouped list） ---------- */
+/* ---------- 「记录与系统」分组列表（inset grouped list） ---------- */
 .settings { margin-top: 32px; }
 .group-title {
   margin-bottom: 8px;
@@ -1387,7 +1387,7 @@ body:not(.home) .copyright.noting #app-version {
 .set-row.has-fail .set-value { color: var(--critical); font-weight: 500; }
 .set-row.has-fail .set-icon { color: var(--critical); }
 
-/* ---------- 设置行：违禁词报警 ---------- */
+/* ---------- 违禁词报警卡片的展开区 ---------- */
 .watch-toggle-row {
   position: relative;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -1661,7 +1661,7 @@ body:not(.home) .copyright.noting #app-version {
 }
 .switch-hint { font-size: var(--fs-footnote); color: var(--label-2); margin-top: 8px; line-height: 18px; }
 
-/* ---------- 设置行：启动自检 ---------- */
+/* ---------- 「记录与系统」：启动自检 ---------- */
 .sc-list { list-style: none; margin: 0; }
 .sc-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: var(--fs-footnote); line-height: 18px; }
 /* 状态用小圆点代替 ✅⚠️❌ 表情。通过＝实心圆点，提醒＝空心圆环——形状本身
@@ -1813,7 +1813,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .update-bar.quiet { opacity: .62; }
 .update-bar.quiet:hover { opacity: 1; }
 
-/* ---------- 设置行：翻译引擎 ---------- */
+/* ---------- 字幕卡片的展开区：翻译引擎 ---------- */
 .engine-row { display: flex; gap: 8px; align-items: center; }
 .engine-row select { flex: 1; min-width: 0; }
 .engine-row input {
@@ -2071,7 +2071,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .gmk-meta, .gmk-note { grid-column: 1; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); }
 .gmk-un { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
 
-/* 设置行（#guard-card）：开关、复核方式、状态、关注名单、规则。直播中整块隐藏，所以只有待机时用 */
+/* 弹幕留意卡片的展开区（#guard-card）：开关、复核方式、状态、关注名单、规则。直播中整块隐藏，所以只有待机时用 */
 .guard-field { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--fs-callout); color: var(--label-2); }
 .guard-field select { flex: 1; min-width: 0; max-width: 100%; }
 .guard-key-row { margin-top: 8px; }
@@ -2118,7 +2118,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .handle { font-family: var(--mono); }
 .recent-chip:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
-/* ---------- 设置行：磁盘空间 ---------- */
+/* ---------- 「记录与系统」：磁盘空间 ---------- */
 .disk-list { font-size: var(--fs-footnote); }
 .disk-item {
   display: grid; grid-template-columns: 18px 1fr auto auto; grid-column-gap: 8px;
@@ -2141,19 +2141,19 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .disk-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }
 .disk-hint { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 
-/* ---------- 设置行：界面语言 ----------
+/* ---------- 「记录与系统」：界面语言 ----------
    整行在 config.ui_lang_available 不为 true 时隐藏（app.js renderLang）；
    有一次性覆盖（--ui-lang）时下拉置灰，悬停说明由启动参数固定 */
 #ui-lang-select { width: 100%; }
 #ui-lang-select:disabled { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); cursor: default; background-color: transparent; }
 .set-note { margin-top: 8px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 
-/* ---------- 设置行：字幕记录 ----------
+/* ---------- 「记录与系统」：字幕记录 ----------
    说明一段、两个小按钮并排（窄窗口折行）。行本身默认收起，永不自动展开 */
 .tr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 #transcript-status:empty { display: none; }
 
-/* ---------- 设置行：每场回顾 ----------
+/* ---------- 「记录与系统」：每场回顾 ----------
    下拉在上、概况一张两列的表、闪购按商品折叠（原生 details）、页脚几句小字。行本身默认收起，永不自动展开 */
 #recap-select { width: 100%; }
 .recap-view { margin-top: 12px; }

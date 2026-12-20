@@ -460,7 +460,7 @@ SWITCH_ZH = ("从 python.org 下载安装 Python 3.10 或更新版本；装好�
 SWITCH_EN = ("Install Python 3.10 or later from python.org. Then quit the app completely, delete the "
              ".venv folder in the app folder, and open the app again. It reinstalls its components "
              "with the new Python (about 1.4 GB, needs an internet connection).")
-# 路径和步骤指向点「开始翻译」后窗口顶部那条提示（2026-10-29）：直播中设置分组收着，「浏览器登录态」那一行看不见
+# 路径和步骤指向点「开始翻译」后窗口顶部那条提示（2026-10-29）：直播中首页隐藏着，「浏览器登录态」那一行看不见
 FDA_ZH = ("。换了 Python 之后，要把新的 Python 再加进「完全磁盘访问权限」一次：点「开始翻译」后，系统拒绝读取"
           "浏览器数据时，窗口顶部那条提示里有路径和步骤；不加的话，TikTok 要求登录才给流地址的直播间拿不到流")
 FDA_EN = (" After switching, add the new Python to Full Disk Access once more. After you click Start, if "
@@ -522,7 +522,7 @@ def test_a_rosetta_python_gets_its_own_asr_row(monkeypatch, tmp_path):
 
 
 def test_the_low_disk_row_points_to_the_storage_row_in_both_languages(monkeypatch):
-    """剩不到 3 GB 的失败行：中文、英文两句都要把人引到设置里的「磁盘空间」（英文叫 Storage）那一行。
+    """剩不到 3 GB 的失败行：中文、英文两句都要把人引到「记录与系统」里的「磁盘空间」（英文叫 Storage）那一行。
     以前只有英文那句指了。"""
     monkeypatch.setattr(selfcheck.shutil, "disk_usage",
                         lambda path: SimpleNamespace(total=0, used=0, free=2.5 * 1024 ** 3))

@@ -1,5 +1,5 @@
 """字幕记录接进 Pipeline（app/pipeline_transcript.py）：会话生命周期、热路径上的钩子、
-设置里的两个按钮（导出、打开文件夹），以及「审计里没有多一个字」。
+「记录与系统」里字幕记录那一行的两个按钮（导出、打开文件夹），以及「审计里没有多一个字」。
 
 用假服务端（RecordingServer）和脚本化的一场直播（tests/test_resilience_stream.py 的骨架）：
 不联网、不起 ffmpeg、不加载模型。导出的格式细节在 tests/test_transcript_export.py。
@@ -124,7 +124,7 @@ def test_the_settings_row_learns_how_many_sessions_are_saved(monkeypatch, tmp_pa
 
 def test_the_count_is_pushed_again_when_a_session_ends_because_settings_is_hidden_while_it_runs(
         monkeypatch, tmp_path):
-    """开始时推一次（那时这一场还是空的，不算），结束时再推一次：中控停下来回到首页，设置行上
+    """开始时推一次（那时这一场还是空的，不算），结束时再推一次：中控停下来回到首页，「记录与系统」里字幕记录那一行上
     的数字得是对的，不能要等到下一场开始才变。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     seen_while_running = []
@@ -409,7 +409,7 @@ def test_a_failed_start_after_a_real_session_does_not_hide_the_real_one_from_exp
     (real,) = transcript_files(tmp_path)
     failed_start(monkeypatch, p)
     assert len(transcript_files(tmp_path)) == 2            # 空的那份还躺在文件夹里
-    assert server.config["transcripts"] == {"count": 1}    # 但设置行只数有内容的
+    assert server.config["transcripts"] == {"count": 1}    # 但那一行只数有内容的
     opened = opened_with(p)
     server.messages.clear()
     run(p.handle_control({"type": "export_transcript"}))

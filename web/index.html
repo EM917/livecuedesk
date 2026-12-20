@@ -10,7 +10,7 @@
   <!-- i18n: done -->
 </head>
 <body class="home">
-  <!-- 直播界面的线性图标：跟设置行、ⓘ 同一套画法（SF Symbols 风格，16×16、描边 1.5、
+  <!-- 直播界面的线性图标：跟「记录与系统」里的行图标、ⓘ 同一套画法（SF Symbols 风格，16×16、描边 1.5、
        圆角端点、颜色跟 currentColor）。集中成一份 <symbol>，静态 DOM 和 app.js 动态
        生成的（报警分级、提示条）都用 <use href="#i-…"> 引用，同一个图形不在 HTML 和
        JS 里各抄一份路径。描边宽度/端点写在 style.css 的 .i 上（会继承进 <use> 的影子树），
@@ -234,7 +234,7 @@
                captionsLangHint），下拉下面弹一次，几秒后自己收起（app.js showTargetHint）。正文就是上面 tooltip 那一句，
                由 app.js 按界面语言写进来：role="status" 的内容是弹出时才换的，读屏会念。按钮写那种语言的自称
                （中文 / English，settings-rows.js langName），是数据，标 translate="no"，名字就是它，提示那句由
-               aria-describedby 接上；点了发 set_ui_lang。连接中、直播中也给（用户 2026-10-29 定）：这时设置分组
+               aria-describedby 接上；点了发 set_ui_lang。连接中、直播中也给（用户 2026-10-29 定）：这时「记录与系统」
                整块藏着，这颗按钮是切界面语言唯一的入口，切换只让页面重载一次，不停监听。只有 --ui-lang 固定时不给。
                开合登记在浮层那张表里；位置贴着下拉的左下（.ctl-wrap），不按按钮算 -->
           <div id="target-hint" class="target-hint popover pop-anchored hidden" role="status">
@@ -298,7 +298,7 @@
             <h2 data-en="Enter a TikTok Live Link or @username">输入 TikTok 直播间地址或 @用户名</h2>
             <button id="input-help-btn" class="help-btn" type="button" aria-expanded="false"
                     aria-controls="input-help" title="输入说明" data-en-title="About links">
-              <!-- SF Symbols「info.circle」，跟设置行图标同一套画法（描边、currentColor） -->
+              <!-- SF Symbols「info.circle」，跟「记录与系统」里的行图标同一套画法（描边、currentColor） -->
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="8" cy="8" r="6.3"/>
                 <path d="M8 7.4v3.6" stroke-width="1.5"/>
@@ -415,7 +415,7 @@
            里面卡片按钮 + 它的展开区，DOM 里卡片和展开区交替排（键盘 Tab 从卡片直接进它的展开区）。
            一次开一张（app.js 的 tileSel）；展开区排在那一张所在行的正下方是纯样式：脚本只写「第几张显示着的」（data-pos），
            style.css「首页：模块卡片」按断点换成 order 和左上 / 右上的直角，不量任何东西。
-           卡片只开合页面上的东西、不发指令，不进断线置灰的名单。展开区里的控件和以前设置行里的同一份：卡片收着时也在 DOM 里、值不丢 -->
+           卡片只开合页面上的东西、不发指令，不进断线置灰的名单。展开区里的控件和第三步以前设置分组里的同一份：卡片收着时也在 DOM 里、值不丢 -->
       <section id="modules" class="modules" aria-label="模块" data-en-aria-label="Modules">
         <h3 class="group-title" data-en="Modules">模块</h3>
         <div id="tiles" class="tiles">
@@ -465,7 +465,7 @@
           </div>
 
           <!-- 弹幕留意（Comment Review）：发现并提醒恶意弹幕（辱骂威胁、说假货骗子要举报、刷屏、引流），
-               并按主播记一份关注名单。程序对 TikTok 只读，只提醒，不能删弹幕或禁言。默认收起、永不自动展开（CLAUDE.md 第六条）；
+               并按主播记一份关注名单。程序对 TikTok 只读，只提醒，不能删弹幕或禁言。默认收起、永不自动展开；
                直播中首页整块隐藏，直播中要用的（看名单、移出、重新启用）在弹幕栏的「留意」那一页里。
                卡片上「开启 / 关闭」和「只用规则 · 关注 N 人」（设计 T9，guard.js guardTileDetail） -->
           <div id="guard-card" class="tile-card">
@@ -623,9 +623,9 @@
 
           <!-- 字幕记录：每一场的字幕（原文、译文）和观众弹幕边听边存成本机上的一个文件
                （程序文件夹的 transcripts/，app/transcript.py），这一行负责导出和打开文件夹。
-               和违禁词报警、弹幕留意一样放在设置分组里、默认收起、永不自动展开（CLAUDE.md 第六条）。
+               放在「记录与系统」里、默认收起、永不自动展开。
                摘要＝已经存了几场（config.transcripts.count，settings-rows.js transcriptSummary）。
-               设置分组在直播中整块隐藏：导出的是最近一场（直播已停）。导出的文件和记录放在一起，
+               直播中首页整块隐藏：导出的是最近一场（直播已停）。导出的文件和记录放在一起，
                导出后程序会打开这个文件夹，结果通过页脚的 notice 说明 -->
           <div id="transcript-card" class="set-item">
             <button id="transcript-head" class="set-row" type="button" aria-expanded="false" aria-controls="transcript-body">
@@ -654,9 +654,9 @@
           </div>
 
           <!-- 每场回顾：一场直播过后，从本机的审计记录里数出这一场的概况（听到多少、断了几次、字幕、提醒、弹幕、
-               闪购续开和卖出，app/session_recap.py）。和字幕记录一样放在设置分组里、默认收起、永不自动展开，
-               不弹窗、不响、不变色、不放首页（CLAUDE.md 第六条）。摘要＝最近一场（config.recap_summary，recap.js recapSummary）；
-               点开才向后端要整页（recap_get），每次点开都回到最近一场。设置分组在直播中整块隐藏 -->
+               闪购续开和卖出，app/session_recap.py）。和字幕记录一样放在「记录与系统」里、默认收起、永不自动展开，
+               不弹窗、不响、不变色、不放到首页上方（一场播完回到首页时，最上面另有一张小结卡片，数的是同一份回顾）。摘要＝最近一场（config.recap_summary，recap.js recapSummary）；
+               点开才向后端要整页（recap_get），每次点开都回到最近一场。直播中首页整块隐藏 -->
           <div id="recap-card" class="set-item">
             <button id="recap-head" class="set-row" type="button" aria-expanded="false" aria-controls="recap-body">
               <span class="set-icon indigo" aria-hidden="true">
@@ -702,12 +702,12 @@
 
           <!-- 界面语言：跟随系统 / 中文 / English。config.ui_lang_available 不为 true 时整行隐藏
                （发布闸关着、又没有 --ui-lang 一次性覆盖时，config 里根本没有这个键），见 app.js
-               renderLang。设置分组只在待机时可见；连接中、直播中切界面语言走「字幕译成」的就地提示
+               renderLang。「记录与系统」只在待机时可见；连接中、直播中切界面语言走「字幕译成」的就地提示
                （#target-hint）。切换只让页面重载一次，不打断监听（app/pipeline.py _set_ui_lang） -->
           <div id="lang-card" class="set-item hidden">
             <button id="lang-head" class="set-row" type="button" aria-expanded="false" aria-controls="lang-body">
               <span class="set-icon indigo" aria-hidden="true">
-                <!-- 实心白色图形，跟其余设置行一样写内联 SVG（sprite 里的 .i 是描边图标，不用在这里）。
+                <!-- 实心白色图形，跟「记录与系统」里其余行一样写内联 SVG（sprite 里的 .i 是描边图标，不用在这里）。
                      左上一个挖出字形的方块、右下一个 A，表示「文字/语言」；不用地球，翻译引擎那一行已经用了 -->
                 <svg viewBox="0 0 16 16" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
                   <path d="M2.6 1h4.8A1.6 1.6 0 0 1 9 2.6v4.8A1.6 1.6 0 0 1 7.4 9H2.6A1.6 1.6 0 0 1 1 7.4V2.6A1.6 1.6 0 0 1 2.6 1ZM4.5 2.2v.9h1v-.9ZM2.5 3.6v.95h5V3.6ZM5 5 2.4 7.9h1.3L5 6.45 6.3 7.9h1.3ZM11.1 6.5h1.8l2.6 8.5h-1.8l-.6-1.9h-2.2l-.6 1.9H8.5ZM12 9.3l-.65 2.2h1.3Z"/>

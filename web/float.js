@@ -2,7 +2,7 @@
 /* 浮窗页（web/float.html，app/float_window.py 开的那个小窗）：最新一条字幕 + 最近几条弹幕。
  *
  * 只显示，不发任何消息：连的是 /ws?role=float，服务端对这种连接只转发 FLOAT_TYPES 里的类型
- * （app/server.py），入站一律丢弃。这里没有 send()。不显示报警（报警留在中控页，CLAUDE.md 第六条）。
+ * （app/server.py），入站一律丢弃。这里没有 send()。不显示报警（报警留在中控页）。
  * 唯一的按钮是结束卡片上的「回到主窗口」（专家审查 U3）：监听自己停了（下播 ended、出错 error）时浮窗
  * 不再直接消失，换成一张卡片；按钮走 pywebview 的 JS 桥（window.pywebview.api.focus_main，
  * app/float_window.py 的 FloatApi），只在本机把主窗口提到前面，不经过 WebSocket、不发给服务端。

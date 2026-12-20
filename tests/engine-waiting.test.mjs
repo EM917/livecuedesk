@@ -1,4 +1,4 @@
-// 设置里翻译引擎那一行的小标签：选了本地引擎、模型还没下好时写「等模型 / Waiting for model」，不写「已回退」
+// 字幕卡片里翻译引擎那一行的小标签：选了本地引擎、模型还没下好时写「等模型 / Waiting for model」，不写「已回退」
 // （合并后 2b 第 1 条）。后端公布引擎信息时多带一个 pending_engine（在等哪个引擎的模型）；页面见到它写「等模型 · …」，
 // 卡片照旧绿灯「开启 / On」、不变黄；没有它、有回退说明时照旧「已回退 / Fallback」黄；两样都没有就没有前缀。
 // 中文页、英文页各走一遍整页接线（#engine-active 的 title 是摘要全句、#engine-tile-state / #engine-tile-lamp / #engine-head 是卡片）。

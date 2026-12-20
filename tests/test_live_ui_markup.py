@@ -41,7 +41,7 @@ def test_every_use_in_html_points_to_a_symbol():
 # 可直播画面换新布局后状态行那几条开头的图标（setIconText 写的 octagon / info / warn / arrow-clockwise）都被样式藏了
 # （.conditions .incident > .i 那一组 display:none，级别改由左边的灯说），字幕旁的「语音识别不确定」三角也藏了
 # （.cap .asr-chip > .i、.live-state > .i）。还画着的：两颗「回到最新」的 arrow-down、状态行可关的那几条的 xmark、
-# 设置里翻译引擎说明前的 warn
+# 字幕卡片展开区里翻译引擎说明前的 warn
 VISIBLE_ICONS = [
     (r'setIconText\(jumpBtn, "arrow-down"', "arrow-down"),
     (r'setIconText\(commentJump, "arrow-down"', "arrow-down"),

@@ -23,7 +23,7 @@
 （Pipeline.DISMISSABLE_INCIDENTS），收起以后同一回事不再挂，没了又来了才重新挂。手机同看不转发
 （app/viewer.PRIVATE_INCIDENT_IDS）。
 
-总开关：设置里「闪购提醒」一行（web/index.html #flash-remind-card），存设置键 flash_remind_enabled（缺省为真，出厂开）；
+总开关：闪购卡片展开区里「闪购提醒」（web/index.html #flash-remind-card），存设置键 flash_remind_enabled（缺省为真，出厂开）；
 环境变量 TLT_FLASH_REMIND=0 也能关。关着时什么都不算，已挂的撤掉，再打开等于刚启动。
 同传没在听时闪购助手退掉不算「没有回应」：连着没在听满 30 秒才算下播（才撤下已挂的、才清记号，不留到下一场），那时「确认框」「连续失败」也撤；不满 30 秒（点停止再开始、换直播间）不撤；「没有回应」挂出那一刻，界面上的「确认框」「连续失败」先撤下。
 
@@ -106,14 +106,14 @@ class FlashRemindMixin:
             print("[警告] 闪购助手提醒：出错（{}），不影响闪购面板".format(type(exc).__name__))
 
     async def _flash_remind_off(self):
-        """关着时（每一跳）和设置里刚关掉那一刻调：已挂的四条撤掉，状态丢掉。"""
+        """关着时（每一跳）和在卡片里刚关掉那一刻调：已挂的四条撤掉，状态丢掉。"""
         self._flash_remind_st = None
         for key in REMIND_INCIDENTS:
             if self._incident_shown(key) is not None:
                 await self._incident(key, "clear")
 
     async def _set_flash_remind(self, value):
-        """设置里「闪购提醒」扳了（web/index.html #flash-remind-card）：存设置；关掉了就当场撤下挂着的（不等下一跳，
+        """闪购卡片里「闪购提醒」扳了（web/index.html #flash-remind-card）：存设置；关掉了就当场撤下挂着的（不等下一跳，
         连不上时轮询 15 秒才一跳）；把生效的值广播给所有桌面页面。不是布尔就不理。不碰轮询，出错由 server 那层兜住。"""
         if not isinstance(value, bool):
             return None

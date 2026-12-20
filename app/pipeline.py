@@ -472,7 +472,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 仍写审计（见 _emit_original），只是不广播报警、不占强模型
         self.alerts_enabled = bool(load_settings().get("alerts_enabled", False))
         self.server.config["alerts_enabled"] = self.alerts_enabled
-        # 设置里「闪购提醒」开关的初值：生效的值（环境变量 TLT_FLASH_REMIND=0 也算上），hello 里带给页面
+        # 闪购卡片展开区里「闪购提醒」开关的初值：生效的值（环境变量 TLT_FLASH_REMIND=0 也算上），hello 里带给页面
         self.server.config["flash_remind_enabled"] = remind_enabled()
         # 「最近直播间」：启动就摆在首页，中控不必每次重新粘地址。只存主播名
         # 和地址，界面上只显示主播名（见 web/app.js renderRecentRooms）
@@ -535,7 +535,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._init_viewer_share()        # 手机同看的 8 个专属字段，见 app/viewer_share.py
         self._init_comment_guard()       # 弹幕留意的守卫（默认开，可关），见 app/pipeline_guard.py
         self._init_transcript()          # 字幕记录（每场一个本地文件，可导出），见 app/pipeline_transcript.py
-        self._init_recap()               # 每场回顾（设置里一行，读审计文件算），见 app/pipeline_recap.py
+        self._init_recap()               # 每场回顾（「记录与系统」里一行，读审计文件算），见 app/pipeline_recap.py
         self._init_float_window()        # 浮窗（只显示；桌面应用模式才有宿主），见 app/pipeline_float.py
         self._init_flash_sale()          # 顶栏「闪购」（main.py 里找到了、或 9334 上像闪购助手的才起轮询），见 app/pipeline_flash.py
         if self.detector.enabled:
@@ -609,7 +609,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         elif mtype == "set_caption_size":
             return self._set_caption_size(msg.get("value"))
         elif mtype == "set_flash_remind":
-            # 设置里「闪购提醒」的开关（app/pipeline_flash_remind.py）。只有本机页面发得出来（手机入站只认 retranslate）
+            # 闪购卡片展开区里「闪购提醒」的开关（app/pipeline_flash_remind.py）。只有本机页面发得出来（手机入站只认 retranslate）
             return self._set_flash_remind(msg.get("value"))
         elif mtype == "start":
             url = str(msg.get("url", "")).strip()
@@ -759,11 +759,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 入站一律丢弃
             return self._request_asr_prefetch()
         elif mtype == "export_transcript":
-            return self._export_transcript()   # 设置里「字幕记录」：导出最近一场，见 pipeline_transcript.py
+            return self._export_transcript()   # 「记录与系统」里「字幕记录」：导出最近一场，见 pipeline_transcript.py
         elif mtype == "open_transcripts_dir":
             return self._open_transcripts_dir()
         elif mtype == "recap_get":
-            # 设置里「每场回顾」点开、或翻到某一场：只读审计文件，不带 id 就是最近一场（app/pipeline_recap.py）。
+            # 「记录与系统」里「每场回顾」点开、或翻到某一场：只读审计文件，不带 id 就是最近一场（app/pipeline_recap.py）。
             # 只有本机页面发得出来：手机入站只认 retranslate，浮窗页的入站一律丢弃。
             # 放后台算、立刻返回：读文件要一会儿，不让这个页面后面的消息（比如「开始」）排在它后面。
             self._spawn(self._publish_recap(msg.get("id")))
@@ -835,10 +835,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         return self.server.broadcast({"type": "config", "caption_size": size})
 
     def _set_ui_lang(self, value):
-        """设置里换了界面语言（spec §3.5）：存设置、更新全局语言、把新的语言字段广播出去，
+        """在「记录与系统」里换了界面语言（spec §3.5）：存设置、更新全局语言、把新的语言字段广播出去，
         所有桌面页面见到 config.ui_lang 和自己的不一样就重载一次。
 
-        闸关着（I18N_ENABLED 为假）一律忽略：那时界面恒为中文，设置行也是隐藏的。
+        闸关着（I18N_ENABLED 为假）一律忽略：那时界面恒为中文，「记录与系统」里的「界面语言」那一行也是隐藏的。
         连接中、直播中也会来（用户 2026-10-29 定：「字幕译成」就地提示里的按钮在这时照样给）。这里不看
         状态、不碰监听：识别、违禁词检测、审计、手机同看都不经过桌面页面。页面重载就是 WebSocket 断开
         再连上，重连时按此刻的语言回放字幕、报警、弹幕（server._ws），重载那一两秒里来的报警照样补进去。
@@ -1340,9 +1340,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if closed is not None:
             await self._settle_audit_incident(closed)
         if closed_transcript:
-            await self._publish_transcripts()   # 设置行的「存了几场」：这一场此刻才算数
+            await self._publish_transcripts()   # 「记录与系统」里字幕记录那一行的「存了几场」：这一场此刻才算数
         if closed is not None:
-            self._kick_recap_summary()          # 设置行「每场回顾」的摘要：这一场此刻才算数（字幕记录关没关成都要更新）
+            self._kick_recap_summary()          # 「记录与系统」里「每场回顾」那一行的摘要：这一场此刻才算数（字幕记录关没关成都要更新）
         # 旧任务可能超时没走到 _end_session（识别线程停不下来），这里也撤一次
         await self._clear_ongoing_incidents()
         await self._settle_engine_incident()
@@ -1563,7 +1563,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
         「没有读到 TikTok 登录」那一条：记下关掉的是哪种观察（_login_obs，挂出时记的），之后的解析看到同样的观察、
         又拿到了流地址，就不再挂（_sync_login_incident）。只记在内存里：程序重开后照常挂一次。「系统拒绝读取」
-        那种的步骤在「记录与系统 > 启动自检」的「浏览器登录态」一行里还有（直播中设置分组收着，停下来才看得见）。"""
+        那种的步骤在「记录与系统 > 启动自检」的「浏览器登录态」一行里还有（直播中首页隐藏着，停下来才看得见）。"""
         try:
             key = str(key or "")
             if key not in self.DISMISSABLE_INCIDENTS:
@@ -2433,8 +2433,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             closed_transcript = self._close_transcript(target)   # 只关本场自己的那份（my_audit 的道理）
             await self._settle_audit_incident(target)
             if closed_transcript:
-                await self._publish_transcripts()   # 设置行的「存了几场」：这一场此刻才算数
-            self._kick_recap_summary()              # 设置行「每场回顾」的摘要，同上：_close_transcript 返回 False 也更新
+                await self._publish_transcripts()   # 「记录与系统」里字幕记录那一行的「存了几场」：这一场此刻才算数
+            self._kick_recap_summary()              # 「记录与系统」里「每场回顾」那一行的摘要，同上：_close_transcript 返回 False 也更新
         if ending is not None:
             self._forget_ending(ending[0], ending)   # 写完了。中途抛出（被取消）就留着：_stop_locked 代写时还要用
         if still_current:
@@ -5507,7 +5507,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._audit_pull("deferred", model)
             await self.server.broadcast({"type": "notice", "text": text})
         else:
-            await self._say_engine_pending(model)           # 下好之前用谁，说一句，也留在设置里
+            await self._say_engine_pending(model)           # 下好之前用谁，说一句，也留在字幕卡片里
             if hasattr(self, "_bg_tasks"):
                 self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
         await self._publish_engine()
@@ -5965,7 +5965,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if fallback is None:
                 self._engine_incident_up = True
                 self._engine_rejection = {"what": what, "status": status}   # 停止时改写用
-                # 这一族提示在直播中挂着，而设置分组直播中整块收起：叫人去换引擎、填密钥之前先说「停止」
+                # 这一族提示在直播中挂着，而直播中首页整块隐藏：叫人去换引擎、填密钥之前先说「停止」
                 # （专家审查 U4）。位置一律写「字幕 > 翻译引擎」（V5，docs/i18n-style.md §1.3）
                 await self._incident(
                     self.ENGINE_INCIDENT, "error",
@@ -6277,7 +6277,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             await old.close()
         except Exception:
             pass
-        # 这句在直播中出现，设置分组那时收起着：先说「停止」（专家审查 U4，同 _note_engine_failure）
+        # 这句在直播中出现，首页那时是隐藏的：先说「停止」（专家审查 U4，同 _note_engine_failure）
         back = (L("点「停止」后在「字幕 > 翻译引擎」里换好模型、重选 {} 即可回来。",
                   "To switch back, click Stop, change the model in Captions > Translation "
                   "Engine, then choose {} again.") if status == 404

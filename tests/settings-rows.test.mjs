@@ -1,4 +1,4 @@
-// 设置分组（自检 / 引擎 / 报警）几行的纯逻辑契约测试。照 tests/follow.test.mjs /
+// 模块卡片和「记录与系统」（自检 / 引擎 / 报警）几行的纯逻辑契约测试。照 tests/follow.test.mjs /
 // tests/brand.test.mjs 的加载方式（node:test，零 npm 依赖）。
 //
 // 覆盖的是 engineer.md #4 点名的那批行为：自检失败自动展开、手动收起后 hello

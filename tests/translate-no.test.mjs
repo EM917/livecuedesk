@@ -437,7 +437,7 @@ test("桌面：弹幕留意——昵称、账号是名字，原文、译文、�
   const mk = byClass(page.el("guard-marked"), "guard-mk-row");
   assert.deepEqual(nameTexts(mk), ["李四", "@lisi_demo"]);
   assert.equal(kind(byClass(mk, "gmk-meta")), null);
-  // 设置行里的名单标题：「关注名单 · @主播」只有主播名是名字
+  // 弹幕留意卡片展开区里的名单标题：「关注名单 · @主播」只有主播名是名字
   assert.deepEqual(nameTexts(page.el("guard-marked-heading")), ["@luna_demo"]);
   assert.equal(page.el("guard-marked-heading").textContent, "关注名单 · @luna_demo");
   // 原来整句「开启 · 只用规则 · 关注 1 人」在行右边的摘要里：第三步起开关在卡片状态字上，其余在卡片第二行

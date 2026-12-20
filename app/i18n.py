@@ -355,7 +355,7 @@ def set_choice(choice):
 
 def config_info():
     """并进 server.config 的语言字段（只在 enabled() 时并入，spec §3.5）。
-    ui_lang_system 是「跟随系统」此刻会解析成的语言（检测失败就是 zh），供设置行摘要用。"""
+    ui_lang_system 是「跟随系统」此刻会解析成的语言（检测失败就是 zh），供「记录与系统」里「界面语言」那一行的摘要用。"""
     return {"ui_lang": _state["lang"], "ui_lang_setting": _state["choice"],
             "ui_lang_system": _state["system"] or ZH, "ui_lang_available": enabled(),
             "ui_lang_locked": _state["override"] is not None}
@@ -506,7 +506,7 @@ DATA_ONLY = frozenset({
     # 文案在前端按代码映射。config 里的 flash_sale 键同理，不登记成界面字段。flash_control_result
     # （开始、停止、继续的结果）只带动作、ok 和代码
     "flash_sale", "flash_control_result",
-    # 设置里「每场回顾」（app/pipeline_recap.py）：只带数字、代码、时间和截短的商品名，没有界面散文；
+    # 「记录与系统」里「每场回顾」（app/pipeline_recap.py）：只带数字、代码、时间和截短的商品名，没有界面散文；
     # config 里的 recap_summary 键同理，不登记成界面字段
     "recap",
 })

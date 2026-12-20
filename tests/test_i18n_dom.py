@@ -694,7 +694,7 @@ def test_home_model_row_fits_on_one_line(dom, name):
 
 @needs_chrome
 def test_guard_scenario_clicks_took_effect(dom):
-    """弹幕留意的场景：点击没点到的话，展开后才有的文字就没被扫到而扫描照样绿。设置行展开了；
+    """弹幕留意的场景：点击没点到的话，展开后才有的文字就没被扫到而扫描照样绿。弹幕留意卡片展开了；
     直播中状态行里的留意条出现、红条和琥珀和关注的人都画到弹幕栏里、「留意」页在正确的页签；熔断的场景有重新启用按钮。"""
     home = dom.scan("home-guard")["dom"]
     assert _expanded(home, "guard-head"), "设置行没展开"

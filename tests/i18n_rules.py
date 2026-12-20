@@ -1,15 +1,28 @@
 """英文界面几道机械检查用的规则表（G2–G5 与无损证明），只放数据，不放逻辑。
 
 检查逻辑在 tools/i18n_pairs.py（抽对、G2 成对、G3 同中文→同英文、G4 覆盖、G5 静态页）
-和 tools/i18n_strip_check.py（剥回中文与基点比）。文案本身怎么写见 docs/i18n-style.md。
+和 tools/i18n_strip_check.py（剥回中文与基点比）；R13–R16（标点、Title Case、&、数字和单位）
+在 tests/test_i18n_style_rules.py，抽英文臂用的是同一套 tools/i18n_pairs.py。术语（中文词 → 英文词、
+不许用的写法）在 tests/i18n_terms.tsv。
 
 改这里任何一张表都要写理由：例外清单每一项都是「中文臂 → 为什么可以」，
-不许为了让检查变绿而放宽正则。"""
+不许为了让检查变绿而放宽正则。
+
+写英文界面字的几句判断（写不成检查，机器查不到，改字时自己对一遍；能查的都在下面的表里）：
+- 先说看到了什么，再说能做什么。原因只写程序真的观察到的，没观察到的不写（CLAUDE.md 第八条，英文同样适用）。
+  中文里「可能是 A，或 B」这种猜原因的，英文改写成让用户去核对的动作；may 只用来说将来可能发生的事，不用来解释原因。
+- 语气要平：不怪用户（写 “This isn’t a live link or username.”，不写 “You entered an invalid URL”），
+  不替用户下结论，不写 Oops / Sorry / please，不用感叹号（后几样 R13 查字样）。
+- 错误和提示按这个顺序，没有的部分就跳过：发生了什么（主语是那个东西，不是用户）→ 影响到什么、没影响到什么
+  → 程序正在自己做什么 → 你可以做什么（祈使句，动词开头）→ 技术细节放最后（Details: …）。不加 Error: 前缀。
+- 一个概念只用一个词；整句写成一个带命名占位符的模板，不拼接，计数用 LN()；数据（@用户名、品牌名、词表内容、
+  文件名、HTTP 状态码、模型名、终端输出）原样保留，不翻译。
+- 图标按钮的 aria-label 就写它的名字（Close、Show comments）；读屏用的级别说明写成 “ (warning)” / “ (failed)”。"""
 import re
 
 # ---- 抽对范围 ----------------------------------------------------------------------------
 # 生产代码里可能上界面的文件。tests/ 不在内：测试里故意写坏的对是夹具；
-# tools/ 只在终端里跑（CLI 不英文化，见 docs/i18n-style.md §0）。
+# tools/ 只在终端里跑（CLI 不英文化）。
 PAIR_SOURCES = ("main.py", "app/*.py", "web/*.js", "web/*.html")
 
 # ---- R8：不翻的中文 -----------------------------------------------------------------------
@@ -129,7 +142,7 @@ DATA_TEXT_CLASS = "i18n-data"
 
 # ---- R6：句子里引用的按钮与界面元素名 ----------------------------------------------------
 # 中文臂里写了「X」、X 在表里，英文臂就必须以整词出现 UI_NAMES[X]（英文里不加引号）。
-# 只收英文名已经在 docs/i18n-style.md 里定死的；有歧义的（「关闭」：Off / Close）不收。
+# 只收英文名已经定死的（术语见 tests/i18n_terms.tsv）；有歧义的（「关闭」：Off / Close）不收。
 UI_NAMES = {
     "开始翻译": "Start",
     "开始": "Start",
@@ -192,7 +205,7 @@ UI_NAMES = {
 # 产品名映射：中文臂含前者，英文臂必须含后者
 PRODUCT_NAME = ("LiveCueDesk", "LiveCueDesk")
 
-# ---- 禁用词两级（CLAUDE.md 第八条；docs/i18n-style.md §2.6） ------------------------------
+# ---- 禁用词两级（CLAUDE.md 第八条）：下面两条正则就是规则本身 ------------------------------
 # 第一级「标签词」：全仓英文臂都查。放过产品术语 banned term / Banned-Term List。
 EN_LABELS = re.compile(
     r"(?i)\b(age|aged|age[- ]restrict\w*|rate[- ]?limit\w*|throttl\w*"
@@ -240,21 +253,84 @@ EN_WORD_EXCEPTIONS = {}
 # 中文臂 → 理由。同一句中文在不同位置确实该译成不同英文时才登记。
 SAME_ZH_DIFFERENT_EN = {
     "关闭": "状态读作 Off（设置行摘要、同看开关），窗口按钮读作 Close（关窗确认框）",
-    "浮窗": "全称读作 Floating Window；状态条上那颗小格的简称读作 Float（只此一处，docs/i18n-style.md §1.3）。"
+    "浮窗": "全称读作 Floating Window；状态条上那颗小格的简称读作 Float（只此一处，tests/float-button.test.mjs 钉着）。"
             "中文的简称和全称本来就是同一个词",
-    "闪购": "全称读作 Flash Sale；状态条上那颗小格的简称读作 Flash（只此一处，docs/i18n-style.md §1.3）。"
+    "闪购": "全称读作 Flash Sale；状态条上那颗小格的简称读作 Flash（只此一处，tests/flash-button.test.mjs 钉着）。"
             "中文的简称和全称本来就是同一个词",
     "违禁词报警": "功能名和按钮、标题读作 Banned-Term Alerts（Title Case）；首页小结卡片和每场回顾里的行名读作 "
                   "Banned-term alerts（句首大写，和同一排的 Length / Heard / Interruptions 一个写法，"
-                  "docs/i18n-style.md §3 #190）。中文是同一个词，只有英文的大小写写法不同（2026-12-18 设计把行名的中文"
+                  "tests/recap.en.test.mjs 钉着）。中文是同一个词，只有英文的大小写写法不同（2026-12-18 设计把行名的中文"
                   "从「违禁词提醒」改成「违禁词报警」，英文不动）",
     "最近一场": "首页小结卡片的标题读作 Latest Session（Title Case，是标题）；每场回顾那一行右边的摘要读作 "
-                "Latest session（句首大写，是行内的小字，docs/i18n-style.md §3 #188）。中文是同一个词，"
+                "Latest session（句首大写，是行内的小字，tests/recap.en.test.mjs 钉着）。中文是同一个词，"
                 "只有英文的大小写写法不同（2026-12-18 设计把卡片标题的中文从「上一场直播」改成「最近一场」）",
     "；": "把几条完整的句子连起来时读作 '. '（自检行的 notes、弹幕被拒后的更新检查结果），"
-          "照 docs/i18n-style.md §2.2 拆句；只有在冒号或括号后面逐条列「名字：原因」时读作 '; '"
+          "照拆句的规矩（英文不用分号）；只有在冒号或括号后面逐条列「名字：原因」时读作 '; '"
           "（磁盘「未删除」清单、浏览器登录的观察、没过安全校验的解析层），"
           "改成句号会让后面几条脱离冒号，读不出还是同一张清单",
+}
+
+# ---- R13–R16：英文界面字的写法（tests/test_i18n_style_rules.py 执行） ---------------------------
+# 都是字样检查，挡不住存心绕的；查的是 tools/i18n_pairs.py 抽出来的每一个英文臂（Python 的 L()/LN()、
+# JS 的 L()/LN()、HTML 的 data-en*）。格式字段 {…} 先统一成 {}。第四个值 True 的检查要看「变量旁边的字符」，
+# JS 里变量不在抽出来的字里（相邻的字被拼在一起），所以带变量的 JS 英文臂跳过这一类。
+# 每一项：(说明, 命中就报的正则, 先从文字里去掉的正则或 None, 带变量的 JS 英文臂要不要跳过)。
+# 中文标点、中文字不许进英文臂，早就由 tools/i18n_pairs.py 的 R3 查（CJK 范围含全角和 「」），不在这里重复。
+
+# R13 标点：省略号用单字符 …（前面不加空格）；用弯引号和弯撇号（命令行原样的地方登记）；不用感叹号；
+# 破折号不带空格；括号前面有空格、括号里侧没有；不写 please / simply / successfully / Oops / Sorry。
+R13_CHECKS = (
+    ("三个点要写成单字符 …", re.compile(r"\.\.\."), None, False),
+    ("省略号前面不加空格", re.compile(r"\s…"), None, False),
+    ("引号和撇号要用弯的（“ ” ’）", re.compile(r"[\"']"), None, False),
+    ("不用感叹号", re.compile(r"!"), None, False),
+    ("破折号 — 两边不加空格", re.compile(r"\s—|—\s"), None, False),
+    ("不写 please / simply / successfully / Oops / Sorry",
+     re.compile(r"(?i)\b(?:please|simply|successfully|oops|sorry)\b"), None, False),
+    ("括号前面要有空格", re.compile(r"[\w}]\("), None, True),
+    ("括号里侧不加空格", re.compile(r"\( | \)"), None, True),
+)
+
+# R14 按钮和标题要 Title Case（实词首字母大写；小词在中间可以小写；括号里的补充说明小写开头；
+# 专有名词保留原写法）。只查认得出的地方：这几种 HTML 元素的 data-en，以及上面 UI_NAMES 的英文值。
+# JS 里拼出来的按钮字认不出，不查。
+TITLE_CASE_TAGS = ("button", "h1", "h2", "h3", "h4", "h5", "h6")
+TITLE_SMALL_WORDS = frozenset({"a", "an", "the", "and", "or", "but", "to", "in", "on", "of", "for",
+                               "with", "from", "by", "at"})
+TITLE_KEEP_LOWER = frozenset({"ffmpeg", "yt-dlp", "iPhone", "iOS", "macOS"})
+
+# R15 &：只在照抄苹果系统原名时用（Privacy & Security），其余写 and；不写 and/or。
+R15_CHECKS = (
+    ("& 只在 Privacy & Security 里用，其余写 and", re.compile(r"&"), re.compile(r"Privacy & Security"), False),
+    ("不写 and/or", re.compile(r"(?i)\band/or\b|\bor/and\b"), None, False),
+)
+
+# R16 数字和单位：数字和单位之间留一个空格（120.0 GB、12 sec），百分号紧贴数字（82%）；
+# 单位缩写只用 sec / min / hr，不加 s；四位以上的数字要有千位逗号（1,234）。
+# 错误码（code 4003110）、年份、端口（前面是冒号）不是数量，不查。
+R16_CHECKS = (
+    ("数字和单位之间要有空格", re.compile(
+        r"[\d}](?:GB|MB|KB|TB|ms|secs?|mins?|hrs?|seconds?|minutes?|hours?)\b"), None, True),
+    ("百分号紧贴数字，前面不留空格", re.compile(r"[\d}] %"), None, True),
+    ("单位缩写不加 s（sec、min、hr）", re.compile(r"[\d}] ?(?:secs|mins|hrs)\b"), None, True),
+    ("四位以上的数字要有千位逗号", re.compile(r"(?<![\w.,:#{-])\d{4,}(?![\w,])"),
+     re.compile(r"\bcode \d+|\b(?:19|20)\d\d\b"), False),
+)
+
+STYLE_CHECKS = {"R13": R13_CHECKS, "R15": R15_CHECKS, "R16": R16_CHECKS}
+
+# R13、R15、R16 的例外：规则号 → {中文臂（Pair.zh_key）→ 理由}。例外必须还在被用到（过期的登记会让测试红）。
+STYLE_EXCEPTIONS = {
+    "R13": {
+        '在 PowerShell 里执行：& "{}" -m pip install{} "{}"{}':
+            "整句是一条要用户原样复制的命令行，直引号是命令本身的写法，改成弯引号会让命令跑不起来",
+        '在终端里执行："{}" -m pip install{} "{}"{}':
+            "同上：给 Terminal 的 pip 命令行，直引号原样保留",
+    },
+    "R15": {
+        '在 PowerShell 里执行：& "{}" -m pip install{} "{}"{}':
+            "& 是 PowerShell 的调用运算符，是命令行的一部分，不是「和」",
+    },
 }
 
 # ---- R2：英文可以少引用中文里的变量（只限 JS，逐条登记） ------------------------------------
@@ -264,7 +340,7 @@ SAME_ZH_DIFFERENT_EN = {
 R2_EN_OMITS = {
     "再点一次：改听 @（停止监听 @）": "换主播的武装态：@A 已经写在上面的副标题里（Now monitoring @A. "
                                   "Nothing changes until you confirm.），英文只说改听谁，按钮才放得下"
-                                  "（docs/i18n-style.md #75、§4.3 R3）",
+                                  "（tests/switch.en.test.mjs 钉着按钮字）",
 }
 
 # ---- R12：中文恒等函数 ------------------------------------------------------------------

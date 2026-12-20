@@ -118,7 +118,7 @@ function alertTierText(tier) {
 /* 「回到最新」按钮上的字。翻上去看的时候，新来的行不会把视野拉走，但得让人知道下面攒了多少没看的：
  * 「回到最新 · 12 条新字幕」。n 是翻上去之后新来的条数（回放的不算）；0、负数、不是数字时只写按钮
  * 本来的名字。字幕和弹幕各一个函数：英文的名词和单复数都不同（caption / comment），整句写成模板，
- * 不拼接（英文语序不同，拼出来不通） */
+ * 不拼接 */
 function jumpLatestCaptionsText(n) {
   var k = Math.floor(Number(n));
   if (!(k > 0)) return L("回到最新", "Jump to Latest");

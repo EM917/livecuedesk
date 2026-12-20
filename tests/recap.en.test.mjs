@@ -1,6 +1,6 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 「记录与系统」里「每场回顾」的英文（web/recap.js）。中文断言在 tests/recap.test.mjs。
-// 术语见 `tests/i18n_terms.tsv`（每场回顾、断了几次、闪购续开、违禁词报警；Session Recap、interruption、
+// 术语见 `tests/i18n_terms.tsv`（每场回顾、中断、闪购续开、违禁词报警；Session Recap、interruption、
 // Renewed once / Renewed {n} times、Flash Sale、Banned-term alerts）；每一句都不许剩中文、不许有没填的占位符，也不许出现 EN_LABELS 的标签词或猜原因的词。
 import { test } from "node:test";
 import assert from "node:assert/strict";

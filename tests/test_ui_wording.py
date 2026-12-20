@@ -125,7 +125,7 @@ def test_the_old_path_pattern_catches_what_it_should_and_lets_system_settings_th
 
 
 def test_the_exact_tier_is_called_jingque_on_both_pages():
-    # 分级：精确 / 变体 / 疑似（术语见 `tests/i18n_terms.tsv`：分级）。「命中」留给 match，不当分级名
+    # 分级：精确 / 变体 / 疑似（术语见 `tests/i18n_terms.tsv`：精确、变体、疑似（分级））。「命中」留给 match，不当分级名
     tiers = [p for p in PAIRS if p.ens == ["Exact"]]
     assert {p.path for p in tiers} >= {"web/live-ui.js", "web/viewer.js"}
     assert {p.zh for p in tiers} == {"精确"}, [_where(p) for p in tiers]

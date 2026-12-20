@@ -616,7 +616,7 @@ def test_browser_login_scope_reads_after_any_observation(monkeypatch, tmp_path):
     assert OBSERVED + scope in details
     assert ("Didn’t find Chrome, Safari, or another browser with a TikTok sign-in the app can "
             "use" + scope) in details
-    # 「登录」这个动作全仓只用 sign in / sign-in（术语见 `tests/i18n_terms.tsv`：登录）
+    # 「登录」这个动作全仓只用 sign in / sign-in（术语见 `tests/i18n_terms.tsv`：登录（动作））
     assert not [d for d in details if "log in" in d.lower() or "login" in d.lower()], details
 
 

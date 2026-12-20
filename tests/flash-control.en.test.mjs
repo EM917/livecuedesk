@@ -1,6 +1,6 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 闪购浮层顶部那一排（开始、停止、继续）、指令结果、开始后的过渡、不续开原因的英文（web/flash.js）。
-// 中文断言和规则本身在 tests/flash-control.test.mjs。术语见 `tests/i18n_terms.tsv`（开始 / 停止 / 继续、控制密钥；
+// 中文断言和规则本身在 tests/flash-control.test.mjs。术语见 `tests/i18n_terms.tsv`（再点一次开始、停止闪购、继续、控制密钥；
 // Start / Stop / Resume、Click Again to Start、control key、not renewed）：按钮 Title Case（tests/i18n_rules.py 的 R14），状态语 sentence case，
 // 整句带句号，数字和单位之间一个空格（2 sec、30 sec，tests/i18n_rules.py 的 R16）。每一句都不许剩中文、不许有没填的占位符、不许出现 EN_LABELS 的标签词。
 import { test } from "node:test";

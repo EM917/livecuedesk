@@ -1,5 +1,5 @@
 // i18n: done
-/* 顶栏「闪购」按钮和浮层的前端（web/flash.js）：文案、判断、渲染浮层的 DOM。
+/* 闪购的前端（web/flash.js）：首页「闪购」卡片、直播中顶栏的小格和点开的面板；文案、判断、渲染面板的 DOM。
  * 后端（app/pipeline_flash.py）每 3 秒查一次本机闪购助手的 /status，规整成一份只带代码、数字和闪购助手原话的
  * 状态（hello 的 config.flash_sale，变化时再推一条 type:"flash_sale"）；文案全在这里按代码映射，中英成对写
  * （术语见 `tests/i18n_terms.tsv`：闪购）。

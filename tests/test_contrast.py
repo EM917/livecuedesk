@@ -403,7 +403,7 @@ def test_phone_control_edges_and_lamps_reach_3_to_1_on_every_surface(dark):
             assert got >= 3, "{} 在 {} 上只有 {:.2f}:1（{}）".format(fg, bgname, got, "深色" if dark else "浅色")
 
 
-# ---- 顶栏「闪购」按钮的提醒态与浮层里的黄字（变色规则见 app/flash_sale.py attention()） -------------------------------------------
+# ---- 顶栏「闪购」按钮的提醒态与浮层里的黄字（变色规则见 web/flash.js flashButtonState；后端那一半在 app/flash_sale.py attention()） -------------------------------------------
 # 界面换新配色后：按钮要人处理时不再有黄底，字回 --text，右上角的 7px 小圆点用 --attention（形状和颜色一起变）；
 # 浮层里「要处理」的主句、已停止的药丸是 --attention 字配浮层底。文字 4.5:1，小圆点 3:1（WCAG 1.4.11）
 

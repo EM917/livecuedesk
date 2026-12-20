@@ -778,7 +778,8 @@ def test_flash_data_never_goes_through_innerHTML():
 # 别的脚本（app.js、viewer.js、i18n.js、index.html 里的内联脚本……）也不许把变量塞进 innerHTML：闪购助手来的商品名、记录正文
 # 可能先被取进一个变量、下一行再塞进去，上面「同一行写了闪购名字」的检查看不见。所以别的脚本里 innerHTML / outerHTML 只许赋空串，
 # 外加下面逐处放行的几处写死的内容；别的「按 HTML 解释」的写法（insertAdjacentHTML、document.write、srcdoc、DOMParser……）一处都不许有。
-# 字样检查，挡不住存心绕的（比如拿字符串拼出属性名再取）。
+# 字样检查，挡不住存心绕的（比如拿字符串拼出属性名再取，或写成 ||=、??=、Object.assign(el, {innerHTML: t})）。
+# 检查是逐行看的：赋值折成几行时只看第一行（放行的那一处后面接着的几行是写死的字）。
 
 HTML_ASSIGN = re.compile(r"\.(?:innerHTML|outerHTML)\s*[+|]?=(?!=)\s*(?P<rhs>[^;\n]*)")
 HTML_SINKS_OTHER = re.compile(r"\b(?:insertAdjacentHTML|createContextualFragment|parseFromString|setHTMLUnsafe|parseHTMLUnsafe)\b"
@@ -790,7 +791,7 @@ ALLOWED_HTML_ASSIGNMENTS = [
     ("viewer.js", 'el.innerHTML = el.getAttribute("data-en-html")', "同上（手机同看页）"),
     ("viewer.js", "dismissBtn.innerHTML = ICON_XMARK", "写死的叉号图标（viewer.js 里 ICON_XMARK 是一整段写死的 svg）"),
     ("app.js", "scIcon.innerHTML = SC_ICON_SVG[state] || SC_ICON_SVG.checking", "自检图标：SC_ICON_SVG 是 app.js 里写死的几段 svg，下标是自检状态码"),
-    ("index.html", "__note.innerHTML = ", "直接打开页面文件时那段写死的说明（含中英文，没有任何运行时的内容）"),
+    ("index.html", '__note.innerHTML = "<b>请不要直接打开这个文件</b><br>" +', "直接打开页面文件时那段写死的说明（含中英文，没有任何运行时的内容）"),
 ]
 
 

@@ -1122,7 +1122,7 @@ class StatusTracker:
         - page：连上读懂了，但 page 不是契约里的代码（PAGE_CODES；缺了也算）。
         后两条挡的是 9334 上碰巧回了一个 JSON 对象的别的服务：normalize 收任何对象，{"status":"ok"} 甚至 {} 也算
         「连上并读懂了」，契约的回话却一定带 schema=1 和七个 page 代码之一。挡不住存心冒充的进程（照着契约回就是了），
-        见 app/pipeline_flash.py 文件头「控制谁能发」。代价：闪购助手以后改了 schema、加了 page 代码，控制会一直 no_status，直到这里跟上
+        见 app/pipeline_flash.py 文件头「控制（_flash_control）谁能发」。代价：闪购助手以后改了 schema、加了 page 代码，控制会一直 no_status，直到这里跟上
         （终端那一行带着原因；schema 不是 1 另有一行）。"""
         if not self.last_ok():
             return "not_ok"

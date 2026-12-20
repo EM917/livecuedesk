@@ -886,7 +886,7 @@ def with_fields(name, **fields):
 def test_control_needs_a_status_that_looks_like_the_helpers(raw, why):
     """发控制指令（带着密钥）之前看的 control_refusal：除了刚刚连上并读懂了（not_ok 那一半见上一条），还要 schema 是 1、
     page 是契约里的七个代码之一。normalize 收任何 JSON 对象，{} 也算「连上了」：没有这两条，9334 上碰巧回 JSON 的
-    别的服务就拿得到密钥。存心照着契约回的进程挡不住（见 app/pipeline_flash.py 文件头「控制谁能发」）。"""
+    别的服务就拿得到密钥。存心照着契约回的进程挡不住（见 app/pipeline_flash.py 文件头「控制（_flash_control）谁能发」）。"""
     tracker = fs.StatusTracker()
     assert tracker.control_refusal() == "not_ok"                    # 还没查过
     track(tracker, sample("idle"), mono=0.0)

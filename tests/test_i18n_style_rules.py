@@ -5,6 +5,8 @@
 不另写一套正则去抓英文界面字。
 
 都是字样检查，挡不住存心绕的（比如把省略号拆成两个字符、把数字写成英文单词）。
+闪购用户脚本（flash/tiktok-flash-sale-autoroll.user.js）的英文自带一张表、不走 L()，这几条检查管不到它，
+它由 tests/flash-panel-look.test.mjs 钉着。
 Python 与 HTML 的英文臂里变量是 {} 占位符，看得见；JS 的英文臂里变量不在文字里，
 所以「要看变量旁边字符」的几条（括号前后的空格、数字和单位）对带变量的 JS 英文臂跳过。
 
@@ -36,8 +38,8 @@ def _english_arms(pair):
     return arms
 
 
-def text_problems(rule, text, sees_fields=True):
-    """一句英文在 R13 / R15 / R16 里的违例说明（列表，空表示过）。"""
+def labelled_problems(rule, text, sees_fields=True):
+    """[(哪一条检查的说明, 违例说明)]，空表示过。"""
     text = _FIELD.sub("{}", text)
     out = []
     for label, rx, ignore, needs_fields in rules.STYLE_CHECKS[rule]:
@@ -46,29 +48,34 @@ def text_problems(rule, text, sees_fields=True):
         probe = ignore.sub("", text) if ignore else text
         m = rx.search(probe)
         if m:
-            out.append("{}（{!r}）".format(label, m.group()))
+            out.append((label, "{}（{!r}）".format(label, m.group())))
     return out
 
 
+def text_problems(rule, text, sees_fields=True):
+    """一句英文在 R13 / R15 / R16 里的违例说明（列表，空表示过）。"""
+    return [msg for _label, msg in labelled_problems(rule, text, sees_fields)]
+
+
 def style_violations(pairs, rule):
-    """[(路径, 行, 中文臂, 说明)]，还没扣掉例外登记。"""
+    """[(路径, 行, 中文臂, 哪一条检查, 说明)]，还没扣掉例外登记。"""
     out = []
     for p in pairs:
         if p.problem:
             continue
         for en, sees in _english_arms(p):
-            for msg in text_problems(rule, en, sees):
-                out.append((p.path, p.line, p.zh_key, "{}：{!r}".format(msg, en[:70])))
+            for label, msg in labelled_problems(rule, en, sees):
+                out.append((p.path, p.line, p.zh_key, label, "{}：{!r}".format(msg, en[:70])))
     return out
 
 
 def _unexcused(pairs, rule):
     allowed = rules.STYLE_EXCEPTIONS.get(rule, {})
-    return [v for v in style_violations(pairs, rule) if v[2] not in allowed]
+    return [v for v in style_violations(pairs, rule) if (v[2], v[3]) not in allowed]
 
 
 def _show(violations):
-    return "\n".join("{}:{}  {}".format(path, line, msg) for path, line, _zh, msg in violations)
+    return "\n".join("{}:{}  {}".format(v[0], v[1], v[4]) for v in violations)
 
 
 # ---- Title Case --------------------------------------------------------------------------
@@ -117,11 +124,12 @@ def test_the_extraction_finds_what_the_style_checks_need():
     # 防空转：抽取坏了，下面几条全仓检查会静默变成「什么都没查、全过」
     pairs = _all_pairs()
     arms = [en for p in pairs if not p.problem for en, _ in _english_arms(p)]
-    assert len(pairs) >= 1500, len(pairs)
-    assert len(arms) >= 1500, len(arms)
+    # 只读扫描的真数：1587 对、1661 个英文臂、230 个 HTML 对、43 个按钮和标题、51 条 UI_NAMES；下限留约一成余量
+    assert len(pairs) >= 1430, len(pairs)
+    assert len(arms) >= 1490, len(arms)
     assert sum(p.lang == "html" for p in pairs) >= 200
-    assert len(_button_and_heading_texts()) >= 40
-    assert len(rules.UI_NAMES) >= 50
+    assert len(_button_and_heading_texts()) >= 35
+    assert len(rules.UI_NAMES) >= 40
 
 
 def test_r13_punctuation_in_english_ui_text():
@@ -131,7 +139,10 @@ def test_r13_punctuation_in_english_ui_text():
 
 def test_r14_buttons_and_headings_are_title_case():
     items = _button_and_heading_texts()
-    assert len(items) >= 40, len(items)                                 # 防空转
+    assert len(items) >= 35, len(items)                                 # 防空转
+    ended = ["{}:{} <{}> {!r}".format(path, line, tag, text) for path, line, tag, text in items
+             if text.rstrip()[-1:] in ("…", ".")]
+    assert not ended, "{}：{}".format(rules.R13_NO_END_MARK, "; ".join(ended))
     bad = ["{}:{} <{}> {!r} 里小写开头的词 {}".format(path, line, tag, text, title_case_problems(text))
            for path, line, tag, text in items if title_case_problems(text)]
     bad += ["tests/i18n_rules.py UI_NAMES {!r} -> {!r} 里小写开头的词 {}".format(
@@ -155,10 +166,12 @@ def test_every_registered_exception_is_still_needed():
     pairs = _all_pairs()
     for rule, table in rules.STYLE_EXCEPTIONS.items():
         assert rule in rules.STYLE_CHECKS, rule
-        hit = {v[2] for v in style_violations(pairs, rule)}
-        for zh, reason in table.items():
-            assert reason.strip(), "例外要写理由：{!r}".format(zh)
-            assert zh in hit, "{} 的例外 {!r} 已经没有违例了，删掉这条登记".format(rule, zh)
+        hit = {(v[2], v[3]) for v in style_violations(pairs, rule)}
+        labels = {c[0] for c in rules.STYLE_CHECKS[rule]}
+        for key, reason in table.items():
+            assert reason.strip(), "例外要写理由：{!r}".format(key)
+            assert key[1] in labels, "{} 没有这一条检查：{!r}".format(rule, key[1])
+            assert key in hit, "{} 的例外 {!r} 已经没有违例了，删掉这条登记".format(rule, key)
 
 
 # ---- 夹具：每条规则真的会拦，该放的会放 ------------------------------------------------------
@@ -166,7 +179,7 @@ def test_every_registered_exception_is_still_needed():
 _BAD = {
     "R13": ["Connecting...", "Connecting …", 'Click "Start"', "Don't stop", "Stopped!",
             "Stopped — see below", "Please wait", "Oops, that failed", "Spanish + English(default)",
-            "Spanish + English ( default )"],
+            "Spanish + English ( default )", "Error: it failed"],
     "R15": ["Terms & Conditions", "Pick one and/or both"],
     "R16": ["Free 120GB", "Waited 12sec", "Waited {}min", "Progress 82 %", "Waited 5 mins",
             "Downloaded 12000 items"],
@@ -188,6 +201,16 @@ def test_each_rule_catches_its_bad_samples_and_lets_the_good_ones_through():
         for text in samples:
             assert not text_problems(rule, text), "{} 不该拦：{!r} -> {}".format(
                 rule, text, text_problems(rule, text))
+
+
+def test_an_exception_only_releases_the_one_check_it_names():
+    # 登记的是（中文臂，哪一条检查）：pip 那句再塞个感叹号，照样报
+    zh = '在终端里执行："{}" -m pip install{} "{}"{}'
+    en = 'run this in Terminal: "{}" -m pip install{} "{}"{}'
+    py = lambda text: P.python_pairs("app/example.py", "x = L({!r}, {!r})\n".format(zh, text))   # noqa: E731
+    assert style_violations(py(en), "R13"), "防空转：直引号本来就报"
+    assert not _unexcused(py(en), "R13")
+    assert [v[3] for v in _unexcused(py(en + "!"), "R13")] == ["不用感叹号"]
 
 
 def test_js_english_with_variables_skips_the_neighbour_character_checks_only():
@@ -237,8 +260,15 @@ def test_chinese_punctuation_in_english_is_caught_by_the_existing_r3_rule():
 # 英文句子比中文长 1.5–2 倍、一个英文字符比一个汉字窄得多：按字符数在 JS 里截断，英文会在半截处被砍掉，
 # 中文却一点不受影响。要截，就写 CSS（省略号、限制行数），不要在脚本里数字符。
 
+_CUT = r"\.(?:slice|substring|substr)\(\s*0\s*,(?:[^()]|\([^()]*\))*\)"
+_DOTS = r"(?:…|\\u2026|\\u\{2026\}|\.\.\.)"
 _JS_CUTS_AND_ADDS_ELLIPSIS = re.compile(
-    r"\.(?:slice|substring|substr)\(\s*0\s*,[^)]*\)\s*\+\s*[\"'`](?:…|\.\.\.)")
+    _CUT + r"\s*\+\s*[\"'`]" + _DOTS                      # s.slice(0, n) + "…"，含 "\u2026" 写法
+    + r"|`[^`]*\$\{[^}]*" + _CUT + r"[^}]*\}" + _DOTS)      # `${s.slice(0, n)}…`
+
+
+def _is_comment_line(line):
+    return line.lstrip().startswith(("//", "*", "/*"))
 
 
 def test_no_web_script_cuts_text_by_character_count_and_adds_an_ellipsis():
@@ -246,12 +276,17 @@ def test_no_web_script_cuts_text_by_character_count_and_adds_an_ellipsis():
     assert len(scripts) >= 15, scripts                                  # 防空转：脚本真的找到了
     bad = ["{}:{}".format(path.name, n) for path in scripts
            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-           if _JS_CUTS_AND_ADDS_ELLIPSIS.search(line)]
+           if not _is_comment_line(line) and _JS_CUTS_AND_ADDS_ELLIPSIS.search(line)]
     assert not bad, "这些地方在 JS 里按字符数截断再补省略号，改成 CSS 截断：" + ", ".join(bad)
 
 
 def test_the_ellipsis_cut_check_catches_the_usual_spellings():
-    for line in ('x = text.slice(0, 80) + "…";', "x = t.substring(0, 80) + '...';", "x = a.slice(0,n)+`…`;"):
+    for line in ('x = text.slice(0, 80) + "…";', "x = t.substring(0, 80) + '...';", "x = a.slice(0,n)+`…`;",
+                 'x = t.slice(0, 80) + "\\u2026";', "x = t.slice(0, 80) + '\\u{2026}';",
+                 'x = t.slice(0, Math.min(n, 80)) + "…";', "x = `${s.slice(0, n)}…`;",
+                 "x = `${s.slice(0, Math.min(n, 5))}...`;"):
         assert _JS_CUTS_AND_ADDS_ELLIPSIS.search(line), line
-    for line in ('x = text.slice(0, 40);', 'x = a.slice(1, 5) + "…";', 'x = "…" + t.slice(0, 5);'):
+    for line in ('x = text.slice(0, 40);', 'x = a.slice(1, 5) + "…";', 'x = "…" + t.slice(0, 5);',
+                 "x = `${s.slice(1, n)}…`;"):
         assert not _JS_CUTS_AND_ADDS_ELLIPSIS.search(line), line
+    assert _is_comment_line('  // t.slice(0, 80) + "…"') and not _is_comment_line('x = 1; // y')

@@ -17,6 +17,9 @@
   → 程序正在自己做什么 → 你可以做什么（祈使句，动词开头）→ 技术细节放最后（Details: …）。不加 Error: 前缀。
 - 一个概念只用一个词；整句写成一个带命名占位符的模板，不拼接，计数用 LN()；数据（@用户名、品牌名、词表内容、
   文件名、HTTP 状态码、模型名、终端输出）原样保留，不翻译。
+- 没写成检查的标点和句式（靠自己对）：顶栏按钮不加省略号（写 Switch Streamer，不写 Switch Streamer…）；
+  不用分号（冒号后逐条列「名字：原因」时才用 “; ”）；冒号后面除非专有名词或整句，否则小写；说明和提示整句带句号；
+  范围用 en dash（2–5 minutes）；按钮 1–3 个词、动词开头。
 - 图标按钮的 aria-label 就写它的名字（Close、Show comments）；读屏用的级别说明写成 “ (warning)” / “ (failed)”。"""
 import re
 
@@ -279,19 +282,23 @@ SAME_ZH_DIFFERENT_EN = {
 
 # R13 标点：省略号用单字符 …（前面不加空格）；用弯引号和弯撇号（命令行原样的地方登记）；不用感叹号；
 # 破折号不带空格；括号前面有空格、括号里侧没有；不写 please / simply / successfully / Oops / Sorry。
+R13_QUOTES = "引号和撇号要用弯的（“ ” ’）"
+R13_NO_END_MARK = "按钮和标题不以 … 或 . 结尾"
+R15_AMP = "& 只在 Privacy & Security 里用，其余写 and"
 R13_CHECKS = (
     ("三个点要写成单字符 …", re.compile(r"\.\.\."), None, False),
     ("省略号前面不加空格", re.compile(r"\s…"), None, False),
-    ("引号和撇号要用弯的（“ ” ’）", re.compile(r"[\"']"), None, False),
+    (R13_QUOTES, re.compile(r"[\"']"), None, False),
     ("不用感叹号", re.compile(r"!"), None, False),
     ("破折号 — 两边不加空格", re.compile(r"\s—|—\s"), None, False),
     ("不写 please / simply / successfully / Oops / Sorry",
      re.compile(r"(?i)\b(?:please|simply|successfully|oops|sorry)\b"), None, False),
     ("括号前面要有空格", re.compile(r"[\w}]\("), None, True),
     ("括号里侧不加空格", re.compile(r"\( | \)"), None, True),
+    ("不加 Error: 前缀", re.compile(r"^\s*Error:"), None, False),
 )
 
-# R14 按钮和标题要 Title Case（实词首字母大写；小词在中间可以小写；括号里的补充说明小写开头；
+# R14 按钮和标题要 Title Case，且不以 … 或 . 结尾（实词首字母大写；小词在中间可以小写；括号里的补充说明小写开头；
 # 专有名词保留原写法）。只查认得出的地方：这几种 HTML 元素的 data-en，以及上面 UI_NAMES 的英文值。
 # JS 里拼出来的按钮字认不出，不查。
 TITLE_CASE_TAGS = ("button", "h1", "h2", "h3", "h4", "h5", "h6")
@@ -301,7 +308,7 @@ TITLE_KEEP_LOWER = frozenset({"ffmpeg", "yt-dlp", "iPhone", "iOS", "macOS"})
 
 # R15 &：只在照抄苹果系统原名时用（Privacy & Security），其余写 and；不写 and/or。
 R15_CHECKS = (
-    ("& 只在 Privacy & Security 里用，其余写 and", re.compile(r"&"), re.compile(r"Privacy & Security"), False),
+    (R15_AMP, re.compile(r"&"), re.compile(r"Privacy & Security"), False),
     ("不写 and/or", re.compile(r"(?i)\band/or\b|\bor/and\b"), None, False),
 )
 
@@ -319,16 +326,19 @@ R16_CHECKS = (
 
 STYLE_CHECKS = {"R13": R13_CHECKS, "R15": R15_CHECKS, "R16": R16_CHECKS}
 
-# R13、R15、R16 的例外：规则号 → {中文臂（Pair.zh_key）→ 理由}。例外必须还在被用到（过期的登记会让测试红）。
+# R13、R15、R16 的例外：规则号 → {(中文臂 Pair.zh_key, 哪一条检查的说明): 理由}。只放行登记的那一条检查，
+# 同一句的别的检查照查。例外必须还在被用到（过期的登记会让测试红）。
+_PIP_ZH_PS = '在 PowerShell 里执行：& "{}" -m pip install{} "{}"{}'
+_PIP_ZH_TERM = '在终端里执行："{}" -m pip install{} "{}"{}'
 STYLE_EXCEPTIONS = {
     "R13": {
-        '在 PowerShell 里执行：& "{}" -m pip install{} "{}"{}':
+        (_PIP_ZH_PS, R13_QUOTES):
             "整句是一条要用户原样复制的命令行，直引号是命令本身的写法，改成弯引号会让命令跑不起来",
-        '在终端里执行："{}" -m pip install{} "{}"{}':
+        (_PIP_ZH_TERM, R13_QUOTES):
             "同上：给 Terminal 的 pip 命令行，直引号原样保留",
     },
     "R15": {
-        '在 PowerShell 里执行：& "{}" -m pip install{} "{}"{}':
+        (_PIP_ZH_PS, R15_AMP):
             "& 是 PowerShell 的调用运算符，是命令行的一部分，不是「和」",
     },
 }

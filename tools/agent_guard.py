@@ -25,12 +25,20 @@
 
 命令太长（超过 10 万字符）时只看开头和结尾各 5 万字符，免得正则拖慢每次工具调用。
 
-只用标准库，Python 3.10 能跑，python3 -I 下也能跑。
+只用标准库和仓库里的 app/stdio.py（也只用标准库），Python 3.10 能跑，python3 -I 下也能跑。
 """
 import json
 import re
 import sys
+from pathlib import Path
 from urllib.parse import urlparse
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # -I 下仓库根不在 sys.path 里
+
+from app.stdio import harden_stdio                     # noqa: E402
+
+# 这个钩子只往 stderr.buffer 写 UTF-8 字节，本来不怕重定向；照 tools/ 的规矩仍先装护栏（tests/test_stdio_encoding.py）
+harden_stdio()
 
 # 命令位置：行首、或 ; & | ( ` $( 换行 引号 之后，中间可以夹 sudo、环境变量赋值、xargs、if / while 这类前缀
 _PREFIX = (

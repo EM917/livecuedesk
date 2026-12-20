@@ -28,7 +28,7 @@ KNOWN_TYPES = (
     # 顶栏「闪购」（app/pipeline_flash.py）：本机另一个程序的商品和记录，只在中控电脑上显示；
     # 浮层里开始、停止、继续的结果同样只给中控电脑（手机上没有这些按钮）
     "flash_sale", "flash_control_result",
-    # 设置里「每场回顾」的整页数据（app/pipeline_recap.py）：只给中控电脑，手机不收
+    # 「记录与系统」里「每场回顾」的整页数据（app/pipeline_recap.py）：只给中控电脑，手机不收
     "recap",
 )
 

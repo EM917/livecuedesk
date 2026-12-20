@@ -1,4 +1,4 @@
-// 设置里「每场回顾」的前端（web/recap.js，中文界面）。纯函数 + 渲染函数（假 DOM，同 tests/guard-dom.mjs）。
+// 「记录与系统」里「每场回顾」的前端（web/recap.js，中文界面）。纯函数 + 渲染函数（假 DOM，同 tests/guard-dom.mjs）。
 // 英文在 tests/recap.en.test.mjs；整页接线（点开、下拉、迟到的回包）在 tests/recap-row.test.mjs。
 //
 // 钉住的几件事：

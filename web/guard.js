@@ -122,7 +122,7 @@ function guardLagSec(state) {
   return Math.max(0, Math.round(Number(sec) || 0));
 }
 
-/* 功能状态（#guard-state 胶囊和设置行的状态行共用）。后端只发 status 代码；
+/* 功能状态（#guard-state 胶囊和卡片展开区的状态行共用）。后端只发 status 代码；
  * 带数字的几种从 state 里取：lag_sec / trip.sec（识别落后几秒）、http（密钥被拒的 HTTP 状态码）、
  * wait_min（Claude 要求等几分钟）。这几个键是模型复核才有的，规则层不发。
  * 现在的 Claude 后端发：rules / claude / paused / no_key / prompt_missing / key_rejected / offline / cooldown /
@@ -197,7 +197,7 @@ function guardCapsule(state) {
            reenable: st === "tripped", reenableOk: state.reenable_ok !== false };
 }
 
-/* 设置行右侧的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「只用规则」 */
+/* 卡片上的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「只用规则」 */
 function guardSummaryParts(state, nMarked) {
   var st = state || {};
   var on = !!st.enabled;
@@ -219,7 +219,7 @@ function guardTileDetail(state, nMarked) {
   return guardSummaryParts(state, nMarked).slice(1).join(" · ");
 }
 
-/* 设置行底部：规则条数和体检警告数。state.rules 还没有（没载过词表）返回空串 */
+/* 卡片展开区底部：规则条数和体检警告数。state.rules 还没有（没载过词表）返回空串 */
 function guardRulesText(state) {
   var r = state && state.rules;
   if (!r || typeof r.count !== "number") return "";
@@ -588,7 +588,7 @@ function guardRenderEvents(doc, box, events, ctx) {
   return list.length;
 }
 
-// ---- 关注名单（抽屉的第二个页签和设置行共用） ----------------------------------------------------------
+// ---- 关注名单（抽屉的第二个页签和卡片展开区共用） ----------------------------------------------------------
 
 /* 名单 -> 行数据，最近发言的在前 */
 function guardMarkedRows(marked, nowSec) {
@@ -637,7 +637,7 @@ function guardRenderMarked(doc, box, marked, ctx) {
   return rows.length;
 }
 
-/* 设置行里的名单标题：「关注名单 · @主播」。主播名是数据，单独包一层 translate="no" */
+/* 卡片展开区里的名单标题：「关注名单 · @主播」。主播名是数据，单独包一层 translate="no" */
 function guardFillHeading(doc, el, streamer) {
   while (el.firstChild) el.removeChild(el.firstChild);
   el.appendChild(doc.createTextNode(L("关注名单", "Marked Viewers")));

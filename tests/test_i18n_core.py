@@ -698,7 +698,7 @@ def test_an_update_restart_does_not_default_captions_to_english(tmp_path, settin
     assert i18n.settle(tmp_path, environ=env) == ZH
     assert settings.load_settings() == {"ui_lang": "system"}
     assert env[i18n.ENV_INSTALL] == "existing"          # 这之后 exec 出来的进程不再算新装
-    settings.save_setting("ui_lang", EN)                  # 设置里的「界面语言」行
+    settings.save_setting("ui_lang", EN)                  # 「记录与系统」里的「界面语言」行
     i18n.set_choice(EN)
     _boot(tmp_path, env)                                  # 一键更新：execv，同一个 env
     assert i18n.settle(tmp_path, environ=env) == EN

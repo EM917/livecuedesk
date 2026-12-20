@@ -1,7 +1,7 @@
 """桌面页 web/*.js 里的 getElementById、index.html 里的 aria-controls，
 目标必须真的在 index.html 里存在。
 
-起因：这次把设置行拆进 web/settings-rows.js、改折叠行接线时，engineer.md #4
+起因：这次把各行的逻辑拆进 web/settings-rows.js、改折叠行接线时，engineer.md #4
 是靠临时脚本人肉核对了一遍「110 个 id，JS 引用的 102 个全部命中」——核对完
 脚本就扔了，下一次改 index.html 删掉或改名一个 id，getElementById 会静默
 返回 null，对应的开关/摘要/折叠行从此失效且没有任何报错，aria-controls

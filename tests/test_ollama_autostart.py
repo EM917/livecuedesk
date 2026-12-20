@@ -139,7 +139,7 @@ def test_auto_going_from_local_to_google_says_so(monkeypatch, world):
     assert inc["id"] == Pipeline.GOOGLE_FALLBACK_INCIDENT and inc["level"] == "warn"
     assert inc["text"] == notices[0]["text"] == AUTO_GOOGLE_NOTICE
     assert p.args.translator_note is AUTO_GOOGLE_NOTE and AUTO_GOOGLE_NOTICE != AUTO_GOOGLE_NOTE
-    # 先写 note、再公布引擎：设置里引擎那一行读的是公布出去的 note（挪到后面，「已回退」要等下一次公布才显示）
+    # 先写 note、再公布引擎：字幕卡片里引擎那一行读的是公布出去的 note（挪到后面，「已回退」要等下一次公布才显示）
     assert at_publish == [AUTO_GOOGLE_NOTE]
 
 
@@ -160,7 +160,7 @@ def test_auto_only_speaks_when_local_became_google(monkeypatch, world, before, a
 
 def test_auto_local_google_local_leaves_no_google_note_behind(monkeypatch, world):
     """先本地→Google（写了说明），之后同一进程里又换回本地：提示条撤了，说明也得清掉，
-    不然设置里一边「已回退 · 本地…」一边还写着字幕发给 Google。"""
+    不然字幕卡片里一边「已回退 · 本地…」一边还写着字幕发给 Google。"""
     p, calls, state = world
     seen = {}
 
@@ -195,7 +195,7 @@ def test_auto_rebuild_keeps_a_note_it_did_not_write(monkeypatch, world):
 
 
 def test_auto_rebuild_dropped_when_engine_changed_meanwhile(monkeypatch, world):
-    """探测那一两秒里别处换过翻译器（用户在设置里换了引擎，或另一路 ensure_local_translator 先换好）：
+    """探测那一两秒里别处换过翻译器（用户在字幕卡片里换了引擎，或另一路 ensure_local_translator 先换好）：
     丢掉这里建的、不提示、不覆盖。"""
     p, calls, state = world
     p.args.translator = "auto"

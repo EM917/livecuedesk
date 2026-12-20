@@ -40,7 +40,7 @@ from .i18n import Bi, L, bimap
 # 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
 # 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
 # 两句分工：AUTO_GOOGLE_NOTICE 是短句（页脚 notice 和顶部持续提示 incident 用），AUTO_GOOGLE_NOTE 是全文
-# （只写进 translator_note，设置里引擎那一行显示）。
+# （只写进 translator_note，字幕卡片里引擎那一行显示）。
 # 路径那半句写「字幕 > 翻译引擎 / Captions > Translation Engine」，和界面上其它写路径的句子同一个写法
 # （术语见 `tests/i18n_terms.tsv`：翻译引擎）。
 AUTO_GOOGLE_NOTICE = L(
@@ -192,7 +192,7 @@ class EngineProvisionMixin:
             was_local = self._engine_name(old) in self.LOCAL_ENGINES
             new = await loop.run_in_executor(None, create_translator, "auto")
             if self.translator is not old:
-                # 探测那一两秒里别处已经换过翻译器（用户在设置里换了引擎，或另一路 ensure_local_translator
+                # 探测那一两秒里别处已经换过翻译器（用户在字幕卡片里换了引擎，或另一路 ensure_local_translator
                 # 先换好了）：以后来的为准，丢掉这里建的，也不再提示（写法同 _quota_fallback）
                 try:
                     await new.close()
@@ -204,7 +204,7 @@ class EngineProvisionMixin:
                     if was_local:
                         await self._announce_auto_google()   # 之前是本地、现在是 Google：数据去向变了
                 elif getattr(self.args, "translator_note", None) is AUTO_GOOGLE_NOTE:
-                    # 先前改走 Google 时写的那句，现在换回本地了：不清的话设置里会一边「已回退」
+                    # 先前改走 Google 时写的那句，现在换回本地了：不清的话字幕卡片里会一边「已回退」
                     # 一边还写着字幕发给 Google。按对象比，不碰启动时 restore_engine 写的说明
                     self.args.translator_note = None
                 await self._publish_engine()
@@ -303,7 +303,7 @@ class EngineProvisionMixin:
         return Bi(str(text), text.en.replace("{{model}}", "{model}")).format(**args)
 
     async def _say_engine_pending(self, model):
-        """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（设置里一直看得到）。
+        """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（字幕卡片里一直看得到）。
         这句话出什么错都不许挡住后面的起下载、公布引擎、自检。"""
         try:
             text = self._pending_engine_text(model)

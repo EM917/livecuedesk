@@ -831,7 +831,7 @@ def test_guard_set_writes_a_switch_the_file_had_as_a_number(monkeypatch, tmp_pat
 
 
 def test_guard_set_key_right_after_a_passing_read_error_keeps_the_other_keys(monkeypatch, tmp_path):
-    """设置行里填 Claude 密钥：以前先 saved_keys() 读一次、整项写回 api_keys，那次读不了就只剩这一把。"""
+    """弹幕留意卡片展开区里填 Claude 密钥：以前先 saved_keys() 读一次、整项写回 api_keys，那次读不了就只剩这一把。"""
     monkeypatch.setattr(settings, "_unreadable", {"problem": None})
     p, server = make_pipeline(monkeypatch, tmp_path, enabled=True)
     others = {"DEEPL_API_KEY": "k-deepl", "OPENAI_API_KEY": "k-openai"}
@@ -1836,7 +1836,7 @@ def _marked_file(tmp_path):
 
 
 def test_marked_viewers_can_be_unmarked_between_sessions_and_it_is_written_at_once(monkeypatch, tmp_path):
-    """设置分组在直播中整块隐藏，所以「移出」在待机时也得能用：改的是上一场载入的那份名单，马上写盘。"""
+    """直播中首页整块隐藏，所以「移出」在待机时也得能用：改的是上一场载入的那份名单，马上写盘。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
 
     async def scenario():
@@ -2009,7 +2009,7 @@ def test_the_demo_stream_with_the_guard_off_only_shows_comments(monkeypatch, tmp
 
 @pytest.mark.parametrize("edit", [{"type": "guard_mark", "key": UID, "on": False}, {"type": "guard_clear_auto"}])
 def test_a_standby_edit_whose_write_fails_is_announced_and_retried_at_the_next_start(monkeypatch, tmp_path, edit):
-    """设置分组在直播中整块隐藏，「移出」「清空自动加入的」是待机时做的：统计循环那时没有在跑，写盘失败要在这里
+    """直播中首页整块隐藏，「移出」「清空自动加入的」是待机时做的：统计循环那时没有在跑，写盘失败要在这里
     告诉页面（打包后的程序没有终端）；没写成的改动也不能被下一场的载入悄悄丢掉。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     real = comment_marks._write_safe
@@ -2068,7 +2068,7 @@ def test_after_the_demo_stops_the_settings_row_does_not_keep_the_demo_list(monke
 
 
 def test_after_the_demo_the_standby_controls_work_on_the_real_list_not_the_demo_one(monkeypatch, tmp_path):
-    """不经 main.py 也走得到的顺序：同一个进程里先有过一场真实的，再演示。演示完设置行回到真实的名单，
+    """不经 main.py 也走得到的顺序：同一个进程里先有过一场真实的，再演示。演示完弹幕留意卡片回到真实的名单，
     「清空自动加入的」改的就是页面上这份。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
 

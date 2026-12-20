@@ -832,7 +832,7 @@ def python_switch_steps(darwin=None):
     路径和步骤以前指向「浏览器登录态」那一行，可那一行当时只要别的浏览器读到了登录就是「通过」、不带步骤
     （2026-10-29 新 Mac 上就是这样）。登录优先那一步被系统拒绝读取时，点「开始翻译」后窗口顶部一定会挂出
     那条带路径和步骤的提示（browser_login.no_login_notice），所以指向它。login-5 之后那一行在这种情况下也带步骤了，
-    指向不改：直播中设置分组整块收着，那一行看不见，顶部那条看得见。"""
+    指向不改：直播中首页整块隐藏，那一行看不见，顶部那条看得见。"""
     import sys
     darwin = sys.platform == "darwin" if darwin is None else darwin
     steps = L("从 python.org 下载安装 Python 3.10 或更新版本；装好之后完全退出程序，删掉程序文件夹里的 "

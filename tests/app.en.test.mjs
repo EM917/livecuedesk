@@ -889,7 +889,7 @@ test("英文页：Claude 的工作区 ID 框", () => {
 
 // ---- 弹幕留意（Comment Review）的接线：web/app.js 里收消息、存状态、把回调传给 web/guard.js 的那部分 ----------
 // 文案和渲染的细节在 tests/guard.test.mjs / guard.en.test.mjs；这里钉的是接线：
-// 设置行默认收起且永不自动展开；hello 里的回放不算新事件；顶部条每秒最多重画一次；
+// 弹幕留意卡片的展开区默认收起且永不自动展开；hello 里的回放不算新事件；顶部条每秒最多重画一次；
 // 加入 / 移出 / 忽略 / 重新启用 / 设置里的开关发出去的消息；直播结束后这些东西都收起；整页没有剩下的中文。
 
 const GUARD_UID = "7234567890123456789";
@@ -941,7 +941,7 @@ test("英文页：弹幕留意——标题行、设置行都是英文，设置�
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true, "回放里带来的事件不弹顶部条");
   const card = page.el("guard-card");
   assert.ok(!card.cls.includes("hidden"));
-  // 原来整句「On · Rules only · 1 marked」在设置行右边的摘要里：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
+  // 原来整句「On · Rules only · 1 marked」在行右边的摘要里（那时还是设置行）：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
   assert.equal(page.el("guard-tile-state").textContent, "On");
   assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
   assert.equal(page.el("guard-body").cls.includes("hidden"), true, "永不自动展开");
@@ -1253,7 +1253,7 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   assert.equal(page.el("guard-key-row").cls.includes("hidden"), true);
   // 状态变化：选了 Claude 但这个版本还没有模型复核，摘要写实际在起作用的，也不说「会发给 Anthropic」
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "no_review" }) });
-  // 原来整句「On · Rules only · 1 marked」在设置行右边的摘要里：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
+  // 原来整句「On · Rules only · 1 marked」在行右边的摘要里（那时还是设置行）：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
   assert.equal(page.el("guard-tile-state").textContent, "On");
   assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
   assert.equal(page.el("guard-status").textContent, "Model review isn’t in this version yet. Using rules only.");

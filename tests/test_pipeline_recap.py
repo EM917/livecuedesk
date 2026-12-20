@@ -1,4 +1,4 @@
-"""每场回顾的接线（app/pipeline_recap.py）：设置行的摘要、recap_get 的整页回包、收尾时重算、手机和浮窗收不到。
+"""每场回顾的接线（app/pipeline_recap.py）：「记录与系统」里那一行的摘要、recap_get 的整页回包、收尾时重算、手机和浮窗收不到。
 审计文件写在 conftest 换过的临时 LOG_DIR 里（手写的 JSONL，内容虚构）。"""
 import asyncio
 import inspect

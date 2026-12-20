@@ -442,7 +442,7 @@ BEFORES = ["google", "deepl", "claude", "openai", "hymt2", "gemma", None]
 
 @pytest.mark.parametrize("before", BEFORES)
 def test_sentence_a_exact_words_in_both_languages(world, before):
-    """A 的七种情况（四种外发引擎、本地引擎、不翻译）：中英整句逐字比，设置里那行和弹出的是同一句。"""
+    """A 的七种情况（四种外发引擎、本地引擎、不翻译）：中英整句逐字比，字幕卡片里那行和弹出的是同一句。"""
     p = pick(world, before)
     (text,) = p.server.notices()
     wz, we = want_a(before)
@@ -452,7 +452,7 @@ def test_sentence_a_exact_words_in_both_languages(world, before):
 
 @pytest.mark.parametrize("before", BEFORES)
 def test_sentence_b_exact_words_for_a_pick_made_during_the_stream(world, before):
-    """B（直播中选了缺模型的引擎，原来是 _keep_engine_until_model 那一支）：逐字比；弹的和设置里留的是同一句；
+    """B（直播中选了缺模型的引擎，原来是 _keep_engine_until_model 那一支）：逐字比；弹的和字幕卡片里留的是同一句；
     别的行为不变（不下载、推迟下载、翻译器没换）。"""
     w, p = world, world.p
     p.args.translator = before or "none"

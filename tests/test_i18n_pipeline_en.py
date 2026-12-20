@@ -546,7 +546,7 @@ def test_engine_trouble_is_explained_in_english(monkeypatch, tmp_path, ascii_eng
         "model not found. Captions show the original text (banned-term alerts aren’t "
         "affected). After you click Stop, you can choose another engine in Captions > "
         "Translation Engine."]
-    # 直播中挂着的那几条先说「停止」（设置分组直播中收起，专家审查 U4）；停止后改写的那条（第二条）不用说。
+    # 直播中挂着的那几条先说「停止」（直播中首页隐藏，专家审查 U4）；停止后改写的那条（第二条）不用说。
     # 中文臂同样，位置一律写「字幕 > 翻译引擎」（V5）
     zh = [i18n.render(m["text"], i18n.ZH) for m in server.incidents(Pipeline.ENGINE_INCIDENT)
           if m["level"] != "clear"]
@@ -590,7 +590,7 @@ def test_engine_fallbacks_are_explained_in_english(monkeypatch, tmp_path, ascii_
 
 def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
         monkeypatch, tmp_path, ascii_engine_labels):
-    """直播中出现的引擎提示，叫人去换引擎、换模型、填密钥之前都先说「停止」：设置分组直播中整块收起
+    """直播中出现的引擎提示，叫人去换引擎、换模型、填密钥之前都先说「停止」：直播中首页整块隐藏
     （专家审查 U4）。位置一律写「字幕 > 翻译引擎」（V5）。上面两条只钉了其中几句；这里把直播中会出现的
     每一句都过一遍，中英两臂都查：401、404 的持续提示，Claude 连续 400、402 的持续提示，本地引擎连续
     出错的持续提示，以及本场改用本地模型后 403 和 404 两种「怎么换回来」。"""

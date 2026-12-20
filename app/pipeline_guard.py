@@ -52,7 +52,7 @@ SETTINGS_KEY = "comment_guard"              # settings.json 里的键：{enabled
 BACKENDS = ("none", "claude")               # 用户决定 6：直播时只用 Claude Haiku 5.5，没有本地模型
 # guard_reenable：熔断后「本场重新启用」（Claude 后端不占显存、不熔断，只有识别落后时的暂停，会自己恢复；
 # 这条消息留着给以后的本地后端，现在收到了什么都不做）；
-# guard_clear_auto：设置行里的「清空自动加入的」；打开规则文件夹是 open_guard_dir，在 pipeline.handle_control
+# guard_clear_auto：弹幕留意卡片展开区里的「清空自动加入的」；打开规则文件夹是 open_guard_dir，在 pipeline.handle_control
 GUARD_CONTROL_TYPES = frozenset(("guard_set", "guard_mark", "guard_dismiss", "guard_reenable",
                                  "guard_clear_auto"))
 UID_SOURCES = ("id", "id_str", "sec_uid", "handle")
@@ -238,13 +238,13 @@ class GuardRuntime:
                "since": self._since, "trip": None, "rules": rules,
                "n_marked": len(self.marks), "unreviewed": self.unreviewed,
                "weak": self.cfg["weak"],
-               # 设置行里「关注名单 · 主播」写的是哪个主播：待机时就是上一场载入的那份；关着的那一场没有名单，空串
+               # 弹幕留意卡片展开区里「关注名单 · 主播」写的是哪个主播：待机时就是上一场载入的那份；关着的那一场没有名单，空串
                "streamer": self.marks.streamer or ""}
         out.update(extra)
         return out
 
     def preview_rules(self):
-        """开着但还没开播时，设置行也要能显示「规则 N 条已生效」。同步、毫秒级；开场仍会重新载入。"""
+        """开着但还没开播时，弹幕留意卡片也要能显示「规则 N 条已生效」。同步、毫秒级；开场仍会重新载入。"""
         if self.rules is None:
             self.rules = cg.load_rules()
         return self.rules
@@ -296,7 +296,7 @@ class GuardRuntime:
         self._cancel_flush_timer()
         await self._stop_review()
         await self._close_reviewer()
-        await self.marks.flush_now()        # 待机时在设置行里改过、当时没写成的，换场前再试一次，不让载入把它丢掉
+        await self.marks.flush_now()        # 待机时在卡片展开区里改过、当时没写成的，换场前再试一次，不让载入把它丢掉
         self._open = False
         self.audit = None
 
@@ -631,12 +631,12 @@ class GuardRuntime:
         return "ok"
 
     def _marks_editable(self):
-        """名单现在能不能改：直播中（守卫开着）能；待机时也能——设置行里的「移出」「清空自动加入的」
+        """名单现在能不能改：直播中（守卫开着）能；待机时也能——弹幕留意卡片展开区里的「移出」「清空自动加入的」
         改的是上一场载入的那份（它还在内存里，主播名也合规）。关着的那一场（名单已清空）改不了。"""
         return self.enabled or (not self._open and self.marks.streamer is not None)
 
     def clear_auto(self):
-        """设置行里的「清空自动加入的」：移出所有 by=auto 的人，手动加入的不动。返回移出了几个。"""
+        """弹幕留意卡片展开区里的「清空自动加入的」：移出所有 by=auto 的人，手动加入的不动。返回移出了几个。"""
         if not self._marks_editable():
             return 0
         gone = self.marks.clear_auto()
@@ -1449,7 +1449,7 @@ class CommentGuardMixin:
                 await guard.end(None, broadcast=self.server.broadcast)
             except (Exception, asyncio.CancelledError) as exc:
                 print("[弹幕] 演示弹幕收尾出错：{}".format(exc))
-            # 先把真实的名单还回去，再按它重发页面上的状态：演示的名单和事件不留在设置行里，
+            # 先把真实的名单还回去，再按它重发页面上的状态：演示的名单和事件不留在弹幕留意卡片里，
             # 「移出」「清空自动加入的」也不会对着一份已经丢掉的名单空转
             demo_marks.close()
             guard.marks = real_marks
@@ -1473,7 +1473,7 @@ class CommentGuardMixin:
         await self.server.broadcast({"type": "comment_update", "id": cid, "translated": zh, "state": "ok"})
 
     def _open_guard_dir(self):
-        """设置行里的「打开规则文件夹」：comment_guard/local/ 是用户自己放词表的地方，平时程序不生成它，
+        """弹幕留意卡片展开区里的「打开规则文件夹」：comment_guard/local/ 是用户自己放词表的地方，平时程序不生成它，
         点了才建（不存在就打不开），再用系统方式打开。只在本机控制面可用（手机入站只认 retranslate）。
         打不开不算错误：只打一行警告、给界面提一次性提示，同 _open_brands_dir。"""
         try:
@@ -1487,7 +1487,7 @@ class CommentGuardMixin:
         return None
 
     async def _flush_guard_edit(self):
-        """名单改了之后把消息发出去。直播中走平时的节流；待机时（设置行里改）马上发、马上写盘——
+        """名单改了之后把消息发出去。直播中走平时的节流；待机时（在卡片展开区里改）马上发、马上写盘——
         下一场的 load 会丢掉没写完的脏标记。"""
         guard = self.guard
         if guard.enabled:
@@ -1514,9 +1514,9 @@ class CommentGuardMixin:
 
     async def _guard_set(self, msg):
         """设置里的开关和模型复核选择。只在待机时改：直播中这一场的开关已经定了（同违禁词警示），
-        设置分组在直播中也是整块隐藏的。只在改了的时候写一次 settings.json。
+        直播中首页整块隐藏。只在改了的时候写一次 settings.json。
 
-        `key`：选 Claude 时设置行里的密钥框。写进和翻译引擎同一个 Claude 密钥（api_keys），**不切换翻译引擎**；
+        `key`：选 Claude 时弹幕留意卡片展开区里的密钥框。写进和翻译引擎同一个 Claude 密钥（api_keys），**不切换翻译引擎**；
         回传页面的只有打码后的尾四位（_publish_engine）。复核用的就是这把密钥（comment_review.make_reviewer）。"""
         guard = self.guard
         if self._stream_active() or (guard._open and getattr(self, "audit", None) is not None):

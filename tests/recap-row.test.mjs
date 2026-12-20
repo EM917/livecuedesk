@@ -1,4 +1,4 @@
-// 设置里「每场回顾」那一行的整页接线（web/index.html #recap-card、web/app.js、web/recap.js）。
+// 「记录与系统」里「每场回顾」那一行的整页接线（web/index.html #recap-card、web/app.js、web/recap.js）。
 // 页面在 node:vm 里真的跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍同一组用例：
 //   1. hello 里的 config.recap_summary 画成行右边的小字；一场收尾后的 config 广播也更新它；
 //   2. 点开才向后端要（recap_get，不带 id），收着时不要；每次点开都回到最近一场；

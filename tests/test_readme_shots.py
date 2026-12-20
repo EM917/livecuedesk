@@ -92,7 +92,7 @@ def test_scenes_are_the_clean_state(built):
                 assert summary["fail"] == 0 and summary["warn"] == 0, summary
                 assert not config.get("incidents")
                 assert not config["alerts_enabled"]                # 报警默认关着
-                # 弹幕留意默认开：设置里要有这一行（页面靠 guard_state 才画它），但干净——没有待看的、
+                # 弹幕留意默认开：首页要有这张卡片（页面靠 guard_state 才画它），但干净——没有待看的、
                 # 没有关注的人、没有规则警告，顶部条不会弹出来
                 guard = config["guard_state"]
                 assert guard["enabled"] and guard["status"] == "rules", guard

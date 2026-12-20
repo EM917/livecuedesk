@@ -80,7 +80,7 @@ def test_choosing_claude_without_a_key_says_so_and_what_to_do_without_turning_in
     zh, en = both(check(rt))
     assert zh["level"] == "ok" and "还没有 Claude 密钥" in zh["detail"] and "只用规则" in zh["detail"] and zh["fix"]
     assert "no Claude API key" in en["detail"] and "Rules only" in en["detail"]
-    assert "Settings > Comment Review" in en["fix"]
+    assert "in Comment Review" in en["fix"] and "Settings" not in en["fix"]
 
 
 def test_a_working_key_is_verified_without_spending_tokens(monkeypatch, tmp_path):

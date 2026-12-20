@@ -152,7 +152,7 @@ test("switchClickAction：没有目标或目标就是当前主播，什么都不
 });
 
 // ---- 接线：换主播时胶囊和「正在连接 @…」跟着 config 里的新主播走（专家审查 F5）----
-// 补核走真的换主播面板复现：停 A 期间胶囊写「连接中… · @A」，横幅已经是「正在切换到 @B」；config(room_url=B)
+// 补核走真的换主播面板复现：停 A 期间胶囊写「连接中… @A」，横幅已经是「正在切换到 @B」；config(room_url=B)
 // 到了胶囊还是 A，要等新一场的第一条 status 才变成 B。胶囊的主播名取自输入框，以前收到 config 只填输入框、
 // 不重画。桌面页在 node:vm 里真跑（tests/desktop-page.mjs），消息按 Pipeline 换主播的顺序推
 const ROOM_B = "https://www.tiktok.com/@sol_demo/live";
@@ -163,17 +163,17 @@ const banner = (page) => page.el("status-banner").textContent;
 test("接线：换主播的 config 一到，胶囊和连接提示就是新主播；横幅仍是服务端那句", () => {
   const page = loadDesktop({ lang: "zh" });
   hello(page);
-  assert.equal(pill(page), "直播中 · @luna_demo");
+  assert.equal(pill(page), "直播中 @luna_demo");
   page.push({ type: "status", state: "connecting", detail: SWITCHING });      // _start_with_ack
-  assert.equal(pill(page), "连接中… · @luna_demo", "停 A 期间：输入框还是 A，config 还没到");
+  assert.equal(pill(page), "连接中… @luna_demo", "停 A 期间：输入框还是 A，config 还没到");
   // start_stream：quiet 停完 A 之后广播 config（这时还没有新一场的 status）
   page.push({ type: "config", room_url: ROOM_B, source_lang: "auto", brands: {}, active_brand: null });
-  assert.equal(pill(page), "连接中… · @sol_demo");
+  assert.equal(pill(page), "连接中… @sol_demo");
   assert.equal(page.el("connect-hint-text").textContent, "正在连接 @sol_demo…");
   assert.equal(banner(page), SWITCHING, "横幅的字由服务端决定，不在这里改");
   // 新一场的第一条 status：照旧
   page.push({ type: "status", state: "connecting", detail: "正在解析直播流地址…" });
-  assert.equal(pill(page), "连接中… · @sol_demo");
+  assert.equal(pill(page), "连接中… @sol_demo");
 });
 
 test("接线：待机时收到带 room_url 的 config 只回填输入框，胶囊不冒出主播名", () => {
@@ -190,7 +190,7 @@ test("接线：断线期间换了主播，重连的 hello 带新 room_url：胶�
   hello(page);
   assert.equal(page.el("room-input").value, ROOM);
   hello(page, { room_url: ROOM_B });
-  assert.equal(pill(page), "直播中 · @sol_demo");
+  assert.equal(pill(page), "直播中 @sol_demo");
   assert.equal(page.el("room-input").value, ROOM_B);
 });
 

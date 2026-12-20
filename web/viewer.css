@@ -1,115 +1,80 @@
-/* 手机同看：单列、移动优先，跟随系统明暗（v1 不做手动切换，见 spec §16 第 12 条）。
-   令牌命名照抄桌面端 style.css 那一套（label/label-2/label-3、系统色、分隔线、
-   圆角、字体栈），数值取 designer.md #2 的修正版本——这套修正写这份文件时还
-   没进 origin/main，是先在这边落地；claude/apple-style-home 分支后来也采纳
-   了同一版本（321d877），但 --fail-ink 这个名字两边没对上（桌面端叫
-   --red-ink，同一个值 #c8000f），等两支分支都合到 main 再统一。两个文件
-   仍然各自独立、互不引用。 */
+/* 手机同看（新界面 v1，设计稿 screens/surfaces 的 phone-*）：单列、移动优先，跟随系统明暗。
+   这份样式表自成一套，不引用桌面的 style.css（手机面只端 VIEWER_FILES 那四个文件）。令牌的名字和数值抄设计的
+   tokens.css / phone.css，两边各自一份、互不引用。
+   颜色只做三件事，意思和主窗口一样：--on 绿 = 连着、在直播、提示音开着；--attention 黄 = 要人处理；
+   --critical 红 = 真的坏了（被拒），或者精确命中。不着底色，不用第四种颜色。
+   最低支持 Safari 15.4：不用容器查询、color-mix()、毛玻璃；:has 只用在弹幕展开的高度那一处（Safari 15.4 起认，不认的浏览器整条作废、照 clamp）。没有一直转的东西（唯一的动画是首帧防闪那一下）。
+   320 到 480 宽一套版面。 */
 :root {
   color-scheme: light dark;             /* 原生滚动条、复选框跟着深浅色走 */
 
-  /* 文字 */
-  --label: #1d1d1f;
-  --label-2: rgba(60, 60, 67, 0.75);    /* secondaryLabel：苹果系统值是 .60，
-                                            白底/灰胶囊上量出来不到 4:1，取 .75（白底 5.2:1） */
-  --label-3: rgba(60, 60, 67, 0.36);    /* 只给占位符/装饰用，不承载中文正文 */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+          "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* 背景 */
-  --bg: #ffffff;
-  --bar-bg: #ffffff;
-
-  /* 填充与分隔 */
-  --fill: rgba(120, 120, 128, 0.16);
-  --separator: rgba(60, 60, 67, 0.29);  /* 只配 0.5px 发丝线 */
-
-  /* 系统色：-ink 是叠在同色调底色上的高对比版本 */
-  --blue: #007aff;
-  --blue-ink: #0060df;                  /* 蓝色文字（译文、文字按钮）：白底 5.6:1。系统蓝 #007aff 只有 4.0:1，
-                                           不够正文用——译文是手机上最主要读的内容，只留给图标和焦点 */
-  --blue-fill: #0071e3;                 /* 主色按钮：白字对比 4.7:1（designer.md #2） */
-  --green: #34c759;   --green-ink: #1e7b34;   /* 绿底上的文字用 -ink，4.7:1 */
-  --orange: #ff9500;  --orange-ink: #c93400;
-  --red: #ff3b30;     --fail: #d70015;  --fail-ink: #c8000f;   /* 红底上的文字用 -ink，5.0:1 */
-  --fail-bar: #d70015;                  /* 白字红底的整条提示（出错的持续提示、检测降级）的底：浅色就是 --fail，外观不变 */
-  --gray: #8e8e93;
-  --warn-bg: #fff6e0;
-  --warn-fg: #7a5200;
-  --info-bg: #e3edfb;
-  --info-fg: #1f3b63;                   /* GPU 加速组件装好的提示（app/updater.py 的
-                                            mlx-ready），9.5:1，见 .incident.info */
-  /* 违禁词报警的分级色（tier-variant=变体命中，tier-fuzzy=模糊命中） */
-  --tier-variant: #e8a013;
-  --tier-fuzzy: #c9a227;
-
-  /* 字号：中文正文不小于 12px（--fs-caption），11px 只留给纯拉丁字母/数字 */
+  /* 字号：中文正文不小于 12px，11px 不用 */
+  --fs-title: 20px;
+  --fs-lead: 17px;
   --fs-body: 15px;
-  --fs-callout: 13px;
-  --fs-footnote: 12px;
-  --fs-caption: 12px;
+  --fs-ui: 14px;
+  --fs-2: 13px;
+  --fs-label: 12px;
 
+  --r-tick: 7px;
+  --r-control: 10px;
   --r-pill: 999px;
+  --h-chip: 30px;
+  --h-control: 44px;          /* 手机上每个能点的东西：44px 高的点击区 */
+  --lamp: 10px;
+  --lamp-dense: 8px;
+  --lamp-ring: 1.5px;
+  --tick: 22px;
+  --tick-w: 2px;
 
-  /* 半透明色阶和预先混好的底色（专家审查 F8，同桌面 style.css 的 d3386e7）：以前这几处直接写
-     color-mix(in srgb, var(--x) N%, …)。Safari 15.4–16.1 认 :has 却不认带 var() 的 color-mix，整条声明在
-     计算期失效、不回退——状态胶囊的底色变透明，报警卡片的浅红底整块消失、只剩左边那道红边。跟 transparent
-     混就是 rgba(色, N%)；跟 --bg 混（报警卡片）不是简单的 rgba，按主题预先算好混合结果。深色那一套在下面 */
-  --a-green-16: rgba(52, 199, 89, 0.16);     /* --green #34c759 */
-  --a-orange-16: rgba(255, 149, 0, 0.16);    /* --orange #ff9500 */
-  --a-red-14: rgba(255, 59, 48, 0.14);       /* --red #ff3b30 */
-  --a-fail-15: rgba(215, 0, 21, 0.15);       /* --fail #d70015 */
-  --tint-fail-8: #fcebec;                    /* 8% --fail + 92% --bg（#ffffff） */
+  /* 浅色：系统什么都不说时的默认 */
+  --bg: #ffffff;
+  --surface: #f5f5f5;
+  --raised: #ffffff;
+  --hairline: rgba(13, 13, 13, 0.12);   /* 只配 1px 分隔线 */
+  --line-control: #8a8a8a;              /* 控件边、空心灯外的描边：底上 3:1 */
+  --text: #0d0d0d;
+  --text-2: #595959;
+  --text-3: #6b6b6b;                    /* 禁用的按钮字 */
+  --on: #12813f;
+  --attention: #9a6200;
+  --critical: #c6281d;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --label: #f5f5f7;
-    --label-2: rgba(235, 235, 245, 0.64);   /* 深色下系统值已达标（6.6:1），不用再加深 */
-    --label-3: rgba(235, 235, 245, 0.36);
-
-    --bg: #1c1c1e;
-    --bar-bg: #2c2c2e;
-
-    --fill: rgba(120, 120, 128, 0.32);
-    --separator: rgba(84, 84, 88, 0.65);
-
-    --blue: #0a84ff;
-    --blue-ink: #5eaeff;                /* 深色：#0a84ff 在深灰按钮底上只有 3.2:1；#5eaeff 正文 7.3:1、按钮 4.9:1 */
-    --blue-fill: #0a84ff;
-    --green: #30d158;   --green-ink: #30d158;
-    --orange: #ff9f0a;  --orange-ink: #ff9f0a;
-    --red: #ff453a;     --fail: #ff6961;  --fail-ink: #ff6961;
-    /* 以前红条用深色的 --fail #ff6961，白字只有 2.82:1（12px 要 4.5:1）；#b3000f 配白字 7.18:1，
-       同桌面 style.css 的 --fail-bar（专家审查 V1） */
-    --fail-bar: #b3000f;
-    --gray: #8e8e93;
-    --warn-bg: #3a2f14;
-    --warn-fg: #f0c674;
-    --info-bg: #16283f;
-    --info-fg: #9dc4f2;                 /* 8.2:1 */
-    --tier-variant: #f0b429;
-    --tier-fuzzy: #d9bb4a;
-
-    --a-green-16: rgba(48, 209, 88, 0.16);     /* --green #30d158 */
-    --a-orange-16: rgba(255, 159, 10, 0.16);   /* --orange #ff9f0a */
-    --a-red-14: rgba(255, 69, 58, 0.14);       /* --red #ff453a */
-    --a-fail-15: rgba(255, 105, 97, 0.15);     /* --fail #ff6961 */
-    --tint-fail-8: #2e2223;                    /* 8% --fail + 92% --bg（#1c1c1e） */
+    --bg: #0d0d0d;
+    --surface: #171717;
+    --raised: #1f1f1f;
+    --hairline: rgba(255, 255, 255, 0.10);
+    --line-control: #6e6e6e;
+    --text: #f5f5f5;
+    --text-2: #adadad;
+    --text-3: #888888;
+    --on: #46d37e;
+    --attention: #f2b544;
+    --critical: #ff5d52;
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
   }
 }
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 html, body { height: 100%; }
 body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  color: var(--label);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
-               "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  color: var(--text);
+  font-family: var(--font);
   font-size: var(--fs-body);
   -webkit-font-smoothing: antialiased;
-  line-height: 1.5;
+  line-height: 1.4;
   overflow-x: hidden;
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -121,6 +86,8 @@ html[lang="en"] body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC",
                "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
 }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 
 .hidden { display: none !important; }
 .icon { width: 16px; height: 16px; flex: none; }   /* 内联 SVG 图标统一尺寸，颜色跟 currentColor */
@@ -131,194 +98,269 @@ html[lang="en"] body {
 html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-reveal 0s 1.5s forwards; }
 @keyframes i18n-reveal { to { visibility: visible; } }
 
-/* ---------- 顶栏 ---------- */
+/* ---------- 灯：10px 跟字放在一起，列表里 8px。实心 = 亮（颜色按级别），空心圈 = 没开、不知道 ---------- */
+.lamp, .dot {
+  display: inline-block; flex: none; width: var(--lamp); height: var(--lamp); border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--lamp-ring) var(--text-2);
+}
+.lamp.dense { width: var(--lamp-dense); height: var(--lamp-dense); }
+
+/* ---------- 顶栏：sticky。第一行标志、字标、报警小格；第二行连接和直播状态 ---------- */
 .top-bar {
-  position: sticky; top: 0; z-index: 5;
-  display: flex; align-items: center; gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 10px) 14px 10px;
-  background: var(--bar-bg);
-  border-bottom: 0.5px solid var(--separator);
+  position: sticky; top: 0; z-index: 5; flex: none;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--hairline);
 }
+.id-row { display: flex; align-items: center; gap: 8px; min-height: var(--h-control); min-width: 0; }
+/* 标志：圆点是这一页的总灯（viewer.js renderPageState）：连着而且在直播 → 绿；被拒 → 红；别的时候空心 */
+.mark { display: block; flex: none; height: 24px; width: 32px; color: var(--text); }
+.mark .mark-lamp { fill: none; stroke: var(--text-2); stroke-width: 23; }
+.mark.on .mark-lamp { fill: var(--on); stroke: none; }
+.mark.fail .mark-lamp { fill: var(--critical); stroke: none; }
+.wordmark { font-size: var(--fs-lead); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; min-width: 0; }
 
-/* 状态胶囊：连接点 + 文案。中性态（连接中之外没有专门状态时）不上色，
-   免得像个按钮；已连接/重连/失败时整颗染色。:has 不支持时退回透明胶囊，
-   圆点依旧按状态着色，信息不丢（Safari 15.4 以下的已知降级，与桌面端一致）。
-   min-width:0 加上 .conn-text 的省略号：放不下时胶囊跟着缩，不把顶栏撑出屏幕（spec §11 第 5 条）。
-   现有文案在 320px 宽的手机上两种语言都放得下，这一条防的是以后更长的文案 */
-.status-pill {
-  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
-  height: 22px; padding: 0 2px; border-radius: 11px;
-  color: var(--label-2);
+/* 报警小格（#alert-badge）：照主窗口状态条上的小格画，字 + 灯 + 条数。中性时边是控件边、灯空心；
+   黄、红时边、灯、条数都换成那个颜色（viewer.js paintAlertBadge 写 .warn / .fail） */
+.alert-badge {
+  margin-left: auto; flex: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: var(--h-chip); padding: 0 10px; border-radius: var(--r-pill);
+  border: 1px solid var(--line-control);
+  font-size: var(--fs-2); white-space: nowrap;
 }
-.status-pill:has(.dot.connected) { padding: 0 10px 0 8px; background: var(--a-green-16); color: var(--green-ink); }
-.status-pill:has(.dot.connecting), .status-pill:has(.dot.reconnecting) { padding: 0 10px 0 8px; background: var(--a-orange-16); color: var(--orange-ink); }
-.status-pill:has(.dot.denied), .status-pill:has(.dot.nokey), .status-pill:has(.dot.off), .status-pill:has(.dot.full) { padding: 0 10px 0 8px; background: var(--a-red-14); color: var(--fail-ink); }
+.alert-badge .chip-name { color: var(--text-2); }
+#alert-count { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+.alert-badge.warn { border-color: var(--attention); }
+.alert-badge.warn .lamp { background: var(--attention); box-shadow: none; }
+.alert-badge.warn #alert-count { color: var(--attention); }
+.alert-badge.fail { border-color: var(--critical); }
+.alert-badge.fail .lamp { background: var(--critical); box-shadow: none; }
+.alert-badge.fail #alert-count { color: var(--critical); }
 
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gray); flex: none; }
-.dot.connected { background: var(--green); }
-.dot.connecting, .dot.reconnecting { background: var(--orange); }
-.dot.denied, .dot.nokey, .dot.off, .dot.full { background: var(--red); }
+/* 第二行：连接灯 + 连接状态（粗）+ 直播状态（次要字色，前面一颗小圆点隔开）。放不下时各自省略号，不把顶栏撑出屏幕 */
+.status-pill { display: flex; align-items: center; gap: 8px; min-height: var(--h-chip); min-width: 0; font-size: var(--fs-2); }
+.dot.connected { background: var(--on); box-shadow: none; }
+.dot.reconnecting { background: var(--attention); box-shadow: none; }
+.dot.denied, .dot.nokey, .dot.full, .dot.off { background: var(--critical); box-shadow: none; }
+.conn-text { font-weight: 600; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+/* 连接灯后面紧跟的字：重连中黄，被拒、已满、已关闭红（相邻选择器，不用 :has） */
+.dot.reconnecting + .conn-text { color: var(--attention); }
+.dot.denied + .conn-text, .dot.nokey + .conn-text, .dot.full + .conn-text, .dot.off + .conn-text { color: var(--critical); }
+.stream-text { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stream-text::before { content: ""; flex: none; width: 3px; height: 3px; border-radius: 50%; background: var(--text-2); }
+/* 断开时（连接中、重连、被拒）viewer.js renderStreamStale 把它盖成「状态未知」并加 .stale：这时不知道直播状态，整个不画。
+   「状态未知」只在已连上、真不知道的时候露出（连上之后、status 回放到之前） */
+.stream-text.stale { display: none; }
 
-.conn-text { font-size: var(--fs-footnote); font-weight: 600; white-space: nowrap; color: inherit; overflow: hidden; text-overflow: ellipsis; }
-.sep { color: var(--label-3); }
-.stream-text { font-size: var(--fs-footnote); color: var(--label-2); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 重连中给「状态未知」留出 4em（V4）：以前断开拖久时胶囊里塞着整句，「状态未知」在 390/375/320 宽下都被挤成 0 宽。
-   4em 正好放下四个汉字，英文放不下时照样有省略号。只在重连中留：被拒、已满、已关闭时胶囊里的字就是该做的事
-   （「链接已失效，请向中控要新的二维码」），窄屏上让它先放全，320 宽、顶栏还有报警角标时留了 4em 它会被截掉
-   三十多像素（10-22 无头 Chrome 量的）。:has 不支持时退回 0，和以前一样 */
-.status-pill:has(.dot.reconnecting) ~ .stream-text { min-width: 4em; }
-/* 断线提示：绝不能停在最后一次「直播中」不动，见 viewer.js renderStreamStale。以前用 --label-3 调暗（浅色约 2:1、
-   深色约 2.9:1，「状态未知」读不清，专家审查 V2）；字色提到 --label-2，改用斜体表示「这不是当前状态」，
-   同「翻译中…」这类占位提示 */
-.stream-text.stale { color: var(--label-2); font-style: italic; }
+/* ---------- 中间这一列：顶栏和弹幕之间的全部 ----------
+   不许缩得比自己的内容矮（min-height 用默认的 auto）：提示行、报警多到一屏放不下时整页往下长、整页能滚（顶栏、底栏
+   照旧贴着），不会把抬头那行压到弹幕那一行上面去。字幕区自己至少留 160px（约一条长句），不被挤成 0 */
+.main { flex: 1 1 auto; display: flex; flex-direction: column; }
 
-.alert-badge { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-footnote); font-weight: 700; color: var(--fail); flex: none; }
-.stale-line { padding: 4px 14px; font-size: var(--fs-caption); color: var(--label-2); }
-
-/* 违禁词报警关闭时的常驻提示：灰底灰字，不抢红色报警的注意力，但也不会被忽略 */
-.alert-mode-line {
-  padding: 6px 14px; font-size: var(--fs-footnote); text-align: center; line-height: 1.5;
-  color: var(--label-2); background: var(--fill);
+/* ---------- 常驻提示（报警关着、断开太久、演示数据、持续提示、识别落后）：一条一行、整宽、能换行，
+   开头一颗灯按级别：黄 = 要人处理，红 = 坏了，空心 = 只是说明。底是 --surface，字是正文色（中性的用次要字色） ---------- */
+.note, .health-line, .incident-list .incident {
+  flex: none;
+  display: grid; grid-template-columns: var(--lamp) minmax(0, 1fr); column-gap: 10px;
+  padding: 10px 16px;
+  background: var(--surface); border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-2); line-height: 1.45; color: var(--text);
+  word-break: break-word;
 }
-
-/* ---------- 演示数据 / 持续提示 / 健康度 ---------- */
-.demo-banner {
-  padding: 6px 14px; font-size: var(--fs-footnote); text-align: center;
-  color: var(--warn-fg); background: var(--warn-bg);
+.note::before, .incident-list .incident::before {
+  content: ""; width: var(--lamp); height: var(--lamp); border-radius: 50%;
+  margin-top: calc((1.45em - var(--lamp)) / 2);
+  box-shadow: inset 0 0 0 var(--lamp-ring) var(--text-2);
 }
-.incident-list .incident, .health-line {
-  display: flex; align-items: center; gap: 6px;
-  padding: 7px 14px; font-size: var(--fs-footnote); line-height: 1.6;
-}
-.incident.warn, .health-line.lagging { color: var(--warn-fg); background: var(--warn-bg); }
-.incident.error, .health-line.degraded { color: #fff; background: var(--fail-bar); }   /* 不用 --fail：深色下配白字不到 3:1（V1） */
-.incident.info { color: var(--info-fg); background: var(--info-bg); }
+.alert-mode-line, .demo-banner, .stale-line, .incident-list .incident.info { color: var(--text-2); }
+.stale-line.warn { color: var(--text); }
+.stale-line.warn::before, .incident-list .incident.warn::before { background: var(--attention); box-shadow: none; }
+.incident-list .incident.error::before { background: var(--critical); box-shadow: none; }
+/* 识别落后那一行的灯是真元素（renderHealth 画的 .lamp）：落后黄，降级红（同主窗口） */
+.health-line .lamp { margin-top: calc((1.45em - var(--lamp)) / 2); }
+.health-line.lagging .lamp { background: var(--attention); box-shadow: none; }
+.health-line.degraded .lamp { background: var(--critical); box-shadow: none; }
 /* 持续提示里的换行照着断（同桌面 style.css 的 .incident）：「没有读到 TikTok 登录」那条带完全磁盘访问权限那几步时
    分了行（app/browser_login.py no_login_notice，路径单独一行），以前手机上换行被折成空格，又挤成一段话 */
 .incident-list .incident { white-space: pre-line; }
 
 /* ---------- 违禁词报警 ---------- */
-.alert-section { padding: 10px 14px 4px; }
-.alert-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.section-title { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-footnote); font-weight: 700; color: var(--fail); margin-bottom: 6px; }
-.alert-clear-seen {
-  flex: none; min-height: 44px; font-size: var(--fs-caption); padding: 0 12px; font-family: inherit; cursor: pointer;
-  border: none; border-radius: var(--r-pill); background: var(--fill); color: var(--label-2);
+.alert-section { flex: none; padding: 4px 16px 8px; border-bottom: 1px solid var(--hairline); }
+.alert-section-head { display: flex; align-items: center; gap: 8px; min-height: var(--h-control); }
+.section-title { font-size: var(--fs-body); font-weight: 600; min-width: 0; }
+/* 文字按钮：无底无边，44px 高的点击区 */
+.text-btn {
+  flex: none; min-height: var(--h-control); padding: 0 8px; margin-left: auto; margin-right: -8px;
+  border: none; background: transparent; cursor: pointer;
+  font-size: var(--fs-2); color: var(--text-2); text-align: right;
 }
-/* 这几处是要读的说明和正文（隐藏报警只在本机、字幕时间、弹幕原文、只看模式、提示音），以前用 --label-3
-   （只给占位符/装饰用的那一档，浅色约 2:1、深色约 3:1），提到 --label-2：页面底色上浅色 5.16:1、深色 6.59:1，
-   深色顶栏/底栏的灰底上 5.78:1（专家审查 V2，tests/test_contrast.py 按各自的底色算着）。
-   --label-3 只留给装饰（.sep）和禁用态 */
-.alert-local-note { font-size: var(--fs-caption); color: var(--label-2); margin: -2px 0 6px; }
-/* 报警多了在自己的框里滚（V4）：以前没有高度上限，15 条报警时下面的字幕区只剩 12px 高。
-   弹幕面板（34vh）同时展开时两块加起来仍超过一屏，字幕区还是会被挤得很矮（10-22 在 390x844 下量过） */
-.alert-list { max-height: 40vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.alert-item {
-  position: relative;
-  border-radius: 10px; padding: 9px 12px; margin-bottom: 8px;
-  background: var(--tint-fail-8);
-  border-left: 3px solid var(--fail);
+.alert-local-note { font-size: var(--fs-label); color: var(--text-2); line-height: 1.4; margin-top: -4px; }
+/* 报警多了在自己的框里滚（V4）：以前没有高度上限，15 条报警时下面的字幕区只剩 12px 高 */
+/* 列表两边各伸出 16px 再各补回 16px 内边距：取消按钮的 -14px 外边距（让 44px 的点击区贴着右边缘）落在列表自己的内边距里，
+   不再把列表撑出 14px 的横向滚动（页面扫描 ph-* 量出来的：往旁边一划，卡片整体左移，分级小标签被切掉一半） */
+/* 上限跟屏高挂钩（补改必 2）：先写 vh 的（老浏览器认），再写 dvh 的（Safari 15.4 起认）。640 = 有一条常驻提示时，顶栏、提示、抬头、
+   字幕区 160、弹幕行、底栏加起来的高；屏越矮列表越先缩，但不矮过 144px，不高过 40vh。box-sizing 是 border-box，上下各 12px 的内边距算在
+   max-height 里。不改回 overflow:hidden：最坏数据会被裁掉 */
+/* 上下各 12px 静态渐隐（遮罩一直在，不看装不装得下，同字幕区三.1）：列表到了上限、在里面滚时，内容从渐隐底下过，表示上下还有。
+   内边距同样 12px，滚到头时第一条、最后一条不落在渐隐里。只有一两条报警时多出来的这点空是这么做的代价 */
+.alert-list { max-height: 40vh; max-height: clamp(144px, calc(100vh - 640px), 40vh); max-height: clamp(144px, calc(100dvh - 640px), 40vh);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px -16px 0; padding: 12px 16px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent); }
+/* 报警全清掉（点「清除已看过」、换了一场）以后列表是空的，不留那 24px 内边距。删卡片用 removeChild、清空用 innerHTML = ""，
+   不留空白字，:empty 配得上 */
+.alert-list:empty { padding: 0; }
+.alert-item { padding: 8px 0 10px; border-top: 1px solid var(--hairline); }
+.alert-item:first-child { border-top: 0; }
+.alert-head { display: flex; align-items: center; gap: 8px; min-height: var(--h-chip); }
+/* 分级小标签 + 「词」 + 时间：放不下时词换行，时间靠右 */
+.alert-head-label { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; flex: 1 1 auto; min-width: 0; font-size: var(--fs-2); }
+.alert-head-label > span:last-child { display: flex; align-items: baseline; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+.alert-term { font-weight: 600; word-break: break-word; min-width: 0; }
+.alert-time { margin-left: auto; padding-left: 8px; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: var(--fs-label); color: var(--text-2); white-space: nowrap; }
+/* 分级：精确红（精确命中）、变体黄、相似中性（只是猜得像）。认不出的分级字写「精确」，颜色也按精确 */
+.alert-kind {
+  flex: none; font-size: var(--fs-label); line-height: 1.4; padding: 0 6px; border-radius: var(--r-pill);
+  border: 1px solid var(--critical); color: var(--critical); white-space: nowrap;
 }
-/* 分级色：精确命中沿用 --fail，变体/模糊改用不那么刺眼的分级色，跟桌面端
-   .alert-item.tier-variant/.tier-fuzzy 同一套逻辑 */
-.alert-item.tier-variant { border-left-color: var(--tier-variant); }
-.alert-item.tier-fuzzy { border-left-color: var(--tier-fuzzy); }
-.alert-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.alert-head-label { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-caption); font-weight: 700; color: var(--fail-ink); }
-.alert-tier-icon { display: inline-flex; color: inherit; }
-/* 报警卡片右上角的 ×：以前用 --label-3，浅色卡片底上约 2:1，不到 WCAG 1.4.11 对图形控件要求的 3:1
-   （b2-contrast 第 2 轮审查记下的）。改成 --label-2，浅色、深色都在 4.5:1 以上（tests/viewer.test.mjs 按卡片底色算着） */
+.alert-item.tier-variant .alert-kind { border-color: var(--attention); color: var(--attention); }
+.alert-item.tier-fuzzy .alert-kind { border-color: var(--line-control); color: var(--text-2); }
+/* 取消这一条（只在本机）：44px 见方的点击区，图形 16px */
 .alert-dismiss {
-  position: relative; flex: none;
+  flex: none; width: var(--h-control); height: var(--h-control); margin: -7px -14px -7px 0;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; padding: 0; font-family: inherit; cursor: pointer;
-  border: none; border-radius: 999px; background: transparent; color: var(--label-2);
+  border: none; background: transparent; color: var(--text-2); cursor: pointer;
 }
-/* 可点区域撑到 44px，但不放大视觉尺寸（22 + 11*2 = 44） */
-.alert-dismiss::before { content: ""; position: absolute; inset: -11px; }
-.alert-dismiss:active { background: var(--a-fail-15); }
-.alert-ctx { font-size: var(--fs-callout); margin-top: 4px; word-break: break-word; }
-.alert-zh { font-size: var(--fs-callout); margin-top: 3px; color: var(--label-2); word-break: break-word; }
-.alert-zh.pending { font-style: italic; color: var(--label-2); }   /* 占位提示靠斜体区分，不靠调暗（V2，同桌面） */
-.alert-zh.failed { color: var(--warn-fg); font-style: normal; }   /* 不能只是留白，中控会以为还在等 */
+.alert-dismiss svg { width: 16px; height: 16px; }
+/* 译文在上（正文色），原话在下（次要字色） */
+.alert-zh { font-size: var(--fs-body); margin-top: 2px; word-break: break-word; }
+.alert-zh.pending { color: var(--text-2); }
+/* 译文失败：红灯 + 红字的一句（照设计稿），原话就在它下面 */
+.alert-zh.failed { display: grid; grid-template-columns: var(--lamp-dense) minmax(0, 1fr); column-gap: 6px; font-size: var(--fs-label); font-weight: 600; color: var(--critical); }
+.alert-zh.failed::before { content: ""; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%; background: var(--critical); margin-top: calc((1.4em - var(--lamp-dense)) / 2); }
+.alert-ctx { font-size: var(--fs-2); margin-top: 2px; color: var(--text-2); word-break: break-word; }
 
-/* ---------- 字幕 ---------- */
-.retranslate-hint { font-size: var(--fs-caption); color: var(--label-2); padding: 6px 14px 0; }
-.caption-section { flex: 1; overflow-y: auto; padding: 6px 14px 6px; -webkit-overflow-scrolling: touch; background: var(--bg); }
-.cap-item { margin-bottom: 14px; }
-.cap-meta { font-size: 11px; color: var(--label-2); }   /* 纯拉丁字母/数字（时间+语言码），11px 不受中文下限约束；字色见 .alert-local-note */
-.cap-orig { font-size: var(--fs-body); margin-top: 2px; color: var(--label-2); word-break: break-word; }
-.cap-trans { font-size: var(--fs-body); margin-top: 2px; color: var(--blue-ink); word-break: break-word; min-height: 1.5em; }
-.cap-trans.pending { color: var(--label-2); font-style: italic; }
-.cap-trans.failed { color: var(--warn-fg); font-style: normal; }
-/* 翻译因积压被跳过（dropped）：和桌面的灰角标一样不当成提醒（viewer.js applyCaptionState），用次要文字的颜色；
-   不斜体，斜体留给还在等的「翻译中…」 */
-.cap-trans.skipped { color: var(--label-2); font-style: normal; }
-.cap-retranslate {
-  position: relative;
-  display: inline-flex; align-items: center; justify-content: center;
-  margin-top: 6px; padding: 5px 14px; font-size: var(--fs-callout); font-family: inherit; cursor: pointer;
-  border: none; border-radius: var(--r-pill); background: var(--fill); color: var(--blue-ink);
+/* ---------- 取景框：这一页只在连接中、被拒、满员、直播已结束时用。画三个角，右上角开着 ---------- */
+.frame { position: relative; flex: none; margin: 24px 16px; padding: 24px 16px 16px; }
+.frame .tick { position: absolute; width: var(--tick); height: var(--tick); border: 0 solid var(--text-2); }
+.frame .tick.tl { top: 0; left: 0; border-top-width: var(--tick-w); border-left-width: var(--tick-w); border-top-left-radius: var(--r-tick); }
+.frame .tick.bl { bottom: 0; left: 0; border-bottom-width: var(--tick-w); border-left-width: var(--tick-w); border-bottom-left-radius: var(--r-tick); }
+.frame .tick.br { bottom: 0; right: 0; border-bottom-width: var(--tick-w); border-right-width: var(--tick-w); border-bottom-right-radius: var(--r-tick); }
+.frame-title { font-size: var(--fs-title); font-weight: 600; line-height: 1.3; word-break: break-word; }
+.frame-sub { font-size: var(--fs-body); color: var(--text-2); margin-top: 8px; line-height: 1.45; word-break: break-word; }
+/* 直播已结束：接在字幕列表末尾，和字幕对齐 */
+.end-frame { margin: 12px 0 8px; }
+
+/* ---------- 字幕：译文在上、大一号、正文色（不用蓝）；原文在下、次要字色 ---------- */
+/* 列表的抬头一行，下面一道细线：翻出视野一半的字幕在线下被裁，不压在字上 */
+.retranslate-hint { flex: none; font-size: var(--fs-label); color: var(--text-2); line-height: 1.4; padding: 10px 0 8px; margin: 0 16px; border-bottom: 1px solid var(--hairline); }
+/* 连接中、被拒、满员时（取景框亮着）抬头不画：那时没有能重译的字幕 */
+.frame:not(.hidden) + .retranslate-hint { display: none; }
+/* flex: 1 1 0 + height: 0 + min-height: 160px：字幕区对 .main 的最小高度只贡献 160px。以前 flex: 1 1 auto，字幕区（overflow:auto）
+   整段内容的高度被算进 .main 的 min-height:auto，.main 和 body 一起被撑到几千像素，字幕区不再是滚动容器、整页在滚，
+   viewer.js 给它设的 scrollTop 没处可滚，直播中不会自动跟到最新一句（离屏验 WKWebView 390×844 量到：字幕区高 5950 = 内容高 5950） */
+/* 顶上 24px 静态渐隐（补改三.1，同主窗口的历史）：往上滚走的那一条不被抬头下面那道线横着切开；padding-top 24px，滚到最顶时
+   第一条不落在渐隐里。-webkit- 前缀带上（Safari 15.4 要）。只是遮罩，不改滚动的任何数 */
+.caption-section { flex: 1 1 0; height: 0; min-height: 160px; overflow-y: auto; padding: 24px 16px 8px; -webkit-overflow-scrolling: touch; background: var(--bg);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 6px, #000 24px); mask-image: linear-gradient(to bottom, transparent 0, transparent 6px, #000 24px); }
+/* 一条：第一行时间 · 语言码，右边是「重译」；下面译文、原文。「重译」在 DOM 里排最后（先读字、后读按钮），用网格摆到第一行右边 */
+.cap-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px;
+  padding: 10px 0 12px; border-top: 1px solid var(--hairline);
 }
-/* 同 .alert-dismiss：可点区域不小于 44px，视觉上仍是一颗小胶囊 */
-.cap-retranslate::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%); }
-.cap-retranslate:disabled { color: var(--label-3); background: var(--fill); cursor: default; }
+.cap-item:first-child, .session-sep + .cap-item { border-top: 0; }
+.cap-meta { grid-column: 1; grid-row: 1; align-self: center; text-transform: uppercase; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: var(--fs-label); color: var(--text-2); min-height: var(--h-chip); display: flex; align-items: center; }
+.cap-trans { grid-column: 1 / -1; grid-row: 2; font-size: var(--fs-lead); line-height: 1.35; word-break: break-word; min-height: 1.35em; }
+.cap-orig { grid-column: 1 / -1; grid-row: 3; font-size: var(--fs-ui); color: var(--text-2); margin-top: 2px; line-height: 1.4; word-break: break-word; }
+/* 还在等的「翻译中…」、跳过的、失败的：都不是译文，用次要字色、不斜体；失败那一句另带一颗红灯 */
+.cap-trans.pending, .cap-trans.skipped { color: var(--text-2); }
+.cap-trans.failed { display: grid; grid-template-columns: var(--lamp-dense) minmax(0, 1fr); column-gap: 8px; font-size: var(--fs-ui); font-weight: 600; color: var(--critical); }
+.cap-trans.failed::before { content: ""; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%; background: var(--critical); margin-top: calc((1.4em - var(--lamp-dense)) / 2); }
+/* 重译：第一行右边的文字按钮（带下划线），44px 高的点击区，不是每行一颗胶囊 */
+.cap-retranslate {
+  grid-column: 2; grid-row: 1; align-self: center;
+  min-width: var(--h-control); height: var(--h-control); margin: -7px -6px -7px 0; padding: 0 6px;
+  border: none; background: transparent; cursor: pointer;
+  font-size: var(--fs-label); color: var(--text-2); text-align: right;
+  text-decoration: underline; text-decoration-color: var(--line-control); text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.cap-retranslate:disabled { color: var(--text-3); text-decoration: none; cursor: default; }
 
 /* 换主播：上一场的字幕变淡，重译按钮彻底不可交互。display:none（而不是只在
    换场那一刻切一次 disabled）是因为这张卡片的译文可能晚到，viewer.js 的
    updateCaption/applyRetranslateButton 到时候还会照常重算一遍按钮状态——
    只有靠 CSS 钉死才能保证换场之后这颗按钮不会被重新翻出来 */
-.cap-item.prev-session { opacity: 0.5; }
+.cap-item.prev-session { opacity: 0.6; }
 .cap-item.prev-session .cap-retranslate { display: none !important; }
 
-/* 场次分隔条：手机端不带主播名（白名单只放行 ts），固定文案 */
-.session-sep {
-  margin: 12px 0; padding: 4px 0;
-  text-align: center; font-size: var(--fs-caption); color: var(--label-2);
-}
+/* 场次分隔条：手机端不带主播名（白名单只放行 ts），固定文案，两边细线 */
+.session-sep { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: var(--fs-label); color: var(--text-2); text-align: center; }
+.session-sep::before, .session-sep::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
 
+/* ---------- 弹幕：默认收起，一行 ---------- */
+.comment-section { position: relative; flex: none; border-top: 1px solid var(--hairline); }
+/* 回到最新（#jump-latest）：同主窗口，描边药丸，骑在字幕列表的下边沿（这一块的上边沿）居中，只在往上翻着时出现 */
 .jump-latest {
-  position: fixed; right: 16px; bottom: 76px; z-index: 6;
+  position: absolute; left: 50%; top: 0; z-index: 6; transform: translate(-50%, -50%);
   display: inline-flex; align-items: center; gap: 6px;
-  min-height: 44px; padding: 0 16px; font-size: var(--fs-callout); font-family: inherit; font-weight: 600;
-  color: #fff; background: var(--blue-fill);
-  border: none; border-radius: var(--r-pill); cursor: pointer;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, .25);
+  min-height: var(--h-control); padding: 0 14px; border-radius: var(--r-pill);
+  border: 1px solid var(--line-control); background: var(--raised); color: var(--text);
+  box-shadow: var(--shadow-pop); font-size: var(--fs-2); cursor: pointer; white-space: nowrap;
 }
-
-/* ---------- 弹幕 ---------- */
-.comment-section { border-top: 0.5px solid var(--separator); }
 .comment-toggle {
-  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px;
-  text-align: left; padding: 0 14px; font-size: var(--fs-callout);
-  background: none; border: none; color: var(--label); font-family: inherit; cursor: pointer;
+  width: 100%; min-height: 52px; display: flex; align-items: center; gap: 8px;
+  padding: 0 16px; border: none; background: transparent; text-align: left; cursor: pointer;
+  font-size: var(--fs-body); color: var(--text);
 }
-.cmt-source-label { font-size: var(--fs-caption); color: var(--label-2); }
+.cmt-name { font-weight: 600; flex: none; }
+.cmt-source-label { font-size: var(--fs-2); color: var(--text-2); min-width: 0; flex: 0 1 auto; }
+.comment-toggle .chev { margin-left: auto; color: var(--text-2); }
+.comment-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+/* 弹幕状态灯（viewer.js paintCommentHead）：连上绿、连接中和暂时不可用黄；这台手机自己没连着时空心 */
+#comment-lamp.on { background: var(--on); box-shadow: none; }
+#comment-lamp.warn { background: var(--attention); box-shadow: none; }
 /* overflow-anchor:none（F6）：贴底跟随和「翻上去时从顶上裁掉一条、把 scrollTop 减回去」都由 viewer.js
    自己做。浏览器自带的滚动锚定（Chromium 有；10-22 在 macOS 的 WKWebView 里看，WebKit 也有）再调一遍
    就会减两次。关掉之后只剩脚本这一处在调，不随浏览器变 */
-.comment-list { max-height: 34vh; overflow-y: auto; overflow-anchor: none; padding: 0 14px 8px; -webkit-overflow-scrolling: touch; }
-.cmt-item { padding: 6px 0; border-top: 0.5px solid var(--separator); }
+/* 高度跟屏高挂钩（同 .alert-list 的规矩）：一屏放得下时整页不滚，放不下时列表先缩；顶上 24px 静态渐隐（同主窗口的弹幕列表） */
+.comment-list { max-height: 34vh; max-height: clamp(96px, calc(100vh - 760px), 34vh); max-height: clamp(96px, calc(100dvh - 760px), 34vh);
+  overflow-y: auto; overflow-anchor: none; padding: 0 16px 8px; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px); mask-image: linear-gradient(to bottom, transparent, #000 24px); }
+/* 展开、至少 2 条时，弹幕这一块参与 body 的弹性收缩：平常和内容一样高（最多 34vh），
+   一屏放不下时先缩它，最低缩到列表 96px（149 = 上边框 1 + 弹幕行 52 + 96）。
+   0 到 1 条时不命中，照上面的 clamp。不认 :has 的浏览器整条作废，也照上面的 clamp */
+.comment-section:has(> .comment-list:not(.hidden) > .cmt-item:nth-child(2)) {
+  display: flex; flex-direction: column; flex: 0 1 auto; min-height: 149px;
+}
+.comment-section:has(> .comment-list:not(.hidden) > .cmt-item:nth-child(2)) > .comment-toggle { flex: none; }
+.comment-section:has(> .comment-list:not(.hidden) > .cmt-item:nth-child(2)) > .comment-list {
+  flex: 0 1 auto; min-height: 0; max-height: 34vh;
+}
+.cmt-item { padding: 8px 0; border-top: 1px solid var(--hairline); }
 .cmt-item:first-child { border-top: none; }
-.cmt-head { font-size: var(--fs-caption); color: var(--label-2); }
-.cmt-zh { font-size: var(--fs-callout); color: var(--label); word-break: break-word; }
-.cmt-zh.pending { color: var(--label-2); font-style: italic; }
-.cmt-orig { font-size: var(--fs-caption); color: var(--label-2); word-break: break-word; }
+.cmt-head { font-size: var(--fs-label); color: var(--text-2); word-break: break-word; }
+.cmt-zh { font-size: var(--fs-body); color: var(--text); word-break: break-word; }
+.cmt-zh.pending { color: var(--text-2); }
+.cmt-orig { font-size: var(--fs-2); color: var(--text-2); word-break: break-word; }
 
-/* ---------- 底栏 ---------- */
+/* ---------- 底栏：sticky 贴底，--surface 底。只看模式、语言、提示音，下面一行提示音说明 ---------- */
 .bottom-bar {
-  position: sticky; bottom: 0; z-index: 5;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 9px 14px calc(env(safe-area-inset-bottom) + 9px);
-  background: var(--bar-bg); border-top: 0.5px solid var(--separator);
+  position: sticky; bottom: 0; z-index: 5; flex: none;
+  padding: 8px 16px calc(env(safe-area-inset-bottom) + 6px);
+  background: var(--surface); border-top: 1px solid var(--hairline);
 }
-.ro-note { font-size: var(--fs-caption); color: var(--label-2); }
+.bar-row { display: flex; align-items: center; gap: 8px; }
+.ro-note { flex: 1 1 auto; min-width: 0; font-size: var(--fs-2); color: var(--text-2); word-break: break-word; }
+/* 语言切换、提示音：描边按钮，44px 高 */
 .ring-toggle {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 44px; padding: 0 14px; font-size: var(--fs-callout); font-family: inherit; cursor: pointer;
-  border: none; border-radius: var(--r-pill); background: var(--fill); color: var(--label);
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  height: var(--h-control); padding: 0 12px; border-radius: var(--r-control);
+  border: 1px solid var(--line-control); background: transparent; color: var(--text);
+  font-size: var(--fs-body); white-space: nowrap; cursor: pointer;
 }
-.ring-toggle.on { color: #fff; background: var(--blue-fill); }
-/* 语言切换和提示音一起靠右，只看模式提示留在左边 */
-#lang-toggle { margin-left: auto; }
-.ring-note { font-size: var(--fs-caption); color: var(--label-2); text-align: center; padding: 4px 14px 8px; }
+.ring-toggle .icon { color: var(--text-2); }
+/* 提示音开着：按钮里的灯亮（绿）；关着空心 */
+.ring-toggle.on .lamp { background: var(--on); box-shadow: none; }
+.ring-note { font-size: var(--fs-label); color: var(--text-2); text-align: center; line-height: 1.4; margin-top: 6px; }

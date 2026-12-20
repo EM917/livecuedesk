@@ -528,8 +528,8 @@ def test_the_low_disk_row_points_to_the_storage_row_in_both_languages(monkeypatc
                         lambda path: SimpleNamespace(total=0, used=0, free=2.5 * 1024 ** 3))
     row = run(selfcheck.check_disk())
     assert row["level"] == selfcheck.FAIL
-    assert "「设置 > 磁盘空间」" in row["fix"]
-    assert "Settings > Storage" in i18n.text(row["fix"], i18n.EN)
+    assert "「记录与系统 > 磁盘空间」" in row["fix"]
+    assert "Records and System > Storage" in i18n.text(row["fix"], i18n.EN)
     assert not CJK.search(i18n.text(row["fix"], i18n.EN))
 
 

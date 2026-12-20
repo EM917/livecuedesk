@@ -25,7 +25,7 @@ const calm = (extra = {}) => st(Object.assign({ attention: [], alerts: [], app_v
   products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) }, extra));
 const idle = (extra = {}) => calm(Object.assign({ running: false, paused_reason: "not_started" }, extra));
 const hidden = (page, id) => page.el(id).classList.contains("hidden");
-const visible = (page) => ["flash-start", "flash-stop", "flash-resume", "flash-open"].filter((id) => !hidden(page, id));
+const visible = (page) => ["flash-start", "flash-stop", "flash-resume", "flash-open", "flash-open-icon"].filter((id) => !hidden(page, id));
 const usable = (page) => visible(page).filter((id) => !page.el(id).disabled);
 const sent = (page) => page.sent.filter((m) => m.type === "flash_control");
 const fired = (page) => sent(page).filter((m) => m.step !== "arm");
@@ -75,18 +75,18 @@ for (const lang of ["zh", "en"]) {
 
   test(name("按状态出哪几颗：没在运行出开始，在运行出停止，确认框里点了取消的暂停另出继续；「打开」一直在，最底下那句跟着换"), () => {
     const page = opened(idle());
-    assert.deepEqual(visible(page), ["flash-start", "flash-open"]);
+    assert.deepEqual(visible(page), ["flash-start", "flash-open-icon"]);
     assert.equal(text(page, "flash-start"), T("开始", "Start"));
     assert.equal(text(page, "flash-desc"), ONLY_HERE);
     assert.ok(hidden(page, "flash-ctl-note"));
     push(page, calm());
-    assert.deepEqual(visible(page), ["flash-stop", "flash-open"]);
-    assert.deepEqual(usable(page), ["flash-stop", "flash-open"]);
+    assert.deepEqual(visible(page), ["flash-stop", "flash-open-icon"]);
+    assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"]);
     push(page, calm({ paused_reason: "user_interaction" }));
-    assert.deepEqual(usable(page), ["flash-stop", "flash-resume", "flash-open"]);
+    assert.deepEqual(usable(page), ["flash-stop", "flash-resume", "flash-open-icon"]);
     assert.equal(text(page, "flash-resume"), T("继续", "Resume"));
     push(page, { conn: "unreachable", stale: false, products: [], alerts: [], attention: [], control: null });
-    assert.deepEqual(visible(page), ["flash-open"], "连不上：只剩「打开」");
+    assert.deepEqual(visible(page), ["flash-open"], "连不上：只剩「打开」（闪购助手没在运行：文字按钮，不是标题行里的图标）");
     assert.equal(text(page, "flash-desc"), ONCE_OPEN, "一颗都没有、发布闸开着：说闪购开着以后这里能做什么");
     assert.ok(hidden(page, "flash-ctl-note"));
     push(page, Object.assign({}, GONE, { conn: "bad_response" }));
@@ -99,41 +99,41 @@ for (const lang of ["zh", "en"]) {
     const ONLY_STOP = T("这里只能停止，其他操作请到闪购里。", "Only Stop works here. Do everything else in Flash Sale.");
     for (const gate of [undefined, false, "true", 1, null]) {
       const page = opened(idle(), gate === undefined ? {} : { flash_start_enabled: gate });
-      assert.deepEqual(visible(page), ["flash-open"], String(gate));
+      assert.deepEqual(visible(page), ["flash-open-icon"], String(gate));
       assert.equal(text(page, "flash-desc"), STATUS_ONLY);
       push(page, GONE);
       assert.equal(text(page, "flash-desc"), STATUS_ONLY, "闸关着、连不上：照旧是第一步那句");
       push(page, calm({ paused_reason: "user_interaction" }));
-      assert.deepEqual(visible(page), ["flash-stop", "flash-open"], "继续也在闸后面：" + String(gate));
-      assert.deepEqual(usable(page), ["flash-stop", "flash-open"]);
+      assert.deepEqual(visible(page), ["flash-stop", "flash-open-icon"], "继续也在闸后面：" + String(gate));
+      assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"]);
       assert.equal(text(page, "flash-desc"), ONLY_STOP);
-      assert.equal(text(page, "flash-headline"), T("已暂停：确认框里点了取消。要在闪购的面板上点继续。",
-        "Paused: a confirmation was canceled. Resume it from the Flash Sale panel."), "没有「继续」按钮：照旧指到面板上");
+      assert.equal(text(page, "flash-headline"), T("已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。",
+        "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel."), "没有「继续」按钮：照旧指到面板上");
       page.el("flash-stop").click();                              // 刚露出来就点：那个位置上从来没有「开始」，不算换键
       assert.deepEqual(sent(page), [{ type: "flash_control", action: "stop" }], "停止不受闸管，也不被换键防连点挡");
     }
     const page = opened(idle(), {});
     hello(page, { flash_sale: idle(), flash_start_enabled: true });
-    assert.deepEqual(visible(page), ["flash-start", "flash-open"], "开闸的 hello 到了：照开闸画");
+    assert.deepEqual(visible(page), ["flash-start", "flash-open-icon"], "开闸的 hello 到了：照开闸画");
     hello(page, { flash_sale: idle() });
-    assert.deepEqual(visible(page), ["flash-open"], "下一次 hello 没带：又当关着");
+    assert.deepEqual(visible(page), ["flash-open-icon"], "下一次 hello 没带：又当关着");
   });
 
   test(name("版本认得出且低于 0.8.0：只剩「打开」，旁边写「0.8.0 起才能……」，最底下那句不和它打架；认不出的照常出"), () => {
     const page = opened(idle({ app_version: "0.7.3" }));
-    assert.deepEqual(visible(page), ["flash-open"]);
+    assert.deepEqual(visible(page), ["flash-open-icon"]);
     assert.ok(!hidden(page, "flash-ctl-note"));
     assert.equal(text(page, "flash-ctl-note"), T("闪购 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale 0.8.0 or later."));
     assert.equal(text(page, "flash-desc"), STATUS_ONLY);
     push(page, idle({ app_version: "dev-build" }));
-    assert.deepEqual(visible(page), ["flash-start", "flash-open"], "认不出的版本：照常出，回来 404 / 405 再说");
+    assert.deepEqual(visible(page), ["flash-start", "flash-open-icon"], "认不出的版本：照常出，回来 404 / 405 再说");
     assert.ok(hidden(page, "flash-ctl-note"));
   });
 
   test(name("页面没准备好：开始不能点，旁边说一句（三颗按钮的 aria-describedby 都指着它）；确认框弹着：停止不能点"), () => {
     const page = opened(idle({ page: "login_required", paused_reason: null, attention: ["page"] }));
-    assert.deepEqual(visible(page), ["flash-start", "flash-open"]);
-    assert.deepEqual(usable(page), ["flash-open"]);
+    assert.deepEqual(visible(page), ["flash-start", "flash-open-icon"]);
+    assert.deepEqual(usable(page), ["flash-open-icon"]);
     // 照 /status 的 page 那句说（decisions-step2），和主句同一句
     assert.equal(text(page, "flash-ctl-note"), T("专用 Chrome 停在 TikTok 登录页，登录后才能继续。",
                                                  "The dedicated Chrome is on the TikTok sign-in page. Sign in to continue."));
@@ -143,7 +143,7 @@ for (const lang of ["zh", "en"]) {
     start(page).click();
     assert.equal(text(page, "flash-start"), T("开始", "Start"), "不能点的不武装");
     push(page, calm({ paused_reason: "awaiting_approval", attention: ["paused"] }));
-    assert.deepEqual(usable(page), ["flash-open"]);
+    assert.deepEqual(usable(page), ["flash-open-icon"]);
     assert.equal(text(page, "flash-ctl-note"), T("确认框处理完以后才能从这里停止。", "Stop works here once the confirmation is handled."));
   });
 
@@ -226,18 +226,18 @@ for (const lang of ["zh", "en"]) {
     page.el("flash-stop").click();
     assert.deepEqual(sent(page), [{ type: "flash_control", action: "stop" }]);
     assert.equal(text(page, "flash-stop"), T("正在发送…", "Sending…"));
-    assert.deepEqual(usable(page), ["flash-open"], "在途：三颗都不能点，「打开」照样能点");
+    assert.deepEqual(usable(page), ["flash-open-icon"], "在途：三颗都不能点，「打开」照样能点");
     push(page, calm({ paused_reason: "user_interaction" }));      // 后端还没处理到这个指令时推来的一份（control 还是 null）
-    assert.deepEqual(usable(page), ["flash-open"], "本页记着的在途不被这一份冲掉");
+    assert.deepEqual(usable(page), ["flash-open-icon"], "本页记着的在途不被这一份冲掉");
     push(page, calm({ paused_reason: "user_interaction", control: { action: "stop", phase: "sending" } }));
     assert.equal(text(page, "flash-stop"), T("正在发送…", "Sending…"));
     push(page, calm({ paused_reason: "user_interaction", control: { action: "stop", phase: "waiting" } }));
     assert.equal(text(page, "flash-stop"), T("正在停止…", "Stopping…"));
-    assert.deepEqual(usable(page), ["flash-open"]);
+    assert.deepEqual(usable(page), ["flash-open-icon"]);
     result(page, "stop", null);
     assert.ok(hidden(page, "flash-note"), "接受了不写");
     push(page, idle());
-    assert.deepEqual(usable(page), ["flash-start", "flash-open"]);
+    assert.deepEqual(usable(page), ["flash-start", "flash-open-icon"]);
     assert.equal(text(page, "flash-start"), T("开始", "Start"));
     // 继续
     push(page, calm({ paused_reason: "user_interaction" }));
@@ -249,23 +249,23 @@ for (const lang of ["zh", "en"]) {
   test(name("后端在途时丢掉的指令不回话：别的控制页的结果（广播）、重连的 hello 都把本页记着的在途放掉"), () => {
     const page = opened(calm());
     page.el("flash-stop").click();
-    assert.deepEqual(usable(page), ["flash-open"]);
+    assert.deepEqual(usable(page), ["flash-open-icon"]);
     result(page, "start", "busy");                                // 另一个控制页的指令的结果，也广播到这一页
-    assert.deepEqual(usable(page), ["flash-stop", "flash-open"]);
+    assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"]);
     page.el("flash-stop").click();
-    assert.deepEqual(usable(page), ["flash-open"]);
+    assert.deepEqual(usable(page), ["flash-open-icon"]);
     hello(page, { flash_sale: calm() });                          // 断线重连
-    assert.deepEqual(usable(page), ["flash-stop", "flash-open"]);
+    assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"]);
   });
 
   test(name("停止在后端等着再试：本页记着的在途放掉，停止写「正在重试…」、旁边说一句（连不上时也说）；最后的结果前面带「试了 n 次」"), () => {
     const NOTE = T("停止还没被接受，30 秒内每 3 秒再试一次。", "Stop hasn’t been accepted yet. Trying again every 3 sec for up to 30 sec.");
     const page = opened(calm());
     page.el("flash-stop").click();
-    assert.deepEqual(usable(page), ["flash-open"]);
+    assert.deepEqual(usable(page), ["flash-open-icon"]);
     push(page, calm({ control: { action: "stop", phase: "retrying" } }));
     assert.equal(text(page, "flash-stop"), T("正在重试…", "Retrying…"));
-    assert.deepEqual(usable(page), ["flash-open"], "后端已经在试：停止不能点");
+    assert.deepEqual(usable(page), ["flash-open-icon"], "后端已经在试：停止不能点");
     assert.ok(!hidden(page, "flash-ctl-note"));
     assert.equal(text(page, "flash-ctl-note"), NOTE);
     push(page, { conn: "unreachable", stale: false, products: [], alerts: [], attention: [],
@@ -282,7 +282,7 @@ for (const lang of ["zh", "en"]) {
     again.el("flash-stop").click();
     push(again, calm({ control: { action: "stop", phase: "retrying" } }));
     push(again, calm());
-    assert.deepEqual(usable(again), ["flash-stop", "flash-open"]);
+    assert.deepEqual(usable(again), ["flash-stop", "flash-open-icon"]);
   });
 
   test(name("重连的 hello：「开始」的武装作废"), () => {
@@ -299,12 +299,12 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(sent(page), []);
     assert.equal(text(page, "flash-note"), T("与本地服务断开，正在重连——稍候再试。",
       "Lost connection to the local service. Reconnecting… Try again in a moment."));
-    assert.deepEqual(usable(page), ["flash-stop", "flash-open"], "没发出去：不进在途");
+    assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"], "没发出去：不进在途");
     page.push({ type: "status", state: "offline", detail: "" });
     assert.deepEqual(usable(page), [], "和本地服务断开期间：「打开」和三颗都禁用");
     page.connect();
     page.push({ type: "status", state: "live", detail: "" });
-    assert.deepEqual(usable(page), ["flash-stop", "flash-open"]);
+    assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"]);
   });
 
   test(name("结果：闪购助手没接受写「闪购助手没有接受：…」，认不出的代码原样放进 translate=\"no\"；接受了把上一句收掉"), () => {
@@ -403,8 +403,8 @@ for (const lang of ["zh", "en"]) {
     assert.equal(text(page, "flash-headline"), NOT_STARTED);
     start(page).click();                                          // 武装着
     push(page, idle({ stop_pending: true }));
-    assert.deepEqual(visible(page), ["flash-start", "flash-open"]);
-    assert.deepEqual(usable(page), ["flash-open"]);
+    assert.deepEqual(visible(page), ["flash-start", "flash-open-icon"]);
+    assert.deepEqual(usable(page), ["flash-open-icon"]);
     assert.equal(text(page, "flash-start"), T("开始", "Start"), "不能点了：武装作废");
     assert.equal(text(page, "flash-ctl-note"), QUEUED);
     assert.equal(text(page, "flash-state"), T("正在停止…", "Stopping…"));
@@ -414,14 +414,14 @@ for (const lang of ["zh", "en"]) {
     start(page).click();
     assert.deepEqual(fired(page), [], "点不了");
     push(page, idle({ stop_pending: false }));                    // 送到了
-    assert.deepEqual(usable(page), ["flash-start", "flash-open"]);
+    assert.deepEqual(usable(page), ["flash-start", "flash-open-icon"]);
     assert.equal(text(page, "flash-start"), T("开始", "Start"), "从第一下算");
     assert.ok(hidden(page, "flash-ctl-note"));
     assert.equal(text(page, "flash-state"), T("未开始", "Not started"));
     assert.equal(text(page, "flash-headline"), NOT_STARTED);
     // 在运行、停止在排队：停止照样能点，继续不能点
     push(page, calm({ paused_reason: "user_interaction", stop_pending: true }));
-    assert.deepEqual(usable(page), ["flash-stop", "flash-open"]);
+    assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"]);
     assert.equal(text(page, "flash-ctl-note"), QUEUED);
     // 在运行（没暂停）、停止在排队：胶囊和顶栏按钮的 title 也写「正在停止…」，不写「运行中」
     push(page, calm({ stop_pending: true }));
@@ -506,8 +506,8 @@ for (const lang of ["zh", "en"]) {
     assert.equal(text(page, "flash-start"), T("正在开始…", "Starting…"));
     page.advance(8000);
     push(page, calm({ control: { action: "start", phase: "waiting" } }));    // 开始运行了：「开始」藏起来，「停止」顶上来
-    assert.deepEqual(visible(page), ["flash-stop", "flash-open"]);
-    assert.deepEqual(usable(page), ["flash-stop", "flash-open"], "按钮本身不禁用，只是这一会儿的点击不算");
+    assert.deepEqual(visible(page), ["flash-stop", "flash-open-icon"]);
+    assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"], "按钮本身不禁用，只是这一会儿的点击不算");
     page.el("flash-stop").click();                                // 等得着急再点的那一下，落在刚冒出来的「停止」上
     page.advance(1499);
     push(page, calm());                                           // 这期间又来一份状态：它一直露着，不重新计时
@@ -571,8 +571,8 @@ for (const lang of ["zh", "en"]) {
     assert.equal(text(page, "flash-stop"), T("正在停止…", "Stopping…"));
     page.advance(3000);
     push(page, idle());                                           // 停下了：「停止」藏起来，「开始」顶到它的位置
-    assert.deepEqual(visible(page), ["flash-start", "flash-open"]);
-    assert.deepEqual(usable(page), ["flash-start", "flash-open"], "按钮本身不禁用，只是这一会儿的点击不算");
+    assert.deepEqual(visible(page), ["flash-start", "flash-open-icon"]);
+    assert.deepEqual(usable(page), ["flash-start", "flash-open-icon"], "按钮本身不禁用，只是这一会儿的点击不算");
     start(page).click();                                          // 连点停止的人，换键后的这两下落在「开始」上
     page.advance(500);
     start(page).click();
@@ -628,12 +628,19 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   };
   // 标题行（灯、名字、状态胶囊、箭头、×）现在是外面 #flash-cell 的 .panel-head，内容区 #flash-panel 从顶部那一排起
   const cell = /<section id="flash-cell"[\s\S]*?<div id="flash-panel"/.exec(html)[0];
-  for (const id of ["flash-lamp", "flash-title", "flash-state", "flash-toggle", "flash-close"]) assert.ok(cell.includes('id="' + id + '"'), "标题行里没有 " + id);
+  // 原来标题行还要有 ×（flash-close，只在首页整列面板里露）：第三步起首页没有闪购整列面板，× 删了，改钉它不在
+  for (const id of ["flash-lamp", "flash-title", "flash-state", "flash-toggle"]) assert.ok(cell.includes('id="' + id + '"'), "标题行里没有 " + id);
+  assert.ok(!html.includes('id="flash-close"'), "#flash-close 已删（首页的闪购卡片自己收起）");
   assert.ok(html.indexOf('id="flash-toggle"') < html.indexOf('id="flash-panel"'));
   // 12-16 起等批准那一句（#flash-approve）在这一排上面（设计 R1 第 3 条），平时藏着
-  const order = ['id="flash-approve"', 'id="flash-ctl"', 'id="flash-start"', 'id="flash-stop"', 'id="flash-resume"', 'id="flash-open"',
-                 'id="flash-ctl-note"', 'id="flash-note"', 'id="flash-headline"', 'id="flash-products"', 'id="flash-alerts"',
+  // 12-16 设计第 5 条：要处理的那句（待批准、主句）最上面，截止时间跟在后面，再是开始 / 停止那一排；闪购助手在运行时「打开」是标题行里的图标
+  const order = ['id="flash-approve"', 'id="flash-headline"', 'id="flash-cutoff"', 'id="flash-ctl"', 'id="flash-start"', 'id="flash-stop"', 'id="flash-resume"', 'id="flash-open"',
+                 'id="flash-ctl-note"', 'id="flash-note"', 'id="flash-products"', 'id="flash-alerts"',
                  'id="flash-version"', 'id="flash-desc"'];
+  const icon = /<button id="flash-open-icon"[^>]*>/.exec(cell)[0];
+  assert.match(icon, /title="打开闪购助手" aria-label="打开闪购助手"/);
+  assert.match(icon, /data-en-title="Open Flash Sale Helper" data-en-aria-label="Open Flash Sale Helper"/);
+  assert.ok(cell.indexOf('id="flash-open-icon"') < cell.indexOf('id="flash-toggle"'), "图标在收起箭头左边");
   const pos = order.map(at);
   assert.deepEqual(pos.slice().sort((a, b) => a - b), pos, "先后不对");
   assert.ok(!panel.includes("flash-foot"), "「打开闪购助手」不再在最底下");
@@ -654,7 +661,7 @@ test("顶部一排紧跟着标题行：开始、停止、继续、打开闪购�
   }
   assert.match(panel, /<p id="flash-note" class="flash-note hidden" aria-live="polite"><\/p>/);
   assert.match(panel, /<p id="flash-desc" class="share-desc" data-en="This panel only shows status\. Make changes in Flash Sale\.">这里只显示状态。要操作，请到闪购里。<\/p>/);
-  assert.match(html, /<script src="\/static\/flash\.js\?v=10"><\/script>\n {2}<script src="\/static\/recap\.js\?v=4"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js\?v=115"><\/script>/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=13"><\/script>\n {2}<script src="\/static\/recap\.js\?v=5"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js\?v=126"><\/script>/);
 });
 
 test("样式：那一排放不下就折行（不横向撑出浮层），焦点环只给键盘；卡片序号不跟标题一起缩", () => {

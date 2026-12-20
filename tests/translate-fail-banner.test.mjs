@@ -2,7 +2,7 @@
 // trackTranslateHealth / translateFailText、ws.onclose）。
 //
 // 以前中文写「翻译服务可能暂时连不上」「本地程序似乎已经关闭」，猜了原因，英文却只说观察，两边意思不一样；
-// 英文还叫人直接去 Settings > Translation Engine，而设置分组在直播中整块收起。现在中英都只写看到的事和能做的
+// 英文原来叫人直接去换引擎，而首页在直播中整块收起。现在中英都只写看到的事和能做的
 // 事，翻译失败那句写明先点「停止」。用户 10-22 定 D3「只管翻译失败这一条」：自动检查（tests/i18n_rules.py 的
 // RULE8_FAMILY）不扩大到整个桌面页，这两句由这里单独钉住——中英两臂都不含「可能 / 似乎 / might / may」这类词。
 //
@@ -18,18 +18,18 @@ const T = 1700000000;
 const SAID = {
   zh: {
     fail: "连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
-          "一直这样的话，点「停止」后可以在「设置 > 翻译引擎」里换一个引擎。",
-    offline: "超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开：macOS 双击「TikTok Live Translator.app」，" +
+          "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
+    offline: "超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开。Mac 双击「TikTok Live Translator.app」，" +
              "Windows 双击「Start.bat」。",
-    stop: "点「停止」后", where: "「设置 > 翻译引擎」",
+    stop: "点「停止」后", where: "「字幕 > 翻译引擎」",
   },
   en: {
     fail: "The last several captions couldn’t be translated, so captions show the original text. " +
           "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
-          "Settings > Translation Engine after you click Stop.",
+          "Captions > Translation Engine after you click Stop.",
     offline: "No connection to the app’s local service for over 20 seconds. If the app has quit, reopen it. " +
              "On Mac, double-click TikTok Live Translator.app. On Windows, double-click Start.bat.",
-    stop: "after you click Stop", where: "Settings > Translation Engine",
+    stop: "after you click Stop", where: "Captions > Translation Engine",
   },
 };
 
@@ -56,7 +56,7 @@ for (const lang of ["zh", "en"]) {
     assert.doesNotMatch(W.offline, GUESS[lang]);
   });
 
-  test(lang + "：连续 4 条没译出来才挂横幅，写明先点「停止」再去「设置 > 翻译引擎」换引擎（U4）", () => {
+  test(lang + "：连续 4 条没译出来才挂横幅，写明先点「停止」再去「字幕 > 翻译引擎」换引擎（U4）", () => {
     const page = runDesktop(lang);
     hello(page);
     for (let id = 1; id <= 3; id++) failed(page, id);

@@ -26,8 +26,9 @@ PATH 上有 pngquant 时 PNG 交给它压）。项目的 .venv 里没装 Pillow�
 
 每张图出图前都核对一遍：视口对、数据真的到了（状态不是「等待连接…」、字幕条数对）、没有
 提示条、没有被省略号截断的文字、没有被滚动切掉一截的字幕卡片、没有被浮层下沿或右沿切开的
-文字行、首页设置分组的底边没被底部版权行盖住（行数多了、中文行更高时一屏放不下，就把页面往上
-滚到分组底边离版权行 12px，滚掉的只是顶上的空白，最多 48px）、弹幕留意的顶部条没弹出来、英文图里没有
+文字行、首页「记录与系统」的底边没被底部版权行盖住（行数多了、中文行更高时一屏放不下，就把页面往上
+滚到分组底边离版权行 12px，滚掉的只是顶上的空白，最多 48px）、首页的模块卡片一张都没展开（展开区是首页一排卡片
+正下方的一整块，截图要看的是卡片本身）、首页状态条上没有手机同看和闪购的小格（那两颗只在直播中出现）、弹幕留意的顶部条没弹出来、英文图里没有
 一个汉字（切换语言按钮上的「中文」这个语言自称、和英文页「App Language · 界面语言」那一行旁边故意留的
 中文提示 #lang-head-zh 除外，只放行这两处，别的汉字照旧拦）。对不上就报错退出，不写这张图。同一台机器、同一版 Chrome 重跑，出来的文件逐字节相同（2026-09-29 实测），
 所以图的 diff 就是界面的变化。
@@ -70,7 +71,7 @@ from tests.i18n_dom import scenarios as S                    # noqa: E402
 LANGS = ("en", "zh")
 TARGET = {"en": "en", "zh": "zh-CN"}          # 英文界面译成英文，中文界面译成简体中文；原文都是西语
 DESKTOP = (1000, 760)                         # 程序默认窗口（web/index.html 顶栏注释）
-HOME_SIZE = (1000, 870)                       # 首页那一张：设置分组 9 行，760 高放不下，要加高
+HOME_SIZE = (1000, 800)                       # 首页那一张：取景框、五张模块卡片、记录与系统五行，760 高放不下，加到 800（内容约 735 高，再下面是版权行）
 TALL_SCENES = ("home", "live")                # 直播那一张在 README 里和首页并排，跟着用同一个高度，两张底边才齐
 PHONE = S.PHONE                               # 390×844
 SHOT_SCALE = 2                                # 截图 2 倍像素，README 在高分屏上不糊
@@ -137,15 +138,10 @@ DEMO_COMMENTS = (
     ("vale.demo", "¿Se puede usar con retinol?", "Can you use it with retinol?", "能和A醇一起用吗？"),
     ("anita.demo", "Necesito dos, ya lo agregué", "I need two, I already added them", "我要两瓶，已经加购了"),
 )
-# 打开浮层（换主播、手机同看）的那两张：浮层不能把一行字切开，一半盖在浮层底下、另一半露在
-# 外面（出图前的核对会拦）。浮层盖住弹幕列的左半边，弹幕那几行字从浮层右沿后面冒出半截
-# （「ew」「eto?」），所以这两张先点「收起」把弹幕列收掉（字幕独占整行，右上角留一个「弹幕」入口），
-# 再开浮层。英文换主播那一张里浮层的右沿还压着「Comments」入口的图标（字是完整的），是浮层盖在
-# 按钮上的样子，不算切字，接受。1000×760 里手机同看面板的下沿正好压在第 4 张字幕卡片的译文行上
-# （英文），所以同看那一张少放几条字幕
-FOLD_COMMENTS = "#toggle-comments"
+# 打开面板（换主播、手机同看）的那两张：直播画面右边那一整列（报警、弹幕）换成这个面板，面板从顶栏下面
+# 一直到窗口底，字幕区在左边不受影响，不会有一行字被面板切开（出图前的核对仍拦）。以前这是盖在弹幕列上的
+# 浮层，要先收起弹幕列、少放几条字幕；现在不用，字幕和直播那一张一样多
 POPOVER_SCENES = ("switch-streamer", "share-panel")
-SHARE_CAPTIONS = CAPTIONS[:3]
 # 动图时间轴（秒）：("cap", DEMO_CAPTIONS 下标) 在 t 秒出原文、t + TRANSLATE_SEC 秒补译文；
 # ("cmt", DEMO_COMMENTS 下标) 在 t 秒出原文、t + COMMENT_TRANSLATE_SEC 秒补译文
 TRANSLATE_SEC = 0.9            # 本地 Hy-MT2 1.8B 一句的量级（Telemetry 里的 translate p50）
@@ -188,12 +184,22 @@ def _clean_checks():
             disk]
 
 
-# 弹幕留意（#75–#82）默认开、只用规则：新装的首页「设置」里有这一行。页面只在 config.guard_state 到了
-# 才画它（老后端没有这个键就整个功能不出现），所以场景要带上这个键，否则 README 的设置分组比真机少
-# 一行，正文里的「设置 → 弹幕留意」在图上找不到。干净状态：没有关注的人、没有待看的、没有规则体检警告，
+# 弹幕留意（#75–#82）默认开、只用规则：新装的首页有这一张卡片。页面只在 config.guard_state 到了
+# 才画它（老后端没有这个键就整个功能不出现），所以场景要带上这个键，否则 README 的首页比真机少
+# 一张卡片，正文里的「弹幕留意」在图上找不到。干净状态：没有关注的人、没有待看的、没有规则体检警告，
 # 顶部条和抽屉都不会弹出来（出图前的核对会拦）
 GUARD_STATE = dict(S.GUARD_STATE, n_marked=0, unreviewed=0, trip=None, streamer=STREAMER,
                    rules={"count": S.GUARD_STATE["rules"]["count"], "warnings": 0})
+
+
+def _flash_state():
+    """首页「闪购」卡片的数据：闪购助手 running 样例（tests/fixtures/flash_sale/running.json，虚构）只留头两个
+    商品（一个在闪购、一个在两轮之间）、去掉记录：全都正常，卡片上写「运行中」、灯是绿的，不是黄的「要处理」。
+    样例整份有一个卡住的商品和一条没看过的出错记录，那是测「要处理」的样子，不是 README 要的。"""
+    doc = json.loads(S.FLASH_FIXTURE.read_text(encoding="utf-8"))
+    doc["products"] = doc["products"][:2]
+    doc["alerts"] = []
+    return S._flash_tracked(doc)
 
 
 def _version():
@@ -203,9 +209,10 @@ def _version():
         return "0.0.0"
 
 
-def _server(lang, tmp, *, viewers=None, alerts=False):
+def _server(lang, tmp, *, viewers=None, alerts=False, flash=False):
     """待机的真 CaptionServer（S._server），换成 README 的数据：示例主播、虚构品牌、全绿自检。
-    viewers 不是 None 时同看打开、这么多台手机在看。要在 i18n.use(lang) 里调。"""
+    viewers 不是 None 时同看打开、这么多台手机在看。flash 为真时有闪购助手的状态（首页多一张「闪购」卡片，
+    共五张；没有它是四张）。要在 i18n.use(lang) 里调。"""
     server = S._server(lang, tmp)
     server.config.update({
         "version": _version(), "target_lang": TARGET[lang], "room_url": _room(STREAMER),
@@ -215,6 +222,9 @@ def _server(lang, tmp, *, viewers=None, alerts=False):
         "viewer": _share(viewers) if viewers is not None else server.config["viewer"],
         "guard_state": dict(GUARD_STATE),
     })
+    if flash:
+        server.config["flash_sale"] = _flash_state()
+        server.config["flash_remind_enabled"] = True       # 闪购卡片第三行「闪购提醒：开」，出厂就是开
     S._produce(server, lambda p: p._publish_selfcheck(_clean_checks()))
     return server
 
@@ -282,13 +292,15 @@ def _desktop(name, lang, server, *, clicks=(), live=()):
 
 
 def home(lang, tmp):
-    """首页待机：开始面板 + 最近直播间 + 设置分组（全部收起、自检全绿）。"""
+    """首页待机：状态条、取景框（地址、开始、主播语言、品牌，右上角自检结论）、最近直播间、五张模块卡片
+    （字幕、弹幕留意、违禁词报警、闪购、手机同看）、「记录与系统」五行；卡片和行全部收起、自检全绿。"""
     with i18n.use(lang):
-        return _desktop("home", lang, _server(lang, tmp))
+        return _desktop("home", lang, _server(lang, tmp, flash=True))
 
 
 def settings_language(lang, tmp):
-    """首页往下，设置分组里「界面语言 · Language」那一行展开。"""
+    """首页往下，「记录与系统」里「界面语言 · Language」那一行展开（场景名是旧的，文件名沿用，
+    README 之外的地方可能引用它）。"""
     with i18n.use(lang):
         return _desktop("settings-language", lang, _server(lang, tmp), clicks=["#lang-head"])
 
@@ -304,16 +316,15 @@ def switch_streamer(lang, tmp):
     with i18n.use(lang):
         server = _live_server(lang, tmp)
         return _desktop("switch-streamer", lang, server, live=[_stats()],
-                        clicks=[FOLD_COMMENTS, "#switch-btn",
-                                "#switch-recent-list .recent-chip:not([disabled])"])
+                        clicks=["#switch-btn", "#switch-recent-list .recent-chip:not([disabled])"])
 
 
 def share_panel(lang, tmp):
-    """直播中打开顶栏「手机同看」面板：二维码、链接、在看人数。"""
+    """直播中点顶栏「手机同看」，右边整列换成手机同看面板：二维码、链接、在看人数（首页的「手机同看」
+    卡片展开区里是同一份面板，直播画面这一张更清楚，README 用这个）。"""
     with i18n.use(lang):
-        server = _live_server(lang, tmp, captions=SHARE_CAPTIONS, viewers=1)
-        return _desktop("share-panel", lang, server, live=[_stats()],
-                        clicks=[FOLD_COMMENTS, "#share-btn"])
+        server = _live_server(lang, tmp, viewers=1)
+        return _desktop("share-panel", lang, server, live=[_stats()], clicks=["#share-btn"])
 
 
 def phone(lang, tmp):
@@ -360,8 +371,6 @@ def timeline(lang):
 SCENES = {"home": home, "settings-language": settings_language, "live": live,
           "switch-streamer": switch_streamer, "share-panel": share_panel, "phone": phone}
 GIF = "demo"
-# 直播中的场景里该有几条字幕（没列出的是 CAPTIONS 全部）
-SCENE_CAPTIONS = {"share-panel": len(SHARE_CAPTIONS)}
 
 
 def build(lang, tmp, names=None):
@@ -439,7 +448,7 @@ FACTS_JS = r"""
     }
     if (over) cut.push(where(el) + "：" + el.textContent.trim().slice(0, 60));
   });
-  var bars = ["incident-bar", "health-bar", "alert-panel", "status-banner", "update-bar",
+  var bars = ["incident-bar", "health-bar", "status-banner", "update-bar",
               "migrate-bar", "fix-command", "alert-mode-tag",
               "alert-mode-line", "stale-line", "demo-banner", "health-line", "alert-section",
               "alert-badge", "guard-bar", "guard-drawer"].filter(function (id) { var el = byId(id); return el && shown(el); });
@@ -486,18 +495,31 @@ FACTS_JS = r"""
       }
     }
   });
-  // 首页「设置」分组的底边被底部版权行（position: fixed）盖住多少：行数多了、中文行更高时，
-  // 最后一行的下半截会被盖住，截图里看着像卡片被切了一刀
-  var settings = document.querySelector("#start-panel .settings");
+  // 首页「记录与系统」（#records）的底边被底部版权行（position: fixed）盖住多少：行数多了、中文行更高时，
+  // 最后一行的下半截会被盖住，截图里看着像列表被切了一刀
+  var records = byId("records");
   var foot = document.querySelector(".copyright");
   var covered = 0;
-  if (settings && foot && shown(settings)) {
-    covered = Math.max(0, settings.getBoundingClientRect().bottom - foot.getBoundingClientRect().top);
+  if (records && foot && shown(records)) {
+    covered = Math.max(0, records.getBoundingClientRect().bottom - foot.getBoundingClientRect().top);
   }
+  // 首页的模块卡片：显示着几张、哪几张被选中（展开）；状态条上手机同看和闪购的小格（只在直播中出现）；
+  // 取景框右上角的自检结论；上一场的小结卡片
+  var tiles = [], tilesSel = [];
+  document.querySelectorAll("#tiles .tile").forEach(function (el) {
+    if (!shown(el)) return;
+    tiles.push(el.id);
+    if (el.classList.contains("sel") || el.getAttribute("aria-expanded") === "true") tilesSel.push(el.id);
+  });
+  var stripChips = ["share-btn", "flash-btn"].filter(function (id) { var el = byId(id); return el && shown(el); });
   var qr = byId("share-qr");
   var confirm = byId("switch-confirm");
   return {
-    settingsCovered: Math.round(covered * 10) / 10,
+    recordsCovered: Math.round(covered * 10) / 10,
+    tiles: tiles, tilesSel: tilesSel, stripChips: stripChips,
+    verdict: text("selfcheck-verdict-text"),
+    wordmark: !!(byId("strip-wordmark") && shown(byId("strip-wordmark"))),
+    summaryCard: !!(byId("last-summary") && shown(byId("last-summary"))),
     scrolled: Math.round(byId("history") ? byId("history").scrollTop : 0),
     page: byId("status-text") ? "desktop" : "phone",
     status: text("status-text"), conn: text("conn-text"), stream: text("stream-text"),
@@ -506,13 +528,13 @@ FACTS_JS = r"""
     liveBar: !!(byId("live-bar") && shown(byId("live-bar"))),
     startPanel: !!(byId("start-panel") && shown(byId("start-panel"))),
     commentPanel: !!(byId("comment-panel") && shown(byId("comment-panel"))),
-    commentFab: !!(byId("comment-fab") && shown(byId("comment-fab"))),
     switchPanel: !!(byId("switch-panel") && shown(byId("switch-panel"))),
     switchArmed: !!(confirm && !confirm.disabled),
     sharePanel: !!(byId("share-panel") && shown(byId("share-panel"))),
     qr: qr ? qr.width : 0,
     langBody: !!(byId("lang-body") && shown(byId("lang-body"))),
     brandTag: !!(byId("active-brand-tag") && shown(byId("active-brand-tag"))),
+    stageBrand: !!(byId("stage-brand") && shown(byId("stage-brand"))),
     bars: bars, expanded: expanded, visible: visible, cut: cut, clipped: clipped,
     straddle: straddle,
     viewport: { width: innerWidth, height: innerHeight }
@@ -529,8 +551,12 @@ AUTONYMS = {"中文"}
 AUTONYM_IDS = {"lang-head-zh": "界面语言"}
 HOME_MAX_SCROLL = 48     # 首页最多滚这么多 CSS 像素（.start-panel 顶上的空白最多 72px，滚掉的只是空白）
 STARTING = {"等待连接…", "Starting…", "连接中…", "Connecting…"}
-STATUS_LIVE = {"en": "Live · ", "zh": "直播中 · "}
+# 没有已播时长时状态词后面直接接空格和 @主播名（图里不放时长：它每秒在变，两次出的图就不逐字节相同了）
+STATUS_LIVE = {"en": "Live @", "zh": "直播中 @"}
 STATUS_IDLE = {"en": "Ready", "zh": "待机"}
+# 首页的模块卡片，从左到右：字幕、弹幕留意、违禁词报警、闪购、手机同看（按钮 id）；取景框右上角自检全绿的那句
+HOME_TILES = ["engine-head", "guard-head", "watch-head", "flash-tile", "share-tile"]
+VERDICT_OK = {"en": "All passed", "zh": "全部通过"}
 
 
 def _autonym(v):
@@ -572,16 +598,26 @@ def problems(name, lang, facts, expect_caps=None):
     if name in ("home", "settings-language"):
         need(facts["status"] == STATUS_IDLE[lang], "首页状态应为待机：{}".format(facts["status"]))
         need(facts["startPanel"] and facts["caps"] == 0, "首页应只有开始面板")
-        need(facts.get("settingsCovered", 0) <= 0.5,
-             "设置分组的底边被底部版权行盖住 {}px".format(facts.get("settingsCovered")))
-        if name == "home":       # 设置那一张本来就滚到展开行底下，不看这一条
+        need(facts.get("recordsCovered", 0) <= 0.5,
+             "「记录与系统」那一块的底边被底部版权行盖住 {}px".format(facts.get("recordsCovered")))
+        if name == "home":       # 界面语言那一张本来就滚到展开行底下，不看这一条
             need(facts.get("scrolled", 0) <= HOME_MAX_SCROLL,
-                 "首页滚了 {}px 才放下设置分组（上限 {}）：行太多，一屏放不下".format(
+                 "首页滚了 {}px 才放下「记录与系统」（上限 {}）：行太多，一屏放不下".format(
                      facts.get("scrolled"), HOME_MAX_SCROLL))
-        opened = [k for k in ("sc-head", "engine-head", "guard-head", "watch-head",
-                              "transcript-head", "disk-head")
+        opened = [k for k in ("sc-head", "engine-head", "guard-head", "watch-head", "flash-tile",
+                              "share-tile", "transcript-head", "recap-head", "disk-head")
                   if facts["expanded"].get(k)]
-        need(not opened, "设置分组里这些行展开了：{}".format(opened))
+        need(not opened, "卡片或行展开了：{}".format(opened))
+        need(not facts.get("tilesSel"), "模块卡片被选中了：{}".format(facts.get("tilesSel")))
+        need(not facts.get("stripChips"),
+             "首页状态条上露着只在直播中出现的小格：{}".format(facts.get("stripChips")))
+        need(facts.get("wordmark"), "首页状态条上没有 LiveCueDesk 字标")
+        need(not facts.get("summaryCard"), "首页冒出了上一场的小结卡片（README 的首页没有上一场）")
+        if name == "home":
+            need(facts.get("tiles") == HOME_TILES,
+                 "首页的模块卡片应为 {}：{}".format(HOME_TILES, facts.get("tiles")))
+            need(facts.get("verdict") == VERDICT_OK[lang],
+                 "取景框右上角的自检结论应为「{}」：{}".format(VERDICT_OK[lang], facts.get("verdict")))
         need(facts["expanded"].get("lang-head") == (name == "settings-language"),
              "界面语言那一行的展开状态不对")
         if name == "settings-language":
@@ -593,11 +629,10 @@ def problems(name, lang, facts, expect_caps=None):
     need(facts["caps"] == wanted, "字幕 {} 条，应为 {}".format(facts["caps"], wanted))
     need(facts["liveBar"], "底部大字幕没露出来")
     if name in POPOVER_SCENES:
-        need(not facts["commentPanel"] and facts.get("commentFab") and facts["comments"] > 0,
-             "弹幕列该收起（右上角留「弹幕」入口）、弹幕已经到了")
+        need(facts["comments"] > 0, "弹幕已经到了")      # 弹幕栏被右边整列的面板盖住，不看它露不露
     else:
         need(facts["commentPanel"] and facts["comments"] > 0, "右侧弹幕列没有内容")
-    need(facts["brandTag"], "顶栏没有本场品牌")
+    need(facts["brandTag"] or facts.get("stageBrand"), "状态条（窗口 1200 起）和字幕区标题行都没有本场品牌")
     if name == "switch-streamer":
         need(facts["switchPanel"] and facts["switchArmed"], "换主播面板没打开或没武装")
     if name == "share-panel":
@@ -827,28 +862,28 @@ async def _check(page, name, lang, expect_caps=None):
     return facts
 
 
-# 设置分组那一张只截分组本身：先把展开的界面语言那一行滚到底部版权行（fixed）上面，
+# 界面语言那一张只截「记录与系统」本身：先把展开的界面语言那一行滚到底部版权行（fixed）上面，
 # 再量分组的位置。.history 是 scroll-behavior: smooth，要显式 instant，否则量到的是动画半途
 SETTINGS_CLIP_JS = r"""
 (function () {
   var card = document.getElementById("lang-card"), box = document.getElementById("history");
   var foot = document.querySelector(".copyright").getBoundingClientRect().top;
   box.scrollBy({ top: card.getBoundingClientRect().bottom - (foot - 24), behavior: "instant" });
-  var r = document.querySelector("#start-panel .settings").getBoundingClientRect();
-  var pad = 24, x = Math.max(0, r.left - pad), y = Math.max(0, r.top - pad);
+  var r = document.getElementById("records").getBoundingClientRect();
+  var pad = 24, x = Math.max(0, r.left - pad), y = Math.max(0, r.top - 8);   // 上面只留 8px：再多就带进上面模块卡片的下边
   return { x: x, y: y, width: Math.min(innerWidth, r.right + pad) - x,
            height: Math.min(foot, r.bottom + pad) - y, scale: 1 };
 })()
 """
 
 
-# 首页那一张：设置分组有九行，窗口加高到 HOME_SIZE 后仍放不下时，把 .history 往上滚到分组底边离版权行
-# 12px（和手动滚一下一样；滚掉的是 .start-panel 顶上的空白）。放得下就不动
+# 首页那一张：首页下半有五张模块卡片和「记录与系统」五行，窗口加高到 HOME_SIZE 后仍放不下时，把 #history 往上滚到
+# 「记录与系统」底边离版权行 12px（和手动滚一下一样；滚掉的是 .start-panel 顶上的空白）。放得下就不动
 HOME_FIT_JS = r"""
 (function () {
   var box = document.getElementById("history");
   var foot = document.querySelector(".copyright").getBoundingClientRect().top;
-  var over = document.querySelector("#start-panel .settings").getBoundingClientRect().bottom - (foot - 12);
+  var over = document.getElementById("records").getBoundingClientRect().bottom - (foot - 12);
   if (over > 0) box.scrollBy({ top: over, behavior: "instant" });
   return box.scrollTop;
 })()
@@ -863,7 +898,7 @@ async def _shoot(page, name, lang, out):
     elif name == "home":
         if await page.eval(HOME_FIT_JS):
             await asyncio.sleep(SETTLE_SEC)
-    facts = await _check(page, name, lang, expect_caps=SCENE_CAPTIONS.get(name))
+    facts = await _check(page, name, lang)
     path = shot_path(out, lang, name)
     size = save_png(await page.screenshot(clip), path)
     note = "，首页滚了 {}px".format(facts["scrolled"]) if name == "home" and facts["scrolled"] else ""

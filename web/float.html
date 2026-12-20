@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title data-en="Floating Window · LiveCueDesk">浮窗 · LiveCueDesk</title>
-<link rel="stylesheet" href="/static/float.css?v=5">
+<link rel="stylesheet" href="/static/float.css?v=10">
 <!-- i18n: done -->
 </head>
 <body>
@@ -12,6 +12,11 @@
        （连的是 /ws?role=float，服务端对它只转发需要的几种消息）。样子和规则见 web/float.js。
        字幕和弹幕正文带 class i18n-data（留给浏览器翻译，英文界面的检查也豁免）；昵称由 float.js 标 translate="no" -->
   <main id="f-root" class="f-root">
+    <!-- 取景框的四角（只画三个角，上边留给状态）：画在字幕外面一层，不进 #f-caption，所以字幕那一块的滚动和裁切
+         写法一点没动。位置和高度由 float.js 的 floatPaintFrame 按当前露着的那一块（字幕 / 占位 / 结束卡片）量；
+         字幕健康（有字幕、不在连接中、没有「约 N 秒前」）时 healthy，角是绿的，否则是中性的。#f-time 是这一句的时间
+         （本机时钟的时分秒），写在框的上边，不占字幕里的位置 -->
+    <div id="f-frame" class="f-frame hidden" aria-hidden="true"><span class="f-tick tl"></span><span class="f-tick bl"></span><span class="f-tick br"></span><span id="f-time" class="f-time hidden"></span></div>
     <!-- 结束卡片（专家审查 U3）：监听自己停了（下播、出错）时浮窗不再直接消失，字幕和弹幕收起、露出这一张。
          标题和说明由 float.js 按状态写（floatEndView）；按钮走 pywebview 的 JS 桥把主窗口提到前面，不发 WebSocket
          消息，没有 JS 桥时不画 -->
@@ -37,8 +42,8 @@
     <section id="f-comments" class="f-comments" aria-label="弹幕" data-en-aria-label="Comments"></section>
   </main>
   <script src="/static/i18n.js?v=2"></script>
-  <script src="/static/live-ui.js?v=9"></script>
-  <script src="/static/guard.js?v=7"></script>
-  <script src="/static/float.js?v=4"></script>
+  <script src="/static/live-ui.js?v=10"></script>
+  <script src="/static/guard.js?v=9"></script>
+  <script src="/static/float.js?v=7"></script>
 </body>
 </html>

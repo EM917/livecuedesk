@@ -273,13 +273,13 @@ test("查漏本身不瞎：app.js 写出的中文文字、写过的属性（哪�
 test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   const page = runDesktop();
   hello(page);
-  assert.equal(page.el("status-text").textContent, "Live · @maria.ventas");
+  assert.equal(page.el("status-text").textContent, "Live @maria.ventas");
   // 小格的名字（Alerts）和状态字分开写：状态字是 On / Off / N alerts，全称在 .chip-full（读屏念的）里
   assert.equal(page.el("alert-mode-tag").textContent, "On");
   // 12-16 起状态条上只写名字，悬停提示写「Brand · 名字」（名字被省略号截断时在这里看全名）
   assert.equal(page.el("active-brand-tag").textContent, "MarcaDemo");
   assert.equal(page.el("active-brand-tag").title, "Brand · MarcaDemo");
-  const states = { connecting: "Connecting… · @maria.ventas", ended: "Stream ended", error: "Error",
+  const states = { connecting: "Connecting… @maria.ventas", ended: "Stream ended", error: "Error",
                    idle: "Ready", offline: "Reconnecting…" };
   for (const [state, text] of Object.entries(states)) {
     page.push({ type: "status", state, detail: "" });
@@ -700,7 +700,8 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   assert.equal(desc(), "On, but the app couldn’t find this computer’s local network address.");
   const url = "http://192.168.1.5:8766/#k=fake";
   page.push({ type: "viewer", on: true, ip: "192.168.1.5", url, viewers: 2, max_viewers: 12, note: "" });
-  assert.equal(desc(), "On. On a phone connected to the same Wi-Fi, scan the QR code or open: " + url);
+  assert.equal(desc(), "On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");   // 网址只写在下面的 #share-url 里，这句不再带
+  assert.equal(page.el("share-url").textContent, url);
   assert.equal(page.el("share-count").textContent, "2 watching (limit 12)");
   assert.equal(page.el("share-url").title,
                "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");
@@ -814,7 +815,7 @@ test("英文页：翻译引擎说明与密钥框、自检的读屏级别、复�
     select.fire("change");
     notes[engine] = page.el("engine-note").textContent;
   }
-  assert.equal(notes.auto, "Uses a local model when one is available. When it is not (not installed, not running, or still downloading), caption text is sent to Google.");
+  assert.equal(notes.auto, "Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google.");
   assert.equal(notes.google, "Captions are sent to Google. Google caps how many requests one IP address can make.");
   // 弹幕和重译也走 Claude：数据去哪了要在选引擎的地方说清
   assert.equal(notes.claude, "Captions, viewer comments and retranslation requests are sent to Anthropic and billed by usage.");
@@ -940,7 +941,9 @@ test("英文页：弹幕留意——标题行、设置行都是英文，设置�
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true, "回放里带来的事件不弹顶部条");
   const card = page.el("guard-card");
   assert.ok(!card.cls.includes("hidden"));
-  assert.equal(page.el("guard-summary").textContent, "On · Rules only · 1 marked");
+  // 原来整句「On · Rules only · 1 marked」在设置行右边的摘要里：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
+  assert.equal(page.el("guard-tile-state").textContent, "On");
+  assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
   assert.equal(page.el("guard-body").cls.includes("hidden"), true, "永不自动展开");
   assert.equal(page.el("guard-head").getAttribute("aria-expanded"), "false");
   assert.equal(page.el("guard-toggle").checked, true);
@@ -1008,13 +1011,13 @@ test("英文页：同一条弹幕既有关系标签（Gifter）又有守卫标�
   const item = page.el("comment-list").querySelector(".cmt-item");
   const head = item.querySelector(".cmt-head");
   assert.deepEqual([...head.querySelectorAll(".cmt-rel")].map((c) => c.textContent), ["Follower", "Gifter"]);
-  assert.equal(head.querySelector(".guard-pill").textContent, "Possible threat of harm");
+  assert.equal(item.querySelector(".guard-pill").textContent, "Possible threat of harm");   // 标签在第二行（.guard-line），不在头里
   assert.ok(head.querySelector(".guard-star"), "名单里的人有 ★");
   assert.ok(item.cls.includes("guard-alert") && item.cls.includes("guard-marked"));
   // 复核结果经 comment_guard 补上来：守卫的节点重画，关系标签不被一并撤掉
   page.push({ type: "comment_guard", id: "c1", guard: Object.assign({}, RED_GUARD, { rv: "agree", src: "review" }) });
   assert.deepEqual([...head.querySelectorAll(".cmt-rel")].map((c) => c.textContent), ["Follower", "Gifter"]);
-  assert.equal(head.querySelectorAll(".guard-pill").length, 1, "守卫的节点重画而不是叠加");
+  assert.equal(item.querySelectorAll(".guard-pill").length, 1, "守卫的节点重画而不是叠加");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1250,7 +1253,9 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   assert.equal(page.el("guard-key-row").cls.includes("hidden"), true);
   // 状态变化：选了 Claude 但这个版本还没有模型复核，摘要写实际在起作用的，也不说「会发给 Anthropic」
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "no_review" }) });
-  assert.equal(page.el("guard-summary").textContent, "On · Rules only · 1 marked");
+  // 原来整句「On · Rules only · 1 marked」在设置行右边的摘要里：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
+  assert.equal(page.el("guard-tile-state").textContent, "On");
+  assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
   assert.equal(page.el("guard-status").textContent, "Model review isn’t in this version yet. Using rules only.");
   assert.equal(page.el("guard-backend").value, "claude");
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), true, "没有复核就没有东西发出去");
@@ -1275,7 +1280,8 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   // 应急开关关着：开关灰掉
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { enabled: false, status: "env_off" }) });
   assert.equal(page.el("guard-toggle").disabled, true);
-  assert.equal(page.el("guard-summary").textContent, "Off · 1 marked");
+  assert.equal(page.el("guard-tile-state").textContent, "Off");
+  assert.equal(page.el("guard-summary").textContent, "1 marked");
   assert.deepEqual(leftoverChinese(page), []);
 });
 

@@ -18,7 +18,7 @@ comment_guard/
     cues.txt             负面线索（只决定送不送模型）
     thresholds.txt       阈值（数字以这个文件为准）
     prompt-v1.txt        模型复核的提示词（英文数据；改了升版本号，哈希写进审计）
-  local/                 gitignored，用户自己编辑；目录不存在也行，程序不主动生成（设置里点「打开规则文件夹」才建）
+  local/                 gitignored，用户自己编辑；目录不存在也行，程序不主动生成（「弹幕留意」里点「打开规则文件夹」才建）
   marked/<主播小写>.json  gitignored：关注名单
   bench/                 gitignored：本地模型实测记录（本地模型没有排期）
   retained/              gitignored：可选留存（后续 PR）
@@ -47,7 +47,7 @@ comment_guard/
 ## 模型复核（Claude Haiku 5.5）
 
 代码在 `app/comment_review.py`，提示词在 `defaults/prompt-v1.txt`（英文、固定不变；改了要升版本号，
-哈希写进 `session_start.comment_guard.prompt_hash`）。设置里选，默认不用模型。送审范围、限频数字、请求参数、
+哈希写进 `session_start.comment_guard.prompt_hash`）。在首页「弹幕留意」卡片里选，默认不用模型。送审范围、限频数字、请求参数、
 审计字段名都以 `app/comment_review.py` 的常量和 `tests/test_comment_review.py` 为准。
 
 - **只送规则筛出来的灰区**；明确的红条、刷屏、链接和电话、主播本人、房管、可信名单里的人都不送。

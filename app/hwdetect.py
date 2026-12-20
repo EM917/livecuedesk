@@ -172,7 +172,7 @@ def doctor():
     print("内存 RAM        : {:.1f} GB".format(info["ram_gb"]))
     print("Apple Silicon   : {}".format("✅" if info["apple_silicon"] else "—"))
     if info["rosetta"]:
-        print("Rosetta 转译    : ⚠️ 正在用 Intel 版 Python，识别只能用 CPU（换 Python 的步骤见启动自检「语音识别」一行）")
+        print("Rosetta 转译    : ⚠️ 正在用 Intel 版 Python，识别只能用 CPU（换 Python 的步骤见「记录与系统 > 启动自检」里的「语音识别」一行）")
     print("MLX GPU 后端    : {}".format("✅ 已安装" if info["has_mlx"] else
                                         ("⚠️ 未安装（建议 pip install mlx-whisper）"
                                          if info["apple_silicon"] else "—")))

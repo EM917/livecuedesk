@@ -46,20 +46,37 @@ def test_every_pair_in_the_repo_passes_g2_and_g3():
     assert not violations, "\n".join(map(str, violations))
 
 
-# 句子里指路到设置分组里的某一行：一律从 Settings 走起（docs/i18n-style.md §2.1），
-# 光写 “in Translation Engine” 读着像个地名，用户不知道去哪找
-_BARE_SETTINGS_POINTER = re.compile(
-    r"\b(?:in|of|See) (?:the )?(?:Translation Engine|Startup Check|Storage|Banned-Term Alerts(?! panel))\b"
-    r"(?! row)")   # 只放过「… in the Banned-Term Alerts panel」：说的是停靠栏那一格，不是设置行
+# 句子里指路到首页某一行 / 某个小项：要带上它在哪一块里（docs/i18n-style.md §1.3、§2.1）——
+# 翻译引擎是「字幕 > 翻译引擎」，启动自检、字幕记录、磁盘空间等是「记录与系统 > …」。
+# 光写 “in Translation Engine” 读着像个地名，用户不知道去哪找。
+# 模块卡片本身（违禁词报警、弹幕留意）现在直接写卡片名（“in Banned-Term Alerts”），所以它不再要前缀；
+# 原来对它的那一道（不许光写 “in Banned-Term Alerts”）换成下面 test_old_settings_paths… 里的「不许再写 Settings」，
+# 以及这里的「Banned-Term Alerts 前面不许是 Settings」。
+_BARE_BLOCK_POINTER = re.compile(
+    r"\b(?:in|of|See) (?:the )?(?:Translation Engine|Startup Check|Storage)\b"
+    r"(?! row)")   # 放过「… the Translation Engine row」：说的是某一行本身
+_SETTINGS_CARD_POINTER = re.compile(r"\bSettings\b[^.]{0,20}\b(?:Banned-Term Alerts|Comment Review)\b")
 
 
-def test_english_pointers_to_a_settings_row_start_from_settings():
+def test_english_pointers_to_a_row_start_from_its_block():
     bad = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens
-           if _BARE_SETTINGS_POINTER.search(en)]
+           if _BARE_BLOCK_POINTER.search(en)]
     assert not bad, bad
-    assert _BARE_SETTINGS_POINTER.search("You can choose another engine in Translation Engine.")
-    assert not _BARE_SETTINGS_POINTER.search("Choose another engine in Settings > Translation Engine.")
-    assert not _BARE_SETTINGS_POINTER.search("See the Audit Log row in Settings > Startup Check.")
+    assert _BARE_BLOCK_POINTER.search("You can choose another engine in Translation Engine.")
+    assert _BARE_BLOCK_POINTER.search("See the Audit Log row in Startup Check.")
+    assert _BARE_BLOCK_POINTER.search("Settings in Storage shows it.")
+    assert not _BARE_BLOCK_POINTER.search("Choose another engine in Captions > Translation Engine.")
+    assert not _BARE_BLOCK_POINTER.search("See the Audit Log row in Records and System > Startup Check.")
+    assert not _BARE_BLOCK_POINTER.search("Records and System > Storage shows what the app is using.")
+
+
+def test_english_cards_are_named_without_settings():
+    bad = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens
+           if _SETTINGS_CARD_POINTER.search(en)]
+    assert not bad, bad
+    assert _SETTINGS_CARD_POINTER.search("Enter a key under Settings > Comment Review.")
+    assert _SETTINGS_CARD_POINTER.search("Turn it on in Settings > Banned-Term Alerts.")
+    assert not _SETTINGS_CARD_POINTER.search("Enter a key in Comment Review.")
 
 
 # 括号里以命令或文件名收尾时右括号前不加句号（docs/i18n-style.md §2.2）：照着复制会把
@@ -193,7 +210,8 @@ def test_good_python_pairs_pass(call):
     ('L("停止", "Stop 停止")', "R3"),
     ('L("⚠️ 识别开始落后", "Speech recognition is falling behind")', "R3"),   # emoji 丢了
     ('L("点「开始翻译」重试", "Click Go to try again.")', "R6"),
-    ('L("到「设置」里换一个", "Choose another one in the settings.")', "R6"),  # 整词、大小写都要对
+    ('L("到「磁盘空间」里看一下", "Look in storage.")', "R6"),  # 整词、大小写都要对（storage 是 Storage 的小写，单独钉这一条）
+    ('L("到「磁盘空间」里看一下", "Look in Storages.")', "R6"),  # 整词：Storages 里含着 Storage，不能算对（只钉大小写的那条拦不住「不管整词」）
     ('L("有新版本 · LiveCueDesk", "Update Available")', "名称"),
     ('L("这个直播间看不了", "This stream is age-restricted.")', "第八条"),
     ('L("请求太多", "You were rate-limited.")', "第八条"),
@@ -282,7 +300,7 @@ def test_chinese_labels_and_guesses_are_caught_in_the_rule8_family(zh):
 
 
 @pytest.mark.parametrize("zh", [
-    "TikTok 不把这个直播间的流地址给程序（代码 4003110），已自动重试 3 次，原因 TikTok 不说明；",
+    "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 3 次，原因 TikTok 不说明；",
     "无法连接这个直播间。请检查主播是否在播、网络是否正常、地址是否正确，然后重试。",
     "拒绝访问内网/本机地址的流媒体地址（安全限制）",                  # 程序自己拒绝的，是观察
     "读到登录之前这类直播间可能解析不出流地址；其余直播间照常监听",      # 将来可能发生的事

@@ -120,3 +120,59 @@ def test_bold_markers_render_as_bold(name):
 ])
 def test_the_check_knows_the_cjk_bracket_trap(sample, bad):
     assert bool(bad_bold(sample)) is bad
+
+
+# ---- 旧路径不许回来：首页没有「设置」分组了（界面和后端的字另有一条，见 tests/test_ui_wording.py） ----------------
+# README、docs、维护者说明里指路到「设置 → …」「Settings → …」「在设置里」「设置分组」都是旧首页的写法。
+# 写法要窄，只拦指路的搭配；放过的（都是别的东西，不是首页那个分组）：
+#   · 系统设置 / System Settings（macOS 自己的，含「系统设置 → 隐私与安全性」「System Settings → Privacy & Security」）
+#   · settings.json、「设置键」「设置文件」「设置里留下的 ui_lang」这类配置词（后面不跟箭头，本来就不命中；
+#     「设置里」单独不拦，只拦「在设置里」「设置里「X」」这种指路）
+#   · 闪购助手自己的「续开设置」「重新设置」、TikTok 页面的「设置窗口」（不带箭头，不命中）
+_OLD_PATH_DOCS = re.compile(
+    r"(?<!系统)设置 ?[→>›]|(?<!System )Settings ?[→>›]"
+    r"|「设置」分组|「设置」里|设置分组|设置行|在设置里|设置里「|设置的「"
+    r"|\bin Settings\b|\bunder Settings\b|\bUnder Settings\b|Settings (?:group|row|list|section)\b"
+    r"|Settings (?:is|are) hidden"
+    r"|(?<!系统)到设置里|(?<!系统)设置中|(?<!系统)设置页|打开设置(?!窗口)"      # 「到设置里」「设置中」「设置页」「打开设置」（「打开设置窗口」是闪购助手说的 TikTok 页面窗口，放过）
+    r"|(?<!System )Settings (?:page|tab|menu|panel)\b|(?<!System )Settings ?-{1,2}>")      # Settings page / tab / menu / panel、Settings ->
+# docs/i18n-style.md 是写给维护者的用词表，里面要引用旧写法本身（「替掉原来的『设置 > 翻译引擎』」、
+# 旧版本的句子编号）；这一份不扫，规则本身在 §1.3「翻译引擎」那一行
+_OLD_PATH_SKIP = {"docs/i18n-style.md"}
+
+
+def _old_path_files():
+    # 闪购面板的用户脚本和启动器也扫（只读它们的字；闪购助手自己的「设置窗口」「重新设置」「settings.json」不带这些搭配，不命中）
+    files = ["README.md#en", "README.md#zh", "CLAUDE.md", "comment_guard/README.md",
+             "flash/launcher.mjs", "flash/tiktok-flash-sale-autoroll.user.js"]
+    files += sorted(str(p.relative_to(REPO)) for p in (REPO / "docs").rglob("*.md")
+                    if str(p.relative_to(REPO)) not in _OLD_PATH_SKIP)
+    return files
+
+
+@pytest.mark.parametrize("name", _old_path_files())
+def test_old_settings_paths_do_not_come_back_in_the_docs(name):
+    text = _read(name)
+    bad = ["{}: {}".format(text.count("\n", 0, m.start()) + 1,
+                           text[max(0, m.start() - 20):m.end() + 20].replace("\n", " "))
+           for m in _OLD_PATH_DOCS.finditer(text)]
+    assert not bad, "\n".join(bad)
+
+
+@pytest.mark.parametrize("hit", ["在「设置 → 翻译引擎」里", "「设置 > 磁盘空间」里能看到", "在设置里关掉开关", "收进了「设置」分组",
+                                 "Open Settings → Startup Check.", "choose another engine in Settings → Translation Engine",
+                                 "(Settings is hidden during a session)", "under Settings you can",
+                                 "到设置里关掉它", "在设置中打开", "去设置页看", "先打开设置再选语言", "the Settings page", "open the Settings tab",
+                                 "from the Settings menu", "the Settings panel", "Settings -> Storage", "Settings --> Storage"])
+def test_the_old_path_pattern_in_docs_catches_the_old_wording(hit):
+    assert _OLD_PATH_DOCS.search(hit), hit
+
+
+@pytest.mark.parametrize("ok", ["System Settings → Privacy & Security → Full Disk Access", "「系统设置 → 隐私与安全性」",
+                                "点「打开完全磁盘访问设置」", "saved in `settings.json`", "设置里留下的 `ui_lang` 没有影响",
+                                "在「记录与系统 → 启动自检」里", "Records and System → Storage", "「字幕 → 翻译引擎」",
+                                "在「续开设置」里设截止时间", "in Comment Review",
+                                "设置里留下的 ui_lang", "设置里存着的目标语言是 en", "settings.json 里的 ui_lang", "点 ⚡ 打开设置窗口看过",
+                                "System Settings page", "「系统设置」页", "系统设置中允许", "Settings (the macOS app) opens"])
+def test_the_old_path_pattern_in_docs_lets_system_and_config_words_through(ok):
+    assert not _OLD_PATH_DOCS.search(ok), ok

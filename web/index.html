@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-en="LiveCueDesk">LiveCueDesk</title>
   <link rel="icon" type="image/png" href="/static/icon.png?v=2">
-  <link rel="stylesheet" href="/static/style.css?v=79">
+  <link rel="stylesheet" href="/static/style.css?v=89">
   <!-- i18n: done -->
 </head>
 <body class="home">
@@ -30,8 +30,13 @@
     <symbol id="i-alert-fill" viewBox="0 0 16 16"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M7.13 2.5a1 1 0 0 1 1.74 0l5.58 9.75a1 1 0 0 1-.87 1.5H2.42a1 1 0 0 1-.87-1.5ZM8 5.6a.8.8 0 0 0-.8.8v3.1a.8.8 0 0 0 1.6 0V6.4a.8.8 0 0 0-.8-.8Zm0 5.05a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z"/></symbol>
     <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4.25 10.6V7.4a3.75 3.75 0 0 1 7.5 0v3.2l1.25 1.65H3l1.25-1.65Z"/><path d="M6.6 14.25h2.8"/></symbol>
     <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.5 6.25 8 9.75l3.5-3.5"/></symbol>
+    <symbol id="i-external" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5l-6 6M12 9.5v2.75a1.25 1.25 0 0 1-1.25 1.25h-7a1.25 1.25 0 0 1-1.25-1.25v-7A1.25 1.25 0 0 1 3.75 4H6.5"/></symbol>
     <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/></symbol>
     <symbol id="i-switch" viewBox="0 0 16 16"><path d="M2.75 5.25h9.5M9.75 2.75l2.5 2.5-2.5 2.5M13.25 10.75h-9.5M6.25 8.25l-2.5 2.5 2.5 2.5"/></symbol>
+    <!-- 首页模块卡片用的（设计稿的同名图标）：字幕、弹幕留意、卡片右上角的箭头 -->
+    <symbol id="i-caps" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.25"/><path d="M4.75 7h4.5M4.75 9.75h2.5"/></symbol>
+    <symbol id="i-review" viewBox="0 0 16 16"><path d="M8 2.75c3.45 0 6.25 2.2 6.25 4.9S11.45 12.55 8 12.55c-.68 0-1.33-.08-1.94-.24L3 13.75l.62-2.55C2.4 10.3 1.75 9.03 1.75 7.65 1.75 4.95 4.55 2.75 8 2.75Z"/><path d="M5.6 7.7 7.2 9.2 10.4 6.1"/></symbol>
+    <symbol id="i-right" viewBox="0 0 16 16"><path d="M6.25 4.5 9.75 8l-3.5 3.5"/></symbol>
   </svg>
   <!-- 状态条（新界面，替掉原来的顶栏）：左边标志（它的点 = 总灯）、状态词、本场品牌（≥1200px 才在这里）；
        中间是各模块的小格（报警、闪购、手机、浮窗，这个次序）；右边换主播、停止。
@@ -46,6 +51,8 @@
         <rect x="349" y="490" width="204" height="44" rx="22" fill="currentColor"/>
         <rect x="349" y="570" width="126" height="44" rx="22" fill="currentColor"/>
       </svg>
+      <!-- 字标：只在首页显示（style.css body:not(.home) #strip-wordmark）。产品名，两种界面一样 -->
+      <span id="strip-wordmark" class="wordmark" translate="no">LiveCueDesk</span>
       <!-- 状态：灯 + 文字。#status-dot 的 className 与 #status-text 的文字仍由 app.js setStatus 写，
            这层 span 只负责外观；状态写进它的 data-state（不用 :has，Safari 15.4 以下不认） -->
       <span class="status-pill">
@@ -54,7 +61,7 @@
       </span>
       <!-- 本场品牌：只在连接中/直播中且这一场选了品牌时露出（app.js updateActiveBrandTag）。窗口 1200px 起在这里，
            更窄时同一个名字写在字幕区标题行（#stage-brand） -->
-      <span id="active-brand-tag" class="active-brand-tag hidden"></span>
+      <span class="brand-slot"><span id="active-brand-tag" class="active-brand-tag hidden"></span></span>
     </div>
     <!-- 模块小格：每一颗 = 简称 + 灯 + 状态字（≥1200px）/ 数字（860–1199px）/ 只有图标和灯（<860px）。
          全称在 .chip-full 里（视觉隐藏，读屏照念）。点报警、闪购 = 把右边停靠栏里那一格展开并滚到看得见（已经展开就不动）；
@@ -72,7 +79,8 @@
       </button>
       <!-- 闪购：本机另一个程序「闪购助手」的状态（app/pipeline_flash.py 每 3 秒查一次它的 127.0.0.1:9334/status，
            文案在 web/flash.js）。只有 macOS 上找到了它（或者没找到、但启动时 9334 上的回话像它的，launch-7），
-           hello 的 config 里才有 flash_sale 这个键，小格才出现；首页和直播中都有。要人处理时灯变黄、描边变黄，
+           hello 的 config 里才有 flash_sale 这个键，小格才出现。只在直播中显示：首页由模块卡片里的「闪购」代替
+           （style.css body.home #flash-btn，元素留着）。要人处理时灯变黄、描边变黄，
            title / aria-label 跟着写「闪购 · 要处理」（app.js paintFlash） -->
       <button id="flash-btn" class="chip flash-btn hidden" type="button" title="闪购" data-en-title="Flash Sale"
               aria-expanded="false" aria-controls="flash-panel">
@@ -83,7 +91,8 @@
         <span id="flash-chip-n" class="chip-n hidden" aria-hidden="true"></span>
         <span class="btn-label chip-full" data-en="Flash Sale">闪购</span>
       </button>
-      <!-- 手机同看：待机和直播中都在，只负责开关下面的整列面板 #share-panel（不碰同看开关本身）。
+      <!-- 手机同看：直播中在，只负责开关下面的整列面板 #share-panel（不碰同看开关本身）。首页由模块卡片里的「手机同看」
+           代替（style.css body.home #share-btn，元素留着；首页的 #share-panel 挪进那张卡片的展开区，见 app.js placeMovables）。
            #share-btn-text 是全称加状态（读屏念），由 app.js updateShareBtn 写；#share-btn-count 是人数 -->
       <button id="share-btn" class="chip" type="button" title="打开/收起手机同看面板"
               data-en-title="Show or hide Phone Viewing"
@@ -120,6 +129,17 @@
       <!-- 停止：平时是小方块加「停止」；播上过以后第一下武装，#stop-armed 写「再点停止」叠在同一个位置（平时的那份留在按钮里、
            藏起来、撑着宽度，旁边的东西不挪），6 秒内再点才停（app.js stopConfirm） -->
       <button id="stop-btn" class="btn destructive hidden" title="停止当前直播间" data-en-title="Stop monitoring this stream"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span><span id="stop-armed" class="stop-armed" aria-hidden="true"></span></button>
+    </div>
+    <!-- 界面语言的两段切换（用户 2026-10-29）：中文用户困在英文界面里时，认不出「记录与系统」最后那一行的
+         App Language。两颗按钮都写语言自称（中文 / English），lang 是各自的语言、标 translate="no"，和
+         #ui-lang-select 的选项同一种标法：看不懂当前界面的人也认得出。只切中文、英文，「跟随系统」只在
+         那一行选；按下的是此刻的界面语言，点它什么都不发（settings-rows.js langQuickSend）。
+         config.ui_lang_available 不为 true 时（闸关着、又没有 --ui-lang）整组藏着，--ui-lang 固定时置灰
+         （app.js renderLangQuick）。第三步起放在状态条最右边，只在首页显示（style.css body:not(.home) #lang-quick），
+         连接中、直播中照旧藏着 -->
+    <div id="lang-quick" class="lang-quick hidden" role="group" aria-label="界面语言" data-en-aria-label="App Language">
+      <button id="lang-quick-zh" class="lang-quick-btn" type="button" lang="zh-CN" translate="no" aria-pressed="false">中文</button>
+      <button id="lang-quick-en" class="lang-quick-btn" type="button" lang="en" translate="no" aria-pressed="false">English</button>
     </div>
   </header>
 
@@ -175,26 +195,30 @@
     </div>
   </section>
 
-  <!-- 字幕区（左）+ 停靠栏（右，360px）。整列面板（换主播、手机同看、首页点开的闪购）盖在停靠栏那一列上，字幕区不被盖。
+  <!-- 字幕区（左）+ 停靠栏（右，360px）。整列面板（换主播、手机同看、首页点开的上一场报警）盖在停靠栏那一列上，字幕区不被盖。
        高度全靠样式（style.css「骨架和高度」）：状态条、状态行、页脚固定，这一块占剩下的；窄于 860px 时停靠栏接在字幕区下面，
-       这一块自己滚 -->
+       这一块自己滚。
+       外面那层 #app-body-wrap 不滚、定了位，整列面板（.sheet、首页报警的 #dock.home-sheet）按它摆：它的上沿就是状态行的下沿，
+       窄于 860px 时 #app-body 在它里面滚，面板不跟着滚走（#app-body 自己不定位） -->
+  <div id="app-body-wrap" class="body-wrap">
   <div id="app-body" class="body">
     <section id="stage" class="stage" aria-label="字幕" data-en-aria-label="Captions">
       <!-- 字幕区标题行：左边模块名、品牌（窄于 1200px 时在这里）、主播名（完整的，等宽）；右边字幕译成、字号、清空字幕。
-           字幕区窄于 620px（窗口 860–979px，或窄于 620px）时折成两行 -->
-      <div class="stage-head">
+           字幕区窄于 620px（窗口 860–979px，或窄于 620px）时折成两行。首页整行不显示（style.css body.home .stage-head）：
+           「字幕译成」（#target-lang-wrap）和「清空字幕」（#clear-btn）首页时挪走（app.js placeMovables），开播时挪回这里 -->
+      <div id="stage-head" class="stage-head">
         <div class="stage-title">
           <span class="stage-l1"><span class="module-name" data-en="Captions">字幕</span><span id="stage-brand" class="stage-brand hidden"></span></span>
           <span id="stage-handle" class="stage-handle hidden"></span>
         </div>
-        <!-- 字幕译成哪种语言。界面语言不在这里，在「设置 > 界面语言」（#ui-lang-select）：用户 2026-10-20
+        <!-- 字幕译成哪种语言。界面语言不在这里，在「记录与系统 > 界面语言」（#ui-lang-select）：用户 2026-10-20
              把这个下拉当成界面语言切成过 English，所以标签不叫「目标语言」，改叫「字幕译成」，只列四种
              （简体中文、繁体中文、英语、西语）。设置里存着别的语言、或者 --target 指定了别的语言时，
              app.js showTargetLang 补一项把它显示出来（live-ui.js targetLangExtra），后端照旧什么语言都收。
-             首页、直播中都在这一行 -->
-        <span class="ctl-wrap">
-          <label class="ctl" title="字幕译成这种语言。界面语言在「设置 > 界面语言」里改"
-                 data-en-title="Captions are translated into this language. To change the app language, go to Settings > App Language.">
+             直播中在这一行；首页时整个 #target-lang-wrap 挪进「字幕」卡片展开区的最上面（只有一份元素，app.js placeMovables） -->
+        <span id="target-lang-wrap" class="ctl-wrap">
+          <label class="ctl" title="字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改"
+                 data-en-title="Captions are translated into this language. To change the app language, go to Records and System > App Language.">
             <span class="ctl-text" data-en="Captions in">字幕译成</span>
             <!-- 固定 aria-label：.ctl-text 在窄宽度可能被隐藏，不依赖它做可访问名称。
                  translate="no"：选项是各语言的自称，属于数据，哪种界面语言都不翻；只豁免选项文字，
@@ -229,7 +253,7 @@
           <span class="a-large" aria-hidden="true">A</span>
         </label>
         <!-- 没有字幕（含上一场留下的历史）时按钮没有意义；显示由 app.js syncCaptionDependentUi 按 #history 里有没有
-             .cap 决定，不跟直播/待机状态本身绑定——停止后只要历史还在就仍可点。
+             .cap 决定，不跟直播/待机状态本身绑定——停止后只要历史还在就仍可点。首页时挪到「上一场字幕」标题右边（#prev-caps-head）。
              英文按钮上只写 Clear，「字幕」两个字交给 title 说；弹幕格那颗（在「⋯」菜单里）写全 -->
         <button id="clear-btn" class="btn text hidden" title="清空历史字幕" data-en-title="Clear caption history" data-en="Clear">清空字幕</button>
       </div>
@@ -237,126 +261,142 @@
       <div class="history-wrap">
   <main id="history" class="history">
     <div id="start-panel" class="start-panel">
-      <!-- 首屏只突出一件事：输入/点最近直播间 → 开始。其余按使用频率往下排：
-           常用选项（主播语言、本场品牌）紧跟输入框；低频的自检/引擎/报警/磁盘
-           收进最下面的「设置」分组列表，点行才展开。 -->
-      <div class="sp-hero">
-        <!-- SF Symbols「dot.radiowaves.left.and.right」风格的线性图标，颜色跟随 currentColor -->
-        <svg class="sp-glyph" viewBox="0 0 28 28" fill="none" stroke="currentColor"
-             stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
-          <circle cx="14" cy="14" r="2.1" fill="currentColor" stroke="none"/>
-          <path d="M9.5 9.5A6.36 6.36 0 0 0 9.5 18.5"/>
-          <path d="M18.5 9.5A6.36 6.36 0 0 1 18.5 18.5"/>
-          <path d="M6 6A11.31 11.31 0 0 0 6 22"/>
-          <path d="M22 6A11.31 11.31 0 0 1 22 22"/>
-        </svg>
-        <div class="sp-title">
-          <h2 data-en="Enter a TikTok Live Link or @username">输入 TikTok 直播间地址或 @用户名</h2>
-          <button id="input-help-btn" class="help-btn" type="button" aria-expanded="false"
-                  aria-controls="input-help" title="输入说明" data-en-title="About links">
-            <!-- SF Symbols「info.circle」，跟设置行图标同一套画法（描边、currentColor） -->
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="8" cy="8" r="6.3"/>
-              <path d="M8 7.4v3.6" stroke-width="1.5"/>
-              <circle cx="8" cy="5.15" r="0.6" fill="currentColor" stroke="none"/>
-            </svg>
-          </button>
+      <!-- 首页（没开播时）从上到下：小结卡片（有才出）→ 取景框（输入框、开始、主播语言、品牌；右上角自检结论）→ 最近直播间
+           → 模块卡片（一次开一张，展开区在那一张所在行的正下方）→ 记录与系统（五行，就地展开）。上一场字幕排在 #start-panel
+           后面（#prev-caps-head 和之后的 .cap）。首页滚的是 #history；连接中、直播中 setStatus 只切这一整块的显隐 -->
+      <!-- 播完的小结卡片（设计 R9）：本页看着从首页开起来、播上过的那一场，停了 / 下播 / 出错回到首页时才出，再开一场就收起；
+           刷新页面后不补出，演示模式不出。五个数就是这一场「每场回顾」里的（recap_get 带这一场的 id，字和格式用 recap.js 的）；
+           等后端推来这一场的摘要（config.recap_summary）才要，不轮询，没到之前一行空心灯「正在整理这一场的概况…」，30 秒没来就收起。
+           没有收尾记录的场次：缺的数写「—」，不写结束时间，下面照回顾的说法加一句。两个按钮只展开「记录与系统」里那一行并滚过去，
+           不发指令（「打开每场回顾」要的是这一场），断线时照样能点。逻辑见 app.js「播完的小结卡片」 -->
+      <section id="last-summary" class="summary hidden" aria-labelledby="sum-title">
+        <div class="sum-head">
+          <span id="sum-title" class="sum-title" data-en="Latest Session">最近一场</span>
+          <span id="sum-handle" class="sum-handle hidden"></span>
+          <span id="sum-when" class="sum-when hidden"></span>
+          <span class="sum-acts">
+            <button id="sum-open-transcript" class="btn sum-link" type="button" aria-controls="transcript-body" data-en="Open Transcript">打开字幕记录</button>
+            <button id="sum-open-recap" class="btn sum-link" type="button" aria-controls="recap-body" data-en="Open Session Recap" disabled>打开每场回顾</button>
+          </span>
         </div>
-        <!-- 界面语言的两段切换（用户 2026-10-29）：中文用户困在英文界面里时，认不出设置分组最后那一行的
-             App Language。两颗按钮都写语言自称（中文 / English），lang 是各自的语言、标 translate="no"，和
-             #ui-lang-select 的选项同一种标法：看不懂当前界面的人也认得出。只切中文、英文，「跟随系统」只在
-             设置那一行选；按下的是此刻的界面语言，点它什么都不发（settings-rows.js langQuickSend）。
-             config.ui_lang_available 不为 true 时（闸关着、又没有 --ui-lang）整组藏着，--ui-lang 固定时置灰
-             （app.js renderLangQuick）。叠在标题区右上角（style.css .lang-quick），不挤动居中的图标和标题。
-             首页整块在连接中、直播中藏着，这一组跟着藏 -->
-        <div id="lang-quick" class="lang-quick hidden" role="group" aria-label="界面语言" data-en-aria-label="App Language">
-          <button id="lang-quick-zh" class="lang-quick-btn" type="button" lang="zh-CN" translate="no" aria-pressed="false">中文</button>
-          <button id="lang-quick-en" class="lang-quick-btn" type="button" lang="en" translate="no" aria-pressed="false">English</button>
+        <div id="sum-wait" class="sum-wait" role="status"><span class="lamp" aria-hidden="true"></span><span data-en="Putting the summary together…">正在整理这一场的概况…</span></div>
+        <!-- 五个数：名字在前（读屏先读名字），样式把数放到上面（style.css .summary .fig .v 的 order） -->
+        <dl id="sum-figs" class="figs hidden">
+          <div id="sum-fig-length" class="fig"><dt class="k" data-en="Length">时长</dt><dd id="sum-length" class="v"></dd></div>
+          <div id="sum-fig-heard" class="fig"><dt class="k" data-en="Heard">声音听到</dt><dd id="sum-heard" class="v"></dd></div>
+          <div id="sum-fig-breaks" class="fig"><dt class="k" data-en="Interruptions">断了几次</dt><dd id="sum-breaks" class="v"></dd></div>
+          <div id="sum-fig-alerts" class="fig"><dt class="k" data-en="Banned-term alerts">违禁词报警</dt><dd id="sum-alerts" class="v"></dd></div>
+          <div id="sum-fig-renewals" class="fig"><dt class="k" data-en="Flash Sale renewals">闪购续开</dt><dd id="sum-renewals" class="v"></dd></div>
+        </dl>
+        <p id="sum-note" class="sum-note hidden"></p>
+      </section>
+      <!-- 取景框：四个角用字幕取景框那套 .tick（右上角敞开，放自检结论）。里面的东西和以前开始面板里的同一份、同一个次序 -->
+      <div id="field-frame" class="field-frame">
+        <span class="tick tl" aria-hidden="true"></span><span class="tick bl" aria-hidden="true"></span><span class="tick br" aria-hidden="true"></span>
+        <div class="ff-head">
+          <div class="sp-title">
+            <h2 data-en="Enter a TikTok Live Link or @username">输入 TikTok 直播间地址或 @用户名</h2>
+            <button id="input-help-btn" class="help-btn" type="button" aria-expanded="false"
+                    aria-controls="input-help" title="输入说明" data-en-title="About links">
+              <!-- SF Symbols「info.circle」，跟设置行图标同一套画法（描边、currentColor） -->
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.3"/>
+                <path d="M8 7.4v3.6" stroke-width="1.5"/>
+                <circle cx="8" cy="5.15" r="0.6" fill="currentColor" stroke="none"/>
+              </svg>
+            </button>
+          </div>
+          <!-- 自检结论（设计 R4）：文字按钮加灯，数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict）：
+               还没结果「自检中…」空心灯；全过绿「全部通过」；只有提醒黄「N 项提醒」；有失败红「N 项功能未生效」。
+               点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见，焦点给 #sc-head（app.js）。
+               只开合页面上的东西、不发指令，不进断线置灰的名单；断开超过 20 秒写「—」配虚线灯（style.css body.offline） -->
+          <button id="selfcheck-verdict" class="verdict" type="button" aria-controls="sc-list"
+                  title="启动自检" data-en-title="Startup Check"><span id="selfcheck-verdict-text" class="verdict-text" data-en="Checking…">自检中…</span><span id="selfcheck-verdict-lamp" class="lamp" aria-hidden="true"></span></button>
         </div>
-      </div>
 
-      <div class="sp-input-row">
-        <input id="room-input" class="field" type="text" spellcheck="false"
-               placeholder="https://www.tiktok.com/@主播用户名/live"
-               data-en-placeholder="https://www.tiktok.com/@username/live">
-        <button id="start-btn" class="btn primary large" data-en="Start">开始翻译</button>
-      </div>
-      <!-- 输错地址的就地提示（专家审查 U9）：以前一次输入错误走 setStatus({state:"error"})，整个状态胶囊变红
-           「出错了」、顶部还挂一条红横幅。现在只在输入框下面说一句，胶囊和横幅都不动；再输入就清掉。
-           文字由 app.js 写（UNRECOGNIZED_INPUT_MSG），这里留空 -->
-      <p id="room-input-error" class="field-error hidden" role="alert"></p>
+        <div class="sp-input-row">
+          <input id="room-input" class="field" type="text" spellcheck="false"
+                 placeholder="https://www.tiktok.com/@主播用户名/live"
+                 data-en-placeholder="https://www.tiktok.com/@username/live">
+          <button id="start-btn" class="btn primary large" data-en="Start">开始翻译</button>
+        </div>
+        <!-- 输错地址的就地提示（专家审查 U9）：以前一次输入错误走 setStatus({state:"error"})，整个状态胶囊变红
+             「出错了」、顶部还挂一条红横幅。现在只在输入框下面说一句，胶囊和横幅都不动；再输入就清掉。
+             文字由 app.js 写（UNRECOGNIZED_INPUT_MSG），这里留空 -->
+        <p id="room-input-error" class="field-error hidden" role="alert"></p>
 
-      <!-- 语音模型还没下载时的一行（2026-10-29 用户选的 launch-2 A）：自检「语音识别」一行的「现在下载」收在
-           「设置 > 启动自检」里，只有提醒时整行折叠，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。
-           app.js renderAsrHint 看自检那一行带不带 download_asr_model：带着才出现，下好后服务端重发那一行就自己消失。
-           按钮发同一条指令。连接中、直播中整个开始面板藏着，这一行跟着藏。文字由 app.js 写，这里留空 -->
-      <div id="asr-model-hint" class="sp-model-hint hidden">
-        <span id="asr-model-hint-text" class="sp-model-hint-text"></span>
-        <button id="asr-model-hint-btn" class="btn small" type="button" aria-describedby="asr-model-hint-text"
-                data-en="Download Now">现在下载</button>
-      </div>
+        <!-- 语音模型还没下载时的一行（2026-10-29 用户选的 launch-2 A）：自检「语音识别」一行的「现在下载」收在
+             「记录与系统 > 启动自检」里，只有提醒时整行折叠，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。
+             app.js renderAsrHint 看自检那一行带不带 download_asr_model：带着才出现，下好后服务端重发那一行就自己消失。
+             按钮发同一条指令。连接中、直播中整个开始面板藏着，这一行跟着藏。文字由 app.js 写，这里留空 -->
+        <div id="asr-model-hint" class="sp-model-hint hidden">
+          <span id="asr-model-hint-text" class="sp-model-hint-text"></span>
+          <button id="asr-model-hint-btn" class="btn small" type="button" aria-describedby="asr-model-hint-text"
+                  data-en="Download Now">现在下载</button>
+        </div>
 
-      <!-- 原来的两段灰字，收进「?」：只有少数场景用得上，不该常驻首屏 -->
-      <div id="input-help" class="sp-help hidden">
-        <p data-en="You can also paste a .flv or .m3u8 stream URL.">也可以直接粘贴 .flv / .m3u8 流地址。</p>
-        <p data-en-html="For some live streams, TikTok doesn’t provide a stream URL to the app. In that case, <b>paste the live link and the .flv URL from your browser together</b>, separated by a space. The link is used for comments and glossaries, and the .flv URL for audio.">个别直播间 TikTok 不把流地址给程序。这时把<b>直播间链接和浏览器里的 .flv 地址一起粘进来</b>（中间空格隔开）：前者管弹幕和词表，后者作音频源。</p>
-        <p data-en="The speech model downloads the first time you click Start, and captions wait until it finishes. Until it’s downloaded, Download Now appears below the input field. Click it before you go live.">识别模型在第一次点「开始翻译」时下载，字幕要等它下完。还没下载时，输入框下面会出现「现在下载」，开播前点它先下好。</p>
-      </div>
+        <!-- 原来的两段灰字，收进「?」：只有少数场景用得上，不该常驻首屏 -->
+        <div id="input-help" class="sp-help hidden">
+          <p data-en="You can also paste a .flv or .m3u8 stream URL.">也可以直接粘贴 .flv / .m3u8 流地址。</p>
+          <p data-en-html="For some live streams, TikTok doesn’t provide a stream URL to the app. In that case, <b>paste the live link and the .flv URL from your browser together</b>, separated by a space. The link is used for comments and glossaries, and the .flv URL for audio.">个别直播间 TikTok 不把流地址给程序。这时把<b>直播间链接和浏览器里的 .flv 地址一起粘进来</b>（中间空格隔开）：前者管弹幕和词表，后者作音频源。</p>
+          <p data-en="The speech model downloads the first time you click Start, and captions wait until it finishes. Until it’s downloaded, Download Now appears below the input field. Click it before you go live.">识别模型在第一次点「开始翻译」时下载，字幕要等它下完。还没下载时，输入框下面会出现「现在下载」，开播前点它先下好。</p>
+        </div>
 
-      <div class="sp-options">
-        <label class="sp-opt" data-en="Spoken language">主播语言
-          <!-- 西语+英语是默认：这个产品面向西语带货直播，主播常夹英语，不限制的
-               逐段自动检测实测会让两成以上的段语言标签乱跳（服务端 resolve_source
-               同一默认）。列表形式＝自动检测但只在列表里的语言中选 -->
-          <select id="source-lang">
-            <option value="es,en" data-en="Spanish + English (default)">西班牙语 + 英语（默认）</option>
-            <option value="es" data-en="Spanish Only">西班牙语（只有西语）</option>
-            <option value="auto" data-en="Detect Automatically">自动检测</option>
-            <option value="en" data-en="English">英语</option>
-            <option value="ja" data-en="Japanese">日语</option>
-            <option value="ko" data-en="Korean">韩语</option>
-            <option value="pt" data-en="Portuguese">葡萄牙语</option>
-            <option value="fr" data-en="French">法语</option>
-            <option value="de" data-en="German">德语</option>
-            <option value="ru" data-en="Russian">俄语</option>
-            <option value="ar" data-en="Arabic">阿拉伯语</option>
-            <option value="th" data-en="Thai">泰语</option>
-            <option value="vi" data-en="Vietnamese">越南语</option>
-            <option value="id" data-en="Indonesian">印尼语</option>
-            <option value="zh" data-en="Chinese">中文</option>
-          </select>
-        </label>
-        <span class="sp-opt">
-          <label for="brand-select" data-en="Brand">本场品牌</label>
-          <!-- 品牌词表：整场只卖这一个牌子时加载对应的商品词表（识别热词/
-               翻译提示/译文兜底三处生效，见 app/glossary.py）；混卖别家货时
-               选「不限」，行为与不选这个下拉时完全一样。按主播记住上次的
-               选择，见 web/brand.js。选项由 brands/ 文件夹里的文件动态生成
-               （见 config.brand_options），这里只保留固定的「不限」一项；
-               下拉获得焦点时会发 refresh_brands 重新扫一遍，不用重启程序 -->
-          <select id="brand-select" title="整场只卖这个牌子时选它：加载该品牌的商品词表。混卖别家货时选「不限」。"
-                  data-en-title="If this stream sells only one brand, choose it to load that brand’s product glossary. For mixed brands, choose Any.">
-            <option value="" data-en="Any (default)">不限（默认）</option>
-          </select>
-          <!-- 打开词表文件夹：从大按钮降为下拉旁的图标按钮（访达文件夹图标） -->
-          <button id="brands-dir-btn" class="icon-btn" type="button"
-                  title="打开 brands 文件夹，把品牌词表文件放进去" aria-label="打开词表文件夹"
-                  data-en-title="Open the brands folder to add brand glossary files" data-en-aria-label="Open Brands Folder">
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"
-                 stroke-linejoin="round" aria-hidden="true">
-              <path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.6l1.5 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4Z"/>
-            </svg>
-          </button>
-        </span>
-        <!-- 空态：说清楚这个下拉是干什么的（以前只写在下拉的悬停提示里，没做过的人
-             看不到），并直接给一个可点的入口，不用先找到旁边那个图标按钮
-             （pm.md #6）。文字按钮复用 #brands-dir-btn 同一个 open_brands_dir 消息 -->
-        <span id="brand-empty-hint" class="brand-hint hidden"
-              data-en-html='If a stream sells only one brand, add that brand’s product glossary to translate product names more accurately. <button id="brand-hint-open" class="brand-hint-link" type="button">Open Brands Folder</button> · Then click the menu. No restart needed.'>
-          整场只卖一个牌子时，放入它的商品词表可提高商品名翻译准确率。
-          <button id="brand-hint-open" class="brand-hint-link" type="button">打开 brands 文件夹</button>
-          · 放好后点一下下拉即可，无需重启
-        </span>
+        <div class="sp-options">
+          <label class="sp-opt" data-en="Spoken language">主播语言
+            <!-- 西语+英语是默认：这个产品面向西语带货直播，主播常夹英语，不限制的
+                 逐段自动检测实测会让两成以上的段语言标签乱跳（服务端 resolve_source
+                 同一默认）。列表形式＝自动检测但只在列表里的语言中选 -->
+            <select id="source-lang">
+              <option value="es,en" data-en="Spanish + English (default)">西班牙语 + 英语（默认）</option>
+              <option value="es" data-en="Spanish Only">西班牙语（只有西语）</option>
+              <option value="auto" data-en="Detect Automatically">自动检测</option>
+              <option value="en" data-en="English">英语</option>
+              <option value="ja" data-en="Japanese">日语</option>
+              <option value="ko" data-en="Korean">韩语</option>
+              <option value="pt" data-en="Portuguese">葡萄牙语</option>
+              <option value="fr" data-en="French">法语</option>
+              <option value="de" data-en="German">德语</option>
+              <option value="ru" data-en="Russian">俄语</option>
+              <option value="ar" data-en="Arabic">阿拉伯语</option>
+              <option value="th" data-en="Thai">泰语</option>
+              <option value="vi" data-en="Vietnamese">越南语</option>
+              <option value="id" data-en="Indonesian">印尼语</option>
+              <option value="zh" data-en="Chinese">中文</option>
+            </select>
+          </label>
+          <span class="sp-opt">
+            <label for="brand-select" data-en="Brand">本场品牌</label>
+            <!-- 品牌词表：整场只卖这一个牌子时加载对应的商品词表（识别热词/
+                 翻译提示/译文兜底三处生效，见 app/glossary.py）；混卖别家货时
+                 选「不限」，行为与不选这个下拉时完全一样。按主播记住上次的
+                 选择，见 web/brand.js。选项由 brands/ 文件夹里的文件动态生成
+                 （见 config.brand_options），这里只保留固定的「不限」一项；
+                 下拉获得焦点时会发 refresh_brands 重新扫一遍，不用重启程序 -->
+            <select id="brand-select" title="整场只卖这个牌子时选它：加载该品牌的商品词表。混卖别家货时选「不限」。"
+                    data-en-title="If this stream sells only one brand, choose it to load that brand’s product glossary. For mixed brands, choose Any.">
+              <option value="" data-en="Any (default)">不限（默认）</option>
+            </select>
+            <!-- 打开词表文件夹：从大按钮降为下拉旁的图标按钮（访达文件夹图标） -->
+            <button id="brands-dir-btn" class="icon-btn" type="button"
+                    title="打开 brands 文件夹，把品牌词表文件放进去" aria-label="打开词表文件夹"
+                    data-en-title="Open the brands folder to add brand glossary files" data-en-aria-label="Open Brands Folder">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"
+                   stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.6l1.5 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4Z"/>
+              </svg>
+            </button>
+          </span>
+          <!-- 空态：说清楚这个下拉是干什么的（以前只写在下拉的悬停提示里，没做过的人
+               看不到），并直接给一个可点的入口，不用先找到旁边那个图标按钮
+               （pm.md #6）。文字按钮复用 #brands-dir-btn 同一个 open_brands_dir 消息 -->
+          <span id="brand-empty-hint" class="brand-hint hidden"
+                data-en-html='If a stream sells only one brand, add that brand’s product glossary to translate product names more accurately. <button id="brand-hint-open" class="brand-hint-link" type="button">Open Brands Folder</button> · Then click the menu. No restart needed.'>
+            整场只卖一个牌子时，放入它的商品词表可提高商品名翻译准确率。
+            <button id="brand-hint-open" class="brand-hint-link" type="button">打开 brands 文件夹</button>
+            · 放好后点一下下拉即可，无需重启
+          </span>
+        </div>
       </div>
 
       <!-- 最近直播间：只显示主播名，点一下就直接开始（用上面这一行的主播语言/品牌）。
@@ -370,55 +410,30 @@
         <div id="recent-list" class="recent-list"></div>
       </div>
 
-      <!-- 设置：macOS 系统设置 / iOS 设置式的 inset grouped list。每行左图标、
-           中名称、右一句状态摘要 + 箭头；点行展开原有内容。行本身是 <button>，
-           键盘 Tab/空格/回车天然可用；aria-expanded 驱动箭头旋转。 -->
-      <section class="settings" aria-label="设置" data-en-aria-label="Settings">
-        <h3 class="group-title" data-en="Settings">设置</h3>
-        <div class="group">
+      <!-- 模块（设计 R5 的次序：字幕、弹幕留意、违禁词报警、闪购、手机同看）。每一张 = 外面一层 .tile-card（样式 display: contents，
+           只管「这一张在不在」：弹幕留意后端没有这个功能时 #guard-card 整张不在，闪购只在有闪购状态时 #flash-tile-card 才在）、
+           里面卡片按钮 + 它的展开区，DOM 里卡片和展开区交替排（键盘 Tab 从卡片直接进它的展开区）。
+           一次开一张（app.js 的 tileSel）；展开区排在那一张所在行的正下方是纯样式：脚本只写「第几张显示着的」（data-pos），
+           style.css「首页：模块卡片」按断点换成 order 和左上 / 右上的直角，不量任何东西。
+           卡片只开合页面上的东西、不发指令，不进断线置灰的名单。展开区里的控件和以前设置行里的同一份：卡片收着时也在 DOM 里、值不丢 -->
+      <section id="modules" class="modules" aria-label="模块" data-en-aria-label="Modules">
+        <h3 class="group-title" data-en="Modules">模块</h3>
+        <div id="tiles" class="tiles">
 
-          <!-- 启动自检：把「功能悄悄坏了」变成看得见的红条。
-               降噪曾经整整没跑起来，只在一行日志里说了句话，没人发现。
-               有失败项时 app.js 自动展开并把摘要标红（has-fail），全绿时收起。
-               图标是一盏真正的状态灯：颜色和图形一起变（app.js setSelfcheckIcon），
-               不是只换背景色——之前「自检中…」还没出结果时就已经显示绿底对勾，
-               颜色和文字自相矛盾（designer.md #1）。这里的初始态（灰色空盾牌）
-               只是给 JS 跑起来之前、以及 JS 被禁用时的合理默认 -->
-          <div id="selfcheck" class="set-item">
-            <button id="sc-head" class="set-row" type="button" aria-expanded="false" aria-controls="sc-list">
-              <span id="sc-icon" class="set-icon gray" aria-hidden="true">
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M8 1.8 13 3.6v4c0 3.2-2.1 5.6-5 6.6-2.9-1-5-3.4-5-6.6v-4Z" fill="currentColor"/>
-                </svg>
-              </span>
-              <span class="set-name" data-en="Startup Check">启动自检</span>
-              <span id="sc-summary" class="set-value" data-en="Checking…">自检中…</span>
-              <span id="sc-toggle" class="set-chevron" aria-hidden="true"></span>
+          <!-- 字幕：卡片上「开启」（启动时引擎被回退：黄「已回退」，设计 T10）、「字幕译成{语言}」（T7）、在用的引擎名（#engine-active）。
+               展开区 = 翻译引擎整块（#engine-body，密钥填在这里而不是环境变量）；首页时「字幕译成」（#target-lang-wrap）挪到它最上面。
+               启动时引擎被回退（info.note）会自动选中这一张，见 app.js renderEngine -->
+          <div id="engine-card" class="tile-card">
+            <button id="engine-head" class="tile" type="button" aria-expanded="false" aria-controls="engine-body">
+              <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-caps"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
+              <span id="engine-tile-name" class="tn" data-en="Captions">字幕</span>
+              <span class="ts"><span id="engine-tile-lamp" class="lamp on" aria-hidden="true"></span><span id="engine-tile-state" class="tile-state" data-en="On">开启</span></span>
+              <span class="tv"><span id="captions-tile-lang" class="tile-line"></span><span id="engine-active" class="tile-line"></span></span>
             </button>
-            <ul id="sc-list" class="sc-list set-body hidden"></ul>
-          </div>
-
-          <!-- 翻译引擎。密钥填在这里而不是环境变量——这个工具的用户里
-               有连终端是什么都不知道的人，「设个环境变量」对他们等于功能不存在。
-               启动时引擎被回退（info.note）会自动展开这一行，见 app.js renderEngine -->
-          <div id="engine-card" class="set-item">
-            <button id="engine-head" class="set-row" type="button" aria-expanded="false" aria-controls="engine-body">
-              <span class="set-icon blue" aria-hidden="true">
-                <!-- 保持线性画法（不是实心）：地球仪填实之后经纬线看不出来，
-                     描边粗细跟其余彩色方块统一成 1.6（designer.md #7） -->
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
-                  <circle cx="8" cy="8" r="6"/>
-                  <ellipse cx="8" cy="8" rx="2.6" ry="6"/>
-                  <path d="M2 8h12"/>
-                </svg>
-              </span>
-              <span class="set-name" data-en="Translation Engine">翻译引擎</span>
-              <span id="engine-active" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
-            </button>
-            <div id="engine-body" class="set-body hidden">
+            <div id="engine-body" class="tile-area hidden" role="region" aria-labelledby="engine-tile-name">
+              <h4 id="engine-title" class="set-sub" data-en="Translation Engine">翻译引擎</h4>
               <div class="engine-row">
-                <select id="engine-select">
+                <select id="engine-select" aria-labelledby="engine-title">
                   <option value="auto" data-en="Automatic (local first, otherwise Google)">自动（优先本地，没有就用 Google）</option>
                   <option value="hymt2" data-en="Local Hy-MT2 1.8B">本地 Hy-MT2 1.8B</option>
                   <option value="hymt2-7b" data-en="Local Hy-MT2 7B (more accurate, uses more memory)">本地 Hy-MT2 7B（更准，更吃内存）</option>
@@ -443,65 +458,24 @@
                        data-en-title="Only needed for an API key that isn’t scoped to a workspace. The ID is listed on the Workspaces page in the Claude Console. Leave it blank for a key scoped to a workspace.">
               </div>
               <div id="engine-note" class="engine-note"
-                   data-en="Uses a local model when one is available. When it is not (not installed, not running, or still downloading), caption text is sent to Google.">
+                   data-en="Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google.">
                 本地模型能用时，用本地模型翻译；用不了时（没装、没在运行，或模型还没下载好），字幕文本会发送给 Google。
               </div>
             </div>
           </div>
 
-          <!-- 违禁词实时报警：功能保留但已搁置，降为设置里的一行，不抢首屏。
-               摘要＝报警开关（#watch-mode）+ 词表条数（#watch-state）。 -->
-          <div id="watch-card" class="set-item">
-            <button id="watch-head" class="set-row" type="button" aria-expanded="false" aria-controls="watch-body">
-              <!-- 橙色留给「提醒」这个状态含义（自检/引擎回退），违禁词报警本身
-                   不是提醒也不是警告，改用不带状态含义的 indigo，避免撞色
-                   （designer.md #1）；图形也从线性改成实心，跟磁盘/自检一致 -->
-              <span class="set-icon indigo" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                  <path d="M8 14.4c.83 0 1.5-.67 1.5-1.5h-3c0 .83.67 1.5 1.5 1.5Zm5-3.9V7.8c0-2.4-1.28-4.4-3.5-4.94V2.3a1.5 1.5 0 0 0-3 0v.56C4.28 3.4 3 5.4 3 7.8v2.7l-1.3 1.6a.6.6 0 0 0 .43 1h11.74a.6.6 0 0 0 .43-1L13 10.5Z"/>
-                </svg>
-              </span>
-              <span class="set-name" data-en="Banned-Term Alerts">违禁词报警</span>
-              <span class="set-value"><span id="watch-mode" data-en="Off">关闭</span> · <span id="watch-state" class="watch-state" data-en="Checking…">检查中…</span></span>
-              <span class="set-chevron" aria-hidden="true"></span>
-            </button>
-            <div id="watch-body" class="set-body hidden">
-              <!-- 违禁词报警模式：默认关闭。关闭时命中仍会记入审计（不会漏），
-                   只是不弹窗、不通知——开不开只影响「要不要报警」，不影响「要不要记」 -->
-              <label class="watch-toggle-row">
-                <span data-en="Show alert on match">命中时弹出报警</span>
-                <!-- 真复选框留着（id 与 change 事件不变），视觉上藏起来，由后面的 .switch 画成开关 -->
-                <input type="checkbox" id="alerts-toggle" class="toggle-input">
-                <span class="switch" aria-hidden="true"></span>
-              </label>
-              <p id="watch-desc" class="watch-desc"></p>
-              <p class="watch-how"
-                 data-en-html="Edit <code>banned_terms.txt</code> in the app folder, one word or phrase per line. Save, then click Stop and Start to apply. Exact matches show a red line at the top of the window. Other matches appear in the Banned-Term Alerts panel.">
-                编辑项目文件夹里的 <code>banned_terms.txt</code>，一行一个词或短语，
-                保存后点「停止」再「开始翻译」即可生效。精确命中会在窗口顶部显示红色提示，其他命中在违禁词报警面板里。
-              </p>
-            </div>
-          </div>
-
           <!-- 弹幕留意（Comment Review）：发现并提醒恶意弹幕（辱骂威胁、说假货骗子要举报、刷屏、引流），
-               并按主播记一份关注名单。程序对 TikTok 只读，只提醒，不能删弹幕或禁言。按用户 2026-09-23 的
-               决定（CLAUDE.md 第六条）放在设置分组里、默认收起、永不自动展开，不放首页或开始面板；
-               直播中设置分组整块隐藏，直播中要用的（看名单、移出、重新启用）在弹幕栏的抽屉里。
-               摘要＝开关 · 复核方式 · 关注人数（guard.js guardSummary） -->
-          <div id="guard-card" class="set-item">
-            <button id="guard-head" class="set-row" type="button" aria-expanded="false" aria-controls="guard-body">
-              <span class="set-icon indigo" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                  <path d="M3.5 2.5h9A1.5 1.5 0 0 1 14 4v6a1.5 1.5 0 0 1-1.5 1.5H8.3L5 14.2v-2.7H3.5A1.5 1.5 0 0 1 2 10V4a1.5 1.5 0 0 1 1.5-1.5Z"/>
-                  <path d="M8 4.6v2.7" stroke="var(--indigo)" stroke-width="1.5" stroke-linecap="round"/>
-                  <circle cx="8" cy="9.2" r=".8" fill="var(--indigo)"/>
-                </svg>
-              </span>
-              <span class="set-name" data-en="Comment Review">弹幕留意</span>
-              <span id="guard-summary" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
+               并按主播记一份关注名单。程序对 TikTok 只读，只提醒，不能删弹幕或禁言。默认收起、永不自动展开（CLAUDE.md 第六条）；
+               直播中首页整块隐藏，直播中要用的（看名单、移出、重新启用）在弹幕栏的「留意」那一页里。
+               卡片上「开启 / 关闭」和「只用规则 · 关注 N 人」（设计 T9，guard.js guardTileDetail） -->
+          <div id="guard-card" class="tile-card">
+            <button id="guard-head" class="tile" type="button" aria-expanded="false" aria-controls="guard-body">
+              <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-review"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
+              <span id="guard-tile-name" class="tn" data-en="Comment Review">弹幕留意</span>
+              <span class="ts"><span id="guard-tile-lamp" class="lamp" aria-hidden="true"></span><span id="guard-tile-state" class="tile-state"></span></span>
+              <span class="tv"><span id="guard-summary" class="tile-line"></span></span>
             </button>
-            <div id="guard-body" class="set-body hidden">
+            <div id="guard-body" class="tile-area hidden" role="region" aria-labelledby="guard-tile-name">
               <label class="watch-toggle-row">
                 <span data-en="Flag comments to review">标出需要留意的弹幕</span>
                 <input type="checkbox" id="guard-toggle" class="toggle-input">
@@ -545,6 +519,108 @@
             </div>
           </div>
 
+          <!-- 违禁词实时报警：卡片上开关（#watch-mode）和词表条数（#watch-state）。永不自动展开 -->
+          <div id="watch-card" class="tile-card">
+            <button id="watch-head" class="tile" type="button" aria-expanded="false" aria-controls="watch-body">
+              <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-bell"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
+              <span id="watch-tile-name" class="tn" data-en="Banned-Term Alerts">违禁词报警</span>
+              <span class="ts"><span id="watch-tile-lamp" class="lamp" aria-hidden="true"></span><span id="watch-mode" class="tile-state" data-en="Off">关闭</span></span>
+              <span class="tv"><span id="watch-state" class="tile-line watch-state" data-en="Checking…">检查中…</span></span>
+            </button>
+            <div id="watch-body" class="tile-area hidden" role="region" aria-labelledby="watch-tile-name">
+              <!-- 违禁词报警模式：默认关闭。关闭时命中仍会记入审计（不会漏），
+                   只是不弹窗、不通知——开不开只影响「要不要报警」，不影响「要不要记」 -->
+              <label class="watch-toggle-row">
+                <span data-en="Show alert on match">命中时弹出报警</span>
+                <!-- 真复选框留着（id 与 change 事件不变），视觉上藏起来，由后面的 .switch 画成开关 -->
+                <input type="checkbox" id="alerts-toggle" class="toggle-input">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <p id="watch-desc" class="watch-desc"></p>
+              <p class="watch-how"
+                 data-en-html="Edit <code>banned_terms.txt</code> in the app folder, one word or phrase per line. Save, then click Stop and Start to apply. Exact matches show a red line at the top of the window. Other matches appear in the Banned-Term Alerts panel.">
+                编辑项目文件夹里的 <code>banned_terms.txt</code>，一行一个词或短语，
+                保存后点「停止」再「开始翻译」即可生效。精确命中会在窗口顶部显示红色提示，其他命中在违禁词报警面板里。
+              </p>
+            </div>
+          </div>
+
+          <!-- 闪购：只在今天会出现闪购小格的条件下才有（hello 的 config 里有 flash_sale，app.js paintFlash 切 #flash-tile-card）。
+               卡片上的灯和状态字和直播时那颗小格同一个判断（要处理时黄，app.js paintFlashChip），下面「闪购提醒：开启」（设计 T8）。
+               选中 = 以前首页打开闪购整列面板那一下（算看过、发 flash_find）；收起 = 关上那一下。
+               展开区：首页时 #flash-panel 挪进来（直播中在停靠栏 #flash-cell 里，只有一份元素），下面「闪购提醒」一小组：
+               闪购助手出了会让闪购停摆的四类事时在窗口最顶上各出一条提醒（app/pipeline_flash_remind.py），这是它的总开关，出厂开
+               （设置键 flash_remind_enabled）。没找到闪购助手时后端根本不起轮询，提醒无从发生，所以这一组跟着卡片走（设计第 23 条） -->
+          <div id="flash-tile-card" class="tile-card hidden">
+            <button id="flash-tile" class="tile" type="button" aria-expanded="false" aria-controls="flash-area">
+              <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-flash"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
+              <span id="flash-tile-name" class="tn" data-en="Flash Sale">闪购</span>
+              <span class="ts"><span id="flash-tile-lamp" class="lamp" aria-hidden="true"></span><span id="flash-tile-state" class="tile-state"></span></span>
+              <span class="tv"><span id="flash-remind-summary" class="tile-line"></span></span>
+            </button>
+            <div id="flash-area" class="tile-area hidden" role="region" aria-labelledby="flash-tile-name">
+              <div id="flash-remind-card" class="flash-remind">
+                <h4 id="flash-remind-head" class="set-sub" data-en="Flash Sale Notices">闪购提醒</h4>
+                <div id="flash-remind-body">
+                  <label class="watch-toggle-row">
+                    <span data-en="Show a notice at the top when flash sales won’t renew on their own">闪购不会再自动续上时，在窗口顶部出一条提醒</span>
+                    <input type="checkbox" id="flash-remind-toggle" class="toggle-input">
+                    <span class="switch" aria-hidden="true"></span>
+                  </label>
+                  <p class="set-note"
+                     data-en="One notice each when Flash Sale stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the Close button on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing.">
+                    闪购自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。
+                    不想看某一条，点它右边的关闭按钮收起；同一件事不会再出，下次再发生时才会再出。手机同看上不显示这些提醒。
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 手机同看：卡片上「开着 · N 人在看」/「关着」（设计 T1）和「只能看」（N25）。展开区：首页时 #share-panel 挪进来，
+               是展开区里的普通一块，不是浮层（Esc、点外面、开别的浮层都不收它；它自己的收起 × 首页不显示，卡片自己收）。
+               直播中照旧是状态条手机小格打开的整列面板 -->
+          <div id="share-tile-card" class="tile-card">
+            <button id="share-tile" class="tile" type="button" aria-expanded="false" aria-controls="share-area">
+              <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-iphone"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
+              <span id="share-tile-name" class="tn" data-en="Phone Viewing">手机同看</span>
+              <span class="ts"><span id="share-tile-lamp" class="lamp" aria-hidden="true"></span><span id="share-tile-state" class="tile-state" data-en="Off">关着</span></span>
+              <span class="tv"><span class="tile-line" data-en="View only">只能看</span></span>
+            </button>
+            <div id="share-area" class="tile-area hidden" role="region" aria-labelledby="share-tile-name"></div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 记录与系统：macOS 系统设置式的 inset grouped list（以前叫「设置」，翻译引擎、违禁词报警、弹幕留意、闪购提醒
+           第三步起在上面的模块卡片里）。每行左图标、中名称、右一句状态摘要 + 箭头；点行就地展开原有内容。行本身是 <button>，
+           键盘 Tab/空格/回车天然可用；aria-expanded 驱动箭头旋转 -->
+      <section id="records" class="settings" aria-label="记录与系统" data-en-aria-label="Records and System">
+        <h3 class="group-title" data-en="Records and System">记录与系统</h3>
+        <div class="group">
+
+          <!-- 启动自检：把「功能悄悄坏了」变成看得见的红条。
+               降噪曾经整整没跑起来，只在一行日志里说了句话，没人发现。
+               有失败项时 app.js 自动展开并把摘要标红（has-fail），全绿时收起。
+               图标是一盏真正的状态灯：颜色和图形一起变（app.js setSelfcheckIcon），
+               不是只换背景色——之前「自检中…」还没出结果时就已经显示绿底对勾，
+               颜色和文字自相矛盾（designer.md #1）。这里的初始态（灰色空盾牌）
+               只是给 JS 跑起来之前、以及 JS 被禁用时的合理默认 -->
+          <div id="selfcheck" class="set-item">
+            <button id="sc-head" class="set-row" type="button" aria-expanded="false" aria-controls="sc-list">
+              <span id="sc-icon" class="set-icon gray" aria-hidden="true">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M8 1.8 13 3.6v4c0 3.2-2.1 5.6-5 6.6-2.9-1-5-3.4-5-6.6v-4Z" fill="currentColor"/>
+                </svg>
+              </span>
+              <span class="set-name" data-en="Startup Check">启动自检</span>
+              <span id="sc-summary" class="set-value" data-en="Checking…">自检中…</span>
+              <span id="sc-toggle" class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
+            </button>
+            <ul id="sc-list" class="sc-list set-body hidden"></ul>
+          </div>
+
           <!-- 字幕记录：每一场的字幕（原文、译文）和观众弹幕边听边存成本机上的一个文件
                （程序文件夹的 transcripts/，app/transcript.py），这一行负责导出和打开文件夹。
                和违禁词报警、弹幕留意一样放在设置分组里、默认收起、永不自动展开（CLAUDE.md 第六条）。
@@ -561,7 +637,7 @@
               </span>
               <span class="set-name" data-en="Transcripts">字幕记录</span>
               <span id="transcript-summary" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
+              <span class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <div id="transcript-body" class="set-body hidden">
               <p class="set-note"
@@ -590,40 +666,11 @@
               </span>
               <span class="set-name" data-en="Session Recap">每场回顾</span>
               <span id="recap-summary" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
+              <span class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <div id="recap-body" class="set-body hidden">
               <select id="recap-select" aria-label="选择场次" data-en-aria-label="Choose a session"></select>
               <div id="recap-view" class="recap-view" aria-live="polite"></div>
-            </div>
-          </div>
-
-          <!-- 闪购提醒：闪购助手出了会让闪购停摆的四类事（自己停了、没有回应、连续失败暂停、确认框在等），
-               在窗口最顶上现有的持续提示里各出一条（app/pipeline_flash_remind.py）。这一行是它的总开关，出厂开
-               （设置键 flash_remind_enabled）。和每场回顾一样放在设置分组里、默认收起、永不自动展开（CLAUDE.md 第六条）；
-               设置分组在直播中整块隐藏，直播中不想看哪一条就点它右边的 ×。摘要＝开启 / 关闭（app.js setFlashRemind） -->
-          <div id="flash-remind-card" class="set-item">
-            <button id="flash-remind-head" class="set-row" type="button" aria-expanded="false" aria-controls="flash-remind-body">
-              <span class="set-icon indigo" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                  <path d="M9.2 1.5 3.6 9h3.6l-1 5.5L12.4 7H8.7l.5-5.5Z"/>
-                </svg>
-              </span>
-              <span class="set-name" data-en="Flash Sale Notices">闪购提醒</span>
-              <span id="flash-remind-summary" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
-            </button>
-            <div id="flash-remind-body" class="set-body hidden">
-              <label class="watch-toggle-row">
-                <span data-en="Show a notice at the top when Flash Sales won’t renew on their own">闪购不会再自动续上时，在窗口顶部出一条提醒</span>
-                <input type="checkbox" id="flash-remind-toggle" class="toggle-input">
-                <span class="switch" aria-hidden="true"></span>
-              </label>
-              <p class="set-note"
-                 data-en="One notice each when Flash Sale stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the Close button on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing.">
-                闪购自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。
-                不想看某一条，点它右边的关闭按钮收起；同一件事不会再出，下次再发生时才会再出。手机同看上不显示这些提醒。
-              </p>
             </div>
           </div>
 
@@ -641,7 +688,7 @@
               </span>
               <span class="set-name" data-en="Storage">磁盘空间</span>
               <span id="disk-summary" class="set-value"></span>
-              <span id="disk-toggle" class="set-chevron" aria-hidden="true"></span>
+              <span id="disk-toggle" class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <div id="disk-body" class="disk-body set-body hidden">
               <div id="disk-list" class="disk-list"></div>
@@ -671,7 +718,8 @@
                    哪一段露出来按 <html lang> 二选一（style.css .zh-page-only / .en-page-only） -->
               <span class="set-name"><span data-en="App Language">界面语言</span> · <span id="lang-head-en" class="zh-page-only" lang="en" translate="no">Language</span><span id="lang-head-zh" class="en-page-only" lang="zh-CN" translate="no">界面语言</span></span>
               <span id="lang-summary" class="set-value"></span>
-              <span class="set-chevron" aria-hidden="true"></span>
+              <!-- 箭头和别的行一样（#i-right 的路径）；这一张卡片里不引用 sprite（tests/i18n.test.mjs 钉着），所以直接写路径 -->
+              <span class="set-chevron" aria-hidden="true"><svg class="i" viewBox="0 0 16 16"><path d="M6.25 4.5 9.75 8l-3.5 3.5"/></svg></span>
             </button>
             <div id="lang-body" class="set-body hidden">
               <select id="ui-lang-select" aria-labelledby="lang-head">
@@ -686,11 +734,11 @@
         </div>
       </section>
     </div>
-    <!-- 停止后如果历史里还留着上一场的字幕，加一个和分组标题同款的小标题，
-         跟设置面板一样宽（body.home 下 .cap 收到 600px，见 style.css），页面上
-         不再出现「面板 600 / 字幕 760」两条左边线（designer.md #6）。
-         显隐由 app.js syncCaptionDependentUi 按「是否在首页 + 是否还有字幕」决定 -->
-    <h3 id="prev-caps-title" class="group-title prev-caps-title hidden" data-en="Previous Session">上一场字幕</h3>
+    <!-- 上一场字幕的标题行：停止后历史里还留着上一场的字幕时露出（app.js syncCaptionDependentUi 按「是否在首页 + 是否还有字幕」），
+         首页时「清空字幕」#clear-btn 挪到标题右边（app.js placeMovables）。下面就是 #history 里的 .cap -->
+    <div id="prev-caps-head" class="prev-caps-head hidden">
+      <h3 id="prev-caps-title" class="group-title prev-caps-title hidden" data-en="Previous Session">上一场字幕</h3>
+    </div>
   </main>
         <!-- 回到最新。自动跟随依赖几何量判断，而页面不可渲染时那些值不可信；
              这个按钮是用户随时可用的直接出口，不依赖任何启发式判断。位置用样式贴在 #history 下沿居中（不再由脚本量） -->
@@ -745,7 +793,7 @@
 
     <!-- 停靠栏：直播中要中控照看的三格，次序固定：违禁词报警、闪购、弹幕。每格一个 36px 的标题行一直在，收起只剩它。
          高度怎么分全靠样式（style.css「停靠栏」）；任何一格都不会自己展开或收起：第一次用弹幕展开、报警和闪购收起，
-         之后记住他上次的开合（app.js setPanelOpen）。首页不显示（首页点闪购小格时，#flash-panel 用整列面板的样子出现） -->
+         之后记住他上次的开合（app.js setPanelOpen）。首页不显示（只有上一场没清的报警：点首页的报警小格时，报警那一格用整列面板的样子出现） -->
     <aside id="dock" class="dock" aria-label="模块" data-en-aria-label="Modules">
       <div class="dock-share">
         <!-- 违禁词报警：本工具的核心产出，不自动消失，只能手动清空。直播中这一格一直在，空着写「还没有报警」，
@@ -781,8 +829,9 @@
         </section>
 
         <!-- 闪购：今天浮层里的内容原样搬进来（web/flash.js renderFlashPanel 在收到状态时就画好，不等打开）。
-             直播中是停靠栏里的一格（#flash-cell，标题行一直在）；首页点闪购小格时，同一个元素用整列面板的样子出现
-             （#dock.home-sheet），这时才有 ×。#flash-panel 是这一格的内容：它的 .hidden 只管看不看得见（展开着、或首页的整列面板开着时没有，app.js syncFlashShown）。
+             直播中是停靠栏里的一格（#flash-cell，标题行一直在）；首页时 #flash-panel 挪进模块卡片「闪购」的展开区（#flash-area，
+             只有一份元素，回首页、开播时各挪一次，app.js placeMovables）。#flash-panel 的 .hidden 只管看不看得见（直播中看这一格展开没有，
+             首页看闪购卡片选中没有，app.js syncFlashShown）。
              「打开」（算看过、再查一次闪购助手装在哪）只在手上的动作时做（app.js flashMarkOpened，收起走 flashMarkClosed）；
              开播、下播、刷新只切显隐，不算打开。
              按钮只替人按下闪购助手面板上的那个大按钮（开始、停止、继续，闪购助手 0.8.0 起，app.js 发 flash_control）和
@@ -792,19 +841,23 @@
             <span id="flash-lamp" class="lamp off" aria-hidden="true"></span>
             <span id="flash-title" class="module-name" data-en="Flash Sale">闪购</span>
             <span id="flash-state" class="flash-state panel-state" data-tone="checking" data-en="Checking…">正在查看…</span>
+            <!-- 闪购助手在运行（连得上）时「打开闪购助手」收成这颗图标（设计第 5 条）；没在运行时用下面那一排里的文字按钮。两颗同一个动作 -->
+            <button id="flash-open-icon" class="btn icon flash-open-icon hidden" type="button" title="打开闪购助手" aria-label="打开闪购助手"
+                    data-en-title="Open Flash Sale Helper" data-en-aria-label="Open Flash Sale Helper"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></button>
             <button id="flash-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
                     data-en-title="View" data-en-aria-label="View" aria-expanded="false" aria-controls="flash-panel"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
-            <button id="flash-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
-                    data-en-title="Close" data-en-aria-label="Close">
-              <svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg>
-            </button>
           </div>
           <div id="flash-panel" class="panel-body flash-panel hidden" role="region" aria-label="闪购" data-en-aria-label="Flash Sale">
             <!-- 顶部一排（42 个商品时用户在最底下找不到「打开闪购助手」，用户 10-27 定挪上来）。「开始」点两下才发，停止、继续
                  点一下。按下的那颗变成不能点或藏起来时，焦点挪到这一排本身（tabindex="-1"，不滚动），键盘和读屏的人不会掉出浮层；
                  三颗为什么不能点写在 #flash-ctl-note 里，用 aria-describedby 连着 -->
             <!-- 等批准那一句：放在这一格最上面、开始停止那一排上面（flash.js renderFlashPanel，设计 R1 第 3 条） -->
+            <!-- 次序（设计第 5 条，12-17 第 2 条）：要处理的所有句子（待批准、主句、其余几句：有商品停了、暂停了……）、截止时间、
+                 再是停止 / 开始那一排。其余几句（#flash-detail）以前落在停止按钮下面，现在和主句挨着、在截止时间前面 -->
             <p id="flash-approve" class="flash-headline attn flash-approve hidden"></p>
+            <p id="flash-headline" class="flash-headline hidden"></p>
+            <div id="flash-detail" class="flash-detail hidden"></div>
+            <p id="flash-cutoff" class="flash-line flash-cutoff hidden"></p>
             <div id="flash-ctl" class="flash-ctl" tabindex="-1">
               <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
               <button id="flash-stop" class="btn small destructive hidden" type="button" aria-describedby="flash-ctl-note" data-en="Stop Flash Sale">停止闪购</button>
@@ -815,8 +868,6 @@
             <p id="flash-ctl-note" class="flash-ctl-note hidden"></p>
             <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开、内置拉起的进度和结果。挨着按钮，点的人正看着那儿 -->
             <p id="flash-note" class="flash-note hidden" aria-live="polite"></p>
-            <p id="flash-headline" class="flash-headline hidden"></p>
-            <div id="flash-detail" class="flash-detail hidden"></div>
             <p id="flash-summary" class="flash-summary hidden"></p>
             <ul id="flash-products" class="flash-products hidden" tabindex="-1"></ul>
             <button id="flash-more" class="btn small flash-more hidden" type="button"></button>
@@ -867,7 +918,7 @@
             <div id="comment-switch" class="cswitch hidden">
               <div class="seg" role="tablist">
                 <button id="comment-tab-list" class="on" type="button" role="tab" aria-selected="true" data-en="Comments">观众弹幕</button>
-                <button id="comment-tab-review" type="button" role="tab" aria-selected="false" aria-controls="guard-drawer" data-en="Review">留意</button>
+                <button id="comment-tab-review" type="button" role="tab" aria-selected="false" aria-controls="guard-drawer"><span data-en="Review">留意</span> <span id="comment-tab-review-n" class="guard-tab-n"></span></button>
               </div>
             </div>
             <!-- 空态要说清楚是「没人发」还是「评论流没连上」，两者对中控意义完全不同 -->
@@ -909,8 +960,10 @@
     </aside>
 
     <!-- 整列面板（换主播、手机同看共用一套）：≥860px 时是右边 360px 宽、上下贴满的一列，盖住停靠栏，字幕区不被盖；
-         更窄时是状态条下面整宽的一块，自己滚。开合照今天浮层那张登记表（app.js registerPopover：Esc、点关闭、点外面关、互斥） -->
+         更窄时是状态行下面整宽的一块，按内容高、最高到窗口底，超出自己滚（状态行和红条一直露在它上面，剩下的露字幕）。开合照今天浮层那张登记表（app.js registerPopover：Esc、点关闭、点外面关、互斥） -->
     <!-- 手机同看：局域网内扫码只读观看，只在打开期间监听 0.0.0.0，关闭即停。
+         这里是直播中的位置（整列面板）；首页时整个 #share-panel 挪进模块卡片「手机同看」的展开区（#share-area），
+         那时去掉 .sheet / .popover / role="dialog"、不带 .hidden，是展开区里的普通一块（app.js placeMovables）。
          文案表见 spec §11——状态 1/2/3/6/7 由这里的结构化字段拼出来，
          状态 4/5/8（没读到地址 / 端口被占 / 二维码生成失败）是后端已经拼好
          的整段话（server.viewer.note），前端原样显示，不再二次改写。待机和直播中都能打开 -->
@@ -1022,6 +1075,7 @@
       </div>
     </div>
   </div>
+  </div>
   <div class="copyright">Copyright &copy; 2026 Elon Mei (EM917) &middot; <a href="https://github.com/EM917/livecuedesk" target="_blank" rel="noopener">MIT License</a><span id="app-version" title="点击检查更新" data-en-title="Click to check for updates"></span></div>
 
   <script>
@@ -1054,12 +1108,12 @@
   <script src="/static/qrcanvas.js?v=1"></script>
   <script src="/static/switch.js?v=2"></script>
   <script src="/static/session-divider.js?v=1"></script>
-  <script src="/static/settings-rows.js?v=4"></script>
-  <script src="/static/live-ui.js?v=9"></script>
-  <script src="/static/guard.js?v=7"></script>
-  <script src="/static/flash.js?v=10"></script>
-  <script src="/static/recap.js?v=4"></script>
+  <script src="/static/settings-rows.js?v=6"></script>
+  <script src="/static/live-ui.js?v=10"></script>
+  <script src="/static/guard.js?v=9"></script>
+  <script src="/static/flash.js?v=13"></script>
+  <script src="/static/recap.js?v=5"></script>
   <script src="/static/conditions.js?v=2"></script>
-  <script src="/static/app.js?v=115"></script>
+  <script src="/static/app.js?v=126"></script>
 </body>
 </html>

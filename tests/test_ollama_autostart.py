@@ -8,8 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import localmodel, pipeline as pipeline_mod, translator
+from app import i18n, localmodel, pipeline as pipeline_mod, translator
 from app.pipeline import Pipeline
+from app.pipeline_engine import AUTO_GOOGLE_NOTE, AUTO_GOOGLE_NOTICE
 from tests.helpers import run
 
 
@@ -91,6 +92,194 @@ def test_auto_engine_switches_off_google_once_ollama_is_up(world):
     run(p.ensure_local_translator())
     assert calls["start"] == 1
     assert calls["create"] == ["auto"]          # 启动时落到 Google 的要换回本地
+    assert calls["publish"] == 1 and calls["selfcheck"] == 1
+
+
+class Named:
+    """只有引擎名的翻译器。"""
+
+    def __init__(self, name):
+        self.name = name
+
+
+def rebuild_auto(monkeypatch, world, before, after):
+    """「自动」+ 正在用 before（字符串，或直接给一个翻译器对象）、服务被重新拉起后重选出 after；
+    返回 (p, notice 们, incident 们, _publish_engine 被调用那一刻 translator_note 的样子)。"""
+    p, calls, state = world
+    p.args.translator = "auto"
+    p.args.translator_note = None
+    p.translator = Named(before) if isinstance(before, str) else before
+    new = Named(after)
+    monkeypatch.setattr(pipeline_mod, "create_translator",
+                        lambda name: calls["create"].append(name) or new)
+    at_publish = []
+
+    async def publish_engine():
+        calls["publish"] += 1
+        at_publish.append(p.args.translator_note)
+
+    monkeypatch.setattr(p, "_publish_engine", publish_engine)
+    run(p.ensure_local_translator())
+    assert p.translator is new                      # 不管提不提示，翻译器都换好了
+    assert calls["publish"] == 1 and calls["selfcheck"] == 1
+    sent = p.server.broadcasts
+    return (p, [m for m in sent if m.get("type") == "notice"],
+            [m for m in sent if m.get("type") == "incident"], at_publish)
+
+
+def test_auto_going_from_local_to_google_says_so(monkeypatch, world):
+    """本地模型中途用不了、「自动」改走 Google：字幕开始发给 Google，要明说（同 DeepL 额度用完那一支）。"""
+    p, notices, incidents, at_publish = rebuild_auto(monkeypatch, world, "hymt2", "google")
+    assert len(notices) == 1 and "发送给 Google" in notices[0]["text"]
+    assert "Captions are now sent to Google" in i18n.render(notices[0]["text"], i18n.EN)
+    assert notices[0]["text"] is AUTO_GOOGLE_NOTICE
+    assert "字幕 > 翻译引擎" in i18n.render(notices[0]["text"], i18n.ZH)
+    assert "Captions > Translation Engine" in i18n.render(notices[0]["text"], i18n.EN)
+    (inc,) = incidents
+    assert inc["id"] == Pipeline.GOOGLE_FALLBACK_INCIDENT and inc["level"] == "warn"
+    assert inc["text"] == notices[0]["text"] == AUTO_GOOGLE_NOTICE
+    assert p.args.translator_note is AUTO_GOOGLE_NOTE and AUTO_GOOGLE_NOTICE != AUTO_GOOGLE_NOTE
+    # 先写 note、再公布引擎：设置里引擎那一行读的是公布出去的 note（挪到后面，「已回退」要等下一次公布才显示）
+    assert at_publish == [AUTO_GOOGLE_NOTE]
+
+
+def test_auto_going_from_cached_local_to_google_says_so(monkeypatch, world):
+    """真的缓存层（CachedTranslator，name 转给里面那层）套着本地引擎，也认得出之前是本地。"""
+    cached = translator.CachedTranslator(SimpleNamespace(name="gemma"))
+    _, notices, incidents, _ = rebuild_auto(monkeypatch, world, cached, "google")
+    assert len(notices) == 1 and len(incidents) == 1
+
+
+@pytest.mark.parametrize("before, after", [("hymt2", "hymt2"), ("google", "google"),
+                                           ("google", "hymt2")])
+def test_auto_only_speaks_when_local_became_google(monkeypatch, world, before, after):
+    """之前是 Google（开播时就落在 Google，或改回本地）、或本地换本地：不发、不挂、不写说明。"""
+    p, notices, incidents, _ = rebuild_auto(monkeypatch, world, before, after)
+    assert notices == [] and incidents == [] and p.args.translator_note is None
+
+
+def test_auto_local_google_local_leaves_no_google_note_behind(monkeypatch, world):
+    """先本地→Google（写了说明），之后同一进程里又换回本地：提示条撤了，说明也得清掉，
+    不然设置里一边「已回退 · 本地…」一边还写着字幕发给 Google。"""
+    p, calls, state = world
+    seen = {}
+
+    async def publish_engine():                     # 用真的 _settle_google_fallback，只把公布时的说明记下
+        calls["publish"] += 1
+        seen["note"] = p.args.translator_note
+        await p._settle_google_fallback()
+
+    monkeypatch.setattr(p, "_publish_engine", publish_engine)
+    p.args.translator = "auto"
+    p.args.translator_note = None
+    p.translator = Named("hymt2")
+    engines = iter([Named("google"), Named("hymt2")])
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: next(engines))
+    run(p.ensure_local_translator())
+    assert p.translator.name == "google" and p.args.translator_note is AUTO_GOOGLE_NOTE
+    state["running"] = False                        # 第二次又是服务被重新拉起
+    run(p.ensure_local_translator())
+    assert p.translator.name == "hymt2"
+    assert p.args.translator_note is None and seen["note"] is None
+
+
+def test_auto_rebuild_keeps_a_note_it_did_not_write(monkeypatch, world):
+    """换回本地时，别的地方（启动时 restore_engine）写的说明不是这句，不动它。"""
+    p, calls, state = world
+    p.args.translator = "auto"
+    p.args.translator_note = "启动时写的说明"
+    p.translator = Named("google")
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: Named("hymt2"))
+    run(p.ensure_local_translator())
+    assert p.args.translator_note == "启动时写的说明"
+
+
+def test_auto_rebuild_dropped_when_engine_changed_meanwhile(monkeypatch, world):
+    """探测那一两秒里别处换过翻译器（用户在设置里换了引擎，或另一路 ensure_local_translator 先换好）：
+    丢掉这里建的、不提示、不覆盖。"""
+    p, calls, state = world
+    p.args.translator = "auto"
+    p.translator = Named("hymt2")
+    mine = Named("hymt2")                           # 别处在探测期间换上的
+    built = Named("google")
+    closed = []
+
+    async def close():
+        closed.append(True)
+
+    built.close = close
+
+    def create(name):
+        p.translator = mine
+        return built
+
+    monkeypatch.setattr(pipeline_mod, "create_translator", create)
+    run(p.ensure_local_translator())
+    assert p.translator is mine and closed == [True]
+    assert p.server.broadcasts == [] and getattr(p.args, "translator_note", None) is None
+    assert calls["publish"] == 0
+
+
+def test_auto_notice_survives_the_real_publish_engine(monkeypatch, world):
+    """用真的 _publish_engine，StubServer 像 server.py 那样把 incident 存进 config['incidents']：
+    _publish_engine 末尾的 _settle_google_fallback 不能把刚挂上的条又撤掉，设置那一行读到的说明也在。"""
+    p, calls, state = world
+    key = Pipeline.GOOGLE_FALLBACK_INCIDENT
+    server = p.server
+    plain_broadcast = server.broadcast
+
+    async def broadcast(msg):
+        await plain_broadcast(msg)
+        if msg.get("type") == "incident":
+            incidents = server.config.setdefault("incidents", {})
+            if msg.get("level") == "clear":
+                incidents.pop(msg["id"], None)
+            else:
+                incidents[msg["id"]] = msg
+
+    monkeypatch.setattr(server, "broadcast", broadcast)
+    monkeypatch.delattr(p, "_publish_engine")       # 去掉 world 里的桩，走真的
+    p.args.translator = "auto"
+    p.translator = Named("hymt2")
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: Named("google"))
+    run(p.ensure_local_translator())
+    assert server.config["incidents"][key]["level"] == "warn"
+    assert server.config["engine"]["note"] == AUTO_GOOGLE_NOTE
+    assert server.config["engine"]["active"] == "google"
+
+
+def test_auto_going_back_to_local_takes_the_google_notice_down(monkeypatch, world):
+    """原来挂着「改发 Google」：重选出本地时 _publish_engine 末尾会撤（这里用真的 _publish_engine）。"""
+    p, calls, state = world
+    key = Pipeline.GOOGLE_FALLBACK_INCIDENT
+    p.args.translator = "auto"
+    p.translator = Named("google")
+    p.server.config["incidents"] = {key: {"id": key, "level": "warn", "text": "x"}}
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: Named("hymt2"))
+    monkeypatch.delattr(p, "_publish_engine")       # 去掉 world 里的桩，走真的
+    run(p.ensure_local_translator())
+    assert p.translator.name == "hymt2"
+    assert [m for m in p.server.broadcasts if m.get("type") == "notice"] == []
+    clears = [m for m in p.server.broadcasts
+              if m.get("type") == "incident" and m["id"] == key]
+    assert [m["level"] for m in clears] == ["clear"]
+
+
+def test_a_failing_notice_does_not_stop_the_engine_switch(monkeypatch, world):
+    """发 notice、挂提示条这几步抛错：翻译器照样换成新的，_publish_engine 照样走到。"""
+    p, calls, state = world
+
+    async def broken(*a, **k):
+        raise RuntimeError("boom")
+
+    p.args.translator = "auto"
+    p.translator = Named("hymt2")
+    new = Named("google")
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: new)
+    monkeypatch.setattr(p.server, "broadcast", broken)
+    monkeypatch.setattr(p, "_incident", broken)
+    run(p.ensure_local_translator())
+    assert p.translator is new
     assert calls["publish"] == 1 and calls["selfcheck"] == 1
 
 

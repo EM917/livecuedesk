@@ -383,19 +383,19 @@ test("画标记：★、胶囊、☆ 按钮、琥珀备注、证据都插在对�
   const head = item.querySelector(".cmt-head");
   assert.equal(item.dataset.uid, UID_A);
   assert.ok(item.cls.includes("guard-amber"));
-  assert.equal(head.querySelector(".guard-pill").textContent, "疑似指称假货或骗局");
+  assert.equal(item.querySelector(".guard-pill").textContent, "疑似指称假货或骗局");
   assert.equal(head.querySelector(".guard-mark-btn").textContent, "☆");
   assert.equal(head.querySelector(".guard-mark-btn").getAttribute("aria-label"), "加入关注名单");
   assert.equal(head.querySelector(".guard-mark-btn").getAttribute("aria-pressed"), "false");
   // 备注和证据在头和译文行之间，顺序：头、备注、证据、译文、原文
   assert.deepEqual(item.children.map((x) => x.cls[0]), ["cmt-head", "guard-part", "guard-part", "cmt-zh", "cmt-orig"]);
-  assert.equal(item.children[1].textContent, "句子很短，没有问号 · 模型意见：同意规则");
+  assert.equal(item.children[1].querySelector(".guard-note").textContent, "句子很短，没有问号 · 模型意见：同意规则");   // 第二行 = 标签 · 说明，说明在 .guard-note 里
   assert.ok(item.children[2].cls.includes("guard-ev") && item.children[2].cls.includes("i18n-data"), "证据是弹幕正文，带正文 class");
   head.querySelector(".guard-mark-btn").click();
   assert.deepEqual(clicks, [[UID_A, true]]);
   // 重画（同一条，换成关注的人）：旧的撤干净，不叠加
   G.guardDecorateComment(doc, item, c, Object.assign({}, ctx, { marked: { [UID_A]: entry() } }));
-  assert.equal(head.querySelectorAll(".guard-pill").length, 1);
+  assert.equal(item.querySelectorAll(".guard-pill").length, 1);
   assert.equal(head.querySelectorAll(".guard-mark-btn").length, 1);
   assert.equal(head.querySelectorAll(".guard-star").length, 1);
   assert.equal(head.firstChild.textContent, "★", "★ 在昵称前面");

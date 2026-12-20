@@ -10,9 +10,9 @@ diminutive); similar (a letter or two misheard, in words of five letters or
 more) — ignores case and accents, and catches a phrase split across two
 captions.
 
-**Alerts are off by default.** The switch is under **Settings → Banned-Term
-Alerts**, a collapsed row on the home page whose summary shows whether alerts
-are on and how many terms are active. Open it and turn on **Show alert on
+**Alerts are off by default.** The switch is in the **Banned-Term
+Alerts** card on the home page, which shows whether alerts
+are on and how many terms are active. Click the card to open it and turn on **Show alert on
 match**; the choice is remembered for the next session.
 
 - With the switch off, detection still runs and every match is still written

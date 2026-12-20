@@ -1,0 +1,50 @@
+// 合并后 2b 第 3、5c、6 条换的字：页面静态文字（web/index.html）里的中英原文逐字钉住，别被改回去。
+// 页面脚本里算出来的字（自检结论、每场回顾行名、断线那一句、引擎说明）各由 home-verdict / recap / translate-fail-banner /
+// app.en 的测试钉着；这里只管 index.html 里写死的那几处，以及它和脚本里同一句必须一致的那一处。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (n) => readFileSync(new URL("../web/" + n, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const HTML = read("index.html");
+const APP = read("app.js");
+
+test("小结卡片标题：最近一场 / Latest Session（不再是上一场直播 / Last Stream）", () => {
+  assert.match(HTML, /<span id="sum-title" class="sum-title" data-en="Latest Session">最近一场<\/span>/);
+  assert.doesNotMatch(HTML, /Last Stream|上一场直播/);
+});
+
+test("小结卡片：违禁词报警（行名）、正在整理这一场的概况…（等的那一行），英文原文不动", () => {
+  assert.match(HTML, /<dt class="k" data-en="Banned-term alerts">违禁词报警<\/dt>/);
+  assert.match(HTML, /<span data-en="Putting the summary together…">正在整理这一场的概况…<\/span>/);
+  assert.doesNotMatch(HTML, /违禁词提醒|正在整理本场概况/);
+});
+
+test("引擎说明里「自动」那一句：英文写 not downloaded yet；index.html 里的初值和 app.js 的 NOTES.auto 是同一句", () => {
+  const AUTO_EN = "Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google.";
+  const AUTO_ZH = "本地模型能用时，用本地模型翻译；用不了时（没装、没在运行，或模型还没下载好），字幕文本会发送给 Google。";
+  assert.ok(HTML.includes('data-en="' + AUTO_EN + '"'), "index.html #engine-note 的 data-en");
+  assert.ok(HTML.includes(AUTO_ZH), "index.html #engine-note 的中文初值");
+  assert.ok(APP.includes('"' + AUTO_EN + '"') && APP.includes('"' + AUTO_ZH + '"'), "app.js NOTES.auto 的中英");
+  assert.doesNotMatch(HTML + APP, /still downloading/);
+});
+
+test("闪购提醒开关那一句：促销本身写 flash sales（小写），功能名才大写", () => {
+  assert.match(HTML, /data-en="Show a notice at the top when flash sales won’t renew on their own">闪购不会再自动续上时，在窗口顶部出一条提醒</);
+  assert.doesNotMatch(HTML, /when Flash Sales/);
+});
+
+test("断线那一句：中文第一句以句号收，Mac 和英文同一种写法（不再是冒号、macOS）", () => {
+  assert.ok(APP.includes("请重新打开。Mac 双击「TikTok Live Translator.app」，"));
+  assert.ok(!APP.includes("请重新打开：") && !APP.includes("macOS 双击"));
+});
+
+test("说明文档：闪购那一页的标题和 README 两处链接文字写「卡片 / card」，不再写按钮 / button", () => {
+  const doc = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+  assert.match(doc("docs/flash-sale-console.md"), /^# The Flash Sale card\n/);
+  assert.match(doc("docs/flash-sale-console.zh-CN.md"), /^# 「闪购」卡片\n/);
+  const readme = doc("README.md");
+  assert.ok(readme.includes("[the Flash Sale card in the console](docs/flash-sale-console.md)"));
+  assert.ok(readme.includes("[中控里的「闪购」卡片](docs/flash-sale-console.zh-CN.md)"));
+  assert.doesNotMatch(readme, /Flash Sale button in the console|中控里的「闪购」按钮/);
+});

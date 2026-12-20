@@ -81,6 +81,18 @@ test("有回退提示：文案加「已回退 ·」前缀，hasNote 为真，sig
   assert.equal(s.sig, "上次选的翻译引擎 DeepL 还没有密钥，本次先用自动");
 });
 
+test("等模型：后端带了 pending_engine 就写「等模型 ·」前缀（不是「已回退」）；回退照旧；两样都没有没有前缀", () => {
+  const note = "本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」；下好后自动换上。";
+  const waiting = engineSummary({ engine: "hymt2-7b", active_label: "Google 免费接口", note, pending_engine: "hymt2-7b" });
+  assert.equal(waiting.text, "等模型 · Google 免费接口");
+  assert.equal(waiting.label, "Google 免费接口", "label 不带前缀");
+  assert.deepEqual([waiting.waiting, waiting.hasNote, waiting.sig], [true, true, note]);
+  const fell = engineSummary({ engine: "auto", active_label: "Google 免费接口", note: "x", pending_engine: null });
+  assert.deepEqual([fell.text, fell.waiting], ["已回退 · Google 免费接口", false]);
+  const plain = engineSummary({ engine: "auto", active_label: "Google 免费接口", pending_engine: null });
+  assert.deepEqual([plain.text, plain.waiting, plain.hasNote], ["Google 免费接口", false, false]);
+});
+
 test("没有回退提示：hasNote 为假，sig 是空串", () => {
   const s = engineSummary({ engine: "auto", active_label: "本地 Hy-MT2 1.8B" });
   assert.equal(s.hasNote, false);

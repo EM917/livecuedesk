@@ -141,7 +141,8 @@ UI_NAMES = {
     "重译": "Retranslate",
     "不限": "Any",
     "不限（默认）": "Any (default)",
-    "设置": "Settings",
+    # 「设置」→ Settings 一项去掉：首页的「设置」分组没了（模块卡片 + 「记录与系统」），
+    # 句子里也不许再写它（tests/test_ui_wording.py 的旧路径那几条钉着）
     "翻译引擎": "Translation Engine",
     "启动自检": "Startup Check",
     "音频组件 ffmpeg": "Audio (ffmpeg)",
@@ -243,6 +244,13 @@ SAME_ZH_DIFFERENT_EN = {
             "中文的简称和全称本来就是同一个词",
     "闪购": "全称读作 Flash Sale；状态条上那颗小格的简称读作 Flash（只此一处，docs/i18n-style.md §1.3）。"
             "中文的简称和全称本来就是同一个词",
+    "违禁词报警": "功能名和按钮、标题读作 Banned-Term Alerts（Title Case）；首页小结卡片和每场回顾里的行名读作 "
+                  "Banned-term alerts（句首大写，和同一排的 Length / Heard / Interruptions 一个写法，"
+                  "docs/i18n-style.md §3 #190）。中文是同一个词，只有英文的大小写写法不同（2026-12-18 设计把行名的中文"
+                  "从「违禁词提醒」改成「违禁词报警」，英文不动）",
+    "最近一场": "首页小结卡片的标题读作 Latest Session（Title Case，是标题）；每场回顾那一行右边的摘要读作 "
+                "Latest session（句首大写，是行内的小字，docs/i18n-style.md §3 #188）。中文是同一个词，"
+                "只有英文的大小写写法不同（2026-12-18 设计把卡片标题的中文从「上一场直播」改成「最近一场」）",
     "；": "把几条完整的句子连起来时读作 '. '（自检行的 notes、弹幕被拒后的更新检查结果），"
           "照 docs/i18n-style.md §2.2 拆句；只有在冒号或括号后面逐条列「名字：原因」时读作 '; '"
           "（磁盘「未删除」清单、浏览器登录的观察、没过安全校验的解析层），"

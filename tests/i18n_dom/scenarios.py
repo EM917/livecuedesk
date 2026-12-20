@@ -85,7 +85,7 @@ CHIP_MEASURE = tuple(sel for c in CHIPS for sel in (
     CHIP_STATE[c]) + ((CHIP_N[c],) if CHIP_N[c] else ()))
 STRIP_MEASURE = ("#strip", ".strip-status", ".status-pill", "#status-text", "#status-text [translate=no]", "#active-brand-tag",
                  "#strip-mark", ".chips", "#switch-btn", "#switch-btn .lbl", "#switch-btn .i", "#stop-btn", "#stop-btn .lbl",
-                 ".strip-actions", "#status-text .elapsed") + CHIP_MEASURE
+                 ".strip-actions", "#status-text .elapsed", ".brand-slot") + CHIP_MEASURE
 LAYOUT_MEASURE = ("#conditions", "#cond-list", "#cond-toggle", "#app-body", "#stage", ".stage-head", "#stage-brand", "#stage-handle",
                   ".history-wrap", "#history", "#live-frame", "#live-bar", "#live-translated", "#live-original", "#live-meta",
                   "#live-frame-tag", "#live-frame-corner", "#dock", ".dock-share", "#alert-panel", "#alert-body", "#flash-cell",
@@ -109,14 +109,16 @@ GUARD_ZH = tuple(n + "-zh" for n in GUARD_NAMES)
 # 回了 409 busy（浮层里那一句）、gated 在运行但发布闸关着（只有停止，最底下那句只说停止；把闸改回 False 时的样子）、
 # queued 停止收下了还在排队（照 idle 只改一个键 stop_pending: true，闪购助手 0.10 起的 /status 才有它：开始不能点、
 # 胶囊「正在停止…」、按钮旁写排队那句、主句不写「还没开始运行」）、approve 在运行、有 2 件批准在等、设了两小时后的截止时间
-# （主句是批准句，最后一行小字是截止句；只显示，没有批准按钮）。
+# （主句是批准句，最后一行小字是截止句；只显示，没有批准按钮）、unreachable 闪购助手没在运行（连不上，conn 不是 ok：状态清空，
+# 只有文字按钮「打开闪购助手」露着；找得到闪购助手装在哪，app_found 不是 false）。另有 420×480 的一份（FLASH_CTL_SMALL，只量这颗按钮）。
 # 除了 gated，hello 里都带 flash_start_enabled: true（开闸以后的样子，FLASH_CTL_OPEN）
-FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated", "queued", "approve")
+FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated", "queued", "approve", "unreachable")
 FLASH_CTL_OPEN = {"flash_start_enabled": True}
 FLASH_CTL_NAMES = tuple("flash-ctl-" + k for k in FLASH_CTL_KINDS)
 FLASH_CTL_ZH = tuple(n + "-zh" for n in FLASH_CTL_NAMES)
+FLASH_CTL_SMALL = tuple("flash-ctl-unreachable@420x480" + suffix for suffix in ("", "-zh"))   # 最小窗口里的「打开闪购助手」
 FLASH_CTL_SIZE = (1000, 760)              # 默认窗口（docs/i18n-style.md §4.1）
-FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-start", "#flash-stop", "#flash-resume", "#flash-open",
+FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-start", "#flash-stop", "#flash-resume", "#flash-open", "#flash-open-icon",
                      "#flash-ctl-note", "#flash-note", "#flash-headline", "#flash-products")
 # 直播中在「字幕译成」里选了另一种界面语言（英文页选简体中文、中文页选 English）：下拉下面弹出就地提示，
 # 带切换界面的按钮。窗口模式（带浮窗按钮）默认的 1000px 宽；英文页进扫描，中文页只量。键是场景名，值是
@@ -715,6 +717,14 @@ def _guard_marked():
     ]
 
 
+def _guard_marked_more():
+    """live-guard-marked 里再多几个手动加入的：关注名单要多到在 1000×600 的列表区里滚（弹幕格上面的子行不占位以后，列表区高了 8px，
+    只有那三个刚好放得下，「内容应该多到要滚动」就不成立了）。"""
+    return [{"type": "guard_mark", "key": "h:extra_demo_{}".format(i), "entry": {
+        "keys": ["h:extra_demo_{}".format(i)], "nick": "Extra Demo {}".format(i), "handle": "extra_demo_{}".format(i), "aka": [], "by": "manual",
+        "cat": None, "first": NOW - 86400, "last_seen": NOW - 3600 * (i + 2), "hits": 1}} for i in range(1, 4)]
+
+
 def _guard_scenario(tmp, lang, name, *, live, state=None, clicks=()):
     """live=False：待机的首页（设置行展开）；live=True：直播中，弹幕栏有几种标记、顶部条弹出。
     guard_* 的缓存经真的 CaptionServer.broadcast 进 config 和弹幕缓存，同真实连接的 hello 一致。"""
@@ -728,7 +738,7 @@ def _guard_scenario(tmp, lang, name, *, live, state=None, clicks=()):
                              replies=_disk_reply(server, lang))
         server.config.update(alerts_enabled=True, alerts_session={"session": "s1", "streamer": STREAMER, "total": 0})
         _feed(server, [{"type": "status", "state": "live", "detail": ""}])
-        _feed(server, _captions() + _guard_marked() + _guard_events() + _guard_comments())
+        _feed(server, _captions() + _guard_marked() + (_guard_marked_more() if name == "live-guard-marked" else []) + _guard_events() + _guard_comments())
         # 实时消息（不进缓存）：一条新事件和一条关注的人的发言，时刻在页面的真实时钟之后，顶部条才会弹出
         fresh = [
             {"type": "guard_event", "ev": {"id": "g-ev6", "kind": "flood", "cat": "flood_user", "lvl": "alert", "amb": None,
@@ -870,6 +880,8 @@ def flash_ctl_state(kind, now_ms=None):
     paused_reason、stop_pending、page、商品的 position / skip），经 StatusTracker 规整；控制进度照 app/pipeline_flash.py
     _flash_compose 叠上去，attention 用 flash_sale.attention 重算。不手写界面上的任何一句。gated 的状态同 running
     （差别只在 hello 里没有开闸那个键，见 flash_ctl_scenario）；queued 的状态同 idle，只多一个 stop_pending: true"""
+    if kind == "unreachable":
+        return flash_sale.empty_state("unreachable")      # 连不上：商品和记录清空（生产代码的形状），文字按钮「打开闪购助手」露出
     doc = json.loads(FLASH_FIXTURE.read_text(encoding="utf-8"))
     doc["app_version"] = FLASH_CTL_OLD_VERSION if kind == "old" else FLASH_CTL_VERSION
     # 样例里那条 ❌ 记录是「没看过的问题记录」：它会让浮层主句变成「有 n 条新的问题」（打开浮层那一刻的还算新的），
@@ -988,8 +1000,14 @@ def build(tmp):
         for base in ("live-float", "live-float-zh"):
             sc = flash_ctl_scenario(out[base], kind, state)
             out[sc["name"]] = sc
+            if kind == "unreachable":
+                small = copy.deepcopy(sc)
+                small["name"] = "flash-ctl-unreachable@420x480" + ("-zh" if base.endswith("-zh") else "")
+                small["size"] = [420, 480]
+                out[small["name"]] = small
     for name, (base, target, pick) in HINTS.items():
         out[name] = with_target_hint(out[base], name, target, pick)
-    from tests.i18n_dom import layout_scenarios
+    from tests.i18n_dom import home_scenarios, layout_scenarios
     out.update(layout_scenarios.build(tmp))
+    out.update(home_scenarios.build(tmp))
     return out

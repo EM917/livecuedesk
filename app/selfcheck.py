@@ -351,9 +351,9 @@ async def _ollama_down_hint():
     from . import localmodel
     if await _to_thread(localmodel.is_installed):
         return L("程序会自动把它启动起来，这一行随后会刷新；一直这样的话，"
-                 "请手动启动 Ollama，再在「设置 > 翻译引擎」里点一次「保存」",
+                 "请手动启动 Ollama，再在「字幕 > 翻译引擎」里点一次「保存」",
                  "The app starts it automatically, and this row updates shortly. If it stays "
-                 "like this, open Ollama yourself, then click Save in Settings > Translation Engine.")
+                 "like this, open Ollama yourself, then click Save in Captions > Translation Engine.")
     hint, _url = localmodel.install_hint()
     return hint
 
@@ -445,21 +445,21 @@ def _model_missing(label, model):
                     "model {}. Captions will show only the original text. Banned-term alerts "
                     "aren’t affected.").format(label, model),
                   L("不在直播时程序会自动下载它（进度显示在首页），直播中会等停止后再下载；"
-                    "也可以在「设置 > 翻译引擎」里换一个引擎",
+                    "也可以在「字幕 > 翻译引擎」里换一个引擎",
                     "When you’re not monitoring, the app downloads it automatically (progress "
                     "appears on the home screen). During a session, it waits until you click "
-                    "Stop. You can also choose another engine in Settings > Translation Engine."))
+                    "Stop. You can also choose another engine in Captions > Translation Engine."))
 
 
 # 验证 Claude 密钥时接口回 400、原话是「这把密钥没绑工作区，请求里要带工作区 ID」（translator.workspace_missing）。
-# 只说接口说了什么和能做的两件事；工作区 ID 只有「设置 > 翻译引擎」选 Claude 时有框可填
+# 只说接口说了什么和能做的两件事；工作区 ID 只有「字幕 > 翻译引擎」选 Claude 时有框可填
 WORKSPACE_MISSING_TEXT = L("Claude 接口返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID",
                            "The Claude API returned HTTP 400: Anthropic says this API key isn’t scoped to a "
                            "workspace, so requests need a workspace ID.")
-WORKSPACE_FIX_ENGINE = L("在 Claude Console 新建一把选了工作区（例如 Default）的密钥、在「设置 > 翻译引擎」里重新填写；"
-                         "或者在「设置 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 Workspaces 页面上有）",
+WORKSPACE_FIX_ENGINE = L("在 Claude Console 新建一把选了工作区（例如 Default）的密钥、在「字幕 > 翻译引擎」里重新填写；"
+                         "或者在「字幕 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 Workspaces 页面上有）",
                          "Create a key with a workspace selected (for example, Default) in the Claude Console "
-                         "and enter it in Settings > Translation Engine, or enter the workspace ID in Settings > "
+                         "and enter it in Captions > Translation Engine, or enter the workspace ID in Captions > "
                          "Translation Engine. It starts with wrkspc_ and is listed on the Workspaces page in "
                          "the Console.")
 
@@ -479,8 +479,8 @@ async def _check_paid_api(engine, key, translator):
     if not api_key(key):
         return _check(NAMES["translator"], FAIL,
                       L("{} 还没有密钥", "No API key for {} yet.").format(label),
-                      L("在「设置 > 翻译引擎」里填写密钥；没有密钥的话，把引擎留在默认的「自动」即可",
-                        "Enter a key in Settings > Translation Engine. If you don’t have one, "
+                      L("在「字幕 > 翻译引擎」里填写密钥；没有密钥的话，把引擎留在默认的「自动」即可",
+                        "Enter a key in Captions > Translation Engine. If you don’t have one, "
                         "leave the engine on the default, Automatic."))
     inner = getattr(translator, "inner", translator)
     probe = getattr(inner, "probe_key", None)
@@ -500,8 +500,8 @@ async def _check_paid_api(engine, key, translator):
         return _check(NAMES["translator"], FAIL,
                       L("{} 拒绝了当前密钥（HTTP {}）",
                         "{} rejected the current API key (HTTP {}).").format(label, status),
-                      L("在「设置 > 翻译引擎」里重新填写密钥",
-                        "Enter the key again in Settings > Translation Engine."))
+                      L("在「字幕 > 翻译引擎」里重新填写密钥",
+                        "Enter the key again in Captions > Translation Engine."))
     if status == 400 and getattr(inner, "probe_workspace_missing", False):
         return _check(NAMES["translator"], FAIL, WORKSPACE_MISSING_TEXT, WORKSPACE_FIX_ENGINE)
     if status == 404 and getattr(inner, "PROBE_CHECKS_MODEL", False):
@@ -509,8 +509,8 @@ async def _check_paid_api(engine, key, translator):
         return _check(NAMES["translator"], FAIL,
                       L("{} 接口里找不到模型 {}（HTTP 404）",
                         "The {} API doesn’t have the model {} (HTTP 404).").format(label, model),
-                      L("在「设置 > 翻译引擎」里换一个引擎",
-                        "Choose another engine in Settings > Translation Engine."))
+                      L("在「字幕 > 翻译引擎」里换一个引擎",
+                        "Choose another engine in Captions > Translation Engine."))
     if status != 200:
         return _check(NAMES["translator"], WARN,
                       L("{}（付费 API）：验证密钥时接口返回 HTTP {}",
@@ -548,8 +548,8 @@ async def _check_deepl(args, translator):
         return _check(NAMES["translator"], FAIL,
                       L("DeepL 拒绝了当前密钥（HTTP {}）",
                         "DeepL rejected the current API key (HTTP {}).").format(status),
-                      L("在「设置 > 翻译引擎」里重新填写密钥",
-                        "Enter the key again in Settings > Translation Engine."))
+                      L("在「字幕 > 翻译引擎」里重新填写密钥",
+                        "Enter the key again in Captions > Translation Engine."))
     if target not in inner._GLOSSARY_TARGET:
         return _check(NAMES["translator"], WARN,
                       L("DeepL 已就绪，但 {} 不挂原生术语表（DeepL 的术语表只有"
@@ -964,8 +964,8 @@ async def _comment_review_note(reviewer):
     if reviewer is None:
         return (L("选了 Claude 复核，但还没有 Claude 密钥，", "Claude review is selected, but there is no Claude API "
                   "key yet. ") + use_rules,
-                L("在设置的「弹幕留意」里填写密钥，或把模型复核留在「不用模型」",
-                  "Enter a key under Settings > Comment Review, or leave Model review on None."))
+                L("在「弹幕留意」里填写密钥，或把模型复核留在「不用模型」",
+                  "Enter a key in Comment Review, or leave Model review on None."))
     if getattr(reviewer, "prompt", True) is None:
         # 密钥是有的，读不到的是复核提示词：不能说「没有密钥」，也不用去探针（反正不会送）
         return (L("选了 Claude 复核，但读不到复核提示词文件，", "Claude review is selected, but the review prompt "
@@ -981,16 +981,16 @@ async def _comment_review_note(reviewer):
     if status in (401, 403):
         return (L("Claude 拒绝了当前密钥（HTTP {}），", "Claude rejected the current API key (HTTP {}). ").format(status)
                 + use_rules,
-                L("在设置的「弹幕留意」里重新填写密钥", "Enter the key again under Settings > Comment Review."))
+                L("在「弹幕留意」里重新填写密钥", "Enter the key again in Comment Review."))
     if status == 400 and getattr(reviewer, "probe_workspace_missing", False):
         return (L("Claude 接口返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID，",
                   "The Claude API returned HTTP 400: Anthropic says this API key isn’t scoped to a workspace, "
                   "so requests need a workspace ID. ") + use_rules,
-                L("在 Claude Console 新建一把选了工作区（例如 Default）的密钥、在设置的「弹幕留意」里重新填写；"
-                  "或者在「设置 > 翻译引擎」里选 Claude，填上工作区 ID（wrkspc_ 开头，Console 的 Workspaces "
+                L("在 Claude Console 新建一把选了工作区（例如 Default）的密钥、在「弹幕留意」里重新填写；"
+                  "或者在「字幕 > 翻译引擎」里选 Claude，填上工作区 ID（wrkspc_ 开头，Console 的 Workspaces "
                   "页面上有）",
                   "Create a key with a workspace selected (for example, Default) in the Claude Console and "
-                  "enter it under Settings > Comment Review, or choose Claude in Settings > Translation "
+                  "enter it in Comment Review, or choose Claude in Captions > Translation "
                   "Engine and enter the workspace ID. It starts with wrkspc_ and is listed on the "
                   "Workspaces page in the Console."))
     if status == 404:
@@ -1023,9 +1023,9 @@ async def check_disk():
                           free, INSTALL_NEED_GB),
                       # 体积表在 docs/hardware.md 的 Disk Space 一节；「磁盘空间」在界面上是 Storage 那一行
                       L("腾出空间后重开程序；各部分体积见 docs/hardware.zh-CN.md，"
-                        "「设置 > 磁盘空间」里能看到本程序占了多少",
+                        "「记录与系统 > 磁盘空间」里能看到本程序占了多少",
                         "Free up space, then reopen the app. docs/hardware.md lists each "
-                        "part’s size, and Settings > Storage shows what the app is using."))
+                        "part’s size, and Records and System > Storage shows what the app is using."))
     if free < INSTALL_NEED_GB:
         return _check(NAMES["disk"], WARN,
                       L("剩余 {:.1f} GB，完整安装约需 {} GB——模型可能下不全",

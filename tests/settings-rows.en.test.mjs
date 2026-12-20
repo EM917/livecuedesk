@@ -41,9 +41,24 @@ test("引擎摘要：不翻译、免费额度（紧凑写法）、回退前缀�
   assert.equal(R.engineSummary({ active_label: "DeepL", usage: { used: 500000, limit: 500000 } }).text,
     "DeepL · 100% of free quota used (~0 hr left)");
   const fell = R.engineSummary({ active_label: "Local Hy-MT2 1.8B", note: "DeepL has no API key yet." });
-  assert.deepEqual(fell, { text: "Fallback · Local Hy-MT2 1.8B", hasNote: true, sig: "DeepL has no API key yet." });
+  // 原来整份对象只有 text / hasNote / sig；第三步起多一个 label；合并后多一个 waiting（后端带了 pending_engine）（同一行去掉「Fallback · 」前缀：首页字幕卡片上的引擎名，回退另由卡片写「Fallback」）
+  assert.deepEqual(fell, { text: "Fallback · Local Hy-MT2 1.8B", label: "Local Hy-MT2 1.8B", hasNote: true, waiting: false, sig: "DeepL has no API key yet." });
+  assert.equal(quota.label, quota.text, "没回退时 label 就是整句");
   assert.equal(R.engineSummary({ engine: "none", note: "x" }).text, "Fallback · No translation");
   assert.equal(R.engineSummary({}).text, "", "什么都没有：和中文一样是空串");
+});
+
+test("引擎摘要的前缀：等模型写「Waiting for model ·」、回退写「Fallback ·」、两样都没有就没有前缀", () => {
+  const note = "Ollama on this computer doesn’t have Hy-MT2 7B yet.";
+  const waiting = R.engineSummary({ active_label: "Google (free)", note, pending_engine: "hymt2-7b" });
+  assert.equal(english(waiting.text), "Waiting for model · Google (free)");
+  assert.deepEqual([waiting.label, waiting.waiting, waiting.hasNote], ["Google (free)", true, true]);
+  const fell = R.engineSummary({ active_label: "Google (free)", note: "DeepL has no API key yet.", pending_engine: null });
+  assert.equal(fell.text, "Fallback · Google (free)");
+  assert.equal(fell.waiting, false);
+  const plain = R.engineSummary({ active_label: "Google (free)", pending_engine: null });
+  assert.deepEqual([plain.text, plain.label, plain.waiting, plain.hasNote], ["Google (free)", "Google (free)", false, false]);
+  assert.doesNotMatch(plain.text, /Fallback|Waiting/);
 });
 
 test("报警摘要：开关、词表条数（1 用单数）、三种说明", () => {

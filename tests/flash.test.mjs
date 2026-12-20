@@ -52,7 +52,7 @@ test("暂停原因：五个代码，认不出的返回 null", () => {
   const want = {
     not_started: "闪购开着，但还没开始运行。",
     awaiting_approval: "专用 Chrome 里弹出了确认框，核对后点确定或取消。",
-    user_interaction: "已暂停：确认框里点了取消。要在闪购的面板上点继续。",
+    user_interaction: "已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。",
     captcha: "出现验证码，已暂停。",
     error: "连续失败太多次，已暂停。",
   };

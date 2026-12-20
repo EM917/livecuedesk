@@ -1,4 +1,5 @@
-/* 浮窗页（web/float.html）的样式：深色半透明小窗，白字。
+/* 浮窗页（web/float.html）的样式：深色半透明小窗，白字。第四步（v1 设计）：色板换成 v1 的深色令牌，
+   取景框的角、灯 + 字的状态、描边按钮；类名和结构照旧（f-*）。
    只有一套深色，不跟系统深浅色走——它浮在别的软件上面，背景是什么不由我们定，深底白字最稳。
    macOS 上窗口本身是透明的（app/float_window.py 的 transparent），这里的 rgba 底就是半透明的来源；
    别的平台地址带 ?solid=1，float.js 给 <html> 加 solid，换成不透明的深色底。
@@ -10,16 +11,17 @@
   --f-cmt: 14px;            /* 弹幕译文 */
   --f-cmt-small: 12px;      /* 弹幕原文、昵称 */
   /* 底色的不透明度定了下面所有小字的对比度：窗口透明、没有模糊，盖在白色的软件上时最差。
-     0.9 时白底上暗字 7.1:1、角标 5.4:1、琥珀胶囊 5.1:1、红色胶囊 4.9:1（0.82 时后三个都不到 4.5:1）；
+     0.92 时白底上暗字 7.3:1、黄 8.9:1、红 5.6:1（v1 的色板，不再有带底色的胶囊）；
      tests/float.test.mjs 从这份样式表重算，白底黑底都要 4.5:1 以上 */
-  --f-bg: rgba(16, 18, 24, 0.9);
-  --f-solid: #101218;
-  --f-fg: #ffffff;
-  --f-dim: rgba(255, 255, 255, 0.66);
-  --f-line: rgba(255, 255, 255, 0.16);
-  --f-red: #ff453a;  --f-red-ink: #ffa39d;     /* 比中控页深色模式的红字浅一档：红胶囊的底是两层红叠出来的 */
-  --f-amber: #ff9f0a; --f-amber-ink: #f6cd7b;
-  --f-indigo: #8f8df0;
+  --f-bg: rgba(13, 13, 13, 0.92);
+  --f-solid: #0d0d0d;
+  --f-fg: #f5f5f5;
+  --f-dim: #adadad;                              /* v1 的 text-2：92% 的底盖在白色上最差约 #202020，7.3:1 */
+  --f-line: rgba(255, 255, 255, 0.10);
+  --f-control: #6e6e6e;                          /* 控件描边（按钮边、空心灯的圈）：对底 3:1 以上 */
+  --f-on: #46d37e;                               /* 绿 = 开着、在运行 */
+  --f-red: #ff5d52;  --f-red-ink: #ff5d52;       /* 红 = 真的坏了，或精确命中；只给灯和字，不着底色 */
+  --f-amber: #f2b544; --f-amber-ink: #f2b544;    /* 黄 = 要人处理 */
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -42,10 +44,21 @@ html.solid body { background: var(--f-solid); }
 html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-reveal 0s 1.5s forwards; }
 @keyframes i18n-reveal { to { visibility: visible; } }
 
-.f-root { height: 100%; display: flex; flex-direction: column; }
+.f-root { position: relative; height: 100%; display: flex; flex-direction: column; }
 
 /* ---- 最新一条字幕 ---- */
 .f-empty { flex: none; padding: 14px; color: var(--f-dim); font-size: var(--f-cmt); line-height: 1.4; }
+
+/* ---- 取景框的角：三个角（上边留给状态），画在 #f-caption 外面一层（#f-root 里的 #f-frame，pointer-events 不收），
+   位置和高度由 float.js 的 floatPaintFrame 按当前露着的那一块写（top / height）。角离窗口边 4px，
+   不压字幕的字（字幕左右内边距 14px、底内边距 8px）。平常中性（--f-dim），字幕健康时绿（.healthy），
+   连接中或「约 N 秒前」时 float.js 不加 .healthy，回到中性 ---- */
+.f-frame { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; }
+.f-tick { position: absolute; width: 18px; height: 18px; border: 0 solid var(--f-dim); }
+.f-tick.tl { top: 4px; left: 4px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 6px; }
+.f-tick.bl { bottom: 4px; left: 4px; width: 10px; height: 10px; border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 6px; }
+.f-tick.br { bottom: 4px; right: 4px; width: 10px; height: 10px; border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 6px; }
+.f-frame.healthy .f-tick { border-color: var(--f-on); }
 /* 字幕区最多占窗口六成，装不下的从下面裁：先裁原文小字，再裁译文的结尾。状态行（角标）在最上面，裁不到。
    float.js 量出装不下时加 .clipped：底部渐隐，看得出下面还有字，不是一句话到此为止 */
 .f-caption { flex: none; max-height: 62%; overflow: hidden; padding: 12px 14px 8px;
@@ -58,36 +71,55 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
 }
-.f-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-bottom: 6px; }
+.f-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 6px; }
 .f-big { font-size: var(--f-big); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .f-small { margin-top: 4px; font-size: var(--f-small); line-height: 1.4; color: var(--f-dim); overflow-wrap: anywhere; }
-/* 翻译状态角标：没译成时用红字（字本身写着「未翻译」，不只靠颜色），被积压跳过的是中性 */
-.f-chip {
-  display: inline-block; max-width: 100%; padding: 0 8px; border-radius: 9px;
-  font-size: 12px; line-height: 18px; font-weight: 500;
-  color: var(--f-dim); background: rgba(255, 255, 255, 0.12);
-}
-.f-chip.fail { color: var(--f-red-ink); background: rgba(255, 69, 58, 0.22); }
-/* 「连接中…」：大字幕上那一句是旧的。琥珀字，和角标同一个胶囊形状 */
-.f-conn { color: var(--f-amber-ink); }
-/* 「约 N 秒前」：不带底色的小字，数字等宽，每秒跳一次不晃 */
-.f-lag { font-size: 12px; line-height: 18px; color: var(--f-dim); font-variant-numeric: tabular-nums; }
+/* 状态行里的字：时间（等宽、数字不晃）、翻译状态角标、「连接中…」、「约 N 秒前」。都不着底色：
+   灯 + 字（灯用伪元素画，字本身写着意思，不只靠颜色）。角标：没译成红灯红字，被积压跳过是空心灯 */
+.f-time { position: absolute; top: 0; left: 28px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; font-size: 11px; line-height: 12px; color: var(--f-dim); }
+.f-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--f-dim); }
+.f-chip::before, .f-conn::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--f-control); }
+.f-chip.fail { color: var(--f-red-ink); font-weight: 600; }
+.f-chip.fail::before { background: var(--f-red); box-shadow: none; }
+/* 「连接中…」：大字幕上那一句是旧的。黄灯 + 黄字 */
+.f-conn { color: var(--f-amber-ink); font-weight: 600; }
+.f-conn::before { background: var(--f-amber); box-shadow: none; }
+/* 「约 N 秒前」：不带底色的小字，用样式挪到最上面时间那一行的右边（元素还在状态行里，读屏照念）。
+   定位基准是 .f-root（.f-caption 自己不是定位元素），所以不会被字幕块的裁切吃掉，也不占状态行的位置；
+   所有窗口大小都这样放。数字等宽，每秒跳一次不晃 */
+.f-lag { position: absolute; top: 0; right: 14px; font-size: 11px; line-height: 12px; color: var(--f-dim); font-variant-numeric: tabular-nums; }
 
 /* ---- 结束卡片（专家审查 U3）：监听自己停了时占满窗口，字幕和弹幕收起（web/float.js floatRender）。
    标题用译文的字号、说明用弹幕的字号，跟着顶栏滑块变；按钮是半透明白底的小圆角按钮，和深色窗口连成一体。
    说明字用 --f-dim：和字幕原文同一档，白底黑底上都过 4.5:1（tests/float.test.mjs 重算） ---- */
 .f-end { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column;
-  justify-content: center; align-items: flex-start; gap: 6px; padding: 14px; }
+  justify-content: center; align-items: flex-start; gap: 6px; padding: 24px; }
 .f-end-title { font-size: var(--f-big); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+/* 出错卡片（float.js floatPaintEnd 给 #f-end 加 .is-error）：标题前一颗 8px 红灯；标题字仍是正文色，四个角仍是中性 */
+.f-end.is-error .f-end-title::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--f-red); vertical-align: 0.1em; }
 .f-end-note { font-size: var(--f-cmt); line-height: 1.4; color: var(--f-dim); overflow-wrap: anywhere; }
+/* 「回到主窗口」：描边按钮，不着底色（只在有 JS 桥时画，float.js） */
 .f-end-back {
-  margin-top: 6px; padding: 4px 12px; border: 0; border-radius: 6px;
+  margin-top: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--f-control); border-radius: 10px;
   font: inherit; font-size: 13px; line-height: 18px; font-weight: 500;
-  color: var(--f-fg); background: rgba(255, 255, 255, 0.18); cursor: default;
+  color: var(--f-fg); background: transparent; cursor: default;
 }
-.f-end-back:hover { background: rgba(255, 255, 255, 0.26); }
-.f-end-back:active { background: rgba(255, 255, 255, 0.32); }
-.f-end-back:focus-visible { outline: 2px solid var(--f-indigo); outline-offset: 2px; }
+.f-end-back:hover { background: rgba(255, 255, 255, 0.08); }
+.f-end-back:active { background: rgba(255, 255, 255, 0.14); }
+.f-end-back:focus-visible { outline: 2px solid var(--f-on); outline-offset: 2px; }
+/* 窗口拉到最矮（app/float_window.py MIN_SIZE 高 140）时结束卡片放不下：标题两行 + 说明两行 + 按钮 + 24px 的内边距要 150–175px，
+   卡片 overflow:hidden、竖向居中，标题的上半截被裁掉（页面扫描 fl-ended / fl-error @260x140 量出来的）。矮窗口里收紧：内边距、
+   标题和说明的字号、间距都缩小，从上往下排（不居中，装不下时被裁的是最下面而不是标题）。字都留着，只是小一点 */
+@media (max-height: 200px) {
+  .f-end { justify-content: flex-start; gap: 2px; padding: 8px 14px; }
+  .f-end-title { font-size: min(var(--f-big), 17px); line-height: 1.25; }
+  .f-end-note { font-size: 12px; line-height: 1.35; }
+  .f-end-back { margin-top: 2px; }              /* 按钮的高（30px 点击区）不缩 */
+  /* 最小窗口里状态行（连接中、没译成）收紧，不然两行状态把字幕正文挤到字幕块（62% 上限）外面。
+     只动状态行，不碰 .f-caption 的上限和裁切 */
+  .f-meta { gap: 0 10px; margin-bottom: 3px; }
+  .f-chip { font-size: 11px; line-height: 14px; }
+}
 
 /* ---- 最近的弹幕：新的在底部，放不下时挤掉最旧的（上面被裁，最新那条永远在） ----
    被挤出去的那一行不能被分隔线拦腰切开（以前就是这样，看着像坏了）。列表顶上留 --f-fade 高的一段空：
@@ -99,19 +131,20 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
   flex: 1 1 auto; min-height: 0; overflow: hidden;
   display: flex; flex-direction: column; justify-content: flex-end;
   padding: var(--f-fade) 14px 10px; border-top: 0.5px solid var(--f-line);
-  -webkit-mask-image: linear-gradient(to bottom, #000 1px, transparent 1px, #000 calc(var(--f-fade) + 1px));
-  mask-image: linear-gradient(to bottom, #000 1px, transparent 1px, #000 calc(var(--f-fade) + 1px));
+  -webkit-mask-image: linear-gradient(to bottom, #000 1px, transparent 1px, transparent calc(var(--f-fade) * 0.7 + 1px), #000 calc(var(--f-fade) + 1px));
+  mask-image: linear-gradient(to bottom, #000 1px, transparent 1px, transparent calc(var(--f-fade) * 0.7 + 1px), #000 calc(var(--f-fade) + 1px));
 }
 .f-cmt { position: relative; flex: none; padding: 5px 0; }
+.f-cmt + .f-cmt { border-top: 1px solid var(--f-line); }
 .f-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; font-size: var(--f-cmt-small); color: var(--f-dim); }
-.f-user { font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
+.f-user { font-weight: 400; max-width: 100%; overflow-wrap: anywhere; font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--f-fg); }
 .f-zh { margin-top: 1px; font-size: var(--f-cmt); line-height: 1.4; overflow-wrap: anywhere; }
-.f-zh.pending { color: var(--f-dim); font-style: italic; }
+.f-zh.pending { color: var(--f-dim); }
 .f-zh.failed { color: var(--f-dim); }
 .f-orig { font-size: var(--f-cmt-small); line-height: 1.35; color: var(--f-dim); overflow-wrap: anywhere; }
 
 /* ---- 弹幕留意的标记（web/guard.js 的 guardDecorateComment 加的类和节点），颜色含义同中控页：
-   红＝规则明确命中，琥珀＝拿不准，靛蓝＝关注的人，弱信号只是一圈浅描边。形状跟着变（类别胶囊的字、★），
+   红＝规则明确命中，黄＝拿不准，关注的人 = ★ + 昵称加粗（不着色），弱信号只是空心灯。形状跟着变（类别旗的字、★），
    不只靠颜色。标了的整行抻到窗口边缘，左边条贴着边（列表自己有 14px 内边距：边条 3 + 内边距 11 = 14，文字不挪位）。
    3px 的边条只给标了的行（专家审查 V6）：以前每一行都带着 3px 透明左边框，上面的算式漏了它，没标记的行
    文字在 14 + 3 = 17px，标了的在 14px，同一列弹幕左边差 3px，也比上面的字幕（.f-caption 左内边距 14）靠右。
@@ -119,22 +152,31 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 .f-cmt.guard-alert, .f-cmt.guard-amber, .f-cmt.guard-marked, .f-cmt.guard-weak {
   margin: 0 -14px; padding-left: 11px; padding-right: 14px; border-left: 3px solid transparent;
 }
-.f-cmt.guard-marked { border-left-color: var(--f-indigo); }
-.f-cmt.guard-alert { border-left-color: var(--f-red); background: rgba(255, 69, 58, 0.14); }      /* 写在 marked 之后：红 / 橙盖过靛蓝 */
-.f-cmt.guard-amber { border-left-color: var(--f-amber); background: rgba(255, 159, 10, 0.12); }
-.f-cmt.guard-alert.guard-marked, .f-cmt.guard-amber.guard-marked { box-shadow: inset 3px 0 0 var(--f-indigo); }
-.guard-star { margin-right: -2px; color: var(--f-indigo); font-weight: 600; }
+/* 红 = 规则明确命中（精确）、黄 = 拿不准、关注的人 = 实心星 + 昵称加粗（不着色）。左边条只给红 / 黄，
+   行不着底色；类别写成「灯 + 字」的小旗（灯用伪元素），形状和字都在，不只靠颜色 */
+.f-cmt.guard-alert { border-left-color: var(--f-red); }      /* 写在 amber 之前、同级：红 / 黄不会同时出现 */
+.f-cmt.guard-amber { border-left-color: var(--f-amber); }
+.f-cmt.guard-marked .f-user { font-weight: 600; }
+.guard-star { margin-right: -2px; color: var(--f-fg); font-weight: 600; }
 .guard-pill {
-  display: inline-block; max-width: 100%; padding: 0 6px; border-radius: 4px;
-  font-size: 11px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere;
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0; border-radius: 0;
+  font-size: inherit; line-height: inherit; font-weight: 600; overflow-wrap: anywhere;
 }
-.guard-pill.alert { color: var(--f-red-ink); background: rgba(255, 69, 58, 0.24); }
-.guard-pill.amber { color: var(--f-amber-ink); background: rgba(255, 159, 10, 0.22); }
-.guard-pill.weak { color: var(--f-dim); background: transparent; font-weight: 500; box-shadow: inset 0 0 0 0.5px var(--f-line); }
-.guard-note { margin-top: 1px; font-size: var(--f-cmt-small); line-height: 1.4; color: var(--f-amber-ink); }
-.f-cmt.guard-alert .guard-note { color: var(--f-red-ink); }
+.guard-pill::before { content: ""; flex: none; width: .67em; height: .67em; border-radius: 50%; }
+.guard-pill.alert { color: var(--f-red-ink); }
+.guard-pill.alert::before { background: var(--f-red); }
+.guard-pill.amber { color: var(--f-amber-ink); }
+.guard-pill.amber::before { background: var(--f-amber); }
+.guard-pill.weak { color: var(--f-dim); font-weight: 500; }
+.guard-pill.weak::before { box-shadow: inset 0 0 0 1.5px var(--f-control); }
+/* 带标签的弹幕两行（guard.js guardDecorateComment，同中控页）：头里只有名字，第二行是 小旗 · 说明。
+   字号、行高、边距写在 .guard-line 上（说明和「·」是行内的 span，竖向边距不起作用）；
+   颜色只在小旗和左边条上，「·」和说明一律次要字色（红级的也一样） */
+.guard-line { margin-top: 1px; font-size: var(--f-cmt-small); line-height: 1.4; color: var(--f-dim); overflow-wrap: anywhere; }
+.guard-sep { color: var(--f-dim); }
+.guard-note { color: var(--f-dim); }
 .guard-ev {
-  display: inline-block; max-width: 100%; margin-top: 2px; padding: 0 5px; border-radius: 4px;
-  font-size: var(--f-cmt-small); line-height: 1.5; color: var(--f-fg); background: rgba(255, 69, 58, 0.22);
+  display: inline-block; max-width: 100%; margin-top: 2px; padding: 0 0 0 6px; border-left: 2px solid var(--f-red);
+  font-size: var(--f-cmt-small); line-height: 1.5; color: var(--f-fg);
   overflow-wrap: anywhere;
 }

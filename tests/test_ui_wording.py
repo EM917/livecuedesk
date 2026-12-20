@@ -47,21 +47,81 @@ def test_no_arming_jargon_on_the_ui():
 
 
 def test_the_translation_engine_row_is_named_one_way():
-    # 提示里指「翻译引擎」这一行在哪，一律写「在「设置 > 翻译引擎」里」（英文本来就是 Settings > Translation Engine）。
+    # 提示里指「翻译引擎」这一行在哪，一律写「在「字幕 > 翻译引擎」里」（英文 Captions > Translation Engine；
+    # 2026-12 首页改成模块卡片，原来的「设置 > 翻译引擎」随「设置」分组一起没了）。
     # 以前另有「在「翻译引擎」里」「在页面上的「翻译引擎」里」「在页面的「翻译引擎」里」「在「翻译引擎」面板」四种。
-    # 唯一的例外是启动自检里的那一项：「见首页自检的「翻译引擎」一项」说的是自检列表的一行，不是设置里那一行
+    # 唯一的例外是启动自检里的那一项：「见「记录与系统 > 启动自检」里的「翻译引擎」一项」说的是自检列表的一行，
+    # 不是字幕卡片里那一项
     bad = []
     for p in PAIRS:
         for m in re.finditer("「翻译引擎」", p.zh):
-            if not p.zh[:m.start()].endswith("自检的"):
+            if not p.zh[:m.start()].endswith("「记录与系统 > 启动自检」里的"):
                 bad.append(_where(p))
         if re.search("在页面上?的「|「翻译引擎」面板", p.zh):
             bad.append(_where(p))
     assert not bad, "\n".join(bad)
-    unified = [p for p in PAIRS if "「设置 > 翻译引擎」" in p.zh]
+    unified = [p for p in PAIRS if "「字幕 > 翻译引擎」" in p.zh]
     assert len(unified) >= 15, len(unified)
     for p in unified:
-        assert all("Settings > Translation Engine" in en for en in p.ens), _where(p)
+        assert all("Captions > Translation Engine" in en for en in p.ens), _where(p)
+
+
+# ---- 旧路径不许回来：首页没有「设置」分组了 -------------------------------------------------------------
+# 界面和后端的字里不许再指到「设置 > …」「Settings > …」「在设置里」。写法要窄，只拦指路的搭配；
+# 放过的（都是别的东西，不是首页那个分组）：
+#   · 系统设置 / System Settings（macOS 自己的，含「系统设置 > 隐私与安全性」「System Settings > Privacy…」）
+#   · 「打开完全磁盘访问设置」/ Open Full Disk Access Settings 这类按钮名（后面不跟 > ，本来就不命中）
+#   · settings.json、「设置键」「设置文件」这类配置词（后面不跟 > ，不命中）
+OLD_SETTINGS_PATH = re.compile(
+    r"(?<!系统)设置 ?[>›→]"                 # 设置 > X
+    r"|「设置」里|「设置」分组|设置分组|设置行"   # 「设置」里 / 设置分组 / 设置行
+    r"|在设置里|设置的「"                    # 在设置里 / 设置的「弹幕留意」
+    r"|(?<!System )Settings ?[>›→]"         # Settings > X
+    r"|\bin Settings\b|\bunder Settings\b|Settings (?:group|row|list|section)\b"
+    r"|(?<!系统)到设置里|(?<!系统)设置中|(?<!系统)设置页|打开设置(?!窗口)"      # 到设置里 / 设置中 / 设置页 / 打开设置（「打开设置窗口」是 TikTok 页面的窗口，放过）
+    r"|(?<!System )Settings (?:page|tab|menu|panel)\b|(?<!System )Settings ?-{1,2}>"   # Settings page / tab / menu / panel、Settings ->
+)
+
+
+def test_old_settings_paths_do_not_come_back_in_the_ui_and_backend_text():
+    bad = []
+    for p in PAIRS:
+        for text in [p.zh] + list(p.ens):
+            if OLD_SETTINGS_PATH.search(text):
+                bad.append(_where(p))
+                break
+    assert not bad, "\n".join(bad)
+
+
+# PAIRS 看不到的几处（不是 L() 对）：终端提示、命令行帮助、.app 启动脚本、出图工具的提示。
+# 整个文件按行扫，连注释一起（这几个文件里的注释也不该再写旧路径）。
+# 闪购面板的用户脚本和启动器也扫（只读它们的字：闪购助手自己的「设置窗口」「重新设置」「settings.json」不带这些搭配）
+_EXTRA_TEXT_FILES = ("app/hwdetect.py", "main.py", "tools/readme_shots.py",
+                     "TikTok Live Translator.app/Contents/MacOS/TikTokLiveTranslator",
+                     "flash/launcher.mjs", "flash/tiktok-flash-sale-autoroll.user.js")
+
+
+def test_old_settings_paths_do_not_come_back_in_the_terminal_and_tool_text():
+    bad = []
+    for path in _EXTRA_TEXT_FILES:
+        for n, line in enumerate(P.read(path).splitlines(), 1):
+            if OLD_SETTINGS_PATH.search(line):
+                bad.append("{}:{} {}".format(path, n, line.strip()[:80]))
+    assert not bad, "\n".join(bad)
+
+
+def test_the_old_path_pattern_catches_what_it_should_and_lets_system_settings_through():
+    for hit in ("在「设置 > 翻译引擎」里", "「设置 › 启动自检」", "打开「设置」里的开关", "在设置里关掉",
+                "Open Settings > Storage.", "go to Settings > App Language", "turn it off in Settings",
+                "Enter a key under Settings", "the Settings row", "到设置里关掉", "在设置中打开", "去设置页看", "先打开设置再选",
+                "the Settings page", "the Settings tab", "from the Settings menu", "the Settings panel", "Settings -> Storage"):
+        assert OLD_SETTINGS_PATH.search(hit), hit
+    for ok in ("「系统设置」→「隐私与安全性」", "系统设置 > 隐私与安全性", "System Settings > Privacy & Security",
+               "Click Open System Settings.", "Open Full Disk Access Settings", "点「打开完全磁盘访问设置」",
+               "settings.json", "改了设置键 ui_lang", "在「字幕 > 翻译引擎」里", "Captions > Translation Engine",
+               "Records and System > Startup Check", "in Comment Review",
+               "设置里留下的 ui_lang", "settings.json 里的 ui_lang", "点 ⚡ 打开设置窗口看过", "System Settings page", "系统设置中允许"):
+        assert not OLD_SETTINGS_PATH.search(ok), ok
 
 
 def test_the_exact_tier_is_called_jingque_on_both_pages():

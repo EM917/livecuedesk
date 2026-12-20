@@ -12,7 +12,7 @@
 - 断了几次：session_end 里的 breaks（没有 session_end 就取最后一条 stream_summary 的）。每一轮拉流结束算一次，所以
   这一场自己收尾（下播、你点停止、关窗口……见 END_FROM_OUTSIDE）时最后那一轮不算断，减一。
   另有 _breaks_by_stream_break：数 stream_break 记录、同样规则，只给测试和字段对拍，两种数法必须一致；
-- 字幕：有文字的 segment 条数；违禁词提醒：alert 条数；弹幕：session_end 的 comments_received（没有就是 None）；
+- 字幕：有文字的 segment 条数；违禁词报警：alert 条数；弹幕：session_end 的 comments_received（没有就是 None）；
   segment 逐条数完就丢，不留文字；
 - 闪购：flash_round 记录（app/flash_recap.py 写的）。按商品、按轮；mid=true 的轮是「中途才看到」，每轮卖多少只算看到的那一段。
   0.22.0 之前的场次没有这些记录，flash.has_rounds=false，页面不写数；

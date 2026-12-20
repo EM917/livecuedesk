@@ -704,7 +704,7 @@ def test_other_engines_never_retranslate_and_never_touch_the_local_strong_model(
     label = {"hymt2": "Local Hy-MT2 1.8B", "hymt2-7b": "Local Hy-MT2 7B", "gemma": "Local TranslateGemma",
              "google": "Google (free)", "deepl": "DeepL", "openai": "OpenAI"}[name]
     assert en(msg["text"]) == ("Retranslating comments needs the Claude engine, and the current "
-                               "engine is " + label + ". Choose Claude in Settings > Translation Engine.")
+                               "engine is " + label + ". Choose Claude in Captions > Translation Engine.")
     assert "弹幕重译需要 Claude 翻译引擎" in msg["text"]
     check_rule8(msg["text"])
     assert not p.server.of("comment_update") or all(
@@ -717,7 +717,7 @@ def test_with_no_translation_engine_the_note_says_so(monkeypatch):
     run(ct.retranslate("c0"))
     (msg,) = sent
     assert en(msg["text"]).endswith("the current engine is No translation. "
-                                    "Choose Claude in Settings > Translation Engine.")
+                                    "Choose Claude in Captions > Translation Engine.")
 
 
 def test_after_a_fallback_to_a_local_engine_the_claude_instance_is_not_used(monkeypatch):
@@ -871,9 +871,9 @@ def test_no_key_means_a_note_pointing_at_the_settings_row(monkeypatch, capsys):
     run(ct.retranslate("c0"))
     (msg,) = sent
     assert msg["redo_state"] == "failed"
-    assert msg["text"] == "弹幕重译需要 Claude 密钥，现在没有可用的密钥（在「设置 > 翻译引擎」里重新填写）"
+    assert msg["text"] == "弹幕重译需要 Claude 密钥，现在没有可用的密钥（在「字幕 > 翻译引擎」里重新填写）"
     assert en(msg["text"]) == ("Retranslating comments needs a Claude API key, and none is "
-                               "available. Enter one in Settings > Translation Engine.")
+                               "available. Enter one in Captions > Translation Engine.")
     check_rule8(msg["text"])
     assert "弹幕重译没能建起 Claude 实例" in capsys.readouterr().out
 

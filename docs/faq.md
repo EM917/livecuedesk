@@ -130,7 +130,7 @@ two weeks.
 is being retrieved from Hugging Face (large-v3 is approximately 3 GB). Progress
 is displayed on the page and this occurs only once. To avoid the wait during a
 live stream, download it beforehand: click Download Now below the input field on
-the home page (the same button is on the Speech Recognition row in Settings →
+the home page (the same button is on the Speech Recognition row in Records and System →
 Startup Check). The button appears only while the model is missing and is
 unavailable while connecting or live.
 
@@ -139,8 +139,8 @@ free endpoint, which `auto` uses when it finds no local model (not installed, no
 rate-limits per IP and returns 429 under sustained use. The app pauses
 requests for two minutes and recovers automatically, with a banner on the page.
 Speech recognition is unaffected. For extended sessions, install a local Hy-MT2
-model, or click Stop and choose another engine in Settings → Translation Engine
-(Settings is hidden during a session). No network connection, or a stopped
+model, or click Stop and choose another engine in Captions → Translation Engine
+(the home page is hidden during a session). No network connection, or a stopped
 Ollama, produces the same symptom.
 
 **The status reads Live but no captions appear for some time.** This is normally
@@ -204,9 +204,9 @@ each one changes, and what the evaluation has to check, is in
 [Switches that stay off by default](fault-tolerance.md#switches-that-stay-off-by-default).
 
 <a id="captions-in"></a>**Switching Captions in to English didn't change the interface.** The
-**Captions in** menu in the top bar sets only the language captions are
+**Captions in** menu (in the Captions card on the home page; above the captions during a session) sets only the language captions are
 translated into: Simplified Chinese, Traditional Chinese, English or Spanish.
-The interface language is a separate setting, **Settings → App Language** on
+The interface language is a separate setting, **Records and System → App Language** on
 the home page ([Interface language](interface-language.md)). If an earlier
 version saved another caption language, or the app starts with `--target` and
 another language code, captions stay in that language and the menu shows it as
@@ -273,7 +273,7 @@ background music are in it too. The clips stay on this computer: nothing uploads
 them to an API or puts them in an export, and `logs/` is not in git. Once the folder passes
 1 GB (1024 MB), 6000 files or 14 days, the oldest sessions are removed first; the current
 session is never removed. This is checked when a session starts, so clips older than 14 days
-stay until the next session. Settings → Storage shows the folder and can delete it. Saving runs off the
+stay until the next session. Records and System → Storage shows the folder and can delete it. Saving runs off the
 recognition path, and a failed write only prints a warning in the terminal. Turn it off with
 `"asr_evidence": false` in `settings.json` or the environment variable `TLT_ASR_EVIDENCE=0`.
 Turning it off stops new clips; clips already saved stay until the limits remove them at a
@@ -344,9 +344,9 @@ the control page only; Phone Viewing uses a port of its own and reuses the
 same one across restarts when it is free, so a printed QR code keeps working —
 see the next entry.
 
-<a id="phone-viewing"></a>**Can colleagues watch from their phones?** Yes. Click the phone icon in
-the top bar (labelled **Phone Viewing** once the window is at least 1,200 px
-wide; there whether idle or live) and click **Start Sharing** in the panel that
+<a id="phone-viewing"></a>**Can colleagues watch from their phones?** Yes. Click **Phone Viewing**
+(a card on the home page; during a session, the phone icon in the top bar, labelled
+**Phone Viewing** once the window is at least 1,200 px wide) and click **Start Sharing** in the panel that
 opens. The first time, macOS may ask to allow incoming network connections, or
 Windows Firewall may ask for access; choose Allow. A phone on the same Wi-Fi as this computer can
 scan the QR code or type in the address shown in the panel, and can only view
@@ -450,8 +450,8 @@ at most the line being written. It is separate from the audit log, which never
 holds comment text, and the app never uploads or deletes it.
 
 The page keeps the most recent 300 captions and 100 comments, and the app
-replays the same ones after a reload or reconnection. **Clear** in the top bar
-(captions) and **Clear Comments** in the comment column remove them from the
+replays the same ones after a reload or reconnection. **Clear** above the captions
+(the Previous Session heading on the home page) and **Clear Comments** in the comment column remove them from the
 app as well, so a cleared caption or comment does not come back after a reload;
 the transcript and the audit log are not touched. Each takes two clicks: the
 first turns the button into **Clear?**, and a second click within 6 seconds
@@ -460,7 +460,7 @@ connects later gets the last 100 captions and 100 comments. While you are
 scrolled up, the **Jump to Latest** button shows how many new captions have
 arrived since (in the comment column, how many new comments).
 
-To export, stop the session, open Settings → Transcripts and click Export
+To export, stop the session, open Records and System → Transcripts and click Export
 Latest Session. The app writes three files next to the saved one and opens the
 folder: a Markdown file (captions and comments in separate sections, each with
 the original and its translation), a CSV file with the columns `time`, `kind`,
@@ -470,10 +470,10 @@ subtitle file (translation line first, then the original, with times counted fro
 the start of the session; each caption stays up until the next one, at most
 8 seconds). In the CSV, a cell that begins with `=`, `+`, `-` or `@` gets a
 leading apostrophe, so Excel never runs a viewer's comment as a formula.
-Settings is hidden while a session runs; the export covers the latest finished
+The home page, where Records and System is, is hidden while a session runs; the export covers the latest finished
 session that recorded something. A start that got no stream address, or that
 you stopped at once, leaves a file with only a header: it stays in the folder,
-but Export Latest Session and the session count in Settings skip it. "Open
+but Export Latest Session and the session count in Records and System skip it. "Open
 Folder" opens the `transcripts` folder without exporting.
 
 **Closing the console window.** On Windows that console window is the app

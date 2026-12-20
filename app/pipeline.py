@@ -208,7 +208,7 @@ def browser_only_message(retries, login=None, first=None):
     # 带在英文开头：第一段英文以句号收尾、不带空格，advice（browser_login）和最后一段的英文
     # 都以一个空格开头，advice 为空时拼出来也正好一个空格。
     return (LN(retries,
-               "TikTok 不把这个直播间的流地址给程序（代码 4003110），已自动重试 {} 次，"
+               "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 {} 次，"
                "原因 TikTok 不说明；"
                "有时过一会儿再点「开始翻译」就好，有时整场都不给。",
                "TikTok didn’t provide a stream URL for this live stream (code 4003110). "
@@ -1204,6 +1204,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._stream_task = asyncio.create_task(self._run_stream(url))
             # 任务第一步还没跑：_begin_session 能把拿到了哪些防睡眠手段记进 session_start
             self._hold_sleep_guard(self._stream_task)
+            if getattr(self, "_engine_pending", None):    # 选的本地引擎还在等模型：开播时再说一次
+                self._spawn(self._remind_engine_pending(self._stream_task))
 
     async def _mark_session_live(self):
         """这一场第一次到「直播中」：记下墙上时间，放进页面的配置（config.session_started_at，秒）。页面拿它显示已播时长，
@@ -1561,7 +1563,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
         「没有读到 TikTok 登录」那一条：记下关掉的是哪种观察（_login_obs，挂出时记的），之后的解析看到同样的观察、
         又拿到了流地址，就不再挂（_sync_login_incident）。只记在内存里：程序重开后照常挂一次。「系统拒绝读取」
-        那种的步骤在「设置 > 启动自检」的「浏览器登录态」一行里还有（直播中设置分组收着，停下来才看得见）。"""
+        那种的步骤在「记录与系统 > 启动自检」的「浏览器登录态」一行里还有（直播中设置分组收着，停下来才看得见）。"""
         try:
             key = str(key or "")
             if key not in self.DISMISSABLE_INCIDENTS:
@@ -3154,10 +3156,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             await self._incident(
                 self.ENGINE_INCIDENT, "error",
                 L("{}，之后的字幕只显示了原文（违禁词报警不受影响）。下一场开始后会再试；"
-                  "可以在「设置 > 翻译引擎」里{}",
+                  "可以在「字幕 > 翻译引擎」里{}",
                   "{}. Captions after that showed only the original text (banned-term alerts "
                   "weren’t affected). The app tries again when the next session starts. In "
-                  "Settings > Translation Engine, you can {}.").format(
+                  "Captions > Translation Engine, you can {}.").format(
                     info["what"], L("换一个引擎", "choose another engine") if info["status"] == 404
                     else L("重新填写密钥，或换一个引擎",
                            "re-enter the API key or choose another engine")))
@@ -5171,10 +5173,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if path is None:
             await self._incident(
                 "session:audit-open", "error",
-                L("本场审计日志没能创建（{}）——报警会显示，但不会留下任何证据（见自检「审计日志」）",
+                L("本场审计日志没能创建（{}）——报警会显示，但不会留下任何证据（见「记录与系统 > 启动自检」里的「审计日志」一行）",
                   "The audit log for this session couldn’t be created ({}). Alerts still "
                   "show, but no record of them will be kept. See the Audit Log row in "
-                  "Settings > Startup Check.")
+                  "Records and System > Startup Check.")
                 .format(getattr(audit, "open_error", None)
                         or L("没有拿到错误信息", "no error details")))
             return
@@ -5491,28 +5493,23 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     async def _keep_engine_until_model(self, engine, model):
         """记下用户的选择，但先不换引擎：模型还没有（见 set_engine）。"""
         from .settings import save_setting
-        from .translator import engine_label, model_label
 
         self.args.translator = engine
         self.args.translator_note = None
         self._engine_pending = engine
         save_setting("translator", engine)
         if self._stream_active():
-            current = getattr(self.translator, "name", None)
-            text = L("本机 Ollama 里还没有 {}，本场{}；停止后自动下载",
-                     "Ollama on this computer doesn’t have {} yet. This session {}. It "
-                     "downloads automatically after monitoring stops.").format(
-                model_label(model),
-                L("继续用", "keeps using ") + engine_label(current) if current
-                else L("继续不翻译", "continues without translation"))
+            text = self._pending_engine_text(model, live=True)
             print("[信息] " + text)
             self.args.translator_note = text     # 引擎面板上一直看得到，直到下次选引擎
             self._pull_deferred = model
             self._pull_deferred_session = getattr(self, "audit", None)
             self._audit_pull("deferred", model)
             await self.server.broadcast({"type": "notice", "text": text})
-        elif hasattr(self, "_bg_tasks"):
-            self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
+        else:
+            await self._say_engine_pending(model)           # 下好之前用谁，说一句，也留在设置里
+            if hasattr(self, "_bg_tasks"):
+                self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
         await self._publish_engine()
         await self.run_selfcheck()
 
@@ -5554,6 +5551,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 # 启动时引擎被回退的提示（如「deepl 缺密钥，本次先用自动」）。
                 # 终端里 print 过一遍，但窗口应用的用户看不到终端
                 "note": getattr(self.args, "translator_note", None),
+                # 选了本地引擎、模型还没下好、先用着别的引擎时，在等哪个引擎的模型（引擎名，如 hymt2-7b）；
+                # 没在等是 None。页面据此把摘要前缀写成「等模型」而不是「已回退」（只在这一份里，
+                # 手机同看页和浮窗收不到引擎信息：engine 不在 viewer.ALLOW 里（默认拒绝），浮窗只转发 FLOAT_TYPES）
+                "pending_engine": getattr(self, "_engine_pending", None),
                 "keys": {env: mask_key(os.environ.get(env) or stored.get(env, ""))
                          for env in self.ENGINE_KEY_ENV.values()},
                 # Claude 的工作区 ID 不是密钥：照原样给页面，框里显示的就是在用的那个（环境变量优先，同 api_key）
@@ -5965,14 +5966,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._engine_incident_up = True
                 self._engine_rejection = {"what": what, "status": status}   # 停止时改写用
                 # 这一族提示在直播中挂着，而设置分组直播中整块收起：叫人去换引擎、填密钥之前先说「停止」
-                # （专家审查 U4）。位置一律写「设置 > 翻译引擎」（V5，docs/i18n-style.md §1.3）
+                # （专家审查 U4）。位置一律写「字幕 > 翻译引擎」（V5，docs/i18n-style.md §1.3）
                 await self._incident(
                     self.ENGINE_INCIDENT, "error",
                     L("{}，字幕先显示原文（违禁词报警不受影响），程序每 {} 秒再试一次；"
-                      "点「停止」后可以在「设置 > 翻译引擎」里{}",
+                      "点「停止」后可以在「字幕 > 翻译引擎」里{}",
                       "{}. Captions show the original text (banned-term alerts aren’t "
                       "affected). The app tries again every {} sec. After you click Stop, you can "
-                      "{} in Settings > Translation Engine.").format(
+                      "{} in Captions > Translation Engine.").format(
                         what, BaseTranslator.REJECT_COOLDOWN_SEC,
                         L("换一个引擎", "choose another engine") if status == 404
                         else L("重新填写密钥，或换一个引擎",
@@ -5998,21 +5999,21 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if no_workspace:
                 text = L("{} 返回 HTTP {}：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID。"
                          "字幕先显示原文（违禁词报警不受影响）。点「停止」后，可以在 Claude Console "
-                         "新建一把选了工作区（例如 Default）的密钥、在「设置 > 翻译引擎」里重新填写；"
-                         "或者在「设置 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 "
+                         "新建一把选了工作区（例如 Default）的密钥、在「字幕 > 翻译引擎」里重新填写；"
+                         "或者在「字幕 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 "
                          "Workspaces 页面上有）",
                          "{} returned HTTP {}: Anthropic says this API key isn’t scoped to a "
                          "workspace, so requests need a workspace ID. Captions show the original "
                          "text (banned-term alerts aren’t affected). After you click Stop, you can "
                          "create a key with a workspace selected (for example, Default) in the "
-                         "Claude Console and enter it in Settings > Translation Engine, or enter "
-                         "the workspace ID in Settings > Translation Engine. It starts with wrkspc_ "
+                         "Claude Console and enter it in Captions > Translation Engine, or enter "
+                         "the workspace ID in Captions > Translation Engine. It starts with wrkspc_ "
                          "and is listed on the Workspaces page in the Console.").format(label, status)
             else:
-                text = L("{}。字幕先显示原文（违禁词报警不受影响）；点「停止」后可以在「设置 > 翻译引擎」里"
+                text = L("{}。字幕先显示原文（违禁词报警不受影响）；点「停止」后可以在「字幕 > 翻译引擎」里"
                          "换一个引擎",
                          "{}. Captions show the original text (banned-term alerts aren’t affected). "
-                         "After you click Stop, you can choose another engine in Settings > Translation "
+                         "After you click Stop, you can choose another engine in Captions > Translation "
                          "Engine.").format(what)
             await self._incident(self.ENGINE_INCIDENT, "error", text)
             return None
@@ -6022,10 +6023,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if audit is not None:
                 audit.translation_engine_error(name, status, error=said, model=model)
             text = L("{} 连续 {} 次没有译文，Ollama 返回 HTTP {}{}。字幕先显示原文"
-                     "（违禁词报警不受影响）；点「停止」后可以在「设置 > 翻译引擎」里换一个引擎",
+                     "（违禁词报警不受影响）；点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎",
                      "{} returned no translation {} times in a row. Ollama returned HTTP {}{}. "
                      "Captions show the original text (banned-term alerts aren’t affected). "
-                     "After you click Stop, you can choose another engine in Settings > "
+                     "After you click Stop, you can choose another engine in Captions > "
                      "Translation Engine.").format(
                         label, getattr(tr, "fail_streak", 0), status,
                         L("：", ": ") + said if said else "")
@@ -6277,11 +6278,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         except Exception:
             pass
         # 这句在直播中出现，设置分组那时收起着：先说「停止」（专家审查 U4，同 _note_engine_failure）
-        back = (L("点「停止」后在「设置 > 翻译引擎」里换好模型、重选 {} 即可回来。",
-                  "To switch back, click Stop, change the model in Settings > Translation "
+        back = (L("点「停止」后在「字幕 > 翻译引擎」里换好模型、重选 {} 即可回来。",
+                  "To switch back, click Stop, change the model in Captions > Translation "
                   "Engine, then choose {} again.") if status == 404
-                else L("点「停止」后在「设置 > 翻译引擎」里重新填写密钥、重选 {} 即可回来。",
-                       "To switch back, click Stop, re-enter the API key in Settings > "
+                else L("点「停止」后在「字幕 > 翻译引擎」里重新填写密钥、重选 {} 即可回来。",
+                       "To switch back, click Stop, re-enter the API key in Captions > "
                        "Translation Engine, then choose {} again.")).format(
                     engine_label(getattr(old, "name", None)))
         note = L("{}，本场已改用{}继续翻译。{}",
@@ -6542,13 +6543,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         strong = await self._strong_translator()
         if strong is None:
             if self._strong_is_remote():
-                text = L("重译需要 Claude 密钥，现在没有可用的密钥（在「设置 > 翻译引擎」里重新填写）",
+                text = L("重译需要 Claude 密钥，现在没有可用的密钥（在「字幕 > 翻译引擎」里重新填写）",
                          "Retranslating needs a Claude API key, and none is available. Enter one "
-                         "in Settings > Translation Engine.")
+                         "in Captions > Translation Engine.")
             else:
-                text = L("没有可用的本地模型，无法重译（见首页自检的「翻译引擎」一项）",
+                text = L("没有可用的本地模型，无法重译（见「记录与系统 > 启动自检」里的「翻译引擎」一项）",
                          "No local model is available, so this can’t be retranslated. See the "
-                         "Translation Engine row in Settings > Startup Check.")
+                         "Translation Engine row in Records and System > Startup Check.")
             await self._retranslate_refused(seq, trigger, text)
             return
         if self._quality.get(seq, 0) >= QUALITY_STRONG:

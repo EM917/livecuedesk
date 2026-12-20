@@ -5,110 +5,133 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title data-en="Phone Viewing · LiveCueDesk">手机同看 · LiveCueDesk</title>
 <link rel="icon" type="image/png" href="/v/icon.png?v=2">
-<link rel="stylesheet" href="/v/viewer.css?v=8">
+<link rel="stylesheet" href="/v/viewer.css?v=13">
 <!-- i18n: done -->
 </head>
 <body>
-  <!-- 顶栏：连接点 + 直播状态 + 报警计数，sticky 在最上面 -->
+  <!-- 顶栏，sticky 在最上面。第一行：标志（圆点是这一页的总灯，viewer.js renderPageState 写 class：
+       idle 空心、on 绿＝连着而且在直播、fail 红＝被拒）+ 字标 + 报警小格；第二行：连接灯 + 连接状态 + 直播状态 -->
   <header id="top-bar" class="top-bar">
-    <span class="status-pill">
+    <div class="id-row">
+      <svg id="page-mark" class="mark idle" viewBox="261 330 496 372" aria-hidden="true" focusable="false">
+        <path d="M610.59,352 H382.6 C315.87,352 283,384.87 283,451.6 V580.4 C283,647.13 315.87,680 382.6,680 H635.4 C702.13,680 735,647.13 735,580.4 V476.41" fill="none" stroke="currentColor" stroke-width="44" stroke-linecap="round"/>
+        <circle class="mark-lamp" cx="695.4" cy="391.6" r="61.6"/>
+        <rect x="349" y="490" width="204" height="44" rx="22" fill="currentColor"/>
+        <rect x="349" y="570" width="126" height="44" rx="22" fill="currentColor"/>
+      </svg>
+      <span class="wordmark">LiveCueDesk</span>
+      <!-- 报警小格：字 + 灯 + 条数。颜色是这台手机上还列着的报警里最重的那一档（viewer.js paintAlertBadge）：
+           有精确 → 红（.fail），否则有变体 → 黄（.warn），只有相似 → 中性（空心灯） -->
+      <span id="alert-badge" class="alert-badge hidden">
+        <span class="chip-name" data-en="Alerts">报警</span>
+        <span class="lamp" aria-hidden="true"></span>
+        <span id="alert-count">0</span>
+      </span>
+    </div>
+    <!-- 连接灯 #conn-dot 的 class 由 viewer.js 写（dot connecting / connected / reconnecting / denied / nokey / full / off），
+         后面紧跟的 #conn-text 按它上色（相邻选择器，不用 :has）。直播状态只在连着时露出：断开时 viewer.js 照旧把它盖成
+         「状态未知」并加 .stale，这里把 .stale 整个藏起来（连接中、被拒、重连时不写「状态未知」） -->
+    <div class="status-pill">
       <span id="conn-dot" class="dot connecting"></span>
       <span id="conn-text" class="conn-text" data-en="Connecting…">连接中…</span>
-    </span>
-    <span class="sep">·</span>
-    <span id="stream-text" class="stream-text" data-en="Status unknown">状态未知</span>
-    <span id="alert-badge" class="alert-badge hidden">
-      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M8 2.3 14.3 13.3H1.7Z"/>
-        <path d="M8 6.6v3"/>
-        <circle cx="8" cy="11.4" r="0.6" fill="currentColor" stroke="none"/>
-      </svg>
-      <span id="alert-count">0</span>
-    </span>
-  </header>
-  <!-- 违禁词警示关闭时的常驻提示：命中仍记入审计，只是这台手机看不到报警 -->
-  <div id="alert-mode-line" class="alert-mode-line hidden"></div>
-  <div id="stale-line" class="stale-line hidden"></div>
-
-  <!-- 演示数据提示：见过带 demo 的字幕就常驻，直到状态变回直播中/连接中，或重连后
-       回放里不再带 demo（amendments.md A4） -->
-  <div id="demo-banner" class="demo-banner hidden" data-en="Demo data, not a real stream">演示数据，不是真实直播</div>
-
-  <!-- 持续提示（磁盘空间不足之类）：可折叠按 level 着色，无则不占位 -->
-  <div id="incident-list" class="incident-list"></div>
-  <div id="health-line" class="health-line hidden"></div>
-
-  <!-- 违禁词报警：最显眼，红底卡片，新的在上，最多 50 条。每条带取消按钮，只在这台
-       手机上隐藏；「清除已看过的报警」一次性隐藏当前全部——都不影响中控和记录 -->
-  <section id="alert-section" class="alert-section hidden">
-    <div class="alert-section-head">
-      <div class="section-title">
-        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"
-             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8 2.3 14.3 13.3H1.7Z"/>
-          <path d="M8 6.6v3"/>
-          <circle cx="8" cy="11.4" r="0.6" fill="currentColor" stroke="none"/>
-        </svg>
-        <span data-en="Possible Banned Terms">疑似违禁词</span>
-      </div>
-      <button id="alert-clear-seen" class="alert-clear-seen" type="button" data-en="Clear Seen">清除已看过的报警</button>
+      <span id="stream-text" class="stream-text stale" data-en="Status unknown">状态未知</span>
     </div>
-    <div class="alert-local-note"
-         data-en="Hides alerts on this phone only. The operator’s computer and records aren’t affected.">只在这台手机上隐藏，中控电脑和记录不受影响</div>
-    <div id="alert-list" class="alert-list"></div>
-  </section>
+  </header>
 
-  <!-- 字幕：西语原文 + 中文译文，时间顺序，自动跟到底。每条带「重译」按钮 -->
-  <div class="retranslate-hint"
-       data-en="Retranslation uses a stronger model and takes a few seconds.">重译会用更强的模型重新翻这一句，稍等几秒</div>
-  <section id="caption-section" class="caption-section">
-    <div id="caption-list" class="caption-list"></div>
-  </section>
-  <button id="jump-latest" class="jump-latest hidden" type="button">
-    <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M8 2.6v8.6"/>
-      <path d="M4.4 8 8 11.6 11.6 8"/>
-    </svg>
-    <span data-en="Latest">最新</span>
-  </button>
+  <main class="main">
+    <!-- 常驻提示：一条一行、整宽、能换行，开头一颗灯按级别（viewer.css .note）。都不占位，没有就藏着 -->
+    <!-- 要人处理的在上，只是说明的在下：断开太久、持续提示、识别落后，然后报警关着、演示数据 -->
+    <div id="stale-line" class="note stale-line hidden"></div>
+    <!-- 持续提示（磁盘空间不足之类）：按 level 上灯，无则不占位 -->
+    <div id="incident-list" class="incident-list"></div>
+    <!-- 识别落后：开头的灯是一个元素（viewer.js renderHealth 画），按 level 上色 -->
+    <div id="health-line" class="health-line hidden"></div>
+    <!-- 违禁词报警关闭时的常驻提示：命中仍记入审计，只是这台手机看不到报警 -->
+    <div id="alert-mode-line" class="note alert-mode-line hidden"></div>
+    <!-- 演示数据提示：见过带 demo 的字幕就常驻，直到状态变回直播中/连接中，或重连后
+         回放里不再带 demo（amendments.md A4） -->
+    <div id="demo-banner" class="note demo-banner hidden" data-en="Demo data, not a real stream">演示数据，不是真实直播</div>
 
-  <!-- 观众弹幕：默认折叠，只看最近 30 条；只读，不进报警链路 -->
+    <!-- 违禁词报警：新的在上，最多 50 条。每条带取消按钮，只在这台手机上隐藏；「清除已看过的报警」一次性隐藏
+         当前全部——都不影响中控和记录 -->
+    <section id="alert-section" class="alert-section hidden">
+      <div class="alert-section-head">
+        <h2 class="section-title" data-en="Possible Banned Terms">疑似违禁词</h2>
+        <button id="alert-clear-seen" class="alert-clear-seen text-btn" type="button" data-en="Clear Seen">清除已看过的报警</button>
+      </div>
+      <div class="alert-local-note"
+           data-en="Hides alerts on this phone only. The operator’s computer and records aren’t affected.">只在这台手机上隐藏，中控电脑和记录不受影响</div>
+      <div id="alert-list" class="alert-list"></div>
+    </section>
+
+    <!-- 取景框：这一页只在这几种时候用它——连接中、被拒（链接失效 / 手机上没有钥匙 / 中控关了同看）、满员。
+         标题和第二行（该怎么办）都在这个 role="status" 里，读屏一起读出来。viewer.js renderPageState 填字、开关 -->
+    <div id="state-frame" class="frame hidden" role="status">
+      <span class="tick tl" aria-hidden="true"></span><span class="tick bl" aria-hidden="true"></span><span class="tick br" aria-hidden="true"></span>
+      <div id="state-title" class="frame-title"></div>
+      <div id="state-next" class="frame-sub hidden"></div>
+    </div>
+
+    <!-- 字幕：译文在上、原文在下，时间顺序，自动跟到底。每条带「重译」文字按钮。提示行是列表的抬头，下面一道细线 -->
+    <div class="retranslate-hint"
+         data-en="Retranslation uses a stronger model and takes a few seconds.">重译会用更强的模型重新翻这一句，稍等几秒</div>
+    <section id="caption-section" class="caption-section">
+      <div id="caption-list" class="caption-list"></div>
+      <!-- 直播已结束：取景框接在字幕列表末尾，只有一句（直播状态那一句）。连着、直播状态是 ended 时才露出 -->
+      <div id="end-frame" class="frame end-frame hidden" role="status">
+        <span class="tick tl" aria-hidden="true"></span><span class="tick bl" aria-hidden="true"></span><span class="tick br" aria-hidden="true"></span>
+        <div id="end-title" class="frame-title"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 观众弹幕：默认折叠，只看最近 30 条；只读，不进报警链路。收起时一行：灯 + 弹幕 + 「弹幕状态 · 新 N 条」 -->
   <section id="comment-section" class="comment-section">
-    <button id="comment-toggle" class="comment-toggle" type="button">
-      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
-           stroke-linejoin="round" aria-hidden="true">
-        <path d="M2.6 4.6A1.6 1.6 0 0 1 4.2 3h7.6A1.6 1.6 0 0 1 13.4 4.6v4.6a1.6 1.6 0 0 1-1.6 1.6H6.6L4 13.2v-2.4h-.2a1.6 1.6 0 0 1-1.6-1.6Z"/>
+    <!-- 回到最新：骑在字幕列表的下边沿（也就是这一块的上边沿）居中，只在往上翻着时出现 -->
+    <button id="jump-latest" class="jump-latest hidden" type="button">
+      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 3v9.5M4 8.75l4 4 4-4"/>
       </svg>
-      <span data-en="Comments">弹幕</span>
-      <span id="comment-count">0</span>
-      <span class="cmt-source-label"></span>
+      <span data-en="Latest">最新</span>
+    </button>
+    <button id="comment-toggle" class="comment-toggle" type="button" aria-expanded="false">
+      <span id="comment-lamp" class="lamp" aria-hidden="true"></span>
+      <span class="cmt-name" data-en="Comments">弹幕</span>
+      <span id="comment-state" class="cmt-source-label"></span>
+      <svg class="icon chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6.25 4.5 9.75 8l-3.5 3.5"/>
+      </svg>
     </button>
     <div id="comment-list" class="comment-list hidden"></div>
   </section>
 
-  <!-- 底栏：只看模式提示 + 界面语言切换 + 提示音开关 -->
+  <!-- 底栏，sticky 贴底：只看模式提示 + 界面语言切换 + 提示音开关，下面一行提示音说明 -->
   <footer id="bottom-bar" class="bottom-bar">
-    <span class="ro-note" data-en="View only">只看模式 · 不能操作</span>
-    <!-- 界面语言切换：只有服务端写了 data-i18n="on"（发布闸开着）时 viewer.js 才去掉 hidden。
-         按钮上写另一种语言的自称，由 viewer.js 填；语言名永不翻译 -->
-    <button id="lang-toggle" class="ring-toggle hidden" type="button"
-            aria-label="切换为英文界面" data-en-aria-label="Switch to Chinese">
-      <span id="lang-toggle-text" translate="no"></span>
-    </button>
-    <button id="ring-toggle" class="ring-toggle" type="button" aria-pressed="false">
-      <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4 11V7.4a4 4 0 0 1 8 0V11l1.2 1.3H2.8Z"/>
-        <path d="M6.6 14h2.8"/>
-      </svg>
-      <span data-en="Sound">提示音</span>
-    </button>
+    <div class="bar-row">
+      <span class="ro-note" data-en="View only">只看模式 · 不能操作</span>
+      <!-- 界面语言切换：只有服务端写了 data-i18n="on"（发布闸开着）时 viewer.js 才去掉 hidden。
+           按钮上写另一种语言的自称，由 viewer.js 填；语言名永不翻译 -->
+      <button id="lang-toggle" class="ring-toggle hidden" type="button"
+              aria-label="切换为英文界面" data-en-aria-label="Switch to Chinese">
+        <span id="lang-toggle-text" translate="no"></span>
+      </button>
+      <!-- 提示音：开着时按钮里的灯亮（.on，viewer.js syncRingBtn 写），关着是空心 -->
+      <button id="ring-toggle" class="ring-toggle" type="button" aria-pressed="false">
+        <svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4.25 10.6V7.4a3.75 3.75 0 0 1 7.5 0v3.2l1.25 1.65H3l1.25-1.65Z"/>
+          <path d="M6.6 14.25h2.8"/>
+        </svg>
+        <span data-en="Sound">提示音</span>
+        <span class="lamp dense" aria-hidden="true"></span>
+      </button>
+    </div>
+    <p class="ring-note"
+       data-en="Sounds may stop when this page is in the background or the phone is locked.">页面切到后台或锁屏后，手机可能停掉提示音。</p>
   </footer>
-  <p class="ring-note"
-     data-en="Sounds may stop when this page is in the background or the phone is locked.">页面切到后台或锁屏后，手机可能停掉提示音。</p>
 
-  <script src="/v/viewer.js?v=10"></script>
+  <script src="/v/viewer.js?v=14"></script>
 </body>
 </html>

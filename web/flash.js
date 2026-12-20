@@ -87,10 +87,13 @@ function flashPausedText(code, resumeHere) {
       return L("专用 Chrome 里弹出了确认框，核对后点确定或取消。",
                "A confirmation is waiting in the dedicated Chrome. Check it, then confirm or cancel.");
     case "user_interaction":
+      // 把后果写出来（设计 12-17 第 3 条）：暂停时闪购助手的主循环整个不跑，自动续开、重新设置、自动发 Giveaway 都停；
+      // 例外是人手动点某个商品续开、平台自己排好的循环下一轮，所以写「自动」，不写「所有闪购都停了」
       return resumeHere
-        ? L("已暂停：确认框里点了取消。", "Paused: a confirmation was canceled.")
-        : L("已暂停：确认框里点了取消。要在闪购的面板上点继续。",
-            "Paused: a confirmation was canceled. Resume it from the Flash Sale panel.");
+        ? L("已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。",
+            "Paused: an approval was declined. No flash sale renews automatically until you resume.")
+        : L("已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。",
+            "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel.");
     case "captcha": return L("出现验证码，已暂停。", "Paused for a CAPTCHA.");
     case "error": return L("连续失败太多次，已暂停。", "Paused after too many failures in a row.");
     default: return null;
@@ -258,6 +261,19 @@ function flashAttnText() {
   return L("要处理", "Needs attention");
 }
 
+/* 确认框里点了不批准而暂停（paused_reason 是 user_interaction）：要处理时浮层标题、首页卡片、1200 以上的小格都写「已暂停」，
+ * 不管有没有别的原因（陈旧、页面、卡住、未读记录、等批准……），排在「已停止 N」「要处理」前面。暂停时什么都不会自动续开，
+ * 这是最要紧的一句；别的原因多半是它带出来的，展开以后都列着。
+ * 只换字：颜色照旧是黄（tone 还是 attn），要不要处理的判断（flashNeedsAttention、app.js 小格的 attn）一条不动——
+ * 只在已经算作要处理的地方才拿它换字 */
+function flashPausedByUser(st) {
+  return !!st && typeof st === "object" && st.conn === "ok" && flashCode(st.paused_reason) === "user_interaction";
+}
+
+function flashPausedWord() {
+  return L("已暂停", "Paused");
+}
+
 /* 浮层标题旁的状态胶囊：{tone, text}。tone 是 ok、attn、idle、off、checking 之一（style.css .flash-state）。
  * 开始、继续被接受、等生效的那段时间（flashStarting）不写「未开始」：按钮上写着「正在开始…」，胶囊（和顶栏按钮的 title）
  * 要是写「未开始」，很容易读成「没开起来」，又去点一次——用户 10-27 定这段过渡就是为了免得这样。写同一句「正在开始…」
@@ -266,7 +282,9 @@ function flashAttnText() {
 function flashChip(st, unread) {
   var conn = st && st.conn;
   if (conn === "unreachable") return { tone: "off", text: L("没在运行", "Not running") };
-  if (flashNeedsAttention(st, unread)) return { tone: "attn", text: flashAttnText() };
+  if (flashNeedsAttention(st, unread)) {
+    return { tone: "attn", text: flashPausedByUser(st) ? flashPausedWord() : flashAttnText() };
+  }
   if (conn !== "ok") return { tone: "checking", text: L("正在查看…", "Checking…") };
   if (flashStarting(st)) return { tone: "idle", text: flashWaitingText(st.control.action) };
   // 闪购助手收下了停止、还没送到页面（/status 的 stop_pending，0.10 起）：running 可能已经报 false，不写「未开始」「运行中」
@@ -346,7 +364,7 @@ function flashCutoffLine(st, now) {
 }
 
 /* 浮层顶上的几句话，最要紧的在前：[{text, code, attn}]。code 是要原样显示的代码（放进 translate="no"），
- * attn 表示这一句是要人处理的。先排要处理的（按 FLASH_ATTN_ORDER，再是认不出的提醒代码，最后是未读记录），
+ * attn 表示这一句是要人处理的。先排要处理的（按 FLASH_ATTN_ORDER，点了不批准而暂停的那句提到最前；再是认不出的提醒代码，最后是未读记录），
  * 再排只是说明现状的（页面正在打开、还没开始运行……）。ui：{gated}，同 flashControlView（发布闸关着时没有「继续」，
  * 确认框里点了取消的暂停照旧叫人去闪购助手的面板上点）。
  * 开始、继续被接受、等生效的那段时间（flashStarting，最多 30 秒，用户 10-27 定）：POST /start 先刷新页面，
@@ -409,7 +427,11 @@ function flashLines(st, unread, ui) {
       : L("有商品停了超过 1 分钟。", "A product has stayed stopped for over 1 min.") }];
   }
   var lines = [];
-  FLASH_ATTN_ORDER.forEach(function (code) { if (byCode[code]) lines = lines.concat(byCode[code]); });
+  // 点了不批准而暂停的那一句排在要处理的几句最前面（当主句），别的暂停原因照 FLASH_ATTN_ORDER 的先后
+  var order = paused === "user_interaction"
+    ? ["paused"].concat(FLASH_ATTN_ORDER.filter(function (code) { return code !== "paused"; }))
+    : FLASH_ATTN_ORDER;
+  order.forEach(function (code) { if (byCode[code]) lines = lines.concat(byCode[code]); });
   attention.forEach(function (code) {               // 后端以后加的提醒代码：原样显示，不丢
     if (FLASH_ATTN_ORDER.indexOf(code) < 0) lines.push({ text: L("要处理：", "Needs attention: "), code: flashCode(code), attn: true });
   });
@@ -736,7 +758,7 @@ function flashControlView(st, ui) {
   var view = { start: { shown: false, disabled: true, text: L("开始", "Start") },
                stop: { shown: false, disabled: true, text: L("停止闪购", "Stop Flash Sale") },   // 今天写「停止」；R1 第 3 条起写全（以前是它的 aria-label）
                resume: { shown: false, disabled: true, text: L("继续", "Resume") },
-               open: { shown: true }, note: null, any: false, gated: !!ui.gated, unreached: false };
+               open: { shown: true }, helperUp: false, note: null, any: false, gated: !!ui.gated, unreached: false };
   if (!st || typeof st !== "object") return view;
   var appFound = st.app_found !== false;
   view.open.shown = appFound;
@@ -748,6 +770,7 @@ function flashControlView(st, ui) {
     else if (!appFound && st.conn !== "checking") view.note = flashNotFoundNote();
     return view;
   }
+  view.helperUp = true;      // conn 是 ok：闪购助手在运行，「打开」收成标题行里的图标（renderFlashControls）
   if (flashControlTooOld(st)) {
     view.note = { text: view.gated
       ? L("闪购 0.8.0 起才能从这里停止。", "Stop needs Flash Sale 0.8.0 or later.")
@@ -1049,6 +1072,13 @@ function renderFlashPanel(doc, els, st, view) {
     els.approve.classList.toggle("hidden", !approve);
     if (approve) lines = lines.filter(function (line) { return flashLineText(line) !== flashLineText(approve); });
   }
+  // 截止时间那一句（plain）单独放在要处理的那几句后面、停止那一排上面（#flash-cutoff，设计第 5 条）；老页面没有它时照旧进 detail
+  if (els.cutoff) {
+    var cut = null;
+    lines = lines.filter(function (line) { if (line.plain && !cut) { cut = line; return false; } return true; });
+    flashFillLine(doc, els.cutoff, cut);
+    els.cutoff.classList.toggle("hidden", !cut);
+  }
   // 只有截止句（plain）一行时它是普通小字行，不当大号主句：headline 清空并藏起来，所有行都进 detail
   var head = lines.length && !lines[0].plain ? lines[0] : null;
   var rest = head ? lines.slice(1) : lines;
@@ -1117,7 +1147,12 @@ function renderFlashControls(doc, els, view) {
     el.disabled = !b.shown || !!b.disabled;
     if (el.textContent !== b.text) el.textContent = b.text;
   });
-  if (els.open && view.open) els.open.classList.toggle("hidden", !view.open.shown);
+  // 「打开闪购助手」：闪购助手在运行（连得上，view.helperUp）时收成标题行里的图标按钮，没在运行时才用文字按钮；
+  // 找不到闪购助手装在哪（view.open.shown 为假）两颗都不出
+  if (view.open) {
+    if (els.open) els.open.classList.toggle("hidden", !view.open.shown || !!(els.openIcon && view.helperUp));
+    if (els.openIcon) els.openIcon.classList.toggle("hidden", !view.open.shown || !view.helperUp);
+  }
   if (els.note) {
     flashFillLine(doc, els.note, view.note);
     els.note.classList.toggle("hidden", !view.note);
@@ -1150,7 +1185,7 @@ if (typeof module !== "undefined" && module.exports) {
     flashPageText, flashPausedText, flashStateText, flashSkipText, flashStateTone, flashLevel,
     flashCountdown, flashClock, flashCountdownText,
     flashIsProblem, flashIsNewer, flashUnread, flashSeenMark, flashParseSeen,
-    flashNeedsAttention, flashChip, flashButtonState, flashLines, flashLineText,
+    flashNeedsAttention, flashPausedByUser, flashPausedWord, flashChip, flashButtonState, flashLines, flashLineText,
     flashApprovalsLine, flashCutoffDay, flashCutoffLine,
     flashWaitingRenewal, flashRank, flashPosition, flashSortProducts, flashSummaryParts, flashSummary, flashAutoRenewOff, flashProductParts,
     flashRowsToShow, flashMoreText, flashAlertsToShow,

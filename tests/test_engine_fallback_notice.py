@@ -160,3 +160,31 @@ def test_no_cause_labels_in_the_notice(monkeypatch, pl):
     english = i18n.render(text, i18n.EN)
     for label in ("might", "maybe", "probably", "rate limit", "banned"):
         assert label not in english.lower()
+
+
+def test_auto_to_google_notice_is_short_pair_with_way_back():
+    """短句（AUTO_GOOGLE_NOTICE：notice 和 incident 用）：中英都在、说清字幕发给 Google、带换回去的去处，比全文短。"""
+    from app.pipeline_engine import AUTO_GOOGLE_NOTE, AUTO_GOOGLE_NOTICE as short
+    zh, en = i18n.render(short, i18n.ZH), i18n.render(short, i18n.EN)
+    assert zh != en and "字幕文本会发送给 Google" in zh and "Captions are now sent to Google." in en
+    assert "字幕 > 翻译引擎" in zh and "Captions > Translation Engine" in en
+    assert len(zh) < len(i18n.render(AUTO_GOOGLE_NOTE, i18n.ZH))
+    for label in ("年龄", "限流", "封禁", "可能", "似乎"):
+        assert label not in zh
+    for label in ("might", "maybe", "probably", "rate limit", "banned"):
+        assert label not in en.lower()
+
+
+def test_auto_to_google_text_is_a_pair_and_names_no_cause():
+    """「自动」中途改走 Google 那句（pipeline_engine.AUTO_GOOGLE_NOTE）：中英都在、说清字幕发给 Google，同样不带原因标签。"""
+    from app.pipeline_engine import AUTO_GOOGLE_NOTE as note
+    zh, en = i18n.render(note, i18n.ZH), i18n.render(note, i18n.EN)
+    assert zh != en and "发送给 Google" in zh and "Captions are now sent to Google" in en
+    assert "字幕文本会发送给 Google" in zh and "Captions are now sent to Google." in en
+    assert "Google 免费接口" in zh and "Google (free)" in en
+    assert "点「停止」后在「字幕 > 翻译引擎」里" in zh and "click Stop" in en
+    assert "Captions > Translation Engine" in en
+    for label in ("年龄", "限流", "封禁", "可能", "似乎"):
+        assert label not in zh
+    for label in ("might", "maybe", "probably", "rate limit", "banned"):
+        assert label not in en.lower()

@@ -247,5 +247,5 @@ def test_english_interface_strips_the_key_too():
     got = _hello_and_live("en")
     assert _without_secret(got["bare_hello"]) and _without_secret(got["bare_live"])
     note = got["bare_hello"]["config"]["viewer"]["note"]
-    assert note.startswith("On. On a phone connected to the same Wi-Fi")
+    assert note.startswith("On a phone connected to the same Wi-Fi")
     assert TOKEN in got["page_hello"]["config"]["viewer"]["note"]

@@ -1,5 +1,5 @@
 // i18n: done
-/* 设置分组（自检 / 引擎 / 报警 / 界面语言）几行的纯逻辑：摘要文案该写什么、折叠行该不该
+/* 设置分组（自检 / 引擎 / 报警 / 界面语言；第三步起分在首页的模块卡片和「记录与系统」里）几行的纯逻辑：摘要文案该写什么、折叠行该不该
  * 自动展开。这些判断本身不碰 DOM，但曾经全部埋在 app.js 的立即执行函数里，
  * 149 个 node 测试没有一个覆盖到（engineer.md #4）：改摘要文案的措辞、或者
  * 改自动展开的判定条件，都不会有任何测试变红。
@@ -26,9 +26,29 @@ function selfcheckSummary(summary) {
   return { text: L("全部通过", "All passed"), icon: "pass", sig: sig };
 }
 
+/* 首页取景框右上角的自检结论（index.html #selfcheck-verdict，设计 R4）：同一份 summary，字和灯的颜色。
+ * 还没收到自检结果（summary 是 null / undefined）：「自检中…」空心灯（tone ""）。有失败红，同时有提醒写
+ * 「N 项提醒 · N 项功能未生效」（设计 R1 那一句）；只有提醒黄；都没有绿「全部通过」。
+ * 「功能未生效」和「记录与系统」那一行的摘要（selfcheckSummary）是同一个说法（2026-12-18 设计定，以前这一句写「功能用不了」） */
+function selfcheckVerdict(summary) {
+  "use strict";
+  if (!summary) return { text: L("自检中…", "Checking…"), tone: "" };
+  var fail = Math.max(0, Math.floor(Number(summary.fail)) || 0);
+  var warn = Math.max(0, Math.floor(Number(summary.warn)) || 0);
+  var warnText = LN(warn, warn + " 项提醒", "1 warning", warn + " warnings");
+  var failText = LN(fail, fail + " 项功能未生效", "1 feature isn’t working", fail + " features aren’t working");
+  if (fail && warn) return { text: warnText + " · " + failText, tone: "fail" };
+  if (fail) return { text: failText, tone: "fail" };
+  if (warn) return { text: warnText, tone: "warn" };
+  return { text: L("全部通过", "All passed"), tone: "on" };
+}
+
 /* 引擎摘要：人话名 + 回退前缀 + 免费额度提示，全部拼进一行 active 文案。
- * hasNote 供调用方决定要不要给摘要标橙、给 engine-note 写回退原因；sig 是
- * 回退提示本身的签名（空串代表「没有回退」），同样只给 nextAutoOpen 用。
+ * label 是同一行去掉「已回退 · / 等模型 · 」前缀的样子（首页字幕卡片上的引擎名：回退另由卡片的黄灯和「已回退」说）。
+ * 前缀有两种：后端带了 pending_engine（选了本地引擎、模型还没下好、先用着别的）写「等模型 · 」，卡片不变黄
+ * （waiting 为真）；否则有回退说明写「已回退 · 」。
+ * hasNote 供调用方决定要不要给 engine-note 写说明（等模型的说明也在里面）；sig 是
+ * 说明本身的签名（空串代表「没有说明」），同样只给 nextAutoOpen 用。
  * 35k 字符/小时是实测均值（2026-08-26 场），只做量级提示，不是精确预测。 */
 function engineSummary(info) {
   "use strict";
@@ -42,9 +62,12 @@ function engineSummary(info) {
     active += L(" · 免费额度已用 " + pct + "%（按近期速度约剩 " + hours + " 小时）",
                 " · " + pct + "% of free quota used (~" + hours + " hr left)");
   }
+  var label = active;
   var hasNote = !!data.note;
-  if (hasNote) active = L("已回退 · " + active, "Fallback · " + active);
-  return { text: active, hasNote: hasNote, sig: hasNote ? String(data.note) : "" };
+  var waiting = !!data.pending_engine;
+  if (waiting) active = L("等模型 · " + active, "Waiting for model · " + active);
+  else if (hasNote) active = L("已回退 · " + active, "Fallback · " + active);
+  return { text: active, label: label, hasNote: hasNote, waiting: waiting, sig: hasNote ? String(data.note) : "" };
 }
 
 /* 报警摘要：开关文案、词表状态、以及词表状态和开关状态搭配出来的说明句。
@@ -159,7 +182,7 @@ function langReload(target, uiLang, stored, now) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { selfcheckSummary, engineSummary, watchSummary, nextAutoOpen, transcriptSummary,
+  module.exports = { selfcheckSummary, selfcheckVerdict, engineSummary, watchSummary, nextAutoOpen, transcriptSummary,
                      langName, langSummary, langSystemLabel, langQuickState, langQuickSend,
                      langReload, LANG_RELOAD_WINDOW_MS };
 }

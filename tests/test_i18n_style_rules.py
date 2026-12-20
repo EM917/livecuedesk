@@ -231,3 +231,27 @@ def test_chinese_punctuation_in_english_is_caught_by_the_existing_r3_rule():
         pairs = P.python_pairs("app/example.py", "x = L('完成', {!r})\n".format(en))
         assert len(pairs) == 1
         assert [v[2] for v in P.check_pairs(pairs)] == ["R3"], en
+
+
+# ---- 不在 JS 里按字符数截断再补 …（截断统一交给 CSS 的 text-overflow: ellipsis） -----------------
+# 英文句子比中文长 1.5–2 倍、一个英文字符比一个汉字窄得多：按字符数在 JS 里截断，英文会在半截处被砍掉，
+# 中文却一点不受影响。要截，就写 CSS（省略号、限制行数），不要在脚本里数字符。
+
+_JS_CUTS_AND_ADDS_ELLIPSIS = re.compile(
+    r"\.(?:slice|substring|substr)\(\s*0\s*,[^)]*\)\s*\+\s*[\"'`](?:…|\.\.\.)")
+
+
+def test_no_web_script_cuts_text_by_character_count_and_adds_an_ellipsis():
+    scripts = sorted(P.REPO_ROOT.glob("web/*.js"))
+    assert len(scripts) >= 15, scripts                                  # 防空转：脚本真的找到了
+    bad = ["{}:{}".format(path.name, n) for path in scripts
+           for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+           if _JS_CUTS_AND_ADDS_ELLIPSIS.search(line)]
+    assert not bad, "这些地方在 JS 里按字符数截断再补省略号，改成 CSS 截断：" + ", ".join(bad)
+
+
+def test_the_ellipsis_cut_check_catches_the_usual_spellings():
+    for line in ('x = text.slice(0, 80) + "…";', "x = t.substring(0, 80) + '...';", "x = a.slice(0,n)+`…`;"):
+        assert _JS_CUTS_AND_ADDS_ELLIPSIS.search(line), line
+    for line in ('x = text.slice(0, 40);', 'x = a.slice(1, 5) + "…";', 'x = "…" + t.slice(0, 5);'):
+        assert not _JS_CUTS_AND_ADDS_ELLIPSIS.search(line), line

@@ -5,7 +5,12 @@
 （tests/flash-control.en.test.mjs、tests/flash.en.test.mjs、tests/flash-paused-wording.test.mjs、
 tests/test_rule8_en.py、tests/test_browser_login.py、tests/viewer.en.test.mjs 等），不在这里重复；
 这里只放它们都没碰到的：app/viewer.py 里给「手机同看」卡片发的那段说明的英文。
-中文那半由 tests/test_viewer_control.py 钉着（「当密码看待」）。"""
+中文那半由 tests/test_viewer_control.py 钉着（「当密码看待」）。
+
+另一件要记住的事（闪购用户脚本 flash/tiktok-flash-sale-autoroll.user.js 自己画的那块面板）：
+它的中文写死在脚本里，英文在脚本自己的英文表（EN_TEXT / EN_PAT）里，不走本程序的 L()，
+也不在 tools/i18n_pairs.py 抽对的范围里；所以它的英文只靠 tests/flash-panel-look.test.mjs 逐条钉。
+改那块面板的英文，要到那个测试里改，不要指望 tests/test_i18n_pairs.py 会拦。"""
 from app import i18n
 from app import viewer as viewer_mod
 

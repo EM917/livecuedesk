@@ -791,7 +791,7 @@ def _fail_reads(monkeypatch, path, times=None):
 
 def test_guard_set_after_the_settings_file_reads_again_keeps_what_the_file_had(monkeypatch, tmp_path):
     """guard.cfg 只在启动时读一次：那时设置文件读不出来，它就是默认值（不开复核、不开弱提示）。文件后来又读得
-    出来了（权限改回来、别的程序放开了它），这时在设置里点一下开关，以前拿默认值整项写回，用户原来选的 Claude
+    出来了（权限改回来、别的程序放开了它），这时在弹幕留意卡片里点一下开关，以前拿默认值整项写回，用户原来选的 Claude
     复核和弱提示被静默清掉。现在以文件里此刻的这一项为底，只改点的那一项。"""
     monkeypatch.setattr(settings, "_unreadable", {"problem": None})
     tmp_path.mkdir(parents=True, exist_ok=True)

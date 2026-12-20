@@ -108,7 +108,7 @@ function guardCountText(ev) {
   return LN(m, "共 " + m + " 条", "1 comment", m + " comments");
 }
 
-/* 冒号后面除非是专有名词或完整句子，否则小写（标点规则见 tests/i18n_rules.py 的 R13）。类别名是标签式的 “Possible …”；
+/* 冒号后面除非是专有名词或完整句子，否则小写（这一条没有规则钉着，靠 guardLowerFirst）。类别名是标签式的 “Possible …”；
  * 第二个字母也是大写的（缩写、TikTok 这类专有名词）就原样留着 */
 function guardLowerFirst(text) {
   var s = String(text == null ? "" : text);
@@ -233,7 +233,7 @@ function guardRulesText(state) {
 
 function guardPad(n) { return (n < 10 ? "0" : "") + n; }
 
-/* 24 小时制 HH:MM:SS，ts 是秒 */
+/* 24 小时制 HH:MM:SS，ts 是秒。精确到秒、不用 AM/PM：要拿去和审计记录、终端日志逐秒对照 */
 function guardTimeText(ts) {
   var t = Number(ts);
   if (!(t > 0)) return "";

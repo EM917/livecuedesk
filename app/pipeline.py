@@ -2202,7 +2202,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                         # 跟哪一场直播无关，待机时也要看见，不随开场清掉
 
     async def _sync_selfcheck_incident(self, checks):
-        """自检出现 fail 项时同步成顶部持续提示。设置面板里那份红字（#start-panel）只有
+        """自检出现 fail 项时同步成顶部持续提示。首页上那份自检红字（#start-panel）只有
         待机时看得到，直播开始后整块被隐藏，中控这时反而最需要知道识别、降噪这类核心
         能力是不是真的在工作——道理和「识别落后必须让中控看见」（_announce_health）一样。
 
@@ -2229,7 +2229,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     def _selfcheck_incident_text(fails):
         """只写观察到的事实（哪项没生效）和能做的事（fix），不猜原因（规则八同样的道理）。
         单项时把 fix 带上——顶栏这时候就是最直接的求助入口；多项时只报数量和名字，
-        堆上每一项的 fix 会超出一条提示能读完的长度，细节留给设置面板里的自检明细。"""
+        堆上每一项的 fix 会超出一条提示能读完的长度，细节留给「记录与系统 > 启动自检」那一行的明细。"""
         if len(fails) == 1:
             c = fails[0]
             return L("自检：{} 未生效——{}", "Startup Check: {} isn’t working. {}").format(

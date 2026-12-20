@@ -890,7 +890,7 @@ test("英文页：Claude 的工作区 ID 框", () => {
 // ---- 弹幕留意（Comment Review）的接线：web/app.js 里收消息、存状态、把回调传给 web/guard.js 的那部分 ----------
 // 文案和渲染的细节在 tests/guard.test.mjs / guard.en.test.mjs；这里钉的是接线：
 // 弹幕留意卡片的展开区默认收起且永不自动展开；hello 里的回放不算新事件；顶部条每秒最多重画一次；
-// 加入 / 移出 / 忽略 / 重新启用 / 设置里的开关发出去的消息；直播结束后这些东西都收起；整页没有剩下的中文。
+// 加入 / 移出 / 忽略 / 重新启用 / 弹幕留意卡片里的开关发出去的消息；直播结束后这些东西都收起；整页没有剩下的中文。
 
 const GUARD_UID = "7234567890123456789";
 const GUARD_STATE = { enabled: true, backend: "none", status: "rules", since: 1, trip: null,

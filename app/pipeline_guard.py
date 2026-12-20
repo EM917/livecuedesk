@@ -1513,7 +1513,7 @@ class CommentGuardMixin:
         guard.configure_reviewer()
 
     async def _guard_set(self, msg):
-        """设置里的开关和模型复核选择。只在待机时改：直播中这一场的开关已经定了（同违禁词警示），
+        """弹幕留意卡片展开区里的开关和模型复核选择。只在待机时改：直播中这一场的开关已经定了（同违禁词警示），
         直播中首页整块隐藏。只在改了的时候写一次 settings.json。
 
         `key`：选 Claude 时弹幕留意卡片展开区里的密钥框。写进和翻译引擎同一个 Claude 密钥（api_keys），**不切换翻译引擎**；

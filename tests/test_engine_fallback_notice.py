@@ -119,7 +119,7 @@ def test_switching_engines_in_settings_clears_it(monkeypatch, pl):
 
 
 def test_choosing_google_by_hand_also_clears_it(monkeypatch, pl):
-    """中控自己在设置里选了 Google：那是他知情的选择，不再挂着「已自动改用」。"""
+    """中控自己在「字幕 → 翻译引擎」里选了 Google：那是他知情的选择，不再挂着「已自动改用」。"""
     fall_back_to(monkeypatch, pl, "google")
     monkeypatch.setattr(pipeline_mod, "create_translator", lambda engine: Engine(engine))
     asyncio.run(pl.set_engine("google"))

@@ -569,7 +569,7 @@ def auto_world(w, monkeypatch):
 
 def test_pick_small_model_while_auto_downloads_it_leaves_no_stale_note(world, monkeypatch):
     """1：「自动」正在下 1.8B，途中用户选「本地 1.8B」：下好后翻译器就是用户选的那个、在等的清空、
-    设置里和页面上那句「下好之前继续用…」都没有了；也不走「自动」那一支重建。"""
+    「字幕 → 翻译引擎」里和页面上那句「下好之前继续用…」都没有了；也不走「自动」那一支重建。"""
     w = world
     p = auto_world(w, monkeypatch)
 

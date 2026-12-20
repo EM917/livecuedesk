@@ -922,7 +922,7 @@ FLASH_CTL_EXPECT = {
     # 闪购助手没在运行（连不上）：标题行图标收起，文字按钮「打开闪购助手」是唯一入口
     "unreachable": (("open",), ("open",)),
 }
-# 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。flash.js 的文案，docs/i18n-style.md §3 K
+# 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。英文照 web/flash.js 里的写法
 FLASH_CTL_TEXT = {
     "idle": {"flash-start": ("开始", "Start"), "flash-ctl-note": None,
              "flash-desc": ("这里只能开始、停止和继续，其他操作请到闪购里。",
@@ -1180,7 +1180,7 @@ def test_float_page_fits_its_window(dom):
 
 
 # ---- 新界面的版面（状态条、字幕区、状态行、停靠栏、整列面板） --------------------------------------
-# 每条规则对着页面扫描量出来的几何量断言（tests/i18n_dom/scan.js 的 measure / marks）。数字的出处在 docs/i18n-style.md §4。
+# 每条规则对着页面扫描量出来的几何量断言（tests/i18n_dom/scan.js 的 measure / marks）。阈值写在各条断言旁边。
 
 CHIP_NAMES = {"en": {"alert": "Alerts", "flash": "Flash", "share": "Phone", "float": "Float"},
               "zh": {"alert": "报警", "flash": "闪购", "share": "手机", "float": "浮窗"}}

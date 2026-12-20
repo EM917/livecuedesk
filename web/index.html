@@ -106,7 +106,7 @@
       </button>
       <!-- 浮窗：把最新一条字幕和最近几条弹幕放进一个始终在最上面的小窗（app/float_window.py），点了直接开关。
            只在桌面应用窗口里、监听中/连接中才露出（app.js updateFloatBtn，同换主播的显示规则）。
-           「Float / 浮窗」只作这颗小格的简称（docs/i18n-style.md §1.3），全称照旧是「浮窗 / Floating Window」 -->
+           「Float / 浮窗」只作这颗小格的简称（术语见 `tests/i18n_terms.tsv`：浮窗），全称照旧是「浮窗 / Floating Window」 -->
       <button id="float-btn" class="chip float-btn hidden" type="button" aria-pressed="false"
               title="在始终置顶的小窗里看最新字幕和弹幕"
               data-en-title="Show the latest caption and comments in a window that stays on top">
@@ -1082,7 +1082,7 @@
     // 有人会解压后直接双击本文件——file:// 下 /static/ 绝对路径全部失效
     //（样式和上面的 app.js 都加载不出来），必须用内联脚本给出指引。
     // i18n.js 也加载不出来、没有界面语言可读：中文一段、英文一段并列，不做语言判断，
-    // 标题同样两种语言都写（docs/i18n-style.md #8、§4.3 R15）
+    // 标题同样两种语言都写
     if (location.protocol === "file:") {
       document.title = "LiveCueDesk";
       document.body.innerHTML = "";

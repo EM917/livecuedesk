@@ -67,7 +67,7 @@ function applyStatic(root) {
 // ============ 一、纯函数 ============
 
 // 连接状态文案。n 用于 reconnecting 的倒计时秒数 / stale 的静默秒数 / offline 的断开秒数。
-// 写在顶栏第二行（连接灯后面），用短写法（docs/i18n-style.md §3 #122–#125、§4.3 R4）；
+// 写在顶栏第二行（连接灯后面），用短写法；
 // 「12」照写：被拒的手机收不到 max_viewers（spec §7.2）。
 // 被拒的几种（denied / nokey / full）以前是一整句「看到的，该做的」塞在胶囊里；新界面拆成两半：前半句是短的状态，
 // 写在顶栏和取景框的标题，后半句（该怎么办）是取景框的第二行，见下面 CONN_NEXT。两半在同一个 role="status" 的框里，
@@ -1211,7 +1211,7 @@ if (typeof document !== "undefined") {
       headLabel.appendChild(kindTag);
       var labelText = document.createElement("span");
       // 「词」和时间。词条是名字，单独一截；四截拼起来、前面接上分级，与以前的整串逐字相同（「精确 「词」 12:00:00」）。
-      // 引号跟着语言换：中文「」，英文弯双引号 “”（docs/i18n-style.md §2.2）。时间单独一截，靠右、等宽
+      // 引号跟着语言换：中文「」，英文弯双引号 “”（tests/i18n_rules.py 的 R13）。时间单独一截，靠右、等宽
       var termText = document.createElement("span");
       termText.className = "alert-term";
       termText.appendChild(textSpan(L(" 「", " “")));
@@ -1508,7 +1508,7 @@ if (typeof document !== "undefined") {
       if (commentsFollowing) stickCommentsNow();
     }
 
-    // 这行小字紧挨着「弹幕 / Comments」标题：英文不再重复 Comments（同桌面，docs/i18n-style.md §3 #96），
+    // 这行小字紧挨着「弹幕 / Comments」标题：英文不再重复 Comments（同桌面），
     // 中文也不再重复「弹幕」（以前写「弹幕　弹幕已连接」，设计第四步建议 3）：写短的「已连接」「连接中…」
     var COMMENT_SOURCE_TEXT = {
       idle: L("未连接", "Not connected"),

@@ -67,7 +67,7 @@ def _accepts_raw(fn):
 
 
 # 更新检查的结果 -> 面板上说的话。只写发生了什么，不猜原因。
-# 这几句都跟在「；」后面拼进被拒的那句话里。英文拆成新的一句（docs/i18n-style.md §2.2 不用分号），
+# 这几句都跟在「；」后面拼进被拒的那句话里。英文拆成新的一句（英文里不用分号，标点规则在 tests/i18n_rules.py 的 R13），
 # 所以大写开头、不带句末句号（后面还接「. Retrying in N min.」）
 _FRESHEN_NOTES = {
     "no-update": L("弹幕组件已是可用的最新版本", "The comments component is already the latest version"),

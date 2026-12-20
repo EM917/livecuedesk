@@ -1,7 +1,7 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 设置分组几行摘要的英文（web/settings-rows.js，spec §12.1 G6）。中文断言在 tests/settings-rows.test.mjs，
 // 界面语言那一行（langSummary / langSystemLabel）的英文在 tests/i18n.test.mjs。
-// 复数照 docs/i18n-style.md §2.3 的表：n=0/1/2 都跑一遍，1 用单数。
+// 复数用 LN()：n=0/1/2 都跑一遍，1 用单数。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";

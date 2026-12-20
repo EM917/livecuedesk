@@ -514,7 +514,7 @@ def viewer_url(ip, port, token):
 # 只写观察到的事实和能做的事。不许出现「年龄」「限流」「封禁」这类给不透明失败
 # 贴的原因标签，也不许有「多半是」「应该是」这类因果断言句式。
 # 系统会弹什么框、Wi-Fi 要连哪一个——这些是可观察事实 + 可做的事，要写。
-# 英文同样只写观察和能做的事（docs/i18n-style.md §2.6、§3 F）。web/app.js、web/index.html
+# 英文同样只写观察和能做的事（禁用词在 tests/i18n_rules.py 的 EN_LABELS、EN_CAUSAL）。web/app.js、web/index.html
 # 里有同一句中文的，英文逐字相同（tests/test_i18n_pairs.py 的 G3 钉住）。
 NOTE_OFF = L("关闭。打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，"
              "只能看，不能操作本程序。",

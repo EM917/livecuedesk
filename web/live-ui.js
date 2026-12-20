@@ -62,7 +62,7 @@ function connectHint(state, streamer, hasCaptions, progress, awaitingFirst) {
 
 /* status.progress（app/server.py 留存在 config.status 里、hello 时重放）→ 卡片上的下载进度。
  * 只认 kind 为 model_download 的；别的 kind（以后加的）、不是对象、缺 kind 都返回空串，调用方照旧写「正在连接」。
- * pct 夹在 0–100、取整；后端在下载完之前最多发 99。百分号紧贴数字（docs/i18n-style.md §2.3）。
+ * pct 夹在 0–100、取整；后端在下载完之前最多发 99。百分号紧贴数字（tests/i18n_rules.py 的 R16）。
  * 模型大小未知时后端的 pct 是 null、只有 mb（已经下了多少 MB）：写「已下载 580 MB」，和横幅那句的说法一致，
  * 卡片上也看得出数字在走。pct、mb 都不是数时只写「正在下载识别模型…」 */
 function modelDownloadText(progress) {
@@ -108,8 +108,8 @@ function popoverRight(anchorRight, viewportWidth, panelWidth, margin) {
 
 /* 报警分级胶囊上的字。以前是「🔴 命中」这类 emoji 前缀，颜色现在交给 CSS
  * （.alert-item.tier-*），这里只给字；认不出的分级按 exact 那一档处理（同旧逻辑）。
- * exact 档中文写「精确」，和手机一样（专家审查 V5）：以前桌面写「命中」，而术语表里「命中」是 match
- * （「命中时弹出报警」），拿它当分级名会混（docs/i18n-style.md §1.3） */
+ * exact 档中文写「精确」，和手机一样（专家审查 V5）：以前桌面写「命中」，而术语文件里「命中」是 match
+ * （「命中时弹出报警」），拿它当分级名会混（术语见 `tests/i18n_terms.tsv`：命中） */
 var ALERT_TIER_TEXT = { exact: L("精确", "Exact"), variant: L("变体", "Variant"), fuzzy: L("疑似", "Similar") };
 function alertTierText(tier) {
   return Object.prototype.hasOwnProperty.call(ALERT_TIER_TEXT, tier) ? ALERT_TIER_TEXT[tier] : L("精确", "Exact");
@@ -118,7 +118,7 @@ function alertTierText(tier) {
 /* 「回到最新」按钮上的字。翻上去看的时候，新来的行不会把视野拉走，但得让人知道下面攒了多少没看的：
  * 「回到最新 · 12 条新字幕」。n 是翻上去之后新来的条数（回放的不算）；0、负数、不是数字时只写按钮
  * 本来的名字。字幕和弹幕各一个函数：英文的名词和单复数都不同（caption / comment），整句写成模板，
- * 不拼接（docs/i18n-style.md §0 第 5 条） */
+ * 不拼接 */
 function jumpLatestCaptionsText(n) {
   var k = Math.floor(Number(n));
   if (!(k > 0)) return L("回到最新", "Jump to Latest");
@@ -235,7 +235,7 @@ var CAPTION_LAG_SHOW_SEC = 15;
  * 大字幕上的这一句停多久，它就老多久。不到 CAPTION_LAG_SHOW_SEC 秒、负数（本机时钟被拨回）、
  * 离谱的大数（超过 6 小时）都不写，返回空串。秒数四舍五入；一分钟以上改写分钟
  * （大字幕停着不动多半是主播不说话了）。只写观察，不猜原因（CLAUDE.md 第八条）。
- * 英文照 docs/i18n-style.md §2.3、§2.4：sec / min 缩写，数字和单位之间一个空格 */
+ * 英文写 sec / min 缩写，数字和单位之间一个空格（tests/i18n_rules.py 的 R16） */
 function captionAgeText(ageMs) {
   if (typeof ageMs !== "number" || !isFinite(ageMs) || ageMs > 6 * 3600 * 1000) return "";
   if (ageMs < CAPTION_LAG_SHOW_SEC * 1000) return "";
@@ -296,7 +296,7 @@ function targetLangExtra(code) {
 /* 「字幕译成」下拉刚被这一页的人换成了另一种界面语言：英文界面选了中文（简体或繁体），或者中文界面选了 English。
  * 2026-10-29 用户在英文界面里想切回中文，点的就是这个下拉：连接中、默认 1000px 的窗口里标签被省掉（style.css
  * ≤1080px 那一段），顶栏只剩一个写着「中文（简体）」的下拉；选了它只改了字幕目标，当时没在播，什么都看不出来，
- * 以为「没反应」。和 10-20 是同一种误会（docs/i18n-style.md §1.3「字幕译成」那一行）。
+ * 以为「没反应」。和 10-20 是同一种误会（术语见 `tests/i18n_terms.tsv`：字幕译成）。
  * 返回那种界面语言（"zh" / "en"），app.js 在下拉下面弹一个小浮层，给一颗切换界面的按钮；不像是这种误会时返回 null。
  * uiLang 是本页的界面语言（i18n.js 的 UI_LANG），不是 "en" 的一律按中文算（同 settings-rows.js langReload）。
  * 西语、四种以外的语言、和本页同一种语言都不提示：那些不会被读成「我要换界面」 */

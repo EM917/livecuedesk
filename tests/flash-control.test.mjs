@@ -1,6 +1,7 @@
 // 闪购浮层顶部那一排（开始、停止、继续，闪购助手 0.8.0 起）和闪购助手 0.8.2 的不续开原因、卡片序号：web/flash.js 的
 // 纯函数和渲染函数（中文界面）。英文在 tests/flash-control.en.test.mjs；接线（app.js、index.html）在
-// tests/flash-control-button.test.mjs。docs/flash-sale.md §9、decisions-step2、docs/i18n-style.md §3 K #167–#175。
+// tests/flash-control-button.test.mjs。那一排按状态显示什么、能不能点，由 web/flash.js 的 flashControlView 定；
+// 后端怎么替人按下大按钮，见 app/pipeline_flash.py 的文件头。
 //
 // 钉住的几件事：
 // - 和后端 app/flash_sale.py 一字不差的四条规则（等续开、排序、指令生效、开始后的过渡），吃同一张表

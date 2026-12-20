@@ -1070,7 +1070,7 @@ def _classify_ytdlp_error(err_text):
                 L("连不上 TikTok——请检查网络后重试。",
                   "Couldn’t reach TikTok. Check your network connection and try again.")
                 + detail)
-    # 不写「可能是 A，也可能是 B」，中英文都写成要核对的几件事（docs/i18n-style.md §2.5）
+    # 不写「可能是 A，也可能是 B」，中英文都写成要核对的几件事
     return ("unknown",
             L("无法连接这个直播间。请检查主播是否在播、网络是否正常、地址是否正确，"
               "然后重试。",

@@ -811,7 +811,7 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
 
 def _first_step_skipped(refused):
     """接在 observed_text 后面的那一句：登录优先那一步只读哪个浏览器、读不了就跳过（_browser_login_row）。
-    术语照 docs/i18n-style.md「登录优先这一步」那一行。英文不带句末句号：后面接的 scope 以「. Only…」开头。"""
+    术语见 `tests/i18n_terms.tsv`：登录优先这一步。英文不带句末句号：后面接的 scope 以「. Only…」开头。"""
     from . import browser_login as bl
 
     return L("。解析流地址时，登录优先这一步只读 {} 里的 TikTok 登录，读不了就跳过这一步",

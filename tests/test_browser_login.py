@@ -402,7 +402,7 @@ def test_browser_only_message_without_observations_is_the_old_text():
 
 # 固定话术里的三件事实。那几句写在 pipeline.browser_only_message 里（M5a 给它写英文），
 # 中间接上的 advice 是 browser_login 的（本文件管）。中英文都只写这次真看到的，不写「不是 X 问题」
-# （否定句里也不许出现原因标签），也不写程序没做过的对照（CLAUDE.md 第八条，docs/i18n-style.md §2.6）
+# （否定句里也不许出现原因标签），也不写程序没做过的对照（CLAUDE.md 第八条；禁用词在 tests/i18n_rules.py 的 EN_LABELS、EN_CAUSAL）
 _FIXED_FACTS_EN = ("code 4003110", "Retried 3 times", "TikTok doesn’t say why")
 _FDA_PATHS = ["/opt/homebrew/bin/python3.14", "/opt/anaconda3/bin/python3.13"]
 # 句号（或右括号）后面紧跟着下一句的大写字母 = 两句英文粘在了一起（中文句子不用空格，

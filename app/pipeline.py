@@ -204,7 +204,7 @@ def browser_only_message(retries, login=None, first=None):
     # 中英文都只写这次真看到的：接口不给、重试了几次、TikTok 不说原因。不写「不是 X 问题」这种
     # 否定句，否定句里也不许出现原因标签；也不写「同一时刻其它直播间正常」——那是 09-05 一次
     # 同分钟配对的结果，程序运行时并不去解析对照房间，本机这边出了问题、所有房间都拿不到时它照样
-    # 会这么说（CLAUDE.md 第八条，docs/i18n-style.md §2.6）。句与句之间的空格由后一段
+    # 会这么说（CLAUDE.md 第八条；英文的禁用词在 tests/i18n_rules.py 的 EN_LABELS、EN_CAUSAL）。句与句之间的空格由后一段
     # 带在英文开头：第一段英文以句号收尾、不带空格，advice（browser_login）和最后一段的英文
     # 都以一个空格开头，advice 为空时拼出来也正好一个空格。
     return (LN(retries,
@@ -5068,7 +5068,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             caption["asr_flag"] = [f for f in risk.flags if f in asr_risk.CHIP_FLAGS]
         # 底部大字幕的「约 N 秒前」只用 ts 和 e2e_ms：ts − e2e_ms = 这一段音频结束的时刻（web/live-ui.js
         # captionAudioEndAt）。片段时长不进消息——它让数字被句子长短主导（一条刚上屏的字幕就已经
-        # 10 秒上下，见 docs/i18n-style.md #105b），服务端的字幕等待才要它（下面的
+        # 10 秒上下），服务端的字幕等待才要它（下面的
         # record_caption_wait），不经页面
         await self.server.broadcast(caption)
         if not needs_translation:
@@ -5966,7 +5966,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._engine_incident_up = True
                 self._engine_rejection = {"what": what, "status": status}   # 停止时改写用
                 # 这一族提示在直播中挂着，而设置分组直播中整块收起：叫人去换引擎、填密钥之前先说「停止」
-                # （专家审查 U4）。位置一律写「字幕 > 翻译引擎」（V5，docs/i18n-style.md §1.3）
+                # （专家审查 U4）。位置一律写「字幕 > 翻译引擎」（V5，术语见 `tests/i18n_terms.tsv`：翻译引擎）
                 await self._incident(
                     self.ENGINE_INCIDENT, "error",
                     L("{}，字幕先显示原文（违禁词报警不受影响），程序每 {} 秒再试一次；"

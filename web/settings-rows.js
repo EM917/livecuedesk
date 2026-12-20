@@ -58,7 +58,7 @@ function engineSummary(info) {
   if (data.usage && data.usage.limit) {
     var pct = Math.round(data.usage.used * 100 / data.usage.limit);
     var hours = Math.max(0, Math.floor((data.usage.limit - data.usage.used) / 35000));
-    // 英文用紧凑写法（docs/i18n-style.md §3 #62、§4.3 R11）：长写法会把摘要挤出这一行
+    // 英文用紧凑写法：长写法会把摘要挤出这一行
     active += L(" · 免费额度已用 " + pct + "%（按近期速度约剩 " + hours + " 小时）",
                 " · " + pct + "% of free quota used (~" + hours + " hr left)");
   }

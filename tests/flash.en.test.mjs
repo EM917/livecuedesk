@@ -1,7 +1,8 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 顶栏「闪购」浮层的英文（web/flash.js）。中文断言在 tests/flash.test.mjs。
-// 术语照 docs/i18n-style.md §1.3（Flash Sale、Flash Sale Helper、LIVE Manager、dedicated Chrome、CAPTCHA、
-// sign in、renew、round）；状态写 sentence case，按钮和小标题 Title Case；数字和单位照 §2.3（15 sec、1 min）；
+// 术语见 `tests/i18n_terms.tsv`（闪购、商品后台、专用 Chrome、验证码、登录、第 n 轮；Flash Sale、LIVE Manager、dedicated Chrome、
+// CAPTCHA、sign in、renew、round）；状态写 sentence case，按钮和小标题 Title Case（tests/i18n_rules.py 的 R14）；
+// 数字和单位之间一个空格（15 sec、1 min，tests/i18n_rules.py 的 R16）；
 // 带数的句子用 LN 分单复数。每一句都不许剩中文、不许有没填的占位符，也不许出现 EN_LABELS 的标签词。
 import { test } from "node:test";
 import assert from "node:assert/strict";

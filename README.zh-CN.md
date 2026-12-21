@@ -62,7 +62,7 @@ LiveCueDesk 是给直播运营用的桌面程序。贴上直播间地址，点�
 | 本地 Hy-MT2 7B | 本机，需另外下载，约 16 GB 内存 | 不发 | 不需要 |
 | DeepL | DeepL 的服务器 | DeepL | 需要 |
 | Claude | Anthropic 的服务器 | Anthropic，观众弹幕和重译请求也会发 | 需要 |
-| OpenAI 兼容接口 | 默认是 OpenAI 的服务器，用环境变量 OPENAI_BASE_URL 可以换成别的，包括自己的 | OpenAI，或你换成的那个服务器 | 需要 |
+| OpenAI 兼容接口 | OpenAI 的服务器；设了 `OPENAI_BASE_URL` 就是你指定的服务器，可以是自己的 | OpenAI，或你指定的服务器 | 需要 |
 | Google 免费接口 | Google 的服务器 | Google | 不需要 |
 | 不翻译 | 不运行 | 不发 | 不需要 |
 
@@ -70,6 +70,7 @@ LiveCueDesk 是给直播运营用的桌面程序。贴上直播间地址，点�
 
 - 「自动」在直播中途从本地模型改用 Google 时，窗口顶部会一直显示提示，直到你重新选择引擎。
 - 选了本地引擎但模型还没下好时，程序会说明下好之前继续用的是哪个引擎。
+- DeepL 额度用完时，程序改用本地模型；没有本地模型就改用 Google，窗口顶部同样会显示提示。
 
 引擎在首页「字幕 → 翻译引擎」里选，密钥也填在那里，保存在本机的 `settings.json`。术语表、重译和各引擎的对比，见[翻译引擎](docs/translation-engines.zh-CN.md)。
 
@@ -85,7 +86,7 @@ LiveCueDesk 是给直播运营用的桌面程序。贴上直播间地址，点�
 
 ## 弹幕留意
 
-自动标出四类弹幕：辱骂威胁、说假货或号召举报、刷屏、把人引到别的直播间或店铺。你确认过的规则命中了标红，其余标黄；自带的规则大多要你确认后才会标红。
+自动标出四类弹幕：辱骂威胁、说假货或号召举报、刷屏、把人引到别的直播间或店铺。把握大的标红，拿不准的标黄。自带词表里还没经你确认的词，命中了也只标黄。
 
 只标记，不删除弹幕、不禁言。规则在本机运行，默认开启。怎么确认规则、标记观众，见[弹幕留意](docs/comment-review.zh-CN.md)。
 
@@ -114,10 +115,10 @@ LiveCueDesk 是给直播运营用的桌面程序。贴上直播间地址，点�
 - 不改价格，也不输入价格
 - 不添加商品，不动列表最前面的商品（默认前 2 个）和你取消勾选的商品
 - 不点别的弹窗，不过验证码（遇到会暂停等你）
-- 上面每一类操作，都要先在它的面板上批准；没批准，这几类一件都不做
+- 没批准的不做：上面每一类操作，都要先在它的面板上批准。翻列表、搜索、刷新这类只查看的动作不用批准
 - 不会一直运行：到你设的截止时间、次日早上 6 点、运行满 16 小时，或登录账号变了，都会自己停
 
-LiveCueDesk 里只能打开闪购助手，以及开始、停止、继续，批准只能在闪购面板上做。登录信息、设置和运行日志都保存在这台 Mac 上。
+LiveCueDesk 这边只能打开闪购助手，以及开始、停止、继续；批准只能在闪购面板上做。登录信息、设置和运行日志都保存在这台 Mac 上。
 
 面板的用法、批准和排错，见[闪购上手](docs/flash-sale-guide.zh-CN.md)。
 
@@ -125,7 +126,7 @@ LiveCueDesk 里只能打开闪购助手，以及开始、停止、继续，批�
 
 - 字幕记录和识别用的音频片段保存在本机，程序不会上传。
 - 观众弹幕经 TikTokLive 从 TikTok 获取，连接签名用到第三方的 Euler Stream 服务。
-- 程序还会连接 TikTok（取直播流）和 GitHub（检查更新），并从 PyPI、Hugging Face、ollama.com 下载运行环境和模型。
+- 程序还会连接 TikTok（取直播流）和 GitHub（检查更新），并从 PyPI、Hugging Face、GitHub 和 ollama.com 下载运行环境和模型。
 - 手机同看打开时，程序在局域网开一个端口，关闭后收回。手机看不到设置、文件路径和直播地址。
 
 更细的说明见[常见问题](docs/faq.zh-CN.md)。
@@ -137,7 +138,7 @@ LiveCueDesk 里只能打开闪购助手，以及开始、停止、继续，批�
 | 提示 TikTok 没有提供直播流地址（代码 4003110） | 过一会儿再点开始。个别直播间一直取不到 |
 | 首页的自检结论是红色 | 打开「记录与系统 → 启动自检」，每一行下面有处理办法 |
 | 显示直播中但没有字幕 | 主播没说话或在放音乐时，程序会跳过；一直没有就看窗口顶部的提示 |
-| 字幕越来越慢 | 电脑性能不够。换小一号的语音模型，见[硬件要求](docs/hardware.zh-CN.md) |
+| 字幕越来越慢 | 多半是电脑跟不上。换小一号的语音模型，见[硬件要求](docs/hardware.zh-CN.md)；别的原因见[常见问题](docs/faq.zh-CN.md) |
 | 手机打不开同看链接 | 确认手机和电脑在同一个 Wi-Fi；换面板里列出的另一个地址试试 |
 
 其他问题见[常见问题](docs/faq.zh-CN.md)。
@@ -152,15 +153,17 @@ LiveCueDesk 里只能打开闪购助手，以及开始、停止、继续，批�
 
 ## 文档
 
+- [安装和更新](docs/install.zh-CN.md)：命令行启动、更新、ZIP 安装怎么升级
 - [翻译引擎](docs/translation-engines.zh-CN.md)：术语表、DeepL、重译
-- [闪购上手](docs/flash-sale-guide.zh-CN.md)：面板、批准、排错
+- [闪购上手](docs/flash-sale-guide.zh-CN.md)：面板、批准、排错 · [首页的「闪购」卡片](docs/flash-sale-console.zh-CN.md)
 - [弹幕留意](docs/comment-review.zh-CN.md) · [违禁词](docs/banned-terms.zh-CN.md)
 - [硬件要求](docs/hardware.zh-CN.md) · [命令行](docs/command-line.zh-CN.md) · [常见问题](docs/faq.zh-CN.md)
-- [工作原理](docs/architecture/mermaid.zh-CN.md)：音频怎么变成字幕，出错时怎么恢复
+- [工作原理](docs/architecture/mermaid.zh-CN.md)：音频怎么变成字幕 · [抗故障](docs/fault-tolerance.zh-CN.md)：出错时怎么恢复
+- [开发说明](docs/development.md)（英文）
 
 ## 致谢与许可
 
-语音识别用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 和 [mlx-whisper](https://github.com/ml-explore/mlx-examples)，弹幕用 [TikTokLive](https://github.com/isaackogan/TikTokLive)，取流用 [yt-dlp](https://github.com/yt-dlp/yt-dlp)，音频处理用 [FFmpeg](https://ffmpeg.org/)，本地翻译用 [Ollama](https://github.com/ollama/ollama)、[Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2) 和 [TranslateGemma](https://ollama.com/library/translategemma)。
+语音识别用 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 和 [mlx-whisper](https://github.com/ml-explore/mlx-examples)，弹幕用 [TikTokLive](https://github.com/isaackogan/TikTokLive)，取流用 [yt-dlp](https://github.com/yt-dlp/yt-dlp)，音频处理用 [FFmpeg](https://ffmpeg.org/)（含它的 RNNoise 滤镜），降噪模型来自 [rnnoise-models](https://github.com/GregorR/rnnoise-models)，本地翻译用 [Ollama](https://github.com/ollama/ollama)、[Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2) 和 [TranslateGemma](https://ollama.com/library/translategemma)。
 
 Copyright © 2026 [Elon Mei (EM917)](https://github.com/EM917)，以 [MIT 许可](LICENSE) 发布。
 

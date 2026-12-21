@@ -62,7 +62,7 @@ Speech recognition always runs on your computer. Whether caption text leaves you
 | Local Hy-MT2 7B | On your computer. Separate download, about 16 GB of RAM | Nowhere | No |
 | DeepL | DeepL's servers | DeepL | Yes |
 | Claude | Anthropic's servers | Anthropic, with viewer comments and Retranslate requests | Yes |
-| OpenAI-compatible API | OpenAI's servers, or another server set with OPENAI_BASE_URL (can be your own) | OpenAI, or that server | Yes |
+| OpenAI-compatible API | OpenAI's servers, or the server you set in `OPENAI_BASE_URL`, which can be your own | OpenAI, or the server you set | Yes |
 | Google (free) | Google's servers | Google | No |
 | Don't Translate | Nothing runs | Nowhere | No |
 
@@ -70,6 +70,7 @@ The app tells you when this changes:
 
 - If Automatic switches from a local model to Google during a session, a notice stays at the top of the window until you choose an engine again.
 - If you pick a local engine whose model is not downloaded yet, the app says which engine it keeps using until the download finishes.
+- If your DeepL quota runs out, the app switches to a local model. Without one it switches to Google, and the same notice appears at the top of the window.
 
 Choose the engine in Captions → Translation Engine on the home page. API keys go there too and are saved in `settings.json` on your computer. For glossaries, Retranslate and a comparison of engines, see [Translation engines](docs/translation-engines.md).
 
@@ -81,11 +82,11 @@ A phone can watch and ask for one line to be retranslated. It cannot start, stop
 
 ## Floating Window
 
-During a session, a small window stays on top of other apps and shows the latest caption and the most recent comments.
+During a session, you can open a small window that stays on top of other apps. It shows the latest caption and the most recent comments.
 
 ## Comment Review
 
-Marks four kinds of viewer comments: insults and threats, fake-product claims and calls to report, flooding, and attempts to pull viewers to another stream or shop. A match on a rule you have confirmed gets a red bar; anything else gets a yellow bar. Most shipped rules stay yellow until you confirm them.
+Marks four kinds of viewer comments: insults and threats, fake-product claims and calls to report, flooding, and attempts to pull viewers to another stream or shop. A clear match gets a red bar. An unsure one gets a yellow bar. A word from the shipped lists that you have not confirmed yet gets a yellow bar even on a clear match.
 
 It only marks. It cannot delete comments or mute anyone. The rules run on your computer, and it is on by default. To confirm rules or mark viewers, see [Comment Review](docs/comment-review.md).
 
@@ -114,7 +115,7 @@ What it won't do:
 - It won't change or type prices.
 - It won't add products, and it won't touch the first products in the list (2 by default) or products you unticked.
 - It won't click other pop-ups or solve captchas. It pauses and waits for you.
-- It won't set up, start, confirm or publish anything before you approve. Each kind of action above waits for your approval on its panel.
+- It won't set up, start, confirm or publish anything before you approve. Each kind of action above waits for your approval on its panel. Scrolling, searching and refreshing the product list need no approval.
 - It won't run unattended forever. It stops at the cut-off time you set, at the next 06:00, after 16 hours, or when the signed-in account changes.
 
 From LiveCueDesk you can only open the module and Start, Stop or Resume it. Approving is done on the module's own panel. Its sign-in, settings and run log stay on your Mac.
@@ -125,7 +126,7 @@ For the panel, approvals and troubleshooting, see [the flash-sale guide](docs/fl
 
 - Transcripts and recognition audio clips stay on your computer. The app never uploads them.
 - Viewer comments come from TikTok through TikTokLive, which signs its connection through the third-party Euler Stream service.
-- The app also contacts TikTok for the stream and GitHub to check for updates, and downloads software and models from PyPI, Hugging Face and ollama.com.
+- The app also contacts TikTok for the stream and GitHub to check for updates, and downloads software and models from PyPI, Hugging Face, GitHub and ollama.com.
 - While Phone Viewing is on, the app opens a port on your local network, and closes it when sharing stops. Phones cannot see settings, file paths or the stream address.
 
 More detail is in the [FAQ](docs/faq.md).
@@ -137,7 +138,7 @@ More detail is in the [FAQ](docs/faq.md).
 | "TikTok didn't provide a stream URL" (code 4003110) | Click Start again a little later. A few streams never give one |
 | The Startup Check verdict on the home page is red | Open Records and System → Startup Check. Each row shows its fix |
 | Status says Live but no captions appear | The app skips silence and music. If it continues, read the notice at the top of the window |
-| Captions fall behind | The computer is too slow for the speech model. Use a smaller one: see [Hardware](docs/hardware.md) |
+| Captions fall behind | Usually the computer is too slow for the speech model. Use a smaller one: see [Hardware](docs/hardware.md). For other causes, see the [FAQ](docs/faq.md) |
 | A phone cannot open the Phone Viewing link | Check that the phone is on the same Wi-Fi, then try another address listed in the panel |
 
 For everything else, see the [FAQ](docs/faq.md).
@@ -152,15 +153,17 @@ For everything else, see the [FAQ](docs/faq.md).
 
 ## Documentation
 
+- [Install and update](docs/install.md): starting from a terminal, updating, moving a zip install
 - [Translation engines](docs/translation-engines.md): glossaries, DeepL, Retranslate
-- [The flash-sale guide](docs/flash-sale-guide.md): the panel, approvals, troubleshooting
+- [The flash-sale guide](docs/flash-sale-guide.md): the panel, approvals, troubleshooting · [The Flash Sale card](docs/flash-sale-console.md)
 - [Comment Review](docs/comment-review.md) · [Banned terms](docs/banned-terms.md)
 - [Hardware](docs/hardware.md) · [Command line](docs/command-line.md) · [FAQ](docs/faq.md)
-- [How it works](docs/architecture/mermaid.md): how audio becomes captions, and how the app recovers from errors
+- [How it works](docs/architecture/mermaid.md): how audio becomes captions · [Fault tolerance](docs/fault-tolerance.md): how the app recovers from errors
+- [Development notes](docs/development.md)
 
 ## Credits and license
 
-Speech recognition by [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and [mlx-whisper](https://github.com/ml-explore/mlx-examples). Viewer comments by [TikTokLive](https://github.com/isaackogan/TikTokLive). Stream lookup by [yt-dlp](https://github.com/yt-dlp/yt-dlp). Audio processing by [FFmpeg](https://ffmpeg.org/). Local translation by [Ollama](https://github.com/ollama/ollama), [Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2) and [TranslateGemma](https://ollama.com/library/translategemma).
+Speech recognition by [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and [mlx-whisper](https://github.com/ml-explore/mlx-examples). Viewer comments by [TikTokLive](https://github.com/isaackogan/TikTokLive). Stream lookup by [yt-dlp](https://github.com/yt-dlp/yt-dlp). Audio processing by [FFmpeg](https://ffmpeg.org/), including its RNNoise filter. Noise-reduction model from [rnnoise-models](https://github.com/GregorR/rnnoise-models). Local translation by [Ollama](https://github.com/ollama/ollama), [Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2) and [TranslateGemma](https://ollama.com/library/translategemma).
 
 Copyright © 2026 [Elon Mei (EM917)](https://github.com/EM917). Released under the [MIT License](LICENSE).
 

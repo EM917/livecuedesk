@@ -1,6 +1,6 @@
 # Translation engine benchmarks
 
-*Moved from the README's [Translation Engines](../README.md#translation-engines) section: the engine comparison and the measurement behind strong re-translation. The text is unchanged except for one sentence in the last section, reworded so that raw percentages are not presented as a win.*
+*Moved from the README's [Translation Engines](../README.md#translation-engines-and-where-caption-text-goes) section: the engine comparison and the measurement behind strong re-translation. The text is unchanged except for one sentence in the last section, reworded so that raw percentages are not presented as a win.*
 
 ### Engine comparison
 

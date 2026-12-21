@@ -133,3 +133,31 @@ LiveCueDesk 的闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的�
 ## 9. 更新
 
 闪购部分跟着 LiveCueDesk 一起更新。这次更新要换它的文件、而它正开着时，「一键更新」不更新，会请你先退出专用 Chrome。更新以后，新的闪购部分下次打开时生效。登录和存好的数字都还在。
+
+## 10. 更多细节
+
+*本节从 README（闪购）移来。正文没有改动，只调整了相对链接。*
+
+闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的直播闪购一直开着。它分两块：
+
+- **后台程序**（`flash/launcher.mjs`，用 Node.js 运行）：打开一个专用 Chrome 窗口，把一个小面板放进 LIVE Manager 页面；
+- 页面里的**面板**（`flash/tiktok-flash-sale-autoroll.user.js`）：点按钮的是它。
+
+LiveCueDesk 自己从不打开 TikTok 的卖家页面。它只把后台程序拉起来、读它的状态、给它发「开始」「停止」「继续」，都在这台电脑上。
+
+### 运行时的两处细节
+
+- **把结束了的闪购重新开起来。** 某个商品的直播闪购结束了，它点 ⚡，按面板上「重新设置用」的数字把它重新设成循环闪购，再点 Start。不用 Duplicate。出厂的数字是：总库存 999（每个规格超过设置窗口里的可用库存就按可用库存填）、每轮限购 5、倒计时 10 秒、时长 10 分钟、轮间 30 秒，面板上能改。一次运行里，一个商品最多续开 300 次。
+- **翻 Buy now 列表**找停了的商品，翻完一轮以后，隔一阵点一次 Buy now 旁边的 ↻；为了核对某一个商品，可能在列表的搜索框里输入它的商品 ID，查完清掉。
+
+### 登录和第一个页面
+
+窗口先打开 TikTok Shop 的 Partner Center（美国站的地址）。自己找到这场直播的达人，点 Enter LIVE Manager，再打开 Buy now 标签。右下角会出现一个小面板，标题是「闪购自动续开」（面板是英文时叫 Auto-restart）。面板一开始跟着这台 Mac 的语言，标题栏上的「中文 / EN」可以切换。
+
+只能用一个登录。从 LiveCueDesk 打开时，它一直用同一个专用 Chrome 登录，没有选账号的框。（在几个登录之间选，只有单独的 Flash Sale Helper 程序里才有；这个仓库不带打好的那个程序。）
+
+### 哪些留在你的电脑上
+
+专用 Chrome 的登录、控制密钥、面板的设置和运行日志都在这台 Mac 上：`~/Library/Application Support/FlashSaleHelper/` 和 `~/Library/Logs/FlashSaleHelper.log`。LiveCueDesk 只在 `127.0.0.1:9334` 上、带着那把控制密钥和它说话。后台程序通过这台 Mac 上 Chrome 的远程调试端口（9333）操作专用 Chrome。闪购部分开着时，Mac 不会因为闲着而睡眠；合上盖子照样会睡。
+
+更多：[中控里的「闪购」卡片](flash-sale-console.zh-CN.md)、[两边的接口说明](flash-status-contract.md)。

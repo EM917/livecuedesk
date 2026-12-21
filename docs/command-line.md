@@ -21,7 +21,7 @@
 | `--beam` | Beam search width (larger = more accurate but slower; `1` = greedy; ct2 backend only) | `5` |
 | `--context` | Enable rolling context. **Off by default**: measured to trigger repetition loops that badly hurt recall | off |
 | `--asr-temperature` | Decoding temperature. **Defaults to 0 (single pass)**: Whisper otherwise re-decodes a segment at up to six temperatures when quality checks fail, which measured 25s on music-heavy audio | `0` |
-| `--translator` | Translation engine: `auto`/`hymt2`/`hymt2-7b`/`gemma`/`deepl`/`google`/`claude`/`openai`/`none`; see [Translation Engines](../README.md#translation-engines) | last choice in the UI; otherwise `auto` |
+| `--translator` | Translation engine: `auto`/`hymt2`/`hymt2-7b`/`gemma`/`deepl`/`google`/`claude`/`openai`/`none`; see [Translation Engines](translation-engines.md) | last choice in the UI; otherwise `auto` |
 | `--denoise` | RNNoise voice denoising: `auto`/`on`/`off` | `auto` (on) |
 | `--port` | Local UI port | `8765` |
 | `--cookies` | Path to a yt-dlp cookies.txt file (use it when yt-dlp reports that the stream needs a login) | none |
@@ -31,3 +31,5 @@
 | `--doctor` | Print the hardware check and recommended config, then exit | off |
 | `--no-open` | Don't open the app window or browser on startup | off |
 | `--ui-lang` | Interface language for this launch only: `zh`/`en`. Not saved; see [Interface Language](interface-language.md) | the App Language setting |
+
+For tests and the code's short names, see [Development notes](development.md).

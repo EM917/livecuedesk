@@ -133,3 +133,31 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 ## 9. Updating
 
 The flash-sale module is updated together with LiveCueDesk. If an update would replace its files while it is running, Update Now does not update and asks you to quit the dedicated Chrome first. After an update, the new module takes effect the next time you open it. Your sign-in and saved values stay where they are.
+
+## 10. More details
+
+*Moved from the README (Flash sales). The text is unchanged except for relative links.*
+
+The flash-sale module keeps LIVE flash sales going in TikTok Shop's LIVE Manager during a stream. It has two parts:
+
+- a **background program** (`flash/launcher.mjs`, run with Node.js) that opens a dedicated Chrome window and puts a small panel into the LIVE Manager page;
+- the **panel** inside that page (`flash/tiktok-flash-sale-autoroll.user.js`), which does the clicking.
+
+LiveCueDesk itself never opens TikTok's seller pages. It only starts the background program, reads its state and sends it Start, Stop and Resume, all on this computer.
+
+### Two details of the run
+
+- **Restarts flash sales that have ended.** When a product's LIVE flash sale has ended, it clicks ⚡, sets the product up again as a recurring flash sale with the panel's Re-Setup Values, and clicks Start. It does not use Duplicate. The factory values are: All rounds 999 (capped at the stock the setup window shows for each variant), Limit per round 5, countdown 10 s, duration 10 min, 30 s between rounds. You can change them on the panel. In one run, one product is restarted at most 300 times.
+- **Scrolls the Buy now list** to find products that stopped, and, after it has gone through the list, clicks ↻ next to Buy now once in a while. It may type a product ID into the list's search box to check one product, then clears it.
+
+### Sign-in and the first page
+
+The window opens TikTok Shop Partner Center first (the US address). Click Enter LIVE Manager for the stream's creator yourself, then open the Buy now tab. A small panel titled **Auto-restart** (闪购自动续开 when the panel is in Chinese) appears at the bottom right. The panel follows your Mac's language at first; 中文 / EN on its title bar switches it.
+
+There is one sign-in only. Opened from LiveCueDesk, the module always uses the same dedicated Chrome sign-in; there is no account picker. (Choosing between several sign-ins is only possible from the separate Flash Sale Helper app; this repository does not include that app ready-built.)
+
+### What stays on your computer
+
+The dedicated Chrome's sign-in, the control key, the panel's settings and the run log are on this Mac: `~/Library/Application Support/FlashSaleHelper/` and `~/Library/Logs/FlashSaleHelper.log`. LiveCueDesk talks to the module only at `127.0.0.1:9334` with that control key. The background program controls the dedicated Chrome through Chrome's remote debugging port on this Mac (9333). While the module is open, the Mac does not go to sleep from inactivity; closing the lid still puts it to sleep.
+
+More: [the Flash Sale card in the console](flash-sale-console.md), [the interface between the two](flash-status-contract.md).

@@ -4,7 +4,7 @@
 
 | 源文件 | 产物 | 画布 | 为什么 |
 |---|---|---|---|
-| `audio-chain.{zh,en}.architecture.json` | `assets/*.svg`（README） | 830×810 | README 栏宽只有约 1012px，画布必须窄，字才够大 |
+| `audio-chain.{zh,en}.architecture.json` | `assets/*.svg`（`mermaid.md` 里用） | 830×810 | Markdown 页的栏宽只有约 1012px，画布必须窄，字才够大 |
 | `audio-chain.{zh,en}.wide.architecture.json` | `docs/architecture/*.html`（网页版） | 1240×580 | 网页版不受栏宽限制，宽扁才能一屏放下、不用滚 |
 
 两份的节点、关系、卡片、引导视图、标题逐字相同，只有坐标、节点和画布尺寸、边界框不同。改内容时**两份都要改**，
@@ -33,8 +33,8 @@ node $A deliver architecture docs/architecture/audio-chain.zh.architecture.json 
 `node $A visual-check docs/architecture/audio-chain.zh.html --json`，确认 1440×900 起的四个视口都不溢出
 （宽扁画布就是为这个选的）。它会在同目录留下 `*.visual-check.*` 旁生文件，看完删掉，别提交。
 
-README 里那两张图由**窄版**临时 HTML 用 **Export → SVG 可编辑矢量图** 导出，放到 `assets/audio-chain.{zh,en}.svg`
-（深浅主题规则都在文件里，导一次就够）。SVG 的固有宽度等于画布宽（830），README 里要写 `width="1000"` 把它拉到栏宽，
+`mermaid.md`、`mermaid.zh-CN.md` 里那两张图由**窄版**临时 HTML 用 **Export → SVG 可编辑矢量图** 导出，放到 `assets/audio-chain.{zh,en}.svg`
+（深浅主题规则都在文件里，导一次就够）。SVG 的固有宽度等于画布宽（830），文档里要写 `width="1000"` 把它拉到栏宽，
 否则字比预期小。
 
 GitHub Pages 从 `main` 分支的 `/docs` 目录发布：改完 JSON 重新 `deliver` 到

@@ -519,3 +519,42 @@ the fault tolerance page.
 initial installation requires about 6 GB and access to PyPI, Hugging Face,
 ollama.com and GitHub; see "Disk Space" for the breakdown. Corporate security policies
 frequently block these.
+
+*The entries below moved from the README when it was shortened: from "When something goes wrong", "Privacy", "Limits", "Screenshots" and "Credits and license". The text is unchanged except for relative links.*
+
+<a id="update-now"></a>**Update Now does not start or finish.** The message says what went wrong. In most cases it also shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If the message says the update replaces flash-sale files while the flash-sale module is running, quit the dedicated Chrome with ⌘Q, wait a few seconds, then click Update Now again.
+
+**The Comments panel is empty or shows the original text without a translation.** Check these:
+
+- Comments are translated by Hy-MT2 1.8B, TranslateGemma or Claude, and by no other engine.
+- A stream URL pasted on its own has no comments. Use the live link or `@username`.
+
+**WeChat shows a warning when a phone opens the Phone Viewing link.** If WeChat shows a warning, open the link in a browser from its top-right menu.
+
+<a id="what-the-app-contacts"></a>**What does the app contact, and what stays on my computer?** Viewer comments come from TikTok through TikTokLive, which signs its connection through the third-party Euler Stream service. The app also contacts TikTok for the stream and GitHub to check for updates. It downloads software and models from PyPI, Hugging Face, ollama.com and GitHub.
+
+Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
+
+The flash-sale module works only in its own Chrome window, on your seller account, and its files stay on this Mac (see [What stays on your computer](flash-sale-guide.md#what-stays-on-your-computer)). LiveCueDesk reads the module's state and product titles from it on this computer; product titles are not sent to phones and are not printed in the terminal.
+
+<a id="known-limits"></a>**Known limits.** The README lists the main ones. These are the longer versions and the ones it leaves out.
+
+- On a computer without Apple Silicon or an NVIDIA GPU, recognition can fall behind. Audio more than 60 seconds behind is dropped, oldest first, and the window shows how much.
+- Phone Viewing needs the phone to be on the same network. It uses plain http, so phones get no system notifications, and sound may stop when a phone locks.
+- Select and copy text from the window, or export a whole session from Records and System → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear above the captions and Clear Comments in the comment column remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
+- The terminal, the logs and the audit log are always in Chinese, whatever the interface language.
+- The flash-sale module runs on macOS only and with one dedicated Chrome sign-in. It depends on the LIVE Manager page as it looks now; when TikTok changes that page, it may stop finding buttons until it is updated.
+- Platform rules may not allow automated actions. Check them yourself before you use the flash-sale module; you use it at your own risk. Follow local laws, and do not rebroadcast or redistribute other people's content.
+
+<a id="credits"></a>**Credits and trademark.**
+
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and [mlx-whisper](https://github.com/ml-explore/mlx-examples): speech recognition
+- [TikTokLive](https://github.com/isaackogan/TikTokLive): viewer comments
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp): stream lookup
+- [FFmpeg](https://ffmpeg.org/): audio processing, including its RNNoise filter
+- [rnnoise-models](https://github.com/GregorR/rnnoise-models): the noise-reduction model (beguiling-drafter)
+- [Ollama](https://github.com/ollama/ollama), [Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2) and [TranslateGemma](https://ollama.com/library/translategemma): local translation
+
+TikTok is a trademark of its owner.
+
+<a id="readme-screenshots"></a>**About the screenshots and the demo.** The screenshots and the demo show made-up streams.

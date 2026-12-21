@@ -1151,8 +1151,8 @@
   // ZIP 安装的更新条上多一行：要复制到新文件夹的那几样（专家审查 I2；用户 10-22 选「先补说明，挪数据另外排期」）。
   // 设置、词表、审计日志（logs/，合规证据）、字幕记录都放在程序文件夹里，直接拿新解压的文件夹替换旧的，这些就
   // 一起没了。comment_guard 只列 local/ 和 marked/：它的 defaults/ 是随程序发的，整个文件夹盖过去会把新版本的
-  // 默认规则换回旧的。README「更新（ZIP 安装）」一节写的是同一份清单（tests/banner.test.mjs 两边比对）
-  var README_URL = "https://github.com/EM917/livecuedesk";
+  // 默认规则换回旧的。docs/install.md「Updating a zip install」一节写的是同一份清单（tests/banner.test.mjs 两边比对）
+  var INSTALL_DOC_URL = "https://github.com/EM917/livecuedesk/blob/main/docs/";
   var zipKeepNote = null;
 
   function showZipKeepNote(on) {
@@ -1165,7 +1165,7 @@
       zipKeepNote.className = "update-zip-note";
       var text = document.createElement("span");
       // profiles/、brands/ 只拷自己的 .txt：整个文件夹拷过去会把新版本自带的 *.example.txt 和 README 换成旧的
-      // （和 comment_guard 只列 local/、marked/、不碰 defaults/ 同一个道理；README「更新（ZIP 安装）」一节同样写法）
+      // （和 comment_guard 只列 local/、marked/、不碰 defaults/ 同一个道理；docs/install.md「Updating a zip install」一节同样写法）
       text.textContent = L("更新时不要直接替换旧文件夹：先把旧文件夹里的 settings.json、banned_terms.txt、" +
                            "glossary.txt，logs/、transcripts/、comment_guard/local/、comment_guard/marked/，" +
                            "以及 profiles/、brands/ 里你自己的 .txt 文件复制到新文件夹。",
@@ -1174,7 +1174,7 @@
                            "comment_guard/marked/ and your own .txt files in profiles/ and brands/ from the old " +
                            "folder into the new one.");
       var link = document.createElement("a");
-      link.href = README_URL + "#" + (UI_LANG === "en" ? "en" : "zh") + "-updating-zip";
+      link.href = INSTALL_DOC_URL + (UI_LANG === "en" ? "install.md#updating-zip" : "install.zh-CN.md#zh-updating-zip");
       link.target = "_blank";
       link.rel = "noopener";
       link.textContent = L("怎么更新", "How to Update");

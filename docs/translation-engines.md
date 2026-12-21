@@ -79,6 +79,18 @@ which loads it for one line and unloads it straight after.
 The measurements, tables and caveats are in
 [docs/engine-benchmarks.md](engine-benchmarks.md).
 
+## Where caption text goes
+
+*This section moved from the README (Translation engines, Privacy). The text is unchanged.*
+
+Captions for Spanish streams are what the app is tuned and tested on; other spoken languages can be picked in the Spoken language menu.
+
+Automatic checks whether Ollama on your computer has Hy-MT2 1.8B, then TranslateGemma, and uses Google's free endpoint if it finds neither. It never picks the 7B model.
+
+Speech recognition always runs on your computer. So do Hy-MT2 and TranslateGemma, and Don't Translate sends nothing out. Automatic looks for Hy-MT2 1.8B, then TranslateGemma, in Ollama on your computer. It looks when the app starts, when you pick Automatic again, and after the app itself starts Ollama or finishes downloading a model. If it finds one, captions stay on your computer. If it finds none (not installed, not running, not downloaded yet, only the 7B model installed, or the lookup timed out), it sends caption text to Google, and it does not look again if you start Ollama or download a model yourself while the app is open. To keep captions on your computer, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Captions → Translation Engine yourself: when they fail, the app shows only the original text and does not switch to Google on its own. If you start the app from the command line, `--translator gemma` picks TranslateGemma the same way. (If you pick a local engine whose model is not on this computer yet while Ollama is running, the app keeps using the previous engine until the model has downloaded, then switches. If you pick it during a live stream, the download starts after you stop. If the previous engine is Google, captions still go to Google until the switch.)
+
+With DeepL, Google or Claude, caption text goes to that provider. With an OpenAI-compatible API it goes to the server you set up, which can be your own. If your DeepL quota runs out, the app switches to a local model, or to Google when there is none, and the Translation Engine row says so. A switch to Google also puts a notice at the top of the window, and it stays there until you choose an engine again. With Claude, viewer comments and Retranslate requests go to Anthropic too.
+
 ## Glossaries
 
 Product names are where a general-purpose model goes wrong most often, and a

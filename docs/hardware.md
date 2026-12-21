@@ -50,7 +50,7 @@ five five-hour sessions. Records and System → Storage can delete them. See
 
 ## Minimum system and the window engine
 
-*In the README this text sat right under the Quick Start steps, so "above" means the Windows step there (the "publisher unknown" warning).*
+*In the README this text sat right under the Quick Start steps, so "above" means the Windows step there (the "publisher unknown" warning). Those steps are now in [Install and update](install.md).*
 
 The interface window itself is rendered by the system's built-in browser engine
 (WKWebView on macOS, WebView2 on Windows), not a bundled one. On macOS the

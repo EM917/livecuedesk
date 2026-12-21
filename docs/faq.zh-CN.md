@@ -275,7 +275,7 @@ Claude Sonnet 5.5，否则是最强的本地模型）；这个按钮按手机做
 弹幕只在当前翻译引擎是本地模型（Hy-MT2 1.8B 或 TranslateGemma）或 Claude 时
 翻译，用 Google、DeepL、OpenAI 或 7B 时面板只显示原文。用 Claude 时，弹幕由 Claude Haiku 5.5
 通过另一条连接翻译，并且先让字幕翻译，所以那条连接暂停不会拖慢字幕。弹幕翻译只用于显示，不进报警链路。连接签名经第三方服务，
-见[隐私与使用边界](../README.md#zh-privacy)。
+见[隐私与使用边界](../README.zh-CN.md#隐私)。
 审计日志里 `session_end.comment_fields` 只用数字记下有多少条弹幕带了各个账号字段，眼下也记账号等级、
 徽章这些候选字段（`level_has`、`level_hist`、`level_kinds`）；这些界面上都不显示。
 
@@ -323,3 +323,42 @@ false，或者启动时设 `TLT_API_PROBE=0`。详见抗故障一页的「每天
 
 **公司电脑无法安装或空间不足。** 首次安装约需 6 GB，并需访问 PyPI、Hugging Face、
 ollama.com 与 GitHub，各部分体积见「磁盘空间」一节。企业安全策略常会阻断上述访问。
+
+*下面这些条目是 README 缩短时移来的，原在「遇到问题」「隐私」「已知限制」「界面截图」「致谢与许可」里。正文没有改动，只调整了相对链接。*
+
+<a id="zh-update-now"></a>**「一键更新」启动不了，或者没做完。** 提示里写着哪里出了问题，多数时候下面有一条带「复制」按钮的命令，复制后在「终端」里运行，Windows 上在 PowerShell 里运行。如果提示列出了你改过的程序文件，这条命令会丢掉这些改动，改动是有意的就别运行。有三种情况提示里给的是下载页，没有命令：认不出新版本的标签，那个发布版本不在这份安装跟踪的分支上，或者那个分支上没有比你现在的版本更新的。正在监听时，这句话写在提示里，不给命令，程序继续用当前版本。提示说这次更新要换闪购的文件、闪购部分正开着的话，在专用 Chrome 里按 ⌘Q 退出，等几秒，再点「一键更新」。
+
+**「观众弹幕」面板是空的，或者只有原文。** 按这几条查：
+
+- 只有用 Hy-MT2 1.8B、TranslateGemma 或 Claude 时，弹幕才会翻译。
+- 只粘贴流地址的话没有弹幕，要粘贴直播间地址或 `@用户名`。
+
+**手机在微信里打开「手机同看」的链接，出现警告。** 微信里如果出现警告，点右上角的菜单，用浏览器打开。
+
+<a id="zh-what-the-app-contacts"></a>**程序会联系哪些地方，哪些留在我的电脑上？** 观众弹幕通过 TikTokLive 从 TikTok 获取，它的连接签名要经过第三方的 Euler Stream 服务。另外，程序会联系 TikTok 取直播流，联系 GitHub 查更新。组件和模型从 PyPI、Hugging Face、ollama.com 和 GitHub 下载。
+
+手机同看只在打开期间才在你的网络上开一个端口。手机看到的是字幕，看不到设置、文件路径、Cookie 和流地址。你用来开始、停止和改设置的程序窗口，只能在这台电脑上打开。
+
+闪购部分只在它自己的 Chrome 窗口里、在你的卖家账号上工作，它的文件留在这台 Mac 上（见[哪些留在你的电脑上](flash-sale-guide.zh-CN.md#哪些留在你的电脑上)）。LiveCueDesk 在这台电脑上从它那里读状态和商品标题；商品标题不发给手机，也不打在终端里。
+
+<a id="zh-known-limits"></a>**已知限制。** README 里列了主要几条；这里是更完整的写法，和 README 里没留下的几条。
+
+- 音频积压超过 60 秒，才会开始丢最旧的，窗口会显示丢了多少。
+- 手机同看只能在同一个局域网里用。它走的是普通 http，所以手机收不到系统通知，锁屏后声音可能会断。
+- 可以在窗口里选中文字复制，也可以在「记录与系统 → 字幕记录」导出整场。窗口保留最近 300 条字幕和 100 条弹幕，刷新后原样放回来；点「清空字幕」「清空弹幕」会连程序里存着的一起清掉，刷新后不会再回来，但这一场的字幕记录文件里还有。两颗按钮都要点两次：第一次点下去按钮变成「再点确认」，6 秒内再点一次才清空。之后才连上的手机，每类只看到最近 100 条。程序不会删除字幕记录，不再需要时请自己清理 `transcripts` 文件夹。
+- 终端、日志和审计日志一直是中文，不随界面语言变。
+- 闪购部分只在 macOS 上用，只有一个专用 Chrome 登录。它认的是 LIVE Manager 页面现在的样子；TikTok 改了页面，可能就找不到按钮，要等更新。
+- 平台规则可能不允许自动操作，用闪购部分之前请自己看清楚，风险自负。请遵守当地法律，不要转播或分发别人的内容。
+
+<a id="zh-credits"></a>**致谢和商标。**
+
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 和 [mlx-whisper](https://github.com/ml-explore/mlx-examples)：语音识别
+- [TikTokLive](https://github.com/isaackogan/TikTokLive)：观众弹幕
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp)：查找直播流地址
+- [FFmpeg](https://ffmpeg.org/)：音频处理，内置 RNNoise 降噪滤镜
+- [rnnoise-models](https://github.com/GregorR/rnnoise-models)：降噪模型（beguiling-drafter）
+- [Ollama](https://github.com/ollama/ollama)、[Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2) 和 [TranslateGemma](https://ollama.com/library/translategemma)：本地翻译
+
+TikTok 是其所有者的商标。
+
+<a id="zh-readme-screenshots"></a>**关于截图和演示。** 截图和演示动图里的直播都是虚构的。

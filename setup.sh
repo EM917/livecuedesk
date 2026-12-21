@@ -71,6 +71,6 @@ cat <<'EOF'
     brew install ollama && ollama pull translategemma:4b
     然后保持 ollama serve 在运行，工具会自动用它。
 
-详细说明见 README.md
+详细说明见 README.zh-CN.md
 ============================================================
 EOF

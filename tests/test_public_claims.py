@@ -67,7 +67,7 @@ def _hits(text):
 
 def _doc_files():
     docs = ["README.md", "README.zh-CN.md"]
-    docs += sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").glob("*.md")
+    docs += sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs").rglob("*.md")
                    if p.relative_to(ROOT).as_posix() not in MAINTAINER_DOCS)
     return docs
 
@@ -94,7 +94,8 @@ def test_词表自己认得出过头话_也放过否定句():
 def test_README_和对外文档_页面_不说过头话():
     docs = _doc_files()
     htmls = _html_files()
-    assert "README.md" in docs and "docs/faq.md" in docs and "web/index.html" in htmls, "没找到该扫的文件，检查本身坏了"
+    assert {"README.md", "README.zh-CN.md", "docs/faq.md", "docs/install.md", "docs/install.zh-CN.md",
+            "docs/architecture/mermaid.md"} <= set(docs) and "web/index.html" in htmls, "没找到该扫的文件，检查本身坏了"
     bad = []
     for rel in docs:
         text = (ROOT / rel).read_text(encoding="utf-8")

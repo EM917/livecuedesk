@@ -13,11 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.readme_parts import readme_part
-
 REPO = Path(__file__).resolve().parent.parent
-# README.md 是一页两种语言（英文在前，从 <a id="zh"> 起是中文）；"README.md#en" / "README.md#zh" 各取一半
-DOCS = ["README.md#en", "README.md#zh", "docs/engine-benchmarks.md",
+# README.md 是英文，README.zh-CN.md 是中文，各是一份文件
+DOCS = ["README.md", "README.zh-CN.md", "docs/engine-benchmarks.md",
         "docs/engine-benchmarks.zh-CN.md",
         # 从 README 搬出来的长节：同样的文字，同样要在 GitHub 上真的是加粗
         "docs/hardware.md", "docs/hardware.zh-CN.md",
@@ -28,6 +26,9 @@ DOCS = ["README.md#en", "README.md#zh", "docs/engine-benchmarks.md",
         "docs/banned-terms.md", "docs/banned-terms.zh-CN.md",
         "docs/comment-review.md", "docs/comment-review.zh-CN.md",
         "docs/faq.md", "docs/faq.zh-CN.md",
+        # README 缩短时新建或补进去的：安装和更新、闪购细节、开发说明
+        "docs/install.md", "docs/install.zh-CN.md", "docs/development.md",
+        "docs/flash-sale-guide.md", "docs/flash-sale-guide.zh-CN.md",
         "docs/architecture/mermaid.md", "docs/architecture/mermaid.zh-CN.md"]
 
 _CODE_SPAN = re.compile(r"(`+)(.+?)\1")
@@ -99,8 +100,6 @@ def bad_bold(text):
 
 
 def _read(name):
-    if name.startswith("README.md#"):
-        return readme_part(name.split("#", 1)[1])
     return (REPO / name).read_text(encoding="utf-8")
 
 
@@ -140,7 +139,7 @@ _OLD_PATH_DOCS = re.compile(
 
 def _old_path_files():
     # 闪购面板的用户脚本和启动器也扫（只读它们的字；闪购助手自己的「设置窗口」「重新设置」「settings.json」不带这些搭配，不命中）
-    files = ["README.md#en", "README.md#zh", "CLAUDE.md", "comment_guard/README.md",
+    files = ["README.md", "README.zh-CN.md", "CLAUDE.md", "comment_guard/README.md",
              "flash/launcher.mjs", "flash/tiktok-flash-sale-autoroll.user.js"]
     files += sorted(str(p.relative_to(REPO)) for p in (REPO / "docs").rglob("*.md"))
     return files

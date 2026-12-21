@@ -231,7 +231,7 @@ def _old_pip_decode(data, local_encoding):
 
 def _pip_files():
     """仓库里交给 pip -r / -c 的文件：从安装脚本、CI、程序代码和文档里的命令找出来，以后新加的一份自动算进来。"""
-    sources = [REPO / "setup.sh", REPO / "setup.ps1", REPO / "Start.bat", REPO / "main.py", REPO / "README.md",
+    sources = [REPO / "setup.sh", REPO / "setup.ps1", REPO / "Start.bat", REPO / "main.py", REPO / "README.md", REPO / "README.zh-CN.md",
                *sorted((REPO / ".github" / "workflows").glob("*.yml")),
                *sorted((REPO / "app").glob("*.py")), *sorted((REPO / "docs").glob("*.md"))]
     names = set()

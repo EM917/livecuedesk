@@ -7,7 +7,7 @@
 //       收起；一两行的变体不折叠、没有按钮；
 //   I8  status 带 paths 时每条路径是一行可复制的代码行（含空格的路径也整条复制），文字里那几行不再重复；
 //       没有 paths 时不从文字里猜路径；
-//   I2  ZIP 安装的更新条多一行：要复制到新文件夹的那几样，链接到 README 里同一份清单。
+//   I2  ZIP 安装的更新条多一行：要复制到新文件夹的那几样，链接到 docs/install*.md 里同一份清单。
 // 横幅文字本身（中英两套、分行）由 tests/test_browser_login.py 钉着；这里的样例照它的输出抄来（虚构路径）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +15,8 @@ import { readFileSync } from "node:fs";
 
 import { runDesktop, leftoverChinese } from "./desktop-dom.mjs";
 
-const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+// ZIP 安装怎么更新：README 不再放这一节，搬进了 docs/install.md 和 docs/install.zh-CN.md
+const installDoc = (name) => readFileSync(new URL("../docs/" + name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const style = readFileSync(new URL("../web/style.css", import.meta.url), "utf8");
 
 const ROOM = "https://www.tiktok.com/@luna_demo/live";
@@ -42,7 +43,7 @@ const TEXT = {
     // 没登录的那种：一段话，页面上 2 行
     short: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。借用浏览器里的 TikTok 登录时观察到——Chrome：能读取，没有 TikTok 登录 cookie（sessionid 等）。在 Chrome（或 Safari）里登录 TikTok 后再试。想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来（中间空格隔开），一次约两周有效。",
     more: "显示全部步骤", less: "收起", copy: "复制", copied: "已复制", selected: "已选中，按 ⌘C",
-    zipAnchor: "zh-updating-zip", howTo: "怎么更新",
+    zipAnchor: "zh-updating-zip", zipDoc: "install.zh-CN.md", howTo: "怎么更新",
     // app/pipeline.py 流自然断开时的 status；识别排空期间字幕照常上屏，翻译失败横幅可能在这时顶出来
     reconnect: "直播流中断，正在重连…",
     // 专家审查 U4 改过：不猜原因、写明先点「停止」（tests/translate-fail-banner.test.mjs 钉着文字本身）
@@ -71,7 +72,7 @@ const TEXT = {
     lead: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream.",
     short: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream. Looked for a TikTok sign-in in your browsers. Chrome: readable, but no TikTok sign-in cookie (sessionid or similar). Sign in to TikTok in Chrome (or Safari), then try again. To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks.",
     more: "Show All Steps", less: "Hide", copy: "Copy", copied: "Copied", selected: "Selected. Press ⌘C",
-    zipAnchor: "en-updating-zip", howTo: "How to Update",
+    zipAnchor: "updating-zip", zipDoc: "install.md", howTo: "How to Update",
     reconnect: "The stream was interrupted. Reconnecting…",
     transFail: "The last several captions couldn’t be translated, so captions show the original text. " +
       "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
@@ -82,7 +83,7 @@ const TEXT = {
   },
 };
 
-// 要复制到新文件夹的那几样（web/app.js showZipKeepNote；README「更新（ZIP 安装）」一节列的是同一份）
+// 要复制到新文件夹的那几样（web/app.js showZipKeepNote；docs/install.md「Updating a zip install」一节列的是同一份）
 const KEEP = ["settings.json", "banned_terms.txt", "glossary.txt", "logs/", "transcripts/", "profiles/", "brands/",
               "comment_guard/local/", "comment_guard/marked/"];
 
@@ -416,7 +417,7 @@ for (const lang of ["zh", "en"]) {
   });
 
   // ---- I2 ----------------------------------------------------------------------------------------------
-  test(lang + "：ZIP 安装的更新条写明要复制到新文件夹的几样，并链到 README 里同一份清单（I2）", () => {
+  test(lang + "：ZIP 安装的更新条写明要复制到新文件夹的几样，并链到安装文档里同一份清单（I2）", () => {
     const page = runDesktop(lang);
     hello(page);
     page.push({ type: "update_available", version: "9.9.9", can_auto: false, url: "https://example.invalid/dl" });
@@ -426,18 +427,20 @@ for (const lang of ["zh", "en"]) {
     assert.equal(shown(note), true);
     for (const name of KEEP) assert.ok(note.textContent.includes(name), name);
     assert.ok(note.textContent.includes(lang === "zh" ? "不要直接替换旧文件夹" : "Don’t replace the old folder"));
-    // profiles/、brands/ 只拷自己的 .txt（整个文件夹拷过去会把新版本自带的 *.example.txt 换成旧的），和 README 同一说法
+    // profiles/、brands/ 只拷自己的 .txt（整个文件夹拷过去会把新版本自带的 *.example.txt 换成旧的），和安装文档同一说法
     const ownTxt = lang === "zh" ? "profiles/、brands/ 里你自己的 .txt" : "your own .txt files in profiles/ and brands/";
     assert.ok(note.textContent.includes(ownTxt), note.textContent);
     const link = note.children.find((el) => el.tagName === "A");
     assert.equal(link.textContent, W.howTo);
-    assert.equal(link.href, "https://github.com/EM917/livecuedesk#" + W.zipAnchor);
+    assert.equal(link.href, "https://github.com/EM917/livecuedesk/blob/main/docs/" + W.zipDoc + "#" + W.zipAnchor);
     assert.equal(link.target, "_blank");
-    // README 里真有这个锚点，那一节列的是同一份清单，并写明审计日志在 logs/
-    const at = readme.indexOf('<a id="' + W.zipAnchor + '"></a>');
-    assert.ok(at > 0, "README 缺锚点 " + W.zipAnchor);
-    const section = readme.slice(at, readme.indexOf("\n<a id=", at + 10));
-    for (const name of KEEP) assert.ok(section.includes("`" + name.replace(/\/$/, "") ), name + " 不在 README 那一节");
+    // 安装文档里真有这个锚点，那一节列的是同一份清单，并写明审计日志在 logs/
+    const doc = installDoc(W.zipDoc);
+    const at = doc.indexOf('<a id="' + W.zipAnchor + '"></a>');
+    assert.ok(at > 0, W.zipDoc + " 缺锚点 " + W.zipAnchor);
+    const end = doc.indexOf("\n<a id=", at + 10);
+    const section = doc.slice(at, end < 0 ? undefined : end);
+    for (const name of KEEP) assert.ok(section.includes("`" + name.replace(/\/$/, "") ), name + " 不在 " + W.zipDoc + " 那一节");
     assert.ok(section.includes(lang === "zh" ? "审计日志" : "audit log"));
     // 能一键更新的安装：这一行收起
     page.push({ type: "update_available", version: "9.9.10", can_auto: true, url: "https://example.invalid/rel" });

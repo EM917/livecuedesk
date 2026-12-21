@@ -29,7 +29,6 @@ from app.i18n import CJK, L
 from app.pipeline import Pipeline, browser_only_message
 from tests.helpers import run
 from tests.i18n_rules import EN_CAUSAL, EN_LABELS, ZH_CAUSAL
-from tests.readme_parts import readme_part
 
 SENTINEL = "S3NTINEL-c00kie-VALUE-9f2e"
 GUESSED_LABELS = ("年龄", "限流", "封禁", "多半")
@@ -1390,16 +1389,15 @@ def test_bundle_relaunch_passes_the_launch_python_along(tmp_path, monkeypatch):
 
 
 def _doc_text(name):
-    """"README.md#en" / "README.md#zh" 取 README 的一半（一页两种语言）；其余是仓库里的文件。"""
-    if name.startswith("README.md#"):
-        return readme_part(name.split("#", 1)[1])
     return (REPO / name).read_text(encoding="utf-8")
 
 
-# 完全磁盘访问怎么加：README 每种语言各有一份短的，FAQ 文档里有完整的（长节搬到了 docs/）
-@pytest.mark.parametrize("name", ["docs/faq.md", "docs/faq.zh-CN.md", "README.md#en", "README.md#zh"])
+# 完全磁盘访问怎么加：完整的步骤只在 FAQ 文档里（README 缩短时，这一大段搬进了 docs/faq*.md）；
+# 两份 README 里不许再出现「加 LiveCueDesk」这种说法，FAQ 里还要有 cannot_decrypt 和 ⌘⇧G 的手动备用步骤
+@pytest.mark.parametrize("name", ["docs/faq.md", "docs/faq.zh-CN.md", "README.md", "README.zh-CN.md"])
 def test_readme_does_not_tell_the_operator_to_add_the_bundle(name):
     text = _doc_text(name)
     assert 'add "LiveCueDesk"' not in text
     assert "加入「LiveCueDesk」" not in text
-    assert "cannot_decrypt" in text and "⌘⇧G" in text
+    if name.startswith("docs/faq"):
+        assert "cannot_decrypt" in text and "⌘⇧G" in text

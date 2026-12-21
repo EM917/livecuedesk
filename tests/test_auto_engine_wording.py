@@ -16,13 +16,14 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 # (文件, 语言, 定位用的正则：命中的那一行 / 那一句就是要查的单位)
+# README 缩短以后，首页只剩引擎表那一行；「自动先查谁」「查不到走 Google」的句子搬进了翻译引擎文档的「字幕文本发到哪」一节
 SPOTS = [
     ("README.md", "en", r"^\| Automatic \(default\)"),
-    ("README.md", "en", r"^Automatic checks whether Ollama"),
-    ("README.md", "en", r"If it finds none"),
-    ("README.md", "zh", r"^\| 自动（默认）"),
-    ("README.md", "zh", r"^「自动」先查本机 Ollama"),
-    ("README.md", "zh", r"把字幕文本发给 Google"),
+    ("README.zh-CN.md", "zh", r"^\| 自动（默认）"),
+    ("docs/translation-engines.md", "en", r"^Automatic checks whether Ollama"),
+    ("docs/translation-engines.md", "en", r"If it finds none"),
+    ("docs/translation-engines.zh-CN.md", "zh", r"^「自动」先查本机 Ollama"),
+    ("docs/translation-engines.zh-CN.md", "zh", r"把字幕文本发给 Google"),
     ("docs/translation-engines.md", "en", r"^\| `auto` \(default\)"),
     ("docs/translation-engines.zh-CN.md", "zh", r"^\| `auto`（默认）"),
     ("docs/faq.md", "en", r"which `auto` uses"),
@@ -42,13 +43,14 @@ BANNED = re.compile(
 # 包不住的话：「查不到」「超时」「只装了 7B」都会走 Google，所以不能写成一定、总是留在本机
 ABSOLUTE = re.compile(r"一定|总是|绝不|\balways\b|\bguaranteed\b|\bnever\b(?! (?:picks|selected)\b)", re.I)
 
-# 隐私段要写全：每一项 = (锚点那一句, 这一句里还必须有的（几样都要）, 这一句里不许有的或 None)
+# 隐私段要写全（现在在翻译引擎文档的「字幕文本发到哪」一节里）：每一项 = (锚点那一句, 这一句里还必须有的（几样都要）, 这一句里不许有的或 None)
 # TranslateGemma 设置里选不到，只能命令行 --translator gemma 选：不许写成在设置里选
 PRIVACY_PARTS = {
     "en": [
         (r"^It looks when the app starts", (r"pick Automatic again",), None),
         (r'pick "Local Hy-MT2 1\.8B" or "Local Hy-MT2 7B"', (r"does not switch to Google",),
-         r"Settings\b[^;:]*TranslateGemma|TranslateGemma[^;:]*\bSettings\b"),
+         r"Settings\b[^;:]*TranslateGemma|TranslateGemma[^;:]*\bSettings\b"
+         r"|TranslateGemma[^;:]*Translation Engine|Translation Engine[^;:]*TranslateGemma"),
         # 改选了本机还没有模型的本地引擎：模型下好之前仍用原来的引擎；直播中改选的，停止后才下载
         (r"^\(If you pick a local engine whose model",
          (r"not on this computer yet", r"while Ollama is running", r"previous engine",
@@ -61,7 +63,7 @@ PRIVACY_PARTS = {
     "zh": [
         (r"「自动」会在本机 Ollama 里查", (r"程序启动.*重新选「自动」",), None),
         (r"自己选「本地 Hy-MT2 1\.8B」或「本地 Hy-MT2 7B」", (r"不会自己改走 Google",),
-         r"设置里[^；;]*TranslateGemma"),
+         r"设置里[^；;]*TranslateGemma|TranslateGemma[^；;]*翻译引擎|翻译引擎[^；;]*TranslateGemma"),
         (r"^（改选一个本机还没有模型", (r"Ollama 正在运行", r"模型下好之前", r"原来的引擎"), None),
         (r"原来用的是 Google 的话", (r"仍会发给 Google", r"换上之前"), None),
         (r"直播中改选的", (r"停止后",), None),
@@ -122,7 +124,7 @@ def test_自动引擎说明写到查不到就走Google(rel, lang, pattern):
     _check((ROOT / rel).read_text(encoding="utf-8"), rel, lang, pattern)
 
 
-@pytest.mark.parametrize("rel,lang", [("README.md", "en"), ("README.md", "zh")])
+@pytest.mark.parametrize("rel,lang", [("docs/translation-engines.md", "en"), ("docs/translation-engines.zh-CN.md", "zh")])
 def test_隐私段写全了何时查和怎样保证不出本机(rel, lang):
     _check_privacy((ROOT / rel).read_text(encoding="utf-8"), rel, lang)
 
@@ -259,3 +261,16 @@ def test_检查本身_隐私段把TranslateGemma写成设置里能选的会红()
         _check_privacy(PRIVACY_EN.replace('7B" in Settings', '7B" or TranslateGemma in Settings'), "x", "en")
     with pytest.raises(AssertionError, match="TranslateGemma"):
         _check_privacy(PRIVACY_ZH.replace("或「本地 Hy-MT2 7B」，", "或「本地 Hy-MT2 7B」、TranslateGemma，"), "x", "zh")
+
+
+def test_检查本身_隐私段把TranslateGemma写成翻译引擎菜单里能选的也会红():
+    # 引擎菜单现在叫「Captions → Translation Engine」「字幕 → 翻译引擎」，不再叫 Settings / 设置：同一个错写法换了菜单名也要拦住
+    en = PRIVACY_EN.replace("in Settings yourself", "in Captions → Translation Engine yourself")
+    zh = PRIVACY_ZH.replace("就在设置里自己选", "就在「字幕 → 翻译引擎」里自己选")
+    assert en != PRIVACY_EN and zh != PRIVACY_ZH            # 防空转
+    _check_privacy(en, "x", "en")                            # 没改之前是过的
+    _check_privacy(zh, "x", "zh")
+    with pytest.raises(AssertionError, match="TranslateGemma"):
+        _check_privacy(en.replace('7B" in Captions', '7B" or TranslateGemma in Captions'), "x", "en")
+    with pytest.raises(AssertionError, match="TranslateGemma"):
+        _check_privacy(zh.replace("或「本地 Hy-MT2 7B」，", "或「本地 Hy-MT2 7B」、TranslateGemma，"), "x", "zh")

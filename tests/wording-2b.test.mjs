@@ -39,12 +39,19 @@ test("断线那一句：中文第一句以句号收，Mac 和英文同一种写�
   assert.ok(!APP.includes("请重新打开：") && !APP.includes("macOS 双击"));
 });
 
-test("说明文档：闪购那一页的标题和 README 两处链接文字写「卡片 / card」，不再写按钮 / button", () => {
+test("说明文档：闪购那一页的标题和闪购使用说明里两处链接文字写「卡片 / card」，不再写按钮 / button", () => {
   const doc = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
   assert.match(doc("docs/flash-sale-console.md"), /^# The Flash Sale card\n/);
   assert.match(doc("docs/flash-sale-console.zh-CN.md"), /^# 「闪购」卡片\n/);
-  const readme = doc("README.md");
-  assert.ok(readme.includes("[the Flash Sale card in the console](docs/flash-sale-console.md)"));
-  assert.ok(readme.includes("[中控里的「闪购」卡片](docs/flash-sale-console.zh-CN.md)"));
-  assert.doesNotMatch(readme, /Flash Sale button in the console|中控里的「闪购」按钮/);
+  // README 缩短以后，这两处链接跟着「更多」那一行搬进了闪购使用说明（README 里只剩一条指向使用说明的链接）
+  const guideEn = doc("docs/flash-sale-guide.md");
+  const guideZh = doc("docs/flash-sale-guide.zh-CN.md");
+  assert.ok(guideEn.includes("[the Flash Sale card in the console](flash-sale-console.md)"));
+  assert.ok(guideZh.includes("[中控里的「闪购」卡片](flash-sale-console.zh-CN.md)"));
+  for (const p of ["README.md", "README.zh-CN.md", "docs/flash-sale-guide.md", "docs/flash-sale-guide.zh-CN.md"]) {
+    assert.doesNotMatch(doc(p), /Flash Sale button in the console|中控里的「闪购」按钮/, p);
+  }
+  // 两份 README 各有一条链接指到闪购使用说明，链接文字就是文档的名字
+  assert.ok(doc("README.md").includes("[the flash-sale guide](docs/flash-sale-guide.md)"));
+  assert.ok(doc("README.zh-CN.md").includes("[闪购上手](docs/flash-sale-guide.zh-CN.md)"));
 });

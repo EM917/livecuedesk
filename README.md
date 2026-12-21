@@ -62,7 +62,7 @@ Speech recognition always runs on your computer. Whether caption text leaves you
 | Local Hy-MT2 7B | On your computer. Separate download, about 16 GB of RAM | Nowhere | No |
 | DeepL | DeepL's servers | DeepL | Yes |
 | Claude | Anthropic's servers | Anthropic, with viewer comments and Retranslate requests | Yes |
-| OpenAI-compatible API | The server you set up, which can be your own | That server | Yes |
+| OpenAI-compatible API | OpenAI's servers, or another server set with OPENAI_BASE_URL (can be your own) | OpenAI, or that server | Yes |
 | Google (free) | Google's servers | Google | No |
 | Don't Translate | Nothing runs | Nowhere | No |
 
@@ -85,7 +85,7 @@ During a session, a small window stays on top of other apps and shows the latest
 
 ## Comment Review
 
-Marks four kinds of viewer comments: insults and threats, fake-product claims and calls to report, flooding, and attempts to pull viewers to another stream or shop. A clear match gets a red bar. An unsure one gets a yellow bar.
+Marks four kinds of viewer comments: insults and threats, fake-product claims and calls to report, flooding, and attempts to pull viewers to another stream or shop. A match on a rule you have confirmed gets a red bar; anything else gets a yellow bar. Most shipped rules stay yellow until you confirm them.
 
 It only marks. It cannot delete comments or mute anyone. The rules run on your computer, and it is on by default. To confirm rules or mark viewers, see [Comment Review](docs/comment-review.md).
 
@@ -114,10 +114,10 @@ What it won't do:
 - It won't change or type prices.
 - It won't add products, and it won't touch the first products in the list (2 by default) or products you unticked.
 - It won't click other pop-ups or solve captchas. It pauses and waits for you.
-- It won't act before you approve. Each kind of action above waits for your approval on its panel.
+- It won't set up, start, confirm or publish anything before you approve. Each kind of action above waits for your approval on its panel.
 - It won't run unattended forever. It stops at the cut-off time you set, at the next 06:00, after 16 hours, or when the signed-in account changes.
 
-From LiveCueDesk you can only Start, Stop and Resume the module. Approving is done on the module's own panel. Its sign-in, settings and run log stay on your Mac.
+From LiveCueDesk you can only open the module and Start, Stop or Resume it. Approving is done on the module's own panel. Its sign-in, settings and run log stay on your Mac.
 
 For the panel, approvals and troubleshooting, see [the flash-sale guide](docs/flash-sale-guide.md).
 

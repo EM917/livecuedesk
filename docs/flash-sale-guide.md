@@ -81,7 +81,7 @@ Approvals are recorded under the TikTok account signed in at the time. They expi
 
 **Cut-Off Time:** after it, the module no longer sets up sales, clicks Start or publishes giveaways; sales already running finish as usual.
 
-**When it stops by itself:** at the next 06:00 after Start, after 16 hours, when the signed-in account changes, when the Mac slept or the page hung for 10 minutes, if it never saw signs of a live stream within 3 hours of Start, or if it saw none for 30 minutes after it last did (60 minutes while the list or page is not in a normal state). It sounds an alert; click ▶ Start to carry on. A product that fails 3 times in a row is no longer restarted automatically; 5 failures in a row pause the run.
+**When it stops by itself:** at the next 06:00 after Start, after 16 hours, when the signed-in account changes, when the Mac slept or the page hung for 10 minutes, if it never saw signs of a live stream within 3 hours of Start, or if it saw none for 30 minutes after it last did (60 minutes while the list or page is not in a normal state). It sounds an alert; click ▶ Start to carry on. A product that fails 3 times in a row is no longer restarted automatically; 5 failures in a row, counted over all products together, pause the run.
 
 ## 6. The panel
 

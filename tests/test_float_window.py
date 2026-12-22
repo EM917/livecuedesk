@@ -4,6 +4,7 @@
 去抖定时器用能手动触发的假 Timer。不 import webview（CI 没装），也不开任何真窗口。
 """
 import math
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -654,6 +655,130 @@ def test_main_hands_the_float_host_the_data_keeping_create_window():
     first = call.args[0]
     assert isinstance(first, ast.Call) and getattr(first.func, "id", None) == "keep_website_data"
     assert [getattr(a, "id", None) for a in first.args] == ["webview"]
+
+
+# ---- 别的软件全屏时也看得到：只把浮窗换成面板类（macOS） ----------------------------------------
+
+class PlainHost:
+    pass
+
+
+class PanelHost:
+    pass
+
+
+def fake_browser_view(fail=None):
+    """pywebview 的 cocoa.BrowserView：__init__ 里用类属性 WindowHost 造原生窗口。记下每次用的是哪个类。"""
+    class BrowserView:
+        WindowHost = PlainHost
+        used = []
+
+        def __init__(self, window):
+            BrowserView.used.append(BrowserView.WindowHost)
+            if fail is not None:
+                raise fail
+            self.pywebview_window = window
+
+    return BrowserView
+
+
+def install(browser_view, **extra):
+    args = {"platform": "darwin", "version": "6.2.1", "panel_class": lambda: PanelHost}
+    args.update(extra)
+    return fw.install_mac_float_panel(browser_view=browser_view, **args)
+
+
+@pytest.mark.parametrize("url, panel", [
+    ("http://127.0.0.1:8765/float", True),
+    ("http://127.0.0.1:8770/float?solid=0", True),
+    ("/float?solid=1", True),
+    ("http://127.0.0.1:8765", False),
+    ("http://127.0.0.1:8765/", False),
+    ("http://127.0.0.1:8765/floating", False),
+    ("http://127.0.0.1:8765/float/more", False),
+    ("http://127.0.0.1:8765/?next=/float", False),
+    (None, False),
+])
+def test_only_the_window_whose_path_is_float_gets_the_panel_class(url, panel):
+    view = fake_browser_view()
+    assert install(view) is True
+    window = SimpleNamespace(original_url=url, title="浮窗")
+    made = view(window)
+    assert view.used == [PanelHost if panel else PlainHost]
+    assert view.WindowHost is PlainHost and made.pywebview_window is window
+
+
+def test_the_window_host_is_put_back_when_building_the_window_raises():
+    boom = RuntimeError("boom")
+    view = fake_browser_view(fail=boom)
+    assert install(view) is True
+    with pytest.raises(RuntimeError) as caught:
+        view(SimpleNamespace(original_url="http://x/float"))
+    assert caught.value is boom
+    assert view.used == [PanelHost] and view.WindowHost is PlainHost
+
+
+def test_installing_the_panel_twice_wraps_once():
+    view = fake_browser_view()
+    assert install(view) is True
+    wrapped = view.__init__
+    assert install(view) is True
+    assert view.__init__ is wrapped
+
+
+@pytest.mark.parametrize("extra", [{"platform": "win32"}, {"platform": "linux"}])
+def test_other_platforms_get_no_panel_and_no_warning(extra, capsys):
+    view = fake_browser_view()
+    original = view.__init__
+    assert install(view, **extra) is False
+    assert view.__init__ is original and capsys.readouterr().out == ""
+
+
+def _no_panel():
+    raise ImportError("no AppKit")
+
+
+@pytest.mark.parametrize("extra", [{"version": "5.4"}, {"version": "7.0"}, {"version": ""},
+                                   {"panel_class": _no_panel}])
+def test_a_step_that_fails_leaves_pywebview_alone_and_says_so_once(extra, capsys):
+    view = fake_browser_view()
+    original = view.__init__
+    assert install(view, **extra) is False
+    assert view.__init__ is original and view.WindowHost is PlainHost
+    out = capsys.readouterr().out
+    assert out.count("[警告] 浮窗没能换成面板窗口") == 1 and len(out.splitlines()) == 1
+
+
+def test_a_browser_view_without_window_host_or_init_is_left_alone(capsys):
+    class NoHost:
+        def __init__(self, window):
+            pass
+
+    class NoInit:
+        WindowHost = PlainHost
+
+    for view in (NoHost, NoInit):
+        before = dict(view.__dict__)
+        assert install(view) is False
+        assert dict(view.__dict__) == before
+    assert capsys.readouterr().out.count("[警告] 浮窗没能换成面板窗口") == 2
+
+
+def test_a_cocoa_backend_that_cannot_be_imported_only_warns(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "webview", None)          # import webview... 直接 ImportError
+    monkeypatch.setitem(sys.modules, "webview.platforms", None)
+    assert fw.install_mac_float_panel(platform="darwin", version="6.2.1",
+                                      panel_class=lambda: PanelHost) is False
+    assert "[警告] 浮窗没能换成面板窗口" in capsys.readouterr().out
+
+
+def test_main_installs_the_panel_before_the_float_host_exists():
+    ast, tree = _main_tree()
+    calls = {name: [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call)
+                    and getattr(n.func, "id", None) == name]
+             for name in ("install_mac_float_panel", "FloatWindowHost")}
+    assert len(calls["install_mac_float_panel"]) == 1
+    assert calls["install_mac_float_panel"][0] < calls["FloatWindowHost"][0]
 
 
 # ---- 建窗 ---------------------------------------------------------------------------------

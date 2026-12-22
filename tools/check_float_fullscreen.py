@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""手动的真机检查（只在 macOS）：别的程序全屏时，浮窗还在不在屏幕上。不进自动测试。
+
+    python3 -B tools/check_float_fullscreen.py        # 在仓库根目录，用装了 pywebview 的那个 python
+
+会占用屏幕十几秒：开一个最小的 pywebview 程序（主窗口 + 走 FloatWindowHost 建的浮窗，装的是
+app/float_window.py 里真的那个钩子），再开一扇假装「别的程序在全屏」的黑窗口进系统全屏，数这时浮窗
+在不在屏幕上。页面是本机临时端口上的两张静态页；不读也不写 settings.json，不出声。
+
+打印「在」或「不在」。退出码：0 在；1 不在；2 这次没测成（直播闸不空、浮窗没开出来、全屏窗口没出现）。
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))           # python -I 下仓库根不在 sys.path 里
+
+from app.stdio import harden_stdio     # noqa: E402
+
+harden_stdio()
+
+AVOID_PORTS = (range(8765, 8775), range(8790, 8800), range(9333, 9339))
+FULLSCREEN_HOLD = 7.0
+APP_LIFETIME = 45.0
+
+
+class Pages(BaseHTTPRequestHandler):
+    def do_GET(self):
+        name = "float" if self.path.split("?")[0] == "/float" else "main"
+        body = ("<!doctype html><meta charset=utf-8><body style='background:#101218;color:#fff;"
+                "font:24px sans-serif'>{}</body>".format(name)).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def serve():
+    while True:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Pages)
+        if not any(server.server_port in ports for ports in AVOID_PORTS):
+            break
+        server.server_close()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def run_app(base_url, out):
+    """子进程：最小的 pywebview 程序。浮窗显示出来后把它的窗口号写进 out。"""
+    threading.Timer(APP_LIFETIME, lambda: os._exit(0)).start()
+    import AppKit
+    import webview
+
+    from app import float_window as fw
+
+    installed = fw.install_mac_float_panel()
+    host = fw.FloatWindowHost(fw.keep_website_data(webview), base_url,
+                              screens=fw.screens_from_webview(webview),
+                              load=lambda: {}, save=lambda key, value: None)
+
+    def worker():
+        time.sleep(1.0)
+        host.request_open()
+        deadline = time.time() + 15
+        while not host.is_open() and time.time() < deadline:
+            time.sleep(0.2)
+        if not host.is_open():
+            return
+        time.sleep(0.5)
+        native = host._window.native
+        state = {"installed": installed, "number": int(native.windowNumber()),
+                 "class": str(native.className()), "panel": bool(native.isKindOfClass_(AppKit.NSPanel))}
+        with open(out + ".tmp", "w") as fh:
+            json.dump(state, fh)
+        os.replace(out + ".tmp", out)
+
+    webview.create_window("float-check", base_url, width=700, height=420)
+    webview.start(worker)
+
+
+def run_fullscreen_host():
+    """子进程：一扇黑窗口进系统全屏，停几秒再退出全屏、退出。"""
+    threading.Timer(FULLSCREEN_HOLD + 12, lambda: os._exit(0)).start()
+    import AppKit
+    from PyObjCTools import AppHelper
+
+    app = AppKit.NSApplication.sharedApplication()
+    app.setActivationPolicy_(0)
+    win = AppKit.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+        AppKit.NSMakeRect(200, 200, 700, 420), 1 | 2 | 4 | 8, 2, False)
+    win.setTitle_("fullscreen-check")
+    win.setReleasedWhenClosed_(False)
+    win.setBackgroundColor_(AppKit.NSColor.blackColor())
+    win.setCollectionBehavior_(1 << 7)      # 可以自己进全屏
+    win.makeKeyAndOrderFront_(None)
+    app.activateIgnoringOtherApps_(True)
+    AppHelper.callLater(0.8, lambda: win.toggleFullScreen_(None))
+    AppHelper.callLater(0.8 + FULLSCREEN_HOLD, lambda: win.toggleFullScreen_(None))
+    AppHelper.callLater(0.8 + FULLSCREEN_HOLD + 2.5, lambda: os._exit(0))
+    AppHelper.runEventLoop()
+
+
+def onscreen():
+    import Quartz
+    return Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly,
+                                             Quartz.kCGNullWindowID) or []
+
+
+def check(folder):
+    import AppKit
+
+    out = os.path.join(folder, "float.json")
+    screen = AppKit.NSScreen.screens()[0].frame().size
+    server = serve()
+    base_url = "http://127.0.0.1:{}".format(server.server_port)
+    me = [sys.executable, "-B", os.path.abspath(__file__)]
+    children = []
+    try:
+        app = subprocess.Popen(me + ["--app", base_url, out], stdout=subprocess.DEVNULL)
+        children.append(app)
+        deadline = time.time() + 25
+        while not os.path.exists(out) and app.poll() is None and time.time() < deadline:
+            time.sleep(0.3)
+        if not os.path.exists(out):
+            print("没测成：浮窗没开出来")
+            return 2
+        with open(out) as fh:
+            state = json.load(fh)
+        print("钩子装上 {installed}，浮窗的窗口类 {class}，是面板 {panel}".format(**state))
+
+        def float_visible():
+            return any(w.get("kCGWindowNumber") == state["number"] for w in onscreen())
+
+        time.sleep(1.5)
+        if not float_visible():
+            print("没测成：全屏之前浮窗就不在屏幕上")
+            return 2
+        host = subprocess.Popen(me + ["--fullscreen-host"], stdout=subprocess.DEVNULL)
+        children.append(host)
+
+        def host_is_full():
+            # 带刘海的屏幕上全屏窗口比屏幕矮一条，高度留 80 的余量
+            return any(w.get("kCGWindowOwnerPID") == host.pid
+                       and w["kCGWindowBounds"]["Width"] >= screen.width
+                       and w["kCGWindowBounds"]["Height"] >= screen.height - 80 for w in onscreen())
+
+        deadline = time.time() + 8
+        while not host_is_full() and time.time() < deadline:
+            time.sleep(0.2)
+        time.sleep(2.5)
+        if not host_is_full():
+            print("没测成：全屏窗口没出现")
+            return 2
+        visible = float_visible()
+        print("全屏时浮窗：{}".format("在" if visible else "不在"))
+        try:
+            host.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            pass
+        return 0 if visible else 1
+    finally:
+        for child in children:       # 只停自己起的这两个
+            if child.poll() is None:
+                child.terminate()
+        server.shutdown()
+        server.server_close()
+
+
+def main(argv):
+    if sys.platform != "darwin":
+        print("没测成：只在 macOS 上做这个检查")
+        return 2
+    if argv[:1] == ["--app"]:
+        run_app(argv[1], argv[2])
+        return 0
+    if argv[:1] == ["--fullscreen-host"]:
+        run_fullscreen_host()
+        return 0
+    gate = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "tools" / "livecheck.py")],
+                          capture_output=True, text=True)
+    if gate.stdout.strip() != "idle":
+        print("没测成：直播闸不空")
+        return 2
+    with tempfile.TemporaryDirectory() as folder:
+        return check(folder)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

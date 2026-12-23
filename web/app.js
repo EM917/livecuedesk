@@ -1455,10 +1455,10 @@
       setStatus({
         state: "offline",
         detail: gone
-          ? L("超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开。Mac 双击「TikTok Live Translator.app」，" +
+          ? L("超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开。Mac 双击「LiveCueDesk.app」，" +
               "Windows 双击「Start.bat」。",
               "No connection to the app’s local service for over 20 seconds. If the app has quit, reopen it. " +
-              "On Mac, double-click TikTok Live Translator.app. On Windows, double-click Start.bat.")
+              "On Mac, double-click LiveCueDesk.app. On Windows, double-click Start.bat.")
           : stickyOfflineDetail,
       });
       var delay = Math.min(5000, 700 * Math.pow(2, retries++));

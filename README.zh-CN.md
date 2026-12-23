@@ -40,7 +40,7 @@ LiveCueDesk 是给直播运营用的桌面程序。贴上直播间地址，点�
 1. 在[最新发布](https://github.com/EM917/livecuedesk/releases/latest)里下载 `Source code (zip)` 并解压。
 2. 安装 [Python](https://www.python.org/downloads/) 3.10 或更新的版本。
 3. 安装 [Ollama](https://ollama.com/download) 并打开一次。不装的话，程序改用 Google 翻译，字幕文本会发送给 Google。
-4. 启动程序。macOS 双击 `TikTok Live Translator.app`（文件还沿用旧名字）；Windows 双击 `Start.bat`。
+4. 启动程序。macOS 双击 `LiveCueDesk.app`；Windows 双击 `Start.bat`。
 5. 贴上直播间地址或 `@用户名`，点「开始翻译」。
 
 第一次启动要几分钟，会从 PyPI、Hugging Face 和 GitHub 下载运行环境和模型。连不上这些网站的网络装不了。

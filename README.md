@@ -40,7 +40,7 @@ Requires macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The
 1. Download `Source code (zip)` from the [latest release](https://github.com/EM917/livecuedesk/releases/latest) and unzip it.
 2. Install [Python](https://www.python.org/downloads/) 3.10 or newer.
 3. Install [Ollama](https://ollama.com/download) and open it once. Without Ollama, the app translates through Google, which sends caption text to Google.
-4. Start the app. On macOS, double-click `TikTok Live Translator.app` (the file still has its earlier name). On Windows, double-click `Start.bat`.
+4. Start the app. On macOS, double-click `LiveCueDesk.app`. On Windows, double-click `Start.bat`.
 5. Paste a live link or `@username` and click Start.
 
 The first launch takes a few minutes. It downloads software and models from PyPI, Hugging Face and GitHub. A network that blocks those sites stops the install.

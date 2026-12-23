@@ -10,7 +10,7 @@
 2. 从 [python.org](https://www.python.org/downloads/) 装 Python 3.10 或更新的版本，安装选项保持默认。找不到 Python 3.10 或更新的版本时，启动程序会打开下载页。
 3. 装 [Ollama](https://ollama.com/download)（免费的，在你电脑上运行模型的软件），装完打开一次。Windows 上安装包约 1.5 GB，需要管理员权限。程序启动后会让 Ollama 下载翻译模型 Hy-MT2 1.8B（约 1 GB）。不装 Ollama 也能用，翻译会改走 Google 的免费接口，字幕文本会发给 Google。
 4. 启动程序。
-   - macOS：双击 `TikTok Live Translator.app`（程序文件还是原来的名字），别把它拖出所在的文件夹。如果提示打不开，到「系统设置 → 隐私与安全性」点「仍要打开」；macOS 14 及更早的系统，改成右键点程序，选「打开」。`Start.command` 是另一种启动方式，会在「终端」窗口里启动。双击后提示「macOS 没让本程序读它所在的文件夹」时，照对话框里的几步做，或者改用 `Start.command`。见[常见问题](faq.zh-CN.md#zh-folder-permission)。
+   - macOS：双击 `LiveCueDesk.app`，别把它拖出所在的文件夹。如果提示打不开，到「系统设置 → 隐私与安全性」点「仍要打开」；macOS 14 及更早的系统，改成右键点程序，选「打开」。`Start.command` 是另一种启动方式，会在「终端」窗口里启动。双击后提示「macOS 没让本程序读它所在的文件夹」时，照对话框里的几步做，或者改用 `Start.command`。见[常见问题](faq.zh-CN.md#zh-folder-permission)。
    - Windows：双击 `Start.bat`。如果弹出「发布者未知」的警告，点「运行」。
 
    `Start.bat` 会多开一个黑色的文字窗口，`Start.command` 会多开一个「终端」窗口。它们就是程序本身，关掉它们程序就退出。

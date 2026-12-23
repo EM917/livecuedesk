@@ -316,7 +316,7 @@ Settings, which opens System Settings → Privacy & Security → Files & Folders
 Translator and turn on its switch for that folder (Desktop Folder, Documents Folder or Downloads
 Folder); 2. if the app isn't in that list, open Full Disk Access in the same Privacy & Security
 list, click "+", press ⌘⇧G in the file picker, paste the path from the dialog's box (the app itself,
-ending in `TikTok Live Translator.app`), press Return, click Open, and switch the entry on;
+ending in `LiveCueDesk.app`), press Return, click Open, and switch the entry on;
 3. double-click the app again. This is a different entry from the one under
 [Browser Login](#browser-login): that one is the Python interpreter reading browser data, this one
 is the app reading its own folder. Whether steps 1 and 2 are enough for a double-click launch
@@ -334,7 +334,7 @@ install Python.
 (from this folder or from another one) doesn't start a second copy: the window opens on the
 running one. When the running copy isn't the one in the folder you opened, for example an older
 version you downloaded earlier is still open, the app says so, with that copy's version: in a
-dialog when you opened TikTok Live Translator.app, in the terminal window otherwise. To use the one
+dialog when you opened LiveCueDesk.app, in the terminal window otherwise. To use the one
 in this folder, quit the running copy first, then open this one again. Copies from before this
 message existed (0.19.0 and earlier) don't report their folder, and the message says that instead.
 

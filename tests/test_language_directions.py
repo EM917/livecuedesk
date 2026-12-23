@@ -16,13 +16,15 @@ from types import SimpleNamespace
 import pytest
 
 import app.audio
+import app.pipeline
 from app import asr_risk, glossary, i18n
+from app.asr import _FilterMixin
 from app.audit import AuditLog
 from app.comments import CommentTranslator, implausible_reason, needs_translation
 from app.number_match import numbers_mismatch
 from app.room_language import WARMUP, WINDOW, RoomLanguage, spanish_in_setting
 from app.translator import (MAX_PREDICT, MAX_PREDICT_DENSE, CachedTranslator, ClaudeTranslator,
-                            looks_fabricated, looks_like_reply, predict_cap, text_weight)
+                            looks_fabricated, looks_like_reply, predict_cap, text_weight, too_long)
 from tests.helpers import run
 from tests.test_asr_key import (PCM, UNO, asr_configs, ct2, make_pipeline,   # noqa: F401（ct2 是夹具）
                                 one_session, profiles)
@@ -221,11 +223,30 @@ def test_automatic_detection_keeps_the_hotwords_until_it_is_sure_and_takes_them_
     assert not room.hotwords
 
 
-def test_automatic_detection_is_not_fooled_by_one_misheard_line_in_a_long_stream():
+@pytest.mark.parametrize("gap", [10, 20, 40])
+def test_automatic_detection_keeps_the_hotwords_for_a_streamer_who_rarely_says_a_line_in_spanish(gap):
+    """每说几十段英语才夹一段西语：那一段也要带着热词听。漏报比多带一句提示贵。"""
     room = RoomLanguage("auto")
-    for i in range(WINDOW):
-        room.note("es" if i == WINDOW // 2 else "ja")
-    assert not room.hotwords and not room.spanish_prompts
+    room.note("es")
+    for i in range(1, 400):
+        assert room.hotwords
+        room.note("es" if i % gap == 0 else "en")
+
+
+def test_automatic_detection_does_not_count_filtered_hallucinations_as_another_language():
+    """开场放音乐，识别出一串「Thank you for watching!」又全被过滤掉：这不是「主播在说英语」。"""
+    room = RoomLanguage("auto")
+    for _ in range(WINDOW):
+        room.note("en", shown=False, heard=True)
+        room.note("en", shown=False, heard=False)
+    assert room.hotwords
+    for _ in range(WARMUP):
+        room.note("en")
+    assert not room.hotwords
+    room.note("es", shown=False, heard=False)          # 一个字都没有的段，标签不算数
+    assert not room.hotwords
+    room.note("es", shown=False, heard=True)           # 西语有字就算，哪怕没上屏
+    assert room.hotwords
 
 
 def test_a_bilingual_streamer_keeps_the_hotwords_through_a_long_stretch_of_english():
@@ -254,16 +275,20 @@ def test_the_session_hands_the_recognizer_hotwords_only_when_spanish_is_possible
 
 
 class Listener:
-    """假识别器：按安排好的语言一段一段地回，记下每段开始时身上带着什么热词。"""
+    """假识别器：按安排好的语言一段一段地回，记下每段开始时身上带着什么热词。语言后面带「?」的是听出了字、
+    又被当成幻觉过滤掉的一段；重听的那一遍和上一遍同一种语言。"""
     backend, model_size = "mlx", "large-v3"
 
     def __init__(self, languages, hotwords):
         self.languages, self.hotwords, self.seen = list(languages), hotwords, []
+        self.pcm, self.now = None, None
 
     def transcribe(self, pcm):
         self.seen.append(self.hotwords)
-        r = asr_result("hola")
-        r.language = self.languages[len(self.seen) - 1]
+        if pcm is not self.pcm:
+            self.pcm, self.now = pcm, self.languages.pop(0)
+        r = asr_result("" if self.now.endswith("?") else "hola")
+        r.raw_text, r.language = "hola", self.now.rstrip("?")
         return r
 
 
@@ -285,7 +310,7 @@ def listen(monkeypatch, tmp_path, source, languages):
             for n in range(len(languages)):
                 for _ in range(90):                     # 9 秒，到长度上限硬切成一段
                     yield LOUD
-                while len(ear.seen) < n:
+                while len(languages) - len(ear.languages) < n:
                     await asyncio.sleep(0.001)
 
         def stderr_tail(self):
@@ -305,8 +330,91 @@ def test_automatic_detection_drops_and_restores_the_hotwords_between_segments(mo
     langs = ["ja"] * (WARMUP + 2) + ["es"] * 2
     seen, switches = listen(monkeypatch, tmp_path, "auto", langs)
     on, off = "Productos: uno.", None
-    assert seen == [on] * WARMUP + [off] * 3 + [on]
+    # 第一段西语先是没带着热词听的，马上带上重听一遍：每一段西语都有带着热词的那一份
+    assert seen == [on] * WARMUP + [off] * 3 + [on] * 2
     assert switches == [False, True]           # 审计里看得出哪一段起没带热词
+
+
+def test_what_was_filtered_out_counts_only_when_it_is_spanish(monkeypatch, tmp_path):
+    """开场放音乐时听出来的「日语」多半是幻觉，被过滤掉的不算听到了别的语言；西语哪怕被过滤掉，有字就算听到。"""
+    on, off = "Productos: uno.", None
+    seen, switches = listen(monkeypatch, tmp_path, "auto", ["ja?"] * (WARMUP + 3))
+    assert seen == [on] * (WARMUP + 3) and switches == []
+    (tmp_path / "2").mkdir()
+    seen, switches = listen(monkeypatch, tmp_path / "2", "auto", ["ja"] * (WARMUP + 1) + ["es?", "ja"])
+    assert seen == [on] * WARMUP + [off] * 2 + [on] * 2 and switches == [False, True]
+
+
+class TwoEars:
+    """热词拿掉以后听到西语的那一段：第一遍、第二遍各回什么由用例定。"""
+    backend, model_size = "mlx", "large-v3"
+
+    def __init__(self, first, again):
+        self.hotwords, self.answers, self.restored = None, [first, again], []
+
+    def filter_state(self):
+        return "before"
+
+    def restore_filter_state(self, state):
+        self.restored.append(state)
+
+    def transcribe(self, pcm):
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        r = asr_result(answer[0])
+        r.raw_text, r.language = answer[1], "es"
+        return r
+
+
+@pytest.mark.parametrize("again, used", [
+    (("la moringa cura", "la moringa cura"), "la moringa cura"),    # 平常：用带热词的那一遍
+    (("", ""), "la morena cura"),                                   # 第二遍什么都没听出来
+    (("", "la moringa cura"), "la morena cura"),                    # 第二遍被过滤掉了
+    (RuntimeError("boom"), "la morena cura")])                      # 第二遍出错
+def test_hearing_a_segment_again_never_loses_what_was_heard(monkeypatch, tmp_path, again, used):
+    from app.pipeline import _ASRSlot
+    ear = TwoEars(("la morena cura", "la morena cura"), again)
+
+    async def go():
+        loop = asyncio.get_running_loop()
+        first = ear.transcribe(b"")
+        return await app.pipeline.Pipeline._hear_again(_ASRSlot(ear), b"", first, "before", None, loop)
+    assert run(go()).text == used
+    assert ear.restored == ["before"]          # 不退回去，同一段听两遍会被当成「连着两段同一种文字」放行
+
+
+def test_the_filter_state_survives_a_round_trip():
+    ear = _FilterMixin()
+    ear._context, ear._script_history, ear._script_pending = "hola", ["latin"], "han"
+    state = ear.filter_state()
+    ear._context, ear._script_pending = "otra cosa", None
+    ear._script_history.append("kana")
+    ear.restore_filter_state(state)
+    assert (ear._context, ear._script_history, ear._script_pending) == ("hola", ["latin"], "han")
+
+
+def test_changing_streamers_clears_the_recognizer_even_when_neither_gets_hotwords():
+    """日语直播两场热词都是 None：光比热词认不出换了主播，上一位的话会留到下一位的头几段。"""
+    ear = _FilterMixin()
+    ear.hotwords, ear._context = None, ""
+    ear.set_hotwords(None, "Productos: uno.")
+    ear._context, ear._script_history = "上一位的话", ["kana"]
+    ear.set_hotwords(None, "Productos: uno.")            # 同一位停了再开：留着
+    assert ear._context == "上一位的话"
+    ear.set_hotwords(None, "Productos: dos.")
+    assert ear._context == "" and ear._script_history == []
+
+
+@pytest.mark.usefixtures("v1_reconnect")
+def test_the_session_tells_the_recognizer_whose_words_these_are(monkeypatch, tmp_path, ct2):    # noqa: F811
+    one, _two = profiles()
+    p, _server = make_pipeline(monkeypatch, tmp_path)
+    p.args.source = "ja"
+    told = []
+    monkeypatch.setattr(_FilterMixin, "set_hotwords", lambda self, words, whose=None: told.append((words, whose)))
+    one_session(monkeypatch, p, UNO, [])
+    assert told == [(None, one)]
 
 
 @pytest.mark.parametrize("source", ["es", "es,en"])
@@ -350,7 +458,7 @@ def claude(monkeypatch):
 @pytest.mark.parametrize("room, source, spanish", [
     ("es", "es", True), ("es,en", "en", True), ("es,en", "auto", True), ("es", "ja", True),
     ("ja", "ja", False), ("ja", "auto", False), ("en", "en", False), ("auto", "ja", False),
-    ("auto", "es", True), (None, "auto", True), (None, "es", True), (None, "ja", False)])
+    ("auto", "es", True), ("auto", "auto", True), (None, "auto", True), (None, "es", True), (None, "ja", False)])
 def test_which_prompt_a_room_gets(claude, room, source, spanish):
     for engine in (claude.subtitle, claude.comment):
         engine.room = RoomLanguage("es")
@@ -372,6 +480,41 @@ def test_the_caption_request_follows_the_room(monkeypatch, tmp_path, claude, sou
     p.args.source = source
     run(p._translate_and_update(dict(job(1, "hello friends"), lang=lang)))
     assert is_mexican(session.posts[-1]["body"]) is mexican
+
+
+def test_comments_drop_the_mexican_prompt_once_the_stream_is_clearly_in_another_language(claude):
+    engine = claude.comment
+    engine.room = RoomLanguage("auto")
+    assert is_mexican(engine._body("hola", "zh-CN", source="auto"))        # 还没听出来：和以前一样
+    for _ in range(WARMUP):
+        engine.room.note("ja")
+    assert not is_mexican(engine._body("hola", "zh-CN", source="auto"))
+
+
+def test_every_strong_request_in_a_spanish_room_keeps_its_prompt(tmp_path, claude):
+    """es,en 的直播里标成英语的一句（约四分之一其实是西语）：重译、报警上下文、报警改用常驻引擎，
+    三条路发出去的都还是原来那版提示词。"""
+    def engine(*answers, **kwargs):
+        made = ClaudeTranslator(**kwargs)
+        made.session_log = RecordingSession([Resp(200, message(text_block(a))) for a in answers])
+        attach(made, made.session_log)
+        return made
+
+    def bodies(made):
+        return [post["body"] for post in made.session_log.posts]
+
+    strong = engine("你好朋友们", model=ClaudeTranslator.STRONG_MODEL, role="strong")
+    p = bare_pipeline(tmp_path, Fast("hymt2"))
+    p.args.source = "es,en"
+    retranslate(p, dict(english(7, "hello friends"), target="zh-CN"), strong)
+    assert [is_mexican(b) for b in bodies(strong)] == [True]
+
+    strong = engine("", model=ClaudeTranslator.STRONG_MODEL, role="strong")
+    fast = engine("你好朋友们")
+    p = bare_pipeline(tmp_path, fast, engine="claude")
+    p.args.source, p.target, p._strong = "es,en", "zh-CN", strong
+    run(p._translate_alert([1], "hello friends", "en"))
+    assert [is_mexican(b) for b in bodies(strong) + bodies(fast)] == [True, True]
 
 
 @pytest.mark.parametrize("source, mexican", [("ja", False), ("es,en", True)])
@@ -468,6 +611,39 @@ def test_padding_is_still_caught_in_every_direction(source):
     assert looks_fabricated(source, made_up, "en")
 
 
+# 前半句译对、后面多一整句编的：长度还在余量里，靠句子数认出来
+@pytest.mark.parametrize("source, out, target", [
+    ("Sigan dando el micrófono.", "Keep passing the mic. I'm a teacher, from Beijing.", "en"),
+    ("Hoy es el último día", "Today is the last day. Thank you for your time!", "en"),
+    ("Compren la crema azul", "Buy the blue cream. It cures acne in one night!", "en"),
+    ("今天下单送小样", "Order today for a free sample. It also helps you lose weight.", "en"),
+    ("お肌が弱い方でも使えます", "Even sensitive skin can use it. It has been approved by doctors.", "en"),
+    ("민감성 피부도 쓰세요", "Sensitive skin can use it too. Clinically proven!", "en"),
+    ("The blue one is back", "El azul ya volvió. Cura el dolor de espalda.", "es")])
+def test_an_added_sentence_is_caught_even_when_it_is_short(source, out, target):
+    assert looks_fabricated(source, out, target)
+
+
+@pytest.mark.parametrize("source, out, target", [
+    ("Pásenle, pásenle", "Come on in! Come on in, everybody!", "en"),
+    ("Ya casi nos vamos", "We're just about to wrap up the live", "en"),
+    ("DM me if you want it", "Envíame un mensaje directo si lo quieres", "es"),
+    ("Free shipping today only", "Kostenloser Versand nur heute für alle Bestellungen", "de"),
+    ("敏感肌也可以放心用", "Even if you have sensitive skin, you can use it without worrying", "en"),
+    ("بكم هذا؟ أريد واحدة", "How much is this? I'd like to get one", "en"),
+    ("บำรุงผิวให้ชุ่มชื้นตลอดวัน", "It nourishes your skin and keeps it moisturized all day long", "en"),
+    ("Empezamos hoy por la noche", "We start tonight at 8 p.m. on the dot, see you", "en")])
+def test_a_wordier_translation_with_nothing_added_passes(source, out, target):
+    assert not too_long(source, out, target)
+
+
+def test_the_length_limits_are_where_they_say():
+    """余量 20 字、汉字算 4：量一量刚好在线上和刚过线的，这两个数改松了要红。"""
+    assert not too_long("a" * 20, "b" * 50, "en") and too_long("a" * 20, "b" * 51, "en")
+    assert not too_long("字" * 10, "b" * 80, "en") and too_long("字" * 10, "b" * 81, "en")
+    assert not too_long("あ" * 10, "b" * 50, "en") and too_long("あ" * 10, "b" * 51, "en")
+
+
 def test_the_chinese_rules_have_not_moved():
     """译成中文：两位数的比较仍是老样子，只看有没有数字。这一条变了就说明西译中的结果变了。"""
     source = "Te llevas 2 por el precio de una"
@@ -477,6 +653,11 @@ def test_the_chinese_rules_have_not_moved():
     assert not looks_fabricated("Hoy les mando una muestra", "今天" * 18)
     for zh in ("zh-CN", "zh-TW"):
         assert looks_fabricated(source, "特别划算", zh)
+
+
+def test_an_arabic_question_mark_does_not_count_when_translating_into_chinese():
+    """译成中文的判据和以前一字不差：阿拉伯文问号以前不算，现在也不算。"""
+    assert looks_fabricated("¿Sí? ¿Lo quieres?", "نعم؟ هل تريده؟", "zh-CN")
 
 
 def test_an_arabic_question_mark_counts():
@@ -507,6 +688,58 @@ def test_a_streamer_talking_about_translating_is_not_a_reply(source, out):
     ("这个多少钱", "zh-CN", False), ("这个多少钱", "en", True), ("cuánto cuesta", "zh-CN", True)])
 def test_which_comments_need_translating(text, target, wanted):
     assert needs_translation(text, target) is wanted
+
+
+# 观众的话被当成在跟模型聊天：回来的是回答，不是译文
+@pytest.mark.parametrize("target, text, out", [
+    ("en", "hola cómo estás", "I'm doing great, thank you! And you?"),
+    ("en", "hola como estan todas", "Hello! We're all doing well, how are you?"),
+    ("en", "buenas noches bella", "Good night! Sleep well and sweet dreams!"),
+    ("en", "se puede con diabetes", "It's best to ask your doctor before taking it."),
+    ("en", "sirve para la gastritis", "Yes, it can help, but ask your doctor first."),
+    ("en", "cuánto cuesta el envío", "Shipping is usually free on orders over that."),
+    ("en", "tienen en talla grande", "Yes, we do! What size are you looking for?"),
+    ("en", "precio?", "I'm not sure, could you tell me which product?"),
+    ("en", "ese cual", "Could you be more specific about which one?"),
+    ("en", "ajá", "I'm not sure I understand. Can you say more?"),
+    ("en", "cómo lo pido", "You can order it by tapping the yellow cart."),
+    ("en", "me ayudas por favor", "Of course! What do you need help with today?"),
+    ("en", "la quiero ya", "Great choice! Tap the cart to order it now."),
+    ("en", "hola", "Could you please provide more information?"),
+    ("en", "y eso", "Sure, please share the details you'd like."),
+    ("es", "is it safe for kids", "Consulta primero con el pediatra, por favor."),
+    ("es", "how much is shipping", "El envío suele ser gratis en compras grandes."),
+    ("en", "가격이 얼마예요", "I'd need to check the listing, but it's usually affordable!"),
+    ("en", "これはいくらですか", "Prices vary, so please check the product page for details."),
+    ("en", "这个孕妇能吃吗", "Pregnant women should always consult a doctor before taking it."),
+    ("en", "lindo", "So pretty! Welcome to the live, my friend.")])       # 只有「多出一整句」这一条认得出
+def test_an_answer_to_a_comment_is_not_shown_as_its_translation(target, text, out):
+    assert implausible_reason(text, out, target) in ("reply_meta", "reply_fabricated", "reply_too_long")
+
+
+@pytest.mark.parametrize("target, text, out", [
+    ("en", "mándame un mensaje porfa", "Please send me a message"),
+    ("en", "me puedes mandar mensaje", "Can you send me a message?"),
+    ("en", "me das un comentario bonito", "Can you give me a nice comment?"),
+    ("en", "comparte el mensaje con todas", "Please share the message with everyone"),
+    ("en", "no sé qué significa eso", "I'm not sure what that means"),
+    ("en", "no entiendo el contexto amiga", "I don't get the context, girl"),
+    ("en", "me das más información", "Could you please provide more information?"),
+    ("en", "sí claro que lo quiero", "Yes, of course I want it"),
+    ("en", "siii la quiero", "Yes, I want it"),
+    ("en", "mi doctora me lo recomendó", "My doctor recommended it to me"),
+    ("en", "yo estoy bien gracias a dios", "I'm doing well, thank God"),
+    ("en", "cuánto cuesta el envío", "How much is shipping"),
+    ("en", "cómo lo pido", "How do I order it"),
+    ("en", "hola hermosa cuanto cuesta el rosa", "Hi beautiful! How much is the pink one?"),
+    ("en", "これはいくらですか", "How much is this"),
+    ("en", "メッセージ送ってください", "Please send me a message"),
+    ("en", "메시지 좀 보내주세요", "Please send me a message"),
+    ("en", "这个孕妇能吃吗", "Can pregnant women take this?"),
+    ("es", "how much is shipping", "Cuánto cuesta el envío"),
+    ("es", "send me a text please", "Mándame un mensaje, por favor")])
+def test_an_everyday_comment_is_not_taken_for_an_answer(target, text, out):
+    assert implausible_reason(text, out, target) is None
 
 
 @pytest.mark.parametrize("source, out, target, reason", [
@@ -596,3 +829,21 @@ def test_a_pipeline_without_the_setting_counts_as_the_default_language(tmp_path,
     assert not hasattr(p.args, "source")
     p._in_room(p.translator)
     assert claude.subtitle.room.spanish_prompts and claude.subtitle.room.hotwords
+
+
+def test_an_alert_keeps_the_language_it_started_with(tmp_path):
+    """等强模型的时候中控把「字幕译成」从中文改成英语：常驻引擎补译要么全按中文、要么全按英语，
+    不能收到「译成英语」加一份中文词表。"""
+    p = bare_pipeline(tmp_path, Fast("hymt2", out="喝水时配辣木"))
+    p.target, p.glossary = "zh-CN", WORDS
+    asked = []
+
+    class Slow(Fast):
+        async def translate(self, text, target, source="auto", glossary=None):
+            asked.append((self.name, target, bool(glossary)))
+            p.target = "en"
+            return self.out
+    p.translator = Slow("hymt2", out="喝水时配辣木")
+    p._strong = Slow("strong", out=None, model="big")
+    run(p._translate_alert([1], "Tómate la moringa con agua", "es"))
+    assert asked == [("strong", "zh-CN", True), ("hymt2", "zh-CN", True)]

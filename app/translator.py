@@ -1033,14 +1033,15 @@ class ClaudeTranslator(BaseTranslator):
         """用不用写着「主播多讲墨西哥西语」的那两版提示词（SYSTEM_SUBTITLE_SLANG、SYSTEM_COMMENT_HAIKU）。
 
         标成西语的句子一定用。别的看房间：默认的 es,en 整场都用，标成英语的句子也是（其中约四分之一其实是
-        西语，见 app/room_language.py），所以西语房间的请求和以前一字不差。不知道是什么房间时（离线工具、
+        西语，见 app/room_language.py），所以西语房间的请求和以前一字不差。自动识别时，写明语言的句子要等
+        听到西语才用；弹幕不写语言，还没听出这一场说什么之前照旧用。不知道是什么房间时（离线工具、
         测试直接调），没给语言的照旧用，写明是别的语言的不用。不用时换成 SYSTEM_SUBTITLE、SYSTEM_COMMENT：
         这两版不提任何语言，以前上过线，没有为别的语言另写例词（没有数据，不编）。"""
         lang = str(source or "auto").lower().split("-")[0]
         if lang == "es":
             return True
         if self.room is not None:
-            return self.room.spanish_prompts
+            return self.room.maybe_spanish if lang == "auto" else self.room.spanish_prompts
         return lang == "auto"
 
     def _body(self, text, target, glossary=None, source="auto"):
@@ -1605,7 +1606,9 @@ def strip_foreign_script(source, translated, target):
 
 _DIGITS_RE = re.compile(r"\d+")
 _CN_NUM_RE = re.compile(r"[一二三四五六七八九十百千万两半]")  # i18n: data
-_QUESTION_MARKS = ("?", "？", "؟")  # i18n: data
+_QUESTION_MARKS = ("?", "？")  # i18n: data
+# 阿拉伯文的问号只在不译成中文时算：译成中文时这条判据和以前一字不差
+_QUESTION_MARKS_ALL = _QUESTION_MARKS + ("؟",)  # i18n: data
 
 
 # 中文译文正常只有西语原文的三到六成长。实测 1959 对真实译文：
@@ -1616,12 +1619,14 @@ MAX_LENGTH_RATIO = 1.5
 
 # 上面那组数是西译中量的，只管译成中文。译成英语、西语时方向反过来：一个汉字、假名、韩文字译出来是好几个
 # 字母，「今天下单送小样」译成英语字数翻四五倍是正常的，照 1.5 倍判会全部当成编造。所以先按文字折算原文的
-# 长度（汉字算 4，假名、韩文算 2，不写元音的阿拉伯文、希伯来文算 1.5，其余算 1），再乘同一个倍数，外加一小段
+# 长度（汉字算 4，假名、韩文算 2，不写元音的阿拉伯文、希伯来文和元音叠着写的泰文算 1.5，其余算 1），再乘同一个倍数，外加一小段
 # 固定的余量给短句（西语省主语：「Se lo mandamos.」→「We'll send it to you.」）。
+# 那段余量只给没有多出一句话的译文：「Hoy es el último día」→「Today is the last day. Thank you for your time!」
+# 长度还在余量里，可是原文一句、译文两句，后一句是编的。
 # 这几个数是照自己写的对照句定的（tests/test_language_directions.py），没有用真实直播的译文量过分布。
 _HEAVY_SCRIPTS = ((re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]"), 4.0),
                   (re.compile(r"[\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff]"), 2.0),
-                  (re.compile(r"[\u0590-\u06ff]"), 1.5))
+                  (re.compile(r"[\u0590-\u06ff\u0e00-\u0e7f]"), 1.5))
 LENGTH_SLACK = 20
 
 
@@ -1629,6 +1634,24 @@ def text_weight(text):
     """原文折算成拉丁字母有多长。全是拉丁字母（西语、英语）时就是 len(text)。"""
     text = text or ""
     return len(text) + sum((weight - 1) * len(pattern.findall(text)) for pattern, weight in _HEAVY_SCRIPTS)
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?…。！？])\s+|(?<=[。！？])")  # i18n: data
+_ANY_BREAK = re.compile(r"[.!?…。！？,，、;；:：\n]+")  # i18n: data
+_ABBREVIATION = re.compile(r"\b([ap])\.\s?m\.|\b(mr|mrs|ms|dr|dra|sr|sra|srta|st|vs|no|approx)\.", re.IGNORECASE)
+
+
+def _says_something(piece):
+    """这一截够不够算一句话：两个以上的词，或者不用空格分词的文字四个字以上。「Hi!」「¡Hola!」不算。"""
+    dense = sum(len(pattern.findall(piece)) for pattern, _weight in _HEAVY_SCRIPTS[:2])
+    return len(re.findall(r"[^\W_]+(?:['’][^\W_]+)?", piece)) >= 2 or dense >= 4
+
+
+def adds_a_sentence(source, translated):
+    """译文的句子比原文多。原文按逗号也算断开（主播一口气说完、译文分成两句是正常的），译文只按句末标点算。"""
+    pieces = [p for p in _ANY_BREAK.split(source or "") if p.strip()]
+    said = _SENTENCE_END.split(_ABBREVIATION.sub(r"\1\2", translated or ""))
+    return sum(1 for p in said if _says_something(p)) > max(1, len(pieces))
 
 
 def is_chinese(target):
@@ -1642,7 +1665,10 @@ def too_long(source, translated, target):
         return (len(source) >= _MIN_LEN_FOR_RATIO
                 and len(translated) > len(source) * MAX_LENGTH_RATIO)
     weight = text_weight(source)
-    return weight >= _MIN_LEN_FOR_RATIO and len(translated) > weight * MAX_LENGTH_RATIO + LENGTH_SLACK
+    if weight < _MIN_LEN_FOR_RATIO:
+        return False
+    slack = 0 if adds_a_sentence(source, translated) else LENGTH_SLACK
+    return len(translated) > weight * MAX_LENGTH_RATIO + slack
 
 # 生成阶段的硬上限：按源文长度限制能吐多少 token。
 #
@@ -1702,8 +1728,9 @@ def looks_fabricated(source, translated, target="zh-CN"):
     # 问句：只在源文**以疑问为主**时才管（两个以上问号）。源文里只有一个问句、
     # 其余是陈述时，译文合并掉问号是正常的中文表达——实测按一个问号判会把
     # 大量正常译文误判成捏造。
-    if sum(source.count(mark) for mark in _QUESTION_MARKS) >= 2:
-        if not any(mark in translated for mark in _QUESTION_MARKS):
+    marks = _QUESTION_MARKS if is_chinese(target) else _QUESTION_MARKS_ALL
+    if sum(source.count(mark) for mark in marks) >= 2:
+        if not any(mark in translated for mark in marks):
             return True
     # 数字：只在译文里**一个数字符号都没有**时才算丢。中文会把数字换个写法
     # （pacto 3 → 第三个约定、20 millones → 2000万），逐个比对数值会把

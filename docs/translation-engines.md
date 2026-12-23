@@ -110,8 +110,9 @@ Glossary entries are written as Spanish wording and a Chinese translation, so
 they are used only where those languages apply. The translation hints and the
 fix-up run only when captions are in Chinese. The speech recognition hint is
 used only when Spoken language includes Spanish. With Detect Automatically it
-stays on at first and is dropped once about a dozen lines pass with almost no
-Spanish, then comes back if the streamer switches to Spanish.
+stays on at first and is dropped once about a dozen lines pass with no
+Spanish. When Spanish is heard again it comes back at once, and that line is
+recognized a second time with it.
 
 It is merged from three files, most specific first:
 

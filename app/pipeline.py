@@ -31,7 +31,7 @@ from .glossary import brand_options, brand_path, for_target, load as load_glossa
 from .nethttp import read_all
 from .reconnect_policy import REUSE_MODES, session_start_fields as reconnect_session_fields
 from .redact import strip_query
-from .room_language import RoomLanguage
+from .room_language import RoomLanguage, is_spanish
 from .settings import (DEFAULT_SOURCE_LANG, load_settings, normalize_caption_size, push_recent_room,
                        recent_rooms, save_setting, save_streamer_brand,
                        saved_caption_size, streamer_brands, update_setting)
@@ -256,21 +256,28 @@ def _describe_asr(cfg):
     return "/".join(str(v) for v in parts if v and v != "auto")  # i18n: data
 
 
-def _set_hotwords(transcriber, hotwords):
+def _set_hotwords(transcriber, hotwords, whose=None):
     """这一场的热词提示直接赋到识别器上（专家审查 M7）。两个后端（app/asr.py 的 Transcriber、MLXTranscriber）
     都在 transcribe 时现读 self.hotwords，赋值之后的下一段就用新的；在识别线程里跑到一半的那一段已经读过了，
     不受影响。识别器换主播时不再重建：热词不进识别器的 key，换主播只换这一个属性。
     两个后端走 set_hotwords：热词变了顺带清掉上一位主播的滚动上下文和文字系统历史（以前新建识别器时它们
-    本来就是空的，见 app/asr.py _FilterMixin.set_hotwords）。
+    本来就是空的，见 app/asr.py _FilterMixin.set_hotwords）。whose 是这一场的词表提示，不管带没带：不说西语的
+    场次热词都是 None，光看热词认不出换了主播。
     测试里的替身没有 set_hotwords 就直接赋属性；object() 之类不收属性：不赋，照旧。"""
     setter = getattr(transcriber, "set_hotwords", None)
     if callable(setter):
-        setter(hotwords)
+        setter(hotwords, whose)
         return
     try:
         transcriber.hotwords = hotwords
     except AttributeError:
         pass
+
+
+def _filter_state(transcriber):
+    """识别器过滤状态的快照（app/asr.py _FilterMixin.filter_state）；测试里的替身没有，返回 None。"""
+    snapshot = getattr(transcriber, "filter_state", None)
+    return snapshot() if callable(snapshot) else None
 
 
 def _term2_limits():
@@ -3832,7 +3839,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         transcriber = self._transcriber
         # 拿到的可能是上一场（别的主播）留下的、上一场在途的加载、或者上一场改用的 CPU 模型（同一个 key）：
         # 热词一律换成这一场的，asr_config 记的指纹也就是这一场的
-        _set_hotwords(transcriber, hotwords)
+        _set_hotwords(transcriber, hotwords, self.glossary.asr_prompt())
         sess["end"] = None
         self._stage(sess, "other", self.STAGE_OTHER_SEC)
         if my_audit is not None:
@@ -4231,9 +4238,16 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if room.follows_audio:
                     self._follow_room_hotwords(slot, room)
                 try:
+                    before = _filter_state(slot.transcriber) if room.follows_audio else None
                     result = await loop.run_in_executor(
                         asr_pool, _locked_transcribe, slot.transcriber, segment
                     )
+                    room.note(result.language, shown=bool(result.text),
+                              heard=bool(result.raw_text or result.text))
+                    if (room.follows_audio and is_spanish(result.language)
+                            and self._follow_room_hotwords(slot, room)):
+                        # 热词拿掉以后又听到西语：这一段带上热词重听一遍，别让开口的头一段漏掉
+                        result = await self._hear_again(slot, segment, result, before, asr_pool, loop)
                 except Exception as exc:
                     failure = exc
                     # 回溯里的帧连着模型（mlx_whisper.transcribe 的局部变量 model、faster-whisper
@@ -4290,8 +4304,6 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 job = await self._emit_original(result, audio_end_ts, asr_ms,
                                                 segment_ms=segment_ms, asr_meta=asr_meta,
                                                 sess=sess)
-                if result.raw_text or result.text:
-                    room.note(result.language)
                 if job is not None:
                     _put_translation(job)
 
@@ -4486,7 +4498,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     @staticmethod
     def _follow_room_hotwords(slot, room):
         """自动识别时，每识别一段之前看一眼西语热词还该不该带（RoomLanguage.hotwords），变了就换上并记审计：
-        开场那条 asr_config 记的是当时的提示词指纹，中途换了事后要对得上。
+        开场那条 asr_config 记的是当时的提示词指纹，中途换了事后要对得上。返回这一次是不是刚带上。
 
         只赋属性，不走 _set_hotwords：那边会清掉滚动上下文和文字系统历史，那是换了主播才该做的，这里还是同一位。
         识别一段接一段地跑，这时没有别的段在读它。中途改用 CPU 识别时新识别器按 slot.config 带着热词建，
@@ -4494,15 +4506,36 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         hotwords = slot.config.get("hotwords")
         want = hotwords if room.hotwords else None
         if not hotwords or getattr(slot.transcriber, "hotwords", None) == want:
-            return
+            return False
         try:
             slot.transcriber.hotwords = want
         except AttributeError:
-            return                      # 测试里不收属性的替身
+            return False                # 测试里不收属性的替身
         print("[信息] 自动识别：{}".format(
             "听到西语，带上西语热词" if want else "一直没听到西语，不再带西语热词"))  # i18n: terminal
         if slot.audit is not None:
             slot.audit.asr_hotwords(want is not None)
+        return want is not None
+
+    @staticmethod
+    async def _hear_again(slot, segment, first, before, asr_pool, loop):
+        """同一段音频带着刚换上的热词再识别一遍（自动识别，见 app/room_language.py），返回该用的那一份结果。
+
+        过滤器的状态先退回识别这一段之前：不退的话，同一段音频听两遍会被当成「连着两段同一种文字」放行。
+        第二遍出错、或者第二遍什么都没有，用第一遍的：重听只许多听出东西，不许丢。"""
+        from .asr import forget_exception_locals
+        from .audit import strip_url_queries
+        restore = getattr(slot.transcriber, "restore_filter_state", None)
+        if before is not None and callable(restore):
+            restore(before)
+        try:
+            again = await loop.run_in_executor(asr_pool, _locked_transcribe, slot.transcriber, segment)
+        except Exception as exc:
+            forget_exception_locals(exc)
+            print("[警告] 带上热词重听这一段时出错，用没带热词的那一遍: {}".format(  # i18n: terminal
+                strip_url_queries(exc, 200)))
+            return first
+        return again if again.text or (again.raw_text and not first.text) else first
 
     def _asr_config_record(self, config, transcriber):
         """asr_config 审计记录：实际在听的配置；和请求的不一样、或出错后改用过时带上来龙去脉。"""
@@ -5695,23 +5728,25 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._record_alert_translation(audit, alert_ids, None, None, t0, False, why,
                                                for_backlog, for_busy, None)
                 return
-            text, hint, glossary = self._prepared(context, self.target)
+            # 目标语言只取一次：译到一半改了的话，词表、判据和译文要是同一种语言的
+            target = self.target
+            text, hint, glossary = self._prepared(context, target)
             self._in_room(first)
             self._in_room(fast)
             # 这一次调用的结局要在换引擎再译之前取：下一次 translate 会把它清掉。强模型是 Claude
             # 时它可能被拒答（以前的本地 7B 不会），审计里要看得出，不能只剩「模型没有返回译文」
             begin_translate_call()
             try:
-                out = await first.translate(text, self.target, source=lang or "auto",
+                out = await first.translate(text, target, source=lang or "auto",
                                             glossary=self._hint_for(first, text, hint))
                 strong_outcome = translate_call_outcome()
-                if out and (looks_fabricated(context, out, self.target)
-                            or looks_like_reply(text, out, self.target)):
+                if out and (looks_fabricated(context, out, target)
+                            or looks_like_reply(text, out, target)):
                     print("[警告] 报警上下文的译文不像译文（疑似模型在回话），"
                           "改用常规引擎")
                     fallback, used = True, fast
                     out = await fast.translate(
-                        context, self.target,
+                        context, target,
                         source=lang or "auto") if fast else None
                 elif out and glossary:
                     out = glossary.apply(text, out)
@@ -5739,7 +5774,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     fallback, used, hard_fail = True, fast, False
                     begin_translate_call()
                     try:
-                        out = await fast.translate(text, self.target,
+                        out = await fast.translate(text, target,
                                                    source=lang or "auto", glossary=hint)
                         fast_outcome = translate_call_outcome()
                         if not out and fast_outcome and fast_outcome[0] == "refusal":

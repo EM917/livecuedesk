@@ -30,6 +30,8 @@ KNOWN_TYPES = (
     "flash_sale", "flash_control_result",
     # 「记录与系统」里「每场回顾」的整页数据（app/pipeline_recap.py）：只给中控电脑，手机不收
     "recap",
+    # 每场回顾里的「商品清单」（app/pipeline_goods.py）：同上，手机不收
+    "goods",
 )
 
 ALLOWED_TYPES = frozenset({

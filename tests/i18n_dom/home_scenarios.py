@@ -98,7 +98,7 @@ def _scenario(tmp, lang, family, name, w, h, steps, scan_at=2600, flash=True, re
     server = _home_server(tmp, lang, family, flash, keys)
     with S.i18n.use(lang):
         msgs = S._desktop_messages(server, lang, extra or ())
-        rep = dict(S._disk_reply(server, lang), recap_get=S._recap_reply())
+        rep = dict(S._disk_reply(server, lang), recap_get=S._recap_reply(), goods_get=S._goods_reply("idle"))
         rep.update(replies or {})
         sc = S._scenario(name, "desktop", lang, msgs, replies=rep)
     sc = _sized(sc, name, w, h)

@@ -435,6 +435,7 @@ from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
 from .pipeline_flash_remind import REMIND_INCIDENTS, FlashRemindMixin, remind_enabled  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
 from .pipeline_probe import ApiProbeMixin  # noqa: E402
+from .pipeline_goods import GoodsMixin  # noqa: E402
 from .pipeline_recap import RecapMixin  # noqa: E402
 from .pipeline_stream import StreamWatchMixin  # noqa: E402
 from .pipeline_guard import GUARD_CONTROL_TYPES, CommentGuardMixin  # noqa: E402
@@ -442,7 +443,7 @@ from .pipeline_transcript import TranscriptMixin  # noqa: E402
 
 
 class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGuardMixin,
-               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, FlashRemindMixin, RecapMixin,
+               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, FlashRemindMixin, RecapMixin, GoodsMixin,
                AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin, CrashResumeMixin, ApiProbeMixin):
     def __init__(self, args, server):
         self.args = args
@@ -537,6 +538,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._init_viewer_share()        # 手机同看的 8 个专属字段，见 app/viewer_share.py
         self._init_comment_guard()       # 弹幕留意的守卫（默认开，可关），见 app/pipeline_guard.py
         self._init_transcript()          # 字幕记录（每场一个本地文件，可导出），见 app/pipeline_transcript.py
+        self._init_goods()               # 商品清单（每场回顾里的按钮，点了才发给 Claude），见 app/pipeline_goods.py
         self._init_recap()               # 每场回顾（「记录与系统」里一行，读审计文件算），见 app/pipeline_recap.py
         self._init_float_window()        # 浮窗（只显示；桌面应用模式才有宿主），见 app/pipeline_float.py
         self._init_flash_sale()          # 顶栏「闪购」（main.py 里找到了、或 9334 上像闪购助手的才起轮询），见 app/pipeline_flash.py
@@ -771,6 +773,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 放后台算、立刻返回：读文件要一会儿，不让这个页面后面的消息（比如「开始」）排在它后面。
             self._spawn(self._publish_recap(msg.get("id")))
             return None
+        elif mtype == "goods_get":
+            # 每场回顾里的「商品清单」：只读本机存着的那一份，不外发（app/pipeline_goods.py）。来源同上
+            self._spawn(self._publish_goods(msg.get("id")))
+            return None
+        elif mtype == "goods_make":
+            # 用户点了「整理商品清单」：把这一场的字幕原文发给 Anthropic。放后台跑，立刻返回
+            return self._request_goods(msg.get("id"))
         elif mtype == "dismiss_incident":
             # 提示条上的 ×：只有 DISMISSABLE_INCIDENTS 里的那几条有。只有本机页面发得出来
             # （手机入站只认 retranslate，浮窗页只读）

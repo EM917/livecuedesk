@@ -307,6 +307,57 @@ def _same(values, others):
     return any(abs(v - o) < 0.005 for v in values for o in others)
 
 
+# 两个数靠这些连成一个数：35 con 50 = 35.50。「35 y 40」是两个价，不算
+_POINT = re.compile(r"^\s*(?:con|punto|point|coma|comma)\s*$")
+
+
+def _numeral_spans(text):
+    """文字里每一个完整的数占的位置：数字连同它的单位（35 mil）、写成单词的（treinta y cinco）、汉字数（三千五百），
+    「35 con 50」「2 mil 500」这种分两截说的合成一个。"""
+    digits = _digit_mentions(text)
+    found = list(digits)
+    for lang in ("en", "es"):
+        found += [m for m in _word_mentions(text, lang)
+                  if not any(d.start <= m.start < d.end for d in digits)]
+    found.sort(key=lambda m: (m.start, -m.end))
+    spans = []
+    last = None
+    for m in found:
+        between = text[last.end:m.start] if last is not None and m.start >= last.end else None
+        thousands = (between is not None and not between.strip() and len(last.values) == 1
+                     and max(last.values) >= 1000 and max(last.values) % 1000 == 0 and max(m.values) < 1000)
+        if between is not None and (_POINT.match(between) or thousands):
+            spans[-1] = (spans[-1][0], m.end)
+        else:
+            spans.append((m.start, m.end))
+        last = m
+    spans += [m.span() for m in _CJK_RUN.finditer(text)
+              if not any(a <= m.start() < b for a, b in spans)]
+    return spans
+
+
+def amount_in(line, start, end):
+    """line[start:end]（从一句话里摘出来的一段）里的数是不是完整的。
+
+      * "whole"：里面至少有一个数，而且没有切断旁边的数；
+      * "cut"：切断了一个数（「35 mil pesos」只取「35」，「1.350」只取「350」，「treinta y cinco」只取「treinta」）；
+      * "percent"：数是完整的，但有一个是百分比或折扣；
+      * "none"：里面认不出数（「baratísimo」，或者用这里不认得的语言写成单词的数）。"""
+    before, inside, after = _fold(line[:start]), _fold(line[start:end]), _fold(line[end:])
+    text = before + inside + after  # i18n: data
+    a, b = len(before), len(before) + len(inside)
+    verdict = "none"
+    for x, y in _numeral_spans(text):
+        if y <= a or x >= b:
+            continue
+        if x < a or y > b:
+            return "cut"
+        verdict = "whole" if verdict == "none" else verdict
+        if re.match(r"\s*(?:%|por\s?ciento|percent|per cent|折|割|パーセント|퍼센트|프로)", text[y:]):  # i18n: data
+            verdict = "percent"
+    return verdict
+
+
 def numbers_mismatch(source, translated, target):
     """原文用数字写的数，译文对不上：True。目标语言的数字词认不全时（不是 en / es）只比数字符号，
     译文里一个数字都没有就不下结论。"""

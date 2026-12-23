@@ -2168,6 +2168,27 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .recap-round { margin: 6px 0 0 16px; font-size: var(--fs-footnote); color: var(--label-2); }
 .recap-foot { margin-top: 8px; }
 
+/* ---------- 「每场回顾」里：商品清单 ----------
+   概况下面隔一条线：小标题、点之前就看得到的说明、按钮、一行状态、清单。每个商品一块；原话左边一条竖线，下面的小字是当时的译文。
+   字全是记录里抄的，长短不定：一律折行（没有空格的长串也折），窄窗口和浮窗宽度都不横向撑出去 */
+.goods-box { margin-top: 16px; padding-top: 12px; border-top: 0.5px solid var(--separator); }
+.goods-title { font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
+#goods-make { margin-top: 12px; }
+#goods-status:empty, .goods-view:empty { display: none; }
+.goods-view { margin-top: 12px; overflow-wrap: anywhere; }
+.goods-item { margin-top: 12px; padding-top: 12px; border-top: 0.5px solid var(--separator); }
+.goods-line { font-size: var(--fs-callout); line-height: 1.45; }
+.goods-name { font-size: var(--fs-body); font-weight: 600; }
+.goods-label, .goods-time { color: var(--label-2); }
+.goods-time { font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; }
+.goods-price { font-weight: 600; }
+.goods-fact { margin-top: 12px; }
+.goods-said { margin-top: 4px; padding-left: 10px; border-left: 2px solid var(--hairline); }
+.goods-quote { font-size: var(--fs-callout); line-height: 1.45; }
+.goods-rest { color: var(--label-2); }
+.goods-zh { margin-top: 2px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
+.goods-foot { margin-top: 12px; }
+
 /* ---------- 连接中 ----------
    当前字幕的取景框里：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」（或模型下载的进度、
    「等待第一句字幕…」）。已有字幕时（.inline）改成字幕历史末尾一行、左对齐，不遮旧字幕。放在哪由 app.js syncConnectHint 挪 */

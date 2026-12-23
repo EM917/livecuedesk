@@ -258,6 +258,12 @@
   var recapSummaryEl = document.getElementById("recap-summary");
   var recapSelect = document.getElementById("recap-select");
   var recapView = document.getElementById("recap-view");
+  // 回顾下面的「商品清单」（web/goods.js）
+  var goodsBox = document.getElementById("goods-box");
+  var goodsSends = document.getElementById("goods-sends");
+  var goodsMake = document.getElementById("goods-make");
+  var goodsStatus = document.getElementById("goods-status");
+  var goodsView = document.getElementById("goods-view");
   // 「闪购提醒」（app/pipeline_flash_remind.py 的总开关）：第三步起是闪购卡片展开区里常显的一小组（#flash-remind-card）
   var flashRemindToggle = document.getElementById("flash-remind-toggle");
   var flashRemindSummaryEl = document.getElementById("flash-remind-summary");   // 第三步起在闪购卡片上：「闪购提醒：开启」（设计 T8）
@@ -300,6 +306,9 @@
     if (stateEl && text != null && stateEl.textContent !== text) stateEl.textContent = text;
   }
   var wantedRecapId = "latest";    // 页面等的是哪一场的回包："latest" 或场次 id；回包带 asked，对不上的是迟到的旧回包，丢掉
+  var wantedGoodsId = null;        // 商品清单跟着的那一场（正画着回顾的场次 id），没有是 null；goods 回包的 asked 对不上就丢
+  var goodsNow = null;             // 这一场最近一次的 goods 回包
+  var goodsBusy = false;           // 点了整理、回包还没到
   // 播完的小结卡片（#last-summary，#start-panel 最上面；逻辑见下面「播完的小结卡片」）。sumTrack 是本页正在跟的那一场，没有是 null；
   // 卡片自己等的回包是 sumTrack.asked，和上面「每场回顾」那一行的 wantedRecapId 各认各的
   var sumCard = document.getElementById("last-summary");
@@ -1620,6 +1629,7 @@
           reloadForLang(msg.config);
           renderTranscripts(msg.config.transcripts);
           renderRecapSummary(msg.config.recap_summary);
+          recheckGoods();
           summaryHeard(msg.config.recap_summary, true);   // 播完的小结卡片：断开期间推来的摘要在这里补上（重连前要过的回包可能丢了，再要一次）
         }
         } finally {
@@ -1817,6 +1827,10 @@
       case "recap":
         applySummaryRecap(msg);   // 小结卡片要的（asked 是它自己的 id）；每场回顾那一行照旧只认自己的 wantedRecapId
         applyRecap(msg);
+        break;
+      // 「每场回顾」里的商品清单：现在能不能整理、进度、整理好的清单（asked 是哪一场，不是正画着的那一场就丢）
+      case "goods":
+        applyGoods(msg);
         break;
       // 闪购助手的状态变了（形状同 hello 的 config.flash_sale）
       case "flash_sale":
@@ -2048,6 +2062,7 @@
     ["guard-toggle", function () { syncGuardSettings(); }], ["guard-backend"], ["guard-weak"], ["flash-remind-toggle"],
     ["guard-reenable", function () { drawGuardDrawer(); }], ["guard-reenable-cap", function () { drawGuardCapsule(); }],
     ["disk-delete", function () { if (diskItems) syncDiskButton(); }],
+    ["goods-make", function () { paintGoodsButton(); }],      // 能不能点看这一场的状态（正在整理、正在直播时不能点）
   ];
   // 动态画出来的那几类（没有 id，每次重画都是新元素）：每条字幕的「重译」、弹幕的「重译」和星标、留意里每条的加入关注名单 / 忽略 / 重译、
   // 关注名单里的「移出」、持续提示的 × 和「我加好了，再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
@@ -6543,6 +6558,7 @@
   }
   function askRecap(id) {
     wantedRecapId = id || "latest";
+    clearGoods();                                  // 上一场的商品清单不留在新场次下面
     var msg = { type: "recap_get" };
     if (id) msg.id = id;
     if (!send(msg)) {
@@ -6558,6 +6574,60 @@
     recapSelect.classList.toggle("hidden", !list.length);
     renderRecapSelect(document, recapSelect, list, shown, Date.now());
     renderRecap(document, recapView, msg.recap || null, list, Date.now());
+    askGoods(shown);
+  }
+
+  // ---- 商品清单（回顾下面那一块，web/goods.js、app/pipeline_goods.py） ----
+  // 画好一场回顾才问一次这一场的清单（goods_get：只读本机，什么都不发出去）。整理是真的把字幕原文发给 Anthropic、要花钱，
+  // 只从下面按钮的点击里发，别处一律不许发（tests/goods.test.mjs 钉着）。回包来之前整块藏着，换场次先收起再问。
+  function clearGoods() {
+    wantedGoodsId = null;
+    goodsNow = null;
+    goodsBusy = false;
+    if (!goodsBox) return;
+    goodsBox.classList.add("hidden");
+    setGoodsStatus("");
+    renderGoods(document, goodsView, null, null);
+  }
+  function setGoodsStatus(text) {
+    if (goodsStatus.textContent !== text) goodsStatus.textContent = text;      // 一样的字不重写：读屏会再念一遍
+  }
+  function paintGoodsButton() {
+    if (!goodsMake) return;
+    goodsMake.textContent = goodsButtonText(goodsNow && goodsNow.list);
+    goodsMake.disabled = goodsBusy || commandsLocked() || goodsButtonOff(goodsNow && goodsNow.state);
+  }
+  function askGoods(id) {
+    if (id !== wantedGoodsId) clearGoods();
+    if (!id || !goodsBox) return;
+    wantedGoodsId = id;
+    send({ type: "goods_get", id: id });
+  }
+  // 重连以后：断开前点了整理、或正在整理的，进度和结果可能在断开时丢了，再问一次，免得按钮一直灰着
+  function recheckGoods() {
+    if (wantedGoodsId && (goodsBusy || (goodsNow && goodsNow.state === "working"))) askGoods(wantedGoodsId);
+  }
+  function applyGoods(msg) {
+    if (!goodsBox || !wantedGoodsId || msg.asked !== wantedGoodsId) return;
+    goodsNow = msg;
+    goodsBusy = false;
+    var demo = msg.state === "demo";
+    var list = demo ? null : msg.list;
+    goodsSends.textContent = goodsSendsText(msg.lines);
+    setGoodsStatus(goodsStatusText(msg));
+    renderGoods(document, goodsView, list, list ? recapWhen(list.made_at, Date.now()) : null);
+    paintGoodsButton();
+    goodsBox.classList.toggle("hidden", demo);
+  }
+  if (goodsMake) {
+    goodsMake.addEventListener("click", function () {
+      if (!wantedGoodsId || goodsBusy) return;
+      goodsBusy = send({ type: "goods_make", id: wantedGoodsId });      // 发出去了就置灰等回包；发不出去不置灰，可以再点
+      setGoodsStatus(goodsBusy ? goodsProgressText(null)
+        : L("与本地服务断开，正在重连——稍候再试。",
+            "Lost connection to the local service. Reconnecting… Try again in a moment."));
+      paintGoodsButton();
+    });
   }
   if (recapHead && recapBody) {
     recapHead.addEventListener("click", function () {

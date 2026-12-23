@@ -91,6 +91,8 @@ Speech recognition always runs on your computer. So do Hy-MT2 and TranslateGemma
 
 With DeepL, Google or Claude, caption text goes to that provider. With an OpenAI-compatible API it goes to the server you set up, which can be your own. If your DeepL quota runs out, the app switches to a local model, or to Google when there is none, and the Translation Engine row says so. A switch to Google also puts a notice at the top of the window, and it stays there until you choose an engine again. With Claude, viewer comments and Retranslate requests go to Anthropic too.
 
+Product List is separate from the engine you choose: clicking Make Product List sends that session's original captions to Anthropic. See [Product List](goods-list.md).
+
 ## Glossaries
 
 Product names are where a general-purpose model goes wrong most often, and a

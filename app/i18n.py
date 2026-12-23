@@ -523,6 +523,8 @@ DATA_ONLY = frozenset({
     # 「记录与系统」里「每场回顾」（app/pipeline_recap.py）：只带数字、代码、时间和截短的商品名，没有界面散文；
     # config 里的 recap_summary 键同理，不登记成界面字段
     "recap",
+    # 每场回顾里的「商品清单」（app/pipeline_goods.py）：只带代码、数字和从字幕记录里抄的原话、译文，句子在 web/goods.js
+    "goods",
 })
 # check_outbound 记下的违例：(kind, type, path, text, test)。kind 是 "unregistered"（没登记的
 # 消息类型）或 "plain"（界面字段上的普通中文 str，即漏写了 L()）。tests/conftest.py 汇总。

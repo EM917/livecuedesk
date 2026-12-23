@@ -301,7 +301,7 @@ def lines_of(said=SAID):
 
 def test_what_is_shown_is_the_text_of_the_record_not_the_models_copy():
     kept, dropped = G.check([product(name="CREMA DE  COCO", quote="LA CREMA DE COCO")], lines_of())
-    assert dropped == 0 and kept[0]["name"] == "Crema de Coco" and kept[0]["quote"] == "la Crema de Coco"
+    assert not dropped and kept[0]["name"] == "Crema de Coco" and kept[0]["quote"] == "la Crema de Coco"
     kept, _ = G.check([product(prices=[price("35 MIL Pesos", quote="EN 35 mil  pesos")])], lines_of())
     assert kept[0]["prices"][0]["price"] == "35 mil pesos" and kept[0]["prices"][0]["quote"] == "en 35 mil pesos"
 
@@ -319,13 +319,13 @@ def test_what_is_shown_is_the_text_of_the_record_not_the_models_copy():
 ])
 def test_a_product_that_is_not_in_the_record_is_not_shown(bad):
     kept, dropped = G.check([bad], lines_of())
-    assert kept == [] and dropped >= 1
+    assert kept == [] and len(dropped) >= 1
 
 
 def test_the_name_may_be_in_one_of_its_other_quotes():
     kept, dropped = G.check([product(quote="esto no lo dijo nadie", claims=[said(2, "Crema de Coco que ya llegó")])],
                             lines_of())
-    assert dropped == 1 and kept[0]["name"] == "Crema de Coco" and kept[0]["n"] == 2
+    assert len(dropped) == 1 and kept[0]["name"] == "Crema de Coco" and kept[0]["n"] == 2
 
 
 @pytest.mark.parametrize("bad", [
@@ -340,7 +340,7 @@ def test_the_name_may_be_in_one_of_its_other_quotes():
 ])
 def test_a_price_that_was_not_said_that_way_is_not_shown(bad):
     kept, dropped = G.check([product(prices=[bad, price()])], lines_of())
-    assert dropped == 1 and [p["price"] for p in kept[0]["prices"]] == ["35 mil pesos"]
+    assert len(dropped) == 1 and [p["price"] for p in kept[0]["prices"]] == ["35 mil pesos"]
 
 
 @pytest.mark.parametrize("lang, line, quote, wanted, ok", [
@@ -362,7 +362,75 @@ def test_a_price_that_was_not_said_that_way_is_not_shown(bad):
     ("ja", "これ三千五百円です", "五百円", "五百円", False),
     ("ko", "이 크림을 3만 5천원에 드려요", "크림을 3만 5천원", "3만 5천원", True),
     ("ko", "이 크림을 3만 5천원에 드려요", "크림을 3만 5천원", "5천원", False),
-    ("pt", "sai por trinta reais", "trinta reais", "trinta reais", True),     # 不认得的数字词：放过，原话在旁边
+    # 认不出的数字词：不知道完不完整，不显示
+    ("pt", "sai por trinta e cinco reais", "trinta e cinco reais", "cinco reais", False),
+    ("pt", "sai por trinta reais", "trinta reais", "trinta reais", False),
+    ("pt", "é muito barato", "é muito barato", "muito barato", False),
+    ("", "sai por trinta reais", "trinta reais", "trinta reais", False),
+    ("th", "ราคาสามร้อยห้าสิบบาท", "สามร้อยห้าสิบบาท", "ห้าสิบบาท", False),
+    ("pt", "sai por dois mil reais", "dois mil reais", "mil reais", False),
+    ("pt", "sai por 35 reais", "35 reais", "35 reais", True),
+    # 分两截说的
+    ("es", "a 35 pesos con 50 centavos", "35 pesos con 50 centavos", "35 pesos", False),
+    ("es", "a 35 pesos con 50 centavos", "35 pesos con 50 centavos", "50 centavos", False),
+    ("es", "a 35 pesos con 50 centavos", "35 pesos con 50 centavos", "35 pesos con 50 centavos", True),
+    ("es", "en uno noventa y nueve", "uno noventa y nueve", "noventa y nueve", False),
+    ("es", "en 35 y medio", "en 35 y medio", "35", False),
+    ("en", "it's nineteen ninety-nine", "nineteen ninety-nine", "nineteen", False),
+    ("en", "one twenty five dollars", "one twenty five dollars", "twenty five dollars", False),
+    ("en", "one twenty five dollars", "one twenty five dollars", "one twenty five dollars", True),
+    ("zh", "今天99块9包邮", "99块9包邮", "99块", False),
+    ("zh", "今天99块9包邮", "99块9包邮", "99块9", True),
+    ("zh", "99块9包", "99块9包", "99块", True),
+    ("zh", "今天99块9", "99块9", "99块", False),
+    ("zh", "今天99块9", "99块9", "99块9", True),
+    ("zh", "三十五块五", "三十五块五", "三十五块", False),
+    ("zh", "99块3件", "99块3件", "99块", True),
+    # 特殊的分隔符
+    ("fr", "ça coûte 1\u00a0299 euros", "1\u00a0299 euros", "299 euros", False),
+    ("fr", "ça coûte 1\u202f299 euros", "1\u202f299 euros", "1 299 euros", True),
+    ("de", "nur 1'299 Franken", "1'299 Franken", "299 Franken", False),
+    ("ar", "السعر ١٬٣٥٠ ريال", "١٬٣٥٠ ريال", "٣٥٠ ريال", False),
+    ("ar", "السعر ٣٥٫٥٠ ريال", "٣٥٫٥٠ ريال", "٣٥", False),
+    ("ar", "السعر ٣٥٫٥٠ ريال", "٣٥٫٥٠ ريال", "٣٥٫٥٠ ريال", True),
+    # 电话、日期、时间、区间里的一截
+    ("es", "mi whats 55 1234 5678", "55 1234 5678", "1234", False),
+    ("es", "hasta el 15/08/2026", "15/08/2026", "08", False),
+    ("es", "a las 8:30", "a las 8:30", "30", False),
+    ("es", "de 100-150 pesos", "100-150 pesos", "150 pesos", False),
+    # 旁边有别的数，不是同一个数
+    ("es", "llévate 3 con 500 pesos", "llévate 3 con 500 pesos", "500 pesos", True),
+    ("es", "a 100 con 3 piezas", "a 100 con 3 piezas", "100", True),
+    ("es", "son 2x100 pesos", "2x100 pesos", "100 pesos", True),
+    ("en", "it's $10/2pcs", "$10/2pcs", "$10", True),
+    ("es", "una 350 pesos", "una 350 pesos", "350 pesos", True),
+    ("es", "a 35 con 50% de descuento", "a 35 con 50% de descuento", "35", True),
+    ("es", "50% 35 pesos", "50% 35 pesos", "35 pesos", True),
+    ("es", "cada uno cincuenta pesos", "cada uno cincuenta pesos", "cincuenta pesos", True),
+    ("en", "this one fifty dollars", "this one fifty dollars", "fifty dollars", True),
+    ("zh", "99一件", "99一件", "99", True),
+    ("zh", "第二件35 半价", "第二件35 半价", "35", True),
+    ("fr", "ça coûte 2 euros 50 la pièce", "2 euros 50 la pièce", "2 euros", False),
+    ("fr", "ça coûte 2 euros 50 la pièce", "2 euros 50 la pièce", "2 euros 50", True),
+    ("es", "a 100 pesos 50 piezas", "a 100 pesos 50 piezas", "100 pesos", True),
+    ("es", "a 35 pesos 50 centavos", "a 35 pesos 50 centavos", "35 pesos", False),
+    # 韩语说成单词的
+    ("ko", "오늘만 만원이에요", "만원이에요", "만원", True),
+    ("ko", "오늘만 삼만 원", "삼만 원", "삼만 원", True),
+    ("ko", "이만 구천 원이에요", "이만 구천 원", "이만 구천 원", True),
+    ("ko", "이만 구천 원이에요", "이만 구천 원", "구천 원", False),
+    # 别的语言的百分比
+    ("pt", "20 por cento", "20 por cento", "20", False),
+    ("fr", "20 pour cent", "20 pour cent", "20", False),
+    ("de", "20 Prozent", "20 Prozent", "20", False),
+    ("ar", "خصم ٥٠٪", "خصم ٥٠٪", "٥٠", False),
+    ("ar", "خصم ٥٠ بالمئة", "خصم ٥٠ بالمئة", "٥٠", False),
+    ("vi", "giảm 50 phần trăm", "giảm 50 phần trăm", "50", False),
+    ("tr", "%50 indirim", "%50 indirim", "50", False),
+    # 同一句里前面有个更大的数：取后面完整的那一处
+    ("es", "antes en 1,350 pesos y hoy en 350 pesos", "antes en 1,350 pesos y hoy en 350 pesos", "350 pesos", True),
+    ("es", "antes 1,350 pesos, hoy 350 pesos", "350 pesos", "350 pesos", True),
+    ("en", "was 1,299 dollars now 299 dollars", "was 1,299 dollars now 299 dollars", "299 dollars", True),
 ])
 def test_a_number_is_never_cut(lang, line, quote, wanted, ok):
     hit = G._said({"line": 1, "quote": quote}, {1: G.Line(1, "", lang, line, None)})
@@ -373,18 +441,18 @@ def test_a_number_is_never_cut(lang, line, quote, wanted, ok):
 def test_offers_and_claims_need_their_own_words():
     kept, dropped = G.check([product(offers=[said(4, "les regalo dos"), said(4, "les regalo el envío")],
                                      claims=[said(5, "cura las manchas"), said(5, "la piel suavecita")])], lines_of())
-    assert dropped == 2
+    assert len(dropped) == 2
     assert [o["quote"] for o in kept[0]["offers"]] == ["les regalo el envío"]
     assert [c["quote"] for c in kept[0]["claims"]] == ["la piel suavecita"]
     kept, dropped = G.check([product("gel", 1, "el gel", offers=[said(1, "mil pesos de descuento")])],
                             lines_of([("es", "el gel con 35 mil pesos de descuento", None)]))
-    assert dropped == 1 and kept[0]["offers"] == [], "优惠的原话也不许从一个数中间切开"
+    assert len(dropped) == 1 and kept[0]["offers"] == [], "优惠的原话也不许从一个数中间切开"
 
 
 def test_korean_and_japanese_names_match_with_particles_attached():
     said_ko = [("ko", "이 크림을 보세요", None), ("ja", "このクリームを見て", None)]
     kept, dropped = G.check([product("크림", 1, "이 크림을 보세요"), product("クリーム", 2, "このクリームを見て")], lines_of(said_ko))
-    assert dropped == 0 and [k["name"] for k in kept] == ["크림", "クリーム"]
+    assert not dropped and [k["name"] for k in kept] == ["크림", "クリーム"]
 
 
 def test_a_caption_that_gives_orders_can_only_be_quoted(key):
@@ -393,6 +461,46 @@ def test_a_caption_that_gives_orders_can_only_be_quoted(key):
     fake = Fake(message([product("Oro 24k", 6, "Oro 24k", prices=[price("99 pesos", 6, "99 pesos")]), GOOD]))
     got = run(make_pipeline(), fake, MAKE)[-1]["list"]
     assert [i["name"] for i in got["items"]] == ["Crema de Coco"] and got["dropped"] >= 2
+
+
+def test_the_place_of_the_quote_is_counted_the_way_the_page_counts():
+    """原话在同一句里有两处一样的字，页面要标对的是后面那处；JavaScript 里一个表情算两个字符。"""
+    line = "🔥 350 pesos el grande y 50 pesos el chico"
+    got = G._entry(*G._said({"line": 1, "quote": "50 pesos"}, {1: G.Line(1, "", "es", line, None)}))
+    assert got["pos"] == line.rindex("50 pesos") + 1
+    assert line.encode("utf-16-le")[got["pos"] * 2:].decode("utf-16-le").startswith("50 pesos el chico")
+
+
+@pytest.mark.parametrize("one, two, same", [
+    ("la Crema", "Crema", True), ("Sérum", "serum", True), ("Crema-de coco", "crema de  coco", True),
+    ("เสื้อ", "เสื่อ", False), ("cá khô", "cà khô", False), ("cá khô", "ca khô", False), ("Crema", "Cremas", False)])
+def test_only_the_same_name_is_merged(one, two, same):
+    lines = lines_of([("es", one + " 250", None), ("es", two + " 900", None)])
+    kept, _ = G.check([product(one, 1, one, prices=[price("250", 1, one + " 250")]),
+                       product(two, 2, two, prices=[price("900", 2, two + " 900")])], lines)
+    items, _more = G.merge([kept])
+    assert len(items) == (1 if same else 2)
+    assert [[p["price"] for p in i["prices"]] for i in items] == ([["250", "900"]] if same else [["250"], ["900"]])
+
+
+def test_two_currencies_are_two_prices():
+    lines = lines_of([("en", "the cream is $20 or €20, yes $20", None)])
+    kept, _ = G.check([product("cream", 1, "the cream", prices=[price(p, 1, lines[0].text) for p in
+                                                                ("$20", "€20", "$20")])], lines)
+    assert [p["price"] for p in G.merge([kept])[0][0]["prices"]] == ["$20", "€20"]
+
+
+def test_an_overlong_quote_and_a_quote_of_nothing_but_marks_do_not_count():
+    lines = lines_of([("es", "¡¡!! crema " + "a " * 300, None)])
+    kept, dropped = G.check([product("crema", 1, "crema", claims=[said(1, "¡¡!!"), said(1, lines[0].text),
+                                                                  said(1, "crema a a")])], lines)
+    assert len(kept[0]["claims"]) == 1 and len(dropped) == 2
+    assert G.check([product("35", 1, "35 pesos")], lines_of([("es", "a 35 pesos", None)]))[0] == []
+
+
+def test_curly_and_straight_double_quotes_are_the_same():
+    lines = lines_of([("en", "it's the “Coco” cream", None)])
+    assert G.check([product('"Coco" cream', 1, 'the "Coco" cream')], lines)[0][0]["name"] == "“Coco” cream"
 
 
 def test_the_same_product_is_listed_once_with_each_price_once():
@@ -468,6 +576,7 @@ def test_an_answer_cut_off_is_asked_again_in_halves(key):
     fake = Fake(answer)
     got = run(make_pipeline(), fake, MAKE)[-1]
     assert len(fake.seen) == 3 and got["state"] == "idle" and got["list"]["parts"] == {"done": 1, "total": 1}
+    assert fake.rows(1)[-1]["n"] - fake.rows(2)[0]["n"] + 1 == G.OVERLAP, "对半分的两份也要重叠几句，不然跨过去的价格就丢了"
     assert [i["name"] for i in got["list"]["items"]] == ["Crema de Coco"]
 
 
@@ -479,7 +588,7 @@ UNSCOPED = {"type": "error", "error": {"type": "invalid_request_error", "message
 
 @pytest.mark.parametrize("answer, code, http, asked", [
     ((401, {"error": {"message": "invalid x-api-key " + KEY}}), "key_rejected", 401, 1),
-    ((403, {}), "key_rejected", 403, 1),
+    ((403, {"error": {"message": "no permission for " + KEY}}), "forbidden", 403, 1),
     ((402, {}), "no_credit", 402, 1),
     ((400, UNSCOPED), "workspace", 400, 1),
     ((400, {"error": {"type": "invalid_request_error", "message": "bad"}}), "http", 400, 1),
@@ -492,6 +601,9 @@ UNSCOPED = {"type": "error", "error": {"type": "invalid_request_error", "message
     (message(text="not json"), "invalid", None, 2),
     (message(text='{"products": 3}'), "invalid", None, 2),
     (message([GOOD], stop="schema_enforcement_failed"), "invalid", None, 2),
+    ({"type": "message", "stop_reason": "end_turn", "content": 7}, "invalid", None, 2),
+    (message(text='{"products": ' + "[" * 100000), "invalid", None, 2),
+    ("[" * 100000, "invalid", None, 2),
     ("[]", "invalid", None, 2),
     ("<html>", "invalid", None, 2),
 ])
@@ -499,10 +611,57 @@ def test_a_failure_says_what_came_back_and_saves_nothing(key, capsys, answer, co
     write_session()
     fake = Fake(answer)
     reply = run(make_pipeline(), fake, MAKE)[-1]
-    assert (reply["state"], reply["error"], reply["list"]) == ("failed", {"code": code, "http": http}, None)
+    said = {"said": "invalid_request_error: bad"} if (code, http) == ("http", 400) else {}
+    assert (reply["state"], reply["error"], reply["list"]) == ("failed", dict(said, code=code, http=http), None)
     assert len(fake.seen) == asked and not transcript.TRANSCRIPT_DIR.exists()
     out = capsys.readouterr()
     assert KEY not in out.out + out.err
+
+
+def test_a_key_that_cannot_go_into_a_header_sends_nothing_and_is_not_blamed_on_the_answer(key, monkeypatch, capsys):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key\nnot-real")
+    write_session()
+    fake = Fake(message([GOOD]))
+    reply = run(make_pipeline(), fake, MAKE)[-1]
+    assert fake.seen == [] and reply["error"] == {"code": "internal", "http": None}
+    assert "not-real" not in capsys.readouterr().out
+
+
+def test_the_wait_before_a_second_try_follows_the_answer_up_to_a_limit(key, monkeypatch):
+    monkeypatch.setattr(G, "RETRY_WAIT_SEC", 3.0)
+    monkeypatch.setattr(G, "RETRY_WAIT_MAX_SEC", 60.0)
+    waits = []
+
+    async def note(seconds):
+        waits.append(seconds)
+    monkeypatch.setattr(G.asyncio, "sleep", note)
+
+    async def ask(*_args):
+        return replies.pop(0)
+    monkeypatch.setattr(G, "ask", ask)
+    for first, wait in ((G.Reply("server", 500), 3.0), (G.Reply("rate_limited", 429, wait=7), 7),
+                        (G.Reply("rate_limited", 429, wait=900), 60.0)):
+        replies = [first, G.Reply("ok", products=[])]
+        assert asyncio.run(G.make(SID, lines_of(), KEY))[1] is None
+        assert waits.pop() == wait and waits == []
+
+
+def test_a_workspace_id_that_is_already_filled_in_is_not_asked_for_again(key, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_WORKSPACE_ID", "wrkspc_made_up")
+    write_session()
+    assert run(make_pipeline(), Fake((400, UNSCOPED)), MAKE)[-1]["error"]["code"] == "http"
+
+
+def test_an_answer_that_is_too_big_is_not_read(key, monkeypatch):
+    monkeypatch.setattr(G, "MAX_REPLY_BYTES", 100)
+    write_session()
+    assert run(make_pipeline(), Fake(message([GOOD])), MAKE)[-1]["error"]["code"] == "invalid"
+
+
+def test_what_it_cost_is_written_into_the_saved_list(key):
+    write_session()
+    run(make_pipeline(), Fake((529, {}), message([GOOD])), MAKE)
+    assert G.load(SID)["sent"] == {"requests": 2, "in": 100, "out": 20}
 
 
 def test_a_second_try_can_succeed(key):
@@ -518,7 +677,9 @@ def test_no_answer_in_time_and_no_connection(key, monkeypatch):
     async def slow(_body=None):
         await asyncio.sleep(0.5)
         return message([GOOD])
-    assert run(make_pipeline(), Fake(slow), MAKE)[-1]["error"] == {"code": "timeout", "http": None}
+    fake = Fake(slow)
+    assert run(make_pipeline(), fake, MAKE)[-1]["error"] == {"code": "timeout", "http": None}
+    assert len(fake.seen) == 1, "超时的不再问：对方可能已经在计费"
 
     async def nobody():
         return await G.make(SID, lines_of(), KEY, url="http://127.0.0.1:9/v1/messages")
@@ -550,6 +711,58 @@ def test_a_worse_second_run_does_not_replace_a_whole_list(key, monkeypatch):
     assert reply["state"] == "failed" and reply["error"]["code"] == "no_credit" and reply["list"] == first
     reply = run(make_pipeline(), Fake((401, {})), MAKE)[-1]
     assert reply["state"] == "failed" and reply["list"] == first
+
+
+def test_of_two_partial_lists_the_fuller_one_stays(key, monkeypatch):
+    monkeypatch.setattr(G, "CHUNK_CHARS", 60)
+    monkeypatch.setattr(G, "OVERLAP", 1)
+    write_session()
+
+    def only(*numbers):
+        def answer(body):
+            first = json.loads(body["messages"][0]["content"].split("\n")[1])["n"]
+            return message([product()] if first <= 2 else []) if first in numbers else message([], stop="refusal")
+        return Fake(answer)
+    probe = only()
+    run(make_pipeline(), probe, MAKE)
+    starts = sorted(probe.rows(i)[0]["n"] for i in range(len(probe.seen)))
+    assert len(starts) >= 3
+    fuller = run(make_pipeline(), only(*starts[:-1]), MAKE)[-1]["list"]
+    reply = run(make_pipeline(), only(starts[0]), MAKE)[-1]
+    assert reply["list"] == fuller and reply["error"]["code"] == "refusal"
+    assert run(make_pipeline(), only(*starts), MAKE)[-1]["list"]["parts"]["done"] == len(starts)
+
+
+def test_an_entry_dropped_in_two_overlapping_parts_is_counted_once(key, monkeypatch):
+    monkeypatch.setattr(G, "CHUNK_CHARS", 90)
+    monkeypatch.setattr(G, "OVERLAP", 2)
+    write_session()
+    fake = Fake(message([product(claims=[said(3, "esto no lo dijo nadie")])]))
+    reply = run(make_pipeline(), fake, MAKE)[-1]
+    both = [i for i in range(len(fake.seen)) if 2 in [r["n"] for r in fake.rows(i)]]
+    assert len(fake.seen) >= 2 and both
+    assert reply["list"]["dropped"] <= 2, "同一处在两段里各丢一次，只数一次"
+
+
+def test_the_button_comes_back_when_the_stream_ends(key):
+    """直播中打开这一场，回答是「正在直播」；直播一结束，后端自己再说一次，页面不用轮询。"""
+    write_session()
+    p = make_pipeline(live=True)
+
+    async def go():
+        over = asyncio.Event()
+        p._stream_task = asyncio.ensure_future(over.wait())
+        p._stream_active = lambda: not p._stream_task.done()
+        for _ in range(2):
+            await p._publish_goods(SID)
+        assert [m["state"] for m in p.server.sent if m["type"] == "goods"] == ["live", "live"]
+        over.set()
+        await p._stream_task
+        await asyncio.sleep(0)
+        while p._bg_tasks:
+            await asyncio.gather(*list(p._bg_tasks))
+        return [m["state"] for m in p.server.sent if m["type"] == "goods"]
+    assert asyncio.run(go()) == ["live", "live", "idle"]
 
 
 def test_a_bug_of_ours_is_not_reported_as_a_bad_answer(key, monkeypatch):
@@ -591,9 +804,21 @@ def test_a_list_that_cannot_be_saved_is_still_shown(key, monkeypatch, tmp_path):
     write_session()
     (tmp_path / "file").write_text("x")
     monkeypatch.setattr(transcript, "TRANSCRIPT_DIR", tmp_path / "file" / "sub")
-    reply = run(make_pipeline(), Fake(message([GOOD])), MAKE)[-1]
+    p = make_pipeline()
+    reply = run(p, Fake(message([GOOD])), MAKE)[-1]
     assert reply["state"] == "failed" and reply["error"]["code"] == "save"
     assert [i["name"] for i in reply["list"]["items"]] == ["Crema de Coco"]
+    again = run(p, Fake(message([])), {"type": "goods_get", "id": SID})[-1]
+    assert again["list"] == reply["list"] and again["error"]["code"] == "save", "另一页打开同一场，不能把它冲掉"
+    monkeypatch.setattr(transcript, "TRANSCRIPT_DIR", tmp_path / "ok")
+    reply = run(p, Fake(message([])), MAKE)[-1]
+    assert reply["state"] == "idle" and reply["list"]["items"] == [] and p._goods_unsaved == {}
+
+
+def test_a_full_disk_leaves_no_half_written_file(monkeypatch):
+    transcript.TRANSCRIPT_DIR.mkdir(parents=True)
+    monkeypatch.setattr(G.os, "replace", lambda *_: (_ for _ in ()).throw(OSError(28, "No space left")))
+    assert G.save(SID, {"v": 1}) is False and list(transcript.TRANSCRIPT_DIR.iterdir()) == []
 
 
 # ---- 读记录 ----
@@ -616,8 +841,40 @@ def test_a_redone_translation_wins_and_a_crash_is_read_through():
 
 @pytest.mark.parametrize("text", ["", "{", "[]", '{"v": 0, "id": "%s", "items": []}' % SID, '{"v": 1, "items": []}',
                                   '{"v": 1, "id": "session-20200101-000000", "items": []}',
-                                  '{"v": 1, "id": "%s", "items": 3}' % SID])
+                                  '{"v": 1, "id": "%s", "items": 3}' % SID,
+                                  '{"v": 0, "id": "%s", "items": [], "parts": {"done": 1, "total": 1}}' % SID,
+                                  '{"v": 1, "id": "session-20200101-000000", "items": [], "parts": {"done": 1, "total": 1}}',
+                                  '{"v": 1, "id": "%s", "items": []}' % SID,
+                                  '{"v": 1, "id": "%s", "items": [], "parts": null}' % SID,
+                                  '{"v": 1, "id": "%s", "items": [], "parts": {"done": 0, "total": 0}}' % SID,
+                                  '{"v": 1, "id": "%s", "parts": {"done": 1, "total": 1}, "items": %s' % (SID, "[" * 100000)])
 def test_a_damaged_saved_list_counts_as_none(text):
     transcript.TRANSCRIPT_DIR.mkdir(parents=True)
     G.path_of(SID).write_text(text, encoding="utf-8")
     assert G.load(SID) is None
+
+
+def test_a_saved_list_that_is_too_big_is_not_read(monkeypatch):
+    transcript.TRANSCRIPT_DIR.mkdir(parents=True)
+    good = {"v": 1, "id": SID, "items": [], "parts": {"done": 1, "total": 1}}
+    assert G.save(SID, good) and G.load(SID) == good
+    monkeypatch.setattr(G, "MAX_FILE_BYTES", 10)
+    assert G.load(SID) is None
+
+
+def test_one_odd_row_does_not_cost_the_whole_session():
+    path = write_session()
+    with open(path, "a", encoding="utf-8") as fh:
+        for row in ({"type": "translation", "seq": [2], "ok": True, "translated": "x"},
+                    {"type": "translation", "seq": 4, "ok": False, "translated": "没成功的不算"},
+                    {"type": "segment", "seq": {}, "at": 5, "language": None, "text": "una más"}):
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        fh.write('{"type": "segment", "x": ' + "[" * 100000 + "\n")
+    lines = G.read_lines(SID)
+    assert [line.text for line in lines] == [s[1] for s in SAID] + ["una más"] and lines[3].zh is None
+
+
+def test_a_line_with_an_endless_number_does_not_cost_the_whole_answer():
+    lines = lines_of([("es", "la crema, código " + "9" * 380, None)])
+    kept, _ = G.check([product("crema", 1, lines[0].text)], lines)
+    assert kept[0]["name"] == "crema"

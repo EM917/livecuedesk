@@ -1,7 +1,7 @@
 # Product List
 
 After a stream, the app can go through what the streamer said and list the products, with the prices, offers and
-claims that go with each one. Every entry comes with the streamer's own words and the time they were said.
+claims that go with each one. Every entry comes with the streamer's own words and the time of that caption.
 
 It never runs by itself. Open **Records and System → Session Recap**, pick a session, and click **Make Product List**.
 
@@ -17,7 +17,8 @@ whichever translation engine you use, and Anthropic bills the usage to your API 
 A long session is sent in several parts. A very long one is cut off, and the list says up to what time it goes.
 
 You need an Anthropic API key, the same one the Claude translation engine uses. Without one, the page says so and
-sends nothing. The button does not work while a stream is running.
+sends nothing. The button does not work while a stream is running. It comes back when the
+stream ends.
 
 ## What the app checks
 
@@ -26,9 +27,12 @@ Claude picks the lines. The app then compares each entry with its own record and
 - The quote has to appear in the caption it points to. What you see is copied from the record, not from Claude's answer.
 - The product name has to appear in one of that product's quotes.
 - The price has to appear in its quote as it was said, with the whole number. If the streamer said "35 mil pesos", an
-  entry that says "35" is hidden.
+  entry that says "35" is hidden. A price spoken entirely in words is recognized only in Spanish, English, Chinese,
+  Japanese (kanji) and Korean (in front of 원). In other languages it is hidden, because the app cannot tell whether the
+  number is complete. Percentages, dates, times, quantities and sizes do not count as prices, and an entry with only one
+  end of a price range is hidden.
 
-The page shows how many entries were hidden.
+The page shows how many entries were hidden. Products with the same name are merged into one by the app.
 
 ## What it cannot check
 
@@ -42,4 +46,5 @@ products from a real stream has not been measured.
 ## Where it is saved
 
 The list is saved as `goods-session-….json` in the `transcripts` folder. Opening the session again shows the saved
-list and sends nothing. **Make Again** sends the captions again and replaces the list.
+list and sends nothing. **Make Again** sends the captions again and replaces the list, unless the new one covers less of
+the session than the old one.

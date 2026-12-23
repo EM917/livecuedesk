@@ -30,7 +30,7 @@ function observed(text) {
   return text;
 }
 
-const CODES = ["key_rejected", "workspace", "no_credit", "rate_limited", "timeout", "offline", "refusal", "too_long",
+const CODES = ["key_rejected", "forbidden", "workspace", "no_credit", "rate_limited", "timeout", "offline", "refusal", "too_long",
                "invalid", "http", "save"];     // 认不出的（后端自己出错的 internal 也走这条）用兜底那一句
 const LIST = {
   made_at: "2026-12-23T11:20:05", parts: { done: 4, total: 4 }, until: null, dropped: 0, more: 0,
@@ -105,7 +105,10 @@ test("每个 state 都有一句（idle、demo 不写），每个 error.code 都�
 test("HTTP 状态码照写，不解释；429 过一会儿再点", () => {
   assert.equal(G.goodsErrorText({ code: "rate_limited", http: 429 }), "Anthropic 返回 HTTP 429。过一会儿再点。");
   assert.equal(G.goodsErrorText({ code: "http", http: 529 }), "Anthropic 返回 HTTP 529。过一会儿再点。");
-  assert.match(G.goodsErrorText({ code: "key_rejected", http: 403 }), /（HTTP 403）/);
+  assert.match(G.goodsErrorText({ code: "key_rejected", http: 401 }), /（HTTP 401）/);
+  assert.match(G.goodsErrorText({ code: "forbidden", http: 403 }), /HTTP 403。.*权限/);
+  assert.equal(G.goodsErrorText({ code: "http", http: 400, said: "invalid_request_error: bad" }),
+               "Anthropic 返回 HTTP 400，它的说明是：invalid_request_error: bad");
   assert.match(G.goodsErrorText({ code: "no_credit", http: 402 }), /HTTP 402/);
   assert.match(G.goodsErrorText({ code: "workspace", http: 400 }), /工作区 ID/);
   assert.match(G.goodsErrorText({ code: "save", http: null }), /清单先显示在下面/);
@@ -122,7 +125,7 @@ test("清单上下的几句按数字出现，平时只有固定的那句和整�
   assert.deepEqual(G.goodsFootNotes(LIST), []);
   assert.deepEqual(G.goodsHeadNotes(over({ parts: { done: 3, total: 4 }, until: "2026-12-20T23:10:41" }), null),
                    [fixed, "只整理出 4 段里的 3 段。", "只整理到 23:10。"]);
-  assert.deepEqual(G.goodsFootNotes(over({ dropped: 3, more: 5 })), ["还有 5 个商品没列出来。", "有 3 处和记录对不上，没有显示。"]);
+  assert.deepEqual(G.goodsFootNotes(over({ dropped: 3, more: 5 })), ["还有 5 个商品没列出来。", "有 3 处没通过核对，没有显示。"]);
   assert.deepEqual(G.goodsHeadNotes(over({ items: [] }), null), [], "一个商品都没有时不说怎么配对");
 });
 
@@ -151,6 +154,14 @@ test("渲染：商品名一行，价格在前并标「听到的」，然后优�
   }
 });
 
+test("渲染：同一句里有两处一样的字，标的是后端说的那一处；位置对不上就找第一处", () => {
+  const line = "🔥 350 pesos el grande y 50 pesos el chico";
+  const rest = (pos) => texts(draw(over({ items: [Object.assign({}, LIST.items[0], { quote: "50 pesos", line, pos, prices: [], offers: [], claims: [] })] })),
+                              "goods-rest");
+  assert.deepEqual(rest(line.lastIndexOf("50 pesos")), ["🔥 350 pesos el grande y ", " el chico"]);
+  for (const bad of [undefined, null, -1, 3, 999, "5"]) assert.deepEqual(rest(bad), ["🔥 3", " el grande y 50 pesos el chico"], String(bad));
+});
+
 test("渲染：一个商品里没列出来的条数写在这个商品末尾，0 或没有这个键时不写", () => {
   assert.equal(draw(LIST).querySelectorAll(".goods-more").length, 0);
   const box = draw(over({ items: [Object.assign({}, LIST.items[0], { more: 7 }), LIST.items[1]] }));
@@ -162,7 +173,7 @@ test("渲染：一个商品里没列出来的条数写在这个商品末尾，0 
 
 test("渲染：没有商品写一句；重画先清掉旧的；没有清单就是空的；缺键的数据不抛", () => {
   assert.ok(texts(draw(over({ items: [], dropped: 2 })), "goods-none")[0] === "没有整理出商品。");
-  assert.deepEqual(texts(draw(over({ items: [], dropped: 2 })), "goods-foot"), ["有 2 处和记录对不上，没有显示。"]);
+  assert.deepEqual(texts(draw(over({ items: [], dropped: 2 })), "goods-foot"), ["有 2 处没通过核对，没有显示。"]);
   const doc = makeDoc();
   const box = doc.createElement("div");
   G.renderGoods(doc, box, LIST, null);

@@ -6603,9 +6603,12 @@
     wantedGoodsId = id;
     send({ type: "goods_get", id: id });
   }
-  // 重连以后：断开前点了整理、或正在整理的，进度和结果可能在断开时丢了，再问一次，免得按钮一直灰着
+  // 重连以后：断开前点了整理、或正在整理的，进度和结果可能在断开时丢了，再问一次，免得按钮一直灰着。
+  // 断开前的回答是「正在直播」的也再问：下播那一刻后端会自己再发一次（app/pipeline_goods.py），断开时会错过
   function recheckGoods() {
-    if (wantedGoodsId && (goodsBusy || (goodsNow && goodsNow.state === "working"))) askGoods(wantedGoodsId);
+    if (wantedGoodsId && (goodsBusy || (goodsNow && (goodsNow.state === "working" || goodsNow.state === "live")))) {
+      askGoods(wantedGoodsId);
+    }
   }
   function applyGoods(msg) {
     if (!goodsBox || !wantedGoodsId || msg.asked !== wantedGoodsId) return;

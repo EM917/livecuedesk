@@ -14,9 +14,12 @@
 核对（check）——对不上的不显示，只记个数：
 - 原话必须整段出现在它报的那一行里，不能从单词中间、数字中间切开；显示的是记录里的那一段，不是模型抄回来的那一份；
 - 商品名必须出现在自己的某一句原话里；
-- 价格必须原样出现在自己那句原话里，里面要有数，而且是完整的数：「35 mil pesos」只抄「35」不算，「50%」不是价格；
+- 价格必须原样出现在自己那句原话里，里面要有数，而且是完整的数：「35 mil pesos」只抄「35」不算，「50%」不是价格，
+  没带币种的日期、时间、件数、尺码（15 de marzo、talla 38）也不是；价格区间只抄一头的不算。
+  写成单词的数只认得出西语、英语、中文、日文汉字和「원」前面的韩语；别的语言说成单词的（trinta reais）认不出是不是完整，不显示；
 - 时间和译文从记录里取，模型不经手。
 核对不了的：这个价格是不是这个商品的。页面上写明请对照原话，价格标「听到的」。
+同名的商品由程序并成一个（merge）：只放过大小写、空白、标点、冠词和西语重音的差别，声调、元音符号不同就是两个商品。
 
 整理好的清单存在字幕记录文件夹里（goods-<场次>.json，和字幕一样只在本机），再打开不用重新发。没有用真的模型测过质量：
 测试用假服务器，只管请求发了什么、回来的东西怎么核对。
@@ -25,6 +28,7 @@ import asyncio
 import json
 import os
 import re
+import unicodedata
 from collections import namedtuple
 from datetime import datetime
 from pathlib import Path
@@ -121,7 +125,8 @@ def read_lines(session_id, directory=None):
                             said.append(rec)
                     elif raw.startswith((b'{"type": "translation"', b'{"type": "translation_strong"')):
                         rec = _loads(raw)
-                        if rec and rec.get("ok") and isinstance(rec.get("translated"), str):
+                        if rec and rec.get("ok") and isinstance(rec.get("translated"), str) \
+                                and isinstance(rec.get("seq"), int):
                             strong = rec["type"] == "translation_strong"
                             if strong or translated.get(rec.get("seq"), (False,))[0] is False:
                                 translated[rec.get("seq")] = (strong, rec["translated"])
@@ -131,14 +136,15 @@ def read_lines(session_id, directory=None):
             break
         for rec in said:
             lines.append(Line(len(lines) + 1, str(rec.get("at") or "")[:19], str(rec.get("language") or ""),
-                              rec["text"].strip(), translated.get(rec.get("seq"), (False, None))[1]))
+                              rec["text"].strip(),
+                              translated.get(rec["seq"], (False, None))[1] if isinstance(rec.get("seq"), int) else None))
     return lines
 
 
 def _loads(raw):
     try:
         rec = json.loads(raw)
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, RecursionError):
         return None
     return rec if isinstance(rec, dict) else None
 
@@ -182,15 +188,16 @@ def build_body(part):
 class Reply:
     """一次请求的结果：code 是 "ok" 或者页面认得的错误代码（web/goods.js）。"""
 
-    def __init__(self, code, http=None, products=None, wait=None, usage=None):
+    def __init__(self, code, http=None, products=None, wait=None, usage=None, said=None):
         self.code, self.http, self.products, self.usage = code, http, products, usage
+        self.said = said            # 400 时接口自己的说明（清洗、截断过，不带密钥），给页面照抄
         self.wait = RETRY_WAIT_SEC if wait is None else min(RETRY_WAIT_MAX_SEC, wait)
 
 
 # 换一段再问也一样的错：不再往下发
-FATAL = ("key_rejected", "workspace", "no_credit", "http")
-# 等一下可能就好的错：同一段再问一次
-RETRY = ("rate_limited", "timeout", "offline", "server", "invalid")
+FATAL = ("key_rejected", "forbidden", "workspace", "no_credit", "http", "internal")
+# 等一下可能就好的错：同一段再问一次。超时的不再问：那一次对方可能已经在算、已经计费，再等七分钟也多半一样
+RETRY = ("rate_limited", "offline", "server", "invalid")
 
 
 async def ask(session, part, key, workspace=None, url=None):
@@ -204,8 +211,10 @@ async def ask(session, part, key, workspace=None, url=None):
                                 headers=headers) as resp:
             status = resp.status
             if status != 200:
-                if status in (401, 403):
+                if status == 401:
                     return Reply("key_rejected", status)
+                if status == 403:
+                    return Reply("forbidden", status)
                 if status == 402:
                     return Reply("no_credit", status)
                 if status == 429:
@@ -216,21 +225,26 @@ async def ask(session, part, key, workspace=None, url=None):
                 if not workspace and says_workspace_missing(said):
                     return Reply("workspace", status)
                 print("[警告] 商品清单：Claude 返回 HTTP {}（{}）".format(status, said or "接口没有给说明"))
-                return Reply("http", status)
+                return Reply("http", status, said=said)
             raw = await read_all(resp, MAX_REPLY_BYTES)
-        data = json.loads(raw) if raw is not None else None
     except asyncio.CancelledError:
         raise
     except asyncio.TimeoutError:
         return Reply("timeout")
     except (aiohttp.ClientError, OSError):
         return Reply("offline")
-    except ValueError:
-        return Reply("invalid")
-    if not isinstance(data, dict):
+    except ValueError as exc:
+        # 请求根本没发出去（密钥里夹着换行，aiohttp 不肯放进请求头）。异常的说明里可能带着密钥，只记类型
+        print("[警告] 商品清单：请求没能发出去：{}".format(type(exc).__name__))
+        return Reply("internal")
+    try:
+        data = json.loads(raw) if raw is not None else None
+        if not isinstance(data, dict):
+            return Reply("invalid")
+        text, stop, _category = ClaudeTranslator.read_message(data)
+    except (ValueError, TypeError, AttributeError, RecursionError):
         return Reply("invalid")
     usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
-    text, stop, _category = ClaudeTranslator.read_message(data)
     if stop == "refusal":
         return Reply("refusal", usage=usage)
     if stop == "max_tokens":
@@ -245,7 +259,7 @@ def parse(text):
     """回答 → 商品的列表；不是约定的格式返回 None。schema 已经钉过一遍，这里仍然逐个字段认，不信它。"""
     try:
         data = json.loads(text or "")
-    except ValueError:
+    except (ValueError, TypeError, RecursionError):
         return None
     products = data.get("products") if isinstance(data, dict) else None
     if not isinstance(products, list):
@@ -258,68 +272,77 @@ def parse(text):
 _LETTER = re.compile(r"[^\W_\u0590-\u10ff\u1100-\u11ff\u1780-\u17ff\u3040-\U0010ffff]|\d")    # 拉丁、西里尔、希腊字母和数字
 
 
+_TIMES = re.compile(r"\d[xX]\d$")              # 2x100 pesos：x 不是单词的一部分
+
+
 def find(text, wanted):
-    """wanted 在 text 里的位置 (start, end)，没有返回 None。只放过空白、大小写和弯直引号的差别。
+    """wanted 在 text 里第一次出现的位置 (start, end)，没有返回 None。"""
+    return next(find_all(text, wanted), None)
+
+
+def find_all(text, wanted):
+    """wanted 在 text 里每一次出现的位置。只放过空白、大小写和弯直引号的差别。
 
     不许从单词或一串数字中间切开：「35」不算出现在「1350」里，「crema」不算出现在「cremallera」里。日语、中文、泰语不用
     空格分词，韩语、阿拉伯语的助词冠词和词连写，不查这一条。"""
     if not isinstance(wanted, str):
-        return None
+        return
     words = wanted.split()
     if not words or len(wanted) > MAX_QUOTE:
-        return None
+        return
     pattern = r"\s+".join(re.escape(w) for w in words)
     pattern = re.sub(r"['’‘]", "['’‘]", pattern)
     pattern = re.sub(r"[\"“”]", "[\"“”]", pattern)
     for m in re.finditer(pattern, text, re.IGNORECASE):
         a, b = m.span()
-        if a and _LETTER.match(text[a - 1]) and _LETTER.match(text[a]):
+        if a and _LETTER.match(text[a - 1]) and _LETTER.match(text[a]) and not _TIMES.search(text[:a] + text[a]):
             continue
         if b < len(text) and _LETTER.match(text[b]) and _LETTER.match(text[b - 1]):
             continue
-        return a, b
-    return None
+        yield a, b
 
 
 def _said(item, by_n):
-    """模型给的一条 {line, quote} → (Line, 记录里的那一段原话, 它从哪开始)；对不上、或者从一个数中间切开的返回 None。"""
+    """模型给的一条 {line, quote} → (Line, 记录里的那一段原话, 它从哪开始)；对不上、或者从一个数中间切开的返回 None。
+    同一句里出现几次的，取第一处没有切开数的：「antes 1,350 pesos, hoy 350 pesos」里的「350 pesos」是后面那个。"""
     n = item.get("line") if isinstance(item, dict) else None
     line = by_n.get(n) if isinstance(n, int) and not isinstance(n, bool) else None
-    span = find(line.text, item.get("quote")) if line is not None else None
-    if span is None or amount_in(line.text, *span) == "cut" \
-            or not any(ch.isalnum() for ch in line.text[span[0]:span[1]]):
-        return None
-    return line, line.text[span[0]:span[1]], span[0]
+    for a, b in find_all(line.text, item.get("quote")) if line is not None else ():
+        if amount_in(line.text, a, b, line.lang) != "cut" and any(ch.isalnum() for ch in line.text[a:b]):
+            return line, line.text[a:b], a
+    return None
 
 
-def _entry(line, quote, _start):
-    return {"n": line.n, "at": line.at, "quote": quote, "line": line.text, "zh": line.zh}
-
-
-# 这几种语言写成单词的数认得出来：里面认不出数的「价格」就是没有数。别的语言（trinta reais）认不出，放过
-_KNOWN_NUMERALS = ("es", "en", "zh", "ja", "ko")
+def _entry(line, quote, start):
+    """pos 是原话在整句里从哪开始，按 JavaScript 数字符的办法数（表情算两个）：同一句里有两处一样的字时，页面要标对那一处。"""
+    return {"n": line.n, "at": line.at, "quote": quote, "line": line.text, "zh": line.zh,
+            "pos": len(line.text[:start].encode("utf-16-le", "surrogatepass")) // 2}
 
 
 def _price(item, line, quote, start):
-    """价格在自己那句原话里的原样；不在、没有数、切断了数、是百分比，返回 None。数完不完整对着整句字幕看。"""
-    span = find(quote, item.get("price"))
-    if span is None:
-        return None
-    verdict = amount_in(line.text, start + span[0], start + span[1])
-    if verdict in ("cut", "percent") or (verdict == "none" and line.lang.split("-")[0] in _KNOWN_NUMERALS + ("",)):
-        return None
-    return quote[span[0]:span[1]]
+    """价格在自己那句原话里的原样；不在、认不出数、切断了数、不是价钱，返回 None。数完不完整对着整句字幕看。"""
+    for a, b in find_all(quote, item.get("price")):
+        if amount_in(line.text, start + a, start + b, line.lang) == "whole":
+            return quote[a:b]
+    return None
+
+
+def _mark(kind, item):
+    """丢掉的这一处是哪一处：相邻两段重叠的几句会被问两遍，同一处只数一次。"""
+    said = item if isinstance(item, dict) else {}
+    return repr((kind,) + tuple(said.get(k) for k in ("line", "quote", "price")))[:1000]
 
 
 def check(products, part):
-    """逐条对着这一段的记录核对。返回 (留下的商品, 丢掉了几处)。"""
+    """逐条对着这一段的记录核对。返回 (留下的商品, 丢掉的是哪几处)。"""
     by_n = {line.n: line for line in part}
-    kept, dropped = [], 0
+    kept, dropped = [], set()
     for product in products:
         name = product.get("name")
         said = [_said(product, by_n)]
-        dropped += said[0] is None
-        out = {}
+        if said[0] is None:
+            dropped.add(_mark("name", product))
+        out, held = {}, []
         for kind in KINDS:
             out[kind] = []
             for item in product.get(kind) if isinstance(product.get(kind), list) else ():
@@ -329,8 +352,9 @@ def check(products, part):
                     price = _price(item, *hit)
                     entry = dict({"price": price}, **entry) if price else None
                 if entry is None:
-                    dropped += 1
+                    dropped.add(_mark(kind, item))
                     continue
+                held.append(_mark(kind, item))
                 out[kind].append(entry)
                 said.append(hit)
         # 商品名要在自己的某一句原话里：先看它自己报的那一句，再看价格、优惠、说法那几句
@@ -340,26 +364,33 @@ def check(products, part):
                 kept.append(dict({"name": hit[1][span[0]:span[1]]}, **_entry(*hit), **out))
                 break
         else:
-            dropped += (said[0] is not None) + sum(len(out[kind]) for kind in KINDS)
+            dropped.update([_mark("name", product)] + held)
     return kept, dropped
 
 
 _ARTICLE = re.compile(r"^(?:el|la|los|las|un|una|unos|unas|the|a|an)\s+")
 
 
+_SPANISH_ACCENTS = str.maketrans("áéíóúü", "aeiouu")
+
+
 def _key(text):
-    from .number_match import _fold
-    return " ".join(re.findall(r"\w+", _fold(text)))
+    """两个名字、两句话算不算一样：不计大小写、空白和标点。声调和元音符号要留着（泰语 เสื้อ 是衣服、เสื่อ 是席子，
+    越南语 cá 是鱼）；只有整个写法都是西语字母时才放过重音，识别出来的 sérum 和 serum 是同一个。"""
+    text = unicodedata.normalize("NFC", unicodedata.normalize("NFKC", str(text)).casefold())
+    if not re.search(r"[^\x00-\x7fáéíóúüñ¿¡]", text):
+        text = text.translate(_SPANISH_ACCENTS)
+    return " ".join("".join(ch if unicodedata.category(ch)[0] in "LNM" else " " for ch in text).split())  # i18n: data
 
 
 def merge(parts):
-    """几段的商品合成一张表：同名的（不计大小写、重音、冠词）并成一个，同样的话只留最早那一次，按第一次说到的先后排。
+    """几段的商品合成一张表：同名的（见 _key，不计冠词）并成一个，同样的话只留最早那一次，按第一次说到的先后排。
     返回 (商品, 没列出来的商品个数)。"""
     table = {}
     for item in sorted((i for part in parts for i in part), key=lambda i: i["n"]):
         key = _ARTICLE.sub("", _key(item["name"]))
         into = table.setdefault(key, dict({k: item[k] for k in ("name", "n", "at", "quote", "line", "zh")},
-                                          **{kind: [] for kind in KINDS}))
+                                          pos=item["pos"], **{kind: [] for kind in KINDS}))
         for kind in KINDS:
             into[kind] += item[kind]
     for item in table.values():
@@ -367,7 +398,8 @@ def merge(parts):
         for kind in KINDS:
             seen, rows = set(), []
             for entry in sorted(item[kind], key=lambda e: e["n"]):
-                mark = _key(entry["price"] if kind == "prices" else entry["quote"])
+                # 价格只放过大小写和空白：$20 和 €20 是两个价
+                mark = " ".join(entry["price"].casefold().split()) if kind == "prices" else _key(entry["quote"])
                 if mark not in seen:
                     seen.add(mark)
                     rows.append(entry)
@@ -388,7 +420,7 @@ async def make(session_id, lines, key, workspace=None, progress=None, url=None):
 
     parts, until = chunks(lines)
     queue = list(enumerate(parts))
-    kept, dropped, failures = {}, 0, []
+    kept, dropped, failures = {}, set(), []
     sent = {"requests": 0, "in": 0, "out": 0}
     fatal = None
 
@@ -413,17 +445,16 @@ async def make(session_id, lines, key, workspace=None, progress=None, url=None):
             fatal = fatal or reply
         if reply.code == "too_long" and len(part) >= MIN_SPLIT_LINES:
             half = len(part) // 2
-            got, lost = [], 0
+            got, lost = [], set()
             for piece in (part[:half + OVERLAP], part[half:]):
                 result = await one(session, piece)
                 if isinstance(result, Reply):
                     return result
-                got, lost = got + result[0], lost + result[1]
+                got, lost = got + result[0], lost | result[1]
             return got, lost
         return reply
 
     async def worker(session):
-        nonlocal dropped
         while queue and fatal is None:
             index, part = queue.pop(0)
             result = await one(session, part)
@@ -431,7 +462,7 @@ async def make(session_id, lines, key, workspace=None, progress=None, url=None):
                 failures.append(result)
                 continue
             kept[index] = result[0]
-            dropped += result[1]
+            dropped.update(result[1])
             if progress is not None:
                 await progress(len(kept), len(parts))
 
@@ -442,13 +473,15 @@ async def make(session_id, lines, key, workspace=None, progress=None, url=None):
     worst = fatal or (failures[0] if failures else None)
     if worst is not None:
         error = {"code": "http" if worst.code == "server" else worst.code, "http": worst.http}
+        if worst.said:
+            error["said"] = worst.said
     if not kept:
         return None, error
     items, more = merge([kept[i] for i in sorted(kept)])
     return {"v": VERSION, "id": session_id, "made_at": datetime.now().isoformat(timespec="seconds"),
             "model": MODEL, "lines": len(lines), "sent": sent,
             "parts": {"done": len(kept), "total": len(parts)}, "until": until,
-            "dropped": dropped, "more": more, "items": items}, error
+            "dropped": len(dropped), "more": more, "items": items}, error
 
 
 # ---- 存在本机 ----
@@ -470,12 +503,21 @@ def load(session_id, directory=None):
         if path is None or path.stat().st_size > MAX_FILE_BYTES:
             return None
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(data, dict) or data.get("v") != VERSION or data.get("id") != session_id \
-            or not isinstance(data.get("items"), list):
+            or not isinstance(data.get("items"), list) or coverage(data) is None:
         return None
     return data
+
+
+def coverage(data):
+    """这份清单整理出了这一场的几成（0 到 1）；写坏了的返回 None。"""
+    parts = data.get("parts")
+    done, total = (parts.get("done"), parts.get("total")) if isinstance(parts, dict) else (None, None)
+    if type(done) is not int or type(total) is not int or not 0 < done <= total:
+        return None
+    return done / total
 
 
 def save(session_id, data, directory=None):
@@ -490,5 +532,9 @@ def save(session_id, data, directory=None):
         os.replace(part, path)
     except OSError as exc:
         print("[警告] 商品清单没能存到硬盘：{}".format(type(exc).__name__))
+        try:
+            part.unlink()               # 磁盘满时写了一半的那份，别留着占地方
+        except OSError:
+            pass
         return False
     return True

@@ -26,7 +26,7 @@ function english(text) {
   return text;
 }
 
-const CODES = ["key_rejected", "workspace", "no_credit", "rate_limited", "timeout", "offline", "refusal", "too_long",
+const CODES = ["key_rejected", "forbidden", "workspace", "no_credit", "rate_limited", "timeout", "offline", "refusal", "too_long",
                "invalid", "http", "save"];
 const said = (at, quote, extra) => Object.assign({ at: "2026-12-20T" + at, quote, line: quote, zh: "这是当时的译文" }, extra);
 const LIST = {
@@ -76,9 +76,9 @@ test("notes around the list, singular and plural", () => {
     "Claude decided which prices go with which products. Check them against the quotes and times.",
     "Made: Dec 23, 11:20", "Only 3 of 4 parts are in this list.", "This list only goes up to 23:10."]);
   assert.deepEqual(G.goodsFootNotes(LIST).map(english),
-                   ["5 more products aren’t listed.", "3 entries didn’t match the record and aren’t shown."]);
+                   ["5 more products aren’t listed.", "3 entries didn’t pass the check against the record and aren’t shown."]);
   assert.deepEqual(G.goodsFootNotes({ more: 1, dropped: 1 }).map(english),
-                   ["1 more product isn’t listed.", "1 entry didn’t match the record and isn’t shown."]);
+                   ["1 more product isn’t listed.", "1 entry didn’t pass the check against the record and isn’t shown."]);
   assert.equal(english(G.goodsItemMoreText(7)), "7 more entries aren’t listed.");
   assert.equal(english(G.goodsItemMoreText(1)), "1 more entry isn’t listed.");
 });

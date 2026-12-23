@@ -13,7 +13,7 @@
  *   class "i18n-data"，留给浏览器的「翻译此页」（用户决定 6，tests/translate-no.test.mjs）；
  * - **原话放在整句字幕里显示**：引用的那一段正常颜色，前后浅色。译文是整句的，这样两行对得上，人也看得到上下文；
  * - **价格标「听到的」**：每一条都带原话和时间；价格是不是这个商品的，请人对照；
- * - **只写看到的和能做的，不猜原因**（CLAUDE.md 第八条）：429、402 只写状态码；
+ * - **只写看到的和能做的，不猜原因**（CLAUDE.md 第八条）：429、402、403 只写状态码，400 照抄接口自己的说明；
  * - **时间直接从字符串里取**：记录里就是本地钟点，不做时区换算；
  * - **不弹窗、不响、不变红**：没成功也只是一行小字。 */
 
@@ -82,6 +82,9 @@ function goodsErrorText(error) {
     case "workspace":
       return L("Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID。在「字幕 > 翻译引擎」里选 Claude 填上工作区 ID，再回来点。",
                "Anthropic says this API key isn’t scoped to a workspace, so requests need a workspace ID. Choose Claude in Captions > Translation Engine, enter the workspace ID, then come back and click the button.");
+    case "forbidden":
+      return L("Anthropic 返回 HTTP " + (status || 403) + "。到 Claude Console 看一下这把密钥的权限，再回来点。",
+               "Anthropic returned HTTP " + (status || 403) + ". Check this key’s permissions in the Claude Console, then come back and click the button.");
     case "no_credit":
       return L("Anthropic 返回 HTTP " + (status || 402) + "。到 Claude Console 看一下账单和余额，再回来点。",
                "Anthropic returned HTTP " + (status || 402) + ". Check billing and your balance in the Claude Console, then come back and click the button.");
@@ -91,6 +94,10 @@ function goodsErrorText(error) {
     case "http":
       if (!status) {
         return L("Anthropic 返回了错误。过一会儿再点。", "Anthropic returned an error. Wait a while, then click the button again.");
+      }
+      if (typeof error.said === "string" && error.said) {
+        return L("Anthropic 返回 HTTP " + status + "，它的说明是：" + error.said,
+                 "Anthropic returned HTTP " + status + " and said: " + error.said);
       }
       return L("Anthropic 返回 HTTP " + status + "。过一会儿再点。",
                "Anthropic returned HTTP " + status + ". Wait a while, then click the button again.");
@@ -153,7 +160,7 @@ function goodsHeadNotes(list, when) {
   return notes;
 }
 
-/* 清单下面几句：没列出来的商品、和记录对不上的。0 不写。 */
+/* 清单下面几句：没列出来的商品、没通过核对的（原话对不上、数不完整、不是价钱）。0 不写。 */
 function goodsFootNotes(list) {
   var notes = [];
   if (!list || typeof list !== "object") return notes;
@@ -163,9 +170,9 @@ function goodsFootNotes(list) {
                   "1 more product isn’t listed.", goodsNum(more) + " more products aren’t listed."));
   }
   if (dropped) {
-    notes.push(LN(dropped, "有 " + goodsNum(dropped) + " 处和记录对不上，没有显示。",
-                  "1 entry didn’t match the record and isn’t shown.",
-                  goodsNum(dropped) + " entries didn’t match the record and aren’t shown."));
+    notes.push(LN(dropped, "有 " + goodsNum(dropped) + " 处没通过核对，没有显示。",
+                  "1 entry didn’t pass the check against the record and isn’t shown.",
+                  goodsNum(dropped) + " entries didn’t pass the check against the record and aren’t shown."));
   }
   return notes;
 }
@@ -200,10 +207,12 @@ function goodsTime(doc, line, at) {
   if (clock) line.appendChild(goodsEl(doc, "span", "goods-time", " · " + clock));
 }
 
-/* 原话在它那一整句字幕里的样子：引用的那一段前后各接上没引用的字。整句里找不到（不该有）就只写原话。 */
+/* 原话在它那一整句字幕里的样子：引用的那一段前后各接上没引用的字。同一句里有两处一样的字时看 pos（后端给的位置）；
+ * 位置对不上就找第一处，整句里找不到（不该有）就只写原话。 */
 function goodsQuote(doc, entry) {
   var p = goodsEl(doc, "p", "goods-quote");
-  var line = typeof entry.line === "string" ? entry.line : "", at = line.indexOf(entry.quote);
+  var line = typeof entry.line === "string" ? entry.line : "", at = goodsCount(entry.pos);
+  if (at === null || line.substr(at, entry.quote.length) !== entry.quote) at = line.indexOf(entry.quote);
   if (at > 0) p.appendChild(goodsWords(doc, "span", "goods-rest", line.slice(0, at)));
   p.appendChild(goodsWords(doc, "span", "goods-hit", entry.quote));
   if (at >= 0 && at + entry.quote.length < line.length) {

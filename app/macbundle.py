@@ -5,7 +5,7 @@
 NSRunningApplication.icon 验证过）。py2app 一类打包对这个项目太重（venv 1.4 GB、模型
 另算），这里用最薄的一层壳：
 
-    TikTok Live Translator.app/Contents/
+    LiveCueDesk.app/Contents/
         MacOS/python  -> ../../../.venv/bin/python      同一个解释器，只是路径在 bundle 里
         pyvenv.cfg    （.venv/pyvenv.cfg 的副本）        CPython 按被调用路径找它，找到就把
         lib           -> ../../.venv/lib                 Contents 当 venv 前缀，site-packages
@@ -17,14 +17,24 @@ NSBundle.mainBundle() 就是 .app。后两样文件含本机路径，启动时�
 「pip 的目标是 .venv」只对包本身成立：跑 pip 要换成 .venv 里的 python，见 pip_python。
 
 main.py 启动时若发现自己不在 bundle 里，就用 MacOS/python 重新执行自己一次。
+
+0.31.1 起这个文件夹从 OLD_APP_DIR_NAME 改名为 APP_DIR_NAME。旧文件夹里只留着一条跟踪的链接
+Contents/MacOS/python：老版本点「立即更新」后的那一次重启，执行的是这个旧路径，删了就重启不起来。
+新代码发现自己是从旧壳里起来的，就换进新壳（should_relaunch），并把旧文件夹在访达里藏起来
+（hide_old_bundle）。
 """
 import os
 import shutil
+import stat
 import sys
 from pathlib import Path
 
-APP_DIR_NAME = "TikTok Live Translator.app"
+APP_DIR_NAME = "LiveCueDesk.app"
+OLD_APP_DIR_NAME = "TikTok Live Translator.app"     # 改名以前的文件夹名，只给过渡用
+SHELL_DIR_NAMES = (APP_DIR_NAME, OLD_APP_DIR_NAME)
 ENV_GUARD = "TLT_IN_BUNDLE"
+# 从旧壳换进新壳时记下进程号（exec 不换进程号）：换进去以后解释器万一看着还在旧壳里，也不会再换第二次
+MOVED_ENV = "TLT_LEFT_OLD_SHELL"
 # 最先跑起来的那个解释器的真实路径。系统的隐私权限（完全磁盘访问权限）登记的是解释器文件
 # 的路径，不是这个 .app（2026-09-17 TCC 日志，见 browser_login.fda_targets）；而进程一路
 # execv 进 .venv、execve 进 bundle，到要告诉中控「该加哪个文件」的时候，sys.executable
@@ -54,10 +64,10 @@ def ensure_bundle_shell(root):
     root = Path(root)
     venv = root / ".venv"
     cfg = venv / "pyvenv.cfg"
-    if not cfg.is_file() or not (venv / "bin" / "python").exists():
-        return None
     contents = root / APP_DIR_NAME / "Contents"
     try:
+        if not cfg.is_file() or not (venv / "bin" / "python").exists():
+            return None
         (contents / "MacOS").mkdir(parents=True, exist_ok=True)
         _relink(contents / "MacOS" / "python", os.path.join("..", "..", "..", ".venv", "bin", "python"))
         _relink(contents / "lib", os.path.join("..", "..", ".venv", "lib"), is_dir=True)
@@ -65,10 +75,10 @@ def ensure_bundle_shell(root):
         text = cfg.read_text(encoding="utf-8")
         if not target.is_file() or target.read_text(encoding="utf-8") != text:
             target.write_text(text, encoding="utf-8")
-    except OSError:
+        py = contents / "MacOS" / "python"
+        return py if py.exists() else None
+    except (OSError, ValueError):
         return None
-    py = contents / "MacOS" / "python"
-    return py if py.exists() else None
 
 
 def _relink(link, target, is_dir=False):
@@ -102,10 +112,10 @@ def pip_python(root, prefix=None, executable=None):
     executable = executable or sys.executable
     try:
         here = Path(prefix if prefix is not None else sys.prefix).resolve()
-        shell = (Path(root) / APP_DIR_NAME / "Contents").resolve()
+        shells = [(Path(root) / name / "Contents").resolve() for name in SHELL_DIR_NAMES]
     except (OSError, RuntimeError):
         return executable
-    if here != shell:
+    if here not in shells:
         return executable
     venv_python = Path(root) / ".venv" / "bin" / "python"
     return str(venv_python) if venv_python.exists() else executable
@@ -117,34 +127,86 @@ def inside_bundle(executable=None):
         or any(p.name == APP_DIR_NAME for p in exe.parents)
 
 
+def in_old_shell(executable=None):
+    """解释器是不是从改名以前的旧文件夹里起的。看被调用的路径、不取 realpath：链接走到底在 .venv 里。"""
+    return any(p.name == OLD_APP_DIR_NAME for p in Path(executable or sys.executable).parents)
+
+
 def should_relaunch(root, argv, environ=None, platform=None, executable=None):
-    """要不要进 bundle 重新执行一次。纯函数，方便测试。"""
+    """要不要进 bundle 重新执行一次。纯函数，方便测试。
+
+    在旧壳里时不看 ENV_GUARD：老版本更新后的重启把那个记号带了过来，照它办就一直留在旧壳里。"""
     env = os.environ if environ is None else environ
     if (platform or sys.platform) != "darwin":
         return False
-    if env.get(ENV_GUARD) or env.get("PYTEST_CURRENT_TEST"):
+    if env.get("PYTEST_CURRENT_TEST"):
         return False
     if any(a in NO_WINDOW_FLAGS for a in argv[1:]):
         return False
-    if inside_bundle(executable):
+    if in_old_shell(executable):
+        return env.get(MOVED_ENV) != str(os.getpid())
+    if env.get(ENV_GUARD) or inside_bundle(executable):
         return False
     return True
 
 
 def relaunch_inside_bundle(root, argv=None, execve=os.execve):
-    """条件满足就 execve 进 bundle 里的 python；不满足或壳没备好就原样返回。"""
+    """条件满足就 execve 进 bundle 里的 python；不满足或壳没备好就原样返回。
+
+    解释器在旧壳里时同样走这里换进新壳；换不成就留在旧壳里接着跑（名字旧，但起得来），打一行警告。"""
     argv = list(sys.argv if argv is None else argv)
+    old = in_old_shell()
     if not should_relaunch(root, argv):
+        if not old:
+            os.environ.pop(MOVED_ENV, None)     # 已经换过来了，记号不往后传
         return False
     py = ensure_bundle_shell(root)
     if py is None:
+        if old:
+            print("[警告] 新的启动文件 {} 没能备好，这次仍在旧文件夹里运行".format(APP_DIR_NAME))
         return False
     env = dict(os.environ)
     env[ENV_GUARD] = "1"
+    if old:
+        env[MOVED_ENV] = str(os.getpid())
     script = str(Path(root) / "main.py")
     try:
         execve(str(py), [str(py), script] + argv[1:], env)
     except OSError as exc:
-        print("[信息] 未能以应用身份重新启动（{}），按普通进程继续".format(exc))
+        if old:
+            print("[警告] 没能换进新的启动文件 {}（{}），这次仍在旧文件夹里运行".format(APP_DIR_NAME, exc))
+        else:
+            print("[信息] 未能以应用身份重新启动（{}），按普通进程继续".format(exc))
         return False
     return True   # execve 成功时不会执行到这里；给假的 execve 用
+
+
+def hide_old_bundle(root, platform=None, chflags=None, lstat=os.lstat):
+    """把改名前的旧文件夹在访达里藏起来（只设文件夹本身的隐藏标记，不跟链接）。尽力而为，设不上只打
+    一行警告。不删它、不动里面的东西：里面那条链接是跟踪的，删了工作区就不干净。返回这次有没有设上。"""
+    if (platform or sys.platform) != "darwin":
+        return False
+    old = Path(root) / OLD_APP_DIR_NAME
+    try:
+        info = lstat(old)
+        flags = getattr(info, "st_flags", 0)
+        if not stat.S_ISDIR(info.st_mode) or flags & stat.UF_HIDDEN:
+            return False
+        (chflags or os.chflags)(old, flags | stat.UF_HIDDEN, follow_symlinks=False)
+    except FileNotFoundError:
+        return False
+    except Exception as exc:
+        print("[警告] 没能把旧文件夹 {} 藏起来（{}）".format(OLD_APP_DIR_NAME, exc))
+        return False
+    return True
+
+
+def restart_python(root, executable=None, os_name=None):
+    """自动退回旧版后重启用哪个解释器：现在这个还在就用它；不在了（退回时新的启动文件里跟踪的链接
+    跟着没了）换成程序文件夹里 .venv 的；两个都不在就原样返回，让调用方照原来的失败提示走。"""
+    executable = executable or sys.executable
+    if os.path.exists(executable):
+        return executable
+    sub = ("Scripts", "python.exe") if (os_name or os.name) == "nt" else ("bin", "python")
+    venv_python = Path(root).joinpath(".venv", *sub)
+    return str(venv_python) if venv_python.exists() else executable

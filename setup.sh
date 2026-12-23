@@ -55,6 +55,8 @@ fi
 
 echo "==> [5/5] 环境体检（根据你的电脑硬件自动选择识别后端和模型）..."
 .venv/bin/python main.py --doctor || true
+# 改名前的旧文件夹只为老版本更新后的重启留着，在访达里藏起来（设不上不影响安装）
+[ "$(uname)" != Darwin ] || chflags hidden "TikTok Live Translator.app" 2>/dev/null || true
 
 cat <<'EOF'
 

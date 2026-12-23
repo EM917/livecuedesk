@@ -19,7 +19,7 @@ from pathlib import Path
 from app import crash_exit, i18n, native_dialog
 from app.fdlimit import raise_nofile_limit
 from app.i18n import APP_NAME, L, of
-from app.macbundle import remember_launch_python
+from app.macbundle import remember_launch_python, restart_python
 from app.runlog import start as start_run_log
 from app.stdio import harden_stdio
 
@@ -745,12 +745,14 @@ def _check_update_guard(others_running=None):
         pass
     update_guard.release_lock()
     from app.relaunch import exec_args, flush_std, replace_process
-    argv = [sys.executable, str(ROOT / "main.py")] + sys.argv[1:]
+    # 退回会把新版本跟踪的文件删掉：正在用的解释器路径（启动文件里的链接）可能跟着没了
+    python = restart_python(ROOT)
+    argv = [python, str(ROOT / "main.py")] + sys.argv[1:]
     flush_std()
     try:
         if os.name == "nt":
             replace_process(argv)          # 同 ensure_env：Windows 上起子进程、等它（I11）
-        os.execv(sys.executable, exec_args(argv))
+        os.execv(python, exec_args(argv))
     except Exception as exc:
         # 程序文件已经退回了，内存里却还是新版本的代码：不能接着往下跑。说清楚、退出；再开一次就是旧版本
         print("[错误] 已退回更新前的版本，但重新启动没成功（{}）".format(type(exc).__name__))
@@ -1005,8 +1007,9 @@ def main():
     # macOS：先住进 .app 再往下走——系统按 Info.plist 登记名字和图标，Dock、
     # 菜单栏、悬停名原生正确（见 app/macbundle.py）。execve 成功就不会返回。
     if sys.platform == "darwin":
-        from app.macbundle import relaunch_inside_bundle
+        from app.macbundle import hide_old_bundle, relaunch_inside_bundle
         relaunch_inside_bundle(ROOT)
+        hide_old_bundle(ROOT)       # 改名前的旧文件夹：只剩一条给老版本重启用的链接
     # 推迟安装的记号（I7）到最终进程为止：不传给一键更新的重启和以后起的子进程
     from app.bootstrap import clear_install_deferred, launch_mark
     clear_install_deferred()

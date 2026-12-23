@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>LiveCueDesk</string>
+  <key>CFBundleDisplayName</key>
+  <string>LiveCueDesk</string>
+  <!-- 程序名现在哪里都是 LiveCueDesk：这两行、三份 lproj 里的 InfoPlist.strings、访达显示的文件夹名
+       LiveCueDesk.app。上面两行和文件夹名一致，系统才会用各语言 strings 里写的名字。
+       下面的 CFBundleIdentifier 还带着改名前的字样：单独设的界面语言、网页本地数据都按它记，不改 -->
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>zh-Hans</string>
+    <string>zh-Hant</string>
+  </array>
+  <key>CFBundleIdentifier</key>
+  <string>io.github.em917.tiktok-live-translator</string>
+  <key>CFBundleVersion</key>
+  <string>0.31.0</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.31.0</string>
+  <key>CFBundleExecutable</key>
+  <string>LiveCueDesk</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+</dict>
+</plist>

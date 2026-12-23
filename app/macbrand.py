@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import i18n
 from .i18n import APP_NAME
+from .macbundle import APP_DIR_NAME
 
 _KEEP = []   # 图像与通知观察者的引用：回调在启动完成后才触发，之前不能被回收
 
@@ -42,7 +43,7 @@ def brand_mac_app(root):
     except Exception:
         pass
     image = None
-    for rel in ("TikTok Live Translator.app/Contents/Resources/AppIcon.icns",
+    for rel in (APP_DIR_NAME + "/Contents/Resources/AppIcon.icns",
                 "assets/icon-1024.png"):
         path = Path(root) / rel
         if not path.exists():

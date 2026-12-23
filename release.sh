@@ -22,6 +22,6 @@ elif [ "$rc" != 0 ]; then
 fi
 
 trap 'rm -f "${NAME}.zip"' EXIT   # 失败也不留残余 zip 在仓库根目录
-git archive --format=zip --prefix="TikTok Live Translator/" -o "${NAME}.zip" "$TAG"
+git archive --format=zip --prefix="LiveCueDesk/" -o "${NAME}.zip" "$TAG"
 gh release upload "$TAG" "${NAME}.zip" --clobber
 echo "已上传 ${NAME}.zip 到 release ${TAG}"

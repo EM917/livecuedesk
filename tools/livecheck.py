@@ -33,7 +33,8 @@ STATUS_URL = "http://127.0.0.1:9334/status"
 # 改仓库名以后，新下载的文件夹叫新名字；旧名字留着（已经装好的那几份文件夹不改名）。
 # 只许字母（大小写都行）、数字、横线、空格：直接当 pgrep 的式子用，不转义，这几种字在式子里没有特别意思。
 # pgrep 分大小写，表里怎么写就怎么认。
-INSTALL_DIR_NAMES = ("tiktok-live-translator", "livecuedesk",)
+# 「LiveCueDesk」是发布包解出来的文件夹名（release.sh 的 --prefix）。
+INSTALL_DIR_NAMES = ("tiktok-live-translator", "livecuedesk", "LiveCueDesk")
 
 
 def running(pattern):

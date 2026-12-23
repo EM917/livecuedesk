@@ -49,8 +49,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .i18n import L, of
-
-APP_DIR_NAME = "TikTok Live Translator.app"      # 与 app/macbundle.py 一致
+from .macbundle import APP_DIR_NAME, OLD_APP_DIR_NAME
 
 REQ_STAMP = ".requirements.sha256"               # 放在 .venv 里：环境重建，指纹跟着没
 CONSTRAINTS = "constraints.txt"                   # 测试过的那一套版本（I4），在项目根，和 requirements.txt 并列
@@ -117,15 +116,15 @@ def _as_float(value):
 
 def managed_env(root, prefix=None):
     """当前解释器用的是不是本项目自己的 .venv：直接跑 .venv 里的 python，或者经 .app
-    壳里的 python（那个 sys.prefix 是 Contents，site-packages 经链接落回 .venv）。
+    壳（新名字的，或改名前那个旧文件夹）里的 python（那个 sys.prefix 是 Contents，site-packages 经链接落回 .venv）。
 
     用户用自己装齐依赖的 Python 跑时不归这里管：以前那样能直接跑，现在也不该因为
     缺一个清单指纹就去建一个 1.4 GB 的 .venv。"""
     root = Path(root)
     try:
         here = Path(prefix if prefix is not None else sys.prefix).resolve()
-        return here in ((root / ".venv").resolve(),
-                        (root / APP_DIR_NAME / "Contents").resolve())
+        return here in [(root / ".venv").resolve()] + [(root / name / "Contents").resolve()
+                                                       for name in (APP_DIR_NAME, OLD_APP_DIR_NAME)]
     except (OSError, RuntimeError):
         return False
 

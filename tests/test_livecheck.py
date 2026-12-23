@@ -248,14 +248,15 @@ def test_with_old_and_new_names_in_the_table_the_old_folder_is_judged_as_before(
     assert livecheck.verdict() == expected
     expected_asked = list(old_asked)
     if "tiktok-live-translator" in old_asked and not old_name:
-        expected_asked.append("livecuedesk")        # 旧名不在才轮到问新名字（新名字在进程表里是没有的）
+        expected_asked += ["livecuedesk", "LiveCueDesk"]   # 旧名不在才轮到问新名字（新名字在进程表里是没有的）
     assert new_asked == expected_asked
     assert len(probe_calls) == expected_probe_calls
-    assert livecheck.INSTALL_DIR_NAMES == ("tiktok-live-translator", "livecuedesk")
+    assert livecheck.INSTALL_DIR_NAMES == ("tiktok-live-translator", "livecuedesk", "LiveCueDesk")
 
 
 @pytest.mark.parametrize("procs,line,code", [
     ((r"main\.py", "livecuedesk"), "app main: 同传程序开着", 0),
+    ((r"main\.py", "LiveCueDesk"), "app main: 同传程序开着", 0),     # 发布包解出来的文件夹
     ((r"main\.py", "tiktok-live-translator"), "app main: 同传程序开着", 0),
     ((r"main\.py",), "idle", 1),
     (("livecuedesk", "tiktok-live-translator"), "idle", 1),      # 没有 main.py：光有文件夹名不算

@@ -184,7 +184,7 @@ def test_the_file_url_note_is_still_there():
     """G4/G5/G10 都跳过 <script>：这段指引丢了或改了，别的检查都不会红。"""
     script = _file_url_script()
     assert "请不要直接打开这个文件" in script
-    assert "TikTok Live Translator.app" in script and "Start.bat" in script
+    assert "LiveCueDesk.app" in script and "Start.bat" in script
 
 
 def test_the_file_url_note_carries_both_languages():

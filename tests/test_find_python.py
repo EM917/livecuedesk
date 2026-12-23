@@ -31,8 +31,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 FINDER = ROOT / "tools" / "find_python.sh"
-APP_DIR = "TikTok Live Translator.app"
-LAUNCHER = ROOT / APP_DIR / "Contents" / "MacOS" / "TikTokLiveTranslator"
+APP_DIR = "LiveCueDesk.app"
+LAUNCHER = ROOT / APP_DIR / "Contents" / "MacOS" / "LiveCueDesk"
 START_COMMAND = ROOT / "Start.command"
 BASH = "/bin/bash"
 

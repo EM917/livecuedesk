@@ -35,7 +35,7 @@ test("闪购提醒开关那一句：促销本身写 flash sales（小写），�
 });
 
 test("断线那一句：中文第一句以句号收，Mac 和英文同一种写法（不再是冒号、macOS）", () => {
-  assert.ok(APP.includes("请重新打开。Mac 双击「TikTok Live Translator.app」，"));
+  assert.ok(APP.includes("请重新打开。Mac 双击「LiveCueDesk.app」，"));
   assert.ok(!APP.includes("请重新打开：") && !APP.includes("macOS 双击"));
 });
 

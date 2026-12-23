@@ -60,7 +60,7 @@ def test_sets_icon_and_name_through_fake_appkit(monkeypatch, tmp_path):
     foundation.NSBundle = FakeBundle
     monkeypatch.setitem(sys.modules, "AppKit", appkit)
     monkeypatch.setitem(sys.modules, "Foundation", foundation)
-    icns = tmp_path / "TikTok Live Translator.app" / "Contents" / "Resources"
+    icns = tmp_path / "LiveCueDesk.app" / "Contents" / "Resources"
     icns.mkdir(parents=True)
     (icns / "AppIcon.icns").write_bytes(b"x")
     macbrand.brand_mac_app(tmp_path)
@@ -191,7 +191,7 @@ def test_skips_runtime_patches_when_already_inside_a_bundle(monkeypatch):
             return FakeBundle()
 
         def bundlePath(self):
-            return "/x/TikTok Live Translator.app"
+            return "/x/LiveCueDesk.app"
 
     appkit = types.ModuleType("AppKit")
     appkit.NSApplication = FakeApp

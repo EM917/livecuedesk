@@ -6,6 +6,7 @@ JS 的 L()/LN()、HTML 的 data-en*），不做全文替换。终端那行 print
 tests/test_alert_mode.py、tests/test_stdio_encoding.py）照旧，最后一条用例确认它还在。
 """
 import re
+from pathlib import Path
 
 from app import i18n
 from app import viewer
@@ -97,7 +98,7 @@ def test_old_settings_paths_do_not_come_back_in_the_ui_and_backend_text():
 # 整个文件按行扫，连注释一起（这几个文件里的注释也不该再写旧路径）。
 # 闪购面板的用户脚本和启动器也扫（只读它们的字：闪购助手自己的「设置窗口」「重新设置」「settings.json」不带这些搭配）
 _EXTRA_TEXT_FILES = ("app/hwdetect.py", "main.py", "tools/readme_shots.py",
-                     "TikTok Live Translator.app/Contents/MacOS/TikTokLiveTranslator",
+                     "LiveCueDesk.app/Contents/MacOS/LiveCueDesk",
                      "flash/launcher.mjs", "flash/tiktok-flash-sale-autoroll.user.js")
 
 
@@ -107,6 +108,39 @@ def test_old_settings_paths_do_not_come_back_in_the_terminal_and_tool_text():
         for n, line in enumerate(P.read(path).splitlines(), 1):
             if OLD_SETTINGS_PATH.search(line):
                 bad.append("{}:{} {}".format(path, n, line.strip()[:80]))
+    assert not bad, "\n".join(bad)
+
+
+# ---- 改名前的启动文件名不许回到给人看的地方（0.31.1 起叫 LiveCueDesk.app） -----------------------------
+# 只查给人看的：界面中英对、网页文件、启动文件和脚本、说明文档。不查的几处是故意留着旧字样的：
+#   · 日志目录 ~/Library/Logs/TikTokLiveTranslator：改了就对不上已有的日志（runlog，faq 里也这么写）
+#   · docs/development.md：专门解释旧文件夹里为什么留着一条链接
+#   · setup.sh 里藏旧文件夹那一行、.gitignore、.gitattributes、app/macbundle.py 的旧名常量：认的就是旧文件夹
+#   · app/、tests/ 里的注释和测试样例，程序标识（全小写带横线，下面的写法本来就不命中）
+_OLD_APP_NAME = re.compile(r"TikTok Live Translator|TikTokLiveTranslator")
+_KEPT = ("Library/Logs/TikTokLiveTranslator", 'chflags hidden "TikTok Live Translator.app"')
+
+
+def _files_people_read():
+    root = Path(__file__).resolve().parent.parent
+    found = [p for pattern in ("README*.md", "docs/**/*.md", "web/*.js", "web/*.html", "LiveCueDesk.app/**/*",
+                               "tools/*.sh", "*.command", "*.bat", "*.sh", "*.ps1", ".github/**/*.yml")
+             for p in root.glob(pattern)]
+    return root, [p for p in found if p.is_file() and not p.is_symlink() and p.suffix != ".icns"
+                  and p.relative_to(root).as_posix() != "docs/development.md"
+                  and not p.relative_to(root).as_posix().startswith(("LiveCueDesk.app/Contents/lib/",))]
+
+
+def test_the_earlier_app_name_is_gone_from_what_people_read():
+    root, files = _files_people_read()
+    assert len(files) > 40
+    bad = [_where(p) for p in PAIRS if any(_OLD_APP_NAME.search(t) for t in [p.zh] + list(p.ens))]
+    for path in files:
+        for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            for kept in _KEPT:
+                line = line.replace(kept, "")
+            if _OLD_APP_NAME.search(line):
+                bad.append("{}:{} {}".format(path.relative_to(root).as_posix(), n, line.strip()[:80]))
     assert not bad, "\n".join(bad)
 
 

@@ -19,7 +19,7 @@ const SAID = {
   zh: {
     fail: "连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
           "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
-    offline: "超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开。Mac 双击「TikTok Live Translator.app」，" +
+    offline: "超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开。Mac 双击「LiveCueDesk.app」，" +
              "Windows 双击「Start.bat」。",
     stop: "点「停止」后", where: "「字幕 > 翻译引擎」",
   },
@@ -28,7 +28,7 @@ const SAID = {
           "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
           "Captions > Translation Engine after you click Stop.",
     offline: "No connection to the app’s local service for over 20 seconds. If the app has quit, reopen it. " +
-             "On Mac, double-click TikTok Live Translator.app. On Windows, double-click Start.bat.",
+             "On Mac, double-click LiveCueDesk.app. On Windows, double-click Start.bat.",
     stop: "after you click Stop", where: "Captions > Translation Engine",
   },
 };

@@ -1016,7 +1016,7 @@ def test_fda_targets_are_the_interpreter_files_the_system_sees(tmp_path):
     for f in (real_launch, real_venv):
         f.parent.mkdir(parents=True)
         f.write_text("", encoding="utf-8")
-    bundle_python = tmp_path / "TikTok Live Translator.app" / "Contents" / "MacOS" / "python"
+    bundle_python = tmp_path / "LiveCueDesk.app" / "Contents" / "MacOS" / "python"
     bundle_python.parent.mkdir(parents=True)
     os.symlink(str(real_venv), str(bundle_python))
     got = bl.fda_targets(environ={"TLT_LAUNCH_PYTHON": str(real_launch)},

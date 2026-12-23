@@ -5,7 +5,7 @@
 execve 的参数形状；壳没备好时静默放弃。测试里绝不真的 exec。
 
 N1（spec §8.5、§8.6）：Info.plist 的三份 InfoPlist.strings 让 Dock、菜单栏里的程序名跟
-macOS 系统语言，访达保持文件名；.app 启动器和 Start.command 在 Python 之前弹的对话框
+macOS 系统语言，访达显示文件夹名；.app 启动器和 Start.command 在 Python 之前弹的对话框
 中英并列。启动器是真的用 bash 跑的，但 PATH 里只有假的 osascript / open：不弹框、
 不开浏览器。"""
 import json
@@ -124,7 +124,7 @@ def test_relaunch_survives_exec_failure(tmp_path, monkeypatch):
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENTS = ROOT / macbundle.APP_DIR_NAME / "Contents"
-LAUNCHER = CONTENTS / "MacOS" / "TikTokLiveTranslator"
+LAUNCHER = CONTENTS / "MacOS" / "LiveCueDesk"
 START_COMMAND = ROOT / "Start.command"
 # lproj 名 → Dock、菜单栏里的程序名；与界面上的程序名是同一对（app/i18n.py 的 APP_NAME）。
 # 繁体中文系统上界面也是简体中文（_lang_of_tag 把 zh 开头的都算中文），程序名跟界面一致
@@ -141,16 +141,17 @@ def test_the_bundle_names_are_the_app_name_pair():
                             "zh-Hant": "LiveCueDesk"}
 
 
-def test_info_plist_localizes_the_name_but_keeps_the_finder_name():
+def test_info_plist_names_and_identifier():
     info = plistlib.loads((CONTENTS / "Info.plist").read_bytes())
     assert info["CFBundleDevelopmentRegion"] == "en"        # 两种都对不上的系统语言退到英文
     assert info["CFBundleLocalizations"] == ["en", "zh-Hans", "zh-Hant"]
     lproj = sorted(p.name[:-len(".lproj")] for p in (CONTENTS / "Resources").glob("*.lproj"))
     assert lproj == sorted(info["CFBundleLocalizations"])
-    # 访达保持文件名（用户决定 5）：设了它，中文系统的访达里显示「LiveCueDesk」，
-    # 程序和 README 里「双击 TikTok Live Translator.app」的指引就对不上了
+    # 访达显示文件夹名（用户决定 5，不设这个键）；文件夹、启动脚本、两个名字现在是同一个词
     assert "LSHasLocalizedDisplayName" not in info
-    assert info["CFBundleExecutable"] == LAUNCHER.name
+    assert info["CFBundleName"] == info["CFBundleDisplayName"] == "LiveCueDesk"
+    assert info["CFBundleExecutable"] == LAUNCHER.name == "LiveCueDesk"
+    assert macbundle.APP_DIR_NAME == "LiveCueDesk.app"
     assert info["CFBundleIdentifier"] == "io.github.em917.tiktok-live-translator"
 
 
@@ -222,20 +223,20 @@ def test_macos_parses_the_strings_the_same_way(lang):
 
 # 启动器对话框：(中文, English)。段落之间的 \n 是 AppleScript 字符串里的转义，原样出现在
 # osascript 的参数里。NO_MAIN、NO_FINDER 以前叫人放回「tiktok-live-translator 文件夹」，
-# 而 release 的 ZIP 解出来叫「TikTok Live Translator」（release.sh 的 --prefix），I3 改成
+# 而 release 的 ZIP 解出来叫「LiveCueDesk」（release.sh 的 --prefix），I3 改成
 # 「它原来所在的那个文件夹」；别的字没动
 DIALOG_TITLE = "LiveCueDesk"
 NO_MAIN = (
-    "找不到程序文件。\\n\\n请把「TikTok Live Translator」放回它原来所在的那个文件夹里再双击。"
+    "找不到程序文件。\\n\\n请把「LiveCueDesk」放回它原来所在的那个文件夹里再双击。"
     "想常驻可以把它拖到 Dock——但不要把它拖出文件夹。",
-    "Couldn’t find the app’s files.\\n\\nPut “TikTok Live Translator” back in the "
+    "Couldn’t find the app’s files.\\n\\nPut “LiveCueDesk” back in the "
     "folder it came from, then double-click it again. You can drag it to the Dock, "
     "but don’t move it out of the folder.")
 NO_FINDER = (
     "缺少程序文件 tools/find_python.sh，项目文件不完整，无法探测 Python。\\n\\n"
-    "请把「TikTok Live Translator」放回它原来所在的那个文件夹里再双击，或重新下载完整项目。",
+    "请把「LiveCueDesk」放回它原来所在的那个文件夹里再双击，或重新下载完整项目。",
     "The file tools/find_python.sh is missing. The project folder is incomplete, so the app "
-    "can’t check for Python.\\n\\nPut “TikTok Live Translator” back in the folder it came "
+    "can’t check for Python.\\n\\nPut “LiveCueDesk” back in the folder it came "
     "from and double-click it again, or download a fresh copy of the complete project.")
 # I3：macOS 把 app 放到临时位置运行（App Translocation）时的那一句。补救办法按实测只给 xattr
 # 这一步（启动器里的注释写了实测经过），命令预填在输入框里
@@ -291,7 +292,7 @@ SAY_SCRIPT = (
 FOLDER_DENIED = (
     "macOS 没让本程序读它所在的文件夹（{dir}），读文件时系统返回「{why}」。\n\n"
     "照下面做一次：\n"
-    "1. 点「打开系统设置」，在「隐私与安全性」→「文件与文件夹」里找到本程序（TikTok Live Translator 或 "
+    "1. 点「打开系统设置」，在「隐私与安全性」→「文件与文件夹」里找到本程序（"
     "LiveCueDesk），打开它下面{folder}的开关。\n"
     "2. 列表里没有它时，到「隐私与安全性」→「完全磁盘访问权限」，点「+」，在选文件的窗口里按 ⌘⇧G，"
     "粘贴下面输入框里的路径后回车、点「打开」，再把它的开关打开。\n"
@@ -300,7 +301,7 @@ FOLDER_DENIED = (
     "本程序不会自己改系统设置。",
     "macOS didn’t let the app read the folder it’s in ({dir}). Reading a file there returned “{why}”.\n\n"
     "Do this once:\n"
-    "1. Click Open System Settings. In Privacy & Security > Files & Folders, find TikTok Live Translator or LiveCueDesk "
+    "1. Click Open System Settings. In Privacy & Security > Files & Folders, find LiveCueDesk "
     "and turn on {folder}.\n"
     "2. If it isn’t in that list, go to Privacy & Security > Full Disk Access, click +, press ⌘⇧G in the "
     "file window, paste the path from the box below, press Return, click Open, and turn on its switch.\n"

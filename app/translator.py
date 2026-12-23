@@ -1719,9 +1719,8 @@ def looks_fabricated(source, translated, target="zh-CN"):
     这不是通用的幻觉检测，但每一条都由实盘见过的失败模式反推出来，
     且阈值取自真实分布而非拍脑袋。
 
-    译成中文时三条都和以前一样。译成别的语言时，数字按数值比（number_match：认得 2 和 two，2 变 3 照样拦），
-    长度按 too_long 折算。数字那条在中文上仍只看「有没有数字」，2 译成 3 拦不住：那是原来就有的缺口，
-    改了会动西译中的结果。
+    译成中文时，问句和长度两条和以前一样；数字除了「一个都没有」，还按数值比一遍（number_match：2 译成 3、
+    70% de descuento 译成七折都拦）。译成别的语言时数字只按数值比，长度按 too_long 折算。
     """
     if not source or not translated:
         return False
@@ -1732,14 +1731,13 @@ def looks_fabricated(source, translated, target="zh-CN"):
     if sum(source.count(mark) for mark in marks) >= 2:
         if not any(mark in translated for mark in marks):
             return True
-    # 数字：只在译文里**一个数字符号都没有**时才算丢。中文会把数字换个写法
-    # （pacto 3 → 第三个约定、20 millones → 2000万），逐个比对数值会把
-    # 这些正常译文全判成错。
+    # 数字：译文里**一个数字符号都没有**才算丢。中文会把数字换个写法（pacto 3 → 第三个约定、
+    # 20 millones → 2000万），这些由 number_match 认；漏说其中一个数不算。
     if is_chinese(target):
         if _DIGITS_RE.search(source) and not _DIGITS_RE.search(translated) \
                 and not _CN_NUM_RE.search(translated):
             return True
-    elif numbers_mismatch(source, translated, target):
+    if numbers_mismatch(source, translated, target or "zh"):
         return True
     return too_long(source, translated, target)
 

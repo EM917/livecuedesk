@@ -1,4 +1,4 @@
-"""译文里的数字和原文对不对得上（translator.looks_fabricated 用，目标语言不是中文时）。
+"""译文里的数字和原文对不对得上（translator.looks_fabricated 用）。
 
 以前只看「译文里有没有数字符号」：2 正确译成 two 会被判成编造，2 错译成 3 反而放过。这里按数值比：
 认得英语、西语写成单词的数字，认得千分位、小数、万 / 만 / mil 这类单位，认得 24 小时制和「8 折」。
@@ -23,7 +23,8 @@
 $12.75）、一个半（2 horas y media → 2.5）、时长换单位（15 días → two weeks）、促销（buy 2 get 1 free → 3x2）、
 日期（15/09 → September 15）、电话号码重新分组。
 
-目标是中文时不走这里，照旧用 translator.py 里原来那条规则（西译中的结果不许变）。
+译成中文时多认几样：汉字写的数（两百多万、三点半）、几折（30% de descuento 是七折，译成三折是译反了）、
+「月」和「星期几」。原文的数都在、只是译文多写了一个的，中文只管价钱和折扣：「360 度」「8 合 1」这类多写的数很常见。
 """
 import re
 import unicodedata
@@ -125,6 +126,7 @@ _OTHER_NUMBER_WORDS = re.compile(
 
 # 时长：数字后面跟着的单位折成分钟。15 días 和 two weeks、12 meses 和 a year 是同一段时间
 _DURATIONS = [(minutes, re.compile(r"^[\s-]?(?:(?:" + latin + r")\b|" + dense + r")")) for minutes, latin, dense in (
+    (1 / 60.0, r"segundos?|segunditos?|seconds?|secs?", "秒钟|秒鐘|秒"),  # i18n: data
     (1, r"min|mins|minutos?|minutitos?|minutes?|minuten|minuti|menit|phut|минут\w*", "分钟|分鐘|分間|分|분|นาที|دقيقة|دقائق"),  # i18n: data
     (60, r"h|hs|hrs?|horas?|horitas?|hours?|heures?|stunden?|jam|gio|час\w*", "小时|小時|時間|시간|ชั่วโมง|ساعة|ساعات"),  # i18n: data
     (1440, r"dias?|days?|jours?|tagen?|tag|giorni|hari|ngay|дн\w+|день", "天|日間|日|일|วัน|يوم|ايام"),  # i18n: data
@@ -153,7 +155,7 @@ _SPACED = re.compile(r"(?<![\d.,])\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?(?![\d.,]*\d
                      r"franken|francs?|dolares|dollars?|円|원|元))")      # i18n: data
 _DEAL = re.compile(r"(?<!\d)(\d{1,2})\s?[x×]\s?(\d{1,2})(?!\d)")
 _AFTER = re.compile(r"[\s-]?([^\W\d_]+)", re.UNICODE)
-_CJK_UNIT_AFTER = re.compile(r"\s?([十百千万萬億亿십백천만억])")  # i18n: data
+_CJK_UNIT_AFTER = re.compile(r"\s?[多来來余餘几幾]?([十百千万萬億亿십백천만억]+)")  # i18n: data
 _CJK_RUN = re.compile(r"[〇零一二两兩三四五六七八九十百千万萬億亿]+")  # i18n: data
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 _CLOCK_WORD = re.compile(r"\b[ap]\.?\s?m\b|o'?clock|\btarde\b|\bnoche\b|\bmanana\b|\bmadrugada\b|"
@@ -233,6 +235,14 @@ def _plain_values(token):
     return {float("".join(parts[:-1]) + "." + parts[-1])}  # i18n: data
 
 
+def _unit_size(units):
+    """百万、千万、백만：几个单位连着写，乘起来。"""
+    size = 1
+    for ch in units:
+        size *= _CJK_UNITS[ch]
+    return size
+
+
 def _cjk_number(run):
     """二十五 → 25，三千 → 3000，一万二 → 12000。"""
     total = section = digit = 0
@@ -289,14 +299,14 @@ def _digit_mentions(text):
         unit = _CJK_UNIT_AFTER.match(text, end)
         if unit:
             # 3万5千、3만 9천、1万2000：一段一段加起来
-            total, last = max(values) * _CJK_UNITS[unit.group(1)], _CJK_UNITS[unit.group(1)]
+            total, last = max(values) * _unit_size(unit.group(1)), _unit_size(unit.group(1))
             end, step, before = unit.end(), 0, 0
             while True:
                 more = re.compile(r"\s?(\d+)").match(text, end)
                 if not more or len(more.group(1)) > 9 or int(more.group(1)) >= last:
                     break
                 unit = _CJK_UNIT_AFTER.match(text, more.end())
-                step = _CJK_UNITS[unit.group(1)] if unit else 1
+                step = _unit_size(unit.group(1)) if unit else 1
                 if int(more.group(1)) * step >= last:
                     break
                 before = last
@@ -310,6 +320,7 @@ def _digit_mentions(text):
         else:
             after = _AFTER.match(text, end)
             word = after.group(1) if after else ""
+            word = re.sub(r"(?<=[a-z])[\u3400-\u9fff].*", "", word)          # 2k单、162.6k了
             scale = _SCALES.get(word)
             if scale is None:
                 # 泰语不分词：5พันบาท 的单位后面直接跟着别的字
@@ -320,12 +331,16 @@ def _digit_mentions(text):
                 values = {v * scale for v in values}
                 if word == "k":
                     values |= {v for v in raw if v in _CARATS}
-                end = after.end()
+                    if re.search(r"[a-z]$", text[:m.start()]) or text[after.start(1) + 1:after.start(1) + 2].isdigit():
+                        values |= raw               # D3K、D3 K2 是型号，不是三千
+                end = after.start(1) + len(word)
             elif word in _MAYBE_SCALES:
                 values = values | {v * _MAYBE_SCALES[word] for v in values}
             elif word in _DOZEN:
                 values = values | {v * 12 for v in values}
-            elif word[:1] in ("折", "割"):  # i18n: data
+            elif word[:1] == "成" and max(values) <= 10:  # i18n: data
+                values = values | {v * 10 for v in values}                # 6成 = 60%
+            elif word[:1] in ("折", "割") and word[:2] != "折扣":  # i18n: data
                 # 8 折 = 80% = 减 20%；2 割引 = 减 20%
                 share = max(values) * (10 if max(values) < 10 else 1)
                 if word[0] == "折":  # i18n: data
@@ -404,6 +419,117 @@ def _word_mentions(text, lang):
             state = [0, value, m.start(), m.end(), size]
     close()
     return found
+
+
+# 译文是中文时，汉字写的数。前面这些词里的数字不是数量：千万别、万一、十分好、百搭、三明治、周三、一起
+_ZH_NOT_NUMBER = re.compile(
+    r"千万(?=[别不要记得注小])|万一|十分(?!之|钟|鐘)|百搭|百合|百货|百貨|千层|千層|三明治|三角|二手|二维码|四处|四周|"   # i18n: data
+    r"四季|五官|五金|七夕|八卦|万能|萬能|万圣|萬聖|万事|萬事|乱七八糟|星期[一二三四五六]|周[一二三四五六]|礼拜[一二三四五六]|"
+    r"一(?=[起样樣直定般些点點下旦切致边邊会會])|统一|第一次|一点(?!钟|鐘|半|[一二三四五六七八九〇零]|\d)")
+_ZH_CLOCK = re.compile(r"[点點]|[上下中]午|晚|早|凌晨|半夜")  # i18n: data
+_ZH_DIGIT = "〇零一二两兩三四五六七八九"  # i18n: data
+_ZH_NUMBER = re.compile(
+    r"(?P<pct>百分之)?(?:(?P<den>[" + _ZH_DIGIT + r"十百]+)分之)?(?P<int>[" + _ZH_DIGIT + r"十百千万萬億亿]+(?:[多來来余餘几幾][百千万萬億亿]+)?)"  # i18n: data
+    r"(?:[点點](?P<dec>[" + _ZH_DIGIT + r"]+)(?![十百千万分刻]))?(?P<cut>\s?折)?")  # i18n: data
+_ZH_WORDS = ((re.compile(r"一?[对對双雙]|[俩倆]"), 2), (re.compile(r"仨"), 3), (re.compile(r"一刻"), 15), (re.compile(r"三刻"), 45),  # i18n: data
+             (re.compile(r"[点點]半"), 30), (re.compile(r"半[个個]?(?:小时|小時|钟头)"), 30), (re.compile(r"半打"), 6),  # i18n: data
+             (re.compile(r"一?打(?=[^开開折电電扮算包])"), 12), (re.compile(r"半|对半|對半|一半"), 0.5),  # i18n: data
+             (re.compile(r"半|对半|對半|一半"), 50), (re.compile(r"没有|沒有|免费|免費|零"), 0),  # i18n: data
+             (re.compile(r"都|全|纯|純|完全|绝对|絕對|百分百|十足"), 100))  # i18n: data
+
+
+def _zh_digits(run):
+    return int("".join(str(_CJK_DIGITS[c]) for c in run))  # i18n: data
+
+
+def _zh_mentions(text, digits):
+    """译文里用汉字写的数：二十五、一千二、三点五、三分之一、百分之五十、八五折。digits 是已经认出来的数字，不重复认。"""
+    taken = [(m.start, m.end) for m in digits] + [m.span() for m in _ZH_NOT_NUMBER.finditer(text)]
+    found = []
+    for m in _ZH_NUMBER.finditer(text):
+        if any(a < m.end() and m.start() < b for a, b in taken):
+            continue
+        run, off = re.sub(r"[多來来余餘几幾]", "", m.group("int")), None  # i18n: data
+        plain = all(c in _CJK_DIGITS for c in run)
+        values = {_zh_digits(run) if plain else _cjk_number(run)}
+        if plain and len(run) > 1 and not m.group("cut"):
+            values |= {_CJK_DIGITS[c] for c in run}                 # 两三个、三五天
+        if m.group("dec"):
+            values = {v + _zh_digits(m.group("dec")) / 10.0 ** len(m.group("dec")) for v in values}
+        if m.group("den"):
+            bottom = _cjk_number(m.group("den"))
+            values = {v / float(bottom) for v in values} if bottom else values
+        if m.group("cut"):
+            share = max(values) * (10 if max(values) < 10 else 1)
+            off, values = 100 - share, values | {share, 100 - share}
+        elif re.match(r"\s?成(?![为為功了份分])", text[m.end():]) and max(values) <= 10:  # i18n: data
+            values = {v * 10 for v in values}                       # 六成 = 60%
+        found.append(_Mention(values, m.start(), m.end(), "", off))
+    return found
+
+
+_DISCOUNT = re.compile(r"desc|rebaj|ofert|promo|barat|especial|cupon|precio|mitad|medio|menos|gratis|sale\b|deal|off\b|half|"
+                       r"cheap|discount|liquid|remat|ahorr|折|%")  # i18n: data
+_ZH_MONTH = re.compile(r"(\d{1,2}|十[一二]?|[一二三四五六七八九])月(?!份?内|子|饼)")  # i18n: data
+_ZH_WEEKDAY = re.compile(r"(?:周|星期|礼拜|週|禮拜)([一二三四五六日天])")  # i18n: data
+_WEEKDAYS = {"lunes": "一", "martes": "二", "miercoles": "三", "jueves": "四", "viernes": "五", "sabado": "六",  # i18n: data
+             "domingo": "日", "monday": "一", "tuesday": "二", "wednesday": "三", "thursday": "四", "friday": "五",  # i18n: data
+             "saturday": "六", "sunday": "日"}  # i18n: data
+
+
+def _zh_tidy(source, translated):
+    """比之前先把写法理顺：中文逗号隔开的是两个数（9，9），9块9毛9 是 9.99，「32 .30」是一个数。"""
+    source = re.sub(r"(?<=\d) \.(?=\d)", ".", str(source or ""))
+    source = re.sub(r"(?i)\b(?:un mill[oó]n|mil) (?:de )?gracias\b", "gracias", source)      # 万分感谢
+    out = re.sub(r"(?<=\d)[，、](?=\d)", "， ", str(translated or ""))  # i18n: data
+    out = re.sub(r"(\d+)\s?[块塊元]\s?(\d)\s?[毛角]\s?(\d?)分?", r"\1.\2\3元", out)  # i18n: data
+    out = re.sub(r"(?<![\d.])(\d)\s?[毛角](?!巾|衣)", r"0.\1元", out)  # i18n: data
+    out = re.sub(r"(\d+)\. (\d\d)(?!\d)", lambda m: "{}.{}".format(*m.groups())
+                 if "{}.{}".format(*m.groups()) in source else m.group(), out)
+    return source, out
+
+
+def _zh_other_date(src, out):
+    """3 de marzo → 5月3日、jueves → 周二：两边都写了月份（星期），一个也对不上。"""
+    named = {v for lang in ("en", "es") for w, v in _MONTHS[lang].items()
+             if w not in ("may", "march") and re.search(r"\b" + w + r"\b", src)}
+    told = {int(x) if x.isdigit() else _cjk_number(x) for x in _ZH_MONTH.findall(out)}
+    if named and told and not named & told:
+        return True
+    days = {v for w, v in _WEEKDAYS.items() if re.search(r"\b" + w + r"s?\b", src)}
+    shown = {x.replace("天", "日") for x in _ZH_WEEKDAY.findall(out)}  # i18n: data
+    return bool(days and shown and not days & shown)
+
+
+def _zh_other_length(src, out, needed, offered):
+    """6 meses → 六年：数没变，时间单位换了。同一个数在两边都只当时长用时才判。"""
+    for m in needed:
+        span = _minutes(m, src)
+        twins = [o for o in offered if _same(o.values, m.values)]
+        if span and twins and all(_minutes(o, out) and not _same_time(span, _minutes(o, out)) for o in twins) \
+                and not any(_same_time(span, _minutes(o, out)) for o in offered):
+            return True
+    return False
+
+
+def _zh_written_apart(needed, src, offered):
+    """识别把一个数拆开写（5 44、58, 44、9 9 9），译文拼成了一个（544、58.44、9.99）：拼得上的那几个原文数和译文数。"""
+    used, told = [], []
+    group = []
+    for m in needed + [None]:
+        if m is not None and m.digits.isdigit() and (
+                not group or re.match(r"^[\s,.]{1,3}$", src[group[-1].end:m.start])):
+            group.append(m)
+            continue
+        run = "".join(g.digits for g in group) if len(group) > 1 else ""  # i18n: data
+        for o in offered:
+            text = o.digits if o.digits else str(int(max(o.values)))
+            shown = re.sub(r"\D", "", text)
+            if len(shown) > 1 and shown in run and not any(g.digits == shown for g in group):
+                used += group
+                told.append(o)
+        group = [m] if m is not None and m.digits.isdigit() else []
+    return used, told
 
 
 def _joined(a, b, text):
@@ -609,7 +735,8 @@ def _deals(text, mentions):
         elif re.match(r"^\s?\+\s?$", between):
             deal = (x + y, x)
         elif _BUY_BEFORE.search(before) and _GET_BETWEEN.search(between):
-            deal = (y, x) if y > x and not _FREE_AFTER.search(after) else (x + y, x)
+            given = _FREE_AFTER.search(after) or re.search(r"[送贈]", between)     # 买一送二 是拿三件  # i18n: data
+            deal = (y, x) if y > x and not given else (x + y, x)
         elif _BUY_BEFORE.search(before) and _PAY_BETWEEN.search(between) and y > x:
             deal = (y, x)
         elif x > y and _PAY_BETWEEN.search(between):
@@ -648,7 +775,7 @@ def _fraction_kept(m, text, have, words, lang):
 
 
 def _is_percent(text, m):
-    return _PERCENT_AFTER.match(text[m.end:]) is not None or _PERCENT_BEFORE.search(text[:m.start]) is not None
+    return m.off is not None or _PERCENT_AFTER.match(text[m.end:]) is not None or _PERCENT_BEFORE.search(text[:m.start]) is not None
 
 
 def _is_money(text, m):
@@ -722,15 +849,34 @@ def _explained_by(src, needed, src_words):
         explained += [15.0, 45.0, 25.0, 0.25]
     if words & {"par", "pareja"}:
         explained.append(2.0)
+    for m in src_words + needed:
+        if _CENTS_AFTER.match(src[m.end:]):
+            explained += [v / 100.0 for v in m.values]        # cincuenta centavos → 5毛
+    for m in src_words:
+        if re.match(r"\s(?:docenas?|dozens?)\b", src[m.end:]):
+            explained += [12 * v for v in m.values]
+        if re.match(r"\sy medio\b", src[m.end:]) and max(m.values) >= 1000:
+            explained += [1.5 * v for v in m.values]          # un millón y medio
     return explained
+
+
+def _said_minus(src, mentions):
+    """las 6 menos 15 → 五点四十五。返回 [(两个数, 钟点, 分钟)]。"""
+    out = []
+    for a, b in zip(mentions, mentions[1:]):
+        if re.match(r"^ menos $", src[a.end:b.start]) and re.search(r"\blas? $", src[:a.start]) and max(b.values) < 60:
+            out.append(((a, b), (max(a.values) - 1) or 12.0, 60 - max(b.values)))
+    return out
 
 
 def numbers_mismatch(source, translated, target):
     """原文用数字写的数，译文对不上：True。目标语言的数字词认不全时（不是 en / es）只比数字符号，
     译文里一个数字都没有就不下结论。"""
+    lang = str(target or "").split("-")[0].lower()
+    if lang == "zh":
+        source, translated = _zh_tidy(source, translated)
     src, out = _fold(source), _fold(translated)
     needed = _with_halves(_digit_mentions(src), src)
-    lang = str(target or "").split("-")[0].lower()
     known = lang if lang in _LOOSE else None
 
     offered = _digit_mentions(out)
@@ -741,6 +887,8 @@ def numbers_mismatch(source, translated, target):
         if known == "en":
             offered += [_Mention({1.5}, m.start(), m.start() + 2) for m in _AN_X_AND_A_HALF.finditer(out)]
         offered.sort(key=lambda m: m.start)
+    if lang == "zh":
+        offered = sorted(offered + _zh_mentions(out, offered), key=lambda m: m.start)
     _with_halves(offered, out)
     if _OFF.search(src):
         for m in offered:
@@ -766,6 +914,9 @@ def numbers_mismatch(source, translated, target):
     if not needed:
         if promised and out_deals:
             return False
+        if lang == "zh" and (_zh_other_date(src, out) or not _DISCOUNT.search(src) and not src_words
+                             and any(m.off is not None for m in offered)):
+            return True               # 原文既没有数也没说打折，译文里冒出「五折」
         # 原文一个数字都没有，只判三种：写成单词的数不见了、又冒出一个别的数（quinientos → 5,000、三点 → two）；
         # 凭空冒出来的百分比、价钱（Está en rebaja → 70% off）
         lengths = [(m, _minutes(m, src)) for m in src_words]
@@ -779,6 +930,7 @@ def numbers_mismatch(source, translated, target):
                 and any(m.digits or max(m.values) >= 2 for m in extra) and not _TIME.search(out)):
             return True
         return not unknown and any(m.digits and (_is_percent(out, m) and not re.search(r"cient|percent|折|割|할|成", src)  # i18n: data
+                                                 and not (lang == "zh" and _same(m.values, (100,)))     # 💯 → 100%
                                                  or _is_money(out, m)) for m in extra)
 
     # 电话、单号重新分组：所有数字连起来一位不差
@@ -788,7 +940,11 @@ def numbers_mismatch(source, translated, target):
 
     out_words = set(_WORD.findall(out))
     joined_out = [(a, b, _joined(a, b, out)) for a, b in zip(offered, offered[1:])]
-    out_clock = _CLOCK_WORD.search(out) is not None
+    if lang == "zh":
+        # 99块9 是 99.9，不是 99.09；一米六是 1.6
+        joined_out += [(a, b, {v + w / 10.0 for v in a.values for w in b.values if 0 < w < 10})
+                       for a, b in zip(offered, offered[1:]) if re.match(r"^\s?(?:块钱|块|塊|元|米)\s?$", out[a.end:b.start])]  # i18n: data
+    out_clock = _CLOCK_WORD.search(out) is not None or lang == "zh" and _ZH_CLOCK.search(out) is not None
     # 1,500 可以读成 1.5，但 $1.50 不是它：两位小数的是钱
     have_long = [v for m in offered if not re.match(r"^\d+[.,]\d\d$", m.digits) for v in m.values]
     out_minutes = [(m, _minutes(m, out)) for m in offered]
@@ -801,6 +957,17 @@ def numbers_mismatch(source, translated, target):
             if other == deal:
                 in_deals += [a, b]
                 explained += list(c.values | d.values)
+
+    apart = []
+    if lang == "zh":
+        apart, whole = _zh_written_apart(needed, src, offered)
+        explained += [v for o in whole for v in o.values]
+        for pair, hour, minute in _said_minus(src, needed):
+            if _same({hour}, have) and _same({minute}, have):
+                apart += pair
+                explained += [hour, minute]
+        if _zh_other_date(src, out) or _zh_other_length(src, out, needed, offered):
+            return True
 
     missing = []
     for i, m in enumerate(needed):
@@ -815,8 +982,14 @@ def numbers_mismatch(source, translated, target):
             values |= {v + 12 for v in m.values if m.digits == "clock" and 0 < v < 12}
         if _is_pm(m, src):
             values |= {v + 12 for v in m.values if 0 < v < 12}
+        if lang == "zh" and _is_percent(src, m):
+            values |= {v / 100.0 for v in m.values}                 # 25% → 四分之一
+        if lang == "zh" and any(v % 1000 == 0 for n in needed for v in n.values if v):
+            values |= {v * 1000 for v in m.values if v < 1000}      # más de 200 mil likes, que llegue a 300
+        if lang == "zh" and re.search(r"\bano\b|\bnaci|\byear|\bborn\b|'s\b|\d0s\b", src):
+            values |= {v % 100 for v in m.values if 1900 <= v < 2100} | {v + 1900 for v in m.values if 30 <= v < 100}
         explained.extend(values)
-        if any(m is d for d in in_deals):
+        if any(m is d for d in in_deals + apart):
             continue
         if _same(values, have_long if len(m.values) > 1 and re.match(r"^\d+[.,]\d{3}$", m.digits) else have):
             continue
@@ -830,6 +1003,8 @@ def numbers_mismatch(source, translated, target):
             near |= _joined(m, needed[i + 1], src)
         if i:
             near |= _joined(needed[i - 1], m, src)
+        if lang == "zh" and i and re.match(r"^ y $", src[needed[i - 1].end:m.start]) and max(values) < 10:
+            near |= {v + x / 10.0 for v in needed[i - 1].values for x in m.values}      # 31 y 6 → 31块6毛
         for w in src_words:
             if w.end <= m.start and not src[w.end:m.start].strip():
                 near |= {v + x for v in w.values for x in m.values if v >= 1000 and v % 1000 == 0 and x < 1000}
@@ -865,9 +1040,21 @@ def numbers_mismatch(source, translated, target):
         missing.append(values)
 
     extra = _extra_numbers(offered, explained, src)
+    if lang == "zh" and missing and not re.search(r"\b(?:una?|one|an?|1) (?:dolar|peso|euro|dollar|buck)", src) \
+            and not any(1 in m.values for m in needed):
+        extra += [m for m in offered if m.digits == "1" and _is_money(out, m)]     # por un kit de 10 dólares → 1美元
+    if not missing and lang == "zh":
+        # 原文的数都在：只管凭空多出来的价钱和折扣。360度、8合1、10月23日这类多写的数很常见，不管
+        return not unknown and any(m.off is not None or _is_money(out, m)
+                                   or _is_percent(out, m) and not _same(m.values, (100,)) for m in extra)
     if not missing:
         # 原文的数都在：只看译文用数字多写出来的
         return any(m.digits for m in extra) and not unknown
+    if lang == "zh":
+        missing = [values for values in missing
+                   if not any(_same(values, {float(v)}) and p.search(out) for p, v in _ZH_WORDS)]
+        if not missing:
+            return False
     if extra:
         return True
     # 漏了一个，又把别的数多说了一遍：Antes 500, ahora 300 → was 500, now 500

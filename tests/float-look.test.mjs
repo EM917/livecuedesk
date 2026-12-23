@@ -14,7 +14,7 @@ import { loadFloat, hello, caption, comment } from "./float-page.mjs";
 const require = createRequire(import.meta.url);
 const F = require("../web/float.js");
 
-const read = (name) => readFileSync(new URL("../web/" + name, import.meta.url), "utf8");
+const read = (name) => readFileSync(new URL("../web/" + name, import.meta.url), "utf8").replace(/\r\n/g, "\n");   // Windows 检出是 CRLF
 const stripCss = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 const squash = (s) => s.replace(/\s+/g, " ").trim();
 const cssRule = (css, sel) => {

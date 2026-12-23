@@ -40,7 +40,7 @@ test("断线那一句：中文第一句以句号收，Mac 和英文同一种写�
 });
 
 test("说明文档：闪购那一页的标题和闪购使用说明里两处链接文字写「卡片 / card」，不再写按钮 / button", () => {
-  const doc = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+  const doc = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");   // Windows 检出是 CRLF
   assert.match(doc("docs/flash-sale-console.md"), /^# The Flash Sale card\n/);
   assert.match(doc("docs/flash-sale-console.zh-CN.md"), /^# 「闪购」卡片\n/);
   // README 缩短以后，这两处链接跟着「更多」那一行搬进了闪购使用说明（README 里只剩一条指向使用说明的链接）

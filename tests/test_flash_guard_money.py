@@ -10,6 +10,7 @@ import copy
 import json
 import re
 import stat
+import sys
 from pathlib import Path
 
 import aiohttp
@@ -826,7 +827,10 @@ def test_the_real_key_reader_is_asked_again_for_every_send_and_a_rewritten_key_f
     assert [c[:2] for c in post.calls] == [("start", first), ("resume", second)]
 
 
-@pytest.mark.parametrize("mode", [0o600, 0o644, 0o640, 0o666])
+@pytest.mark.parametrize("mode", [
+    pytest.param(mode, marks=pytest.mark.skipif(
+        sys.platform == "win32" and mode != 0o666,
+        reason="Windows 的 chmod 只分只读和可写，可写的文件权限位一律是 666，做不出这一种")) for mode in (0o600, 0o644, 0o640, 0o666)])
 def test_the_key_file_is_read_whatever_its_permissions_are(mode, tmp_path):
     """读密钥不查文件权限位：权限是 644、640、666 的密钥文件照样读得出 (密钥, None)。给读密钥加一道「必须是 600」的检查，
     看着更稳妥，实际上读的一方查了也不会让密钥更安全，却会让权限宽一点的文件读不出来，停止就发不出去。"""

@@ -2,7 +2,7 @@
 
 <h1 align="center">LiveCueDesk</h1>
 
-<p align="center">TikTok 直播的实时字幕和翻译工具，在本机运行。</p>
+<p align="center">看懂一场听不懂的外语直播，事后能核对主播说了什么。</p>
 
 <p align="center">
   <a href="https://github.com/EM917/livecuedesk/releases/latest"><img src="https://img.shields.io/github/v/release/EM917/livecuedesk" alt="release"></a>
@@ -14,7 +14,7 @@
 
 <p align="center"><img src="assets/demo.zh.gif" width="760" alt="演示：每句原文下面是中文译文"></p>
 
-LiveCueDesk 是给直播运营用的桌面程序。贴上直播间地址，点「开始翻译」，就能看到主播每句话的原文和译文。语音识别在本机完成，翻译也可以。
+LiveCueDesk 是给 TikTok 直播加字幕和翻译的桌面程序。贴上直播间地址，点「开始翻译」，就能看到主播每句话的原文和译文。每句话连同时间都存在本机，下播后可以翻回去对原话。语音识别在本机完成，翻译也可以。
 
 还支持：
 
@@ -72,6 +72,8 @@ LiveCueDesk 是给直播运营用的桌面程序。贴上直播间地址，点�
 - 选了本地引擎但模型还没下好时，程序会说明下好之前继续用的是哪个引擎。
 - DeepL 额度用完时，程序改用本地模型；没有本地模型就改用 Google，窗口顶部同样会显示提示。
 
+有一项功能不管选哪个引擎都会往外发：在某一场的回顾里点「整理商品清单」，这一场的字幕原文会发给 Anthropic。它需要 Anthropic 的密钥，见[商品清单](docs/goods-list.zh-CN.md)。
+
 引擎在首页「字幕 → 翻译引擎」里选，密钥也填在那里，保存在本机的 `settings.json`。术语表、重译和各引擎的对比，见[翻译引擎](docs/translation-engines.zh-CN.md)。
 
 ## 手机同看
@@ -124,7 +126,7 @@ LiveCueDesk 这边只能打开闪购助手，以及开始、停止、继续；�
 
 ## 隐私
 
-- 字幕记录和识别用的音频片段保存在本机，程序不会上传。
+- 字幕记录和识别用的音频片段保存在本机，程序不会上传这些文件。点了「整理商品清单」，那一场的字幕原文会发给 Anthropic；音频、弹幕和主播账号不发。
 - 观众弹幕经 TikTokLive 从 TikTok 获取，连接签名用到第三方的 Euler Stream 服务。
 - 程序还会连接 TikTok（取直播流）和 GitHub（检查更新），并从 PyPI、Hugging Face、GitHub 和 ollama.com 下载运行环境和模型。
 - 手机同看打开时，程序在局域网开一个端口，关闭后收回。手机看不到设置、文件路径和直播地址。

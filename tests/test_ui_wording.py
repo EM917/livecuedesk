@@ -121,6 +121,14 @@ _OLD_APP_NAME = re.compile(r"TikTok Live Translator|TikTokLiveTranslator")
 _KEPT = ("Library/Logs/TikTokLiveTranslator", 'chflags hidden "TikTok Live Translator.app"')
 
 
+def _old_name_in(text):
+    """空白和换行并成一个空格、去掉故意留着的几处以后，还有没有旧名。有就交回匹配。"""
+    text = " ".join(text.split())
+    for kept in _KEPT:
+        text = text.replace(kept, "")
+    return _OLD_APP_NAME.search(text)
+
+
 def _files_people_read():
     root = Path(__file__).resolve().parent.parent
     found = [p for pattern in ("README*.md", "docs/**/*.md", "web/*.js", "web/*.html", "LiveCueDesk.app/**/*",
@@ -134,14 +142,23 @@ def _files_people_read():
 def test_the_earlier_app_name_is_gone_from_what_people_read():
     root, files = _files_people_read()
     assert len(files) > 40
-    bad = [_where(p) for p in PAIRS if any(_OLD_APP_NAME.search(t) for t in [p.zh] + list(p.ens))]
+    bad = [_where(p) for p in PAIRS if any(_old_name_in(t) for t in [p.zh] + list(p.ens))]
     for path in files:
-        for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            for kept in _KEPT:
-                line = line.replace(kept, "")
-            if _OLD_APP_NAME.search(line):
-                bad.append("{}:{} {}".format(path.relative_to(root).as_posix(), n, line.strip()[:80]))
+        name = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for n, line in enumerate(text.splitlines(), 1):
+            if _old_name_in(line):
+                bad.append("{}:{} {}".format(name, n, line.strip()[:80]))
+        # 名字被换行断成两截时逐行看不见：整份的空白和换行并成一个空格再查一遍
+        hit = _old_name_in(text)
+        if hit:
+            bad.append("{}（并掉换行后）{}".format(name, hit.string[max(0, hit.start() - 40):hit.end() + 40]))
     assert not bad, "\n".join(bad)
+
+
+def test_the_old_name_is_found_across_a_line_break():
+    assert _old_name_in("find TikTok Live\nTranslator and") and _old_name_in("TikTok  Live \r\n  Translator")
+    assert not _old_name_in('log in ~/Library/Logs/TikTokLiveTranslator, chflags hidden "TikTok Live Translator.app"')
 
 
 def test_the_old_path_pattern_catches_what_it_should_and_lets_system_settings_through():

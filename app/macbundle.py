@@ -21,7 +21,7 @@ main.py 启动时若发现自己不在 bundle 里，就用 MacOS/python 重新�
 0.31.1 起这个文件夹从 OLD_APP_DIR_NAME 改名为 APP_DIR_NAME。旧文件夹里只留着一条跟踪的链接
 Contents/MacOS/python：老版本点「立即更新」后的那一次重启，执行的是这个旧路径，删了就重启不起来。
 新代码发现自己是从旧壳里起来的，就换进新壳（should_relaunch），并把旧文件夹在访达里藏起来
-（hide_old_bundle）。
+（hide_old_bundle）。自动退回到旧名字的版本以后，重新执行之前把这两样收拾回去（tidy_after_rollback）。
 """
 import os
 import shutil
@@ -35,6 +35,9 @@ SHELL_DIR_NAMES = (APP_DIR_NAME, OLD_APP_DIR_NAME)
 ENV_GUARD = "TLT_IN_BUNDLE"
 # 从旧壳换进新壳时记下进程号（exec 不换进程号）：换进去以后解释器万一看着还在旧壳里，也不会再换第二次
 MOVED_ENV = "TLT_LEFT_OLD_SHELL"
+# 壳里两条启动时生成的链接各指向哪里（相对链接所在的目录）
+_PYTHON_TARGET = os.path.join("..", "..", "..", ".venv", "bin", "python")
+_LIB_TARGET = os.path.join("..", "..", ".venv", "lib")
 # 最先跑起来的那个解释器的真实路径。系统的隐私权限（完全磁盘访问权限）登记的是解释器文件
 # 的路径，不是这个 .app（2026-09-17 TCC 日志，见 browser_login.fda_targets）；而进程一路
 # execv 进 .venv、execve 进 bundle，到要告诉中控「该加哪个文件」的时候，sys.executable
@@ -69,8 +72,8 @@ def ensure_bundle_shell(root):
         if not cfg.is_file() or not (venv / "bin" / "python").exists():
             return None
         (contents / "MacOS").mkdir(parents=True, exist_ok=True)
-        _relink(contents / "MacOS" / "python", os.path.join("..", "..", "..", ".venv", "bin", "python"))
-        _relink(contents / "lib", os.path.join("..", "..", ".venv", "lib"), is_dir=True)
+        _relink(contents / "MacOS" / "python", _PYTHON_TARGET)
+        _relink(contents / "lib", _LIB_TARGET, is_dir=True)
         target = contents / "pyvenv.cfg"
         text = cfg.read_text(encoding="utf-8")
         if not target.is_file() or target.read_text(encoding="utf-8") != text:
@@ -210,3 +213,72 @@ def restart_python(root, executable=None, os_name=None):
     sub = ("Scripts", "python.exe") if (os_name or os.name) == "nt" else ("bin", "python")
     venv_python = Path(root).joinpath(".venv", *sub)
     return str(venv_python) if venv_python.exists() else executable
+
+
+def tidy_after_rollback(root, executable=None, environ=None, platform=None, os_name=None,
+                        chflags=None, lstat=os.lstat):
+    """自动退回旧版以后、重新执行之前收拾一下（这时内存里还是新代码），返回重启用哪个解释器。
+
+    三件都尽力而为，失败只打一行警告、不抛：
+      * 旧名字的启动文件回来了：取消它的访达隐藏标记，旧代码不会自己取消；
+      * 新名字的启动文件里跟踪的文件随着退回没了：清掉启动时生成的东西，免得剩一个打不开的空壳；
+      * 重启换成了 .venv 的 python：去掉 ENV_GUARD，让旧代码自己进它的壳。
+    清理要排在挑解释器前面：现在这个解释器可能正是要清掉的那条链接。"""
+    env = os.environ if environ is None else environ
+    _unhide_old_bundle(root, platform, chflags, lstat)
+    _remove_new_shell(root)
+    executable = executable or sys.executable
+    python = restart_python(root, executable, os_name)
+    if python != executable:
+        env.pop(ENV_GUARD, None)
+    return python
+
+
+def _unhide_old_bundle(root, platform, chflags, lstat):
+    """旧文件夹里的 Info.plist 在（它又是能双击的启动文件了）时，取消 hide_old_bundle 设的隐藏标记。"""
+    if (platform or sys.platform) != "darwin":
+        return
+    old = Path(root) / OLD_APP_DIR_NAME
+    try:
+        if not (old / "Contents" / "Info.plist").is_file():
+            return
+        info = lstat(old)
+        flags = getattr(info, "st_flags", 0)
+        if stat.S_ISDIR(info.st_mode) and flags & stat.UF_HIDDEN:
+            (chflags or os.chflags)(old, flags & ~stat.UF_HIDDEN, follow_symlinks=False)
+    except Exception as exc:
+        print("[警告] 没能取消旧启动文件 {} 的隐藏（{}）".format(OLD_APP_DIR_NAME, exc))
+
+
+def _remove_new_shell(root):
+    """新文件夹里没有 Info.plist 时，删掉 ensure_bundle_shell 生成的那几样，再从里到外删空目录。
+    别的文件一概不动，装着它们的目录也就留着。"""
+    shell = Path(root) / APP_DIR_NAME
+    contents = shell / "Contents"
+    try:
+        if shell.is_symlink() or not shell.is_dir():
+            return
+        os.lstat(contents / "Info.plist")
+        return          # 还是个完整的启动文件
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        print("[警告] 看不了 {} 里有什么（{}），这次不清理".format(APP_DIR_NAME, exc))
+        return
+    for path, target in ((contents / "MacOS" / "python", _PYTHON_TARGET), (contents / "lib", _LIB_TARGET),
+                         (contents / "pyvenv.cfg", None)):
+        try:
+            if target is None:
+                ours = path.is_file() and not path.is_symlink()
+            else:
+                ours = path.is_symlink() and os.readlink(path) == target
+            if ours:
+                path.unlink()
+        except OSError as exc:
+            print("[警告] 没能删掉 {} 里生成的 {}（{}）".format(APP_DIR_NAME, path.name, exc))
+    for folder, _dirs, _files in os.walk(shell, topdown=False):
+        try:
+            if not os.listdir(folder):
+                os.rmdir(folder)
+        except OSError as exc:
+            print("[警告] 没能删掉空目录 {}（{}）".format(Path(folder).relative_to(root).as_posix(), exc))

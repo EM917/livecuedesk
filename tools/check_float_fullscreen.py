@@ -7,10 +7,10 @@
 app/float_window.py 里真的那个钩子），再开一扇假装「别的程序在全屏」的黑窗口进系统全屏，数这时浮窗
 在不在屏幕上。页面是本机临时端口上的两张静态页；不读也不写 settings.json，不出声。
 
-点击这一条（浮窗里的按钮第一下点不点得到）自动验不了，要人点，做法见本机的两个试验脚本（不在仓库里）：
-~/Library/Caches/tlt-dev-worktrees/rename-prep-kit/step9-ui/floatfs/exp/ 下的 exp4.py、exp5.py。
+点击这一条自动验不了，要人在真机上点。
 
-打印「在」或「不在」，以及浮窗里的网页「第一下点击」收不收。退出码：0 全对；1 有一项不对；2 这次没测成（直播闸不空、浮窗没开出来、全屏窗口没出现）。
+打印「在」或「不在」，以及浮窗里的网页「第一下点击」收不收。退出码：0 全对；1 有一项不对；2 这次没测成（直播闸不空、浮窗没开出来、
+全屏窗口没出现、浮窗和全屏窗口不在同一块屏上、脚本自己出错）。
 """
 import json
 import os
@@ -146,11 +146,25 @@ def onscreen():
                                              Quartz.kCGNullWindowID) or []
 
 
+def screen_of(bounds, frames):
+    """CGWindowList 给的窗口位置在第几块屏上（按窗口中心）；frames 是各块 NSScreen 的 frame。认不出是 None。
+    CGWindowList 的 y 从主屏上沿往下数，NSScreen 的从主屏下沿往上数。只有一块屏时就是它。"""
+    if len(frames) == 1:
+        return 0
+    x = bounds["X"] + bounds["Width"] / 2
+    y = frames[0].size.height - (bounds["Y"] + bounds["Height"] / 2)
+    for index, f in enumerate(frames):
+        if f.origin.x <= x < f.origin.x + f.size.width and f.origin.y <= y < f.origin.y + f.size.height:
+            return index
+    return None
+
+
 def check(folder):
     import AppKit
 
     out = os.path.join(folder, "float.json")
-    screen = AppKit.NSScreen.screens()[0].frame().size
+    frames = [s.frame() for s in AppKit.NSScreen.screens()]
+    screen = frames[0].size
     server = serve()
     base_url = "http://127.0.0.1:{}".format(server.server_port)
     me = [sys.executable, "-B", os.path.abspath(__file__)]
@@ -175,30 +189,38 @@ def check(folder):
             "加上了" if state.get("first_click_marked") else "没加上",
             "（出错：{}）".format(state["first_click_error"]) if state.get("first_click_error") else ""))
 
-        def float_visible():
-            return any(w.get("kCGWindowNumber") == state["number"] for w in onscreen())
+        def float_bounds():
+            return next((w["kCGWindowBounds"] for w in onscreen()
+                         if w.get("kCGWindowNumber") == state["number"]), None)
 
         time.sleep(1.5)
-        if not float_visible():
+        before = float_bounds()
+        if before is None:
             print("没测成：全屏之前浮窗就不在屏幕上")
             return 2
         host = subprocess.Popen(me + ["--fullscreen-host"], stdout=subprocess.DEVNULL)
         children.append(host)
 
-        def host_is_full():
+        def full_bounds():
             # 带刘海的屏幕上全屏窗口比屏幕矮一条，高度留 80 的余量
-            return any(w.get("kCGWindowOwnerPID") == host.pid
-                       and w["kCGWindowBounds"]["Width"] >= screen.width
-                       and w["kCGWindowBounds"]["Height"] >= screen.height - 80 for w in onscreen())
+            return next((w["kCGWindowBounds"] for w in onscreen()
+                         if w.get("kCGWindowOwnerPID") == host.pid
+                         and w["kCGWindowBounds"]["Width"] >= screen.width
+                         and w["kCGWindowBounds"]["Height"] >= screen.height - 80), None)
 
         deadline = time.time() + 8
-        while not host_is_full() and time.time() < deadline:
+        while full_bounds() is None and time.time() < deadline:
             time.sleep(0.2)
         time.sleep(2.5)
-        if not host_is_full():
+        full = full_bounds()
+        if full is None:
             print("没测成：全屏窗口没出现")
             return 2
-        visible = float_visible()
+        float_screen = screen_of(before, frames)
+        if float_screen is None or float_screen != screen_of(full, frames):
+            print("没测成：浮窗和全屏窗口不在同一块屏上")
+            return 2
+        visible = float_bounds() is not None
         print("全屏时浮窗：{}".format("在" if visible else "不在"))
         try:
             host.wait(timeout=20)
@@ -232,5 +254,14 @@ def main(argv):
         return check(folder)
 
 
+def run(argv):
+    """意外的异常是「没测成」（2），不能和「有一项不对」（1）混在一起。"""
+    try:
+        return main(argv)
+    except Exception as exc:
+        print("没测成：{!r}".format(exc))
+        return 2
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(run(sys.argv[1:]))

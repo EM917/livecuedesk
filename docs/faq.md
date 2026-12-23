@@ -410,7 +410,7 @@ window. While a stream is running, click **Floating Window** in the top bar
 (an icon until the window is at least 1,400 px wide). A small dark window opens
 and stays above other apps. On macOS it also
 stays on top when another app (a browser, say) is full screen, and clicking it
-does not bring LiveCueDesk to the front. It shows the
+does not bring LiveCueDesk to the front, except for its **Show Main Window** button. It shows the
 latest caption large, with the original under it and, above it, the same status
 labels as the main window ("About N sec ago" once the line is more than 15 seconds
 old, "Connecting…" while it reconnects), and the most recent comments with their

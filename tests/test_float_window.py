@@ -829,6 +829,89 @@ def test_without_first_click_the_panel_is_still_installed_and_it_says_so_once(ha
     assert view.used == [PanelHost]
 
 
+class FakeNSPanel:
+    """假的 AppKit.NSPanel：记下父类 init 收到的东西和之后被调的 setter。"""
+    init_fails = False
+
+    def initWithContentRect_styleMask_backing_defer_(self, rect, mask, backing, defer):
+        self.init_args = (rect, mask, backing, defer)
+        self.calls = []
+        return None if self.init_fails else self
+
+    def setFloatingPanel_(self, value):
+        self.calls.append(("floating", value))
+
+    def setHidesOnDeactivate_(self, value):
+        self.calls.append(("hides", value))
+
+    def setCollectionBehavior_(self, value):
+        self.calls.append(("behavior", value))
+
+
+@pytest.fixture
+def panel_class(monkeypatch):
+    """用假的 AppKit / objc 造出真的那个面板类；造过的缓存和 sys.modules 测完由 monkeypatch 还原。"""
+    monkeypatch.setitem(sys.modules, "AppKit", SimpleNamespace(NSPanel=FakeNSPanel))
+    monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(super=super))
+    monkeypatch.setattr(fw, "_panel_class", None)
+    made = fw.mac_float_panel_class()
+    assert fw.mac_float_panel_class() is made and issubclass(made, FakeNSPanel)      # 只造一次
+    return made
+
+
+def test_the_panel_is_nonactivating_floating_and_stays_when_the_app_is_not_in_front(panel_class):
+    panel = panel_class()
+    rect, mask = object(), 0b1011               # 标题、可关、可改大小：原样带给父类
+    assert panel.initWithContentRect_styleMask_backing_defer_(rect, mask, 2, False) is panel
+    assert panel.init_args == (rect, mask | 128, 2, False)
+    assert panel.calls == [("floating", True), ("hides", False), ("behavior", 257)]
+
+
+def test_the_panel_gives_up_when_the_parent_init_does(panel_class):
+    panel = panel_class()
+    panel.init_fails = True
+    assert panel.initWithContentRect_styleMask_backing_defer_(None, 1, 2, False) is None
+    assert panel.calls == []
+
+
+def test_the_panel_takes_the_keyboard_only_if_pywebview_says_so(panel_class):
+    panel = panel_class()
+    assert panel.canBecomeKeyWindow() is True       # pywebview 建完窗口才赋 focus
+    panel.focus = False
+    assert panel.canBecomeKeyWindow() is False
+    panel.focus = True
+    assert panel.canBecomeKeyWindow() is True
+
+
+def test_the_default_first_click_method_answers_for_the_panel_and_asks_the_parent_otherwise(monkeypatch):
+    asked, added, super_answer = [], [], object()
+
+    class Parent:
+        def acceptsFirstMouse_(self, event):
+            asked.append(event)
+            return super_answer
+
+    class WebView(Parent):
+        def __init__(self, window):
+            self._window = window
+
+        def window(self):
+            return self._window
+
+    def class_add_methods(cls, functions):
+        for function in functions:
+            added.append(function.__name__)
+            setattr(cls, function.__name__, function)
+
+    monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(super=super, classAddMethods=class_add_methods))
+    fw.mac_add_first_click(WebView, PanelHost)
+    assert added == ["acceptsFirstMouse_"]
+    assert WebView(PanelHost()).acceptsFirstMouse_("in the panel") is True and asked == []
+    assert WebView(PlainHost()).acceptsFirstMouse_("elsewhere") is super_answer
+    assert WebView(None).acceptsFirstMouse_("no window") is super_answer
+    assert asked == ["elsewhere", "no window"]
+
+
 def test_main_installs_the_panel_before_the_float_host_exists():
     ast, tree = _main_tree()
     calls = {name: [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call)

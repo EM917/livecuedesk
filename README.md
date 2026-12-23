@@ -14,7 +14,7 @@
 
 <p align="center"><img src="assets/demo.en.gif" width="760" alt="Demo: each Spanish line with its English translation under it"></p>
 
-LiveCueDesk is a desktop app that captions and translates TikTok LIVE streams. Paste a live link, click Start, and each line the streamer says appears with its translation under it. Every line is saved on your computer with its time, so you can go back and check the original words. Speech recognition runs on your computer. Translation can too.
+LiveCueDesk is a desktop app for following TikTok LIVE streams in a language you don't speak. Paste a live link, click Start, and each line the streamer says appears in the app with its translation under it. Every line is saved on your computer with its time, so you can go back and check the original words. Speech recognition runs on your computer. Translation can too. So far it has been tuned and tested mainly on Spanish streams.
 
 It also:
 

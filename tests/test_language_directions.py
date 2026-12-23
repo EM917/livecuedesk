@@ -645,9 +645,11 @@ def test_the_length_limits_are_where_they_say():
 
 
 def test_the_chinese_rules_have_not_moved():
-    """译成中文：两位数的比较仍是老样子，只看有没有数字。这一条变了就说明西译中的结果变了。"""
+    """译成中文：「一个数字都没有」和长度两条仍是老样子。数字改错了以前不拦，2026-12-23 起拦（对照句在
+    test_zh_numbers.py）。"""
     source = "Te llevas 2 por el precio de una"
-    assert not looks_fabricated(source, "买一件的价拿3件")
+    assert looks_fabricated(source, "买一件的价拿3件")
+    assert not looks_fabricated(source, "买一件的价拿2件")
     assert looks_fabricated(source, "特别划算")
     assert looks_fabricated("Hoy les mando una muestra", "今天" * 20)
     assert not looks_fabricated("Hoy les mando una muestra", "今天" * 18)

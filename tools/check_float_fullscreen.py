@@ -10,7 +10,7 @@ app/float_window.py 里真的那个钩子），再开一扇假装「别的程序
 点击这一条（浮窗里的按钮第一下点不点得到）自动验不了，要人点，做法见本机的两个试验脚本（不在仓库里）：
 ~/Library/Caches/tlt-dev-worktrees/rename-prep-kit/step9-ui/floatfs/exp/ 下的 exp4.py、exp5.py。
 
-打印「在」或「不在」。退出码：0 在；1 不在；2 这次没测成（直播闸不空、浮窗没开出来、全屏窗口没出现）。
+打印「在」或「不在」，以及浮窗里的网页「第一下点击」收不收。退出码：0 全对；1 有一项不对；2 这次没测成（直播闸不空、浮窗没开出来、全屏窗口没出现）。
 """
 import json
 import os
@@ -84,11 +84,37 @@ def run_app(base_url, out):
         native = host._window.native
         state = {"installed": installed, "number": int(native.windowNumber()),
                  "class": str(native.className()), "panel": bool(native.isKindOfClass_(AppKit.NSPanel))}
+        state.update(first_click(host._window, main_window, native))
         with open(out + ".tmp", "w") as fh:
             json.dump(state, fh)
         os.replace(out + ".tmp", out)
 
-    webview.create_window("float-check", base_url, width=700, height=420)
+    def first_click(float_window, main, native):
+        """在主线程上直接问：浮窗里的网页控件「第一下点击收不收」（应答收）；主窗口的不该被这条规则管到。
+        问浮窗的那一下走的是程序里真的那个方法；主窗口只走判断那一步，不去惊动 WebKit 自己的答法。"""
+        from PyObjCTools import AppHelper
+        from webview.platforms import cocoa
+        got, done = {}, threading.Event()
+
+        def ask():
+            try:
+                views = cocoa.BrowserView.instances
+                panel = fw.mac_float_panel_class()
+                event = AppKit.NSEvent.mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure_(
+                    1, AppKit.NSMakePoint(20, 20), 0, 0, native.windowNumber(), None, 0, 1, 1.0)
+                got["first_click_marked"] = bool(getattr(cocoa.BrowserView.WebKitHost, fw._FIRST_CLICK_MARK, False))
+                got["first_click_float"] = bool(views[float_window.uid].webview.acceptsFirstMouse_(event))
+                got["first_click_main_untouched"] = fw.mac_first_click_answer(
+                    views[main.uid].webview, panel, lambda: "asked-super") == "asked-super"
+            except Exception as exc:
+                got["first_click_error"] = repr(exc)
+            done.set()
+
+        AppHelper.callAfter(ask)
+        done.wait(5)
+        return got
+
+    main_window = webview.create_window("float-check", base_url, width=700, height=420)
     webview.start(worker)
 
 
@@ -141,6 +167,13 @@ def check(folder):
         with open(out) as fh:
             state = json.load(fh)
         print("钩子装上 {installed}，浮窗的窗口类 {class}，是面板 {panel}".format(**state))
+        first_ok = (state.get("first_click_float") is True and state.get("first_click_main_untouched") is True
+                    and state.get("first_click_marked") is True)
+        print("第一下点击：浮窗里的网页答「{}」，主窗口{}，方法{}{}".format(
+            "收" if state.get("first_click_float") else "不收",
+            "不受影响" if state.get("first_click_main_untouched") else "也被管到了",
+            "加上了" if state.get("first_click_marked") else "没加上",
+            "（出错：{}）".format(state["first_click_error"]) if state.get("first_click_error") else ""))
 
         def float_visible():
             return any(w.get("kCGWindowNumber") == state["number"] for w in onscreen())
@@ -171,7 +204,7 @@ def check(folder):
             host.wait(timeout=20)
         except subprocess.TimeoutExpired:
             pass
-        return 0 if visible else 1
+        return 0 if visible and first_ok else 1
     finally:
         for child in children:       # 只停自己起的这两个
             if child.poll() is None:

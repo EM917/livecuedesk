@@ -671,6 +671,7 @@ def fake_browser_view(fail=None):
     """pywebview 的 cocoa.BrowserView：__init__ 里用类属性 WindowHost 造原生窗口。记下每次用的是哪个类。"""
     class BrowserView:
         WindowHost = PlainHost
+        WebKitHost = type("WebKitHost", (), {})
         used = []
 
         def __init__(self, window):
@@ -683,7 +684,8 @@ def fake_browser_view(fail=None):
 
 
 def install(browser_view, **extra):
-    args = {"platform": "darwin", "version": "6.2.1", "panel_class": lambda: PanelHost}
+    args = {"platform": "darwin", "version": "6.2.1", "panel_class": lambda: PanelHost,
+            "add_first_click": lambda web_view_class, panel: None}
     args.update(extra)
     return fw.install_mac_float_panel(browser_view=browser_view, **args)
 
@@ -770,6 +772,61 @@ def test_a_cocoa_backend_that_cannot_be_imported_only_warns(monkeypatch, capsys)
     assert fw.install_mac_float_panel(platform="darwin", version="6.2.1",
                                       panel_class=lambda: PanelHost) is False
     assert "[警告] 浮窗没能换成面板窗口" in capsys.readouterr().out
+
+
+def test_installing_the_panel_adds_first_click_to_the_web_view_once():
+    view, added = fake_browser_view(), []
+
+    def add(web_view_class, panel):
+        added.append((web_view_class, panel))
+
+    assert install(view, add_first_click=add) is True
+    assert added == [(view.WebKitHost, PanelHost)]          # 第一次装就加上了
+    assert install(view, add_first_click=add) is True
+    assert added == [(view.WebKitHost, PanelHost)]          # 再装不重复加
+
+
+def test_a_panel_hook_that_is_already_there_can_still_get_first_click_later(capsys):
+    view, added = fake_browser_view(), []
+
+    def broken(web_view_class, panel):
+        raise RuntimeError("no objc")
+
+    assert install(view, add_first_click=broken) is True
+    assert install(view, add_first_click=lambda c, p: added.append(p)) is True
+    assert added == [PanelHost]
+
+
+@pytest.mark.parametrize("window, first_click", [(PanelHost(), True), (PlainHost(), False), (None, False)])
+def test_only_a_web_view_inside_the_panel_takes_the_first_click(window, first_click):
+    asked = []
+    super_answer = object()
+
+    def ask_super():
+        asked.append(True)
+        return super_answer
+
+    got = fw.mac_first_click_answer(SimpleNamespace(window=lambda: window), PanelHost, ask_super)
+    if first_click:
+        assert got is True and asked == []
+    else:
+        assert got is super_answer and asked == [True]
+
+
+def _cannot_add(web_view_class, panel):
+    raise RuntimeError("no objc")
+
+
+@pytest.mark.parametrize("has_web_view, add", [(False, lambda c, p: None), (True, _cannot_add)])
+def test_without_first_click_the_panel_is_still_installed_and_it_says_so_once(has_web_view, add, capsys):
+    view = fake_browser_view()
+    if not has_web_view:
+        del view.WebKitHost
+    assert install(view, add_first_click=add) is True
+    out = capsys.readouterr().out
+    assert out.count("[警告] 浮窗不在最前面时") == 1 and len(out.splitlines()) == 1
+    view(SimpleNamespace(original_url="http://x/float"))
+    assert view.used == [PanelHost]
 
 
 def test_main_installs_the_panel_before_the_float_host_exists():

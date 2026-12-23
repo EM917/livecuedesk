@@ -7,6 +7,9 @@
 app/float_window.py 里真的那个钩子），再开一扇假装「别的程序在全屏」的黑窗口进系统全屏，数这时浮窗
 在不在屏幕上。页面是本机临时端口上的两张静态页；不读也不写 settings.json，不出声。
 
+点击这一条（浮窗里的按钮第一下点不点得到）自动验不了，要人点，做法见本机的两个试验脚本（不在仓库里）：
+~/Library/Caches/tlt-dev-worktrees/rename-prep-kit/step9-ui/floatfs/exp/ 下的 exp4.py、exp5.py。
+
 打印「在」或「不在」。退出码：0 在；1 不在；2 这次没测成（直播闸不空、浮窗没开出来、全屏窗口没出现）。
 """
 import json

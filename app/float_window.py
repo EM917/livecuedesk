@@ -331,7 +331,8 @@ def supported_kwargs(fn, kwargs):
 # 换成不抢焦点的面板才留在屏幕上。pywebview 6.2.1 建每扇窗都走 BrowserView.__init__（主线程上），
 # 里面用类属性 BrowserView.WindowHost 造原生窗口。所以包一层这个 __init__：要建的是浮窗时，把
 # WindowHost 临时换成面板类，建完换回；别的窗口原样走。同样只在核对过源码的 pywebview 大版本上做。
-_PANEL_HOOK_MARK = "_livecue_float_panel_hook"
+_PANEL_HOOK_MARK = "_livecue_float_panel_hook"       # 包过的 __init__ 上记着用的面板类
+_FIRST_CLICK_MARK = "_livecue_first_click"          # 网页控件类上记着「已经加过方法」
 _panel_class = None             # ObjC 的类名全进程唯一，只能造一次
 
 
@@ -373,10 +374,45 @@ def _is_float_window(window):
         return False
 
 
-def install_mac_float_panel(platform=None, version=None, browser_view=None, panel_class=None):
+# 面板不是当前键盘窗口时，网页控件默认把第一下点击吞掉，页面收不到。2026-12-22 真机（macOS 27.2）：
+# 不加下面这个方法时点了 5 次 0 次点到；加了以后从别的程序切过来点 4 次全点到。
+# 只能往 pywebview 现成的 BrowserView.WebKitHost 上加方法：建窗时换成它的子类，窗口开不出来（试过）。
+def mac_first_click_answer(view, panel, ask_super):
+    """网页控件的 acceptsFirstMouse: 答什么：在浮窗面板里答 True，别的窗口照旧问父类（ask_super()）。"""
+    if isinstance(view.window(), panel):
+        return True
+    return ask_super()
+
+
+def mac_add_first_click(web_view_class, panel):
+    """给网页控件类加 acceptsFirstMouse:（不换类）。"""
+    import objc
+
+    def acceptsFirstMouse_(self, event):
+        return mac_first_click_answer(
+            self, panel, lambda: objc.super(web_view_class, self).acceptsFirstMouse_(event))
+
+    objc.classAddMethods(web_view_class, [acceptsFirstMouse_])
+
+
+def _install_first_click(browser_view, panel, add_first_click):
+    """单独兜错：这一步不行，面板钩子照样算装上。同一个类只加一次。"""
+    try:
+        web_view_class = browser_view.WebKitHost
+        if getattr(web_view_class, _FIRST_CLICK_MARK, False):
+            return
+        (add_first_click or mac_add_first_click)(web_view_class, panel)
+        setattr(web_view_class, _FIRST_CLICK_MARK, True)
+    except Exception as exc:
+        print("[警告] 浮窗不在最前面时，点它里面的按钮第一下可能点不到：{!r}".format(exc))
+
+
+def install_mac_float_panel(platform=None, version=None, browser_view=None, panel_class=None,
+                            add_first_click=None):
     """让之后建的浮窗用面板窗口类。要在浮窗第一次被建之前调；装两次只包一层。
     不是 macOS、版本没核对过、任何一步不行：不抛，返回 False，浮窗照旧是普通窗口（只是全屏时看不到）。
-    browser_view、panel_class（造类的函数）是测试替身用的。"""
+    装上以后顺带让浮窗里的网页第一下点击就生效（见 _install_first_click，那一步失败不影响返回值）。
+    browser_view、panel_class（造类的函数）、add_first_click（加方法的函数）是测试替身用的。"""
     if (sys.platform if platform is None else platform) != "darwin":
         return False
     try:
@@ -389,7 +425,9 @@ def install_mac_float_panel(platform=None, version=None, browser_view=None, pane
             from webview.platforms import cocoa
             browser_view = cocoa.BrowserView
         original = browser_view.__dict__["__init__"]
-        if getattr(original, _PANEL_HOOK_MARK, False):
+        installed = getattr(original, _PANEL_HOOK_MARK, None)
+        if installed is not None:
+            _install_first_click(browser_view, installed, add_first_click)
             return True
         browser_view.__dict__["WindowHost"]     # 没有这个类属性就别装
         panel = (panel_class or mac_float_panel_class)()
@@ -405,8 +443,9 @@ def install_mac_float_panel(platform=None, version=None, browser_view=None, pane
             finally:
                 browser_view.WindowHost = saved
 
-        setattr(init_with_float_panel, _PANEL_HOOK_MARK, True)
+        setattr(init_with_float_panel, _PANEL_HOOK_MARK, panel)
         browser_view.__init__ = init_with_float_panel
+        _install_first_click(browser_view, panel, add_first_click)
         return True
     except Exception as exc:
         print("[警告] 浮窗没能换成面板窗口，别的软件全屏时会看不到它：{!r}".format(exc))

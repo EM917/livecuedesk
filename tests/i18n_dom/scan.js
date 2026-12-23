@@ -88,8 +88,12 @@
       });
     }
   };
-  setTimeout(function () {
-    var out = { cjk: [], bridge: [], confirms: [], measure: {} };
+  // 到了 scanAt 而场景里的点击、steps 还没做完（机器忙，一连串定时器各晚一点；最紧的场景只留了 0.12 秒）：等做完再量，
+  // 不然少的是场景自己的步骤，红的是装置不是页面。最多多等 10 秒，等了多久写进 waited（等满了 tests/test_i18n_dom.py 判失败：步骤断在半路）
+  var waited = 0;
+  setTimeout(function collect() {
+    if ((window.__I18N_REC || {}).busy && waited < 10000) { waited += 20; setTimeout(collect, 20); return; }
+    var out = { cjk: [], bridge: [], confirms: [], measure: {}, waited: waited };
     var w = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
     for (var n = w.nextNode(); n; n = w.nextNode()) {  // 隐藏元素也扫
       if (CJK.test(n.nodeValue) && !skipText(n)) out.cjk.push({ at: where(n.parentElement), text: n.nodeValue.trim().slice(0, 80) });

@@ -1,7 +1,7 @@
 /* G10 装置：替换 WebSocket，按 window.__SCENARIO 推消息、点元素、记下原生弹窗和 JS 桥调用。只在测试页里注入。 */
 (function () {
   var S = window.__SCENARIO || {};
-  var rec = window.__I18N_REC = { confirms: [], bridge: [], sent: [], marks: [] };
+  var rec = window.__I18N_REC = { confirms: [], bridge: [], sent: [], marks: [], busy: true };   // busy：场景里的点击和 steps 还没做完（scan.js 等它）
   var liveWS = null;
   window.confirm = function (t) { rec.confirms.push(String(t)); return false; };
   window.alert = function (t) { rec.confirms.push(String(t)); };
@@ -38,7 +38,10 @@
   function runSteps() {
     var steps = S.steps || [], k = 0, M = window.__I18N_MEASURE;
     function go() {
-      if (k >= steps.length) return;
+      if (k >= steps.length) {                     // 只有点击、没有 steps 的：最后一下点完再留 60ms，回包和重排落定了才算做完
+        setTimeout(function () { rec.busy = false; }, steps.length ? 0 : 60);
+        return;
+      }
       var st = steps[k++], el;
       if (st.wait != null) { setTimeout(go, st.wait); return; }
       if (st.drop) {          // 和本机后台断开：当前连接关掉，以后再连也连不上（真走完 20 秒那条线）

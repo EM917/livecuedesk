@@ -26,8 +26,8 @@ import pytest
 from tests import socket_net
 from tests.i18n_dom import scenarios as S
 from tests.i18n_dom import surfaces_scenarios as SS
-from tests.test_i18n_dom import (CHROME_TIMEOUT_SEC, FIXTURE_DIR, READY_JS, WEB_DIR, TYPES, ChromeGone, ChromeNoResult, _chrome,
-                                 _chrome_argv, _classes, _CDP, _holders, _listing, _Runner, _Site, devtools_url, dump_json,
+from tests.test_i18n_dom import (CHROME_TIMEOUT_SEC, FIXTURE_DIR, READY_JS, STEPS_LATE_MS, WEB_DIR, TYPES, ChromeGone, ChromeNoResult, _chrome,
+                                 _chrome_argv, _classes, _CDP, _holders, _listing, _Runner, _Site, closing_chrome_when_stopped, devtools_url, dump_json,
                                  find_chrome, needs_chrome, needs_mac, page_html, skip_reason)
 
 SCALE = 2
@@ -141,6 +141,8 @@ class _SurfRunner(_Runner):
             result = dump_json(dom, "i18n-scan")
             if result is None:
                 raise AssertionError("{}：DOM 里没有 #i18n-scan，scan.js 没跑到。开头：{}".format(name, dom[:300]))
+            if result.get("waited", 0) >= STEPS_LATE_MS:
+                raise AssertionError("{}：场景里的 steps 过了该量的时刻还没做完，断在半路了".format(name))
             result["probe"] = dump_json(dom, "i18n-probe")
             result["surf"] = dump_json(dom, "surf-probe")
             if result["surf"] is None:
@@ -160,7 +162,8 @@ def surf(tmp_path_factory):
     thread = threading.Thread(target=site.serve_forever, daemon=True)
     thread.start()
     try:
-        yield _SurfRunner(site, find_chrome(), SS.build(tmp / "data"), tmp, os.environ.get("TLT_DOM_SHOTS"))
+        with closing_chrome_when_stopped():
+            yield _SurfRunner(site, find_chrome(), SS.build(tmp / "data"), tmp, os.environ.get("TLT_DOM_SHOTS"))
     finally:
         site.shutdown()
         site.server_close()

@@ -11,6 +11,7 @@ from collections import OrderedDict
 
 from .glossary import LAYER_BRAND, LAYER_PROFILE, has_bracket_note, in_text_as_word
 from .i18n import L
+from .number_match import numbers_mismatch
 
 # 单次 translate 调用的结局，按 asyncio 任务隔离。
 #
@@ -707,6 +708,8 @@ class ClaudeTranslator(BaseTranslator):
     这里的接口规则来自 claude-api skill 的迁移指南「Migrating to Claude Haiku 5.5」「Migrating to
     Claude Sonnet 5.5」两节和它的 Thinking 表，没有凭记忆写。
 
+    写着墨西哥西语的提示词只在说西语的直播里用，别的语言换成不提西语的那一版（见 _speaks_spanish）。
+
     同一个类有四种用法，各用各的**实例**（冷却、400 记录、拒答计数都挂在实例上，一个用法被 429
     不该连累另一个）：
       * 字幕引擎（默认）：Pipeline.translator 里包着的那个，模型 Haiku 5.5，提示词是
@@ -993,6 +996,8 @@ class ClaudeTranslator(BaseTranslator):
 
     # 自检探针查的是这个模型本身：模型下线时回 404，而不只是验密钥
     PROBE_CHECKS_MODEL = True
+    # 这一场说不说西语（app/room_language.RoomLanguage），管线和弹幕在发请求之前放上来；没放就是 None
+    room = None
     # 没走 __init__ 的对象（测试里的替身）也有这两个：不带工作区 ID，探针没见过「没绑工作区」
     workspace_id = None
     probe_workspace_missing = False
@@ -1024,7 +1029,21 @@ class ClaudeTranslator(BaseTranslator):
             return True
         return self.role == "subtitle" and self.model in self.SUBTITLE_GLOSSARY_MODELS
 
-    def _body(self, text, target, glossary=None):
+    def _speaks_spanish(self, source):
+        """用不用写着「主播多讲墨西哥西语」的那两版提示词（SYSTEM_SUBTITLE_SLANG、SYSTEM_COMMENT_HAIKU）。
+
+        标成西语的句子一定用。别的看房间：默认的 es,en 整场都用，标成英语的句子也是（其中约四分之一其实是
+        西语，见 app/room_language.py），所以西语房间的请求和以前一字不差。不知道是什么房间时（离线工具、
+        测试直接调），没给语言的照旧用，写明是别的语言的不用。不用时换成 SYSTEM_SUBTITLE、SYSTEM_COMMENT：
+        这两版不提任何语言，以前上过线，没有为别的语言另写例词（没有数据，不编）。"""
+        lang = str(source or "auto").lower().split("-")[0]
+        if lang == "es":
+            return True
+        if self.room is not None:
+            return self.room.spanish_prompts
+        return lang == "auto"
+
+    def _body(self, text, target, glossary=None, source="auto"):
         """这一句的请求体。离线对比工具直接调它，测的就是要发版的这一份。
         glossary 只有 _sends_glossary() 为真的实例才用（重译、字幕 Haiku 5.5），其它的传了也不进请求体。"""
         extra = self.TUNED.get(self.model) or {}
@@ -1036,9 +1055,10 @@ class ClaudeTranslator(BaseTranslator):
             max_tokens = self.MAX_TOKENS_COMMENT
         else:
             max_tokens = self.MAX_TOKENS_NO_THINKING
-        if self.role == "comment":
+        spanish = self._speaks_spanish(source)
+        if self.role == "comment" and spanish:
             system = self.SYSTEM_COMMENT_HAIKU
-        elif self.model in self.SLANG_PROMPT_MODELS.get(self.role, ()):
+        elif spanish and self.model in self.SLANG_PROMPT_MODELS.get(self.role, ()):
             system = self.SYSTEM_SUBTITLE_SLANG
         else:
             system = self.SYSTEM_COMMENT if about_comment else self.SYSTEM_SUBTITLE
@@ -1129,7 +1149,7 @@ class ClaudeTranslator(BaseTranslator):
         _CALL_OUTCOME.set(None)
         if time.monotonic() < self._cooldown_until:
             return None             # 密钥或模型刚被拒过：冷却期内不再发
-        body = self._body(text, target, glossary)
+        body = self._body(text, target, glossary, source)
         try:
             session = await self.session()
             async with session.post(self.URL, data=json.dumps(body),
@@ -1585,12 +1605,44 @@ def strip_foreign_script(source, translated, target):
 
 _DIGITS_RE = re.compile(r"\d+")
 _CN_NUM_RE = re.compile(r"[一二三四五六七八九十百千万两半]")  # i18n: data
+_QUESTION_MARKS = ("?", "？", "؟")  # i18n: data
 
 
 # 中文译文正常只有西语原文的三到六成长。实测 1959 对真实译文：
 # 中位 0.35x、P95 0.52x、P99 0.66x，而唯一一条捏造的是 5.9x。
 # 阈值放在 1.5x：这 1959 对里零误判，离捏造那条还差着四倍。
 MAX_LENGTH_RATIO = 1.5
+
+
+# 上面那组数是西译中量的，只管译成中文。译成英语、西语时方向反过来：一个汉字、假名、韩文字译出来是好几个
+# 字母，「今天下单送小样」译成英语字数翻四五倍是正常的，照 1.5 倍判会全部当成编造。所以先按文字折算原文的
+# 长度（汉字算 4，假名、韩文算 2，不写元音的阿拉伯文、希伯来文算 1.5，其余算 1），再乘同一个倍数，外加一小段
+# 固定的余量给短句（西语省主语：「Se lo mandamos.」→「We'll send it to you.」）。
+# 这几个数是照自己写的对照句定的（tests/test_language_directions.py），没有用真实直播的译文量过分布。
+_HEAVY_SCRIPTS = ((re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]"), 4.0),
+                  (re.compile(r"[\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff]"), 2.0),
+                  (re.compile(r"[\u0590-\u06ff]"), 1.5))
+LENGTH_SLACK = 20
+
+
+def text_weight(text):
+    """原文折算成拉丁字母有多长。全是拉丁字母（西语、英语）时就是 len(text)。"""
+    text = text or ""
+    return len(text) + sum((weight - 1) * len(pattern.findall(text)) for pattern, weight in _HEAVY_SCRIPTS)
+
+
+def is_chinese(target):
+    """译成的是不是中文（简体、繁体）。没给目标语言按中文算：那是只译中文时留下的调用。"""
+    return str(target or "zh").lower().split("-")[0] == "zh"
+
+
+def too_long(source, translated, target):
+    """译文比原文长出太多，只可能是加料。中文照旧是原文字数的 1.5 倍，别的语言按 text_weight 折算。"""
+    if is_chinese(target):
+        return (len(source) >= _MIN_LEN_FOR_RATIO
+                and len(translated) > len(source) * MAX_LENGTH_RATIO)
+    weight = text_weight(source)
+    return weight >= _MIN_LEN_FOR_RATIO and len(translated) > weight * MAX_LENGTH_RATIO + LENGTH_SLACK
 
 # 生成阶段的硬上限：按源文长度限制能吐多少 token。
 #
@@ -1603,15 +1655,20 @@ MAX_LENGTH_RATIO = 1.5
 TOKENS_PER_SOURCE_CHAR = 0.8
 MIN_PREDICT = 48          # 短句的地板，别把正常的短译文卡掉
 MAX_PREDICT = 200
+# 上面是西译中量的，按拉丁字母数算。日语、中文、韩语一个字的内容多得多，照 0.8 算，60 个字的原文只给 48 个
+# token，正常译文也会撞上限、被当成加料丢掉。所以按折算后的长度算（text_weight），封顶也放宽；拉丁字母的
+# 原文（西语、英语）折算前后一样，结果不变。本机没有 Ollama，这个封顶是按长度推的，没有用模型量过
+MAX_PREDICT_DENSE = 320
 
 
 def predict_cap(text):
-    return max(MIN_PREDICT, min(MAX_PREDICT,
-                                int(len(text or "") * TOKENS_PER_SOURCE_CHAR)))
+    weight = text_weight(text)
+    top = MAX_PREDICT if weight == len(text or "") else MAX_PREDICT_DENSE
+    return max(MIN_PREDICT, min(top, int(weight * TOKENS_PER_SOURCE_CHAR)))
 _MIN_LEN_FOR_RATIO = 12      # 太短的源文比值没意义（"Nada." 译成一句话很正常）
 
 
-def looks_fabricated(source, translated):
+def looks_fabricated(source, translated, target="zh-CN"):
     """译文看起来不是在翻译，而是在**回话**。
 
     实测到的两种：
@@ -1635,25 +1692,29 @@ def looks_fabricated(source, translated):
       * 译文比源文长出太多 —— 中文本来就比西语短，长出一大截只可能是加料
     这不是通用的幻觉检测，但每一条都由实盘见过的失败模式反推出来，
     且阈值取自真实分布而非拍脑袋。
+
+    译成中文时三条都和以前一样。译成别的语言时，数字按数值比（number_match：认得 2 和 two，2 变 3 照样拦），
+    长度按 too_long 折算。数字那条在中文上仍只看「有没有数字」，2 译成 3 拦不住：那是原来就有的缺口，
+    改了会动西译中的结果。
     """
     if not source or not translated:
         return False
     # 问句：只在源文**以疑问为主**时才管（两个以上问号）。源文里只有一个问句、
     # 其余是陈述时，译文合并掉问号是正常的中文表达——实测按一个问号判会把
     # 大量正常译文误判成捏造。
-    if source.count("?") + source.count("？") >= 2:  # i18n: data
-        if "?" not in translated and "？" not in translated:  # i18n: data
+    if sum(source.count(mark) for mark in _QUESTION_MARKS) >= 2:
+        if not any(mark in translated for mark in _QUESTION_MARKS):
             return True
     # 数字：只在译文里**一个数字符号都没有**时才算丢。中文会把数字换个写法
     # （pacto 3 → 第三个约定、20 millones → 2000万），逐个比对数值会把
     # 这些正常译文全判成错。
-    if _DIGITS_RE.search(source) and not _DIGITS_RE.search(translated) \
-            and not _CN_NUM_RE.search(translated):
+    if is_chinese(target):
+        if _DIGITS_RE.search(source) and not _DIGITS_RE.search(translated) \
+                and not _CN_NUM_RE.search(translated):
+            return True
+    elif numbers_mismatch(source, translated, target):
         return True
-    if (len(source) >= _MIN_LEN_FOR_RATIO
-            and len(translated) > len(source) * MAX_LENGTH_RATIO):
-        return True
-    return False
+    return too_long(source, translated, target)
 
 
 # Claude 字幕被 looks_like_reply 拦下后，原样再问几次（Pipeline._retry_claude_reply）。上限是 1：
@@ -1679,8 +1740,10 @@ REPLY_RETRIES = 1
 # 被词表把品牌名展开得比原文长（现在在替换之前判，不会再这样误判）、把「teluguero」译成「泰卢固语
 # 翻译工具」；另有几句人名串、拟声词原样留着，显示原文和显示这句「译文」本来就是同一串字。
 # 误判的代价是这一句只显示原文，中控能点重译。
-_SRC_TALKS_ABOUT_IT = re.compile(r"tradu|translat|interpret|context|contexto|\bnota\b|\bnote\b",
-                                 re.IGNORECASE)
+# 后半截是别的语言里的「翻译」：不认得的话，日语主播说「翻訳してください」，译对了也会被当成回话
+_SRC_TALKS_ABOUT_IT = re.compile(r"tradu|translat|interpret|context|contexto|\bnota\b|\bnote\b|"
+                                 r"翻訳|翻译|翻譯|通訳|口译|번역|통역|перевод|перевед|перевёд|ترجم|แปล|"   # i18n: data
+                                 r"\bdịch\b|terjemah|übersetz", re.IGNORECASE)
 _MENTIONS_TRANSLATING = re.compile(r"翻译|译文|直译|\btranslat", re.IGNORECASE)   # i18n: data
 # 只在目标语言不是英文时用：目标是英文时「Wait,」「I can't」本来就可能是正确的译文
 _EN_ASIDE = re.compile(

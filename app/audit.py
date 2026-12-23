@@ -662,6 +662,15 @@ class AuditLog:
         self._write(dict(config, type="asr_config",
                          at=datetime.now().isoformat(timespec="milliseconds")))
 
+    def asr_hotwords(self, on):
+        """自动识别的一场里，西语热词中途拿掉（on=False）或又带上（on=True），见 app/room_language.py。热词影响
+        识别原文，违禁词检测跑在原文上：事后要答得出某一段是带着热词听的还是没带。"""
+        self._write({
+            "type": "asr_hotwords",
+            "at": datetime.now().isoformat(timespec="milliseconds"),
+            "on": bool(on),
+        })
+
     def asr_memory(self, active_mb, cache_mb, peak_mb):
         """MLX 分配器的读数（MB）：在用、缓冲缓存、峰值；读不到的是 null。模型就绪时一条，
         之后每 5 分钟一条。2026-09-17 监听进程 7.5 GB 里有 6948 MB 是 Metal 缓冲，当时只能

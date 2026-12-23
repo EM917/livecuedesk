@@ -17,6 +17,7 @@
 import hashlib
 import math
 import os
+import re
 
 from .asr import _is_all_hallucination, _norm_for_hallucination
 
@@ -32,7 +33,7 @@ LP_SCORE_SPAN = 0.6
 # turbo 和 ct2 的 logprob 分布没量过，套过去只会乱标
 LP_MODELS = (("mlx", "large-v3"),)
 # 每有声秒的词数（raw_text 按空白切的词数 ÷ 有声秒数）：9 秒硬切、有声帧 ≥ 60%、段长 ≥ 8.5 秒时，
-# 低于 1.0 记 few_words。连续分 s_words = clamp((1.5 − wpvs) / 1.0)，wpvs=1.0 时 0.5。
+# 低于 1.0 记 few_words（日语、中文、泰语这类不用空格分词的除外，见 _is_unspaced）。连续分 s_words = clamp((1.5 − wpvs) / 1.0)，wpvs=1.0 时 0.5。
 # 词数用 raw_text（过滤前）：套话顶替的那几段，raw_text 里就只剩套话
 WORDS_FLAG_BELOW = 1.0
 WORDS_SCORE_ZERO = 1.5
@@ -109,6 +110,17 @@ def _round(value, digits=3):
     return None if value is None else round(value, digits)
 
 
+# 不用空格分词的文字：泰文、老挝文、缅文、高棉文、假名、汉字。韩文有空格，不在里面
+_UNSPACED = re.compile(r"[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]")
+
+
+def _is_unspaced(text):
+    """这段文字按空白数不出词：一半以上的字属于不分词的文字。日语一整句按空白切只有一两个「词」，照西语的
+    门槛每段 9 秒硬切都会被标成 few_words。只看文字，不看识别给的语言标签。"""
+    letters = sum(ch.isalpha() or bool(_UNSPACED.match(ch)) for ch in text)
+    return letters > 0 and len(_UNSPACED.findall(text)) * 2 > letters
+
+
 def _clamp(value):
     return max(0.0, min(1.0, value))
 
@@ -149,7 +161,8 @@ def assess(result, segment_ms=None, cut_meta=None, backend=None, model=None, ena
         voiced = speech / float(frames)
         voiced_sec = speech * FRAME_SEC
     words = len(raw_text.split())
-    wpvs = words / voiced_sec if voiced_sec else None
+    # 不分词的文字没有「每秒几个词」，记 null，few_words 也就不判；几条阈值和有空格的语言的结果都不变（v1）
+    wpvs = words / voiced_sec if voiced_sec and not _is_unspaced(raw_text) else None
 
     lp_raw = signals.get("lp")
     lp_raw = None if isinstance(lp_raw, bool) or not isinstance(lp_raw, (int, float)) else float(lp_raw)

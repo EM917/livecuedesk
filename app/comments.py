@@ -26,16 +26,19 @@ import time
 from collections import OrderedDict
 
 from . import comment_redo as redo
+from .glossary import for_target
 from .i18n import L
 from .translator import (REPLY_RETRIES, CachedTranslator, ClaudeTranslator,
                          begin_translate_call, engine_is_claude, looks_fabricated,
-                         translate_call_outcome)
+                         text_weight, translate_call_outcome)
 
 # 「有没有可译内容」的粗判：至少要有 2 个字母（含各语言字母，排除数字和下划线）。
 # 纯 emoji / 数字 / 标点的弹幕（"😂😂😂"、"1111"）翻不出东西，白白占用引擎。
 _ALPHA_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 # CJK 统一表意文字（含扩展 A）：目标语言是中文、原文已经是中文时不用再翻一遍。
 _CJK_RE = re.compile(r"[㐀-鿿]")                        # i18n: data
+# 有假名或韩文字母的不是中文，哪怕夹着汉字：「この商品いくら」照样要译
+_KANA_HANGUL_RE = re.compile(r"[\u3041-\u309f\u30a1-\u30fa\uac00-\ud7af]")
 # 批量翻译回来的行首编号，如 "1. "、"2、"、"3)"、"4：" —— 翻译引擎经常会把
 # 我们喂进去的编号原样保留甚至换个符号，统一在这里剥掉。
 _LEADING_NUM_RE = re.compile(r"^\s*\d+\s*[.。、)）:：]\s*")   # i18n: data
@@ -92,7 +95,8 @@ def needs_translation(text, target):
     # 翻译成本和收益都不成比例，直接当原文显示更快也更不容易出洋相。
     if len(_ALPHA_RE.findall(text)) < 2:
         return False
-    if str(target or "").lower().startswith("zh") and _CJK_RE.search(text):
+    if str(target or "").lower().startswith("zh") and _CJK_RE.search(text) \
+            and not _KANA_HANGUL_RE.search(text):
         return False
     return True
 
@@ -103,7 +107,15 @@ _META_REPLY_RE = re.compile(
     r"上下文|更多信息|请提供|请您提供|如果您能|不太确定|无法确定|无法翻译|确切含义|"   # i18n: data
     r"\bcontext\b|\bcould you\b|\bplease (?:provide|paste|share)\b|\bi(?:'m| am) not sure\b|"
     r"\btranslat", re.IGNORECASE)
-_META_IN_SOURCE_RE = re.compile(r"tradu|translat|context|contexto", re.IGNORECASE)
+_META_IN_SOURCE_RE = re.compile(r"tradu|translat|context|contexto|"
+                                r"翻訳|翻译|翻譯|通訳|번역|통역|перевод|перевед|ترجم|แปล|\bdịch\b|"   # i18n: data
+                                r"terjemah|übersetz", re.IGNORECASE)
+# 译成英语时「could you…」「I'm not sure」「please share」本来就是正常的译文（¿Podrías mostrar el azul? →
+# Could you show the blue one?），照上面那张表判会把它们当成回话丢掉。只认说到翻译、要弹幕原文、要上下文的
+_META_REPLY_EN_RE = re.compile(
+    r"\btranslat|\bmore context\b|\b(?:could you|can you|please) (?:please )?"
+    r"(?:provide|paste|share|send|give|clarify)\b[^.?!]*\b(?:comments?|texts?|messages?|context)\b|"
+    r"\bi(?:'m| am) not sure what\b[^.?!]*\b(?:comment|text|message|means?)\b", re.IGNORECASE)
 
 # 短弹幕的译文长度上限：looks_fabricated 的长度比只管 20 字以上的原文，「Sii todo」这种两个词的
 # 弹幕被当成对话、回一整句话（2026-10-13 实录，约 150 字符）它管不到
@@ -128,11 +140,14 @@ def implausible_reason(text, out, target):
         保留是正常译文。"""
     if not out:
         return "reply_empty"
-    if looks_fabricated(text, out):
+    if looks_fabricated(text, out, target):
         return "reply_fabricated"
-    if _META_REPLY_RE.search(out) and not _META_IN_SOURCE_RE.search(text):
+    english = str(target or "").lower().startswith("en")
+    if (_META_REPLY_EN_RE if english else _META_REPLY_RE).search(out) \
+            and not _META_IN_SOURCE_RE.search(text):
         return "reply_meta"
-    if len(out) > max(SHORT_REPLY_MAX, len(text) * 4):
+    # 日语、中文、韩语一个字译出来是好几个字母：按折算后的长度放宽，拉丁字母的弹幕还是 4 倍
+    if len(out) > max(SHORT_REPLY_MAX, len(text) * 4, text_weight(text) * 2):
         return "reply_too_long"
     if str(target or "").lower().startswith("zh") and not _CJK_RE.search(text) \
             and not _CJK_RE.search(out) and len(out.split()) >= len(text.split()) + 3:
@@ -309,7 +324,7 @@ class CommentTranslator:
     DEDUPE_CONTENT_SEC = 60.0
 
     def __init__(self, broadcast, translator, target, glossary=None, busy=None,
-                 session=None, claude_factory=None, claude_strong_factory=None):
+                 session=None, claude_factory=None, claude_strong_factory=None, room=None):
         """broadcast: async fn(msg)。translator/target/glossary：零参可调用
         （getter）——引擎能在界面里热切换、目标语言能改，弹幕翻译不能拿着
         构造时刻的快照用一整场。busy：零参可调用 -> bool，字幕翻译排队/在途
@@ -317,8 +332,10 @@ class CommentTranslator:
         标识（管线传审计对象），「弹幕只显示原文」的提示每场只发一次。
         claude_factory：零参可调用，造弹幕专用的 Claude 实例（默认 Haiku 5.5，见
         _engine_for）；测试用它换成不联网的替身。claude_strong_factory 同理，造弹幕重译专用的
-        实例（默认 Sonnet 5.5，见 _redo_engine_for）。
+        实例（默认 Sonnet 5.5，见 _redo_engine_for）。room：零参可调用，返回这一场的
+        room_language.RoomLanguage；墨西哥西语那一版弹幕提示词只在说西语的直播里用。
         """
+        self._room = room if room is not None else (lambda: None)
         self._session = session if session is not None else (lambda: None)
         self._hinted_session = _NOT_YET
         self._hinted_text = None
@@ -533,7 +550,10 @@ class CommentTranslator:
         picked = translator          # 中控选的引擎（弹幕用的是它派生的 engine）：重试前看它还在不在
         translator = engine
         target = self._target()
-        glossary = self._glossary()
+        glossary = for_target(self._glossary(), target)      # 译成中文时才用词表
+        inner = getattr(engine, "inner", engine)
+        if isinstance(inner, ClaudeTranslator):
+            inner.room = self._room()
         texts = [item["text"] for item in batch]
         if len(texts) == 1:
             outs = [await self._translate_one_why(translator, texts[0], target, glossary)]
@@ -854,7 +874,8 @@ class CommentTranslator:
         target = self._target()
         begin_translate_call()
         error_before = getattr(engine, "last_error", None)
-        out, code = await self._translate_one_why(engine, text, target, self._glossary())
+        out, code = await self._translate_one_why(engine, text, target,
+                                                  for_target(self._glossary(), target))
         discarded = False
         if out:
             code = implausible_reason(text, out, target)

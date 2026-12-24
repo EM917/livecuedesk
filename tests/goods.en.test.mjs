@@ -83,7 +83,7 @@ test("each error sentence: codes as numbers, what to do next, and when a retry i
   for (const http of [500, 529]) says("http", http, "Anthropic returned an error (code " + http + "). Try again in a while.");
   for (const http of [400, 404, 413, 499]) says("http", http, "Anthropic returned an error (code " + http + "). Report this code to the developer.");
   says("timeout", null, "Anthropic didn’t respond in time. You can try again. It will be billed again.");
-  says("offline", null, "Couldn’t connect to Anthropic. Check your network, then try again.");
+  says("offline", null, "Couldn’t connect to Anthropic, or the connection dropped. Check your network, then try again. It may be billed again.");
   says("refusal", null, "Claude declined to process this session’s captions. You can try again. It will be billed again.");
   says("too_long", null, "Claude’s answer was too long and ended early. You can try again. It will be billed again.");
   says("invalid", null, "Claude’s answer couldn’t be used. You can try again. It will be billed again.");

@@ -128,7 +128,9 @@ function goodsErrorText(error) {
       return L("等了很久，Anthropic 没有回应。可以再点一次，会重新计费。",
                "Anthropic didn’t respond in time. You can try again. It will be billed again.");
     case "offline":
-      return L("连不上 Anthropic。看看网络，再点一次。", "Couldn’t connect to Anthropic. Check your network, then try again.");
+      // 没连上、对方收下了请求又断开，都归这一种（app/goods_list.py ask）：后一种可能已经计费
+      return L("没连上 Anthropic，或者中途断了。看看网络，再点一次，可能会重新计费。",
+               "Couldn’t connect to Anthropic, or the connection dropped. Check your network, then try again. It may be billed again.");
     case "refusal":
       return L("Claude 不肯整理这场的字幕。可以再点一次，会重新计费。",
                "Claude declined to process this session’s captions. You can try again. It will be billed again.");

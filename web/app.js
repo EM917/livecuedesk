@@ -310,6 +310,7 @@
   var wantedGoodsId = null;        // 商品清单跟着的那一场（正画着回顾的场次 id），没有是 null；goods 回包的 asked 对不上就丢
   var goodsNow = null;             // 这一场最近一次的 goods 回包
   var goodsBusy = false;           // 点了整理、回包还没到
+  var goodsUnsent = false;         // 断开时点了整理，没发出去
   // 播完的小结卡片（#last-summary，#start-panel 最上面；逻辑见下面「播完的小结卡片」）。sumTrack 是本页正在跟的那一场，没有是 null；
   // 卡片自己等的回包是 sumTrack.asked，和上面「每场回顾」那一行的 wantedRecapId 各认各的
   var sumCard = document.getElementById("last-summary");
@@ -6603,7 +6604,7 @@
   function clearGoods() {
     wantedGoodsId = null;
     goodsNow = null;
-    goodsBusy = false;
+    goodsBusy = goodsUnsent = false;
     if (!goodsBox) return;
     goodsBox.classList.add("hidden");
     setGoodsStatus("");
@@ -6625,9 +6626,10 @@
   }
   // 重连以后：断开前点了整理、或正在整理的，进度和结果可能在断开时丢了，再问一次，免得按钮一直灰着。
   // 断开前的回答是「正在直播」的也再问：下播那一刻后端会自己再发一次（app/pipeline_goods.py），断开时会错过。
-  // 问了还没拿到回包就断开的（goodsNow 还是空的）也再问：不然这一块一直不出现。这一问只读本机，不外发
+  // 问了还没拿到回包就断开的（goodsNow 还是空的）也再问：不然这一块一直不出现。断开时点了整理、没发出去的也再问：
+  // 不然那句「与本地服务断开」连回来以后还留着。这一问只读本机，不外发
   function recheckGoods() {
-    if (wantedGoodsId && (!goodsNow || goodsBusy || goodsNow.state === "working" || goodsNow.state === "live")) {
+    if (wantedGoodsId && (!goodsNow || goodsBusy || goodsUnsent || goodsNow.state === "working" || goodsNow.state === "live")) {
       askGoods(wantedGoodsId);
     }
   }
@@ -6635,7 +6637,7 @@
     if (!goodsBox || !wantedGoodsId || msg.asked !== wantedGoodsId) return;
     var justMade = goodsJustMade(goodsNow, goodsBusy, msg);
     goodsNow = msg;
-    goodsBusy = false;
+    goodsBusy = goodsUnsent = false;
     var demo = msg.state === "demo";
     var list = demo ? null : msg.list;
     var nothing = goodsNothingToMake(msg.state);
@@ -6651,6 +6653,7 @@
     goodsMake.addEventListener("click", function () {
       if (!wantedGoodsId || goodsBusy) return;
       goodsBusy = send({ type: "goods_make", id: wantedGoodsId });      // 发出去了就置灰等回包；发不出去不置灰，可以再点
+      goodsUnsent = !goodsBusy;
       setGoodsStatus(goodsBusy ? goodsProgressText(null)
         : L("与本地服务断开，正在重连——稍候再试。",
             "Lost connection to the local service. Reconnecting… Try again in a moment."));

@@ -139,7 +139,7 @@ test("没成功的每一句：状态码写成「代码 N」，不解释；500 �
   for (const http of [500, 529]) says("http", http, "Anthropic 返回了错误（代码 " + http + "），过一会儿再点。");
   for (const http of [400, 404, 413, 499]) says("http", http, "Anthropic 返回了错误（代码 " + http + "）。把这个代码反馈给开发者。");
   says("timeout", null, "等了很久，Anthropic 没有回应。可以再点一次，会重新计费。");
-  says("offline", null, "连不上 Anthropic。看看网络，再点一次。");
+  says("offline", null, "没连上 Anthropic，或者中途断了。看看网络，再点一次，可能会重新计费。");
   says("refusal", null, "Claude 不肯整理这场的字幕。可以再点一次，会重新计费。");
   says("too_long", null, "Claude 的回答太长，没写完。可以再点一次，会重新计费。");
   says("invalid", null, "Claude 的回答用不了。可以再点一次，会重新计费。");
@@ -354,6 +354,13 @@ test("发不出去：写一句断了，按钮还能点；真断线时置灰，�
   page.fire(700);                    // 重连
   page.push(HELLO);
   assert.equal(page.el("goods-make").disabled, false, "连回来放开");
+  assert.equal(sentOf(page, "goods_get").length, 2, "没发出去的，连回来再问一次");
+  page.push(goods());
+  assert.equal(page.el("goods-status").textContent, "", "「断开」那句不留着");
+  page.closeSocket();
+  page.fire(700);
+  page.push(HELLO);
+  assert.equal(sentOf(page, "goods_get").length, 2, "问过就不再多问");
   // 断线时置灰的那颗，放开前这一场已经变成正在整理（进度比 hello 先到）：不能跟着放开，不然能再发一份
   page.closeSocket();
   page.fire(700);

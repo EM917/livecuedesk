@@ -66,7 +66,14 @@ test("建 1 启动自检那一行补回灯：8px、跟 #sc-icon 的类走、断�
 test("建 3 闪购要处理的几行都是标准的一行（.ln），一样大；闪购自己不另设字号、粗细、颜色，好坏只靠圆点", () => {
   assert.match(HTML, /<div id="flash-helper-row" class="ln hidden">/);
   assert.doesNotMatch(CSS, /\.flash-headline|\.flash-line\.attn/);
-  assert.doesNotMatch(CSS, /#flash-(helper|detail|approve|cutoff)[^{]*\{[^}]*(font|color)/);
+  // 只有和本机后台断开的那两段例外（状态字变淡、写「—」），逐条列全：多一条就红
+  assert.deepEqual(RULES.filter((r) => /#flash-(helper|detail|approve|cutoff)/.test(r.sel) && /font|color/.test(r.body)).map((r) => r.sel), [
+    "#flash-helper-value",                                                        // 只有变淡的过渡
+    "body.reconnecting #flash-helper-value, body.offline #flash-helper-value",
+    "body.offline #flash-helper-value",
+    "body.offline #flash-helper-value::after",
+  ]);
+  assert.deepEqual(get("#flash-helper-value"), { transition: "color 300ms ease" });
   assert.equal(get(".flash-plain .lamp").visibility, "hidden", "截止时间没有圆点，位置留着");
 });
 

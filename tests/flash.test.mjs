@@ -238,6 +238,9 @@ test("遇到验证码而暂停：闪购助手写已暂停，验证码写在「�
   const paused = (page) => calm({ page, paused_reason: "captcha", attention: ["paused"] });
   assert.deepEqual(lines(paused("captcha")), ["闪购助手：已暂停", "商品后台：需要验证码"]);
   assert.deepEqual(lines(paused("ok")), ["闪购助手：已暂停", "商品后台：需要验证码"]);
+  for (const page of ["no_page", "loading", "no_list", "error"]) {
+    assert.deepEqual(lines(paused(page)), ["闪购助手：已暂停", "商品后台：需要验证码"], page + "：让给验证码，不并排两行互相打架");
+  }
   assert.deepEqual(lines(paused("login_required")), ["闪购助手：已暂停", "商品后台：未登录", "商品后台：需要验证码"]);
   assert.ok(F.flashLines(paused("ok"), 0).every((l) => l.attn));
   assert.deepEqual(F.flashLines(paused("ok"), 0)[1].detail, ["在专用 Chrome 中完成验证。"]);

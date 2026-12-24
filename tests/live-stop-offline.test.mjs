@@ -351,6 +351,16 @@ test("断线两段的样式：第一段数换色（--text-3，不用透明度）
   assert.match(rule("@media (prefers-reduced-motion: reduce) {\n  .chip .chip-state, .chip .chip-n, .panel-state") || "", /transition: none;/);
 });
 
+test("断线两段，展开着的闪购那一格：「闪购助手」的状态字先变淡、满 20 秒写「—」，几行状态的灯是虚线圈（不留着断开前的绿灯）；结果那一句的灯不动", () => {
+  assert.match(rule("body.reconnecting #flash-helper-value, body.offline #flash-helper-value"), /color: var\(--text-3\);/);
+  const lamp = rule("body.offline #flash-approve .lamp, body.offline #flash-helper-lamp, body.offline #flash-detail .lamp");
+  for (const want of [/background: none;/, /box-shadow: none;/, /border: 1\.5px dashed var\(--text-3\);/]) assert.match(lamp, want);
+  assert.match(rule("body.offline #flash-helper-value"), /font-size: 0;/);
+  assert.match(rule("body.offline #flash-helper-value::after"), /content: "\\2014";/);
+  assert.match(rule("@media (prefers-reduced-motion: reduce) {\n  #flash-helper-value"), /transition: none;/);
+  assert.ok(!/body\.(reconnecting|offline)[^{]*#flash-(note|panel)/.test(CSS), "#flash-note 说的就是断开这件事，灯照它自己的");
+});
+
 
 // ---- 复查后第 1 轮 ----
 for (const lang of ["zh", "en"]) {

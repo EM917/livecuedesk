@@ -1510,6 +1510,18 @@ body:not(.home) .copyright.noting #app-version {
 .flash-ctl > .btn { margin-top: 4px; }
 /* 截止时间那一行没有圆点：位置留着，名称才和别的行对齐 */
 .flash-plain .lamp { visibility: hidden; }
+/* 和本机后台断开的两段（同小格、标题行、首页卡片）：前 20 秒「闪购助手」的状态字变淡；超过 20 秒写「—」，几行状态的灯是「不知道」
+   （虚线圈），不留着断开前的绿灯。按钮下面那句结果（#flash-note）说的就是断开这件事，它的灯不动 */
+#flash-helper-value { transition: color 300ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  #flash-helper-value { transition: none; }
+}
+body.reconnecting #flash-helper-value, body.offline #flash-helper-value { color: var(--text-3); }
+body.offline #flash-approve .lamp, body.offline #flash-helper-lamp, body.offline #flash-detail .lamp {
+  background: none; box-shadow: none; border: 1.5px dashed var(--text-3); box-sizing: border-box;
+}
+body.offline #flash-helper-value { font-size: 0; }
+body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3); font-size: var(--fs-footnote); }
 .flash-ctl:focus { outline: none; }
 .flash-ctl:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 8px; }
 /* 按钮下面的说明、指令的结果、最底下一句（flash.js flashPaintMsg）：文字占满一行，箭头贴最右；「名称　状态」那种状态靠右 */

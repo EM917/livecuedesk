@@ -62,6 +62,8 @@ var FLASH_OWN_ERRORS = ["no_status", "no_token", "unreachable", "no_answer", "ba
 var FLASH_READY_PAGES = ["ok", "no_list"];               // 能开始、继续的页面状态（其余的开始不可用）
 // 开始、继续被接受、等生效的那段时间里不算要人处理的页面状态，同后端 flash_sale.START_QUIET_PAGES
 var FLASH_QUIET_PAGES = ["loading", "error", "no_list"];
+// 因验证码暂停时，「商品后台」那一行让给「需要验证码」的几种页面状态（flashLines）
+var FLASH_CAPTCHA_OVER_PAGES = ["no_page", "loading", "no_list", "error"];
 
 // ---- 文案：按代码映射。认不出返回 null，由调用方把原代码放进 translate="no" 的 span ----------------
 
@@ -494,16 +496,17 @@ function flashLines(st, unread, ui) {
     lines.push({ kind: "stale", attn: true, name: L("状态更新", "Status updates"), text: L("已停止", "Stopped"), detail: flashStaleDetail(st) });
   }
   var page = flashCode(st.page);
-  if (page && page !== "ok" && !(quiet && FLASH_QUIET_PAGES.indexOf(page) >= 0)) {
+  // 遇到验证码而暂停、页面这时已经报别的了：验证码照样写一行，不然只剩「已暂停」，不知道为什么。「商品后台」一行只说一种状态：
+  // 未打开、加载中、未显示 Buy now 列表、无法读取都让给它；未登录和认不出的代码是另一件事，照写
+  var captchaPause = flashCode(st.paused_reason) === "captcha" && page !== "captcha";
+  if (page && page !== "ok" && !(quiet && FLASH_QUIET_PAGES.indexOf(page) >= 0) &&
+      !(captchaPause && FLASH_CAPTCHA_OVER_PAGES.indexOf(page) >= 0)) {
     var pageLine = flashPageLine(page);
     pageLine.attn = page === "login_required" || page === "captcha" || page === "error" ||
                     (page === "no_list" && st.running === true) || attention.indexOf("page") >= 0;
     (pageLine.attn ? lines : info).push(pageLine);
   }
-  // 遇到验证码而暂停、页面这时已经报别的了：验证码照样写一行，不然只剩「已暂停」，不知道为什么
-  if (flashCode(st.paused_reason) === "captcha" && page !== "captcha") {
-    lines.push(Object.assign(flashPageLine("captcha"), { kind: "captcha", attn: true }));
-  }
+  if (captchaPause) lines.push(Object.assign(flashPageLine("captcha"), { kind: "captcha", attn: true }));
   var stuck = flashStuckCount(st);
   if (stuck > 0 || attention.indexOf("stuck") >= 0) {
     lines.push({ kind: "stuck", attn: true, name: L("已停止的商品", "Stopped products"),

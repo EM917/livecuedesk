@@ -16,14 +16,12 @@ const CJK = /[　-〿぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;
 const EN_LABELS = /\b(age|aged|age[- ]restrict\w*|rate[- ]?limit\w*|throttl\w*|ban(s|ned)?\b(?![- ]terms?)|block(ed|ing|s)?|restrict\w*)\b/i;
 // 同 EN_CAUSAL：flash.js 不在第八条家族里，但结果的话一样只说看到的
 const EN_CAUSAL = /\b(because|due to|caused by|the reason|probably|likely|must be|seems to|maybe|perhaps)\b/i;
-// 定稿里唯一带 because 的一句：出错的是本程序自己，这是已知的事实，不是猜。只放行这一整句，别的照查
-const KNOWN_CAUSE = "Couldn’t handle the command because LiveCueDesk hit an error. Check whether the status changes.";
 function english(text) {
   assert.equal(typeof text, "string");
   assert.ok(!CJK.test(text), "英文里还有中文：" + text);
   assert.ok(!/\{\w*\}/.test(text), "有没填的占位符：" + text);
   assert.ok(!EN_LABELS.test(text), "标签词：" + text);
-  assert.ok(text === KNOWN_CAUSE || !EN_CAUSAL.test(text), "猜了原因：" + text);
+  assert.ok(!EN_CAUSAL.test(text), "猜了原因：" + text);
   return text;
 }
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -111,7 +109,7 @@ test("本程序这边的代码：Not sent / Sent, but… / no control interface 
     no_answer: "Sent, but Flash Sale didn’t answer. Check whether the status changes.",
     bad_reply: "Sent, but the reply couldn’t be read. Check whether the status changes.",
     no_control: "This version of Flash Sale can’t be controlled from here.",
-    failed: "Couldn’t handle the command because LiveCueDesk hit an error. Check whether the status changes.",
+    failed: "LiveCueDesk hit an error and couldn’t handle the command. Check whether the status changes.",
     local_only: "Not sent: Start and Resume have to be clicked in LiveCueDesk.",
     not_confirmed: "Not sent: Start needs two clicks. Wait a moment before the second one, but click it within 6 sec.",
     in_flight: "Not sent: Start or Resume is still being sent. Once it has a result, click Stop again.",

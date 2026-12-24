@@ -727,7 +727,7 @@ function flashNotFoundNote() {
 /* 浮层顶部那一排：{start, stop, resume, open, note, any, gated, unreached}。open 是「打开闪购助手」，只有 shown：后端找到了
  * flash/ 或 .app 就露着（状态里 app_found 不是 false；旧状态、夹具里没有这个键也算找到了），能不能点由 app.js 管（断线时禁用）。
  * start / stop / resume 各是 {shown, disabled, text}；note 是按钮旁边那句（#flash-ctl-note，按钮的 aria-describedby），
- * null 就不写；any 是三颗里有没有一颗露出来（没有时浮层最底下那句换回第一步的「这里只显示状态」）；unreached 是有状态、但
+ * null 就不写；any 是三颗里有没有一颗露出来（最底下那句写不写看它）；unreached 是有状态、但
  * conn 不是 ok（闪购助手没开、读不出、还在查看）——三颗一颗都不出是因为够不着它，最底下那句照这个说（renderFlashControls）。
  * ui：{armed: 「开始」点了第一下, pending: 刚点出去、后端还没回话的动作, offline: 和本地服务断开,
  *      gated: 发布闸关着（hello 的 config.flash_start_enabled 不是 true，后端 flash_sale.START_ENABLED）}。
@@ -851,7 +851,7 @@ function flashOwnErrorText(code, action) {
       return L("发出了，但回话读不出来。看看状态有没有变。", "Sent, but the reply couldn’t be read. Check whether the status changes.");
     case "no_control": return L("这个版本的闪购不能从这里控制。", "This version of Flash Sale can’t be controlled from here.");
     case "failed":
-      return L("没能处理这个指令，LiveCueDesk 出错了。看看状态有没有变。", "Couldn’t handle the command because LiveCueDesk hit an error. Check whether the status changes.");
+      return L("没能处理这个指令，LiveCueDesk 出错了。看看状态有没有变。", "LiveCueDesk hit an error and couldn’t handle the command. Check whether the status changes.");
     case "not_seen":       // 已接受，等满 30 秒（后端 CONTROL_WAIT_SEC）状态里还没看到生效：只写没看到
       if (action === "start") return L("30 秒内没看到闪购开始运行。", "Flash Sale didn’t show as running within 30 sec.");
       if (action === "stop") return L("30 秒内没看到闪购停下。", "Flash Sale didn’t show as stopped within 30 sec.");
@@ -1122,10 +1122,9 @@ function flashTick(countdowns, now) {
 /* 浮层顶部那一排按 flashControlView 的结果画（发布闸关着时最底下那句只说停止）：els 是 {start, stop, resume, open, note, desc}
  * （index.html 的 #flash-start、#flash-stop、#flash-resume、#flash-open、#flash-ctl-note、#flash-desc）。按钮只改显隐、禁用和字，
  * 节点本身不换（焦点、监听都在上面）。「打开闪购助手」只改显隐：它的禁用由 app.js 按断线管。
- * 浮层最底下那句：三颗里有一颗露着就写「这里只能开始、停止和继续……」，一颗都没有时换回第一步那句（不和版本句打架）。
- * 例外：发布闸开着、一颗都没有是因为够不着闪购助手（view.unreached：没开、读不出、还在查看）时，写「闪购助手开着以后，
- * 这里能开始、停止和继续。」——这时写「这里只显示状态」，人会以为这里本来就没有开始键。闸关着、连得上但当下没有键可出
- * （版本太旧）时照旧是第一步那句 */
+ * 浮层最底下那句：三颗里有一颗露着、发布闸开着时不写；只剩停止（闸关着）时写「这里只能停止……」；一颗都没有时写
+ * 「这里只看状态……」。例外：发布闸开着、一颗都没有是因为够不着闪购助手（view.unreached：没开、读不出、还在查看）时
+ * 也不写——这时写「这里只看状态」，人会以为这里本来就没有开始键 */
 function renderFlashControls(doc, els, view) {
   ["start", "stop", "resume"].forEach(function (k) {
     var el = els[k];

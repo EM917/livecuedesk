@@ -586,7 +586,7 @@ def describe(code):
 
 
 def observed_text(login):
-    """{浏览器: 代码} → 「Chrome：系统拒绝读取；Safari：系统拒绝读取」。"""
+    """{浏览器: 代码} → 「Chrome：系统没给权限；Safari：系统没给权限」。"""
     return L("；", "; ").join(L("{}：{}", "{}: {}").format(label(b), describe(c))
                              for b, c in (login or {}).items())
 
@@ -643,7 +643,7 @@ def no_login_notice(login, seen=None, buttons=False):
 
     系统拒绝读取时分行：第一行只说读不到、系统没给权限（页面上超过 3 行的持续提示只露第一行和「怎么开」，
     web/app.js foldIncident），展开后依次是影响、别的浏览器读到了登录（有才有）、授权那几步。别的几种一行说完：
-    一种观察一句，影响接在后面，钥匙串那一步再接在后面。不指向自检那一行：步骤就在这条提示里。
+    一种观察一句，别的浏览器读到了登录（有才有）接在后面，再是影响，钥匙串那一步最后。不指向自检那一行：步骤就在这条提示里。
 
     buttons=True（pipeline._sync_login_incident 在 macOS 上给）：那几步按页面上的按钮写（fda_steps(buttons=True)），
     这条提示同时带 fda_button_lines，页面把按钮接在对应的那一行后面。"""
@@ -667,8 +667,8 @@ def no_login_notice(login, seen=None, buttons=False):
     if KEYCHAIN_WAIT in codes:
         steps.append(KEYCHAIN_STEPS)
     # 只有一行：中文句子直接相连，英文句子之间一个空格
-    return (_observed_heads(login) + _space_before(_NO_LOGIN_IMPACT) + _space_before(L("", " ").join(steps))
-            + _space_before(borrowed))
+    return (_observed_heads(login) + _space_before(borrowed) + _space_before(_NO_LOGIN_IMPACT)
+            + _space_before(L("", " ").join(steps)))
 
 
 def _observed_heads(login):

@@ -612,8 +612,8 @@ async def check_watchlist(detector):
     if effective <= 0:
         return _check(name, FAIL,
                       L("词表里的词都匹配不上，不会报警。",
-                        "None of the listed terms can match, so there won’t be any alerts. ")
-                      + L("；", ". ").join(notes),
+                        "None of the listed terms can match, so there won’t be any alerts.")
+                      + (L("", " ") + L("；", ". ").join(notes) if notes else ""),
                       fix)
     if notes:
         return _check(name, WARN,
@@ -705,7 +705,7 @@ async def check_browser_login(cookies_browser="auto"):
 
 
 async def browser_login_state(cookies_browser="auto"):
-    """(各浏览器的观察 {浏览器: 代码}, 自检「浏览器登录态」那一行)。启动自检和「我加好了，再查一次」
+    """(各浏览器的观察 {浏览器: 代码}, 自检「浏览器登录态」那一行)。启动自检和「再查一次」
     （pipeline._recheck_browser_login）共用：只用 browser_login.probe，不解密、不碰钥匙串（读 Safari 实测 0.0 秒）。
     不是 macOS 时观察为空，那一行是「本机不适用」。cookies_browser 同 check_browser_login。"""
     import sys
@@ -733,7 +733,7 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
     first 是登录优先那一步要读的浏览器（resolver._login_first_browsers：没点名时只有 Safari，点了名就是那一个，
     --cookies-browser none 时为空）。默认值是没点名时的样子，测试和别处直接拿观察造行时用。
 
-    带「完全磁盘访问权限」那几步时多一个 recheck=True：页面在这一行下面画「我加好了，再查一次」（web/app.js
+    带「完全磁盘访问权限」那几步时多一个 recheck=True：页面在这一行下面画「再查一次」（web/app.js
     renderSelfcheck），点了发 recheck_browser_login。两种情况带这几步：
       * 有浏览器被系统拒绝读取、又没有哪个读到登录；
       * 别的浏览器读到了登录，登录优先那一步要读的却被系统拒绝读取（login-5，用户 2026-10-29 选 A）。以前这时
@@ -741,7 +741,7 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
         登录优先那一步每次解析都跳过，中控点「开始翻译」之前看不到任何授权提示，要等第一次解析完窗口顶部才挂出那条
         带步骤的提示。现在是「提醒」（摘要「通过 · 1 项提醒」；提醒不自己展开，web/app.js nextAutoOpen）。这种情况
         步骤只按被拒的那一步给（「在 Chrome（或 Safari）里登录」不相干），之后和第一种走同一段：按钮之类挂在这一行
-        上的东西两种情况都带。detail 照旧列各浏览器，多一句那一步只读谁、读不了就跳过——只写程序自己怎么走，不说
+        上的东西两种情况都带。detail 只说读不到被拒的那个、别的哪个浏览器里的登录读到了，不说
         Chrome 的登录对哪类直播间管不管用（第八条：那天授权前后两段不是同一分钟配对）。
     审计只记名字、等级和详情（audit.selfcheck），recheck 不进审计。
 
@@ -873,8 +873,8 @@ async def check_comments(args):
         return _check(name, OK, L("已按 --no-comments 关闭", "Turned off with --no-comments"))
     if sys.version_info < (3, 10):
         # I10 + D14：本程序最低版本提到了 3.10（用户 10-22 决定），3.9 上 main.py 在版本检查那里就停下、
-        # 弹出「需要升级」（bootstrap.refuse_old_python），正常走不到这里。这一行留着兜底，说法和那边
-        # 一致：不再是「弹幕不可用」，而是整个程序需要升级 Python；照做的步骤也用那边的同一段
+        # 弹出「太旧」（bootstrap.refuse_old_python），正常走不到这里。这一行留着兜底：说的不是
+        # 「弹幕不可用」，而是整个程序需要升级 Python；照做的步骤用那边的同一段
         # （bootstrap.python_upgrade_steps，不用删 .venv），不用 python_switch_steps（要人删 .venv）
         from .bootstrap import python_upgrade_steps
         return _check(name, WARN,

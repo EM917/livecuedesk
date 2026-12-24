@@ -348,7 +348,7 @@
       });
     });
     condsEl.classList.toggle("empty", !all.length);
-    // 只有一条、又没有折起来的部分（状态横幅、持续提示那种「显示全部步骤」）时，右边不要箭头：展开也看不到更多
+    // 只有一条、又没有折起来的部分（状态横幅「显示全部步骤」、持续提示「怎么开」那种）时，右边不要箭头：展开也看不到更多
     var folded = all.length === 1 && condNodes(all[0]).some(function (n) { return !!n.querySelector(".banner-more"); });
     var showToggle = all.length > 1 || folded;
     condsEl.classList.toggle("has-toggle", showToggle);
@@ -356,8 +356,8 @@
     paintCondToggle();
     paintMasterLamp();
   }
-  // 收着：「另有 N 条 ▾」；只有一条（折着、带「显示全部步骤」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
-  // 那一条自己带「显示全部步骤 / 收起」）；开着：「收起 ▴」
+  // 收着：「另有 N 条 ▾」；只有一条（折着、带「显示全部步骤」或「怎么开」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
+  // 那一条自己带展开开关）；开着：「收起 ▴」
   function paintCondToggle() {
     if (!condToggle) return;
     var n = conds.more();
@@ -2050,7 +2050,7 @@
     ["disk-delete", function () { if (diskItems) syncDiskButton(); }],
   ];
   // 动态画出来的那几类（没有 id，每次重画都是新元素）：每条字幕的「重译」、弹幕的「重译」和星标、留意里每条的加入关注名单 / 忽略 / 重译、
-  // 关注名单里的「移出」、持续提示的 × 和「我加好了，再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
+  // 关注名单里的「移出」、持续提示的 × 和「再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
   // 画完（或断开时）对它们所在的容器扫一遍：断开时还能点的置灰并打记号，连回来只放开自己置灰的
   var COMMAND_LOCK_SEL = ".redo, .cmt-redo, .guard-mark-btn, .gev-mark, .gev-dismiss, .gev-redo, .gmk-un, "
     + ".incident-close, .incident-recheck, .incident-fda, .sc-recheck, .sc-fda, .recent-chip";
@@ -4023,7 +4023,7 @@
     drawIncidents();
   }
 
-  // 「我加好了，再查一次」（app/pipeline.py _recheck_browser_login）：「没有读到 TikTok 登录」那条在系统拒绝读取时带
+  // 「再查一次」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
   // recheck，自检「浏览器登录态」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
   // 2026-10-29 新 Mac 上，中控照着做完以后，点「开始翻译」之前没有任何地方告诉他成没成。点了让后端当场重看一次，
   // 结果走 notice；页面上有这个按钮时，从系统设置切回窗口（先离开、再回来）也自动发一次，两次之间至少隔
@@ -4135,9 +4135,9 @@
     drawIncidents();
   }
 
-  // 超过 3 行的持续提示默认只露第一行，行尾跟「显示全部步骤」，和状态横幅同一个做法（U10，BANNER_FOLD_LINES）。
-  // 眼下只有「没有读到 TikTok 登录」带完全磁盘访问权限那几步的那种（app/browser_login.py no_login_notice，第一行是
-  // 登录优先那一步看到了什么、授权那几步的头一句）：它读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
+  // 超过 3 行的持续提示默认只露第一行，行尾跟展开按钮（「怎么开」或「显示全部步骤」），和状态横幅同一个做法（U10，BANNER_FOLD_LINES）。
+  // 眼下只有「读不到 TikTok 登录」带完全磁盘访问权限那几步的那种（app/browser_login.py no_login_notice，第一行只说
+  // 读不到哪个浏览器、系统没给权限）：它读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
   // 八九行（审查第 1 轮）。持续提示每变一条整排重画：展开与否按 id 记、连同那段文字，重画时保留，文字变了重新
   // 折起来。按钮就地切换，不重画（键盘焦点留在按钮上）
   var incidentOpen = Object.create(null);   // id → 展开时的那段文字
@@ -4198,7 +4198,7 @@
       foldIncident(row.lastChild, k, text, incidents[k].fda, incidents[k].recheck);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
       if (incidents[k].recheck) {
-        // 接在第一行的字（和「显示全部步骤」）后面：折着时也看得见
+        // 接在第一行的字（和展开按钮）后面：折着时也看得见
         var span = row.lastChild;
         span.insertBefore(recheckButton("incident-recheck"), span.querySelector(".incident-rest"));
       }

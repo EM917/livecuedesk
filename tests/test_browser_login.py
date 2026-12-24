@@ -812,7 +812,7 @@ def test_run_all_lists_the_row_and_reads_nothing_under_pytest(monkeypatch):
 #
 # yt-dlp 拿不到「Chrome Safe Storage」的密钥时（中控在钥匙串对话框上点了「拒绝」、钥匙串
 # 锁着、security 命令退出码非 0），解不开的 v10 cookie 被它一条条丢掉，交回来的是一个
-# 没有 tiktok.com 条目的 jar。以前这里于是说「能读取，没有 TikTok 的数据，去登录」
+# 没有 tiktok.com 条目的 jar。以前这里于是说「能读取，里面没有 tiktok.com 的 cookie，去登录」
 # ——同一个库里明明有 sessionid，自检那一行也写着「读到了 TikTok 登录」。
 
 def test_names_in_the_store_but_nothing_decrypted_is_cannot_decrypt(monkeypatch, tmp_path):
@@ -1333,7 +1333,20 @@ def test_no_login_notice_says_what_later_steps_borrowed(monkeypatch, lang):
     assert borrowed not in i18n.render(bl.no_login_notice(login, {"safari": bl.BLOCKED}), lang)
     assert i18n.render(bl.no_login_notice(login, None), lang) == i18n.render(bl.no_login_notice(login), lang)
     readable = i18n.render(bl.no_login_notice({"safari": bl.NOT_LOGGED_IN}, {"chrome": bl.OK}), lang)
-    assert borrowed in readable and "\n" not in readable
+    assert readable == (
+        "Safari 里没有 TikTok 登录，去登录一下。这次用了 Chrome 里的 TikTok 登录。要登录才能看的直播间可能连不上，别的照常。"
+        if lang == "zh" else
+        "No TikTok sign-in found in Safari. Sign in there. This time the app used the TikTok sign-in from Chrome. "
+        "Streams that need a sign-in may not connect. Other streams work as usual.")
+    # 钥匙串那一步排在最后：看到了什么、这次用了谁的、影响、办法
+    waited = i18n.render(bl.no_login_notice({"chrome": bl.KEYCHAIN_WAIT}, {"edge": bl.OK}), lang)
+    assert waited == (
+        "读 Chrome 里的 TikTok 登录，没等到结果。这次用了 Edge 里的 TikTok 登录。要登录才能看的直播间可能连不上，"
+        "别的照常。" + i18n.render(bl.KEYCHAIN_STEPS, lang)
+        if lang == "zh" else
+        "Reading the TikTok sign-in from Chrome didn’t finish in time. This time the app used the TikTok sign-in "
+        "from Edge. Streams that need a sign-in may not connect. Other streams work as usual. "
+        + i18n.render(bl.KEYCHAIN_STEPS, lang))
     if lang == "en":
         _assert_plain_english(first, seen)
 

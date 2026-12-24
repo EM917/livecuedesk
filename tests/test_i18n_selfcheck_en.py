@@ -756,6 +756,11 @@ def test_final_wording_of_rows_the_scenarios_do_not_make(monkeypatch, tmp_path):
     assert row["detail"] == "词表里的词都匹配不上，不会报警。" + WARNING
     assert _english(row)["detail"] == "None of the listed terms can match, so there won’t be any alerts. " + WARNING
 
+    # 全匹配不上、又没有逐条说明：主行到句号为止，末尾不带空格
+    row = run(selfcheck.check_watchlist(Detector(count=6, effective=0)))
+    assert row["detail"] == "词表里的词都匹配不上，不会报警。"
+    assert _english(row)["detail"] == "None of the listed terms can match, so there won’t be any alerts."
+
 
 def test_final_wording_of_the_comments_main_lines(monkeypatch, tmp_path):
     rows = _rows("comments", monkeypatch, tmp_path)

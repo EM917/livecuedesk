@@ -790,7 +790,7 @@ class FlashSaleMixin:
             print("[警告] 闪购助手：后台（进程号 {}）还在，但 {} 一直连不上".format(pid, where))
             return self._flash_silent_text(), None
         if rc == 0 and fresh:
-            # 这一次点击刚拉起的进程自己以 0 退出而接口一直连不上：再点一次、回退入口多半还是同样的结果，所以说的是
+            # 这一次点击刚拉起的进程自己以 0 退出而接口一直连不上：再点一次多半还是同样的结果，所以说的是
             # 按 ⌘Q 那一句。以前拉起、这次只是在等的那个退出了（比如人刚照那一句按了 ⌘Q）：说「没能打开」，再点一次会重新拉
             print("[警告] 闪购助手：拉起的后台（进程号 {}）是自己以返回码 0 退出的，{} 一直连不上".format(pid, where))
             return self._flash_silent_text(), None
@@ -879,15 +879,15 @@ class FlashSaleMixin:
     def _flash_silent_text():
         """后台还在（这次运行里拉起的进程还在，或记下的进程号还是它），但等到点接口也没有应答。再点一次也不会再拉
         一份，所以说的是怎么让它退出。这一次点击拉起的进程自己以 0 退出、接口却一直连不上时也说这一句：那时再点一次、
-        用回退入口多半还是同样的结果，能做的同样是在专用 Chrome 里按 ⌘Q。"""
+        多半还是同样的结果，能做的同样是在专用 Chrome 里按 ⌘Q。"""
         return L("闪购没有回应。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「打开闪购助手」。",
                  "Flash Sale isn’t responding. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then click Open Flash Sale Helper again.")
 
     @staticmethod
     def _flash_launch_failure_text():
         """没找到运行它要用的程序、起进程出错、拉起以后没起来（或起来以后又退出了）。"""
-        return L("闪购没打开，字幕和翻译不受影响。再点一次「打开闪购助手」，还不行就用回退文件夹里的入口打开。",
-                 "Flash Sale didn’t open. Captions and translation aren’t affected. Click Open Flash Sale Helper again. If it still doesn’t open, use the shortcut in the fallback folder.")
+        return L("闪购没打开，字幕和翻译不受影响。再点一次「打开闪购助手」。",
+                 "Flash Sale didn’t open. Captions and translation aren’t affected. Click Open Flash Sale Helper again.")
 
     # ---- 开始、停止、继续 ----
 

@@ -48,9 +48,8 @@ UNREADABLE = ("读不到闪购的状态。过几秒再看，一直这样就在�
 SILENT = ("闪购没有回应。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「打开闪购助手」。",
           "Flash Sale isn’t responding. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, "
           "then click Open Flash Sale Helper again.")
-FAILED = ("闪购没打开，字幕和翻译不受影响。再点一次「打开闪购助手」，还不行就用回退文件夹里的入口打开。",
-          "Flash Sale didn’t open. Captions and translation aren’t affected. Click Open Flash Sale Helper again. "
-          "If it still doesn’t open, use the shortcut in the fallback folder.")
+FAILED = ("闪购没打开，字幕和翻译不受影响。再点一次「打开闪购助手」。",
+          "Flash Sale didn’t open. Captions and translation aren’t affected. Click Open Flash Sale Helper again.")
 
 
 class FakeProc:
@@ -360,7 +359,7 @@ def test_a_launcher_that_exits_while_9334_stays_closed_fails_at_once(rc, tmp_pat
 
 
 def test_a_launcher_that_exits_cleanly_while_9334_stays_closed_is_told_how_to_quit(tmp_path, monkeypatch, capsys):
-    """拉起的进程自己以 0 退出、/status 一直连不上：不说「没能打开」（那一句让人再点一次、用回退入口，这时多半还是
+    """拉起的进程自己以 0 退出、/status 一直连不上：不说「没能打开」（那一句让人再点一次，这时多半还是
     同样的结果），说的是在专用 Chrome 里按 ⌘Q 那一句。再点一次照样会重新拉（进程已经不在了）。"""
     p, t = launching(tmp_path, monkeypatch, [UNREACH], proc=FakeProc(rc=0))
     click(p)

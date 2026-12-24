@@ -163,9 +163,10 @@ jobs:
   # Chrome 回退到 DejaVu / Liberation）。收紧闸（Z0）起整组严格跑：英文页上剩下中文、顶栏放不下，
   # PR 都是红的。Chrome 偶发到点没结果时装置自己重试一次（tests/test_i18n_dom.py 的 CHROME_RETRIES）。
   # 整套 560 多个页面，每个大半时间在等定好的时刻，所以同时开 4 个（TLT_DOM_JOBS），一个 job 跑得完、不用拆。
+  # 时限 40：本机压在慢核上实测要 20 分钟，留一倍
   # 任务名 dom-scan 是仓库规则里的必需检查名，改名或拆成矩阵要先改仓库规则
   dom-scan:
-    timeout-minutes: 30
+    timeout-minutes: 40
     runs-on: macos-latest
     env:
       TLT_DOM_SCAN: "1"

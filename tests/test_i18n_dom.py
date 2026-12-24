@@ -15,7 +15,8 @@ viewer.js 的前后（`?v=` 查询串与 /static/、/v/ 路径照原样）。一
 
 TLT_DOM_JOBS=<几> 时同时开几个页面（见 MAX_JOBS）：CI 用 4；本机跑整套也用它，一条命令
     TLT_DOM_SCAN=1 TLT_DOM_JOBS=4 pytest tests/test_i18n_dom.py -q
-不设就一个一个来，整套要四十分钟上下。
+不设就一个一个来，整套要四十分钟上下。开 Chrome 的跑法不要加 --timeout-method=thread：pytest-timeout 那种方式到点直接退出
+进程，收尾一行不跑，开着的 Chrome 会留在机器上。
 
 TLT_DOM_SHOTS=<目录> 时同一批场景各出一张 PNG，英文 README 截图从这里来：桌面另用 --screenshot
 再开一次（关掉弹出动画，见 SHOT_FLAGS），手机在同一次页面上经 DevTools 截（2 倍像素）。
@@ -111,6 +112,12 @@ def skip_reason(environ=None):
     if find_chrome(env) is None:
         return "设了 TLT_DOM_SCAN=1，但找不到 Chrome（TLT_CHROME、google-chrome、chromium…）"
     return None
+
+
+def scan_wrongly_skipped(environ=None):
+    """在网上（CI 有值）、开了扫描、却要跳过：只会是找不到 Chrome。"""
+    env = os.environ if environ is None else environ
+    return bool(env.get("CI")) and env.get("TLT_DOM_SCAN") == "1" and skip_reason(env) is not None
 
 
 def dom_jobs(environ=None):
@@ -280,48 +287,72 @@ def _chrome_argv(chrome, size, lang, profile):
 
 
 _ALIVE = set()          # 这个进程起的、还没收掉的 Chrome
-_STOPPED = threading.Event()          # 收到了停止信号：不许再起新的
+
+
+class _Stop:
+    """停测试的状态。普通变量，不用 threading.Event：处理函数里会改它，Event 里头的锁不能重入，两个信号叠在一起会卡死。"""
+
+    asked = False           # 要停了：不许再起新的 Chrome
+    starting = False        # 主线程正在起 Chrome：子进程可能已经在了、还没记进 _ALIVE，处理函数这时不抛，等 _chrome 自己收
+
+
+def _close_all_chrome():
+    """不许再起新的，开着的都关掉。先记再关：反过来的话，一关掉，后台排着的场景马上又起一批。"""
+    _Stop.asked = True
+    for proc in list(_ALIVE):
+        _kill_group(proc)
 
 
 @contextlib.contextmanager
 def closing_chrome_when_stopped():
     """测试进程被 SIGTERM / SIGHUP 停掉（工具到点、关了终端）时，默认当场退出，收尾一行都不跑；Chrome 起在自己的进程组里，
-    就没人关了，一直开着（开发机上留下过两个，过了好几天才发现）。with 块里收到这两个信号：先记下「停了」，后台排着的场景
-    就不会再起新的（停的一方常常过一两秒再补一个 SIGKILL，那时新起的就没人关了），再把开着的都关掉，然后照 Ctrl-C 那条路
-    收尾；收尾途中再来的信号不打断它。一上来就是 SIGKILL 的拦不住。只有主线程装得了信号处理，别处用等于没装。"""
-    _STOPPED.clear()
-
+    就没人关了，一直开着（开发机上留下过两个，过了好几天才发现）。Ctrl-C（SIGINT）会收尾，可同时开几个页面时要等正在扫的
+    扫完，停的一方等不及补一个 SIGKILL，也会留下。with 块里收到这三个信号：不再起新的、把开着的都关掉，再照 Ctrl-C 那条路
+    收尾；收尾途中再来的信号不打断它。一上来就是 SIGKILL 的拦不住。
+    原来就「忽略」的信号不接（nohup 忽略 SIGHUP，脚本里放后台的忽略 SIGINT）：那是起它的人不想让它停。
+    只有主线程装得了信号处理，别处用等于没装。"""
     def stop(signum, frame):
-        first = not _STOPPED.is_set()
-        _STOPPED.set()
-        for proc in list(_ALIVE):
-            _kill_group(proc)
-        if first:
+        nonlocal told
+        first, told = not told, True          # 不看 _Stop.asked：-x 收尾时它也是真的，那会儿来的信号不能当没来
+        _close_all_chrome()
+        if first and not _Stop.starting:
             raise KeyboardInterrupt("收到信号 {}".format(signum))
 
-    before = {}
+    before, told, _Stop.asked = {}, False, False
     if threading.current_thread() is threading.main_thread():
-        for name in ("SIGTERM", "SIGHUP"):             # Windows 没有 SIGHUP
-            if hasattr(signal, name):
-                before[getattr(signal, name)] = signal.signal(getattr(signal, name), stop)
+        for signum in (getattr(signal, name, None) for name in ("SIGTERM", "SIGINT", "SIGHUP")):      # Windows 没有 SIGHUP
+            if signum is not None and signal.getsignal(signum) not in (signal.SIG_IGN, None):
+                before[signum] = signal.signal(signum, stop)
     try:
         yield
     finally:
         for signum, handler in before.items():
             signal.signal(signum, handler)
+        _Stop.asked = False
 
 
 @contextlib.contextmanager
 def _chrome(argv):
     """起一个无头 Chrome，边跑边收它的 stdout / stderr（交出两个一直在长的 bytearray）；
     出了 with 就收掉整个进程组，读线程也收完。"""
-    if _STOPPED.is_set():
-        raise AssertionError("测试被停了，不再起 Chrome")
+    in_main = threading.current_thread() is threading.main_thread()
+    stopped = (KeyboardInterrupt if in_main else AssertionError)("测试被停了，不再起 Chrome")
+    if _Stop.asked:
+        raise stopped
     group = {"start_new_session": True} if os.name == "posix" else {}
-    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **group)
-    _ALIVE.add(proc)
-    if _STOPPED.is_set():          # 正好在起的这一下收到的停止信号：那边没看见它，自己关
+    if in_main:
+        _Stop.starting = True
+    try:
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **group)
+        _ALIVE.add(proc)
+    finally:
+        if in_main:
+            _Stop.starting = False
+    if _Stop.asked:          # 正好在起的这一下要停：处理函数没看见它，自己关
         _kill_group(proc)
+        proc.wait()
+        _ALIVE.discard(proc)
+        raise stopped
     out, err = bytearray(), bytearray()
     readers = [threading.Thread(target=_drain, args=(proc.stdout, out), daemon=True),
                threading.Thread(target=_drain, args=(proc.stderr, err), daemon=True)]
@@ -629,13 +660,19 @@ class _Ahead:
         return self._submit(name).result()
 
     def close(self):
-        """没轮到的不扫了，正在扫的等它收完自己的 Chrome。"""
-        self._pool.shutdown(wait=True, cancel_futures=True)
+        """没轮到的不扫了，正在扫的当场关掉它的 Chrome（-x 提前结束时不用干等），等线程都收完。"""
+        before = _Stop.asked
+        self._pool.shutdown(wait=False, cancel_futures=True)
+        _close_all_chrome()
+        try:
+            self._pool.shutdown(wait=True)
+        finally:
+            _Stop.asked = before
 
 
-@pytest.fixture(scope="module")
-def dom(request, tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("i18n_dom")
+@contextlib.contextmanager
+def scanning(tmp, items=()):
+    """dom 夹具的全部内容（拆出来，不开 Chrome 的自测好直接用）。items：这次要跑的、用 dom 的用例，拿来预排场景。"""
     web = tmp / "web"
     # TLT_DOM_WEB：量别处的一份 web/（故意改坏网页确认规则会红时用，改在临时拷贝里，工作区的不动）
     shutil.copytree(os.environ.get("TLT_DOM_WEB") or str(WEB_DIR), str(web))
@@ -653,9 +690,7 @@ def dom(request, tmp_path_factory):
             if jobs == 1:
                 yield runners[0]
                 return
-            mine = [item for item in request.session.items
-                    if item.module is request.module and "dom" in item.fixturenames]
-            ahead = _Ahead(runners, [name for name in (_first_scene(item, scenarios) for item in mine) if name])
+            ahead = _Ahead(runners, [name for name in (_first_scene(item, scenarios) for item in items) if name])
             yield ahead
         finally:
             if ahead is not None:
@@ -663,6 +698,13 @@ def dom(request, tmp_path_factory):
             for site in sites:
                 site.shutdown()
                 site.server_close()
+
+
+@pytest.fixture(scope="module")
+def dom(request, tmp_path_factory):
+    mine = [item for item in request.session.items if item.module is request.module and "dom" in item.fixturenames]
+    with scanning(tmp_path_factory.mktemp("i18n_dom"), mine) as runner:
+        yield runner
 
 
 def _listing(found):
@@ -3396,19 +3438,46 @@ def test_first_scene_asks_the_test_itself(request):
     assert _first_scene(_Item(test_the_scan_is_opt_in), known) is None
 
 
+def _ci_job(text, name):
+    """ci.yml 里某个 job 的正文，去掉注释行。到下一个两格缩进的行、或者文件结尾为止。"""
+    job = re.search(r"^  {}:\n(.*?)(?=^  \S|\Z)".format(re.escape(name)), text, re.S | re.M)
+    assert job, "ci.yml 里没有 {} 这个 job".format(name)
+    return "\n".join(line for line in job.group(1).splitlines() if not line.lstrip().startswith("#"))
+
+
 def test_ci_scans_the_whole_file_several_pages_at_a_time():
-    """CI 的 dom-scan：跑的是这个文件的全部用例（不挑、不许失败了还算过），任务名就叫 dom-scan（公开仓库的规则按这个名字
-    等它，改名或拆成几格，PR 会一直卡着），并且同时开几个页面（一个一个来跑不完）。"""
+    """CI 的 dom-scan：跑的是这个文件的全部用例（不挑、不许失败了还算过、不会因为别的 job 没过就跳过），在 macOS 上跑（别的
+    系统上版面那几十条会整组跳过），任务名就叫 dom-scan（公开仓库的规则按这个名字等它，改名或拆成几格，PR 会一直卡着），
+    并且同时开几个页面（一个一个来跑不完）。"""
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    job = re.search(r"^  dom-scan:\n(.*?)(?=^  \S)", text, re.S | re.M).group(1)
-    code = "\n".join(line for line in job.splitlines() if not line.lstrip().startswith("#"))
-    assert re.findall(r"^\s*run: (pytest .*)$", code, re.M) == ["pytest tests/test_i18n_dom.py -q"]
+    code = _ci_job(text, "dom-scan")
+    commands = re.findall(r"^\s*run: (pytest .*)$", code, re.M)
+    # 命令后面只许多出不挑用例的 --durations
+    assert len(commands) == 1 and re.fullmatch(r"pytest tests/test_i18n_dom\.py -q( --durations=\d+)?", commands[0]), commands
+    assert "PYTEST_ADDOPTS" not in text          # 从环境变量里塞 -k 也算挑
+    assert re.search(r"^    runs-on: macos-", code, re.M)
     assert re.search(r'^      TLT_DOM_SCAN: "1"$', code, re.M)
     assert dom_jobs(dict(re.findall(r'^      (TLT_DOM_JOBS): "(.*)"$', code, re.M))) > 1
-    assert not re.search(r"^    (name|if|strategy|continue-on-error):", code, re.M)
+    assert not re.search(r"^    (name|if|needs|strategy|continue-on-error):", code, re.M)
     step = [part for part in re.split(r"^      - ", code, flags=re.M) if "pytest tests/" in part]
     assert len(step) == 1 and not re.search(r"\b(if|continue-on-error):", step[0]), step
-    assert int(re.search(r"^    timeout-minutes: (\d+)$", code, re.M).group(1)) >= 30
+    # 本机压在慢核上实测要 20 分钟，留一倍
+    assert int(re.search(r"^    timeout-minutes: (\d+)$", code, re.M).group(1)) >= 40
+
+
+def test_the_ci_job_reader_also_reads_the_last_job():
+    text = "jobs:\n  a:\n    x: 1\n  # 说明\n  b:\n    # 注释\n    y: 2\n"
+    assert _ci_job(text, "a") == "    x: 1" and _ci_job(text, "b") == "    y: 2"
+
+
+def test_ci_never_skips_the_scan_for_want_of_a_chrome(monkeypatch):
+    """网上设了 TLT_DOM_SCAN=1 却找不到 Chrome：要开页面的会整组跳过，必需检查照样是绿的。所以这里判失败。"""
+    monkeypatch.setattr(sys.modules[__name__], "CHROME_NAMES", ())
+    on_ci = {"CI": "true", "TLT_DOM_SCAN": "1", "TLT_CHROME": "/nonexistent/chrome-for-test"}
+    assert scan_wrongly_skipped(on_ci)
+    assert not scan_wrongly_skipped({"CI": "true"}) and not scan_wrongly_skipped(dict(on_ci, CI=""))       # 没开扫描的几格、本机：照旧跳过
+    monkeypatch.undo()
+    assert not scan_wrongly_skipped(), "{}；镜像换了 Chrome 的位置就改 ci.yml 的 TLT_CHROME".format(skip_reason())
 
 
 def test_a_scene_whose_steps_never_finish_is_red(tmp_path, monkeypatch):
@@ -3432,16 +3501,36 @@ def test_a_scene_whose_steps_never_finish_is_red(tmp_path, monkeypatch):
     assert "busy: true" in fake and fake.count("rec.busy = false") == 1
 
 
-@pytest.mark.skipif(os.name != "posix", reason="Windows 上 SIGTERM 就是直接结束进程，拦不住")
-def test_stopping_the_run_with_sigterm_closes_chrome_first():
-    """另起一个 python，两个线程一个接一个地开「Chrome」（自己成组、只会睡的子进程）。发 SIGTERM，半秒后补 SIGKILL（停测试的
-    工具常这么干）：它开过的一个都不能留在机器上，包括头一批被关掉以后后台想接着开的。"""
+posix_signals = pytest.mark.skipif(os.name != "posix", reason="Windows 上 SIGTERM 就是直接结束进程，拦不住；也没有进程组")
+SLEEPER = [sys.executable, "-c", "import time; time.sleep(120)"]          # 顶替 Chrome：自己成组、只会睡
+
+
+def _gone(pids, seconds=5):
+    """这些进程在限定时间里都没了（收尸要一点点时间）；交回还在的。"""
+    left, deadline = set(pids), time.monotonic() + seconds
+    while left and time.monotonic() < deadline:
+        for pid in list(left):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                left.discard(pid)
+        time.sleep(0.05)
+    return left
+
+
+@posix_signals
+@pytest.mark.parametrize("name", ("SIGTERM", "SIGINT", "SIGHUP"))
+def test_stopping_the_run_closes_chrome_first(name):
+    """另起一个 python，两个线程一个接一个地开「Chrome」。发停止信号，半秒后补 SIGKILL（停测试的工具常这么干）：它开过的
+    一个都不能留在机器上，包括头一批被关掉以后后台想接着开的。"""
     script = (
-        "import sys, time\n"
+        "import signal, sys, time\n"
         "from concurrent.futures import ThreadPoolExecutor\n"
-        "from tests.test_i18n_dom import _chrome, closing_chrome_when_stopped\n"
+        "from tests.test_i18n_dom import SLEEPER, _chrome, closing_chrome_when_stopped\n"
+        "signal.signal(signal.SIGINT, signal.default_int_handler)\n"          # 在后台跑测试时，子进程一出生就忽略 SIGINT
+        "signal.signal(signal.SIGHUP, signal.SIG_DFL)\n"
         "def scan(_):\n"
-        "    with _chrome([sys.executable, '-c', 'import time; time.sleep(120)']) as (proc, out, err):\n"
+        "    with _chrome(SLEEPER) as (proc, out, err):\n"
         "        sys.stdout.write(str(proc.pid) + '\\n'); sys.stdout.flush()\n"
         "        proc.wait()\n"
         "with closing_chrome_when_stopped():\n"
@@ -3457,19 +3546,12 @@ def test_stopping_the_run_with_sigterm_closes_chrome_first():
         opened = [int(run.stdout.readline()) for _ in range(2)]
         for pid in opened:
             os.kill(pid, 0)                                # 防空转：真的开着
-        run.terminate()
+        run.send_signal(getattr(signal, name))
         time.sleep(0.5)
         run.kill()
         run.wait(20)
         opened += [int(line) for line in run.stdout]
-        left, deadline = set(opened), time.monotonic() + 5
-        while left and time.monotonic() < deadline:        # 收尸要一点点时间
-            for pid in list(left):
-                try:
-                    os.kill(pid, 0)
-                except ProcessLookupError:
-                    left.discard(pid)
-            time.sleep(0.05)
+        left = _gone(opened)
         assert not left, "停了以后还开着 {} 个（一共开过 {} 个）".format(len(left), len(opened))
     finally:
         run.kill()
@@ -3478,6 +3560,133 @@ def test_stopping_the_run_with_sigterm_closes_chrome_first():
         for pid in opened:
             with contextlib.suppress(OSError):
                 os.killpg(pid, signal.SIGKILL)
+
+
+@posix_signals
+@pytest.mark.parametrize("in_main", (True, False), ids=("one-by-one", "side-by-side"))
+def test_a_stop_that_lands_while_chrome_is_starting_still_closes_it(monkeypatch, in_main):
+    """停止信号正好落在起 Chrome 的那几毫秒：子进程已经在了，_chrome 还没记下它。一个一个跑时起它的是主线程（处理函数就在
+    这里头跑），同时开几个时是工作线程；两种都要把它关掉。"""
+    real, started = subprocess.Popen, []
+
+    def popen(argv, **kwargs):
+        proc = real(argv, **kwargs)
+        started.append(proc)
+        if argv is SLEEPER:
+            if in_main:
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(0.05)                           # 处理函数在这里头跑完
+            else:
+                _close_all_chrome()                        # 处理函数在主线程里做的就是这个
+        return proc
+
+    def start():
+        with _chrome(SLEEPER):
+            pytest.fail("被停了还接着扫")
+
+    caught = []
+
+    def in_thread():
+        try:
+            start()
+        except AssertionError as exc:
+            caught.append(str(exc))
+
+    try:
+        with closing_chrome_when_stopped():
+            assert signal.getsignal(signal.SIGTERM) not in (signal.SIG_DFL, signal.SIG_IGN)       # 没装上就别往自己身上发
+            monkeypatch.setattr(subprocess, "Popen", popen)
+            if in_main:
+                for _ in range(2):                         # 第二次：已经停了，根本不去起（下面数只起过一个）
+                    with pytest.raises(KeyboardInterrupt, match="被停了"):
+                        start()
+            else:
+                thread = threading.Thread(target=in_thread)
+                thread.start()
+                thread.join(20)
+                assert caught == ["测试被停了，不再起 Chrome"]
+        assert len(started) == 1 and started[0].poll() is not None and not _ALIVE
+        assert not _Stop.asked and not _Stop.starting       # 出来以后复原，后面的测试文件照样能开
+    finally:
+        for proc in started:
+            if proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+
+
+@posix_signals
+def test_closing_early_does_not_wait_for_the_pages_still_being_scanned():
+    """-x 提前结束：排着的不扫了，正在扫的当场关掉，不等它自己扫完（最长的一个页面要 25 秒）。"""
+    up = threading.Event()
+
+    class _Slow:
+        scenarios = {"a": {}, "b": {}}
+
+        def scan(self, name):
+            with _chrome(SLEEPER) as (proc, out, err):
+                up.set()
+                proc.wait()
+            return {}
+
+    ahead = _Ahead([_Slow()], ["a", "b"])
+    try:
+        assert up.wait(20)
+        procs = list(_ALIVE)
+        began = time.monotonic()
+    finally:
+        ahead.close()
+    assert time.monotonic() - began < 10
+    assert len(procs) == 1 and procs[0].poll() is not None and not _ALIVE and not _Stop.asked
+
+
+@posix_signals
+def test_a_stop_during_the_cleanup_is_not_swallowed():
+    """-x 收尾时「不再起新的」已经记上了；这时来的停止信号仍要把整轮停下，不能当成已经停过。"""
+    with closing_chrome_when_stopped():
+        assert signal.getsignal(signal.SIGTERM) not in (signal.SIG_DFL, signal.SIG_IGN)
+        _close_all_chrome()
+        with pytest.raises(KeyboardInterrupt, match="收到信号"):
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(1)
+        os.kill(os.getpid(), signal.SIGTERM)          # 第二个：正在收尾，不再打断
+        time.sleep(0.05)
+
+
+def scanning_takes_over_the_stop_signals(open_it):
+    """open_it() 是一个夹具的内容（上下文管理器）。进去以后 SIGTERM、SIGINT 的处理函数换过，出来还原。test_i18n_dom_surfaces.py 也用。"""
+    outside = {signum: signal.getsignal(signum) for signum in (signal.SIGTERM, signal.SIGINT)}
+
+    def mine(signum, frame):
+        raise AssertionError("测试期间不该收到信号")
+
+    try:
+        for signum in outside:                             # 在后台跑测试时 SIGINT 是「忽略」，先换成自己的才看得出变没变
+            signal.signal(signum, mine)
+        with open_it():
+            inside = {signum: signal.getsignal(signum) for signum in outside}
+        assert mine not in inside.values(), "夹具没套 closing_chrome_when_stopped：{}".format(inside)
+        assert all(signal.getsignal(signum) is mine for signum in outside), "出来以后没还原"
+    finally:
+        for signum, handler in outside.items():
+            signal.signal(signum, handler)
+
+
+@pytest.mark.parametrize("jobs", ("1", "3"))
+def test_the_dom_fixture_closes_chrome_when_stopped(tmp_path, monkeypatch, jobs):
+    monkeypatch.setenv("TLT_DOM_JOBS", jobs)
+    scanning_takes_over_the_stop_signals(lambda: scanning(tmp_path))
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="Windows 没有 SIGHUP")
+def test_a_signal_that_was_ignored_stays_ignored():
+    """nohup 起的：SIGHUP 原来是「忽略」，关掉终端要照跑到底，不能被接过来当成停止。"""
+    before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    try:
+        with closing_chrome_when_stopped():
+            assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+            assert signal.getsignal(signal.SIGTERM) is not signal.SIG_DFL       # 防空转：别的照接
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGHUP, before)
 
 
 def test_dump_json_reads_the_scan_node():

@@ -64,8 +64,8 @@ test("中文页：守卫不执行，L 还是 i18n.js 的那个，各模块照旧
   assert.equal(ctx.buildBrandOptionList([])[0].label, "不限（默认）");
   assert.equal(ctx.guardCatLabel("threat"), "疑似人身威胁");
   assert.equal(ctx.flashChip({ conn: "unreachable" }, 0).text, "没在运行");
-  assert.equal(ctx.recapSummary({ heard_pct: 96, breaks: 2 }), "最近一场：听到 96%，断了 2 次");
-  assert.equal(ctx.goodsButtonText(null), "整理商品清单");
+  assert.equal(ctx.recapSummary({ started_at: "2026-09-28T19:00:00" }), "9 月 28 日 19:00");
+  assert.equal(ctx.goodsButtonText(null), "生成");
   assert.ok(classes.has("i18n-done"));
 });
 
@@ -84,6 +84,6 @@ test("英文页：守卫同样不执行，各模块出英文（窗口标题与�
   assert.equal(ctx.guardCatLabel("threat"), "Possible threat of harm");
   assert.equal(ctx.guardStateText({ status: "rules" }), "Comment Review: rules only");
   assert.equal(ctx.flashChip({ conn: "unreachable" }, 0).text, "Not running");
-  assert.equal(ctx.recapSummary({ heard_pct: 96, breaks: 2 }), "Latest: heard 96%, 2 interruptions");
-  assert.equal(ctx.goodsButtonText(null), "Make Product List");
+  assert.equal(ctx.recapSummary({ started_at: "2026-09-28T19:00:00" }), "Sep 28, 19:00");
+  assert.equal(ctx.goodsButtonText(null), "Create");
 });

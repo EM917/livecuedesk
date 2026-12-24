@@ -82,7 +82,7 @@ class GoodsMixin:
         return api_key("ANTHROPIC_API_KEY")
 
     def _request_goods(self, session_id):
-        """页面上点了「整理商品清单」。不等结果。"""
+        """页面上点了商品清单的「生成」。不等结果。"""
         if CONTROL_SOURCE.get() != "page" or goods_list.path_of(session_id) is None:
             return None
         ready = not self._recap_demo() and not self._stream_active() and self._goods_key()

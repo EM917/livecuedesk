@@ -40,22 +40,29 @@ test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "en");
 });
 
-test("the note above the button: who gets it, how many lines, billed by usage", () => {
-  const sends = "Making the list sends this session’s original captions (1,843 lines) to Anthropic (Claude Sonnet 5.5), billed by usage. Comments, the streamer’s account and the live link aren’t sent.";
-  assert.equal(english(G.goodsSendsText(1843)), sends);
-  assert.equal(english(G.goodsSendsText(1843, true)), sends + " Making it again sends and bills for everything again.");
-  assert.match(english(G.goodsSendsText(1)), /\(1 line\)/);
-  assert.ok(!/line\b|lines/.test(english(G.goodsSendsText(null))));
+test("the note under the title: who gets it, billed by usage; how many lines and what isn’t sent are in the details", () => {
+  assert.equal(english(G.goodsSendsText()), "Creating it sends original captions to Anthropic, billed by usage");
+  const lines = ["Sent: this session’s original captions (1,843 lines)", "Model: Claude Sonnet 5.5",
+                 "Not sent: comments, streamer account, live link"];
+  assert.deepEqual(G.goodsSendsLines(1843).map(english), lines);
+  assert.deepEqual(G.goodsSendsLines(1843, true).map(english), [...lines, "Creating it again sends and bills for the captions again"]);
+  assert.match(english(G.goodsSendsLines(1)[0]), /\(1 line\)$/);
+  assert.equal(english(G.goodsSendsLines(null)[0]), "Sent: this session’s original captions");
 });
 
-test("button text: Title Case, no closing mark", () => {
-  assert.equal(english(G.goodsButtonText(null)), "Make Product List");
-  assert.equal(english(G.goodsButtonText(LIST)), "Make List Again");
+test("button text: Title Case, no closing mark; the screen reader name says what it creates", () => {
+  const both = (msg, unsent) => [G.goodsButtonText(msg, unsent), G.goodsButtonLabel(msg, unsent)].map(english);
+  assert.deepEqual(both(null), ["Create", "Create Product List"]);
+  assert.deepEqual(both({ state: "idle", list: LIST }), ["Create Again", "Create Product List Again"]);
+  assert.deepEqual(both({ state: "failed", error: { code: "timeout" } }), ["Retry", "Retry Creating Product List"]);
+  assert.deepEqual(both(null, true), ["Retry", "Retry Creating Product List"]);
 });
 
 test("every state and every error code has an English sentence", () => {
   for (const state of ["working", "no_key", "live", "empty", "missing", "something new"]) english(G.goodsStatusText({ state }));
-  assert.equal(G.goodsStatusText({ state: "idle" }), "");
+  assert.equal(english(G.goodsStatusText({ state: "idle" })), "Not created");
+  assert.equal(english(G.goodsStatusText({ state: "idle", list: LIST })), "Partly created");
+  assert.equal(english(G.goodsStatusText({ state: "idle", list: Object.assign({}, LIST, { parts: { done: 4, total: 4 } }) })), "Created");
   assert.equal(english(G.goodsStatusText({ state: "idle" }, true)), "The list is ready.");
   assert.equal(G.goodsStatusText({ state: "live" }), "A stream is on. You can make the list after it ends.");
   assert.equal(G.goodsStatusText({ state: "empty" }), "This session has no captions, so there’s nothing to list.");
@@ -134,8 +141,8 @@ test("英文页：整页跑一遍，这一块写出来的字没有汉字；点�
   page.el("recap-head").click();
   page.push({ type: "recap", asked: "latest", list: [{ id: recap.id, started_at: recap.started_at, duration_sec: 7500, complete: true }], recap });
   goods({});
-  assert.equal(page.el("goods-make").textContent, "Make List Again");
-  assert.match(page.el("goods-sends").textContent, /aren’t sent\. Making it again sends and bills for everything again\.$/);
+  assert.equal(page.el("goods-make").textContent, "Create Again");
+  assert.match(page.el("goods-detail").textContent, /Creating it again sends and bills for the captions again$/);
   assert.match(page.el("goods-view").textContent, /Made: Dec 23, .*11:20/);
   clean();
   assert.equal(page.sent.filter((m) => m.type === "goods_make").length, 0);
@@ -151,6 +158,6 @@ test("英文页：整页跑一遍，这一块写出来的字没有汉字；点�
   page.offline();
   goods({});
   page.el("goods-make").click();
-  assert.match(page.el("goods-status").textContent, /Lost connection/);
+  assert.equal(page.el("goods-status").textContent, "App not connected. Nothing was done.");
   clean();
 });

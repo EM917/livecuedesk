@@ -65,7 +65,7 @@ N 项提醒	{n} warnings		单数写 1 warning
 N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t working
 最近一场	Latest Session	Last Stream | Last Session	首页播完的小结卡片标题；Latest 不会被读成最后一条
 时长	Length	Duration | Alerts raised	小结卡片上的数的名字
-声音听到	Heard	Captions heard	同上
+声音接收	Audio received	Captions heard	同上
 闪购续开	Flash Sale renewals	Flash restarts	小结卡片第五个数的名字
 正在整理这一场的概况…	Putting the summary together…	Summarizing…	小结卡片在等回顾时；summary 只用在这一句
 打开字幕记录	Open Transcript	View Transcript	小结卡片右上角的文字按钮
@@ -153,7 +153,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 每场回顾	Session Recap	Stats | Analytics	Summary、Report 会被读成要人去看的报告
 商品清单	Product List	Product Catalog | Item List	回顾里从字幕整理出来的商品和价格
 导出最近一场	Export Latest Session	Export Last	Latest 不会被读成「最后一条字幕」
-打开文件夹	Open Folder	Reveal	要跨平台，访达和资源管理器叫法不通用
+打开字幕记录文件夹	Open Transcripts Folder	Reveal	要跨平台，访达和资源管理器叫法不通用
 正在用	In use		磁盘空间里每一项的归属标记
 本程序（磁盘项标记）	This app		磁盘空间里每一项的归属标记
 非本程序	Not this app		意思是「不一定是别人的」，照字面翻

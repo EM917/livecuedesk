@@ -833,7 +833,7 @@ def test_scenario_clicks_took_effect(dom):
     assert len(live["confirms"]) == 1, "同看换链接的确认框没弹出"
     confirm = live["measure"]["#switch-confirm"]
     assert confirm and confirm["width"] > 0, "换主播没有武装：{}".format(confirm)
-    status = {"idle": "",
+    status = {"idle": "Partly created",
               "no_key": "You need an Anthropic API key first. Choose Claude in Captions > Translation Engine, enter the key and save, "
                         "then come back. Saving also switches caption translation to Claude. You can switch it back.",
               "failed": "Anthropic returned an error (code 429). Try again in a while.",

@@ -91,11 +91,11 @@ function watchSummary(alertsEnabled, count) {
 }
 
 /* 字幕记录摘要（index.html #transcript-card）：已经存了几场。info 是后端推来的
- * config.transcripts（app/pipeline_transcript.py）；没有、或 count 不是正数，都当「还没有」。 */
+ * config.transcripts（app/pipeline_transcript.py）；没有、或 count 不是正数，都写「无」。 */
 function transcriptSummary(info) {
   "use strict";
   var n = info ? Math.floor(Number(info.count)) : 0;
-  if (!(n > 0)) return L("还没有", "None yet");
+  if (!(n > 0)) return L("无", "None");
   return LN(n, n + " 场", "1 session", n + " sessions");
 }
 

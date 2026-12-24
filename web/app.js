@@ -251,7 +251,12 @@
   var transcriptHead = document.getElementById("transcript-head");
   var transcriptBody = document.getElementById("transcript-body");
   var transcriptSummaryEl = document.getElementById("transcript-summary");
+  var transcriptMore = document.getElementById("transcript-more");
+  var transcriptLine = document.getElementById("transcript-line");
+  var transcriptLamp = document.getElementById("transcript-lamp");
   var transcriptStatusEl = document.getElementById("transcript-status");
+  var transcriptStatusMore = document.getElementById("transcript-status-more");
+  var transcriptDetail = document.getElementById("transcript-detail");
   var transcriptExportBtn = document.getElementById("transcript-export");
   var transcriptDirBtn = document.getElementById("transcript-dir-btn");
   var recapHead = document.getElementById("recap-head");
@@ -263,6 +268,8 @@
   var goodsBox = document.getElementById("goods-box");
   var goodsSends = document.getElementById("goods-sends");
   var goodsMake = document.getElementById("goods-make");
+  var goodsMore = document.getElementById("goods-more");
+  var goodsLamp = document.getElementById("goods-lamp");
   var goodsStatus = document.getElementById("goods-status");
   var goodsView = document.getElementById("goods-view");
   // 「闪购提醒」（app/pipeline_flash_remind.py 的总开关）：第三步起是闪购卡片展开区里常显的一小组（#flash-remind-card）
@@ -1672,7 +1679,7 @@
       case "notice":
         if (msg.text) queueNotice(msg.text);      // 排队、按字数停 10–12 秒（专家审查 U2，见 queueNotice）
         // 字幕记录行的按钮（导出、打开文件夹）：同一句话也写在按钮下面，页脚常常不在视野里
-        if (msg.text && msg.where === "transcripts") showTranscriptStatus(msg.text);
+        if (msg.text && msg.where === "transcripts") showTranscriptStatus(msg.text, msg.tone);
         // 「打开闪购助手」没打开、内置拉起的进度和结果：写在闪购浮层里，点的人正看着那儿
         if (msg.text && msg.where === "flash") showFlashNote(msg.text);
         break;
@@ -6564,15 +6571,22 @@
   function renderTranscripts(info) {
     if (transcriptSummaryEl) transcriptSummaryEl.textContent = transcriptSummary(info);
   }
-  function showTranscriptStatus(text) {
-    if (transcriptStatusEl) transcriptStatusEl.textContent = text;
+  // 按钮下面那一行：圆点、主行，有详情的行尾多一颗「详情」。第一行是主行，换行以后是详情（和提示类文字同一个约定，见 foldLines）
+  if (transcriptMore) details.attach({ key: "transcript:where", btn: transcriptMore, body: document.getElementById("transcript-where") });
+  function showTranscriptStatus(text, tone) {
+    if (!transcriptStatusEl) return;
+    var lines = foldLines(text);
+    details.attach({ key: "transcript:status", btn: transcriptStatusMore, body: transcriptDetail, name: lines[0] });
+    details.fill("transcript:status", lines.slice(1), text);
+    transcriptLamp.className = "lamp" + (tone ? " " + tone : "");
+    transcriptLine.classList.remove("hidden");
+    transcriptStatusEl.textContent = lines[0];
   }
   if (transcriptExportBtn) {
     transcriptExportBtn.addEventListener("click", function () {
-      showTranscriptStatus(L("正在导出…", "Exporting…"));
+      showTranscriptStatus(L("导出中", "Exporting…"));
       if (!send({ type: "export_transcript" })) {
-        showTranscriptStatus(L("与本地服务断开，正在重连——稍候再试。",
-                               "Lost connection to the local service. Reconnecting… Try again in a moment."));
+        showTranscriptStatus(L("程序未连接，操作未执行", "App not connected. Nothing was done."), "warn");
       }
     });
   }
@@ -6582,15 +6596,12 @@
 
   // ---- 每场回顾（「记录与系统」里的一行，app/pipeline_recap.py、web/recap.js） ----
   function renderRecapSummary(info) {
-    if (recapSummaryEl) recapSummaryEl.textContent = recapSummary(info);
+    if (recapSummaryEl) recapSummaryEl.textContent = recapSummary(info, Date.now());
   }
-  function recapNote(text) {
+  function recapNote(text, tone) {
     if (!recapView) return;
     while (recapView.firstChild) recapView.removeChild(recapView.firstChild);
-    var p = document.createElement("p");
-    p.className = "set-note";
-    p.textContent = text;
-    recapView.appendChild(p);
+    recapView.appendChild(statusLine(document, { tone: tone || "", name: text }));
   }
   function askRecap(id) {
     wantedRecapId = id || "latest";
@@ -6598,8 +6609,7 @@
     var msg = { type: "recap_get" };
     if (id) msg.id = id;
     if (!send(msg)) {
-      recapNote(L("与本地服务断开，正在重连——稍候再试。",
-                  "Lost connection to the local service. Reconnecting… Try again in a moment."));
+      recapNote(L("程序未连接，操作未执行", "App not connected. Nothing was done."), "warn");
     }
   }
   function applyRecap(msg) {
@@ -6609,7 +6619,7 @@
     var shown = msg.recap && msg.recap.id ? msg.recap.id : null;
     recapSelect.classList.toggle("hidden", !list.length);
     renderRecapSelect(document, recapSelect, list, shown, Date.now());
-    renderRecap(document, recapView, msg.recap || null, list, Date.now());
+    details.keepFocus(function () { renderRecap(document, recapView, msg.recap || null, list, Date.now(), details); });
     askGoods(shown);
   }
 
@@ -6622,15 +6632,18 @@
     goodsBusy = goodsUnsent = false;
     if (!goodsBox) return;
     goodsBox.classList.add("hidden");
-    setGoodsStatus("");
+    setGoodsStatus("", "");
     renderGoods(document, goodsView, null, null);
   }
-  function setGoodsStatus(text) {
+  if (goodsMore) details.attach({ key: "goods:sends", btn: goodsMore, body: document.getElementById("goods-detail") });
+  function setGoodsStatus(text, tone) {
+    goodsLamp.className = "lamp" + (tone ? " " + tone : "");
     if (goodsStatus.textContent !== text) goodsStatus.textContent = text;      // 一样的字不重写：读屏会再念一遍
   }
   function paintGoodsButton() {
     if (!goodsMake) return;
-    goodsMake.textContent = goodsButtonText(goodsNow && goodsNow.list);
+    goodsMake.textContent = goodsButtonText(goodsNow, goodsUnsent);
+    goodsMake.setAttribute("aria-label", goodsButtonLabel(goodsNow, goodsUnsent));
     goodsMake.disabled = goodsBusy || commandsLocked() || goodsButtonOff(goodsNow && goodsNow.state);
   }
   function askGoods(id) {
@@ -6642,7 +6655,7 @@
   // 重连以后：断开前点了整理、或正在整理的，进度和结果可能在断开时丢了，再问一次，免得按钮一直灰着。
   // 断开前的回答是「正在直播」的也再问：下播那一刻后端会自己再发一次（app/pipeline_goods.py），断开时会错过。
   // 问了还没拿到回包就断开的（goodsNow 还是空的）也再问：不然这一块一直不出现。断开时点了整理、没发出去的也再问：
-  // 不然那句「与本地服务断开」连回来以后还留着。这一问只读本机，不外发
+  // 不然那句「程序未连接」连回来以后还留着。这一问只读本机，不外发
   function recheckGoods() {
     if (wantedGoodsId && (!goodsNow || goodsBusy || goodsUnsent || goodsNow.state === "working" || goodsNow.state === "live")) {
       askGoods(wantedGoodsId);
@@ -6656,10 +6669,10 @@
     var demo = msg.state === "demo";
     var list = demo ? null : msg.list;
     var nothing = goodsNothingToMake(msg.state);
-    goodsSends.textContent = goodsSendsText(msg.lines, !!list);
+    details.fill("goods:sends", nothing ? [] : goodsSendsLines(msg.lines, !!list));     // 没东西可生成时箭头和详情也藏起来
     goodsSends.classList.toggle("hidden", nothing);
     goodsMake.classList.toggle("hidden", nothing);
-    setGoodsStatus(goodsStatusText(msg, justMade));
+    setGoodsStatus(goodsStatusText(msg, justMade), goodsTone(msg));
     renderGoods(document, goodsView, list, list ? recapWhen(list.made_at, Date.now()) : null);
     paintGoodsButton();
     goodsBox.classList.toggle("hidden", demo);
@@ -6670,8 +6683,7 @@
       goodsBusy = send({ type: "goods_make", id: wantedGoodsId });      // 发出去了就置灰等回包；发不出去不置灰，可以再点
       goodsUnsent = !goodsBusy;
       setGoodsStatus(goodsBusy ? goodsProgressText(null)
-        : L("与本地服务断开，正在重连——稍候再试。",
-            "Lost connection to the local service. Reconnecting… Try again in a moment."));
+        : L("程序未连接，操作未执行", "App not connected. Nothing was done."), goodsBusy ? "" : "warn");
       paintGoodsButton();
     });
   }
@@ -6680,7 +6692,7 @@
       var opening = recapBody.classList.contains("hidden");
       setRowOpen(recapHead, recapBody, opening);
       if (opening) {
-        recapNote(L("正在读取…", "Loading…"));
+        recapNote(L("加载中", "Loading…"));
         askRecap(null);
       }
     });
@@ -6692,7 +6704,7 @@
   }
 
   // ---- 播完的小结卡片（#last-summary，设计 R9） ----
-  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音听到、断了几次、
+  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音接收、中断、
   // 违禁词报警、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
   //   - config.recap_summary {id, started_at, …}：每一场收尾（关审计）以后，后端在后台重算「最近一场」，变了才推（app/pipeline_recap.py）；
   //   - recap_get {id} → {type: "recap", asked: id, recap}：「每场回顾」那一行用的同一条，带 id 只要那一场。
@@ -6729,10 +6741,10 @@
     return m ? m[1] + ":" + m[2] : null;
   }
   // 卡片上的五个数：[名字, 字或 null]，null 画成「—」。和每场回顾那一页同一份数据、同一套函数：时长 recapDuration(duration_sec)、
-  // 声音听到 recapHeardText(heard)、断了几次 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
+  // 声音接收 recapHeardText(heard)、中断 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
   // 记录 has_rounds 不是 true 时没有）。后三个只写数，单位在名字里（设计 R9 的画法）
   function summaryFigures(recap) {
-    var num = function (v) { var n = recapCount(v); return n === null ? null : String(n); };
+    var num = function (v) { var n = recapCount(v); return n === null ? null : recapUsageNum(n, ","); };
     var flash = recap.flash && typeof recap.flash === "object" ? recap.flash : null;
     return [
       ["length", recapDuration(recap.duration_sec)],
@@ -6905,7 +6917,7 @@
       if (!id || !recapHead || !recapBody) return;
       setRowOpen(recapHead, recapBody, true);
       // 那一行自己的请求（改的是它的 wantedRecapId）：要卡片上这一场，两边是同一份回顾。断开着时那一行照旧写「与本地服务断开…」
-      recapNote(L("正在读取…", "Loading…"));
+      recapNote(L("加载中", "Loading…"));
       askRecap(id);
       revealPanel(document.getElementById("recap-card"));
       if (typeof recapHead.focus === "function") recapHead.focus({ preventScroll: true });

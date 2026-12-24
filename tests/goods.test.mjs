@@ -3,9 +3,9 @@
 //
 // 钉住的几件事：
 // - 整理是真的外发、要花钱：goods_make 在 app.js 里只有一处，就在按钮的点击里；画回顾、换场次、重连只发 goods_get；
-// - 点之前就写明发给谁、发多少句、按用量计费；认不出的状态按钮不可点；
+// - 点之前就写明发给谁、按用量计费，这句一直露着；发多少句、什么不发、重新生成再计费在它的详情里；认不出的状态按钮不可点；
 // - 每个 state、每个 error.code 都有一句，只写看到的，不猜原因；会重新计费的写明；
-// - 没有字幕、读不出记录时，按钮和说明藏起来；刚整理好一份新的才写「整理好了」；
+// - 平时那一行写有没有清单（未生成 / 已生成 / 部分生成，灰 / 绿 / 黄）；没有字幕、读不出记录时，按钮和说明藏起来；刚整理好一份新的才写「整理好了」；
 // - 商品名、价格、原话、译文是数据：只当文字，不用 innerHTML；名字和价格标 translate="no"，原话和译文留给浏览器翻译；
 // - 原话放在整句字幕里显示，引用的那一段突出；
 // - 别的场次的回包丢掉，换场次先清空。
@@ -67,26 +67,52 @@ test("时间：直接从字符串里取，不换时区；认不出返回 null", 
   }
 });
 
-test("点之前的说明：发给谁、多少句、按用量计费、什么不发；没有句数时和页面上的初值是同一句", () => {
-  const sends = "整理时会把这场的字幕原文（1,843 句）发给 Anthropic（Claude Sonnet 5.5），按用量计费。弹幕、主播账号和直播间链接不发。";
-  assert.equal(G.goodsSendsText(1843), sends);
-  assert.equal(G.goodsSendsText(1843, false), sends);
-  assert.equal(G.goodsSendsText(1843, true), sends + "再整理会重新发、重新计费。", "已经有清单时多一句");
+test("点之前的说明：主行写明发给谁、按用量计费，和页面上的初值是同一句；多少句、哪个模型、什么不发在详情里", () => {
+  const sends = "生成时将字幕原文发送至 Anthropic，按用量计费";
+  assert.equal(G.goodsSendsText(), sends);
+  assert.ok(web("index.html").includes(">" + sends + "</span>"), "index.html #goods-sends 的初值不是这一句");
+  const lines = ["发送：本场字幕原文（1,843 句）", "模型：Claude Sonnet 5.5", "不发送：弹幕、主播账号、直播间链接"];
+  assert.deepEqual(G.goodsSendsLines(1843), lines);
+  assert.deepEqual(G.goodsSendsLines(1843, false), lines);
+  assert.deepEqual(G.goodsSendsLines(1843, true), [...lines, "重新生成会再次发送并计费"], "已经有清单时多一句");
   assert.equal(G.goodsNum(1234567), "1,234,567");
   for (const none of [null, undefined, 0, -1, "9"]) {
-    const plain = G.goodsSendsText(none);
-    assert.ok(!/句）|null|undefined/.test(plain), plain);
-    assert.ok(web("index.html").includes(">" + plain + "</p>"), "index.html #goods-sends 的初值不是这一句");
+    assert.deepEqual(G.goodsSendsLines(none), ["发送：本场字幕原文", ...lines.slice(1)]);
   }
 });
 
-test("按钮：没有清单、已有清单两种字；只有 idle / failed / no_key 能点，认不出的状态不能点", () => {
-  assert.equal(G.goodsButtonText(null), "整理商品清单");
-  assert.equal(G.goodsButtonText(LIST), "重新整理");
+test("按钮：没有清单、已有清单、再点有用的失败三种字，读屏名写全；只有 idle / failed / no_key 能点，认不出的状态不能点", () => {
+  const both = (msg, unsent) => [G.goodsButtonText(msg, unsent), G.goodsButtonLabel(msg, unsent)];
+  const first = ["生成", "生成商品清单"], again = ["重新生成", "重新生成商品清单"], retry = ["重试", "重试生成商品清单"];
+  assert.deepEqual(both(null), first);
+  assert.deepEqual(both({ state: "idle", list: null }), first);
+  assert.deepEqual(both({ state: "idle", list: LIST }), again);
+  assert.deepEqual(both({ state: "no_key", list: LIST }), again);
+  assert.deepEqual(both({ state: "idle", list: LIST }, true), retry, "断开时点了、没发出去");
+  const failed = (code, http, list) => both({ state: "failed", error: { code, http }, list: list || null });
+  for (const code of ["key_rejected", "workspace", "rate_limited", "timeout", "offline", "refusal", "too_long", "invalid", "internal", "以后新加的"]) {
+    assert.deepEqual(failed(code, null, LIST), retry, code);
+  }
+  for (const http of [null, 500, 529]) assert.deepEqual(failed("http", http), retry, String(http));
+  for (const http of [400, 404, 413, 499]) assert.deepEqual(failed("http", http), first, String(http));
+  for (const code of ["forbidden", "no_credit", "save"]) {
+    assert.deepEqual(failed(code, null), first, code);
+    assert.deepEqual(failed(code, null, LIST), again, code);
+  }
+  assert.deepEqual(both({ state: "failed", error: null }), retry);
   for (const on of ["idle", "failed", "no_key"]) assert.equal(G.goodsButtonOff(on), false, on);
   for (const off of ["working", "live", "empty", "missing", "demo", "以后新加的", null, undefined]) assert.equal(G.goodsButtonOff(off), true, String(off));
   for (const none of ["empty", "missing"]) assert.equal(G.goodsNothingToMake(none), true, none);
   for (const some of ["idle", "failed", "no_key", "working", "live", "demo", "以后新加的", null]) assert.equal(G.goodsNothingToMake(some), false, String(some));
+});
+
+test("平时那一行：没有清单灰、已生成绿、只成了一部分黄", () => {
+  const row = (list) => [G.goodsStatusText({ state: "idle", list }), G.goodsTone({ state: "idle", list })];
+  assert.deepEqual(row(null), ["未生成", ""]);
+  assert.deepEqual(row(undefined), ["未生成", ""]);
+  assert.deepEqual(row(LIST), ["已生成", "on"]);
+  assert.deepEqual(row(over({ parts: null })), ["已生成", "on"], "不知道分几段的不说部分");
+  assert.deepEqual(row(over({ parts: { done: 3, total: 4 } })), ["部分生成", "warn"]);
 });
 
 test("「整理好了」：刚才在整理（或点了还没回包）、现在 idle、清单是新的、每一段都成了，四样都要", () => {
@@ -107,8 +133,8 @@ test("「整理好了」：刚才在整理（或点了还没回包）、现在 i
   for (const state of ["failed", "working", "no_key", "live"]) assert.equal(G.goodsJustMade(working(null), true, { state, list: LIST }), false, state);
 });
 
-test("每个 state 都有一句（idle、demo 不写），每个 error.code 都有自己的一句", () => {
-  assert.equal(G.goodsStatusText({ state: "idle" }), "");
+test("每个 state 都有一句（demo 不写），每个 error.code 都有自己的一句", () => {
+  assert.equal(G.goodsStatusText({ state: "idle" }), "未生成");
   assert.equal(G.goodsStatusText({ state: "demo" }), "");
   assert.equal(G.goodsStatusText({ state: "idle" }, true), "整理好了。");
   assert.equal(G.goodsStatusText({ state: "live" }), "正在直播，下播后才能整理。");
@@ -238,6 +264,7 @@ const ROWS = [RECAP, OLDER].map((r) => ({ id: r.id, started_at: r.started_at, du
 const HELLO = { type: "hello", config: { status: { state: "idle", detail: "" }, room_url: "https://www.tiktok.com/@luna_demo/live", version: "1.2.3" } };
 const goods = (o) => Object.assign({ type: "goods", asked: RECAP.id, state: "idle", lines: 1843, error: null, progress: null, list: null }, o);
 const sentOf = (page, type) => page.sent.filter((m) => m.type === type);
+const sendsLines = (page) => page.el("goods-detail").children.map((p) => p.textContent);
 const boxHidden = (page) => page.el("goods-box").classList.contains("hidden");
 function openRecap() {
   const page = runDesktop("zh");
@@ -258,8 +285,16 @@ test("画好一场回顾才发 goods_get；回包来之前整块藏着，来了�
   assert.equal(boxHidden(page), true);
   page.push(goods());
   assert.equal(boxHidden(page), false);
-  assert.equal(page.el("goods-sends").textContent, G.goodsSendsText(1843), "没有清单：不写「再整理」");
-  assert.equal(page.el("goods-make").textContent, "整理商品清单");
+  assert.deepEqual(sendsLines(page), G.goodsSendsLines(1843), "没有清单：不写「重新生成」");
+  assert.equal(page.el("goods-make").textContent, "生成");
+  assert.equal(page.el("goods-make").getAttribute("aria-label"), "生成商品清单");
+  assert.equal(page.el("goods-status").textContent, "未生成");
+  assert.equal(page.el("goods-lamp").className, "lamp");
+  // 详情默认收着，点箭头才露
+  const more = page.el("goods-more"), detail = page.el("goods-detail");
+  assert.deepEqual([more, detail].map((el) => el.classList.contains("hidden")), [false, true]);
+  more.click();
+  assert.equal(detail.classList.contains("hidden"), false);
   assert.equal(page.el("goods-make").disabled, false);
   assert.equal(sentOf(page, "goods_make").length, 0);
 });
@@ -292,13 +327,15 @@ test("goods_make 只从点击里发：点一下发一条、马上置灰；回包
   assert.equal(page.el("goods-status").textContent, "正在整理，4 段好了 1 段…");
   page.push(goods({ list: LIST }));
   assert.equal(make.disabled, false);
-  assert.equal(make.textContent, "重新整理");
-  assert.equal(page.el("goods-sends").textContent, G.goodsSendsText(1843, true), "有了清单，说明里多「再整理」那句");
+  assert.equal(make.textContent, "重新生成");
+  assert.equal(page.el("goods-lamp").className, "lamp on");
+  assert.deepEqual(sendsLines(page), G.goodsSendsLines(1843, true), "有了清单，详情里多「重新生成」那句");
   assert.equal(page.el("goods-status").textContent, "整理好了。");
   assert.equal(page.el("goods-view").querySelectorAll(".goods-item").length, 2);
   assert.match(page.el("goods-view").textContent, /整理时间：.*12 月 23 日 11:20/);
   page.push(goods({ state: "failed", error: { code: "rate_limited", http: 429 }, list: LIST }));
   assert.equal(page.el("goods-status").textContent, "Anthropic 返回了错误（代码 429），过一会儿再点。");
+  assert.equal(make.textContent, "重试");
   assert.equal(page.el("goods-view").querySelectorAll(".goods-item").length, 2, "旧清单照画");
   page.el("recap-select").value = OLDER.id;
   page.el("recap-select").fire("change");
@@ -326,7 +363,7 @@ test("asked 不是正画着的那一场：丢掉；换场次先清空旧清单�
   page.push(goods({ list: LIST }));
   assert.equal(page.el("goods-view").querySelectorAll(".goods-item").length, 2);
   page.push(goods({ asked: OLDER.id, state: "missing" }));
-  assert.equal(page.el("goods-status").textContent, "");
+  assert.equal(page.el("goods-status").textContent, "已生成", "别的场次的回包不画");
   page.el("recap-select").value = OLDER.id;
   page.el("recap-select").fire("change");
   assert.equal(boxHidden(page), true, "换场次马上收起");
@@ -341,13 +378,15 @@ test("asked 不是正画着的那一场：丢掉；换场次先清空旧清单�
   assert.equal(boxHidden(page), false);
 });
 
-test("发不出去：写一句断了，按钮还能点；真断线时置灰，连回来按这一场的状态放开", () => {
+test("发不出去：写一句没连接，按钮写「重试」、还能点；真断线时置灰，连回来按这一场的状态放开", () => {
   const page = openRecap();
   page.push(goods());
   page.offline();
   page.el("goods-make").click();
   assert.equal(sentOf(page, "goods_make").length, 0);
-  assert.match(page.el("goods-status").textContent, /断开/);
+  assert.equal(page.el("goods-status").textContent, "程序未连接，操作未执行");
+  assert.equal(page.el("goods-lamp").className, "lamp warn");
+  assert.equal(page.el("goods-make").textContent, "重试");
   assert.equal(page.el("goods-make").disabled, false);
   page.closeSocket();
   assert.equal(page.el("goods-make").disabled, true, "断线时置灰");
@@ -356,7 +395,8 @@ test("发不出去：写一句断了，按钮还能点；真断线时置灰，�
   assert.equal(page.el("goods-make").disabled, false, "连回来放开");
   assert.equal(sentOf(page, "goods_get").length, 2, "没发出去的，连回来再问一次");
   page.push(goods());
-  assert.equal(page.el("goods-status").textContent, "", "「断开」那句不留着");
+  assert.equal(page.el("goods-status").textContent, "未生成", "「未连接」那句不留着");
+  assert.equal(page.el("goods-make").textContent, "生成");
   page.closeSocket();
   page.fire(700);
   page.push(HELLO);
@@ -400,31 +440,32 @@ test("问清单的消息刚发出就断线：连回来再问一次，不外发�
 
 test("没有字幕、读不出记录：说明和按钮都藏起来，只留状态那一句；换成别的状态露回来", () => {
   const page = openRecap();
-  const hidden = () => ["goods-sends", "goods-make"].map((id) => page.el(id).classList.contains("hidden"));
+  const hidden = () => ["goods-sends", "goods-more", "goods-make"].map((id) => page.el(id).classList.contains("hidden"));
   for (const [state, text] of [["empty", "这场没有字幕，整理不了。"], ["missing", "读不出这场的记录。"]]) {
     page.push(goods({ state, lines: state === "empty" ? 0 : null }));
-    assert.deepEqual(hidden(), [true, true], state);
+    assert.deepEqual(hidden(), [true, true, true], state);
     assert.equal(boxHidden(page), false, state);
     assert.equal(page.el("goods-status").textContent, text);
     page.push(goods());
-    assert.deepEqual(hidden(), [false, false], state + " 之后换成 idle");
-    assert.equal(page.el("goods-status").textContent, "");
+    assert.deepEqual(hidden(), [false, false, false], state + " 之后换成 idle");
+    assert.equal(page.el("goods-status").textContent, "未生成");
   }
 });
 
-test("整理完写一句「整理好了」：新清单才写；旧清单、只成了一部分、直接打开都不写", () => {
+test("整理完写一句「整理好了」：新清单才写；旧清单、直接打开写「已生成」，只成了一部分写「部分生成」", () => {
   const page = openRecap();
   const status = () => page.el("goods-status").textContent;
   const NEWER = over({ made_at: "2026-12-24T08:00:00" });
   page.push(goods({ list: LIST }));
-  assert.equal(status(), "", "打开一场早就整理好的");
+  assert.equal(status(), "已生成", "打开一场早就整理好的");
   page.el("goods-make").click();
   page.push(goods({ state: "working", progress: { done: 1, total: 4 }, list: LIST }));
   page.push(goods({ list: LIST }));
-  assert.equal(status(), "", "回来的还是以前那份（程序重启丢了任务，或新的不如旧的全）");
+  assert.equal(status(), "已生成", "回来的还是以前那份（程序重启丢了任务，或新的不如旧的全）");
   page.push(goods({ state: "working", progress: { done: 1, total: 4 }, list: LIST }));
   page.push(goods({ list: over({ made_at: "2026-12-24T07:00:00", parts: { done: 3, total: 4 } }) }));
-  assert.equal(status(), "", "只成了一部分");
+  assert.equal(status(), "部分生成", "只成了一部分");
+  assert.equal(page.el("goods-lamp").className, "lamp warn");
   assert.match(page.el("goods-view").textContent, /没整理全：4 段里只成了 3 段。/);
   page.push(goods({ state: "working", progress: { done: 1, total: 4 }, list: LIST }));
   page.push(goods({ list: NEWER }));
@@ -438,18 +479,22 @@ test("静态页：默认藏着、标题和按钮中英都有；goods.js 在 flas
   const html = web("index.html");
   assert.match(html, /<div id="goods-box" class="goods-box hidden">/);
   assert.ok(html.includes('data-en="Product List">商品清单</h4>'));
-  assert.ok(html.includes('data-en="Make Product List">整理商品清单</button>'));
+  const make = /<button id="goods-make"[^>]*>/.exec(html)[0];
+  assert.ok(html.includes(make + "生成</button>"));
+  for (const attr of ['data-en="Create"', 'aria-label="生成商品清单"', 'data-en-aria-label="Create Product List"']) assert.ok(make.includes(attr), attr);
   assert.ok(html.indexOf('id="recap-view"') < html.indexOf('id="goods-box"'));
-  assert.ok(html.indexOf('id="goods-sends"') < html.indexOf('id="goods-make"'), "说明在按钮前面");
+  // 说明紧跟在标题、按钮那一行下面，清单在它后面；按钮的读屏说明就是它，不指到藏着的详情
+  assert.ok(html.indexOf('id="goods-make"') < html.indexOf('id="goods-sends"') && html.indexOf('id="goods-sends"') < html.indexOf('id="goods-view"'));
+  assert.ok(make.includes('aria-describedby="goods-sends"'));
+  assert.ok(!/<span id="goods-sends"[^>]*hidden/.test(html), "发给谁、要钱那句一直露着");
   assert.match(html, /<script src="\/static\/goods\.js\?v=1"><\/script>\n {2}<script src="\/static\/flash\.js/);
   const rules = web("style.css").match(/^[^\n{}]*goods-[^{}]*\{[^}]*\}/gm);
   assert.ok(rules.length >= 12);
   for (const r of rules) assert.ok(!/critical|--red|--fail|attention|animation|nowrap|#[0-9a-f]{3}/i.test(r), r);
   assert.ok(rules.some((r) => /^\.goods-box \{[^}]*overflow-wrap: anywhere/.test(r)), "整块折行：状态行里也有照抄的长字");
   assert.ok(rules.some((r) => /^\.goods-view \{[^}]*-webkit-user-select: text; user-select: text;/.test(r)), "清单的字能选中、复制");
-  // 状态行空着时只收外边距：display: none 的活动区域，后来写进去的字读屏念不出来
-  assert.ok(rules.includes("#goods-status:empty { margin-top: 0; }"));
+  // 状态空着时也不许 display: none 的活动区域，后来写进去的字读屏念不出来
   assert.ok(rules.includes(".goods-view:empty { display: none; }"));
   for (const r of rules.filter((r) => r.includes("#goods-status"))) assert.ok(!/display/.test(r), r);
-  assert.match(html, /<p id="goods-status" class="set-note" role="status"><\/p>/);
+  assert.match(html, /<span id="goods-status" class="ln-value" role="status"><\/span>/);
 });

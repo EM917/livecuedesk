@@ -40,23 +40,45 @@ function goodsClockShort(iso) {
   return m ? m[1] : null;
 }
 
-/* 按钮上面那句说明。没有句数时和 index.html #goods-sends 的初值是同一句（tests/goods.test.mjs 钉着）。
- * again 是这一场已经有一份清单：后面再接一句，再整理要重新花钱。不写「新的会换掉旧的」：新的一份整理得比旧的少时，程序留旧的
- * （app/pipeline_goods.py _keep_goods）。 */
-function goodsSendsText(lines, again) {
-  var n = goodsCount(lines);
-  var text = !n
-    ? L("整理时会把这场的字幕原文发给 Anthropic（Claude Sonnet 5.5），按用量计费。弹幕、主播账号和直播间链接不发。",
-        "Making the list sends this session’s original captions to Anthropic (Claude Sonnet 5.5), billed by usage. Comments, the streamer’s account and the live link aren’t sent.")
-    : LN(n, "整理时会把这场的字幕原文（" + goodsNum(n) + " 句）发给 Anthropic（Claude Sonnet 5.5），按用量计费。弹幕、主播账号和直播间链接不发。",
-         "Making the list sends this session’s original captions (1 line) to Anthropic (Claude Sonnet 5.5), billed by usage. Comments, the streamer’s account and the live link aren’t sent.",
-         "Making the list sends this session’s original captions (" + goodsNum(n) + " lines) to Anthropic (Claude Sonnet 5.5), billed by usage. Comments, the streamer’s account and the live link aren’t sent.");
-  if (!again) return text;
-  return text + L("", " ") + L("再整理会重新发、重新计费。", "Making it again sends and bills for everything again.");
+/* 「商品清单」下面那句说明：发给谁、要钱。一直露着，和 index.html #goods-sends 的初值是同一句（tests/goods.test.mjs 钉着）。 */
+function goodsSendsText() {
+  return L("生成时将字幕原文发送至 Anthropic，按用量计费", "Creating it sends original captions to Anthropic, billed by usage");
 }
 
-function goodsButtonText(list) {
-  return list ? L("重新整理", "Make List Again") : L("整理商品清单", "Make Product List");
+/* 那句说明的详情：发什么、哪个模型、什么不发。没有句数时第一行不带数。again 是这一场已经有一份清单：多一行，重新生成要重新花钱。
+ * 不写「新的会换掉旧的」：新的一份整理得比旧的少时，程序留旧的（app/pipeline_goods.py _keep_goods）。 */
+function goodsSendsLines(lines, again) {
+  var n = goodsCount(lines);
+  var out = [
+    !n ? L("发送：本场字幕原文", "Sent: this session’s original captions")
+       : LN(n, "发送：本场字幕原文（" + goodsNum(n) + " 句）", "Sent: this session’s original captions (1 line)",
+            "Sent: this session’s original captions (" + goodsNum(n) + " lines)"),
+    L("模型：Claude Sonnet 5.5", "Model: Claude Sonnet 5.5"),
+    L("不发送：弹幕、主播账号、直播间链接", "Not sent: comments, streamer account, live link")
+  ];
+  if (again) out.push(L("重新生成会再次发送并计费", "Creating it again sends and bills for the captions again"));
+  return out;
+}
+
+/* 上次没成功、再点一次有用的那几种：按钮写「重试」。看权限、看账单、4xx、没存下来的不算（再点多半一样，或已经做好了）。 */
+function goodsCanRetry(msg) {
+  if (!msg || msg.state !== "failed") return false;
+  var code = msg.error && typeof msg.error === "object" ? msg.error.code : null;
+  if (code === "forbidden" || code === "no_credit" || code === "save") return false;
+  if (code !== "http") return true;                    // 认不出的也算
+  var status = goodsCount(msg.error.http);
+  return !status || status >= 500;
+}
+
+/* 按钮上的字。msg 是这一场最近一次的 goods 回包（还没有是 null），unsent 是断开时点了、没发出去。能不能点只看 goodsButtonOff。 */
+function goodsButtonText(msg, unsent) {
+  if (unsent || goodsCanRetry(msg)) return L("重试", "Retry");
+  return msg && msg.list ? L("重新生成", "Create Again") : L("生成", "Create");
+}
+/* 同一颗按钮的读屏名，写全是哪样东西。 */
+function goodsButtonLabel(msg, unsent) {
+  if (unsent || goodsCanRetry(msg)) return L("重试生成商品清单", "Retry Creating Product List");
+  return msg && msg.list ? L("重新生成商品清单", "Create Product List Again") : L("生成商品清单", "Create Product List");
 }
 
 /* 按钮该不该置灰：只有这三种能点，别的（含以后新加、这里认不出的）都不能——点下去是要花钱的。 */
@@ -148,11 +170,29 @@ function goodsErrorText(error) {
   }
 }
 
-/* 按钮下面那一行。平时（idle）和整块隐藏的演示模式是空串；刚整理好（justMade，见 goodsJustMade）写一句。 */
+/* 有没有清单、每一段是不是都成了："none" / "part" / "all"。 */
+function goodsMade(list) {
+  if (!list || typeof list !== "object") return "none";
+  var done = list.parts ? goodsCount(list.parts.done) : null, total = list.parts ? goodsCount(list.parts.total) : null;
+  return done !== null && total !== null && done < total ? "part" : "all";
+}
+
+/* 「商品清单」那一行的圆点（tone 见 detail.js statusLine）。只管 idle：没有清单灰、做全绿、只成了一部分黄；别的状态先是灰。 */
+function goodsTone(msg) {
+  if (!msg || msg.state !== "idle") return "";
+  return { none: "", part: "warn", all: "on" }[goodsMade(msg.list)];
+}
+
+/* 「商品清单」那一行的状态。平时（idle）写有没有清单、做全没有；整块隐藏的演示模式是空串；刚整理好（justMade，见 goodsJustMade）写一句。 */
 function goodsStatusText(msg, justMade) {
   switch (msg && msg.state) {
     case "idle":
-      return justMade ? L("整理好了。", "The list is ready.") : "";
+      if (justMade) return L("整理好了。", "The list is ready.");
+      switch (goodsMade(msg.list)) {
+        case "none": return L("未生成", "Not created");
+        case "part": return L("部分生成", "Partly created");
+        default: return L("已生成", "Created");
+      }
     case "demo":
       return "";
     case "working": return goodsProgressText(msg.progress);
@@ -305,8 +345,8 @@ function renderGoods(doc, box, list, when) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    goodsNum, goodsClock, goodsClockShort, goodsSendsText, goodsButtonText, goodsButtonOff, goodsNothingToMake, goodsJustMade,
+    goodsNum, goodsClock, goodsClockShort, goodsSendsText, goodsSendsLines, goodsButtonText, goodsButtonLabel, goodsButtonOff, goodsNothingToMake, goodsJustMade,
     goodsProgressText,
-    goodsErrorText, goodsStatusText, goodsHeadNotes, goodsFootNotes, goodsItemMoreText, renderGoods,
+    goodsErrorText, goodsTone, goodsStatusText, goodsHeadNotes, goodsFootNotes, goodsItemMoreText, renderGoods,
   };
 }

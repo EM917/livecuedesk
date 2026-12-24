@@ -786,7 +786,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._spawn(self._publish_goods(msg.get("id")))
             return None
         elif mtype == "goods_make":
-            # 用户点了「整理商品清单」：把这一场的字幕原文发给 Anthropic。放后台跑，立刻返回
+            # 用户点了商品清单的「生成」：把这一场的字幕原文发给 Anthropic。放后台跑，立刻返回
             return self._request_goods(msg.get("id"))
         elif mtype == "dismiss_incident":
             # 提示条上的 ×：只有 DISMISSABLE_INCIDENTS 里的那几条有。只有本机页面发得出来

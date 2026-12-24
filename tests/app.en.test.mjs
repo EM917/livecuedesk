@@ -1422,7 +1422,7 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   page.push({ type: "config", transcripts: { count: 1 } });
   assert.equal(page.el("transcript-summary").textContent, "1 session");
   page.push({ type: "config", transcripts: { count: 0 } });
-  assert.equal(page.el("transcript-summary").textContent, "None yet");
+  assert.equal(page.el("transcript-summary").textContent, "None");
   assert.equal(head.getAttribute("aria-expanded"), "false");
   head.click();
   assert.equal(head.getAttribute("aria-expanded"), "true");
@@ -1431,13 +1431,29 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   page.el("transcript-export").click();
   assert.deepEqual(page.sent.filter((m) => m.type === "export_transcript"), [{ type: "export_transcript" }]);
   assert.equal(status.textContent, "Exporting…");
-  const done = "Exported 2 captions, 1 comment (Markdown, CSV and SRT files) to /app/transcripts";
-  page.push({ type: "notice", text: done, where: "transcripts" });
+  const done = "Exported 2 captions, 1 comment";
+  const more = page.el("transcript-status-more"), detail = page.el("transcript-detail"), lamp = page.el("transcript-lamp");
+  assert.equal(page.el("transcript-line").cls.includes("hidden"), false);
+  page.push({ type: "notice", text: done, where: "transcripts", tone: "on" });
+  assert.equal(lamp.className, "lamp on");
+  assert.ok(more.cls.includes("hidden"), "没有详情就没有按钮");
   assert.equal(status.textContent, done);
   assert.equal(page.el("app-version").textContent, " · " + done, "页脚那一句照旧");
   // 别处的 notice 不往这一行写
   page.push({ type: "notice", text: "Update check finished" });
   assert.equal(status.textContent, done);
+  // 换行以后的是详情：主行只写第一行，点「详情」才露；换了一句就收起
+  page.push({ type: "notice", text: "Export failed\nDetails: disk full", where: "transcripts", tone: "fail" });
+  assert.equal(status.textContent, "Export failed");
+  assert.equal(lamp.className, "lamp fail");
+  assert.equal(detail.textContent, "Details: disk full");
+  assert.equal(more.cls.includes("hidden"), false);
+  assert.ok(detail.cls.includes("hidden"));
+  assert.equal(more.getAttribute("aria-label"), "Details: Export failed");
+  more.click();
+  assert.equal(detail.cls.includes("hidden"), false);
+  page.push({ type: "notice", text: "Couldn’t open the folder\nLocation: /app/transcripts", where: "transcripts", tone: "fail" });
+  assert.ok(detail.cls.includes("hidden"));
   // 打开文件夹
   page.el("transcript-dir-btn").click();
   assert.deepEqual(page.sent.filter((m) => m.type === "open_transcripts_dir"), [{ type: "open_transcripts_dir" }]);
@@ -1445,7 +1461,7 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   page.offline();
   page.el("transcript-export").click();
   assert.equal(status.textContent,
-               "Lost connection to the local service. Reconnecting… Try again in a moment.");
+               "App not connected. Nothing was done.");
   assert.deepEqual(leftoverChinese(page), []);
 });
 

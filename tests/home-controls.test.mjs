@@ -661,7 +661,7 @@ row(51, "#transcript-head 字幕记录：记录与系统第 2 行，点了展开
   assertShown(page, "transcript-body");
 });
 
-row(52, "#transcript-export 导出最近一场：发 export_transcript", (lang) => {
+row(52, "#transcript-export 「最近一场」一行的导出：发 export_transcript", (lang) => {
   const page = homePage(lang);
   open(page, "transcript");
   assertShown(page, "transcript-export");
@@ -669,7 +669,7 @@ row(52, "#transcript-export 导出最近一场：发 export_transcript", (lang) 
   assert.deepEqual(sentOf(page, "export_transcript"), [{ type: "export_transcript" }]);
 });
 
-row(53, "#transcript-dir-btn 打开文件夹：发 open_transcripts_dir", (lang) => {
+row(53, "#transcript-dir-btn 「存储位置」一行的打开：发 open_transcripts_dir", (lang) => {
   const page = homePage(lang);
   open(page, "transcript");
   assertShown(page, "transcript-dir-btn");
@@ -704,17 +704,24 @@ row(55, "#recap-select 选择场次：回包后露出，换一场发带 id 的 r
   assert.deepEqual(sentOf(page, "recap_get").pop(), { type: "recap_get", id: OLDER.id });
 });
 
-row(56, "details.recap-product > summary（动态）商品行：这一场有闪购轮次才有，展开区里看得见", (lang) => {
+row(56, "#recap-view .dtl-btn（动态）「闪购」一行的详情：这一场有闪购轮次才有，商品都在里面，点了展开", (lang, t) => {
   const page = homePage(lang);
   open(page, "recap");
   page.push({ type: "recap", asked: "latest", list: LIST, recap: RECAP });
-  const sums = byTag(page.el("recap-view"), "summary");
-  const withClass = (name) => sums.filter((el) => String(el.className).split(" ").includes(name)).length;
-  assert.equal(withClass("recap-product-head"), RECAP.flash.products.length, "有轮次：每个商品一行");
-  assert.equal(withClass("recap-how-head"), 1, "有闪购记录：页脚有「这些数怎么算的」");
+  const view = page.el("recap-view");
+  const named = () => view.querySelectorAll(".dtl-btn").filter((el) => el.getAttribute("aria-label") === t("详情：闪购", "Details: Flash Sale"));
+  assert.equal(byTag(view, "summary").length, 0, "不用原生 details");
+  assert.equal(named().length, 1);
+  const body = view.querySelectorAll(".dtl-body").find((el) => el.getAttribute("id") === named()[0].getAttribute("aria-controls"));
+  assert.equal(body.querySelectorAll(".recap-product").length, RECAP.flash.products.length, "有轮次：每个商品一行");
+  assert.ok(body.querySelectorAll(".recap-how").length >= 1, "有闪购记录：详情里有口径");
+  assert.ok(body.classList.contains("hidden"), "默认收着");
+  named()[0].click();
+  assert.equal(named()[0].getAttribute("aria-expanded"), "true");
+  assert.equal(body.classList.contains("hidden"), false);
   assertShown(page, "recap-view");
   page.push({ type: "recap", asked: "latest", list: LIST, recap: Object.assign({}, RECAP, { flash: { has_rounds: false } }) });
-  assert.equal(byTag(page.el("recap-view"), "summary").length, 0, "没有轮次就没有");
+  assert.equal(named().length, 0, "没有轮次就没有");
 });
 
 row(59, "#disk-head 磁盘空间：记录与系统第 4 行，点开才发 disk_inventory", (lang) => {

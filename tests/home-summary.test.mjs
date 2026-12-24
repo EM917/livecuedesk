@@ -73,7 +73,7 @@ function finish(page, id = "session-new", startSec = NOW + 2, extra = {}) {
 // 每场回顾那一行里的各行：{ 行名: 值 }
 function rowValues(page) {
   const view = page.el("recap-view");
-  const ks = view.querySelectorAll(".recap-k"), vs = view.querySelectorAll(".recap-v");
+  const ks = view.querySelectorAll(".ln-name"), vs = view.querySelectorAll(".ln-value");
   return Object.fromEntries(ks.map((k, i) => [k.textContent, vs[i].textContent]));
 }
 const digits = (s) => (/\d+/.exec(s) || [null])[0];
@@ -81,17 +81,17 @@ const digits = (s) => (/\d+/.exec(s) || [null])[0];
 // ---------------------------------------------------------------- 1. 五个数和每场回顾一致
 
 const ROW_NAMES = {
-  zh: { length: "时长", heard: "声音听到", breaks: "断了几次", alerts: "违禁词报警", flash: "闪购" },
-  en: { length: "Length", heard: "Heard", breaks: "Interruptions", alerts: "Banned-term alerts", flash: "Flash Sale" },
+  zh: { length: "时长", heard: "声音接收", breaks: "中断", alerts: "违禁词报警", flash: "闪购" },
+  en: { length: "Length", heard: "Audio received", breaks: "Interruptions", alerts: "Banned-term alerts", flash: "Flash Sale" },
 };
 const CASES = [
-  ["平常的一场", {}, ["1 小时 12 分", "约 96%", "7", "5", "9"]],
+  ["平常的一场", {}, ["1 小时 12 分钟", "96%", "7", "5", "9"]],
   ["零次、零个也照写", { breaks: 0, alerts: 0, flash: { has_rounds: true, rounds: 1, sold: 1, renewals: 0, products: [] } },
-    ["1 小时 12 分", "约 96%", "0", "0", "0"]],
+    ["1 小时 12 分钟", "96%", "0", "0", "0"]],
   ["不满一小时、没有闪购记录", { duration_sec: 1800, heard: { pct: 100 }, flash: { has_rounds: false } },
-    ["30 分", "约 100%", "7", "5", "—"]],
+    ["30 分钟", "100%", "7", "5", "—"]],
   ["没有闪购记录、flash 里却带着续开 0（不是「0」，是「—」）", { flash: { has_rounds: false, renewals: 0 } },
-    ["1 小时 12 分", "约 96%", "7", "5", "—"]],
+    ["1 小时 12 分钟", "96%", "7", "5", "—"]],
 ];
 for (const lang of ["zh", "en"]) {
   for (const [name, extra, zhFigs] of CASES) {
@@ -108,8 +108,8 @@ for (const lang of ["zh", "en"]) {
       page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
       const row = rowValues(page), N = ROW_NAMES[lang];
       assert.equal(card5[0], row[N.length], "时长");
-      assert.equal(card5[1], row[N.heard], "声音听到");
-      assert.equal(card5[2], digits(row[N.breaks]), "断了几次（那一页带单位，卡片只写数）");
+      assert.equal(card5[1], row[N.heard], "声音接收");
+      assert.equal(card5[2], digits(row[N.breaks]), "中断（那一页带单位，卡片只写数）");
       assert.equal(card5[3], row[N.alerts], "违禁词报警");
       if (card5[4] === "—") assert.equal(row[N.flash], undefined, "没有闪购记录：那一页没有这一行，卡片写「—」");
       else assert.ok(row[N.flash].match(/\d+/g).includes(card5[4]), "闪购续开：那一页「续开 N 次」的 N");
@@ -202,7 +202,7 @@ test("摘要到了、回包没回来时，别的摘要（上一场的）再来�
   assert.deepEqual(asks(page), [{ type: "recap_get", id: "session-new" }]);
   const recap = recapOf("session-new", NOW + 2);
   page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
-  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
+  assert.deepEqual(figs(page), ["1 小时 12 分钟", "96%", "7", "5", "9"]);
 });
 
 test("要过、回包没回来就断线：重连后 hello 带回同一条摘要，再要一次（同一个 id），回包来了画出五个数", () => {
@@ -219,7 +219,7 @@ test("要过、回包没回来就断线：重连后 hello 带回同一条摘要�
   const recap = recapOf("session-new", NOW + 2);
   page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
   assert.ok(figures(page));
-  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
+  assert.deepEqual(figs(page), ["1 小时 12 分钟", "96%", "7", "5", "9"]);
 });
 
 test("直播中断线、断线期间这一场结束：重连的 hello 直接带着收尾状态和摘要，也出卡片并要回顾（靠记下的「播上过」）", () => {
@@ -233,7 +233,7 @@ test("直播中断线、断线期间这一场结束：重连的 hello 直接带�
   const recap = recapOf("session-new", NOW + 2);
   page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
   assert.ok(figures(page));
-  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
+  assert.deepEqual(figs(page), ["1 小时 12 分钟", "96%", "7", "5", "9"]);
 });
 
 // ---------------------------------------------------------------- 3. 摘要比回首页先到
@@ -483,8 +483,8 @@ test("不轮询（读源码）：小结卡片那一节里，recap_get 只在 ask
 // ---------------------------------------------------------------- 7. 回顾 complete 不是 true
 
 const NOTE = {
-  zh: "这场记录不全，数字只算到最后一次保存。",
-  en: "This session’s record is incomplete, so the numbers only go up to the last save.",
+  zh: "记录不完整，数据截至最后一次保存",
+  en: "Incomplete record. Data ends at the last save.",
 };
 for (const lang of ["zh", "en"]) {
   test(lang + "：回顾没有收尾记录：缺的写「—」，不写结束时间（回包里带着 ended_at 也不写），有那句说明", () => {
@@ -494,7 +494,7 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "config", recap_summary: sum("session-new", NOW + 2, { complete: false }) });
     page.push({ type: "recap", asked: "session-new", list: [], recap: recapOf("session-new", NOW + 2, {
       complete: false, duration_sec: null, flash: { has_rounds: false } }) });
-    assert.deepEqual(figs(page), ["—", lang === "en" ? "About 96%" : "约 96%", "7", "5", "—"]);
+    assert.deepEqual(figs(page), ["—", "96%", "7", "5", "—"]);
     assert.ok(page.el("sum-fig-length").classList.contains("missing"));
     assert.ok(page.el("sum-fig-renewals").classList.contains("missing"));
     assert.equal(page.el("sum-fig-breaks").classList.contains("missing"), false);
@@ -511,7 +511,7 @@ test("回顾是完整的：写开始 – 结束，说明那一句藏着；缺项
   finish(page, "session-new", NOW + 2, { heard: {}, breaks: null, alerts: null });
   assert.equal(page.el("sum-when").textContent, hhmm(NOW + 2) + " – " + hhmm(NOW + 4322));
   assert.equal(page.el("sum-note").classList.contains("hidden"), true);
-  assert.deepEqual(figs(page), ["1 小时 12 分", "—", "—", "—", "9"]);
+  assert.deepEqual(figs(page), ["1 小时 12 分钟", "—", "—", "—", "9"]);
   assert.ok(page.el("sum-fig-heard").classList.contains("missing"));
 });
 
@@ -539,8 +539,8 @@ test("每场回顾那一行开着、看着另一场：卡片的请求和回包�
   page.push({ type: "recap", asked: "session-old", list: LIST2, recap: recapOf("session-old", NOW - 7200, { breaks: 4 }) });
   const rowNow = page.el("recap-view").textContent;
   assert.notEqual(rowNow, loading);
-  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"], "那一行的回包没改卡片");
-  assert.equal(rowValues(page)["断了几次"], "4 次");
+  assert.deepEqual(figs(page), ["1 小时 12 分钟", "96%", "7", "5", "9"], "那一行的回包没改卡片");
+  assert.equal(rowValues(page)["中断"], "4 次");
   assert.equal(asks(page).filter((m) => m.id === "session-new").length, 1);
 });
 

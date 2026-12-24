@@ -3,7 +3,7 @@
 After a stream, the app can go through what the streamer said and list the products, with the prices, offers and
 claims that go with each one. Every entry comes with the streamer's own words and the time of that caption.
 
-It never runs by itself. Open **Records and System → Session Recap**, pick a session, and click **Make Product List**.
+It never runs by itself. Open **Records and System → Session Recap**, pick a session, and click **Create** next to **Product List**.
 
 ## What is sent, and to whom
 
@@ -50,7 +50,7 @@ products from a real stream has not been measured.
 ## Where it is saved
 
 The list is saved as `goods-session-….json` in the `transcripts` folder. Opening the session again shows the saved
-list and sends nothing. **Make List Again** sends the captions again, is billed again, and replaces the list, unless the
+list and sends nothing. **Create Again** sends the captions again, is billed again, and replaces the list, unless the
 new one covers less of the session than the old one.
 
 Deleting audit logs under **Storage** does not delete this file. Once a session's audit log is gone, the session no

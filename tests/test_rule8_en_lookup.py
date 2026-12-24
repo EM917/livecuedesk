@@ -243,6 +243,48 @@ def test_the_page_list_of_unusable_urls_adds_the_dns_line_once():
                           "Check your network connection and DNS settings, then try again.")
 
 
+def test_the_page_list_names_the_same_source_and_reason_only_once(monkeypatch):
+    """直播页兜底借登录、匿名各抓一遍，拿到同一个地址：界面清单只出一行，审计和终端那一句照旧记两次。"""
+    _fake_yt_dlp_module(monkeypatch)
+
+    async def no_api(_url, cookies_browser="auto"):
+        return None, False
+
+    async def no_webkit(_url, timeout=None):
+        return None, False
+
+    async def ytdlp(_url, cookies=None, browser=None, timeout=45):
+        return 1, "", "ERROR: [tiktok:live] x: The channel is not currently live"
+
+    async def page_points_home(_url, browser=None):
+        return "http://127.0.0.1:9/live.flv", False
+
+    monkeypatch.setattr(resolver, "_resolve_via_api", no_api)
+    monkeypatch.setattr(resolver, "_resolve_via_webkit", no_webkit)
+    monkeypatch.setattr(resolver, "_run_ytdlp", ytdlp)
+    monkeypatch.setattr(resolver, "_resolve_from_page", page_points_home)
+    monkeypatch.setattr(resolver, "_page_attempts", lambda _browsers: iter(["chrome", None]))
+    with pytest.raises(resolver.ResolveError) as exc:
+        run(resolver.resolve_stream_url("https://www.tiktok.com/@x/live", cookies_browser="none"))
+    row, row_en = ("直播页兜底：指向本机或局域网，出于安全考虑未连接",
+                   "live page fallback: on this computer or local network, not connected for safety")
+    assert str(exc.value.ui).endswith("\n部分流地址不可用：\n" + row) and str(exc.value.ui).count(row) == 1
+    assert en(exc.value.ui).endswith("\nSome stream URLs can’t be used:\n" + row_en)
+    assert en(exc.value.ui).count(row_en) == 1
+    assert str(exc.value).count("直播页兜底：") == 2
+
+    # 同一来源、原因不同的各留一行，先后不变
+    def dns(host):
+        return resolver.ResolveError("x", kind="network", brief=L("找不到域名 {}", "couldn’t find the host {}")
+                                     .format(host))
+
+    layer = resolver._ui_layer("直播页兜底")
+    listed = resolver._rejected_list([(layer, dns("b.example")), (layer, dns("a.example")),
+                                      (layer, dns("b.example"))])
+    assert str(listed) == ("部分流地址不可用：\n直播页兜底：找不到域名 b.example\n"
+                           "直播页兜底：找不到域名 a.example\n检查网络连接和 DNS 设置后重试。")
+
+
 def test_rejected_layer_reasons_drop_their_full_stop_in_the_list():
     """「层名：原因」清单里的原因是完整句子：英文去掉句末句号，免得和「; 」、右括号叠在一起。
     中文就是原来的 str(exc)。"""

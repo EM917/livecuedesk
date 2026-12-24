@@ -1439,10 +1439,12 @@ def _ui_reason(exc):
 
 
 def _rejected_list(rejected):
-    """界面详情里那张「部分流地址不可用」清单：每个来源一行。域名查不到的那一种，下面补一行该核对什么，
-    只补一次。审计和终端里的那一句不走这里（见 resolve_stream_url 收尾处）。"""
+    """界面详情里那张「部分流地址不可用」清单：每个来源一行。同一来源、同一原因只列一次（直播页兜底会
+    借登录、匿名各抓一遍，常拿到同一个地址）。域名查不到的那一种，下面补一行该核对什么，只补一次。
+    审计和终端里的那一句不走这里（见 resolve_stream_url 收尾处）。"""
     lines = [L("部分流地址不可用：", "Some stream URLs can’t be used:")]
-    lines += [L("{}：{}", "{}: {}").format(layer, exc.brief or _ui_reason(exc)) for layer, exc in rejected]
+    lines += dict.fromkeys(L("{}：{}", "{}: {}").format(layer, exc.brief or _ui_reason(exc))
+                           for layer, exc in rejected)
     if any(exc.kind == "network" for _, exc in rejected):
         lines.append(_CHECK_DNS)
     return L("\n", "\n").join(lines)

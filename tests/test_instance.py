@@ -203,6 +203,18 @@ def test_the_note_says_only_what_was_seen_in_both_languages(found, zh, en):
     assert str(note) == zh, "print（终端）永远是中文"
 
 
+def test_the_note_for_a_link_that_did_not_start_is_pinned_in_both_languages():
+    """main.py 测不了（import 就 execv）：从语法树里取出那一对 L()，逐字比对。"""
+    tree = ast.parse((REPO / "main.py").read_text(encoding="utf-8"))
+    pairs = [[a.value for a in n.args] for n in ast.walk(tree)
+             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "L"
+             and len(n.args) == 2 and all(isinstance(a, ast.Constant) for a in n.args)
+             and "直播间没有自动开始" in n.args[0].value]
+    assert pairs == [["程序已经开着，直播间没有自动开始。\n在那个窗口里贴上地址，点「开始翻译」。",
+                      "The app is already open, so this live link didn’t start.\n"
+                      "Paste the link in that window, then click Start."]]
+
+
 def test_an_unknown_peer_does_not_get_a_version_even_if_it_sent_one():
     """没带 X-TLT-Install 的不知道是不是这一份：不拿它的版本号说「另一份 vX」。"""
     got, plain = other_install_text(Found("u", None, "0.19.0")), other_install_text(Found("u", None, None))

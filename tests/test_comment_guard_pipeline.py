@@ -732,6 +732,21 @@ def test_notices_are_chinese_and_english_pairs_and_free_of_cause_labels():
     assert guard_notice("nope") == ""
 
 
+@pytest.mark.parametrize("code, zh, english", [
+    ("marks_corrupt", "关注名单读不出来，先从空的开始，原来的已备份",
+     "Couldn’t read your marked viewers. The list starts empty, and the old one is backed up."),
+    ("marks_unreadable", "关注名单读不出来，先从空的开始，这场的改动不会保存",
+     "Couldn’t read your marked viewers. The list starts empty, and this session’s changes won’t be "
+     "saved."),
+    ("marks_write_failed", "关注名单没存上，先记着，下次改动和停止时再存",
+     "Couldn’t save your marked viewers. They’re kept for now, and the app tries again on the next "
+     "change and when the session ends."),
+])
+def test_the_marked_list_notices_are_pinned_word_for_word(code, zh, english):
+    text = guard_notice(code)
+    assert str(text) == zh and text.en == english
+
+
 # ---- 设置与控制消息 ---------------------------------------------------------------------------
 
 def test_guard_set_persists_once_and_updates_the_state(monkeypatch, tmp_path):

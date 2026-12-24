@@ -37,6 +37,45 @@ def test_classify_ytdlp_error(err, kind, expect):
     assert expect in message
 
 
+_WORDS = {
+    "offline": ("ERROR: The channel is not currently live",
+                "连不上这个直播间，但不代表下播了。核对一下用户名，过会儿再点「开始翻译」。\n"
+                "浏览器里看得到的话，把直播间链接和浏览器里的 .flv 地址一起粘进来，中间空一格。",
+                "Couldn’t connect to this live stream, but that doesn’t mean it has ended. Check the "
+                "username, then click Start again in a little while.\n"
+                "If you can see it in your browser, paste the live link and the .flv URL from your browser "
+                "together, separated by a space."),
+    "not_found": ("ERROR: Unable to find room ID",
+                  "没找到这个直播间。核对一下用户名，或在直播间里点「分享 → 复制链接」，再粘进来。",
+                  "Couldn’t find this live stream. Check the username, or in the live stream, click "
+                  "Share > Copy link and paste it here."),
+    "login": ("ERROR: Log in to access",
+              "没能打开这个直播间，收到的回复说要登录才能看。在浏览器里登录 TikTok 再试，已经登录了就换一个直播间。",
+              "Couldn’t open this live stream. The reply said it needs a sign-in to watch. Sign in to "
+              "TikTok in your browser and try again. If you’re already signed in, try another live stream."),
+    "network": ("urlopen error timed out",
+                "连不上 TikTok。看看网络，再试一次。",
+                "Couldn’t reach TikTok. Check your network, then try again."),
+    "unknown": ("something totally unexpected",
+                "连不上这个直播间。看看主播在不在播、网络通不通、链接对不对，再试一次。",
+                "Couldn’t connect to this live stream. Check that the streamer is live, your network is "
+                "working, and the link is correct, then try again."),
+}
+
+
+@pytest.mark.parametrize("kind", sorted(_WORDS))
+def test_each_kind_of_lookup_error_is_pinned_word_for_word(kind):
+    err, zh, english = _WORDS[kind]
+    got_kind, message = _classify_ytdlp_error(err)
+    assert got_kind == kind
+    said_zh, said_en = i18n.text(message, i18n.ZH), i18n.text(message, i18n.EN)
+    if kind in ("login", "network", "unknown"):          # 后面照旧接技术细节
+        said_zh, zh_detail = said_zh.split("\n技术细节：", 1)
+        said_en, en_detail = said_en.split("\nDetails: ", 1)
+        assert zh_detail == en_detail == err
+    assert said_zh == zh and said_en == english
+
+
 def test_the_network_message_says_only_that_tiktok_was_unreachable():
     """复审（rule8-and-copy）：这一支只要报错里带 connection / timed out 就触发，对端关了连接也算，
     看不出是不是本机网络差、是不是暂时的。中文以前比英文多说了「网络连接不畅，暂时……」，

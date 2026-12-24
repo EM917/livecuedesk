@@ -554,6 +554,7 @@ def test_an_unknown_comment_id_gets_a_note_and_no_request(monkeypatch):
     assert msg["text"] == "这条没存原文，不能重译。只存最近 200 条弹幕。"
     assert en(msg["text"]) == ("No saved original for this comment, so it can’t be retranslated. Only the "
                                "latest 200 comments are kept.")
+    check_rule8(msg["text"])
 
 
 def test_a_comment_that_scrolled_out_of_the_two_hundred_is_gone(monkeypatch):
@@ -620,6 +621,7 @@ def test_a_demo_comment_gets_its_own_note_under_any_engine_and_costs_nothing(mon
                    "text": redo.note_demo()}
     assert msg["text"] == "演示弹幕不能重译。"
     assert en(msg["text"]) == "Demo comments can’t be retranslated."
+    check_rule8(msg["text"])
 
 
 def test_the_demo_stream_ids_carry_the_prefix_and_a_click_on_one_gets_the_demo_note(

@@ -2958,7 +2958,8 @@ def test_bad_session_scenarios_carry_the_stream_notices(tmp_path):
     assert stats and stats[-1]["coverage_low"] is True and stats[-1]["coverage_pct"] == 31
     quiet = built["reconnect-no-audio"]["messages"][0]["config"]
     assert quiet["incidents"]["session:no_audio"]["text"].startswith("No stream audio for 5 min.")
-    assert quiet["status"]["detail"].startswith("The same stream URL isn’t returning data.")
+    assert quiet["status"]["detail"] == ("The current stream URL isn’t returning data. The app keeps "
+                                         "retrying and looks up the stream URL again in 2 min.")
 
 
 def test_guard_scenarios_carry_the_data_the_page_needs(tmp_path):

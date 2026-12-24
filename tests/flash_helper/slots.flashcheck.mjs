@@ -945,7 +945,7 @@ await run('S4', async () => {
   {
     let holder;
     const { k, ports, r, calls } = await front('S4e-pid-slot', {}, { pre: async (k, ports) => { holder = sleeper(['--', 'launcher.mjs', '--slot=s2']); await sleep(250); fs.writeFileSync(path.join(k.root, `launcher-${ports[0]}.pid`), String(holder.pid)); } });
-    check('S4e pid 文件里的 launcher 命令行带 --slot=s2:认得出是账号乙', calls.length === 1 && calls[0].kind === 'note' && /『账号乙』/.test(calls[0].params[1]) && r.code === 0, { calls, code: r.code });
+    check('S4e pid 文件里的 launcher 命令行带 --slot=s2:认得出是账号乙', calls.length === 1 && calls[0].kind === 'note' && calls[0].params[0] === '账号已打开' && calls[0].params[1] === '当前账号为「账号乙」。切换时，在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\n窗口已关闭时，先点程序坞中的图标。' && r.code === 0, { calls, code: r.code });
     try { holder.kill('SIGKILL'); } catch {}
   }
   // S4f 两个以上账号不读 ⌥

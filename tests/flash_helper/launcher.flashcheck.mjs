@@ -3570,7 +3570,7 @@ await run('bootguard', async () => {
     const lg1 = logOf(inst);
     check('g1 运行日志有「开机守门拦下了一次」(T、开始、心跳、动手时间都写对);alerts 比放行后多出恰好一条:warn,文字就是那句中文,没有 🖥 那种「外部程序请求停止」,也没有发系统通知(notify.log 里没有这句)',
       !!told && lg1.includes(`开机守门拦下了一次:磁盘上留着上次停下(${bgIso(T)})之前的"在运行"(开始于 ${bgIso(S0)},心跳 ${bgIso(B0)}),已在页面脚本读它之前改成停(${bgIso(bgDid(mk.w))})`)
-        && !!stT && extra.length === 1 && extra[0].level === 'warn' && extra[0].text === BG_TOLD && !stT.alerts.some(a => /^🖥/.test(a.text)) && !notesOf(inst).some(n => String(n.text).includes(BG_TOLD)), { extra, notes: notesOf(inst).length, alerts: stT && stT.alerts, log: lg1.split('\n').filter(l => /开机守门/.test(l)) });
+        && !!stT && extra.length === 1 && extra[0].level === 'warn' && extra[0].text === BG_TOLD && !stT.alerts.some(a => /^🖥/.test(a.text)) && !notesOf(inst).some(n => [n.title, n.subtitle, n.text].some(t => String(t).includes(BG_TOLD))), { extra, notes: notesOf(inst).length, alerts: stT && stT.alerts, log: lg1.split('\n').filter(l => /开机守门/.test(l)) });
     check('g1 守门下岗了(读到装好脚本的页面以后),只下岗一次', nOf(lg1, '开机守门下岗:已经从装好脚本的 LIVE Manager 页面读到状态') === 1, lg1.split('\n').filter(l => /开机守门/.test(l)));
     const stL = await statusUntil(inst, s => s.last_stop && s.last_stop.how === 'boot_guard', 10000);   // 后台小改合集:守门动手以后 /status 的 last_stop
     check('g1 后台小改合集:/status 的 last_stop 是 boot_guard / launcher / null,at 是 UTC 带毫秒的 ISO', !!stL && stL.last_stop.by === 'launcher' && stL.last_stop.request_id === null && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(stL.last_stop.at), stL && stL.last_stop);
@@ -4320,12 +4320,12 @@ await run('takeover', async () => {
     const occ = await occupy(s.p2, { x: 1 });
     const L = startL(s);
     await sleep(9000 - (Date.now() - L.t0));
-    const noteBefore = notesOfS(s).filter(n => /LiveCueDesk 现在管不到闪购/.test(n.text));
+    const noteBefore = notesOfS(s).filter(n => n.title === 'LiveCueDesk 无法控制闪购' && n.text === '在闪购面板中开始或停止，连接后自动恢复。');
     await sleep(10000 - (Date.now() - L.t0));
     await occ.close();
     const st = await waitFor(async () => { const r = await req(s.p2, 'GET', '/status'); return r.status === 200 && r.json && r.json.schema === 1 ? r : null; }, Math.max(1000, 17000 - (Date.now() - L.t0)), 300);
     const aliveAt = L.exit == null, lg = logOfS(s), tok = readT(s.tokenFile);
-    check('takeover B3⑤ 发过通知以后照样每 5 秒接着试:第 9 秒前 notify.log 已有一条「LiveCueDesk 现在管不到闪购」,第 17 秒前 /status 回 200、schema 是 1,日志有「让出来了,已开起来」,密钥文件换了,launcher 全程没退出',
+    check('takeover B3⑤ 发过通知以后照样每 5 秒接着试:第 9 秒前 notify.log 已有一条「LiveCueDesk 无法控制闪购」,第 17 秒前 /status 回 200、schema 是 1,日志有「让出来了,已开起来」,密钥文件换了,launcher 全程没退出',
       noteBefore.length === 1 && !!st && aliveAt && /让出来了,已开起来/.test(lg) && !!tok && HEX.test(tok) && tok !== ORIG, { notes: noteBefore.length, st: !!st, aliveAt, tokChanged: tok !== ORIG, log: lg.slice(-400) });
   } catch (e) { check('takeover B3⑤ 没有抛异常', false, e.stack || e.message); }
   finally { killAll(); }

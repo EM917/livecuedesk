@@ -1617,7 +1617,7 @@
         return `⏹ You didn't approve publishing "${nm(g.name)}", so Auto-publish giveaways was turned off`;
       } },
     // L3322 part-5.mjs#3 reject.popup
-    { k: "msg", re: /^你没批准这个弹窗\(「(?<desc>[\s\S]*)」\),已暂停。没问题就点「继续」$/, en: (g, F) => {
+    { k: "msg", re: /^(?:你没批准这个弹窗|(?<old>你没有批准续开弹窗))\(「(?<desc>[\s\S]*)」\),已暂停。(?:没问题就点|确认没问题后点)「继续」$/, en: (g, F) => {
         const C = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
         let d = F(g.desc);
         if (C.test(d)) {
@@ -1629,6 +1629,7 @@
             d = `Pop-up "${ph(h2[1])}"${b ? ` (buttons ${ph(b[1])}${b[2] ? ')' : '…'}` : '…'}`;
           }
         }
+        if (g.old) return `You didn't approve the restart pop-up ("${d}"), so the helper paused. If everything looks right, click "▶ Resume"`;   // 旧版存下的暂停原因
         return `Paused because you didn't approve this pop-up ("${d}"). If all is well, click "▶ Resume"`;
       } },
     // L3328 part-5.mjs#4 clearApprovals

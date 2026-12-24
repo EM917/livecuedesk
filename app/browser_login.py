@@ -691,7 +691,7 @@ def _observed_heads(login):
                      "The app couldn’t tell whether you’re signed in to TikTok in {}. If you aren’t, sign in "
                      "there.")
         elif code == CANNOT_DECRYPT:
-            head = L("{} 里的 TikTok 登录没能解开。", "The TikTok sign-in in {} couldn’t be decrypted.")
+            head = L("{} 里的 TikTok 登录没能解开。", "The TikTok sign-in from {} couldn’t be decrypted.")
         elif code == KEYCHAIN_WAIT:
             head = L("读 {} 里的 TikTok 登录，没等到结果。",
                      "Reading the TikTok sign-in from {} didn’t finish in time.")

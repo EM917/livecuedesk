@@ -826,7 +826,7 @@ def test_names_in_the_store_but_nothing_decrypted_is_cannot_decrypt(monkeypatch,
     message = browser_only_message(3, {"chrome": "cannot_decrypt"})
     assert "Chrome：登录没能解开" in message
     assert "「Chrome Safe Storage」" in message and "始终允许" in message
-    assert "没有 tiktok.com 的 cookie" not in message
+    assert "没有 TikTok 的数据" not in message
     assert bl.LOGIN_STEPS not in message and "完全磁盘访问权限" not in message
     assert not any(word in _advice(message) for word in GUESSED_LABELS)
 
@@ -1034,6 +1034,8 @@ def test_fda_steps_name_the_interpreter_paths_not_the_bundle():
     assert "python3.14、python3.13" in text and "⌘⇧G" in text
     assert "完全磁盘访问权限" in text and "按 ⌘Q 退出 LiveCueDesk，再打开。" in text
     assert "TikTok Live Translator" not in text
+    # 第 3 步的「退出 LiveCueDesk」之外，哪一行都不许叫人把 LiveCueDesk 加进列表
+    assert "LiveCueDesk" not in str(text).replace(str(bl.quit_step(False)), "")
     assert not any(word in text for word in GUESSED_LABELS)
 
 
@@ -1108,8 +1110,10 @@ def test_blocked_message_and_selfcheck_row_use_the_runtime_paths(monkeypatch, tm
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: ["/opt/x/bin/python3.12"])
     message = browser_only_message(3, {"chrome": "blocked_by_system"})
     assert "「/opt/x/bin/python3.12」" in message and "TikTok Live Translator" not in message
+    assert "LiveCueDesk" not in str(message).replace(str(bl.quit_step()), "")
     row = selfcheck._browser_login_row({"chrome": "blocked_by_system"})
     assert "「/opt/x/bin/python3.12」" in row["fix"] and "TikTok Live Translator" not in row["fix"]
+    assert "LiveCueDesk" not in str(row["fix"]).replace(str(bl.quit_step()), "")
 
 
 # ---- 专家审查 I8、S2、U10：步骤分行、路径单独一行、删掉再加、权限范围、4003110 那句单独在第一行 ----
@@ -1293,7 +1297,7 @@ def test_no_login_notice_with_the_fda_steps_is_split_into_lines(monkeypatch, log
     ({"chrome": "cannot_decrypt"},
      "Chrome 里的 TikTok 登录没能解开。" + _ZH_IMPACT
      + "再点一次「开始翻译」，弹出「钥匙串」框（要访问「Chrome Safe Storage」）时，输入这台电脑的密码，点「始终允许」。",
-     "The TikTok sign-in in Chrome couldn’t be decrypted. " + _EN_IMPACT
+     "The TikTok sign-in from Chrome couldn’t be decrypted. " + _EN_IMPACT
      + " Click Start again. If a keychain dialog asks for access to “Chrome Safe Storage”, enter this "
        "computer’s password and click Always Allow."),
     ({"chrome": "error:OSError"}, "读 Chrome 里的 TikTok 登录时出错（OSError）。" + _ZH_IMPACT,

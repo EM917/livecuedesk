@@ -653,6 +653,147 @@ def test_stream_lookup_rows_say_sign_in(monkeypatch, tmp_path):
     assert not [t for t in texts if "log in" in t.lower() or "login" in t.lower()], texts
 
 
+# ---- 定稿的句子逐字认（按分支一行一条） ---------------------------------------------------------
+
+_HYMT = "本地 Hy-MT2 1.8B"
+_HYMT_EN = "Local Hy-MT2 1.8B"
+
+# (场景, 主行中, 主行英, 办法中, 办法英, 按钮中, 按钮英)。办法是 HINT 的行，HINT 是 localmodel.install_hint 的替身
+FINAL_ROWS = [
+    ("ffmpeg", "找不到 ffmpeg，收不到直播声音。",
+     "Couldn’t find ffmpeg, so the app can’t get the stream’s audio.",
+     "重开程序，会自动补装。", "Reopen the app to install it automatically.", None, None),
+    ("ffmpeg", "ffmpeg 跑不起来，收不到直播声音。", "ffmpeg won’t run, so the app can’t get the stream’s audio.",
+     "macOS 提示「无法验证开发者」的话，在「系统设置」→「隐私与安全性」里放行。还不行就用 brew install ffmpeg 装一个。",
+     "If macOS says the developer can’t be verified, allow it in System Settings > Privacy & Security. If that "
+     "doesn’t help, install it with brew install ffmpeg.", None, None),
+    ("denoise", "降噪还没下载，第一次点「开始翻译」时会自动下。",
+     "Noise reduction isn’t downloaded yet. It downloads the first time you click Start.", "", "", None, None),
+    ("denoise", "降噪用不了，背景音乐会影响识别。", "Noise reduction won’t run, so background music can affect recognition.",
+     "删掉程序文件夹里的 models/bd.rnnn，再点「开始翻译」，会重新下载。",
+     "Delete models/bd.rnnn in the app folder, then click Start. The app downloads it again.", None, None),
+    ("asr", "语音识别的组件没装好，听不了直播。",
+     "The speech recognition component isn’t installed, so the app can’t monitor streams.",
+     "重开程序，会自动补装。一直这样就反馈给开发者。",
+     "Reopen the app to install it automatically. If this keeps happening, report it to the developer.",
+     None, None),
+    ("translator", "在用 Google 免费翻译，播久了可能整段翻不出来。违禁词报警照常。",
+     "Using free Google translation. In long sessions, whole stretches may go untranslated. Banned-term alerts "
+     "still work.", HINT, HINT, "怎么换成本机翻译", "How to Translate on This Computer"),
+    ("translator", _HYMT + " 用不了，Ollama 没在运行。", _HYMT_EN + " isn’t available. Ollama isn’t running.",
+     "程序会自动打开 Ollama。一直没好，就自己打开它，再在「字幕 > 翻译引擎」里点一次「保存」。",
+     "The app opens Ollama automatically. If nothing changes, open it yourself, then click Save in Captions > "
+     "Translation Engine.", None, None),
+    ("translator", _HYMT + " 用不了，Ollama 没在运行。", _HYMT_EN + " isn’t available. Ollama isn’t running.",
+     HINT, HINT, "怎么装", "How to Install"),
+    ("translator", _HYMT + " 的模型 hy-mt2-1.8b 还没下好，字幕先显示原文，违禁词报警照常。",
+     _HYMT_EN + " needs the model hy-mt2-1.8b, which isn’t downloaded yet. Captions show the original text. "
+     "Banned-term alerts still work.",
+     "模型没在直播时会自动下载，进度在首页。不想等，就在「字幕 > 翻译引擎」里换一个引擎。",
+     "The model downloads automatically when you’re not monitoring, with progress on the home screen. Or choose "
+     "another engine in Captions > Translation Engine.", None, None),
+    ("translator", "Claude 还没有密钥。", "No API key for Claude yet.",
+     "在「字幕 > 翻译引擎」里填密钥。没有密钥就选「自动」。",
+     "Enter a key in Captions > Translation Engine. If you don’t have one, choose Automatic.", None, None),
+    ("deepl", "DeepL 能用，但译成 en 时用不了它的词表，商品名可能翻不准。",
+     "DeepL works, but its glossary isn’t used for en, so product names may be less accurate.", "", "", None, None),
+    ("deepl", "DeepL 连不上（connection reset）。", "Couldn’t connect to DeepL (connection reset).",
+     "检查密钥和网络，或者换成本地 Hy-MT2。", "Check the API key and your network, or switch to Local Hy-MT2.",
+     None, None),
+    ("deepl", "DeepL 能用，但词表没用上，商品名可能翻不准。",
+     "DeepL works, but its glossary isn’t in use, so product names may be less accurate.",
+     "词表没建成的话，2 分钟后会自动再试。", "If the glossary couldn’t be created, the app tries again in 2 minutes.",
+     None, None),
+    ("disk", "只剩 2.5 GB，装全要约 6 GB。", "Only 2.5 GB available. A full install needs about 6 GB.",
+     "腾点空间再重开。程序占了多少在「记录与系统 > 磁盘空间」里看。",
+     "Free up some space, then reopen the app. Records and System > Storage shows what the app is using.",
+     None, None),
+    ("disk", "只剩 4.2 GB，装全要约 6 GB，模型可能下不全。",
+     "Only 4.2 GB available. A full install needs about 6 GB, so models may not finish downloading.",
+     "腾点空间。", "Free up some space.", None, None),
+    ("watchlist", "违禁词表是空的，不会报警。", "The banned-term list is empty, so there won’t be any alerts.",
+     "在程序文件夹里的 banned_terms.txt 里加词，一行一个，再点「开始翻译」。",
+     "Add terms to banned_terms.txt in the app folder, one per line, then click Start.", None, None),
+    ("watchlist", "banned_terms.txt 读不出来（PermissionError），不会报警。",
+     "Couldn’t read banned_terms.txt (PermissionError), so there won’t be any alerts.",
+     "看看这个文件打不打得开，再点「停止」再「开始翻译」。", "Check that the file opens, then click Stop, then Start.",
+     None, None),
+    ("glossary", "还没有商品词表，商品名和行话可能翻错。", "No glossary yet, so product names and slang may be mistranslated.",
+     "在程序文件夹里的 glossary.txt 里加词。", "Add entries to glossary.txt in the app folder.", None, None),
+    ("resolver", "缺一个查流地址的组件（yt-dlp）。", "A component for looking up stream URLs (yt-dlp) is missing.",
+     "重开程序，会自动补装。", "Reopen the app to install it automatically.", None, None),
+    ("resolver", "没找到能读 TikTok 登录的浏览器，有的直播间在播，可能显示没开播。",
+     "No browser to read a TikTok sign-in from was found. Some live streams may show as not live.",
+     "在 Safari 或 Chrome 里登录一次 TikTok。", "Sign in to TikTok once in Safari or Chrome.", None, None),
+]
+
+
+@pytest.mark.parametrize("scenario, zh, en, zh_fix, en_fix, zh_label, en_label", FINAL_ROWS)
+def test_final_wording_of_each_row(scenario, zh, en, zh_fix, en_fix, zh_label, en_label, monkeypatch, tmp_path):
+    rows = [r for r in _rows(scenario, monkeypatch, tmp_path) if r["detail"] == zh and r["fix"] == zh_fix]
+    assert rows, (zh, zh_fix)
+    for row in rows:
+        assert row.get("fix_label") == zh_label
+        english = _english(row)
+        assert english["detail"] == en
+        assert english["fix"] == en_fix
+        assert english.get("fix_label") == en_label
+
+
+def test_final_wording_of_rows_the_scenarios_do_not_make(monkeypatch, tmp_path):
+    from app import pipeline
+
+    monkeypatch.setattr(pipeline, "DENOISE_MODEL", tmp_path / "missing.rnnn")
+    row = run(selfcheck.check_denoise(SimpleNamespace(denoise="auto"), {"checksum_mismatch": True}))
+    assert (row["detail"], row["fix"]) == ("降噪没装好，背景音乐会影响识别。",
+                                           "下次点「开始翻译」会再下一次。还是这样就反馈给开发者。")
+    assert (_english(row)["detail"], _english(row)["fix"]) == (
+        "Noise reduction isn’t installed, so background music can affect recognition.",
+        "The app downloads it again the next time you click Start. If this doesn’t change, report it to the "
+        "developer.")
+
+    row = run(selfcheck.check_watchlist(Detector(count=6, effective=0, warnings=[WARNING])))
+    assert row["detail"] == "词表里的词都匹配不上，不会报警。" + WARNING
+    assert _english(row)["detail"] == "None of the listed terms can match, so there won’t be any alerts. " + WARNING
+
+
+def test_final_wording_of_the_comments_main_lines(monkeypatch, tmp_path):
+    rows = _rows("comments", monkeypatch, tmp_path)
+    pairs = {(str(r["detail"]), _english(r)["detail"], r.get("fix_label")) for r in rows}
+    assert ("弹幕组件还没装上，看不到弹幕。字幕和违禁词报警照常。",
+            "The comments component isn’t installed yet, so comments won’t show. Captions and banned-term alerts "
+            "still work.", "怎么修") in pairs
+    assert ("弹幕组件太旧（7.0.0，要 7.0.1 以上），有时会连不上弹幕。",
+            "The comments component is out of date (7.0.0, needs 7.0.1 or later), so comments sometimes can’t "
+            "connect.", "怎么修") in pairs
+
+
+def test_final_wording_of_the_audit_log_command_line(monkeypatch, tmp_path):
+    """Mac / Linux 上写不进去：命令前面那一行。Windows 跑器上也按 posix 的那一臂认。"""
+    from app import audit
+
+    monkeypatch.setattr(audit, "LOG_DIR", Unwritable())
+    with monkeypatch.context() as mp:
+        coro = selfcheck.check_audit()
+        mp.setattr(selfcheck.os, "name", "posix")
+        row = _now(coro)
+    assert row["fix"].startswith("在「终端」里运行这条命令：\nsudo chown ")
+    assert _english(row)["fix"].startswith("Run this in Terminal:\nsudo chown ")
+    assert (row["fix_label"], _english(row)["fix_label"]) == ("怎么修", "How to Fix")
+
+
+@pytest.mark.parametrize("first, zh, en", [
+    ({}, "又查了一次，没找到要读的浏览器。", "Checked again. No browser to read was found."),
+    ({"safari": "error:x"}, "又查了一次。Safari：读取出错（x）。", "Checked again. Safari: error while reading (x)."),
+])
+def test_final_wording_of_the_check_again_notice(first, zh, en):
+    from app import browser_login as bl
+
+    notice = bl.recheck_notice(first, terminal=False)
+    assert notice == zh
+    assert i18n.text(notice, i18n.EN) == en
+
+
 # ---- G8：审计和终端与界面语言无关 ---------------------------------------------------------------
 
 def test_selfcheck_audit_and_terminal_do_not_depend_on_the_ui_language(monkeypatch, tmp_path,

@@ -198,7 +198,7 @@ def test_readable_without_a_sign_in_turns_the_notice_into_the_sign_in_kind(monke
     # 上一次解析里「后面几步借用了 Chrome」那一句不接过来：那次解析里 Safari 是系统拒绝读取，「Safari 读得到、没登录」
     # 是刚才重查看到的。拼在一起就成了「同一次解析里」从来没出现过的组合
     assert "这次用了" not in shown["text"]
-    assert "same lookup" not in i18n.render(shown["text"], i18n.EN)
+    assert "This time the app used" not in i18n.render(shown["text"], i18n.EN)
     assert notices(server)[-1] == "能读 Safari 了，里面没有 TikTok 登录。去 Safari 登录一下。"
 
 

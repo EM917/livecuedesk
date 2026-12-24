@@ -8,6 +8,7 @@ import pathlib
 import re
 from types import SimpleNamespace
 
+import aiohttp
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
@@ -561,7 +562,7 @@ def test_a_session_beyond_the_limit_says_where_it_stopped(key, monkeypatch):
 def test_the_split_never_loses_or_loops_on_a_huge_line():
     lines = lines_of([("es", "y" * (G.CHUNK_CHARS * 2), None)] * 3)
     parts, until = G.chunks(lines)
-    assert [[l.n for l in p] for p in parts] == [[1], [2], [3]] and until is None
+    assert [[line.n for line in p] for p in parts] == [[1], [2], [3]] and until is None
     assert G.chunks([]) == ([], None)
 
 
@@ -670,20 +671,30 @@ def test_a_second_try_can_succeed(key):
     assert run(make_pipeline(), fake, MAKE)[-1]["state"] == "idle" and len(fake.seen) == 2
 
 
-def test_no_answer_in_time_and_no_connection(key, monkeypatch):
+def test_no_answer_in_time(key, monkeypatch):
     write_session()
-    monkeypatch.setattr(G, "TIMEOUT_SEC", 0.05)
+    monkeypatch.setattr(G, "TIMEOUT_SEC", 0.5)
 
     async def slow(_body=None):
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(2)
         return message([GOOD])
     fake = Fake(slow)
     assert run(make_pipeline(), fake, MAKE)[-1]["error"] == {"code": "timeout", "http": None}
     assert len(fake.seen) == 1, "超时的不再问：对方可能已经在计费"
 
-    async def nobody():
-        return await G.make(SID, lines_of(), KEY, url="http://127.0.0.1:9/v1/messages")
-    assert asyncio.run(nobody()) == (None, {"code": "offline", "http": None})
+
+def test_no_connection(key, monkeypatch):
+    """不真的去连没人听的端口：Windows 上要重试约 2 秒才被拒（见 tests/test_flash_sale_http.py）。"""
+    class Refused:
+        async def __aenter__(self):
+            raise aiohttp.ClientConnectorError(SimpleNamespace(host="127.0.0.1", port=9, ssl=False), OSError("refused"))
+
+        async def __aexit__(self, *_exc):
+            return False
+    asked = []
+    monkeypatch.setattr(aiohttp.ClientSession, "post", lambda self, url, **_kw: asked.append(url) or Refused())
+    assert asyncio.run(G.make(SID, lines_of(), KEY)) == (None, {"code": "offline", "http": None})
+    assert asked
 
 
 def test_part_of_a_session_is_kept_and_counted(key, monkeypatch):

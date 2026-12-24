@@ -380,7 +380,7 @@ def test_every_selfcheck_row_reads_as_english(scenario, monkeypatch, tmp_path):
             assert not UNFILLED.search(en[key]), (scenario, key, en[key])
             assert "  " not in en[key].strip(), (scenario, key, en[key])    # 拼接处没有多空格
         # 两种行多带键，别的行、别的情况都只有这四个键：
-        # - recheck：「浏览器登录态」那一行带「完全磁盘访问权限」那几步时多出来的布尔键（页面画「我加好了，再查一次」），
+        # - recheck：「浏览器登录态」那一行带「完全磁盘访问权限」那几步时多出来的布尔键（页面画「重新检查」），
         #   不是文字，英文界面上不用换。fda：同一行在 macOS 上多出来的 {按钮: 那一行}，只跟着 recheck 出现，
         #   那几行是文字，也得是英文
         # - action / size_mb / busy：「语音识别」一行模型还没下全时多带「现在下载」那一下（app/selfcheck.py _check）
@@ -794,8 +794,10 @@ def test_final_wording_of_the_audit_log_command_line(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("first, zh, en", [
-    ({}, "又查了一次，没找到要读的浏览器。", "Checked again. No browser to read was found."),
-    ({"safari": "error:x"}, "又查了一次。Safari：读取出错（x）。", "Checked again. Safari: error while reading (x)."),
+    ({}, "未找到可用的浏览器", "No supported browser found"),
+    ({"safari": "error:x"}, "已重新检查：Safari：读取出错（x）", "Checked again: Safari: error while reading (x)"),
+    ({"safari": "no_browser_data"}, "已重新检查：Safari：未找到浏览器数据\n在 Safari 中登录 TikTok。",
+     "Checked again: Safari: no browser data found\nSign in to TikTok in Safari."),
 ])
 def test_final_wording_of_the_check_again_notice(first, zh, en):
     from app import browser_login as bl

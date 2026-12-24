@@ -815,7 +815,7 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
         # 看不出登没登录：叫人去看一下。只加在这一行，不进 steps_text
         look = L("去 {} 看一下有没有登录 TikTok。", "Open {} and check whether you’re signed in to TikTok.").format(
             names(b for b, c in observed.items() if c == bl.READABLE))
-        fix = (look + L("", " ") + fix) if codes & {bl.CANNOT_DECRYPT, bl.KEYCHAIN_WAIT} else look
+        fix = (look + L("\n", "\n") + fix) if codes & {bl.CANNOT_DECRYPT, bl.KEYCHAIN_WAIT} else look
     row = _check(name, WARN, detail, fix, fix_label=L("怎么开", "How to Fix") if blocked else None)
     if blocked:
         row["recheck"] = True

@@ -59,13 +59,13 @@ against the interpreter file's path (measured 2026-09-17 on macOS 27: the TCC
 log shows `identifier_type=Path` with a `python3.x` path and never mentions the
 bundle). The notice at the top of the window after you click Start, the error
 message, and this row (when no browser has a TikTok sign-in) print the exact
-path(s) for your machine. Three steps: 1. click Open Full Disk Access
+path(s) for your machine. Three steps: 1. click Open System
 Settings, which opens System Settings → Privacy & Security → Full Disk Access;
 2. click Show Python in Finder, drag the selected file into the list, and
 switch the new entry on, once for each path shown (the list shows the entry as
 `python3.x`, not under the app's name); 3. press ⌘Q to quit the app completely
 and reopen it. The two buttons sit next to steps 1 and 2 on the notice (click
-How to Fix) and on this row, on a Mac only. They run `open` on the Full
+Allow) and on this row, on a Mac only. They run `open` on the Full
 Disk Access page and `open -R` on the interpreter path shown, nothing else: the
 app never changes the setting itself. Only if you start the app from a terminal
 (for example with Start.command), click Show Terminal in Finder and drag

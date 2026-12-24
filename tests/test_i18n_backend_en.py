@@ -246,15 +246,16 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     assert watchlist.startswith("1 entry active. “re:perdí \\d+ kilos” (line 2) never matches: "
                                 "Change “í” to [ií]"), watchlist
     assert "“¡¿!” (line 4) isn’t active" in watchlist, watchlist
-    assert shown["login-none"]["fix"] == "Sign in to TikTok once in Safari or Chrome."
+    assert shown["login-none"]["fix"] == "Sign in to TikTok in Safari or Chrome, then try again."
     blocked = shown["login-blocked"]
     assert blocked["detail"] == ("Can’t read Chrome. macOS hasn’t given the app access. Safari: no TikTok sign-in "
                                  "found. Only streams that need a sign-in use this."), blocked
     assert blocked["fix_label"] == "How to Fix"
-    assert blocked["fix"].startswith("Turn on Full Disk Access for Python:\n1. Open System Settings > Privacy & "
+    assert blocked["fix"].startswith("This access applies to Python, so other scripts it runs can also read "
+                                     "protected data. Turn it off when no longer needed.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & "
                                      "Security > Full Disk Access.\n")
     assert "“{}”".format(FDA_PATH) in blocked["fix"]
-    assert blocked["fix"].endswith("\nSign in to TikTok once in Safari or Chrome.")
+    assert blocked["fix"].endswith("\nSign in to TikTok in Safari or Chrome, then try again.")
     assert shown["login-ok"]["detail"] == "Chrome: found a TikTok sign-in"
     refused = shown["login-first-refused"]
     assert refused["level"] == "warn" and refused["recheck"] is True
@@ -273,7 +274,7 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
 
 
 def _failing_rows(monkeypatch):
-    """三种真的 fail 行：找不到 ffmpeg（有 fix）、探测硬件出错（没有 fix，提示条改用 detail）、
+    """三种真的 fail 行：找不到 ffmpeg（有 fix）、探测硬件出错（没有 fix，提示条只有 detail）、
     违禁词表为空。"""
     from app import ffmpeg_bin, hwdetect, selfcheck
 
@@ -306,15 +307,17 @@ def test_the_selfcheck_banner_is_built_from_real_check_names_and_fixes(
         return [m["text"] for m in results[lang][2]
                 if m.get("id") == Pipeline.SELFCHECK_INCIDENT and m.get("level") != "clear"]
 
+    see = ("停止监听后，可在「记录与系统 > 启动自检」中查看。",
+           "After you click Stop, see Records and System > Startup Check.")
     assert banners(i18n.EN) == [
-        "Startup Check: Audio (ffmpeg) isn’t working. Reopen the app to install it automatically.",
-        "Startup Check: Speech Recognition isn’t working. Couldn’t detect the hardware: sysctl "
-        "failed",
-        "Startup Check: 3 items aren’t working (Audio (ffmpeg), Speech Recognition, Banned-Term "
-        "List)"]
-    assert banners(i18n.ZH) == ["自检：音频组件 ffmpeg 未生效——重开程序，会自动补装。",
-                                "自检：语音识别 未生效——硬件探测失败：sysctl failed",
-                                "自检：3 项未生效（音频组件 ffmpeg、语音识别、违禁词表）"]
+        "Audio (ffmpeg) unavailable\nCouldn’t find ffmpeg, so the app can’t get the stream’s audio.\n"
+        "Reopen the app to install it automatically.\n" + see[1],
+        "Speech Recognition unavailable\nCouldn’t detect the hardware: sysctl failed\n" + see[1],
+        "Startup Check: 3 issues\nAudio (ffmpeg), Speech Recognition, Banned-Term List\n" + see[1]]
+    assert banners(i18n.ZH) == [
+        "音频组件 ffmpeg不可用\n找不到 ffmpeg，收不到直播声音。\n重开程序，会自动补装。\n" + see[0],
+        "语音识别不可用\n硬件探测失败：sysctl failed\n" + see[0],
+        "启动自检：3 项异常\n音频组件 ffmpeg、语音识别、违禁词表\n" + see[0]]
 
 
 @pytest.mark.parametrize("login", [

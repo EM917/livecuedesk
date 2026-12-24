@@ -200,7 +200,7 @@ row(15, ".incident-close（动态，×）：点了发 dismiss_incident id、ts",
   assert.deepEqual(sentOf(page, "dismiss_incident"), [{ type: "dismiss_incident", id: "login-unreadable", ts: 1 }]);
 });
 
-row(16, ".incident-recheck（动态）我加好了，再查一次：点了发 recheck_browser_login", (lang) => {
+row(16, ".incident-recheck（动态）重新检查：点了发 recheck_browser_login", (lang) => {
   const page = homePage(lang);
   page.push(Object.assign({ text: "demo\nstep", recheck: true }, INCIDENT));
   const b = page.el("incident-bar").querySelector(".incident-recheck");
@@ -428,7 +428,7 @@ row(32, ".sc-fda（动态）自检里的完全磁盘访问按钮：展开启动�
   assert.deepEqual(page.sent.filter((m) => /^(open_fda_settings|reveal_python)$/.test(m.type)), [{ type: "open_fda_settings" }, { type: "reveal_python" }]);
 });
 
-row(33, ".sc-recheck（动态）自检里的「再查一次」：点了发 recheck_browser_login", (lang) => {
+row(33, ".sc-recheck（动态）自检里的「重新检查」：点了发 recheck_browser_login", (lang) => {
   const page = homePage(lang, { selfcheck: CHECKS([BROWSER_ROW]) });
   open(page, "selfcheck");
   const b = page.el("sc-list").querySelector(".sc-recheck");

@@ -191,22 +191,22 @@ def _fail(name, fix):
     return {"name": name, "level": "fail", "detail": L("详情", "Details"), "fix": fix}
 
 
-def test_one_failed_check_in_english_is_the_name_and_the_fix():
+def test_one_failed_check_in_english_is_the_name_the_detail_and_the_fix():
     fails = [_fail(L("人声降噪", "Noise Reduction"), L("重启程序后再试", "Restart the app and try again."))]
     text = Pipeline._selfcheck_incident_text(fails)
-    assert text == "自检：人声降噪 未生效——重启程序后再试"
-    assert i18n.render(text, EN) == ("Startup Check: Noise Reduction isn’t working. Restart the "
-                                     "app and try again.")
+    assert text == "人声降噪不可用\n详情\n重启程序后再试\n停止监听后，可在「记录与系统 > 启动自检」中查看。"
+    assert i18n.render(text, EN) == ("Noise Reduction unavailable\nDetails\nRestart the app and try again.\n"
+                                     "After you click Stop, see Records and System > Startup Check.")
     assert_rule8_clean(i18n.render(text, EN))
 
 
-def test_several_failed_checks_in_english_are_a_count_and_the_names():
+def test_two_failed_checks_in_english_are_the_names():
     fails = [_fail(L("人声降噪", "Noise Reduction"), ""),
              _fail(L("语音识别", "Speech Recognition"), "")]
     text = Pipeline._selfcheck_incident_text(fails)
-    assert text == "自检：2 项未生效（人声降噪、语音识别）"
-    assert i18n.render(text, EN) == ("Startup Check: 2 items aren’t working (Noise Reduction, "
-                                     "Speech Recognition)")
+    assert text == "人声降噪、语音识别不可用\n停止监听后，可在「记录与系统 > 启动自检」中查看。"
+    assert i18n.render(text, EN) == ("Noise Reduction, Speech Recognition unavailable\n"
+                                     "After you click Stop, see Records and System > Startup Check.")
     assert_rule8_clean(i18n.render(text, EN))
 
 

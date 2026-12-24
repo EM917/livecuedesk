@@ -32,13 +32,23 @@ class ResolveError(RuntimeError):
     login：这次解析里借各浏览器 TikTok 登录时看到的结果，{浏览器: 代码}（代码见
     app/browser_login.py）。上层拿它给中控写「能照做的一步」，不用去解析错误文本。
     只有代码，没有 cookie 的值。
+
+    ui：界面上换一种写法时的那一份（第一行主行，换行后是详情），用 ui_text 取。异常自己的文字照旧进审计
+    （resolve 那条的 message）和终端，不跟着界面改。
     """
 
-    def __init__(self, message, kind="unknown", status=None, login=None):
+    def __init__(self, message, kind="unknown", status=None, login=None, ui=None):
         super().__init__(message)
         self.kind = kind
         self.status = status
         self.login = dict(login or {})
+        self.ui = ui
+
+
+def ui_text(exc):
+    """解析失败在界面上显示的字：给了 ui 的用 ui，没给的就是异常自己的文字。"""
+    ui = getattr(exc, "ui", None)
+    return of(exc) if ui is None else ui
 
 
 _DIRECT_RE = re.compile(r"\.(flv|m3u8)(\?|$)", re.IGNORECASE)
@@ -1021,6 +1031,7 @@ async def probe_room_status(url):
 
 
 # 各种办法都没拿到、也没有一条确认下播时说的话。不说「下播了」
+# 这一份进审计和终端，字不动；界面上显示的是下面的 _NOT_ENDED_UI
 _NOT_ENDED = L(
     "连不上这个直播间，但不代表下播了。核对一下用户名，过会儿再点「开始翻译」。\n"
     "浏览器里看得到的话，把直播间链接和浏览器里的 .flv 地址一起粘进来，中间空一格。",
@@ -1028,6 +1039,13 @@ _NOT_ENDED = L(
     "username, then click Start again in a little while.\n"
     "If you can see it in your browser, paste the live link and the .flv URL from your browser "
     "together, separated by a space.")
+_NOT_ENDED_UI = L(
+    "无法连接直播间\n"
+    "直播不一定已结束。核对用户名，稍后重试。\n"
+    "浏览器中可以观看时，将直播间链接与 .flv 地址一起粘贴，以空格分隔。",
+    "Can’t connect to live stream\n"
+    "The stream may still be live. Check the username and try again later.\n"
+    "If it plays in your browser, paste the live link and the .flv URL together, separated by a space.")
 
 
 def _classify_ytdlp_error(err_text):
@@ -1814,25 +1832,29 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
         if tail:
             print("[错误] yt-dlp: " + " | ".join(tail))    # 英文原始输出只进终端
         kind, message = _classify_ytdlp_error(err_text)
+        ui = None                          # 界面上另有写法的才给（ResolveError.ui）
         # yt-dlp 把「提取器被挡」也说成「未开播」。我们已经把每条路都走过了，
         # 而没有任何一条**确认**过房间结束，所以不能替它下这个断言。
         if kind == "offline":
             # 只说做了什么、看到什么、能做什么。不说「多半是被挡了」——我们不知道。
             # 先让人核对用户名：10-26 一场里用户名少打了一个字母，各层都只说「没找到 / 没在播」。
             # 这只是一个能做的检查，不是在说原因。
-            kind, message = "unknown", _NOT_ENDED
+            kind, message, ui = "unknown", _NOT_ENDED, _NOT_ENDED_UI
         if browser_only is not None:
             # 接口早就说了「不给程序」，后面各层也都没拿到：把这个明确的原因
             # 传上去，上层据此隔一会儿自动重试，而不是当成普通失败
-            kind, message = "browser_only", of(browser_only)
+            kind, message, ui = "browser_only", of(browser_only), None
         if rejected:
-            message += L("（另有拿到的地址没过安全校验：{}）",
+            unsafe = L("（另有拿到的地址没过安全校验：{}）",
                          " (Other stream URLs were found but failed the safety check: {})").format(
                 L("；", "; ").join(L("{}：{}", "{}: {}").format(layer, _ui_reason(exc))
                                   for layer, exc in rejected))
+            message += unsafe
+            if ui is not None:
+                ui += L("\n", "\n") + unsafe
             if kind == "unknown" and any(exc.kind == "network" for _, exc in rejected):
                 kind = "network"          # DNS 解析失败：可重试，别当成谜之失败
-        raise ResolveError(message, kind=kind, login=_LOGIN_OBS.get())
+        raise ResolveError(message, kind=kind, login=_LOGIN_OBS.get(), ui=ui)
     lines = [line.strip() for line in out.splitlines() if line.strip()]
     if not lines:
         # 退出码 0 但没有任何输出：我们不知道发生了什么，不能替它说「下播了」

@@ -1,8 +1,8 @@
-// 「再查一次」（web/app.js recheckButton / sendRecheck；后端 app/pipeline.py _recheck_browser_login）。
+// 「重新检查」（web/app.js recheckButton / sendRecheck；后端 app/pipeline.py _recheck_browser_login）。
 //
 // 2026-10-29 新 Mac 上，中控照着「完全磁盘访问权限」那几步做完，在点「开始翻译」之前没有任何地方告诉他成没成。
 // 这里在假 DOM 里把桌面页跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍：
-//   * 「没有读到 TikTok 登录」那条带 recheck 时，点开「怎么开」，那几步最后有这颗按钮；不带的没有；只有一行的接在字后面；
+//   * 「没有读到 TikTok 登录」那条带 recheck 时，点开「授权」，那几步最后有这颗按钮；不带的没有；只有一行的接在字后面；
 //   * 自检「浏览器登录态」那一行带 recheck 时，那几步下面有这颗按钮；
 //   * 点了发 {type: "recheck_browser_login"}，不带别的字段；
 //   * 页面上有这颗按钮时，离开窗口再回来（blur→focus、visibilitychange）自动发一次，带 auto；两次之间至少隔 5 秒；
@@ -19,15 +19,15 @@ import { runDesktop, leftoverChinese } from "./desktop-dom.mjs";
 const style = readFileSync(new URL("../web/style.css", import.meta.url), "utf8");
 const ID = "login-unreadable";
 
-// 样例照 app/browser_login.py no_login_notice 的样子抄（虚构路径）：第一行只说读不到、系统没给权限
+// 样例照 app/browser_login.py no_login_notice 的样子抄（虚构路径）：第一行只说读不到哪个浏览器
 const TEXT = {
   zh: {
-    notice: "读不到 Safari 里的 TikTok 登录，系统没给权限。\n要登录才能看的直播间可能连不上，别的照常。\n" +
-      "1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n" +
-      "2. 点「+」，按 ⌘⇧G，粘贴下面的路径，回车，点「打开」，再打开它的开关：\n" +
-      "「/opt/demo/bin/python3.13」\n列表里它叫 python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，再打开。",
-    signIn: "Safari 里没有 TikTok 登录，去登录一下。要登录才能看的直播间可能连不上，别的照常。",
-    again: "再查一次", more: "怎么开", label: "怎么开",
+    notice: "无法读取 Safari 登录信息\n需要登录的直播间可能无法连接，其他直播间不受影响。\n" +
+      "1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n" +
+      "2. 点「+」，按 ⌘⇧G，粘贴以下路径并回车，点「打开」，然后打开开关：\n" +
+      "「/opt/demo/bin/python3.13」\n在列表中显示为 python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，然后重新打开。",
+    signIn: "Safari 中未找到 TikTok 登录\n在 Safari 中登录 TikTok 后重试。\n需要登录的直播间可能无法连接，其他直播间不受影响。",
+    again: "重新检查", more: "授权", label: "怎么开",
     row: { name: "浏览器登录态", level: "warn", detail: "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。",
            fix: "1. …\n2. …", recheck: true, fix_label: "怎么开" },
     okRow: { name: "浏览器登录态", level: "ok", detail: "Safari：读到了 TikTok 登录", fix: "" },
@@ -40,13 +40,13 @@ const TEXT = {
     oneWarning: "通过 · 1 项提醒",
   },
   en: {
-    notice: "Can’t read your TikTok sign-in from Safari. macOS hasn’t given the app access.\n" +
+    notice: "Can’t read Safari sign-in\n" +
       "Streams that need a sign-in may not connect. Other streams work as usual.\n" +
       "1. Open System Settings > Privacy & Security > Full Disk Access.\n" +
       "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch:\n" +
       "“/opt/demo/bin/python3.13”\nIn the list it’s called python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.",
-    signIn: "No TikTok sign-in found in Safari. Sign in there. Streams that need a sign-in may not connect. Other streams work as usual.",
-    again: "Check Again", more: "How to Fix", label: "How to Fix",
+    signIn: "No TikTok sign-in found in Safari\nSign in to TikTok in Safari, then try again.\nStreams that need a sign-in may not connect. Other streams work as usual.",
+    again: "Check Again", more: "Allow", label: "How to Fix",
     row: { name: "Browser Login", level: "warn", detail: "Can’t read Chrome, Safari. macOS hasn’t given the app access. Only streams that need a sign-in use this.",
            fix: "1. …\n2. …", recheck: true, fix_label: "How to Fix" },
     okRow: { name: "Browser Login", level: "ok", detail: "Safari: found a TikTok sign-in", fix: "" },
@@ -75,30 +75,30 @@ const selfcheck = (page, checks) => page.push({ type: "selfcheck", checks, summa
 for (const lang of ["zh", "en"]) {
   const W = TEXT[lang];
 
-  test(lang + "：系统拒绝读取那条持续提示，「再查一次」在详情最后，主行只有「怎么开」；点了发 recheck_browser_login", () => {
+  test(lang + "：系统拒绝读取那条持续提示，「重新检查」在详情最后，主行只有「授权」；点了发 recheck_browser_login", () => {
     const page = runDesktop(lang);
     hello(page);
     incident(page, { text: W.notice, recheck: true });
     const s = span(page);
     const more = button(s, "banner-more");
     const again = button(s, "incident-recheck");
-    assert.ok(more, "换行以后收着，有「怎么开」");
-    assert.ok(again, "有「再查一次」");
+    assert.ok(more, "换行以后收着，有「授权」");
+    assert.ok(again, "有「重新检查」");
     assert.equal(more.textContent, W.more);
     assert.equal(again.textContent, W.again);
     assert.equal(again.tagName, "BUTTON");
     const rest = button(s, "incident-rest");
     assert.equal(shown(rest), false, "其余几行折着");
     const kids = s.children;
-    assert.ok(kids.indexOf(more) < kids.indexOf(rest), "「怎么开」接在第一行的字后面");
-    assert.equal(rest.lastChild, again, "「再查一次」在那几步最后");
+    assert.ok(kids.indexOf(more) < kids.indexOf(rest), "「授权」接在第一行的字后面");
+    assert.equal(rest.lastChild, again, "「重新检查」在那几步最后");
     again.click();
     assert.deepEqual(rechecks(page), [{ type: "recheck_browser_login" }], "手点的不带 auto，也不带别的字段");
     // 展开、收起不影响这颗按钮
     more.click();
     assert.ok(button(span(page), "incident-recheck"));
     // 只有一行、又带 recheck 的：没有详情可放，接在字后面
-    incident(page, { text: W.signIn, recheck: true });
+    incident(page, { text: W.signIn.split("\n")[0], recheck: true });
     assert.equal(button(span(page), "banner-more"), null);
     assert.equal(span(page).lastChild, button(span(page), "incident-recheck"));
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
@@ -123,7 +123,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(button(span(page), "incident-recheck").textContent, W.again);
   });
 
-  test(lang + "：自检「浏览器登录态」那一行带那几步时，下面有「再查一次」", () => {
+  test(lang + "：自检「浏览器登录态」那一行带那几步时，下面有「重新检查」", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
     selfcheck(page, [W.row]);
@@ -156,7 +156,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(fix, "带那几步");
     assert.ok(fix.textContent.startsWith(W.refusedRow.fix), fix.textContent);
     const again = button(fix, "sc-recheck");
-    assert.ok(again, "那几步下面有「再查一次」");
+    assert.ok(again, "那几步下面有「重新检查」");
     assert.equal(again.textContent, W.again);
     for (const other of [page.el("sc-list").children[0], page.el("sc-list").children[2]]) {
       assert.equal(button(other, "sc-fix"), null, "通过的行不带步骤");
@@ -255,7 +255,7 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样式：持续提示里的「再查一次」用这一条的字色加下划线（橙底、红底上的蓝字对比不够）", () => {
+test("样式：持续提示里的「重新检查」用这一条的字色加下划线（橙底、红底上的蓝字对比不够）", () => {
   assert.match(style, /\.incident \.incident-recheck \{[^}]*color: inherit;[^}]*text-decoration: underline;/);
   assert.match(style, /\.sc-item \.sc-fix \.sc-recheck \{[^}]*display: block;/);
 });

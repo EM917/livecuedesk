@@ -7,6 +7,7 @@ viewer、selfcheck、disk）带着设置、路径、含 token 的链接。写成
 """
 import json
 from contextlib import nullcontext
+from types import SimpleNamespace
 
 import pytest
 

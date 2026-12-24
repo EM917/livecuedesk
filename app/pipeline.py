@@ -193,6 +193,10 @@ def _accepts_urgent(stop):
         return False
 
 
+# 提示类文字按行拼：第一行主行，换行后都是详情（web/app.js foldLines、app/viewer.py main_line）
+LINE_BREAK = L("\n", "\n")
+
+
 def browser_only_message(retries, login=None, first=None):
     """解析以 kind=browser_only 收场时给中控的话。first 是登录优先那一步要读的浏览器
     （resolver._login_first_browsers；见 browser_login.fda_needed），不知道是 None。
@@ -719,7 +723,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if getattr(self, "updater", None) is not None:
                 return self.updater.check_and_notify(delay=0, manual=True)
         elif mtype == "recheck_browser_login":
-            # 「我加好了，再查一次」（持续提示和自检「浏览器登录态」那一行上的按钮）：不读别的字段，auto 只决定结果
+            # 「重新检查」（持续提示和自检「浏览器登录态」那一行上的按钮）：不读别的字段，auto 只决定结果
             # 没变时发不发 notice。放后台跑、立刻返回。只有本机页面发得出来：手机入站只认 retranslate，浮窗页只读
             self._spawn(self._recheck_browser_login(auto=msg.get("auto") is True))
             return None
@@ -1546,7 +1550,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         中控必须看到，刷新页面也还在。key 以 "session:" 开头的只属于这一场，下一场
         开始时自动清掉；其余的一直留到发出 clear。文字只写观察到的事实和能做的事。
 
-        recheck=True：这一条的第一行带「我加好了，再查一次」（web/app.js），点了发 recheck_browser_login。眼下只有
+        recheck=True：这一条的详情最后带「重新检查」（web/app.js），点了发 recheck_browser_login。眼下只有
         「没有读到 TikTok 登录」那条在系统拒绝读取时带（_sync_login_incident）。不带时消息和以前逐字节相同。
         fda（{按钮: 那一行}，browser_login.fda_button_lines）：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面，
         同一条在 macOS 上带（_sync_login_incident）；页面点了发 open_fda_settings 等（_open_fda）。"""
@@ -2249,16 +2253,25 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     @staticmethod
     def _selfcheck_incident_text(fails):
-        """只写观察到的事实（哪项没生效）和能做的事（fix），不猜原因（规则八同样的道理）。
-        单项时把 fix 带上——顶栏这时候就是最直接的求助入口；多项时只报数量和名字，
-        堆上每一项的 fix 会超出一条提示能读完的长度，细节留给「记录与系统 > 启动自检」那一行的明细。"""
+        """只写观察到的事实（哪项不可用）和能做的事，不猜原因（规则八同样的道理）。第一行是主行，换行后是详情。
+        单项时详情带上那一行的说明和办法——顶栏这时候就是最直接的求助入口；那一行自己有展开步骤的（带按钮字）只接
+        说明，步骤到那一行去看。多项时不堆每一项的办法：两项主行写名字，三项以上主行写数、名字在详情里。
+        最后都指到「记录与系统 > 启动自检」：直播中首页藏着，停下来才看得到。"""
+        names = L("、", ", ").join(c.get("name") for c in fails)
+        lines = [L("{}不可用", "{} unavailable").format(names)]
         if len(fails) == 1:
             c = fails[0]
-            return L("自检：{} 未生效——{}", "Startup Check: {} isn’t working. {}").format(
-                c.get("name"), c.get("fix") or c.get("more") or c.get("detail"))
-        names = L("、", ", ").join(c.get("name") for c in fails)
-        return L("自检：{} 项未生效（{}）",
-                 "Startup Check: {} items aren’t working ({})").format(len(fails), names)
+            if c.get("more_label") or c.get("fix_label"):
+                lines.append(c.get("detail"))
+            elif c.get("more"):
+                lines.append(c["more"])
+            else:
+                lines += [c.get("detail"), c.get("fix")]
+        elif len(fails) > 2:
+            lines = [L("启动自检：{} 项异常", "Startup Check: {} issues").format(len(fails)), names]
+        lines.append(L("停止监听后，可在「记录与系统 > 启动自检」中查看。",
+                       "After you click Stop, see Records and System > Startup Check."))
+        return LINE_BREAK.join(line for line in lines if line)
 
     def _audit_selfcheck(self, checks, summary):
         """自检结论写进本场审计：第一次整份写，之后只在某一行等级变了时写变了的那几行。
@@ -2747,8 +2760,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             observed = {b: c for b, c in (rec.get("login") or {}).items() if c != NOT_READ}
             if not observed:
                 return
-            # 系统拒绝读取时，第一行带「我加好了，再查一次」（_recheck_browser_login）；在 macOS 上那几步再配上打开
-            # 设置、在访达里选中 Python（和「终端」）的按钮（_open_fda），文字按按钮写
+            # 系统拒绝读取时，详情最后带「重新检查」（_recheck_browser_login）；在 macOS 上那几步再配上打开
+            # 设置、在访达中显示 Python（和「终端」）的按钮（_open_fda），文字按按钮写
             recheck = BLOCKED in observed.values()
             buttons = recheck and fda_buttons_here()
             text = no_login_notice(observed, self._login_seen(layers, login), buttons=buttons)
@@ -2792,7 +2805,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         return seen
 
     async def _recheck_browser_login(self, auto=False):
-        """「我加好了，再查一次」：中控照着「完全磁盘访问权限」那几步做完，回到程序里点了这个按钮（或者页面上有这个
+        """「重新检查」：中控照着「完全磁盘访问权限」那几步做完，回到程序里点了这个按钮（或者页面上有这个
         按钮时，从系统设置切回窗口，页面自动发一次，见 web/app.js）。
 
         2026-10-29 新 Mac 上，做完以后在点「开始翻译」之前没有任何地方告诉中控成没成：程序只在启动时、开场时的
@@ -3706,7 +3719,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     async def _run_session(self, url):
         from .asr import create_transcriber, forget_exception_locals
-        from .resolver import ResolveError, is_direct_url
+        from .resolver import ResolveError, is_direct_url, ui_text
 
         sess = getattr(self, "_session_state", None)
         if sess is None or sess.get("audit") is not self.audit:
@@ -3727,9 +3740,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 不复用 command：command 是可以原样照做的命令，路径不是。没有这个观察就不带这个键
             paths = _fda_paths(exc)
             if paths:
-                await self.server.status("error", of(exc), paths=paths)
+                await self.server.status("error", ui_text(exc), paths=paths)
             else:
-                await self.server.status("error", of(exc))
+                await self.server.status("error", ui_text(exc))
             print("[错误] {}".format(exc))
             sess["end"] = {"reason": "resolve_error", "kind": exc.kind}
             return

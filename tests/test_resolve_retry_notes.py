@@ -3,7 +3,7 @@
 那天三次解析（13:27:50、13:28:49、13:29:48）每次约 39 秒，其中 WebKit 那一层占 25 秒多。界面上只有等待前发的那一句
 「Retrying in 20 sec (attempt 2 of 3)」，接下来那次解析期间它一直挂着，屏幕上实际停了约 59 秒；三次一共 156 秒，
 整段话里没有一件现在就能做的事，中控只能问「到底怎么回事」。登录优先那一层（没点名浏览器时只读 Safari）三次都
-没读到 Safari（系统拒绝读取），后面几层借到了 Chrome 的登录；收场的话只说「已借用 Chrome 的登录再试，仍然没给」，
+没读到 Safari（系统拒绝读取），后面几层借到了 Chrome 的登录；收场的话只说借用 Chrome 的登录再试过、仍然没给，
 Safari 没读到这件事一个字没有，状态里也不带「完全磁盘访问权限」要加的路径。Safari 有了权限之后，同一个房间
 第一层 791 毫秒就拿到了——这是一次观察，不当原因写。钉住：
 
@@ -145,25 +145,26 @@ def test_borrowed_but_the_first_browser_refused_keeps_the_refusal_and_the_steps(
     monkeypatch.setattr(bl, "fda_targets", lambda environ=None, executable=None: list(TARGETS))
     for first in (("safari",), None):
         message = browser_only_message(3, TODAY, first=first)
-        assert "已借用 Chrome 里的 TikTok 登录再试，TikTok 仍然没有给出流地址。" in message
-        assert "Safari：" + "系统没给权限" in message
+        assert ("\n已使用 Chrome 中的 TikTok 登录信息重试，仍未获取流地址。\n"
+                "浏览器登录信息：Safari：未获授权\n") in message
         assert str(bl.fda_steps()) in message
         assert "「{}」".format(TARGETS[0]) in message
         english = en(message)
-        assert ("Tried again with the TikTok sign-in from Chrome. TikTok still didn’t provide a stream URL. "
-                "Looked for a TikTok sign-in in your browsers. Safari: macOS hasn’t given access.") in english
+        assert ("\nTried again with the TikTok sign-in from Chrome. Still no stream URL.\n"
+                "Browser sign-ins: Safari: no access\n") in english
         assert "Full Disk Access" in english
         # 4003110 那句单独是第一行（横幅折叠时只露它）
         assert english.split("\n")[0] == en(browser_only_message(3, None)).split(" To watch now")[0].rstrip()
         rule8_clean(message)
 
 
-def test_borrowed_and_the_first_browser_was_fine_stays_one_line(monkeypatch):
-    """借到了登录、被拒的不是登录优先那一步要读的浏览器：照旧一句话，不带那几步。"""
+def test_borrowed_and_the_first_browser_was_fine_says_only_that(monkeypatch):
+    """借到了登录、被拒的不是登录优先那一步要读的浏览器：只有借用那一行，不带观察和那几步。"""
     login = {"safari": bl.OK, "chrome": bl.BLOCKED}
     message = browser_only_message(3, login, first=("safari",))
-    assert "\n" not in str(message) and "完全磁盘访问权限" not in message
-    assert "已借用 Safari 里的 TikTok 登录再试" in message
+    lines = str(message).split("\n")
+    assert len(lines) == 3 and "完全磁盘访问权限" not in message, lines
+    assert lines[1] == "已使用 Safari 中的 TikTok 登录信息重试，仍未获取流地址。"
 
 
 @pytest.mark.parametrize("login,first,wants", [
@@ -191,5 +192,26 @@ def test_todays_lookup_ends_with_the_paths_in_the_status(lookups):
     asyncio.run(p._run_session(ROOM))
     (err,) = [m for m in statuses(server) if m["state"] == "error"]
     assert err["paths"] == TARGETS
-    assert "已借用 Chrome 里的 TikTok 登录再试" in err["detail"] and "Safari：系统没给权限" in err["detail"]
+    assert "已使用 Chrome 中的 TikTok 登录信息重试" in err["detail"] and "Safari：未获授权" in err["detail"]
     assert err["detail"].endswith("看看主播是不是在播。")
+
+
+def test_the_screen_wording_does_not_reach_the_audit_or_the_terminal(lookups, monkeypatch, capsys):
+    """ResolveError.ui 只管界面：状态横幅显示它（中英都在），解析那条审计记录和终端照旧是异常自己的文字。"""
+    p, server, _script = lookups
+    logged = []
+    monkeypatch.setattr(p, "_log_resolve", lambda *a, **k: logged.append(k.get("message")))
+
+    async def fail(url, cookies=None, cookies_browser="auto", trace=None):
+        raise ResolveError(resolver._NOT_ENDED, ui=resolver._NOT_ENDED_UI)
+
+    monkeypatch.setattr(resolver, "resolve_stream_url", fail)
+    p.args.cookies_browser = "auto"
+    p._session_state = p._new_session_state(None)
+    asyncio.run(p._run_session(ROOM))
+    (err,) = [m for m in statuses(server) if m["state"] == "error"]
+    assert err["detail"] == resolver._NOT_ENDED_UI and err["detail"].split("\n")[0] == "无法连接直播间"
+    assert en(err["detail"]).split("\n")[0] == "Can’t connect to live stream"
+    assert logged == [str(resolver._NOT_ENDED)]
+    assert "[错误] " + str(resolver._NOT_ENDED) in capsys.readouterr().out
+    rule8_clean(err["detail"])

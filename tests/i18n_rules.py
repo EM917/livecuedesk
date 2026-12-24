@@ -194,9 +194,9 @@ UI_NAMES = {
     "打开 brands 文件夹": "Open Brands Folder",
     "打开闪购助手": "Open Flash Sale Helper",
     # 「完全磁盘访问权限」那几步旁边的按钮（browser_login.FDA_BUTTON_LABELS，只在 macOS 上有）
-    "打开完全磁盘访问设置": "Open Full Disk Access Settings",
-    "在访达里选中 Python": "Show Python in Finder",
-    "在访达里选中终端": "Show Terminal in Finder",
+    "打开系统设置": "Open System Settings",
+    "在访达中显示": "Show Python in Finder",
+    "在访达中显示终端": "Show Terminal in Finder",
     # macOS 自己的界面：照抄苹果的英文原名
     "系统设置": "System Settings",
     "隐私与安全性": "Privacy & Security",
@@ -364,7 +364,6 @@ ZH_IDENTITY_CALLS = {
     "_ui_layer": "app.resolver:_ui_layer",
     "_ui_reason": "app.resolver:_ui_reason",
     "_ui_check_error": "app.updater:_ui_check_error",
-    "_space_before": "app.browser_login:_space_before",
 }
 
 # ---- strip-check 认的几种等价写法（tools/i18n_strip_check.py） ----------------------------

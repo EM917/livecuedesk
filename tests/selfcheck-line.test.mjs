@@ -52,7 +52,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(shown(all[0].below[0]));
   });
 
-  test(lang + "：带「现在下载」的行，按钮在主行、箭头在它右边；fda 的按钮和「再查一次」在详情里", () => {
+  test(lang + "：带「现在下载」的行，按钮在主行、箭头在它右边；fda 的按钮和「重新检查」在详情里", () => {
     const page = runDesktop(lang);
     push(page, [
       Object.assign({}, base, { level: "warn", state: "x", more: "why", action: "download_asr_model", size_mb: 3100, busy: false }),

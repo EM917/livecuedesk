@@ -175,13 +175,12 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 登录（名词）	sign-in		同上
 完全磁盘访问权限	Full Disk Access		照抄 macOS 原名
 完全磁盘访问权限那几步	Turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
-打开完全磁盘访问设置	Open Full Disk Access Settings	Open Privacy Settings	按钮名 Title Case；只在 macOS 上有
-在访达里选中 Python	Show Python in Finder		Show … in Finder 是访达菜单的原词
-在访达里选中终端	Show Terminal in Finder		同上
-再查一次	Check Again	Recheck | I’ve Added It	点了让程序当场重看一次
+打开系统设置	Open System Settings	Open Settings | Open Privacy Settings | Open Full Disk Access Settings	授权步骤的按钮；启动器对话框的按钮也是它
+在访达中显示	Show Python in Finder		Show … in Finder 是访达菜单的原词
+在访达中显示终端	Show Terminal in Finder		同上
+重新检查	Check Again	Recheck | I’ve Added It	点了让程序当场重看一次
 文件与文件夹	Files & Folders	Files and Folders | Desktop access	照抄 macOS 系统设置里的原名
-打开系统设置	Open System Settings	Open Settings	启动器读不了自己文件夹时的对话框按钮
-先用终端打开	Open in Terminal	Use Terminal	同上
+先用终端打开	Open in Terminal	Use Terminal	启动器读不了自己文件夹时的对话框按钮
 应用程序	Applications	Applications folder	照抄 macOS 原名；句子里写 drag it to Applications
 访达	Finder	File Explorer	只用在只有 macOS 才有的功能里
 直播流解析	Stream Lookup	Stream Resolution	Resolution 容易被当成分辨率

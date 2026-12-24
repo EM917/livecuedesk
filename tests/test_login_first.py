@@ -731,13 +731,13 @@ def test_no_readable_login_raises_a_persistent_incident_and_monitoring_still_sta
     assert banner["level"] == "warn"
     text = banner["text"]
     first_line = text.split("\n")[0]
-    # 第一行只说读不到哪个浏览器、系统没给权限；下面是授权，不是去 Safari 里登录
-    assert first_line == "读不到 Safari 里的 TikTok 登录，系统没给权限。"
+    # 第一行只说读不到哪个浏览器；下面是授权，不是去 Safari 里登录
+    assert first_line == "无法读取 Safari 登录信息"
     assert "没有读到浏览器里的 TikTok 登录" not in text
     assert "Chrome" not in text and world.reads() == ["safari"]     # 这一步只读 Safari；Chrome 这次没被读
-    assert text.split("\n")[1] == "要登录才能看的直播间可能连不上，别的照常。"
-    # Safari 读不了，叫人去登录是白忙。wire 把平台定成 macOS：那几步按按钮写（「打开完全磁盘访问设置」等）
-    assert bl.fda_steps(buttons=True) in text and "去登录一下" not in text
+    assert text.split("\n")[1] == "需要登录的直播间可能无法连接，其他直播间不受影响。"
+    # Safari 读不了，叫人去登录是白忙。wire 把平台定成 macOS：那几步按按钮写（「在访达中显示」等）
+    assert bl.fda_steps(buttons=True) in text and "中登录 TikTok" not in text
     assert banner["fda"] == bl.fda_button_lines()
     assert "自检" not in text and "浏览器登录态" not in text            # 那一行可能不带步骤，直播中也看不见
     assert not any(word in text for word in GUESSED_LABELS)
@@ -757,11 +757,11 @@ def test_no_readable_login_raises_a_persistent_incident_and_monitoring_still_sta
 
 
 @pytest.mark.parametrize("observed,must_have,must_not_have", [
-    ({"safari": "blocked_by_system"}, ["读不到 Safari 里的 TikTok 登录，系统没给权限。", bl.fda_steps()],
-     [bl.KEYCHAIN_STEPS, "去登录一下"]),
-    ({"safari": "not_logged_in"}, ["Safari 里没有 TikTok 登录，去登录一下。"], ["完全磁盘访问权限"]),
+    ({"safari": "blocked_by_system"}, ["无法读取 Safari 登录信息", bl.fda_steps()],
+     [bl.KEYCHAIN_STEPS, "中登录 TikTok"]),
+    ({"safari": "not_logged_in"}, ["Safari 中未找到 TikTok 登录", "在 Safari 中登录 TikTok 后重试。"], ["完全磁盘访问权限"]),
     ({"safari": "no_browser_data", "chrome": "keychain_wait"},
-     ["没找到 Safari 的登录数据，去那里登录一下 TikTok。", "读 Chrome 里的 TikTok 登录，没等到结果。",
+     ["未找到 Safari 登录信息", "在 Safari 中登录 TikTok 后重试。", "读取 Chrome 登录信息超时",
       bl.KEYCHAIN_STEPS], ["完全磁盘访问权限"]),
 ])
 def test_no_login_notice_says_what_was_seen_and_what_to_do(observed, must_have, must_not_have):
@@ -793,13 +793,13 @@ def test_the_notice_says_which_browser_later_steps_borrowed(monkeypatch, tmp_pat
     banner = server.config["incidents"][INCIDENT]
     text = banner["text"]
     lines = text.split("\n")
-    assert lines[:3] == ["读不到 Safari 里的 TikTok 登录，系统没给权限。", "要登录才能看的直播间可能连不上，别的照常。",
-                         "这次用了 Chrome 里的 TikTok 登录。"], lines
-    assert "没有读到浏览器里的 TikTok 登录" not in text and "去登录一下" not in text
+    assert lines[:3] == ["无法读取 Safari 登录信息", "需要登录的直播间可能无法连接，其他直播间不受影响。",
+                         "本次使用了 Chrome 中的 TikTok 登录信息。"], lines
+    assert "没有读到浏览器里的 TikTok 登录" not in text and "中登录 TikTok" not in text
     en = i18n.render(text, i18n.EN)
-    assert en.startswith("Can’t read your TikTok sign-in from Safari. macOS hasn’t given the app access.\n"
+    assert en.startswith("Can’t read Safari sign-in\n"
                          "Streams that need a sign-in may not connect. Other streams work as usual.\n"
-                         "This time the app used the TikTok sign-in from Chrome.\n"), en
+                         "This time, the TikTok sign-in from Chrome was used.\n"), en
     assert "didn’t find a TikTok sign-in in your browsers" not in en
     assert SENTINEL not in text and SENTINEL not in en
 

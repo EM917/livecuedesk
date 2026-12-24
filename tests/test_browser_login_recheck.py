@@ -1,4 +1,4 @@
-"""「我加好了，再查一次」：recheck_browser_login（app/pipeline.py _recheck_browser_login）。
+"""「重新检查」：recheck_browser_login（app/pipeline.py _recheck_browser_login）。
 
 2026-10-29 新 Mac 上，中控照着「完全磁盘访问权限」那几步做完以后，在点「开始翻译」之前没有任何地方告诉他成没成：
 程序只在启动、开场的整轮自检和下一次解析时才重新看权限，持续提示只在内存里，程序一重开就没了。这个指令让程序
@@ -126,7 +126,8 @@ def test_still_refused_then_readable_with_a_sign_in(monkeypatch, tmp_path, capsy
     assert p._incident_shown(INCIDENT)["text"] == shown["text"]
     assert not any(m.get("id") == INCIDENT for m in server.messages[sent_before:])
     assert notices(server) == [bl.recheck_notice({"safari": bl.BLOCKED})]
-    assert notices(server)[-1] == "还是读不到 Safari 里的 TikTok 登录。按 ⌘Q 退出 LiveCueDesk，再打开。"
+    assert notices(server)[-1] == (
+        "仍无法读取 Safari 登录信息，需要重新打开程序\n按 ⌘Q 退出 LiveCueDesk，然后重新打开。")
     # 自检那一行重算了，等级没变：审计里没有新记录；按钮还在
     checks = server.config["selfcheck"]["checks"]
     assert [c["name"] for c in checks] == [c["name"] for c in before]
@@ -138,8 +139,8 @@ def test_still_refused_then_readable_with_a_sign_in(monkeypatch, tmp_path, capsy
     assert "[信息] 浏览器登录态重查：safari=ok chrome=not_logged_in" in capsys.readouterr().out
     assert p._incident_shown(INCIDENT) is None
     assert incident_messages(server)[-1]["level"] == "clear"
-    assert notices(server)[-1] == "读到 Safari 里的 TikTok 登录了。"
-    assert i18n.render(notices(server)[-1], i18n.EN) == "Found your TikTok sign-in in Safari."
+    assert notices(server)[-1] == "已找到 Safari 的 TikTok 登录"
+    assert i18n.render(notices(server)[-1], i18n.EN) == "TikTok sign-in found in Safari"
     after = server.config["selfcheck"]["checks"]
     # 只替换了这一行：别的行是原来那几个对象
     assert after[0] is before[0] and after[2] is before[2]
@@ -194,12 +195,12 @@ def test_readable_without_a_sign_in_turns_the_notice_into_the_sign_in_kind(monke
     shown = p._incident_shown(INCIDENT)
     # 那条提示换成读得到、没登录的那种：叫人去 Safari 里登录，不再带按钮
     assert shown["text"] == bl.no_login_notice({"safari": bl.NOT_LOGGED_IN})
-    assert "Safari 里没有 TikTok 登录，去登录一下。" in shown["text"] and "recheck" not in shown
+    assert "Safari 中未找到 TikTok 登录\n在 Safari 中登录 TikTok 后重试。\n" in shown["text"] and "recheck" not in shown
     # 上一次解析里「后面几步借用了 Chrome」那一句不接过来：那次解析里 Safari 是系统拒绝读取，「Safari 读得到、没登录」
     # 是刚才重查看到的。拼在一起就成了「同一次解析里」从来没出现过的组合
-    assert "这次用了" not in shown["text"]
-    assert "This time the app used" not in i18n.render(shown["text"], i18n.EN)
-    assert notices(server)[-1] == "能读 Safari 了，里面没有 TikTok 登录。去 Safari 登录一下。"
+    assert "本次使用了" not in shown["text"]
+    assert "This time, the TikTok sign-in" not in i18n.render(shown["text"], i18n.EN)
+    assert notices(server)[-1] == "Safari 中未找到 TikTok 登录\n在 Safari 中登录 TikTok 后重试。"
 
 
 def test_auto_rechecks_only_speak_when_the_result_changes(monkeypatch, tmp_path):
@@ -282,8 +283,8 @@ def test_the_recheck_notice_only_states_what_was_seen(first, terminal):
     assert zh and en and not i18n.CJK.search(en)
     for pattern, arm in ((EN_LABELS, en), (EN_CAUSAL, en), (ZH_LABELS, zh), (ZH_CAUSAL, zh)):
         assert not pattern.search(arm), (pattern.search(arm).group(), arm)
-    # 「里面没有 TikTok 登录」只在 probe 看得出没有登录 cookie 时说；看不出（READABLE）、没找到库（NO_DATA）不这么说
-    assert ("里面没有 TikTok 登录" in zh) == (set(first.values()) <= {bl.NOT_LOGGED_IN, bl.NO_TIKTOK} and bool(first))
+    # 「中未找到 TikTok 登录」只在 probe 看得出没有登录 cookie 时说；看不出（READABLE）、没找到库（NO_DATA）不这么说
+    assert ("中未找到 TikTok 登录" in zh) == (set(first.values()) <= {bl.NOT_LOGGED_IN, bl.NO_TIKTOK} and bool(first))
     if bl.BLOCKED in first.values():
         assert bl.quit_step(terminal) in note and ("Start.command" in zh) is terminal
 

@@ -4,7 +4,7 @@
 // 分三类：
 //   1. 有 id 的静态控件（字号滑块、字幕译成、界面语言、翻译引擎、弹幕留意的开关……）：断开置灰、连回来放开、点不了就发不出指令；
 //   2. 动态画出来的（每条字幕的重译、弹幕的重译和星标、留意里的加入关注名单 / 忽略 / 移出、持续提示的 ×、
-//      「我加好了，再查一次」、最近直播间的小块）：断开时已经画出来的置灰；断开着才画出来的（打开留意页）一画就是灰的；
+//      「重新检查」、最近直播间的小块）：断开时已经画出来的置灰；断开着才画出来的（打开留意页）一画就是灰的；
 //   3. 有自己置灰规矩的（磁盘删除、本场重新启用、弹幕留意的开关）：连回来按各自的规矩重画，不会被一起放开。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -151,7 +151,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(cmtRedo().disabled, false, "换回 Claude 才能点");
   });
 
-  test(name("断线时：持续提示的 ×、「我加好了，再查一次」、最近直播间的小块置灰，连回来放开；× 点了不收起"), () => {
+  test(name("断线时：持续提示的 ×、「重新检查」、最近直播间的小块置灰，连回来放开；× 点了不收起"), () => {
     const page = loadDesktop({ lang });
     hello(page, HELLO);
     const bar = page.el("incident-bar");
@@ -191,13 +191,13 @@ for (const lang of ["zh", "en"]) {
     for (const b of found) assert.equal(b.disabled, false, "连回来放开");
   });
 
-  test(name("断线时：自检行里的「我加好了，再查一次」置灰，连回来放开"), () => {
+  test(name("断线时：自检行里的「重新检查」置灰，连回来放开"), () => {
     const page = loadDesktop({ lang });
     hello(page, HELLO);
     page.push({ type: "selfcheck", checks: [{ name: "Login", level: "warn", detail: "x", fix: "1. a\n2. b", recheck: true }],
                 summary: { total: 1, fail: 0, warn: 1, ok: 0 } });
     const btn = () => page.el("sc-list").querySelector(".sc-recheck");
-    assert.ok(btn(), "自检行里有「再查一次」");
+    assert.ok(btn(), "自检行里有「重新检查」");
     assert.equal(btn().disabled, false);
     page.closeSocket();
     assert.equal(btn().disabled, true);

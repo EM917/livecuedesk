@@ -35,7 +35,9 @@ def test_incident_appears_when_a_check_fails():
     run(p._publish_selfcheck(checks))
     incident = p.server.config["incidents"][p.SELFCHECK_INCIDENT]
     assert incident["level"] == "error"
-    assert incident["text"] == "自检：人声降噪 未生效——删除模型后重新开始，程序会重新下载"
+    assert incident["text"] == (
+        "人声降噪不可用\n详情：人声降噪\n删除模型后重新开始，程序会重新下载\n"
+        "停止监听后，可在「记录与系统 > 启动自检」中查看。")
 
 
 @pytest.mark.i18n_fixture
@@ -45,7 +47,7 @@ def test_incident_text_states_the_fact_and_the_fix_not_a_guessed_cause():
     checks = _checks(("fail", "语音识别", "确认网络和磁盘空间后点「开始翻译」重试"))
     run(p._publish_selfcheck(checks))
     text = p.server.config["incidents"][p.SELFCHECK_INCIDENT]["text"]
-    assert text.startswith("自检：语音识别 未生效——")
+    assert text.startswith("语音识别不可用\n")
     assert "确认网络和磁盘空间后点「开始翻译」重试" in text
     for guess in ("年龄", "限流", "封禁", "因为"):
         assert guess not in text
@@ -59,7 +61,26 @@ def test_incident_reports_count_and_names_when_several_checks_fail():
                      ("fail", "语音识别", "修法B"))
     run(p._publish_selfcheck(checks))
     text = p.server.config["incidents"][p.SELFCHECK_INCIDENT]["text"]
-    assert text == "自检：2 项未生效（人声降噪、语音识别）"
+    assert text == "人声降噪、语音识别不可用\n停止监听后，可在「记录与系统 > 启动自检」中查看。"
+
+
+@pytest.mark.i18n_fixture
+def test_three_or_more_failures_put_the_count_first_and_the_names_in_the_details():
+    """三项以上主行写数、名字在详情里；两项的名字在主行。"""
+    checks = _checks(("fail", "人声降噪", "修法A"), ("fail", "语音识别", "修法B"), ("fail", "审计日志", ""))
+    assert Pipeline._selfcheck_incident_text(checks).split("\n") == [
+        "启动自检：3 项异常", "人声降噪、语音识别、审计日志", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+
+
+@pytest.mark.i18n_fixture
+def test_a_row_with_its_own_steps_is_not_repeated_in_the_banner():
+    """那一行自己有展开步骤（带按钮字）的，只接那一行的说明，步骤到那一行去看；另给了 more、没有按钮字的，用 more。"""
+    row = selfcheck._check("审计日志", "fail", "写不进去", "1. 第一步\n2. 第二步", fix_label="怎么修")
+    assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
+        "审计日志不可用", "写不进去", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+    row = selfcheck._check("审计日志", "fail", "写不进去", "旧办法", state="无法写入", more=["部分记录将丢失。", "检查磁盘。"])
+    assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
+        "审计日志不可用", "部分记录将丢失。", "检查磁盘。", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
 
 
 @pytest.mark.i18n_fixture

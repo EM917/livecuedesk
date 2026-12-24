@@ -363,7 +363,7 @@
       });
     });
     condsEl.classList.toggle("empty", !all.length);
-    // 只有一条、又没有收着的详情（状态横幅、持续提示行尾的「详情」「怎么开」）时，右边不要箭头：展开也看不到更多
+    // 只有一条、又没有收着的详情（状态横幅、持续提示行尾的「详情」「授权」）时，右边不要箭头：展开也看不到更多
     var folded = all.length === 1 && condNodes(all[0]).some(function (n) { return !!n.querySelector(".banner-more"); });
     var showToggle = all.length > 1 || folded;
     condsEl.classList.toggle("has-toggle", showToggle);
@@ -371,7 +371,7 @@
     paintCondToggle();
     paintMasterLamp();
   }
-  // 收着：「另有 N 条 ▾」；只有一条（带「详情」或「怎么开」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
+  // 收着：「另有 N 条 ▾」；只有一条（带「详情」或「授权」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
   // 那一条自己带展开开关）；开着：「收起 ▴」
   function paintCondToggle() {
     if (!condToggle) return;
@@ -2071,7 +2071,7 @@
     ["goods-make", function () { paintGoodsButton(); }],      // 能不能点看这一场的状态（正在整理、正在直播时不能点）
   ];
   // 动态画出来的那几类（没有 id，每次重画都是新元素）：每条字幕的「重译」、弹幕的「重译」和星标、留意里每条的加入关注名单 / 忽略 / 重译、
-  // 关注名单里的「移出」、持续提示的 × 和「再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
+  // 关注名单里的「移出」、持续提示的 × 和「重新检查」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
   // 画完（或断开时）对它们所在的容器扫一遍：断开时还能点的置灰并打记号，连回来只放开自己置灰的
   var COMMAND_LOCK_SEL = ".redo, .cmt-redo, .guard-mark-btn, .gev-mark, .gev-dismiss, .gev-redo, .gmk-un, "
     + ".incident-close, .incident-recheck, .incident-fda, .sc-recheck, .sc-fda, .recent-chip";
@@ -4057,7 +4057,7 @@
     drawIncidents();
   }
 
-  // 「再查一次」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
+  // 「重新检查」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
   // recheck，自检「浏览器登录态」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
   // 2026-10-29 新 Mac 上，中控照着做完以后，点「开始翻译」之前没有任何地方告诉他成没成。点了让后端当场重看一次，
   // 结果走 notice；页面上有这个按钮时，从系统设置切回窗口（先离开、再回来）也自动发一次，两次之间至少隔
@@ -4079,7 +4079,7 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = cls;
-    btn.textContent = L("再查一次", "Check Again");
+    btn.textContent = L("重新检查", "Check Again");
     btn.addEventListener("click", function () { sendRecheck(false); });
     return btn;
   }
@@ -4104,7 +4104,7 @@
   // 成功。「没有读到 TikTok 登录」那条和自检「浏览器登录态」那一行带 fda（{settings|python|terminal: 那一步的那一行
   // 字}）时，按钮接在那一行后面：哪一行只按 fda 给的字整行比对（同 pathOfLine），不从文字里猜；比不上的接在最后，
   // 不丢。fda 只在 macOS 上带，「终端」那一个只在从终端启动时带；表外的键不画。点了只发类型，不带任何路径或参数：
-  // argv 在后端写死。按钮名和后端第 1、2 步里叫人去点的名字是同一套（browser_login.FDA_BUTTON_LABELS）
+  // argv 在后端写死。按钮名和后端第 2 步、「终端」那一步里叫人去点的名字是同一套（browser_login.FDA_BUTTON_LABELS）
   var FDA_BUTTONS = [
     { key: "settings", type: "open_fda_settings" },
     { key: "python", type: "reveal_python" },
@@ -4112,9 +4112,9 @@
   ];
 
   function fdaLabel(key) {
-    if (key === "settings") return L("打开完全磁盘访问设置", "Open Full Disk Access Settings");
-    if (key === "python") return L("在访达里选中 Python", "Show Python in Finder");
-    return L("在访达里选中终端", "Show Terminal in Finder");
+    if (key === "settings") return L("打开系统设置", "Open System Settings");
+    if (key === "python") return L("在访达中显示", "Show Python in Finder");
+    return L("在访达中显示终端", "Show Terminal in Finder");
   }
 
   function fdaButton(item, cls) {
@@ -4122,6 +4122,7 @@
     btn.type = "button";
     btn.className = cls;
     btn.textContent = fdaLabel(item.key);
+    if (item.key === "python") btn.setAttribute("aria-label", L("在访达中显示 Python", "Show Python in Finder"));
     btn.addEventListener("click", function () { send({ type: item.type }); });
     return btn;
   }
@@ -4172,7 +4173,7 @@
   // 持续提示照同一个约定（BANNER_FOLD_LINES）：第一行是主行，换行以后都是详情，默认收着——「读不到 TikTok 登录」带完全
   // 磁盘访问权限那几步的那种，读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下八九行（审查第 1 轮）。持续提示每变
   // 一条整排重画：展开与否按 id 记，重画、文字变了（分钟数每次都变）都保留，撤掉了才忘记（drawIncidents 里的 forget）。
-  // 那几步旁边的按钮跟在 fda 给的那几行后面（drawFdaLines）；「再查一次」在详情最后，没有详情的接在主行后面
+  // 那几步旁边的按钮跟在 fda 给的那几行后面（drawFdaLines）；「重新检查」在详情最后，没有详情的接在主行后面
   function foldIncident(span, id, item, text) {
     var lines = foldLines(text);
     var steps = lines.slice(BANNER_FOLD_LINES);
@@ -4190,9 +4191,9 @@
     drawFdaLines(rest, steps, item.fda, "incident-fda");
     if (recheck) rest.appendChild(recheck);
     span.textContent = lines[0];
-    // 带 recheck 的是授权步骤，按钮写「怎么开」
+    // 带 recheck 的是授权步骤，按钮写「授权」
     span.appendChild(details.attach({ key: "inc:" + id, name: lines[0], body: rest, cls: "banner-more",
-                                      word: item.recheck ? L("怎么开", "How to Fix") : L("详情", "Details") }));
+                                      word: item.recheck ? L("授权", "Allow") : L("详情", "Details") }));
     span.appendChild(rest);
   }
 
@@ -5978,7 +5979,7 @@
   // 详情只在带 more 或 fix_label 时收着。展开与否按行名记住：切回窗口会自动重查、整个列表重画
   var SC_TONE = { ok: "on", warn: "warn", fail: "fail" };
 
-  // 详情块：more，没有就用 fix；「再查一次」在最后。都没有就是 null
+  // 详情块：more，没有就用 fix；「重新检查」在最后。都没有就是 null
   function selfcheckSteps(c) {
     var text = c.more || c.fix;
     if (!text) return null;

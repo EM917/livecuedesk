@@ -29,21 +29,21 @@ const TEXT = {
     resolving: "正在解析直播流地址…",
     // app/pipeline.py browser_only_message：Safari 系统没给权限 + Chrome 没登录（从 .app 启动：没有「终端」那几句）
     blocked: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。\n" +
-      "借用浏览器里的 TikTok 登录时观察到——Safari：系统没给权限；Chrome：没看到 TikTok 登录。\n" +
-      "给 Python 打开「完全磁盘访问权限」：\n" +
-      "1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n" +
-      "2. 点「+」，按 ⌘⇧G，粘贴下面的路径，回车，点「打开」，再打开它的开关（每个都做一遍）：\n" +
+      "浏览器登录信息：Safari：未获授权；Chrome：未找到 TikTok 登录\n" +
+      "此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n" +
+      "为 Python 打开「完全磁盘访问权限」：\n" +
+      "1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n" +
+      "2. 点「+」，按 ⌘⇧G，粘贴以下路径并回车，点「打开」，然后打开开关（每个文件重复一次）：\n" +
       "「/opt/homebrew/bin/python3.14」\n" +
       "「/Users/demo user/miniconda3/bin/python3.13」\n" +
-      "列表里它叫 python3.14、python3.13。\n" +
-      "3. 按 ⌘Q 退出 LiveCueDesk，再打开。\n" +
-      "加过了、开关也开着还不行，就在列表里选中它，点「−」删掉，重做第 2 步。\n" +
-      "这个权限给的是 Python，用它跑的别的脚本也能读这台电脑上受保护的数据。不用了就把开关关掉。\n" +
-      "在 Safari 或 Chrome 里登录一次 TikTok。\n" +
+      "在列表中显示为 python3.14、python3.13。\n" +
+      "3. 按 ⌘Q 退出 LiveCueDesk，然后重新打开。\n" +
+      "开关已打开但仍无法读取时，在列表中选中该项，点「−」移除，再重复第 2 步。\n" +
+      "在 Safari 或 Chrome 中登录 TikTok 后重试。\n" +
       "想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来（中间空格隔开），一次约两周有效。也可以在浏览器里打开这个直播间，看看主播是不是在播。",
     lead: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。",
-    // 没登录的那种：一段话，页面上 2 行
-    short: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。借用浏览器里的 TikTok 登录时观察到——Chrome：没看到 TikTok 登录。在 Safari 或 Chrome 里登录一次 TikTok。想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来（中间空格隔开），一次约两周有效。也可以在浏览器里打开这个直播间，看看主播是不是在播。",
+    // 没有去读浏览器登录的那种：一段话
+    short: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来（中间空格隔开），一次约两周有效。也可以在浏览器里打开这个直播间，看看主播是不是在播。",
     more: "详情", copy: "复制", copied: "已复制", selected: "已选中，按 ⌘C",
     zipAnchor: "zh-updating-zip", zipDoc: "install.zh-CN.md", howTo: "怎么更新",
     // app/pipeline.py 流自然断开时的 status；识别排空期间字幕照常上屏，翻译失败横幅可能在这时顶出来
@@ -53,28 +53,28 @@ const TEXT = {
       "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
     clockGap: "电脑时钟跳了一下",
     // app/browser_login.py no_login_notice：Safari 被系统拒绝读取（带完全磁盘访问权限那几步，分行）
-    loginNotice: "读不到 Safari 里的 TikTok 登录，系统没给权限。\n要登录才能看的直播间可能连不上，别的照常。\n给 Python 打开「完全磁盘访问权限」：\n1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n2. 点「+」，按 ⌘⇧G，粘贴下面的路径，回车，点「打开」，再打开它的开关（每个都做一遍）：\n「/opt/homebrew/bin/python3.14」\n「/Users/demo user/miniconda3/bin/python3.13」\n列表里它叫 python3.14、python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，再打开。\n加过了、开关也开着还不行，就在列表里选中它，点「−」删掉，重做第 2 步。\n这个权限给的是 Python，用它跑的别的脚本也能读这台电脑上受保护的数据。不用了就把开关关掉。",
-    loginShort: "Safari 里没有 TikTok 登录，去登录一下。要登录才能看的直播间可能连不上，别的照常。",
+    loginNotice: "无法读取 Safari 登录信息\n需要登录的直播间可能无法连接，其他直播间不受影响。\n此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n为 Python 打开「完全磁盘访问权限」：\n1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n2. 点「+」，按 ⌘⇧G，粘贴以下路径并回车，点「打开」，然后打开开关（每个文件重复一次）：\n「/opt/homebrew/bin/python3.14」\n「/Users/demo user/miniconda3/bin/python3.13」\n在列表中显示为 python3.14、python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，然后重新打开。\n开关已打开但仍无法读取时，在列表中选中该项，点「−」移除，再重复第 2 步。",
+    loginShort: "Safari 中未找到 TikTok 登录",
   },
   en: {
     network: (m) => "This computer can’t reach www.tiktok.com. Nothing has been monitored for " + m +
       " min. The app reconnects when the network is back.",
     resolving: "Getting the stream URL…",
     blocked: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream.\n" +
-      "Looked for a TikTok sign-in in your browsers. Safari: macOS hasn’t given access; Chrome: no TikTok sign-in found.\n" +
+      "Browser sign-ins: Safari: no access; Chrome: no TikTok sign-in found\n" +
+      "This access applies to Python, so other scripts it runs can also read protected data. Turn it off when no longer needed.\n" +
       "Turn on Full Disk Access for Python:\n" +
       "1. Open System Settings > Privacy & Security > Full Disk Access.\n" +
-      "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch (do this for each one):\n" +
+      "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch (repeat for each file):\n" +
       "“/opt/homebrew/bin/python3.14”\n" +
       "“/Users/demo user/miniconda3/bin/python3.13”\n" +
       "In the list it’s called python3.14, python3.13.\n" +
       "3. Press ⌘Q to quit LiveCueDesk, then open it again.\n" +
-      "If it’s already in the list with its switch on and this still shows, select it, click −, and do step 2 again.\n" +
-      "This gives access to Python, so any script it runs can read protected data on this computer. Turn the switch off when you no longer need it.\n" +
-      "Sign in to TikTok once in Safari or Chrome.\n" +
+      "If the switch is on and access still fails, select the item in the list, click −, and repeat step 2.\n" +
+      "Sign in to TikTok in Safari or Chrome, then try again.\n" +
       " To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks. You can also open this live stream in your browser to check whether the streamer is live.",
     lead: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream.",
-    short: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream. Looked for a TikTok sign-in in your browsers. Chrome: no TikTok sign-in found. Sign in to TikTok once in Safari or Chrome. To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks. You can also open this live stream in your browser to check whether the streamer is live.",
+    short: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream. To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks. You can also open this live stream in your browser to check whether the streamer is live.",
     more: "Details", copy: "Copy", copied: "Copied", selected: "Selected. Press ⌘C",
     zipAnchor: "updating-zip", zipDoc: "install.md", howTo: "How to Update",
     reconnect: "The stream was interrupted. Reconnecting…",
@@ -82,8 +82,8 @@ const TEXT = {
       "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
       "Captions > Translation Engine after you click Stop.",
     clockGap: "The computer clock jumped",
-    loginNotice: "Can’t read your TikTok sign-in from Safari. macOS hasn’t given the app access.\nStreams that need a sign-in may not connect. Other streams work as usual.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch (do this for each one):\n“/opt/homebrew/bin/python3.14”\n“/Users/demo user/miniconda3/bin/python3.13”\nIn the list it’s called python3.14, python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.\nIf it’s already in the list with its switch on and this still shows, select it, click −, and do step 2 again.\nThis gives access to Python, so any script it runs can read protected data on this computer. Turn the switch off when you no longer need it.",
-    loginShort: "No TikTok sign-in found in Safari. Sign in there. Streams that need a sign-in may not connect. Other streams work as usual.",
+    loginNotice: "Can’t read Safari sign-in\nStreams that need a sign-in may not connect. Other streams work as usual.\nThis access applies to Python, so other scripts it runs can also read protected data. Turn it off when no longer needed.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch (repeat for each file):\n“/opt/homebrew/bin/python3.14”\n“/Users/demo user/miniconda3/bin/python3.13”\nIn the list it’s called python3.14, python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.\nIf the switch is on and access still fails, select the item in the list, click −, and repeat step 2.",
+    loginShort: "No TikTok sign-in found in Safari",
   },
 };
 
@@ -380,7 +380,7 @@ for (const lang of ["zh", "en"]) {
     incident(page, "login-unreadable", "clear");
     incident(page, "login-unreadable", "warn", W.loginNotice);
     assert.equal(shown(rest()), false);
-    // 一段话的那种（没有完全磁盘访问权限那几步）不折、没有按钮，和改之前一样
+    // 只有一行的不折、没有按钮，和改之前一样
     incident(page, "login-unreadable", "warn", W.loginShort);
     assert.equal(more(), undefined);
     assert.equal(rest(), undefined);

@@ -39,6 +39,9 @@ BLOCKED_EN = ("Flash Sale is open. Press ⌘Q in the dedicated Chrome to quit it
               "then click Update Now again (if its windows are closed, click its Dock icon first)")
 LATE_BLOCKED = ("更新到一半闪购开了，所以没换成 v1.1.0。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」"
                 "（窗口都关了就先点它的 Dock 图标）")
+LATE_BLOCKED_EN = ("Flash Sale opened during the update, so v1.1.0 wasn’t installed. Press ⌘Q in the "
+                   "dedicated Chrome to quit it, wait about 15 seconds, then click Update Now again (if "
+                   "its windows are closed, click its Dock icon first)")
 
 
 def _git(cwd, *args):
@@ -304,6 +307,7 @@ def test_late_block_without_a_resume_hook_gives_the_reason_but_no_manual_command
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"]
     state, detail, command = server.statuses()[-1]
     assert (state, detail, command) == ("idle", LATE_BLOCKED, None)                 # 不说「复制下面这行」
+    assert i18n.render(detail, "en") == LATE_BLOCKED_EN
 
 
 def test_late_block_while_monitoring_only_notices(make_world, monkeypatch):

@@ -1047,8 +1047,8 @@ def test_cpu_row_reads_the_mlx_giveup_marker_in_both_forms(monkeypatch, tmp_path
     row = run(selfcheck.check_asr(SimpleNamespace(backend="auto", model=None, device="auto")))
 
     assert row["level"] == "warn" and day in row["fix"]
-    assert ("pip 返回 1" in row["fix"]) == (form == "json")
-    assert "自动补装" not in row["fix"] and "每天在后台重试" in row["fix"]
+    assert ("，代码 1）" in row["fix"]) == (form == "json")
+    assert "自动补装" not in row["fix"] and "没在监听时每天自动再试一次" in row["fix"]
     assert "mlx-whisper" in row["fix"]
 
 

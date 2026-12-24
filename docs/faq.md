@@ -310,7 +310,7 @@ iCloud-synced Desktop. Started with Start.command from Terminal, the app ran nor
 in Finder or opened from Spotlight, reading that file returned "Operation not permitted", and the
 system log showed, in the same second, a request for Desktop folder access
 (`kTCCServiceSystemPolicyDesktopFolder`) that got an error back, with no prompt on screen. Now the
-app says what it saw instead: "macOS didn’t let the app read the folder it’s in", with the
+app says what it saw instead: "macOS won’t let LiveCueDesk read the folder it’s in", with the
 folder's path and what the system returned. The steps in that dialog: 1. click Open System
 Settings, which opens System Settings → Privacy & Security → Files & Folders, find this app
 (LiveCueDesk) and turn on its switch for that folder (Desktop Folder, Documents Folder or Downloads

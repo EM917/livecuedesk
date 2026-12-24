@@ -234,7 +234,8 @@ def test_footer_note_reads_the_stored_reason_as_data(isolated):
 def test_the_gpu_component_note_in_english():
     text = i18n.render(updater_mod.MLX_READY_TEXT, "en")
     assert_clean_english(text, "MLX_READY_TEXT")
-    assert "Reopen the app" in text and "3 GB" in text
+    assert text == ("GPU acceleration is installed. Reopen the app after the stream to use it. The first "
+                    "time you start, it may need to download about 3 GB first.")
 
 
 # ---- 终端与界面语言无关 ------------------------------------------------------------------------

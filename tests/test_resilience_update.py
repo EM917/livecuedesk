@@ -745,6 +745,8 @@ def test_mlx_background_retry_waits_a_day_stays_off_live_and_clears_the_marker(m
     assert not marker.exists()
     assert incidents == [("mlx-ready", "info", updater_mod.MLX_READY_TEXT)]
     assert "重开程序生效" in updater_mod.MLX_READY_TEXT
+    assert str(updater_mod.MLX_READY_TEXT) == (
+        "GPU 加速装好了，下播后重开程序生效。第一次开始时可能要先下载约 3 GB。")
     assert installed["pinned_before_pip"] is True        # 装之前就钉住：这个进程不换识别方式
 
 
@@ -1736,6 +1738,34 @@ def test_main_dialogs_no_longer_offer_manual_pip_commands():
     assert pairs
     for zh, en in pairs:
         assert "pip install" not in zh and "pip install" not in en, zh
+
+
+MAIN_DIALOGS = [
+    ("第一次用，正在装组件，大约 2–5 分钟。\n装好窗口会自己打开，先别再点开程序。",
+     "First launch: installing components, about 2–5 minutes.\n"
+     "The window opens when it’s done. Don’t open the app again until then."),
+    ("另一份 LiveCueDesk 还在装组件，等它装完再打开。",
+     "Another copy of LiveCueDesk is still installing components. Wait for it to finish, then open "
+     "the app again."),
+    ("组件没装全，程序打不开。\n看看网络，再打开程序，会接着装。\n技术细节：{}",
+     "Some components are missing, so the app can’t start.\n"
+     "Check your network, then open the app again to finish installing.\nDetails: {}"),
+    ("找不到 ffmpeg，重开程序会自动补装。",
+     "Audio (ffmpeg) is missing. Quit and reopen the app to install it."),
+    ("语音识别的组件没装好，重开程序会自动补装。",
+     "The speech recognition component isn’t installed. Quit and reopen the app to install it."),
+    ("启动不了，端口 {}–{} 都被占了。\n关掉占用它们的程序再打开。\n系统返回：{}",
+     "The app can’t start. Ports {}–{} are all in use.\n"
+     "Quit the apps using them, then open the app again.\nDetails: {}"),
+    ("已退回更新前的版本，但没能自动重开。请再打开一次 LiveCueDesk。",
+     "The app went back to the previous version but couldn’t reopen itself. Open LiveCueDesk again."),
+]
+
+
+@pytest.mark.parametrize("pair", MAIN_DIALOGS, ids=[zh[:8] for zh, _ in MAIN_DIALOGS])
+def test_main_dialog_wording_is_pinned_in_both_languages(pair):
+    """main.py 这几个弹框的定稿中英逐字钉住（读语法树，不 import main）。"""
+    assert pair in _l_pairs(REPO / "main.py")
 
 
 # ---- 检查更新失败不再无声 ---------------------------------------------------------------------

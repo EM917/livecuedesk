@@ -689,6 +689,29 @@ def test_the_upgrade_text_says_what_was_seen_and_what_to_do(platform):
         assert word not in text and word not in en
 
 
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+def test_the_too_old_text_is_pinned_in_both_languages(platform):
+    """12-23 文案定稿：整段中英逐字（mac 多一句权限提醒，别的平台没有）。"""
+    darwin, windows = PLATFORMS[platform]
+    example = "py -3.13 main.py" if windows else "python3.13 main.py"
+    zh = ("Python 3.9 太旧，程序要 3.10 或更新的版本。\n"
+          "到 python.org 装好新版，再打开程序，组件会重装（约 1.4 GB，要联网）。从终端运行的，"
+          "改用新的 Python 跑 main.py（例如 {}）。".format(example))
+    en = ("Python 3.9 is too old. The app needs 3.10 or later.\n"
+          "Install a newer version from python.org, then open the app again. It reinstalls its "
+          "components (about 1.4 GB, needs an internet connection). If you use a terminal, run "
+          "main.py with the new Python (for example, {}).".format(example))
+    if darwin:
+        zh += ("\n新的 Python 还要加进「完全磁盘访问权限」，不然要登录才能看的直播间拿不到。点「开始翻译」后"
+               "要是读不到登录，窗口顶上的提示里有步骤。")
+        en += ("\nAlso add the new Python to Full Disk Access, or live streams that need a TikTok "
+               "sign-in won’t load. After you click Start, if the app can’t read your sign-in, the "
+               "notice at the top of the window has the steps.")
+    text = bootstrap.python_too_old_text("3.9", darwin=darwin, windows=windows)
+    assert str(text) == zh
+    assert i18n.text(text, i18n.EN) == en
+
+
 @pytest.mark.parametrize("platform", sorted(PLATFORMS))
 def test_the_terminal_example_matches_the_platform(platform):
     """第 2 轮（审查）：Windows 上 python.org 的安装程序装的是 py 启动器，没有 python3.13 这个命令。"""

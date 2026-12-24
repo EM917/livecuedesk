@@ -156,10 +156,11 @@ def test_two_runs_without_the_page_then_the_third_launch_rolls_back(isolated, ca
     # 暂停中的监听要接得上：记号还回去，过没过期由旧版本按原来的 at 判断
     assert settings_mod.load_settings()["resume_after_update"]["url"] == "https://x.test/@fake_host/live"
     assert settings_mod.load_settings()["resume_after_update"]["at"] == 100.0
-    assert outcome.message == "新版 v1.1.0 开了两次，字幕界面都没连上，已退回 v1.0.0，马上重新打开。"
+    assert outcome.message == ("已退回 v1.0.0\n\nv1.1.0 启动两次，字幕界面均未连接。\n"
+                               "LiveCueDesk 正在重新打开。")
     english = i18n.text(outcome.message, "en")
-    assert english == ("v1.1.0 started twice, but the caption window didn’t connect either time. The app went "
-                       "back to v1.0.0 and is reopening.")
+    assert english == ("Reverted to v1.0.0\n\nv1.1.0 started twice, but the caption window didn’t connect.\n"
+                       "LiveCueDesk is reopening.")
     out = capsys.readouterr().out
     assert "已退回更新前的 v1.0.0" in out                                       # 终端是中文
     assert out.index("正在退回更新前的 v1.0.0") < out.index("已退回更新前的 v1.0.0")  # reset 之前先说一声
@@ -229,7 +230,7 @@ def test_once_git_has_rolled_back_a_later_error_still_reports_the_rollback(isola
     if broken == "message":
         assert outcome.message is None
     else:
-        assert outcome.message.startswith("新版 v1.1.0 开了两次")
+        assert outcome.message.startswith("已退回 v1.0.0\n\nv1.1.0 启动两次")
     assert update_guard._state["lock"] is not None                  # 退回了：锁留给 main.py 重新 exec 前放
 
 
@@ -672,7 +673,7 @@ def test_windows_shows_the_rollback_in_a_system_message_box(lang):
     [(hwnd, text, title, flags)] = windll.user32.calls
     assert hwnd is None and type(text) is str and type(title) is str     # 交给 ctypes 的是普通 str
     assert text == i18n.text(msg, lang) and title == i18n.text(i18n.APP_NAME, lang)
-    assert ("went back to v1.0.0" in text) if lang == "en" else ("已退回 v1.0.0" in text)
+    assert ("Reverted to v1.0.0" in text) if lang == "en" else ("已退回 v1.0.0" in text)
     assert flags == update_guard.MB_ICONINFORMATION | update_guard.MB_SETFOREGROUND | update_guard.MB_TOPMOST
 
 
@@ -924,5 +925,5 @@ def test_a_held_lock_in_this_process_is_kept(isolated):
 
 def test_rollback_message_takes_versions_with_or_without_the_v():
     msg = update_guard.rollback_message("v0.18.0", "0.19.0")
-    assert msg == "新版 v0.19.0 开了两次，字幕界面都没连上，已退回 v0.18.0，马上重新打开。"
+    assert msg == "已退回 v0.18.0\n\nv0.19.0 启动两次，字幕界面均未连接。\nLiveCueDesk 正在重新打开。"
     assert "v0.19.0" in i18n.text(msg, "en") and "vv" not in i18n.text(msg, "en")

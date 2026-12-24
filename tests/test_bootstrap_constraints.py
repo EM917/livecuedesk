@@ -413,7 +413,7 @@ def test_a_changed_lock_reinstalls_once_in_place_without_rebuilding(tmp_path):
     (root / "constraints.txt").write_text('numpy==2.5.2; python_version >= "3.12"\n', encoding="utf-8")
     plan = bootstrap.plan_install(True, root, "3.13", "3.13")
     assert plan is not None and plan["delay"] == bootstrap.REQUIREMENTS_DIALOG_DELAY_SEC
-    assert plan["text"].startswith("组件有更新，正在补装")
+    assert plan["text"].startswith("正在更新组件\n\n")
     assert not bootstrap.venv_needs_rebuild(True, "3.13", "3.13", python=None)
     bootstrap.write_requirements_stamp(root, bootstrap.requirements_file_digest(root))
     assert bootstrap.plan_install(True, root, "3.13", "3.13") is None
@@ -762,8 +762,11 @@ def test_refusing_prints_chinese_and_shows_a_dialog_without_a_console(platform, 
     assert code == 1
     out = capsys.readouterr().out
     assert "太旧" in out and "3.9" in out                 # 终端永远是中文
-    expected = bootstrap.python_too_old_text("3.9", darwin=platform == "darwin",
-                                             windows=platform == "win32")
+    # 终端是全文：从终端启动的例子、（Mac 上）完全磁盘访问权限那句；弹框只有短版
+    assert str(bootstrap.python_too_old_text("3.9", darwin=platform == "darwin",
+                                             windows=platform == "win32")) in out
+    assert ("完全磁盘访问权限" in out) is (platform == "darwin")
+    expected = bootstrap.python_too_old_dialog("3.9")
     if platform == "darwin":
         assert d.calls and d.calls[0][0] == "osascript"
         from app import native_dialog
@@ -774,6 +777,16 @@ def test_refusing_prints_chinese_and_shows_a_dialog_without_a_console(platform, 
         assert d.calls == [("messagebox",) + native_dialog.messagebox_args(expected)]
     else:
         assert d.calls == []
+
+
+def test_the_too_old_dialog_is_pinned_in_both_languages():
+    text = bootstrap.python_too_old_dialog("3.9")
+    assert str(text) == ("需要更新 Python\n\n当前版本为 3.9，需要 3.10 或更高版本。\n"
+                         "从 python.org 安装后重新打开，组件将重新安装（约 1.4 GB，需要联网）。")
+    assert i18n.text(text, i18n.EN) == (
+        "Python update required\n\nThe current version is 3.9. Version 3.10 or later is needed.\n"
+        "Install it from python.org, then reopen the app. It reinstalls its components "
+        "(about 1.4 GB, needs an internet connection).")
 
 
 def test_refusing_in_a_terminal_or_in_ci_only_prints(capsys, monkeypatch):

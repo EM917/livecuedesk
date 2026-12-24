@@ -655,8 +655,8 @@ def test_core_dependency_failure_raises_with_the_log_for_the_dialog(tmp_path):
     with pytest.raises(bootstrap.PipFailed) as info:
         bootstrap.install_requirements("py", tmp_path, ["aiohttp"], [], log_path=log, run=full_disk)
     assert info.value.exit_code == 1 and info.value.log_path == log
-    text = bootstrap.failure_text(info.value, python_version="3.13", root=tmp_path)
-    assert "磁盘空间不够" in text and str(log) in text
+    text, detail = bootstrap.failure_text(info.value, python_version="3.13", root=tmp_path)
+    assert text.startswith("磁盘空间不足\n\n") and str(log) in detail and str(log) not in text
 
 
 # ---- mlx-whisper 放弃记号 --------------------------------------------------------------------
@@ -1430,36 +1430,39 @@ NO_WHEEL_TAIL = (
 
 def test_pip_failures_are_described_by_what_pip_actually_printed(tmp_path):
     log = tmp_path / "logs" / "bootstrap-1.log"
-    offline = bootstrap.pip_failure_text(OFFLINE_TAIL, 1, log, "3.14", tmp_path)
-    assert "连不上下载服务器" in offline and "Python" not in offline.split("\n")[0]
-    wheel = bootstrap.pip_failure_text(NO_WHEEL_TAIL, 1, log, "3.14", tmp_path)
-    assert "适合 Python 3.14" in wheel and "3.12 或 3.13" in wheel and ".venv" in wheel
+    offline, offline_detail = bootstrap.pip_failure_text(OFFLINE_TAIL, 1, log, "3.14", tmp_path)
+    assert "无法连接下载服务器" in offline and "Python" not in offline.split("\n")[0]
+    wheel, wheel_detail = bootstrap.pip_failure_text(NO_WHEEL_TAIL, 1, log, "3.14", tmp_path)
+    assert "适用于 Python 3.14" in wheel and "3.12 或 3.13" in wheel and ".venv" in wheel
     # 已经是测试过的 Python（或版本不明）：「没找到安装包」不说成 Python 版本的事——
     # 暂时没同步的镜像、代理也是这句话，而且让 3.13 的人去装 3.13 没有用
     for version in ("3.13", "3.12", None):
-        same = bootstrap.pip_failure_text(NO_WHEEL_TAIL, 1, log, version, tmp_path)
-        head = same.split("\n")[0]
-        assert "Python" not in head and "有的安装包没找到" in head
-        bare = bootstrap.pip_failure_text(NO_WHEEL_TAIL, 1, None, version, tmp_path)
-        assert "技术细节：代码 1" in bare
-    disk = bootstrap.pip_failure_text("OSError: [Errno 28] No space left on device", 1, log,
-                                      "3.13", tmp_path)
-    assert "磁盘空间不够" in disk
-    other = bootstrap.pip_failure_text("ERROR: something new", 2, log, "3.13", tmp_path)
-    assert "看看网络" in other
-    assert "技术细节：代码 2" in bootstrap.pip_failure_text("ERROR: something new", 2, None, "3.13", tmp_path)
-    for text in (offline, wheel, disk, other):
-        assert str(log) in text and "Command '[" not in text and "CalledProcessError" not in text
+        same, _ = bootstrap.pip_failure_text(NO_WHEEL_TAIL, 1, log, version, tmp_path)
+        assert "Python" not in same and "部分安装包未找到" in same
+        _, bare_detail = bootstrap.pip_failure_text(NO_WHEEL_TAIL, 1, None, version, tmp_path)
+        assert "技术细节：代码 1" in bare_detail
+    disk, disk_detail = bootstrap.pip_failure_text("OSError: [Errno 28] No space left on device", 1, log,
+                                                   "3.13", tmp_path)
+    assert "磁盘空间不足" in disk
+    other, other_detail = bootstrap.pip_failure_text("ERROR: something new", 2, log, "3.13", tmp_path)
+    assert "检查网络连接" in other
+    assert "技术细节：代码 2" in bootstrap.pip_failure_text("ERROR: something new", 2, None, "3.13", tmp_path)[1]
+    for text, detail in ((offline, offline_detail), (wheel, wheel_detail), (disk, disk_detail),
+                         (other, other_detail)):
+        assert str(log) in detail and str(log) not in text      # 完整路径只进终端细节，不上弹框
+        for part in (text, detail):
+            assert "Command '[" not in part and "CalledProcessError" not in part
 
 
 def test_non_pip_bootstrap_errors_go_to_the_log_not_the_dialog(tmp_path):
     try:
         raise RuntimeError("venv exploded")
     except RuntimeError as exc:
-        text = bootstrap.failure_text(exc, None, python_version="3.13", root=tmp_path)
+        text, detail = bootstrap.failure_text(exc, None, python_version="3.13", root=tmp_path)
     logs = sorted((tmp_path / "logs").glob("bootstrap-*.log"))
     assert logs and "venv exploded" in logs[-1].read_text(encoding="utf-8")
-    assert str(logs[-1]) in text and "venv exploded" not in text
+    assert str(logs[-1]) in detail and str(logs[-1]) not in text
+    assert "venv exploded" not in text and "venv exploded" not in detail
 
 
 def test_run_logged_tees_the_output_into_the_log_and_keeps_the_tail(tmp_path, capsys):
@@ -1475,11 +1478,11 @@ def test_run_logged_tees_the_output_into_the_log_and_keeps_the_tail(tmp_path, ca
 
 
 def test_install_dialog_says_what_actually_changed():
-    assert bootstrap.install_dialog_text(None, "3.13").startswith("第一次用，正在装组件")
+    assert bootstrap.install_dialog_text(None, "3.13").startswith("正在安装组件\n")
     drift = bootstrap.install_dialog_text("3.13", "3.14", venv_existed=True)
-    assert drift.startswith("Python 从 3.13 换成了 3.14，正在重装组件")
-    assert "组件有更新" in bootstrap.install_dialog_text("3.13", "3.13", True, requirements_only=True)
-    assert "缺了些组件" in bootstrap.install_dialog_text("3.13", "3.13", venv_existed=True)
+    assert drift.startswith("正在重新安装组件\n\nPython 版本已从 3.13 变为 3.14。")
+    assert "正在更新组件" in bootstrap.install_dialog_text("3.13", "3.13", True, requirements_only=True)
+    assert "正在安装缺少的组件" in bootstrap.install_dialog_text("3.13", "3.13", venv_existed=True)
 
 
 def test_pyvenv_and_interpreter_versions(tmp_path):
@@ -1698,9 +1701,10 @@ def test_rebuild_blocked_text_reads_in_both_languages():
     from app import i18n
 
     text = bootstrap.rebuild_blocked_text()
-    assert text == "程序还开着，这次没装组件。\n先退出它，再打开。"
+    assert text == "无法安装组件\n\nLiveCueDesk 正在运行。退出后重新打开，将自动安装。"
     english = i18n.text(text, "en")
-    assert english == "The app is still open, so its components weren’t installed.\nQuit it, then open the app again."
+    assert english == ("Couldn’t install components\n\n"
+                       "LiveCueDesk is still open. Quit it, then reopen it to install them.")
 
 
 def test_log_files_are_pruned_per_kind(tmp_path):
@@ -1741,28 +1745,36 @@ def test_main_dialogs_no_longer_offer_manual_pip_commands():
 
 
 MAIN_DIALOGS = [
-    ("第一次用，正在装组件，大约 2–5 分钟。\n装好窗口会自己打开，先别再点开程序。",
-     "First launch: installing components, about 2–5 minutes.\n"
-     "The window opens when it’s done. Don’t open the app again until then."),
-    ("另一份 LiveCueDesk 还在装组件，等它装完再打开。",
-     "Another copy of LiveCueDesk is still installing components. Wait for it to finish, then open "
-     "the app again."),
-    ("组件没装全，程序打不开。\n看看网络，再打开程序，会接着装。\n技术细节：{}",
-     "Some components are missing, so the app can’t start.\n"
-     "Check your network, then open the app again to finish installing.\nDetails: {}"),
-    ("找不到 ffmpeg，重开程序会自动补装。",
-     "Audio (ffmpeg) is missing. Quit and reopen the app to install it."),
-    ("语音识别的组件没装好，重开程序会自动补装。",
-     "The speech recognition component isn’t installed. Quit and reopen the app to install it."),
-    ("启动不了，端口 {}–{} 都被占了。\n关掉占用它们的程序再打开。\n系统返回：{}",
-     "The app can’t start. Ports {}–{} are all in use.\n"
-     "Quit the apps using them, then open the app again.\nDetails: {}"),
-    ("已退回更新前的版本，但没能自动重开。请再打开一次 LiveCueDesk。",
-     "The app went back to the previous version but couldn’t reopen itself. Open LiveCueDesk again."),
+    ("正在安装组件\n\n约 2–5 分钟，完成后自动打开窗口。\n安装期间请勿再次打开程序。",
+     "Installing components\n\nThis takes about 2–5 minutes. The window opens when it’s done.\n"
+     "Don’t open the app again during installation."),
+    ("组件仍在安装\n\n另一份 LiveCueDesk 正在安装组件。完成后重新打开。",
+     "Components are still installing\n\nAnother copy of LiveCueDesk is installing them. Open the app again "
+     "when it finishes."),
+    ("组件安装失败\n\n检查网络连接后重新打开，将继续安装。",
+     "Component installation failed\n\nCheck your network, then reopen the app to continue."),
+    ("缺少必要组件\n\nLiveCueDesk 无法启动。\n检查网络连接后重新打开，将继续安装。",
+     "Required components are missing\n\nLiveCueDesk can’t start.\n"
+     "Check your network, then reopen the app to continue."),
+    ("缺少必要组件\n\n", "Required components are missing\n\n"),
+    ("音频组件 ffmpeg 未安装。", "Audio (ffmpeg) isn’t installed."),
+    ("语音识别组件未安装。", "The speech recognition component isn’t installed."),
+    ("重新打开后将自动安装。", "Reopen the app to install them."),
+    ("无法启动，端口不可用\n\n无法使用端口 {}–{}。\n退出占用这些端口的程序，再重新打开。",
+     "No available ports\n\nLiveCueDesk couldn’t use ports {}–{}.\n"
+     "Quit any apps using those ports, then reopen LiveCueDesk."),
+    ("无法启动\n\n{}。", "Can’t start\n\n{}."),
+    ("\n去掉 --translator 参数后重新启动，在「字幕 > 翻译引擎」中填写。",
+     "\nStart again without --translator, then enter the key in Captions > Translation Engine."),
+    ("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n如再次发生，将运行日志（run.log）发送给开发者。",
+     "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\n"
+     "If it happens again, send the run log (run.log) to the developer."),
+    ("已退回更新前的版本\n\nLiveCueDesk 无法自动重新打开，需手动打开。",
+     "Reverted to the previous version\n\nLiveCueDesk couldn’t reopen itself. Open it again."),
 ]
 
 
-@pytest.mark.parametrize("pair", MAIN_DIALOGS, ids=[zh[:8] for zh, _ in MAIN_DIALOGS])
+@pytest.mark.parametrize("pair", MAIN_DIALOGS, ids=[zh.strip()[:8] for zh, _ in MAIN_DIALOGS])
 def test_main_dialog_wording_is_pinned_in_both_languages(pair):
     """main.py 这几个弹框的定稿中英逐字钉住（读语法树，不 import main）。"""
     assert pair in _l_pairs(REPO / "main.py")
@@ -2269,12 +2281,13 @@ def test_plan_install_decides_whether_and_how_to_announce(tmp_path):
     (tmp_path / ".venv").mkdir()
     (tmp_path / "requirements.txt").write_text("aiohttp>=3.9\n", encoding="utf-8")
     missing = bootstrap.plan_install(False, tmp_path, "3.13", "3.14")
-    assert missing["delay"] == 0 and missing["text"].startswith("Python 从 3.13 换成了 3.14")
+    assert missing["delay"] == 0 and missing["text"].startswith(
+        "正在重新安装组件\n\nPython 版本已从 3.13 变为 3.14。")
     changed = bootstrap.plan_install(True, tmp_path, "3.13", "3.13")
     assert changed["delay"] == bootstrap.REQUIREMENTS_DIALOG_DELAY_SEC > 0
-    assert "组件有更新" in changed["text"]
+    assert changed["text"].startswith("正在更新组件\n\n")
     first = bootstrap.plan_install(False, tmp_path, None, "3.13")
-    assert first["text"].startswith("第一次用") and first["delay"] == 0
+    assert first["text"].startswith("正在安装组件\n\n") and first["delay"] == 0
     bootstrap.write_requirements_stamp(tmp_path, bootstrap.requirements_file_digest(tmp_path))
     assert bootstrap.plan_install(True, tmp_path, "3.13", "3.13") is None
     assert bootstrap.plan_install(False, tmp_path, "3.13", "3.13") is not None   # 缺模块照样装

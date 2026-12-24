@@ -227,31 +227,32 @@ def test_macos_parses_the_strings_the_same_way(lang):
 # 「它原来所在的那个文件夹」；别的字没动
 DIALOG_TITLE = "LiveCueDesk"
 NO_MAIN = (
-    "找不到程序文件。\\n\\n把 LiveCueDesk 放回原来的文件夹，再双击。",
-    "Couldn’t find the app’s files.\\n\\nPut LiveCueDesk back in the folder it came from, then double-click it again.")
+    "无法找到程序文件\\n\\n将 LiveCueDesk 移回原来的文件夹，再重新打开。",
+    "Can’t find the app’s files\\n\\nMove LiveCueDesk back to its original folder, then open it again.")
 NO_FINDER = (
-    "程序文件不全，缺 tools/find_python.sh。\\n\\n重新下载完整项目。",
-    "The file tools/find_python.sh is missing.\\n\\nDownload a fresh copy of the complete project.")
+    "程序文件不完整\\n\\n缺少 find_python.sh。重新下载 LiveCueDesk。",
+    "App files are incomplete\\n\\nfind_python.sh is missing. Download LiveCueDesk again.")
 # I3：macOS 把 app 放到临时位置运行（App Translocation）时的那一句。补救办法按实测只给 xattr
 # 这一步（启动器里的注释写了实测经过），命令预填在输入框里
 TRANSLOCATED = (
-    "macOS 把 LiveCueDesk 放到了临时位置运行，找不到其它程序文件。\\n\\n"
-    "打开「终端」，输入下面这行命令和一个空格，把 LiveCueDesk 所在的文件夹拖进去，按回车，再重新双击。",
-    "macOS is running LiveCueDesk from a temporary location, so it can’t find the rest of its files.\\n\\n"
-    "Open Terminal, type the command below and a space, drag in the folder that contains LiveCueDesk, and press "
-    "Return. Then double-click LiveCueDesk again.")
+    "找不到其他程序文件\\n\\nmacOS 正在从临时位置运行 LiveCueDesk。\\n"
+    "1. 在「终端」中输入下方命令和一个空格，拖入 LiveCueDesk 所在的文件夹，按回车键。\\n"
+    "2. 重新打开 LiveCueDesk。\\n此命令会移除该文件夹的下载隔离标记。",
+    "Can’t find the rest of the app’s files\\n\\nmacOS is running LiveCueDesk from a temporary location.\\n"
+    "1. In Terminal, type the command below and a space, drag in the folder that contains LiveCueDesk, and press "
+    "Return.\\n2. Open LiveCueDesk again.\\nThis command removes the macOS quarantine flag from that folder.")
 UNQUARANTINE = "xattr -dr com.apple.quarantine"
 # D14（b3-deps）：最低版本提到 3.10，启动器不再认 3.9——只装着 3.9 的 Mac 也会走到这一句，所以写明版本
 NO_PYTHON = (
-    "要先装 Python 3.10 或更新的版本（免费，约 2 分钟）。\\n\\n下载页已经打开，装好后再双击一次。",
-    "LiveCueDesk needs Python 3.10 or later (free, about 2 minutes).\\n\\nThe download page is open. "
-    "Install Python, then double-click to open the app again.")
+    "需要安装 Python\\n\\n需要 3.10 或更高版本（免费，约 2 分钟）。\\n下载页已打开。安装后重新打开 LiveCueDesk。",
+    "Python required\\n\\nVersion 3.10 or later is needed (free, about 2 minutes).\\nThe download page is open. "
+    "Install Python, then open LiveCueDesk again.")
 PYTHON_PAGE = "https://www.python.org/downloads/"
 # tools/find_python.sh 打得开，载入以后却没有 find_python（文件被截断、内容不对）。以前这时 find_python
 # 报 command not found，照样走进上面 NO_PYTHON 那一支
 BROKEN_FINDER = (
-    "程序文件 tools/find_python.sh 内容不完整。\\n\\n重新下载完整项目。",
-    "The file tools/find_python.sh is incomplete.\\n\\nDownload a fresh copy of the complete project.")
+    "程序文件不完整\\n\\nfind_python.sh 内容不完整。重新下载 LiveCueDesk。",
+    "App files are incomplete\\n\\nfind_python.sh is incomplete. Download LiveCueDesk again.")
 
 # ---- 2026-10-29（tccfix）：文件在、读不了 --------------------------------------------------------
 # 新 Mac（macOS 26，程序在开着 iCloud 同步的桌面上）从访达、聚焦搜索双击 .app：[ -f ] 都过了（stat 能做），
@@ -262,7 +263,7 @@ BROKEN_FINDER = (
 # 段落之间是真的换行
 FILES_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"
 FDA_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-ASK_BUTTONS = ("关闭 · Close", "先用终端打开 · Open in Terminal", "打开系统设置 · Open System Settings")
+ASK_BUTTONS = ("关闭 · Close", "用终端打开 · Open in Terminal", "打开系统设置 · Open System Settings")
 ASK_SCRIPT = (
     "on run argv",
     'set b to button returned of (display dialog (item 1 of argv) default answer (item 2 of argv) with title "{}" '
@@ -278,18 +279,19 @@ SAY_SCRIPT = (
     "end run",
 )
 FOLDER_DENIED = (
-    "macOS 不让 LiveCueDesk 读它所在的文件夹（{dir}）。\n\n"
-    "1. 点「打开系统设置」，在「文件与文件夹」里打开 LiveCueDesk 下面{folder}的开关\n"
-    "2. 列表里没有它：回到「隐私与安全性」，进「完全磁盘访问权限」，点「+」，按 ⌘⇧G，贴上下面的路径，回车，"
-    "点「打开」，再打开它的开关\n"
-    "3. 重新双击 LiveCueDesk\n\n"
-    "也可以点「先用终端打开」。LiveCueDesk 不会自己改系统设置。系统返回：{why}",
-    "macOS won’t let LiveCueDesk read the folder it’s in ({dir}).\n\n"
-    "1. Click Open System Settings. In Files & Folders, find LiveCueDesk and turn on {folder}.\n"
-    "2. Not listed? Go back to Privacy & Security, open Full Disk Access, click +, press ⌘⇧G, paste the path "
-    "below, press Return, click Open, then turn on its switch.\n"
-    "3. Double-click LiveCueDesk again.\n\n"
-    "Or click Open in Terminal. LiveCueDesk never changes system settings itself. Details: {why}")
+    "无法读取程序文件夹\n\n"
+    "1. 复制下方路径，点「打开系统设置」，在「文件与文件夹」中打开 LiveCueDesk 下{folder}的开关。\n"
+    "2. 列表中没有时，返回「隐私与安全性」，打开「完全磁盘访问权限」，点「+」，按 ⌘⇧G 粘贴该路径，按回车键，"
+    "点「打开」，再打开它的开关。\n"
+    "3. 重新打开 LiveCueDesk。\n"
+    "LiveCueDesk 不会自行更改系统设置。",
+    "Can’t read the app’s folder\n\n"
+    "1. Copy the path below and click Open System Settings. In Files & Folders, find LiveCueDesk and turn on "
+    "{folder}.\n"
+    "2. If it’s not listed, go back to Privacy & Security, open Full Disk Access, click +, press ⌘⇧G, paste the "
+    "path, press Return, click Open, then turn on its switch.\n"
+    "3. Open LiveCueDesk again.\n"
+    "LiveCueDesk never changes system settings itself.")
 # 「文件与文件夹」里每个 app 下面的开关名，照抄系统设置（macOS 26 的 SecurityPrivacyExtension 里
 # DESKTOP_FOLDER 等几条的 en / zh_CN）；不在这三个文件夹里时不点名
 FOLDER_SWITCHES = {
@@ -301,17 +303,16 @@ FOLDER_SWITCHES = {
 # 打不开、系统返回的又不是 Operation not permitted：只说读不了和原话，不给系统设置那几步。Permission denied
 # 也走这一句（chmod 000 做得出来）：那是文件自己的读写权限，系统设置里的开关管不着
 FILE_UNREADABLE = (
-    "读不了程序文件 {file}，系统返回：{why}。\n\n双击同一文件夹里的 Start.command 试试，还不行就重新下载完整项目。",
-    "Couldn’t read a file in the app’s folder: {file}. Details: {why}.\n\n"
-    "Try double-clicking Start.command in the same folder. If that doesn’t work, download a fresh copy of the "
-    "complete project.")
+    "无法读取程序文件\n\n{file}：{why}\n"
+    "改为打开同一文件夹中的 Start.command。仍无法打开时，重新下载 LiveCueDesk。",
+    "Can’t read an app file\n\n{file}: {why}\n"
+    "Open Start.command in the same folder instead. If that doesn’t work, download LiveCueDesk again.")
 SETTINGS_FAILED = (
-    "没能打开「系统设置」（错误 {rc}）。\n\n自己打开「系统设置」→「隐私与安全性」→「文件与文件夹」。",
-    "Couldn’t open System Settings (error {rc}).\n\nOpen System Settings > Privacy & Security > Files & "
-    "Folders yourself.")
+    "无法打开系统设置\n\n手动打开「系统设置 > 隐私与安全性 > 文件与文件夹」。",
+    "Couldn’t open System Settings\n\nGo to System Settings > Privacy & Security > Files & Folders.")
 TERMINAL_FAILED = (
-    "没能打开「终端」（错误 {rc}）。\n\n在访达里打开程序所在的文件夹，双击 Start.command。",
-    "Couldn’t open Terminal (error {rc}).\n\nOpen the app’s folder in Finder and double-click Start.command.")
+    "无法打开「终端」\n\n在访达中打开程序文件夹，双击 Start.command。",
+    "Couldn’t open Terminal\n\nOpen the app’s folder in Finder, then double-click Start.command.")
 ARGV_DIALOGS = {"folder_denied": FOLDER_DENIED, "file_unreadable": FILE_UNREADABLE,
                 "settings_failed": SETTINGS_FAILED, "terminal_failed": TERMINAL_FAILED}
 
@@ -320,12 +321,11 @@ def _e(lines):
     return [x for line in lines for x in ("-e", line)]
 
 
-def _ask(root, why, folder=None):
+def _ask(root, folder=None):
     """权限对话框那一次 osascript：脚本、正文、输入框里预填的 app 路径。"""
     zh_folder, en_folder = FOLDER_SWITCHES[folder]
     zh, en = FOLDER_DENIED
-    text = (zh.format(dir=root, why=why, folder=zh_folder) + "\n\n"
-            + en.format(dir=root, why=why, folder=en_folder))
+    text = zh.format(folder=zh_folder) + "\n\n" + en.format(folder=en_folder)
     return ["osascript"] + _e(ASK_SCRIPT) + [text, str(root / "app")]
 
 
@@ -448,8 +448,7 @@ def test_start_command_dialog_is_bilingual_but_the_terminal_stays_chinese(tmp_pa
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
     assert calls == [["open", PYTHON_PAGE], _dialog(NO_PYTHON, "note")]
     out = proc.stdout.decode("utf-8")
-    assert ("[未检测到 Python 3.10 或更新的版本] 需要先安装 Python 3.10 或更新的版本才能运行"
-            "（免费，约 2 分钟）：") in out
+    assert "[未检测到 Python 3.10 或更高版本] 需要安装 Python（免费，约 2 分钟）：" in out
     assert "is needed to run" not in out
 
 
@@ -495,7 +494,7 @@ def test_a_file_that_is_there_but_unreadable_says_so_instead_of_sending_you_to_p
     _unreadable(root / name)
     proc, calls = _run_launcher(tmp_path, root.joinpath(*APP_LAUNCHER))
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
-    assert calls == [_say(FILE_UNREADABLE, file=str(root / name), why="Permission denied")]
+    assert calls == [_say(FILE_UNREADABLE, file=Path(name).name, why="Permission denied")]
 
 
 @on_macos
@@ -509,7 +508,7 @@ def test_a_denial_like_the_one_on_the_new_mac(tmp_path, only):
     root = _project(desktop, main_py=True, finder=True)
     proc, calls = _run_launcher(tmp_path, root.joinpath(*APP_LAUNCHER), wrap=_deny_reading(root, only=only))
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
-    assert calls == [_ask(root, "Operation not permitted", "Desktop")]
+    assert calls == [_ask(root, "Desktop")]
 
 
 @on_macos
@@ -524,19 +523,19 @@ def test_the_dialog_names_the_switch_for_the_protected_folder(tmp_path, folder):
     root = _project(home_folder, main_py=True, finder=True)
     proc, calls = _run_launcher(tmp_path, root.joinpath(*APP_LAUNCHER), wrap=_deny_reading(root))
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
-    assert calls == [_ask(root, "Operation not permitted", folder)]
+    assert calls == [_ask(root, folder)]
 
 
 @on_macos
 @needs_bash
 @pytest.mark.parametrize("answer, open_rc, rc, tail", [
     ("settings", 0, 1, lambda root: [["open", FILES_SETTINGS]]),
-    # 「文件与文件夹」那一页打不开就退到「完全磁盘访问权限」那一页；也不成就照实说 open 返回了什么
+    # 「文件与文件夹」那一页打不开就退到「完全磁盘访问权限」那一页；也不成就说没打开、该去哪一页
     ("settings", 1, 1, lambda root: [["open", FILES_SETTINGS], ["open", FDA_SETTINGS],
-                                     _say(SETTINGS_FAILED, rc=1)]),
+                                     _say(SETTINGS_FAILED)]),
     ("terminal", 0, 0, lambda root: [["open", "-a", "Terminal", str(root / START_COMMAND.name)]]),
     ("terminal", 1, 1, lambda root: [["open", "-a", "Terminal", str(root / START_COMMAND.name)],
-                                     _say(TERMINAL_FAILED, rc=1)]),
+                                     _say(TERMINAL_FAILED)]),
     ("", 0, 1, lambda root: []),            # 点了「关闭」或按了 Esc：什么都不开
 ], ids=["settings", "settings-open-failed", "terminal", "terminal-open-failed", "close"])
 def test_the_folder_dialog_buttons_only_open_things(tmp_path, answer, open_rc, rc, tail):
@@ -545,7 +544,7 @@ def test_the_folder_dialog_buttons_only_open_things(tmp_path, answer, open_rc, r
     proc, calls = _run_launcher(tmp_path, root.joinpath(*APP_LAUNCHER), answer=answer, open_rc=open_rc,
                                 wrap=_deny_reading(root))
     assert proc.returncode == rc, proc.stderr.decode("utf-8", "replace")
-    assert calls == [_ask(root, "Operation not permitted")] + tail(root)
+    assert calls == [_ask(root)] + tail(root)
 
 
 @needs_bash
@@ -567,7 +566,7 @@ def test_start_command_says_it_could_not_read_the_finder_instead_of_sending_you_
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
     assert calls == []
     out = proc.stdout.decode("utf-8")
-    assert "[读不了程序文件] tools/find_python.sh 打不开，系统返回「Permission denied」。" in out
+    assert "[无法读取文件] 无法读取 tools/find_python.sh，系统返回「Permission denied」。" in out
     assert "未检测到 Python" not in out and "python.org" not in out
 
 
@@ -587,8 +586,7 @@ def test_the_argv_dialogs_are_chinese_then_english(key):
     """作为参数交给 AppleScript 的这几段同样中文在前、英文在后，各段都不缺。填进去的路径、原话是数据：
     这里拿 ASCII 的样例填，只查我们自己写的字。"""
     zh, en = ARGV_DIALOGS[key]
-    fields = {"dir": "/Users/x/Desktop/app", "file": "/Users/x/Desktop/app/main.py",
-              "why": "Operation not permitted", "rc": 1}
+    fields = {"file": "main.py", "why": "Permission denied"}
     for folder in FOLDER_SWITCHES.values():
         zh_text = zh.format(folder=folder[0], **fields)
         en_text = en.format(folder=folder[1], **fields)

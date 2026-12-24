@@ -12,7 +12,7 @@ main.py 里，而测试不能 import main.py（模块级跑 ensure_env()，会�
 from . import i18n
 from .i18n import APP_NAME, L
 
-INFO_BUTTON = L("知道了", "OK")      # 安装提示、「已经在运行」这类说明
+INFO_BUTTON = L("好", "OK")          # 安装提示、「已经在运行」这类说明
 FAIL_BUTTON = L("好", "OK")          # 致命错误
 
 

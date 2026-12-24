@@ -312,12 +312,12 @@ iCloud-synced Desktop. Started with Start.command from Terminal, the app ran nor
 in Finder or opened from Spotlight, reading that file returned "Operation not permitted", and the
 system log showed, in the same second, a request for Desktop folder access
 (`kTCCServiceSystemPolicyDesktopFolder`) that got an error back, with no prompt on screen. Now the
-app says what it saw instead: "macOS won’t let LiveCueDesk read the folder it’s in", with the
-folder's path and what the system returned. The steps in that dialog: 1. click Open System
-Settings, which opens System Settings → Privacy & Security → Files & Folders, find this app
+app says what it saw instead: "Can’t read the app’s folder". The steps in that dialog: 1. copy the
+path in the dialog's box (step 2 needs it, and the dialog closes once you click a button), then
+click Open System Settings, which opens System Settings → Privacy & Security → Files & Folders, find this app
 (LiveCueDesk) and turn on its switch for that folder (Desktop Folder, Documents Folder or Downloads
 Folder); 2. if the app isn't in that list, open Full Disk Access in the same Privacy & Security
-list, click "+", press ⌘⇧G in the file picker, paste the path from the dialog's box (the app itself,
+list, click "+", press ⌘⇧G in the file picker, paste the path you copied (the app itself,
 ending in `LiveCueDesk.app`), press Return, click Open, and switch the entry on;
 3. double-click the app again. This is a different entry from the one under
 [Browser Login](#browser-login): that one is the Python interpreter reading browser data, this one

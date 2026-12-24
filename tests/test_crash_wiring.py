@@ -102,7 +102,7 @@ def test_a_normal_start_deletes_the_leftover_live_marker_after_the_resume_chain(
     text = ast.unparse(main_async)
     last = text.rindex("pipeline.discard_live_marker()")
     assert last > text.index("pipeline.resume_after_crash(")
-    assert last < text.index("Enter a live link to start.")
+    assert last < text.index("server.status('idle', '')")
 
 
 def test_discarding_the_live_marker_removes_the_file_and_tolerates_a_missing_one(tmp_path, monkeypatch):

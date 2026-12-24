@@ -61,12 +61,13 @@ STATE_STOPPED = "stopped"
 
 # 到限停手时弹的框：中文一段、空一行、英文一段，不依赖界面语言设置（这时 Python 还读不到它）
 DIALOG_TITLE = "LiveCueDesk"
-DIALOG_ZH_1 = "LiveCueDesk 在 {minutes} 分钟里意外退出了 {count} 次，不再自动重开。"
-DIALOG_ZH_2 = "再打开一次试试，还不行就把 logs 文件夹里最新的 supervisor 日志发给开发者。"
-DIALOG_EN_1 = ("LiveCueDesk quit unexpectedly {count} times in {minutes} minutes, "
-               "so it stopped restarting by itself.")
-DIALOG_EN_2 = ("Open it again. If it keeps happening, send the newest supervisor log from the logs "
-               "folder to the developer.")
+DIALOG_ZH_TITLE = "LiveCueDesk 多次意外退出"
+DIALOG_ZH_1 = "{minutes} 分钟内退出 {count} 次，已停止自动重新打开。"
+DIALOG_ZH_2 = "重新打开后仍意外退出时，将程序文件夹 logs 中最新的 supervisor 日志发送给开发者。"
+DIALOG_EN_TITLE = "LiveCueDesk keeps quitting unexpectedly"
+DIALOG_EN_1 = "It quit {count} times in {minutes} minutes and won’t reopen by itself."
+DIALOG_EN_2 = ("Open it again. If it quits again, send the newest supervisor log from the logs folder "
+               "in the app folder to the developer.")
 
 
 # ---- 路径（每次现算，让 tests/conftest.py 能换成临时目录）---------------------------------------
@@ -235,9 +236,9 @@ def new_log_path(now=None, keep=KEEP_LOGS):
 
 
 def dialog_text(count, minutes):
-    """弹框正文：中文一段、空一行、英文一段。"""
-    zh = DIALOG_ZH_1.format(minutes=minutes, count=count) + "\n\n" + DIALOG_ZH_2
-    en = DIALOG_EN_1.format(minutes=minutes, count=count) + "\n\n" + DIALOG_EN_2
+    """弹框正文：中文一段、空一行、英文一段；每段第一行是标题，空一行是正文。"""
+    zh = DIALOG_ZH_TITLE + "\n\n" + DIALOG_ZH_1.format(minutes=minutes, count=count) + "\n" + DIALOG_ZH_2
+    en = DIALOG_EN_TITLE + "\n\n" + DIALOG_EN_1.format(minutes=minutes, count=count) + "\n" + DIALOG_EN_2
     return zh + "\n\n" + en
 
 
@@ -575,9 +576,9 @@ def main(argv=None):
         ok, _why = should_supervise(child_argv[2:], os.environ, ROOT)
         if not ok and _why == "restarting_wait":
             # 看护正等着重启程序（崩了之后几秒内）：再起一份会撞端口、撞窗口，所以不 exec，说一句就退出
-            print("[信息] LiveCueDesk 正在自己重新打开，请稍等几秒，不用再点。 / "
-                  "LiveCueDesk is reopening by itself. Please wait a few seconds; "
-                  "no need to open it again.")
+            print("[信息] LiveCueDesk 正在自动重新打开，约需几秒，请勿再次打开。 / "
+                  "LiveCueDesk is reopening by itself. This takes a few seconds. "
+                  "Don’t open it again.")
             return 0
         if not ok:
             _exec(child_argv)

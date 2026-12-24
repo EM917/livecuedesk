@@ -540,14 +540,17 @@ def test_a_second_launch_says_when_the_running_copy_is_another_one():
     """2026-10-29：双击打开时窗口被开到了另一份程序上（另一个文件夹、另一个版本），界面看起来像自己变了语言。
     行为不变（照旧打开已有实例），只是不是这一份时弹一个说明框：窗口模式和浏览器模式各一处，文字来自
     app/instance.other_install_text（成对文案），经 _info_dialog（终端打中文、无终端的 Mac 弹框）。
-    窗口模式带了 --url 时两句并进同一个框；打开的地址是 Found 里的 url。"""
+    窗口模式带了 --url 时两句并进同一个框（只有链接那句时用「已在运行」的标题）；打开的地址是 Found 里的 url。"""
     window = _function(_main(), "run_with_window")
     branch = next(n for n in window.body if isinstance(n, ast.If) and _calls(n, "webview.create_window"))
     assert ast.unparse(branch.test) == "existing"
     (note,) = _calls(branch, "other_install_text")
-    assert [ast.unparse(a) for a in note.args] == ["existing"]
+    assert [ast.unparse(a) for a in note.args] == ["existing", "link_note"]
     (dialog,) = _calls(branch, "_info_dialog")
-    assert ast.unparse(dialog.args[0]) == "L('\\n\\n', '\\n\\n').join(notes)"
+    assert ast.unparse(dialog.args[0]) == "note"
+    assert [ast.unparse(n.value) for n in ast.walk(branch) if isinstance(n, ast.Assign)
+            and ast.unparse(n.targets[0]) == "note"] == ["other_install_text(existing, link_note)",
+                                                         "ALREADY_OPEN_TITLE + link_note"]
     assert _first_line(branch, "other_install_text") < _first_line(branch, "_info_dialog") \
         < _first_line(branch, "webview.create_window")
     (create,) = _calls(branch, "webview.create_window")
@@ -572,7 +575,7 @@ def test_the_other_copy_dialog_reaches_the_system_as_plain_text_in_both_language
     zh = native_dialog.osascript_argv(note, button=native_dialog.INFO_BUTTON, icon="note", lang="zh")
     en = native_dialog.osascript_argv(note, button=native_dialog.INFO_BUTTON, icon="note", lang="en")
     assert _plain(zh) and _plain(en)
-    assert "打开的是另一个文件夹里的" in zh[-1] or "程序已经开着" in zh[-1]
+    assert "已打开另一份 LiveCueDesk" in zh[-1] or "LiveCueDesk 已在运行" in zh[-1]
     assert not CJK.search(en[-1]) and "copy" in en[-1]
     text, title = native_dialog.messagebox_args(note, lang="en")
     assert _plain((text, title)) and not CJK.search(text) and title == "LiveCueDesk"

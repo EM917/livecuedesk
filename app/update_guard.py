@@ -169,10 +169,10 @@ def _short(commit):
 
 def rollback_message(from_version, to_version):
     """退回之后弹的那句话。只写看到的（两次启动页面都没连上）和程序做了什么（退回、重新打开），不猜为什么。"""
-    return L("新版 v{} 开了两次，字幕界面都没连上，已退回 v{}，马上重新打开。",
-             "v{} started twice, but the caption window didn’t connect either time. The app went "
-             "back to v{} and is reopening.").format(
-        str(to_version or "?").lstrip("vV"), str(from_version or "?").lstrip("vV"))
+    old, new = str(from_version or "?").lstrip("vV"), str(to_version or "?").lstrip("vV")
+    return L("已退回 v{}\n\nv{} 启动两次，字幕界面均未连接。\nLiveCueDesk 正在重新打开。",
+             "Reverted to v{}\n\nv{} started twice, but the caption window didn’t connect.\n"
+             "LiveCueDesk is reopening.").format(old, new)
 
 
 # Windows 消息框的样式：信息图标、拉到前台、置顶（旧版本的窗口随后起来，不能把它盖住）

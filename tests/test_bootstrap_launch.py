@@ -35,9 +35,8 @@ def _chinese(monkeypatch):
 # ---- 「正在启动」提示 ----------------------------------------------------------------------------
 
 def test_the_launch_notice_reads_in_both_languages():
-    assert bootstrap.LAUNCH_TEXT == "正在启动 LiveCueDesk，窗口准备好后会自己打开。"
-    assert i18n.text(bootstrap.LAUNCH_TEXT, EN) == ("Starting LiveCueDesk. The window opens on "
-                                                    "its own when it’s ready.")
+    assert bootstrap.LAUNCH_TEXT == "正在启动 LiveCueDesk…"
+    assert i18n.text(bootstrap.LAUNCH_TEXT, EN) == "Starting LiveCueDesk…"
 
 
 def test_the_launch_dialog_waits_four_seconds_inside_osascript_and_then_gives_up_by_itself():
@@ -46,16 +45,16 @@ def test_the_launch_dialog_waits_four_seconds_inside_osascript_and_then_gives_up
     assert argv[3] == "-e"
     assert argv[4] == native_dialog.osascript_argv(bootstrap.LAUNCH_TEXT, button=native_dialog.INFO_BUTTON,
                                                    icon="note", giving_up=300)[2]
-    assert argv[4].startswith('display dialog "正在启动 LiveCueDesk，窗口准备好后会自己打开。"')
+    assert argv[4].startswith('display dialog "正在启动 LiveCueDesk…"')
     assert argv[4].endswith(" giving up after 300")
     english = bootstrap.launch_dialog_argv(lang=EN)[4]
-    assert 'display dialog "Starting LiveCueDesk.' in english
+    assert 'display dialog "Starting LiveCueDesk…"' in english
 
 
 def test_osascript_without_a_delay_is_unchanged():
     """不带 delay 的调用（安装提示、致命错误）和以前逐字节相同。"""
     argv = native_dialog.osascript_argv("x", button=native_dialog.INFO_BUTTON, icon="note", giving_up=600)
-    assert argv == ["osascript", "-e", 'display dialog "x" with title "LiveCueDesk" buttons {"知道了"} '
+    assert argv == ["osascript", "-e", 'display dialog "x" with title "LiveCueDesk" buttons {"好"} '
                                        'default button 1 with icon note giving up after 600']
     plain = native_dialog.osascript_argv("x", button=native_dialog.INFO_BUTTON, icon="note")
     delayed = native_dialog.osascript_argv("x", button=native_dialog.INFO_BUTTON, icon="note", delay=2.5)

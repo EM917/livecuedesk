@@ -451,7 +451,9 @@ account field, and for now also candidate account-level and badge fields (`level
 (a Retranslate result replaces the first one) and each viewer comment with its
 translation and display name. The file is written line by line, so a crash loses
 at most the line being written. It is separate from the audit log, which never
-holds comment text, and the app never uploads or deletes it.
+holds comment text. The app does not upload or delete the file. If you click
+Make Product List, the original captions of that session are sent to Anthropic;
+see [Product List](goods-list.md#what-is-sent-and-to-whom).
 
 The page keeps the most recent 300 captions and 100 comments, and the app
 replays the same ones after a reload or reconnection. **Clear** above the captions
@@ -536,6 +538,14 @@ frequently block these.
 **WeChat shows a warning when a phone opens the Phone Viewing link.** If WeChat shows a warning, open the link in a browser from its top-right menu.
 
 <a id="what-the-app-contacts"></a>**What does the app contact, and what stays on my computer?** Viewer comments come from TikTok through TikTokLive, which signs its connection through the third-party Euler Stream service. The app also contacts TikTok for the stream and GitHub to check for updates. It downloads software and models from PyPI, Hugging Face, ollama.com and GitHub.
+
+Speech recognition runs on your computer. Some features send text to other services:
+
+- Translation: with DeepL, Google, Claude or an OpenAI-compatible API, caption text goes to that service. Without a local model, Automatic uses Google, and so does DeepL once its quota runs out. With Claude, viewer comments and Retranslate requests go to Anthropic too. See [Where caption text goes](translation-engines.md#where-caption-text-goes).
+- Make Product List: the original captions of that session go to Anthropic, whichever translation engine you use. The audio, the comments and the streamer's account name are not sent. See [Product List](goods-list.md#what-is-sent-and-to-whom).
+- Comment Review: it uses rules on your computer unless you choose Claude Haiku 5.5. Then the comments that need a second look go to Anthropic, with the same viewer's previous comment if it is recent. Phone numbers, links and @accounts are masked first, and nicknames are not sent. See [Comment Review](comment-review.md#optional-claude-haiku-55-review).
+
+Caption records and recognition audio clips are saved on your computer, and the app does not upload the files.
 
 Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
 

@@ -71,7 +71,7 @@ test("重译按钮：各状态的字，可点与否与中文相同", () => {
   assert.deepEqual(V.retranslateLabel("pending", false), { hidden: false, text: "Retranslating…", disabled: true });
   assert.deepEqual(V.retranslateLabel("ok", true), { hidden: false, text: "Retranslated", disabled: true });
   assert.deepEqual(V.retranslateLabel("failed", false),
-    { hidden: false, text: "Couldn’t Retranslate · Retry", disabled: false });
+    { hidden: false, text: "Couldn’t retranslate · Retry", disabled: false });
   assert.deepEqual(V.retranslateLabel("weird", true), { hidden: false, text: "Retranslate", disabled: true });
 });
 
@@ -279,7 +279,7 @@ test("一整场：健康提示、报警四档（含认不出的分级）、译�
   assert.equal(caps[1].children[1].textContent, "Translation failed");
   assert.equal(caps[2].children[1].textContent, "Translating…");
   assert.equal(caps[0].children[3].textContent, "Retranslate");
-  assert.equal(caps[3].children[3].textContent, "Couldn’t Retranslate · Retry");
+  assert.equal(caps[3].children[3].textContent, "Couldn’t retranslate · Retry");
   assert.equal(caps[4].textContent, "── New session ──");
 
   assert.equal(els["comment-list"].children[0].children[1].textContent, "Translating…");

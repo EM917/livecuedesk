@@ -401,7 +401,7 @@ so one phone tapping repeatedly can't queue up work or slow down the
 operator's computer. All phones together also share a limit of 20 a minute (up
 to 5 in a burst) that reconnecting doesn't reset; taps beyond it do nothing.
 While speech recognition is falling behind, retranslations asked for from a
-phone aren't run, and the phone's button shows **Couldn't Retranslate ·
+phone aren't run, and the phone's button shows **Couldn't retranslate ·
 Retry**. Each alert has a ✕ to hide it, plus a **Hide Current**
 button to hide everything currently shown — both act only on that one phone:
 the operator's alert panel and the audit log are unaffected, and nothing is

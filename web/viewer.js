@@ -302,7 +302,7 @@ function retranslateLabel(state, strong) {
   }
   if (state === "pending") return { hidden: false, text: L("重译中", "Retranslating…"), disabled: true };
   if (state === "ok") return { hidden: false, text: L("已重译", "Retranslated"), disabled: true };
-  if (state === "failed") return { hidden: false, text: L("重译失败 · 重试", "Couldn’t Retranslate · Retry"),
+  if (state === "failed") return { hidden: false, text: L("重译失败 · 重试", "Couldn’t retranslate · Retry"),
                                    disabled: false };
   return { hidden: false, text: L("重译", "Retranslate"), disabled: !!strong };   // 未知取值，兜底成可点
 }

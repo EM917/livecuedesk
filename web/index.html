@@ -81,7 +81,7 @@
            文案在 web/flash.js）。只有 macOS 上找到了它（或者没找到、但启动时 9334 上的回话像它的，launch-7），
            hello 的 config 里才有 flash_sale 这个键，小格才出现。只在直播中显示：首页由模块卡片里的「闪购」代替
            （style.css body.home #flash-btn，元素留着）。要人处理时灯变黄、描边变黄，
-           title / aria-label 跟着写「闪购 · 要处理」（app.js paintFlash） -->
+           title / aria-label 跟着写「闪购 · 需处理」（app.js paintFlash） -->
       <button id="flash-btn" class="chip flash-btn hidden" type="button" title="闪购" data-en-title="Flash Sale"
               aria-expanded="false" aria-controls="flash-panel">
         <svg class="i" aria-hidden="true"><use href="#i-flash"/></svg>
@@ -546,9 +546,9 @@
           </div>
 
           <!-- 闪购：只在今天会出现闪购小格的条件下才有（hello 的 config 里有 flash_sale，app.js paintFlash 切 #flash-tile-card）。
-               卡片上的灯和状态字和直播时那颗小格同一个判断（要处理时黄，app.js paintFlashChip），下面「闪购提醒：开启」（设计 T8）。
+               卡片上的灯和状态字和直播时那颗小格同一个判断（需处理时黄，app.js paintFlashChip），下面「停止时提醒：已开启」（设计 T8）。
                选中 = 以前首页打开闪购整列面板那一下（算看过、发 flash_find）；收起 = 关上那一下。
-               展开区：首页时 #flash-panel 挪进来（直播中在停靠栏 #flash-cell 里，只有一份元素），下面「闪购提醒」一小组：
+               展开区：首页时 #flash-panel 挪进来（直播中在停靠栏 #flash-cell 里，只有一份元素），下面「停止时提醒」这个开关：
                闪购助手出了会让闪购停摆的四类事时在窗口最顶上各出一条提醒（app/pipeline_flash_remind.py），这是它的总开关，出厂开
                （设置键 flash_remind_enabled）。没找到闪购助手时后端根本不起轮询，提醒无从发生，所以这一组跟着卡片走（设计第 23 条） -->
           <div id="flash-tile-card" class="tile-card hidden">
@@ -560,18 +560,24 @@
             </button>
             <div id="flash-area" class="tile-area hidden" role="region" aria-labelledby="flash-tile-name">
               <div id="flash-remind-card" class="flash-remind">
-                <h4 id="flash-remind-head" class="set-sub" data-en="Flash Sale Notices">闪购提醒</h4>
                 <div id="flash-remind-body">
-                  <label class="watch-toggle-row">
-                    <span data-en="Show a notice at the top when flash sales won’t renew on their own">闪购不会再自动续上时，在窗口顶部出一条提醒</span>
-                    <input type="checkbox" id="flash-remind-toggle" class="toggle-input">
-                    <span class="switch" aria-hidden="true"></span>
-                  </label>
-                  <p class="set-note"
-                     data-en="One notice each when Flash Sale stops by itself, isn’t responding, pauses after too many failures in a row, or has a confirmation waiting in the dedicated Chrome. To hide one, click the Close button on its right. It won’t come back for the same event, only when it happens again. These notices don’t appear in Phone Viewing.">
-                    闪购自己停了、没有回应、连续失败太多次已暂停、专用 Chrome 里有确认框在等，这四种情况各出一条。
-                    不想看某一条，点它右边的关闭按钮收起；同一件事不会再出，下次再发生时才会再出。手机同看上不显示这些提醒。
-                  </p>
+                  <!-- 名称、展开详情的箭头、行尾开关。箭头不能包在 label 里：点它会扳了开关 -->
+                  <div class="watch-toggle-row flash-remind-row">
+                    <label for="flash-remind-toggle" data-en="Notify when stopped">停止时提醒</label>
+                    <button id="flash-remind-more" class="dtl-btn" type="button" aria-expanded="false" aria-controls="flash-remind-detail"
+                            aria-label="详情：停止时提醒" data-en-aria-label="Details: Notify when stopped"></button>
+                    <label class="flash-remind-switch">
+                      <input type="checkbox" id="flash-remind-toggle" class="toggle-input">
+                      <span class="switch" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                  <div id="flash-remind-detail" class="dtl-body hidden">
+                    <p data-en="A notice appears at the top of the window when:">以下情况会在窗口顶部显示提醒：</p>
+                    <p data-en="Flash Sale stops on its own, pauses after repeated failures, Flash Sale Helper disconnects, or a confirmation is waiting in the dedicated Chrome.">闪购非手动停止、闪购助手断开、连续失败后暂停、专用 Chrome 中有确认框待处理。</p>
+                    <p data-en="Stopping it yourself doesn’t show a notice.">手动停止不提醒。</p>
+                    <p data-en="A closed notice stays hidden for that event and returns if it happens again.">关闭一条提醒后，同一事件不再提示，再次发生时重新提示。</p>
+                    <p data-en="These notices don’t appear in Phone Viewing.">手机同看不显示这些提醒。</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -852,8 +858,8 @@
           <div class="panel-head">
             <span id="flash-lamp" class="lamp off" aria-hidden="true"></span>
             <span id="flash-title" class="module-name" data-en="Flash Sale">闪购</span>
-            <span id="flash-state" class="flash-state panel-state" data-tone="checking" data-en="Checking…">正在查看…</span>
-            <!-- 闪购助手在运行（连得上）时「打开闪购助手」收成这颗图标（设计第 5 条）；没在运行时用下面那一排里的文字按钮。两颗同一个动作 -->
+            <span id="flash-state" class="flash-state panel-state" data-tone="checking" data-en="Checking…">检查中</span>
+            <!-- 闪购助手在运行（连得上）时「打开闪购助手」收成这颗图标（设计第 5 条）；没在运行时用下面「闪购助手」那一行行尾的文字按钮；首页没有这个标题行，用 #flash-open-home。三颗同一个动作 -->
             <button id="flash-open-icon" class="btn icon flash-open-icon hidden" type="button" title="打开闪购助手" aria-label="打开闪购助手"
                     data-en-title="Open Flash Sale Helper" data-en-aria-label="Open Flash Sale Helper"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></button>
             <button id="flash-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
@@ -863,19 +869,32 @@
             <!-- 顶部一排（42 个商品时用户在最底下找不到「打开闪购助手」，用户 10-27 定挪上来）。「开始」点两下才发，停止、继续
                  点一下。按下的那颗变成不能点或藏起来时，焦点挪到这一排本身（tabindex="-1"，不滚动），键盘和读屏的人不会掉出浮层；
                  三颗为什么不能点写在 #flash-ctl-note 里，用 aria-describedby 连着 -->
-            <!-- 等批准那一句：放在这一格最上面、开始停止那一排上面（flash.js renderFlashPanel，设计 R1 第 3 条） -->
-            <!-- 次序（设计第 5 条，12-17 第 2 条）：要处理的所有句子（待批准、主句、其余几句：有商品停了、暂停了……）、截止时间、
-                 再是停止 / 开始那一排。其余几句（#flash-detail）以前落在停止按钮下面，现在和主句挨着、在截止时间前面 -->
-            <p id="flash-approve" class="flash-headline attn flash-approve hidden"></p>
-            <p id="flash-headline" class="flash-headline hidden"></p>
-            <div id="flash-detail" class="flash-detail hidden"></div>
-            <p id="flash-cutoff" class="flash-line flash-cutoff hidden"></p>
+            <!-- 次序（flash.js renderFlashPanel）：待批准（#flash-approve）、「闪购助手」那一行、其余几行（#flash-detail：商品后台、
+                 已停止的商品……）、截止时间，再是停止那一排。
+                 「闪购助手」那一行是写死的（样子同 web/detail.js 的 statusLine）：开始、继续、打开三颗在它行尾，只换字、换显隐，不重建，
+                 焦点和监听不丢。停止永远单独一排、位置不变：挪到行尾的话，暂停时「继续」会顶到它原来的位置，容易误点。
+                 #flash-open-home 只在首页用：停止露着时在停止那一排末尾，没有停止时在「闪购助手」那一行行尾（app.js paintFlashControls 挪） -->
+            <div id="flash-approve" class="hidden"></div>
+            <div id="flash-helper-row" class="ln hidden">
+              <div id="flash-helper-head" class="ln-head">
+                <span id="flash-helper-lamp" class="lamp" aria-hidden="true"></span>
+                <span class="ln-name" data-en="Flash Sale Helper">闪购助手</span><span id="flash-helper-sr" class="sr-only"></span>
+                <span id="flash-helper-value" class="ln-value"></span>
+                <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
+                <button id="flash-resume" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Resume">继续</button>
+                <button id="flash-open" class="btn small" type="button" aria-label="打开闪购助手" data-en-aria-label="Open Flash Sale Helper" data-en="Open">打开</button>
+                <button id="flash-helper-more" class="dtl-btn hidden" type="button" aria-expanded="false" aria-controls="flash-helper-detail"
+                        aria-label="详情：闪购助手" data-en-aria-label="Details: Flash Sale Helper"></button>
+              </div>
+              <div id="flash-helper-sub" class="ln-note hidden"></div>
+              <div id="flash-helper-detail" class="dtl-body hidden"></div>
+            </div>
+            <div id="flash-detail" class="hidden"></div>
+            <div id="flash-cutoff" class="hidden"></div>
             <div id="flash-ctl" class="flash-ctl" tabindex="-1">
-              <button id="flash-start" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Start">开始</button>
               <button id="flash-stop" class="btn small destructive hidden" type="button" aria-describedby="flash-ctl-note" data-en="Stop Flash Sale">停止闪购</button>
-              <span class="flash-ctl-break" aria-hidden="true"></span>
-              <button id="flash-resume" class="btn small primary hidden" type="button" aria-describedby="flash-ctl-note" data-en="Resume">继续</button>
-              <button id="flash-open" class="btn small" type="button" data-en="Open Flash Sale Helper">打开闪购助手</button>
+              <button id="flash-open-home" class="btn icon hidden" type="button" title="打开闪购助手" aria-label="打开闪购助手"
+                      data-en-title="Open Flash Sale Helper" data-en-aria-label="Open Flash Sale Helper"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></button>
             </div>
             <p id="flash-ctl-note" class="flash-ctl-note hidden"></p>
             <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开、内置拉起的进度和结果。挨着按钮，点的人正看着那儿 -->

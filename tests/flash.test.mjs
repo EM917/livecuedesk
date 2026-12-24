@@ -12,10 +12,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { SAMPLE, NOW, makeFlashDoc, makeEls, product, st, AUTO_RENEW_OFF, autoRenewProduct } from "./flash-fixtures.mjs";
+import { SAMPLE, NOW, makeFlashDoc, makeEls, product, st, AUTO_RENEW_OFF, autoRenewProduct, rowOf, rowText, helperOf } from "./flash-fixtures.mjs";
 
 const require = createRequire(import.meta.url);
 const F = require("../web/flash.js");
+const { createDetails } = require("../web/detail.js");
 
 // 同 tests/i18n_rules.py 的 ZH_LABELS / ZH_CAUSAL：flash.js 不在第八条家族里，但照同一个规矩写
 const ZH_LABELS = /年龄|限流|封禁|封号|私密|观看限制|地区|风控|被挡|被墙|拦截|繁忙/;
@@ -37,25 +38,43 @@ test("语言确实是中文（不然下面全是空转）", () => {
 test("页面状态：契约的七个代码都有话说（ok 不说话），认不出的返回 null", () => {
   assert.equal(F.flashPageText("ok"), "");
   const want = {
-    no_page: "专用 Chrome 里没有打开商品后台（LIVE Manager）。",
-    login_required: "专用 Chrome 停在 TikTok 登录页，登录后才能继续。",
-    loading: "商品后台正在打开…",
-    no_list: "商品后台没在 Buy now 列表上。",
-    captcha: "页面上出现了验证码，要人去处理。",
-    error: "页面没有回应，或者读取出错。",
+    no_page: "未打开", login_required: "未登录", loading: "加载中", no_list: "未显示 Buy now 列表", captcha: "需要验证码", error: "无法读取",
   };
+  const detail = {
+    no_page: ["在专用 Chrome 中打开商品后台（LIVE Manager）后，才能开始闪购。"],
+    login_required: ["在专用 Chrome 中登录 TikTok 后继续。"],
+    loading: [],
+    no_list: ["在专用 Chrome 的 LIVE Manager 中切换到 Buy now 列表。"],
+    captcha: ["在专用 Chrome 中完成验证。"],
+    error: ["页面无响应，或读取出错。", "在专用 Chrome 中检查 LIVE Manager 页面。"],
+  };
+  for (const [code, want] of Object.entries(detail)) {
+    assert.deepEqual(F.flashPageDetail(code), want, code);
+    want.forEach(observed);
+  }
+  for (const code of ["ok", "new_code", null]) assert.deepEqual(F.flashPageDetail(code), []);
   for (const [code, text] of Object.entries(want)) assert.equal(observed(F.flashPageText(code)), text, code);
   for (const code of ["", "new_code", null, undefined, 3]) assert.equal(F.flashPageText(code), null);
 });
 
 test("暂停原因：五个代码，认不出的返回 null", () => {
   const want = {
-    not_started: "闪购开着，但还没开始运行。",
-    awaiting_approval: "专用 Chrome 里弹出了确认框，核对后点确定或取消。",
-    user_interaction: "已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。",
-    captcha: "出现验证码，已暂停。",
-    error: "连续失败太多次，已暂停。",
+    not_started: "未开始", awaiting_approval: "待确认", user_interaction: "已暂停", captcha: "已暂停", error: "已暂停",
   };
+  // 后果（不会自动续开）是名称下面的小字，不用点开；每一种暂停都有，认不出的也有
+  assert.deepEqual(["not_started", "awaiting_approval", "user_interaction", "captcha", "error", "cooldown"].map(F.flashPausedSub),
+                   ["", "处理前不会自动续开", "暂停期间不会自动续开", "暂停期间不会自动续开", "连续失败，暂停期间不会自动续开", "暂停期间不会自动续开"]);
+  const detail = {
+    not_started: [], captcha: [], cooldown: [],
+    awaiting_approval: ["1. 在专用 Chrome 中核对确认框的内容。", "2. 点「确定」或「取消」。", "处理确认框后，才能从这里停止闪购。"],
+    user_interaction: ["有一项批准被拒绝，闪购已暂停。", "在专用 Chrome 的闪购面板中点「继续」，恢复自动续开。"],
+    error: ["连续失败次数过多，闪购已暂停。", "在专用 Chrome 的闪购面板中查看最近失败的记录。"],
+  };
+  for (const [code, want] of Object.entries(detail)) {
+    assert.deepEqual(F.flashPausedDetail(code), want, code);
+    want.forEach(observed);
+  }
+  assert.deepEqual(F.flashPausedDetail("user_interaction", true), ["有一项批准被拒绝，闪购已暂停。", "点「继续」后恢复自动续开。"]);
   for (const [code, text] of Object.entries(want)) assert.equal(observed(F.flashPausedText(code)), text, code);
   assert.equal(F.flashPausedText("cooldown"), null);
 });
@@ -146,16 +165,16 @@ test("胶囊与顶栏按钮：没有这个键就整颗不出现；连不上不�
   assert.deepEqual(F.flashButtonState(null, 0), { hidden: true, attn: false, title: "闪购" });
   assert.deepEqual(F.flashButtonState(undefined, 0).hidden, true);
   const cases = [
-    [{ conn: "checking" }, 0, "checking", "正在查看…"],
-    [{ conn: "unreachable" }, 0, "off", "没在运行"],
-    [{ conn: "bad_response", attention: ["bad_response"] }, 0, "attn", "要处理"],
+    [{ conn: "checking" }, 0, "checking", "检查中"],
+    [{ conn: "unreachable" }, 0, "off", "未运行"],
+    [{ conn: "bad_response", attention: ["bad_response"] }, 0, "attn", "需处理"],
     [st({ attention: [] }), 0, "ok", "运行中"],
-    [st({ attention: ["stuck"] }), 0, "attn", "要处理"],
-    [st({ attention: [] }), 1, "attn", "要处理"],
-    [st({ attention: [], stale: true }), 0, "attn", "要处理"],
+    [st({ attention: ["stuck"] }), 0, "attn", "需处理"],
+    [st({ attention: [] }), 1, "attn", "需处理"],
+    [st({ attention: [], stale: true }), 0, "attn", "需处理"],
     [st({ attention: [], running: false, paused_reason: "not_started" }), 0, "idle", "未开始"],
     [st({ attention: [], running: false, page: "no_page", paused_reason: null }), 0, "idle", "未开始"],
-    [{ conn: "who_knows" }, 0, "checking", "正在查看…"],
+    [{ conn: "who_knows" }, 0, "checking", "检查中"],
   ];
   for (const [state, unread, tone, text] of cases) {
     assert.deepEqual(F.flashChip(state, unread), { tone, text }, JSON.stringify(state).slice(0, 80));
@@ -172,45 +191,92 @@ const lines = (state, unread = 0) => F.flashLines(state, unread).map(F.flashLine
 const calm = (extra = {}) => st(Object.assign({ attention: [], products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) },
                                               extra));
 
-test("主句：正在查看、连不上、读不出、连得上没回话（why=no_answer）", () => {
-  assert.deepEqual(lines({ conn: "checking" }), ["正在查看闪购的状态…"]);
-  assert.deepEqual(lines({ conn: "unreachable" }), ["闪购没在运行。"]);
-  assert.deepEqual(lines({ conn: "bad_response" }), ["读不到闪购的状态。"]);
-  assert.deepEqual(lines({ conn: "bad_response", why: "json" }), ["读不到闪购的状态。"]);
+test("「闪购助手」那一行：检查中、未运行、无法读取、无响应（why=no_answer）、运行中", () => {
+  assert.deepEqual(lines({ conn: "checking" }), ["闪购助手：检查中"]);
+  assert.deepEqual(lines({ conn: "unreachable" }), ["闪购助手：未运行"]);
+  assert.deepEqual(lines({ conn: "bad_response" }), ["闪购助手：无法读取"]);
+  assert.deepEqual(lines({ conn: "bad_response", why: "json" }), ["闪购助手：无法读取"]);
   // 闪购助手卡住时端口照样连得上、只是不回话：要人看（变色），也不能说它「没在运行」
   const frozen = { conn: "bad_response", why: "no_answer", attention: ["bad_response"] };
-  assert.deepEqual(lines(frozen), ["闪购没有回应。"]);
+  assert.deepEqual(lines(frozen), ["闪购助手：无响应"]);
   assert.equal(F.flashLines(frozen, 0)[0].attn, true);
-  assert.deepEqual(F.flashChip(frozen, 0), { tone: "attn", text: "要处理" });
+  const STEPS = ["1. 等待几秒，查看状态是否恢复。", "2. 仍未恢复时，在专用 Chrome 中按 ⌘Q 退出。", "3. 点「打开」。"];
+  assert.deepEqual(F.flashLines(frozen, 0)[0].detail, STEPS);
+  assert.deepEqual(F.flashLines({ conn: "bad_response" }, 0)[0].detail, STEPS);
+  assert.deepEqual(F.flashChip(frozen, 0), { tone: "attn", text: "需处理" });
   assert.equal(F.flashButtonState(frozen, 0).attn, true);
-  assert.deepEqual(lines(calm({ alerts: [] })), [], "正常：不写主句，只看摘要");
-  assert.deepEqual(lines(st({ attention: [], products: [], alerts: [] })), ["商品列表里还没有商品。"]);
+  assert.deepEqual(lines(calm({ alerts: [] })), ["闪购助手：运行中"], "正常：只有绿灯这一行");
+  assert.deepEqual(lines(st({ attention: [], products: [], alerts: [] })), ["闪购助手：运行中", "商品列表里还没有商品。"]);
 });
 
-test("主句的先后：陈旧 → 页面 → 暂停 → 卡住 → 认不出的提醒代码 → 未读记录 → 只是说明现状的", () => {
+test("各行先后：闪购助手（陈旧、暂停、待确认写在这一行）→ 页面 → 卡住 → 认不出的提醒代码 → 只是说明现状的；没看过的记录不另写一行", () => {
   const all = st({ stale: true, updated_ms: new Date(2026, 9, 27, 21, 36, 7).getTime(), page: "no_list", running: true,
                    paused_reason: null, attention: ["stuck", "page", "stale", "new_thing"] });
   assert.deepEqual(lines(all, 2), [
-    "闪购没有更新状态。", "上次更新 21:36:07。", "商品后台没在 Buy now 列表上。", "1 个商品停了超过 1 分钟。",
-    "要处理：new_thing", "最近记录里有 2 条新的问题。",
+    "闪购助手：状态未更新", "商品后台：未显示 Buy now 列表", "已停止的商品：1 个 · 超过 1 分钟", "需处理：new_thing",
   ]);
+  assert.deepEqual(F.flashLines(all, 2)[0].detail, ["上次更新：21:36:07"]);
+  assert.ok(F.flashLines(all, 2).every((l) => l.attn));
   const paused = st({ paused_reason: "awaiting_approval", attention: ["paused", "stuck"] });
-  assert.deepEqual(lines(paused, 0).slice(0, 2), ["专用 Chrome 里弹出了确认框，核对后点确定或取消。", "1 个商品停了超过 1 分钟。"]);
+  assert.deepEqual(lines(paused, 0).slice(0, 2), ["闪购助手：待确认", "已停止的商品：1 个 · 超过 1 分钟"]);
   const loading = st({ page: "loading", running: false, paused_reason: null, products: [], attention: [] });
-  assert.deepEqual(lines(loading, 1), ["最近记录里有 1 条新的问题。", "商品后台正在打开…"], "说明现状的排在要处理的后面");
-  assert.deepEqual(lines(st({ stale: true, updated_ms: null, attention: ["stale"] })).slice(0, 2),
-                   ["闪购没有更新状态。", "还没有收到过状态。"]);
-  for (const l of F.flashLines(all, 2)) observed(F.flashLineText(l));
+  assert.deepEqual(lines(loading, 1), ["闪购助手：未开始", "商品后台：加载中"]);
+  const odd = st({ page: "loading", running: false, paused_reason: null, products: [], attention: ["new_thing"] });
+  assert.deepEqual(lines(odd), ["闪购助手：未开始", "需处理：new_thing", "商品后台：加载中"], "说明现状的排在要处理的后面");
+  assert.deepEqual(F.flashLines(st({ stale: true, updated_ms: null, attention: ["stale"] }), 0)[0].detail, ["尚未收到状态。"]);
+  // 暂停着、状态又是旧的：第一行写暂停，旧状态另起一行；只有旧状态时不另起
+  const both = st({ stale: true, updated_ms: all.updated_ms, paused_reason: "error", attention: ["stale", "paused"], products: [] });
+  assert.deepEqual(lines(both), ["闪购助手：已暂停", "状态更新：已停止"]);
+  assert.deepEqual(F.flashLines(both, 0)[1].detail, ["上次更新：21:36:07"]);
+  for (const l of [...F.flashLines(all, 2), ...F.flashLines(both, 0)]) {
+    observed(F.flashLineText(l));
+    (l.detail || []).forEach(observed);
+  }
 });
 
-test("主句里认不出的页面、暂停代码原样显示，不给一句通用文案糊过去", () => {
+test("遇到验证码而暂停：闪购助手写已暂停，验证码写在「商品后台」那一行；页面已经报别的了，验证码那一行照样在，只出一行", () => {
+  const paused = (page) => calm({ page, paused_reason: "captcha", attention: ["paused"] });
+  assert.deepEqual(lines(paused("captcha")), ["闪购助手：已暂停", "商品后台：需要验证码"]);
+  assert.deepEqual(lines(paused("ok")), ["闪购助手：已暂停", "商品后台：需要验证码"]);
+  assert.deepEqual(lines(paused("login_required")), ["闪购助手：已暂停", "商品后台：未登录", "商品后台：需要验证码"]);
+  assert.ok(F.flashLines(paused("ok"), 0).every((l) => l.attn));
+  assert.deepEqual(F.flashLines(paused("ok"), 0)[1].detail, ["在专用 Chrome 中完成验证。"]);
+});
+
+test("「未开始」的详情：上次是它自己停的（by=auto、how 不是 idle / six）才写几点停的；手动停的、正常收场的、没有这个键的都不写", () => {
+  const at = new Date(2026, 9, 27, 21, 5, 9);
+  const idle = (last_stop) => F.flashLines(calm({ running: false, paused_reason: "not_started", last_stop }), 0)[0];
+  const stop = (extra) => Object.assign({ at: at.toISOString(), how: "gap", by: "auto", request_id: null }, extra);
+  assert.deepEqual(idle(stop()).detail, ["上次停止：21:05（非手动停止）"]);
+  assert.deepEqual([idle(stop()).text, idle(stop()).tone, idle(stop()).attn], ["未开始", "", false]);
+  for (const last of [null, undefined, stop({ how: "idle" }), stop({ how: "six" }), stop({ by: "panel" }), stop({ by: "tlt" }),
+                      stop({ by: null }), stop({ at: "x" }), stop({ at: null }), "auto"]) {
+    assert.deepEqual(idle(last).detail, [], JSON.stringify(last));
+  }
+  assert.equal(F.flashLines(calm({ last_stop: stop() }), 0)[0].detail, undefined, "在运行时不写");
+});
+
+test("等生效时「闪购助手」那一行：正在停止…（排队的、已接受还没停下的）、正在继续…、正在开始…，都是灰灯；停下了就不写了", () => {
+  const first = (extra) => { const l = F.flashLines(calm(extra), 0)[0]; return [l.text, l.tone, l.attn]; };
+  assert.deepEqual(first({ stop_pending: true }), ["正在停止…", "", false]);
+  assert.deepEqual(first({ control: { action: "stop", phase: "waiting" } }), ["正在停止…", "", false]);
+  assert.deepEqual(first({ control: { action: "resume", phase: "waiting" } }), ["正在继续…", "", false]);
+  assert.deepEqual(first({ running: false, paused_reason: "not_started", control: { action: "start", phase: "waiting" } }), ["正在开始…", "", false]);
+  assert.deepEqual(first({ running: false, paused_reason: "not_started", control: { action: "stop", phase: "waiting" } }), ["未开始", "", false]);
+  assert.deepEqual(first({ control: { action: "start", phase: "sending" } }), ["运行中", "on", false], "在途：还没接受");
+  assert.deepEqual(first({}), ["运行中", "on", false]);
+});
+
+test("认不出的页面、暂停代码原样显示，不给一句通用文案糊过去", () => {
   const page = F.flashLines(calm({ page: "maintenance", running: false, paused_reason: null }), 0);
-  assert.deepEqual(page, [{ text: "页面状态：", code: "maintenance", attn: false }]);
+  assert.deepEqual(page[1], { kind: "page", sig: "maintenance", name: "商品后台", text: "", detail: [], code: "maintenance", attn: false });
+  assert.equal(page.length, 2);
   const paused = F.flashLines(calm({ paused_reason: "cooldown", attention: ["paused"] }), 0);
-  assert.deepEqual(paused[0], { text: "已暂停：", code: "cooldown", attn: true });
-  assert.deepEqual(lines(calm({ paused_reason: "not_started", running: false })), ["闪购开着，但还没开始运行。"]);
-  assert.equal(F.flashLines(calm({ page: "login_required", running: false, paused_reason: null }), 0)[0].attn, true);
-  assert.equal(F.flashLines(calm({ page: "no_list", running: false, paused_reason: null }), 0)[0].attn, false,
+  assert.deepEqual([paused[0].text, paused[0].code, paused[0].attn, paused[0].sub], ["已暂停 · ", "cooldown", true, "暂停期间不会自动续开"]);
+  assert.equal(F.flashLineText(paused[0]), "闪购助手：已暂停 · cooldown");
+  assert.deepEqual(lines(calm({ paused_reason: "not_started", running: false })), ["闪购助手：未开始"]);
+  assert.equal(F.flashLines(calm({ page: "login_required", running: false, paused_reason: null }), 0)[1].attn, true);
+  assert.equal(F.flashLines(calm({ page: "no_list", running: false, paused_reason: null }), 0)[1].attn, false,
                "没在运行时不在 Buy now 列表上：只是说明");
 });
 
@@ -317,7 +383,7 @@ test("checked 不碰卡住和等续开：只认 enabled", () => {
   // 后端算好的 stuck 是 false，整个浮层也不提它
   const sum = st({ attention: [], alerts: [], products: [quiet] });
   assert.equal(F.flashNeedsAttention(sum, 0), false);
-  assert.ok(!F.flashLines(sum, 0).map(F.flashLineText).join("").includes("停了超过 1 分钟"));
+  assert.ok(!F.flashLines(sum, 0).map(F.flashLineText).join("").includes("已停止的商品"));
   // 反过来 checked=false、enabled=true：两条规则各说各的，等续开照旧
   const odd = product("stopped", { checked: false, enabled: true });
   assert.equal(F.flashWaitingRenewal(odd, running), true);
@@ -377,16 +443,15 @@ test("最近记录：新的在上，平时最后 5 条，再加上更早的、�
 
 const texts = (el) => el.children.map((c) => c.textContent);
 
-test("整张浮层：胶囊、主句、摘要、商品行、记录、版本；标题标 translate=\"no\"，记录正文带 i18n-data", () => {
+test("整张浮层：胶囊、几行状态、摘要、商品行、记录、版本；标题标 translate=\"no\"，记录正文带 i18n-data", () => {
   const doc = makeFlashDoc();
   const els = makeEls(doc);
   const unread = F.flashUnread(SAMPLE.alerts, null);
   const countdowns = F.renderFlashPanel(doc, els, SAMPLE, { now: NOW, unread });
-  assert.equal(els.state.textContent, "要处理");
+  assert.equal(els.state.textContent, "需处理");
   assert.equal(els.state.getAttribute("data-tone"), "attn");
-  assert.equal(els.headline.textContent, "1 个商品停了超过 1 分钟。");
-  assert.ok(els.headline.classList.contains("attn"));
-  assert.deepEqual(texts(els.detail), ["最近记录里有 1 条新的问题。"]);
+  assert.deepEqual(helperOf(els), { shown: true, value: "运行中", tone: "on", sub: "", detail: [], open: false });
+  assert.deepEqual(els.detail.children.map(rowOf), [{ name: "已停止的商品", value: "1 个 · 超过 1 分钟", tone: "warn", detail: "", open: null }]);
   assert.ok(visible(els.summary) && els.summary.textContent.startsWith("共 9 个商品："));
   const rows = els.products.children;
   assert.equal(rows.length, 9);
@@ -451,11 +516,11 @@ test("认不出的代码原样放进 translate=\"no\" 的 span；标题和记录
                      products: [product("paused_by_tiktok", { title: evil })],
                      alerts: [{ at_ms: NOW, level: "error", text: "<b>" + evil + "</b>" }] });
   F.renderFlashPanel(doc, els, state, { now: NOW, unread: [] });
-  assert.equal(els.headline.textContent, "要处理：mystery");
-  const code = els.headline.querySelector(".flash-code");
+  assert.equal(rowText(els.detail.children[0]), "需处理：mystery");
+  const code = els.detail.children[0].querySelector(".flash-code");
   assert.equal(code.getAttribute("translate"), "no");
   assert.equal(code.textContent, "mystery");
-  assert.equal(texts(els.detail)[0], "页面状态：maintenance");
+  assert.equal(rowText(els.detail.children[1]), "商品后台：maintenance");
   const row = els.products.children[0];
   assert.equal(row.getAttribute("data-state"), "other");
   const pillCode = row.querySelector(".flash-pill").querySelector(".flash-code");
@@ -475,17 +540,52 @@ test("陈旧：商品表整体加 stale（样式换成次要文字色）；连�
   const els = makeEls(doc);
   F.renderFlashPanel(doc, els, st({ stale: true, attention: ["stale"] }), { now: NOW });
   assert.ok(els.products.classList.contains("stale"));
-  assert.equal(els.headline.textContent, "闪购没有更新状态。");
+  assert.deepEqual([helperOf(els).value, helperOf(els).tone], ["状态未更新", "warn"]);
   F.renderFlashPanel(doc, els, { conn: "unreachable", products: [], alerts: [], attention: [] }, { now: NOW });
   assert.ok(!els.products.classList.contains("stale"));
   assert.ok(!visible(els.products) && !visible(els.summary) && !visible(els.alerts) && !visible(els.alertsTitle));
-  assert.equal(els.state.textContent, "没在运行");
-  assert.equal(els.headline.textContent, "闪购没在运行。");
+  assert.equal(els.state.textContent, "未运行");
+  assert.deepEqual([helperOf(els).value, helperOf(els).tone], ["未运行", ""]);
   assert.deepEqual(texts(els.detail), []);
   assert.equal(els.version.textContent, "");
   F.renderFlashPanel(doc, els, { conn: "checking" }, { now: NOW });
-  assert.equal(els.headline.textContent, "正在查看闪购的状态…");
+  assert.equal(helperOf(els).value, "检查中");
   assert.ok(!visible(els.detail));
+  F.renderFlashPanel(doc, els, null, { now: NOW });
+  assert.equal(helperOf(els).shown, false, "没有状态：这一行也不出");
+});
+
+test("详情：点箭头才展开；同一件事重画后照旧开着；换了一件事、撤掉再出来都是收着的", () => {
+  const doc = makeFlashDoc();
+  const els = makeEls(doc);
+  const details = createDetails(doc);
+  const draw = (extra) => F.renderFlashPanel(doc, els, calm(extra), { now: NOW, details });
+  const page = () => rowOf(els.detail.children[0]);
+  const click = () => els.detail.querySelector(".dtl-btn").click();
+  draw({ page: "login_required", attention: ["page"] });
+  assert.deepEqual(page(), { name: "商品后台", value: "未登录", tone: "warn", detail: "在专用 Chrome 中登录 TikTok 后继续。", open: false });
+  assert.equal(els.detail.querySelector(".dtl-btn").getAttribute("aria-label"), "详情：商品后台");
+  click();
+  assert.equal(page().open, true);
+  draw({ page: "login_required", attention: ["page"] });
+  assert.equal(page().open, true, "重画不丢");
+  draw({ page: "captcha", attention: ["page"] });
+  assert.equal(page().open, false, "换成验证码：收起");
+  click();
+  draw({});
+  draw({ page: "captcha", attention: ["page"] });
+  assert.equal(page().open, false, "撤掉再出来：收着");
+  // 「闪购助手」那一行：按钮是写死的那一颗，重画多少次点一下都只切一回
+  draw({ paused_reason: "error", attention: ["paused"] });
+  draw({ paused_reason: "error", attention: ["paused"] });
+  els.helperMore.click();
+  assert.equal(helperOf(els).open, true);
+  draw({ paused_reason: "error", attention: ["paused"] });
+  assert.equal(helperOf(els).open, true);
+  draw({ paused_reason: "user_interaction", attention: ["paused"] });
+  assert.equal(helperOf(els).open, false, "换了暂停原因：收起");
+  draw({});
+  assert.deepEqual(helperOf(els), { shown: true, value: "运行中", tone: "on", sub: "", detail: [], open: false }, "没有详情：箭头藏起来");
 });
 
 
@@ -497,15 +597,16 @@ const t3calm = (extra = {}) => st(Object.assign({ attention: [], stuck_count: 0,
   products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) }, extra));
 const t3lines = (state, ui = { now: T3_NOW }, unread = 0) => F.flashLines(state, unread, ui);
 
-test("T3 批准句：1 件、2 件、99 件（中文）；写专用 Chrome 里的面板，不写原因", () => {
+test("T3 批准那一行：1 项、2 项、99+ 项（中文）；详情写专用 Chrome 里的面板，不写原因", () => {
   const one = F.flashApprovalsLine(t3calm({ approvals_pending: 1 }));
   const two = F.flashApprovalsLine(t3calm({ approvals_pending: 2 }));
   const cap = F.flashApprovalsLine(t3calm({ approvals_pending: 99 }));
   assert.deepEqual([one.attn, two.attn, cap.attn], [true, true, true]);
-  assert.equal(one.text, "有 1 件事等你批准，去专用 Chrome 的闪购面板点「批准」。");
-  assert.equal(two.text, "有 2 件事等你批准，去专用 Chrome 的闪购面板点「批准」。");
-  assert.equal(cap.text, "有 99 件以上的事等你批准，去专用 Chrome 的闪购面板点「批准」。");
-  for (const line of [one, two, cap]) assert.ok(!/因为|照常|可能/.test(line.text));
+  assert.deepEqual([one, two, cap].map(F.flashLineText), ["待批准：1 项", "待批准：2 项", "待批准：99+ 项"]);
+  for (const line of [one, two, cap]) {
+    assert.deepEqual(line.detail, ["在专用 Chrome 的闪购面板中点「批准」。"]);
+    assert.ok(!/因为|照常|可能/.test(F.flashLineText(line) + line.detail.join("")));
+  }
 });
 
 test("T3 批准句：0、缺失、null、不是整数、陈旧、连不上都不出现", () => {
@@ -521,28 +622,28 @@ test("T3 批准句：0、缺失、null、不是整数、陈旧、连不上都不
 test("T3 批准句：页面在加载、要登录、有验证码时照写；暂停是 awaiting_approval 时两句各写各的", () => {
   for (const page of ["loading", "login_required", "captcha"]) {
     const out = t3lines(t3calm({ page, approvals_pending: 2 })).map(F.flashLineText);
-    assert.ok(out.some((t) => t === F.flashApprovalsLine({ conn: "ok", approvals_pending: 2 }).text), page);
+    assert.ok(out.some((t) => t === F.flashLineText(F.flashApprovalsLine({ conn: "ok", approvals_pending: 2 }))), page);
   }
   const both = t3lines(t3calm({ paused_reason: "awaiting_approval", approvals_pending: 2 })).map(F.flashLineText);
-  assert.ok(both.includes(F.flashPausedText("awaiting_approval", false)) || both.length >= 2);
-  assert.ok(both.includes(F.flashApprovalsLine({ conn: "ok", approvals_pending: 2 }).text));
+  assert.deepEqual(both, ["闪购助手：待确认", "待批准：2 项"]);
 });
 
 test("T3 截止句：今天、今晚（过了午夜）、别的日子（日期）", () => {
-  const line = (cutoff_ms, now = T3_NOW) => F.flashCutoffLine(t3calm({ running: true, cutoff_ms }), now);
-  assert.equal(line(at(18, 23, 30)).text, "截止时间：今天 23:30。");
-  assert.equal(line(at(19, 1, 30)).text, "截止时间：今晚 01:30（过了午夜）。");
-  assert.equal(line(at(19, 23, 30)).text, "截止时间：2026 年 11 月 19 日 23:30。");
-  assert.equal(line(at(19, 7, 5)).text, "截止时间：2026 年 11 月 19 日 07:05。");      // 06:00 以后不算今晚
-  assert.equal(line(at(20, 1, 30)).text, "截止时间：2026 年 11 月 20 日 01:30。");      // 超过 24 小时不算今晚
-  assert.deepEqual([line(at(18, 23, 30)).attn, line(at(18, 23, 30)).plain], [false, true]);
+  const line = (cutoff_ms, now = T3_NOW) => F.flashLineText(F.flashCutoffLine(t3calm({ running: true, cutoff_ms }), now));
+  assert.equal(line(at(18, 23, 30)), "截止时间：今天 23:30");
+  assert.equal(line(at(19, 1, 30)), "截止时间：今晚 01:30（过了午夜）");
+  assert.equal(line(at(19, 23, 30)), "截止时间：2026 年 11 月 19 日 23:30");
+  assert.equal(line(at(19, 7, 5)), "截止时间：2026 年 11 月 19 日 07:05");      // 06:00 以后不算今晚
+  assert.equal(line(at(20, 1, 30)), "截止时间：2026 年 11 月 20 日 01:30");      // 超过 24 小时不算今晚
+  const today = F.flashCutoffLine(t3calm({ running: true, cutoff_ms: at(18, 23, 30) }), T3_NOW);
+  assert.deepEqual([today.attn, today.plain], [false, true]);
   assert.equal(F.flashCutoffDay(at(19, 1, 30), T3_NOW).kind, "tonight");
 });
 
 test("T3 截止句：已过点而在运行时照写钟点，不写「到点后」也不写「已过」；没在运行不写", () => {
   const past = F.flashCutoffLine(t3calm({ running: true, cutoff_ms: at(18, 19, 0) }), T3_NOW);
-  assert.equal(past.text, "截止时间：今天 19:00。");
-  assert.ok(!/到点后|已过|不再续开/i.test(past.text));
+  assert.equal(F.flashLineText(past), "截止时间：今天 19:00");
+  assert.ok(!/到点后|已过|不再续开/i.test(F.flashLineText(past)));
   for (const running of [false, null, undefined, "true"]) {
     assert.equal(F.flashCutoffLine(t3calm({ running, cutoff_ms: at(18, 23, 30) }), T3_NOW), null, String(running));
   }
@@ -559,20 +660,20 @@ test("T3 截止句：cutoff_ms 不是数、now 缺失或不是数、陈旧、连
   assert.ok(!/Date\.now\(|new Date\(\)/.test(F.flashCutoffDay.toString() + F.flashCutoffLine.toString() + F.flashApprovalsLine.toString()));
 });
 
-test("T3 顺序：批准句在未读问题之后、「正在开始」之前；截止句永远最后；批准在等时不写「还没有商品」", () => {
+test("T3 顺序：批准那一行在要处理的几行之后、「正在开始」之前；截止时间永远最后；批准在等时不写「还没有商品」", () => {
   const state = t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30), alerts: [] });
   const out = t3lines(state, { now: T3_NOW }, 3).map(F.flashLineText);
-  assert.ok(/3/.test(out[0]));
-  assert.equal(out[1], F.flashApprovalsLine(state).text);
-  assert.equal(out[out.length - 1], F.flashCutoffLine(state, T3_NOW).text);
+  assert.deepEqual(out, ["闪购助手：运行中", "待批准：2 项", "截止时间：今天 23:30"], "没看过的记录（3 条）不另写一行");
+  const stuck = t3calm({ approvals_pending: 2, attention: ["stuck"] });
+  assert.deepEqual(t3lines(stuck).map(F.flashLineText), ["闪购助手：运行中", "已停止的商品：超过 1 分钟", "待批准：2 项"]);
   const started = t3calm({ approvals_pending: 2, control: { action: "start", phase: "waiting" } });
   const o2 = t3lines(started).map(F.flashLineText);
-  assert.ok(o2.indexOf(F.flashApprovalsLine(started).text) < o2.indexOf(F.flashStartingText("start").toString()));
+  assert.deepEqual(o2, ["闪购助手：正在开始…", "待批准：2 项", F.flashStartingText("start")]);
   const empty = t3calm({ products: [], products_total: 0, approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) });
   const o3 = t3lines(empty).map(F.flashLineText);
-  assert.deepEqual(o3, [F.flashApprovalsLine(empty).text, F.flashCutoffLine(empty, T3_NOW).text]);
+  assert.deepEqual(o3, ["闪购助手：运行中", "待批准：2 项", "截止时间：今天 23:30"]);
   const none = t3calm({ products: [], products_total: 0, running: true, cutoff_ms: at(18, 23, 30) });
-  assert.deepEqual(t3lines(none).map(F.flashLineText), ["商品列表里还没有商品。", F.flashCutoffLine(none, T3_NOW).text]);
+  assert.deepEqual(t3lines(none).map(F.flashLineText), ["闪购助手：运行中", "商品列表里还没有商品。", "截止时间：今天 23:30"]);
 });
 
 test("T3 字段缺失、0、null 时行表和以前逐字一样", () => {
@@ -584,32 +685,38 @@ test("T3 字段缺失、0、null 时行表和以前逐字一样", () => {
   assert.deepEqual(F.flashLines(old, 0, { gated: false }).map(F.flashLineText), plain);
 });
 
-test("T3 浮层：只有截止句时它是 #flash-detail 里的小字行，主句藏起来；有批准句时它是带 attn 的主句", () => {
+test("T3 浮层：截止时间那一行没有圆点（.flash-plain）；待批准是黄灯；有 #flash-approve、#flash-cutoff 两个盒子时各归各的，不在 #flash-detail 里重复", () => {
   const doc = makeFlashDoc();
   const els = makeEls(doc);
   const only = t3calm({ running: true, cutoff_ms: at(18, 23, 30) });
   F.renderFlashPanel(doc, els, only, { now: T3_NOW });
-  assert.ok(!visible(els.headline) && els.headline.textContent === "" && !els.headline.classList.contains("attn"));
+  assert.equal(helperOf(els).value, "运行中");
   assert.ok(visible(els.detail));
-  assert.deepEqual(els.detail.children.map((el) => el.textContent), [F.flashCutoffLine(only, T3_NOW).text]);
+  assert.deepEqual(els.detail.children.map(rowText), ["截止时间：今天 23:30"]);
+  assert.ok(els.detail.children[0].classList.contains("flash-plain") && rowOf(els.detail.children[0]).tone === "");
   const both = t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) });
   F.renderFlashPanel(doc, els, both, { now: T3_NOW });
-  assert.ok(visible(els.headline) && els.headline.classList.contains("attn"));
-  assert.equal(els.headline.textContent, F.flashApprovalsLine(both).text);
-  assert.deepEqual(els.detail.children.map((el) => el.textContent), [F.flashCutoffLine(both, T3_NOW).text]);
+  assert.deepEqual(els.detail.children.map(rowText), ["待批准：2 项", "截止时间：今天 23:30"]);
+  assert.deepEqual([rowOf(els.detail.children[0]).tone, rowOf(els.detail.children[0]).detail], ["warn", "在专用 Chrome 的闪购面板中点「批准」。"]);
+  els.approve = doc.createElement("div");
+  els.cutoff = doc.createElement("div");
+  F.renderFlashPanel(doc, els, both, { now: T3_NOW });
+  assert.deepEqual([rowText(els.approve), rowText(els.cutoff)], ["待批准：2 项", "截止时间：今天 23:30"]);
+  assert.ok(visible(els.approve) && visible(els.cutoff) && !visible(els.detail) && els.detail.children.length === 0);
   F.renderFlashPanel(doc, els, t3calm(), { now: T3_NOW });                  // 都没有：和以前一样
   assert.ok(!visible(els.detail) && els.detail.children.length === 0);
 });
 
-test("T3 只显示不替人批准：三个动作不变，浮层里没有新按钮", () => {
+test("T3 只显示不替人批准：三个动作不变，浮层里除了展开详情的箭头没有新按钮", () => {
   assert.deepEqual(F.FLASH_ACTIONS.slice().sort(), ["resume", "start", "stop"]);
   const doc = makeFlashDoc();
   const els = makeEls(doc);
-  const count = (el) => el.descendants().filter((n) => n.tagName === "BUTTON").length;
+  // 展开详情的箭头（.dtl-btn，web/detail.js）只管这一行展开、收起，不算
+  const count = (el) => el.descendants().filter((n) => n.tagName === "BUTTON" && !n.classList.contains("dtl-btn")).length;
   F.renderFlashPanel(doc, els, t3calm(), { now: T3_NOW });
-  const before = count(els.headline) + count(els.detail);
+  const before = count(els.helperRow) + count(els.detail);
   F.renderFlashPanel(doc, els, t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) }), { now: T3_NOW });
-  assert.equal(count(els.headline) + count(els.detail), before);
+  assert.equal(count(els.helperRow) + count(els.detail), before);
   assert.equal(before, 0);
 });
 

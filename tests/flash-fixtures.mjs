@@ -24,13 +24,38 @@ export function makeFlashDoc() {
   return Object.assign(makeDoc(), { createElementNS: (_, tag) => new FakeEl(tag) });
 }
 
-/** renderFlashPanel 要的那几个节点（index.html #flash-panel 里的同名节点）。 */
+/** renderFlashPanel 要的那几个节点（index.html #flash-panel 里的同名节点；approve、cutoff 两个盒子要的测试自己加）。 */
 export function makeEls(doc) {
   const els = {};
-  for (const k of ["state", "headline", "detail", "summary", "products", "more", "alertsTitle", "alerts", "version"]) {
-    els[k] = doc.createElement(k === "products" ? "ul" : k === "alerts" ? "ol" : "div");
+  for (const k of ["state", "helperRow", "helperLamp", "helperSr", "helperValue", "helperSub", "helperMore", "helperDetail",
+                   "detail", "summary", "products", "more", "alertsTitle", "alerts", "version"]) {
+    els[k] = doc.createElement(k === "products" ? "ul" : k === "alerts" ? "ol" : k === "helperMore" ? "button" : "div");
   }
+  els.helperMore.classList.add("hidden");       // 页面里写死的那颗也带着 hidden：有详情才露
   return els;
+}
+
+const part = (el, cls) => el.descendants().find((n) => n.classList.contains(cls)) || null;
+/** 标准的一行（web/detail.js statusLine 画的）拆开看：{name, value, tone, detail, open}。detail 是展开才看得到的字（没有是 ""），
+ * open 是展开着没有（没有箭头是 null）。el 是那一行，或者只装着这一行的盒子（#flash-approve、#flash-cutoff） */
+export function rowOf(el) {
+  const row = el.classList.contains("ln") ? el : el.children[0];
+  if (!row || !row.classList.contains("ln")) return null;
+  const body = part(row, "dtl-body"), more = part(row, "dtl-btn");
+  return { name: part(row, "ln-name").childNodes[0].textContent, value: part(row, "ln-value").textContent,
+           tone: part(row, "lamp").className.replace(/^lamp ?/, ""), detail: body ? body.textContent : "",
+           open: more ? more.getAttribute("aria-expanded") === "true" : null };
+}
+/** 「名称：状态」（英文是 Name: value）；没有名称的一句原样 */
+export const rowText = (el) => { const r = rowOf(el); return r ? r.name + (globalThis.UI_LANG === "en" ? ": " : "：") + r.value : el.textContent; };
+/** 「闪购助手」那一行。x 是 makeEls 的 els，或者整页（有 el(id)）：{shown, value, tone, sub, detail, open} */
+export function helperOf(x) {
+  const g = (k, id) => (typeof x.el === "function" ? x.el(id) : x[k]);
+  const no = (el) => el.classList.contains("hidden");
+  const sub = g("helperSub", "flash-helper-sub"), more = g("helperMore", "flash-helper-more"), body = g("helperDetail", "flash-helper-detail");
+  return { shown: !no(g("helperRow", "flash-helper-row")), value: g("helperValue", "flash-helper-value").textContent,
+           tone: g("helperLamp", "flash-helper-lamp").className.replace(/^lamp ?/, ""), sub: no(sub) ? "" : sub.textContent,
+           detail: no(more) ? [] : body.children.map((p) => p.textContent), open: more.getAttribute("aria-expanded") === "true" };
 }
 
 /** 一个商品（字段照 SAMPLE），extra 盖在上面。 */

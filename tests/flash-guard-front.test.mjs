@@ -3,9 +3,9 @@
 //
 //   1. 闪购的面板、首页卡片的展开区、顶栏小格里，能动手的只有「开始」「停止」「继续」「打开闪购助手」：
 //      连 web/index.html 里静态写着的也查，也查 web/flash.js 渲染出来的节点；别的只许是看的（展开收起、「还有 N 个」）
-//      和本程序自己的「闪购提醒」开关（只管本程序要不要出提示，不碰闪购助手）。
+//      和本程序自己的「停止时提醒」开关（只管本程序要不要出提示，不碰闪购助手）。
 //      （静态那几条是按 HTML 文本和 flash.js 源码查的字样检查，挡不住存心绕的；渲染那条是真的把节点画出来再数。）
-//   2. 只有截止时间（cutoff_ms）、没有批准在等时，顶栏小格和首页卡片都不变成「要处理」。
+//   2. 只有截止时间（cutoff_ms）、没有批准在等时，顶栏小格和首页卡片都不变成「需处理」。
 //   3. 闪购面板关着时到的拉起结果句子（notice，where=flash），顶栏小格和首页卡片不变色。
 //   4. 「开始」武装着（第一下点过、等第二下）时开始键被藏起来，再回到能开始的状态，武装已经作废：6 秒内单击一下只发 arm、不发 fire。
 import { test } from "node:test";
@@ -22,11 +22,11 @@ const F = require("../web/flash.js");
 
 // 闪购占的三块地方：顶栏小格 #flash-btn、首页「闪购」卡片 #flash-tile-card（含展开区 #flash-area）、整列面板那一格 #flash-cell（含 #flash-panel）
 const SCOPE_ROOTS = ["flash-btn", "flash-tile-card", "flash-cell"];
-// 替人按闪购助手上的按钮：开始、停止、继续，和「打开闪购助手」（文字按钮、标题行里的图标是同一个动作）
-const ACTION_IDS = ["flash-start", "flash-stop", "flash-resume", "flash-open", "flash-open-icon"];
-// 只管本程序自己的显示：顶栏小格、卡片按钮（展开收起）、标题行的箭头、「还有 N 个」。打开时会发 flash_find：后端只看文件系统
+// 替人按闪购助手上的按钮：开始、停止、继续，和「打开闪购助手」（文字按钮、标题行里的图标、首页的图标是同一个动作）
+const ACTION_IDS = ["flash-start", "flash-stop", "flash-resume", "flash-open", "flash-open-icon", "flash-open-home"];
+// 只管本程序自己的显示：顶栏小格、卡片按钮（展开收起）、标题行的箭头、「还有 N 个」、展开详情的两颗箭头（web/detail.js）。打开时会发 flash_find：后端只看文件系统
 // 再找一次闪购助手装在哪，不连 9334、不拉起（app/pipeline_flash.py 的 _flash_find）
-const VIEW_ONLY_IDS = ["flash-btn", "flash-tile", "flash-toggle", "flash-more"];
+const VIEW_ONLY_IDS = ["flash-btn", "flash-tile", "flash-toggle", "flash-more", "flash-helper-more", "flash-remind-more"];
 // 本程序自己的设置：闪购停摆时要不要在窗口顶部出一条提醒（发 set_flash_remind，不发 flash_control）
 const OWN_SETTING_IDS = ["flash-remind-toggle"];
 const ALLOWED_IDS = [...ACTION_IDS, ...VIEW_ONLY_IDS, ...OWN_SETTING_IDS];
@@ -72,7 +72,7 @@ test("1d 静态：web/index.html 里闪购的三块地方，能动手的只有�
   const html = web("index.html");
   const found = interactiveInFlashScope(html);
   const ids = found.map((f) => f.id);
-  // 防空转：五个动作的按钮、卡片按钮、提醒开关都扫到了，不然是扫描没走进闪购的那几块
+  // 防空转：六个动作的按钮、卡片按钮、提醒开关都扫到了，不然是扫描没走进闪购的那几块
   for (const id of [...ACTION_IDS, ...VIEW_ONLY_IDS, ...OWN_SETTING_IDS]) assert.ok(ids.includes(id), "扫描没找到 #" + id + "：检查本身坏了，或者页面改了名");
   for (const id of ACTION_IDS) assert.equal(found.find((f) => f.id === id).tag, "button", "#" + id + " 应该是 button");
   assert.deepEqual(offenders(found), [], "闪购的面板、卡片、小格里多了别的能动手的东西：只许开始、停止、继续、打开闪购助手");
@@ -81,7 +81,7 @@ test("1d 静态：web/index.html 里闪购的三块地方，能动手的只有�
   assert.deepEqual(offenders(interactiveInFlashScope(put('<p id="flash-note"', '<button id="flash-approve-all" type="button">批准</button>'))),
                    ["<button id=flash-approve-all>"], "面板里多一个按钮要红");
   assert.deepEqual(offenders(interactiveInFlashScope(put('<ul id="flash-products"', '<a href="#">x</a>'))), ["<a>"], "面板里多一个没有 id 的链接要红");
-  assert.deepEqual(offenders(interactiveInFlashScope(put('<h4 id="flash-remind-head"', '<span id="flash-x" role="button">x</span>'))),
+  assert.deepEqual(offenders(interactiveInFlashScope(put('<div id="flash-remind-body"', '<span id="flash-x" role="button">x</span>'))),
                    ["<span id=flash-x>"], "卡片展开区里多一个 role=button 要红");
   assert.deepEqual(offenders(interactiveInFlashScope(put('<p id="flash-version"', '<p id="flash-y" onclick="go()"></p>'))),
                    ["<p id=flash-y>"], "面板里多一个带 onclick 的要红");
@@ -112,6 +112,15 @@ function stripJsComments(src) {
 // flash.js 造节点只有两条路：doc.createElement / createElementNS，和它自己的 flashEl(doc, 标签, …)
 const MAKES_CONTROL = /(?:createElement(?:NS)?|flashEl)\(\s*(?:[^,()]*,\s*)?["'](?:button|a|input|select|textarea|form)["']/i;
 
+/** 展开详情的箭头（web/detail.js attach 造的）：只管一段字的展开、收起，不发任何东西。认得死一点：上面没有字，只有一个点击处理，
+ * 指着的就是同一行里的 .dtl-body */
+function isDetailArrow(n) {
+  const row = n.parentNode && n.parentNode.parentNode;
+  return n.tagName === "BUTTON" && n.classList.contains("dtl-btn") && n.textContent === "" && !n.hasAttribute("onclick") &&
+    Object.keys(n.listeners).join() === "click" && n.listeners.click.length === 1 && !!row && n.hasAttribute("aria-expanded") &&
+    row.children.some((c) => c.classList.contains("dtl-body") && c.getAttribute("id") === n.getAttribute("aria-controls"));
+}
+
 const HANDLER = /\baddEventListener\b|\.on[a-z]+\s*=(?!=)/;
 
 test("1d 源码：web/flash.js 里不造按钮、链接、输入（字样检查，挡不住存心绕的）", () => {
@@ -129,7 +138,7 @@ test("1d 源码：web/flash.js 里不造按钮、链接、输入（字样检查�
   assert.ok(!MAKES_CONTROL.test('var s = flashEl(doc, "span", "button");'), "span 不算，第三个参数是类名");
 });
 
-test("1d 渲染：各种状态下把闪购面板画出来，里面（除了页面上本来就有的「还有 N 个」）一个按钮、链接、输入、点击处理都没有", () => {
+test("1d 渲染：各种状态下把闪购面板画出来，里面（除了页面上本来就有的「还有 N 个」、展开详情的箭头）一个按钮、链接、输入、点击处理都没有", () => {
   const NOW = Date.UTC(2026, 9, 27, 21, 36, 10);
   const base = (extra = {}) => st(Object.assign({ attention: [], alerts: [], stuck_count: 0 }, extra));
   const states = {
@@ -146,19 +155,19 @@ test("1d 渲染：各种状态下把闪购面板画出来，里面（除了页�
   for (const [name, state] of Object.entries(states)) {
     const doc = makeFlashDoc();
     const els = makeEls(doc);
-    els.approve = doc.createElement("p");
-    els.cutoff = doc.createElement("p");
+    els.approve = doc.createElement("div");
+    els.cutoff = doc.createElement("div");
     F.renderFlashPanel(doc, els, state, { now: NOW, expanded: true, unread: [], gated: false });
     const nodes = Object.entries(els).filter(([k]) => k !== "more").flatMap(([, el]) => el.descendants());
     drawn += nodes.length;
-    const bad = nodes.filter((n) => ["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "FORM", "SUMMARY"].includes(n.tagName)
-      || Object.keys(n.listeners).length > 0 || n.hasAttribute("onclick") || n.hasAttribute("role") && /button|link|switch|checkbox/.test(n.getAttribute("role")));
+    const bad = nodes.filter((n) => !isDetailArrow(n) && (["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "FORM", "SUMMARY"].includes(n.tagName)
+      || Object.keys(n.listeners).length > 0 || n.hasAttribute("onclick") || n.hasAttribute("role") && /button|link|switch|checkbox/.test(n.getAttribute("role"))));
     assert.deepEqual(bad.map((n) => n.tagName), [], name + "：画出来的面板里有能动手的节点");
   }
   assert.ok(drawn > 40, "防空转：8 种状态一共只画出 " + drawn + " 个节点，渲染没真的走起来");
 });
 
-// ================= 2、3：顶栏小格和首页卡片不变成「要处理」 =================
+// ================= 2、3：顶栏小格和首页卡片不变成「需处理」 =================
 
 // 「要处理」的样子：顶栏小格 #flash-btn 带 attn、data-tone=attn；卡片 #flash-tile 和两盏灯带 warn
 const cls = (page, id, c) => page.el(id).classList.contains(c);
@@ -207,7 +216,7 @@ for (const lang of ["zh", "en"]) {
         for (const id of scopeIds) {
           const nodes = page.el(id) ? page.el(id).descendants() : [];
           seen += nodes.length;
-          const bad = nodes.filter((n) => !staticIds.has(n.id) && (["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "FORM", "SUMMARY"].includes(n.tagName)
+          const bad = nodes.filter((n) => !staticIds.has(n.id) && !isDetailArrow(n) && (["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA", "FORM", "SUMMARY"].includes(n.tagName)
             || Object.keys(n.listeners).length > 0 || n.hasAttribute("onclick") || /button|link|switch|checkbox/.test(n.getAttribute("role") || "")));
           assert.deepEqual(bad.map((n) => n.tagName), [], "#" + id + " 里运行时多出了能动手的节点");
         }

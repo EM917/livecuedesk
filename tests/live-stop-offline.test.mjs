@@ -11,7 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadDesktop, hello, T, web } from "./desktop-page.mjs";
-import { SAMPLE, st } from "./flash-fixtures.mjs";
+import { SAMPLE, st, rowOf } from "./flash-fixtures.mjs";
 
 const calm = (extra = {}) => st(Object.assign({ attention: [], alerts: [], app_version: "0.9.0",
   products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) }, extra));
@@ -245,15 +245,17 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.sent.filter((m) => m.type === "flash_control" && m.action === "stop").length, 1, "点了照常发");
   });
 
-  test(name("闪购等批准：小格和那一格标题行变黄「要处理」，那一句在最上面（按钮上面）、主句不重复；不进状态行"), () => {
+  test(name("闪购等批准：小格和那一格标题行变黄「需处理」，那一行在最上面（按钮上面）、下面几行不重复；不进状态行"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_start_enabled: true, flash_sale: calm({ approvals_pending: 2 }) });
     assert.ok(has(page, "flash-btn", "attn"), "小格黄");
-    assert.equal(page.el("flash-state").textContent, T2("要处理", "Needs attention"));
+    assert.equal(page.el("flash-state").textContent, T2("需处理", "Needs attention"));
     assert.equal(page.el("flash-state").getAttribute("data-tone"), "attn");
     assert.ok(!hidden(page, "flash-approve"));
-    assert.match(page.el("flash-approve").textContent, lang === "en" ? /^2 items are waiting for your approval\./ : /^有 2 件事等你批准，/);
-    assert.ok(!page.el("flash-headline").textContent.includes(page.el("flash-approve").textContent), "主句不重复那一句");
+    const row = rowOf(page.el("flash-approve"));
+    assert.deepEqual([row.name, row.value, row.tone], [T2("待批准", "Awaiting approval"), T2("2 项", "2 items"), "warn"]);
+    assert.equal(row.detail, T2("在专用 Chrome 的闪购面板中点「批准」。", "Click Approve in the Flash Sale panel in the dedicated Chrome."));
+    assert.ok(!page.el("flash-detail").children.some((el) => rowOf(el).name === row.name), "下面几行不重复");
     assert.ok(page.el("conditions").classList.contains("empty"), "不出状态行");
     page.push(Object.assign({ type: "flash_sale" }, calm({ approvals_pending: 0 })));
     assert.ok(hidden(page, "flash-approve"));
@@ -483,11 +485,11 @@ test("样式表：精确命中那几行也不许被压扁（外面那层 display
   assert.match(rule(".alert-lines"), /display: contents;/);
 });
 
-test("「停止闪购」单独一行：后面跟一个零高的断行（只在停止露着时出现），不用外边距撑", () => {
+test("「停止闪购」单独一排：开始、继续、打开都不在这一排里（在上面「闪购助手」那一行行尾），后面只有首页的图标；不用外边距撑", () => {
   const row = /<div id="flash-ctl" class="flash-ctl" tabindex="-1">([\s\S]*?)<\/div>/.exec(web("index.html"))[1];
-  assert.match(row, /<button id="flash-stop"[^>]*>停止闪购<\/button>\s*<span class="flash-ctl-break" aria-hidden="true"><\/span>/);
-  assert.match(rule(".flash-ctl-break"), /display: none;/);
-  assert.match(rule(".flash-ctl-break"), /flex-basis: 100%;/);
-  assert.match(rule("#flash-stop:not(.hidden) + .flash-ctl-break"), /display: block;/);
+  assert.deepEqual([...row.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), ["flash-stop", "flash-open-home"]);
+  assert.match(row, /<button id="flash-stop"[^>]*>停止闪购<\/button>/);
+  const helper = /<div id="flash-helper-head" class="ln-head">([\s\S]*?)<\/div>/.exec(web("index.html"))[1];
+  for (const id of ["flash-start", "flash-resume", "flash-open"]) assert.ok(helper.includes('<button id="' + id + '"'), id);
   assert.ok(!/#flash-stop[^{]*\{[^}]*margin-right/.test(CSS), "不再用 margin-right 撑");
 });

@@ -30,6 +30,8 @@ const calm = (extra = {}) => st(Object.assign({ attention: [], app_version: "0.9
 const idle = (extra = {}) => calm(Object.assign({ running: false, paused_reason: "not_started" }, extra));
 const result = (error, action = "start") => F.flashResultLine({ type: "flash_control_result", action, ok: false, error });
 const STARTING = "Starting… (Flash Sale is reloading the page)";
+const DECLINED_ELSEWHERE = ["An approval was declined, so Flash Sale is paused.",
+                            "Click Resume in the Flash Sale panel in the dedicated Chrome to turn automatic renewals back on."];
 
 test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "en");
@@ -58,12 +60,12 @@ test("按钮旁边那句：版本门槛、页面没准备好、确认框弹着",
   assert.equal(english(F.flashControlView(idle({ app_version: "0.7.3" }), {}).note.text),
                "Start and Stop need Flash Sale 0.8.0 or later.");
   // 页面没准备好：照 /status 的 page 那句（decisions-step2），认不出的代码原样，连 page 都没有时才是通用的那句
-  assert.equal(english(F.flashControlView(idle({ page: "login_required", paused_reason: null }), {}).note.text),
-               "The dedicated Chrome is on the TikTok sign-in page. Sign in to continue.");
-  assert.equal(english(F.flashControlView(idle({ page: "loading", paused_reason: null }), {}).note.text),
-               "LIVE Manager is loading…");
+  assert.equal(english(F.flashLineText(F.flashControlView(idle({ page: "login_required", paused_reason: null }), {}).note)),
+               "LIVE Manager: Signed out");
+  assert.equal(english(F.flashLineText(F.flashControlView(idle({ page: "loading", paused_reason: null }), {}).note)),
+               "LIVE Manager: Loading…");
   assert.deepEqual(F.flashControlView(idle({ page: "maintenance", paused_reason: null }), {}).note,
-                   { text: "Page status: ", code: "maintenance" });
+                   { name: "LIVE Manager", text: "", code: "maintenance" });
   assert.equal(english(F.flashControlView(idle({ page: null, paused_reason: null }), {}).note.text),
                "Start and Resume work here once the page is ready.");
   assert.equal(english(F.flashControlView(calm({ paused_reason: "awaiting_approval" }), {}).note.text),
@@ -167,7 +169,7 @@ test("停止再试：Retrying… 和旁边那句；拒在确认框、验证码�
   assert.equal(english(tried("busy", 2).text), "Tried 2 times. Flash Sale declined: It’s busy. Try again in a moment.");
 });
 
-test("发布闸关着：最底下那句 Only Stop works here.、版本那句只说 Stop；主句照旧叫人去面板上点 Resume", () => {
+test("发布闸关着：最底下那句 Only Stop works here.、版本那句只说 Stop；详情照旧叫人去面板上点 Resume", () => {
   const doc = makeFlashDoc();
   const els = {};
   for (const k of ["start", "stop", "resume", "note", "desc"]) els[k] = doc.createElement("p");
@@ -176,8 +178,9 @@ test("发布闸关着：最底下那句 Only Stop works here.、版本那句只�
   assert.equal(english(F.flashControlView(idle({ app_version: "0.7.3" }), { gated: true }).note.text),
                "Stop needs Flash Sale 0.8.0 or later.");
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
-  assert.equal(english(F.flashLines(paused, 0, { gated: true })[0].text),
-               "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel.");
+  const [first] = F.flashLines(paused, 0, { gated: true });
+  assert.deepEqual([F.flashLineText(first), first.sub, ...first.detail].map(english),
+                   ["Flash Sale Helper: Paused", "No automatic renewals while paused", ...DECLINED_ELSEWHERE]);
 });
 
 test("开始后的过渡：Starting… (Flash Sale Helper is reloading the page)；继续是 Resuming…；和后端同一张表", () => {
@@ -190,7 +193,7 @@ test("开始后的过渡：Starting… (Flash Sale Helper is reloading the page)
   }
   const s = calm({ page: "error", stale: true, running: false, paused_reason: null, products: [], attention: [],
                    control: { action: "start", phase: "waiting" } });
-  assert.deepEqual(F.flashLines(s, 0).map(F.flashLineText), [STARTING]);
+  assert.deepEqual(F.flashLines(s, 0).map(F.flashLineText), ["Flash Sale Helper: Starting…", STARTING]);
   const button = F.flashButtonState(s, 0);
   assert.equal(button.attn, false, "按钮不变色");
   assert.equal(button.title, "Flash Sale · Starting…", "不写 Not started：读起来像没开起来");
@@ -199,12 +202,13 @@ test("开始后的过渡：Starting… (Flash Sale Helper is reloading the page)
                    { tone: "idle", text: "Resuming…" });
 });
 
-test("确认框里点了取消的暂停：浮层顶部有 Resume 时主句只说暂停了；只剩 Open 时照旧指到闪购助手的面板", () => {
+test("确认框里点了取消的暂停：这一行右端有 Resume 时详情说点它；只剩 Open 时照旧指到闪购助手的面板", () => {
   const paused = calm({ paused_reason: "user_interaction", attention: ["paused"] });
-  assert.deepEqual(F.flashLines(paused, 0).map(F.flashLineText).map(english), ["Paused: an approval was declined. No flash sale renews automatically until you resume."]);
+  const said = (state) => F.flashLines(state, 0).map((l) => [F.flashLineText(l), l.sub, ...l.detail].map(english));
+  assert.deepEqual(said(paused), [["Flash Sale Helper: Paused", "No automatic renewals while paused",
+    "An approval was declined, so Flash Sale is paused.", "Click Resume to turn automatic renewals back on."]]);
   const old = calm({ paused_reason: "user_interaction", attention: ["paused"], app_version: "0.7.3" });
-  assert.deepEqual(F.flashLines(old, 0).map(F.flashLineText).map(english),
-                   ["Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel."]);
+  assert.deepEqual(said(old), [["Flash Sale Helper: Paused", "No automatic renewals while paused", ...DECLINED_ELSEWHERE]]);
 });
 
 test("不续开原因和卡片序号", () => {

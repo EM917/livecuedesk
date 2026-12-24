@@ -108,18 +108,18 @@ GUARD_ZH = tuple(n + "-zh" for n in GUARD_NAMES)
 # starting 开始被接受、页面刷新中（不变色、「正在开始…」）、skip 带 0.8.2 的不续开原因和卡片序号、rejected 闪购助手
 # 回了 409 busy（浮层里那一句）、gated 在运行但发布闸关着（只有停止，最底下那句只说停止；把闸改回 False 时的样子）、
 # queued 停止收下了还在排队（照 idle 只改一个键 stop_pending: true，闪购助手 0.10 起的 /status 才有它：开始不能点、
-# 胶囊「正在停止…」、按钮旁写排队那句、主句不写「还没开始运行」）、approve 在运行、有 2 件批准在等、设了两小时后的截止时间
-# （主句是批准句，最后一行小字是截止句；只显示，没有批准按钮）、unreachable 闪购助手没在运行（连不上，conn 不是 ok：状态清空，
-# 只有文字按钮「打开闪购助手」露着；找得到闪购助手装在哪，app_found 不是 false）。另有 420×480 的一份（FLASH_CTL_SMALL，只量这颗按钮）。
+# 胶囊「正在停止…」、按钮旁写排队那句、「闪购助手」那一行不写「未开始」）、approve 在运行、有 2 件批准在等、设了两小时后的截止时间
+# （最上面一行是待批准，停止上面一行是截止时间；只显示，没有批准按钮）、unreachable 闪购助手没在运行（连不上，conn 不是 ok：状态清空，
+# 只有文字按钮「打开」露着；找得到闪购助手装在哪，app_found 不是 false）。另有 420×480 的一份（FLASH_CTL_SMALL，只量这颗按钮）。
 # 除了 gated，hello 里都带 flash_start_enabled: true（开闸以后的样子，FLASH_CTL_OPEN）
 FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated", "queued", "approve", "unreachable")
 FLASH_CTL_OPEN = {"flash_start_enabled": True}
 FLASH_CTL_NAMES = tuple("flash-ctl-" + k for k in FLASH_CTL_KINDS)
 FLASH_CTL_ZH = tuple(n + "-zh" for n in FLASH_CTL_NAMES)
-FLASH_CTL_SMALL = tuple("flash-ctl-unreachable@420x480" + suffix for suffix in ("", "-zh"))   # 最小窗口里的「打开闪购助手」
+FLASH_CTL_SMALL = tuple("flash-ctl-unreachable@420x480" + suffix for suffix in ("", "-zh"))   # 最小窗口里的「打开」
 FLASH_CTL_SIZE = (1000, 760)              # 默认窗口 1000×760
 FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-start", "#flash-stop", "#flash-resume", "#flash-open", "#flash-open-icon",
-                     "#flash-ctl-note", "#flash-note", "#flash-headline", "#flash-products")
+                     "#flash-ctl-note", "#flash-note", "#flash-helper-row", "#flash-products")
 # 直播中在「字幕译成」里选了另一种界面语言（英文页选简体中文、中文页选 English）：下拉下面弹出就地提示，
 # 带切换界面的按钮。窗口模式（带浮窗按钮）默认的 1000px 宽；英文页进扫描，中文页只量。键是场景名，值是
 # (基础场景, 页面上当前的目标, 选哪一项)
@@ -920,11 +920,11 @@ def flash_ctl_state(kind, now_ms=None):
     _flash_compose 叠上去，attention 用 flash_sale.attention 重算。不手写界面上的任何一句。gated 的状态同 running
     （差别只在 hello 里没有开闸那个键，见 flash_ctl_scenario）；queued 的状态同 idle，只多一个 stop_pending: true"""
     if kind == "unreachable":
-        return flash_sale.empty_state("unreachable")      # 连不上：商品和记录清空（生产代码的形状），文字按钮「打开闪购助手」露出
+        return flash_sale.empty_state("unreachable")      # 连不上：商品和记录清空（生产代码的形状），文字按钮「打开」露出
     doc = json.loads(FLASH_FIXTURE.read_text(encoding="utf-8"))
     doc["app_version"] = FLASH_CTL_OLD_VERSION if kind == "old" else FLASH_CTL_VERSION
-    # 样例里那条 ❌ 记录是「没看过的问题记录」：它会让浮层主句变成「有 n 条新的问题」（打开浮层那一刻的还算新的），
-    # 这几份要看的是那一排和主句本身，去掉它（带中文的那条数据记录留着，照样查数据区）
+    # 样例里那条 ❌ 记录是「没看过的问题记录」：它会让标题行变成「需处理」（打开浮层那一刻的还算新的），
+    # 这几份要看的是那几行本身，去掉它（带中文的那条数据记录留着，照样查数据区）
     doc["alerts"] = [a for a in doc["alerts"] if a["level"] != "error" and not a["text"].lstrip().startswith("❌")]
     control = None
     if kind in ("idle", "armed", "rejected", "old", "queued"):
@@ -940,7 +940,7 @@ def flash_ctl_state(kind, now_ms=None):
         # 截止：现在往后 2 小时（本机时区、到秒），不手写日期
         doc["cutoff_at"] = datetime.fromtimestamp(
             (now_ms if now_ms is not None else time.time() * 1000) / 1000 + 2 * 3600).astimezone().isoformat(timespec="seconds")
-        # 样例里已停、已勾选、没有 skip 的那个商品会被算成「卡住」，它的主句会排在批准句前面；标成用户自己结束的就不会
+        # 样例里已停、已勾选、没有 skip 的那个商品会被算成「卡住」，会多出「已停止的商品」一行；标成用户自己结束的就不会
         for product in doc["products"]:
             if product["state"] == "stopped":
                 product["state"] = "ended_by_user"

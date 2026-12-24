@@ -265,9 +265,9 @@
   var goodsMake = document.getElementById("goods-make");
   var goodsStatus = document.getElementById("goods-status");
   var goodsView = document.getElementById("goods-view");
-  // 「闪购提醒」（app/pipeline_flash_remind.py 的总开关）：第三步起是闪购卡片展开区里常显的一小组（#flash-remind-card）
+  // 「停止时提醒」（app/pipeline_flash_remind.py 的总开关）：第三步起是闪购卡片展开区里常显的一小组（#flash-remind-card）
   var flashRemindToggle = document.getElementById("flash-remind-toggle");
-  var flashRemindSummaryEl = document.getElementById("flash-remind-summary");   // 第三步起在闪购卡片上：「闪购提醒：开启」（设计 T8）
+  var flashRemindSummaryEl = document.getElementById("flash-remind-summary");   // 第三步起在闪购卡片上：「停止时提醒：已开启」（设计 T8）
   // ---- 首页（第三步）：取景框右上角的自检结论、模块卡片、上一场字幕的标题行 ----
   // 卡片和它的展开区：字幕 = #engine-head / #engine-body，弹幕留意 = #guard-head / #guard-body，违禁词报警 = #watch-head / #watch-body
   // （以前是设置分组里的行头和行身，现在是卡片和展开区，id 照旧），闪购 = #flash-tile / #flash-area，手机同看 = #share-tile / #share-area。
@@ -1934,6 +1934,7 @@
     // 和本地服务断开期间「打开闪购助手」和开始、停止、继续点了也发不出去：先禁用，重连后的 hello 再带回真实状态
     if (flashOpenBtn) flashOpenBtn.disabled = state === "offline";
     if (flashOpenIcon) flashOpenIcon.disabled = state === "offline";
+    if (flashOpenHome) flashOpenHome.disabled = state === "offline";
     paintFlashControls();
     startBtn.disabled = state === "connecting" || state === "offline";   // 断开时首页的「开始」也点不了（今天只看连接中）
     syncAsrFetchBtn();      // 自检「语音识别」一行的「现在下载」：连接中、直播中置灰
@@ -4010,15 +4011,17 @@
   if (guardWeak) guardWeak.addEventListener("change", function () {
     send({ type: "guard_set", weak: guardWeak.checked });
   });
-  // 「闪购提醒」的开关：值以服务端为准（hello 的 config.flash_remind_enabled、之后的 config 广播）。扳了就发
+  // 「停止时提醒」的开关：值以服务端为准（hello 的 config.flash_remind_enabled、之后的 config 广播）。扳了就发
   // set_flash_remind，服务端存设置、关掉时当场撤下挂着的那几条、再把生效的值广播回来；发不出去（断线）就扳回去
   function setFlashRemind(on) {
     if (flashRemindToggle) flashRemindToggle.checked = !!on;
     // 闪购卡片上的第二行（设计 T8）
     if (flashRemindSummaryEl) {
-      flashRemindSummaryEl.textContent = on ? L("闪购提醒：开启", "Flash Sale Notices: On") : L("闪购提醒：关闭", "Flash Sale Notices: Off");
+      flashRemindSummaryEl.textContent = on ? L("停止时提醒：已开启", "Notify when stopped: On") : L("停止时提醒：已关闭", "Notify when stopped: Off");
     }
   }
+  var flashRemindMore = document.getElementById("flash-remind-more");
+  if (flashRemindMore) details.attach({ key: "flash:remind", btn: flashRemindMore, body: document.getElementById("flash-remind-detail") });
   if (flashRemindToggle) flashRemindToggle.addEventListener("change", function () {
     if (!send({ type: "set_flash_remind", value: flashRemindToggle.checked })) setFlashRemind(!flashRemindToggle.checked);
   });
@@ -5054,9 +5057,12 @@
   var flashPanel = document.getElementById("flash-panel");
   var flashOpenBtn = document.getElementById("flash-open");
   var flashOpenIcon = document.getElementById("flash-open-icon");   // 闪购助手在运行时「打开闪购助手」收成这颗图标（标题行里），同一个动作
+  var flashOpenHome = document.getElementById("flash-open-home");   // 首页看不到标题行：同样的图标放在面板里（paintFlashControls 挪位置），同一个动作
   var flashNote = document.getElementById("flash-note");
   var flashMore = document.getElementById("flash-more");
   var flashCtl = document.getElementById("flash-ctl");
+  var flashHelperHead = document.getElementById("flash-helper-head");   // 「闪购助手」那一行的第一排：开始、继续、打开在它行尾
+  var flashHelperMore = document.getElementById("flash-helper-more");
   var flashCtlEls = {
     start: document.getElementById("flash-start"),
     stop: document.getElementById("flash-stop"),
@@ -5079,7 +5085,7 @@
   // #flash-note 里那句是哪个动作的结果（start / stop / resume）。之后某一份状态显示它已经生效（flashControlDone），
   // 那句就过时了，收掉——浮层开着、关着都一样。断线、open 没打开、内置拉起的那几句不跟着状态收：这里是 null
   var flashNoteAction = null;
-  // 浮层关着时到了一条没接受、没发出、30 秒没看到生效的指令结果，还没打开看过：顶栏按钮照「要处理」变色（flash.js
+  // 浮层关着时到了一条没接受、没发出、30 秒没看到生效的指令结果，还没打开看过：顶栏按钮照「需处理」变色（flash.js
   // flashButtonState），不然点完开始、停止就关上浮层去看字幕的人，在顶栏上看不出这一下没成。打开浮层就收掉，那句话还在
   // #flash-note 里。那句话被收掉时（之后的状态显示生效了、又来了一条接受了的结果、hello 里没有闪购这个键）跟着收掉
   // （clearFlashNote）；重连的 hello 带着状态时不收：没看过的还是没看过，按钮露着就一定点得开、收得掉
@@ -5094,9 +5100,15 @@
   var flashStartShownAt = null;
   var flashEls = {
     state: document.getElementById("flash-state"),
-    approve: document.getElementById("flash-approve"),   // 等批准那一句，在这一格最上面（flash.js renderFlashPanel）
-    headline: document.getElementById("flash-headline"),
-    cutoff: document.getElementById("flash-cutoff"),     // 截止时间那一句，在要处理的几句后面、停止那一排上面
+    approve: document.getElementById("flash-approve"),   // 待批准那一行，在这一格最上面（flash.js renderFlashPanel）
+    helperRow: document.getElementById("flash-helper-row"),
+    helperLamp: document.getElementById("flash-helper-lamp"),
+    helperSr: document.getElementById("flash-helper-sr"),
+    helperValue: document.getElementById("flash-helper-value"),
+    helperSub: document.getElementById("flash-helper-sub"),
+    helperMore: flashHelperMore,
+    helperDetail: document.getElementById("flash-helper-detail"),
+    cutoff: document.getElementById("flash-cutoff"),     // 截止时间那一行，在要处理的几行后面、停止那一排上面
     detail: document.getElementById("flash-detail"),
     summary: document.getElementById("flash-summary"),
     products: document.getElementById("flash-products"),
@@ -5109,15 +5121,15 @@
   var flashExpanded = false;      // 「还有 N 个」点开了；浮层关上时收回
   // 浮层开着时 = 打开那一刻之前的「已看过」（可能是 null：什么都没看过）；关着时是 undefined。
   // 打开即算看过（用户 10-27 定，按钮马上恢复原色），但浮层里还得照打开前的算：让按钮变色的那条问题记录可能比
-  // 最后 5 条早，按打开后的「已看过」算它就既不加粗、也不在列表里了，主句「有 n 条新的问题」也跟着没了
+  // 最后 5 条早，按打开后的「已看过」算它就既不加粗、也不在列表里了
   var flashSeenAtOpen;
   var flashCountdowns = [];       // 最近一次画出来的倒计时 span，flashTick 每秒只改它们的字
   // 看过的问题记录：打开浮层时记下，存 localStorage。存不了（隐私模式等）就只在这一页记着——lsGet / lsSet 自己包了 try/catch
   var FLASH_SEEN_KEY = "flashSeen";
   var flashSeen = flashParseSeen(lsGet(FLASH_SEEN_KEY));
 
-  // 闪购小格和那一格标题行的灯、小格上的字（只是显示规则，读 flash.js 已有的判断）：运行中绿、要处理黄（flashButtonState 的 attn）、
-  // 别的（没在运行、未开始、正在查看）空心。小格上的字（≥1200px）：运行中写进行中几个、要处理写已停止几个（没有就写「要处理」；
+  // 闪购小格和那一格标题行的灯、小格上的字（只是显示规则，读 flash.js 已有的判断）：运行中绿、需处理黄（flashButtonState 的 attn）、
+  // 别的（未运行、未开始、检查中）空心。小格上的字（≥1200px）：运行中写进行中几个、需处理写已停止几个（没有就写「需处理」；
   // 点了不批准而暂停时写「已暂停」）、
   // 别的写 flash.js 的状态词；数字（860–1199px）同一个数，没有数字就只有灯
   var flashChipState = document.getElementById("flash-chip-state");
@@ -5135,7 +5147,7 @@
     var n = 0, words = chip.text;
     if (tone === "attn") {
       n = flashCount("stopped");
-      // 点了不批准而暂停（flash.js flashPausedByUser）：字写「已暂停」，排在「已停止 N」「要处理」前面；数（n）照旧，颜色照旧黄
+      // 点了不批准而暂停（flash.js flashPausedByUser）：字写「已暂停」，排在「已停止 N」「需处理」前面；数（n）照旧，颜色照旧黄
       words = flashPausedByUser(flashState) ? flashPausedWord() : n ? L("已停止 " + n, n + " stopped") : flashAttnText();
     } else if (tone === "ok") {
       n = flashCount("live");
@@ -5177,8 +5189,8 @@
     if (flashPanel) {
       var shown = flashSeenAtOpen !== undefined ? flashUnread(flashState.alerts, flashSeenAtOpen) : unread;
       flashCountdowns = renderFlashPanel(document, flashEls, flashState,
-                                         { now: Date.now(), expanded: flashExpanded, unread: shown, gated: flashStartGated });
-      // 那一格标题行平静（运行中）时写「运行中 · 进行中 N」（小格上已有这个数）；要处理、暂停、没在运行照旧是 flash.js 的词
+                                         { now: Date.now(), expanded: flashExpanded, unread: shown, gated: flashStartGated, details: details });
+      // 那一格标题行平静（运行中）时写「运行中 · 进行中 N」（小格上已有这个数）；需处理、暂停、未运行照旧是 flash.js 的词
       if (flashEls.state && flashEls.state.getAttribute("data-tone") === "ok") {
         var ongoing = flashCount("live");
         flashEls.state.textContent = L("运行中 · 进行中 " + ongoing, "Running · " + ongoing + " ongoing");
@@ -5210,9 +5222,18 @@
       if (flashCtlShown === "stop" && showing === "start") flashStartShownAt = Date.now();
       flashCtlShown = showing;
     }
-    // 首页没有闪购那一格的标题行（图标那颗在标题行里，首页看不到）：「打开闪购助手」文字按钮在首页任何状态都露（找不到装在哪时
-    // 照旧不出，能不能点照旧），直播中闪购助手在运行时照旧收成标题行里那颗图标。四样挪位置时（placeMovables）重画一次
-    renderFlashControls(document, homePlaced ? Object.assign({}, flashCtlEls, { openIcon: null }) : flashCtlEls, view);
+    // 闪购助手在运行时「打开闪购助手」收成图标：直播中是标题行里那颗；首页看不到标题行，用面板里的 #flash-open-home——停止露着时
+    // 排在停止那一排末尾，没有停止时在「闪购助手」那一行行尾（箭头前面）。没在运行时两处都是那一行行尾的文字按钮
+    var iconNow = homePlaced ? flashOpenHome : flashOpenIcon;
+    var iconOff = homePlaced ? flashOpenIcon : flashOpenHome;
+    if (view.stop.shown) moveTo(flashOpenHome, flashCtl, null); else moveTo(flashOpenHome, flashHelperHead, flashHelperMore);
+    renderFlashControls(document, Object.assign({}, flashCtlEls, { openIcon: iconNow }), view);
+    if (iconOff) iconOff.classList.add("hidden");
+    // 行尾什么都没露：空出箭头那一格，状态词才和别的行对齐（同 web/detail.js statusLine 的 .ln-bare）
+    if (flashHelperHead) {
+      flashHelperHead.classList.toggle("ln-bare", !view.start.shown && !view.resume.shown &&
+        [flashOpenBtn, view.stop.shown ? null : flashOpenHome, flashHelperMore].every(function (b) { return !b || b.classList.contains("hidden"); }));
+    }
     // 「再点一次开始」武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
     if (flashCtlEls.start) {
       if (ui.armed && view.start.shown && !view.start.disabled) flashCtlEls.start.dataset.confirm = "1";
@@ -5226,13 +5247,12 @@
         flashPanelShown()) {
       flashCtl.focus({ preventScroll: true });
     }
-    // 两颗「打开闪购助手」（文字按钮、标题行里的图标）按闪购助手有没有在运行互相换着露：焦点在藏掉的那颗上、另一颗露着，
-    // 就把焦点给另一颗（不滚动），键盘和读屏的人不会掉回页面开头
-    var openPair = [flashCtlEls.open, flashCtlEls.openIcon];
-    var openAt = had ? openPair.indexOf(had) : -1;
-    if (openAt >= 0 && had.classList.contains("hidden")) {
-      var openOther = openPair[1 - openAt];
-      if (openOther && !openOther.classList.contains("hidden")) openOther.focus({ preventScroll: true });
+    // 几颗「打开闪购助手」（文字按钮、标题行里的图标、首页的图标）按闪购助手有没有在运行互相换着露：焦点在藏掉的那颗上、
+    // 另一颗露着，就把焦点给另一颗（不滚动），键盘和读屏的人不会掉回页面开头
+    var opens = [flashOpenBtn, flashOpenIcon, flashOpenHome];
+    if (had && opens.indexOf(had) >= 0 && had.classList.contains("hidden")) {
+      var openOther = opens.filter(function (b) { return b && !b.classList.contains("hidden"); })[0];
+      if (openOther) openOther.focus({ preventScroll: true });
     }
   }
 
@@ -5434,6 +5454,7 @@
   }
   if (flashOpenBtn) flashOpenBtn.addEventListener("click", openFlashHelper);
   if (flashOpenIcon) flashOpenIcon.addEventListener("click", openFlashHelper);
+  if (flashOpenHome) flashOpenHome.addEventListener("click", openFlashHelper);
   // 「开始」点两下（用户 10-27 定）：第一下变「再点一次开始」，6 秒内再点才发，到点复原；武装后 400 毫秒内的第二下不算
   // ——鼠标双击一次就发出开始的话，专用 Chrome 里的页面会被刷新（flash.js flashStartClick）。只改这一颗：
   // 清空字幕那套（confirmTwice）不动。
@@ -6270,7 +6291,7 @@
   // ---- 首页 / 直播画面之间挪的四样（第三步） ----
   // 只有一份元素，首页和直播画面各放一处。只在页面第一次加载（首页）、回首页（enterHomeLayout）、开播（exitHomeLayout）时各挪一次；
   // 和本机后台断线（offline）不改首页 / 直播的布局，也就不挪。位置用固定的邻居认：父元素 + 排在它前面的那一个（"first" = 最前面）：
-  //   #flash-panel       直播：停靠栏 #flash-cell 里最后；首页：闪购卡片的展开区 #flash-area 里，「闪购提醒」那一组前面
+  //   #flash-panel       直播：停靠栏 #flash-cell 里最后；首页：闪购卡片的展开区 #flash-area 里，「停止时提醒」那一行前面
   //   #share-panel       直播：#app-body 里 #switch-panel 前面（整列面板）；首页：手机同看卡片的展开区 #share-area 里
   //   #target-lang-wrap  直播：字幕区标题行 #stage-head 里、字号前面；首页：字幕卡片的展开区 #engine-body 最上面
   //   #clear-btn         直播：字幕区标题行最后；首页：上一场字幕的标题行 #prev-caps-head 里、标题右边
@@ -6309,7 +6330,7 @@
     }
     if (shareBtn && !home) shareBtn.setAttribute("aria-expanded", "false");
     if (shareCollapse) shareCollapse.classList.toggle("hidden", home);
-    paintFlashControls();    // 「打开闪购助手」首页用文字按钮、直播中闪购助手在运行时用标题行的图标
+    paintFlashControls();    // 「打开闪购助手」的图标：首页在面板里，直播中在标题行
   }
   placeMovables(true);     // 页面刚加载就是首页（body.home）
 

@@ -22,7 +22,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadDesktop, hello, web } from "./desktop-page.mjs";
-import { SAMPLE, product, st } from "./flash-fixtures.mjs";
+import { SAMPLE, product, st, rowOf, helperOf } from "./flash-fixtures.mjs";
 
 const calm = (extra = {}) => st(Object.assign({ attention: [], alerts: [],
   products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) }, extra));
@@ -77,7 +77,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "flash-btn"), "直播中也在");
     page.push({ type: "flash_sale", conn: "unreachable", stale: false, products: [], alerts: [], attention: [] });
     assert.ok(!hidden(page, "flash-btn") && !attn(page), "连不上：照样露出、不变色");
-    assert.equal(btn(page).title, T("闪购 · 没在运行", "Flash Sale · Not running"));
+    assert.equal(btn(page).title, T("闪购 · 未运行", "Flash Sale · Not running"));
   });
 
   test(name("变色：后端 attention 非空，或有没看过的问题记录；打开浮层才算看过，记进 localStorage"), () => {
@@ -86,7 +86,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!attn(page));
     page.push(Object.assign({ type: "flash_sale" }, calm({ attention: ["paused"], paused_reason: "awaiting_approval" })));
     assert.ok(attn(page));
-    assert.equal(btn(page).title, T("闪购 · 要处理", "Flash Sale · Needs attention"));
+    assert.equal(btn(page).title, T("闪购 · 需处理", "Flash Sale · Needs attention"));
     page.push(Object.assign({ type: "flash_sale" }, calm({ alerts: SAMPLE.alerts })));   // 只有一条没看过的 ❌
     assert.ok(attn(page), "未读的问题记录也变色");
     assert.equal(page.store.get("flashSeen"), undefined);
@@ -103,23 +103,21 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!attn(page));
   });
 
-  test(name("打开浮层：让按钮变色的那条问题记录比最后 5 条早，照样列着、加粗，主句照样写；关上再开才收起"), () => {
+  test(name("打开浮层：让按钮变色的那条问题记录比最后 5 条早，照样列着、加粗；关上再开才收起"), () => {
     // SAMPLE.alerts 共 6 条，❌ 是最早的那条（alerts[0]）：只看最后 5 条的话它不在列表里
     assert.ok(SAMPLE.alerts.length === 6 && SAMPLE.alerts[0].text.startsWith("❌"));
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm({ alerts: SAMPLE.alerts }) });
     const rows = () => page.el("flash-alerts").children;
     const xRow = () => rows().find((li) => li.textContent.includes("❌"));
-    const newLine = T("最近记录里有 1 条新的问题。", "1 new problem in Recent Activity.");
-    const said = () => [page.el("flash-headline"), ...page.el("flash-detail").children].map((el) => el.textContent);
     assert.ok(attn(page));
     btn(page).click();
     assert.ok(open(page) && !attn(page), "打开即算看过：按钮恢复原色");
     assert.ok(xRow(), "让按钮变色的那一条还在浮层里");
     assert.ok(xRow().classList.contains("new"), "照样加粗");
     assert.equal(rows().length, 6);
-    assert.ok(said().includes(newLine), "主句照样写：" + said().join(" | "));
-    assert.equal(page.el("flash-state").textContent, T("要处理", "Needs attention"));
+    assert.ok(hidden(page, "flash-detail"), "不在上面的几行里另写一行");
+    assert.equal(page.el("flash-state").textContent, T("需处理", "Needs attention"));
     // 开着时状态又推来一份（同样的记录）：照样列着
     page.push(Object.assign({ type: "flash_sale" }, calm({ alerts: SAMPLE.alerts })));
     assert.ok(xRow() && xRow().classList.contains("new"));
@@ -127,7 +125,6 @@ for (const lang of ["zh", "en"]) {
     btn(page).click();                                            // 再打开：已经看过了
     assert.equal(xRow(), undefined, "看过的、比最后 5 条早的不再列");
     assert.equal(rows().filter((li) => li.classList.contains("new")).length, 0);
-    assert.ok(!said().includes(newLine));
     // 12-16 起平静时标题行写「运行中 · 进行中 N」（T3），N 和小格上的数是同一个
     assert.equal(page.el("flash-state").textContent, T("运行中 · 进行中 3", "Running · 3 ongoing"));
     assert.equal(page.el("flash-chip-n").textContent, "3");
@@ -160,8 +157,9 @@ for (const lang of ["zh", "en"]) {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: st() });
     assert.ok(!open(page));
-    assert.equal(page.el("flash-headline").textContent,
-                 T("1 个商品停了超过 1 分钟。", "1 product has stayed stopped for over 1 min."), "没打开也已经画好");
+    assert.deepEqual(page.el("flash-detail").children.map((el) => [rowOf(el).name, rowOf(el).value]),
+                     [[T("已停止的商品", "Stopped products"), T("1 个 · 超过 1 分钟", "1 · Over 1 min")]], "没打开也已经画好");
+    assert.equal(helperOf(page).value, T("运行中", "Running"));
     assert.equal(page.el("flash-products").children.length, 9);
     btn(page).click();
     assert.ok(open(page));

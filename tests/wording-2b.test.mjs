@@ -29,8 +29,17 @@ test("引擎说明里「自动」那一句：英文写 not downloaded yet；inde
   assert.doesNotMatch(HTML + APP, /still downloading/);
 });
 
-test("闪购提醒开关那一句：促销本身写 flash sales（小写），功能名才大写", () => {
-  assert.match(HTML, /data-en="Show a notice at the top when flash sales won’t renew on their own">闪购不会再自动续上时，在窗口顶部出一条提醒</);
+test("「停止时提醒」开关：名称，和收在详情里的五句（四种情况、手动停的不提醒、关掉以后同一件事不再提示、手机同看不显示）", () => {
+  assert.match(HTML, /data-en="Notify when stopped">停止时提醒</);
+  const body = /<div id="flash-remind-detail" class="dtl-body hidden">([\s\S]*?)<\/div>/.exec(HTML)[1];
+  assert.deepEqual([...body.matchAll(/<p data-en="([^"]*)">([^<]*)<\/p>/g)].map((m) => [m[2], m[1]]), [
+    ["以下情况会在窗口顶部显示提醒：", "A notice appears at the top of the window when:"],
+    ["闪购非手动停止、闪购助手断开、连续失败后暂停、专用 Chrome 中有确认框待处理。",
+     "Flash Sale stops on its own, pauses after repeated failures, Flash Sale Helper disconnects, or a confirmation is waiting in the dedicated Chrome."],
+    ["手动停止不提醒。", "Stopping it yourself doesn’t show a notice."],
+    ["关闭一条提醒后，同一事件不再提示，再次发生时重新提示。", "A closed notice stays hidden for that event and returns if it happens again."],
+    ["手机同看不显示这些提醒。", "These notices don’t appear in Phone Viewing."],
+  ]);
   assert.doesNotMatch(HTML, /when Flash Sales/);
 });
 

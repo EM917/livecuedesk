@@ -1492,10 +1492,10 @@ body:not(.home) .copyright.noting #app-version {
 .target-hint .btn { margin-top: 10px; }
 
 /* ---------- 闪购浮层（web/flash.js 画内容） ----------
-   标题、状态胶囊、×；顶部一排按钮（开始 / 停止 / 继续，闪购助手 0.8.0 起；「打开闪购助手」）和它旁边的一句、
-   指令结果的一句；一两句最要紧的话；摘要；商品表（每行 #序号 + 标题一行省略号 + 状态药丸，下面一行细节）；
+   标题、状态胶囊；「闪购助手」那一行（行尾是开始 / 继续 / 打开）和要处理的几行（web/detail.js 的标准一行）；停止那一排和它旁边的一句、
+   指令结果的一句；摘要；商品表（每行 #序号 + 标题一行省略号 + 状态药丸，下面一行细节）；
    「最近记录」（时刻 + 级别图标 + 闪购助手的原话）。颜色之外都带形状：胶囊和药丸里
-   要处理 / 已停止是三角、运行中 / 进行中是实心点、其余是空心圈；记录的级别是八角 / 三角 / ⓘ 加左边线 */
+   需处理 / 已停止是黄色圆灯、运行中 / 进行中是实心点、其余是空心圈；记录的级别是八角 / 三角 / ⓘ 加左边线 */
 /* 停靠栏标题行里的状态字：前面的灯是 #flash-lamp（app.js paintFlash 按同一个 tone 上色），这里不再画点 */
 .panel-head .flash-state::before { display: none; }
 .panel-head .flash-state, .panel-head .flash-state[data-tone="ok"] { color: var(--text-2); font-weight: 400; font-size: var(--fs-callout); }
@@ -1503,21 +1503,12 @@ body:not(.home) .copyright.noting #app-version {
 /* 顶部一排：放不下就折行，不横向撑出浮层（G10 的 flash-ctl-* 场景在 1000px 量）。按下的那颗变成不能点或藏起来时
    焦点落在这一排本身（app.js，tabindex="-1"）：键盘过来的才画焦点环，同 #flash-products */
 .flash-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
-/* 「停止闪购」单独一行（设计 R1 第 3 条）：它后面跟一个整行宽、零高的断行（.flash-ctl-break，只在停止露着时出现），
-   继续、打开闪购助手排到下一行，停止自己不变宽。不用外边距撑（复查第 1 轮该改 5：有的引擎把外边距算进横向溢出）。
-   行间距改成每颗按钮自己的上外边距：零高的那一行不多占一道间距 */
-.flash-ctl { row-gap: 0; margin-top: -6px; }
-.flash-ctl > .btn { margin-top: 8px; }
-.flash-ctl-break { display: none; flex-basis: 100%; height: 0; }
-#flash-stop:not(.hidden) + .flash-ctl-break { display: block; }
-/* 等批准那一句在这一格最上面（flash.js renderFlashPanel 填），按钮排在它下面 */
-.flash-headline.flash-approve { margin: 0 0 4px; }
-/* 次序是：待批准、主句、截止时间、按钮一排（设计第 5 条）。主句在最上面时贴着顶；截止时间是小字，紧跟在它们后面 */
-.flash-approve.hidden + .flash-headline { margin-top: 2px; }
-/* 待批准后面的主句、待批准自己的上下边距、截止时间的上边距都收紧（共省约 12px；摘要上边距 10→6、商品表上边距 6→4 再省 6px，给闪购那一格上半截省位置：闪购先让以后，1000×760 里要看得到一条完整商品，设计查后第 6 条） */
-.flash-approve + .flash-headline { margin-top: 4px; }
-.flash-cutoff { margin-top: 0; }
-.flash-ctl { margin-top: -4px; }
+/* 「停止闪购」单独一排（设计 R1 第 3 条），开始、继续、打开在上面「闪购助手」那一行行尾。间距用按钮自己的上外边距：
+   一颗都没露时这一排不占高 */
+.flash-ctl { row-gap: 0; margin-top: 0; }
+.flash-ctl > .btn { margin-top: 4px; }
+/* 截止时间那一行没有圆点：位置留着，名称才和别的行对齐 */
+.flash-plain .lamp { visibility: hidden; }
 .flash-ctl:focus { outline: none; }
 .flash-ctl:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 8px; }
 .flash-ctl-note { margin-top: 6px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
@@ -1532,14 +1523,9 @@ body:not(.home) .copyright.noting #app-version {
 .flash-state[data-tone="ok"], .flash-pill[data-tone="live"] { color: var(--text); }
 .flash-state[data-tone="ok"]::before, .flash-pill[data-tone="live"]::before { background: var(--on); border-color: var(--on); }
 .flash-state[data-tone="attn"], .flash-pill[data-tone="stop"] { color: var(--attention); }
-/* 要处理 / 已停止：黄色圆灯（以前是三角）；字照旧写着「要处理」「已停止」，不只靠颜色 */
+/* 需处理 / 已停止：黄色圆灯（以前是三角）；字照旧写着「需处理」「已停止」，不只靠颜色 */
 .flash-state[data-tone="attn"]::before, .flash-pill[data-tone="stop"]::before { border: 0; background: var(--attention); }
-.flash-headline { margin-top: 10px; font-size: var(--fs-callout); font-weight: 600; line-height: 18px; color: var(--label); word-break: break-word; }
-.flash-headline.attn { color: var(--attention); }
-.flash-detail { margin-top: 2px; }
 .flash-line { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); word-break: break-word; }
-.flash-line.attn { color: var(--attention); }
-#flash-detail .flash-line.attn { font-size: var(--fs-callout); }   /* 要处理的句子和主句（.flash-headline）一样大（13px），一样醒目；粗细不变 */
 .flash-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .flash-summary { margin-top: 6px; font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
 /* 摘要的每一段（flash.js renderFlashPanel）：放不下时整段换到下一行，不从「两轮之间 1」中间折开；一段比一行还宽才在段里折 */
@@ -2476,7 +2462,10 @@ body.offline .verdict-text { text-decoration: none; }
 #engine-title { margin: var(--sp-6) 0 var(--sp-3); }
 #engine-title:first-child { margin-top: 0; }
 .tile-area .flash-remind { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--hairline); }
-.tile-area .flash-remind > .set-sub { margin-top: 0; }
+/* 「停止时提醒」：名称、箭头、行尾开关。箭头紧跟名称，开关靠右 */
+.flash-remind-row { gap: 4px; cursor: default; }
+.flash-remind-row > label { cursor: pointer; }
+.flash-remind-switch { display: inline-flex; margin-left: auto; }
 /* 手机同看的展开区：#share-panel 自己的标题行和卡片名重复，只留成一行小字（名字、ⓘ、状态）不再当标题，内容一点没动 */
 #share-area .share-panel { padding: 0; background: transparent; box-shadow: none; border: 0; }
 #share-area .share-head { margin-bottom: var(--sp-3); }

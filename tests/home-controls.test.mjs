@@ -791,18 +791,20 @@ row(63, "#ui-lang-select 界面语言下拉：发 set_ui_lang；发不出去退�
 // =====================================================================================================================
 // 模块卡片：闪购（#57、#58、#67–#74）
 // =====================================================================================================================
-row(57, "#flash-remind-head 闪购提醒：不再是能点的行，是闪购展开区里的小组标题（h4）", (lang) => {
+row(57, "#flash-remind-more 停止时提醒的详情：小标题删了，说明收在箭头后面，在闪购展开区里", (lang) => {
   const page = homePage(lang);
-  assert.equal(page.el("flash-remind-head").tagName, "H4");
-  assert.equal((page.el("flash-remind-head").listeners.click || []).length, 0, "不能点");
-  assert.ok(!page.el("flash-remind-head").hasAttribute("aria-expanded"));
-  inChain(page, "flash-remind-head", "flash-area");
+  assert.equal(page.el("flash-remind-head"), undefined, "只有一个开关，不要小标题");
+  inChain(page, "flash-remind-more", "flash-area");
   open(page, "flash");
-  assertShown(page, "flash-remind-head");
   assertShown(page, "flash-remind-body");
+  assertShown(page, "flash-remind-more");
+  assert.ok(hiddenNow(page, "flash-remind-detail"));
+  page.el("flash-remind-more").click();
+  assertShown(page, "flash-remind-detail");
+  assert.deepEqual(sentOf(page, "set_flash_remind"), []);
 });
 
-row(58, "#flash-remind-toggle 闪购提醒开关：在闪购展开区里常显；扳了发 set_flash_remind；没有闪购就没有这张卡片", (lang, L) => {
+row(58, "#flash-remind-toggle 停止时提醒开关：在闪购展开区里常显；扳了发 set_flash_remind；没有闪购就没有这张卡片", (lang, L) => {
   const page = homePage(lang);
   inChain(page, "flash-remind-toggle", "flash-area");
   open(page, "flash");
@@ -810,7 +812,7 @@ row(58, "#flash-remind-toggle 闪购提醒开关：在闪购展开区里常显�
   tick(page, "flash-remind-toggle", false);
   assert.deepEqual(sentOf(page, "set_flash_remind"), [{ type: "set_flash_remind", value: false }]);
   page.push({ type: "config", flash_remind_enabled: false });      // 服务端把生效的值广播回来
-  assert.equal(page.el("flash-remind-summary").textContent, L("闪购提醒：关闭", "Flash Sale Notices: Off"));
+  assert.equal(page.el("flash-remind-summary").textContent, L("停止时提醒：已关闭", "Notify when stopped: Off"));
   const none = homePage(lang, { flash_sale: null });
   assert.ok(hiddenNow(none, "flash-tile-card"), "没有闪购：没有这张卡片");
 });
@@ -820,7 +822,7 @@ row(67, "#flash-close 首页整列面板的 ×：删了（首页不再有闪购�
   assert.equal(homePage("zh").el("flash-close"), undefined);
 }, { once: true });
 
-row(68, "#flash-open-icon 标题行的 ↗：只直播中用（闪购助手在运行时露），点了发 open_flash_helper；首页不露、改用 #73", (lang) => {
+row(68, "#flash-open-icon 标题行的 ↗：只直播中用（闪购助手在运行时露），点了发 open_flash_helper；首页不露，用面板里的 #flash-open-home", (lang) => {
   const lv = live(lang, { flash_sale: calm() });
   lv.el("flash-btn").click();
   inChain(lv, "flash-open-icon", "flash-cell");
@@ -829,8 +831,16 @@ row(68, "#flash-open-icon 标题行的 ↗：只直播中用（闪购助手在�
   assert.deepEqual(sentOf(lv, "open_flash_helper"), [{ type: "open_flash_helper" }]);
   const home = homePage(lang, { flash_sale: calm() });
   open(home, "flash");
-  assert.ok(hiddenNow(home, "flash-open-icon"), "首页：图标不露");
-  assertShown(home, "flash-open");
+  assert.ok(hiddenNow(home, "flash-open-icon"), "首页：标题行的图标不露");
+  assert.ok(hiddenNow(home, "flash-open"), "在运行：文字按钮收成图标");
+  assertShown(home, "flash-open-home");
+  assert.equal(home.el("flash-open-home").parentNode, home.el("flash-ctl"), "停止露着：排在停止那一排末尾");
+  home.el("flash-open-home").click();
+  assert.deepEqual(sentOf(home, "open_flash_helper"), [{ type: "open_flash_helper" }]);
+  home.push(Object.assign({ type: "flash_sale" }, flashIdle()));
+  assertShown(home, "flash-open-home");
+  assert.equal(home.el("flash-open-home").parentNode, home.el("flash-helper-head"), "未开始：在「闪购助手」那一行行尾，「开始」旁边");
+  assert.ok(hiddenNow(lv, "flash-open-home"), "直播中用标题行那颗");
 });
 
 row(69, "#flash-toggle 标题行的箭头：只直播中用，点了展开 / 收起那一格并记 flashPanelOpen；首页的闪购靠卡片开合", (lang) => {
@@ -888,7 +898,7 @@ for (const where of ["home", "live"]) {
     page.el("flash-resume").click();
     assert.deepEqual(sentOf(page, "flash_control"), [{ type: "flash_control", action: "resume" }]);
   });
-  row(73, "#flash-open 打开闪购助手" + suffix + "：闪购助手没在运行才露（首页任何状态都用它），点了发 open_flash_helper", (lang) => {
+  row(73, "#flash-open 打开闪购助手" + suffix + "：闪购助手没在运行才露，点了发 open_flash_helper", (lang) => {
     const page = mk(lang, { conn: "unreachable", stale: false, products: [], alerts: [], attention: [], control: null });
     assertShown(page, "flash-open");
     page.el("flash-open").click();

@@ -8,7 +8,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadDesktop, hello, T, web } from "./desktop-page.mjs";
-import { SAMPLE, st } from "./flash-fixtures.mjs";
+import { SAMPLE, st, rowOf } from "./flash-fixtures.mjs";
+import { homePage } from "./home-helpers.mjs";
 import { RED, UID_A, STATE as GUARD_STATE } from "./guard-fixtures.mjs";
 const condOrder = (nodes) => nodes.slice().sort((a, b) => Number(a.style.order) - Number(b.style.order));
 const T2L = (lang, zh, en) => (lang === "en" ? en : zh);
@@ -95,19 +96,19 @@ for (const lang of ["zh", "en"]) {
     assert.equal(mark(first), "mark idle", "第一次连接中：空心");
   });
 
-  test(name("第 5 条：闪购那一格的次序是待批准、主句、截止时间、停止；闪购助手在运行时「打开」是标题行里的图标，没在运行是文字按钮"), () => {
+  test(name("第 5 条：闪购那一格的次序是待批准、闪购助手那一行、截止时间、停止；闪购助手在运行时「打开」是标题行里的图标，没在运行是文字按钮"), () => {
     const page = loadDesktop({ lang });
     const state = calm({ approvals_pending: 2, cutoff_ms: T * 1000 + 3 * 3600 * 1000, attention: ["stuck"], stuck_count: 1 });
     hello(page, { flash_sale: state, flash_start_enabled: true });
     page.el("flash-btn").click();
-    for (const id of ["flash-approve", "flash-headline", "flash-cutoff"]) assert.ok(!hidden(page, id), id + " 露着");
-    assert.match(page.el("flash-cutoff").textContent, lang === "zh" ? /^截止时间：/ : /^Cutoff: /);
-    assert.doesNotMatch(page.el("flash-detail").textContent, /截止时间|Cutoff/, "截止时间不再混在下面的详情里");
-    assert.ok(has(page, "flash-approve", "attn") && has(page, "flash-headline", "attn"));
+    for (const id of ["flash-approve", "flash-helper-row", "flash-detail", "flash-cutoff"]) assert.ok(!hidden(page, id), id + " 露着");
+    assert.equal(rowOf(page.el("flash-cutoff")).name, lang === "zh" ? "截止时间" : "Cut-off time");
+    assert.doesNotMatch(page.el("flash-detail").textContent, /截止时间|Cut-off time/, "截止时间不再混在下面的详情里");
+    assert.deepEqual([rowOf(page.el("flash-approve")).tone, rowOf(page.el("flash-detail").children[0]).tone], ["warn", "warn"]);
     // 页面上的先后：index.html 里按这个次序放（几何的先后在页面扫描里量）
     const html = web("index.html");
     const at = (id) => html.indexOf('id="' + id + '"');
-    assert.ok(at("flash-approve") < at("flash-headline") && at("flash-headline") < at("flash-cutoff") && at("flash-cutoff") < at("flash-ctl"));
+    assert.ok(at("flash-approve") < at("flash-helper-row") && at("flash-helper-row") < at("flash-cutoff") && at("flash-cutoff") < at("flash-ctl"));
     // 闪购助手在运行：图标在标题行里，文字按钮收起
     assert.ok(hidden(page, "flash-open") && !hidden(page, "flash-open-icon"));
     const icon = page.el("flash-open-icon");
@@ -182,6 +183,15 @@ for (const lang of ["zh", "en"]) {
     page.el("flash-open").focus();
     page.push(Object.assign({ type: "flash_sale" }, calm({ app_found: false })));
     assert.ok(hidden(page, "flash-open") && hidden(page, "flash-open-icon"), "两颗都不出：没有地方可给，不报错");
+    // 首页看不到标题行：换成面板里那颗图标，焦点同样跟着走；直播中那颗标题行里的这时藏着
+    const home = homePage(lang, { flash_sale: calm() });
+    assert.ok(!hidden(home, "flash-open-home") && hidden(home, "flash-open") && hidden(home, "flash-open-icon"));
+    home.el("flash-open-home").focus();
+    home.push(gone);
+    assert.ok(!hidden(home, "flash-open") && hidden(home, "flash-open-home"));
+    assert.equal(home.active(), home.el("flash-open"));
+    home.push(Object.assign({ type: "flash_sale" }, calm()));
+    assert.equal(home.active(), home.el("flash-open-home"));
   });
 
   test(name("设计查后：红级弹幕的说明行（列表里那条、留意页里的模型意见行）不再用红字，红只留在标签和左边线上"), () => {

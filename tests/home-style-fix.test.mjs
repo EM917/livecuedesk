@@ -63,12 +63,11 @@ test("建 1 启动自检那一行补回灯：8px、跟 #sc-icon 的类走、断�
   assert.equal(get("#records .set-icon").display, "none", "其余几行不加灯");
 });
 
-test("建 3 #flash-detail 里黄色的句子和主句一样大（主句 .flash-headline 是 13px），粗细不变", () => {
-  const r = get("#flash-detail .flash-line.attn");
-  assert.equal(size(r["font-size"]), size(get(".flash-headline")["font-size"]));
-  assert.equal(size(r["font-size"]), 13);
-  assert.equal(r["font-weight"], undefined);
-  assert.equal(get(".flash-line.attn")["font-weight"], undefined);
+test("建 3 闪购要处理的几行都是标准的一行（.ln），一样大；闪购自己不另设字号、粗细、颜色，好坏只靠圆点", () => {
+  assert.match(HTML, /<div id="flash-helper-row" class="ln hidden">/);
+  assert.doesNotMatch(CSS, /\.flash-headline|\.flash-line\.attn/);
+  assert.doesNotMatch(CSS, /#flash-(helper|detail|approve|cutoff)[^{]*\{[^}]*(font|color)/);
+  assert.equal(get(".flash-plain .lamp").visibility, "hidden", "截止时间没有圆点，位置留着");
 });
 
 test("建 4 重连头 20 秒：卡片第二三行和记录与系统各行摘要也变淡，300ms 过渡", () => {

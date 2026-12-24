@@ -110,6 +110,7 @@
   var liveMeta = document.getElementById("live-meta");     // 大字幕下面一小行：翻译状态角标 + 「约 N 秒前」
   var liveState = document.getElementById("live-state");
   var liveAsr = document.getElementById("live-asr");       // 「语音识别不确定」角标（默认关）
+  var liveNum = document.getElementById("live-num");       // 「数字可能不对」角标
   var liveLag = document.getElementById("live-lag");
   var connectHintEl = document.getElementById("connect-hint");
   var connectHintText = document.getElementById("connect-hint-text");
@@ -2418,6 +2419,10 @@
       asrEl.title = asrChip.title;
       meta.appendChild(asrEl);
     }
+    // 「数字可能不对」角标：跟着译文走，applyTranslation 每次换译文时重画
+    var numChip = document.createElement("span");
+    numChip.className = "num-chip hidden";
+    meta.appendChild(numChip);
     card.appendChild(meta);
 
     // 原文永远先显示（不等翻译）；译文回来前译文行留空
@@ -2564,6 +2569,7 @@
   function syncLiveMeta() {
     var any = !liveState.classList.contains("hidden") || !liveLag.classList.contains("hidden")
       || (liveAsr && !liveAsr.classList.contains("hidden"))
+      || (liveNum && !liveNum.classList.contains("hidden"))
       || (liveCov && !liveCov.classList.contains("hidden"));
     liveMeta.classList.toggle("hidden", !any);
   }
@@ -2604,6 +2610,7 @@
     liveState.textContent = chip.text;
     liveState.classList.toggle("hidden", !chip.text);
     liveState.classList.toggle("fail", chip.fail);
+    paintNumbersChip(liveNum, msg);
     syncLiveMeta();
   }
 
@@ -2634,6 +2641,7 @@
       liveAsr.removeAttribute("title");
       liveAsr.classList.add("hidden");
     }
+    paintNumbersChip(liveNum, null);
     liveLag.textContent = "";
     liveLag.classList.add("hidden");
     if (liveCov) {
@@ -2831,6 +2839,18 @@
     var chip = captionStateChip(msg);
     stateChip.classList.toggle("fail-chip", chip.fail);
     stateChip.textContent = chip.text;
+    paintNumbersChip(card.querySelector(".num-chip"), msg);
+  }
+
+  // 「数字可能不对」角标，卡片和大字幕同一句（web/live-ui.js captionNumbersChip）。跟着屏幕上的那一版译文走：
+  // 重译出来的数字对得上，角标就收起
+  function paintNumbersChip(el, msg) {
+    if (!el) return;
+    var chip = captionNumbersChip(msg);
+    el.textContent = chip.text;
+    if (chip.text) el.title = chip.title;
+    else el.removeAttribute("title");
+    el.classList.toggle("hidden", !chip.text);
   }
 
   // ---- 违禁词警报 ----

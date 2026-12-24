@@ -246,6 +246,15 @@ be more correct. Details are in
 
 ## Finding translation errors without reading everything
 
+During a stream, when the numbers in the original and the translation don't
+match (2 boxes became 3, or `70% de descuento` became 30% off), the caption is
+marked **Numbers may be off · check the original**. The translation still
+appears as is and is never changed or blocked. If you click Retranslate and the
+new translation matches, the mark goes away. No mark doesn't mean every number
+is right: it can't see a number that was left out, two numbers that were
+swapped, or a wrong unit or meaning when the number itself is unchanged. The
+mark appears only in the main window, not on phones or in the Floating Window.
+
 Scanning a session's captions by eye to find mistranslations is slow and will
 miss things. `tools/retranslate_audit.py` re-translates a session with the
 strongest model and ranks the segments by how much the two models disagree —

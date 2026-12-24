@@ -793,6 +793,8 @@
         <div id="live-meta" class="live-meta hidden">
           <span id="live-state" class="live-state hidden"></span>
           <span id="live-asr" class="live-state live-asr hidden"></span>
+          <!-- 「数字可能不对」角标（web/live-ui.js captionNumbersChip）：原文和译文里的数字对不上时才出现 -->
+          <span id="live-num" class="live-state live-num hidden"></span>
           <!-- 覆盖率角标（web/live-ui.js coverageChip）：近几分钟收到的直播音频偏低时才出现 -->
           <span id="live-cov" class="live-state live-cov hidden"></span>
           <span id="live-lag" class="live-lag hidden"></span>
@@ -1119,7 +1121,7 @@
   <script src="/static/switch.js?v=2"></script>
   <script src="/static/session-divider.js?v=1"></script>
   <script src="/static/settings-rows.js?v=6"></script>
-  <script src="/static/live-ui.js?v=10"></script>
+  <script src="/static/live-ui.js?v=11"></script>
   <script src="/static/guard.js?v=9"></script>
   <script src="/static/goods.js?v=1"></script>
   <script src="/static/flash.js?v=13"></script>

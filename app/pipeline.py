@@ -29,6 +29,7 @@ from .comments import CommentTranslator
 from .detector import BannedTermDetector, TermsFile, load_fuzzy_policy, read_terms
 from .glossary import brand_options, brand_path, for_target, load as load_glossary
 from .nethttp import read_all
+from .number_match import numbers_mismatch
 from .reconnect_policy import REUSE_MODES, session_start_fields as reconnect_session_fields
 from .redact import strip_query
 from .room_language import RoomLanguage, is_spanish
@@ -6383,6 +6384,17 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         await self._publish_engine()
         return new
 
+    @staticmethod
+    def _numbers_off(source, translated, target):
+        """主字幕的原文和译文里的数字对不上（number_match）。只给页面挂一句提示：译文照常上屏、照常进记录，
+        不拦、不改、不重译。每次发译文都带真或假——重译出来的那一版对得上时，页面和回放历史里的提示才撤得掉。
+        这一步自己出错不能连累字幕：当作没看出来。"""
+        try:
+            return bool(numbers_mismatch(source, translated, target))
+        except Exception as exc:
+            print("[警告] 译文数字检查失败: {}".format(exc))
+            return False
+
     async def _publish_translation(self, seq, translated, ok, ms, level,
                                    target, extra=None):
         """发布译文，并保证低等级不覆盖已生效的高等级结果。
@@ -6716,7 +6728,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if out:
                 await self._publish_translation(seq, out, True, ms, QUALITY_STRONG,
                                                 job["target"],
-                                                {"strong": True, "strong_state": "ok"})
+                                                {"strong": True, "strong_state": "ok",
+                                                 "numbers_off": self._numbers_off(
+                                                     job["text"], out, job["target"])})
                 return
             if refusal is not None:
                 await self._note_refusal(strong, seq, refusal[1], retranslate=trigger)
@@ -7005,6 +7019,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             extra["refused"] = True
         elif reply is not None and not translated:
             extra["not_translation"] = True        # 同上，页面标「结果不像译文」
+        if translated:
+            extra["numbers_off"] = self._numbers_off(job["text"], translated, job["target"])
         # 从这里起结局由 _publish_translation 负责：取消落在广播中途时，会话收尾
         # 不能再补一条「已跳过」把它盖掉（见 _stream_session 里的 inflight）
         job["publishing"] = True

@@ -341,6 +341,9 @@ def _captions():
         # 「语音识别不确定」角标（默认关；开着时服务端才带 asr_flag）：英文页上卡片里的那句也要扫到
         dict(_caption(10, "Y ya"), asr_flag=["few_words"]),
         _caption_update(10, "And that's it"),
+        # 「数字可能不对」角标：原文和译文里的数字对不上时服务端带 numbers_off
+        _caption(11, "Quedan 2 cajas"),
+        _caption_update(11, "3 boxes left", numbers_off=True),
         _caption(9, "Ahorita les enseño el precio"),   # 停在「翻译中」
     ]
 

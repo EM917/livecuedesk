@@ -868,8 +868,9 @@ body.home .cap, body.home .session-sep { max-width: var(--home-w); margin-left: 
 .cap .fail-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--fail); text-transform: none; letter-spacing: 0; font-weight: 600; }
 
 /* 「语音识别不确定」角标（默认关，web/live-ui.js captionAsrChip）：是一句话，不是语言码，所以不转大写；
-   用提醒的琥珀色，不用红色——红色留给「翻译失败」。图标是线性三角（#i-warn），不用 emoji */
-.cap .asr-chip {
+   用提醒的琥珀色，不用红色——红色留给「翻译失败」。图标是线性三角（#i-warn），不用 emoji。
+   「数字可能不对」角标（web/live-ui.js captionNumbersChip）同一个样子 */
+.cap .asr-chip, .cap .num-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 0;
   text-transform: none; letter-spacing: 0; color: var(--attention); background: transparent; font-weight: 600;
 }
@@ -1203,13 +1204,13 @@ body:not(.home) .copyright.noting #app-version {
   font-size: var(--fs-footnote); line-height: 18px; font-weight: 600;
   color: var(--text-2); background: transparent;
 }
-.live-state::before, .cap .asr-chip::before, .cap .fail-chip::before {
+.live-state::before, .cap .asr-chip::before, .cap .num-chip::before, .cap .fail-chip::before {
   content: ""; flex: none; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%; background: currentColor;
 }
 .live-state > .i, .cap .asr-chip > .i { display: none; }
 /* 没译成：红灯红字（--critical 在 --bg 上 5.6:1） */
 .live-state.fail { color: var(--critical); background: transparent; }
-.live-state.live-asr { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; }
+.live-state.live-asr, .live-state.live-num { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; }
 /* 覆盖率角标（web/live-ui.js coverageChip）：只在偏低时出现，和「语音识别不确定」同一种提醒色 */
 .live-state.live-cov { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; font-variant-numeric: tabular-nums; }
 .live-lag { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }

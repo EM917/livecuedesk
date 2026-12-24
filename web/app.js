@@ -6624,20 +6624,25 @@
     send({ type: "goods_get", id: id });
   }
   // 重连以后：断开前点了整理、或正在整理的，进度和结果可能在断开时丢了，再问一次，免得按钮一直灰着。
-  // 断开前的回答是「正在直播」的也再问：下播那一刻后端会自己再发一次（app/pipeline_goods.py），断开时会错过
+  // 断开前的回答是「正在直播」的也再问：下播那一刻后端会自己再发一次（app/pipeline_goods.py），断开时会错过。
+  // 问了还没拿到回包就断开的（goodsNow 还是空的）也再问：不然这一块一直不出现。这一问只读本机，不外发
   function recheckGoods() {
-    if (wantedGoodsId && (goodsBusy || (goodsNow && (goodsNow.state === "working" || goodsNow.state === "live")))) {
+    if (wantedGoodsId && (!goodsNow || goodsBusy || goodsNow.state === "working" || goodsNow.state === "live")) {
       askGoods(wantedGoodsId);
     }
   }
   function applyGoods(msg) {
     if (!goodsBox || !wantedGoodsId || msg.asked !== wantedGoodsId) return;
+    var justMade = goodsJustMade(goodsNow, goodsBusy, msg);
     goodsNow = msg;
     goodsBusy = false;
     var demo = msg.state === "demo";
     var list = demo ? null : msg.list;
-    goodsSends.textContent = goodsSendsText(msg.lines);
-    setGoodsStatus(goodsStatusText(msg));
+    var nothing = goodsNothingToMake(msg.state);
+    goodsSends.textContent = goodsSendsText(msg.lines, !!list);
+    goodsSends.classList.toggle("hidden", nothing);
+    goodsMake.classList.toggle("hidden", nothing);
+    setGoodsStatus(goodsStatusText(msg, justMade));
     renderGoods(document, goodsView, list, list ? recapWhen(list.made_at, Date.now()) : null);
     paintGoodsButton();
     goodsBox.classList.toggle("hidden", demo);

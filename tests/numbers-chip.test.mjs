@@ -14,9 +14,9 @@ import { loadDesktop, hello, caption } from "./desktop-page.mjs";
 
 const read = (name) => readFileSync(new URL("../web/" + name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const TEXT = {
-  zh: { chip: "数字可能不对，看原文", title: "原文和译文里的数字看起来对不上。译文照原样显示，没有删改。" },
-  en: { chip: "Numbers may be off · check the original",
-        title: "The numbers in the original and the translation don’t seem to match. The translation is shown as is, with nothing removed." },
+  zh: { chip: "数字可能不对，看原文", title: "原文和译文里的数字看起来对不上。译文没有改动。" },
+  en: { chip: "Numbers may not match · check the original",
+        title: "The numbers in the original and the translation don’t seem to match. The translation is shown as is." },
 };
 
 function pure(lang, msgs) {

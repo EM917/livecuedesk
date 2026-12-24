@@ -491,9 +491,11 @@ def _goods_reply(kind):
 def _home_goods(tmp, kind):
     with i18n.use("en"):
         server = _server("en", tmp)
-        return _scenario("home-goods-" + kind, "desktop", "en", _desktop_messages(server, "en"),
-                         replies=dict(_disk_reply(server, "en"), recap_get=_recap_reply(), goods_get=_goods_reply(kind)),
-                         clicks=["#recap-head"])
+        sc = _scenario("home-goods-" + kind, "desktop", "en", _desktop_messages(server, "en"),
+                       replies=dict(_disk_reply(server, "en"), recap_get=_recap_reply(), goods_get=_goods_reply(kind)),
+                       clicks=["#recap-head"])
+        sc["measure"] += ["#goods-make", "#goods-status"]
+        return sc
 
 
 def _home_idle(tmp):

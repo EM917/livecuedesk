@@ -196,9 +196,9 @@ function captionAsrChip(msg) {
  * 手机页和浮窗不显示（手机白名单不放这个键，浮窗不抄这个键）。 */
 function captionNumbersChip(msg) {
   if (!msg || !msg.translated || msg.numbers_off !== true) return { text: "", title: "" };
-  return { text: L("数字可能不对，看原文", "Numbers may be off · check the original"),
-           title: L("原文和译文里的数字看起来对不上。译文照原样显示，没有删改。",
-                    "The numbers in the original and the translation don’t seem to match. The translation is shown as is, with nothing removed.") };
+  return { text: L("数字可能不对，看原文", "Numbers may not match · check the original"),
+           title: L("原文和译文里的数字看起来对不上。译文没有改动。",
+                    "The numbers in the original and the translation don’t seem to match. The translation is shown as is.") };
 }
 
 /* ---- 覆盖率角标：近几分钟实际收到了多少直播音频（2026-10-19，改进清单第 4 条）----

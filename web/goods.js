@@ -13,7 +13,8 @@
  *   class "i18n-data"，留给浏览器的「翻译此页」（用户决定 6，tests/translate-no.test.mjs）；
  * - **原话放在整句字幕里显示**：引用的那一段正常颜色，前后浅色。译文是整句的，这样两行对得上，人也看得到上下文；
  * - **价格标「听到的」**：每一条都带原话和时间；价格是不是这个商品的，请人对照；
- * - **只写看到的和能做的，不猜原因**（CLAUDE.md 第八条）：429、402、403 只写状态码，400 照抄接口自己的说明；
+ * - **只写看到的和能做的，不猜原因**（CLAUDE.md 第八条）：接口返回错误时写「代码 N」和下一步（看权限、看账单、过一会儿再点、
+ *   把代码反馈给开发者）；400 带着接口自己的说明时，照抄在「技术细节：」后面，不解释；
  * - **时间直接从字符串里取**：记录里就是本地钟点，不做时区换算；
  * - **不弹窗、不响、不变红**：没成功也只是一行小字。 */
 
@@ -39,31 +40,49 @@ function goodsClockShort(iso) {
   return m ? m[1] : null;
 }
 
-/* 按钮上面那句说明。没有句数时和 index.html #goods-sends 的初值是同一句（tests/goods.test.mjs 钉着）。 */
-function goodsSendsText(lines) {
+/* 按钮上面那句说明。没有句数时和 index.html #goods-sends 的初值是同一句（tests/goods.test.mjs 钉着）。
+ * again 是这一场已经有一份清单：后面再接一句，再整理要重新花钱。不写「新的会换掉旧的」：新的一份整理得比旧的少时，程序留旧的
+ * （app/pipeline_goods.py _keep_goods）。 */
+function goodsSendsText(lines, again) {
   var n = goodsCount(lines);
-  if (!n) {
-    return L("点下面的按钮，会把这一场的字幕原文发给 Anthropic（Claude Sonnet 5.5），按用量计费。观众弹幕、主播账号、直播间地址不发。",
-             "The button below sends this session’s original captions to Anthropic (Claude Sonnet 5.5), billed by usage. Viewer comments, the streamer’s account and the live link aren’t sent.");
-  }
-  return LN(n, "点下面的按钮，会把这一场的字幕原文（" + goodsNum(n) + " 句）发给 Anthropic（Claude Sonnet 5.5），按用量计费。观众弹幕、主播账号、直播间地址不发。",
-            "The button below sends this session’s original captions (1 line) to Anthropic (Claude Sonnet 5.5), billed by usage. Viewer comments, the streamer’s account and the live link aren’t sent.",
-            "The button below sends this session’s original captions (" + goodsNum(n) + " lines) to Anthropic (Claude Sonnet 5.5), billed by usage. Viewer comments, the streamer’s account and the live link aren’t sent.");
+  var text = !n
+    ? L("整理时会把这场的字幕原文发给 Anthropic（Claude Sonnet 5.5），按用量计费。弹幕、主播账号和直播间链接不发。",
+        "Making the list sends this session’s original captions to Anthropic (Claude Sonnet 5.5), billed by usage. Comments, the streamer’s account and the live link aren’t sent.")
+    : LN(n, "整理时会把这场的字幕原文（" + goodsNum(n) + " 句）发给 Anthropic（Claude Sonnet 5.5），按用量计费。弹幕、主播账号和直播间链接不发。",
+         "Making the list sends this session’s original captions (1 line) to Anthropic (Claude Sonnet 5.5), billed by usage. Comments, the streamer’s account and the live link aren’t sent.",
+         "Making the list sends this session’s original captions (" + goodsNum(n) + " lines) to Anthropic (Claude Sonnet 5.5), billed by usage. Comments, the streamer’s account and the live link aren’t sent.");
+  if (!again) return text;
+  return text + L("", " ") + L("再整理会重新发、重新计费。", "Making it again sends and bills for everything again.");
 }
 
 function goodsButtonText(list) {
-  return list ? L("重新整理", "Make Again") : L("整理商品清单", "Make Product List");
+  return list ? L("重新整理", "Make List Again") : L("整理商品清单", "Make Product List");
 }
 
 /* 按钮该不该置灰：只有这三种能点，别的（含以后新加、这里认不出的）都不能——点下去是要花钱的。 */
 function goodsButtonOff(state) { return state !== "idle" && state !== "failed" && state !== "no_key"; }
 
-/* 正在整理。几段是同时发的，所以写「已完成几段」，不写「第几段」。还不知道分几段时不带数。 */
+/* 这一场没有东西可整理（没有字幕、读不出记录）：按钮和它上面那句说明都藏起来，只留状态那一句。 */
+function goodsNothingToMake(state) { return state === "empty" || state === "missing"; }
+
+/* 刚刚整理好了一份新的，状态行要写一句「整理好了」。before 是这一场的上一条回包，asked 是点了整理、还没等到回包，msg 是这一条。
+ * 看 made_at：程序重启丢了任务、或新的一份不如旧的全时，回来的是以前那份（working 的回包里也带着它），不能说整理好了。
+ * 只成了一部分的也不写：清单上面已经写着没整理全。打开一场早就整理好的，前面没有「正在整理」，也不写。 */
+function goodsJustMade(before, asked, msg) {
+  var list = msg && msg.state === "idle" ? msg.list : null;
+  if (!list || typeof list !== "object") return false;
+  if (!asked && !(before && before.state === "working")) return false;
+  if (before && before.list && before.list.made_at === list.made_at) return false;
+  var done = list.parts ? goodsCount(list.parts.done) : null, total = list.parts ? goodsCount(list.parts.total) : null;
+  return done !== null && done === total;
+}
+
+/* 正在整理。几段是同时发的，所以写「好了几段」，不写「第几段」。还不知道分几段时不带数。 */
 function goodsProgressText(progress) {
   var total = progress && typeof progress === "object" ? goodsCount(progress.total) : null;
   var done = progress && typeof progress === "object" ? goodsCount(progress.done) : null;
   if (!total || done === null) return L("正在整理…", "Making the list…");
-  return LN(total, "正在整理：共 " + total + " 段，已完成 " + done + " 段…",
+  return LN(total, "正在整理，" + total + " 段好了 " + done + " 段…",
             "Making the list: " + done + " of 1 part done…", "Making the list: " + done + " of " + total + " parts done…");
 }
 
@@ -74,69 +93,74 @@ function goodsErrorText(error) {
   switch (code) {
     case "key_rejected":
       if (!status) {
-        return L("Anthropic 没有接受这个 API 密钥。在「字幕 > 翻译引擎」里选 Claude 重新填写，再回来点。",
-                 "Anthropic didn’t accept the API key. Choose Claude in Captions > Translation Engine, enter the key again, then come back and click the button.");
+        return L("Anthropic 没接受这把 API 密钥。在「字幕 > 翻译引擎」里选 Claude 重填并保存，再回来点。",
+                 "Anthropic didn’t accept the API key. Choose Claude in Captions > Translation Engine, enter the key again and save, then come back.");
       }
-      return L("Anthropic 没有接受这个 API 密钥（HTTP " + status + "）。在「字幕 > 翻译引擎」里选 Claude 重新填写，再回来点。",
-               "Anthropic didn’t accept the API key (HTTP " + status + "). Choose Claude in Captions > Translation Engine, enter the key again, then come back and click the button.");
+      return L("Anthropic 没接受这把 API 密钥（代码 " + status + "）。在「字幕 > 翻译引擎」里选 Claude 重填并保存，再回来点。",
+               "Anthropic didn’t accept the API key (code " + status + "). Choose Claude in Captions > Translation Engine, enter the key again and save, then come back.");
     case "workspace":
-      return L("Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID。在「字幕 > 翻译引擎」里选 Claude 填上工作区 ID，再回来点。",
-               "Anthropic says this API key isn’t scoped to a workspace, so requests need a workspace ID. Choose Claude in Captions > Translation Engine, enter the workspace ID, then come back and click the button.");
+      return L("Anthropic 说这把 Claude 密钥没绑工作区。在「字幕 > 翻译引擎」里选 Claude，填上工作区 ID 并保存，再回来点。",
+               "Anthropic says this Claude API key isn’t tied to a workspace. Choose Claude in Captions > Translation Engine, enter the workspace ID and save, then come back.");
     case "forbidden":
-      return L("Anthropic 返回 HTTP " + (status || 403) + "。到 Claude Console 看一下这把密钥的权限，再回来点。",
-               "Anthropic returned HTTP " + (status || 403) + ". Check this key’s permissions in the Claude Console, then come back and click the button.");
+      return L("Anthropic 返回了错误（代码 " + (status || 403) + "）。在 Claude Console 看看这把密钥的权限，再回来点。",
+               "Anthropic returned an error (code " + (status || 403) + "). Check this key’s permissions in the Claude Console, then try again.");
     case "no_credit":
-      return L("Anthropic 返回 HTTP " + (status || 402) + "。到 Claude Console 看一下账单和余额，再回来点。",
-               "Anthropic returned HTTP " + (status || 402) + ". Check billing and your balance in the Claude Console, then come back and click the button.");
+      return L("Anthropic 返回了错误（代码 " + (status || 402) + "）。在 Claude Console 看看账单和余额，再回来点。",
+               "Anthropic returned an error (code " + (status || 402) + "). Check billing and your balance in the Claude Console, then try again.");
     case "rate_limited":
-      return L("Anthropic 返回 HTTP " + (status || 429) + "。过一会儿再点。",
-               "Anthropic returned HTTP " + (status || 429) + ". Wait a while, then click the button again.");
+      return L("Anthropic 返回了错误（代码 " + (status || 429) + "），过一会儿再点。",
+               "Anthropic returned an error (code " + (status || 429) + "). Try again in a while.");
     case "http":
       if (!status) {
-        return L("Anthropic 返回了错误。过一会儿再点。", "Anthropic returned an error. Wait a while, then click the button again.");
+        return L("Anthropic 返回了错误，过一会儿再点。", "Anthropic returned an error. Try again in a while.");
       }
       if (typeof error.said === "string" && error.said) {
-        return L("Anthropic 返回 HTTP " + status + "，它的说明是：" + error.said,
-                 "Anthropic returned HTTP " + status + " and said: " + error.said);
+        return L("Anthropic 返回了错误（代码 " + status + "）。技术细节：" + error.said,
+                 "Anthropic returned an error (code " + status + "). Details: " + error.said);
       }
-      return L("Anthropic 返回 HTTP " + status + "。过一会儿再点。",
-               "Anthropic returned HTTP " + status + ". Wait a while, then click the button again.");
+      if (status >= 500) {
+        return L("Anthropic 返回了错误（代码 " + status + "），过一会儿再点。",
+                 "Anthropic returned an error (code " + status + "). Try again in a while.");
+      }
+      return L("Anthropic 返回了错误（代码 " + status + "）。把这个代码反馈给开发者。",        // 404、413 这类，等一会儿通常不会好
+               "Anthropic returned an error (code " + status + "). Report this code to the developer.");
     case "timeout":
-      return L("在限定时间里没有收到 Anthropic 的回应。可以再点一次。",
-               "Anthropic didn’t respond within the time limit. You can click the button again.");
+      return L("等了很久，Anthropic 没有回应。可以再点一次，会重新计费。",
+               "Anthropic didn’t respond in time. You can try again. It will be billed again.");
     case "offline":
-      return L("连不上 Anthropic。检查一下网络，再点一次。",
-               "Couldn’t connect to Anthropic. Check the network, then click the button again.");
+      return L("连不上 Anthropic。看看网络，再点一次。", "Couldn’t connect to Anthropic. Check your network, then try again.");
     case "refusal":
-      return L("Claude 拒绝处理这一场的字幕。可以再点一次。",
-               "Claude declined to process this session’s captions. You can click the button again.");
+      return L("Claude 不肯整理这场的字幕。可以再点一次，会重新计费。",
+               "Claude declined to process this session’s captions. You can try again. It will be billed again.");
     case "too_long":
-      return L("Claude 的回答太长，没有写完。可以再点一次。",
-               "Claude’s answer was too long and ended early. You can click the button again.");
+      return L("Claude 的回答太长，没写完。可以再点一次，会重新计费。",
+               "Claude’s answer was too long and ended early. You can try again. It will be billed again.");
     case "invalid":
-      return L("没有拿到能用的回答。可以再点一次。", "No usable answer came back. You can click the button again.");
+      return L("Claude 的回答用不了。可以再点一次，会重新计费。",
+               "Claude’s answer couldn’t be used. You can try again. It will be billed again.");
     case "save":
-      return L("整理好了，但没能存到这台电脑上。清单先显示在下面，要留着就复制出来。",
-               "The list is ready, but it couldn’t be saved on this computer. It’s shown below. Copy it if you want to keep it.");
-    default:
-      return L("这次没有整理成。可以再点一次。", "The list wasn’t made this time. You can click the button again.");
+      return L("整理好了，但没存下来，关掉程序就没了。要留着就把下面的复制出来。",
+               "The list is ready but wasn’t saved, so it’s gone once you quit the app. To keep it, copy it from below.");
+    default:                                    // 这一支可能还没发出去，不写计费
+      return L("这次没整理成。可以再点一次。", "The list wasn’t made this time. You can try again.");
   }
 }
 
-/* 按钮下面那一行。平时（idle）和整块隐藏的演示模式是空串。 */
-function goodsStatusText(msg) {
+/* 按钮下面那一行。平时（idle）和整块隐藏的演示模式是空串；刚整理好（justMade，见 goodsJustMade）写一句。 */
+function goodsStatusText(msg, justMade) {
   switch (msg && msg.state) {
     case "idle":
+      return justMade ? L("整理好了。", "The list is ready.") : "";
     case "demo":
       return "";
     case "working": return goodsProgressText(msg.progress);
     case "failed": return goodsErrorText(msg.error);
     case "no_key":
-      return L("整理商品清单需要 Anthropic 的 API 密钥。在「字幕 > 翻译引擎」里选 Claude 填上，填好回来再点。填的时候字幕翻译也会换成 Claude，存好以后可以换回来。",
-               "The product list needs an Anthropic API key. Choose Claude in Captions > Translation Engine, enter the key, then come back and click the button. This also switches caption translation to Claude. You can switch it back once the key is saved.");
-    case "live": return L("现在正在直播，下播以后才能整理。", "A live stream is on. You can make the list after it ends.");
-    case "empty": return L("这一场没有字幕可以整理。", "This session has no captions to make a list from.");
-    case "missing": return L("读不出这一场的记录。", "Couldn’t read this session’s record.");
+      return L("要先有 Anthropic 的 API 密钥。在「字幕 > 翻译引擎」里选 Claude 填好并保存，再回来点。保存后字幕翻译也会换成 Claude，可以再换回来。",
+               "You need an Anthropic API key first. Choose Claude in Captions > Translation Engine, enter the key and save, then come back. Saving also switches caption translation to Claude. You can switch it back.");
+    case "live": return L("正在直播，下播后才能整理。", "A stream is on. You can make the list after it ends.");
+    case "empty": return L("这场没有字幕，整理不了。", "This session has no captions, so there’s nothing to list.");
+    case "missing": return L("读不出这场的记录。", "Couldn’t read this session’s record.");
     default: return L("现在不能整理。", "The list can’t be made right now.");
   }
 }
@@ -147,16 +171,19 @@ function goodsHeadNotes(list, when) {
   var notes = [];
   if (!list || typeof list !== "object") return notes;
   if (Array.isArray(list.items) && list.items.length) {
-    notes.push(L("商品、价格怎么配对是 Claude 判断的，请对照原话和时间核对。",
-                 "Claude decided which prices go with which products. Check them against the quotes and times."));
+    notes.push(L("哪个价对哪个商品是 Claude 判断的，用之前对一下原话。",
+                 "Claude matched the prices to the products. Check them against the quotes before you use them."));
   }
   if (when) notes.push(L("整理时间：" + when, "Made: " + when));
   var done = list.parts ? goodsCount(list.parts.done) : null, total = list.parts ? goodsCount(list.parts.total) : null;
   if (done !== null && total !== null && done < total) {
-    notes.push(L("只整理出 " + total + " 段里的 " + done + " 段。", "Only " + done + " of " + total + " parts are in this list."));
+    notes.push(L("没整理全：" + total + " 段里只成了 " + done + " 段。",
+                 "This list is incomplete: " + done + " of " + total + " parts were done."));
   }
   var until = goodsClockShort(list.until);
-  if (until) notes.push(L("只整理到 " + until + "。", "This list only goes up to " + until + "."));
+  if (until) {
+    notes.push(L("这场太长，只整理到 " + until + "。", "This session is long, so the list only goes up to " + until + "."));
+  }
   return notes;
 }
 
@@ -170,9 +197,9 @@ function goodsFootNotes(list) {
                   "1 more product isn’t listed.", goodsNum(more) + " more products aren’t listed."));
   }
   if (dropped) {
-    notes.push(LN(dropped, "有 " + goodsNum(dropped) + " 处没通过核对，没有显示。",
-                  "1 entry didn’t pass the check against the record and isn’t shown.",
-                  goodsNum(dropped) + " entries didn’t pass the check against the record and aren’t shown."));
+    notes.push(LN(dropped, "有 " + goodsNum(dropped) + " 处没核对上，没列出来。",
+                  "1 entry couldn’t be verified and isn’t shown.",
+                  goodsNum(dropped) + " entries couldn’t be verified and aren’t shown."));
   }
   return notes;
 }
@@ -254,7 +281,7 @@ function goodsItem(doc, item) {
   var said = goodsSaid(doc, item);
   if (said) box.appendChild(said);
   goodsList(item.prices).forEach(function (p) {
-    if (p && p.price) box.appendChild(goodsFact(doc, L("听到的价格", "Heard price"), p, p.price));
+    if (p && p.price) box.appendChild(goodsFact(doc, L("听到的价格", "Price heard"), p, p.price));
   });
   goodsList(item.offers).forEach(function (o) { if (o) box.appendChild(goodsFact(doc, L("优惠", "Offer"), o)); });
   goodsList(item.claims).forEach(function (c) { if (c) box.appendChild(goodsFact(doc, L("主播的说法", "Streamer’s claim"), c)); });
@@ -276,7 +303,8 @@ function renderGoods(doc, box, list, when) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    goodsNum, goodsClock, goodsClockShort, goodsSendsText, goodsButtonText, goodsButtonOff, goodsProgressText,
+    goodsNum, goodsClock, goodsClockShort, goodsSendsText, goodsButtonText, goodsButtonOff, goodsNothingToMake, goodsJustMade,
+    goodsProgressText,
     goodsErrorText, goodsStatusText, goodsHeadNotes, goodsFootNotes, goodsItemMoreText, renderGoods,
   };
 }

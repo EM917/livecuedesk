@@ -2171,12 +2171,15 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 
 /* ---------- 「每场回顾」里：商品清单 ----------
    概况下面隔一条线：小标题、点之前就看得到的说明、按钮、一行状态、清单。每个商品一块；原话左边一条竖线，下面的小字是当时的译文。
-   字全是记录里抄的，长短不定：一律折行（没有空格的长串也折），窄窗口和浮窗宽度都不横向撑出去 */
-.goods-box { margin-top: 16px; padding-top: 12px; border-top: 0.5px solid var(--separator); }
+   字全是记录里抄的，长短不定，状态行里也会照抄接口的说明：整块一律折行（没有空格的长串也折），窄窗口和浮窗宽度都不横向撑出去。
+   清单里的字要能选中、复制出来：原生窗口（pywebview）给整页加了 user-select: none，这里放开。
+   状态行空着时只收掉外边距，不 display: none：藏起来的话，读屏不把它当活动区域，后来写进去的字念不出来 */
+.goods-box { margin-top: 16px; padding-top: 12px; border-top: 0.5px solid var(--separator); overflow-wrap: anywhere; }
 .goods-title { font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
 #goods-make { margin-top: 12px; }
-#goods-status:empty, .goods-view:empty { display: none; }
-.goods-view { margin-top: 12px; overflow-wrap: anywhere; }
+#goods-status:empty { margin-top: 0; }
+.goods-view { margin-top: 12px; -webkit-user-select: text; user-select: text; }
+.goods-view:empty { display: none; }
 .goods-item { margin-top: 12px; padding-top: 12px; border-top: 0.5px solid var(--separator); }
 .goods-line { font-size: var(--fs-callout); line-height: 1.45; }
 .goods-name { font-size: var(--fs-body); font-weight: 600; }

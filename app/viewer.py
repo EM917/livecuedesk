@@ -533,22 +533,19 @@ NOTE_MULTI_IP = L("本机有多个网络地址：{ips}。二维码用的是 {ip}
                   "a phone can’t open it, type another address from the list.")
 # 拿不到局域网地址时：以前叫中控在手机上手工输入 http://<本机地址>:{port}/#k=<没显示的钥匙>，可这时载荷里
 # 没有口令、页面上也没有地方显示它，照着做做不成（专家审查 V5）。现在只说看到了什么和能做的事：同看开着时
-# _viewer_ip_watch 每 IP_REFRESH_SEC（60 秒）重读一次地址，读到了就发新的二维码，所以写「每分钟」；
+# _viewer_ip_watch 每 IP_REFRESH_SEC（60 秒）重读一次地址，读到了就发新的二维码，所以写「一分钟左右」；
 # 不想等就停了再开（_set_viewer_share 开的时候当场读一次）。改了 IP_REFRESH_SEC 要跟着改这句
-NOTE_NO_IP = L("已打开，但没读到本机的局域网地址（只读到回环地址），所以没出二维码。"
-               "程序每分钟重读一次地址：把这台电脑连上手机所在的 Wi-Fi，读到地址后二维码就会出来；"
-               "想马上重读，点「停止同看」再点「开始同看」。",
-               "On, but the app couldn’t find this computer’s local network address (only the "
-               "loopback address), so there’s no QR code. The app checks the address again every "
-               "minute. Connect this computer to the phones’ Wi-Fi, and the QR code appears once "
-               "the address is found. To check right away, click Stop Sharing, then Start Sharing.")
+NOTE_NO_IP = L("没读到这台电脑的网络地址，出不了二维码。把电脑连上手机用的 Wi-Fi，"
+               "等一分钟左右，或点「停止同看」再点「开始同看」。",
+               "The app couldn’t find this computer’s local network address, so there’s no QR code. "
+               "Connect the computer to the phone’s Wi-Fi and wait about a minute, or click Stop "
+               "Sharing, then Start Sharing.")
 # {err} 是系统给的原话（数据，可能是任何语言），放在 Details 后面
-NOTE_PORT_BUSY = L("端口 {ports} 都没能打开监听，系统返回：{err}。已保持关闭。"
-                   "可以关掉占用这些端口的程序后再打开一次。",
-                   "Couldn’t open a port for Phone Viewing (tried {ports}). Details: {err}. "
-                   "Phone Viewing is still off. Quit apps that use those ports, then try again.")
-NOTE_QR_FAILED = L("二维码没能生成，请让手机手工输入上面的地址。",
-                   "Couldn’t create the QR code. Type the address above on the phone.")
+NOTE_PORT_BUSY = L("手机同看没打开，端口 {ports} 都用不了。关掉占用这些端口的程序再试。系统返回：{err}",
+                   "Phone Viewing didn’t turn on (tried {ports}). Quit apps that use those ports, "
+                   "then try again. Details: {err}")
+NOTE_QR_FAILED = L("二维码没出来，在手机浏览器里输入上面的地址。",
+                   "Couldn’t create the QR code. Type the address above into the phone’s browser.")
 NOTE_IP_CHANGED = L("本机地址已从 {old} 变为 {new}，之前发出去的链接需要重新扫码。",
                     "This computer’s address changed from {old} to {new}. Phones need to scan "
                     "the new QR code.")
@@ -592,22 +589,22 @@ def _ports_phrase(ports, port):
 
 def share_note(on, port=None, url=None, ip=None, ips=(), viewers=0,
                error=None, qr_ok=True, ip_changed=None, ports=()):
-    """卡片上那整段文案。每一行都是「观察 + 能做的事」，行间用换行分隔。"""
+    """卡片上那整段文案。每一行都是「观察 + 能做的事」，行间用换行分隔。
+
+    页面只在两种开着的状态下把这段字露出来：没读到地址、二维码没画出来。这两种只给要紧的那几句。"""
     if error is not None:
         return NOTE_PORT_BUSY.format(ports=_ports_phrase(ports, port), err=error)
     if not on:
         return NOTE_OFF
-    lines = []
-    if url:
-        lines.append(NOTE_OPEN.format(url=url))
-    else:
-        lines.append(NOTE_NO_IP)
+    if not url:
+        return NOTE_NO_IP                       # 没有链接，也就不带钥匙那句
+    if not qr_ok:
+        return L("\n", "\n").join([NOTE_QR_FAILED, NOTE_KEY])   # 要手动输地址，钥匙那句留着
+    lines = [NOTE_OPEN.format(url=url)]
     lines.append(NOTE_COUNT.format(n=viewers, max=MAX_VIEWERS))
     lines.append(NOTE_KEY)
-    if url and len(ips) > 1:
+    if len(ips) > 1:
         lines.append(NOTE_MULTI_IP.format(ips=L("、", ", ").join(ips), ip=ip))
-    if url and not qr_ok:
-        lines.append(NOTE_QR_FAILED)
     if ip_changed:
         lines.append(NOTE_IP_CHANGED.format(old=ip_changed[0], new=ip_changed[1]))
     lines.append(NOTE_FIRST_OPEN)

@@ -30,8 +30,8 @@ def test_the_phone_retranslate_hint_no_longer_points_at_the_operators_computer()
     m = re.search(r'<div class="retranslate-hint"\s+data-en="([^"]*)">([^<]*)</div>', html)
     assert m, "viewer.html 里找不到重译提示"
     assert (m.group(2), m.group(1)) == (
-        "重译会用更强的模型重新翻这一句，稍等几秒",
-        "Retranslation uses a stronger model and takes a few seconds.")
+        "重译用更强的模型，要等几秒",
+        "Retranslate uses a stronger model and takes a few seconds.")
     for old in ("中控电脑上的大模型", "operator’s computer", "larger model"):
         assert old not in m.group(0)         # 只查这一行：别处（隐藏警报那句）合理地提到中控电脑
 

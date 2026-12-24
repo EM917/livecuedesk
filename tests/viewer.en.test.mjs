@@ -296,7 +296,7 @@ test("识别明显落后、弹幕各状态（认不出的按暂时不可用）",
       seen.push(elements["comment-toggle"].dataset.sourceText);
     }
   });
-  assert.equal(els["health-line"].children[1].textContent, "Detection degraded: recognition is far behind.");
+  assert.equal(els["health-line"].children[1].textContent, "Speech recognition is having trouble. Captions and alerts may be missed.");
   assert.deepEqual(seen, ["Not connected", "Connecting…", "Connected", "Temporarily unavailable",
                           "Temporarily unavailable"]);
   seen.forEach(english);

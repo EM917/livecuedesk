@@ -39,10 +39,12 @@ def test_the_phone_viewing_card_says_in_english_that_the_link_is_a_password():
 
 
 def test_the_key_note_stays_on_the_card_whatever_else_the_card_says():
-    # 没读到局域网地址、二维码没画出来、地址变了：这几种开着的状态都不能漏掉钥匙那一句
-    cases = [dict(_ON, url=None, ip=None, ips=[]),
-             dict(_ON, qr_ok=False),
-             dict(_ON, ips=["192.168.1.23", "10.0.0.5"]),
+    # 二维码没画出来（要手动输地址）、有好几个地址、地址变了：这几种开着、有链接的状态都不能漏掉钥匙那一句
+    lines = _lines(**dict(_ON, qr_ok=False))
+    assert lines == [i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.EN), KEY_NOTE_EN], lines
+    # 没读到局域网地址：页面上没有链接，只给这一句，不带钥匙那句
+    assert _lines(**dict(_ON, url=None, ip=None, ips=[])) == [i18n.render(viewer_mod.NOTE_NO_IP, i18n.EN)]
+    cases = [dict(_ON, ips=["192.168.1.23", "10.0.0.5"]),
              dict(_ON, ip_changed=("192.168.1.22", "192.168.1.23"))]
     for case in cases:
         lines = _lines(**case)

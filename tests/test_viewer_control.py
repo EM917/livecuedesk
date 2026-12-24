@@ -219,11 +219,11 @@ def test_no_lan_address_still_opens_but_says_there_is_no_qr(setup):
     assert state["on"] is True
     assert state["url"] is None
     assert state["qr_rows"] is None
-    assert "没读到本机的局域网地址" in state["note"]
+    assert "没读到这台电脑的网络地址" in state["note"]
     # 专家审查 V5：以前叫中控在手机上手工输入一个页面上没显示的口令（#k=<没显示的钥匙>），照着做做不成。
     # 现在只说程序会自己重读地址、连上 Wi-Fi 就出二维码，或者停了再开（tests/test_ui_wording.py 钉着全文）
     assert "#k=" not in state["note"]
-    assert "连上手机所在的 Wi-Fi" in state["note"]
+    assert "把电脑连上手机用的 Wi-Fi" in state["note"]
 
 
 def test_several_addresses_are_all_offered(setup):
@@ -256,7 +256,7 @@ def test_a_broken_qr_encoder_does_not_take_the_share_down(setup):
     assert state["on"] is True
     assert state["url"] is not None
     assert state["qr_rows"] is None
-    assert "二维码没能生成" in state["note"]
+    assert "二维码没出来" in state["note"]
 
 
 def test_a_qr_module_that_is_not_what_we_expect_does_not_take_the_share_down(setup):
@@ -268,7 +268,7 @@ def test_a_qr_module_that_is_not_what_we_expect_does_not_take_the_share_down(set
     assert state["on"] is True
     assert state["url"] is not None
     assert state["qr_rows"] is None
-    assert "二维码没能生成" in state["note"]
+    assert "二维码没出来" in state["note"]
 
 
 def test_the_real_qr_module_produces_rows_for_a_viewer_link(setup):

@@ -572,7 +572,7 @@ def test_the_other_copy_dialog_reaches_the_system_as_plain_text_in_both_language
     zh = native_dialog.osascript_argv(note, button=native_dialog.INFO_BUTTON, icon="note", lang="zh")
     en = native_dialog.osascript_argv(note, button=native_dialog.INFO_BUTTON, icon="note", lang="en")
     assert _plain(zh) and _plain(en)
-    assert "另一份程序" in zh[-1] or "程序已经在运行" in zh[-1]
+    assert "打开的是另一个文件夹里的" in zh[-1] or "程序已经开着" in zh[-1]
     assert not CJK.search(en[-1]) and "copy" in en[-1]
     text, title = native_dialog.messagebox_args(note, lang="en")
     assert _plain((text, title)) and not CJK.search(text) and title == "LiveCueDesk"

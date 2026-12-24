@@ -12,7 +12,7 @@ from app import i18n, localmodel, pipeline as pipeline_mod, translator, viewer a
 from app.pipeline import Pipeline
 from tests.helpers import poll_until, run
 
-LEAVES_ZH = "字幕文本仍会发送给"
+LEAVES_ZH = "字幕仍会发给"
 LEAVES_EN = "so captions are still sent to"
 
 
@@ -153,12 +153,12 @@ def test_idle_pick_from_google_says_who_translates_until_download_finishes(world
     ("google", True), ("deepl", True), ("claude", True), ("openai", True),
     ("hymt2", False), ("gemma", False), (None, False)])
 def test_only_off_computer_engines_get_the_leaves_half_sentence(world, before, leaves):
-    """2：Google / DeepL / Claude / OpenAI 兼容接口加外发半句；本地引擎不加；不翻译写「继续不翻译」。"""
+    """2：Google / DeepL / Claude / OpenAI 兼容接口加外发半句；本地引擎不加；不翻译写「先不翻译」。"""
     p = pick(world, before)
     (text,) = p.server.notices()
     assert (LEAVES_ZH in zh(text)) is leaves and (LEAVES_EN in en(text)) is leaves
     if before is None:
-        assert "继续不翻译" in zh(text) and "continues without translation" in en(text)
+        assert "先不翻译" in zh(text) and "no translation for now" in en(text)
     else:
         assert zh(translator.engine_label(before)) in zh(text)
         assert en(translator.engine_label(before)) in en(text)
@@ -243,7 +243,7 @@ def test_live_pick_still_says_only_its_own_sentence(world):
 
     run(scenario())
     (text,) = p.server.notices()
-    assert "停止后自动下载" in zh(text) and "下好后自动换上" not in zh(text)
+    assert "停止后自动下载" in zh(text) and "下好自动换上" not in zh(text)
     assert p.args.translator_note == text and w.pulls == []
 
 
@@ -280,11 +280,9 @@ def test_sentence_is_a_pair_in_both_languages_and_has_no_cause_labels(world):
     (text,) = p.server.notices()
     z, e = zh(text), en(text)
     assert z != e
-    assert z == ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」，字幕文本仍会发送给 Google；"
-                 "下好后自动换上。")
-    assert e == ("Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using Google (free) for "
-                 "now, so captions are still sent to Google. It switches to Hy-MT2 7B automatically when "
-                 "the download finishes.")
+    assert z == "Hy-MT2 7B 还没下好，先用「Google 免费接口」，字幕仍会发给 Google。下好自动换上。"
+    assert e == ("Hy-MT2 7B isn’t downloaded yet. The app keeps using Google (free) for now, so captions are "
+                 "still sent to Google. It switches when the download finishes.")
     for label in ("年龄", "限流", "封禁", "可能", "似乎"):
         assert label not in z
     for label in ("might", "maybe", "probably", "rate limit", "banned"):
@@ -293,11 +291,9 @@ def test_sentence_is_a_pair_in_both_languages_and_has_no_cause_labels(world):
 
 # ---- 补改 2：开播时只许一句话；说句子出错不许带崩选引擎 ----
 
-SAID_ZH = ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续用「Google 免费接口」，字幕文本仍会发送给 Google；"
-           "停止后自动下载。")
-SAID_EN = ("Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using Google (free) for this "
-           "session, so captions are still sent to Google. It downloads Hy-MT2 7B automatically after "
-           "monitoring stops.")
+SAID_ZH = "Hy-MT2 7B 还没下好，这场先用「Google 免费接口」，字幕仍会发给 Google。停止后自动下载。"
+SAID_EN = ("Hy-MT2 7B isn’t downloaded yet. The app keeps using Google (free) for this session, so captions "
+           "are still sent to Google. It downloads after you click Stop.")
 
 
 def live_start(w, before, downloading, deferred=False):
@@ -324,19 +320,19 @@ def test_start_after_failed_download_says_exactly_one_sentence(world, before, le
     (text,) = p.server.notices()
     assert p._pull_deferred == translator.HYMT2_LARGE
     z, e = zh(text), en(text)
-    assert "本场继续用" in z and "停止后自动下载。" in z and "keeps using" in e
+    assert "这场先用" in z and "停止后自动下载。" in z and "keeps using" in e
     assert (LEAVES_ZH in z) is leaves and (LEAVES_EN in e) is leaves
     if leaves:
         assert z == SAID_ZH and e == SAID_EN
-    assert "下好之前" not in z and "下好后自动换上" not in z
+    assert "下好自动换上" not in z
 
 
 def test_start_while_download_runs_says_exactly_the_reminder(world):
     """下载正在跑时开播：只有「下好之前…下好后自动换上」那一句；备货走 in_progress，不再说。"""
     p = live_start(world, "google", downloading=True)
     (text,) = p.server.notices()
-    assert zh(text).startswith("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」")
-    assert "下好后自动换上" in zh(text) and getattr(p, "_pull_deferred", None) is None
+    assert zh(text).startswith("Hy-MT2 7B 还没下好，先用「Google 免费接口」")
+    assert "下好自动换上" in zh(text) and getattr(p, "_pull_deferred", None) is None
 
 
 def test_defer_pull_without_waiting_engine_keeps_the_old_sentence(world):
@@ -390,10 +386,10 @@ def test_a_failing_reminder_does_not_raise(world, monkeypatch):
 
 # 外发那半句：引擎 → (中, 英)。收件人和界面上引擎说明里写的是同一个
 SENT = {
-    "google": ("字幕文本仍会发送给 Google", "so captions are still sent to Google"),
-    "deepl": ("字幕文本仍会发送给 DeepL", "so captions are still sent to DeepL"),
-    "claude": ("字幕文本仍会发送给 Anthropic", "so captions are still sent to Anthropic"),
-    "openai": ("字幕文本仍会发送给该接口的提供方", "so captions are still sent to this API’s provider"),
+    "google": ("字幕仍会发给 Google", "so captions are still sent to Google"),
+    "deepl": ("字幕仍会发给 DeepL", "so captions are still sent to DeepL"),
+    "claude": ("字幕仍会发给 Anthropic", "so captions are still sent to Anthropic"),
+    "openai": ("字幕仍会发给这个接口的提供方", "so captions are still sent to this API’s provider"),
 }
 # 引擎显示名（中, 英）
 LABEL = {
@@ -406,35 +402,35 @@ LABEL = {
 def want_a(before):
     """A：下载在跑 / 失败过，选了 Hy-MT2 7B 之前用的是 before（None = 不翻译）。"""
     if before is None:
-        return ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续不翻译；下好后自动换上。",
-                "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app continues without translation "
-                "for now. It switches to Hy-MT2 7B automatically when the download finishes.")
+        return ("Hy-MT2 7B 还没下好，先不翻译。下好自动换上。",
+                "Hy-MT2 7B isn’t downloaded yet, so there’s no translation for now. It switches when the "
+                "download finishes.")
     lz, le = LABEL[before]
     if before in SENT:
         sz, se = SENT[before]
-        return ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「%s」，%s；下好后自动换上。" % (lz, sz),
-                "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using %s for now, %s. "
-                "It switches to Hy-MT2 7B automatically when the download finishes." % (le, se))
-    return ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「%s」；下好后自动换上。" % lz,
-            "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using %s for now. "
-            "It switches to Hy-MT2 7B automatically when the download finishes." % le)
+        return ("Hy-MT2 7B 还没下好，先用「%s」，%s。下好自动换上。" % (lz, sz),
+                "Hy-MT2 7B isn’t downloaded yet. The app keeps using %s for now, %s. It switches when the "
+                "download finishes." % (le, se))
+    return ("Hy-MT2 7B 还没下好，先用「%s」。下好自动换上。" % lz,
+            "Hy-MT2 7B isn’t downloaded yet. The app keeps using %s for now. It switches when the download "
+            "finishes." % le)
 
 
 def want_b(before):
     """B：直播中，要等停止才下载。"""
     if before is None:
-        return ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续不翻译；停止后自动下载。",
-                "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app continues without translation "
-                "for this session. It downloads Hy-MT2 7B automatically after monitoring stops.")
+        return ("Hy-MT2 7B 还没下好，这场先不翻译。停止后自动下载。",
+                "Hy-MT2 7B isn’t downloaded yet, so there’s no translation this session. It downloads after "
+                "you click Stop.")
     lz, le = LABEL[before]
     if before in SENT:
         sz, se = SENT[before]
-        return ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续用「%s」，%s；停止后自动下载。" % (lz, sz),
-                "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using %s for this "
-                "session, %s. It downloads Hy-MT2 7B automatically after monitoring stops." % (le, se))
-    return ("本机 Ollama 里还没有 Hy-MT2 7B。本场继续用「%s」；停止后自动下载。" % lz,
-            "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using %s for this "
-            "session. It downloads Hy-MT2 7B automatically after monitoring stops." % le)
+        return ("Hy-MT2 7B 还没下好，这场先用「%s」，%s。停止后自动下载。" % (lz, sz),
+                "Hy-MT2 7B isn’t downloaded yet. The app keeps using %s for this session, %s. It downloads "
+                "after you click Stop." % (le, se))
+    return ("Hy-MT2 7B 还没下好，这场先用「%s」。停止后自动下载。" % lz,
+            "Hy-MT2 7B isn’t downloaded yet. The app keeps using %s for this session. It downloads after you "
+            "click Stop." % le)
 
 
 BEFORES = ["google", "deepl", "claude", "openai", "hymt2", "gemma", None]
@@ -498,16 +494,16 @@ def failed_status(w, before):
 
 def test_download_failure_sentence_has_quotes_and_unchanged_english(world):
     text = failed_status(world, "google")
-    assert zh(text) == "本地翻译模型下载失败：boom；继续用「Google 免费接口」，下一场停止后会自动再试"
-    assert en(text) == ("Couldn’t download the local translation model: boom. The app keeps using "
-                        "Google (free), and tries again after the next session stops.")
+    assert zh(text) == "翻译模型没下成：boom。先用「Google 免费接口」，下一场停止后自动再试"
+    assert en(text) == ("Couldn’t download the translation model: boom. Using Google (free) for now. The app "
+                        "tries again after the next session stops.")
 
 
 def test_download_failure_sentence_without_translation(world):
     text = failed_status(world, None)
-    assert zh(text) == "本地翻译模型下载失败：boom；继续不翻译，下一场停止后会自动再试"
-    assert en(text) == ("Couldn’t download the local translation model: boom. The app continues without "
-                        "translation, and tries again after the next session stops.")
+    assert zh(text) == "翻译模型没下成：boom。先不翻译，下一场停止后自动再试"
+    assert en(text) == ("Couldn’t download the translation model: boom. No translation for now. The app tries "
+                        "again after the next session stops.")
 
 
 def test_sent_half_list_matches_the_engines_the_page_counts_as_sending_out():
@@ -613,7 +609,7 @@ def test_pick_large_model_while_auto_downloads_small_does_not_swap_in_the_large(
         return note, mid
 
     note, mid = run(scenario())
-    assert "还没有 Hy-MT2 7B" in zh(note)
+    assert "Hy-MT2 7B 还没下好" in zh(note)
     assert mid[0] == "hymt2-7b" and mid[1] is note and mid[2] is False and mid[3] != "hymt2-7b"
     assert mid[3] == "google"          # 1.8B 下好了也没换上：手上用的还是原来的 Google（不是「自动」建出来的本地 1.8B）
     assert p.translator.name == "hymt2-7b" and p._engine_pending is None and p.args.translator_note is None
@@ -752,18 +748,17 @@ def test_a_model_name_with_braces_does_not_make_the_sentence_raise(world, before
         raised = exc
     assert raised is None, "模型名带花括号时这句话抛了 {!r}".format(raised)
     assert BRACE_MODEL in zh(text) and zh(text).count(BRACE_MODEL) == 1
-    assert en(text).count(BRACE_MODEL) == 2
+    assert en(text).count(BRACE_MODEL) == 1
     assert "{model}" not in zh(text) and "{model}" not in en(text)
 
 
 def test_the_ordinary_sentences_are_unchanged_by_the_single_format(world):
-    """松紧不变：普通模型名时中英原文照旧（Hy-MT2 7B 在英文里出现两次）。"""
+    """松紧不变：普通模型名时中英原文照旧（Hy-MT2 7B 在中英文里各出现一次）。"""
     p = world.p
     p.translator = Named("google")
     text = p._pending_engine_text(translator.HYMT2_LARGE)
-    assert zh(text) == ("本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」，"
-                        "字幕文本仍会发送给 Google；下好后自动换上。")
-    assert en(text).count("Hy-MT2 7B") == 2
+    assert zh(text) == "Hy-MT2 7B 还没下好，先用「Google 免费接口」，字幕仍会发给 Google。下好自动换上。"
+    assert en(text).count("Hy-MT2 7B") == 1
 
 
 def test_published_engine_says_which_engine_it_waits_for(world):

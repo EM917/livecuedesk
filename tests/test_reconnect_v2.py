@@ -298,9 +298,9 @@ def test_a_dead_old_url_is_looked_up_without_waiting(monkeypatch, tmp_path):
 
     events, server, p = drive(monkeypatch, tmp_path, ROOM, [LONG, F, F], on_round=dead_second_round)
     texts = [d for _, d in server.statuses if "中断" in d]
-    assert texts[1] == "直播流中断，正在重新查流地址（本场第 2 次中断）…"
-    assert i18n.render(texts[1], EN) == ("The stream was interrupted. Looking up the stream URL "
-                                         "again (interruption 2 this session)…")
+    assert texts[1] == "直播流中断，正在重连（本场第 2 次中断）…"
+    assert i18n.render(texts[1], EN) == ("The stream was interrupted. Reconnecting now "
+                                         "(interruption 2 this session)…")
 
 
 def test_a_pasted_stream_url_still_gets_one_retry(monkeypatch, tmp_path):
@@ -331,11 +331,10 @@ def test_an_empty_bucket_reconnects_to_the_same_url_and_says_so(monkeypatch, tmp
     # 开场 1 次、第一次断流查 1 次，桶空了：之后用原地址，直到又有令牌（剧本演完，查到已结束）
     assert sequence(events)[:4] == ["L", "R", "L", "R"]
     assert sequence(events).count("L") == 3
-    capped = [d for _, d in server.statuses if "每小时最多" in d]
-    assert capped[0] == ("直播流中断，4 秒后用同一个流地址重连（本场第 2 次中断）。为少向 TikTok 发请求，"
-                         "程序每小时最多查 22 次流地址，3 分钟后再查。")
-    assert any(d.startswith("同一个流地址拉不到数据。为少向 TikTok 发请求，程序每小时最多查 22 次流地址")
-               for d in capped)
+    capped = [d for _, d in server.statuses if "重新查流地址" in d]
+    assert capped[0] == "直播流中断，4 秒后自动重连（本场第 2 次中断）。3 分钟后重新查流地址。"
+    assert any(d.startswith("原来的流地址拉不到数据。程序会一直重试，") for d in capped)
+    assert not [d for _, d in server.statuses if "每小时" in d]
     rows = audit_rows(tmp_path)
     assert len(of_type(rows, "lookup_capped")) == 1
     assert of_type(rows, "lookup_capped")[0]["per_hour"] == 22
@@ -439,7 +438,7 @@ def _clock_sleep(monkeypatch, clock):
 
 def test_a_long_room_wait_still_leaves_a_token_to_look_up_once_the_room_is_live(monkeypatch, tmp_path):
     """等房间恢复等得比桶撑得久：复查要给回到在播之后那次查询留一个令牌。以前复查把桶扣空，看到在播的
-    那一刻反而查不了，只能先用原来的流地址，状态行还说「同一个流地址拉不到数据…3 分钟后再查」。"""
+    那一刻反而查不了，只能先用原来的流地址，状态行还说原地址拉不到数据、3 分钟后再查。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     sess, policy, clock = _drained(p, server, tmp_path)
     policy.round_ended(False, 0.0, mode="reuse")     # 断流前那一轮用的是原地址、没声音
@@ -801,20 +800,16 @@ def _text(p, sess, plan):
 @pytest.mark.parametrize("mode,delay,zh,en", [
     ("lookup", 4, "直播流中断，4 秒后自动重连（本场第 7 次中断）…",
      "The stream was interrupted. Reconnecting in 4 sec (interruption 7 this session)…"),
-    ("lookup", 0, "直播流中断，正在重新查流地址（本场第 7 次中断）…",
-     "The stream was interrupted. Looking up the stream URL again (interruption 7 this session)…"),
-    ("reuse", 2, "直播流中断，2 秒后用同一个流地址重连（本场第 7 次中断）…",
-     "The stream was interrupted. Reconnecting to the same stream URL in 2 sec (interruption 7 "
-     "this session)…"),
-    ("reuse_capped", 8, "直播流中断，8 秒后用同一个流地址重连（本场第 7 次中断）。为少向 TikTok 发请求，"
-     "程序每小时最多查 26 次流地址，2 分钟后再查。",
-     "The stream was interrupted. Reconnecting to the same stream URL in 8 sec (interruption 7 "
-     "this session). To keep requests to TikTok low, the app looks up the stream URL at most 26 "
-     "times an hour. Next lookup in 2 min."),
-    ("reuse_failed_capped", 8, "同一个流地址拉不到数据。为少向 TikTok 发请求，程序每小时最多查 26 次流地址，"
-     "2 分钟后再查；程序会一直重试。",
-     "The same stream URL isn’t returning data. To keep requests to TikTok low, the app looks up "
-     "the stream URL at most 26 times an hour. Next lookup in 2 min. The app keeps retrying."),
+    ("lookup", 0, "直播流中断，正在重连（本场第 7 次中断）…",
+     "The stream was interrupted. Reconnecting now (interruption 7 this session)…"),
+    ("reuse", 2, "直播流中断，2 秒后自动重连（本场第 7 次中断）…",
+     "The stream was interrupted. Reconnecting in 2 sec (interruption 7 this session)…"),
+    ("reuse_capped", 8, "直播流中断，8 秒后自动重连（本场第 7 次中断）。2 分钟后重新查流地址。",
+     "The stream was interrupted. Reconnecting in 8 sec (interruption 7 this session). The app looks "
+     "up the stream URL again in 2 min."),
+    ("reuse_failed_capped", 8, "原来的流地址拉不到数据。程序会一直重试，2 分钟后重新查流地址。",
+     "The current stream URL isn’t returning data. The app keeps retrying and looks up the stream "
+     "URL again in 2 min."),
 ])
 def test_every_reconnect_line_reads_right_in_both_languages_and_names_no_cause(
         monkeypatch, tmp_path, mode, delay, zh, en):
@@ -838,7 +833,7 @@ def test_the_next_lookup_never_reads_zero_minutes(monkeypatch, tmp_path):
     sess = p._new_session_state(None)
     sess["policy"] = V2Policy(False, clock=Clock())
     text = str(_text(p, sess, Plan(2, "reuse_capped", next_lookup_sec=20.0)))
-    assert "20 秒后再查" in text and "0 分钟" not in text
+    assert "20 秒后重新查流地址" in text and "0 分钟" not in text
 
 
 def test_v1_keeps_its_words(monkeypatch, tmp_path):

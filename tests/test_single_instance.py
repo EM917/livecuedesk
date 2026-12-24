@@ -290,10 +290,9 @@ def test_the_two_lines_read_in_both_languages(text):
 
 
 def test_the_two_lines_say_what_the_sheet_says():
-    assert instance.ALREADY_RUNNING_TEXT == ("[信息] LiveCueDesk 已经开着了，这次没有再开第二个。要回到它，请点程序坞里的 "
-                                             "LiveCueDesk 图标。这个终端窗口可以关掉。")
-    assert instance.STARTING_TEXT == ("[信息] 另一份 LiveCueDesk 正在启动，这次没有再开第二个。等几秒它的窗口就会出来；"
-                                      "这个终端窗口可以关掉。")
+    assert instance.ALREADY_RUNNING_TEXT == ("[信息] LiveCueDesk 已经开着了，点程序坞里的 LiveCueDesk 图标回去。"
+                                             "这个终端窗口可以关掉。")
+    assert instance.STARTING_TEXT == "[信息] 另一份 LiveCueDesk 已经在启动了，等几秒窗口就会出来。这个终端窗口可以关掉。"
 
 
 # ---- main.py：语法树 + 把 _claim_start 抠出来跑 ----------------------------------------------------------

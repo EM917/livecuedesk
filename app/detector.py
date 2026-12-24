@@ -83,9 +83,8 @@ def _stem_tokens(tokens):
 _TRAILING_COMMENT_RE = re.compile(r"\s#")
 # 词表体检的说明经自检「违禁词表」那一行上界面（load_warnings[].text）。英文句末不加句号，
 # 与中文一样：自检把几条说明接在一起时自己加分隔
-_COMMENT_ADVICE = L("行尾的 # 说明不算注释，连同词条一起去匹配——注释要单独写一行",
-                    "A # note at the end of a line isn’t a comment. It’s matched as part of "
-                    "the entry. Put comments on their own line")
+_COMMENT_ADVICE = L("# 后面的说明被当成词条的一部分了，要单独写一行",
+                    "The # note is read as part of the entry. Put it on its own line")
 
 
 def _char_survives(ch):
@@ -160,15 +159,9 @@ def _regex_dead_reason(expr):
     if not ch:
         return None
     if normalize(ch.lower()):
-        return ("accent", L("检测时文本已去掉重音，正则里的「{}」不会出现——请改写成 [{}{}] "
-                            "这种形式",
-                            "Accents are removed before matching, so “{}” in the pattern can "
-                            "never match. Write it as [{}{}] instead")
+        return ("accent", L("把「{}」改成 [{}{}]", "Change “{}” to [{}{}]")
                 .format(ch, normalize(ch.lower()), ch.lower()))
-    return ("punctuation", L("检测时文本已去掉标点，正则里的「{}」不会出现——删掉这个符号，"
-                             "或在它后面加 ? 让它可有可无",
-                             "Punctuation is removed before matching, so “{}” in the pattern "
-                             "can never match. Delete it, or add ? after it to make it optional")
+    return ("punctuation", L("删掉「{}」，或在它后面加 ?", "Delete “{}”, or add ? after it")
             .format(ch))
 
 

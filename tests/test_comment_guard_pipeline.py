@@ -716,7 +716,7 @@ def test_a_corrupt_marked_file_gives_one_paired_notice_and_starts_empty(monkeypa
 
     run(scenario())
     assert guard_notices(server) == ["marks_corrupt"]
-    assert str(guard_notice("marks_corrupt")) == "关注名单文件读不了，已另存一份备份，先按空名单继续"
+    assert str(guard_notice("marks_corrupt")) == "关注名单读不出来，先从空的开始，原来的已备份"
     assert list((tmp_path / "marked").glob("luna_demo.json.bak-*"))
 
 
@@ -1653,7 +1653,7 @@ def test_an_unreadable_marked_file_gets_a_notice_that_does_not_claim_a_backup(mo
     assert guard_notices(server) == ["marks_unreadable"]
     text = guard_notice("marks_unreadable")
     assert "备份" not in str(text) and "backup" not in text.en.lower()
-    assert "不会存盘" in str(text) and "won’t be saved" in text.en           # 说清楚这一场的改动存不下来
+    assert "不会保存" in str(text) and "won’t be saved" in text.en           # 说清楚这一场的改动存不下来
     assert not list(folder.glob("*.bak-*")) and json.loads(target.read_text())["viewers"].keys() == {UID}
 
 

@@ -35,7 +35,7 @@ while_idle_downloads_then_switches）。所以这两个方法改成运行时从 
 import asyncio
 import time
 
-from .i18n import Bi, L, bimap
+from .i18n import L, bimap
 
 # 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
 # 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
@@ -248,13 +248,13 @@ class EngineProvisionMixin:
         """原来在用的引擎会把字幕文本发给谁：外发那半句（整段，不拼收件人）；不外发的引擎返回 None。
         收件人和界面上引擎说明（web/app.js 的 NOTES）里写的是同一个。说话的那一刻才取 L。"""
         if engine == "google":
-            return L("字幕文本仍会发送给 Google", "so captions are still sent to Google")
+            return L("字幕仍会发给 Google", "so captions are still sent to Google")
         if engine == "deepl":
-            return L("字幕文本仍会发送给 DeepL", "so captions are still sent to DeepL")
+            return L("字幕仍会发给 DeepL", "so captions are still sent to DeepL")
         if engine == "claude":
-            return L("字幕文本仍会发送给 Anthropic", "so captions are still sent to Anthropic")
+            return L("字幕仍会发给 Anthropic", "so captions are still sent to Anthropic")
         if engine == "openai":
-            return L("字幕文本仍会发送给该接口的提供方",
+            return L("字幕仍会发给这个接口的提供方",
                      "so captions are still sent to this API’s provider")
         return None
 
@@ -269,38 +269,33 @@ class EngineProvisionMixin:
                 "sent": sent if sent is not None else ""}
         if not live:
             if not current:
-                text = L("本机 Ollama 里还没有 {model}。下好之前继续不翻译；下好后自动换上。",
-                         "Ollama on this computer doesn’t have {model} yet. The app continues without "
-                         "translation for now. It switches to {{model}} automatically when the download "
-                         "finishes.")
+                text = L("{model} 还没下好，先不翻译。下好自动换上。",
+                         "{model} isn’t downloaded yet, so there’s no translation for now. It switches "
+                         "when the download finishes.")
             elif sent is None:
-                text = L("本机 Ollama 里还没有 {model}。下好之前继续用「{engine}」；下好后自动换上。",
-                         "Ollama on this computer doesn’t have {model} yet. The app keeps using {engine} "
-                         "for now. It switches to {{model}} automatically when the download finishes.")
+                text = L("{model} 还没下好，先用「{engine}」。下好自动换上。",
+                         "{model} isn’t downloaded yet. The app keeps using {engine} for now. It switches "
+                         "when the download finishes.")
             else:
-                text = L("本机 Ollama 里还没有 {model}。下好之前继续用「{engine}」，{sent}；下好后自动换上。",
-                         "Ollama on this computer doesn’t have {model} yet. The app keeps using {engine} "
-                         "for now, {sent}. It switches to {{model}} automatically when the download "
-                         "finishes.")
+                text = L("{model} 还没下好，先用「{engine}」，{sent}。下好自动换上。",
+                         "{model} isn’t downloaded yet. The app keeps using {engine} for now, {sent}. It "
+                         "switches when the download finishes.")
         else:
             if not current:
-                text = L("本机 Ollama 里还没有 {model}。本场继续不翻译；停止后自动下载。",
-                         "Ollama on this computer doesn’t have {model} yet. The app continues without "
-                         "translation for this session. It downloads {{model}} automatically after "
-                         "monitoring stops.")
+                text = L("{model} 还没下好，这场先不翻译。停止后自动下载。",
+                         "{model} isn’t downloaded yet, so there’s no translation this session. It "
+                         "downloads after you click Stop.")
             elif sent is None:
-                text = L("本机 Ollama 里还没有 {model}。本场继续用「{engine}」；停止后自动下载。",
-                         "Ollama on this computer doesn’t have {model} yet. The app keeps using {engine} "
-                         "for this session. It downloads {{model}} automatically after monitoring stops.")
+                text = L("{model} 还没下好，这场先用「{engine}」。停止后自动下载。",
+                         "{model} isn’t downloaded yet. The app keeps using {engine} for this session. It "
+                         "downloads after you click Stop.")
             else:
-                text = L("本机 Ollama 里还没有 {model}。本场继续用「{engine}」，{sent}；停止后自动下载。",
-                         "Ollama on this computer doesn’t have {model} yet. The app keeps using {engine} "
-                         "for this session, {sent}. It downloads {{model}} automatically after monitoring "
-                         "stops.")
-        # 定稿的英文里模型名说了两遍、中文只一遍；i18n_pairs 的 R2 要两臂占位符一样，所以英文的第二处写成
-        # {{model}}。只 format 这一次：先把 {{model}} 换回 {model}，值（模型名、引擎名、外发那半句）原样填进去，
-        # 不再对填完的整句 format 第二遍——模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
-        return Bi(str(text), text.en.replace("{{model}}", "{model}")).format(**args)
+                text = L("{model} 还没下好，这场先用「{engine}」，{sent}。停止后自动下载。",
+                         "{model} isn’t downloaded yet. The app keeps using {engine} for this session, "
+                         "{sent}. It downloads after you click Stop.")
+        # 只 format 这一次：值（模型名、引擎名、外发那半句）原样填进去，不对填完的整句再 format——
+        # 模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
+        return text.format(**args)
 
     async def _say_engine_pending(self, model):
         """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（字幕卡片里一直看得到）。
@@ -435,14 +430,14 @@ class EngineProvisionMixin:
         current = getattr(self.translator, "name", None)
         shown = bimap(lambda s: s[:120], error)
         if current:
-            text = L("本地翻译模型下载失败：{error}；继续用「{engine}」，下一场停止后会自动再试",
-                     "Couldn’t download the local translation model: {error}. The app keeps using "
-                     "{engine}, and tries again after the next session stops.").format(
+            text = L("翻译模型没下成：{error}。先用「{engine}」，下一场停止后自动再试",
+                     "Couldn’t download the translation model: {error}. Using {engine} for now. The app "
+                     "tries again after the next session stops.").format(
                 error=shown, engine=engine_label(current))
         else:
-            text = L("本地翻译模型下载失败：{error}；继续不翻译，下一场停止后会自动再试",
-                     "Couldn’t download the local translation model: {error}. The app continues "
-                     "without translation, and tries again after the next session stops.").format(
+            text = L("翻译模型没下成：{error}。先不翻译，下一场停止后自动再试",
+                     "Couldn’t download the translation model: {error}. No translation for now. The app "
+                     "tries again after the next session stops.").format(
                 error=shown)
         await self._provision_note(text)
         return False

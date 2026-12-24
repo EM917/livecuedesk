@@ -224,10 +224,10 @@ def test_the_disk_inventory_is_unchanged_in_chinese(tmp_path):
             assert it["note"] == NOTES_ZH[(it["kind"], it["role"])]
     assert {(it["kind"], it["role"]) for it in items if it["kind"] != "logs"} == set(NOTES_ZH)
     old, every = by_id["logs:old"], by_id["logs:all"]
-    assert old["label"] == "早于 30 天的会话审计日志（2 个文件）"
-    assert old["note"] == "复核过的会话可以删；违禁词证据在里面，删前确认已经不需要"
-    assert every["label"] == "全部会话审计日志（3 个文件，不含本场）"
-    assert every["note"] == "违禁词证据在里面，删前确认已经不需要"
+    assert old["label"] == "30 天前的审计日志（2 个文件）"
+    assert old["note"] == "里面有违禁词证据，确定不要了再删"
+    assert every["label"] == "全部审计日志（3 个文件，不含本场）"
+    assert every["note"] == "里面有违禁词证据，确定不要了再删"
     # 发给页面的 JSON（disk.items）与把每个值换成普通 str 之后逐字节相同
     plain = [{k: str(v) if isinstance(v, str) else v for k, v in it.items()} for it in items]
     assert json.dumps(items, ensure_ascii=False) == json.dumps(plain, ensure_ascii=False)
@@ -238,8 +238,8 @@ def test_the_disk_inventory_reads_in_english(tmp_path):
     for it in items:
         assert no_cjk(it["note"]) and no_cjk(it["label"]), it
     by_id = {it["id"]: it for it in items}
-    assert by_id["logs:old"]["label"] == "Session audit logs older than 30 days (2 files)"
-    assert by_id["logs:all"]["label"] == "All session audit logs (3 files, not including this session)"
+    assert by_id["logs:old"]["label"] == "Audit logs older than 30 days (2 files)"
+    assert by_id["logs:all"]["label"] == "All audit logs (3 files, not including this session)"
     # hf / ollama 的 label 是模型名（数据），不包 L()
     assert by_id["hf:models--someone--other-model"]["label"] == "someone/other-model"
     assert by_id["ollama:llama3:8b"]["label"] == "llama3:8b"
@@ -251,11 +251,11 @@ def test_one_log_file_is_singular_in_english(tmp_path):
     logs.mkdir()
     (logs / "session-20200101-000000.jsonl").write_text("{}\n", encoding="utf-8")
     items = diskspace.inventory(hf_dir=tmp_path / "none", log_dir=logs)
-    assert [it["label"] for it in items] == ["早于 30 天的会话审计日志（1 个文件）",
-                                           "全部会话审计日志（1 个文件，不含本场）"]
+    assert [it["label"] for it in items] == ["30 天前的审计日志（1 个文件）",
+                                           "全部审计日志（1 个文件，不含本场）"]
     assert [en(it["label"]) for it in items] == [
-        "Session audit logs older than 30 days (1 file)",
-        "All session audit logs (1 file, not including this session)"]
+        "Audit logs older than 30 days (1 file)",
+        "All audit logs (1 file, not including this session)"]
 
 
 def test_disk_delete_failures_read_in_both_languages(tmp_path, monkeypatch):
@@ -310,19 +310,13 @@ def _warnings(terms):
 def test_banned_list_warnings_are_unchanged_in_chinese():
     got = _warnings(["re:perdí \\d+ kilos", "re:\\d+% natural", "re:(", "¡¿!", "hola # saludo",
                      "re:perdí \\d+ kilos # nota"])
-    assert got["re:perdí \\d+ kilos"] == (
-        "第 1 行「re:perdí \\d+ kilos」匹配不上：检测时文本已去掉重音，正则里的「í」不会出现"
-        "——请改写成 [ií] 这种形式")
-    assert got["re:\\d+% natural"] == (
-        "第 2 行「re:\\d+% natural」匹配不上：检测时文本已去掉标点，正则里的「%」不会出现"
-        "——删掉这个符号，或在它后面加 ? 让它可有可无")
+    assert got["re:perdí \\d+ kilos"] == "第 1 行「re:perdí \\d+ kilos」匹配不上：把「í」改成 [ií]"
+    assert got["re:\\d+% natural"] == "第 2 行「re:\\d+% natural」匹配不上：删掉「%」，或在它后面加 ?"
     assert got["re:("].startswith("第 3 行「re:(」没有生效：正则写法有错，没有生效（")
     assert got["¡¿!"] == "第 4 行「¡¿!」没有生效：去掉标点后什么都不剩，没有生效"
-    assert got["hola # saludo"] == ("第 5 行「hola # saludo」匹配不上：行尾的 # 说明不算注释，"
-                                    "连同词条一起去匹配——注释要单独写一行")
+    assert got["hola # saludo"] == "第 5 行「hola # saludo」匹配不上：# 后面的说明被当成词条的一部分了，要单独写一行"
     assert got["re:perdí \\d+ kilos # nota"] == (
-        "第 6 行「re:perdí \\d+ kilos # nota」匹配不上：检测时文本已去掉重音，正则里的「í」"
-        "不会出现——请改写成 [ií] 这种形式；行尾的 # 说明也要挪到单独一行")
+        "第 6 行「re:perdí \\d+ kilos # nota」匹配不上：把「í」改成 [ií]；行尾的 # 说明也要挪到单独一行")
     det = detector.BannedTermDetector(["¡¿!"])                   # 没有行号
     assert det.load_warnings[0]["text"] == "「¡¿!」没有生效：去掉标点后什么都不剩，没有生效"
 
@@ -332,19 +326,14 @@ def test_banned_list_warnings_read_in_english():
                                            "¡¿!", "hola # saludo",
                                            "re:perdí \\d+ kilos # nota"]).items()}
     assert all(no_cjk(v) for v in got.values()), got
-    assert got["re:perdí \\d+ kilos"] == (
-        "“re:perdí \\d+ kilos” (line 1) never matches: Accents are removed before matching, so "
-        "“í” in the pattern can never match. Write it as [ií] instead")
-    assert got["re:\\d+% natural"] == (
-        "“re:\\d+% natural” (line 2) never matches: Punctuation is removed before matching, so "
-        "“%” in the pattern can never match. Delete it, or add ? after it to make it optional")
+    assert got["re:perdí \\d+ kilos"] == "“re:perdí \\d+ kilos” (line 1) never matches: Change “í” to [ií]"
+    assert got["re:\\d+% natural"] == "“re:\\d+% natural” (line 2) never matches: Delete “%”, or add ? after it"
     assert got["re:("].startswith("“re:(” (line 3) isn’t active: The pattern has an error (")
     assert got["¡¿!"] == "“¡¿!” (line 4) isn’t active: Nothing is left once punctuation is removed"
     assert got["hola # saludo"] == (
-        "“hola # saludo” (line 5) never matches: A # note at the end of a line isn’t a comment. "
-        "It’s matched as part of the entry. Put comments on their own line")
+        "“hola # saludo” (line 5) never matches: The # note is read as part of the entry. Put it on its own line")
     assert got["re:perdí \\d+ kilos # nota"].endswith(
-        "Write it as [ií] instead. Also move the # note at the end of the line to its own line")
+        "Change “í” to [ií]. Also move the # note at the end of the line to its own line")
     det = detector.BannedTermDetector(["¡¿!"])
     assert en(det.load_warnings[0]["text"]) == \
         "“¡¿!” isn’t active: Nothing is left once punctuation is removed"
@@ -361,7 +350,7 @@ def test_the_banned_list_terminal_lines_stay_chinese(tmp_path, capsys):
             load_detector(str(path))
         outs.append(capsys.readouterr().out)
     assert outs[0] == outs[1]
-    assert "[警告] 违禁词表：第 1 行「re:perdí \\d+ kilos」匹配不上：检测时文本已去掉重音" in outs[0]
+    assert "[警告] 违禁词表：第 1 行「re:perdí \\d+ kilos」匹配不上：把「í」改成 [ií]" in outs[0]
 
 
 # ---- audio：缺 ffmpeg ---------------------------------------------------------------------

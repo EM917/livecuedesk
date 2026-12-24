@@ -148,12 +148,12 @@ class ApiProbeMixin:
     def _probe_text(self, state):
         codes = state["failed"] or ["?"]
         at = state["at"] if state["at"] is not None else time.time()
-        return L("最近一次检查（{time}）里，TikTok 直播间接口没有得到预期的回话（{codes}）。"
-                 "不一定影响你这一场；开播前先点一次「开始翻译」试试。",
-                 "In the latest check ({time}), TikTok’s live-room service didn’t return the expected "
-                 "reply ({codes}). It may not affect your stream; before going live, click Start once "
-                 "to try it.").format(time=time.strftime("%m-%d %H:%M", time.localtime(at)),
-                                      codes=L("、", ", ").join([self._probe_code_text(c) for c in codes]))
+        return L("{time} 检查时，TikTok 没有正常回应（{codes}）。不一定影响你这一场，"
+                 "开播前先点一次「开始翻译」试试。",
+                 "At the {time} check, TikTok didn’t give a normal reply ({codes}). It may not affect "
+                 "your stream. Before going live, click Start once to try it.").format(
+            time=time.strftime("%m-%d %H:%M", time.localtime(at)),
+            codes=L("、", ", ").join([self._probe_code_text(c) for c in codes]))
 
     async def _probe_incident(self, text):
         """挂（给文字）或撤（None）api_probe 这一条提示——全程序唯一挂撤它的地方。"""

@@ -521,9 +521,9 @@ class CommentSource:
                         continue                          # 立即带登录态重起，不退避
                 await self._set_state(
                     "unavailable",
-                    L("TikTok 要求登录才能读取评论，浏览器里登录 TikTok 后重新开始",
-                      "TikTok asked for a sign-in to read comments. Sign in to TikTok in your "
-                      "browser, then start again."))
+                    L("TikTok 要登录才给看弹幕。在浏览器里登录 TikTok，再点「停止」再「开始翻译」",
+                      "TikTok asked for a sign-in to show comments. Sign in to TikTok in your "
+                      "browser, then click Stop, then Start."))
                 return
             elif returncode == 6:                         # UserNotFoundError
                 await self._set_state("unavailable", L("找不到该主播", "Couldn’t find this streamer"))
@@ -623,10 +623,10 @@ class CommentSource:
                 # 已试过）就别让界面一直停在「正在安装」——那是在撒谎
                 await self._set_state(
                     "unavailable",
-                    L("弹幕组件 TikTokLive 未装上，稍后自动重试；"
-                      "也可手动执行 pip install TikTokLive 后重新开始",
-                      "The comments component (TikTokLive) isn’t installed. The app will try "
-                      "again later. You can also run pip install TikTokLive, then start again."))
+                    L("弹幕组件没装上，稍后自动再试。想自己装，下播后看「记录与系统 > 启动自检」里的「观众弹幕」一项",
+                      "The comments component isn’t installed. The app will try again later. To "
+                      "install it yourself, see the Comments row in Records and System > Startup Check "
+                      "after the stream."))
         while not worker_available():
             await asyncio.sleep(self.PROVISION_POLL_SEC)
 

@@ -210,7 +210,7 @@ async def pull(model, on_progress=None):
                         return True, None
         if await is_running():
             return True, None
-        # 句末不加句号：pipeline_engine 把它拼进「本地翻译模型下载失败：…；…」
+        # 句末不加句号：pipeline_engine 把它拼进「翻译模型没下成：…。…」
         return False, L("下载没有收到完成信号，Ollama 已经连不上",
                         "The download ended without a completion signal, and Ollama is no "
                         "longer reachable")

@@ -1152,10 +1152,9 @@ def run_with_window(args):
             notes.append(other)
         if args.url:
             # 地址没有送进那个实例：明说，别让用户以为已经在监听
-            notes.append(L("程序已经在运行，这次给的直播间地址没有自动开始。\n"
-                           "请在已打开的窗口里粘贴地址后点「开始翻译」。",
-                           "The app is already running, so this live link didn’t start "
-                           "automatically.\nPaste the link in the open window, then click Start."))
+            notes.append(L("程序已经开着，直播间没有自动开始。\n在那个窗口里贴上地址，点「开始翻译」。",
+                           "The app is already open, so this live link didn’t start.\n"
+                           "Paste the link in that window, then click Start."))
         if notes:
             _info_dialog(L("\n\n", "\n\n").join(notes))
         from app.macbrand import brand_mac_app

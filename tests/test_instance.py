@@ -173,8 +173,8 @@ def test_peer_version_only_takes_something_shaped_like_a_version(raw, want):
     assert peer_version(None) is None
 
 
-ACTION_ZH = "要用这个文件夹里的这一份，请先退出正在运行的那一份，再重新打开。"
-ACTION_EN = "To use the one in this folder, quit the running copy first, then open this one again."
+ACTION_ZH = "要用这个文件夹里的这份，先退出它，再打开一次。"
+ACTION_EN = "To use the one in this folder, quit that copy, then open this one again."
 
 
 def test_no_note_when_it_is_this_copy_or_nothing_was_found():
@@ -184,17 +184,16 @@ def test_no_note_when_it_is_this_copy_or_nothing_was_found():
 
 @pytest.mark.parametrize("found,zh,en", [
     (Found("http://127.0.0.1:8766", False, "0.19.0"),
-     "另一份程序（v0.19.0，不是这个文件夹里的这一份）已经在运行，这次打开的是它。\n" + ACTION_ZH,
-     "Another copy of the app (v0.19.0, not the one in this folder) is already running, "
-     "so that copy opened instead.\n" + ACTION_EN),
+     "打开的是另一个文件夹里的 v0.19.0，它本来就开着。\n" + ACTION_ZH,
+     "Another copy of the app (v0.19.0, from a different folder) was already open, "
+     "so that one opened.\n" + ACTION_EN),
     (Found("http://127.0.0.1:8766", False, None),
-     "另一份程序（不是这个文件夹里的这一份）已经在运行，这次打开的是它。\n" + ACTION_ZH,
-     "Another copy of the app (not the one in this folder) is already running, "
-     "so that copy opened instead.\n" + ACTION_EN),
+     "打开的是另一个文件夹里的那份，它本来就开着。\n" + ACTION_ZH,
+     "Another copy of the app, from a different folder, was already open, "
+     "so that one opened.\n" + ACTION_EN),
     (Found("http://127.0.0.1:8765", None, None),
-     "程序已经在运行，但它没有说自己是哪个文件夹里的那一份，这次打开的是它。\n" + ACTION_ZH,
-     "The app is already running but didn’t report which folder it’s from, "
-     "so that copy opened instead.\n" + ACTION_EN),
+     "程序已经开着，打开的是那一份，看不出是不是这个文件夹里的。\n" + ACTION_ZH,
+     "The app was already open, so that copy opened. It didn’t say which folder it’s from.\n" + ACTION_EN),
 ])
 def test_the_note_says_only_what_was_seen_in_both_languages(found, zh, en):
     note = other_install_text(found)

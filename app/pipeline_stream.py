@@ -253,32 +253,22 @@ class StreamWatchMixin:
                      "The stream was interrupted. Reconnecting in {} sec (attempt {} of {})…"
                      ).format(plan.delay, plan.attempt, plan.attempts)
         k = sess.get("break_no", 0)
-        if plan.mode == "lookup":
-            if not plan.delay:
-                return L("直播流中断，正在重新查流地址（本场第 {} 次中断）…",
-                         "The stream was interrupted. Looking up the stream URL again "
-                         "(interruption {} this session)…").format(k)
+        if plan.mode == "lookup" and not plan.delay:
+            return L("直播流中断，正在重连（本场第 {} 次中断）…",
+                     "The stream was interrupted. Reconnecting now "
+                     "(interruption {} this session)…").format(k)
+        if plan.mode in ("lookup", "reuse"):
             return L("直播流中断，{} 秒后自动重连（本场第 {} 次中断）…",
                      "The stream was interrupted. Reconnecting in {} sec (interruption {} this "
                      "session)…").format(plan.delay, k)
-        if plan.mode == "reuse":
-            return L("直播流中断，{} 秒后用同一个流地址重连（本场第 {} 次中断）…",
-                     "The stream was interrupted. Reconnecting to the same stream URL in {} sec "
-                     "(interruption {} this session)…").format(plan.delay, k)
-        per_hour = policy.bucket.per_hour_max()
         wait = self._duration_text(plan.next_lookup_sec or 0)
         if plan.mode == "reuse_failed_capped":
-            return L("同一个流地址拉不到数据。为少向 TikTok 发请求，程序每小时最多查 {} 次流地址，"
-                     "{}后再查；程序会一直重试。",
-                     "The same stream URL isn’t returning data. To keep requests to TikTok low, "
-                     "the app looks up the stream URL at most {} times an hour. Next lookup in {}. "
-                     "The app keeps retrying.").format(per_hour, wait)
-        return L("直播流中断，{} 秒后用同一个流地址重连（本场第 {} 次中断）。为少向 TikTok 发请求，"
-                 "程序每小时最多查 {} 次流地址，{}后再查。",
-                 "The stream was interrupted. Reconnecting to the same stream URL in {} sec "
-                 "(interruption {} this session). To keep requests to TikTok low, the app looks up "
-                 "the stream URL at most {} times an hour. Next lookup in {}.").format(
-            plan.delay, k, per_hour, wait)
+            return L("原来的流地址拉不到数据。程序会一直重试，{}后重新查流地址。",
+                     "The current stream URL isn’t returning data. The app keeps retrying and looks "
+                     "up the stream URL again in {}.").format(wait)
+        return L("直播流中断，{} 秒后自动重连（本场第 {} 次中断）。{}后重新查流地址。",
+                 "The stream was interrupted. Reconnecting in {} sec (interruption {} this session). "
+                 "The app looks up the stream URL again in {}.").format(plan.delay, k, wait)
 
     # ---- 统计循环每一跳 ----
 

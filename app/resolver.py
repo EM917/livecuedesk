@@ -1020,6 +1020,16 @@ async def probe_room_status(url):
     return status, _layer_note(note).get("why", "")
 
 
+# 各种办法都没拿到、也没有一条确认下播时说的话。不说「下播了」
+_NOT_ENDED = L(
+    "连不上这个直播间，但不代表下播了。核对一下用户名，过会儿再点「开始翻译」。\n"
+    "浏览器里看得到的话，把直播间链接和浏览器里的 .flv 地址一起粘进来，中间空一格。",
+    "Couldn’t connect to this live stream, but that doesn’t mean it has ended. Check the "
+    "username, then click Start again in a little while.\n"
+    "If you can see it in your browser, paste the live link and the .flv URL from your browser "
+    "together, separated by a space.")
+
+
 def _classify_ytdlp_error(err_text):
     """把 yt-dlp 的英文报错归类成 (kind, 用户能行动的中文话术)；技术细节只留最后一行。"""
     lowered = err_text.lower()
@@ -1029,36 +1039,22 @@ def _classify_ytdlp_error(err_text):
         # 注意：TikTok 对**未登录**的请求也经常返回「not currently live」——浏览器里在播、
         # 这里却报未开播的情况实测很常见：同一时刻 6 个在播房间里 5 个被判为未开播，
         # 只有 1 个能匿名解析。所以不能把这条当成板上钉钉的「主播下播了」。
-        return ("offline",
-                L("没能获取到这个直播间的音频流。\n"
-                  "· 如果主播确实没在播：等开播后再试即可；\n"
-                  "· 如果你在浏览器里看得到这个直播：TikTok 对未登录访问经常"
-                  "返回「未开播」，需要导出登录 cookies 后用 --cookies 指定"
-                  "（见 docs/faq.zh-CN.md）。",
-                  "Couldn’t get the audio stream for this live stream.\n"
-                  "· If the streamer isn’t live: try again after the stream starts.\n"
-                  "· If you can see this live stream in your browser: TikTok often answers "
-                  "“not live” to visitors who aren’t signed in. Export your sign-in cookies and "
-                  "pass them with --cookies (see docs/faq.md)."))
+        return ("offline", _NOT_ENDED)
     if ("unable to find room" in lowered or "http error 404" in lowered
             or "unsupported url" in lowered or "does not exist" in lowered):
         return ("not_found",
-                L("没有找到这个直播间——请确认地址形如 "
-                  "https://www.tiktok.com/@用户名/live，"
-                  "或在直播间里点「分享 → 复制链接」粘贴过来。",
-                  "Couldn’t find this live stream. Check that the link looks like "
-                  "https://www.tiktok.com/@username/live, or in the live stream, click "
+                L("没找到这个直播间。核对一下用户名，或在直播间里点「分享 → 复制链接」，再粘进来。",
+                  "Couldn’t find this live stream. Check the username, or in the live stream, click "
                   "Share > Copy link and paste it here."))
     if ("log in" in lowered or "login" in lowered or "cookies" in lowered
             or "authentication" in lowered or "private" in lowered):
         # 中英文都只写 yt-dlp 报出来的事（要登录），不猜它为什么要登录（CLAUDE.md 第八条）
         return ("login",
-                L("yt-dlp 报告这个直播间需要登录后才能观看，"
-                  "换一个直播间试试吧。（进阶：若你在浏览器里能看这个直播，"
-                  "可用 --cookies 导入登录信息，见 docs/faq.zh-CN.md）",
-                  "yt-dlp reported that this live stream needs a sign-in to watch. Try another "
-                  "live stream. (Advanced: if you can watch it in your browser, import your "
-                  "sign-in with --cookies. See docs/faq.md.)") + detail)
+                L("没能打开这个直播间，收到的回复说要登录才能看。在浏览器里登录 TikTok 再试，"
+                  "已经登录了就换一个直播间。",
+                  "Couldn’t open this live stream. The reply said it needs a sign-in to watch. Sign in "
+                  "to TikTok in your browser and try again. If you’re already signed in, try another "
+                  "live stream.") + detail)
     if ("timed out" in lowered or "connection" in lowered
             or "network" in lowered or "temporary failure" in lowered
             or "getaddrinfo" in lowered or "nodename" in lowered
@@ -1067,13 +1063,12 @@ def _classify_ytdlp_error(err_text):
         # 中英文都只说连不上：yt-dlp 报错里带 connection / timed out 也可能是对端关了连接，
         # 不一定是本机网络差，也看不出是不是暂时的（CLAUDE.md 第八条）
         return ("network",
-                L("连不上 TikTok——请检查网络后重试。",
-                  "Couldn’t reach TikTok. Check your network connection and try again.")
+                L("连不上 TikTok。看看网络，再试一次。",
+                  "Couldn’t reach TikTok. Check your network, then try again.")
                 + detail)
     # 不写「可能是 A，也可能是 B」，中英文都写成要核对的几件事
     return ("unknown",
-            L("无法连接这个直播间。请检查主播是否在播、网络是否正常、地址是否正确，"
-              "然后重试。",
+            L("连不上这个直播间。看看主播在不在播、网络通不通、链接对不对，再试一次。",
               "Couldn’t connect to this live stream. Check that the streamer is live, your "
               "network is working, and the link is correct, then try again.") + detail)
 
@@ -1825,18 +1820,7 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
             # 只说做了什么、看到什么、能做什么。不说「多半是被挡了」——我们不知道。
             # 先让人核对用户名：10-26 一场里用户名少打了一个字母，各层都只说「没找到 / 没在播」。
             # 这只是一个能做的检查，不是在说原因。
-            kind, message = "unknown", L(
-                "试过全部方式都没能拿到这个直播间的音频流，也没有任何一种"
-                "确认直播已结束。先核对一下输入的用户名和浏览器地址栏里的是否一字不差；"
-                "没问题的话，可以过一会儿再点「开始翻译」；如果你在浏览器里"
-                "看得到这个直播，也可以把直播间链接和浏览器里的 .flv 地址一起"
-                "粘进来（中间空格隔开）。",
-                "The app tried every method but couldn’t get the audio stream for this live "
-                "stream, and none of them confirmed that the stream ended. First check that the "
-                "username you entered matches the one in your browser’s address bar letter for "
-                "letter. If it does, click Start again in a little while. If you can see this live stream in your browser, you can also "
-                "paste the live link and the .flv URL from your browser together, separated by "
-                "a space.")
+            kind, message = "unknown", _NOT_ENDED
         if browser_only is not None:
             # 接口早就说了「不给程序」，后面各层也都没拿到：把这个明确的原因
             # 传上去，上层据此隔一会儿自动重试，而不是当成普通失败
@@ -1848,20 +1832,10 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
                                   for layer, exc in rejected))
             if kind == "unknown" and any(exc.kind == "network" for _, exc in rejected):
                 kind = "network"          # DNS 解析失败：可重试，别当成谜之失败
-        if crashed:
-            message += L("（另有解析路径内部出错已跳过：{}，详见终端）",
-                         " (Some lookup methods hit an internal error and were skipped: {}. "
-                         "See the terminal for details.)").format(
-                L("、", ", ").join(crashed))
         raise ResolveError(message, kind=kind, login=_LOGIN_OBS.get())
     lines = [line.strip() for line in out.splitlines() if line.strip()]
     if not lines:
         # 退出码 0 但没有任何输出：我们不知道发生了什么，不能替它说「下播了」
         message = L("yt-dlp 没有返回流地址", "yt-dlp didn’t return a stream URL.")
-        if crashed:
-            message += L("（另有解析路径内部出错已跳过：{}，详见终端）",
-                         " (Some lookup methods hit an internal error and were skipped: {}. "
-                         "See the terminal for details.)").format(
-                L("、", ", ").join(crashed))
         raise ResolveError(message, kind="unknown")
     return await _check_media_url(lines[0])

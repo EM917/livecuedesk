@@ -351,11 +351,11 @@ def test_export_writes_the_files_opens_the_folder_and_says_where_they_are(monkey
     assert opened == [path.parent]
     (note,) = notices(server)
     assert note["where"] == "transcripts"
-    assert str(path.parent) in note["text"] and "1 条字幕" in note["text"] and "1 条弹幕" in note["text"]
+    assert note["text"] == "已导出 1 条字幕、1 条弹幕，放在字幕记录的文件夹里。"
     with i18n.use(i18n.EN):
         english = i18n.render(note["text"], i18n.EN)
-    assert english == "Exported 1 caption, 1 comment (Markdown, CSV and SRT files) to {}".format(path.parent)
-    assert not CJK.search(english.replace(str(path.parent), ""))
+    assert english == "Exported 1 caption, 1 comment to the transcripts folder."
+    assert not CJK.search(english)
     assert "COMENTARIO" in path.with_suffix(".csv").read_text(encoding="utf-8-sig")
 
 
@@ -392,8 +392,8 @@ def test_export_with_nothing_recorded_yet_says_so_and_opens_nothing(monkeypatch,
     opened = opened_with(p)
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert note["text"] == "还没有字幕记录。开始监听后，每一场会自动记录。" and note["where"] == "transcripts"
-    assert i18n.render(note["text"], i18n.EN).startswith("There are no transcripts yet.")
+    assert note["text"] == "还没有字幕记录，听过一场就有了。" and note["where"] == "transcripts"
+    assert i18n.render(note["text"], i18n.EN).startswith("No transcripts yet.")
     assert opened == [] and not (tmp_path / "transcripts").exists()
 
 
@@ -440,7 +440,7 @@ def test_export_after_nothing_but_failed_starts_says_there_are_no_transcripts_ye
     server.messages.clear()
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert note["text"] == "还没有字幕记录。开始监听后，每一场会自动记录。"
+    assert note["text"] == "还没有字幕记录，听过一场就有了。"
     assert opened == []
     assert not transcript_files(tmp_path)[0].with_suffix(".md").exists()
 
@@ -480,10 +480,10 @@ def test_export_does_not_claim_success_when_the_file_has_nothing_the_exporter_ca
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
     assert "已导出" not in note["text"]
-    assert note["text"] == "这份字幕记录里读不出字幕或弹幕，没有可导出的内容：{}".format(broken)
+    assert note["text"] == "这份字幕记录读不出内容，没法导出：{}".format(broken)
     english = i18n.render(note["text"], i18n.EN)
-    assert english == ("No captions or comments could be read from this transcript, "
-                       "so there is nothing to export: {}".format(broken))
+    assert english == ("Couldn’t read anything from this transcript, so there’s nothing to export: "
+                       "{}".format(broken))
     assert opened == []
 
 
@@ -515,9 +515,9 @@ def test_export_still_reports_success_when_the_folder_will_not_open(monkeypatch,
     p._brand_dir_opener = no_gui
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert note["text"].startswith("已导出 ") and note["text"].endswith("。文件夹没能自动打开")
-    assert i18n.render(note["text"], i18n.EN).endswith(". The folder didn’t open automatically")
     (path,) = transcript_files(tmp_path)
+    assert note["text"].startswith("已导出 ") and note["text"].endswith("。文件夹没打开，文件在 {}".format(path.parent))
+    assert i18n.render(note["text"], i18n.EN).endswith(". The folder didn’t open. The files are in {}".format(path.parent))
     assert path.with_suffix(".md").exists()
 
 
@@ -530,7 +530,7 @@ def test_export_says_so_when_this_sessions_transcript_could_not_be_created(monke
     assert p.transcript is not None and p.transcript.path is None
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert "没能创建" in note["text"]
+    assert "没建成" in note["text"]
 
 
 def test_open_folder_creates_it_and_opens_it(monkeypatch, tmp_path):

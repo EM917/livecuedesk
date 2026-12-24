@@ -86,8 +86,8 @@ def test_demo_and_a_room_argument_are_silent_even_with_a_note(rig, capsys, attr,
 # ---- 没接着听：每一行只弹自己那一句，记号读完就删 --------------------------------------------------
 
 ROW3 = "LiveCueDesk 刚才意外退出过，已自动重新打开。"
-ROW4 = "LiveCueDesk 刚才意外退出过，已自动重新打开，这次没有自动接着听。请确认后点「开始翻译」。"
-ROW5 = "LiveCueDesk 在 10 分钟里意外退出了不止一次，这次重新打开后没有自动接着听。请确认后点「开始翻译」。"
+ROW4 = "LiveCueDesk 刚才意外退出，已经重新打开，现在没在监听。要继续就点「开始翻译」。"
+ROW5 = "LiveCueDesk 10 分钟里意外退出了不止一次，现在没在监听。要继续就点「开始翻译」。"
 
 
 def _cases():
@@ -139,7 +139,7 @@ def test_the_english_lines_are_paired_and_say_only_what_was_seen(rig):
     for reason, text_zh in (("no_marker", ROW3), ("stale_beat", ROW4), ("not_first_crash", ROW5)):
         text = p._crash_restart_text(reason)
         assert isinstance(text, Bi) and str(text) == text_zh and text.en
-        assert "click Start" in text.en or reason == "no_marker"
+        assert "Click Start" in text.en or reason == "no_marker"
         for word in ("because", "due to", "probably", "likely"):
             assert word not in text.en
 
@@ -157,7 +157,7 @@ def test_a_valid_marker_resumes_the_same_room_and_remembers_the_beat(rig, capsys
     assert type(p._crash_resume["beat"]) is int
     assert not crash_exit.live_marker_path().exists()
     states = [(m["state"], m.get("detail", "")) for m in server.messages if m.get("type") == "status"]
-    assert states and states[-1][0] == "connecting" and "已自动重新打开，正在接着听 @brisafakeperson…" in states[-1][1]
+    assert states and states[-1][0] == "connecting" and "已经重新打开，正在接着听 @brisafakeperson…" in states[-1][1]
     out = capsys.readouterr().out
     assert "崩溃后接着监听" in out and "https" not in out          # 终端行里没有地址、没有 media
     # 黄条不在这里发：_run_stream_inner 开头会清掉 session: 开头的提示，要在 _begin_session 里发
@@ -180,14 +180,14 @@ def test_the_resumed_banner_says_at_least_and_mentions_alerts_only_when_they_wer
     p._crash_resume = {"from_audit": "session-x.jsonl", "beat": beat}
     run(p._publish_crash_resumed(True))
     item = server.config["incidents"][CRASH_RESUMED]
-    assert item["level"] == "warn" and "违禁词提醒" in item["text"] and "至少约 9" in item["text"]
+    assert item["level"] == "warn" and "违禁词报警" in item["text"] and "至少 9" in item["text"]
     assert p._crash_resume is None                                  # 只发一次
     run(p._publish_crash_resumed(True))
     assert len([m for m in server.messages if m.get("id") == CRASH_RESUMED]) == 1
     p._crash_resume = {"from_audit": "session-x.jsonl", "beat": beat}
     run(p._publish_crash_resumed(False))
     text = server.config["incidents"][CRASH_RESUMED]["text"]
-    assert "违禁词" not in text and "字幕没有" in text
+    assert "违禁词" not in text and "没有字幕" in text
     assert _no_notice(server)
 
 

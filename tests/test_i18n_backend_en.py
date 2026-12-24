@@ -244,7 +244,7 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     assert shown["ffmpeg-system"]["detail"] == "Working (system ffmpeg)"
     watchlist = shown["watchlist"]["detail"]
     assert watchlist.startswith("1 entry active. “re:perdí \\d+ kilos” (line 2) never matches: "
-                                "Accents are removed before matching"), watchlist
+                                "Change “í” to [ií]"), watchlist
     assert "“¡¿!” (line 4) isn’t active" in watchlist, watchlist
     assert shown["login-none"]["fix"] == "Sign in to TikTok once in Safari or Chrome."
     blocked = shown["login-blocked"]

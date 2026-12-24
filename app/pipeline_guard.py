@@ -1566,17 +1566,17 @@ class CommentGuardMixin:
 def guard_notice(code):
     """提示文字（界面文字都在这里；守卫的其它地方只出代码）。只写观察到的事和能做的事。"""
     if code == "marks_corrupt":
-        return L("关注名单文件读不了，已另存一份备份，先按空名单继续",
-                 "The marked-viewers file couldn’t be read. A backup was saved and the list "
-                 "starts empty.")
+        return L("关注名单读不出来，先从空的开始，原来的已备份",
+                 "Couldn’t read your marked viewers. The list starts empty, and the old one is "
+                 "backed up.")
     if code == "marks_unreadable":
-        return L("关注名单文件读不了，先按空名单继续，本场的改动不会存盘",
-                 "The marked-viewers file couldn’t be read. The list starts empty, and this "
-                 "session’s changes won’t be saved.")
+        return L("关注名单读不出来，先从空的开始，这场的改动不会保存",
+                 "Couldn’t read your marked viewers. The list starts empty, and this session’s "
+                 "changes won’t be saved.")
     if code == "marks_write_failed":
-        return L("关注名单暂时存不进磁盘，名单先留在内存里，下次改动和收尾时会再试",
-                 "The marked-viewers list couldn’t be saved. It stays in memory, and saving is "
-                 "retried on the next change and when the session ends.")
+        return L("关注名单没存上，先记着，下次改动和停止时再存",
+                 "Couldn’t save your marked viewers. They’re kept for now, and the app tries again "
+                 "on the next change and when the session ends.")
     if code == "marks_full":
         return L("关注名单已满（{} 人），先移出几位再加入",
                  "The marked-viewers list is full ({} viewers). Unmark someone first.").format(MAX_VIEWERS)

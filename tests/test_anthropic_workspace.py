@@ -336,11 +336,11 @@ def test_retranslate_failures_use_the_paired_line_instead_of_the_original(key_on
     strong, _ = serve(body)
     redo = both(comment_redo.failure_text(strong, None, None, False, had=False))
     caption = both(p._retranslate_failure_text(strong, None, None, False, True))
-    assert redo == ("弹幕重译没有成功：Claude Sonnet 5.5 返回 HTTP 400（Anthropic 说这把密钥没有绑定工作区，"
-                    "请求里要带工作区 ID），这条弹幕仍显示原文",
-                    "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 400 (Anthropic says "
-                    "this API key isn’t scoped to a workspace, so requests need a workspace ID). The comment "
-                    "still shows the original text.")
+    assert redo == ("没重译成：Claude Sonnet 5.5 没给译文（代码 400，Anthropic 说这把密钥没有绑定工作区，"
+                    "请求里要带工作区 ID），还是显示原文",
+                    "Couldn’t retranslate: Claude Sonnet 5.5 returned no translation (code 400, Anthropic says "
+                    "this API key isn’t scoped to a workspace, so requests need a workspace ID). Still showing "
+                    "the original text.")
     assert caption[0].startswith("重译没有成功：Claude Sonnet 5.5 返回 HTTP 400（Anthropic 说这把密钥没有绑定工作区")
     assert caption[1].startswith("Couldn’t retranslate: Claude Sonnet 5.5 returned HTTP 400 (Anthropic says")
     assert not CJK.search(redo[1] + caption[1])

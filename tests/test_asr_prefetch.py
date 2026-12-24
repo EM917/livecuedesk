@@ -319,11 +319,9 @@ def test_not_enough_storage_downloads_nothing_and_says_how_much_is_needed(monkey
     # 不重发就一直灰着，再也点不了（审查 review-launch）
     assert refreshed == [False]
     (msg,) = statuses(server)
-    assert msg["detail"] == ("磁盘剩余 0.8 GB，语音识别模型 small 约 0.5 GB，下载时还要多留 1 GB，这次没有下载。"
-                             "腾出空间后再点「现在下载」。")
-    assert en(msg["detail"]) == ("0.8 GB of storage is available. Speech model small needs about 0.5 GB, "
-                                 "plus 1 GB to spare while downloading, so it wasn’t downloaded. Free up "
-                                 "some space, then click Download Now again.")
+    assert msg["detail"] == "空间不够，没下载。只剩 0.8 GB，要 1.5 GB。腾点空间，再点「现在下载」。"
+    assert en(msg["detail"]) == ("Not enough storage, so it wasn’t downloaded. 0.8 GB available, 1.5 GB needed. "
+                                 "Free up some space, then click Download Now.")
 
 
 def test_a_failed_download_says_what_happened_and_what_to_do(monkeypatch, tmp_path, ct2, capsys):
@@ -341,11 +339,9 @@ def test_a_failed_download_says_what_happened_and_what_to_do(monkeypatch, tmp_pa
 
     run(scenario())
     last = [m["detail"] for m in statuses(server)][-1]
-    assert last == ("语音识别模型没能下载完（Connection reset by peer）。可以再点一次「现在下载」；不点的话，"
-                    "第一次点「开始翻译」时才下载。")
-    assert en(last) == ("Couldn’t finish downloading the speech model. Click Download Now to try again. "
-                        "Otherwise it downloads the first time you click Start. Details: Connection reset "
-                        "by peer")
+    assert last == "语音模型没下完（Connection reset by peer）。再点一次「现在下载」。"
+    assert en(last) == ("The speech model didn’t finish downloading (Connection reset by peer). "
+                        "Click Download Now again.")
     assert "[警告] 识别模型没能提前下载完：Connection reset by peer" in capsys.readouterr().out
 
 

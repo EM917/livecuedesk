@@ -1157,10 +1157,10 @@ FLASH_CTL_TEXT = {
                 "flash-detail": None},
     "unreachable": {"flash-helper-value": ("未运行", "Not running"), "flash-desc": None},
 }
-FLASH_SKIP_TEXT = (("1 号位，不续开", "Slot 1, not renewed"), ("下一个要置顶，不续开", "Next to pin, not renewed"),
-                   ("没有库存，不续开", "Out of stock, not renewed"),
-                   ("续开次数到上限", "Renewal limit reached"), ("没开自动开始", "Auto-start off"),
-                   ("读不到序号，先不处理", "Position unread, skipped for now"))
+FLASH_SKIP_TEXT = (("不续开：1 号位", "Not renewed: slot 1"), ("不续开：即将置顶", "Not renewed: next to pin"),
+                   ("不续开：无库存", "Not renewed: out of stock"),
+                   ("不续开：已达续开上限", "Not renewed: renewal limit reached"), ("自动开始已关闭", "Auto-start off"),
+                   ("暂不续开：序号未知", "Not renewed for now: position unknown"))
 
 
 def _tag(html, element_id):

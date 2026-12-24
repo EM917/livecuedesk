@@ -4,8 +4,8 @@
 // SAMPLE 是推给页面的那份状态（hello 的 config.flash_sale、type:"flash_sale" 消息，形状见 docs/flash-status-contract.md 和 app/flash_sale.py 的 normalize），
 // 由闪购助手接口契约的虚构样例 status-sample-running.json 规整而来：时间换成毫秒，product_id → id，
 // 丢掉 shop、page_version；已停止的那个商品标成 stuck（后端计满 60 秒以后的样子），attention 是 ["stuck"]，
-// 另带后端的 products_total、stuck_count（「还有 N 个」按商品表的长度算，卡住的个数按 stuck 数；products_total 只在
-// 比商品表长时进摘要的「未列出 n」）。记录里那条 ❌ 开头的 warn 是「没看过的问题记录」。商品顺序照契约样例：前端会再排一次。
+// 另带后端的 products_total、stuck_count（「显示其余 N 个」按商品表的长度算，卡住的个数按 stuck 数；products_total 只在
+// 比商品表长时进「商品」那一行分项里的「未列出 n」）。记录里那条 ❌ 开头的 warn 是「没看过的问题记录」。商品顺序照契约样例：前端会再排一次。
 // 这份和后端 StatusTracker 对契约样例 running.json 的输出（计满 60 秒后）逐字段相同、只差商品顺序：
 // tests/test_flash_sale.py 的 test_the_node_fixture_is_what_the_tracker_sends 钉着，两边改了形状哪一边都会红。
 import { readFileSync } from "node:fs";
@@ -28,8 +28,9 @@ export function makeFlashDoc() {
 export function makeEls(doc) {
   const els = {};
   for (const k of ["state", "helperRow", "helperLamp", "helperSr", "helperValue", "helperSub", "helperMore", "helperDetail",
-                   "detail", "summary", "products", "more", "alertsTitle", "alerts", "version"]) {
-    els[k] = doc.createElement(k === "products" ? "ul" : k === "alerts" ? "ol" : k === "helperMore" ? "button" : "div");
+                   "detail", "summary", "products", "more", "alertsTitle", "alertsLamp", "alertsSr", "alertsNew", "alertsMore",
+                   "alerts", "version"]) {
+    els[k] = doc.createElement(k === "products" ? "ul" : k === "alerts" ? "ol" : k === "helperMore" || k === "alertsMore" ? "button" : "div");
   }
   els.helperMore.classList.add("hidden");       // 页面里写死的那颗也带着 hidden：有详情才露
   return els;
@@ -82,6 +83,16 @@ export function helperOf(x) {
   return { shown: !no(g("helperRow", "flash-helper-row")), value: g("helperValue", "flash-helper-value").textContent,
            tone: g("helperLamp", "flash-helper-lamp").className.replace(/^lamp ?/, ""), sub: no(sub) ? "" : sub.textContent,
            detail: no(more) ? [] : body.children.map((p) => p.textContent), open: more.getAttribute("aria-expanded") === "true" };
+}
+
+/** 「最近记录」那一行：没有记录时整行不出，是 null；不然 {value, tone, open}。tone 是 null 就没有圆点。x 同 helperOf */
+export function alertsRowOf(x) {
+  const g = (k, id) => (typeof x.el === "function" ? x.el(id) : x[k]);
+  const row = g("alertsTitle", "flash-alerts-title"), open = g("alertsMore", "flash-alerts-more").getAttribute("aria-expanded") === "true";
+  if (row.classList.contains("hidden")) return null;
+  if (g("alerts", "flash-alerts").classList.contains("hidden") === open) throw new Error("箭头和记录的显隐对不上");
+  return { value: g("alertsNew", "flash-alerts-new").textContent, open,
+           tone: row.classList.contains("flash-plain") ? null : g("alertsLamp", "flash-alerts-lamp").className.replace(/^lamp ?/, "") };
 }
 
 /** 一个商品（字段照 SAMPLE），extra 盖在上面。 */

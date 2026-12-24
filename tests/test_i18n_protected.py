@@ -68,24 +68,19 @@ def test_the_off_card_says_in_english_that_phones_can_only_view():
 
 
 # ---- 闪购的四条持续提示（app/pipeline_flash_remind.py 的 _flash_remind_text） -----------------
-# 先说对直播的影响：没续开就是少卖，所以「不会再自动续上 / nothing renews …」那半句是保护的重点。
-# 原来只有中文子串被测试查过（tests/test_pipeline_flash_remind.py），英文没人渲染过。
-# 钟点：st 里没有停止时刻时写 --:--，不受时区影响。
+# 续开停着就是少卖，所以「不再续开 / 已暂停续开 / No automatic renewals / paused」那半句是保护的重点。
+# 几点停的、怎么恢复在闪购那一格里（tests/flash.test.mjs），这四句不换行、不带钟点。
 REMIND_ZH = {
-    STOPPED_INCIDENT: "闪购在 --:-- 自己停了，不会再自动续上。点顶栏的「闪购」，再点「开始」。",
-    GONE_INCIDENT: "闪购没有回应，不会再自动续上。看看专用 Chrome 和闪购还开着没。",
-    FAILING_INCIDENT: "闪购连续失败太多次，已暂停，不会再自动续上。去专用 Chrome 里看闪购面板。",
-    DIALOG_INCIDENT: "专用 Chrome 里有确认框，处理之前闪购不会续开。核对后点确定或取消。",
+    STOPPED_INCIDENT: "闪购已停止，不再自动续开",
+    GONE_INCIDENT: "闪购助手已断开，不再续开",
+    FAILING_INCIDENT: "闪购连续失败，已暂停续开",
+    DIALOG_INCIDENT: "闪购待确认，已暂停续开",
 }
 REMIND_EN = {
-    STOPPED_INCIDENT: "Flash Sale stopped by itself at --:--, so nothing renews on its own. "
-                      "Open Flash Sale in the top bar and click Start.",
-    GONE_INCIDENT: "Flash Sale isn’t responding, so nothing renews on its own. "
-                   "Check that the dedicated Chrome and Flash Sale are still open.",
-    FAILING_INCIDENT: "Flash Sale paused after too many failures in a row, so nothing renews on its own. "
-                      "Check the Flash Sale panel in the dedicated Chrome.",
-    DIALOG_INCIDENT: "A confirmation is waiting in the dedicated Chrome, and nothing renews until you "
-                     "answer it. Check it, then confirm or cancel.",
+    STOPPED_INCIDENT: "Flash Sale stopped. No automatic renewals.",
+    GONE_INCIDENT: "Flash Sale Helper disconnected. No automatic renewals.",
+    FAILING_INCIDENT: "Repeated failures. Automatic renewals paused.",
+    DIALOG_INCIDENT: "Confirmation needed. Automatic renewals paused.",
 }
 
 

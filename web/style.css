@@ -595,8 +595,9 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 /* 详情里的每一段段前留 6px，一段折成两行和新起一段才看得出区别（同设计稿 components.css 的 .cond-step） */
 .status-banner .banner-rest { margin-top: 0; }
 .status-banner .banner-rest .banner-line { margin-top: 6px; }
-/* 横幅、持续提示行尾的「详情」「怎么开」：样子同别处的 .dtl-btn，上下各收 2px，不把那一行撑高 */
+/* 横幅、持续提示行尾的「详情」「怎么开」和闪购那几条的「查看」：样子同别处的 .dtl-btn，上下各收 2px，不把那一行撑高 */
 .banner-more { margin: -2px 0 -2px 8px; vertical-align: top; }
+.incident-view { margin: -2px 0 -2px 8px; vertical-align: top; }
 
 /* ---------- 历史字幕 ---------- */
 /* ---------- 骨架和高度（纯样式，没有布局脚本） ----------
@@ -1493,8 +1494,8 @@ body:not(.home) .copyright.noting #app-version {
 
 /* ---------- 闪购浮层（web/flash.js 画内容） ----------
    标题、状态胶囊；「闪购助手」那一行（行尾是开始 / 继续 / 打开）和要处理的几行（web/detail.js 的标准一行）；停止那一排和它旁边的一句、
-   指令结果的一句；摘要；商品表（每行 #序号 + 标题一行省略号 + 状态药丸，下面一行细节）；
-   「最近记录」（时刻 + 级别图标 + 闪购助手的原话）。颜色之外都带形状：胶囊和药丸里
+   指令结果的一句；「最近记录」（时刻 + 级别图标 + 闪购助手的原话，收在一行里）；商品那一行和商品表（每行 #序号 + 标题一行省略号 +
+   状态药丸，下面一行细节）。颜色之外都带形状：胶囊和药丸里
    需处理 / 已停止是黄色圆灯、运行中 / 进行中是实心点、其余是空心圈；记录的级别是八角 / 三角 / ⓘ 加左边线 */
 /* 停靠栏标题行里的状态字：前面的灯是 #flash-lamp（app.js paintFlash 按同一个 tone 上色），这里不再画点 */
 .panel-head .flash-state::before { display: none; }
@@ -1529,11 +1530,9 @@ body:not(.home) .copyright.noting #app-version {
 /* 需处理 / 已停止：黄色圆灯（以前是三角）；字照旧写着「需处理」「已停止」，不只靠颜色 */
 .flash-state[data-tone="attn"]::before, .flash-pill[data-tone="stop"]::before { border: 0; background: var(--attention); }
 .flash-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.flash-summary { margin-top: 6px; font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
-/* 摘要的每一段（flash.js renderFlashPanel）：放不下时整段换到下一行，不从「两轮之间 1」中间折开；一段比一行还宽才在段里折 */
-.flash-summary-part { display: inline-block; }
-.flash-products { list-style: none; margin-top: 4px; }
-/* 点开「还有 N 个」时焦点落在这张表上（app.js；按钮自己藏起来了）：键盘过来的才画焦点环 */
+.flash-summary { font-variant-numeric: tabular-nums; }
+.flash-products { list-style: none; }
+/* 点开「显示其余 N 个」时焦点落在这张表上（app.js；按钮自己藏起来了）：键盘过来的才画焦点环 */
 .flash-products:focus { outline: none; }
 .flash-products:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
 .flash-row { padding: 7px 0; border-top: 0.5px solid var(--separator); }
@@ -1550,8 +1549,7 @@ body:not(.home) .copyright.noting #app-version {
 .flash-products.stale .flash-title,
 .flash-products.stale .flash-pill { color: var(--label-2); }
 .flash-more { margin-top: 6px; }
-.flash-sub { margin-top: 14px; font-size: var(--fs-footnote); font-weight: 600; color: var(--label-2); }
-.flash-alerts { list-style: none; margin-top: 6px; }
+.flash-alerts { list-style: none; }
 .flash-alert {
   display: flex; align-items: flex-start; gap: 6px; padding: 3px 0 3px 8px;
   border-left: 2px solid var(--separator); font-size: var(--fs-footnote); line-height: 16px;

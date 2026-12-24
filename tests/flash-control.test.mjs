@@ -14,7 +14,7 @@
 //   30 秒后后端把 control 收掉，照原规则提醒；
 // - 不续开原因的短说明、认不出的原样；标题前的卡片序号；同一档按序号排；
 // - 0.20.0（开始键放出来的那一版）：停止还在排队（/status 的 stop_pending，闪购助手 0.10 起）时开始、继续不能点，胶囊写
-//   「正在停止…」，主句不写「还没开始运行」；武装时旁边写 Giveaway 那句；no_response 对开始、继续说「说不准有没有执行」；
+//   「正在停止…」，主句不写「还没开始运行」；武装时旁边写 Giveaway 那句；no_response 对开始、继续说「结果未知，勿立即重试」；
 //   发布闸开着、够不着闪购助手时最底下那句；开始、停止换键后的 1.5 秒；浮层关着时到的结果让顶栏按钮变色。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -664,7 +664,7 @@ test("接受了不写（状态自己会说）；本程序这边的代码说走�
   // 「开始」那句里写着的两个数就是判断用的那两个
   assert.deepEqual([F.FLASH_START_GUARD_MS, F.FLASH_START_CONFIRM_MS], [400, 6000]);
   // 动作认不出：不编一个名字，原样显示代码
-  assert.deepEqual(result("no_token", "pause"), { text: "闪购没有接受：", code: "no_token", tone: "warn" });
+  assert.deepEqual(result("no_token", "pause"), { text: "返回代码：", code: "no_token", tone: "warn" });
 });
 
 test("等满 30 秒没看到生效（not_seen）：按动作各一句，只写没看到；动作认不出就原样显示代码", () => {
@@ -674,7 +674,7 @@ test("等满 30 秒没看到生效（not_seen）：按动作各一句，只写�
     assert.deepEqual(result("not_seen", action), { text: "「" + NAME[action] + "」未确认", tone: "warn", detail: [detail] });
     observed(detail);
   }
-  assert.deepEqual(result("not_seen", "pause"), { text: "闪购没有接受：", code: "not_seen", tone: "warn" });
+  assert.deepEqual(result("not_seen", "pause"), { text: "返回代码：", code: "not_seen", tone: "warn" });
 });
 
 test("闪购助手 409 的代码：主行说这一下怎么了，契约里这个代码的意思在详情里；认不出的原样（不猜原因）", () => {
@@ -704,71 +704,81 @@ test("闪购助手 409 的代码：主行说这一下怎么了，契约里这个
     assert.deepEqual(result(code, action), line, code + " " + action);
     for (const t of [line.text, ...(line.detail || [])]) observed(t);
   }
+  // 页面和确认框的四种：详情和上面「商品后台」「闪购助手　待确认」两行的同一套
   const declined = {
-    no_page: "专用 Chrome 里没有打开商品后台（LIVE Manager）。",
-    login_required: "专用 Chrome 停在 TikTok 登录页，登录后才能继续。",
-    captcha: "页面上出现了验证码，要人去处理。",
-    awaiting_approval: "专用 Chrome 里弹出了确认框，核对后点确定或取消。",
-    no_response: "页面没有回应，说不准有没有执行。先看状态有没有变，不要马上再点。",
+    no_page: ["在专用 Chrome 中打开商品后台（LIVE Manager）后，才能开始闪购。"],
+    login_required: ["在专用 Chrome 中登录 TikTok 后继续。"],
+    captcha: ["在专用 Chrome 中完成验证。"],
+    awaiting_approval: ["1. 在专用 Chrome 中核对确认框的内容。", "2. 点「确定」或「取消」。", "处理确认框后，才能从这里停止闪购。"],
   };
-  for (const [code, text] of Object.entries(declined)) {
-    assert.deepEqual(result(code), { text: "闪购没有接受：" + text, tone: "warn" }, code);
-    observed(result(code).text);
+  for (const [code, detail] of Object.entries(declined)) {
+    for (const action of ["start", "resume"]) {
+      assert.deepEqual(result(code, action), { text: "「" + NAME[action] + "」未被接受", tone: "warn", detail }, code);
+    }
+    detail.forEach(observed);
   }
-  // no_response：开始、继续是「说不准有没有执行」（闪购助手 0.10 起，指令刚发出去连接就断了也回它，不叫人马上再点）；
+  for (const action of ["start", "resume"]) {
+    assert.deepEqual(result("no_response", action), { text: "「" + NAME[action] + "」结果未知，勿立即重试", tone: "warn",
+      detail: ["页面未响应，无法确认指令是否执行。", "先查看状态是否变化，再决定是否重试。"] });
+    observed(result("no_response", action).text);
+  }
+  // no_response：开始、继续是「结果未知，勿立即重试」（闪购助手 0.10 起，指令刚发出去连接就断了也回它，不叫人马上再点）；
   // 停止照旧是「不会补做」（契约里停止现在不会收到它，旧版回它就是没执行；再点一次停止是安全的）
-  assert.deepEqual(result("no_response", "resume"), result("no_response", "start"));
-  assert.deepEqual(F.flashRefusedLine("no_response"), result("no_response"), "没说是哪个动作：照开始、继续的写");
-  assert.deepEqual(result("cooldown_x"), { text: "闪购没有接受：", code: "cooldown_x", tone: "warn" });
-  assert.deepEqual(result("x".repeat(60)), { text: "闪购没有接受：", code: "x".repeat(40), tone: "warn" }, "代码截到 40 个字符");
-  assert.deepEqual(result(null), { text: "闪购没有接受：", code: "?", tone: "warn" });
-  assert.deepEqual(result(403), { text: "闪购没有接受：", code: "?", tone: "warn" });
+  assert.equal(F.flashRefusedLine("no_response"), null, "没说是哪个动作：写不出主行，交给原样显示代码的那一句");
+  assert.deepEqual(result("cooldown_x"), { text: "「开始」未被接受", tone: "warn", detail: [{ text: "返回代码：", code: "cooldown_x" }] });
+  assert.deepEqual(result("x".repeat(60)), { text: "「开始」未被接受", tone: "warn", detail: [{ text: "返回代码：", code: "x".repeat(40) }] }, "代码截到 40 个字符");
+  assert.deepEqual(result(null), { text: "「开始」未被接受", tone: "warn", detail: [{ text: "返回代码：", code: "?" }] });
+  assert.deepEqual(result(403), { text: "「开始」未被接受", tone: "warn", detail: [{ text: "返回代码：", code: "?" }] });
 });
 
-test("停止被拒在确认框、验证码上（后端不再试）：说清去专用 Chrome 里点哪儿；开始、继续照旧是契约那句", () => {
+test("停止被拒在确认框、验证码上（后端不再试）：说清去专用 Chrome 里点哪儿；开始、继续照旧写未被接受", () => {
   assert.deepEqual(result("awaiting_approval", "stop"),
-                   { text: "停止没成，专用 Chrome 里有确认框。点确定或取消，再点停止。", tone: "warn" });
+                   { text: "「停止」未执行，有确认框", tone: "warn",
+                     detail: ["1. 在专用 Chrome 中核对确认框，点「确定」或「取消」。", "2. 再次点「停止闪购」。"] });
   assert.deepEqual(result("captcha", "stop"),
-                   { text: "停止没成，专用 Chrome 里有验证码。做完再点停止。", tone: "warn" });
+                   { text: "「停止」未执行，需要验证码", tone: "warn",
+                     detail: ["1. 在专用 Chrome 中完成验证。", "2. 再次点「停止闪购」。"] });
   for (const code of ["awaiting_approval", "captcha"]) {
     observed(result(code, "stop").text);
-    assert.equal(F.flashStopBlockedText(code), result(code, "stop").text);
-    assert.ok(result(code, "start").text.startsWith("闪购没有接受："), code);
-    assert.ok(result(code, "resume").text.startsWith("闪购没有接受："), code);
+    assert.deepEqual(F.flashStopBlockedLine(code), result(code, "stop"));
+    assert.equal(result(code, "start").text, "「开始」未被接受", code);
+    assert.equal(result(code, "resume").text, "「继续」未被接受", code);
   }
-  assert.equal(F.flashStopBlockedText("busy"), null);
+  assert.equal(F.flashStopBlockedLine("busy"), null);
   assert.equal(result("busy", "stop").text, "「停止」未执行");
   assert.equal(result("in_flight", "stop").text, "「停止」未发送");
 });
 
-test("后端再试过的停止（tries 2 起）：句子前面加「试了 n 次，」；认不出的代码照样原样放在后面；tries 不对的不加", () => {
+test("后端再试过的停止（tries 2 起）：详情第一行写试了几次；认不出的代码照样原样放在后面；tries 不对的不加", () => {
   const tried = (error, tries) => F.flashResultLine({ type: "flash_control_result", action: "stop", ok: false, error, tries });
-  assert.deepEqual(tried("unreachable", 11), { text: "试了 11 次，「停止」未发送", tone: "warn", detail: ["无法连接闪购助手。"] });
-  assert.deepEqual(tried("busy", 3), { text: "试了 3 次，「停止」未执行", tone: "warn", detail: ["闪购助手正忙，稍后重试。"] });
-  assert.deepEqual(tried("no_status", 11), { text: "试了 11 次，「停止」未发送", tone: "warn", detail: ["未获取到闪购助手的状态。"] });
+  assert.deepEqual(tried("unreachable", 11), { text: "「停止」未发送", tone: "warn", detail: ["已尝试 11 次。", "无法连接闪购助手。"] });
+  assert.deepEqual(tried("busy", 3), { text: "「停止」未执行", tone: "warn", detail: ["已尝试 3 次。", "闪购助手正忙，稍后重试。"] });
+  assert.deepEqual(tried("no_status", 11), { text: "「停止」未发送", tone: "warn", detail: ["已尝试 11 次。", "未获取到闪购助手的状态。"] });
   assert.deepEqual(tried("captcha", 2),
-                   { text: "试了 2 次，停止没成，专用 Chrome 里有验证码。做完再点停止。", tone: "warn" });
-  assert.deepEqual(tried("cooldown_x", 2), { text: "试了 2 次，闪购没有接受：", code: "cooldown_x", tone: "warn" });
+                   { text: "「停止」未执行，需要验证码", tone: "warn",
+                     detail: ["已尝试 2 次。", "1. 在专用 Chrome 中完成验证。", "2. 再次点「停止闪购」。"] });
+  assert.deepEqual(tried("cooldown_x", 2), { text: "「停止」未被接受", tone: "warn",
+                                             detail: ["已尝试 2 次。", { text: "返回代码：", code: "cooldown_x" }] });
   for (const tries of [undefined, null, 1, 0, -3, 2.5, "3", NaN, Infinity]) {
     assert.deepEqual(tried("busy", tries), { text: "「停止」未执行", tone: "warn", detail: ["闪购助手正忙，稍后重试。"] }, String(tries));
   }
   assert.equal(F.flashResultLine({ type: "flash_control_result", action: "stop", ok: true, error: null, tries: 3 }), null,
                "再试以后接受了：不写，状态自己会说");
-  observed(tried("unreachable", 11).text);
+  tried("unreachable", 11).detail.forEach(observed);
 });
 
-test("别的 HTTP 状态：写闪购返回了错误，带代码", () => {
-  assert.deepEqual(result("http_403"), { text: "没有接受：闪购返回了错误（代码 403）。", tone: "warn" });
-  assert.deepEqual(result("http_302"), { text: "没有接受：闪购返回了错误（代码 302）。", tone: "warn" });
-  assert.deepEqual(result("http_409"), { text: "没有接受：闪购返回了错误（代码 409）。", tone: "warn" });
-  assert.deepEqual(result("http_4033"), { text: "闪购没有接受：", code: "http_4033", tone: "warn" });
+test("别的 HTTP 状态：未被接受，详情里带代码", () => {
+  assert.deepEqual(result("http_403"), { text: "「开始」未被接受", tone: "warn", detail: ["闪购助手返回错误（代码 403）。"] });
+  assert.deepEqual(result("http_302"), { text: "「开始」未被接受", tone: "warn", detail: ["闪购助手返回错误（代码 302）。"] });
+  assert.deepEqual(result("http_409"), { text: "「开始」未被接受", tone: "warn", detail: ["闪购助手返回错误（代码 409）。"] });
+  assert.deepEqual(result("http_4033"), { text: "「开始」未被接受", tone: "warn", detail: [{ text: "返回代码：", code: "http_4033" }] });
 });
 
 // ---- 不续开原因、卡片序号 ---------------------------------------------------------------------
 
 test("不续开原因：七个代码各一句（0.8.2 的五个是闪购助手会话给的，next_to_pin 是 0.9.2 起的，top_n 是 0.9.2.2 起的），认不出的返回 null", () => {
-  const want = { slot_1: "1 号位，不续开", top_n: "排在最前面，不续开", next_to_pin: "下一个要置顶，不续开", no_stock: "没有库存，不续开",
-                 max_renewals: "续开次数到上限", auto_start_off: "没开自动开始", no_position: "读不到序号，先不处理" };
+  const want = { slot_1: "不续开：1 号位", top_n: "不续开：列表前排", next_to_pin: "不续开：即将置顶", no_stock: "不续开：无库存",
+                 max_renewals: "不续开：已达续开上限", auto_start_off: "自动开始已关闭", no_position: "暂不续开：序号未知" };
   for (const [code, text] of Object.entries(want)) assert.equal(observed(F.flashSkipText(code)), text, code);
   for (const code of ["", "brand_new_reason", null, 1]) assert.equal(F.flashSkipText(code), null);
 });
@@ -776,15 +786,15 @@ test("不续开原因：七个代码各一句（0.8.2 的五个是闪购助手�
 test("商品一行：不续开的原因写在细节最前面（认不出的写「不续开：」加原样的代码），不说「等续开」；序号单独给", () => {
   const running = { running: true, paused_reason: null };
   const slot = F.flashProductParts(product("stopped", { skip: "slot_1", position: 1, stock_left: 3 }), running, NOW);
-  assert.deepEqual(slot.detail, ["1 号位，不续开", "库存 3"]);
+  assert.deepEqual(slot.detail, ["不续开：1 号位", "库存 3"]);
   assert.equal(slot.position, 1);
   const odd = F.flashProductParts(product("pending", { skip: "brand_new_reason" }), running, NOW);
   assert.deepEqual(odd.detail, [{ text: "不续开：", code: "brand_new_reason" }]);
   assert.equal(odd.position, null);
   const plain = F.flashProductParts(product("stopped"), running, NOW);
-  assert.deepEqual(plain.detail, ["等闪购续开"], "没有 skip 的照旧");
+  assert.deepEqual(plain.detail, ["等待续开"], "没有 skip 的照旧");
   const off = F.flashProductParts(product("stopped", { enabled: false, skip: "no_stock" }), running, NOW);
-  assert.deepEqual(off.detail, ["没有库存，不续开", "不自动续开"]);
+  assert.deepEqual(off.detail, ["不续开：无库存", "不自动续开"]);
   assert.equal(F.flashProductParts(product("live", { position: -1 }), running, NOW).position, null);
   assert.equal(F.flashProductParts(product("live", { position: 0 }), running, NOW).position, 0);
 });
@@ -808,8 +818,8 @@ test("整张表：标题前写 #序号（不跟标题一起被省略号吃掉）
   const top = rows[0].querySelector(".flash-row-top");
   assert.equal(top.children[0], pos[0], "序号在标题前面");
   assert.ok(!top.children[1].children.includes(pos[0]), "序号不在 .flash-title（会被省略号截掉的那一截）里");
-  assert.equal(rows[1].querySelector(".flash-row-detail").textContent, "续开次数到上限");
-  assert.equal(rows[4].querySelector(".flash-row-detail").textContent, "1 号位，不续开");
+  assert.equal(rows[1].querySelector(".flash-row-detail").textContent, "不续开：已达续开上限");
+  assert.equal(rows[4].querySelector(".flash-row-detail").textContent, "不续开：1 号位");
   const detail = rows[0].querySelector(".flash-row-detail");
   assert.equal(detail.textContent, "不续开：brand_new_reason");
   const code = detail.querySelector(".flash-code");
@@ -947,14 +957,18 @@ test("renderFlashNote：主行进念给读屏听的那一格，详情在外面�
   paint(result("already_running"));
   assert.deepEqual(msgOf(box), { text: "闪购已在运行", tone: "on", detail: [], srOnly: false, open: false }, "没有详情就没有箭头");
   paint(result("cooldown_x"));
-  assert.equal(box.text.textContent, "闪购没有接受：cooldown_x");
-  assert.equal(box.text.querySelector(".flash-code").getAttribute("translate"), "no");
-  paint("与本地服务断开，正在重连——稍候再试。");
-  assert.deepEqual(msgOf(box), { text: "与本地服务断开，正在重连——稍候再试。", tone: null, detail: [], srOnly: false, open: false });
+  assert.deepEqual([box.text.textContent, ...msgOf(box).detail], ["「开始」未被接受", "返回代码：cooldown_x"]);
+  const code = box.detail.querySelector(".flash-code");
+  assert.deepEqual([code.textContent, code.getAttribute("translate")], ["cooldown_x", "no"]);
+  paint(result("cooldown_x"));
+  assert.equal(box.detail.querySelector(".flash-code"), code, "同一句重画：不重建");
+  paint("程序未连接，指令未发送");
+  assert.deepEqual(msgOf(box), { text: "程序未连接，指令未发送", tone: null, detail: [], srOnly: false, open: false });
   assert.equal(box.text.children.length, 0);
   const evil = '<img src=x onerror="alert(1)">';
   paint(result(evil));
-  assert.equal(box.text.querySelector("img"), null, "代码是文字，不是 HTML");
+  assert.equal(box.detail.querySelector(".flash-code").textContent, evil.slice(0, 40));
+  assert.equal(box.detail.querySelector("img"), null, "代码是文字，不是 HTML");
   paint(null);
   assert.equal(msgOf(box), null);
   assert.equal(box.text.textContent, "");

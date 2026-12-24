@@ -6,13 +6,13 @@
 // - 只写观察，不写原因（同第八条的中文规矩）；
 // - 排序：要人看的在前（卡住的、等续开的已停止、待开始、看不准），同一档保持原来的先后；
 // - 未读：error 级、❌ 开头的 warn 级，按 (at_ms, text) 和「已看过」比；打开浮层才记成已看；
-// - 先列 40 行，多的写「还有 N 个」；倒计时、本机时刻的写法；
+// - 先列 40 行，多的写「显示其余 N 个」；倒计时、本机时刻的写法；
 // - 商品标题、记录正文是数据：标题标 translate="no"，正文带 class i18n-data；一律 textContent，不用 innerHTML。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { SAMPLE, NOW, makeFlashDoc, makeEls, product, st, AUTO_RENEW_OFF, autoRenewProduct, rowOf, rowText, helperOf } from "./flash-fixtures.mjs";
+import { SAMPLE, NOW, makeFlashDoc, makeEls, product, st, AUTO_RENEW_OFF, autoRenewProduct, rowOf, rowText, helperOf, alertsRowOf } from "./flash-fixtures.mjs";
 
 const require = createRequire(import.meta.url);
 const F = require("../web/flash.js");
@@ -81,7 +81,7 @@ test("暂停原因：五个代码，认不出的返回 null", () => {
 
 test("商品状态：七个代码，已停止、未开始与手机页同一句（同一句中文只许一种英文）", () => {
   const want = { live: "进行中", between_rounds: "两轮之间", stopped: "已停止", ended_by_user: "已手动结束",
-                 pending: "待开始", unknown: "暂时看不准", no_sale: "没有闪购" };
+                 pending: "待开始", unknown: "状态未知", no_sale: "没有闪购" };
   for (const [code, text] of Object.entries(want)) assert.equal(F.flashStateText(code), text, code);
   assert.equal(F.flashStateText("paused_by_tiktok"), null);
   assert.equal(F.flashStateTone("stopped"), "stop");
@@ -90,9 +90,9 @@ test("商品状态：七个代码，已停止、未开始与手机页同一句�
 });
 
 test("记录级别：error 八角、warn 三角、info ⓘ；认不出的按 info", () => {
-  assert.deepEqual(F.flashLevel("error"), { level: "error", icon: "octagon", label: "要处理" });
+  assert.deepEqual(F.flashLevel("error"), { level: "error", icon: "octagon", label: "需处理" });
   assert.deepEqual(F.flashLevel("warn"), { level: "warn", icon: "warn", label: "提醒" });
-  assert.deepEqual(F.flashLevel("info"), { level: "info", icon: "info", label: "说明" });
+  assert.deepEqual(F.flashLevel("info"), { level: "info", icon: "info", label: "信息" });
   assert.deepEqual(F.flashLevel("debug"), F.flashLevel("info"));
 });
 
@@ -107,8 +107,8 @@ test("倒计时：不到 1 小时 m:ss，到 1 小时 h:mm:ss，已经过了、�
   assert.equal(F.flashCountdown(3600000 + 61000), "1:01:01");
   assert.equal(F.flashCountdown(-5000), "0:00");
   assert.equal(F.flashCountdown(NaN), "0:00");
-  assert.equal(F.flashCountdownText("ends", NOW + 261000, NOW), "还剩 4:21");
-  assert.equal(F.flashCountdownText("next", NOW + 61000, NOW), "1:01 后开始下一轮");
+  assert.equal(F.flashCountdownText("ends", NOW + 261000, NOW), "剩余 4:21");
+  assert.equal(F.flashCountdownText("next", NOW + 61000, NOW), "1:01 后下一轮");
 });
 
 test("本机时刻 HH:MM:SS（24 小时制、补零）；null、不是数写 --:--:--", () => {
@@ -299,49 +299,41 @@ test("排序（同后端 app/flash_sale.py 的 _rank）：卡住的 → 待开�
                                                 "no_sale", "ended_by_user"]);
 });
 
-test("摘要：共几个商品，各状态的数量，只列不为 0 的，先后同排序", () => {
+test("商品的分项：各状态的数量，只列不为 0 的，先后同排序", () => {
   assert.equal(F.flashSummary(SAMPLE.products),
-               "共 9 个商品：已停止 1 · 待开始 1 · 看不准 1 · 进行中 3 · 两轮之间 1 · 没有闪购 1 · 已手动结束 1");
-  assert.equal(F.flashSummary([product("live"), product("mystery")]), "共 2 个商品：进行中 1 · 其他 1");
+               "已停止 1 · 待开始 1 · 状态未知 1 · 进行中 3 · 两轮之间 1 · 没有闪购 1 · 已手动结束 1");
+  assert.equal(F.flashSummary([product("live"), product("mystery")]), "进行中 1 · 其他 1");
   assert.equal(F.flashSummary([]), "");
   assert.equal(F.flashSummary(null), "");
-  // 后端的 products_total 比列表长（超出 300 个被截掉）：总数按它写，末尾「未列出 n」，各项加起来是总数
-  assert.equal(F.flashSummary([product("live"), product("stopped")], 310), "共 310 个商品：已停止 1 · 进行中 1 · 未列出 308");
+  // 后端的 products_total 比列表长（超出 300 个被截掉）：末尾「未列出 n」，各项加起来是总数
+  assert.equal(F.flashSummary([product("live"), product("stopped")], 310), "已停止 1 · 进行中 1 · 未列出 308");
   assert.equal(F.flashSummary(SAMPLE.products, SAMPLE.products_total), F.flashSummary(SAMPLE.products), "没截过：同不带总数");
-  assert.equal(F.flashSummary([product("live")], 0), "共 1 个商品：进行中 1", "总数比列表短不算数");
-  assert.equal(F.flashSummary([product("live")], "9"), "共 9 个商品：进行中 1 · 未列出 8");
-  assert.equal(F.flashSummary([product("live")], true), "共 1 个商品：进行中 1", "true 不当数字");
+  assert.equal(F.flashSummary([product("live")], 0), "进行中 1", "总数比列表短不算数");
+  assert.equal(F.flashSummary([product("live")], "9"), "进行中 1 · 未列出 8");
+  assert.equal(F.flashSummary([product("live")], true), "进行中 1", "true 不当数字");
 });
 
-test("摘要只在段与段之间折行：每段一个 .flash-summary-part（第一段带着「共 n 个商品：」），段之间是「 · 」", () => {
-  // 截图（2026-10-28）：440px 的浮层里摘要会从「两轮之间 1」「没有闪购 1」「已手动结束 1」中间折开。
-  // 每段一个 inline-block（样式见下一条）：放不下时整段换到下一行，一段比一行还宽时才在段里折
-  const PARTS = ["已停止 1", "待开始 1", "看不准 1", "进行中 3", "两轮之间 1", "没有闪购 1", "已手动结束 1"];
-  assert.deepEqual(F.flashSummaryParts(SAMPLE.products), { lead: "共 9 个商品：", parts: PARTS });
-  assert.deepEqual(F.flashSummaryParts([product("live")], 310), { lead: "共 310 个商品：", parts: ["进行中 1", "未列出 309"] });
+test("「商品　9」：一行只写总数，没有圆点、没有箭头；各状态几个在悬停和读屏里", () => {
+  const PARTS = ["已停止 1", "待开始 1", "状态未知 1", "进行中 3", "两轮之间 1", "没有闪购 1", "已手动结束 1"];
+  assert.deepEqual(F.flashSummaryParts(SAMPLE.products), { count: 9, parts: PARTS });
+  assert.deepEqual(F.flashSummaryParts([product("live")], 310), { count: 310, parts: ["进行中 1", "未列出 309"] });
   assert.equal(F.flashSummaryParts([]), null);
   assert.equal(F.flashSummaryParts(null, 0), null);
   const doc = makeFlashDoc();
   const els = makeEls(doc);
   F.renderFlashPanel(doc, els, SAMPLE, { now: NOW });
-  const spans = els.summary.children;
-  assert.deepEqual(spans.map((el) => el.className), PARTS.map(() => "flash-summary-part"));
-  assert.deepEqual(spans.map((el) => el.textContent), ["共 9 个商品：" + PARTS[0], ...PARTS.slice(1)]);
-  assert.equal(els.summary.textContent, F.flashSummary(SAMPLE.products), "拼起来还是同一句");
+  const row = els.summary.children[0];
+  assert.deepEqual(rowOf(row), { name: "商品", value: "9", tone: "", detail: "", open: null });
+  assert.ok(row.classList.contains("flash-plain"), "没有圆点");
+  assert.deepEqual([row.getAttribute("title"), row.getAttribute("aria-label")], [PARTS.join(" · "), PARTS.join(" · ")]);
+  assert.equal(PARTS.join(" · "), F.flashSummary(SAMPLE.products), "拼起来还是同一句");
   assert.ok(visible(els.summary));
-  // 重画不叠：再画一次还是这几段；没有商品时清空、藏起来
+  // 重画不叠：再画一次还是这一行；没有商品时清空、藏起来
   F.renderFlashPanel(doc, els, SAMPLE, { now: NOW });
-  assert.equal(els.summary.children.length, PARTS.length);
+  assert.equal(els.summary.children.length, 1);
   F.renderFlashPanel(doc, els, st({ products: [], products_total: 0 }), { now: NOW });
   assert.equal(els.summary.textContent, "");
   assert.ok(!visible(els.summary));
-});
-
-test("样式：摘要的每一段是 inline-block（style.css .flash-summary-part）", () => {
-  const css = readFileSync(new URL("../web/style.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const m = /\n\.flash-summary-part \{([^}]*)\}/.exec(css);
-  assert.ok(m, "style.css 里要有 .flash-summary-part");
-  assert.match(m[1], /display: inline-block/);
 });
 
 test("不自动续开：checked 为准，没有或读不出才看 enabled（闪购助手 0.10.0 起 enabled 不再等于面板上的勾）", () => {
@@ -387,9 +379,9 @@ test("checked 不碰卡住和等续开：只认 enabled", () => {
   // 反过来 checked=false、enabled=true：两条规则各说各的，等续开照旧
   const odd = product("stopped", { checked: false, enabled: true });
   assert.equal(F.flashWaitingRenewal(odd, running), true);
-  assert.deepEqual(F.flashProductParts(odd, running, NOW).detail, ["等闪购续开", "不自动续开"]);
+  assert.deepEqual(F.flashProductParts(odd, running, NOW).detail, ["等待续开", "不自动续开"]);
   const stuck = product("stopped", { checked: false, enabled: true, stuck: true });
-  assert.deepEqual(F.flashProductParts(stuck, running, NOW).detail, ["停了超过 1 分钟", "不自动续开"]);
+  assert.deepEqual(F.flashProductParts(stuck, running, NOW).detail, ["停止超过 1 分钟", "不自动续开"]);
 });
 
 test("商品一行的细节：卡住 / 等续开、倒计时、第几轮、库存、续开次数、不自动续开", () => {
@@ -400,9 +392,9 @@ test("商品一行的细节：卡住 / 等续开、倒计时、第几轮、库�
   const next = F.flashProductParts(SAMPLE.products[1], SAMPLE, NOW);
   assert.deepEqual(next.detail[0], { countdown: "next", at: SAMPLE.products[1].next_ms });
   const stuck = F.flashProductParts(SAMPLE.products[2], SAMPLE, NOW);
-  assert.deepEqual(stuck.detail, ["停了超过 1 分钟", "第 2 轮", "库存 30/30", "续开 3 次"]);
+  assert.deepEqual(stuck.detail, ["停止超过 1 分钟", "第 2 轮", "库存 30/30", "续开 3 次"]);
   const waiting = F.flashProductParts(product("stopped"), { running: true, paused_reason: null }, NOW);
-  assert.deepEqual(waiting.detail, ["等闪购续开"]);
+  assert.deepEqual(waiting.detail, ["等待续开"]);
   // 同后端 stuck_candidate：enabled 只认 true。读不出（null）的后端永远不算卡住，这里也不说「等续开」
   assert.deepEqual(F.flashProductParts(product("stopped", { enabled: null }), { running: true, paused_reason: null }, NOW).detail, []);
   assert.equal(F.flashWaitingRenewal(product("stopped", { enabled: null }), { running: true, paused_reason: null }), false);
@@ -417,15 +409,15 @@ test("商品一行的细节：卡住 / 等续开、倒计时、第几轮、库�
   assert.deepEqual(bools.detail, ["续开 2 次"], "true / false 不当数字");
 });
 
-test("先列 40 行，多的写「还有 N 个」，点开全列", () => {
+test("先列 40 行，多的写「显示其余 N 个」，点开全列", () => {
   assert.equal(F.FLASH_ROWS, 40);
   assert.deepEqual(F.flashRowsToShow(9, false), { shown: 9, more: 0 });
   assert.deepEqual(F.flashRowsToShow(40, false), { shown: 40, more: 0 });
   assert.deepEqual(F.flashRowsToShow(41, false), { shown: 40, more: 1 });
   assert.deepEqual(F.flashRowsToShow(300, false), { shown: 40, more: 260 });
   assert.deepEqual(F.flashRowsToShow(300, true), { shown: 300, more: 0 });
-  assert.equal(F.flashMoreText(1), "还有 1 个");
-  assert.equal(F.flashMoreText(260), "还有 260 个");
+  assert.equal(F.flashMoreText(1), "显示其余 1 个");
+  assert.equal(F.flashMoreText(260), "显示其余 260 个");
 });
 
 test("最近记录：新的在上，平时最后 5 条，再加上更早的、没看过的问题记录（不然按钮变了色却找不到是哪条）", () => {
@@ -455,7 +447,7 @@ test("整张浮层：胶囊、几行状态、摘要、商品行、记录、版�
     { name: "已停止的商品", value: "1 个 · 超过 1 分钟", tone: "warn", detail: "", open: null },
     { name: "控制功能", value: "需要更新", tone: "warn", open: false,        // 样例的版本是 0.7.2
       detail: "从这里开始、停止闪购，需要闪购助手 0.8.0 或更高版本。\n更新前，在专用 Chrome 的闪购面板中操作。" }]);
-  assert.ok(visible(els.summary) && els.summary.textContent.startsWith("共 9 个商品："));
+  assert.ok(visible(els.summary) && rowOf(els.summary).value === "9");
   const rows = els.products.children;
   assert.equal(rows.length, 9);
   assert.equal(rows[0].getAttribute("data-state"), "stop");
@@ -464,7 +456,7 @@ test("整张浮层：胶囊、几行状态、摘要、商品行、记录、版�
   assert.equal(title.children[0].getAttribute("translate"), "no");
   assert.equal(title.children[0].textContent, "Calm Gel Mask x4 (Fictional)");
   assert.equal(rows[0].querySelector(".flash-pill").textContent, "已停止");
-  assert.equal(rows[0].querySelector(".flash-row-detail").textContent, "停了超过 1 分钟 · 第 2 轮 · 库存 30/30 · 续开 3 次");
+  assert.equal(rows[0].querySelector(".flash-row-detail").textContent, "停止超过 1 分钟 · 第 2 轮 · 库存 30/30 · 续开 3 次");
   assert.ok(!visible(els.more));
   const alerts = els.alerts.children;
   assert.equal(alerts.length, 6, "最后 5 条，加上更早的那条没看过的 ❌");
@@ -478,7 +470,7 @@ test("整张浮层：胶囊、几行状态、摘要、商品行、记录、版�
   const x = alerts[5];
   assert.ok(x.classList.contains("new") && x.getAttribute("data-level") === "warn");
   assert.equal(x.querySelector(".flash-lv").getAttribute("aria-label"), "提醒");
-  assert.ok(visible(els.alertsTitle));
+  assert.deepEqual(alertsRowOf(els), { value: "1 个新问题", tone: "warn", open: true });
   assert.equal(els.version.textContent, "版本 0.7.2");
   assert.equal(countdowns.length, 4, "三个进行中 + 一个两轮之间");
   assert.ok(countdowns.every((c) => c.el.classList.contains("flash-countdown")));
@@ -490,22 +482,22 @@ test("倒计时每秒只改字：flashTick 改的就是画出来的那几个 spa
   const p = product("live", { ends_ms: NOW + 65000 });
   const countdowns = F.renderFlashPanel(doc, els, st({ products: [p], attention: [] }), { now: NOW });
   const span = els.products.querySelector(".flash-countdown");
-  assert.equal(span.textContent, "还剩 1:05");
+  assert.equal(span.textContent, "剩余 1:05");
   F.flashTick(countdowns, NOW + 1000);
-  assert.equal(span.textContent, "还剩 1:04");
+  assert.equal(span.textContent, "剩余 1:04");
   F.flashTick(countdowns, NOW + 70000);
-  assert.equal(span.textContent, "还剩 0:00");
+  assert.equal(span.textContent, "剩余 0:00");
   F.flashTick(undefined, NOW);
 });
 
-test("45 个商品：先列 40 行，「还有 5 个」露出；点开后全列", () => {
+test("45 个商品：先列 40 行，「显示其余 5 个」露出；点开后全列", () => {
   const doc = makeFlashDoc();
   const els = makeEls(doc);
   const many = st({ attention: [], products: Array.from({ length: 45 }, (_, i) => product("live", { id: "p" + i })) });
   F.renderFlashPanel(doc, els, many, { now: NOW });
   assert.equal(els.products.children.length, 40);
   assert.ok(visible(els.more));
-  assert.equal(els.more.textContent, "还有 5 个");
+  assert.equal(els.more.textContent, "显示其余 5 个");
   F.renderFlashPanel(doc, els, many, { now: NOW, expanded: true });
   assert.equal(els.products.children.length, 45);
   assert.ok(!visible(els.more));
@@ -546,7 +538,7 @@ test("陈旧：商品表整体加 stale（样式换成次要文字色）；连�
   assert.deepEqual([helperOf(els).value, helperOf(els).tone], ["状态未更新", "warn"]);
   F.renderFlashPanel(doc, els, { conn: "unreachable", products: [], alerts: [], attention: [] }, { now: NOW });
   assert.ok(!els.products.classList.contains("stale"));
-  assert.ok(!visible(els.products) && !visible(els.summary) && !visible(els.alerts) && !visible(els.alertsTitle));
+  assert.ok(!visible(els.products) && !visible(els.summary) && alertsRowOf(els) === null);
   assert.equal(els.state.textContent, "未运行");
   assert.deepEqual([helperOf(els).value, helperOf(els).tone], ["未运行", ""]);
   assert.deepEqual(texts(els.detail), []);

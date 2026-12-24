@@ -2,7 +2,7 @@
 // 纯函数、渲染函数用 web/flash.js 本身。别的闪购前端测试看 tests/flash*.test.mjs、tests/home-flash-tile.test.mjs，这里只补它们没钉的四件：
 //
 //   1. 闪购的面板、首页卡片的展开区、顶栏小格里，能动手的只有「开始」「停止」「继续」「打开闪购助手」：
-//      连 web/index.html 里静态写着的也查，也查 web/flash.js 渲染出来的节点；别的只许是看的（展开收起、「还有 N 个」）
+//      连 web/index.html 里静态写着的也查，也查 web/flash.js 渲染出来的节点；别的只许是看的（展开收起、「显示其余 N 个」）
 //      和本程序自己的「停止时提醒」开关（只管本程序要不要出提示，不碰闪购助手）。
 //      （静态那几条是按 HTML 文本和 flash.js 源码查的字样检查，挡不住存心绕的；渲染那条是真的把节点画出来再数。）
 //   2. 只有截止时间（cutoff_ms）、没有批准在等时，顶栏小格和首页卡片都不变成「需处理」。
@@ -24,10 +24,10 @@ const F = require("../web/flash.js");
 const SCOPE_ROOTS = ["flash-btn", "flash-tile-card", "flash-cell"];
 // 替人按闪购助手上的按钮：开始、停止、继续，和「打开闪购助手」（文字按钮、标题行里的图标、首页的图标是同一个动作）
 const ACTION_IDS = ["flash-start", "flash-stop", "flash-resume", "flash-open", "flash-open-icon", "flash-open-home"];
-// 只管本程序自己的显示：顶栏小格、卡片按钮（展开收起）、标题行的箭头、「还有 N 个」、展开详情的几颗箭头（web/detail.js）。打开时会发 flash_find：后端只看文件系统
+// 只管本程序自己的显示：顶栏小格、卡片按钮（展开收起）、标题行的箭头、「显示其余 N 个」、展开详情的几颗箭头（web/detail.js）。打开时会发 flash_find：后端只看文件系统
 // 再找一次闪购助手装在哪，不连 9334、不拉起（app/pipeline_flash.py 的 _flash_find）
 const VIEW_ONLY_IDS = ["flash-btn", "flash-tile", "flash-toggle", "flash-more", "flash-helper-more", "flash-remind-more",
-                       "flash-ctl-note-more", "flash-note-more", "flash-desc-more"];
+                       "flash-ctl-note-more", "flash-note-more", "flash-desc-more", "flash-alerts-more"];
 // 本程序自己的设置：闪购停摆时要不要在窗口顶部出一条提醒（发 set_flash_remind，不发 flash_control）
 const OWN_SETTING_IDS = ["flash-remind-toggle"];
 const ALLOWED_IDS = [...ACTION_IDS, ...VIEW_ONLY_IDS, ...OWN_SETTING_IDS];
@@ -139,7 +139,7 @@ test("1d 源码：web/flash.js 里不造按钮、链接、输入（字样检查�
   assert.ok(!MAKES_CONTROL.test('var s = flashEl(doc, "span", "button");'), "span 不算，第三个参数是类名");
 });
 
-test("1d 渲染：各种状态下把闪购面板画出来，里面（除了页面上本来就有的「还有 N 个」、展开详情的箭头）一个按钮、链接、输入、点击处理都没有", () => {
+test("1d 渲染：各种状态下把闪购面板画出来，里面（除了页面上本来就有的「显示其余 N 个」、展开详情的箭头）一个按钮、链接、输入、点击处理都没有", () => {
   const NOW = Date.UTC(2026, 9, 27, 21, 36, 10);
   const base = (extra = {}) => st(Object.assign({ attention: [], alerts: [], stuck_count: 0 }, extra));
   const states = {
@@ -230,8 +230,8 @@ for (const lang of ["zh", "en"]) {
       assert.ok(hiddenNow(page, "flash-panel"), "前提：闪购面板是关着的");
       assert.deepEqual(isAttn(page), NOT_ATTN, "前提：一开始是平静的");
       const lines = [T("正在打开闪购助手…", "Opening Flash Sale Helper…"),
-                     T("闪购助手没能打开：专用 Chrome 起不来。", "Flash Sale Helper didn’t open: the dedicated Chrome wouldn’t start."),
-                     T("闪购助手已经开着。", "Flash Sale Helper is already open.")];
+                     T("无法打开闪购助手", "Couldn’t open Flash Sale Helper"),
+                     T("闪购助手已打开", "Flash Sale Helper is open")];
       for (const text of lines) {
         page.push({ type: "notice", text, where: "flash" });
         assert.equal(page.el("flash-note").textContent, text, "句子写进了闪购面板里那一行（只是没人看）");

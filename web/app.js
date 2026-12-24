@@ -1674,7 +1674,11 @@
         // 字幕记录行的按钮（导出、打开文件夹）：同一句话也写在按钮下面，页脚常常不在视野里
         if (msg.text && msg.where === "transcripts") showTranscriptStatus(msg.text);
         // 「打开闪购助手」没打开、内置拉起的进度和结果：写在闪购浮层里，点的人正看着那儿
-        if (msg.text && msg.where === "flash") showFlashNote(msg.text);
+        // 第一行是主行，换行以后是详情；tone 是圆点的颜色（同 web/detail.js，没有这个键就不画圆点）
+        if (msg.text && msg.where === "flash") {
+          var said = String(msg.text).split("\n");
+          showFlashNote({ text: said[0], tone: msg.tone, detail: said.slice(1) });
+        }
         break;
       // 点「重译」没有开始或没成功：话显示在被点的那条字幕旁边（不是页脚那一行）
       case "retranslate_note":
@@ -4048,6 +4052,9 @@
   var DISMISSABLE_INCIDENTS = ["session:clock_gap", "login-unreadable", "session:crash_resumed", "session:crash_restart", "api_probe",
                                 "flash:self_stopped", "flash:gone", "flash:failing", "flash:dialog"];
 
+  // 闪购那四条：句尾一颗「查看」，打开闪购那一格，原因和怎么恢复都在那里的对应行里
+  var FLASH_INCIDENTS = ["flash:self_stopped", "flash:gone", "flash:failing", "flash:dialog"];
+
   function renderIncident(msg) {
     if (!msg || !msg.id) return;
     if (msg.level === "clear") {
@@ -4084,6 +4091,15 @@
     btn.className = cls;
     btn.textContent = L("再查一次", "Check Again");
     btn.addEventListener("click", function () { sendRecheck(false); });
+    return btn;
+  }
+
+  function flashViewButton() {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn small incident-view";
+    btn.textContent = L("查看", "View");
+    btn.addEventListener("click", function () { openFlashPanel(); });
     return btn;
   }
 
@@ -4221,6 +4237,7 @@
       setIconText(row, barIconFor(level), text);
       foldIncident(row.lastChild, k, incidents[k], text);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
+      if (FLASH_INCIDENTS.indexOf(k) !== -1) row.lastChild.appendChild(flashViewButton());
       if (DISMISSABLE_INCIDENTS.indexOf(k) !== -1) {
         row.classList.add("dismissible");
         var closeBtn = document.createElement("button");
@@ -5118,16 +5135,26 @@
     summary: document.getElementById("flash-summary"),
     products: document.getElementById("flash-products"),
     more: flashMore,
-    alertsTitle: document.getElementById("flash-alerts-title"),
+    alertsTitle: document.getElementById("flash-alerts-title"),   // 「最近记录」那一行（flash.js renderFlashAlertsRow）
+    alertsLamp: document.getElementById("flash-alerts-lamp"),
+    alertsSr: document.getElementById("flash-alerts-sr"),
+    alertsNew: document.getElementById("flash-alerts-new"),
+    alertsMore: document.getElementById("flash-alerts-more"),
     alerts: document.getElementById("flash-alerts"),
     version: document.getElementById("flash-version"),
   };
   var flashState = null;          // 最近一份状态；null = hello 里没有这个键（没装闪购助手），按钮整颗不出现
-  var flashExpanded = false;      // 「还有 N 个」点开了；浮层关上时收回
+  var flashExpanded = false;      // 「显示其余 N 个」点开了；浮层关上时收回
   // 浮层开着时 = 打开那一刻之前的「已看过」（可能是 null：什么都没看过）；关着时是 undefined。
   // 打开即算看过（用户 10-27 定，按钮马上恢复原色），但浮层里还得照打开前的算：让按钮变色的那条问题记录可能比
   // 最后 5 条早，按打开后的「已看过」算它就既不加粗、也不在列表里了
   var flashSeenAtOpen;
+  // 「最近记录」他自己点过箭头：这一次打开期间不再替他展开。关上这一格时忘掉（连同展开着没有），下次打开重新算
+  var flashAlertsTouched = false;
+  function forgetFlashAlerts() {
+    flashAlertsTouched = false;
+    details.forget("flash:alerts");
+  }
   var flashCountdowns = [];       // 最近一次画出来的倒计时 span，flashTick 每秒只改它们的字
   // 看过的问题记录：打开浮层时记下，存 localStorage。存不了（隐私模式等）就只在这一页记着——lsGet / lsSet 自己包了 try/catch
   var FLASH_SEEN_KEY = "flashSeen";
@@ -5194,7 +5221,8 @@
     if (flashPanel) {
       var shown = flashSeenAtOpen !== undefined ? flashUnread(flashState.alerts, flashSeenAtOpen) : unread;
       flashCountdowns = renderFlashPanel(document, flashEls, flashState,
-                                         { now: Date.now(), expanded: flashExpanded, unread: shown, gated: flashStartGated, details: details });
+                                         { now: Date.now(), expanded: flashExpanded, unread: shown, gated: flashStartGated, details: details,
+                                           alertsTouched: flashAlertsTouched, onAlertsToggle: function () { flashAlertsTouched = true; } });
       // 那一格标题行平静（运行中）时写「运行中 · 进行中 N」（小格上已有这个数）；需处理、暂停、未运行照旧是 flash.js 的词
       if (flashEls.state && flashEls.state.getAttribute("data-tone") === "ok") {
         var ongoing = flashCount("live");
@@ -5245,7 +5273,7 @@
       else delete flashCtlEls.start.dataset.confirm;
     }
     // 按下的那颗变成不能点（发送中）或藏起来（开始运行了，换成停止）时，焦点挪到这一排本身（#flash-ctl 带
-    // tabindex="-1"），不滚动：键盘和读屏的人不会掉出浮层、掉回页面开头（同「还有 N 个」挪到商品列表的做法）。
+    // tabindex="-1"），不滚动：键盘和读屏的人不会掉出浮层、掉回页面开头（同「显示其余 N 个」挪到商品列表的做法）。
     // 只看重画前焦点在哪：真浏览器里按钮一禁用，焦点就可能已经回到 body
     var ctlBtns = [flashCtlEls.start, flashCtlEls.stop, flashCtlEls.resume];
     if (flashCtl && ctlBtns.indexOf(had) >= 0 && (had.disabled || had.classList.contains("hidden")) &&
@@ -5309,7 +5337,7 @@
     lsSet(FLASH_SEEN_KEY, JSON.stringify(next));
   }
 
-  // line：纯文字，或 flashResultLine 给的那种（主行、圆点、详情）。action：这句是哪个动作的结果
+  // line：flashResultLine 给的那种（主行、圆点、详情）。action：这句是哪个动作的结果
   function showFlashNote(line, action) {
     renderFlashNote(document, flashNote, line, details);
     flashNoteAction = action || null;
@@ -5320,8 +5348,8 @@
     renderFlashNote(document, flashNote, null, details);
   }
   function showFlashOffline() {
-    showFlashNote(L("与本地服务断开，正在重连——稍候再试。",
-                    "Lost connection to the local service. Reconnecting… Try again in a moment."));
+    showFlashNote({ text: L("程序未连接，指令未发送", "App not connected. Command not sent."), tone: "fail",
+                    detail: [L("正在重新连接，连接后重试。", "Reconnecting. Try again once connected.")] });
   }
 
   function flashDisarm() {
@@ -5374,17 +5402,19 @@
   // 打开（手上的动作）：算看过、发 flash_find
   function flashMarkOpened() {
     flashSeenAtOpen = flashSeen;
+    flashAlertsTouched = false;   // 马上要记成看过：有没看过的问题就展开，哪怕他刚才收起过
     markFlashSeen();
     flashResultUnseen = false;
     paintFlash();
     send({ type: "flash_find" });
   }
-  // 关上（手上的动作）：收掉那句结果、「开始」的武装作废、「还有 N 个」收回
+  // 关上（手上的动作）：收掉那句结果、「开始」的武装作废、「显示其余 N 个」收回
   function flashMarkClosed() {
     clearFlashNote();
     flashDisarm();                // 关上：「开始」的武装作废，下次打开从第一下算
     flashExpanded = false;
     flashSeenAtOpen = undefined;
+    forgetFlashAlerts();
     paintFlash();
   }
   // 只切显示：开没开、整格在不在、小格的 aria-expanded、箭头的字
@@ -5421,6 +5451,7 @@
     syncFlashShown();
     flashExpanded = false;
     flashSeenAtOpen = undefined;
+    forgetFlashAlerts();
   }
 
   if (flashBtn && flashPanel) {
@@ -5436,7 +5467,7 @@
   }
   if (flashMore) {
     flashMore.addEventListener("click", function () {
-      // 点开以后「还有 N 个」自己藏起来（flash.js renderFlashPanel）：焦点要是在它身上，挪到商品列表上
+      // 点开以后「显示其余 N 个」自己藏起来（flash.js renderFlashPanel）：焦点要是在它身上，挪到商品列表上
       // （#flash-products 带 tabindex="-1"，重画时它本身不换、只换里面的行），键盘和读屏的人不会掉回页面开头。
       // 不滚动：新列出来的第 41 行就在按钮原来的位置
       var hadFocus = document.activeElement === flashMore;
@@ -6226,7 +6257,7 @@
   // style.css「首页：模块卡片」按窗口宽度换成 order 和展开区左上 / 右上的直角；四张时 .tiles 带 n4。不量任何东西。
   // 卡片只开合页面上的东西、不发指令，不进断线置灰的名单（断线时照样能点开看）。
   // 闪购卡片：选中 = 以前首页打开闪购整列面板那一下（flashMarkOpened：算看过、发 flash_find）；收起（再点一次、或换成别的卡片）
-  // = 关上那一下（flashMarkClosed：收掉那句结果、「开始」的武装作废、「还有 N 个」收回）
+  // = 关上那一下（flashMarkClosed：收掉那句结果、「开始」的武装作废、「显示其余 N 个」收回）
   var TILES = [
     { key: "captions", card: engineCard, tile: engineHead, area: engineBody },
     { key: "guard", card: guardCard, tile: guardHead, area: guardBodyEl },

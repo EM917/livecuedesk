@@ -59,7 +59,7 @@ test("页面状态、暂停原因、商品状态的英文", () => {
   assert.deepEqual(F.flashPausedDetail("error"), ["Flash Sale paused after too many failures in a row.",
     "Open the Flash Sale panel in the dedicated Chrome to see recent failures."]);
   const states = { live: "Ongoing", between_rounds: "Between rounds", stopped: "Stopped", ended_by_user: "Ended manually",
-                   pending: "Ready to start", unknown: "Unclear for now", no_sale: "No flash sale" };
+                   pending: "Ready to start", unknown: "Status unknown", no_sale: "No flash sale" };
   for (const [code, text] of Object.entries(states)) assert.equal(F.flashStateText(code), text);
   for (const code of ["no_page", "login_required", "loading", "no_list", "captcha", "error"]) { english(F.flashPageText(code)); F.flashPageDetail(code).forEach(english); }
   for (const code of ["not_started", "awaiting_approval", "user_interaction", "captcha", "error"]) {
@@ -123,36 +123,34 @@ test("checked 不碰卡住和等续开：英文同样只认 enabled", () => {
   assert.equal(F.flashWaitingRenewal(quiet, running), false);
   assert.deepEqual(F.flashProductParts(quiet, running, NOW).detail, []);
   const odd = product("stopped", { checked: false, enabled: true });
-  assert.deepEqual(F.flashProductParts(odd, running, NOW).detail, ["Waiting for Flash Sale to renew", "Auto-renew off"]);
+  assert.deepEqual(F.flashProductParts(odd, running, NOW).detail, ["Waiting to renew", "Auto-renew off"]);
 });
 
 test("商品行和摘要：倒计时、轮次、库存、续开次数分单复数", () => {
   assert.equal(F.flashCountdownText("ends", NOW + 261000, NOW), "4:21 left");
   assert.equal(F.flashCountdownText("next", NOW + 61000, NOW), "Next round in 1:01");
   assert.deepEqual(F.flashProductParts(SAMPLE.products[2], SAMPLE, NOW).detail,
-                   ["Stopped for over 1 min", "Round 2", "30 of 30 in stock", "Renewed 3 times"]);
+                   ["Stopped over 1 min", "Round 2", "30 of 30 in stock", "Renewed 3 times"]);
   assert.deepEqual(F.flashProductParts(product("stopped", { renewals: 1, stock_left: 4 }), { running: true }, NOW).detail,
-                   ["Waiting for Flash Sale to renew", "4 in stock", "Renewed once"]);
+                   ["Waiting to renew", "4 in stock", "Renewed once"]);
   assert.deepEqual(F.flashProductParts(product("stopped", { enabled: false }), {}, NOW).detail, ["Auto-renew off"]);
   assert.equal(F.flashSummary(SAMPLE.products),
-               "9 products: 1 stopped · 1 ready to start · 1 unclear · 3 ongoing · 1 between rounds · " +
+               "1 stopped · 1 ready to start · 1 status unknown · 3 ongoing · 1 between rounds · " +
                "1 with no flash sale · 1 ended manually");
-  assert.equal(F.flashSummary([product("live")]), "1 product: 1 ongoing");
-  // 每段一个 .flash-summary-part：440px 的浮层放不下时不把 "1 between rounds" 从中间折开（截图 2026-10-28）
-  assert.deepEqual(F.flashSummaryParts(SAMPLE.products), { lead: "9 products: ", parts: ["1 stopped", "1 ready to start",
-    "1 unclear", "3 ongoing", "1 between rounds", "1 with no flash sale", "1 ended manually"] });
-  assert.deepEqual(F.flashSummaryParts([product("live")]), { lead: "1 product: ", parts: ["1 ongoing"] });
+  assert.equal(F.flashSummary([product("live")]), "1 ongoing");
+  assert.deepEqual(F.flashSummaryParts(SAMPLE.products), { count: 9, parts: ["1 stopped", "1 ready to start",
+    "1 status unknown", "3 ongoing", "1 between rounds", "1 with no flash sale", "1 ended manually"] });
+  assert.deepEqual(F.flashSummaryParts([product("live")]), { count: 1, parts: ["1 ongoing"] });
   const sdoc = makeFlashDoc();
   const sels = makeEls(sdoc);
   F.renderFlashPanel(sdoc, sels, SAMPLE, { now: NOW });
-  assert.deepEqual(sels.summary.children.map((el) => el.textContent),
-                   ["9 products: 1 stopped", "1 ready to start", "1 unclear", "3 ongoing", "1 between rounds",
-                    "1 with no flash sale", "1 ended manually"]);
-  assert.equal(sels.summary.textContent, F.flashSummary(SAMPLE.products));
-  assert.equal(F.flashSummary([product("live"), product("odd")]), "2 products: 1 ongoing · 1 other");
-  assert.equal(F.flashSummary([product("live"), product("stopped")], 310), "310 products: 1 stopped · 1 ongoing · 308 not listed");
-  assert.equal(F.flashMoreText(1), "1 more");
-  assert.equal(F.flashMoreText(260), "260 more");
+  assert.equal(rowText(sels.summary), "Products: 9");
+  const row = sels.summary.children[0];
+  assert.deepEqual([row.getAttribute("title"), row.getAttribute("aria-label")], [F.flashSummary(SAMPLE.products), F.flashSummary(SAMPLE.products)]);
+  assert.equal(F.flashSummary([product("live"), product("odd")]), "1 ongoing · 1 other");
+  assert.equal(F.flashSummary([product("live"), product("stopped")], 310), "1 stopped · 1 ongoing · 308 not listed");
+  assert.equal(F.flashMoreText(1), "Show 1 More");
+  assert.equal(F.flashMoreText(260), "Show 260 More");
 });
 
 test("整张浮层画出来的字：除了数据区（标题 translate=no、记录正文 i18n-data）一个中文都没有", () => {

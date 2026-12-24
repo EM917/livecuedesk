@@ -917,11 +917,20 @@
               </div>
               <div id="flash-note-detail" class="dtl-body hidden"></div>
             </div>
-            <p id="flash-summary" class="flash-summary hidden"></p>
+            <!-- 最近记录：排在商品前面（商品多时最底下看不到）。没有没看过的问题时收着，有就展开、写「N 个新问题」（flash.js renderFlashAlertsRow） -->
+            <div id="flash-alerts-title" class="ln hidden">
+              <div class="ln-head">
+                <span id="flash-alerts-lamp" class="lamp" aria-hidden="true"></span>
+                <span class="ln-name" role="heading" aria-level="3" data-en="Recent Activity">最近记录</span><span id="flash-alerts-sr" class="sr-only"></span>
+                <span id="flash-alerts-new" class="ln-value"></span>
+                <button id="flash-alerts-more" class="dtl-btn" type="button" aria-expanded="false" aria-controls="flash-alerts"
+                        aria-label="详情：最近记录" data-en-aria-label="Details: Recent Activity"></button>
+              </div>
+              <ol id="flash-alerts" class="flash-alerts dtl-body hidden"></ol>
+            </div>
+            <div id="flash-summary" class="flash-summary hidden"></div>
             <ul id="flash-products" class="flash-products hidden" tabindex="-1"></ul>
             <button id="flash-more" class="btn small flash-more hidden" type="button"></button>
-            <p id="flash-alerts-title" class="flash-sub hidden" role="heading" aria-level="3" data-en="Recent Activity">最近记录</p>
-            <ol id="flash-alerts" class="flash-alerts hidden"></ol>
             <p id="flash-version" class="flash-version"></p>
             <!-- 最底下一句随顶部那一排换（flash.js renderFlashControls）：开始、停止、继续一颗都没有时（发布闸关着又没在跑；
                  没收到状态之前也是它）写「仅显示状态」；发布闸关着、只有停止时写「此处仅支持停止」；有开始/停止/继续按钮，

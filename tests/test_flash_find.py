@@ -499,16 +499,16 @@ def test_open_reads_what_open_wrote_to_stderr(tmp_path):
 
 @pytest.mark.parametrize("stderr, zh, en, term", [
     (LS_10669.encode(),
-     "没能打开闪购助手。在访达里双击它试试。",
-     "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.",
+     "无法打开闪购助手\n在访达中双击闪购助手打开。",
+     "Couldn’t open Flash Sale Helper\nDouble-click Flash Sale Helper in Finder to open it.",
      "[警告] 闪购助手：open 返回 1，没有打开（系统错误号 -10669）"),
     (RBS.encode(),
-     "没能打开闪购助手。在访达里双击它试试。",
-     "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.",
+     "无法打开闪购助手\n在访达中双击闪购助手打开。",
+     "Couldn’t open Flash Sale Helper\nDouble-click Flash Sale Helper in Finder to open it.",
      "[警告] 闪购助手：open 返回 1，没有打开（系统错误号 5、153）"),
     (b"Unable to find application named 'Fictional'\n",
-     "没能打开闪购助手。在访达里双击它试试。",
-     "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.",
+     "无法打开闪购助手\n在访达中双击闪购助手打开。",
+     "Couldn’t open Flash Sale Helper\nDouble-click Flash Sale Helper in Finder to open it.",
      "[警告] 闪购助手：open 返回 1，没有打开"),
 ])
 def test_open_failure_keeps_the_return_code_and_the_system_error_numbers_in_the_terminal(stderr, zh, en, term, tmp_path, capsys):

@@ -33,7 +33,6 @@
 新属性一律 getattr 读：很多测试用 Pipeline.__new__ 造半成品实例，没走过 __init__。
 """
 import os
-import time
 
 from . import flash_sale
 from .i18n import L
@@ -248,21 +247,12 @@ class FlashRemindMixin:
 
     @staticmethod
     def _flash_remind_text(key, st):
-        """每条一句：先说对直播的影响，再说能做的事。只写看到的，不猜原因。"""
+        """每条一句，不换行：出了什么事、续开停着（少卖）。几点停的、怎么恢复在闪购那一格里，页面在句尾放一颗「查看」。
+        只写看到的，不猜原因。"""
         if key == STOPPED_INCIDENT:
-            at = (st.get("stop") or {}).get("at")
-            when = time.strftime("%H:%M", time.localtime(at)) if at is not None else "--:--"
-            return L("闪购在 {time} 自己停了，不会再自动续上。点顶栏的「闪购」，再点「开始」。",
-                     "Flash Sale stopped by itself at {time}, so nothing renews on its own. "
-                     "Open Flash Sale in the top bar and click Start.").format(time=when)
+            return L("闪购已停止，不再自动续开", "Flash Sale stopped. No automatic renewals.")
         if key == GONE_INCIDENT:
-            return L("闪购没有回应，不会再自动续上。看看专用 Chrome 和闪购还开着没。",
-                     "Flash Sale isn’t responding, so nothing renews on its own. "
-                     "Check that the dedicated Chrome and Flash Sale are still open.")
+            return L("闪购助手已断开，不再续开", "Flash Sale Helper disconnected. No automatic renewals.")
         if key == FAILING_INCIDENT:
-            return L("闪购连续失败太多次，已暂停，不会再自动续上。去专用 Chrome 里看闪购面板。",
-                     "Flash Sale paused after too many failures in a row, so nothing renews on its own. "
-                     "Check the Flash Sale panel in the dedicated Chrome.")
-        return L("专用 Chrome 里有确认框，处理之前闪购不会续开。核对后点确定或取消。",
-                 "A confirmation is waiting in the dedicated Chrome, and nothing renews until you "
-                 "answer it. Check it, then confirm or cancel.")
+            return L("闪购连续失败，已暂停续开", "Repeated failures. Automatic renewals paused.")
+        return L("闪购待确认，已暂停续开", "Confirmation needed. Automatic renewals paused.")

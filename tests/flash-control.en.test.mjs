@@ -166,34 +166,37 @@ test("闪购助手 409 的代码：主行说这一下怎么了，契约里的意
   ];
   for (const [code, action, texts] of want) assert.deepEqual(said(result(code, action)), texts, code + " " + action);
   const declined = {
-    no_page: "LIVE Manager isn’t open in the dedicated Chrome.",
-    login_required: "The dedicated Chrome is on the TikTok sign-in page. Sign in to continue.",
-    captcha: "A CAPTCHA appeared on the page. Someone needs to solve it.",
-    awaiting_approval: "A confirmation is waiting in the dedicated Chrome. Check it, then confirm or cancel.",
-    no_response: "The page didn’t respond, so it’s unclear whether this ran. Check the status before trying again.",
+    no_page: ["Open LIVE Manager in the dedicated Chrome to enable Start."],
+    login_required: ["Sign in to TikTok in the dedicated Chrome to continue."],
+    captcha: ["Complete the CAPTCHA in the dedicated Chrome."],
+    awaiting_approval: ["1. Check the confirmation in the dedicated Chrome.", "2. Confirm or cancel it.",
+                        "Stop is available here after the confirmation is handled."],
   };
-  for (const [code, text] of Object.entries(declined)) {
-    assert.deepEqual(said(result(code)), ["Flash Sale declined: " + text], code);
+  for (const [code, detail] of Object.entries(declined)) {
+    for (const action of ["start", "resume"]) assert.deepEqual(said(result(code, action)), [NAME[action] + " not accepted", ...detail], code);
   }
   // no_response：Start、Resume 是说不准有没有执行的那句；Stop 照旧（旧版回它就是没执行，再点一次停止是安全的）
-  assert.equal(result("no_response", "resume").text, result("no_response", "start").text);
-  assert.deepEqual(result("cooldown_x"), { text: "Flash Sale declined: ", code: "cooldown_x", tone: "warn" });
-  assert.equal(english(result("http_403").text), "Not accepted: Flash Sale returned an error (code 403).");
+  for (const action of ["start", "resume"]) {
+    assert.deepEqual(said(result("no_response", action)), [NAME[action] + " result unknown. Check status before retrying.",
+      "The page didn’t respond, so it’s unclear whether the command ran.", "Check whether the status changes before trying again."]);
+  }
+  assert.deepEqual(result("cooldown_x"), { text: "Start not accepted", tone: "warn", detail: [{ text: "Returned code: ", code: "cooldown_x" }] });
+  assert.deepEqual(said(result("http_403")), ["Start not accepted", "Flash Sale Helper returned an error (code 403)."]);
 });
 
-test("停止再试：Retrying… 和旁边那句；拒在确认框、验证码上说去哪儿点；再试过的句子前面加 Tried n times.", () => {
+test("停止再试：Retrying… 和旁边那句；拒在确认框、验证码上说去哪儿点；再试过的详情第一行写 Tried n times.", () => {
   const retrying = { action: "stop", phase: "retrying" };
   const v = F.flashControlView(calm({ control: retrying }), {});
   assert.equal(v.stop.text, "Retrying…");
   assert.equal(english(v.note.text), "Stop not completed, retrying…");
   assert.equal(english(F.flashControlView({ conn: "unreachable", control: retrying }, {}).note.text), v.note.text);
-  assert.equal(english(result("awaiting_approval", "stop").text),
-               "Stop didn’t go through. A confirmation is open in the dedicated Chrome. Confirm or cancel it, then click Stop again.");
-  assert.equal(english(result("captcha", "stop").text),
-               "Stop didn’t go through. There’s a CAPTCHA in the dedicated Chrome. Solve it, then click Stop again.");
+  assert.deepEqual(said(result("awaiting_approval", "stop")), ["Stop not carried out. Confirmation open.",
+    "1. Check the confirmation in the dedicated Chrome, then confirm or cancel it.", "2. Click Stop Flash Sale again."]);
+  assert.deepEqual(said(result("captcha", "stop")), ["Stop not carried out. CAPTCHA required.",
+    "1. Complete the CAPTCHA in the dedicated Chrome.", "2. Click Stop Flash Sale again."]);
   const tried = (error, tries) => F.flashResultLine({ type: "flash_control_result", action: "stop", ok: false, error, tries });
-  assert.deepEqual(said(tried("unreachable", 11)), ["Tried 11 times. Stop not sent", "Couldn’t connect to Flash Sale Helper."]);
-  assert.deepEqual(said(tried("busy", 2)), ["Tried 2 times. Stop not carried out", "Flash Sale Helper is busy. Try again shortly."]);
+  assert.deepEqual(said(tried("unreachable", 11)), ["Stop not sent", "Tried 11 times.", "Couldn’t connect to Flash Sale Helper."]);
+  assert.deepEqual(said(tried("busy", 2)), ["Stop not carried out", "Tried 2 times.", "Flash Sale Helper is busy. Try again shortly."]);
 });
 
 test("发布闸关着：最底下那句 Only Stop is available here、版本那一行只说 Stop；详情照旧叫人去面板上点 Resume", () => {
@@ -238,10 +241,10 @@ test("确认框里点了取消的暂停：这一行右端有 Resume 时详情说
 });
 
 test("不续开原因和卡片序号", () => {
-  const want = { slot_1: "Slot 1, not renewed", top_n: "Top of the list, not renewed", next_to_pin: "Next to pin, not renewed",
-                 no_stock: "Out of stock, not renewed",
-                 max_renewals: "Renewal limit reached", auto_start_off: "Auto-start off",
-                 no_position: "Position unread, skipped for now" };
+  const want = { slot_1: "Not renewed: slot 1", top_n: "Not renewed: top of the list", next_to_pin: "Not renewed: next to pin",
+                 no_stock: "Not renewed: out of stock",
+                 max_renewals: "Not renewed: renewal limit reached", auto_start_off: "Auto-start off",
+                 no_position: "Not renewed for now: position unknown" };
   for (const [code, text] of Object.entries(want)) assert.equal(english(F.flashSkipText(code)), text, code);
   const parts = F.flashProductParts(product("pending", { skip: "brand_new_reason", position: 4 }), { running: true }, NOW);
   assert.deepEqual(parts.detail, [{ text: "Not renewed: ", code: "brand_new_reason" }]);

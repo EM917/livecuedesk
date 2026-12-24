@@ -199,8 +199,8 @@ for (const lang of ["zh", "en"]) {
     start(page).click();
     assert.deepEqual(sent(page), []);
     assert.equal(text(page, "flash-start"), T("开始", "Start"), "没武装");
-    assert.equal(text(page, "flash-note"), T("与本地服务断开，正在重连——稍候再试。",
-      "Lost connection to the local service. Reconnecting… Try again in a moment."));
+    assert.deepEqual(msg(page), [T("程序未连接，指令未发送", "App not connected. Command not sent."), "fail",
+      T("正在重新连接，连接后重试。", "Reconnecting. Try again once connected.")]);
     page.connect();
     page.advance(1000);
     start(page).click();
@@ -268,7 +268,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"]);
   });
 
-  test(name("停止在后端等着再试：本页记着的在途放掉，停止写「重试中」、旁边说一句（连不上时也说）；最后的结果前面带「试了 n 次」"), () => {
+  test(name("停止在后端等着再试：本页记着的在途放掉，停止写「重试中」、旁边说一句（连不上时也说）；最后的结果详情里写试了几次"), () => {
     const NOTE = T("「停止」未完成，正在重试…", "Stop not completed, retrying…");
     const page = opened(calm());
     page.el("flash-stop").click();
@@ -285,7 +285,7 @@ for (const lang of ["zh", "en"]) {
     push(page, { conn: "unreachable", stale: false, products: [], alerts: [], attention: [], control: null });
     page.push({ type: "flash_control_result", action: "stop", ok: false, error: "unreachable", tries: 11 });
     assert.ok(hidden(page, "flash-ctl-note"));
-    assert.deepEqual(msg(page), [T("试了 11 次，「停止」未发送", "Tried 11 times. Stop not sent"), "warn",
+    assert.deepEqual(msg(page), [T("「停止」未发送", "Stop not sent"), "warn", T("已尝试 11 次。", "Tried 11 times."),
                                  T("无法连接闪购助手。", "Couldn’t connect to Flash Sale Helper.")]);
     // 状态里的「停止在等着再试」放开本页记着的在途（之后由状态说了算），不用等结果
     const again = opened(calm());
@@ -307,8 +307,8 @@ for (const lang of ["zh", "en"]) {
     page.disconnect();
     page.el("flash-stop").click();
     assert.deepEqual(sent(page), []);
-    assert.equal(text(page, "flash-note"), T("与本地服务断开，正在重连——稍候再试。",
-      "Lost connection to the local service. Reconnecting… Try again in a moment."));
+    assert.deepEqual(msg(page), [T("程序未连接，指令未发送", "App not connected. Command not sent."), "fail",
+      T("正在重新连接，连接后重试。", "Reconnecting. Try again once connected.")]);
     assert.deepEqual(usable(page), ["flash-stop", "flash-open-icon"], "没发出去：不进在途");
     page.push({ type: "status", state: "offline", detail: "" });
     assert.deepEqual(usable(page), [], "和本地服务断开期间：「打开」和三颗都禁用");
@@ -330,8 +330,9 @@ for (const lang of ["zh", "en"]) {
     push(page, idle());
     assert.equal(msgOf(page, "flash-note").open, true, "又来一份状态：照旧开着");
     result(page, "start", "cooldown_x");
-    assert.equal(text(page, "flash-note"), T("闪购没有接受：", "Flash Sale declined: ") + "cooldown_x");
-    const code = page.el("flash-note").children[0];
+    assert.deepEqual(msg(page), [T("「开始」未被接受", "Start not accepted"), "warn", T("返回代码：", "Returned code: ") + "cooldown_x"]);
+    const code = page.el("flash-note-detail").children[0].children[0];
+    assert.equal(code.textContent, "cooldown_x");
     assert.equal(code.getAttribute("translate"), "no");
     result(page, "start", "no_token");
     assert.deepEqual(msg(page), [T("「开始」未发送", "Start not sent"), "warn", T("无法读取闪购助手的控制密钥。", "Couldn’t read Flash Sale Helper’s control key."),
@@ -657,7 +658,8 @@ test("紧跟着标题行：开始、继续、打开在「闪购助手」那一�
   const order = ['id="flash-approve"', 'id="flash-helper-row"', 'id="flash-start"', 'id="flash-resume"', 'id="flash-open"', 'id="flash-helper-more"',
                  'id="flash-helper-sub"', 'id="flash-helper-detail"', 'id="flash-detail"', 'id="flash-cutoff"', 'id="flash-ctl"', 'id="flash-stop"',
                  'id="flash-open-home"',
-                 'id="flash-ctl-note"', 'id="flash-note"', 'id="flash-products"', 'id="flash-alerts"',
+                 'id="flash-ctl-note"', 'id="flash-note"', 'id="flash-alerts-title"', 'id="flash-alerts-more"', 'id="flash-alerts"', 'id="flash-summary"',
+                 'id="flash-products"', 'id="flash-more"',
                  'id="flash-version"', 'id="flash-desc"'];
   const icon = /<button id="flash-open-icon"[^>]*>/.exec(cell)[0];
   assert.match(icon, /title="打开闪购助手" aria-label="打开闪购助手"/);

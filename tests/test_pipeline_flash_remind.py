@@ -87,7 +87,7 @@ def test_a_waiting_confirmation_shows_after_ten_seconds_and_goes_when_answered()
         await rig.tick(doc("awaiting"))
         assert rig.incidents() == [DIALOG_INCIDENT]
         item = rig.shown(DIALOG_INCIDENT)
-        assert item["level"] == "warn" and "确认框" in item["text"]
+        assert item["level"] == "warn" and item["text"] == "闪购待确认，已暂停续开"
         await rig.tick(doc("awaiting"))
         assert len(rig.sent()) == 1                               # 同一件事只一条，不反复发
         await rig.tick(doc("running"))
@@ -104,7 +104,7 @@ def test_repeated_failures_show_at_once_and_go_when_resumed():
         await rig.tick(doc("running"))
         await rig.tick(doc("running", paused_reason="error"))
         assert rig.incidents() == [FAILING_INCIDENT]
-        assert "连续失败" in rig.shown(FAILING_INCIDENT)["text"]
+        assert rig.shown(FAILING_INCIDENT)["text"] == "闪购连续失败，已暂停续开"
         await rig.tick(doc("running"))
         assert rig.incidents() == []
     run(go())
@@ -403,7 +403,7 @@ def test_a_stop_the_helper_made_by_itself_shows_and_goes_when_started_again():
         await rig.tick(stopped_run("auto"))
         assert rig.incidents() == [STOPPED_INCIDENT]
         item = rig.shown(STOPPED_INCIDENT)
-        assert "自己停了" in item["text"] and "不会再自动续上" in item["text"] and "{time}" not in item["text"]
+        assert item["text"] == "闪购已停止，不再自动续开"
         await rig.tick(stopped_run("auto"))
         assert len([m for m in rig.sent() if m["id"] == STOPPED_INCIDENT]) == 1
         await rig.tick(stopped_run("auto", running=True))                         # 人重新开始了
@@ -662,10 +662,9 @@ def test_the_text_is_a_pair_with_the_effect_first_and_observations_only():
         assert not causal.search(zh) and not causal.search(en), key
         assert "{" not in zh and "{" not in en, key
         assert "闪购" in zh, key
-        # 确认框那条定稿英文用 nothing 指不续的场次，不再带 Flash Sale；四句全文在 test_i18n_protected 逐字钉着
-        assert ("nothing renews" in en) if key == DIALOG_INCIDENT else ("Flash Sale" in en), key
-    assert "自己停了" in str(out[STOPPED_INCIDENT]["text"])
-    assert re.search(r"\d\d:\d\d", str(out[STOPPED_INCIDENT]["text"]))
+        # 四句全文在 test_i18n_protected 逐字钉着；这里钉每一句都说了续开停着、不换行（换行以后的会被收起来）
+        assert "续开" in zh and "utomatic renewals" in en and "\n" not in zh, key
+    assert str(out[STOPPED_INCIDENT]["text"]) == "闪购已停止，不再自动续开"
 
 
 def test_the_new_file_leaves_no_secrets_or_requests_behind():

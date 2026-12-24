@@ -98,7 +98,7 @@ def test_text_and_attributes_are_swapped_like_apply_static():
         <html lang="zh-CN"><head><title data-en="LiveCueDesk">LiveCueDesk</title></head>
         <body>
         <button id="jump" title="回到最新" data-en-title="Jump to latest" data-en="Jump to Latest"><svg><use href="#i"/></svg>回到最新</button>
-        <input placeholder="粘贴 API 密钥" data-en-placeholder="Paste API key">
+        <input placeholder="API 密钥" data-en-placeholder="API key">
         <p data-en-html="Edit <code>banned_terms.txt</code>, one term per line.">编辑 <code>banned_terms.txt</code>，一行一个词。</p>
         <span data-en="Ready"></span>
         </body></html>

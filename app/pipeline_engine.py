@@ -39,24 +39,23 @@ from .i18n import L, bimap
 
 # 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
 # 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
-# 两句分工：AUTO_GOOGLE_NOTICE 是短句（页脚 notice 和顶部持续提示 incident 用），AUTO_GOOGLE_NOTE 是全文
-# （只写进 translator_note，字幕卡片里引擎那一行显示）。
+# 第一行是主行，换行以后都是详情（web/app.js foldLines 的约定）：顶部持续提示和字幕卡片里收着、点开才看得到，
+# 页脚只画主行、整段在悬停里。
+# AUTO_GOOGLE_NOTICE（页脚 notice 和顶部持续提示 incident 用）和 AUTO_GOOGLE_NOTE（写进 translator_note）是同一段：
+# notice 和 incident 一字不差，页面才不会同一件事说两遍（web/app.js incidentSaying）。
 # 路径那半句写「字幕 > 翻译引擎 / Captions > Translation Engine」，和界面上其它写路径的句子同一个写法
 # （术语见 `tests/i18n_terms.tsv`：翻译引擎）。
-AUTO_GOOGLE_NOTICE = L(
-    "本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
-    "要换回本地模型，点「停止」后到「字幕 > 翻译引擎」。",
-    "The local translation model isn’t available right now, so Automatic switched to Google (free) "
-    "to keep translating. Captions are now sent to Google. To switch back, click Stop, then go to "
-    "Captions > Translation Engine.")
-AUTO_GOOGLE_NOTE = L(
-    "本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
-    "等本地模型恢复了，点「停止」后在「字幕 > 翻译引擎」里重新保存一次「自动」，就会换回本地模型；"
-    "想让字幕一直留在本机，请在那里选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」。",
-    "The local translation model isn’t available right now, so Automatic switched to Google (free) "
-    "to keep translating. Captions are now sent to Google. Once the local model is back, click Stop, "
-    "then save Automatic again in Captions > Translation Engine to switch back. To keep captions on "
-    "this computer at all times, choose Local Hy-MT2 1.8B or Local Hy-MT2 7B there.")
+AUTO_GOOGLE_NOTE = L("\n", "\n").join([
+    L("已改用 Google，字幕将发送至 Google", "Switched to Google. Captions are now sent to Google."),
+    L("本地翻译模型当前不可用。", "The local translation model isn’t available."),
+    L("恢复本地翻译：", "To go back to local translation:"),
+    L("1. 点「停止」。", "1. Click Stop."),
+    L("2. 在「字幕 > 翻译引擎」中选「自动」，点「保存」。",
+      "2. In Captions > Translation Engine, choose Automatic and click Save."),
+    L("始终在本机翻译：选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」。",
+      "To always translate on this computer, choose Local Hy-MT2 1.8B or Local Hy-MT2 7B."),
+])
+AUTO_GOOGLE_NOTICE = AUTO_GOOGLE_NOTE
 
 
 class EngineProvisionMixin:
@@ -204,7 +203,7 @@ class EngineProvisionMixin:
                     if was_local:
                         await self._announce_auto_google()   # 之前是本地、现在是 Google：数据去向变了
                 elif getattr(self.args, "translator_note", None) is AUTO_GOOGLE_NOTE:
-                    # 先前改走 Google 时写的那句，现在换回本地了：不清的话字幕卡片里会一边「已回退」
+                    # 先前改走 Google 时写的那句，现在换回本地了：不清的话字幕卡片里会一边「备用引擎」
                     # 一边还写着字幕发给 Google。按对象比，不碰启动时 restore_engine 写的说明
                     self.args.translator_note = None
                 await self._publish_engine()
@@ -248,51 +247,40 @@ class EngineProvisionMixin:
         """原来在用的引擎会把字幕文本发给谁：外发那半句（整段，不拼收件人）；不外发的引擎返回 None。
         收件人和界面上引擎说明（web/app.js 的 NOTES）里写的是同一个。说话的那一刻才取 L。"""
         if engine == "google":
-            return L("字幕仍会发给 Google", "so captions are still sent to Google")
+            return L("字幕仍发送至 Google", "Captions still sent to Google")
         if engine == "deepl":
-            return L("字幕仍会发给 DeepL", "so captions are still sent to DeepL")
+            return L("字幕仍发送至 DeepL", "Captions still sent to DeepL")
         if engine == "claude":
-            return L("字幕仍会发给 Anthropic", "so captions are still sent to Anthropic")
+            return L("字幕仍发送至 Anthropic", "Captions still sent to Anthropic")
         if engine == "openai":
-            return L("字幕仍会发给这个接口的提供方",
-                     "so captions are still sent to this API’s provider")
+            return L("字幕仍发送至接口提供方", "Captions still sent to the API provider")
         return None
 
     def _pending_engine_text(self, model, live=False):
         """选了本地引擎、模型还没下好：下好之前用的是谁。live=False 是 A（下载在跑或失败过都成立，所以不写
-        「正在下载」）；live=True 是 B（直播中、要等停止才下载）。整句一条 L，{sent} 是外发那半句。"""
+        「正在下载」）；live=True 是 B（直播中、要等停止才下载）。
+        第一行是主行（现在用谁、字幕还发给谁），换行以后是详情。{sent} 是外发那半句。"""
         from .translator import engine_label, model_label
 
         current = self._engine_name(getattr(self, "translator", None))
         sent = self._sent_half(current)
         args = {"model": model_label(model), "engine": engine_label(current) if current else "",
                 "sent": sent if sent is not None else ""}
-        if not live:
-            if not current:
-                text = L("{model} 还没下好，先不翻译。下好自动换上。",
-                         "{model} isn’t downloaded yet, so there’s no translation for now. It switches "
-                         "when the download finishes.")
-            elif sent is None:
-                text = L("{model} 还没下好，先用「{engine}」。下好自动换上。",
-                         "{model} isn’t downloaded yet. The app keeps using {engine} for now. It switches "
-                         "when the download finishes.")
-            else:
-                text = L("{model} 还没下好，先用「{engine}」，{sent}。下好自动换上。",
-                         "{model} isn’t downloaded yet. The app keeps using {engine} for now, {sent}. It "
-                         "switches when the download finishes.")
+        if not current:
+            main = L("{model} 未下载，仅显示原文", "{model} not downloaded. Original text only.")
+            more = ([L("点「停止」后自动下载。", "The model downloads after you click Stop.")] if live
+                    else [L("下载完成后自动开始翻译。", "Translation starts when the download finishes.")])
+        elif sent is None:
+            main = L("{model} 未下载，当前使用 {engine}", "{model} not downloaded. Using {engine}.")
+            more = ([L("点「停止」后自动下载。", "The model downloads after you click Stop.")] if live
+                    else [L("下载完成后自动切换。", "The app switches when the download finishes.")])
         else:
-            if not current:
-                text = L("{model} 还没下好，这场先不翻译。停止后自动下载。",
-                         "{model} isn’t downloaded yet, so there’s no translation this session. It "
-                         "downloads after you click Stop.")
-            elif sent is None:
-                text = L("{model} 还没下好，这场先用「{engine}」。停止后自动下载。",
-                         "{model} isn’t downloaded yet. The app keeps using {engine} for this session. It "
-                         "downloads after you click Stop.")
-            else:
-                text = L("{model} 还没下好，这场先用「{engine}」，{sent}。停止后自动下载。",
-                         "{model} isn’t downloaded yet. The app keeps using {engine} for this session, "
-                         "{sent}. It downloads after you click Stop.")
+            main = L("{model} 未下载，{sent}", "{model} not downloaded. {sent}.")
+            more = ([L("本场使用「{engine}」。", "{engine} is used for this session."),
+                     L("点「停止」后自动下载。", "The model downloads after you click Stop.")] if live
+                    else [L("当前使用「{engine}」。下载完成后自动切换。",
+                            "{engine} is in use. The app switches when the download finishes.")])
+        text = L("\n", "\n").join([main] + more)
         # 只 format 这一次：值（模型名、引擎名、外发那半句）原样填进去，不对填完的整句再 format——
         # 模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
         return text.format(**args)

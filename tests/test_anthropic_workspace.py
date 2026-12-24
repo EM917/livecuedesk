@@ -336,12 +336,12 @@ def test_retranslate_failures_use_the_paired_line_instead_of_the_original(key_on
     strong, _ = serve(body)
     redo = both(comment_redo.failure_text(strong, None, None, False, had=False))
     caption = both(p._retranslate_failure_text(strong, None, None, False, True))
-    assert redo == ("没重译成：Claude Sonnet 5.5 没给译文（代码 400，Anthropic 说这把密钥没有绑定工作区，"
-                    "请求里要带工作区 ID），还是显示原文",
+    assert redo == ("没重译成：Claude Sonnet 5.5 没给译文（代码 400，Anthropic 返回：密钥未绑定工作区，"
+                    "需填写工作区 ID），还是显示原文",
                     "Couldn’t retranslate: Claude Sonnet 5.5 returned no translation (code 400, Anthropic says "
-                    "this API key isn’t scoped to a workspace, so requests need a workspace ID). Still showing "
+                    "this API key has no workspace, so a workspace ID is needed). Still showing "
                     "the original text.")
-    assert caption[0].startswith("重译没有成功：Claude Sonnet 5.5 返回 HTTP 400（Anthropic 说这把密钥没有绑定工作区")
+    assert caption[0].startswith("重译没有成功：Claude Sonnet 5.5 返回 HTTP 400（Anthropic 返回：密钥未绑定工作区")
     assert caption[1].startswith("Couldn’t retranslate: Claude Sonnet 5.5 returned HTTP 400 (Anthropic says")
     assert not CJK.search(redo[1] + caption[1])
 
@@ -394,7 +394,8 @@ def test_something_that_is_not_a_workspace_id_saves_nothing(monkeypatch, tmp_pat
     assert "api_keys" not in settings_mod.load_settings() and made == []     # 密钥也没存、引擎也没换
     (notice,) = [m["text"] for m in server.messages if m.get("type") == "notice"]
     zh, en = both(notice)
-    assert zh == ("工作区 ID 是 wrkspc_ 开头的一串字母和数字（Claude Console 的 Workspaces 页面上有），"
-                  "这次没有保存，请检查后再点「保存」")
-    assert en == ("A workspace ID starts with wrkspc_ followed by letters and numbers. It’s listed on the "
-                  "Workspaces page in the Claude Console. Nothing was saved. Check it and click Save again.")
+    assert zh == ("未保存，工作区 ID 格式不正确\n工作区 ID 以 wrkspc_ 开头，后接字母和数字。\n"
+                  "可在 Claude Console 的 Workspaces 页面查看。")
+    assert en == ("Not saved. Workspace ID format is incorrect.\n"
+                  "A workspace ID starts with wrkspc_, followed by letters and numbers.\n"
+                  "It’s listed on the Workspaces page in the Claude Console.")

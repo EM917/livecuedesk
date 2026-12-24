@@ -512,7 +512,7 @@ row(38, "#engine-workspace 工作区 ID：只在选 Claude 时露；保存带 wo
   assert.deepEqual(sentOf(page, "set_engine"), [{ type: "set_engine", engine: "claude", api_key: "demo-claude-key", workspace_id: "wrkspc_01Abc" }]);
 });
 
-row(39, "#engine-save 保存：发 set_engine {engine, api_key}；点后自己灰着一阵、写「切换中」", (lang, L) => {
+row(39, "#engine-save 保存：发 set_engine {engine, api_key}；点后自己灰着一阵、写「保存中」", (lang, L) => {
   const page = homePage(lang);
   open(page, "captions");
   inChain(page, "engine-save", "engine-body");
@@ -521,7 +521,7 @@ row(39, "#engine-save 保存：发 set_engine {engine, api_key}；点后自己�
   page.el("engine-save").click();
   assert.deepEqual(sentOf(page, "set_engine"), [{ type: "set_engine", engine: "hymt2", api_key: null }]);
   assert.ok(page.el("engine-save").disabled);
-  assert.equal(page.el("engine-save").textContent, L("切换中…", "Switching…"));
+  assert.equal(page.el("engine-save").textContent, L("保存中", "Saving…"));
   page.fire(2500);
   assert.ok(!page.el("engine-save").disabled);
 });

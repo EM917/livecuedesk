@@ -38,10 +38,10 @@ def no_cjk(value):
 
 LABELS_ZH = {"auto": "自动", "hymt2": "本地 Hy-MT2 1.8B", "hymt2-7b": "本地 Hy-MT2 7B",
              "gemma": "本地 TranslateGemma", "deepl": "DeepL", "google": "Google 免费接口",
-             "claude": "Claude", "openai": "OpenAI"}
+             "claude": "Claude", "openai": "OpenAI 兼容接口"}
 LABELS_EN = {"auto": "Automatic", "hymt2": "Local Hy-MT2 1.8B", "hymt2-7b": "Local Hy-MT2 7B",
              "gemma": "Local TranslateGemma", "deepl": "DeepL", "google": "Google (free)",
-             "claude": "Claude", "openai": "OpenAI"}
+             "claude": "Claude", "openai": "OpenAI-compatible API"}
 
 
 def test_engine_labels_are_unchanged_in_chinese_and_named_in_english():
@@ -60,26 +60,32 @@ def test_engine_labels_are_unchanged_in_chinese_and_named_in_english():
 def test_the_engine_fallback_note_reads_in_both_languages():
     name, note = translator.restore_engine(None, "deepl", key_lookup=lambda env: None)
     assert name == "auto"
-    assert note == ("上次选的翻译引擎 DeepL 还没有密钥，本次先用「自动」（没有本地模型时会用 Google）。"
-                    "在「字幕 > 翻译引擎」里重新填一次密钥即可。")
-    assert en(note) == ("The last engine you chose, DeepL, doesn’t have an API key yet, so "
-                        "Automatic is used for now. If there is no local model, Google is used. "
-                        "Enter the key again in Captions > Translation Engine.")
+    assert note == ("DeepL 未配置密钥，字幕可能发送至 Google\n"
+                    "当前使用「自动」：优先在本机翻译，本地模型不可用时使用 Google。\n"
+                    "在「字幕 > 翻译引擎」中填写密钥，点「保存」。")
+    assert en(note) == ("No DeepL API key. Captions may be sent to Google.\n"
+                        "Automatic is in use. It translates on this computer first and uses Google when no local "
+                        "model is available.\n"
+                        "Enter the key in Captions > Translation Engine and click Save.")
+    other = translator.restore_engine(None, "openai", key_lookup=lambda env: None)[1]
+    assert str(other).startswith("OpenAI 兼容接口 未配置密钥，字幕可能发送至 Google\n")
+    assert en(other).startswith("No API key. Captions may be sent to Google.\n")      # 不写成「API API key」
     # 终端照旧是中文（main.py：print("[警告] " + warn)）
     assert str("[警告] " + note) == "[警告] " + str(note)
 
 
-@pytest.mark.parametrize("cls,who", [(translator.DeepLTranslator, "DeepL"),
-                                     (translator.ClaudeTranslator, "Claude"),
-                                     (translator.OpenAITranslator, "OpenAI")])
-def test_a_missing_api_key_says_where_to_enter_it(monkeypatch, cls, who):
+@pytest.mark.parametrize("cls,zh,english", [
+    (translator.DeepLTranslator, "未配置 DeepL 密钥", "No DeepL API key"),
+    (translator.ClaudeTranslator, "未配置 Claude 密钥", "No Claude API key"),
+    (translator.OpenAITranslator, "未配置接口密钥", "No API key")])
+def test_a_missing_api_key_says_whose_key_is_missing(monkeypatch, cls, zh, english):
     monkeypatch.setattr(translator, "api_key", lambda name: None)
     with pytest.raises(RuntimeError) as info:
         cls()
-    assert str(info.value) == "还没有填 {} 密钥——在「字幕 > 翻译引擎」里填一次即可".format(who)
+    assert str(info.value) == zh
     text = of(info.value)
     assert isinstance(text, Bi)
-    assert en(text) == "No {} API key yet. Enter it once in Captions > Translation Engine.".format(who)
+    assert en(text) == english
 
 
 # ---- localmodel：下载失败的说明、安装引导 --------------------------------------------------

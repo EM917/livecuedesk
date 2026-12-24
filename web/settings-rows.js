@@ -44,9 +44,10 @@ function selfcheckVerdict(summary) {
 }
 
 /* 引擎摘要：人话名 + 回退前缀 + 免费额度提示，全部拼进一行 active 文案。
- * label 是同一行去掉「已回退 · / 等模型 · 」前缀的样子（首页字幕卡片上的引擎名：回退另由卡片的黄灯和「已回退」说）。
+ * label 是同一行去掉「备用引擎 · / 等模型 · 」前缀的样子（首页字幕卡片上的引擎名：回退另由卡片的黄灯和「备用引擎」说）。
  * 前缀有两种：后端带了 pending_engine（选了本地引擎、模型还没下好、先用着别的）写「等模型 · 」，卡片不变黄
- * （waiting 为真）；否则有回退说明写「已回退 · 」。
+ * （waiting 为真）；否则有回退说明写「备用引擎 · 」。
+ * usageNote 是 DeepL 用量的全文（免费额度、约剩几小时），放进引擎说明的详情第一行；没有用量是空串。
  * hasNote 供调用方决定要不要给 engine-note 写说明（等模型的说明也在里面）；sig 是
  * 说明本身的签名（空串代表「没有说明」），同样只给 nextAutoOpen 用。
  * 35k 字符/小时是实测均值（2026-08-26 场），只做量级提示，不是精确预测。 */
@@ -55,19 +56,21 @@ function engineSummary(info) {
   var data = info || {};
   var active = data.active_label || data.active
                || (data.engine === "none" ? L("不翻译", "No translation") : "");
+  var usageNote = "";
   if (data.usage && data.usage.limit) {
     var pct = Math.round(data.usage.used * 100 / data.usage.limit);
     var hours = Math.max(0, Math.floor((data.usage.limit - data.usage.used) / 35000));
-    // 英文用紧凑写法：长写法会把摘要挤出这一行
-    active += L(" · 免费额度已用 " + pct + "%（按近期速度约剩 " + hours + " 小时）",
-                " · " + pct + "% of free quota used (~" + hours + " hr left)");
+    active += L(" · 额度已用 " + pct + "%", " · " + pct + "% of quota used");
+    usageNote = L("免费额度已用 " + pct + "%，按近期用量约剩 " + hours + " 小时。",
+                  pct + "% of the free quota is used. About " + hours + " hr left at the recent pace.");
   }
   var label = active;
   var hasNote = !!data.note;
   var waiting = !!data.pending_engine;
   if (waiting) active = L("等模型 · " + active, "Waiting for model · " + active);
-  else if (hasNote) active = L("已回退 · " + active, "Fallback · " + active);
-  return { text: active, label: label, hasNote: hasNote, waiting: waiting, sig: hasNote ? String(data.note) : "" };
+  else if (hasNote) active = L("备用引擎 · " + active, "Fallback · " + active);
+  return { text: active, label: label, hasNote: hasNote, waiting: waiting,
+           usageNote: usageNote, sig: hasNote ? String(data.note) : "" };
 }
 
 /* 报警摘要：开关文案、词表状态、以及词表状态和开关状态搭配出来的说明句。

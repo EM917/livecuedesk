@@ -37,12 +37,13 @@ test("自检摘要：失败 / 提醒 / 全部通过，1 用单数，图标和签
 test("引擎摘要：不翻译、免费额度（紧凑写法）、回退前缀；引擎名是后端给的数据，原样放", () => {
   assert.equal(R.engineSummary({ engine: "none" }).text, "No translation");
   const quota = R.engineSummary({ active_label: "DeepL", usage: { used: 115000, limit: 500000 } });
-  assert.equal(english(quota.text), "DeepL · 23% of free quota used (~11 hr left)");
+  assert.equal(english(quota.text), "DeepL · 23% of quota used");
+  assert.equal(english(quota.usageNote), "23% of the free quota is used. About 11 hr left at the recent pace.");
   assert.equal(R.engineSummary({ active_label: "DeepL", usage: { used: 500000, limit: 500000 } }).text,
-    "DeepL · 100% of free quota used (~0 hr left)");
+    "DeepL · 100% of quota used");
   const fell = R.engineSummary({ active_label: "Local Hy-MT2 1.8B", note: "DeepL has no API key yet." });
   // 原来整份对象只有 text / hasNote / sig；第三步起多一个 label；合并后多一个 waiting（后端带了 pending_engine）（同一行去掉「Fallback · 」前缀：首页字幕卡片上的引擎名，回退另由卡片写「Fallback」）
-  assert.deepEqual(fell, { text: "Fallback · Local Hy-MT2 1.8B", label: "Local Hy-MT2 1.8B", hasNote: true, waiting: false, sig: "DeepL has no API key yet." });
+  assert.deepEqual(fell, { text: "Fallback · Local Hy-MT2 1.8B", label: "Local Hy-MT2 1.8B", hasNote: true, waiting: false, usageNote: "", sig: "DeepL has no API key yet." });
   assert.equal(quota.label, quota.text, "没回退时 label 就是整句");
   assert.equal(R.engineSummary({ engine: "none", note: "x" }).text, "Fallback · No translation");
   assert.equal(R.engineSummary({}).text, "", "什么都没有：和中文一样是空串");

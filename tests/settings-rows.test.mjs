@@ -62,10 +62,11 @@ test("engine=none 且没有 active/active_label：写不翻译", () => {
   assert.equal(engineSummary({ engine: "none" }).text, "不翻译");
 });
 
-test("免费额度：拼百分比和按近期速度估算的剩余小时数", () => {
+test("免费额度：主行只拼百分比；免费额度和按近期用量估算的剩余小时数在 usageNote", () => {
   const s = engineSummary({ engine: "deepl", active_label: "DeepL",
     usage: { used: 17500, limit: 35000 } });
-  assert.equal(s.text, "DeepL · 免费额度已用 50%（按近期速度约剩 0 小时）");
+  assert.equal(s.text, "DeepL · 额度已用 50%");
+  assert.equal(s.usageNote, "免费额度已用 50%，按近期用量约剩 0 小时。");
 });
 
 test("usage.limit 为 0（未设置额度）：不拼额度提示", () => {
@@ -73,22 +74,22 @@ test("usage.limit 为 0（未设置额度）：不拼额度提示", () => {
   assert.equal(s.text, "DeepL");
 });
 
-test("有回退提示：文案加「已回退 ·」前缀，hasNote 为真，sig 就是提示原文", () => {
+test("有回退提示：文案加「备用引擎 ·」前缀，hasNote 为真，sig 就是提示原文", () => {
   const s = engineSummary({ engine: "auto", active_label: "本地 Hy-MT2 1.8B",
-    note: "上次选的翻译引擎 DeepL 还没有密钥，本次先用自动" });
-  assert.equal(s.text, "已回退 · 本地 Hy-MT2 1.8B");
+    note: "DeepL 未配置密钥，字幕可能发送至 Google" });
+  assert.equal(s.text, "备用引擎 · 本地 Hy-MT2 1.8B");
   assert.equal(s.hasNote, true);
-  assert.equal(s.sig, "上次选的翻译引擎 DeepL 还没有密钥，本次先用自动");
+  assert.equal(s.sig, "DeepL 未配置密钥，字幕可能发送至 Google");
 });
 
-test("等模型：后端带了 pending_engine 就写「等模型 ·」前缀（不是「已回退」）；回退照旧；两样都没有没有前缀", () => {
+test("等模型：后端带了 pending_engine 就写「等模型 ·」前缀（不是「备用引擎」）；回退照旧；两样都没有没有前缀", () => {
   const note = "本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」；下好后自动换上。";
   const waiting = engineSummary({ engine: "hymt2-7b", active_label: "Google 免费接口", note, pending_engine: "hymt2-7b" });
   assert.equal(waiting.text, "等模型 · Google 免费接口");
   assert.equal(waiting.label, "Google 免费接口", "label 不带前缀");
   assert.deepEqual([waiting.waiting, waiting.hasNote, waiting.sig], [true, true, note]);
   const fell = engineSummary({ engine: "auto", active_label: "Google 免费接口", note: "x", pending_engine: null });
-  assert.deepEqual([fell.text, fell.waiting], ["已回退 · Google 免费接口", false]);
+  assert.deepEqual([fell.text, fell.waiting], ["备用引擎 · Google 免费接口", false]);
   const plain = engineSummary({ engine: "auto", active_label: "Google 免费接口", pending_engine: null });
   assert.deepEqual([plain.text, plain.waiting, plain.hasNote], ["Google 免费接口", false, false]);
 });
@@ -164,7 +165,7 @@ test("自检式用法：签名一变就无条件同步展开/收起——包括�
 });
 
 test("引擎回退式用法：同一条提示重放不重开；换新提示才重开；清除后 changed 为真但调用方不应用 open", () => {
-  const noteA = "上次选的翻译引擎 DeepL 还没有密钥，本次先用自动";
+  const noteA = "DeepL 未配置密钥，字幕可能发送至 Google";
   const noteB = "另一条提示";
 
   // 首次出现回退提示：展开

@@ -105,6 +105,10 @@
   var engineSave = document.getElementById("engine-save");
   var engineActive = document.getElementById("engine-active");
   var engineNote = document.getElementById("engine-note");
+  var engineNoteLamp = document.getElementById("engine-note-lamp");
+  var engineNoteSr = document.getElementById("engine-note-sr");
+  var engineMore = document.getElementById("engine-more");
+  var engineDetail = document.getElementById("engine-detail");
   var liveTranslated = document.getElementById("live-translated");
   var liveOriginal = document.getElementById("live-original");
   var liveMeta = document.getElementById("live-meta");     // 大字幕下面一小行：翻译状态角标 + 「约 N 秒前」
@@ -778,7 +782,7 @@
   });
 
   // ---- 「字幕译成」下面的就地提示（2026-10-29，live-ui.js captionsLangHint） ----
-  // 正文是下拉 tooltip 的同一句，外加一颗按钮，字是那种界面语言的自称（settings-rows.js langName）。
+  // 正文只说界面语言没变，外加一颗按钮，字是那种界面语言的自称（settings-rows.js langName）。
   // 每页只弹一次；TARGET_HINT_MS 后自己收起，不一直盖着字幕区顶上。指针移进来、或焦点进到里面，就不再按时收起
   // （要点按钮的人不会被它躲开），点外面、Esc 照旧收（顶栏浮层那张登记表，见下面 registerPopover）。
   // 界面语言这一行不存在时（闸关着、又没有 --ui-lang 一次性覆盖）不弹：那句话指向的地方不存在。
@@ -806,8 +810,7 @@
     if (targetHintShown || !lang || !langAvailable) return;
     targetHintShown = true;
     targetHintLang = lang;
-    targetHintText.textContent = L("字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改",
-      "Captions are translated into this language. To change the app language, go to Records and System > App Language.");
+    targetHintText.textContent = L("界面语言未更改", "App language not changed");
     // 按钮的名字就是语言自称本身（同首页的两段切换 #lang-quick），读屏照按钮的 lang 用那种语言的声音念；
     // 不另写 aria-label——它也会跟着 lang 被念成另一种语言的声音，英文页上还会多一处中文。提示那句话
     // 由 index.html 上的 aria-describedby 接上
@@ -861,7 +864,7 @@
     paintCaptionsTile();
   }
 
-  // 首页「字幕」卡片上的「字幕译成{语言}」（设计 T7）：语言名就是下拉里选中那一项的字（各语言的自称，是数据，标 translate="no"）
+  // 首页「字幕」卡片上的「译成 {语言}」（设计 T7）：语言名就是下拉里选中那一项的字（各语言的自称，是数据，标 translate="no"）
   function paintCaptionsTile() {
     if (!captionsTileLang || !targetSel) return;
     var opt = targetSel.options ? targetSel.options[targetSel.selectedIndex] : null;
@@ -869,7 +872,7 @@
     if (!name) name = targetSel.value || "";
     captionsTileLang.textContent = "";
     if (!name) return;
-    var parts = L("字幕译成{lang}", "Captions in {lang}").split("{lang}");
+    var parts = L("译成 {lang}", "Captions in {lang}").split("{lang}");
     if (parts[0]) captionsTileLang.appendChild(document.createTextNode(parts[0]));
     captionsTileLang.appendChild(nameSpan(name));
     if (parts[1]) captionsTileLang.appendChild(document.createTextNode(parts[1]));
@@ -6436,28 +6439,44 @@
   // 用户不重填就沿用旧的（页面永远拿不到完整密钥）。
   var KEY_ENV = { deepl: "DEEPL_API_KEY", claude: "ANTHROPIC_API_KEY",
                   openai: "OPENAI_API_KEY" };
-  // auto 那一句与 index.html #engine-note 的初值是同一句（首帧不闪另一种语言）
+  // 引擎下面那一行：main 是主行，detail 是点开才看得到的详情（没有就没有箭头）。发给谁、怎么计费必须在 main 里。
+  // auto 的 main 与 index.html #engine-note 的初值是同一句（首帧不闪另一种语言）
+  var KEEP_KEY = L("密钥框留空时，继续使用已保存的密钥。", "Leave the key field blank to keep the saved key.");
+  var WORKSPACE_WHERE = L("可在 Claude Console 的 Workspaces 页面查看。",
+                          "It’s listed on the Workspaces page in the Claude Console.");
   var NOTES = {
-    auto: L("本地模型能用时，用本地模型翻译；用不了时（没装、没在运行，或模型还没下载好），字幕文本会发送给 Google。",
-            "Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google."),
-    hymt2: L("本地模型，免费，翻译在本机完成。多数机器用这一档就够。",
-             "Local model, free. Translation runs on this computer. Good enough for most computers."),
-    "hymt2-7b": L("本地模型，术语更准，但会和语音识别抢内存，可能拖慢报警。",
-                  "Local model with more accurate terms. It shares memory with speech recognition " +
-                  "and can slow alerts."),
-    deepl: L("字幕文本会发送给 DeepL。免费额度以此处显示的用量为准；额度周期与续用方式取决于你的 DeepL 账户方案。",
-             "Captions are sent to DeepL. Free quota usage is shown here. Your DeepL plan sets the quota " +
-             "period and renewal."),
+    auto: { main: L("本地模型不可用时，字幕将发送至 Google", "Without a local model, captions are sent to Google"),
+            detail: [L("优先使用本地模型翻译。", "A local model is used first."),
+                     L("本地模型未安装、未运行或未下载完成时，改用 Google 免费接口。",
+                       "Google (free) is used when the local model isn’t installed, running, or downloaded.")] },
+    hymt2: { main: L("在本机翻译", "Translates on this computer"), detail: [] },
+    "hymt2-7b": { main: L("在本机翻译，报警可能延后", "Translates on this computer, may delay alerts"),
+                  detail: [L("术语翻译更准确。", "Terms are translated more accurately."),
+                           L("与语音识别共用内存，内存占用高于 1.8B。",
+                             "It shares memory with speech recognition and uses more than 1.8B.")] },
+    // 有用量数据时，syncEngineRow 在详情最前面再加一行（engineUsageNote）
+    deepl: { main: L("字幕将发送至 DeepL", "Captions are sent to DeepL"),
+             detail: [L("额度和计费由 DeepL 账户方案决定。", "Your DeepL plan sets the quota and billing."), KEEP_KEY] },
     // 观众弹幕和重译也走 Claude（2026-10-13）：数据去哪了不能含糊
-    claude: L("字幕文本、观众弹幕和重译的请求会发送给 Anthropic，按用量计费。",
-              "Captions, viewer comments and retranslation requests are sent to Anthropic and billed by usage."),
-    openai: L("字幕文本会发送给该接口的提供方，按用量计费。",
-              "Captions are sent to this API’s provider and billed by usage."),
+    claude: { main: L("字幕和弹幕将发送至 Anthropic，按用量计费",
+                      "Captions and comments are sent to Anthropic, billed by usage"),
+              detail: [L("重译请求同样发送至 Anthropic 并计费。",
+                         "Retranslation requests are also sent to Anthropic and billed."),
+                       KEEP_KEY,
+                       L("密钥未绑定工作区时，需填写工作区 ID。可在 Claude Console 的 Workspaces 页面查看，以 wrkspc_ 开头。",
+                         "A key that isn’t scoped to a workspace needs a workspace ID. It starts with wrkspc_ and is " +
+                         "listed on the Workspaces page in the Claude Console.")] },
+    openai: { main: L("字幕将发送至接口提供方，按用量计费", "Captions are sent to the API provider, billed by usage"),
+              detail: [KEEP_KEY] },
     // 不写 rate limit 一类的词（CLAUDE.md 第八条的禁用词对全仓英文都查）
-    google: L("字幕文本会发送给 Google，且会按 IP 限流。",
-              "Captions are sent to Google. Google caps how many requests one IP address can make."),
-    none: L("只显示识别原文，不翻译。", "Shows the original text without translating.")
+    google: { main: L("字幕将发送至 Google", "Captions are sent to Google"),
+              detail: [L("Google 按 IP 限制请求次数。达到上限时，字幕显示原文。",
+                         "Google caps how many requests one IP address can make. At the cap, captions show the " +
+                         "original text.")] },
+    none: { main: L("仅显示原文", "Original text only"), detail: [] }
   };
+  if (engineMore && engineDetail) details.attach({ key: "set:engine", btn: engineMore, body: engineDetail });
+  var engineUsageNote = "";   // DeepL 用量那一行（engineSummary 的 usageNote），没有是空串
   var engineKeys = {};
   var engineWorkspaceId = "";   // 在用的 Claude 工作区 ID（不是密钥，服务端照原样给；没填是空串）
   // 工作区 ID 的样子（app/translator.py WORKSPACE_ID_RE）：不像就不发，免得刚粘贴的密钥跟着白填
@@ -6477,26 +6496,25 @@
     // openai 一边叫「OpenAI 兼容接口」一边叫「OpenAI」，见 pm.md #7）。摘要文案
     // 本身由 engineSummary（settings-rows.js）算，这里只管把它塞进 DOM
     var engSum = engineSummary(info);
-    // 首页「字幕」卡片：灯和状态字「开启」，启动时被回退是黄「已回退」（设计 T10，以前是行头摘要前面的橙色三角加「已回退 · …」）；
-    // 下面一行是在用的引擎名（#engine-active，不带「已回退 · 」，整句在它的 title 里）
-    // 等模型（选了本地引擎、还没下好、先用着别的）不算回退：卡片照旧绿灯「开启」，不变黄（说明在展开区里）
+    // 首页「字幕」卡片：灯和状态字「已开启」，启动时被回退是黄「备用引擎」（设计 T10）；
+    // 下面一行是在用的引擎名（#engine-active，不带「备用引擎 · 」，整句在它的 title 里）
+    // 等模型（选了本地引擎、还没下好、先用着别的）不算回退：卡片照旧绿灯「已开启」，不变黄（说明在展开区里）
     var fellBack = engSum.hasNote && !engSum.waiting;
     paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
-              fellBack ? L("已回退", "Fallback") : L("开启", "On"));
-    // 等模型：第三行写带前缀的整句（次要字色、可折两行），灯和状态字仍是绿的「开启」；回退照旧只写引擎名（黄灯说回退）
+              fellBack ? L("备用引擎", "Fallback") : L("已开启", "On"));
+    // 等模型：第三行写带前缀的整句（次要字色、可折两行），灯和状态字仍是绿的「已开启」；回退照旧只写引擎名（黄灯说回退）
     engineActive.textContent = engSum.waiting ? engSum.text : engSum.label;
     engineActive.title = engSum.text;
-    syncEngineRow();
-    // 启动时引擎被回退的提示（如「上次选的翻译引擎 DeepL 还没有密钥，本次先用
-    // 自动」，来自 app/translator.py restore_engine），压过常规注记——
-    // 用户上次的选择被改掉了，必须看得见
-    // 等模型（程序自己在下，下好自己换）不要人动手：普通说明，次要字色、不带三角、不带 warn；回退（缺密钥等）才是黄的警告
-    if (engSum.hasNote && engSum.waiting) {
-      engineNote.textContent = info.note;
-      engineNote.classList.remove("warn");
-    } else if (engSum.hasNote) {
-      setIconText(engineNote, "warn", info.note);
-      engineNote.classList.add("warn");
+    engineUsageNote = engSum.usageNote;
+    // 引擎被回退、在等模型的提示（如「DeepL 未配置密钥，字幕可能发送至 Google」，来自 app/translator.py
+    // restore_engine），压过常规说明——用户上次的选择被改掉了，必须看得见。第一行是主行，换行以后是详情
+    // 等模型（程序自己在下，下好自己换）不要人动手：不带圆点，只有这期间完全没有翻译时才是黄点；回退（缺密钥等）是黄点
+    if (engSum.hasNote) {
+      syncEngineFields();
+      drawEngineNote(mainLine(String(info.note)), foldLines(info.note).slice(1),
+                     fellBack || !info.active ? "warn" : "", "note:" + engSum.sig);
+    } else {
+      syncEngineRow();
     }
     // 「上次的选择被改掉了」不能藏在折叠里：卡片标黄（上面），提示内容变了就自动选中字幕卡片
     // （一次开一张：别的卡片开着就换成它。这是首页唯一会自己开的卡片）
@@ -6510,25 +6528,36 @@
     syncGuardSettings();      // 弹幕留意选了 Claude 时要不要显示密钥框，看的是同一个 Claude 密钥
   }
 
+  // 引擎下面那一行：圆点（tone 空着就不画）、主行、行尾的详情。sig 变了（换了引擎、换了一条提示）详情收起
+  function drawEngineNote(main, detail, tone, sig) {
+    engineNote.textContent = main;
+    if (engineNoteLamp) engineNoteLamp.className = "lamp " + (tone || "hidden");
+    if (engineNoteSr) engineNoteSr.textContent = SC_LEVEL_SR_TEXT[tone] || "";
+    details.fill("set:engine", detail, sig);
+  }
+
   function syncEngineRow() {
+    syncEngineFields();
+    var engine = engineSelect.value;
+    var note = NOTES[engine] || { main: "", detail: [] };
+    var lines = engine === "deepl" && engineUsageNote ? [engineUsageNote].concat(note.detail) : note.detail;
+    drawEngineNote(note.main, lines, "", engine);
+  }
+
+  function syncEngineFields() {
     var env = KEY_ENV[engineSelect.value];
     engineKey.classList.toggle("hidden", !env);
     if (env) {
       var have = engineKeys[env];
       engineKey.value = "";
       // have 是打过码的尾四位（app/translator.py mask_key：「…abcd」）
-      engineKey.placeholder = have ? L("已填 " + have + "（留空则沿用）", "Saved key " + have + " (leave blank to keep)")
-                                   : L("粘贴 API 密钥", "Paste API key");
+      engineKey.placeholder = have ? L("已保存 " + have, "Saved " + have)
+                                   : L("API 密钥", "API key");
     }
     // 工作区 ID 只有 Claude 要（不绑工作区的密钥）：选别的引擎时收起，框里回到在用的那个
     var claude = engineSelect.value === "claude";
     if (engineWorkspaceRow) engineWorkspaceRow.classList.toggle("hidden", !claude);
     if (engineWorkspace) engineWorkspace.value = engineWorkspaceId;
-    // 字幕会发到外部服务的几档：前面加三角图标（以前是 ⚠️ 前缀），颜色仍由 .warn 给
-    var sendsOut = engineSelect.value in KEY_ENV || engineSelect.value === "google";
-    if (sendsOut) setIconText(engineNote, "warn", NOTES[engineSelect.value] || "");
-    else engineNote.textContent = NOTES[engineSelect.value] || "";
-    engineNote.classList.toggle("warn", sendsOut);
   }
 
   if (engineSelect) {
@@ -6538,16 +6567,14 @@
       var workspace = claude && engineWorkspace ? engineWorkspace.value.trim() : null;
       if (workspace && !WORKSPACE_ID_RE.test(workspace)) {
         // 和服务端那句同一句（app/pipeline.py set_engine）：服务端也会拦，这里先拦是为了不清掉密钥框
-        setIconText(engineNote, "warn", L("工作区 ID 是 wrkspc_ 开头的一串字母和数字（Claude Console 的 Workspaces 页面上有），" +
-                                          "这次没有保存，请检查后再点「保存」",
-                                          "A workspace ID starts with wrkspc_ followed by letters and numbers. It’s listed on " +
-                                          "the Workspaces page in the Claude Console. Nothing was saved. Check it and click " +
-                                          "Save again."));
-        engineNote.classList.add("warn");
+        drawEngineNote(L("未保存，工作区 ID 格式不正确", "Not saved. Workspace ID format is incorrect."),
+                       [L("工作区 ID 以 wrkspc_ 开头，后接字母和数字。",
+                          "A workspace ID starts with wrkspc_, followed by letters and numbers."), WORKSPACE_WHERE],
+                       "fail", "workspace");
         return;
       }
       engineSave.disabled = true;
-      engineSave.textContent = L("切换中…", "Switching…");
+      engineSave.textContent = L("保存中", "Saving…");
       var msg = { type: "set_engine", engine: engineSelect.value,
                   api_key: engineKey.value || null };
       if (claude) msg.workspace_id = workspace;

@@ -217,8 +217,7 @@
              app.js showTargetLang 补一项把它显示出来（live-ui.js targetLangExtra），后端照旧什么语言都收。
              直播中在这一行；首页时整个 #target-lang-wrap 挪进「字幕」卡片展开区的最上面（只有一份元素，app.js placeMovables） -->
         <span id="target-lang-wrap" class="ctl-wrap">
-          <label class="ctl" title="字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改"
-                 data-en-title="Captions are translated into this language. To change the app language, go to Records and System > App Language.">
+          <label class="ctl">
             <span class="ctl-text" data-en="Captions in">字幕译成</span>
             <!-- 固定 aria-label：.ctl-text 在窄宽度可能被隐藏，不依赖它做可访问名称。
                  translate="no"：选项是各语言的自称，属于数据，哪种界面语言都不翻；只豁免选项文字，
@@ -231,7 +230,7 @@
             </select>
           </label>
           <!-- 就地提示（2026-10-29）：这一页的人在英文界面里选了中文、或在中文界面里选了 English 时（live-ui.js
-               captionsLangHint），下拉下面弹一次，几秒后自己收起（app.js showTargetHint）。正文就是上面 tooltip 那一句，
+               captionsLangHint），下拉下面弹一次，几秒后自己收起（app.js showTargetHint）。正文只说「界面语言未更改」，
                由 app.js 按界面语言写进来：role="status" 的内容是弹出时才换的，读屏会念。按钮写那种语言的自称
                （中文 / English，settings-rows.js langName），是数据，标 translate="no"，名字就是它，提示那句由
                aria-describedby 接上；点了发 set_ui_lang。连接中、直播中也给（用户 2026-10-29 定）：这时「记录与系统」
@@ -420,47 +419,49 @@
         <h3 class="group-title" data-en="Modules">模块</h3>
         <div id="tiles" class="tiles">
 
-          <!-- 字幕：卡片上「开启」（启动时引擎被回退：黄「已回退」，设计 T10）、「字幕译成{语言}」（T7）、在用的引擎名（#engine-active）。
+          <!-- 字幕：卡片上「已开启」（启动时引擎被回退：黄「备用引擎」，设计 T10）、「译成 {语言}」（T7）、在用的引擎名（#engine-active）。
                展开区 = 翻译引擎整块（#engine-body，密钥填在这里而不是环境变量）；首页时「字幕译成」（#target-lang-wrap）挪到它最上面。
                启动时引擎被回退（info.note）会自动选中这一张，见 app.js renderEngine -->
           <div id="engine-card" class="tile-card">
             <button id="engine-head" class="tile" type="button" aria-expanded="false" aria-controls="engine-body">
               <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-caps"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
               <span id="engine-tile-name" class="tn" data-en="Captions">字幕</span>
-              <span class="ts"><span id="engine-tile-lamp" class="lamp on" aria-hidden="true"></span><span id="engine-tile-state" class="tile-state" data-en="On">开启</span></span>
+              <span class="ts"><span id="engine-tile-lamp" class="lamp on" aria-hidden="true"></span><span id="engine-tile-state" class="tile-state" data-en="On">已开启</span></span>
               <span class="tv"><span id="captions-tile-lang" class="tile-line"></span><span id="engine-active" class="tile-line"></span></span>
             </button>
             <div id="engine-body" class="tile-area hidden" role="region" aria-labelledby="engine-tile-name">
               <h4 id="engine-title" class="set-sub" data-en="Translation Engine">翻译引擎</h4>
               <div class="engine-row">
                 <select id="engine-select" aria-labelledby="engine-title">
-                  <option value="auto" data-en="Automatic (local first, otherwise Google)">自动（优先本地，没有就用 Google）</option>
+                  <option value="auto" data-en="Automatic">自动</option>
                   <option value="hymt2" data-en="Local Hy-MT2 1.8B">本地 Hy-MT2 1.8B</option>
-                  <option value="hymt2-7b" data-en="Local Hy-MT2 7B (more accurate, uses more memory)">本地 Hy-MT2 7B（更准，更吃内存）</option>
-                  <option value="deepl">DeepL API</option>
-                  <option value="claude">Claude API</option>
-                  <option value="openai" data-en="OpenAI-Compatible API">OpenAI 兼容 API</option>
+                  <option value="hymt2-7b" data-en="Local Hy-MT2 7B">本地 Hy-MT2 7B</option>
+                  <option value="deepl">DeepL</option>
+                  <option value="claude">Claude</option>
+                  <option value="openai" data-en="OpenAI-compatible API">OpenAI 兼容接口</option>
                   <option value="google" data-en="Google (free)">Google 免费接口</option>
-                  <option value="none" data-en="Don’t Translate (show original)">不翻译，只显示原文</option>
+                  <option value="none" data-en="No translation">不翻译</option>
                 </select>
                 <input id="engine-key" type="password" class="hidden"
-                       spellcheck="false" autocomplete="off" placeholder="粘贴 API 密钥" data-en-placeholder="Paste API key">
+                       spellcheck="false" autocomplete="off" placeholder="API 密钥" data-en-placeholder="API key">
                 <button id="engine-save" class="btn" data-en="Save">保存</button>
               </div>
               <!-- 只在选 Claude 时显示：不绑工作区的 Anthropic 密钥要带工作区 ID（app/translator.py WORKSPACE_ENV）。
                    它不是密钥，框里显示的就是在用的那个；留空就不带 -->
               <div id="engine-workspace-row" class="engine-row engine-workspace-row hidden">
                 <input id="engine-workspace" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
-                       placeholder="工作区 ID（选填，wrkspc_ 开头）"
-                       data-en-placeholder="Workspace ID (optional, starts with wrkspc_)"
-                       aria-label="Claude 工作区 ID" data-en-aria-label="Claude workspace ID"
-                       title="只有建密钥时没选工作区的才要填，Claude Console 的 Workspaces 页面上有；绑了工作区的密钥留空即可"
-                       data-en-title="Only needed for an API key that isn’t scoped to a workspace. The ID is listed on the Workspaces page in the Claude Console. Leave it blank for a key scoped to a workspace.">
+                       placeholder="工作区 ID（选填）"
+                       data-en-placeholder="Workspace ID (optional)"
+                       aria-label="Claude 工作区 ID" data-en-aria-label="Claude workspace ID">
               </div>
-              <div id="engine-note" class="engine-note"
-                   data-en="Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google.">
-                本地模型能用时，用本地模型翻译；用不了时（没装、没在运行，或模型还没下载好），字幕文本会发送给 Google。
+              <!-- 圆点只在引擎被程序换掉、或工作区 ID 没存下来时才有；详情的字由 app.js drawEngineNote 填 -->
+              <div class="engine-note">
+                <span id="engine-note-lamp" class="lamp hidden" aria-hidden="true"></span>
+                <span class="engine-note-text"><span id="engine-note" data-en="Without a local model, captions are sent to Google">本地模型不可用时，字幕将发送至 Google</span><span id="engine-note-sr" class="sr-only"></span></span>
+                <button id="engine-more" class="dtl-btn hidden" type="button" aria-expanded="false" aria-controls="engine-detail"
+                        aria-label="详情：翻译引擎" data-en-aria-label="Details: Translation Engine"></button>
               </div>
+              <div id="engine-detail" class="dtl-body hidden"></div>
             </div>
           </div>
 
@@ -491,7 +492,7 @@
               <!-- 选了 Claude 而还没有 Claude 密钥时才出现。写进和翻译引擎同一个 Claude 密钥，不切换翻译引擎 -->
               <div id="guard-key-row" class="engine-row guard-key-row hidden">
                 <input id="guard-key" type="password" spellcheck="false" autocomplete="off"
-                       placeholder="粘贴 API 密钥" data-en-placeholder="Paste API key">
+                       placeholder="API 密钥" data-en-placeholder="API key">
                 <button id="guard-key-save" class="btn" type="button" data-en="Save">保存</button>
               </div>
               <p id="guard-status" class="watch-desc"></p>

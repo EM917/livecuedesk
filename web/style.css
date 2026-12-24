@@ -1858,9 +1858,11 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .engine-row input:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 .engine-workspace-row { margin-top: 8px; }   /* 选 Claude 时密钥那一行下面的工作区 ID 框 */
 .engine-note {
-  margin-top: 8px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2);
+  display: flex; align-items: flex-start; gap: 8px;
+  margin-top: 5px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2);
 }
-.engine-note.warn { color: var(--warn-fg); }
+.engine-note > .lamp { flex: none; margin-top: 7px; }
+.engine-note-text { flex: 0 1 auto; min-width: 0; padding: 3px 0; overflow-wrap: anywhere; }
 
 /* ---------- 观众弹幕（停靠栏第三格） ----------
    标题行：灯、观众弹幕、状态（评论流状态 · 留意方式；收起时有要留意的变黄）、「⋯」（清空弹幕）、收起/查看。
@@ -2249,7 +2251,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 
 /* 状态横幅、更新横幅、引擎说明里 JS 写进去的图标（setIconText） */
-.status-banner .i, .engine-note .i { vertical-align: -3px; margin-right: 4px; }
+.status-banner .i { vertical-align: -3px; margin-right: 4px; }
 #update-text { display: inline-flex; align-items: center; gap: 6px; }
 
 /* 减少动态效果：所有过渡都关掉（放在最后，盖过上面各处的 transition；动画那几处各自已有 reduce 规则） */

@@ -577,14 +577,19 @@ def test_engine_fallbacks_are_explained_in_english(monkeypatch, tmp_path, ascii_
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     assert notices_en(server) == [
-        "Claude returned HTTP 403. This session switched to Local Hy-MT2 1.8B to keep "
-        "translating. To switch back, click Stop, re-enter the API key in Captions > "
-        "Translation Engine, then choose Claude again.",
+        "Claude unavailable. Using Local Hy-MT2 1.8B.\n"
+        "Claude returned HTTP 403.\n"
+        "This session is translated on this computer.\n"
+        "1. Click Stop.\n"
+        "2. In Captions > Translation Engine, re-enter the API key.\n"
+        "3. Choose Claude again and click Save.",
         "The DeepL free quota is used up, and no local model is available on this computer, so "
         "the app switched to Google (free) to keep translating. Captions are now sent to "
         "Google. After you upgrade or renew DeepL, choose DeepL again to switch back.",
-        "The DeepL free quota is used up, so this session switched to a local engine (hymt2) to "
-        "keep translating. After you upgrade or renew DeepL, choose DeepL again to switch back."]
+        "DeepL quota used up. Using Local Hy-MT2 1.8B.\n"
+        "This session is translated on this computer.\n"
+        "After you upgrade or renew DeepL, click Stop, choose DeepL in Captions > Translation Engine and "
+        "click Save."]
     assert i18n.render(p.args.translator_note, EN) == notices_en(server)[-1]
 
 
@@ -624,8 +629,10 @@ def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
     assert len(shown) == 7, shown
     zh = [i18n.render(t, i18n.ZH) for t in shown]
     en = [i18n.render(t, EN) for t in shown]
-    assert all("点「停止」后" in t and "「字幕 > 翻译引擎」里" in t for t in zh), zh
-    assert all("click Stop" in t and "Captions > Translation Engine" in t for t in en), en
+    # 改用本地模型的两句（后两条）按步骤写：先「1. 点「停止」。」，再「2. 在「字幕 > 翻译引擎」中…」
+    assert all("点「停止」后" in t and "「字幕 > 翻译引擎」里" in t for t in zh[:5]), zh
+    assert all(t.index("1. 点「停止」。") < t.index("2. 在「字幕 > 翻译引擎」中") for t in zh[5:]), zh
+    assert all("click stop" in t.lower() and "Captions > Translation Engine" in t for t in en), en
     # 审查时没有断言钉住的两句，写出全文：Claude 连续 400 的持续提示、改用本地模型后 404 的换回办法
     assert zh[2] == ("Claude 返回 HTTP 400（模型 claude-x）：invalid_request_error: bad request。"
                      "字幕先显示原文（违禁词报警不受影响）；点「停止」后可以在「字幕 > 翻译引擎」里"
@@ -635,10 +642,13 @@ def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
                      "affected). After you click Stop, you can choose another engine in Captions > "
                      "Translation Engine.")
     assert "点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎" in zh[3]
-    assert zh[6].endswith("点「停止」后在「字幕 > 翻译引擎」里换好模型、重选 OpenAI 即可回来。"), zh[6]
-    assert en[6] == ("OpenAI returned HTTP 404 (model gpt-x). This session switched to Local "
-                     "Hy-MT2 1.8B to keep translating. To switch back, click Stop, change the "
-                     "model in Captions > Translation Engine, then choose OpenAI again.")
+    assert zh[6].endswith("\n1. 点「停止」。\n2. 在「字幕 > 翻译引擎」中更换模型。\n3. 重新选择 OpenAI，点「保存」。"), zh[6]
+    assert en[6] == ("OpenAI unavailable. Using Local Hy-MT2 1.8B.\n"
+                     "OpenAI returned HTTP 404 (model gpt-x).\n"
+                     "This session is translated on this computer.\n"
+                     "1. Click Stop.\n"
+                     "2. In Captions > Translation Engine, change the model.\n"
+                     "3. Choose OpenAI again and click Save.")
 
 
 def test_choosing_an_engine_that_is_not_ready_is_english(monkeypatch, tmp_path,
@@ -663,11 +673,10 @@ def test_choosing_an_engine_that_is_not_ready_is_english(monkeypatch, tmp_path,
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     assert notices_en(server) == [
-        "Hy-MT2 7B isn’t downloaded yet. The app keeps using DeepL for this session, so captions are still "
-        "sent to DeepL. It downloads after you click Stop.",
-        "Hy-MT2 7B isn’t downloaded yet, so there’s no translation this session. It downloads after you "
-        "click Stop.",
-        "The API key is missing."]
+        "Hy-MT2 7B not downloaded. Captions still sent to DeepL.\nDeepL is used for this session.\n"
+        "The model downloads after you click Stop.",
+        "Hy-MT2 7B not downloaded. Original text only.\nThe model downloads after you click Stop.",
+        "Not switched · The API key is missing."]
 
 
 def test_alert_translation_reasons_are_short_english_fragments(monkeypatch, tmp_path):

@@ -259,14 +259,14 @@ test("查漏本身不瞎：app.js 写出的中文文字、写过的属性（哪�
   const row = page.document.createElement("div");
   row.appendChild(page.document.createTextNode("正在统计…"));
   page.el("disk-list").appendChild(row);
-  page.el("engine-key").placeholder = "粘贴 API 密钥";               // 与 index.html 的初值相同，照样要报
+  page.el("engine-key").placeholder = "API 密钥";               // 与 index.html 的初值相同，照样要报
   page.confirms.push("确定删除以下内容？");
   page.document.title = "有新版本";
   assert.deepEqual(leftoverChinese(page).sort(), [
     "confirm: 确定删除以下内容？",
     "div#disk-list > div: 正在统计…",
     "document.title: 有新版本",
-    "input#engine-key @placeholder: 粘贴 API 密钥",
+    "input#engine-key @placeholder: API 密钥",
   ]);
 });
 
@@ -807,24 +807,49 @@ test("英文页：翻译引擎说明与密钥框、自检的读屏级别、复�
   const page = runDesktop();
   hello(page);
   const key = page.el("engine-key");
-  assert.equal(key.placeholder, "Saved key …abcd (leave blank to keep)");
+  assert.equal(key.placeholder, "Saved …abcd");
   const select = page.el("engine-select");
-  const notes = {};
+  const notes = {}, more = {};
   for (const engine of ["auto", "hymt2", "hymt2-7b", "deepl", "claude", "openai", "google", "none"]) {
     select.value = engine;
     select.fire("change");
     notes[engine] = page.el("engine-note").textContent;
+    more[engine] = page.el("engine-detail").childNodes.map((p) => p.textContent);
+    assert.ok(page.el("engine-note-lamp").classList.contains("hidden"), "自己选的引擎：说明不带圆点");
+    assert.equal(page.el("engine-more").classList.contains("hidden"), !more[engine].length, "没有详情就没有箭头");
   }
-  assert.equal(notes.auto, "Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google.");
-  assert.equal(notes.google, "Captions are sent to Google. Google caps how many requests one IP address can make.");
+  const keep = "Leave the key field blank to keep the saved key.";
+  assert.deepEqual(notes, {
+    auto: "Without a local model, captions are sent to Google",
+    hymt2: "Translates on this computer",
+    "hymt2-7b": "Translates on this computer, may delay alerts",
+    deepl: "Captions are sent to DeepL",
+    claude: "Captions and comments are sent to Anthropic, billed by usage",
+    openai: "Captions are sent to the API provider, billed by usage",
+    google: "Captions are sent to Google",
+    none: "Original text only",
+  });
+  assert.deepEqual(more, {
+    auto: ["A local model is used first.",
+           "Google (free) is used when the local model isn’t installed, running, or downloaded."],
+    hymt2: [],
+    "hymt2-7b": ["Terms are translated more accurately.",
+                 "It shares memory with speech recognition and uses more than 1.8B."],
+    deepl: ["Your DeepL plan sets the quota and billing.", keep],
+    claude: ["Retranslation requests are also sent to Anthropic and billed.", keep,
+             "A key that isn’t scoped to a workspace needs a workspace ID. It starts with wrkspc_ and is listed on the Workspaces page in the Claude Console."],
+    openai: [keep],
+    google: ["Google caps how many requests one IP address can make. At the cap, captions show the original text."],
+    none: [],
+  });
   // 弹幕和重译也走 Claude：数据去哪了要在选引擎的地方说清
-  assert.equal(notes.claude, "Captions, viewer comments and retranslation requests are sent to Anthropic and billed by usage.");
+  assert.match(notes.claude, /comments/);
   select.value = "claude";
   select.fire("change");
-  assert.equal(key.placeholder, "Paste API key");
+  assert.equal(key.placeholder, "API key");
   const save = page.el("engine-save");
   save.click();
-  assert.equal(save.textContent, "Switching…");
+  assert.equal(save.textContent, "Saving…");
   page.fire(2500);
   assert.equal(save.textContent, "Save");
 
@@ -865,9 +890,12 @@ test("英文页：Claude 的工作区 ID 框", () => {
   assert.deepEqual(page.sent.filter((m) => m.type === "set_engine"), [], "不像工作区 ID 的不发");
   assert.equal(key.value, "sk-ant-new-key", "刚粘贴的密钥不清掉");
   assert.equal(page.el("engine-note").textContent,
-               "A workspace ID starts with wrkspc_ followed by letters and numbers. It’s listed on the Workspaces " +
-               "page in the Claude Console. Nothing was saved. Check it and click Save again.");
-  assert.equal(save.disabled, false, "没发出去：保存按钮不进「切换中…」");
+               "Not saved. Workspace ID format is incorrect.");
+  assert.ok(page.el("engine-note-lamp").classList.contains("fail"), "红点");
+  assert.deepEqual(page.el("engine-detail").childNodes.map((p) => p.textContent),
+                   ["A workspace ID starts with wrkspc_, followed by letters and numbers.",
+                    "It’s listed on the Workspaces page in the Claude Console."]);
+  assert.equal(save.disabled, false, "没发出去：保存按钮不进「保存中」");
 
   box.value = "  wrkspc_02Xyz ";
   save.click();

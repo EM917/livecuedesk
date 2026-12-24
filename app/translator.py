@@ -165,9 +165,8 @@ def says_workspace_missing(said):
 
 
 # 「密钥没绑工作区」那种 400 在界面上的说法（重译、弹幕重译的失败提示里代替接口原话；横幅另有一整句）
-WORKSPACE_MISSING_SAID = L("Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID",
-                           "Anthropic says this API key isn’t scoped to a workspace, so requests need a "
-                           "workspace ID")
+WORKSPACE_MISSING_SAID = L("Anthropic 返回：密钥未绑定工作区，需填写工作区 ID",
+                           "Anthropic says this API key has no workspace, so a workspace ID is needed")
 
 
 def said_for_ui(translator, said):
@@ -178,13 +177,14 @@ def said_for_ui(translator, said):
     return str(said).rstrip(" .。")  # i18n: data（接口原话）
 
 # 提示文字里称呼引擎用的名字（与页面「翻译引擎」下拉框一致）。"auto" 也收进来——
-# 界面上不出现内部代号，回退提示（restore_engine）说「本次先用自动」而不是
-# 「本次先用 auto」，跟违禁词/直播排障那条「不猜原因」的规矩是同一类要求：
+# 界面上不出现内部代号，回退提示（restore_engine）说「当前使用自动」而不是
+# 「当前使用 auto」，跟违禁词/直播排障那条「不猜原因」的规矩是同一类要求：
 # 面向用户的文字里不能有代号
 ENGINE_LABELS = {"auto": L("自动", "Automatic"), "hymt2": L("本地 Hy-MT2 1.8B", "Local Hy-MT2 1.8B"),
                  "hymt2-7b": L("本地 Hy-MT2 7B", "Local Hy-MT2 7B"),
                  "gemma": L("本地 TranslateGemma", "Local TranslateGemma"), "deepl": "DeepL",
-                 "google": L("Google 免费接口", "Google (free)"), "claude": "Claude", "openai": "OpenAI"}
+                 "google": L("Google 免费接口", "Google (free)"), "claude": "Claude",
+                 "openai": L("OpenAI 兼容接口", "OpenAI-compatible API")}
 
 
 def engine_label(name):
@@ -242,12 +242,17 @@ def restore_engine(cli_value, saved, key_lookup=None):
     if env and not (key_lookup or api_key)(env):
         # 说人话的引擎名，不露内部代号（deepl/auto）——跟「不猜原因」是同一条规矩：
         # 面向用户的文字里不能有代号，只能有引擎选择菜单里那种名字（engine_label）
-        return "auto", (L("上次选的翻译引擎 {} 还没有密钥，本次先用「{}」（没有本地模型时会用 Google）。"
-                          "在「字幕 > 翻译引擎」里重新填一次密钥即可。",
-                          "The last engine you chose, {}, doesn’t have an API key yet, so {} "
-                          "is used for now. If there is no local model, Google is used. "
-                          "Enter the key again in Captions > Translation Engine.")
-                        .format(engine_label(name), engine_label("auto")))
+        return "auto", (L("\n", "\n").join([        # 第一行是主行，换行以后是详情（字幕卡片里点开才看得到）
+            # 兼容接口的英文名自己带 API，套进去会成「API API key」：照缺密钥那句的写法不带名字
+            L("OpenAI 兼容接口 未配置密钥，字幕可能发送至 Google", "No API key. Captions may be sent to Google.")
+            if name == "openai" else
+            L("{} 未配置密钥，字幕可能发送至 Google", "No {} API key. Captions may be sent to Google.")
+            .format(engine_label(name)),
+            L("当前使用「自动」：优先在本机翻译，本地模型不可用时使用 Google。",
+              "Automatic is in use. It translates on this computer first and uses Google when no local "
+              "model is available."),
+            L("在「字幕 > 翻译引擎」中填写密钥，点「保存」。",
+              "Enter the key in Captions > Translation Engine and click Save.")]))
     return name, None
 
 LANG_NAMES = {
@@ -481,8 +486,7 @@ class DeepLTranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("DEEPL_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("还没有填 DeepL 密钥——在「字幕 > 翻译引擎」里填一次即可",
-                                 "No DeepL API key yet. Enter it once in Captions > Translation Engine."))
+            raise RuntimeError(L("未配置 DeepL 密钥", "No DeepL API key"))
         self.host = ("https://api-free.deepl.com" if self.api_key.strip().endswith(":fx")
                      else "https://api.deepl.com")
         self.host = os.environ.get("DEEPL_URL", self.host).rstrip("/")
@@ -977,8 +981,7 @@ class ClaudeTranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("ANTHROPIC_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("还没有填 Claude 密钥——在「字幕 > 翻译引擎」里填一次即可",
-                                 "No Claude API key yet. Enter it once in Captions > Translation Engine."))
+            raise RuntimeError(L("未配置 Claude 密钥", "No Claude API key"))
         # 不绑工作区的密钥要带的工作区 ID（见 WORKSPACE_ENV），构造时读一次：界面改了它会新建引擎（set_engine）
         self.workspace_id = anthropic_workspace()
         self.model = ((model or "").strip()
@@ -1212,8 +1215,7 @@ class OpenAITranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("OPENAI_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("还没有填 OpenAI 密钥——在「字幕 > 翻译引擎」里填一次即可",
-                                 "No OpenAI API key yet. Enter it once in Captions > Translation Engine."))
+            raise RuntimeError(L("未配置接口密钥", "No API key"))
         base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
         self.base = base
         self.url = base + "/chat/completions"

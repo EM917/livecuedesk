@@ -20,9 +20,9 @@ test("小结卡片：违禁词报警（行名）、正在整理这一场的概�
   assert.doesNotMatch(HTML, /违禁词提醒|正在整理本场概况/);
 });
 
-test("引擎说明里「自动」那一句：英文写 not downloaded yet；index.html 里的初值和 app.js 的 NOTES.auto 是同一句", () => {
-  const AUTO_EN = "Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google.";
-  const AUTO_ZH = "本地模型能用时，用本地模型翻译；用不了时（没装、没在运行，或模型还没下载好），字幕文本会发送给 Google。";
+test("引擎说明里「自动」那一句：index.html 里的初值和 app.js 的 NOTES.auto 是同一句", () => {
+  const AUTO_EN = "Without a local model, captions are sent to Google";
+  const AUTO_ZH = "本地模型不可用时，字幕将发送至 Google";
   assert.ok(HTML.includes('data-en="' + AUTO_EN + '"'), "index.html #engine-note 的 data-en");
   assert.ok(HTML.includes(AUTO_ZH), "index.html #engine-note 的中文初值");
   assert.ok(APP.includes('"' + AUTO_EN + '"') && APP.includes('"' + AUTO_ZH + '"'), "app.js NOTES.auto 的中英");

@@ -52,8 +52,8 @@ N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Of
 上一场 ·	Previous Session ·	Last stream · | Previous ·	状态行里换主播以前那一场的前缀
 停止闪购	Stop Flash Sale		闪购那一格里停止按钮上的字，写全
 记录与系统	Records and System		首页一组列表的标题，原来的设置分组
-字幕译成{语言}	Captions in {language}	Translating to	首页字幕卡片的第二行
-已回退	Fallback	Fell back | Downgraded	首页字幕卡片的黄色状态字
+译成 {语言}	Captions in {language}	Translating to	首页字幕卡片的第二行
+备用引擎	Fallback	Fell back | Downgraded	首页字幕卡片的黄色状态字
 等模型 · {引擎名}	Waiting for model · {engine}		选了本地引擎、模型没下好、先用别的引擎时
 只用规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
 闪购提醒：开启	Flash Sale Notices: On	Notices on	首页闪购卡片第二行；整句各一条，不拼

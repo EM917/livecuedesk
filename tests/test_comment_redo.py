@@ -700,7 +700,7 @@ def test_other_engines_never_retranslate_and_never_touch_the_local_strong_model(
     (msg,) = p.server.of("comment_redo")
     assert msg["redo_state"] == "failed" and msg["id"] == "c0"
     label = {"hymt2": "Local Hy-MT2 1.8B", "hymt2-7b": "Local Hy-MT2 7B", "gemma": "Local TranslateGemma",
-             "google": "Google (free)", "deepl": "DeepL", "openai": "OpenAI"}[name]
+             "google": "Google (free)", "deepl": "DeepL", "openai": "OpenAI-compatible API"}[name]
     assert en(msg["text"]) == ("Retranslating comments needs Claude. The current engine is " + label
                                + ". Change it in Captions > Translation Engine.")
     assert "弹幕重译要用 Claude" in msg["text"]
@@ -862,7 +862,7 @@ def test_no_key_means_a_note_pointing_at_the_settings_row(monkeypatch, capsys):
     holder, _inner, _s = claude_holder(monkeypatch)
 
     def no_key():
-        raise RuntimeError("还没有填 Claude 密钥")
+        raise RuntimeError("未配置 Claude 密钥")
 
     ct, sent = make(holder, no_key)
     seed(ct, ("c0", SOURCE))
@@ -998,7 +998,7 @@ def test_each_refusal_and_each_kind_of_ending_writes_its_own_code(monkeypatch, t
     assert len(redos(sent)) == 9            # 演示、不在、正在、用满、两次成了（各 pending + ok）、不是 Claude
 
     def no_key():
-        raise RuntimeError("还没有填 Claude 密钥")
+        raise RuntimeError("未配置 Claude 密钥")
 
     class Broken(_Same):
         async def translate(self, *a, **k):

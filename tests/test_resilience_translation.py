@@ -383,7 +383,7 @@ def test_picking_a_missing_local_model_mid_live_keeps_the_current_engine(
     notices = p.server.of("notice")
     assert len(notices) == 1
     text = plain(notices[0]["text"])
-    assert "Hy-MT2 7B" in text and "本地 Hy-MT2 1.8B" in text and "停止后自动下载" in text
+    assert "Hy-MT2 7B" in text and "本地 Hy-MT2 1.8B" in text and "点「停止」后自动下载" in text
     assert p.args.translator_note == text
     assert [r["state"] for r in rows(p.audit, "model_pull")] == ["deferred"]
 

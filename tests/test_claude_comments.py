@@ -191,7 +191,7 @@ def test_without_a_key_the_comment_instance_cannot_be_built_and_the_batch_fails(
     wrapped, _inner, _s = subtitle_engine(monkeypatch)
 
     def no_key():
-        raise RuntimeError("还没有填 Claude 密钥")
+        raise RuntimeError("未配置 Claude 密钥")
 
     ct, sent = make({"tr": wrapped}, no_key)
 

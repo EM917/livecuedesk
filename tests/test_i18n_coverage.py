@@ -246,7 +246,7 @@ def test_html_text_and_attributes_need_their_english():
         <span data-en="Ready">待机</span>
         <span>出错了</span>
         <button title="清空历史字幕" data-en="Clear">清空字幕</button>
-        <input placeholder="粘贴 API 密钥" data-en-placeholder="Paste API key">
+        <input placeholder="API 密钥" data-en-placeholder="API key">
         <script>var s = "中文";</script>
         <style>/* 中文 */</style>
         <!-- 注释里的中文 -->

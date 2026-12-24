@@ -5507,12 +5507,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return
         workspace = str(workspace).strip() if isinstance(workspace, str) and engine == "claude" else None
         if workspace and not WORKSPACE_ID_RE.fullmatch(workspace):
-            await self.server.broadcast({"type": "notice", "text": L(
-                "工作区 ID 是 wrkspc_ 开头的一串字母和数字（Claude Console 的 Workspaces 页面上有），"
-                "这次没有保存，请检查后再点「保存」",
-                "A workspace ID starts with wrkspc_ followed by letters and numbers. It’s listed on "
-                "the Workspaces page in the Claude Console. Nothing was saved. Check it and click "
-                "Save again.")})
+            await self.server.broadcast({"type": "notice", "text": L("\n", "\n").join([
+                L("未保存，工作区 ID 格式不正确", "Not saved. Workspace ID format is incorrect."),
+                L("工作区 ID 以 wrkspc_ 开头，后接字母和数字。",
+                  "A workspace ID starts with wrkspc_, followed by letters and numbers."),
+                L("可在 Claude Console 的 Workspaces 页面查看。",
+                  "It’s listed on the Workspaces page in the Claude Console.")])})
             return
         # 只交改动的那几把，合并在设置文件的锁里做（update_saved_keys）：不拿这里读到的整份 api_keys 写回
         edits = {}
@@ -5534,8 +5534,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         loop = asyncio.get_running_loop()
         try:
             new = await loop.run_in_executor(None, create_translator, engine)
-        except RuntimeError as exc:
-            await self.server.broadcast({"type": "notice", "text": of(exc)})
+        except RuntimeError as exc:      # 缺密钥：说清这次没换成（translator 里那句只说缺哪家的，启动时终端也打它）
+            await self.server.broadcast({"type": "notice", "text":
+                                         L("未切换 · {}", "Not switched · {}").format(of(exc))})
             return
         old, self.translator = self.translator, new
         if old is not None and old is not new:
@@ -5638,7 +5639,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 # 终端里 print 过一遍，但窗口应用的用户看不到终端
                 "note": getattr(self.args, "translator_note", None),
                 # 选了本地引擎、模型还没下好、先用着别的引擎时，在等哪个引擎的模型（引擎名，如 hymt2-7b）；
-                # 没在等是 None。页面据此把摘要前缀写成「等模型」而不是「已回退」（只在这一份里，
+                # 没在等是 None。页面据此把摘要前缀写成「等模型」而不是「备用引擎」（只在这一份里，
                 # 手机同看页和浮窗收不到引擎信息：engine 不在 viewer.ALLOW 里（默认拒绝），浮窗只转发 FLOAT_TYPES）
                 "pending_engine": getattr(self, "_engine_pending", None),
                 "keys": {env: mask_key(os.environ.get(env) or stored.get(env, ""))
@@ -5911,6 +5912,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         下月第一场直播启动恢复出 deepl、第一条翻译成功，一切自动回到原样；
         还没恢复的话，第一条 456 会再次走到这里。两种结局都不需要用户操心。
         """
+        from .translator import engine_label
+
         if self.translator is not old:
             return self.translator          # 已经切过，或用户手动换了引擎
         # create_translator("auto") 会同步探测 Ollama（urllib，最坏 ~10 秒）。
@@ -5952,12 +5955,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                      "Captions are now sent to Google. After you upgrade or renew DeepL, "
                      "choose DeepL again to switch back.")
         else:
-            note = L("DeepL 免费额度已用完，本场已自动改用本地引擎（{}）继续"
-                     "翻译。在 DeepL 升级/续费后重选 DeepL 即可回来。",
-                     "The DeepL free quota is used up, so this session switched to a local "
-                     "engine ({}) to keep translating. After you upgrade or renew DeepL, "
-                     "choose DeepL again to switch back."
-                     ).format(name)
+            # 第一行是主行，换行以后是详情（字幕卡片里点开、页脚悬停才看得到）
+            note = L("\n", "\n").join([
+                L("DeepL 额度已用完，已改用 {}", "DeepL quota used up. Using {}.").format(engine_label(name)),
+                L("本场在本机翻译。", "This session is translated on this computer."),
+                L("DeepL 升级或续费后，点「停止」，在「字幕 > 翻译引擎」中选择 DeepL，点「保存」。",
+                  "After you upgrade or renew DeepL, click Stop, choose DeepL in Captions > "
+                  "Translation Engine and click Save.")])
         print("[警告] " + note)
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})
@@ -6368,16 +6372,18 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         except Exception:
             pass
         # 这句在直播中出现，首页那时是隐藏的：先说「停止」（专家审查 U4，同 _note_engine_failure）
-        back = (L("点「停止」后在「字幕 > 翻译引擎」里换好模型、重选 {} 即可回来。",
-                  "To switch back, click Stop, change the model in Captions > Translation "
-                  "Engine, then choose {} again.") if status == 404
-                else L("点「停止」后在「字幕 > 翻译引擎」里重新填写密钥、重选 {} 即可回来。",
-                       "To switch back, click Stop, re-enter the API key in Captions > "
-                       "Translation Engine, then choose {} again.")).format(
-                    engine_label(getattr(old, "name", None)))
-        note = L("{}，本场已改用{}继续翻译。{}",
-                 "{}. This session switched to {} to keep translating. {}").format(
-            what, engine_label(new.name), back)
+        # 第一行是主行，换行以后是详情
+        was = engine_label(getattr(old, "name", None))
+        note = L("\n", "\n").join([
+            L("{} 不可用，已改用 {}", "{} unavailable. Using {}.").format(was, engine_label(new.name)),
+            L("{}。", "{}.").format(what),
+            L("本场在本机翻译。", "This session is translated on this computer."),
+            L("1. 点「停止」。", "1. Click Stop."),
+            (L("2. 在「字幕 > 翻译引擎」中更换模型。", "2. In Captions > Translation Engine, change the model.")
+             if status == 404
+             else L("2. 在「字幕 > 翻译引擎」中重新填写密钥。",
+                    "2. In Captions > Translation Engine, re-enter the API key.")),
+            L("3. 重新选择 {}，点「保存」。", "3. Choose {} again and click Save.").format(was)])
         print("[警告] " + note)
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})

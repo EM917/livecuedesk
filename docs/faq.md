@@ -4,8 +4,9 @@
 
 *An entry that sends you to a README section by name, such as "Disk Space", now means [hardware.md](hardware.md#disk-space).*
 
-**A Startup Check row is failing.** Each row carries its remediation step
-directly beneath it, and a failing check also stays in a banner at the top of
+**A Startup Check row is failing.** Each row says what to do directly
+beneath it (on some rows you click a button such as How to Fix to see the
+steps), and a failing check also stays in a banner at the top of
 the window, idle or live, until a later check passes. The most frequent causes
 are an empty `banned_terms.txt` (no alerts can be raised at all) and an
 incompletely downloaded noise-reduction model (delete `models/bd.rnnn` and
@@ -49,7 +50,8 @@ browser can be pinned with `--cookies-browser safari`, or cookies supplied via
 `"cookies_browser_only": "safari"` in `settings.json`; an explicit
 `--cookies-browser` takes precedence over it.
 
-<a id="browser-login"></a>**The Browser Login row of the Startup Check says macOS didn't allow access.** macOS does
+<a id="browser-login"></a>**The Browser Login row of the Startup Check says macOS hasn’t given the app access.** Click
+How to Fix on that row to see the steps. macOS does
 not let other apps read a browser's data directory unless the reading app has
 Full Disk Access. The entry to add is **not** this .app: the app is a launcher
 script that hands over to a Python interpreter, and macOS records the permission
@@ -87,8 +89,8 @@ upgrading a different Python (for example Homebrew pulling in a newer
 `python@3.x` as a dependency) does not change the path. It changes when that
 Python itself is upgraded, moved or removed, or when the environment is
 rebuilt; the row then shows the new one. With an unchanged path, the entry can
-also be in the list with its switch on while the row still says macOS didn't
-allow access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
+also be in the list with its switch on while the row still says macOS hasn’t
+given the app access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
 interpreter, not just this app: any script run with that Python can read
 protected data on this computer, such as Mail, Messages and Safari data. When
 you no longer need the TikTok sign-in from your browser, switch the entry off in

@@ -464,7 +464,7 @@ test("不轮询：整个过程没有 setInterval、没有定时发的消息，�
 
 test("不轮询（读源码）：小结卡片那一节里，recap_get 只在 askSummaryRecap 一处发出", async () => {
   const { readFileSync } = await import("node:fs");
-  const app = readFileSync(new URL("../web/app.js", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../web/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");   // Windows 检出是 CRLF
   const a = app.indexOf("// ---- 播完的小结卡片（");
   const b = app.indexOf("// ---- 界面语言（spec");
   assert.ok(a > 0 && b > a, "找不到小结卡片那一节的头尾");
@@ -473,6 +473,7 @@ test("不轮询（读源码）：小结卡片那一节里，recap_get 只在 ask
   const fnStart = code.indexOf("function askSummaryRecap(");
   assert.ok(fnStart >= 0);
   const fnEnd = code.indexOf("\n  }\n", fnStart);
+  assert.ok(fnEnd > fnStart, "找不到 askSummaryRecap 的结尾");
   assert.ok(code.slice(fnStart, fnEnd).includes("recap_get"), "那一处该在 askSummaryRecap 里");
   // 光认「回调里有 summaryCollapse()」放不过轮询：这一节的定时器就一个（30 秒没回包就收起），不许再多一个 setTimeout、不许有 setInterval
   assert.equal((code.match(/setTimeout\(/g) || []).length, 1, "小结卡片这一节 setTimeout( 只该出现一次（收起的那个）");

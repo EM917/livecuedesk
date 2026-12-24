@@ -12,6 +12,7 @@
 """
 import asyncio
 import base64
+import contextlib
 import os
 import re
 import shutil
@@ -26,9 +27,9 @@ import pytest
 from tests import socket_net
 from tests.i18n_dom import scenarios as S
 from tests.i18n_dom import surfaces_scenarios as SS
-from tests.test_i18n_dom import (CHROME_TIMEOUT_SEC, FIXTURE_DIR, READY_JS, WEB_DIR, TYPES, ChromeGone, ChromeNoResult, _chrome,
-                                 _chrome_argv, _classes, _CDP, _holders, _listing, _Runner, _Site, devtools_url, dump_json,
-                                 find_chrome, needs_chrome, needs_mac, page_html, skip_reason)
+from tests.test_i18n_dom import (CHROME_TIMEOUT_SEC, FIXTURE_DIR, READY_JS, STEPS_LATE_MS, WEB_DIR, TYPES, ChromeGone, ChromeNoResult, _chrome,
+                                 _chrome_argv, _classes, _CDP, _holders, _listing, _Runner, _Site, closing_chrome_when_stopped, devtools_url, dump_json,
+                                 find_chrome, needs_chrome, needs_mac, page_html, scanning_takes_over_the_stop_signals, skip_reason)
 
 SCALE = 2
 PROBE_NAME = "surf_probe.js"
@@ -141,6 +142,8 @@ class _SurfRunner(_Runner):
             result = dump_json(dom, "i18n-scan")
             if result is None:
                 raise AssertionError("{}：DOM 里没有 #i18n-scan，scan.js 没跑到。开头：{}".format(name, dom[:300]))
+            if result.get("waited", 0) >= STEPS_LATE_MS:
+                raise AssertionError("{}：场景里的 steps 过了该量的时刻还没做完，断在半路了".format(name))
             result["probe"] = dump_json(dom, "i18n-probe")
             result["surf"] = dump_json(dom, "surf-probe")
             if result["surf"] is None:
@@ -150,9 +153,9 @@ class _SurfRunner(_Runner):
         return self._done[name]
 
 
-@pytest.fixture(scope="module")
-def surf(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("i18n_dom_surfaces")
+@contextlib.contextmanager
+def surf_scanning(tmp):
+    """surf 夹具的全部内容（拆出来，不开 Chrome 的自测好直接用）。"""
     web = tmp / "web"
     # TLT_DOM_WEB：量别处的一份 web/（故意改坏网页确认规则会红时用，改在临时拷贝里，工作区的不动）
     shutil.copytree(os.environ.get("TLT_DOM_WEB") or str(WEB_DIR), str(web))
@@ -160,10 +163,17 @@ def surf(tmp_path_factory):
     thread = threading.Thread(target=site.serve_forever, daemon=True)
     thread.start()
     try:
-        yield _SurfRunner(site, find_chrome(), SS.build(tmp / "data"), tmp, os.environ.get("TLT_DOM_SHOTS"))
+        with closing_chrome_when_stopped():
+            yield _SurfRunner(site, find_chrome(), SS.build(tmp / "data"), tmp, os.environ.get("TLT_DOM_SHOTS"))
     finally:
         site.shutdown()
         site.server_close()
+
+
+@pytest.fixture(scope="module")
+def surf(tmp_path_factory):
+    with surf_scanning(tmp_path_factory.mktemp("i18n_dom_surfaces")) as runner:
+        yield runner
 
 
 # 场景名单（不开 Chrome 就能列出来；Chrome 那几条的参数化用它）。这里也造一遍，造的时间不长（不开浏览器）
@@ -732,3 +742,7 @@ def test_the_surface_scan_skips_by_default():
     assert skip_reason({}) is not None
     assert skip_reason({"TLT_DOM_SCAN": "1", "TLT_CHROME": "/nonexistent/chrome-for-test"}) is not None or find_chrome() is not None
     assert _classes('<div class="a b">') == ["a", "b"] and _holders("<b>x</b>", "x")
+
+
+def test_the_surf_fixture_closes_chrome_when_stopped(tmp_path):
+    scanning_takes_over_the_stop_signals(lambda: surf_scanning(tmp_path))

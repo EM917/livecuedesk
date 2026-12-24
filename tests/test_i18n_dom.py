@@ -280,17 +280,24 @@ def _chrome_argv(chrome, size, lang, profile):
 
 
 _ALIVE = set()          # 这个进程起的、还没收掉的 Chrome
+_STOPPED = threading.Event()          # 收到了停止信号：不许再起新的
 
 
 @contextlib.contextmanager
 def closing_chrome_when_stopped():
     """测试进程被 SIGTERM / SIGHUP 停掉（工具到点、关了终端）时，默认当场退出，收尾一行都不跑；Chrome 起在自己的进程组里，
-    就没人关了，一直开着（开发机上留下过两个，过了好几天才发现）。with 块里收到这两个信号：先把开着的 Chrome 都关掉，再照
-    Ctrl-C 那条路收尾。SIGKILL 拦不住。只有主线程装得了信号处理，别处用等于没装。"""
+    就没人关了，一直开着（开发机上留下过两个，过了好几天才发现）。with 块里收到这两个信号：先记下「停了」，后台排着的场景
+    就不会再起新的（停的一方常常过一两秒再补一个 SIGKILL，那时新起的就没人关了），再把开着的都关掉，然后照 Ctrl-C 那条路
+    收尾；收尾途中再来的信号不打断它。一上来就是 SIGKILL 的拦不住。只有主线程装得了信号处理，别处用等于没装。"""
+    _STOPPED.clear()
+
     def stop(signum, frame):
+        first = not _STOPPED.is_set()
+        _STOPPED.set()
         for proc in list(_ALIVE):
             _kill_group(proc)
-        raise KeyboardInterrupt("收到信号 {}".format(signum))
+        if first:
+            raise KeyboardInterrupt("收到信号 {}".format(signum))
 
     before = {}
     if threading.current_thread() is threading.main_thread():
@@ -308,9 +315,13 @@ def closing_chrome_when_stopped():
 def _chrome(argv):
     """起一个无头 Chrome，边跑边收它的 stdout / stderr（交出两个一直在长的 bytearray）；
     出了 with 就收掉整个进程组，读线程也收完。"""
+    if _STOPPED.is_set():
+        raise AssertionError("测试被停了，不再起 Chrome")
     group = {"start_new_session": True} if os.name == "posix" else {}
     proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **group)
     _ALIVE.add(proc)
+    if _STOPPED.is_set():          # 正好在起的这一下收到的停止信号：那边没看见它，自己关
+        _kill_group(proc)
     out, err = bytearray(), bytearray()
     readers = [threading.Thread(target=_drain, args=(proc.stdout, out), daemon=True),
                threading.Thread(target=_drain, args=(proc.stderr, err), daemon=True)]
@@ -3423,28 +3434,50 @@ def test_a_scene_whose_steps_never_finish_is_red(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(os.name != "posix", reason="Windows 上 SIGTERM 就是直接结束进程，拦不住")
 def test_stopping_the_run_with_sigterm_closes_chrome_first():
-    """另起一个 python 开着「Chrome」（一个自己成组、只会睡的子进程），给它发 SIGTERM：子进程要跟着没，不能留在机器上。"""
+    """另起一个 python，两个线程一个接一个地开「Chrome」（自己成组、只会睡的子进程）。发 SIGTERM，半秒后补 SIGKILL（停测试的
+    工具常这么干）：它开过的一个都不能留在机器上，包括头一批被关掉以后后台想接着开的。"""
     script = (
         "import sys, time\n"
+        "from concurrent.futures import ThreadPoolExecutor\n"
         "from tests.test_i18n_dom import _chrome, closing_chrome_when_stopped\n"
-        "with closing_chrome_when_stopped():\n"
+        "def scan(_):\n"
         "    with _chrome([sys.executable, '-c', 'import time; time.sleep(120)']) as (proc, out, err):\n"
-        "        print(proc.pid, flush=True)\n"
-        "        time.sleep(120)\n")
+        "        sys.stdout.write(str(proc.pid) + '\\n'); sys.stdout.flush()\n"
+        "        proc.wait()\n"
+        "with closing_chrome_when_stopped():\n"
+        "    pool = ThreadPoolExecutor(2)\n"
+        "    jobs = [pool.submit(scan, n) for n in range(200)]\n"
+        "    try:\n"
+        "        time.sleep(120)\n"
+        "    finally:\n"
+        "        time.sleep(5)\n")                          # pytest 收到以后也要忙一阵才轮到夹具收尾
     run = subprocess.Popen([sys.executable, "-c", script], cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    opened = []
     try:
-        child = int(run.stdout.readline())
-        os.kill(child, 0)                                  # 防空转：它真的开着
+        opened = [int(run.stdout.readline()) for _ in range(2)]
+        for pid in opened:
+            os.kill(pid, 0)                                # 防空转：真的开着
         run.terminate()
+        time.sleep(0.5)
+        run.kill()
         run.wait(20)
-        with pytest.raises(ProcessLookupError):
-            for _ in range(100):                           # 收尸要一点点时间
-                os.kill(child, 0)
-                time.sleep(0.05)
+        opened += [int(line) for line in run.stdout]
+        left, deadline = set(opened), time.monotonic() + 5
+        while left and time.monotonic() < deadline:        # 收尸要一点点时间
+            for pid in list(left):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    left.discard(pid)
+            time.sleep(0.05)
+        assert not left, "停了以后还开着 {} 个（一共开过 {} 个）".format(len(left), len(opened))
     finally:
         run.kill()
         run.wait()
         run.stdout.close()
+        for pid in opened:
+            with contextlib.suppress(OSError):
+                os.killpg(pid, signal.SIGKILL)
 
 
 def test_dump_json_reads_the_scan_node():

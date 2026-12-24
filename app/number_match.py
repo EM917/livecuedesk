@@ -128,12 +128,14 @@ _OTHER_NUMBER_WORDS = re.compile(
 _DURATIONS = [(minutes, re.compile(r"^[\s-]?(?:(?:" + latin + r")\b|" + dense + r")")) for minutes, latin, dense in (
     (1 / 60.0, r"segundos?|segunditos?|seconds?|secs?", "秒钟|秒鐘|秒"),  # i18n: data
     (1, r"min|mins|minutos?|minutitos?|minutes?|minuten|minuti|menit|phut|минут\w*", "分钟|分鐘|分間|分|분|นาที|دقيقة|دقائق"),  # i18n: data
-    (60, r"h|hs|hrs?|horas?|horitas?|hours?|heures?|stunden?|jam|gio|час\w*", "小时|小時|時間|시간|ชั่วโมง|ساعة|ساعات"),  # i18n: data
+    (60, r"h|hs|hrs?|horas?|horitas?|hours?|heures?|stunden?|jam|gio|час\w*", "[个個]?(?:小时|小時|钟头|鐘頭)|時間|시간|ชั่วโมง|ساعة|ساعات"),  # i18n: data
     (1440, r"dias?|days?|jours?|tagen?|tag|giorni|hari|ngay|дн\w+|день", "天|日間|日|일|วัน|يوم|ايام"),  # i18n: data
-    (10080, r"semanas?|weeks?|semaines?|wochen?|minggu|tuan|недел\w+", "周|週間|週|星期|주|สัปดาห์|اسبوع|اسابيع"),  # i18n: data
+    (10080, r"semanas?|weeks?|semaines?|wochen?|minggu|tuan|недел\w+", "周|週間|週|[个個]?(?:星期|礼拜|禮拜)|주|สัปดาห์|اسبوع|اسابيع"),  # i18n: data
     (43200, r"mes|meses|months?|mois|monate?n?|mesi|bulan|thang|месяц\w*", "个月|個月|か月|ヶ月|カ月|개월|เดือน|شهر|اشهر"),  # i18n: data
     (518400, r"anos?|years?|ans|annees?|jahre?n?|anni|tahun|год\w*|лет", "年|년|ปี|سنة|سنوات"),  # i18n: data
 )]
+_AND_A_HALF_UNITS = re.compile(r"^\s?[个個]半(?=小时|小時|钟头|鐘頭|月|星期|礼拜|禮拜)")      # 一个半小时、两个半月  # i18n: data
+_METRES_BETWEEN = re.compile(r"^ ?(?:metros?|m) (?:con |y )?$")                          # 1 metro 60 = 一米六
 # 没写数字的时长：a week、half an hour（只在译文里找）
 _BARE_DURATIONS = {
     "en": ((re.compile(r"\bhalf (?:an )?hour|\bhalf hour"), 30), (re.compile(r"\bquarter (?:of an )?hour"), 15),
@@ -791,13 +793,24 @@ def _dots_to_colons(text, times, sure=()):
 
 def _minutes(m, text):
     """这个数后面跟着时间单位时，这段时间是多少分钟；不是时长就是空集。"""
+    after, values = text[m.end:], m.values
+    half = _AND_A_HALF_UNITS.match(after)
+    if half:                                      # 一个半小时是 90 分钟，不再算它也可能是 60
+        after, values = "个" + after[half.end():], {v for v in values if v != int(v)}  # i18n: data
     for size, pattern in _DURATIONS:
-        if pattern.match(text[m.end:]):
-            out = {v * size for v in m.values}
+        if pattern.match(after):
+            out = {v * size for v in values}
             if size == 10080:                     # 西语里 8 días 是一周、15 días 是两周
-                out |= {v * size + 1440 for v in m.values}
+                out |= {v * size + 1440 for v in values}
             return out
     return set()
+
+
+def _metres(a, b, text):
+    """1 metro 60 合成 1.6。"""
+    if not _METRES_BETWEEN.match(text[a.end:b.start]) or not 10 <= max(b.values) < 100:
+        return set()
+    return {v + x / 100.0 for v in a.values for x in b.values}
 
 
 def _same_time(some, others):
@@ -1096,6 +1109,12 @@ def numbers_mismatch(source, translated, target):
             near |= _joined(needed[i - 1], m, src)
         if lang == "zh" and i and re.match(r"^ y $", src[needed[i - 1].end:m.start]) and max(values) < 10:
             near |= {v + x / 10.0 for v in needed[i - 1].values for x in m.values}      # 31 y 6 → 31块6毛
+        tall = _metres(needed[i - 1], m, src) if i and lang == "zh" else set()
+        hit = next(((a, b) for a, b, vals in joined_out if b.end - b.start == 1 and _same(tall, vals)), None)
+        if hit:                                    # 1 metro 60 → 一米六（一米六五 不是）
+            explained.extend(hit[0].values | hit[1].values)
+            continue
+        near |= tall
         for w in src_words:
             if w.end <= m.start and not src[w.end:m.start].strip():
                 near |= {v + x for v in w.values for x in m.values if v >= 1000 and v % 1000 == 0 and x < 1000}

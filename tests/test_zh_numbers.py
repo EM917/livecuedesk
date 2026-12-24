@@ -428,6 +428,41 @@ def test_halves_of_a_million_and_clock_times_in_other_languages(source, out, tar
     assert looks_fabricated(source, out, target) is not right
 
 
+# 同一段时间、同一个身高换了说法：分钟说成「几个小时」「一个半小时」，天说成「几个星期」「一个半月」
+LENGTHS = [
+    ("La pila aguanta 90 minutos.", "电池能用一个半小时。", True),
+    ("La pila aguanta 90 minutos.", "电池能用1个半小时。", True),
+    ("La pila aguanta 90 minutos.", "电池能用1.5个小时。", True),
+    ("El horno tarda 120 minutos.", "烤箱要两个小时。", True),
+    ("El horno tarda 120 minutos.", "烤箱要2个小时。", True),
+    ("El horno tarda 120 minutos.", "烤箱要两个钟头。", True),
+    ("El horno tarda 150 minutos.", "烤箱要两个半小时。", True),
+    ("Son 45 días de garantía.", "质保一个半月。", True),
+    ("La maceta llega en 15 días.", "花盆两个星期到。", True),
+    ("La maceta llega en 15 días.", "花盆两个礼拜到。", True),
+    ("La maceta llega en 15 días.", "花盆两礼拜到。", True),
+    ("La lámpara mide 1 metro 60.", "落地灯高一米六。", True),
+    ("La lámpara mide 1 metro 60.", "落地灯高1.6米。", True),
+    ("La lámpara mide 1 metro 65.", "落地灯高一米六五。", True),
+    ("El horno tarda 20 minutos.", "烤箱要两个小时。", False),
+    ("El horno tarda 60 minutos.", "烤箱要一个半小时。", False),
+    ("La pila aguanta 90 minutos.", "电池能用两个小时。", False),
+    ("La pila aguanta 90 minutos.", "电池能用两个半小时。", False),
+    ("Son 30 días de garantía.", "质保一个半月。", False),
+    ("Son 45 días de garantía.", "质保两个半月。", False),
+    ("La maceta llega en 15 días.", "花盆三个星期到。", False),
+    ("El curso dura 2 horas.", "课程有两个星期。", False),
+    ("El curso dura 2 horas.", "课程有两个半小时。", False),
+    ("La lámpara mide 1 metro 60.", "落地灯高一米七。", False),
+    ("La lámpara mide 1 metro 60.", "落地灯高一米六五。", False),
+]
+
+
+@pytest.mark.parametrize("source, out, right", LENGTHS)
+def test_the_same_length_said_another_way(source, out, right):
+    assert looks_fabricated(source, out, "zh-CN") is not right
+
+
 # 7.30 是钟点还是价钱，看原文怎么说；价钱译成几点几分是译错
 @pytest.mark.parametrize("source, out, target, right", [
     ("Está a 12.50.", "12:50就有。", "zh-CN", False),

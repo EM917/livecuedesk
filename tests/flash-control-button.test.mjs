@@ -269,7 +269,7 @@ for (const lang of ["zh", "en"]) {
   });
 
   test(name("停止在后端等着再试：本页记着的在途放掉，停止写「重试中」、旁边说一句（连不上时也说）；最后的结果详情里写试了几次"), () => {
-    const NOTE = T("「停止」未完成，正在重试…", "Stop not completed, retrying…");
+    const NOTE = T("「停止」未完成，正在重试…", "Stop not completed. Retrying…");
     const page = opened(calm());
     page.el("flash-stop").click();
     assert.deepEqual(usable(page), ["flash-open-icon"]);

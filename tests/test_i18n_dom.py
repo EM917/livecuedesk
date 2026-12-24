@@ -1283,8 +1283,15 @@ def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
     if "stop" in buttons and rest:
         need(buttons["stop"]["top"] >= max(m["bottom"] for m in rest.values()) - 0.5, "「停止闪购」该单独一排、在别的按钮下面：{}".format(
             {b: (m["top"], m["bottom"]) for b, m in buttons.items()}))
+    # 待确认时按钮下面那句只给读屏（看得见的在「闪购助手　待确认」的详情里）：整行是 .sr-only 的 1px，不量溢出，改核对它真的藏着；
+    # 别的种类这一行不许带 sr-only，照旧量
+    note_sr_only = "sr-only" in _classes(_tag(result["dom"], "flash-ctl-note-row"))
+    need(note_sr_only == (kind == "awaiting"), "#flash-ctl-note-row {}只给读屏（sr-only）".format("不该" if note_sr_only else "应该"))
     for sel in ("#flash-ctl-note", "#flash-note", "#flash-helper-row", "#flash-products"):
         m = got.get(sel)
+        if sel == "#flash-ctl-note" and kind == "awaiting":
+            need(m and m["width"] <= 1, "{} 只给读屏，不该占地方 {}".format(sel, m))
+            continue
         need(not m or m["width"] == 0 or m["scrollWidth"] <= m["clientWidth"] + 1, "{} 横向溢出 {}".format(sel, m))
     bar, text = got["#strip"], got["#status-text"]
     need(bar and bar["scrollWidth"] <= bar["clientWidth"], "#strip 溢出 {}".format(bar))

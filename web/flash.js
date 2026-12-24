@@ -789,7 +789,7 @@ function flashWaitingText(action) {
 
 /* 停止在后端等着再试时。连不上、读不出时那一排一颗按钮都不出，这句照样写 */
 function flashRetryingNote() {
-  return { text: L("「停止」未完成，正在重试…", "Stop not completed, retrying…"), tone: "warn" };
+  return { text: L("「停止」未完成，正在重试…", "Stop not completed. Retrying…"), tone: "warn" };
 }
 
 /* 闪购助手收下了一个停止、还没送到页面（/status 的 stop_pending 是 true，0.10 起）：这时它不收开始、继续（回 409 stop_pending）。

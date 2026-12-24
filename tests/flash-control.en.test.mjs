@@ -188,7 +188,7 @@ test("停止再试：Retrying… 和旁边那句；拒在确认框、验证码�
   const retrying = { action: "stop", phase: "retrying" };
   const v = F.flashControlView(calm({ control: retrying }), {});
   assert.equal(v.stop.text, "Retrying…");
-  assert.equal(english(v.note.text), "Stop not completed, retrying…");
+  assert.equal(english(v.note.text), "Stop not completed. Retrying…");
   assert.equal(english(F.flashControlView({ conn: "unreachable", control: retrying }, {}).note.text), v.note.text);
   assert.deepEqual(said(result("awaiting_approval", "stop")), ["Stop not carried out. Confirmation open.",
     "1. Check the confirmation in the dedicated Chrome, then confirm or cancel it.", "2. Click Stop Flash Sale again."]);

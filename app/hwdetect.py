@@ -13,6 +13,9 @@ import platform
 import shutil
 import subprocess
 import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
 
 # 识别出错时唯一允许改用的 CPU 配置（见 pipeline 的识别出错处理）：上面实测锚点里
 # Apple Silicon CPU 能勉强跟上直播的就是 turbo（RTF 0.99），int8 与 CUDA 失败时
@@ -160,6 +163,34 @@ def recommend(info=None, backend=None, device=None):
             "note": "低配 CPU（{}核/{:.0f}GB）：base+int8，优先保证字幕不掉队".format(cores, ram)}  # i18n: audit
 
 
+def _auto_translator_line():
+    """「自动」会挑哪个翻译引擎：顺序和 translator.create_translator 的 auto 一样，判断也用它的那两个函数。
+    以前只查 TranslateGemma，装了默认的 Hy-MT2 照样说「将用 Google」。"""
+    try:
+        from .translator import _ollama_has_gemma, _ollama_has_hymt2
+    except ImportError:
+        return "？（组件没装，查不了）"  # i18n: terminal
+    if _ollama_has_hymt2():
+        return "自动会用：本地 Hy-MT2 1.8B"  # i18n: terminal
+    if _ollama_has_gemma():
+        return "自动会用：本地 TranslateGemma"  # i18n: terminal
+    return ("自动会用：Google 免费接口（没检测到本地翻译模型；装好 Ollama 并打开一次，"  # i18n: terminal
+            "程序启动后会自动下载）")  # i18n: terminal
+
+
+def _deps_line(deps_ok):
+    """依赖那一行。--doctor 不建、不换环境，谁跑它就查谁：装好以后用系统的 Python 跑，以前会说「未安装」，
+    还叫人 pip install 到系统里。有 .venv 而这个 Python 不是它时，给出用 .venv 跑的那条命令。"""
+    from . import bootstrap
+    if bootstrap.managed_env(ROOT):
+        return "✅" if deps_ok else "❌ 没装齐（重新打开程序会自动补装）"  # i18n: terminal
+    if bootstrap.venv_python(ROOT).exists():
+        cmd = r".venv\Scripts\python.exe" if os.name == "nt" else ".venv/bin/python"
+        return ("⚠️ 这次用的不是 .venv 里的 Python，程序的组件都装在 .venv 里，这份报告查不到。"  # i18n: terminal
+                "请在程序文件夹里运行：\n  {} main.py --doctor").format(cmd)  # i18n: terminal
+    return "✅" if deps_ok else "— 还没安装，第一次启动程序会自动装"  # i18n: terminal
+
+
 def doctor():
     """`python main.py --doctor`：打印体检报告，返回 exit code。"""
     info = detect()
@@ -174,33 +205,23 @@ def doctor():
     if info["rosetta"]:
         print("Rosetta 转译    : ⚠️ 正在用 Intel 版 Python，识别只能用 CPU（换 Python 的步骤见「记录与系统 > 启动自检」里的「语音识别」一行）")
     print("MLX GPU 后端    : {}".format("✅ 已安装" if info["has_mlx"] else
-                                        ("⚠️ 未安装（建议 pip install mlx-whisper）"
+                                        ("⚠️ 未安装（启动程序时会自动装）"
                                          if info["apple_silicon"] else "—")))
     print("NVIDIA CUDA     : {}".format("✅" if info["has_cuda"] else "—"))
     from .ffmpeg_bin import ffmpeg_source
     src = ffmpeg_source()
     print("ffmpeg          : {}".format(
         "✅ {}".format(src) if src else
-        "❌ 未找到（运行 setup 脚本，或 pip install imageio-ffmpeg）"))
+        "❌ 未找到（启动程序时会自动装）"))
 
-    # 翻译引擎探测（依赖未装时跳过，doctor 本身必须零依赖可运行）
-    try:
-        from .translator import _ollama_has_gemma
-        gemma = _ollama_has_gemma()
-        print("本地翻译 Gemma  : {}".format(
-            "✅ Ollama + TranslateGemma 就绪" if gemma else
-            "— 未检测到（将用 Google 免费接口；本地化安装见 README「快速开始」第 3 步）"))
-    except ImportError:
-        print("本地翻译 Gemma  : ？（依赖未安装，先运行 setup.sh / setup.ps1）")
-
+    # 依赖未装时也要能跑完：doctor 本身零依赖
+    print("翻译 Translator : {}".format(_auto_translator_line()))
     try:
         import aiohttp  # noqa: F401
         deps_ok = True
     except ImportError:
         deps_ok = False
-    print("Python 依赖     : {}".format(
-        "✅" if deps_ok else "❌ 未安装（运行 setup.sh / setup.ps1，"
-                            "或 pip install -r requirements.txt）"))
+    print("Python 依赖     : {}".format(_deps_line(deps_ok)))
 
     print("-" * 56)
     print("推荐配置 Recommended:")
@@ -215,10 +236,6 @@ def doctor():
     print("以上即默认值——直接运行即可，无需手动传参：")
     print("  python main.py https://www.tiktok.com/@主播/live")
     if not info["has_ffmpeg"]:
-        print("\n⚠️ 未找到 ffmpeg——运行 setup 脚本或 pip install -r requirements.txt 即可自动获得。")
+        print("\n⚠️ 未找到 ffmpeg——启动程序时会自动装。")
         return 1
-    try:
-        import aiohttp  # noqa: F401
-    except ImportError:
-        return 1
-    return 0
+    return 0 if deps_ok else 1

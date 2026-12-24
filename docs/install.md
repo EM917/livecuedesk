@@ -1,19 +1,29 @@
 # Install and update
 
-*Moved from the README (Quick start, From a terminal, Updating, Updating a zip install). The text is unchanged except for relative links and heading levels.*
-
 ## Install, step by step
 
-You need macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The first launch downloads software and models from PyPI, Hugging Face and GitHub. A work network that cannot reach those sites stops the install. The flash-sale module needs more: see [What you need](flash-sale-guide.md#2-what-you-need).
+You need macOS 14 or later, or Windows 10 (22H2 or later) or Windows 11, and about 6 GB of free disk space. On Windows, Ollama takes at least 4 GB more. The first launch downloads software and models from PyPI, Hugging Face and GitHub. A work network that cannot reach those sites stops the install. The flash-sale module needs more: see [What you need](flash-sale-guide.md#2-what-you-need).
 
 1. Open the [latest release](https://github.com/EM917/livecuedesk/releases/latest), download `Source code (zip)` under Assets, and unzip it anywhere.
-2. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) with the default options. If the launcher finds no Python 3.10 or newer, it opens the download page.
-3. Install [Ollama](https://ollama.com/download), a free app that runs models on your computer, and open it once. On Windows the installer is about 1.5 GB and needs administrator rights. When the app starts, it has Ollama download the Hy-MT2 1.8B translation model (about 1 GB). Without Ollama, the app translates through Google's free endpoint, which sends caption text to Google.
-4. Start the app.
-   - On macOS, double-click `LiveCueDesk.app` and keep it inside its folder. If macOS says it cannot be opened, go to System Settings → Privacy & Security and click Open Anyway. On macOS 14 and earlier, right-click the app and choose Open instead. `Start.command` starts the app from a Terminal window instead. If double-clicking says macOS didn't let the app read the folder it's in, follow the steps in that dialog or use `Start.command`. See [the FAQ](faq.md#folder-permission).
-   - On Windows, double-click `Start.bat`. If a warning names an unknown publisher, click Run.
+2. Install [Python 3.14](https://www.python.org/downloads/latest/python3.14/) with the default options. On that page, scroll down to Files.
+   - On macOS, click Download macOS installer.
+   - On Windows, click Windows installer (64-bit) in the table. Don't click Download Python install manager: it installs the newest Python by default.
 
-   `Start.bat` opens a black text window and `Start.command` opens a Terminal window. Each one is the app itself, so closing it quits the app.
+   Don't install 3.15 yet. A component the app needs has no package for it, so the app can't be installed. If 3.15 is already on your computer, you can keep it: install 3.14 as well, and the launcher uses 3.14. If you already tried to start the app with 3.15, delete the `.venv` folder in the app folder first. On macOS that folder is hidden: press ⌘⇧. in Finder to show it. If the launcher finds no Python it can use, it opens the Python 3.14 page.
+
+   On an Intel Mac, that component has no package for 3.14 either. Use the macOS installer for [Python 3.13.17](https://www.python.org/downloads/release/python-31317/) instead. The packages exist, but this setup has not been tested.
+3. Install [Ollama](https://ollama.com/download), a free app that runs models on your computer, and open it once. On Windows the installer is about 2 GB. It does not need administrator rights. When the app starts, it has Ollama download the Hy-MT2 1.8B translation model (about 1.1 GB). Without Ollama, the app translates through Google's free endpoint, which sends caption text to Google.
+4. Start the app.
+   - On macOS, double-click `LiveCueDesk.app` and keep it inside its folder.
+
+     **macOS says it cannot be opened.** Go to System Settings → Privacy & Security and click Open Anyway. On macOS 14, right-click the app and choose Open instead.
+
+     **macOS says it is running the app from a temporary location.** This can appear after you allow the app, because it was downloaded from the web. Open Terminal, type `xattr -dr com.apple.quarantine` and a space, drag the folder that contains the app into the Terminal window, and press Return. Then double-click the app again. You only do this once. You can copy the command from the box in the message, but you still have to type the space after it.
+
+     **macOS didn't let the app read the folder it's in.** Follow the steps in that dialog or use `Start.command`. See [the FAQ](faq.md#folder-permission).
+
+     `Start.command` starts the app from a Terminal window instead. That window is the app itself, so closing it quits the app.
+   - On Windows, double-click `Start.bat`. If a warning names an unknown publisher, click Run. A black window with Chinese text opens and stays open. This is normal. That window is the app itself, so closing it quits the app.
 5. Paste a live link or `@username`, check Spoken language (Spanish + English by default), and click Start. Next time, Recent Streams under the box lists the streamers you opened lately, and one click starts one.
 
 The first launch takes a few minutes. The app sets up its own Python environment and installs what it needs, including ffmpeg and the noise-reduction model. The speech model (up to 3 GB) downloads the first time you click Start, and captions wait until it finishes. To get it before you go live, click Download Now below the input field on the home page (the same button is on the Speech Recognition row in Records and System → Startup Check). The progress shows on the page either way.
@@ -25,6 +35,8 @@ The interface is in English or Chinese. A new install follows your system langua
 During a session, Switch Streamer moves to another streamer. Stop returns to the home page and keeps that session's captions under Previous Session.
 
 ## Start from a terminal
+
+From a terminal, download the code with git and start the app:
 
 ```bash
 git clone https://github.com/EM917/livecuedesk.git
@@ -40,6 +52,8 @@ python3 main.py --ui-lang en  # English interface for this launch only
 Flags need a terminal: the `.app` does not take them, while `Start.command` and `Start.bat` pass them on. Add `--browser` to use a browser tab instead of the app window. More: [all flags](command-line.md), [disk space and hardware](hardware.md), [interface language](interface-language.md).
 
 ## Updating
+
+When there is a new version, a banner appears at the top of the window. Do what it says. The details are below.
 
 The app checks GitHub for a new version when it starts. A banner at the top of the window then shows an Update Now button if you installed with git, or a download link if you installed from the zip. The banner stays hidden while a stream is running and comes back on the home screen. Click the version number at the bottom of the window to check by hand. During a stream, the answer appears next to the version number.
 

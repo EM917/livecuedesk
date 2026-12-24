@@ -1,19 +1,29 @@
 # 安装和更新
 
-*本文从 README（快速开始、从命令行启动、更新、更新（ZIP 安装））移来。正文没有改动，只调整了相对链接和标题级别。*
-
 ## 安装步骤
 
-需要 macOS 12.3 或更新的系统，或者 Windows，另外留出约 6 GB 的磁盘空间。第一次启动要从 PyPI、Hugging Face 和 GitHub 下载组件和模型。公司网络连不上这几个网站，就装不下去。闪购部分还要别的东西，见[要准备什么](flash-sale-guide.zh-CN.md#2-要准备什么)。
+需要 macOS 14 或更高，或者 Windows 10（22H2 或更新）、Windows 11，另外留出约 6 GB 的磁盘空间。Windows 上 Ollama 至少还要占 4 GB。第一次启动要从 PyPI、Hugging Face 和 GitHub 下载组件和模型。公司网络连不上这几个网站，就装不下去。闪购部分还要别的东西，见[要准备什么](flash-sale-guide.zh-CN.md#2-要准备什么)。
 
 1. 打开[最新 Release](https://github.com/EM917/livecuedesk/releases/latest)，在 Assets 里下载 `Source code (zip)`，解压到任意位置。
-2. 从 [python.org](https://www.python.org/downloads/) 装 Python 3.10 或更新的版本，安装选项保持默认。找不到 Python 3.10 或更新的版本时，启动程序会打开下载页。
-3. 装 [Ollama](https://ollama.com/download)（免费的，在你电脑上运行模型的软件），装完打开一次。Windows 上安装包约 1.5 GB，需要管理员权限。程序启动后会让 Ollama 下载翻译模型 Hy-MT2 1.8B（约 1 GB）。不装 Ollama 也能用，翻译会改走 Google 的免费接口，字幕文本会发给 Google。
-4. 启动程序。
-   - macOS：双击 `LiveCueDesk.app`，别把它拖出所在的文件夹。如果提示打不开，到「系统设置 → 隐私与安全性」点「仍要打开」；macOS 14 及更早的系统，改成右键点程序，选「打开」。`Start.command` 是另一种启动方式，会在「终端」窗口里启动。双击后提示「macOS 没让本程序读它所在的文件夹」时，照对话框里的几步做，或者改用 `Start.command`。见[常见问题](faq.zh-CN.md#zh-folder-permission)。
-   - Windows：双击 `Start.bat`。如果弹出「发布者未知」的警告，点「运行」。
+2. 装 [Python 3.14](https://www.python.org/downloads/latest/python3.14/)，安装选项保持默认。打开这一页，往下翻到 Files。
+   - macOS：点「Download macOS installer」。
+   - Windows：点表格里的「Windows installer (64-bit)」。别点「Download Python install manager」，它默认装最新的 Python。
 
-   `Start.bat` 会多开一个黑色的文字窗口，`Start.command` 会多开一个「终端」窗口。它们就是程序本身，关掉它们程序就退出。
+   先别装 3.15：程序要用的一个组件还没有 3.15 的安装包，装不上。电脑里已经有 3.15 的，不用卸载，再装一个 3.14，启动程序会用 3.14。用 3.15 启动过本程序的，先删掉程序文件夹里的 `.venv` 文件夹；macOS 上它是隐藏的，在访达里按 ⌘⇧. 才看得到。启动程序找不到能用的 Python 时，会打开 3.14 的下载页。
+
+   Intel 芯片的 Mac，这个组件也没有 3.14 的安装包，改装 [Python 3.13.17](https://www.python.org/downloads/release/python-31317/) 的 macOS 安装包。需要的安装包都有，但这种搭配没有实测过。
+3. 装 [Ollama](https://ollama.com/download)（免费的，在你电脑上运行模型的软件），装完打开一次。Windows 上安装包约 2 GB，不需要管理员权限。程序启动后会让 Ollama 下载翻译模型 Hy-MT2 1.8B（约 1.1 GB）。不装 Ollama 也能用，翻译会改走 Google 的免费接口，字幕文本会发给 Google。
+4. 启动程序。
+   - macOS：双击 `LiveCueDesk.app`，别把它拖出所在的文件夹。
+
+     **提示打不开。** 到「系统设置 → 隐私与安全性」点「仍要打开」。macOS 14 上改成右键点程序，选「打开」。
+
+     **提示 macOS 把本程序放到了一个临时位置运行。** 程序是从网上下载的，放行以后可能还会弹出这一句。打开「终端」，输入 `xattr -dr com.apple.quarantine` 和一个空格，把程序所在的那个文件夹拖进终端窗口，按回车，再双击程序。只需做一次。命令可以从弹窗的输入框里复制，后面的空格要自己补上。
+
+     **提示 macOS 没让本程序读它所在的文件夹。** 照对话框里的几步做，或者改用 `Start.command`。见[常见问题](faq.zh-CN.md#zh-folder-permission)。
+
+     `Start.command` 是另一种启动方式，会多开一个「终端」窗口。这个窗口就是程序本身，关掉它程序就退出。
+   - Windows：双击 `Start.bat`。如果弹出「发布者未知」的警告，点「运行」。接着会多开一个黑色的文字窗口，它就是程序本身，关掉它程序就退出。
 5. 粘贴直播间地址或 `@用户名`，确认「主播语言」（默认西语 + 英语），点「开始翻译」。下次可以直接点输入框下面的「最近的直播间」，列出的是你最近打开过的主播，点一下就开始。
 
 第一次启动要几分钟：程序会建好自己的 Python 环境，装上需要的组件，包括 ffmpeg 和降噪模型。语音模型最多约 3 GB，在第一次点「开始翻译」时下载，字幕要等它下完。想在开播前就下好，点首页输入框下面的「现在下载」（「记录与系统 → 启动自检」里「语音识别」那一行也有同一个按钮）。两种方式页面上都有进度。
@@ -25,6 +35,8 @@
 直播中点「换主播」，可以改听另一个主播。点「停止」回到首页，这一场的字幕留在「上一场字幕」里。
 
 ## 从命令行启动
+
+在终端里用 git 下载代码，然后启动程序：
 
 ```bash
 git clone https://github.com/EM917/livecuedesk.git
@@ -40,6 +52,8 @@ python3 main.py --ui-lang zh  # 只这一次用中文界面
 启动参数只能在终端里加：`.app` 不接受参数，`Start.command` 和 `Start.bat` 会把参数传给程序。加上 `--browser`，界面就在浏览器标签页里打开，不用应用窗口。更多内容：[全部命令行参数](command-line.zh-CN.md)、[磁盘空间和硬件](hardware.zh-CN.md)、[界面语言](interface-language.zh-CN.md)。
 
 ## 更新
+
+有新版本时，窗口顶部会出现横幅，照着点就行。下面是细节。
 
 程序每次启动都会去 GitHub 查有没有新版本。有的话，窗口顶部出现一条横幅：用 git 装的，横幅上是「一键更新」按钮；用 zip 装的，是下载链接。直播进行中不显示这条横幅，停止后回到首页再显示。也可以随时点窗口底部的版本号手动检查，直播中检查的结果写在版本号旁边。
 

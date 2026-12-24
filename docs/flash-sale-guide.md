@@ -10,13 +10,13 @@ First time: read sections 2 to 5 in order. The rest is for reference.
 
 **It handles:**
 
-- **Sales that have ended.** When a card shows that its LIVE flash sale or recurring LIVE flash sale has ended, it clicks ⚡, sets up a recurring flash sale with the Re-Setup Values (section 7) and clicks Start. It does not use Duplicate.
+- **Sales that have ended.** When a card shows that its LIVE flash sale or recurring LIVE flash sale has ended, it clicks ⚡, sets up a recurring flash sale with the Flash Sale Values (section 7) and clicks Start. It does not use Duplicate.
 - **Sales that are ready.** Cards marked "ready to start", and sales prepared before the stream whose card shows Start, get Start clicked. While Start is greyed out (not live yet), it waits and clicks once Start is available.
 - **Sales you ended with End.** These are restarted too. To keep a product stopped, untick it on the panel.
 - **Cards marked Out of stock.** That label only means this sale's units are sold. It opens ⚡ to see the real stock: if there is stock, it sets the sale up as usual; if not, it closes the window without counting a failure and looks again later.
 - **The confirmation pop-up after Start.** It clicks OK, once that kind of pop-up is approved. That includes the pop-up that appears when you click Start yourself: if that kind is approved and the pop-up stays open for about 3 seconds with nobody clicking it, it clicks OK for you.
 - **Giveaways (off by default).** See section 5.
-- **Products with ⚡ but no rounds set (off by default).** With **Set up products with no rounds set** switched on and approved, ticked products whose card shows ⚡ but no rounds or quantity are set up with the Re-Setup Values. Before the stream, it sets them all up and does not click Start; once you are live, it clicks Start on them one by one. If you are already live, each is started right after it is set up.
+- **Products with ⚡ but no rounds set (off by default).** With **Set up products with no rounds set** switched on and approved, ticked products whose card shows ⚡ but no rounds or quantity are set up with the Flash Sale Values. Before the stream, it sets them all up and does not click Start; once you are live, it clicks Start on them one by one. If you are already live, each is started right after it is set up.
 
 To find stopped products it scrolls the Buy now list one screen at a time, and with **Jump to stopped** on (the default) it jumps straight to a product that stopped. When the list shows a product's state unreliably, it types the product ID into the list's search box, acts on the result and clears the box. It does not search while someone used the page in the last 15 seconds, while a pop-up or the Giveaway panel is open, or when the search box has text someone typed. When the product list shows System error, it clicks Retry, but it does not reload the page itself.
 
@@ -67,17 +67,17 @@ While the module is open, the Mac does not sleep from inactivity, but closing th
 
 These are done automatically only after you approve them on the panel:
 
-- setting up sales with the current Re-Setup Values (new values need a new approval);
+- setting up sales with the current Flash Sale Values (new values need a new approval);
 - the platform's confirmation pop-ups while setting up or after Start (each kind once);
 - clicking Start on "ready to start" cards;
 - each giveaway batch, when auto-publish is on;
 - setting up products with no rounds set, when that switch is on.
 
-When something not approved comes up during a run, a box at the top of the panel asks what to approve, with **Approve** and **Don’t Approve**. An alert sounds, and the system notification says **Awaiting approval**. Until you answer, only that item waits. If you don't approve: for the values or a pop-up, the module pauses (fix the cause, then **▶ Resume**); for "ready to start", it stops clicking those for this run; for a giveaway, it turns off **Auto-publish giveaways**; for products with no rounds set, it turns that switch off.
+When something not approved comes up during a run, a box at the top of the panel asks what to approve, with **Approve** and **Don’t Approve**. An alert sounds, and the system notification says **Awaiting approval**. Until you answer, only that item waits. If you don't approve: for the values or a pop-up, the module pauses (fix the cause, then **▶ Resume**); for "ready to start", it stops clicking those for this run; for a giveaway, it turns off **Auto-Publish**; for products with no rounds set, it turns that switch off.
 
 Approvals are recorded under the TikTok account signed in at the time. They expire at the next 06:00 on this Mac (approvals given between 04:00 and 05:59 last until the 06:00 after that) and when the signed-in account changes. **Clear Approvals** withdraws them all.
 
-**Giveaways:** in the panel's Giveaway section, click **Read List** (or open the Giveaway panel once yourself), tick the giveaways to publish, and switch on **Auto-publish giveaways** (off by default, and only for the day). When the current giveaway ends, the module opens the Giveaway panel, publishes the next ticked one in list order and closes the panel. Only one runs at a time, and it waits while you have the Giveaway panel open. A giveaway cannot be cancelled once it starts and viewers see it right away, so check before you tick.
+**Giveaways:** in the panel's Giveaway section, click **Read List** (or open the Giveaway panel once yourself), tick the giveaways to publish, and switch on **Auto-Publish** (off by default, and only for the day). When the current giveaway ends, the module opens the Giveaway panel, publishes the next ticked one in list order and closes the panel. Only one runs at a time, and it waits while you have the Giveaway panel open. A giveaway cannot be cancelled once it starts and viewers see it right away, so check before you tick.
 
 **Cut-Off Time:** after it, the module no longer sets up sales, clicks Start or publishes giveaways; sales already running finish as usual.
 
@@ -90,14 +90,14 @@ Approvals are recorded under the TikTok account signed in at the time. They expi
 | Title bar | 中文 / EN switch. Drag the title bar to move the panel; a home button puts it back at the bottom right. |
 | Main button | **▶ Start** / **⏸ Stop**; after a pause, **▶ Resume**. |
 | Products | All loaded products in Buy now order, each with a status tag (live, between rounds, stopped, ready to start, no rounds set …). Every product starts out ticked; untick the ones you want it to leave alone. Only ticked products are handled. |
-| Giveaway | **Read List**, the **Auto-publish giveaways** switch (off by default), a status line and the list to tick. |
+| Giveaway | **Read List**, the **Auto-Publish** switch (off by default), a status line and the list to tick. |
 | Time per round | **Small creator** (10 minutes) or **Big creator** (5 minutes). Affects only sales set up afterwards; needs a new approval. |
 | Approvals | One row: all approved, or how many are not, with **Approve All**. **Details** holds the full list and **Clear Approvals**. |
-| Restart Settings | **Re-Setup Values** with **Edit** (section 7); **Cut-Off Time**; **Leave the first N alone** (default 2, 0–10); **Jump to stopped** (on by default); how to find stopped products: **Scroll through** (default) or **Jump**. |
+| Restart Settings | **Flash Sale Values** with **Edit** (section 7); **Cut-Off Time**; **Leave the first N alone** (default 2, 0–10); **Jump to stopped** (on by default); how to find stopped products: **Scroll through** (default) or **Jump**. |
 | Set up products with no rounds set | Switch, off by default; **Tick all** / untick all for those products. |
 | Log | Recent actions and, for anything not done, why. |
 
-## 7. Re-Setup Values
+## 7. Flash Sale Values
 
 Used each time a sale is set up again:
 
@@ -147,7 +147,7 @@ LiveCueDesk itself never opens TikTok's seller pages. It only starts the backgro
 
 ### Two details of the run
 
-- **Restarts flash sales that have ended.** When a product's LIVE flash sale has ended, it clicks ⚡, sets the product up again as a recurring flash sale with the panel's Re-Setup Values, and clicks Start. It does not use Duplicate. The factory values are: All rounds 999 (capped at the stock the setup window shows for each variant), Limit per round 5, countdown 10 s, duration 10 min, 30 s between rounds. You can change them on the panel. In one run, one product is restarted at most 300 times.
+- **Restarts flash sales that have ended.** When a product's LIVE flash sale has ended, it clicks ⚡, sets the product up again as a recurring flash sale with the panel's Flash Sale Values, and clicks Start. It does not use Duplicate. The factory values are: All rounds 999 (capped at the stock the setup window shows for each variant), Limit per round 5, countdown 10 s, duration 10 min, 30 s between rounds. You can change them on the panel. In one run, one product is restarted at most 300 times.
 - **Scrolls the Buy now list** to find products that stopped, and, after it has gone through the list, clicks ↻ next to Buy now once in a while. It may type a product ID into the list's search box to check one product, then clears it.
 
 ### Sign-in and the first page

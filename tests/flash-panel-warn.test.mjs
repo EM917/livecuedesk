@@ -388,7 +388,7 @@ function panel(S = {}) {
   const api = new Function("ui", "S", "document", "state", "warnView", "toEn", "pl", "env", `const zhEn = (a, b) => (state.lang === 'en' ? b : a), disp = s => (state.lang === 'en' ? toEn(s) : s);
     const askView = a => env.ask(a), cutShow = () => env.cut, pastCutoff = () => env.past, topN = () => env.top, renderPanel = () => { env.painted++; };
     ${ROWS}
-    return { paintWhy, paintClk, askEls, apEls, dtlOpen };`)({ root, $: s => els[s] }, env.S, { createElement: t => new El(t) }, state, warnView, toEn, pl, env);
+    return { paintWhy, paintClk, askEls, apEls, gwShow, dtlOpen };`)({ root, $: s => els[s] }, env.S, { createElement: t => new El(t) }, state, warnView, toEn, pl, env);
   return { ...api, env, root, why: els["#why"], clk: els["#clk"] };
 }
 const HID = n => `页面在后台已 ${n} 秒;把它单独放一个窗口,别被挡住`;
@@ -481,4 +481,34 @@ test("面板上的截止时间：今天 / 次日（6 点前）/ 月-日；日志
   const y = at(-1, 23, 30), mon = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[y.getMonth()];
   assert.deepEqual([show(y), show(y, true)], [`${y.getMonth() + 1}-${y.getDate()} 23:30`, `${mon} ${y.getDate()} 23:30`]);
   assert.match(SRC, /const cutoffText = \(\) => [\s\S]{0,300}`今晚 \$\{hm\}\(过了午夜\)`/);
+});
+
+// ── Giveaway 状态行 ──
+function giveaway(G, S = {}) {
+  const p = panel(), els = Object.fromEntries(["#gwOn", "#gwRead", "#gwSt", "#gwNow"].map(k => [k, new El("div")]));
+  for (const e of Object.values(els)) e.classList = { on: {}, toggle(k, v) { this.on[k] = v; } };
+  const body = between("  function renderGiveaway() {\n", "    const tbl = ui.$('#gwTbl');");
+  const g = { on: true, now: null, list: [], keys: new Set(), failures: 0, retryAt: 0, coolSince: 0, lockUntil: 0, published: 0, refused: [], ...G };
+  new Function("S", "ui", "document", "zhEn", "pl", "mkEl", "gwShow", "gwFirst", "gwRefused", "short", "pad", body)({ running: true, busy: false, ...S, gw: g }, { $: k => els[k] }, {}, (a, b) => (state.lang === "en" ? b : a), pl,
+    (t, c, kids = []) => { const e = new El(t); e.className = c; e.append(...kids); return e; }, p.gwShow, (l, f) => l.find(f), k => g.refused.includes(k), s => (s.length > 30 ? s.slice(0, 30) + "…" : s), n => String(n).padStart(2, "0"));
+  return [els["#gwSt"].kids.map(k => k.textContent).join(" "), els["#gwNow"].kids.map(k => k.textContent), els["#gwSt"].classList.on.bad, els["#gwSt"].all("c-stop").length];
+}
+test("Giveaway 状态行：当前这场 · 自动发布的一个状态，发不出去的排在「下一场」前面，没选中的进详情；中英逐字〔改坏：把「下一场」挪到最前〕", () => {
+  const A = { key: "a", name: "Cup", count: 2 }, B = { key: "b", name: "Hat", count: 1, invalid: true }, keys = new Set(["a"]), soon = Date.now() + 4500;
+  const rows = [
+    [[{ list: [A], keys }], ["当前无 Giveaway · 下一场 Cup x2", [], false, 0], ["None live · Next Cup x2", [], false, 0]],
+    [[{ list: [A], keys, now: { busy: true, left: 201 }, published: 3 }], ["进行中 3:21 · 下一场 Cup x2", ["本次已发布 3 场。"], false, 0], ["Live 3:21 · Next Cup x2", ["3 published this run."], false, 0]],
+    [[{ list: [A], keys, failures: 1, retryAt: soon }], ["当前无 Giveaway · 连续失败 1 次", ["下一场 Cup x2", "5 秒后重新检查。"], true, 1], ["None live · 1 failure in a row", ["Next Cup x2", "Checks again in 5 seconds."], true, 1]],
+    [[{ list: [A], keys, coolSince: 1, retryAt: soon }], ["当前无 Giveaway · 发布过于频繁", ["平台提示发布过于频繁,稍后自动重试。", "下一场 Cup x2", "5 秒后重新检查。"], true, 1], ["None live · Publishing too often", ["TikTok reports publishing too often. Retries automatically.", "Next Cup x2", "Checks again in 5 seconds."], true, 1]],
+    [[{ list: [A], keys, refused: ["a"] }], ["当前无 Giveaway · 无法发布", ["平台已拒绝所勾选的 Giveaway,几分钟后自动重试。"], true, 1], ["None live · Can’t publish", ["TikTok declined the ticked giveaways. Retries in a few minutes."], true, 1]],
+    [[{ list: [B], keys: new Set(["b"]) }], ["当前无 Giveaway · 奖品失效", ["所勾选 Giveaway 的奖品均已失效,勾选其他 Giveaway。"], true, 1], ["None live · Prize invalid", ["The prizes of all ticked giveaways are invalid. Tick other giveaways."], true, 1]],
+    [[{ on: false }], ["当前无 Giveaway · 列表未读取", [], false, 0], ["None live · List not read", [], false, 0]],
+    [[{ on: false, list: [A], keys }], ["当前无 Giveaway", [], false, 0], ["None live", [], false, 0]],
+    [[{ list: [A] }, { running: false }], ["当前无 Giveaway · 未勾选下一场", ["点「开始」后才会自动发布。"], false, 0], ["None live · No next giveaway ticked", ["Auto-publish begins after you click Start."], false, 0]],
+    [[{ list: [A], keys }, { running: false }], ["当前无 Giveaway · 自动发布未运行", ["点「开始」后才会自动发布。"], false, 0], ["None live · Auto-publish not running", ["Auto-publish begins after you click Start."], false, 0]],
+    [[{ list: [A], keys: new Set(["gone"]), lockUntil: soon }], ["当前无 Giveaway · 已全部发布", ["刚点过 Start,5 秒后可再次发布。"], false, 0], ["None live · All published", ["Start was just clicked. Next publish available in 5 seconds."], false, 0]],
+    [[{ list: [{ key: "a", name: "(没有名字 123)", count: 1 }], keys }], ["当前无 Giveaway · 下一场 (未命名 123)", [], false, 0], ["None live · Next (Untitled 123)", [], false, 0]],
+  ];
+  for (const [args, zh, en] of rows) { assert.deepEqual(giveaway(...args), zh); assert.deepEqual(inLang("en", () => giveaway(...args)), en); }
+  assert.equal(panel().gwShow("我的(没有名字 1)杯子"), "我的(没有名字 1)杯子", "页面上真的名字不换");
 });

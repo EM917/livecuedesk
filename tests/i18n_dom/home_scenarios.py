@@ -7,7 +7,8 @@
   hm-tile-<卡片>-{base|worst}@WxH[-zh]      每张卡片点开（五张）；hm-tile4-… 是没有闪购时的四张
   hm-row-<行>-{base|worst}@WxH[-zh]         「记录与系统」每一行点开
   hm-sum-{wait|full|part}-{base|worst}@…    播完的小结卡片三种样子：等、齐、缺
-  hm-error@WxH[-zh]                          4003110 那句出错长说明，展开「显示全部步骤」
+  hm-error@WxH[-zh]                          4003110 那句出错长说明，展开「详情」
+  hm-details@WxH[-zh]                        详情全部点开：自检新旧两种行、持续提示、状态横幅
   hm-offline@WxH[-zh]                        和后台断开：前 20 秒、超过 20 秒（真等）
 """
 import time
@@ -232,6 +233,44 @@ def error_scenarios(tmp):
     return out
 
 
+DETAILS_SIZES = ((420, 760), (860, 760), (1200, 800))
+
+
+def details_scenarios(tmp):
+    """详情层（web/detail.js）全部点开再量：自检行（标准的一行和还没换的旧写法各有）、两条持续提示、状态横幅。"""
+    from app import browser_login, selfcheck
+    from app.pipeline import browser_only_message
+    L, names = S.i18n.L, selfcheck.NAMES
+    login = {"safari": browser_login.BLOCKED, "chrome": browser_login.NOT_LOGGED_IN}
+    steps = [L("1. 打开系统设置。", "1. Open System Settings."), L("2. 重新打开程序。", "2. Reopen the app.")]
+    checks = [selfcheck._check(names["ffmpeg"], selfcheck.OK, "ffmpeg 7.1", state=L("可用", "Available")),
+              selfcheck._check(names["asr"], selfcheck.OK, "mlx", state="mlx-whisper large-v3-turbo", more=steps),
+              selfcheck._check(names["glossary"], selfcheck.OK, "0", state=L("未配置", "Not set up"), dot="off", more=steps,
+                               more_label=L("添加", "Add"), note=L("只影响译文。", "Only affects translations.")),
+              selfcheck._check(names["browser_login"], selfcheck.WARN, "x", state=L("未授权", "No access"), more=steps,
+                               more_label=L("授权", "Allow")),
+              selfcheck._check(names["audit"], selfcheck.FAIL, L("写不进去。", "Can’t write."), steps[0],
+                               fix_label=selfcheck.HOW_FIX)]
+    out = {}
+    for lang in ("en", "zh"):
+        with S.i18n.use(lang):
+            msgs = [{"type": "selfcheck", "checks": checks, "summary": selfcheck.summarize(checks)},
+                    {"type": "incident", "id": "login-unreadable", "level": "warn", "ts": 2, "since": 2, "recheck": True,
+                     "text": L("\n", "\n").join([L("无法读取登录信息", "Can’t read the sign-in")] + steps)},
+                    {"type": "incident", "id": "session:audit-write", "level": "error", "ts": 1, "since": 1,
+                     "text": L("\n", "\n").join([L("无法写入审计日志", "Can’t write the audit log")] + steps)},
+                    {"type": "status", "state": "error", "detail": browser_only_message(3, login=login)}]
+            pushed = [S.i18n.render(m, lang) for m in msgs]
+        base = _scenario(tmp, lang, "base", "tmp", 1200, 800,
+                         [{"wait": 300}, {"push": pushed}, {"wait": 200}, {"click": "#cond-toggle"}, {"clickAll": ".dtl-btn"}, {"wait": 300},
+                          {"mark": "open", "sel": ["#conditions", "#sc-list"], "all": [".dtl-btn", ".dtl-body", ".ln", ".ln-head", ".ln-value"]},
+                          {"mark": "reach", "reach": [".dtl-btn"]}], scan_at=3000)
+        for w, h in DETAILS_SIZES:
+            name = "hm-details" + _tag(w, h, lang)
+            out[name] = _sized(base, name, w, h)
+    return out
+
+
 BADURL_SEL = ["#field-frame", "#room-input", "#room-input-error", "#start-btn", "#strip", "#history"]
 
 
@@ -313,6 +352,10 @@ def error_names():
     return ["hm-error" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in ERROR_SIZES]
 
 
+def details_names():
+    return ["hm-details" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in DETAILS_SIZES]
+
+
 def badurl_names():
     return ["hm-badurl" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in BADURL_SIZES]
 
@@ -326,7 +369,7 @@ def connecting_names():
 
 
 def all_names():
-    return base_names() + tile_names() + row_names() + summary_names() + error_names() + badurl_names() + offline_names() + connecting_names()
+    return base_names() + tile_names() + row_names() + summary_names() + error_names() + details_names() + badurl_names() + offline_names() + connecting_names()
 
 
 def english_names():
@@ -335,6 +378,6 @@ def english_names():
 
 def build(tmp):
     out = {}
-    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, badurl_scenarios, offline_scenarios, connecting_scenarios):
+    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, details_scenarios, badurl_scenarios, offline_scenarios, connecting_scenarios):
         out.update(fn(tmp))
     return out

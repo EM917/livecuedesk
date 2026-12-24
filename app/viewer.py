@@ -267,6 +267,14 @@ def scrub_text(text, limit=SCRUB_LIMIT):
     return text[:limit] if limit > 0 else ""
 
 
+def main_line(text):
+    """提示类文字的主行：第一行是主行，换行以后都是详情（web/app.js foldLines 同一个约定）。手机只显示主行：
+    步骤在手机上做不了，路径也会被清洗掉。先取主行、再清洗截断，详情就不占长度。"""
+    if not isinstance(text, str) or "\n" not in text:
+        return text
+    return next((line.strip() for line in text.split("\n") if line.strip()), "")
+
+
 def filter_payload(msg):
     """白名单过滤 + 快照。返回全新 dict（调用方之后不得改写它），或 None 表示不发。
 
@@ -299,7 +307,7 @@ def filter_payload(msg):
         elif key == "backend":
             value = _norm_backend(value)
         elif key == "text" and mtype == "incident":
-            value = scrub_text(value)
+            value = scrub_text(main_line(value))
         elif key == "why":
             # why 是自由文本。今天的取值都是固定的中文短句，但它长在会变的代码
             # 路径上——顺手过一遍清洗，将来谁把异常文本塞进来也带不出路径
@@ -319,7 +327,8 @@ def filter_payload(msg):
             # 基础字段在，派生字段就一定在：普通 str（还没迁移的路径、why=""）就用它本身。
             # update 按键合并到手机那一条上，这样旧的英文原因不会残留
             raw = msg[base]
-            out[key] = scrub_text(getattr(raw, "en", raw), limit)
+            text = getattr(raw, "en", raw)
+            out[key] = scrub_text(main_line(text) if mtype == "incident" else text, limit)
     return out
 
 

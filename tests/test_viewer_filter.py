@@ -180,6 +180,20 @@ def test_incident_text_goes_through_scrub():
     assert "…" in out["text"]
 
 
+def test_the_phone_only_gets_the_first_line_of_an_incident():
+    """第一行是主行，换行以后都是详情（步骤、路径）：手机只收主行，中英各取各的第一行，先取再截断。"""
+    text = L("无法读取登录信息\n1. 打开「/Users/x/python3」。", "\n Can’t read the sign-in \n1. Open /Users/x/python3.")
+    with i18n.use("en"):
+        out = viewer.filter_payload({"type": "incident", "id": "login-unreadable", "level": "warn", "text": text})
+        why = viewer.filter_payload({"type": "alert", "alert_id": 1, "why": L("一\n二", "a\nb")})
+    assert (out["text"], out["text_en"]) == ("无法读取登录信息", "Can’t read the sign-in")
+    assert (why["why"], why["why_en"]) == ("一\n二", "a\nb"), "只管持续提示，别的字段照旧"
+    server = SimpleNamespace(config={"incidents": {"a": {"id": "a", "level": "warn", "text": text, "ts": 1.0}}})
+    replayed = [m for m in viewer.replay_snapshot(server) if m["type"] == "incident"]
+    assert [m["text"] for m in replayed] == ["无法读取登录信息"], "新连上的手机回放时一样"
+    assert viewer.filter_payload({"type": "incident", "id": "a", "text": None})["text"] == ""
+
+
 @pytest.mark.parametrize("mtype", [
     "config", "hello", "viewer", "notice", "stats", "selfcheck", "engine", "disk",
     "recent_rooms", "watchlist", "glossary_migration", "update_available",

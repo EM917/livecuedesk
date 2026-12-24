@@ -87,8 +87,8 @@ test("设计二轮 a：断线超过 20 秒（body.offline）卡片小字和记�
   assert.equal(get("body.offline .tile .tile-state").color, "var(--text-3)", "原来的 offline 那条还在");
 });
 
-test("设计二轮 b：出错说明展开后，第一行之后的每一段（.banner-line.banner-rest）段前留 6px", () => {
-  assert.equal(px(get(".status-banner .banner-line.banner-rest")["margin-top"]), 6);
+test("设计二轮 b：出错说明展开后，第一行之后的每一段（.banner-rest 里的 .banner-line）段前留 6px", () => {
+  assert.equal(px(get(".status-banner .banner-rest .banner-line")["margin-top"]), 6);
   assert.equal(get(".status-banner .banner-path").margin, "6px 0", "路径行原来的上下 6px 不变");
 });
 
@@ -104,7 +104,7 @@ test("建 6 带标签弹幕第二行标签右边不留内边距", () => {
   assert.equal(get(".guard-line .guard-pill:not(.weak)")["padding-left"], "0");
 });
 
-test("建 7 只有一条又带「显示全部步骤」时右边的箭头不画；有「另有 N 条」或展开着照旧", () => {
+test("建 7 只有一条又带「详情」时右边的箭头不画；有「另有 N 条」或展开着照旧", () => {
   const r = get(".conditions:not(.has-label):not(.open) .cond-toggle");
   assert.equal(r.display, "none");
   assert.equal(get(".cond-toggle").display, "inline-flex");

@@ -2,7 +2,7 @@
 //
 // 2026-10-29 新 Mac 上，中控照着「完全磁盘访问权限」那几步做完，在点「开始翻译」之前没有任何地方告诉他成没成。
 // 这里在假 DOM 里把桌面页跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍：
-//   * 「没有读到 TikTok 登录」那条带 recheck 时，第一行（「怎么开」后面）有这颗按钮，折着也看得见；不带的没有；
+//   * 「没有读到 TikTok 登录」那条带 recheck 时，点开「怎么开」，那几步最后有这颗按钮；不带的没有；只有一行的接在字后面；
 //   * 自检「浏览器登录态」那一行带 recheck 时，那几步下面有这颗按钮；
 //   * 点了发 {type: "recheck_browser_login"}，不带别的字段；
 //   * 页面上有这颗按钮时，离开窗口再回来（blur→focus、visibilitychange）自动发一次，带 auto；两次之间至少隔 5 秒；
@@ -75,14 +75,14 @@ const selfcheck = (page, checks) => page.push({ type: "selfcheck", checks, summa
 for (const lang of ["zh", "en"]) {
   const W = TEXT[lang];
 
-  test(lang + "：系统拒绝读取那条持续提示的第一行带「再查一次」，折着也看得见；点了发 recheck_browser_login", () => {
+  test(lang + "：系统拒绝读取那条持续提示，「再查一次」在详情最后，主行只有「怎么开」；点了发 recheck_browser_login", () => {
     const page = runDesktop(lang);
     hello(page);
     incident(page, { text: W.notice, recheck: true });
     const s = span(page);
     const more = button(s, "banner-more");
     const again = button(s, "incident-recheck");
-    assert.ok(more, "超过 3 行：折起来，有「怎么开」");
+    assert.ok(more, "换行以后收着，有「怎么开」");
     assert.ok(again, "有「再查一次」");
     assert.equal(more.textContent, W.more);
     assert.equal(again.textContent, W.again);
@@ -90,14 +90,17 @@ for (const lang of ["zh", "en"]) {
     const rest = button(s, "incident-rest");
     assert.equal(shown(rest), false, "其余几行折着");
     const kids = s.children;
-    assert.ok(kids.indexOf(more) < kids.indexOf(again) && kids.indexOf(again) < kids.indexOf(rest),
-              "按钮接在第一行的字和「怎么开」后面，不在折起来的那几行里");
-    assert.ok(!rest.contains(again));
+    assert.ok(kids.indexOf(more) < kids.indexOf(rest), "「怎么开」接在第一行的字后面");
+    assert.equal(rest.lastChild, again, "「再查一次」在那几步最后");
     again.click();
     assert.deepEqual(rechecks(page), [{ type: "recheck_browser_login" }], "手点的不带 auto，也不带别的字段");
     // 展开、收起不影响这颗按钮
     more.click();
     assert.ok(button(span(page), "incident-recheck"));
+    // 只有一行、又带 recheck 的：没有详情可放，接在字后面
+    incident(page, { text: W.signIn, recheck: true });
+    assert.equal(button(span(page), "banner-more"), null);
+    assert.equal(span(page).lastChild, button(span(page), "incident-recheck"));
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 

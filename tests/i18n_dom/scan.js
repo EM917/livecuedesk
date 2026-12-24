@@ -63,6 +63,7 @@
              mask: cs.maskImage || cs.webkitMaskImage || "",   // 渐隐（mask-image 的计算值，没有是 none）
              height: r.height, top: r.top, bottom: r.bottom, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
              scrollTop: el.scrollTop, hit: hit, over: over, disabled: !!el.disabled, cmdLock: el.getAttribute("data-cmd-lock"), confirm: el.getAttribute("data-confirm"),
+             expanded: el.getAttribute("aria-expanded"),
              inView: r.width > 0 && r.height > 0 && r.left >= -0.5 && r.top >= -0.5 && r.right <= vw + 0.5 && r.bottom <= vh + 0.5,
              radBL: parseFloat(cs.borderBottomLeftRadius), radBR: parseFloat(cs.borderBottomRightRadius),     // 第二步收尾 15 条：圆角、大小写、下划线、框、字重、字色、外边距
              tt: cs.textTransform, td: cs.textDecorationLine, shadow: cs.boxShadow, fw: cs.fontWeight, color: cs.color,

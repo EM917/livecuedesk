@@ -7,6 +7,7 @@ NUMBERS、MISSED、BLOCKED 是没看过代码的人写的对照句，全是编�
 import pytest
 
 from app.comments import implausible_reason
+from app.number_match import numbers_mismatch
 from app.translator import looks_fabricated
 
 # (原文, 中文译文, 数字对不对)
@@ -501,9 +502,87 @@ def test_half_of_something_else_and_prices_in_words(source, out, right):
     assert looks_fabricated(source, out, "zh-CN") is not right
 
 
-@pytest.mark.parametrize("char", "一万9半")
+CLOCKS = [
+    # 句子里有 cada、vale、off 这些词，说的还是时间
+    ("Cada día de 8.30 a 9.30 estamos en vivo.", "每天8点半到9点半我们都直播。", "zh-CN", True),
+    ("Cada día de 8.30 a 9.30 estamos en vivo.", "We're live every day from 8:30 to 9:30.", "en", True),
+    ("Cada día de 8 a 9.30.", "每天8点到9点半。", "zh-CN", True),
+    ("Cada día de 8.30 a 9.30 estamos en vivo.", "每天8点半到10点半我们都直播。", "zh-CN", False),
+    ("Vale, de 8.30 a 9.30 estamos aquí.", "好的，8点半到9点半我们都在。", "zh-CN", True),
+    ("From 7.30 to 9.30 each night.", "每晚7点半到9点半。", "zh-CN", True),
+    ("From 8.30 to 9.30 everything is 20% off.", "8点半到9点半全场八折。", "zh-CN", True),
+    ("Hoy de 7.30 a 9.30 con precios de locura.", "今天7点半到9点半疯狂价。", "zh-CN", True),
+    # 价钱的词贴着那段区间，说的是价钱
+    ("El precio va de 7.30 a 8.50.", "价格7点半到8点50。", "zh-CN", False),
+    ("El precio hoy pasa de 8.50 a 6.50.", "今天价格从8点50到6点50。", "zh-CN", False),
+    ("Prices from 7.30 to 9.30.", "价格7点半到9点半。", "zh-CN", False),
+    ("De 7.30 a 8.50 cada uno.", "每个7点半到8点50。", "zh-CN", False),
+    ("From 7.30 to 9.30 apiece.", "每个7:30到9:30。", "zh-CN", False),
+    ("De 7.30 a 9.30 cada uno.", "每个7点半到9点半。", "zh-CN", False),
+    ("Baja de 8.30 a 6.30.", "从8点半降到6点半。", "zh-CN", False),
+    ("El precio hoy pasa de 9.30 a 7.30.", "今天价格从9点半到7点半。", "zh-CN", False),
+    ("Cuesta de 7.30 a 9.30.", "价格7点半到9点半。", "zh-CN", False),
+    ("It costs from 7.30 to 9.30.", "价格7点半到9点半。", "zh-CN", False),
+    ("Dropped from 9.30 to 7.30.", "从9点半降到7点半。", "zh-CN", False),
+    # 提到价钱、又不是整点一刻半点的，离得远也是价钱
+    ("Precio: de 7.30 a 8.50.", "价格：7点半到8点50。", "zh-CN", False),
+    ("De 8.50 a 6.50 cada pieza.", "每件8点50到6点50。", "zh-CN", False),
+    ("De 10 a 8.50.", "从10点到8点50。", "zh-CN", False),
+    ("De 7.10 a 9.05 estamos en vivo.", "7点10分到9点05分直播。", "zh-CN", True),
+    # 24 小时制的整点
+    ("Estamos hasta las 20.00.", "我们播到晚上8点。", "zh-CN", True),
+    ("Estamos hasta las 20.00.", "We're on until 8 p.m.", "en", True),
+    ("Estamos hasta las 20.00.", "我们播到晚上9点。", "zh-CN", False),
+    ("De 20.00 a 22.00.", "晚上8点到10点。", "zh-CN", True),
+    ("De 20.00 a 22.00.", "From 8 to 10 p.m.", "en", True),
+    ("De 20.00 a 22.00.", "8–10 p.m.", "en", True),
+    ("De 20.30 a 22.", "晚上8点半到10点。", "zh-CN", True),
+    ("Sobre las 20 empezamos.", "晚上8点左右开始。", "zh-CN", True),
+    ("Pide antes de las 20.", "晚上8点前下单。", "zh-CN", True),
+    ("Después de las 20 ya no hay.", "晚上8点以后就没有了。", "zh-CN", True),
+    ("Ya son las 20.", "已经晚上8点了。", "zh-CN", True),
+    ("De 20.00 a 22.00.", "晚上8点到11点。", "zh-CN", False),
+    ("We're on until 20.00.", "我们播到晚上8点。", "zh-CN", True),
+    ("Estamos hasta las 20 horas.", "我们播到晚上8点。", "zh-CN", True),
+    ("Estamos hasta las 20 horas.", "我们播到晚上9点。", "zh-CN", False),
+    ("Hoy desde las 19 hasta las 21.", "今天晚上7点到9点。", "zh-CN", True),
+    ("A partir de las 20 estamos en vivo.", "晚上8点开始直播。", "zh-CN", True),
+    ("Atendemos entre las 9 y las 18.", "我们早上9点到下午6点营业。", "zh-CN", True),
+    ("Atendemos entre las 9 y las 18.", "我们早上9点到下午5点营业。", "zh-CN", False),
+    ("Entre las 9 de la mañana y las 18.", "早上9点到下午6点。", "zh-CN", True),
+    ("De las 14 a las 18 horas.", "下午2点到6点。", "zh-CN", True),
+    ("Hasta las 14 cajas esta noche.", "今晚最多2箱。", "zh-CN", False),
+    ("De las 15 a las 200 esta noche.", "今晚从3到200。", "zh-CN", False),
+    ("Una de las 20 cajas de esta noche.", "今晚8箱里的一箱。", "zh-CN", False),
+    ("Cuesta 20.00 esta noche.", "今晚8点。", "zh-CN", False),
+]
+
+
+@pytest.mark.parametrize("source, out, target, right", CLOCKS)
+def test_opening_hours_are_not_prices(source, out, target, right):
+    assert numbers_mismatch(source, out, target) is not right
+
+
+@pytest.mark.parametrize("source, out, right", [
+    ("Llévate 3 por 9.90.", "9块9毛3件。", True),
+    ("Llévate 3 por 9.90.", "9块9毛 3件。", True),
+    ("Llévate 30 por 9.90.", "9块9毛30件。", True),
+    ("Llévate 3 por 9.90.", "9块8毛3件。", False),
+    ("Llévate 3 por 9.90.", "9块9毛4件。", False),
+    ("Está a 9.93.", "9块9毛3。", True),
+    ("Está a 9.93.", "9块9毛3分。", True),
+    ("Está a 9.90.", "9块9毛9一件。", False),
+    ("Está a 9.99, solo hoy.", "9块9毛9只限今天。", True),
+    ("Set a 9.99.", "9块9毛9套装。", True),
+    ("Está a 9 con 99, solo hoy.", "9块9毛9只限今天。", True),
+])
+def test_how_many_after_a_price_is_not_cents(source, out, right):
+    assert numbers_mismatch(source, out, "zh-CN") is not right
+
+
+@pytest.mark.parametrize("char", "一万9半三")
 def test_a_translation_stuck_on_one_character_does_not_raise(char):
-    for stuck in (char * 600, "3" + char * 600):
+    for stuck in (char * 600, "3" + char * 600, "三点" + char * 5000, char * 5000 + "块零三"):
         looks_fabricated("Quedan 3 cajas", stuck, "zh-CN")
         looks_fabricated(stuck, "3 boxes left", "en")
 
@@ -527,3 +606,8 @@ def test_known_blocks(source, out):
 def test_a_comment_with_a_changed_number_shows_no_translation():
     assert implausible_reason("Me llegaron 2 cajas", "我收到了3箱", "zh-CN") == "reply_fabricated"
     assert implausible_reason("Me llegaron 2 cajas", "我收到了两箱", "zh-CN") is None
+
+
+def test_a_comment_about_opening_hours_keeps_its_translation():
+    assert implausible_reason("¿Están hasta las 20 horas?", "你们播到晚上8点吗？", "zh-CN") is None
+    assert implausible_reason("Cada día de 8.30 a 9.30 están en vivo", "他们每天8点半到9点半直播", "zh-CN") is None

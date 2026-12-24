@@ -161,8 +161,11 @@ _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 _CLOCK_WORD = re.compile(r"\b[ap]\.?\s?m\b|o'?clock|\btarde\b|\bnoche\b|\bmanana\b|\bmadrugada\b|"
                          r"\bevening\b|\bafternoon\b|\b(?:to)?night\b|\bmorning\b")
 # 这个数是不是钟点：a las 20、20h、20 Uhr、20時。「15 piezas esta noche」的 15 不是
-_CLOCK_BEFORE = re.compile(r"(?:\ba las?|\bat|\bum|\bas|\ba|\balle|\bpukul|\bjam|\bluc)\s*$")
+_CLOCK_BEFORE = re.compile(r"(?:\b(?:a|hasta|desde|sobre|son|(?:partir|antes|despues) de) las?|\bat|\bum|\bas|\ba|\balle|\bpukul|\bjam|\bluc)\s*$")
 _CLOCK_AFTER = re.compile(r"^\s?(?:(?:h|hs|hrs?|uhr|gio)\b|時|时|点|點|시(?!간))")  # i18n: data
+_THINGS = r"piezas?|pza?s?|pcs|pieces?|unidades|cajas?|frascos?|botes?|bolsas?|pares|personas?|people"
+_THINGS_AFTER = re.compile(r"^\s?(?:" + _THINGS + r")\b")               # hasta las 14 cajas 不是下午两点
+_CLOCK_RANGE = re.compile(r"\b(?:de|entre) las? (\d{1,2})(?:[.:]\d\d)?(?: [^\d,.;]{1,25})? [ay] las? (\d{1,2})(?!\d)")   # entre las 9 y las 18
 # 下午和晚上的钟点：8 de la noche、7 pm、晚上8点。加 12 是同一个时刻
 _PM_AFTER = re.compile(r"^(?::\d\d)?\s?(?:h|hs|horas?)?\s?(?:y (?:media|cuarto)\s)?"
                        r"(?:p\.?\s?m\b|(?:de|da|en|por|a) la (?:tarde|noche)|da (?:tarde|noite)|du soir|"
@@ -429,6 +432,7 @@ _ZH_NOT_NUMBER = re.compile(
     r"千万(?=[别不要记得注小])|万一|十分(?!之|钟|鐘)|百搭|百合|百货|百貨|千层|千層|三明治|三角|二手|二维码|四处|四周|"   # i18n: data
     r"四季|五官|五金|七夕|八卦|万能|萬能|万圣|萬聖|万事|萬事|乱七八糟|星期[一二三四五六]|周[一二三四五六]|礼拜[一二三四五六]|"
     r"一(?=[起样樣直定般些点點下旦切致边邊会會])|统一|第一次|一点(?!钟|鐘|半|[一二三四五六七八九〇零]|\d)")
+_MEASURE = "(?!包[邮郵])[个個件瓶包盒条條支双雙斤片只隻袋套份米克人天号號张張组組罐箱]"  # i18n: data
 _ZH_CLOCK = re.compile(r"[点點]|[上下中]午|晚|早|凌晨|半夜")  # i18n: data
 _ZH_DIGIT = "〇零一二两兩三四五六七八九"  # i18n: data
 _ZH_NUMBER = re.compile(
@@ -453,7 +457,7 @@ def _zh_mentions(text, digits):
         if any(a < m.end() and m.start() < b for a, b in taken):
             continue
         run, off = re.sub(r"[多來来余餘几幾]", "", m.group("int")), None  # i18n: data
-        if len(run) > _LONGEST_NUMBER:
+        if max(len(run), len(m.group("dec") or "")) > _LONGEST_NUMBER:
             continue                       # 译文卡在一个字上重复，不是数
         plain = all(c in _CJK_DIGITS for c in run)
         values = {_zh_digits(run) if plain else _cjk_number(run)}
@@ -487,7 +491,13 @@ def _zh_tidy(source, translated):
     source = re.sub(r"(?<=\d) \.(?=\d)", ".", str(source or ""))
     source = re.sub(r"(?i)\b(?:un mill[oó]n|mil) (?:de )?gracias\b", "gracias", source)      # 万分感谢
     out = re.sub(r"(?<=\d)[，、](?=\d)", "， ", str(translated or ""))  # i18n: data
-    out = re.sub(r"(\d+)\s?[块塊元]\s?(\d)\s?[毛角]\s?(\d?)分?", r"\1.\2\3元", out)  # i18n: data
+
+    def cents(m):
+        """9块9毛3件 的 3 是件数，不是分；原文就有 9.99（或者 9 con 99）时，「9块9毛9只限今天」的 9 还是分。"""
+        whole, dime, cent = m.group(1), m.group(2), m.group(3) or ""
+        counted = cent and _COUNTED.match(out[m.end():]) and not re.search(r"(?<!\d)" + whole + r"\D{1,20}" + dime + cent, source)
+        return whole + "." + dime + ("元" + cent if counted else cent + "元")  # i18n: data
+    out = re.sub(r"(\d+)\s?[块塊元]\s?(\d)\s?[毛角](?:\s?(\d)(?!\d)分?)?", cents, out)  # i18n: data
     out = re.sub(r"(?<![\d.])(\d)\s?[毛角](?!巾|衣)", r"0.\1元", out)  # i18n: data
     out = re.sub(r"(\d+)\. (\d\d)(?!\d)", lambda m: "{}.{}".format(*m.groups())
                  if "{}.{}".format(*m.groups()) in source else m.group(), out)
@@ -496,6 +506,8 @@ def _zh_tidy(source, translated):
     def as_written(m):
         """九块九毛九 → 9.99元、1米65 → 1.65米：换成原文那个写法，一字不差才换。"""
         whole, unit, dime, cent = m.group(1), m.group(2), m.group(3) or "0", m.group(4) or ""
+        if len(whole) > _LONGEST_NUMBER:
+            return m.group()
         whole = str(int(whole) if whole.isdigit() else _cjk_number(whole))
         tail = "".join(str(_CJK_DIGITS[c] if c in _CJK_DIGITS else int(c)) for c in dime + cent)
         return whole + "." + tail + unit if re.search(r"(?<![\d.,])" + whole + "[.,]" + tail + r"0?(?!\d)", source) else m.group()
@@ -590,7 +602,7 @@ _E = re.compile(r"^\se\s$")                              # 葡、意：39 e 90
 _CENTS_AFTER = re.compile(r"^\s?(?:centavos?|cents?|centimos?|centimes?|centesimi)\b")
 _MONEY_AND = re.compile(r"^\s?" + _CURRENCY + r"\s*(?:con|y|and|with|e|et|und)?\s*$")
 _YUAN = re.compile(r"^\s?(?:块钱|块|塊|元)\s?$")                                       # i18n: data
-_COUNTED = re.compile(r"^\s?(?!包[邮郵])[个個件瓶包盒条條支双雙斤片只隻袋套份米克人天号號张張组組罐箱]")    # i18n: data
+_COUNTED = re.compile(r"^\s?" + _MEASURE)
 _SEPARATED = re.compile(r"^[/:.,\-–]$")                 # 15/08/2026、8:30、55-1234、100-150
 _TIGHT_HALF = re.compile(r"^\s+(?:y\s+medi[ao]|and\s+a\s+half)\b|^\s?[半반](?![价價額额값])")    # i18n: data
 # 韩语的数词只在「원」（韩元）前面认：이、만、일 在别处多半是别的词
@@ -612,7 +624,7 @@ _RANGE_ALONE = re.compile(r"^(?:\s?" + _CURRENCY + r")?(?:\sto\s[$€£¥₩]?|\
 # 不是价格的数：日期、时间、件数、尺码、分期的期数。后面直接跟着币种的不查
 _NOT_MONEY_AFTER = re.compile(
     r"^\s?(?:(?:de )?(?:" + "|".join(sorted(set(_MONTHS["en"]) | set(_MONTHS["es"]))) + r"|maggio|giugno|luglio|janeiro|maio)\b|"
-    r"(?:mil(?:es)?\s)?(?:piezas?|pza?s?|pcs|pieces?|unidades|cajas?|frascos?|botes?|bolsas?|pares|personas?|people|ml|"
+    r"(?:mil(?:es)?\s)?(?:" + _THINGS + r"|ml|"
     r"mililitros?|milliliters?|gramos?|grams?|gr?|kg|kilos?|litros?|liters?|cm|metros?|meters?|"
     r"mes|meses|months?|semanas?|weeks?|dias?|days?|horas?|hours?|minutos?|minutes?|anos?|years?)\b|"
     r"(?:de|en) la (?:manana|tarde|noche)\b|[ap]\.?\s?m\b|[个個件瓶盒条條支双雙斤片只隻袋套克人天号號点點时時月日])")  # i18n: data
@@ -727,13 +739,21 @@ def _with_halves(mentions, text):
 _DOTTED = re.compile(r"(?<![\d.,:])([01]?\d|2[0-4])\.([0-5]\d)(?![\d%]|[.,:]\d)")
 _SPOKEN_TIME = re.compile(
     r"(\d{1,2}|[一二两兩三四五六七八九十]{1,3})\s?[点點時时시]\s?"  # i18n: data
-    r"(?:(半|반)|[零〇]?(\d{1,2})\s?[分분]|(\d{2})(?!\d)|[零〇]([一二三四五六七八九])|([一二三四五六七八九十]{2,3}))")  # i18n: data
+    r"(?:(半|반)|[零〇]?(\d{1,2})\s?[分분]|(\d{2})(?!\d)|[零〇]([一二三四五六七八九])|([一二三四五六七八九十]{2,3})|"  # i18n: data
+    r"(?![\d零〇一二三四五六七八九十间間간]))")                    # 8点：整点  # i18n: data
+_HOUR_PM = re.compile(r"(?<![\d:.,])(\d{1,2})(?:\s?(?:to|and|[-–])\s?(\d{1,2}))?\s?(?:[ap]\.?\s?m\b|o'?clock)")     # from 8 to 10 p.m.
 # 7.30 像不像钟点：前面有 a las、at、um，后面有 pm、Uhr、de la noche，或者两个连着说（de 7.30 a 8.00）。
 # 「a 12.50」「en 2.30」多半是价钱，不算
 _DOTTED_CLOCK_BEFORE = re.compile(r"(?:\blas?|\bat|\bum|(?<!\blow )(?<!\blittle )(?<!\bmuch )\bas|\balle|\bpukul|\bjam|\bluc|\buntil|\btill)\s*$")
 _DOTTED_CLOCK_AFTER = re.compile(r"^\s?(?:[ap]\.?\s?m\b|(?:de|en|por) la (?:manana|madrugada)|(?:in the |this )morning)")
+# 句子里提到价钱、或者一头是整数（De 10 a 8.50）的区间，两头得是整点、一刻、半点才当时间：8.50 到 6.50 是价钱
 _PRICE_TALK = re.compile(r"\b(?:re)?baja|\bprecio|\bcuesta|\bvale[ns]?\b|\bcada\b|\beach\b|\bprice|\bcosts?\b|\bdropp?|\bapiece\b|\boff\b|\bdescuento")
-_DOTTED_RANGE = re.compile(r"\b(?:de|entre|desde|from|between|von)\s+(\d{1,2}\.\d\d)\s?(?:a|y|to|and|bis|hasta(?: las)?|-)\s?(\d{1,2}\.\d\d)(?!\d|[.,]\d)")
+_ON_THE_QUARTER = re.compile(r"\d+(?:\.(?:00|15|30|45))?")
+# 贴着区间的价钱说法，是整点半点也当价钱：baja de 8.50 a 6.50、between 7.30 and 8.50 each。「Cada día de 8.30 a 9.30」「Vale, de 8.30 a 9.30」说的是时间
+_PRICE_BEFORE = re.compile(r"\b(?:(?:re)?baj\w+|precios?|cuestan?|vale[ns]?|prices?|costs?|drop\w*)(?: (?:hoy|ahora|today|now))?"
+                           r"(?: (?:va|van|pasa|paso|es|son|esta|estan|goes|went|is|are))?\s*$")
+_PRICE_AFTER = re.compile(r"^\s?(?:each\b(?! \w)|apiece\b|cada un[oa]\b)")
+_DOTTED_RANGE = re.compile(r"\b(?:de|entre|desde|from|between|von)\s+(\d{1,2}(?:\.\d\d)?)\s?(?:a|y|to|and|bis|hasta(?: las)?|-)\s?(\d{1,2}(?:\.\d\d)?)(?!\d|[.,]\d)")
 
 
 def _times(text):
@@ -741,17 +761,20 @@ def _times(text):
     found = {(int(m.group(1)) % 12, int(m.group(2))) for m in _TIME.finditer(text)}
     for m in _SPOKEN_TIME.finditer(text):
         hour, half, *minutes = m.groups()
-        minute = 30 if half else next(n for n in minutes if n)
+        minute = 30 if half else next((n for n in minutes if n), 0)
         hour, minute = (n if isinstance(n, int) else int(n) if n.isdigit() else _cjk_number(n) for n in (hour, minute))
         found.add((hour % 12, minute))
-    return found
+    return found | {(int(hour) % 12, 0) for m in _HOUR_PM.finditer(text) for hour in m.groups() if hour}
 
 
 def _dots_to_colons(text, times, sure=()):
     """另一边写成 7:30 的那个钟点，这边写的是 7.30：改成冒号再比。跟着钱的不改（$7.30 不是七点半）；
     也得看着像钟点：「Está a 12.50」译成 12点50分 是译错了。sure 里的那几个不用看。"""
+    loose = not _PRICE_TALK.search(text)
     ranged = {m.start(g) for m in _DOTTED_RANGE.finditer(text) for g in (1, 2)
-              if not _MONEY_AFTER.match(text[m.end():])} if times and not _PRICE_TALK.search(text) else ()
+              if loose and "." in m.group(1) and "." in m.group(2) or all(_ON_THE_QUARTER.fullmatch(x) for x in m.groups())
+              if not (_MONEY_AFTER.match(text[m.end():]) or _PRICE_AFTER.match(text[m.end():])
+                      or _PRICE_BEFORE.search(text[max(0, m.start() - 30):m.start()]))} if times else ()
 
     def swap(m):
         before, after = text[max(0, m.start() - 12):m.start()], text[m.end():m.end() + 30]
@@ -809,8 +832,10 @@ def _deals(text, mentions):
 
 
 def _is_clock(m, text):
-    return (m.digits == "clock" or _CLOCK_BEFORE.search(text[:m.start]) is not None
-            or _CLOCK_AFTER.match(text[m.end:]) is not None)
+    return (m.digits == "clock"
+            or _CLOCK_BEFORE.search(text[:m.start]) is not None and not _THINGS_AFTER.match(text[m.end:])
+            or _CLOCK_AFTER.match(text[m.end:]) is not None
+            or any(m.start in (r.start(1), r.start(2)) for r in _CLOCK_RANGE.finditer(text)))
 
 
 def _is_pm(m, text):

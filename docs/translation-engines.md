@@ -255,6 +255,22 @@ is right: it can't see a number that was left out, two numbers that were
 swapped, or a wrong unit or meaning when the number itself is unchanged. The
 mark appears only in the main window, not on phones or in the Floating Window.
 
+Known limits of the number check, all rare in real streams:
+
+- It misses a wrong last digit in a price or height written out in Chinese when
+  the original ends in 0: 9.90 became 九块九毛九, or 1.60 became 一米六五.
+- It misses some prices turned into clock times: an English price after "at"
+  (`at 9.50` became 9:50), a price range with no obvious price word and
+  no currency right after it (`De 7.30 a 8.50 según la talla` became 7:30 to
+  8:50), or a range that looks like whole or half hours (`Precio: de 15.00 a 20.00` became
+  3 to 8 o'clock).
+- It can miss a wrong hour when the original has two times 12 hours apart
+  (8.00 to 20.00).
+- It can mark a correct time when the original uses a dot and the translation
+  says it in words (`a las 7.30` became "half past seven" or `siete y media`),
+  when nothing near the number says it is a time (`Hoy 8.30 en vivo`), or when
+  a 24-hour time is phrased in a less common way (`Hoy de 20 a 22 horas`).
+
 Scanning a session's captions by eye to find mistranslations is slow and will
 miss things. `tools/retranslate_audit.py` re-translates a session with the
 strongest model and ranks the segments by how much the two models disagree —

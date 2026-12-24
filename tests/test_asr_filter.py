@@ -180,6 +180,38 @@ def test_a_real_language_switch_costs_only_the_first_segment():
     assert a == "" and b != "" and c != ""
 
 
+def _live(lines, f=None):
+    f = f or Filter()
+    for i in range(8):
+        fold([(0.1, 1.2, -0.3, lines.format(i))], f=f)
+    return f
+
+
+def test_short_kanji_lines_in_a_japanese_live_are_kept():
+    """日语一句里本来就混着假名和汉字：价格、包邮、限量这类短句几乎全是汉字，不是换了一种文字。"""
+    for text in ("送料無料です", "本日限定、送料無料", "最終価格五千円", "限定百個です"):
+        (out, _), _ = fold([(0.1, 1.2, -0.3, text)], f=_live("こちらのクリームはとてもしっとりします{}"))
+        assert out == text
+
+
+def test_a_latin_brand_name_does_not_hide_a_japanese_or_korean_line():
+    for lines, text in (("こちらのクリームはとてもしっとりします{}", "DEMOBRANDのクリーム"),
+                        ("이 제품은 정말 촉촉하고 좋아요 {}", "DEMOBRAND 립 마스크 두 개")):
+        f = _live(lines)
+        (out, _), _ = fold([(0.1, 1.2, -0.3, text)], f=f)
+        assert out == text
+        # 放行的那句按直播自己的文字记：紧跟着的纯英文套话照样扣下
+        (out, _), _ = fold([(0.1, 1.2, -0.3, "Subtitles by the volunteers")], f=f)
+        assert out == ""
+
+
+def test_a_foreign_line_with_latin_letters_is_still_an_outlier_in_a_spanish_live():
+    """拉丁字母不能当「这场直播出现过的文字」：韩文、中文套话里常夹着几个拉丁字母。"""
+    for text in ("MBC 뉴스 데모입니다", "字幕by演示组字幕组", "送料無料です"):
+        (out, _), _ = fold([(0.1, 1.2, -0.3, text)], f=_live("Hola chicas, bienvenidas {}"))
+        assert out == "", text
+
+
 def test_no_script_rule_without_history():
     """开播头几段没有参照，不按文字系统判。"""
     (out, _), _ = fold([(0.1, 1.2, -0.2, "안녕하세요 여러분")])

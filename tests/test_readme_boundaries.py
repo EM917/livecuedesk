@@ -94,15 +94,15 @@ DEST = {
     "en": {
         "auto": dict(has=["Nowhere", "local model", "Google", "without one"]),
         "hymt2": dict(eq="Nowhere"), "hymt2-7b": dict(eq="Nowhere"), "none": dict(eq="Nowhere"),
-        "deepl": dict(eq="DeepL"), "google": dict(eq="Google"),
-        "claude": dict(has=["Anthropic", "viewer comments", "Retranslate"]),
+        "deepl": dict(has=["DeepL", "glossary", "Simplified Chinese"]), "google": dict(eq="Google"),
+        "claude": dict(has=["Anthropic", "viewer comments", "Retranslate", "glossary"]),
         "openai": dict(has=["OpenAI", "the server you set"]),
     },
     "zh": {
         "auto": dict(has=["有本地模型时不发", "没有时发给 Google"]),
         "hymt2": dict(eq="不发"), "hymt2-7b": dict(eq="不发"), "none": dict(eq="不发"),
-        "deepl": dict(eq="DeepL"), "google": dict(eq="Google"),
-        "claude": dict(has=["Anthropic", "观众弹幕", "重译"]),
+        "deepl": dict(has=["DeepL", "简体中文", "词表"]), "google": dict(eq="Google"),
+        "claude": dict(has=["Anthropic", "观众弹幕", "重译", "词条"]),
         "openai": dict(has=["OpenAI", "你指定的服务器"]),
     },
 }
@@ -122,6 +122,8 @@ def test_引擎表_字幕文本发给谁(lang, engine):
     if engine in ("claude", "openai"):
         # 发给谁，不能写成别人
         assert "Google" not in dest and "DeepL" not in dest, dest
+    if engine == "deepl":
+        assert "Google" not in dest and "Anthropic" not in dest and "OpenAI" not in dest, dest
 
 
 @pytest.mark.parametrize("lang", LANGS)

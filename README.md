@@ -60,8 +60,8 @@ Speech recognition always runs on your computer. Whether caption text leaves you
 | Automatic (default) | On your computer if it finds a local model, otherwise on Google's servers | Nowhere with a local model. Google without one | No |
 | Local Hy-MT2 1.8B | On your computer, through Ollama | Nowhere | No |
 | Local Hy-MT2 7B | On your computer. Separate download, about 16 GB of RAM | Nowhere | No |
-| DeepL | DeepL's servers | DeepL | Yes |
-| Claude | Anthropic's servers | Anthropic, with viewer comments and Retranslate requests | Yes |
+| DeepL | DeepL's servers | DeepL, with your glossary when captions are in Simplified Chinese | Yes |
+| Claude | Anthropic's servers | Anthropic, with viewer comments, Retranslate requests and matching glossary entries | Yes |
 | OpenAI-compatible API | OpenAI's servers, or the server you set in `OPENAI_BASE_URL`, which can be your own | OpenAI, or the server you set | Yes |
 | Google (free) | Google's servers | Google | No |
 | Don't Translate | Nothing runs | Nowhere | No |
@@ -90,7 +90,7 @@ During a session, you can open a small window that stays on top of other apps. I
 
 Marks four kinds of viewer comments: insults and threats, fake-product claims and calls to report, flooding, and attempts to pull viewers to another stream or shop. A clear match gets a red bar. An unsure one gets a yellow bar. A word from the shipped lists that you have not confirmed yet gets a yellow bar even on a clear match.
 
-It only marks. It cannot delete comments or mute anyone. The rules run on your computer, and it is on by default. To confirm rules or mark viewers, see [Comment Review](docs/comment-review.md).
+It only marks. It cannot delete comments or mute anyone. The rules run on your computer, and it is on by default. If you also choose Claude Haiku 5.5 review, comments that need a second look go to Anthropic. To confirm rules or mark viewers, see [Comment Review](docs/comment-review.md).
 
 ## Banned-Term Alerts
 
@@ -127,6 +127,7 @@ For the panel, approvals and troubleshooting, see [the flash-sale guide](docs/fl
 ## Privacy
 
 - Transcripts and recognition audio clips are saved on your computer. The app does not upload the files. If you click Make Product List, the original captions of that session are sent to Anthropic, without the audio, the comments or the streamer's account name. Names the streamer says out loud are in the captions, so they are sent too.
+- Comment Review uses only rules on your computer by default. If you choose Claude Haiku 5.5 review, comments that need a second look are masked and sent to Anthropic.
 - Viewer comments come from TikTok through TikTokLive, which signs its connection through the third-party Euler Stream service.
 - The app also contacts TikTok for the stream and GitHub to check for updates, and downloads software and models from PyPI, Hugging Face, GitHub and ollama.com.
 - While Phone Viewing is on, the app opens a port on your local network, and closes it when sharing stops. Phones cannot see settings, file paths or the stream address.

@@ -340,9 +340,9 @@ ollama.com 与 GitHub，各部分体积见「磁盘空间」一节。企业安�
 
 语音识别在你的电脑上跑。下面几项功能会把文字发给别的服务：
 
-- 翻译：用 DeepL、Google、Claude 或 OpenAI 兼容 API 时，字幕文本发给对应的服务。没有本地模型时，「自动」用 Google，DeepL 额度用完后也改用 Google。用 Claude 时，观众弹幕和「重译」请求也会发给 Anthropic。见[字幕文本发到哪](translation-engines.zh-CN.md#字幕文本发到哪)。
-- 整理商品清单：那一场的字幕原文发给 Anthropic，和选哪个翻译引擎无关。音频、弹幕和主播账号不发。见[商品清单](goods-list.zh-CN.md#发什么发给谁)。
-- 弹幕留意：默认只用本机的规则。选了 Claude Haiku 5.5 复核，需要复核的弹幕会连同这个人刚发的前一条一起发给 Anthropic；号码、链接和 @账号先打码，昵称不发。见[弹幕留意](comment-review.zh-CN.md#可选claude-haiku-55-复核)。
+- 翻译：用 DeepL、Google、Claude 或 OpenAI 兼容 API 时，字幕文本发给对应的服务。没有本地模型时，「自动」用 Google，DeepL 额度用完后也改用 Google。用 Claude 时，观众弹幕和「重译」请求也会发给 Anthropic，弹幕按原文发，不打码。用 DeepL、译成简体中文时，你的词表也会上传到你的 DeepL 账号；用 Claude 时，命中的词条会随字幕发给 Anthropic。见[字幕文本发到哪](translation-engines.zh-CN.md#字幕文本发到哪)。
+- 整理商品清单：那一场的字幕原文发给 Anthropic，和选哪个翻译引擎无关。音频、弹幕和主播账号不发。主播念出来的名字在字幕里，会一起发。见[商品清单](goods-list.zh-CN.md#发什么发给谁)。
+- 弹幕留意：默认只用本机的规则。选了 Claude Haiku 5.5 复核，需要复核的弹幕会连同这个人刚发的前一条一起发给 Anthropic；复核用的这一份，号码、链接和 @账号先打码，昵称不发。见[弹幕留意](comment-review.zh-CN.md#可选claude-haiku-55-复核)。
 
 字幕记录和识别用的音频片段保存在本机，程序不会上传这些文件。
 

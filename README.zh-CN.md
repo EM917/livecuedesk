@@ -60,8 +60,8 @@ LiveCueDesk 是看 TikTok 外语直播用的桌面程序。贴上直播间地址
 | 自动（默认） | 查到本地模型就在本机，查不到就用 Google | 有本地模型时不发；没有时发给 Google | 不需要 |
 | 本地 Hy-MT2 1.8B | 本机（通过 Ollama） | 不发 | 不需要 |
 | 本地 Hy-MT2 7B | 本机，需另外下载，约 16 GB 内存 | 不发 | 不需要 |
-| DeepL | DeepL 的服务器 | DeepL | 需要 |
-| Claude | Anthropic 的服务器 | Anthropic，观众弹幕和重译请求也会发 | 需要 |
+| DeepL | DeepL 的服务器 | DeepL，译成简体中文时词表也会上传 | 需要 |
+| Claude | Anthropic 的服务器 | Anthropic，观众弹幕、重译请求和命中的词条也会发 | 需要 |
 | OpenAI 兼容接口 | OpenAI 的服务器；设了 `OPENAI_BASE_URL` 就是你指定的服务器，可以是自己的 | OpenAI，或你指定的服务器 | 需要 |
 | Google 免费接口 | Google 的服务器 | Google | 不需要 |
 | 不翻译 | 不运行 | 不发 | 不需要 |
@@ -90,7 +90,7 @@ LiveCueDesk 是看 TikTok 外语直播用的桌面程序。贴上直播间地址
 
 自动标出四类弹幕：辱骂威胁、说假货或号召举报、刷屏、把人引到别的直播间或店铺。把握大的标红，拿不准的标黄。自带词表里还没经你确认的词，命中了也只标黄。
 
-只标记，不删除弹幕、不禁言。规则在本机运行，默认开启。怎么确认规则、标记观众，见[弹幕留意](docs/comment-review.zh-CN.md)。
+只标记，不删除弹幕、不禁言。规则在本机运行，默认开启；可以另选 Claude Haiku 5.5 复核，需要复核的弹幕会发给 Anthropic。怎么确认规则、标记观众，见[弹幕留意](docs/comment-review.zh-CN.md)。
 
 ## 违禁词报警
 
@@ -127,6 +127,7 @@ LiveCueDesk 这边只能打开闪购助手，以及开始、停止、继续；�
 ## 隐私
 
 - 字幕记录和识别用的音频片段保存在本机，程序不会上传这些文件。点了「整理商品清单」，那一场的字幕原文会发给 Anthropic；音频、弹幕和主播账号不发。主播念出来的名字在字幕里，会一起发。
+- 弹幕留意默认只用本机规则。选了 Claude Haiku 5.5 复核，需要复核的弹幕打码后会发给 Anthropic。
 - 观众弹幕经 TikTokLive 从 TikTok 获取，连接签名用到第三方的 Euler Stream 服务。
 - 程序还会连接 TikTok（取直播流）和 GitHub（检查更新），并从 PyPI、Hugging Face、GitHub 和 ollama.com 下载运行环境和模型。
 - 手机同看打开时，程序在局域网开一个端口，关闭后收回。手机看不到设置、文件路径和直播地址。

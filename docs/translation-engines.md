@@ -81,7 +81,7 @@ The measurements, tables and caveats are in
 
 ## Where caption text goes
 
-*This section moved from the README (Translation engines, Privacy). The text is unchanged except for the first line.*
+*This section moved from the README (Translation engines, Privacy). It is kept up to date here.*
 
 The app is mainly tuned and tested on Spanish streams translated into Chinese; other spoken languages can be picked in the Spoken language menu.
 
@@ -89,7 +89,7 @@ Automatic checks whether Ollama on your computer has Hy-MT2 1.8B, then Translate
 
 Speech recognition always runs on your computer. So do Hy-MT2 and TranslateGemma, and Don't Translate sends nothing out. Automatic looks for Hy-MT2 1.8B, then TranslateGemma, in Ollama on your computer. It looks when the app starts, when you pick Automatic again, and after the app itself starts Ollama or finishes downloading a model. If it finds one, captions stay on your computer. If it finds none (not installed, not running, not downloaded yet, only the 7B model installed, or the lookup timed out), it sends caption text to Google, and it does not look again if you start Ollama or download a model yourself while the app is open. To keep captions on your computer, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Captions → Translation Engine yourself: when they fail, the app shows only the original text and does not switch to Google on its own. If you start the app from the command line, `--translator gemma` picks TranslateGemma the same way. (If you pick a local engine whose model is not on this computer yet while Ollama is running, the app keeps using the previous engine until the model has downloaded, then switches. If you pick it during a live stream, the download starts after you stop. If the previous engine is Google, captions still go to Google until the switch.)
 
-With DeepL, Google or Claude, caption text goes to that provider. With an OpenAI-compatible API it goes to the server you set up, which can be your own. If your DeepL quota runs out, the app switches to a local model, or to Google when there is none, and the Translation Engine row says so. A switch to Google also puts a notice at the top of the window, and it stays there until you choose an engine again. With Claude, viewer comments and Retranslate requests go to Anthropic too.
+With DeepL, Google or Claude, caption text goes to that provider. With an OpenAI-compatible API it goes to the server you set up, which can be your own. If your DeepL quota runs out, the app switches to a local model, or to Google when there is none, and the Translation Engine row says so. A switch to Google also puts a notice at the top of the window, and it stays there until you choose an engine again. With Claude, viewer comments and Retranslate requests go to Anthropic too; comments are sent as written, with nothing masked. Glossary entries can also go to DeepL or Anthropic; see [Glossaries](#glossaries).
 
 Product List is separate from the engine you choose: clicking Make Product List sends that session's original captions to Anthropic. See [Product List](goods-list.md).
 
@@ -99,12 +99,18 @@ Product names are where a general-purpose model goes wrong most often, and a
 short list of them is the most direct fix. The glossary is one set of entries
 used in three places: the first entries are given to speech recognition as a
 hint; entries that occur in a line are passed with that line to a local
-translation model (DeepL uses a native glossary instead, see below, while
-Google's free endpoint, Claude's caption and comment translation and
-OpenAI-compatible APIs take no hints, so only the fix-up applies to them; the
-exception is Retranslate and alert-context translation with Claude Sonnet 5.5,
-which get the hints in their prompt like the local model does); and a rule-based
-fix-up replaces any glossary entry the translation left untranslated.
+translation model (DeepL uses a native glossary instead, and Claude is covered in
+the next paragraph; Google's free endpoint and OpenAI-compatible APIs get no
+entries, so only the fix-up applies to them); and a rule-based fix-up replaces
+any glossary entry the translation left untranslated.
+
+With Claude, caption translation on the default model (Haiku 5.5) gets the
+matching entries from the brand and streamer lists, but not from the global
+list. If you change the model with `CLAUDE_TRANSLATE_MODEL`, captions get no
+entries. Retranslate and alert-context translation (Claude Sonnet 5.5) get the
+matching entries from all three lists. Entries whose translation has a note in
+brackets are left out. Comment translation and comment Retranslate get no
+entries, only the fix-up.
 
 Glossary entries are written as Spanish wording and a Chinese translation, so
 they are used only where those languages apply. The translation hints and the
@@ -128,9 +134,12 @@ It is merged from three files, most specific first:
 
 Where the same wording appears in more than one file, the streamer's profile
 wins over the brand list, which wins over the global list. Edits take effect
-after Stop → Start. These files hold your own product data and stay on your
-computer: git ignores `glossary.txt`, `profiles/*.txt` and `brands/*.txt`, so
-editing them never blocks an update.
+after Stop → Start. These files are saved on your computer, and git ignores
+`glossary.txt`, `profiles/*.txt` and `brands/*.txt`, so editing them never blocks
+an update. Their entries are sent out in two cases. With DeepL and captions in
+Simplified Chinese, the whole glossary in effect is uploaded to your DeepL
+account; the Startup Check already does this, before any stream starts. With
+Claude, the entries that match a line are sent to Anthropic with that line.
 
 ## DeepL: the native glossary decides everything
 

@@ -541,9 +541,9 @@ frequently block these.
 
 Speech recognition runs on your computer. Some features send text to other services:
 
-- Translation: with DeepL, Google, Claude or an OpenAI-compatible API, caption text goes to that service. Without a local model, Automatic uses Google, and so does DeepL once its quota runs out. With Claude, viewer comments and Retranslate requests go to Anthropic too. See [Where caption text goes](translation-engines.md#where-caption-text-goes).
-- Make Product List: the original captions of that session go to Anthropic, whichever translation engine you use. The audio, the comments and the streamer's account name are not sent. See [Product List](goods-list.md#what-is-sent-and-to-whom).
-- Comment Review: it uses rules on your computer unless you choose Claude Haiku 5.5. Then the comments that need a second look go to Anthropic, with the same viewer's previous comment if it is recent. Phone numbers, links and @accounts are masked first, and nicknames are not sent. See [Comment Review](comment-review.md#optional-claude-haiku-55-review).
+- Translation: with DeepL, Google, Claude or an OpenAI-compatible API, caption text goes to that service. Without a local model, Automatic uses Google, and so does DeepL once its quota runs out. With Claude, viewer comments and Retranslate requests go to Anthropic too, and comments are sent as written, with nothing masked. With DeepL and captions in Simplified Chinese, your glossary is also uploaded to your DeepL account. With Claude, matching glossary entries are sent to Anthropic with the captions. See [Where caption text goes](translation-engines.md#where-caption-text-goes).
+- Make Product List: the original captions of that session go to Anthropic, whichever translation engine you use. The audio, the comments and the streamer's account name are not sent. Names the streamer says out loud are in the captions, so they are sent too. See [Product List](goods-list.md#what-is-sent-and-to-whom).
+- Comment Review: it uses rules on your computer unless you choose Claude Haiku 5.5. Then the comments that need a second look go to Anthropic, with the same viewer's previous comment if it is recent. For this review, phone numbers, links and @accounts are masked first, and nicknames are not sent. See [Comment Review](comment-review.md#optional-claude-haiku-55-review).
 
 Caption records and recognition audio clips are saved on your computer, and the app does not upload the files.
 

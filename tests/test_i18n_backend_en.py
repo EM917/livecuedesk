@@ -236,9 +236,9 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     assert_no_chinese_on_the_page(en_got)
     shown = dict(zip(rows, next(m for m in en_got if m["type"] == "selfcheck")["checks"]))
     fix = shown["asr"]["fix"]
-    assert fix.startswith("GPU acceleration couldn’t be installed (attempted 2026-09-20, pip "
-                          "returned 1). The app won’t retry when it starts. "), fix
-    assert ". When you’re not monitoring, you can also run this in " in fix, fix
+    assert fix.startswith("GPU acceleration couldn’t be installed (attempted 2026-09-20, code 1). Reopening the "
+                          "app doesn’t retry it. "), fix
+    assert "\nTo install it yourself, wait until you’re not monitoring, then run this in " in fix, fix
     assert fix.endswith("mlx-whisper\". Then reopen the app."), fix
     assert shown["ffmpeg-bundled"]["detail"] == "Working (built-in imageio-ffmpeg)"
     assert shown["ffmpeg-system"]["detail"] == "Working (system ffmpeg)"
@@ -269,7 +269,7 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
         assert google["fix_label"] == "How to Translate on This Computer", google
     # 中文那次拼出来的是各模块自己的中文句子
     zh_checks = next(m for m in results[i18n.ZH][2] if m["type"] == "selfcheck")["checks"]
-    assert zh_checks[0]["fix"].startswith("2026-09-20 安装 GPU 加速组件没成功（pip 返回 1）")
+    assert zh_checks[0]["fix"].startswith("GPU 加速没装上（2026-09-20，代码 1）。")
 
 
 def _failing_rows(monkeypatch):

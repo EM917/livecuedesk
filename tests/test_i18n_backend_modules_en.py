@@ -485,12 +485,11 @@ def test_the_mlx_giveup_note_reads_in_both_languages(tmp_path):
     marker = tmp_path / ".venv" / bootstrap.MLX_GIVEUP
     bootstrap.write_mlx_giveup(marker, 1, "首次安装时单独安装 mlx-whisper 没成功", now=at)
     note = bootstrap.mlx_giveup_note(tmp_path)
-    assert note == ("2026-09-20 安装 GPU 加速组件没成功（pip 返回 1），程序启动时不会再自动重试；"
-                    "没在监听时每天在后台重试一次，装好后会提示")
-    assert en(note) == ("GPU acceleration couldn’t be installed (attempted 2026-09-20, pip "
-                        "returned 1). The app won’t retry when it starts. While it isn’t "
-                        "monitoring, it retries once a day in the background and lets you know "
-                        "once it’s installed")
+    assert note == ("GPU 加速没装上（2026-09-20，代码 1）。重开程序不会重装，没在监听时每天自动再试一次，"
+                    "装好会告诉你。")
+    assert en(note) == ("GPU acceleration couldn’t be installed (attempted 2026-09-20, code 1). "
+                        "Reopening the app doesn’t retry it. When it isn’t monitoring, the app retries "
+                        "once a day and tells you once it’s installed.")
     # 写进记号文件的说明只写不读，是中文数据
     assert json.loads(marker.read_text(encoding="utf-8"))["note"] == \
         "首次安装时单独安装 mlx-whisper 没成功"
@@ -500,12 +499,11 @@ def test_the_mlx_giveup_note_without_a_date_or_exit_code(tmp_path, monkeypatch):
     monkeypatch.setattr(bootstrap, "read_mlx_giveup",
                         lambda path: {"at": None, "pip_exit": None, "note": "", "ts": None})
     note = bootstrap.mlx_giveup_note(tmp_path)
-    assert note.startswith("之前 安装 GPU 加速组件没成功，程序启动时不会再自动重试")
+    assert note.startswith("GPU 加速没装上（之前）。重开程序不会重装")
     assert en(note).startswith("GPU acceleration couldn’t be installed (attempted earlier). ")
     assert no_cjk(en(note))
     monkeypatch.setattr(bootstrap, "read_mlx_giveup",
                         lambda path: {"at": None, "pip_exit": 2, "note": "", "ts": 1e20})
     note = bootstrap.mlx_giveup_note(tmp_path)          # 时间戳读不出来：同样当作「之前」
-    assert note.startswith("之前 安装 GPU 加速组件没成功（pip 返回 2）")
-    assert en(note).startswith("GPU acceleration couldn’t be installed (attempted earlier, pip "
-                               "returned 2). ")
+    assert note.startswith("GPU 加速没装上（之前，代码 2）")
+    assert en(note).startswith("GPU acceleration couldn’t be installed (attempted earlier, code 2). ")

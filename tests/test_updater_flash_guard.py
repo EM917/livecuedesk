@@ -34,14 +34,11 @@ LAUNCHER = "flash/launcher.mjs"
 USERSCRIPT = "flash/tiktok-flash-sale-autoroll.user.js"
 RESTART = "更新完成，正在自动重启…"
 FLASH_NOTE = "闪购助手的新版本下次打开闪购助手时生效。"
-BLOCKED = ("这次更新会换掉闪购的文件，而闪购正在运行。请先退出闪购的专用 Chrome"
-           "（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），等十几秒，再点「一键更新」")
-BLOCKED_EN = ("this update replaces Flash Sale files and Flash Sale is running. "
-              "Quit the dedicated Chrome (if its windows are closed, click its Dock icon first, "
-              "then press ⌘Q), wait ten-odd seconds, then click Update Now again")
-LATE_BLOCKED = ("更新期间闪购开始运行了，而这次更新会换掉它的文件，所以没有合并新版本 v1.1.0。"
-                "请先退出闪购的专用 Chrome（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），"
-                "等十几秒，再点「一键更新」")
+BLOCKED = ("闪购开着。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」（窗口都关了就先点它的 Dock 图标）")
+BLOCKED_EN = ("Flash Sale is open. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, "
+              "then click Update Now again (if its windows are closed, click its Dock icon first)")
+LATE_BLOCKED = ("更新到一半闪购开了，所以没换成 v1.1.0。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」"
+                "（窗口都关了就先点它的 Dock 图标）")
 
 
 def _git(cwd, *args):

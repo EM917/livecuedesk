@@ -432,9 +432,9 @@ def test_manual_install_command_follows_the_note_in_english_order(monkeypatch, t
     row = _one("asr", monkeypatch, tmp_path, lambda r: NOTE in r["fix"])
     cmd = _pip(monkeypatch, "mlx-whisper", upgrade=False)
     assert i18n.text(row["fix"], i18n.EN) == (
-        NOTE + ". When you’re not monitoring, you can also " + i18n.text(cmd, i18n.EN)
+        NOTE + "\nTo install it yourself, wait until you’re not monitoring, then " + i18n.text(cmd, i18n.EN)
         + ". Then reopen the app.")
-    assert row["fix"] == NOTE + "。也可以停播后" + cmd + "，装好后重开程序"
+    assert row["fix"] == NOTE + "\n想自己装，等下播后" + cmd + "，再重开程序。"
     assert i18n.text(row["detail"], i18n.EN) == (
         "Speech recognition isn’t using this Mac’s GPU. It’s more than twice as slow, and alerts may be late "
         "in long sessions.")

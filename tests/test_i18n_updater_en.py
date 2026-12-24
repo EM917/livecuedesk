@@ -67,9 +67,8 @@ def last_english(server, kind):
 # ---- 没在监听：状态行 ------------------------------------------------------------------------
 
 @pytest.mark.parametrize("overrides,pip_code,expect", [
-    ({}, None, "Couldn’t install the components the new version needs (pip result: timed out, "
-               "details in logs/"),
-    ({}, 1, "(pip result: 1, details in logs/"),
+    ({}, None, "The new version’s components didn’t install. Still on v1.0.0"),
+    ({}, 1, "The new version’s components didn’t install. Still on v1.0.0"),
     ({"fetch": (None, "", "timeout")}, 0,
      "The update didn’t finish (couldn’t get the new version from GitHub (didn’t finish "
      "downloading in 90 sec)). Running the line below in Terminal usually fixes this:"),
@@ -128,7 +127,7 @@ def test_the_precheck_refusals_in_english(monkeypatch, isolated):
         "below in Terminal")
 
 
-def test_restart_failure_in_english(monkeypatch, isolated):
+def test_restart_failure_in_english(monkeypatch, isolated, capsys):
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events)
 
@@ -138,8 +137,9 @@ def test_restart_failure_in_english(monkeypatch, isolated):
     monkeypatch.setattr(updater_mod.os, "execv", broken_execv)
     run(u.apply())
     assert last_english(server, "status") == (
-        "The update was downloaded, but the app couldn’t restart itself (exec format error). "
-        "Quit the app and open it again")
+        "The new version is installed, but the app couldn’t restart itself. Quit the app and open it again to "
+        "use it")
+    assert "exec format error" in capsys.readouterr().out      # 出错原话只打终端
 
 
 # ---- 在监听：一次性提示，监听照常 --------------------------------------------------------------
@@ -151,7 +151,7 @@ def _live():
 @pytest.mark.parametrize("overrides,expect", [
     ({"status": (0, " M app/pipeline.py\n", "")},
      "The update didn’t start. These app files were changed: app/pipeline.py. Monitoring "
-     "continues. After the stream, click Update Now again to see what to do."),
+     "continues. After the stream, click Update Now to see what to do."),
     ({"fetch": (None, "", "timeout")},
      "The update didn’t finish: couldn’t get the new version from GitHub (didn’t finish "
      "downloading in 90 sec). Monitoring continues. After the stream, you can click Update Now "
@@ -159,8 +159,8 @@ def _live():
     ({"rev-parse:HEAD": (0, TARGET + "\n", "")},
      "The update didn’t finish: the remote branch this copy tracks has nothing newer. "
      "Monitoring continues."),
-    ({}, "Monitoring started again during the update, so v9.9.9 wasn’t merged. After the "
-         "stream, you can click Update Now again. Monitoring continues."),
+    ({}, "Monitoring started again during the update, so v9.9.9 wasn’t installed. Click Update Now after "
+         "the stream. Monitoring continues."),
 ])
 def test_live_update_notices_in_english(monkeypatch, isolated, overrides, expect):
     server, events = RecordingServer(), []
@@ -170,7 +170,7 @@ def test_live_update_notices_in_english(monkeypatch, isolated, overrides, expect
     assert execs == []
 
 
-def test_waiting_for_the_pip_lock_in_english(monkeypatch, isolated):
+def test_waiting_for_the_pip_lock_in_english(monkeypatch, isolated, capsys):
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events)
 
@@ -185,8 +185,9 @@ def test_waiting_for_the_pip_lock_in_english(monkeypatch, isolated):
 
     run(go())
     assert last_english(server, "notice").startswith(
-        "The update didn’t finish: another component was still installing in the background "
-        "after 0 sec. Click Update Now after it finishes. Monitoring continues.")
+        "The update didn’t finish: another component is still installing. Click Update Now after it finishes. "
+        "Monitoring continues.")
+    assert "等了 0 秒还没装完" in capsys.readouterr().out      # 等了多久只打终端
 
 
 # ---- 检查更新、页脚、GPU 组件 ------------------------------------------------------------------
@@ -233,7 +234,7 @@ def test_footer_note_reads_the_stored_reason_as_data(isolated):
 def test_the_gpu_component_note_in_english():
     text = i18n.render(updater_mod.MLX_READY_TEXT, "en")
     assert_clean_english(text, "MLX_READY_TEXT")
-    assert "reopen the app" in text and "3 GB" in text
+    assert "Reopen the app" in text and "3 GB" in text
 
 
 # ---- 终端与界面语言无关 ------------------------------------------------------------------------

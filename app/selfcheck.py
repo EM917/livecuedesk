@@ -219,14 +219,14 @@ async def check_asr(args, state=None):
         # 「重新打开会自动补装」，要说哪天没装上、程序接下来会做什么、中控能做什么
         from .bootstrap import mlx_giveup_note
         note = mlx_giveup_note(ROOT)
-        # 英文接在 note 后面：note 的英文不带句末句号，这里用 ". " 接上下一句
+        # note 自带句末句号，手动装的办法另起一行（这一格是 pre-line）
         fix = (L("重开程序会自动补装。一直这样就反馈给开发者。",
                  "Reopen the app to install what’s missing. If this keeps happening, report it to the "
                  "developer.")
                if note is None else
-               note + L("。也可以停播后", ". When you’re not monitoring, you can also ")
+               note + L("\n想自己装，等下播后", "\nTo install it yourself, wait until you’re not monitoring, then ")
                + _pip_command("mlx-whisper", upgrade=False)
-               + L("，装好后重开程序", ". Then reopen the app."))
+               + L("，再重开程序。", ". Then reopen the app."))
         return _check(NAMES["asr"], WARN,
                       L("语音识别没用上这台 Mac 的 GPU，慢一倍多，播久了报警可能会晚。",
                         "Speech recognition isn’t using this Mac’s GPU. It’s more than twice as slow, and "
@@ -849,7 +849,7 @@ def _pip_command(spec, upgrade=True):
     pinned = ROOT / CONSTRAINTS
     pin = ' -c "{}"'.format(pinned) if pinned.is_file() else ""  # i18n: data（命令行参数）
     # 这句只接在「也可以……后」的后面（英文是 "…, you can also " / "…quit the app and "），
-    # 所以英文小写开头
+    # 所以英文小写开头；「语音识别」那一行还接在「想自己装，等下播后」后面（"…, then "），同样小写
     if os.name == "nt":
         return L("在 PowerShell 里执行：& \"{}\" -m pip install{} \"{}\"{}",
                  "run this in PowerShell: & \"{}\" -m pip install{} \"{}\"{}").format(

@@ -227,43 +227,31 @@ def test_macos_parses_the_strings_the_same_way(lang):
 # 「它原来所在的那个文件夹」；别的字没动
 DIALOG_TITLE = "LiveCueDesk"
 NO_MAIN = (
-    "找不到程序文件。\\n\\n请把「LiveCueDesk」放回它原来所在的那个文件夹里再双击。"
-    "想常驻可以把它拖到 Dock——但不要把它拖出文件夹。",
-    "Couldn’t find the app’s files.\\n\\nPut “LiveCueDesk” back in the "
-    "folder it came from, then double-click it again. You can drag it to the Dock, "
-    "but don’t move it out of the folder.")
+    "找不到程序文件。\\n\\n把 LiveCueDesk 放回原来的文件夹，再双击。",
+    "Couldn’t find the app’s files.\\n\\nPut LiveCueDesk back in the folder it came from, then double-click it again.")
 NO_FINDER = (
-    "缺少程序文件 tools/find_python.sh，项目文件不完整，无法探测 Python。\\n\\n"
-    "请把「LiveCueDesk」放回它原来所在的那个文件夹里再双击，或重新下载完整项目。",
-    "The file tools/find_python.sh is missing. The project folder is incomplete, so the app "
-    "can’t check for Python.\\n\\nPut “LiveCueDesk” back in the folder it came "
-    "from and double-click it again, or download a fresh copy of the complete project.")
+    "程序文件不全，缺 tools/find_python.sh。\\n\\n重新下载完整项目。",
+    "The file tools/find_python.sh is missing.\\n\\nDownload a fresh copy of the complete project.")
 # I3：macOS 把 app 放到临时位置运行（App Translocation）时的那一句。补救办法按实测只给 xattr
 # 这一步（启动器里的注释写了实测经过），命令预填在输入框里
 TRANSLOCATED = (
-    "macOS 把本程序放到了一个临时位置运行，在那里找不到它所在文件夹里的其它程序文件。\\n\\n"
-    "请照做一次：打开「终端」，输入下面这行命令和一个空格，再把 app 所在的那个文件夹拖进终端窗口，"
-    "按回车。然后重新双击 app。",
-    "macOS is running the app from a temporary location, where it can’t find the other files in "
-    "its folder.\\n\\nDo this once: open Terminal, type the command below followed by a space, "
-    "drag the folder that contains the app into the Terminal window, and press Return. Then "
-    "double-click the app again.")
+    "macOS 把 LiveCueDesk 放到了临时位置运行，找不到其它程序文件。\\n\\n"
+    "打开「终端」，输入下面这行命令和一个空格，把 LiveCueDesk 所在的文件夹拖进去，按回车，再重新双击。",
+    "macOS is running LiveCueDesk from a temporary location, so it can’t find the rest of its files.\\n\\n"
+    "Open Terminal, type the command below and a space, drag in the folder that contains LiveCueDesk, and press "
+    "Return. Then double-click LiveCueDesk again.")
 UNQUARANTINE = "xattr -dr com.apple.quarantine"
 # D14（b3-deps）：最低版本提到 3.10，启动器不再认 3.9——只装着 3.9 的 Mac 也会走到这一句，所以写明版本
 NO_PYTHON = (
-    "需要先安装 Python 3.10 或更新的版本才能运行本工具（免费，约 2 分钟）。\\n\\n已为你打开下载页面 "
-    "python.org/downloads——下载 macOS 安装包并安装，装好后重新双击启动即可。",
-    "Python 3.10 or later is needed to run this app (free, about 2 minutes).\\n\\nThe "
-    "python.org/downloads page is now open. Download and install the macOS installer, then "
-    "double-click the app again.")
+    "要先装 Python 3.10 或更新的版本（免费，约 2 分钟）。\\n\\n下载页已经打开，装好后再双击一次。",
+    "LiveCueDesk needs Python 3.10 or later (free, about 2 minutes).\\n\\nThe download page is open. "
+    "Install Python, then double-click to open the app again.")
 PYTHON_PAGE = "https://www.python.org/downloads/"
 # tools/find_python.sh 打得开，载入以后却没有 find_python（文件被截断、内容不对）。以前这时 find_python
 # 报 command not found，照样走进上面 NO_PYTHON 那一支
 BROKEN_FINDER = (
-    "tools/find_python.sh 读得到，但里面没有探测 Python 的那一段。项目文件不完整，无法探测 Python。\\n\\n"
-    "请重新下载完整项目。",
-    "tools/find_python.sh can be read, but the part that checks for Python isn’t in it. The project folder "
-    "is incomplete, so the app can’t check for Python.\\n\\nDownload a fresh copy of the complete project.")
+    "程序文件 tools/find_python.sh 内容不完整。\\n\\n重新下载完整项目。",
+    "The file tools/find_python.sh is incomplete.\\n\\nDownload a fresh copy of the complete project.")
 
 # ---- 2026-10-29（tccfix）：文件在、读不了 --------------------------------------------------------
 # 新 Mac（macOS 26，程序在开着 iCloud 同步的桌面上）从访达、聚焦搜索双击 .app：[ -f ] 都过了（stat 能做），
@@ -290,48 +278,40 @@ SAY_SCRIPT = (
     "end run",
 )
 FOLDER_DENIED = (
-    "macOS 没让本程序读它所在的文件夹（{dir}），读文件时系统返回「{why}」。\n\n"
-    "照下面做一次：\n"
-    "1. 点「打开系统设置」，在「隐私与安全性」→「文件与文件夹」里找到本程序（"
-    "LiveCueDesk），打开它下面{folder}的开关。\n"
-    "2. 列表里没有它时，到「隐私与安全性」→「完全磁盘访问权限」，点「+」，在选文件的窗口里按 ⌘⇧G，"
-    "粘贴下面输入框里的路径后回车、点「打开」，再把它的开关打开。\n"
-    "3. 重新双击本程序。\n\n"
-    "也可以点「先用终端打开」：用「终端」运行同一文件夹里的 Start.command，以后也可以自己双击它。"
-    "本程序不会自己改系统设置。",
-    "macOS didn’t let the app read the folder it’s in ({dir}). Reading a file there returned “{why}”.\n\n"
-    "Do this once:\n"
-    "1. Click Open System Settings. In Privacy & Security > Files & Folders, find LiveCueDesk "
-    "and turn on {folder}.\n"
-    "2. If it isn’t in that list, go to Privacy & Security > Full Disk Access, click +, press ⌘⇧G in the "
-    "file window, paste the path from the box below, press Return, click Open, and turn on its switch.\n"
-    "3. Double-click the app again.\n\n"
-    "Or click Open in Terminal to run Start.command from the same folder in Terminal. You can also "
-    "double-click Start.command yourself later. The app never changes system settings itself.")
+    "macOS 不让 LiveCueDesk 读它所在的文件夹（{dir}）。\n\n"
+    "1. 点「打开系统设置」，在「文件与文件夹」里打开 LiveCueDesk 下面{folder}的开关\n"
+    "2. 列表里没有它：回到「隐私与安全性」，进「完全磁盘访问权限」，点「+」，按 ⌘⇧G，贴上下面的路径，回车，"
+    "点「打开」，再打开它的开关\n"
+    "3. 重新双击 LiveCueDesk\n\n"
+    "也可以点「先用终端打开」。LiveCueDesk 不会自己改系统设置。系统返回：{why}",
+    "macOS won’t let LiveCueDesk read the folder it’s in ({dir}).\n\n"
+    "1. Click Open System Settings. In Files & Folders, find LiveCueDesk and turn on {folder}.\n"
+    "2. Not listed? Go back to Privacy & Security, open Full Disk Access, click +, press ⌘⇧G, paste the path "
+    "below, press Return, click Open, then turn on its switch.\n"
+    "3. Double-click LiveCueDesk again.\n\n"
+    "Or click Open in Terminal. LiveCueDesk never changes system settings itself. Details: {why}")
 # 「文件与文件夹」里每个 app 下面的开关名，照抄系统设置（macOS 26 的 SecurityPrivacyExtension 里
 # DESKTOP_FOLDER 等几条的 en / zh_CN）；不在这三个文件夹里时不点名
 FOLDER_SWITCHES = {
     "Desktop": ("「“桌面”文件夹」", "its Desktop Folder switch"),
     "Documents": ("「“文稿”文件夹」", "its Documents Folder switch"),
     "Downloads": ("「“下载”文件夹」", "its Downloads Folder switch"),
-    None: ("本程序所在位置对应的那一项", "the switch under it for the place the app is in"),
+    None: ("程序所在位置对应的那一项", "the switch under it for the place the app is in"),
 }
 # 打不开、系统返回的又不是 Operation not permitted：只说读不了和原话，不给系统设置那几步。Permission denied
 # 也走这一句（chmod 000 做得出来）：那是文件自己的读写权限，系统设置里的开关管不着
 FILE_UNREADABLE = (
-    "读不了本程序文件夹里的文件（{file}），系统返回「{why}」。\n\n"
-    "可以先双击同一文件夹里的 Start.command，在「终端」里打开本程序。还是不行的话，重新下载完整项目。",
-    "Couldn’t read a file in the app’s folder ({file}). The system returned “{why}”.\n\n"
-    "You can double-click Start.command in the same folder to open the app in Terminal instead. If that "
-    "doesn’t work either, download a fresh copy of the complete project.")
+    "读不了程序文件 {file}，系统返回：{why}。\n\n双击同一文件夹里的 Start.command 试试，还不行就重新下载完整项目。",
+    "Couldn’t read a file in the app’s folder: {file}. Details: {why}.\n\n"
+    "Try double-clicking Start.command in the same folder. If that doesn’t work, download a fresh copy of the "
+    "complete project.")
 SETTINGS_FAILED = (
-    "没能打开「系统设置」（open 返回 {rc}）。可以自己打开「系统设置」→「隐私与安全性」→「文件与文件夹」。",
-    "Couldn’t open System Settings (open returned {rc}). You can open System Settings > Privacy & Security > "
-    "Files & Folders yourself.")
+    "没能打开「系统设置」（错误 {rc}）。\n\n自己打开「系统设置」→「隐私与安全性」→「文件与文件夹」。",
+    "Couldn’t open System Settings (error {rc}).\n\nOpen System Settings > Privacy & Security > Files & "
+    "Folders yourself.")
 TERMINAL_FAILED = (
-    "没能用「终端」打开 Start.command（open 返回 {rc}）。可以在访达里打开本程序所在的文件夹，双击 Start.command。",
-    "Couldn’t open Start.command in Terminal (open returned {rc}). You can open the app’s folder in Finder and "
-    "double-click Start.command.")
+    "没能打开「终端」（错误 {rc}）。\n\n在访达里打开程序所在的文件夹，双击 Start.command。",
+    "Couldn’t open Terminal (error {rc}).\n\nOpen the app’s folder in Finder and double-click Start.command.")
 ARGV_DIALOGS = {"folder_denied": FOLDER_DENIED, "file_unreadable": FILE_UNREADABLE,
                 "settings_failed": SETTINGS_FAILED, "terminal_failed": TERMINAL_FAILED}
 
@@ -587,7 +567,7 @@ def test_start_command_says_it_could_not_read_the_finder_instead_of_sending_you_
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
     assert calls == []
     out = proc.stdout.decode("utf-8")
-    assert "[读不了程序文件] tools/find_python.sh 打不开，系统返回「Permission denied」，这一步没有去找 Python。" in out
+    assert "[读不了程序文件] tools/find_python.sh 打不开，系统返回「Permission denied」。" in out
     assert "未检测到 Python" not in out and "python.org" not in out
 
 
@@ -598,7 +578,7 @@ def test_start_command_with_a_broken_finder_is_not_reported_as_missing_python(tm
     proc, calls = _run_launcher(tmp_path, root / START_COMMAND.name)
     assert proc.returncode == 1 and calls == []
     out = proc.stdout.decode("utf-8")
-    assert "[文件不完整] tools/find_python.sh 里没有探测 Python 的那一段。" in out
+    assert "[文件不完整] tools/find_python.sh 内容不完整。" in out
     assert "未检测到 Python" not in out
 
 

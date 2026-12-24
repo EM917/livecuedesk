@@ -169,11 +169,9 @@ def _short(commit):
 
 def rollback_message(from_version, to_version):
     """退回之后弹的那句话。只写看到的（两次启动页面都没连上）和程序做了什么（退回、重新打开），不猜为什么。"""
-    return L("一键更新到 v{} 之后，新版本启动了两次，字幕界面都没有连上。这次启动已自动退回更新前的 "
-             "v{}，程序会重新打开。",
-             "After the update to v{}, the new version started twice and the caption window "
-             "didn’t connect either time. On this launch, the app went back to v{}, the version "
-             "before the update, and is opening again.").format(
+    return L("新版 v{} 开了两次，字幕界面都没连上，已退回 v{}，马上重新打开。",
+             "v{} started twice, but the caption window didn’t connect either time. The app went "
+             "back to v{} and is reopening.").format(
         str(to_version or "?").lstrip("vV"), str(from_version or "?").lstrip("vV"))
 
 

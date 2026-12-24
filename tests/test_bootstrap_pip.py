@@ -220,20 +220,17 @@ def test_a_rebuild_clears_the_marker(project):
 
 # ---- 失败说明 ------------------------------------------------------------------------------
 
-PIP_MISSING_ZH = ("程序的运行环境里缺少安装工具 pip，原地补装没有成功。\n"
-                  "下次打开程序会自动重建运行环境（约 1.4 GB，需要联网）。")
-PIP_MISSING_EN = ("The app’s runtime is missing pip, the tool that installs its components, and "
-                  "reinstalling pip in place didn’t work.\nThe next time you open the app, it "
-                  "rebuilds the runtime automatically (about 1.4 GB, needs an internet "
-                  "connection).")
+PIP_MISSING_ZH = ("缺少安装工具 pip，补装没成功。\n"
+                  "下次打开程序会自动重装组件，约 1.4 GB，要联网。")
+PIP_MISSING_EN = ("The installer tool, pip, is missing and couldn’t be restored.\n"
+                  "The next time you open the app, it reinstalls its components (about 1.4 GB, needs an "
+                  "internet connection).")
 # 重建记号没写成：下次启动不会自动重建，不承诺，给照做的步骤
-PIP_UNMARKED_ZH = ("程序的运行环境里缺少安装工具 pip，原地补装没有成功。\n"
-                   "请删掉程序文件夹里的 .venv 文件夹，再重新打开程序，它会重新安装运行组件"
-                   "（约 1.4 GB，需要联网）。")
-PIP_UNMARKED_EN = ("The app’s runtime is missing pip, the tool that installs its components, and "
-                   "reinstalling pip in place didn’t work.\nDelete the .venv folder in the app "
-                   "folder, then open the app again. It reinstalls its components (about 1.4 GB, "
-                   "needs an internet connection).")
+PIP_UNMARKED_ZH = ("缺少安装工具 pip，补装没成功。\n"
+                   "删掉程序文件夹里的 .venv，再打开程序，组件会重装，约 1.4 GB，要联网。")
+PIP_UNMARKED_EN = ("The installer tool, pip, is missing and couldn’t be restored.\n"
+                   "Delete the .venv folder in the app folder, then open the app again. It reinstalls its "
+                   "components (about 1.4 GB, needs an internet connection).")
 
 
 def _refuse_marker_writes(monkeypatch):
@@ -317,7 +314,7 @@ def test_a_pip_failure_saying_no_module_named_pip_is_explained_the_same_way(proj
     # 别的 pip 失败照旧按原来的分类说
     other = bootstrap.failure_text(bootstrap.PipFailed(2, "ERROR: something new"),
                                    python_version="3.13")
-    assert "检查网络" in other and "pip 返回 2" in other
+    assert "看看网络" in other and "技术细节：代码 2" in other
 
 
 # ---- 真跑一次 ensurepip（只在临时 venv 里，不联网） -----------------------------------------

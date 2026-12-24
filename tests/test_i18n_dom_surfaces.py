@@ -448,7 +448,10 @@ def test_phone_every_disconnected_state_can_be_read(surf, name):
     top = _mark(got, "top")["one"]
     conn = top["#conn-text"]
     assert _vis(conn) and conn["inView"], conn
-    assert conn["text"].startswith(want["conn"]), (conn["text"], want)
+    if "{n}" in want["conn"]:        # 带倒计时的那句：整句比对，只有秒数随便
+        assert re.fullmatch(re.escape(want["conn"]).replace(re.escape("{n}"), r"\d+"), conn["text"]), (conn["text"], want)
+    else:
+        assert conn["text"].startswith(want["conn"]), (conn["text"], want)
     assert conn["scrollWidth"] <= conn["clientWidth"], "顶栏第二行被省略号截了 {}".format(conn)
     assert not _vis(top["#stream-text"]) or kind == "ended", "断开时顶栏不该写直播状态：{}".format(top["#stream-text"])
     if want["frame"]:
@@ -714,9 +717,15 @@ def test_the_expected_words_are_the_ones_the_pages_really_have():
                     assert text in viewer_js or text.rstrip("，") in viewer_js, (kind, lang, key, text)
     float_js = (WEB_DIR / "float.js").read_text("utf-8") + (WEB_DIR / "live-ui.js").read_text("utf-8")
     html = (WEB_DIR / "float.html").read_text("utf-8")
+    # 「N 秒前 / N 分钟前」是拼出来的，期望值是一条正则：拿 live-ui.js 里真的那两句各填一个数，都要整句对上
+    ago = re.findall(r'L\((?:sec|min) \+ "([^"]+)", (?:sec|min) \+ "([^"]+)"\)', float_js)
+    assert len(ago) == 2, ago
     for lang, words in SS.FLOAT_TEXT.items():
         for key, text in words.items():
-            assert text in float_js or text in html, (lang, key, text)
+            if key == "lag":
+                assert all(re.fullmatch(text, "20" + pair[lang == "en"]) for pair in ago), (lang, text, ago)
+            else:
+                assert text in float_js or text in html, (lang, key, text)
 
 
 def test_the_probe_goes_in_front_of_scan_js_on_both_pages():

@@ -576,14 +576,14 @@
             </div>
           </div>
 
-          <!-- 手机同看：卡片上「已开启 · N 人观看」/「关着」/「无法开启」（设计 T1）和「仅可查看」（N25）。展开区：首页时 #share-panel 挪进来，
+          <!-- 手机同看：卡片上「已开启 · N 人观看」/「已关闭」/「无法开启」（设计 T1）和「仅可查看」（N25）。展开区：首页时 #share-panel 挪进来，
                是展开区里的普通一块，不是浮层（Esc、点外面、开别的浮层都不收它；它自己的收起 × 首页不显示，卡片自己收）。
                直播中照旧是状态条手机小格打开的整列面板 -->
           <div id="share-tile-card" class="tile-card">
             <button id="share-tile" class="tile" type="button" aria-expanded="false" aria-controls="share-area">
               <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-iphone"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
               <span id="share-tile-name" class="tn" data-en="Phone Viewing">手机同看</span>
-              <span class="ts"><span id="share-tile-lamp" class="lamp" aria-hidden="true"></span><span id="share-tile-state" class="tile-state" data-en="Off">关着</span></span>
+              <span class="ts"><span id="share-tile-lamp" class="lamp" aria-hidden="true"></span><span id="share-tile-state" class="tile-state" data-en="Off">已关闭</span></span>
               <span class="tv"><span class="tile-line" data-en="View only">仅可查看</span></span>
             </button>
             <div id="share-area" class="tile-area hidden" role="region" aria-labelledby="share-tile-name"></div>
@@ -984,7 +984,7 @@
         <div class="share-head">
           <span class="share-title"><span id="share-lamp" class="lamp" aria-hidden="true"></span><span data-en="Phone Viewing">手机同看</span></span>
           <div class="share-head-right">
-            <span id="share-state" class="share-state off" role="status" data-en="Off">关着</span>
+            <span id="share-state" class="share-state off" role="status" data-en="Off">已关闭</span>
             <button id="share-help-btn" class="btn small dtl-btn dtl-word" type="button" aria-expanded="false" aria-controls="share-help"
                     aria-label="详情：手机同看" data-en-aria-label="Details: Phone Viewing" data-en="Details">详情</button>
             <!-- 只收起面板，不碰同看开关——跟下面「停止同看」（真的断开在看的手机）

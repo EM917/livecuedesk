@@ -50,6 +50,47 @@ def strip_scenarios(tmp):
     return out
 
 
+# ---- 手机同看没开成、没读到地址 -------------------------------------------------------------
+# strip-fail：最坏数据加「无法开启 / Couldn’t turn on」（小格上最长的状态字，只有 ≥1200 才写字，所以只量 1200 宽）；
+# sheet-share-fail / sheet-share-noip：平常数据，打开手机同看面板量一次，再点开「详情」量一次
+SHARE_BAD_SIZE = (1200, 800)
+SHARE_BAD_KINDS = {"fail": (S.share_failed, "#share-help-btn"), "noip": (S.share_no_ip, "#share-status-more")}
+SHARE_BAD_SEL = ["#share-panel", "#share-lamp", "#share-state", "#share-help-btn", "#share-collapse", "#share-desc", "#share-status", "#share-status-value",
+                 "#share-status-more", "#share-status-detail", "#share-toggle", "#share-close", "#share-qr", "#share-link-note", "#share-help",
+                 "#share-fail-detail"]
+
+
+def share_bad_scenarios(tmp):
+    out = {}
+    w, h = SHARE_BAD_SIZE
+
+    def live(lang, variant, payload):
+        with S.i18n.use(lang):
+            server, messages = S._live_server(lang, tmp, variant)
+            server.config["viewer"] = payload()
+            return S._scenario("tmp", "desktop", lang, S._desktop_messages(server, lang, messages))
+    for lang in ("en", "zh"):
+        name = "strip-fail" + _tag(w, h, lang)
+        out[name] = _sized(live(lang, "worst", S.share_failed), name, w, h)
+        for kind, (payload, more) in SHARE_BAD_KINDS.items():
+            name = "sheet-share-{}".format(kind) + _tag(w, h, lang)
+            sc = _sized(live(lang, "base", payload), name, w, h)
+            sel = SHEET_SEL + SHARE_BAD_SEL
+            sc["steps"] = [{"wait": 300}, {"click": "#share-btn"}, {"wait": 400}, {"mark": "open", "sel": sel},
+                           {"click": more}, {"wait": 300}, {"mark": "detail", "sel": sel}]
+            sc["scanAt"] = 2000
+            out[name] = sc
+    return out
+
+
+def strip_fail_names():
+    return ["strip-fail" + _tag(*SHARE_BAD_SIZE, lang) for lang in ("en", "zh")]
+
+
+def sheet_share_bad_names():
+    return ["sheet-share-{}".format(k) + _tag(*SHARE_BAD_SIZE, lang) for lang in ("en", "zh") for k in SHARE_BAD_KINDS]
+
+
 # ---- 当前字幕（最怕 1） --------------------------------------------------------------------
 
 LONG_ES = ("Les cuento que esta crema lleva tres meses en el mercado y ya la usan miles de personas todos los días, "
@@ -706,7 +747,7 @@ def english_names():
     """版面场景里英文页的名字（进「英文页不剩中文」「首帧不闪」的扫描）。"""
     names = ["{}{}".format(f, _tag(w, h, "en")) for f in FAMILIES for w, h in SIZES + EXTRA_SIZES]
     for fn in (bar_names, scroll_names, cond_names, dock_names, dockfull_names, sheet_names, armed_names, stop_names, offline_names, design_cmt_names,
-               sheet_red_names, sheet_late_names, sheet_home_cond_names, fade_names):
+               sheet_red_names, sheet_late_names, sheet_home_cond_names, fade_names, strip_fail_names, sheet_share_bad_names):
         names += [n for n in fn() if not n.endswith("-zh")]
     names += [n for n in design_flash_names() if not n.endswith("-zh")]
     for fn in (tail_cmt_names, tail_dock_names, tail_connecting_names, tail_flash_names, tail_seen_names, tail_wrap_names):
@@ -718,7 +759,7 @@ def english_names():
 
 def build(tmp):
     out = {}
-    for fn in (strip_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, dockfull_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios,
+    for fn in (strip_scenarios, share_bad_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, dockfull_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios,
                design_scenarios, sheet_narrow_scenarios, fade_scenarios, tail_wrap_scenarios, tail_seen_scenarios, tail_flash_scenarios, tail_cmt_scenarios, tail_dock_scenarios, tail_chip_scenarios,
                tail_connecting_scenarios):
         out.update(fn(tmp))

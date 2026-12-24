@@ -64,8 +64,8 @@ PHONE_VARS = ["--critical", "--attention", "--on", "--line-control", "--text", "
 
 # 手机页上断开的每种状态该写什么（英文页 / 中文页）：conn = 顶栏第二行 #conn-text，frame = 取景框标题，next = 第二行
 PHONE_TEXT = {
-    "connecting": {"en": {"conn": "Connecting…", "frame": "Connecting…", "next": None}, "zh": {"conn": "连接中…", "frame": "连接中…", "next": None}},
-    "reconnecting": {"en": {"conn": "Reconnecting in", "frame": None, "next": None}, "zh": {"conn": "秒后重新连接", "frame": None, "next": None}},
+    "connecting": {"en": {"conn": "Connecting…", "frame": "Connecting…", "next": None}, "zh": {"conn": "连接中", "frame": "连接中", "next": None}},
+    "reconnecting": {"en": {"conn": "Reconnecting in {n} sec", "frame": None, "next": None}, "zh": {"conn": "{n} 秒后重新连接", "frame": None, "next": None}},
     "reconnecting-long": {"en": {"conn": "Not connected for", "frame": None, "next": None, "line": "Scan the QR code again, or ask the operator."},
                           "zh": {"conn": "未连接", "frame": None, "next": None, "line": "重新扫码，或联系中控"}},
     "denied": {"en": {"conn": "Link expired", "frame": "Link expired", "next": "Ask the operator for a new QR code"},

@@ -15,7 +15,7 @@ const V = require("../web/viewer.js");
 // 被拒的几种（denied / nokey / full）以前是一整句塞在胶囊里；新界面拆成两半：statusText 是前半句（顶栏和取景框的标题），
 // statusNext 是后半句（取景框的第二行，该怎么办）。两半用「，」接起来就是原来那一整句
 test("statusText 覆盖 8 个状态；被拒的几种拆成两半，接起来是原来的整句", () => {
-  assert.equal(V.statusText("connecting"), "连接中…");
+  assert.equal(V.statusText("connecting"), "连接中");
   assert.equal(V.statusText("connected"), "已连接");
   assert.equal(V.statusText("reconnecting", 3), "3 秒后重新连接");
   assert.equal(V.statusText("denied"), "链接已失效");

@@ -578,9 +578,9 @@ NOTE_HELP = L("\n", "\n").join([
       "5. If it still doesn’t open, ask the network administrator whether this Wi-Fi allows "
       "devices to connect to each other.")])
 # {n} 由前端在点按钮那一刻才填，后端选不了单复数：英文用不变形的句式（spec §9 R1-3）
-NOTE_ROTATE_CONFIRM = L("换链接之后，现在在看的 {n} 台手机会断开，要重新扫码。继续？",
-                        "Changing the link disconnects the phones watching now ({n}). They’ll "
-                        "need to scan the new QR code. Continue?")
+NOTE_ROTATE_CONFIRM = L("更换链接？\n原链接将失效，正在观看的手机（{n} 台）将断开，需重新扫码。",
+                        "Create a new link?\nThe current link stops working. Phones watching now "
+                        "({n}) will be disconnected and need to scan the new QR code.")
 
 
 def _ports_phrase(ports, port):

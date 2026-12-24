@@ -120,9 +120,9 @@ for (const lang of ["zh", "en"]) {
     assertRefusedShown(page, lang, "nokey", "没有口令");
   });
 
-  test(lang + "：连接中——取景框里一句「连接中…」，标志和连接灯空心，不写「状态未知」", () => {
+  test(lang + "：连接中——取景框里一句「连接中」，标志和连接灯空心，不写「状态未知」", () => {
     const page = runViewer({ lang });
-    const connecting = lang === "en" ? "Connecting…" : "连接中…";
+    const connecting = lang === "en" ? "Connecting…" : "连接中";
     assert.ok(isShown(page.el("state-frame")));
     assert.equal(page.el("state-title").textContent, connecting);
     assert.ok(!isShown(page.el("state-next")));

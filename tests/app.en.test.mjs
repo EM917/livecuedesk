@@ -708,8 +708,8 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   assert.equal(page.el("share-addr-changed").textContent, "Link changed. Phones need to scan the new QR code.");
   assert.equal(page.el("share-count").textContent, "Watching: 1 of 12");
   page.el("share-rotate").click();
-  assert.equal(page.confirms.pop(), "Changing the link disconnects the phones watching now (1). " +
-                                    "They’ll need to scan the new QR code. Continue?");
+  assert.equal(page.confirms.pop(), "Create a new link?\nThe current link stops working. Phones watching now (1) " +
+                                    "will be disconnected and need to scan the new QR code.");
   assert.deepEqual(leftoverChinese(page), []);
 });
 

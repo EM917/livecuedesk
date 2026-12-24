@@ -4525,7 +4525,7 @@
   // 中控可能收起面板但没关同看，这时按钮要接着显示「已开启」
   // 有人在看时写人数（shareButtonText，web/live-ui.js）；文字写进 #share-btn-text，
   // 不再整段覆盖按钮（按钮里还有图标和窄窗口用的人数）
-  // 小格上的状态字（窗口 1200px 起露出）：关着 / 已开启 / N 人观看 / 无法开启（failed：刚才点了开始、没开成）；人数（860–1199px 露出）照旧是 #share-btn-count
+  // 小格上的状态字（窗口 1200px 起露出）：已关闭 / 已开启 / N 人观看 / 无法开启（failed：刚才点了开始、没开成）；人数（860–1199px 露出）照旧是 #share-btn-count
   var shareChipState = document.getElementById("share-chip-state");
   function updateShareBtn(on, viewers, failed) {
     if (!shareBtn) return;
@@ -4537,15 +4537,16 @@
     }
     shareBtn.classList.toggle("on", on);
     shareBtn.classList.toggle("fail", !!failed);
-    var off = failed ? L("无法开启", "Couldn’t turn on") : L("关着", "Off");
+    var off = failed ? L("无法开启", "Couldn’t turn on") : L("已关闭", "Off");
     var n = Math.floor(Number(viewers));
     if (shareChipState) {
       shareChipState.textContent = !on ? off : n > 0 ? L(n + " 人观看", n + " watching") : L("已开启", "On");
     }
-    // 首页「手机同看」卡片：已开启 · N 人观看（设计 T1；没人看时只写已开启）/ 关着 / 无法开启，和小格、面板同一组词
+    // 首页「手机同看」卡片：已开启 · N 人观看（设计 T1；没人看时只写已开启）/ 已关闭 / 无法开启，和小格、面板同一组词
     paintTile(shareTile, shareTileLamp, shareTileState, on ? "on" : failed ? "fail" : "",
               !on ? off : n > 0 ? L("已开启 · " + n + " 人观看", "On · " + n + " watching") : L("已开启", "On"));
-  }  updateShareBtn(false, 0);   // 页面刚加载：小格上先写「关着」，收到同看的状态再改
+  }
+  updateShareBtn(false, 0);   // 页面刚加载：小格上先写「已关闭」，收到同看的状态再改
 
 
   // 手机同看开着时：谁能看到、外出时停止这一句常驻在面板顶部，也写进顶栏按钮的悬停说明。走的是明文 http，
@@ -4588,7 +4589,7 @@
     updateShareNote(on);
 
     // 和顶栏按钮、首页卡片（updateShareBtn）同一组词，别再各写各的（pm.md #3）。字没变就不重写，读屏不重复念
-    var stateText = on ? L("已开启", "On") : failed ? L("无法开启", "Couldn’t turn on") : L("关着", "Off");
+    var stateText = on ? L("已开启", "On") : failed ? L("无法开启", "Couldn’t turn on") : L("已关闭", "Off");
     if (shareState.textContent !== stateText) shareState.textContent = stateText;
     shareState.className = "share-state " + (on ? "on" : failed ? "fail" : "off");
     if (shareLamp) shareLamp.className = "lamp" + (on ? " on" : failed ? " fail" : "");
@@ -4797,8 +4798,8 @@
       // 的 NOTE_ROTATE_CONFIRM），这里只补上当下人数，不再自己存一份重复文案。
       // 兜底与后端 NOTE_ROTATE_CONFIRM 同一句；英文用不变形的句式：{n} 到这里才填，后端选不了单复数
       var tmpl = (lastShareState && lastShareState.rotate_confirm) ||
-        L("换链接之后，现在在看的 {n} 台手机会断开，要重新扫码。继续？",
-          "Changing the link disconnects the phones watching now ({n}). They’ll need to scan the new QR code. Continue?");
+        L("更换链接？\n原链接将失效，正在观看的手机（{n} 台）将断开，需重新扫码。",
+          "Create a new link?\nThe current link stops working. Phones watching now ({n}) will be disconnected and need to scan the new QR code.");
       if (!window.confirm(tmpl.replace("{n}", String(n)))) return;
       send({ type: "viewer_rotate" });
     });

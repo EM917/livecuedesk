@@ -13,13 +13,13 @@ const OFF = { type: "viewer", on: false, url: null, viewers: 0, note: "" };
 const T = {
   zh: { sentence: "同一 Wi-Fi 内的人可能看到，外出时建议停止",
         btnOn: "手机同看 · 已开启", btnOff: "手机同看", titleOff: "手机同看", btnFail: "手机同看 · 无法开启",
-        stOn: "已开启", stOff: "关着", stFail: "无法开启", btnN: "手机同看 · 2 人观看", chipN: "2 人观看", tileN: "已开启 · 2 人观看" },
+        stOn: "已开启", stOff: "已关闭", stFail: "无法开启", btnN: "手机同看 · 2 人观看", chipN: "2 人观看", tileN: "已开启 · 2 人观看" },
   en: { sentence: "May be visible on this Wi-Fi. Stop sharing when away.",
         btnOn: "Phone Viewing · On", btnOff: "Phone Viewing", titleOff: "Phone Viewing", btnFail: "Phone Viewing · Couldn’t turn on",
         stOn: "On", stOff: "Off", stFail: "Couldn’t turn on", btnN: "Phone Viewing · 2 watching", chipN: "2 watching", tileN: "On · 2 watching" },
 };
 const noteHidden = (page) => page.el("share-live-note").classList.contains("hidden");
-// 小格上看得见的两样：状态字（关着 / 已开启 / N 人观看 / 无法开启）和人数（没有人时空着、藏着）
+// 小格上看得见的两样：状态字（已关闭 / 已开启 / N 人观看 / 无法开启）和人数（没有人时空着、藏着）
 const chip = (page) => ({ state: page.el("share-chip-state").textContent, count: page.el("share-btn-count").textContent,
                           countShown: !page.el("share-btn-count").classList.contains("hidden") });
 
@@ -29,7 +29,7 @@ for (const lang of ["zh", "en"]) {
     const page = loadDesktop({ lang });
     hello(page, { viewer: OFF });
     assert.equal(page.el("share-btn-text").textContent, t.btnOff);
-    assert.deepEqual(chip(page), { state: t.stOff, count: "", countShown: false }, "小格上写「关着」，没有人数");
+    assert.deepEqual(chip(page), { state: t.stOff, count: "", countShown: false }, "小格上写「已关闭」，没有人数");
     assert.equal(page.el("share-btn").title, t.titleOff);
     assert.ok(!page.el("share-btn").classList.contains("on"));
     assert.ok(noteHidden(page));
@@ -57,7 +57,7 @@ for (const lang of ["zh", "en"]) {
     page.push(OFF);
     assert.equal(page.el("share-state").textContent, t.stOff);
     assert.equal(page.el("share-btn-text").textContent, t.btnOff);
-    assert.deepEqual(chip(page), { state: t.stOff, count: "", countShown: false }, "关掉：小格回到「关着」，人数收掉");
+    assert.deepEqual(chip(page), { state: t.stOff, count: "", countShown: false }, "关掉：小格回到「已关闭」，人数收掉");
     assert.equal(page.el("share-btn").title, t.titleOff);
     assert.ok(!page.el("share-btn").classList.contains("on"));
     assert.ok(noteHidden(page));

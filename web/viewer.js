@@ -73,7 +73,7 @@ function applyStatic(root) {
 // 写在顶栏和取景框的标题，后半句（该怎么办）是取景框的第二行，见下面 CONN_NEXT。两半在同一个 role="status" 的框里，
 // 读屏连着读，意思和原来的整句一样
 var CONN_TEXT = {
-  connecting: L("连接中…", "Connecting…"),
+  connecting: L("连接中", "Connecting…"),
   connected: L("已连接", "Connected"),
   reconnecting: L("{n} 秒后重新连接", "Reconnecting in {n} sec"),
   denied: L("链接已失效", "Link expired"),

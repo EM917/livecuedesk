@@ -62,23 +62,14 @@ test("引擎摘要的前缀：等模型写「Waiting for model ·」、回退写
   assert.doesNotMatch(plain.text, /Fallback|Waiting/);
 });
 
-test("报警摘要：开关、词表条数（1 用单数）、三种说明", () => {
-  const on = R.watchSummary(true, 53);
-  assert.equal(on.mode, "On");
-  assert.equal(on.state, "53 terms");
-  assert.equal(english(on.desc),
-    "During the stream, alerts as soon as the streamer says a listed term.");
-  assert.equal(on.configured, true);
-  const off = R.watchSummary(false, 1);
-  assert.equal(off.mode, "Off");
-  assert.equal(off.state, "1 term");
-  assert.equal(english(off.desc),
-    "Alerts are off. Matches are only logged.");
+test("报警摘要：开关、词表条数（1 用单数）、一条都没有时写明不会报警", () => {
+  assert.deepEqual(R.watchSummary(true, 53), { mode: "On", state: "53 terms", list: "53 terms", configured: true });
+  assert.deepEqual(R.watchSummary(false, 1), { mode: "Off", state: "1 term", list: "1 term", configured: true });
   assert.equal(R.watchSummary(false, 2).state, "2 terms");
   for (const enabled of [true, false]) {
     const empty = R.watchSummary(enabled, 0);
     assert.equal(empty.state, "List empty");
-    assert.equal(english(empty.desc), "No banned terms are loaded, so there won’t be any alerts.");
+    assert.equal(english(empty.list), "No usable terms. No alerts will show.");
     assert.equal(empty.configured, false);
   }
 });

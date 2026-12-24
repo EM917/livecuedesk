@@ -116,7 +116,7 @@ test("事件计数：1 条用单数", () => {
   assert.equal(G.guardCountText({ kind: "comment", n: 3 }), "3 comments");
 });
 
-test("状态文案：每个代码都是英文，功能状态写 “Comment Review: …”", () => {
+test("完整一句：每个代码都是英文，功能状态写 “Comment Review: …”", () => {
   const expect = {
     off: "Comment Review: off", rules: "Comment Review: rules only", claude: "Comment Review: rules + Claude",
     starting: "Comment Review: loading the Claude component. Rules only for now.",
@@ -128,18 +128,47 @@ test("状态文案：每个代码都是英文，功能状态写 “Comment Revie
     model_missing: "The Claude API doesn’t have the review model. Using rules only.",
     invalid: "Claude didn’t accept the review requests. Using rules only for this session.",
   };
-  for (const [status, text] of Object.entries(expect)) assert.equal(G.guardStateText({ status }), text, status);
-  assert.equal(G.guardStateText({ status: "env_off" }),
+  for (const [status, text] of Object.entries(expect)) assert.equal(G.guardStateHead({ status }), text, status);
+  assert.equal(G.guardStateHead({ status: "env_off" }),
     "Comment Review: turned off by the TLT_COMMENT_GUARD environment variable");
-  assert.equal(G.guardStateText({ status: "paused", lag_sec: 4.4 }), "Model review paused: speech recognition is 4 sec behind");
-  assert.equal(G.guardStateText({ status: "tripped", lag_sec: 12 }),
+  assert.equal(G.guardStateHead({ status: "paused", lag_sec: 4.4 }), "Model review paused: speech recognition is 4 sec behind");
+  assert.equal(G.guardStateHead({ status: "tripped", lag_sec: 12 }),
     "Model review is off for this session: speech recognition fell 12 sec behind. Rules only.");
-  assert.equal(G.guardStateText({ status: "key_rejected", http: 401 }),
+  assert.equal(G.guardStateHead({ status: "key_rejected", http: 401 }),
     "The Claude API key wasn’t accepted (HTTP 401). Using rules only.");
-  assert.equal(G.guardStateText({ status: "cooldown", wait_min: 5 }), "Claude asked the app to wait. Using rules only for 5 min.");
-  assert.equal(G.guardStateText({ status: "zzz", enabled: true }), "Comment Review: rules only");
-  assert.equal(G.guardStateText({ status: "zzz", enabled: false }), "Comment Review: off");
-  for (const status of STATUS_CODES) english(G.guardStateText({ status, lag_sec: 3, http: 401, wait_min: 2 }));
+  assert.equal(G.guardStateHead({ status: "cooldown", wait_min: 5 }), "Claude asked the app to wait. Using rules only for 5 min.");
+  assert.equal(G.guardStateHead({ status: "zzz", enabled: true }), "Comment Review: rules only");
+  assert.equal(G.guardStateHead({ status: "zzz", enabled: false }), "Comment Review: off");
+  for (const status of STATUS_CODES) english(G.guardStateHead({ status, lag_sec: 3, http: 401, wait_min: 2 }));
+});
+
+test("状态词和详情：每个代码的英文逐字对", () => {
+  const expect = {
+    env_off: ["Off", ["Turned off by the TLT_COMMENT_GUARD environment variable."]],
+    off: ["Off", []], rules: ["Rules only", []], claude: ["Rules + Claude", []],
+    starting: ["Loading…", ["Using rules only for now."]],
+    paused: ["Paused", ["Speech recognition is 4 sec behind. Using rules only."]],
+    tripped: ["Stopped this session", ["Speech recognition fell 4 sec behind. Using rules only for this session."]],
+    no_key: ["No API key", ["A Claude API key is needed. Using rules only."]],
+    prompt_missing: ["Unavailable", ["The review prompt file couldn’t be read. Using rules only."]],
+    no_review: ["Unavailable", ["This version doesn’t include model review. Using rules only."]],
+    no_sdk: ["Component not installed", ["The Claude component isn’t installed. Using rules only."]],
+    key_rejected: ["API key not accepted", ["Claude didn’t accept this API key (code 401). Using rules only."]],
+    offline: ["Can’t connect to Claude", ["Using rules only for now."]],
+    model_missing: ["Model unavailable", ["The Claude API doesn’t have the review model. Using rules only."]],
+    invalid: ["Request failed", ["Claude didn’t accept the review requests. Using rules only for this session."]],
+  };
+  assert.deepEqual(STATUS_CODES.filter((c) => !(c in expect)), ["cooldown"], "新加的状态要在这里补一行");
+  for (const [status, [word, detail]] of Object.entries(expect)) {
+    const st = { status, lag_sec: 4.4, http: 401 };
+    assert.equal(english(G.guardStateText(st)), word, status);
+    assert.deepEqual(G.guardStateDetail(st), detail, status);
+    detail.forEach(english);
+  }
+  assert.equal(G.guardStateText({ status: "zzz", enabled: true }), "Rules only");
+  assert.equal(G.guardStateText({ status: "zzz", enabled: false }), "Off");
+  assert.equal(G.guardStateRow({ status: "env_off" }).name, "Comment Review");
+  assert.equal(G.guardStateRow({ status: "paused" }).name, "Model review");
 });
 
 test("没经过模型复核的条数：单复数各一句", () => {
@@ -174,7 +203,7 @@ test("状态（弹幕格标题行）和设置行摘要", () => {
   for (const status of STATUS_CODES.filter((c) => c !== "rules" && c !== "claude")) {
     const st = { status, lag_sec: 3, http: 401, wait_min: 2 };
     page.push({ type: "config", guard_state: st });
-    const text = G.guardStateText(st);
+    const text = G.guardStateHead(st);
     assert.ok(text.length > "Comment Review".length, status);
     shows("Connected · " + text, status);
   }

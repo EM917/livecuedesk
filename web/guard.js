@@ -122,13 +122,84 @@ function guardLagSec(state) {
   return Math.max(0, Math.round(Number(sec) || 0));
 }
 
-/* 功能状态（#guard-state 胶囊和卡片展开区的状态行共用）。后端只发 status 代码；
- * 带数字的几种从 state 里取：lag_sec / trip.sec（识别落后几秒）、http（密钥被拒的 HTTP 状态码）、
- * wait_min（Claude 要求等几分钟）。这几个键是模型复核才有的，规则层不发。
+/* 功能状态。后端只发 status 代码；带数字的几种从 state 里取：lag_sec / trip.sec（识别落后几秒）、http（密钥被拒的
+ * HTTP 状态码）、wait_min（Claude 要求等几分钟）。这几个键是模型复核才有的，规则层不发。
  * 现在的 Claude 后端发：rules / claude / paused / no_key / prompt_missing / key_rejected / offline / cooldown /
  * model_missing / invalid；no_review、no_sdk、starting、tripped 是更早的版本和以后可能有的熔断型后端用的，
- * 现在没有谁发，文案留着，万一收到也不会落到默认的一句 */
+ * 现在没有谁发，文案留着，万一收到也不会落到默认的一句。
+ * 分三个函数：guardStateText 是有行名的地方用的状态词（卡片展开区那一行），guardStateDetail 是那一行的详情，
+ * guardStateHead 是没有行名的地方（弹幕格标题行、「留意」页、胶囊的读屏名）用的完整一句。 */
 function guardStateText(state) {
+  var st = state || {};
+  switch (st.status) {
+    case "env_off":
+    case "off": return L("已关闭", "Off");
+    case "rules": return L("仅规则", "Rules only");
+    case "starting": return L("加载中", "Loading…");
+    case "claude": return L("规则 + Claude", "Rules + Claude");
+    case "paused": return L("已暂停", "Paused");
+    case "tripped": return L("本场已停止", "Stopped this session");
+    case "no_key": return L("未配置密钥", "No API key");
+    case "prompt_missing":
+    case "no_review": return L("不可用", "Unavailable");
+    case "no_sdk": return L("组件未安装", "Component not installed");
+    case "key_rejected": return L("密钥未被接受", "API key not accepted");
+    case "offline": return L("无法连接 Claude", "Can’t connect to Claude");
+    case "model_missing": return L("模型不可用", "Model unavailable");
+    case "invalid": return L("请求失败", "Request failed");
+    case "cooldown": return guardStateHead(st);
+    default: return st.enabled ? L("仅规则", "Rules only") : L("已关闭", "Off");
+  }
+}
+
+/* 状态行的详情，一行一项；没有要补充的是空数组。没在复核的几种都要写明此刻只用规则 */
+function guardStateDetail(state) {
+  var st = state || {};
+  var sec = guardLagSec(st);
+  switch (st.status) {
+    case "env_off": return [L("由环境变量 TLT_COMMENT_GUARD 关闭。", "Turned off by the TLT_COMMENT_GUARD environment variable.")];
+    case "starting": return [L("当前仅使用规则。", "Using rules only for now.")];
+    case "paused": return [L("语音识别延迟 " + sec + " 秒。当前仅使用规则。",
+                             "Speech recognition is " + sec + " sec behind. Using rules only.")];
+    case "tripped": return [L("语音识别延迟 " + sec + " 秒。本场仅使用规则。",
+                              "Speech recognition fell " + sec + " sec behind. Using rules only for this session.")];
+    case "no_key": return [L("需要 Claude 密钥。当前仅使用规则。", "A Claude API key is needed. Using rules only.")];
+    case "prompt_missing": return [L("无法读取复核提示词文件。当前仅使用规则。",
+                                     "The review prompt file couldn’t be read. Using rules only.")];
+    case "no_review": return [L("此版本不含模型复核。当前仅使用规则。",
+                                "This version doesn’t include model review. Using rules only.")];
+    case "no_sdk": return [L("未安装 Claude 组件。当前仅使用规则。", "The Claude component isn’t installed. Using rules only.")];
+    case "key_rejected": {
+      var code = Math.round(Number(st.http) || 0);
+      return [L("Claude 未接受此密钥（代码 " + code + "）。当前仅使用规则。",
+                "Claude didn’t accept this API key (code " + code + "). Using rules only.")];
+    }
+    case "offline": return [L("当前仅使用规则。", "Using rules only for now.")];
+    case "model_missing": return [L("Claude 接口中没有复核使用的模型。当前仅使用规则。",
+                                    "The Claude API doesn’t have the review model. Using rules only.")];
+    case "invalid": return [L("Claude 未接受复核请求。本场仅使用规则。",
+                              "Claude didn’t accept the review requests. Using rules only for this session.")];
+    default: return [];
+  }
+}
+
+/* 卡片展开区的状态行：{ name, tone, value, detail }，不用画时是 null。
+ * 常态（仅规则、规则 + Claude、已关闭）卡片上已经写了，不重复；但本场有没复核的条数时哪种状态都要画，
+ * 「没复核」不能看着像「没问题」 */
+function guardStateRow(state) {
+  var st = state || {};
+  var plain = st.status === "rules" || st.status === "claude" || st.status === "off";
+  var unreviewed = guardUnreviewedText(st);
+  if (plain && !unreviewed) return null;
+  var parts = plain ? [] : [guardStateText(st)];
+  if (unreviewed) parts.push(unreviewed);
+  var envOff = st.status === "env_off";      // 关的是整个弹幕留意，不只是模型复核
+  return { name: envOff ? L("弹幕留意", "Comment Review") : L("模型复核", "Model review"),
+           tone: envOff && !unreviewed ? "" : "warn", value: parts.join(" · "), detail: guardStateDetail(st) };
+}
+
+/* 完整一句，自己带着「弹幕留意」或「模型复核」 */
+function guardStateHead(state) {
   var st = state || {};
   var sec = guardLagSec(st);
   switch (st.status) {
@@ -188,7 +259,7 @@ function guardCapsule(state) {
   if (!state || typeof state !== "object" || !state.status) return null;
   var st = state.status;
   var tone = st === "claude" ? "on" : (st === "rules" || st === "off" || st === "env_off" ? "idle" : "warn");
-  var text = guardStateText(state);
+  var text = guardStateHead(state);
   var short = st === "rules" || st === "claude";
   var action = L("查看最近需要留意的弹幕", "See recent comments to review");
   return { text: text, label: short ? L("弹幕留意", "Comment Review") : text,
@@ -197,14 +268,14 @@ function guardCapsule(state) {
            reenable: st === "tripped", reenableOk: state.reenable_ok !== false };
 }
 
-/* 卡片上的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「只用规则」 */
+/* 卡片上的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「仅规则」 */
 function guardSummaryParts(state, nMarked) {
   var st = state || {};
   var on = !!st.enabled;
-  var parts = [on ? L("开启", "On") : L("关闭", "Off")];
+  var parts = [on ? L("已开启", "On") : L("已关闭", "Off")];
   if (on) {
     parts.push(st.status === "claude" || st.status === "paused" ? L("规则 + Claude", "Rules + Claude")
-                                                               : L("只用规则", "Rules only"));
+                                                               : L("仅规则", "Rules only"));
   }
   var n = Math.max(0, Math.round(Number(nMarked != null ? nMarked : st.n_marked) || 0));
   if (n > 0) parts.push(LN(n, "关注 " + n + " 人", n + " marked", n + " marked"));
@@ -213,7 +284,7 @@ function guardSummaryParts(state, nMarked) {
 function guardSummary(state, nMarked) {
   return guardSummaryParts(state, nMarked).join(" · ");
 }
-/* 首页「弹幕留意」卡片的第二行（设计 T9）：上面那句去掉开关（开关在卡片的灯和状态字上），「只用规则 · 关注 N 人」。
+/* 首页「弹幕留意」卡片的第二行（设计 T9）：上面那句去掉开关（开关在卡片的灯和状态字上），「仅规则 · 关注 N 人」。
  * 关着时只剩关注人数（没有关注的人就是空串） */
 function guardTileDetail(state, nMarked) {
   return guardSummaryParts(state, nMarked).slice(1).join(" · ");
@@ -655,7 +726,8 @@ function guardFabTitle(red) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     GUARD_CAT_ORDER, GUARD_BAR_CATS, GUARD_EVENTS_MAX, GUARD_ACCOUNTS_MAX,
-    guardCatLabel, guardAmberText, guardReviewText, guardCountText, guardStateText, guardUnreviewedText,
+    guardCatLabel, guardAmberText, guardReviewText, guardCountText, guardStateText, guardStateDetail, guardStateRow,
+    guardStateHead, guardUnreviewedText,
     guardCapsule, guardSummary, guardTileDetail, guardRulesText, guardTimeText, guardLastSeenText,
     guardKeys, guardMarkIndex, guardIsMarked, guardMarkKey, guardMarkMessage, guardCommentView,
     guardDecorateComment, guardEventList, guardCatCount, guardBarViewText, guardBarSummary, guardEventRow, guardRenderEvents,

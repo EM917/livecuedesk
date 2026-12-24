@@ -788,7 +788,7 @@ def test_demo_terms_brands_and_retranslate_notes_are_english(monkeypatch, tmp_pa
         "stream)"]
     assert notices_en(server) == [
         "The banned-term list changed. Click Stop, then Start, to apply it.",
-        "Couldn’t open the folder: {}".format(tmp_path / "brands")]
+        "Couldn’t open the folder\n{}".format(tmp_path / "brands")]
     # 点「重译」被拒：不再是页脚的 notice，而是显示在被点的那条字幕旁边的 retranslate_note
     (note,) = [m for m in server.messages if m.get("type") == "retranslate_note"]
     assert note["id"] == 7
@@ -834,11 +834,11 @@ def test_local_model_download_notes_are_english(monkeypatch, tmp_path):
         "The local translation model Hy-MT2 7B isn’t downloaded yet. It downloads "
         "automatically after monitoring stops.",
         "Preparing the local translation model (about 1.1 GB, only needed once)…",
-        "Downloading the local translation model… 50% (550 of 1100 MB, only needed once)",
+        "Downloading translation model… 50%",
         "Couldn’t download the translation model: Ollama gave no details. No translation for now. The app "
         "tries again after the next session stops."]
     assert notices_en(server) == [
-        "Ollama, which the translation engine uses, isn’t running. Starting it…"]
+        "Starting local translation…"]
 
 
 def test_disk_delete_notes_are_english(monkeypatch, tmp_path):

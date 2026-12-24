@@ -73,22 +73,16 @@ function engineSummary(info) {
            usageNote: usageNote, sig: hasNote ? String(data.note) : "" };
 }
 
-/* 报警摘要：开关文案、词表状态、以及词表状态和开关状态搭配出来的说明句。
- * count<=0 时 desc 只说「词表为空」，跟 alertsEnabled 无关——没有词就永远
- * 不会命中，这句话本身已经说清楚了，不需要再跟开关状态二选一。 */
+/* 报警摘要：mode 开关、state 卡片第二行的词表条数、list 展开区「违禁词表」那一行的状态。
+ * count<=0 时 list 必须写明不会报警，跟 alertsEnabled 无关——没有词就永远不会命中。 */
 function watchSummary(alertsEnabled, count) {
   "use strict";
   var configured = count > 0;
+  var terms = LN(count, count + " 个词条", "1 term", count + " terms");
   return {
-    mode: alertsEnabled ? L("开启", "On") : L("关闭", "Off"),
-    state: configured ? LN(count, "词表 " + count + " 条", "1 term", count + " terms") : L("词表为空", "List empty"),
-    desc: configured
-      ? (alertsEnabled
-          ? L("开播后，主播一说到词表里的词就报警。",
-              "During the stream, alerts as soon as the streamer says a listed term.")
-          : L("报警关着，命中只记下来。", "Alerts are off. Matches are only logged."))
-      : L("没有读到违禁词，不会报警。",
-          "No banned terms are loaded, so there won’t be any alerts."),
+    mode: alertsEnabled ? L("已开启", "On") : L("已关闭", "Off"),
+    state: configured ? terms : L("词表为空", "List empty"),
+    list: configured ? terms : L("无可用词条，不会报警", "No usable terms. No alerts will show."),
     configured: configured
   };
 }

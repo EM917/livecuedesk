@@ -102,27 +102,14 @@ test("没有回退提示：hasNote 为假，sig 是空串", () => {
 
 // ---- watchSummary：开关 + 词表条数 ----
 
-test("词表非空、开关开：desc 说明会实时报警", () => {
-  assert.deepEqual(watchSummary(true, 53), {
-    mode: "开启", state: "词表 53 条", configured: true,
-    desc: "开播后，主播一说到词表里的词就报警。",
-  });
+test("词表非空：开关只改 mode，条数照写", () => {
+  assert.deepEqual(watchSummary(true, 53), { mode: "已开启", state: "53 个词条", list: "53 个词条", configured: true });
+  assert.deepEqual(watchSummary(false, 53), { mode: "已关闭", state: "53 个词条", list: "53 个词条", configured: true });
 });
 
-test("词表非空、开关关：desc 说明只记下来", () => {
-  const s = watchSummary(false, 53);
-  assert.equal(s.mode, "关闭");
-  assert.equal(s.desc, "报警关着，命中只记下来。");
-});
-
-test("词表为空：不管开关状态，desc 都是「不会报警」，跟开关状态无关", () => {
-  const on = watchSummary(true, 0);
-  const off = watchSummary(false, 0);
-  assert.equal(on.state, "词表为空");
-  assert.equal(off.state, "词表为空");
-  assert.equal(on.desc, off.desc);
-  assert.equal(on.desc, "没有读到违禁词，不会报警。");
-  assert.equal(on.configured, false);
+test("词表为空：不管开关状态，「违禁词表」那一行都写明不会报警", () => {
+  assert.deepEqual(watchSummary(true, 0), { mode: "已开启", state: "词表为空", list: "无可用词条，不会报警", configured: false });
+  assert.deepEqual(watchSummary(false, 0), { mode: "已关闭", state: "词表为空", list: "无可用词条，不会报警", configured: false });
 });
 
 // ---- nextAutoOpen：签名没变就不动，变了才按调用方的规则展开/收起 ----

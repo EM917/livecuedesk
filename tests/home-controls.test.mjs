@@ -367,7 +367,7 @@ row(27, "#brands-dir-btn 打开 brands 文件夹（图标）：在取景框里�
   assert.deepEqual(sentOf(page, "open_brands_dir"), [{ type: "open_brands_dir" }]);
 });
 
-row(28, "#brand-hint-open 打开 brands 文件夹（文字）：没有可选品牌时整句才露，发 open_brands_dir", (lang) => {
+row(28, "#brand-hint-open 添加：没有可选品牌时「品牌词表 未配置」那一行才露，发 open_brands_dir", (lang) => {
   const page = homePage(lang, { brand_options: [] });
   inChain(page, "brand-hint-open", "brand-empty-hint");
   inChain(page, "brand-hint-open", "field-frame");
@@ -538,7 +538,42 @@ row(40, "#watch-head 违禁词报警卡片：点开展开 #watch-body，默认�
   assertShown(page, "watch-body");
 });
 
-row(41, "#alerts-toggle 命中时弹出报警：在违禁词报警展开区；change 不发消息，开始时随 start.alerts 发；卡片收着它也在", (lang) => {
+row(40, "「违禁词表」那一行：没读到前是灰点；有词写条数、绿点；一条都没有是红点并写明不会报警", (lang, t) => {
+  const page = homePage(lang);
+  open(page, "watch");
+  const shows = (count, value, lamp) => {
+    page.push({ type: "watchlist", count });
+    assert.equal(page.el("watch-list-value").textContent, value);
+    assert.equal(page.el("watch-list-lamp").className, lamp);
+  };
+  assert.equal(page.el("watch-list-lamp").className, "lamp", "词表条数还没到：灰点，不先报红");
+  shows(53, t("53 个词条", "53 terms"), "lamp on");
+  shows(0, t("无可用词条，不会报警", "No usable terms. No alerts will show."), "lamp fail");
+  assert.equal(page.el("watch-list-sr").textContent, t("（未通过）", " (failed)"));
+});
+
+// 设置里字固定的四对详情：默认收着，点一下展开、再点收起，按钮的字不变
+row(40, "设置里的详情：品牌词表、弹幕留意、发给 Anthropic 的内容、违禁词表都默认收着，点得开", (lang) => {
+  const page = homePage(lang, { brand_options: [] });
+  open(page, "guard");
+  change(page, "guard-backend", "claude");
+  for (const name of ["brand-hint", "guard", "guard-privacy"]) {
+    const more = page.el(name + "-more");
+    assertShown(page, name + "-more");
+    assert.ok(hiddenNow(page, name + "-detail"), name + " 默认收着");
+    const word = more.textContent;
+    more.click();
+    assertShown(page, name + "-detail");
+    assert.equal(more.textContent, word, name + " 展开后字不变");
+    more.click();
+    assert.ok(hiddenNow(page, name + "-detail"), name + " 再点收起");
+  }
+  open(page, "watch");
+  page.el("watch-list-more").click();
+  assertShown(page, "watch-list-detail");
+});
+
+row(41, "#alerts-toggle 命中时报警：在违禁词报警展开区；change 不发消息，开始时随 start.alerts 发；卡片收着它也在", (lang) => {
   const page = homePage(lang);
   inChain(page, "alerts-toggle", "watch-body");
   assert.ok(page.el("alerts-toggle"), "卡片收着时元素和值都在");
@@ -568,7 +603,7 @@ row(42, "#guard-head 弹幕留意卡片：后端有这个功能才在，点开�
   assert.ok(!shown(old, "guard-head"));
 });
 
-row(43, "#guard-toggle 标出需要留意的弹幕：发 guard_set {enabled}", (lang) => {
+row(43, "#guard-toggle 标记可疑弹幕：发 guard_set {enabled}", (lang) => {
   const page = homePage(lang);
   open(page, "guard");
   inChain(page, "guard-toggle", "guard-body");
@@ -612,7 +647,7 @@ row(46, "#guard-key-save 保存：发 guard_set {backend:claude, key} 带着框�
   assert.equal(page.el("guard-key").value, "");
 });
 
-row(47, "#guard-weak 也显示弱信号：发 guard_set {weak}", (lang) => {
+row(47, "#guard-weak 显示弱信号：发 guard_set {weak}", (lang) => {
   const page = homePage(lang);
   open(page, "guard");
   assertShown(page, "guard-weak");

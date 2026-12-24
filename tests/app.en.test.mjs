@@ -25,10 +25,10 @@ const CJK = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\
 // session-divider.js、brand.js），不是 app.js 自己写的字面量
 const MODULE_TEXT = {
   ids: new Set(["share-btn-text", "share-btn-count", "connect-hint-text", "switch-confirm",
-                "watch-mode", "watch-desc", "watch-state", "sc-summary", "engine-active",
+                "watch-mode", "watch-list-value", "watch-state", "sc-summary", "engine-active",
                 "alert-note", "lang-summary", "ui-lang-system", "recap-summary"]),
   classes: new Set(["alert-tier", "session-sep"]),
-  optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限（默认）」
+  optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限」
 };
 
 // ---- 假 DOM（与 translate-no.test.mjs 同一套接口，外加记下脚本写过哪些属性） ----------------------
@@ -976,7 +976,7 @@ test("英文页：弹幕留意——标题行、设置行都是英文，设置�
   assert.equal(page.el("guard-head").getAttribute("aria-expanded"), "false");
   assert.equal(page.el("guard-toggle").checked, true);
   assert.equal(page.el("guard-backend").value, "none");
-  assert.equal(page.el("guard-status").textContent, "Comment Review: rules only");
+  assert.equal(page.el("guard-status").cls.includes("hidden"), true, "仅规则是常态，卡片上已经写了，这里不重复");
   assert.equal(page.el("guard-rules").textContent, "510 rules active");
   assert.equal(page.el("guard-marked-heading").textContent, "Marked Viewers · @luna_demo");
   assert.equal(page.el("guard-marked-list").querySelectorAll(".guard-mk-row").length, 1);
@@ -1284,19 +1284,33 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   // 原来整句「On · Rules only · 1 marked」在行右边的摘要里（那时还是设置行）：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
   assert.equal(page.el("guard-tile-state").textContent, "On");
   assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
-  assert.equal(page.el("guard-status").textContent, "Model review isn’t in this version yet. Using rules only.");
+  const status = page.el("guard-status");
+  const statusRow = () => [".ln-name", ".ln-value", ".dtl-body"].map((s) => status.querySelector(s).textContent);
+  assert.equal(status.cls.includes("hidden"), false);
+  assert.ok(status.querySelector(".lamp").cls.includes("warn"));
+  assert.deepEqual(statusRow(), ["Model review (warning)", "Unavailable",
+    "This version doesn’t include model review. Using rules only."]);
+  const more = status.querySelector(".dtl-btn");
+  assert.equal(more.getAttribute("aria-label"), "Details: Model review");
+  assert.equal(more.getAttribute("aria-expanded"), "false");
+  more.click();
+  assert.equal(more.getAttribute("aria-expanded"), "true");
+  assert.equal(status.querySelector(".dtl-body").cls.includes("hidden"), false);
   assert.equal(page.el("guard-backend").value, "claude");
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), true, "没有复核就没有东西发出去");
   // 组件缺失（复核接上之后才会有）：照常说
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "no_sdk" }) });
-  assert.equal(page.el("guard-status").textContent, "The Claude component isn’t installed. Using rules only.");
+  assert.deepEqual(statusRow(), ["Model review (warning)", "Component not installed",
+    "The Claude component isn’t installed. Using rules only."]);
+  assert.equal(status.querySelector(".dtl-btn").getAttribute("aria-expanded"), "false", "换了一件事，详情收起");
   // 有密钥、读不到复核提示词：照实说（不是「没有密钥」），什么都发不出去，所以也不说「会发给 Anthropic」
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "prompt_missing" }) });
-  assert.equal(page.el("guard-status").textContent, "The review prompt file couldn’t be read. Using rules only.");
+  assert.deepEqual(statusRow(), ["Model review (warning)", "Unavailable",
+    "The review prompt file couldn’t be read. Using rules only."]);
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), true);
   // 没有密钥：填了就会发，隐私那一行照说
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "no_key" }) });
-  assert.equal(page.el("guard-status").textContent, "No Claude API key. Using rules only.");
+  assert.deepEqual(statusRow(), ["Model review (warning)", "No API key", "A Claude API key is needed. Using rules only."]);
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), false);
   // 其余按钮
   page.el("guard-clear-auto").click();

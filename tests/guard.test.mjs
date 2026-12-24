@@ -81,7 +81,7 @@ test("事件计数：只写数过的数，不写恶意、水军，不写原因",
   assert.equal(G.guardCountText({ kind: "comment", n: 1 }), "共 1 条");
 });
 
-test("状态文案：每个代码都有话，带数字的取 state 里的数；没复核绝不写成没问题", () => {
+test("完整一句（没有行名的地方用）：每个代码都有话，带数字的取 state 里的数；没复核绝不写成没问题", () => {
   const expect = {
     off: "弹幕留意：已关闭", rules: "弹幕留意：只用规则", claude: "弹幕留意：规则 + Claude",
     starting: "弹幕留意：Claude 组件载入中，先只用规则",
@@ -89,20 +89,65 @@ test("状态文案：每个代码都有话，带数字的取 state 里的数；�
     prompt_missing: "读不到复核提示词文件，只用规则",
     model_missing: "Claude 接口里找不到复核用的模型，只用规则", invalid: "Claude 没接受复核请求，本场只用规则",
   };
-  for (const [status, text] of Object.entries(expect)) assert.equal(G.guardStateText({ status }), text, status);
-  assert.match(G.guardStateText({ status: "env_off" }), /TLT_COMMENT_GUARD/);
-  assert.equal(G.guardStateText({ status: "paused", lag_sec: 4.4 }), "模型复核暂停：识别落后 4 秒");
-  assert.equal(G.guardStateText({ status: "paused", trip: { sec: 7 } }), "模型复核暂停：识别落后 7 秒");
-  assert.equal(G.guardStateText({ status: "tripped", lag_sec: 12 }), "本场模型复核已停用：识别落后 12 秒。只用规则。");
-  assert.equal(G.guardStateText({ status: "key_rejected", http: 401 }), "Claude 密钥没被接受（HTTP 401），只用规则");
-  assert.equal(G.guardStateText({ status: "cooldown", wait_min: 5 }), "Claude 要求稍后再试，5 分钟内只用规则");
+  for (const [status, text] of Object.entries(expect)) assert.equal(G.guardStateHead({ status }), text, status);
+  assert.match(G.guardStateHead({ status: "env_off" }), /TLT_COMMENT_GUARD/);
+  assert.equal(G.guardStateHead({ status: "paused", lag_sec: 4.4 }), "模型复核暂停：识别落后 4 秒");
+  assert.equal(G.guardStateHead({ status: "paused", trip: { sec: 7 } }), "模型复核暂停：识别落后 7 秒");
+  assert.equal(G.guardStateHead({ status: "tripped", lag_sec: 12 }), "本场模型复核已停用：识别落后 12 秒。只用规则。");
+  assert.equal(G.guardStateHead({ status: "key_rejected", http: 401 }), "Claude 密钥没被接受（HTTP 401），只用规则");
+  assert.equal(G.guardStateHead({ status: "cooldown", wait_min: 5 }), "Claude 要求稍后再试，5 分钟内只用规则");
   // 认不出的状态：按开关写，不留空
-  assert.equal(G.guardStateText({ status: "zzz", enabled: true }), "弹幕留意：只用规则");
-  assert.equal(G.guardStateText({ status: "zzz", enabled: false }), "弹幕留意：已关闭");
+  assert.equal(G.guardStateHead({ status: "zzz", enabled: true }), "弹幕留意：只用规则");
+  assert.equal(G.guardStateHead({ status: "zzz", enabled: false }), "弹幕留意：已关闭");
   for (const status of STATUS_CODES) {
-    const t = G.guardStateText({ status, lag_sec: 3, http: 401, wait_min: 2 });
+    const t = G.guardStateHead({ status, lag_sec: 3, http: 401, wait_min: 2 });
     assert.ok(t && !ZH_LABELS.test(t) && !ZH_CAUSAL.test(t), status + "：" + t);
   }
+});
+
+test("状态词和详情（卡片展开区有行名的那一行用）：每个代码的词和详情逐字对", () => {
+  const expect = {
+    env_off: ["已关闭", ["由环境变量 TLT_COMMENT_GUARD 关闭。"]],
+    off: ["已关闭", []], rules: ["仅规则", []], claude: ["规则 + Claude", []],
+    starting: ["加载中", ["当前仅使用规则。"]],
+    paused: ["已暂停", ["语音识别延迟 4 秒。当前仅使用规则。"]],
+    tripped: ["本场已停止", ["语音识别延迟 4 秒。本场仅使用规则。"]],
+    no_key: ["未配置密钥", ["需要 Claude 密钥。当前仅使用规则。"]],
+    prompt_missing: ["不可用", ["无法读取复核提示词文件。当前仅使用规则。"]],
+    no_review: ["不可用", ["此版本不含模型复核。当前仅使用规则。"]],
+    no_sdk: ["组件未安装", ["未安装 Claude 组件。当前仅使用规则。"]],
+    key_rejected: ["密钥未被接受", ["Claude 未接受此密钥（代码 401）。当前仅使用规则。"]],
+    offline: ["无法连接 Claude", ["当前仅使用规则。"]],
+    model_missing: ["模型不可用", ["Claude 接口中没有复核使用的模型。当前仅使用规则。"]],
+    invalid: ["请求失败", ["Claude 未接受复核请求。本场仅使用规则。"]],
+  };
+  assert.deepEqual(STATUS_CODES.filter((c) => !(c in expect)), ["cooldown"], "新加的状态要在这里补一行");
+  for (const [status, [word, detail]] of Object.entries(expect)) {
+    const st = { status, lag_sec: 4.4, http: 401 };
+    assert.equal(G.guardStateText(st), word, status);
+    assert.deepEqual(G.guardStateDetail(st), detail, status);
+    for (const t of [word, ...detail]) assert.ok(!ZH_LABELS.test(t) && !ZH_CAUSAL.test(t), status + "：" + t);
+  }
+  // 认不出的状态：按开关写，不留空
+  assert.equal(G.guardStateText({ status: "zzz", enabled: true }), "仅规则");
+  assert.equal(G.guardStateText({ status: "zzz", enabled: false }), "已关闭");
+});
+
+test("状态行画不画：常态不画；没在复核是黄点；有没复核的条数时哪种状态都画", () => {
+  for (const status of ["rules", "claude", "off"]) assert.equal(G.guardStateRow({ status, backend: "claude" }), null, status);
+  for (const status of STATUS_CODES.filter((c) => !["rules", "claude", "off", "env_off"].includes(c))) {
+    const row = G.guardStateRow({ status, backend: "claude" });
+    assert.deepEqual([row.name, row.tone], ["模型复核", "warn"], status);
+    assert.equal(row.value, G.guardStateText({ status }), status);
+  }
+  assert.deepEqual(G.guardStateRow({ status: "env_off" }),
+    { name: "弹幕留意", tone: "", value: "已关闭", detail: ["由环境变量 TLT_COMMENT_GUARD 关闭。"] });
+  for (const status of ["rules", "claude", "off"]) {
+    const st = { status, backend: "claude", unreviewed: 3 };
+    assert.deepEqual(G.guardStateRow(st), { name: "模型复核", tone: "warn", value: G.guardUnreviewedText(st), detail: [] }, status);
+  }
+  const paused = { status: "paused", backend: "claude", unreviewed: 3 };
+  assert.equal(G.guardStateRow(paused).value, "已暂停 · " + G.guardUnreviewedText(paused));
 });
 
 test("没经过模型复核的条数：只在选了 Claude 时说，1 条和多条各一句", () => {
@@ -135,9 +180,9 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
 // 以前这里钉状态胶囊 #guard-state 的 label / title（常态只画「弹幕留意」、整句在 title）。胶囊已经不露出
 // （style.css `#guard-state { display: none !important; }`），label / title 只给藏着的胶囊用。看得见的是弹幕格标题行的状态字
 // #comment-head-state（app.js paintCommentHead / guardHeadText）：评论流连上、格子展开时写「评论流已连接 · 留意方式」——
-// 只用规则 / 规则 + Claude 写短词，别的状态（关闭、被环境变量关闭、每一个 warn）写 guard.js 的整句（没复核绝不显示成没问题）；
+// 仅规则 / 规则 + Claude 写短词，别的状态（关闭、被环境变量关闭、每一个 warn）写 guard.js 的整句（没复核绝不显示成没问题）；
 // title 和字相同（放不下省略号时看全句）。英文在 guard.en.test.mjs
-test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和所有 warn 写全句，title 同字", () => {
+test("弹幕格标题行：仅规则 / 规则 + Claude 写短词，关闭和所有 warn 写全句，title 同字", () => {
   // text（抽屉状态行、标题行的整句用的）仍是整句
   assert.equal(G.guardCapsule(STATE).text, "弹幕留意：只用规则");
   const claude = G.guardCapsule({ status: "claude", backend: "claude", enabled: true });
@@ -151,7 +196,7 @@ test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和�
     assert.equal(head.textContent, text, why);
     assert.equal(head.title, text, why);
   };
-  shows("评论流已连接 · 只用规则", "rules");
+  shows("评论流已连接 · 仅规则", "rules");
   page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
   shows("评论流已连接 · 规则 + Claude", "claude");
   // 不是常态的都写全：关闭、被环境变量关闭，以及每一个 warn
@@ -160,7 +205,7 @@ test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和�
   for (const status of others) {
     const st = { status, lag_sec: 3, http: 401, wait_min: 2 };
     page.push({ type: "config", guard_state: st });
-    const text = G.guardStateText(st);
+    const text = G.guardStateHead(st);
     assert.ok(text.length > "弹幕留意".length, status);
     shows("评论流已连接 · " + text, status);
   }
@@ -168,7 +213,7 @@ test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和�
   assert.match(head.textContent, /TLT_COMMENT_GUARD/);
   page.push({ type: "config", guard_state: { status: "off" } });
   shows("评论流已连接 · 弹幕留意：已关闭", "off");
-  // 短词不带「只用规则」以外的标签词、因果词，也过第八条的中文臂
+  // 短词不带「仅规则」以外的标签词、因果词，也过第八条的中文臂
   for (const st of [STATE, { status: "claude", backend: "claude", enabled: true }]) {
     page.push({ type: "config", guard_state: st });
     assert.ok(!ZH_LABELS.test(head.textContent) && !ZH_CAUSAL.test(head.textContent), head.textContent);
@@ -176,15 +221,15 @@ test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和�
 });
 
 test("设置行摘要：开关 · 实际在起作用的复核方式 · 关注人数", () => {
-  assert.equal(G.guardSummary(STATE, 0), "开启 · 只用规则");
-  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "claude", backend: "claude" }), 12), "开启 · 规则 + Claude · 关注 12 人");
+  assert.equal(G.guardSummary(STATE, 0), "已开启 · 仅规则");
+  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "claude", backend: "claude" }), 12), "已开启 · 规则 + Claude · 关注 12 人");
   // 选了 Claude 但没在复核：写实际在起作用的
-  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "no_sdk", backend: "claude" }), 0), "开启 · 只用规则");
-  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "no_review", backend: "claude" }), 0), "开启 · 只用规则");
-  assert.equal(G.guardSummary(Object.assign({}, STATE, { enabled: false, status: "off" }), 3), "关闭 · 关注 3 人");
-  assert.equal(G.guardSummary(STATE), "开启 · 只用规则", "没传人数就看 state.n_marked");
-  assert.equal(G.guardSummary(Object.assign({}, STATE, { n_marked: 2 })), "开启 · 只用规则 · 关注 2 人");
-  assert.equal(G.guardSummary(null, 0), "关闭");
+  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "no_sdk", backend: "claude" }), 0), "已开启 · 仅规则");
+  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "no_review", backend: "claude" }), 0), "已开启 · 仅规则");
+  assert.equal(G.guardSummary(Object.assign({}, STATE, { enabled: false, status: "off" }), 3), "已关闭 · 关注 3 人");
+  assert.equal(G.guardSummary(STATE), "已开启 · 仅规则", "没传人数就看 state.n_marked");
+  assert.equal(G.guardSummary(Object.assign({}, STATE, { n_marked: 2 })), "已开启 · 仅规则 · 关注 2 人");
+  assert.equal(G.guardSummary(null, 0), "已关闭");
 });
 
 test("规则条数和体检警告", () => {
@@ -681,7 +726,10 @@ test("界面文字里没有标签词、因果词（中文臂，第八条）", ()
   ALL_CATS.forEach((c) => texts.push(G.guardCatLabel(c)));
   AMBER_CODES.forEach((c) => texts.push(G.guardAmberText(c, { n: 4, window_sec: 20 })));
   RV_CODES.forEach((c) => texts.push(G.guardReviewText(c)));
-  STATUS_CODES.forEach((c) => texts.push(G.guardStateText({ status: c, lag_sec: 5, http: 401, wait_min: 3 })));
+  STATUS_CODES.forEach((c) => {
+    const st = { status: c, lag_sec: 5, http: 401, wait_min: 3 };
+    texts.push(G.guardStateHead(st), G.guardStateText(st), ...G.guardStateDetail(st));
+  });
   const box = doc.createElement("div");
   G.guardRenderEvents(doc, box, { g1: event({ lvl: "amber", amb: "quote", rv: "agree" }) }, { marked: {} });
   texts.push(...uiTexts(box));

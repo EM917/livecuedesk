@@ -327,7 +327,7 @@ test("结束卡片露着时来的 idle 不收卡片（floatNextStatus）：那�
   assert.equal(F.floatEndView(s), null, "刚打开的页面：hello 里的 idle 不画卡片");
   F.floatReduce(s, { type: "status", state: "live" });
   F.floatReduce(s, { type: "status", state: "ended" });
-  F.floatReduce(s, { type: "status", state: "idle", detail: "正在下载本地翻译模型：40%…" });
+  F.floatReduce(s, { type: "status", state: "idle", detail: "正在下载翻译模型… 40%" });
   assert.equal(F.floatEndView(s).title, "直播已结束");
   F.floatReduce(s, { type: "hello", config: { status: { state: "idle", detail: "" } } });    // 断线重连回来
   assert.equal(F.floatEndView(s).title, "直播已结束");

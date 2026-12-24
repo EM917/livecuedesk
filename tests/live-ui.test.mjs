@@ -149,7 +149,7 @@ test("窗口比浮层还窄（浮层宽已按 100vw-24 收过）：两边各 12"
   assert.equal(popoverRight(400, 420, 396, 12), 12);
 });
 
-// exact 档写「精确」，和手机同一套（专家审查 V5）：「命中」在术语文件 tests/i18n_terms.tsv 里是 match（「命中时弹出报警」）
+// exact 档写「精确」，和手机同一套（专家审查 V5）：「命中」在术语文件 tests/i18n_terms.tsv 里是 match（「命中时报警」）
 test("报警分级文字：精确 / 变体 / 疑似；认不出的按 exact 那一档，原型链上的键也不认", () => {
   assert.equal(alertTierText("exact"), "精确");
   assert.equal(alertTierText("variant"), "变体");

@@ -956,7 +956,7 @@ def test_guard_chinese_pages_are_chinese(dom, name):
     result = dom.scan(name)
     html = result["dom"]
     assert '<html lang="zh-CN"' in html
-    expect = {"home-guard-zh": ("弹幕留意", "本程序只读", "打开规则文件夹"),
+    expect = {"home-guard-zh": ("弹幕留意", "仅提醒，不会删除弹幕或禁言观众。", "打开规则文件夹"),
               "live-guard-zh": ("疑似号召举报或不买", "句子很短，没有问号", "模型意见：同意规则", "展开账号"),
               "live-guard-marked-zh": ("自动加入：疑似号召举报或不买", "手动加入"),
               "live-guard-tripped-zh": ("本场模型复核已停用：识别落后 14 秒。只用规则。", "本场重新启用")}[name]

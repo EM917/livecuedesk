@@ -12,7 +12,7 @@ captions.
 
 **Alerts are off by default.** The switch is in the **Banned-Term
 Alerts** card on the home page, which shows whether alerts
-are on and how many terms are active. Click the card to open it and turn on **Show alert on
+are on and how many terms are active. Click the card to open it and turn on **Alert on
 match**; the choice is remembered for the next session.
 
 - With the switch off, detection still runs and every match is still written

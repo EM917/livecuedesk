@@ -96,9 +96,7 @@ class EngineProvisionMixin:
         if not await loop.run_in_executor(None, localmodel.is_installed):
             return
         await self.server.broadcast({
-            "type": "notice", "text": L("翻译引擎用的 Ollama 没在运行，正在自动启动…",
-                                        "Ollama, which the translation engine uses, isn’t "
-                                        "running. Starting it…")})
+            "type": "notice", "text": L("正在启动本地翻译…", "Starting local translation…")})
         self._provision_task = asyncio.ensure_future(self._provision_then_check())
 
     # 需要 Ollama 的引擎 → 它要的模型、以及「本机有没有这个模型」的探测
@@ -208,8 +206,7 @@ class EngineProvisionMixin:
                     self.args.translator_note = None
                 await self._publish_engine()
         if pulled:
-            await self._provision_note(L("本地翻译已就绪，可以开始了。",
-                                         "Local translation is ready. You can start now."))
+            await self._provision_note(L("本地翻译可用", "Local translation available"))
         if started or need is not None:
             # 启动时的自检和这里是并行跑的，那一行多半是在 Ollama 起来之前
             # 查的：等它跑完再查一遍，把红条刷掉
@@ -393,10 +390,7 @@ class EngineProvisionMixin:
                 return
             last[0] = pct
             self._spawn(note(
-                L("正在下载本地翻译模型：{:.0f}%（{:.0f} / {:.0f} MB，"
-                  "只需这一次）…",
-                  "Downloading the local translation model… {:.0f}% ({:.0f} of {:.0f} MB, "
-                  "only needed once)").format(pct, done_mb, total_mb)))
+                L("正在下载翻译模型… {:.0f}%", "Downloading translation model… {:.0f}%").format(pct)))
 
         running = self._pulls_running()
         running.add(need)

@@ -44,7 +44,7 @@ comments there is nothing to review (`--no-comments`, or the comment component n
   is not marked red and not added to Marked Viewers automatically. What counts as a violation is a business call, so
   the app does not switch an entry on for you. The procedure is in
   [`comment_guard/README.md`](../comment_guard/README.md).
-- In Comment Review you can tick **Also show weak signals (light)** to show the faint hints that are otherwise only
+- In Comment Review you can tick **Show weak signals** to show the faint hints that are otherwise only
   counted. Off by default.
 
 A line at the top of the window appears during a session when there is something unseen, for example
@@ -73,8 +73,8 @@ notification and no sound.
 
 ## Optional: Claude Haiku 5.5 review
 
-In **Comment Review → Model review**, choose **Claude Haiku 5.5 (cloud)**. The default is **None
-(rules only)**. It runs on Anthropic's servers, so it uses none of this computer's GPU memory, and no local model is
+In **Comment Review → Model review**, choose **Claude Haiku 5.5**. The default is **Rules
+only**. It runs on Anthropic's servers, so it uses none of this computer's GPU memory, and no local model is
 loaded during a session.
 
 - **It adds an opinion on the grey zone only.** Clear red items, flooding, links and phone numbers, and the

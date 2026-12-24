@@ -1054,18 +1054,6 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .sp-opt { display: inline-flex; align-items: center; gap: 8px; }
 .sp-options select, .popover select { background-color: var(--raised); max-width: 220px; }
 .sp-options select:hover, .popover select:hover { background-color: var(--surface); }
-/* 品牌下拉旁边的空态提示：brands 文件夹里一个词表都没有时说明这个功能是
-   干什么的、该去哪加（pm.md #6）。用 --label-2（跟 .disk-hint/.watch-desc
-   同一档），--label-3 太浅快读不出来 */
-.brand-hint { display: block; margin-top: 6px; max-width: 600px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
-/* 句子里那个可点的「打开 brands 文件夹」：跟 .update-bar a 同一种「文字链接」
-   处理，不单独起一块按钮底色——这句话本身就是一句提示，链接只是其中一段 */
-.brand-hint-link {
-  font: inherit; color: var(--text-2); background: none; border: none; padding: 0;
-  cursor: pointer; text-decoration: underline;
-}
-.brand-hint-link:hover { color: var(--text); }
-.brand-hint-link:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 2px; }
 
 /* 图标按钮（打开词表文件夹）：设计里的图标按钮——无底无边，图标 --text-2，悬停加一层淡底 */
 .icon-btn {
@@ -1388,6 +1376,11 @@ body:not(.home) .copyright.noting #app-version {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 32px; font-size: var(--fs-body); color: var(--label); cursor: pointer;
 }
+/* 名称和开关之间还有「详情」的那种：外面是 div，名称、开关各是一个 label（详情按钮不能放在 label 里） */
+div.watch-toggle-row { cursor: default; }
+div.watch-toggle-row > label { position: relative; display: flex; align-items: center; min-height: 32px; cursor: pointer; }
+div.watch-toggle-row > label:first-child { flex: 1; min-width: 0; }
+div.watch-toggle-row > .dtl-btn { flex: none; }
 /* 苹果式开关：真复选框视觉隐藏（仍可 Tab 聚焦、空格切换），紧跟的 .switch 画胶囊。
    不在 <input> 上用 ::before——那依赖浏览器对表单控件伪元素的支持。
    类名用 .toggle-input 而不是 .switch-input：换主播面板里已经有一个
@@ -1424,12 +1417,6 @@ body:not(.home) .copyright.noting #app-version {
   .toggle-input:checked + .switch { background: Highlight; }
   .switch::before { forced-color-adjust: none; border: 1px solid CanvasText; background: Canvas; }
   :focus-visible { outline: 2px solid Highlight; }
-}
-.watch-desc { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); margin-top: 8px; }
-.watch-how { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); margin-top: 4px; }
-.watch-how code {
-  padding: 1px 5px; border-radius: 4px; background: var(--fill-hover);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
 }
 
 /* ---------- 浮层（「字幕译成」下面的提示、面板的「⋯」菜单）和整列面板（换主播、手机同看）的共用部分 ----------
@@ -2425,7 +2412,7 @@ body.offline .verdict-text { text-decoration: none; }
 .sp-opt { flex-wrap: nowrap; max-width: 100%; min-width: 0; }
 .sp-opt select { min-width: 0; }
 .sp-opt .icon-btn { margin-left: calc(-1 * var(--sp-2)); }
-#brand-empty-hint { flex: 1 0 100%; max-width: none; margin-top: 0; }
+#brand-empty-hint { flex: 1 0 100%; min-width: 0; }   /* 「品牌词表 未配置」：自己占一行 */
 
 /* 最近直播间：一行 —— 标签、账号（等宽）、右边「清除记录」；放不下就折行，账号不截断 */
 .start-panel .recent-rooms { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin-top: var(--sp-7); }

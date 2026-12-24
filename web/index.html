@@ -347,8 +347,8 @@
                  逐段自动检测实测会让两成以上的段语言标签乱跳（服务端 resolve_source
                  同一默认）。列表形式＝自动检测但只在列表里的语言中选 -->
             <select id="source-lang">
-              <option value="es,en" data-en="Spanish + English (default)">西班牙语 + 英语（默认）</option>
-              <option value="es" data-en="Spanish Only">西班牙语（只有西语）</option>
+              <option value="es,en" data-en="Spanish + English">西班牙语 + 英语</option>
+              <option value="es" data-en="Spanish">西班牙语</option>
               <option value="auto" data-en="Detect Automatically">自动检测</option>
               <option value="en" data-en="English">英语</option>
               <option value="ja" data-en="Japanese">日语</option>
@@ -372,29 +372,38 @@
                  选择，见 web/brand.js。选项由 brands/ 文件夹里的文件动态生成
                  （见 config.brand_options），这里只保留固定的「不限」一项；
                  下拉获得焦点时会发 refresh_brands 重新扫一遍，不用重启程序 -->
-            <select id="brand-select" title="整场只卖这个牌子时选它：加载该品牌的商品词表。混卖别家货时选「不限」。"
-                    data-en-title="If this stream sells only one brand, choose it to load that brand’s product glossary. For mixed brands, choose Any.">
-              <option value="" data-en="Any (default)">不限（默认）</option>
+            <select id="brand-select" title="仅售一个品牌时选择，混合销售选「不限」"
+                    data-en-title="Choose a brand if the stream sells only one. For mixed brands, choose Any.">
+              <option value="" data-en="Any">不限</option>
             </select>
             <!-- 打开词表文件夹：从大按钮降为下拉旁的图标按钮（访达文件夹图标） -->
             <button id="brands-dir-btn" class="icon-btn" type="button"
-                    title="打开 brands 文件夹，把品牌词表文件放进去" aria-label="打开词表文件夹"
-                    data-en-title="Open the brands folder to add brand glossary files" data-en-aria-label="Open Brands Folder">
+                    title="打开词表文件夹" aria-label="打开词表文件夹"
+                    data-en-title="Open Brands Folder" data-en-aria-label="Open Brands Folder">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"
                    stroke-linejoin="round" aria-hidden="true">
                 <path d="M2 4.6A1.6 1.6 0 0 1 3.6 3h2.6l1.5 1.6h4.7A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 11.4Z"/>
               </svg>
             </button>
           </span>
-          <!-- 空态：说清楚这个下拉是干什么的（以前只写在下拉的悬停提示里，没做过的人
-               看不到），并直接给一个可点的入口，不用先找到旁边那个图标按钮
-               （pm.md #6）。文字按钮复用 #brands-dir-btn 同一个 open_brands_dir 消息 -->
-          <span id="brand-empty-hint" class="brand-hint hidden"
-                data-en-html='If a stream sells only one brand, add that brand’s product glossary to translate product names more accurately. <button id="brand-hint-open" class="brand-hint-link" type="button">Open Brands Folder</button> · Then click the menu. No restart needed.'>
-            整场只卖一个牌子时，放入它的商品词表可提高商品名翻译准确率。
-            <button id="brand-hint-open" class="brand-hint-link" type="button">打开 brands 文件夹</button>
-            · 放好后点一下下拉即可，无需重启
-          </span>
+          <!-- 空态：一个品牌词表都没有时才有的一行，直接给一个可点的入口，不用先找到旁边那个图标按钮（pm.md #6）。
+               「添加」和 #brands-dir-btn 发同一个 open_brands_dir；这个下拉是干什么的、怎么放，点箭头看 -->
+          <div id="brand-empty-hint" class="ln hidden">
+            <div class="ln-head">
+              <span class="lamp" aria-hidden="true"></span>
+              <span class="ln-name" data-en="Brand Glossary">品牌词表</span>
+              <span class="ln-value" data-en="Not set up">未配置</span>
+              <button id="brand-hint-open" class="btn small" type="button" data-en="Add">添加</button>
+              <button id="brand-hint-more" class="dtl-btn" type="button" aria-expanded="false" aria-controls="brand-hint-detail"
+                      aria-label="详情：品牌词表" data-en-aria-label="Details: Brand Glossary"></button>
+            </div>
+            <div id="brand-hint-detail" class="dtl-body hidden">
+              <p data-en="A brand glossary improves product name translation when a stream sells one brand. For mixed brands, choose Any.">品牌词表用于提高商品名的翻译准确率，适用于整场只售一个品牌的直播。混合销售时选「不限」。</p>
+              <p data-en="1. Click Add to open the brands folder.">1. 点「添加」，打开 brands 文件夹。</p>
+              <p data-en="2. Put the brand glossary file in it.">2. 放入品牌词表文件。</p>
+              <p data-en="3. Choose the brand in Brand. No need to reopen the app.">3. 在「本场品牌」中选择该品牌，无需重新打开程序。</p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -468,7 +477,7 @@
           <!-- 弹幕留意（Comment Review）：发现并提醒恶意弹幕（辱骂威胁、说假货骗子要举报、刷屏、引流），
                并按主播记一份关注名单。程序对 TikTok 只读，只提醒，不能删弹幕或禁言。默认收起、永不自动展开；
                直播中首页整块隐藏，直播中要用的（看名单、移出、重新启用）在弹幕栏的「留意」那一页里。
-               卡片上「开启 / 关闭」和「只用规则 · 关注 N 人」（设计 T9，guard.js guardTileDetail） -->
+               卡片上「已开启 / 已关闭」和「仅规则 · 关注 N 人」（设计 T9，guard.js guardTileDetail） -->
           <div id="guard-card" class="tile-card">
             <button id="guard-head" class="tile" type="button" aria-expanded="false" aria-controls="guard-body">
               <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-review"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
@@ -477,16 +486,27 @@
               <span class="tv"><span id="guard-summary" class="tile-line"></span></span>
             </button>
             <div id="guard-body" class="tile-area hidden" role="region" aria-labelledby="guard-tile-name">
-              <label class="watch-toggle-row">
-                <span data-en="Flag comments to review">标出需要留意的弹幕</span>
-                <input type="checkbox" id="guard-toggle" class="toggle-input">
-                <span class="switch" aria-hidden="true"></span>
-              </label>
+              <!-- 「详情」不能放在 <label> 里（开关的读屏名会多念它），所以名称和开关各一个 label -->
+              <div class="watch-toggle-row">
+                <label for="guard-toggle" data-en="Highlight comments to review">标记可疑弹幕</label>
+                <button id="guard-more" class="btn small dtl-btn dtl-word" type="button" aria-expanded="false" aria-controls="guard-detail"
+                        aria-label="详情：弹幕留意" data-en-aria-label="Details: Comment Review" data-en="Details">详情</button>
+                <label>
+                  <input type="checkbox" id="guard-toggle" class="toggle-input">
+                  <span class="switch" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div id="guard-detail" class="dtl-body hidden">
+                <p data-en="Highlights possible insults, threats, flooding and redirects.">标出疑似辱骂、威胁、刷屏和引流的弹幕。</p>
+                <p data-en="Comment Review only points out comments. It can’t delete them or mute viewers.">仅提醒，不会删除弹幕或禁言观众。</p>
+                <p data-en="Weak signals are shown in a lighter color.">弱信号以浅色标记。</p>
+                <p data-en="Viewers matched by @handle only no longer match if they change it.">仅按 @账号匹配的观众，更改账号后不再匹配。</p>
+              </div>
               <div class="guard-field">
                 <label for="guard-backend" data-en="Model review">模型复核</label>
                 <select id="guard-backend">
-                  <option value="none" data-en="None (rules only)">不用模型（只用规则）</option>
-                  <option value="claude" data-en="Claude Haiku 5.5 (cloud)">Claude Haiku 5.5（云端）</option>
+                  <option value="none" data-en="Rules only">仅规则</option>
+                  <option value="claude">Claude Haiku 5.5</option>
                 </select>
               </div>
               <!-- 选了 Claude 而还没有 Claude 密钥时才出现。写进和翻译引擎同一个 Claude 密钥，不切换翻译引擎 -->
@@ -495,16 +515,23 @@
                        placeholder="API 密钥" data-en-placeholder="API key">
                 <button id="guard-key-save" class="btn" type="button" data-en="Save">保存</button>
               </div>
-              <p id="guard-status" class="watch-desc"></p>
-              <p id="guard-privacy" class="watch-how hidden"
-                 data-en="With Claude, comments that need review, plus the same viewer’s previous comment, are sent to Anthropic with numbers, links and @handles masked. Names and accounts aren’t sent.">
-                选 Claude 时，需要复核的弹幕及同一人的前一条（号码、链接、@账号先打码）会发送给 Anthropic；昵称和账号不发送。
-              </p>
-              <p class="watch-how" data-en="The app is read-only. It can’t delete comments or mute viewers.">
-                本程序只读：不能删除弹幕，也不能对观众禁言。
-              </p>
+              <!-- 选了 Claude 才有：发给谁、怎么计费一直露着，发哪几样点「详情」看 -->
+              <div id="guard-privacy" class="hidden">
+                <div class="engine-note">
+                  <span class="engine-note-text" data-en="Some comments are sent to Anthropic, billed by usage">部分弹幕将发送至 Anthropic，按用量计费</span>
+                  <button id="guard-privacy-more" class="btn small dtl-btn dtl-word" type="button" aria-expanded="false" aria-controls="guard-privacy-detail"
+                          aria-label="详情：模型复核" data-en-aria-label="Details: Model review" data-en="Details">详情</button>
+                </div>
+                <div id="guard-privacy-detail" class="dtl-body hidden">
+                  <p data-en="Sent: comments that need review and the same viewer’s previous comment.">发送内容：需要复核的弹幕，以及同一人的前一条。</p>
+                  <p data-en="Numbers, links and @handles are masked first.">号码、链接和 @账号打码后发送。</p>
+                  <p data-en="Names and accounts aren’t sent.">昵称和账号不发送。</p>
+                </div>
+              </div>
+              <!-- 「模型复核」没在正常跑、或本场有没复核的条数时才有的一行，app.js drawGuardStatus 画（判断在 guard.js guardStateRow） -->
+              <div id="guard-status" class="hidden"></div>
               <label class="watch-toggle-row">
-                <span data-en="Also show weak signals (light)">也显示弱信号（浅色）</span>
+                <span data-en="Show weak signals">显示弱信号</span>
                 <input type="checkbox" id="guard-weak" class="toggle-input">
                 <span class="switch" aria-hidden="true"></span>
               </label>
@@ -525,24 +552,34 @@
             <button id="watch-head" class="tile" type="button" aria-expanded="false" aria-controls="watch-body">
               <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-bell"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
               <span id="watch-tile-name" class="tn" data-en="Banned-Term Alerts">违禁词报警</span>
-              <span class="ts"><span id="watch-tile-lamp" class="lamp" aria-hidden="true"></span><span id="watch-mode" class="tile-state" data-en="Off">关闭</span></span>
-              <span class="tv"><span id="watch-state" class="tile-line watch-state" data-en="Checking…">检查中…</span></span>
+              <span class="ts"><span id="watch-tile-lamp" class="lamp" aria-hidden="true"></span><span id="watch-mode" class="tile-state" data-en="Off">已关闭</span></span>
+              <span class="tv"><span id="watch-state" class="tile-line watch-state" data-en="Checking…">检查中</span></span>
             </button>
             <div id="watch-body" class="tile-area hidden" role="region" aria-labelledby="watch-tile-name">
               <!-- 违禁词报警模式：默认关闭。关闭时命中仍会记入审计（不会漏），
                    只是不弹窗、不通知——开不开只影响「要不要报警」，不影响「要不要记」 -->
               <label class="watch-toggle-row">
-                <span data-en="Show alert on match">命中时弹出报警</span>
+                <span data-en="Alert on match">命中时报警</span>
                 <!-- 真复选框留着（id 与 change 事件不变），视觉上藏起来，由后面的 .switch 画成开关 -->
                 <input type="checkbox" id="alerts-toggle" class="toggle-input">
                 <span class="switch" aria-hidden="true"></span>
               </label>
-              <p id="watch-desc" class="watch-desc"></p>
-              <p class="watch-how"
-                 data-en-html="Edit <code>banned_terms.txt</code> in the app folder, one word or phrase per line. Save, then click Stop and Start to apply. Exact matches show a red line at the top of the window. Other matches appear in the Banned-Term Alerts panel.">
-                编辑项目文件夹里的 <code>banned_terms.txt</code>，一行一个词或短语，
-                保存后点「停止」再「开始翻译」即可生效。精确命中会在窗口顶部显示红色提示，其他命中在违禁词报警面板里。
-              </p>
+              <!-- 词表有几条、一条都没有时不会报警（红点）：app.js renderWatchlist 填。词表在哪、怎么改，点「详情」看 -->
+              <div id="watch-list-row" class="ln">
+                <div class="ln-head">
+                  <span id="watch-list-lamp" class="lamp" aria-hidden="true"></span>
+                  <span class="ln-name"><span data-en="Banned-Term List">违禁词表</span><span id="watch-list-sr" class="sr-only"></span></span>
+                  <span id="watch-list-value" class="ln-value" data-en="Checking…">检查中</span>
+                  <button id="watch-list-more" class="btn small dtl-btn dtl-word" type="button" aria-expanded="false" aria-controls="watch-list-detail"
+                          aria-label="详情：违禁词表" data-en-aria-label="Details: Banned-Term List" data-en="Details">详情</button>
+                </div>
+                <div id="watch-list-detail" class="dtl-body hidden">
+                  <p data-en="File: banned_terms.txt in the app folder, one word or phrase per line.">词表文件：程序文件夹中的 banned_terms.txt，每行一个词或短语。</p>
+                  <p data-en="Changes apply the next time you click Start.">修改后，下次点「开始翻译」时生效。</p>
+                  <p data-en="Exact matches appear at the top of the window. Other matches appear in the Banned-Term Alerts panel.">精确命中显示在窗口顶部，其他命中显示在「违禁词报警」面板。</p>
+                  <p data-en="Matches are still logged when alerts are off.">报警关闭时，命中仍会记录。</p>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1074,9 +1111,9 @@
         </div>
         <div class="switch-row secondary">
           <label data-en="Brand ">本场品牌
-            <select id="switch-brand-select" title="整场只卖这个牌子时选它：加载该品牌的商品词表。混卖别家货时选「不限」。"
-                    data-en-title="If this stream sells only one brand, choose it to load that brand’s product glossary. For mixed brands, choose Any.">
-              <option value="" data-en="Any (default)">不限（默认）</option>
+            <select id="switch-brand-select" title="仅售一个品牌时选择，混合销售选「不限」"
+                    data-en-title="Choose a brand if the stream sells only one. For mixed brands, choose Any.">
+              <option value="" data-en="Any">不限</option>
             </select>
           </label>
         </div>

@@ -417,7 +417,7 @@ def test_picking_a_missing_local_model_while_idle_downloads_then_switches(
     p = run(scenario())
     assert state["pulls"] == [HYMT2_LARGE]
     assert p.translator is new and old.closed and p._engine_pending is None
-    assert any("本地翻译已就绪" in m["detail"] for m in p.server.of("status"))
+    assert any(m["detail"] == "本地翻译可用" for m in p.server.of("status"))
 
 
 def test_ollama_errors_in_a_row_are_reported_once_until_a_success(monkeypatch, tmp_path):
@@ -826,7 +826,7 @@ def test_no_model_download_while_live_and_it_runs_after_the_session(ollama, tmp_
     deferred = [m["text"] for m in p.server.of("notice") if "停止后自动下载" in m["text"]]
     assert len(deferred) == 1 and "Hy-MT2 1.8B" in plain(deferred[0])
     assert [r["state"] for r in rows(session_audit, "model_pull")] == ["deferred"]
-    assert any("本地翻译已就绪" in m["detail"] for m in p.server.of("status"))
+    assert any(m["detail"] == "本地翻译可用" for m in p.server.of("status"))
 
 
 def test_a_download_already_running_is_left_alone_and_noted_in_the_session(ollama, tmp_path):

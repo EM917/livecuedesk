@@ -60,14 +60,14 @@ test("值不是字符串（settings 被手改过）时按不限处理", () => {
 test("固定第一项是不限，其余按 brand_options 顺序追加", () => {
   assert.deepEqual(
     buildBrandOptionList([{ id: "acme", name: "ACME 严选" }, { id: "zeta", name: "zeta" }]),
-    [{ value: "", label: "不限（默认）" },
+    [{ value: "", label: "不限" },
      { value: "acme", label: "ACME 严选" },
      { value: "zeta", label: "zeta" }]);
 });
 
 test("条目没写 name 就用 id 当显示名", () => {
   assert.deepEqual(buildBrandOptionList([{ id: "acme" }]),
-    [{ value: "", label: "不限（默认）" }, { value: "acme", label: "acme" }]);
+    [{ value: "", label: "不限" }, { value: "acme", label: "acme" }]);
 });
 
 test("半成品条目（缺 id、id 不是字符串）跳过，不搞坏整个列表", () => {
@@ -75,18 +75,18 @@ test("半成品条目（缺 id、id 不是字符串）跳过，不搞坏整个�
     buildBrandOptionList([{ name: "没有 id" }, { id: 7, name: "id 不是字符串" },
                           { id: "", name: "空 id" }, null, "not an object",
                           { id: "acme", name: "ACME 严选" }]),
-    [{ value: "", label: "不限（默认）" }, { value: "acme", label: "ACME 严选" }]);
+    [{ value: "", label: "不限" }, { value: "acme", label: "ACME 严选" }]);
 });
 
 test("brand_options 不是数组（缺失、类型不对）时只剩不限", () => {
-  assert.deepEqual(buildBrandOptionList(undefined), [{ value: "", label: "不限（默认）" }]);
-  assert.deepEqual(buildBrandOptionList(null), [{ value: "", label: "不限（默认）" }]);
-  assert.deepEqual(buildBrandOptionList("not an array"), [{ value: "", label: "不限（默认）" }]);
+  assert.deepEqual(buildBrandOptionList(undefined), [{ value: "", label: "不限" }]);
+  assert.deepEqual(buildBrandOptionList(null), [{ value: "", label: "不限" }]);
+  assert.deepEqual(buildBrandOptionList("not an array"), [{ value: "", label: "不限" }]);
 });
 
 // ---- resolveSelectedBrand：重建选项后该保留哪个选中值 ----
 
-const acmeOptions = [{ value: "", label: "不限（默认）" }, { value: "acme", label: "ACME 严选" }];
+const acmeOptions = [{ value: "", label: "不限" }, { value: "acme", label: "ACME 严选" }];
 
 test("当前值仍在新列表里：原样保留", () => {
   assert.equal(resolveSelectedBrand("acme", acmeOptions), "acme");

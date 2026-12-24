@@ -189,7 +189,7 @@
   // 违禁词警示：默认关闭（负责人明确要求，见 CLAUDE.md），实际值以后端 hello/
   // alert_mode 广播为准；本地只在用户没点过开关、也还没收到后端值之前用这个默认。
   var alertsEnabled = false;
-  var watchlistCount = 0;   // 最近一次 renderWatchlist 报的词表条数，watchSummary（settings-rows.js）据此算 desc
+  var watchlistCount = 0;   // 最近一次 renderWatchlist 报的词表条数，watchSummary（settings-rows.js）据此算摘要
   // Object.create(null)：commentById 的键直接取自服务端转发的弹幕 id（最终来自
   // TikTok 页面上任意脚本可控的 viewer_comments.items[].id），普通字面量 {} 遇到
   // "__proto__" 这个键时会触发 Object.prototype 的存取器而不是新增普通键，
@@ -215,7 +215,9 @@
   var shareLiveNote = document.getElementById("share-live-note");
   var incidentBar = document.getElementById("incident-bar");
   var watchState = document.getElementById("watch-state");
-  var watchDesc = document.getElementById("watch-desc");
+  var watchListLamp = document.getElementById("watch-list-lamp");
+  var watchListSr = document.getElementById("watch-list-sr");
+  var watchListValue = document.getElementById("watch-list-value");
   var alertsToggle = document.getElementById("alerts-toggle");
   var alertModeTag = document.getElementById("alert-mode-tag");
   var activeBrandTag = document.getElementById("active-brand-tag");
@@ -716,8 +718,7 @@
   }
   function openBrandsDir() { send({ type: "open_brands_dir" }); }
   if (brandsDirBtn) brandsDirBtn.addEventListener("click", openBrandsDir);
-  // 空态里那句话末尾的「打开 brands 文件夹」文字按钮：同一个消息，跟旁边的
-  // 文件夹图标按钮是两个入口、一个动作（pm.md #6）
+  // 「品牌词表 未配置」那一行的「添加」：同一个消息，跟旁边的文件夹图标按钮是两个入口、一个动作（pm.md #6）
   var brandHintOpenBtn = document.getElementById("brand-hint-open");
   if (brandHintOpenBtn) brandHintOpenBtn.addEventListener("click", openBrandsDir);
   // savedRoom 的回填放在这里（brandState 已声明）：同步记一下主播名，
@@ -3169,9 +3170,9 @@
     paintCommentHead();
   }
 
-  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「评论流已连接 · 只用规则」），收起写「评论流状态 · 新 N 条」
+  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「评论流已连接 · 仅规则」），收起写「评论流状态 · 新 N 条」
   // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
-  // 留意方式的几个词是 guard.js guardSummary 已有的（只用规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
+  // 留意方式的几个词是 guard.js guardSummary 已有的（仅规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
   // 的整句，放不下省略号，完整的在 title 里
   var commentHeadState = document.getElementById("comment-head-state");
   var commentLamp = document.getElementById("comment-lamp");
@@ -3181,7 +3182,7 @@
   var commentsNewWhileCollapsed = 0;     // 弹幕格收着期间新来了几条（renderComment 数，展开、清空、重连时清零）
   function guardHeadText(st) {
     if (!st || !st.status) return "";
-    if (st.status === "rules") return L("只用规则", "Rules only");
+    if (st.status === "rules") return L("仅规则", "Rules only");
     if (st.status === "claude") return L("规则 + Claude", "Rules + Claude");
     var cap = guardCapsule(st);
     return cap ? cap.text : "";
@@ -3590,7 +3591,7 @@
   // 一张默认收起的卡片；直播中首页整块隐藏，所以直播中要用的（看名单、移出、重新启用）都在抽屉里。
   // 手机同看页上没有这些（用户决定 8）：后端不发，手机页也不加载 guard.js。
   var GUARD_SEEN_KEY = "guardSeenTs";
-  var REENABLE_WAIT_NOTE = L("识别稳定追上 60 秒后可用", "Available after speech recognition has kept up for 60 sec");
+  var REENABLE_WAIT_NOTE = L("识别跟上直播满 60 秒后可用", "Available after speech recognition has kept up for 60 sec");
   var GUARD_BAR_GAP_MS = 1000;                 // 顶部条每秒最多重画 1 次：冲场时只是数字在变
   var guardState = null;                       // config.guard_state；老后端没有，整个功能就不出现
   var guardEvents = Object.create(null);       // 事件 id -> 事件（config.guard_events + guard_event）
@@ -3876,6 +3877,27 @@
     if (focusAt) guardRestoreFocus(focusAt);
   }
 
+  // 展开区「模型复核」那一行（guard.js guardStateRow 说画不画、写什么）。字没变就不重画：选着的字、键盘焦点不被打断
+  var guardStatusDrawn = "";
+  function drawGuardStatus(st) {
+    var row = guardStateRow(st), drawn = JSON.stringify(row);
+    if (drawn === guardStatusDrawn) return;
+    guardStatusDrawn = drawn;
+    guardStatusEl.classList.toggle("hidden", !row);
+    details.keepFocus(function () {
+      guardStatusEl.textContent = "";
+      if (!row) return;
+      var body = null, more = null;
+      if (row.detail.length) {
+        body = document.createElement("div");
+        body.textContent = row.detail.join("\n");
+        more = details.attach({ key: "set:guard-status", name: row.name, word: L("详情", "Details"), body: body, sig: st.status });
+      }
+      guardStatusEl.appendChild(statusLine(document, { tone: row.tone, name: row.name, sr: SC_LEVEL_SR_TEXT[row.tone],
+                                                      value: row.value, more: more, body: body }));
+    });
+  }
+
   function syncGuardSettings() {
     if (!guardCard) return;
     var st = guardState;
@@ -3884,15 +3906,14 @@
     if (wasShown !== !!st) syncTiles();                // 卡片多了、少了一张：重排第几张（正开着它时悄悄收起）
     if (!st) return;
     var nMarked = Object.keys(guardMarked).length;
-    // 卡片上：开关的「开启 / 关闭」、下面「只用规则 · 关注 N 人」（设计 T9）
-    paintTile(guardHead, guardTileLamp, guardTileState, st.enabled ? "on" : "", st.enabled ? L("开启", "On") : L("关闭", "Off"));
+    // 卡片上：开关的「已开启 / 已关闭」、下面「仅规则 · 关注 N 人」（设计 T9）
+    paintTile(guardHead, guardTileLamp, guardTileState, st.enabled ? "on" : "", st.enabled ? L("已开启", "On") : L("已关闭", "Off"));
     guardSummaryEl.textContent = guardTileDetail(st, nMarked);
     guardToggle.checked = !!st.enabled;
     guardToggle.disabled = st.status === "env_off" || commandsLocked();     // 应急开关关着：设置里改不动
     guardBackendSel.value = st.backend === "claude" ? "claude" : "none";
     guardWeak.checked = !!st.weak;
-    var statusText = guardStateText(st), unrev = guardUnreviewedText(st);
-    guardStatusEl.textContent = unrev ? statusText + " " + unrev : statusText;
+    drawGuardStatus(st);
     syncGuardKeyRow();
     guardFillHeading(document, guardMarkedHeading, st.streamer || "");
     guardRenderMarked(document, guardMarkedList, guardMarked, guardCtx());
@@ -3904,7 +3925,7 @@
   function syncGuardKeyRow() {
     var claude = guardBackendSel.value === "claude";
     guardKeyRow.classList.toggle("hidden", !(claude && !(engineKeys && engineKeys.ANTHROPIC_API_KEY)));
-    // 「需要复核的弹幕会发给 Anthropic」：复核根本发不出去的状态不说——prompt_missing（读不到提示词）；
+    // 「部分弹幕将发送至 Anthropic」（连同它的详情）：复核根本发不出去的状态不说——prompt_missing（读不到提示词）；
     // no_review 是老版本后端发的（现在的后端没有密钥时发 no_key，那时这句话照说：填了密钥就会发）
     var nothingSent = guardState && (guardState.status === "no_review" || guardState.status === "prompt_missing");
     guardPrivacy.classList.toggle("hidden", !claude || !!nothingSent);
@@ -5530,11 +5551,10 @@
   function setAlertsEnabled(on) {
     alertsEnabled = !!on;
     if (alertsToggle) alertsToggle.checked = alertsEnabled;
-    // 统一叫「报警」：这一行摘要「开启/关闭 · 词表 N 条」，跟卡片名称
+    // 统一叫「报警」：这一行摘要「已开启/已关闭 · N 个词条」，跟卡片名称
     // 「违禁词报警」、顶栏标签「报警开」用同一个词，不再是「警示」（pm.md #7）
     var sum = watchSummary(alertsEnabled, watchlistCount);
     if (watchMode) watchMode.textContent = sum.mode;
-    if (watchDesc) watchDesc.textContent = sum.desc;
     // 首页「违禁词报警」卡片的灯：开着绿、关着空心（字是上面的 #watch-mode）
     paintTile(watchHead, watchTileLamp, null, alertsEnabled ? "on" : "", null);
     updateAlertModeTag();
@@ -5866,9 +5886,7 @@
     }
   }
 
-  // 词表状态、开关状态搭配出来的说明句由 watchSummary（settings-rows.js）统一算，
-  // count<=0 时的「未配置」文案跟开关状态无关——没有词就永远不会命中，这句话
-  // 本身已经说清楚了，watchSummary 内部已经处理了这条分支，这里不用再分两路写。
+  // 词表条数由 watchSummary（settings-rows.js）统一算成字，跟开关状态无关——没有词就永远不会命中
   function renderWatchlist(msg) {
     if (!watchState) return;
     watchlistCount = msg.count || 0;
@@ -5877,7 +5895,11 @@
     // 发现），继续写这两个类只是死代码（engineer.md #7）
     var sum = watchSummary(alertsEnabled, watchlistCount);
     watchState.textContent = sum.state;
-    if (watchDesc) watchDesc.textContent = sum.desc;
+    // 展开区「违禁词表」那一行：一条能用的都没有就是红点，写明不会报警
+    var tone = sum.configured ? "on" : "fail";
+    if (watchListValue) watchListValue.textContent = sum.list;
+    if (watchListLamp) watchListLamp.className = "lamp " + tone;
+    if (watchListSr) watchListSr.textContent = SC_LEVEL_SR_TEXT[tone] || "";
     paintAlertHead();         // 违禁词报警那一格的「开启 · 词表 N 条」
   }
 
@@ -6476,6 +6498,11 @@
     none: { main: L("仅显示原文", "Original text only"), detail: [] }
   };
   if (engineMore && engineDetail) details.attach({ key: "set:engine", btn: engineMore, body: engineDetail });
+  // 设置里详情的字固定、写在 index.html 里的几对：品牌词表、弹幕留意、发给 Anthropic 的内容、违禁词表
+  [["set:brand", "brand-hint"], ["set:guard", "guard"], ["set:guard-privacy", "guard-privacy"], ["set:watch", "watch-list"]].forEach(function (pair) {
+    var btn = document.getElementById(pair[1] + "-more"), body = document.getElementById(pair[1] + "-detail");
+    if (btn && body) details.attach({ key: pair[0], btn: btn, body: body });
+  });
   var engineUsageNote = "";   // DeepL 用量那一行（engineSummary 的 usageNote），没有是空串
   var engineKeys = {};
   var engineWorkspaceId = "";   // 在用的 Claude 工作区 ID（不是密钥，服务端照原样给；没填是空串）

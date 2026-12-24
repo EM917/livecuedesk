@@ -123,14 +123,14 @@ def test_provisioning_progress_is_a_notice_while_a_stream_is_live(monkeypatch, t
 
     async def scenario():
         p._stream_task = asyncio.ensure_future(asyncio.Event().wait())
-        await p._provision_note("正在下载本地翻译模型：50%")
+        await p._provision_note("正在下载翻译模型… 50%")
         p._stream_task.cancel()
         p._stream_task = None
-        await p._provision_note("本地翻译已就绪")
+        await p._provision_note("本地翻译可用")
 
     run(scenario())
-    assert server.statuses == [("idle", "本地翻译已就绪")]
-    assert server.broadcasts == [{"type": "notice", "text": "正在下载本地翻译模型：50%"}]
+    assert server.statuses == [("idle", "本地翻译可用")]
+    assert server.broadcasts == [{"type": "notice", "text": "正在下载翻译模型… 50%"}]
 
 
 # ---- #3 停止超时放手后，弹幕子进程也要停 ---------------------------------------

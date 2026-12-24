@@ -367,7 +367,7 @@ def test_heal_starts_provisioning_once_when_ollama_is_down(world):
     run(scenario())
     assert kicked == [1]
     notices = [m for m in p.server.broadcasts if m.get("type") == "notice"]
-    assert notices and "正在自动启动" in notices[0]["text"]
+    assert [m["text"] for m in notices] == ["正在启动本地翻译…"]
 
 
 def test_heal_does_nothing_when_ollama_is_up_or_engine_is_cloud(world):

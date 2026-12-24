@@ -286,7 +286,7 @@ test("桌面：状态胶囊、本场品牌、品牌下拉——只把名字那�
 
   for (const id of ["brand-select", "switch-brand-select"]) {
     const opts = page.el(id).options.map((o) => [o.textContent, kind(o)]);
-    assert.deepEqual(opts, [["不限（默认）", null], ["中文品牌", "name"]], id);
+    assert.deepEqual(opts, [["不限", null], ["中文品牌", "name"]], id);
   }
 });
 
@@ -441,8 +441,8 @@ test("桌面：弹幕留意——昵称、账号是名字，原文、译文、�
   assert.deepEqual(nameTexts(page.el("guard-marked-heading")), ["@luna_demo"]);
   assert.equal(page.el("guard-marked-heading").textContent, "关注名单 · @luna_demo");
   // 原来整句「开启 · 只用规则 · 关注 1 人」在行右边的摘要里：第三步起开关在卡片状态字上，其余在卡片第二行
-  assert.equal(page.el("guard-tile-state").textContent, "开启");
-  assert.equal(page.el("guard-summary").textContent, "只用规则 · 关注 1 人");
+  assert.equal(page.el("guard-tile-state").textContent, "已开启");
+  assert.equal(page.el("guard-summary").textContent, "仅规则 · 关注 1 人");
 });
 
 // ---- 3. 手机 viewer.js ------------------------------------------------------------------------
@@ -580,7 +580,7 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
     ["中文品牌", "李四", "王五", "治愈", "大家好", "你们好", "这是奇迹", "这能治愈", "全部免费", "多少钱", "好看"],
     [["翻译中…", /div\.trans$/], ["翻译中…", /div\.alert-zh$/], ["翻译中…", /div\.cmt-zh$/],
      ["译文失败（超时）——请看下面的原话", /div\.alert-zh$/],
-     ["直播中", /span#status-text/], ["品牌 · 中文品牌", /#active-brand-tag\.active-brand-tag @title$/, "withName"], ["品牌 · 中文品牌", /#stage-brand\.stage-brand @title$/, "withName"], ["不限（默认）", /option$/],
+     ["直播中", /span#status-text/], ["品牌 · 中文品牌", /#active-brand-tag\.active-brand-tag @title$/, "withName"], ["品牌 · 中文品牌", /#stage-brand\.stage-brand @title$/, "withName"], ["不限", /option$/],
      ["（当前）", /button\.recent-chip > span$/], ["早于 30 天的会话审计日志（3 个文件）", /span\.disk-name$/],
      ["识别音频片段（4 段，不含本场）", /span\.disk-name$/],
      ["点击开始翻译 @maria.ventas", /button\.recent-chip @title$/],

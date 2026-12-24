@@ -157,7 +157,6 @@ UI_NAMES = {
     "更新说明": "Release Notes",
     "重译": "Retranslate",
     "不限": "Any",
-    "不限（默认）": "Any (default)",
     # 「设置」→ Settings 一项去掉：首页的「设置」分组没了（模块卡片 + 「记录与系统」），
     # 句子里也不许再写它（tests/test_ui_wording.py 的旧路径那几条钉着）
     "翻译引擎": "Translation Engine",
@@ -191,7 +190,7 @@ UI_NAMES = {
     "最近直播间": "Recent Streams",
     "本场品牌": "Brand",
     "打开词表文件夹": "Open Brands Folder",
-    "打开 brands 文件夹": "Open Brands Folder",
+    "添加": "Add",
     "打开闪购助手": "Open Flash Sale Helper",
     # 「完全磁盘访问权限」那几步旁边的按钮（browser_login.FDA_BUTTON_LABELS，只在 macOS 上有）
     "打开完全磁盘访问设置": "Open Full Disk Access Settings",
@@ -261,6 +260,7 @@ SAME_ZH_DIFFERENT_EN = {
             "中文的简称和全称本来就是同一个词",
     "闪购": "全称读作 Flash Sale；状态条上那颗小格的简称读作 Flash（只此一处，tests/flash-button.test.mjs 钉着）。"
             "中文的简称和全称本来就是同一个词",
+    "已关闭": "状态词读作 Off；自检「观众弹幕留意」那一行的整句读作 Turned off（审计和终端记的是它，不跟着界面换）",
     "违禁词报警": "功能名和按钮、标题读作 Banned-Term Alerts（Title Case）；首页小结卡片和每场回顾里的行名读作 "
                   "Banned-term alerts（句首大写，和同一排的 Length / Heard / Interruptions 一个写法，"
                   "tests/recap.en.test.mjs 钉着）。中文是同一个词，只有英文的大小写写法不同（2026-12-18 设计把行名的中文"

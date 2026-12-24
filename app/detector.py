@@ -264,6 +264,7 @@ class BannedTermDetector:
                 self._warn(line, raw, "trailing_comment", _COMMENT_ADVICE, loaded=True)
         self._window = deque()      # [(ts, normalized_text)]
         self._last_hit = {}         # term.raw -> ts，命中冷却，避免刷屏
+        self._last_ts = None        # 上一段的 ts，见 _follow_clock
 
     def reset_state(self):
         """换直播间时清空滑动窗口与命中冷却（词表保留）。
@@ -273,6 +274,19 @@ class BannedTermDetector:
         证据失真。"""
         self._window.clear()
         self._last_hit.clear()
+        self._last_ts = None
+
+    def _follow_clock(self, ts):
+        """ts 比上一段还小，就是电脑时间往回拨了（改时间、联网对时）。不管的话，冷却和窗口都停在原来那一刻：
+        拨回一小时，刚报过的词一小时里再说也不报，旧文字也一直留在窗口里。
+
+        冷却全部清掉：不知道实际过了多久，宁可多报一次。窗口里的文字跟着往回挪，不清：正好被切成两段的词
+        还要接得上。"""
+        last, self._last_ts = self._last_ts, ts
+        if last is None or ts >= last:
+            return
+        self._last_hit.clear()
+        self._window = deque((then - (last - ts), chunk) for then, chunk in self._window)
 
     def _warn(self, line, raw, reason, text, loaded):
         # 英文把行号挪到词条后面：“re:é” (line 3) never matches: …；没有行号时就是 “re:é” never …
@@ -308,6 +322,7 @@ class BannedTermDetector:
         if not self.enabled:
             return []
         ts = time.time() if ts is None else ts
+        self._follow_clock(ts)
         norm = normalize(text)
         if norm:
             self._window.append((ts, norm))

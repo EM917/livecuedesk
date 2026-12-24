@@ -4,6 +4,8 @@ NUMBERS、MISSED、BLOCKED 是没看过代码的人写的对照句，全是编�
 正确 174 句误拦 14（其中 5 句是原来那条规则拦的），改错 172 句拦下 145；只有原来那条规则时，改错的一句也拦不下。
 照着结果补过规则，这份语料从此不再是盲的，下次要另写。
 """
+import random
+
 import pytest
 
 from app.comments import implausible_reason
@@ -467,6 +469,17 @@ LENGTHS = [
     ("O forno leva 1 hora e 30 minutos.", "烤箱要一个半小时。", True),
     ("Son 2 meses y 15 días de garantía.", "质保两个半月。", True),
     ("Son 1 mes y 2 semanas de garantía.", "质保一个半月。", True),
+    ("La pila aguanta 1 hora y 30 minutos.", "电池能用90分钟。", True),
+    ("La pila aguanta 1 hora y 30 minutos.", "电池能用1.5小时。", True),
+    ("La pila aguanta 1 hora 15 minutos.", "电池能用75分钟。", True),
+    ("La pila aguanta 1 hora y 30 minutos, 90 pesos.", "电池能用90分钟，90比索。", True),
+    ("La pila aguanta 1 hora 15 minutos.", "电池能用85分钟。", False),
+    ("La pila aguanta 1 hora y 30 minutos.", "电池能用80分钟。", False),
+    ("La pila aguanta 2 horas y 30 minutos.", "电池能用90分钟。", False),
+    ("La maceta llega en 6 semanas.", "花盆一个半月到。", True),
+    ("La maceta llega en 8 semanas.", "花盆两个月到。", True),
+    ("La maceta llega en 6 semanas.", "花盆两个月到。", False),
+    ("La maceta llega en 1 semana.", "花盆一个月到。", False),
     ("La pila aguanta 1 hora y 30 minutos.", "电池能用两个半小时。", False),
     ("La pila aguanta 1 hora y 30 minutos.", "电池能用一个半月。", False),
     ("La pila aguanta 2 horas y 30 minutos.", "电池能用一个半小时。", False),
@@ -494,6 +507,10 @@ LENGTHS = [
     ("La manguera de 15 metros 20 dólares.", "水管长15.2米。", False),
     ("La cortina de 5 metros con 20% de descuento.", "5.2米的窗帘。", False),
     ("Llevas 2 metros y 30 piezas.", "给你2.3米。", False),
+    ("De 1 metro 60 a 1 metro 80.", "从一米六到一米八。", True),
+    ("De un metro 60 hasta un metro 80.", "从一米六到一米八。", True),
+    ("De 1 metro 60 a 1 metro 80.", "从一米六到一米九。", False),
+    ("De 1 metro 60 a 1 metro 80.", "从一米五到一米八。", False),
     ("Mide 1 metro 60 y trae 4 cajones.", "高一米六，有四个抽屉。", True),
     ("Mide 1 metro 60 y trae 6 cajones.", "高一米六，有六个抽屉。", True),
     ("Mide 1 metro 60 y trae 4 cajones.", "高一米六，有六个抽屉。", False),
@@ -504,6 +521,33 @@ LENGTHS = [
 @pytest.mark.parametrize("source, out, right", LENGTHS)
 def test_the_same_length_said_another_way(source, out, right):
     assert looks_fabricated(source, out, "zh-CN") is not right
+
+
+@pytest.mark.parametrize("source, out, target, right", [
+    ("La pila aguanta 1 hora y 30 minutos.", "The battery lasts 90 minutes.", "en", True),
+    ("La pila aguanta 1 hora y 30 minutos.", "The battery lasts 80 minutes.", "en", False),
+    ("The battery lasts 1 hour and 15 minutes.", "La pila aguanta 75 minutos.", "es", True),
+    # 原文已经写了「个半」，后面还有一个数
+    ("直播1个半小时，还有30分钟", "直播1個半小時，還有30分鐘", "zh-TW", True),
+    ("直播1个半小时，3件", "直播1個半小時，3件", "zh-TW", True),
+    ("直播1个半小时，3件", "直播1個半小時，8件", "zh-TW", False),
+])
+def test_an_hour_and_some_minutes_said_as_one_number(source, out, target, right):
+    assert looks_fabricated(source, out, target) is not right
+
+
+def test_no_mix_of_numbers_and_units_makes_the_check_fail():
+    """数字检查一报错，这一句的译文就出不来。拿几种写法的数和单位随便拼，只要求答得出来。"""
+    amounts = "1 2 30 1.350 9,90 1/2 7:30 50% 1个半 两个半 半 1万2 mil medio dos".split()
+    units = "hora horas minutos h 小时 分钟 月 semanas días metro cm 米 件 pesos 块 毛 k dozen 분".split()
+    pick = random.Random(7)
+
+    def line():
+        return pick.choice((" y ", " ", "，还有", " a ", ", ")).join(
+            pick.choice(amounts) + pick.choice(("", " ")) + pick.choice(units) for _ in range(pick.randint(1, 3)))
+    for n in range(600):
+        source, out = line(), line()
+        assert numbers_mismatch(source, out, ("zh-TW", "en", "ja")[n % 3]) in (True, False), (source, out)
 
 
 @pytest.mark.parametrize("out, right", [("The lamp is 1.6 meters tall.", True), ("The lamp is 1.7 meters tall.", False)])

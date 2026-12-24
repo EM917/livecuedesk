@@ -138,7 +138,8 @@ _AND_A_HALF_UNITS = re.compile(r"^\s?[个個]半(?=小时|小時|钟头|鐘頭|�
 _THEN_THE_REST = re.compile(r"^ ?(?:(?:y|e|and|con|et|und|,) )?$")                       # 1 hora y 30 minutos
 _METRES_BETWEEN = re.compile(r"^ ?(?:metros?|m) (?:con |y )?$")                          # 1 metro 60 = 一米六
 # 零头后面到此为止才算：2 metros 50 pesos、5 metros con 20% 的后一个数是另一回事
-_REST_ENDS = re.compile(r"^ ?(?:cm\b|centimetros?\b|de (?:alto|altura|ancho|largo|estatura|fondo)\b|y\b|[,;:!?)]|\.(?!\d)|$)")
+_REST_ENDS = re.compile(r"^ ?(?:cm\b|centimetros?\b|de (?:alto|altura|ancho|largo|estatura|fondo)\b|y\b|"
+                        r"(?:a|hasta) (?:\d+|un) ?(?:metros?|m)\b|[,;:!?)]|\.(?!\d)|$)")
 # 没写数字的时长：a week、half an hour（只在译文里找）
 _BARE_DURATIONS = {
     "en": ((re.compile(r"\bhalf (?:an )?hour|\bhalf hour"), 30), (re.compile(r"\bquarter (?:of an )?hour"), 15),
@@ -331,7 +332,7 @@ def _digit_mentions(text):
         else:
             after = _AFTER.match(text, end)
             word = after.group(1) if after else ""
-            word = re.sub(r"(?<=[a-z])[\u3400-\u9fff].*", "", word)          # 2k单、162.6k了
+            word = re.sub(r"(?<=[a-z])[\u3400-\u9fff].*", "", word)          # 2k单、87.3k了
             scale = _SCALES.get(word)
             if scale is None:
                 # 泰语不分词：5พันบาท 的单位后面直接跟着别的字
@@ -343,7 +344,7 @@ def _digit_mentions(text):
                 if word == "k":
                     values |= {v for v in raw if v in _CARATS}
                     if re.search(r"[a-z]$", text[:m.start()]) or text[after.start(1) + 1:after.start(1) + 2].isdigit():
-                        values |= raw               # D3K、D3 K2 是型号，不是三千
+                        values |= raw               # F7K、F7 K4 是型号，不是七千
                 end = after.start(1) + len(word)
             elif word in _MAYBE_SCALES:
                 values = values | {v * _MAYBE_SCALES[word] for v in values}
@@ -537,7 +538,7 @@ def _zh_other_date(src, out):
 def _zh_other_length(src, out, needed, offered):
     """6 meses → 六年：数没变，时间单位换了。同一个数在两边都只当时长用时才判。"""
     for m, following in zip(needed, needed[1:] + [None]):
-        span = _whole_minutes(m, following, src)
+        span = _minutes(m, src) | _joined_minutes(m, following, src)      # 译文可能只说了前一半，60 也算
         twins = [o for o in offered if _same(o.values, m.values)]
         if span and twins and all(_minutes(o, out) and not _same_time(span, _minutes(o, out)) for o in twins) \
                 and not any(_same_time(span, _minutes(o, out)) for o in offered):
@@ -546,7 +547,7 @@ def _zh_other_length(src, out, needed, offered):
 
 
 def _zh_written_apart(needed, src, offered):
-    """识别把一个数拆开写（5 44、58, 44、9 9 9），译文拼成了一个（544、58.44、9.99）：拼得上的那几个原文数和译文数。"""
+    """识别把一个数拆开写（6 18、19, 99、4 4 4），译文拼成了一个（618、19.99、4.44）：拼得上的那几个原文数和译文数。"""
     used, told = [], []
     group = []
     for m in needed + [None]:
@@ -803,27 +804,28 @@ def _minutes(m, text):
     for size, pattern in _DURATIONS:
         if pattern.match(after):
             out = {v * size for v in values}
-            if size == 10080:                     # 西语里 8 días 是一周、15 días 是两周
-                out |= {v * size + 1440 for v in values}
+            if size == 10080:                     # 西语里 8 días 是一周、15 días 是两周；四周也说成一个月
+                out |= {v * size + 1440 for v in values} | {v * 10800 for v in values}
             return out
     return set()
 
 
-def _whole_minutes(m, following, text):
-    """这个数起头的一段时间：1 hora y 30 minutos 是 90 分钟；译文可能只说了前一半，60 也算。"""
+def _joined_minutes(m, following, text):
+    """这个数和后一个数合起来的一段时间：1 hora y 30 minutos 是 90 分钟。不是这种写法就是空集。"""
     span = _minutes(m, text)
     if not span or following is None:
-        return span
-    size, unit = next((size, unit) for size, unit in ((s, p.match(text[m.end:])) for s, p in _DURATIONS) if unit)
-    if not _THEN_THE_REST.match(text[m.end + unit.end():following.start]):
-        return span
+        return set()
+    size, unit = next(((size, unit) for size, unit in ((s, p.match(text[m.end:])) for s, p in _DURATIONS) if unit),
+                      (0, None))
+    if unit is None or not _THEN_THE_REST.match(text[m.end + unit.end():following.start]):
+        return set()                              # 1个半小时：半已经算进去了，后面的数是另一回事
     rest = _minutes(following, text)
     if not rest and _REST_ENDS.match(text[following.end:]):
         if following.digits == "fraction":                                        # 2 horas 1/2
             rest = {v * size for v in following.values}
         elif size == 60:                                                          # 1 hora y 30
             rest = {v for v in following.values if 10 <= v < 60}
-    return span | {a + b for a in span for b in rest if b < size}
+    return {a + b for a in span for b in rest if b < size}
 
 
 def _metres(before, m, text):
@@ -1089,8 +1091,15 @@ def numbers_mismatch(source, translated, target):
                 explained += list(c.values | d.values)
 
     apart = []
+    for a, b in zip(needed, needed[1:]):          # 1 hora y 30 minutos → 90分钟、1.5小时
+        span = _joined_minutes(a, b, src)
+        told = [o for o, others in out_minutes if _same_time(span, others)]
+        if told and not (_same(a.values, have) and _same(b.values, have)):
+            apart += [a, b]
+            explained += [v for o in told for v in o.values]
     if lang == "zh":
-        apart, whole = _zh_written_apart(needed, src, offered)
+        pieces, whole = _zh_written_apart(needed, src, offered)
+        apart += pieces
         explained += [v for o in whole for v in o.values]
         for pair, hour, minute in _said_minus(src, needed):
             if _same({hour}, have) and _same({minute}, have):
@@ -1115,7 +1124,7 @@ def numbers_mismatch(source, translated, target):
         if lang == "zh" and _is_percent(src, m):
             values |= {v / 100.0 for v in m.values}                 # 25% → 四分之一
         if lang == "zh" and any(v % 1000 == 0 for n in needed for v in n.values if v):
-            values |= {v * 1000 for v in m.values if v < 1000}      # más de 200 mil likes, que llegue a 300
+            values |= {v * 1000 for v in m.values if v < 1000}      # vamos por 500 mil likes, que llegue a 700
         if lang == "zh" and re.search(r"\bano\b|\bnaci|\byear|\bborn\b|'s\b|\d0s\b", src):
             values |= {v % 100 for v in m.values if 1900 <= v < 2100} | {v + 1900 for v in m.values if 30 <= v < 100}
         explained.extend(values)
@@ -1134,7 +1143,7 @@ def numbers_mismatch(source, translated, target):
         if i:
             near |= _joined(needed[i - 1], m, src)
         if lang == "zh" and i and re.match(r"^ y $", src[needed[i - 1].end:m.start]) and max(values) < 10:
-            near |= {v + x / 10.0 for v in needed[i - 1].values for x in m.values}      # 31 y 6 → 31块6毛
+            near |= {v + x / 10.0 for v in needed[i - 1].values for x in m.values}      # 52 y 8 → 52块8毛
         tall = _metres(needed[i - 1] if i else None, m, src)
         hit = next(((a, b) for a, b, vals in joined_out if b.end - b.start == 1 and _same(tall, vals)), None)
         if hit:                                    # 1 metro 60 → 一米六（一米六五 不是）

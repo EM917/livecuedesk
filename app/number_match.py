@@ -135,7 +135,10 @@ _DURATIONS = [(minutes, re.compile(r"^[\s-]?(?:(?:" + latin + r")\b|" + dense + 
     (518400, r"anos?|years?|ans|annees?|jahre?n?|anni|tahun|год\w*|лет", "年|년|ปี|سنة|سنوات"),  # i18n: data
 )]
 _AND_A_HALF_UNITS = re.compile(r"^\s?[个個]半(?=小时|小時|钟头|鐘頭|月|星期|礼拜|禮拜)")      # 一个半小时、两个半月  # i18n: data
+_THEN_THE_REST = re.compile(r"^ ?(?:(?:y|e|and|con|et|und|,) )?$")                       # 1 hora y 30 minutos
 _METRES_BETWEEN = re.compile(r"^ ?(?:metros?|m) (?:con |y )?$")                          # 1 metro 60 = 一米六
+# 零头后面到此为止才算：2 metros 50 pesos、5 metros con 20% 的后一个数是另一回事
+_REST_ENDS = re.compile(r"^ ?(?:cm\b|centimetros?\b|de (?:alto|altura|ancho|largo|estatura|fondo)\b|y\b|[,;:!?)]|\.(?!\d)|$)")
 # 没写数字的时长：a week、half an hour（只在译文里找）
 _BARE_DURATIONS = {
     "en": ((re.compile(r"\bhalf (?:an )?hour|\bhalf hour"), 30), (re.compile(r"\bquarter (?:of an )?hour"), 15),
@@ -533,8 +536,8 @@ def _zh_other_date(src, out):
 
 def _zh_other_length(src, out, needed, offered):
     """6 meses → 六年：数没变，时间单位换了。同一个数在两边都只当时长用时才判。"""
-    for m in needed:
-        span = _minutes(m, src)
+    for m, following in zip(needed, needed[1:] + [None]):
+        span = _whole_minutes(m, following, src)
         twins = [o for o in offered if _same(o.values, m.values)]
         if span and twins and all(_minutes(o, out) and not _same_time(span, _minutes(o, out)) for o in twins) \
                 and not any(_same_time(span, _minutes(o, out)) for o in offered):
@@ -806,11 +809,34 @@ def _minutes(m, text):
     return set()
 
 
-def _metres(a, b, text):
-    """1 metro 60 合成 1.6。"""
-    if not _METRES_BETWEEN.match(text[a.end:b.start]) or not 10 <= max(b.values) < 100:
+def _whole_minutes(m, following, text):
+    """这个数起头的一段时间：1 hora y 30 minutos 是 90 分钟；译文可能只说了前一半，60 也算。"""
+    span = _minutes(m, text)
+    if not span or following is None:
+        return span
+    size, unit = next((size, unit) for size, unit in ((s, p.match(text[m.end:])) for s, p in _DURATIONS) if unit)
+    if not _THEN_THE_REST.match(text[m.end + unit.end():following.start]):
+        return span
+    rest = _minutes(following, text)
+    if not rest and _REST_ENDS.match(text[following.end:]):
+        if following.digits == "fraction":                                        # 2 horas 1/2
+            rest = {v * size for v in following.values}
+        elif size == 60:                                                          # 1 hora y 30
+            rest = {v for v in following.values if 10 <= v < 60}
+    return span | {a + b for a in span for b in rest if b < size}
+
+
+def _metres(before, m, text):
+    """1 metro 60、un metro 60 合成 1.6：m 是零头，before 是它前面那个数。"""
+    if max(m.values) >= 100 or not _REST_ENDS.match(text[m.end:]):
         return set()
-    return {v + x / 100.0 for v in a.values for x in b.values}
+    if before is not None and _METRES_BETWEEN.match(text[before.end:m.start]):
+        whole = before.values
+    elif re.search(r"\bun metro (?:con |y )?$", text[:m.start]):
+        whole = {1.0}
+    else:
+        return set()
+    return {v + x / 100.0 for v in whole for x in m.values}
 
 
 def _same_time(some, others):
@@ -1073,7 +1099,7 @@ def numbers_mismatch(source, translated, target):
         if _zh_other_date(src, out) or _zh_other_length(src, out, needed, offered):
             return True
 
-    missing = []
+    missing, heights = [], []
     for i, m in enumerate(needed):
         values = set(m.values)
         if m.off is not None and _OFF.search(out):
@@ -1109,10 +1135,10 @@ def numbers_mismatch(source, translated, target):
             near |= _joined(needed[i - 1], m, src)
         if lang == "zh" and i and re.match(r"^ y $", src[needed[i - 1].end:m.start]) and max(values) < 10:
             near |= {v + x / 10.0 for v in needed[i - 1].values for x in m.values}      # 31 y 6 → 31块6毛
-        tall = _metres(needed[i - 1], m, src) if i and lang == "zh" else set()
+        tall = _metres(needed[i - 1] if i else None, m, src)
         hit = next(((a, b) for a, b, vals in joined_out if b.end - b.start == 1 and _same(tall, vals)), None)
         if hit:                                    # 1 metro 60 → 一米六（一米六五 不是）
-            explained.extend(hit[0].values | hit[1].values)
+            heights += hit                         # 只算这两处：一米六，有六个抽屉 的后一个六还要解释
             continue
         near |= tall
         for w in src_words:
@@ -1149,7 +1175,7 @@ def numbers_mismatch(source, translated, target):
             return True                   # 62 con 90 → 62：零头没了
         missing.append(values)
 
-    extra = _extra_numbers(offered, explained, src)
+    extra = _extra_numbers([o for o in offered if not any(o is h for h in heights)], explained, src)
     if lang == "zh" and missing and not re.search(r"\b(?:una?|one|an?|1) (?:dolar|peso|euro|dollar|buck)", src) \
             and not any(1 in m.values for m in needed):
         extra += [m for m in offered if m.digits == "1" and _is_money(out, m)]     # por un kit de 10 dólares → 1美元

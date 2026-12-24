@@ -274,7 +274,8 @@ Known limits of the number check, all rare in the Spanish streams we tried:
   says it in words (`a las 7.30` became "half past seven" or `siete y media`),
   when nothing near the number says it is a time (`Hoy 8.30 en vivo`), or when
   a 24-hour time is phrased in a less common way (`Hoy de 20 a 22 horas`).
-- It can mark a correct weight when the translation uses jin, a Chinese unit of half a kilo (`10 kilos` became 二十斤).
+- It can mark a correct weight when the translation uses jin, a Chinese unit of half a kilo (`10 kilos` became 二十斤), or a correct
+  height that was spoken entirely in words (`un metro sesenta`) or turned into centimeters (`1 metro 60` became 160厘米).
 
 Scanning a session's captions by eye to find mistranslations is slow and will
 miss things. `tools/retranslate_audit.py` re-translates a session with the

@@ -455,12 +455,60 @@ LENGTHS = [
     ("El curso dura 2 horas.", "课程有两个半小时。", False),
     ("La lámpara mide 1 metro 60.", "落地灯高一米七。", False),
     ("La lámpara mide 1 metro 60.", "落地灯高一米六五。", False),
+    # 几小时几十分、几个月零几天：译文合成一个数说
+    ("La pila aguanta 1 hora y 30 minutos.", "电池能用一个半小时。", True),
+    ("La pila aguanta 1 hora 30 minutos.", "电池能用1个半小时。", True),
+    ("La pila aguanta 1 hora, 30 minutos.", "电池能用一个半钟头。", True),
+    ("La pila aguanta 1h 30min.", "电池能用一个半小时。", True),
+    ("La pila aguanta 1 hora y 30.", "电池能用一个半小时。", True),
+    ("La pila aguanta 1 hora y 30 minutos.", "电池能用1小时30分钟。", True),
+    ("El horno tarda 2 horas 1/2.", "烤箱要两个半小时。", True),
+    ("The oven takes 1 hour and 30 minutes.", "烤箱要一个半小时。", True),
+    ("O forno leva 1 hora e 30 minutos.", "烤箱要一个半小时。", True),
+    ("Son 2 meses y 15 días de garantía.", "质保两个半月。", True),
+    ("Son 1 mes y 2 semanas de garantía.", "质保一个半月。", True),
+    ("La pila aguanta 1 hora y 30 minutos.", "电池能用两个半小时。", False),
+    ("La pila aguanta 1 hora y 30 minutos.", "电池能用一个半月。", False),
+    ("La pila aguanta 2 horas y 30 minutos.", "电池能用一个半小时。", False),
+    ("El curso de 2 horas, 30 dólares.", "两个半小时的课。", False),
+    ("El curso de 2 horas y 30 tazas.", "两个半小时的课，还有杯子。", False),
+    ("Son 1 mes y 2 semanas de garantía.", "质保两个半月。", False),
+    # 「一个半」就是一倍半，不会是一
+    ("La pila aguanta 1 hora.", "电池能用一个半小时。", False),
+    ("La pila aguanta 1 hora.", "电池能用一个半钟头。", False),
+    ("La pila aguanta 1 hora.", "電池能用一個半小時。", False),
+    ("La pila aguanta 1 hora.", "電池能用一個半鐘頭。", False),
+    ("La maceta llega en 1 semana.", "花盆一个半星期到。", False),
+    ("La maceta llega en 1 semana.", "花盆一个半礼拜到。", False),
+    ("La maceta llega en 1 semana.", "花盆一個半禮拜到。", False),
+    # 身高的几种写法；后一个数是价钱、折扣、件数时不是零头
+    ("La lámpara mide 1 metro con 60.", "落地灯高一米六。", True),
+    ("La lámpara mide 1 metro y 60 cm de alto.", "落地灯高一米六。", True),
+    ("La lámpara mide 1 m 60 de alto.", "落地灯高一米六。", True),
+    ("La lámpara mide un metro 60, es azul.", "落地灯高一米六，蓝色的。", True),
+    ("La lámpara mide 1 metro 5.", "落地灯高1.05米。", True),
+    ("La lámpara mide un metro 60.", "落地灯高两米六。", False),
+    ("La tela, 1 metro 150.", "布料2.5米。", False),
+    ("La tela, 2 metros 50 pesos.", "布料，两米五。", False),
+    ("La tela, 2 metros 50 pesos.", "布料，2.5米。", False),
+    ("La manguera de 15 metros 20 dólares.", "水管长15.2米。", False),
+    ("La cortina de 5 metros con 20% de descuento.", "5.2米的窗帘。", False),
+    ("Llevas 2 metros y 30 piezas.", "给你2.3米。", False),
+    ("Mide 1 metro 60 y trae 4 cajones.", "高一米六，有四个抽屉。", True),
+    ("Mide 1 metro 60 y trae 6 cajones.", "高一米六，有六个抽屉。", True),
+    ("Mide 1 metro 60 y trae 4 cajones.", "高一米六，有六个抽屉。", False),
+    ("Mide 1 metro 60 y trae 4 cajones.", "高一米六，带抽屉。", True),          # 漏了一个数不管，一米六的「六」不能算成多出来的
 ]
 
 
 @pytest.mark.parametrize("source, out, right", LENGTHS)
 def test_the_same_length_said_another_way(source, out, right):
     assert looks_fabricated(source, out, "zh-CN") is not right
+
+
+@pytest.mark.parametrize("out, right", [("The lamp is 1.6 meters tall.", True), ("The lamp is 1.7 meters tall.", False)])
+def test_a_height_in_english(out, right):
+    assert looks_fabricated("La lámpara mide 1 metro 60.", out, "en") is not right
 
 
 # 7.30 是钟点还是价钱，看原文怎么说；价钱译成几点几分是译错

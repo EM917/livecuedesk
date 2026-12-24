@@ -660,12 +660,17 @@ class _Ahead:
         return self._submit(name).result()
 
     def close(self):
-        """没轮到的不扫了，正在扫的当场关掉它的 Chrome（-x 提前结束时不用干等），等线程都收完。"""
+        """没轮到的不扫了，正在扫的当场关掉它的 Chrome（-x 提前结束时不用干等），等线程都收完。
+        这当中来了停止信号，也先等线程收完再抛：「停了」复原早了，后台正要重试的场景又会起一个新的。"""
         before = _Stop.asked
-        self._pool.shutdown(wait=False, cancel_futures=True)
-        _close_all_chrome()
         try:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+            _close_all_chrome()
             self._pool.shutdown(wait=True)
+        except BaseException:
+            _close_all_chrome()
+            self._pool.shutdown(wait=True, cancel_futures=True)
+            raise
         finally:
             _Stop.asked = before
 
@@ -3439,8 +3444,9 @@ def test_first_scene_asks_the_test_itself(request):
 
 
 def _ci_job(text, name):
-    """ci.yml 里某个 job 的正文，去掉注释行。到下一个两格缩进的行、或者文件结尾为止。"""
-    job = re.search(r"^  {}:\n(.*?)(?=^  \S|\Z)".format(re.escape(name)), text, re.S | re.M)
+    """ci.yml 里某个 job 的正文，去掉注释行。到下一个两格缩进的行、或者文件结尾为止；两格缩进的注释不算，
+    它后面可能还是这个 job 的内容。"""
+    job = re.search(r"^  {}:\n(.*?)(?=^  [^\s#]|\Z)".format(re.escape(name)), text, re.S | re.M)
     assert job, "ci.yml 里没有 {} 这个 job".format(name)
     return "\n".join(line for line in job.group(1).splitlines() if not line.lstrip().startswith("#"))
 
@@ -3466,8 +3472,8 @@ def test_ci_scans_the_whole_file_several_pages_at_a_time():
 
 
 def test_the_ci_job_reader_also_reads_the_last_job():
-    text = "jobs:\n  a:\n    x: 1\n  # 说明\n  b:\n    # 注释\n    y: 2\n"
-    assert _ci_job(text, "a") == "    x: 1" and _ci_job(text, "b") == "    y: 2"
+    text = "jobs:\n  a:\n    x: 1\n  # 夹在当中的说明\n    needs: b\n\n  # b 的说明\n  b:\n    # 注释\n    y: 2\n"
+    assert _ci_job(text, "a").split("\n") == ["    x: 1", "    needs: b", ""] and _ci_job(text, "b") == "    y: 2"
 
 
 def test_ci_never_skips_the_scan_for_want_of_a_chrome(monkeypatch):
@@ -3649,6 +3655,53 @@ def test_a_stop_during_the_cleanup_is_not_swallowed():
             time.sleep(1)
         os.kill(os.getpid(), signal.SIGTERM)          # 第二个：正在收尾，不再打断
         time.sleep(0.05)
+
+
+@posix_signals
+@pytest.mark.parametrize("moment", ("closing", "waiting"))
+def test_a_stop_while_close_is_waiting_does_not_let_a_new_chrome_start(monkeypatch, moment):
+    """-x 收尾时停止信号落在 _Ahead.close() 里头：正在关 Chrome 的那一下（closing），或者等线程收完的那一下（waiting）。
+    整轮照样停下，而且要等线程都收完才把「停了」复原：早了的话，后台那个场景照例换配置目录重试，又起一个，就没人关了。"""
+    up, done, again = threading.Event(), threading.Event(), []
+
+    class _Retrying:
+        scenarios = {"a": {}}
+
+        def scan(self, name):
+            try:
+                with _chrome(SLEEPER) as (proc, out, err):
+                    up.set()
+                    proc.wait()                            # close() 把它关了
+                if moment == "waiting":
+                    time.sleep(0.2)                        # 让主线程走到等线程那一步
+                    os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(0.5)
+                with _chrome(SLEEPER):
+                    again.append(name)
+            finally:
+                done.set()
+
+    real = _kill_group
+
+    def kill_then_stop(proc):
+        real(proc)
+        if threading.current_thread() is threading.main_thread():
+            monkeypatch.setattr(sys.modules[__name__], "_kill_group", real)
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(0.05)
+
+    with closing_chrome_when_stopped():
+        assert signal.getsignal(signal.SIGTERM) not in (signal.SIG_DFL, signal.SIG_IGN)
+        ahead = _Ahead([_Retrying()], ["a"])
+        assert up.wait(20)
+        if moment == "closing":
+            monkeypatch.setattr(sys.modules[__name__], "_kill_group", kill_then_stop)
+        with pytest.raises(KeyboardInterrupt, match="收到信号"):
+            ahead.close()
+        waited = done.is_set()
+    assert done.wait(20)
+    assert not again, "停了以后又起了一个 Chrome"
+    assert waited and not _ALIVE and not _Stop.asked
 
 
 def scanning_takes_over_the_stop_signals(open_it):

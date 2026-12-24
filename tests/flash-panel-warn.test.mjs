@@ -235,13 +235,15 @@ test("「自动设置轮次」为什么停：进报警的（带商品名）和�
   const rows = [
     ["连着 3 次没设成", "连续 3 次设置失败", "Setup failed 3 times in a row"],
     ["平台连着 3 次说商品已经有闪购,列表上却看不到", "平台连续 3 次提示已有闪购,列表中未显示", "TikTok said 3 times in a row that a flash sale exists, but the list shows none"],
-    ["甲 设置好了却没能点上 Start", "甲:已设置,未点到 Start", "甲: set up, Start not clicked"], ["有一场设置好了却没能点上 Start", "已设置,未点到 Start", "Set up, Start not clicked"],
+    ["甲 设置好了却没能点上 Start", "甲:已设置,未点到 Start", "甲: set up, Start not clicked"], ["有一场设置好了却没能点上 Start", "有闪购已设置,未点到 Start", "A flash sale was set up, Start not clicked"],
     ["甲 设好以后,卡片上一直没出现「待开始」(这次设置可能没成)", "甲:设置后未显示「待开始」,可能未成功", "甲: never showed Ready to start after setup and may not have worked"],
-    ["有一个设好以后卡片上没出现待开始", "设置后未显示「待开始」,可能未成功", "Never showed Ready to start after setup and may not have worked"],
+    ["有一个设好以后卡片上没出现待开始", "有商品设置后未显示「待开始」,可能未成功", "A product never showed Ready to start after setup and may not have worked"],
+    ["开播前设好的连着几个没点上 Start", "连续多个闪购未点到 Start", "Start not clicked on several flash sales in a row"],
     ["开播前设好的闪购已经有 3 个在卡片上看不到了", "3 个已设置的闪购在卡片上消失", "3 set-up flash sales no longer show on their cards"], ["1 个设好的闪购在卡片上看不到了", "1 个已设置的闪购在卡片上消失", "1 set-up flash sale no longer shows on its card"],
   ];
   for (const [raw, zh, en] of rows) assert.deepEqual([coldWhy(raw), inLang("en", () => coldWhy(raw))], [zh, en]);
   assert.equal(coldWhy("没见过的原因"), "没见过的原因");
+  assert.ok(CODE.includes("if (!C.halt) C.halt = '开播前设好的连着几个没点上 Start';"), "这一种原因不走 coldHalt(，单独钉");
   // 源码里每一处 coldHalt( 的两种原句都认得
   const ev = arg => new Function("C", "short", "q", `return ${arg};`)({ streak: 3, conflictN: 3, gone: 3 }, s => s, { title: "甲 (Fictional)" }), sites = calls("coldHalt").filter(a => a[0]);
   assert.ok(sites.length >= 5);
@@ -511,4 +513,92 @@ test("Giveaway 状态行：当前这场 · 自动发布的一个状态，发不�
   ];
   for (const [args, zh, en] of rows) { assert.deepEqual(giveaway(...args), zh); assert.deepEqual(inLang("en", () => giveaway(...args)), en); }
   assert.equal(panel().gwShow("我的(没有名字 1)杯子"), "我的(没有名字 1)杯子", "页面上真的名字不换");
+});
+
+// ── 续开设置：自动设置轮次的状态行、截止时间 ──
+/* C = S.cold 里要改的；o：left 还要设几个、park 放着几个、stuck、host 有人在用页面、modal 设置窗口留着、cut 过了截止时间、pre 还没开播、products、S 要改的。交回 [灯, 主行, 详情] */
+function cold(C = {}, o = {}) {
+  const S = { running: true, mode: "live", paused: "", leader: true, buyNow: true, listOk: true, partial: false, products: new Map((o.products || []).map((p, i) => [i, { known: true, state: "none", ...p }])), ...o.S,
+    cold: { on: true, halt: "", haltStart: false, gone: 0, sets: 0, wait: "", passed: true, liveSince: 0, ...C } };
+  const body = between("  function coldLine() {\n", "\n  }\n");
+  const r = new Function("S", "zhEn", "pl", "coldWhy", "coldParkLeft", "coldList", "coldStuckN", "coldTicked", "coldNotLive", "coldQuietMs", "hostBusy", "leftSetupOpen", "pastCutoff", body)(S, (a, b) => (state.lang === "en" ? b : a), pl, coldWhy,
+    () => o.park || 0, () => Array(o.left || 0), () => o.stuck || 0, () => true, () => !!o.pre, () => 15000, () => !!o.host, () => !!o.modal, () => !!o.cut);
+  return r && [r.tone, r.st, r.more];
+}
+const both = (C, o) => [cold(C, o), inLang("en", () => cold(C, o))];
+test("「自动设置轮次」状态行：主行只写一个状态，没选中的进详情；中英逐字〔改坏：把「需检查」挪到「页面使用中」后面〕", () => {
+  assert.equal(cold({ on: false }), null);
+  const rows = [
+    [{ halt: "连着 3 次没设成" }, {}, ["stop", "已停止", ["原因:连续 3 次设置失败。", "关闭再打开「自动设置轮次」可继续。已停止的闪购仍正常续开。"]], ["stop", "Stopped", ["Reason: Setup failed 3 times in a row.", "To continue, turn “Set Rounds Automatically” off and on again. Stopped flash sales still restart."]]],
+    [{ halt: "连着 3 次没设成" }, { park: 2 }, ["stop", "已停止", ["原因:连续 3 次设置失败。", "关闭再打开「自动设置轮次」可继续。已停止的闪购仍正常续开。", "已设置的 2 个开播后仍自动点 Start。"]], ["stop", "Stopped", ["Reason: Setup failed 3 times in a row.", "To continue, turn “Set Rounds Automatically” off and on again. Stopped flash sales still restart.", "2 already set up still start automatically once you’re live."]]],
+    [{ halt: "开播前设好的连着几个没点上 Start", haltStart: true }, { park: 1 }, ["stop", "已停止 · 1 个需手动 Start", ["原因:连续多个闪购未点到 Start。", "关闭再打开「自动设置轮次」可继续。已停止的闪购仍正常续开。", "已设置的 1 个不再自动点 Start,需手动开始。"]], ["stop", "Stopped · Start 1 manually", ["Reason: Start not clicked on several flash sales in a row.", "To continue, turn “Set Rounds Automatically” off and on again. Stopped flash sales still restart.", "1 already set up needs a manual Start."]]],
+    [{}, { S: { running: false }, park: 2, left: 3 }, ["mute", "等待开始", ["点「开始」后生效。", "已设置的 2 个在运行且开播后自动点 Start。"]], ["mute", "Waiting to start", ["Takes effect after you click Start.", "2 already set up start once running and live."]]],
+    [{}, { S: { mode: "observe" } }, ["mute", "等待开始", ["点「开始」后生效。"]], ["mute", "Waiting to start", ["Takes effect after you click Start."]]],
+    [{ wait: "host" }, { S: { paused: "x" }, left: 4 }, ["mute", "已暂停", ["点「继续」后恢复。", "剩余 4 个。"]], ["mute", "Paused", ["Continues after you click Resume.", "4 left."]]],
+    [{ wait: "approval" }, { S: { leader: false }, left: 4 }, ["mute", "待命", ["由另一个 LIVE Manager 标签页负责,本页不执行点击。", "剩余 4 个。"]], ["mute", "Standby", ["Another LIVE Manager tab is in charge. This tab doesn’t click anything.", "4 left."]]],
+    [{ wait: "gw" }, { cut: true, left: 4 }, ["mute", "已到截止时间", ["不再设置新的闪购。", "剩余 4 个。"]], ["mute", "Cut-off time reached", ["No more flash sales will be set up.", "4 left."]]],
+    [{}, { cut: true, left: 4, stuck: 1 }, ["stop", "1 个需检查", ["1 个已点 Start,但卡片仍显示待开始。", "不再设置新的闪购。", "剩余 4 个。"]], ["stop", "1 to check", ["Start was clicked on 1, but the card still says ready to start.", "No more flash sales will be set up.", "4 left."]]],
+    [{}, { S: { listOk: false }, left: 4 }, ["mute", "等待中", ["商品列表不可用,恢复后自动继续。", "剩余 4 个。"]], ["mute", "Waiting", ["The product list isn’t available. Continues once it’s back.", "4 left."]]],
+    [{ wait: "approval" }, { left: 4, host: true }, ["stop", "待批准", ["页面空闲 15 秒后继续。", "剩余 4 个。"]], ["stop", "Awaiting approval", ["Continues after the page is idle for 15 sec.", "4 left."]]],
+    [{ wait: "modal" }, { left: 1 }, ["stop", "弹窗未关闭", ["关闭页面上的弹窗后继续。", "剩余 1 个。"]], ["stop", "Pop-up open", ["Continues after the pop-up on the page is closed.", "1 left."]]],
+    [{ wait: "acct" }, { left: 1 }, ["stop", "账号未读取", ["无法读取登录账号,读取成功后自动继续。", "剩余 1 个。"]], ["stop", "Account not read", ["Can’t read the signed-in account. Continues automatically once it’s read.", "1 left."]]],
+    [{ wait: "host", gone: 2 }, { left: 1, stuck: 1 }, ["stop", "3 个需检查", ["1 个已点 Start,但卡片仍显示待开始。", "2 个已设置的闪购不再显示在卡片上,不会自动重设。", "页面空闲 15 秒后继续。", "剩余 1 个。"]], ["stop", "3 to check", ["Start was clicked on 1, but the card still says ready to start.", "2 flash sales set up earlier are no longer on their cards and won’t be set up again.", "Continues after the page is idle for 15 sec.", "1 left."]]],
+    [{ wait: "host" }, { left: 1 }, ["mute", "页面使用中", ["页面空闲 15 秒后继续。", "剩余 1 个。"]], ["mute", "Page in use", ["Continues after the page is idle for 15 sec.", "1 left."]]],
+    [{ wait: "start", liveSince: 1 }, { left: 1, park: 2 }, ["live", "正在开始…", ["正在开始开播前设置的闪购。", "剩余 1 个。", "已设置、待开始:2 个。"]], ["live", "Starting…", ["Starting flash sales set up before going live.", "1 left.", "Set up and ready to start: 2."]]],
+    [{ wait: "start" }, { left: 1 }, ["stop", "开播状态未知", ["未检测到 Go LIVE 按钮和可用的 Start,检测到后自动继续。", "剩余 1 个。"]], ["stop", "LIVE status unknown", ["No Go LIVE button or available Start detected. Continues once either is found.", "1 left."]]],
+    ...[["draft", "等待上一个商品开始。", "Waiting for the previous product to start."], ["prelive", "上一个商品的 Start 暂不可点。", "Start isn’t available yet on the previous product."], ["work", "正在优先处理续开和待开始的闪购。", "Restarts and ready flash sales go first."],
+      ["gw", "Giveaway 即将结束,等待发布下一场。", "A giveaway is about to end. Waiting to publish the next one."], ["confirm", "正在确认刚设置的商品。", "Confirming the product just set up."]].map(([wait, zh, en]) => [{ wait }, { left: 1 }, ["mute", "等待中", [zh, "剩余 1 个。"]], ["mute", "Waiting", [en, "1 left."]]]),
+    [{ passed: false, wait: "pass" }, { left: 1 }, ["mute", "检查中", ["正在从头检查商品列表,完成后开始设置。"]], ["mute", "Checking…", ["Checking the product list from the top. Setup starts afterwards."]]],
+    [{ passed: false }, {}, ["mute", "检查中", ["正在从头检查商品列表,完成后开始设置。"]], ["mute", "Checking…", ["Checking the product list from the top. Setup starts afterwards."]]],
+    [{ sets: 2 }, { S: { partial: true } }, ["mute", "检查中", ["商品列表尚未全部加载。", "本次运行已设置 2 个。"]], ["mute", "Checking…", ["The product list hasn’t fully loaded.", "2 set up this run."]]],
+    [{ sets: 2 }, { left: 3, pre: true, park: 2 }, ["live", "设置中 · 剩余 3", ["开播前仅设置,开播后自动点 Start。", "已设置、待开始:2 个。", "本次运行已设置 2 个。"]], ["live", "Setting up · 3 left", ["Before you go live, products are only set up. Start is clicked afterwards.", "Set up and ready to start: 2.", "2 set up this run."]]],
+    [{}, { left: 3 }, ["live", "设置中 · 剩余 3", []], ["live", "Setting up · 3 left", []]],
+    [{ sets: 2 }, { pre: true, park: 2 }, ["mute", "等待开播 · 2 个待开始", ["开播前仅设置,开播后自动点 Start。", "已设置、待开始:2 个。", "本次运行已设置 2 个。"]], ["mute", "Waiting to go live · 2 ready to start", ["Before you go live, products are only set up. Start is clicked afterwards.", "Set up and ready to start: 2.", "2 set up this run."]]],
+    [{}, { park: 1 }, ["mute", "1 个待开始", ["已设置、待开始:1 个。"]], ["mute", "1 ready to start", ["Set up and ready to start: 1."]]],
+    [{ sets: 2 }, {}, ["live", "已完成", ["本次运行已设置 2 个。"]], ["live", "Done", ["2 set up this run."]]],
+    [{}, { products: [{ coldOff: "failed" }, { skip: "no_stock" }, { bolt: false }] }, ["stop", "已完成 · 2 个未设置", ["2 个商品设置失败、无库存或已跳过。", "1 个商品没有 ⚡,无法设置。"]], ["stop", "Done · 2 not set up", ["2 failed, out of stock or skipped.", "1 product has no ⚡ and can’t be set up."]]],
+    [{}, {}, ["mute", "无需设置", []], ["mute", "Nothing to set up", []]],
+  ];
+  for (const [C, o, zh, en] of rows) assert.deepEqual(both(C, o), [zh, en]);
+});
+
+test("每一种情况都有主行，灯只有三种（没有红）；没在往下做时不写「设置中」，列表没看全时不写「已完成」〔改坏：「设置中」不看 busy〕", () => {
+  const TF = [false, true];
+  for (const running of TF) for (const paused of ["", "x"]) for (const leader of TF) for (const listOk of TF) for (const cut of TF) for (const partial of TF) for (const passed of TF) for (const pre of TF) for (const left of [0, 2]) for (const park of [0, 1])
+    for (const wait of ["", "gap", "pass", "host", "approval", "start"]) {
+      const [tone, st, more] = cold({ passed, wait }, { S: { running, paused, leader, listOk, partial }, cut, pre, left, park });
+      assert.ok(st && ["live", "stop", "mute"].includes(tone));
+      assert.equal(new Set(more).size, more.length, "详情里同一句写了两遍");
+      if (!running || paused || !leader || !listOk || cut) assert.ok(!/设置中|正在开始|已完成/.test(st), st);
+      if (partial || !passed) assert.ok(!/已完成|无需设置/.test(st), st);
+    }
+});
+
+test("截止时间没存成：面板上写短的，日志和 FSA.setCutoff() 照旧给原句〔改坏：直接写 err〕", () => {
+  const show = new Function(`return ${between("  const cutErrShow = ", ";\n  ui.$('#cutEdit')")};`)();
+  const cutoffFor = new Function("pad", `function cutoffFor(v, now) {${between("  function cutoffFor(v, now = Date.now()) {", "\n  }\n")}\n}\nreturn cutoffFor;`)(n => String(n).padStart(2, "0"));
+  const noon = new Date(2026, 9, 29, 23, 30).getTime();
+  assert.deepEqual([cutoffFor("9点", noon).err, cutoffFor("23:00", noon).err], ["要写成 HH:MM,比如 23:30", "23:00 已经过了(按今天算,早上 6 点分界),没有设"]);
+  assert.deepEqual([show(cutoffFor("9点", noon).err), show(cutoffFor("23:00", noon).err), show("")], ["时间格式无效", "23:00 已过,未保存", ""]);
+  assert.ok(CODE.includes("err = v ? setCutoff(v, 'panel') : '未填写时间'; ui.$('#cutMsg').textContent = cutErrShow(err);"));
+  assert.ok(CODE.includes("ui.$('#cutSum').textContent = cut ? `${cut}${pastCutoff() ? zhEn(' · 已过', ' · Passed') : ''}` : zhEn('未设置', 'Not set');"));
+});
+
+test("「未设轮次」那一行和详情：数字口径不变；没有这类商品就不显示，「全不选」取消过的还在时留着；重画不换行尾箭头、展开状态不变〔改坏：去掉 C.bulk 那个条件〕", () => {
+  const p = panel(), els = Object.fromEntries(["#coldRow", "#coldAll", "#coldAllN", "#coldSt", "#coldMore"].map(k => [k, new El("div")]));
+  const cm = els["#coldMore"]; Object.defineProperty(cm, "children", { get() { return this.kids; } }); Object.defineProperty(cm, "lastElementChild", { get() { const l = this.kids[this.kids.length - 1]; return { remove: () => this.kids.splice(this.kids.indexOf(l), 1) }; } });
+  const code = between("      const cl = coldLine(), ca = ui.$('#coldAll');\n", "    ui.$('#topnV').textContent");
+  const draw = (cl, bs, C = {}) => { new Function("cl", "ca", "ui", "S", "coldBulkSet", "zhEn", "pl", "setTxt", "mkEl", `{ ${code}`)(cl, els["#coldAll"], { $: k => els[k] }, { cold: { bulk: {}, off: {}, ...C } }, () => bs, (a, b) => (state.lang === "en" ? b : a), pl,
+    (e, t) => { if (e.textContent !== t) e.textContent = t; }, (t, c) => { const e = new El(t); e.className = c; return e; });
+    return [els["#coldRow"].hidden, els["#coldAll"].hidden, els["#coldAllN"].textContent, els["#coldSt"].className, els["#coldSt"].textContent, cm.kids.map(k => k.textContent)]; };
+  const cl = { tone: "live", st: "设置中 · 剩余 3", more: [] }, tail = "「全选」和「全不选」仅作用于已加载的商品,已设置和单独取消勾选的不变。";
+  assert.deepEqual(draw(cl, { a: 12, m: 5, b: 3, s: 2 }), [false, false, "已勾选 5 / 12", "chip c-live", "设置中 · 剩余 3", ["仅统计带 ⚡ 的商品。", "3 个商品尚未确认是否带 ⚡。", "2 个商品由你单独取消勾选,「全选」不会恢复。", tail]]);
+  cm.hidden = false;
+  assert.deepEqual(draw(cl, { a: 0, m: 0, b: 3, s: 0 }).slice(1, 3), [false, "检查中"]);
+  assert.deepEqual(draw(cl, { a: 0, m: 0, b: 0, s: 0 }).filter((_, i) => i === 1 || i === 5), [true, [tail]]);
+  assert.equal(cm.hidden, false, "重画把展开的详情收起来了");
+  assert.equal(draw(cl, { a: 0, m: 0, b: 0, s: 0 }, { bulk: { k: 1 }, off: { k: 1 } })[1], false);
+  assert.deepEqual(draw(null, null).slice(0, 2), [true, true], "开关关着整块不显示");
+  assert.deepEqual(inLang("en", () => draw({ ...cl, st: "Setting up · 3 left" }, { a: 12, m: 5, b: 3, s: 1 })), [false, false, "5 of 12 ticked", "chip c-live", "Setting up · 3 left",
+    ["Counts only products with ⚡.", "3 not checked for ⚡ yet.", "1 unticked individually. “Select All” doesn’t restore it.", "“Select All” and “Deselect All” apply to loaded products only. Ones already set up or unticked individually stay the same."]]);
 });

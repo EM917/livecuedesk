@@ -16,9 +16,9 @@ First time: read sections 2 to 5 in order. The rest is for reference.
 - **Cards marked Out of stock.** That label only means this sale's units are sold. It opens ⚡ to see the real stock: if there is stock, it sets the sale up as usual; if not, it closes the window without counting a failure and looks again later.
 - **The confirmation pop-up after Start.** It clicks OK, once that kind of pop-up is approved. That includes the pop-up that appears when you click Start yourself: if that kind is approved and the pop-up stays open for about 3 seconds with nobody clicking it, it clicks OK for you.
 - **Giveaways (off by default).** See section 5.
-- **Products with ⚡ but no rounds set (off by default).** With **Set up products with no rounds set** switched on and approved, ticked products whose card shows ⚡ but no rounds or quantity are set up with the Flash Sale Values. Before the stream, it sets them all up and does not click Start; once you are live, it clicks Start on them one by one. If you are already live, each is started right after it is set up.
+- **Products with ⚡ but no rounds set (off by default).** With **Set Rounds Automatically** switched on and approved, ticked products whose card shows ⚡ but no rounds or quantity are set up with the Flash Sale Values. Before the stream, it sets them all up and does not click Start; once you are live, it clicks Start on them one by one. If you are already live, each is started right after it is set up.
 
-To find stopped products it scrolls the Buy now list one screen at a time, and with **Jump to stopped** on (the default) it jumps straight to a product that stopped. When the list shows a product's state unreliably, it types the product ID into the list's search box, acts on the result and clears the box. It does not search while someone used the page in the last 15 seconds, while a pop-up or the Giveaway panel is open, or when the search box has text someone typed. When the product list shows System error, it clicks Retry, but it does not reload the page itself.
+To find stopped products it scrolls the Buy now list one screen at a time, and with **Prioritize Stopped Products** on (the default) it jumps straight to a product that stopped. When the list shows a product's state unreliably, it types the product ID into the list's search box, acts on the result and clears the box. It does not search while someone used the page in the last 15 seconds, while a pop-up or the Giveaway panel is open, or when the search box has text someone typed. When the product list shows System error, it clicks Retry, but it does not reload the page itself.
 
 **It leaves alone:**
 
@@ -93,8 +93,8 @@ Approvals are recorded under the TikTok account signed in at the time. They expi
 | Giveaway | **Read List**, the **Auto-Publish** switch (off by default), a status line and the list to tick. |
 | Time per round | **Small creator** (10 minutes) or **Big creator** (5 minutes). Affects only sales set up afterwards; needs a new approval. |
 | Approvals | One row: all approved, or how many are not, with **Approve All**. **Details** holds the full list and **Clear Approvals**. |
-| Restart Settings | **Flash Sale Values** with **Edit** (section 7); **Cut-Off Time**; **Leave the first N alone** (default 2, 0–10); **Jump to stopped** (on by default); how to find stopped products: **Scroll through** (default) or **Jump**. |
-| Set up products with no rounds set | Switch, off by default; **Tick all** / untick all for those products. |
+| Restart Settings | **Flash Sale Values** with **Edit** (section 7); **Cut-Off Time**; **Skip First Products** (default 2, 0–10); **Prioritize Stopped Products** (on by default); **Check Method**: **Scroll** (default) or **Jump**. |
+| Set Rounds Automatically | Switch, off by default; **Select All** / **Deselect All** for those products. |
 | Log | Recent actions and, for anything not done, why. |
 
 ## 7. Flash Sale Values

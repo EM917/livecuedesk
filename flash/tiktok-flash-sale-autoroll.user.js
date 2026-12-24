@@ -932,6 +932,31 @@
     ["还原", "Reset"],
     ["「临时使用」仅对此标签页有效,关闭后恢复默认。", "“Use for Now” applies to this tab only and ends when it closes."],
     ["「还原」恢复为 999 / 5 / 10 秒 / 10 分钟 / 30 秒,并删除已保存的默认值。", "“Reset” returns to 999 / 5 / 10 sec / 10 min / 30 sec and deletes your saved default."],
+    ["未设置", "Not set"],
+    ["时间", "Time"],
+    ["到点后不再开始新的闪购和 Giveaway,进行中的正常结束。", "After this time, no new flash sales or giveaways start. Running ones finish as usual."],
+    ["00:00–05:59 计入当晚。", "00:00–05:59 counts as the same night."],
+    ["保存", "Save"],
+    ["未填写时间", "No time entered"],
+    ["时间格式无效", "Invalid time"],
+    ["跳过前几个商品", "Skip First Products"],
+    ["减少", "Decrease"],
+    ["增加", "Increase"],
+    ["自动设置轮次", "Set Rounds Automatically"],
+    ["详情:自动设置轮次", "Details: Set Rounds Automatically"],
+    ["批准后自动点 Start", "Clicks Start after approval"],
+    ["全选", "Select All"],
+    ["全不选", "Deselect All"],
+    ["优先处理已停止商品", "Prioritize Stopped Products"],
+    ["检查方式", "Check Method"],
+    ["逐屏", "Scroll"],
+    ["跳转", "Jump"],
+    ["「跳过前几个商品」从列表顶部数起,置顶商品为第 1 个。", "“Skip First Products” counts from the top of the list, with a pinned product first."],
+    ["跳过的商品停止后不续开,也不点 Start。0 表示不跳过。", "Skipped products aren’t restarted or started. 0 skips none."],
+    ["「自动设置轮次」适用于已勾选、带灰色 ⚡ 且未设置轮次的商品。", "“Set Rounds Automatically” applies to ticked products with a grey ⚡ and no rounds set."],
+    ["按「闪购参数」设置,开播后自动点 Start。每天需批准一次。", "It uses “Flash Sale Values” and clicks Start once you’re live. Needs approval once a day."],
+    ["「优先处理已停止商品」会先跳到已停止的商品,处理后回到原位置。「检查方式」为「跳转」时不可用。", "“Prioritize Stopped Products” jumps to a stopped product first, then returns. Unavailable when “Check Method” is “Jump”."],
+    ["检查方式「逐屏」查看每个商品,「跳转」仅查看可能已停止的商品。", "Check Method: “Scroll” checks every product. “Jump” checks only those that may have stopped."],
   ]);
   const EN_PAT = [
     // dgSrchKind dgGw part-fix-0118diag.mjs#0 add0118.ev
@@ -1766,6 +1791,7 @@
         const top = g.n == null ? '' : `${+g.n === 1 ? 'the first one' : `the first ${g.n}`} in the list (in list order; a pinned product counts as the first) and `;
         return `The page reloads once after you click ▶ Start. Stopped flash sales are restarted with ⚡ using the "Re-Setup Values"; ${top}unticked products are left alone.${u ? ` Cut-off: ${u}${g.past ? ' (already passed; cleared at ▶ Start)' : ''}.` : ''}`;
       } },
+    { k: "text", re: /^(?<hm>\d{1,2}:\d{2}) 已过,未保存$/, en: g => `${g.hm} has passed. Not saved` },
     // L4333 part-6.mjs#7 cutSum.today
     { k: "text", re: /^今天 (?<hm>\d{1,2}:\d{2})$/, en: g => `today ${g.hm}` },
     // L4333 part-6.mjs#8 cutSum.tonight
@@ -1945,7 +1971,6 @@
   const toEn = (() => { try { const f = makeToEn(EN_TEXT, EN_PAT); return s => { try { const r = f(s); return typeof r === 'string' ? r : s; } catch (e) { return s; } }; } catch (e) { return s => s; } })();
   const disp = s => (LANG.lang === 'en' ? toEn(s) : s);   // 中文模式原样返回
   // 几条拼在一起显示的(Giveaway 状态、自动设置轮次那行):英文模式下一条一条地换,再照原样拼起来
-  const dispList = (s, sep) => { if (LANG.lang !== 'en') return s; try { return String(s).split(sep).map(toEn).join(sep); } catch (e) { return s; } };
   /* EN-STATE END */
 
   // ───────────────────────── 配置 ─────────────────────────
@@ -2206,11 +2231,14 @@
   // 「自动设置轮次」为什么停(coldHalt 的两种原句:进报警的带商品名,存在 C.halt 里的不带):短说法只在这里写一份。认不出的照旧显示原句
   const coldWhy = why => {
     let m;
-    const s = String(why), item = (p, zh, en) => zhEn(p ? `${p}:${zh}` : zh, p ? `${p}: ${en[0].toLowerCase()}${en.slice(1)}` : en);
+    const s = String(why);
     if ((m = /^连着 (\d+) 次没设成$/.exec(s))) return zhEn(`连续 ${m[1]} 次设置失败`, `Setup failed ${m[1]} ${pl(m[1], 'time')} in a row`);
     if ((m = /^平台连着 (\d+) 次说商品已经有闪购,列表上却看不到$/.exec(s))) return zhEn(`平台连续 ${m[1]} 次提示已有闪购,列表中未显示`, `TikTok said ${m[1]} ${pl(m[1], 'time')} in a row that a flash sale exists, but the list shows none`);
-    if ((m = /^(?:有一场|([\s\S]+) )设置好了却没能点上 Start$/.exec(s))) return item(m[1], '已设置,未点到 Start', 'Set up, Start not clicked');
-    if ((m = /^(?:有一个设好以后卡片上没出现待开始|([\s\S]+) 设好以后,卡片上一直没出现「待开始」\(这次设置可能没成\))$/.exec(s))) return item(m[1], '设置后未显示「待开始」,可能未成功', 'Never showed Ready to start after setup and may not have worked');
+    if (s === '开播前设好的连着几个没点上 Start') return zhEn('连续多个闪购未点到 Start', 'Start not clicked on several flash sales in a row');
+    if (s === '有一场设置好了却没能点上 Start') return zhEn('有闪购已设置,未点到 Start', 'A flash sale was set up, Start not clicked');
+    if ((m = /^([\s\S]+) 设置好了却没能点上 Start$/.exec(s))) return zhEn(`${m[1]}:已设置,未点到 Start`, `${m[1]}: set up, Start not clicked`);
+    if (s === '有一个设好以后卡片上没出现待开始') return zhEn('有商品设置后未显示「待开始」,可能未成功', 'A product never showed Ready to start after setup and may not have worked');
+    if ((m = /^([\s\S]+) 设好以后,卡片上一直没出现「待开始」\(这次设置可能没成\)$/.exec(s))) return zhEn(`${m[1]}:设置后未显示「待开始」,可能未成功`, `${m[1]}: never showed Ready to start after setup and may not have worked`);
     if ((m = /^(?:开播前设好的闪购已经有 (\d+) 个|(\d+) 个设好的闪购)在卡片上看不到了$/.exec(s))) { const n = m[1] || m[2]; return zhEn(`${n} 个已设置的闪购在卡片上消失`, `${n} set-up flash ${pl(n, 'sale no longer shows on its card', 'sales no longer show on their cards')}`); }
     return disp(s);
   };
@@ -5745,31 +5773,53 @@
       return [sel || '?', errs, `header boxes ${ck(hd)}/${hd.length}, row boxes ${ck(rows)}/${rows.length}`].filter(Boolean).join(' | ').slice(0, 200);
     } catch (e) { return '?'; }
   }
-  function coldLine() {   // 面板开关下面那一行(不带商品名:它按「 · 」拆开一段一段翻译)
+  // 面板上「自动设置轮次」下面那一行(只管显示,不带商品名):{ tone, st, more }。成立的状态按次序都排进来,第一个写在主行,其余的写进详情
+  function coldLine() {
     const C = S.cold;
-    if (!C.on) return '';
-    const pk = coldParkLeft();   // r8-prelive:开播前设好、放着等开播的还有几个
-    if (C.halt) return `停下了:${C.halt}。把这个开关关掉再打开可以接着设${pk ? ` · ${C.haltStart ? `开播前设好的还有 ${pk} 个没点 Start,脚本不点了` : `开播前设好的 ${pk} 个,开播后照样点 Start`}` : ''}`;
-    if (!S.running || S.mode !== 'live') return `点「开始」以后才会设${pk ? ` · 开播前设好的 ${pk} 个,点开始以后、开播时才点 Start` : ''}`;
-    const left = coldList().length, parts = [`已设好 ${C.sets} 个`];
-    if (coldNotLive()) parts.push(pk ? `还没开播:${pk} 个设好了放着,开播后点 Start` : '还没开播:先全部设好,开播后再点 Start');
-    else if (pk) parts.push(`开播前设好的还有 ${pk} 个没点 Start`);
-    const given = [...S.products.values()].filter(p => p.known && p.state === 'none' && coldTicked(p) && (p.coldOff || p.skip === 'no_stock')).length;
-    if (!C.passed) parts.push('先把列表从头看一遍');
-    else if (!left) { if (!S.partial) parts.push(given ? `设完了,${given} 个没设成/跳过` : C.sets ? '都设完了' : '没有要设的'); }
-    else {
-      parts.push(`还有 ${left} 个`);
-      const w = hostBusy() || C.wait === 'host' ? 'host' : C.wait;
-      const t = { approval: '等你批准', acct: '等读到登录的账号', pass: '先把列表从头看一遍', draft: '等上一个的 Start', prelive: '上一个的 Start 是灰的,先等着', work: '先做续开和待开始的', host: `你在用页面,停手 ${Math.round(coldQuietMs() / 1000)} 秒接着设`, modal: '页面上开着弹窗,先等它关掉', gw: 'Giveaway 快结束了,先等它发完',
-        confirm: '等看到刚设好的变成待开始', start: C.liveSince ? '先点开播前设好的 Start' : '没看到 Go LIVE 按钮,也没看到能点的 Start,先等着' }[w];
-      if (t) parts.push(t);
-    }
-    const stuck = coldStuckN();
-    if (stuck) parts.push(`${stuck} 个点过 Start 了,卡片还写着待开始`);
-    if (C.gone > 0) parts.push(`${C.gone} 个设好的不见了`);
-    const nb = [...S.products.values()].filter(p => p.known && p.state === 'none' && coldTicked(p) && p.bolt === false).length;
-    if (nb) parts.push(`${nb} 个没有 ⚡`);
-    return parts.join(' · ');
+    if (!C.on) return null;
+    const segs = [], info = [], add = (ok, tone, st, ...more) => { if (ok) segs.push({ tone, st, more }); }, note = (ok, zh, en) => { if (ok) info.push(zhEn(zh, en)); };
+    const pk = coldParkLeft(), left = coldList().length;   // pk:开播前设好、放着等开播的还有几个
+    const go = S.running && S.mode === 'live', on = !C.halt && go, mine = on && !S.paused && S.leader, cut = pastCutoff(), busy = mine && !cut && S.buyNow && S.listOk;   // busy:这一页现在真的在往下做
+    const stuck = coldStuckN(), gone = Math.max(0, C.gone || 0), check = stuck + gone;
+    const w = busy && left ? C.wait : '', host = busy && left > 0 && (hostBusy() || w === 'host');   // 别的时候 C.wait 是上一次留下的,不看
+    add(C.halt, 'stop', C.haltStart && pk ? zhEn(`已停止 · ${pk} 个需手动 Start`, `Stopped · Start ${pk} manually`) : zhEn('已停止', 'Stopped'),
+      zhEn(`原因:${coldWhy(C.halt)}。`, `Reason: ${coldWhy(C.halt)}.`), zhEn('关闭再打开「自动设置轮次」可继续。已停止的闪购仍正常续开。', 'To continue, turn “Set Rounds Automatically” off and on again. Stopped flash sales still restart.'),
+      ...(!pk ? [] : [C.haltStart ? zhEn(`已设置的 ${pk} 个不再自动点 Start,需手动开始。`, `${pk} already set up ${pl(pk, 'needs', 'need')} a manual Start.`) : zhEn(`已设置的 ${pk} 个开播后仍自动点 Start。`, `${pk} already set up still ${pl(pk, 'starts', 'start')} automatically once you’re live.`)]));
+    add(!C.halt && !go, 'mute', zhEn('等待开始', 'Waiting to start'), zhEn('点「开始」后生效。', 'Takes effect after you click Start.'),
+      ...(pk ? [zhEn(`已设置的 ${pk} 个在运行且开播后自动点 Start。`, `${pk} already set up ${pl(pk, 'starts', 'start')} once running and live.`)] : []));
+    add(on && S.paused, 'mute', zhEn('已暂停', 'Paused'), zhEn('点「继续」后恢复。', 'Continues after you click Resume.'));
+    add(on && !S.paused && !S.leader, 'mute', zhEn('待命', 'Standby'), zhEn('由另一个 LIVE Manager 标签页负责,本页不执行点击。', 'Another LIVE Manager tab is in charge. This tab doesn’t click anything.'));
+    add(w === 'approval', 'stop', zhEn('待批准', 'Awaiting approval'));
+    add(w === 'modal' || (busy && left > 0 && leftSetupOpen()), 'stop', zhEn('弹窗未关闭', 'Pop-up open'), zhEn('关闭页面上的弹窗后继续。', 'Continues after the pop-up on the page is closed.'));
+    add(w === 'acct', 'stop', zhEn('账号未读取', 'Account not read'), zhEn('无法读取登录账号,读取成功后自动继续。', 'Can’t read the signed-in account. Continues automatically once it’s read.'));
+    add(check, 'stop', zhEn(`${check} 个需检查`, `${check} to check`),
+      ...(stuck ? [zhEn(`${stuck} 个已点 Start,但卡片仍显示待开始。`, `Start was clicked on ${stuck}, but the card still says ready to start.`)] : []),
+      ...(gone ? [zhEn(`${gone} 个已设置的闪购不再显示在卡片上,不会自动重设。`, `${gone} flash ${pl(gone, 'sale set up earlier is no longer on its card', 'sales set up earlier are no longer on their cards')} and won’t be set up again.`)] : []));
+    add(mine && cut, 'mute', zhEn('已到截止时间', 'Cut-off time reached'), zhEn('不再设置新的闪购。', 'No more flash sales will be set up.'));
+    add(mine && !cut && !busy, 'mute', zhEn('等待中', 'Waiting'), zhEn('商品列表不可用,恢复后自动继续。', 'The product list isn’t available. Continues once it’s back.'));
+    if (host) { const q = Math.round(coldQuietMs() / 1000); add(true, 'mute', zhEn('页面使用中', 'Page in use'), zhEn(`页面空闲 ${q} 秒后继续。`, `Continues after the page is idle for ${q} sec.`)); }
+    add(w === 'start' && C.liveSince, 'live', zhEn('正在开始…', 'Starting…'), zhEn('正在开始开播前设置的闪购。', 'Starting flash sales set up before going live.'));
+    add(w === 'start' && !C.liveSince, 'stop', zhEn('开播状态未知', 'LIVE status unknown'), zhEn('未检测到 Go LIVE 按钮和可用的 Start,检测到后自动继续。', 'No Go LIVE button or available Start detected. Continues once either is found.'));
+    const why = { draft: zhEn('等待上一个商品开始。', 'Waiting for the previous product to start.'), prelive: zhEn('上一个商品的 Start 暂不可点。', 'Start isn’t available yet on the previous product.'), work: zhEn('正在优先处理续开和待开始的闪购。', 'Restarts and ready flash sales go first.'),
+      gw: zhEn('Giveaway 即将结束,等待发布下一场。', 'A giveaway is about to end. Waiting to publish the next one.'), confirm: zhEn('正在确认刚设置的商品。', 'Confirming the product just set up.') }[w];
+    add(why, 'mute', zhEn('等待中', 'Waiting'), why);
+    add(busy && (!C.passed || w === 'pass'), 'mute', zhEn('检查中', 'Checking…'), zhEn('正在从头检查商品列表,完成后开始设置。', 'Checking the product list from the top. Setup starts afterwards.'));
+    add(busy && C.passed && !left && S.partial, 'mute', zhEn('检查中', 'Checking…'), zhEn('商品列表尚未全部加载。', 'The product list hasn’t fully loaded.'));   // 没看全,不能说设完了
+    const doing = busy && !segs.length && left > 0, pre = coldNotLive(), over = busy && C.passed && !left && !S.partial;
+    const given = over ? [...S.products.values()].filter(p => p.known && p.state === 'none' && coldTicked(p) && (p.coldOff || p.skip === 'no_stock')).length : 0;
+    add(doing, 'live', zhEn(`设置中 · 剩余 ${left}`, `Setting up · ${left} left`));
+    add(over && pre && pk, 'mute', zhEn(`等待开播 · ${pk} 个待开始`, `Waiting to go live · ${pk} ready to start`));
+    add(over && !pre && pk, 'mute', zhEn(`${pk} 个待开始`, `${pk} ready to start`));
+    add(over && !pk, given ? 'stop' : C.sets ? 'live' : 'mute', given ? zhEn(`已完成 · ${given} 个未设置`, `Done · ${given} not set up`) : C.sets ? zhEn('已完成', 'Done') : zhEn('无需设置', 'Nothing to set up'));
+    // 哪个状态都一样写的几句
+    note(on && left > 0 && !doing && C.passed, `剩余 ${left} 个。`, `${left} left.`);
+    note(on && pre, '开播前仅设置,开播后自动点 Start。', 'Before you go live, products are only set up. Start is clicked afterwards.');
+    note(on && pk, `已设置、待开始:${pk} 个。`, `Set up and ready to start: ${pk}.`);
+    note(on && C.sets, `本次运行已设置 ${C.sets} 个。`, `${C.sets} set up this run.`);
+    note(given, `${given} 个商品设置失败、无库存或已跳过。`, `${given} failed, out of stock or skipped.`);
+    const nb = on ? [...S.products.values()].filter(p => p.known && p.state === 'none' && coldTicked(p) && p.bolt === false).length : 0;
+    note(nb, `${nb} 个商品没有 ⚡,无法设置。`, `${nb} ${pl(nb, 'product has', 'products have')} no ⚡ and can’t be set up.`);
+    return { tone: check ? 'stop' : segs[0].tone, st: segs[0].st, more: [...segs.flatMap(x => x.more), ...info] };
   }
   // 0.11.1(曾经漏开:⚡ 设置好以后 TikTok 把列表刷回顶部,脚本先去 ⚡ 了屏幕上别的商品、又一个个点了一大批待开始的,
   //   自己设置好的那场 5 分钟都没点上 Start,到点也没报警):
@@ -8586,7 +8636,7 @@
   .sec .link{margin-left:auto;padding:4px 0 4px 4px;font-size:12px}
   .group{margin-bottom:12px;border:1px solid var(--hairline);border-radius:10px;overflow:hidden;background:var(--raised)}
   .cell{position:relative;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px}
-  .cell+.cell::before,.cell+.cfg::before,.cfg+.cell::before,#coldSt+.cell::before{content:"";position:absolute;top:0;left:12px;right:0;border-top:1px solid var(--hairline)}
+  .cell+.cell::before,.cell+.cfg::before,.cfg+.cell::before,#coldRow+.cell::before{content:"";position:absolute;top:0;left:12px;right:0;border-top:1px solid var(--hairline)}
   .cfg{position:relative}
   .k{flex:1 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* 设置项右边的摘要(闪购参数、截止时间):放不下就折到第二行,不省略 */
@@ -8602,12 +8652,10 @@
   .sw.on{border-color:var(--ink);background:var(--ink)}.sw.on::after{background:#fff;transform:translateX(16px)}
   .sw:disabled{border-color:var(--hairline);cursor:default}.sw:disabled::after{background:var(--text3)}
   .sw:disabled::before{content:"";pointer-events:none}
-  .cell:has(#jos:disabled) .k::after{content:" 直接跳模式下不需要";font-size:11px;color:var(--text2)}
   .seg{flex:none;display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:none}
   .seg span{display:inline-flex;align-items:center;padding:3px 10px;border-radius:8px;font-size:12px;color:var(--text2)}
   .seg[data-mode="sweep"] .sweep,.seg[data-mode="jump"] .jump{color:var(--text);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
   .seg[data-mode="sweep"] .sweep::before,.seg[data-mode="jump"] .jump::before,.seg[data-mode="small"] .lsm::before,.seg[data-mode="big"] .lbg::before{content:"";flex:none;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--on)}
-  .topn{gap:8px}
   .step{flex:none;display:inline-flex;align-items:center;padding:2px;border:1px solid var(--line);border-radius:10px}
   .step button{width:26px;height:22px;padding:0;border:0;border-radius:8px;background:none;font-size:16px;font-weight:500;line-height:22px;color:var(--text)}
   .step button:hover:not(:disabled){background:var(--surface)}
@@ -8621,19 +8669,18 @@
   .tint{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:10px;font-size:12px;font-weight:500;color:var(--text);background:transparent;white-space:nowrap}
   .tint:hover:not(:disabled){background:var(--surface)}
   .gwst{padding:8px 12px 10px;font-size:12px;line-height:1.45;color:var(--text);border-top:1px solid var(--hairline);font-variant-numeric:tabular-nums}
-  .gwst.bad{color:var(--attn)}
-  #coldSt:empty{display:none}
   #coldAll[hidden]{display:none}
-  #coldAllN{white-space:normal;font-size:12px;line-height:1.4;padding:6px 0}
+  /* 自动设置轮次的状态行:灯加一个状态,行尾箭头点开详情;整块用 hidden 藏(#coldRow 自己不写 display) */
+  #coldSt{flex:1 1 0;min-width:0;white-space:normal}
   /* Giveaway 状态行:当前这场 · 自动发布的一个状态,行尾箭头点开详情。名字放不下就省略 */
   .gwrow{display:flex;align-items:center;gap:8px}
   #gwSt{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 5px}
   #gwSt.bad{color:var(--attn)}
   .gwn{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #gwMoreBtn{min-width:24px;min-height:24px;text-align:right}
+  #gwMoreBtn,#coldMoreBtn{min-width:24px;min-height:24px;text-align:right}
   /* 模板里写死的详情块:用 hidden 藏,这里不写 display */
   .fold{padding:8px 12px;font-size:12px;line-height:1.45;color:var(--text2);overflow-wrap:anywhere}
-  #gwMore{padding-top:0}
+  #gwMore,#coldMore{padding-top:0}
   #setMore{border-bottom:1px solid var(--hairline)}
   .tw{max-height:26vh;overflow:auto}
   .gw .tw{max-height:22vh;border-top:1px solid var(--hairline)}
@@ -8713,7 +8760,6 @@
   .en .sw::before{content:"Off"}
   .en .sw.on::before{content:"On"}
   .en .sw:disabled::before{content:""}
-  .en .cell:has(#jos:disabled) .k::after{content:" (not needed in Jump mode)"}
   .seg[data-mode="small"] .lsm,.seg[data-mode="big"] .lbg{color:var(--text);font-weight:600;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
   #leader span{display:inline-grid;grid-template-columns:auto auto;align-items:center;padding:2px 10px;text-align:left;line-height:1.25}
   #leader span::before{grid-column:1;grid-row:1 / 3}
@@ -8787,6 +8833,12 @@
     <div class="group">
       <div class="fold" id="setMore" hidden>
         <div>「总库存」对应 TikTok 的 All rounds,「每轮限购」对应 Limit per round。</div>
+        <div>「跳过前几个商品」从列表顶部数起,置顶商品为第 1 个。</div>
+        <div>跳过的商品停止后不续开,也不点 Start。0 表示不跳过。</div>
+        <div>「自动设置轮次」适用于已勾选、带灰色 ⚡ 且未设置轮次的商品。</div>
+        <div>按「闪购参数」设置,开播后自动点 Start。每天需批准一次。</div>
+        <div>「优先处理已停止商品」会先跳到已停止的商品,处理后回到原位置。「检查方式」为「跳转」时不可用。</div>
+        <div>检查方式「逐屏」查看每个商品,「跳转」仅查看可能已停止的商品。</div>
       </div>
       <div class="cell"><span class="k">闪购参数</span><span class="v" id="cfgSum"></span><button id="cfgEdit" class="link">修改</button></div>
       <div class="cfg" id="cfgBox" hidden><div class="cfgin">
@@ -8801,19 +8853,22 @@
       </div></div>
       <div class="cell"><span class="k">截止时间</span><span class="v" id="cutSum"></span><button id="cutEdit" class="link">设置</button></div>
       <div class="cfg" id="cutBox" hidden><div class="cfgin">
-        <label>过了这个时间就不再续开(HH:MM)<input id="cutIn" type="time"></label>
-        <div class="hint">到点后闪购和 Giveaway 都不再开新的,在跑的照常跑完。0 点到 6 点算今晚的</div>
-        <div class="btns"><button id="cutSet" class="tint">设定</button><button id="cutClr" class="tint gray">清除</button></div>
+        <label>时间<input id="cutIn" type="time"></label>
+        <div class="hint"><div>到点后不再开始新的闪购和 Giveaway,进行中的正常结束。</div><div>00:00–05:59 计入当晚。</div></div>
+        <div class="btns"><button id="cutSet" class="tint">保存</button><button id="cutClr" class="tint gray">清除</button></div>
         <div class="warn" id="cutMsg"></div>
       </div></div>
-      <div class="cell topn" title="按列表顺序数,置顶的算第 1 个。这几个停了也不续开;0 就是都自动开"><span>最前面</span><span class="step"><button id="topnDec" aria-label="少留一个">−</button><b id="topnV"></b><button id="topnInc" aria-label="多留一个">+</button></span><span class="k">个不自动开</span></div>
-      <div class="cell"><span class="k">没设轮次的也设上</span><button id="cold" class="sw" aria-label="没设轮次的也设上" title="打了勾、带灰色 ⚡、还没设轮次的商品也设上闪购,开播后自动点 Start。每天要你批准一次"></button></div>
-      <div class="cell" id="coldAll" hidden title="只管已经加载出来的商品要不要设闪购,先点「加载全部商品」。设过的、你单独取消过勾的都不动"><span class="k muted" id="coldAllN"></span><span><button id="coldAllOn" class="link">全勾上</button><button id="coldAllOff" class="link">全不勾</button></span></div>
-      <div class="gwst" id="coldSt"></div>
-      <div class="cell"><span class="k">发现停了立刻跳过去</span><button id="jos" class="sw" aria-label="发现停了立刻跳过去"></button></div>
-      <div class="cell"><span class="k">找停了的商品</span><button id="mode" class="seg" title="逐屏翻:每张卡片都看一遍;直接跳:只去可能停了的商品"><span class="sweep">逐屏翻</span><span class="jump">直接跳</span></button></div>
+      <div class="cell"><span class="k">跳过前几个商品</span><span class="step"><button id="topnDec" aria-label="减少">−</button><b id="topnV"></b><button id="topnInc" aria-label="增加">+</button></span></div>
+      <div class="cell"><span class="k">自动设置轮次<small class="sub muted">批准后自动点 Start</small></span><button id="cold" class="sw" aria-label="自动设置轮次"></button></div>
+      <div class="cell" id="coldAll" hidden><span class="k">未设轮次</span><span class="v" id="coldAllN"></span><span><button id="coldAllOn" class="link">全选</button><button id="coldAllOff" class="link">全不选</button></span></div>
+      <div id="coldRow" hidden>
+        <div class="gwst gwrow"><span id="coldSt" class="chip c-mute"></span><button id="coldMoreBtn" class="link dtl" aria-label="详情:自动设置轮次" aria-expanded="false" aria-controls="coldMore"></button></div>
+        <div class="fold" id="coldMore" hidden></div>
+      </div>
+      <div class="cell"><span class="k">优先处理已停止商品</span><button id="jos" class="sw" aria-label="优先处理已停止商品"></button></div>
+      <div class="cell"><span class="k">检查方式</span><button id="mode" class="seg"><span class="sweep">逐屏</span><span class="jump">跳转</span></button></div>
     </div>
-    <details class="group logw" open><summary class="cell"><span class="k">日志</span><span class="chev">›</span></summary><div class="log" id="log"></div></details>
+    <details class="group logw"><summary class="cell"><span class="k">日志</span><span class="v" id="logLast"></span><span class="chev">›</span></summary><div class="log" id="log"></div></details>
   </div>
 </div>`;
     document.body.appendChild(host);
@@ -8987,15 +9042,16 @@
     else if (S.paused) { cmdNote('resume', 'accepted', 'panel'); resume(); }
     else { cmdNote('stop', 'accepted', 'panel'); stop('panel'); }
   };
-  // 截止时间(0.9.3)
+  // 截止时间(0.9.3)。没设成的原因:日志和 FSA.setCutoff() 照旧给原句,面板上换成短的
+  const cutErrShow = e => { const m = /^(\d{2}:\d{2}) 已经过了/.exec(e); return m ? `${m[1]} 已过,未保存` : e.startsWith('要写成 HH:MM') ? '时间格式无效' : e; };
   ui.$('#cutEdit').onclick = () => { const box = ui.$('#cutBox'); box.hidden = !box.hidden; if (!box.hidden) { ui.$('#cutIn').value = S.cutoffAt && !pastCutoff() ? S.cutoff : ''; ui.$('#cutMsg').textContent = ''; } };
-  ui.$('#cutSet').onclick = () => { const v = ui.$('#cutIn').value, err = v ? setCutoff(v, 'panel') : '先填一个时间(HH:MM);不要截止时间就点「清除」'; ui.$('#cutMsg').textContent = err; if (!err) ui.$('#cutBox').hidden = true; };
+  ui.$('#cutSet').onclick = () => { const v = ui.$('#cutIn').value, err = v ? setCutoff(v, 'panel') : '未填写时间'; ui.$('#cutMsg').textContent = cutErrShow(err); if (!err) ui.$('#cutBox').hidden = true; };
   ui.$('#cutClr').onclick = () => { setCutoff('', 'panel'); ui.$('#cutIn').value = ''; ui.$('#cutMsg').textContent = ''; ui.$('#cutBox').hidden = true; };
   // 批准(0.9.3):今天都批准 / 清空批准 / 顶上等你批准的那几件
   ui.$('#apAll').onclick = () => { userGestureSetup(); approveToday('panel'); };
   ui.$('#apClear').onclick = () => clearApprovals('panel');
   ui.$('#apMore').onclick = () => { const b = ui.$('#apBox'); b.hidden = !b.hidden; renderApprovals(); };   // 0.11.5:详情展开 / 收起(不记展开状态)
-  for (const [btn, box] of [['#gwMoreBtn', '#gwMore'], ['#setMoreBtn', '#setMore']]) ui.$(btn).onclick = () => { const b = ui.$(box); b.hidden = !b.hidden; ui.$(btn).setAttribute('aria-expanded', String(!b.hidden)); };   // 模板里写死的两块详情:不随每拍重画
+  for (const [btn, box] of [['#gwMoreBtn', '#gwMore'], ['#setMoreBtn', '#setMore'], ['#coldMoreBtn', '#coldMore']]) ui.$(btn).onclick = () => { const b = ui.$(box); b.hidden = !b.hidden; ui.$(btn).setAttribute('aria-expanded', String(!b.hidden)); };   // 模板里写死的三块详情:不随每拍重画
   ui.$('#ask').addEventListener('click', e => {
     const b = e.target && e.target.closest && e.target.closest('button[data-i]');
     const fp = b && (ui.askFps || [])[+b.dataset.i];
@@ -9049,10 +9105,12 @@
     renderLog();
     const det = e.currentTarget, bd = ui.$('.bd'), byHand = logToggledByHand;
     logToggledByHand = false;
+    if (byHand) try { sessionStorage.setItem('fsa.ui.log', det.open ? '1' : ''); } catch (err) {}   // 默认收起;点开过的只在这个标签页里记住(点「开始」会刷新一次页面)
     if (!det.open || !byHand) return;
     const d = det.getBoundingClientRect(), b = bd.getBoundingClientRect();
     if (d.bottom > b.bottom) bd.scrollTop += d.bottom - b.bottom + 8;
   });
+  try { if (sessionStorage.getItem('fsa.ui.log') === '1') ui.$('details.logw').open = true; } catch (e) {}
 
   // 商品状态:彩色小标签(绿 进行中 · 蓝 轮间 · 红 已停 · 橙 待开始 · 灰 其他),后面跟一小段灰字说明
   function stateLabel(p) {
@@ -9189,19 +9247,21 @@
     jos.classList.toggle('on', josOn);
     jos.setAttribute('aria-pressed', String(josOn));
     jos.disabled = CFG.scanMode === 'jump';
-    jos.title = CFG.scanMode === 'jump' ? '直接跳模式下不需要' : '有商品停了就先跳过去处理,再回到原位置接着翻';
     { const cb = ui.$('#cold'); cb.classList.toggle('on', S.cold.on); cb.setAttribute('aria-pressed', String(S.cold.on));   // 没闪购的也开(第四轮)
-      const ct = coldLine(), shown = curLang() === 'en' ? dispList(ct, ' · ') : ct, cs = ui.$('#coldSt');
-      if (cs.textContent !== shown) cs.textContent = shown;
-      cs.classList.toggle('bad', !!S.cold.halt);
-      const ca = ui.$('#coldAll'); ca.hidden = !S.cold.on;   // r8-prelive ③:全勾上 / 全不勾(开关开着才显示)
-      if (S.cold.on) {
-        const bs = coldBulkSet(), seg = [];
-        if (bs.a > 0 || bs.b === 0) seg.push(`带 ⚡ 没设轮次的 ${bs.a} 个,勾着 ${bs.m} 个`);   // 只数卡片上看到过 ⚡ 的;卡片还没渲染出来、数不准时不写数
-        if (bs.b > 0) seg.push(`${bs.b} 个还没看清有没有 ⚡`);
-        if (bs.s > 0) seg.push(`${bs.s} 个你单独取消过勾`);
-        const at = seg.join(' · '), an = ui.$('#coldAllN'), ash = curLang() === 'en' ? dispList(at, ' · ') : at;
-        if (an.textContent !== ash) an.textContent = ash;
+      const cl = coldLine(), ca = ui.$('#coldAll');
+      ui.$('#coldRow').hidden = !cl;
+      if (!cl) ca.hidden = true;
+      else {
+        const bs = coldBulkSet(), more = [...cl.more], cs = ui.$('#coldSt'), cm = ui.$('#coldMore');
+        ca.hidden = !bs.a && !bs.b && !Object.keys(S.cold.bulk).some(k => S.cold.off[k] === S.cold.bulk[k]);   // 没有这类商品就不显示;「全不选」取消过的还在时要留着,不然「全选」没处点
+        setTxt(ui.$('#coldAllN'), bs.a > 0 || bs.b === 0 ? zhEn(`已勾选 ${bs.m} / ${bs.a}`, `${bs.m} of ${bs.a} ticked`) : zhEn('检查中', 'Checking…'));   // 只数卡片上看到过 ⚡ 的;卡片还没渲染出来、数不准时不写数
+        if (!ca.hidden) more.push(zhEn('仅统计带 ⚡ 的商品。', 'Counts only products with ⚡.'));
+        if (bs.b > 0) more.push(zhEn(`${bs.b} 个商品尚未确认是否带 ⚡。`, `${bs.b} not checked for ⚡ yet.`));
+        if (bs.s > 0) more.push(zhEn(`${bs.s} 个商品由你单独取消勾选,「全选」不会恢复。`, `${bs.s} unticked individually. “Select All” doesn’t restore ${pl(bs.s, 'it', 'them')}.`));
+        more.push(zhEn('「全选」和「全不选」仅作用于已加载的商品,已设置和单独取消勾选的不变。', '“Select All” and “Deselect All” apply to loaded products only. Ones already set up or unticked individually stay the same.'));
+        setTxt(cs, cl.st); cs.className = `chip c-${cl.tone}`;
+        while (cm.children.length > more.length) cm.lastElementChild.remove();   // 一句一行;只改变了的字,箭头按钮和展开状态不碰
+        more.forEach((t, i) => { if (!cm.children[i]) cm.append(mkEl('div', '')); setTxt(cm.children[i], t); });
       } }
     ui.$('#topnV').textContent = topN();
     ui.$('#topnDec').disabled = topN() <= 0;
@@ -9215,8 +9275,8 @@
     run.classList.toggle('stop', S.running && !S.paused);
     run.classList.toggle('go', !S.running);   // 开始(还没运行)画成绿色实心,同各处的开始;停止、继续是墨色
     paintClk(total);
-    const cut = cutoffAt() ? cutoffText() : '';
-    ui.$('#cutSum').textContent = cut ? `${cut}${pastCutoff() ? '(已过)' : ''}` : '没设';
+    const cut = cutShow();
+    ui.$('#cutSum').textContent = cut ? `${cut}${pastCutoff() ? zhEn(' · 已过', ' · Passed') : ''}` : zhEn('未设置', 'Not set');
     const warns = [];
     if (S.paused) warns.push(S.paused);
     if (!S.buyNow) warns.push('商品列表不在 Buy now 标签页,续不了。切回 Buy now 就好');
@@ -9430,6 +9490,7 @@
     rows.forEach((e, i) => { const t = document.createElement('span'); t.className = 't'; t.textContent = e.t; f.append(t, ` ${disp(e.msg)}${i < rows.length - 1 ? '\n' : ''}`); });   // 时间放进 <span class="t">(等宽);整块的字和以前一字不差:每条「时间 空格 内容」,条与条之间一个换行
     el.replaceChildren(f);
     el.scrollTop = el.scrollHeight;
+    ui.$('#logLast').textContent = rows.length ? rows[rows.length - 1].t : '';   // 收着时标题行只写最新一条的时间
   }
 
   /* EN-UI BEGIN */

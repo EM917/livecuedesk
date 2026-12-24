@@ -145,8 +145,8 @@ test("模板里的 id 一个不少（脚本、闪购助手后台、测试都按 
   const ids = [...TEMPLATE.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]).sort();
   const want = ["apAll", "apBox", "apCard", "apClear", "apDot", "apHint", "apHintRow", "apMore", "apNeed", "apNote", "apSum", "apSumT", "apTbl", "apTil", "ask", "c_allRounds", "c_countdownSec",
     "c_def", "c_durationMin", "c_intervalSec", "c_msg", "c_perRound", "c_reset", "c_tmp", "cfgBox", "cfgEdit", "cfgSum", "clk", "cold", "coldAll", "coldAllN", "coldAllOff", "coldAllOn",
-    "coldSt", "cutBox", "cutClr", "cutEdit", "cutIn", "cutMsg", "cutSet", "cutSum", "gwMore", "gwMoreBtn", "gwNow", "gwOn", "gwRead", "gwSt", "gwTbl", "home", "jos", "laNote", "lang", "leader", "leaderMsg",
-    "leaderNote", "loadAll", "log", "min", "mode", "pcount", "run", "setMore", "setMoreBtn", "st", "tbl", "topnDec", "topnInc", "topnV", "why"].sort();
+    "coldMore", "coldMoreBtn", "coldRow", "coldSt", "cutBox", "cutClr", "cutEdit", "cutIn", "cutMsg", "cutSet", "cutSum", "gwMore", "gwMoreBtn", "gwNow", "gwOn", "gwRead", "gwSt", "gwTbl", "home", "jos", "laNote", "lang", "leader", "leaderMsg",
+    "leaderNote", "loadAll", "log", "logLast", "min", "mode", "pcount", "run", "setMore", "setMoreBtn", "st", "tbl", "topnDec", "topnInc", "topnV", "why"].sort();
   assert.deepEqual(ids, want);
 });
 
@@ -276,7 +276,7 @@ test("字对底 4.5:1、控件边和灯 3:1；固定浅色，不用毛玻璃、c
   assert.equal(decls(rulesFor(".box")[0].body)["color-scheme"], "light");
   assert.equal(decls(rulesFor(".box")[0].body)["font-variant-emoji"], "text", "字形要当文字画（不出彩色 emoji）");
   assert.ok(!/backdrop-filter|color-mix\(|@container|prefers-color-scheme/.test(STYLE));
-  assert.equal((STYLE.match(/:has\(/g) || []).length, 2, ":has 只许是原来那两条（直接跳模式下不需要）");
+  assert.equal((STYLE.match(/:has\(/g) || []).length, 0, ":has 一条都不许有（原来那两条「直接跳模式下不需要」挪进了详情）");
 });
 
 // ── 英文表：C8–C18 ──
@@ -459,16 +459,16 @@ test("界面文案精简定稿：面板上新写的句子，英文逐字整句�
     // 面板上的说明和悬停提示
     ["zhEn('开始时会刷新页面', 'The page reloads on start')"],
     ["zhEn(`截止时间 ${cut} 已过,开始时清除`, `Cut-off time ${cutEn} has passed and clears on start`)"],
-    ['title="打了勾、带灰色 ⚡、还没设轮次的商品也设上闪购,开播后自动点 Start。每天要你批准一次"'],
-    ['title="只管已经加载出来的商品要不要设闪购,先点「加载全部商品」。设过的、你单独取消过勾的都不动"'],
-    ['title="按列表顺序数,置顶的算第 1 个。这几个停了也不续开;0 就是都自动开"'],
+    ["<div>「自动设置轮次」适用于已勾选、带灰色 ⚡ 且未设置轮次的商品。</div>\n        <div>按「闪购参数」设置,开播后自动点 Start。每天需批准一次。</div>"],
+    ["zhEn('「全选」和「全不选」仅作用于已加载的商品,已设置和单独取消勾选的不变。', '“Select All” and “Deselect All” apply to loaded products only. Ones already set up or unticked individually stay the same.')"],
+    ["<div>「跳过前几个商品」从列表顶部数起,置顶商品为第 1 个。</div>\n        <div>跳过的商品停止后不续开,也不点 Start。0 表示不跳过。</div>"],
     ['title="仅滚动列表,不点击任何内容。操作页面时停止">加载全部</button>'],
-    ['<div class="hint">到点后闪购和 Giveaway 都不再开新的,在跑的照常跑完。0 点到 6 点算今晚的</div>'],
+    ['<div class="hint"><div>到点后不再开始新的闪购和 Giveaway,进行中的正常结束。</div><div>00:00–05:59 计入当晚。</div></div>'],
     ["zhEn('批准范围为所列全部项目,失效时间显示在各项右侧。', 'Covers every item listed. Each item shows when it expires.')"],
     ['清空批准</button></div>\n        <div class="hint">清空后所有操作需重新批准。</div>'],
     ["批准时间 ${curLang() === 'en' ? hhmmss(new Date(x.at)) : new Date(x.at).toLocaleTimeString()},失效时间 ${untilText(x.until)}`"],
-    ['title="逐屏翻:每张卡片都看一遍;直接跳:只去可能停了的商品"'],
-    ["'有商品停了就先跳过去处理,再回到原位置接着翻'"],
+    ["<div>检查方式「逐屏」查看每个商品,「跳转」仅查看可能已停止的商品。</div>"],
+    ["<div>「优先处理已停止商品」会先跳到已停止的商品,处理后回到原位置。「检查方式」为「跳转」时不可用。</div>"],
     ["zhEn('列表未读取', 'List not read')"],
     ["`开播前设好的 ${n} 个还留在 TikTok 上(待开始);点「▶ 开始」以后,开播时脚本会接着点它们的 Start`"],
   ];
@@ -495,13 +495,24 @@ test("短写法（12-24）：设置行、悬停、详情的新字，中英逐字
     ["「总库存」对应 TikTok 的 All rounds,「每轮限购」对应 Limit per round。", "“All rounds” and “Limit per round” match the fields with the same names in TikTok’s setup window."],
     ["还原", "Reset"], ["「临时使用」仅对此标签页有效,关闭后恢复默认。", "“Use for Now” applies to this tab only and ends when it closes."],
     ["「还原」恢复为 999 / 5 / 10 秒 / 10 分钟 / 30 秒,并删除已保存的默认值。", "“Reset” returns to 999 / 5 / 10 sec / 10 min / 30 sec and deletes your saved default."],
+    ["截止时间", "Cut-Off Time"], ["时间", "Time"], ["保存", "Save"], ["未填写时间", "No time entered"], ["时间格式无效", "Invalid time"], ["23:00 已过,未保存", "23:00 has passed. Not saved"],
+    ["到点后不再开始新的闪购和 Giveaway,进行中的正常结束。", "After this time, no new flash sales or giveaways start. Running ones finish as usual."], ["00:00–05:59 计入当晚。", "00:00–05:59 counts as the same night."],
+    ["跳过前几个商品", "Skip First Products"], ["减少", "Decrease"], ["增加", "Increase"], ["自动设置轮次", "Set Rounds Automatically"], ["详情:自动设置轮次", "Details: Set Rounds Automatically"], ["批准后自动点 Start", "Clicks Start after approval"],
+    ["未设轮次", "No rounds set"], ["全选", "Select All"], ["全不选", "Deselect All"], ["优先处理已停止商品", "Prioritize Stopped Products"], ["检查方式", "Check Method"], ["逐屏", "Scroll"], ["跳转", "Jump"],
+    ["「跳过前几个商品」从列表顶部数起,置顶商品为第 1 个。", "“Skip First Products” counts from the top of the list, with a pinned product first."],
+    ["跳过的商品停止后不续开,也不点 Start。0 表示不跳过。", "Skipped products aren’t restarted or started. 0 skips none."],
+    ["「自动设置轮次」适用于已勾选、带灰色 ⚡ 且未设置轮次的商品。", "“Set Rounds Automatically” applies to ticked products with a grey ⚡ and no rounds set."],
+    ["按「闪购参数」设置,开播后自动点 Start。每天需批准一次。", "It uses “Flash Sale Values” and clicks Start once you’re live. Needs approval once a day."],
+    ["「优先处理已停止商品」会先跳到已停止的商品,处理后回到原位置。「检查方式」为「跳转」时不可用。", "“Prioritize Stopped Products” jumps to a stopped product first, then returns. Unavailable when “Check Method” is “Jump”."],
+    ["检查方式「逐屏」查看每个商品,「跳转」仅查看可能已停止的商品。", "Check Method: “Scroll” checks every product. “Jump” checks only those that may have stopped."],
   ];
   for (const [zh, en] of rows) assert.equal(toEn(zh), en, zh);
   // 模板里写死的中文都要翻得出来（「语言」「中文」在语言开关里，sync() 自己写）
   for (const m of TEMPLATE.matchAll(/(?:title|aria-label)="([^"]+)"|>([^<>]+)</g)) { const t = (m[1] || m[2]).trim(); if (/[\u4e00-\u9fff]/.test(t) && t !== "中文" && t !== "语言") assert.notEqual(toEn(t), t, `英文表里没有：${t}`); }
   // 挪走或删掉的悬停
-  for (const id of ["leader", "apAll", "apClear", "gwRead", "gwOn", "c_tmp", "c_def"]) assert.ok(!/title=/.test(new RegExp(`<[a-z]+ id="${id}"[^>]*>`).exec(TEMPLATE)[0]), `#${id} 又有悬停了`);
+  for (const id of ["leader", "apAll", "apClear", "gwRead", "gwOn", "c_tmp", "c_def", "cold", "coldAll", "jos", "mode", "topnDec"]) assert.ok(!/title=/.test(new RegExp(`<[a-z]+ [^>]*\\bid="${id}"[^>]*>`).exec(TEMPLATE)[0]), `#${id} 又有悬停了`);
   assert.ok(!/hint\.title/.test(fnBody("renderApprovals")));
+  assert.ok(!/jos\.title/.test(fnBody("renderPanel")));
   for (const s of ["const t = m ? '展开面板' : '收起面板'", "zhEn(`自定:${d} 分钟`, `Custom: ${d} min`)", "leaderMsg(zhEn('设置商品时无法切换', 'Can’t switch during setup'))", "leaderMsg(zhEn('仅用于之后设置的闪购', 'Applies to flash sales set up from now on'), true)"]) assert.ok(SRC.includes(s.replace("const t = ", "t = ")), s);
 });
 
@@ -529,6 +540,15 @@ test("日志框：时间等宽，但整块的字和以前一字不差（时间 �
   assert.ok(m, "renderLog 的写法变了，这条要跟着改");
   new Function("rows", "document", "disp", `const f = document.createDocumentFragment(); ${m[2]}`)(rows, fake, s => s);
   assert.equal(parts.join(""), rows.map(e => `${e.t} ${e.msg}`).join("\n"));
+});
+
+test("日志默认收起：标题行只写「日志」和最新一条的时间，不写内容；点开过的只在这个标签页里记住〔改坏：把 open 加回去，或标题行写上内容〕", () => {
+  assert.ok(TEMPLATE.includes('<details class="group logw"><summary class="cell"><span class="k">日志</span><span class="v" id="logLast"></span><span class="chev">›</span></summary><div class="log" id="log"></div></details>'));
+  assert.ok(fnBody("renderLog").includes("ui.$('#logLast').textContent = rows.length ? rows[rows.length - 1].t : '';"));
+  const h = between(SRC, "ui.$('details.logw').addEventListener('toggle', e => {", "\n  });\n");
+  const save = "if (byHand) try { sessionStorage.setItem('fsa.ui.log', det.open ? '1' : ''); }";
+  assert.ok(h.includes(save) && h.indexOf(save) < h.indexOf("if (!det.open || !byHand) return;"), "收起那一下也要记，写在提前返回的前面");
+  assert.ok(SRC.includes("if (sessionStorage.getItem('fsa.ui.log') === '1') ui.$('details.logw').open = true;"));
 });
 
 // ── 钉牢：下面几条对样式里全部规则都查（含 @media 里的、复合选择器、后写盖前写的），不照选择器原样比 ──
@@ -561,7 +581,7 @@ test("面板占的地方：凡是配得上 .box（连同它身上会挂的 .min 
 });
 
 // 原来就有的「藏起来 / 点不到」：没有字时收起、[hidden] 收起、最小化收起 .bd、禁用的开关不接事件、拖过才出现的回原位按钮、表格省略号的老写法
-const HIDE_OK = new Set([".min .bd|display:none", ".why:empty|display:none", ".sw:disabled::before|pointer-events:none", "#coldSt:empty|display:none", "#coldAll[hidden]|display:none",
+const HIDE_OK = new Set([".min .bd|display:none", ".why:empty|display:none", ".sw:disabled::before|pointer-events:none", "#coldAll[hidden]|display:none",
   "td.t|max-width:0", "details.logw summary::-webkit-details-marker|display:none", "#c_msg:empty|display:none", ".ask:empty|display:none", "#cutMsg:empty|display:none",
   "#leaderMsg:empty|display:none", "#apNeed:empty|display:none", "#apBox[hidden],#apHintRow[hidden],#apAll[hidden]|display:none", "#apBox>.note:empty|display:none", "#home|display:none"]);
 // 「藏起来」的几种写法（换写法也要认得）：
@@ -646,7 +666,7 @@ test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：
 });
 
 const FINGERPRINT = {
-  renderPanel: "c6901a1d8d9ebe2295dc45ec16f1ee3a4600e69052e7bb8e481f4293ab6ec75c",
+  renderPanel: "3dd341db391490e11fbb15b7d915a039582822ddb699bb72bc0c6d28732683e8",
   renderGiveaway: "25f6c919edf92f439755df55f56a9d4b6c25d052800a39d18547b93acda895a3",
   renderApprovals: "9ffe34dd8711bfae05886631129733519d2bc060d729bc60308a8acc97649f8a",
 };
@@ -660,7 +680,7 @@ test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPan
 // 面板的 HTML 模板（`</style>` 到 `` `; ``）整段钉指纹：模板里的 id 全不全、按钮次序、有没有 disabled、输入框的上下限，
 // 光靠别的测试查「id 都在」「批准在前」抓不全（把问题框挪到「停止」上面、给「停止」加 disabled 都能绿）。
 // 指纹取自合并副本 ui/v1-merge 的 a9ba697（第一段并完的头；模板在这个提交上和第四步的 064773e 一样）。
-const TEMPLATE_FINGERPRINT = "5d85c9c29e9118539d9683cfe60cde7afe8b255aa9e69a1190d5aa18bec73e11";
+const TEMPLATE_FINGERPRINT = "e2d1265dbd461be2030dc9dcabae63abac301e516959356d411b4196ecde1e0a";
 test("面板的 HTML 模板整段指纹不变〔改坏：给 #run 加 disabled，或把 #ask 挪到 #run 上面〕", () => {
   const got = createHash("sha256").update(TEMPLATE).digest("hex");
   assert.equal(got, TEMPLATE_FINGERPRINT, `面板的 HTML 模板改了。它决定面板上有哪些按钮、勾选框、输入框，按什么次序摆、能不能点。改了这里要重跑闪购对照和假页面点击，再更新指纹（新的是 ${got}）`);
@@ -697,13 +717,13 @@ test("#why：「Giveaway 面板开着」变黄，「页面在后台」只在运�
   assert.equal(toEn(cut), "Cut-off reached: 23:00");
 });
 
-test("焦点框：绿、偏移 2px；开始 / 停止、「日志」那一行、每轮时长的段选、能聚焦的滚动框画在里面（外面会被裁）；设置组「发现停了立刻跳过去」上面有分隔线；日志里的 ⚡ 当文字画〔改坏：偏移改回 1px〕", () => {
+test("焦点框：绿、偏移 2px；开始 / 停止、「日志」那一行、每轮时长的段选、能聚焦的滚动框画在里面（外面会被裁）；设置组「优先处理已停止商品」上面有分隔线；日志里的 ⚡ 当文字画〔改坏：偏移改回 1px〕", () => {
   for (const s of ["button:focus-visible", "input:focus-visible", "summary:focus-visible"]) { assert.equal(prop(s, "outline"), "2px solid var(--on)", s); assert.equal(prop(s, "outline-offset"), "2px", s); }
   for (const s of ["#run:focus-visible", "details.logw summary:focus-visible", "#leader:focus-visible", ".log:focus-visible", ".tw:focus-visible"]) assert.equal(prop(s, "outline-offset"), "-2px", s);
   for (const s of [".log:focus-visible", ".tw:focus-visible"]) assert.equal(prop(s, "outline"), "2px solid var(--on)", `${s}：能用 Tab 聚焦的滚动框也画绿框，不用浏览器默认的蓝框`);
   assert.equal(prop("#run.go:focus-visible", "outline-color"), "#fff", "绿底的开始按钮上，里面那圈用白");
   assert.equal(prop("#run.go:focus-visible", "outline-offset"), "-4px", "白圈往里 4px（外面留绿边）；选择器要压得过 #run:focus-visible");
-  assert.ok(rulesFor("#coldSt+.cell::before").length === 1 && rulesFor("#coldSt+.cell::before")[0] === rulesFor(".cell+.cell::before")[0], "「发现停了立刻跳过去」上面的分隔线要和别的行同一条规则");
+  assert.ok(rulesFor("#coldRow+.cell::before").length === 1 && rulesFor("#coldRow+.cell::before")[0] === rulesFor(".cell+.cell::before")[0], "「优先处理已停止商品」上面的分隔线要和别的行同一条规则");
   const log = rulesFor(".log").map(r => r.body).filter(b => /(^|;)\s*font:/.test(b));
   assert.equal(log.length, 1, ".log 的 font 简写不止一处或找不到了");
   assert.ok(log[0].indexOf("font-variant-emoji:text") > log[0].search(/(^|;)\s*font:/), ".log 的 font 简写会冲掉 font-variant-emoji，要写在它后面");

@@ -33,7 +33,7 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 开启 · 词表 N 条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
 N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
 还没有报警	No alerts yet.	Nothing yet	和 No comments to review yet. 同一种空态写法
-开播后不报警；命中只记入审计。	No alerts during the stream. Matches are still written to the audit log.		违禁词报警关着时那一格的说明
+报警关着，命中只记下来。	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
 评论流已连接 · 只用规则	Connected · Rules only		弹幕那一格展开时的标题行
 评论流已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
 N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写

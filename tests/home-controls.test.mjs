@@ -707,7 +707,9 @@ row(56, "details.recap-product > summary（动态）商品行：这一场有闪�
   open(page, "recap");
   page.push({ type: "recap", asked: "latest", list: LIST, recap: RECAP });
   const sums = byTag(page.el("recap-view"), "summary");
-  assert.ok(sums.length >= 1, "有轮次：有商品行");
+  const withClass = (name) => sums.filter((el) => String(el.className).split(" ").includes(name)).length;
+  assert.equal(withClass("recap-product-head"), RECAP.flash.products.length, "有轮次：每个商品一行");
+  assert.equal(withClass("recap-how-head"), 1, "有闪购记录：页脚有「这些数怎么算的」");
   assertShown(page, "recap-view");
   page.push({ type: "recap", asked: "latest", list: LIST, recap: Object.assign({}, RECAP, { flash: { has_rounds: false } }) });
   assert.equal(byTag(page.el("recap-view"), "summary").length, 0, "没有轮次就没有");

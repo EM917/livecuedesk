@@ -176,7 +176,7 @@ test("渲染下拉：选中指定的一场，其余按顺序", () => {
 test("被崩溃切成几份的一场：多一行小字，缺口秒数带「约」，缺口读不出时只说退出过几次", () => {
   assert.equal(R.recapCrashText({ n: 1, gap_sec: 42 }), "中途意外退出过 1 次，约 42 秒没听到，已经从「声音听到」里扣掉。");
   assert.equal(R.recapCrashText({ n: 2, gap_sec: 90 }), "中途意外退出过 2 次，约 90 秒没听到，已经从「声音听到」里扣掉。");
-  assert.equal(R.recapCrashText({ n: 2, gap_sec: 0 }), "中途意外退出过 2 次");
+  assert.equal(R.recapCrashText({ n: 2, gap_sec: 0 }), "中途意外退出过 2 次。");
   for (const bad of [null, undefined, {}, { n: 0, gap_sec: 5 }, { n: "x" }, "no"]) assert.equal(R.recapCrashText(bad), null);
   observed(R.recapCrashText({ n: 1, gap_sec: 42 }));
 });

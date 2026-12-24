@@ -164,7 +164,7 @@ function recapCrashText(crash) {
   if (!n) return null;
   var sec = recapCount(crash.gap_sec);
   if (!sec) {
-    return LN(n, "中途意外退出过 " + n + " 次",
+    return LN(n, "中途意外退出过 " + n + " 次。",
               "The app quit unexpectedly once.",
               "The app quit unexpectedly " + n + " times.");
   }

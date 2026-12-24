@@ -5572,7 +5572,7 @@
       alertEmpty.classList.toggle("hidden", n > 0);
       alertEmpty.textContent = n ? "" : alertsEnabled
         ? L("还没有报警", "No alerts yet.")
-        : L("开播后不报警；命中只记入审计。", "No alerts during the stream. Matches are still written to the audit log.");
+        : L("报警关着，命中只记下来。", "Alerts are off. Matches are only logged.");
     }
     if (alertBtn) {
       alertBtn.classList.toggle("lit", tone === "on");

@@ -245,6 +245,7 @@ jobs:
           node --check web/guard.js
           node --check web/recap.js
           node --check web/goods.js
+          node --check web/detail.js
           node --check tests/i18n_dom/fake_ws.js
           node --check tests/i18n_dom/scan.js
           node --check tests/i18n_dom/probe.js

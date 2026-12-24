@@ -1685,9 +1685,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .sc-item.fail .sc-detail { color: var(--fail); font-weight: 600; }
 .sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「再查一次」，在那几步下面 */
 .sc-item .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
-.sc-item .sc-more { display: inline-flex; align-items: center; gap: 2px; font-weight: 400; }   /* 「怎么开 / 怎么修」：接在主行后面 */
-.sc-item .sc-more .i { width: 12px; height: 12px; }
-.sc-item .sc-more[aria-expanded="true"] .i { transform: rotate(180deg); }
+.sc-item .sc-more { margin: -3px 0 -3px 6px; vertical-align: middle; }   /* 「怎么开 / 怎么修」：接在主行后面，不把那一行撑高 */
 
 /* 视觉隐藏但读屏可读：自检提醒/失败项在文字里补一句级别说明（app.js
    renderSelfcheck），色弱/读屏用户不用只靠圆点颜色猜级别 */
@@ -1695,6 +1693,41 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
 }
+
+/* ---------- 详情层和标准的一行（web/detail.js） ----------
+   .dtl-btn 展开详情的按钮：默认只有箭头；.dtl-word 是带字的（「详情」「授权」），样子来自 .btn.small。箭头用边框画，
+   收着朝右、展开朝下，字不变。.dtl-body 详情块，收着时带 .hidden */
+.dtl-btn::after {
+  content: ""; flex: none; width: 6px; height: 6px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+}
+.dtl-btn[aria-expanded="true"]::after { transform: rotate(45deg); }
+.dtl-btn:not(.dtl-word) {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-2); font-family: inherit; cursor: pointer;
+}
+.dtl-btn:not(.dtl-word):hover { background: var(--fill-hover); color: var(--text); }
+.dtl-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.dtl-body {
+  display: block; margin-top: 4px;
+  font-size: var(--fs-footnote); font-weight: 400; line-height: 18px; color: var(--text-2);
+  text-align: left; white-space: pre-line; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text;
+}
+.dtl-body p { margin: 0; }
+.dtl-body p + p { margin-top: 4px; }
+/* 一行：圆点一列、名称左对齐、状态靠右（能折行，不省略）、按钮和箭头贴最右。右边什么都没有的行（.ln-bare）空出箭头那 24px，
+   状态的右边才对得齐。每行至少 32px，有没有按钮都一样高；圆点对着第一行字的中线，展开后不跟着往下跑 */
+.ln { padding: 4px 0; font-size: var(--fs-footnote); line-height: 18px; }
+.ln-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 8px; }
+.ln-head.ln-bare { padding-right: 32px; }
+.ln-head > .lamp { margin-top: 7px; }
+.ln-name { flex: 0 1 auto; min-width: 0; padding: 3px 0; color: var(--text); }
+.ln-value { flex: 1 1 96px; min-width: 0; padding: 3px 0; text-align: right; overflow-wrap: anywhere; color: var(--text-2); }
+.ln-head > button { flex: none; }
+.ln-note, .ln > .dtl-body { margin-left: calc(var(--lamp) + 8px); }
+.ln-note { font-size: var(--fs-footnote); line-height: 18px; color: var(--text-2); }
+.ln > .dtl-body { margin-top: 0; padding-bottom: 4px; }
 
 /* ---------- 走投无路时的可复制命令 ---------- */
 .fix-command {

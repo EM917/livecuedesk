@@ -27,7 +27,7 @@ const TEXT = {
       "2. 点「+」，按 ⌘⇧G，粘贴下面的路径，回车，点「打开」，再打开它的开关：\n" +
       "「/opt/demo/bin/python3.13」\n列表里它叫 python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，再打开。",
     signIn: "Safari 里没有 TikTok 登录，去登录一下。要登录才能看的直播间可能连不上，别的照常。",
-    again: "再查一次", more: "怎么开", label: "怎么开", hide: "收起",
+    again: "再查一次", more: "怎么开", label: "怎么开",
     row: { name: "浏览器登录态", level: "warn", detail: "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。",
            fix: "1. …\n2. …", recheck: true, fix_label: "怎么开" },
     okRow: { name: "浏览器登录态", level: "ok", detail: "Safari：读到了 TikTok 登录", fix: "" },
@@ -46,7 +46,7 @@ const TEXT = {
       "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch:\n" +
       "“/opt/demo/bin/python3.13”\nIn the list it’s called python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.",
     signIn: "No TikTok sign-in found in Safari. Sign in there. Streams that need a sign-in may not connect. Other streams work as usual.",
-    again: "Check Again", more: "How to Fix", label: "How to Fix", hide: "Hide",
+    again: "Check Again", more: "How to Fix", label: "How to Fix",
     row: { name: "Browser Login", level: "warn", detail: "Can’t read Chrome, Safari. macOS hasn’t given the app access. Only streams that need a sign-in use this.",
            fix: "1. …\n2. …", recheck: true, fix_label: "How to Fix" },
     okRow: { name: "Browser Login", level: "ok", detail: "Safari: found a TikTok sign-in", fix: "" },
@@ -174,9 +174,11 @@ for (const lang of ["zh", "en"]) {
     assert.equal(shown(button(row(), "sc-fix")), false, "默认收着");
     assert.equal(toggle().textContent, W.label);
     assert.equal(toggle().getAttribute("aria-expanded"), "false");
+    assert.equal(toggle().getAttribute("aria-label"), W.label + (lang === "zh" ? "：" : ": ") + W.row.name, "读屏名：看得见的字在前，后面是行名");
     toggle().click();
     assert.equal(shown(button(row(), "sc-fix")), true);
-    assert.equal(toggle().textContent, W.hide);
+    assert.equal(toggle().getAttribute("aria-expanded"), "true");
+    assert.equal(toggle().textContent, W.label, "展开后字不变，只有箭头转向");
     selfcheck(page, [W.others[0], W.row]);            // 重查：换了位置、整个重画
     const again = page.el("sc-list").children[1];
     assert.equal(shown(button(again, "sc-fix")), true, "展开状态跟着行名走");

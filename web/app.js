@@ -325,6 +325,10 @@
   var sumLastId = null;            // 最近一次收到的 config.recap_summary 的 id（hello 或广播；没有场次是 null）
   var sumDemoSeen = false;         // 这条连接上（最近一次 hello 之后）见过演示字幕（demo: true）：后端是演示模式
 
+  // ---- 详情层（web/detail.js） ----
+  // 全页只有这一份：哪几条展开着按键记在里面，整块重画也不丢
+  var details = createDetails(document);
+
   // ---- 状态行：几根提示条统一成一张清单（web/conditions.js） ----
   // 今天的几根条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别落后、弹幕留意）都放在 #conditions 里。
   // 每一根什么时候出现、消失，照旧由原来那段代码定（它们照旧切自己的 .hidden）；切完马上到清单里登记或撤掉
@@ -5994,32 +5998,12 @@
 
   if (asrHintBtn) asrHintBtn.addEventListener("click", startAsrFetch);
 
-  // 带 fix_label 的行：办法默认收着，点按钮才出来。展开与否按行名记住：切回窗口会自动重查、整个列表重画
-  var scFixOpen = Object.create(null);   // 行名 → 展开着
-
-  function foldSelfcheckFix(fix, name, label) {
-    var more = document.createElement("button");
-    more.type = "button";
-    more.className = "banner-more sc-more";
-    var word = document.createElement("span");
-    more.appendChild(word);
-    more.appendChild(iconEl("chev"));
-    function paint() {
-      var open = !!scFixOpen[name];
-      fix.classList.toggle("hidden", !open);
-      word.textContent = open ? L("收起", "Hide") : label;
-      more.setAttribute("aria-expanded", open ? "true" : "false");
-    }
-    more.addEventListener("click", function () {
-      scFixOpen[name] = !scFixOpen[name];
-      paint();
-    });
-    paint();
-    return more;
-  }
-
   function renderSelfcheck(msg) {
     if (!scBox || !msg.checks) return;
+    details.keepFocus(function () { drawSelfcheck(msg); });
+  }
+
+  function drawSelfcheck(msg) {
     scRecheckShown = msg.checks.some(function (c) { return !!c.recheck; });
     var sum = msg.summary || {};
     scBox.classList.remove("hidden");
@@ -6064,7 +6048,10 @@
           fix.textContent = c.fix;   // 不再拼「→」：这不是链接，没法点（designer.md #1）
         }
         if (c.recheck) fix.appendChild(recheckButton("btn small sc-recheck"));   // 「再查一次」，在那几步下面
-        if (c.fix_label) detail.appendChild(foldSelfcheckFix(fix, c.name, c.fix_label));
+        // 带 fix_label 的行：办法默认收着，点按钮才出来。展开与否按行名记住：切回窗口会自动重查、整个列表重画
+        if (c.fix_label) {
+          detail.appendChild(details.attach({ key: "sc:" + c.name, name: c.name, word: c.fix_label, body: fix, cls: "sc-more" }));
+        }
         detail.appendChild(fix);
       }
       if (c.action === "download_asr_model") {

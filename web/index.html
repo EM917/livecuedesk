@@ -57,7 +57,7 @@
            这层 span 只负责外观；状态写进它的 data-state（不用 :has，Safari 15.4 以下不认） -->
       <span class="status-pill">
         <span id="status-dot" class="dot idle"></span>
-        <span id="status-text" class="status-text" data-en="Starting…">等待连接…</span>
+        <span id="status-text" class="status-text" data-en="Starting…">启动中</span>
       </span>
       <!-- 本场品牌：只在连接中/直播中且这一场选了品牌时露出（app.js updateActiveBrandTag）。窗口 1200px 起在这里，
            更窄时同一个名字写在字幕区标题行（#stage-brand） -->
@@ -67,7 +67,7 @@
          全称在 .chip-full 里（视觉隐藏，读屏照念）。点报警、闪购 = 把右边停靠栏里那一格展开并滚到看得见（已经展开就不动）；
          点手机 = 打开整列面板 #share-panel；点浮窗 = 直接开关浮窗 -->
     <nav class="chips" aria-label="模块" data-en-aria-label="Modules">
-      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（开启 / 关闭 / N 条报警） -->
+      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（已开启 / 已关闭 / N 条） -->
       <button id="alert-btn" class="chip hidden" type="button" title="违禁词报警" data-en-title="Banned-Term Alerts"
               aria-controls="alert-panel">
         <svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>
@@ -122,11 +122,11 @@
            跟停止之间隔开一道竖线，防止手滑点错——点错「换主播」可挽回（面板里还要再确认一次）；「停止」在这一场播上过以后
            要点两下（app.js stopConfirm），第一次连接中点一下就取消。
            窄于 960px 只剩图标（title、aria-label 照旧写全） -->
-      <button id="switch-btn" class="btn switch-btn hidden" type="button" title="不停止监听，直接换成另一个主播"
-              data-en-title="Switch to another streamer without stopping" aria-label="换主播" data-en-aria-label="Switch Streamer"
+      <button id="switch-btn" class="btn switch-btn hidden" type="button" title="换主播"
+              data-en-title="Switch Streamer" aria-label="换主播" data-en-aria-label="Switch Streamer"
               aria-expanded="false" aria-controls="switch-panel"><svg class="i" aria-hidden="true"><use href="#i-switch"/></svg><span class="lbl" data-en="Switch Streamer">换主播</span></button>
       <span class="strip-vr" aria-hidden="true"></span>
-      <!-- 停止：平时是小方块加「停止」；播上过以后第一下武装，#stop-armed 写「再点停止」叠在同一个位置（平时的那份留在按钮里、
+      <!-- 停止：平时是小方块加「停止」；播上过以后第一下武装，#stop-armed 写「确认停止」叠在同一个位置（平时的那份留在按钮里、
            藏起来、撑着宽度，旁边的东西不挪），6 秒内再点才停（app.js stopConfirm） -->
       <button id="stop-btn" class="btn destructive hidden" title="停止当前直播间" data-en-title="Stop monitoring this stream"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span><span id="stop-armed" class="stop-armed" aria-hidden="true"></span></button>
     </div>
@@ -174,9 +174,9 @@
       <!-- 识别落后/降级：中控必须看得见「检测正在落后多少秒」 -->
       <div id="incident-bar" class="incident-bar hidden"></div>
       <div id="health-bar" class="health-bar hidden"></div>
-      <!-- 精确命中的违禁词：每条一行（app.js addExactLine），「标为已看」或「清空报警」撤掉。外面这层不占位 -->
+      <!-- 精确命中的违禁词：每条一行（app.js addExactLine），「标为已读」或「清空报警」撤掉。外面这层不占位 -->
       <div id="alert-lines" class="alert-lines"></div>
-      <!-- 860 以下：变体、疑似的新报警汇总成一条（「新 N 条 · “词” · 时间」），点它展开报警那一格（app.js paintAlertNewLine） -->
+      <!-- 860 以下：变体、疑似的新报警汇总成一条（「N 条新报警 · “词” · 时间」），点它展开报警那一格（app.js paintAlertNewLine） -->
       <div id="alert-new" class="alert-new hidden"><button id="alert-new-btn" class="alert-new-btn" type="button"></button></div>
       <!-- 同上，换主播以前那一场的（标「上一场」），新主播的另起一条 -->
       <div id="alert-new-prev" class="alert-new hidden"><button id="alert-new-prev-btn" class="alert-new-btn" type="button"></button></div>
@@ -756,7 +756,7 @@
           <svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg>回到最新
         </button>
       </div>
-      <!-- 当前字幕的取景框：四个角和抬头（左：这一句的时间 · 语言；右角：直播中时「没有延迟 / 落后 N 秒」）画在这一层，
+      <!-- 当前字幕的取景框：四个角和抬头（左：这一句的时间 · 语言；右角：直播中时「无延迟 / 延迟 N 秒」）画在这一层，
            #live-bar 本身的滚动写法一个字没动。直播画面（不是首页）才显示。抬头的字由 app.js paintFrameHead /
            paintFrameCorner 写（textContent，不量任何东西）。连接中那张卡片（#connect-hint，不是 .inline 的那种）也放在这里 -->
       <div id="live-frame" class="live-frame">
@@ -783,17 +783,17 @@
               <path d="M4.34 4.34l2.27 2.27" opacity=".85"/>
             </g>
           </svg>
-          <span id="connect-hint-text" data-en="Connecting…">正在连接…</span>
+          <span id="connect-hint-text" data-en="Connecting…">正在连接</span>
         </div>
       <footer id="live-bar" class="live-bar hidden">
         <div id="live-translated" class="live-translated i18n-data"></div>
         <div id="live-original" class="live-original i18n-data"></div>
-        <!-- 翻译状态角标 + 「语音识别不确定」角标（默认关，见 web/live-ui.js captionAsrChip）+ 「约 N 秒前」：
+        <!-- 翻译状态角标 + 「识别存疑」角标（默认关，见 web/live-ui.js captionAsrChip）+ 「N 秒前」：
              界面文字（app.js 用 L() 写），不是字幕，所以不带 i18n-data。整行没内容时 app.js 加 hidden -->
         <div id="live-meta" class="live-meta hidden">
           <span id="live-state" class="live-state hidden"></span>
           <span id="live-asr" class="live-state live-asr hidden"></span>
-          <!-- 「数字可能不对」角标（web/live-ui.js captionNumbersChip）：原文和译文里的数字对不上时才出现 -->
+          <!-- 「数字存疑」角标（web/live-ui.js captionNumbersChip）：原文和译文里的数字对不上时才出现 -->
           <span id="live-num" class="live-state live-num hidden"></span>
           <!-- 覆盖率角标（web/live-ui.js coverageChip）：近几分钟收到的直播音频偏低时才出现 -->
           <span id="live-cov" class="live-state live-cov hidden"></span>
@@ -808,7 +808,7 @@
          之后记住他上次的开合（app.js setPanelOpen）。首页不显示（只有上一场没清的报警：点首页的报警小格时，报警那一格用整列面板的样子出现） -->
     <aside id="dock" class="dock" aria-label="模块" data-en-aria-label="Modules">
       <div class="dock-share">
-        <!-- 违禁词报警：本工具的核心产出，不自动消失，只能手动清空。直播中这一格一直在，空着写「还没有报警」，
+        <!-- 违禁词报警：本工具的核心产出，不自动消失，只能手动清空。直播中这一格一直在，空着写「暂无报警」，
              报警关着写 N18。标题和小格的颜色跟着页面上还在的最重那条走（精确红、变体黄、只有疑似是普通亮灯） -->
         <section id="alert-panel" class="panel cap-alerts hidden" tabindex="-1" aria-labelledby="alert-title">
           <div class="panel-head">
@@ -915,7 +915,7 @@
                     data-en-title="Hide" data-en-aria-label="Hide" aria-expanded="true" aria-controls="comment-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           </div>
           <div id="comment-body" class="panel-body comments-body">
-            <!-- 子行：评论流没连上时的那句（「评论流断开，重连中…」、后端给的原因；连上了整个收起，app.js refreshCommentPanel），
+            <!-- 子行：弹幕没连上时后端给的原因（连上了、没有原因、在重连时整个收起，app.js refreshCommentPanel），
                  模型复核本场关掉以后的「本场重新启用」 -->
             <div class="cmt-subline">
               <span id="comment-source" class="cmt-source" data-en="Not connected">未连接</span>

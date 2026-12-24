@@ -27,18 +27,18 @@ const F = require("../web/float.js");
 
 const TEXT = {
   zh: {
-    waiting: "等待第一句字幕…", connecting: "连接中…", translating: "翻译中…",
-    failed: "翻译失败", refused: "未翻译（接口拒答）", notTranslation: "未翻译（结果不像译文）",
-    dropped: "翻译已跳过（积压）", callPill: "疑似号召举报或不买", noQuestionMark: "句子很短，没有问号",
-    lagRe: /^约 3\d 秒前$/,
+    waiting: "等待字幕", connecting: "连接中…", translating: "翻译中…",
+    failed: "翻译失败", refused: "接口拒答", notTranslation: "译文无效",
+    dropped: "翻译已跳过", callPill: "疑似号召举报或不买", noQuestionMark: "句子很短，没有问号",
+    lagRe: /^3\d 秒前$/,
     endedTitle: "直播已结束", errorTitle: "监听已停止", endNote: "详情见主窗口。", goMain: "回到主窗口",
   },
   en: {
-    waiting: "Waiting for the first caption…", connecting: "Connecting…", translating: "Translating…",
-    failed: "Translation failed", refused: "Not translated (API refusal)",
-    notTranslation: "Not translated (the result didn’t look like a translation)",
-    dropped: "Skipped (backlog)", callPill: "Possible call to report or not buy",
-    noQuestionMark: "Short, with no question mark", lagRe: /^About 3\d sec ago$/,
+    waiting: "Waiting for captions…", connecting: "Connecting…", translating: "Translating…",
+    failed: "Translation failed", refused: "Refused by API",
+    notTranslation: "Invalid translation",
+    dropped: "Translation skipped", callPill: "Possible call to report or not buy",
+    noQuestionMark: "Short, with no question mark", lagRe: /^3\d sec ago$/,
     endedTitle: "Stream ended", errorTitle: "Monitoring stopped", endNote: "See the main window for details.",
     goMain: "Show Main Window",
   },
@@ -127,9 +127,9 @@ test("待译停留：不用翻译的（skipped）、回放来的直接上；换�
 test("字幕：每一种没译成的结局都留着原文，角标和中控页同一句", () => {
   const endings = [
     [{ translate_state: "failed" }, "翻译失败", true],
-    [{ translate_state: "failed", refused: true }, "未翻译（接口拒答）", true],
-    [{ translate_state: "failed", not_translation: true }, "未翻译（结果不像译文）", true],
-    [{ translate_state: "dropped" }, "翻译已跳过（积压）", false],
+    [{ translate_state: "failed", refused: true }, "接口拒答", true],
+    [{ translate_state: "failed", not_translation: true }, "译文无效", true],
+    [{ translate_state: "dropped" }, "翻译已跳过", false],
   ];
   for (const [update, chip, fail] of endings) {
     const s = F.floatInitialState();
@@ -270,7 +270,7 @@ test("关注名单的增删即时生效", () => {
   F.floatReduce(s, { type: "guard_mark", key: "", entry: {} });          // 没有键：忽略
 });
 
-test("过时信号：这一句的声音结束超过 15 秒才写「约 N 秒前」，连接中写连接中（同中控页底部大字幕）", () => {
+test("过时信号：这一句的声音结束超过 15 秒才写「N 秒前」，连接中写连接中（同中控页底部大字幕）", () => {
   const s = F.floatInitialState();
   assert.deepEqual(F.floatCaptionMeta(s, 0), { connecting: "", lag: "" });
   const shown = 1760000000;                                  // 上屏时刻（秒）；e2e 2.3 秒 → 声音结束于 shown*1000 - 2300
@@ -278,8 +278,8 @@ test("过时信号：这一句的声音结束超过 15 秒才写「约 N 秒前�
   const end = shown * 1000 - 2300;
   assert.equal(s.caption.audioEndAt, end);
   assert.deepEqual(F.floatCaptionMeta(s, end + 14000), { connecting: "", lag: "" });    // 健康直播里的换句间隔：不写
-  assert.equal(F.floatCaptionMeta(s, end + 20000).lag, "约 20 秒前");
-  assert.equal(F.floatCaptionMeta(s, end + 150000).lag, "约 3 分钟前");
+  assert.equal(F.floatCaptionMeta(s, end + 20000).lag, "20 秒前");
+  assert.equal(F.floatCaptionMeta(s, end + 150000).lag, "3 分钟前");
   F.floatReduce(s, { type: "caption_update", id: 1, translated: "你好", translate_state: "ok" });
   assert.equal(s.caption.audioEndAt, end, "补译文不改这一句的时刻");
   F.floatReduce(s, { type: "status", state: "connecting" });
@@ -592,7 +592,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(hidden(page, "f-meta"));
   });
 
-  test(L("已经有字幕时：连接中、和程序断线都在状态行写连接中；旧了写约 N 秒前，每秒重算"), () => {
+  test(L("已经有字幕时：连接中、和程序断线都在状态行写连接中；旧了写N 秒前，每秒重算"), () => {
     const page = loadFloat({ lang });
     hello(page);
     page.push(caption(1, "hola a todas", { ts: Date.now() / 1000 - 30, e2e_ms: 2000 }));
@@ -775,7 +775,7 @@ test("float.html 只载入四个脚本，顺序对，每个都带 ?v=；样式�
 test("角标在字幕上面：字幕区从下面裁，状态行永远裁不到；裁了有渐隐", () => {
   // 假 DOM 没有版面，G10 的无头 Chrome 只在 CI 上跑：这里静态钉住结构和样式规则。
   // 以前角标排在译文、原文后面，字号调大或一段长西语没译成时，max-height 62% + overflow:hidden
-  // 把「未翻译（接口拒答）」和句子结尾一起从底部裁掉，看上去像程序没在翻译
+  // 把「接口拒答」和句子结尾一起从底部裁掉，看上去像程序没在翻译
   const html = readFileSync(new URL("../web/float.html", import.meta.url), "utf8").replace(/<!--[\s\S]*?-->/g, "");
   const section = /<section id="f-caption"[\s\S]*?<\/section>/.exec(html)[0];
   const at = (id) => section.indexOf('id="' + id + '"');
@@ -877,7 +877,7 @@ test("小字的对比度：窗口透明、盖在白色或黑色的软件上，�
   const layers = (behind, ...bgs) => bgs.reduce((acc, bg) => over(color(bg), acc), behind);
   const bodyBg = decl("body", "background");
   const pairs = [
-    ["正文的暗字（原文、昵称、约 N 秒前）", decl(".f-small", "color"), [bodyBg]],
+    ["正文的暗字（原文、昵称、N 秒前）", decl(".f-small", "color"), [bodyBg]],
     // v1 之后状态行、旗、说明都不着底色（灯 + 字）：原来的「胶囊底色叠两层」换成只叠窗口底色，对象换了，4.5:1 不松
     ["角标", decl(".f-chip", "color"), [bodyBg]],
     ["角标·没译成", decl(".f-chip.fail", "color"), [bodyBg]],

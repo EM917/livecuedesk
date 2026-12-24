@@ -25,29 +25,29 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 连接中	Connecting…		进行中的状态用单字符省略号 …
 直播中	Live	Streaming | On Air	首页状态胶囊的用词
 直播已结束	Stream ended	Finished	说 TikTok 那边的直播结束，不等于一场结束
-出错了	Error	Something went wrong	胶囊里只放一个词，细节看横幅
-与本地服务断开	lost connection to the local service	backend	用户能理解的层级只到 local service
-没有延迟	On time	No delay | In sync	识别没在落后时的绿字，句首大写
-落后 N 秒	{n} sec behind	lagging {n} sec	sec 是缩写，单复数同形
+出错	Error	Something went wrong	胶囊里只放一个词，细节看横幅
+程序未连接	App not connected	backend	页面和程序断开；后面接这一下没做成什么
+无延迟	On time	No delay | In sync	识别没在落后时的绿字，句首大写
+延迟 N 秒	{n} sec behind	lagging {n} sec	sec 是缩写，单复数同形
 另有 N 条	{n} more	others	状态行收着时，第一条以外还有几条提示
-开启 · 词表 N 条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
+已开启 · N 个词条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
 N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
-还没有报警	No alerts yet.	Nothing yet	和 No comments to review yet. 同一种空态写法
-报警关着，命中只记下来。	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
-评论流已连接 · 只用规则	Connected · Rules only		弹幕那一格展开时的标题行
-评论流已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
+暂无报警	No alerts	Nothing yet	报警那一格开着、还没有命中时
+报警已关闭，命中仅记录	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
+已连接 · 只用规则	Connected · Rules only		弹幕那一格展开时的标题行
+已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
 N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
 评论流状态 · 新 N 条	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
 N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Off
 进行中 N	{n} ongoing		状态条闪购小格上的字
 已停止 N	{n} stopped		同上，闪购小格的另一半
 运行中 · 进行中 N	Running · {n} ongoing		闪购那一格平静时的标题行
-翻译中…	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
+翻译中	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
 直播中 · 01:12:45	Live · {hh:mm:ss}	Elapsed | Live for 1h 12m	状态条上的已播时长，等宽数字
-再点停止	Stop?	Click Again to Stop | Confirm Stop	停止按钮的二次确认态；状态条只留了平时的宽度
-违禁词「{词}」：	Banned term “{term}”:	Banned word	状态行里精确命中的标题；英文用弯双引号
-标为已看	Mark as Seen	Got It	只撤状态行那一条，报警格里的不删
-新 N 条 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	new alerts	窗口窄于 860 时状态行的汇总写法
+确认停止	Stop?	Click Again to Stop | Confirm Stop	停止按钮的二次确认态；状态条只留了平时的宽度
+违禁词「{词}」	Banned term “{term}”	Banned word	状态行里精确命中的标题；英文用弯双引号
+标为已读	Mark as Read	Got It	只撤状态行那一条，报警格里的不删
+N 条新报警 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	new alerts	窗口窄于 860 时状态行的汇总写法
 手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。	On a phone connected to the same Wi-Fi, scan the QR code or open the link below.		同看面板的说明句，网址已写在二维码旁
 上一场 ·	Previous Session ·	Last stream · | Previous ·	状态行里换主播以前那一场的前缀
 停止闪购	Stop Flash Sale		闪购那一格里停止按钮上的字，写全
@@ -142,7 +142,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 识别门限	speech recognition threshold	silence threshold | VAD	说 silence 会替人认定没人说话，只说音量
 识别落后	falling behind	lagging	识别跟不上直播时的说法
 积压	backlog	queue	同上，指攒下的音频
-语音识别不确定	Recognition unclear	Uncertain recognition | Low confidence | Possible error	unclear 同「拿不准」；角标不说识别错了
+识别存疑	Recognition unclear	Uncertain recognition | Low confidence | Possible error	unclear 同「拿不准」；角标不说识别错了
 检测已降级	Detection degraded	Detection impaired	识别明显落后时的提示
 人声降噪	Noise Reduction	Voice Isolation	Voice Isolation 是苹果的名字，这里做不到那么强
 审计日志	audit log	compliance log	和 README 同名；审计文件内容不翻译

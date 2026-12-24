@@ -50,11 +50,11 @@ test("后台逐条累加、回到前台恢复：英文标题照样走通，默�
 });
 
 test("sessionNote：条数说明按本场总数分单复数；不少于总数时为空", () => {
-  assert.equal(english(A.sessionNote(57, 50)), "Showing the latest 50 of 57 alerts this session");
-  assert.equal(english(A.sessionNote(2, 1)), "Showing the latest 1 of 2 alerts this session");
-  assert.equal(english(A.sessionNote(1, 0)), "Showing the latest 0 of 1 alert this session",
+  assert.equal(english(A.sessionNote(57, 50)), "Showing 50 of 57");
+  assert.equal(english(A.sessionNote(2, 1)), "Showing 1 of 2");
+  assert.equal(english(A.sessionNote(1, 0)), "Showing 0 of 1",
     "手动清过面板时 shown 可以是 0：本场只有 1 条要用单数");
-  assert.equal(english(A.sessionNote(3)), "Showing the latest 0 of 3 alerts this session");
+  assert.equal(english(A.sessionNote(3)), "Showing 0 of 3");
   assert.equal(A.sessionNote(2, 2), "");
   assert.equal(A.sessionNote(0, 0), "");
 });

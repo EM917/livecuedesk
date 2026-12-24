@@ -23,7 +23,7 @@ const SAID = {
                 + "The current translation is unchanged." },
 };
 const BUTTON = {
-  zh: { idle: "重译", busy: "重译中…", failed: "重译失败" },
+  zh: { idle: "重译", busy: "重译中", failed: "重译失败" },
   en: { idle: "Retranslate", busy: "Retranslating…", failed: "Couldn’t retranslate" },
 };
 const CLAUDE_ENGINE = { type: "engine", engine: "claude", keys: { ANTHROPIC_API_KEY: "…abcd" },

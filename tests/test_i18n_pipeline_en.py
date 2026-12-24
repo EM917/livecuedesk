@@ -29,7 +29,7 @@ from app import pipeline as pipeline_mod
 from app import resolver as resolver_mod
 from app import settings as settings_mod
 from app.i18n import CJK, L
-from app.pipeline import LIVE_ENDED_NOTE, Pipeline, _ASRSlot
+from app.pipeline import Pipeline, _ASRSlot
 from app.resolver import ResolveError
 from tests.helpers import run
 from tests.test_i18n_backend_en import assert_language_independent, run_in_both_languages
@@ -73,8 +73,6 @@ def incidents_en(server, key):
 # ---- 固定句子与拼进别的句子里的片段 ----------------------------------------------------------
 
 def test_fixed_texts_and_fragments_read_as_english():
-    assert i18n.render(LIVE_ENDED_NOTE, EN) == "The previous session’s captions are below."
-    assert LIVE_ENDED_NOTE == "上一场字幕在下方。"
     assert [i18n.render(Pipeline._duration_text(s), EN) for s in (30, 300, 7260)] == [
         "30 sec", "5 min", "2 hr 1 min"]
     assert [Pipeline._duration_text(s) for s in (30, 300, 7260)] == ["30 秒", "5 分钟", "2 小时 1 分钟"]
@@ -188,7 +186,7 @@ def test_an_ended_answer_right_after_sleep_is_rechecked_in_english(monkeypatch, 
     assert [t for t in texts if "Checking again" in t] == [
         "This computer just resumed after sleep or suspension. TikTok’s API returned stream "
         "status 4 (ended). Checking again in 30 sec before deciding…"]
-    assert server.statuses[-1][0] == "ended" and texts[-1] == i18n.render(LIVE_ENDED_NOTE, EN)
+    assert server.statuses[-1][0] == "ended" and texts[-1] == ""
 
 
 def test_a_direct_url_that_stops_serving_after_sleep_is_english(monkeypatch, tmp_path):
@@ -694,6 +692,12 @@ def test_alert_translation_reasons_are_short_english_fragments(monkeypatch, tmp_
     assert whys == ["no translation engine is available",
                     "skipped while speech recognition is behind",
                     "translation timed out or failed"]
+    # 电脑页面悬停里显示的那一份：整句的开头，首字母大写；主动让路没译的带 skipped
+    updates = [m for m in server.messages if m["type"] == "alert_update"]
+    assert [(i18n.render(m["reason"], EN), m["skipped"]) for m in updates] == [
+        ("No translation engine available", False),
+        ("Skipped while speech recognition was behind", True),
+        ("Translation timed out or failed", False)]
 
 
 def test_update_pause_and_resume_are_english(monkeypatch, tmp_path):

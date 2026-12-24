@@ -1,7 +1,7 @@
 // i18n: done
 /* 直播中界面几处「显示什么」的纯逻辑（web/live-ui.js）：顶栏手机同看按钮的文案、
- * 字幕区中间的连接中 / 下载模型 / 等待第一句提示、提示条的图标与文字、顶栏浮层的水平位置、报警分级标签、「回到最新」按钮上的未读条数，以及底部大字幕的
- * 翻译状态角标、「语音识别不确定」角标、「约 N 秒前」、字幕字号的比例，还有顶栏「字幕译成」下拉要补哪一项、
+ * 字幕区中间的连接中 / 下载模型 / 等待字幕提示、提示条的图标与文字、顶栏浮层的水平位置、报警分级标签、「回到最新」按钮上的未读条数，以及底部大字幕的
+ * 翻译状态角标、「识别存疑」角标、「N 秒前」、字幕字号的比例，还有顶栏「字幕译成」下拉要补哪一项、
  * 选了哪一项时要就地提示「这是字幕，不是界面语言」。
  * 这些判断本身不碰 DOM，放进 app.js 的立即执行函数就没法被 node 测试 require
  * （同 web/settings-rows.js 的起因）。写法和加载方式照 web/switch.js：浏览器里
@@ -39,7 +39,7 @@ function floatButtonState(available, active, open, pending) {
  *    顶部一行横幅里。只认这个结构化字段，不看 status 的 detail：connecting 的 detail 几乎从不为空
  *    （pipeline.py 里十来处在发），看到 detail 就搬进卡片，中间和顶部横幅就会重复同一句话（计划审查 Q2）。
  *    没有这个字段（老版本服务端、或下载以外的连接中）就照第 1 条。没有百分比时写已下载的 MB（见 modelDownloadText）。
- * 3. 直播中、这一场还没出过字幕（awaitingFirst）：「等待第一句字幕…」，和浮窗没字幕时的占位同一句（U8）。
+ * 3. 直播中、这一场还没出过字幕（awaitingFirst）：「等待字幕」，和浮窗没字幕时的占位同一句（U8）。
  *    以前状态已是直播中、第一句还没出来时字幕区一片空白，看不出程序是在等还是停了。
  * 已有字幕时 inline：改成字幕末尾的一行，不把旧字幕盖住。
  * offline（本地连接断线重连）返回 null：跟 viewTransition 一样，不代表直播
@@ -47,7 +47,7 @@ function floatButtonState(available, active, open, pending) {
 function connectHint(state, streamer, hasCaptions, progress, awaitingFirst) {
   if (state === "offline") return null;
   if (state === "live" && awaitingFirst) {
-    return { show: true, inline: !!hasCaptions, text: L("等待第一句字幕…", "Waiting for the first caption…") };
+    return { show: true, inline: !!hasCaptions, text: L("等待字幕", "Waiting for captions…") };
   }
   if (state !== "connecting") return { show: false, inline: false, text: "" };
   var download = modelDownloadText(progress);
@@ -56,28 +56,28 @@ function connectHint(state, streamer, hasCaptions, progress, awaitingFirst) {
     show: true,
     inline: !!hasCaptions,
     text: streamer ? L("正在连接 @" + streamer + "…", "Connecting to @" + streamer + "…")
-                   : L("正在连接…", "Connecting…"),
+                   : L("正在连接", "Connecting…"),
   };
 }
 
 /* status.progress（app/server.py 留存在 config.status 里、hello 时重放）→ 卡片上的下载进度。
  * 只认 kind 为 model_download 的；别的 kind（以后加的）、不是对象、缺 kind 都返回空串，调用方照旧写「正在连接」。
  * pct 夹在 0–100、取整；后端在下载完之前最多发 99。百分号紧贴数字（tests/i18n_rules.py 的 R16）。
- * 模型大小未知时后端的 pct 是 null、只有 mb（已经下了多少 MB）：写「已下载 580 MB」，和横幅那句的说法一致，
- * 卡片上也看得出数字在走。pct、mb 都不是数时只写「正在下载识别模型…」 */
+ * 模型大小未知时后端的 pct 是 null、只有 mb（已经下了多少 MB）：写「正在下载语音模型… 580 MB」，
+ * 卡片上也看得出数字在走。pct、mb 都不是数时只写「正在下载语音模型…」 */
 function modelDownloadText(progress) {
   if (!progress || typeof progress !== "object" || progress.kind !== "model_download") return "";
   var pct = progress.pct;
   if (typeof pct === "number" && isFinite(pct)) {
     var p = Math.max(0, Math.min(100, Math.floor(pct)));
-    return L("正在下载识别模型… " + p + "%", "Downloading speech model… " + p + "%");
+    return L("正在下载语音模型… " + p + "%", "Downloading speech model… " + p + "%");
   }
   var mb = progress.mb;
   if (typeof mb === "number" && isFinite(mb) && mb >= 0) {
     var m = Math.round(mb);
-    return L("正在下载识别模型… 已下载 " + m + " MB", "Downloading speech model… " + m + " MB so far");
+    return L("正在下载语音模型… " + m + " MB", "Downloading speech model… " + m + " MB");
   }
-  return L("正在下载识别模型…", "Downloading speech model…");
+  return L("正在下载语音模型…", "Downloading speech model…");
 }
 
 /* 后端提示条（health / incident）的文字开头自带状态 emoji（app/pipeline.py 的
@@ -116,51 +116,57 @@ function alertTierText(tier) {
 }
 
 /* 「回到最新」按钮上的字。翻上去看的时候，新来的行不会把视野拉走，但得让人知道下面攒了多少没看的：
- * 「回到最新 · 12 条新字幕」。n 是翻上去之后新来的条数（回放的不算）；0、负数、不是数字时只写按钮
- * 本来的名字。字幕和弹幕各一个函数：英文的名词和单复数都不同（caption / comment），整句写成模板，
- * 不拼接 */
+ * 「回到最新 · 12 条」。n 是翻上去之后新来的条数（回放的不算）；0、负数、不是数字时只写按钮
+ * 本来的名字。字幕和弹幕各一个函数，字相同 */
 function jumpLatestCaptionsText(n) {
   var k = Math.floor(Number(n));
   if (!(k > 0)) return L("回到最新", "Jump to Latest");
-  return LN(k, "回到最新 · " + k + " 条新字幕",
-            "Jump to Latest · 1 new caption", "Jump to Latest · " + k + " new captions");
+  return L("回到最新 · " + k + " 条", "Jump to Latest · " + k);
 }
 function jumpLatestCommentsText(n) {
   var k = Math.floor(Number(n));
   if (!(k > 0)) return L("回到最新", "Jump to Latest");
-  return LN(k, "回到最新 · " + k + " 条新弹幕",
-            "Jump to Latest · 1 new comment", "Jump to Latest · " + k + " new comments");
+  return L("回到最新 · " + k + " 条", "Jump to Latest · " + k);
 }
 
 /* ---- 字幕的翻译状态：历史卡片和底部大字幕共用一份 ----
- * 译不出来的字幕屏幕上显示的是原文。卡片早就有角标说明为什么（未翻译（接口拒答）……），
+ * 译不出来的字幕屏幕上显示的是原文。卡片早就有角标说明是哪一种（接口拒答……），
  * 底部大字幕以前没有：大字号的西语孤零零摆在那里，看不出是「还没译」「译失败了」还是「本来就不用译」。
  * 两处从同一个函数取字，改一处不会漏另一处。
  * 只写观察到的：接口拒答、结果不像译文、翻译失败、因积压被跳过。不写原因（CLAUDE.md 第八条）。
- * 返回 { text, fail }：text 为空串表示没有角标；fail 表示翻译没成（卡片上画成红色） */
+ * 角标只写状态词，悬停（title）写一句「显示原文」。
+ * 返回 { text, title, fail }：text 为空串表示没有角标；fail 表示翻译没成（卡片上画成红色） */
 function captionStateChip(msg) {
   var state = msg ? msg.translate_state : undefined;
   if (state === "failed") {
-    return {
-      text: msg.refused ? L("未翻译（接口拒答）", "Not translated (API refusal)")
-        : msg.not_translation ? L("未翻译（结果不像译文）", "Not translated (the result didn’t look like a translation)")
-        : L("翻译失败", "Translation failed"),
-      fail: true,
-    };
+    if (msg.refused) {
+      return { text: L("接口拒答", "Refused by API"),
+               title: L("翻译接口拒答，显示原文。",
+                        "The translation API returned a refusal. Showing the original text."), fail: true };
+    }
+    if (msg.not_translation) {
+      return { text: L("译文无效", "Invalid translation"),
+               title: L("返回结果无效，显示原文。",
+                        "The result wasn’t a usable translation. Showing the original text."), fail: true };
+    }
+    return { text: L("翻译失败", "Translation failed"), title: "", fail: true };
   }
-  if (state === "dropped") return { text: L("翻译已跳过（积压）", "Skipped (backlog)"), fail: false };
-  return { text: "", fail: false };
+  if (state === "dropped") {
+    return { text: L("翻译已跳过", "Translation skipped"),
+             title: L("未翻译，显示原文。", "This caption wasn’t translated. Showing the original text."), fail: false };
+  }
+  return { text: "", title: "", fail: false };
 }
 
 /* 底部大字幕的状态角标：译文到了没有角标；没译成（还有被积压跳过的）用卡片同款的字。
  * 译文还在路上（pending）时不画：那是每一句都要走的几秒，角标来了又走会在主阅读区闪个不停；
- * 译文迟迟不来的时候，下面的「约 N 秒前」照样在涨，而服务端最终一定会给出结局（译好、失败或被跳过）。 */
+ * 译文迟迟不来的时候，下面的「N 秒前」照样在涨，而服务端最终一定会给出结局（译好、失败或被跳过）。 */
 function liveBarChip(msg) {
-  if (!msg || msg.translated) return { text: "", fail: false };
+  if (!msg || msg.translated) return { text: "", title: "", fail: false };
   return captionStateChip(msg);
 }
 
-/* ---- 「语音识别不确定」角标：历史卡片的 .meta 行和底部大字幕的 #live-meta 行共用一份 ----
+/* ---- 「识别存疑」角标：历史卡片的 .meta 行和底部大字幕的 #live-meta 行共用一份 ----
  * 服务端只在 settings.json 的 asr_uncertain_chip 打开（默认关）、而且这一段命中了识别风险规则 v1 里
  * 会挂角标的那几条（app/asr_risk.py CHIP_FLAGS）时，才给 caption 消息带 asr_flag（代码列表）。
  * 这几条只抓得到「像是出了大问题」的段：通顺的错句标不出来，所以没有角标**不等于**识别对了。
@@ -169,11 +175,11 @@ function liveBarChip(msg) {
  * 认不出的代码（以后升了规则版本、这一页还是旧的）照样挂角标，说明用笼统的那一句。
  * 返回 { text, title }：text 为空串表示没有角标。手机页和浮窗 v1 不显示（手机白名单不放这个键）。 */
 var ASR_FLAG_NOTES = [
-  [["few_words"], function () { return L("识别出的字数和有声时长对不上。", "The word count didn’t match how long there was sound."); }],
-  [["low_conf"], function () { return L("识别置信度偏低。", "Recognition confidence was low."); }],
+  [["few_words"], function () { return L("字数与声音时长不符。", "The word count doesn’t match the length of sound."); }],
+  [["low_conf"], function () { return L("识别置信度偏低。", "Recognition confidence is low."); }],
   // nan_lp 是解码器没给出有限的置信度（10-14 #355 只解出一个「!」）：没有这个数，不是这个数偏低
-  [["nan_lp"], function () { return L("这一段没有拿到识别置信度。", "No recognition confidence was reported for this segment."); }],
-  [["loop"], function () { return L("识别出的文字有重复。", "The recognized text repeats."); }],
+  [["nan_lp"], function () { return L("没有识别置信度。", "No recognition confidence was reported."); }],
+  [["loop"], function () { return L("识别文字重复。", "The recognized text repeats."); }],
 ];
 function captionAsrChip(msg) {
   var flags = msg && Array.isArray(msg.asr_flag) ? msg.asr_flag : null;
@@ -182,13 +188,13 @@ function captionAsrChip(msg) {
   ASR_FLAG_NOTES.forEach(function (row) {
     if (row[0].some(function (code) { return flags.indexOf(code) !== -1; })) notes.push(row[1]());
   });
-  if (!notes.length) notes.push(L("这一段的识别被标记为不确定。", "This segment’s recognition was marked unclear."));
-  notes.push(L("原文和译文都照识别结果显示，没有删改。", "The original and translation are shown as recognized, with nothing removed."));
-  return { text: L("语音识别不确定，建议查看原文", "Recognition unclear · check the original"),
+  if (!notes.length) notes.push(L("本段识别存疑。", "Recognition of this segment is unclear."));
+  notes.push(L("原文和译文按识别结果显示。", "The original and translation are shown as recognized."));
+  return { text: L("识别存疑", "Recognition unclear"),
            title: notes.join(L("", " ")) };
 }
 
-/* ---- 「数字可能不对」角标：历史卡片的 .meta 行和底部大字幕的 #live-meta 行共用一份 ----
+/* ---- 「数字存疑」角标：历史卡片的 .meta 行和底部大字幕的 #live-meta 行共用一份 ----
  * 服务端每次发译文都带 numbers_off（app/pipeline.py _numbers_off）：原文和译文里的数字对不上时为真。
  * 译文照常显示，这里只提醒去看原文；不写哪个数错了，也不写为什么（CLAUDE.md 第八条）。
  * 没有角标**不等于**数字都对：漏了一个数、两个数对调、数没变但单位或意思译错了的，它看不出来。
@@ -196,9 +202,9 @@ function captionAsrChip(msg) {
  * 手机页和浮窗不显示（手机白名单不放这个键，浮窗不抄这个键）。 */
 function captionNumbersChip(msg) {
   if (!msg || !msg.translated || msg.numbers_off !== true) return { text: "", title: "" };
-  return { text: L("数字可能不对，看原文", "Numbers may not match · check the original"),
-           title: L("原文和译文里的数字看起来对不上。译文没有改动。",
-                    "The numbers in the original and the translation don’t seem to match. The translation is shown as is.") };
+  return { text: L("数字存疑", "Check numbers"),
+           title: L("原文与译文中的数字不一致，译文未改动。",
+                    "Numbers in the original and the translation differ. The translation is unchanged.") };
 }
 
 /* ---- 覆盖率角标：近几分钟实际收到了多少直播音频（2026-10-19，改进清单第 4 条）----
@@ -215,10 +221,9 @@ function coverageChip(stats) {
   var m = Math.max(1, Math.round(Number(stats.coverage_window_min) || 5));
   var n = Math.max(0, Math.floor(Number(stats.breaks) || 0));
   return {
-    text: L("近 " + m + " 分钟收到 " + p + "%", "Last " + m + " min: " + p + "% received"),
-    title: LN(n, "近 " + m + " 分钟里实际收到的直播音频占比；本场已中断 " + n + " 次",
-              "Share of stream audio received in the last " + m + " min. 1 interruption this session.",
-              "Share of stream audio received in the last " + m + " min. " + n + " interruptions this session.")
+    text: L("直播声音 接收 " + p + "%", "Stream audio " + p + "%"),
+    title: L("近 " + m + " 分钟收到的直播声音占比，本场中断 " + n + " 次。",
+             "Share of stream audio received in the last " + m + " min. Interruptions this session: " + n + ".")
   };
 }
 
@@ -244,7 +249,7 @@ function captionAudioEndAt(msg, nowMs) {
  * 正常的时候不让一个数字在主阅读区底下一秒一跳，它出现就是一个信号。 */
 var CAPTION_LAG_SHOW_SEC = 15;
 
-/* 「约 N 秒前」。ageMs 是从这一段音频结束到现在的毫秒数，页面每秒重算一次，所以数字会随时间涨——
+/* 「N 秒前」。ageMs 是从这一段音频结束到现在的毫秒数，页面每秒重算一次，所以数字会随时间涨——
  * 大字幕上的这一句停多久，它就老多久。不到 CAPTION_LAG_SHOW_SEC 秒、负数（本机时钟被拨回）、
  * 离谱的大数（超过 6 小时）都不写，返回空串。秒数四舍五入；一分钟以上改写分钟
  * （大字幕停着不动多半是主播不说话了）。只写观察，不猜原因（CLAUDE.md 第八条）。
@@ -254,10 +259,10 @@ function captionAgeText(ageMs) {
   if (ageMs < CAPTION_LAG_SHOW_SEC * 1000) return "";
   if (ageMs < 60000) {
     var sec = Math.round(ageMs / 1000);
-    return L("约 " + sec + " 秒前", "About " + sec + " sec ago");
+    return L(sec + " 秒前", sec + " sec ago");
   }
   var min = Math.round(ageMs / 60000);
-  return L("约 " + min + " 分钟前", "About " + min + " min ago");
+  return L(min + " 分钟前", min + " min ago");
 }
 
 /* ---- 字幕字号 ----

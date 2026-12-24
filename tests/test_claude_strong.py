@@ -497,12 +497,12 @@ def test_the_phone_never_receives_a_retranslate_note():
 # 5. 重译被拒答：角标、审计、终端（2026-10-13 评审）
 #
 # 以前的强模型是本地 7B，不会拒答；Sonnet 会。字幕快译被拒答时有三样东西：页面上的
-# 「未翻译（接口拒答）」角标（靠 refused 标记）、审计里的 translation_refusal、终端一行。
+# 「接口拒答」角标（靠 refused 标记）、审计里的 translation_refusal、终端一行。
 # 重译这条路是新的，不能少任何一样。
 # ---------------------------------------------------------------------------
 
 def test_a_refused_retranslate_of_an_untranslated_caption_keeps_the_refusal_mark(tmp_path):
-    """快译已经被拒答过（角标写着「未翻译（接口拒答）」），点重译 Sonnet 也拒答：服务端要带
+    """快译已经被拒答过（角标写着「接口拒答」），点重译 Sonnet 也拒答：服务端要带
     refused，页面才不把角标换成「翻译失败」、也不把这几条算进「连续多条翻译失败」横幅。"""
     p = failed_retranslate(tmp_path, Flaky(refuse="general_harms"), quality=0)
     last = of(p, "caption_update")[-1]

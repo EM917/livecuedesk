@@ -419,7 +419,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .btn.primary:active, #stop-btn:active { background-color: var(--ink); opacity: .7; }
 /* 禁用的实心按钮：留一块 --surface 底让位置还看得见，字 --text-3 */
 .btn.primary:disabled, #stop-btn:disabled { background-color: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); opacity: 1; }
-/* 停止的武装态（app.js stopConfirm，设计 R1 第 8 条）：「再点停止 / Stop?」叠在平时那份上面，红字红边、不填底、没有小方块。
+/* 停止的武装态（app.js stopConfirm，设计 R1 第 8 条）：「确认停止 / Stop?」叠在平时那份上面，红字红边、不填底、没有小方块。
    平时的小方块和字只是藏起来（visibility），还撑着按钮的宽度，旁边的东西不挪 */
 #stop-btn { position: relative; }
 .stop-armed {
@@ -482,12 +482,12 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions:not(.open) .cond-rest { display: none; }
 /* 持续提示每一条各算状态行里的一条：外面这层不占位，里面的 .incident 直接排进状态行 */
 .incident-bar { display: contents; }
-/* 精确命中的违禁词（app.js addExactLine）：同上，每一行各算一条；行尾「标为已看」是行内的文字按钮 */
+/* 精确命中的违禁词（app.js addExactLine）：同上，每一行各算一条；行尾「标为已读」是行内的文字按钮 */
 .alert-lines { display: contents; }
 .alert-line .cond-act {
   height: auto; min-height: 0; padding: 0; margin: 0; vertical-align: baseline;   /* 左右都不留：折到第二行时和上一行左边对齐，以前的 4px + 2px 让它多缩 6px（设计 12-17 第 7 条） */
   font-size: var(--fs-callout); font-weight: 400; color: var(--text); background: transparent; box-shadow: none;
-  text-decoration: underline;   /* 「标为已看」加下划线、常规字重，看得出能点（设计第 6 条） */
+  text-decoration: underline;   /* 「标为已读」加下划线、常规字重，看得出能点（设计第 6 条） */
 }
 .alert-line .cond-act:hover { text-decoration: underline; background: transparent; }
 /* 860 以下变体、疑似的汇总那一条：整行是一颗按钮（点它展开报警那一格） */
@@ -661,7 +661,7 @@ body:not(.home) .history {
           mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
 
-/* 当前字幕的取景框：四个角 + 抬头（时间 · 语言；右角没有延迟 / 落后 N 秒）。只有正常（绿灯）时四个角是绿色。
+/* 当前字幕的取景框：四个角 + 抬头（时间 · 语言；右角无延迟 / 延迟 N 秒）。只有正常（绿灯）时四个角是绿色。
    最小高度 = 抬头露在框里的那半截 + 下留白 + #live-bar 自己的最小高度（同一个式子，见 .live-bar），保证缩到最小时当前字幕也整句在框里。
    抬头 22px 高，上一半坐在框的上沿外面（负外边距），框里只占 11px；下留白 10px */
 .live-frame {
@@ -862,9 +862,9 @@ body.home .cap, body.home .session-sep { max-width: var(--home-w); margin-left: 
 
 .cap .fail-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--fail); text-transform: none; letter-spacing: 0; font-weight: 600; }
 
-/* 「语音识别不确定」角标（默认关，web/live-ui.js captionAsrChip）：是一句话，不是语言码，所以不转大写；
+/* 「识别存疑」角标（默认关，web/live-ui.js captionAsrChip）：是一个词，不是语言码，所以不转大写；
    用提醒的琥珀色，不用红色——红色留给「翻译失败」。图标是线性三角（#i-warn），不用 emoji。
-   「数字可能不对」角标（web/live-ui.js captionNumbersChip）同一个样子 */
+   「数字存疑」角标（web/live-ui.js captionNumbersChip）同一个样子 */
 .cap .asr-chip, .cap .num-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 0;
   text-transform: none; letter-spacing: 0; color: var(--attention); background: transparent; font-weight: 600;
@@ -1184,7 +1184,7 @@ body:not(.home) .copyright.noting #app-version {
   overflow-wrap: anywhere;   /* 见 .live-translated */
 }
 
-/* 大字幕下面的一小行：翻译状态角标 + 「约 N 秒前」。两样都是说明，不是字幕，字号固定不跟滑块走
+/* 大字幕下面的一小行：翻译状态角标 + 「N 秒前」。两样都是说明，不是字幕，字号固定不跟滑块走
    （跟着变大反而盖住字幕）。行只在有内容时出现：滞后数只在这一句停得比平常久（超过 15 秒）时才有，
    所以正常的直播里这一行平时是收起的，出现的那一下内容往上挤一行（24px）：条子上面有空着的地方（短句）时先用掉
    那块空，条高不变；两行中文、两行西语已经占满时条子长高这一行。这是有意的，一个平时不在的东西出现，本身就是信号。 */
@@ -1193,7 +1193,7 @@ body:not(.home) .copyright.noting #app-version {
   gap: 4px 8px; margin-top: 6px; min-height: 18px;
   order: 1;                  /* 见 .live-translated：最下面 */
 }
-/* 当前字幕下面的记号：圆灯加字（不再有胶囊框、三角）。不只靠颜色——字本身就写着「未翻译」「语音识别不确定」 */
+/* 当前字幕下面的记号：圆灯加字（不再有胶囊框、三角）。不只靠颜色——字本身就写着「接口拒答」「识别存疑」 */
 .live-state {
   display: inline-flex; align-items: center; gap: 6px; padding: 0;
   font-size: var(--fs-footnote); line-height: 18px; font-weight: 600;
@@ -1206,7 +1206,7 @@ body:not(.home) .copyright.noting #app-version {
 /* 没译成：红灯红字（--critical 在 --bg 上 5.6:1） */
 .live-state.fail { color: var(--critical); background: transparent; }
 .live-state.live-asr, .live-state.live-num { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; }
-/* 覆盖率角标（web/live-ui.js coverageChip）：只在偏低时出现，和「语音识别不确定」同一种提醒色 */
+/* 覆盖率角标（web/live-ui.js coverageChip）：只在偏低时出现，和「识别存疑」同一种提醒色 */
 .live-state.live-cov { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; font-variant-numeric: tabular-nums; }
 .live-lag { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 
@@ -1252,7 +1252,7 @@ body:not(.home) .copyright.noting #app-version {
   font-size: var(--fs-footnote); font-weight: 500;
   color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
 }
-/* 空着（还没有报警）、报警关着：一句话，13px --text-2，没有灯、没有图 */
+/* 空着（暂无报警）、报警关着：一句话，13px --text-2，没有灯、没有图 */
 .empty-state { margin: 2px 0; font-size: var(--fs-callout); line-height: 1.5; color: var(--text-2); }
 
 
@@ -1748,7 +1748,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   color: var(--text); background: var(--raised);
   border: none; border-radius: 16px; cursor: pointer;
   box-shadow: var(--float-shadow);
-  white-space: nowrap;      /* 带条数的「回到最新 · 12 条新字幕」比光秃秃的名字长，不许折行（高度是定死的） */
+  white-space: nowrap;      /* 带条数的「回到最新 · 12 条」比光秃秃的名字长，不许折行（高度是定死的） */
 }
 .jump-latest:hover { background: var(--surface); }
 .jump-latest:active { transform: translate(-50%, 1px); }
@@ -2020,7 +2020,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 箭头 ›：抽屉收着朝右（查看），开着转成朝上（收起） */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
-/* 「全部看过」：和「标为已看」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
+/* 「全部看过」：和「标为已读」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
 #guard-bar-seen, #guard-bar-seen:hover, #guard-bar-seen:active {
   flex: none; height: auto; min-height: 0; padding: 0 2px; border-radius: 4px;
   font-size: var(--fs-callout); font-weight: 400; color: var(--text); background: transparent; box-shadow: none;
@@ -2227,7 +2227,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 
 /* ---------- 连接中 ----------
    当前字幕的取景框里：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」（或模型下载的进度、
-   「等待第一句字幕…」）。已有字幕时（.inline）改成字幕历史末尾一行、左对齐，不遮旧字幕。放在哪由 app.js syncConnectHint 挪 */
+   「等待字幕」）。已有字幕时（.inline）改成字幕历史末尾一行、左对齐，不遮旧字幕。放在哪由 app.js syncConnectHint 挪 */
 .connect-hint {
   flex: 1 1 auto;
   display: flex; flex-direction: row; align-items: center; gap: 12px;

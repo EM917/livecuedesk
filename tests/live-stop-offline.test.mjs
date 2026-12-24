@@ -1,10 +1,10 @@
 // 直播画面里会动到程序运作的几件（12-16 起），页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs）：
-//   1. 停止点两次（「最怕」第 3 条：点一下就把直播停了 / 该停的停不掉）：这一场播上过以后第一下只武装（再点停止），6 秒内再点才发；
+//   1. 停止点两次（「最怕」第 3 条：点一下就把直播停了 / 该停的停不掉）：这一场播上过以后第一下只武装（确认停止），6 秒内再点才发；
 //      播到一半断流重连照样两下；一开始还没播上的连接中一下就取消；断线时点不了，连回来能点。「播上过」只有一个判断
 //      （sessionWentLive），连接中画中性还是黄（总灯、状态行、取景框右角）也问它；
 //   2. 已播时长：状态词后面「 · 01:02:03」，只在直播中，连接中、断线、没有开播时间、超过 48 小时都不显示；
 //   3. 精确命中进状态行（「最怕」第 2 条：报警来了看不见）：任何宽度都出、排在最前、报警格收着也出、关着不出、回放的不出；
-//      标为已看只撤这一条，清空报警全撤，回首页全撤；860 以下变体、疑似汇总成一条要留意的，看过就撤；
+//      标为已读只撤这一条，清空报警全撤，回首页全撤；860 以下变体、疑似汇总成一条要留意的，看过就撤；
 //   4. 闪购（「最怕」第 4 条）：断线时开始、停止、继续点不了，连回来恢复；停止写全「停止闪购」；等批准时小格和标题行黄、
 //      那一句在最上面，不进状态行；
 //   5. 和本机后台断开的两段（「最怕」第 6 条：断线恢复后按钮还灰着、灯还是「不知道」）：断 → 20 秒 → 连回来，类、按钮、灯全恢复。
@@ -40,15 +40,15 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("stop-armed").textContent, "");
   });
 
-  test(name("停止：直播中第一下只武装（再点停止、红字红边），小方块和平时的字留在按钮里；6 秒内再点才发；过时复原"), () => {
+  test(name("停止：直播中第一下只武装（确认停止、红字红边），小方块和平时的字留在按钮里；6 秒内再点才发；过时复原"), () => {
     const page = loadDesktop({ lang });
     hello(page);
     const btn = page.el("stop-btn");
     btn.click();
     assert.equal(stops(page), 0, "第一下不发");
     assert.equal(btn.dataset.confirm, "1", "武装着：红字红边（style.css #stop-btn[data-confirm]）");
-    assert.equal(page.el("stop-armed").textContent, T2("再点停止", "Stop?"));
-    assert.equal(btn.getAttribute("aria-label"), T2("再点停止", "Stop?"), "读屏念武装的字");
+    assert.equal(page.el("stop-armed").textContent, T2("确认停止", "Stop?"));
+    assert.equal(btn.getAttribute("aria-label"), T2("确认停止", "Stop?"), "读屏念武装的字");
     // 平时的小方块和字还在按钮里（撑着宽度）：脚本只写 #stop-armed，按钮本身的字一直没被换掉（页面上的结构见下面样式表那条）
     assert.equal(btn.childNodes.length, 0, "按钮本身没被整个换字（假 DOM 不建静态的子节点，脚本写过字这里就会有）");
     page.fire(6000);
@@ -101,7 +101,24 @@ for (const lang of ["zh", "en"]) {
     assert.equal(stops(page), 0);
   });
 
-  test(name("连接中的颜色按这一场播上过没有分：第一次连中性；播到一半重连总灯黄、状态行那一条黄、取景框右角写「连接中…」"), () => {
+  test(name("取景框右角：无延迟绿、延迟 N 秒黄或红；红灯而且没有积压（识别连续出错）写识别出错，不写延迟 0 秒"), () => {
+    const page = loadDesktop({ lang });
+    hello(page);
+    const corner = () => [page.el("live-frame-corner-text").textContent,
+      ["on", "warn", "fail"].filter((c) => page.el("live-frame-corner").classList.contains(c)).join()];
+    const health = (level, sec) => page.push({ type: "health", level, backlog_sec: sec, text: "x" });
+    assert.deepEqual(corner(), [T2("无延迟", "On time"), "on"]);
+    health("lagging", 12);
+    assert.deepEqual(corner(), [T2("延迟 12 秒", "12 sec behind"), "warn"]);
+    health("degraded", 45);
+    assert.deepEqual(corner(), [T2("延迟 45 秒", "45 sec behind"), "fail"]);
+    health("degraded", 0);
+    assert.deepEqual(corner(), [T2("识别出错", "Recognition error"), "fail"]);
+    health("lagging", 0);
+    assert.deepEqual(corner(), [T2("延迟 0 秒", "0 sec behind"), "warn"], "刚改用 CPU 的黄灯不写出错");
+  });
+
+  test(name("连接中的颜色按这一场播上过没有分：第一次连中性；播到一半重连总灯黄、状态行那一条黄、取景框右角写「连接中」"), () => {
     const page = loadDesktop({ lang });
     hello(page, { status: { state: "connecting", detail: T2("正在解析直播地址…", "Resolving the stream…") } });
     assert.equal(mark(page), "mark idle", "第一次连：总灯空心");
@@ -114,7 +131,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(has(page, "status-banner", "cond-attn"), "状态行那一条黄（灯和标题）");
     assert.ok(!hidden(page, "live-frame-corner"));
     assert.ok(has(page, "live-frame-corner", "warn"));
-    assert.equal(page.el("live-frame-corner-text").textContent, T2("连接中…", "Connecting…"));
+    assert.equal(page.el("live-frame-corner-text").textContent, T2("连接中", "Connecting…"));
   });
 
   // ---- 2. 已播时长 ----
@@ -127,7 +144,7 @@ for (const lang of ["zh", "en"]) {
     page.tick(1000);
     assert.equal(text(), T2("直播中", "Live") + " · 01:02:04 @luna_demo", "每秒走一次（主播前面只空一格）");
     status(page, "connecting");
-    assert.equal(text(), T2("连接中…", "Connecting…") + " @luna_demo", "连接中（断流重连）不显示");
+    assert.equal(text(), T2("连接中", "Connecting…") + " @luna_demo", "连接中（断流重连）不显示");
     status(page, "live");
     assert.match(text(), / · 01:02:04 @/);
     page.closeSocket();
@@ -144,7 +161,7 @@ for (const lang of ["zh", "en"]) {
   });
 
   // ---- 3. 报警进状态行 ----
-  test(name("精确命中：报警格收着也立刻进状态行（出问题），排在要留意和别的出问题前面；译文到了补上；标为已看只撤这一条"), () => {
+  test(name("精确命中：报警格收着也立刻进状态行（出问题），排在要留意和别的出问题前面；译文到了补上；标为已读只撤这一条"), () => {
     const page = loadDesktop({ lang });
     hello(page, { alerts_enabled: true });
     page.push({ type: "incident", id: "api_probe", level: "warn", text: T2("翻译接口没回应：稍后再试", "Translation API not responding: try later") });
@@ -160,12 +177,12 @@ for (const lang of ["zh", "en"]) {
     const all = condOrder(page, [line, page.el("health-bar"), page.el("incident-bar").children[0]]);
     assert.deepEqual(all.map((n) => n === line ? "alert" : n === page.el("health-bar") ? "health" : "incident"),
                      ["alert", "health", "incident"]);
-    assert.equal(line.querySelectorAll(".cond-title")[0].textContent, T2("违禁词「cura」：", "Banned term “cura”:"));
+    assert.equal(line.querySelectorAll(".cond-title")[0].textContent, T2("违禁词「cura」", "Banned term “cura”"));
     assert.ok(line.textContent.includes(T2("「esta crema cura todo」", "“esta crema cura todo”")));
     page.push({ type: "alert_update", alert_id: "a1", context_zh: "这面霜包治百病" });
     assert.ok(line.textContent.includes(T2("（这面霜包治百病）", " (这面霜包治百病)")), "译文到了补上：" + line.textContent);
     line.querySelectorAll(".alert-line-seen")[0].click();
-    assert.equal(page.el("alert-lines").children.length, 0, "标为已看：状态行那一条撤了");
+    assert.equal(page.el("alert-lines").children.length, 0, "标为已读：状态行那一条撤了");
     assert.equal(page.el("alert-list").children.length, 1, "报警格里那一条还在");
     assert.equal(page.sent.filter((m) => /alert|seen/.test(m.type)).length, 0, "只记在这一页，不发给后端");
   });
@@ -200,7 +217,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("alert-new").style.order || "", "");
   });
 
-  test(name("860 以下：变体、疑似汇总成一条要留意的「新 N 条 · 「词」 · 时间」；点它展开报警那一格；展开过、清空就撤；精确的照旧一条一条"), () => {
+  test(name("860 以下：变体、疑似汇总成一条要留意的「N 条新报警 · 「词」 · 时间」；点它展开报警那一格；展开过、清空就撤；精确的照旧一条一条"), () => {
     const page = loadDesktop({ lang, narrow: true });
     hello(page, { alerts_enabled: true });
     page.push(alertMsg("a1", "variant"));
@@ -209,7 +226,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(has(page, "alert-new", "cond-attn"), "要留意的一条");
     const d = new Date((T + 61) * 1000);
     const hhmmss = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
-    assert.equal(page.el("alert-new-btn").textContent, T2("新 2 条 · 「garantizado」 · ", "2 new · “garantizado” · ") + hhmmss);
+    assert.equal(page.el("alert-new-btn").textContent, T2("2 条新报警 · 「garantizado」 · ", "2 new · “garantizado” · ") + hhmmss);
     page.push(alertMsg("a3", "exact"));
     assert.equal(page.el("alert-lines").children.length, 1, "精确的照旧单独一条（红）");
     page.el("alert-new-btn").click();
@@ -389,7 +406,7 @@ for (const lang of ["zh", "en"]) {
     hello(page, { status: { state: "connecting", detail: T2("正在解析直播地址…", "Resolving the stream…") } });
     page.push({ type: "config", session_started_at: T - 1 });
     assert.equal(mark(page), "mark idle", "总灯还是空心");
-    assert.ok(hidden(page, "live-frame-corner"), "右角不写「连接中…」");
+    assert.ok(hidden(page, "live-frame-corner"), "右角不写「连接中」");
     assert.ok(has(page, "status-banner", "cond-info"), "状态行那一条还是普通的");
     status(page, "live");
     assert.equal(mark(page), "mark on");
@@ -436,7 +453,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(fresh.el("alert-lines").children.length, 0, "刷新后的第一条 hello：回放的不弹红");
   });
 
-  test(name("换主播以后上一场的红线留着、标「上一场 · 」；新主播的照常；标为已看、清空、回首页照旧撤；860 以下的汇总同样"), () => {
+  test(name("换主播以后上一场的红线留着、标「上一场 · 」；新主播的照常；标为已读、清空、回首页照旧撤；860 以下的汇总同样"), () => {
     const page = loadDesktop({ lang, narrow: true });
     hello(page, { alerts_enabled: true });
     page.push(alertMsg("a1", "exact"));
@@ -444,16 +461,16 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "session_break", ts: T + 5, streamer: "otra" });
     const title = (n) => page.el("alert-lines").children[n].querySelectorAll(".cond-title")[0].textContent;
     assert.equal(page.el("alert-lines").children.length, 1, "换主播：不撤");
-    assert.equal(title(0), T2("上一场 · 违禁词「cura」：", "Previous Session · Banned term “cura”:"));
+    assert.equal(title(0), T2("上一场 · 违禁词「cura」", "Previous Session · Banned term “cura”"));
     assert.ok(!hidden(page, "alert-new-prev"), "汇总那一条也标「上一场」");
-    assert.match(page.el("alert-new-prev-btn").textContent, lang === "en" ? /^Previous Session · 1 new · “gratis” · / : /^上一场 · 新 1 条 · 「gratis」 · /);
+    assert.match(page.el("alert-new-prev-btn").textContent, lang === "en" ? /^Previous Session · 1 new · “gratis” · / : /^上一场 · 1 条新报警 · 「gratis」 · /);
     assert.ok(hidden(page, "alert-new"), "新主播还没有变体：当前那条不出");
     page.push(alertMsg("a3", "exact", { term: "milagro", ts: T + 6 }));
-    assert.equal(title(1), T2("违禁词「milagro」：", "Banned term “milagro”:"), "新主播的照常");
+    assert.equal(title(1), T2("违禁词「milagro」", "Banned term “milagro”"), "新主播的照常");
     page.push(alertMsg("a4", "variant", { ts: T + 7 }));
     assert.ok(!hidden(page, "alert-new") && !hidden(page, "alert-new-prev"), "两条汇总各是各的");
     page.el("alert-lines").children[0].querySelectorAll(".alert-line-seen")[0].click();
-    assert.equal(page.el("alert-lines").children.length, 1, "标为已看照旧撤");
+    assert.equal(page.el("alert-lines").children.length, 1, "标为已读照旧撤");
     page.el("alert-new-prev-btn").click();
     assert.ok(hidden(page, "alert-new") && hidden(page, "alert-new-prev"), "点汇总（展开报警那一格）两条都算看过");
     page.push({ type: "session_break", ts: T + 9, streamer: "tercera" });

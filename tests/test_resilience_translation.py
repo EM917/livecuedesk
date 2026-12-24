@@ -583,8 +583,10 @@ def test_alert_translation_that_fails_everywhere_still_answers_the_page(tmp_path
     p = run(scenario())
     (update,) = p.server.of("alert_update")
     assert update["failed"] is True and update["why"] == "模型没有返回译文"
+    assert update["reason"] == "模型未返回译文" and update["skipped"] is False      # 电脑页面悬停里的说法
     (record,) = rows(p.audit, "alert_translation")
     assert record["ok"] is False and record["fallback"] is False
+    assert record["why"] == "模型没有返回译文" and "reason" not in record          # 审计记的还是原来那句
 
 
 # ---------------------------------------------------------------------------

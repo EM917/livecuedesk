@@ -116,7 +116,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(page.sent.some((m) => m.type === "retranslate"), "连回来点字幕的重译发得出去");
   });
 
-  test(name("断线时：弹幕重译本来就灰的（引擎不是 Claude）连回来仍旧灰；字幕「重译中…」那颗不被误放开"), () => {
+  test(name("断线时：弹幕重译本来就灰的（引擎不是 Claude）连回来仍旧灰；字幕「重译中」那颗不被误放开"), () => {
     const page = loadDesktop({ lang });
     hello(page, HELLO);
     page.push(CLAUDE);

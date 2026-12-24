@@ -40,20 +40,20 @@ function topDecls(selector) {
 
 const TEXT = {
   zh: {
-    chip: "语音识别不确定，建议查看原文",
-    words: "识别出的字数和有声时长对不上。原文和译文都照识别结果显示，没有删改。",
-    conf: "识别置信度偏低。原文和译文都照识别结果显示，没有删改。",
-    nan: "这一段没有拿到识别置信度。原文和译文都照识别结果显示，没有删改。",
-    all: "识别出的字数和有声时长对不上。识别置信度偏低。识别出的文字有重复。原文和译文都照识别结果显示，没有删改。",
-    unknown: "这一段的识别被标记为不确定。原文和译文都照识别结果显示，没有删改。",
+    chip: "识别存疑",
+    words: "字数与声音时长不符。原文和译文按识别结果显示。",
+    conf: "识别置信度偏低。原文和译文按识别结果显示。",
+    nan: "没有识别置信度。原文和译文按识别结果显示。",
+    all: "字数与声音时长不符。识别置信度偏低。识别文字重复。原文和译文按识别结果显示。",
+    unknown: "本段识别存疑。原文和译文按识别结果显示。",
   },
   en: {
-    chip: "Recognition unclear · check the original",
-    words: "The word count didn’t match how long there was sound. The original and translation are shown as recognized, with nothing removed.",
-    conf: "Recognition confidence was low. The original and translation are shown as recognized, with nothing removed.",
-    nan: "No recognition confidence was reported for this segment. The original and translation are shown as recognized, with nothing removed.",
-    all: "The word count didn’t match how long there was sound. Recognition confidence was low. The recognized text repeats. The original and translation are shown as recognized, with nothing removed.",
-    unknown: "This segment’s recognition was marked unclear. The original and translation are shown as recognized, with nothing removed.",
+    chip: "Recognition unclear",
+    words: "The word count doesn’t match the length of sound. The original and translation are shown as recognized.",
+    conf: "Recognition confidence is low. The original and translation are shown as recognized.",
+    nan: "No recognition confidence was reported. The original and translation are shown as recognized.",
+    all: "The word count doesn’t match the length of sound. Recognition confidence is low. The recognized text repeats. The original and translation are shown as recognized.",
+    unknown: "Recognition of this segment is unclear. The original and translation are shown as recognized.",
   },
 };
 const CJK = /[　-〿぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;

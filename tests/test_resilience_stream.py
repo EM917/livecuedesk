@@ -513,7 +513,7 @@ def test_offline_confirmed_by_the_recheck_ends_the_session(monkeypatch, tmp_path
     monkeypatch.setattr(resolver, "probe_room_status", probe)
     monkeypatch.setattr(p, "_stream_session", fake_session)
     run(p._run_stream_inner(ROOM))
-    assert server.statuses[-1][0] == "ended" and server.statuses[-1][1] == "上一场字幕在下方。"
+    assert server.statuses[-1][0] == "ended" and server.statuses[-1][1] == ""
     # 两个钟一起走多了（Windows 休眠或事件循环卡住）：不说休眠
     rechecks = [d for _, d in server.statuses if "再查一次" in d]
     assert rechecks == ["程序刚才约 60 秒没有运行，TikTok 接口返回房间状态 4（已结束）；"

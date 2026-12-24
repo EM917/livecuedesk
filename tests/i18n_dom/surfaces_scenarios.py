@@ -96,9 +96,9 @@ FLOAT_KINDS = ("live", "live-worst", "waiting", "connecting", "lag", "reconnecti
 FLOAT_HEALTHY = {"live": True, "live-worst": True, "waiting": False, "connecting": False, "lag": False, "reconnecting": False,
                  "ended": False, "error": False}
 FLOAT_TEXT = {
-    "en": {"conn": "Connecting…", "lag": "About", "empty": "Waiting for the first caption…", "ended": "Stream ended",
+    "en": {"conn": "Connecting…", "lag": "sec ago", "empty": "Waiting for captions…", "ended": "Stream ended",
            "error": "Monitoring stopped", "back": "Show Main Window"},
-    "zh": {"conn": "连接中…", "lag": "约", "empty": "等待第一句字幕…", "ended": "直播已结束", "error": "监听已停止", "back": "回到主窗口"},
+    "zh": {"conn": "连接中…", "lag": "秒前", "empty": "等待字幕", "ended": "直播已结束", "error": "监听已停止", "back": "回到主窗口"},
 }
 FLOAT_MEASURE = (".f-root", "#f-frame", "#f-time", "#f-empty", "#f-caption", "#f-meta", "#f-conn", "#f-chip", "#f-lag", "#f-big", "#f-small",
                  "#f-comments", "#f-end", "#f-end-title", "#f-end-note", "#f-end-back")
@@ -241,7 +241,7 @@ def _many_steps():
 def phone_scenarios(tmp):
     base = _phone_data(tmp, "base")
     worst = _phone_data(tmp, "worst")
-    ended = {"type": "status", "state": "ended", "detail": S.LIVE_ENDED_NOTE}
+    ended = {"type": "status", "state": "ended", "detail": ""}
     denied = [{"type": "viewer_denied", "reason": "token"}]
     full = [{"type": "viewer_denied", "reason": "full"}]
     off = [{"type": "viewer_denied", "reason": "off"}]

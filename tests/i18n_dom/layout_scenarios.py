@@ -70,7 +70,7 @@ def _bar_steps():
         {"wait": 300}, mark("replay"),
         {"push": [cap(40, "Ok, gracias", src="en", target="en")]}, {"wait": 200}, mark("short"),
         {"push": [cap(41, LONG_ES), upd(41, LONG_EN)]}, {"wait": 300}, mark("long"),
-        # 译文晚到：先放原文（等满 4 秒），大字灰、小字「翻译中…」；译文到了再换
+        # 译文晚到：先放原文（等满 4 秒），大字灰、小字「翻译中」；译文到了再换
         {"push": [cap(42, LONG_ES)]}, {"wait": 4400}, mark("late-original"),
         {"push": [upd(42, LONG_EN)]}, {"wait": 300}, mark("late-done"),
         {"click": "#cond-toggle"}, {"wait": 300}, mark("cond-open"),
@@ -538,11 +538,14 @@ def tail_dock_scenarios(tmp):
             server.config["flash_start_enabled"] = True
             msgs = S._desktop_messages(server, lang, live)
         base = S._scenario("tmp", "desktop", lang, msgs, storage={"alertPanelOpen": "1", "flashPanelOpen": "1"})
+        # 「断开」这一份带后端给的说明：没有说明的断开只写在标题行，子行不露
+        source_msg = {"connected": {"type": "comment_source", "backend": "connected"},
+                      "disconnected": {"type": "comment_source", "backend": "error", "detail": "HTTP 400"}}
         for source in ("connected", "disconnected"):
             for w, h in ((1000, 760), (1200, 800), (1000, 600)):
                 name = "tail-dock-{}".format(source) + _tag(w, h, lang)
                 sc = _sized(base, name, w, h)
-                sc["steps"] = [{"wait": 400}, {"push": [{"type": "comment_source", "backend": source}]}, {"wait": 400},
+                sc["steps"] = [{"wait": 400}, {"push": [source_msg[source]]}, {"wait": 400},
                                {"mark": "top", "sel": DOCK_SEL + [".cmt-subline", "#comment-source"]}]
                 sc["scanAt"] = 1800
                 out[name] = sc
@@ -582,7 +585,7 @@ def tail_flash_names():
 
 
 def tail_wrap_scenarios(tmp):
-    """420 宽、精确命中的那句话从短到长排了一串：总有一两条正好让「标为已看」整个折到第二行去（第 7 条），它要和上一行左边对齐。"""
+    """420 宽、精确命中的那句话从短到长排了一串：总有一两条正好让「标为已读」整个折到第二行去（第 7 条），它要和上一行左边对齐。"""
     out = {}
     pad = {"en": ("esta crema cura las manchas ", 18, 44), "zh": ("这款霜能治好斑点保湿也不油腻只到今晚所以赶紧抢一份", 6, 24)}
     for lang in ("en", "zh"):
@@ -620,7 +623,7 @@ def tail_seen_names():
 
 
 def tail_chip_scenarios(tmp):
-    """历史里的状态标签（「Skipped (backlog)」）照原文大小写，语言码照旧大写。直播画面的字幕里有一条被积压跳过的。"""
+    """历史里的状态标签（「Translation skipped」）照原文大小写，语言码照旧大写。直播画面的字幕里有一条被积压跳过的。"""
     out = {}
     base = _live(tmp, "en", "base")
     name = "tail-chip@1200x800"
@@ -631,7 +634,7 @@ def tail_chip_scenarios(tmp):
     return out
 
 
-# 状态行里精确命中那一条的右边「标为已看」、弹幕留意那一条的「全部看过」：cond-many 里都有（420 宽「标为已看」会折到第二行）。
+# 状态行里精确命中那一条的右边「标为已读」、弹幕留意那一条的「全部看过」：cond-many 里都有（420 宽「标为已读」会折到第二行）。
 # 状态行展开超过窗口四成时底部的渐隐也在 cond-many 的 open / open-bottom 里量（COND_SEL 带 #cond-list）
 
 

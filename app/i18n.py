@@ -494,8 +494,8 @@ UI_FIELDS = {
     "health": ("text",),
     "caption": ("why",),
     "caption_update": ("why",),
-    "alert": ("why",),
-    "alert_update": ("why",),
+    "alert": ("why", "reason"),          # reason：电脑页面悬停里的说法；why 是审计和手机页用的
+    "alert_update": ("why", "reason"),
     "comment_source": ("detail",),
     "selfcheck": _CHECKS,
     "engine": _ENGINE,

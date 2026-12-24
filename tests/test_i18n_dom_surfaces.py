@@ -605,7 +605,7 @@ def test_float_status_row_end_card_and_placeholder(surf, name):
         assert conn["text"] == t["conn"] and conn["inView"] and conn["scrollWidth"] <= conn["clientWidth"] + 1, conn
     assert _vis(lag) == (kind in ("lag", "reconnecting")), (kind, lag)
     if _vis(lag):
-        assert lag["text"].startswith(t["lag"]) and re.search(r"\d+", lag["text"]) and lag["inView"], lag
+        assert re.fullmatch(r"\d+ " + re.escape(t["lag"]), lag["text"]) and lag["inView"], lag
     assert _vis(end) == (kind in ("ended", "error")), (kind, end)
     if _vis(end):
         assert m["#f-end-title"]["text"] == t["ended" if kind == "ended" else "error"], m["#f-end-title"]

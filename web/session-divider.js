@@ -23,14 +23,13 @@ function shouldRenderSessionDivider(hasExistingCaptions) {
 function pad2(n) { return (n < 10 ? "0" : "") + n; }
 
 /* 分隔线文案：时间 + 新一场是谁。主播名取不到（streamer 为空串，见
- * _begin_session 的注释「取不到就是空串，不猜不补」）时用「以下为新的一场」
- * 这句通用文案，不编造主播身份。 */
+ * _begin_session 的注释「取不到就是空串，不猜不补」）时写「新场次」
+ * 这个通用说法，不编造主播身份。 */
 function sessionDividerText(msg) {
   var d = new Date(((msg && msg.ts) || Date.now() / 1000) * 1000);
   var time = pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
-  var who = (msg && msg.streamer) ? (L("以下为 @" + msg.streamer, "Now monitoring @" + msg.streamer))
-                                  : L("以下为新的一场", "New session");
-  return "── " + time + " " + who + " ──";
+  var who = (msg && msg.streamer) ? "@" + msg.streamer : L("新场次", "New session");
+  return "── " + time + " · " + who + " ──";
 }
 
 /* Node 测试环境导出；浏览器里作为全局函数被 app.js 使用 */

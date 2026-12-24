@@ -150,10 +150,6 @@ AUDIO_BACKLOG_WARN_SEC = 10.0
 AUDIO_BACKLOG_DEGRADED_SEC = 30.0
 AUDIO_BACKLOG_HARD_SEC = 60.0
 
-# 房间接口说直播已结束时状态栏的话（_confirm_offline 与 _host_wait 两处，必须一字不差）
-LIVE_ENDED_NOTE = L("上一场字幕在下方。",
-                    "The previous session’s captions are below.")
-
 
 def _media_label(url):
     """流地址只留主机+路径进日志：query 里的 sign/expire 就是能拉流的凭证。"""
@@ -2969,7 +2965,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 识别风险的逐场计数（app/asr_risk.py），收尾时写进 session_end.asr_risk。总闸
             # TLT_ASR_SAFEGUARDS 每场开始时读一次，同一场里不会一半段有标记一半没有
             "asr_risk": asr_risk.RiskCounter(enabled=asr_risk.master_switch_on()),
-            # 字幕上的「语音识别不确定」角标开不开，同样每场读一次（见 _asr_chip_setting）
+            # 字幕上的「识别存疑」角标开不开，同样每场读一次（见 _asr_chip_setting）
             "asr_chip": self._asr_chip_setting(),
             "audit": audit,
             "clock": (time.time(), time.monotonic()),   # _check_clock_gap 上一次的读数
@@ -3580,7 +3576,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if status == LIVE_STATUS:
                 return "live", waited
         if status == ENDED_STATUS:
-            await self.server.status("ended", LIVE_ENDED_NOTE)
+            await self.server.status("ended", "")
             print("[信息] 直播已结束。可在网页里输入新地址继续。")
             sess["end"] = {"reason": "offline", "status": status}
             return "ended", waited
@@ -3689,7 +3685,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             print("[信息] 房间接口回到在播状态，重新解析")
             return "live", waited
         if outcome == "ended":
-            await self.server.status("ended", LIVE_ENDED_NOTE)
+            await self.server.status("ended", "")
             sess["end"] = {"reason": "offline", "status": status,
                            "waited_sec": int(round(waited))}
         else:
@@ -5147,12 +5143,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             "asr_ms": round(asr_ms),
             "e2e_ms": round((now - audio_end_ts) * 1000.0),
         }
-        # 「语音识别不确定」角标（默认关）：只在开关开着、这一段命中会挂角标的标记时才多带一个键，
+        # 「识别存疑」角标（默认关）：只在开关开着、这一段命中会挂角标的标记时才多带一个键，
         # 其余字幕和以前逐字节相同。只是提示，不改原文、不改译文、不给翻译引擎加任何话——
         # 10-14 实测提示词里提「识别可能听错」，模型就去校对西语、整句回成西语。也不进报警
         if risk is not None and risk.chip and isinstance(sess, dict) and sess.get("asr_chip"):
             caption["asr_flag"] = [f for f in risk.flags if f in asr_risk.CHIP_FLAGS]
-        # 底部大字幕的「约 N 秒前」只用 ts 和 e2e_ms：ts − e2e_ms = 这一段音频结束的时刻（web/live-ui.js
+        # 底部大字幕的「N 秒前」只用 ts 和 e2e_ms：ts − e2e_ms = 这一段音频结束的时刻（web/live-ui.js
         # captionAudioEndAt）。片段时长不进消息——它让数字被句子长短主导（一条刚上屏的字幕就已经
         # 10 秒上下），服务端的字幕等待才要它（下面的
         # record_caption_wait），不经页面
@@ -5674,17 +5670,22 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         audit = getattr(self, "audit", None)
         t0 = time.monotonic()
 
-        async def tell(zh=None, why=""):
+        async def tell(zh=None, why="", reason="", skipped=False):
             """**每一条路径都要走到这里。** 报警框先画的是「翻译中…」，
             没有后续消息它就永远停在那儿——实盘里出现过一条卡了两分钟，
             而报警恰恰是中控最需要立刻做判断的地方。译不出来也要说译不出来，
-            西语原话就在上面一行，中控还能自己看。"""
+            西语原话就在上面一行，中控还能自己看。
+
+            why 是审计里记的那句（手机页也用它）；reason 是电脑页面悬停里显示的说法，skipped 表示是
+            主动让路没译，不是译失败。这两个只管显示，不进审计，手机白名单也不带。"""
             for alert_id in alert_ids:
                 await self.server.broadcast({"type": "alert_update",
                                              "alert_id": alert_id,
                                              "context_zh": zh or "",
                                              "failed": not zh,
-                                             "why": why})
+                                             "why": why,
+                                             "reason": reason,
+                                             "skipped": skipped})
 
         fast = self.translator
         # 积压和占用这两条让路规矩是怕本地强模型和 Whisper 抢显存、内存。强模型是 Claude 时
@@ -5720,12 +5721,16 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if for_backlog:
                     why = L("识别正在积压，这条报警先不翻译",
                             "skipped while speech recognition is behind")
+                    reason = L("语音识别延迟期间跳过", "Skipped while speech recognition was behind")
                 elif for_busy:
                     why = L("另一条报警正在用强模型翻译，这条先不翻译",
                             "skipped while another alert uses the stronger model")
+                    reason = L("强模型正在翻译另一条报警，已跳过",
+                               "Skipped while the stronger model was translating another alert")
                 else:
                     why = L("没有可用的翻译引擎", "no translation engine is available")
-                await tell(why=why)
+                    reason = L("没有可用的翻译引擎", "No translation engine available")
+                await tell(why=why, reason=reason, skipped=bool(for_backlog or for_busy))
                 self._record_alert_translation(audit, alert_ids, None, None, t0, False, why,
                                                for_backlog, for_busy, None)
                 return
@@ -5794,7 +5799,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._release_strong(strong)
         why = "" if out else (L("翻译超时或出错", "translation timed out or failed") if hard_fail
                               else L("模型没有返回译文", "the model returned no translation"))
-        await tell(out, why=why)
+        reason = "" if out else (L("翻译超时或出错", "Translation timed out or failed") if hard_fail
+                                 else L("模型未返回译文", "The model returned no translation"))
+        await tell(out, why=why, reason=reason)
         self._record_alert_translation(audit, alert_ids, used, out, t0, fallback, why,
                                        for_backlog, for_busy, error)
 
@@ -6745,7 +6752,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                              "strong_state": "failed"})
             else:
                 # 连快译都还没有：这时才是真的「这条没有译文」。被拒答的话带上 refused：快译那条
-                # 路径也是这么标的（_translate_and_update_inner），页面据此保留「未翻译（接口拒答）」
+                # 路径也是这么标的（_translate_and_update_inner），页面据此保留「接口拒答」
                 # 角标、不把这一条算进「连续多条翻译失败」。少了它，重译一被拒，角标就换成
                 # 「翻译失败」，点几条就顶出那句整体翻译坏了的横幅，而 API 其实正常回了话
                 extra = {"strong_state": "failed"}

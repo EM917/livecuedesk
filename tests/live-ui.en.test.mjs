@@ -48,19 +48,19 @@ test("中间卡片：下载识别模型的进度（U7）——有 progress、只
   assert.equal(english(U.modelDownloadText({ kind: "model_download", pct: 5 })), "Downloading speech model… 5%");
   // 大小未知：后端 pct 是 null、只给已下载的 mb
   assert.equal(english(U.modelDownloadText({ kind: "model_download", pct: null, mb: 580 })),
-               "Downloading speech model… 580 MB so far");
+               "Downloading speech model… 580 MB");
   assert.equal(english(U.modelDownloadText({ kind: "model_download", pct: null, mb: -1 })),
                "Downloading speech model…");
   assert.equal(U.modelDownloadText(null), "");
 });
 
-test("中间卡片：直播中还没有本场字幕时写 Waiting for the first caption…（U8，和浮窗同一句）", () => {
+test("中间卡片：直播中还没有本场字幕时写 Waiting for captions…（U8，和浮窗同一句）", () => {
   assert.deepEqual(U.connectHint("live", "luna_demo", false, null, true),
-    { show: true, inline: false, text: "Waiting for the first caption…" });
+    { show: true, inline: false, text: "Waiting for captions…" });
   assert.equal(U.connectHint("live", "luna_demo", true, null, true).inline, true);
   assert.deepEqual(U.connectHint("live", "luna_demo", true, null, false), { show: false, inline: false, text: "" });
   // 和浮窗没字幕时的占位是同一对中英文（tests/float.en.test.mjs 钉着浮窗那一边）
-  assert.equal(require("../web/float.js").floatPlaceholder({ status: "live" }), "Waiting for the first caption…");
+  assert.equal(require("../web/float.js").floatPlaceholder({ status: "live" }), "Waiting for captions…");
 });
 
 test("报警分级：Exact / Variant / Similar，认不出的分级按 Exact（同中文按「命中」）", () => {
@@ -72,17 +72,17 @@ test("报警分级：Exact / Variant / Similar，认不出的分级按 Exact（�
   }
 });
 
-test("“Jump to Latest”：没有新的只写按钮名，有新的带条数；单复数分开；字幕 captions，弹幕 comments", () => {
+test("“Jump to Latest”：没有新的只写按钮名，有新的带条数；字幕和弹幕同一句", () => {
   for (const n of [0, -3, NaN, undefined, null, "abc", 0.4]) {
     assert.equal(U.jumpLatestCaptionsText(n), "Jump to Latest", String(n));
     assert.equal(U.jumpLatestCommentsText(n), "Jump to Latest", String(n));
   }
-  assert.equal(U.jumpLatestCaptionsText(1), "Jump to Latest · 1 new caption");
-  assert.equal(U.jumpLatestCaptionsText(2), "Jump to Latest · 2 new captions");
-  assert.equal(U.jumpLatestCaptionsText(12), "Jump to Latest · 12 new captions");
-  assert.equal(U.jumpLatestCaptionsText("7"), "Jump to Latest · 7 new captions");
-  assert.equal(U.jumpLatestCommentsText(1), "Jump to Latest · 1 new comment");
-  assert.equal(U.jumpLatestCommentsText(120), "Jump to Latest · 120 new comments");
+  assert.equal(U.jumpLatestCaptionsText(1), "Jump to Latest · 1");
+  assert.equal(U.jumpLatestCaptionsText(2), "Jump to Latest · 2");
+  assert.equal(U.jumpLatestCaptionsText(12), "Jump to Latest · 12");
+  assert.equal(U.jumpLatestCaptionsText("7"), "Jump to Latest · 7");
+  assert.equal(U.jumpLatestCommentsText(1), "Jump to Latest · 1");
+  assert.equal(U.jumpLatestCommentsText(120), "Jump to Latest · 120");
   for (const n of [0, 1, 2, 99]) {
     english(U.jumpLatestCaptionsText(n));
     english(U.jumpLatestCommentsText(n));
@@ -92,32 +92,33 @@ test("“Jump to Latest”：没有新的只写按钮名，有新的带条数；
 // ---- 底部大字幕的翻译状态、滞后，页脚各段，字幕字号（2026-10-15）。中文断言在 tests/live-ui.test.mjs ----
 
 test("字幕翻译状态角标（英文）：不贴原因标签，只写看到的", () => {
-  assert.deepEqual(U.captionStateChip({ translate_state: "failed" }), { text: "Translation failed", fail: true });
+  assert.deepEqual(U.captionStateChip({ translate_state: "failed" }), { text: "Translation failed", title: "", fail: true });
   assert.deepEqual(U.captionStateChip({ translate_state: "failed", refused: true }),
-                   { text: "Not translated (API refusal)", fail: true });
+                   { text: "Refused by API", title: "The translation API returned a refusal. Showing the original text.", fail: true });
   assert.deepEqual(U.captionStateChip({ translate_state: "failed", not_translation: true }),
-                   { text: "Not translated (the result didn’t look like a translation)", fail: true });
-  assert.deepEqual(U.captionStateChip({ translate_state: "dropped" }), { text: "Skipped (backlog)", fail: false });
+                   { text: "Invalid translation", title: "The result wasn’t a usable translation. Showing the original text.", fail: true });
+  assert.deepEqual(U.captionStateChip({ translate_state: "dropped" }), { text: "Translation skipped", title: "This caption wasn’t translated. Showing the original text.", fail: false });
   for (const msg of [{ translate_state: "failed" }, { translate_state: "failed", refused: true },
                      { translate_state: "failed", not_translation: true }, { translate_state: "dropped" }]) {
     english(U.captionStateChip(msg).text);
+    if (U.captionStateChip(msg).title) english(U.captionStateChip(msg).title);
   }
 });
 
 test("大字幕角标（英文）：没译成的写同样的英文，还在等译文不画，译文到了没有", () => {
-  assert.deepEqual(U.liveBarChip({ translate_state: "pending" }), { text: "", fail: false });
+  assert.deepEqual(U.liveBarChip({ translate_state: "pending" }), { text: "", title: "", fail: false });
   assert.equal(U.liveBarChip({ translate_state: "ok", translated: "你好" }).text, "");
-  assert.equal(U.liveBarChip({ translate_state: "failed", refused: true }).text, "Not translated (API refusal)");
-  assert.equal(U.liveBarChip({ translate_state: "dropped" }).text, "Skipped (backlog)");
+  assert.equal(U.liveBarChip({ translate_state: "failed", refused: true }).text, "Refused by API");
+  assert.equal(U.liveBarChip({ translate_state: "dropped" }).text, "Translation skipped");
 });
 
-test("约 N 秒前（英文）：About N sec ago / About N min ago，15 秒以内什么都不写，单位缩写、数字与单位间一个空格", () => {
+test("N 秒前（英文）：N sec ago / N min ago，15 秒以内什么都不写，单位缩写、数字与单位间一个空格", () => {
   for (const ms of [0, 1200, 8300, 14999]) assert.equal(U.captionAgeText(ms), "", String(ms));
-  assert.equal(U.captionAgeText(15000), "About 15 sec ago");
-  assert.equal(U.captionAgeText(18300), "About 18 sec ago");
-  assert.equal(U.captionAgeText(59000), "About 59 sec ago");
-  assert.equal(U.captionAgeText(60000), "About 1 min ago");
-  assert.equal(U.captionAgeText(125000), "About 2 min ago");
+  assert.equal(U.captionAgeText(15000), "15 sec ago");
+  assert.equal(U.captionAgeText(18300), "18 sec ago");
+  assert.equal(U.captionAgeText(59000), "59 sec ago");
+  assert.equal(U.captionAgeText(60000), "1 min ago");
+  assert.equal(U.captionAgeText(125000), "2 min ago");
   for (const ms of [15000, 18300, 45000, 60000, 3600000]) english(U.captionAgeText(ms));
   assert.equal(U.captionAgeText(-1), "");
   assert.equal(U.captionAgeText(NaN), "");
@@ -131,12 +132,12 @@ test("字幕字号（英文界面里同一套比例）", () => {
 });
 
 
-test("Coverage chip: only when low; the count in the title takes one / many", () => {
+test("Coverage chip: only when low; the title carries the window and the interruptions", () => {
   assert.deepEqual(U.coverageChip({ coverage_pct: 40, coverage_low: false }), { text: "", title: "" });
   const one = U.coverageChip({ coverage_pct: 38.6, coverage_window_min: 5, coverage_low: true, breaks: 1 });
-  assert.equal(english(one.text), "Last 5 min: 39% received");
-  assert.equal(english(one.title), "Share of stream audio received in the last 5 min. 1 interruption this session.");
+  assert.equal(english(one.text), "Stream audio 39%");
+  assert.equal(english(one.title), "Share of stream audio received in the last 5 min. Interruptions this session: 1.");
   const many = U.coverageChip({ coverage_pct: 12, coverage_window_min: 2, coverage_low: true, breaks: 9 });
-  assert.equal(english(many.text), "Last 2 min: 12% received");
-  assert.equal(english(many.title), "Share of stream audio received in the last 2 min. 9 interruptions this session.");
+  assert.equal(english(many.text), "Stream audio 12%");
+  assert.equal(english(many.title), "Share of stream audio received in the last 2 min. Interruptions this session: 9.");
 });

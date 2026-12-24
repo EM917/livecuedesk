@@ -296,7 +296,7 @@ clip is saved, but it never gets the badge; `relabel` is only recorded). The thr
 recognition failure; no flag doesn't mean recognition was right. Banned-term matching still
 runs first on the raw recognized text and uses none of this. With `"asr_uncertain_chip": true`
 in `settings.json` (off by default; read when a session starts), captions whose segment hit one
-of the first four rules get a "Recognition unclear · check the original" badge on the caption
+of the first four rules get a "Recognition unclear" badge on the caption
 card and under the large caption; hover it to see what was observed. The text itself is never
 changed, the translation engine is not told anything, and the badge never appears on alerts, the
 phone page or the Floating Window. To switch off the risk flags, the audio clips and the badge
@@ -414,7 +414,7 @@ and stays above other apps. On macOS it also
 stays on top when another app (a browser, say) is full screen, and clicking it
 does not bring LiveCueDesk to the front, except for its **Show Main Window** button. It shows the
 latest caption large, with the original under it and, above it, the same status
-labels as the main window ("About N sec ago" once the line is more than 15 seconds
+labels as the main window ("N sec ago" once the line is more than 15 seconds
 old, "Connecting…" while it reconnects), and the most recent comments with their
 translations (up to five; make the window taller to see all five). Comments
 that Comment Review marks red or amber keep their marks there. It only displays:

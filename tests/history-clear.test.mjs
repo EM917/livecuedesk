@@ -1,11 +1,11 @@
 // 「清空」真的清、翻上去看时「回到最新」数着又来了几条（web/app.js、web/live-ui.js）。
 //
 // 页面在 node:vm 里真的跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍同一组用例：
-//   1. 字幕区往上翻着看时，新来的字幕在「回到最新」按钮上数出来：中文「回到最新 · 12 条新字幕」，
-//      英文 “Jump to Latest · 12 new captions”（1 条时 “1 new caption”）；回放的不算；点按钮、
+//   1. 字幕区往上翻着看时，新来的字幕在「回到最新」按钮上数出来：中文「回到最新 · 12 条」，
+//      英文 “Jump to Latest · 12”；回放的不算；点按钮、
 //      自己滚回底部、清空，都归零；
 //   2. 弹幕栏自己滚，也有自己的「回到最新」，数的是弹幕，和字幕那颗互不相干；
-//   3. 「清空字幕」「清空弹幕」要点两次（专家审查 V3）：第一次按钮变成「再点确认」（英文 Clear?），
+//   3. 「清空字幕」「清空弹幕」要点两次（专家审查 V3）：第一次按钮变成「确认清空」（英文 Clear?），
 //      6 秒内再点才清（和「清除记录」「一键更新」的确认一样长），到点复原；
 //      清的时候除了删节点，还发 clear_history 给服务端（缓存才会清，刷新后不会又回来）；
 //      hello 重建前的内部清场和别的页面清空后的回声（history_cleared）不能再发一遍，不然两个页面互相清；
@@ -24,21 +24,19 @@ const ROOM = "https://www.tiktok.com/@luna_demo/live";
 const TEXT = {
   en: {
     jump: "Jump to Latest",
-    captions: (n) => "Jump to Latest · " + n + (n === 1 ? " new caption" : " new captions"),
-    comments: (n) => "Jump to Latest · " + n + (n === 1 ? " new comment" : " new comments"),
-    offlineCaptions: "Lost connection to the local service. Only this page was cleared, " +
-      "and the captions come back once it reconnects.",
-    offlineComments: "Lost connection to the local service. Only this page was cleared, " +
-      "and the comments come back once it reconnects.",
+    captions: (n) => "Jump to Latest · " + n,
+    comments: (n) => "Jump to Latest · " + n,
+    offlineCaptions: "Cleared here only. Items return after reconnecting.",
+    offlineComments: "Cleared here only. Items return after reconnecting.",
     armed: "Clear?", clearCaptions: "Clear", clearComments: "Clear Comments",
   },
   zh: {
     jump: "回到最新",
-    captions: (n) => "回到最新 · " + n + " 条新字幕",
-    comments: (n) => "回到最新 · " + n + " 条新弹幕",
-    offlineCaptions: "与本地服务断开，只清空了本页——重新连上后这些字幕会回来。",
-    offlineComments: "与本地服务断开，只清空了本页——重新连上后这些弹幕会回来。",
-    armed: "再点确认", clearCaptions: "清空字幕", clearComments: "清空弹幕",
+    captions: (n) => "回到最新 · " + n + " 条",
+    comments: (n) => "回到最新 · " + n + " 条",
+    offlineCaptions: "仅清空本页，连接后恢复",
+    offlineComments: "仅清空本页，连接后恢复",
+    armed: "确认清空", clearCaptions: "清空字幕", clearComments: "清空弹幕",
   },
 };
 
@@ -372,8 +370,8 @@ test("英文页：新写进页面的字（两颗按钮、断线说明）一个�
   scrollAway(page.el("comment-list"), { client: 400, height: 3000 });
   for (let id = 4; id <= 8; id++) caption(page, id);
   for (let id = 1; id <= 5; id++) comment(page, id);
-  assert.equal(page.el("jump-latest").textContent, "Jump to Latest · 5 new captions");
-  assert.equal(page.el("comment-jump").textContent, "Jump to Latest · 5 new comments");
+  assert.equal(page.el("jump-latest").textContent, "Jump to Latest · 5");
+  assert.equal(page.el("comment-jump").textContent, "Jump to Latest · 5");
   page.offline();
   page.el("clear-btn").click();                             // 武装态的字也要是英文
   page.el("clear-comments").click();

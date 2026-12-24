@@ -248,7 +248,7 @@ be more correct. Details are in
 
 During a stream, when the numbers in the original and the translation don't
 match (2 boxes became 3, or `70% de descuento` became 30% off), the caption is
-marked **Numbers may not match · check the original**. The translation still
+marked **Check numbers**. The translation still
 appears as is and is never changed or blocked. If you click Retranslate and the
 new translation matches, the mark goes away. No mark doesn't mean every number
 is right: it can't see a number that was left out, two numbers that were

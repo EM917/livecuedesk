@@ -206,7 +206,7 @@ def test_the_hook_is_wired_to_the_real_status_broadcast(attention):
     async def ended():
         await p2.server.status("connecting", "")
         await p2.server.status("live", "")
-        await p2.server.status("ended", "上一场字幕在下方。")
+        await p2.server.status("ended", "")
     asyncio.run(ended())
     assert host2.calls == [] and len(attention) == 1
 

@@ -34,8 +34,9 @@ test("闪购提醒开关那一句：促销本身写 flash sales（小写），�
   assert.doesNotMatch(HTML, /when Flash Sales/);
 });
 
-test("断线那一句：中文第一句以句号收，Mac 和英文同一种写法（不再是冒号、macOS）", () => {
-  assert.ok(APP.includes("请重新打开。Mac 双击「LiveCueDesk.app」，"));
+test("断线那一句：主行「名称：状态」，详情里 Mac 和英文同一种写法（不写 macOS）", () => {
+  assert.ok(APP.includes("LiveCueDesk：未连接\\n超过 20 秒未连接到程序，正在继续尝试。\\n"));
+  assert.ok(APP.includes("程序已退出时，重新打开 LiveCueDesk.app（Mac）或 Start.bat（Windows）。"));
   assert.ok(!APP.includes("请重新打开：") && !APP.includes("macOS 双击"));
 });
 

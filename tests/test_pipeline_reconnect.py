@@ -87,9 +87,7 @@ def test_offline_resolve_ends_stream(monkeypatch, tmp_path):
     run(p._run_stream_inner("https://www.tiktok.com/@x/live"))
     assert sessions == ["http://cdn/stream.flv"]
     assert server.statuses[-1][0] == "ended"           # 真下播 → 正常结束
-    # 状态栏那句只指一个方向：上一场字幕在页面下方（输入新地址的框本来就在上面，不再重复）
-    assert server.statuses[-1][1] == "上一场字幕在下方。"
-    assert server.statuses[-1][1] == pipeline_mod.LIVE_ENDED_NOTE
+    assert server.statuses[-1][1] == ""                # 只剩状态词「直播已结束」，不带说明
 
 
 def test_reconnect_resumes_with_fresh_url(monkeypatch, tmp_path):

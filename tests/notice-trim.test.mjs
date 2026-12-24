@@ -3,7 +3,7 @@
 // 页面在 node:vm 里真的跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍同一组用例：
 //   1. 状态横幅：直播中（detail 为空）和停止后（detail 为空）横幅收起；演示模式那句「未连接真实直播」
 //      照旧显示；直播已结束那句换成短的；
-//   2. 评论流已连接：#comment-source 整个收起（圆点是绝对定位在它里面的，只清文字会留下一颗孤点），
+//   2. 弹幕已连接：#comment-source 整个收起（圆点是绝对定位在它里面的，只清文字会留下一颗孤点），
 //      句子挪进标题的 title；别的状态（连接中、断开、出错）照旧写在标题旁边；
 //   3. 弹幕条数：标题上和收起后的标题行上都没有评论总数了（列表封顶 100，数字一直停在 100），红条提醒照旧（收起后写在标题行，以前在浮钮红点上）；
 //   4. 「有新版本」条和「迁移旧词表」条：直播中不摆，回到首页再摆；更新进行中（updating）不收；
@@ -28,7 +28,7 @@ const UPDATE = { version: "9.9.9", can_auto: true, url: "https://example.invalid
 
 const TEXT = {
   en: {
-    ended: "The previous session’s captions are below.",
+    timeout: "TikTok’s API didn’t report the stream as live for 30 min. Monitoring stopped. Click Start to start again.",
     demo: "Demo mode: built-in sample lines simulate live captions (not connected to a real stream)",
     connected: "Connected",
     updating: "Updating…",
@@ -37,9 +37,9 @@ const TEXT = {
     heading: "Enter a TikTok Live Link or @username",
   },
   zh: {
-    ended: "上一场字幕在下方。",
+    timeout: "30 分钟内 TikTok 接口一直没有返回在播状态，监听已停止。可以点「开始翻译」重新开始。",
     demo: "演示模式：内置台词模拟直播字幕（未连接真实直播）",
-    connected: "评论流已连接",
+    connected: "已连接",
     updating: "更新中…",
     pass: "全部通过",
     fail: "1 项功能未生效",
@@ -80,20 +80,23 @@ for (const lang of ["en", "zh"]) {
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  test(lang + "：停止后（detail 为空）横幅收起；直播已结束那句是短的", () => {
+  test(lang + "：停止后（detail 为空）横幅收起；直播已结束也不带说明，只有等待超时那种才有一句", () => {
     const page = runDesktop(lang);
     hello(page, "live");
     status(page, "idle", "Stopping…");            // 过渡提示照旧
     assert.ok(shown(page.el("status-banner")));
     status(page, "idle", "");                     // 真正停止：空 detail
     assert.ok(!shown(page.el("status-banner")), "停止后回到输入框，不再多说一句");
-    status(page, "ended", W.ended);
+    status(page, "ended", "");                    // 接口说已结束：只剩状态词，没有横幅
+    assert.ok(!shown(page.el("status-banner")));
+    assert.equal(page.el("status-text").textContent, lang === "en" ? "Stream ended" : "直播已结束");
+    status(page, "ended", W.timeout);             // 等待超时：后端带一句说明
     assert.ok(shown(page.el("status-banner")));
-    assert.equal(page.el("status-banner").textContent, W.ended);
+    assert.equal(page.el("status-banner").textContent, W.timeout);
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  // ---- 2. 评论流已连接 -------------------------------------------------------------------------------
+  // ---- 2. 弹幕已连接 -------------------------------------------------------------------------------
   test(lang + "：评论流连上时 #comment-source 整个收起，句子进标题的 title；别的状态照旧", () => {
     const page = runDesktop(lang);
     hello(page, "live");
@@ -106,10 +109,17 @@ for (const lang of ["en", "zh"]) {
     assert.ok(source.classList.contains("on"));
     for (const backend of ["connecting", "disconnected"]) {
       page.push({ type: "comment_source", backend });
-      assert.ok(shown(source), backend);
-      assert.notEqual(source.textContent, "", backend);
+      // 没有说明时标题行写状态词，小字不重复；带了说明的连接中才露出来
+      assert.ok(!shown(source), backend);
+      assert.equal(source.textContent, "", backend);
+      assert.equal(page.el("comment-head-state").textContent,
+        backend === "connecting" ? (lang === "en" ? "Connecting…" : "连接中")
+          : (lang === "en" ? "Reconnecting…" : "重新连接中"), backend);
       assert.equal(head.title, "", backend);
     }
+    page.push({ type: "comment_source", backend: "connecting", detail: "TikTokLive 6.6.6" });
+    assert.ok(shown(source));
+    assert.equal(source.textContent, "TikTokLive 6.6.6");
     page.push({ type: "comment_source", backend: "error", detail: "HTTP 400" });
     assert.ok(shown(source));
     assert.equal(source.textContent, "HTTP 400");

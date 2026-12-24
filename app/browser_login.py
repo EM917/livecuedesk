@@ -619,7 +619,7 @@ def _after_lead(text):
     """接在 pipeline.browser_only_message 第一句（「接口不给流地址」那句，第八条的说明）后面的那一段。
 
     这一段分了行（带「完全磁盘访问权限」那几步）时，前面另起一行，让第一句单独成为第一行：横幅超过 3 行时页面
-    只露第一行和「显示全部步骤」（web/app.js renderStatusBanner，专家审查 U10），那句说明不能被折进去。"""
+    只露第一行和「详情」（web/app.js renderStatusBanner，专家审查 U10），那句说明不能被折进去。"""
     return L("\n", "\n") + text
 
 

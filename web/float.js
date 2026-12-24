@@ -229,7 +229,7 @@ function floatCaptionMeta(state, nowMs) {
 /* 还没有字幕时窗口里写的话：只写观察到的状态 */
 function floatPlaceholder(state) {
   return state && state.status === "connecting" ? L("连接中…", "Connecting…")
-                                                : L("等待第一句字幕…", "Waiting for the first caption…");
+                                                : L("等待字幕", "Waiting for captions…");
 }
 
 /* 结束卡片（专家审查 U3）：状态是 ended / error 时返回 { state, title, note }，否则 null。

@@ -244,11 +244,29 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "alert-panel") && has(page, "alert-panel", "open"), "直播中那一格不是浮层：Esc 不碰它");
   });
 
-  test(name("报警关着：直播中小格照露、写「关闭」、空心灯；没有报警时标题行没有「⋯」"), () => {
+  test(name("报警开着：没收到词条数只写已开启；有词条写条数；一条能用的都没有时红灯、说清不会报警"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true });
+    const cell = () => [page.el("alert-state").textContent, page.el("alert-lamp").className, page.el("alert-empty").textContent];
+    assert.deepEqual(cell(), [T2("已开启", "On"), "lamp on", T2("暂无报警", "No alerts")]);
+    page.push({ type: "watchlist", count: 53 });
+    assert.deepEqual(cell(), [T2("已开启 · 53 个词条", "On · 53 terms"), "lamp on", T2("暂无报警", "No alerts")]);
+    assert.equal(page.el("alert-mode-tag").textContent, T2("已开启", "On"));
+    page.push({ type: "watchlist", count: 0 });
+    assert.deepEqual(cell(), [T2("已开启 · 无可用词条", "On · No usable terms"), "lamp fail",
+                              T2("无可用词条，不会报警", "No usable terms. No alerts will show.")]);
+    page.push(alertMsg("a1", "variant"));
+    assert.deepEqual(cell(), [T2("1 条", "1 alert"), "lamp warn", ""], "有报警时照旧跟着最重那条走");
+    assert.equal(page.el("alert-mode-tag").textContent, T2("1 条", "1"));
+    assert.equal(page.el("alert-btn").getAttribute("aria-label"), T2("违禁词报警：1 条", "Banned-Term Alerts: 1 alert"));
+  });
+
+  test(name("报警关着：直播中小格照露、写「已关闭」、空心灯；没有报警时标题行没有「⋯」"), () => {
     const page = loadDesktop({ lang });
     hello(page, { alerts_enabled: false });
     assert.ok(!hidden(page, "alert-btn"));
-    assert.equal(page.el("alert-mode-tag").textContent, T2("关闭", "Off"));
+    assert.equal(page.el("alert-mode-tag").textContent, T2("已关闭", "Off"));
+    assert.equal(page.el("alert-empty").textContent, T2("报警已关闭，命中仅记录", "Alerts are off. Matches are only logged."));
     for (const c of ["lit", "warn", "fail"]) assert.ok(!has(page, "alert-btn", c), c);
     assert.equal(page.el("alert-lamp").className, "lamp", "空心灯");
     assert.ok(hidden(page, "alert-menu-btn"), "没有报警：标题行不要「⋯」（里面只有清空报警）");

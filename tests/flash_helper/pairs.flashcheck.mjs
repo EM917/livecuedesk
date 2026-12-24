@@ -77,6 +77,11 @@ const RENAME_TABLE = [
   ['en|Flash Sale Helper|', 'en|LiveCueDesk|'],
   ['choose|闪购助手¦', 'choose|闪购¦'],
   ['name|闪购助手¦', 'name|闪购¦'],
+  // 界面文案精简时改短的框和通知(F1、F2 的选账号框,F4 的「另一个账号还开着」,F5 的起名框):整句带前后的分隔符。起名框的老句有带「打完名字…」和不带两种老后台
+  ['zh|闪购|另一个账号的窗口还开着。请先退出专用 Chrome(窗口关了的话,先点一下 Dock 里的专用 Chrome 图标,再按 ⌘Q),等十几秒,再打开闪购助手。', 'zh|闪购|另一个账号还开着。在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手。窗口都关了就先点它的 Dock 图标。'],
+  ['¦要打开哪个账号?(30 秒内没选,就当取消。)¦', '¦打开哪个账号?30 秒不选就取消。¦'],
+  ['¦给新账号起个名字(只存在这台电脑上,最多 20 个字)。新账号第一次要你自己登录。打完名字请用鼠标点「好」(按回车是取消)。¦', '¦给新账号起个名字(最多 20 个字)。打完用鼠标点「好」,按回车是取消。¦'],
+  ['¦给新账号起个名字(只存在这台电脑上,最多 20 个字)。新账号第一次要你自己登录。¦', '¦给新账号起个名字(最多 20 个字)。打完用鼠标点「好」,按回车是取消。¦'],
 ];
 const unrename = t => RENAME_TABLE.reduce((x, [o, n]) => x.split(o).join(n), t);
 const walk = (d, rel = '') => {
@@ -525,21 +530,19 @@ await run('P1', async () => {
     ['F5 前台入口(单账号、按着 ⌥、设了 FSA_TEST_PAIRS,起名「账号丁」)', 'F5', { pairs: true, slotsObj: ONE, answers: { FAKE_OSA_KEY: '1', FAKE_OSA_NAME: JSON.stringify('账号丁') }, child: true }, '单账号按 ⌥ 也走新入口 / 单账号加账号的路变了'],
     ['F4 前台入口(两个账号的登录文件夹同时被占、没设 FSA_TEST_PAIRS)', 'F4', { pairs: false, fakes: [['main', 'P1'], ['s2', 'P1']] }, '没放出也改了接回的认法'],
   ];
-  // 后台小改合集:起名框的提示语末尾故意多了一句(默认按钮改成「取消」,要说清楚用鼠标点「好」;原文由 smallfix S6、slots S5a 钉着)。只有 F5 会弹起名框,只在 F5 放这一句:
-  // 没改的恰好弹一次起名框、里面没有这一句;新的恰好弹一次、提示语以这一句结尾;把这一句去掉以后,整个结果照旧和没改的逐字比。别的场景一个字不放
-  const NAME_ADD = '打完名字请用鼠标点「好」(按回车是取消)。';
+  // 起名框要说清楚用鼠标点「好」(默认按钮是「取消」;原文由 smallfix S6、slots S5a 钉着)。只有 F5 会弹起名框:新的恰好弹一次、提示语以这一句结尾;整个结果照旧和没改的逐字比(改短的框按 RENAME_TABLE 换算)
+  const NAME_ADD = '打完用鼠标点「好」,按回车是取消。';
   for (const [name, key, o, breaks] of frontScenarios) {
     const ports = fivePorts();
     const oo = { ...o, fakes: (o.fakes || []).map(([id, p]) => [id, p === 'P1' ? ports[0] : ports[3]]) };
     const res = { base: await onceFront('base', key, oo, ports), new: await onceFront('new', key, oo, ports) };
-    let cmp = res.new, addOk = true;
+    let addOk = true;
     if (key === 'F5') {
-      const nb = res.base.osa.filter(s => s.startsWith('name|')), nn = res.new.osa.filter(s => s.startsWith('name|'));
-      addOk = nb.length === 1 && nn.length === 1 && !nb[0].includes(NAME_ADD) && String(nn[0].split('¦')[1]).endsWith(NAME_ADD);
-      cmp = { ...res.new, osa: res.new.osa.map(s => (s.startsWith('name|') ? s.replace(NAME_ADD + '¦', '¦') : s)) };
+      const nn = res.new.osa.filter(s => s.startsWith('name|'));
+      addOk = nn.length === 1 && String(nn[0].split('¦')[1]).endsWith(NAME_ADD);
     }
-    const same = addOk && JSON.stringify(res.base) === JSON.stringify(cmp) && (!o.child || (res.new.child && res.base.child));   // 要起子进程的场景:两边都真的走到了「启动专用 Chrome」(不是两边都空跑)
-    T(`P1 ${name}:退出码、弹框、日志、通知、slots.json、建出的文件和没改的一样${key === 'F5' ? '(起名框的提示语末尾只多了「打完名字请用鼠标点「好」(按回车是取消)。」这一句)' : ''}`, breaks, same, same ? undefined : res);
+    const same = addOk && JSON.stringify(res.base) === JSON.stringify(res.new) && (!o.child || (res.new.child && res.base.child));   // 要起子进程的场景:两边都真的走到了「启动专用 Chrome」(不是两边都空跑)
+    T(`P1 ${name}:退出码、弹框、日志、通知、slots.json、建出的文件和没改的一样${key === 'F5' ? '(起名框的提示语以「打完用鼠标点「好」,按回车是取消。」结尾)' : ''}`, breaks, same, same ? undefined : res);
   }
 });
 

@@ -2263,6 +2263,10 @@ await run('settings', async () => {
 
 // ═════════════ 0.10-8. 引导卡片:只在 Partner Center,不碰页面,能设启动页,LIVE Manager 有了就收起来 ═════════════
 const CARD = `(() => { const h = document.getElementById('fsa-guide'); return h ? { shown: h.style.display !== 'none', text: h.shadowRoot.textContent, n: document.querySelectorAll('#fsa-guide').length } : null; })()`;
+const CARD_PARTS = `(() => { const h = document.getElementById('fsa-guide'); if (!h) return null; const box = h.shadowRoot.firstElementChild;
+  const parts = [...box.querySelectorAll('*')].map(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join('')).filter(Boolean);
+  const g = box.querySelector('[role=group]'); let ds = null; try { ds = JSON.parse(h.getAttribute('data-s')); } catch (e) {}
+  return { shown: h.style.display !== 'none', parts, aria: g && g.getAttribute('aria-label'), pressed: [...box.querySelectorAll('button[data-lang]')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')), ds }; })()`;
 const cardClick = label => `(() => { const h = document.getElementById('fsa-guide'); [...h.shadowRoot.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(label)})).click(); return 1; })()`;
 // 人真的点(isTrusted):页面脚本的 .click() 不算
 const realClick = async (c, sid, label) => {
@@ -2500,7 +2504,7 @@ await run('lookalike', async () => {
   await sleep(4500);
   check('只报一次', nOf(logOf(inst), textOf(w1)) === 1);
   check('没有往那个页面上装任何东西', (await ev(c, sa, `({ fsa: !!window.FSA, runs: window.__mockRuns || 0, card: !!document.getElementById('fsa-guide') })`)).fsa === false && (await ev(c, sa, 'window.__mockRuns || 0')) === 0);
-  const kk = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes(`${w1},闪购没有装上去`) ? x : null; }, 8000, 100);
+  const kk = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes(textOf(w1)) ? x : null; }, 8000, 100);
   check('Partner Center 的卡片上也说了', !!kk, kk && kk.text);
   // 大标题写着 LIVE console
   await c.send('Target.createTarget', { url: MOCK + '/moved/h1' });
@@ -2513,7 +2517,7 @@ await run('lookalike', async () => {
   const { targetId: b } = await c.send('Target.createTarget', { url: MOCK + '/moved/console' });
   await sleep(4000);
   check('已经有对得上的 LIVE Manager:不再看,也没有重复报', nOf(logOf(inst), textOf(w1)) === 1, nOf(logOf(inst), textOf(w1)));
-  check('对得上的 LIVE Manager 页面自己从来不算「看起来是」(标题就有 LIVE Manager,接管途中也不算)', !logOf(inst).includes('/live/dashboard,闪购没有装上去'));
+  check('对得上的 LIVE Manager 页面自己从来不算「看起来是」(标题就有 LIVE Manager,接管途中也不算)', !logOf(inst).includes(textOf(`${host}/live/dashboard`)));
   c.close();
   await inst.stop();
 });
@@ -2549,15 +2553,15 @@ await run('coldstart', async () => {
     const tabs = (await tabsOf(inst)).map(p => p.url);
     if (bad) {
       const a = st && st.alerts.find(x => x.text.startsWith(MSG));
-      check(`${name}:告诉主播打不开、手动打开 Partner Center(warn,日志也有)`, !!a && a.level === 'warn' && a.text.includes('请在专用 Chrome 里手动打开 Partner Center:' + FB) && logOf(inst).includes(a.text), st && st.alerts.map(x => x.text));
+      check(`${name}:告诉主播打不开、手动打开 Partner Center(warn,日志也有)`, !!a && a.level === 'warn' && a.text.replace(/^启动页打不开\([^)]*\)。/, '') === '在专用 Chrome 里手动打开 Partner Center:' + FB && logOf(inst).includes(a.text), st && st.alerts.map(x => x.text));
       check(`${name}:只说了一次,没有自动另开标签页`, !tabs.includes(FB) && nOf(logOf(inst), MSG) === 1, tabs);
       check(`${name}:0.11:中文时系统通知就是这句(标题「闪购」)`, !!a && JSON.stringify(notesOf(inst).map(n => [n.lang, n.title, n.text])) === JSON.stringify([['zh', '闪购', a.text]]), notesOf(inst));
       // 主播照着提示自己开 Partner Center:卡片说打不开,但不说「已改开」(什么也没开;复查 F1)
       const c2 = await cdpConnect(guardPort(inst.info.cdpPort));
       const { targetId } = await c2.send('Target.createTarget', { url: PARTNER_URL });
       const sid2 = await attachTo(c2, targetId);
-      const k = await waitFor(async () => { const x = await ev(c2, sid2, CARD, 3000); return x && x.shown && x.text.includes('启动页打不开') ? x : null; }, 10000, 100);
-      check(`${name}:手动开的 Partner Center 上,卡片说打不开、没说已改开首页`, !!k && k.text.includes('启动页打不开') && !k.text.includes('已改开'), k && k.text);
+      const k = await waitFor(async () => { const x = await ev(c2, sid2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes('启动页打不开') ? x : null; }, 10000, 100);
+      check(`${name}:手动开的 Partner Center 上,卡片说打不开、没说已改开首页`, !!k && k.parts.includes('启动页打不开') && !k.parts.some(p => p.includes('已改开')), k && k.parts);
       c2.close();
     } else check(`${name}:不报,也不另开标签页`, !st && !tabs.includes(FB), { st: st && st.alerts.map(x => x.text), tabs });
     await inst.stop();
@@ -2620,10 +2624,6 @@ const langFile = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } c
 const seedDir = (name, files = {}) => { const d = path.join(WORK, name); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); for (const [k, v] of Object.entries(files)) fs.writeFileSync(path.join(d, k), v, { mode: 0o600 }); return d; };
 const langLine = (lang, at) => JSON.stringify({ lang, at }) + '\n';
 // 卡片上每个元素自己的字(按顺序),加上开关的 aria-label、哪个是选中的、闪购助手写给卡片的 data-s
-const CARD_PARTS = `(() => { const h = document.getElementById('fsa-guide'); if (!h) return null; const box = h.shadowRoot.firstElementChild;
-  const parts = [...box.querySelectorAll('*')].map(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join('')).filter(Boolean);
-  const g = box.querySelector('[role=group]'); let ds = null; try { ds = JSON.parse(h.getAttribute('data-s')); } catch (e) {}
-  return { shown: h.style.display !== 'none', parts, aria: g && g.getAttribute('aria-label'), pressed: [...box.querySelectorAll('button[data-lang]')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')), ds }; })()`;
 // 中文的字就是 0.10 的(一字不差),最后是开关;英文的按 glossary
 const ZH_PARTS = ['闪购已就绪 · 下一步', '✕', '1) 没登录就先登录', '2) 在达人列表（Creator）里找到这场要播的达人，点 Enter LIVE Manager', '3) 到了 LIVE console，闪购面板会自动出现', '把这一页设为启动页', '中文', '|', 'EN'];
 const EN_PARTS = ['Flash Sale ready · next steps', '✕', "1) If you're not logged in, log in", "2) Find this stream's creator in the creator list (Creator) and click Enter LIVE Manager", "3) Once you're in the LIVE console, the Flash Sale panel appears automatically", 'Make this the start page', '中文', '|', 'EN'];
@@ -3011,7 +3011,7 @@ await run('langnotify', async () => {
   const { targetId: pt } = await c3.send('Target.createTarget', { url: PARTNER_URL });
   const s3 = await attachTo(c3, pt);
   const k = await waitFor(async () => { const x = await ev(c3, s3, CARD_PARTS, 3000); return x && x.shown && x.ds && x.ds.failed ? x : null; }, 10000, 100);
-  check('手动开的 Partner Center 上,卡片说打不开(英文),没说已改开首页', !!k && k.parts.includes("Can't open the start page; the network may be down or the address may have changed") && !k.parts.some(p => p.includes('instead')), k && k.parts);
+  check('手动开的 Partner Center 上,卡片说打不开(英文),没说已改开首页', !!k && k.parts.includes("Can’t open the start page") && !k.parts.some(p => p.includes('instead')), k && k.parts);
   c3.close();
   await cs.stop();
 });

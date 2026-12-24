@@ -191,6 +191,35 @@ section('S6', () => {
   const en = 'Name the new account (up to 20 characters). Click OK with the mouse when you’re done. Return cancels.';
   T('S6 提示语中文整句在 launcher.mjs 里恰好出现一次', '去掉提示语末尾「打完用鼠标点「好」,按回车是取消。」', cnt(src, zh) === 1, cnt(src, zh));
   T('S6 提示语英文整句在 launcher.mjs 里恰好出现一次', '去掉提示语英文末尾「Click OK with the mouse when you’re done. Return cancels.」', cnt(src, en) === 1, cnt(src, en));
+  // 这几个框和通知里的句子逐字钉住(带 ${…} 的照源码原样写)
+  for (const [what, s] of [
+    ['关掉哪个窗口 中文', "'关掉哪个窗口?30 秒不选就取消。'"],
+    ['关掉哪个窗口 英文', "'Close which window? Cancels after 30 seconds.'"],
+    ['要关掉窗口 N 吗 中文', '`要关掉窗口 ${a.pair}(『${nm}』)吗?里面的直播后台页面和闪购会一起关。正在用它播就先别关。`'],
+    ['要关掉窗口 N 吗 英文', '`Close window ${a.pair} (“${nm}”)? Its LIVE Manager page and Flash Sale close with it. Don’t close it while you’re live on it.`'],
+    ['关窗口没成:可能已经关了 中文', '`窗口 ${a.pair} 可能已经关了,什么都没动。`'],
+    ['关窗口没成:可能已经关了 英文', '`Window ${a.pair} may already be closed. Nothing was changed.`'],
+    ['关窗口没成:没关掉 中文', '`窗口 ${a.pair} 没关掉,什么都没动。过一会儿再试。`'],
+    ['关窗口没成:没关掉 英文', '`Window ${a.pair} wasn’t closed, and nothing was changed. Try again in a moment.`'],
+    ['关窗口没成:还没关上 中文', '`窗口 ${a.pair} 还没关上。去看看它是不是弹了确认框。`'],
+    ['关窗口没成:还没关上 英文', '`Window ${a.pair} is still open. Check whether it’s showing a confirmation.`'],
+    ['认不清哪些窗口开着 中文', "'认不清哪些窗口开着,什么都没做。过半分钟再双击一次。'"],
+    ['认不清哪些窗口开着 英文', "'Couldn’t tell which windows are open, so nothing was done. Double-click again in 30 seconds.'"],
+    ['两个窗口都开着了 中文', "'两个窗口都开着了(最多 2 个)。要开别的账号,先关掉一个。30 秒不选就取消。'"],
+    ['两个窗口都开着了 英文', "'Both windows are open (2 at most). To open another account, close one first. Cancels after 30 seconds.'"],
+    ['端口被占 中文', "'开始、停止请在页面面板上点:LiveCueDesk 现在管不到闪购,连上会自动恢复。'"],
+    ['端口被占 英文', "'Use Start and Stop on the page panel. LiveCueDesk can’t reach Flash Sale right now and will reconnect by itself.'"],
+    ['上一个闪购卡住 中文', '`不用再点,闪购正在接着打开。LiveCueDesk 上的开始、停止要是不灵,就在页面面板上点。想让 LiveCueDesk 重新管上:打开「活动监视器」,选中名叫 node、PID 那一栏是 ${old} 的那一行,点窗口上方的 ✕,选「强制退出」`'],
+    ['上一个闪购卡住 英文', '`No need to click again. Flash Sale is opening. If Start and Stop in LiveCueDesk don’t work, use the page panel. To let LiveCueDesk reach it again, open Activity Monitor, select the row named node whose PID is ${old}, click ✕ at the top, and choose Force Quit`'],
+    ['账号已在窗口 1 开着 英文', "'This account is already open in window 1. No need to open it again or quit a window.'"],
+    ['查不清是不是开在窗口 1 英文', "'Couldn’t tell whether this account is open in window 1, so window 2 wasn’t opened. Try again in 30 seconds.'"],
+    ['账号已在窗口 2 开着 英文', "'This account is already open in window 2. Use Start and Stop on that window’s panel. No need to quit a window.'"],
+    ['查不清是不是开在窗口 2 英文', "'Couldn’t tell whether this account is open in window 2, so it wasn’t opened. Try again in 30 seconds, and don’t quit the window that’s live.'"],
+    ['有一个账号正开着(认不出名字)英文', "'An account is already open. To switch accounts, press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again. If its windows are closed, click its Dock icon first.'"],
+    ['窗口 N 开着的是另一个账号 英文', '`Window ${PAIR} has a different account open, so this one wasn’t opened. To switch, double-click Flash Sale Helper again and choose “Close a window”.`'],
+    ['在窗口 N 打开哪个账号 英文', '`Open which account in window ${pair}? Don’t open one while you’re live. Cancels after 30 seconds.`'],
+    ['窗口 2 起来时 英文', "'Use Start and Stop on this window’s panel, and click its pop-ups (such as Failed) yourself. LiveCueDesk can’t reach this window.'"],
+  ]) T(`S6 ${what}:整句在 launcher.mjs 里恰好出现一次`, '改了这句的字', cnt(src, s) === 1, cnt(src, s));
   T('S6 CONFIRM_SCRIPT 的默认按钮还是 item 4(取消),没被这一轮碰', '改了确认框', cnt(src, 'default button (item 4 of argv) cancel button (item 4 of argv) giving up after 60') === 1);
 });
 

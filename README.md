@@ -2,7 +2,7 @@
 
 <h1 align="center">LiveCueDesk</h1>
 
-<p align="center">Follow a live stream in a language you don't speak, and check later what was actually said.</p>
+<p align="center">Follow a live stream in a language you don't speak, and check later what was said.</p>
 
 <p align="center">
   <a href="https://github.com/EM917/livecuedesk/releases/latest"><img src="https://img.shields.io/github/v/release/EM917/livecuedesk" alt="release"></a>
@@ -14,14 +14,28 @@
 
 <p align="center"><img src="assets/demo.en.gif" width="760" alt="Demo: each English translation with the original Spanish line under it"></p>
 
-LiveCueDesk is a desktop app for following TikTok LIVE streams in a language you don't speak. Paste a live link, click Start, and each line the streamer says appears in the app as a translation with the original words under it. Every line is saved on your computer with its time, so you can go back and check the original words. Speech recognition runs on your computer. Translation can too. So far it has been tuned and tested mainly on Spanish streams translated into Chinese.
+<p align="center"><sub>The demo and screenshots show made-up streams.</sub></p>
 
-It also:
+When a stream is in a language you don't speak, you can't follow it live, and you can't look up later what price the streamer gave. LiveCueDesk is a desktop app for TikTok LIVE streams like that. Paste a live link, click Start, and what the streamer says appears line by line, with the translation on top and the original under it. Every line is saved on your computer with its time, so you can go back and check the original words.
 
-- Shows the captions on teammates' phones
+Speech recognition runs on your computer. Translation can too. It works for anyone following a stream in another language. So far it has been tuned and tested mainly on Spanish streams translated into Chinese.
+
+For watching streams:
+
+- Translates viewer comments too, with some engines
+- Captions without translation: set the engine to Don't Translate
+- Saves captions and comments on your computer, and exports the latest session as Markdown, CSV and SRT
+- Shows the captions on phones, or in a small window that stays on top of other apps
+- After a stream, lists the products the streamer mentioned, with prices, claims and the original words. Needs an Anthropic API key: see [Product List](docs/goods-list.md)
+
+For live selling teams:
+
+- Glossaries for each streamer and brand, so product names follow your wording (Spanish to Chinese)
 - Marks viewer comments that look like insults, fake-product claims or flooding (it only marks them; it never deletes or mutes)
 - Alerts you when the streamer says a banned term (off by default)
 - Restarts LIVE flash sales that have ended (macOS only). This part clicks buttons in your seller account, so read [what it does and does not do](#flash-sales) first
+
+If you only watch a stream now and then, Chrome's built-in Live Caption and Live Translate are enough. They are free and need no extra install. They keep no record, and captions go to Google for translation. Use LiveCueDesk when you want to look up the original words later or keep translation on your computer.
 
 It does not work for every stream. For some, TikTok gives the app no stream address, and then there is nothing to caption.
 
@@ -35,19 +49,21 @@ This project is not affiliated with TikTok.
 
 ## Get started
 
-Requires macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The flash-sale module needs more: see [Flash sales](#flash-sales).
+Requires macOS 14 or later, or Windows 10/11, and about 6 GB of free disk space. On Windows, Ollama takes about 4 GB more. The flash-sale module needs more: see [Flash sales](#flash-sales).
 
 1. Download `Source code (zip)` from the [latest release](https://github.com/EM917/livecuedesk/releases/latest) and unzip it.
-2. Install [Python](https://www.python.org/downloads/) 3.10 or newer.
-3. Install [Ollama](https://ollama.com/download) and open it once. Without Ollama, the app translates through Google, which sends caption text to Google.
+2. Install [Python 3.14](https://www.python.org/downloads/latest/python3.14/). Python 3.15 does not work yet.
+3. Install [Ollama](https://ollama.com/download) and open it once. Without Ollama, or until the translation model has downloaded (about 1.1 GB, automatic), the app translates through Google, which sends caption text to Google.
 4. Start the app. On macOS, double-click `LiveCueDesk.app`. On Windows, double-click `Start.bat`.
-5. Paste a live link or `@username` and click Start.
+5. Paste a live link or `@username`, set Spoken language (Spanish + English by default), and click Start.
 
-The first launch takes a few minutes. It downloads software and models from PyPI, Hugging Face and GitHub. A network that blocks those sites stops the install.
+The first launch takes a few minutes to install what the app needs. The speech model (up to about 3 GB) downloads the first time you click Start, and captions wait until it finishes. To get it earlier, click Download Now below the input field. These downloads come from PyPI, Hugging Face and GitHub. A network that blocks those sites stops the install.
 
 **macOS says the app cannot be opened.** Go to System Settings → Privacy & Security and click Open Anyway. On macOS 14 and earlier, right-click the app and choose Open.
 
-**Windows warns about an unknown publisher.** Click Run.
+**macOS says the app is running from a temporary location.** Open Terminal, type `xattr -dr com.apple.quarantine` and a space, drag the folder that contains the app into the Terminal window, and press Return. Then double-click the app again. You only do this once.
+
+**Windows warns about an unknown publisher.** Click Run. A black window with Chinese text then opens and stays open. That window is the app, so don't close it.
 
 To start from a terminal, update, or move a zip install to a new version, see [Install and update](docs/install.md).
 
@@ -76,9 +92,15 @@ One feature sends caption text no matter which engine you use: when you click Ma
 
 Choose the engine in Captions → Translation Engine on the home page. API keys go there too and are saved in `settings.json` on your computer. For glossaries, Retranslate and a comparison of engines, see [Translation engines](docs/translation-engines.md).
 
+## After the stream
+
+The window keeps only the last 300 lines. The whole session, with the original, the translation, the comments and the times, is saved in `transcripts/` in the app folder.
+
+After the stream, open Records and System → Transcripts and click Export Latest Session. You get a Markdown, a CSV and an SRT file. For older sessions, click Open Folder.
+
 ## Phone Viewing
 
-Up to 12 phones can follow the captions and alerts. Each phone joins the same Wi-Fi as the computer and scans a QR code.
+Up to 12 phones can follow the captions, alerts and viewer comments, names included. Each phone joins the same Wi-Fi as the computer and scans a QR code.
 
 A phone can watch and ask for one line to be retranslated. It cannot start, stop or change anything. The link contains an access key, so treat it like a password. New Link disconnects every phone.
 
@@ -129,6 +151,7 @@ For the panel, approvals and troubleshooting, see [the flash-sale guide](docs/fl
 - Transcripts and recognition audio clips are saved on your computer. The app does not upload the files. If you click Make Product List, the original captions of that session are sent to Anthropic, without the audio, the comments or the streamer's account name. Names the streamer says out loud are in the captions, so they are sent too.
 - Viewer comments come from TikTok through TikTokLive, which signs its connection through the third-party Euler Stream service.
 - The app also contacts TikTok for the stream and GitHub to check for updates, and downloads software and models from PyPI, Hugging Face, GitHub and ollama.com.
+- To get the stream, the app reads the TikTok sign-in already in your browser and sends it only to TikTok. On a Mac it reads Safari first, and other browsers only when nothing else worked. To stop this, start from the [command line](docs/command-line.md) with `--cookies-browser none`. You can't turn it off when you start by double-clicking.
 - While Phone Viewing is on, the app opens a port on your local network, and closes it when sharing stops. Phones cannot see settings, file paths or the stream address.
 
 More detail is in the [FAQ](docs/faq.md).
@@ -148,15 +171,16 @@ For everything else, see the [FAQ](docs/faq.md).
 ## Limits
 
 - TikTok's interfaces are unofficial and can change at any time.
-- Translations can be wrong, most often on product names and slang.
-- On a computer without Apple Silicon or an NVIDIA GPU, recognition can fall behind.
+- Recognition and translation both make mistakes, most often on numbers, product names and slang. The saved original is what the app heard.
+- On a computer without Apple Silicon or an NVIDIA GPU, recognition can fall behind. Audio more than 60 seconds behind is dropped, and the window shows how much.
 - Only Hy-MT2 1.8B, TranslateGemma and Claude translate viewer comments. The other engines show the original.
 - The flash-sale module depends on the seller pages as they look now. When TikTok changes them, it may stop working until it is updated.
 
 ## Documentation
 
 - [Install and update](docs/install.md): starting from a terminal, updating, moving a zip install
-- [Translation engines](docs/translation-engines.md): glossaries, DeepL, Retranslate
+- [Translation engines](docs/translation-engines.md): glossaries, DeepL, Retranslate · [Engine comparison](docs/engine-benchmarks.md): how it was measured and what it showed
+- [Product List](docs/goods-list.md): what goes to Anthropic and what the app checks
 - [The flash-sale guide](docs/flash-sale-guide.md): the panel, approvals, troubleshooting · [The Flash Sale card](docs/flash-sale-console.md)
 - [Comment Review](docs/comment-review.md) · [Banned terms](docs/banned-terms.md)
 - [Hardware](docs/hardware.md) · [Command line](docs/command-line.md) · [FAQ](docs/faq.md)

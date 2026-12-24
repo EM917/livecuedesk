@@ -81,13 +81,11 @@ function watchSummary(alertsEnabled, count) {
     state: configured ? LN(count, "词表 " + count + " 条", "1 term", count + " terms") : L("词表为空", "List empty"),
     desc: configured
       ? (alertsEnabled
-          ? L("开播后会实时监听主播原话，命中立即报警（不依赖翻译，翻译再慢也不影响报警）。",
-              "Listens to what the streamer says and alerts on a match right away. "
-              + "Translation speed doesn’t affect alerts.")
-          : L("开播后不报警；命中只记入审计。要报警请先打开此开关。",
-              "No alerts during the stream. Matches are still written to the audit log. Turn this on to get alerts."))
-      : L("当前词表为空，本工具不会发出任何违禁词报警。",
-          "The banned-term list is empty, so no alerts will be raised."),
+          ? L("开播后，主播一说到词表里的词就报警。",
+              "During the stream, alerts as soon as the streamer says a listed term.")
+          : L("报警关着，命中只记下来。", "Alerts are off. Matches are only logged."))
+      : L("没有读到违禁词，不会报警。",
+          "No banned terms are loaded, so there won’t be any alerts."),
     configured: configured
   };
 }

@@ -2157,7 +2157,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 #transcript-status:empty { display: none; }
 
 /* ---------- 「记录与系统」：每场回顾 ----------
-   下拉在上、概况一张两列的表、闪购按商品折叠（原生 details）、页脚几句小字。行本身默认收起，永不自动展开 */
+   下拉在上、概况一张两列的表、闪购按商品折叠（原生 details）、页脚的算法说明也收着。行本身默认收起，永不自动展开 */
 #recap-select { width: 100%; }
 .recap-view { margin-top: 12px; }
 .recap-grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
@@ -2170,6 +2170,8 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .recap-product-sum { flex: none; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .recap-round { margin: 6px 0 0 16px; font-size: var(--fs-footnote); color: var(--label-2); }
 .recap-foot { margin-top: 8px; }
+.recap-how { margin-top: 8px; }
+.recap-how-head { cursor: pointer; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 
 /* ---------- 连接中 ----------
    当前字幕的取景框里：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」（或模型下载的进度、

@@ -104,14 +104,14 @@ test("没有回退提示：hasNote 为假，sig 是空串", () => {
 test("词表非空、开关开：desc 说明会实时报警", () => {
   assert.deepEqual(watchSummary(true, 53), {
     mode: "开启", state: "词表 53 条", configured: true,
-    desc: "开播后会实时监听主播原话，命中立即报警（不依赖翻译，翻译再慢也不影响报警）。",
+    desc: "开播后，主播一说到词表里的词就报警。",
   });
 });
 
-test("词表非空、开关关：desc 说明只记审计", () => {
+test("词表非空、开关关：desc 说明只记下来", () => {
   const s = watchSummary(false, 53);
   assert.equal(s.mode, "关闭");
-  assert.equal(s.desc, "开播后不报警；命中只记入审计。要报警请先打开此开关。");
+  assert.equal(s.desc, "报警关着，命中只记下来。");
 });
 
 test("词表为空：不管开关状态，desc 都是「不会报警」，跟开关状态无关", () => {
@@ -120,7 +120,7 @@ test("词表为空：不管开关状态，desc 都是「不会报警」，跟开
   assert.equal(on.state, "词表为空");
   assert.equal(off.state, "词表为空");
   assert.equal(on.desc, off.desc);
-  assert.equal(on.desc, "当前词表为空，本工具不会发出任何违禁词报警。");
+  assert.equal(on.desc, "没有读到违禁词，不会报警。");
   assert.equal(on.configured, false);
 });
 

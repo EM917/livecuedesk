@@ -4,7 +4,7 @@
 // 钉住的几件事：
 // - 估的数带「约」（听到的比例、卖出的件数），数出来的不带（断了几次、字幕、提醒、弹幕）；
 // - 只写看到的，不猜原因，页脚不解释为什么断流；
-// - 页脚三句齐，场没有收尾记录时多一句；
+// - 算法说明收在「这些数怎么算的」里，闪购那几句只在有闪购记录时有；记录不全的场次另有一句直接显示；
 // - 商品名是数据：标 translate="no"，一律 textContent，不用 innerHTML。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -88,9 +88,9 @@ test("一轮：轮号、卖了多少、中途才看到", () => {
   assert.equal(R.recapRoundText({ round: null, sold: 0 }), "这一轮：约卖 0 件");
 });
 
-test("下拉的一项：日期、时长，没有收尾记录的加后缀", () => {
+test("下拉的一项：日期、时长，记录不全的加后缀", () => {
   assert.equal(R.recapOptionText(LIST[0], NOW), "11 月 25 日 20:00 · 2 小时 5 分");
-  assert.equal(R.recapOptionText(LIST[1], NOW), "11 月 24 日 20:00 · 10 分（没有收尾记录）");
+  assert.equal(R.recapOptionText(LIST[1], NOW), "11 月 24 日 20:00 · 10 分（记录不全）");
   assert.equal(R.recapOptionText({ started_at: null, duration_sec: null, complete: true }, NOW), "时间不明");
 });
 
@@ -107,13 +107,27 @@ test("概况各行：有闪购记录才有闪购那一行；算不出的行是 n
   assert.deepEqual(R.recapRows(null), []);
 });
 
-test("页脚：三句；没有收尾记录时第四句；都只写看到的", () => {
-  const notes = R.recapNotes(RECAP);
-  assert.equal(notes.length, 3);
-  assert.match(notes[0], /约/);
-  assert.match(notes[2], /续开次数/);
-  assert.equal(R.recapNotes(Object.assign({}, RECAP, { complete: false })).length, 4);
+const HOW = [
+  "每 3 秒看一次闪购，中间的变化看不到，所以件数前面写「约」。",
+  "库存变少算卖出，变多算补货。续开次数照闪购报的数。",
+  "中途才看到的那一轮，只算看到的部分。",
+];
+const HOW_USAGE = "翻译用量只算收到回复的请求，实际可能更多。这里不显示费用，花了多少看 Claude Console 的账单。";
+const INCOMPLETE = "这场记录不全，数字只算到最后一次保存。";
+const NO_MID = { has_rounds: true, products: [{ rounds: [{ round: 1, sold: 4, mid: false }] }] };
+
+test("页脚：直接显示的只有记录不全那一句", () => {
+  assert.deepEqual(R.recapNotes(RECAP), []);
+  assert.deepEqual(R.recapNotes(Object.assign({}, RECAP, { complete: false })), [INCOMPLETE]);
   for (const n of R.recapNotes({ complete: false })) observed(n);
+});
+
+test("这些数怎么算的：闪购几句按有没有记录、有没有中途看到的轮给", () => {
+  assert.deepEqual(R.recapHowCounted(RECAP), HOW);
+  assert.deepEqual(R.recapHowCounted(Object.assign({}, RECAP, { flash: NO_MID })), HOW.slice(0, 2));
+  assert.deepEqual(R.recapHowCounted(Object.assign({}, RECAP, { flash: { has_rounds: false } })), []);
+  assert.deepEqual(R.recapHowCounted(Object.assign({}, RECAP, { complete: false })), HOW);
+  for (const n of R.recapHowCounted(RECAP)) observed(n);
 });
 
 test("渲染：没有场次、读不出、完整一页", () => {
@@ -132,11 +146,18 @@ test("渲染：没有场次、读不出、完整一页", () => {
   assert.equal(names[1].textContent, "未命名商品");
   const rounds = box.querySelectorAll(".recap-round").map((e) => e.textContent);
   assert.deepEqual(rounds, ["第 1 轮：约卖 4 件（中途才看到）", "第 2 轮：约卖 6 件", "这一轮：约卖 2 件"]);
-  assert.equal(box.querySelectorAll(".recap-foot").length, 3);
+  assert.equal(box.querySelectorAll(".recap-foot").length, 0);
+  const how = box.querySelector(".recap-how");
+  assert.equal(how.tagName, "DETAILS");
+  assert.equal(how.hasAttribute("open"), false);
+  assert.equal(how.querySelector("summary").textContent, "这些数怎么算的");
+  assert.deepEqual(how.querySelectorAll("p").map((e) => e.textContent), HOW);
   // 重画先清掉旧的
   R.renderRecap(doc, box, Object.assign({}, RECAP, { flash: { has_rounds: false } }), LIST, NOW);
   assert.equal(box.querySelectorAll(".recap-product").length, 0);
   assert.ok(box.textContent.includes("这一场没有闪购记录。"));
+  assert.equal(box.querySelectorAll(".recap-how").length, 0);
+  assert.ok(!box.textContent.includes("怎么算的"));
 });
 
 test("渲染下拉：选中指定的一场，其余按顺序", () => {
@@ -152,10 +173,10 @@ test("渲染下拉：选中指定的一场，其余按顺序", () => {
   assert.equal(select.children.length, 0);
 });
 
-test("被崩溃切成几份的一场：多一行小字，缺口秒数带「约」，缺口读不出时只说崩过几次", () => {
-  assert.equal(R.recapCrashText({ n: 1, gap_sec: 42 }), "这一场中间崩过 1 次，约 42 秒没有听到（已算进听到的占比里）");
-  assert.equal(R.recapCrashText({ n: 2, gap_sec: 90 }), "这一场中间崩过 2 次，约 90 秒没有听到（已算进听到的占比里）");
-  assert.equal(R.recapCrashText({ n: 2, gap_sec: 0 }), "这一场中间崩过 2 次");
+test("被崩溃切成几份的一场：多一行小字，缺口秒数带「约」，缺口读不出时只说退出过几次", () => {
+  assert.equal(R.recapCrashText({ n: 1, gap_sec: 42 }), "中途意外退出过 1 次，约 42 秒没听到，已经从「声音听到」里扣掉。");
+  assert.equal(R.recapCrashText({ n: 2, gap_sec: 90 }), "中途意外退出过 2 次，约 90 秒没听到，已经从「声音听到」里扣掉。");
+  assert.equal(R.recapCrashText({ n: 2, gap_sec: 0 }), "中途意外退出过 2 次");
   for (const bad of [null, undefined, {}, { n: 0, gap_sec: 5 }, { n: "x" }, "no"]) assert.equal(R.recapCrashText(bad), null);
   observed(R.recapCrashText({ n: 1, gap_sec: 42 }));
 });
@@ -169,8 +190,8 @@ test("整页：有 crash 才多一行，没有的场次页面和以前一样", (
   R.renderRecap(crashed, boxB, Object.assign({}, RECAP, { crash: { n: 1, gap_sec: 42 } }), LIST, NOW);
   assert.equal(boxB.children.length, boxA.children.length + 1);
   const texts = boxB.children.map((c) => c.textContent);
-  assert.ok(texts.includes("这一场中间崩过 1 次，约 42 秒没有听到（已算进听到的占比里）"));
-  assert.ok(!boxA.children.map((c) => c.textContent).some((t) => t.includes("崩过")));
+  assert.ok(texts.includes("中途意外退出过 1 次，约 42 秒没听到，已经从「声音听到」里扣掉。"));
+  assert.ok(!boxA.children.map((c) => c.textContent).some((t) => t.includes("意外退出")));
 });
 
 
@@ -183,21 +204,21 @@ const U4 = {
   claude_review: { calls: 25, in: 37500, out: 3000 },
 };
 
-test("翻译用量：四类各一段，段序固定，带「至少」「约」", () => {
+test("翻译用量：四类各一段，段序固定，一个「至少」管住次数和 token", () => {
   assert.equal(observed(R.recapUsageText({ claude_haiku: { calls: 1, in: 60, out: 12 } })),
-    "Claude Haiku 至少 1 次，输入至少约 60、输出至少约 12 token");
+    "Claude Haiku 至少 1 次、输入 60、输出 12 token");
   assert.equal(observed(R.recapUsageText({ claude_review: U4.claude_review, claude_haiku: U4.claude_haiku })),
-    "Claude Haiku 至少 412 次，输入至少约 5.2 万、输出至少约 9999 token · Claude 模型复核 至少 25 次，输入至少约 3.8 万、输出至少约 3000 token");
+    "Claude Haiku 至少 412 次、输入 5.2 万、输出 9999 token · Claude 模型复核 至少 25 次、输入 3.8 万、输出 3000 token");
   assert.equal(observed(R.recapUsageText(U4)),
-    "Claude Haiku 至少 412 次，输入至少约 5.2 万、输出至少约 9999 token · Claude Sonnet 至少 3 次，输入至少约 1800、输出至少约 240 token · Claude 其它模型 至少 1 次，输入至少约 1 万、输出至少约 10 万 token · Claude 模型复核 至少 25 次，输入至少约 3.8 万、输出至少约 3000 token");
+    "Claude Haiku 至少 412 次、输入 5.2 万、输出 9999 token · Claude Sonnet 至少 3 次、输入 1800、输出 240 token · Claude 其它模型 至少 1 次、输入 1 万、输出 10 万 token · Claude 模型复核 至少 25 次、输入 3.8 万、输出 3000 token");
 });
 
 test("翻译用量：Claude 没报用量的三种写法", () => {
   const none = R.recapUsageText({ claude_haiku: { calls: 5 }, claude_review: { calls: 2 } });
-  assert.equal(observed(none), "Claude：用量没报上来");
+  assert.equal(observed(none), "Claude：没拿到用量");
   assert.ok(!/\d/.test(none));
   assert.equal(observed(R.recapUsageText({ claude_haiku: { calls: 5, in: 100, out: 20 }, claude_sonnet: { calls: 2 } })),
-    "Claude Haiku 至少 5 次，输入至少约 100、输出至少约 20 token · Claude Sonnet 至少 2 次（用量没报上来）");
+    "Claude Haiku 至少 5 次、输入 100、输出 20 token · Claude Sonnet 至少 2 次，没拿到用量");
   assert.equal(R.recapUsageText({}), null);
   assert.equal(R.recapUsageText({ google: { calls: 3 } }), null);
 });
@@ -209,7 +230,7 @@ test("翻译用量：万字四舍五入到一位小数", () => {
   assert.equal(R.recapUsageNum(12960, "万"), "1.3 万");
   assert.equal(R.recapUsageNum(99960, "万"), "10 万");
   assert.equal(R.recapUsageText({ claude_haiku: { calls: 2, in: 12960, out: 1 } }),
-    "Claude Haiku 至少 2 次，输入至少约 1.3 万、输出至少约 1 token");
+    "Claude Haiku 至少 2 次、输入 1.3 万、输出 1 token");
 });
 
 test("翻译用量：不是对象、calls 不对的桶 → null", () => {
@@ -220,9 +241,9 @@ test("翻译用量：不是对象、calls 不对的桶 → null", () => {
 });
 
 test("翻译用量：只有 in 没有 out（或反过来）也算没报上来", () => {
-  assert.equal(R.recapUsageText({ claude_haiku: { calls: 4, in: 100 } }), "Claude：用量没报上来");
+  assert.equal(R.recapUsageText({ claude_haiku: { calls: 4, in: 100 } }), "Claude：没拿到用量");
   assert.equal(R.recapUsageText({ claude_haiku: { calls: 4, in: 100, out: 5 }, claude_sonnet: { calls: 1, out: 7 } }),
-    "Claude Haiku 至少 4 次，输入至少约 100、输出至少约 5 token · Claude Sonnet 至少 1 次（用量没报上来）");
+    "Claude Haiku 至少 4 次、输入 100、输出 5 token · Claude Sonnet 至少 1 次，没拿到用量");
 });
 
 test("概况各行：有翻译用量才多一行，在弹幕之后、闪购之前", () => {
@@ -238,15 +259,17 @@ test("概况各行：有翻译用量才多一行，在弹幕之后、闪购之�
   assert.equal(noFlash[noFlash.length - 1].k, "翻译用量");
 });
 
-test("页脚：有翻译用量才多一句，没有收尾记录那句仍在最后", () => {
-  const line = "翻译用量只算拿到回应的请求，是这一场的下限，所以写「至少约」；不显示钱，账单请到各接口的后台看。";
-  const notes = R.recapNotes(Object.assign({}, RECAP, { api_usage: U4 }));
-  assert.equal(notes.length, 4);
-  assert.equal(notes[3], line);
-  const open = R.recapNotes(Object.assign({}, RECAP, { api_usage: U4, complete: false }));
-  assert.equal(open.length, 5);
-  assert.equal(open[3], line);
-  assert.match(open[4], /这一场没有收尾记录/);
-  assert.equal(R.recapNotes(Object.assign({}, RECAP, { api_usage: {} })).length, 3);
-  for (const n of open) observed(n);
+test("这些数怎么算的：有翻译用量才多一行，排最后；没有闪购时只有这一行", () => {
+  const withUsage = Object.assign({}, RECAP, { api_usage: U4 });
+  assert.deepEqual(R.recapHowCounted(withUsage), [...HOW, HOW_USAGE]);
+  const noFlash = Object.assign({}, withUsage, { flash: { has_rounds: false } });
+  assert.deepEqual(R.recapHowCounted(noFlash), [HOW_USAGE]);
+  assert.deepEqual(R.recapHowCounted(Object.assign({}, RECAP, { api_usage: {} })), HOW);
+  assert.deepEqual(R.recapNotes(Object.assign({}, withUsage, { complete: false })), [INCOMPLETE]);
+  const doc = makeDoc();
+  const box = doc.createElement("div");
+  R.renderRecap(doc, box, Object.assign({}, noFlash, { complete: false }), LIST, NOW);
+  assert.deepEqual(box.querySelectorAll(".recap-foot").map((e) => e.textContent), [INCOMPLETE]);
+  assert.deepEqual(box.querySelector(".recap-how").querySelectorAll("p").map((e) => e.textContent), [HOW_USAGE]);
+  observed(HOW_USAGE);
 });

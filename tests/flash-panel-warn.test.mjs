@@ -10,12 +10,17 @@ const between = (a, b) => { const i = SRC.indexOf(a), j = SRC.indexOf(b, i); ass
 const CATALOG = between("/* EN-CORE BEGIN */", "/* EN-CATALOG END */");
 const WARN = between("/* WARN BEGIN */", "/* WARN END */");
 const ROWS = between("/* ROWS BEGIN */", "/* ROWS END */");
+const ASK = between("/* ASK BEGIN */", "/* ASK END */");
 const CODE = SRC.slice(SRC.indexOf("/* WARN END */"));
 const state = { lang: "zh" };
-const { warnView, warnNotice, toEn, pl, CJK } = new Function("state", `${CATALOG}
+const apCore = between("  const apParse = ", "  const recurringFp = ");
+const run = { S: { modalNoted: true }, asks: new Map() };   // 弹窗还开着没有、正在等批准的几件
+const { warnView, warnNotice, coldWhy, askView, apLabel, toEn, pl, CJK } = new Function("state", "S", "asks", `${CATALOG}
   const toEn = makeToEn(EN_TEXT, EN_PAT), curLang = () => state.lang, disp = s => (state.lang === 'en' ? toEn(s) : s), zhEn = (a, b) => (state.lang === 'en' ? b : a);
+  const apParse = ${apCore}  function apDesc(fp) {${between("  function apDesc(fp) {", "\n  }\n")}\n  }
+  ${ASK}
   ${WARN}
-  return { warnView, warnNotice, toEn, pl, CJK };`)(state);
+  return { warnView, warnNotice, coldWhy, askView, apLabel, toEn, pl, CJK };`)(state, run.S, run.asks);
 const inLang = (lang, fn) => { state.lang = lang; try { return fn(); } finally { state.lang = "zh"; } };
 const view = (raw, live = false) => inLang("zh", () => warnView(raw, live));
 const viewEn = (raw, live = false) => inLang("en", () => warnView(raw, live));
@@ -59,8 +64,8 @@ const runStopText = new Function("why", "n", between("  function runStopText(why
 const STOPS = ["gap", "beat", "idle", "nolive", "cap", "six", "acct"].map(w => runStopText(w, 7));
 const PARK = "开播前设好的 2 个还留在 TikTok 上(待开始);点「▶ 开始」以后,开播时脚本会接着点它们的 Start";
 
-// 还没有短写法、现在照旧整句显示的（08 表的后一段）。写好一句就从这里删一句：写好了还留着也会红。
-const PENDING = [/^设好的闪购连着 /, /^设好的 \d+ 个还没点 Start/, /点过 Start 了,/, /^开播前设好的闪购有的/, /^刚设好的 /, /^🙋 要你批准/, /^勾选的 Giveaway /, /^Giveaway 面板开着,/, /^Giveaway 面板没关掉/, /^Giveaway 连续 /, /^🎁 /, /^发 Giveaway 时平台弹出了/];
+// 还没有短写法、照旧整句显示的：现在一句都没有。以后新加一句、字还没定，先登记在这里；写好了还留着也会红。
+const PENDING = [];
 
 const alarms = [], lives = [];
 for (const [arg] of calls("alarm")) {
@@ -77,6 +82,7 @@ alarms.push(base.LIST_ERR_ALARM, base.LIST_ERR_HOLD);
 test("源码里每一句报警、暂停原因、实时提示都换得出短写法（中英都有名称、状态，会发通知的有第二行）；换不出的都登记着〔改坏：把 WARN 里任意一行删掉〕", () => {
   assert.ok(new Set(alarms).size >= 50 && new Set(lives).size >= 14, `抽出来的句子太少（${new Set(alarms).size} / ${new Set(lives).size}），抽句子的写法要跟着改`);
   const used = new Set();
+  run.asks.set("x", { fp: JSON.stringify({ head: "Heads up", btns: ["OK", "Cancel"] }), kind: "dialog", desc: base.a.desc, detail: "要点「OK」:Heads up" });   // 「要你批准」那句的问题从这里取（报警之前 askApproval 已经记下了）
   for (const [list, live] of [[alarms, false], [lives, true]]) for (const raw of new Set(list)) {
     assert.ok(typeof raw === "string" && !/undefined|NaN|\[object/.test(raw), `这句没造对：${raw}`);
     const v = view(raw, live), e = viewEn(raw, live), i = PENDING.findIndex(r => r.test(raw));
@@ -86,12 +92,11 @@ test("源码里每一句报警、暂停原因、实时提示都换得出短写�
     assert.equal(e.id, v.id); assert.equal(e.more.length, v.more.length); assert.equal(e.notes.length, v.notes.length);
     const en = [e.name, e.st, e.push, ...e.notes, ...e.more].join("\n");
     assert.ok(!CJK.test(en), `英文里还有中文：${en}`);
-    // 「自动设置轮次」停下的原因现在还是拿日志用的英文词典翻的（直撇号），08 表 fp-28 换成短说法以后，这个去掉
-    const own = en.split("\n").filter(x => !x.startsWith("Reason: ")).join("\n");
-    assert.ok(!/["'!;]|\.\.\.|please|undefined/i.test(own), `英文的标点或用词不对：${own}`);
+    assert.ok(!/["'!;]|\.\.\.|please|undefined/i.test(en), `英文的标点或用词不对：${en}`);
     assert.ok(!/undefined/.test(JSON.stringify(v)), raw);
     if (!live && !/没批准/.test(raw)) assert.ok(v.push && e.push, `会发系统通知，却没有第二行：${raw}`);
   }
+  run.asks.clear();
   assert.equal(used.size, PENDING.length, "PENDING 里有源码已经没有的句子：" + PENDING.filter((_, i) => !used.has(i)));
   // 变量传进去的几处只许是这几个，新加的要在这里认一下
   for (const [arg] of calls("alarm")) if (/^[\w.]+$/.test(arg)) assert.ok(INDIRECT.has(arg) || arg === "LIST_ERR_HOLD", `alarm(${arg})：这句从哪来的，测试不认识`);
@@ -171,8 +176,35 @@ test("定稿的字逐条钉住（中 / 英）〔改坏：改掉任意一句〕",
     ["甲: 设好了,但没点上 Start,自己点一下", false, ["甲", "Start 失败", [], ["已设置完成,但没有点到 Start。", "在页面上点 Start。"], "已设置完成,在页面上点 Start"],
       ["甲", "Start failed", [], ["It’s set up, but Start wasn’t clicked.", "Click Start on the page."], "It’s set up. Click Start on the page."]],
     ["没设轮次的商品先不设了:连着 3 次没设成。停了的闪购照常续开,设好的 2 个照样会点 Start。要接着设,把「没设轮次的也设上」关掉再打开。细节在日志里", false,
-      ["自动设置轮次", "已停止", [], ["原因:连着 3 次没设成", "已停止的闪购照常续开。", "已设置的 2 个仍会自动开始。", "恢复:将「自动设置轮次」关闭后重新开启。"], "已停止的闪购照常续开"],
-      ["Set Rounds Automatically", "Stopped", [], [`Reason: ${toEn("连着 3 次没设成")}`, "Stopped flash sales still restart.", "2 already set up will still start automatically.", "To resume, turn Set Rounds Automatically off and on again."], "Stopped flash sales still restart."]],
+      ["自动设置轮次", "已停止", [], ["原因:连续 3 次设置失败", "已停止的闪购照常续开。", "已设置的 2 个仍会自动开始。", "恢复:将「自动设置轮次」关闭后重新开启。"], "已停止的闪购照常续开"],
+      ["Set Rounds Automatically", "Stopped", [], ["Reason: Setup failed 3 times in a row", "Stopped flash sales still restart.", "2 already set up will still start automatically.", "To resume, turn Set Rounds Automatically off and on again."], "Stopped flash sales still restart."]],
+    ["设好的闪购连着 3 个没点上 Start,先不点了,还有 2 个设好的没点。自己点 Start,或者把「没设轮次的也设上」关掉再打开。原因在日志里", false, ["自动设置轮次", "已停止", ["3 个 Start 失败 · 还有 2 个未开始"], ["原因见日志。", "在页面上手动点 Start,或将「自动设置轮次」关闭后重新开启。"], "连续 3 个 Start 失败,在页面上手动点 Start"],
+      ["Set Rounds Automatically", "Stopped", ["3 starts failed · 2 more not started"], ["See the log for causes.", "Click Start on the page, or turn Set Rounds Automatically off and on again."], "3 starts failed in a row. Click Start on the page."]],
+    ["设好的 3 个还没点 Start,「没设轮次的也设上」关着。打开它(批准过才会点),或者自己点 Start", false, ["已设置的闪购", "3 个未开始", [], ["「自动设置轮次」已关闭,不会自动点 Start。", "开启并批准后自动开始,也可以在页面上手动点 Start。"], "开启「自动设置轮次」并批准,或手动点 Start"],
+      ["Set-Up Flash Sales", "3 not started", [], ["Set Rounds Automatically is off, so Start won’t be clicked automatically.", "Turn it on and approve it, or click Start on the page."], "Turn on Set Rounds Automatically and approve it, or click Start yourself."]],
+    ["甲: 点了两次 Start 都没成,先跳过,自己点一下", false, ["甲", "Start 失败", [], ["点了两次 Start 均未成功,已跳过该商品。", "在页面上点 Start。"], "已跳过该商品,在页面上点 Start"],
+      ["甲", "Start failed", [], ["Start failed twice, so this product was skipped.", "Click Start on the page."], "This product was skipped. Click Start on the page."]],
+    ["甲: 点过 Start 了,3 分钟后卡片还写着待开始,请看一下", false, ["甲", "状态未更新", [], ["3 分钟前已点 Start,卡片仍显示「待开始」。", "在页面上检查该商品。"], "已点 Start,卡片仍显示待开始"],
+      ["甲", "Status unchanged", [], ["Start was clicked 3 min ago, but the card still shows Ready to start.", "Check it on the page."], "Start was clicked, but the card still shows Ready to start."]],
+    ["甲: 开播 4 分钟了还没点上 Start,看一下。会接着等", false, ["甲", "待开始", ["已开播 4 分钟"], ["尚未点到 Start,仍在等待。", "也可以在页面上手动点 Start。"], "已开播 4 分钟,仍在等待点 Start"],
+      ["甲", "Ready to start", ["4 min into the LIVE"], ["Start hasn’t been clicked yet. Still waiting.", "You can also click Start on the page."], "4 min into the LIVE. Still waiting to click Start."]],
+    ["开播前设好的闪购有的在卡片上看不到了,不会自动重设。是哪几个看日志", false, ["已设置的闪购", "部分消失", [], ["卡片上不再显示,不会自动重新设置。具体商品见日志。"], "不会自动重新设置,商品见日志"],
+      ["Set-Up Flash Sales", "Some missing", [], ["They no longer show on the cards and won’t be set up again automatically. See the log for which ones."], "They won’t be set up again automatically. See the log."]],
+    ["刚设好的 3 个 4 分钟了还没在列表里看到,先不设新的。看看列表加载出来没有", false, ["已设置的闪购", "3 个未显示", [], ["设置后 4 分钟仍未出现在列表里,已暂停设置新的轮次。", "检查商品列表是否加载完整。"], "检查商品列表是否加载完整"],
+      ["Set-Up Flash Sales", "3 not showing", [], ["They haven’t appeared in the list 4 min after setup, so new setups are paused.", "Check that the product list has loaded."], "Check that the product list has loaded."]],
+    ["发 Giveaway 时平台弹出了「No」,关不掉。请手动关掉,不然 Giveaway 和闪购都等着", false, ["Giveaway 弹窗", "关闭失败", ["关闭前闪购和 Giveaway 均不执行"], ["弹窗:「No」", "在页面上手动关闭。"], "在页面上关闭弹窗,否则闪购和 Giveaway 均不执行"],
+      ["Giveaway Pop-Up", "Couldn’t close", ["Flash sales and giveaways wait until it’s closed"], ["Pop-up: “No”", "Close it on the page."], "Close it on the page. Flash sales and giveaways wait until then."]],
+    ["Giveaway 面板没关掉,请手动关掉", false, ["Giveaway 面板", "关闭失败", [], ["在页面上手动关闭。"], "在页面上关闭 Giveaway 面板"], ["Giveaway Panel", "Couldn’t close", [], ["Close it on the page."], "Close the Giveaway panel on the page."]],
+    ["Giveaway 面板开着,关掉它才能发下一场", false, ["Giveaway 面板", "未关闭", [], ["关闭后才能发布下一场。"], "关闭后才能发布下一场"], ["Giveaway Panel", "Still open", [], ["Close it to publish the next giveaway."], "Close it to publish the next giveaway."]],
+    ["勾选的 Giveaway 都发完了。勾选别的就会接着发", false, ["Giveaway", "已全部发布", [], ["勾选其他 Giveaway 后会继续发布。"], "勾选其他 Giveaway 后继续发布"], ["Giveaways", "All published", [], ["Tick more giveaways to continue."], "Tick more giveaways to continue."]],
+    ["勾选的 Giveaway 现在发不了(奖品失效或 Publish 点不了),5 分钟后再试", false, ["Giveaway", "无法发布", ["奖品失效或 Publish 不可用"], ["5 分钟后自动重试。", "检查奖品,或勾选其他 Giveaway。"], "奖品失效或 Publish 不可用,5 分钟后重试"],
+      ["Giveaways", "Can’t publish", ["Prize invalid or Publish unavailable"], ["Trying again automatically in 5 min.", "Check the prize, or tick another giveaway."], "Prize invalid or Publish unavailable. Trying again in 5 min."]],
+    ["勾选的 Giveaway 现在都发不了,平台刚拒过,过几分钟再试", false, ["Giveaway", "无法发布", ["平台已拒绝"], ["所选 Giveaway 中有刚被平台拒绝的,其余暂不可发布。", "几分钟后自动重试。"], "平台已拒绝,几分钟后重试"],
+      ["Giveaways", "Can’t publish", ["Declined by TikTok"], ["TikTok just declined at least one, and the others can’t be published right now.", "Trying again automatically in a few minutes."], "Declined by TikTok. Trying again in a few minutes."]],
+    ["🎁 杯子:平台拒了,先发别的,3 分钟后再试。看一下奖品", false, ["杯子", "平台已拒绝", [], ["先发布其他 Giveaway,3 分钟后重试。", "检查奖品。"], "3 分钟后重试,检查奖品"],
+      ["杯子", "Declined by TikTok", [], ["Others go first. Trying again in 3 min.", "Check its prize."], "Trying again in 3 min. Check its prize."]],
+    ["Giveaway 连续 3 次没发出去,自动发已关掉,请看一下", false, ["自动发布 Giveaway", "已关闭", ["连续失败 3 次"], ["原因见日志。", "检查后可重新开启。"], "连续失败 3 次,检查后可重新开启"],
+      ["Auto-Publish Giveaways", "Off", ["3 failures in a row"], ["See the log for causes.", "Check it, then turn it back on."], "3 failures in a row. Check it, then turn it back on."]],
   ];
   for (const [raw, live, zh, en] of rows) {
     assert.deepEqual(D(view(raw, live), "name", "st", "notes", "more", "push"), zh, raw);
@@ -199,6 +231,145 @@ test("商品名长到一行放不下的，详情第一行写全〔改坏：去�
   assert.equal(view("甲: 设好了,但没点上 Start,自己点一下").more.length, 2);
 });
 
+test("「自动设置轮次」为什么停：进报警的（带商品名）和存在 C.halt 里的（不带）用同一份短说法〔改坏：删掉任意一支〕", () => {
+  const rows = [
+    ["连着 3 次没设成", "连续 3 次设置失败", "Setup failed 3 times in a row"],
+    ["平台连着 3 次说商品已经有闪购,列表上却看不到", "平台连续 3 次提示已有闪购,列表中未显示", "TikTok said 3 times in a row that a flash sale exists, but the list shows none"],
+    ["甲 设置好了却没能点上 Start", "甲:已设置,未点到 Start", "甲: set up, Start not clicked"], ["有一场设置好了却没能点上 Start", "已设置,未点到 Start", "Set up, Start not clicked"],
+    ["甲 设好以后,卡片上一直没出现「待开始」(这次设置可能没成)", "甲:设置后未显示「待开始」,可能未成功", "甲: never showed Ready to start after setup and may not have worked"],
+    ["有一个设好以后卡片上没出现待开始", "设置后未显示「待开始」,可能未成功", "Never showed Ready to start after setup and may not have worked"],
+    ["开播前设好的闪购已经有 3 个在卡片上看不到了", "3 个已设置的闪购在卡片上消失", "3 set-up flash sales no longer show on their cards"], ["1 个设好的闪购在卡片上看不到了", "1 个已设置的闪购在卡片上消失", "1 set-up flash sale no longer shows on its card"],
+  ];
+  for (const [raw, zh, en] of rows) assert.deepEqual([coldWhy(raw), inLang("en", () => coldWhy(raw))], [zh, en]);
+  assert.equal(coldWhy("没见过的原因"), "没见过的原因");
+  // 源码里每一处 coldHalt( 的两种原句都认得
+  const ev = arg => new Function("C", "short", "q", `return ${arg};`)({ streak: 3, conflictN: 3, gone: 3 }, s => s, { title: "甲 (Fictional)" }), sites = calls("coldHalt").filter(a => a[0]);
+  assert.ok(sites.length >= 5);
+  for (const a of sites) for (const x of a) assert.notEqual(coldWhy(ev(x)), ev(x), `认不出：${x}`);
+});
+
+test("Giveaway 弹窗关掉以后，「均不执行」那行小字跟着去掉；勾选的都发完了是灰点；1 个时英文用单数〔改坏：小字不看 S.modalNoted〕", () => {
+  const raw = "发 Giveaway 时平台弹出了「No」,关不掉。请手动关掉,不然 Giveaway 和闪购都等着";
+  assert.equal(view(raw).notes.length, 1);
+  run.S.modalNoted = false; try { assert.equal(view(raw).notes.length, 0); } finally { run.S.modalNoted = true; }
+  assert.equal(view("勾选的 Giveaway 都发完了。勾选别的就会接着发").off, true);
+  assert.ok(SRC.includes("alarmed = !(warnView(txt, false) || {}).off;"), "灰点的报警不该把外框描黄");
+  assert.equal(viewEn("设好的闪购连着 1 个没点上 Start,先不点了。自己点 Start").notes[0], "1 start failed");
+  assert.equal(viewEn("刚设好的 1 个 4 分钟了还没在列表里看到,先不设新的。").more[0], "It hasn’t appeared in the list 4 min after setup, so new setups are paused.");
+  assert.equal(viewEn("Giveaway 连续 1 次没发出去,自动发已关掉,请看一下").notes[0], "1 failure in a row");
+});
+
+// ── 等批准的问题框 ──
+const NUM = { allRounds: 999, perRound: 5, countdownSec: 10, durationMin: 10, intervalSec: 30 };
+const SET = "总库存 999 · 每轮 5 · 倒计时 10 秒 · 时长 10 分钟 · 轮间 30 秒", SET_EN = "All rounds 999 · Per round 5 · Countdown 10 sec · Duration 10 min · Between rounds 30 sec";
+const FP = { set: JSON.stringify({ kind: "recurring-setup", ...NUM }), cold: JSON.stringify({ kind: "cold-start", ...NUM, pre: 1 }), ready: JSON.stringify({ kind: "auto-start-ready" }),
+  gw: JSON.stringify({ kind: "giveaway-publish", key: "k", name: "Cup · (A)", winners: 2, mins: 5 }), gw0: JSON.stringify({ kind: "giveaway-publish", key: "k", name: "Cup", winners: null, mins: 5 }),
+  dlg: JSON.stringify({ head: "Start this sale", body: "Start this sale now", btns: ["OK", "Cancel"] }), dlg0: JSON.stringify({ head: "", body: "", btns: [] }) };
+const ask = (fp, detail, title = "Cup") => { const o = JSON.parse(fp); return { fp, detail, title, kind: o.kind || "dialog", desc: "原来的描述" }; };
+const COLD = (a, b, m, N) => `给打了勾、带 ⚡、没设轮次的商品设闪购,现在看到 ${a} 个${b ? `,还有 ${b} 个没看清有没有 ⚡,有的也会设` : ""}。数字:${SET}。库存不够就按库存填;价格用窗口里带好的,闪购不核价。开播后自动点 Start${m ? `,已经设好的 ${m} 个也会点` : ""},弹出的确认框没批准过会先问你。${N ? `最前面 ${N} 个和` : ""}没打勾的不碰。不批准的话「没设轮次的也设上」会关掉,停了的闪购照常续开`;
+const GW_END = "。发出去不能取消,观众马上看到。批准后,勾着的时候会一份接一份自动发";
+
+test("问题框：每一种的问题、必须看到的内容、小字、详情，中英逐字〔改坏：改掉任意一句〕", () => {
+  const rows = [
+    [ask(FP.set, `Cup:${SET}。库存不够就按库存填;价格用设置窗口里带好的,闪购不核价`), ["使用这组参数续开?", [SET], ["价格取自设置窗口,不核价"], ["触发商品:Cup", "库存不足时按实际库存填写。"]],
+      ["Restart with these values?", [SET_EN], ["Uses the price in the setup window, unchecked"], ["Requested for: Cup", "If stock is lower, the available stock is used."]]],
+    [ask(FP.cold, COLD(3, 2, 4, 2), null), ["自动设置轮次?", ["3 个商品 · 另有 2 个未确认 · 已设置 4 个", SET], ["不核价,直播中自动开始"], ["范围:已勾选、带 ⚡、未设轮次的商品,之后出现的也包括在内。不包括最前面 2 个和未勾选的。", "未确认的 2 个尚未读到是否带 ⚡,带的也会设置。", "已设置的 4 个也会自动开始。", "库存不足时按实际库存填写。", "未批准过的确认框会单独询问。", "不批准会关闭「自动设置轮次」,已停止的闪购照常续开。"]],
+      ["Set rounds automatically?", ["3 products · 2 more to check · 4 already set up", SET_EN], ["Prices unchecked. Starts automatically during the LIVE"], ["Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. The first 2 products and unticked ones are not included.", "2 haven’t been checked for ⚡ yet. Those that have it are set up too.", "The 4 already set up also start automatically.", "If stock is lower, the available stock is used.", "Confirmations not approved before are asked about separately.", "Not approving turns Set Rounds Automatically off. Stopped flash sales still restart."]]],
+    [ask(FP.cold, COLD(1, 0, 0, 0), null), ["自动设置轮次?", ["1 个商品", SET], ["不核价,直播中自动开始"], ["范围:已勾选、带 ⚡、未设轮次的商品,之后出现的也包括在内。不包括未勾选的。", "库存不足时按实际库存填写。", "未批准过的确认框会单独询问。", "不批准会关闭「自动设置轮次」,已停止的闪购照常续开。"]],
+      ["Set rounds automatically?", ["1 product", SET_EN], ["Prices unchecked. Starts automatically during the LIVE"], ["Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. Unticked ones are not included.", "If stock is lower, the available stock is used.", "Confirmations not approved before are asked about separately.", "Not approving turns Set Rounds Automatically off. Stopped flash sales still restart."]]],
+    [ask(FP.ready, "Cup(序号 7) $5 x 10。批准后会自动点 Start,观众马上能看到这个价格和数量。以后准备好的也会自动点,最前面 2 个和没打勾的除外"), ["自动开始就绪的闪购?", ["Cup(序号 7) $5 x 10"], ["批准后立即开始,之后就绪的也自动开始"], ["开始后观众立即可见价格和数量。", "不包括最前面 2 个和未勾选的商品。"]],
+      ["Auto-start ready flash sales?", ["Cup (#7) $5 x 10"], ["Starts once approved. Later ones start automatically too"], ["Viewers see the price and quantity right away.", "The first 2 products and unticked ones are not included."]]],
+    [ask(FP.gw, `Cup · (A)(评论口令:hola) · 2 个中奖 · 时长 5 分钟 · 还剩 3 份${GW_END}`, null), ["自动发布 Giveaway?", ["Cup · (A) · 2 人中奖 · 5 分钟 · 剩余 3 份"], ["发布后不可取消,连续发布"], ["评论口令:hola", "勾选期间会连续发布剩余份数。", "发布后观众立即可见。"]],
+      ["Auto-publish giveaway?", ["Cup · (A) · 2 winners · 5 min · 3 left"], ["Can’t be canceled. Publishes one after another"], ["Comment keyword: hola", "While ticked, the remaining ones publish one after another.", "Viewers see it as soon as it’s published."]]],
+    [ask(FP.gw0, `Cup · 中奖人数还没读到(发之前会再问) · 时长 5 分钟${GW_END}`, null), ["自动发布 Giveaway?", ["Cup · 中奖人数未读取 · 5 分钟"], ["发布后不可取消,连续发布"], ["勾选期间会连续发布剩余份数。", "发布后观众立即可见。", "发布前会再次询问中奖人数。"]],
+      ["Auto-publish giveaway?", ["Cup · Winners not read yet · 5 min"], ["Can’t be canceled. Publishes one after another"], ["While ticked, the remaining ones publish one after another.", "Viewers see it as soon as it’s published.", "You’ll be asked again about winners before publishing."]]],
+    [ask(FP.dlg, "以前的批准失效了。再批准一次,就会自动点 Start 和「OK」,闪购马上开始(Cup (red))"), ["批准已失效,重新批准?", ["「Start this sale」 · Cup (red)"], ["批准后闪购立即开始"], ["批准后会自动点 Start 和「OK」。"]],
+      ["Approval expired. Approve again?", ["“Start this sale” · Cup (red)"], ["The flash sale starts right after you approve"], ["Start and OK are then clicked automatically."]]],
+    [ask(FP.dlg, "要点「OK」:Start this sale now? Price 5"), ["点击弹窗的「OK」?", ["Start this sale now? Price 5"], [], ["弹窗按钮:OK / Cancel"]], ["Click “OK” in this pop-up?", ["Start this sale now? Price 5"], [], ["Buttons: OK / Cancel"]]],
+  ];
+  const D4 = v => [v.q, v.nums, v.notes, v.more];
+  for (const [a, zh, en] of rows) { assert.deepEqual(D4(askView(a)), zh); assert.deepEqual(D4(inLang("en", () => askView(a))), en); }
+});
+
+test("问题框：认不出的种类、字段取不全的，描述和内容原文全部露着，不收进详情〔改坏：raw 里去掉 disp(d)〕", () => {
+  const whole = (a, q) => assert.deepEqual([askView(a).q, askView(a).nums, askView(a).more], [q, ["原来的描述", a.detail], []]);
+  whole(ask(JSON.stringify({ kind: "new-kind" }), "没见过的内容"), "批准此操作?");
+  whole(ask(FP.dlg, "别的说法"), "批准此操作?");
+  whole(ask(FP.gw, "Cup · (A) · 2 个中奖 · 时长 5 分"), "自动发布 Giveaway?");   // 名字太长、整句被截断
+  whole(ask(FP.cold, "别的说法"), "自动设置轮次?");
+  whole(ask(FP.ready, "别的说法"), "自动开始就绪的闪购?");
+  whole(ask(JSON.stringify({ kind: "recurring-setup", allRounds: 999 }), "Cup:999"), "使用这组参数续开?");
+});
+
+test("源码里每一处 askApproval( 造出的内容，问题框都拆得开（不落到整段原文那一支）〔改坏：改掉 askApproval 里任意一句〕", () => {
+  const gwAskText = new Function(`return ${between("  const gwAskText = ", ";\n")}`)(), seen = new Set();
+  const it = { name: "Cup · (A)", comment: "hola", winners: 2, mins: 5, count: 3 };
+  const env = { settingsText: () => SET, topN: () => 2, short: s => s, tc: x => x, ok: "OK", t: "Start this sale", vals: "5", a: 3, b: 2, m: 4, p: { title: "Cup (Fictional)" }, badge: 7, line: "$5", gwAskText, nx: it, it };
+  for (const [fp, d] of calls("askApproval").filter(x => x.length >= 2 && x[1] !== "detail")) {
+    const text = new Function("e", `with (e) { return (${d}); }`)(env);
+    const key = /^gwFp|gwAskText/.test(fp + d) ? "gw" : fp === "AP_READY" ? "ready" : /^给打了勾/.test(text) ? "cold" : /以前的批准|^要点/.test(text) ? "dlg" : "set";
+    const v = askView(ask(FP[key], text));
+    seen.add(v.q); assert.ok(v.more.length && !v.nums.includes("原来的描述"), `拆不开：${text}`);
+  }
+  assert.equal(seen.size, 6, [...seen].join(" / "));
+});
+
+test("系统通知：等批准的第一行「待批准:问题」，第二行去哪儿点；找不到这件事时写原来的描述〔改坏：head 去掉〕", () => {
+  const a = ask(FP.ready, "Cup。批准后会自动点 Start"), raw = `🙋 要你批准:${a.desc}(Cup)。在闪购面板上点「批准」,批准前这件事先不做`;
+  assert.equal(warnNotice(raw), "待批准:原来的描述(Cup)\n批准前不执行,在闪购面板上点「批准」");
+  run.asks.set(a.fp, a);
+  try {
+    assert.equal(warnNotice(raw), "待批准:自动开始就绪的闪购?\n批准前不执行,在闪购面板上点「批准」");
+    assert.equal(inLang("en", () => warnNotice(raw)), "Awaiting approval: Auto-start ready flash sales?\nNothing happens until you approve it in the Flash Sale panel.");
+  } finally { run.asks.clear(); }
+  assert.ok(SRC.includes("new Notification(curLang() === 'en' ? 'Flash Sale Helper' : '闪购助手', {"));
+});
+
+test("批准卡里的每一项：名称、数值、只在详情里写的，中英逐字；没批准的五个数写全，已批准的只写时长〔改坏：nums 不看 x.ok〕", () => {
+  const L3 = x => { const l = apLabel(x); return [l.name, l.value, l.more]; }, rows = [
+    [{ fp: FP.set }, ["闪购参数", SET, []], ["Flash Sale Values", SET_EN, []]], [{ fp: FP.set, ok: true }, ["闪购参数", "每轮 10 分钟", []], ["Flash Sale Values", "10 min per round", []]],
+    [{ fp: FP.cold }, ["自动设置轮次", SET, []], ["Set Rounds Automatically", SET_EN, []]], [{ fp: FP.ready }, ["自动开始", "已就绪的闪购", []], ["Auto-Start", "Ready flash sales", []]],
+    [{ fp: FP.gw }, ["自动发布 Giveaway", "Cup · (A) · 2 人中奖 · 5 分钟", []], ["Auto-Publish Giveaways", "Cup · (A) · 2 winners · 5 min", []]],
+    [{ fp: FP.gw0 }, ["自动发布 Giveaway", "Cup · 5 分钟", ["中奖人数未读取,发布前会再次询问。"]], ["Auto-Publish Giveaways", "Cup · 5 min", ["Winners not read yet. You’ll be asked again before publishing."]]],
+    [{ fp: FP.dlg }, ["页面弹窗", "「Start this sale」", ["弹窗按钮:OK / Cancel"]], ["Page Pop-Up", "“Start this sale”", ["Buttons: OK / Cancel"]]],
+    [{ fp: FP.dlg0 }, ["页面弹窗", "「无标题」", []], ["Page Pop-Up", "“Untitled”", []]],
+    [{ fp: JSON.stringify({ kind: "new-kind" }), desc: "内部描述" }, ["其他操作", "内部描述", []], ["Other Action", "内部描述", []]],
+  ];
+  for (const [x, zh, en] of rows) { assert.deepEqual(L3(x), zh); assert.deepEqual(inLang("en", () => L3(x)), en); }
+});
+
+test("商品状态和后面的小字：中英逐字，判断不变〔改坏：top_n 不看 p.state〕", () => {
+  const body = between("  function stateLabel(p) {\n", "\n  }\n");
+  const label = (p, o = {}) => { const { cold = {}, asks = new Map(), own = false, ticked = true, auto = true } = o;
+    const S = { noAutoStart: false, cold: { on: false, halt: "", started: {}, park: {}, off: {}, done: {}, ...cold } };
+    const html = new Function("p", "topN", "S", "coldTicked", "asks", "ownDraft", "CFG", "coldWants", "pad", body)({ known: true, key: "k", enabled: true, ...p }, () => 2, S, () => ticked, asks, () => own, { autoStartReady: auto }, () => true, n => String(n).padStart(2, "0"));
+    const parts = [...html.matchAll(/<span class="([^"]+)">([^<]*)<\/span>/g)].map(m => [m[1], m[2]]);
+    return [parts[0][0].replace("chip ", ""), ...parts.map(m => m[1])]; };
+  const on = { cold: { on: true } }, rows = [
+    [label({ known: false }), ["c-mute", "不在列表"], ["Not in list"]], [label({ state: "active", expEnd: Date.now() + 65e3 }), ["c-live", "进行中 1:05"], ["Live 1:05"]],
+    [label({ state: "upcoming", nextStartAt: Date.now() + 12e3 }), ["c-wait", "两轮之间 12 秒"], ["Between rounds 12 sec"]], [label({ state: "upcoming" }), ["c-wait", "两轮之间"], ["Between rounds"]],
+    [label({ state: "ended", skip: "top_n" }), ["c-stop", "已停止", "前 2 个不续开"], ["Stopped", "First 2, not restarted"]], [label({ state: "ready", skip: "top_n" }), ["c-ready", "待开始", "前 2 个不自动开始"], ["Ready to start", "First 2, not auto-started"]],
+    [label({ state: "none", skip: "top_n" }, on), ["c-mute", "未设轮次", "前 2 个不设轮次"], ["No rounds set", "First 2, not set up"]],
+    [label({ state: "ended", skip: "no_stock" }), ["c-stop", "已停止", "无库存"], ["Stopped", "Out of stock"]], [label({ state: "ended", skip: "no_stock", noStockUntil: Number.MAX_SAFE_INTEGER }), ["c-stop", "已停止", "无库存,本次跳过"], ["Stopped", "Out of stock, skipped this run"]],
+    [label({ state: "ready", skip: "auto_start_off" }), ["c-ready", "待开始", "不自动开始"], ["Ready to start", "No auto-start"]], [label({ state: "ended", skip: "max_renewals" }), ["c-stop", "已停止", "已达续开上限"], ["Stopped", "Restart limit reached"]],
+    [label({ state: "ended", apWait: "x" }, { asks: new Map([["x", 1]]) }), ["c-stop", "已停止", "待批准"], ["Stopped", "Awaiting approval"]], [label({ state: "ready" }, { own: true }), ["c-ready", "即将开始"], ["Starting soon"]],
+    [label({ state: "ready" }), ["c-ready", "待开始", "将自动开始"], ["Ready to start", "Will auto-start"]], [label({ state: "ready", enabled: false }), ["c-mute", "待开始", "未勾选"], ["Ready to start", "Unticked"]],
+    [label({ state: "ready" }, { auto: false }), ["c-mute", "待开始", "不自动开始"], ["Ready to start", "No auto-start"]], [label({ state: "maybe" }), ["c-mute", "未确认"], ["Not confirmed"]],
+    [label({ state: "none", bolt: false }, on), ["c-mute", "未设轮次", "无 ⚡"], ["No rounds set", "No ⚡"]], [label({ state: "none", coldOff: "nobolt" }, on), ["c-mute", "未设轮次", "⚡ 不可用"], ["No rounds set", "⚡ unavailable"]],
+    [label({ state: "none" }, on), ["c-mute", "未设轮次", "排队中"], ["No rounds set", "Queued"]], [label({ state: "none" }), ["c-mute", "未设轮次"], ["No rounds set"]],
+    [label({ state: "ready", skip: "cold_off" }, { cold: { started: { k: 1 } } }), ["c-ready", "待开始", "已点 Start"], ["Ready to start", "Start clicked"]],
+    [label({ state: "ready", skip: "cold_off" }, { cold: { park: { k: 1 } }, ticked: false }), ["c-ready", "待开始", "未勾选"], ["Ready to start", "Unticked"]],
+    [label({ state: "ready", skip: "cold_off" }, { cold: { on: true, park: { k: 1 } } }), ["c-ready", "待开始", "开播后自动开始"], ["Ready to start", "Starts when the LIVE begins"]],
+    [label({ state: "ready", skip: "cold_off" }, { cold: { park: { k: 1 } } }), ["c-ready", "待开始", "需手动 Start"], ["Ready to start", "Start it manually"]],
+    [label({ state: "none", skip: "cold_off" }, { cold: { on: true, off: { k: 1 } } }), ["c-mute", "未设轮次", "未勾选"], ["No rounds set", "Unticked"]], [label({ state: "none", skip: "cold_off" }, { cold: { on: true, done: { k: 1 } } }), ["c-mute", "未设轮次", "本次已处理"], ["No rounds set", "Already done this run"]],
+    [label({ state: "none", skip: "cold_off" }, on), ["c-mute", "未设轮次", "本次跳过"], ["No rounds set", "Skipped this run"]],
+  ];
+  for (const [got, zh, en] of rows) { assert.deepEqual(got, zh); assert.deepEqual(got.slice(1).map(toEn), en); }
+  // 右上角：没有轮次时不写「R-」；旧写法照样翻得出来
+  assert.ok(SRC.includes("const right = `${p.round == null ? '' : `R${p.round} · `}续开 ${p.restarts}`;"));
+  assert.deepEqual(["R3 · 续开 2", "续开 0", "R3 · 续2"].map(toEn), ["R3 · ↻ 2", "↻ 0", "R3 · ↻2"]);
+});
+
 // ── 画出来的样子：最小的假页面 ──
 class El {
   constructor(tag) { Object.assign(this, { tag, kids: [], dataset: {}, attrs: {}, className: "", hidden: false, title: "", parent: null }); }
@@ -213,11 +384,11 @@ class El {
 }
 function panel(S = {}) {
   const root = El.root = { activeElement: null }, els = { "#why": new El("div"), "#clk": new El("div") };
-  const env = { S: { running: true, paused: "", ...S }, cut: "", past: false, top: 2, painted: 0 };
+  const env = { ask: askView, S: { running: true, paused: "", ...S }, cut: "", past: false, top: 2, painted: 0 };
   const api = new Function("ui", "S", "document", "state", "warnView", "toEn", "pl", "env", `const zhEn = (a, b) => (state.lang === 'en' ? b : a), disp = s => (state.lang === 'en' ? toEn(s) : s);
-    const cutShow = () => env.cut, pastCutoff = () => env.past, topN = () => env.top, renderPanel = () => { env.painted++; };
+    const askView = a => env.ask(a), cutShow = () => env.cut, pastCutoff = () => env.past, topN = () => env.top, renderPanel = () => { env.painted++; };
     ${ROWS}
-    return { paintWhy, paintClk, dtlOpen };`)({ root, $: s => els[s] }, env.S, { createElement: t => new El(t) }, state, warnView, toEn, pl, env);
+    return { paintWhy, paintClk, askEls, apEls, dtlOpen };`)({ root, $: s => els[s] }, env.S, { createElement: t => new El(t) }, state, warnView, toEn, pl, env);
   return { ...api, env, root, why: els["#why"], clk: els["#clk"] };
 }
 const HID = n => `页面在后台已 ${n} 秒;把它单独放一个窗口,别被挡住`;
@@ -263,6 +434,19 @@ test("详情：默认收着、字一直在页面里；点开只转箭头、字�
   p.paintWhy(["最久没看到:3 分钟"]);
   p.paintWhy([HID(78)]);
   assert.equal(p.why.all("dtl")[0].attrs["aria-expanded"], "false", "提示撤掉再出现，重新收着");
+});
+
+test("问题框画出来：问题、内容、小字在按钮上面，详情在按钮下面、默认收着，「详情」不带 data-i（不会误批准）；批准卡名称一行、数值一行〔改坏：详情按钮加 data-i〕", () => {
+  const p = panel(), a = ask(FP.set, `Cup:${SET}`), v = p.askEls(a);
+  assert.deepEqual(v.top.map(e => [e.className, e.textContent]), [["h", "使用这组参数续开?"], ["dn", SET], ["dm", "价格取自设置窗口,不核价"]]);
+  const b = v.dt.all("dtl")[0], body = v.dt.all("wd")[0];
+  assert.deepEqual([v.dt.className, b.textContent, b.attrs["aria-label"], b.attrs["aria-expanded"], body.hidden, b.dataset.k, "i" in b.dataset], ["dt", "详情", "详情:使用这组参数续开?", "false", true, `ask:${a.fp}`, false]);
+  b.onclick();
+  assert.equal(p.askEls(a).dt.all("wd")[0].hidden, false, "重画以后还开着");
+  assert.equal(p.askEls(ask(JSON.stringify({ kind: "new-kind" }), "x")).dt, null, "没有详情就不画那颗按钮");
+  const l = { name: "页面弹窗", value: "「Hi」", more: ["弹窗按钮:OK"] };
+  assert.deepEqual([p.apEls(l).map(e => e.textContent), p.apEls(l, true).map(e => e.textContent)], [["页面弹窗", "「Hi」"], ["页面弹窗", "「Hi」", "弹窗按钮:OK"]]);
+  assert.match(SRC, /it\.append\(\.\.\.v\.top, bs, \.\.\.\(v\.dt \? \[v\.dt\] : \[\]\)\);/);
 });
 
 test("大按钮下面那一行：没运行、截止时间已过、运行中，中英逐字〔改坏：去掉过期的截止时间那一行〕", () => {

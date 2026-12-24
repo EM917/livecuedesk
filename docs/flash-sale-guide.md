@@ -52,7 +52,7 @@ There is only one sign-in when you open the module from LiveCueDesk; there is no
 **Before the stream:**
 
 - The panel lists only the products Buy now has loaded (30 per page). To untick products on later pages before you start, click **Load All** next to Products: it scrolls the list to the end and back, clicking nothing. Any click, key press or scroll on the page stops it.
-- In the approvals row, click **Approve All for Today** to approve, in one go, what this stream needs (section 5).
+- In the approvals row, click **Approve All** to approve, in one go, what this stream needs (section 5).
 - To stop restarting after a certain time, set a cut-off time under **Restart Settings**.
 
 **Start:** once the stream is live, click **▶ Start** on the panel, or Start in LiveCueDesk's Flash Sale panel (two clicks). The page reloads once; the module starts after the reload.
@@ -73,7 +73,7 @@ These are done automatically only after you approve them on the panel:
 - each giveaway batch, when auto-publish is on;
 - setting up products with no rounds set, when that switch is on.
 
-When something not approved comes up during a run, a box **🙋 Approval needed** appears at the top of the panel with **Approve** and **Don’t Approve**, and an alert sounds. Until you answer, only that item waits. If you don't approve: for the values or a pop-up, the module pauses (fix the cause, then **▶ Resume**); for "ready to start", it stops clicking those for this run; for a giveaway, it turns off **Auto-publish giveaways**; for products with no rounds set, it turns that switch off.
+When something not approved comes up during a run, a box at the top of the panel asks what to approve, with **Approve** and **Don’t Approve**. An alert sounds, and the system notification says **Awaiting approval**. Until you answer, only that item waits. If you don't approve: for the values or a pop-up, the module pauses (fix the cause, then **▶ Resume**); for "ready to start", it stops clicking those for this run; for a giveaway, it turns off **Auto-publish giveaways**; for products with no rounds set, it turns that switch off.
 
 Approvals are recorded under the TikTok account signed in at the time. They expire at the next 06:00 on this Mac (approvals given between 04:00 and 05:59 last until the 06:00 after that) and when the signed-in account changes. **Clear Approvals** withdraws them all.
 
@@ -92,7 +92,7 @@ Approvals are recorded under the TikTok account signed in at the time. They expi
 | Products | All loaded products in Buy now order, each with a status tag (live, between rounds, stopped, ready to start, no rounds set …). Every product starts out ticked; untick the ones you want it to leave alone. Only ticked products are handled. |
 | Giveaway | **Read List**, the **Auto-publish giveaways** switch (off by default), a status line and the list to tick. |
 | Time per round | **Small creator** (10 minutes) or **Big creator** (5 minutes). Affects only sales set up afterwards; needs a new approval. |
-| Approvals | One row: all approved, or how many are not, with **Approve All for Today**. **Details** holds the full list and **Clear Approvals**. |
+| Approvals | One row: all approved, or how many are not, with **Approve All**. **Details** holds the full list and **Clear Approvals**. |
 | Restart Settings | **Re-Setup Values** with **Edit** (section 7); **Cut-Off Time**; **Leave the first N alone** (default 2, 0–10); **Jump to stopped** (on by default); how to find stopped products: **Scroll through** (default) or **Jump**. |
 | Set up products with no rounds set | Switch, off by default; **Tick all** / untick all for those products. |
 | Log | Recent actions and, for anything not done, why. |
@@ -118,7 +118,7 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 - **Open Flash Sale Helper says it could not open.** Check Node.js 22 or newer and Google Chrome in `/Applications`, then click again. If it says the background program is open but not answering, press ⌘Q in the dedicated Chrome, wait a few seconds and click again.
 - **The panel says it is paused.** You declined an approval, a captcha appeared, or there were too many failures in a row. Fix the cause and click **▶ Resume**.
 - **An alert about a pop-up the script did not open.** A pop-up is blocking the page. Close or confirm it yourself.
-- **🙋 Approval needed.** See section 5.
+- **Awaiting approval.** See section 5.
 - **The product list will not load.** The list shows System error and Retry did not bring it back. Click **⏸ Stop**, then **▶ Start** (the page reloads once).
 - **The log says someone is using the page.** Expected: the module waits about 5 seconds after the page is left alone.
 - **A setup window is "left to you".** You worked in a setup window the module opened, so it left it to you without submitting. Click Set up, or close it with ×.

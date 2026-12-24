@@ -778,6 +778,28 @@
     ["待确认", "Not confirmed"],
     // L4288 part-6.mjs
     ["没闪购", "No flash sale"],
+    // 商品状态的短写法(stateLabel);旧键上面都留着
+    ["不在列表", "Not in list"],
+    ["两轮之间", "Between rounds"],
+    ["已停止", "Stopped"],
+    ["即将开始", "Starting soon"],
+    ["未确认", "Not confirmed"],
+    ["未设轮次", "No rounds set"],
+    ["无库存", "Out of stock"],
+    ["无库存,本次跳过", "Out of stock, skipped this run"],
+    ["不自动开始", "No auto-start"],
+    ["已达续开上限", "Restart limit reached"],
+    ["待批准", "Awaiting approval"],
+    ["将自动开始", "Will auto-start"],
+    ["未勾选", "Unticked"],
+    ["无 ⚡", "No ⚡"],
+    ["⚡ 不可用", "⚡ unavailable"],
+    ["排队中", "Queued"],
+    ["已点 Start", "Start clicked"],
+    ["开播后自动开始", "Starts when the LIVE begins"],
+    ["需手动 Start", "Start it manually"],
+    ["本次已处理", "Already done this run"],
+    ["本次跳过", "Skipped this run"],
     // L4299 part-6.mjs
     ["还没有闪购;以后有了会自动开。不想自动开就取消勾选", "No flash sale yet; it will be started automatically once there is one. Untick to prevent that"],
     // L4300 part-6.mjs
@@ -1678,10 +1700,13 @@
     { k: "text", re: /^进行中 (?<t>\d+:\d{2})$/, en: g => `Live ${g.t}` },
     // L4282 part-6.mjs#1 chip.between
     { k: "text", re: /^轮间 (?<s>\d+)s$/, en: g => `Next round ${g.s}s` },
+    { k: "text", re: /^两轮之间 (?<s>\d+) 秒$/, en: g => `Between rounds ${g.s} sec` },
     // L4283 part-6.mjs#2 note.topN
+    { k: "text", re: /^前 (?<n>\d+) 个(?<w>不续开|不自动开始|不设轮次)$/, en: g => `First ${g.n}, ${{ 不续开: 'not restarted', 不自动开始: 'not auto-started', 不设轮次: 'not set up' }[g.w]}` },
     { k: "text", re: /^前 (?<n>\d+) 个,不碰$/, en: g => `First ${g.n}, left alone` },
     // L4395 part-6.mjs#3 row.right
     { k: "text", re: /^R(?<r>[^ ]+) · 续(?<n>\d+)$/, en: g => `R${g.r} · ↻${g.n}` },
+    { k: "text", re: /^(?:R(?<r>[^ ]+) · )?续开 (?<n>\d+)$/, en: g => `${g.r ? `R${g.r} · ` : ''}↻ ${g.n}` },
     // L4326,L4327 part-6.mjs#4 cfgSum
     { k: "text", re: /^(?<a>[^/ ]+)\/(?<p>[^/ ]+) · (?<c>[^/ ]+)秒\/(?<d>[^/ ]+)分钟\/(?<i>[^/ (]+)秒(?<src>\(临时\)|\(自定默认\))?$/, en: g => `${g.a}/${g.p} · ${g.c}s/${g.d}min/${g.i}s${g.src === '(临时)' ? ' (temporary)' : g.src ? ' (my default)' : ''}` },
     // L4332 part-6.mjs#5 clk.running
@@ -2146,6 +2171,17 @@
       notes: k ? [why, zhEn(`${k} 个已设置,点「开始」后开播时自动开始`, `${k} set up. Click Start to auto-start ${pl(k, 'it', 'them')} when live`)] : [why] };
   });
   const PARK = '(?:。开播前设好的 (?<k>\\d+) 个还留在 TikTok 上[\\s\\S]*)?$';   // 自己停下的那句后面可能接着的一句
+  // 「自动设置轮次」为什么停(coldHalt 的两种原句:进报警的带商品名,存在 C.halt 里的不带):短说法只在这里写一份。认不出的照旧显示原句
+  const coldWhy = why => {
+    let m;
+    const s = String(why), item = (p, zh, en) => zhEn(p ? `${p}:${zh}` : zh, p ? `${p}: ${en[0].toLowerCase()}${en.slice(1)}` : en);
+    if ((m = /^连着 (\d+) 次没设成$/.exec(s))) return zhEn(`连续 ${m[1]} 次设置失败`, `Setup failed ${m[1]} ${pl(m[1], 'time')} in a row`);
+    if ((m = /^平台连着 (\d+) 次说商品已经有闪购,列表上却看不到$/.exec(s))) return zhEn(`平台连续 ${m[1]} 次提示已有闪购,列表中未显示`, `TikTok said ${m[1]} ${pl(m[1], 'time')} in a row that a flash sale exists, but the list shows none`);
+    if ((m = /^(?:有一场|([\s\S]+) )设置好了却没能点上 Start$/.exec(s))) return item(m[1], '已设置,未点到 Start', 'Set up, Start not clicked');
+    if ((m = /^(?:有一个设好以后卡片上没出现待开始|([\s\S]+) 设好以后,卡片上一直没出现「待开始」\(这次设置可能没成\))$/.exec(s))) return item(m[1], '设置后未显示「待开始」,可能未成功', 'Never showed Ready to start after setup and may not have worked');
+    if ((m = /^(?:开播前设好的闪购已经有 (\d+) 个|(\d+) 个设好的闪购)在卡片上看不到了$/.exec(s))) { const n = m[1] || m[2]; return zhEn(`${n} 个已设置的闪购在卡片上消失`, `${n} set-up flash ${pl(n, 'sale no longer shows on its card', 'sales no longer show on their cards')}`); }
+    return disp(s);
+  };
   const warnConflict = more => (g => warnProd(g, { st: zhEn('状态冲突', 'Status conflict'), more: [more(g.n), zhEn('在页面上检查该商品。', 'Check it on the page.')], push: zhEn('在页面上检查该商品', 'Check this product on the page.') }));
   const warnTop = (g, maybe) => { const N = +g.n, one = N === 1; return warnProd(g, { st: zhEn('需手动 Start', 'Start it manually'),
     more: [zhEn(`已设置完成。它${maybe ? '可能' : ''}在最前面 ${N} 个之内,不会自动开始。`, `It’s set up. It${maybe ? ' may be' : '’s'} ${one ? 'the first product' : `among the first ${N} products`}, so it won’t start automatically.`)],
@@ -2239,8 +2275,56 @@
       push: zhEn('点搜索框右边的 ⊗ 清空', 'Click ⊗ in the search box to clear it.') })],
     // 自动设置轮次
     ['coldHalt', /^没设轮次的商品先不设了:(?<why>[\s\S]+?)。停了的闪购照常续开(?:,设好的 (?<n>\d+) 个照样会点 Start)?。/, g => ({ name: zhEn('自动设置轮次', 'Set Rounds Automatically'), st: zhEn('已停止', 'Stopped'),
-      more: [zhEn(`原因:${g.why}`, `Reason: ${toEn(g.why)}`), zhEn('已停止的闪购照常续开。', 'Stopped flash sales still restart.'), ...(g.n ? [zhEn(`已设置的 ${g.n} 个仍会自动开始。`, `${g.n} already set up will still start automatically.`)] : []),
+      more: [zhEn('原因:', 'Reason: ') + coldWhy(g.why), zhEn('已停止的闪购照常续开。', 'Stopped flash sales still restart.'), ...(g.n ? [zhEn(`已设置的 ${g.n} 个仍会自动开始。`, `${g.n} already set up will still start automatically.`)] : []),
         zhEn('恢复:将「自动设置轮次」关闭后重新开启。', 'To resume, turn Set Rounds Automatically off and on again.')], push: zhEn('已停止的闪购照常续开', 'Stopped flash sales still restart.') })],
+    ['startHalt', /^设好的闪购连着 (?<k>\d+) 个没点上 Start,先不点了(?:,还有 (?<n>\d+) 个设好的没点)?。/, g => ({ name: zhEn('自动设置轮次', 'Set Rounds Automatically'), st: zhEn('已停止', 'Stopped'),
+      notes: [zhEn(`${g.k} 个 Start 失败${g.n ? ` · 还有 ${g.n} 个未开始` : ''}`, `${g.k} ${pl(g.k, 'start')} failed${g.n ? ` · ${g.n} more not started` : ''}`)],
+      more: [zhEn('原因见日志。', 'See the log for causes.'), zhEn('在页面上手动点 Start,或将「自动设置轮次」关闭后重新开启。', 'Click Start on the page, or turn Set Rounds Automatically off and on again.')],
+      push: zhEn(`连续 ${g.k} 个 Start 失败,在页面上手动点 Start`, `${g.k} ${pl(g.k, 'start')} failed in a row. Click Start on the page.`) })],
+    ['parkOff', /^设好的 (?<n>\d+) 个还没点 Start,「没设轮次的也设上」关着/, g => ({ name: zhEn('已设置的闪购', 'Set-Up Flash Sales'), st: zhEn(`${g.n} 个未开始`, `${g.n} not started`),
+      more: [zhEn('「自动设置轮次」已关闭,不会自动点 Start。', 'Set Rounds Automatically is off, so Start won’t be clicked automatically.'), zhEn('开启并批准后自动开始,也可以在页面上手动点 Start。', 'Turn it on and approve it, or click Start on the page.')],
+      push: zhEn('开启「自动设置轮次」并批准,或手动点 Start', 'Turn on Set Rounds Automatically and approve it, or click Start yourself.') })],
+    ['startTwice', /^(?<p>[\s\S]+?): 点了两次 Start 都没成,先跳过/, g => warnProd(g, { st: zhEn('Start 失败', 'Start failed'),
+      more: [zhEn('点了两次 Start 均未成功,已跳过该商品。', 'Start failed twice, so this product was skipped.'), zhEn('在页面上点 Start。', 'Click Start on the page.')],
+      push: zhEn('已跳过该商品,在页面上点 Start', 'This product was skipped. Click Start on the page.') })],
+    ['startStuck', /^(?<p>[\s\S]+?): 点过 Start 了,(?<n>\d+) 分钟后卡片还写着待开始/, g => warnProd(g, { st: zhEn('状态未更新', 'Status unchanged'),
+      more: [zhEn(`${g.n} 分钟前已点 Start,卡片仍显示「待开始」。`, `Start was clicked ${g.n} min ago, but the card still shows Ready to start.`), zhEn('在页面上检查该商品。', 'Check it on the page.')],
+      push: zhEn('已点 Start,卡片仍显示待开始', 'Start was clicked, but the card still shows Ready to start.') })],
+    ['startLate', /^(?<p>[\s\S]+?): 开播 (?<n>\d+) 分钟了还没点上 Start/, g => warnProd(g, { st: zhEn('待开始', 'Ready to start'), notes: [zhEn(`已开播 ${g.n} 分钟`, `${g.n} min into the LIVE`)],
+      more: [zhEn('尚未点到 Start,仍在等待。', 'Start hasn’t been clicked yet. Still waiting.'), zhEn('也可以在页面上手动点 Start。', 'You can also click Start on the page.')],
+      push: zhEn(`已开播 ${g.n} 分钟,仍在等待点 Start`, `${g.n} min into the LIVE. Still waiting to click Start.`) })],
+    ['parkGone', /^开播前设好的闪购有的在卡片上看不到了,不会自动重设/, () => ({ name: zhEn('已设置的闪购', 'Set-Up Flash Sales'), st: zhEn('部分消失', 'Some missing'),
+      more: [zhEn('卡片上不再显示,不会自动重新设置。具体商品见日志。', 'They no longer show on the cards and won’t be set up again automatically. See the log for which ones.')],
+      push: zhEn('不会自动重新设置,商品见日志', 'They won’t be set up again automatically. See the log.') })],
+    ['setupUnseen', /^刚设好的 (?<n>\d+) 个 (?<m>\d+) 分钟了还没在列表里看到/, g => ({ name: zhEn('已设置的闪购', 'Set-Up Flash Sales'), st: zhEn(`${g.n} 个未显示`, `${g.n} not showing`),
+      more: [zhEn(`设置后 ${g.m} 分钟仍未出现在列表里,已暂停设置新的轮次。`, `${pl(g.n, 'It hasn’t', 'They haven’t')} appeared in the list ${g.m} min after setup, so new setups are paused.`), zhEn('检查商品列表是否加载完整。', 'Check that the product list has loaded.')],
+      push: zhEn('检查商品列表是否加载完整', 'Check that the product list has loaded.') })],
+    // Giveaway
+    ['gwPopup', /^发 Giveaway 时平台弹出了「(?<t>[\s\S]*)」,关不掉/, g => ({ name: zhEn('Giveaway 弹窗', 'Giveaway Pop-Up'), st: zhEn('关闭失败', 'Couldn’t close'),
+      notes: S.modalNoted ? [zhEn('关闭前闪购和 Giveaway 均不执行', 'Flash sales and giveaways wait until it’s closed')] : [],   // 弹窗关掉以后 modalNoted 置回假:小字跟着去掉
+      more: [zhEn(`弹窗:「${g.t}」`, `Pop-up: “${g.t}”`), zhEn('在页面上手动关闭。', 'Close it on the page.')],
+      push: zhEn('在页面上关闭弹窗,否则闪购和 Giveaway 均不执行', 'Close it on the page. Flash sales and giveaways wait until then.') })],
+    ['gwClose', /^Giveaway 面板没关掉/, () => ({ name: zhEn('Giveaway 面板', 'Giveaway Panel'), st: zhEn('关闭失败', 'Couldn’t close'), more: [zhEn('在页面上手动关闭。', 'Close it on the page.')],
+      push: zhEn('在页面上关闭 Giveaway 面板', 'Close the Giveaway panel on the page.') })],
+    ['gwPanel', /^Giveaway 面板开着,关掉它才能发下一场/, () => ({ name: zhEn('Giveaway 面板', 'Giveaway Panel'), st: zhEn('未关闭', 'Still open'), more: [zhEn('关闭后才能发布下一场。', 'Close it to publish the next giveaway.')],
+      push: zhEn('关闭后才能发布下一场', 'Close it to publish the next giveaway.') })],
+    ['gwDone', /^勾选的 Giveaway 都发完了/, () => ({ off: true, name: zhEn('Giveaway', 'Giveaways'), st: zhEn('已全部发布', 'All published'), more: [zhEn('勾选其他 Giveaway 后会继续发布。', 'Tick more giveaways to continue.')],
+      push: zhEn('勾选其他 Giveaway 后继续发布', 'Tick more giveaways to continue.') })],
+    ['gwCant', /^勾选的 Giveaway 现在发不了\(奖品失效或 Publish 点不了\),(?<n>\d+) 分钟后再试/, g => ({ name: zhEn('Giveaway', 'Giveaways'), st: zhEn('无法发布', 'Can’t publish'), notes: [zhEn('奖品失效或 Publish 不可用', 'Prize invalid or Publish unavailable')],
+      more: [zhEn(`${g.n} 分钟后自动重试。`, `Trying again automatically in ${g.n} min.`), zhEn('检查奖品,或勾选其他 Giveaway。', 'Check the prize, or tick another giveaway.')],
+      push: zhEn(`奖品失效或 Publish 不可用,${g.n} 分钟后重试`, `Prize invalid or Publish unavailable. Trying again in ${g.n} min.`) })],
+    ['gwRefusedAll', /^勾选的 Giveaway 现在都发不了,平台刚拒过/, () => ({ name: zhEn('Giveaway', 'Giveaways'), st: zhEn('无法发布', 'Can’t publish'), notes: [zhEn('平台已拒绝', 'Declined by TikTok')],
+      more: [zhEn('所选 Giveaway 中有刚被平台拒绝的,其余暂不可发布。', 'TikTok just declined at least one, and the others can’t be published right now.'), zhEn('几分钟后自动重试。', 'Trying again automatically in a few minutes.')],
+      push: zhEn('平台已拒绝,几分钟后重试', 'Declined by TikTok. Trying again in a few minutes.') })],
+    ['gwRefused', /^🎁 (?<p>[\s\S]+):平台拒了,先发别的,(?<n>\d+) 分钟后再试/, g => warnProd(g, { st: zhEn('平台已拒绝', 'Declined by TikTok'),
+      more: [zhEn(`先发布其他 Giveaway,${g.n} 分钟后重试。`, `Others go first. Trying again in ${g.n} min.`), zhEn('检查奖品。', 'Check its prize.')],
+      push: zhEn(`${g.n} 分钟后重试,检查奖品`, `Trying again in ${g.n} min. Check its prize.`) })],
+    ['gwOff', /^Giveaway 连续 (?<n>\d+) 次没发出去,自动发已关掉/, g => { const t = zhEn(`连续失败 ${g.n} 次`, `${g.n} ${pl(g.n, 'failure')} in a row`); return { name: zhEn('自动发布 Giveaway', 'Auto-Publish Giveaways'), st: zhEn('已关闭', 'Off'), notes: [t],
+      more: [zhEn('原因见日志。', 'See the log for causes.'), zhEn('检查后可重新开启。', 'Check it, then turn it back on.')], push: zhEn(`${t},检查后可重新开启`, `${t}. Check it, then turn it back on.`) }; }],
+    // 要你批准的:面板提示条里不显示(问题框里有),只有系统通知用。问题照问题框的写;找不到这件事就写原来的描述
+    ['ask', /^🙋 要你批准:(?<d>[\s\S]*)。在闪购面板上点「批准」/, g => { const a = [...asks.values()].reverse().find(x => g.d.startsWith(x.desc)), q = a ? askView(a).q : disp(g.d);
+      return { name: q, st: zhEn('待批准', 'Awaiting approval'), head: zhEn(`待批准:${q}`, `Awaiting approval: ${q}`), more: [zhEn('批准前不执行。在闪购面板上点「批准」。', 'Nothing happens until you approve it in the Flash Sale panel.')],
+        push: zhEn('批准前不执行,在闪购面板上点「批准」', 'Nothing happens until you approve it in the Flash Sale panel.') }; }],
   ];
   // 原句 → { id, key, name, st, off, notes, more, push };认不出(或者出错)返回 null
   function warnView(raw, live) {
@@ -2256,7 +2340,7 @@
     return null;
   }
   // 系统通知的正文:第一行「名称 状态」,第二行怎么办;认不出的照旧发原句
-  const warnNotice = msg => { const v = warnView(msg, false); return v ? `${v.name} ${v.st}${v.push ? `\n${v.push}` : ''}` : disp(msg); };
+  const warnNotice = msg => { const v = warnView(msg, false); return v ? `${v.head || `${v.name} ${v.st}`}${v.push ? `\n${v.push}` : ''}` : disp(msg); };
   /* WARN END */
 
   // ───────────────────────── 计时 ─────────────────────────
@@ -2471,19 +2555,69 @@
     if ('head' in o || 'btns' in o) return `弹窗「${o.head || String(o.body || '').slice(0, 40) || '没有标题'}」(按钮 ${(o.btns || []).join(' / ')})`;
     return String(fp).slice(0, 60);
   }
-  // 0.11.5:批准那几行给人看的名字(只用来显示;apDesc 一个字没动,日志、响铃、后台字段还用它)。弹窗一律写「页面弹窗:「原标题」」,不去认它是不是 Start 确认框。
-  //   x.ok 是 true(已批准)的重新设置 / 点 ⚡ 设上两种只写时长;还没批准的写全五个数(主播批准的就是这五个数)
-  const apNums = o => zhEn(`总库存 ${o.allRounds} · 每轮限购 ${o.perRound} · 倒计时 ${o.countdownSec} 秒 · 时长 ${o.durationMin} 分钟 · 轮间 ${o.intervalSec} 秒`,
-    `total stock ${o.allRounds} · limit per round ${o.perRound} · countdown ${o.countdownSec} s · ${o.durationMin} min per round · ${o.intervalSec} s between rounds`);
+  /* ASK BEGIN */
+  // 批准那几行、问题框给人看的字(只用来显示;apDesc 和 askApproval 传的 detail 一个字没动,日志、响铃、后台字段还用它们)。弹窗一律写它的原标题,不去认它是不是 Start 确认框。
+  const apNums = o => zhEn(`总库存 ${o.allRounds} · 每轮 ${o.perRound} · 倒计时 ${o.countdownSec} 秒 · 时长 ${o.durationMin} 分钟 · 轮间 ${o.intervalSec} 秒`,
+    `All rounds ${o.allRounds} · Per round ${o.perRound} · Countdown ${o.countdownSec} sec · Duration ${o.durationMin} min · Between rounds ${o.intervalSec} sec`);
+  const apTitle = o => { const t = o.head || String(o.body || '').slice(0, 40) || zhEn('无标题', 'Untitled'); return curLang() === 'en' ? t.split('‹商品›').join('‹product›') : t; };
+  const apBtns = o => { const t = Array.isArray(o.btns) ? o.btns.filter(Boolean).join(' / ') : String(o.btns || ''); return t ? [zhEn(`弹窗按钮:${t}`, `Buttons: ${t}`)] : []; };
+  // 批准卡里的一项 → { name 名称, value 名称下面的数值, more 只在详情的表里写的 }。
+  //   x.ok 是 true(已批准)的闪购参数 / 自动设置轮次两种只写时长;还没批准的写全五个数(主播批准的就是这五个数)
   function apLabel(x) {
-    const o = apParse(x.fp), k = x.kind || apKind(x.fp), nums = x.ok === true ? zhEn(`每轮 ${o.durationMin} 分钟`, `${o.durationMin} min per round`) : apNums(o);
-    if (k === 'recurring-setup') return `${zhEn('重新设置用的数字', 'Numbers for restarting flash sales')}${zhEn('(', ' (')}${nums})`;
-    if (k === 'cold-start') return `${zhEn('给没设轮次的点 ⚡ 设上', 'Set up products with no rounds set')}${zhEn('(', ' (')}${nums})`;
-    if (k === 'auto-start-ready') return zhEn('自动点 Start(准备好的闪购)', 'Auto-click Start on ready flash sales');
-    if (k === 'giveaway-publish') return zhEn(`自动发 Giveaway「${o.name || o.key}」${o.winners ? ` · ${o.winners} 个中奖` : ' · 中奖人数还没读到(发之前会再问)'}${o.mins != null ? ` · ${o.mins} 分钟` : ''}`, `Auto-publish Giveaway "${o.name || o.key}"${o.winners ? ` · ${o.winners} winner${o.winners === 1 ? '' : 's'}` : ' · winner count not read yet (will ask again before publishing)'}${o.mins != null ? ` · ${o.mins} min` : ''}`);
-    if ('head' in o || 'btns' in o) { const t = o.head || String(o.body || '').slice(0, 40) || zhEn('没有标题', 'no title'), bt = Array.isArray(o.btns) ? o.btns.filter(Boolean).join(' / ') : String(o.btns || ''), bz = bt ? `(按钮 ${bt})` : '', be = bt ? ` (buttons ${bt})` : ''; return zhEn(`页面弹窗:「${t}」${bz}`, `Page pop-up: "${t}"${be}`); }
-    return x.desc || apDesc(x.fp);
+    const o = apParse(x.fp), k = x.kind || apKind(x.fp), nums = x.ok === true ? zhEn(`每轮 ${o.durationMin} 分钟`, `${o.durationMin} min per round`) : apNums(o), L = (name, value, more = []) => ({ name, value, more });
+    if (k === 'recurring-setup') return L(zhEn('闪购参数', 'Flash Sale Values'), nums);
+    if (k === 'cold-start') return L(zhEn('自动设置轮次', 'Set Rounds Automatically'), nums);
+    if (k === 'auto-start-ready') return L(zhEn('自动开始', 'Auto-Start'), zhEn('已就绪的闪购', 'Ready flash sales'));
+    if (k === 'giveaway-publish') return L(zhEn('自动发布 Giveaway', 'Auto-Publish Giveaways'), [o.name || o.key, o.winners ? zhEn(`${o.winners} 人中奖`, `${o.winners} ${pl(o.winners, 'winner')}`) : '', o.mins != null ? zhEn(`${o.mins} 分钟`, `${o.mins} min`) : ''].filter(Boolean).join(' · '),
+      o.winners ? [] : [zhEn('中奖人数未读取,发布前会再次询问。', 'Winners not read yet. You’ll be asked again before publishing.')]);
+    if (k === 'dialog') return L(zhEn('页面弹窗', 'Page Pop-Up'), zhEn(`「${apTitle(o)}」`, `“${apTitle(o)}”`), apBtns(o));
+    return L(zhEn('其他操作', 'Other Action'), disp(x.desc || apDesc(x.fp)));
   }
+  // 问题框里的一件事 → { q 问题, nums 必须看到的内容(一项一行), notes 小字, more 详情 }。按种类取,数字从 a.fp 里取;
+  //   认不出的种类、字段取不全的:问题下面整段放原句(a.desc 和 a.detail),一个字不丢
+  function askView(a) {
+    const o = apParse(a.fp), k = a.kind || apKind(a.fp), d = String(a.detail || ''), num = re => +(re.exec(d) || [])[1] || 0;
+    const view = (q, nums, notes, more) => ({ q, nums, notes, more }), raw = q => view(q, [disp(a.desc || ''), disp(d)].filter(Boolean), [], []);
+    const nums = apNums(o), five = !/undefined|null|NaN/.test(nums), N = num(/最前面 (\d+) 个和没打勾的/);
+    const top = N === 1 ? 'The first product' : `The first ${N} products`, stock = zhEn('库存不足时按实际库存填写。', 'If stock is lower, the available stock is used.');
+    let m;
+    if (k === 'recurring-setup') {
+      const q = zhEn('使用这组参数续开?', 'Restart with these values?');
+      return !five ? raw(q) : view(q, [nums], [zhEn('价格取自设置窗口,不核价', 'Uses the price in the setup window, unchecked')], [...(a.title ? [zhEn(`触发商品:${a.title}`, `Requested for: ${a.title}`)] : []), stock]);
+    }
+    if (k === 'cold-start') {
+      const q = zhEn('自动设置轮次?', 'Set rounds automatically?'), n = num(/现在看到 (\d+) 个/), b = num(/还有 (\d+) 个没看清/), p = num(/已经设好的 (\d+) 个/);
+      if (!five || !/现在看到 \d+ 个/.test(d)) return raw(q);
+      const seen = [n ? zhEn(`${n} 个商品`, `${n} ${pl(n, 'product')}`) : '', b ? zhEn(`另有 ${b} 个未确认`, `${b} more to check`) : '', p ? zhEn(`已设置 ${p} 个`, `${p} already set up`) : ''].filter(Boolean).join(' · ');
+      return view(q, [seen, nums].filter(Boolean), [zhEn('不核价,直播中自动开始', 'Prices unchecked. Starts automatically during the LIVE')], [
+        zhEn(`范围:已勾选、带 ⚡、未设轮次的商品,之后出现的也包括在内。不包括${N ? `最前面 ${N} 个和` : ''}未勾选的。`, `Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. ${N ? `${top} and unticked` : 'Unticked'} ones are not included.`),
+        ...(b ? [zhEn(`未确认的 ${b} 个尚未读到是否带 ⚡,带的也会设置。`, `${b} ${pl(b, 'hasn’t', 'haven’t')} been checked for ⚡ yet. Those that have it are set up too.`)] : []),
+        ...(p ? [zhEn(`已设置的 ${p} 个也会自动开始。`, `The ${p} already set up also ${pl(p, 'starts', 'start')} automatically.`)] : []), stock,
+        zhEn('未批准过的确认框会单独询问。', 'Confirmations not approved before are asked about separately.'),
+        zhEn('不批准会关闭「自动设置轮次」,已停止的闪购照常续开。', 'Not approving turns Set Rounds Automatically off. Stopped flash sales still restart.')]);
+    }
+    if (k === 'auto-start-ready') {
+      const q = zhEn('自动开始就绪的闪购?', 'Auto-start ready flash sales?');
+      if (!(m = /^([\s\S]+?)。批准后会自动点 Start/.exec(d))) return raw(q);
+      return view(q, [zhEn(m[1], m[1].replace(/\(序号 ([^()]*)\)/, ' (#$1)'))], [zhEn('批准后立即开始,之后就绪的也自动开始', 'Starts once approved. Later ones start automatically too')], [
+        zhEn('开始后观众立即可见价格和数量。', 'Viewers see the price and quantity right away.'),
+        zhEn(`不包括${N ? `最前面 ${N} 个和` : ''}未勾选的商品。`, N ? `${top} and unticked ones are not included.` : 'Unticked products are not included.')]);
+    }
+    if (k === 'giveaway-publish') {
+      const q = zhEn('自动发布 Giveaway?', 'Auto-publish giveaway?'), name = String(o.name || ''), w = +o.winners || 0;   // 名字从指纹里取:它里面就算有括号、「·」也分得清
+      m = name && d.startsWith(name) && /^(?:\(评论口令:([\s\S]*)\))? · (?:\d+ 个中奖|中奖人数还没读到\(发之前会再问\)) · 时长 [\d.]+ 分钟(?: · 还剩 (\d+) 份)?。发出去不能取消,观众马上看到。批准后,勾着的时候会一份接一份自动发$/.exec(d.slice(name.length));
+      if (!m || o.mins == null) return raw(q);
+      return view(q, [[name, w ? zhEn(`${w} 人中奖`, `${w} ${pl(w, 'winner')}`) : zhEn('中奖人数未读取', 'Winners not read yet'), zhEn(`${o.mins} 分钟`, `${o.mins} min`), m[2] ? zhEn(`剩余 ${m[2]} 份`, `${m[2]} left`) : ''].filter(Boolean).join(' · ')],
+        [zhEn('发布后不可取消,连续发布', 'Can’t be canceled. Publishes one after another')], [
+          ...(m[1] ? [zhEn(`评论口令:${m[1]}`, `Comment keyword: ${m[1]}`)] : []), zhEn('勾选期间会连续发布剩余份数。', 'While ticked, the remaining ones publish one after another.'),
+          zhEn('发布后观众立即可见。', 'Viewers see it as soon as it’s published.'), ...(w ? [] : [zhEn('发布前会再次询问中奖人数。', 'You’ll be asked again about winners before publishing.')])]);
+    }
+    if (k === 'dialog' && (m = /^以前的批准失效了。[\s\S]*?闪购马上开始\(([\s\S]*)\)$/.exec(d)))
+      return view(zhEn('批准已失效,重新批准?', 'Approval expired. Approve again?'), [zhEn(`「${apTitle(o)}」 · ${m[1]}`, `“${apTitle(o)}” · ${m[1]}`)], [zhEn('批准后闪购立即开始', 'The flash sale starts right after you approve')], [zhEn('批准后会自动点 Start 和「OK」。', 'Start and OK are then clicked automatically.')]);
+    if (k === 'dialog' && (m = /^要点「([^」]+)」:([\s\S]+)$/.exec(d))) return view(zhEn(`点击弹窗的「${m[1]}」?`, `Click “${m[1]}” in this pop-up?`), [m[2]], [], apBtns(o));
+    return raw(zhEn('批准此操作?', 'Approve this action?'));
+  }
+  /* ASK END */
   // 现在登录的 TikTok 账号:'tt:<ttUid>|u:<userId>';读不到 = ''。读不到时用这次页面加载里最后读到的
   const acctId = v => (v == null || String(v) === '' || String(v) === '0' ? '' : String(v));
   function acctRead() {
@@ -7409,7 +7543,7 @@
   function alarm(msg) {
     log('🚨 ' + msg);
     beep(); setTimeout(beep, 500); setTimeout(beep, 1000);
-    try { if (window.Notification && Notification.permission === 'granted') new Notification(curLang() === 'en' ? 'LiveCueDesk' : '闪购', { body: warnNotice(msg), requireInteraction: true }); } catch (e) {}
+    try { if (window.Notification && Notification.permission === 'granted') new Notification(curLang() === 'en' ? 'Flash Sale Helper' : '闪购助手', { body: warnNotice(msg), requireInteraction: true }); } catch (e) {}
     document.title = '🚨 ' + titleBase();
   }
   function pause(reason, loud) {
@@ -7422,6 +7556,8 @@
 
   // ───────────────────────── 批准(面板上,0.9.3) ─────────────────────────
   const untilText = t => { const d = new Date(t), n = new Date(); const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`; return d.toDateString() === n.toDateString() ? `今天 ${hm}` : new Date(n.getTime() + 864e5).toDateString() === d.toDateString() ? `明天 ${hm}` : `${d.getMonth() + 1}-${d.getDate()} ${hm}`; };
+  // 只给面板用的写法(untilText 还写进日志,不动):英文 today 06:00 / tomorrow 06:00 / Dec 26 06:00
+  const untilShow = t => { const u = untilText(t); return zhEn(u, u.replace(/^今天 /, 'today ').replace(/^明天 /, 'tomorrow ').replace(/^(\d+)-(\d+) /, (_, m, d) => `${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m - 1]} ${d} `)); };
   // 运行中缺批准:记下来,面板顶上问你(同一件事只问一次);p = 等着它的商品
   function askApproval(fp, detail, p) {
     if (p) p.apWait = fp;
@@ -8498,15 +8634,18 @@
   .warn{color:var(--attn);font-weight:600}
   #c_msg:empty{display:none}
   #c_msg{margin-top:8px;font-size:12px}
-  /* 问题框(等你批准):白卡片、左边 2px 黄边;黄灯加标题,下一行「批准」「不批准」两个描边按钮(批准在左),再下面是详情,写全 */
+  /* 问题框(等你批准):白卡片、左边 2px 黄边;黄灯加问题,下面是必须看到的内容(写全)和小字,再下面「批准」「不批准」两个描边按钮(批准在左),最下面是详情 */
   .ask:empty{display:none}
   .ask{margin:0 0 12px;border:1px solid var(--hairline);border-radius:10px;overflow:hidden;background:var(--raised);box-shadow:inset 2px 0 0 var(--attn)}
   .ask .it{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px 10px 12px;font-size:12px;line-height:1.45;color:var(--text)}
   .ask .it+.it{border-top:1px solid var(--hairline)}
   .ask .h{flex:0 0 100%;display:grid;grid-template-columns:8px minmax(0,1fr);column-gap:6px;min-width:0;color:var(--attn);font-weight:600;overflow-wrap:anywhere}
   .ask .h::before{content:"";width:8px;height:8px;margin-top:calc((1.45em - 8px) / 2);border-radius:50%;background:var(--attn)}
+  .ask .dn,.ask .dm{flex:0 0 100%;min-width:0;overflow-wrap:anywhere}
+  .ask .dm{font-size:11px;color:var(--text2)}
   .ask .dt{order:3;flex:0 0 100%;margin-top:0;color:var(--text2);overflow-wrap:anywhere}
   .ask .btns{order:2;flex:none;flex-wrap:nowrap;margin-top:0}
+  .ask .dt .link.dtl{margin-left:0;padding-left:0}
   .ask .tint:not(.gray){font-weight:600}
   .tint:disabled{color:var(--text3);border-color:var(--hairline);cursor:default}
   .ap .tw{max-height:18vh}
@@ -8542,7 +8681,7 @@
   .lead .k{flex:1 1 0;white-space:normal;line-height:1.25}
   #leaderMsg:empty{display:none}
   #leaderMsg{color:var(--attn);padding:6px 12px}
-  /* 批准那一栏:灯 + 一句话;「今天都批准」放不下就和「详情」一起折到第二行,和字对齐 */
+  /* 批准那一栏:灯 + 一句话;「全部批准」放不下就和「详情」一起折到第二行,和字对齐 */
   .apsum{flex-wrap:wrap;gap:4px 8px;padding-top:8px;padding-bottom:8px}
   .apsum.need #apSumT{color:var(--attn);font-weight:600}
   #apSumT{flex:1 1 200px;min-width:0;white-space:normal;line-height:1.4}
@@ -8551,10 +8690,13 @@
   .apit{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;font-size:12px;line-height:1.45;border-top:1px solid var(--hairline)}
   .apit .dot{margin:5px 0 0}
   .apit .t{flex:1;min-width:0;overflow-wrap:anywhere}
+  .an,.av{display:block}
+  .av{font-size:11px;color:var(--text2)}
+  #apTil{flex:0 0 100%;margin:0 0 0 16px}
   #apHintRow{padding-top:6px;padding-bottom:6px;border-top:1px solid var(--hairline)}
   #apHintRow #apHint{white-space:normal}
   #apBox[hidden],#apHintRow[hidden],#apAll[hidden]{display:none}
-  #apBox>.note{display:block;margin:0;padding:8px 12px;border-top:1px solid var(--hairline);font-size:12px}
+  #apBox>.note{display:block;white-space:pre-line;margin:0;padding:8px 12px;border-top:1px solid var(--hairline);font-size:12px}
   #apBox>.note:empty{display:none}
   .hd{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
   .hd button{cursor:pointer}
@@ -8575,7 +8717,7 @@
       <div class="gwst" id="leaderMsg"></div>
     </div>
     <div class="group ap" id="apCard">
-      <div class="cell apsum" id="apSum"><span class="dot" id="apDot"></span><span class="k" id="apSumT"></span><button id="apAll" class="tint" hidden title="一次批准下面这些。批准后在「详情」里看什么时候失效"></button><button id="apMore" class="link" aria-expanded="false"></button></div>
+      <div class="cell apsum" id="apSum"><span class="dot" id="apDot"></span><span class="k" id="apSumT"></span><button id="apAll" class="tint" hidden title="一次批准下面这些。批准后在「详情」里看什么时候失效"></button><button id="apMore" class="link dtl" aria-expanded="false" aria-controls="apBox"></button><span class="note" id="apTil" hidden></span></div>
       <div id="apNeed"></div>
       <div class="cell" id="apHintRow" hidden><span class="k muted" id="apHint"></span></div>
       <div id="apBox" hidden>
@@ -8861,16 +9003,16 @@
   // 商品状态:彩色小标签(绿 进行中 · 蓝 轮间 · 红 已停 · 橙 待开始 · 灰 其他),后面跟一小段灰字说明
   function stateLabel(p) {
     const chip = (c, t) => `<span class="chip ${c}">${t}</span>`, note = t => t ? `<span class="note">${t}</span>` : '';
-    if (!p.known) return chip('c-mute', '列表里没有');
+    if (!p.known) return chip('c-mute', '不在列表');
     if (p.state === 'active') { const s = p.expEnd ? Math.max(0, Math.round((p.expEnd - Date.now()) / 1000)) : null; return chip('c-live', `进行中${s != null ? ` ${Math.floor(s / 60)}:${pad(s % 60)}` : ''}`); }
-    if (p.state === 'upcoming') { const s = p.nextStartAt ? Math.max(0, Math.round((p.nextStartAt - Date.now()) / 1000)) : null; return chip('c-wait', `轮间${s != null ? ` ${s}s` : ''}`); }
-    const skipNote = { top_n: `前 ${topN()} 个,不碰`, no_stock: p.noStockUntil === Number.MAX_SAFE_INTEGER ? '没货,不再看' : '没库存', auto_start_off: '不自动开', max_renewals: '次数到上限',
-      cold_off: p.state === 'ready' ? (S.cold.started[p.key] ? '已点过 Start' : S.cold.park[p.key] ? (!coldTicked(p) ? '不点 Start(你取消了勾)' : S.cold.on && !S.cold.haltStart ? '开播后点 Start' : '等你手动点 Start') : '等你手动点 Start') : S.cold.off[p.key] && !(p.userSet && !p.enabled) ? '不设(你取消过勾)' : S.cold.done[p.key] || S.cold.started[p.key] ? '已设过' : '这次不设' }[p.skip] || '';   // 第四轮:cold_off 的几种说法(r8-prelive:改叫法;放着的那几种)
-    const waitAp = p.apWait && asks.has(p.apWait) ? '等你批准' : '';   // 0.9.3:要你在面板上批准了才做
-    if (p.state === 'ended') return chip('c-stop', '已停') + note(skipNote || waitAp);
-    if (p.state === 'ready') return ownDraft(p) ? chip('c-ready', '马上点 Start') + note(waitAp) : skipNote ? chip('c-ready', '待开始') + note(skipNote) : CFG.autoStartReady && !S.noAutoStart && p.enabled ? chip('c-ready', '待开始') + note(waitAp || '会点 Start') : chip('c-mute', '待开始') + note('不碰');
-    if (p.state === 'maybe' || (p.state === 'none' && p.hasSale && !p.textSig)) return chip('c-mute', '待确认');   // 数据里有闪购的影子、卡片还没看过:先不说"没闪购"
-    if (p.state === 'none') return chip('c-mute', '没设轮次') + note(S.cold.on ? skipNote || (p.bolt === false ? '没有 ⚡' : p.coldOff === 'nobolt' ? '⚡ 点不了' : coldTicked(p) && coldWants(p) && !S.cold.halt ? '排队设上' : '') : '');   // 第四轮:开关开着时,说明是排队设上还是这次不设;关着时只有叫法不一样
+    if (p.state === 'upcoming') { const s = p.nextStartAt ? Math.max(0, Math.round((p.nextStartAt - Date.now()) / 1000)) : null; return chip('c-wait', `两轮之间${s != null ? ` ${s} 秒` : ''}`); }
+    const skipNote = { top_n: `前 ${topN()} 个${p.state === 'ended' ? '不续开' : p.state === 'none' ? '不设轮次' : '不自动开始'}`, no_stock: p.noStockUntil === Number.MAX_SAFE_INTEGER ? '无库存,本次跳过' : '无库存', auto_start_off: '不自动开始', max_renewals: '已达续开上限',
+      cold_off: p.state === 'ready' ? (S.cold.started[p.key] ? '已点 Start' : S.cold.park[p.key] ? (!coldTicked(p) ? '未勾选' : S.cold.on && !S.cold.haltStart ? '开播后自动开始' : '需手动 Start') : '需手动 Start') : S.cold.off[p.key] && !(p.userSet && !p.enabled) ? '未勾选' : S.cold.done[p.key] || S.cold.started[p.key] ? '本次已处理' : '本次跳过' }[p.skip] || '';   // 第四轮:cold_off 的几种说法(r8-prelive:改叫法;放着的那几种)
+    const waitAp = p.apWait && asks.has(p.apWait) ? '待批准' : '';   // 0.9.3:要你在面板上批准了才做
+    if (p.state === 'ended') return chip('c-stop', '已停止') + note(skipNote || waitAp);
+    if (p.state === 'ready') return ownDraft(p) ? chip('c-ready', '即将开始') + note(waitAp) : skipNote ? chip('c-ready', '待开始') + note(skipNote) : CFG.autoStartReady && !S.noAutoStart && p.enabled ? chip('c-ready', '待开始') + note(waitAp || '将自动开始') : chip('c-mute', '待开始') + note(p.enabled ? '不自动开始' : '未勾选');
+    if (p.state === 'maybe' || (p.state === 'none' && p.hasSale && !p.textSig)) return chip('c-mute', '未确认');   // 数据里有闪购的影子、卡片还没看过:先不说"没闪购"
+    if (p.state === 'none') return chip('c-mute', '未设轮次') + note(S.cold.on ? skipNote || (p.bolt === false ? '无 ⚡' : p.coldOff === 'nobolt' ? '⚡ 不可用' : coldTicked(p) && coldWants(p) && !S.cold.halt ? '排队中' : '') : '');   // 第四轮:开关开着时,说明是排队设上还是这次不设;关着时只有叫法不一样
     return chip('c-mute', '—');
   }
   // 0.10.0:这个商品的勾画成什么样,只在这里算一处:结果记在 p.checked(闪购助手后台读它给 /status 的 products[].checked),面板照 p.checked 画,两边不会不一样。
@@ -8964,6 +9106,15 @@
     setTxt(e.more[0], zhEn('已停止的闪购会自动续开。', 'Stopped flash sales restart automatically.'));
     setTxt(e.more[1], zhEn(`不包括${N ? `最前面 ${N} 个和` : ''}未勾选的商品。`, N ? `The first ${N === 1 ? 'product' : `${N} products`} and unticked ones are not included.` : 'Unticked products are not included.'));
   }
+  // 问题框里一件事的字(两颗按钮在 renderApprovals 里画):top 放在按钮上面 = 问题、必须看到的内容、小字;dt 放在按钮下面 = 详情(没有就是 null)
+  function askEls(a) {
+    const v = askView(a), top = [mkEl('div', 'h', [v.q]), ...v.nums.map(t => mkEl('div', 'dn', [t])), ...v.notes.map(t => mkEl('div', 'dm', [t]))];
+    if (!v.more.length) return { top, dt: null };
+    const body = mkEl('div', 'wd', v.more.map(t => mkEl('div', 'wl', [t])));
+    return { top, dt: mkEl('div', 'dt', [dtl(`ask:${a.fp}`, v.q, body, renderPanel), body]) };
+  }
+  // 批准卡里的一项:名称一行,数值在下面次要色一行;more 只有详情的表里才写
+  const apEls = (l, more) => [mkEl('span', 'an', [l.name]), ...[l.value, ...(more ? l.more : [])].filter(Boolean).map(t => mkEl('span', 'av', [t]))];
   /* ROWS END */
   let alarmFloor = 0, lastPaused = '';   // 解除暂停的时间:之前的报警不再显示
   function renderPanel() {
@@ -9044,7 +9195,7 @@
       if (/^(商品列表不在 Buy now|30 秒内找不到商品列表|商品列表一直加载不出来|商品列表出错了)/.test(txt) || (txt.startsWith('✋') && !S.modalNoted) || (/Giveaway 面板开着/.test(txt) && !gwPanel())) continue;
       if (txt.startsWith('🙋')) continue;   // 要你批准的:下面的问题框里有
       warns.push(`${e.t} ${txt}`);
-      alarmed = true;
+      alarmed = !(warnView(txt, false) || {}).off;   // 灰点的报警(勾选的 Giveaway 都发完了)不是出错:外框也不描黄
       break;   // 只显示最近的一条
     }
     const why = ui.$('#why');
@@ -9078,7 +9229,7 @@
       if (c.title !== p.title) { c.title = p.title; c.t.textContent = p.title; c.t.title = p.title; }
       const label = stateLabel(p);
       if (c.label !== label) { c.label = label; c.s.innerHTML = label; }
-      const right = `R${p.round ?? '-'} · 续${p.restarts}`;
+      const right = `${p.round == null ? '' : `R${p.round} · `}续开 ${p.restarts}`;
       if (c.right !== right) { c.right = right; c.n.textContent = right; }
     }
     // 0.10.0:行按 Buy now 列表的顺序排(主播调了顺序也跟着变)。只挪位置不对的行;不在列表里的留在后面(隐藏着)
@@ -9096,7 +9247,7 @@
       let firstSeen = false;
       for (const r of tbl.rows) { const f = !firstSeen && r.style.display !== 'none'; r.classList.toggle('first', f); if (f) firstSeen = true; }
     }
-    ui.$('#pcount').innerHTML = curLang() === 'en' ? (shown ? `${shown} · ${live} live${stopped ? ` · <b class="warn">${stopped} stopped</b>` : ''}` : '') : shown ? `${shown} 个 · 进行中 ${live}${stopped ? ` · <b class="warn">已停 ${stopped}</b>` : ''}` : '';   // 只有数字,innerHTML 安全(0.11.0:英文的词序不一样,单独一支)
+    ui.$('#pcount').innerHTML = curLang() === 'en' ? (shown ? `${shown} · ${live} live${stopped ? ` · <b class="warn">${stopped} stopped</b>` : ''}` : '') : shown ? `${shown} 个 · 进行中 ${live}${stopped ? ` · <b class="warn">已停止 ${stopped}</b>` : ''}` : '';   // 只有数字,innerHTML 安全(0.11.0:英文的词序不一样,单独一支)
     // 0.10.0:加载全部商品(没在运行时):列表后面还有页 → 「已加载 30/59」+「加载全部商品」;在翻 → 「已加载 45/59…」+「取消」
     const la = S.loadAll, lab = ui.$('#loadAll');
     lab.hidden = !(la || (idle && listMore()));
@@ -9160,43 +9311,44 @@
   function renderApprovals() {
     const list = [...asks.values()].filter(a => !apValid(a.fp));
     const box = ui.$('#ask'), askSig = JSON.stringify(list.map(a => [a.fp, a.detail]));
-    if (box.dataset.sig !== askSig) {   // 没变就不重画(免得点按钮时被打断)
-      box.dataset.sig = askSig;
-      box.textContent = '';
+    drawBy(box, askSig, () => {   // 没变就不重画(免得点按钮时被打断)
       ui.askFps = list.map(a => a.fp);
       list.forEach((a, i) => {
         const it = document.createElement('div'); it.className = 'it';
-        const h = document.createElement('div'); h.className = 'h'; h.textContent = zhEn(`要你批准:${apLabel(a)}`, `Approval needed: ${apLabel(a)}`);   // 0.11.5:名字换成大白话;下面 a.detail(批准的内容)照旧默认可见。标题前的 🙋 换成样式里画的黄灯(.ask .h::before);日志那句照旧带 🙋
-        const dt = document.createElement('div'); dt.className = 'dt'; dt.textContent = a.detail;   // 页面上的字,只用 textContent
+        const v = askEls(a);   // 页面上的字,只当文字放进去;黄灯是样式里画的(.ask .h::before)。日志那句照旧带 🙋
         const bs = document.createElement('div'); bs.className = 'btns';
         bs.innerHTML = curLang() === 'en' ? `<button class="tint" data-i="${i}" data-ok="1">Approve</button><button class="tint gray" data-i="${i}" data-ok="0">Don’t Approve</button>` : `<button class="tint" data-i="${i}" data-ok="1">批准</button><button class="tint gray" data-i="${i}" data-ok="0">不批准</button>`;
-        it.append(h, dt, bs);
+        it.append(...v.top, bs, ...(v.dt ? [v.dt] : []));
         box.appendChild(it);
       });
-    }
+      const keep = new Set(list.map(a => `ask:${a.fp}`));
+      for (const k of [...dtlOpen]) if (k.startsWith('ask:') && !keep.has(k)) dtlOpen.delete(k);   // 问题答完或撤了,展开也忘掉
+    });
     const plan = apPlan(), need = plan.filter(x => !x.ok), ok = plan.filter(x => x.ok);
     ui.$('#apAll').disabled = !need.length;
-    // 0.11.5:批准区三种样子。M = 「今天都批准」这一下会批的项数(approveToday 批的就是 apPlan 里所有还没批准的 = need);问题框在问的时候不显示这个按钮
+    // 0.11.5:批准区三种样子。M = 「全部批准」这一下会批的项数(approveToday 批的就是 apPlan 里所有还没批准的 = need);问题框在问的时候不显示这个按钮
     const asked = need.filter(x => x.asked), rest = need.filter(x => !x.asked), M = need.length, aTxt = (el, t) => { if (el.textContent !== t) el.textContent = t; };
-    aTxt(ui.$('#apSumT'), asked.length ? zhEn(`上面有 ${asked.length} 件事等你回答`, `${asked.length} ${asked.length === 1 ? 'thing is' : 'things are'} waiting for your answer above`)
-      : M ? zhEn(`有 ${M} 件事还没批准`, `${M} ${M === 1 ? 'thing' : 'things'} not approved yet`) : ok.length ? zhEn('今天要它做的事都批准了', 'Everything it needs to do today is approved') : '');
+    aTxt(ui.$('#apSumT'), asked.length ? zhEn(`上方 ${asked.length} 项待批准`, `${asked.length} awaiting approval above`)
+      : M ? zhEn(`${M} 项待批准`, `${M} awaiting approval`) : ok.length ? zhEn('已全部批准', 'All approved') : '');
     ui.$('#apSum').classList.toggle('need', M > 0);
     ui.$('#apDot').className = 'dot ' + (M ? 'need' : 'ok');
-    ui.$('#apAll').hidden = !(M > 0 && !asked.length);
-    aTxt(ui.$('#apAll'), zhEn(`今天都批准(共 ${M} 项)`, `Approve All for Today (${M})`));
+    ui.$('#apAll').hidden = ui.$('#apTil').hidden = !(M > 0 && !asked.length);
+    aTxt(ui.$('#apAll'), zhEn('全部批准', 'Approve All'));
+    aTxt(ui.$('#apTil'), zhEn('有效至早上 6 点', 'Valid until 6 AM'));
     { const nb = ui.$('#apNeed'), names = rest.map(x => apLabel(x)), key = JSON.stringify([rest.map(x => x.fp), names]);   // 还没批准的(问题框里正在问的除外)直接列出来,不收起
-      if (nb.dataset.key !== key) { nb.dataset.key = key; nb.textContent = ''; rest.forEach((x, i) => { const r = document.createElement('div'); r.className = 'apit'; r.innerHTML = '<span class="dot need"></span><span class="t"></span>'; r.querySelector('.t').textContent = names[i]; r.title = x.desc; nb.appendChild(r); }); } }
-    if (ui.apTipCold !== S.cold.on) {   // 「今天都批准」的说明:开关开着、关着现在是同一句(只在开关变的时候写,免得和英文翻译抢)
+      if (nb.dataset.key !== key) { nb.dataset.key = key; nb.textContent = ''; rest.forEach((x, i) => { const r = document.createElement('div'); r.className = 'apit'; r.innerHTML = '<span class="dot need"></span><span class="t"></span>'; r.querySelector('.t').append(...apEls(names[i])); r.title = `${names[i].name} ${names[i].value}`; nb.appendChild(r); }); } }
+    if (ui.apTipCold !== S.cold.on) {   // 「全部批准」的说明:开关开着、关着现在是同一句(只在开关变的时候写,免得和英文翻译抢)
       ui.apTipCold = S.cold.on;
       ui.$('#apAll').title = '一次批准下面这些。批准后在「详情」里看什么时候失效';
     }
-    ui.$('#apNote').textContent = need.length ? `${need.length} 项没批准` : ok.length ? `都批准了 · ${untilText(Math.min(...ok.map(x => x.until)))} 失效` : '';
-    const hint = ui.$('#apHint'), acct = acctNow();
-    hint.textContent = acct ? `换号、早上 6 点失效 · 账号 ${acctShort(acct)}` : '读不到登录的账号:现在批准不绑账号,换号不会自动作废';
+    const hint = ui.$('#apHint'), acct = acctNow(), last4 = acct ? acctShort(acct) : '';
+    aTxt(ui.$('#apNote'), [need.length ? zhEn(`${need.length} 项待批准`, `${need.length} awaiting approval`) : ok.length ? zhEn(`有效至 ${untilShow(Math.min(...ok.map(x => x.until)))}`, `Valid until ${untilShow(Math.min(...ok.map(x => x.until)))}`) : '',
+      acct ? zhEn('批准在早上 6 点或更换账号后失效。', 'Approvals end at 6 AM or when the account changes.') : zhEn('在能读取账号的标签页里批准。', 'Approve in a tab that can read the account if you can.')].filter(Boolean).join('\n'));
+    aTxt(hint, !acct ? zhEn('账号:无法读取,批准不会随换号失效', 'Account: Can’t read it. Approvals stay after a switch') : last4 === '读不到' ? zhEn('账号:无法读取', 'Account: Can’t read') : zhEn(`账号:${last4}`, `Account: ${last4}`));   // acctShort 的「读不到」还写进日志,只在这里换
     hint.classList.toggle('warn', !acct);
-    { const open = !ui.$('#apBox').hidden, more = ui.$('#apMore');   // 详情默认收起、不记;读不到账号时那句橙色警告不收起,直接显示在这一行下面
+    { const open = !ui.$('#apBox').hidden, more = ui.$('#apMore'), name = zhEn('详情:批准', 'Details: Approvals');   // 详情默认收起、不记;字不变,只转箭头。读不到账号时那句黄字不收起,直接显示在这一行下面
       ui.$('#apHintRow').hidden = !(!acct || open);
-      more.setAttribute('aria-expanded', String(open)); aTxt(more, open ? zhEn('收起', 'Hide') : zhEn('详情', 'Details')); }
+      more.setAttribute('aria-expanded', String(open)); aTxt(more, zhEn('详情', 'Details')); if (more.getAttribute('aria-label') !== name) more.setAttribute('aria-label', name); }
     hint.title = acct ? '批准只对这个账号有效,换了账号要重新批准'
       : '这个标签页读不到账号。最好到读得到账号的标签页里批准';
     const tbl = ui.$('#apTbl'), sig = JSON.stringify(plan.map(x => [x.fp, x.ok, x.until, x.asked]));
@@ -9206,10 +9358,10 @@
     for (const x of plan) {
       const r = document.createElement('tr');
       r.innerHTML = `<td><span class="dot ${x.ok ? 'ok' : 'need'}"></span></td><td class="t"></td><td class="r"></td>`;
-      r.querySelector('.t').textContent = apLabel(x);   // 0.11.5:大白话名字;原来的 x.desc 留在鼠标提示里
+      r.querySelector('.t').append(...apEls(apLabel(x), true));   // 原来的 x.desc 留在鼠标提示里
       r.querySelector('.t').title = x.ok ? `${x.desc}\n${curLang() === 'en' ? hhmmss(new Date(x.at)) : new Date(x.at).toLocaleTimeString()} 批准,${untilText(x.until)}失效` : x.desc;
       const rc = r.querySelector('.r');
-      rc.textContent = x.ok ? `到${untilText(x.until)}` : zhEn('还没批准', 'Not approved yet');   // 0.11.5:表里「还没批准」只有这一种说法(被问着的那行照旧橙色粗体)
+      rc.textContent = x.ok ? zhEn(`至 ${untilShow(x.until)}`, `Until ${untilShow(x.until)}`) : zhEn('待批准', 'Awaiting approval');   // 没批准的只有这一种说法(被问着的那行照旧橙色粗体)
       rc.classList.toggle('need', !x.ok && x.asked);
       tbl.appendChild(r);
     }
@@ -9236,7 +9388,7 @@
     try {
       const ATTRS = ['title', 'aria-label', 'placeholder'];
       const OPTS = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS };
-      const SKIP = 'style,#log,#lang,#why,#clk';     // 整棵不碰(#why、#clk 画的时候就按语言写好了)
+      const SKIP = 'style,#log,#lang,#why,#clk,#ask';     // 整棵不碰(#why、#clk、#ask 画的时候就按语言写好了)
       const RAW_TEXT = '#tbl td.t,#gwTbl td.t';      // 这两格里直接放的字 = 商品名 / Giveaway 名字(页面上的),原样
       const RAW_ATTR = '#tbl td.t';                  // 商品名那格的 title = 商品名
       // 例外:Giveaway 名字那格里,读不到名字时放的是脚本自己的替代名「(没有名字 <activity_id>)」(gwName),不是页面上的字,要换;

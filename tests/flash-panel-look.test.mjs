@@ -143,7 +143,7 @@ test("最小化以后只剩标题条，标题条固定 42px 高〔改坏：.hd �
 
 test("模板里的 id 一个不少（脚本、闪购助手后台、测试都按 id 找）〔改坏：把 id=\"run\" 改掉〕", () => {
   const ids = [...TEMPLATE.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]).sort();
-  const want = ["apAll", "apBox", "apCard", "apClear", "apDot", "apHint", "apHintRow", "apMore", "apNeed", "apNote", "apSum", "apSumT", "apTbl", "ask", "c_allRounds", "c_countdownSec",
+  const want = ["apAll", "apBox", "apCard", "apClear", "apDot", "apHint", "apHintRow", "apMore", "apNeed", "apNote", "apSum", "apSumT", "apTbl", "apTil", "ask", "c_allRounds", "c_countdownSec",
     "c_def", "c_durationMin", "c_intervalSec", "c_msg", "c_perRound", "c_reset", "c_tmp", "cfgBox", "cfgEdit", "cfgSum", "clk", "cold", "coldAll", "coldAllN", "coldAllOff", "coldAllOn",
     "coldSt", "cutBox", "cutClr", "cutEdit", "cutIn", "cutMsg", "cutSet", "cutSum", "gwOn", "gwRead", "gwSt", "gwTbl", "home", "jos", "laNote", "lang", "leader", "leaderMsg",
     "leaderNote", "loadAll", "log", "min", "mode", "pcount", "run", "st", "tbl", "topnDec", "topnInc", "topnV", "why"].sort();
@@ -288,7 +288,7 @@ test("英文表 C9–C18：按钮、标题、设置行名是 Title Case，弯撇
     "重新设置用": "Re-Setup Values", "临时使用": "Use for Now", "保存为默认": "Save as Default", "截止时间": "Cut-Off Time", "不批准": "Don’t Approve" };
   for (const [zh, en] of Object.entries(want)) assert.equal(toEn(zh), en, zh);
   assert.equal(toEn("闪购"), "Auto-restart", "面板标题照旧");
-  assert.ok(fnBody("renderApprovals").includes("`Approve All for Today (${M})`"));
+  assert.ok(fnBody("renderApprovals").includes("zhEn('全部批准', 'Approve All')"));
   // 引用按钮名的整句跟着改（合并单 2c：和按钮上的字大小写一致）
   assert.equal(toEn("列表还没读到:点「读取列表」,或者自己打开一次 Giveaway 面板"), 'List not read yet: click "Read List" or open the Giveaway panel once yourself');
   assert.equal(toEn("⏰ 已清除截止时间"), "⏰ Cut-Off Time cleared");
@@ -307,7 +307,7 @@ test("英文表 C9–C18：按钮、标题、设置行名是 Title Case，弯撇
 
 test("C8：问题框标题去掉 🙋（灯画在样式里），切英文时照样翻；日志那句带 🙋 的一字不变〔改坏：把正则改回只认带 🙋 的〕", () => {
   const body = fnBody("renderApprovals");
-  assert.ok(body.includes("zhEn(`要你批准:${apLabel(a)}`, `Approval needed: ${apLabel(a)}`)"), "标题还带着 🙋 或者字变了");
+  assert.ok(body.includes("const v = askEls(a);") && SRC.includes("mkEl('div', 'h', [v.q])"), "问题框的标题不是直接写问题了（字逐句钉在 flash-panel-warn.test.mjs）");
   assert.ok(!/🙋/.test(body.split("\n").filter(l => !l.trim().startsWith("//")).map(l => l.replace(/\/\/.*$/, "")).join("\n")), "renderApprovals 里还画 🙋");
   assert.equal(toEn("要你批准:自动点 Start"), `Approval needed: ${toEn("自动点 Start")}`, "不带 🙋 的标题切英文时翻不出来");
   assert.equal(toEn("🙋 要你批准:自动点 Start"), `🙋 Approval needed: ${toEn("自动点 Start")}`, "带 🙋 的照旧翻成带 🙋 的");
@@ -599,9 +599,9 @@ test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：
 });
 
 const FINGERPRINT = {
-  renderPanel: "a31fc5f72cd72d6e0a8e81ba9687727e1572790a43896ae4132057c67e86b47f",
+  renderPanel: "59f13bb8c79117e6f8d75b5e6ac6662a9e793964e1dc80a49b19910676028971",
   renderGiveaway: "76d8a3a757878e2a3de01e89174f8f18523784ace6094070666c463403a8f7d3",
-  renderApprovals: "a57777ff8ac102e46e06cdca9fab1163b3e9412acf0595abda58ab368a226205",
+  renderApprovals: "cf21ff27ceced10d656313232b33ef7cc4f7e1fe50312ce643bdb6b21d54cc5c",
 };
 test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPanel、renderGiveaway、renderApprovals）全文指纹不变〔改坏：删掉 renderPanel 里 jos.disabled 那一行〕", () => {
   for (const [fn, want] of Object.entries(FINGERPRINT)) {
@@ -613,7 +613,7 @@ test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPan
 // 面板的 HTML 模板（`</style>` 到 `` `; ``）整段钉指纹：模板里的 id 全不全、按钮次序、有没有 disabled、输入框的上下限，
 // 光靠别的测试查「id 都在」「批准在前」抓不全（把问题框挪到「停止」上面、给「停止」加 disabled 都能绿）。
 // 指纹取自合并副本 ui/v1-merge 的 a9ba697（第一段并完的头；模板在这个提交上和第四步的 064773e 一样）。
-const TEMPLATE_FINGERPRINT = "db359467dc391f399aac697a7c1ae100ec55db3dd1a322a4b0e583711217c230";
+const TEMPLATE_FINGERPRINT = "7676e7c1054238b333776e2e61f77b50df1580555db8713a7d6556ab83364434";
 test("面板的 HTML 模板整段指纹不变〔改坏：给 #run 加 disabled，或把 #ask 挪到 #run 上面〕", () => {
   const got = createHash("sha256").update(TEMPLATE).digest("hex");
   assert.equal(got, TEMPLATE_FINGERPRINT, `面板的 HTML 模板改了。它决定面板上有哪些按钮、勾选框、输入框，按什么次序摆、能不能点。改了这里要重跑闪购对照和假页面点击，再更新指纹（新的是 ${got}）`);

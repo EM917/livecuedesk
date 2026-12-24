@@ -81,9 +81,9 @@ The measurements, tables and caveats are in
 
 ## Where caption text goes
 
-*This section moved from the README (Translation engines, Privacy). The text is unchanged.*
+*This section moved from the README (Translation engines, Privacy). The text is unchanged except for the first line.*
 
-Captions for Spanish streams are what the app is tuned and tested on; other spoken languages can be picked in the Spoken language menu.
+The app is mainly tuned and tested on Spanish streams translated into Chinese; other spoken languages can be picked in the Spoken language menu.
 
 Automatic checks whether Ollama on your computer has Hy-MT2 1.8B, then TranslateGemma, and uses Google's free endpoint if it finds neither. It never picks the 7B model.
 
@@ -248,14 +248,18 @@ be more correct. Details are in
 
 During a stream, when the numbers in the original and the translation don't
 match (2 boxes became 3, or `70% de descuento` became 30% off), the caption is
-marked **Numbers may be off · check the original**. The translation still
+marked **Numbers may not match · check the original**. The translation still
 appears as is and is never changed or blocked. If you click Retranslate and the
 new translation matches, the mark goes away. No mark doesn't mean every number
 is right: it can't see a number that was left out, two numbers that were
 swapped, or a wrong unit or meaning when the number itself is unchanged. The
 mark appears only in the main window, not on phones or in the Floating Window.
 
-Known limits of the number check, all rare in real streams:
+Three other places are stricter. A retranslation whose numbers still don't match is not used, and the previous version
+stays. A viewer comment whose translated numbers don't match shows only the original. The caption quoted in an alert is
+translated once more with the regular engine, and that second version is shown without another check.
+
+Known limits of the number check, all rare in the Spanish streams we tried:
 
 - It misses a wrong last digit in a price or height written out in Chinese when
   the original ends in 0: 9.90 became 九块九毛九, or 1.60 became 一米六五.
@@ -270,6 +274,7 @@ Known limits of the number check, all rare in real streams:
   says it in words (`a las 7.30` became "half past seven" or `siete y media`),
   when nothing near the number says it is a time (`Hoy 8.30 en vivo`), or when
   a 24-hour time is phrased in a less common way (`Hoy de 20 a 22 horas`).
+- It can mark a correct weight when the translation uses jin, a Chinese unit of half a kilo (`10 kilos` became 二十斤).
 
 Scanning a session's captions by eye to find mistranslations is slow and will
 miss things. `tools/retranslate_audit.py` re-translates a session with the

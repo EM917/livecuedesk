@@ -20,6 +20,10 @@ You need an Anthropic API key, the same one the Claude translation engine uses. 
 sends nothing. The button does not work while a stream is running. It comes back when the
 stream ends.
 
+You enter the key under **Captions → Translation Engine**, and saving it there also switches caption translation to
+Claude. From then on, the captions and viewer comments of your streams are sent to Anthropic. If you don't want that,
+switch the engine back after you save the key.
+
 ## What the app checks
 
 Claude picks the lines. The app then compares each entry with its own record and hides what does not match:
@@ -37,7 +41,7 @@ The page shows how many entries were hidden. Products with the same name are mer
 ## What it cannot check
 
 - **Whether a price belongs to a product.** Claude decides that. Read the quote and the time before you rely on it.
-- **Whether the captions are right.** Prices are marked "Heard" because speech recognition can mishear a number.
+- **Whether the captions are right.** Prices are marked "Price heard" because speech recognition can mishear a number.
 - **Whether anything is missing.** The list can leave out products.
 
 The checks have been tested against made-up sessions and a stand-in for the Anthropic service. How well Claude picks
@@ -46,5 +50,9 @@ products from a real stream has not been measured.
 ## Where it is saved
 
 The list is saved as `goods-session-….json` in the `transcripts` folder. Opening the session again shows the saved
-list and sends nothing. **Make Again** sends the captions again and replaces the list, unless the new one covers less of
-the session than the old one.
+list and sends nothing. **Make List Again** sends the captions again, is billed again, and replaces the list, unless the
+new one covers less of the session than the old one.
+
+Deleting audit logs under **Storage** does not delete this file. Once a session's audit log is gone, the session no
+longer appears in Session Recap, so the page can't open its list either. To delete a list, delete its file in the
+`transcripts` folder.

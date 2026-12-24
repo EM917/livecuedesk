@@ -243,7 +243,7 @@ MOVED = [
     ("docs/flash-sale-guide.zh-CN.md", "FlashSaleHelper/"), ("docs/flash-sale-guide.zh-CN.md", "300 次"),
     ("docs/flash-sale-guide.zh-CN.md", "远程调试端口"),
     ("docs/translation-engines.md", "If it finds none"), ("docs/translation-engines.md", "tuned and tested"),
-    ("docs/translation-engines.zh-CN.md", "查不到"), ("docs/translation-engines.zh-CN.md", "主要按西语直播调过"),
+    ("docs/translation-engines.zh-CN.md", "查不到"), ("docs/translation-engines.zh-CN.md", "主要按西语直播译成中文调过"),
     ("docs/comment-review.md", "up to 8"), ("docs/comment-review.zh-CN.md", "8 条"),
     ("docs/architecture/mermaid.md", "assets/audio-chain.en.svg"), ("docs/architecture/mermaid.md", "Startup Check"),
     ("docs/architecture/mermaid.zh-CN.md", "assets/audio-chain.zh.svg"), ("docs/architecture/mermaid.zh-CN.md", "启动自检"),

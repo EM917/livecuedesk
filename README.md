@@ -12,9 +12,9 @@
 
 <p align="center">English | <a href="README.zh-CN.md">中文</a></p>
 
-<p align="center"><img src="assets/demo.en.gif" width="760" alt="Demo: each Spanish line with its English translation under it"></p>
+<p align="center"><img src="assets/demo.en.gif" width="760" alt="Demo: each English translation with the original Spanish line under it"></p>
 
-LiveCueDesk is a desktop app for following TikTok LIVE streams in a language you don't speak. Paste a live link, click Start, and each line the streamer says appears in the app with its translation under it. Every line is saved on your computer with its time, so you can go back and check the original words. Speech recognition runs on your computer. Translation can too. So far it has been tuned and tested mainly on Spanish streams.
+LiveCueDesk is a desktop app for following TikTok LIVE streams in a language you don't speak. Paste a live link, click Start, and each line the streamer says appears in the app as a translation with the original words under it. Every line is saved on your computer with its time, so you can go back and check the original words. Speech recognition runs on your computer. Translation can too. So far it has been tuned and tested mainly on Spanish streams translated into Chinese.
 
 It also:
 
@@ -126,7 +126,7 @@ For the panel, approvals and troubleshooting, see [the flash-sale guide](docs/fl
 
 ## Privacy
 
-- Transcripts and recognition audio clips are saved on your computer. The app does not upload the files. If you click Make Product List, the original captions of that session are sent to Anthropic, without the audio, the comments or the streamer's account name.
+- Transcripts and recognition audio clips are saved on your computer. The app does not upload the files. If you click Make Product List, the original captions of that session are sent to Anthropic, without the audio, the comments or the streamer's account name. Names the streamer says out loud are in the captions, so they are sent too.
 - Viewer comments come from TikTok through TikTokLive, which signs its connection through the third-party Euler Stream service.
 - The app also contacts TikTok for the stream and GitHub to check for updates, and downloads software and models from PyPI, Hugging Face, GitHub and ollama.com.
 - While Phone Viewing is on, the app opens a port on your local network, and closes it when sharing stops. Phones cannot see settings, file paths or the stream address.

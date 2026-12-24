@@ -215,3 +215,28 @@ def test_the_screen_wording_does_not_reach_the_audit_or_the_terminal(lookups, mo
     assert logged == [str(resolver._NOT_ENDED)]
     assert "[错误] " + str(resolver._NOT_ENDED) in capsys.readouterr().out
     rule8_clean(err["detail"])
+
+
+@pytest.mark.parametrize("ui,basis", [
+    (resolver._PAGE_ENDED_UI, "依据：直播页显示本场直播已结束。"),
+    (resolver._API_ENDED_UI, "依据：TikTok 接口显示本场直播已结束。"),
+])
+def test_a_streamer_who_is_not_live_is_grey_and_other_failures_are_not(lookups, monkeypatch, ui, basis):
+    """主播没在播不是程序出错：状态照旧是 error，只多带一个 tone=info 让横幅的灯画灰；别的失败不带 tone。"""
+    p, server, _script = lookups
+    p.args.cookies_browser = "auto"
+
+    def run_with(kind, shown):
+        async def fail(url, cookies=None, cookies_browser="auto", trace=None):
+            raise ResolveError("原句", kind=kind, ui=shown)
+
+        monkeypatch.setattr(resolver, "resolve_stream_url", fail)
+        p._session_state = p._new_session_state(None)
+        asyncio.run(p._run_session(ROOM))
+        return [m for m in statuses(server) if m["state"] == "error"][-1]
+
+    err = run_with("offline", ui)
+    assert err["tone"] == "info" and str(err["detail"]) == "主播未在直播\n" + basis
+    assert en(err["detail"]).startswith("Streamer not live\nSource: ")
+    rule8_clean(err["detail"])
+    assert "tone" not in run_with("not_found", resolver._YTDLP_UI["not_found"])

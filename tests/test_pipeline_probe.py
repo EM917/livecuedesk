@@ -108,7 +108,7 @@ def test_the_second_failure_in_a_row_waits_20_hours_and_shows_the_banner_when_id
     assert st["streak"] == 2 and st["next_at"] == NOW + 1800 + 20 * H
     item = shown(server)
     assert item and item["level"] == "warn"
-    assert " 检查时，TikTok 没有正常回应（" in item["text"] and "HTTP 500" in item["text"] and "回话里少了 status_code" in item["text"]
+    assert item["text"].startswith("TikTok 接口检查未通过\n检查时间：") and "HTTP 500" in item["text"] and "回话里少了 status_code" in item["text"]
     assert "开始翻译" in item["text"]
     assert st["runs"]["n"] == 2
 
@@ -296,12 +296,13 @@ def test_the_text_is_a_pair_with_observations_only(rig):
         assert part in zh
     for part in ("Couldn’t connect to webcast.tiktok.com", "HTTP 502", "The reply wasn’t JSON",
                  "The reply was missing statusCode", "The reply’s structure differs from last time (missing data,x)",
-                 "No reply in time", "click Start once"):
+                 "No reply in time", "Click Start once"):
         assert part in en
     assert not re.search(r"[一-鿿]", en)
     assert not rules.ZH_LABELS.search(zh) and not rules.ZH_CAUSAL.search(zh)
     assert not rules.EN_LABELS.search(en) and not rules.EN_CAUSAL.search(en)
-    assert re.match(r"\d\d-\d\d \d\d:\d\d 检查时", zh) and re.match(r"At the \d\d-\d\d \d\d:\d\d check", en)
+    assert re.match(r"TikTok 接口检查未通过\n检查时间：\d\d-\d\d \d\d:\d\d。结果：", zh)
+    assert re.match(r"TikTok check didn’t pass\nChecked at \d\d-\d\d \d\d:\d\d\. Result: ", en)
 
 
 # ---- 日志 --------------------------------------------------------------------------------------

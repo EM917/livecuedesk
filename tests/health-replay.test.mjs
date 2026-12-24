@@ -90,3 +90,28 @@ test("停止、下播、出错之后晚到的 health 不揭开（服务端也不
     assert.equal(bar(page).shown, false, state + "：这一场已经结束");
   }
 });
+
+test("带详情的 health：只露主行，点「详情」展开；秒数变了照旧展开着，追上以后再落后是收着的", () => {
+  const page = loadDesktop({ lang: "zh" });
+  hello(page);
+  const say = (sec) => page.push({ type: "health", level: "degraded", backlog_sec: sec,
+    text: "语音识别：延迟 " + sec + " 秒 · 可能丢弃声音\n识别仍在继续，违禁词报警将延后。\n" +
+          "积压超过 60 秒后，最早的声音将被丢弃，不检测违禁词。" });
+  const btn = () => page.el("health-bar").querySelectorAll(".banner-more")[0];
+  const rest = () => page.el("health-bar").querySelectorAll(".incident-rest")[0];
+  say(35);
+  assert.equal(btn().textContent, "详情");
+  assert.equal(btn().getAttribute("aria-label"), "详情：语音识别：延迟 35 秒 · 可能丢弃声音");
+  assert.equal(btn().getAttribute("aria-expanded"), "false");
+  assert.equal(rest().textContent, "识别仍在继续，违禁词报警将延后。\n积压超过 60 秒后，最早的声音将被丢弃，不检测违禁词。");
+  assert.ok(rest().classList.contains("hidden"));
+  btn().click();
+  assert.ok(!rest().classList.contains("hidden"));
+  say(41);
+  assert.equal(btn().getAttribute("aria-expanded"), "true", "只是秒数变了");
+  page.push({ type: "health", level: "ok", backlog_sec: 0, text: "✅ 识别已追上，检测恢复正常" });
+  say(38);
+  assert.equal(btn().getAttribute("aria-expanded"), "false", "追上过：新的一次从收着开始");
+  page.push(Object.assign({ type: "health" }, LAGGING));       // 只有一行的没有按钮
+  assert.equal(page.el("health-bar").querySelectorAll(".banner-more").length, 0);
+});

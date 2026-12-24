@@ -569,11 +569,9 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   gap: 6px 12px;
 }
 .update-bar a { color: var(--text-2); text-decoration: underline; font-size: var(--fs-footnote); }
-/* 直播中点「一键更新」的确认文案能长到约 320px（「再点一次确认更新：更新期间
-   监听暂停，更新完自动恢复」），而 .btn 全站默认 white-space:nowrap + 固定
-   高度——窗口窄于约 560px（最小可缩到 420px）时这句话会被裁掉而不是折行，
-   偏偏它在说「监听会暂停」，被裁掉不是小事。只放开这一个按钮的折行，
-   高度改 min-height 让两行文字撑得开（engineer.md #9） */
+/* 直播中点「一键更新」后等第二次点：监听会暂停写在主行（app.js paintUpdateText），按钮只写「确认更新」，
+   灯转黄。条里的按钮放开折行、高度用 min-height：窄窗口（最小 420px）时字折行、不被裁掉（engineer.md #9） */
+.update-bar.armed.cond-head::before { background: var(--attention); box-shadow: none; }
 .update-bar .btn.primary {
   height: auto; min-height: var(--h-small); padding: 4px 10px;
   font-size: var(--fs-footnote); white-space: normal; text-align: center; line-height: 1.4;
@@ -585,6 +583,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   flex-basis: 100%; margin: 0;
   font-size: var(--fs-footnote); line-height: 1.5; color: var(--label-2);
 }
+#migrate-detail { flex-basis: 100%; margin-top: 0; }   /* 「迁移」那条的详情：另起一行 */
 
 /* ---------- 状态横幅 ----------
    出错的（没有 .info）是出问题的一条，普通提示（.info）是普通的一条；标题（第一句或冒号前那段）上色，正文照旧 --text */

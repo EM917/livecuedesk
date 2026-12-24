@@ -9,6 +9,7 @@ from app.resolver import (
     _check_media_url,
     _classify_ytdlp_error,
     _extract_stream_urls,
+    _ytdlp_ui,
 )
 
 
@@ -74,6 +75,37 @@ def test_each_kind_of_lookup_error_is_pinned_word_for_word(kind):
         said_en, en_detail = said_en.split("\nDetails: ", 1)
         assert zh_detail == en_detail == err
     assert said_zh == zh and said_en == english
+
+
+# 界面上显示的那一份（ResolveError.ui）：第一行主行，换行后是详情。上面那份进审计和终端，字不动
+_SHOWN = {
+    "offline": ("无法连接直播间\n直播不一定已结束。核对用户名，稍后重试。\n"
+                "浏览器中可以观看时，将直播间链接与 .flv 地址一起粘贴，以空格分隔。",
+                "Can’t connect to live stream\nThe stream may still be live. Check the username and try again "
+                "later.\nIf it plays in your browser, paste the live link and the .flv URL together, separated "
+                "by a space."),
+    "not_found": ("未找到直播间\n核对用户名，或在直播间中选择「分享 > 复制链接」后重新粘贴。",
+                  "Live stream not found\nCheck the username, or click Share > Copy link in the live stream and "
+                  "paste it again."),
+    "login": ("TikTok 返回需要登录\n在浏览器中登录 TikTok 后重试。已登录时，尝试其他直播间。",
+              "TikTok’s reply asks for a sign-in\nSign in to TikTok in your browser and try again. If you’re "
+              "already signed in, try another live stream."),
+    "network": ("无法连接 TikTok\n检查网络连接后重试。",
+                "Can’t reach TikTok\nCheck your network connection and try again."),
+    "unknown": ("无法连接直播间\n检查直播状态、网络连接和直播间链接后重试。",
+                "Can’t connect to live stream\nCheck that the streamer is live, your network is working and the "
+                "link is correct, then try again."),
+}
+
+
+@pytest.mark.parametrize("kind", sorted(_SHOWN))
+def test_each_kind_of_lookup_error_on_screen_is_pinned_word_for_word(kind):
+    err = _WORDS[kind][0]
+    zh, english = _SHOWN[kind]
+    if kind in ("login", "network", "unknown"):          # 和原句一样，后面接技术细节
+        zh, english = zh + "\n技术细节：" + err, english + "\nDetails: " + err
+    shown = _ytdlp_ui(kind, err)
+    assert i18n.text(shown, i18n.ZH) == zh and i18n.text(shown, i18n.EN) == english
 
 
 def test_the_network_message_says_only_that_tiktok_was_unreachable():

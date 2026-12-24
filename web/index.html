@@ -154,8 +154,11 @@
     <!-- 各条放在这一层里：展开时是它在里面滚，「另有 N 条 / 收起」在它外面（不跟着滚走） -->
     <div id="cond-list" class="cond-list">
       <div id="migrate-bar" class="update-bar hidden">
-        <span id="migrate-text" data-en="The glossary has streamer-specific entries left over from an old template.">词表里有旧模板遗留的主播专属条目</span>
-        <button id="migrate-btn" class="btn primary" data-en="Migrate Old Entries">迁移旧词表</button>
+        <span id="migrate-text"></span>
+        <button id="migrate-btn" class="btn primary" data-en="Move">迁移</button>
+        <button id="migrate-more" class="btn small dtl-btn dtl-word" type="button" aria-expanded="false" aria-controls="migrate-detail"
+                aria-label="详情：其他主播的条目" data-en-aria-label="Details: Other streamers’ entries" data-en="Details">详情</button>
+        <div id="migrate-detail" class="dtl-body hidden"><p data-en="These entries come from an old template in glossary.txt and affect other streamers’ translations.">这些条目来自旧模板，位于 glossary.txt，会影响其他主播的翻译。</p><p data-en="They move to each streamer’s own glossary (profiles/).">迁移后移至各主播的词表（profiles/）。</p></div>
       </div>
       <div id="update-bar" class="update-bar hidden">
         <span id="update-text" data-en="A new version is available">发现新版本</span>
@@ -266,20 +269,20 @@
            后面（#prev-caps-head 和之后的 .cap）。首页滚的是 #history；连接中、直播中 setStatus 只切这一整块的显隐 -->
       <!-- 播完的小结卡片（设计 R9）：本页看着从首页开起来、播上过的那一场，停了 / 下播 / 出错回到首页时才出，再开一场就收起；
            刷新页面后不补出，演示模式不出。五个数就是这一场「每场回顾」里的（recap_get 带这一场的 id，字和格式用 recap.js 的）；
-           等后端推来这一场的摘要（config.recap_summary）才要，不轮询，没到之前一行空心灯「正在整理这一场的概况…」，30 秒没来就收起。
+           等后端推来这一场的摘要（config.recap_summary）才要，不轮询，没到之前一行空心灯「整理中」，30 秒没来就收起。
            没有收尾记录的场次：缺的数写「—」，不写结束时间，下面照回顾的说法加一句。两个按钮只展开「记录与系统」里那一行并滚过去，
-           不发指令（「打开每场回顾」要的是这一场），断线时照样能点。逻辑见 app.js「播完的小结卡片」 -->
+           不发指令（「查看回顾」要的是这一场），断线时照样能点。逻辑见 app.js「播完的小结卡片」 -->
       <section id="last-summary" class="summary hidden" aria-labelledby="sum-title">
         <div class="sum-head">
           <span id="sum-title" class="sum-title" data-en="Latest Session">最近一场</span>
           <span id="sum-handle" class="sum-handle hidden"></span>
           <span id="sum-when" class="sum-when hidden"></span>
           <span class="sum-acts">
-            <button id="sum-open-transcript" class="btn sum-link" type="button" aria-controls="transcript-body" data-en="Open Transcript">打开字幕记录</button>
-            <button id="sum-open-recap" class="btn sum-link" type="button" aria-controls="recap-body" data-en="Open Session Recap" disabled>打开每场回顾</button>
+            <button id="sum-open-transcript" class="btn sum-link" type="button" aria-controls="transcript-body" data-en="Open Transcript">查看字幕</button>
+            <button id="sum-open-recap" class="btn sum-link" type="button" aria-controls="recap-body" data-en="Open Session Recap" disabled>查看回顾</button>
           </span>
         </div>
-        <div id="sum-wait" class="sum-wait" role="status"><span class="lamp" aria-hidden="true"></span><span data-en="Putting the summary together…">正在整理这一场的概况…</span></div>
+        <div id="sum-wait" class="sum-wait" role="status"><span class="lamp" aria-hidden="true"></span><span data-en="Preparing summary…">整理中</span></div>
         <!-- 五个数：名字在前（读屏先读名字），样式把数放到上面（style.css .summary .fig .v 的 order） -->
         <dl id="sum-figs" class="figs hidden">
           <div id="sum-fig-length" class="fig"><dt class="k" data-en="Length">时长</dt><dd id="sum-length" class="v"></dd></div>

@@ -651,7 +651,7 @@ def test_waiting_for_the_room_is_bounded_and_the_timeout_is_the_recorded_reason(
     monkeypatch.setattr(p, "_stream_session", fake_session)
     run(p._run_stream_inner(ROOM))
     assert len(probes) == 10                    # 10 分钟、每分钟一次
-    assert server.statuses[-1][0] == "ended" and "监听已停止" in server.statuses[-1][1]
+    assert server.statuses[-1][0] == "ended" and server.statuses[-1][1].startswith("监听：已停止 · ")
     assert_no_cause_labels([d for _, d in server.statuses])
     rows = audit_rows(tmp_path)
     assert of_type(rows, "host_wait")[-1]["outcome"] == "timeout"

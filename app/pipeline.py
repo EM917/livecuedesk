@@ -920,7 +920,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             pause = getattr(self, "_update_pause", None)
             if pause is not None:
                 await self._resume_after_update_failure(
-                    pause, L("更新过程中程序出错（{}）",
+                    pause, L("程序在更新期间出错（{}）",
                              "The app hit an error during the update ({})").format(
                         type(exc).__name__))
         finally:
@@ -1624,6 +1624,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 只数积压挤掉的段：识别出错没检测的段不是「积压超过 60 秒的旧音频」，另有出错提示
         asr_failed = getattr(telemetry, "audio_segments_asr_failed", 0) or 0
         dropped = max(0, (getattr(telemetry, "audio_segments_dropped", 0) or 0) - asr_failed)
+        shown = None        # 界面上另有写法的才给（第一行主行，换行后是详情）；text 进终端和审计，字不动
         if text is None:
             if level == "degraded":
                 # 以前这里一直写「仍在继续处理（不会漏掉这段音频）」，而积压过 60 秒 _put
@@ -1646,6 +1647,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                               "still processing. Once the backlog passes {:.0f} sec, the "
                               "oldest audio starts being dropped.")
                             .format(backlog_sec, AUDIO_BACKLOG_HARD_SEC))
+                    shown = L("语音识别：延迟 {:.0f} 秒 · 可能丢弃声音\n识别仍在继续，违禁词报警将延后。\n"
+                              "积压超过 {:.0f} 秒后，最早的声音将被丢弃，不检测违禁词。",
+                              "Speech Recognition: {:.0f} sec behind · Audio may be dropped\n"
+                              "Speech recognition is still running. Banned-term alerts are delayed.\n"
+                              "Past {:.0f} sec, the oldest audio is dropped and not checked for banned terms."
+                              ).format(backlog_sec, AUDIO_BACKLOG_HARD_SEC)
             elif level == "lagging":
                 text = L("⚠️ 识别开始落后（积压 {:.0f} 秒），报警会相应延迟",
                          "⚠️ Speech recognition is falling behind ({:.0f} sec backlog). "
@@ -1659,7 +1666,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         print("[健康] " + text)
         await self.server.broadcast({"type": "health", "level": level,
                                      "backlog_sec": round(backlog_sec, 1),
-                                     "text": text})
+                                     "text": text if shown is None else shown})
         if audit is not None and getattr(self, "_health_audited", None) != (audit, level, reason):
             self._health_audited = (audit, level, reason)
             audit.health(level, backlog_sec, reason=reason, text=text, dropped=dropped,
@@ -2038,9 +2045,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             print("[警告] 违禁词表为空，本场不会有任何报警")
             await self.server.broadcast({
                 "type": "notice",
-                "text": L("违禁词表为空，本场不会报警——编辑 banned_terms.txt 后重新开始",
-                          "The banned-term list is empty, so no alerts will be raised this "
-                          "session. Edit banned_terms.txt, then start again."),
+                "text": L("违禁词表无可用词条，不会报警\n编辑 banned_terms.txt 后重新开始。",
+                          "No usable banned terms. No alerts will show.\n"
+                          "Edit banned_terms.txt, then start again."),
             })
         # 弹幕后端抓取：只有 @主播名 / 直播间链接能反查出 unique_id，直接流
         # 地址（.m3u8/.flv 之类）没有主播身份，没法连 TikTok 的评论 WebSocket。
@@ -3707,11 +3714,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                            "waited_sec": int(round(waited))}
         else:
             await self.server.status(
-                "ended", L("{:.0f} 分钟内 TikTok 接口一直没有返回在播状态（最后一次：{}），"
-                           "监听已停止。可以点「开始翻译」重新开始。",
-                           "TikTok’s API didn’t report the stream as live for {0:.0f} min. "
-                           "Last check: {1}. Monitoring stopped. Click Start to start again."
-                           ).format(waited / 60, self._room_status_text(status)))
+                "ended", L("监听：已停止 · 未查到开播状态\n"
+                           "{:.0f} 分钟内 TikTok 未返回在播状态，最后一次：{}。\n"
+                           "点「开始翻译」可重新监听。",
+                           "Monitoring: Stopped · Stream not reported live\n"
+                           "TikTok didn’t report the stream as live for {:.0f} min. Last check: {}.\n"
+                           "Click Start to monitor again."
+                           ).format(waited / 60, self._room_status_text(status)), tone="fail")
             sess["end"] = {"reason": "host_wait_timeout", "status": status,
                            "waited_sec": int(round(waited))}
         print("[信息] 等房间恢复在播：{}".format(outcome))
@@ -3739,10 +3748,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 页面每条路径渲染成一行可复制的代码行。不从文字里认路径：conda、用户目录下的路径可能带空格。
             # 不复用 command：command 是可以原样照做的命令，路径不是。没有这个观察就不带这个键
             paths = _fda_paths(exc)
-            if paths:
-                await self.server.status("error", ui_text(exc), paths=paths)
-            else:
-                await self.server.status("error", ui_text(exc))
+            extra = {"paths": paths} if paths else {}
+            if exc.kind == "offline":           # 主播没在播，不是程序出错：横幅的灯画灰
+                extra["tone"] = "info"
+            await self.server.status("error", ui_text(exc), **extra)
             print("[错误] {}".format(exc))
             sess["end"] = {"reason": "resolve_error", "kind": exc.kind}
             return
@@ -5463,10 +5472,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if name:
             self._settings_notice_shown = True
             await self._incident("settings-corrupt", "warn",
-                                 L("设置文件损坏，已备份为 {}；翻译引擎和密钥需要重新填写",
-                                   "The settings file was damaged and was backed up as {}. "
-                                   "Choose the translation engine and enter the API key "
-                                   "again.")
+                                 L("设置文件损坏，需要重新配置\n重新选择翻译引擎并填写密钥。\n"
+                                   "原文件已备份为 {}。",
+                                   "Settings file damaged. Set up again.\n"
+                                   "Choose the translation engine and enter the API key again.\n"
+                                   "The old file was backed up as {}.")
                                  .format(name))
         elif getattr(self, "_settings_notice_shown", False) \
                 and "translator" in load_settings():
@@ -5484,11 +5494,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if problem and problem != shown:
             self._settings_unreadable_shown = problem
             await self._incident("settings-unreadable", "warn",
-                                 L("读不出设置文件 {}：{}。为了不盖掉里面原有的设置，在它能读出来之前，"
-                                   "改的设置都不会保存",
-                                   "Couldn’t read the settings file {}: {}. So that the settings "
-                                   "already in it aren’t overwritten, changes to settings won’t be "
-                                   "saved until it can be read.").format(*problem))
+                                 L("无法读取设置，更改不会保存\n"
+                                   "为避免覆盖原有设置，文件恢复可读前不会写入。原有设置未改动。\n"
+                                   "技术细节：{}：{}",
+                                   "Can’t read settings. Changes won’t be saved.\n"
+                                   "The app won’t write to the file until it can be read, so your existing "
+                                   "settings are untouched.\n"
+                                   "Details: {}: {}").format(*problem))
         elif not problem and shown:
             self._settings_unreadable_shown = None
             await self._incident("settings-unreadable", "clear")
@@ -5957,13 +5969,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if name == "google":
             # 不是本地引擎，字幕会发给 Google——合规工具的提示绝不能在
             # 「数据去哪了」这件事上含糊
-            note = L("DeepL 免费额度已用完，且本机没有可用的本地模型，"
-                     "已自动改用 Google 免费接口继续翻译——注意：字幕文本会"
-                     "发送给 Google。在 DeepL 升级/续费后重选 DeepL 即可回来。",
-                     "The DeepL free quota is used up, and no local model is available on this "
-                     "computer, so the app switched to Google (free) to keep translating. "
-                     "Captions are now sent to Google. After you upgrade or renew DeepL, "
-                     "choose DeepL again to switch back.")
+            note = L("DeepL 额度已用完，字幕将发送至 Google\n"
+                     "DeepL 免费额度已用完，本机没有可用的本地模型。\n"
+                     "DeepL 升级或续费后，停止监听并在「字幕 > 翻译引擎」中重新选择 DeepL。",
+                     "DeepL quota used up. Captions are sent to Google.\n"
+                     "The DeepL free quota is used up, and no local model is available on this computer.\n"
+                     "After you upgrade or renew DeepL, click Stop and choose DeepL again in "
+                     "Captions > Translation Engine.")
+            print("[警告] DeepL 免费额度已用完，且本机没有可用的本地模型，已自动改用 Google 免费接口继续翻译——"
+                  "注意：字幕文本会发送给 Google。在 DeepL 升级/续费后重选 DeepL 即可回来。")
         else:
             note = L("DeepL 免费额度已用完，本场已自动改用本地引擎（{}）继续"
                      "翻译。在 DeepL 升级/续费后重选 DeepL 即可回来。",
@@ -5971,7 +5985,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                      "engine ({}) to keep translating. After you upgrade or renew DeepL, "
                      "choose DeepL again to switch back."
                      ).format(name)
-        print("[警告] " + note)
+            print("[警告] " + note)
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})
         if name == "google":

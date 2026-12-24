@@ -139,7 +139,7 @@ def test_a_session_that_loses_the_network_and_gives_up_is_english(monkeypatch, t
     assert texts[-1] == ("This computer couldn’t reach www.tiktok.com for over 1 min. Monitoring "
                          "stopped. When the network is back, click Start to start again.")
     notices = [t for kind, _, t in english_ui(server.messages) if kind == "notice"]
-    assert notices == ["The banned-term list is empty, so no alerts will be raised this session. "
+    assert notices == ["No usable banned terms. No alerts will show.\n"
                        "Edit banned_terms.txt, then start again."]
     comments = [t for kind, _, t in english_ui(server.messages) if kind == "comment_source"]
     assert comments == ["Turned off with --no-comments"]
@@ -303,8 +303,8 @@ def test_a_damaged_settings_file_is_explained_in_english(monkeypatch, tmp_path):
     with i18n.use(EN):
         run(p._announce_settings_backup())
     assert incidents_en(server, "settings-corrupt") == [
-        "The settings file was damaged and was backed up as settings.json.bad-1. Choose the "
-        "translation engine and enter the API key again."]
+        "Settings file damaged. Set up again.\nChoose the translation engine and enter the API key "
+        "again.\nThe old file was backed up as settings.json.bad-1."]
 
 
 # ---- 健康提示：积压三档、识别卡住 --------------------------------------------------------------
@@ -326,8 +326,9 @@ def test_health_levels_and_a_stalled_recognition_call_are_english(monkeypatch, t
     health = [i18n.render(m["text"], EN) for m in server.messages if m["type"] == "health"]
     assert health == [
         "⚠️ Speech recognition is falling behind (12 sec backlog). Alerts will be delayed.",
-        "🔴 Detection degraded: recognition is 35 sec behind and still processing. Once the "
-        "backlog passes 60 sec, the oldest audio starts being dropped.",
+        "Speech Recognition: 35 sec behind · Audio may be dropped\n"
+        "Speech recognition is still running. Banned-term alerts are delayed.\n"
+        "Past 60 sec, the oldest audio is dropped and not checked for banned terms.",
         "🔴 Detection degraded: recognition is 70 sec behind. 1 audio segment older than 60 sec "
         "was dropped and wasn’t checked for banned terms.",
         "🔴 Detection degraded: recognition is 80 sec behind. 3 audio segments older than 60 sec "
@@ -337,6 +338,19 @@ def test_health_levels_and_a_stalled_recognition_call_are_english(monkeypatch, t
         "older than 60 sec will be dropped, so banned terms in it may be missed. Segments "
         "dropped this session: 2. If this lasts several minutes, quit and reopen the app. Stop "
         "and Start don’t reload the speech model."]
+
+
+def test_the_health_wording_on_screen_stays_out_of_the_audit_and_the_terminal(monkeypatch, tmp_path, capsys):
+    """快要丢声音那一档：页面显示短句加详情，审计和终端照旧记原来那句。"""
+    p, server = make_pipeline(monkeypatch, tmp_path)
+    logged = []
+    p.audit = type("Audit", (), {"health": lambda self, *a, **k: logged.append(k["text"])})()
+    run(p._announce_health("degraded", 35.0))
+    old = "🔴 检测已降级：识别落后 35 秒，仍在继续处理；积压超过 60 秒会开始丢弃最旧的音频"
+    assert logged == [old] and "[健康] " + old in capsys.readouterr().out
+    assert [str(m["text"]) for m in server.messages if m["type"] == "health"] == [
+        "语音识别：延迟 35 秒 · 可能丢弃声音\n识别仍在继续，违禁词报警将延后。\n"
+        "积压超过 60 秒后，最早的声音将被丢弃，不检测违禁词。"]
 
 
 # ---- 识别模型：加载失败、连续出错恢复不了 ------------------------------------------------------
@@ -580,9 +594,10 @@ def test_engine_fallbacks_are_explained_in_english(monkeypatch, tmp_path, ascii_
         "Claude returned HTTP 403. This session switched to Local Hy-MT2 1.8B to keep "
         "translating. To switch back, click Stop, re-enter the API key in Captions > "
         "Translation Engine, then choose Claude again.",
-        "The DeepL free quota is used up, and no local model is available on this computer, so "
-        "the app switched to Google (free) to keep translating. Captions are now sent to "
-        "Google. After you upgrade or renew DeepL, choose DeepL again to switch back.",
+        "DeepL quota used up. Captions are sent to Google.\n"
+        "The DeepL free quota is used up, and no local model is available on this computer.\n"
+        "After you upgrade or renew DeepL, click Stop and choose DeepL again in "
+        "Captions > Translation Engine.",
         "The DeepL free quota is used up, so this session switched to a local engine (hymt2) to "
         "keep translating. After you upgrade or renew DeepL, choose DeepL again to switch back."]
     assert i18n.render(p.args.translator_note, EN) == notices_en(server)[-1]

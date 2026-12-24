@@ -67,10 +67,10 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 时长	Length	Duration | Alerts raised	小结卡片上的数的名字
 声音听到	Heard	Captions heard	同上
 闪购续开	Flash Sale renewals	Flash restarts	小结卡片第五个数的名字
-正在整理这一场的概况…	Putting the summary together…	Summarizing…	小结卡片在等回顾时；summary 只用在这一句
-打开字幕记录	Open Transcript	View Transcript	小结卡片右上角的文字按钮
+整理中	Preparing summary…	Summarizing… | Putting the summary together…	小结卡片在等回顾时；summary 只用在这一句
+查看字幕	Open Transcript	View Transcript	小结卡片右上角的文字按钮
 没有这个数（小结卡片）	—	N/A	小结卡片上回顾里没有的数写 —，两种语言一样
-打开每场回顾	Open Session Recap	Show Recap	同上
+查看回顾	Open Session Recap	Show Recap	同上
 手机同看	Phone Viewing	Phone Viewer | Phone view | Mirror to Phone | Screen Share	viewer 留给人；构词同 Screen Mirroring
 浮窗	Floating Window	Mini Player | Pop-out | Picture in Picture | Overlay	Overlay 会被读成盖在画面上
 主窗口	main window	main app | control window	浮窗以外的大窗口

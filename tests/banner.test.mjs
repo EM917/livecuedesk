@@ -184,6 +184,21 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("incident-bar").textContent, W.network(4));
   });
 
+  test(lang + "：status 带 tone 时横幅那一条的灯听它的（只管颜色），下一条不带的照旧按状态定", () => {
+    const page = runDesktop(lang);
+    hello(page, { status: { state: "idle", detail: "" } });
+    const level = () => ["fail", "attn", "info"].filter((t) => page.el("status-banner").cls.includes("cond-" + t));
+    status(page, "error", W.resolving, { tone: "info" });
+    assert.deepEqual(level(), ["info"], "主播没在播：灰");
+    assert.equal(page.el("status-dot").className, "dot error", "状态照旧");
+    status(page, "error", W.resolving);
+    assert.deepEqual(level(), ["fail"]);
+    status(page, "ended", W.resolving, { tone: "fail" });
+    assert.deepEqual(level(), ["fail"], "等不到开播、监听停了：红");
+    status(page, "ended", W.resolving);
+    assert.deepEqual(level(), ["info"]);
+  });
+
   // 横幅是共用的：「连续多条字幕翻译失败」那句（trackTranslateHealth）会整段换掉横幅里的字。翻译恢复、那句收起之后，
   // 持续提示再怎么变也不能把那句过时的话放出来（审查第 1 轮：重连中识别排空还在出字幕时，status 带着 detail）
   test(lang + "：翻译失败那句收起后，持续提示变了也不把它重新露出来；下一条 status 照常显示（U6）", () => {

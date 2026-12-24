@@ -189,18 +189,21 @@ def test_the_end_of_the_lookup_chain_names_the_layers_in_english(monkeypatch, ca
     assert ("(Other stream URLs were found but failed the safety check: live page fallback: "
             "Refused a stream URL on this computer or the local network (safety check))") in text
     assert "internal error" not in text
-    # 界面上显示的是另一份（ResolveError.ui）：第一行主行，同一条「没过安全校验」接在最后；审计和终端照旧是上面那份
+    # 界面上显示的是另一份（ResolveError.ui）：第一行主行，拿到但不能用的地址列在最后，每个一行；审计和终端照旧是上面那份
     shown = resolver.ui_text(exc.value)
     assert str(shown).split("\n")[:3] == [
         "无法连接直播间", "直播不一定已结束。核对用户名，稍后重试。",
         "浏览器中可以观看时，将直播间链接与 .flv 地址一起粘贴，以空格分隔。"]
-    assert str(shown).split("\n")[3:] == [zh[zh.index("（另有拿到的地址"):]]
+    assert str(shown).split("\n")[3:] == [
+        "部分流地址不可用：", "直播页兜底：拒绝访问内网/本机地址的流媒体地址（安全限制）"]
     shown = en(shown)
-    assert_clean_english(shown.replace("\n ", "\n"), "chain end, on screen")
+    assert_clean_english(shown, "chain end, on screen")
     assert shown.split("\n")[:3] == [
         "Can’t connect to live stream", "The stream may still be live. Check the username and try again later.",
         "If it plays in your browser, paste the live link and the .flv URL together, separated by a space."]
-    assert shown.split("\n")[3].strip() == text[text.index("(Other stream URLs"):]
+    assert shown.split("\n")[3:] == [
+        "Some stream URLs can’t be used:",
+        "live page fallback: Refused a stream URL on this computer or the local network (safety check)"]
 
 
 def test_rejected_layer_reasons_drop_their_full_stop_in_the_list():

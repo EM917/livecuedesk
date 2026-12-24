@@ -165,9 +165,10 @@ def test_waiting_for_the_room_and_the_timeout_in_english(monkeypatch, tmp_path, 
     assert waiting[0] == ("TikTok’s API returned stream status 3 (not live). Checking every "
                           "60 sec for up to 10 min (0 min so far)…")
     assert server.statuses[-1][0] == "ended"
-    assert texts[-1] == ("TikTok’s API didn’t report the stream as live for 10 min. Last check: "
-                         "TikTok’s API returned stream status 3 (not live). Monitoring stopped. "
-                         "Click Start to start again.")
+    assert texts[-1] == ("Monitoring: Stopped · Stream not reported live\n"
+                         "TikTok didn’t report the stream as live for 10 min. Last check: "
+                         "TikTok’s API returned stream status 3 (not live).\n"
+                         "Click Start to monitor again.")
     for text in waiting + texts[-1:]:
         assert_rule8_clean(text)
 

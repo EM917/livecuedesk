@@ -854,7 +854,7 @@ def test_the_corrupt_settings_banner_shows_once_and_goes_after_an_engine_is_chos
 
     shown = run(go())
     assert shown["level"] == "warn" and "settings.json.corrupt-" in shown["text"]
-    assert "重新填写" in shown["text"]
+    assert shown["text"].startswith("设置文件损坏，需要重新配置\n重新选择翻译引擎并填写密钥。\n")
     assert_plain(shown["text"])
     assert [m["level"] for m in p.server.incidents("settings-corrupt")] == ["warn", "clear"]
 

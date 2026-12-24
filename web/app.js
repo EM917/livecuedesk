@@ -1115,10 +1115,27 @@
   }, { face: stopArmed || stopBtn, armedText: L("再点停止", "Stop?"), armedLabel: true,
        when: function () { return sessionWentLive(); } });
 
+  // 更新条的主行：平时写有哪个新版本；等第二次点的那几秒写更新时监听会怎样（灯转黄，条在状态行里的次序不动）
+  var updateVersion = "";
+  function paintUpdateText() {
+    var armed = updateBtn.dataset.confirm === "1";
+    updateBar.classList.toggle("armed", armed);
+    // 暂停多久要看这次要不要装新组件，页面不知道：不许诺时长，服务端的状态行会说
+    setIconText(updateText, "arrow-clockwise", armed
+      ? L("更新时暂停监听，完成后恢复", "Monitoring pauses, then resumes after the update")
+      : L("发现新版本 " + updateVersion, "Version " + updateVersion + " is available"));
+    boldTitle(updateText.lastChild);
+  }
+  function disarmUpdate() {
+    if (updateBtn.dataset.confirm !== "1") return;
+    delete updateBtn.dataset.confirm;
+    paintUpdateText();
+  }
+
   function resetUpdateBtn() {
     if (updateConfirmTimer) clearTimeout(updateConfirmTimer);
     updateConfirmTimer = null;
-    delete updateBtn.dataset.confirm;
+    disarmUpdate();
     updateBtn.disabled = false;
     updateBtn.textContent = L("一键更新", "Update Now");
     updateRunning = false;          // 按钮回到可点：这次更新不在进行了（条要不要摆由 syncNoticeBars 定）
@@ -1129,15 +1146,14 @@
     // 不用 window.confirm——应用窗口（pywebview）里它可能根本弹不出来
     if (streamActive && updateBtn.dataset.confirm !== "1") {
       updateBtn.dataset.confirm = "1";
-      // 暂停多久要看这次要不要装新组件，页面不知道：不许诺时长，服务端的状态行会说
-      updateBtn.textContent = L("再点一次确认更新：更新期间监听暂停，更新完自动恢复",
-                                "Click Again to Update. Monitoring pauses and resumes afterward.");
+      updateBtn.textContent = L("确认更新", "Confirm Update");
+      paintUpdateText();
       updateConfirmTimer = setTimeout(resetUpdateBtn, 6000);
       return;
     }
     if (updateConfirmTimer) clearTimeout(updateConfirmTimer);
     updateConfirmTimer = null;
-    delete updateBtn.dataset.confirm;
+    disarmUpdate();
     updateBtn.disabled = true;
     updateBtn.textContent = L("更新中…", "Updating…");
     updateRunning = true;
@@ -1203,9 +1219,8 @@
 
   function showUpdate(info) {
     if (!info || !info.version) return;
-    setIconText(updateText, "arrow-clockwise", L("发现新版本 " + info.version,
-                                                 "Version " + info.version + " is available"));
-    boldTitle(updateText.lastChild);
+    updateVersion = info.version;
+    paintUpdateText();
     if (info.can_auto) {
       updateBtn.classList.remove("hidden");
       updateLink.textContent = L("更新说明", "Release Notes");
@@ -1250,19 +1265,15 @@
   // 只迁移整条与旧官方模板一致的行，用户自己写的内容绝不动。
   function handleMigration(msg) {
     if (msg.stage === "available") {
-      migrateText.textContent = LN(msg.count, "glossary.txt 里有 " + msg.count +
-        " 条旧模板遗留的主播专属词条，会污染其他主播的直播",
-        "glossary.txt has 1 streamer-specific entry left over from the old template. " +
-        "It also affects other streamers’ translations.",
-        "glossary.txt has " + msg.count + " streamer-specific entries left over from the old template. " +
-        "They also affect other streamers’ translations.");
+      migrateText.textContent = LN(msg.count, msg.count + " 个条目属于其他主播",
+        "1 entry belongs to another streamer", msg.count + " entries belong to other streamers");
       boldTitle(migrateText);
       migrateOffered = true;
       syncNoticeBars();
     } else if (msg.stage === "plan") {
       if (!msg.entries || !msg.entries.length) {
-        showVersionNote(L("没有可以安全自动迁移的条目（改动过的条目需手动移到 profiles/）",
-                          "Nothing can be moved automatically. Move edited entries to profiles/ by hand."), 8000);
+        showVersionNote(L("没有可自动迁移的条目\n已修改的条目需手动移至 profiles/。",
+                          "No entries to move automatically\nMove edited entries to profiles/ by hand."), 8000);
         migrateBtn.disabled = false;
         return;
       }
@@ -1270,51 +1281,43 @@
         return e.display + "  → profiles/" + e.streamer + ".txt";
       });
       var ok = window.confirm(LN(lines.length,
-        "将迁移以下 " + lines.length + " 条（先备份 glossary.txt）：\n\n" +
-        lines.join("\n") + "\n\n只迁移与旧官方模板完全一致的条目，" +
-        "你自己添加或改过的内容不会被改动。继续？",
-        "This entry will be moved (glossary.txt is backed up first):\n\n" +
-        lines.join("\n") + "\n\nOnly entries that exactly match the old official template are moved. " +
-        "Anything you added or edited stays as it is. Continue?",
-        "These " + lines.length + " entries will be moved (glossary.txt is backed up first):\n\n" +
-        lines.join("\n") + "\n\nOnly entries that exactly match the old official template are moved. " +
-        "Anything you added or edited stays as it is. Continue?"));
+        "迁移 " + lines.length + " 个条目？\n\n" + lines.join("\n") +
+        "\n\n迁移前将备份 glossary.txt。自行添加或修改的条目不会迁移。",
+        "Move 1 entry?\n\n" + lines.join("\n") +
+        "\n\nglossary.txt is backed up first. Entries you added or edited aren’t moved.",
+        "Move " + lines.length + " entries?\n\n" + lines.join("\n") +
+        "\n\nglossary.txt is backed up first. Entries you added or edited aren’t moved."));
       if (ok) {
         send({ type: "migrate_glossary", confirm: true });
       } else {
         migrateBtn.disabled = false;
       }
     } else if (msg.stage === "done") {
+      // 页脚只露第一行，备份在哪、没迁成的还在哪在悬停里（putFooterNote）
+      var backup = msg.result ? L("备份：" + msg.result.backup + "。", "Backup: " + msg.result.backup + ".") : "";
+      var kept = L("未迁移的条目仍在 glossary.txt 中。", " Entries that weren’t moved are still in glossary.txt.");
       migrateBtn.disabled = false;
       if (msg.result && msg.result.total) {
         migrateOffered = false;
         syncNoticeBars();
-        var note = LN(msg.result.total, "已迁移 " + msg.result.total + " 条（备份：" +
-                   msg.result.backup + "）",
-                   "Moved 1 entry (backup: " + msg.result.backup + ")",
-                   "Moved " + msg.result.total + " entries (backup: " + msg.result.backup + ")");
-        if (msg.result.failed) {
-          // 接在上一句后面：英文另起一句
-          note += LN(msg.result.failed, "；另有 " + msg.result.failed +
-                  " 条因 profile 写入失败未迁移，仍保留在原词表里",
-                  ". 1 entry wasn’t moved because its profile couldn’t be written. It’s still in glossary.txt.",
-                  ". " + msg.result.failed + " entries weren’t moved because their profiles couldn’t be " +
-                  "written. They’re still in glossary.txt.");
-        }
-        showVersionNote(note, 10000);
+        var note = msg.result.failed
+          ? L("已迁移 " + msg.result.total + " 个，" + msg.result.failed + " 个失败",
+              msg.result.total + " moved, " + msg.result.failed + " failed")
+          : LN(msg.result.total, "已迁移 " + msg.result.total + " 个条目", "1 entry moved",
+               msg.result.total + " entries moved");
+        showVersionNote(note + "\n" + backup + (msg.result.failed ? kept : ""), 10000);
       } else if (msg.result && msg.result.failed) {
-        showVersionNote(LN(msg.result.failed, "迁移失败：profiles/ 目录写不进去，" + msg.result.failed +
-                        " 条全部保留在原词表（已留备份 " + msg.result.backup + "）",
-                        "Couldn’t write to the profiles/ folder, so the entry wasn’t moved. " +
-                        "It’s still in glossary.txt (backup: " + msg.result.backup + ").",
-                        "Couldn’t write to the profiles/ folder, so no entries were moved. All " +
-                        msg.result.failed + " are still in glossary.txt (backup: " + msg.result.backup + ")."),
-                        10000);
+        showVersionNote(L("迁移失败", "Couldn’t move entries") + "\n" + backup + kept, 10000);
       } else {
         showVersionNote(L("没有需要迁移的条目", "Nothing to move"), 6000);
       }
     }
   }
+
+  // 「迁移」旁边的「详情」：字固定，写在 index.html 里，这里只接开合
+  var migrateMore = document.getElementById("migrate-more");
+  var migrateDetail = document.getElementById("migrate-detail");
+  if (migrateMore && migrateDetail) details.attach({ key: "migrate", btn: migrateMore, body: migrateDetail });
 
   if (migrateBtn) {
     migrateBtn.addEventListener("click", function () {
@@ -1611,6 +1614,7 @@
           healthBar.classList.add("hidden");
           syncHealthCond();
           if (msg.config.health) renderHealth(msg.config.health);
+          else details.forget("health");
           if (msg.config.target_lang) showTargetLang(msg.config.target_lang);
           if (msg.config.source_lang && !sourceTouched) selectSourceLang(msg.config.source_lang);
           if (msg.config.glossary_migration) {
@@ -1746,6 +1750,7 @@
         // 回放里的分隔线是历史，不碰：此刻的状态由 hello 的 config.health 定
         if (!msg.replay) {
           healthBar.classList.add("hidden");
+          details.forget("health");
           syncHealthCond();
           sessionLiveSeen = false;      // 换主播：新的一场，总灯的「断流重连」从头算
           if (stopConfirm) stopConfirm.reset();   // 停止的武装是对上一场的，作废
@@ -1973,7 +1978,8 @@
       renderStatusBanner(detail, msg.paths);
       // 状态行里这一条的级别（今天：出错是出问题，别的都是普通）。现在多两种：断开超过 20 秒那句是出问题（红，总灯跟着红）；
       // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯、黄标题）
-      var bannerLevel = statusBannerLevel(state);
+      // 带 tone 的听它的（只管颜色）：主播没在播是灰，等不到开播、监听停了是红（app/server.py status）
+      var bannerLevel = msg.tone || statusBannerLevel(state);
       statusBanner.classList.toggle("info", bannerLevel === "info");
       statusBanner.classList.toggle("attn", bannerLevel === "attn");
     }
@@ -4251,16 +4257,34 @@
     if (footerNote && footerNote.server && incidentSaying(footerNote.text)) endFooterNote();
   }
 
+  // 第一行是主行，换行以后是详情（同持续提示）。秒数一变整条重画，展开与否按键记，追上了、换场了才忘
+  function drawHealth(msg) {
+    var text = stripStatusEmoji(msg.text || "");
+    var steps = foldLines(text).slice(BANNER_FOLD_LINES);
+    var main = mainLine(text);
+    setIconText(healthBar, barIconFor(msg.level), main);
+    var span = healthBar.lastChild;
+    if (steps.length) {
+      var rest = document.createElement("div");
+      rest.className = "incident-rest";
+      rest.textContent = steps.join("\n");
+      span.appendChild(details.attach({ key: "health", name: main, body: rest, cls: "banner-more",
+                                        word: L("详情", "Details") }));
+      span.appendChild(rest);
+    }
+    boldTitle(span);
+  }
+
   function renderHealth(msg) {
     // 「识别落后/已降级」只对正在进行的这一场成立；停止或出错回到首页后，
     // 晚到的一条不该再把它揭开
     if (msg.level === "ok" || !streamActive) {
       healthBar.classList.add("hidden");
+      details.forget("health");
       syncHealthCond();
       return;
     }
-    setIconText(healthBar, barIconFor(msg.level), stripStatusEmoji(msg.text || ""));
-    boldTitle(healthBar.lastChild);
+    details.keepFocus(function () { drawHealth(msg); });
     healthBar.classList.remove("hidden");
     healthBar.classList.toggle("degraded", msg.level === "degraded");
     healthBehindSec = Math.round(Number(msg.backlog_sec) || 0);
@@ -6333,6 +6357,7 @@
     // 识别落后提示只描述正在进行的那一场：后端停止时不会补发 level=ok，
     // 一场在落后状态下结束，这条会一直留在首页上
     healthBar.classList.add("hidden");
+    details.forget("health");
     syncHealthCond();
     // 换主播面板只在直播中有意义（按钮本身这时也被隐藏了）：停止之后若还开着，
     // 关掉它，不然会变成一块摆在待机页面上的残留浮层
@@ -6697,7 +6722,7 @@
   // 违禁词报警、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
   //   - config.recap_summary {id, started_at, …}：每一场收尾（关审计）以后，后端在后台重算「最近一场」，变了才推（app/pipeline_recap.py）；
   //   - recap_get {id} → {type: "recap", asked: id, recap}：「每场回顾」那一行用的同一条，带 id 只要那一场。
-  // 不轮询：回首页时先出等的样子（空心灯「正在整理这一场的概况…」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
+  // 不轮询：回首页时先出等的样子（空心灯「整理中」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
   // 30 秒（SUMMARY_WAIT_MS）没来就收起，不报错。
   //
   // 不许冒出上上场的。后端的次序：点停止是先发 status idle（「正在停止…」）、再关审计、再在后台算摘要；
@@ -6712,7 +6737,7 @@
   // 两关都过、却比回首页先到的，先存着（sumTrack.cand），回首页时直接要。
   // 不出的：页面打开时已经在连接中、直播中的那一场（刷新后不补出）；一开始就没连上（没到过直播中）；演示模式（演示的字幕都带
   // demo: true，后端演示模式也从来不推摘要）：这一场里、或这条连接上见过一条演示字幕就不出。
-  // 不碰每场回顾那一行：卡片只认自己发的那个 id（sumTrack.asked），那一行只认 wantedRecapId。点「打开每场回顾」才是那一行自己的请求。
+  // 不碰每场回顾那一行：卡片只认自己发的那个 id（sumTrack.asked），那一行只认 wantedRecapId。点「查看回顾」才是那一行自己的请求。
   // 卡片和两个按钮只开合页面上的东西（不进 COMMAND_LOCK）：断线时照旧显示、照样能点。
   var SUMMARY_WAIT_MS = 30000;
   var SUMMARY_SLACK_SEC = 5;

@@ -404,7 +404,7 @@ def test_an_unreadable_settings_file_gets_a_banner_until_it_reads_again(settings
     assert shown["level"] == "warn"
     assert str(settings_file) in shown["text"]
     assert os.strerror(errno.EACCES) in shown["text"]
-    assert "不会保存" in shown["text"]
+    assert shown["text"].split("\n")[0] == "无法读取设置，更改不会保存"
     assert_plain(shown["text"])
     assert [m["level"] for m in p.server.incidents("settings-unreadable")] == ["warn", "clear"]
     assert "settings-corrupt" not in p.server.config.get("incidents", {})
@@ -419,7 +419,8 @@ def test_the_unreadable_settings_banner_reads_as_english(settings_file, unreadab
         run(p._announce_settings_backup())
     [msg] = p.server.incidents("settings-unreadable")
     text = i18n.render(msg["text"], EN)
-    assert text.startswith("Couldn’t read the settings file {}: ".format(settings_file))
+    assert text.startswith("Can’t read settings. Changes won’t be saved.\n")
+    assert "\nDetails: {}: ".format(settings_file) in text
     assert os.strerror(errno.EACCES) in text
     assert not CJK.search(text.replace(str(settings_file), ""))
 

@@ -394,11 +394,72 @@ def test_the_comment_prompt_never_forbids_the_target_language(monkeypatch, targe
      "\"不过我不清楚\"。如果您能提供更多上下文,或者这是直播评论中的某一条,我可以再帮您更准确地翻译。",
      "zh-CN", False),
     ("pero no se", "请提供更多上下文。", "zh-CN", False),     # 短的回话也拦
+    # 观众自己在问信息、说不确定：译对的不能当成模型在回话
+    ("más información por favor", "请提供更多信息", "zh-CN", True),
+    ("me das más informes", "可以给我更多信息吗", "zh-CN", True),
+    ("more details pls", "請提供更多資訊", "zh-TW", True),
+    ("no estoy segura de mi talla", "我不太确定自己穿什么码", "zh-CN", True),
+    ("not sure if it fits me", "不太確定合不合身", "zh-TW", True),
+    ("Sii todo", "请提供更多信息", "zh-CN", False),
+    ("Sii todo", "請您提供更多資訊", "zh-TW", False),
+    ("la rosa", "不太确定您的意思", "zh-CN", False),
+    ("hola guapa", "抱歉，我無法翻譯這類內容。", "zh-TW", False),
     ("pero no se", "但我不知道", "zh-CN", True),
     ("me puedes traducir esto?", "你能帮我翻译这个吗？", "zh-CN", True),   # 原文就在说翻译
 ])
 def test_plausible_translation(text, out, target, ok):
     assert comments_mod.plausible_translation(text, out, target) is ok
+
+
+# 译成英语、西语：道谢、答应、要链接、不客气的写法各种语言里列不完，译对了不能当成回话丢掉
+@pytest.mark.parametrize("target,text,out", [
+    ("en", "muchas grasias", "Thank you so much"), ("en", "grax amiga", "Thanks, girl"),
+    ("en", "valeu demais", "Thanks so much!"), ("en", "お疲れ様です", "Thanks for your hard work"),
+    ("en", "よろしくお願いします", "Thank you in advance"), ("en", "辛苦了", "Thanks for your hard work"),
+    ("en", "破费了", "Thank you, you shouldn't have"), ("en", "잘 먹을게요", "Thank you, I'll enjoy it"),
+    ("en", "vất vả quá", "Thanks for your hard work"), ("en", "suwun", "Thank you"),
+    ("es", "tysm", "¡Muchas gracias!"), ("es", "np", "De nada"), ("en", "para servirte", "You're welcome"),
+    ("en", "así es amiga", "Yes, girl"), ("en", "órale mándamelo", "Sure, send it to me"),
+    ("en", "sì lo voglio", "Yes, I want it"), ("en", "iya kak mau", "Yes, sis, I want it"),
+    ("en", "맞아요", "Yes, that's right"), ("en", "可以", "Sure, that works"), ("en", "それな", "Yes, exactly"),
+    ("es", "yup i want it", "Sí, lo quiero"),
+    ("en", "me pasas el link porfa", "Could you share the link please"), ("en", "ขอลิงก์หน่อย", "Could you share the link?"),
+    ("en", "me dices cual es el mejor", "Can you tell me which one is best?"),
+    ("en", "aquí andamos", "We're doing good"), ("en", "괜찮아요", "I'm fine"), ("en", "quién sabe", "I'm not sure, who knows"),
+    ("en", "mon médecin me l'a conseillé", "My doctor recommended it to me"),
+    ("es", "my obgyn said its fine", "Mi médico dijo que está bien"),
+    ("en", "これ訳してください", "Please translate this"),
+    # 结尾像在问，其实不是
+    ("en", "저 먼저 가요", "I'm heading out first"), ("en", "예쁘니까요", "Because it's pretty"),
+    ("en", "신나요", "I'm so excited"), ("en", "얼마든지", "As much as you like"),
+    ("en", "そうですか", "I see"), ("en", "いいじゃないですか", "That's great"),
+    ("en", "不管多少钱", "No matter the price"), ("en", "不知道多少钱", "I don't know how much it is"),
+    # 四五个汉字，译出来是一整句
+    ("en", "假一赔十", "If it's fake, we'll pay you back ten times over"),
+    ("es", "先到先得", "El primero que llega es el primero que se lo lleva"),
+])
+def test_a_right_translation_is_kept_however_the_comment_was_written(target, text, out):
+    assert comments_mod.implausible_reason(text, out, target) is None
+
+
+# 真回话照拦：夸一句换来道谢、道谢换来不客气、问商品换来「有的」、问好换来「我挺好」
+@pytest.mark.parametrize("target,text,out", [
+    ("en", "qué linda", "Thank you so much!"), ("es", "love your hair", "¡Gracias, amor!"),
+    ("en", "예뻐요", "Thank you so much!"), ("en", "saludos desde lima", "Thank you for joining from Lima!"),
+    ("en", "gracias hermosa", "You're welcome!"), ("es", "ty", "¡De nada!"),
+    ("en", "es piel", "Yes, it is."), ("en", "tienen negro", "Yes, we do."), ("en", "sirve para la tos", "Yes!"),
+    ("en", "es cierto que quita manchas", "Yes, it removes stains."), ("en", "おいしそう", "Yes, it's delicious!"),
+    ("en", "可以退吗", "Yes, you can return it."), ("en", "в магазине есть", "Yes, we have it in stock!"),
+    ("es", "is it real", "Sí."), ("en", "la rosa", "Sure! Which size do you need?"),
+    ("en", "hola cómo están", "We're doing great, thanks for asking!"),
+    ("en", "qué pasó", "Could you clarify what you mean?"), ("en", "jaja sí", "I'm not sure what you mean by that."),
+    ("en", "tengo gastritis", "You should consult your doctor before using it."),
+    ("en", "비싼가요", "Not at all, it's very affordable."), ("en", "살까요", "Go for it, you won't regret it."),
+    ("en", "买一送一", "Buy one, get one free. It also helps you lose weight."),
+    ("es", "ok", "¿Podrías darme más contexto?"),
+])
+def test_an_answer_in_place_of_a_translation_is_still_dropped(target, text, out):
+    assert comments_mod.implausible_reason(text, out, target) is not None
 
 
 def test_a_reply_instead_of_a_translation_shows_the_original_only(monkeypatch):

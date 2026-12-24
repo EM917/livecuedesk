@@ -657,6 +657,13 @@ def test_the_chinese_rules_have_not_moved():
         assert looks_fabricated(source, "特别划算", zh)
 
 
+def test_a_number_written_in_traditional_characters_is_still_there():
+    """繁体的「兩」「萬」以前不算数字：译对的「兩盒」会被当成把数字弄丢了，译文不显示。"""
+    for source, out in (("Llévate 2 cajas", "帶走兩盒"), ("Ya somos 10000 en vivo", "已經有一萬人在看"), ("Quedan 0", "庫存零")):
+        assert not looks_fabricated(source, out, "zh-TW"), out
+    assert looks_fabricated("Llévate 2 cajas", "帶走盒子", "zh-TW")
+
+
 def test_an_arabic_question_mark_does_not_count_when_translating_into_chinese():
     """译成中文的判据和以前一字不差：阿拉伯文问号以前不算，现在也不算。"""
     assert looks_fabricated("¿Sí? ¿Lo quieres?", "نعم؟ هل تريده؟", "zh-CN")
@@ -748,7 +755,7 @@ def test_an_everyday_comment_is_not_taken_for_an_answer(target, text, out):
     ("¿Podrías mostrar el azul?", "Could you show the blue one?", "en", None),
     ("no sé si me queda", "I'm not sure it fits me", "en", None),
     ("quiero 2", "I want two", "en", None),
-    ("quiero 2", "I want three", "en", "reply_fabricated"),
+    ("quiero 2", "I want three", "en", "reply_numbers"),
     ("這個可以寄到加拿大嗎我想買兩個送朋友", "Can you ship this to Canada? I want to buy two as gifts for friends", "en",
      None),
     ("hola", "Could you please provide the comment you want me to look at?", "en", "reply_meta"),

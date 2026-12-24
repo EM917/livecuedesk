@@ -731,7 +731,7 @@ def test_known_blocks(source, out):
 
 
 def test_a_comment_with_a_changed_number_shows_no_translation():
-    assert implausible_reason("Me llegaron 2 cajas", "我收到了3箱", "zh-CN") == "reply_fabricated"
+    assert implausible_reason("Me llegaron 2 cajas", "我收到了3箱", "zh-CN") == "reply_numbers"
     assert implausible_reason("Me llegaron 2 cajas", "我收到了两箱", "zh-CN") is None
 
 

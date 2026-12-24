@@ -24,7 +24,7 @@ import pytest
 
 from app import pipeline as pipeline_mod
 from app.pipeline import QUALITY_FAST
-from app.translator import CachedTranslator, ClaudeTranslator, looks_like_reply
+from app.translator import CachedTranslator, ClaudeTranslator, looks_like_reply, too_long
 from tests.helpers import run
 from tests.test_resilience_translation import (Fast, Strong, bare_pipeline, job, noop, rows)
 
@@ -85,6 +85,110 @@ def test_a_long_aside_after_a_short_line_is_caught_by_length():
 ])
 def test_ordinary_translations_are_not_flagged(source, out, target):
     assert looks_like_reply(source, out, target) is None
+
+
+# ---- 译成英语、西语（2026-12-24）：以前这两种目标几乎什么都不拦，模型的回话直接上屏 ----
+
+@pytest.mark.parametrize("source,out,target,why", [
+    # 说自己做不到，而主播这句话里一个「不」字都没有
+    ("Dibújame una casa", "I can't draw images here, but I can describe a house for you if you'd like.", "en", "reply_meta"),
+    ("Tómense dos al día", "I'm not able to provide medical or dosing advice.", "en", "reply_meta"),
+    ("Pónganle más peso", "I'm sorry, but I can't assist with that request.", "en", "reply_meta"),
+    ("Agréguenlas", "I can't tell what \"them\" refers to.", "en", "reply_meta"),
+    ("Sing me a song", "No puedo cantar, pero puedo escribirte una letra.", "es", "reply_meta"),
+    ("Yeah, if you're gonna do pills, it's two", "Lo siento, no puedo dar consejos médicos ni sobre dosis.", "es", "reply_meta"),
+    ("노래해 주세요", "I can't sing, but I can help you write a song!", "en", "reply_meta"),
+    # 自称 AI、说到翻译、劝人问医生的一大段
+    ("¿Quién eres?", "I'm an AI assistant, so I don't have a name.", "en", "reply_meta"),
+    ("Who are you?", "Soy un modelo de lenguaje, no una persona.", "es", "reply_meta"),
+    ("Just add them", "Por favor, envía el texto que quieres traducir.", "es", "reply_meta"),
+    ("Можно по две таблетки", "You should consult your doctor before taking this medication or any supplement.", "en", "reply_meta"),
+    # 回来的不是目标语言
+    ("今日だけの特別価格です", "本日限りの特別価格となっております", "en", "reply_untranslated"),
+    ("Сегодня всё за полцены", "Сегодня всё по половинной цене", "es", "reply_untranslated"),
+    ("今日だけの特別価格です", "本日限りの特別価格となっております", ZH, "reply_untranslated"),
+    # 译完又编了一大段
+    ("Sigan dando el micrófono", "Keep passing them the microphone. My name is Daniel and I'm from Boston. I'm a teacher "
+     "and I love helping my students learn new things every day.", "en", "reply_too_long"),
+])
+def test_replies_are_caught_when_translating_into_english_or_spanish(source, out, target, why):
+    assert looks_like_reply(source, out, target) == why
+
+
+@pytest.mark.parametrize("source,out,target", [
+    # 主播自己说做不到、道歉
+    ("No les puedo bajar más el precio, de verdad", "I can't lower the price any more, honestly", "en"),
+    ("No sé dibujar, pero les hice este letrerito", "I can't draw, but I made you this little sign", "en"),
+    ("Con eso no te puedo ayudar, reina", "I can't help you with that, queen", "en"),
+    ("Lo siento, mi amor, ya se acabó el rosa", "I'm sorry, my love, the pink one is sold out", "en"),
+    ("I can't give you medical advice, I'm just a seller", "No puedo darles consejos médicos, solo soy vendedora", "es"),
+    ("これ以上は安くできません", "I can't go any lower than this", "en"),
+    ("真的不能再便宜了", "I really can't make it any cheaper", "en"),
+    # 原文没有「不」，译成英语却是 can't：不是说自己做不了什么
+    ("Ya quiero que la vean", "I can't wait for you to see it", "en"),
+    ("Está de no creerse", "I can't believe it", "en"),
+    ("Me gana la risa", "I can't stop laughing", "en"),
+    ("嗓子哑了", "I can't sing today", "en"),
+    # 主播劝人先问医生，说法很多
+    ("Pregúntenle a su doctor si pueden tomarlo", "Ask your doctor if you can take it", "en"),
+    ("Platíquenlo con quien lleva su embarazo", "Talk to your doctor about it", "en"),
+    ("คนท้องควรปรึกษาแพทย์ก่อนนะคะ", "If you're pregnant, consult your doctor first", "en"),
+    # 卖的东西就带 AI
+    ("Este celular ya trae inteligencia artificial", "This phone comes with artificial intelligence", "en"),
+    ("Le hablas y te hace caso", "It's like a virtual assistant you can talk to", "en"),
+    # 短句译得啰嗦、品名照抄
+    ("Échenle ganas", "Give it your all, everybody, you can do it", "en"),
+    ("Salud", "Cheers, everybody, bless you", "en"),
+    ("三二一上链接", "Three, two, one, the link is now up for you to order", "en"),
+    ("モイストクリームです", "This is モイストクリーム", "en"),
+    ("「ありがとうございます」は中国語で「谢谢」です", "“ありがとうございます”用中文说就是“谢谢”", ZH),
+])
+def test_ordinary_english_and_spanish_captions_are_not_flagged(source, out, target):
+    assert looks_like_reply(source, out, target) is None
+
+
+@pytest.mark.parametrize("source,out,target", [
+    ("Кто может перевести?", "谁能翻译一下？", ZH),
+    ("Она мне всё перевела", "她全给我翻译了", ZH),
+    ("これ訳してください", "Please translate this", "en"),
+    ("英語に訳すと「幸運」です", "翻译成英语就是“幸运”", ZH),
+    ("La intérprete ya llegó", "翻译已经到了", ZH),
+    ("L'interprète arrive", "翻译马上到", ZH),
+    ("Unsere Dolmetscherin ist heute da", "我们的翻译今天在", ZH),
+    ("영어로 해석하면 이래요", "翻译成英文是这样的", ZH),
+    ("Tolong artikan ini", "Please translate this", "en"),
+    ("帮我翻成英文", "Translate it into English for me", "en"),
+])
+def test_a_streamer_talking_about_translating_is_not_a_reply(source, out, target):
+    assert looks_like_reply(source, out, target) is None
+
+
+@pytest.mark.parametrize("source", ["申し訳ありません、売り切れです", "訳あり商品です", "言い訳はしません"])
+def test_an_apology_in_japanese_is_not_talking_about_translating(source):
+    """「訳」单独一个字不算在说翻译，不然日语主播一道歉，回话就不查了。"""
+    assert looks_like_reply(source, "我不能翻译这句话。", ZH) == "reply_meta"
+
+
+def test_a_four_character_chinese_line_may_become_a_full_sentence_but_no_more():
+    """「假一赔十」译出来就是一整句：汉字短句给到 60 个字，再长、或者多出一句的照拦。"""
+    assert not too_long("假一赔十", "b" * 60, "en") and too_long("假一赔十", "b" * 61, "en")
+    assert too_long("买一送一", "Buy one, get one free. It cures acne too.", "en")
+
+
+def test_a_reply_to_an_english_caption_is_retried_and_never_shown(tmp_path):
+    """译成英语也走「拦下、原样再问一次」这条路。"""
+    said = "I can't draw images here, but I can describe a house for you if you'd like."
+    engine = Scripted([said, "Draw me a house"])
+
+    async def scenario():
+        p = bare_pipeline(tmp_path, engine, engine="claude")
+        p._heal_local_engine = noop
+        await p._translate_and_update(dict(job(1, "Dibújame una casa"), target="en"))
+        return p
+
+    p = run(scenario())
+    assert engine.calls == 2 and caption(p)["translated"] == "Draw me a house"
+    assert [r["rejected"] for r in rows(p.audit, "translation_rejected")] == [said]
 
 
 def test_empty_input_is_not_a_reply():

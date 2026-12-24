@@ -1605,7 +1605,7 @@ def strip_foreign_script(source, translated, target):
 
 
 _DIGITS_RE = re.compile(r"\d+")
-_CN_NUM_RE = re.compile(r"[一二三四五六七八九十百千万两半]")  # i18n: data
+_CN_NUM_RE = re.compile(r"[零〇一二三四五六七八九十百千万萬亿億两兩半]")  # i18n: data
 _QUESTION_MARKS = ("?", "？")  # i18n: data
 # 阿拉伯文的问号只在不译成中文时算：译成中文时这条判据和以前一字不差
 _QUESTION_MARKS_ALL = _QUESTION_MARKS + ("؟",)  # i18n: data
@@ -1628,6 +1628,8 @@ _HEAVY_SCRIPTS = ((re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]"), 4.0),
                   (re.compile(r"[\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff]"), 2.0),
                   (re.compile(r"[\u0590-\u06ff\u0e00-\u0e7f]"), 1.5))
 LENGTH_SLACK = 20
+# 四五个字的汉字短句（「假一赔十」「先到先得」）译成英语、西语常要一整句，折算以后的门槛还是短了，给个下限；多出一句话的不给
+MIN_HAN_LIMIT = 60
 
 
 def text_weight(text):
@@ -1667,8 +1669,12 @@ def too_long(source, translated, target):
     weight = text_weight(source)
     if weight < _MIN_LEN_FOR_RATIO:
         return False
-    slack = 0 if adds_a_sentence(source, translated) else LENGTH_SLACK
-    return len(translated) > weight * MAX_LENGTH_RATIO + slack
+    if adds_a_sentence(source, translated):
+        return len(translated) > weight * MAX_LENGTH_RATIO
+    limit = weight * MAX_LENGTH_RATIO + LENGTH_SLACK
+    if weight >= len(source) * 3:            # 多半是汉字
+        limit = max(limit, MIN_HAN_LIMIT)
+    return len(translated) > limit
 
 # 生成阶段的硬上限：按源文长度限制能吐多少 token。
 #
@@ -1692,6 +1698,18 @@ def predict_cap(text):
     top = MAX_PREDICT if weight == len(text or "") else MAX_PREDICT_DENSE
     return max(MIN_PREDICT, min(top, int(weight * TOKENS_PER_SOURCE_CHAR)))
 _MIN_LEN_FOR_RATIO = 12      # 太短的源文比值没意义（"Nada." 译成一句话很正常）
+
+
+def numbers_wrong_or_lost(source, translated, target):
+    """数字和原文对不上：译成中文时一个数字都没剩，或者按数值比对不上（number_match）。"""
+    if not source or not translated:
+        return False
+    # 译文里**一个数字符号都没有**才算丢。中文会把数字换个写法（pacto 3 → 第三个约定、
+    # 20 millones → 2000万），这些由 number_match 认；漏说其中一个数不算。
+    if is_chinese(target) and _DIGITS_RE.search(source) and not _DIGITS_RE.search(translated) \
+            and not _CN_NUM_RE.search(translated):
+        return True
+    return bool(numbers_mismatch(source, translated, target or "zh"))
 
 
 def looks_fabricated(source, translated, target="zh-CN"):
@@ -1731,13 +1749,7 @@ def looks_fabricated(source, translated, target="zh-CN"):
     if sum(source.count(mark) for mark in marks) >= 2:
         if not any(mark in translated for mark in marks):
             return True
-    # 数字：译文里**一个数字符号都没有**才算丢。中文会把数字换个写法（pacto 3 → 第三个约定、
-    # 20 millones → 2000万），这些由 number_match 认；漏说其中一个数不算。
-    if is_chinese(target):
-        if _DIGITS_RE.search(source) and not _DIGITS_RE.search(translated) \
-                and not _CN_NUM_RE.search(translated):
-            return True
-    if numbers_mismatch(source, translated, target or "zh"):
+    if numbers_wrong_or_lost(source, translated, target):
         return True
     return too_long(source, translated, target)
 
@@ -1765,22 +1777,99 @@ REPLY_RETRIES = 1
 # 被词表把品牌名展开得比原文长（现在在替换之前判，不会再这样误判）、把「teluguero」译成「泰卢固语
 # 翻译工具」；另有几句人名串、拟声词原样留着，显示原文和显示这句「译文」本来就是同一串字。
 # 误判的代价是这一句只显示原文，中控能点重译。
-# 后半截是别的语言里的「翻译」：不认得的话，日语主播说「翻訳してください」，译对了也会被当成回话
-_SRC_TALKS_ABOUT_IT = re.compile(r"tradu|translat|interpret|context|contexto|\bnota\b|\bnote\b|"
-                                 r"翻訳|翻译|翻譯|通訳|口译|번역|통역|перевод|перевед|перевёд|ترجم|แปล|"   # i18n: data
-                                 r"\bdịch\b|terjemah|übersetz", re.IGNORECASE)
-_MENTIONS_TRANSLATING = re.compile(r"翻译|译文|直译|\btranslat", re.IGNORECASE)   # i18n: data
+# 原文自己在说「翻译」（各种主播语言的写法）：不认得的话，日语主播说「翻訳してください」，译对了也会被当成回话。
+# 日语单个「訳」不收：「申し訳ありません」「訳あり商品」「言い訳」都不是在说翻译。弹幕（app/comments.py）用同一张表
+TALKS_ABOUT_TRANSLATING = (
+    r"tradu|translat|int[eé]rpr[eèé]t|context|"
+    r"翻訳|(?<![しい])訳[すしせさそ]|[語英和]訳|翻译|翻譯|翻成|翻一下|通訳|口译|번역|통역|해석|"     # i18n: data
+    r"перевод|перевож|перевед|перевёд|перевест|перевел|перевёл|ترجم|แปล|ล่าม|"            # i18n: data
+    r"\bdịch\b|terjemah|artikan|übersetz|dolmetsch")
+_SRC_TALKS_ABOUT_IT = re.compile(TALKS_ABOUT_TRANSLATING + r"|\bnota\b|\bnote\b", re.IGNORECASE)
+_MENTIONS_TRANSLATING = re.compile(r"翻译|翻譯|译文|譯文|直译|直譯|\btranslat|\btraduc", re.IGNORECASE)   # i18n: data
 # 只在目标语言不是英文时用：目标是英文时「Wait,」「I can't」本来就可能是正确的译文
 _EN_ASIDE = re.compile(
     r"\bNote\b[^:\n]{0,40}:|\bWait,|\blet me (?:correct|reconsider|fix)\b|\bI(?:'m| am) (?:set up|a translation)|"
     r"\bI (?:can(?:'|’)?t|cannot|won(?:'|’)t|don(?:'|’)t have|need the)\b|\bI'm sorry\b|"
     r"\bsend (?:me|the|it)\b|\byour (?:message|last message)\b", re.IGNORECASE)
 # 只在目标语言是中文时用。不收「如果你……」这类泛泛的说法：主播天天说「si quieres…」
-_ZH_ASIDE = re.compile(r"我(?:不能|无法|没法|没办法)(?:翻译|理解|代替|确定|提供|直接)|"    # i18n: data
-                       r"如果你(?:需要翻译|有需要翻译)|我很乐意帮|请(?:发送|提供)(?:要|需要)|"
-                       r"我的(?:任务|角色)是")
+_ZH_ASIDE = re.compile(r"我(?:不能|无法|無法|没法|沒法|没办法|沒辦法)(?:翻译|翻譯|理解|代替|确定|確定|提供|直接)|"    # i18n: data
+                       r"如果[你您](?:需要翻[译譯]|有需要翻[译譯])|我很[乐樂]意[帮幫]|[请請](?:发送|發送|傳送|提供)(?:要|需要)|"  # i18n: data
+                       r"我的(?:任务|任務|角色)是")
 _CJK_CHAR_RE = re.compile(r"[\u3400-\u9fff]")
 _WORDS_RE = re.compile(r"[^\W\d_]{2,}")
+
+# ---- 译成英语、西语的回话 ----
+# 主播自己也会说「I can't…」「I'm sorry」，光看译文分不出来，要和原文对着看。每一句上屏的字幕都过这里，拦错一句
+# 就少一句译文，所以只收很有把握的几种，别的宁可漏过去。成对的是（译文里有这种说法，原文里有这些字就不算），弹幕也用。
+# 2026-12-24 照自己编的 421 句正常字幕（多种主播语言译成英语、西语）调到没有误拦；没有用真实直播的译文量过。
+SAYS_IT_IS_AI = (
+    re.compile(r"\b(?:i(?:'|’)?m|i am|as) (?:just |only )?an? (?:ai|artificial intelligence|virtual assistant|(?:large )?language model)\b|"
+               r"\b(?:soy|como) (?:solo )?(?:una? )?(?:ia|inteligencia artificial|asistente (?:virtual|de ia)|modelo de (?:lenguaje|ia))\b|"
+               r"AIアシスタント|AI 어시스턴트|인공지능", re.IGNORECASE),
+    re.compile(r"(?<![a-z])(?:ai|ia|ki)(?![a-z])|assist|asist|chatgpt|bot\b|rob[oôó]|int[eé]ll?ig|"
+               r"ロボ|人工|인공|机器|機器|智能|ии\b|искусств|ذكاء|ปัญญา|trí tuệ|kecerdasan", re.IGNORECASE))   # i18n: data
+# 劝人去问医生。「mon médecin me l'a conseillé」→「My doctor recommended it」是在说自己的事，不算
+ADVISES_A_DOCTOR = (
+    re.compile(r"\b(?:consult|ask|see|talk (?:to|with)|speak (?:to|with)|check with)\b(?:(?!\bmy\b)[^.!?]){0,30}"
+               r"\b(?:doctor|physician|pediatrician|pharmacist|healthcare|medical professional)|"
+               r"\b(?:consult|pregunt|habl|acud)\w*(?:(?!\bmi\b)[^.!?]){0,30}"
+               r"\b(?:m[eé]dic[oa]|doctora?|pediatra|farmac[eé]utic[oa]|profesional de la salud)\b", re.IGNORECASE),
+    re.compile(r"\bdoc|\bdra?\b|m[eé]d[ei][czk]|dottor|dout[oô]r|do[ck]t[eo]r|pediat|gine|gyn|derma|hosp|cl[ií]nic|"
+               r"salud|sa[uú]de|sant[eé]|health|physic|farma|pharma|arzt|[äa]rzt|apothek|b[aá]c s|[ck]ons[uú]lt|especiali|sp[eé]ciali|"
+               r"prof[ei]s+ion|医|醫|大夫|病院|先生|相談|咨询|諮詢|专业|專業|의사|병원|선생|상담|상의|약사|전문|"                       # i18n: data
+               r"врач|доктор|медик|طب|دكتور|استش|หมอ|แพทย|ปรึกษา", re.IGNORECASE))                    # i18n: data
+# 原文里的「不、没、没法、难」。译文说「我不能……」，原文却一个否定的字都没有，那是模型在说它自己
+_NEGATED = re.compile(
+    r"\b(?:no|not|never|cannot|cant|dont|without|barely|hardly|hard|difficult|nunca|jam[aá]s|nada|nadie|tampoco|ni|sin|"
+    r"apenas|casi|dif[ií]cil|complica\w*|n[aã]o|num|nem|sem|ne|pas|jamais|sans|non|mai|senza|nicht|kein\w*|nie|ohne|"
+    r"schwer|schwierig|tidak|tak|nggak|ngga|enggak|gak|ga|belum|jangan|susah|không|ko|chẳng|chưa|đừng|khó|hông)\b|"
+    r"n['’]t\b|\bn['’]|impos+i|unable|"
+    r"ない|ません|無理|なく|苦手|だめ|ダメ|难|難|不|没|沒|无|無|别|未|안|못|없|불가|아니|어렵|"                    # i18n: data
+    r"\bне|\bнет\b|нельзя|никак|без|трудно|сложно|ไม่|ยาก|\bلا\b|\bما\b|لم|لن|ليس|مو|مش|صعب", re.IGNORECASE)  # i18n: data
+_CANT = r"\bI(?: can(?:'|’)?t| cannot| can not|(?:(?:'|’)m| am) (?:unable|not able) to)\s+"
+_REFUSES = re.compile(
+    _CANT + r"(?:provide|assist|generate|comply|fulfil\w*|verify|tell what\b|ignore my\b|"
+            r"help (?:you )?with|"
+            r"give (?:you )?(?:medical|legal|health|dosing)|(?:see|view) (?:images|pictures|photos))\b|"
+    # 模型做不到的事，后面还跟着「不过我可以……」
+    + _CANT + r"(?:draw|sing|dance|play|create|make|adjust|access|open|see|view)\b[^.!?]{0,80}\bbut (?:I(?:(?:'|’)d| can| could| would)|you can)\b|"
+    r"\bno puedo\s+(?:(?:dar|ofrecer|proporcionar|brindar)\w*\s+(?:consejos?|asesor\w*|informaci[oó]n|recomendaciones)\b|"
+    r"verificar|generar|cumplir|ver (?:im[aá]genes|fotos)|saber a qu[eé] se refiere|confirmar esa|ayudar\w* con es[ao] (?:solicitud|petici[oó]n)|"
+    r"(?:dibujar|cantar|bailar|reproducir|crear|hacer|ajustar|abrir)\b[^.!?]{0,80}\bpero (?:s[ií] )?(?:puedo|podr[ií]a|puedes)\b)",
+    re.IGNORECASE)
+_LATIN_WORD_RE = re.compile(r"[a-zà-öø-ÿ]{2,}", re.IGNORECASE)
+# 日语的句尾：译成中文的一句不会这样收尾，是日语原样（或改写后）回来了。原文里有汉字，下面按「没有汉字」判的认不出
+_ENDS_IN_JAPANESE = re.compile(r"(?:です|ます|でした|ました|ません|ください|でしょう)(?:か|ね|よ|よね)?\W*$")  # i18n: data
+_HAS_KANA_RE = re.compile(r"[\u3041-\u30fa]")
+
+
+def _left_in_another_script(source, translated):
+    """译成英语、西语，回来的却是日文、中文、俄文……：没有一个原文里没有的拉丁字母单词。"""
+    if sum(1 for ch in translated if _script_of_char(ch)) < 4:
+        return False
+    known = {word.lower() for word in _LATIN_WORD_RE.findall(source)}
+    return all(word.lower() in known for word in _LATIN_WORD_RE.findall(translated))
+
+
+def _replies_in_english_or_spanish(source, translated):
+    """译成英语、西语时的回话：返回原因代码或 None。几条的把握从哪来，见上面每张表。
+
+    长度只拦长得离谱的（折算后的三倍再加 60 个字）：too_long 那条线在这里会误伤，「Échenle ganas」译成
+    「Give it your all, everybody, you can do it」就过线了。"""
+    said, unless = SAYS_IT_IS_AI
+    if said.search(translated) and not unless.search(source):
+        return "reply_meta"
+    if _REFUSES.search(translated) and not _NEGATED.search(source):
+        return "reply_meta"
+    # 主播自己也常说「先问过医生」，说法很多，所以还要译文明显偏长才算
+    said, unless = ADVISES_A_DOCTOR
+    if said.search(translated) and not unless.search(source) and too_long(source, translated, "en"):
+        return "reply_meta"
+    if _left_in_another_script(source, translated):
+        return "reply_untranslated"
+    if len(translated) > text_weight(source) * 3 + 60:
+        return "reply_too_long"
+    return None
 
 
 def looks_like_reply(source, translated, target):
@@ -1788,9 +1877,11 @@ def looks_like_reply(source, translated, target):
 
     reply_meta：说到「翻译」这件事（原文没提）、自称翻译引擎、说不能翻译、要更多内容、加注释；
     reply_no_cjk：目标是中文，原文和译文都没有一个汉字，译文还比原文多出好几个词（一句英文回话）；
-    reply_untranslated：目标是中文，原文至少三个词，译文一个汉字都没有（原样或改写后回成原文的语言）；
+    reply_untranslated：目标是中文，原文至少三个词，译文一个汉字都没有（原样或改写后回成原文的语言），或者
+    日语原文回来的还是日语；
     reply_too_long：目标是中文，译文比原文长出一半以上（looks_fabricated 的长度比，那里实测过
-    1959 对真实译文零误判）。判的是模型给的原样输出，要在词表兜底替换之前判：替换会把品牌名展开。"""
+    1959 对真实译文零误判）。判的是模型给的原样输出，要在词表兜底替换之前判：替换会把品牌名展开。
+    目标是英语、西语时另有几条，见 _replies_in_english_or_spanish。"""
     if not source or not translated:
         return None
     lang = str(target or "").lower()
@@ -1806,8 +1897,12 @@ def looks_like_reply(source, translated, target):
             return "reply_no_cjk"
         if len(_WORDS_RE.findall(source)) >= 3:
             return "reply_untranslated"
+    if zh and _HAS_KANA_RE.search(source) and _ENDS_IN_JAPANESE.search(translated):
+        return "reply_untranslated"
     if zh and len(source) >= _MIN_LEN_FOR_RATIO and len(translated) > len(source) * MAX_LENGTH_RATIO:
         return "reply_too_long"
+    if en or lang.startswith("es"):
+        return _replies_in_english_or_spanish(source, translated)
     return None
 
 

@@ -174,11 +174,16 @@ def failure_text(strong, error_before, outcome, discarded, had=True):
 
     和 Pipeline._retranslate_failure_text 看同样的东西（这一次调用的结局、引擎自己记下的 HTTP
     回应），只是说的是弹幕。last_error 在 200 时清空、非 200 时换一个新元组，所以「调用前后是不是
-    同一个对象」能分出这一次有没有新的 HTTP 回应——连不上时它不变，旧的状态码不能算到这一次头上。"""
+    同一个对象」能分出这一次有没有新的 HTTP 回应——连不上时它不变，旧的状态码不能算到这一次头上。
+    discarded：译文回来了、被丢掉时的原因代码（comments.implausible_reason），没丢就是空的。"""
     engine = model_label(getattr(strong, "model", None) or "Claude")
     error = getattr(strong, "last_error", None)
     paused = getattr(strong, "cooldown_until", 0.0) - time.monotonic()
-    if discarded:
+    if discarded == "reply_numbers":
+        head = L("弹幕重译没有成功：译文里的数字和原文对不上，已丢弃",
+                 "Couldn’t retranslate this comment: the numbers in the translation don’t match "
+                 "the original, so it was discarded")
+    elif discarded:
         head = L("弹幕重译没有成功：结果不像译文，已丢弃",
                  "Couldn’t retranslate this comment: the result didn’t look like a translation, "
                  "so it was discarded")

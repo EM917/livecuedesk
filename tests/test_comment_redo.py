@@ -776,6 +776,26 @@ def test_a_reply_that_is_not_a_translation_is_discarded_and_the_old_translation_
     check_rule8(text)
 
 
+def test_a_retranslation_with_a_wrong_number_says_so_instead_of_calling_it_no_translation(monkeypatch, tmp_path):
+    """译文通顺、只是数字对不上：照实说是数字，不说「结果不像译文」；审计里也是单独的代码。"""
+    audit = AuditLog(room_url=ROOM, log_dir=tmp_path)
+    holder, _inner, _s = claude_holder(monkeypatch)
+    ct, sent = make(holder, StrongFactory([sonnet_reply("我收到了3箱"), sonnet_reply("我付了钱")]))
+    ct._session = lambda: audit
+    seed(ct, ("c0", "me llegaron 2 cajas"))
+    seed(ct, ("f0", "pague 20 dolares"), translated=False)          # 原来就没译出来的，屏幕上是原文
+    run(ct.retranslate("c0"))
+    run(ct.retranslate("f0"))
+    assert not [m for m in sent if m["type"] == "comment_update"]
+    kept, bare = [m["text"] for m in redos(sent) if m.get("text")]
+    assert kept == "弹幕重译没有成功：译文里的数字和原文对不上，已丢弃，原译文保持不变"
+    assert en(kept) == ("Couldn’t retranslate this comment: the numbers in the translation don’t match the "
+                        "original, so it was discarded. The current translation is unchanged.")
+    assert bare == "弹幕重译没有成功：译文里的数字和原文对不上，已丢弃，这条弹幕仍显示原文"
+    assert [facts(r)[:2] for r in redo_rows(audit)] == [(False, "reply_numbers")] * 2
+    check_rule8(kept)
+
+
 def test_a_reply_far_longer_than_a_short_comment_is_discarded_too(monkeypatch):
     holder, _inner, _s = claude_holder(monkeypatch)
     ct, sent = make(holder, StrongFactory([sonnet_reply("好的，" + "我明白了。" * 30)]))

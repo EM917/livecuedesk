@@ -28,9 +28,11 @@ from collections import OrderedDict
 from . import comment_redo as redo
 from .glossary import for_target
 from .i18n import L
-from .translator import (MAX_LENGTH_RATIO, REPLY_RETRIES, CachedTranslator, ClaudeTranslator,
+from .translator import (ADVISES_A_DOCTOR, MAX_LENGTH_RATIO, REPLY_RETRIES, SAYS_IT_IS_AI,
+                         TALKS_ABOUT_TRANSLATING, CachedTranslator, ClaudeTranslator,
                          adds_a_sentence, begin_translate_call, engine_is_claude, is_chinese,
-                         looks_fabricated, text_weight, translate_call_outcome)
+                         looks_fabricated, numbers_wrong_or_lost, text_weight,
+                         translate_call_outcome)
 
 # 「有没有可译内容」的粗判：至少要有 2 个字母（含各语言字母，排除数字和下划线）。
 # 纯 emoji / 数字 / 标点的弹幕（"😂😂😂"、"1111"）翻不出东西，白白占用引擎。
@@ -104,78 +106,134 @@ def needs_translation(text, target):
 # 回话里才会出现的说法（模型在跟人说话：要上下文、说自己拿不准、提「翻译」这件事）。原文里本来就在说
 # 翻译 / 上下文的弹幕不按这条判（「¿me puedes traducir?」译成「你能帮我翻译吗」是对的）
 _META_REPLY_RE = re.compile(
-    r"上下文|更多信息|请提供|请您提供|如果您能|不太确定|无法确定|无法翻译|确切含义|"   # i18n: data
+    r"上下文|如果您能|无法翻译|無法翻譯|确切含义|確切含[義意]|"                          # i18n: data
     r"\bcontext\b|\bcould you\b|\bplease (?:provide|paste|share)\b|\bi(?:'m| am) not sure\b|"
-    r"\btranslat", re.IGNORECASE)
-_META_IN_SOURCE_RE = re.compile(r"tradu|translat|context|contexto|"
-                                r"翻訳|翻译|翻譯|通訳|번역|통역|перевод|перевед|ترجم|แปล|\bdịch\b|"   # i18n: data
-                                r"terjemah|übersetz", re.IGNORECASE)
+    r"\btranslat|\btraduc|\bm[aá]s contexto\b", re.IGNORECASE)
+_META_IN_SOURCE_RE = re.compile(TALKS_ABOUT_TRANSLATING, re.IGNORECASE)
+_NOT_SURE = (r"\bno (?:lo )?s[eé]\b|\bnose\b|segur|not sure|unsure|idk|don'?t know|n[aã]o sei|sais pas|"
+             r"わから|分か|分から|知ら|かな|모르|모르겠|不知道|不确定|不確定|不清楚")  # i18n: data
+# 译成中文时像在回话的说法：（译文里有，原文里有这些字就不算）。「más información」「no estoy segura」是最普通的弹幕
+_META_REPLY_ZH = tuple((re.compile(said), re.compile(unless, re.IGNORECASE)) for said, unless in (
+    (r"更多(?:信息|资讯|資訊|訊息)|[请請]您?提供", r"\binf[oó]|\bdet(?:al|ail)|\bdatos?\b|provide|proporcion|情報|教え|詳し|정보|자세|알려"),  # i18n: data
+    (r"不太[确確]定|[无無]法[确確]定", _NOT_SURE + r"|determin|duda|doubt|certain|cierto|hesit")))    # i18n: data
 # 译成英语时「could you…」「I'm not sure」「please share」本来就是正常的译文（¿Podrías mostrar el azul? →
 # Could you show the blue one?），照上面那张表判会把它们当成回话丢掉。只认说到翻译、要上下文的
 _META_REPLY_EN_RE = re.compile(r"\btranslat|\bmore context\b", re.IGNORECASE)
 
-# 译成别的语言（主要是英语、西语）时，模型常见的回话：（译文里有这种说法，原文里有这些字就不算）。
-# 每一条都要原文自己没提到才算，所以「mándame un mensaje」→「Please send me a message」不会被拦
-_ANSWERS = tuple((re.compile(said, re.IGNORECASE), re.compile(unless, re.IGNORECASE)) for said, unless in (
-    # 说自己拿不准
-    (r"\bi(?:'|’)?(?:m| am) not sure\b|\bno estoy segur[oa]\b",
-     r"\bno (?:lo )?s[eé]\b|\bnose\b|segur|not sure|idk|don'?t know|n[aã]o sei|sais pas|"
-     r"わから|分か|分から|知ら|かな|모르|모르겠|不知道|不确定|不確定|不清楚"),  # i18n: data
-    # 要看弹幕、要更多信息
-    (r"\b(?:could|can|would) you (?:please )?(?:provide|paste|share|clarify|specify|elaborate|say more|"
-     r"be more specific|tell me (?:which|what|more))\b|\bplease (?:provide|paste|clarify|specify|share the)\b|"
+# 译成别的语言（主要是英语、西语）时，模型常见的回话：（译文里有这种说法，原文里有这些字就不算，原文得是这一类才算）。
+# 每一条都要原文自己没提到才算，所以「mándame un mensaje」→「Please send me a message」不会被拦。
+# 第三项给道谢、不客气、我挺好这几种（开口答应一声的在 _answers_yes，同一个道理）：它们的写法各种语言里列不完（grasias、valeu、お疲れ様です、ㄱㅅ、np……），
+# 照「原文没列到就拦」会把译对的大批丢掉。所以反过来，认得出原文是会招来这种回话的那类才拦：夸一句换来道谢，
+# 道谢换来不客气，问好换来我挺好。没认出来的放过去，多一句「谢谢」没有害处。
+_THANKS = (r"grac|gras+ia|garcias|\bgrax|thank|thx|\bt+y+(?:sm|vm)?\b|\btks\b|obrig|brigad|\bobg|valeu|\bvlw|merci|\bmrc|"
+           r"dank|graz|ありがと|あざ|サンキュ|どうも|感謝|お疲れ|おつかれ|谢|謝|辛苦|고마|고맙|감사|땡큐|ㄱㅅ|수고|спасиб|"    # i18n: data
+           r"\bспс|благодар|شكر|مشكور|تسلم|ขอบคุณ|ขอบใจ|c[aảá]m [oơ]n|terima|makasih|\bmksh?\b|te[sş]ekk|sa[gğ] ol|bless|"  # i18n: data
+           r"bendi[cg]|agrade|appreciat|cheers")
+_PRAISE = (r"lind|hermos|bell[aeio]|bonit|precios|guap|divin|chul[oa]|encant|\bte (?:amo|quiero|adoro|sigo)|\bam[oe]i?\b|\bador[oe]|"
+           r"mejor|cute|pretty|beautiful|gorgeous|\bnice|\blov(?:e|ely)\b|great|magnifi|superbe|\bbeau|sch[oö]n|h[uü]bsch|"
+           r"可愛|かわい|カワイ|きれい|綺麗|素敵|美|漂亮|好看|可爱|예쁘|예뻐|이쁘|이뻐|귀여|멋|красив|прекрас|мила|"         # i18n: data
+           r"cantik|bagus|đẹp|xinh|สวย|น่ารัก|جميل|حلو|قمر")                                                   # i18n: data
+_HOW_ARE_YOU = (r"c[oó]mo (?:est|and|te va|les va|amanec|sigu)|qu[eé] tal|how(?:'|’)?(?:s| is| are|re| r) |\bhru\b|\bhbu\b|"
+                r"tudo b[eo]m|como vai|お元気|元気(?:です)?[か?？]|잘 ?지내(?!고)|你好吗|你好嗎|[çc]a va|wie geht|как (?:дела|ты|вы)|"           # i18n: data
+                r"apa kabar|khỏe|สบายดี(?:ไหม|มั้ย)|كيف")                                                               # i18n: data
+_ANSWERS = tuple(tuple(re.compile(part, re.IGNORECASE) for part in row) for row in (
+    # 说自己拿不准这条弹幕是什么意思（光一句「I'm not sure」不算：观众也这么说）
+    (r"(?:\bi(?:'|’)?(?:m| am) not sure\b|\bno estoy segur[oa]\b)[^.!?]*\b(?:understand|mean|refer|asking|comment|message|"
+     r"entend|entiend|signific|refier|comentario|mensaje)",
+     _NOT_SURE + r"|ent[ie]+nd|signific|don'?t get|understand|mean|不懂|不明白"),  # i18n: data
+    # 要看弹幕、要更多信息。要的是链接就不算：那是观众在要，模型不会要
+    (r"^(?!.*\b(?:link|enlace|liga)\b).*(?:"
+     r"\b(?:could|can|would) you (?:please )?(?:provide|paste|share|clarify|specify|elaborate|say more|"
+     r"be more specific|tell me (?:more|which (?:product|item)|what you(?:'|’)?(?:re| are| mean)))\b|"
+     r"\bplease (?:provide|paste|clarify|specify|share the)\b|"
      r"\bshare the details\b|\b(?:podr[ií]as|puedes|podr[ií]a) (?:aclarar|especificar|ser m[aá]s espec[ií]fic\w|"
-     r"decirme (?:cu[aá]l|qu[eé]))\b|\bproporciona",
-     r"pued|podr|dime|dig[ao]|dec[ií]r|explic|aclar|especific|compart|detall|inf[oó]|mensaj|coment|tell|could|can (?:you|u)|"
+     r"decirme (?:cu[aá]l|qu[eé]))\b|\bproporciona)",
+     r"pued|podr|dime|dig[ao]|\bme dic|dec[ií]r|explic|aclar|especific|compart|detall|inf[oó]|mensaj|coment|tell|could|can (?:you|u)|"
      r"share|explain|detail|message|comment|教え|共有|送って|コメント|メッセージ|情報|詳し|告诉|告訴|说说|分享|讲|講|信息|"  # i18n: data
      r"评论|消息|资料|알려|말해|공유|메시지|댓글|정보|자세"),  # i18n: data
-    # 开口先答应一声
-    (r"^\W*(?:yes|yeah|sure|of course|certainly|absolutely|great (?:choice|question)|s[ií]|claro|por supuesto|"
-     r"buena pregunta|excelente elecci[oó]n|oui|sim|ja|はい|ええ|네|예)(?!\w)\s*[,!.、。]",
-     r"\bs[ií]+p?\b|claro|supuesto|obvi|sim[oó]n|\bdale\b|\bva\b|\bvale\b|\bok|\bye+[sah]|\byep|\bsure|of course|"
-     r"great|good|buen|excelent|exact|\boui|\bsim\b|\bja\b|\bda\b|はい|うん|ええ|もちろん|いいよ|네|넵|응|예|그럼|당연|"  # i18n: data
-     r"是|对|對|好|嗯|行|当然|當然|没错|да|конечно|نعم|ใช่|gern|klar|nat[uü]rlich|\bcerto|\bovvi|bien s[uû]r|"  # i18n: data
-     r"com certeza|\bposso\b|\btabii|\btamam"),
     # 问候、道谢、介绍自己：不是在翻译，是在和观众说话
     (r"\bhow (?:can|may) (?:i|we) (?:help|assist)\b|\bi can(?:'|’)?t help\b|\bi cannot help\b|"
      r"\ben qu[eé] (?:puedo|podemos) ayudar|\bc[oó]mo (?:puedo|podemos) ayudar|\bno puedo ayudar",
      r"help|assist|ayud|ajud|aid[er]|hilf|helf|aiut|bantu|助け|手伝|도와|도움|帮|幫|помо|مساعد|ช่วย"),  # i18n: data
-    (r"\b(?:ai|artificial intelligence|virtual) assistant\b|\blanguage model\b|\basistente (?:virtual|de ia)\b|AIアシスタント|"
-     r"AI 어시스턴트|인공지능", r"(?<![a-z])(?:ai|ia)(?![a-z])|assist|asist|chatgpt|\bbot\b|robot|ロボ|인공|机器|機器|智能"),  # i18n: data
     (r"^\W*(?:you(?:'|’)?re (?:very |so |most )?welcome|de nada|gern geschehen|bitte sch[oö]n|どういたしまして|천만에요)\W*$",
-     r"nada|welcome|bienven|bem.?vind|benvenut|willkomm|gern|bitte|prego|どういた|천만|不客气|不客氣|不用谢"),  # i18n: data
-    (r"^\W*(?:a+w+\W+)?(?:(?:thank you|thanks|muchas gracias|gracias|merci|danke|obrigad[oa])\b|ありがとう)",
-     r"grac|thank|thx|\bty\b|\btks\b|obrig|brigad|\bvlw|merci|\bmrc|dank|graz|ありがと|あざ|サンキュ|感謝|谢|謝|고마|감사|спасиб|"  # i18n: data
-     r"شكر|ขอบคุณ|c[aả]m [oơ]n|terima|makasih|te[sş]ekk|sa[gğ] ol|bless|bendi[cg]|agrade|appreciat|cheers"),
+     r"nada|welcome|bienven|bem.?vind|benvenut|willkomm|gern|bitte|prego|どういた|천만|不客气|不客氣|不用谢", _THANKS),  # i18n: data
+    (r"^\W*(?:a+w+\W+)?(?:(?:thank you|thanks|muchas gracias|gracias|merci|danke|obrigad[oa])\b|ありがとう)", _THANKS, _PRAISE),
+    # 替主播道谢（谢谢观看、谢谢下单、您真好）：不用看原文是哪一类
+    (r"^\W*(?:a+w+\W+)?(?:thank you|thanks|muchas gracias|gracias)\b.*\b(?:for (?:watching|joining|tuning in|stopping by|"
+     r"your (?:purchase|order|payment|support|comment|interest|kind words))|(?:very|so) (?:kind|sweet)|means (?:a lot|so much)|"
+     r"por (?:acompa[nñ]ar|unirte|tu (?:compra|pedido|apoyo|comentario)|tus palabras)|muy amable|it (?:works|comes|helps))\b", _THANKS),
     # 解释这条弹幕是什么意思
     (r"\b(?:slang|abbreviation|acronym|abreviatura|acr[oó]nimo|jerga)\b|[\"“][^\"”]+[\"”] (?:significa|means|bedeutet)\b",
      r"slang|abbrev|acronym|abrevi|jerga|signific|mean|bedeut|quiere decir|意思|意味|무슨 뜻"),  # i18n: data
-    # 劝人去问医生
-    (r"\b(?:doctor|physician|pediatrician|healthcare|m[eé]dico|pediatra)\b",
-     r"\bdoc|\bdra?\b|m[eé]dic|pediat|gine|derma|hosp|cl[ií]nic|salud|health|physic|arzt|[äa]rzt|dokter|b[aá]c s|"
-     r"医|醫|大夫|病院|先生|의사|병원|선생|врач|طبيب|دكتور|หมอ"),  # i18n: data
     # 「你好吗」当成在问自己
     (r"\b(?:i(?:'|’)?m|we(?:'|’)?re|i am|we are)(?: all)? (?:doing )?(?:great|well|fine|good)\b|\bestoy (?:muy )?bien\b",
-     r"\b(?:bien|bem|good|fine|great|well|bueno|buena)\b|元気です|잘 지내요|很好"),  # i18n: data
-))
-# 一看就是问句的弹幕（观众多半不打问号），译文既没有问号、也不是用疑问词开头：把问题答掉了
+     r"\b(?:bien|bem|good|fine|great|well|bueno|buena)\b|元気です|잘 지내요|很好", _HOW_ARE_YOU),  # i18n: data
+    # 替主播夸观众会挑、会问
+    (r"^\W*(?:great (?:choice|question)|buena pregunta|excelente elecci[oó]n)\s*[,!.]",
+     r"great|good|buen|excelent|質問|问题|問題|질문"),  # i18n: data
+)) + (SAYS_IT_IS_AI, ADVISES_A_DOCTOR)
+# 一看就是问句的弹幕（观众多半不打问号），译文既没有问号、也不是用疑问词开头：把问题答掉了。
+# 韩语按收音认：싼가요（ㄴ）、할까요（ㄹ）是在问，저 먼저 가요（我先走了）、예쁘니까요（因为好看）不是
+_KO_N = "".join(chr(c) for c in range(0xAC04, 0xD7A4, 28))  # i18n: data
+_KO_L = "".join(chr(c) for c in range(0xAC08, 0xD7A4, 28))  # i18n: data
 _ASKS = re.compile(
     r"^\W*(?:hola\W+)?(?:cu[aá]nto|cu[aá]nta)\s+(?:cuestan?|valen?|es|sale|est[aá])\b|"
     r"^\W*(?:hola\W+)?c[oó]mo (?:lo|la|los|las) (?:pido|compro|ordeno|consigo|uso|pago)\b|"
     r"^\W*(?:how (?:much|do i|can i)|does it|do you (?:have|ship)|is (?:it|this))\b|"
-    r"(?:です|ます|でしょう|ません)か\W*$|(?:나요|까요|가요|습니까|얼마\S*)\W*$|(?:吗|嗎|多少钱|多少錢)\W*$",  # i18n: data
+    r"(?:です|ます|でしょう|ません)か\W*$|(?:나요|[" + _KO_L + r"]까요|[" + _KO_N + r"]가요|습니까|얼마\S*)\W*$|"  # i18n: data
+    r"(?:吗|嗎|多少钱|多少錢)\W*$",  # i18n: data
     re.IGNORECASE)
+# 结尾像在问、其实不是：そうですか（这样啊）、いいじゃないですか（挺好呀）、신나요（好兴奋）、얼마든지（随便多少）、
+# 不管多少钱、不知道多少钱
+_ONLY_SOUNDS_LIKE_ASKING = re.compile(
+    r"(?:^|\W|[あえへ])そう(?:なん|だったん)?ですか\W*$|(?:じゃ|では)ないですか\W*$|(?:マジ|まじ|本当|ほんと)ですか\W*$|"    # i18n: data
+    r"(?:[\s안신화빛땀열]|눈물|냄새|생각|짜증|소리)나요\W*$|얼마(?:든|안|전)\S*\W*$|"                         # i18n: data
+    r"(?:不管|不论|不論|无论|無論|不知道|忘了|忘記)[^,，。]*$")                                             # i18n: data
 _ASKS_BACK = re.compile(
     r"[?？؟]|^\W*(?:(?:hi|hello|hey|girl|sis|please|and|so|but|ok|hola|oye|amiga|y)\W+)*(?:how|what|which|when|where|who|why|is|are|do|does|did|can|could|will|would|"  # i18n: data
     r"has|have|should|may|price|c[oó]mo|cu[aá]nt\w*|qu[eé]|cu[aá]l\w*|d[oó]nde|cu[aá]ndo|qui[eé]n|es|son|est[aá]|"
     r"tienen?|hay|puedo|se puede|hacen|precio)\b", re.IGNORECASE)
+# 没打问号的「有没有、行不行」：动词打头（西语、英语），别的语言看句尾。只用来判下面那句「Yes」，认不全没关系
+_YES_OR_NO = re.compile(
+    r"[?？؟]|^\W*(?:(?:hola|oye|amiga|y|hi|hey)\W+)*(?:es|son|hay|est[aá]n?|la tienes?|lo tienes?|tienen?|tienes|traen?|vienen?|sirven?|salen? (?:en|con)|"  # i18n: data
+    r"funcionan?|se (?:puede|lava|encoge|despinta)|puedo|puede[ns]?|hacen|env[ií]an|mandan|aceptan|"
+    r"is|are|does|do|can|could|will|has|have|ships?|u got|got|any|tem|serve|gibt es|c(?:'|’)est|ada|bisa|هل)\b|"             # i18n: data
+    r"(?:吗|嗎|か|나요|[" + _KO_L + r"]까요|[" + _KO_N + r"]가요|ไหม(?:คะ|ครับ)?|không|\bko)\W*$", re.IGNORECASE)  # i18n: data
+_YES = re.compile(r"^\W*(?:yes|yeah|sure|of course|certainly|absolutely|s[ií]|claro|por supuesto|oui|sim|ja|はい|ええ|네|예)"  # i18n: data
+                  r"(?!\w)\s*[,!.、。]", re.IGNORECASE)
+_YES_IN_SOURCE = re.compile(
+    r"\bs[ií]+p?\b|claro|supuesto|obvi|sim[oó]n|\bdale\b|\bva\b|\bvale\b|\bok|\bye+[sah]|\byep|\bsure|of course|"
+    r"great|good|buen|excelent|exact|\boui|\bsim\b|\bja\b|\bda\b|はい|うん|ええ|もちろん|いいよ|네|넵|응|예|그럼|당연|"  # i18n: data
+    r"是|对|對|好|嗯|行|当然|當然|没错|да|конечно|نعم|ใช่|gern|klar|nat[uü]rlich|\bcerto|\bovvi|bien s[uû]r|"  # i18n: data
+    r"com certeza|\bposso\b|\btabii|\btamam|"
+    # 这几个在句子中间是别的意思（「es cierto que quita manchas」「おいしそう」），只在开头或整句是它时算
+    r"^\W*(?:as[ií] es|aj[aá]|[oó]rale|[aá]ndale|cierto|isso|sì|ouais|genau|yup|iya|ага|угу|맞|그러|그쵸|ㅇㅇ|そう|了解|dạ|v[aâ]ng|ايو)|"  # i18n: data
+    r"\b(?:est[aá] bien|es verdad|es cierto|puede ser)\W*$", re.IGNORECASE)
+# 「Yes」后面接的是卖家的口气（it's / we have / you can…）：在替主播回答。观众自己答应一声，后面跟的是 I want it
+_SELLER_SPEAKING = re.compile(
+    r"^\W*(?:but\W+)?(?:it(?!(?:'|’)?s (?:so )?true)|its|they|there|es(?! verdad)|son|est[aá]n?(?! bien)|hay|se|vienen?|traen?|sirven?|funcionan?)\b|"
+    r"\b(?:we|you(?!(?:'|’)?re right)|your|our|available|in stock|tenemos|hacemos|enviamos|mandamos|aceptamos|puedes?|disponible|"
+    r"aqu[ií] tienes)\b", re.IGNORECASE)
+
+
+def _answers_yes(text, out):
+    """译文开口先「Yes」，而弹幕没在答应什么：弹幕是在问，或者「Yes」后面是卖家的口气，才算替主播答了话。
+    别的放过去（órale mándamelo → Sure, send it to me）：答应的说法各种语言列不完，多一句「好的」没有害处。"""
+    yes = _YES.search(out)
+    if yes is None or _YES_IN_SOURCE.search(text):
+        return False
+    return _YES_OR_NO.search(text) is not None or _SELLER_SPEAKING.search(out[yes.end():]) is not None
 
 
 def _answers_instead(text, out):
     """目标不是中文时：译文是在回答这条弹幕，不是在翻译它。"""
-    if any(said.search(out) and not unless.search(text) for said, unless in _ANSWERS):
+    for said, unless, *asked in _ANSWERS:
+        if said.search(out) and not unless.search(text) and all(kind.search(text) for kind in asked):
+            return True
+    if _answers_yes(text, out):
         return True
-    return _ASKS.search(text) is not None and _ASKS_BACK.search(out) is None
+    return (_ASKS.search(text) is not None and _ONLY_SOUNDS_LIKE_ASKING.search(text) is None
+            and _ASKS_BACK.search(out) is None)
 
 # 短弹幕的译文长度上限：looks_fabricated 的长度比只管 20 字以上的原文，「Sii todo」这种两个词的
 # 弹幕被当成对话、回一整句话（2026-10-13 实录，约 150 字符）它管不到
@@ -192,7 +250,9 @@ def implausible_reason(text, out, target):
     """译文不像在翻译这条弹幕时给出原因代码（写进审计），像就返回 None。
 
     用结构信号，不猜语义：
-      * looks_fabricated 的几条（问句被吃掉、数字消失、比原文长出一大截）；
+      * 只是数字和原文对不上（reply_numbers）：译文多半是通顺的，和编造分开记，重译时也照实说。
+        已经认得出是回话的不算在这里，不然「请提供更多上下文」会被说成数字不对；
+      * looks_fabricated 的其余几条（问句被吃掉、比原文长出一大截）；
       * 译文里有只在回话里才出现的说法（要上下文、说拿不准、提「翻译」这件事）；
       * 原文很短、译文却长出一大截；
       * 目标语言是中文，原文不是中文，译文里却一个汉字都没有、还比原文多出好几个词——回话多半是
@@ -200,13 +260,16 @@ def implausible_reason(text, out, target):
         保留是正常译文。"""
     if not out:
         return "reply_empty"
+    english = str(target or "").lower().startswith("en")
+    replying = (not is_chinese(target) and _answers_instead(text, out)) or (
+        (_META_REPLY_EN_RE if english else _META_REPLY_RE).search(out) is not None
+        and not _META_IN_SOURCE_RE.search(text)) or (
+        is_chinese(target) and any(said.search(out) and not unless.search(text) for said, unless in _META_REPLY_ZH))
+    if not replying and numbers_wrong_or_lost(text, out, target):
+        return "reply_numbers"
     if looks_fabricated(text, out, target):
         return "reply_fabricated"
-    english = str(target or "").lower().startswith("en")
-    if not is_chinese(target) and _answers_instead(text, out):
-        return "reply_meta"
-    if (_META_REPLY_EN_RE if english else _META_REPLY_RE).search(out) \
-            and not _META_IN_SOURCE_RE.search(text):
+    if replying:
         return "reply_meta"
     # 日语、中文、韩语一个字译出来是好几个字母：按折算后的长度放宽，拉丁字母的弹幕还是 4 倍
     if len(out) > max(SHORT_REPLY_MAX, len(text) * 4, text_weight(text) * 2):
@@ -636,8 +699,8 @@ class CommentTranslator:
             if out:
                 why = implausible_reason(item["text"], out, target)
                 if why:
-                    print("[警告] 弹幕译文不像是在翻译这条弹幕（{} 字 → {} 字），只显示原文".format(
-                        len(item["text"]), len(out)))
+                    print("[警告] 弹幕译文没过检查（{}，{} 字 → {} 字），只显示原文".format(
+                        why, len(item["text"]), len(out)))
                     _forget(translator, item["text"], target,
                             self._hint_for(glossary, item["text"]))
                     out = None
@@ -936,7 +999,7 @@ class CommentTranslator:
         直接 await translate：拒答的结局记在本任务的上下文里（translator.translate_call_outcome），
         套 wait_for 会让它丢掉；实例自己的 HTTP 超时（BaseTranslator.TIMEOUT）兜住不返回的情况。
         原因代码（写审计）和批量翻译的同一套：_call 给的 cooldown / refusal / http_<状态码> /
-        no_output / exception，不像译文的是 implausible_reason 的 reply_*。"""
+        no_output / exception，不像译文、数字对不上的是 implausible_reason 的 reply_*。"""
         target = self._target()
         begin_translate_call()
         error_before = getattr(engine, "last_error", None)
@@ -946,9 +1009,9 @@ class CommentTranslator:
         if out:
             code = implausible_reason(text, out, target)
             if code:
-                print("[警告] 弹幕重译的译文不像是在翻译这条弹幕（{} 字 → {} 字），已丢弃".format(
-                    len(text), len(out)))
-                out, discarded = None, True
+                print("[警告] 弹幕重译的译文没过检查（{}，{} 字 → {} 字），已丢弃".format(
+                    code, len(text), len(out)))
+                out, discarded = None, code
         if out:
             return out, None, None
         return (None, redo.failure_text(engine, error_before, translate_call_outcome(), discarded, had),

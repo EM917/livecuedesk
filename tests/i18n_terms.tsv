@@ -151,6 +151,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 识别音频片段	recognition audio clips	evidence audio	Recordings 会被读成整场录音；按段数数
 字幕记录	Transcripts	Recordings	一场一个文件，含字幕、译文和弹幕；和审计日志不混
 每场回顾	Session Recap	Stats | Analytics	Summary、Report 会被读成要人去看的报告
+商品清单	Product List	Product Catalog | Item List	回顾里从字幕整理出来的商品和价格
 导出最近一场	Export Latest Session	Export Last	Latest 不会被读成「最后一条字幕」
 打开文件夹	Open Folder	Reveal	要跨平台，访达和资源管理器叫法不通用
 正在用	In use		磁盘空间里每一项的归属标记

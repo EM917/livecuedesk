@@ -483,6 +483,9 @@ def test_inbound_messages_never_reach_on_control():
         text({"type": "open_transcripts_dir"}),
         # 提示条上的 ×（2026-10-21）：关掉时钟跳变那条只有中控本机能点，手机上没有 ×，发来也进不来
         text({"type": "dismiss_incident", "id": "session:clock_gap", "ts": 1790000000.0}),
+        # 每场回顾里的「商品清单」：整理会把字幕原文发给 Anthropic、要花钱，只有中控本机能点；看清单也只在本机
+        text({"type": "goods_make", "id": "session-20261120-200000"}),
+        text({"type": "goods_get", "id": "session-20261120-200000"}),
         # 顶栏「闪购」浮层里的「打开闪购助手」：只有中控本机能点
         text({"type": "open_flash_helper"}),
         # 打开这个浮层时再找一次闪购助手装在哪（只看本机文件系统）：手机上没有这个浮层

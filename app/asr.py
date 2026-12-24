@@ -738,7 +738,16 @@ def _decode_signals(segments, calls):
 class _FilterMixin:
     """两个后端共用的质量过滤 + 滚动上下文。"""
 
-    def set_hotwords(self, hotwords):
+    def filter_state(self):
+        """滚动上下文和文字系统历史此刻的样子，给 restore_filter_state 用（自动识别时同一段要重听一遍）。"""
+        return (self._context, list(getattr(self, "_script_history", None) or []),
+                getattr(self, "_script_pending", None))
+
+    def restore_filter_state(self, state):
+        self._context, history, self._script_pending = state
+        self._script_history = list(history)
+
+    def set_hotwords(self, hotwords, whose=None):
         """换成这一场的热词（app/pipeline.py _set_hotwords，专家审查 M7）。transcribe 每段现读 self.hotwords，
         赋值之后的下一段就用新的。
 
@@ -747,11 +756,15 @@ class _FilterMixin:
         （_script_outlier 拿它判离群）。以前热词进识别器的 key，热词一变就新建识别器，这两样自然是空的；
         换主播不再重建之后，不清的话上一位主播的话会带进下一位的头几段（b5-recog-input 第 1 轮审查）。
         热词没变（同一位主播停了再开、两位都没有词表）照旧留着，和以前复用识别器时一样。
+        whose 是这一场的词表提示，不管这一场带没带它：不说西语的场次 hotwords 都是 None，只比热词的话，
+        日语直播换了一位主播也认不出来。没给就拿热词自己比。
         上一场在识别线程里还没跑完的那一段可能在清掉之后再往上下文里添一句，只影响下一段的提示。"""
-        if hotwords != getattr(self, "hotwords", None):
+        whose = hotwords if whose is None else whose
+        if whose != getattr(self, "_hotwords_whose", getattr(self, "hotwords", None)):
             self._context = ""
             self._script_history = []
             self._script_pending = None
+        self._hotwords_whose = whose
         self.hotwords = hotwords
 
     @staticmethod

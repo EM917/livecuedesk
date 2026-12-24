@@ -868,8 +868,9 @@ body.home .cap, body.home .session-sep { max-width: var(--home-w); margin-left: 
 .cap .fail-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--fail); text-transform: none; letter-spacing: 0; font-weight: 600; }
 
 /* 「语音识别不确定」角标（默认关，web/live-ui.js captionAsrChip）：是一句话，不是语言码，所以不转大写；
-   用提醒的琥珀色，不用红色——红色留给「翻译失败」。图标是线性三角（#i-warn），不用 emoji */
-.cap .asr-chip {
+   用提醒的琥珀色，不用红色——红色留给「翻译失败」。图标是线性三角（#i-warn），不用 emoji。
+   「数字可能不对」角标（web/live-ui.js captionNumbersChip）同一个样子 */
+.cap .asr-chip, .cap .num-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 0;
   text-transform: none; letter-spacing: 0; color: var(--attention); background: transparent; font-weight: 600;
 }
@@ -1203,13 +1204,13 @@ body:not(.home) .copyright.noting #app-version {
   font-size: var(--fs-footnote); line-height: 18px; font-weight: 600;
   color: var(--text-2); background: transparent;
 }
-.live-state::before, .cap .asr-chip::before, .cap .fail-chip::before {
+.live-state::before, .cap .asr-chip::before, .cap .num-chip::before, .cap .fail-chip::before {
   content: ""; flex: none; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%; background: currentColor;
 }
 .live-state > .i, .cap .asr-chip > .i { display: none; }
 /* 没译成：红灯红字（--critical 在 --bg 上 5.6:1） */
 .live-state.fail { color: var(--critical); background: transparent; }
-.live-state.live-asr { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; }
+.live-state.live-asr, .live-state.live-num { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; }
 /* 覆盖率角标（web/live-ui.js coverageChip）：只在偏低时出现，和「语音识别不确定」同一种提醒色 */
 .live-state.live-cov { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; font-variant-numeric: tabular-nums; }
 .live-lag { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
@@ -2167,6 +2168,30 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .recap-product-sum { flex: none; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .recap-round { margin: 6px 0 0 16px; font-size: var(--fs-footnote); color: var(--label-2); }
 .recap-foot { margin-top: 8px; }
+
+/* ---------- 「每场回顾」里：商品清单 ----------
+   概况下面隔一条线：小标题、点之前就看得到的说明、按钮、一行状态、清单。每个商品一块；原话左边一条竖线，下面的小字是当时的译文。
+   字全是记录里抄的，长短不定，状态行里也会照抄接口的说明：整块一律折行（没有空格的长串也折），窄窗口和浮窗宽度都不横向撑出去。
+   清单里的字要能选中、复制出来：原生窗口（pywebview）给整页加了 user-select: none，这里放开。
+   状态行空着时只收掉外边距，不 display: none：藏起来的话，读屏不把它当活动区域，后来写进去的字念不出来 */
+.goods-box { margin-top: 16px; padding-top: 12px; border-top: 0.5px solid var(--separator); overflow-wrap: anywhere; }
+.goods-title { font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
+#goods-make { margin-top: 12px; }
+#goods-status:empty { margin-top: 0; }
+.goods-view { margin-top: 12px; -webkit-user-select: text; user-select: text; }
+.goods-view:empty { display: none; }
+.goods-item { margin-top: 12px; padding-top: 12px; border-top: 0.5px solid var(--separator); }
+.goods-line { font-size: var(--fs-callout); line-height: 1.45; }
+.goods-name { font-size: var(--fs-body); font-weight: 600; }
+.goods-label, .goods-time { color: var(--label-2); }
+.goods-time { font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; }
+.goods-price { font-weight: 600; }
+.goods-fact { margin-top: 12px; }
+.goods-said { margin-top: 4px; padding-left: 10px; border-left: 2px solid var(--hairline); }
+.goods-quote { font-size: var(--fs-callout); line-height: 1.45; }
+.goods-rest { color: var(--label-2); }
+.goods-zh { margin-top: 2px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
+.goods-foot { margin-top: 12px; }
 
 /* ---------- 连接中 ----------
    当前字幕的取景框里：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」（或模型下载的进度、

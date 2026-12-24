@@ -823,7 +823,7 @@ def _expanded(html, element_id):
 def test_scenario_clicks_took_effect(dom):
     """点击没点到的话，展开后才有的文字、确认框里的文字就没被扫到，而扫描照样是绿的。
     所以核对：记录与系统各行、最后点的那张模块卡片（卡片一次只开一张：点了 #engine-head 再点 #watch-head，前一张收起，原来两行都要展开）和输入说明确实展开了；磁盘勾了日志项再点删除、同看点了
-    换链接，两处都真的弹出了确认框；换主播已经武装（量得到确认按钮）。"""
+    换链接，两处都真的弹出了确认框；换主播已经武装（量得到确认按钮）；每场回顾下面的商品清单四种样子都画出来了，各有自己那句。"""
     home = dom.scan("home-idle")["dom"]
     closed = [h for h in ("sc-head", "watch-head", "disk-head", "lang-head",
                           "input-help-btn") if not _expanded(home, h)]
@@ -833,6 +833,23 @@ def test_scenario_clicks_took_effect(dom):
     assert len(live["confirms"]) == 1, "同看换链接的确认框没弹出"
     confirm = live["measure"]["#switch-confirm"]
     assert confirm and confirm["width"] > 0, "换主播没有武装：{}".format(confirm)
+    status = {"idle": "",
+              "no_key": "You need an Anthropic API key first. Choose Claude in Captions > Translation Engine, enter the key and save, "
+                        "then come back. Saving also switches caption translation to Claude. You can switch it back.",
+              "failed": "Anthropic returned an error (code 429). Try again in a while.",
+              "working": "Making the list: 1 of 4 parts done…"}
+    assert set(status) == set(S.GOODS_KINDS)
+    for kind, sentence in status.items():
+        result = dom.scan("home-goods-" + kind)
+        goods, got = result["dom"], result["measure"]
+        assert _tag(goods, "goods-box") and not _hidden(goods, "goods-box"), "home-goods-{}：商品清单没露出来".format(kind)
+        assert got["#goods-make"]["width"] > 0, "home-goods-{}：按钮没画出来".format(kind)
+        assert html_lib.unescape(_inner(goods, "goods-status")) == sentence, "home-goods-{}：状态行的字不对".format(kind)
+        height = got["#goods-status"]["height"]
+        assert (height > 0) == bool(sentence), "home-goods-{}：状态行高 {}，有字才该占地方".format(kind, height)
+    listed = dom.scan("home-goods-idle")["dom"]
+    for said in ("la crema de luna", "35 pesos"):
+        assert _holders(listed, said), "home-goods-idle 的清单里没有「{}」".format(said)
 
 
 def _hidden(html, element_id):

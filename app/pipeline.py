@@ -27,15 +27,17 @@ from .comment_levels import snapshot as level_snapshot
 from .comment_source import CommentSource
 from .comments import CommentTranslator
 from .detector import BannedTermDetector, TermsFile, load_fuzzy_policy, read_terms
-from .glossary import brand_options, brand_path, load as load_glossary
+from .glossary import brand_options, brand_path, for_target, load as load_glossary
 from .nethttp import read_all
+from .number_match import numbers_mismatch
 from .reconnect_policy import REUSE_MODES, session_start_fields as reconnect_session_fields
 from .redact import strip_query
-from .settings import (load_settings, normalize_caption_size, push_recent_room,
+from .room_language import RoomLanguage, is_spanish
+from .settings import (DEFAULT_SOURCE_LANG, load_settings, normalize_caption_size, push_recent_room,
                        recent_rooms, save_setting, save_streamer_brand,
                        saved_caption_size, streamer_brands, update_setting)
 from .telemetry import Telemetry
-from .translator import (ENGINE_KEY_ENV, REPLY_RETRIES, begin_translate_call,
+from .translator import (ENGINE_KEY_ENV, REPLY_RETRIES, ClaudeTranslator, begin_translate_call,
                          create_translator, engine_is_claude, looks_like_reply,
                          translate_call_outcome)
 
@@ -255,21 +257,28 @@ def _describe_asr(cfg):
     return "/".join(str(v) for v in parts if v and v != "auto")  # i18n: data
 
 
-def _set_hotwords(transcriber, hotwords):
+def _set_hotwords(transcriber, hotwords, whose=None):
     """这一场的热词提示直接赋到识别器上（专家审查 M7）。两个后端（app/asr.py 的 Transcriber、MLXTranscriber）
     都在 transcribe 时现读 self.hotwords，赋值之后的下一段就用新的；在识别线程里跑到一半的那一段已经读过了，
     不受影响。识别器换主播时不再重建：热词不进识别器的 key，换主播只换这一个属性。
     两个后端走 set_hotwords：热词变了顺带清掉上一位主播的滚动上下文和文字系统历史（以前新建识别器时它们
-    本来就是空的，见 app/asr.py _FilterMixin.set_hotwords）。
+    本来就是空的，见 app/asr.py _FilterMixin.set_hotwords）。whose 是这一场的词表提示，不管带没带：不说西语的
+    场次热词都是 None，光看热词认不出换了主播。
     测试里的替身没有 set_hotwords 就直接赋属性；object() 之类不收属性：不赋，照旧。"""
     setter = getattr(transcriber, "set_hotwords", None)
     if callable(setter):
-        setter(hotwords)
+        setter(hotwords, whose)
         return
     try:
         transcriber.hotwords = hotwords
     except AttributeError:
         pass
+
+
+def _filter_state(transcriber):
+    """识别器过滤状态的快照（app/asr.py _FilterMixin.filter_state）；测试里的替身没有，返回 None。"""
+    snapshot = getattr(transcriber, "filter_state", None)
+    return snapshot() if callable(snapshot) else None
 
 
 def _term2_limits():
@@ -434,6 +443,7 @@ from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
 from .pipeline_flash_remind import REMIND_INCIDENTS, FlashRemindMixin, remind_enabled  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
 from .pipeline_probe import ApiProbeMixin  # noqa: E402
+from .pipeline_goods import GoodsMixin  # noqa: E402
 from .pipeline_recap import RecapMixin  # noqa: E402
 from .pipeline_stream import StreamWatchMixin  # noqa: E402
 from .pipeline_guard import GUARD_CONTROL_TYPES, CommentGuardMixin  # noqa: E402
@@ -441,7 +451,7 @@ from .pipeline_transcript import TranscriptMixin  # noqa: E402
 
 
 class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGuardMixin,
-               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, FlashRemindMixin, RecapMixin,
+               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, FlashRemindMixin, RecapMixin, GoodsMixin,
                AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin, CrashResumeMixin, ApiProbeMixin):
     def __init__(self, args, server):
         self.args = args
@@ -513,6 +523,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self.telemetry = Telemetry()
         self.detector = load_detector(getattr(args, "banned_terms", None))
         self.glossary = load_glossary(getattr(args, "glossary", None))
+        self.room_language = self._new_room()   # 每场重建，见 _begin_session
         self.audit = None                # 每条直播一个审计日志文件
         self._stats_task = None
         self._clock_gap_timer = None     # 时钟跳变提示到点收起的计时器（_arm_clock_gap_clear）
@@ -535,6 +546,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._init_viewer_share()        # 手机同看的 8 个专属字段，见 app/viewer_share.py
         self._init_comment_guard()       # 弹幕留意的守卫（默认开，可关），见 app/pipeline_guard.py
         self._init_transcript()          # 字幕记录（每场一个本地文件，可导出），见 app/pipeline_transcript.py
+        self._init_goods()               # 商品清单（每场回顾里的按钮，点了才发给 Claude），见 app/pipeline_goods.py
         self._init_recap()               # 每场回顾（「记录与系统」里一行，读审计文件算），见 app/pipeline_recap.py
         self._init_float_window()        # 浮窗（只显示；桌面应用模式才有宿主），见 app/pipeline_float.py
         self._init_flash_sale()          # 顶栏「闪购」（main.py 里找到了、或 9334 上像闪购助手的才起轮询），见 app/pipeline_flash.py
@@ -551,7 +563,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self.comments = CommentTranslator(
             broadcast=self._comment_broadcast,      # 先记进字幕记录再广播，见 pipeline_transcript.py
             translator=lambda: self.translator, target=lambda: self.target,
-            glossary=lambda: self.glossary, busy=self._subtitle_translation_busy,
+            glossary=lambda: self.glossary, room=self._room,
+            busy=self._subtitle_translation_busy,
             session=lambda: self.audit)     # 「弹幕只显示原文」的提示每场说一次
         # 弹幕抓取（TikTokLive，见 app/comment_source.py）：与上面的
         # CommentTranslator 是两回事——这里只负责把观众评论从 TikTok 的
@@ -768,6 +781,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 放后台算、立刻返回：读文件要一会儿，不让这个页面后面的消息（比如「开始」）排在它后面。
             self._spawn(self._publish_recap(msg.get("id")))
             return None
+        elif mtype == "goods_get":
+            # 每场回顾里的「商品清单」：只读本机存着的那一份，不外发（app/pipeline_goods.py）。来源同上
+            self._spawn(self._publish_goods(msg.get("id")))
+            return None
+        elif mtype == "goods_make":
+            # 用户点了「整理商品清单」：把这一场的字幕原文发给 Anthropic。放后台跑，立刻返回
+            return self._request_goods(msg.get("id"))
         elif mtype == "dismiss_incident":
             # 提示条上的 ×：只有 DISMISSABLE_INCIDENTS 里的那几条有。只有本机页面发得出来
             # （手机入站只认 retranslate，浮窗页只读）
@@ -1856,6 +1876,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         brand = getattr(self, "brand", None)
         self.glossary = load_glossary(getattr(self.args, "glossary", None),
                                       streamer=streamer, brand=brand)
+        # 西语热词和墨西哥西语提示词这一场用不用（自动识别时边听边定）
+        self.room_language = self._new_room()
         set_active(self.glossary)
         # 记进「最近直播间」。放在这里而不是解析成功之后：用户「加入过」这个
         # 房间就该出现在列表里，哪怕这次没拿到流地址——下次点一下就能再试。
@@ -3731,7 +3753,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 热词提示（主播 / 品牌词表）不进 key（专家审查 M7）：以前进了，换一位主播热词一变就新建识别器——ct2 后端
         # 加载新模型时旧的还在内存里，两份同时驻留（规则三那类事故）；mlx 的权重是类级缓存，只是白白重新预热。
         # 现在每场拿到识别器之后直接赋 hotwords（_set_hotwords），换主播不重新加载
-        hotwords = self.glossary.asr_prompt()
+        # 热词句是西语：主播语言里没有西语的场次不带（app/room_language.py）
+        hotwords = self.glossary.asr_prompt() if self._room().hotwords else None
         key = (backend, model, device, compute, self.args.source,
                self.args.beam, self.args.context, temperature)
         config = {"backend": backend, "model": model, "device": device,
@@ -3817,7 +3840,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         transcriber = self._transcriber
         # 拿到的可能是上一场（别的主播）留下的、上一场在途的加载、或者上一场改用的 CPU 模型（同一个 key）：
         # 热词一律换成这一场的，asr_config 记的指纹也就是这一场的
-        _set_hotwords(transcriber, hotwords)
+        _set_hotwords(transcriber, hotwords, self.glossary.asr_prompt())
         sess["end"] = None
         self._stage(sess, "other", self.STAGE_OTHER_SEC)
         if my_audit is not None:
@@ -3961,6 +3984,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 也可以是裸识别器（这时没有换模型需要的配置，出错只报告不换）
         slot = transcriber if isinstance(transcriber, _ASRSlot) else _ASRSlot(
             transcriber, audit=sess["audit"])
+        room = self._room()
         got_audio = False
         audio_secs = 0.0
         # 音频缓冲按**秒数**预算，不按段数——段数上限在 9 秒片段下是 27 秒缓冲、
@@ -4212,10 +4236,19 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._asr_inflight = inflight
                 failure = None
                 asr_now["sec"] = len(segment) / 2.0 / SAMPLE_RATE
+                if room.follows_audio:
+                    self._follow_room_hotwords(slot, room)
                 try:
+                    before = _filter_state(slot.transcriber) if room.follows_audio else None
                     result = await loop.run_in_executor(
                         asr_pool, _locked_transcribe, slot.transcriber, segment
                     )
+                    room.note(result.language, shown=bool(result.text),
+                              heard=bool(result.raw_text or result.text))
+                    if (room.follows_audio and is_spanish(result.language)
+                            and self._follow_room_hotwords(slot, room)):
+                        # 热词拿掉以后又听到西语：这一段带上热词重听一遍，别让开口的头一段漏掉
+                        result = await self._hear_again(slot, segment, result, before, asr_pool, loop)
                 except Exception as exc:
                     failure = exc
                     # 回溯里的帧连着模型（mlx_whisper.transcribe 的局部变量 model、faster-whisper
@@ -4451,6 +4484,59 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 "device": getattr(transcriber, "device", None) or config.get("device"),
                 "compute_type": (getattr(transcriber, "compute_type", None)
                                  or config.get("compute_type"))}
+
+    def _new_room(self):
+        """按「主播语言」新建一个 RoomLanguage。连 args.source 都没有的半成品按默认语言（es,en）算。"""
+        return RoomLanguage(getattr(getattr(self, "args", None), "source", DEFAULT_SOURCE_LANG))
+
+    def _room(self):
+        """这一场的 RoomLanguage（_begin_session 建的）；没走过 __init__ 的半成品现建一个。"""
+        room = getattr(self, "room_language", None)
+        if room is None:
+            room = self.room_language = self._new_room()
+        return room
+
+    @staticmethod
+    def _follow_room_hotwords(slot, room):
+        """自动识别时，每识别一段之前看一眼西语热词还该不该带（RoomLanguage.hotwords），变了就换上并记审计：
+        开场那条 asr_config 记的是当时的提示词指纹，中途换了事后要对得上。返回这一次是不是刚带上。
+
+        只赋属性，不走 _set_hotwords：那边会清掉滚动上下文和文字系统历史，那是换了主播才该做的，这里还是同一位。
+        识别一段接一段地跑，这时没有别的段在读它。中途改用 CPU 识别时新识别器按 slot.config 带着热词建，
+        下一段之前在这里对齐。"""
+        hotwords = slot.config.get("hotwords")
+        want = hotwords if room.hotwords else None
+        if not hotwords or getattr(slot.transcriber, "hotwords", None) == want:
+            return False
+        try:
+            slot.transcriber.hotwords = want
+        except AttributeError:
+            return False                # 测试里不收属性的替身
+        print("[信息] 自动识别：{}".format(
+            "听到西语，带上西语热词" if want else "一直没听到西语，不再带西语热词"))  # i18n: terminal
+        if slot.audit is not None:
+            slot.audit.asr_hotwords(want is not None)
+        return want is not None
+
+    @staticmethod
+    async def _hear_again(slot, segment, first, before, asr_pool, loop):
+        """同一段音频带着刚换上的热词再识别一遍（自动识别，见 app/room_language.py），返回该用的那一份结果。
+
+        过滤器的状态先退回识别这一段之前：不退的话，同一段音频听两遍会被当成「连着两段同一种文字」放行。
+        第二遍出错、或者第二遍什么都没有，用第一遍的：重听只许多听出东西，不许丢。"""
+        from .asr import forget_exception_locals
+        from .audit import strip_url_queries
+        restore = getattr(slot.transcriber, "restore_filter_state", None)
+        if before is not None and callable(restore):
+            restore(before)
+        try:
+            again = await loop.run_in_executor(asr_pool, _locked_transcribe, slot.transcriber, segment)
+        except Exception as exc:
+            forget_exception_locals(exc)
+            print("[警告] 带上热词重听这一段时出错，用没带热词的那一遍: {}".format(  # i18n: terminal
+                strip_url_queries(exc, 200)))
+            return first
+        return again if again.text or (again.raw_text and not first.text) else first
 
     def _asr_config_record(self, config, transcriber):
         """asr_config 审计记录：实际在听的配置；和请求的不一样、或出错后改用过时带上来龙去脉。"""
@@ -5643,24 +5729,28 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._record_alert_translation(audit, alert_ids, None, None, t0, False, why,
                                                for_backlog, for_busy, None)
                 return
-            text, hint = self._for_translation(context)
+            # 目标语言只取一次：译到一半改了的话，词表、判据和译文要是同一种语言的
+            target = self.target
+            text, hint, glossary = self._prepared(context, target)
+            self._in_room(first)
+            self._in_room(fast)
             # 这一次调用的结局要在换引擎再译之前取：下一次 translate 会把它清掉。强模型是 Claude
             # 时它可能被拒答（以前的本地 7B 不会），审计里要看得出，不能只剩「模型没有返回译文」
             begin_translate_call()
             try:
-                out = await first.translate(text, self.target, source=lang or "auto",
+                out = await first.translate(text, target, source=lang or "auto",
                                             glossary=self._hint_for(first, text, hint))
                 strong_outcome = translate_call_outcome()
-                if out and (looks_fabricated(context, out)
-                            or looks_like_reply(text, out, self.target)):
+                if out and (looks_fabricated(context, out, target)
+                            or looks_like_reply(text, out, target)):
                     print("[警告] 报警上下文的译文不像译文（疑似模型在回话），"
                           "改用常规引擎")
                     fallback, used = True, fast
                     out = await fast.translate(
-                        context, self.target,
+                        context, target,
                         source=lang or "auto") if fast else None
-                elif out and self.glossary:
-                    out = self.glossary.apply(text, out)
+                elif out and glossary:
+                    out = glossary.apply(text, out)
             except Exception as exc:
                 print("[警告] 报警上下文翻译失败: {}".format(exc))
                 out, hard_fail = None, True
@@ -5685,15 +5775,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     fallback, used, hard_fail = True, fast, False
                     begin_translate_call()
                     try:
-                        out = await fast.translate(text, self.target,
+                        out = await fast.translate(text, target,
                                                    source=lang or "auto", glossary=hint)
                         fast_outcome = translate_call_outcome()
                         if not out and fast_outcome and fast_outcome[0] == "refusal":
                             # 备用的也拒答：两边都记下，别让 error 只剩强模型那一半
                             also = "{}（常驻引擎）".format(self._refusal_record(fast_outcome))  # i18n: audit
                             error = "{}；{}".format(error, also) if error else also  # i18n: audit
-                        if out and self.glossary:
-                            out = self.glossary.apply(text, out)
+                        if out and glossary:
+                            out = glossary.apply(text, out)
                     except Exception as exc:
                         print("[警告] 常驻引擎翻译报警上下文也失败: {}".format(exc))
                         out, hard_fail = None, True
@@ -6294,6 +6384,17 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         await self._publish_engine()
         return new
 
+    @staticmethod
+    def _numbers_off(source, translated, target):
+        """主字幕的原文和译文里的数字对不上（number_match）。只给页面挂一句提示：译文照常上屏、照常进记录，
+        不拦、不改、不重译。每次发译文都带真或假——重译出来的那一版对得上时，页面和回放历史里的提示才撤得掉。
+        这一步自己出错不能连累字幕：当作没看出来。"""
+        try:
+            return bool(numbers_mismatch(source, translated, target))
+        except Exception as exc:
+            print("[警告] 译文数字检查失败: {}".format(exc))
+            return False
+
     async def _publish_translation(self, seq, translated, ok, ms, level,
                                    target, extra=None):
         """发布译文，并保证低等级不覆盖已生效的高等级结果。
@@ -6586,8 +6687,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if track is not None:
                     track["pending"] = True
             t0 = time.monotonic()
-            text, hint = self._for_translation(job["text"])
+            text, hint, glossary = self._prepared(job["text"], job["target"])
             hint = self._hint_for(strong, text, hint)
+            self._in_room(strong)
             # 失败时要说清楚「看到了什么」：这一次调用的结局（拒答）、引擎自己记下的 HTTP 回应。
             # last_error 在 200 时清空、非 200 时换一个新元组，所以「调用前后是不是同一个对象」
             # 能分出这一次有没有新的 HTTP 回应——连不上时它不变，旧的状态码不能算到这一次头上
@@ -6598,14 +6700,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 out = await strong.translate(
                     text, job["target"], source=job["lang"] or "auto",
                     glossary=hint)
-                if out and (looks_fabricated(job["text"], out)
+                if out and (looks_fabricated(job["text"], out, job["target"])
                             or looks_like_reply(text, out, job["target"])):
                     # 强模型在「长句 + 带疑问」上会改成回话而不是翻译。
                     # 宁可留着快译，也不能把凭空生成的内容写进屏幕和审计记录。
                     print("[警告] 重译结果不像译文（疑似模型在回话），已丢弃")
                     out, discarded = None, True
-                elif out and self.glossary:
-                    out = self.glossary.apply(text, out)
+                elif out and glossary:
+                    out = glossary.apply(text, out)
             except Exception as exc:
                 print("[警告] 重译失败: {}".format(exc))
                 out = None
@@ -6626,7 +6728,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if out:
                 await self._publish_translation(seq, out, True, ms, QUALITY_STRONG,
                                                 job["target"],
-                                                {"strong": True, "strong_state": "ok"})
+                                                {"strong": True, "strong_state": "ok",
+                                                 "numbers_off": self._numbers_off(
+                                                     job["text"], out, job["target"])})
                 return
             if refusal is not None:
                 await self._note_refusal(strong, seq, refusal[1], retranslate=trigger)
@@ -6763,6 +6867,20 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if self.glossary else ())
         return cleaned, hint or None
 
+    def _prepared(self, text, target):
+        """一句要译成 target 的话：(送翻的文本, 词表提示, 兜底替换用的词表)。译成中文以外的语言时后两样都是
+        None：词表的译法是中文（glossary.for_target）。target 用这一句自己的：中途改了「字幕译成」，再点重译
+        的旧字幕还是译成原来那种语言。"""
+        text, hint = self._for_translation(text)
+        glossary = for_target(getattr(self, "glossary", None), target)
+        return text, (hint if glossary is not None else None), glossary
+
+    def _in_room(self, engine):
+        """告诉 Claude 实例这一场说不说西语（它据此选提示词，见 ClaudeTranslator._speaks_spanish）；别的引擎不用。"""
+        inner = getattr(engine, "inner", engine)
+        if isinstance(inner, ClaudeTranslator):
+            inner.room = self._room()
+
     def _hint_for(self, engine, text, hint):
         """交给 engine 的那一份词表提示。text、hint 是 _for_translation 刚给的（text 已摘过称呼）。
 
@@ -6803,7 +6921,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 词表两处生效：把本句命中的词条拼进提示词，译文回来再做兜底替换。
         # 商品名/自造词（Cablecito、moringa）通用模型必错，而且换多大的
         # 模型都不会自动变对——这类错误只能靠词表钉死。
-        text, hint = self._for_translation(job["text"])
+        text, hint, glossary = self._prepared(job["text"], job["target"])
+        self._in_room(tr)
         # 这一次调用的结局按任务隔离（见 translator.translate_call_outcome）：报警上下文翻译
         # 是并发的独立任务、用的是同一个引擎，引擎上的计数会把它的拒答记到这条字幕头上。
         # 必须直接 await，不能套 wait_for（老版本 Python 上 wait_for 另起任务，结局就丢了）
@@ -6828,8 +6947,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     retry = await self._retry_claude_reply(tr, text, job, hint, reply)
                     translated = retry["translated"]
                     reply = None if translated else retry["rejected"][-1]
-            if translated and self.glossary:
-                translated = self.glossary.apply(text, translated)
+            if translated and glossary:
+                translated = glossary.apply(text, translated)
         except Exception as exc:
             print("[警告] 翻译失败: {}".format(exc))
             translated = None
@@ -6874,8 +6993,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if why:
                     reply, translated = (why, translated), None
                     self._note_reply(tr, job["id"], reply)
-                elif self.glossary:
-                    translated = self.glossary.apply(text, translated)
+                elif glossary:
+                    translated = glossary.apply(text, translated)
             except Exception as exc:
                 print("[警告] 降级引擎翻译失败: {}".format(exc))
                 translated = None
@@ -6900,6 +7019,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             extra["refused"] = True
         elif reply is not None and not translated:
             extra["not_translation"] = True        # 同上，页面标「结果不像译文」
+        if translated:
+            extra["numbers_off"] = self._numbers_off(job["text"], translated, job["target"])
         # 从这里起结局由 _publish_translation 负责：取消落在广播中途时，会话收尾
         # 不能再补一条「已跳过」把它盖掉（见 _stream_session 里的 inflight）
         job["publishing"] = True

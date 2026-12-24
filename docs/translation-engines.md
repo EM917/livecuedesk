@@ -81,15 +81,17 @@ The measurements, tables and caveats are in
 
 ## Where caption text goes
 
-*This section moved from the README (Translation engines, Privacy). The text is unchanged.*
+*This section moved from the README (Translation engines, Privacy). The text is unchanged except for the first line.*
 
-Captions for Spanish streams are what the app is tuned and tested on; other spoken languages can be picked in the Spoken language menu.
+The app is mainly tuned and tested on Spanish streams translated into Chinese; other spoken languages can be picked in the Spoken language menu.
 
 Automatic checks whether Ollama on your computer has Hy-MT2 1.8B, then TranslateGemma, and uses Google's free endpoint if it finds neither. It never picks the 7B model.
 
 Speech recognition always runs on your computer. So do Hy-MT2 and TranslateGemma, and Don't Translate sends nothing out. Automatic looks for Hy-MT2 1.8B, then TranslateGemma, in Ollama on your computer. It looks when the app starts, when you pick Automatic again, and after the app itself starts Ollama or finishes downloading a model. If it finds one, captions stay on your computer. If it finds none (not installed, not running, not downloaded yet, only the 7B model installed, or the lookup timed out), it sends caption text to Google, and it does not look again if you start Ollama or download a model yourself while the app is open. To keep captions on your computer, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Captions → Translation Engine yourself: when they fail, the app shows only the original text and does not switch to Google on its own. If you start the app from the command line, `--translator gemma` picks TranslateGemma the same way. (If you pick a local engine whose model is not on this computer yet while Ollama is running, the app keeps using the previous engine until the model has downloaded, then switches. If you pick it during a live stream, the download starts after you stop. If the previous engine is Google, captions still go to Google until the switch.)
 
 With DeepL, Google or Claude, caption text goes to that provider. With an OpenAI-compatible API it goes to the server you set up, which can be your own. If your DeepL quota runs out, the app switches to a local model, or to Google when there is none, and the Translation Engine row says so. A switch to Google also puts a notice at the top of the window, and it stays there until you choose an engine again. With Claude, viewer comments and Retranslate requests go to Anthropic too.
+
+Product List is separate from the engine you choose: clicking Make Product List sends that session's original captions to Anthropic. See [Product List](goods-list.md).
 
 ## Glossaries
 
@@ -103,6 +105,14 @@ OpenAI-compatible APIs take no hints, so only the fix-up applies to them; the
 exception is Retranslate and alert-context translation with Claude Sonnet 5.5,
 which get the hints in their prompt like the local model does); and a rule-based
 fix-up replaces any glossary entry the translation left untranslated.
+
+Glossary entries are written as Spanish wording and a Chinese translation, so
+they are used only where those languages apply. The translation hints and the
+fix-up run only when captions are in Chinese. The speech recognition hint is
+used only when Spoken language includes Spanish. With Detect Automatically it
+stays on at first and is dropped once about a dozen lines pass with no
+Spanish. When Spanish is heard again it comes back at once, and that line is
+recognized a second time with it.
 
 It is merged from three files, most specific first:
 
@@ -235,6 +245,37 @@ be more correct. Details are in
 [docs/engine-benchmarks.md](engine-benchmarks.md#re-translating-with-the-strongest-model).
 
 ## Finding translation errors without reading everything
+
+During a stream, when the numbers in the original and the translation don't
+match (2 boxes became 3, or `70% de descuento` became 30% off), the caption is
+marked **Numbers may not match · check the original**. The translation still
+appears as is and is never changed or blocked. If you click Retranslate and the
+new translation matches, the mark goes away. No mark doesn't mean every number
+is right: it can't see a number that was left out, two numbers that were
+swapped, or a wrong unit or meaning when the number itself is unchanged. The
+mark appears only in the main window, not on phones or in the Floating Window.
+
+Three other places are stricter. A retranslation whose numbers still don't match is not used, and the previous version
+stays. A viewer comment whose translated numbers don't match shows only the original. The caption quoted in an alert is
+translated once more with the regular engine, and that second version is shown without another check.
+
+Known limits of the number check, all rare in the Spanish streams we tried:
+
+- It misses a wrong last digit in a price or height written out in Chinese when
+  the original ends in 0: 9.90 became 九块九毛九, or 1.60 became 一米六五.
+- It misses some prices turned into clock times: an English price after "at"
+  (`at 9.50` became 9:50), a price range with no obvious price word and
+  no currency right after it (`De 7.30 a 8.50 según la talla` became 7:30 to
+  8:50), or a range that looks like whole or half hours (`Precio: de 15.00 a 20.00` became
+  3 to 8 o'clock).
+- It can miss a wrong hour when the original has two times 12 hours apart
+  (8.00 to 20.00).
+- It can mark a correct time when the original uses a dot and the translation
+  says it in words (`a las 7.30` became "half past seven" or `siete y media`),
+  when nothing near the number says it is a time (`Hoy 8.30 en vivo`), or when
+  a 24-hour time is phrased in a less common way (`Hoy de 20 a 22 horas`).
+- It can mark a correct weight when the translation uses jin, a Chinese unit of half a kilo (`10 kilos` became 二十斤), or a correct
+  height that was spoken entirely in words (`un metro sesenta`) or turned into centimeters (`1 metro 60` became 160厘米).
 
 Scanning a session's captions by eye to find mistranslations is slow and will
 miss things. `tools/retranslate_audit.py` re-translates a session with the

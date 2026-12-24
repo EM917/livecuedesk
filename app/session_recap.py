@@ -405,6 +405,14 @@ def _forward_chain(folder, session_id):
     return chain
 
 
+def chain_paths(session_id, directory=None):
+    """这一场的审计文件（被崩溃切开的按先后几份），一份都没有返回 []。商品清单（app/goods_list.py）按它读字幕；
+    这里仍然只交路径，不读文字。"""
+    if not isinstance(session_id, str) or ID_RE.fullmatch(session_id) is None:
+        return []
+    return [path for _name, path, _head in _forward_chain(_dir(directory), session_id)]
+
+
 def _scan(path):
     """读一份审计（整份，逐行）：数字幕、提醒、断线记录、闪购记录，找 session_end 和最后一条 stream_summary。
     返回 dict；读不出返回 None。文字数完就丢，不留。"""

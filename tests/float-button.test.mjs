@@ -199,11 +199,11 @@ test("版本号：app.js、style.css 钉成现值，live-ui.js 不低于 3；浮
   const float = web("float.html");
   const ver = (html, file) => (new RegExp(file.replace(".", "\\.") + "\\?v=(\\d+)").exec(html) || [])[1];
   for (const file of ["live-ui.js", "guard.js", "i18n.js"]) assert.equal(ver(index, file), ver(float, file), file);
-  assert.equal(ver(index, "app.js"), "127");
+  assert.equal(ver(index, "app.js"), "128");
   assert.ok(Number(ver(index, "live-ui.js")) >= 3);
-  assert.equal(ver(index, "style.css"), "89");
-  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=89">/);
-  assert.match(index, /<script src="\/static\/app\.js\?v=127"><\/script>/);
+  assert.equal(ver(index, "style.css"), "90");
+  assert.match(index, /<link rel="stylesheet" href="\/static\/style\.css\?v=90">/);
+  assert.match(index, /<script src="\/static\/app\.js\?v=128"><\/script>/);
   // 浮窗页的样式表号、两边共用的 guard.js 号钉成现值（只钉「两边一样」，号退回去也是绿的）
   assert.match(float, /<link rel="stylesheet" href="\/static\/float\.css\?v=10">/);
   assert.equal(ver(index, "guard.js"), "9");

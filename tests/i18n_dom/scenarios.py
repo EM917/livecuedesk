@@ -125,9 +125,13 @@ FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-start", "#flash-stop"
 # (基础场景, 页面上当前的目标, 选哪一项)
 HINT_WIDTH = 1000
 HINTS = {"live-hint": ("live-float", "en", "zh-CN"), "live-hint-zh": ("live-float-zh", "zh-CN", "en")}
+# 首页点开「每场回顾」以后，下面「商品清单」（web/goods.js）的几种样子：idle 已经有整理好的清单（各句都画出来）、no_key 没填密钥、
+# failed 没成功但有以前的清单、working 正在整理。英文页进 G10 的扫描；清单里的中文译文是数据，要落在数据区里
+GOODS_KINDS = ("idle", "no_key", "failed", "working")
+GOODS_NAMES = tuple("home-goods-" + k for k in GOODS_KINDS)
 DESKTOP_EN = ("home-idle", "home-selfcheck-fail", "live-full", "live-float", "connecting", "offline",
               "error-4003110", "live-bad", "reconnect-no-audio", "live-flash", "home-flash",
-              "home-asr-fetch", "live-hint") + GUARD_NAMES + FLASH_CTL_NAMES
+              "home-asr-fetch", "live-hint") + GUARD_NAMES + FLASH_CTL_NAMES + GOODS_NAMES
 # 新装机、语音模型还没下载的首页（输入框下面那一行 #asr-model-hint 和自检里的「现在下载」）：英文那份进上面的扫描，
 # 两份都量这一行放不放得下（tests/test_i18n_dom.py）
 ASR_FETCH_HOMES = ("home-asr-fetch", "home-asr-fetch-zh")
@@ -337,6 +341,9 @@ def _captions():
         # 「语音识别不确定」角标（默认关；开着时服务端才带 asr_flag）：英文页上卡片里的那句也要扫到
         dict(_caption(10, "Y ya"), asr_flag=["few_words"]),
         _caption_update(10, "And that's it"),
+        # 「数字可能不对」角标：原文和译文里的数字对不上时服务端带 numbers_off
+        _caption(11, "Quedan 2 cajas"),
+        _caption_update(11, "3 boxes left", numbers_off=True),
         _caption(9, "Ahorita les enseño el precio"),   # 停在「翻译中」
     ]
 
@@ -457,6 +464,38 @@ def _recap_reply():
                       "heard_pct": 96, "breaks": 2},
                      {"id": "session-20260927-190000", "started_at": "2026-09-27T19:00:00", "duration_sec": 5400,
                       "complete": False, "heard_pct": None, "breaks": None}]}
+
+
+def _goods_reply(kind):
+    """「商品清单」的回包（app/pipeline_goods.py 发的形状），跟着 _recap_reply 那一场。后端只发代码、数字和从记录里抄的话，
+    句子由 web/goods.js 写。商品和原话是虚构的；zh 是当时的译文（数据）。idle 那一份把清单上下的每一句都带出来。"""
+    def said(at, quote, **extra):
+        return dict({"at": "2026-09-28T" + at, "quote": quote, "line": quote + " mis amores", "zh": CAPTION_ZH}, **extra)
+    made = {"made_at": "2026-09-28T20:30:05", "parts": {"done": 3, "total": 4}, "until": "2026-09-28T19:58:41",
+            "dropped": 3, "more": 2, "items": [
+                said("19:10:07", "miren la crema de luna", name="la crema de luna", more=4,
+                     prices=[said("19:10:31", "se las dejo en 35 pesos", price="35 pesos")],
+                     offers=[said("19:11:02", "si llevan dos el envío va gratis")],
+                     claims=[said("19:12:44", "con pepino y sábila, " + "muy muy suavecita " * 12)]),
+                {"name": "el jabón de avena", "at": "2026-09-28T19:20:00", "quote": "el jabón de avena", "line": "el jabón de avena",
+                 "zh": None, "more": 0, "prices": [], "offers": [], "claims": []}]}
+    reply = {"type": "goods", "asked": "session-20260928-190000", "state": kind, "lines": 1843, "error": None, "progress": None,
+             "list": None if kind == "no_key" else made}
+    if kind == "failed":
+        reply["error"] = {"code": "rate_limited", "http": 429}
+    if kind == "working":
+        reply["progress"] = {"done": 1, "total": 4}
+    return reply
+
+
+def _home_goods(tmp, kind):
+    with i18n.use("en"):
+        server = _server("en", tmp)
+        sc = _scenario("home-goods-" + kind, "desktop", "en", _desktop_messages(server, "en"),
+                       replies=dict(_disk_reply(server, "en"), recap_get=_recap_reply(), goods_get=_goods_reply(kind)),
+                       clicks=["#recap-head"])
+        sc["measure"] += ["#goods-make", "#goods-status"]
+        return sc
 
 
 def _home_idle(tmp):
@@ -983,6 +1022,7 @@ def build(tmp):
                      "safari": browser_login.BLOCKED, "chrome": browser_login.NOT_LOGGED_IN})),
                  _live_full(tmp, "zh"), _live_bad(tmp), _reconnect_no_audio(tmp)]
     scenarios += _guard_scenarios(tmp) + _phone(tmp) + [_float(tmp)]
+    scenarios += [_home_goods(tmp, kind) for kind in GOODS_KINDS]
     out = {sc["name"]: sc for sc in scenarios}
     flash = flash_state()
     out["live-float"] = with_float_button(out["live-full"], "live-float")

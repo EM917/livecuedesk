@@ -36,6 +36,14 @@ def test_the_phone_retranslate_hint_no_longer_points_at_the_operators_computer()
         assert old not in m.group(0)         # 只查这一行：别处（隐藏警报那句）合理地提到中控电脑
 
 
+def test_the_phone_ring_hint_reads_word_for_word_in_both_languages():
+    m = re.search(r'<p class="ring-note"\s+data-en="([^"]*)">([^<]*)</p>', source("viewer.html"))
+    assert m, "viewer.html 里找不到提示音小字"
+    assert (m.group(2), m.group(1)) == (
+        "锁屏或切到别的 app，可能听不到提示音",
+        "Sound may stop when the phone is locked or you switch apps.")
+
+
 def test_the_claude_engine_note_says_comments_and_retranslation_go_to_anthropic():
     zh, en = pair_after(source("app.js"), "claude:")
     assert zh == "字幕文本、观众弹幕和重译的请求会发送给 Anthropic，按用量计费。"

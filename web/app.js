@@ -4578,7 +4578,8 @@
     if (!state.ip) {
       // 状态 4：没读到局域网地址，没有二维码
       shareDesc.textContent = state.note ||
-        L("已打开，但没读到本机的局域网地址。", "On, but the app couldn’t find this computer’s local network address.");
+        L("没读到这台电脑的网络地址，出不了二维码。",
+          "The app couldn’t find this computer’s local network address, so there’s no QR code.");
       shareUrl.textContent = "";
       shareQr.classList.add("hidden");
       shareIpList.classList.add("hidden");
@@ -4602,7 +4603,8 @@
       if (!ok) {
         // 状态 8：二维码没能生成——note 是后端已经拼好的那句话
         shareNote.textContent = state.note ||
-          L("二维码没能生成，请让手机手工输入上面的地址。", "Couldn’t create the QR code. Type the address above on the phone.");
+          L("二维码没出来，在手机浏览器里输入上面的地址。",
+            "Couldn’t create the QR code. Type the address above into the phone’s browser.");
         shareNote.classList.remove("hidden");
       } else {
         shareNote.classList.add("hidden");

@@ -52,6 +52,12 @@ def test_the_key_note_stays_on_the_card_whatever_else_the_card_says():
         assert KEY_NOTE_EN in lines, (case, lines)
 
 
+def test_the_no_qr_line_reads_word_for_word_in_both_languages():
+    assert i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.ZH) == "二维码没出来，在手机浏览器里输入上面的地址。"
+    assert i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.EN) == (
+        "Couldn’t create the QR code. Type the address above into the phone’s browser.")
+
+
 def test_the_off_card_says_in_english_that_phones_can_only_view():
     assert i18n.render(viewer_mod.NOTE_OFF, i18n.EN) == OFF_NOTE_EN
     assert _lines(on=False) == [OFF_NOTE_EN]

@@ -1,7 +1,5 @@
 # Translation engines
 
-*Moved from the README (Translation Engines) and kept up to date here since.*
-
 Installing [Ollama](https://ollama.com/download) completes the setup. On the
 next launch the app starts it if required, downloads the 1.1 GB Hy-MT2
 1.8B model through Ollama's API with on-screen progress, and switches to it. No
@@ -132,73 +130,75 @@ after Stop → Start. These files hold your own product data and stay on your
 computer: git ignores `glossary.txt`, `profiles/*.txt` and `brands/*.txt`, so
 editing them never blocks an update.
 
-## DeepL: the native glossary decides everything
+## DeepL uses its own glossary
 
-DeepL accepts no prompt, so per-sentence glossary injection does nothing for it —
-only a **native glossary** held in the account applies. The app builds one
-from the glossary in effect for the session (the global, brand and streamer lists
-merged). The glossary name carries a fingerprint of its contents, so an edit, or
-a different streamer or brand, rebuilds it with no manual step.
+For DeepL the app uses a **native glossary** in your DeepL account, not per-line
+hints. The app builds it from the glossary in effect for the session (the global,
+brand and streamer lists merged). The glossary name carries a fingerprint of its
+contents, so an edit, or a different streamer or brand, rebuilds it with no manual
+step.
 
 Measured on the same 60 lines of real captions:
 
-| | Glossary compliance | Median latency |
+| | Glossary adherence | Median latency |
 |---|---|---|
 | DeepL, no glossary | 26.5% | 388 ms |
 | DeepL + native glossary | 91.8% | 542 ms |
 
-Nearly all of those 65 points are product names. With no glossary in place DeepL
-still returns fluent Chinese, so nothing looks wrong on screen — which is why the
-Startup Check actually builds the glossary and reports its entry count instead of
-merely checking that a key is present.
+Nearly all of those 65 points are product names. Without the glossary DeepL still
+returns fluent Chinese, so nothing looks wrong on screen. That is why the Startup
+Check actually builds the glossary and reports how many entries it has, and does
+not stop at checking that a key is present.
 
-The following constraints are measured, not assumed:
+Limits we found by testing:
 
 - **The free tier permits exactly one glossary** (creating a second returns 456).
   Only glossaries the app created are deleted — their names start with
   `tlt-`. Glossaries you created in the DeepL dashboard are left alone.
-- **A glossary is a hint, not a substitution.** `las gotas → 维生素滴剂` applies,
-  while a colloquial nickname mapped to a product name (`<nickname> → <product name>`)
-  does not fire when the nickname sits inside a longer phrase such as `me paso a <nickname>`. The
-  post-translation rule-based replacement is therefore retained.
-- **Traditional Chinese gets no native glossary.** DeepL offers a single `zh`
-  glossary target and `glossary.txt` is written in Simplified Chinese; attaching
-  it pushes Simplified terms into Traditional output.
-- **The source language must be explicit.** When transcription reports no
-  language, no glossary is attached rather than guessing — a wrong guess forces
-  the whole line through the wrong language.
+- **An entry in the glossary is not applied every time.** `las gotas → 维生素滴剂`
+  is applied. A colloquial nickname mapped to a product name
+  (`<nickname> → <product name>`) is not, when the nickname sits inside a longer
+  phrase such as `me paso a <nickname>`. That is why the rule-based replacement
+  after translation stays.
+- **Traditional Chinese gets no native glossary.** `glossary.txt` is written in
+  Simplified Chinese, and attaching it pushes Simplified terms into Traditional
+  output.
+- **The glossary is attached only when the source language is known.** When
+  transcription reports no language, the app attaches none and does not guess: a
+  wrong guess makes DeepL read the whole line in the wrong language.
 
-Quota is billed on source length, and the burn rate depends heavily on how
-densely the streamer talks — two measured sessions differ by 2.3×:
+Quota is billed on source length. The more densely the streamer talks, the faster
+it goes; two measured sessions differ by 2.3×:
 
 | Session, every caption through DeepL | Burn rate | 1,000,000 characters covers |
 |---|---|---|
 | Dense (38.4 min, 567 lines) | 95,824 chars/hour | ~10 hours |
 | Sparser (4.4 h, 2,041 lines) | 41,363 chars/hour | ~24 hours |
 
-Read your own remaining budget in Captions → Translation Engine, which shows how
-much of the free quota your key has used (from the `used / limit` DeepL returns),
-rather than from this table; DeepL's allowance size and renewal terms are theirs
-to change, so check their current pricing before planning around a number here.
+To see what you have left, open Captions → Translation Engine. It shows how much of
+the free quota your key has used, from the `used / limit` DeepL returns; don't work
+it out from this table. DeepL sets the size of the allowance and how it renews, so
+check their current terms before planning around a number here.
 
-**Caption text is sent to DeepL.** Local engines never leave the machine; this
-one does. The stream being monitored belongs to someone else, and whether that is
-acceptable is a business decision.
+**Caption text is sent to DeepL.** Local engines send nothing out; DeepL does. The
+stream being monitored belongs to someone else, and whether its captions may be sent
+out is a business decision.
 
 ## Re-translating with the strongest model
 
-The strongest model available is applied per sentence rather than for a period
-of time. With any engine other than Claude (a local model, Google, DeepL or an
+Re-translating takes one sentence and translates it again with the strongest model
+available. With any engine other than Claude (a local model, Google, DeepL or an
 OpenAI-compatible API) that is the strongest local model installed (Hy-MT2 7B if
 you pulled it, otherwise 1.8B), which needs Ollama. With Claude as the engine it
-is Claude Sonnet 5.5, so no local model has to be installed for it. What justifies
-it is specific content — prices, promotional conditions, health claims — which
-is episodic, and only the operator or the detector knows which sentence that
-is. Measured cost: loading the model takes 1.9 s and a complete one-shot call
-2.3 s, after which it is unloaded, leaving recognition unaffected. Keeping it
-resident instead would raise recognition from 1.4 s to 3.2 s and alert latency
-from 6.8 s to 10.6 s. Those figures are for the local models; Claude Sonnet 5.5
-runs on Anthropic's servers, so it adds no memory load on this computer.
+is Claude Sonnet 5.5, so no local model has to be installed for it.
+
+It is worth using on sentences about prices, promotional conditions and health
+claims. They come up now and then, and only the operator or the detector knows
+which sentence it is. Loading the model takes 1.9 s and a complete one-shot call
+2.3 s, both measured. The model is unloaded right after, so recognition is not
+affected. Keeping it loaded would raise recognition from 1.4 s to 3.2 s and alert
+latency from 6.8 s to 10.6 s. Those figures are for the local models; Claude Sonnet
+5.5 runs on Anthropic's servers, so it adds no memory load on this computer.
 
 Three ways to invoke it:
 
@@ -208,26 +208,26 @@ Three ways to invoke it:
   that caption for a few seconds and the existing translation stays. Phones on
   [Phone Viewing](faq.md#phone-viewing) have the same button
 - **On a banned-term match** — with [alerts](../README.md#banned-term-alerts) on, the
-  matched sentence is re-translated automatically. The fast translation appears
-  first so nothing is delayed; the accurate one replaces it about two seconds
-  later
+  matched sentence is re-translated automatically. The first translation
+  appears without waiting, and the new one replaces it about two seconds later
 - **After the session** — `python3 tools/retranslate_audit.py` re-translates a
   session's audit log, appending `translation_strong` records without altering
-  any existing line, and prints the segments whose translation changed rather
-  than replacing anything silently
+  any existing line, and lists the segments whose translation changed for a person
+  to check
 
 A viewer comment that was translated, or that came back untranslated, has a
 Retranslate button too, in the comment column and the Comment Review drawer on
 this computer (phones do not have it); a comment already in your language has
 none. It works only when the engine is Claude: it asks Claude Sonnet 5.5 on its
-own connection, with the same instructions the comment translation uses, and the
-result has to pass the same check that it reads as a translation and not as a
-reply. With any other engine the button is greyed out and its tooltip says so,
+own connection, with the basic comment instructions (without the slang part that
+comment translation gets on Spanish streams), and the result has to pass the same
+check that it reads as a translation and not as a reply. With any other engine the button is greyed out and its tooltip says so,
 because comments never load a local model, the 7B included. A comment that is
 already being retranslated is not sent again, at most 20 retranslations per
 minute are accepted, and the app keeps the original text of only the latest 200
-comments; a click it cannot serve gets a short note under that comment, and the
-existing translation (or the original text, for a comment that had none) stays.
+comments; a click that can't be carried out gets a short note under that comment,
+and the existing translation (or the original text, for a comment that had none)
+stays.
 When a retranslation comes back, a note under the comment (and on its row in the
 drawer) says **Retranslated**, or **The retranslation is the same as before.**
 when it matches the translation already shown, for a few seconds. While
@@ -239,9 +239,9 @@ shown before. Once monitoring has stopped, a click writes no record: no session
 is open then. Comment text, translations, viewer names and comment ids are not
 written to the audit log.
 
-Measured on the same 259 captions, re-translation with 7B reads more easily
-than 1.8B — that difference survived the correction — but it was not shown to
-be more correct. Details are in
+On the same 259 captions, re-translation with 7B reads more easily than 1.8B, and
+that difference holds after the correction for multiple comparisons. Whether it is
+also more accurate, the test could not show. Details are in
 [docs/engine-benchmarks.md](engine-benchmarks.md#re-translating-with-the-strongest-model).
 
 ## Finding translation errors without reading everything

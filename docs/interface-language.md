@@ -1,7 +1,5 @@
 # Interface language
 
-*Moved from the README (Interface Language). The text is unchanged except for relative links.*
-
 The interface — the app window, its dialogs and notifications, and the phone
 page — is in English or Chinese.
 

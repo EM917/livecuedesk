@@ -1,7 +1,5 @@
 # Banned-term alerts
 
-*Moved from the README (Banned-Term Alerts). The text is unchanged except for relative links and heading levels.*
-
 For compliance monitoring of live selling, the app can raise an alert when the
 streamer says something on a banned-term list. Matching runs on the recognised
 source text, never on the translation, so an alert does not wait for a
@@ -38,9 +36,9 @@ list gained.
 
 ## Validating your banned-term list against a recorded session
 
-A banned-term list that never fires looks identical to a clean stream. It is worth
-proving which of the two you have, because the failure is silent — and it is a
-failure of the list, not of the matcher.
+No alerts can mean a clean stream or a list with gaps. When the list misses
+something the app gives no sign, because matching itself is working. So test the
+list on a recorded session.
 
 The shipped list is a starting point derived from one company's category guide
 for supplement and weight-management streams. It misses when a streamer

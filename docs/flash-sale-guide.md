@@ -136,8 +136,6 @@ The flash-sale module is updated together with LiveCueDesk. If an update would r
 
 ## 10. More details
 
-*Moved from the README (Flash sales). The text is unchanged except for relative links.*
-
 The flash-sale module keeps LIVE flash sales going in TikTok Shop's LIVE Manager during a stream. It has two parts:
 
 - a **background program** (`flash/launcher.mjs`, run with Node.js) that opens a dedicated Chrome window and puts a small panel into the LIVE Manager page;

@@ -33,6 +33,7 @@
 新属性一律 getattr 读：很多测试用 Pipeline.__new__ 造半成品实例，没走过 __init__。
 """
 import os
+import time
 
 from . import flash_sale
 from .i18n import L
@@ -236,7 +237,7 @@ class FlashRemindMixin:
         if raised.get(key) or mono - started < _HOLD_SEC[key]:
             return
         raised[key] = True
-        await self._incident(key, "warn", self._flash_remind_text(key, st))
+        await self._incident(key, "warn", self._flash_remind_text(key, st), log=self._flash_remind_log(key, st))
         if key == GONE_INCIDENT:
             # 闪购助手没了：「确认框」「连续失败」那两句已经说不准了，先从界面撤下（强复查 F 建议 2）。
             # 还在界面上的 = 没点过 ×：撤下并擦掉 raised，再连上、事情还在就马上再出；点过 × 的不在界面上，不进这里，不再出
@@ -256,3 +257,17 @@ class FlashRemindMixin:
         if key == FAILING_INCIDENT:
             return L("闪购连续失败，已暂停续开", "Repeated failures. Automatic renewals paused.")
         return L("闪购待确认，已暂停续开", "Confirmation needed. Automatic renewals paused.")
+
+    @staticmethod
+    def _flash_remind_log(key, st):
+        """同一条在终端和运行日志（app/runlog.py）里的那一句：界面改短以前的原句，带几点停的，一个字不动。"""
+        if key == STOPPED_INCIDENT:
+            at = (st.get("stop") or {}).get("at")
+            when = time.strftime("%H:%M", time.localtime(at)) if at is not None else "--:--"
+            text = "闪购在 {time} 自己停了，不会再自动续上。点顶栏的「闪购」，再点「开始」。"  # i18n: terminal
+            return text.format(time=when)
+        if key == GONE_INCIDENT:
+            return "闪购没有回应，不会再自动续上。看看专用 Chrome 和闪购还开着没。"  # i18n: terminal
+        if key == FAILING_INCIDENT:
+            return "闪购连续失败太多次，已暂停，不会再自动续上。去专用 Chrome 里看闪购面板。"  # i18n: terminal
+        return "专用 Chrome 里有确认框，处理之前闪购不会续开。核对后点确定或取消。"  # i18n: terminal

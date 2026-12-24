@@ -411,6 +411,32 @@ def test_a_stop_the_helper_made_by_itself_shows_and_goes_when_started_again():
     run(go())
 
 
+@pytest.mark.parametrize("key,steps,line", [
+    (STOPPED_INCIDENT, [(doc("running", last_stop=stop(AT_OLD, "panel")), 3)] * 3 + [(stopped_run("auto"), 3)],
+     "闪购在 {time} 自己停了，不会再自动续上。点顶栏的「闪购」，再点「开始」。"),
+    (GONE_INCIDENT, [(doc("running"), 3)] * 2 + [(("unreachable", None), 15)] * 4,
+     "闪购没有回应，不会再自动续上。看看专用 Chrome 和闪购还开着没。"),
+    (FAILING_INCIDENT, [(doc("running"), 3), (doc("running", paused_reason="error"), 3)],
+     "闪购连续失败太多次，已暂停，不会再自动续上。去专用 Chrome 里看闪购面板。"),
+    (DIALOG_INCIDENT, [(doc("awaiting"), 3)] * 6,
+     "专用 Chrome 里有确认框，处理之前闪购不会续开。核对后点确定或取消。"),
+])
+def test_the_terminal_and_run_log_line_keeps_the_full_sentence(key, steps, line, capsys):
+    """界面上的四条改短了，终端和运行日志里记的那一行一个字不动（带几点停的）；长句不发给页面。"""
+    async def go():
+        rig = Rig()
+        for step, dt in steps:
+            await rig.tick(step, dt=dt)
+        assert rig.incidents() == [key]
+        when = datetime.fromisoformat(AT_NEW).astimezone().strftime("%H:%M")
+        want = "[提示] " + line.format(time=when)
+        assert [x for x in capsys.readouterr().out.splitlines() if x.startswith("[提示]")] == [want]
+        (msg,) = rig.sent()
+        assert set(msg) == {"type", "id", "level", "text", "ts"}
+        assert "\n" not in msg["text"] and str(msg["text"]) not in want
+    run(go())
+
+
 @pytest.mark.parametrize("by", ["panel", "tlt", None, "launcher", "someone"])
 def test_a_stop_by_the_streamer_by_this_app_or_by_an_unknown_party_is_not_a_notice(by):
     async def go():

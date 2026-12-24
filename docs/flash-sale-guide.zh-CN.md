@@ -128,6 +128,10 @@ LiveCueDesk 的闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的�
 - **日志说跳过了列表最前面的商品，或者 Start 是灰的。** 正常，见第 1 节。
 - **搜索框里还留着商品 ID。** 点搜索框右边的 ⊗ 清掉，看一下完整的列表回来了没有。
 - **页面卡住不动。** 点「⏸ 停止」，再点「▶ 开始自动续开」。
+- **LiveCueDesk 无法控制闪购。** 在闪购面板中开始或停止。上一次的后台程序卡住时，按这几步恢复：
+  1. 在运行日志（`~/Library/Logs/FlashSaleHelper.log`）里找到旧进程号，在「上一个闪购(进程号 …)没有退出」那一行。
+  2. 打开「活动监视器」，选中名为 node、PID 相同的一行。
+  3. 点窗口上方的 ✕，选「强制退出」。
 - **还是不行。** 运行日志在 `~/Library/Logs/FlashSaleHelper.log`。在 https://github.com/EM917/livecuedesk/issues 里贴日志或截图之前，先把店铺、商品、观众的名字去掉。
 
 ## 9. 更新

@@ -394,25 +394,27 @@ function log(msg) {
 }
 // 没接住的 Promise 出错:只记一行,不让进程退出(Node 默认会退出,直播中接口就没了)
 process.on('unhandledRejection', e => { try { log(`内部出错(已记下,接着运行):${(e && e.stack) || e}`); } catch {} });
-// 第二小步:通知前面标是哪个窗口。窗口 2 一律加;窗口 1 只在探到窗口 2 开着时加(OTHER_PAIR_OPEN 由 main 里的探测改)。单窗口永远是空串,通知和 0.11.8 一字不差
+// 第二小步:通知的副标题后面标是哪个窗口。窗口 2 一律加;窗口 1 只在探到窗口 2 开着时加(OTHER_PAIR_OPEN 由 main 里的探测改)。单窗口永远是空串
 let OTHER_PAIR_OPEN = false;
-const pairTag = useEn => PAIR === 2 ? (useEn ? '[Window 2] ' : '[窗口 2] ') : OTHER_PAIR_OPEN ? (useEn ? '[Window 1] ' : '[窗口 1] ') : '';
-// 系统通知。0.11 起跟着语言走:英文时标题是 Flash Sale Helper、文字用 en(调用的地方都给了;没给就还是中文)。中文时和以前一字不差。
-// 测试模式不弹;设了 FSA_NOTIFY_FILE 时把要弹的(标题、文字、当时的语言)一行一个 JSON 记进那个文件
+const pairTag = useEn => { const n = PAIR === 2 ? 2 : OTHER_PAIR_OPEN ? 1 : 0; return n ? (useEn ? ` · Window ${n}` : ` · 窗口 ${n}`) : ''; };
+// 系统通知,三段:标题 = 出了什么事,副标题 = 来源(闪购助手,两个窗口时带窗口号),正文 = 怎么办。msg 和 en 都写成「标题\n正文」,按第一个换行拆;没有换行的整句当标题、正文空着。
+// 0.11 起跟着语言走:英文时用 en(调用的地方都给了;没给就还是中文)。运行日志记的是另外的原句,不跟这里的字走。
+// 测试模式不弹;设了 FSA_NOTIFY_FILE 时把要弹的(标题、副标题、正文、当时的语言)一行一个 JSON 记进那个文件
 function notify(msg, en) {
   const useEn = LANG.lang === 'en' && typeof en === 'string' && !!en;
-  const title = useEn ? 'LiveCueDesk' : '闪购', text = pairTag(useEn) + (useEn ? en : msg);
+  const say = useEn ? en : msg, cut = say.indexOf('\n');
+  const title = cut < 0 ? say : say.slice(0, cut), subtitle = (useEn ? 'Flash Sale Helper' : '闪购助手') + pairTag(useEn), text = cut < 0 ? '' : say.slice(cut + 1);
   if (TEST) {
-    if (NOTIFY_FILE) { try { fs.appendFileSync(NOTIFY_FILE, JSON.stringify({ at: new Date().toISOString(), lang: LANG.lang, title, text }) + '\n', { mode: 0o600 }); } catch {} }
+    if (NOTIFY_FILE) { try { fs.appendFileSync(NOTIFY_FILE, JSON.stringify({ at: new Date().toISOString(), lang: LANG.lang, title, subtitle, text }) + '\n', { mode: 0o600 }); } catch {} }
     return;
   }
-  try { spawn('osascript', ['-e', `display notification ${JSON.stringify(text)} with title ${JSON.stringify(title)}`], { stdio: 'ignore' }).on('error', () => {}); } catch {}
+  try { spawn('osascript', ['-e', `display notification ${JSON.stringify(text)} with title ${JSON.stringify(title)} subtitle ${JSON.stringify(subtitle)}`], { stdio: 'ignore' }).on('error', () => {}); } catch {}
 }
-// 闪购助手自己抛出、会进系统通知(main 最后的「出错:」)的错误:中文是 message(运行日志照旧),英文放在 en,只给通知用
-const errorWith = (zh, en) => Object.assign(new Error(zh), { en });
-const HAS_CJK = /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/;
-// 「出错:」那条通知的英文:自己抛的用 en(里面的路径原样);Node 自己的英文错误原样;别的(带中文、又没有译文)给一句通用的,不让中文漏到英文通知里
-const errorEn = e => (e && typeof e.en === 'string' ? e.en : HAS_CJK.test(String((e && e.message) || e)) ? 'Something unexpected happened; details are in ~/Library/Logs/FlashSaleHelper.log' : String((e && e.message) || e));
+// 闪购助手自己抛出、会进系统通知(main 最后那一处)的错误:message 只进运行日志(原句照旧);say、en 是通知用的中文和英文(「标题\n正文」)
+const errorWith = (zh, say, en) => Object.assign(new Error(zh), { say, en });
+// 没有专门说法的错误:通知只说没打开、去哪看,原文在运行日志里
+const errorSay = e => (e && typeof e.say === 'string' ? e.say : '无法打开闪购助手\n原因见运行日志，位置见使用说明「遇到问题」。');
+const errorEn = e => (e && typeof e.en === 'string' ? e.en : 'Couldn’t open Flash Sale Helper\nSee the run log. Its location is in the guide under Troubleshooting.');
 // 控制记录(0.9.3 起):每个控制请求(接受的、拒绝的,带原因和 source)一行 JSON,追加写,权限 600。
 // 写之前超过 CONTROL_LOG_MAX 就把现有的改名成 .1(覆盖更旧的那份),所以最多占 2 × CONTROL_LOG_MAX。
 // 只记这里列出的字段:绝不记密钥、请求头、请求体原文。写失败不影响控制本身。
@@ -636,7 +638,7 @@ function setLast(id) {
 }
 // 起名框。取消、超时、没有 osascript 返回 null;否则是输入的原文(空串也算,addAccount 会给默认名)
 function promptName() {
-  const r = runOsa(osaScript(NAME_SCRIPT, [dlgTitle(), tt('给新账号起个名字(最多 20 个字)。打完用鼠标点「好」,按回车是取消。', 'Name the new account (up to 20 characters). Click OK with the mouse when you’re done. Return cancels.'), tt('好', 'OK'), tt('取消', 'Cancel')]), 60000);
+  const r = runOsa(osaScript(NAME_SCRIPT, [tt('添加账号', 'Add account'), tt('名称（最多 20 个字）\n点「添加」保存，按回车键取消。', 'Name (up to 20 characters)\nClick Add to save. Return cancels.'), tt('添加', 'Add'), tt('取消', 'Cancel')]), 60000);
   promptName.timedOut = r.timedOut === true;   // 前台启动要分得清「超时」和「点了取消」(超时发一条通知)
   return r.ok && !r.timedOut ? r.out : null;
 }
@@ -645,8 +647,8 @@ function chooseAccount() {
   const rows = SLOTS.slots.map((s, i) => `${i + 1}. ${slotName(s) || s.id}`);
   const addRow = tt('＋ 加一个新账号…', '+ Add a new account…');
   const def = rows[Math.max(0, SLOTS.slots.findIndex(s => s.id === SLOTS.last))];
-  const prompt = tt('打开哪个账号?30 秒不选就取消。', 'Open which account? Cancels after 30 seconds.');
-  const r = runOsa(osaScript(CHOOSE_SCRIPT, [dlgTitle(), prompt, tt('打开', 'Open'), tt('取消', 'Cancel'), def, ...rows, addRow]), 30000);
+  const prompt = tt('30 秒后自动取消。', 'Cancels automatically after 30 seconds.');
+  const r = runOsa(osaScript(CHOOSE_SCRIPT, [tt('选择账号', 'Choose an account'), prompt, tt('打开', 'Open'), tt('取消', 'Cancel'), def, ...rows, addRow]), 30000);
   if (!r.ok || r.timedOut) return { cancel: true, timedOut: r.timedOut === true };
   if (r.out === addRow) return { add: true };
   const m = /^(\d+)\. /.exec(r.out), i = m ? Number(m[1]) - 1 : -1;
@@ -671,9 +673,9 @@ function openAccountNow() {
 function noteAccountOpen(id) {
   const n = id ? slotName(SLOTS.slots.find(s => s.id === id)) : '';
   const body = n
-    ? tt(`『${n}』正开着。要换账号:在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手。窗口都关了就先点它的 Dock 图标。`, `“${n}” is open. To switch accounts, press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again. If its windows are closed, click its Dock icon first.`)
+    ? tt(`当前账号为「${n}」。切换时，在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\n窗口已关闭时，先点程序坞中的图标。`, `The current account is “${n}”. To switch, press ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\nIf its windows are closed, click its Dock icon first.`)
     : tt('有一个账号正开着。要换账号:在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手。窗口都关了就先点它的 Dock 图标。', 'An account is already open. To switch accounts, press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again. If its windows are closed, click its Dock icon first.');
-  runOsa(osaScript(NOTE_SCRIPT, [dlgTitle(), body, tt('好', 'OK')]), 65000);
+  runOsa(osaScript(NOTE_SCRIPT, [tt('账号已打开', 'Account open'), body, tt('好', 'OK')]), 65000);
 }
 // 状态口有应答吗(只连不发)
 const portOpen = port => new Promise(res => {
@@ -742,7 +744,7 @@ async function frontDoor() {
   if (!id) {
     log('前台启动:取消(或超时),什么都没起');
     if (timedOut) {   // 超时(不是点了取消):提醒一声,通知里不带名字
-      notify('没选账号,闪购助手没有打开。要用的话再双击一次。', 'No account was chosen, so Flash Sale Helper did not open. Double-click it again when you need it.');
+      notify('未选择账号\n闪购助手未打开。', 'No account selected\nFlash Sale Helper wasn’t opened.');
       await sleep(500);   // 让通知先发出去(和 refuseForeign 一样)
     }
     process.exit(0);
@@ -897,10 +899,10 @@ async function refuseOtherPair(why) {
     : 'ps 查不了这个账号的专用 Chrome 是谁开的(可能只是电脑忙),保守不开,退出');   // 只写编号(日志前缀里有),不写名字
   const sure = why === 'port' || why === 'helper';
   if (PAIR === 2) {
-    if (sure) notify('这个账号已经在窗口 1 开着,不用再开,也不用退出窗口。', 'This account is already open in window 1. No need to open it again or quit a window.');
-    else notify('查不清这个账号是不是开在窗口 1,窗口 2 先没打开。过半分钟再试。', 'Couldn’t tell whether this account is open in window 1, so window 2 wasn’t opened. Try again in 30 seconds.');
-  } else if (sure) notify('这个账号已经在窗口 2 开着。开始、停止在那个窗口的面板上点,不用退出窗口。', 'This account is already open in window 2. Use Start and Stop on that window’s panel. No need to quit a window.');
-  else notify('查不清这个账号是不是开在窗口 2,先没打开。过半分钟再试,别退正在播的窗口。', 'Couldn’t tell whether this account is open in window 2, so it wasn’t opened. Try again in 30 seconds, and don’t quit the window that’s live.');
+    if (sure) notify('账号已在窗口 1 中打开\n无需重复打开或退出窗口。', 'Account already open in window 1\nYou don’t need to open it again or quit a window.');
+    else notify('未打开窗口 2\n无法确认账号是否已在窗口 1 中打开。30 秒后重试。', 'Window 2 wasn’t opened\nCouldn’t confirm whether the account is open in window 1. Try again in 30 seconds.');
+  } else if (sure) notify('账号已在窗口 2 中打开\n在窗口 2 的闪购面板中开始或停止，无需退出窗口。', 'Account already open in window 2\nUse Start and Stop on the panel in window 2. You don’t need to quit a window.');
+  else notify('账号未打开\n请勿退出直播中的窗口。\n无法确认账号是否已在窗口 2 中打开，30 秒后重试。', 'Account wasn’t opened\nDon’t quit the window that’s live.\nCouldn’t confirm whether the account is open in window 2. Try again in 30 seconds.');
   await sleep(500);   // 让通知先发出去(和 refuseForeign 一样)
   process.exit(1);
 }
@@ -922,8 +924,8 @@ const otherPairsLauncher = pid => PAIR === 1 && MULTI && PAIRS_READY && /(?:^|\s
 const otherWindowOpen = () => { if (!MULTI || !PAIRS_READY) return false; try { const o = Number(fs.readFileSync(path.join(PID_DIR, `launcher-${PAIR_PORTS[PAIR === 2 ? 1 : 2][0]}.pid`), 'utf8')); return Number.isInteger(o) && o > 0 && o !== process.pid && isLauncher(o); } catch { return false; } };
 async function refuseForeign(where) {
   log(`${where}:${PORT} 上的专用 Chrome 不是这个账号的登录文件夹开的,不接管,退出`);   // 只写编号,不写名字
-  if (otherWindowOpen()) notify(`窗口 ${PAIR} 开着的是另一个账号,这次没有打开。要换就再双击闪购助手,选「关闭一个窗口」。`, `Window ${PAIR} has a different account open, so this one wasn’t opened. To switch, double-click Flash Sale Helper again and choose “Close a window”.`);
-  else notify('另一个账号还开着。在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手。窗口都关了就先点它的 Dock 图标。', 'Another account is still open. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again. If its windows are closed, click its Dock icon first.');
+  if (otherWindowOpen()) notify(`窗口 ${PAIR} 已打开其他账号\n此账号未打开。再次打开闪购助手，选择「关闭窗口…」。`, `Window ${PAIR} has another account open\nThis account wasn’t opened. Open Flash Sale Helper again and choose “Close window…”.`);
+  else notify('其他账号正在使用\n在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\n窗口已关闭时，先点程序坞中的图标。', 'Another account is open\nTo switch, press ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\nIf its windows are closed, click its Dock icon first.');
   await sleep(500);   // 让通知先发出去(main().catch 里也是这样等 0.5 秒再退出)
   process.exit(1);    // 不是 throw:throw 会被 main().catch 变成「出错:」通知,重复一条
 }
@@ -937,7 +939,7 @@ async function waitUntil(fn, ms) {
 const CONFIRM_SCRIPT = ['on run argv', 'set r to display dialog (item 2 of argv) with title (item 1 of argv) buttons {(item 4 of argv), (item 3 of argv)} default button (item 4 of argv) cancel button (item 4 of argv) giving up after 60', 'if gave up of r then return "CANCEL"', 'return button returned of r', 'end run'];
 const noteBox = body => runOsa(osaScript(NOTE_SCRIPT, [dlgTitle(), body, tt('好', 'OK')]), 65000);
 // 两个按钮的确认框,默认按钮是「取消」;点了「关闭」才返回真(取消、60 秒没点、没有 osascript 都是假)
-const confirmBox = body => { const ok = tt('关闭', 'Close'); const r = runOsa(osaScript(CONFIRM_SCRIPT, [dlgTitle(), body, ok, tt('取消', 'Cancel')]), 65000); return r.ok && !r.timedOut && r.out === ok; };
+const confirmBox = (title, body) => { const ok = tt('关闭', 'Close'); const r = runOsa(osaScript(CONFIRM_SCRIPT, [title, body, ok, tt('取消', 'Cancel')]), 65000); return r.ok && !r.timedOut && r.out === ok; };
 const pickPair = busy => { for (let n = 1; n <= MAX_PAIRS; n++) if (!busy[n]) return n; return null; };
 // 现在哪些账号开着、各在第几对、有没有活着的闪购助手。三个来源:各账号登录文件夹的锁(读命令行算对子)、两对 pid 文件里活着的闪购助手(命令行读 --slot=;
 // 没有 --slot 的是同传拉起的,算上次用的账号)、两对口有没有应答。规矩:ps 查不了的一律算「开着」(unsure:不列、不接回、不让关);两个来源对不上
@@ -993,8 +995,23 @@ async function reattachAll(list) {
     else { bad.push(a); log(`前台启动:接回 ${w} 没成:${r.failed ? (r.failed.code || r.failed.message) : `8 秒内自己退出了,退出码 ${r.exited.code == null ? '无' : r.exited.code}`}`); }
   });
   const ok = list.length - bad.length;
-  notify((ok ? `已接回 ${ok} 个窗口。` : '') + (wait.length ? `其中 ${wait.length} 个还没确认好,请稍等再看。` : '') + (bad.length ? `有 ${bad.length} 个没接回,详情在运行日志里。` : ''),
-    (ok ? `Reconnected ${ok} window(s).` : '') + (wait.length ? ` ${wait.length} of them aren't confirmed yet; please wait a moment and check again.` : '') + (bad.length ? ` ${bad.length} couldn't be reconnected; details are in the log.` : ''));
+  // 通知:先看一个都没接回,再看接回的全都没就绪,最后才是一般情况
+  const n = ok, m = wait.length, k = bad.length, zh = [], en = [];
+  if (!n) {
+    zh.push('窗口重新连接失败', '原因见运行日志，位置见使用说明「遇到问题」。');
+    en.push('Couldn’t reconnect windows', 'See the run log. Its location is in the guide under Troubleshooting.');
+  } else {
+    if (m === n) {
+      zh.push(`正在重新连接 ${n} 个窗口`, '尚未就绪。');
+      en.push(n === 1 ? 'Reconnecting 1 window' : `Reconnecting ${n} windows`, 'Not ready yet.');
+    } else {
+      zh.push(`已重新连接 ${n} 个窗口`);
+      en.push(n === 1 ? 'Reconnected 1 window' : `Reconnected ${n} windows`);
+      if (m) { zh.push(`其中 ${m} 个尚未就绪。`); en.push(`${m} of them not ready yet.`); }
+    }
+    if (k) { zh.push(`${k} 个窗口连接失败，原因见运行日志，位置见使用说明「遇到问题」。`); en.push(`${k} couldn’t be reconnected. See the run log. Its location is in the guide under Troubleshooting.`); }
+  }
+  notify(zh.join('\n'), en.join('\n'));
   await sleep(500);   // 让通知先发出去
   process.exit(bad.length ? 1 : 0);
 }
@@ -1014,16 +1031,16 @@ async function closeWindowAt(a) {
 // 「关闭一个窗口…」:按账号名列开着的窗口(窗口 1 标「中控管的这个」),选一个、确认(默认是「取消」),再关。都在里面退出
 async function closeOneWindow(closable) {
   const rows = closable.map(a => { const i = SLOTS.slots.findIndex(s => s.id === a.id), nm = slotName(SLOTS.slots[i]) || a.id; return { a, nm, row: tt(`窗口 ${a.pair}${a.pair === 1 ? '(中控管的这个)' : ''}:${i + 1}. ${nm}`, `Window ${a.pair}${a.pair === 1 ? ' (managed by the control hub)' : ''}: ${i + 1}. ${nm}`) }; });
-  const r = runOsa(osaScript(CHOOSE_SCRIPT, [dlgTitle(), tt('关掉哪个窗口?30 秒不选就取消。', 'Close which window? Cancels after 30 seconds.'), tt('下一步', 'Next'), tt('取消', 'Cancel'), rows[0].row, ...rows.map(x => x.row)]), 30000);
+  const r = runOsa(osaScript(CHOOSE_SCRIPT, [tt('选择要关闭的窗口', 'Choose a window to close'), tt('30 秒后自动取消。', 'Cancels automatically after 30 seconds.'), tt('下一步', 'Next'), tt('取消', 'Cancel'), rows[0].row, ...rows.map(x => x.row)]), 30000);
   const pick = r.ok && !r.timedOut ? rows.find(x => x.row === r.out) : null;
   if (!pick) { log('前台启动:关窗口取消(或超时),什么都没关'); process.exit(0); }
   const { a, nm } = pick;
-  if (!confirmBox(tt(`要关掉窗口 ${a.pair}(『${nm}』)吗?里面的直播后台页面和闪购会一起关。正在用它播就先别关。`, `Close window ${a.pair} (“${nm}”)? Its LIVE Manager page and Flash Sale close with it. Don’t close it while you’re live on it.`))) { log(`前台启动:关窗口 ${a.pair} 没确认,什么都没关`); process.exit(0); }
+  if (!confirmBox(tt(`关闭窗口 ${a.pair}？`, `Close window ${a.pair}?`), tt(`窗口 ${a.pair}（${nm}）的商品后台和闪购将一同关闭。\n直播中请勿关闭。`, `LIVE Manager and Flash Sale in window ${a.pair} (“${nm}”) will close too.\nDon’t close it while you’re live.`))) { log(`前台启动:关窗口 ${a.pair} 没确认,什么都没关`); process.exit(0); }
   const res = await closeWindowAt(a);
-  if (res === 'closed') { log(`前台启动:窗口 ${a.pair}(${a.id})已关`); notify(`已关掉窗口 ${a.pair}。它的闪购会自己退出。`, `Closed window ${a.pair}. Its Flash Sale will exit on its own.`); }
-  else if (res === 'mismatch') { log(`前台启动:窗口 ${a.pair}(${a.id})动手前再核对不上(登录文件夹没被占着、或口不是这一对的),什么都没关`); notify(`窗口 ${a.pair} 可能已经关了,什么都没动。`, `Window ${a.pair} may already be closed. Nothing was changed.`); }
-  else if (res === 'no_port') { log(`前台启动:窗口 ${a.pair}(${a.id})的调试接口连不上,没关成`); notify(`窗口 ${a.pair} 没关掉,什么都没动。过一会儿再试。`, `Window ${a.pair} wasn’t closed, and nothing was changed. Try again in a moment.`); }
-  else { log(`前台启动:窗口 ${a.pair}(${a.id})发了关闭,20 秒后专用 Chrome 还在`); notify(`窗口 ${a.pair} 还没关上。去看看它是不是弹了确认框。`, `Window ${a.pair} is still open. Check whether it’s showing a confirmation.`); }
+  if (res === 'closed') { log(`前台启动:窗口 ${a.pair}(${a.id})已关`); notify(`窗口 ${a.pair} 已关闭\n该窗口的闪购将随之退出。`, `Window ${a.pair} closed\nIts Flash Sale will quit too.`); }
+  else if (res === 'mismatch') { log(`前台启动:窗口 ${a.pair}(${a.id})动手前再核对不上(登录文件夹没被占着、或口不是这一对的),什么都没关`); notify(`窗口 ${a.pair} 可能已关闭\n未做任何更改。`, `Window ${a.pair} may already be closed\nNothing was changed.`); }
+  else if (res === 'no_port') { log(`前台启动:窗口 ${a.pair}(${a.id})的调试接口连不上,没关成`); notify(`无法关闭窗口 ${a.pair}\n未做任何更改，稍后重试。`, `Couldn’t close window ${a.pair}\nNothing was changed. Try again in a moment.`); }
+  else { log(`前台启动:窗口 ${a.pair}(${a.id})发了关闭,20 秒后专用 Chrome 还在`); notify(`窗口 ${a.pair} 仍未关闭\n检查该窗口中是否有待处理的确认框。`, `Window ${a.pair} is still open\nCheck that window for an open confirmation.`); }
   await sleep(500);
   process.exit(res === 'closed' || res === 'mismatch' ? 0 : 1);
 }
@@ -1047,10 +1064,11 @@ async function frontDoorMulti() {
   const closeRow = closable.length ? tt('关闭一个窗口…', 'Close a window…') : null;
   const all = [...rows.map(x => x.row), ...(addRow ? [addRow] : []), ...(closeRow ? [closeRow] : [])];
   if (!all.length) { log('前台启动:没有能打开的账号、也没有能关的窗口,只弹提示'); noteBox(tt('现在没有能打开的账号,也没有能关的窗口。', 'There is no account to open and no window to close right now.')); process.exit(0); }
+  const title = pair ? tt(`在窗口 ${pair} 中打开账号`, `Open an account in window ${pair}`) : tt('已打开 2 个窗口', '2 windows open');
   const prompt = pair
-    ? tt(`在窗口 ${pair} 打开哪个账号?正在播就先别开。30 秒不选就取消。`, `Open which account in window ${pair}? Don’t open one while you’re live. Cancels after 30 seconds.`)
-    : tt('两个窗口都开着了(最多 2 个)。要开别的账号,先关掉一个。30 秒不选就取消。', 'Both windows are open (2 at most). To open another account, close one first. Cancels after 30 seconds.');
-  const r = runOsa(osaScript(pair ? CHOOSE_NODEFAULT_SCRIPT : CHOOSE_SCRIPT, [dlgTitle(), prompt, pair ? tt('打开', 'Open') : tt('好', 'OK'), tt('取消', 'Cancel'), pair ? '' : all[0], ...all]), 30000);
+    ? tt('直播中请勿打开。\n30 秒后自动取消。', 'Don’t open one while you’re live.\nCancels automatically after 30 seconds.')
+    : tt('最多 2 个。打开其他账号前需关闭一个窗口。\n30 秒后自动取消。', 'The limit is 2. Close a window to open another account.\nCancels automatically after 30 seconds.');
+  const r = runOsa(osaScript(pair ? CHOOSE_NODEFAULT_SCRIPT : CHOOSE_SCRIPT, [title, prompt, pair ? tt('打开', 'Open') : tt('下一步', 'Next'), tt('取消', 'Cancel'), pair ? '' : all[0], ...all]), 30000);
   if (!r.ok || r.timedOut || !all.includes(r.out)) { log('前台启动:取消(或超时),什么都没起'); process.exit(0); }
   if (r.out === closeRow) await closeOneWindow(closable);   // 里面一定 process.exit
   let id = null, added = false;
@@ -1067,11 +1085,11 @@ async function frontDoorMulti() {
   if (res.up) { log(`前台启动:${id}@${pair} 的状态口有应答,入口退出`); process.exit(0); }
   if (res.pending) {
     log(`前台启动:8 秒了 ${id}@${pair} 的状态口还没应答,入口退出(它接着在后台跑)`);
-    notify(`窗口 ${pair} 还在打开,还没确认好,请稍等再看。`, `Window ${pair} is still opening and isn't confirmed yet; please wait a moment and check again.`);
+    notify(`窗口 ${pair} 正在打开\n尚未就绪。`, `Window ${pair} is opening\nNot ready yet.`);
     await sleep(500); process.exit(0);
   }
   log(`前台启动:${id}@${pair} 没打开:${res.failed ? (res.failed.code || res.failed.message) : `8 秒内自己退出了,退出码 ${res.exited.code == null ? '无' : res.exited.code}`}`);
-  notify(`窗口 ${pair} 没打开,详情在运行日志里。`, `Window ${pair} didn't open; details are in the log.`);
+  notify(`窗口 ${pair} 打开失败\n原因见运行日志，位置见使用说明「遇到问题」。`, `Couldn’t open window ${pair}\nSee the run log. Its location is in the guide under Troubleshooting.`);
   await sleep(500);
   process.exit(1);
 }
@@ -1432,8 +1450,8 @@ function startStatusServer(getStatus, control) {
       if (srv.listening) return;
       told = true;
       const zh = '开始、停止请在页面面板上点:LiveCueDesk 现在管不到闪购,连上会自动恢复。';
-      const en = 'Use Start and Stop on the page panel. LiveCueDesk can’t reach Flash Sale right now and will reconnect by itself.';
-      log(zh + `(接口端口 ${STATUS_PORT} 被占着)`); notify(zh, en);
+      log(zh + `(接口端口 ${STATUS_PORT} 被占着)`);   // zh 只进运行日志;通知另有一份
+      notify('LiveCueDesk 无法控制闪购\n在闪购面板中开始或停止，连接后自动恢复。', 'LiveCueDesk can’t control Flash Sale\nUse Start and Stop on the Flash Sale panel. The connection will resume automatically.');
     }, PORT_BUSY_MS);
   });
   srv.on('listening', () => {
@@ -1551,7 +1569,7 @@ async function main() {
   if (FRONT) await frontDoor();            // 前台启动:单账号没按 ⌥ 就原样返回;其余都在里面退出
   const pairWhy = wrongPairChrome() || sameSlotOtherPair();   // 0.11.9 起:这个账号已经在另一个窗口(另一对口)开着:不往里塞新窗口,退出。在读写 pid 文件之前;第二小步多看一样:另一对的助手开的是不是我这个账号
   if (pairWhy) await refuseOtherPair(pairWhy);
-  if (!fs.existsSync(SCRIPT_FILE)) throw errorWith(`找不到脚本文件:${SCRIPT_FILE}`, `Can't find the script file: ${SCRIPT_FILE}`);
+  if (!fs.existsSync(SCRIPT_FILE)) throw errorWith(`找不到脚本文件:${SCRIPT_FILE}`, '无法打开闪购助手\n程序文件不完整。重新下载完整项目。', 'Couldn’t open Flash Sale Helper\nApp files are incomplete. Download a fresh copy of the complete project.');
   const src = fs.readFileSync(SCRIPT_FILE, 'utf8');
   const version = (src.match(/const VERSION = '([^']+)'/) || [])[1] || '?';
   const source = wrap(src);
@@ -1617,9 +1635,8 @@ async function main() {
       const old = oldPid; oldPid = 0;   // 下面两条路都自己管 pid 文件,cleanup 不再管
       if (up) { try { fs.writeFileSync(PIDFILE, String(old)); } catch {} }   // 它是好的才还给它;它卡死了不还,pid 文件留着自己的
       if (up) { log(`上一个闪购助手(进程号 ${old})还在正常回话,这个是多余的,退出`); process.exit(0); }
-      const zh = `不用再点,闪购正在接着打开。LiveCueDesk 上的开始、停止要是不灵,就在页面面板上点。想让 LiveCueDesk 重新管上:打开「活动监视器」,选中名叫 node、PID 那一栏是 ${old} 的那一行,点窗口上方的 ✕,选「强制退出」`;
-      const en = `No need to click again. Flash Sale is opening. If Start and Stop in LiveCueDesk don’t work, use the page panel. To let LiveCueDesk reach it again, open Activity Monitor, select the row named node whose PID is ${old}, click ✕ at the top, and choose Force Quit`;
-      log(`上一个闪购(进程号 ${old})没有退出、也不回话:不等了,接手往下走`); notify(zh, en);
+      log(`上一个闪购(进程号 ${old})没有退出、也不回话:不等了,接手往下走`);   // 进程号只在这一行里;强制退出的步骤在使用说明第 8 节
+      notify('闪购助手正在打开\n无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。', 'Flash Sale Helper is opening\nYou don’t need to open it again.\nIf LiveCueDesk can’t control it, use the Flash Sale panel. Recovery steps are in the guide.');
     }
   }
   keepAwake();
@@ -1748,7 +1765,7 @@ async function main() {
     setInterval(probeOtherPair, 10000);
   }
 
-  if (PAIR === 2) notify('开始、停止在这个窗口的面板上点,弹窗(比如 Failed)也要自己点。LiveCueDesk 管不到这个窗口。', 'Use Start and Stop on this window’s panel, and click its pop-ups (such as Failed) yourself. LiveCueDesk can’t reach this window.');
+  if (PAIR === 2) notify('LiveCueDesk 无法控制窗口 2\n在此窗口的闪购面板中开始或停止。\n弹窗（如 Failed）需手动处理。', 'LiveCueDesk can’t control window 2\nUse Start and Stop on this window’s panel.\nHandle pop-ups (such as Failed) yourself.');
   let info = await getJSON('/json/version');
   let openedStart = false;   // 这次是闪购助手自己开的启动页:要看它打不打得开(见 watchStart);值是标签页的 targetId(知道的话)
   let chromePid = null;      // 专用 Chrome 主进程的进程号(连上时问 Chrome 要)
@@ -1758,15 +1775,16 @@ async function main() {
   // 专用 Chrome 开着、调试接口连不上:闪购助手自己什么也做不了,一直等。15 秒后还连不上就告诉主播怎么办(屏幕上的通知 + /status);
   // 不马上说:Chrome 刚醒、正忙时一会儿就好,别让主播白白退出
   const NO_PORT = '闪购连不上专用 Chrome。在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手';
-  const NO_PORT_EN = 'Flash Sale can’t connect to the dedicated Chrome. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again';   // 0.11 起:只给系统通知用
-  const tellNoPort = () => setTimeout(() => { if (!cdp || linkDown) { note('warn', NO_PORT); notify(NO_PORT, NO_PORT_EN); } }, 15000);
+  const NO_PORT_SAY = '无法连接专用 Chrome\n在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\n窗口已关闭时，先点程序坞中的图标。';   // 只给系统通知用;NO_PORT 只进运行日志和 /status
+  const NO_PORT_EN = 'Couldn’t connect to the dedicated Chrome\nPress ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\nIf its windows are closed, click its Dock icon first.';
+  const tellNoPort = () => setTimeout(() => { if (!cdp || linkDown) { note('warn', NO_PORT); notify(NO_PORT_SAY, NO_PORT_EN); } }, 15000);
   if (locked) {   // 这个配置目录的 Chrome 开着,只是调试口连不上:再 open -n 也起不来第二个,只会把它叫到前面。不开,等它(见 reconnect)
     knowPid(locked);
     log(`专用 Chrome(进程号 ${locked})开着,但调试接口连不上:不再开一个,等它`);
     tellNoPort();
   } else if (!info) {
     if (otherAccountOnMyPair()) await refuseForeign('启动(调试口没回话)');   // 别的账号的 Chrome 开着、只是一时不回话:不另开第二个,免得之后连上它
-    if (!fs.existsSync(CHROME_APP)) throw errorWith('没有找到 Google Chrome(应在 /Applications/Google Chrome.app)', 'Google Chrome not found (it should be in /Applications/Google Chrome.app)');
+    if (!fs.existsSync(CHROME_APP)) throw errorWith('没有找到 Google Chrome(应在 /Applications/Google Chrome.app)', '未找到 Google Chrome\n将 Google Chrome 安装到「应用程序」文件夹后重试。', 'Google Chrome not found\nInstall Google Chrome in the Applications folder, then try again.');
     log(`启动专用 Chrome(脚本 v${version})`);
     // 开机守门只在这个分支上岗:这次是闪购助手自己新开专用 Chrome,而且启动时读到的"已停止的记录"这时还在。没有记录 = 不在岗,后面每一处都是一个判断就过去
     if (lastStop) { guard.on = true; guard.T = lastStop.at; log(`开机守门在岗:上次停下的记录还在(${new Date(guard.T).toISOString()},来源 ${lastStop.source}),这次是新开专用 Chrome;磁盘上要是还留着那之前的"在运行",在页面脚本读它之前改成停`); }
@@ -1780,7 +1798,7 @@ async function main() {
     ], { detached: true, stdio: 'ignore' });
     if (child) { child.on('error', e => log(`启动 Chrome 出错:${e.message}`)); child.unref(); }
     info = await waitUntil(() => getJSON('/json/version'), 30000);
-    if (!info) { knowPid(lockedChromePid()); if (!chromePid) throw errorWith('Chrome 没有启动成功', "Chrome didn't start"); tellNoPort(); }   // 还开着就接着等,不丢下它退出
+    if (!info) { knowPid(lockedChromePid()); if (!chromePid) throw errorWith('Chrome 没有启动成功', '专用 Chrome 启动失败\n再次打开闪购助手重试。', 'The dedicated Chrome didn’t start\nOpen Flash Sale Helper again to retry.'); tellNoPort(); }   // 还开着就接着等,不丢下它退出
     openedStart = true;
   } else {
     if (foreignChrome()) await refuseForeign('启动');
@@ -2076,8 +2094,9 @@ async function main() {
   // 关了最后一个窗口:macOS 上 Chrome 和闪购助手都还在,再点闪购助手的图标也不会有反应(系统只是把它叫到前面)。告诉主播怎么办。
   // 等 3 秒再看:⌘Q 退出时标签页也是一个个关的,那时连接已经断了,不说
   const ALL_CLOSED = '专用 Chrome 的窗口都关了,闪购还在后台。点 Dock 上的 Chrome 图标可以接着用;在 Chrome 里按 ⌘Q 才是退出';
-  const ALL_CLOSED_EN = 'All dedicated Chrome windows are closed. Flash Sale is still running in the background. Click the Chrome icon in the Dock to carry on. To quit, press ⌘Q in Chrome';   // 0.11 起:只给系统通知用
-  const allClosed = () => { if (pageTabs.size || linkDown || !cdp) return; note('warn', ALL_CLOSED); notify(ALL_CLOSED, ALL_CLOSED_EN); };
+  const ALL_CLOSED_SAY = '闪购助手仍在后台运行\n点程序坞中的专用 Chrome 图标继续使用。\n在专用 Chrome 中按 ⌘Q 退出。';   // 只给系统通知用;ALL_CLOSED 只进运行日志和 /status
+  const ALL_CLOSED_EN = 'Flash Sale Helper is still running\nClick the dedicated Chrome in the Dock to continue.\nPress ⌘Q in it to quit.';
+  const allClosed = () => { if (pageTabs.size || linkDown || !cdp) return; note('warn', ALL_CLOSED); notify(ALL_CLOSED_SAY, ALL_CLOSED_EN); };
   const onCdpEvent = m => {
     if (m.method === 'Target.targetCreated' || m.method === 'Target.targetInfoChanged') { urls.set(m.params.targetInfo.targetId, m.params.targetInfo.url); if (m.params.targetInfo.type === 'page') pageTabs.add(m.params.targetInfo.targetId); takeSafe(m.params.targetInfo); }
     else if (m.method === 'Target.targetDestroyed') { if (pageTabs.delete(m.params.targetId) && !pageTabs.size) setTimeout(allClosed, 3000); const sid = sessions.get(m.params.targetId); dialogs.delete(sid); ready.delete(sid); if (sid === runningSid) runningSid = null; if (pendingStop) unmark(pendingStop, sid); handled.delete(m.params.targetId); sessions.delete(m.params.targetId); urls.delete(m.params.targetId); }
@@ -2414,8 +2433,8 @@ async function main() {
           if (Array.isArray(v) && failed(v)) {
             startFailed = 'manual';   // 卡片上不说「已改开」:这里什么也没开
             const m = `启动页打不开(${hostOf(urls.get(t) || '') || '网络错误'})。在专用 Chrome 里手动打开 Partner Center:${FALLBACK_URL || START_URL}`;
-            const mEn = `Can’t open the start page (${hostOf(urls.get(t) || '') || 'network error'}). Open Partner Center yourself in the dedicated Chrome: ${FALLBACK_URL || START_URL}`;   // 0.11 起:只给系统通知用
-            note('warn', m); notify(m, mEn);
+            note('warn', m);   // 原因和网址只在这一条里(卡片「最近记录」、运行日志);通知不带
+            notify('无法打开启动页\n在专用 Chrome 中打开 Partner Center。', 'Couldn’t open the start page\nOpen Partner Center in the dedicated Chrome.');
             return;
           }
         }
@@ -2651,4 +2670,4 @@ async function main() {
   log('闪购助手已就绪。关掉专用 Chrome 即可退出。');   // 之后一直运行,直到 reconnect 确认 Chrome 真的关了
 }
 
-main().catch(e => { log('出错:' + e.message); notify('出错:' + e.message, 'Error: ' + errorEn(e)); setTimeout(() => process.exit(1), 500); });   // 状态接口开着也要退出
+main().catch(e => { log('出错:' + e.message); notify(errorSay(e), errorEn(e)); setTimeout(() => process.exit(1), 500); });   // 状态接口开着也要退出

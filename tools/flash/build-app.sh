@@ -32,7 +32,7 @@ done
 #   有 lang.json:跟着它("lang":"en" = 英文,launcher.mjs 写的紧凑 JSON;中文、读不了 = 中文);
 #   没有 lang.json、这台电脑也从没用过闪购助手(配置目录里没有下面这些文件,也没有运行日志;和 launcher.mjs 的 RAN_BEFORE 是同一串):
 #     跟 macOS 的系统语言(defaults read -g AppleLanguages 的第一项,zh 开头 = 中文,别的 = 英文,读不了 = 中文);
-#   别的情况(用过的电脑)= 中文。中文的两句和 0.10 一字不差
+#   别的情况(用过的电脑)= 中文。标题写事情,正文写要哪个版本、去哪装;\n 在 AppleScript 里是换行
 SUP="$HOME/Library/Application Support/FlashSaleHelper"
 english() {
   if [ -e "$SUP/lang.json" ]; then grep -q '"lang":"en"' "$SUP/lang.json" 2>/dev/null; return; fi
@@ -45,18 +45,18 @@ english() {
 }
 if [ -z "$NODE" ]; then
   if english; then
-    osascript -e 'display alert "Flash Sale" message "Node.js is not installed on this Mac (version 22 or newer is required); please install it first: https://nodejs.org"'
+    osascript -e 'display alert "Node.js required" message "Version 22 or later.\nInstall it from nodejs.org, then open Flash Sale Helper again."'
   else
-    osascript -e 'display alert "闪购" message "这台电脑没有安装 Node.js(需要 22 或更新版本),请先安装:https://nodejs.org"'
+    osascript -e 'display alert "需要安装 Node.js" message "版本 22 或更高。\n从 nodejs.org 安装后，重新打开闪购助手。"'
   fi
   exit 1
 fi
 if ! "$NODE" -e 'process.exit(+process.versions.node.split(".")[0] >= 22 ? 0 : 1)' 2>/dev/null; then
   V="$("$NODE" -v 2>/dev/null)"
   if english; then
-    osascript -e "display alert \"Flash Sale\" message \"This Mac has Node.js $V, which is too old (version 22 or newer is required). Download and install the latest LTS version from https://nodejs.org.\""
+    osascript -e "display alert \"Node.js update required\" message \"The current version is ${V}. Version 22 or later is needed.\nInstall the latest LTS version from nodejs.org, then open Flash Sale Helper again.\""
   else
-    osascript -e "display alert \"闪购\" message \"这台电脑的 Node.js 版本是 $V,太旧了(需要 22 或更新)。请到 https://nodejs.org 下载安装最新的 LTS 版本。\""
+    osascript -e "display alert \"需要更新 Node.js\" message \"当前版本为 ${V}，需要 22 或更高版本。\n从 nodejs.org 安装最新的 LTS 版本后，重新打开闪购助手。\""
   fi
   exit 1
 fi

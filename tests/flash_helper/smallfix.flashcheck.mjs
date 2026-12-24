@@ -186,39 +186,53 @@ section('S6', () => {
   const nameLine = grab(src, /const NAME_SCRIPT = [^\n]*\n/) || '';
   T('S6 NAME_SCRIPT 的默认按钮是 item 4(取消),取消按钮也是 item 4', 'NAME_SCRIPT 里 default button (item 4 of argv) 改回 (item 3 of argv)', nameLine.includes('default button (item 4 of argv) cancel button (item 4 of argv)') && !nameLine.includes('default button (item 3 of argv)'));
   const pn = grab(src, /function promptName\(\) \{[\s\S]*?\n\}\n/) || '';
-  T("S6 promptName 的第 4 个参数是 tt('取消', 'Cancel')(第 3 个是 tt('好', 'OK'))", '把第 3、4 个参数换了位置', pn.includes("tt('好', 'OK'), tt('取消', 'Cancel')]"));
-  const zh = '给新账号起个名字(最多 20 个字)。打完用鼠标点「好」,按回车是取消。';
-  const en = 'Name the new account (up to 20 characters). Click OK with the mouse when you’re done. Return cancels.';
-  T('S6 提示语中文整句在 launcher.mjs 里恰好出现一次', '去掉提示语末尾「打完用鼠标点「好」,按回车是取消。」', cnt(src, zh) === 1, cnt(src, zh));
-  T('S6 提示语英文整句在 launcher.mjs 里恰好出现一次', '去掉提示语英文末尾「Click OK with the mouse when you’re done. Return cancels.」', cnt(src, en) === 1, cnt(src, en));
+  T("S6 promptName 的第 4 个参数是 tt('取消', 'Cancel')(第 3 个是 tt('添加', 'Add'))", '把第 3、4 个参数换了位置', pn.includes("tt('添加', 'Add'), tt('取消', 'Cancel')]"));
+  const zh = '名称（最多 20 个字）\\n点「添加」保存，按回车键取消。';   // 源码里的写法(\\n 是两个字符)
+  const en = 'Name (up to 20 characters)\\nClick Add to save. Return cancels.';
+  T('S6 提示语中文整句在 launcher.mjs 里恰好出现一次', '去掉提示语末尾「点「添加」保存，按回车键取消。」', cnt(src, zh) === 1, cnt(src, zh));
+  T('S6 提示语英文整句在 launcher.mjs 里恰好出现一次', '去掉提示语英文末尾「Click Add to save. Return cancels.」', cnt(src, en) === 1, cnt(src, en));
   // 这几个框和通知里的句子逐字钉住(带 ${…} 的照源码原样写)
   for (const [what, s] of [
-    ['关掉哪个窗口 中文', "'关掉哪个窗口?30 秒不选就取消。'"],
-    ['关掉哪个窗口 英文', "'Close which window? Cancels after 30 seconds.'"],
-    ['要关掉窗口 N 吗 中文', '`要关掉窗口 ${a.pair}(『${nm}』)吗?里面的直播后台页面和闪购会一起关。正在用它播就先别关。`'],
-    ['要关掉窗口 N 吗 英文', '`Close window ${a.pair} (“${nm}”)? Its LIVE Manager page and Flash Sale close with it. Don’t close it while you’re live on it.`'],
-    ['关窗口没成:可能已经关了 中文', '`窗口 ${a.pair} 可能已经关了,什么都没动。`'],
-    ['关窗口没成:可能已经关了 英文', '`Window ${a.pair} may already be closed. Nothing was changed.`'],
-    ['关窗口没成:没关掉 中文', '`窗口 ${a.pair} 没关掉,什么都没动。过一会儿再试。`'],
-    ['关窗口没成:没关掉 英文', '`Window ${a.pair} wasn’t closed, and nothing was changed. Try again in a moment.`'],
-    ['关窗口没成:还没关上 中文', '`窗口 ${a.pair} 还没关上。去看看它是不是弹了确认框。`'],
-    ['关窗口没成:还没关上 英文', '`Window ${a.pair} is still open. Check whether it’s showing a confirmation.`'],
     ['认不清哪些窗口开着 中文', "'认不清哪些窗口开着,什么都没做。过半分钟再双击一次。'"],
     ['认不清哪些窗口开着 英文', "'Couldn’t tell which windows are open, so nothing was done. Double-click again in 30 seconds.'"],
-    ['两个窗口都开着了 中文', "'两个窗口都开着了(最多 2 个)。要开别的账号,先关掉一个。30 秒不选就取消。'"],
-    ['两个窗口都开着了 英文', "'Both windows are open (2 at most). To open another account, close one first. Cancels after 30 seconds.'"],
-    ['端口被占 中文', "'开始、停止请在页面面板上点:LiveCueDesk 现在管不到闪购,连上会自动恢复。'"],
-    ['端口被占 英文', "'Use Start and Stop on the page panel. LiveCueDesk can’t reach Flash Sale right now and will reconnect by itself.'"],
-    ['上一个闪购卡住 中文', '`不用再点,闪购正在接着打开。LiveCueDesk 上的开始、停止要是不灵,就在页面面板上点。想让 LiveCueDesk 重新管上:打开「活动监视器」,选中名叫 node、PID 那一栏是 ${old} 的那一行,点窗口上方的 ✕,选「强制退出」`'],
-    ['上一个闪购卡住 英文', '`No need to click again. Flash Sale is opening. If Start and Stop in LiveCueDesk don’t work, use the page panel. To let LiveCueDesk reach it again, open Activity Monitor, select the row named node whose PID is ${old}, click ✕ at the top, and choose Force Quit`'],
-    ['账号已在窗口 1 开着 英文', "'This account is already open in window 1. No need to open it again or quit a window.'"],
-    ['查不清是不是开在窗口 1 英文', "'Couldn’t tell whether this account is open in window 1, so window 2 wasn’t opened. Try again in 30 seconds.'"],
-    ['账号已在窗口 2 开着 英文', "'This account is already open in window 2. Use Start and Stop on that window’s panel. No need to quit a window.'"],
-    ['查不清是不是开在窗口 2 英文', "'Couldn’t tell whether this account is open in window 2, so it wasn’t opened. Try again in 30 seconds, and don’t quit the window that’s live.'"],
     ['有一个账号正开着(认不出名字)英文', "'An account is already open. To switch accounts, press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again. If its windows are closed, click its Dock icon first.'"],
-    ['窗口 N 开着的是另一个账号 英文', '`Window ${PAIR} has a different account open, so this one wasn’t opened. To switch, double-click Flash Sale Helper again and choose “Close a window”.`'],
-    ['在窗口 N 打开哪个账号 英文', '`Open which account in window ${pair}? Don’t open one while you’re live. Cancels after 30 seconds.`'],
-    ['窗口 2 起来时 英文', "'Use Start and Stop on this window’s panel, and click its pop-ups (such as Failed) yourself. LiveCueDesk can’t reach this window.'"],
+    ['选要关的窗口 标题', 'tt(\'选择要关闭的窗口\', \'Choose a window to close\'), tt(\'30 秒后自动取消。\', \'Cancels automatically after 30 seconds.\')'],
+    ['关闭窗口 N 标题', 'tt(`关闭窗口 ${a.pair}？`, `Close window ${a.pair}?`)'],
+    ['关闭窗口 N 正文 中文', '`窗口 ${a.pair}（${nm}）的商品后台和闪购将一同关闭。\\n直播中请勿关闭。`'],
+    ['关闭窗口 N 正文 英文', '`LIVE Manager and Flash Sale in window ${a.pair} (“${nm}”) will close too.\\nDon’t close it while you’re live.`'],
+    ['选账号 标题', 'tt(\'选择账号\', \'Choose an account\')'],
+    ['账号已打开 标题', 'tt(\'账号已打开\', \'Account open\')'],
+    ['账号已打开 正文 中文', '`当前账号为「${n}」。切换时，在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\\n窗口已关闭时，先点程序坞中的图标。`'],
+    ['账号已打开 正文 英文', '`The current account is “${n}”. To switch, press ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\\nIf its windows are closed, click its Dock icon first.`'],
+    ['在窗口 N 中打开账号 / 已打开 2 个窗口 标题', 'pair ? tt(`在窗口 ${pair} 中打开账号`, `Open an account in window ${pair}`) : tt(\'已打开 2 个窗口\', \'2 windows open\')'],
+    ['在窗口 N 中打开账号 正文', 'tt(\'直播中请勿打开。\\n30 秒后自动取消。\', \'Don’t open one while you’re live.\\nCancels automatically after 30 seconds.\')'],
+    ['已打开 2 个窗口 正文', 'tt(\'最多 2 个。打开其他账号前需关闭一个窗口。\\n30 秒后自动取消。\', \'The limit is 2. Close a window to open another account.\\nCancels automatically after 30 seconds.\')'],
+    ['通知 未选择账号', 'notify(\'未选择账号\\n闪购助手未打开。\', \'No account selected\\nFlash Sale Helper wasn’t opened.\')'],
+    ['通知 账号已在窗口 1 中打开', 'notify(\'账号已在窗口 1 中打开\\n无需重复打开或退出窗口。\', \'Account already open in window 1\\nYou don’t need to open it again or quit a window.\')'],
+    ['通知 未打开窗口 2', 'notify(\'未打开窗口 2\\n无法确认账号是否已在窗口 1 中打开。30 秒后重试。\', \'Window 2 wasn’t opened\\nCouldn’t confirm whether the account is open in window 1. Try again in 30 seconds.\')'],
+    ['通知 账号已在窗口 2 中打开', 'notify(\'账号已在窗口 2 中打开\\n在窗口 2 的闪购面板中开始或停止，无需退出窗口。\', \'Account already open in window 2\\nUse Start and Stop on the panel in window 2. You don’t need to quit a window.\')'],
+    ['通知 账号未打开', 'notify(\'账号未打开\\n请勿退出直播中的窗口。\\n无法确认账号是否已在窗口 2 中打开，30 秒后重试。\', \'Account wasn’t opened\\nDon’t quit the window that’s live.\\nCouldn’t confirm whether the account is open in window 2. Try again in 30 seconds.\')'],
+    ['通知 窗口 PAIR 已打开其他账号', 'notify(`窗口 ${PAIR} 已打开其他账号\\n此账号未打开。再次打开闪购助手，选择「关闭窗口…」。`, `Window ${PAIR} has another account open\\nThis account wasn’t opened. Open Flash Sale Helper again and choose “Close window…”.`)'],
+    ['通知 其他账号正在使用', 'notify(\'其他账号正在使用\\n在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\\n窗口已关闭时，先点程序坞中的图标。\', \'Another account is open\\nTo switch, press ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\\nIf its windows are closed, click its Dock icon first.\')'],
+    ['通知 窗口 a.pair 已关闭', 'notify(`窗口 ${a.pair} 已关闭\\n该窗口的闪购将随之退出。`, `Window ${a.pair} closed\\nIts Flash Sale will quit too.`)'],
+    ['通知 窗口 a.pair 可能已关闭', 'notify(`窗口 ${a.pair} 可能已关闭\\n未做任何更改。`, `Window ${a.pair} may already be closed\\nNothing was changed.`)'],
+    ['通知 无法关闭窗口 a.pair', 'notify(`无法关闭窗口 ${a.pair}\\n未做任何更改，稍后重试。`, `Couldn’t close window ${a.pair}\\nNothing was changed. Try again in a moment.`)'],
+    ['通知 窗口 a.pair 仍未关闭', 'notify(`窗口 ${a.pair} 仍未关闭\\n检查该窗口中是否有待处理的确认框。`, `Window ${a.pair} is still open\\nCheck that window for an open confirmation.`)'],
+    ['通知 窗口 pair 正在打开', 'notify(`窗口 ${pair} 正在打开\\n尚未就绪。`, `Window ${pair} is opening\\nNot ready yet.`)'],
+    ['通知 窗口 pair 打开失败', 'notify(`窗口 ${pair} 打开失败\\n原因见运行日志，位置见使用说明「遇到问题」。`, `Couldn’t open window ${pair}\\nSee the run log. Its location is in the guide under Troubleshooting.`)'],
+    ['通知 LiveCueDesk 无法控制闪购', 'notify(\'LiveCueDesk 无法控制闪购\\n在闪购面板中开始或停止，连接后自动恢复。\', \'LiveCueDesk can’t control Flash Sale\\nUse Start and Stop on the Flash Sale panel. The connection will resume automatically.\')'],
+    ['通知 闪购助手正在打开', 'notify(\'闪购助手正在打开\\n无需重复打开。\\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。\', \'Flash Sale Helper is opening\\nYou don’t need to open it again.\\nIf LiveCueDesk can’t control it, use the Flash Sale panel. Recovery steps are in the guide.\')'],
+    ['通知 LiveCueDesk 无法控制窗口 2', 'notify(\'LiveCueDesk 无法控制窗口 2\\n在此窗口的闪购面板中开始或停止。\\n弹窗（如 Failed）需手动处理。\', \'LiveCueDesk can’t control window 2\\nUse Start and Stop on this window’s panel.\\nHandle pop-ups (such as Failed) yourself.\')'],
+    ['通知 无法打开启动页', 'notify(\'无法打开启动页\\n在专用 Chrome 中打开 Partner Center。\', \'Couldn’t open the start page\\nOpen Partner Center in the dedicated Chrome.\')'],
+    ['通知 NO_PORT_SAY', 'const NO_PORT_SAY = \'无法连接专用 Chrome\\n在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\\n窗口已关闭时，先点程序坞中的图标。\';'],
+    ['通知 NO_PORT_EN', 'const NO_PORT_EN = \'Couldn’t connect to the dedicated Chrome\\nPress ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\\nIf its windows are closed, click its Dock icon first.\';'],
+    ['通知 ALL_CLOSED_SAY', 'const ALL_CLOSED_SAY = \'闪购助手仍在后台运行\\n点程序坞中的专用 Chrome 图标继续使用。\\n在专用 Chrome 中按 ⌘Q 退出。\';'],
+    ['通知 ALL_CLOSED_EN', 'const ALL_CLOSED_EN = \'Flash Sale Helper is still running\\nClick the dedicated Chrome in the Dock to continue.\\nPress ⌘Q in it to quit.\';'],
+    ['启动失败的通知 无法打开闪购助手', 'errorWith(`找不到脚本文件:${SCRIPT_FILE}`, \'无法打开闪购助手\\n程序文件不完整。重新下载完整项目。\', \'Couldn’t open Flash Sale Helper\\nApp files are incomplete. Download a fresh copy of the complete project.\')'],
+    ['启动失败的通知 未找到 Google Chrome', 'errorWith(\'没有找到 Google Chrome(应在 /Applications/Google Chrome.app)\', \'未找到 Google Chrome\\n将 Google Chrome 安装到「应用程序」文件夹后重试。\', \'Google Chrome not found\\nInstall Google Chrome in the Applications folder, then try again.\')'],
+    ['启动失败的通知 专用 Chrome 启动失败', 'errorWith(\'Chrome 没有启动成功\', \'专用 Chrome 启动失败\\n再次打开闪购助手重试。\', \'The dedicated Chrome didn’t start\\nOpen Flash Sale Helper again to retry.\')'],
+    ['启动失败的通知 兜底 errorSay', 'const errorSay = e => (e && typeof e.say === \'string\' ? e.say : \'无法打开闪购助手\\n原因见运行日志，位置见使用说明「遇到问题」。\');'],
+    ['启动失败的通知 兜底 errorEn =', 'const errorEn = e => (e && typeof e.en === \'string\' ? e.en : \'Couldn’t open Flash Sale Helper\\nSee the run log. Its location is in the guide under Troubleshooting.\');'],
   ]) T(`S6 ${what}:整句在 launcher.mjs 里恰好出现一次`, '改了这句的字', cnt(src, s) === 1, cnt(src, s));
   T('S6 CONFIRM_SCRIPT 的默认按钮还是 item 4(取消),没被这一轮碰', '改了确认框', cnt(src, 'default button (item 4 of argv) cancel button (item 4 of argv) giving up after 60') === 1);
 });
@@ -252,7 +266,10 @@ section('S10', () => {
   T('S10 oldPid = pid; 只出现一次,在 PAIR === 2 那一行后面、写 pid 文件前面', '去掉 oldPid = pid;(B2 不生效)', (() => { const i = src.indexOf('if (PAIR === 2 && pidAlive(pid)) {'), j = src.indexOf('oldPid = pid;'), w = src.indexOf('fs.writeFileSync(PIDFILE, String(process.pid));'); return cnt(src, 'oldPid = pid;') === 1 && i > 0 && j > i && w > j; })());
   const i0 = src.indexOf('if (oldPid && !isLauncher(oldPid)) oldPid = 0;'), i1 = src.indexOf('keepAwake();', i0);   // B2 裁定以后:这一段到 keepAwake() 为止(通知以后不再退出,往下走)
   const region = i0 >= 0 && i1 > i0 ? src.slice(i0, i1) : '';
-  T('S10 B2 的通知原文里没有「重启」「restart」,有「活动监视器」「名叫 node」「不用再点」「强制退出」', '把通知改回叫人重启电脑、或改回先说原因再说怎么办(横幅会截断)', region.length > 300 && !/重启|restart/i.test(region) && region.includes('活动监视器') && region.includes('名叫 node') && region.includes('不用再点') && region.includes('强制退出'), region.length);
+  T('S10 B2 的通知原文里没有「重启」「restart」,先说「无需重复打开」,恢复步骤指到使用说明', '把通知改回叫人重启电脑、或改回先说原因再说怎么办(横幅会截断)', region.length > 300 && !/重启|restart/i.test(region) && region.includes("notify('闪购助手正在打开\\n无需重复打开。\\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。'"), region.length);
+  const gz = readF(path.join(REPO, 'docs', 'flash-sale-guide.zh-CN.md')) || '', ge = readF(path.join(REPO, 'docs', 'flash-sale-guide.md')) || '';
+  const z8 = gz.slice(gz.indexOf('## 8. '), gz.indexOf('## 9. ')), e8 = ge.slice(ge.indexOf('## 8. '), ge.indexOf('## 9. '));
+  T('S10 通知指的恢复步骤在使用说明第 8 节(中英):进程号在运行日志哪一行、「活动监视器」、名为 node、✕、「强制退出」;运行日志那一行带进程号;不叫人重启', '去掉使用说明里的步骤(通知指的地方没有内容)', region.includes('log(`上一个闪购(进程号 ${old})没有退出、也不回话:不等了,接手往下走`)') && ['上一个闪购(进程号', '活动监视器', 'node', '✕', '强制退出'].every(w => z8.includes(w)) && ['上一个闪购(进程号', 'Activity Monitor', 'node', '✕', 'Force Quit'].every(w => e8.includes(w)) && !/重启/.test(z8), [z8.length, e8.length]);
   T('S10 只有旧的回话才还 pid 文件:整句 if (up) { try { fs.writeFileSync(PIDFILE, String(old)); } catch {} } 恰好一处(region 里),在 if (up) { log( 前面', '去掉 if (up) 的条件(卡死的也还 pid 文件)(SF33)', (() => { const w = 'if (up) { try { fs.writeFileSync(PIDFILE, String(old)); } catch {} }', a = region.indexOf(w), b = region.indexOf('if (up) { log('); return cnt(region, 'fs.writeFileSync(PIDFILE, String(old))') === 1 && cnt(region, w) === 1 && a > 0 && b > a; })());
   T('S10 这一段里 process.exit(0) 恰好一处、没有 process.exit(1):不回话也不退出,接手往下走', '通知后面又加回 await sleep(500); process.exit(1);(SF34)', region.length > 0 && cnt(region, 'process.exit(0)') === 1 && !region.includes('process.exit(1)'));
   T('S10 B2 这一段里没有 keepAwake、没有 .kill(、没有 process.kill(:不对旧的发任何信号', '往 B2 里加杀进程', region.length > 0 && !/keepAwake|\.kill\(/.test(region));
@@ -270,9 +287,9 @@ section('S11', () => {
   T('S11 listening 回调:重试开起来以后 listenFailed 放回 false、换新密钥(tryToken(true))', '去掉 if (!tryToken(true)) { … }', (() => { const i = body.indexOf("srv.on('listening'"); const seg = i >= 0 ? body.slice(i) : ''; return seg.includes('busy = false; listenFailed = false;') && seg.includes('if (!tryToken(true))'); })());   // 只在 listening 回调那一段里找:函数开头也有同一句,整个函数里 includes 找不出去掉 listening 里那一句的坏法
   T('S11 第一次出错那几行照旧:先记「中控接口没开起来」、listenFailed = true、EADDRINUSE 还原密钥,然后才 if (srv.listening) return;', '去掉第一次出错时还原密钥那句', (() => { const i = body.indexOf("log(`中控接口没开起来"), j = body.indexOf("if (e.code === 'EADDRINUSE' && previous)"), k = body.indexOf('if (srv.listening) return;', j); return i > 0 && j > i && k > j; })());
   T('S11 helperOnPort 末尾有 && !srv.listening(问到的是自己就不算)', '去掉 && !srv.listening', body.includes('return yes && !srv.listening;'));
-  const z = body.indexOf("const zh = '开始、停止请在页面面板上点"), z2 = body.indexOf('log(zh + `(接口端口 ${STATUS_PORT} 被占着)`); notify(zh, en);', z);
-  const text = z >= 0 && z2 > z ? body.slice(z, z2) : '';
-  T('S11 B3 通知原文(「LiveCueDesk 现在管不到闪购」那两句)里没有「关掉」「退出它」「脚本还在运行」「重启」', '把通知改成叫主播关掉占着端口的程序', text.length > 100 && text.includes('LiveCueDesk 现在管不到闪购') && !/关掉|退出它|脚本还在运行|重启|restart/i.test(text), text.length);
+  const z = body.indexOf("const zh = '开始、停止请在页面面板上点"), z2 = body.indexOf('log(zh + `(接口端口 ${STATUS_PORT} 被占着)`);', z), z3 = body.indexOf('}, PORT_BUSY_MS);', z2);
+  const text = z >= 0 && z2 > z && z3 > z2 ? body.slice(z, z3) : '';   // 日志那句和通知都在这一段里
+  T('S11 B3 日志原句(「LiveCueDesk 现在管不到闪购」)和通知(「LiveCueDesk 无法控制闪购」)里没有「关掉」「退出它」「脚本还在运行」「重启」', '把通知改成叫主播关掉占着端口的程序', text.length > 100 && text.includes('LiveCueDesk 现在管不到闪购') && text.includes("notify('LiveCueDesk 无法控制闪购\\n在闪购面板中开始或停止，连接后自动恢复。'") && !/关掉|退出它|脚本还在运行|重启|restart/i.test(text), text.length);
   T('S11 startStatusServer 里没有 spawn( 和 .kill(:B3 不对任何进程发信号', '往 B3 里加杀进程', body.length > 0 && !/spawn\(|\.kill\(/.test(body));
 });
 

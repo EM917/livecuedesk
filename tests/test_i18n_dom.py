@@ -1125,8 +1125,7 @@ FLASH_CTL_EXPECT = {
 # 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。英文照 web/flash.js 里的写法
 FLASH_CTL_TEXT = {
     "idle": {"flash-start": ("开始", "Start"), "flash-ctl-note": None,
-             "flash-desc": ("这里只能开始、停止和继续，其他操作请到闪购里。",
-                            "Only Start, Stop and Resume work here. Do everything else in Flash Sale.")},
+             "flash-desc": None},
     "armed": {"flash-start": ("再点一次开始", "Click Again to Start"),
               "flash-ctl-note": ("闪购里开着自动发 Giveaway 的话，会一起开始发。",
                                  "If Auto-publish giveaways is on in Flash Sale, giveaways start too.")},
@@ -1136,7 +1135,7 @@ FLASH_CTL_TEXT = {
                "flash-headline": ("已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。", "Paused: an approval was declined. No flash sale renews automatically until you resume.")},
     "awaiting": {"flash-ctl-note": ("确认框处理完以后才能从这里停止。", "Stop works here once the confirmation is handled.")},
     "old": {"flash-ctl-note": ("闪购 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale 0.8.0 or later."),
-            "flash-desc": ("这里只显示状态。要操作，请到闪购里。", "This panel only shows status. Make changes in Flash Sale.")},
+            "flash-desc": ("这里只看状态，操作到闪购面板里。", "Status only. Use the Flash Sale panel to make changes.")},
     # 胶囊也写「正在开始…」，不写「未开始」
     "starting": {"flash-start": ("正在开始…", "Starting…"), "flash-state": ("正在开始…", "Starting…"), "flash-ctl-note": None,
                  "flash-headline": ("正在开始…（闪购在刷新页面）", "Starting… (Flash Sale is reloading the page)")},
@@ -1144,7 +1143,7 @@ FLASH_CTL_TEXT = {
     "rejected": {"flash-note": ("闪购没有接受：正忙，稍等再试。", "Flash Sale declined: It’s busy. Try again in a moment.")},
     # 发布闸关着（把闸改回去时的样子；0.20.0 起出厂开着）：只有停止，最底下那句只说停止
     "gated": {"flash-stop": ("停止闪购", "Stop Flash Sale"), "flash-ctl-note": None,
-              "flash-desc": ("这里只能停止，其他操作请到闪购里。", "Only Stop works here. Do everything else in Flash Sale.")},
+              "flash-desc": ("这里只能停止，其他操作到闪购面板里。", "Only Stop works here. Use the Flash Sale panel for the rest.")},
     # 停止收下了还在排队（stop_pending）：开始露着但不能点，胶囊不写「未开始」，主句不写「还没开始运行」
     "queued": {"flash-start": ("开始", "Start"), "flash-state": ("正在停止…", "Stopping…"),
                "flash-ctl-note": ("有一个停止还在排队，等它送到页面再开始。",
@@ -1152,10 +1151,10 @@ FLASH_CTL_TEXT = {
                "flash-headline": None},
     # 有批准在等：批准句是主句（2 件，用英文「多件」那一支）。截止句是按「现在 + 2 小时」造的，今天还是今晚看钟点，不钉整句
     # 批准句挪到这一格最上面（#flash-approve，按钮上面）；主句里不再重复
-    "approve": {"flash-approve": ("闪购里有 2 件事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。",
+    "approve": {"flash-approve": ("有 2 件事等你批准，去专用 Chrome 的闪购面板点「批准」。",
                                   "2 items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome."),
                 "flash-headline": None},
-    "unreachable": {"flash-desc": ("闪购开着以后，这里能开始、停止和继续。", "Once Flash Sale is open, you can start, stop and resume here.")},
+    "unreachable": {"flash-desc": None},
 }
 FLASH_SKIP_TEXT = (("1 号位，不续开", "Slot 1, not renewed"), ("下一个要置顶，不续开", "Next to pin, not renewed"),
                    ("没有库存，不续开", "Out of stock, not renewed"),
@@ -2975,7 +2974,8 @@ def test_bad_session_scenarios_carry_the_stream_notices(tmp_path):
     assert stats and stats[-1]["coverage_low"] is True and stats[-1]["coverage_pct"] == 31
     quiet = built["reconnect-no-audio"]["messages"][0]["config"]
     assert quiet["incidents"]["session:no_audio"]["text"].startswith("No stream audio for 5 min.")
-    assert quiet["status"]["detail"].startswith("The same stream URL isn’t returning data.")
+    assert quiet["status"]["detail"] == ("The current stream URL isn’t returning data. The app keeps "
+                                         "retrying and looks up the stream URL again in 2 min.")
 
 
 def test_guard_scenarios_carry_the_data_the_page_needs(tmp_path):

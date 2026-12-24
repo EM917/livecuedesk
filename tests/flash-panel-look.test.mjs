@@ -316,6 +316,159 @@ test("C8：问题框标题去掉 🙋（灯画在样式里），切英文时照�
   assert.ok(SRC.includes("if (txt.startsWith('🙋')) continue;"));
 });
 
+test("界面文案精简定稿：面板上新写的句子，英文逐字整句钉住〔改坏：改掉 EN 表里任意一句〕", () => {
+  const set = "总库存 999 · 每轮 5 · 倒计时 10 秒 · 时长 10 分钟 · 轮间 30 秒";
+  const setEn = "All rounds 999 · per round 5 · countdown 10 s · duration 10 min · between rounds 30 s";
+  const off = '"Set up products with no rounds set"';
+  const rows = [
+    ["开始会先刷新页面,之后停了的闪购会自动续开。最前面 1 个和没打勾的不碰。", "Start reloads the page, then restarts flash sales that have stopped. The first one and unticked products are left alone."],
+    ["开始会先刷新页面,之后停了的闪购会自动续开。没打勾的不碰。截止时间 今天 23:00 已经过了,开始时会清掉。", "Start reloads the page, then restarts flash sales that have stopped. Unticked products are left alone. The cut-off time (today 23:00) has passed and will be cleared when you start."],
+    ["打了勾、带灰色 ⚡、还没设轮次的商品也设上闪购,开播后自动点 Start。每天要你批准一次", "Also sets up ticked products that show a grey ⚡ but have no rounds set, and clicks Start once you're live. Needs your approval once a day"],
+    ["只管已经加载出来的商品要不要设闪购,先点「加载全部商品」。设过的、你单独取消过勾的都不动", 'Only covers products that are already loaded, so click "Load All" first. Ones already set up, and ones you unticked yourself, stay as they are'],
+    ["按列表顺序数,置顶的算第 1 个。这几个停了也不续开;0 就是都自动开", "Counted in list order, with a pinned product first. These aren't restarted when they stop. 0 means every product is automatic"],
+    ["把商品列表翻一遍,全部加载出来。不点任何东西,你一碰页面就停", "Scrolls through the list to load every product. It clicks nothing and stops if you touch the page"],
+    ["到点后闪购和 Giveaway 都不再开新的,在跑的照常跑完。0 点到 6 点算今晚的", "After this time, no new flash sales or giveaways start, and running ones finish as usual. Midnight to 6:00 counts as tonight"],
+    ["一次批准下面这些。批准后在「详情」里看什么时候失效", 'Approves everything listed below at once. After that, "Details" shows when it expires'],
+    ["批准只对这个账号有效,换了账号要重新批准", "Approvals only cover this account. Switching accounts means approving again"],
+    ["这个标签页读不到账号。最好到读得到账号的标签页里批准", "This tab can't read the account. It's better to approve from a tab that can"],
+    [`给打了勾、带 ⚡、没设轮次的商品设闪购,现在看到 3 个,还有 2 个没看清有没有 ⚡,有的也会设。数字:${set}。库存不够就按库存填;价格用窗口里带好的,闪购不核价。开播后自动点 Start,已经设好的 4 个也会点,弹出的确认框没批准过会先问你。最前面 2 个和没打勾的不碰。不批准的话「没设轮次的也设上」会关掉,停了的闪购照常续开`,
+      `Set up flash sales for ticked products with ⚡ and no rounds set: 3 in sight (plus 2 not checked for ⚡ yet, included if they have it). Values: ${setEn}. If stock is short, the available stock is used. Prices come from the setup window, and Flash Sale doesn't check them. Start is clicked automatically once you're live (including the 4 already set up), and you'll be asked first about any confirmation you haven't approved. The first 2 and unticked products are left alone. If you don't approve, ${off} turns off and stopped flash sales still restart`],
+    [`给打了勾、带 ⚡、没设轮次的商品设闪购,现在看到 3 个。数字:${set}。库存不够就按库存填;价格用窗口里带好的,闪购不核价。开播后自动点 Start,弹出的确认框没批准过会先问你。没打勾的不碰。不批准的话「没设轮次的也设上」会关掉,停了的闪购照常续开`,
+      `Set up flash sales for ticked products with ⚡ and no rounds set: 3 in sight. Values: ${setEn}. If stock is short, the available stock is used. Prices come from the setup window, and Flash Sale doesn't check them. Start is clicked automatically once you're live, and you'll be asked first about any confirmation you haven't approved. Unticked products are left alone. If you don't approve, ${off} turns off and stopped flash sales still restart`],
+    [`Cup:${set}。库存不够就按库存填;价格用设置窗口里带好的,闪购不核价`, `Cup: ${setEn}. If stock is short, the available stock is used. Prices come from the setup window, and Flash Sale doesn't check them`],
+    ["Cup(序号 7) $5 x 10。批准后会自动点 Start,观众马上能看到这个价格和数量。以后准备好的也会自动点,最前面 2 个和没打勾的除外", "Cup (#7) $5 x 10. Once approved, Start is clicked for you and viewers see this price and quantity right away. Later ones that are ready start automatically too, except the first 2 and unticked products"],
+    ["Cup(评论口令:hi) · 1 个中奖 · 时长 5 分钟 · 还剩 3 份。发出去不能取消,观众马上看到。批准后,勾着的时候会一份接一份自动发", "Cup (Comment keyword: hi) · 1 winner · duration 5 min · 3 left. It can't be canceled once it's out, and viewers see it right away. Once approved, this batch keeps publishing one after another while it's ticked"],
+    ["Cup · 中奖人数还没读到(发之前会再问) · 时长 5 分钟。发出去不能取消,观众马上看到。批准后,勾着的时候会一份接一份自动发", "Cup · winner count not read yet (you'll be asked again before publishing) · duration 5 min. It can't be canceled once it's out, and viewers see it right away. Once approved, this batch keeps publishing one after another while it's ticked"],
+    ["以前的批准失效了。再批准一次,就会自动点 Start 和「OK」,闪购马上开始(Cup)", 'Your earlier approval no longer applies. Approve again and Start and "OK" are clicked for you, so the flash sale starts right away (Cup)'],
+    ["商品列表一直加载不出来,续不了。点「停止」再点「开始」,页面会刷新", 'The product list won\'t load, so nothing can restart. Click "⏸ Stop", then "▶ Start" (this reloads the page)'],
+    ["商品列表出错了。关掉开着的弹窗或 Giveaway 面板,停手几秒会自动重试,也可以自己点页面上的 Retry", "The product list shows an error. Close any open pop-up or Giveaway panel and leave the page alone for a few seconds to retry, or click Retry on the page yourself"],
+    ["页面停了 1 分钟,自动续开也停了,要继续点「▶ 开始」", 'The page stalled for 1 minute, so auto-restart stopped. Click "▶ Start" to continue'],
+    ["上次的运行 9 分钟前就断了,没有自动接着开,要继续点「▶ 开始」", 'The last run broke off 9 minutes ago and wasn\'t resumed. Click "▶ Start" to continue'],
+    ["9 分钟没看到有闪购在跑,自动续开停了,下一场点「▶ 开始」", 'No flash sale seen running for 9 minutes, so auto-restart stopped. Click "▶ Start" for the next stream'],
+    ["开始 9 分钟了一直没看到闪购,自动续开停了,要继续点「▶ 开始」", 'No flash sale seen in the 9 minutes since the start, so auto-restart stopped. Click "▶ Start" to continue'],
+    ["已经开了 1 小时,自动续开停了,要继续点「▶ 开始」", 'It has been running for 1 hour, so auto-restart stopped. Click "▶ Start" to continue'],
+    ["过了早上 6 点,自动续开停了,要继续点「▶ 开始」", 'It\'s past 6:00, so auto-restart stopped. Click "▶ Start" to continue'],
+    ["换了 TikTok 账号,自动续开停了,要继续点「▶ 开始」", 'The TikTok account changed, so auto-restart stopped. Click "▶ Start" to continue'],
+    ["页面停了 9 分钟,自动续开也停了,要继续点「▶ 开始」。开播前设好的 2 个还留在 TikTok 上(待开始);点「▶ 开始」以后,开播时脚本会接着点它们的 Start", 'The page stalled for 9 minutes, so auto-restart stopped. Click "▶ Start" to continue. ' + toEn("开播前设好的 2 个还留在 TikTok 上(待开始);点「▶ 开始」以后,开播时脚本会接着点它们的 Start")],
+    ["还没读到列表,点「读取列表」", 'List not read yet. Click "Read List"'],
+    ["没设轮次的商品先不设了:库存显示为 0。停了的闪购照常续开,设好的 2 个照样会点 Start。要接着设,把「没设轮次的也设上」关掉再打开。细节在日志里", `Not setting up more products with no rounds set: stock shows 0. Stopped flash sales still restart, and the 2 already set up will still be started. To continue, turn ${off} off and on. Details are in the log`],
+    ["设好的闪购连着 3 个没点上 Start,先不点了,还有 2 个设好的没点。自己点 Start,或者把「没设轮次的也设上」关掉再打开。原因在日志里", `Start couldn't be clicked on 3 flash sales in a row, so it stopped trying, with 2 more set up but not started. Click Start yourself, or turn ${off} off and on. The reason is in the log`],
+    ["Cup: 没货,设置窗口没关掉。点右上角 × 关掉(问 Discard 就点 Discard),不然别的也续不了", "Cup: No stock, and its setup window is still open. Close it with × (choose Discard if asked), or nothing else can restart"],
+    ["✋ Cup: 没货,设置窗口没关掉。点右上角 × 关掉(问 Discard 就点 Discard),不然别的也续不了", "✋ Cup: No stock, and its setup window is still open. Close it with × (choose Discard if asked), or nothing else can restart"],
+    ["✋ Cup: 设置窗口留给你了,还没提交。改好点 Set up,不要就点右上角 × 关掉。关掉前别的也不续", "✋ Cup: The setup window is left to you, and nothing was submitted. Click Set up when it's right, or close it with ×. Nothing else restarts until it's closed"],
+    ["Cup: 点了 Set up,窗口没关(「no」),可能已经提交了,看一下。窗口关掉前别的续开和 Start 都等着。5 分钟内不再碰这个商品", 'Cup: Clicked Set up, but the window is still open ("no"). It may have been submitted, so take a look. Other restarts and Starts wait until it\'s closed. This product is left alone for 5 minutes'],
+    ["🔎 搜索框清不掉,列表可能只显示「Cup」一个商品。点搜索框右边的 ⊗ 清空", '🔎 Can\'t clear the search box, so the list may show only "Cup". Click ⊗ at the right of the search box'],
+    ["Cup的轮间倒计时提前 1 秒停了,不再自动续它。要续就在面板里重新勾上", "Cup: stopped 1 second early (during the countdown between rounds), so it won't restart automatically. Tick it again on the panel to continue"],
+    ["Cup提前 9 秒停了,不再自动续它。要续就在面板里重新勾上", "Cup: stopped 9 seconds early, so it won't restart automatically. Tick it again on the panel to continue"],
+    ["Cup: 设好了,但没点上 Start,自己点一下", "Cup: Set up, but Start wasn't clicked. Click it yourself"],
+    ["Cup: 设好了,但它现在排在最前面第 1 个(前 2 个不自动开),Start 留给你点", "Cup: Set up, but now it is number 1 from the top (the first 2 are left alone), so Start is left to you"],
+    ["出现验证码,已暂停。做完点「继续」", 'Paused for a CAPTCHA. Solve it, then click "▶ Resume"'],
+    ["你没批准重新设置闪购,已暂停。没问题就点「继续」,会再问你一次", 'Paused because you didn\'t approve restarting flash sales. If all is well, click "▶ Resume" and you\'ll be asked again'],
+    ["商品列表不在 Buy now 标签页,续不了。切回 Buy now 就好", "The product list isn't on the Buy now tab, so nothing can restart. Switch back to Buy now"],
+    ["30 秒内找不到商品列表,续不了。去看一下 LIVE Manager 页面", "No product list found for 30 seconds, so nothing can restart. Check the LIVE Manager page"],
+    ["✋ 页面上有个弹窗「Hi」,点掉或确认以后闪购才会继续", '✋ A pop-up is open on the page ("Hi"). Close or confirm it so Flash Sale can continue'],
+    ["设好的 1 个还没点 Start,「没设轮次的也设上」关着。打开它(批准过才会点),或者自己点 Start", `1 already set up still needs Start, and ${off} is off. Turn it on (it only clicks once approved) or click Start yourself`],
+    ["Cup: 开播 3 分钟了还没点上 Start,看一下。会接着等", "Cup: 3 minutes into the LIVE and Start still hasn't been clicked. Take a look. It will keep waiting"],
+    ["开播前设好的闪购有的在卡片上看不到了,不会自动重设。是哪几个看日志", "Some flash sales set up before the LIVE are no longer on their cards and won't be set up again. The log lists them"],
+    ["刚设好的 2 个 3 分钟了还没在列表里看到,先不设新的。看看列表加载出来没有", "2 just set up haven't shown up in the list for 3 minutes, so no new ones are being set up. Check that the list has loaded"],
+    ["Cup: 点了两次 Start 都没成,先跳过,自己点一下", "Cup: Start failed twice, so it's skipped for now. Click it yourself"],
+    ["发 Giveaway 时平台弹出了「No」,关不掉。请手动关掉,不然 Giveaway 和闪购都等着", 'The platform showed "No" while a giveaway was being published, and it won\'t close. Close it yourself, or giveaways and flash sales both wait'],
+    ["勾选的 Giveaway 都发完了。勾选别的就会接着发", "All ticked giveaways have been published. Tick others to keep going"],
+    ["勾选的 Giveaway 现在发不了(奖品失效或 Publish 点不了),5 分钟后再试", "The ticked giveaways can't be published right now (prize invalid or Publish can't be clicked). Trying again in 5 minutes"],
+    ["勾选的 Giveaway 现在都发不了,平台刚拒过,过几分钟再试", "None of the ticked giveaways can be published right now, and the platform just refused at least one. Trying again in a few minutes"],
+    ["Cup: 平台连着 3 次说它已经在闪购中,看一下这个商品", "Cup: The platform said it's already in a flash sale 3 times in a row. Take a look at this product"],
+    ["Cup: 平台连着 3 次说它有冲突的闪购,可是搜出来没有在进行的,看一下这个商品", "Cup: The platform reported a conflicting flash sale 3 times in a row, but a search shows none running. Take a look at this product"],
+    ["搜索框里还留着商品 ID「12」,列表只显示这一个商品。点搜索框右边的 ⊗ 清空,或者把光标移出搜索框、几秒别碰列表,会自动清掉", 'The search box still has product ID "12", so the list shows only that product. Click ⊗ at the right of the search box, or move the cursor out of it and leave the list alone for a few seconds, and it clears itself'],
+    ["不会给它设闪购,要设就勾上。以后它有了闪购,照常自动开", "It won't be set up. Tick it if you want that. If it gets a flash sale later, it still starts automatically"],
+    ["还没设轮次,轮到它时会自动设上。不想设就取消勾选", "No rounds set yet. It will be set up when its turn comes. Untick it to prevent that"],
+    ["逐屏翻:每张卡片都看一遍;直接跳:只去可能停了的商品", "Scroll through: checks every card. Jump: goes only to products that may have stopped"],
+    ["有商品停了就先跳过去处理,再回到原位置接着翻", "When a product stops, jumps to it first, then returns to where it left off"],
+    ["Giveaway 面板开着,关掉它才能发下一场", "The Giveaway panel is open. Close it so the next one can go out"],
+    ["Giveaway 连续 3 次没发出去,自动发已关掉,请看一下", "Giveaways failed 3 times in a row, so auto-publish was turned off. Have a look"],
+    ["🎁 Cup:平台拒了,先发别的,5 分钟后再试。看一下奖品", "🎁 Cup: the platform refused it. Publishing the others first and trying this one again in 5 minutes. Check the prize"],
+    ["Cup: 确认框点了没反应,请手动点一下", "Cup: the confirmation didn't react to the click. Click it yourself"],
+    ["🙋 要你批准:续开用的数字。在闪购面板上点「批准」,批准前这件事先不做", `🙋 Approval needed: ${toEn("续开用的数字")}. Click "Approve" on the Flash Sale panel. This waits until you do`],
+  ];
+  for (const [zh, en] of rows) assert.equal(toEn(zh), en, zh);
+  assert.match(toEn("你没批准这个弹窗(「Hi」),已暂停。没问题就点「继续」"), /^Paused because you didn't approve this pop-up \("Hi"\)\. If all is well, click "▶ Resume"$/);
+  // 旧版存下的暂停原因,升级后刷新还要画进黄框和日志:旧句照样整句翻得出来
+  assert.equal(toEn("你没有批准续开弹窗(「Hi」),已暂停。确认没问题后点「继续」"), 'You didn\'t approve the restart pop-up ("Hi"), so the helper paused. If everything looks right, click "▶ Resume"');
+  // 上面查的是手抄的中文。下面查脚本实际发出的就是这几句(去掉英文表再找,免得拿词典的键充数);写了几处的按处数钉
+  const code = SRC.replace(CATALOG, "");
+  const sent = [
+    // 停下原因
+    ["`页面停了 ${N} 分钟,自动续开也停了,要继续点「▶ 开始」`"],
+    ["`上次的运行 ${N} 分钟前就断了,没有自动接着开,要继续点「▶ 开始」`"],
+    ["`${N} 分钟没看到有闪购在跑,自动续开停了,下一场点「▶ 开始」`"],
+    ["`开始 ${N} 分钟了一直没看到闪购,自动续开停了,要继续点「▶ 开始」`"],
+    ["`已经开了 ${N} 小时,自动续开停了,要继续点「▶ 开始」`"],
+    ["'过了早上 6 点,自动续开停了,要继续点「▶ 开始」'"],
+    ["'换了 TikTok 账号,自动续开停了,要继续点「▶ 开始」'"],
+    // 暂停原因
+    ["pause('出现验证码,已暂停。做完点「继续」'", 8],
+    ["pause('你没批准重新设置闪购,已暂停。没问题就点「继续」,会再问你一次'"],
+    ["pause(`你没批准这个弹窗(「${a.desc.slice(0, 60)}」),已暂停。没问题就点「继续」`"],
+    // 商品列表
+    ["const LIST_ERR_ALARM = '商品列表一直加载不出来,续不了。点「停止」再点「开始」,页面会刷新';"],
+    ["const LIST_ERR_HOLD = '商品列表出错了。关掉开着的弹窗或 Giveaway 面板,停手几秒会自动重试,也可以自己点页面上的 Retry';"],
+    ["'商品列表不在 Buy now 标签页,续不了。切回 Buy now 就好' : '30 秒内找不到商品列表,续不了。去看一下 LIVE Manager 页面'"],
+    // drawTick
+    ["'还没设轮次,轮到它时会自动设上。不想设就取消勾选'"],
+    ["'不会给它设闪购,要设就勾上。以后它有了闪购,照常自动开'"],
+    // 批准问题
+    ["`给打了勾、带 ⚡、没设轮次的商品设闪购,现在看到 ${a} 个${b ? `,还有 ${b} 个没看清有没有 ⚡,有的也会设` : ''}。数字:${settingsText()}。库存不够就按库存填;价格用窗口里带好的,闪购不核价。开播后自动点 Start${m ? `,已经设好的 ${m} 个也会点` : ''},弹出的确认框没批准过会先问你。${topN() ? `最前面 ${topN()} 个和` : ''}没打勾的不碰。不批准的话「没设轮次的也设上」会关掉,停了的闪购照常续开`"],
+    ["`${p.title.slice(0, 80)}:${settingsText()}。库存不够就按库存填;价格用设置窗口里带好的,闪购不核价`"],
+    ["`${p.title.slice(0, 80)}(序号 ${badge ?? '?'})${line ? ' ' + line : ''}。批准后会自动点 Start,观众马上能看到这个价格和数量。`"],
+    ["`以后准备好的也会自动点,${topN() ? `最前面 ${topN()} 个和` : ''}没打勾的除外`"],
+    ["`以前的批准失效了。再批准一次,就会自动点 Start 和「OK」,闪购马上开始(${short(p.title)})`"],
+    ["`${it.name}${it.comment ? `(评论口令:${it.comment})` : ''} · ${it.winners ? `${it.winners} 个中奖` : '中奖人数还没读到(发之前会再问)'} · 时长 ${it.mins} 分钟${it.count > 1 ? ` · 还剩 ${it.count} 份` : ''}。发出去不能取消,观众马上看到。批准后,勾着的时候会一份接一份自动发`"],
+    ["alarm(`🙋 要你批准:${a.desc}${p ? `(${short(p.title)})` : ''}。在闪购面板上点「批准」,批准前这件事先不做`)"],
+    // 警报
+    ["alarm(`没设轮次的商品先不设了:${why}。停了的闪购照常续开${n ? `,设好的 ${n} 个照样会点 Start` : ''}。要接着设,把「没设轮次的也设上」关掉再打开。细节在日志里`)"],
+    ["alarm(`设好的 ${n} 个还没点 Start,「没设轮次的也设上」关着。打开它(批准过才会点),或者自己点 Start`)"],
+    ["alarm(`设好的闪购连着 ${C.startStreak} 个没点上 Start,先不点了${n ? `,还有 ${n} 个设好的没点` : ''}。自己点 Start,或者把「没设轮次的也设上」关掉再打开。原因在日志里`)"],
+    ["alarm('开播前设好的闪购有的在卡片上看不到了,不会自动重设。是哪几个看日志')"],
+    ["alarm(`刚设好的 ${coldUnseen().length} 个 ${Math.round(CFG.cold.confirmStallMs / 60e3)} 分钟了还没在列表里看到,先不设新的。看看列表加载出来没有`)"],
+    ["设好了,但没点上 Start,自己点一下`"],
+    ["alarm(`${L.name}: 没货,设置窗口没关掉。点右上角 × 关掉(问 Discard 就点 Discard),不然别的也续不了`)"],
+    ["alarm(`${name}: 没货,设置窗口没关掉。点右上角 × 关掉(问 Discard 就点 Discard),不然别的也续不了`)", 2],
+    ["alarm(`✋ ${L.name}: 设置窗口留给你了,还没提交。改好点 Set up,不要就点右上角 × 关掉。关掉前别的也不续`)"],
+    ["alarm(`${name}: 点了 Set up,窗口没关${errs.length ? `(「${errs.join(' / ').slice(0, 120)}」)` : ''},可能已经提交了,看一下。${cold ? '窗口关掉前别的续开和 Start 都等着。' : ''}5 分钟内不再碰这个商品`)"],
+    ["alarm(`🔎 搜索框清不掉,列表可能只显示「${ctx ? ctx.name : SR.value}」一个商品。点搜索框右边的 ⊗ 清空`)"],
+    ["alarm(`搜索框里还留着商品 ID「${SR.value}」,列表只显示这一个商品。点搜索框右边的 ⊗ 清空,或者把光标移出搜索框、几秒别碰列表,会自动清掉`)"],
+    ["alarm(`${n}${what}提前 ${earlyBy} 秒停了,不再自动续它。要续就在面板里重新勾上`)"],
+    ["alarm(`${name}: 设好了,但它现在${topNote(hold)},Start 留给你点`)"],
+    ["alarm(`✋ 页面上有个弹窗「${txt(m).slice(0, 60)}」,点掉或确认以后闪购才会继续`)"],
+    ["确认框点了没反应,请手动点一下`", 2],
+    ["开播 ${Math.round(CFG.cold.parkLateMs / 60e3)} 分钟了还没点上 Start,看一下。会接着等`"],
+    ["点了两次 Start 都没成,先跳过,自己点一下`"],
+    ["alarm(`发 Giveaway 时平台弹出了「${said.slice(0, 60)}」,关不掉。请手动关掉,不然 Giveaway 和闪购都等着`)"],
+    ["alarm(left.length ? '勾选的 Giveaway 现在发不了(奖品失效或 Publish 点不了),5 分钟后再试' : '勾选的 Giveaway 都发完了。勾选别的就会接着发')"],
+    ["alarm('勾选的 Giveaway 现在都发不了,平台刚拒过,过几分钟再试')"],
+    ["alarm(`${name}: 平台连着 ${p.conflicts} 次说它已经在闪购中,看一下这个商品`)"],
+    ["平台连着 ${p.srchClash} 次说它有冲突的闪购,可是搜出来没有在进行的,看一下这个商品`"],
+    ["alarm('Giveaway 面板开着,关掉它才能发下一场')"],
+    ["alarm(`Giveaway 连续 ${G.failures} 次没发出去,自动发已关掉,请看一下`)"],
+    ["alarm(`🎁 ${name}:平台拒了,先发别的,${mins} 分钟后再试。看一下奖品`)"],
+    // 面板上的说明和悬停提示
+    ["`开始会先刷新页面,之后停了的闪购会自动续开。${topN() ? `最前面 ${topN()} 个和没打勾的` : '没打勾的'}不碰。"],
+    ["已经过了,开始时会清掉。"],
+    ['title="打了勾、带灰色 ⚡、还没设轮次的商品也设上闪购,开播后自动点 Start。每天要你批准一次"'],
+    ['title="只管已经加载出来的商品要不要设闪购,先点「加载全部商品」。设过的、你单独取消过勾的都不动"'],
+    ['title="按列表顺序数,置顶的算第 1 个。这几个停了也不续开;0 就是都自动开"'],
+    ['title="把商品列表翻一遍,全部加载出来。不点任何东西,你一碰页面就停"'],
+    ['<div class="hint">到点后闪购和 Giveaway 都不再开新的,在跑的照常跑完。0 点到 6 点算今晚的</div>'],
+    ["title = '一次批准下面这些。批准后在「详情」里看什么时候失效'"], ['title="一次批准下面这些。批准后在「详情」里看什么时候失效"'],
+    ["'批准只对这个账号有效,换了账号要重新批准'"],
+    ["'这个标签页读不到账号。最好到读得到账号的标签页里批准'"],
+    ['title="逐屏翻:每张卡片都看一遍;直接跳:只去可能停了的商品"'],
+    ["'有商品停了就先跳过去处理,再回到原位置接着翻'"],
+    ["' · 还没读到列表,点「读取列表」'"],
+    ["`开播前设好的 ${n} 个还留在 TikTok 上(待开始);点「▶ 开始」以后,开播时脚本会接着点它们的 Start`"],
+  ];
+  for (const [frag, n = 1] of sent) assert.equal(code.split(frag).length - 1, n, "脚本里发出的这句变了：" + frag);
+});
+
 test("日志框：时间等宽，但整块的字和以前一字不差（时间 空格 内容，一行一条）〔改坏：把时间后面的空格去掉〕", () => {
   const body = fnBody("renderLog");
   assert.ok(body.includes("S.log.filter(e => !String(e.msg).startsWith('🔬')).slice(-40)"), "日志框还是只放最近 40 条、不放 🔬 开头的");
@@ -444,9 +597,9 @@ test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：
 });
 
 const FINGERPRINT = {
-  renderPanel: "9de87c6c325cea10dfba75d2ca8bb3a55388397e8f756fa2e951754027011378",
-  renderGiveaway: "bc0da6e6bef481d8ad40acf7be14871f4fb706f5dc3331f9b46d495e79500d93",
-  renderApprovals: "5195da8bfdf3a8d8df22fb438d7e9b726d4d1c13dc82754b5a97369956b6e37f",
+  renderPanel: "66f45fb6ff3aaaf85683146a79d55beb939347043ffc1c8cc3ee28ad7c67e97d",
+  renderGiveaway: "dbc125724b9c975b555e5cc6f9dd2a2dc3e056c968c4fe549ab74d17ba034264",
+  renderApprovals: "a57777ff8ac102e46e06cdca9fab1163b3e9412acf0595abda58ab368a226205",
 };
 test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPanel、renderGiveaway、renderApprovals）全文指纹不变〔改坏：删掉 renderPanel 里 jos.disabled 那一行〕", () => {
   for (const [fn, want] of Object.entries(FINGERPRINT)) {
@@ -458,7 +611,7 @@ test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPan
 // 面板的 HTML 模板（`</style>` 到 `` `; ``）整段钉指纹：模板里的 id 全不全、按钮次序、有没有 disabled、输入框的上下限，
 // 光靠别的测试查「id 都在」「批准在前」抓不全（把问题框挪到「停止」上面、给「停止」加 disabled 都能绿）。
 // 指纹取自合并副本 ui/v1-merge 的 a9ba697（第一段并完的头；模板在这个提交上和第四步的 064773e 一样）。
-const TEMPLATE_FINGERPRINT = "042ef325e7f6e68e98fcbe6fd3ecb87e873b879f79676a32b465891a7a0639f2";
+const TEMPLATE_FINGERPRINT = "db359467dc391f399aac697a7c1ae100ec55db3dd1a322a4b0e583711217c230";
 test("面板的 HTML 模板整段指纹不变〔改坏：给 #run 加 disabled，或把 #ask 挪到 #run 上面〕", () => {
   const got = createHash("sha256").update(TEMPLATE).digest("hex");
   assert.equal(got, TEMPLATE_FINGERPRINT, `面板的 HTML 模板改了。它决定面板上有哪些按钮、勾选框、输入框，按什么次序摆、能不能点。改了这里要重跑闪购对照和假页面点击，再更新指纹（新的是 ${got}）`);
@@ -488,10 +641,10 @@ test("#why：「Giveaway 面板开着」变黄，「页面在后台」只在运�
   assert.equal(bad([], { paused: "x" }), true, "暂停不黄了");
   // 两句的开头，中英都钉住
   assert.match(gw, /^Giveaway 面板开着:/);
-  assert.match(hid, /^页面在后台已 75 秒;/);
+  assert.equal(hid, "页面在后台已 75 秒;把它单独放一个窗口,别被挡住");
   assert.match(cut, /^已到截止时间 23:00$/);
   assert.match(toEn(gw), /^The Giveaway panel is open: /);
-  assert.match(toEn(hid), /^The page has been in the background for 75 seconds; /);
+  assert.equal(toEn(hid), "The page has been in the background for 75 seconds. Keep it in its own window, uncovered");
   assert.equal(toEn(cut), "Cut-off reached: 23:00");
 });
 

@@ -61,11 +61,11 @@ STATE_STOPPED = "stopped"
 
 # 到限停手时弹的框：中文一段、空一行、英文一段，不依赖界面语言设置（这时 Python 还读不到它）
 DIALOG_TITLE = "LiveCueDesk"
-DIALOG_ZH_1 = "LiveCueDesk 在 {minutes} 分钟里连续意外退出了 {count} 次，已经不再自动重启。"
-DIALOG_ZH_2 = "请再双击打开一次；还是这样的话，把 logs 文件夹里最新的 supervisor 日志交给开发的人。"
+DIALOG_ZH_1 = "LiveCueDesk 在 {minutes} 分钟里意外退出了 {count} 次，不再自动重开。"
+DIALOG_ZH_2 = "再打开一次试试，还不行就把 logs 文件夹里最新的 supervisor 日志发给开发者。"
 DIALOG_EN_1 = ("LiveCueDesk quit unexpectedly {count} times in {minutes} minutes, "
                "so it stopped restarting by itself.")
-DIALOG_EN_2 = ("Open it again. If it keeps happening, give the newest supervisor log in the logs "
+DIALOG_EN_2 = ("Open it again. If it keeps happening, send the newest supervisor log from the logs "
                "folder to the developer.")
 
 

@@ -1,8 +1,8 @@
-// 「我加好了，再查一次」（web/app.js recheckButton / sendRecheck；后端 app/pipeline.py _recheck_browser_login）。
+// 「再查一次」（web/app.js recheckButton / sendRecheck；后端 app/pipeline.py _recheck_browser_login）。
 //
 // 2026-10-29 新 Mac 上，中控照着「完全磁盘访问权限」那几步做完，在点「开始翻译」之前没有任何地方告诉他成没成。
 // 这里在假 DOM 里把桌面页跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍：
-//   * 「没有读到 TikTok 登录」那条带 recheck 时，第一行（「显示全部步骤」后面）有这颗按钮，折着也看得见；不带的没有；
+//   * 「没有读到 TikTok 登录」那条带 recheck 时，第一行（「怎么开」后面）有这颗按钮，折着也看得见；不带的没有；
 //   * 自检「浏览器登录态」那一行带 recheck 时，那几步下面有这颗按钮；
 //   * 点了发 {type: "recheck_browser_login"}，不带别的字段；
 //   * 页面上有这颗按钮时，离开窗口再回来（blur→focus、visibilitychange）自动发一次，带 auto；两次之间至少隔 5 秒；
@@ -19,47 +19,42 @@ import { runDesktop, leftoverChinese } from "./desktop-dom.mjs";
 const style = readFileSync(new URL("../web/style.css", import.meta.url), "utf8");
 const ID = "login-unreadable";
 
-// 样例照 app/browser_login.py no_login_notice 的样子抄（虚构路径）：第一行是看到了什么 + 那几步的头一句
+// 样例照 app/browser_login.py no_login_notice 的样子抄（虚构路径）：第一行只说读不到、系统没给权限
 const TEXT = {
   zh: {
-    notice: "解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：系统拒绝读取。照下面三步给 Python 打开「完全磁盘访问权限」：\n" +
+    notice: "读不到 Safari 里的 TikTok 登录，系统没给权限。\n要登录才能看的直播间可能连不上，别的照常。\n" +
       "1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n" +
-      "2. 点「+」，在选文件的窗口里按 ⌘⇧G，粘贴下面的路径后回车、点「打开」，再把它的开关打开：\n" +
-      "「/opt/demo/bin/python3.13」\n列表里显示的名字是 python3.13，不是本程序的名字。\n3. 按 ⌘Q 完全退出本程序，再打开它。\n" +
-      "有的直播间 TikTok 只把流地址给已登录的观众。读到登录后这条提示自动消失。",
-    signIn: "解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：能读取，没有 TikTok 登录 cookie（sessionid 等）。请在 Safari 里登录 TikTok。",
-    again: "我加好了，再查一次", more: "显示全部步骤",
-    row: { name: "浏览器登录态", level: "warn", detail: "Chrome：系统拒绝读取；Safari：系统拒绝读取",
-           fix: "系统不允许本程序读取浏览器数据。照下面三步给 Python 打开「完全磁盘访问权限」：\n1. …", recheck: true },
+      "2. 点「+」，按 ⌘⇧G，粘贴下面的路径，回车，点「打开」，再打开它的开关：\n" +
+      "「/opt/demo/bin/python3.13」\n列表里它叫 python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，再打开。",
+    signIn: "Safari 里没有 TikTok 登录，去登录一下。要登录才能看的直播间可能连不上，别的照常。",
+    again: "再查一次", more: "怎么开", label: "怎么开", hide: "收起",
+    row: { name: "浏览器登录态", level: "warn", detail: "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。",
+           fix: "1. …\n2. …", recheck: true, fix_label: "怎么开" },
     okRow: { name: "浏览器登录态", level: "ok", detail: "Safari：读到了 TikTok 登录", fix: "" },
     // 照 app/selfcheck.py _browser_login_row 的样子抄：登录优先那一步要读的 Safari 被拒，Chrome 读到了登录
     refusedRow: { name: "浏览器登录态", level: "warn",
-                  detail: "Safari：系统拒绝读取；Chrome：读到了 TikTok 登录。解析流地址时，登录优先这一步只读 Safari 里的 " +
-                    "TikTok 登录，读不了就跳过这一步（只有 TikTok 要求登录才给流地址的直播间用得到，其余直播间不受影响）",
-                  fix: "系统不允许本程序读取浏览器数据。照下面三步给 Python 打开「完全磁盘访问权限」：\n1. …", recheck: true },
+                  detail: "读不到 Safari，系统没给权限。Chrome 里的登录读到了。只有要登录才能看的直播间用得到。",
+                  fix: "1. …\n2. …", recheck: true, fix_label: "怎么开" },
     others: [{ name: "语音识别", level: "ok", detail: "large-v3-turbo", fix: "" },
-             { name: "审计日志", level: "ok", detail: "可写入 logs/", fix: "" }],
+             { name: "审计日志", level: "ok", detail: "能正常写入", fix: "" }],
     oneWarning: "通过 · 1 项提醒",
   },
   en: {
-    notice: "When looking up the stream URL, the app first reads the TikTok sign-in from Safari only. Safari: macOS didn’t allow access. Follow these three steps to turn on Full Disk Access for Python:\n" +
+    notice: "Can’t read your TikTok sign-in from Safari. macOS hasn’t given the app access.\n" +
+      "Streams that need a sign-in may not connect. Other streams work as usual.\n" +
       "1. Open System Settings > Privacy & Security > Full Disk Access.\n" +
-      "2. Click +. In the file window, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch:\n" +
-      "“/opt/demo/bin/python3.13”\nThe list shows python3.13, not the app’s name.\n3. Press ⌘Q to quit the app completely, then open it again.\n" +
-      "For some live streams, TikTok provides the stream URL only to signed-in viewers. This notice disappears once a sign-in is found.",
-    signIn: "When looking up the stream URL, the app first reads the TikTok sign-in from Safari only. Safari: readable, but no TikTok sign-in cookie (sessionid or similar). Sign in to TikTok in Safari.",
-    again: "Check Again", more: "Show All Steps",
-    row: { name: "Browser Login", level: "warn", detail: "Chrome: macOS didn’t allow access; Safari: macOS didn’t allow access",
-           fix: "macOS didn’t allow the app to read browser data. Follow these three steps to turn on Full Disk Access for Python:\n1. …", recheck: true },
+      "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch:\n" +
+      "“/opt/demo/bin/python3.13”\nIn the list it’s called python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.",
+    signIn: "No TikTok sign-in found in Safari. Sign in there. Streams that need a sign-in may not connect. Other streams work as usual.",
+    again: "Check Again", more: "How to Fix", label: "How to Fix", hide: "Hide",
+    row: { name: "Browser Login", level: "warn", detail: "Can’t read Chrome, Safari. macOS hasn’t given the app access. Only streams that need a sign-in use this.",
+           fix: "1. …\n2. …", recheck: true, fix_label: "How to Fix" },
     okRow: { name: "Browser Login", level: "ok", detail: "Safari: found a TikTok sign-in", fix: "" },
     refusedRow: { name: "Browser Login", level: "warn",
-                  detail: "Safari: macOS didn’t allow access; Chrome: found a TikTok sign-in. When looking up the stream " +
-                    "URL, the app first reads the TikTok sign-in from Safari only and skips that step when it can’t read " +
-                    "it. Only live streams where TikTok provides the stream URL only to signed-in viewers need this. " +
-                    "Other live streams aren’t affected.",
-                  fix: "macOS didn’t allow the app to read browser data. Follow these three steps to turn on Full Disk Access for Python:\n1. …", recheck: true },
+                  detail: "Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. Only streams that need a sign-in use this.",
+                  fix: "1. …\n2. …", recheck: true, fix_label: "How to Fix" },
     others: [{ name: "Speech Recognition", level: "ok", detail: "large-v3-turbo", fix: "" },
-             { name: "Audit Log", level: "ok", detail: "Can write to logs/", fix: "" }],
+             { name: "Audit Log", level: "ok", detail: "Can write to the log", fix: "" }],
     oneWarning: "Passed · 1 warning",
   },
 };
@@ -80,22 +75,23 @@ const selfcheck = (page, checks) => page.push({ type: "selfcheck", checks, summa
 for (const lang of ["zh", "en"]) {
   const W = TEXT[lang];
 
-  test(lang + "：系统拒绝读取那条持续提示的第一行带「我加好了，再查一次」，折着也看得见；点了发 recheck_browser_login", () => {
+  test(lang + "：系统拒绝读取那条持续提示的第一行带「再查一次」，折着也看得见；点了发 recheck_browser_login", () => {
     const page = runDesktop(lang);
     hello(page);
     incident(page, { text: W.notice, recheck: true });
     const s = span(page);
     const more = button(s, "banner-more");
     const again = button(s, "incident-recheck");
-    assert.ok(more, "超过 3 行：折起来，有「显示全部步骤」");
-    assert.ok(again, "有「我加好了，再查一次」");
+    assert.ok(more, "超过 3 行：折起来，有「怎么开」");
+    assert.ok(again, "有「再查一次」");
+    assert.equal(more.textContent, W.more);
     assert.equal(again.textContent, W.again);
     assert.equal(again.tagName, "BUTTON");
     const rest = button(s, "incident-rest");
     assert.equal(shown(rest), false, "其余几行折着");
     const kids = s.children;
     assert.ok(kids.indexOf(more) < kids.indexOf(again) && kids.indexOf(again) < kids.indexOf(rest),
-              "按钮接在第一行的字和「显示全部步骤」后面，不在折起来的那几行里");
+              "按钮接在第一行的字和「怎么开」后面，不在折起来的那几行里");
     assert.ok(!rest.contains(again));
     again.click();
     assert.deepEqual(rechecks(page), [{ type: "recheck_browser_login" }], "手点的不带 auto，也不带别的字段");
@@ -124,7 +120,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(button(span(page), "incident-recheck").textContent, W.again);
   });
 
-  test(lang + "：自检「浏览器登录态」那一行带那几步时，下面有「我加好了，再查一次」", () => {
+  test(lang + "：自检「浏览器登录态」那一行带那几步时，下面有「再查一次」", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
     selfcheck(page, [W.row]);
@@ -157,7 +153,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(fix, "带那几步");
     assert.ok(fix.textContent.startsWith(W.refusedRow.fix), fix.textContent);
     const again = button(fix, "sc-recheck");
-    assert.ok(again, "那几步下面有「我加好了，再查一次」");
+    assert.ok(again, "那几步下面有「再查一次」");
     assert.equal(again.textContent, W.again);
     for (const other of [page.el("sc-list").children[0], page.el("sc-list").children[2]]) {
       assert.equal(button(other, "sc-fix"), null, "通过的行不带步骤");
@@ -167,6 +163,31 @@ for (const lang of ["zh", "en"]) {
     page.winFire("focus");
     assert.deepEqual(rechecks(page), [{ type: "recheck_browser_login", auto: true }]);
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
+  });
+
+  test(lang + "：自检行带 fix_label 时步骤默认收着，点按钮才出来；整个列表重画后照旧展开着（按行名记）", () => {
+    const page = runDesktop(lang);
+    hello(page, { status: { state: "idle", detail: "" } });
+    selfcheck(page, [W.row, W.others[0]]);
+    const row = () => page.el("sc-list").children[0];
+    const toggle = () => button(row(), "sc-more");
+    assert.equal(shown(button(row(), "sc-fix")), false, "默认收着");
+    assert.equal(toggle().textContent, W.label);
+    assert.equal(toggle().getAttribute("aria-expanded"), "false");
+    toggle().click();
+    assert.equal(shown(button(row(), "sc-fix")), true);
+    assert.equal(toggle().textContent, W.hide);
+    selfcheck(page, [W.others[0], W.row]);            // 重查：换了位置、整个重画
+    const again = page.el("sc-list").children[1];
+    assert.equal(shown(button(again, "sc-fix")), true, "展开状态跟着行名走");
+    button(again, "sc-more").click();
+    assert.equal(shown(button(again, "sc-fix")), false);
+    selfcheck(page, [W.row]);
+    assert.equal(shown(button(row(), "sc-fix")), false, "收起也记住");
+    // 不带 fix_label 的行照旧直接露着，没有这颗按钮
+    selfcheck(page, [{ name: W.others[0].name, level: "warn", detail: "x", fix: "y" }]);
+    assert.equal(button(row(), "sc-more"), null);
+    assert.equal(shown(button(row(), "sc-fix")), true);
   });
 
   test(lang + "：页面上有这颗按钮时，离开窗口再回来自动发一次（带 auto），两次之间至少隔 5 秒", () => {
@@ -229,7 +250,7 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样式：持续提示里的「我加好了，再查一次」用这一条的字色加下划线（橙底、红底上的蓝字对比不够）", () => {
+test("样式：持续提示里的「再查一次」用这一条的字色加下划线（橙底、红底上的蓝字对比不够）", () => {
   assert.match(style, /\.incident \.incident-recheck \{[^}]*color: inherit;[^}]*text-decoration: underline;/);
   assert.match(style, /\.sc-item \.sc-fix \.sc-recheck \{[^}]*display: block;/);
 });

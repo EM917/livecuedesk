@@ -427,11 +427,12 @@ def test_the_net_is_off_in_production(net, monkeypatch):
 def test_ui_values_walks_nested_config_paths():
     msg = {"type": "config",
            "incidents": {"a": {"text": "一"}, "b": {"text": L("二", "two")}},
-           "selfcheck": {"checks": [{"name": "甲", "detail": "乙", "fix": ""}]},
+           "selfcheck": {"checks": [{"name": "甲", "detail": "乙", "fix": "", "fix_label": "丁"}]},
            "viewer": {"note": "丙", "qr_rows": ["##"]}, "target_lang": "zh-CN"}
     got = sorted((path, str(value)) for path, value in i18n.ui_values(msg))
     assert got == [("incidents.*.text", "一"), ("incidents.*.text", "二"),
                    ("selfcheck.checks[].detail", "乙"), ("selfcheck.checks[].fix", ""),
+                   ("selfcheck.checks[].fix_label", "丁"),
                    ("selfcheck.checks[].name", "甲"), ("viewer.note", "丙")]
     assert list(i18n.ui_values({"type": "stats", "x": "中"})) == []
     assert list(i18n.ui_values("not a dict")) == []

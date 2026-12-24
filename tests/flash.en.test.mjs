@@ -65,9 +65,9 @@ test("胶囊和按钮：Running / Needs attention / Not started / Not running / 
 test("主句：连不上、读不出、陈旧（带本机时刻）、卡住和未读分单复数、认不出的代码原样", () => {
   assert.deepEqual(lines({ conn: "checking" }), ["Checking Flash Sale…"]);
   assert.deepEqual(lines({ conn: "unreachable" }),
-                   ["Flash Sale isn’t running.", "Can’t connect to 127.0.0.1:9334. Checking again every 15 sec."]);
-  assert.deepEqual(lines({ conn: "bad_response" }), ["Couldn’t read the response from 127.0.0.1:9334."]);
-  assert.deepEqual(lines({ conn: "bad_response", why: "no_answer" }), ["127.0.0.1:9334 didn’t answer within 2 sec."]);
+                   ["Flash Sale isn’t running."]);
+  assert.deepEqual(lines({ conn: "bad_response" }), ["Couldn’t read Flash Sale’s status."]);
+  assert.deepEqual(lines({ conn: "bad_response", why: "no_answer" }), ["Flash Sale isn’t responding."]);
   const at = new Date(2026, 9, 27, 21, 36, 7).getTime();
   assert.deepEqual(lines(calm({ stale: true, updated_ms: at, attention: ["stale"] })),
                    ["Flash Sale hasn’t updated its status.", "Last updated at 21:36:07."]);

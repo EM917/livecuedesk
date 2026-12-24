@@ -735,7 +735,7 @@
     // L4137,L4200 part-6.mjs
     ["找停了的商品", "Find stopped by"],
     // L4137 part-6.mjs
-    ["逐屏翻:每张卡片都看一遍;直接跳:按列表数据直接跳到可能停了的商品", "Scroll through: checks every card; Jump: uses the list data to jump straight to products that may have stopped"],
+    ["逐屏翻:每张卡片都看一遍;直接跳:只去可能停了的商品", "Scroll through: checks every card. Jump: goes only to products that may have stopped"],
     // L4137,L4200,L4321 part-6.mjs
     ["逐屏翻", "Scroll through"],
     // L4024,L4137,L4200,L4321 part-6.mjs
@@ -793,7 +793,7 @@
     // L4024,L4321 part-6.mjs
     ["直接跳模式下不需要", "Not needed in Jump mode"],
     // L4321 part-6.mjs
-    ["逐屏翻时也盯着列表数据,有商品停了先跳过去处理,处理完回到原位置接着翻", "While scrolling through, also watches the list data: when a product stops, jumps to it first, then returns to where it left off"],
+    ["有商品停了就先跳过去处理,再回到原位置接着翻", "When a product stops, jumps to it first, then returns to where it left off"],
     // L4329 part-6.mjs
     ["▶ 继续", "▶ Resume"],
     // L4329 part-6.mjs
@@ -850,6 +850,31 @@
     ["▶ 页面已刷新,开始自动续开(现在已停的商品会依次续开)", "▶ Page reloaded, auto-restart started (products that are stopped now will be restarted one by one)"],
     // L4581 part-6.mjs
     ["⏹ 页面加载前这次运行已经被停下了(闪购后台在页面刷新时停的),这次不接着运行", "⏹ This run was already stopped before the page loaded (Flash Sale stopped it in the background during the reload), not resuming this time"],
+    // 界面文案精简:下面是新写法的整句(上面的旧句留着)
+    ["打了勾、带灰色 ⚡、还没设轮次的商品也设上闪购,开播后自动点 Start。每天要你批准一次", "Also sets up ticked products that show a grey ⚡ but have no rounds set, and clicks Start once you're live. Needs your approval once a day"],
+    ["只管已经加载出来的商品要不要设闪购,先点「加载全部商品」。设过的、你单独取消过勾的都不动", "Only covers products that are already loaded, so click \"Load All\" first. Ones already set up, and ones you unticked yourself, stay as they are"],
+    ["按列表顺序数,置顶的算第 1 个。这几个停了也不续开;0 就是都自动开", "Counted in list order, with a pinned product first. These aren't restarted when they stop. 0 means every product is automatic"],
+    ["把商品列表翻一遍,全部加载出来。不点任何东西,你一碰页面就停", "Scrolls through the list to load every product. It clicks nothing and stops if you touch the page"],
+    ["到点后闪购和 Giveaway 都不再开新的,在跑的照常跑完。0 点到 6 点算今晚的", "After this time, no new flash sales or giveaways start, and running ones finish as usual. Midnight to 6:00 counts as tonight"],
+    ["一次批准下面这些。批准后在「详情」里看什么时候失效", "Approves everything listed below at once. After that, \"Details\" shows when it expires"],
+    ["批准只对这个账号有效,换了账号要重新批准", "Approvals only cover this account. Switching accounts means approving again"],
+    ["这个标签页读不到账号。最好到读得到账号的标签页里批准", "This tab can't read the account. It's better to approve from a tab that can"],
+    ["还没读到列表,点「读取列表」", "List not read yet. Click \"Read List\""],
+    ["商品列表一直加载不出来,续不了。点「停止」再点「开始」,页面会刷新", "The product list won't load, so nothing can restart. Click \"⏸ Stop\", then \"▶ Start\" (this reloads the page)"],
+    ["商品列表出错了。关掉开着的弹窗或 Giveaway 面板,停手几秒会自动重试,也可以自己点页面上的 Retry", "The product list shows an error. Close any open pop-up or Giveaway panel and leave the page alone for a few seconds to retry, or click Retry on the page yourself"],
+    ["过了早上 6 点,自动续开停了,要继续点「▶ 开始」", "It's past 6:00, so auto-restart stopped. Click \"▶ Start\" to continue"],
+    ["换了 TikTok 账号,自动续开停了,要继续点「▶ 开始」", "The TikTok account changed, so auto-restart stopped. Click \"▶ Start\" to continue"],
+    ["出现验证码,已暂停。做完点「继续」", "Paused for a CAPTCHA. Solve it, then click \"▶ Resume\""],
+    ["你没批准重新设置闪购,已暂停。没问题就点「继续」,会再问你一次", "Paused because you didn't approve restarting flash sales. If all is well, click \"▶ Resume\" and you'll be asked again"],
+    ["商品列表不在 Buy now 标签页,续不了。切回 Buy now 就好", "The product list isn't on the Buy now tab, so nothing can restart. Switch back to Buy now"],
+    ["30 秒内找不到商品列表,续不了。去看一下 LIVE Manager 页面", "No product list found for 30 seconds, so nothing can restart. Check the LIVE Manager page"],
+    ["开播前设好的闪购有的在卡片上看不到了,不会自动重设。是哪几个看日志", "Some flash sales set up before the LIVE are no longer on their cards and won't be set up again. The log lists them"],
+    ["勾选的 Giveaway 现在都发不了,平台刚拒过,过几分钟再试", "None of the ticked giveaways can be published right now, and the platform just refused at least one. Trying again in a few minutes"],
+    ["勾选的 Giveaway 都发完了。勾选别的就会接着发", "All ticked giveaways have been published. Tick others to keep going"],
+    ["勾选的 Giveaway 现在发不了(奖品失效或 Publish 点不了),5 分钟后再试", "The ticked giveaways can't be published right now (prize invalid or Publish can't be clicked). Trying again in 5 minutes"],
+    ["Giveaway 面板开着,关掉它才能发下一场", "The Giveaway panel is open. Close it so the next one can go out"],
+    ["不会给它设闪购,要设就勾上。以后它有了闪购,照常自动开", "It won't be set up. Tick it if you want that. If it gets a flash sale later, it still starts automatically"],
+    ["还没设轮次,轮到它时会自动设上。不想设就取消勾选", "No rounds set yet. It will be set up when its turn comes. Untick it to prevent that"],
   ]);
   const EN_PAT = [
     // dgSrchKind dgGw part-fix-0118diag.mjs#0 add0118.ev
@@ -1553,7 +1578,7 @@
     // L3228 part-4.mjs#39 p4.globalPause (S.paused: warning strip, ⏸ log, 🚨 alarm)
     { k: "msg", re: /^全局连续失败 (?<n>\d+) 次,已整体暂停$/, en: (g) => `Paused after ${g.n} ${pl(g.n, 'failure', 'failures')} in a row across all products` },
     // L3267 part-5.mjs#0 askApproval
-    { k: "msg", re: /^🙋 要你批准:(?<rest>[\s\S]+)。在闪购面板上点「批准」;批准之前这件事先不做,别的照常$/, en: (g, F) => {
+    { k: "msg", re: /^🙋 要你批准:(?<rest>[\s\S]+)。在闪购面板上点「批准」(?<old>;批准之前这件事先不做,别的照常|,批准前这件事先不做)$/, en: (g, F) => {
         const C = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/, r = g.rest;
         const split = cjkTitle => {
           if (!r.endsWith(')')) return null;
@@ -1569,7 +1594,7 @@
         };
         let s = split(false);
         if (s === null) { s = F(r); if (C.test(s)) s = split(true) || s; }
-        return `🙋 Approval needed: ${s}. Click "Approve" on the Flash Sale panel; until you approve, only this waits and everything else keeps running`;
+        return `🙋 Approval needed: ${s}. Click "Approve" on the Flash Sale panel${g.old.startsWith(';') ? '; until you approve, only this waits and everything else keeps running' : '. This waits until you do'}`;
       } },
     // L3299,L3309,L3259 part-5.mjs#1 approveFps
     { k: "msg", re: /^✅ 已批准(?:今天要用的 (?<n>\d+) 项)?\(到(?<until>(?:今天|明天|\d{1,2}-\d{1,2}) \d{2}:\d{2})(?<acct>,换了账号也作废)?\):(?<list>[\s\S]*)$/, en: (g, F) => {
@@ -1592,7 +1617,7 @@
         return `⏹ You didn't approve publishing "${nm(g.name)}", so Auto-publish giveaways was turned off`;
       } },
     // L3322 part-5.mjs#3 reject.popup
-    { k: "msg", re: /^你没有批准续开弹窗\(「(?<desc>[\s\S]*)」\),已暂停。确认没问题后点「继续」$/, en: (g, F) => {
+    { k: "msg", re: /^(?:你没批准这个弹窗|(?<old>你没有批准续开弹窗))\(「(?<desc>[\s\S]*)」\),已暂停。(?:没问题就点|确认没问题后点)「继续」$/, en: (g, F) => {
         const C = /[　-〿㐀-䶿一-鿿豈-﫿＀-￯]/;
         let d = F(g.desc);
         if (C.test(d)) {
@@ -1604,7 +1629,8 @@
             d = `Pop-up "${ph(h2[1])}"${b ? ` (buttons ${ph(b[1])}${b[2] ? ')' : '…'}` : '…'}`;
           }
         }
-        return `You didn't approve the restart pop-up ("${d}"), so the helper paused. If everything looks right, click "▶ Resume"`;
+        if (g.old) return `You didn't approve the restart pop-up ("${d}"), so the helper paused. If everything looks right, click "▶ Resume"`;   // 旧版存下的暂停原因
+        return `Paused because you didn't approve this pop-up ("${d}"). If all is well, click "▶ Resume"`;
       } },
     // L3328 part-5.mjs#4 clearApprovals
     { k: "msg", re: /^🧹 已清空批准\((?<n>\d+) 项\)。以后续开、点 Start、发 Giveaway 前都要重新批准$/, en: g => `🧹 Cleared approvals (${g.n} ${pl(g.n, 'item', 'items')}). Restarts, Start clicks and giveaways will need approval again` },
@@ -1796,6 +1822,55 @@
     { k: "msg", re: /^刷新前处于暂停状态,仍保持暂停:(?<why>[\s\S]+)$/, en: (g, F) => `Still paused after the reload: ${F(g.why)}` },
     // L4582 part-6.mjs#43 boot.loaded
     { k: "msg", re: /^已加载 v(?<v>[^()]+)\((?<clk>Worker 计时|消息计时)\)。点「▶ 开始」运行$/, en: g => `Loaded v${g.v} (${g.clk === '消息计时' ? 'message timer' : 'Worker timer'}). Click "▶ Start" to run` },
+    // 界面文案精简:下面是新写法的句式
+    { k: "text", re: /^开始会先刷新页面,之后停了的闪购会自动续开。(?:最前面 (?<n>\d+) 个和没打勾的|没打勾的)不碰。(?:截止时间 (?<cut>今天 \d{1,2}:\d{2}|今晚 \d{1,2}:\d{2}\(过了午夜\)|\d{1,2}-\d{1,2} \d{1,2}:\d{2}) 已经过了,开始时会清掉。)?$/, en: (g, F) => {
+        let time = '';
+        if (g.cut != null) {
+          const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], md = /^(\d{1,2})-(\d{1,2}) (\d{1,2}:\d{2})$/.exec(g.cut);
+          time = md && M[md[1] - 1] ? `${M[md[1] - 1]} ${md[2]} ${md[3]}` : F(g.cut);
+        }
+        const left = g.n == null ? 'Unticked products are left alone.' : `The ${+g.n === 1 ? 'first one' : `first ${g.n}`} and unticked products are left alone.`;
+        return `Start reloads the page, then restarts flash sales that have stopped. ${left}${time ? ` The cut-off time (${time}) has passed and will be cleared when you start.` : ''}`;
+      } },
+    { k: "msg", re: /^给打了勾、带 ⚡、没设轮次的商品设闪购,现在看到 (?<a>\d+) 个(?:,还有 (?<b>\d+) 个没看清有没有 ⚡,有的也会设)?。数字:总库存 (?<s1>[\d.]+) · 每轮 (?<s2>[\d.]+) · 倒计时 (?<s3>[\d.]+) 秒 · 时长 (?<s4>[\d.]+) 分钟 · 轮间 (?<s5>[\d.]+) 秒。库存不够就按库存填;价格用窗口里带好的,闪购不核价。开播后自动点 Start(?:,已经设好的 (?<m>\d+) 个也会点)?,弹出的确认框没批准过会先问你。(?:最前面 (?<top>\d+) 个和)?没打勾的不碰。不批准的话「没设轮次的也设上」会关掉,停了的闪购照常续开$/, en: g => `Set up flash sales for ticked products with ⚡ and no rounds set: ${g.a} in sight${g.b ? ` (plus ${g.b} not checked for ⚡ yet, included if they have it)` : ''}. Values: All rounds ${g.s1} · per round ${g.s2} · countdown ${g.s3} s · duration ${g.s4} min · between rounds ${g.s5} s. If stock is short, the available stock is used. Prices come from the setup window, and Flash Sale doesn't check them. Start is clicked automatically once you're live${g.m ? ` (including the ${g.m} already set up)` : ''}, and you'll be asked first about any confirmation you haven't approved. ${g.top ? `The ${+g.top === 1 ? 'first one' : `first ${g.top}`} and unticked` : 'Unticked'} products are left alone. If you don't approve, "Set up products with no rounds set" turns off and stopped flash sales still restart` },
+    { k: "msg", re: /^(?<title>.*?):总库存 (?<a>[\d.]+) · 每轮 (?<b>[\d.]+) · 倒计时 (?<c>[\d.]+) 秒 · 时长 (?<d>[\d.]+) 分钟 · 轮间 (?<e>[\d.]+) 秒。库存不够就按库存填;价格用设置窗口里带好的,闪购不核价$/, en: g => `${g.title}: All rounds ${g.a} · per round ${g.b} · countdown ${g.c} s · duration ${g.d} min · between rounds ${g.e} s. If stock is short, the available stock is used. Prices come from the setup window, and Flash Sale doesn't check them` },
+    { k: "msg", re: /^(?<title>.*?)\(序号 (?<badge>\d+|\?)\)(?: (?<line>.+?))?。批准后会自动点 Start,观众马上能看到这个价格和数量。以后准备好的也会自动点,(?:最前面 (?<n>\d+) 个和)?没打勾的除外$/, en: g => `${g.title}${g.title && !/\s$/.test(g.title) ? ' ' : ''}(#${g.badge})${g.line !== undefined ? ' ' + g.line : ''}. Once approved, Start is clicked for you and viewers see this price and quantity right away. Later ones that are ready start automatically too, except ${g.n !== undefined ? `the ${+g.n === 1 ? 'first one' : `first ${g.n}`} and ` : ''}unticked products` },
+    { k: "frag", re: /^(?<name>.+?)(?:\(评论口令:(?<kw>.*?)\))? · (?:(?<w>\d+) 个中奖|中奖人数还没读到\(发之前会再问\)) · 时长 (?<mins>\S+) 分钟(?: · 还剩 (?<c>\d+) 份)?。发出去不能取消,观众马上看到。批准后,勾着的时候会一份接一份自动发$/, en: (g) => {
+        const nm = s => (/^\(没有名字 [^()]*\)$/.test(s) ? '(no name ' + s.slice(6, -1) + ')' : s);
+        return `${nm(g.name)}${g.kw != null ? ` (Comment keyword: ${g.kw})` : ''} · ${g.w ? `${g.w} ${pl(g.w, 'winner', 'winners')}` : "winner count not read yet (you'll be asked again before publishing)"} · duration ${g.mins} min${g.c ? ` · ${g.c} left` : ''}. It can't be canceled once it's out, and viewers see it right away. Once approved, this batch keeps publishing one after another while it's ticked`;
+      } },
+    { k: "msg", re: /^以前的批准失效了。再批准一次,就会自动点 Start 和「OK」,闪购马上开始\((?<name>.*)\)$/, en: g => `Your earlier approval no longer applies. Approve again and Start and "OK" are clicked for you, so the flash sale starts right away (${g.name})` },
+    { k: "msg", re: /^页面在后台已 (?<n>\d+) 秒;把它单独放一个窗口,别被挡住$/, en: g => `The page has been in the background for ${g.n} ${pl(g.n, 'second', 'seconds')}. Keep it in its own window, uncovered` },
+    { k: "msg", re: /^页面停了 (?<n>\d+) 分钟,自动续开也停了,要继续点「▶ 开始」$/, en: g => `The page stalled for ${g.n} ${pl(g.n, 'minute', 'minutes')}, so auto-restart stopped. Click "▶ Start" to continue` },
+    { k: "msg", re: /^上次的运行 (?<n>\d+) 分钟前就断了,没有自动接着开,要继续点「▶ 开始」$/, en: g => `The last run broke off ${g.n} ${pl(g.n, 'minute', 'minutes')} ago and wasn't resumed. Click "▶ Start" to continue` },
+    { k: "msg", re: /^(?<n>\d+) 分钟没看到有闪购在跑,自动续开停了,下一场点「▶ 开始」$/, en: g => `No flash sale seen running for ${g.n} ${pl(g.n, 'minute', 'minutes')}, so auto-restart stopped. Click "▶ Start" for the next stream` },
+    { k: "msg", re: /^开始 (?<n>\d+) 分钟了一直没看到闪购,自动续开停了,要继续点「▶ 开始」$/, en: g => `No flash sale seen in the ${g.n} ${pl(g.n, 'minute', 'minutes')} since the start, so auto-restart stopped. Click "▶ Start" to continue` },
+    { k: "msg", re: /^已经开了 (?<n>\d+) 小时,自动续开停了,要继续点「▶ 开始」$/, en: g => `It has been running for ${g.n} ${pl(g.n, 'hour', 'hours')}, so auto-restart stopped. Click "▶ Start" to continue` },
+    { k: "msg", re: /^没设轮次的商品先不设了:(?<why>.+?)。停了的闪购照常续开(?:,设好的 (?<n>\d+) 个照样会点 Start)?。要接着设,把「没设轮次的也设上」关掉再打开。细节在日志里$/, en: (g, F) => `Not setting up more products with no rounds set: ${F(g.why)}. Stopped flash sales still restart${g.n ? `, and the ${g.n} already set up will still be started` : ''}. To continue, turn "Set up products with no rounds set" off and on. Details are in the log` },
+    { k: "msg", re: /^设好的闪购连着 (?<k>\d+) 个没点上 Start,先不点了(?:,还有 (?<n>\d+) 个设好的没点)?。自己点 Start,或者把「没设轮次的也设上」关掉再打开。原因在日志里$/, en: g => `Start couldn't be clicked on ${g.k} flash ${pl(g.k, 'sale', 'sales')} in a row, so it stopped trying${g.n ? `, with ${g.n} more set up but not started` : ''}. Click Start yourself, or turn "Set up products with no rounds set" off and on. The reason is in the log` },
+    { k: "msg", re: /^(?<name>.+?): 没货,设置窗口没关掉。点右上角 × 关掉\(问 Discard 就点 Discard\),不然别的也续不了$/, en: g => `${g.name}: No stock, and its setup window is still open. Close it with × (choose Discard if asked), or nothing else can restart` },
+    { k: "msg", re: /^✋ (?<name>.+?): 没货,设置窗口没关掉。点右上角 × 关掉\(问 Discard 就点 Discard\),不然别的也续不了$/, en: g => `✋ ${g.name}: No stock, and its setup window is still open. Close it with × (choose Discard if asked), or nothing else can restart` },
+    { k: "msg", re: /^✋ (?<name>.+?): 设置窗口留给你了,还没提交。改好点 Set up,不要就点右上角 × 关掉。关掉前别的也不续$/, en: g => `✋ ${g.name}: The setup window is left to you, and nothing was submitted. Click Set up when it's right, or close it with ×. Nothing else restarts until it's closed` },
+    { k: "msg", re: /^(?<name>.+?): 点了 Set up,窗口没关(?:\(「(?<e>.*)」\))?,可能已经提交了,看一下。(?<hold>窗口关掉前别的续开和 Start 都等着。)?5 分钟内不再碰这个商品$/, en: g => `${g.name}: Clicked Set up, but the window is still open${g.e !== undefined ? ` ("${g.e}")` : ''}. It may have been submitted, so take a look.${g.hold ? ' Other restarts and Starts wait until it\'s closed.' : ''} This product is left alone for 5 minutes` },
+    { k: "msg", re: /^🔎 搜索框清不掉,列表可能只显示「(?<n>.*)」一个商品。点搜索框右边的 ⊗ 清空$/, en: g => `🔎 Can't clear the search box, so the list may show only "${g.n}". Click ⊗ at the right of the search box` },
+    { k: "msg", re: /^(?<name>.+?)(?<cd>的轮间倒计时)?提前 (?<s>\d+) 秒停了,不再自动续它。要续就在面板里重新勾上$/, en: g => `${g.name}: stopped ${g.s} ${pl(g.s, 'second', 'seconds')} early${g.cd ? ' (during the countdown between rounds)' : ''}, so it won't restart automatically. Tick it again on the panel to continue` },
+    { k: "msg", re: /^(?<name>.+?): 设好了,但没点上 Start,自己点一下$/, en: g => `${g.name}: Set up, but Start wasn't clicked. Click it yourself` },
+    { k: "msg", re: /^(?<name>.+?): 设好了,但它现在(?<top>排在最前面第 (?<pos>\d+) 个\(前 (?<n>\d+) 个不自动开\)|可能排在最前面 (?<n2>\d+) 个里\(列表顺序看不准,前 (?<n3>\d+) 个不自动开\)),Start 留给你点$/, en: (g, F) => { let t = F(g.top); if (/[　-〿㐀-鿿＀-￯]/.test(t)) { const first = n => (+n === 1 ? 'the first one is' : `the first ${n} are`); t = g.pos !== undefined ? `is number ${g.pos} from the top (${first(g.n)} left alone)` : `${+g.n2 === 1 ? 'may be the first one' : `may be among the first ${g.n2}`} (list order unclear; ${first(g.n3)} left alone)`; } return `${g.name}: Set up, but now it ${t}, so Start is left to you`; } },
+    { k: "msg", re: /^设好的 (?<n>\d+) 个还没点 Start,「没设轮次的也设上」关着。打开它\(批准过才会点\),或者自己点 Start$/, en: g => `${g.n} already set up still ${pl(g.n, 'needs', 'need')} Start, and "Set up products with no rounds set" is off. Turn it on (it only clicks once approved) or click Start yourself` },
+    { k: "msg", re: /^(?<name>.+?): 开播 (?<m>\d+) 分钟了还没点上 Start,看一下。会接着等$/, en: g => `${g.name}: ${g.m} ${pl(g.m, 'minute', 'minutes')} into the LIVE and Start still hasn't been clicked. Take a look. It will keep waiting` },
+    { k: "msg", re: /^刚设好的 (?<n>\d+) 个 (?<m>\d+) 分钟了还没在列表里看到,先不设新的。看看列表加载出来没有$/, en: g => `${g.n} just set up ${pl(g.n, "hasn't", "haven't")} shown up in the list for ${g.m} ${pl(g.m, 'minute', 'minutes')}, so no new ones are being set up. Check that the list has loaded` },
+    { k: "msg", re: /^(?<name>.+?): 点了两次 Start 都没成,先跳过,自己点一下$/, en: g => `${g.name}: Start failed twice, so it's skipped for now. Click it yourself` },
+    { k: "msg", re: /^发 Giveaway 时平台弹出了「(?<t>[\s\S]*)」,关不掉。请手动关掉,不然 Giveaway 和闪购都等着$/, en: g => `The platform showed "${g.t}" while a giveaway was being published, and it won't close. Close it yourself, or giveaways and flash sales both wait` },
+    { k: "msg", re: /^(?<name>.+?): 平台连着 (?<c>\d+) 次说它已经在闪购中,看一下这个商品$/, en: g => `${g.name}: The platform said it's already in a flash sale ${g.c} ${pl(g.c, 'time', 'times')} in a row. Take a look at this product` },
+    { k: "msg", re: /^(?<name>.+?): 平台连着 (?<n>\d+) 次说它有冲突的闪购,可是搜出来没有在进行的,看一下这个商品$/, en: g => `${g.name}: The platform reported a conflicting flash sale ${g.n} ${pl(g.n, 'time', 'times')} in a row, but a search shows none running. Take a look at this product` },
+    { k: "msg", re: /^搜索框里还留着商品 ID「(?<v>.*)」,列表只显示这一个商品。点搜索框右边的 ⊗ 清空,或者把光标移出搜索框、几秒别碰列表,会自动清掉$/, en: g => `The search box still has product ID "${g.v}", so the list shows only that product. Click ⊗ at the right of the search box, or move the cursor out of it and leave the list alone for a few seconds, and it clears itself` },
+    { k: "msg", re: /^Giveaway 连续 (?<n>\d+) 次没发出去,自动发已关掉,请看一下$/, en: g => `Giveaways failed ${g.n} ${pl(g.n, 'time', 'times')} in a row, so auto-publish was turned off. Have a look` },
+    { k: "msg", re: /^🎁 (?<name>.+):平台拒了,先发别的,(?<n>\d+) 分钟后再试。看一下奖品$/, en: g => {
+        const nm = s => (/^\(没有名字 [^()]*\)$/.test(s) ? '(no name ' + s.slice(6, -1) + ')' : s);
+        return `🎁 ${nm(g.name)}: the platform refused it. Publishing the others first and trying this one again in ${g.n} ${pl(g.n, 'minute', 'minutes')}. Check the prize`;
+      } },
+    { k: "msg", re: /^(?<name>.+?): 确认框点了没反应,请手动点一下$/, en: g => `${g.name}: the confirmation didn't react to the click. Click it yourself` },
+    { k: "msg", re: /^✋ 页面上有个弹窗「(?<t>[\s\S]*)」,点掉或确认以后闪购才会继续$/, en: g => `✋ A pop-up is open on the page ("${g.t}"). Close or confirm it so Flash Sale can continue` },
   ];
   /* EN-CATALOG END */
   /* EN-STATE BEGIN */
@@ -2174,13 +2249,13 @@
   //   'gap' 两拍隔太久(n = 分钟)、'beat' 页面加载时上次心跳太久以前(n = 分钟)、'acct' 换了账号,其余见 runExpired。认不出的原因返回 ''
   function runStopText(why, n) {
     const N = Math.round(+n || 0);
-    if (why === 'gap') return `页面停了 ${N} 分钟(电脑睡了 / 页面卡住?),不知道还是不是同一场直播,这次运行先停了;要接着续开请点「▶ 开始」`;
-    if (why === 'beat') return `上次的运行 ${N} 分钟前就断了(关了页面 / 页面崩了 / Chrome 退了 / 电脑睡了?),这次不自动接着续开;要续开请点「▶ 开始」`;
-    if (why === 'idle') return `${N} 分钟没看到有闪购在进行(可能已经下播),这次运行停了;下一场请点「▶ 开始」`;
-    if (why === 'nolive') return `开始 ${N} 分钟了一直没看到有闪购在进行,这次运行停了;要续开请点「▶ 开始」`;
-    if (why === 'cap') return `这次运行已经开了 ${N} 小时,先停了;要接着续开请点「▶ 开始」`;
-    if (why === 'six') return '过了早上 6 点,算新的一天,这次运行停了;要续开请点「▶ 开始」';
-    if (why === 'acct') return '换了 TikTok 账号,这次运行停了;要续开请点「▶ 开始」';
+    if (why === 'gap') return `页面停了 ${N} 分钟,自动续开也停了,要继续点「▶ 开始」`;
+    if (why === 'beat') return `上次的运行 ${N} 分钟前就断了,没有自动接着开,要继续点「▶ 开始」`;
+    if (why === 'idle') return `${N} 分钟没看到有闪购在跑,自动续开停了,下一场点「▶ 开始」`;
+    if (why === 'nolive') return `开始 ${N} 分钟了一直没看到闪购,自动续开停了,要继续点「▶ 开始」`;
+    if (why === 'cap') return `已经开了 ${N} 小时,自动续开停了,要继续点「▶ 开始」`;
+    if (why === 'six') return '过了早上 6 点,自动续开停了,要继续点「▶ 开始」';
+    if (why === 'acct') return '换了 TikTok 账号,自动续开停了,要继续点「▶ 开始」';
     return '';
   }
   // r7:接着跑只看"心跳"(saved.savedAt:运行中负责的标签页每 30 秒写一次):上次心跳在 resumeMaxMin 分钟内;点了「开始」、刷新以后脚本还一次
@@ -3746,7 +3821,7 @@
         setEnabled(p, false);
         const what = fromCountdown ? '的轮间倒计时' : '';
         if (clicked) log(`🛑 ${n}${what}是主播手动结束的,已停止它的自动续开(面板里可重新勾选)`);
-        else alarm(`${n}${what}比预计提前 ${earlyBy} 秒停了(可能在手机/其他设备上手动结束),已停止它的自动续开;需要继续就在面板里重新勾选`);
+        else alarm(`${n}${what}提前 ${earlyBy} 秒停了,不再自动续它。要续就在面板里重新勾上`);
       }
     }
 
@@ -4609,7 +4684,7 @@
       let dlg = await waitFor(() => (hostActed() || captchaVisible()) ? 'stop' : dialogs().find(d => !initial.has(d) && !ours.includes(d)) || (level > 0 && quick && quick() ? 'quick' : null),
         level === 0 ? Math.max(0, until0 - Date.now()) : 2000);
       if (dlg === 'stop') {
-        if (captchaVisible()) { pause('续开时出现验证(Verify to continue),请手动完成后点「继续」', true); return 'captcha'; }
+        if (captchaVisible()) { pause('出现验证码,已暂停。做完点「继续」', true); return 'captcha'; }
         return leave('主播正在操作页面');
       }
       let answer = false;   // 平台没弹确认框,直接用这个弹窗回答了这次 Start
@@ -4635,13 +4710,13 @@
       if (hostActed()) return leave('主播正在操作页面');
       if (!live()) { closeDialog(dlg); log(`⏹ ${name}: 已停止或切到观察模式,已关闭弹窗`); return 'halted'; }
       const t = txt(dlg);
-      if (captchaVisible() || CFG.captchaText.test(t)) { pause('续开时出现验证(Verify to continue),请手动完成后点「继续」', true); return 'captcha'; }
+      if (captchaVisible() || CFG.captchaText.test(t)) { pause('出现验证码,已暂停。做完点「继续」', true); return 'captcha'; }
       if (CFG.conflictText.test(t)) {
         closeDialog(dlg);
         p.conflicts++;
         p.retryAt = Date.now() + Math.min(15 * 60e3, 60e3 * 2 ** (p.conflicts - 1));
         log(`↪ ${name}: 平台提示该商品已在闪购中,已点 Cancel(第 ${p.conflicts} 次,${Math.round((p.retryAt - Date.now()) / 60e3)} 分钟后再看)`);
-        if (p.conflicts >= CFG.conflictAlarmAt && !p.conflictAlarmed) { p.conflictAlarmed = true; alarm(`${name} 连续 ${p.conflicts} 次提示"已在闪购中",请人工看一下这个商品`); }
+        if (p.conflicts >= CFG.conflictAlarmAt && !p.conflictAlarmed) { p.conflictAlarmed = true; alarm(`${name}: 平台连着 ${p.conflicts} 次说它已经在闪购中,看一下这个商品`); }
         return 'conflict';
       }
       // 平台报错框(不是确认问题):点掉,算失败,不能当成"确认"去点了就算成功
@@ -4752,7 +4827,7 @@
     okMark(d); S.lastClickAt = Date.now();
     { const C = S.cold; C.started[p.key] = S.lastClickAt; delete C.park[p.key]; coldSave(); }   // 「这一轮已经确认过」:卡片还写着待开始(要等更低价的促销结束)时,普通那一路 60 秒后不会再点一次 Start
     const gone = await waitFor(() => (!d.isConnected || !visible(d)) ? true : null, 5000, 200);   // 0.11.6 补丁 14(14c):点完第二下 OK,按钮还要转圈 2 秒多框才关,原来的 2000 毫秒等不到,每次运行只报一次的「点了没反应」第一次就误报、把真卡住的名额用掉了。框正常关就马上返回,真卡住才多等 3 秒
-    if (!gone && S.okStuckNoted !== S.startedAt) { S.okStuckNoted = S.startedAt; alarm(`${name}: 这个确认框点了没反应,请你看一下`); }
+    if (!gone && S.okStuckNoted !== S.startedAt) { S.okStuckNoted = S.startedAt; alarm(`${name}: 确认框点了没反应,请手动点一下`); }
   }
 
   // 一次续开(点击记录里记成一条:这次点了哪几下、结果)
@@ -4792,7 +4867,7 @@
       if (!force && (!S.running || S.paused || !S.leader || !(p.enabled || cold) || pastCutoff() || slept())) { if (p.state === 'none' && !cold) p.retryAt = Date.now() + 1500; return 'halted'; }   // r7:等点击间隔时睡过(slept)也收手
       if (!S.buyNow || !S.listOk) { p.retryAt = Date.now() + 5000; return 'page'; }
       if (!p.known || (!own && !ready && !cold && p.state !== 'ended')) { p.retryAt = Date.now() + 2000; return 'changed'; }
-      if (captchaVisible()) { pause('出现验证(Verify to continue),请手动完成后点「继续」', true); return 'captcha'; }
+      if (captchaVisible()) { pause('出现验证码,已暂停。做完点「继续」', true); return 'captcha'; }
       if (!force && hostBusy()) { p.retryAt = Date.now() + 3000; return 'host'; }
 
       // 2) 只处理当前屏幕上的卡片(不在屏幕上的,等从上往下翻到它)
@@ -4873,7 +4948,7 @@
     const fresh = () => dialogs().find(d => !initial.has(d) && !ours.includes(d) && !(startKeep && CFG.startDialogText.test(startTitleOf(d))));
     let err = await waitFor(() => captchaVisible() ? 'captcha' : fresh() || (quick && quick() ? 'quick' : null), 2500, 250);
     if (err === 'quick') { await Clock.sleep(CFG.startQuickGraceMs); err = captchaVisible() ? 'captcha' : fresh() || null; }
-    if (err === 'captcha') { pause('续开后出现验证(Verify to continue),请手动完成后点「继续」', true); return 'captcha'; }
+    if (err === 'captcha') { pause('出现验证码,已暂停。做完点「继续」', true); return 'captcha'; }
     if (err && S.humanClickAt > since) { log(`✋ ${name}: 出现了新弹窗,但主播刚操作过页面,可能是主播自己的,脚本不碰`); }
     else if (err) {
       const t = txt(err);
@@ -5059,7 +5134,7 @@
     const fp = coldFp(CFG.recurring), list = coldList(), n = list.length, m = coldParkLeft();
     if (asks.has(fp) || !(n + m)) return;
     const a = list.filter(p => p.bolt === true).length, b = n - a;   // r8-prelive:只数卡片上看到过 ⚡ 的;还没看清有没有 ⚡ 的另写
-    askApproval(fp, `打勾、带 ⚡、还没设轮次的商品现在看到 ${a} 个${b ? `,另有 ${b} 个还没看清有没有 ⚡(带 ⚡ 的也算)` : ''}(已加载 ${loadedText()})。脚本会一个一个点 ⚡,按这组数字设上:${settingsText()}(总库存超过可用库存就按可用库存填;价格用窗口里带好的,不核价)。还没开播时先全部设好、不点 Start,开播后再一个一个点 Start(弹出的确认框要另外批准过,没批准会先问你);已经开播就设好一个点一个。${m ? `开播前已经设好的 ${m} 个,开播后点它们的 Start 也算这一项。` : ''}${topN() ? `列表最前面 ${topN()} 个、` : ''}没打勾的和取消过勾的(隔天也算)不碰。不批准:关掉「没设轮次的也设上」,停了的闪购照常续开`, null);
+    askApproval(fp, `给打了勾、带 ⚡、没设轮次的商品设闪购,现在看到 ${a} 个${b ? `,还有 ${b} 个没看清有没有 ⚡,有的也会设` : ''}。数字:${settingsText()}。库存不够就按库存填;价格用窗口里带好的,闪购不核价。开播后自动点 Start${m ? `,已经设好的 ${m} 个也会点` : ''},弹出的确认框没批准过会先问你。${topN() ? `最前面 ${topN()} 个和` : ''}没打勾的不碰。不批准的话「没设轮次的也设上」会关掉,停了的闪购照常续开`, null);
   }
   // '' = 现在可以新开下一个;否则是在等什么(面板上显示)
   function coldGate(now) {
@@ -5112,7 +5187,7 @@
     if (C.halt) return;
     C.halt = line || why; coldSave();
     const n = coldParkLeft();   // r8-prelive:开播前已经设好放着的不受影响
-    alarm(`没设轮次的商品先不设了:${why}(停了的闪购照常续开${n ? `;开播前已经设好的 ${n} 个不受影响,开播后照样点 Start` : ''})。看一下日志里的原因;要接着设,把面板上的「没设轮次的也设上」关掉再打开`);
+    alarm(`没设轮次的商品先不设了:${why}。停了的闪购照常续开${n ? `,设好的 ${n} 个照样会点 Start` : ''}。要接着设,把「没设轮次的也设上」关掉再打开。细节在日志里`);
   }
   // 新开没成(fail() 转过来的):不关它的勾、不算进整体暂停、不算它自己的连续失败;自己记次数
   function coldFail(p, why) {
@@ -5203,7 +5278,7 @@
     const n = coldParkLeft();
     if (!n || !S.leader) return;
     if (coldStartOn()) { C.n = CFG.cold.batch; log(`🆕 开播了:开播前设好的 ${n} 个,现在一个一个点 Start`); }   // C.n = batch:再设新的之前先把列表从头看一遍(放着的 Start 不过这一关)
-    else if (!C.on) alarm(`开播前设好的 ${n} 个还没点 Start:「没设轮次的也设上」开关关着,脚本不点。要脚本点就把开关打开(批准过才点),不然请自己点 Start`);
+    else if (!C.on) alarm(`设好的 ${n} 个还没点 Start,「没设轮次的也设上」关着。打开它(批准过才会点),或者自己点 Start`);
   }
   function coldPark(p) {   // 还没开播:这一场设好就放着(还没确认)。返回 true = 放着了
     const C = S.cold;
@@ -5249,7 +5324,7 @@
   }
   function coldStartSkip(p) {   // 这一个放着的点不上 Start:只跳过它,接着点下一个
     const C = S.cold; ownClear(p); coldUnpark(p); if (S.focus && S.focus.key === p.key) S.focus = null;
-    const msg = `${short(p.title)}: 开播前设好的闪购点 Start 两次都没成,先跳过它,请手动点一下(脚本接着点别的)`;
+    const msg = `${short(p.title)}: 点了两次 Start 都没成,先跳过,自己点一下`;
     if (!C.skipAlarmed) { C.skipAlarmed = true; alarm(msg); } else log('❌ ' + msg);
     if (++C.startStreak >= CFG.cold.haltAfter) coldHaltStart();
   }
@@ -5257,11 +5332,11 @@
     const C = S.cold; if (C.haltStart) return;
     C.haltStart = true; if (!C.halt) C.halt = '开播前设好的连着几个没点上 Start'; coldSave();   // 设计 3.3:C.halt 也置上(面板那一行写「停下了」、设新的也真停)
     const n = coldParkLeft();
-    alarm(`开播前设好的闪购连着 ${C.startStreak} 个没点上 Start,脚本先不点了${n ? `(还有 ${n} 个设好的没点)` : ''}。看一下日志里的原因;要接着点,把面板上的「没设轮次的也设上」关掉再打开,或者自己点 Start`);
+    alarm(`设好的闪购连着 ${C.startStreak} 个没点上 Start,先不点了${n ? `,还有 ${n} 个设好的没点` : ''}。自己点 Start,或者把「没设轮次的也设上」关掉再打开。原因在日志里`);
   }
   function coldParkLate(q) {
     q.parkLate = true;
-    const msg = `${short(q.title)}: 开播前设好的闪购,开播 ${Math.round(CFG.cold.parkLateMs / 60e3)} 分钟了还没点上 Start,请看一下(脚本接着等;同样的不再响)`;
+    const msg = `${short(q.title)}: 开播 ${Math.round(CFG.cold.parkLateMs / 60e3)} 分钟了还没点上 Start,看一下。会接着等`;
     if (!S.cold.lateAlarmed) { S.cold.lateAlarmed = true; alarm(msg); } else log('🆕 ' + msg);
   }
   function coldParkWatch(now) {   // pickCandidate 里每拍:放着的有没有真的出现在卡片上
@@ -5278,14 +5353,14 @@
       } else if (gone && now - C.park[k] >= 120e3) {   // 确认过又不见了:不重设,响一次
         coldUnpark(q); C.gone++;
         if (C.goneLogged < CFG.cold.nostockLogMax) { C.goneLogged++; log(`🆕 ${short(q.title)}: 开播前设好的那一场在卡片上看不到了(可能被 TikTok 清掉了),脚本不会再设第二次;要重设就取消勾选再勾选`); }
-        if (!C.goneAlarmed) { C.goneAlarmed = true; alarm('开播前设好的闪购有的在卡片上看不到了,脚本不会自己重设,请看一下(日志里有是哪几个)'); }
+        if (!C.goneAlarmed) { C.goneAlarmed = true; alarm('开播前设好的闪购有的在卡片上看不到了,不会自动重设。是哪几个看日志'); }
         if (C.gone >= CFG.cold.haltAfter) coldHalt(`开播前设好的闪购已经有 ${C.gone} 个在卡片上看不到了`, `${C.gone} 个设好的闪购在卡片上看不到了`);
       }
     }
     if (!old) C.unseenSince = 0;
     else {
       if (!C.unseenSince) C.unseenSince = now;
-      if (now - C.unseenSince >= CFG.cold.confirmStallMs && !C.unseenAlarmed) { C.unseenAlarmed = true; alarm(`刚设好的 ${coldUnseen().length} 个一直没在列表里看到(${Math.round(CFG.cold.confirmStallMs / 60e3)} 分钟了),脚本先不设新的;请看一下列表是不是没加载出来`); }
+      if (now - C.unseenSince >= CFG.cold.confirmStallMs && !C.unseenAlarmed) { C.unseenAlarmed = true; alarm(`刚设好的 ${coldUnseen().length} 个 ${Math.round(CFG.cold.confirmStallMs / 60e3)} 分钟了还没在列表里看到,先不设新的。看看列表加载出来没有`); }
       if (old.known && !old.rendered && coldNotLive() && (!S.focus || now > S.focus.until)) S.focus = { key: old.key, until: now + 8000 };   // 0.11.4 补:只在还没开播时为找放着的商品去抢滚动;开播后一个一直不出现的放着的商品不许每 8 秒抢一次、饿住别的待开始
     }
   }
@@ -5547,7 +5622,7 @@
     const tell = !ran && q.enabled;
     ownClear(q);
     if (tell) {
-      alarm(`${short(q.title)}: 循环闪购已经设置好,但脚本没能点 Start,请手动点一下`);
+      alarm(`${short(q.title)}: 设好了,但没点上 Start,自己点一下`);
       if (parked) { coldUnpark(q); if (++S.cold.startStreak >= CFG.cold.haltAfter) coldHaltStart(); }   // r8-prelive:放着的点不上:只跳过这一个,连着 3 个才停
       else if (cold) coldHalt(`${short(q.title)} 设置好了却没能点上 Start`, '有一场设置好了却没能点上 Start');   // 第四轮:一场新开的草稿都没能开始:新开先停(一个没开始的,不是 78 个)
     }
@@ -5693,13 +5768,13 @@
       try {
         const closed = await closeSetup(L.drawer);
         if (closed) { S.leftSetup = null; noAvail(p, L.name, '(已关闭设置窗口,没有提交)'); }
-        else { L.marked = true; L.alarmed = true; alarm(`${L.name}: 没货,脚本打开的 "Set up LIVE Flash sale" 窗口没关掉,请手动关掉(点 Discard),不然别的商品也续开不了`); noAvail(p, L.name, ''); }
+        else { L.marked = true; L.alarmed = true; alarm(`${L.name}: 没货,设置窗口没关掉。点右上角 × 关掉(问 Discard 就点 Discard),不然别的也续不了`); noAvail(p, L.name, ''); }
       } finally { S.busy = false; renderPanel(); }
       return true;
     }
     if (!L.alarmed && Date.now() - Math.max(L.at, L.touchAt || 0) >= CFG.leftSetupAlarmSec * 1000) {
       L.alarmed = true;
-      alarm(`✋ ${L.name}: 脚本打开的设置窗口还开着,留给你了(没有提交),脚本在等你:改好就点 Set up,不要就点右上角 × 关掉;关掉之前别的商品也不会重新设置`);
+      alarm(`✋ ${L.name}: 设置窗口留给你了,还没提交。改好点 Set up,不要就点右上角 × 关掉。关掉前别的也不续`);
     }
     return false;
   }
@@ -5713,7 +5788,7 @@
     if (st === 'wait') { p.retryAt = Date.now() + 3000; return 'acct_wait'; }   // 批准过,只是还读不到账号:过几秒再看,不问(复查 S4)
     if (st !== 'ok') {
       if (cold) coldAsk();
-      else askApproval(fp, `${p.title.slice(0, 80)}:${settingsText()}(每个规格的总库存超过可用库存就按可用库存填;价格用设置窗口里带好的,闪购不核价)`, p);
+      else askApproval(fp, `${p.title.slice(0, 80)}:${settingsText()}。库存不够就按库存填;价格用设置窗口里带好的,闪购不核价`, p);
       p.retryAt = Date.now() + 30000;
       return 'awaiting_approval';
     }
@@ -5740,7 +5815,7 @@
     // 第四轮(A5):新开时主播中途碰了页面、脚本关了窗口:之后要的安静时间 15 → 30 → 60 → 120 秒;同一串里第二次起的 ✋ 行改 🆕✋(不带提示级别)
     const hostPre = () => { const pre = cold && S.cold.hostN > 0 ? '🆕✋' : '✋'; if (cold) S.cold.hostN++; return pre; };
     if (drawer === 'stop') {
-      if (captchaVisible()) { pause('续开时出现验证(Verify to continue),请手动完成后点「继续」', true); return 'captcha'; }
+      if (captchaVisible()) { pause('出现验证码,已暂停。做完点「继续」', true); return 'captcha'; }
       log(`${hostPre()} ${name}: 主播正在操作页面(${S.lastHuman || '?'}),本次不碰`); p.retryAt = Date.now() + 15000; return 'host';
     }
     if (!drawer) {
@@ -5761,7 +5836,7 @@
     const closeNoAvail = async kind => {
       const closed = await closeSetup(drawer);
       if (!closed) {
-        alarm(`${name}: 没货,脚本打开的 "Set up LIVE Flash sale" 窗口没关掉,请手动关掉(点 Discard),不然别的商品也续开不了`);
+        alarm(`${name}: 没货,设置窗口没关掉。点右上角 × 关掉(问 Discard 就点 Discard),不然别的也续不了`);
         if (drawer.isConnected && visible(drawer)) S.leftSetup = { drawer, key: p.key, name, at: Date.now(), touchAt: 0, alarmed: true, outside: false, marked: true, naSince: 0 };   // 面板上一直提示,也不当成"不是脚本打开的"
       }
       const note = closed ? '(已关闭设置窗口,没有提交)' : '';
@@ -5805,7 +5880,7 @@
     const empty = async why => {
       if (hostActed()) return leave();
       const closed = await closeSetup(drawer);
-      if (!closed) alarm(`${name}: 没货,脚本打开的 "Set up LIVE Flash sale" 窗口没关掉,请手动关掉(点 Discard),不然别的商品也续开不了`);
+      if (!closed) alarm(`${name}: 没货,设置窗口没关掉。点右上角 × 关掉(问 Discard 就点 Discard),不然别的也续不了`);
       return noStock(p, name, why, closed ? '(已关闭设置窗口,没有提交)' : '');
     };
     // 卡片数据显示这一场卖光了(0.8.9 以前这类商品一律不碰):设置窗口里填不了库存,多半是真没货,按没货处理;别的商品照旧算失败
@@ -5969,7 +6044,7 @@
       if (d) return d;
       return (!drawer.isConnected || !visible(drawer)) ? 'closed' : null;
     }, 25000, 250);
-    if (res === 'captcha') { pause('设置时出现验证(Verify to continue),请手动完成后点「继续」', true); return 'captcha'; }
+    if (res === 'captcha') { pause('出现验证码,已暂停。做完点「继续」', true); return 'captcha'; }
     if (res && res !== 'closed') {
       const t = txt(res);
       const okBtn = [...res.querySelectorAll('button')].find(b => /^(ok|got it|close|确定|知道了|关闭)$/i.test(tc(b)) && visible(b));
@@ -5993,7 +6068,7 @@
       }
       const errs = [...drawerErrors(drawer), ...toasts()];
       p.endedAt = 0; p.textSig = null; p.retryAt = Date.now() + 5 * 60e3;
-      alarm(`${name}: 点了 Set up 25 秒设置窗口还没关${errs.length ? `(「${errs.join(' / ').slice(0, 120)}」)` : ''},可能已经提交,请人工看一下;${cold ? '窗口关掉以前别的续开和 Start 也都等着;' : ''}5 分钟内不再碰这个商品`);
+      alarm(`${name}: 点了 Set up,窗口没关${errs.length ? `(「${errs.join(' / ').slice(0, 120)}」)` : ''},可能已经提交了,看一下。${cold ? '窗口关掉前别的续开和 Start 都等着。' : ''}5 分钟内不再碰这个商品`);
       return 'unverified';
     }
     const tips = toasts();
@@ -6027,7 +6102,7 @@
       p.skipNoted = topNoteKey(p.readyAt, hold);   // 之后它就是人准备好的那种,同一场不再记"⏭ 不点 Start"
       ownClear(p);
       if (S.focus && S.focus.key === p.key) S.focus = null;
-      alarm(`${name}: 循环闪购已经设置好,但它现在${topNote(hold)},脚本不点 Start,留给你决定`);
+      alarm(`${name}: 设好了,但它现在${topNote(hold)},Start 留给你点`);
       p.retryAt = Date.now() + 60000;
       return 'skip';
     }
@@ -6065,7 +6140,7 @@
     const newest = new Map();   // 每种标题只问最新的那一个(看起来一样的几行不一起问)
     for (const fp of known) { const o = apParse(fp), h = String(o.head || o.body || ''), cur = newest.get(h); if (!cur || at(fp) > at(cur)) newest.set(h, fp); }
     const ask = [...newest.values()];
-    for (const fp of ask) askApproval(fp, `点 Start 后会弹出这个确认框,点它的「OK」闪购就开始。以前批准过,现在失效了(过了早上 6 点或换了账号),点 Start 之前先问你(${short(p.title)})`, p);
+    for (const fp of ask) askApproval(fp, `以前的批准失效了。再批准一次,就会自动点 Start 和「OK」,闪购马上开始(${short(p.title)})`, p);
     p.apWait = ask[0]; p.retryAt = now + 30000;
     return 'awaiting_approval';
   }
@@ -6185,8 +6260,8 @@
       if (st === 'wait') { p.retryAt = Date.now() + 3000; return 'acct_wait'; }   // 批准过,只是还读不到账号(复查 S4)
       const ps = preparedStart(row);   // 开播前设置好的:把白框里的价格、限购给你看
       const line = ps ? txt(ps.box).slice(0, 120) : (txt(row).match(/ready to start.{0,90}/i) || [''])[0];
-      askApproval(AP_READY, `${p.title.slice(0, 80)}(序号 ${badge ?? '?'})${line ? ' ' + line : ''}。点了闪购马上开始,观众能看到这个价格和数量;` +
-        `以后卡片上出现 "ready to start" 的(${topN() ? `列表最前面 ${topN()} 个(按列表顺序,置顶的算第 1 个)和` : ''}你在面板里取消勾选的除外)都会自动点 Start`, p);
+      askApproval(AP_READY, `${p.title.slice(0, 80)}(序号 ${badge ?? '?'})${line ? ' ' + line : ''}。批准后会自动点 Start,观众马上能看到这个价格和数量。` +
+        `以后准备好的也会自动点,${topN() ? `最前面 ${topN()} 个和` : ''}没打勾的除外`, p);
       p.retryAt = Date.now() + 30000;
       return 'awaiting_approval';
     };
@@ -6368,7 +6443,7 @@
   function gwNoneNow(ref) {
     const G = S.gw;
     G.retryAt = Math.min(...ref);
-    if (!G.doneNoted) { G.doneNoted = true; alarm('勾选的 Giveaway 现在都发不了(平台刚拒了),先不发,过几分钟再试'); }
+    if (!G.doneNoted) { G.doneNoted = true; alarm('勾选的 Giveaway 现在都发不了,平台刚拒过,过几分钟再试'); }
   }
   // 每一拍调用(运行中、负责点击、主播没在动的时候)。返回 true = 这一拍归 Giveaway(闪购这一拍不动)
   async function giveawayStep() {
@@ -6382,7 +6457,7 @@
     if (now - G.freeSince < gwGap() || now < G.lockUntil || now < G.retryAt) return false;
     if (gwPanel() && !G.ours) {   // 主播自己开着 Giveaway 面板:不去碰,等它关掉(该发了还开着 1 分钟就提醒一次);闪购照常
       if (!G.foreignSince) G.foreignSince = now;
-      if (!G.foreignNoted && now - G.foreignSince > 60000) { G.foreignNoted = true; alarm('该发下一场 Giveaway 了,但 Giveaway 面板开着:自动发在等你关掉它'); }
+      if (!G.foreignNoted && now - G.foreignSince > 60000) { G.foreignNoted = true; alarm('Giveaway 面板开着,关掉它才能发下一场'); }
       return false;
     }
     G.foreignSince = 0;
@@ -6400,7 +6475,7 @@
     await gwPublish();
     return true;
   }
-  const gwAskText = it => `${it.name}${it.comment ? `(评论口令:${it.comment})` : ''} · ${it.winners ? `${it.winners} 个中奖` : '中奖人数还没读到(发之前打开面板读到了会再问一次)'} · 时长 ${it.mins} 分钟${it.count > 1 ? ` · 这一批还剩 ${it.count} 份` : ''}。开始后不能取消,观众马上能看到;批准后这一批(勾选着的时候)上一场一结束就自动发下一份`;
+  const gwAskText = it => `${it.name}${it.comment ? `(评论口令:${it.comment})` : ''} · ${it.winners ? `${it.winners} 个中奖` : '中奖人数还没读到(发之前会再问)'} · 时长 ${it.mins} 分钟${it.count > 1 ? ` · 还剩 ${it.count} 份` : ''}。发出去不能取消,观众马上看到。批准后,勾着的时候会一份接一份自动发`;
   // 关掉 Giveaway 面板:点右上角 ×;找不到 × 才点工具栏的 Giveaway(它是开关,点错会反而打开)
   async function gwClose() {
     const p = gwPanel();
@@ -6446,11 +6521,11 @@
     const stop = () => captchaVisible() ? 'captcha' : S.humanClickAt > t0 ? 'host' : null;   // 主播一动(点击/按键)就不点 Start
     const initial = new Set(dialogs());
     const halt = why => { G.retryAt = Date.now() + 10000; log(`⏹ 🎁 ${why},这次先不发`); return 'halted'; };
-    const onCaptcha = () => { pause('发 Giveaway 时出现验证(Verify to continue),请手动完成后点「继续」', true); return 'captcha'; };
+    const onCaptcha = () => { pause('出现验证码,已暂停。做完点「继续」', true); return 'captcha'; };
     const failG = (why, retryMs) => {   // retryMs:不按越来越久的间隔,这么久后就重试
       G.failures++; G.retryAt = Date.now() + (retryMs || CFG.giveaway.retryMs * Math.min(6, G.failures));
       log(`❌ 🎁 没发出去:${why}(连续 ${G.failures} 次)`);
-      if (G.failures >= CFG.giveaway.maxFailures) { G.on = false; gwPersist(); bcast({ t: 'gw', on: false, keys: [...G.keys] }); alarm(`自动发 Giveaway 连续 ${G.failures} 次没发出去,已关掉,请人工看一下`); }
+      if (G.failures >= CFG.giveaway.maxFailures) { G.on = false; gwPersist(); bcast({ t: 'gw', on: false, keys: [...G.keys] }); alarm(`Giveaway 连续 ${G.failures} 次没发出去,自动发已关掉,请看一下`); }
       return 'error';
     };
     // 0.11.1 复查:平台明确拒了这一批(报错提示 / 报错弹窗):照样算一次没发成(连续 3 次照旧关掉自动发),另外 refusedMs 内先不发它,下一个勾选的先发
@@ -6462,7 +6537,7 @@
       const r = failG(why), mins = Math.max(1, Math.round(ms / 60e3));
       if (G.on) {
         log(`⏭ 🎁 ${name}:平台拒了,${mins} 分钟内先不发这一批`);
-        if (!G.refusedNoted[it.key] && G.list.some(x => x.key !== it.key && G.keys.has(x.key) && !x.invalid && !gwRefused(x.key))) { G.refusedNoted[it.key] = true; alarm(`🎁 ${name}:平台拒了,先发别的勾选的,这一批 ${mins} 分钟后再试;请看一下奖品`); }
+        if (!G.refusedNoted[it.key] && G.list.some(x => x.key !== it.key && G.keys.has(x.key) && !x.invalid && !gwRefused(x.key))) { G.refusedNoted[it.key] = true; alarm(`🎁 ${name}:平台拒了,先发别的,${mins} 分钟后再试。看一下奖品`); }
       }
       return r;
     };
@@ -6495,7 +6570,7 @@
         const gone = clicked && !!await waitFor(() => !d.isConnected || !visible(d), 2000, 100);
         if (!gone && d.isConnected && visible(d)) {   // 关不掉:说清楚是怎么来的;「不是脚本打开的」那条提醒对它不再说(它开着的这段时间)
           S.modalSince = Date.now(); S.modalNoted = true;
-          alarm(`发 Giveaway 时平台弹出了「${said.slice(0, 60)}」,脚本关不掉,请手动关掉(它开着,Giveaway 和闪购都会先等着)`);
+          alarm(`发 Giveaway 时平台弹出了「${said.slice(0, 60)}」,关不掉。请手动关掉,不然 Giveaway 和闪购都等着`);
         }
       }
       return refused(`平台提示「${said}」`, it, name);
@@ -6540,7 +6615,7 @@
         if (ref.length) { gwNoneNow(ref); return 'none'; }   // 拒的那几分钟过了就再试(提醒说的是平台拒了)
         if (!left.length) { G.keys.clear(); gwPersist(); bcast({ t: 'gw', on: G.on, keys: [] }); }   // 勾选的都从列表里消失了(发完了):清掉勾选,不再来回开面板
         else G.retryAt = Date.now() + 5 * 60e3;   // 还在列表里但发不了(奖品失效 / Publish 点不了):5 分钟后再看
-        if (!G.doneNoted) { G.doneNoted = true; alarm(left.length ? '勾选的 Giveaway 现在都发不了(奖品失效或 Publish 点不了),先不发,5 分钟后再看' : '勾选的 Giveaway 都发完了,自动发先停着;在面板里勾选别的就会接着发'); }
+        if (!G.doneNoted) { G.doneNoted = true; alarm(left.length ? '勾选的 Giveaway 现在发不了(奖品失效或 Publish 点不了),5 分钟后再试' : '勾选的 Giveaway 都发完了。勾选别的就会接着发'); }
         return 'none';
       }
       const it = pick.item, I = pick.info, name = short(it.name);
@@ -6824,7 +6899,7 @@
     const mins = Math.min(15, 2 * 2 ** (p.srchClash - 1));
     p.retryAt = now + mins * 60e3; p.srchWant = null;
     log(`↪ ${short(p.title)}: 平台说有冲突的闪购,搜索框里却看不到进行中的,${mins} 分钟后再试`);
-    if (p.srchClash === CFG.conflictAlarmAt) alarm(`${short(p.title)}: 重新设置连续 ${p.srchClash} 次提示"已经有一场冲突的闪购",搜索框里却看不到进行中的,请人工看一下这个商品`);
+    if (p.srchClash === CFG.conflictAlarmAt) alarm(`${short(p.title)}: 平台连着 ${p.srchClash} 次说它有冲突的闪购,可是搜出来没有在进行的,看一下这个商品`);
   }
   // c) "刚才还有闪购、列表上却一直看不到闪购信息"的:挑最久没查过的一个
   function verifyCandidate(now) {
@@ -7100,7 +7175,7 @@
     if (ok === 'foreign') { SR.value = ''; log('🔎 搜索框里的字被主播改了,脚本不再动它'); return false; }
     SR.off = '搜索框清不掉';
     srchDomNote('not_cleared', '搜索框清不掉时,列表位置上的东西');   // 复查 CR-2
-    alarm(`🔎 搜索框清不掉(列表可能还只显示「${ctx ? ctx.name : SR.value}」一个商品),这次运行不再用搜索框;请手动点搜索框右边的 ⊗ 清空,再看一眼列表`);
+    alarm(`🔎 搜索框清不掉,列表可能只显示「${ctx ? ctx.name : SR.value}」一个商品。点搜索框右边的 ⊗ 清空`);
     return false;
   }
   // 主播在搜索时动了列表/搜索框:主播几秒没碰列表、光标也不在搜索框里就清空(停止、暂停时也清:那是脚本留下的)。
@@ -7116,7 +7191,7 @@
     if (buyNowActive() && b && b.value !== '' && b.value !== SR.value) { srchCleared('foreign', SR.ctx); return true; }   // 主播自己在搜:不归脚本管了(主播把字删光了不算:列表可能还筛着)
     const listTouchAt = Math.max(S.humanListAt || 0, inListOrBox(tg, b) ? S.humanClickAt || 0 : 0);
     if (now - listTouchAt < CFG.searchDirtyQuietMs || now - S.humanAt < 1500 || !buyNowActive() || (b && document.activeElement === b) || dialogs().length || captchaVisible()) {
-      if (now - SR.dirtySince > 60000 && !SR.dirtyNoted) { SR.dirtyNoted = true; alarm(`搜索框里还留着脚本输入的商品 ID「${SR.value}」,列表只显示这一个商品;方便时点搜索框右边的 ⊗ 清空(或者光标离开搜索框、几秒不碰列表,脚本会自己清空)`); }
+      if (now - SR.dirtySince > 60000 && !SR.dirtyNoted) { SR.dirtyNoted = true; alarm(`搜索框里还留着商品 ID「${SR.value}」,列表只显示这一个商品。点搜索框右边的 ⊗ 清空,或者把光标移出搜索框、几秒别碰列表,会自动清掉`); }
       return false;
     }
     S.busy = true;
@@ -7216,7 +7291,7 @@
       cold: !!(p && (p.coldTry || p.coldStart)) };   // 修(复查 F5):新开的那一步(设置 / 点 Start)遇到的问题:不批准只关掉「没闪购的也开」,不暂停整个运行
     asks.set(fp, a);
     bcast({ t: 'ask', a });
-    alarm(`🙋 要你批准:${a.desc}${p ? `(${short(p.title)})` : ''}。在闪购面板上点「批准」;批准之前这件事先不做,别的照常`);
+    alarm(`🙋 要你批准:${a.desc}${p ? `(${short(p.title)})` : ''}。在闪购面板上点「批准」,批准前这件事先不做`);
     renderPanel();
   }
   // 问题有了答案(或者在别处批准了):收起来;批准了的话,等着的商品 / Giveaway 马上再来
@@ -7278,8 +7353,8 @@
       for (const p of waiting) if (coldDraft(p)) ownClear(p);
       log('⏹ 你没有批准新开时冒出来的那个弹窗,已关掉「没设轮次的也设上」(停了的闪购照常续开;设置好了没点上 Start 的,请手动点)'); coldOffNote();
     }
-    else if (a.kind === 'recurring-setup') pause('你没有批准重新设置循环闪购,已暂停。确认没问题后点「继续」(会再问一次)', false);
-    else pause(`你没有批准续开弹窗(「${a.desc.slice(0, 60)}」),已暂停。确认没问题后点「继续」`, false);
+    else if (a.kind === 'recurring-setup') pause('你没批准重新设置闪购,已暂停。没问题就点「继续」,会再问你一次', false);
+    else pause(`你没批准这个弹窗(「${a.desc.slice(0, 60)}」),已暂停。没问题就点「继续」`, false);
     renderPanel();
   }
   function clearApprovals(src) {
@@ -7505,7 +7580,7 @@
     if (okCount(dlg) >= 2) {   // 同一个框最多点两次:点了两次它还在,不再点,说一次
       /*🔬*/dgAskClr('hostStartOk:同一个框点了两次还开着,不再点,记录清掉');/*/🔬*/
       S.startAsk = null;
-      if (S.okStuckNoted !== S.startedAt) { S.okStuckNoted = S.startedAt; alarm(`${short(p.title)}: 这个确认框点了没反应,请你看一下`); }
+      if (S.okStuckNoted !== S.startedAt) { S.okStuckNoted = S.startedAt; alarm(`${short(p.title)}: 确认框点了没反应,请手动点一下`); }
       return /*🔬*/dgHostNo(SA, 'twice', p, dlg) ?? /*/🔬*/false;
     }
     S.startOkNoApproval = false;
@@ -7535,7 +7610,7 @@
     if (!S.modalSince) S.modalSince = now;
     if (!S.modalNoted && now - S.modalSince > 20000) {
       S.modalNoted = true;
-      alarm(`✋ 页面上开着一个弹窗「${txt(m).slice(0, 60)}」,不是脚本打开的,脚本在等你处理(点掉或确认)后再继续`);
+      alarm(`✋ 页面上有个弹窗「${txt(m).slice(0, 60)}」,点掉或确认以后闪购才会继续`);
     }
   }
   // 0.9.3:主播一直在操作页面(5 秒内点过/按过键/滚动过,一直不停),而有商品等着点 Start / 重新设置:超过 15 秒记一条(2 分钟最多一条),
@@ -7695,7 +7770,7 @@
       }
       if (!S.running || S.paused || S.busy || !S.leader) { if (!S.busy) lbHeld(); return; }   // r6 F5:停着(不是在处理商品)的时间不算加载回来的时间
       if (S.leftSetup && await watchLeftSetup()) { lbHeld(); return; }   // 0.9.2.3:留给主播的设置窗口(提醒 / 后来显示没有可用数量的直接关掉)
-      if (captchaVisible()) { pause('出现验证(Verify to continue),请手动完成后点「继续」', true); return; }
+      if (captchaVisible()) { pause('出现验证码,已暂停。做完点「继续」', true); return; }
       if (pastCutoff()) {
         if (!S.cutoffLogged) { S.cutoffLogged = true; log(`⏰ 已到截止时间 ${S.cutoff},不再续开`); }
         lbHeld();
@@ -7732,9 +7807,9 @@
   // 返回那个 Retry,不是就 null。真实页面的结构没抓到过,所以不靠 class:文字完全是 Retry + 紧挨着的一小块里有出错文字 + 这一块在列表的位置上;
   // 弹窗、抽屉、Giveaway 面板、提示条里的都不算
   const LIST_ERR_TEXT = /system error|try again later/i;
-  const LIST_ERR_ALARM = '商品列表一直加载不出来,闪购现在续不了,请在页面上点停止再点开始(会刷新页面)';
+  const LIST_ERR_ALARM = '商品列表一直加载不出来,续不了。点「停止」再点「开始」,页面会刷新';
   // 0.10.0(复查 LE-1):Retry 一次也没点成就不叫主播刷新页面,只说怎么让脚本点上
-  const LIST_ERR_HOLD = '商品列表出错了(System error),脚本现在点不了 Retry:关掉开着的弹窗或 Giveaway 面板、停手几秒,脚本就会自己点;也可以直接点页面上的 Retry';   // 复查 LE-H2:点过、失败过以后也说得对
+  const LIST_ERR_HOLD = '商品列表出错了。关掉开着的弹窗或 Giveaway 面板,停手几秒会自动重试,也可以自己点页面上的 Retry';   // 复查 LE-H2:点过、失败过以后也说得对
   const buyNowTab = () => [...document.querySelectorAll('[role="tab"]')].find(t => visible(t) && /^buy now\b/i.test(tc(t)) && (t.getAttribute('aria-selected') === 'true' || /tabs-header-title-active/.test(String(t.className)))) || null;
   function listErrorRetry() {
     const tab = buyNowTab();
@@ -7978,7 +8053,7 @@
       }
       if (!S.badPageAlarmed && !S.listErr && Date.now() - S.badPageSince > 30000) {   // 列表出错的那种有自己的提示和报警
         S.badPageAlarmed = true;
-        alarm(!S.buyNow ? '商品列表不在 Buy now 标签页,自动续开暂停中(切回 Buy now 即可)' : '30 秒内找不到商品列表(切走了页面?改版了?),自动续开实际上没有在工作');
+        alarm(!S.buyNow ? '商品列表不在 Buy now 标签页,续不了。切回 Buy now 就好' : '30 秒内找不到商品列表,续不了。去看一下 LIVE Manager 页面');
         if (S.buyNow && !S.badPageDomNoted) { S.badPageDomNoted = true; listAreaNote('30 秒找不到商品列表时,列表位置上的东西'); }   // 复查 LE-11:没认出出错提示时也留下页面结构
       }
     } else { S.badPageSince = 0; S.badPageAlarmed = false; S.badPageDomNoted = false; }
@@ -8347,7 +8422,7 @@
       <div class="gwst" id="leaderMsg"></div>
     </div>
     <div class="group ap" id="apCard">
-      <div class="cell apsum" id="apSum"><span class="dot" id="apDot"></span><span class="k" id="apSumT"></span><button id="apAll" class="tint" hidden title="把上面列的(这组续开数字、自动点 Start、见过的弹窗、勾选的 Giveaway)一次批准,到下一个早上 6 点(04:00–05:59 批的到再下一个早上 6 点)"></button><button id="apMore" class="link" aria-expanded="false"></button></div>
+      <div class="cell apsum" id="apSum"><span class="dot" id="apDot"></span><span class="k" id="apSumT"></span><button id="apAll" class="tint" hidden title="一次批准下面这些。批准后在「详情」里看什么时候失效"></button><button id="apMore" class="link" aria-expanded="false"></button></div>
       <div id="apNeed"></div>
       <div class="cell" id="apHintRow" hidden><span class="k muted" id="apHint"></span></div>
       <div id="apBox" hidden>
@@ -8356,7 +8431,7 @@
         <div class="cell"><span class="k"></span><button id="apClear" class="link" title="所有批准都作废;以后重新设置、点 Start、发 Giveaway 前都要重新批准">清空批准</button></div>
       </div>
     </div>
-    <div class="sec">商品<span class="note" id="pcount"></span><span class="note" id="laNote"></span><button id="loadAll" class="link" hidden title="把 Buy now 列表从上到下翻一遍,加载出全部商品(一页 30 个),再回到顶部。只滚动列表,不点任何东西;你一碰页面就停。开始前用,好在下面取消勾选">加载全部商品</button></div>
+    <div class="sec">商品<span class="note" id="pcount"></span><span class="note" id="laNote"></span><button id="loadAll" class="link" hidden title="把商品列表翻一遍,全部加载出来。不点任何东西,你一碰页面就停">加载全部商品</button></div>
     <div class="group"><div class="tw"><table id="tbl"></table></div></div>
     <div class="sec">Giveaway<button id="gwRead" class="link" title="打开一下 Giveaway 面板,读取未发布的列表,再关上">读取列表</button></div>
     <div class="group gw">
@@ -8379,16 +8454,16 @@
       <div class="cell"><span class="k">截止时间</span><span class="v" id="cutSum"></span><button id="cutEdit" class="link">设置</button></div>
       <div class="cfg" id="cutBox" hidden><div class="cfgin">
         <label>过了这个时间就不再续开(HH:MM)<input id="cutIn" type="time"></label>
-        <div class="hint">按今天算,早上 6 点分界:00:00–05:59 算今晚过了午夜;凌晨 0–6 点设 06:00 以后的钟点,按今天的那个钟点算。已经过了的时间不收。到点后不再重新设置、不点 Start、不发 Giveaway,在跑的照常跑完。</div>
+        <div class="hint">到点后闪购和 Giveaway 都不再开新的,在跑的照常跑完。0 点到 6 点算今晚的</div>
         <div class="btns"><button id="cutSet" class="tint">设定</button><button id="cutClr" class="tint gray">清除</button></div>
         <div class="warn" id="cutMsg"></div>
       </div></div>
-      <div class="cell topn" title="按 Buy now 列表的顺序数(置顶的显示在最上面,算第 1 个),不看是哪个商品。这几个不点 Start,停了也不重新设置;0 = 都自动开"><span>最前面</span><span class="step"><button id="topnDec" aria-label="少留一个">−</button><b id="topnV"></b><button id="topnInc" aria-label="多留一个">+</button></span><span class="k">个不自动开</span></div>
-      <div class="cell"><span class="k">没设轮次的也设上</span><button id="cold" class="sw" aria-label="没设轮次的也设上" title="打着勾、卡片上带 ⚡(灰色闪电)、还没设轮次和数量的商品,脚本也点 ⚡ 按「重新设置用」的数字设上。还没开播:一个一个全部设好、先不点 Start,开播后再依次点 Start;已经开播:设好一个点一个。停了的闪购和待开始的先做;列表最前面留着的几个、没打勾的、没有 ⚡ 的不碰。价格用设置窗口里带好的,脚本不填。要你批准过才动手(每天一次)"></button></div>
-      <div class="cell" id="coldAll" hidden title="只管「脚本点不点它的 ⚡ 去设」。全不勾:已经加载出来、带 ⚡ 或还没看清有没有 ⚡、没设轮次的商品,都不让脚本设(隔天也算)。全勾上:把全不勾取消的勾回来;你一个一个取消过的不动。设过的、放着的不动。先点「加载全部商品」翻一遍,带 ⚡ 的就都数进来了"><span class="k muted" id="coldAllN"></span><span><button id="coldAllOn" class="link">全勾上</button><button id="coldAllOff" class="link">全不勾</button></span></div>
+      <div class="cell topn" title="按列表顺序数,置顶的算第 1 个。这几个停了也不续开;0 就是都自动开"><span>最前面</span><span class="step"><button id="topnDec" aria-label="少留一个">−</button><b id="topnV"></b><button id="topnInc" aria-label="多留一个">+</button></span><span class="k">个不自动开</span></div>
+      <div class="cell"><span class="k">没设轮次的也设上</span><button id="cold" class="sw" aria-label="没设轮次的也设上" title="打了勾、带灰色 ⚡、还没设轮次的商品也设上闪购,开播后自动点 Start。每天要你批准一次"></button></div>
+      <div class="cell" id="coldAll" hidden title="只管已经加载出来的商品要不要设闪购,先点「加载全部商品」。设过的、你单独取消过勾的都不动"><span class="k muted" id="coldAllN"></span><span><button id="coldAllOn" class="link">全勾上</button><button id="coldAllOff" class="link">全不勾</button></span></div>
       <div class="gwst" id="coldSt"></div>
       <div class="cell"><span class="k">发现停了立刻跳过去</span><button id="jos" class="sw" aria-label="发现停了立刻跳过去"></button></div>
-      <div class="cell"><span class="k">找停了的商品</span><button id="mode" class="seg" title="逐屏翻:每张卡片都看一遍;直接跳:按列表数据直接跳到可能停了的商品"><span class="sweep">逐屏翻</span><span class="jump">直接跳</span></button></div>
+      <div class="cell"><span class="k">找停了的商品</span><button id="mode" class="seg" title="逐屏翻:每张卡片都看一遍;直接跳:只去可能停了的商品"><span class="sweep">逐屏翻</span><span class="jump">直接跳</span></button></div>
     </div>
     <details class="group logw" open><summary class="cell"><span class="k">日志</span><span class="chev">›</span></summary><div class="log" id="log"></div></details>
   </div>
@@ -8653,13 +8728,13 @@
     const idle = !S.running && !S.resumePending;
     let auto = '';
     if (!p.userSet && !p.enabled) {
-      if (p.state === 'none' && (CFG.autoEnrollActive || CFG.autoStartReady)) auto = S.cold.on && coldWants(p) && !p.skip ? '还没设轮次;轮到它时会点 ⚡ 设上。不想设就取消勾选' : '还没设轮次;以后设好了会自动开。不想自动开就取消勾选';
+      if (p.state === 'none' && (CFG.autoEnrollActive || CFG.autoStartReady)) auto = S.cold.on && coldWants(p) && !p.skip ? '还没设轮次,轮到它时会自动设上。不想设就取消勾选' : '还没设轮次;以后设好了会自动开。不想自动开就取消勾选';
       else if (idle && p.state === 'ended') auto = '点开始后会续开;不想续开就取消勾选';
       else if ((p.state === 'maybe' || p.state === 'unknown') && (idle || p.armPending)) auto = '不想自动开就取消勾选';
     }
     const offCold = S.cold.on && p.state === 'none' && !!S.cold.off[p.key];   // r8-prelive:开关开着时,「点 ⚡ 设」这件事被你取消了(单个取消或「全不勾」)的画成没勾(以前是画着勾、旁边写「不新开」)
     p.checked = !offCold && (!!p.enabled || !!auto);
-    return offCold ? '脚本不点它的 ⚡(你取消过勾,或者点过「全不勾」);要设就勾上。以后它有了闪购照常自动开' : auto;
+    return offCold ? '不会给它设闪购,要设就勾上。以后它有了闪购,照常自动开' : auto;
   }
   let alarmFloor = 0, lastPaused = '';   // 解除暂停的时间:之前的报警不再显示
   function renderPanel() {
@@ -8678,7 +8753,7 @@
     jos.classList.toggle('on', josOn);
     jos.setAttribute('aria-pressed', String(josOn));
     jos.disabled = CFG.scanMode === 'jump';
-    jos.title = CFG.scanMode === 'jump' ? '直接跳模式下不需要' : '逐屏翻时也盯着列表数据,有商品停了先跳过去处理,处理完回到原位置接着翻';
+    jos.title = CFG.scanMode === 'jump' ? '直接跳模式下不需要' : '有商品停了就先跳过去处理,再回到原位置接着翻';
     { const cb = ui.$('#cold'); cb.classList.toggle('on', S.cold.on); cb.setAttribute('aria-pressed', String(S.cold.on));   // 没闪购的也开(第四轮)
       const ct = coldLine(), shown = curLang() === 'en' ? dispList(ct, ' · ') : ct, cs = ui.$('#coldSt');
       if (cs.textContent !== shown) cs.textContent = shown;
@@ -8703,11 +8778,11 @@
     run.classList.toggle('stop', S.running && !S.paused);
     run.classList.toggle('go', !S.running);   // 开始(还没运行)画成绿色实心,同各处的开始;停止、继续是墨色
     const cut = cutoffAt() ? cutoffText() : '';
-    ui.$('#clk').textContent = S.running ? `本次已续开 ${total} 次 · 共 ${S.loaded} 个商品${cut ? ` · ${cut} 截止` : ''}` : `点开始后页面会先刷新一次。停了的闪购会用 ⚡ 按"重新设置用"的数字重开;${topN() ? `列表最前面 ${topN()} 个(按列表顺序,置顶的算第 1 个)和` : ''}没打勾的商品不碰。${cut ? `截止时间:${cut}${pastCutoff() ? '(已经过了,开始时会清掉)' : ''}。` : ''}`;
+    ui.$('#clk').textContent = S.running ? `本次已续开 ${total} 次 · 共 ${S.loaded} 个商品${cut ? ` · ${cut} 截止` : ''}` : `开始会先刷新页面,之后停了的闪购会自动续开。${topN() ? `最前面 ${topN()} 个和没打勾的` : '没打勾的'}不碰。${cut && pastCutoff() ? `截止时间 ${cut} 已经过了,开始时会清掉。` : ''}`;
     ui.$('#cutSum').textContent = cut ? `${cut}${pastCutoff() ? '(已过)' : ''}` : '没设';
     const warns = [];
     if (S.paused) warns.push(S.paused);
-    if (!S.buyNow) warns.push('商品列表不在 Buy now 标签页,脚本不会动作');
+    if (!S.buyNow) warns.push('商品列表不在 Buy now 标签页,续不了。切回 Buy now 就好');
     else if (!S.listOk) warns.push(!S.listErr ? '找不到商品列表' : S.listErr.alarmed ? LIST_ERR_ALARM : S.listErr.holdNoted || (S.listErr.dueSince && Date.now() - S.listErr.dueSince > CFG.hostIdleMs + 3000) ? LIST_ERR_HOLD : '商品列表出错了(System error),正在点 Retry 重新加载');
     if (S.buyNow && S.listOk && S.partial && S.running) {
       const L = S.lb;
@@ -8721,9 +8796,9 @@
     if (S.running && !S.leader) warns.push('另一个 LIVE Manager 标签页在负责续开,本页不点击');
     if (S.running && S.gw.on && !S.gw.ours && gwPanel()) warns.push('Giveaway 面板开着:自动发 Giveaway 在等你关掉它');
     const leftOpen = leftSetupOpen();   // 0.9.2.3:脚本打开的设置窗口留给了主播,一直提示到它关掉
-    if (leftOpen) warns.push(S.leftSetup.marked ? `✋ ${S.leftSetup.name}: 没货,脚本打开的设置窗口没关掉,请点右上角 × 关掉(没有提交)` : `✋ ${S.leftSetup.name}: 设置窗口留给你了(没有提交),脚本在等你改好点 Set up,或者点右上角 × 关掉`);
+    if (leftOpen) warns.push(S.leftSetup.marked ? `✋ ${S.leftSetup.name}: 没货,设置窗口没关掉。点右上角 × 关掉(问 Discard 就点 Discard),不然别的也续不了` : `✋ ${S.leftSetup.name}: 设置窗口留给你了,还没提交。改好点 Set up,不要就点右上角 × 关掉。关掉前别的也不续`);
     if (S.running && pastCutoff()) warns.push(`已到截止时间 ${S.cutoff}`);
-    if (S.hiddenSince && Date.now() - S.hiddenSince > 60000) warns.push(`页面在后台已 ${Math.round((Date.now() - S.hiddenSince) / 1000)} 秒;建议把 LIVE Manager 放在单独的、不被遮住的窗口`);
+    if (S.hiddenSince && Date.now() - S.hiddenSince > 60000) warns.push(`页面在后台已 ${Math.round((Date.now() - S.hiddenSince) / 1000)} 秒;把它单独放一个窗口,别被挡住`);
     // 最近 5 分钟内的报警(之后还没有新的 ▶ 动作、也没有解除暂停)也显示在这里,免得只响一声就没了;
     // 已经好了的不再挂着:列表/Buy now 的问题上面有实时提示,弹窗关掉了、Giveaway 面板关掉了的跳过
     if (lastPaused && !S.paused) alarmFloor = Date.now();
@@ -8821,7 +8896,7 @@
     if (G.on && S.running && G.coolSince && G.retryAt > now) st += ' · 平台说发得太频繁,等一下再发';
     if (G.failures) st += ` · 连续没发成 ${G.failures} 次`;
     if (G.published) st += ` · 本次已发 ${G.published} 场`;
-    if (!G.list.length) st += ' · 列表还没读到:点「读取列表」,或者自己打开一次 Giveaway 面板';
+    if (!G.list.length) st += ' · 还没读到列表,点「读取列表」';
     // 开头一个小标签说有没有进行中的,后面是说明;Giveaway 名字来自页面,只用 textContent 放进去
     const gst = ui.$('#gwSt');
     const chip = document.createElement('span');
@@ -8882,10 +8957,9 @@
     aTxt(ui.$('#apAll'), zhEn(`今天都批准(共 ${M} 项)`, `Approve All for Today (${M})`));
     { const nb = ui.$('#apNeed'), names = rest.map(x => apLabel(x)), key = JSON.stringify([rest.map(x => x.fp), names]);   // 还没批准的(问题框里正在问的除外)直接列出来,不收起
       if (nb.dataset.key !== key) { nb.dataset.key = key; nb.textContent = ''; rest.forEach((x, i) => { const r = document.createElement('div'); r.className = 'apit'; r.innerHTML = '<span class="dot need"></span><span class="t"></span>'; r.querySelector('.t').textContent = names[i]; r.title = x.desc; nb.appendChild(r); }); } }
-    if (ui.apTipCold !== S.cold.on) {   // 第四轮(H2):开关开着时,「今天都批准」的说明里写上"给没闪购的商品新开闪购"(只在开关变的时候改,免得和英文翻译抢)
+    if (ui.apTipCold !== S.cold.on) {   // 「今天都批准」的说明:开关开着、关着现在是同一句(只在开关变的时候写,免得和英文翻译抢)
       ui.apTipCold = S.cold.on;
-      ui.$('#apAll').title = S.cold.on ? '把上面列的(这组续开数字、给没设轮次的商品点 ⚡ 设上、自动点 Start、见过的弹窗、勾选的 Giveaway)一次批准,到下一个早上 6 点(04:00–05:59 批的到再下一个早上 6 点)'
-        : '把上面列的(这组续开数字、自动点 Start、见过的弹窗、勾选的 Giveaway)一次批准,到下一个早上 6 点(04:00–05:59 批的到再下一个早上 6 点)';
+      ui.$('#apAll').title = '一次批准下面这些。批准后在「详情」里看什么时候失效';
     }
     ui.$('#apNote').textContent = need.length ? `${need.length} 项没批准` : ok.length ? `都批准了 · ${untilText(Math.min(...ok.map(x => x.until)))} 失效` : '';
     const hint = ui.$('#apHint'), acct = acctNow();
@@ -8894,8 +8968,8 @@
     { const open = !ui.$('#apBox').hidden, more = ui.$('#apMore');   // 详情默认收起、不记;读不到账号时那句橙色警告不收起,直接显示在这一行下面
       ui.$('#apHintRow').hidden = !(!acct || open);
       more.setAttribute('aria-expanded', String(open)); aTxt(more, open ? zhEn('收起', 'Hide') : zhEn('详情', 'Details')); }
-    hint.title = acct ? '批准记在当时登录的 TikTok 账号下;换了账号,或者到批准后的下一个早上 6 点(本机时间;04:00–05:59 批的到再下一个早上 6 点),就要重新批准'
-      : '这个标签页读不到登录的 TikTok 账号:在这里批准的不绑账号(读得到账号的标签页第一次用到时会补上)。最好在读得到账号的标签页里批准';
+    hint.title = acct ? '批准只对这个账号有效,换了账号要重新批准'
+      : '这个标签页读不到账号。最好到读得到账号的标签页里批准';
     const tbl = ui.$('#apTbl'), sig = JSON.stringify(plan.map(x => [x.fp, x.ok, x.until, x.asked]));
     if (tbl.dataset.sig === sig) return;
     tbl.dataset.sig = sig;

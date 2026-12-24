@@ -618,6 +618,27 @@ def test_supervise_user_not_found_stops_without_retry(monkeypatch):
     assert state_log[-1][0] == "unavailable"
 
 
+def test_a_component_that_did_not_install_says_where_to_look_in_both_languages(monkeypatch):
+    cs, items_log, state_log, calls = make_source(monkeypatch, [])
+    monkeypatch.setattr(cs_mod.sys, "version_info", (3, 13, 0))
+    monkeypatch.setattr(cs_mod, "worker_available", lambda: False)
+
+    async def scenario():
+        task = asyncio.ensure_future(cs._await_provisioned())
+        ok = await wait_until(lambda: len(state_log) >= 2)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return ok
+
+    assert run(scenario())
+    state, detail = state_log[-1][0], state_log[-1][1]
+    assert state == "unavailable"
+    assert str(detail) == "弹幕组件没装上，稍后自动再试。想自己装，下播后看「记录与系统 > 启动自检」里的「观众弹幕」一项"
+    assert detail.en == ("The comments component isn’t installed. The app will try again later. To install "
+                         "it yourself, see the Comments row in Records and System > Startup Check after the "
+                         "stream.")
+
+
 def test_supervise_login_required_retries_with_session_cookies(monkeypatch):
     """需要登录态时带着浏览器的 sessionid 立刻重起。sessionid 不进命令行（`ps aux` 谁都看得见），
     写进新子进程 stdin 的第一行；匿名那次也写一行 {}，子进程不用干等超时。

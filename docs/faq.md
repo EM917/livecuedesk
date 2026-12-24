@@ -4,8 +4,9 @@
 
 *An entry that sends you to a README section by name, such as "Disk Space", now means [hardware.md](hardware.md#disk-space).*
 
-**A Startup Check row is failing.** Each row carries its remediation step
-directly beneath it, and a failing check also stays in a banner at the top of
+**A Startup Check row is failing.** Each row says what to do directly
+beneath it (on some rows you click a button such as How to Fix to see the
+steps), and a failing check also stays in a banner at the top of
 the window, idle or live, until a later check passes. The most frequent causes
 are an empty `banned_terms.txt` (no alerts can be raised at all) and an
 incompletely downloaded noise-reduction model (delete `models/bd.rnnn` and
@@ -49,7 +50,8 @@ browser can be pinned with `--cookies-browser safari`, or cookies supplied via
 `"cookies_browser_only": "safari"` in `settings.json`; an explicit
 `--cookies-browser` takes precedence over it.
 
-<a id="browser-login"></a>**The Browser Login row of the Startup Check says macOS didn't allow access.** macOS does
+<a id="browser-login"></a>**The Browser Login row of the Startup Check says macOS hasn’t given the app access.** Click
+How to Fix on that row to see the steps. macOS does
 not let other apps read a browser's data directory unless the reading app has
 Full Disk Access. The entry to add is **not** this .app: the app is a launcher
 script that hands over to a Python interpreter, and macOS records the permission
@@ -63,7 +65,7 @@ Settings, which opens System Settings → Privacy & Security → Full Disk Acces
 switch the new entry on, once for each path shown (the list shows the entry as
 `python3.x`, not under the app's name); 3. press ⌘Q to quit the app completely
 and reopen it. The two buttons sit next to steps 1 and 2 on the notice (click
-Show All Steps) and on this row, on a Mac only. They run `open` on the Full
+How to Fix) and on this row, on a Mac only. They run `open` on the Full
 Disk Access page and `open -R` on the interpreter path shown, nothing else: the
 app never changes the setting itself. Only if you start the app from a terminal
 (for example with Start.command), click Show Terminal in Finder and drag
@@ -87,8 +89,8 @@ upgrading a different Python (for example Homebrew pulling in a newer
 `python@3.x` as a dependency) does not change the path. It changes when that
 Python itself is upgraded, moved or removed, or when the environment is
 rebuilt; the row then shows the new one. With an unchanged path, the entry can
-also be in the list with its switch on while the row still says macOS didn't
-allow access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
+also be in the list with its switch on while the row still says macOS hasn’t
+given the app access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
 interpreter, not just this app: any script run with that Python can read
 protected data on this computer, such as Mail, Messages and Safari data. When
 you no longer need the TikTok sign-in from your browser, switch the entry off in
@@ -310,7 +312,7 @@ iCloud-synced Desktop. Started with Start.command from Terminal, the app ran nor
 in Finder or opened from Spotlight, reading that file returned "Operation not permitted", and the
 system log showed, in the same second, a request for Desktop folder access
 (`kTCCServiceSystemPolicyDesktopFolder`) that got an error back, with no prompt on screen. Now the
-app says what it saw instead: "macOS didn’t let the app read the folder it’s in", with the
+app says what it saw instead: "macOS won’t let LiveCueDesk read the folder it’s in", with the
 folder's path and what the system returned. The steps in that dialog: 1. click Open System
 Settings, which opens System Settings → Privacy & Security → Files & Folders, find this app
 (LiveCueDesk) and turn on its switch for that folder (Desktop Folder, Documents Folder or Downloads

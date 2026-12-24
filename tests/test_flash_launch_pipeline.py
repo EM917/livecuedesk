@@ -40,22 +40,16 @@ WATCH = pipeline_flash._LAUNCH_WATCH_SEC   # 起来以后再看这么多秒
 # 浮层里的六句（和 app/pipeline_flash.py 一字不差）
 OPENING = ("正在打开闪购…", "Opening Flash Sale…")
 OPENED = ("闪购已打开。", "Flash Sale is open.")
-ALREADY = ("闪购已经开着，没有再打开一次。刚退出专用 Chrome 的话，等几秒再点。",
-           "Flash Sale is already open. It wasn’t opened again. "
-           "If you just quit the dedicated Chrome, wait a few seconds, then click again.")
-UNREADABLE = ("闪购现在读不到状态，所以没有再打开一次。过几秒再看；一直这样的话，在专用 Chrome 里按 ⌘Q 退出，再点一次。",
-              "Flash Sale’s status can’t be read right now, so it wasn’t opened again. "
-              "Check again in a few seconds. If it stays this way, press ⌘Q in the dedicated Chrome "
-              "to quit it, then click again.")
-SILENT = ("闪购的后台还开着，但没有回应。在专用 Chrome 里按 ⌘Q 退出，等几秒，再点一次「打开闪购助手」。",
-          "Flash Sale’s background process is still open, but it isn’t responding. "
-          "Press ⌘Q in the dedicated Chrome to quit it, wait a few seconds, "
+ALREADY = ("闪购已经开着。刚退出专用 Chrome 的话，等十几秒再点。",
+           "Flash Sale is already open. If you just quit the dedicated Chrome, wait about 15 seconds, then click again.")
+UNREADABLE = ("读不到闪购的状态。过几秒再看，一直这样就在专用 Chrome 里按 ⌘Q 退出，再点一次。",
+              "Can’t read Flash Sale’s status. Check again in a few seconds. If it stays this way, "
+              "press ⌘Q in the dedicated Chrome to quit it, then click again.")
+SILENT = ("闪购没有回应。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「打开闪购助手」。",
+          "Flash Sale isn’t responding. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, "
           "then click Open Flash Sale Helper again.")
-FAILED = ("闪购没能打开，字幕和翻译不受影响。可以再点一次「打开闪购助手」；还是打不开的话，"
-          "先用回退文件夹里的入口单独打开闪购助手。",
-          "Flash Sale didn’t open. Captions and translation aren’t affected. "
-          "Click Open Flash Sale Helper to try again. If it still doesn’t open, "
-          "open Flash Sale Helper on its own from the shortcut in the fallback folder.")
+FAILED = ("闪购没打开，字幕和翻译不受影响。再点一次「打开闪购助手」。",
+          "Flash Sale didn’t open. Captions and translation aren’t affected. Click Open Flash Sale Helper again.")
 
 
 class FakeProc:
@@ -365,7 +359,7 @@ def test_a_launcher_that_exits_while_9334_stays_closed_fails_at_once(rc, tmp_pat
 
 
 def test_a_launcher_that_exits_cleanly_while_9334_stays_closed_is_told_how_to_quit(tmp_path, monkeypatch, capsys):
-    """拉起的进程自己以 0 退出、/status 一直连不上：不说「没能打开」（那一句让人再点一次、用回退入口，这时多半还是
+    """拉起的进程自己以 0 退出、/status 一直连不上：不说「没能打开」（那一句让人再点一次，这时多半还是
     同样的结果），说的是在专用 Chrome 里按 ⌘Q 那一句。再点一次照样会重新拉（进程已经不在了）。"""
     p, t = launching(tmp_path, monkeypatch, [UNREACH], proc=FakeProc(rc=0))
     click(p)

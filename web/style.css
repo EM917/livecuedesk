@@ -498,7 +498,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .alert-new-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
 /* 「另有 N 条 ▾」/「收起 ▴」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
    × 在它左边。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
-   只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条折着、自己带「显示全部步骤 / 收起」时
+   只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条折着、自己带展开开关（「怎么开」或「显示全部步骤」）时
    脚本留着它，下面 `.conditions:not(.has-label):not(.open) .cond-toggle` 不画它，免得像还有东西没展开 */
 .cond-toggle {
   position: absolute; top: 5px; right: 8px; z-index: 2;
@@ -521,7 +521,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.open .cond-first.cond-head.dismissible { padding-right: 120px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
-/* 只有一条、它折着（带「显示全部步骤 / 收起」）时：右边那个箭头不画，那一条里已经有自己的开关；
+/* 只有一条、它折着（带「怎么开」或「显示全部步骤」）时：右边那个箭头不画，那一条里已经有自己的开关；
    有「另有 N 条」或已展开（「收起」）时照旧。条的右内边距也还给正文 */
 .conditions:not(.has-label):not(.open) .cond-toggle { display: none; }
 .conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head { padding-right: 16px; }
@@ -1272,16 +1272,16 @@ body:not(.home) .copyright.noting #app-version {
 .incident-bar { display: contents; }
 /* 文字里的换行照着断（「没有读到 TikTok 登录」那条的完全磁盘访问权限步骤，路径单独一行，I8） */
 .incident > span { white-space: pre-line; }
-/* 超过 3 行的持续提示折着时只露第一行和「显示全部步骤」（web/app.js foldIncident）。按钮用这一条的字色加下划线 */
+/* 超过 3 行的持续提示折着时只露第一行和展开按钮（「怎么开」或「显示全部步骤」）（web/app.js foldIncident）。按钮用这一条的字色加下划线 */
 .incident .banner-more { color: inherit; text-decoration: underline; }
-/* 「我加好了，再查一次」（web/app.js recheckButton）：和「显示全部步骤」同一个样子，接在它后面 */
+/* 「再查一次」（web/app.js recheckButton）：和展开按钮同一个样子，接在它后面 */
 .incident .incident-recheck {
   margin-left: 4px; padding: 0 6px;
   font: inherit; font-size: var(--fs-footnote);
   color: inherit; text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
 .incident .incident-recheck:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
-/* 「完全磁盘访问权限」那几步旁边的按钮（web/app.js drawFdaLines）：同「我加好了，再查一次」的样子，行内接在那一步的字后面 */
+/* 「完全磁盘访问权限」那几步旁边的按钮（web/app.js drawFdaLines）：同「再查一次」的样子，行内接在那一步的字后面 */
 .incident .incident-fda {
   margin-left: 4px; padding: 0 6px;
   font: inherit; font-size: var(--fs-footnote);
@@ -1683,8 +1683,11 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .sc-item .sc-fix { display: block; color: var(--label); margin-top: 2px; white-space: pre-line; }   /* 「完全磁盘访问权限」那几步分行写，路径单独一行（I8） */
 .sc-item .sc-action { display: flex; width: max-content; max-width: 100%; margin-top: 6px; }   /* 「语音识别」一行的「现在下载」：单独一行，跟在说明后面 */
 .sc-item.fail .sc-detail { color: var(--fail); font-weight: 600; }
-.sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「我加好了，再查一次」，在那几步下面 */
+.sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「再查一次」，在那几步下面 */
 .sc-item .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
+.sc-item .sc-more { display: inline-flex; align-items: center; gap: 2px; font-weight: 400; }   /* 「怎么开 / 怎么修」：接在主行后面 */
+.sc-item .sc-more .i { width: 12px; height: 12px; }
+.sc-item .sc-more[aria-expanded="true"] .i { transform: rotate(180deg); }
 
 /* 视觉隐藏但读屏可读：自检提醒/失败项在文字里补一句级别说明（app.js
    renderSelfcheck），色弱/读屏用户不用只靠圆点颜色猜级别 */
@@ -2155,7 +2158,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 #transcript-status:empty { display: none; }
 
 /* ---------- 「记录与系统」：每场回顾 ----------
-   下拉在上、概况一张两列的表、闪购按商品折叠（原生 details）、页脚几句小字。行本身默认收起，永不自动展开 */
+   下拉在上、概况一张两列的表、闪购按商品折叠（原生 details）、页脚的算法说明也收着。行本身默认收起，永不自动展开 */
 #recap-select { width: 100%; }
 .recap-view { margin-top: 12px; }
 .recap-grid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
@@ -2168,6 +2171,8 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .recap-product-sum { flex: none; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .recap-round { margin: 6px 0 0 16px; font-size: var(--fs-footnote); color: var(--label-2); }
 .recap-foot { margin-top: 8px; }
+.recap-how { margin-top: 8px; }
+.recap-how-head { cursor: pointer; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 
 /* ---------- 「每场回顾」里：商品清单 ----------
    概况下面隔一条线：小标题、点之前就看得到的说明、按钮、一行状态、清单。每个商品一块；原话左边一条竖线，下面的小字是当时的译文。

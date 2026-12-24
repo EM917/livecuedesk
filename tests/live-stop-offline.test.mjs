@@ -252,7 +252,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("flash-state").textContent, T2("要处理", "Needs attention"));
     assert.equal(page.el("flash-state").getAttribute("data-tone"), "attn");
     assert.ok(!hidden(page, "flash-approve"));
-    assert.match(page.el("flash-approve").textContent, lang === "en" ? /^2 items are waiting for your approval\./ : /^闪购里有 2 件事在等你批准。/);
+    assert.match(page.el("flash-approve").textContent, lang === "en" ? /^2 items are waiting for your approval\./ : /^有 2 件事等你批准，/);
     assert.ok(!page.el("flash-headline").textContent.includes(page.el("flash-approve").textContent), "主句不重复那一句");
     assert.ok(page.el("conditions").classList.contains("empty"), "不出状态行");
     page.push(Object.assign({ type: "flash_sale" }, calm({ approvals_pending: 0 })));

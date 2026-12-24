@@ -292,7 +292,7 @@ def test_selfcheck_fails_when_ollama_runs_without_the_configured_model(monkeypat
     seven = SimpleNamespace(name="hymt2-7b", inner=SimpleNamespace(model=HYMT2_LARGE))
     c = run(selfcheck.check_translator(SimpleNamespace(translator="hymt2-7b"), seven))
     assert c["level"] == "fail"
-    assert HYMT2_LARGE in c["detail"] and "违禁词报警不受影响" in c["detail"]
+    assert HYMT2_LARGE in c["detail"] and "违禁词报警照常" in c["detail"]
     plain(c["detail"] + c["fix"])
 
     gemma = SimpleNamespace(name="gemma", inner=SimpleNamespace(model="translategemma:4b"))
@@ -1363,8 +1363,8 @@ def test_selfcheck_names_a_rejected_deepl_key(monkeypatch):
     tr._api = api
     c = run(selfcheck._check_deepl(
         SimpleNamespace(translator="deepl", target="zh-CN", source="es"), tr))
-    assert c["level"] == "fail" and "HTTP 403" in c["detail"]
-    assert "已就绪" not in c["detail"] and "重新填写密钥" in c["fix"]
+    assert c["level"] == "fail" and "代码 403" in c["detail"]
+    assert "已就绪" not in c["detail"] and "重填密钥" in c["fix"]
 
 
 def test_deepl_glossary_warning_no_longer_guesses_a_cause(monkeypatch):
@@ -1421,7 +1421,7 @@ def test_selfcheck_asks_the_paid_api_once(monkeypatch, settings_file, cls, env, 
     if status == 404 and cls is ClaudeTranslator:
         assert tr.model in c["detail"]
     elif status != 200:
-        assert "HTTP {}".format(status) in c["detail"]
+        assert "代码 {}".format(status) in c["detail"]
     plain(c["detail"] + c["fix"])
 
 
@@ -1540,7 +1540,7 @@ def test_a_failed_download_replaces_the_progress_with_ollamas_words(ollama, tmp_
     details = [m["detail"] for m in p.server.of("status")]
     assert any("50%" in d for d in details)            # 进度确实显示过
     last = plain(details[-1])
-    assert "下载失败" in last and "file does not exist" in last
+    assert "翻译模型没下成" in last and "file does not exist" in last
     assert "Google 免费接口" in last and "%" not in last
     assert [(r["state"], r["error"]) for r in rows(p.audit, "model_pull")] == [
         ("start", None), ("failed", "pull model manifest: file does not exist")]
@@ -1563,7 +1563,7 @@ def test_a_progress_note_scheduled_just_before_a_failure_does_not_cover_it(
         return p
 
     details = [m["detail"] for m in run(scenario()).server.of("status")]
-    assert "下载失败" in details[-1] and "file does not exist" in details[-1]
+    assert "翻译模型没下成" in details[-1] and "file does not exist" in details[-1]
     assert not [d for d in details if "%" in d]
 
 

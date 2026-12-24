@@ -25,7 +25,7 @@ from app import browser_login as bl
 from app import i18n
 from app import pipeline as pipeline_mod
 from app import resolver, selfcheck
-from app.i18n import CJK, L
+from app.i18n import CJK
 from app.pipeline import Pipeline, browser_only_message
 from tests.helpers import run
 from tests.i18n_rules import EN_CAUSAL, EN_LABELS, ZH_CAUSAL
@@ -362,21 +362,21 @@ def _advice(message):
 
 @pytest.mark.parametrize("login,must_have,must_not_have", [
     ({"chrome": "blocked_by_system", "safari": "blocked_by_system"},
-     ["Chrome：系统拒绝读取；Safari：系统拒绝读取", bl.FDA_OBSERVED + bl.fda_steps()],
+     ["Chrome：系统没给权限；Safari：系统没给权限", bl.fda_steps()],
      [bl.LOGIN_STEPS]),
-    ({"chrome": "not_logged_in"}, ["Chrome：能读取，没有 TikTok 登录 cookie", bl.LOGIN_STEPS],
+    ({"chrome": "not_logged_in"}, ["Chrome：没看到 TikTok 登录", bl.LOGIN_STEPS],
      ["完全磁盘访问权限"]),
-    ({"chrome": "no_tiktok_cookie"}, ["里面没有 tiktok.com 的 cookie", bl.LOGIN_STEPS],
+    ({"chrome": "no_tiktok_cookie"}, ["没有 TikTok 的数据", bl.LOGIN_STEPS],
      ["完全磁盘访问权限"]),
     ({"chrome": "blocked_by_system", "safari": "not_logged_in"},
      [bl.fda_steps(), bl.LOGIN_STEPS], []),
     # 2026-10-29 那一场：借到了 Chrome 的登录，可登录优先那一步要读的 Safari 被系统拒绝读取。以前这里只说借了
     # Chrome、钉着「不带完全磁盘访问权限」；现在留着 Safari 的观察和那几步（browser_login.fda_needed）
     ({"chrome": "ok", "safari": "blocked_by_system"},
-     ["已借用 Chrome 里的 TikTok 登录再试，TikTok 仍然没有给出流地址。", "Safari：系统拒绝读取",
-      bl.FDA_OBSERVED + bl.fda_steps()],
+     ["已借用 Chrome 里的 TikTok 登录再试，TikTok 仍然没有给出流地址。", "Safari：系统没给权限",
+      bl.fda_steps()],
      [bl.LOGIN_STEPS]),
-    ({"chrome": "keychain_wait"}, ["Chrome：读取在限时内没有返回", bl.KEYCHAIN_STEPS], []),
+    ({"chrome": "keychain_wait"}, ["Chrome：没读完", bl.KEYCHAIN_STEPS], []),
     ({"chrome": "error:RuntimeError"}, ["Chrome：读取出错（RuntimeError）"], []),
 ])
 def test_browser_only_message_matches_what_was_observed(login, must_have, must_not_have):
@@ -418,35 +418,34 @@ def _assert_plain_english(text, where):
 
 @pytest.mark.parametrize("login,must_have", [
     ({"chrome": "blocked_by_system", "safari": "blocked_by_system"},
-     ["Looked for a TikTok sign-in in your browsers. Chrome: macOS didn’t allow access; "
-      "Safari: macOS didn’t allow access",
-      "macOS didn’t allow the app to read browser data. Follow these three steps to turn on Full Disk "
-      "Access for Python:\n1. Open System Settings > Privacy & Security > Full Disk Access.",
+     ["Looked for a TikTok sign-in in your browsers. Chrome: macOS hasn’t given access; "
+      "Safari: macOS hasn’t given access",
+      "Turn on Full Disk Access for Python:\n1. Open System Settings > Privacy & Security > Full Disk Access.",
       # 每个路径单独一行（专家审查 I8）；以前是「…(do this for each path): “…”, “…”. The list…」夹在句子里
-      "(do this for each path):\n“/opt/homebrew/bin/python3.14”\n“/opt/anaconda3/bin/python3.13”\n"]),
+      "(do this for each one):\n“/opt/homebrew/bin/python3.14”\n“/opt/anaconda3/bin/python3.13”\n"]),
     ({"chrome": "not_logged_in"},
-     ["Chrome: readable, but no TikTok sign-in cookie", "Sign in to TikTok in Chrome (or Safari)"]),
-    ({"chrome": "no_tiktok_cookie"}, ["Chrome: readable, but no tiktok.com cookies"]),
+     ["Chrome: no TikTok sign-in found", "Sign in to TikTok once in Safari or Chrome."]),
+    ({"chrome": "no_tiktok_cookie"}, ["Chrome: no TikTok data found"]),
     ({"chrome": "blocked_by_system", "safari": "not_logged_in"},
      # 权限范围那句之后另起一行（审查第 1 轮）：接在它后面读起来像是在接着讲权限
-     ["Full Disk Access", "in the same list.\nSign in to TikTok in Chrome (or Safari), then try again.\n"]),
+     ["Full Disk Access", "when you no longer need it.\nSign in to TikTok once in Safari or Chrome.\n"]),
     ({"chrome": "ok", "safari": "blocked_by_system"},
      ["\nTried again with the TikTok sign-in from Chrome. TikTok still didn’t provide a stream URL. "
-      "Looked for a TikTok sign-in in your browsers. Safari: macOS didn’t allow access.\n"
-      "macOS didn’t allow the app to read browser data. ",
-      "(do this for each path):\n“/opt/homebrew/bin/python3.14”\n“/opt/anaconda3/bin/python3.13”\n"]),
+      "Looked for a TikTok sign-in in your browsers. Safari: macOS hasn’t given access.\n"
+      "Turn on Full Disk Access for Python:\n",
+      "(do this for each one):\n“/opt/homebrew/bin/python3.14”\n“/opt/anaconda3/bin/python3.13”\n"]),
     ({"chrome": "keychain_wait"},
      ["Chrome: reading didn’t finish in time", "If a keychain dialog is on screen, click Always Allow"]),
     ({"chrome": "cannot_decrypt", "edge": "cannot_decrypt"},
      ["access to “Chrome Safe Storage”, “Microsoft Edge Safe Storage”"]),
     ({"chrome": "error:RuntimeError"},
-     ["Chrome: error while reading (RuntimeError)", "You can report this message to the developer."]),
+     ["Chrome: error while reading (RuntimeError)", "If this keeps happening, report it to the developer."]),
     # 能读、看不出登没登录：没有对应的步骤，英文收在句号上，不留尾部空格
     ({"chrome": "readable"},
-     ["Looked for a TikTok sign-in in your browsers. Chrome: readable, but couldn’t tell whether "
+     ["Looked for a TikTok sign-in in your browsers. Chrome: couldn’t tell whether "
       "you’re signed in to TikTok."]),
     ({"chrome": "readable", "safari": "readable"},
-     ["Chrome: readable, but couldn’t tell whether you’re signed in to TikTok; Safari: readable"]),
+     ["Chrome: couldn’t tell whether you’re signed in to TikTok; Safari: couldn’t tell"]),
 ])
 def test_browser_only_advice_in_english(monkeypatch, login, must_have):
     """browser_login 这一段自己的英文：没有中文、没有贴标签和猜原因的词、句子之间有空格。
@@ -614,24 +613,22 @@ def test_selfcheck_row_when_the_system_refuses(monkeypatch, tmp_path):
     monkeypatch.delenv("TERM_PROGRAM", raising=False)
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
-    assert "Chrome：系统拒绝读取；Safari：系统拒绝读取" in row["detail"]
     # 编号的三步、路径各占一行，后面是「删掉再做一次第 2 步」和权限范围（专家审查 I8、S2；2026-10-29 缩成三步）；
-    # 自检那一行按换行显示（.sc-fix pre-line）。macOS 上第 1、2 步按那几步旁边的按钮写（「打开完全磁盘访问设置」
-    # 「在访达里选中 Python」），fda 记着按钮跟在哪两行后面
+    # 自检那一行按换行显示（.sc-fix pre-line），收在「怎么开」后面。macOS 上第 1、2 步按那几步旁边的按钮写
+    # （「打开完全磁盘访问设置」「在访达里选中 Python」），fda 记着按钮跟在哪两行后面
+    assert row["detail"] == "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。"
+    assert row["fix_label"] == "怎么开"
     assert row["fix"] == (
-        "系统不允许本程序读取浏览器数据。照下面三步给 Python 打开「完全磁盘访问权限」：\n"
-        "1. 点「打开完全磁盘访问设置」，会打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n"
-        "2. 点「在访达里选中 Python」，把访达里选中的文件拖进那一页的列表，再把它的开关打开"
-        "（每个路径各做一遍）。要加的文件：\n「/opt/homebrew/Cellar/python@3.14/3.14.7/bin/python3.14」\n"
-        "「/opt/anaconda3/bin/python3.13」\n列表里显示的名字是 python3.14、python3.13，不是本程序的名字。\n"
-        "3. 按 ⌘Q 完全退出本程序，再打开它。\n"
-        "列表里已经有它、开关也开着还是这样：选中它点「−」删掉，再做一次第 2 步。\n"
-        "这项权限给的是 Python 解释器，不只是本程序：用它运行的任何脚本都能读取这台电脑上受保护的数据。"
-        "不再需要借用浏览器里的 TikTok 登录时，可以回到同一个列表把它的开关关掉。")
+        "1. 点「打开完全磁盘访问设置」。\n"
+        "2. 点「在访达里选中 Python」，把选中的文件拖进列表，打开它的开关（每个都做一遍）。\n"
+        "「/opt/homebrew/Cellar/python@3.14/3.14.7/bin/python3.14」\n"
+        "「/opt/anaconda3/bin/python3.13」\n列表里它叫 python3.14、python3.13。\n"
+        "3. 按 ⌘Q 退出 LiveCueDesk，再打开。\n"
+        "加过了、开关也开着还不行，就在列表里选中它，点「−」删掉，重做第 2 步。\n"
+        "这个权限给的是 Python，用它跑的别的脚本也能读这台电脑上受保护的数据。不用了就把开关关掉。")
     assert row["fda"] == {
-        "settings": "1. 点「打开完全磁盘访问设置」，会打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-        "python": "2. 点「在访达里选中 Python」，把访达里选中的文件拖进那一页的列表，再把它的开关打开"
-                  "（每个路径各做一遍）。要加的文件："}
+        "settings": "1. 点「打开完全磁盘访问设置」。",
+        "python": "2. 点「在访达里选中 Python」，把选中的文件拖进列表，打开它的开关（每个都做一遍）。"}
     _assert_plain(row, calls)
 
 
@@ -641,9 +638,10 @@ def test_selfcheck_row_when_readable_but_not_logged_in(monkeypatch, tmp_path):
     _safari_file(home, [(".example.com", "sessionid")])
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
-    assert "Chrome：能读取，没有 TikTok 登录 cookie" in row["detail"]
-    assert "Safari：能读取，里面没有 tiktok.com 的 cookie" in row["detail"]
-    assert row["fix"] == "在 Chrome（或 Safari）里登录 TikTok 后再试。"
+    assert "Chrome：没看到 TikTok 登录" in row["detail"]
+    assert "Safari：没有 TikTok 的数据" in row["detail"]
+    assert row["fix"] == "在 Safari 或 Chrome 里登录一次 TikTok。"
+    assert "fix_label" not in row
     _assert_plain(row, calls)
 
 
@@ -653,7 +651,7 @@ def test_selfcheck_row_is_ok_when_one_browser_shows_a_login(monkeypatch, tmp_pat
     _safari_file(home, [(".example.com", "a"), (".tiktok.com", "sid_guard")])
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "ok"
-    assert row["detail"] == "Chrome：系统拒绝读取；Safari：读到了 TikTok 登录"
+    assert row["detail"] == "Chrome：系统没给权限；Safari：读到了 TikTok 登录"
     _assert_plain(row, calls)
 
 
@@ -690,23 +688,20 @@ def test_selfcheck_row_warns_when_the_first_step_cannot_read_safari(monkeypatch,
     calls = _first_step_refused(monkeypatch, tmp_path)
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
-    assert row["detail"] == (
-        "Chrome：读到了 TikTok 登录；Safari：系统拒绝读取。解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录，"
-        "读不了就跳过这一步（只有 TikTok 要求登录才给流地址的直播间用得到，其余直播间不受影响）")
+    assert row["detail"] == "读不到 Safari，系统没给权限。Chrome 里的登录读到了。只有要登录才能看的直播间用得到。"
+    assert row["fix_label"] == "怎么开"
     # 能照做的只有授权那几步：Chrome 已经读到登录，「在 Chrome（或 Safari）里登录」不相干。
     # 这里是 macOS（browser_login_state 传 buttons=bl.fda_buttons_here()），那几步按按钮写、带 fda（#165）
-    assert row["fix"] == bl.FDA_OBSERVED + bl.fda_steps(buttons=True)
+    assert row["fix"] == bl.fda_steps(buttons=True)
     assert bl.LOGIN_STEPS not in row["fix"]
     assert row["recheck"] is True
     assert row["fda"] == bl.fda_button_lines()
     assert selfcheck.summarize([row]) == {"total": 1, "fail": 0, "warn": 1, "ok": 0}
     _assert_plain(row, calls)
     en = i18n.render(row, i18n.EN)
-    assert en["detail"] == (
-        "Chrome: found a TikTok sign-in; Safari: macOS didn’t allow access. When looking up the stream URL, the app "
-        "first reads the TikTok sign-in from Safari only and skips that step when it can’t read it. Only live "
-        "streams where TikTok provides the stream URL only to signed-in viewers need this. Other live streams "
-        "aren’t affected.")
+    assert en["detail"] == ("Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. "
+                            "Only streams that need a sign-in use this.")
+    assert en["fix_label"] == "How to Fix"
     for pattern, arm in ((EN_LABELS, en["detail"]), (EN_CAUSAL, en["detail"]), (ZH_CAUSAL, row["detail"])):
         assert not pattern.search(arm), (pattern.search(arm).group(), arm)
 
@@ -716,10 +711,10 @@ def test_the_steps_skip_the_sign_in_line_when_another_browser_has_one():
     登录」是给一个登录都没读到的时候的。"""
     row = selfcheck._browser_login_row({"safari": bl.BLOCKED, "chrome": bl.OK, "firefox": bl.NOT_LOGGED_IN})
     assert row["level"] == "warn" and row["recheck"] is True
-    assert row["fix"] == bl.FDA_OBSERVED + bl.fda_steps()
-    # 照旧列出每个浏览器看到了什么
-    assert row["detail"].startswith(bl.observed_text(
-        {"safari": bl.BLOCKED, "chrome": bl.OK, "firefox": bl.NOT_LOGGED_IN}) + "。")
+    assert row["fix"] == bl.fda_steps()
+    # 只说被拒的那个和读到了登录的那个
+    assert row["detail"] == "读不到 safari，系统没给权限。chrome 里的登录读到了。只有要登录才能看的直播间用得到。".replace(
+        "safari", bl.label("safari")).replace("chrome", bl.label("chrome"))
 
 
 @pytest.mark.parametrize("named", ["setting", "flag"])
@@ -735,7 +730,7 @@ def test_a_named_browser_is_the_only_one_the_first_step_reads(monkeypatch, tmp_p
     else:
         row = run(selfcheck.check_browser_login("chrome"))
     assert row["level"] == "ok" and "recheck" not in row
-    assert row["detail"] == "Chrome：读到了 TikTok 登录；Safari：系统拒绝读取"
+    assert row["detail"] == "Chrome：读到了 TikTok 登录；Safari：系统没给权限"
 
 
 def test_without_the_first_step_a_refused_safari_is_not_a_warning(monkeypatch, tmp_path):
@@ -782,7 +777,7 @@ def test_selfcheck_row_without_browser_data(monkeypatch, tmp_path):
     _home_dir, calls = _selfcheck_env(monkeypatch, tmp_path)
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
-    assert "Chrome：没有找到它的 cookie 数据；Safari：没有找到它的 cookie 数据" in row["detail"]
+    assert "Chrome：没找到它的数据；Safari：没找到它的数据" in row["detail"]
     assert row["fix"] == bl.LOGIN_STEPS
     _assert_plain(row, calls)
 
@@ -800,7 +795,8 @@ def test_selfcheck_unparseable_safari_file_is_only_readable(monkeypatch, tmp_pat
     _safari_file(home, []).write_bytes(b"not a cookie file " + SENTINEL.encode())
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
-    assert "Safari：能读取，没能看出有没有登录 TikTok" in row["detail"]
+    assert "Safari：看不出有没有登录 TikTok" in row["detail"]
+    assert row["fix"] == "去 Safari 看一下有没有登录 TikTok。"
     _assert_plain(row, calls)
 
 
@@ -828,9 +824,9 @@ def test_names_in_the_store_but_nothing_decrypted_is_cannot_decrypt(monkeypatch,
     assert bl.probe("chrome") == "ok"          # 只看名字的自检和它不再互相矛盾
 
     message = browser_only_message(3, {"chrome": "cannot_decrypt"})
-    assert "Chrome：能读取，cookie 的值没能解开" in message
+    assert "Chrome：登录没能解开" in message
     assert "「Chrome Safe Storage」" in message and "始终允许" in message
-    assert "没有 tiktok.com 的 cookie" not in message
+    assert "没有 TikTok 的数据" not in message
     assert bl.LOGIN_STEPS not in message and "完全磁盘访问权限" not in message
     assert not any(word in _advice(message) for word in GUESSED_LABELS)
 
@@ -1036,17 +1032,19 @@ def test_fda_steps_name_the_interpreter_paths_not_the_bundle():
     for path in paths:
         assert "「{}」".format(path) in text
     assert "python3.14、python3.13" in text and "⌘⇧G" in text
-    assert "完全磁盘访问权限" in text and "按 ⌘Q 完全退出本程序，再打开它。" in text
-    assert "LiveCueDesk" not in text and "LiveCueDesk" not in text
+    assert "完全磁盘访问权限" in text and "按 ⌘Q 退出 LiveCueDesk，再打开。" in text
+    assert "TikTok Live Translator" not in text
+    # 第 3 步的「退出 LiveCueDesk」之外，哪一行都不许叫人把 LiveCueDesk 加进列表
+    assert "LiveCueDesk" not in str(text).replace(str(bl.quit_step(False)), "")
     assert not any(word in text for word in GUESSED_LABELS)
 
 
-_ZH_STEPS = ["照下面三步给 Python 打开「完全磁盘访问权限」：", "1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-             "2. 点「+」，在选文件的窗口里按 ⌘⇧G，粘贴下面的路径后回车、点「打开」，再把它的开关打开（每个路径各做一遍）："]
-_EN_STEPS = ["Follow these three steps to turn on Full Disk Access for Python:",
+_ZH_STEPS = ["给 Python 打开「完全磁盘访问权限」：", "1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
+             "2. 点「+」，按 ⌘⇧G，粘贴下面的路径，回车，点「打开」，再打开它的开关（每个都做一遍）："]
+_EN_STEPS = ["Turn on Full Disk Access for Python:",
              "1. Open System Settings > Privacy & Security > Full Disk Access.",
-             "2. Click +. In the file window, press ⌘⇧G, paste the path below, press Return, click Open, and turn on "
-             "its switch (do this for each path):"]
+             "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch "
+             "(do this for each one):"]
 
 
 @pytest.mark.parametrize("terminal", [False, True], ids=["app", "terminal"])
@@ -1054,13 +1052,13 @@ _EN_STEPS = ["Follow these three steps to turn on Full Disk Access for Python:",
 def test_fda_steps_are_three_numbered_steps(lang, terminal):
     """2026-10-29：以前是一整段长文（系统设置路径、+、⌘⇧G、粘贴、回车、打开、开关、列表里的名字、删掉再加、
     Start.command 要加「终端」、完全退出重开、权限范围），新 Mac 上照着做不下来。现在头一句、编号的三步各占一行，
-    路径单独一行；后面两行是「删掉再做一次第 2 步」和权限范围（D6，一字不改）。"""
+    路径单独一行；后面两行是「删掉再做一次第 2 步」和权限范围（D6；机主 12-23 改成短句）。"""
     lines = i18n.render(bl.fda_steps(_SPACED, terminal=terminal), lang).split("\n")
     want = _ZH_STEPS if lang == "zh" else _EN_STEPS
     assert lines[:3] == want, lines
     assert [path_line(line, _SPACED) for line in lines[3:5]] == _SPACED
-    assert lines[5].startswith("列表里显示的名字是 python3.14、python3.13，不是本程序的名字。" if lang == "zh"
-                               else "The list shows python3.14, python3.13, not the app’s name."), lines[5]
+    assert lines[5].startswith("列表里它叫 python3.14、python3.13。" if lang == "zh"
+                               else "In the list it’s called python3.14, python3.13."), lines[5]
     assert lines[6].startswith("3. "), lines[6]
     assert lines[7] == (_ZH_REMOVE if lang == "zh" else _EN_REMOVE)
     assert lines[8] == (_ZH_SCOPE if lang == "zh" else _EN_SCOPE)
@@ -1081,16 +1079,15 @@ def test_terminal_is_only_mentioned_to_those_who_started_from_a_terminal(lang):
         assert word not in app_text, word
     assert bl.TERMINAL_APP in term_text and "Start.command" in term_text
     if lang == "zh":
-        assert "3. 按 ⌘Q 完全退出本程序，再打开它。" in app_text.split("\n")
-        assert "本程序是从终端启动的：「终端」也照这样加进去，按 ⌘⇧G 时粘贴「{}」。".format(bl.TERMINAL_APP) in term_text
-        assert ("3. 完全退出本程序，再从终端启动它（比如双击 Start.command）；系统要「终端」退出并重新打开时，照做。"
+        assert "3. 按 ⌘Q 退出 LiveCueDesk，再打开。" in app_text.split("\n")
+        assert "「终端」也这样加，路径是「{}」。".format(bl.TERMINAL_APP) in term_text
+        assert ("3. 退出 LiveCueDesk，再从终端打开（比如双击 Start.command）。系统要重开「终端」就照做。"
                 in term_text.split("\n"))
     else:
-        assert "3. Press ⌘Q to quit the app completely, then open it again." in app_text.split("\n")
-        assert ("The app was started from a terminal. Add Terminal the same way: after ⌘⇧G, paste “{}”."
-                .format(bl.TERMINAL_APP)) in term_text
-        assert ("3. Quit the app completely, then start it from a terminal again (for example, with Start.command). "
-                "If macOS asks to quit and reopen Terminal, do that.") in term_text.split("\n")
+        assert "3. Press ⌘Q to quit LiveCueDesk, then open it again." in app_text.split("\n")
+        assert "Add Terminal the same way. Its path is “{}”.".format(bl.TERMINAL_APP) in term_text
+        assert ("3. Quit LiveCueDesk, then start it from a terminal again (for example, with Start.command). "
+                "If macOS asks to reopen Terminal, do that.") in term_text.split("\n")
     # 「终端」的路径夹在句子里，不单独成行：页面只把 status.paths 里的解释器路径换成可复制的代码行
     assert not any(path_line(line, [bl.TERMINAL_APP]) for line in term_text.split("\n"))
 
@@ -1112,22 +1109,22 @@ def test_started_from_terminal_reads_the_environment(monkeypatch):
 def test_blocked_message_and_selfcheck_row_use_the_runtime_paths(monkeypatch, tmp_path):
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: ["/opt/x/bin/python3.12"])
     message = browser_only_message(3, {"chrome": "blocked_by_system"})
-    assert "「/opt/x/bin/python3.12」" in message and "LiveCueDesk" not in message
+    assert "「/opt/x/bin/python3.12」" in message and "TikTok Live Translator" not in message
+    assert "LiveCueDesk" not in str(message).replace(str(bl.quit_step()), "")
     row = selfcheck._browser_login_row({"chrome": "blocked_by_system"})
-    assert "「/opt/x/bin/python3.12」" in row["fix"] and "LiveCueDesk" not in row["fix"]
+    assert "「/opt/x/bin/python3.12」" in row["fix"] and "TikTok Live Translator" not in row["fix"]
+    assert "LiveCueDesk" not in str(row["fix"]).replace(str(bl.quit_step()), "")
 
 
 # ---- 专家审查 I8、S2、U10：步骤分行、路径单独一行、删掉再加、权限范围、4003110 那句单独在第一行 ----
 
 _SPACED = ["/opt/homebrew/bin/python3.14", "/Users/demo user/miniconda3/bin/python3.13"]
-_ZH_REMOVE = "列表里已经有它、开关也开着还是这样：选中它点「−」删掉，再做一次第 2 步。"
-_EN_REMOVE = ("If it’s already in the list with its switch on and you still see this, select it, click −, and do "
+_ZH_REMOVE = "加过了、开关也开着还不行，就在列表里选中它，点「−」删掉，重做第 2 步。"
+_EN_REMOVE = ("If it’s already in the list with its switch on and this still shows, select it, click −, and do "
               "step 2 again.")
-_ZH_SCOPE = ("这项权限给的是 Python 解释器，不只是本程序：用它运行的任何脚本都能读取这台电脑上受保护的数据。"
-             "不再需要借用浏览器里的 TikTok 登录时，可以回到同一个列表把它的开关关掉。")
-_EN_SCOPE = ("This permission goes to the Python interpreter, not just this app, so any script it runs can "
-             "read protected data on this computer. When you no longer need the TikTok sign-in from your "
-             "browser, you can turn its switch off in the same list.")
+_ZH_SCOPE = "这个权限给的是 Python，用它跑的别的脚本也能读这台电脑上受保护的数据。不用了就把开关关掉。"
+_EN_SCOPE = ("This gives access to Python, so any script it runs can read protected data on this computer. "
+             "Turn the switch off when you no longer need it.")
 
 
 @pytest.mark.parametrize("lang,quote", [("zh", "「{}」"), ("en", "“{}”")])
@@ -1218,7 +1215,7 @@ def test_the_paths_on_their_own_lines_are_the_paths_the_status_carries(monkeypat
 
 # ---- 审查第 1 轮：权限范围那句后面不再接别的事 -------------------------------------------------------------
 
-_LOGIN = {"zh": "在 Chrome（或 Safari）里登录 TikTok 后再试。", "en": "Sign in to TikTok in Chrome (or Safari), then try again."}
+_LOGIN = {"zh": "在 Safari 或 Chrome 里登录一次 TikTok。", "en": "Sign in to TikTok once in Safari or Chrome."}
 _FLV = {"zh": "想现在就看：", "en": "To watch now,"}
 
 
@@ -1248,14 +1245,10 @@ def test_each_step_after_the_permission_scope_starts_a_line(monkeypatch, login, 
     assert i18n.render(bl.steps_text(login), lang).endswith(scope + (("" if lang == "zh" else " ") + nxt if nxt else ""))
 
 
-_ZH_HEAD = "解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：系统拒绝读取。"
-_EN_HEAD = ("When looking up the stream URL, the app first reads the TikTok sign-in from Safari only. "
-            "Safari: macOS didn’t allow access.")
-_ZH_IMPACT_TAIL = ("有的直播间 TikTok 只把流地址给已登录的观众，这一步读到登录之前，这类直播间可能解析不出流地址；"
-                   "其余直播间照常监听，监听不会因此停下。读到登录后这条提示自动消失。")
-_EN_IMPACT_TAIL = ("For some live streams, TikTok provides the stream URL only to signed-in viewers, so those "
-                   "live streams may not get a stream URL until this step finds a sign-in. Other live streams "
-                   "are monitored as usual. This notice disappears once a sign-in is found.")
+_ZH_HEAD = "读不到 Safari 里的 TikTok 登录，系统没给权限。"
+_EN_HEAD = "Can’t read your TikTok sign-in from Safari. macOS hasn’t given the app access."
+_ZH_IMPACT = "要登录才能看的直播间可能连不上，别的照常。"
+_EN_IMPACT = "Streams that need a sign-in may not connect. Other streams work as usual."
 
 
 @pytest.mark.parametrize("login", [
@@ -1264,61 +1257,63 @@ _EN_IMPACT_TAIL = ("For some live streams, TikTok provides the stream URL only t
 ])
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_no_login_notice_with_the_fda_steps_is_split_into_lines(monkeypatch, login, lang):
-    """「没有读到 TikTok 登录」那条持续提示带完全磁盘访问权限那几步时：第一行是登录优先那一步看到了什么、加上授权那几步
-    的头一句（页面折叠时只露这一行，web/app.js foldIncident；2026-10-29 以前第一行的动作是「请在 Safari 里登录」，Safari
-    读不了时照做是白忙）；那几步原样连在一起、权限范围单独一行；影响哪类直播间和「自动消失」在最后单独一行，不接在
-    权限范围后面。不再指向自检「浏览器登录态」那一行：步骤就在这条提示里，直播中首页隐藏着、那一行看不见。"""
+    """「读不到 TikTok 登录」那条持续提示带完全磁盘访问权限那几步时：第一行只说读不到哪个浏览器、系统没给权限（页面
+    折叠时只露这一行，web/app.js foldIncident）；第二行是影响哪类直播间；下面是那几步，原样连在一起、权限范围单独
+    一行，钥匙串那一步在它后面另起一行。不指向自检「浏览器登录态」那一行：步骤就在这条提示里。"""
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: list(_SPACED))
     text = bl.no_login_notice(login)
     rendered = i18n.render(text, lang)
     lines = rendered.split("\n")
-    steps = i18n.render(bl.fda_steps(), lang)
-    sep = "" if lang == "zh" else " "
-    assert lines[0] == i18n.render(bl._first_step_head(login), lang) + sep + steps.split("\n")[0], lines[0]
-    if list(login) == ["safari"]:
-        assert lines[0].startswith(_ZH_HEAD if lang == "zh" else _EN_HEAD), lines[0]
-    assert steps in rendered
-    assert i18n.render(bl.SAFARI_LOGIN_STEPS, lang) not in rendered
-    for gone in ("自检", "浏览器登录态", "Startup Check", "Browser Login", "程序没有读到浏览器里的 TikTok 登录",
-                 "didn’t find a TikTok sign-in in your browsers"):
-        assert gone not in rendered, gone
+    steps = i18n.render(bl.fda_steps(), lang).split("\n")
+    assert lines[0] == (_ZH_HEAD if lang == "zh" else _EN_HEAD), lines[0]
+    assert lines[1] == (_ZH_IMPACT if lang == "zh" else _EN_IMPACT), lines[1]
+    tail = [i18n.render(bl.KEYCHAIN_STEPS, lang)] if "keychain_wait" in login.values() else []
+    assert lines[2:] == steps + tail, lines
     scope = _ZH_SCOPE if lang == "zh" else _EN_SCOPE
-    assert scope in lines, lines
-    assert lines[-1] == (_ZH_IMPACT_TAIL if lang == "zh" else _EN_IMPACT_TAIL), lines[-1]
-    if "keychain_wait" in login.values():
-        assert lines[-2] == i18n.render(bl.KEYCHAIN_STEPS, lang)
-    else:
-        assert lines[-2] == scope
+    assert steps[-1] == scope, steps
+    for gone in ("自检", "浏览器登录态", "Startup Check", "Browser Login", "自动消失", "disappears"):
+        assert gone not in rendered, gone
     assert all(line == line.strip() and line for line in lines), lines
     if lang == "en":
         _assert_plain_english(rendered, login)
     else:
-        assert not ZH_CAUSAL.search(str(text)) or "可能解析不出" in str(text)
+        assert not ZH_CAUSAL.search(str(text))
 
 
-@pytest.mark.parametrize("login,steps", [
-    ({"safari": "not_logged_in"}, [bl.SAFARI_LOGIN_STEPS]),
-    ({"safari": "no_tiktok_cookie"}, [bl.SAFARI_LOGIN_STEPS]),
-    ({"safari": "no_browser_data"}, [bl.SAFARI_LOGIN_STEPS]),
-    ({"chrome": "keychain_wait"}, [bl.KEYCHAIN_STEPS]),
+@pytest.mark.parametrize("login,zh,en", [
+    ({"safari": "not_logged_in"}, "Safari 里没有 TikTok 登录，去登录一下。" + _ZH_IMPACT,
+     "No TikTok sign-in found in Safari. Sign in there. " + _EN_IMPACT),
+    ({"safari": "no_tiktok_cookie"}, "Safari 里没有 TikTok 登录，去登录一下。" + _ZH_IMPACT,
+     "No TikTok sign-in found in Safari. Sign in there. " + _EN_IMPACT),
+    ({"safari": "no_browser_data"}, "没找到 Safari 的登录数据，去那里登录一下 TikTok。" + _ZH_IMPACT,
+     "No sign-in data found for Safari. Sign in to TikTok there. " + _EN_IMPACT),
+    ({"chrome": "readable"}, "看不出 Chrome 里有没有登录 TikTok，没登录就去登录一下。" + _ZH_IMPACT,
+     "The app couldn’t tell whether you’re signed in to TikTok in Chrome. If you aren’t, sign in there. "
+     + _EN_IMPACT),
+    ({"chrome": "keychain_wait"},
+     "读 Chrome 里的 TikTok 登录，没等到结果。" + _ZH_IMPACT + "屏幕上有「钥匙串」框的话，点「始终允许」再试。",
+     "Reading the TikTok sign-in from Chrome didn’t finish in time. " + _EN_IMPACT
+     + " If a keychain dialog is on screen, click Always Allow, then try again."),
+    ({"chrome": "cannot_decrypt"},
+     "Chrome 里的 TikTok 登录没能解开。" + _ZH_IMPACT
+     + "再点一次「开始翻译」，弹出「钥匙串」框（要访问「Chrome Safe Storage」）时，输入这台电脑的密码，点「始终允许」。",
+     "The TikTok sign-in from Chrome couldn’t be decrypted. " + _EN_IMPACT
+     + " Click Start again. If a keychain dialog asks for access to “Chrome Safe Storage”, enter this "
+       "computer’s password and click Always Allow."),
+    ({"chrome": "error:OSError"}, "读 Chrome 里的 TikTok 登录时出错（OSError）。" + _ZH_IMPACT,
+     "Error while reading the TikTok sign-in from Chrome (OSError). " + _EN_IMPACT),
+    ({}, "没找到能读登录的浏览器。" + _ZH_IMPACT, "No browser found to read a sign-in from. " + _EN_IMPACT),
     ({"chrome": "no_tiktok_cookie", "safari": "keychain_wait"},
-     [L("请在 Chrome 里登录 TikTok。", "Sign in to TikTok in Chrome."), bl.KEYCHAIN_STEPS]),
+     "Chrome 里没有 TikTok 登录，去登录一下。读 Safari 里的 TikTok 登录，没等到结果。" + _ZH_IMPACT
+     + "屏幕上有「钥匙串」框的话，点「始终允许」再试。",
+     "No TikTok sign-in found in Chrome. Sign in there. Reading the TikTok sign-in from Safari didn’t finish "
+     "in time. " + _EN_IMPACT + " If a keychain dialog is on screen, click Always Allow, then try again."),
 ])
-def test_no_login_notice_without_the_fda_steps_stays_one_paragraph(login, steps):
-    """没有完全磁盘访问权限那几步的那几种照旧一段话（页面上不折叠）。「请在 Safari 里登录」只在登录优先那一步读得到、
-    里面没有登录时出现；中控点名了别的浏览器时，叫人去那个浏览器里登录。"""
+def test_no_login_notice_without_the_fda_steps_stays_one_paragraph(login, zh, en):
+    """没有完全磁盘访问权限那几步的那几种是一段话（页面上不折叠）：一种观察一句，影响接在后面。"""
     text = bl.no_login_notice(login)
-    for lang in ("zh", "en"):
-        rendered = i18n.render(text, lang)
-        assert "\n" not in rendered
-    assert str(text).endswith("其余直播间照常监听，监听不会因此停下。" + "".join(steps)
-                              + "读到登录后这条提示自动消失。"), str(text)
-    en = i18n.render(text, "en")
-    assert en.endswith(" Other live streams are monitored as usual. "
-                       + " ".join(i18n.render(step, "en") for step in steps)
-                       + " This notice disappears once a sign-in is found."), en
-    if bl.SAFARI_LOGIN_STEPS not in steps:
-        assert bl.SAFARI_LOGIN_STEPS not in text
+    assert str(text) == zh, str(text)
+    assert i18n.render(text, "en") == en, i18n.render(text, "en")
 
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
@@ -1328,16 +1323,30 @@ def test_no_login_notice_says_what_later_steps_borrowed(monkeypatch, lang):
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: ["/opt/x/bin/python3.13"])
     login = {"safari": bl.BLOCKED}
     seen = {"safari": bl.BLOCKED, "chrome": bl.OK, "edge": bl.NOT_LOGGED_IN}
-    first = i18n.render(bl.no_login_notice(login, seen), lang).split("\n")[0]
-    borrowed = ("同一次解析里，后面几步借用了 Chrome 里的 TikTok 登录。" if lang == "zh"
-                else "Later steps of the same lookup used the TikTok sign-in from Chrome.")
-    head = _ZH_HEAD if lang == "zh" else _EN_HEAD
-    assert first.startswith(head + ("" if lang == "zh" else " ") + borrowed), first
+    lines = i18n.render(bl.no_login_notice(login, seen), lang).split("\n")
+    borrowed = ("这次用了 Chrome 里的 TikTok 登录。" if lang == "zh"
+                else "This time the app used the TikTok sign-in from Chrome.")
+    assert lines[:3] == [_ZH_HEAD if lang == "zh" else _EN_HEAD, _ZH_IMPACT if lang == "zh" else _EN_IMPACT,
+                         borrowed], lines
+    first = "\n".join(lines)
     assert "Edge" not in first
     assert borrowed not in i18n.render(bl.no_login_notice(login, {"safari": bl.BLOCKED}), lang)
     assert i18n.render(bl.no_login_notice(login, None), lang) == i18n.render(bl.no_login_notice(login), lang)
     readable = i18n.render(bl.no_login_notice({"safari": bl.NOT_LOGGED_IN}, {"chrome": bl.OK}), lang)
-    assert borrowed in readable and "\n" not in readable
+    assert readable == (
+        "Safari 里没有 TikTok 登录，去登录一下。这次用了 Chrome 里的 TikTok 登录。要登录才能看的直播间可能连不上，别的照常。"
+        if lang == "zh" else
+        "No TikTok sign-in found in Safari. Sign in there. This time the app used the TikTok sign-in from Chrome. "
+        "Streams that need a sign-in may not connect. Other streams work as usual.")
+    # 钥匙串那一步排在最后：看到了什么、这次用了谁的、影响、办法
+    waited = i18n.render(bl.no_login_notice({"chrome": bl.KEYCHAIN_WAIT}, {"edge": bl.OK}), lang)
+    assert waited == (
+        "读 Chrome 里的 TikTok 登录，没等到结果。这次用了 Edge 里的 TikTok 登录。要登录才能看的直播间可能连不上，"
+        "别的照常。" + i18n.render(bl.KEYCHAIN_STEPS, lang)
+        if lang == "zh" else
+        "Reading the TikTok sign-in from Chrome didn’t finish in time. This time the app used the TikTok sign-in "
+        "from Edge. Streams that need a sign-in may not connect. Other streams work as usual. "
+        + i18n.render(bl.KEYCHAIN_STEPS, lang))
     if lang == "en":
         _assert_plain_english(first, seen)
 

@@ -39,15 +39,23 @@ def test_the_phone_viewing_card_says_in_english_that_the_link_is_a_password():
 
 
 def test_the_key_note_stays_on_the_card_whatever_else_the_card_says():
-    # 没读到局域网地址、二维码没画出来、地址变了：这几种开着的状态都不能漏掉钥匙那一句
-    cases = [dict(_ON, url=None, ip=None, ips=[]),
-             dict(_ON, qr_ok=False),
-             dict(_ON, ips=["192.168.1.23", "10.0.0.5"]),
+    # 二维码没画出来（要手动输地址）、有好几个地址、地址变了：这几种开着、有链接的状态都不能漏掉钥匙那一句
+    lines = _lines(**dict(_ON, qr_ok=False))
+    assert lines == [i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.EN), KEY_NOTE_EN], lines
+    # 没读到局域网地址：页面上没有链接，只给这一句，不带钥匙那句
+    assert _lines(**dict(_ON, url=None, ip=None, ips=[])) == [i18n.render(viewer_mod.NOTE_NO_IP, i18n.EN)]
+    cases = [dict(_ON, ips=["192.168.1.23", "10.0.0.5"]),
              dict(_ON, ip_changed=("192.168.1.22", "192.168.1.23"))]
     for case in cases:
         lines = _lines(**case)
         assert len(lines) >= 4, (case, lines)
         assert KEY_NOTE_EN in lines, (case, lines)
+
+
+def test_the_no_qr_line_reads_word_for_word_in_both_languages():
+    assert i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.ZH) == "二维码没出来，在手机浏览器里输入上面的地址。"
+    assert i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.EN) == (
+        "Couldn’t create the QR code. Type the address above into the phone’s browser.")
 
 
 def test_the_off_card_says_in_english_that_phones_can_only_view():
@@ -60,23 +68,23 @@ def test_the_off_card_says_in_english_that_phones_can_only_view():
 
 
 # ---- 闪购的四条持续提示（app/pipeline_flash_remind.py 的 _flash_remind_text） -----------------
-# 先说对直播的影响：没续开就是少卖，所以「闪购不会再自动续上 / Flash Sales won’t renew …」那半句是保护的重点。
+# 先说对直播的影响：没续开就是少卖，所以「不会再自动续上 / nothing renews …」那半句是保护的重点。
 # 原来只有中文子串被测试查过（tests/test_pipeline_flash_remind.py），英文没人渲染过。
 # 钟点：st 里没有停止时刻时写 --:--，不受时区影响。
 REMIND_ZH = {
-    STOPPED_INCIDENT: "闪购在 --:-- 自己停了，闪购不会再自动续上。要继续，点顶栏的「闪购」，再点「开始」。",
-    GONE_INCIDENT: "闪购没有回应，闪购不会再自动续上。请检查专用 Chrome 和闪购是否还开着。",
-    FAILING_INCIDENT: "闪购连续失败太多次，已暂停，闪购不会再自动续上。请去专用 Chrome 里看一眼闪购的面板。",
-    DIALOG_INCIDENT: "专用 Chrome 里弹出了确认框，处理之前闪购不会续开。请核对后点确定或取消。",
+    STOPPED_INCIDENT: "闪购在 --:-- 自己停了，不会再自动续上。点顶栏的「闪购」，再点「开始」。",
+    GONE_INCIDENT: "闪购没有回应，不会再自动续上。看看专用 Chrome 和闪购还开着没。",
+    FAILING_INCIDENT: "闪购连续失败太多次，已暂停，不会再自动续上。去专用 Chrome 里看闪购面板。",
+    DIALOG_INCIDENT: "专用 Chrome 里有确认框，处理之前闪购不会续开。核对后点确定或取消。",
 }
 REMIND_EN = {
-    STOPPED_INCIDENT: "Flash Sale stopped by itself at --:--, so Flash Sales won’t renew on their own. "
-                      "To continue, open Flash Sale in the top bar and click Start.",
-    GONE_INCIDENT: "Flash Sale isn’t responding, so Flash Sales won’t renew on their own. "
+    STOPPED_INCIDENT: "Flash Sale stopped by itself at --:--, so nothing renews on its own. "
+                      "Open Flash Sale in the top bar and click Start.",
+    GONE_INCIDENT: "Flash Sale isn’t responding, so nothing renews on its own. "
                    "Check that the dedicated Chrome and Flash Sale are still open.",
-    FAILING_INCIDENT: "Flash Sale paused after too many failures in a row, so Flash Sales won’t renew "
-                      "on their own. Check the Flash Sale panel in the dedicated Chrome.",
-    DIALOG_INCIDENT: "A confirmation is waiting in the dedicated Chrome, and Flash Sales won’t renew until you "
+    FAILING_INCIDENT: "Flash Sale paused after too many failures in a row, so nothing renews on its own. "
+                      "Check the Flash Sale panel in the dedicated Chrome.",
+    DIALOG_INCIDENT: "A confirmation is waiting in the dedicated Chrome, and nothing renews until you "
                      "answer it. Check it, then confirm or cancel.",
 }
 

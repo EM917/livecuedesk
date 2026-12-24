@@ -118,8 +118,8 @@ class TranscriptMixin:
         writer = getattr(self, "transcript", None)
         if writer is not None and writer.path is None:
             await self._transcript_notice(L(
-                "这一场的字幕记录没能创建，没有可导出的内容",
-                "This session’s transcript couldn’t be created, so there is nothing to export."))
+                "这场的字幕记录没建成，没东西可导出。",
+                "This session’s transcript couldn’t be created, so there’s nothing to export."))
             return
         if writer is not None:
             path = writer.path
@@ -133,9 +133,8 @@ class TranscriptMixin:
             path = tr.latest_transcript()
         if path is None:
             await self._transcript_notice(L(
-                "还没有字幕记录。开始监听后，每一场会自动记录。",
-                "There are no transcripts yet. Each session is recorded automatically once "
-                "monitoring starts."))
+                "还没有字幕记录，听过一场就有了。",
+                "No transcripts yet. They’re saved automatically once you start monitoring."))
             return
         loop = asyncio.get_running_loop()
         try:
@@ -149,21 +148,23 @@ class TranscriptMixin:
         if not (result.captions or result.comments):
             # 文件里有字幕记录的外形、读出来却一条都没有（被手改坏）：别报一个成功的 0 和 0
             await self._transcript_notice(L(
-                "这份字幕记录里读不出字幕或弹幕，没有可导出的内容：{}",
-                "No captions or comments could be read from this transcript, so there is "
-                "nothing to export: {}").format(str(path)))
+                "这份字幕记录读不出内容，没法导出：{}",
+                "Couldn’t read anything from this transcript, so there’s nothing to export: "
+                "{}").format(str(path)))
             return
-        text = L("已导出 {}（Markdown、CSV、SRT 各一份），文件在 {}",
-                 "Exported {} (Markdown, CSV and SRT files) to {}").format(
-            L("、", ", ").join([
-                LN(result.captions, "{} 条字幕", "1 caption", "{} captions").format(result.captions),
-                LN(result.comments, "{} 条弹幕", "1 comment", "{} comments").format(result.comments)]),
-            str(result.folder))
+        counts = L("、", ", ").join([
+            LN(result.captions, "{} 条字幕", "1 caption", "{} captions").format(result.captions),
+            LN(result.comments, "{} 条弹幕", "1 comment", "{} comments").format(result.comments)])
         try:
             self._brand_dir_opener(result.folder)
         except OSError as exc:
             print("[警告] 打开字幕记录文件夹失败：{}".format(exc))
-            text = text + L("。文件夹没能自动打开", ". The folder didn’t open automatically")
+            text = L("已导出 {}。文件夹没打开，文件在 {}",
+                     "Exported {}. The folder didn’t open. The files are in {}").format(
+                counts, str(result.folder))
+        else:
+            text = L("已导出 {}，放在字幕记录的文件夹里。",
+                     "Exported {} to the transcripts folder.").format(counts)
         await self._transcript_notice(text)
 
     async def _transcript_notice(self, text):

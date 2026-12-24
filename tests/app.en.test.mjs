@@ -695,9 +695,9 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   page.push({ type: "viewer", on: true, note: "" });                     // 刚打开
   assert.equal(page.el("share-state").textContent, "On");
   assert.equal(firstNoteShown(), false, "开着：不再说「第一次打开时…」");
-  assert.equal(desc(), "On, but the app couldn’t find this computer’s local network address.");
+  assert.equal(desc(), "The app couldn’t find this computer’s local network address, so there’s no QR code.");
   page.push({ type: "viewer", on: true, note: "" });                     // 没读到局域网地址
-  assert.equal(desc(), "On, but the app couldn’t find this computer’s local network address.");
+  assert.equal(desc(), "The app couldn’t find this computer’s local network address, so there’s no QR code.");
   const url = "http://192.168.1.5:8766/#k=fake";
   page.push({ type: "viewer", on: true, ip: "192.168.1.5", url, viewers: 2, max_viewers: 12, note: "" });
   assert.equal(desc(), "On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");   // 网址只写在下面的 #share-url 里，这句不再带
@@ -705,7 +705,7 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   assert.equal(page.el("share-count").textContent, "2 watching (limit 12)");
   assert.equal(page.el("share-url").title,
                "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");
-  assert.equal(page.el("share-note").textContent, "Couldn’t create the QR code. Type the address above on the phone.");
+  assert.equal(page.el("share-note").textContent, "Couldn’t create the QR code. Type the address above into the phone’s browser.");
   page.push({ type: "viewer", on: true, ip: "10.0.0.7", url: "http://10.0.0.7:8766/#k=fake", viewers: 1, note: "" });
   assert.equal(page.el("share-addr-changed").textContent,
                "This computer’s address changed from 192.168.1.5 to 10.0.0.7. Phones need to scan the new QR code.");

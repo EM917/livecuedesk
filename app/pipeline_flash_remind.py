@@ -252,17 +252,17 @@ class FlashRemindMixin:
         if key == STOPPED_INCIDENT:
             at = (st.get("stop") or {}).get("at")
             when = time.strftime("%H:%M", time.localtime(at)) if at is not None else "--:--"
-            return L("闪购在 {time} 自己停了，闪购不会再自动续上。要继续，点顶栏的「闪购」，再点「开始」。",
-                     "Flash Sale stopped by itself at {time}, so Flash Sales won’t renew on their own. "
-                     "To continue, open Flash Sale in the top bar and click Start.").format(time=when)
+            return L("闪购在 {time} 自己停了，不会再自动续上。点顶栏的「闪购」，再点「开始」。",
+                     "Flash Sale stopped by itself at {time}, so nothing renews on its own. "
+                     "Open Flash Sale in the top bar and click Start.").format(time=when)
         if key == GONE_INCIDENT:
-            return L("闪购没有回应，闪购不会再自动续上。请检查专用 Chrome 和闪购是否还开着。",
-                     "Flash Sale isn’t responding, so Flash Sales won’t renew on their own. "
+            return L("闪购没有回应，不会再自动续上。看看专用 Chrome 和闪购还开着没。",
+                     "Flash Sale isn’t responding, so nothing renews on its own. "
                      "Check that the dedicated Chrome and Flash Sale are still open.")
         if key == FAILING_INCIDENT:
-            return L("闪购连续失败太多次，已暂停，闪购不会再自动续上。请去专用 Chrome 里看一眼闪购的面板。",
-                     "Flash Sale paused after too many failures in a row, so Flash Sales won’t renew "
-                     "on their own. Check the Flash Sale panel in the dedicated Chrome.")
-        return L("专用 Chrome 里弹出了确认框，处理之前闪购不会续开。请核对后点确定或取消。",
-                 "A confirmation is waiting in the dedicated Chrome, and Flash Sales won’t renew until you "
+            return L("闪购连续失败太多次，已暂停，不会再自动续上。去专用 Chrome 里看闪购面板。",
+                     "Flash Sale paused after too many failures in a row, so nothing renews on its own. "
+                     "Check the Flash Sale panel in the dedicated Chrome.")
+        return L("专用 Chrome 里有确认框，处理之前闪购不会续开。核对后点确定或取消。",
+                 "A confirmation is waiting in the dedicated Chrome, and nothing renews until you "
                  "answer it. Check it, then confirm or cancel.")

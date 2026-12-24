@@ -108,7 +108,7 @@ def test_the_second_failure_in_a_row_waits_20_hours_and_shows_the_banner_when_id
     assert st["streak"] == 2 and st["next_at"] == NOW + 1800 + 20 * H
     item = shown(server)
     assert item and item["level"] == "warn"
-    assert "最近一次检查（" in item["text"] and "HTTP 500" in item["text"] and "回话里少了 status_code" in item["text"]
+    assert " 检查时，TikTok 没有正常回应（" in item["text"] and "HTTP 500" in item["text"] and "回话里少了 status_code" in item["text"]
     assert "开始翻译" in item["text"]
     assert st["runs"]["n"] == 2
 
@@ -301,7 +301,7 @@ def test_the_text_is_a_pair_with_observations_only(rig):
     assert not re.search(r"[一-鿿]", en)
     assert not rules.ZH_LABELS.search(zh) and not rules.ZH_CAUSAL.search(zh)
     assert not rules.EN_LABELS.search(en) and not rules.EN_CAUSAL.search(en)
-    assert re.search(r"（\d\d-\d\d \d\d:\d\d）", zh) and re.search(r"\(\d\d-\d\d \d\d:\d\d\)", en)
+    assert re.match(r"\d\d-\d\d \d\d:\d\d 检查时", zh) and re.match(r"At the \d\d-\d\d \d\d:\d\d check", en)
 
 
 # ---- 日志 --------------------------------------------------------------------------------------

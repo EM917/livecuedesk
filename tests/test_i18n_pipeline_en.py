@@ -663,11 +663,10 @@ def test_choosing_an_engine_that_is_not_ready_is_english(monkeypatch, tmp_path,
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     assert notices_en(server) == [
-        "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app keeps using DeepL for this "
-        "session, so captions are still sent to DeepL. It downloads Hy-MT2 7B automatically after "
-        "monitoring stops.",
-        "Ollama on this computer doesn’t have Hy-MT2 7B yet. The app continues without "
-        "translation for this session. It downloads Hy-MT2 7B automatically after monitoring stops.",
+        "Hy-MT2 7B isn’t downloaded yet. The app keeps using DeepL for this session, so captions are still "
+        "sent to DeepL. It downloads after you click Stop.",
+        "Hy-MT2 7B isn’t downloaded yet, so there’s no translation this session. It downloads after you "
+        "click Stop.",
         "The API key is missing."]
 
 
@@ -827,8 +826,8 @@ def test_local_model_download_notes_are_english(monkeypatch, tmp_path):
         "automatically after monitoring stops.",
         "Preparing the local translation model (about 1.1 GB, only needed once)…",
         "Downloading the local translation model… 50% (550 of 1100 MB, only needed once)",
-        "Couldn’t download the local translation model: Ollama gave no details. The app "
-        "continues without translation, and tries again after the next session stops."]
+        "Couldn’t download the translation model: Ollama gave no details. No translation for now. The app "
+        "tries again after the next session stops."]
     assert notices_en(server) == [
         "Ollama, which the translation engine uses, isn’t running. Starting it…"]
 

@@ -167,9 +167,8 @@ def test_the_share_note_english_wording():
                         "The QR code uses 192.168.1.23. If a phone can’t open it, type another "
                         "address from the list.")
     busy = i18n.render(viewer_mod.share_note(**_SHARE_CASES["port busy"]), "en")
-    assert busy == ("Couldn’t open a port for Phone Viewing (tried 8766–8770). Details: [Errno 48] "
-                    "Address already in use. Phone Viewing is still off. Quit apps that use those "
-                    "ports, then try again.")
+    assert busy == ("Phone Viewing didn’t turn on (tried 8766–8770). Quit apps that use those ports, "
+                    "then try again. Details: [Errno 48] Address already in use")
     # 换链接确认框：{n} 原样下发，前端点按钮时才填
     assert "{n}" in viewer_mod.NOTE_ROTATE_CONFIRM.en
 
@@ -185,11 +184,9 @@ def test_no_free_viewer_port_is_an_oserror_that_keeps_its_english():
     err = bimap(lambda s: strip_query(s, 200), of(exc.value))
     assert err == "没有可用的观众端口" and err.en == "No viewer port is available"
     note = viewer_mod.share_note(False, port=8766, ports=[8766], error=err)
-    assert str(note) == ("端口 8766 都没能打开监听，系统返回：没有可用的观众端口。已保持关闭。"
-                         "可以关掉占用这些端口的程序后再打开一次。")
-    assert i18n.render(note, "en") == ("Couldn’t open a port for Phone Viewing (tried 8766). "
-                                       "Details: No viewer port is available. Phone Viewing is "
-                                       "still off. Quit apps that use those ports, then try again.")
+    assert str(note) == "手机同看没打开，端口 8766 都用不了。关掉占用这些端口的程序再试。系统返回：没有可用的观众端口"
+    assert i18n.render(note, "en") == ("Phone Viewing didn’t turn on (tried 8766). Quit apps that use "
+                                       "those ports, then try again. Details: No viewer port is available")
 
 
 def test_a_busy_port_reaches_the_desktop_in_english(monkeypatch, tmp_path):
@@ -213,9 +210,9 @@ def test_a_busy_port_reaches_the_desktop_in_english(monkeypatch, tmp_path):
     install_qr(monkeypatch, FakeQR())
     asyncio.run(p._set_viewer_share(True))
     note = server.of_type("viewer")[-1]["note"]
-    assert "系统返回：没有可用的观众端口。" in note
+    assert note.endswith("系统返回：没有可用的观众端口")
     en = i18n.render(note, "en")
-    assert "Details: No viewer port is available. Phone Viewing is still off." in en
+    assert en.startswith("Phone Viewing didn’t turn on") and en.endswith("Details: No viewer port is available")
     assert_clean(note, "port busy")
 
 

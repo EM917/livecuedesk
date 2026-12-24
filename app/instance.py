@@ -142,13 +142,12 @@ def start_decision(mode, existing, lock_ok, plain=True):
 
 
 ALREADY_RUNNING_TEXT = L(
-    "[信息] LiveCueDesk 已经开着了，这次没有再开第二个。要回到它，请点程序坞里的 LiveCueDesk 图标。这个终端窗口可以关掉。",
-    "[Info] LiveCueDesk is already running, so a second copy was not opened. Click its Dock icon to go back to it. "
-    "You can close this Terminal window.")
+    "[信息] LiveCueDesk 已经开着了，点程序坞里的 LiveCueDesk 图标回去。这个终端窗口可以关掉。",
+    "[Info] LiveCueDesk is already open. Click its Dock icon to go back to it. You can close this Terminal window.")
 STARTING_TEXT = L(
-    "[信息] 另一份 LiveCueDesk 正在启动，这次没有再开第二个。等几秒它的窗口就会出来；这个终端窗口可以关掉。",
-    "[Info] Another copy of LiveCueDesk is starting, so a second copy was not opened. Its window will appear in a "
-    "few seconds. You can close this Terminal window.")
+    "[信息] 另一份 LiveCueDesk 已经在启动了，等几秒窗口就会出来。这个终端窗口可以关掉。",
+    "[Info] Another copy of LiveCueDesk is already starting. Its window will appear in a few seconds. "
+    "You can close this Terminal window.")
 WAIT_SECONDS = 15        # 另一份正在启动时最多等它多久
 WAIT_STEP = 0.5          # 每隔多久再探测一次
 
@@ -178,8 +177,8 @@ def take_instance_lock(root, path=None):
     return True
 
 
-_USE_THIS_ONE = L("要用这个文件夹里的这一份，请先退出正在运行的那一份，再重新打开。",
-                  "To use the one in this folder, quit the running copy first, then open this one again.")
+_USE_THIS_ONE = L("要用这个文件夹里的这份，先退出它，再打开一次。",
+                  "To use the one in this folder, quit that copy, then open this one again.")
 
 
 def other_install_text(found):
@@ -190,15 +189,14 @@ def other_install_text(found):
     if found is None or found.same is True:
         return None
     if found.same is False and found.version:
-        first = L("另一份程序（v{ver}，不是这个文件夹里的这一份）已经在运行，这次打开的是它。",
-                  "Another copy of the app (v{ver}, not the one in this folder) is already running, "
-                  "so that copy opened instead.").format(ver=found.version)
+        first = L("打开的是另一个文件夹里的 v{ver}，它本来就开着。",
+                  "Another copy of the app (v{ver}, from a different folder) was already open, "
+                  "so that one opened.").format(ver=found.version)
     elif found.same is False:
-        first = L("另一份程序（不是这个文件夹里的这一份）已经在运行，这次打开的是它。",
-                  "Another copy of the app (not the one in this folder) is already running, "
-                  "so that copy opened instead.")
+        first = L("打开的是另一个文件夹里的那份，它本来就开着。",
+                  "Another copy of the app, from a different folder, was already open, "
+                  "so that one opened.")
     else:
-        first = L("程序已经在运行，但它没有说自己是哪个文件夹里的那一份，这次打开的是它。",
-                  "The app is already running but didn’t report which folder it’s from, "
-                  "so that copy opened instead.")
+        first = L("程序已经开着，打开的是那一份，看不出是不是这个文件夹里的。",
+                  "The app was already open, so that copy opened. It didn’t say which folder it’s from.")
     return first + "\n" + _USE_THIS_ONE

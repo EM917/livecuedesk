@@ -101,12 +101,10 @@ class AsrPrefetchMixin:
             size_mb = asr.MODEL_SIZES_MB.get(model)
             free = await loop.run_in_executor(None, diskspace.free_bytes, diskspace.hf_hub_dir())
             if size_mb and free is not None and free < (size_mb + self.ASR_FETCH_SPARE_MB) * 10 ** 6:
-                text = L("磁盘剩余 {:.1f} GB，语音识别模型 {} 约 {:.1f} GB，下载时还要多留 {} GB，这次没有下载。"
-                         "腾出空间后再点「现在下载」。",
-                         "{:.1f} GB of storage is available. Speech model {} needs about {:.1f} GB, plus "
-                         "{} GB to spare while downloading, so it wasn’t downloaded. Free up some space, "
-                         "then click Download Now again.").format(
-                    free / 10 ** 9, model, size_mb / 1000, self.ASR_FETCH_SPARE_MB // 1000)
+                text = L("空间不够，没下载。只剩 {:.1f} GB，要 {:.1f} GB。腾点空间，再点「现在下载」。",
+                         "Not enough storage, so it wasn’t downloaded. {:.1f} GB available, {:.1f} GB "
+                         "needed. Free up some space, then click Download Now.").format(
+                    free / 10 ** 9, (size_mb + self.ASR_FETCH_SPARE_MB) / 1000)
                 print("[警告] " + text)
                 await self._provision_note(text)
                 return "refused"
@@ -133,9 +131,8 @@ class AsrPrefetchMixin:
         except Exception as exc:
             print("[警告] 识别模型没能提前下载完：{}".format(exc))
             await self._provision_note(
-                L("语音识别模型没能下载完（{}）。可以再点一次「现在下载」；不点的话，第一次点「开始翻译」时才下载。",
-                  "Couldn’t finish downloading the speech model. Click Download Now to try again. Otherwise "
-                  "it downloads the first time you click Start. Details: {}").format(
+                L("语音模型没下完（{}）。再点一次「现在下载」。",
+                  "The speech model didn’t finish downloading ({}). Click Download Now again.").format(
                     bimap(lambda s: s[:160], of(exc))))
             return "failed"
 

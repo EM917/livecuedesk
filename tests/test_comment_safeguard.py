@@ -1236,7 +1236,7 @@ def _args(**kw):
 
 @pytest.mark.parametrize("version,level,needle", [
     (None, "warn", "还没装"),
-    ("7.0.0", "warn", "低于 7.0.1"),
+    ("7.0.0", "warn", "弹幕组件太旧（7.0.0，要 7.0.1 以上）"),
     ("7.0.1", "ok", "7.0.1"),
 ])
 def test_selfcheck_comments_row(monkeypatch, version, level, needle):
@@ -1264,7 +1264,7 @@ def test_selfcheck_not_installed_row_states_the_real_rule(monkeypatch):
     monkeypatch.setattr(updater_mod, "tiktoklive_version", lambda: None)
     c = run(selfcheck.check_comments(_args()))
     assert "自动安装" not in c["detail"] + c["fix"]
-    assert "一小时内只试一次" in c["fix"] and updater_mod.TIKTOKLIVE_SPEC in c["fix"]
+    assert "程序启动和开播时会自动试着装，一小时最多一次。" in c["fix"] and updater_mod.TIKTOKLIVE_SPEC in c["fix"]
 
 
 def test_run_selfcheck_records_the_component_version(monkeypatch):
@@ -1341,7 +1341,7 @@ def test_selfcheck_outdated_row_states_facts_not_an_upgrade_in_progress(monkeypa
     monkeypatch.setattr(updater_mod, "tiktoklive_version", lambda: "7.0.0")
     c = run(selfcheck.check_comments(_args()))
     assert "正在" not in c["detail"]
-    assert "一小时内只试一次" in c["fix"] and "pip install -U" in c["fix"]
+    assert "程序启动时会自动试着升级，一小时最多一次。" in c["fix"] and "pip install -U" in c["fix"]
     assert updater_mod.TIKTOKLIVE_SPEC in c["fix"]
 
 

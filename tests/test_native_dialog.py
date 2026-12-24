@@ -45,7 +45,7 @@ MESSAGES = [
     "无法启动本地服务：端口 8765–8774 全部被占用（[Errno 48] Address already in use）。\n"
     "请关闭占用这些端口的程序后重新打开。",
     'C:\\Users\\Zhang San\\.venv 里有 "双引号"、已经转义过的 \\" 和结尾的反斜杠\\',
-    "程序已经在运行，这次给的直播间地址没有自动开始。\n请在已打开的窗口里输入。",
+    "程序已经开着，直播间没有自动开始。\n在那个窗口里贴上地址。",
     "⚠️ niño 🎉 {} {0} %s",
     "",
 ]
@@ -198,9 +198,8 @@ def test_the_buttons_are_bilingual_and_still_chinese_by_default():
 # ---- 自举期对话框的文字（app/bootstrap.py，M11）----------------------------------------------
 # 中文写死的是改造前的原样：终端 print 和中文对话框都是它，不许跟着代码改
 
-WAIT_ZH = "完成后字幕窗口会自动打开——请耐心等待，不要重复打开程序。"
-ADVANCED_ZH = "（进阶：也可手动运行 setup.sh / setup.ps1，或 pip install -r requirements.txt）"
-RETRY_ZH = "请检查网络连接，然后重新打开本程序——会自动从中断处继续安装。"
+WAIT_ZH = "装好窗口会自己打开，先别再点开程序。"
+RETRY_ZH = "看看网络，再打开程序，会接着装。"
 
 
 def _english(text):
@@ -214,24 +213,23 @@ def test_install_dialog_texts_are_unchanged_in_chinese_and_read_in_english():
 
     cases = [
         (bootstrap.install_dialog_text("3.13", "3.13", True, requirements_only=True),
-         "组件清单和上次安装时不一样了，正在补装运行组件（一般不到一分钟）。\n" + WAIT_ZH,
-         "The list of components changed since the last install."),
+         "组件有更新，正在补装，一般不到一分钟。\n" + WAIT_ZH,
+         "Updating components, usually under a minute."),
         (bootstrap.install_dialog_text("3.12", "3.13", venv_existed=True),
-         "Python 版本从 3.12 变成了 3.13，需要重新安装运行组件（约需 2–5 分钟，取决于网速）。\n"
-         + WAIT_ZH, "Python changed from 3.12 to 3.13,"),
+         "Python 从 3.12 换成了 3.13，正在重装组件，大约 2–5 分钟。\n" + WAIT_ZH,
+         "Python changed from 3.12 to 3.13. Reinstalling components, about 2–5 minutes."),
         (bootstrap.install_dialog_text("3.13", "3.13", venv_existed=True),
-         "运行组件不完整，正在自动补装（约需 2–5 分钟，取决于网速）。\n" + WAIT_ZH,
-         "Some of the app’s components are missing."),
+         "缺了些组件，正在补装，大约 2–5 分钟。\n" + WAIT_ZH,
+         "Some components are missing. Installing them, about 2–5 minutes."),
         (bootstrap.install_dialog_text(None, "3.13"),
-         "首次运行：正在自动安装运行组件（约需 2–5 分钟，取决于网速）。\n" + WAIT_ZH,
-         "First launch: installing the app’s components"),
+         "第一次用，正在装组件，大约 2–5 分钟。\n" + WAIT_ZH,
+         "First launch: installing components, about 2–5 minutes."),
     ]
     for text, zh, en_head in cases:
         assert text == zh
         english = _english(text)
-        assert english.startswith(en_head)
-        assert english.endswith("\nThe caption window opens automatically when it’s done. "
-                                "Don’t open the app again in the meantime.")
+        assert english == en_head + ("\nThe window opens when it’s done. "
+                                     "Don’t open the app again until then.")
 
 
 def test_pip_failure_texts_are_unchanged_in_chinese_and_read_in_english(monkeypatch):
@@ -239,58 +237,64 @@ def test_pip_failure_texts_are_unchanged_in_chinese_and_read_in_english(monkeypa
 
     monkeypatch.setattr(bootstrap, "_free_gb", lambda root: 3.5)
     log = "/tmp/logs/bootstrap-20260929-101010.log"
-    where = "\n详细记录：{}\n".format(log) + ADVANCED_ZH
-    cases = [
-        (("OSError: [Errno 28] No space left on device", 1, log, "3.13", "/"),
-         "安装运行组件时磁盘空间不够（pip 报告写不进去）。运行环境约需 1.4 GB，语音和翻译模型另需约 "
-         "4 GB，现在剩余 3.5 GB。\n腾出空间后重新打开本程序，会自动继续安装。",
-         "There wasn’t enough disk space to install the app’s components (pip reported it "
-         "couldn’t write). The app needs about 1.4 GB, plus about 4 GB for the speech and "
-         "translation models (3.5 GB available now).\n"),
-        (("ERROR: No matching distribution found for numpy", 1, log, "3.14", None),
-         "pip 找不到适用于当前 Python 3.14 的安装包。\n本程序在 Python 3.12、3.13 上测试过：装好其中"
-         "一个后，删掉程序目录里的 .venv 文件夹，再用那个 Python 运行一次 main.py（例如 python3.13 "
-         "main.py），会用它重新安装运行组件。",
-         "pip couldn’t find packages for Python 3.14.\nThe app is tested with these Python "
-         "versions: 3.12, 3.13."),
-        (("NewConnectionError: Failed to establish a new connection", 1, log, "3.13", None),
-         "自动安装未完成：pip 连不上软件包服务器。\n" + RETRY_ZH,
-         "Installation didn’t finish: pip couldn’t reach the package server.\n"),
-        (("ERROR: No matching distribution found for numpy", 1, log, "3.13", None),
-         "自动安装未完成：pip 没找到所需组件的安装包（pip 返回 1）。\n重新打开本程序会再试一次；"
-         "一直这样的话，请把下面的记录发给开发者。",
-         "Installation didn’t finish: pip couldn’t find packages for the required components "
-         "(pip returned 1).\n"),
-        (("ERROR: something new", 2, log, "3.13", None),
-         "自动安装未完成（pip 返回 2）。\n" + RETRY_ZH,
-         "Installation didn’t finish (pip returned 2).\n"),
+    models_zh = "组件约 1.4 GB，语音和翻译模型另要约 4 GB。腾点空间再打开，会接着装。"
+    models_en = ("The components need about 1.4 GB, plus about 4 GB for the speech and translation models. "
+                 "Free up some space, then open the app again to continue.")
+    net_en = "Installation didn’t finish.\nCheck your network, then open the app again to continue."
+    some_en = "Installation didn’t finish. Some packages weren’t found.\nOpen the app again to retry."
+    cases = [        # 参数、正文中英全文、没有记录文件时末尾那行的代码
+        (("OSError: [Errno 28] No space left on device", 1, "3.13", "/"),
+         "磁盘空间不够，组件没装完，现在剩 3.5 GB。\n" + models_zh,
+         "Not enough storage to install the components (3.5 GB available).\n" + models_en, None),
+        (("ERROR: No matching distribution found for numpy", 1, "3.14", None),
+         "没找到适合 Python 3.14 的安装包。\n装 Python 3.12 或 3.13，删掉程序文件夹里的 .venv，"
+         "再用新装的 Python 运行一次 main.py（例如 python3.13 main.py）。",
+         "No packages were found for Python 3.14.\nInstall Python 3.12 or 3.13, delete the .venv folder "
+         "in the app folder, then run main.py once with the new Python (for example, python3.13 main.py).",
+         None),
+        (("NewConnectionError: Failed to establish a new connection", 1, "3.13", None),
+         "组件没装完，连不上下载服务器。\n" + RETRY_ZH,
+         "Installation didn’t finish. The app couldn’t reach the download server.\n"
+         "Check your network, then open the app again to continue.", None),
+        (("ERROR: No matching distribution found for numpy", 1, "3.13", None),
+         "组件没装完，有的安装包没找到。\n再打开程序会重试，还不行就把下面的记录发给开发者。",
+         some_en + " If it keeps happening, send the log below to the developer.", 1),
+        (("ERROR: something new", 2, "3.13", None),
+         "组件没装完。\n" + RETRY_ZH, net_en, 2),
     ]
-    for args, head, en_head in cases:
-        text = bootstrap.pip_failure_text(*args)
-        assert text == head + where
-        english = _english(text)
-        assert english.startswith(en_head), english
-        assert english.endswith("\nLog file: {}\n(Advanced: you can also run setup.sh / "
-                                "setup.ps1, or pip install -r requirements.txt)".format(log))
-    no_disk_number = bootstrap.pip_failure_text("No space left on device", 1, None, "3.13", None)
-    assert "约 4 GB。\n腾出空间" in no_disk_number and "继续安装。\n（进阶" in no_disk_number
-    assert "translation models.\nFree up space" in _english(no_disk_number)
+    for (tail, code, version, root), head, en_head, unlogged_code in cases:
+        text = bootstrap.pip_failure_text(tail, code, log, version, root)
+        assert text == head + "\n详细记录：{}".format(log)
+        assert _english(text) == en_head + "\nLog file: {}".format(log)
+        bare = bootstrap.pip_failure_text(tail, code, None, version, root)
+        if unlogged_code is None:
+            assert bare == head and _english(bare) == en_head
+        else:
+            # 没有记录文件：不提「下面的记录」，代码写在末行
+            bare_head = head.replace("，还不行就把下面的记录发给开发者", "")
+            assert bare == bare_head + "\n技术细节：代码 {}".format(unlogged_code)
+            assert _english(bare) == (en_head.replace(" If it keeps happening, send the log below to the "
+                                                      "developer.", "")
+                                      + "\nDetails: code {}".format(unlogged_code))
+    monkeypatch.setattr(bootstrap, "_free_gb", lambda root: None)
+    no_disk_number = bootstrap.pip_failure_text("No space left on device", 1, None, "3.13", "/")
+    assert no_disk_number == "磁盘空间不够，组件没装完。\n" + models_zh
+    assert _english(no_disk_number) == "Not enough storage to install the components.\n" + models_en
 
 
 def test_other_install_failures_read_in_both_languages(tmp_path):
     from app import bootstrap
 
     unlogged = bootstrap.failure_text(RuntimeError("boom"))
-    assert unlogged == "自动安装未完成。\n" + RETRY_ZH + "\n（boom）\n" + ADVANCED_ZH
+    assert unlogged == "组件没装完。\n" + RETRY_ZH + "\n技术细节：boom"
     assert _english(unlogged) == (
-        "Installation didn’t finish.\nCheck your network connection, then open the app again. "
-        "Installation picks up where it left off.\n(boom)\n(Advanced: you can also run "
-        "setup.sh / setup.ps1, or pip install -r requirements.txt)")
+        "Installation didn’t finish.\nCheck your network, then open the app again to continue.\n"
+        "Details: boom")
     logged = bootstrap.failure_text(RuntimeError("boom"), root=tmp_path)
-    assert logged.startswith("自动安装未完成。\n" + RETRY_ZH + "\n详细记录：")
+    assert logged.startswith("组件没装完。\n" + RETRY_ZH + "\n详细记录：")
     assert "\nLog file: " in _english(logged)
     failed = bootstrap.PipFailed(3, "ERROR: something new")
     assert str(failed) == "pip 返回 3"
     assert i18n.text(i18n.of(failed), "en") == "pip returned 3"
     assert bootstrap.failure_text(failed, python_version="3.13") == \
-        "自动安装未完成（pip 返回 3）。\n" + RETRY_ZH + "\n" + ADVANCED_ZH
+        "组件没装完。\n" + RETRY_ZH + "\n技术细节：代码 3"

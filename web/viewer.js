@@ -209,7 +209,7 @@ function silentTooLong(connState, lastFrameAt, now) {
 // 但手机上也看不到报警——不能让手机这边毫无提示，否则同看的人会误以为
 // 「这场很干净」。关闭时给一行常驻灰字；打开时不显示（返回空串，调用方据此隐藏）。
 function alertModeText(on) {
-  return on ? "" : L("违禁词报警已关闭（中控开播时未开启）", "Banned-term alerts are off for this session.");
+  return on ? "" : L("这场没开违禁词报警", "Banned-term alerts are off for this session.");
 }
 
 // 让「回放的 alert」与「随后实时同 id 的 alert」只渲染一份：只按 alert_id 取键，
@@ -1159,7 +1159,7 @@ if (typeof document !== "undefined") {
     // ---- 识别健康度：白名单只留 level，文案按 level 查表自己生成 ----
     var HEALTH_TEXT = {
       lagging: L("识别开始落后，报警会有延迟", "Recognition is falling behind. Alerts will be delayed."),
-      degraded: L("检测已降级，识别明显落后", "Detection degraded: recognition is far behind."),
+      degraded: L("识别出问题了，字幕和报警可能会漏", "Speech recognition is having trouble. Captions and alerts may be missed."),
     };
     // 这一场已经结束的几种状态（同 app/server.py 的 SESSION_OVER_STATES）：落后提示只说正在进行的那一场。
     // 停止、下播、出错之后晚到的一条（比如下播之后、统计循环被取消之前的那一跳）不揭开，同桌面的 renderHealth

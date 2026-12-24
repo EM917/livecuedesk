@@ -66,18 +66,18 @@ test("报警摘要：开关、词表条数（1 用单数）、三种说明", () 
   assert.equal(on.mode, "On");
   assert.equal(on.state, "53 terms");
   assert.equal(english(on.desc),
-    "Listens to what the streamer says and alerts on a match right away. Translation speed doesn’t affect alerts.");
+    "During the stream, alerts as soon as the streamer says a listed term.");
   assert.equal(on.configured, true);
   const off = R.watchSummary(false, 1);
   assert.equal(off.mode, "Off");
   assert.equal(off.state, "1 term");
   assert.equal(english(off.desc),
-    "No alerts during the stream. Matches are still written to the audit log. Turn this on to get alerts.");
+    "Alerts are off. Matches are only logged.");
   assert.equal(R.watchSummary(false, 2).state, "2 terms");
   for (const enabled of [true, false]) {
     const empty = R.watchSummary(enabled, 0);
     assert.equal(empty.state, "List empty");
-    assert.equal(english(empty.desc), "The banned-term list is empty, so no alerts will be raised.");
+    assert.equal(english(empty.desc), "No banned terms are loaded, so there won’t be any alerts.");
     assert.equal(empty.configured, false);
   }
 });

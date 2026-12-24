@@ -16,25 +16,64 @@ from app.resolver import (
 
 @pytest.mark.parametrize("err,kind,expect", [
     # TikTok 对未登录请求也返回这条，所以文案不能断言「主播下播了」，
-    # 必须同时给出「可能需要登录」这条出路
+    # 要说清不代表下播，并给出浏览器里能看时的办法
     ("ERROR: [tiktok:live] user: The channel is not currently live",
-     "offline", "如果你在浏览器里看得到这个直播"),
-    ("ERROR: Unable to find room ID", "not_found", "没有找到这个直播间"),
-    ("ERROR: HTTP Error 404: Not Found", "not_found", "没有找到这个直播间"),
-    ("ERROR: Unsupported URL: https://x", "not_found", "没有找到这个直播间"),
-    ("ERROR: This video is private. Log in to access", "login", "需要登录"),
-    ("ERROR: Use --cookies to provide authentication", "login", "需要登录"),
+     "offline", "浏览器里看得到的话"),
+    ("ERROR: Unable to find room ID", "not_found", "没找到这个直播间"),
+    ("ERROR: HTTP Error 404: Not Found", "not_found", "没找到这个直播间"),
+    ("ERROR: Unsupported URL: https://x", "not_found", "没找到这个直播间"),
+    ("ERROR: This video is private. Log in to access", "login", "要登录才能看"),
+    ("ERROR: Use --cookies to provide authentication", "login", "要登录才能看"),
     ("urlopen error timed out", "network", "连不上 TikTok"),
     ("[Errno 8] nodename nor servname provided, or not known",
      "network", "连不上 TikTok"),
     ("getaddrinfo failed", "network", "连不上 TikTok"),
     ("Temporary failure in name resolution", "network", "连不上 TikTok"),
-    ("something totally unexpected", "unknown", "无法连接这个直播间"),
+    ("something totally unexpected", "unknown", "连不上这个直播间"),
 ])
 def test_classify_ytdlp_error(err, kind, expect):
     got_kind, message = _classify_ytdlp_error(err)
     assert got_kind == kind
     assert expect in message
+
+
+_WORDS = {
+    "offline": ("ERROR: The channel is not currently live",
+                "连不上这个直播间，但不代表下播了。核对一下用户名，过会儿再点「开始翻译」。\n"
+                "浏览器里看得到的话，把直播间链接和浏览器里的 .flv 地址一起粘进来，中间空一格。",
+                "Couldn’t connect to this live stream, but that doesn’t mean it has ended. Check the "
+                "username, then click Start again in a little while.\n"
+                "If you can see it in your browser, paste the live link and the .flv URL from your browser "
+                "together, separated by a space."),
+    "not_found": ("ERROR: Unable to find room ID",
+                  "没找到这个直播间。核对一下用户名，或在直播间里点「分享 → 复制链接」，再粘进来。",
+                  "Couldn’t find this live stream. Check the username, or in the live stream, click "
+                  "Share > Copy link and paste it here."),
+    "login": ("ERROR: Log in to access",
+              "没能打开这个直播间，收到的回复说要登录才能看。在浏览器里登录 TikTok 再试，已经登录了就换一个直播间。",
+              "Couldn’t open this live stream. The reply said it needs a sign-in to watch. Sign in to "
+              "TikTok in your browser and try again. If you’re already signed in, try another live stream."),
+    "network": ("urlopen error timed out",
+                "连不上 TikTok。看看网络，再试一次。",
+                "Couldn’t reach TikTok. Check your network, then try again."),
+    "unknown": ("something totally unexpected",
+                "连不上这个直播间。看看主播在不在播、网络通不通、链接对不对，再试一次。",
+                "Couldn’t connect to this live stream. Check that the streamer is live, your network is "
+                "working, and the link is correct, then try again."),
+}
+
+
+@pytest.mark.parametrize("kind", sorted(_WORDS))
+def test_each_kind_of_lookup_error_is_pinned_word_for_word(kind):
+    err, zh, english = _WORDS[kind]
+    got_kind, message = _classify_ytdlp_error(err)
+    assert got_kind == kind
+    said_zh, said_en = i18n.text(message, i18n.ZH), i18n.text(message, i18n.EN)
+    if kind in ("login", "network", "unknown"):          # 后面照旧接技术细节
+        said_zh, zh_detail = said_zh.split("\n技术细节：", 1)
+        said_en, en_detail = said_en.split("\nDetails: ", 1)
+        assert zh_detail == en_detail == err
+    assert said_zh == zh and said_en == english
 
 
 def test_the_network_message_says_only_that_tiktok_was_unreachable():
@@ -43,10 +82,10 @@ def test_the_network_message_says_only_that_tiktok_was_unreachable():
     现在和英文说同一件事（CLAUDE.md 第八条）。"""
     kind, message = _classify_ytdlp_error("ERROR: Remote end closed connection without response")
     assert kind == "network"
-    assert message.startswith("连不上 TikTok——请检查网络后重试。")
+    assert message.startswith("连不上 TikTok。看看网络，再试一次。")
     assert "不畅" not in message and "暂时" not in message
     assert i18n.text(message, i18n.EN).startswith(
-        "Couldn’t reach TikTok. Check your network connection and try again.")
+        "Couldn’t reach TikTok. Check your network, then try again.")
 
 
 def test_classify_keeps_technical_detail_for_ambiguous_kinds():
@@ -117,10 +156,10 @@ def test_extract_returns_none_when_no_stream():
 
 
 def test_offline_message_does_not_claim_streamer_is_offline():
-    """实测：同一时刻 6 个在播房间里 5 个被 yt-dlp 判为「未开播」——
-    未登录才是主因。文案断言「主播没在播」会把用户引到错误方向。"""
+    """实测：同一时刻 6 个在播房间里 5 个被 yt-dlp 判为「未开播」。
+    文案断言「主播没在播」会把用户引到错误方向。"""
     _, message = _classify_ytdlp_error("The channel is not currently live")
-    assert "cookies" in message.lower() or "登录" in message
+    assert "不代表下播" in message
     assert not message.startswith("主播现在没有开播")
 
 

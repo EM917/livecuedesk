@@ -483,8 +483,8 @@ test("不轮询（读源码）：小结卡片那一节里，recap_get 只在 ask
 // ---------------------------------------------------------------- 7. 回顾 complete 不是 true
 
 const NOTE = {
-  zh: "这一场没有收尾记录，数字只到最后一次保存的汇总。",
-  en: "This session has no closing record, so the numbers run only up to the last saved summary.",
+  zh: "这场记录不全，数字只算到最后一次保存。",
+  en: "This session’s record is incomplete, so the numbers only go up to the last save.",
 };
 for (const lang of ["zh", "en"]) {
   test(lang + "：回顾没有收尾记录：缺的写「—」，不写结束时间（回包里带着 ended_at 也不写），有那句说明", () => {

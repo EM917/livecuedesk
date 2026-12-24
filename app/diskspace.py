@@ -96,6 +96,11 @@ def _asr_in_use(dirname, active_asr):
     return "mlx" not in repo and repo.endswith(model.lower())
 
 
+# 旧日志、全部日志两项共用的说明
+_LOG_NOTE = L("里面有违禁词证据，确定不要了再删",
+              "Contains banned-term evidence. Delete only if you no longer need it.")
+
+
 def inventory(hf_dir=None, ollama_models=(), log_dir=None, active_asr=None,
               active_ollama=None, current_log=None, now=None):
     """盘点。ollama_models 由调用方从 /api/tags 取好传进来（这里不联网）。
@@ -142,23 +147,19 @@ def inventory(hf_dir=None, ollama_models=(), log_dir=None, active_asr=None,
             # 日志两项的 label 是界面句子（hf / ollama 的 label 是模型名，是数据）：前端按
             # kind 区分，只给模型名标 translate="no"
             items.append({"id": "logs:old", "kind": "logs",
-                          "label": LN(len(old), "早于 {} 天的会话审计日志（{} 个文件）",
-                                      "Session audit logs older than {} days (1 file)",
-                                      "Session audit logs older than {} days ({} files)")
+                          "label": LN(len(old), "{} 天前的审计日志（{} 个文件）",
+                                      "Audit logs older than {} days (1 file)",
+                                      "Audit logs older than {} days ({} files)")
                           .format(LOGS_OLD_DAYS, len(old)),
                           "size": sum(_fsize(f) for f in old), "role": "app",
-                          "note": L("复核过的会话可以删；违禁词证据在里面，删前确认已经不需要",
-                                    "Reviewed sessions can be deleted. They contain banned-term "
-                                    "evidence, so make sure you no longer need it first.")})
+                          "note": _LOG_NOTE})
         items.append({"id": "logs:all", "kind": "logs",
-                      "label": LN(len(logs), "全部会话审计日志（{} 个文件，不含本场）",
-                                  "All session audit logs (1 file, not including this session)",
-                                  "All session audit logs ({} files, not including this session)")
+                      "label": LN(len(logs), "全部审计日志（{} 个文件，不含本场）",
+                                  "All audit logs (1 file, not including this session)",
+                                  "All audit logs ({} files, not including this session)")
                       .format(len(logs)),
                       "size": sum(_fsize(f) for f in logs), "role": "app",
-                      "note": L("违禁词证据在里面，删前确认已经不需要",
-                                "Contains banned-term evidence. Make sure you no longer need it "
-                                "first.")})
+                      "note": _LOG_NOTE})
     evidence = _evidence_dirs(log_dir, current_log)
     evidence_size = sum(dir_size(d) for d in evidence)
     if evidence_size:
@@ -173,12 +174,11 @@ def inventory(hf_dir=None, ollama_models=(), log_dir=None, active_asr=None,
                                   "Recognition audio clips ({} clips, not including this session)")
                       .format(clips),
                       "size": evidence_size, "role": "app",
-                      "note": L("被标记、命中违禁词、点过重译的段和少量对照段的直播混音，"
-                                "只存在这台电脑上，超过 {} MB 或 {} 天从最旧的删起。删了不影响程序",
-                                "Mixed stream audio from flagged segments, banned-term matches, "
-                                "retranslated captions and a few comparison segments. It stays on "
-                                "this computer, and the oldest clips are removed past {} MB or "
-                                "{} days. Deleting them doesn’t affect the app.")
+                      "note": L("直播里的小段声音（比如命中违禁词、点过重译的），只存在这台电脑上。"
+                                "超过 {} MB 或 {} 天，从最旧的删起。删了不影响程序",
+                                "Short clips of stream audio, such as parts with a banned-term match or "
+                                "a retranslated caption. They stay on this computer, and the oldest are "
+                                "deleted past {} MB or {} days. Deleting them doesn’t affect the app.")
                       .format(cfg["max_mb"], cfg["days"])})
     return items
 

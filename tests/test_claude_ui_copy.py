@@ -30,10 +30,18 @@ def test_the_phone_retranslate_hint_no_longer_points_at_the_operators_computer()
     m = re.search(r'<div class="retranslate-hint"\s+data-en="([^"]*)">([^<]*)</div>', html)
     assert m, "viewer.html 里找不到重译提示"
     assert (m.group(2), m.group(1)) == (
-        "重译会用更强的模型重新翻这一句，稍等几秒",
-        "Retranslation uses a stronger model and takes a few seconds.")
+        "重译用更强的模型，要等几秒",
+        "Retranslate uses a stronger model and takes a few seconds.")
     for old in ("中控电脑上的大模型", "operator’s computer", "larger model"):
         assert old not in m.group(0)         # 只查这一行：别处（隐藏警报那句）合理地提到中控电脑
+
+
+def test_the_phone_ring_hint_reads_word_for_word_in_both_languages():
+    m = re.search(r'<p class="ring-note"\s+data-en="([^"]*)">([^<]*)</p>', source("viewer.html"))
+    assert m, "viewer.html 里找不到提示音小字"
+    assert (m.group(2), m.group(1)) == (
+        "锁屏或切到别的 app，可能听不到提示音",
+        "Sound may stop when the phone is locked or you switch apps.")
 
 
 def test_the_claude_engine_note_says_comments_and_retranslation_go_to_anthropic():

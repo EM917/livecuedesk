@@ -10,7 +10,7 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 本程序	the app	the program | the software	苹果的叫法
 另一份程序	another copy of the app	instance	instance 是开发者的词；version 会被读成版本号
 这个文件夹里的这一份	the one in this folder		同一台电脑解压了不止一份时，指当前这一份
-已经开着的那一份	the running copy		指已经在运行的那一份
+已经开着的那一份	that copy		指已经在运行的那一份
 这台电脑	this computer	this PC | localhost	要跨平台，Mac 和 Windows 都能用
 直播	live stream	LIVE room | live room | broadcast	TikTok 的全大写 LIVE 不照搬；room 是直译
 直播间地址	live link	room URL | live address	指 tiktok.com/@x/live 这种网页链接
@@ -33,7 +33,7 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 开启 · 词表 N 条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
 N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
 还没有报警	No alerts yet.	Nothing yet	和 No comments to review yet. 同一种空态写法
-开播后不报警；命中只记入审计。	No alerts during the stream. Matches are still written to the audit log.		违禁词报警关着时那一格的说明
+报警关着，命中只记下来。	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
 评论流已连接 · 只用规则	Connected · Rules only		弹幕那一格展开时的标题行
 评论流已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
 N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
@@ -174,8 +174,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 登录（动作）	sign in	log in | logged in	苹果的说法；名词写 sign-in
 登录（名词）	sign-in		同上
 完全磁盘访问权限	Full Disk Access		照抄 macOS 原名
-登录优先这一步	the app first reads the TikTok sign-in from {browser} only	the login-first layer | signed-in step	解析流地址时先只读一个浏览器里的登录
-完全磁盘访问权限那几步	Follow these three steps to turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
+完全磁盘访问权限那几步	Turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
 打开完全磁盘访问设置	Open Full Disk Access Settings	Open Privacy Settings	按钮名 Title Case；只在 macOS 上有
 在访达里选中 Python	Show Python in Finder		Show … in Finder 是访达菜单的原词
 在访达里选中终端	Show Terminal in Finder		同上
@@ -185,7 +184,6 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 先用终端打开	Open in Terminal	Use Terminal	同上
 应用程序	Applications	Applications folder	照抄 macOS 原名；句子里写 drag it to Applications
 访达	Finder	File Explorer	只用在只有 macOS 才有的功能里
-系统错误号	system error	OSStatus	照实写数，不解释它的意思
 直播流解析	Stream Lookup	Stream Resolution	Resolution 容易被当成分辨率
 音频组件 ffmpeg	Audio (ffmpeg)	Audio Component	ffmpeg 全小写，是它的品牌写法
 Giveaway	Giveaway		指 TikTok 后台的功能，中文也不译成赠品、抽奖

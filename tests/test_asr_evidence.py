@@ -1302,7 +1302,7 @@ def test_the_storage_row_reads_in_english(tmp_path):
         ev = [it for it in items if it["kind"] == "evidence"][0]
         label, note = i18n.render(ev["label"], i18n.EN), i18n.render(ev["note"], i18n.EN)
     assert label == "Recognition audio clips (5 clips, not including this session)"
-    assert note.startswith("Mixed stream audio from flagged segments") and "1024 MB" in note
+    assert note.startswith("Short clips of stream audio, such as parts with a banned-term match") and "1024 MB" in note
     assert not i18n.CJK.search(label + note)
     one = tmp_path / "one" / "logs"
     _old_session(one / "asr-evidence", "session-20261014-100000", 1, 10)

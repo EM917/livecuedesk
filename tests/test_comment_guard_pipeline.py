@@ -716,7 +716,7 @@ def test_a_corrupt_marked_file_gives_one_paired_notice_and_starts_empty(monkeypa
 
     run(scenario())
     assert guard_notices(server) == ["marks_corrupt"]
-    assert str(guard_notice("marks_corrupt")) == "关注名单文件读不了，已另存一份备份，先按空名单继续"
+    assert str(guard_notice("marks_corrupt")) == "关注名单读不出来，先从空的开始，原来的已备份"
     assert list((tmp_path / "marked").glob("luna_demo.json.bak-*"))
 
 
@@ -730,6 +730,21 @@ def test_notices_are_chinese_and_english_pairs_and_free_of_cause_labels():
         texts.add(str(text))
     assert len(texts) == len(NOTICE_CODES)              # 每个代码一句，没有两个代码共用一句话
     assert guard_notice("nope") == ""
+
+
+@pytest.mark.parametrize("code, zh, english", [
+    ("marks_corrupt", "关注名单读不出来，先从空的开始，原来的已备份",
+     "Couldn’t read your marked viewers. The list starts empty, and the old one is backed up."),
+    ("marks_unreadable", "关注名单读不出来，先从空的开始，这场的改动不会保存",
+     "Couldn’t read your marked viewers. The list starts empty, and this session’s changes won’t be "
+     "saved."),
+    ("marks_write_failed", "关注名单没存上，先记着，下次改动和停止时再存",
+     "Couldn’t save your marked viewers. They’re kept for now, and the app tries again on the next "
+     "change and when the session ends."),
+])
+def test_the_marked_list_notices_are_pinned_word_for_word(code, zh, english):
+    text = guard_notice(code)
+    assert str(text) == zh and text.en == english
 
 
 # ---- 设置与控制消息 ---------------------------------------------------------------------------
@@ -1653,7 +1668,7 @@ def test_an_unreadable_marked_file_gets_a_notice_that_does_not_claim_a_backup(mo
     assert guard_notices(server) == ["marks_unreadable"]
     text = guard_notice("marks_unreadable")
     assert "备份" not in str(text) and "backup" not in text.en.lower()
-    assert "不会存盘" in str(text) and "won’t be saved" in text.en           # 说清楚这一场的改动存不下来
+    assert "不会保存" in str(text) and "won’t be saved" in text.en           # 说清楚这一场的改动存不下来
     assert not list(folder.glob("*.bak-*")) and json.loads(target.read_text())["viewers"].keys() == {UID}
 
 

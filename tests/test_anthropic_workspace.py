@@ -197,9 +197,9 @@ def test_the_comment_reviewer_sends_the_same_header_and_is_rebuilt_when_the_id_c
     assert (bad, bad_flag, ok, ok_flag) == (400, True, 200, False)
     assert [r["headers"].get(T.WORKSPACE_HEADER) for r in seen] == [None, None, WS, WS]
     zh, en = both(bad_note[0])
-    assert zh == ("Claude 接口返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID，只用规则")
-    assert en == ("The Claude API returned HTTP 400: Anthropic says this API key isn’t scoped to a workspace, "
-                  "so requests need a workspace ID. Rules only")
+    assert zh == "这把 Claude 密钥没绑工作区，只用规则"
+    assert en == "This Claude API key isn’t tied to a workspace. Rules only"
+    assert bad_note[2] == "怎么修"
     fix_zh, fix_en = both(bad_note[1])
     assert "wrkspc_" in fix_zh and "「字幕 > 翻译引擎」" in fix_zh and "Default" in fix_zh
     assert "wrkspc_" in fix_en and "Captions > Translation Engine" in fix_en and not CJK.search(fix_en)
@@ -221,11 +221,12 @@ def test_the_selfcheck_row_says_what_anthropic_said_and_what_to_do(key_only):
     assert row["level"] == selfcheck.FAIL
     detail, detail_en = both(row["detail"])
     fix, fix_en = both(row["fix"])
-    assert detail == "Claude 接口返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID"
-    assert detail_en == ("The Claude API returned HTTP 400: Anthropic says this API key isn’t scoped to a "
-                         "workspace, so requests need a workspace ID.")
-    assert fix == ("在 Claude Console 新建一把选了工作区（例如 Default）的密钥、在「字幕 > 翻译引擎」里重新填写；"
-                   "或者在「字幕 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 Workspaces 页面上有）")
+    assert detail == "这把 Claude 密钥没绑工作区，翻译用不了。"
+    assert detail_en == "This Claude API key isn’t tied to a workspace, so it can’t translate."
+    assert fix == ("两个办法选一个：\n"
+                   "1. 去 Claude Console 新建一把选了工作区（比如 Default）的密钥，填进「字幕 > 翻译引擎」里。\n"
+                   "2. 把工作区 ID 填进「字幕 > 翻译引擎」里。ID 是 wrkspc_ 开头，在 Console 的 Workspaces 页面上。")
+    assert row["fix_label"] == "怎么修"
     assert not CJK.search(detail_en + fix_en)
     assert KEY not in json.dumps(row, ensure_ascii=False) + detail_en + fix_en
 
@@ -335,11 +336,11 @@ def test_retranslate_failures_use_the_paired_line_instead_of_the_original(key_on
     strong, _ = serve(body)
     redo = both(comment_redo.failure_text(strong, None, None, False, had=False))
     caption = both(p._retranslate_failure_text(strong, None, None, False, True))
-    assert redo == ("弹幕重译没有成功：Claude Sonnet 5.5 返回 HTTP 400（Anthropic 说这把密钥没有绑定工作区，"
-                    "请求里要带工作区 ID），这条弹幕仍显示原文",
-                    "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 400 (Anthropic says "
-                    "this API key isn’t scoped to a workspace, so requests need a workspace ID). The comment "
-                    "still shows the original text.")
+    assert redo == ("没重译成：Claude Sonnet 5.5 没给译文（代码 400，Anthropic 说这把密钥没有绑定工作区，"
+                    "请求里要带工作区 ID），还是显示原文",
+                    "Couldn’t retranslate: Claude Sonnet 5.5 returned no translation (code 400, Anthropic says "
+                    "this API key isn’t scoped to a workspace, so requests need a workspace ID). Still showing "
+                    "the original text.")
     assert caption[0].startswith("重译没有成功：Claude Sonnet 5.5 返回 HTTP 400（Anthropic 说这把密钥没有绑定工作区")
     assert caption[1].startswith("Couldn’t retranslate: Claude Sonnet 5.5 returned HTTP 400 (Anthropic says")
     assert not CJK.search(redo[1] + caption[1])

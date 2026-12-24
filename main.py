@@ -319,12 +319,9 @@ def _first_run_dialog(text=None):
         return
     _FIRST_RUN_SHOWN = True
     _close_launch_dialog()        # 「正在启动」换成安装说明
-    _info_dialog(text or L("首次运行：正在自动安装运行组件（约需 2–5 分钟，取决于网速）。\n"
-                           "完成后字幕窗口会自动打开——请耐心等待，不要重复打开程序。",
-                           "First launch: installing the app’s components (about 2–5 minutes, "
-                           "depending on your connection).\nThe caption window opens "
-                           "automatically when it’s done. Don’t open the app again in the "
-                           "meantime."))
+    _info_dialog(text or L("第一次用，正在装组件，大约 2–5 分钟。\n装好窗口会自己打开，先别再点开程序。",
+                           "First launch: installing components, about 2–5 minutes.\n"
+                           "The window opens when it’s done. Don’t open the app again until then."))
 
 
 def _existing_instance_url(base_port):
@@ -413,11 +410,9 @@ def ensure_env():
     if not in_project_venv:
         state, lock = _acquire_bootstrap_lock()
         if state == "busy":
-            _fail_alert(L("另一个实例仍在安装组件（已等待 15 分钟）。请等它装完后再打开本程序，"
-                          "避免两边同时安装把环境写坏。",
-                          "Another copy of the app is still installing components (waited 15 "
-                          "minutes). Wait for it to finish, then open the app again, so the two "
-                          "don’t install at the same time and damage the setup."))
+            _fail_alert(L("另一份 LiveCueDesk 还在装组件，等它装完再打开。",
+                          "Another copy of LiveCueDesk is still installing components. Wait for it to "
+                          "finish, then open the app again."))
             return
     log_path = None
     target_version = None
@@ -560,15 +555,9 @@ def ensure_env():
             message = bootstrap.failure_text(exc, log_path, python_version=target_version,
                                              root=ROOT)
         except Exception:
-            message = (L("自动安装未完成（{}）。\n"
-                         "请检查网络连接，然后重新打开本程序——会自动从中断处继续安装。\n"
-                         "（进阶：也可手动运行 setup.sh / setup.ps1，"
-                         "或 pip install -r requirements.txt -c constraints.txt）",
-                         "Installation didn’t finish ({}).\n"
-                         "Check your network connection, then open the app again. Installation "
-                         "picks up where it left off.\n"
-                         "(Advanced: you can also run setup.sh / setup.ps1, or pip install -r "
-                         "requirements.txt -c constraints.txt)").format(of(exc)))
+            message = (L("组件没装完。\n看看网络，再打开程序，会接着装。\n技术细节：{}",
+                         "Installation didn’t finish.\nCheck your network, then open the app again "
+                         "to continue.\nDetails: {}").format(of(exc)))
         _fail_alert(message)
     finally:
         if lock is not None:
@@ -596,11 +585,10 @@ try:
     from app.translator import TRANSLATOR_CHOICES, restore_engine  # noqa: E402
 except ImportError as exc:
     _forget_install_failure()
-    _fail_alert(L("组件尚未安装完成，程序暂时无法启动（{}）。\n"
-                  "请检查网络后重新打开本程序，会自动继续安装。",
-                  "The app’s components aren’t fully installed yet, so it can’t start ({}).\n"
-                  "Check your network, then open the app again. Installation continues "
-                  "automatically.").format(of(exc)))
+    _fail_alert(L("组件没装全，程序打不开。\n看看网络，再打开程序，会接着装。\n技术细节：{}",
+                  "Some components are missing, so the app can’t start.\n"
+                  "Check your network, then open the app again to finish installing.\nDetails: {}")
+                .format(of(exc)))
     sys.exit(1)
 
 
@@ -756,9 +744,9 @@ def _check_update_guard(others_running=None):
     except Exception as exc:
         # 程序文件已经退回了，内存里却还是新版本的代码：不能接着往下跑。说清楚、退出；再开一次就是旧版本
         print("[错误] 已退回更新前的版本，但重新启动没成功（{}）".format(type(exc).__name__))
-        _fail_alert(L("已退回更新前的版本，但程序没能自己重新打开（{}）。请再打开一次本程序。",
-                      "The app went back to the version before the update but couldn’t reopen itself "
-                      "({}). Open the app again.").format(type(exc).__name__))
+        _fail_alert(L("已退回更新前的版本，但没能自动重开。请再打开一次 LiveCueDesk。",
+                      "The app went back to the previous version but couldn’t reopen itself. Open "
+                      "LiveCueDesk again."))
         raise SystemExit(1) from None
 
 
@@ -883,10 +871,9 @@ async def main_async(args, state=None):
     if server is None:
         if state is not None:
             state["failed"] = True   # 告诉窗口线程别开窗口了
-        _fail_alert(L("无法启动本地服务：端口 {}–{} 全部被占用（{}）。\n"
-                      "请关闭占用这些端口的程序后重新打开。",
-                      "Couldn’t start the local service: ports {}–{} are all in use ({}).\n"
-                      "Quit the apps using these ports, then open the app again.").format(
+        _fail_alert(L("启动不了，端口 {}–{} 都被占了。\n关掉占用它们的程序再打开。\n系统返回：{}",
+                      "The app can’t start. Ports {}–{} are all in use.\n"
+                      "Quit the apps using them, then open the app again.\nDetails: {}").format(
                         args.port, args.port + 9, last_exc))
         sys.exit(1)
     server.config["version"] = local_version()
@@ -1056,20 +1043,15 @@ def main():
         missing = []
         from app.ffmpeg_bin import find_ffmpeg
         if find_ffmpeg() is None:
-            missing.append(L("组件 ffmpeg 缺失：请关闭程序后重新打开，会自动补装。"
-                             "（进阶：pip install -r requirements.txt -c constraints.txt）",
-                             "Audio (ffmpeg) is missing. Quit and reopen the app to install it "
-                             "automatically. (Advanced: pip install -r requirements.txt -c "
-                             "constraints.txt)"))
+            missing.append(L("找不到 ffmpeg，重开程序会自动补装。",
+                             "Audio (ffmpeg) is missing. Quit and reopen the app to install it."))
         try:
             import faster_whisper  # noqa: F401
         except ImportError:
-            missing.append(L("组件 faster-whisper 缺失：请关闭程序后重新打开，会自动补装。"
-                             "（进阶：pip install -r requirements.txt -c constraints.txt "
-                             "或运行 setup 脚本）",
-                             "faster-whisper is missing. Quit and reopen the app to install it "
-                             "automatically. (Advanced: pip install -r requirements.txt -c "
-                             "constraints.txt, or run the setup script.)"))
+            print("[提示] 缺组件 faster-whisper")
+            missing.append(L("语音识别的组件没装好，重开程序会自动补装。",
+                             "The speech recognition component isn’t installed. Quit and reopen the "
+                             "app to install it."))
         if missing:
             if args.url:
                 _fail_alert(L("\n", "\n").join(missing))
@@ -1170,10 +1152,9 @@ def run_with_window(args):
             notes.append(other)
         if args.url:
             # 地址没有送进那个实例：明说，别让用户以为已经在监听
-            notes.append(L("程序已经在运行，这次给的直播间地址没有自动开始。\n"
-                           "请在已打开的窗口里粘贴地址后点「开始翻译」。",
-                           "The app is already running, so this live link didn’t start "
-                           "automatically.\nPaste the link in the open window, then click Start."))
+            notes.append(L("程序已经开着，直播间没有自动开始。\n在那个窗口里贴上地址，点「开始翻译」。",
+                           "The app is already open, so this live link didn’t start.\n"
+                           "Paste the link in that window, then click Start."))
         if notes:
             _info_dialog(L("\n\n", "\n\n").join(notes))
         from app.macbrand import brand_mac_app

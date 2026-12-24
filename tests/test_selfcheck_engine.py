@@ -61,7 +61,7 @@ def test_google_is_a_warning_with_a_way_out(monkeypatch):
     assert c["level"] == "warn"
     assert "ollama.com" in c["fix"]
     assert "ollama pull" not in c["fix"]
-    assert "违禁词报警不受影响" in c["detail"]      # 别让人以为报警也废了
+    assert "违禁词报警照常" in c["detail"]      # 别让人以为报警也废了
 
 
 def test_no_translator_object_does_not_guess():

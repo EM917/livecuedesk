@@ -257,6 +257,8 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 .retranslate-hint { flex: none; font-size: var(--fs-label); color: var(--text-2); line-height: 1.4; padding: 10px 0 8px; margin: 0 16px; border-bottom: 1px solid var(--hairline); }
 /* 连接中、被拒、满员时（取景框亮着）抬头不画：那时没有能重译的字幕 */
 .frame:not(.hidden) + .retranslate-hint { display: none; }
+/* 列表里还没有字幕时也不画。不认 :has 的旧手机照旧一直显示 */
+.retranslate-hint:has(+ .caption-section > .caption-list:empty) { display: none; }
 /* flex: 1 1 0 + height: 0 + min-height: 160px：字幕区对 .main 的最小高度只贡献 160px。以前 flex: 1 1 auto，字幕区（overflow:auto）
    整段内容的高度被算进 .main 的 min-height:auto，.main 和 body 一起被撑到几千像素，字幕区不再是滚动容器、整页在滚，
    viewer.js 给它设的 scrollTop 没处可滚，直播中不会自动跟到最新一句（离屏验 WKWebView 390×844 量到：字幕区高 5950 = 内容高 5950） */
@@ -364,3 +366,5 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 /* 提示音开着：按钮里的灯亮（绿）；关着空心 */
 .ring-toggle.on .lamp { background: var(--on); box-shadow: none; }
 .ring-note { font-size: var(--fs-label); color: var(--text-2); text-align: center; line-height: 1.4; margin-top: 6px; }
+/* 提示音关着时这行不画。不认 :has 的旧手机照旧一直显示 */
+.bottom-bar:not(:has(#ring-toggle.on)) .ring-note { display: none; }

@@ -92,11 +92,10 @@ def test_the_row_offers_a_download_with_its_size_only_while_the_model_is_missing
     assert row["level"] == selfcheck.WARN
     assert row["action"] == "download_asr_model"
     assert row["size_mb"] == 3100 and row["busy"] is False
-    assert row["detail"] == "mlx + large-v3（模型还没下载，约 3.1 GB）"
-    assert en(row["detail"]) == "mlx + large-v3 (model not downloaded yet, about 3.1 GB)"
-    assert row["fix"] == "开播前在这里点「现在下载」；不点的话，第一次点「开始翻译」时才下载，字幕要等它下完"
-    assert en(row["fix"]) == ("Click Download Now here before you go live. Otherwise it downloads the "
-                              "first time you click Start, and captions wait until it finishes.")
+    assert row["detail"] == "语音模型还没下载（约 3.1 GB）"
+    assert en(row["detail"]) == "The speech model isn’t downloaded yet (about 3.1 GB)"
+    assert row["fix"] == "开播前先下好，不然开播时字幕要等。"
+    assert en(row["fix"]) == "Download it before you go live, or captions will have to wait."
 
     _asr_env(monkeypatch, cached=True)
     row = run(selfcheck.check_asr(ARGS))
@@ -109,8 +108,8 @@ def test_while_downloading_the_row_says_so_and_drops_the_steps(monkeypatch):
     _asr_env(monkeypatch, cached=False)
     row = run(selfcheck.check_asr(ARGS, {"fetching": True}))
     assert row["action"] == "download_asr_model" and row["busy"] is True
-    assert row["detail"] == "mlx + large-v3（正在下载模型，约 3.1 GB）"
-    assert en(row["detail"]) == "mlx + large-v3 (model downloading, about 3.1 GB)"
+    assert row["detail"] == "正在下载语音模型（约 3.1 GB）"
+    assert en(row["detail"]) == "Downloading the speech model (about 3.1 GB)"
     assert row["fix"] == ""
 
 
@@ -118,8 +117,8 @@ def test_a_model_of_unknown_size_still_gets_the_button_without_a_size(monkeypatc
     _asr_env(monkeypatch, cached=False, model="ficticio/whisper-propio")
     row = run(selfcheck.check_asr(ARGS))
     assert row["action"] == "download_asr_model" and row["size_mb"] is None
-    assert row["detail"] == "mlx + ficticio/whisper-propio（模型还没下载）"
-    assert en(row["detail"]) == "mlx + ficticio/whisper-propio (model not downloaded yet)"
+    assert row["detail"] == "语音模型还没下载"
+    assert en(row["detail"]) == "The speech model isn’t downloaded yet"
 
 
 def test_the_cpu_on_apple_silicon_warning_keeps_its_own_steps_and_no_button(monkeypatch):
@@ -130,7 +129,8 @@ def test_the_cpu_on_apple_silicon_warning_keeps_its_own_steps_and_no_button(monk
     monkeypatch.setattr(bootstrap, "mlx_giveup_note", lambda root: None)
     row = run(selfcheck.check_asr(ARGS))
     assert "action" not in row
-    assert "ct2 + large-v3-turbo（模型还没下载，约 1.6 GB）" in row["detail"]
+    assert row["detail"] == "语音识别没用上这台 Mac 的 GPU，慢一倍多，播久了报警可能会晚。"
+    assert row["fix"] == "重开程序会自动补装。一直这样就反馈给开发者。" and "fix_label" not in row
 
 
 # ---- 两边共用的推导 ---------------------------------------------------------------------------
@@ -319,11 +319,9 @@ def test_not_enough_storage_downloads_nothing_and_says_how_much_is_needed(monkey
     # 不重发就一直灰着，再也点不了（审查 review-launch）
     assert refreshed == [False]
     (msg,) = statuses(server)
-    assert msg["detail"] == ("磁盘剩余 0.8 GB，语音识别模型 small 约 0.5 GB，下载时还要多留 1 GB，这次没有下载。"
-                             "腾出空间后再点「现在下载」。")
-    assert en(msg["detail"]) == ("0.8 GB of storage is available. Speech model small needs about 0.5 GB, "
-                                 "plus 1 GB to spare while downloading, so it wasn’t downloaded. Free up "
-                                 "some space, then click Download Now again.")
+    assert msg["detail"] == "空间不够，没下载。只剩 0.8 GB，要 1.5 GB。腾点空间，再点「现在下载」。"
+    assert en(msg["detail"]) == ("Not enough storage, so it wasn’t downloaded. 0.8 GB available, 1.5 GB needed. "
+                                 "Free up some space, then click Download Now.")
 
 
 def test_a_failed_download_says_what_happened_and_what_to_do(monkeypatch, tmp_path, ct2, capsys):
@@ -341,11 +339,9 @@ def test_a_failed_download_says_what_happened_and_what_to_do(monkeypatch, tmp_pa
 
     run(scenario())
     last = [m["detail"] for m in statuses(server)][-1]
-    assert last == ("语音识别模型没能下载完（Connection reset by peer）。可以再点一次「现在下载」；不点的话，"
-                    "第一次点「开始翻译」时才下载。")
-    assert en(last) == ("Couldn’t finish downloading the speech model. Click Download Now to try again. "
-                        "Otherwise it downloads the first time you click Start. Details: Connection reset "
-                        "by peer")
+    assert last == "语音模型没下完（Connection reset by peer）。再点一次「现在下载」。"
+    assert en(last) == ("The speech model didn’t finish downloading (Connection reset by peer). "
+                        "Click Download Now again.")
     assert "[警告] 识别模型没能提前下载完：Connection reset by peer" in capsys.readouterr().out
 
 

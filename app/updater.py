@@ -183,12 +183,9 @@ PIP_SKIPPED = "skipped"
 # 点「一键更新」时 pip 锁被占着，先等这么久：后台的 mlx-whisper 安装每 PIP_ABORT_POLL_SEC
 # 秒看一次有没有在更新，看到就自己撤。等不到的（yt-dlp 保鲜这类不会撤的）这次就不更新
 UPDATE_LOCK_WAIT_SEC = 2 * PIP_ABORT_POLL_SEC + 1
-MLX_READY_TEXT = L("GPU 加速组件已装好，停播后重开程序生效（这次运行不会切换识别方式；"
-                   "还没下载过 GPU 识别模型的话，重开后第一次开始监听要先下载约 3 GB）",
-                   "The GPU acceleration component is installed. It takes effect when you reopen "
-                   "the app after the stream. This run keeps its current speech recognition. If "
-                   "the GPU speech model hasn’t been downloaded yet, the first session after you "
-                   "reopen the app downloads about 3 GB first.")
+MLX_READY_TEXT = L("GPU 加速装好了，下播后重开程序生效。第一次开始时可能要先下载约 3 GB。",
+                   "GPU acceleration is installed. Reopen the app after the stream to use it. The first "
+                   "time you start, it may need to download about 3 GB first.")
 
 
 def _mlx_on_disk():
@@ -1358,9 +1355,9 @@ class Updater:
             return
         print("[警告] 一键更新没有开始：{}".format(live_text))
         await self.server.broadcast({"type": "update_aborted"})
-        await self._notice(L("{}。监听没有中断；停播后再点「一键更新」会给出处理办法",
-                             "{}. Monitoring continues. After the stream, click Update Now "
-                             "again to see what to do.").format(live_text))
+        await self._notice(L("{}。监听没有中断，下播后再点「一键更新」看怎么处理",
+                             "{}. Monitoring continues. After the stream, click Update Now to see what "
+                             "to do.").format(live_text))
 
     async def _not_updated(self, text, live, command=True, download=True):
         """还没停监听时的失败出口。直播中只发一次性提示——监听照常，不能把界面状态打回
@@ -1720,11 +1717,10 @@ class Updater:
                                     is_live())
             return
         if not await self._wait_for_pip_lock():
-            await self._not_updated(L("后台正在安装别的组件，等了 {} 秒还没装完；等它装完再点"
-                                      "「一键更新」",
-                                      "another component was still installing in the background "
-                                      "after {} sec. Click Update Now after it finishes")
-                                    .format(int(UPDATE_LOCK_WAIT_SEC)), is_live())
+            print("[警告] 后台在装别的组件，等了 {} 秒还没装完".format(int(UPDATE_LOCK_WAIT_SEC)))
+            await self._not_updated(L("后台正在安装别的组件，等它装完再点「一键更新」",
+                                      "another component is still installing. Click Update Now after "
+                                      "it finishes"), is_live())
             return
 
         # 这次更新换不换闪购的文件。不换（空）：下面和闪购有关的几步整段跳过，更新过程和以前逐字一样。
@@ -1734,11 +1730,10 @@ class Updater:
         if flash_changed:
             if await _flash_running():
                 await self._not_updated(
-                    L("这次更新会换掉闪购的文件，而闪购正在运行。请先退出闪购的专用 Chrome"
-                      "（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），等十几秒，再点「一键更新」",
-                      "this update replaces Flash Sale files and Flash Sale is running. "
-                      "Quit the dedicated Chrome (if its windows are closed, click its Dock icon first, "
-                      "then press ⌘Q), wait ten-odd seconds, then click Update Now again"),
+                    L("闪购开着。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」（窗口都关了就先点它的 Dock 图标）",
+                      "Flash Sale is open. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 "
+                      "seconds, then click Update Now again (if its windows are closed, click its Dock "
+                      "icon first)"),
                     is_live(), command=False, download=False)
                 return
             bad_script = await self._flash_script_failure(target, flash_changed)
@@ -1764,11 +1759,10 @@ class Updater:
             log_path = new_log_path(ROOT, "update")
             code, full_code = await self._install_new_requirements(wanted, log_path, constraints)
             if code != 0:
-                text = L("新版本需要的组件没装上（pip 返回 {}{}），继续使用当前版本 v{}",
-                         "Couldn’t install the components the new version needs (pip result: {}{}). "
-                         "Keeping the current version, v{}").format(
-                    L("超时", "timed out") if code is None else code,
-                    L("，详情见 ", ", details in ") + _log_label(log_path) if log_path else "",
+                print("[警告] 新版本需要的组件没装上（pip 返回 {}），详情见 {}".format(
+                    "超时" if code is None else code, _log_label(log_path) if log_path else "-"))
+                text = L("新版本的组件没装上，还在用 v{}",
+                         "The new version’s components didn’t install. Still on v{}").format(
                     from_version)
                 await self._update_failed(text, token, resume, self._manual_command(pip=True),
                                           is_live())
@@ -1776,20 +1770,19 @@ class Updater:
         # 装组件那几分钟里闪购助手起来了：这次会换它的文件，不能在它跑着的时候合并。没有手动命令可给（command=None）
         if flash_changed and await _flash_running():
             await self._update_failed(
-                L("更新期间闪购开始运行了，而这次更新会换掉它的文件，所以没有合并新版本 v{}。"
-                  "请先退出闪购的专用 Chrome（窗口关了的话，先点一下 Dock 里的专用 Chrome 图标，再按 ⌘Q），"
-                  "等十几秒，再点「一键更新」",
-                  "Flash Sale started during the update and this update replaces its files, so "
-                  "v{} wasn’t merged. Quit the dedicated Chrome (if its windows are closed, click its "
-                  "Dock icon first, then press ⌘Q), wait ten-odd seconds, then click Update Now again").format(
+                L("更新到一半闪购开了，所以没换成 v{}。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」"
+                  "（窗口都关了就先点它的 Dock 图标）",
+                  "Flash Sale opened during the update, so v{} wasn’t installed. Press ⌘Q in the "
+                  "dedicated Chrome to quit it, wait about 15 seconds, then click Update Now again (if "
+                  "its windows are closed, click its Dock icon first)").format(
                     to_version.lstrip("vV")), token, resume, None, is_live())
             return
         # 装组件那几分钟里中控又开始了监听：不能在他正听着的时候合并、重启
         if is_live():
             await self._update_failed(
-                L("更新期间又开始了监听，这次没有合并新版本 v{}；停播后可以再点「一键更新」",
-                  "Monitoring started again during the update, so v{} wasn’t merged. After the "
-                  "stream, you can click Update Now again").format(
+                L("更新时又开始了监听，没更新到 v{}。下播后再点「一键更新」",
+                  "Monitoring started again during the update, so v{} wasn’t installed. Click Update "
+                  "Now after the stream").format(
                     to_version.lstrip("vV")), token, resume, self._manual_command(), True)
             return
 
@@ -1830,9 +1823,10 @@ class Updater:
         if exec_error is None:
             return          # 真的 execv 不会回到这里
         # execv 失败（极少见）：代码已经是新的，这个进程还是旧的——不能让用户以为更新丢了
-        text = L("更新已下载完成，但自动重启失败（{}）——请手动关掉再重新打开程序",
-                 "The update was downloaded, but the app couldn’t restart itself ({}). Quit the "
-                 "app and open it again").format(exec_error)   # 英文同中文，句末不加句号：调用方还会往后拼
+        print("[警告] 更新后自动重启失败：{}".format(exec_error))
+        text = L("新版本已装好，但自动重启失败。退出程序再打开就是新版本",
+                 "The new version is installed, but the app couldn’t restart itself. Quit the app and "
+                 "open it again to use it")    # 英文同中文，句末不加句号：调用方还会往后拼
         print("[警告] " + text)
         await self.server.broadcast({"type": "update_aborted"})
         if token is not None and resume is not None:

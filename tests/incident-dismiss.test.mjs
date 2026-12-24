@@ -20,10 +20,16 @@ const GAP2 = "本场第 2 次：18:20–18:21 电脑休眠或挂起了约 40 秒
 const AUDIT = "审计日志写不进去";
 const LOGIN = "login-unreadable";
 // 样例照 app/browser_login.py no_login_notice 的样子抄（虚构路径）：超过 3 行，页面只露第一行
-const LOGIN_TEXT = "解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：系统拒绝读取。照下面三步给 Python 打开「完全磁盘访问权限」：\n" +
+const LOGIN_TEXT = "读不到 Safari 里的 TikTok 登录，系统没给权限。\n" +
+  "要登录才能看的直播间可能连不上，别的照常。\n" +
+  "给 Python 打开「完全磁盘访问权限」：\n" +
   "1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n" +
-  "2. 点「+」，在选文件的窗口里按 ⌘⇧G，粘贴下面的路径后回车、点「打开」，再把它的开关打开：\n" +
-  "「/opt/demo/bin/python3.13」\n列表里显示的名字是 python3.13，不是本程序的名字。\n3. 按 ⌘Q 完全退出本程序，再打开它。";
+  "2. 点「+」，按 ⌘⇧G，粘贴下面的路径，回车，点「打开」，再打开它的开关：\n" +
+  "「/opt/demo/bin/python3.13」\n" +
+  "列表里它叫 python3.13。\n" +
+  "3. 按 ⌘Q 退出 LiveCueDesk，再打开。\n" +
+  "加过了、开关也开着还不行，就在列表里选中它，点「−」删掉，重做第 2 步。\n" +
+  "这个权限给的是 Python，用它跑的别的脚本也能读这台电脑上受保护的数据。不用了就把开关关掉。";
 
 const rows = (page) => page.el("incident-bar").children;
 // 一行 = 级别图标 + 文字 <span>（+ 能关的那条另有 ×）：只取文字那一截

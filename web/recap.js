@@ -89,13 +89,13 @@ function recapSummary(info) {
   return L("最近一场", "Latest session");
 }
 
-/* 下拉里的一项：「11 月 25 日 20:14 · 2 小时 5 分」；场没收尾的在后面加「（没有收尾记录）」。 */
+/* 下拉里的一项：「11 月 25 日 20:14 · 2 小时 5 分」；场没收尾的在后面加「（记录不全）」。 */
 function recapOptionText(row, nowMs) {
   if (!row || typeof row !== "object") return "";
   var when = recapWhen(row.started_at, nowMs) || L("时间不明", "Time unknown");
   var dur = recapDuration(row.duration_sec);
   var text = dur ? when + " · " + dur : when;
-  if (row.complete === false) text += L("（没有收尾记录）", " (no closing record)");
+  if (row.complete === false) text += L("（记录不全）", " (incomplete)");
   return text;
 }
 
@@ -123,26 +123,38 @@ function recapRoundText(r) {
   return text;
 }
 
-/* 页脚：三句固定的，没收尾的场次多一句。「约」为什么约、更早的场次没有什么、续开和库存怎么数。
- * 不解释为什么会断流（第八条）。 */
+/* 页脚直接显示的小字：只有记录不全的场次有一句。app.js 的 summaryIncompleteNote 靠两次结果求差拿这一句。 */
 function recapNotes(recap) {
-  var notes = [
-    L("带「约」的数字是按闪购每 3 秒一次的查询数出来的，两次查询之间的变化看不到。",
-      "Numbers marked About are counted from Flash Sale checks every 3 sec, so changes between two checks aren’t seen."),
-    L("每轮卖多少只有新版本之后的场次才有；中途才看到的那一轮，只算看到的那一段。",
-      "Per-round sales are only recorded for sessions after this version. For a round joined midway, only the part that was seen is counted."),
-    L("续开次数照闪购报的数；库存减少算卖出，库存增加算补货，补货不算卖出。",
-      "Renewals are as reported by Flash Sale. A drop in stock counts as sold. A rise counts as restocked, not sold.")
-  ];
-  if (recap && recapUsageText(recap.api_usage) !== null) {
-    notes.push(L("翻译用量只算拿到回应的请求，是这一场的下限，所以写「至少约」；不显示钱，账单请到各接口的后台看。",
-                 "Translation usage counts only requests that got a reply, so it’s a lower bound for this session (“at least about”). No cost is shown. Check each API’s billing page for charges."));
-  }
+  var notes = [];
   if (recap && recap.complete === false) {
-    notes.push(L("这一场没有收尾记录，数字只到最后一次保存的汇总。",
-                 "This session has no closing record, so the numbers run only up to the last saved summary."));
+    notes.push(L("这场记录不全，数字只算到最后一次保存。",
+                 "This session’s record is incomplete, so the numbers only go up to the last save."));
   }
   return notes;
+}
+
+/* 收起的「这些数怎么算的」里的几行：闪购那几句只在这一场有闪购记录时有（中途看到那句还要真有这样的轮），
+ * 翻译用量那句只在画了「翻译用量」这一行时有。一行都没有就不画入口。不解释为什么会断流（第八条）。 */
+function recapHowCounted(recap) {
+  var lines = [];
+  var flash = (recap && recap.flash) || {};
+  if (flash.has_rounds) {
+    lines.push(L("每 3 秒看一次闪购，中间的变化看不到，所以件数前面写「约」。",
+                 "Flash Sale is checked every 3 sec. Changes in between aren’t seen, so sold counts say “About”."));
+    lines.push(L("库存变少算卖出，变多算补货。续开次数照闪购报的数。",
+                 "A drop in stock counts as sold. A rise counts as restocked, not sold. Renewals are as reported by Flash Sale."));
+    var mid = (flash.products || []).some(function (p) {
+      return (p.rounds || []).some(function (r) { return r.mid === true; });
+    });
+    if (mid) {
+      lines.push(L("中途才看到的那一轮，只算看到的部分。", "For a round joined midway, only the part that was seen is counted."));
+    }
+  }
+  if (recap && recapUsageText(recap.api_usage) !== null) {
+    lines.push(L("翻译用量只算收到回复的请求，实际可能更多。这里不显示费用，花了多少看 Claude Console 的账单。",
+                 "Translation usage counts only requests that got a reply, so actual use may be higher. Cost isn’t shown here. Check billing in the Claude Console."));
+  }
+  return lines;
 }
 
 /* 一场被崩溃切成几份、已经按一场算（后端 recap.crash = {n 接缝数, gap_sec 缺口秒数}）：多写一行大白话。
@@ -152,20 +164,20 @@ function recapCrashText(crash) {
   if (!n) return null;
   var sec = recapCount(crash.gap_sec);
   if (!sec) {
-    return LN(n, "这一场中间崩过 " + n + " 次",
-              "The app quit unexpectedly once during this session",
-              "The app quit unexpectedly " + n + " times during this session");
+    return LN(n, "中途意外退出过 " + n + " 次。",
+              "The app quit unexpectedly once.",
+              "The app quit unexpectedly " + n + " times.");
   }
-  return LN(n, "这一场中间崩过 " + n + " 次，约 " + sec + " 秒没有听到（已算进听到的占比里）",
-            "The app quit unexpectedly once during this session; about " + sec + " seconds weren’t heard (included in the heard percentage)",
-            "The app quit unexpectedly " + n + " times during this session; about " + sec + " seconds weren’t heard (included in the heard percentage)");
+  return LN(n, "中途意外退出过 " + n + " 次，约 " + sec + " 秒没听到，已经从「声音听到」里扣掉。",
+            "The app quit unexpectedly once. About " + sec + " sec weren’t heard, which lowers the Heard percentage.",
+            "The app quit unexpectedly " + n + " times. About " + sec + " sec weren’t heard, which lowers the Heard percentage.");
 }
 
 /* 翻译用量（后端 recap.api_usage；只有这一场自己正常收尾、用过 Claude 才有，见 docs/session-recap.md §8）。
  * 四类按固定顺序各一段，段与段之间用「 · 」：Haiku、Sonnet、其它模型、模型复核（弹幕复核单列，不混进 Haiku）。
  * 一类「有用量」= in、out 两个数都在（后端逐字段丢不合格的值，可能只剩一个）；只有一个也算没报上来。
- * 所有类都没有用量 → 整段只写「Claude：用量没报上来」，不写次数；部分没有 → 那一类写「至少 N 次（用量没报上来）」。
- * 数都是下限（只记拿到回应的请求），所以写「至少」「约」。不显示钱。一段都没有返回 null（这一行不画）。 */
+ * 所有类都没有用量 → 整段只写「Claude：没拿到用量」，不写次数；部分没有 → 那一类写「至少 N 次，没拿到用量」。
+ * 数都是下限（只记拿到回应的请求），所以写「至少」，一个「至少」管住次数和两个 token 数。不显示钱。一段都没有返回 null（这一行不画）。 */
 var RECAP_USAGE_KINDS = ["claude_haiku", "claude_sonnet", "claude_other", "claude_review"];
 
 function recapUsageName(kind) {
@@ -198,22 +210,22 @@ function recapUsageText(u) {
   if (!found.length) return null;
   var any = false;
   for (var j = 0; j < found.length; j++) if (found[j].has) any = true;
-  if (!any) return L("Claude：用量没报上来", "Claude: usage not reported");
+  if (!any) return L("Claude：没拿到用量", "Claude: usage unavailable");
   var segs = [];
   for (var k = 0; k < found.length; k++) {
     var s = found[k];
     if (!s.has) {
-      segs.push(LN(s.n, s.name + " 至少 " + s.n + " 次（用量没报上来）",
-                   s.name + ": at least 1 call (usage not reported)",
-                   s.name + ": at least " + s.n + " calls (usage not reported)"));
+      segs.push(LN(s.n, s.name + " 至少 " + s.n + " 次，没拿到用量",
+                   s.name + ": at least 1 call, usage unavailable",
+                   s.name + ": at least " + s.n + " calls, usage unavailable"));
       continue;
     }
-    segs.push(LN(s.n, s.name + " 至少 " + s.n + " 次，输入至少约 " + recapUsageNum(s.tin, "万") + "、输出至少约 " +
+    segs.push(LN(s.n, s.name + " 至少 " + s.n + " 次、输入 " + recapUsageNum(s.tin, "万") + "、输出 " +
                         recapUsageNum(s.tout, "万") + " token",
-                 s.name + ": at least 1 call, at least about " + recapUsageNum(s.tin, ",") + " input and " +
-                        recapUsageNum(s.tout, ",") + " output tokens",
-                 s.name + ": at least " + s.n + " calls, at least about " + recapUsageNum(s.tin, ",") + " input and " +
-                        recapUsageNum(s.tout, ",") + " output tokens"));
+                 s.name + ": at least 1 call, " + recapUsageNum(s.tin, ",") + " tokens in and " +
+                        recapUsageNum(s.tout, ",") + " out",
+                 s.name + ": at least " + s.n + " calls, " + recapUsageNum(s.tin, ",") + " tokens in and " +
+                        recapUsageNum(s.tout, ",") + " out"));
   }
   return segs.join(" · ");
 }
@@ -259,7 +271,7 @@ function renderRecapSelect(doc, select, list, selectedId, nowMs) {
   }
 }
 
-/* 整页：概况各行、闪购按商品按轮、页脚。recap 为 null（没有场次、读不出）时只写一句。list 为空是「还没有可以回顾的场次」。 */
+/* 整页：概况各行、闪购按商品按轮、页脚（记录不全那句和收起的「这些数怎么算的」）。recap 为 null（没有场次、读不出）时只写一句。list 为空是「还没有可以回顾的场次」。 */
 function renderRecap(doc, box, recap, list, nowMs) {
   recapClear(box);
   if (!list || !list.length) {
@@ -304,12 +316,19 @@ function renderRecap(doc, box, recap, list, nowMs) {
   }
   var notes = recapNotes(recap);
   for (var n = 0; n < notes.length; n++) box.appendChild(recapEl(doc, "p", "set-note recap-foot", notes[n]));
+  var how = recapHowCounted(recap);
+  if (how.length) {
+    var more = recapEl(doc, "details", "recap-how");
+    more.appendChild(recapEl(doc, "summary", "recap-how-head", L("这些数怎么算的", "How these are counted")));
+    for (var h = 0; h < how.length; h++) more.appendChild(recapEl(doc, "p", "set-note", how[h]));
+    box.appendChild(more);
+  }
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     RECAP_MONTHS, recapWhen, recapDuration, recapBreaksText, recapHeardText, recapSummary, recapOptionText,
-    recapSoldText, recapRenewText, recapJoin, recapRoundText, recapNotes, recapRows, recapCrashText,
+    recapSoldText, recapRenewText, recapJoin, recapRoundText, recapNotes, recapHowCounted, recapRows, recapCrashText,
     recapUsageText, recapUsageNum,
     renderRecapSelect, renderRecap,
   };

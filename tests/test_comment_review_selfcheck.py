@@ -94,10 +94,10 @@ def test_a_working_key_is_verified_without_spending_tokens(monkeypatch, tmp_path
 
 
 @pytest.mark.parametrize("status,zh_part,en_part", [
-    (401, "拒绝了当前密钥（HTTP 401）", "rejected the current API key (HTTP 401)"),
-    (403, "拒绝了当前密钥（HTTP 403）", "rejected the current API key (HTTP 403)"),
-    (404, "找不到模型 claude-haiku-5-5".replace("claude-haiku-5-5", "Claude Haiku 5.5"), "doesn’t have the model Claude Haiku 5.5 (HTTP 404)"),
-    (500, "返回 HTTP 500", "returned HTTP 500"),
+    (401, "不认这把密钥（代码 401）", "didn’t accept this API key (code 401)"),
+    (403, "不认这把密钥（代码 403）", "didn’t accept this API key (code 403)"),
+    (404, "Claude 里没有模型 Claude Haiku 5.5（代码 404）", "doesn’t have the model Claude Haiku 5.5 (code 404)"),
+    (500, "没能确认 Claude 的密钥（代码 500）", "Couldn’t check the Claude API key (code 500)"),
 ])
 def test_a_bad_probe_answer_is_an_ok_row_that_says_rules_only(monkeypatch, tmp_path, status, zh_part, en_part):
     rt = guard_with(monkeypatch, tmp_path)

@@ -124,7 +124,7 @@ def test_ytdlp_errors_are_explained_in_english_without_guessing(stderr, kind):
 def test_unknown_ytdlp_error_turns_the_guess_into_checks():
     """不猜是「主播没在播」还是「网络问题」：中英文都只列要核对的三件事。"""
     _, message = resolver._classify_ytdlp_error("ERROR: ???")
-    assert "请检查主播是否在播、网络是否正常、地址是否正确" in message
+    assert "看看主播在不在播、网络通不通、链接对不对" in message
     assert "可能" not in message
     text = en(message)
     assert "Check that the streamer is live, your network is working, and the link is correct" in text
@@ -149,9 +149,10 @@ def _fake_yt_dlp_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "yt_dlp", types.ModuleType("yt_dlp"))
 
 
-def test_the_end_of_the_lookup_chain_names_the_layers_in_english(monkeypatch):
+def test_the_end_of_the_lookup_chain_names_the_layers_in_english(monkeypatch, capsys):
     """所有层都没拿到：接口层内部出错、直播页兜底给的地址指向本机（没过安全校验）。
-    收尾那句话要带上这两件事——中文写审计里的层名，英文写标签，句子之间有空格。"""
+    收尾那句话要带上没过安全校验那件事——中文写审计里的层名，英文写标签，句子之间有空格。
+    某一层内部出错不再写进界面句子，留在终端和审计 trace 里。"""
     _fake_yt_dlp_module(monkeypatch)
 
     async def api_crashes(_url, cookies_browser="auto"):
@@ -176,18 +177,18 @@ def test_the_end_of_the_lookup_chain_names_the_layers_in_english(monkeypatch):
                                         cookies_browser="none", trace=trace))
     zh = str(exc.value)
     assert "（另有拿到的地址没过安全校验：直播页兜底：拒绝访问内网/本机地址的流媒体地址（安全限制））" in zh
-    assert "（另有解析路径内部出错已跳过：官方接口，详见终端）" in zh
+    assert "内部出错" not in zh
+    assert "[警告] 解析路径 官方接口 内部出错，已跳过: boom" in capsys.readouterr().out
+    assert trace[0]["layer"] == "官方接口" and "TypeError" in str(trace[0])
     assert [r["layer"] for r in trace] == ["官方接口", "WebKit", "yt-dlp匿名", "直播页兜底"]
     text = en(i18n.of(exc.value))
     assert_clean_english(text, "chain end")
-    assert text.startswith("The app tried every method but couldn’t get the audio stream")
+    assert text.startswith("Couldn’t connect to this live stream, but that doesn’t mean it has ended.")
     # 先让人核对用户名（10-26 一场用户名少打了一个字母），中英两边都要有
-    assert "First check that the username you entered matches the one in your browser’s address bar" in text
-    assert "先核对一下输入的用户名和浏览器地址栏里的是否一字不差" in zh
+    assert "Check the username" in text and "核对一下用户名" in zh
     assert ("(Other stream URLs were found but failed the safety check: live page fallback: "
             "Refused a stream URL on this computer or the local network (safety check))") in text
-    assert ("(Some lookup methods hit an internal error and were skipped: official API. "
-            "See the terminal for details.)") in text
+    assert "internal error" not in text
 
 
 def test_rejected_layer_reasons_drop_their_full_stop_in_the_list():
@@ -248,8 +249,7 @@ def test_every_observation_reads_as_plain_english(code):
 def test_blocked_names_no_browser_in_english():
     """spec §10 覆盖 7：observed_text 按浏览器逐条拼，BLOCKED 的说法里不点名浏览器。"""
     text = en(bl.observed_text({"chrome": bl.BLOCKED, "safari": bl.BLOCKED}))
-    assert text == "Chrome: macOS didn’t allow access; Safari: macOS didn’t allow access"
-    assert en(bl.FDA_OBSERVED).strip() == "macOS didn’t allow the app to read browser data."
+    assert text == "Chrome: macOS hasn’t given access; Safari: macOS hasn’t given access"
 
 
 @pytest.mark.parametrize("targets", [["/opt/anaconda3/bin/python3.13"],
@@ -257,11 +257,11 @@ def test_blocked_names_no_browser_in_english():
 def test_full_disk_access_steps_in_english(targets):
     text = en(bl.fda_steps(targets))
     assert_clean_english(text, targets)
-    assert text.startswith("Follow these three steps to turn on Full Disk Access for Python:\n"
-                           "1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +.")
+    assert text.startswith("Turn on Full Disk Access for Python:\n"
+                           "1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, ")
     for t in targets:
         assert "“{}”".format(t) in text
-    assert ("(do this for each path)" in text) == (len(targets) > 1)
+    assert ("(do this for each one)" in text) == (len(targets) > 1)
 
 
 @pytest.mark.parametrize("login", [
@@ -280,14 +280,15 @@ def test_steps_and_the_no_login_notice_in_english(monkeypatch, login):
         assert_clean_english(steps, login)
     notice = en(bl.no_login_notice(login))
     assert_clean_english(notice, login)
-    # 头一句只说登录优先那一步读了什么（2026-10-29）：不再说「程序没有读到浏览器里的 TikTok 登录」
-    assert notice.startswith("When looking up the stream URL, the app")
+    impact = "Streams that need a sign-in may not connect. Other streams work as usual."
     assert "didn’t find a TikTok sign-in in your browsers" not in notice
-    assert notice.endswith(" This notice disappears once a sign-in is found.")
+    assert "disappears" not in notice and impact in notice
     # 不再指向自检那一行：步骤就在这条提示里，直播中首页隐藏着、那一行看不见
     assert "Browser Login" not in notice and "Startup Check" not in notice
     if bl.BLOCKED in login.values():
-        assert notice.split("\n")[0].endswith(en(bl.fda_steps()).split("\n")[0])
+        lines = notice.split("\n")
+        assert lines[0].startswith("Can’t read your TikTok sign-in from ")
+        assert lines[0].endswith(". macOS hasn’t given the app access.") and lines[1] == impact
 
 
 # ---- comment_source：面板上每一种状态说明 ---------------------------------------------------
@@ -340,8 +341,8 @@ def test_an_upgrade_after_a_blocked_connection_in_english(monkeypatch):
     ([], 3, "The streamer isn’t live"),
     ([], 4, "The comment signing service returned an error. Retrying later."),
     ([], 6, "Couldn’t find this streamer"),
-    ([], 5, "TikTok asked for a sign-in to read comments. Sign in to TikTok in your browser, "
-            "then start again."),
+    ([], 5, "TikTok asked for a sign-in to show comments. Sign in to TikTok in your browser, "
+            "then click Stop, then Start."),
 ])
 def test_other_comment_states_in_english(monkeypatch, lines, returncode, expect):
     cs, state_log, _raw, _calls = make_source(monkeypatch, [FakeProc(lines, returncode=returncode)])

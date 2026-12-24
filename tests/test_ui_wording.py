@@ -188,16 +188,14 @@ def test_no_lan_address_note_only_says_what_was_seen_and_what_to_do():
     zh, en = i18n.render(viewer.NOTE_NO_IP, i18n.ZH), i18n.render(viewer.NOTE_NO_IP, i18n.EN)
     for text in (zh, en):
         assert "#k=" not in text and "<" not in text and "{" not in text, text
-    assert zh == ("已打开，但没读到本机的局域网地址（只读到回环地址），所以没出二维码。"
-                  "程序每分钟重读一次地址：把这台电脑连上手机所在的 Wi-Fi，读到地址后二维码就会出来；"
-                  "想马上重读，点「停止同看」再点「开始同看」。")
-    assert en == ("On, but the app couldn’t find this computer’s local network address (only the "
-                  "loopback address), so there’s no QR code. The app checks the address again every "
-                  "minute. Connect this computer to the phones’ Wi-Fi, and the QR code appears once "
-                  "the address is found. To check right away, click Stop Sharing, then Start Sharing.")
-    # 「每分钟」说的是同看开着时重读地址的间隔（app/viewer_share.py _viewer_ip_watch）
+    assert zh == ("没读到这台电脑的网络地址，出不了二维码。把电脑连上手机用的 Wi-Fi，"
+                  "等一分钟左右，或点「停止同看」再点「开始同看」。")
+    assert en == ("The app couldn’t find this computer’s local network address, so there’s no QR code. "
+                  "Connect the computer to the phone’s Wi-Fi and wait about a minute, or click Stop "
+                  "Sharing, then Start Sharing.")
+    # 「一分钟左右」说的是同看开着时重读地址的间隔（app/viewer_share.py _viewer_ip_watch）
     assert viewer.IP_REFRESH_SEC == 60
-    assert viewer.share_note(True, port=8766, url=None).startswith(zh)
+    assert viewer.share_note(True, port=8766, url=None) == zh
 
 
 def test_the_terminal_alert_line_is_left_alone():

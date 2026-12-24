@@ -133,7 +133,7 @@ def test_a_mismatching_download_is_not_saved_and_the_selfcheck_row_turns_red(mon
     assert p._denoise_check_state()["checksum_mismatch"] is True
     rows = {c["name"]: c for c in p.server.config["selfcheck"]["checks"]}
     row = rows[selfcheck.NAMES["denoise"]]
-    assert row["level"] == "fail" and "校验值对不上" in row["detail"]
+    assert row["level"] == "fail" and "降噪没装好" in row["detail"]
     assert rows[selfcheck.NAMES["asr"]]["level"] == "ok"           # 别的行不动
     assert p.server.config["incidents"]["selfcheck"]["level"] == "error"
 
@@ -148,7 +148,7 @@ def test_the_denoise_row_reads_the_download_state(monkeypatch, tmp_path):
     assert plain["level"] == "warn"                                 # 还没下载过：照旧黄
     assert red["level"] == "fail"
     english = i18n.text(red["detail"], "en") + " " + i18n.text(red["fix"], "en")
-    assert not i18n.CJK.search(english) and "checksum" in english
+    assert not i18n.CJK.search(english) and "isn’t installed" in english and "downloads it again" in english
     off = run(selfcheck.check_denoise(SimpleNamespace(denoise="off"), {"checksum_mismatch": True}))
     assert off["level"] == "ok"                                     # 主动关掉的不受影响
 

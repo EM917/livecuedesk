@@ -828,7 +828,7 @@ def test_model_load_failure_is_audited_and_names_no_cause(monkeypatch, tmp_path)
     assert (failed[0]["backend"], failed[0]["model"], failed[0]["device"]) == ("ct2", "small", "cpu")
     assert "hf_secret" not in failed[0]["error"] and "model.bin" in failed[0]["error"]
     row = run(selfcheck.check_asr(p.args, p._asr_check_state()))
-    assert row["level"] == "fail" and "没能加载" in row["detail"] and row["fix"]
+    assert row["level"] == "fail" and "语音模型没加载成" in row["detail"] and row["fix"]
 
     # 之后加载成功：那条失败作废
     monkeypatch.setattr(asr, "create_transcriber", lambda **kw: Working(**kw))
@@ -871,7 +871,7 @@ def test_mlx_load_failure_falls_back_only_to_a_fully_cached_cpu_turbo(monkeypatc
     assert config["requested"]["backend"] == "mlx" and config["fallback"]["from"]
     assert "asr-fallback" in server.config["incidents"]
     row = run(selfcheck.check_asr(p.args, p._asr_check_state()))
-    assert row["level"] == "warn" and "已改用" in row["detail"]
+    assert row["level"] == "warn" and "换成了慢的方式" in row["detail"]
 
 
 def test_asr_config_is_recorded_for_every_session(monkeypatch, tmp_path):
@@ -900,10 +900,11 @@ def test_check_asr_trusts_the_pipelines_load_result():
     args = SimpleNamespace(backend="auto", model=None, device="auto")
     fail = run(selfcheck.check_asr(args, {"load_error": {
         "backend": "mlx", "model": "large-v3", "device": "auto", "error": "boom"}}))
-    assert fail["level"] == "fail" and "boom" in fail["detail"] and fail["fix"]
+    # 加载失败那一行不带错误原话（横幅和审计里有）
+    assert fail["level"] == "fail" and fail["detail"] == "语音模型没加载成，这场没有字幕和违禁词报警。" and fail["fix"]
     warn = run(selfcheck.check_asr(args, {"fallback": {
         "from": "mlx/large-v3", "to": "ct2/large-v3-turbo/cpu/int8", "error": "boom"}}))
-    assert warn["level"] == "warn" and "ct2/large-v3-turbo" in warn["detail"]
+    assert warn["level"] == "warn" and warn["detail"] == "语音识别换成了慢的方式，报警可能会晚。技术细节：boom"
 
 
 def _asr_check_world(monkeypatch):
@@ -1046,8 +1047,8 @@ def test_cpu_row_reads_the_mlx_giveup_marker_in_both_forms(monkeypatch, tmp_path
     row = run(selfcheck.check_asr(SimpleNamespace(backend="auto", model=None, device="auto")))
 
     assert row["level"] == "warn" and day in row["fix"]
-    assert ("pip 返回 1" in row["fix"]) == (form == "json")
-    assert "自动补装" not in row["fix"] and "每天在后台重试" in row["fix"]
+    assert ("，代码 1）" in row["fix"]) == (form == "json")
+    assert "自动补装" not in row["fix"] and "没在监听时每天自动再试一次" in row["fix"]
     assert "mlx-whisper" in row["fix"]
 
 

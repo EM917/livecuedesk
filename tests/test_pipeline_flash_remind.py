@@ -661,7 +661,9 @@ def test_the_text_is_a_pair_with_the_effect_first_and_observations_only():
         assert zh and en and en != zh and not CJK.search(en), key
         assert not causal.search(zh) and not causal.search(en), key
         assert "{" not in zh and "{" not in en, key
-        assert "闪购" in zh and "Flash Sale" in en, key
+        assert "闪购" in zh, key
+        # 确认框那条定稿英文用 nothing 指不续的场次，不再带 Flash Sale；四句全文在 test_i18n_protected 逐字钉着
+        assert ("nothing renews" in en) if key == DIALOG_INCIDENT else ("Flash Sale" in en), key
     assert "自己停了" in str(out[STOPPED_INCIDENT]["text"])
     assert re.search(r"\d\d:\d\d", str(out[STOPPED_INCIDENT]["text"]))
 

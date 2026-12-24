@@ -14,7 +14,7 @@ main.py 在模块级就跑 ensure_env()，测试一 import 它就会被 execv �
   * 版本锁（I4，用户决定 D8）：每一次 pip install 都带 -c constraints.txt（测试过的那一套版本，
     写法和理由见那个文件的开头）；指纹把 constraints.txt 一起算进去，锁的版本一变，已有安装下次
     启动补装一次，不重建。
-  * 最低 Python（D14）：3.10。3.9 上 main.py 不往下跑，弹出「需要升级」和照做的步骤；.venv 是 3.9
+  * 最低 Python（D14）：3.10。3.9 上 main.py 不往下跑，弹出「太旧」和照做的步骤；.venv 是 3.9
     建的，换了新 Python 启动时重建它。
   * pip 输出落盘：logs/bootstrap-*.log，同时照样打到终端。双击 .app 启动时 stdout
     是 /dev/null，以前装失败了什么都不留。
@@ -78,9 +78,8 @@ KEEP_LOGS = 10
 TAIL_LINES = 40
 
 # 下面这些句子由 main.py 的 _info_dialog / _fail_alert 弹成系统对话框（同时 print 到终端，终端是中文）
-_WAIT = L("完成后字幕窗口会自动打开——请耐心等待，不要重复打开程序。",
-          "The caption window opens automatically when it’s done. Don’t open the app again "
-          "in the meantime.")
+_WAIT = L("装好窗口会自己打开，先别再点开程序。",
+          "The window opens when it’s done. Don’t open the app again until then.")
 
 
 def is_apple_silicon():
@@ -722,13 +721,9 @@ def venv_salvageable(python, ready_import=None, timeout=60):
 def rebuild_blocked_text():
     """ensure_env 要清空重建 .venv，端口上却已经有本程序在跑：这次不清，请中控先退出它。
     只说观察到的事和能做的事——端口上那个程序是不是正用着这个 .venv，从这边看不出来。"""
-    return L("程序已经在运行。这次打开需要重新安装运行组件，要先清空 .venv 文件夹，"
-             "正在运行的程序可能还在用它，所以这次没有安装。\n"
-             "请先退出正在运行的程序，再重新打开本程序。",
-             "The app is already running. Opening it again needs the app’s components "
-             "reinstalled, which first empties the .venv folder, and the running app may still "
-             "be using it. Nothing was installed this time.\n"
-             "Quit the running app first, then open the app again.")
+    return L("程序还开着，这次没装组件。\n先退出它，再打开。",
+             "The app is still open, so its components weren’t installed.\n"
+             "Quit it, then open the app again.")
 
 
 def install_dialog_text(recorded=None, actual=None, venv_existed=False,
@@ -736,22 +731,17 @@ def install_dialog_text(recorded=None, actual=None, venv_existed=False,
     """安装开始时给中控看的那句话。只说观察到的事：清单变了、Python 版本变了、
     环境里缺组件、还是第一次装。"""
     if requirements_only:
-        return L("组件清单和上次安装时不一样了，正在补装运行组件（一般不到一分钟）。\n",
-                 "The list of components changed since the last install. Installing what’s "
-                 "missing (usually under a minute).\n") + _WAIT
+        return L("组件有更新，正在补装，一般不到一分钟。\n",
+                 "Updating components, usually under a minute.\n") + _WAIT
     if recorded and actual and recorded != actual:
-        return (L("Python 版本从 {} 变成了 {}，需要重新安装运行组件（约需 2–5 分钟，"
-                  "取决于网速）。\n",
-                  "Python changed from {} to {}, so the app’s components need to be reinstalled "
-                  "(about 2–5 minutes, depending on your connection).\n")
+        return (L("Python 从 {} 换成了 {}，正在重装组件，大约 2–5 分钟。\n",
+                  "Python changed from {} to {}. Reinstalling components, about 2–5 minutes.\n")
                 .format(recorded, actual) + _WAIT)
     if venv_existed:
-        return L("运行组件不完整，正在自动补装（约需 2–5 分钟，取决于网速）。\n",
-                 "Some of the app’s components are missing. Installing them now (about "
-                 "2–5 minutes, depending on your connection).\n") + _WAIT
-    return L("首次运行：正在自动安装运行组件（约需 2–5 分钟，取决于网速）。\n",
-             "First launch: installing the app’s components (about 2–5 minutes, depending on "
-             "your connection).\n") + _WAIT
+        return L("缺了些组件，正在补装，大约 2–5 分钟。\n",
+                 "Some components are missing. Installing them, about 2–5 minutes.\n") + _WAIT
+    return L("第一次用，正在装组件，大约 2–5 分钟。\n",
+             "First launch: installing components, about 2–5 minutes.\n") + _WAIT
 
 
 # ---- 最低 Python（D14） ---------------------------------------------------------------------
@@ -781,38 +771,31 @@ def python_upgrade_steps(darwin=None, windows=None, inline=False):
     inline：自检那一格不保留换行，那句提醒接在同一段里；对话框里另起一行。"""
     darwin = sys.platform == "darwin" if darwin is None else darwin
     windows = sys.platform == "win32" if windows is None else windows
-    need = "{}.{}".format(*MIN_PYTHON)  # i18n: data（版本号）
     example = "py -3.13 main.py" if windows else "python3.13 main.py"  # i18n: data（命令行）
-    steps = L("请从 python.org 下载安装 Python {} 或更新的版本，装好后重新打开程序：它会用新的 Python "
-              "重新安装运行组件（约 1.4 GB，需要联网）。在终端里运行的，改用新装的 Python 运行 main.py"
-              "（例如 {}）。",
-              "Install Python {} or later from python.org, then open the app again. It reinstalls "
-              "its components with the new Python (about 1.4 GB, needs an internet connection). If "
-              "you run the app from a terminal, run main.py with the new Python (for example, "
-              "{}).").format(need, example)
+    steps = L("到 python.org 装好新版，再打开程序，组件会重装（约 1.4 GB，要联网）。从终端运行的，"
+              "改用新的 Python 跑 main.py（例如 {}）。",
+              "Install a newer version from python.org, then open the app again. It reinstalls its "
+              "components (about 1.4 GB, needs an internet connection). If you use a terminal, run "
+              "main.py with the new Python (for example, {}).").format(example)
     if not darwin:
         return steps
     # 路径和步骤指向窗口顶部那条提示，不指向自检「浏览器登录态」那一行：直播中首页整块隐藏，那一行看不见
     # （2026-10-29 时那一行在别的浏览器读到登录时还不带步骤，见 selfcheck.python_switch_steps）
-    fda = L("换了 Python 之后，要把新的 Python 加进「完全磁盘访问权限」一次：点「开始翻译」后，系统拒绝"
-            "读取浏览器数据时，程序窗口顶部那条提示里有路径和步骤；不加的话，TikTok 要求登录才给流地址的"
-            "直播间拿不到流。",
-            "After switching, add the new Python to Full Disk Access once. After you click "
-            "Start, if macOS doesn’t allow the app to read browser data, the notice at the top "
-            "of the app’s window shows the path and steps. Without it, the app can’t get the "
-            "stream for live streams where TikTok provides the stream URL only to signed-in "
-            "viewers.")
+    fda = L("新的 Python 还要加进「完全磁盘访问权限」，不然要登录才能看的直播间拿不到。点「开始翻译」后"
+            "要是读不到登录，窗口顶上的提示里有步骤。",
+            "Also add the new Python to Full Disk Access, or live streams that need a TikTok sign-in "
+            "won’t load. After you click Start, if the app can’t read your sign-in, the notice at "
+            "the top of the window has the steps.")
     if inline:
         return L("{}{}", "{} {}").format(steps, fda)
     return steps + "\n" + fda
 
 
 def python_too_old_text(current, darwin=None, windows=None):
-    """「需要升级」和照做的步骤（python_upgrade_steps）。只写看到的（现在用的是哪个版本）和能做的事。"""
+    """「太旧」和照做的步骤（python_upgrade_steps）。只写看到的（现在用的是哪个版本）和能做的事。"""
     need = "{}.{}".format(*MIN_PYTHON)  # i18n: data（版本号）
-    head = L("这个版本的程序需要 Python {} 或更新的版本，现在用的是 Python {}，需要升级。\n",
-             "This version of the app needs Python {} or later. It’s running on Python {}, "
-             "which needs an upgrade.\n").format(need, current)
+    head = L("Python {} 太旧，程序要 {} 或更新的版本。\n",
+             "Python {} is too old. The app needs {} or later.\n").format(current, need)
     return head + python_upgrade_steps(darwin, windows)
 
 
@@ -831,7 +814,7 @@ def _windows_messagebox(text, title):
 
 def refuse_old_python(version_info=None, *, has_console=None, sys_platform=None,
                       run=subprocess.run, messagebox=None):
-    """main.py 的版本检查不过时调用：终端打印「需要升级」（终端永远是中文），没有终端时再弹系统
+    """main.py 的版本检查不过时调用：终端打印「太旧」（终端永远是中文），没有终端时再弹系统
     对话框，返回给 sys.exit 的退出码 1。CI 里只打印、不弹（同 main._fail_alert）。弹框失败不挡退出。"""
     v = sys.version_info if version_info is None else version_info
     sys_platform = sys.platform if sys_platform is None else sys_platform
@@ -1106,16 +1089,14 @@ def pip_missing_text(log_path=None, marked=False):
     启动时找不到 .venv 就会从头建（venv_needs_rebuild 的第一条）。
     不叫人检查网络——这一步不联网，网络好坏都一样；也不给手动 pip install 的进阶说明，没有 pip
     那条路走不通。"""
-    head = L("程序的运行环境里缺少安装工具 pip，原地补装没有成功。",
-             "The app’s runtime is missing pip, the tool that installs its components, and "
-             "reinstalling pip in place didn’t work.")
+    head = L("缺少安装工具 pip，补装没成功。",
+             "The installer tool, pip, is missing and couldn’t be restored.")
     if marked:
-        head += L("\n下次打开程序会自动重建运行环境（约 1.4 GB，需要联网）。",
-                  "\nThe next time you open the app, it rebuilds the runtime automatically "
-                  "(about 1.4 GB, needs an internet connection).")
+        head += L("\n下次打开程序会自动重装组件，约 1.4 GB，要联网。",
+                  "\nThe next time you open the app, it reinstalls its components (about 1.4 GB, "
+                  "needs an internet connection).")
     else:
-        head += L("\n请删掉程序文件夹里的 .venv 文件夹，再重新打开程序，它会重新安装运行组件"
-                  "（约 1.4 GB，需要联网）。",
+        head += L("\n删掉程序文件夹里的 .venv，再打开程序，组件会重装，约 1.4 GB，要联网。",
                   "\nDelete the .venv folder in the app folder, then open the app again. It "
                   "reinstalls its components (about 1.4 GB, needs an internet connection).")
     # 日志位置单独一行放在最后，末尾不带换行：对话框底下不留一行空白
@@ -1135,11 +1116,6 @@ _NO_DIST_MARKS = ("no matching distribution found", "could not find a version th
 # pip 的两种说法：「Package 'x' requires a different Python」和
 # 「Ignored the following versions that require a different python version」
 _PY_MARK = "a different python"
-_ADVANCED = L("（进阶：也可手动运行 setup.sh / setup.ps1，或 pip install -r requirements.txt）",
-              "(Advanced: you can also run setup.sh / setup.ps1, or pip install -r "
-              "requirements.txt)")
-
-
 def _free_gb(root):
     try:
         return shutil.disk_usage(str(root)).free / 1024 ** 3
@@ -1161,50 +1137,50 @@ def pip_failure_text(tail, exit_code, log_path=None, python_version=None, root=N
     low = (tail or "").lower()
     network = any(m in low for m in _NET_MARKS)
     no_dist = _PY_MARK in low or any(m in low for m in _NO_DIST_MARKS)
+    code_line = ""      # 没有记录文件时，只有下面两类认不太清的失败在末尾写返回码
     if any(m in low for m in _DISK_MARKS):
         free = _free_gb(root) if root is not None else None
-        head = (L("安装运行组件时磁盘空间不够（pip 报告写不进去）。运行环境约需 1.4 GB，"
-                  "语音和翻译模型另需约 4 GB{}。\n腾出空间后重新打开本程序，会自动继续安装。",
-                  "There wasn’t enough disk space to install the app’s components (pip reported "
-                  "it couldn’t write). The app needs about 1.4 GB, plus about 4 GB for the "
-                  "speech and translation models{}.\nFree up space, then open the app again. "
-                  "Installation continues automatically.")
-                .format(L("，现在剩余 {:.1f} GB", " ({:.1f} GB available now)").format(free)
-                        if free is not None else ""))
+        if free is not None:
+            head = L("磁盘空间不够，组件没装完，现在剩 {:.1f} GB。\n"
+                     "组件约 1.4 GB，语音和翻译模型另要约 4 GB。腾点空间再打开，会接着装。",
+                     "Not enough storage to install the components ({:.1f} GB available).\n"
+                     "The components need about 1.4 GB, plus about 4 GB for the speech and translation "
+                     "models. Free up some space, then open the app again to continue.").format(free)
+        else:
+            head = L("磁盘空间不够，组件没装完。\n"
+                     "组件约 1.4 GB，语音和翻译模型另要约 4 GB。腾点空间再打开，会接着装。",
+                     "Not enough storage to install the components.\n"
+                     "The components need about 1.4 GB, plus about 4 GB for the speech and translation "
+                     "models. Free up some space, then open the app again to continue.")
     elif (no_dist and (_PY_MARK in low or not network) and python_version
           and python_version not in SUPPORTED_PYTHONS):
-        head = (L("pip 找不到适用于当前 Python {} 的安装包。\n"
-                  "本程序在 Python {} 上测试过：装好其中一个后，删掉程序目录里的 .venv 文件夹，"
-                  "再用那个 Python 运行一次 main.py（例如 python3.13 main.py），会用它重新安装"
-                  "运行组件。",
-                  "pip couldn’t find packages for Python {}.\n"
-                  "The app is tested with these Python versions: {}. Install one of them, delete "
-                  "the .venv folder in the app folder, then run main.py once with that Python "
-                  "(for example, python3.13 main.py). It reinstalls the app’s components with "
-                  "that Python.")
-                .format(python_version, L("、", ", ").join(SUPPORTED_PYTHONS)))
+        head = (L("没找到适合 Python {} 的安装包。\n"
+                  "装 Python {}，删掉程序文件夹里的 .venv，再用新装的 Python 运行一次 main.py"
+                  "（例如 python3.13 main.py）。",
+                  "No packages were found for Python {}.\n"
+                  "Install Python {}, delete the .venv folder in the app folder, then run main.py once "
+                  "with the new Python (for example, python3.13 main.py).")
+                .format(python_version, L(" 或 ", " or ").join(SUPPORTED_PYTHONS)))
     elif network:
-        head = L("自动安装未完成：pip 连不上软件包服务器。\n"
-                 "请检查网络连接，然后重新打开本程序——会自动从中断处继续安装。",
-                 "Installation didn’t finish: pip couldn’t reach the package server.\n"
-                 "Check your network connection, then open the app again. Installation picks "
-                 "up where it left off.")
+        head = L("组件没装完，连不上下载服务器。\n看看网络，再打开程序，会接着装。",
+                 "Installation didn’t finish. The app couldn’t reach the download server.\n"
+                 "Check your network, then open the app again to continue.")
     elif no_dist:
-        head = (L("自动安装未完成：pip 没找到所需组件的安装包（pip 返回 {}）。\n"
-                  "重新打开本程序会再试一次；一直这样的话，请把下面的记录发给开发者。",
-                  "Installation didn’t finish: pip couldn’t find packages for the required "
-                  "components (pip returned {}).\nOpen the app again to retry. If this keeps "
-                  "happening, send the log below to the developer.")
-                .format(exit_code))
+        if log_path:
+            head = L("组件没装完，有的安装包没找到。\n再打开程序会重试，还不行就把下面的记录发给开发者。",
+                     "Installation didn’t finish. Some packages weren’t found.\n"
+                     "Open the app again to retry. If it keeps happening, send the log below to the "
+                     "developer.")
+        else:
+            head = L("组件没装完，有的安装包没找到。\n再打开程序会重试。",
+                     "Installation didn’t finish. Some packages weren’t found.\n"
+                     "Open the app again to retry.")
+        code_line = L("\n技术细节：代码 {}", "\nDetails: code {}").format(exit_code)
     else:
-        head = (L("自动安装未完成（pip 返回 {}）。\n"
-                  "请检查网络连接，然后重新打开本程序——会自动从中断处继续安装。",
-                  "Installation didn’t finish (pip returned {}).\n"
-                  "Check your network connection, then open the app again. Installation picks "
-                  "up where it left off.")
-                .format(exit_code))
-    where = L("详细记录：{}\n", "Log file: {}\n").format(log_path) if log_path else ""
-    return head + "\n" + where + _ADVANCED
+        head = L("组件没装完。\n看看网络，再打开程序，会接着装。",
+                 "Installation didn’t finish.\nCheck your network, then open the app again to continue.")
+        code_line = L("\n技术细节：代码 {}", "\nDetails: code {}").format(exit_code)
+    return head + (L("\n详细记录：{}", "\nLog file: {}").format(log_path) if log_path else code_line)
 
 
 def failure_text(exc, log_path=None, python_version=None, root=None):
@@ -1233,12 +1209,11 @@ def failure_text(exc, log_path=None, python_version=None, root=None):
             written = True
         except OSError:
             written = False
-    detail = (L("详细记录：{}\n", "Log file: {}\n").format(log_path) if written
-              else L("（{}）\n", "({})\n").format(of(exc)))
-    return (L("自动安装未完成。\n请检查网络连接，然后重新打开本程序——会自动从中断处继续安装。\n",
-              "Installation didn’t finish.\nCheck your network connection, then open the app "
-              "again. Installation picks up where it left off.\n")
-            + detail + _ADVANCED)
+    detail = (L("详细记录：{}", "Log file: {}").format(log_path) if written
+              else L("技术细节：{}", "Details: {}").format(of(exc)))
+    return (L("组件没装完。\n看看网络，再打开程序，会接着装。\n",
+              "Installation didn’t finish.\nCheck your network, then open the app again to continue.\n")
+            + detail)
 
 
 def ensure_pip(pip_python, root, log_path=None, run=run_logged, probe=pip_importable, now=None):
@@ -1432,17 +1407,15 @@ def mlx_giveup_note(root):
     info = read_mlx_giveup(Path(root) / ".venv" / MLX_GIVEUP)
     if info is None:
         return None
-    # 英文把日期和 pip 的返回码收进同一对括号：(attempted 2026-09-20, pip returned 1)。
-    # 句末不加句号：自检那一行（selfcheck.check_asr）还要在后面接一句
+    # 返回码和日期收进同一对括号。句末带句号：自检那一行（selfcheck.check_asr）换行接着写
     try:
         day = (datetime.fromtimestamp(info["ts"]).strftime("%Y-%m-%d") if info["ts"]
                else L("之前", "earlier"))
     except (OverflowError, OSError, ValueError):
         day = L("之前", "earlier")
-    code = (L("（pip 返回 {}）", ", pip returned {}").format(info["pip_exit"])
+    code = (L("，代码 {}", ", code {}").format(info["pip_exit"])
             if info["pip_exit"] is not None else "")
-    return (L("{} 安装 GPU 加速组件没成功{}，程序启动时不会再自动重试；没在监听时每天在后台"
-              "重试一次，装好后会提示",
-              "GPU acceleration couldn’t be installed (attempted {}{}). The app won’t retry "
-              "when it starts. While it isn’t monitoring, it retries once a day in the "
-              "background and lets you know once it’s installed").format(day, code))
+    return (L("GPU 加速没装上（{}{}）。重开程序不会重装，没在监听时每天自动再试一次，装好会告诉你。",
+              "GPU acceleration couldn’t be installed (attempted {}{}). Reopening the app doesn’t "
+              "retry it. When it isn’t monitoring, the app retries once a day and tells you once "
+              "it’s installed.").format(day, code))

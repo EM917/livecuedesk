@@ -359,7 +359,7 @@
       });
     });
     condsEl.classList.toggle("empty", !all.length);
-    // 只有一条、又没有折起来的部分（状态横幅、持续提示那种「显示全部步骤」）时，右边不要箭头：展开也看不到更多
+    // 只有一条、又没有折起来的部分（状态横幅「显示全部步骤」、持续提示「怎么开」那种）时，右边不要箭头：展开也看不到更多
     var folded = all.length === 1 && condNodes(all[0]).some(function (n) { return !!n.querySelector(".banner-more"); });
     var showToggle = all.length > 1 || folded;
     condsEl.classList.toggle("has-toggle", showToggle);
@@ -367,8 +367,8 @@
     paintCondToggle();
     paintMasterLamp();
   }
-  // 收着：「另有 N 条 ▾」；只有一条（折着、带「显示全部步骤」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
-  // 那一条自己带「显示全部步骤 / 收起」）；开着：「收起 ▴」
+  // 收着：「另有 N 条 ▾」；只有一条（折着、带「显示全部步骤」或「怎么开」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
+  // 那一条自己带展开开关）；开着：「收起 ▴」
   function paintCondToggle() {
     if (!condToggle) return;
     var n = conds.more();
@@ -2067,7 +2067,7 @@
     ["goods-make", function () { paintGoodsButton(); }],      // 能不能点看这一场的状态（正在整理、正在直播时不能点）
   ];
   // 动态画出来的那几类（没有 id，每次重画都是新元素）：每条字幕的「重译」、弹幕的「重译」和星标、留意里每条的加入关注名单 / 忽略 / 重译、
-  // 关注名单里的「移出」、持续提示的 × 和「我加好了，再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
+  // 关注名单里的「移出」、持续提示的 × 和「再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
   // 画完（或断开时）对它们所在的容器扫一遍：断开时还能点的置灰并打记号，连回来只放开自己置灰的
   var COMMAND_LOCK_SEL = ".redo, .cmt-redo, .guard-mark-btn, .gev-mark, .gev-dismiss, .gev-redo, .gmk-un, "
     + ".incident-close, .incident-recheck, .incident-fda, .sc-recheck, .sc-fda, .recent-chip";
@@ -4059,7 +4059,7 @@
     drawIncidents();
   }
 
-  // 「我加好了，再查一次」（app/pipeline.py _recheck_browser_login）：「没有读到 TikTok 登录」那条在系统拒绝读取时带
+  // 「再查一次」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
   // recheck，自检「浏览器登录态」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
   // 2026-10-29 新 Mac 上，中控照着做完以后，点「开始翻译」之前没有任何地方告诉他成没成。点了让后端当场重看一次，
   // 结果走 notice；页面上有这个按钮时，从系统设置切回窗口（先离开、再回来）也自动发一次，两次之间至少隔
@@ -4081,7 +4081,7 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = cls;
-    btn.textContent = L("我加好了，再查一次", "Check Again");
+    btn.textContent = L("再查一次", "Check Again");
     btn.addEventListener("click", function () { sendRecheck(false); });
     return btn;
   }
@@ -4171,15 +4171,16 @@
     drawIncidents();
   }
 
-  // 超过 3 行的持续提示默认只露第一行，行尾跟「显示全部步骤」，和状态横幅同一个做法（U10，BANNER_FOLD_LINES）。
-  // 眼下只有「没有读到 TikTok 登录」带完全磁盘访问权限那几步的那种（app/browser_login.py no_login_notice，第一行是
-  // 登录优先那一步看到了什么、授权那几步的头一句）：它读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
+  // 超过 3 行的持续提示默认只露第一行，行尾跟展开按钮（「怎么开」或「显示全部步骤」），和状态横幅同一个做法（U10，BANNER_FOLD_LINES）。
+  // 眼下只有「读不到 TikTok 登录」带完全磁盘访问权限那几步的那种（app/browser_login.py no_login_notice，第一行只说
+  // 读不到哪个浏览器、系统没给权限）：它读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
   // 八九行（审查第 1 轮）。持续提示每变一条整排重画：展开与否按 id 记、连同那段文字，重画时保留，文字变了重新
   // 折起来。按钮就地切换，不重画（键盘焦点留在按钮上）
   var incidentOpen = Object.create(null);   // id → 展开时的那段文字
 
-  // fda：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面（drawFdaLines）
-  function foldIncident(span, id, text, fda) {
+  // fda：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面（drawFdaLines）。toFix：这一条是授权步骤（带 recheck），
+  // 折叠按钮写「怎么开」
+  function foldIncident(span, id, text, fda, toFix) {
     var lines = String(text).split("\n").map(function (s) { return s.trim(); })
                             .filter(function (s) { return s; });
     if (!span || lines.length <= BANNER_FOLD_LINES) {
@@ -4201,7 +4202,8 @@
     function paint() {
       var open = incidentOpen[id] === text;
       rest.classList.toggle("hidden", !open);
-      more.textContent = open ? L("收起", "Hide") : L("显示全部步骤", "Show All Steps");
+      more.textContent = open ? L("收起", "Hide")
+        : toFix ? L("怎么开", "How to Fix") : L("显示全部步骤", "Show All Steps");
       more.setAttribute("aria-expanded", open ? "true" : "false");
     }
     more.addEventListener("click", function () {
@@ -4229,10 +4231,10 @@
       // 当数据，不当 HTML；开头自带的 🔴⚠️ 换成按级别画的图标
       var text = stripStatusEmoji(incidents[k].text);
       setIconText(row, barIconFor(level), text);
-      foldIncident(row.lastChild, k, text, incidents[k].fda);
+      foldIncident(row.lastChild, k, text, incidents[k].fda, incidents[k].recheck);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
       if (incidents[k].recheck) {
-        // 接在第一行的字（和「显示全部步骤」）后面：折着时也看得见
+        // 接在第一行的字（和展开按钮）后面：折着时也看得见
         var span = row.lastChild;
         span.insertBefore(recheckButton("incident-recheck"), span.querySelector(".incident-rest"));
       }
@@ -4612,7 +4614,8 @@
     if (!state.ip) {
       // 状态 4：没读到局域网地址，没有二维码
       shareDesc.textContent = state.note ||
-        L("已打开，但没读到本机的局域网地址。", "On, but the app couldn’t find this computer’s local network address.");
+        L("没读到这台电脑的网络地址，出不了二维码。",
+          "The app couldn’t find this computer’s local network address, so there’s no QR code.");
       shareUrl.textContent = "";
       shareQr.classList.add("hidden");
       shareIpList.classList.add("hidden");
@@ -4636,7 +4639,8 @@
       if (!ok) {
         // 状态 8：二维码没能生成——note 是后端已经拼好的那句话
         shareNote.textContent = state.note ||
-          L("二维码没能生成，请让手机手工输入上面的地址。", "Couldn’t create the QR code. Type the address above on the phone.");
+          L("二维码没出来，在手机浏览器里输入上面的地址。",
+            "Couldn’t create the QR code. Type the address above into the phone’s browser.");
         shareNote.classList.remove("hidden");
       } else {
         shareNote.classList.add("hidden");
@@ -5606,7 +5610,7 @@
       alertEmpty.classList.toggle("hidden", n > 0);
       alertEmpty.textContent = n ? "" : alertsEnabled
         ? L("还没有报警", "No alerts yet.")
-        : L("开播后不报警；命中只记入审计。", "No alerts during the stream. Matches are still written to the audit log.");
+        : L("报警关着，命中只记下来。", "Alerts are off. Matches are only logged.");
     }
     if (alertBtn) {
       alertBtn.classList.toggle("lit", tone === "on");
@@ -5990,6 +5994,30 @@
 
   if (asrHintBtn) asrHintBtn.addEventListener("click", startAsrFetch);
 
+  // 带 fix_label 的行：办法默认收着，点按钮才出来。展开与否按行名记住：切回窗口会自动重查、整个列表重画
+  var scFixOpen = Object.create(null);   // 行名 → 展开着
+
+  function foldSelfcheckFix(fix, name, label) {
+    var more = document.createElement("button");
+    more.type = "button";
+    more.className = "banner-more sc-more";
+    var word = document.createElement("span");
+    more.appendChild(word);
+    more.appendChild(iconEl("chev"));
+    function paint() {
+      var open = !!scFixOpen[name];
+      fix.classList.toggle("hidden", !open);
+      word.textContent = open ? L("收起", "Hide") : label;
+      more.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    more.addEventListener("click", function () {
+      scFixOpen[name] = !scFixOpen[name];
+      paint();
+    });
+    paint();
+    return more;
+  }
+
   function renderSelfcheck(msg) {
     if (!scBox || !msg.checks) return;
     scRecheckShown = msg.checks.some(function (c) { return !!c.recheck; });
@@ -6035,7 +6063,8 @@
         } else {
           fix.textContent = c.fix;   // 不再拼「→」：这不是链接，没法点（designer.md #1）
         }
-        if (c.recheck) fix.appendChild(recheckButton("btn small sc-recheck"));   // 「我加好了，再查一次」，在那几步下面
+        if (c.recheck) fix.appendChild(recheckButton("btn small sc-recheck"));   // 「再查一次」，在那几步下面
+        if (c.fix_label) detail.appendChild(foldSelfcheckFix(fix, c.name, c.fix_label));
         detail.appendChild(fix);
       }
       if (c.action === "download_asr_model") {

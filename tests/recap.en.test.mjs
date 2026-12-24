@@ -54,7 +54,7 @@ test("日期、时长、下拉的一项", () => {
   assert.equal(english(R.recapDuration(7200)), "2 hr");
   assert.equal(english(R.recapDuration(2100)), "35 min");
   assert.equal(english(R.recapDuration(30)), "Under 1 min");
-  assert.equal(english(R.recapOptionText(LIST[0], NOW)), "Nov 25, 20:00 · 2 hr 5 min (no closing record)");
+  assert.equal(english(R.recapOptionText(LIST[0], NOW)), "Nov 25, 20:00 · 2 hr 5 min (incomplete)");
   assert.equal(english(R.recapOptionText({}, NOW)), "Time unknown");
 });
 
@@ -77,13 +77,22 @@ test("概况各行的名字", () => {
   for (const r of rows) english(r.k + " " + r.v);
 });
 
-test("页脚：三句加没有收尾记录的一句，提到 renewals 不提 restart，不解释为什么断", () => {
-  const notes = R.recapNotes(RECAP);
-  assert.equal(notes.length, 4);
-  for (const n of notes) english(n);
-  assert.ok(notes.some((n) => /Renewals/.test(n)));
-  assert.ok(!notes.some((n) => /restart/i.test(n)));
-  assert.equal(R.recapNotes(Object.assign({}, RECAP, { complete: true })).length, 3);
+const HOW = [
+  "Flash Sale is checked every 3 sec. Changes in between aren’t seen, so sold counts say “About”.",
+  "A drop in stock counts as sold. A rise counts as restocked, not sold. Renewals are as reported by Flash Sale.",
+  "For a round joined midway, only the part that was seen is counted.",
+];
+const HOW_USAGE = "Translation usage counts only requests that got a reply, so actual use may be higher. Cost isn’t shown here. Check billing in the Claude Console.";
+const INCOMPLETE = "This session’s record is incomplete, so the numbers only go up to the last save.";
+
+test("页脚和算法说明：提到 renewals 不提 restart，不解释为什么断", () => {
+  assert.deepEqual(R.recapNotes(RECAP), [INCOMPLETE]);
+  assert.deepEqual(R.recapNotes(Object.assign({}, RECAP, { complete: true })), []);
+  const lines = R.recapHowCounted(RECAP);
+  assert.deepEqual(lines, HOW);
+  for (const n of [INCOMPLETE, ...lines]) english(n);
+  assert.ok(lines.some((n) => /Renewals/.test(n)));
+  assert.ok(!lines.some((n) => /restart/i.test(n)));
 });
 
 test("渲染：空态和一整页里一个汉字都不剩（商品名是数据，另算）", () => {
@@ -95,6 +104,7 @@ test("渲染：空态和一整页里一个汉字都不剩（商品名是数据�
   assert.equal(english(box.textContent), "Couldn’t read this session’s record.");
   R.renderRecap(doc, box, RECAP, LIST, NOW);
   assert.ok(box.querySelectorAll(".recap-product").length === 1);
+  assert.equal(box.querySelector(".recap-how").querySelector("summary").textContent, "How these are counted");
   const names = box.querySelectorAll(".recap-product-name");
   assert.equal(names[0].getAttribute("translate"), "no");
   for (const el of box.descendants()) {
@@ -107,11 +117,11 @@ test("渲染：空态和一整页里一个汉字都不剩（商品名是数据�
 
 test("crash-split session: one extra line, seconds marked About, only the count when the gap is unknown", () => {
   assert.equal(english(R.recapCrashText({ n: 1, gap_sec: 42 })),
-    "The app quit unexpectedly once during this session; about 42 seconds weren’t heard (included in the heard percentage)");
+    "The app quit unexpectedly once. About 42 sec weren’t heard, which lowers the Heard percentage.");
   assert.equal(english(R.recapCrashText({ n: 3, gap_sec: 90 })),
-    "The app quit unexpectedly 3 times during this session; about 90 seconds weren’t heard (included in the heard percentage)");
-  assert.equal(english(R.recapCrashText({ n: 1, gap_sec: 0 })), "The app quit unexpectedly once during this session");
-  assert.equal(english(R.recapCrashText({ n: 2, gap_sec: 0 })), "The app quit unexpectedly 2 times during this session");
+    "The app quit unexpectedly 3 times. About 90 sec weren’t heard, which lowers the Heard percentage.");
+  assert.equal(english(R.recapCrashText({ n: 1, gap_sec: 0 })), "The app quit unexpectedly once.");
+  assert.equal(english(R.recapCrashText({ n: 2, gap_sec: 0 })), "The app quit unexpectedly 2 times.");
   assert.equal(R.recapCrashText(null), null);
 });
 
@@ -125,19 +135,19 @@ const U4 = {
   claude_review: { calls: 25, in: 37500, out: 3000 },
 };
 
-test("translation usage: one segment per kind, fixed order, at least about, thousands separators", () => {
+test("translation usage: one segment per kind, fixed order, one at least, thousands separators", () => {
   assert.equal(english(R.recapUsageText({ claude_haiku: { calls: 1, in: 60, out: 12 } })),
-    "Claude Haiku: at least 1 call, at least about 60 input and 12 output tokens");
+    "Claude Haiku: at least 1 call, 60 tokens in and 12 out");
   assert.equal(english(R.recapUsageText(U4)),
-    "Claude Haiku: at least 412 calls, at least about 52,345 input and 9,999 output tokens · Claude Sonnet: at least 3 calls, at least about 1,800 input and 240 output tokens · Claude (other model): at least 1 call, at least about 10,000 input and 99,960 output tokens · Claude model review: at least 25 calls, at least about 37,500 input and 3,000 output tokens");
+    "Claude Haiku: at least 412 calls, 52,345 tokens in and 9,999 out · Claude Sonnet: at least 3 calls, 1,800 tokens in and 240 out · Claude (other model): at least 1 call, 10,000 tokens in and 99,960 out · Claude model review: at least 25 calls, 37,500 tokens in and 3,000 out");
   assert.equal(R.recapUsageNum(180000, ","), "180,000");
 });
 
 test("translation usage: not reported, whole or in part", () => {
   assert.equal(english(R.recapUsageText({ claude_haiku: { calls: 5 }, claude_review: { calls: 2 } })),
-    "Claude: usage not reported");
+    "Claude: usage unavailable");
   assert.equal(english(R.recapUsageText({ claude_haiku: { calls: 5, in: 100, out: 20 }, claude_sonnet: { calls: 1 } })),
-    "Claude Haiku: at least 5 calls, at least about 100 input and 20 output tokens · Claude Sonnet: at least 1 call (usage not reported)");
+    "Claude Haiku: at least 5 calls, 100 tokens in and 20 out · Claude Sonnet: at least 1 call, usage unavailable");
 });
 
 test("rows: Translation usage sits between Comments and Flash Sale", () => {
@@ -150,13 +160,12 @@ test("rows: Translation usage sits between Comments and Flash Sale", () => {
                    ["Started", "Length", "Heard", "Interruptions", "Captions", "Banned-term alerts", "Comments", "Flash Sale"]);
 });
 
-test("notes: one more line only when usage is shown", () => {
-  const line = "Translation usage counts only requests that got a reply, so it’s a lower bound for this session (“at least about”). No cost is shown. Check each API’s billing page for charges.";
-  const notes = R.recapNotes(Object.assign({}, RECAP, { api_usage: U4 }));
-  assert.equal(notes.length, 5);
-  assert.equal(notes[3], line);
-  for (const n of notes) english(n);
-  assert.equal(R.recapNotes(Object.assign({}, RECAP, { api_usage: U4, complete: true })).length, 4);
+test("how counted: one more line only when usage is shown", () => {
+  const lines = R.recapHowCounted(Object.assign({}, RECAP, { api_usage: U4 }));
+  assert.deepEqual(lines, [...HOW, HOW_USAGE]);
+  for (const n of lines) english(n);
+  assert.deepEqual(R.recapHowCounted(Object.assign({}, RECAP, { api_usage: U4, flash: { has_rounds: false } })), [HOW_USAGE]);
+  assert.deepEqual(R.recapNotes(Object.assign({}, RECAP, { api_usage: U4, complete: true })), []);
 });
 
 test("render with translation usage: no Chinese left on the page", () => {

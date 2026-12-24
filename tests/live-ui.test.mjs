@@ -99,12 +99,12 @@ test("下载进度只在连接中显示：直播中、待机、出错时带着�
   assert.equal(connectHint("offline", "luna_demo", false, dl), null);
 });
 
-// 专家审查 U8：直播中这一场还没出过字幕时，中间卡片写「等待第一句字幕…」（和浮窗同一句）
-test("直播中、这一场还没出过字幕：写「等待第一句字幕…」；有上一场字幕时改成末尾一行", () => {
+// 专家审查 U8：直播中这一场还没出过字幕时，中间卡片写「等待字幕」（和浮窗同一句）
+test("直播中、这一场还没出过字幕：写「等待字幕」；有上一场字幕时改成末尾一行", () => {
   assert.deepEqual(connectHint("live", "luna_demo", false, null, true),
-    { show: true, inline: false, text: "等待第一句字幕…" });
+    { show: true, inline: false, text: "等待字幕" });
   assert.deepEqual(connectHint("live", "luna_demo", true, null, true),
-    { show: true, inline: true, text: "等待第一句字幕…" });
+    { show: true, inline: true, text: "等待字幕" });
   assert.deepEqual(connectHint("live", "luna_demo", true, null, false), { show: false, inline: false, text: "" },
                    "出过字幕就收起");
 });
@@ -183,7 +183,7 @@ test("字幕翻译状态角标：没译成的四种结局各有一句，卡片�
   assert.deepEqual(captionStateChip({ translate_state: "failed", refused: true }), { text: "未翻译（接口拒答）", fail: true });
   assert.deepEqual(captionStateChip({ translate_state: "failed", not_translation: true }),
                    { text: "未翻译（结果不像译文）", fail: true });
-  assert.deepEqual(captionStateChip({ translate_state: "dropped" }), { text: "翻译已跳过（积压）", fail: false });
+  assert.deepEqual(captionStateChip({ translate_state: "dropped" }), { text: "翻译已跳过", fail: false });
 });
 test("字幕翻译状态角标：译好的、等着的、不用译的、没带状态的都没有角标", () => {
   for (const state of ["ok", "pending", "skipped", undefined, "weird"]) {
@@ -199,7 +199,7 @@ test("大字幕角标：译文到了没有；没译成与卡片同款；还在�
   assert.deepEqual(liveBarChip({ translate_state: "failed", translated: "你好" }), none, "有译文就没有角标");
   assert.deepEqual(liveBarChip({ translate_state: "pending" }), none);
   assert.deepEqual(liveBarChip({ translate_state: "failed", refused: true }), { text: "未翻译（接口拒答）", fail: true });
-  assert.deepEqual(liveBarChip({ translate_state: "dropped" }), { text: "翻译已跳过（积压）", fail: false });
+  assert.deepEqual(liveBarChip({ translate_state: "dropped" }), { text: "翻译已跳过", fail: false });
   assert.deepEqual(liveBarChip({ translate_state: "skipped" }), none);
   assert.deepEqual(liveBarChip(null), none);
 });
@@ -217,18 +217,18 @@ test("这一句的音频什么时候结束的：ts − e2e_ms；e2e_ms 缺了就
   assert.equal(captionAudioEndAt({ e2e_ms: 1 }, undefined), null, "ts 和现在都不知道");
 });
 
-test("约 N 秒前：不到 15 秒不写（健康的直播里一句话停不到那么久），之后一分钟内写秒，再之后写分钟", () => {
+test("N 秒前：不到 15 秒不写（健康的直播里一句话停不到那么久），之后一分钟内写秒，再之后写分钟", () => {
   assert.equal(CAPTION_LAG_SHOW_SEC, 15);
   for (const ms of [0, 2300, 3000, 8300, 11800, 13000, 14999]) assert.equal(captionAgeText(ms), "", String(ms));
-  assert.equal(captionAgeText(15000), "约 15 秒前");
-  assert.equal(captionAgeText(15499), "约 15 秒前");
-  assert.equal(captionAgeText(15500), "约 16 秒前");
-  assert.equal(captionAgeText(59000), "约 59 秒前");
-  assert.equal(captionAgeText(60000), "约 1 分钟前");
-  assert.equal(captionAgeText(125000), "约 2 分钟前");
-  assert.equal(captionAgeText(6 * 3600 * 1000), "约 360 分钟前");
+  assert.equal(captionAgeText(15000), "15 秒前");
+  assert.equal(captionAgeText(15499), "15 秒前");
+  assert.equal(captionAgeText(15500), "16 秒前");
+  assert.equal(captionAgeText(59000), "59 秒前");
+  assert.equal(captionAgeText(60000), "1 分钟前");
+  assert.equal(captionAgeText(125000), "2 分钟前");
+  assert.equal(captionAgeText(6 * 3600 * 1000), "360 分钟前");
 });
-test("约 N 秒前：负数、离谱的大数、不是数的都不写", () => {
+test("N 秒前：负数、离谱的大数、不是数的都不写", () => {
   for (const bad of [-1, -5000, -20000, 6 * 3600 * 1000 + 1, NaN, Infinity, null, undefined, "20000"]) {
     assert.equal(captionAgeText(bad), "", String(bad));
   }

@@ -133,4 +133,4 @@ def test_both_view_only_labels_are_still_there():
     viewer = P.read("web/viewer.html")
     assert 'id="share-tile"' in index and 'class="ro-note"' in viewer      # 防空转：两个位置还在
     assert '<span class="tile-line" data-en="View only">仅可查看</span>' in index
-    assert '<span class="ro-note" data-en="View only">只看模式 · 不能操作</span>' in viewer
+    assert '<span class="ro-note" data-en="View only">仅查看</span>' in viewer

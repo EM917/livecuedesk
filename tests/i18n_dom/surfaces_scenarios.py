@@ -8,7 +8,7 @@
   pre_js        开页前先跑的脚本，接在 scenario.js 后面（断不开的连接、拨快时钟、浮窗字幕的时间、JS 桥）
   measure / measureAll / colors / vars / cutExempt   交给 scan.js 和 surf_probe.js 量什么
 时间：浏览器里是真时间（手机页、浮窗都经 DevTools 开页，不用 --virtual-time-budget）。「重连超过 60 秒」靠 pre_js 把 Date.now 拨快 70 秒，
-浮窗字幕的「约 N 秒前」靠消息里的 ts_rel（相对「开页那一刻」的秒数，pre_js 换成真的 ts）。
+浮窗字幕的「N 秒前」靠消息里的 ts_rel（相对「开页那一刻」的秒数，pre_js 换成真的 ts）。
 """
 import copy
 
@@ -44,7 +44,7 @@ PHONE_BUTTONS = ["#comment-toggle", "#ring-toggle", "#lang-toggle", ".cap-retran
 PHONE_MEASURE = (
     "#top-bar", ".id-row", ".wordmark", "#page-mark", "#alert-badge", "#alert-badge .chip-name", "#alert-count", ".status-pill", "#conn-dot",
     "#conn-text", "#stream-text", "#stale-line", "#health-line", "#alert-mode-line", "#demo-banner", "#alert-section", "#alert-list",
-    "#state-frame", "#state-title", "#state-next", ".retranslate-hint", "#caption-section", "#end-frame", "#end-title",
+    "#state-frame", "#state-title", "#state-next", "#caption-section", "#end-frame", "#end-title",
     "#comment-section", "#comment-toggle", "#comment-lamp", "#comment-state", "#bottom-bar", ".bar-row", ".ro-note",
     "#lang-toggle", "#ring-toggle", ".ring-note")
 PHONE_ALL = [".cap-item", ".cap-meta", ".cap-retranslate", ".alert-item", ".alert-kind", ".alert-dismiss", ".incident"]
@@ -69,13 +69,13 @@ PHONE_TEXT = {
     "reconnecting-long": {"en": {"conn": "Not connected for", "frame": None, "next": None, "line": "Scan the QR code again, or ask the operator."},
                           "zh": {"conn": "未连接", "frame": None, "next": None, "line": "重新扫码，或联系中控"}},
     "denied": {"en": {"conn": "Link expired", "frame": "Link expired", "next": "Ask the operator for a new QR code"},
-               "zh": {"conn": "链接已失效", "frame": "链接已失效", "next": "请向中控要新的二维码"}},
+               "zh": {"conn": "链接已失效", "frame": "链接已失效", "next": "联系中控获取新二维码"}},
     "nokey": {"en": {"conn": "No access key", "frame": "No access key", "next": "Scan the QR code again"},
-              "zh": {"conn": "手机上没有同看钥匙", "frame": "手机上没有同看钥匙", "next": "请重新扫码"}},
+              "zh": {"conn": "无访问密钥", "frame": "无访问密钥", "next": "重新扫码"}},
     "full": {"en": {"conn": "Full (12 max)", "frame": "Full (12 max)", "next": "Try again later"},
-             "zh": {"conn": "同看人数已满（12 人）", "frame": "同看人数已满（12 人）", "next": "稍后再试"}},
-    "off": {"en": {"conn": "Operator stopped sharing", "frame": "Operator stopped sharing", "next": None},
-            "zh": {"conn": "中控已关闭手机同看", "frame": "中控已关闭手机同看", "next": None}},
+             "zh": {"conn": "人数已满（12 人）", "frame": "人数已满（12 人）", "next": "稍后重试"}},
+    "off": {"en": {"conn": "Phone Viewing stopped", "frame": "Phone Viewing stopped", "next": None},
+            "zh": {"conn": "手机同看已停止", "frame": "手机同看已停止", "next": None}},
     "ended": {"en": {"conn": "Connected", "frame": None, "next": None, "end": "Stream ended"},
               "zh": {"conn": "已连接", "frame": None, "next": None, "end": "直播已结束"}},
 }
@@ -92,13 +92,13 @@ FORBIDDEN_CLASS = ("guard-", "f-cmt", "flash-", "cmt-guard")
 # ---- 浮窗 ---------------------------------------------------------------------------------
 FLOAT_SIZES = (tuple(DEFAULT_SIZE), tuple(MIN_SIZE))
 FLOAT_KINDS = ("live", "live-worst", "waiting", "connecting", "lag", "reconnecting", "ended", "error")
-# 取景框的角绿：有当前字幕、不在连接中、没有「约 N 秒前」
+# 取景框的角绿：有当前字幕、不在连接中、没有「N 秒前」
 FLOAT_HEALTHY = {"live": True, "live-worst": True, "waiting": False, "connecting": False, "lag": False, "reconnecting": False,
                  "ended": False, "error": False}
 FLOAT_TEXT = {
-    "en": {"conn": "Connecting…", "lag": "About", "empty": "Waiting for the first caption…", "ended": "Stream ended",
+    "en": {"conn": "Connecting…", "lag": r"\d+ (?:sec|min) ago", "empty": "Waiting for captions…", "ended": "Stream ended",
            "error": "Monitoring stopped", "back": "Show Main Window"},
-    "zh": {"conn": "连接中…", "lag": "约", "empty": "等待第一句字幕…", "ended": "直播已结束", "error": "监听已停止", "back": "回到主窗口"},
+    "zh": {"conn": "连接中", "lag": r"\d+ (?:秒|分钟)前", "empty": "等待字幕", "ended": "直播已结束", "error": "监听已停止", "back": "回到主窗口"},
 }
 FLOAT_MEASURE = (".f-root", "#f-frame", "#f-time", "#f-empty", "#f-caption", "#f-meta", "#f-conn", "#f-chip", "#f-lag", "#f-big", "#f-small",
                  "#f-comments", "#f-end", "#f-end-title", "#f-end-note", "#f-end-back")
@@ -283,7 +283,7 @@ def phone_scenarios(tmp):
     for lang, scheme in (("en", "light"), ("zh", "dark")):
         add("tone-variant", w, h, lang, scheme, _only_tiers(base, ("variant", "fuzzy")), steps=_tail_steps())
         add("tone-fuzzy", w, h, lang, scheme, _only_tiers(base, ("fuzzy",)), steps=_tail_steps())
-        # 精确的那条在本机点掉（「取消这条报警」）：小格按剩下的算，只剩变体 → 黄
+        # 精确的那条在本机点掉（「隐藏此报警」）：小格按剩下的算，只剩变体 → 黄
         add("tone-dismissed", w, h, lang, scheme, _only_tiers(base, ("exact", "variant")),
             clicks=[".alert-item.tier-exact .alert-dismiss"], steps=_tail_steps())
         add(RAW_KIND, w, h, lang, scheme, _phone_raw(tmp), steps=_tail_steps())

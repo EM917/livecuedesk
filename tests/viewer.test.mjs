@@ -19,15 +19,15 @@ test("statusText 覆盖 8 个状态；被拒的几种拆成两半，接起来是
   assert.equal(V.statusText("connected"), "已连接");
   assert.equal(V.statusText("reconnecting", 3), "3 秒后重新连接");
   assert.equal(V.statusText("denied"), "链接已失效");
-  assert.equal(V.statusNext("denied"), "请向中控要新的二维码");
-  assert.equal(V.statusText("denied") + "，" + V.statusNext("denied"), "链接已失效，请向中控要新的二维码");
-  assert.equal(V.statusText("nokey"), "手机上没有同看钥匙");
-  assert.equal(V.statusNext("nokey"), "请重新扫码");
-  assert.equal(V.statusText("nokey") + "，" + V.statusNext("nokey"), "手机上没有同看钥匙，请重新扫码");
-  assert.equal(V.statusText("full"), "同看人数已满（12 人）");
-  assert.equal(V.statusNext("full"), "稍后再试");
-  assert.equal(V.statusText("full") + "，" + V.statusNext("full"), "同看人数已满（12 人），稍后再试");
-  assert.equal(V.statusText("off"), "中控已关闭手机同看");
+  assert.equal(V.statusNext("denied"), "联系中控获取新二维码");
+  assert.equal(V.statusText("denied") + "，" + V.statusNext("denied"), "链接已失效，联系中控获取新二维码");
+  assert.equal(V.statusText("nokey"), "无访问密钥");
+  assert.equal(V.statusNext("nokey"), "重新扫码");
+  assert.equal(V.statusText("nokey") + "，" + V.statusNext("nokey"), "无访问密钥，重新扫码");
+  assert.equal(V.statusText("full"), "人数已满（12 人）");
+  assert.equal(V.statusNext("full"), "稍后重试");
+  assert.equal(V.statusText("full") + "，" + V.statusNext("full"), "人数已满（12 人），稍后重试");
+  assert.equal(V.statusText("off"), "手机同看已停止");
   assert.equal(V.statusNext("off"), "", "中控关了同看：整句做标题，没有第二行");
   assert.equal(V.statusText("stale", 50), "50 秒无更新");
   for (const s of ["connecting", "connected", "reconnecting", "stale", "offline", "weird"]) assert.equal(V.statusNext(s), "");
@@ -64,7 +64,7 @@ test("胶囊长度：断开再久，也不比已有最长的胶囊文案长（R4
 // ---- streamText ----
 test("streamText 覆盖 status.state 全集", () => {
   assert.equal(V.streamText("idle"), "未开始");
-  assert.equal(V.streamText("connecting"), "连接中");
+  assert.equal(V.streamText("connecting"), "直播连接中");
   assert.equal(V.streamText("live"), "直播中");
   assert.equal(V.streamText("ended"), "直播已结束", "与桌面 app.js 的 ended 同一句");
   assert.equal(V.streamText("error"), "已停止");
@@ -94,7 +94,7 @@ test("后端 server.status() 发出的每一种 state，手机都有自己的字
 
 // ---- alertModeText ----
 test("alertModeText: 关闭时给出常驻提示文案，打开时空串（调用方据此隐藏）", () => {
-  assert.equal(V.alertModeText(false), "这场没开违禁词报警");
+  assert.equal(V.alertModeText(false), "违禁词报警　已关闭");
   assert.equal(V.alertModeText(true), "");
 });
 
@@ -189,9 +189,9 @@ test("retranslateLabel 没发起过：已是大模型译文就隐藏，否则给
   assert.deepEqual(V.retranslateLabel(undefined, false), { hidden: false, text: "重译", disabled: false });
 });
 test("retranslateLabel 三种发起过的状态都可见，各自给出对应文案", () => {
-  assert.deepEqual(V.retranslateLabel("pending", false), { hidden: false, text: "重译中…", disabled: true });
+  assert.deepEqual(V.retranslateLabel("pending", false), { hidden: false, text: "重译中", disabled: true });
   assert.deepEqual(V.retranslateLabel("ok", true), { hidden: false, text: "已重译", disabled: true });
-  assert.deepEqual(V.retranslateLabel("failed", false), { hidden: false, text: "重译失败，可再试", disabled: false });
+  assert.deepEqual(V.retranslateLabel("failed", false), { hidden: false, text: "重译失败 · 重试", disabled: false });
 });
 test("retranslateLabel failed 时即使 strong 意外为 true 也允许再点（未知组合，不锁死用户）", () => {
   assert.equal(V.retranslateLabel("failed", true).disabled, false);
@@ -219,8 +219,8 @@ test("shouldRenderSessionDivider：首场（还没有字幕卡片）不画线，
   assert.equal(V.shouldRenderSessionDivider(1), true);
 });
 test("sessionDividerText：固定文案，不带时间、不带主播名（哪怕传了 streamer）", () => {
-  assert.equal(V.sessionDividerText(), "── 新的一场 ──");
-  assert.equal(V.sessionDividerText({ ts: 123, streamer: "brisa" }), "── 新的一场 ──");
+  assert.equal(V.sessionDividerText(), "── 新场次 ──");
+  assert.equal(V.sessionDividerText({ ts: 123, streamer: "brisa" }), "── 新场次 ──");
 });
 
 // ---- 取消警报本地存储：loadDismissedAlerts / saveDismissedAlerts / createDismissedStore ----
@@ -656,7 +656,7 @@ test("手机端「重译」按钮：点击经 /vws 发 retranslate、本地 3 �
     assert.equal(ws.sent.length, 1, "3 秒冷却内不能重复发送");
 
     ws.onmessage({ data: JSON.stringify({ type: "caption_update", id: 1, strong_state: "pending" }) });
-    assert.equal(btn.textContent, "重译中…");
+    assert.equal(btn.textContent, "重译中");
     assert.equal(btn.disabled, true);
 
     ws.onmessage({ data: JSON.stringify({ type: "caption_update", id: 1, strong: true, strong_state: "ok", translated: "强模型译文" }) });
@@ -693,14 +693,14 @@ test("手机端「取消警报」：✕ 只在本机隐藏、回放不复活；�
     ws.onmessage({ data: JSON.stringify({ type: "alert", alert_id: "a1", term: "x", tier: "exact", ts: Date.now() / 1000, context: "ctx1", replay: true }) });
     assert.equal(alertList.children.length, 0, "本机取消过的 alert_id，回放也不应该重新出现");
 
-    // 两条新报警，用「清除已看过的报警」批量隐藏
+    // 两条新报警，用「隐藏当前」批量隐藏
     ws.onmessage({ data: JSON.stringify({ type: "alert", alert_id: "a2", term: "y", tier: "fuzzy", ts: Date.now() / 1000, context: "ctx2" }) });
     ws.onmessage({ data: JSON.stringify({ type: "alert", alert_id: "a3", term: "z", tier: "variant", ts: Date.now() / 1000, context: "ctx3" }) });
     assert.equal(alertList.children.length, 2);
 
     elements["alert-clear-seen"].click();
-    assert.equal(alertList.children.length, 0, "清除已看过的报警应该把当前显示的全部隐藏");
-    assert.equal(ws.sent.length, 0, "清除已看过的报警也绝不发服务端");
+    assert.equal(alertList.children.length, 0, "隐藏当前应该把当前显示的全部隐藏");
+    assert.equal(ws.sent.length, 0, "隐藏当前也绝不发服务端");
 
     ws.onmessage({ data: JSON.stringify({ type: "alert", alert_id: "a2", term: "y", tier: "fuzzy", ts: Date.now() / 1000, context: "ctx2", replay: true }) });
     ws.onmessage({ data: JSON.stringify({ type: "alert", alert_id: "a3", term: "z", tier: "variant", ts: Date.now() / 1000, context: "ctx3", replay: true }) });
@@ -775,7 +775,7 @@ test("alert_mode 广播：关闭时常驻灰字，打开时隐藏；新场次先
 
     ws.onmessage({ data: JSON.stringify({ type: "alert_mode", on: false }) });
     assert.equal(line.classList.contains("hidden"), false, "关闭时应该显示常驻提示");
-    assert.equal(line.textContent, "这场没开违禁词报警");
+    assert.equal(line.textContent, "违禁词报警　已关闭");
 
     ws.onmessage({ data: JSON.stringify({ type: "alert_mode", on: true }) });
     assert.equal(line.classList.contains("hidden"), true, "打开时应该隐藏这一行");
@@ -901,7 +901,7 @@ test("session_break：真实换场时，旧卡片打上 prev-session，插入一
     assert.equal(oldCard.classList.contains("prev-session"), true);
     const sep = captionList.children[1];
     assert.equal(sep.className, "session-sep");
-    assert.equal(sep.textContent, "── 新的一场 ──");
+    assert.equal(sep.textContent, "── 新场次 ──");
   });
 });
 
@@ -914,7 +914,7 @@ test("session_break：即便消息里带了 streamer，手机端分隔文案也�
     ws.onmessage({ data: JSON.stringify({ type: "session_break", ts: 1000, streamer: "leakedname" }) });
     const sep = elements["caption-list"].children[1];
     assert.equal(sep.textContent.indexOf("leakedname"), -1);
-    assert.equal(sep.textContent, "── 新的一场 ──");
+    assert.equal(sep.textContent, "── 新场次 ──");
   });
 });
 
@@ -966,7 +966,7 @@ test("掉线后在「重连中 / 已满 / 已关闭」之间转：秒数仍从�
   withFakeViewerPage(({ elements, ws, clock, tick, fireReconnect }) => {
     clock.now += 10 * 60 * 1000;
     ws.onclose({ code: 4429 });                 // 已满：胶囊写自己的字，不显示秒数
-    assert.equal(elements["conn-text"].textContent, "同看人数已满（12 人）");
+    assert.equal(elements["conn-text"].textContent, "人数已满（12 人）");
     assert.equal(elements["stale-line"].classList.contains("hidden"), true);
     clock.now += 50 * 1000;
     fireReconnect().onclose({ code: 1006 });   // 下一次重连没有关闭帧就断了：回到普通重连
@@ -1004,9 +1004,9 @@ test("字幕的翻译结局：failed、dropped、ok、pending 各显示对应的
     send({ type: "caption", id: 4, ts: 4, original: "cuatro", translate_state: "pending" });
     const t = [0, 1, 2, 3].map((i) => captionTrans(elements, i));
     assert.equal(t[0].textContent, "翻译失败");
-    assert.equal(t[1].textContent, "翻译已跳过（积压）");
+    assert.equal(t[1].textContent, "翻译已跳过");
     assert.equal(t[2].textContent, "三");
-    assert.equal(t[3].textContent, "翻译中…");
+    assert.equal(t[3].textContent, "翻译中");
     assert.equal(t[0].classList.contains("failed"), true, "套用已有的 .failed 样式");
     // 积压跳过不是失败：和桌面的灰角标一样不用提醒色（.failed），用 .skipped（顺延事项 F4，b6 统一）
     assert.equal(t[1].classList.contains("failed"), false);
@@ -1027,7 +1027,7 @@ test("字幕的翻译结局经 caption_update 到达（pipeline 的实际路径�
     send({ type: "caption_update", id: 1, translated: null, translate_state: "failed" });
     send({ type: "caption_update", id: 2, translated: null, translate_state: "dropped" });
     assert.equal(captionTrans(elements, 0).textContent, "翻译失败");
-    assert.equal(captionTrans(elements, 1).textContent, "翻译已跳过（积压）");
+    assert.equal(captionTrans(elements, 1).textContent, "翻译已跳过");
     assert.equal(captionTrans(elements, 1).classList.contains("skipped"), true);
     // 跳过的那条后来重译成了：换成译文，.skipped 一起去掉
     send({ type: "caption_update", id: 2, strong: true, strong_state: "ok", translated: "二", translate_state: "ok" });
@@ -1038,15 +1038,15 @@ test("字幕的翻译结局经 caption_update 到达（pipeline 的实际路径�
     assert.equal(captionTrans(elements, 0).classList.contains("failed"), false);
     // 老的 failed/why 写法照旧：带原因的那句更具体，优先
     send({ type: "caption", id: 3, ts: 3, original: "tres", failed: true, why: "超时", translate_state: "failed" });
-    assert.equal(captionTrans(elements, 2).textContent, "译文失败（超时）——请看下面的原话");
+    assert.equal(captionTrans(elements, 2).textContent, "翻译失败");
   });
 });
 
 // ---- DOM 回归：弹幕面板贴底跟随（F6）----
 // 补核（10-22）真 ViewerHub 加真手机页实测：展开后 scrollTop=0、最新一条不在视野里；重连后显示的是
 // 回放 30 条里最旧的 5 条。下面给假列表装上和浏览器一样的几何：收起（display:none）时量出来全是 0，
-// 展开时面板 280px 高、每条 60px；还在「翻译中…」的那条矮 20px，译文补上之后长到 60px（后补的译文
-// 比「翻译中…」长时会折行，这一条就长高）——这时贴底靠的是 updateComment 里的那一下，假几何里条目
+// 展开时面板 280px 高、每条 60px；还在「翻译中」的那条矮 20px，译文补上之后长到 60px（后补的译文
+// 比「翻译中」长时会折行，这一条就长高）——这时贴底靠的是 updateComment 里的那一下，假几何里条目
 // 不长高的话，删掉它测试也看不出来；scrollTop 读的时候夹在 [0, scrollHeight − clientHeight] 里；
 // 不做滚动锚定（viewer.css 给 .comment-list 关掉了）
 const CMT_H = 60;
@@ -1056,7 +1056,7 @@ function comment(n, extra) {
   return JSON.stringify(Object.assign({ type: "comment", id: "c" + n, user: "viewer_" + n, ts: n,
                                         text: "comentario " + n, translated: "弹幕 " + n, state: "ok" }, extra || {}));
 }
-function cmtHeight(item) {   // 看这一条的译文行现在是不是「翻译中…」（renderComment/updateComment 用 .pending 标）
+function cmtHeight(item) {   // 看这一条的译文行现在是不是「翻译中」（renderComment/updateComment 用 .pending 标）
   const zh = item.children.find((c) => c.className === "cmt-zh");
   return zh && zh.classList.contains("pending") ? CMT_PENDING_H : CMT_H;
 }
@@ -1217,7 +1217,7 @@ test("弹幕面板：翻上去时视野上方一条的译文后补、长高了�
     for (let n = 1; n <= 30; n++) {
       ws.onmessage({ data: comment(n, n === 5 ? { state: "pending", translated: null } : undefined) });
     }
-    userScrollsTo(list, 4 * CMT_H + CMT_PENDING_H + 5 * CMT_H);   // c5 还在「翻译中…」，视野顶上正好是 c11
+    userScrollsTo(list, 4 * CMT_H + CMT_PENDING_H + 5 * CMT_H);   // c5 还在「翻译中」，视野顶上正好是 c11
     const top = list.scrollTop;
     assert.equal(geo.firstVisible(), "c11");
     const below = geo.below();
@@ -1251,7 +1251,7 @@ test("重连：断线期间撤掉的持续提示和落后提示，重连后不�
     send({ type: "incident", id: "disk", level: "warn", text: "磁盘快满了" });
     send({ type: "health", level: "lagging" });
     assert.deepEqual(incidentTexts(elements), ["近 5 分钟只收到 60% 的直播音频", "磁盘快满了"]);
-    assert.equal(healthShown(elements), "识别开始落后，报警会有延迟");
+    assert.equal(healthShown(elements), "识别延迟，报警延后");
 
     ws.onclose({ code: 1006 });
     // 断线期间：音频那条 clear、识别追上（level=ok）。重连的回放（replay_snapshot 的顺序）只剩磁盘那条
@@ -1268,7 +1268,7 @@ test("重连：断线期间撤掉的持续提示和落后提示，重连后不�
     send({ type: "viewer_hello", ok: true, ts: 2, share_since: 0, viewers: 1, max_viewers: 12, read_only: true });
     send({ type: "status", state: "live" });
     send({ type: "health", level: "degraded" });
-    assert.equal(healthShown(elements), "识别出问题了，字幕和报警可能会漏");
+    assert.equal(healthShown(elements), "识别异常，字幕和报警可能缺失");
   });
 });
 
@@ -1290,7 +1290,7 @@ test("重连：回放里的 health 不带 replay 标记，也不算回放结束�
     list.dispatch("scroll");
     ws.onmessage({ data: comment(41) });                              // 回放之后的第一条实时消息
     assert.equal(geo.below(), 0, "health 要是算成回放结束，这一下贴底就在它那里提前用掉了");
-    assert.equal(healthShown(elements), "识别开始落后，报警会有延迟");
+    assert.equal(healthShown(elements), "识别延迟，报警延后");
   });
 });
 
@@ -1301,7 +1301,7 @@ test("连着的手机：停止、下播、出错时收掉落后提示；此刻�
       send({ type: "status", state: "live" });
       send({ type: "health", level: "lagging" });
       send({ type: "status", state: "live" });
-      assert.equal(healthShown(elements), "识别开始落后，报警会有延迟", "直播中的 status 不收");
+      assert.equal(healthShown(elements), "识别延迟，报警延后", "直播中的 status 不收");
       send({ type: "status", state: state });
       assert.equal(healthShown(elements), null, state + "：这一场的落后作废（服务端同时删掉 config 里的）");
     }
@@ -1310,7 +1310,7 @@ test("连着的手机：停止、下播、出错时收掉落后提示；此刻�
     send({ type: "caption", id: 1, ts: 1, original: "uno", translated: "一" });      // 回放早就结束了
     send({ type: "status", state: "connecting" });
     send({ type: "health", level: "lagging" });
-    assert.equal(healthShown(elements), "识别开始落后，报警会有延迟");
+    assert.equal(healthShown(elements), "识别延迟，报警延后");
     send({ type: "session_break", ts: 2 });
     assert.equal(healthShown(elements), null, "新的一场开始：上一场的落后提示作废");
 
@@ -1322,7 +1322,7 @@ test("连着的手机：停止、下播、出错时收掉落后提示；此刻�
     send({ type: "caption", id: 1, ts: 1, original: "uno", translated: "一", replay: true });
     send({ type: "session_break", ts: 2 });
     send({ type: "caption", id: 2, ts: 3, original: "dos", translated: "二", replay: true, restore: true });
-    assert.equal(healthShown(elements), "识别开始落后，报警会有延迟", "回放里的换场是历史");
+    assert.equal(healthShown(elements), "识别延迟，报警延后", "回放里的换场是历史");
     send({ type: "caption", id: 3, ts: 4, original: "tres", translated: "三" });      // 回放之后的第一条实时消息
     send({ type: "session_break", ts: 5 });
     assert.equal(healthShown(elements), null, "回放结束之后的换场照常收掉");
@@ -1338,7 +1338,7 @@ test("停止、下播、出错之后晚到的落后提示不揭开（同桌面�
     for (const state of ["idle", "ended", "error"]) {
       send({ type: "status", state: "live" });
       send({ type: "health", level: "lagging" });
-      assert.equal(healthShown(elements), "识别开始落后，报警会有延迟");
+      assert.equal(healthShown(elements), "识别延迟，报警延后");
       send({ type: "status", state: state });
       // 比如下播之后、统计循环被取消之前的那一跳：实时广播照样到手机
       send({ type: "health", level: "degraded" });
@@ -1352,7 +1352,7 @@ test("停止、下播、出错之后晚到的落后提示不揭开（同桌面�
     // 下一场
     send({ type: "status", state: "connecting" });
     send({ type: "health", level: "lagging" });
-    assert.equal(healthShown(elements), "识别开始落后，报警会有延迟");
+    assert.equal(healthShown(elements), "识别延迟，报警延后");
   });
 });
 
@@ -1366,7 +1366,7 @@ test("回放按 viewer_hello 带的条数结束：安静时紧接着换主播，
     send({ type: "caption", id: 1, ts: 1, original: "uno", translated: "一", replay: true });
     send({ type: "session_break", ts: 2 });                                         // 回放里的：历史
     send({ type: "caption", id: 2, ts: 3, original: "dos", translated: "二", replay: true, restore: true });
-    assert.equal(healthShown(elements), "识别开始落后，报警会有延迟", "回放里的换场是历史");
+    assert.equal(healthShown(elements), "识别延迟，报警延后", "回放里的换场是历史");
     send({ type: "comment", id: "c1", user: "ana", ts: 3, text: "hola", replay: true });   // 回放的最后一条
     // 直播间很安静：回放之后一条实时字幕、弹幕、报警都没有，就换了主播
     send({ type: "status", state: "connecting" });
@@ -1483,7 +1483,7 @@ test("viewer_ping 不算回放里的一条：回放照旧按 hello 给的条数�
     send({ type: "health", level: "lagging" });       // 第 2 条
     send({ type: "viewer_ping" });                     // 不算
     send({ type: "session_break", ts: 9 });            // 第 3 条：回放里的历史换场，不收此刻的落后提示
-    assert.equal(healthShown(elements), "识别开始落后，报警会有延迟");
+    assert.equal(healthShown(elements), "识别延迟，报警延后");
     send({ type: "session_break", ts: 10 });           // 回放已经结束：这一条是此刻的换场
     assert.equal(healthShown(elements), null);
   });
@@ -1647,18 +1647,18 @@ test("没有 history 接口：口令照旧留在地址栏，照常连上", () =>
 });
 
 // 顺延事项（#148 / D5 的后果）：这时链接并没有失效、墙上的二维码照样能用，以前却和 4401 共用「链接已失效」。
-// 现在单独一个状态 nokey，只说这台手机上没有、请重新扫码（第八条：不说为什么没有）；4401 照旧是 denied
-test("地址栏和存储里都没有（换了地址或端口，或主屏幕图标读不到 Safari 存的那份）：不发起连接，说手机上没有、请重新扫码，不说链接已失效", () => {
+// 现在单独一个状态 nokey，只说这台手机上没有、重新扫码（第八条：不说为什么没有）；4401 照旧是 denied
+test("地址栏和存储里都没有（换了地址或端口，或主屏幕图标读不到 Safari 存的那份）：不发起连接，说手机上没有、重新扫码，不说链接已失效", () => {
   withPhone({ hash: "", stored: { "tlt.viewer.k:8767": "tok-other-port" } }, ({ elements, sockets, timeouts }) => {
     assert.equal(sockets.length, 0);
-    assert.equal(elements["conn-text"].textContent, "手机上没有同看钥匙");
+    assert.equal(elements["conn-text"].textContent, "无访问密钥");
     assert.doesNotMatch(elements["conn-text"].textContent, /失效/);
     assert.equal(elements["conn-dot"].className, "dot nokey", "胶囊和 denied 一样是红的（viewer.css）");
     assert.equal(timeouts.length, 0, "不排重连：没有口令，连了也白连");
   });
 });
 
-test("4401 被拒之后再打开：存储里已经清掉了，这次说手机上没有、请重新扫码", () => {
+test("4401 被拒之后再打开：存储里已经清掉了，这次说手机上没有、重新扫码", () => {
   let left = null;
   withPhone({ hash: "", stored: { [KEY]: "tok-rotated-away" } }, ({ elements, store, sockets }) => {
     authOf(sockets[0]);
@@ -1669,7 +1669,7 @@ test("4401 被拒之后再打开：存储里已经清掉了，这次说手机上
   assert.deepEqual(left, {});
   withPhone({ hash: "", stored: left }, ({ elements, sockets }) => {
     assert.equal(sockets.length, 0);
-    assert.equal(elements["conn-text"].textContent, "手机上没有同看钥匙");
+    assert.equal(elements["conn-text"].textContent, "无访问密钥");
   });
 });
 

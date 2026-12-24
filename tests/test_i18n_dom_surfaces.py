@@ -315,7 +315,7 @@ def test_float_end_button_can_be_pressed(surf, name):
 @needs_chrome
 @pytest.mark.parametrize("name", PHONE_WITH_CARDS)
 def test_phone_retranslate_target_is_at_least_44_by_44(surf, name):
-    """「重译」可点区域不小于 44×44（按钮自己的盒子，不算负外边距）；别的能点的小东西（取消这条、清除已看过的）同一门槛。"""
+    """「重译」可点区域不小于 44×44（按钮自己的盒子，不算负外边距）；别的能点的小东西（取消这条、隐藏当前）同一门槛。"""
     marks = _mark(surf.scan(name), "top")["all"]
     retr = [m for m in marks[".cap-retranslate"] if _vis(m)]
     assert retr, "没有可见的「重译」按钮：场景里应该有字幕卡片"
@@ -511,7 +511,7 @@ def test_phone_alert_badge_colour_follows_the_heaviest_alert_left(surf, name):
 @pytest.mark.parametrize("name", PHONE)
 def test_phone_shows_nothing_only_the_main_window_has(surf, name):
     """手机页上只有手机页自己的东西：页面里的 id 都是 viewer.html 里写着的（外加扫描自己加的两个）；能点的东西只有那几种
-    （弹幕那一行、提示音、语言、重译、取消这条、清除已看过的、回到最新），没有输入框、下拉、链接；主播名、关注名单、闪购商品、
+    （弹幕那一行、提示音、语言、重译、取消这条、隐藏当前、回到最新），没有输入框、下拉、链接；主播名、关注名单、闪购商品、
     同看地址和钥匙这些字一个都不出现，类名里也没有主窗口弹幕留意、闪购的那些。"""
     got = surf.scan(name)
     html = (WEB_DIR / "viewer.html").read_text("utf-8")
@@ -574,7 +574,7 @@ def test_float_is_always_dark(surf, name):
 @needs_chrome
 @pytest.mark.parametrize("name", FLOAT)
 def test_float_frame_corners_are_green_only_when_the_caption_is_current(surf, name):
-    """框角：有当前字幕、不在连接中、没有「约 N 秒前」→ 绿；否则中性。量的是计算后的颜色，不只看类名。"""
+    """框角：有当前字幕、不在连接中、没有「N 秒前」→ 绿；否则中性。量的是计算后的颜色，不只看类名。"""
     got, kind = surf.scan(name), surf.scenarios[name]["kind"]
     m = got["measure"]["#f-frame"]
     c, v = got["surf"]["colors"], got["surf"]["vars"]
@@ -588,7 +588,7 @@ def test_float_frame_corners_are_green_only_when_the_caption_is_current(surf, na
 @needs_chrome
 @pytest.mark.parametrize("name", FLOAT)
 def test_float_status_row_end_card_and_placeholder(surf, name):
-    """等第一句 / 连接中 / 约 N 秒前 / 结束卡片：该写的字都写了、看得见；不该有的不在。"""
+    """等第一句 / 连接中 / N 秒前 / 结束卡片：该写的字都写了、看得见；不该有的不在。"""
     got, sc = surf.scan(name), surf.scenarios[name]
     kind, lang = sc["kind"], sc["lang"]
     t, m = SS.FLOAT_TEXT[lang], got["measure"]
@@ -605,7 +605,7 @@ def test_float_status_row_end_card_and_placeholder(surf, name):
         assert conn["text"] == t["conn"] and conn["inView"] and conn["scrollWidth"] <= conn["clientWidth"] + 1, conn
     assert _vis(lag) == (kind in ("lag", "reconnecting")), (kind, lag)
     if _vis(lag):
-        assert lag["text"].startswith(t["lag"]) and re.search(r"\d+", lag["text"]) and lag["inView"], lag
+        assert re.fullmatch(t["lag"], lag["text"]) and lag["inView"], lag
     assert _vis(end) == (kind in ("ended", "error")), (kind, end)
     if _vis(end):
         assert m["#f-end-title"]["text"] == t["ended" if kind == "ended" else "error"], m["#f-end-title"]
@@ -642,7 +642,7 @@ def test_float_first_line_of_the_caption_can_always_be_read(surf, name):
 @needs_chrome
 @pytest.mark.parametrize("name", FLOAT)
 def test_float_pieces_stay_inside_the_window_and_apart(surf, name):
-    """状态行（时间、角标、连接中、约 N 秒前）在字幕块里面、在窗口里，互相不压；弹幕列表不超出窗口底边；框的角在窗口里。"""
+    """状态行（时间、角标、连接中、N 秒前）在字幕块里面、在窗口里，互相不压；弹幕列表不超出窗口底边；框的角在窗口里。"""
     got = surf.scan(name)
     m, view = got["measure"], got["viewport"]
     problems = []

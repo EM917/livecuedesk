@@ -1,6 +1,6 @@
 """字幕引擎是 Claude 时，界面上几处说法要跟着实际行为走（2026-10-13）：
-  * 手机页「重译」下面那行提示不再说「中控电脑上的大模型」——Claude 引擎下重译是 Sonnet 5.5，
-    不在中控电脑上；
+  * 手机「重译」的说明（12-24 起在电脑面板「手机同看」的详情里，手机页不再写）不说「中控电脑上的大模型」——
+    Claude 引擎下重译是 Sonnet 5.5，不在中控电脑上；
   * 选 Claude 引擎时的说明要把「弹幕和重译也发给 Anthropic」说清楚；
   * 重译按钮的悬停提示不写「最准」：Sonnet 5.5 这一档没有测过准确率（CLAUDE.md 第四条），
     docs/engine-benchmarks.zh-CN.md 也只允许说「更好读」。
@@ -25,23 +25,27 @@ def pair_after(js, anchor):
     return m.group(1), m.group(2)
 
 
-def test_the_phone_retranslate_hint_no_longer_points_at_the_operators_computer():
-    html = source("viewer.html")
-    m = re.search(r'<div class="retranslate-hint"\s+data-en="([^"]*)">([^<]*)</div>', html)
-    assert m, "viewer.html 里找不到重译提示"
-    assert (m.group(2), m.group(1)) == (
-        "重译用更强的模型，要等几秒",
-        "Retranslate uses a stronger model and takes a few seconds.")
+def test_the_phone_retranslate_note_sits_in_the_phone_viewing_details_word_for_word():
+    html = source("index.html")
+    start = html.index('<div id="share-help" class="dtl-body hidden">')
+    lines = re.findall(r'<p data-en="([^"]*)">([^<]*)</p>', html[start:html.index("手机无法打开时：", start)])
+    note = [(zh, en) for en, zh in lines if "retranslate a caption with" in en or "Anthropic" in en]
+    assert note == [
+        ("手机端可重译单条字幕，使用更强的模型，需数秒。",
+         "Phones can retranslate a caption with a stronger model. It takes a few seconds."),
+        ("翻译引擎为 Claude 时，原文将发送至 Anthropic，按用量计费。",
+         "With the Claude engine, the caption is sent to Anthropic and billed by usage.")]
     for old in ("中控电脑上的大模型", "operator’s computer", "larger model"):
-        assert old not in m.group(0)         # 只查这一行：别处（隐藏警报那句）合理地提到中控电脑
+        assert old not in " ".join(zh + en for zh, en in note)
+    assert "retranslate-hint" not in source("viewer.html") + source("viewer.css")   # 手机页那一行整行去掉了
 
 
 def test_the_phone_ring_hint_reads_word_for_word_in_both_languages():
     m = re.search(r'<p class="ring-note"\s+data-en="([^"]*)">([^<]*)</p>', source("viewer.html"))
     assert m, "viewer.html 里找不到提示音小字"
     assert (m.group(2), m.group(1)) == (
-        "锁屏或切到别的 app，可能听不到提示音",
-        "Sound may stop when the phone is locked or you switch apps.")
+        "锁屏或切换 App 后可能无提示音",
+        "Sound may stop when the phone locks or you switch apps.")
 
 
 def test_the_claude_engine_note_says_comments_and_retranslation_go_to_anthropic():

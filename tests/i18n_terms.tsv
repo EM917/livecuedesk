@@ -42,7 +42,7 @@ N 人观看	{n} watching		状态条手机小格；没人看写 On，关着写 Of
 进行中 N	{n} ongoing		状态条闪购小格上的字
 已停止 N	{n} stopped		同上，闪购小格的另一半
 运行中 · 进行中 N	Running · {n} ongoing		闪购那一格平静时的标题行
-翻译中…	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
+翻译中	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
 直播中 · 01:12:45	Live · {hh:mm:ss}	Elapsed | Live for 1h 12m	状态条上的已播时长，等宽数字
 再点停止	Stop?	Click Again to Stop | Confirm Stop	停止按钮的二次确认态；状态条只留了平时的宽度
 违禁词「{词}」：	Banned term “{term}”:	Banned word	状态行里精确命中的标题；英文用弯双引号
@@ -167,7 +167,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 跟随系统	System ({resolved})		界面语言的默认项，括号里是系统语言
 二维码	QR code		手机同看的二维码
 局域网地址	local network address	LAN IP | intranet address	手机同看用的本机地址
-只看模式	View only	Read-only mode	手机同看的只看开关
+仅查看	View only	Read-only mode	手机页底栏左边那几个字
 提示音	Sound	Ringtone | Beep	手机同看页的提示音开关
 演示模式	Demo mode	Test mode	后端回放演示字幕的模式
 浏览器登录态	Browser Login		自检里的一行

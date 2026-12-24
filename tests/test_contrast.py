@@ -2,7 +2,7 @@
 
 - V1：出错的持续提示条、检测降级条是白字红底。深色模式下以前直接用 --fail #ff6961（那是给红字用的亮红），
   白字只有 2.82:1；改成专门的 --fail-bar（深色 #b3000f，7.18:1），浅色仍是 #d70015，外观不变。
-- V2：手机页的正文（断线时的「状态未知」、隐藏报警的说明、时间戳、「翻译中…」、弹幕原文、只看模式、提示音说明）
+- V2：手机页的正文（断线时的「状态未知」、隐藏报警的说明、时间戳、「翻译中…」、弹幕原文、「仅查看」、提示音说明）
   以前用 --label-3（只给占位符/装饰的那一档，浅色约 2:1、深色约 3:1），改成 --label-2。
   手机页换成新界面（设计 v1）以后令牌跟着设计改名：--label-2 → --text-2，--label-3 → --text-3（只给禁用态），
   红底白字的两条（V1）没有了，换成 --surface 底、正文色字、开头一颗灯的提示行。门槛不降。
@@ -324,14 +324,14 @@ def test_desktop_solid_buttons_reach_4_5_to_1(fg, bg, dark):
 # 改钉连着时的直播状态那一截
 V2_TEXT = [
     (".stream-text", ".top-bar"),              # 直播状态（直播中、直播已结束；连上了还不知道时的「状态未知」）
-    (".alert-local-note", "body"),             # 「只在这台手机上隐藏……」
+    (".alert-local-note", "body"),             # 「仅在此手机上隐藏……」
     (".alert-zh.pending", "body"),             # 报警卡片里的「翻译中…」
     (".cap-meta", ".caption-section"),         # 字幕的时间和语言码
     (".cap-trans.pending", ".caption-section"),
     (".cap-trans.skipped", ".caption-section"),  # 翻译因积压被跳过（F4，同桌面的灰角标，不用提醒色）
     (".cmt-zh.pending", "body"),
     (".cmt-orig", "body"),                     # 弹幕西语原文
-    (".ro-note", ".bottom-bar"),               # 「只看模式 · 不能操作」
+    (".ro-note", ".bottom-bar"),               # 「仅查看」
     (".ring-note", ".bottom-bar"),             # 提示音说明（在底栏里）
 ]
 # --text-3 还能用的地方：禁用态（以前 --label-3 还给装饰的分隔点用，新界面的分隔点用 --text-2）。

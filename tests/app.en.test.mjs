@@ -333,7 +333,7 @@ test("英文页：字幕卡片、重译按钮、翻译失败横幅", () => {
   assert.equal(redo.textContent, "Retranslate");
   page.push({ type: "caption", id: 2, ts: T, original: "que tal", translate_state: "dropped" });
   const chips = page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  assert.deepEqual(chips, ["", "Skipped (backlog)"]);
+  assert.deepEqual(chips, ["", "Translation skipped"]);
   for (let id = 3; id <= 6; id++) page.push({ type: "caption", id, ts: T, original: "x", translate_state: "failed" });
   assert.equal(page.el("history").querySelectorAll(".state-chip")[2].textContent, "Translation failed");
   assert.match(page.el("status-banner").textContent,

@@ -1,7 +1,7 @@
 """底部大字幕的翻译状态、滞后数，服务端的字幕等待，和字幕字号滑块的持久化（2026-10-15）。
 
 页面怎么画由 tests/live-bar.test.mjs 钉着（node:vm 里真跑 app.js）；这里钉服务端这一侧：
-  * caption 消息只带 ts 和 e2e_ms：页面用 ts − e2e_ms（这一段音频结束的时刻）算「约 N 秒前」，超过 15 秒才写。
+  * caption 消息只带 ts 和 e2e_ms：页面用 ts − e2e_ms（这一段音频结束的时刻）算「N 秒前」，超过 15 秒才写。
     片段时长不进消息——从最早一个词算会让数字被句子长短主导，健康的直播也在 10～18 秒之间转圈；
     手机的白名单照旧不放内部耗时；
   * 字幕等待（说出这一句 → 中控读到的那一版字幕上屏）进遥测，随 stats 消息发出（页面 2026-10-15 起不画）；
@@ -101,7 +101,7 @@ def test_changing_the_size_is_not_audit_evidence(monkeypatch, tmp_path):
     assert p.audit is None
 
 
-# ---- caption 消息：页面算「约 N 秒前」要的两个数 ----------------------------------------------
+# ---- caption 消息：页面算「N 秒前」要的两个数 ----------------------------------------------
 
 def test_the_caption_carries_ts_and_e2e_so_the_page_can_find_when_the_audio_ended(monkeypatch, tmp_path):
     p, server = make_pipeline(monkeypatch, tmp_path, translator=FastTranslator())
@@ -199,7 +199,7 @@ def test_the_alert_latency_figure_is_untouched(monkeypatch, tmp_path):
 
 
 def test_the_demo_does_not_invent_timings():
-    """演示模式的假字幕没有真实的音频片段：不带 e2e_ms / segment_ms，页面就不写「约 N 秒前」。"""
+    """演示模式的假字幕没有真实的音频片段：不带 e2e_ms / segment_ms，页面就不写「N 秒前」。"""
     src = (ROOT / "app" / "pipeline.py").read_text(encoding="utf-8")
     demo = src[src.index("async def _run_demo_captions"):]
     demo = demo[:demo.index("await asyncio.sleep(2.4)")]

@@ -108,8 +108,7 @@
            只在桌面应用窗口里、监听中/连接中才露出（app.js updateFloatBtn，同换主播的显示规则）。
            「Float / 浮窗」只作这颗小格的简称（术语见 `tests/i18n_terms.tsv`：浮窗），全称照旧是「浮窗 / Floating Window」 -->
       <button id="float-btn" class="chip float-btn hidden" type="button" aria-pressed="false"
-              title="在始终置顶的小窗里看最新字幕和弹幕"
-              data-en-title="Show the latest caption and comments in a window that stays on top">
+              title="浮窗" data-en-title="Floating Window">
         <svg class="i" aria-hidden="true"><use href="#i-float"/></svg>
         <span class="chip-name" aria-hidden="true" data-en="Float">浮窗</span>
         <span class="lamp" aria-hidden="true"></span>
@@ -1036,6 +1035,8 @@
         <div id="share-help" class="dtl-body hidden">
           <div id="share-fail-detail" class="hidden"></div>
           <p data-en="Phones can view captions, comments and alerts, and ask to retranslate a caption. They can’t start, stop or change settings.">手机扫码后可查看字幕、弹幕和报警，并可请求重译单条字幕。不可开始、停止或更改设置。</p>
+          <p data-en="Phones can retranslate a caption with a stronger model. It takes a few seconds.">手机端可重译单条字幕，使用更强的模型，需数秒。</p>
+          <p data-en="With the Claude engine, the caption is sent to Anthropic and billed by usage.">翻译引擎为 Claude 时，原文将发送至 Anthropic，按用量计费。</p>
           <p data-en="While sharing is on, people on the same Wi-Fi may be able to see captions, comments and alerts.">开启期间，同一 Wi-Fi 内的人可能看到字幕、弹幕和报警。</p>
           <p data-en="This link contains an access key. Treat it like a password. Anyone who has it can see captions, comments and alerts.">链接中包含访问密钥，应当作密码保管。持有链接的人都能看到字幕、弹幕和报警。</p>
           <p data-en="The first time you turn this on, your computer may ask to allow network connections. Choose Allow.">首次开启时，系统可能询问是否允许网络连接，选择「允许」。</p>

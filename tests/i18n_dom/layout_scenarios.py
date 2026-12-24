@@ -620,7 +620,7 @@ def tail_seen_names():
 
 
 def tail_chip_scenarios(tmp):
-    """历史里的状态标签（「Skipped (backlog)」）照原文大小写，语言码照旧大写。直播画面的字幕里有一条被积压跳过的。"""
+    """历史里的状态标签（「Translation skipped」）照原文大小写，语言码照旧大写。直播画面的字幕里有一条被积压跳过的。"""
     out = {}
     base = _live(tmp, "en", "base")
     name = "tail-chip@1200x800"

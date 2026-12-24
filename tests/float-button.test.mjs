@@ -183,8 +183,8 @@ test("小格在手机同看之后、换主播之前，带 aria-pressed 和中英
   assert.match(tag[0], /class="chip float-btn hidden"/);
   assert.ok(html.indexOf('<nav class="chips"') < html.indexOf('id="float-btn"') && html.indexOf('id="float-btn"') < html.indexOf("</nav>"), "在状态条的小格那一排里");
   assert.match(tag[0], /aria-pressed="false"/);
-  assert.match(tag[0], /title="在始终置顶的小窗里看最新字幕和弹幕"/);
-  assert.match(tag[0], /data-en-title="Show the latest caption and comments in a window that stays on top"/);
+  assert.match(tag[0], /title="浮窗"/);
+  assert.match(tag[0], /data-en-title="Floating Window"/);
   assert.match(tag[0], /<span class="btn-label chip-full" data-en="Floating Window">浮窗<\/span>/);
   assert.match(tag[0], /<span class="chip-name" aria-hidden="true" data-en="Float">浮窗<\/span>/);
   assert.match(tag[0], /<span id="float-chip-state" class="chip-state" aria-hidden="true"><\/span>/);
@@ -297,7 +297,7 @@ test("字号滑块不再随浮窗按钮收窄：固定 88px，窗口再窄只换
 
 test("浮窗按钮的可访问名称不依赖露不露字：title 和 .btn-label 里的文字都在，图标 aria-hidden", () => {
   const tag = /<button id="float-btn"[\s\S]*?<\/button>/.exec(web("index.html"))[0];
-  assert.match(tag, /title="在始终置顶的小窗里看最新字幕和弹幕"/);
+  assert.match(tag, /title="浮窗"/);
   assert.match(tag, /<svg class="i" aria-hidden="true">/);          // 样式用 .i 去掉图标，选择器靠这个类
   assert.match(tag, /<span class="btn-label chip-full" data-en="Floating Window">浮窗<\/span>/);
   assert.match(tag, /<span class="chip-name" aria-hidden="true" data-en="Float">浮窗<\/span>/);

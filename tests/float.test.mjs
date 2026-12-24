@@ -27,18 +27,18 @@ const F = require("../web/float.js");
 
 const TEXT = {
   zh: {
-    waiting: "等待第一句字幕…", connecting: "连接中…", translating: "翻译中…",
+    waiting: "等待字幕", connecting: "连接中", translating: "翻译中",
     failed: "翻译失败", refused: "未翻译（接口拒答）", notTranslation: "未翻译（结果不像译文）",
-    dropped: "翻译已跳过（积压）", callPill: "疑似号召举报或不买", noQuestionMark: "句子很短，没有问号",
-    lagRe: /^约 3\d 秒前$/,
-    endedTitle: "直播已结束", errorTitle: "监听已停止", endNote: "详情见主窗口。", goMain: "回到主窗口",
+    dropped: "翻译已跳过", callPill: "疑似号召举报或不买", noQuestionMark: "句子很短，没有问号",
+    lagRe: /^3\d 秒前$/,
+    endedTitle: "直播已结束", errorTitle: "监听已停止", endNote: "详情见主窗口", goMain: "回到主窗口",
   },
   en: {
-    waiting: "Waiting for the first caption…", connecting: "Connecting…", translating: "Translating…",
+    waiting: "Waiting for captions…", connecting: "Connecting…", translating: "Translating…",
     failed: "Translation failed", refused: "Not translated (API refusal)",
     notTranslation: "Not translated (the result didn’t look like a translation)",
-    dropped: "Skipped (backlog)", callPill: "Possible call to report or not buy",
-    noQuestionMark: "Short, with no question mark", lagRe: /^About 3\d sec ago$/,
+    dropped: "Translation skipped", callPill: "Possible call to report or not buy",
+    noQuestionMark: "Short, with no question mark", lagRe: /^3\d sec ago$/,
     endedTitle: "Stream ended", errorTitle: "Monitoring stopped", endNote: "See the main window for details.",
     goMain: "Show Main Window",
   },
@@ -129,7 +129,7 @@ test("字幕：每一种没译成的结局都留着原文，角标和中控页�
     [{ translate_state: "failed" }, "翻译失败", true],
     [{ translate_state: "failed", refused: true }, "未翻译（接口拒答）", true],
     [{ translate_state: "failed", not_translation: true }, "未翻译（结果不像译文）", true],
-    [{ translate_state: "dropped" }, "翻译已跳过（积压）", false],
+    [{ translate_state: "dropped" }, "翻译已跳过", false],
   ];
   for (const [update, chip, fail] of endings) {
     const s = F.floatInitialState();
@@ -188,7 +188,7 @@ test("弹幕：译文后补、守卫标注后补，都只改那一条；认不�
 
 test("弹幕取字：翻译中占位、译好了带原文、同语言 / 没翻的只有一行、译不出来显示原文本身", () => {
   const view = (extra) => F.floatCommentView(Object.assign({ id: "c", user: "ana", text: "hola", translated: null, state: "" }, extra));
-  assert.deepEqual(view({ state: "pending" }), { id: "c", user: "ana", zh: "翻译中…", orig: "hola", showOrig: true, pending: true, failed: false });
+  assert.deepEqual(view({ state: "pending" }), { id: "c", user: "ana", zh: "翻译中", orig: "hola", showOrig: true, pending: true, failed: false });
   assert.deepEqual(view({ state: "ok", translated: "你好" }), { id: "c", user: "ana", zh: "你好", orig: "hola", showOrig: true, pending: false, failed: false });
   for (const state of ["same", "skipped"]) {
     assert.deepEqual(view({ state, translated: "hola" }), { id: "c", user: "ana", zh: "hola", orig: "hola", showOrig: false, pending: false, failed: false }, state);
@@ -270,7 +270,7 @@ test("关注名单的增删即时生效", () => {
   F.floatReduce(s, { type: "guard_mark", key: "", entry: {} });          // 没有键：忽略
 });
 
-test("过时信号：这一句的声音结束超过 15 秒才写「约 N 秒前」，连接中写连接中（同中控页底部大字幕）", () => {
+test("过时信号：这一句的声音结束超过 15 秒才写「N 秒前」，连接中写连接中（同中控页底部大字幕）", () => {
   const s = F.floatInitialState();
   assert.deepEqual(F.floatCaptionMeta(s, 0), { connecting: "", lag: "" });
   const shown = 1760000000;                                  // 上屏时刻（秒）；e2e 2.3 秒 → 声音结束于 shown*1000 - 2300
@@ -278,12 +278,12 @@ test("过时信号：这一句的声音结束超过 15 秒才写「约 N 秒前�
   const end = shown * 1000 - 2300;
   assert.equal(s.caption.audioEndAt, end);
   assert.deepEqual(F.floatCaptionMeta(s, end + 14000), { connecting: "", lag: "" });    // 健康直播里的换句间隔：不写
-  assert.equal(F.floatCaptionMeta(s, end + 20000).lag, "约 20 秒前");
-  assert.equal(F.floatCaptionMeta(s, end + 150000).lag, "约 3 分钟前");
+  assert.equal(F.floatCaptionMeta(s, end + 20000).lag, "20 秒前");
+  assert.equal(F.floatCaptionMeta(s, end + 150000).lag, "3 分钟前");
   F.floatReduce(s, { type: "caption_update", id: 1, translated: "你好", translate_state: "ok" });
   assert.equal(s.caption.audioEndAt, end, "补译文不改这一句的时刻");
   F.floatReduce(s, { type: "status", state: "connecting" });
-  assert.deepEqual(F.floatCaptionMeta(s, end + 1000), { connecting: "连接中…", lag: "" });
+  assert.deepEqual(F.floatCaptionMeta(s, end + 1000), { connecting: "连接中", lag: "" });
   F.floatReduce(s, { type: "status", state: "live" });
   assert.equal(F.floatCaptionMeta(s, end + 1000).connecting, "");
   // 不知道 e2e（演示模式、老版本服务端）：不写
@@ -300,12 +300,12 @@ test("结束卡片：只有 ended / error 才有；标题只写状态，说明�
     assert.equal(F.floatEndView(s), null, st);
   }
   F.floatReduce(s, { type: "status", state: "ended", detail: "上一场字幕在下方。" });
-  assert.deepEqual(F.floatEndView(s), { state: "ended", title: "直播已结束", note: "详情见主窗口。" });
+  assert.deepEqual(F.floatEndView(s), { state: "ended", title: "直播已结束", note: "详情见主窗口" });
   F.floatReduce(s, { type: "status", state: "error", detail: "内部错误，已停止：boom" });
-  assert.deepEqual(F.floatEndView(s), { state: "error", title: "监听已停止", note: "详情见主窗口。" });
+  assert.deepEqual(F.floatEndView(s), { state: "error", title: "监听已停止", note: "详情见主窗口" });
   // detail 不转述（主窗口的横幅里才有）：卡片上的字不随它变
   F.floatReduce(s, { type: "status", state: "error", detail: "别的原文" });
-  assert.equal(F.floatEndView(s).note, "详情见主窗口。");
+  assert.equal(F.floatEndView(s).note, "详情见主窗口");
   // 重连的 hello 带着结束状态：卡片照样有
   F.floatReduce(s, { type: "hello", config: { status: { state: "ended", detail: "" } } });
   assert.equal(F.floatEndView(s).title, "直播已结束");
@@ -362,8 +362,10 @@ test("结束卡片的按钮：有结束状态且有 JS 桥才露出来", () => {
   F.floatPaintEnd(els, F.floatEndView(s), false);
   assert.ok(!els.end.classList.contains("hidden") && els.endBack.classList.contains("hidden"));
   assert.equal(els.endTitle.textContent, "直播已结束");
+  assert.ok(!els.endNote.classList.contains("hidden"), "没有按钮：露出「详情见主窗口」");
   F.floatPaintEnd(els, F.floatEndView(s), true);
   assert.ok(!els.endBack.classList.contains("hidden"));
+  assert.ok(els.endNote.classList.contains("hidden"), "有按钮：说明藏起来，由按钮说");
   assert.equal(els.endBack.textContent, "回到主窗口");
   F.floatPaintEnd(els, null, true);
   assert.ok(els.end.classList.contains("hidden") && els.endBack.classList.contains("hidden"));
@@ -408,6 +410,7 @@ for (const lang of ["zh", "en"]) {
       assert.ok(!hidden(page, "f-end"), state);
       assert.equal(page.el("f-end-title").textContent, title);
       assert.equal(page.el("f-end-note").textContent, X.endNote);
+      assert.ok(!hidden(page, "f-end-note"), "没有按钮：说明露着");
       assert.ok(hidden(page, "f-caption") && hidden(page, "f-empty") && hidden(page, "f-comments"), state);
       assert.ok(hidden(page, "f-end-back"), "假页面里没有 pywebview：按钮不画");
       assert.equal(page.el("f-end-back").textContent, X.goMain);
@@ -431,6 +434,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(hidden(page, "f-end-back"), "注入了、还没发 pywebviewready：页面还没重画");
     page.fireWindow("pywebviewready");
     assert.ok(!hidden(page, "f-end-back"), "pywebviewready 之后重画：按钮露出来");
+    assert.ok(hidden(page, "f-end-note"), "有按钮：说明藏起来");
     assert.equal(page.el("f-end-back").textContent, X.goMain);
     page.el("f-end-back").click();                                  // 只走 JS 桥：不发 WebSocket（发了会抛）
     assert.equal(calls.length, 1);
@@ -592,7 +596,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(hidden(page, "f-meta"));
   });
 
-  test(L("已经有字幕时：连接中、和程序断线都在状态行写连接中；旧了写约 N 秒前，每秒重算"), () => {
+  test(L("已经有字幕时：连接中、和程序断线都在状态行写连接中；旧了写N 秒前，每秒重算"), () => {
     const page = loadFloat({ lang });
     hello(page);
     page.push(caption(1, "hola a todas", { ts: Date.now() / 1000 - 30, e2e_ms: 2000 }));
@@ -877,7 +881,7 @@ test("小字的对比度：窗口透明、盖在白色或黑色的软件上，�
   const layers = (behind, ...bgs) => bgs.reduce((acc, bg) => over(color(bg), acc), behind);
   const bodyBg = decl("body", "background");
   const pairs = [
-    ["正文的暗字（原文、昵称、约 N 秒前）", decl(".f-small", "color"), [bodyBg]],
+    ["正文的暗字（原文、昵称、N 秒前）", decl(".f-small", "color"), [bodyBg]],
     // v1 之后状态行、旗、说明都不着底色（灯 + 字）：原来的「胶囊底色叠两层」换成只叠窗口底色，对象换了，4.5:1 不松
     ["角标", decl(".f-chip", "color"), [bodyBg]],
     ["角标·没译成", decl(".f-chip.fail", "color"), [bodyBg]],

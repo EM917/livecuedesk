@@ -44,12 +44,12 @@ const px = (v) => {
   return vm ? px(decls(":root")[vm[1]]) : NaN;
 };
 
-// 改之前的整句（f250f21 的 viewer.js CONN_TEXT），拆成两半以后意思要和它一样
+// 标题和第二行连起来的整句
 const WHOLE = {
-  zh: { denied: "链接已失效，请向中控要新的二维码", nokey: "手机上没有同看钥匙，请重新扫码",
-        full: "同看人数已满（12 人），稍后再试", off: "中控已关闭手机同看" },
+  zh: { denied: "链接已失效，联系中控获取新二维码", nokey: "无访问密钥，重新扫码",
+        full: "人数已满（12 人），稍后重试", off: "手机同看已停止" },
   en: { denied: "Link expired · Ask the operator for a new QR code", nokey: "No access key · Scan the QR code again",
-        full: "Full (12 max) · Try again later", off: "Operator stopped sharing" },
+        full: "Full (12 max) · Try again later", off: "Phone Viewing stopped" },
 };
 const SEP = { zh: "，", en: " · " };
 
@@ -74,7 +74,7 @@ function assertRefusedShown(page, lang, state, where) {
   assert.equal(page.el("state-next").textContent, next, where + "：框的第二行（该怎么办）");
   assert.equal(isShown(page.el("state-next")), !!next, where + "：没有第二行时不占位");
   assert.equal(page.el("state-title").textContent + (next ? SEP[lang] + next : ""), whole,
-    where + "：标题和第二行连起来就是原来那一整句（读屏在同一个 role=status 里连着读）");
+    where + "：标题和第二行连起来就是那一整句（读屏在同一个 role=status 里连着读）");
   assert.equal(page.el("page-mark").getAttribute("class"), "mark fail", where + "：标志的总灯红");
   assert.ok(page.el("stream-text").classList.contains("stale"), where + "：不知道直播状态，直播状态那一截收起来");
   assert.ok(!isShown(page.el("end-frame")), where + "：没有「直播已结束」的框");
@@ -91,7 +91,7 @@ for (const lang of ["zh", "en"]) {
     assertRefusedShown(page, lang, "denied", "4401 一分钟后");
   });
 
-  test(lang + "（最怕 4）：满员——显示满员和「稍后再试」；慢慢重连的那一下不翻成「连接中」、不变空白；再满一次照旧", () => {
+  test(lang + "（最怕 4）：满员——显示满员和「稍后重试」；慢慢重连的那一下不翻成「连接中」、不变空白；再满一次照旧", () => {
     const page = runViewer({ lang }).open();
     page.close(4429);
     assertRefusedShown(page, lang, "full", "4429");
@@ -114,7 +114,7 @@ for (const lang of ["zh", "en"]) {
     assertRefusedShown(page, lang, "off", "4403 重连中");
   });
 
-  test(lang + "（最怕 4）：手机上没有钥匙——不发起连接，取景框写「请重新扫码」", () => {
+  test(lang + "（最怕 4）：手机上没有钥匙——不发起连接，取景框写「重新扫码」", () => {
     const page = refusedPage(lang, "nokey");
     assert.equal(page.sockets.length, 0);
     assertRefusedShown(page, lang, "nokey", "没有口令");
@@ -233,7 +233,7 @@ test("报警小格的颜色：还列着的报警里最重的一档（精确红�
 });
 
 for (const lang of ["zh", "en"]) {
-  test(lang + "：报警卡片分级小标签 + 「词」 + 时间，拼起来和以前的整串一样；译文在上、原话在下；失败写「看下面的原话」", () => {
+  test(lang + "：报警卡片分级小标签 + 「词」 + 时间，拼起来和以前的整串一样；译文在上、原话在下；失败只写「翻译失败」", () => {
     const page = hello(runViewer({ lang }));
     page.push(alert("a1", "exact"));
     page.push(alert("a2", "variant"));
@@ -246,21 +246,18 @@ for (const lang of ["zh", "en"]) {
     assert.equal(label.textContent, lang === "en" ? "Exact “milagro”" + time : "精确 「milagro」" + time);
     const kids = first.children.map((c) => c.cls[0]);
     assert.deepEqual(kids, ["alert-head", "alert-zh", "alert-ctx"], "译文在上、原话在下");
-    assert.equal(second.byClass("alert-zh").textContent, lang === "en"
-      ? "Couldn’t translate (timed out). See the original below." : "译文失败（超时）——请看下面的原话");
+    assert.equal(second.byClass("alert-zh").textContent, lang === "en" ? "Translation failed" : "翻译失败");
     assert.ok(second.byClass("alert-zh").classList.contains("failed"));
   });
 
-  test(lang + "：字幕卡片译文在上、原文在下，「重译」排最后（CSS 摆到第一行右边）；失败写「看下面的原话」", () => {
+  test(lang + "：字幕卡片译文在上、原文在下，「重译」排最后（CSS 摆到第一行右边）；失败只写「翻译失败」", () => {
     const page = hello(runViewer({ lang }));
     page.push({ type: "caption", id: 1, ts: T, original: "hola", failed: true, why: "超时", why_en: "timed out" });
     page.push({ type: "caption", id: 2, ts: T, original: "adios", failed: true });
     const [one, two] = page.el("caption-list").children;
     assert.deepEqual(one.children.map((c) => c.cls[0]), ["cap-meta", "cap-trans", "cap-orig", "cap-retranslate"]);
-    assert.equal(one.children[1].textContent, lang === "en"
-      ? "Couldn’t translate (timed out). See the original below." : "译文失败（超时）——请看下面的原话");
-    assert.equal(two.children[1].textContent, lang === "en"
-      ? "Couldn’t translate. See the original below." : "译文失败（未知原因）——请看下面的原话");
+    assert.equal(one.children[1].textContent, lang === "en" ? "Translation failed" : "翻译失败");
+    assert.equal(two.children[1].textContent, lang === "en" ? "Translation failed" : "翻译失败");
   });
 }
 
@@ -321,19 +318,18 @@ for (const lang of ["zh", "en"]) {
 }
 
 // ---- 样子的硬规矩 --------------------------------------------------------------------------------
-test("样式表：:has 只用在弹幕展开高度那三条和两行小字的显示上；不用 color-mix()、毛玻璃、容器查询；不用斜体；译文不用蓝；不引用桌面样式", () => {
+test("样式表：:has 只用在弹幕展开高度那三条和提示音那行小字的显示上；不用 color-mix()、毛玻璃、容器查询；不用斜体；译文不用蓝；不引用桌面样式", () => {
   // 设计 12-18：弹幕展开的高度让浏览器自己算，用三条 :has 规则（Safari 15.4 起认，不认的整条作废、照 clamp）；别处仍不许用
   const HAS_SEL = ".comment-section:has(> .comment-list:not(.hidden) > .cmt-item:nth-child(2))";
   assert.equal(CSS.split(HAS_SEL).length - 1, 3, "弹幕展开高度的 :has 规则应是三条");
-  // 界面文案精简 12-23：两行小字「有才显示」，各一条整条规则；不认 :has 的旧手机照旧一直显示
-  const SHOW_ONLY_WHEN = [".retranslate-hint:has(+ .caption-section > .caption-list:empty) { display: none; }",
-    ".bottom-bar:not(:has(#ring-toggle.on)) .ring-note { display: none; }"];
+  // 提示音那行小字「开着才显示」，一条整条规则；不认 :has 的旧手机照旧一直显示
+  const SHOW_ONLY_WHEN = [".bottom-bar:not(:has(#ring-toggle.on)) .ring-note { display: none; }"];
   let rest = CSS.split(HAS_SEL).join("");
   for (const rule of SHOW_ONLY_WHEN) {
     assert.equal(rest.split(rule).length - 1, 1, "应有且只有一条：" + rule);
     rest = rest.split(rule).join("");
   }
-  assert.ok(!/:has\(/.test(rest), "除弹幕展开高度那三条和两行小字那两条外不许用 :has（Safari 15.4 以下不认）");
+  assert.ok(!/:has\(/.test(rest), "除弹幕展开高度那三条和提示音那行小字那一条外不许用 :has（Safari 15.4 以下不认）");
   assert.ok(!/color-mix\(/.test(CSS));
   assert.ok(!/backdrop-filter/.test(CSS));
   assert.ok(!/@container|container-type/.test(CSS));
@@ -347,7 +343,7 @@ test("样式表：:has 只用在弹幕展开高度那三条和两行小字的显
   assert.equal(decls("body").color, "var(--text)");
 });
 
-test("能点的东西点击区至少 44×44：重译、清除已看过、取消这一条、最新、弹幕那一行、语言、提示音", () => {
+test("能点的东西点击区至少 44×44：重译、隐藏当前、取消这一条、最新、弹幕那一行、语言、提示音", () => {
   assert.equal(px("var(--h-control)"), 44);
   const most = (...vs) => Math.max(...vs.map(px).filter((n) => !Number.isNaN(n)));   // 没写的不算；两样都没写是 -Infinity
   const tall = (sel) => most(decls(sel).height, decls(sel)["min-height"]);
@@ -455,11 +451,12 @@ test("（最怕 5）viewer.js 读的消息字段都在白名单里（加上 view
   const read = new Set();
   for (const m of VIEWER_JS.matchAll(/\bmsg\.(\w+)/g)) read.add(m[1]);
   for (const m of VIEWER_JS.matchAll(/pick\((?:entry\.)?msg,\s*"(\w+)"\)/g)) read.add(m[1]);
-  assert.ok(read.has("context_zh") && read.has("why"), "确实读到了字段");
+  assert.ok(read.has("context_zh") && read.has("failed") && read.has("text"), "确实读到了字段");
   const extra = [...read].filter((k) => !allowed.has(k));
   assert.deepEqual(extra, [], "viewer.js 在读白名单以外的字段");
-  // 派生的英文只有这两个（app/viewer.py DERIVED_EN），pick 也只用它们
-  assert.deepEqual([...new Set([...VIEWER_JS.matchAll(/pick\((?:entry\.)?msg,\s*"(\w+)"\)/g)].map((m) => m[1]))].sort(), ["text", "why"]);
+  // 后端派生的英文有 text、why 两个（app/viewer.py DERIVED_EN）；手机页只写「翻译失败」、不写原因，所以 pick 只用 text
+  assert.deepEqual([...new Set([...VIEWER_JS.matchAll(/pick\((?:entry\.)?msg,\s*"(\w+)"\)/g)].map((m) => m[1]))].sort(), ["text"]);
+  assert.ok(!/\bwhy\b/.test(JS), "原因不上手机页");
 });
 
 test("字幕区对 .main 的最小高度只贡献 160px（直播中字幕自动跟到最新一句靠它）", () => {
@@ -668,7 +665,10 @@ test("（最怕 5）观众和服务端来的字一律当字画：每种消息的
   };
   Object.values(page.elements).forEach(walk);
   assert.deepEqual(htmls.filter((h) => !icons.includes(h)), [], "被当成 HTML 画的");
-  for (const tag of ["orig", "trans", "orig3", "upd", "cwhy", "term", "ctx", "zh", "awhy", "user", "text", "ctr", "ctr2", "inc"]) {
+  for (const tag of ["orig", "trans", "orig3", "upd", "term", "ctx", "zh", "user", "text", "ctr", "ctr2", "inc"]) {
     assert.ok(texts.includes(X + tag), "「" + tag + "」那一格没当字画出来");
   }
+  // 没译成的原因不上手机页：只写「翻译失败」，当字画、当 HTML 画都不许有
+  for (const tag of ["cwhy", "awhy"]) assert.ok(!texts.includes(tag), "「" + tag + "」：原因不该出现在手机页上");
+  assert.equal(texts.split("\n").filter((x) => x === "翻译失败").length, 2, "字幕、报警各一句「翻译失败」");
 });

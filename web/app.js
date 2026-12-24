@@ -492,7 +492,7 @@
     floatBtn.classList.toggle("hidden", st.hidden);
     floatBtn.classList.toggle("on", st.on);
     floatBtn.setAttribute("aria-pressed", st.pressed ? "true" : "false");
-    if (floatChipState) floatChipState.textContent = st.on ? L("开着", "On") : L("关着", "Off");   // 小格上的状态字（≥1200px）
+    if (floatChipState) floatChipState.textContent = st.on ? L("已开启", "On") : L("已关闭", "Off");   // 小格上的状态字（≥1200px）
     floatBtn.disabled = st.disabled;
     // 顶栏多了一个按钮：样式表据此把字号滑块收窄一点（style.css 的 has-float-btn）
     document.body.classList.toggle("has-float-btn", !st.hidden);

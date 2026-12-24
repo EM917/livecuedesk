@@ -91,7 +91,7 @@ for (const lang of ["zh", "en"]) {
   test(lang + "：被拒的第二行（该怎么办）两句英文和中文对齐：向中控要、再扫一次", () => {
     const page = runViewer({ lang });
     page.close(4401);
-    assert.equal(page.el("state-next").textContent, lang === "en" ? "Ask the operator for a new QR code" : "请向中控要新的二维码");
+    assert.equal(page.el("state-next").textContent, lang === "en" ? "Ask the operator for a new QR code" : "联系中控获取新二维码");
   });
 }
 

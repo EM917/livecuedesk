@@ -2029,12 +2029,12 @@ def test_tail_comment_panel_min_height_counts_the_subline_only_when_it_shows(dom
 @needs_chrome
 @needs_mac
 def test_tail_state_chip_keeps_its_case_and_language_codes_stay_uppercase(dom):
-    """第 8 条：历史里的状态标签（「Skipped (backlog)」）照原文大小写，语言码（ES、EN）照旧大写。"""
+    """第 8 条：历史里的状态标签（「Translation skipped」）照原文大小写，语言码（ES、EN）照旧大写。"""
     got = _mark(dom.scan("tail-chip@1200x800"), "rest")["all"]
     states = [m for m in got[".cap .state-chip"] if m["text"].startswith("Skipped")]
     assert states, "场景里该有一条被积压跳过的字幕 {}".format([m["text"] for m in got[".cap .state-chip"]])
     for m in states:
-        assert m["tt"] == "none" and m["text"] == "Skipped (backlog)", m
+        assert m["tt"] == "none" and m["text"] == "Translation skipped", m
     codes = [m for m in got[".cap .lang-chip"] if "state-chip" not in m["cls"] and "asr-chip" not in m["cls"]]
     assert codes and all(m["tt"] == "uppercase" for m in codes), codes
 

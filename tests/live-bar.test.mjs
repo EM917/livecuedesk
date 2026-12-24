@@ -1,10 +1,10 @@
-// 底部大字幕的翻译状态、「约 N 秒前」，页脚不画统计消息，字幕字号滑块（2026-10-15）。
+// 底部大字幕的翻译状态、「N 秒前」，页脚不画统计消息，字幕字号滑块（2026-10-15）。
 //
 // 页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs），中文、英文两种界面各跑一遍：
 //   0. 待译停留（专家审查 U1，用户 10-22 定的「等译文到了再一起换」）：新的一句还在翻译时大字幕停在上一句，
 //      译文到了、或者确定没有译文了再整句换上；等满 4 秒还没结局就照以前的样子先放原文；
 //   1. 大字幕下面的角标：译文没到、没译成的每一种结局都留着原文，并且和历史卡片上是同一句话；
-//   2. 「约 N 秒前」：按这一段音频结束的时刻（ts − e2e_ms）算，超过 15 秒才出现，每秒涨一次，
+//   2. 「N 秒前」：按这一段音频结束的时刻（ts − e2e_ms）算，超过 15 秒才出现，每秒涨一次，
 //      新的一句重置，缺 e2e_ms 就不写；健康的直播（上屏 2～3 秒、下一句八九秒后来）这一行始终不出现；
 //   3. 页脚：延迟统计行 2026-10-15 删了，stats 消息照收不画、也不报错；
 //   4. 滑块：一个值带大字幕、历史卡片、弹幕栏三处；松手存进服务端，localStorage 只是退路；
@@ -26,14 +26,14 @@ const pureModule = () => createRequire(import.meta.url)("../web/live-ui.js");
 const TEXT = {
   zh: {
     pending: "翻译中…", failed: "翻译失败", refused: "未翻译（接口拒答）",
-    notTranslation: "未翻译（结果不像译文）", dropped: "翻译已跳过（积压）",
-    sec: (n) => "约 " + n + " 秒前", min: (n) => "约 " + n + " 分钟前",
+    notTranslation: "未翻译（结果不像译文）", dropped: "翻译已跳过",
+    sec: (n) => n + " 秒前", min: (n) => n + " 分钟前",
     lagTitle: "从这一句的声音结束算起，超过 15 秒才显示",
   },
   en: {
     pending: "Translating…", failed: "Translation failed", refused: "Not translated (API refusal)",
-    notTranslation: "Not translated (the result didn’t look like a translation)", dropped: "Skipped (backlog)",
-    sec: (n) => "About " + n + " sec ago", min: (n) => "About " + n + " min ago",
+    notTranslation: "Not translated (the result didn’t look like a translation)", dropped: "Translation skipped",
+    sec: (n) => n + " sec ago", min: (n) => n + " min ago",
     lagTitle: "Counted from when the audio for this line ended. Shown after 15 sec",
   },
 };
@@ -192,7 +192,7 @@ for (const lang of ["zh", "en"]) {
     }
   });
 
-  test(L("待译停留：「约 N 秒前」按这一句到达页面的时刻算，不按换上大字幕的时刻（消息不带 ts 时）"), () => {
+  test(L("待译停留：「N 秒前」按这一句到达页面的时刻算，不按换上大字幕的时刻（消息不带 ts 时）"), () => {
     const page = loadDesktop({ lang });
     hello(page);
     const noTs = caption(1, "atrasada", { e2e_ms: 20000 });
@@ -307,7 +307,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("live-lag").title, X.lagTitle);
   });
 
-  // ---- 2. 「约 N 秒前」 ---------------------------------------------------------------------
+  // ---- 2. 「N 秒前」 ---------------------------------------------------------------------
   // 默认的 caption() 是健康的一句：音频结束后 2.3 秒上屏（e2e_ms 2300）。LATE 是上屏时就已经落后很多的一句。
   const LATE = { e2e_ms: 20000 };
 
@@ -572,7 +572,7 @@ for (const lang of ["zh", "en"]) {
     return box;
   }
 
-  test(L("条高：大字幕出来、换成长句、每秒的「约 N 秒前」重画，都不量条子的高度、不写 --live-bar-h（以前量完向上取整写进去）"), () => {
+  test(L("条高：大字幕出来、换成长句、每秒的「N 秒前」重画，都不量条子的高度、不写 --live-bar-h（以前量完向上取整写进去）"), () => {
     const page = loadDesktop({ lang });
     hello(page);
     const box = noMeasure(page, 165.8);

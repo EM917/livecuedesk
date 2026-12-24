@@ -14,9 +14,8 @@ from . import crash_exit, i18n
 from .i18n import L
 
 CLOSE_LOCALIZATION = {
-    "global.quitConfirmation": L("正在监听直播，关闭窗口会停止违禁词监听。确定关闭？",
-                                 "Close the window? This stops monitoring the live stream, "
-                                 "including banned-term detection."),
+    "global.quitConfirmation": L("关闭窗口并停止监听和报警？",
+                                 "Close the window? Monitoring and alerts will stop."),
     "global.quit": L("关闭", "Close"),
     "global.cancel": L("取消", "Cancel"),
     # 页面里 JS confirm() 的确认键：cocoa 取 global.ok / global.cancel。以前表里没有这一项，

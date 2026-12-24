@@ -29,9 +29,8 @@ def _plain(values):
 # ---- 关窗确认框 ---------------------------------------------------------------------------
 
 BILINGUAL_CLOSE = {
-    "global.quitConfirmation": L("正在监听直播，关闭窗口会停止违禁词监听。确定关闭？",
-                                 "Close the window? This stops monitoring the live stream, "
-                                 "including banned-term detection."),
+    "global.quitConfirmation": L("关闭窗口并停止监听和报警？",
+                                 "Close the window? Monitoring and alerts will stop."),
     "global.quit": L("关闭", "Close"),
     "global.cancel": L("取消", "Cancel"),
 }
@@ -105,7 +104,7 @@ def test_without_ok_in_the_table_the_second_window_keeps_pywebview_buttons(monke
 def test_the_real_close_dialog_reads_in_both_languages():
     """M11：生产里的关窗表就是双语对（上面几个用例的替身表与它的英文一致）。"""
     zh = window_close.close_localization("zh")
-    assert zh == {"global.quitConfirmation": "正在监听直播，关闭窗口会停止违禁词监听。确定关闭？",
+    assert zh == {"global.quitConfirmation": "关闭窗口并停止监听和报警？",
                   "global.quit": "关闭", "global.cancel": "取消", "global.ok": "好"}
     en = window_close.close_localization("en")
     assert en == dict({k: v.en for k, v in BILINGUAL_CLOSE.items()}, **{"global.ok": "OK"})
@@ -315,7 +314,7 @@ def test_chinese_notifications_are_byte_identical_to_before(platform):
     assert alert_notify.command("linux", which=lambda name: None) is None
 
 
-TRICKY = L("有新的疑似违禁词报警，请查看窗口",
+TRICKY = L("发现疑似违禁词",
            'New alert for "Tom’s" \'shop\' <b> & C:\\x ‘a’ ‚b‛. Open the window.')
 
 
@@ -331,7 +330,7 @@ def test_mac_notifications_escape_backslashes_and_quotes(bilingual_notice):
     body = TRICKY.en.replace("\\", "\\\\").replace('"', '\\"')
     assert script == 'display notification "{}" with title "TikTok Live Translator"'.format(body)
     assert alert_notify.command("darwin")[-1] == \
-        'display notification "有新的疑似违禁词报警，请查看窗口" with title "TikTok 直播同传"'
+        'display notification "发现疑似违禁词" with title "TikTok 直播同传"'
 
 
 def _ps_single_quoted(script, start):
@@ -370,18 +369,16 @@ def test_windows_toasts_escape_xml_and_double_every_single_quote(bilingual_notic
 
 def test_the_real_notification_reads_in_both_languages():
     assert alert_notify.command("darwin", lang="en") == [
-        "osascript", "-e", 'display notification "New banned-term alert. Open the window to '
-                           'review it." with title "LiveCueDesk"']
+        "osascript", "-e", 'display notification "Possible banned term found" with title "LiveCueDesk"']
     assert alert_notify.command("linux", which=_which, lang="en") == [
         "/usr/bin/notify-send", "LiveCueDesk",
-        "New banned-term alert. Open the window to review it."]
+        "Possible banned term found"]
     script = base64.b64decode(alert_notify.command("win32", lang="en")[-1]).decode("utf-16-le")
-    assert ("<text>LiveCueDesk</text><text>New banned-term alert. Open the window to "
-            "review it.</text>") in script
+    assert "<text>LiveCueDesk</text><text>Possible banned term found</text>" in script
     assert not CJK.search(script)
     # 中文：与改造前逐字节相同（上面 test_chinese_notifications_are_byte_identical_to_before）
     assert alert_notify.command("linux", which=_which) == [
-        "/usr/bin/notify-send", "LiveCueDesk", "有新的疑似违禁词报警，请查看窗口"]
+        "/usr/bin/notify-send", "LiveCueDesk", "发现疑似违禁词"]
 
 
 def test_the_menu_bar_fallback_name_is_rendered_as_plain_str(monkeypatch, tmp_path):
@@ -434,7 +431,7 @@ def test_the_notifier_renders_at_send_time(bilingual_notice):
     assert notifier.send() is True
     with i18n.use("en"):
         assert notifier.send() is True
-    assert "有新的疑似违禁词报警" in sent[0][-1] and "Tom’s" in sent[1][-1]
+    assert "发现疑似违禁词" in sent[0][-1] and "Tom’s" in sent[1][-1]
 
 
 # ---- main.py 的接线（不 import，读语法树） -----------------------------------------------

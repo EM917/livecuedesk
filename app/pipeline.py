@@ -3726,10 +3726,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 页面每条路径渲染成一行可复制的代码行。不从文字里认路径：conda、用户目录下的路径可能带空格。
             # 不复用 command：command 是可以原样照做的命令，路径不是。没有这个观察就不带这个键
             paths = _fda_paths(exc)
+            # 界面用 exc.ui（第一行主行、换行后是详情）；没有才用原句。终端和审计记的一直是原句
+            shown = exc.ui or of(exc)
             if paths:
-                await self.server.status("error", of(exc), paths=paths)
+                await self.server.status("error", shown, paths=paths)
             else:
-                await self.server.status("error", of(exc))
+                await self.server.status("error", shown)
             print("[错误] {}".format(exc))
             sess["end"] = {"reason": "resolve_error", "kind": exc.kind}
             return

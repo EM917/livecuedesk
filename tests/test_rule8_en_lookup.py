@@ -22,6 +22,7 @@ import ast
 import asyncio
 import json
 import re
+import socket
 import sys
 import types
 
@@ -145,6 +146,38 @@ def test_media_url_checks_fail_in_english(url, expect):
     assert CJK.search(str(exc.value))                         # 中文（终端、审计）照旧
 
 
+@pytest.mark.parametrize("url, zh_ui, en_ui, zh_brief, en_brief", [
+    ("ftp://example.com/a.flv",
+     "不支持此流地址\n地址类型为 ftp，仅支持 http 和 https。",
+     "Unsupported stream URL\nThe URL type is ftp. Only http and https are supported.",
+     "地址类型为 ftp，不支持", "URL type ftp isn’t supported"),
+    ("//example.com/a.flv",
+     "不支持此流地址\n地址缺少 http:// 或 https://。",
+     "Unsupported stream URL\nThe URL is missing http:// or https://.",
+     "地址缺少 http:// 或 https://", "URL is missing http:// or https://"),
+    ("http://127.0.0.1/a.flv",
+     "未连接本机或局域网流地址\n出于安全考虑，程序不连接自动获取的本机或局域网地址。\n手动粘贴的流地址不受影响。",
+     "Local stream URL not connected\nFor safety, the app doesn’t connect to local addresses it finds "
+     "automatically.\nStream URLs you paste yourself aren’t affected.",
+     "指向本机或局域网，出于安全考虑未连接", "on this computer or local network, not connected for safety"),
+    ("http://cdn.example/a.flv",
+     "无法解析流地址域名\n找不到域名 cdn.example。\n检查网络连接和 DNS 设置后重试。",
+     "Can’t find stream host\nCouldn’t find the host cdn.example.\nCheck your network connection and DNS "
+     "settings, then try again.",
+     "找不到域名 cdn.example", "couldn’t find the host cdn.example"),
+])
+def test_media_url_checks_carry_a_short_text_for_the_page(monkeypatch, url, zh_ui, en_ui, zh_brief, en_brief):
+    """界面用 ui（第一行主行、换行后是详情）和 brief；str(exc) 是审计和终端记的原句，上一个用例钉着。"""
+    def no_dns(*_a, **_k):
+        raise socket.gaierror("no such host")
+
+    monkeypatch.setattr(socket, "getaddrinfo", no_dns)
+    with pytest.raises(resolver.ResolveError) as exc:
+        run(resolver._check_media_url(url))
+    assert (str(exc.value.ui), en(exc.value.ui)) == (zh_ui, en_ui)
+    assert (str(exc.value.brief), en(exc.value.brief)) == (zh_brief, en_brief)
+
+
 def _fake_yt_dlp_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "yt_dlp", types.ModuleType("yt_dlp"))
 
@@ -189,6 +222,25 @@ def test_the_end_of_the_lookup_chain_names_the_layers_in_english(monkeypatch, ca
     assert ("(Other stream URLs were found but failed the safety check: live page fallback: "
             "Refused a stream URL on this computer or the local network (safety check))") in text
     assert "internal error" not in text
+    # 界面那一份：清单单独成行，不说「没过安全校验」（清单里也有域名找不到的）
+    assert str(exc.value.ui).endswith("\n部分流地址不可用：\n直播页兜底：指向本机或局域网，出于安全考虑未连接")
+    assert "安全校验" not in exc.value.ui
+    assert en(exc.value.ui).endswith("\nSome stream URLs can’t be used:\nlive page fallback: on this computer "
+                                     "or local network, not connected for safety")
+    assert_clean_english(en(exc.value.ui), "chain end ui")
+
+
+def test_the_page_list_of_unusable_urls_adds_the_dns_line_once():
+    dns = resolver.ResolveError("x", kind="network", brief=L("找不到域名 {}", "couldn’t find the host {}")
+                                .format("cdn.example"))
+    old = resolver.ResolveError(L("原句", "Plain reason."))      # 没给 brief 的退回原句
+    listed = resolver._rejected_list([(resolver._ui_layer("官方接口"), dns), ("WebKit", old),
+                                      (resolver._ui_layer("直播页兜底"), dns)])
+    assert str(listed) == ("部分流地址不可用：\n官方接口：找不到域名 cdn.example\nWebKit：原句\n"
+                           "直播页兜底：找不到域名 cdn.example\n检查网络连接和 DNS 设置后重试。")
+    assert en(listed) == ("Some stream URLs can’t be used:\nofficial API: couldn’t find the host cdn.example\n"
+                          "WebKit: Plain reason\nlive page fallback: couldn’t find the host cdn.example\n"
+                          "Check your network connection and DNS settings, then try again.")
 
 
 def test_rejected_layer_reasons_drop_their_full_stop_in_the_list():

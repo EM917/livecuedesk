@@ -339,6 +339,24 @@ def test_banned_list_warnings_read_in_english():
         "“¡¿!” isn’t active: Nothing is left once punctuation is removed"
 
 
+def test_banned_list_warnings_carry_a_separate_text_for_the_page():
+    """界面详情层用 ui_text；text（终端和审计记的那一份）不动，上面两个用例钉着。"""
+    terms = ["re:perdí \\d+ kilos", "re:\\d+% natural", "re:(", "¡¿!", "hola # saludo",
+             "re:perdí \\d+ kilos # nota"]
+    det = detector.BannedTermDetector(terms, line_numbers=list(range(1, len(terms) + 1)))
+    got = [w["ui_text"] for w in det.load_warnings]
+    assert got[0] == "第 1 行「re:perdí \\d+ kilos」无法匹配：将「í」改为 [ií]"
+    assert got[1] == "第 2 行「re:\\d+% natural」无法匹配：删除「%」，或在其后添加 ?"
+    assert got[2].startswith("第 3 行「re:(」未生效：正则语法错误（") and got[2].endswith("）")
+    assert got[3] == "第 4 行「¡¿!」未生效：去除标点后内容为空"
+    assert got[4] == "第 5 行「hola # saludo」无法匹配：# 说明被计入词条，需单独成行"
+    assert got[5] == ("第 6 行「re:perdí \\d+ kilos # nota」无法匹配：将「í」改为 [ií]；"
+                      "行尾的 # 说明需单独成行")
+    assert [en(w["ui_text"]) for w in det.load_warnings] == [en(w["text"]) for w in det.load_warnings]
+    det = detector.BannedTermDetector(["¡¿!"])                   # 没有行号
+    assert det.load_warnings[0]["ui_text"] == "「¡¿!」未生效：去除标点后内容为空"
+
+
 def test_the_banned_list_terminal_lines_stay_chinese(tmp_path, capsys):
     from app.pipeline import load_detector
 

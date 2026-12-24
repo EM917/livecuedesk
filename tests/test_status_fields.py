@@ -13,6 +13,7 @@ import json
 from types import SimpleNamespace
 
 from app import pipeline as pipeline_mod
+from app.i18n import L
 from app.pipeline import Pipeline
 from app.server import CaptionServer
 
@@ -225,6 +226,23 @@ def _resolve_fails(monkeypatch, login, kind="browser_only"):
     async def fail(url, cookies=None, cookies_browser="auto", trace=None):
         raise resolver.ResolveError("4003110", kind=kind, login=login)
     monkeypatch.setattr(resolver, "resolve_stream_url", fail)
+
+
+@pytest.mark.parametrize("ui, shown", [
+    (L("主行\n详情", "Main line\nDetail"), "主行\n详情"), (None, "原句")])
+def test_the_error_status_shows_the_page_text_and_the_terminal_keeps_the_original(monkeypatch, tmp_path,
+                                                                                  capsys, ui, shown):
+    async def fail(url, cookies=None, cookies_browser="auto", trace=None):
+        raise resolver.ResolveError(L("原句", "Original"), kind="network", ui=ui)
+
+    monkeypatch.setattr(resolver, "resolve_stream_url", fail)
+    server = RecordingServer()
+    p = _pipeline(monkeypatch, tmp_path, server)
+    p._session_state = p._new_session_state(None)
+    asyncio.run(p._run_session(ROOM))
+    (err,) = [m for m in statuses(server) if m["state"] == "error"]
+    assert err["detail"] == shown
+    assert "[错误] 原句\n" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("login, kind, wants", [

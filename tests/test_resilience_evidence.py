@@ -924,7 +924,7 @@ def test_close_localization_is_passed_only_where_supported():
         pass
 
     got = window_close.localization_kwargs(create_window)["localization"]
-    assert got["global.quitConfirmation"].startswith("正在监听直播")
+    assert got["global.quitConfirmation"] == "关闭窗口并停止监听和报警？"
     assert got["global.quit"] == "关闭" and got["global.cancel"] == "取消"
     assert window_close.localization_kwargs(old_create_window) == {}
 

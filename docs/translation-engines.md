@@ -163,6 +163,8 @@ Limits we found by testing:
 - **Traditional Chinese gets no native glossary.** `glossary.txt` is written in
   Simplified Chinese, and attaching it pushes Simplified terms into Traditional
   output.
+- **Each session's glossary covers one language**: the first one in **Spoken language**, or Spanish when it is set to
+  **Detect Automatically**. To use your glossary with a stream in another language, pick that language there.
 - **The glossary is attached only when the source language is known.** When
   transcription reports no language, the app attaches none and does not guess: a
   wrong guess makes DeepL read the whole line in the wrong language.
@@ -251,31 +253,37 @@ match (2 boxes became 3, or `70% de descuento` became 30% off), the caption is
 marked **Numbers may not match · check the original**. The translation still
 appears as is and is never changed or blocked. If you click Retranslate and the
 new translation matches, the mark goes away. No mark doesn't mean every number
-is right: it can't see a number that was left out, two numbers that were
-swapped, or a wrong unit or meaning when the number itself is unchanged. The
-mark appears only in the main window, not on phones or in the Floating Window.
+is right: it can't see a number that was left out or two numbers that were
+swapped. The mark appears only in the main window, not on phones or in the
+Floating Window.
 
 Three other places are stricter. A retranslation whose numbers still don't match is not used, and the previous version
 stays. A viewer comment whose translated numbers don't match shows only the original. The caption quoted in an alert is
 translated once more with the regular engine, and that second version is shown without another check.
 
-Known limits of the number check, all rare in the Spanish streams we tried:
+What the number check misses:
 
-- It misses a wrong last digit in a price or height written out in Chinese when
-  the original ends in 0: 9.90 became 九块九毛九, or 1.60 became 一米六五.
-- It misses some prices turned into clock times: an English price after "at"
-  (`at 9.50` became 9:50), a price range with no obvious price word and
-  no currency right after it (`De 7.30 a 8.50 según la talla` became 7:30 to
-  8:50), or a range that looks like whole or half hours (`Precio: de 15.00 a 20.00` became
-  3 to 8 o'clock).
-- It can miss a wrong hour when the original has two times 12 hours apart
-  (8.00 to 20.00).
-- It can mark a correct time when the original uses a dot and the translation
-  says it in words (`a las 7.30` became "half past seven" or `siete y media`),
-  when nothing near the number says it is a time (`Hoy 8.30 en vivo`), or when
-  a 24-hour time is phrased in a less common way (`Hoy de 20 a 22 horas`).
-- It can mark a correct weight when the translation uses jin, a Chinese unit of half a kilo (`10 kilos` became 二十斤), or a correct
-  height that was spoken entirely in words (`un metro sesenta`) or turned into centimeters (`1 metro 60` became 160厘米).
+- Two numbers that were swapped (was 80, now 45 became was 45, now 80), a number that was left out, or 8 in the
+  evening that became 8 in the morning.
+- A number spoken as a word when the streamer isn't speaking Spanish, English, Portuguese or Chinese: Korean 이만 원
+  (20,000 won) became 200,000. Numbers written in digits (2만 원, 30%) are checked.
+- A number that can be read two ways: `9 90` can be 9.90 or 990, and an English `1.500` with no currency can be 1,500
+  or 1.5. (`1.500 dollars` is read as 1,500, so $1.50 gets marked.)
+- The same number in another currency: `83 dólares` became 83 pesos.
+- Cents or minutes that were spoken as words and dropped: `treinta y cinco cincuenta` (35.50) became 35, or
+  `seven thirty` became seven o'clock.
+- Pounds that became the same number of jin, a Chinese unit of half a kilo (`130 pounds` became 130 斤). In some places
+  a libra is exactly one jin.
+- Some prices that became clock times: `at 9.50` became 9:50, or `De 7.30 a 8.50 según la talla` became 7:30 to 8:50.
+- A wrong hour when the original has two times exactly 12 hours apart (8.00 to 20.00).
+
+What it can mark even though the translation is right:
+
+- A time written with a dot when nothing near it says it is a time (`Hoy 8.30 en vivo`) or when it became Spanish words
+  (7.30 became `siete y media`), or a 24-hour time phrased in a less common way (`Hoy de 20 a 22 horas`).
+- Rare conversions: Fahrenheit to Celsius, square feet or Korean pyeong to square meters, Thai Buddhist or Japanese era
+  years to the common calendar.
+- Vietnamese prices that leave out "thousand" (`bán 650` became 650 thousand).
 
 Scanning a session's captions by eye to find mistranslations is slow and will
 miss things. `tools/retranslate_audit.py` re-translates a session with the

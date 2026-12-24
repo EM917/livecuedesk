@@ -16,7 +16,7 @@
 - 商品名必须出现在自己的某一句原话里；
 - 价格必须原样出现在自己那句原话里，里面要有数，而且是完整的数：「35 mil pesos」只抄「35」不算，「50%」不是价格，
   没带币种的日期、时间、件数、尺码（15 de marzo、talla 38）也不是；价格区间只抄一头的不算。
-  写成单词的数只认得出西语、英语、中文、日文汉字和「원」前面的韩语；别的语言说成单词的（trinta reais）认不出是不是完整，不显示；
+  写成单词的数只认得出西语、英语、葡语、中文、日文汉字和「원」前面的韩语；别的语言说成单词的（trente euros）认不出是不是完整，不显示；
 - 字幕满几秒就切一条，价格会被切在两条中间（「…en 35」「mil pesos…」）：接上前后两条看，半截的两头都不显示（_runs_over）。
   不替它拼成「35 mil pesos」：拼出来的价格哪一句字幕里都没有，接错了（「…en 35」「mil gracias…」）就是编了一个价；
 - 时间和译文从记录里取，模型不经手。
@@ -339,7 +339,7 @@ def _price(item, line, quote, start, near=None):
 _MARKS = r"[\s.,;:!?。，、！？…–—-]*"        # i18n: data
 _CUT_OFF = re.compile(r"\s*(?:\.{2,}|…+|[–—-])?\s*")            # 收尾是这些的，话没说完
 # 后一条这样开头的，是另一个数、或者不是数：$20、mil gracias、una para ti、one thirty for two
-_ANOTHER = re.compile(r"[$€£¥₩]|mil (?:gracias|besos|bendiciones|disculpas|perdones|felicidades)\b|una?\b|uno\b|"
+_ANOTHER = re.compile(r"[$€£¥₩]|mil (?:gracias|besos|bendiciones|disculpas|perdones|felicidades)\b|una?\b|uno\b|uma?\b|"
                       r"one (?:\d|hundred|thousand|ten|eleven|twelve|\w+teen|\w+ty)\b")
 
 
@@ -358,7 +358,7 @@ def _runs_over(line, a, b, near):
         glue = "" if dense and not (left[-1].isdigit() and right[0].isdigit()) else " "
         shift = len(left) + len(glue) - skip if two is line else 0
         got = amount_in(left + glue + right, max(0, a + shift), b + shift, line.lang)
-        if got == "other" or got == "cut" and _one_split_number(left, glue, right):      # other：50 | percent off
+        if got == "other" or got == "cut" and _one_split_number(left, glue, right, line.lang):      # other：50 | percent off
             return True
     return False
 
@@ -370,10 +370,10 @@ def _starts_with_unit(text):
         or any(text.startswith(unit) for unit in number_match._SCALES if unit > "\u0e00")       # 泰语不分词
 
 
-def _numbers(text):
-    """文字里一处一处的数（number_match 的 _Mention），按出现的先后。"""
+def _numbers(text, lang):
+    """文字里一处一处的数（number_match 的 _Mention），按出现的先后。数词按这句话的语言认，和 amount_in 一样。"""
     digits = number_match._digit_mentions(text)
-    words = [m for lang in ("en", "es") for m in number_match._word_mentions(text, lang)]
+    words = [m for words_of in (("pt",) if lang[:2] == "pt" else ("en", "es")) for m in number_match._word_mentions(text, words_of)]
     words += [number_match._Mention({number_match._cjk_number(m.group())}, m.start(), m.end())
               for m in number_match._CJK_RUN.finditer(text)]
     words += [number_match._Mention({10 ** 4}, m.start(), m.end()) for m in number_match._KO_WON.finditer(text)]
@@ -381,11 +381,11 @@ def _numbers(text):
                   key=lambda m: (m.start, -m.end))
 
 
-def _one_split_number(left, glue, right):
+def _one_split_number(left, glue, right, lang):
     """amount_in 说接起来是一个数；这里把「紧挨着的两个数」挑出来：主播常把价格连着报两遍（…en 42.000 | Cuarenta y dos mil…），
     那是两处完整的价格，不是切断。"""
     left, right = number_match._fold(left), number_match._fold(right)
-    tail, head = _numbers(left), _numbers(right)
+    tail, head = _numbers(left, lang), _numbers(right, lang)
     touches = bool(tail) and max(m.end for m in tail) == len(left)
     if touches and _ANOTHER.match(right):
         return False
@@ -394,7 +394,7 @@ def _one_split_number(left, glue, right):
     last, first = next(m for m in tail if m.end == len(left)), head[0]
     if number_match._same(last.values, first.values):
         return False                             # 同一个数又报了一遍
-    if any(m.start < len(left) and m.end > len(left) + len(glue) for m in _numbers(left + glue + right)):
+    if any(m.start < len(left) and m.end > len(left) + len(glue) for m in _numbers(left + glue + right, lang)):
         return True                              # 35 | mil、one hundred | twenty、三千 | 五百
     a, b = max(last.values), max(first.values)
     if any(m.end < last.start and not left[m.end:last.start].strip() for m in tail):

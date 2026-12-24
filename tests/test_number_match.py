@@ -5,7 +5,7 @@
 """
 import pytest
 
-from app.number_match import numbers_mismatch
+from app.number_match import amount_in, numbers_mismatch
 
 # (哪一类, 译成什么语言, 原文, 数字对的译文, 数字改错的译文)；没有的那一半写 None
 PAIRS = [
@@ -388,9 +388,62 @@ def test_a_very_long_run_of_digits_does_not_blow_up():
 
 @pytest.mark.parametrize("target, source, right", [
     ("en", "Pesa 500 gramos", "It weighs half a kilo"),
-    ("en", "Es 2x1 en cremas", "It's BOGO on creams"),
     ("en", "身高160体重100斤", "I'm 160 cm tall and weigh 50 kilos"),
     ("ja", "I'm 5 foot 4", "身長は163センチです")])
-def test_known_gap_a_change_of_unit_counts_as_a_changed_number(target, source, right):
-    """已知的误拦：换了计量单位。代价是这一条只显示原文，或者重译被丢掉。"""
-    assert numbers_mismatch(source, right, target)
+def test_the_same_amount_in_another_unit_is_the_same_number(target, source, right):
+    assert not numbers_mismatch(source, right, target)
+
+
+def test_known_gap_a_word_for_a_deal_counts_as_a_missing_number():
+    """已知的误拦：BOGO 不认得。代价是这一条只显示原文，或者重译被丢掉。"""
+    assert numbers_mismatch("Es 2x1 en cremas", "It's BOGO on creams", "en")
+
+
+# 商品清单核对价格：(语言, 整句, 模型摘出来的那一段, 该怎么判)
+@pytest.mark.parametrize("lang, line, part, verdict", [
+    ("es", "el paquete de 3 a 200 pesos", "200 pesos", "whole"),          # 三件装卖 200，不是 3 到 200
+    ("es", "el paquete de 3 a 200 pesos", "el paquete de 3", "whole"),
+    ("es", "el combo de dos a treinta y cinco dólares", "treinta y cinco dólares", "whole"),
+    ("pt", "o kit de 3 a 50 reais", "50 reais", "whole"),
+    ("pt", "sai por trinta e cinco reais", "trinta e cinco reais", "whole"),
+    ("pt", "sai por trinta e cinco reais", "cinco reais", "cut"),
+    ("pt", "sai por quarenta e nove e noventa", "quarenta e nove", "cut"),
+    ("pt", "leva duas por cento e nove", "duas por cento e nove", "whole"),
+    ("pt", "hoje tem quatro por cento", "quatro", "other"),
+    ("it", "costa trentacinque euro", "trentacinque euro", "none"),
+    ("es", "Llévate dos por ciento veinte pesos.", "veinte pesos", "cut"),
+    ("es", "Llévate dos por ciento veinte pesos.", "ciento veinte pesos", "whole"),
+    ("es", "Hoy baja veinte por ciento", "veinte", "other"),
+    ("pt", "Sai por cento e sessenta e nove reais.", "sessenta e nove reais", "cut"),
+    ("pt", "Sai por cento e catorze reais.", "catorze reais", "cut"),
+    ("pt", "Sai por cento e quinze reais.", "cento e quinze reais", "whole"),
+    ("pt", "O prato sai por cinquenta vírgula noventa.", "cinquenta", "cut"),
+    ("pt", "O prato sai por cinquenta vírgula noventa.", "cinquenta vírgula noventa", "whole"),
+    ("pt", "O prato sai por vinte reais com noventa centavos.", "vinte reais", "cut"),
+    ("pt", "O prato sai por dois reais e meio.", "dois reais", "cut"),
+    ("pt", "O prato sai por dois reais e meio.", "dois reais e meio", "whole"),
+    ("es", "El plato sale en dos pesos y medio.", "dos pesos", "cut"),
+    ("es", "dos pesos y medio kilo de arroz", "dos pesos", "whole"),
+    ("pt", "tamanho quarenta e dois", "quarenta e dois", "other"),
+    ("pt", "restam doze peças", "doze", "other"),
+    ("pt", "são trinta unidades", "trinta", "other"),
+    ("pt", "em dez vezes sem juros", "dez", "other"),
+    ("pt", "as duas por cinquenta reais", "cinquenta reais", "whole"),
+    ("es", "los de 20 a 40 pesos", "40 pesos", "cut"),
+    ("es", "paquetes de 10 a 50 pesos", "50 pesos", "cut"),
+    ("es", "de 100 a 150 pesos", "150 pesos", "cut"),
+    ("es", "llévate 10 por 5 dólares", "5 dólares", "whole"),
+    ("en", "get 6 for 5 dollars", "5 dollars", "whole"),
+    ("es", "3 x 2 pesos", "2 pesos", "cut"),
+    ("zh", "这个59人民币", "59", "whole"),
+    ("zh", "卖出59人份", "59", "other"),
+    ("ja", "これは3000日元です", "3000", "whole"),
+    ("zh", "12月3日到货", "3", "other"),
+    ("zh", "只要50克朗", "50", "whole"),
+    ("zh", "一袋50克", "50", "other"),
+    ("th", "ราคา 5 พันบาทค่ะ", "5", "cut"),
+    ("th", "ราคา 2ร้อย99บาท", "99บาท", "cut"),
+    ("th", "ราคา 5พันบาทค่ะ", "5พันบาท", "whole")])
+def test_a_price_picked_out_of_a_line(lang, line, part, verdict):
+    start = line.index(part)
+    assert amount_in(line, start, start + len(part), lang) == verdict

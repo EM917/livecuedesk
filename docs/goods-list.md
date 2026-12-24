@@ -31,8 +31,8 @@ Claude picks the lines. The app then compares each entry with its own record and
 - The quote has to appear in the caption it points to. What you see is copied from the record, not from Claude's answer.
 - The product name has to appear in one of that product's quotes.
 - The price has to appear in its quote as it was said, with the whole number. If the streamer said "35 mil pesos", an
-  entry that says "35" is hidden. A price spoken entirely in words is recognized only in Spanish, English, Chinese,
-  Japanese (kanji) and Korean (in front of 원). In other languages it is hidden, because the app cannot tell whether the
+  entry that says "35" is hidden. A price spoken entirely in words is recognized only in Spanish, English, Portuguese,
+  Chinese, Japanese (kanji) and Korean (in front of 원). In other languages it is hidden, because the app cannot tell whether the
   number is complete.
 - A new caption starts every few seconds, so a price can be cut in two: one caption ends with "en 35" and the next
   starts with "mil pesos". When the app recognizes this, it hides both halves and does not join them for you. It does

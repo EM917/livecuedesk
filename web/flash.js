@@ -328,10 +328,10 @@ function flashApprovalsLine(st) {
   var n = st.approvals_pending;
   if (!Number.isInteger(n) || n < 1) return null;
   if (n >= 99) {
-    return { attn: true, text: L("闪购里有 99 件以上的事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。",
+    return { attn: true, text: L("有 99 件以上的事等你批准，去专用 Chrome 的闪购面板点「批准」。",
                                  "99 or more items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome.") };
   }
-  return { attn: true, text: LN(n, "闪购里有 " + n + " 件事在等你批准。请到专用 Chrome 里闪购的面板上点「批准」。",
+  return { attn: true, text: LN(n, "有 " + n + " 件事等你批准，去专用 Chrome 的闪购面板点「批准」。",
                                 "1 item is waiting for your approval. Approve it in the Flash Sale panel in the dedicated Chrome.",
                                 n + " items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome.") };
 }
@@ -379,17 +379,15 @@ function flashLines(st, unread, ui) {
   var conn = st.conn;
   // 连不上 = 连接被拒，9334 上没人在听：契约里这就是闪购助手没开，不变色
   if (conn === "unreachable") {
-    return [{ text: L("闪购没在运行。", "Flash Sale isn’t running."), attn: false },
-            { text: L("127.0.0.1:9334 连不上，每 15 秒再查一次。",
-                      "Can’t connect to 127.0.0.1:9334. Checking again every 15 sec."), attn: false }];
+    return [{ text: L("闪购没在运行。", "Flash Sale isn’t running."), attn: false }];
   }
   // 9334 上有东西但没拿到能用的回话：要人看。no_answer（后端 why）是连得上、2 秒内没回完——闪购助手卡住时就是这样，
   // 只写看到的，不说它卡住了、也不说它没在运行
   if (conn === "bad_response") {
     if (st.why === "no_answer") {
-      return [{ text: L("127.0.0.1:9334 在 2 秒内没有回应。", "127.0.0.1:9334 didn’t answer within 2 sec."), attn: true }];
+      return [{ text: L("闪购没有回应。", "Flash Sale isn’t responding."), attn: true }];
     }
-    return [{ text: L("127.0.0.1:9334 返回的内容读不出来。", "Couldn’t read the response from 127.0.0.1:9334."), attn: true }];
+    return [{ text: L("读不到闪购的状态。", "Couldn’t read Flash Sale’s status."), attn: true }];
   }
   if (conn !== "ok") return [{ text: L("正在查看闪购的状态…", "Checking Flash Sale…"), attn: false }];
 
@@ -692,9 +690,7 @@ function flashWaitingText(action) {
 
 /* 停止在后端等着再试时，按钮旁边那句（#flash-ctl-note）。连不上、读不出时那一排一颗按钮都不出，这句照样写 */
 function flashRetryingNote() {
-  return { text: L("停止还没被接受，" + FLASH_STOP_RETRY_SEC + " 秒内每 " + FLASH_STOP_RETRY_GAP_SEC + " 秒再试一次。",
-                   "Stop hasn’t been accepted yet. Trying again every " + FLASH_STOP_RETRY_GAP_SEC + " sec for up to " +
-                   FLASH_STOP_RETRY_SEC + " sec.") };
+  return { text: L("停止还没成，正在自动重试。", "Stop hasn’t gone through yet. Trying again automatically.") };
 }
 
 /* 闪购助手收下了一个停止、还没送到页面（/status 的 stop_pending 是 true，0.10 起）：这时它不收开始、继续（回 409 stop_pending）。
@@ -725,9 +721,7 @@ function flashNotReadyNote(page) {
 /* 后端没找到闪购助手装在哪（状态里 app_found 是 false）、它这时又没在运行（连不上、读不出）时，按钮旁边那句：
  * 这里打不开它，以及放好以后怎么让「打开闪购助手」出来（打开浮层时后端会再找一次）。只说看到的，不猜它装在哪 */
 function flashNotFoundNote() {
-  return { text: L("没找到闪购助手装在哪，这里打不开它。把它拖进「应用程序」，再关上、打开这个浮层，就会出现「打开闪购助手」。",
-                   "Couldn’t find where Flash Sale Helper is installed, so it can’t be opened from here. " +
-                   "Drag it to Applications, then close and reopen this panel to get Open Flash Sale Helper.") };
+  return { text: L("找不到闪购助手。把它拖进「应用程序」，再把这里收起、展开一次。", "Couldn’t find Flash Sale Helper. Drag it to Applications, then close and reopen this panel.") };
 }
 
 /* 浮层顶部那一排：{start, stop, resume, open, note, any, gated, unreached}。open 是「打开闪购助手」，只有 shown：后端找到了
@@ -849,29 +843,24 @@ function flashOwnErrorText(code, action) {
     case "no_status":
       return L("没有发出：刚才没查到闪购的状态。", "Not sent: Flash Sale’s status didn’t come through just now.");
     case "no_token":
-      return L("没有发出：读不到闪购的控制密钥。确认它是 0.8.0 以上，重开它以后再试。",
-               "Not sent: Couldn’t read Flash Sale’s control key. Make sure it’s 0.8.0 or later, reopen it, then try again.");
-    case "unreachable": return L("没有发出：连不上 127.0.0.1:9334。", "Not sent: Couldn’t connect to 127.0.0.1:9334.");
+      return L("没有发出：读不到闪购的控制密钥。重开闪购再试。", "Not sent: Couldn’t read Flash Sale’s control key. Reopen Flash Sale, then try again.");
+    case "unreachable": return L("没有发出：连不上闪购。", "Not sent: Couldn’t connect to Flash Sale.");
     case "no_answer":
-      return L("发出了，但 127.0.0.1:9334 在 2 秒内没有回应。看看状态有没有变。",
-               "Sent, but 127.0.0.1:9334 didn’t answer within 2 sec. Check whether the status changes.");
+      return L("发出了，但闪购没有回应。看看状态有没有变。", "Sent, but Flash Sale didn’t answer. Check whether the status changes.");
     case "bad_reply":
       return L("发出了，但回话读不出来。看看状态有没有变。", "Sent, but the reply couldn’t be read. Check whether the status changes.");
-    case "no_control": return L("这个版本的闪购没有控制接口。", "This version of Flash Sale has no control interface.");
+    case "no_control": return L("这个版本的闪购不能从这里控制。", "This version of Flash Sale can’t be controlled from here.");
     case "failed":
-      return L("没能处理这个指令：本程序出错，详情在终端里。",
-               "Couldn’t handle the command: this app hit an error. Details are in the terminal.");
+      return L("没能处理这个指令，LiveCueDesk 出错了。看看状态有没有变。", "Couldn’t handle the command because LiveCueDesk hit an error. Check whether the status changes.");
     case "not_seen":       // 已接受，等满 30 秒（后端 CONTROL_WAIT_SEC）状态里还没看到生效：只写没看到
       if (action === "start") return L("30 秒内没看到闪购开始运行。", "Flash Sale didn’t show as running within 30 sec.");
       if (action === "stop") return L("30 秒内没看到闪购停下。", "Flash Sale didn’t show as stopped within 30 sec.");
       if (action === "resume") return L("30 秒内没看到闪购继续运行。", "Flash Sale didn’t show as resumed within 30 sec.");
       return null;
     case "local_only":     // 没带 Origin 的本机进程发的开始、继续（后端 app/server.py CONTROL_SOURCE）
-      return L("没有发出：本机脚本只能让闪购停止，开始、继续要在本程序里点。",
-               "Not sent: A local script can only stop Flash Sale. Start and Resume have to be clicked in this app.");
+      return L("没有发出：开始、继续要在 LiveCueDesk 里点。", "Not sent: Start and Resume have to be clicked in LiveCueDesk.");
     case "not_confirmed":  // 后端没看到对得上的两下（FLASH_START_GUARD_MS 到 FLASH_START_CONFIRM_MS 之间）
-      return L("没有发出：「开始」要点两下，第二下在第一下之后 0.4 到 6 秒之间才算。请再点两下。",
-               "Not sent: Start needs two clicks, the second 0.4 to 6 sec after the first. Click twice again.");
+      return L("没有发出：「开始」要点两下，停一下再点第二下，别超过 6 秒。", "Not sent: Start needs two clicks. Wait a moment before the second one, but click it within 6 sec.");
     case "in_flight":      // 开始、继续还在发送中时来的停止：后端没发它（pipeline_flash.py _flash_drop_stop）
       return L("没有发出：开始或继续还在发送中。等它有了结果，再点一次停止。",
                "Not sent: Start or Resume is still being sent. Once it has a result, click Stop again.");
@@ -916,11 +905,9 @@ function flashRefusedText(code, action) {
 function flashStopBlockedText(code) {
   switch (code) {
     case "awaiting_approval":
-      return L("闪购没有接受停止：专用 Chrome 里弹着确认框。到那里点确定或取消，再点停止。",
-               "Flash Sale declined Stop: A confirmation is open in the dedicated Chrome. Confirm or cancel it there, then click Stop again.");
+      return L("停止没成，专用 Chrome 里有确认框。点确定或取消，再点停止。", "Stop didn’t go through. A confirmation is open in the dedicated Chrome. Confirm or cancel it, then click Stop again.");
     case "captcha":
-      return L("闪购没有接受停止：专用 Chrome 的页面上有验证码。到那里处理完验证码，再点停止。",
-               "Flash Sale declined Stop: There’s a CAPTCHA on the page in the dedicated Chrome. Solve it there, then click Stop again.");
+      return L("停止没成，专用 Chrome 里有验证码。做完再点停止。", "Stop didn’t go through. There’s a CAPTCHA in the dedicated Chrome. Solve it, then click Stop again.");
     default: return null;
   }
 }
@@ -947,8 +934,7 @@ function flashResultBody(msg) {
   var http = /^http_(\d{3})$/.exec(code);
   if (http) {
     var status = http[1];
-    return { text: L("没有接受：127.0.0.1:9334 回了 HTTP " + status + "。",
-                     "Not accepted: 127.0.0.1:9334 replied with HTTP " + status + ".") };
+    return { text: L("没有接受：闪购返回了错误（代码 " + status + "）。", "Not accepted: Flash Sale returned an error (code " + status + ").") };
   }
   var blocked = msg.action === "stop" ? flashStopBlockedText(code) : null;
   if (blocked != null) return { text: blocked };
@@ -1160,17 +1146,11 @@ function renderFlashControls(doc, els, view) {
     els.note.classList.toggle("hidden", !view.note);
   }
   if (els.desc) {
-    if (!view.any && view.unreached && !view.gated) {
-      els.desc.textContent = L("闪购开着以后，这里能开始、停止和继续。",
-                               "Once Flash Sale is open, you can start, stop and resume here.");
-    } else if (!view.any) {
-      els.desc.textContent = L("这里只显示状态。要操作，请到闪购里。", "This panel only shows status. Make changes in Flash Sale.");
-    } else if (view.gated) {
-      els.desc.textContent = L("这里只能停止，其他操作请到闪购里。", "Only Stop works here. Do everything else in Flash Sale.");
-    } else {
-      els.desc.textContent = L("这里只能开始、停止和继续，其他操作请到闪购里。",
-                               "Only Start, Stop and Resume work here. Do everything else in Flash Sale.");
-    }
+    // 有开始/停止/继续按钮，或者闪购没开、读不出时不显示这一句；只剩停止（发布闸关着）、一颗都没有时才写
+    var desc = !view.any ? (view.unreached && !view.gated ? null : L("这里只看状态，操作到闪购面板里。", "Status only. Use the Flash Sale panel to make changes."))
+      : view.gated ? L("这里只能停止，其他操作到闪购面板里。", "Only Stop works here. Use the Flash Sale panel for the rest.") : null;
+    els.desc.classList.toggle("hidden", !desc);
+    if (desc) els.desc.textContent = desc;
   }
 }
 

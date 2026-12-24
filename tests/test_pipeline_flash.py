@@ -531,11 +531,10 @@ def test_a_non_zero_return_code_sends_one_flash_notice_and_no_status(tmp_path, c
     notices = p.server.of_type("notice")
     assert len(notices) == 1 and notices[0]["where"] == "flash"
     assert p.server.of_type("status") == [] and p.server.of_type("incident") == []
-    assert notices[0]["text"] == "没能打开闪购助手（open 返回 1）。可以在访达里双击闪购助手，再试一次。"
+    assert notices[0]["text"] == "没能打开闪购助手。在访达里双击它试试。"
     with i18n.use("en"):
         en = i18n.render(notices[0])["text"]
-    assert en == ("Couldn’t open Flash Sale Helper (open returned 1). "
-                  "Double-click Flash Sale Helper in Finder to try again.") and not CJK.search(en)
+    assert en == "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder." and not CJK.search(en)
     assert p._flash_boost_until is None and not p._flash_opening
     assert out_lines(capsys)[-1] == "[警告] 闪购助手：open 返回 1，没有打开"
 
@@ -549,10 +548,9 @@ def test_open_that_fails_or_hangs_sends_the_plain_notice(exe_kwargs, line, tmp_p
     p, _clock = opening_pipeline(tmp_path, FakeExec(**exe_kwargs))
     click(p)
     (notice,) = p.server.of_type("notice")
-    assert notice["where"] == "flash" and notice["text"] == "没能打开闪购助手。可以在访达里双击闪购助手，再试一次。"
+    assert notice["where"] == "flash" and notice["text"] == "没能打开闪购助手。在访达里双击它试试。"
     with i18n.use("en"):
-        assert i18n.render(notice)["text"] == ("Couldn’t open Flash Sale Helper. "
-                                               "Double-click Flash Sale Helper in Finder to try again.")
+        assert i18n.render(notice)["text"] == ("Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.")
     assert out_lines(capsys)[-1] == line
     assert not p._flash_opening
 

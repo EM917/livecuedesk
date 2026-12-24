@@ -685,8 +685,8 @@ await run('P3', async () => {
   T('P3 那六个 FSA_* 路径变量指到的 decoy 目录里一个文件都没有', '第 2 对没按账号目录算、写进了 FSA_* 指的位置', walk(k.decoy).length === 0, walk(k.decoy));
   {   // 第二小步:窗口 2 起来时发「中控管不到这个窗口」,窗口 1 没有任何「[窗口」前缀
     const nb = lines(notifyB).map(l => { try { return JSON.parse(l); } catch { return { text: l }; } }), na = notesOf(k);
-    const msg2 = '[窗口 2] 中控管不到这个窗口:开始、停止请在这个窗口的面板上点;要点的弹框(比如 Failed)也要自己点;这个窗口没有兜底补丁。';
-    T('P3 B 起来以后通知里有一条「[窗口 2] 中控管不到这个窗口:…」(中文原文逐字),A 的通知里没有任何「[窗口」开头的', '窗口 2 不说 / 窗口 1 也加前缀', nb.some(n => n.text === msg2) && !na.some(n => /^\[窗口/.test(n.text)), { nb, na });
+    const msg2 = '[窗口 2] 开始、停止在这个窗口的面板上点,弹窗(比如 Failed)也要自己点。LiveCueDesk 管不到这个窗口。';
+    T('P3 B 起来以后通知里有一条「[窗口 2] …LiveCueDesk 管不到这个窗口。」(中文原文逐字),A 的通知里没有任何「[窗口」开头的', '窗口 2 不说 / 窗口 1 也加前缀', nb.some(n => n.text === msg2) && !na.some(n => /^\[窗口/.test(n.text)), { nb, na });
   }
   // 停掉 B:只清 B 的 pid 文件,A 不受影响
   await B.stop();
@@ -907,13 +907,13 @@ await run('P5', async () => {
       return seen;
     };
     const a1 = await runRefuse('port', 1);
-    T("P5 refuseOtherPair('port'),第 1 对:通知「这个账号已经在窗口 2 开着,这次没有再开。…不用退出任何窗口。」逐字,不含 ⌘Q", '第 1 对用回「先退出那个窗口 ⌘Q」', a1.notes.length === 1 && a1.notes[0].zh === '这个账号已经在窗口 2 开着,这次没有再开。窗口 2 中控管不到:开始、停止请在那个窗口的面板上点。不用退出任何窗口。' && !/⌘Q/.test(a1.notes[0].zh + a1.notes[0].en), a1);
+    T("P5 refuseOtherPair('port'),第 1 对:通知「这个账号已经在窗口 2 开着。…不用退出窗口。」逐字,不含 ⌘Q", '第 1 对用回「先退出那个窗口 ⌘Q」', a1.notes.length === 1 && a1.notes[0].zh === '这个账号已经在窗口 2 开着。开始、停止在那个窗口的面板上点,不用退出窗口。' && !/⌘Q/.test(a1.notes[0].zh + a1.notes[0].en), a1);
     const a2 = await runRefuse('pid2', 1);
-    T("P5 refuseOtherPair('pid2'),第 1 对:通知「现在查不清这个账号是不是已经在窗口 2 开着…不要退出正在播的窗口。」,日志「ps 连着两次查不了…保守不开,退出」", '拿不准时也说「已经开着」', a2.notes.length === 1 && a2.notes[0].zh === '现在查不清这个账号是不是已经在窗口 2 开着(电脑可能正忙),保险起见这次没有打开。过半分钟再试一次;不要退出正在播的窗口。' && a2.logs.length === 1 && a2.logs[0] === 'ps 连着两次查不了这个账号的专用 Chrome,而窗口 2 的闪购还活着,保守不开,退出', a2);
+    T("P5 refuseOtherPair('pid2'),第 1 对:通知「查不清这个账号是不是开在窗口 2…别退正在播的窗口。」,日志「ps 连着两次查不了…保守不开,退出」", '拿不准时也说「已经开着」', a2.notes.length === 1 && a2.notes[0].zh === '查不清这个账号是不是开在窗口 2,先没打开。过半分钟再试,别退正在播的窗口。' && a2.logs.length === 1 && a2.logs[0] === 'ps 连着两次查不了这个账号的专用 Chrome,而窗口 2 的闪购还活着,保守不开,退出', a2);
     const a3 = await runRefuse('port', 2);
-    T("P5 refuseOtherPair('port'),第 2 对:通知「这个账号已经在窗口 1 开着,不能在窗口 2 再开一次。不用退出任何窗口。」", '窗口号说反', a3.notes.length === 1 && a3.notes[0].zh === '这个账号已经在窗口 1 开着,不能在窗口 2 再开一次。不用退出任何窗口。', a3);
+    T("P5 refuseOtherPair('port'),第 2 对:通知「这个账号已经在窗口 1 开着,不用再开,也不用退出窗口。」", '窗口号说反', a3.notes.length === 1 && a3.notes[0].zh === '这个账号已经在窗口 1 开着,不用再开,也不用退出窗口。', a3);
     const a4 = await runRefuse('unknown', 2);
-    T("P5 refuseOtherPair('unknown'),第 2 对:通知「现在查不清…窗口 2 没有打开。过半分钟再试一次。」,日志「ps 查不了这个账号的专用 Chrome 是谁开的(可能只是电脑忙),保守不开,退出」", '日志不分原因(强复查 H 建议 5)', a4.notes.length === 1 && a4.notes[0].zh === '现在查不清这个账号是不是已经在窗口 1 开着(电脑可能正忙),保险起见窗口 2 没有打开。过半分钟再试一次。' && a4.logs.length === 1 && a4.logs[0] === 'ps 查不了这个账号的专用 Chrome 是谁开的(可能只是电脑忙),保守不开,退出', a4);
+    T("P5 refuseOtherPair('unknown'),第 2 对:通知「查不清…窗口 2 先没打开。过半分钟再试。」,日志「ps 查不了这个账号的专用 Chrome 是谁开的(可能只是电脑忙),保守不开,退出」", '日志不分原因(强复查 H 建议 5)', a4.notes.length === 1 && a4.notes[0].zh === '查不清这个账号是不是开在窗口 1,窗口 2 先没打开。过半分钟再试。' && a4.logs.length === 1 && a4.logs[0] === 'ps 查不了这个账号的专用 Chrome 是谁开的(可能只是电脑忙),保守不开,退出', a4);
     const bad = [];
     for (const why of ['port', 'helper', 'pid2', 'unknown']) for (const pair of [1, 2]) {
       const s = await runRefuse(why, pair), all = JSON.stringify(s);
@@ -995,7 +995,7 @@ await run('P6', async () => {
     const chrome = coldChromeOf(k);
     const r = await runOnce(LAUNCHER, envFor(k, { ports, slots: true, chrome, cold: true, pairs: true }), ['--slot=s2'], 30000);
     const log = lines(k.log).map(stripTime), notes = notesOf(k);
-    T('P6-r1 别的账号的 Chrome 开在我这一对口上:退出码 1,通知「另一个账号的窗口还开着」,没走「启动专用 Chrome」,没有 pid 文件', '把 main() 换回不查、或查了不拦', r.code === 1 && notes.some(n => /另一个账号的窗口还开着/.test(n.text)) && !log.some(l => /启动专用 Chrome/.test(l)) && !exists(path.join(k.root, `launcher-${p1}.pid`)), { code: r.code, log, notes });
+    T('P6-r1 别的账号的 Chrome 开在我这一对口上:退出码 1,通知「另一个账号还开着」,没走「启动专用 Chrome」,没有 pid 文件', '把 main() 换回不查、或查了不拦', r.code === 1 && notes.some(n => /另一个账号还开着/.test(n.text)) && !log.some(l => /启动专用 Chrome/.test(l)) && !exists(path.join(k.root, `launcher-${p1}.pid`)), { code: r.code, log, notes });
     try { fc.p.kill('SIGKILL'); } catch {}
     await silent.close();
   }
@@ -1005,7 +1005,7 @@ await run('P6', async () => {
     const silent = await silentPort(p1);
     const fc = await fakeChromeOn(k, 'main', null);
     const r = await runOnce(LAUNCHER, envFor(k, { ports, slots: true, chrome: coldChromeOf(k), cold: true, pairs: true }), ['--slot=s2'], 30000);
-    T('P6-r2 别的账号的 Chrome 取不到口:照今天拦(退出码 1、通知)', '取不到口时放行', r.code === 1 && notesOf(k).some(n => /另一个账号的窗口还开着/.test(n.text)), { code: r.code, notes: notesOf(k) });
+    T('P6-r2 别的账号的 Chrome 取不到口:照今天拦(退出码 1、通知)', '取不到口时放行', r.code === 1 && notesOf(k).some(n => /另一个账号还开着/.test(n.text)), { code: r.code, notes: notesOf(k) });
     try { fc.p.kill('SIGKILL'); } catch {}
     await silent.close();
   }
@@ -1029,7 +1029,7 @@ await run('P6', async () => {
     const h = await fakeHelper(k, q1, ['--slot=s3', '--pair=2']);
     const r = await runOnce(LAUNCHER, envFor(k, { ports, slots: true, chrome: coldChromeOf(k), cold: true, pairs: true }), ['--slot=s2'], 30000);
     const notes = notesOf(k);
-    T('P6-r4 同 P6-r1,另在窗口 2 的 pid 文件里放一个活着的假助手(--slot=s3 --pair=2):退出码 1,通知换成「窗口 1 开着的是另一个账号,这次没有打开。要换账号:双击闪购助手,在弹框里先选「关闭一个窗口」。」逐字,不含 ⌘Q', '有窗口 2 时不换说法', r.code === 1 && notes.some(n => n.text === '窗口 1 开着的是另一个账号,这次没有打开。要换账号:双击闪购助手,在弹框里先选「关闭一个窗口」。') && !notes.some(n => /⌘Q/.test(n.text)), { code: r.code, notes });
+    T('P6-r4 同 P6-r1,另在窗口 2 的 pid 文件里放一个活着的假助手(--slot=s3 --pair=2):退出码 1,通知换成「窗口 1 开着的是另一个账号,这次没有打开。要换就再双击闪购助手,选「关闭一个窗口」。」逐字,不含 ⌘Q', '有窗口 2 时不换说法', r.code === 1 && notes.some(n => n.text === '窗口 1 开着的是另一个账号,这次没有打开。要换就再双击闪购助手,选「关闭一个窗口」。') && !notes.some(n => /⌘Q/.test(n.text)), { code: r.code, notes });
     killQuiet(fc.p, h);
     await silent.close();
   }
@@ -1040,7 +1040,7 @@ await run('P6', async () => {
 await run('P7', async () => {
   const src = fs.readFileSync(LAUNCHER, 'utf8');
   const grab = re => { const m = re.exec(src); return m ? m[0] : null; };
-  const OTHER_TEXT = '另有 1 个窗口开着(窗口 2),中控管不到它。中控管的是这个窗口(窗口 1,最先打开的那个);窗口 2 的开始、停止要在它自己的面板上点。';
+  const OTHER_TEXT = '窗口 2 也开着,LiveCueDesk 管不到它。它的开始、停止在它自己的面板上点。';
   const hintOf = s => (s && Array.isArray(s.alerts) ? s.alerts.find(a => a.text === OTHER_TEXT) : null) || null;
   const startFirst = async (name, { slotsObj = TWO, pairs = true, st = null } = {}) => {
     const k = mkCase(name); writeSlots(k.root, slotsObj);
@@ -1054,11 +1054,11 @@ await run('P7', async () => {
   const p7a = async () => {
     const x = await startFirst('P7a', { st: '{"schema":1}' });
     const hint = await waitFor(async () => hintOf(await statusOf(x.p2)), 15000);
-    T('P7a 窗口 2 的状态口(假)回 schema 1:15 秒内第 1 对 /status 的 alerts 里有一条 level 是 warn、text 逐字是「另有 1 个窗口开着(窗口 2),中控管不到它。…」的提示', '不探测 / 间隔太长', !!hint && hint.level === 'warn' && typeof hint.at === 'string', hint);
+    T('P7a 窗口 2 的状态口(假)回 schema 1:15 秒内第 1 对 /status 的 alerts 里有一条 level 是 warn、text 逐字是「窗口 2 也开着,LiveCueDesk 管不到它。…」的提示', '不探测 / 间隔太长', !!hint && hint.level === 'warn' && typeof hint.at === 'string', hint);
     const log1 = lines(x.k.log).map(stripTime);
     T('P7a 日志有「窗口 2 开着:/status 里已放上「中控管不到它」的提示」一行,没有账号名', '不记日志', log1.includes('窗口 2 开着:/status 里已放上「中控管不到它」的提示') && !/账号甲|账号乙/.test(read(x.k.log) || ''), log1);
-    const told = await waitFor(() => notesOf(x.k).find(n => /专用 Chrome 已经开着,但闪购连不上它/.test(n.text)), 25000);
-    T('P7a 15 秒后那条「专用 Chrome 已经开着,但闪购连不上它」的通知前面是「[窗口 1] 」', '窗口 1 不加前缀', !!told && told.text.startsWith('[窗口 1] 专用 Chrome 已经开着,但闪购连不上它'), told);
+    const told = await waitFor(() => notesOf(x.k).find(n => /闪购连不上专用 Chrome/.test(n.text)), 25000);
+    T('P7a 15 秒后那条「闪购连不上专用 Chrome」的通知前面是「[窗口 1] 」', '窗口 1 不加前缀', !!told && told.text.startsWith('[窗口 1] 闪购连不上专用 Chrome'), told);
     await x.status.close();   // 关掉假状态口:连着 2 次(约 20 秒)问不到才撤
     const gone = await waitFor(async () => { const s = await statusOf(x.p2); return s && !hintOf(s) ? s : null; }, 40000, 500);
     await sleep(300);
@@ -1221,14 +1221,14 @@ await run('P9', async () => {
     const x = await setup('P9a', { open: [{ id: 'main', pair: 1, helper: true }], answers: { FAKE_OSA_CHOOSE: '1' } });
     const r = await runOnce(LAUNCHER, x.env, [], 40000);
     const ch = chooseCalls(x), rows = ch[0] ? ch[0].params.slice(5) : [], log = lines(x.k.log).map(stripTime);
-    T('P9a 窗口 1 开着:弹了一次选账号框,行 = [「2. 账号乙」,「＋ 加一个新账号…」,「关闭一个窗口…」],提示里有「窗口 2」和「中控只管窗口 1」', '列表不排除已开着的', ch.length === 1 && JSON.stringify(rows) === JSON.stringify(['2. 账号乙', '＋ 加一个新账号…', '关闭一个窗口…']) && /窗口 2/.test(ch[0].params[1]) && /中控只管窗口 1/.test(ch[0].params[1]), { code: r.code, ch, log });
+    T('P9a 窗口 1 开着:弹了一次选账号框,行 = [「2. 账号乙」,「＋ 加一个新账号…」,「关闭一个窗口…」],提示是「在窗口 2 打开哪个账号?正在播就先别开。30 秒不选就取消。」', '列表不排除已开着的', ch.length === 1 && JSON.stringify(rows) === JSON.stringify(['2. 账号乙', '＋ 加一个新账号…', '关闭一个窗口…']) && ch[0].params[1] === '在窗口 2 打开哪个账号?正在播就先别开。30 秒不选就取消。', { code: r.code, ch, log });
     const chScript = ch[0] ? ch[0].argv.filter((v, j) => ch[0].argv[j - 1] === '-e').join('\n') : '';
-    T('P9a 窗口 1 开着时的选账号框:脚本里没有 default items(不给默认选中项,回车开不了)、提示里有「正在播的话先别开」', '直播中双击再回车就开出第二个窗口', ch.length === 1 && /choose from list/.test(chScript) && !/default items/.test(chScript) && /正在播的话先别开/.test(ch[0].params[1]), { chScript, prompt: ch[0] && ch[0].params[1] });
+    T('P9a 窗口 1 开着时的选账号框:脚本里没有 default items(不给默认选中项,回车开不了)、提示里有「正在播就先别开」', '直播中双击再回车就开出第二个窗口', ch.length === 1 && /choose from list/.test(chScript) && !/default items/.test(chScript) && /正在播就先别开/.test(ch[0].params[1]), { chScript, prompt: ch[0] && ch[0].params[1] });
     const pid2 = Number(read(pidFile(x, 2)) || 0), cmd2 = pid2 ? cmdOfPid(pid2) : '';
     T('P9a 选第 1 行:子进程命令行是 --slot=s2 --pair=2(从 launcher-<q1>.pid 读进程号再 ps),入口退出 0、日志「前台启动:s2@2 的状态口有应答,入口退出」', '窗口 2 不带 --pair=2 / 等错口 / pickPair 选错', r.code === 0 && /--slot=s2 --pair=2/.test(cmd2) && cmd2.includes(LAUNCHER) && log.some(l => l.includes('前台启动:s2@2 的状态口有应答,入口退出')), { code: r.code, cmd2, log });
     T('P9a slots.json 的 last 没变(还是 main)', '开到窗口 2 也改「上次用的」', slotsLast(x) === 'main', slotsLast(x));
-    const told = await waitFor(() => hasNote(x, /^\[窗口 2\] 中控管不到这个窗口/), 10000);
-    T('P9a 日志、通知里没有账号名;子进程(窗口 2)发了「[窗口 2] 中控管不到这个窗口」', '名字进日志 / 窗口 2 不说', noNames(x) && !!told, { notify: read(x.k.notify) });
+    const told = await waitFor(() => hasNote(x, /^\[窗口 2\] 开始、停止在这个窗口的面板上点/), 10000);
+    T('P9a 日志、通知里没有账号名;子进程(窗口 2)发了「[窗口 2] 开始、停止在这个窗口的面板上点」', '名字进日志 / 窗口 2 不说', noNames(x) && !!told, { notify: read(x.k.notify) });
     await finish(x);
   }
   {   // P9b 两个窗口都开着:只剩「关闭一个窗口…」,确认按钮是「好」;取消 → 退出 0,没起任何子进程
@@ -1258,7 +1258,7 @@ await run('P9', async () => {
     const x = await setup('P9e', { open: [{ id: 'main', pair: 1, helper: false }, { id: 's2', pair: 1, helper: false }] });
     const r = await runOnce(LAUNCHER, x.env, [], 40000);
     const notes = osaCalls(x.k).filter(c => c.kind === 'note');
-    T('P9e main 和 s2 的假 Chrome 命令行都写 p1(同一对认出两个账号):只弹「好」(note),正文「现在认不清哪些窗口开着」,一个子进程都没起(没有 pid 文件)', '冲突时照样接回(认错账号)', r.code === 0 && notes.length === 1 && /现在认不清哪些窗口开着/.test(notes[0].params[1]) && chooseCalls(x).length === 0 && !exists(pidFile(x, 1)) && !exists(pidFile(x, 2)), { code: r.code, calls: osaCalls(x.k), files: walk(x.k.root) });
+    T('P9e main 和 s2 的假 Chrome 命令行都写 p1(同一对认出两个账号):只弹「好」(note),正文「认不清哪些窗口开着」,一个子进程都没起(没有 pid 文件)', '冲突时照样接回(认错账号)', r.code === 0 && notes.length === 1 && /认不清哪些窗口开着/.test(notes[0].params[1]) && chooseCalls(x).length === 0 && !exists(pidFile(x, 1)) && !exists(pidFile(x, 2)), { code: r.code, calls: osaCalls(x.k), files: walk(x.k.root) });
     await finish(x);
   }
   {   // P9f 窗口 1 开着、选「＋ 加一个新账号…」、起名:slots.json 多了 s3、last 没变,子进程 --slot=s3 --pair=2

@@ -7,7 +7,7 @@
 - launch-7（用户选 B）：没找到 .app，但启动时 9334 上的 /status 像闪购助手的回话，照样有「闪购」按钮，只是没有
   「打开闪购助手」（推给页面的状态里 app_found 是 false）；
 - 打开浮层时页面发 flash_find，后端再找一次（只看文件系统）：装完、挪完不用重启；
-- launch-8：「打开闪购助手」失败时，把 open 的返回码和系统给的错误号照实写给人，再说能做什么（第八条：不猜原因）。
+- launch-8：「打开闪购助手」失败时，open 的返回码和系统给的错误号照实写进终端，界面上只说能做什么（第八条：不猜原因）。
 
 绝不碰本机真的闪购助手：位置一律在 tmp_path 里造，抓取换成假的，open 换成记账的替身（同 tests/test_pipeline_flash.py，
 那里的替身直接拿来用）。settings.json 是 tests/conftest.py 换好的临时文件。
@@ -499,21 +499,19 @@ def test_open_reads_what_open_wrote_to_stderr(tmp_path):
 
 @pytest.mark.parametrize("stderr, zh, en, term", [
     (LS_10669.encode(),
-     "没能打开闪购助手（open 返回 1，系统错误号 -10669）。可以在访达里双击闪购助手，再试一次。",
-     "Couldn’t open Flash Sale Helper (open returned 1, system error -10669). "
-     "Double-click Flash Sale Helper in Finder to try again.",
+     "没能打开闪购助手。在访达里双击它试试。",
+     "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.",
      "[警告] 闪购助手：open 返回 1，没有打开（系统错误号 -10669）"),
     (RBS.encode(),
-     "没能打开闪购助手（open 返回 1，系统错误号 5、153）。可以在访达里双击闪购助手，再试一次。",
-     "Couldn’t open Flash Sale Helper (open returned 1, system errors 5, 153). "
-     "Double-click Flash Sale Helper in Finder to try again.",
+     "没能打开闪购助手。在访达里双击它试试。",
+     "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.",
      "[警告] 闪购助手：open 返回 1，没有打开（系统错误号 5、153）"),
     (b"Unable to find application named 'Fictional'\n",
-     "没能打开闪购助手（open 返回 1）。可以在访达里双击闪购助手，再试一次。",
-     "Couldn’t open Flash Sale Helper (open returned 1). Double-click Flash Sale Helper in Finder to try again.",
+     "没能打开闪购助手。在访达里双击它试试。",
+     "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.",
      "[警告] 闪购助手：open 返回 1，没有打开"),
 ])
-def test_open_failure_says_the_return_code_and_the_system_error_numbers(stderr, zh, en, term, tmp_path, capsys):
+def test_open_failure_keeps_the_return_code_and_the_system_error_numbers_in_the_terminal(stderr, zh, en, term, tmp_path, capsys):
     exe = FakeExec(rc=1, stderr=stderr)
     p, _clock = opening_pipeline(tmp_path, exe)
     click(p)
@@ -533,7 +531,7 @@ def test_open_failure_without_output_writes_no_output_line(tmp_path, capsys):
 
 
 def test_open_failure_text_guesses_no_cause():
-    """第八条：只写返回码和系统给的号，再说能做什么；不解释那个号是什么意思。"""
+    """第八条：终端只写返回码和系统给的号、界面只说能做什么；不解释那个号是什么意思。"""
     from tests.i18n_rules import EN_CAUSAL, EN_LABELS, ZH_CAUSAL, ZH_LABELS
     p = bare_pipeline()
     for rc, codes in ((1, (-10669,)), (1, (5, 153)), (1, ()), (None, ())):

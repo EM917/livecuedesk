@@ -183,7 +183,6 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 先用终端打开	Open in Terminal	Use Terminal	同上
 应用程序	Applications	Applications folder	照抄 macOS 原名；句子里写 drag it to Applications
 访达	Finder	File Explorer	只用在只有 macOS 才有的功能里
-系统错误号	system error	OSStatus	照实写数，不解释它的意思
 直播流解析	Stream Lookup	Stream Resolution	Resolution 容易被当成分辨率
 音频组件 ffmpeg	Audio (ffmpeg)	Audio Component	ffmpeg 全小写，是它的品牌写法
 Giveaway	Giveaway		指 TikTok 后台的功能，中文也不译成赠品、抽奖

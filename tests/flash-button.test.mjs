@@ -290,9 +290,8 @@ for (const lang of ["zh", "en"]) {
     assert.ok(hidden(page, "flash-open"));
     assert.ok(!hidden(page, "flash-ctl-note"));
     assert.equal(page.el("flash-ctl-note").textContent, T(
-      "没找到闪购助手装在哪，这里打不开它。把它拖进「应用程序」，再关上、打开这个浮层，就会出现「打开闪购助手」。",
-      "Couldn’t find where Flash Sale Helper is installed, so it can’t be opened from here. "
-      + "Drag it to Applications, then close and reopen this panel to get Open Flash Sale Helper."));
+      "找不到闪购助手。把它拖进「应用程序」，再把这里收起、展开一次。",
+      "Couldn’t find Flash Sale Helper. Drag it to Applications, then close and reopen this panel."));
     page.push(Object.assign({ type: "flash_sale" }, gone, { app_found: true }));
     assert.ok(!hidden(page, "flash-open"));
     assert.ok(hidden(page, "flash-ctl-note"));
@@ -388,7 +387,7 @@ test("小格在状态条的小格那一排里：报警之后、手机同看之�
   assert.match(tag, /<span class="chip-name" aria-hidden="true" data-en="Flash">闪购<\/span>/);
   assert.match(tag, /<svg class="i" aria-hidden="true"><use href="#i-flash"\/><\/svg>/);
   assert.match(html, /<symbol id="i-flash" viewBox="0 0 16 16">/);
-  assert.match(html, /<script src="\/static\/flash\.js\?v=13"><\/script>\n {2}<script src="\/static\/recap\.js\?v=6"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=14"><\/script>\n {2}<script src="\/static\/recap\.js\?v=6"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js/);
 });
 
 // index.html 去掉注释后按标签配对建的一棵最简单的树（只记标签名、id、class 和父子），给「在谁里面、排在谁前后」用。

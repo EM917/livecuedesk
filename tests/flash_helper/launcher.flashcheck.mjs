@@ -1996,7 +1996,7 @@ await run('firstconnect', async () => {
   const b = await launch('firstconnect-b', ['--script', MOCK_SCRIPT, '--cdp-proxy', '--proxy-refused', '--no-chrome-app']);
   instances.push(b);
   check('调试口连不上、Chrome 开着:不开第二个,说明一声', !!(await waitFor(() => logOf(b).includes('不再开一个,等它'), 8000, 100)) && !/没有找到 Google Chrome/.test(logOf(b)), logOf(b).slice(-200));
-  const NO_PORT = '专用 Chrome 已经开着,但闪购连不上它。请在专用 Chrome 里按 ⌘Q 退出,再重新打开闪购助手';
+  const NO_PORT = '闪购连不上专用 Chrome。在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手';
   const t0 = Date.now();
   await sleep(8000);
   check('头 8 秒不说(Chrome 可能一会儿就好)', !logOf(b).includes(NO_PORT));
@@ -2416,7 +2416,7 @@ await run('guide2', async () => {
 // ═════════════ 0.10-9. 启动页打不开:改开 Partner Center 首页;跳到登录页不算打不开 ═════════════
 await run('startfail', async () => {
   const FB = MOCK + '/partner/fallback-home';
-  const FAILTXT = '启动页打不开,可能地址变了,已改开 Partner Center 首页';
+  const FAILTXT = '启动页打不开,已改开 Partner Center 首页';
   const net0 = net.createServer();
   await new Promise(r => net0.listen(0, '127.0.0.1', r));
   const deadPort = guardPort(net0.address().port);
@@ -2480,7 +2480,7 @@ await run('lookalike', async () => {
   if (!t0) return;
   const c = await cdpConnect(guardPort(inst.info.cdpPort));
   const sid = await attachTo(c, t0.id);
-  const textOf = w => `有一个页面看起来是 LIVE Manager,但地址和闪购认的不一样:${w},闪购没有装上去,请把地址发给开发者`;
+  const textOf = w => `有个页面像是 LIVE Manager,但闪购认不出它的地址,面板没有装上去。请把地址发给开发者:${w}`;
   const host = new URL(MOCK).host;
   await statusUntil(inst, s => s.page === 'no_page', 10000);
   // 不该报的
@@ -2488,7 +2488,7 @@ await run('lookalike', async () => {
   const made = [];
   for (const u of quiet) made.push((await c.send('Target.createTarget', { url: u })).targetId);
   await sleep(5000);
-  check('不该报的都没报(按钮写着 Enter LIVE Manager、标题也是这句、普通页面、别的网站上的同名页面)', !logOf(inst).includes('看起来是 LIVE Manager'), logOf(inst).slice(-200));
+  check('不该报的都没报(按钮写着 Enter LIVE Manager、标题也是这句、普通页面、别的网站上的同名页面)', !logOf(inst).includes('像是 LIVE Manager'), logOf(inst).slice(-200));
   for (const id of made) await c.send('Target.closeTarget', { targetId: id });
   // 标题写着 LIVE Manager
   const { targetId: a } = await c.send('Target.createTarget', { url: MOCK + '/moved/console' });
@@ -2557,7 +2557,7 @@ await run('coldstart', async () => {
       const { targetId } = await c2.send('Target.createTarget', { url: PARTNER_URL });
       const sid2 = await attachTo(c2, targetId);
       const k = await waitFor(async () => { const x = await ev(c2, sid2, CARD, 3000); return x && x.shown && x.text.includes('启动页打不开') ? x : null; }, 10000, 100);
-      check(`${name}:手动开的 Partner Center 上,卡片说打不开、没说已改开首页`, !!k && k.text.includes('启动页打不开,可能网络不通或地址变了') && !k.text.includes('已改开'), k && k.text);
+      check(`${name}:手动开的 Partner Center 上,卡片说打不开、没说已改开首页`, !!k && k.text.includes('启动页打不开') && !k.text.includes('已改开'), k && k.text);
       c2.close();
     } else check(`${name}:不报,也不另开标签页`, !st && !tabs.includes(FB), { st: st && st.alerts.map(x => x.text), tabs });
     await inst.stop();
@@ -2900,10 +2900,10 @@ await run('langcard', async () => {
   check('英文:不能设为启动页', !!(await cardIs(x => x.parts.includes("This page's address can't be used as the start page"), 6000)), await card());
   const w1 = `${new URL(MOCK).host}/moved/console`;
   const { targetId: lk } = await c.send('Target.createTarget', { url: MOCK + '/moved/console' });
-  const kl = await cardIs(x => x.parts.includes(`A page looks like LIVE Manager, but its address doesn't match the one Flash Sale recognizes: ${w1}. The helper isn't installed there; please send the address to the developer`), 12000);
+  const kl = await cardIs(x => x.parts.includes(`A page looks like LIVE Manager, but Flash Sale doesn’t recognize its address, so the panel isn’t there. Send this address to the developer: ${w1}`), 12000);
   check('英文:「看起来是 LIVE Manager」那句', !!kl, await card());
   const stL = await inst.status();
-  check('/status 的 alerts 里那句还是中文', stL.alerts.some(a => a.text === `有一个页面看起来是 LIVE Manager,但地址和闪购认的不一样:${w1},闪购没有装上去,请把地址发给开发者` && a.level === 'warn'), stL.alerts.map(a => a.text));
+  check('/status 的 alerts 里那句还是中文', stL.alerts.some(a => a.text === `有个页面像是 LIVE Manager,但闪购认不出它的地址,面板没有装上去。请把地址发给开发者:${w1}` && a.level === 'warn'), stL.alerts.map(a => a.text));
   const kAll = await card();
   check('英文卡片上(带警告、确认)除了开关上的「中文」没有中文字', !!kAll && kAll.parts.every(p => p === '中文' || !HAS_CJK.test(p)), kAll && kAll.parts);
   await c.send('Target.closeTarget', { targetId: lk });
@@ -2919,11 +2919,11 @@ await run('langcard', async () => {
   if (tf) {
     const c2 = await cdpConnect(guardPort(fi.info.cdpPort));
     const s2 = await attachTo(c2, tf.id);
-    const k = await waitFor(async () => { const x = await ev(c2, s2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes("Can't open the start page; the address may have changed. Opened the Partner Center home page instead") ? x : null; }, 8000, 100);
+    const k = await waitFor(async () => { const x = await ev(c2, s2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes("Can’t open the start page. Opened the Partner Center home page instead") ? x : null; }, 8000, 100);
     check('英文:启动页打不开、已改开首页', !!k, await ev(c2, s2, CARD_PARTS, 3000));
     c2.close();
   } else check('英文:启动页打不开、已改开首页', false, (await tabsOf(fi)).map(p => p.url));
-  check('这时 /status 的 alerts 里还是中文', !!(await statusUntil(fi, s => s.alerts.some(a => a.text === '启动页打不开,可能地址变了,已改开 Partner Center 首页'), 5000)));
+  check('这时 /status 的 alerts 里还是中文', !!(await statusUntil(fi, s => s.alerts.some(a => a.text === '启动页打不开,已改开 Partner Center 首页'), 5000)));
   await fi.stop();
 });
 
@@ -2956,8 +2956,8 @@ await run('langnotify', async () => {
   check('英文、没有 Google Chrome:通知是英文', r4.status === 1 && same(rows(e4), [['en', 'LiveCueDesk', 'Error: Google Chrome not found (it should be in /Applications/Google Chrome.app)']]) && logIn(e4).includes('出错:没有找到 Google Chrome'), { st: r4.status, n: rows(e4) });
   check('不设 FSA_NOTIFY_FILE:和以前一样什么都不记', (() => { const e5 = envOf('none', 'en'); delete e5.FSA_NOTIFY_FILE; const r5 = runL(e5); return r5.status === 1 && !fs.existsSync(path.join(g, 'none', 'notify.log')); })());
   // 连不上专用 Chrome(15 秒后):英文
-  const NO_PORT = '专用 Chrome 已经开着,但闪购连不上它。请在专用 Chrome 里按 ⌘Q 退出,再重新打开闪购助手';
-  const NO_PORT_EN = "The dedicated Chrome is open, but Flash Sale can't connect to it. Press ⌘Q in the dedicated Chrome to quit it, then open Flash Sale Helper again";
+  const NO_PORT = '闪购连不上专用 Chrome。在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手';
+  const NO_PORT_EN = 'Flash Sale can’t connect to the dedicated Chrome. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again';
   seedDir('langnoport', { 'lang.json': langLine('en', Date.now()) });
   const b = await launch('langnoport', ['--script', MOCK_SCRIPT, '--cdp-proxy', '--proxy-refused', '--no-chrome-app']);
   instances.push(b);
@@ -2969,7 +2969,7 @@ await run('langnotify', async () => {
   await b.stop();
   // 运行中在页面上换成英文,之后窗口都关了:通知按换了以后的语言
   const ALL_CLOSED = '专用 Chrome 的窗口都关了,闪购还在后台。点 Dock 上的 Chrome 图标可以接着用;在 Chrome 里按 ⌘Q 才是退出';
-  const ALL_CLOSED_EN = 'All dedicated Chrome windows are closed; Flash Sale is still running in the background. Click the Chrome icon in the Dock to carry on; to quit, press ⌘Q in Chrome';
+  const ALL_CLOSED_EN = 'All dedicated Chrome windows are closed. Flash Sale is still running in the background. Click the Chrome icon in the Dock to carry on. To quit, press ⌘Q in Chrome';
   seedDir('langclosed');
   const ic = await launch('langclosed', ['--script', MOCK_LANG_SCRIPT]);
   instances.push(ic);
@@ -3003,8 +3003,8 @@ await run('langnotify', async () => {
   await pxy(cs, 'accept');
   const st = await statusUntil(cs, s => s.alerts.some(a => a.text.startsWith('启动页打不开(')), 15000);
   const a = st && st.alerts.find(x => x.text.startsWith('启动页打不开('));
-  const hostZh = a && (/^启动页打不开\((.*?)\),/.exec(a.text) || [])[1];
-  const want = hostZh != null && `Can't open the start page (${hostZh === '网络错误' ? 'network error' : hostZh}); the network may be down or the address may have changed. Open Partner Center manually in the dedicated Chrome: ${FB}`;
+  const hostZh = a && (/^启动页打不开\((.*?)\)。/.exec(a.text) || [])[1];
+  const want = hostZh != null && `Can’t open the start page (${hostZh === '网络错误' ? 'network error' : hostZh}). Open Partner Center yourself in the dedicated Chrome: ${FB}`;
   await waitFor(() => noteRows(cs).length, 5000, 100);
   check('英文、冷启动时启动页打不开:系统通知是英文(网站、地址原样);/status 和运行日志里那句还是中文', !!a && same(noteRows(cs), [['en', 'LiveCueDesk', want]]) && logOf(cs).includes(a.text), { alert: a && a.text, n: noteRows(cs) });
   const c3 = await cdpConnect(guardPort(cs.info.cdpPort));
@@ -3468,7 +3468,7 @@ await run('laststop', async () => {
 // 每个场景一个新目录(名字带 bootguard-),不和别的组共用:读到一个停着、开始过的页面就会写 last-stop.json,同一个目录 30 分钟内再冷启动守门会在岗。
 // 不靠 sleep 糊时序:等的都是看得见的条件(日志行、文件、页面状态、读状态又走了一轮),带上限。
 // 提示原文照字面抄(不从源码读):后台程序里这句改了,这里要跟着红。
-const BG_TOLD = '上次已经点过停止,这次打开没有自动接着运行;要续开请点「▶ 开始」';
+const BG_TOLD = '上次点过停止,这次打开没有自动接着运行;要续开点「▶ 开始」';
 const BG_ARGS = ['--url', PARTNER_URL, '--start-match', SITE_RE, '--shop-match', SHOP_RE, '--cdp-proxy', '--proxy-refused', '--cold'];   // 不带 --script:launch() 默认给的就是真的页面脚本
 const BG_MARK = `(() => ({ w: window.__FSA_RESUME_GUARD__ || null, s: sessionStorage.getItem('fsa.resumeGuard'), stored: localStorage.getItem('fsa.v3') }))()`;   // 守门的记号两处(window、sessionStorage)和原始存档
 const BG_LOCKED_ARGS = [...BG_ARGS.filter(a => a !== '--cold'), '--no-chrome-app'];   // 不带 --cold:Chrome 的配置目录里有 SingletonLock,后台程序当它开着

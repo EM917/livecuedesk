@@ -187,10 +187,10 @@ section('S6', () => {
   T('S6 NAME_SCRIPT 的默认按钮是 item 4(取消),取消按钮也是 item 4', 'NAME_SCRIPT 里 default button (item 4 of argv) 改回 (item 3 of argv)', nameLine.includes('default button (item 4 of argv) cancel button (item 4 of argv)') && !nameLine.includes('default button (item 3 of argv)'));
   const pn = grab(src, /function promptName\(\) \{[\s\S]*?\n\}\n/) || '';
   T("S6 promptName 的第 4 个参数是 tt('取消', 'Cancel')(第 3 个是 tt('好', 'OK'))", '把第 3、4 个参数换了位置', pn.includes("tt('好', 'OK'), tt('取消', 'Cancel')]"));
-  const zh = '给新账号起个名字(只存在这台电脑上,最多 20 个字)。新账号第一次要你自己登录。打完名字请用鼠标点「好」(按回车是取消)。';
-  const en = 'Name the new account (stored only on this Mac, up to 20 characters). You will sign in yourself the first time. After typing the name, click OK with the mouse (Return cancels).';
-  T('S6 提示语中文整句在 launcher.mjs 里恰好出现一次', '去掉提示语末尾「打完名字请用鼠标点「好」(按回车是取消)。」', cnt(src, zh) === 1, cnt(src, zh));
-  T('S6 提示语英文整句在 launcher.mjs 里恰好出现一次', '去掉提示语英文末尾「After typing the name, click OK with the mouse (Return cancels).」', cnt(src, en) === 1, cnt(src, en));
+  const zh = '给新账号起个名字(最多 20 个字)。打完用鼠标点「好」,按回车是取消。';
+  const en = 'Name the new account (up to 20 characters). Click OK with the mouse when you’re done. Return cancels.';
+  T('S6 提示语中文整句在 launcher.mjs 里恰好出现一次', '去掉提示语末尾「打完用鼠标点「好」,按回车是取消。」', cnt(src, zh) === 1, cnt(src, zh));
+  T('S6 提示语英文整句在 launcher.mjs 里恰好出现一次', '去掉提示语英文末尾「Click OK with the mouse when you’re done. Return cancels.」', cnt(src, en) === 1, cnt(src, en));
   T('S6 CONFIRM_SCRIPT 的默认按钮还是 item 4(取消),没被这一轮碰', '改了确认框', cnt(src, 'default button (item 4 of argv) cancel button (item 4 of argv) giving up after 60') === 1);
 });
 
@@ -241,7 +241,7 @@ section('S11', () => {
   T('S11 listening 回调:重试开起来以后 listenFailed 放回 false、换新密钥(tryToken(true))', '去掉 if (!tryToken(true)) { … }', (() => { const i = body.indexOf("srv.on('listening'"); const seg = i >= 0 ? body.slice(i) : ''; return seg.includes('busy = false; listenFailed = false;') && seg.includes('if (!tryToken(true))'); })());   // 只在 listening 回调那一段里找:函数开头也有同一句,整个函数里 includes 找不出去掉 listening 里那一句的坏法
   T('S11 第一次出错那几行照旧:先记「中控接口没开起来」、listenFailed = true、EADDRINUSE 还原密钥,然后才 if (srv.listening) return;', '去掉第一次出错时还原密钥那句', (() => { const i = body.indexOf("log(`中控接口没开起来"), j = body.indexOf("if (e.code === 'EADDRINUSE' && previous)"), k = body.indexOf('if (srv.listening) return;', j); return i > 0 && j > i && k > j; })());
   T('S11 helperOnPort 末尾有 && !srv.listening(问到的是自己就不算)', '去掉 && !srv.listening', body.includes('return yes && !srv.listening;'));
-  const z = body.indexOf('const zh = `开始、停止请在页面面板上点'), z2 = body.indexOf('log(zh); notify(zh, en);', z);
+  const z = body.indexOf("const zh = '开始、停止请在页面面板上点"), z2 = body.indexOf('log(zh + `(接口端口 ${STATUS_PORT} 被占着)`); notify(zh, en);', z);
   const text = z >= 0 && z2 > z ? body.slice(z, z2) : '';
   T('S11 B3 通知原文(「LiveCueDesk 现在管不到闪购」那两句)里没有「关掉」「退出它」「脚本还在运行」「重启」', '把通知改成叫主播关掉占着端口的程序', text.length > 100 && text.includes('LiveCueDesk 现在管不到闪购') && !/关掉|退出它|脚本还在运行|重启|restart/i.test(text), text.length);
   T('S11 startStatusServer 里没有 spawn( 和 .kill(:B3 不对任何进程发信号', '往 B3 里加杀进程', body.length > 0 && !/spawn\(|\.kill\(/.test(body));

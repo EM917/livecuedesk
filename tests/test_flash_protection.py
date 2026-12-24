@@ -688,20 +688,9 @@ PORT_LITERAL = re.compile(r"(?<![\w.])933[34](?![\w])")
 NETWORK = re.compile(r"\b(?:fetch|XMLHttpRequest|EventSource|sendBeacon|importScripts|Notification)\b|new\s+WebSocket\b")
 FLASH_SCRIPT = re.compile(r"flash.*\.m?js")
 
-# 9333/9334 的数字在 web/ 的脚本里一律不许出现；这几处是写给人看的句子（告诉用户连的是哪个端口），逐处放行。
-# 每一条：(文件, 那一行里的一小段原文, 理由)。界面改了句子，要来这里照新句子改。
-ALLOWED_PORT_SENTENCES = [
-    ("flash.js", "127.0.0.1:9334 连不上，每 15 秒再查一次", "状态行的句子（中文）：连不上时告诉用户查的是哪个端口"),
-    ("flash.js", "Can’t connect to 127.0.0.1:9334. Checking again", "同一句的英文"),
-    ("flash.js", "127.0.0.1:9334 在 2 秒内没有回应。", "状态行的句子（中文）：没回应"),
-    ("flash.js", "127.0.0.1:9334 didn’t answer within 2 sec.", "同一句的英文"),
-    ("flash.js", "127.0.0.1:9334 返回的内容读不出来", "状态行的句子（中文）：读不出"),
-    ("flash.js", "Couldn’t read the response from 127.0.0.1:9334", "同一句的英文"),
-    ("flash.js", "没有发出：连不上 127.0.0.1:9334", "控制结果的句子（中文）：没发出"),
-    ("flash.js", "Not sent: Couldn’t connect to 127.0.0.1:9334", "同一句的英文"),
-    ("flash.js", "127.0.0.1:9334 回了 HTTP", "控制结果的句子（中文）：被拒"),
-    ("flash.js", "Not accepted: 127.0.0.1:9334 replied with HTTP", "同一句的英文"),
-]
+# 9333/9334 的数字在 web/ 的脚本里一律不许出现；要是又有写给人看的句子得带端口号，在这里逐处放行。
+# 每一条：(文件, 那一行里的一小段原文, 理由)。现在界面上没有这样的句子。
+ALLOWED_PORT_SENTENCES = []
 
 
 def port_problems(path, code):
@@ -744,7 +733,7 @@ def test_the_port_check_catches_the_usual_ways_of_reaching_the_helper_directly()
                    "location.hostname + ':9334'", "ws://localhost:9333/x"):
         assert port_problems(here, sneaky), sneaky
     assert not port_problems(here, "const n = 19334 + a9334;")
-    assert not port_problems(WEB / "flash.js", "L('没有发出：连不上 127.0.0.1:9334。', 'Not sent: Couldn’t connect to 127.0.0.1:9334.')")
+    assert port_problems(WEB / "flash.js", "L('没有发出：连不上 127.0.0.1:9334。', 'Not sent: Couldn’t connect to 127.0.0.1:9334.')")
     assert NETWORK.search("new Notification('x')") and NETWORK.search("fetch(u)") and not NETWORK.search("flashFetchCount")
 
 

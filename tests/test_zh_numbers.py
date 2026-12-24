@@ -403,7 +403,109 @@ SEEN = [
     ("3mil pasos", "3万步", False),
     ("La tetera quedó en 84$", "茶壶83美元。", False),
     ("Las tazas van 1 por 15, 2 por 26.", "杯子买一送十四，两个26块。", False),
+    ("Ya tenemos 6 millones y medio de likes.", "我们已经有650万个赞了。", True),
+    ("Ya tenemos 6 millones y medio de likes.", "我们已经有750万个赞了。", False),
+    ("Dos millones y medio de likes.", "250万个赞。", True),
+    ("Estamos de 7.30 a 8.00.", "我们7:30到8:00在。", True),
+    ("Estamos de 7.30 a 8.00.", "我们从七点半到八点都在。", True),
+    ("Empieza a las 7.30.", "晚上19:30开始。", True),
+    ("Empieza a las 7.30.", "晚上8:30开始。", False),
+    ("Cuesta $7.30.", "7:30。", False),
 ]
+
+
+@pytest.mark.parametrize("source, out, target, right", [
+    ("Ya tenemos 6 millones y medio de likes.", "We already have 6 and a half million likes.", "en", True),
+    ("Ya tenemos 6 millones y medio de likes.", "We already have 7 and a half million likes.", "en", False),
+    ("Dos millones y medio de likes.", "Two and a half million likes.", "en", True),
+    ("Estamos de 7.30 a 8.00.", "We're here from 7:30 to 8:00.", "en", True),
+    ("Estamos de 7.30 a 8.00.", "We're here from 7:50 to 8:00.", "en", False),
+    ("We start at 7:30.", "Wir fangen um 7.30 Uhr an.", "de", True),
+    ("We start at 7:30.", "Wir fangen um 8.30 Uhr an.", "de", False),
+])
+def test_halves_of_a_million_and_clock_times_in_other_languages(source, out, target, right):
+    assert looks_fabricated(source, out, target) is not right
+
+
+# 7.30 是钟点还是价钱，看原文怎么说；价钱译成几点几分是译错
+@pytest.mark.parametrize("source, out, target, right", [
+    ("Está a 12.50.", "12:50就有。", "zh-CN", False),
+    ("Está a 12.50.", "12点50分。", "zh-CN", False),
+    ("Está en 2.30 nada más.", "两点半才有。", "zh-CN", False),
+    ("Todo a 1.30.", "Everything at 1:30.", "en", False),
+    ("It's 7.30 each.", "每个7点半。", "zh-CN", False),
+    ("Van a 8.45 las cremas.", "面霜8:45开始。", "zh-CN", False),
+    ("Nos vemos a las 7.45.", "七点四十五见。", "zh-CN", True),
+    ("Nos vemos a las 7.45.", "7点45分见。", "zh-CN", True),
+    ("Nos vemos a las 7.45.", "7点15分见。", "zh-CN", False),
+    ("Nos vemos a las 7.05.", "7点零5分见。", "zh-CN", True),
+    ("Nos vemos a las 7.05.", "七点零五见。", "zh-CN", True),
+    ("Nos vemos a las 7.15.", "七点一刻见。", "zh-CN", True),
+    ("Nos vemos a las 7:45.", "七点三刻见。", "zh-CN", True),
+    ("Nos vemos a las 7.45.", "七点三刻见。", "zh-CN", True),
+    ("Nos vemos a las 7.45.", "7.45见。", "zh-CN", True),
+    ("Son 7.30 de la noche.", "现在是晚上7:30。", "zh-CN", True),
+    ("Nos vemos a las 7:45.", "七点一刻见。", "zh-CN", False),
+    ("Desde las 9.15.", "9:15开始。", "zh-CN", True),
+    ("At 7.30 tonight.", "今晚7:30。", "zh-CN", True),
+    ("Um 19.30 Uhr.", "At 7:30 pm.", "en", True),
+    ("Entre 7.30 y 8.00.", "7:30到8点之间。", "zh-CN", True),
+    ("Empezamos a las 8.45.", "8時45分開始です。", "ja", True),
+    ("Empezamos a las 8.30.", "8時半に始まります。", "ja", True),
+    ("Empezamos a las 8.45.", "8時15分開始です。", "ja", False),
+    ("Empezamos a las 8.45.", "8시 45분에 시작해요.", "ko", True),
+    ("Cuesta 7.30 y empezamos a las 7:30.", "It costs $7.30 and we start at 7:30.", "en", True),
+    ("Cuesta 7.30 y empezamos a las 7:30.", "价格7.30，七点半开始。", "zh-CN", True),
+    ("Cuesta 7.30 y empezamos a las 7:30.", "Es kostet 7,30 € und wir fangen um 7.30 Uhr an.", "de", True),
+    ("Empezamos a las 7:30.", "7.30开始。", "zh-CN", True),
+    ("As low as 12.50.", "低至12:50。", "zh-CN", False),
+    ("Começa às 7.30.", "7:30开始。", "zh-CN", True),
+    ("Only 7.30 tonight.", "今晚只要7点半。", "zh-CN", False),
+    ("Baja de 8.50 a 6.50.", "从8点50降到6点50。", "zh-CN", False),
+    ("Between 7.30 and 8.50 each.", "每个7:30到8点50。", "zh-CN", False),
+])
+def test_a_dotted_number_is_a_clock_time_only_when_the_speaker_says_so(source, out, target, right):
+    assert looks_fabricated(source, out, target) is not right
+
+
+def test_a_price_told_as_a_clock_time_is_always_caught():
+    missed = [(line, told) for hour in range(1, 13) for minute in range(5, 60, 5)
+              for line in ("Está a {}.{:02d}", "Lo tengo en {}.{:02d}", "Son {}.{:02d} con envío", "Only {}.{:02d} today",
+                           "Cuesta {}.{:02d} dólares")
+              for told in ("{}:{:02d}", "{}点{:02d}分")
+              if not looks_fabricated(line.format(hour, minute), told.format(hour, minute), "zh-CN")]
+    assert missed == []
+
+
+@pytest.mark.parametrize("source, out, right", [
+    ("Son 2 mil pesos y media docena de cajas.", "2500比索和半打盒子。", False),
+    ("Tres mil pesos y media hora.", "3500比索，半小时。", False),
+    ("Llevamos 5 millones y media hora más.", "我们有550万，再播半小时。", False),
+    ("Son 2 mil pesos y medio kilo de fresas.", "2500比索和一斤草莓。", False),
+    ("Llevamos 2 mil y medio kilo más.", "已经有2500，再加半公斤。", False),
+    ("Llévate 3 metros por 20.", "3米20块带走。", True),
+    # 汉字写的价钱、身高：换算过来和原文一样才算对
+    ("Está a 9.99.", "只要九块九毛九。", True),
+    ("Está a 9.99.", "只要九块八毛九。", False),
+    ("Cuesta $19.99.", "十九块九毛九。", True),
+    ("Cuesta $19.99.", "十八块九毛九。", False),
+    ("Cuesta 12.05.", "12块零5分。", True),
+    ("Mide 1.65.", "身高1米65。", True),
+    ("Mide 1.65.", "身高一米六五。", True),
+    ("Mide 1.65.", "身高一米七五。", False),
+    ("Mide 1.65.", "身高1米６５。", True),
+    ("Mide 1.65.", "身高1米７５。", False),
+    ("Está a 9.09.", "九块零９。", True),
+])
+def test_half_of_something_else_and_prices_in_words(source, out, right):
+    assert looks_fabricated(source, out, "zh-CN") is not right
+
+
+@pytest.mark.parametrize("char", "一万9半")
+def test_a_translation_stuck_on_one_character_does_not_raise(char):
+    for stuck in (char * 600, "3" + char * 600):
+        looks_fabricated("Quedan 3 cajas", stuck, "zh-CN")
+        looks_fabricated(stuck, "3 boxes left", "en")
 
 
 @pytest.mark.parametrize("source, out, right", NUMBERS + SEEN)

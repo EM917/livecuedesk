@@ -171,6 +171,8 @@ _PM_BEFORE = re.compile(r"(?:晚上|今晚|傍晚|下午|夜|夕方|午後|오�
 # 一个半：2 horas y media、two and a half、2个半、2時間半
 _HALF_AFTER = re.compile(r"^\s*(?:[^\W\d_]+\s+)?(?:y\s+medi[ao]|and\s+(?:a\s+)?half)\b|"
                          r"^\s?(?:个|個|小时|小時|時間|시간|公斤|斤|年|개)?\s?(?:半|반)")  # i18n: data
+# 6 millones y medio = 650 万。「2 mil pesos y media docena」「2 mil y medio kilo」的一半是另一样东西
+_HALF_UNIT_AFTER = re.compile(r"^\s+(?:y\s+medio|and\s+a\s+half)\b(?!\s+(?:kilo|litro|metro|ano|mes|dia|siglo|dozen|hour|an\b))")
 _AN_X_AND_A_HALF = re.compile(r"\ban? [^\W\d_]+ and a half\b")
 _OFF = re.compile(r"\boff\b|\bdiscount|\bdescuento|\brebaja|\bmenos\b")
 # 两个数之间只隔着这些时，可以合成一个：35 con 50 = 35.50，2 mil 500 = 2500，1 500 = 1500
@@ -238,7 +240,7 @@ def _plain_values(token):
 def _unit_size(units):
     """百万、千万、백만：几个单位连着写，乘起来。"""
     size = 1
-    for ch in units:
+    for ch in units[:_LONGEST_NUMBER]:
         size *= _CJK_UNITS[ch]
     return size
 
@@ -247,6 +249,7 @@ def _cjk_number(run):
     """二十五 → 25，三千 → 3000，一万二 → 12000。"""
     total = section = digit = 0
     last = 1
+    run = run[:_LONGEST_NUMBER]            # 卡在一个「万」字上重复几百遍的，不是数
     for i, ch in enumerate(run):
         if ch in _CJK_DIGITS:
             digit = _CJK_DIGITS[ch]
@@ -450,6 +453,8 @@ def _zh_mentions(text, digits):
         if any(a < m.end() and m.start() < b for a, b in taken):
             continue
         run, off = re.sub(r"[多來来余餘几幾]", "", m.group("int")), None  # i18n: data
+        if len(run) > _LONGEST_NUMBER:
+            continue                       # 译文卡在一个字上重复，不是数
         plain = all(c in _CJK_DIGITS for c in run)
         values = {_zh_digits(run) if plain else _cjk_number(run)}
         if plain and len(run) > 1 and not m.group("cut"):
@@ -486,6 +491,17 @@ def _zh_tidy(source, translated):
     out = re.sub(r"(?<![\d.])(\d)\s?[毛角](?!巾|衣)", r"0.\1元", out)  # i18n: data
     out = re.sub(r"(\d+)\. (\d\d)(?!\d)", lambda m: "{}.{}".format(*m.groups())
                  if "{}.{}".format(*m.groups()) in source else m.group(), out)
+    out = re.sub(r"(?<=[点點])\s?([一三])刻", lambda m: "15分" if m.group(1) == "一" else "45分", out)  # i18n: data
+
+    def as_written(m):
+        """九块九毛九 → 9.99元、1米65 → 1.65米：换成原文那个写法，一字不差才换。"""
+        whole, unit, dime, cent = m.group(1), m.group(2), m.group(3) or "0", m.group(4) or ""
+        whole = str(int(whole) if whole.isdigit() else _cjk_number(whole))
+        tail = "".join(str(_CJK_DIGITS[c] if c in _CJK_DIGITS else int(c)) for c in dime + cent)
+        return whole + "." + tail + unit if re.search(r"(?<![\d.,])" + whole + "[.,]" + tail + r"0?(?!\d)", source) else m.group()
+    n = r"[\d" + _ZH_DIGIT + "]"
+    out = re.sub(r"(\d+|[" + _ZH_DIGIT + r"十百]+)([块塊元])(?:(" + n + r")[毛角]|[零〇])(" + n + r"?)分?", as_written, out)  # i18n: data
+    out = re.sub(r"(\d|[" + _ZH_DIGIT + r"])(米)(" + n + ")(" + n + r")(?![\d" + _ZH_DIGIT + r"十百千万.])", as_written, out)  # i18n: data
     return source, out
 
 
@@ -701,8 +717,53 @@ def _with_halves(mentions, text):
         if half:
             more = {v + 0.5 for v in m.values if v == int(v)}
             scale = _AFTER.match(text, m.end + half.end())      # one and a half million
+            unit = _SCALES.get((_WORD.findall(text[m.start:m.end]) or [""])[-1], 0) \
+                if _HALF_UNIT_AFTER.match(text[m.end:]) else 0
             m.values |= more | {v * _SCALES.get(scale.group(1) if scale else "", 1) for v in more}
+            m.values |= {v + unit / 2.0 for v in m.values if unit > 1 and v >= unit and v % unit == 0}
     return mentions
+
+
+_DOTTED = re.compile(r"(?<![\d.,:])([01]?\d|2[0-4])\.([0-5]\d)(?![\d%]|[.,:]\d)")
+_SPOKEN_TIME = re.compile(
+    r"(\d{1,2}|[一二两兩三四五六七八九十]{1,3})\s?[点點時时시]\s?"  # i18n: data
+    r"(?:(半|반)|[零〇]?(\d{1,2})\s?[分분]|(\d{2})(?!\d)|[零〇]([一二三四五六七八九])|([一二三四五六七八九十]{2,3}))")  # i18n: data
+# 7.30 像不像钟点：前面有 a las、at、um，后面有 pm、Uhr、de la noche，或者两个连着说（de 7.30 a 8.00）。
+# 「a 12.50」「en 2.30」多半是价钱，不算
+_DOTTED_CLOCK_BEFORE = re.compile(r"(?:\blas?|\bat|\bum|(?<!\blow )(?<!\blittle )(?<!\bmuch )\bas|\balle|\bpukul|\bjam|\bluc|\buntil|\btill)\s*$")
+_DOTTED_CLOCK_AFTER = re.compile(r"^\s?(?:[ap]\.?\s?m\b|(?:de|en|por) la (?:manana|madrugada)|(?:in the |this )morning)")
+_PRICE_TALK = re.compile(r"\b(?:re)?baja|\bprecio|\bcuesta|\bvale[ns]?\b|\bcada\b|\beach\b|\bprice|\bcosts?\b|\bdropp?|\bapiece\b|\boff\b|\bdescuento")
+_DOTTED_RANGE = re.compile(r"\b(?:de|entre|desde|from|between|von)\s+(\d{1,2}\.\d\d)\s?(?:a|y|to|and|bis|hasta(?: las)?|-)\s?(\d{1,2}\.\d\d)(?!\d|[.,]\d)")
+
+
+def _times(text):
+    """用冒号写的、或者说成几点几分的钟点：{(几点，按 12 小时算, 几分)}。"""
+    found = {(int(m.group(1)) % 12, int(m.group(2))) for m in _TIME.finditer(text)}
+    for m in _SPOKEN_TIME.finditer(text):
+        hour, half, *minutes = m.groups()
+        minute = 30 if half else next(n for n in minutes if n)
+        hour, minute = (n if isinstance(n, int) else int(n) if n.isdigit() else _cjk_number(n) for n in (hour, minute))
+        found.add((hour % 12, minute))
+    return found
+
+
+def _dots_to_colons(text, times, sure=()):
+    """另一边写成 7:30 的那个钟点，这边写的是 7.30：改成冒号再比。跟着钱的不改（$7.30 不是七点半）；
+    也得看着像钟点：「Está a 12.50」译成 12点50分 是译错了。sure 里的那几个不用看。"""
+    ranged = {m.start(g) for m in _DOTTED_RANGE.finditer(text) for g in (1, 2)
+              if not _MONEY_AFTER.match(text[m.end():])} if times and not _PRICE_TALK.search(text) else ()
+
+    def swap(m):
+        before, after = text[max(0, m.start() - 12):m.start()], text[m.end():m.end() + 30]
+        when = (int(m.group(1)) % 12, int(m.group(2)))
+        if when not in times \
+                or _MONEY_AFTER.match(after) or re.search(r"[$€£¥₩]\s?$", before):
+            return m.group()
+        looks = (when in sure or m.start() in ranged or _DOTTED_CLOCK_BEFORE.search(before) or _PM_BEFORE.search(before)
+                 or _DOTTED_CLOCK_AFTER.match(after) or _CLOCK_AFTER.match(after)
+                 or _PM_AFTER.match(after) and not after.lstrip().startswith("tonight"))      # Only 7.30 tonight 是价钱
+        return m.group(1) + ":" + m.group(2) if looks else m.group()
+    return _DOTTED.sub(swap, text) if times else text
 
 
 def _minutes(m, text):
@@ -876,6 +937,11 @@ def numbers_mismatch(source, translated, target):
     if lang == "zh":
         source, translated = _zh_tidy(source, translated)
     src, out = _fold(source), _fold(translated)
+    src = _dots_to_colons(src, _times(out))
+    times, prices = _times(src), {(int(m.group(1)) % 12, int(m.group(2))) for m in _DOTTED.finditer(src)}
+    out = _dots_to_colons(out, times, sure=times - prices)
+    if lang == "zh" and _TIME.search(src):
+        out = re.sub(r"(?<=[点點])[零〇]([" + _ZH_DIGIT + r"])(?!分)", lambda m: "{}分".format(_CJK_DIGITS[m.group(1)]), out)  # i18n: data
     needed = _with_halves(_digit_mentions(src), src)
     known = lang if lang in _LOOSE else None
 
@@ -895,8 +961,8 @@ def numbers_mismatch(source, translated, target):
             if m.off is not None:
                 m.values = {float(m.off)}         # 20% off → 2 折 是译反了
 
-    src_words = [m for lang_words in ("en", "es") for m in _word_mentions(src, lang_words)
-                 if not any(d.start <= m.start < d.end for d in needed)]
+    src_words = _with_halves([m for lang_words in ("en", "es") for m in _word_mentions(src, lang_words)
+                              if not any(d.start <= m.start < d.end for d in needed)], src)
     explained = _explained_by(src, needed, src_words)
     have = [v for m in offered for v in m.values]
     everything = sorted(needed + src_words, key=lambda m: (m.start, -m.end))

@@ -1055,7 +1055,7 @@ html:not([lang="en"]) .en-page-only { display: none; }
 .sp-options select, .popover select { background-color: var(--raised); max-width: 220px; }
 .sp-options select:hover, .popover select:hover { background-color: var(--surface); }
 /* 品牌下拉旁边的空态提示：brands 文件夹里一个词表都没有时说明这个功能是
-   干什么的、该去哪加（pm.md #6）。用 --label-2（跟 .disk-hint/.watch-desc
+   干什么的、该去哪加（pm.md #6）。用 --label-2（跟 .watch-desc
    同一档），--label-3 太浅快读不出来 */
 .brand-hint { display: block; margin-top: 6px; max-width: 600px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 /* 句子里那个可点的「打开 brands 文件夹」：跟 .update-bar a 同一种「文字链接」
@@ -2151,26 +2151,29 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 
 /* ---------- 「记录与系统」：磁盘空间 ---------- */
 .disk-list { font-size: var(--fs-footnote); }
+/* 右边固定空出箭头那一格（24px），有没有箭头大小都对得齐；详情在下面整行展开 */
 .disk-item {
-  display: grid; grid-template-columns: 18px 1fr auto auto; grid-column-gap: 8px;
-  align-items: center; padding: 8px 0; border-bottom: 0.5px solid var(--separator);
-  cursor: pointer;
+  display: grid; grid-template-columns: minmax(0, 1fr) 24px; grid-column-gap: 8px;
+  padding: 8px 0; border-bottom: 0.5px solid var(--separator);
 }
 .disk-item:last-child { border-bottom: none; }
-.disk-item input[type="checkbox"] { accent-color: var(--ink); }
-.disk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 「正在用」「本程序」「非本程序」是中文，11px（--fs-caption）不够，跟 .disk-note/
-   .disk-hint 一起改用 --fs-footnote（12px），见 designer.md #2 */
+.disk-pick {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; grid-column-gap: 8px;
+  align-items: center; cursor: pointer;
+}
+.disk-pick input[type="checkbox"] { accent-color: var(--ink); }
+.disk-name { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 「使用中」：只有删不了的才有标签。中文 11px（--fs-caption）不够，跟 .disk-note 一样用 --fs-footnote（12px），见 designer.md #2 */
 .disk-role {
   display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 9px;
-  font-size: var(--fs-footnote); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text-2);
+  font-size: var(--fs-footnote); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--text);
 }
-.disk-item.role-in_use .disk-role { color: var(--text); }
-.disk-item.role-other .disk-role { color: var(--attention); }
-.disk-size { font-variant-numeric: tabular-nums; color: var(--label-2); }
+.disk-size { grid-column: 4; font-variant-numeric: tabular-nums; color: var(--label-2); }
 .disk-note { grid-column: 2 / span 3; font-size: var(--fs-footnote); color: var(--label-2); }
-.disk-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }
-.disk-hint { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
+.disk-item > .dtl-body { grid-column: 1 / -1; margin-left: 26px; }
+.disk-total .ln-value { font-variant-numeric: tabular-nums; }
+.disk-total > .ln-head { padding-right: 32px; }
+.disk-foot { display: flex; align-items: center; justify-content: flex-end; margin-top: 12px; }
 
 /* ---------- 「记录与系统」：界面语言 ----------
    整行在 config.ui_lang_available 不为 true 时隐藏（app.js renderLang）；
@@ -2221,6 +2224,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .goods-rest { color: var(--label-2); }
 .goods-zh { margin-top: 2px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
 .goods-foot { margin-top: 12px; }
+.goods-note .lamp { margin-right: 8px; }
 
 /* ---------- 连接中 ----------
    当前字幕的取景框里：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」（或模型下载的进度、

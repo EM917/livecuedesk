@@ -734,14 +734,14 @@ row(59, "#disk-head 磁盘空间：记录与系统第 4 行，点开才发 disk_
   assertShown(page, "disk-list");
 });
 
-row(60, ".disk-item 勾选（动态）：点了本地刷新「删除所选」；「正在用」的灰着不能选", (lang) => {
+row(60, ".disk-item 勾选（动态）：点了本地刷新「删除所选」；「使用中」的灰着不能选", (lang) => {
   const page = homePage(lang);
   open(page, "disk");
   page.push(Object.assign({ type: "disk" }, DISK));              // 展开才去要，回包到了才有列表
   const rows = page.el("disk-list").querySelectorAll(".disk-item");
   assert.equal(rows.length, 3);
-  const boxes = rows.map((r) => r.children[0]);
-  assert.ok(boxes[2].disabled, "正在用：灰");
+  const boxes = rows.map((r) => r.children[0].children[0]);
+  assert.ok(boxes[2].disabled, "使用中：灰");
   assert.ok(page.el("disk-delete").disabled, "没选：删除灰");
   boxes[0].checked = true;
   boxes[0].fire("change");
@@ -753,8 +753,8 @@ row(61, "#disk-delete 删除所选：先 confirm，答是发 disk_delete {ids}�
   const no = homePage(lang);
   open(no, "disk");
   no.push(Object.assign({ type: "disk" }, DISK));
-  no.el("disk-list").querySelectorAll(".disk-item")[0].children[0].checked = true;
-  no.el("disk-list").querySelectorAll(".disk-item")[0].children[0].fire("change");
+  no.el("disk-list").querySelectorAll(".disk-item")[0].children[0].children[0].checked = true;
+  no.el("disk-list").querySelectorAll(".disk-item")[0].children[0].children[0].fire("change");
   assertShown(no, "disk-delete");
   no.el("disk-delete").click();
   assert.equal(no.confirms.length, 1);
@@ -762,7 +762,7 @@ row(61, "#disk-delete 删除所选：先 confirm，答是发 disk_delete {ids}�
   const yes = homePage(lang, {}, { page: { confirmAnswer: true } });
   open(yes, "disk");
   yes.push(Object.assign({ type: "disk" }, DISK));
-  const box = yes.el("disk-list").querySelectorAll(".disk-item")[0].children[0];
+  const box = yes.el("disk-list").querySelectorAll(".disk-item")[0].children[0].children[0];
   box.checked = true;
   box.fire("change");
   yes.el("disk-delete").click();

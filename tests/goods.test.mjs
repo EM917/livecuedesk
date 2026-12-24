@@ -4,8 +4,8 @@
 // 钉住的几件事：
 // - 整理是真的外发、要花钱：goods_make 在 app.js 里只有一处，就在按钮的点击里；画回顾、换场次、重连只发 goods_get；
 // - 点之前就写明发给谁、按用量计费，这句一直露着；发多少句、什么不发、重新生成再计费在它的详情里；认不出的状态按钮不可点；
-// - 每个 state、每个 error.code 都有一句，只写看到的，不猜原因；会重新计费的写明；
-// - 平时那一行写有没有清单（未生成 / 已生成 / 部分生成，灰 / 绿 / 黄）；没有字幕、读不出记录时，按钮和说明藏起来；刚整理好一份新的才写「整理好了」；
+// - 每个 state、每个 error.code 都有自己的主行、小字和详情，只写看到的，不猜原因；会重新计费的写在小字里，一直露着；
+// - 平时那一行写有没有清单（未生成 / 已生成 / 部分生成，灰 / 绿 / 黄）；没有字幕、读不出记录时，按钮和说明藏起来；
 // - 商品名、价格、原话、译文是数据：只当文字，不用 innerHTML；名字和价格标 translate="no"，原话和译文留给浏览器翻译；
 // - 原话放在整句字幕里显示，引用的那一段突出；
 // - 别的场次的回包丢掉，换场次先清空。
@@ -18,6 +18,7 @@ import { runDesktop } from "./desktop-dom.mjs";
 
 const require = createRequire(import.meta.url);
 const G = require("../web/goods.js");
+const { createDetails } = require("../web/detail.js");
 const web = (name) => readFileSync(new URL("../web/" + name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 Object.defineProperty(FakeEl.prototype, "innerHTML", { set() { throw new Error("goods.js 不许用 innerHTML"); } });
@@ -26,13 +27,20 @@ Object.defineProperty(FakeEl.prototype, "innerHTML", { set() { throw new Error("
 const ZH_LABELS = /年龄|限流|封禁|封号|私密|观看限制|地区|风控|被挡|被墙|拦截|繁忙/;
 const ZH_CAUSAL = /可能是|也可能|可能已|可能[^。；]*，或|多半|八成|应该是|大概是|估计是|似乎|好像|看起来是|因为|由于|导致|原因是|也许|或许|恐怕|不是[^。；]*问题/;
 function observed(text) {
-  assert.ok(typeof text === "string" && text.length > 4, "没有句子：" + text);
+  assert.ok(typeof text === "string" && text.length > 0, "没有字：" + text);
   assert.ok(!ZH_LABELS.test(text) && !ZH_CAUSAL.test(text), "猜了原因：" + text);
   return text;
 }
+// 一种状态的全部字：主行、小字、详情各行，每一条都过 observed；拼成一串好比有没有写重
+function observedAll(says) {
+  observed(says.text);
+  if (says.note) observed(says.note);
+  says.lines.forEach(observed);
+  return JSON.stringify([says.text, says.note, says.lines]);
+}
 
 const CODES = ["key_rejected", "forbidden", "workspace", "no_credit", "rate_limited", "timeout", "offline", "refusal", "too_long",
-               "invalid", "http", "save"];     // 认不出的（后端自己出错的 internal 也走这条）用兜底那一句
+               "invalid", "http", "save"];     // 认不出的（后端自己出错的 internal 也走这条）只写「生成失败」
 const LIST = {
   made_at: "2026-12-23T11:20:05", parts: { done: 4, total: 4 }, until: null, dropped: 0, more: 0,
   items: [
@@ -48,7 +56,7 @@ const over = (o) => Object.assign({}, LIST, o);
 function draw(list, when = "12 月 23 日 11:20") {
   const doc = makeDoc();
   const box = doc.createElement("div");
-  G.renderGoods(doc, box, list, when);
+  G.renderGoods(doc, box, list, when, createDetails(doc));
   return box;
 }
 const texts = (box, cls) => box.querySelectorAll("." + cls).map((e) => e.textContent);
@@ -107,7 +115,7 @@ test("按钮：没有清单、已有清单、再点有用的失败三种字，�
 });
 
 test("平时那一行：没有清单灰、已生成绿、只成了一部分黄", () => {
-  const row = (list) => [G.goodsStatusText({ state: "idle", list }), G.goodsTone({ state: "idle", list })];
+  const row = (list) => [G.goodsStatusText({ state: "idle", list }).text, G.goodsTone({ state: "idle", list })];
   assert.deepEqual(row(null), ["未生成", ""]);
   assert.deepEqual(row(undefined), ["未生成", ""]);
   assert.deepEqual(row(LIST), ["已生成", "on"]);
@@ -115,84 +123,85 @@ test("平时那一行：没有清单灰、已生成绿、只成了一部分黄",
   assert.deepEqual(row(over({ parts: { done: 3, total: 4 } })), ["部分生成", "warn"]);
 });
 
-test("「整理好了」：刚才在整理（或点了还没回包）、现在 idle、清单是新的、每一段都成了，四样都要", () => {
-  const now = (list) => ({ state: "idle", list });
-  const working = (list) => ({ state: "working", list });
-  const old = over({ made_at: "2026-12-22T09:00:00" });
-  assert.equal(G.goodsJustMade(working(null), false, now(LIST)), true, "第一次整理");
-  assert.equal(G.goodsJustMade(working(old), false, now(LIST)), true, "重新整理");
-  assert.equal(G.goodsJustMade({ state: "idle", list: null }, true, now(LIST)), true, "点了，还没等到 working");
-  assert.equal(G.goodsJustMade({ state: "idle", list: old }, true, now(LIST)), true);
-  assert.equal(G.goodsJustMade(null, false, now(LIST)), false, "直接打开早就整理好的");
-  assert.equal(G.goodsJustMade({ state: "idle", list: old }, false, now(LIST)), false, "这一页没看到在整理");
-  assert.equal(G.goodsJustMade(working(LIST), false, now(LIST)), false, "回来的还是以前那份");
-  assert.equal(G.goodsJustMade({ state: "idle", list: LIST }, true, now(LIST)), false);
-  assert.equal(G.goodsJustMade(working(null), false, now(over({ parts: { done: 3, total: 4 } }))), false, "只成了一部分");
-  assert.equal(G.goodsJustMade(working(null), false, now(over({ parts: null }))), false);
-  assert.equal(G.goodsJustMade(working(null), false, now(null)), false, "没有清单");
-  for (const state of ["failed", "working", "no_key", "live"]) assert.equal(G.goodsJustMade(working(null), true, { state, list: LIST }), false, state);
+test("别的状态的圆点：没成功、读不出记录红；做好了没存下来黄；正在生成、不能用、没配置密钥灰", () => {
+  const tone = (state, code) => G.goodsTone({ state, error: code ? { code } : null, list: LIST });
+  for (const code of CODES.filter((c) => c !== "save").concat("internal")) assert.equal(tone("failed", code), "fail", code);
+  assert.equal(tone("failed"), "fail");
+  assert.equal(tone("failed", "save"), "warn");
+  assert.equal(tone("missing"), "fail");
+  for (const state of ["working", "no_key", "live", "empty", "demo", "以后新加的"]) assert.equal(tone(state), "", state);
+  assert.equal(G.goodsTone(null), "");
 });
 
-test("每个 state 都有一句（demo 不写），每个 error.code 都有自己的一句", () => {
-  assert.equal(G.goodsStatusText({ state: "idle" }), "未生成");
-  assert.equal(G.goodsStatusText({ state: "demo" }), "");
-  assert.equal(G.goodsStatusText({ state: "idle" }, true), "整理好了。");
-  assert.equal(G.goodsStatusText({ state: "live" }), "正在直播，下播后才能整理。");
-  assert.equal(G.goodsStatusText({ state: "empty" }), "这场没有字幕，整理不了。");
-  assert.equal(G.goodsStatusText({ state: "missing" }), "读不出这场的记录。");
-  assert.equal(G.goodsStatusText({ state: "no_key" }),
-    "要先有 Anthropic 的 API 密钥。在「字幕 > 翻译引擎」里选 Claude 填好并保存，再回来点。保存后字幕翻译也会换成 Claude，可以再换回来。");
-  const unknown = observed(G.goodsStatusText({ state: "failed", error: { code: "以后新加的", http: null } }));
-  assert.equal(G.goodsStatusText({ state: "failed", error: null }), unknown);
+test("每个 state 都有自己的状态词（demo 不写），每个 error.code 的主行、小字、详情合起来都不一样", () => {
+  const says = (state) => G.goodsStatusText({ state });
+  const plain = (text) => ({ text, note: "", lines: [], word: false });
+  assert.deepEqual(says("idle"), plain("未生成"));
+  assert.deepEqual(says("demo"), plain(""));
+  assert.deepEqual(says("live"), plain("直播中不可用"));
+  assert.deepEqual(says("empty"), plain("无字幕"));
+  assert.deepEqual(says("missing"), plain("无法读取记录"));
+  assert.deepEqual(says("以后新加的"), plain("不可用"));
+  assert.deepEqual(says("no_key"), { text: "未配置密钥", note: "保存后字幕翻译也改用 Claude", word: true,
+    lines: ["1. 在「字幕 > 翻译引擎」中选择 Claude。", "2. 输入 Anthropic API 密钥并保存。", "字幕翻译可随时改回其他引擎。"] });
+  const unknown = observedAll(G.goodsStatusText({ state: "failed", error: { code: "以后新加的", http: null } }));
+  assert.equal(observedAll(G.goodsStatusText({ state: "failed", error: null })), unknown);
   const seen = new Set([unknown]);
   for (const code of CODES) {
-    for (const http of [null, 503]) observed(G.goodsStatusText({ state: "failed", error: { code, http } }));
-    seen.add(G.goodsErrorText({ code, http: null }));
+    for (const http of [null, 503]) observedAll(G.goodsStatusText({ state: "failed", error: { code, http } }));
+    seen.add(observedAll(G.goodsErrorText({ code, http: null })));
   }
   assert.equal(seen.size, CODES.length + 1, "有两种错误写成了同一句");
 });
 
-test("没成功的每一句：状态码写成「代码 N」，不解释；500 以上过一会儿再点，其余 4xx 反馈给开发者；再点要花钱的写明", () => {
-  const says = (code, http, text, said) => assert.equal(G.goodsErrorText({ code, http, said }), text);
-  says("key_rejected", null, "Anthropic 没接受这把 API 密钥。在「字幕 > 翻译引擎」里选 Claude 重填并保存，再回来点。");
-  says("key_rejected", 401, "Anthropic 没接受这把 API 密钥（代码 401）。在「字幕 > 翻译引擎」里选 Claude 重填并保存，再回来点。");
-  says("workspace", 400, "Anthropic 说这把 Claude 密钥没绑工作区。在「字幕 > 翻译引擎」里选 Claude，填上工作区 ID 并保存，再回来点。");
-  says("forbidden", 403, "Anthropic 返回了错误（代码 403）。在 Claude Console 看看这把密钥的权限，再回来点。");
-  says("no_credit", 402, "Anthropic 返回了错误（代码 402）。在 Claude Console 看看账单和余额，再回来点。");
-  says("rate_limited", 429, "Anthropic 返回了错误（代码 429），过一会儿再点。");
-  says("http", null, "Anthropic 返回了错误，过一会儿再点。");
-  says("http", 400, "Anthropic 返回了错误（代码 400）。技术细节：invalid_request_error: bad", "invalid_request_error: bad");
-  for (const http of [500, 529]) says("http", http, "Anthropic 返回了错误（代码 " + http + "），过一会儿再点。");
-  for (const http of [400, 404, 413, 499]) says("http", http, "Anthropic 返回了错误（代码 " + http + "）。把这个代码反馈给开发者。");
-  says("timeout", null, "等了很久，Anthropic 没有回应。可以再点一次，会重新计费。");
-  says("offline", null, "没连上 Anthropic，或者中途断了。看看网络，再点一次，可能会重新计费。");
-  says("refusal", null, "Claude 不肯整理这场的字幕。可以再点一次，会重新计费。");
-  says("too_long", null, "Claude 的回答太长，没写完。可以再点一次，会重新计费。");
-  says("invalid", null, "Claude 的回答用不了。可以再点一次，会重新计费。");
-  says("save", null, "整理好了，但没存下来，关掉程序就没了。要留着就把下面的复制出来。");
-  says("internal", null, "这次没整理成。可以再点一次。");
+test("没成功的每一种：主行只写状态，状态码写成「代码 N」放详情；500 以上稍后重试，其余 4xx 反馈给开发者；再点要花钱的写在小字里", () => {
+  const says = (code, http, text, note, lines, word, said) =>
+    assert.deepEqual(G.goodsErrorText({ code, http, said }), { text, note, lines, word: !!word }, code + " " + http);
+  const claude = "1. 在「字幕 > 翻译引擎」中选择 Claude。", key = "2. 重新输入密钥并保存。";
+  says("key_rejected", null, "密钥未被接受", "", ["Anthropic 未接受此密钥。", claude, key], true);
+  says("key_rejected", 401, "密钥未被接受", "", ["Anthropic 未接受此密钥（代码 401）。", claude, key], true);
+  says("workspace", 400, "密钥未绑定工作区", "", ["Anthropic 返回：此密钥未绑定工作区。", claude, "2. 输入工作区 ID 并保存。"], true);
+  says("forbidden", 403, "生成失败，需检查密钥权限", "", ["Anthropic 返回错误（代码 403）。", "可在 Claude Console 查看此密钥的权限。"], true);
+  says("no_credit", 402, "生成失败，需检查账单", "", ["Anthropic 返回错误（代码 402）。", "可在 Claude Console 查看账单和余额。"], true);
+  says("rate_limited", 429, "生成失败", "", ["Anthropic 返回错误（代码 429），可稍后重试。"]);
+  says("http", null, "生成失败", "", ["Anthropic 返回错误，可稍后重试。"]);
+  const report = "持续出现时，将代码反馈给开发者。", bad = "invalid_request_error: bad";
+  says("http", 400, "生成失败", "", ["Anthropic 返回错误（代码 400）。", "技术细节：" + bad, report], true, bad);
+  for (const http of [500, 529]) says("http", http, "生成失败", "", ["Anthropic 返回错误（代码 " + http + "），可稍后重试。"]);
+  says("http", 500, "生成失败", "", ["Anthropic 返回错误（代码 500），可稍后重试。", "技术细节：" + bad], false, bad);
+  for (const http of [400, 404, 413, 499]) says("http", http, "生成失败", "", ["Anthropic 返回错误（代码 " + http + "）。", report], true);
+  says("timeout", null, "生成失败", "重试将重新计费", ["Anthropic 未在时限内回应。"]);
+  says("offline", null, "生成失败", "重试可能重新计费", ["无法连接 Anthropic，或连接已中断。"]);
+  says("refusal", null, "生成失败", "重试将重新计费", ["Claude 拒绝处理本场字幕。"]);
+  says("too_long", null, "生成失败", "重试将重新计费", ["Claude 的回答超出长度，未完成。"]);
+  says("invalid", null, "生成失败", "重试将重新计费", ["Claude 的回答格式不正确。"]);
+  says("save", null, "未保存，退出程序后将丢失", "", ["清单文件写入失败。可复制下方内容保留。"], true);
+  says("internal", null, "生成失败", "", []);
 });
 
 test("进度：已完成几段、共几段；还不知道分几段时不带数", () => {
-  assert.equal(G.goodsStatusText({ state: "working", progress: { done: 1, total: 4 } }), "正在整理，4 段好了 1 段…");
-  for (const p of [null, undefined, {}, { done: 0, total: 0 }]) assert.equal(G.goodsProgressText(p), "正在整理…");
+  assert.equal(G.goodsStatusText({ state: "working", progress: { done: 1, total: 4 } }).text, "生成中 1/4");
+  for (const p of [null, undefined, {}, { done: 0, total: 0 }]) assert.equal(G.goodsProgressText(p), "生成中");
 });
 
 test("清单上下的几句按数字出现，平时只有固定的那句和整理时间", () => {
-  const fixed = "哪个价对哪个商品是 Claude 判断的，用之前对一下原话。";
-  assert.deepEqual(G.goodsHeadNotes(LIST, "12 月 23 日 11:20"), [fixed, "整理时间：12 月 23 日 11:20"]);
+  const fixed = { text: "价格由 Claude 匹配，需核对原话" };
+  assert.deepEqual(G.goodsHeadNotes(LIST, "12 月 23 日 11:20"), [fixed, { text: "生成于 12 月 23 日 11:20" }]);
   assert.deepEqual(G.goodsFootNotes(LIST), []);
-  assert.deepEqual(G.goodsHeadNotes(over({ parts: { done: 3, total: 4 }, until: "2026-12-20T23:10:41" }), null),
-                   [fixed, "没整理全：4 段里只成了 3 段。", "这场太长，只整理到 23:10。"]);
-  assert.deepEqual(G.goodsFootNotes(over({ dropped: 3, more: 5 })), ["还有 5 个商品没列出来。", "有 3 处没核对上，没列出来。"]);
+  const part = over({ parts: { done: 3, total: 4 }, until: "2026-12-20T23:10:41" });
+  const partial = { text: "生成于 12 月 23 日 11:20 · 部分生成 3/4", key: "goods:partial", lines: ["4 段中有 1 段失败。重新生成会再次发送并计费。"] };
+  const until = { text: "内容截至 23:10", tone: "warn", key: "goods:until", lines: ["场次过长，此时间之后的内容未处理。"] };
+  assert.deepEqual(G.goodsHeadNotes(part, "12 月 23 日 11:20"), [fixed, partial, until]);
+  assert.deepEqual(G.goodsHeadNotes(part, null), [fixed, Object.assign({}, partial, { text: "部分生成 3/4" }), until]);
+  assert.deepEqual(G.goodsFootNotes(over({ dropped: 3, more: 5 })), ["另有 5 个商品未显示", "3 处未通过核对，未显示"]);
   assert.deepEqual(G.goodsHeadNotes(over({ items: [] }), null), [], "一个商品都没有时不说怎么配对");
 });
 
-test("渲染：商品名一行，价格在前并标「听到的」，然后优惠、主播的说法；每条带时间、原话和译文", () => {
+test("渲染：商品名一行，价格在前并标「口播价格」，然后优惠、主播宣称；每条带时间、原话和译文", () => {
   const box = draw(LIST);
   assert.equal(box.querySelectorAll(".goods-item").length, 2);
-  assert.deepEqual(texts(box, "goods-line"), ["la crema de luna · 20:31:07", "听到的价格 35 pesos · 20:32:10", "优惠 · 20:33:00",
-                                              "主播的说法 · 20:34:59", "つきのせっけん · 20:40:00"]);
+  assert.deepEqual(texts(box, "goods-line"), ["la crema de luna · 20:31:07", "口播价格 35 pesos · 20:32:10", "优惠 · 20:33:00",
+                                              "主播宣称 · 20:34:59", "つきのせっけん · 20:40:00"]);
   assert.deepEqual(texts(box, "goods-hit"), ["miren la crema de luna", "se las dejo en 35 pesos", "si llevan dos el envío va gratis",
                                              "con pepino y sábila", "つきのせっけんです"]);
   assert.deepEqual(texts(box, "goods-quote"), ["miren la crema de luna que ya llegó", "se las dejo en 35 pesos",
@@ -224,25 +233,46 @@ test("渲染：同一句里有两处一样的字，标的是后端说的那一�
 test("渲染：一个商品里没列出来的条数写在这个商品末尾，0 或没有这个键时不写", () => {
   assert.equal(draw(LIST).querySelectorAll(".goods-more").length, 0);
   const box = draw(over({ items: [Object.assign({}, LIST.items[0], { more: 7 }), LIST.items[1]] }));
-  assert.deepEqual(texts(box, "goods-more"), ["还有 7 条没列出来。"]);
+  assert.deepEqual(texts(box, "goods-more"), ["另有 7 条未显示"]);
   const first = box.querySelectorAll(".goods-item")[0];
   assert.equal(first.children[first.children.length - 1].className.includes("goods-more"), true, "要在这个商品的最后");
   for (const bad of [undefined, null, -1, "3"]) assert.equal(G.goodsItemMoreText(bad), null);
 });
 
 test("渲染：没有商品写一句；重画先清掉旧的；没有清单就是空的；缺键的数据不抛", () => {
-  assert.ok(texts(draw(over({ items: [], dropped: 2 })), "goods-none")[0] === "没有整理出商品。");
-  assert.deepEqual(texts(draw(over({ items: [], dropped: 2 })), "goods-foot"), ["有 2 处没核对上，没列出来。"]);
+  assert.ok(texts(draw(over({ items: [], dropped: 2 })), "goods-none")[0] === "未识别到商品");
+  assert.deepEqual(texts(draw(over({ items: [], dropped: 2 })), "goods-foot"), ["2 处未通过核对，未显示"]);
   const doc = makeDoc();
-  const box = doc.createElement("div");
-  G.renderGoods(doc, box, LIST, null);
-  G.renderGoods(doc, box, over({ items: [LIST.items[1]] }), null);
+  const box = doc.createElement("div"), details = createDetails(doc);
+  G.renderGoods(doc, box, LIST, null, details);
+  G.renderGoods(doc, box, over({ items: [LIST.items[1]] }), null, details);
   assert.equal(box.querySelectorAll(".goods-item").length, 1);
-  G.renderGoods(doc, box, null, null);
+  G.renderGoods(doc, box, null, null, details);
   assert.equal(box.childNodes.length, 0);
   const bare = draw({ items: [null, {}, { name: "x", prices: [null, {}], offers: null, claims: [{}] }] });
   assert.equal(bare.querySelectorAll(".goods-item").length, 2);
   assert.ok(!/undefined|null|NaN/.test(bare.textContent), bare.textContent);
+});
+
+test("渲染：只成了一部分、只处理到某一刻，行尾有箭头，点开是详情；重画后还开着，换了一份清单收起", () => {
+  const doc = makeDoc();
+  const box = doc.createElement("div"), details = createDetails(doc);
+  const part = over({ parts: { done: 3, total: 4 }, until: "2026-12-20T23:10:41" });
+  const rows = () => box.querySelectorAll(".dtl-btn").map((btn) => {
+    const body = box.querySelectorAll(".dtl-body").find((el) => el.getAttribute("id") === btn.getAttribute("aria-controls"));
+    return [btn.getAttribute("aria-label"), body.textContent, body.classList.contains("hidden")];
+  });
+  const partial = ["详情：生成于 X · 部分生成 3/4", "4 段中有 1 段失败。重新生成会再次发送并计费。"], until = ["详情：内容截至 23:10", "场次过长，此时间之后的内容未处理。"];
+  G.renderGoods(doc, box, part, "X", details);
+  assert.deepEqual(rows(), [[...partial, true], [...until, true]]);
+  assert.deepEqual(box.querySelectorAll(".lamp").map((el) => [el.className, el.getAttribute("aria-hidden")]), [["lamp warn", "true"]]);
+  box.querySelectorAll(".dtl-btn")[0].click();
+  G.renderGoods(doc, box, part, "X", details);
+  assert.deepEqual(rows(), [[...partial, false], [...until, true]]);
+  G.renderGoods(doc, box, Object.assign({}, part, { made_at: "2026-12-24T07:00:00" }), "X", details);
+  assert.deepEqual(rows(), [[...partial, true], [...until, true]]);
+  G.renderGoods(doc, box, LIST, "X", details);
+  assert.deepEqual(rows(), [], "都成了、没截断：没有箭头");
 });
 
 test("数据里带标签时只当文字：每个字段都原样出现，没有多出元素", () => {
@@ -324,17 +354,19 @@ test("goods_make 只从点击里发：点一下发一条、马上置灰；回包
   assert.equal(sentOf(page, "goods_make").length, 1, "等回包时再点也不发第二条");
   page.push(goods({ state: "working", progress: { done: 1, total: 4 } }));
   assert.equal(make.disabled, true);
-  assert.equal(page.el("goods-status").textContent, "正在整理，4 段好了 1 段…");
+  assert.equal(page.el("goods-status").textContent, "生成中 1/4");
   page.push(goods({ list: LIST }));
   assert.equal(make.disabled, false);
   assert.equal(make.textContent, "重新生成");
   assert.equal(page.el("goods-lamp").className, "lamp on");
   assert.deepEqual(sendsLines(page), G.goodsSendsLines(1843, true), "有了清单，详情里多「重新生成」那句");
-  assert.equal(page.el("goods-status").textContent, "整理好了。");
+  assert.equal(page.el("goods-status").textContent, "已生成");
   assert.equal(page.el("goods-view").querySelectorAll(".goods-item").length, 2);
-  assert.match(page.el("goods-view").textContent, /整理时间：.*12 月 23 日 11:20/);
+  assert.match(page.el("goods-view").textContent, /生成于 .*12 月 23 日 11:20/);
   page.push(goods({ state: "failed", error: { code: "rate_limited", http: 429 }, list: LIST }));
-  assert.equal(page.el("goods-status").textContent, "Anthropic 返回了错误（代码 429），过一会儿再点。");
+  assert.equal(page.el("goods-status").textContent, "生成失败");
+  assert.equal(page.el("goods-lamp").className, "lamp fail");
+  assert.equal(page.el("goods-error-body").textContent, "Anthropic 返回错误（代码 429），可稍后重试。");
   assert.equal(make.textContent, "重试");
   assert.equal(page.el("goods-view").querySelectorAll(".goods-item").length, 2, "旧清单照画");
   page.el("recap-select").value = OLDER.id;
@@ -441,7 +473,7 @@ test("问清单的消息刚发出就断线：连回来再问一次，不外发�
 test("没有字幕、读不出记录：说明和按钮都藏起来，只留状态那一句；换成别的状态露回来", () => {
   const page = openRecap();
   const hidden = () => ["goods-sends", "goods-more", "goods-make"].map((id) => page.el(id).classList.contains("hidden"));
-  for (const [state, text] of [["empty", "这场没有字幕，整理不了。"], ["missing", "读不出这场的记录。"]]) {
+  for (const [state, text] of [["empty", "无字幕"], ["missing", "无法读取记录"]]) {
     page.push(goods({ state, lines: state === "empty" ? 0 : null }));
     assert.deepEqual(hidden(), [true, true, true], state);
     assert.equal(boxHidden(page), false, state);
@@ -452,30 +484,62 @@ test("没有字幕、读不出记录：说明和按钮都藏起来，只留状�
   }
 });
 
-test("整理完写一句「整理好了」：新清单才写；旧清单、直接打开写「已生成」，只成了一部分写「部分生成」", () => {
+test("生成完写「已生成」，只成了一部分写「部分生成」、清单上面写成了几段", () => {
   const page = openRecap();
   const status = () => page.el("goods-status").textContent;
-  const NEWER = over({ made_at: "2026-12-24T08:00:00" });
   page.push(goods({ list: LIST }));
-  assert.equal(status(), "已生成", "打开一场早就整理好的");
+  assert.equal(status(), "已生成", "打开一场早就生成好的");
   page.el("goods-make").click();
+  assert.equal(status(), "生成中");
   page.push(goods({ state: "working", progress: { done: 1, total: 4 }, list: LIST }));
+  assert.equal(status(), "生成中 1/4");
   page.push(goods({ list: LIST }));
-  assert.equal(status(), "已生成", "回来的还是以前那份（程序重启丢了任务，或新的不如旧的全）");
+  assert.equal(status(), "已生成");
   page.push(goods({ state: "working", progress: { done: 1, total: 4 }, list: LIST }));
   page.push(goods({ list: over({ made_at: "2026-12-24T07:00:00", parts: { done: 3, total: 4 } }) }));
   assert.equal(status(), "部分生成", "只成了一部分");
   assert.equal(page.el("goods-lamp").className, "lamp warn");
-  assert.match(page.el("goods-view").textContent, /没整理全：4 段里只成了 3 段。/);
+  assert.match(page.el("goods-view").textContent, / · 部分生成 3\/4/);
   page.push(goods({ state: "working", progress: { done: 1, total: 4 }, list: LIST }));
-  page.push(goods({ list: NEWER }));
-  assert.equal(status(), "整理好了。");
-  page.el("goods-make").click();
-  page.push(goods({ list: over({ made_at: "2026-12-24T09:00:00" }) }));
-  assert.equal(status(), "整理好了。", "点了以后中间的进度都没收到");
+  page.push(goods({ list: over({ made_at: "2026-12-24T08:00:00" }) }));
+  assert.equal(status(), "已生成");
+  assert.equal(page.el("goods-lamp").className, "lamp on");
 });
 
-test("静态页：默认藏着、标题和按钮中英都有；goods.js 在 flash.js 之前；样式不变红、不闪、长字折行、清单能选中", () => {
+test("没成功：小字一直露着；详情收着，按钮能重试的只有箭头，要先去别处处理的写「详情」，一次只露一颗；换了一种就收起", () => {
+  const page = openRecap();
+  const el = (id) => page.el("goods-" + id);
+  const shown = () => ["note", "steps", "steps-body", "error", "error-body"].filter((id) => !el(id).classList.contains("hidden"));
+  const failed = (code, http) => goods({ state: "failed", error: { code, http } });
+  page.push(goods());
+  assert.deepEqual(shown(), [], "平时都没有");
+  page.push(failed("timeout", null));
+  assert.deepEqual(shown(), ["note", "error"]);
+  assert.equal(el("make").textContent, "重试");
+  assert.equal(el("note").textContent, "重试将重新计费");
+  assert.equal(el("error").getAttribute("aria-label"), "详情：生成失败");
+  el("error").click();
+  assert.deepEqual(shown(), ["note", "error", "error-body"]);
+  assert.equal(el("error-body").textContent, "Anthropic 未在时限内回应。");
+  page.push(failed("timeout", null));
+  assert.deepEqual(shown(), ["note", "error", "error-body"], "同一种状况重画，还开着");
+  page.push(failed("refusal", null));
+  assert.deepEqual(shown(), ["note", "error"], "换了一种：收起");
+  page.push(failed("forbidden", 403));
+  assert.deepEqual(shown(), ["steps"]);
+  assert.equal(el("make").textContent, "生成");
+  assert.equal(el("steps").getAttribute("aria-label"), "详情：生成失败，需检查密钥权限");
+  page.push(goods({ state: "no_key" }));
+  assert.deepEqual(shown(), ["note", "steps"]);
+  assert.equal(el("note").textContent, "保存后字幕翻译也改用 Claude");
+  el("steps").click();
+  assert.deepEqual(shown(), ["note", "steps", "steps-body"]);
+  assert.equal(el("steps-body").children.length, 3);
+  page.push(goods({ list: LIST }));
+  assert.deepEqual(shown(), []);
+});
+
+test("静态页：默认藏着、标题和按钮中英都有；goods.js 在 flash.js 之前；样式不另外上色、不闪、长字折行、清单能选中", () => {
   const html = web("index.html");
   assert.match(html, /<div id="goods-box" class="goods-box hidden">/);
   assert.ok(html.includes('data-en="Product List">商品清单</h4>'));
@@ -485,7 +549,7 @@ test("静态页：默认藏着、标题和按钮中英都有；goods.js 在 flas
   assert.ok(html.indexOf('id="recap-view"') < html.indexOf('id="goods-box"'));
   // 说明紧跟在标题、按钮那一行下面，清单在它后面；按钮的读屏说明就是它，不指到藏着的详情
   assert.ok(html.indexOf('id="goods-make"') < html.indexOf('id="goods-sends"') && html.indexOf('id="goods-sends"') < html.indexOf('id="goods-view"'));
-  assert.ok(make.includes('aria-describedby="goods-sends"'));
+  assert.ok(make.includes('aria-describedby="goods-note goods-sends"'));
   assert.ok(!/<span id="goods-sends"[^>]*hidden/.test(html), "发给谁、要钱那句一直露着");
   assert.match(html, /<script src="\/static\/goods\.js\?v=1"><\/script>\n {2}<script src="\/static\/flash\.js/);
   const rules = web("style.css").match(/^[^\n{}]*goods-[^{}]*\{[^}]*\}/gm);
@@ -496,5 +560,8 @@ test("静态页：默认藏着、标题和按钮中英都有；goods.js 在 flas
   // 状态空着时也不许 display: none 的活动区域，后来写进去的字读屏念不出来
   assert.ok(rules.includes(".goods-view:empty { display: none; }"));
   for (const r of rules.filter((r) => r.includes("#goods-status"))) assert.ok(!/display/.test(r), r);
+  assert.deepEqual(["goods-steps", "goods-make", "goods-error"].map((id) => html.indexOf('<button id="' + id + '"')).every((at, i, all) => at > (all[i - 1] || 0)), true,
+                   "带字的详情在生成按钮左边，箭头在最右");
   assert.match(html, /<span id="goods-status" class="ln-value" role="status"><\/span>/);
+  for (const id of ["goods-note", "goods-steps-body", "goods-error-body"]) assert.match(html, new RegExp('<div id="' + id + '" class="[\\w -]*hidden"></div>'), id);
 });

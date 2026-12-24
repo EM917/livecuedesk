@@ -12,16 +12,19 @@
  * - **商品名、价格、原话、译文都是数据**：一律 textContent，不用 innerHTML。商品名和价格标 translate="no"；原话和译文只带
  *   class "i18n-data"，留给浏览器的「翻译此页」（用户决定 6，tests/translate-no.test.mjs）；
  * - **原话放在整句字幕里显示**：引用的那一段正常颜色，前后浅色。译文是整句的，这样两行对得上，人也看得到上下文；
- * - **价格标「听到的」**：每一条都带原话和时间；价格是不是这个商品的，请人对照；
- * - **只写看到的和能做的，不猜原因**（CLAUDE.md 第八条）：接口返回错误时写「代码 N」和下一步（看权限、看账单、过一会儿再点、
- *   把代码反馈给开发者）；400 带着接口自己的说明时，照抄在「技术细节：」后面，不解释；
+ * - **价格标「口播价格」**：每一条都带原话和时间；价格是不是这个商品的，请人对照；
+ * - **只写看到的和能做的，不猜原因**（CLAUDE.md 第八条）：没成功时主行只写状态，「代码 N」和下一步（看权限、看账单、稍后重试、
+ *   把代码反馈给开发者）在详情里；400 带着接口自己的说明时，照抄在「技术细节：」后面，不解释；
+ * - **要重新计费、会改掉字幕翻译的，写在小字里，一直露着**，不收进详情；
  * - **时间直接从字符串里取**：记录里就是本地钟点，不做时区换算；
- * - **不弹窗、不响、不变红**：没成功也只是一行小字。 */
+ * - **不弹窗、不响**：没成功也只是这一行的圆点和状态。 */
 
 "use strict";
 
 // 浏览器里 L/LN 是 i18n.js 定义的全局函数；node 测试里从 i18n.js 取
 if (typeof L === "undefined") { var I18N_ = require("./i18n.js"); var L = I18N_.L, LN = I18N_.LN; }
+// 同样，statusLine 在浏览器里是 detail.js 定义的
+if (typeof statusLine === "undefined") { var statusLine = require("./detail.js").statusLine; }
 
 /* 不是数、负数返回 null。 */
 function goodsCount(n) { return typeof n === "number" && isFinite(n) && n >= 0 ? Math.floor(n) : null; }
@@ -84,89 +87,75 @@ function goodsButtonLabel(msg, unsent) {
 /* 按钮该不该置灰：只有这三种能点，别的（含以后新加、这里认不出的）都不能——点下去是要花钱的。 */
 function goodsButtonOff(state) { return state !== "idle" && state !== "failed" && state !== "no_key"; }
 
-/* 这一场没有东西可整理（没有字幕、读不出记录）：按钮和它上面那句说明都藏起来，只留状态那一句。 */
+/* 这一场没有东西可生成（没有字幕、读不出记录）：按钮和它下面那句说明都藏起来，只留状态那一句。 */
 function goodsNothingToMake(state) { return state === "empty" || state === "missing"; }
 
-/* 刚刚整理好了一份新的，状态行要写一句「整理好了」。before 是这一场的上一条回包，asked 是点了整理、还没等到回包，msg 是这一条。
- * 看 made_at：程序重启丢了任务、或新的一份不如旧的全时，回来的是以前那份（working 的回包里也带着它），不能说整理好了。
- * 只成了一部分的也不写：清单上面已经写着没整理全。打开一场早就整理好的，前面没有「正在整理」，也不写。 */
-function goodsJustMade(before, asked, msg) {
-  var list = msg && msg.state === "idle" ? msg.list : null;
-  if (!list || typeof list !== "object") return false;
-  if (!asked && !(before && before.state === "working")) return false;
-  if (before && before.list && before.list.made_at === list.made_at) return false;
-  var done = list.parts ? goodsCount(list.parts.done) : null, total = list.parts ? goodsCount(list.parts.total) : null;
-  return done !== null && done === total;
-}
-
-/* 正在整理。几段是同时发的，所以写「好了几段」，不写「第几段」。还不知道分几段时不带数。 */
+/* 正在生成。几段是同时发的，1/4 是好了几段，不是第几段。还不知道分几段时不带数。 */
 function goodsProgressText(progress) {
   var total = progress && typeof progress === "object" ? goodsCount(progress.total) : null;
   var done = progress && typeof progress === "object" ? goodsCount(progress.done) : null;
-  if (!total || done === null) return L("正在整理…", "Making the list…");
-  return LN(total, "正在整理，" + total + " 段好了 " + done + " 段…",
-            "Making the list: " + done + " of 1 part done…", "Making the list: " + done + " of " + total + " parts done…");
+  if (!total || done === null) return L("生成中", "Creating…");
+  return L("生成中 " + done + "/" + total, "Creating " + done + " of " + total + "…");
 }
 
-/* 没成功的一句。status 是回应里的 HTTP 状态码，没有（没拿到回应、后端没给）是 null。 */
+/* 一种状态要写的字：text 主行；note 名称下面的小字，一直露着；lines 详情，一行一条；word 是详情按钮带不带「详情」两个字
+ *（按钮写「重试」时只给箭头，再点没用、要先去别处处理的才带字）。 */
+function goodsSays(text, note, lines, word) { return { text: text, note: note || "", lines: lines || [], word: !!word }; }
+
+/* 没成功的那一种。error.http 是回应里的 HTTP 状态码，没有（没拿到回应、后端没给）是 null。 */
 function goodsErrorText(error) {
   var code = error && typeof error === "object" ? error.code : null;
   var status = error && typeof error === "object" ? goodsCount(error.http) : null;
+  var failed = L("生成失败", "Couldn’t create list");
+  var again = L("重试将重新计费", "Retrying is billed again");
+  var chooseClaude = L("1. 在「字幕 > 翻译引擎」中选择 Claude。", "1. Choose Claude in Captions > Translation Engine.");
+  function returned(n) { return L("Anthropic 返回错误（代码 " + n + "）。", "Anthropic returned an error (code " + n + ")."); }
+  function later(n) {
+    return !n ? L("Anthropic 返回错误，可稍后重试。", "Anthropic returned an error. Try again later.")
+      : L("Anthropic 返回错误（代码 " + n + "），可稍后重试。", "Anthropic returned an error (code " + n + "). Try again later.");
+  }
   switch (code) {
     case "key_rejected":
-      if (!status) {
-        return L("Anthropic 没接受这把 API 密钥。在「字幕 > 翻译引擎」里选 Claude 重填并保存，再回来点。",
-                 "Anthropic didn’t accept the API key. Choose Claude in Captions > Translation Engine, enter the key again and save, then come back.");
-      }
-      return L("Anthropic 没接受这把 API 密钥（代码 " + status + "）。在「字幕 > 翻译引擎」里选 Claude 重填并保存，再回来点。",
-               "Anthropic didn’t accept the API key (code " + status + "). Choose Claude in Captions > Translation Engine, enter the key again and save, then come back.");
+      return goodsSays(L("密钥未被接受", "API key not accepted"), "", [
+        !status ? L("Anthropic 未接受此密钥。", "Anthropic didn’t accept this key.")
+          : L("Anthropic 未接受此密钥（代码 " + status + "）。", "Anthropic didn’t accept this key (code " + status + ")."),
+        chooseClaude, L("2. 重新输入密钥并保存。", "2. Enter the key again and save.")], true);
     case "workspace":
-      return L("Anthropic 说这把 Claude 密钥没绑工作区。在「字幕 > 翻译引擎」里选 Claude，填上工作区 ID 并保存，再回来点。",
-               "Anthropic says this Claude API key isn’t tied to a workspace. Choose Claude in Captions > Translation Engine, enter the workspace ID and save, then come back.");
+      return goodsSays(L("密钥未绑定工作区", "API key has no workspace"), "", [
+        L("Anthropic 返回：此密钥未绑定工作区。", "Anthropic says this key isn’t tied to a workspace."),
+        chooseClaude, L("2. 输入工作区 ID 并保存。", "2. Enter the workspace ID and save.")], true);
     case "forbidden":
-      return L("Anthropic 返回了错误（代码 " + (status || 403) + "）。在 Claude Console 看看这把密钥的权限，再回来点。",
-               "Anthropic returned an error (code " + (status || 403) + "). Check this key’s permissions in the Claude Console, then try again.");
+      return goodsSays(L("生成失败，需检查密钥权限", "Couldn’t create list. Check key permissions."), "", [
+        returned(status || 403),
+        L("可在 Claude Console 查看此密钥的权限。", "Check this key’s permissions in the Claude Console.")], true);
     case "no_credit":
-      return L("Anthropic 返回了错误（代码 " + (status || 402) + "）。在 Claude Console 看看账单和余额，再回来点。",
-               "Anthropic returned an error (code " + (status || 402) + "). Check billing and your balance in the Claude Console, then try again.");
+      return goodsSays(L("生成失败，需检查账单", "Couldn’t create list. Check billing."), "", [
+        returned(status || 402),
+        L("可在 Claude Console 查看账单和余额。", "Check billing and your balance in the Claude Console.")], true);
     case "rate_limited":
-      return L("Anthropic 返回了错误（代码 " + (status || 429) + "），过一会儿再点。",
-               "Anthropic returned an error (code " + (status || 429) + "). Try again in a while.");
+      return goodsSays(failed, "", [later(status || 429)]);
     case "http":
-      if (!status) {
-        return L("Anthropic 返回了错误，过一会儿再点。", "Anthropic returned an error. Try again in a while.");
-      }
-      if (typeof error.said === "string" && error.said) {
-        return L("Anthropic 返回了错误（代码 " + status + "）。技术细节：" + error.said,
-                 "Anthropic returned an error (code " + status + "). Details: " + error.said);
-      }
-      if (status >= 500) {
-        return L("Anthropic 返回了错误（代码 " + status + "），过一会儿再点。",
-                 "Anthropic returned an error (code " + status + "). Try again in a while.");
-      }
-      return L("Anthropic 返回了错误（代码 " + status + "）。把这个代码反馈给开发者。",        // 404、413 这类，等一会儿通常不会好
-               "Anthropic returned an error (code " + status + "). Report this code to the developer.");
+      var said = typeof error.said === "string" && error.said ? [L("技术细节：" + error.said, "Details: " + error.said)] : [];
+      if (!status || status >= 500) return goodsSays(failed, "", [later(status)].concat(said));
+      return goodsSays(failed, "", [returned(status)].concat(said, [        // 404、413 这类，等一会儿通常不会好
+        L("持续出现时，将代码反馈给开发者。", "If this continues, report the code to the developer.")]), true);
     case "timeout":
-      return L("等了很久，Anthropic 没有回应。可以再点一次，会重新计费。",
-               "Anthropic didn’t respond in time. You can try again. It will be billed again.");
+      return goodsSays(failed, again, [L("Anthropic 未在时限内回应。", "Anthropic didn’t respond in time.")]);
     case "offline":
       // 没连上、对方收下了请求又断开，都归这一种（app/goods_list.py ask）：后一种可能已经计费
-      return L("没连上 Anthropic，或者中途断了。看看网络，再点一次，可能会重新计费。",
-               "Couldn’t connect to Anthropic, or the connection dropped. Check your network, then try again. It may be billed again.");
+      return goodsSays(failed, L("重试可能重新计费", "Retrying may be billed again"), [
+        L("无法连接 Anthropic，或连接已中断。", "Couldn’t connect to Anthropic, or the connection dropped.")]);
     case "refusal":
-      return L("Claude 不肯整理这场的字幕。可以再点一次，会重新计费。",
-               "Claude declined to process this session’s captions. You can try again. It will be billed again.");
+      return goodsSays(failed, again, [L("Claude 拒绝处理本场字幕。", "Claude declined to process this session’s captions.")]);
     case "too_long":
-      return L("Claude 的回答太长，没写完。可以再点一次，会重新计费。",
-               "Claude’s answer was too long and ended early. You can try again. It will be billed again.");
+      return goodsSays(failed, again, [L("Claude 的回答超出长度，未完成。", "Claude’s answer was too long and ended early.")]);
     case "invalid":
-      return L("Claude 的回答用不了。可以再点一次，会重新计费。",
-               "Claude’s answer couldn’t be used. You can try again. It will be billed again.");
+      return goodsSays(failed, again, [L("Claude 的回答格式不正确。", "Claude’s answer couldn’t be used.")]);
     case "save":
-      return L("整理好了，但没存下来，关掉程序就没了。要留着就把下面的复制出来。",
-               "The list is ready but wasn’t saved, so it’s gone once you quit the app. To keep it, copy it from below.");
+      return goodsSays(L("未保存，退出程序后将丢失", "Not saved. Quitting the app discards it."), "", [
+        L("清单文件写入失败。可复制下方内容保留。", "The list file couldn’t be written. Copy the list below to keep it.")], true);
     default:                                    // 这一支可能还没发出去，不写计费
-      return L("这次没整理成。可以再点一次。", "The list wasn’t made this time. You can try again.");
+      return goodsSays(failed);
   }
 }
 
@@ -177,54 +166,64 @@ function goodsMade(list) {
   return done !== null && total !== null && done < total ? "part" : "all";
 }
 
-/* 「商品清单」那一行的圆点（tone 见 detail.js statusLine）。只管 idle：没有清单灰、做全绿、只成了一部分黄；别的状态先是灰。 */
+/* 「商品清单」那一行的圆点（tone 见 detail.js statusLine）。没有清单灰、做全绿、只成了一部分黄；没成功红，做好了没存下来黄；
+ * 读不出记录红；别的（正在生成、不能用、没配置密钥）灰。 */
 function goodsTone(msg) {
-  if (!msg || msg.state !== "idle") return "";
-  return { none: "", part: "warn", all: "on" }[goodsMade(msg.list)];
-}
-
-/* 「商品清单」那一行的状态。平时（idle）写有没有清单、做全没有；整块隐藏的演示模式是空串；刚整理好（justMade，见 goodsJustMade）写一句。 */
-function goodsStatusText(msg, justMade) {
   switch (msg && msg.state) {
-    case "idle":
-      if (justMade) return L("整理好了。", "The list is ready.");
-      switch (goodsMade(msg.list)) {
-        case "none": return L("未生成", "Not created");
-        case "part": return L("部分生成", "Partly created");
-        default: return L("已生成", "Created");
-      }
-    case "demo":
-      return "";
-    case "working": return goodsProgressText(msg.progress);
-    case "failed": return goodsErrorText(msg.error);
-    case "no_key":
-      return L("要先有 Anthropic 的 API 密钥。在「字幕 > 翻译引擎」里选 Claude 填好并保存，再回来点。保存后字幕翻译也会换成 Claude，可以再换回来。",
-               "You need an Anthropic API key first. Choose Claude in Captions > Translation Engine, enter the key and save, then come back. Saving also switches caption translation to Claude. You can switch it back.");
-    case "live": return L("正在直播，下播后才能整理。", "A stream is on. You can make the list after it ends.");
-    case "empty": return L("这场没有字幕，整理不了。", "This session has no captions, so there’s nothing to list.");
-    case "missing": return L("读不出这场的记录。", "Couldn’t read this session’s record.");
-    default: return L("现在不能整理。", "The list can’t be made right now.");
+    case "idle": return { none: "", part: "warn", all: "on" }[goodsMade(msg.list)];
+    case "failed": return msg.error && msg.error.code === "save" ? "warn" : "fail";
+    case "missing": return "fail";
+    default: return "";
   }
 }
 
-/* 清单上面几句：怎么配对的（固定，有商品才写）、什么时候整理的、只整理出一部分、只整理到哪一刻。
- * when 是 app.js 用 recapWhen 写好的日期（这里不取系统时间）。 */
+/* 「商品清单」那一行的状态、小字和详情（形状见 goodsSays）。平时（idle）写有没有清单、做全没有；整块隐藏的演示模式是空的。 */
+function goodsStatusText(msg) {
+  switch (msg && msg.state) {
+    case "idle":
+      switch (goodsMade(msg.list)) {
+        case "none": return goodsSays(L("未生成", "Not created"));
+        case "part": return goodsSays(L("部分生成", "Partly created"));
+        default: return goodsSays(L("已生成", "Created"));
+      }
+    case "demo":
+      return goodsSays("");
+    case "working": return goodsSays(goodsProgressText(msg.progress));
+    case "failed": return goodsErrorText(msg.error);
+    case "no_key":
+      return goodsSays(L("未配置密钥", "No API key"), L("保存后字幕翻译也改用 Claude", "Saving also switches caption translation to Claude"), [
+        L("1. 在「字幕 > 翻译引擎」中选择 Claude。", "1. Choose Claude in Captions > Translation Engine."),
+        L("2. 输入 Anthropic API 密钥并保存。", "2. Enter an Anthropic API key and save."),
+        L("字幕翻译可随时改回其他引擎。", "You can switch caption translation back at any time.")], true);
+    case "live": return goodsSays(L("直播中不可用", "Unavailable during a stream"));
+    case "empty": return goodsSays(L("无字幕", "No captions"));
+    case "missing": return goodsSays(L("无法读取记录", "Couldn’t read this record"));
+    default: return goodsSays(L("不可用", "Unavailable"));
+  }
+}
+
+/* 清单上面几句，每句 { text, key, lines, tone }：怎么配对的（固定，有商品才写）；什么时候生成的，只成了一部分的接在后面；
+ * 只处理到哪一刻。后两种有详情（lines），key 是详情层的键。when 是 app.js 用 recapWhen 写好的日期（这里不取系统时间）。 */
 function goodsHeadNotes(list, when) {
   var notes = [];
   if (!list || typeof list !== "object") return notes;
   if (Array.isArray(list.items) && list.items.length) {
-    notes.push(L("哪个价对哪个商品是 Claude 判断的，用之前对一下原话。",
-                 "Claude matched the prices to the products. Check them against the quotes before you use them."));
+    notes.push({ text: L("价格由 Claude 匹配，需核对原话", "Prices matched by Claude. Check them against the quotes.") });
   }
-  if (when) notes.push(L("整理时间：" + when, "Made: " + when));
-  var done = list.parts ? goodsCount(list.parts.done) : null, total = list.parts ? goodsCount(list.parts.total) : null;
-  if (done !== null && total !== null && done < total) {
-    notes.push(L("没整理全：" + total + " 段里只成了 " + done + " 段。",
-                 "This list is incomplete: " + done + " of " + total + " parts were done."));
+  var made = when ? [L("生成于 " + when, "Created " + when)] : [];
+  if (goodsMade(list) === "part") {
+    var done = goodsCount(list.parts.done), total = goodsCount(list.parts.total);
+    made.push(L("部分生成 " + done + "/" + total, "Partial, " + done + " of " + total));
+    notes.push({ text: made.join(" · "), key: "goods:partial", lines: [
+      L(total + " 段中有 " + (total - done) + " 段失败。重新生成会再次发送并计费。",
+        (total - done) + " of " + total + " parts failed. Creating the list again sends and bills for the captions again.")] });
+  } else if (made.length) {
+    notes.push({ text: made[0] });
   }
   var until = goodsClockShort(list.until);
   if (until) {
-    notes.push(L("这场太长，只整理到 " + until + "。", "This session is long, so the list only goes up to " + until + "."));
+    notes.push({ text: L("内容截至 " + until, "Covers up to " + until), tone: "warn", key: "goods:until", lines: [
+      L("场次过长，此时间之后的内容未处理。", "The session is too long. Anything after this time wasn’t processed.")] });
   }
   return notes;
 }
@@ -235,13 +234,12 @@ function goodsFootNotes(list) {
   if (!list || typeof list !== "object") return notes;
   var more = goodsCount(list.more), dropped = goodsCount(list.dropped);
   if (more) {
-    notes.push(LN(more, "还有 " + goodsNum(more) + " 个商品没列出来。",
-                  "1 more product isn’t listed.", goodsNum(more) + " more products aren’t listed."));
+    notes.push(LN(more, "另有 " + goodsNum(more) + " 个商品未显示",
+                  "1 more product not shown", goodsNum(more) + " more products not shown"));
   }
   if (dropped) {
-    notes.push(LN(dropped, "有 " + goodsNum(dropped) + " 处没核对上，没列出来。",
-                  "1 entry couldn’t be verified and isn’t shown.",
-                  goodsNum(dropped) + " entries couldn’t be verified and aren’t shown."));
+    notes.push(LN(dropped, goodsNum(dropped) + " 处未通过核对，未显示",
+                  "1 unverified entry not shown", goodsNum(dropped) + " unverified entries not shown"));
   }
   return notes;
 }
@@ -250,7 +248,7 @@ function goodsFootNotes(list) {
 function goodsItemMoreText(n) {
   n = goodsCount(n);
   if (!n) return null;
-  return LN(n, "还有 " + goodsNum(n) + " 条没列出来。", "1 more entry isn’t listed.", goodsNum(n) + " more entries aren’t listed.");
+  return LN(n, "另有 " + goodsNum(n) + " 条未显示", "1 more entry not shown", goodsNum(n) + " more entries not shown");
 }
 
 function goodsEl(doc, tag, cls, text) {
@@ -323,29 +321,48 @@ function goodsItem(doc, item) {
   var said = goodsSaid(doc, item);
   if (said) box.appendChild(said);
   goodsList(item.prices).forEach(function (p) {
-    if (p && p.price) box.appendChild(goodsFact(doc, L("听到的价格", "Price heard"), p, p.price));
+    if (p && p.price) box.appendChild(goodsFact(doc, L("口播价格", "Price heard"), p, p.price));
   });
   goodsList(item.offers).forEach(function (o) { if (o) box.appendChild(goodsFact(doc, L("优惠", "Offer"), o)); });
-  goodsList(item.claims).forEach(function (c) { if (c) box.appendChild(goodsFact(doc, L("主播的说法", "Streamer’s claim"), c)); });
+  goodsList(item.claims).forEach(function (c) { if (c) box.appendChild(goodsFact(doc, L("主播宣称", "Streamer’s claim"), c)); });
   var more = goodsItemMoreText(item.more);
   if (more) box.appendChild(goodsEl(doc, "p", "set-note goods-more", more));
   return box;
 }
 
-/* 整张清单。list 是 null（还没整理过、换了场次）时清空。 */
-function renderGoods(doc, box, list, when) {
+/* 清单上面的一句。有详情的行尾一颗箭头，详情在下面展开；tone 是句子前面的圆点。 */
+function goodsHeadNote(doc, box, note, sig, details) {
+  var row = goodsEl(doc, "div", "set-note goods-note" + (note.lines ? " note-row" : ""));
+  var text = goodsEl(doc, "span", "");
+  if (note.tone) {
+    var lamp = goodsEl(doc, "span", "lamp " + note.tone);
+    lamp.setAttribute("aria-hidden", "true");
+    text.appendChild(lamp);
+  }
+  text.appendChild(doc.createTextNode(note.text));
+  row.appendChild(text);
+  box.appendChild(row);
+  if (!note.lines) return;
+  var body = goodsEl(doc, "div", "");
+  row.appendChild(details.attach({ key: note.key, name: note.text, body: body, sig: sig }));
+  details.fill(note.key, note.lines, sig);
+  box.appendChild(body);
+}
+
+/* 整张清单。list 是 null（还没生成过、换了场次）时清空。details 是全页那一份 createDetails；换了一份清单，展开的详情收起。 */
+function renderGoods(doc, box, list, when, details) {
   goodsClear(box);
   if (!list || typeof list !== "object") return;
-  goodsHeadNotes(list, when).forEach(function (t) { box.appendChild(goodsEl(doc, "p", "set-note goods-note", t)); });
+  goodsHeadNotes(list, when).forEach(function (note) { goodsHeadNote(doc, box, note, list.made_at, details); });
   var items = goodsList(list.items).filter(function (it) { return it && typeof it === "object"; });
-  if (!items.length) box.appendChild(goodsEl(doc, "p", "set-note goods-none", L("没有整理出商品。", "No products found.")));
+  if (!items.length) box.appendChild(statusLine(doc, { cls: "goods-none", tone: "", name: L("未识别到商品", "No products found") }));
   items.forEach(function (it) { box.appendChild(goodsItem(doc, it)); });
   goodsFootNotes(list).forEach(function (t) { box.appendChild(goodsEl(doc, "p", "set-note goods-foot", t)); });
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    goodsNum, goodsClock, goodsClockShort, goodsSendsText, goodsSendsLines, goodsButtonText, goodsButtonLabel, goodsButtonOff, goodsNothingToMake, goodsJustMade,
+    goodsNum, goodsClock, goodsClockShort, goodsSendsText, goodsSendsLines, goodsButtonText, goodsButtonLabel, goodsButtonOff, goodsNothingToMake,
     goodsProgressText,
     goodsErrorText, goodsTone, goodsStatusText, goodsHeadNotes, goodsFootNotes, goodsItemMoreText, renderGoods,
   };

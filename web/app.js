@@ -227,6 +227,8 @@
   var diskSummary = document.getElementById("disk-summary");
   var diskBody = document.getElementById("disk-body");
   var diskList = document.getElementById("disk-list");
+  var diskTotal = document.getElementById("disk-total");
+  var diskTotalSize = document.getElementById("disk-total-size");
   var diskDelete = document.getElementById("disk-delete");
   // 「记录与系统」里新增的可展开行（自检、磁盘沿用原来的 #sc-head / #disk-head）
   var engineHead = document.getElementById("engine-head");
@@ -271,6 +273,11 @@
   var goodsMore = document.getElementById("goods-more");
   var goodsLamp = document.getElementById("goods-lamp");
   var goodsStatus = document.getElementById("goods-status");
+  var goodsNote = document.getElementById("goods-note");
+  var goodsSteps = document.getElementById("goods-steps");
+  var goodsStepsBody = document.getElementById("goods-steps-body");
+  var goodsError = document.getElementById("goods-error");
+  var goodsErrorBody = document.getElementById("goods-error-body");
   var goodsView = document.getElementById("goods-view");
   // 「闪购提醒」（app/pipeline_flash_remind.py 的总开关）：第三步起是闪购卡片展开区里常显的一小组（#flash-remind-card）
   var flashRemindToggle = document.getElementById("flash-remind-toggle");
@@ -4371,46 +4378,64 @@
     diskItems = Array.isArray(info.items) ? info.items : [];
     var total = 0;
     diskItems.forEach(function (it) { total += it.size || 0; });
-    diskSummary.textContent = (info.free != null ? L("剩余 " + humanSize(info.free) + " · ",
-                                                     humanSize(info.free) + " available · ") : "")
-      + L("本机模型与日志 " + humanSize(total), "Models and logs " + humanSize(total));
+    var models = humanSize(total);
+    // 合计在展开后的第一行；读不到剩余量时才写进这一行的摘要
+    diskSummary.textContent = info.free != null ? L("剩余 " + humanSize(info.free), humanSize(info.free) + " left")
+      : L("模型与日志 " + models, "Models and logs " + models);
     diskSummary.title = diskSummary.textContent;   // 摘要被截断时补全文，见 designer.md #6
-    diskList.innerHTML = "";
+    diskTotal.classList.toggle("hidden", !diskItems.length);
+    diskTotalSize.textContent = models;
     if (!diskItems.length) {
-      diskList.textContent = L("没有找到可管理的模型或日志。", "No models or logs to manage.");
+      diskNote(L("暂无可管理的项目", "No items"));
       syncDiskButton();
       return;
     }
-    // 三个词与 index.html #disk-hint 那行说明用词逐字一致
-    var ROLE = { in_use: L("正在用", "In use"), app: L("本程序", "This app"), other: L("非本程序", "Not this app") };
-    diskItems.forEach(function (it) {
-      var row = document.createElement("label");
-      row.className = "disk-item role-" + it.role;
-      var box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = it.id;
-      box.disabled = it.role === "in_use";
-      box.addEventListener("change", syncDiskButton);
-      var name = document.createElement("span");
-      name.className = "disk-name";
-      // 模型（hf/ollama）的标签是模型名，按名字标；日志两项（kind=logs）和识别音频片段（kind=evidence）
-      // 的标签是后端写的界面句子，要能换成英文——按 kind 分，不加新字段（spec §6、§17 第 6 条）
-      if (it.kind !== "logs" && it.kind !== "evidence") markName(name);
-      name.textContent = it.label;                 // textContent：模型名当数据，不当 HTML
-      var tag = document.createElement("span");
-      tag.className = "disk-role";
-      tag.textContent = ROLE[it.role] || it.role;
-      var size = document.createElement("span");
-      size.className = "disk-size";
-      size.textContent = humanSize(it.size);
-      var note = document.createElement("span");
-      note.className = "disk-note";
-      note.textContent = it.note || "";
-      row.appendChild(box); row.appendChild(name); row.appendChild(tag);
-      row.appendChild(size); row.appendChild(note);
-      diskList.appendChild(row);
+    details.keepFocus(function () {
+      diskList.innerHTML = "";
+      diskItems.forEach(function (it) { diskList.appendChild(diskRow(it)); });
     });
     syncDiskButton();
+  }
+  // 列表的位置只写一句：计算中、没有东西
+  function diskNote(text) {
+    diskList.innerHTML = "";
+    diskList.appendChild(statusLine(document, { tone: "", name: text }));
+  }
+  // 一项：勾选框、名称、大小（正在用的多一个标签），下面一句小字；整块是 <label>，点哪都勾得上。
+  // 审计日志和识别音频片段（it.detail）行尾有箭头，放在 <label> 外面，点它不勾选
+  function diskRow(it) {
+    var row = document.createElement("div");
+    row.className = "disk-item role-" + it.role;
+    var pick = document.createElement("label");
+    pick.className = "disk-pick";
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = it.id;
+    box.disabled = it.role === "in_use";
+    box.addEventListener("change", syncDiskButton);
+    pick.appendChild(box);
+    function put(cls, text) {
+      var el = document.createElement("span");
+      el.className = cls;
+      el.textContent = text;                       // textContent：模型名当数据，不当 HTML
+      pick.appendChild(el);
+      return el;
+    }
+    var name = put("disk-name", it.label);
+    // 模型（hf/ollama）的标签是模型名，按名字标；日志两项（kind=logs）和识别音频片段（kind=evidence）
+    // 的标签是后端写的界面句子，要能换成英文——按 kind 分，不加新字段（spec §6、§17 第 6 条）
+    if (it.kind !== "logs" && it.kind !== "evidence") markName(name);
+    if (it.role === "in_use") put("disk-role", L("使用中", "In use"));
+    put("disk-size", humanSize(it.size));
+    put("disk-note", it.note || "");
+    row.appendChild(pick);
+    if (it.detail && it.detail.length) {
+      var body = document.createElement("div");
+      row.appendChild(details.attach({ key: "disk:" + it.id, name: it.label, body: body }));
+      details.fill("disk:" + it.id, it.detail);
+      row.appendChild(body);
+    }
+    return row;
   }
 
   function diskSelected() {
@@ -4438,7 +4463,8 @@
       var open = diskBody.classList.contains("hidden");
       setRowOpen(diskHead, diskBody, open);
       if (open) {
-        diskList.textContent = L("正在统计…", "Calculating…");
+        diskTotal.classList.add("hidden");
+        diskNote(L("计算中", "Calculating…"));
         send({ type: "disk_inventory" });
       }
     });
@@ -4449,7 +4475,9 @@
       if (!ids.length) return;
       var lines = diskItems.filter(function (it) { return ids.indexOf(it.id) !== -1; })
         .map(function (it) {
-          return L("· " + it.label + "（" + humanSize(it.size) + "）", "· " + it.label + " (" + humanSize(it.size) + ")");
+          var size = humanSize(it.size);
+          if (it.count) size = L(it.count + "，" + size, it.count + ", " + size);      // 几个文件、含不含本场：删之前要看到
+          return L("· " + it.label + "（" + size + "）", "· " + it.label + " (" + size + ")");
         });
       if (!window.confirm(L("确定删除以下内容？删了就没有了。\n\n", "Delete these items? This can’t be undone.\n\n") +
                           lines.join("\n"))) return;
@@ -6632,13 +6660,21 @@
     goodsBusy = goodsUnsent = false;
     if (!goodsBox) return;
     goodsBox.classList.add("hidden");
-    setGoodsStatus("", "");
-    renderGoods(document, goodsView, null, null);
+    setGoodsStatus(goodsSays(""), "");
+    renderGoods(document, goodsView, null, null, details);
   }
   if (goodsMore) details.attach({ key: "goods:sends", btn: goodsMore, body: document.getElementById("goods-detail") });
-  function setGoodsStatus(text, tone) {
+  // 那一行的圆点、状态、小字和没成功时的详情（goods.js goodsSays 的形状）。sig 是哪一种状况，换了一种，展开着的就收起。
+  // 详情按钮有两颗，一次只露一颗：带字的在生成按钮左边（先去别处处理），只有箭头的在最右（再点一次就行）
+  function setGoodsStatus(says, tone, sig) {
     goodsLamp.className = "lamp" + (tone ? " " + tone : "");
-    if (goodsStatus.textContent !== text) goodsStatus.textContent = text;      // 一样的字不重写：读屏会再念一遍
+    if (goodsStatus.textContent !== says.text) goodsStatus.textContent = says.text;      // 一样的字不重写：读屏会再念一遍
+    goodsNote.textContent = says.note;
+    goodsNote.classList.toggle("hidden", !says.note);
+    details.attach({ key: "goods:steps", btn: goodsSteps, body: goodsStepsBody, name: says.text, sig: sig });
+    details.attach({ key: "goods:error", btn: goodsError, body: goodsErrorBody, name: says.text, sig: sig });
+    details.fill("goods:steps", says.word ? says.lines : [], sig);
+    details.fill("goods:error", says.word ? [] : says.lines, sig);
   }
   function paintGoodsButton() {
     if (!goodsMake) return;
@@ -6663,7 +6699,6 @@
   }
   function applyGoods(msg) {
     if (!goodsBox || !wantedGoodsId || msg.asked !== wantedGoodsId) return;
-    var justMade = goodsJustMade(goodsNow, goodsBusy, msg);
     goodsNow = msg;
     goodsBusy = goodsUnsent = false;
     var demo = msg.state === "demo";
@@ -6672,8 +6707,10 @@
     details.fill("goods:sends", nothing ? [] : goodsSendsLines(msg.lines, !!list));     // 没东西可生成时箭头和详情也藏起来
     goodsSends.classList.toggle("hidden", nothing);
     goodsMake.classList.toggle("hidden", nothing);
-    setGoodsStatus(goodsStatusText(msg, justMade), goodsTone(msg));
-    renderGoods(document, goodsView, list, list ? recapWhen(list.made_at, Date.now()) : null);
+    setGoodsStatus(goodsStatusText(msg), goodsTone(msg), msg.state === "failed" && msg.error ? msg.error.code : msg.state);
+    details.keepFocus(function () {
+      renderGoods(document, goodsView, list, list ? recapWhen(list.made_at, Date.now()) : null, details);
+    });
     paintGoodsButton();
     goodsBox.classList.toggle("hidden", demo);
   }
@@ -6682,8 +6719,8 @@
       if (!wantedGoodsId || goodsBusy) return;
       goodsBusy = send({ type: "goods_make", id: wantedGoodsId });      // 发出去了就置灰等回包；发不出去不置灰，可以再点
       goodsUnsent = !goodsBusy;
-      setGoodsStatus(goodsBusy ? goodsProgressText(null)
-        : L("程序未连接，操作未执行", "App not connected. Nothing was done."), goodsBusy ? "" : "warn");
+      setGoodsStatus(goodsSays(goodsBusy ? goodsProgressText(null)
+        : L("程序未连接，操作未执行", "App not connected. Nothing was done.")), goodsBusy ? "" : "warn");
       paintGoodsButton();
     });
   }

@@ -208,12 +208,12 @@ def _inventory(tmp_path):
                                active_ollama="hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M")
 
 
-NOTES_ZH = {("hf", "in_use"): "本场正在用的语音模型",
-            ("hf", "app"): "语音模型，删了下次识别时自动重新下载",
-            ("hf", "other"): "不是本程序下载的，可能是别的工具在用",
-            ("ollama", "in_use"): "当前翻译引擎正在用",
-            ("ollama", "app"): "翻译模型，删了下次选用时自动重新拉取",
-            ("ollama", "other"): "不是本程序使用的模型（引擎对比或别的工具留下的）"}
+NOTES_ZH = {("hf", "in_use"): "语音模型",
+            ("hf", "app"): "语音模型，需要时自动重新下载",
+            ("hf", "other"): "可能由其他工具使用",
+            ("ollama", "in_use"): "翻译模型",
+            ("ollama", "app"): "翻译模型，需要时自动重新下载",
+            ("ollama", "other"): "可能由其他工具使用"}
 
 
 def test_the_disk_inventory_is_unchanged_in_chinese(tmp_path):
@@ -224,10 +224,11 @@ def test_the_disk_inventory_is_unchanged_in_chinese(tmp_path):
             assert it["note"] == NOTES_ZH[(it["kind"], it["role"])]
     assert {(it["kind"], it["role"]) for it in items if it["kind"] != "logs"} == set(NOTES_ZH)
     old, every = by_id["logs:old"], by_id["logs:all"]
-    assert old["label"] == "30 天前的审计日志（2 个文件）"
-    assert old["note"] == "里面有违禁词证据，确定不要了再删"
-    assert every["label"] == "全部审计日志（3 个文件，不含本场）"
-    assert every["note"] == "里面有违禁词证据，确定不要了再删"
+    assert old["label"] == "30 天前的审计日志"
+    assert (old["count"], old["detail"]) == ("2 个文件", ["2 个文件"])
+    assert every["label"] == "全部审计日志"
+    assert (every["count"], every["detail"]) == ("3 个文件，不含本场", ["3 个文件，不含本场"])
+    assert old["note"] == every["note"] == "含违禁词证据，删除后无法恢复"
     # 发给页面的 JSON（disk.items）与把每个值换成普通 str 之后逐字节相同
     plain = [{k: str(v) if isinstance(v, str) else v for k, v in it.items()} for it in items]
     assert json.dumps(items, ensure_ascii=False) == json.dumps(plain, ensure_ascii=False)
@@ -238,8 +239,11 @@ def test_the_disk_inventory_reads_in_english(tmp_path):
     for it in items:
         assert no_cjk(it["note"]) and no_cjk(it["label"]), it
     by_id = {it["id"]: it for it in items}
-    assert by_id["logs:old"]["label"] == "Audit logs older than 30 days (2 files)"
-    assert by_id["logs:all"]["label"] == "All audit logs (3 files, not including this session)"
+    old, every = by_id["logs:old"], by_id["logs:all"]
+    assert (old["label"], old["count"], old["detail"]) == ("Audit logs older than 30 days", "2 files", ["2 files"])
+    assert (every["label"], every["count"], every["detail"]) == (
+        "All audit logs", "3 files, not including this session", ["3 files, not including this session"])
+    assert every["note"] == "Contains banned-term evidence. Deleting can’t be undone."
     # hf / ollama 的 label 是模型名（数据），不包 L()
     assert by_id["hf:models--someone--other-model"]["label"] == "someone/other-model"
     assert by_id["ollama:llama3:8b"]["label"] == "llama3:8b"
@@ -251,11 +255,8 @@ def test_one_log_file_is_singular_in_english(tmp_path):
     logs.mkdir()
     (logs / "session-20200101-000000.jsonl").write_text("{}\n", encoding="utf-8")
     items = diskspace.inventory(hf_dir=tmp_path / "none", log_dir=logs)
-    assert [it["label"] for it in items] == ["30 天前的审计日志（1 个文件）",
-                                           "全部审计日志（1 个文件，不含本场）"]
-    assert [en(it["label"]) for it in items] == [
-        "Audit logs older than 30 days (1 file)",
-        "All audit logs (1 file, not including this session)"]
+    assert [it["count"] for it in items] == ["1 个文件", "1 个文件，不含本场"]
+    assert [en(it["count"]) for it in items] == ["1 file", "1 file, not including this session"]
 
 
 def test_disk_delete_failures_read_in_both_languages(tmp_path, monkeypatch):

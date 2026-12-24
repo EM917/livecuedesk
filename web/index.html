@@ -700,8 +700,14 @@
                     <span id="goods-lamp" class="lamp" aria-hidden="true"></span>
                     <h4 class="ln-name goods-title" data-en="Product List">商品清单</h4>
                     <span id="goods-status" class="ln-value" role="status"></span>
-                    <button id="goods-make" class="btn small" type="button" aria-describedby="goods-sends" aria-label="生成商品清单" data-en-aria-label="Create Product List" data-en="Create">生成</button>
+                    <button id="goods-steps" class="btn small dtl-btn dtl-word hidden" type="button" aria-expanded="false" aria-controls="goods-steps-body" data-en="Details">详情</button>
+                    <button id="goods-make" class="btn small" type="button" aria-describedby="goods-note goods-sends" aria-label="生成商品清单" data-en-aria-label="Create Product List" data-en="Create">生成</button>
+                    <button id="goods-error" class="dtl-btn hidden" type="button" aria-expanded="false" aria-controls="goods-error-body" aria-label="详情：生成失败" data-en-aria-label="Details: Couldn’t create list"></button>
                   </div>
+                  <!-- 小字（要重新计费、会改掉字幕翻译）一直露着；没成功的详情由 app.js setGoodsStatus 填，两颗按钮一次只露一颗。都在 role="status" 外面 -->
+                  <div id="goods-note" class="ln-note hidden"></div>
+                  <div id="goods-steps-body" class="dtl-body hidden"></div>
+                  <div id="goods-error-body" class="dtl-body hidden"></div>
                   <div class="ln-note note-row">
                     <span id="goods-sends" data-en="Creating it sends original captions to Anthropic, billed by usage">生成时将字幕原文发送至 Anthropic，按用量计费</span>
                     <button id="goods-more" class="dtl-btn hidden" type="button" aria-expanded="false" aria-controls="goods-detail" aria-label="详情：商品清单" data-en-aria-label="Details: Product List"></button>
@@ -730,10 +736,11 @@
               <span id="disk-toggle" class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <div id="disk-body" class="disk-body set-body hidden">
+              <div id="disk-total" class="ln disk-total hidden">
+                <div class="ln-head"><span class="ln-name" data-en="Models and logs">模型与日志</span><span id="disk-total-size" class="ln-value"></span></div>
+              </div>
               <div id="disk-list" class="disk-list"></div>
               <div class="disk-foot">
-                <span id="disk-hint" class="disk-hint"
-                      data-en="Items marked In use can’t be deleted. Models marked This app download again when needed. Items marked Not this app may be used by other tools, so check before deleting.">标「正在用」的删不掉；标「本程序」的模型删了会在下次需要时自动重下；标「非本程序」的可能是别的工具在用，删前自己确认。</span>
                 <button id="disk-delete" class="btn small danger" disabled data-en="Delete Selected">删除所选</button>
               </div>
             </div>

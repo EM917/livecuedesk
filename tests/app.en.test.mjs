@@ -257,14 +257,14 @@ test("查漏本身不瞎：app.js 写出的中文文字、写过的属性（哪�
   const staticTitle = page.el("clear-btn").title;               // index.html 的中文初值（英文归 data-en-title）
   assert.match(staticTitle, CJK, "index.html 改了 #clear-btn 的 title，换一个有中文 title 的元素");
   const row = page.document.createElement("div");
-  row.appendChild(page.document.createTextNode("正在统计…"));
+  row.appendChild(page.document.createTextNode("计算中"));
   page.el("disk-list").appendChild(row);
   page.el("engine-key").placeholder = "粘贴 API 密钥";               // 与 index.html 的初值相同，照样要报
   page.confirms.push("确定删除以下内容？");
   page.document.title = "有新版本";
   assert.deepEqual(leftoverChinese(page).sort(), [
     "confirm: 确定删除以下内容？",
-    "div#disk-list > div: 正在统计…",
+    "div#disk-list > div: 计算中",
     "document.title: 有新版本",
     "input#engine-key @placeholder: 粘贴 API 密钥",
   ]);
@@ -654,12 +654,13 @@ test("弹幕状态的后端说明整句写进去，截断交给 CSS（spec §11 
 test("英文页：磁盘列表、删除按钮的单复数、删除确认框", () => {
   const page = runDesktop();
   hello(page);
-  assert.equal(page.el("disk-summary").textContent, "50.0 GB available · Models and logs 9.0 GB");
+  assert.equal(page.el("disk-summary").textContent, "50.0 GB left");
   const roles = page.el("disk-list").querySelectorAll(".disk-role").map((n) => n.textContent);
-  assert.deepEqual(roles, ["This app", "Not this app", "In use"]);
+  assert.deepEqual(roles, ["In use"], "只有正在用的带标签");
+  assert.deepEqual([page.el("disk-total-size").textContent, page.el("disk-total").classList.contains("hidden")], ["9.0 GB", false]);
   const del = page.el("disk-delete");
   assert.equal(del.textContent, "Delete Selected");
-  const boxes = page.el("disk-list").querySelectorAll(".disk-item").map((row) => row.children[0]);
+  const boxes = page.el("disk-list").querySelectorAll(".disk-item").map((row) => row.children[0].children[0]);
   boxes[0].checked = true;
   boxes[0].fire("change");
   assert.equal(del.textContent, "Delete 1 Item (3.0 GB)");
@@ -676,7 +677,7 @@ test("英文页：磁盘列表、删除按钮的单复数、删除确认框", ()
   assert.equal(page.el("disk-list").textContent, "Calculating…");
   page.push({ type: "disk", free: null, items: [] });
   assert.deepEqual([page.el("disk-summary").textContent, page.el("disk-list").textContent],
-                   ["Models and logs 1 KB", "No models or logs to manage."]);
+                   ["Models and logs 1 KB", "No items"]);
   assert.deepEqual(leftoverChinese(page), []);
 });
 

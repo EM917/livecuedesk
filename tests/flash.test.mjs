@@ -206,7 +206,7 @@ test("「闪购助手」那一行：检查中、未运行、无法读取、无�
   assert.deepEqual(F.flashChip(frozen, 0), { tone: "attn", text: "需处理" });
   assert.equal(F.flashButtonState(frozen, 0).attn, true);
   assert.deepEqual(lines(calm({ alerts: [] })), ["闪购助手：运行中"], "正常：只有绿灯这一行");
-  assert.deepEqual(lines(st({ attention: [], products: [], alerts: [] })), ["闪购助手：运行中", "商品列表里还没有商品。"]);
+  assert.deepEqual(lines(st({ attention: [], products: [], alerts: [] })), ["闪购助手：运行中", "商品：无"]);
 });
 
 test("各行先后：闪购助手（陈旧、暂停、待确认写在这一行）→ 页面 → 卡住 → 认不出的提醒代码 → 只是说明现状的；没看过的记录不另写一行", () => {
@@ -451,7 +451,10 @@ test("整张浮层：胶囊、几行状态、摘要、商品行、记录、版�
   assert.equal(els.state.textContent, "需处理");
   assert.equal(els.state.getAttribute("data-tone"), "attn");
   assert.deepEqual(helperOf(els), { shown: true, value: "运行中", tone: "on", sub: "", detail: [], open: false });
-  assert.deepEqual(els.detail.children.map(rowOf), [{ name: "已停止的商品", value: "1 个 · 超过 1 分钟", tone: "warn", detail: "", open: null }]);
+  assert.deepEqual(els.detail.children.map(rowOf), [
+    { name: "已停止的商品", value: "1 个 · 超过 1 分钟", tone: "warn", detail: "", open: null },
+    { name: "控制功能", value: "需要更新", tone: "warn", open: false,        // 样例的版本是 0.7.2
+      detail: "从这里开始、停止闪购，需要闪购助手 0.8.0 或更高版本。\n更新前，在专用 Chrome 的闪购面板中操作。" }]);
   assert.ok(visible(els.summary) && els.summary.textContent.startsWith("共 9 个商品："));
   const rows = els.products.children;
   assert.equal(rows.length, 9);
@@ -628,13 +631,13 @@ test("T3 批准句：页面在加载、要登录、有验证码时照写；暂�
   assert.deepEqual(both, ["闪购助手：待确认", "待批准：2 项"]);
 });
 
-test("T3 截止句：今天、今晚（过了午夜）、别的日子（日期）", () => {
+test("T3 截止句：今天、明天（过了午夜到 06:00）、别的日子（日期）", () => {
   const line = (cutoff_ms, now = T3_NOW) => F.flashLineText(F.flashCutoffLine(t3calm({ running: true, cutoff_ms }), now));
   assert.equal(line(at(18, 23, 30)), "截止时间：今天 23:30");
-  assert.equal(line(at(19, 1, 30)), "截止时间：今晚 01:30（过了午夜）");
+  assert.equal(line(at(19, 1, 30)), "截止时间：明天 01:30");
   assert.equal(line(at(19, 23, 30)), "截止时间：2026 年 11 月 19 日 23:30");
-  assert.equal(line(at(19, 7, 5)), "截止时间：2026 年 11 月 19 日 07:05");      // 06:00 以后不算今晚
-  assert.equal(line(at(20, 1, 30)), "截止时间：2026 年 11 月 20 日 01:30");      // 超过 24 小时不算今晚
+  assert.equal(line(at(19, 7, 5)), "截止时间：2026 年 11 月 19 日 07:05");      // 06:00 以后写日期
+  assert.equal(line(at(20, 1, 30)), "截止时间：2026 年 11 月 20 日 01:30");      // 超过 24 小时写日期
   const today = F.flashCutoffLine(t3calm({ running: true, cutoff_ms: at(18, 23, 30) }), T3_NOW);
   assert.deepEqual([today.attn, today.plain], [false, true]);
   assert.equal(F.flashCutoffDay(at(19, 1, 30), T3_NOW).kind, "tonight");
@@ -660,7 +663,7 @@ test("T3 截止句：cutoff_ms 不是数、now 缺失或不是数、陈旧、连
   assert.ok(!/Date\.now\(|new Date\(\)/.test(F.flashCutoffDay.toString() + F.flashCutoffLine.toString() + F.flashApprovalsLine.toString()));
 });
 
-test("T3 顺序：批准那一行在要处理的几行之后、「正在开始」之前；截止时间永远最后；批准在等时不写「还没有商品」", () => {
+test("T3 顺序：批准那一行在要处理的几行之后、「商品后台　刷新中」之前；截止时间永远最后；批准在等时不写「商品　无」", () => {
   const state = t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30), alerts: [] });
   const out = t3lines(state, { now: T3_NOW }, 3).map(F.flashLineText);
   assert.deepEqual(out, ["闪购助手：运行中", "待批准：2 项", "截止时间：今天 23:30"], "没看过的记录（3 条）不另写一行");
@@ -668,12 +671,12 @@ test("T3 顺序：批准那一行在要处理的几行之后、「正在开始�
   assert.deepEqual(t3lines(stuck).map(F.flashLineText), ["闪购助手：运行中", "已停止的商品：超过 1 分钟", "待批准：2 项"]);
   const started = t3calm({ approvals_pending: 2, control: { action: "start", phase: "waiting" } });
   const o2 = t3lines(started).map(F.flashLineText);
-  assert.deepEqual(o2, ["闪购助手：正在开始…", "待批准：2 项", F.flashStartingText("start")]);
+  assert.deepEqual(o2, ["闪购助手：正在开始…", "待批准：2 项", "商品后台：刷新中"]);
   const empty = t3calm({ products: [], products_total: 0, approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) });
   const o3 = t3lines(empty).map(F.flashLineText);
   assert.deepEqual(o3, ["闪购助手：运行中", "待批准：2 项", "截止时间：今天 23:30"]);
   const none = t3calm({ products: [], products_total: 0, running: true, cutoff_ms: at(18, 23, 30) });
-  assert.deepEqual(t3lines(none).map(F.flashLineText), ["闪购助手：运行中", "商品列表里还没有商品。", "截止时间：今天 23:30"]);
+  assert.deepEqual(t3lines(none).map(F.flashLineText), ["闪购助手：运行中", "商品：无", "截止时间：今天 23:30"]);
 });
 
 test("T3 字段缺失、0、null 时行表和以前逐字一样", () => {

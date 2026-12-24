@@ -88,7 +88,7 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 第 n 轮	Round {n}	cycle | loop	循环闪购的轮次
 两轮之间	Between rounds		同上
 继续	Resume	Pause	闪购浮层顶部按钮；开始、停止同顶栏
-再点一次开始	Click Again to Start	Start? | Click again to confirm	闪购开始按钮的二次确认态，和 Clear? 分开写
+确认开始	Confirm Start	Start? | Click Again to Start	闪购开始按钮的二次确认态，和 Clear? 分开写
 控制密钥	control key	control token | secret	闪购的 control-token 文件；密钥不叫 token
 不续开	not renewed	excluded	闪购说了故意不续开某个商品
 序号	#12	No. 12 | Position 12 | Card 12	商品卡片左边的序号，只写数，两种语言一样

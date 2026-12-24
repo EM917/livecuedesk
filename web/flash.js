@@ -372,17 +372,17 @@ function flashApprovalsLine(st) {
 }
 
 /* 截止的那一刻（毫秒）按本机日历说成哪一天，now 必须传进来（这里不取系统时间）：
- * 同一个日历日 → 今天；不同日、钟点早于 06:00、且不超过 24 小时 → 今晚（过了午夜）；其余 → 日期。
+ * 同一个日历日 → 今天；不同日、钟点早于 06:00、且不超过 24 小时 → 明天（kind 是 tonight：过了午夜的今晚）；其余 → 日期。
  * 钟点是用户按分钟设的设定值，写 HH:MM（不是事件时刻，所以和别处的 HH:MM:SS 不同）。返回 {kind, text}，text 含钟点 */
 function flashCutoffDay(cutoffMs, now) {
   var at = new Date(cutoffMs);
   var cur = new Date(now);
   var clock = flashPad2(at.getHours()) + ":" + flashPad2(at.getMinutes());
   var sameDay = at.getFullYear() === cur.getFullYear() && at.getMonth() === cur.getMonth() && at.getDate() === cur.getDate();
-  if (sameDay) return { kind: "today", text: L("今天 ", "today ") + clock };
+  if (sameDay) return { kind: "today", text: L("今天 ", "Today ") + clock };
   var ahead = cutoffMs - now;
   if (at.getHours() < 6 && ahead >= 0 && ahead < 24 * 3600 * 1000) {
-    return { kind: "tonight", text: L("今晚 " + clock + "（过了午夜）", "tonight " + clock + " (after midnight)") };
+    return { kind: "tonight", text: L("明天 ", "Tomorrow ") + clock };
   }
   var y = at.getFullYear(), mo = at.getMonth(), d = at.getDate();
   return { kind: "date", text: L(y + " 年 " + FLASH_MONTHS[mo][0] + " " + d + " 日 " + clock,
@@ -422,20 +422,33 @@ function flashLastStopDetail(st) {
   return [L("上次停止：" + clock + "（非手动停止）", "Last stopped at " + clock + " (not stopped manually)")];
 }
 
-/* 「闪购助手」那一行：总有、只有一行。先后（取第一个）：未运行、无响应、无法读取、检查中；已暂停、待确认；状态未更新；
+/* 找不到闪购助手装在哪时的两步。接在别的步骤后面时，编号从 after 往下排 */
+function flashNotFoundSteps(after) {
+  var n = after || 0;
+  return [L((n + 1) + ". 将闪购助手拖入「应用程序」。", (n + 1) + ". Drag Flash Sale Helper to Applications."),
+          L((n + 2) + ". 收起这一栏，再重新展开。", (n + 2) + ". Close this section, then open it again.")];
+}
+
+/* 「闪购助手」那一行：总有、只有一行。先后（取第一个）：未找到、未运行、无响应、无法读取、检查中；已暂停、待确认；状态未更新；
  * 正在停止…、正在继续…、正在开始…；未开始；运行中。形状见 flashLines，另有 sub（名称下面的小字） */
 function flashHelperLine(st, ui) {
   function row(sig, tone, text, more) {
     return Object.assign({ kind: "helper", sig: sig, name: flashHelperName(), text: text, tone: tone, attn: tone === "warn" }, more);
   }
   // 连不上 = 连接被拒，9334 上没人在听：契约里这就是闪购助手没开，不变色
-  if (st.conn === "unreachable") return row("down", "", L("未运行", "Not running"));
+  // 后端没找到它装在哪（app_found 是 false）时这里没有「打开」：换成「未找到」，详情写怎么让「打开」出来（打开这一栏时后端会再找一次）
+  var lost = st.app_found === false;
+  if (st.conn === "unreachable") {
+    return lost ? row("not_found", "", L("未找到", "Not found"), { detail: flashNotFoundSteps() })
+                : row("down", "", L("未运行", "Not running"));
+  }
   // 9334 上有东西但没拿到能用的回话：要人看。no_answer（后端 why）是连得上、2 秒内没回完——闪购助手卡住时就是这样，
   // 只写看到的，不说它卡住了、也不说它没在运行
   if (st.conn === "bad_response") {
     var steps = [L("1. 等待几秒，查看状态是否恢复。", "1. Wait a few seconds and check the status."),
                  L("2. 仍未恢复时，在专用 Chrome 中按 ⌘Q 退出。", "2. If it hasn’t recovered, press ⌘Q in the dedicated Chrome."),
                  L("3. 点「打开」。", "3. Click Open.")];
+    if (lost) steps = steps.concat(flashNotFoundSteps(steps.length));
     return st.why === "no_answer" ? row("no_answer", "warn", L("无响应", "Not responding"), { detail: steps })
                                   : row("bad_response", "warn", L("无法读取", "Can’t read"), { detail: steps });
   }
@@ -460,9 +473,9 @@ function flashHelperLine(st, ui) {
 
 /* 闪购那一格从上到下的几行：[{kind, name, text, code, tone, attn, sub, detail, sig, plain}]。name 是这一行的名称，text 是状态词或数值；
  * code 是要原样显示的代码（放进 translate="no"），接在 text 后面；attn 表示要人处理（黄灯），否则 tone 是 "on"（绿）或 ""（灰）；
- * detail 是点行尾箭头才展开的几行；sig 变了就收起；没有 name 的是一句普通小字。
- * 第一行总是「闪购助手」（flashHelperLine）。后面先排要处理的（状态更新、商品后台、已停止的商品、认不出的提醒代码、待批准），
- * 再排只是说明现状的（页面正在打开……），截止时间永远最后。没看过的问题记录不在这里另写一行：「最近记录」里列着。
+ * detail 是点行尾箭头才展开的几行；sig 变了就收起。
+ * 第一行总是「闪购助手」（flashHelperLine）。后面先排要处理的（状态更新、商品后台、已停止的商品、控制功能、认不出的提醒代码、待批准），
+ * 再排只是说明现状的（页面刷新中、加载中……），截止时间永远最后。「控制功能　需要更新」只是黄灯，不算要人处理（attn 不带）。没看过的问题记录不在这里另写一行：「最近记录」里列着。
  * ui：{gated, now}，gated 同 flashControlView（发布闸关着时没有「继续」，点了不批准的暂停指到闪购助手的面板上点）。
  * 开始、继续被接受、等生效的那段时间（flashStarting，最多 30 秒，用户 10-27 定）：POST /start 先刷新页面，
  * 这时页面会短暂报加载中、出错，列表回来之前不在 Buy now 上，updated_at 也会停下。这几种（同后端
@@ -496,22 +509,34 @@ function flashLines(st, unread, ui) {
     lines.push({ kind: "stuck", attn: true, name: L("已停止的商品", "Stopped products"),
                  text: stuck > 0 ? L(stuck + " 个 · 超过 1 分钟", stuck + " · Over 1 min") : L("超过 1 分钟", "Over 1 min") });
   }
+  if (flashControlTooOld(st)) lines.push(flashTooOldLine(!!(ui && ui.gated)));
   attention.forEach(function (code) {               // 后端以后加的提醒代码：原样显示，不丢
     if (FLASH_ATTN_ORDER.indexOf(code) < 0) lines.push({ kind: "other", attn: true, name: flashAttnText(), text: "", code: flashCode(code) });
   });
   var approvalsLine = flashApprovalsLine(st);
   if (approvalsLine) lines.push(approvalsLine);
-  if (quiet) lines.push({ text: flashStartingText(st.control.action), attn: false });
+  var starting = quiet ? flashStartingLine(st.control.action) : null;
+  if (starting) lines.push(starting);
   lines = lines.concat(info);
-  // 列表是空的：别的都没话说时才写。第一行（闪购助手）不算话，除非它自己就在说停着、没开始
+  // 列表是空的：别的都没话说时才写。第一行（闪购助手）不算话，除非它自己就在说停着、没开始；「控制功能」那一行也不算。
+  // 开始、继续在等生效时（quiet）也不写
   var products = Array.isArray(st.products) ? st.products : [];
   var says = helper.attn || (helper.sig === "idle" && flashCode(st.paused_reason) === "not_started");
-  if (lines.length === 1 && !says && page === "ok" && !products.length) {
-    lines.push({ text: L("商品列表里还没有商品。", "No products in the list yet."), attn: false });
+  var silent = !quiet && lines.every(function (line) { return line === helper || line.kind === "controls"; });
+  if (silent && !says && page === "ok" && !products.length) {
+    lines.push({ kind: "empty", attn: false, plain: true, name: L("商品", "Products"), text: L("无", "None") });
   }
   var cutoffLine = flashCutoffLine(st, ui && ui.now);
   if (cutoffLine) lines.push(cutoffLine);
   return lines;
+}
+
+/* 版本太旧、不能从这里控制时的那一行（黄灯）。gated：发布闸关着，本来就只有停止 */
+function flashTooOldLine(gated) {
+  return { kind: "controls", attn: false, tone: "warn", name: L("控制功能", "Controls"), text: L("需要更新", "Update required"), detail: [
+    gated ? L("从这里停止闪购，需要闪购助手 0.8.0 或更高版本。", "Stop requires Flash Sale Helper 0.8.0 or later.")
+          : L("从这里开始、停止闪购，需要闪购助手 0.8.0 或更高版本。", "Start and Stop require Flash Sale Helper 0.8.0 or later."),
+    L("更新前，在专用 Chrome 的闪购面板中操作。", "Until then, use the Flash Sale panel in the dedicated Chrome.")] };
 }
 
 /* 「商品后台」那一行；认不出的代码原样显示 */
@@ -713,7 +738,7 @@ function flashVersionOlder(a, b) {
   return false;
 }
 
-/* 版本认得出、而且比 0.8.0 旧：那一排只留「打开闪购助手」。认不出的照常出按钮（回来 404 / 405 是 no_control） */
+/* 版本认得出、而且比 0.8.0 旧：那一排只留「打开闪购助手」，上面另写一行「控制功能　需要更新」（flashTooOldLine）。认不出的照常出按钮（回来 404 / 405 是 no_control） */
 function flashControlTooOld(st) {
   var v = flashVersionParts(st && st.app_version);
   return !!v && flashVersionOlder(v, FLASH_CONTROL_SINCE);
@@ -746,10 +771,10 @@ function flashStarting(st) {
   return !!c && typeof c === "object" && c.phase === "waiting" && (c.action === "start" || c.action === "resume");
 }
 
-/* 过渡时的主句：开始会先刷新页面（契约），继续不说在刷新页面（契约没说，不猜；要给继续也写「在刷新页面」，要先问用户） */
-function flashStartingText(action) {
-  return action === "resume" ? L("正在继续…", "Resuming…")
-                             : L("正在开始…（闪购在刷新页面）", "Starting… (Flash Sale is reloading the page)");
+/* 过渡时「商品后台」那一行：开始会先刷新页面（契约）。继续没有这一行（null）：契约没说它刷新页面，不猜；
+ * 「正在继续…」第一行和按钮上已经写着 */
+function flashStartingLine(action) {
+  return action === "resume" ? null : { kind: "reload", attn: false, name: flashPageName(), text: L("刷新中", "Reloading…") };
 }
 
 /* 闪购助手接受了、等它生效时按下的那颗按钮上的字 */
@@ -759,88 +784,86 @@ function flashWaitingText(action) {
   return L("正在开始…", "Starting…");
 }
 
-/* 停止在后端等着再试时，按钮旁边那句（#flash-ctl-note）。连不上、读不出时那一排一颗按钮都不出，这句照样写 */
+/* 停止那一排下面的一句（#flash-ctl-note，按钮的 aria-describedby；flashPaintMsg 画）：{text, tone, detail, name, code, srOnly}。
+ * tone 同 flashLines 的圆点；detail 点箭头才展开；srOnly 是上面几行里已经写着、这里只留给读屏的 */
+
+/* 停止在后端等着再试时。连不上、读不出时那一排一颗按钮都不出，这句照样写 */
 function flashRetryingNote() {
-  return { text: L("停止还没成，正在自动重试。", "Stop hasn’t gone through yet. Trying again automatically.") };
+  return { text: L("「停止」未完成，正在重试…", "Stop not completed, retrying…"), tone: "warn" };
 }
 
 /* 闪购助手收下了一个停止、还没送到页面（/status 的 stop_pending 是 true，0.10 起）：这时它不收开始、继续（回 409 stop_pending）。
- * 按钮旁边那句（#flash-ctl-note）和被拒时的那句（flashRefusedText）是同一句 */
-function flashStopQueuedText() {
-  return L("有一个停止还在排队，等它送到页面再开始。", "A Stop is still queued. Start again once it reaches the page.");
+ * 按钮下面那句和被拒时的那句（flashRefusedLine）是同一句 */
+function flashStopQueuedLine() {
+  return { text: L("「停止」排队中", "Stop queued"), tone: "",
+           detail: [L("停止送达页面后，才能再次开始。", "Start is available again after Stop reaches the page.")] };
 }
 
-/* 「开始」点了第一下（按钮写「再点一次开始」）时按钮旁边那句：开始会把闪购助手里开着的自动发 Giveaway 一起带起来。
- * /status 里没有「开没开自动发 Giveaway」的字段，所以不看数据、每次武装都写。英文里的 Auto-publish giveaways 是闪购助手
- * 英文界面上那个开关的原名，照抄 */
+/* 「开始」点了第一下（按钮写「确认开始」）时：开始会把闪购助手里开着的自动发布 Giveaway 一起带起来，发出去收不回，所以不收进详情。
+ * /status 里没有「开没开自动发布」的字段，所以不看数据、每次武装都写。「自动发布 / Auto-publish」是闪购面板上那个开关的名字 */
 function flashGiveawayNote() {
-  return { text: L("闪购里开着自动发 Giveaway 的话，会一起开始发。",
-                   "If Auto-publish giveaways is on in Flash Sale, giveaways start too.") };
+  return { text: L("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-publish is on"), tone: "warn" };
 }
 
-/* 开始、继续因为页面没准备好不能点时，按钮旁边那句（#flash-ctl-note）：照用户 10-27 定的，
- * 说的就是 /status 的 page 那一行（flashPageText，和上面「商品后台」那一行同一个词）；认不出的代码原样；
- * 连 page 都没有时写「页面准备好以后才能从这里开始、继续。」 */
+/* 开始、继续因为页面没准备好不能点时：/status 的 page 是什么，上面「商品后台」那一行已经写着，这里同一个词只给读屏；
+ * 连 page 都没有时上面没有那一行，才写「商品后台　未就绪」 */
 function flashNotReadyNote(page) {
   var code = flashCode(page);
-  if (!code) return { text: L("页面准备好以后才能从这里开始、继续。", "Start and Resume work here once the page is ready.") };
+  if (!code) {
+    return { name: flashPageName(), text: L("未就绪", "Not ready"), tone: "",
+             detail: [L("页面就绪后，才能从这里开始或继续。", "Start and Resume are available once the page is ready.")] };
+  }
   var line = flashPageLine(code);
-  return line.code ? { name: line.name, text: "", code: line.code } : { name: line.name, text: line.text };
+  return Object.assign({ name: line.name, text: line.text, srOnly: true }, line.code ? { code: line.code } : null);
 }
 
-/* 后端没找到闪购助手装在哪（状态里 app_found 是 false）、它这时又没在运行（连不上、读不出）时，按钮旁边那句：
- * 这里打不开它，以及放好以后怎么让「打开闪购助手」出来（打开浮层时后端会再找一次）。只说看到的，不猜它装在哪 */
-function flashNotFoundNote() {
-  return { text: L("找不到闪购助手。把它拖进「应用程序」，再把这里收起、展开一次。", "Couldn’t find Flash Sale Helper. Drag it to Applications, then close and reopen this panel.") };
+/* 确认框弹着、停止不能点时：「闪购助手　待确认」的详情里有同一句（flashPausedDetail），这里只给读屏 */
+function flashAwaitingNote() {
+  return { text: L("处理确认框后，才能从这里停止闪购。", "Stop is available here after the confirmation is handled."), srOnly: true };
 }
 
 /* 浮层顶部那一排：{start, stop, resume, open, note, any, gated, unreached}。open 是「打开闪购助手」，只有 shown：后端找到了
  * flash/ 或 .app 就露着（状态里 app_found 不是 false；旧状态、夹具里没有这个键也算找到了），能不能点由 app.js 管（断线时禁用）。
  * start / stop / resume 各是 {shown, disabled, text}；note 是按钮旁边那句（#flash-ctl-note，按钮的 aria-describedby），
- * null 就不写；any 是三颗里有没有一颗露出来（最底下那句写不写看它）；unreached 是有状态、但
+ * null 就不写；any 是三颗里有没有一颗露出来（最底下那句写不写看它）；tooOld 是版本太旧；unreached 是有状态、但
  * conn 不是 ok（闪购助手没开、读不出、还在查看）——三颗一颗都不出是因为够不着它，最底下那句照这个说（renderFlashControls）。
  * ui：{armed: 「开始」点了第一下, pending: 刚点出去、后端还没回话的动作, offline: 和本地服务断开,
  *      gated: 发布闸关着（hello 的 config.flash_start_enabled 不是 true，后端 flash_sale.START_ENABLED）}。
  * 规则（tests/flash-control.test.mjs 逐条钉着）：
- * - 连不上、读不出、正在查看：三颗都不出；版本认得出且低于 0.8.0：也不出，note 写「0.8.0 起才能……」；
+ * - 连不上、读不出、正在查看：三颗都不出；版本认得出且低于 0.8.0：也不出（上面另有「控制功能　需要更新」那一行）；
  * - 闪购助手没在运行（running 不是 true）出「开始」，在运行出「停止」，确认框里点了取消的暂停另出「继续」；
- * - page 不是 ok、no_list：开始、继续不能点（契约：闪购助手这时不接），note 写 page 那句（flashNotReadyNote）；
- *   确认框弹着（awaiting_approval）：停止不能点，note 写「确认框处理完以后……」；
- * - 在途（本页刚点的，或状态里 phase=sending）：三颗都不能点，按下的那颗写「正在发送…」；
+ * - page 不是 ok、no_list：开始、继续不能点（契约：闪购助手这时不接），note 见 flashNotReadyNote；
+ *   确认框弹着（awaiting_approval）：停止不能点，note 见 flashAwaitingNote；
+ * - 在途（本页刚点的，或状态里 phase=sending）：三颗都不能点，按下的那颗写「发送中」；
  * - 等生效（phase=waiting，状态还没显示生效）：那颗写「正在开始…」之类、不能点；开始、继续也不能点（闪购助手这时回 busy），
  *   停止照样能点（停是安全的方向，闪购助手不拦）；
- * - 停止在后端等着再试（phase=retrying）：停止写「正在重试…」、不能点（后端已经在试）；开始、继续照常（点了，后端把
+ * - 停止在后端等着再试（phase=retrying）：停止写「重试中」、不能点（后端已经在试）；开始、继续照常（点了，后端把
  *   还没发的重试作废）；note 写 flashRetryingNote，连不上、读不出（那一排一颗按钮都不出）时也写；
- * - 停止还在排队（stop_pending 是 true，闪购助手 0.10 起）：开始、继续不能点，note 写 flashStopQueuedText（重试那句优先）；
+ * - 停止还在排队（stop_pending 是 true，闪购助手 0.10 起）：开始、继续不能点，note 写 flashStopQueuedLine（重试那句优先）；
  *   停止照上面的规则；
  * - 「开始」武装着（ui.armed、能点）：note 写 flashGiveawayNote；
  * - 断线：三颗都不能点（点了也发不出去）；
- * - 发布闸关着（gated）：「开始」「继续」都不出（后端这时也不发），只剩停止和打开；版本那句只说停止。
+ * - 发布闸关着（gated）：「开始」「继续」都不出（后端这时也不发），只剩停止和打开。
  *   gated 也记在 view 里，最底下那句跟着换（renderFlashControls）；
- * - flash/ 和 .app 都没找到（app_found 是 false）：「打开」不出；没在运行、读不出时 note 写 flashNotFoundNote（停止在等着再试时
- *   写重试那句：那句要紧）。正在查看时不写（还不知道它开没开） */
+ * - flash/ 和 .app 都没找到（app_found 是 false）：「打开」不出；怎么办写在「闪购助手」那一行（flashHelperLine） */
 function flashControlView(st, ui) {
   ui = ui || {};
   var view = { start: { shown: false, disabled: true, text: L("开始", "Start") },
                stop: { shown: false, disabled: true, text: L("停止闪购", "Stop Flash Sale") },   // 今天写「停止」；R1 第 3 条起写全（以前是它的 aria-label）
                resume: { shown: false, disabled: true, text: L("继续", "Resume") },
-               open: { shown: true }, helperUp: false, note: null, any: false, gated: !!ui.gated, unreached: false };
+               open: { shown: true }, helperUp: false, note: null, any: false, gated: !!ui.gated, unreached: false, tooOld: false };
   if (!st || typeof st !== "object") return view;
-  var appFound = st.app_found !== false;
-  view.open.shown = appFound;
+  view.open.shown = st.app_found !== false;
   var ctl = flashActiveControl(st);
   var retrying = ctl && ctl.phase === "retrying" ? ctl.action : null;
   if (st.conn !== "ok") {
     view.unreached = true;
     if (retrying) view.note = flashRetryingNote();
-    else if (!appFound && st.conn !== "checking") view.note = flashNotFoundNote();
     return view;
   }
   view.helperUp = true;      // conn 是 ok：闪购助手在运行，「打开」收成标题行里的图标（renderFlashControls）
   if (flashControlTooOld(st)) {
-    view.note = { text: view.gated
-      ? L("闪购 0.8.0 起才能从这里停止。", "Stop needs Flash Sale 0.8.0 or later.")
-      : L("闪购 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale 0.8.0 or later.") };
+    view.tooOld = true;
     return view;
   }
   var sending = FLASH_ACTIONS.indexOf(ui.pending) >= 0 ? ui.pending : (ctl && ctl.phase === "sending" ? ctl.action : null);
@@ -853,22 +876,22 @@ function flashControlView(st, ui) {
   function button(b, action, shown, blocked) {
     b.shown = shown;
     b.disabled = !!(ui.offline || sending || waiting === action || retrying === action || blocked);
-    if (sending === action) b.text = L("正在发送…", "Sending…");
+    if (sending === action) b.text = L("发送中", "Sending…");
     else if (waiting === action) b.text = flashWaitingText(action);
-    else if (retrying === action) b.text = L("正在重试…", "Retrying…");
+    else if (retrying === action) b.text = L("重试中", "Retrying…");
     return b;
   }
   button(view.start, "start", !running && !view.gated, !pageReady || waiting != null || stopQueued);
-  if (view.start.shown && !view.start.disabled && ui.armed) view.start.text = L("再点一次开始", "Click Again to Start");
+  if (view.start.shown && !view.start.disabled && ui.armed) view.start.text = L("确认开始", "Confirm Start");
   button(view.stop, "stop", running, awaiting);
   button(view.resume, "resume", running && paused === "user_interaction" && !view.gated, !pageReady || waiting != null || stopQueued);
   if (retrying && !sending) {
     view.note = flashRetryingNote();
   } else if (!sending && stopQueued) {
-    view.note = { text: flashStopQueuedText() };
+    view.note = flashStopQueuedLine();
   } else if (!sending && !waiting) {
     if (view.stop.shown && awaiting) {
-      view.note = { text: L("确认框处理完以后才能从这里停止。", "Stop works here once the confirmation is handled.") };
+      view.note = flashAwaitingNote();
     } else if ((view.start.shown || view.resume.shown) && !pageReady) {
       view.note = flashNotReadyNote(st.page);
     } else if (view.start.shown && !view.start.disabled && ui.armed) {
@@ -879,7 +902,7 @@ function flashControlView(st, ui) {
   return view;
 }
 
-/* 点了「开始」：「arm」武装（按钮换成「再点一次开始」，FLASH_START_CONFIRM_MS 后复原）、「send」发出去、「ignore」不算。
+/* 点了「开始」：「arm」武装（按钮换成「确认开始」，FLASH_START_CONFIRM_MS 后复原）、「send」发出去、「ignore」不算。
  * armedAt 是点第一下的时刻（null = 没武装）。武装后 FLASH_START_GUARD_MS 以内的第二下不算（双击一次不该就发出开始），
  * 到点了（或者时钟往回走了）当作重新点第一下 */
 function flashStartClick(armedAt, now) {
@@ -907,70 +930,115 @@ function flashNewArmId(rand) {
   return out;
 }
 
-/* 本程序这边的代码（FLASH_OWN_ERRORS）的那句话。「没有发出」「发出了」照后端走到了哪一步写；认不出返回 null */
-function flashOwnErrorText(code, action) {
+/* 指令结果的主行：按走到了哪一步（kind）和哪个动作写整句。认不出的动作返回 null */
+function flashCommandText(kind, action) {
+  if (FLASH_ACTIONS.indexOf(action) < 0) return null;
+  return {
+    unsent: { start: L("「开始」未发送", "Start not sent"), stop: L("「停止」未发送", "Stop not sent"),
+              resume: L("「继续」未发送", "Resume not sent") },
+    unknown: { start: L("「开始」已发送，结果未知", "Start sent. Result unknown."),
+               stop: L("「停止」已发送，结果未知", "Stop sent. Result unknown."),
+               resume: L("「继续」已发送，结果未知", "Resume sent. Result unknown.") },
+    failed: { start: L("「开始」出错，结果未知", "Start error. Result unknown."),
+              stop: L("「停止」出错，结果未知", "Stop error. Result unknown."),
+              resume: L("「继续」出错，结果未知", "Resume error. Result unknown.") },
+    not_run: { start: L("「开始」未执行", "Start not carried out"), stop: L("「停止」未执行", "Stop not carried out"),
+               resume: L("「继续」未执行", "Resume not carried out") },
+    not_accepted: { start: L("「开始」未被接受", "Start not accepted"), stop: L("「停止」未被接受", "Stop not accepted"),
+                    resume: L("「继续」未被接受", "Resume not accepted") },
+    not_seen: { start: L("「开始」未确认", "Start not confirmed"), stop: L("「停止」未确认", "Stop not confirmed"),
+                resume: L("「继续」未确认", "Resume not confirmed") }
+  }[kind][action];
+}
+
+/* 结果的一行：主行（黄灯）加详情。认不出的动作返回 null，由 flashResultBody 原样显示代码 */
+function flashCommandLine(kind, action, detail) {
+  var text = flashCommandText(kind, action);
+  return text == null ? null : { text: text, tone: "warn", detail: detail };
+}
+
+/* 本程序这边的代码（FLASH_OWN_ERRORS）的那一行：{text, tone, detail}。「未发送」「已发送」照后端走到了哪一步写；认不出返回 null */
+function flashOwnErrorLine(code, action) {
+  var look = L("查看状态是否变化。", "Check whether the status changes.");
   switch (code) {
     case "no_status":
-      return L("没有发出：刚才没查到闪购的状态。", "Not sent: Flash Sale’s status didn’t come through just now.");
+      return flashCommandLine("unsent", action, [L("未获取到闪购助手的状态。", "Flash Sale Helper’s status wasn’t available.")]);
     case "no_token":
-      return L("没有发出：读不到闪购的控制密钥。重开闪购再试。", "Not sent: Couldn’t read Flash Sale’s control key. Reopen Flash Sale, then try again.");
-    case "unreachable": return L("没有发出：连不上闪购。", "Not sent: Couldn’t connect to Flash Sale.");
+      return flashCommandLine("unsent", action, [L("无法读取闪购助手的控制密钥。", "Couldn’t read Flash Sale Helper’s control key."),
+                                                 L("重新打开闪购助手后重试。", "Reopen Flash Sale Helper, then try again.")]);
+    case "unreachable":
+      return flashCommandLine("unsent", action, [L("无法连接闪购助手。", "Couldn’t connect to Flash Sale Helper.")]);
     case "no_answer":
-      return L("发出了，但闪购没有回应。看看状态有没有变。", "Sent, but Flash Sale didn’t answer. Check whether the status changes.");
+      return flashCommandLine("unknown", action, [L("闪购助手未响应。", "Flash Sale Helper didn’t respond."), look]);
     case "bad_reply":
-      return L("发出了，但回话读不出来。看看状态有没有变。", "Sent, but the reply couldn’t be read. Check whether the status changes.");
-    case "no_control": return L("这个版本的闪购不能从这里控制。", "This version of Flash Sale can’t be controlled from here.");
+      return flashCommandLine("unknown", action, [L("无法读取闪购助手的返回内容。", "Flash Sale Helper’s reply couldn’t be read."), look]);
+    case "no_control":
+      return flashCommandLine("not_run", action, [L("此版本的闪购助手不支持从这里控制。",
+                                                    "This version of Flash Sale Helper can’t be controlled from here.")]);
     case "failed":
-      return L("没能处理这个指令，LiveCueDesk 出错了。看看状态有没有变。", "LiveCueDesk hit an error and couldn’t handle the command. Check whether the status changes.");
+      return flashCommandLine("failed", action, [L("LiveCueDesk 处理指令时出错。", "LiveCueDesk hit an error handling the command."), look]);
     case "not_seen":       // 已接受，等满 30 秒（后端 CONTROL_WAIT_SEC）状态里还没看到生效：只写没看到
-      if (action === "start") return L("30 秒内没看到闪购开始运行。", "Flash Sale didn’t show as running within 30 sec.");
-      if (action === "stop") return L("30 秒内没看到闪购停下。", "Flash Sale didn’t show as stopped within 30 sec.");
-      if (action === "resume") return L("30 秒内没看到闪购继续运行。", "Flash Sale didn’t show as resumed within 30 sec.");
-      return null;
+      return flashCommandLine("not_seen", action, [
+        action === "start" ? L("指令已被接受，30 秒内状态未显示为运行中。", "Accepted, but the status didn’t show Running within 30 sec.")
+        : action === "stop" ? L("指令已被接受，30 秒内状态未显示为停止。", "Accepted, but the status didn’t show Stopped within 30 sec.")
+        : L("指令已被接受，30 秒内状态未显示为恢复运行。", "Accepted, but the status didn’t show Resumed within 30 sec.")]);
     case "local_only":     // 没带 Origin 的本机进程发的开始、继续（后端 app/server.py CONTROL_SOURCE）
-      return L("没有发出：开始、继续要在 LiveCueDesk 里点。", "Not sent: Start and Resume have to be clicked in LiveCueDesk.");
+      return flashCommandLine("unsent", action, [L("「开始」和「继续」只能在 LiveCueDesk 中操作。",
+                                                   "Start and Resume are only available in LiveCueDesk.")]);
     case "not_confirmed":  // 后端没看到对得上的两下（FLASH_START_GUARD_MS 到 FLASH_START_CONFIRM_MS 之间）
-      return L("没有发出：「开始」要点两下，停一下再点第二下，别超过 6 秒。", "Not sent: Start needs two clicks. Wait a moment before the second one, but click it within 6 sec.");
+      return flashCommandLine("unsent", "start", [L("「开始」需要点两次确认。", "Start needs a second click to confirm."),
+        L("两次间隔应大于 0.4 秒、小于 6 秒。", "The second click counts from 0.4 sec to 6 sec after the first.")]);
     case "in_flight":      // 开始、继续还在发送中时来的停止：后端没发它（pipeline_flash.py _flash_drop_stop）
-      return L("没有发出：开始或继续还在发送中。等它有了结果，再点一次停止。",
-               "Not sent: Start or Resume is still being sent. Once it has a result, click Stop again.");
+      return flashCommandLine("unsent", "stop", [L("上一条指令仍在发送。", "The previous command is still being sent."),
+        L("有结果后，再次点「停止闪购」。", "Click Stop Flash Sale again once it finishes.")]);
     default: return null;
   }
 }
 
-/* 闪购助手 409 给的代码（契约「控制」一节的表）是什么意思。只照契约说代码是什么，不猜为什么；认不出返回 null。
- * action 是被拒的那个动作，只有 no_response 看它（开始、继续一句，停止一句） */
-function flashRefusedText(code, action) {
+/* 闪购助手 409 给的代码（契约「控制」一节的表）的那一行：{text, tone, detail}。只照契约说代码是什么，不猜为什么；认不出返回 null。
+ * action 是被拒的那个动作 */
+function flashRefusedLine(code, action) {
+  function declined(why) { return { text: flashDeclinedPrefix() + why, tone: "warn" }; }
   switch (code) {
-    case "no_page": return L("专用 Chrome 里没有打开商品后台（LIVE Manager）。", "LIVE Manager isn’t open in the dedicated Chrome.");
+    case "no_page": return declined(L("专用 Chrome 里没有打开商品后台（LIVE Manager）。", "LIVE Manager isn’t open in the dedicated Chrome."));
     case "login_required":
-      return L("专用 Chrome 停在 TikTok 登录页，登录后才能继续。", "The dedicated Chrome is on the TikTok sign-in page. Sign in to continue.");
-    case "captcha": return L("页面上出现了验证码，要人去处理。", "A CAPTCHA appeared on the page. Someone needs to solve it.");
+      return declined(L("专用 Chrome 停在 TikTok 登录页，登录后才能继续。", "The dedicated Chrome is on the TikTok sign-in page. Sign in to continue."));
+    case "captcha": return declined(L("页面上出现了验证码，要人去处理。", "A CAPTCHA appeared on the page. Someone needs to solve it."));
     case "awaiting_approval":
-      return L("专用 Chrome 里弹出了确认框，核对后点确定或取消。",
-               "A confirmation is waiting in the dedicated Chrome. Check it, then confirm or cancel.");
-    case "loading": return L("页面正在加载，稍等再试。", "The page is loading. Try again in a moment.");
-    case "already_running": return L("已经在运行了。", "It’s already running.");
-    case "paused": return L("暂停着，要点继续，不是开始。", "It’s paused. Use Resume, not Start.");
-    case "not_running": return L("还没开始运行。", "It hasn’t started yet.");
-    case "not_paused": return L("没有暂停。", "It isn’t paused.");
-    case "busy": return L("正忙，稍等再试。", "It’s busy. Try again in a moment.");
+      return declined(L("专用 Chrome 里弹出了确认框，核对后点确定或取消。",
+                        "A confirmation is waiting in the dedicated Chrome. Check it, then confirm or cancel."));
+    case "loading":
+      return flashCommandLine("not_run", action, [L("页面加载中，稍后重试。", "The page is loading. Try again shortly.")]);
+    case "already_running": return { text: L("闪购已在运行", "Flash Sale is already running"), tone: "on" };
+    case "paused":
+      return { text: L("闪购已暂停", "Flash Sale is paused"), tone: "warn", detail: [L("使用「继续」恢复，不是「开始」。", "Use Resume, not Start.")] };
+    case "not_running":    // 停止：本来就停着，不是没停成
+      return action === "stop"
+        ? { text: L("闪购已停止", "Flash Sale is stopped"), tone: "",
+            detail: [L("闪购原本未在运行，无需再次停止。", "Flash Sale wasn’t running. No need to stop it again.")] }
+        : { text: L("闪购未开始", "Flash Sale isn’t started"), tone: "", detail: [L("使用「开始」启动闪购。", "Use Start instead.")] };
+    case "not_paused": return { text: L("闪购未暂停", "Flash Sale isn’t paused"), tone: "" };
+    case "busy":
+      return flashCommandLine("not_run", action, [L("闪购助手正忙，稍后重试。", "Flash Sale Helper is busy. Try again shortly.")]);
     // 0.9.3 起：停止收下了、还在排队送到页面时，开始和继续回 stop_pending；停止刚收下时页面里有人点了开始，
-    // 停止回 superseded（以后来的开始为准）。都照契约写，不猜为什么
-    case "stop_pending": return flashStopQueuedText();
+    // 停止回 superseded（以后来的开始为准，只有停止会收到）。都照契约写，不猜为什么
+    case "stop_pending": return flashStopQueuedLine();
     case "superseded":
-      return L("停止没有执行：页面上有人在它之后点了开始。", "Stop wasn’t carried out: Start was pressed on the page after it.");
+      return flashCommandLine("not_run", "stop", [L("停止之后，页面上又点了「开始」。", "Start was clicked on the page after Stop."),
+        L("仍需停止时，再次点「停止闪购」。", "To stop it, click Stop Flash Sale again.")]);
     case "no_response":
       // 开始、继续：页面卡住时回它，之后不会补做；但闪购助手 0.10 起，指令刚发出去和专用 Chrome 的连接就断了也回它，
       // 这时说不准有没有执行（契约：看 /status 的 running，不要直接重发）。两种这里分不出，照说不准的写，不叫人马上再点。
       // 停止：契约里现在不会收到它（页面没回应时闪购助手收下排队）；旧版回它就是页面卡住、不会补做，照旧说——
       // 再点一次停止是安全的，不拿「不要马上再点」拦人
       if (action === "stop") {
-        return L("页面没有回应，这个指令不会补做。", "The page didn’t respond. This command won’t be carried out later.");
+        return flashCommandLine("not_run", action, [L("页面未响应，此指令不会自动补做。", "The page didn’t respond. This command won’t run later.")]);
       }
-      return L("页面没有回应，说不准有没有执行。先看状态有没有变，不要马上再点。",
-               "The page didn’t respond, so it’s unclear whether this ran. Check the status before trying again.");
-    case "error": return L("页面报告出错。", "The page reported an error.");
+      return declined(L("页面没有回应，说不准有没有执行。先看状态有没有变，不要马上再点。",
+                        "The page didn’t respond, so it’s unclear whether this ran. Check the status before trying again."));
+    case "error":          // 只说没接受，不说没执行：页面出错时说不准
+      return flashCommandLine("not_accepted", action, [L("闪购助手报告页面出错。", "Flash Sale Helper reported a page error."),
+        L("查看状态是否变化，再决定是否重试。", "Check whether the status changes before trying again.")]);
     default: return null;
   }
 }
@@ -987,7 +1055,7 @@ function flashStopBlockedText(code) {
   }
 }
 
-/* 一条 flash_control_result 在浮层里（#flash-note）写什么：{text, code} 或 null（接受了：不写，状态自己会说）。
+/* 一条 flash_control_result 在浮层里（#flash-note）写什么：{text, code, tone, detail} 或 null（接受了：不写，状态自己会说）。
  * error 是 FLASH_OWN_ERRORS 之一（本程序这边的），或 http_<状态码>，或闪购助手 409 给的代码；
  * 认不出的原样放进 code（translate="no"），不给一句通用文案糊过去。
  * 停止被拒在确认框、验证码上，写 flashStopBlockedText 那句（去专用 Chrome 里点哪儿）。
@@ -1002,20 +1070,20 @@ function flashResultLine(msg) {
   return line;
 }
 
+function flashDeclinedPrefix() { return L("闪购没有接受：", "Flash Sale declined: "); }
+
 function flashResultBody(msg) {
   var code = flashCode(msg.error);
-  var own = flashOwnErrorText(code, msg.action);
-  if (own != null) return { text: own };
+  var own = flashOwnErrorLine(code, msg.action);
+  if (own) return own;
   var http = /^http_(\d{3})$/.exec(code);
   if (http) {
     var status = http[1];
-    return { text: L("没有接受：闪购返回了错误（代码 " + status + "）。", "Not accepted: Flash Sale returned an error (code " + status + ").") };
+    return { text: L("没有接受：闪购返回了错误（代码 " + status + "）。", "Not accepted: Flash Sale returned an error (code " + status + ")."), tone: "warn" };
   }
   var blocked = msg.action === "stop" ? flashStopBlockedText(code) : null;
-  if (blocked != null) return { text: blocked };
-  var prefix = L("闪购没有接受：", "Flash Sale declined: ");
-  var why = flashRefusedText(code, msg.action);
-  return why != null ? { text: prefix + why } : { text: prefix, code: code || "?" };
+  if (blocked != null) return { text: blocked, tone: "warn" };
+  return flashRefusedLine(code, msg.action) || { text: flashDeclinedPrefix(), code: code || "?", tone: "warn" };
 }
 
 // ---- 渲染（document 由调用方传进来；只用 textContent，不用 innerHTML） ------------------------------
@@ -1050,12 +1118,36 @@ function flashClear(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
 }
 
-/* 一句话写进 el：（名称：）文字 + 原样的代码（translate="no"） */
-function flashFillLine(doc, el, line) {
-  flashClear(el);
-  if (!line) return;
-  el.appendChild(doc.createTextNode((line.name ? line.name + L("：", ": ") : "") + line.text));
-  if (line.code) el.appendChild(flashDataSpan(doc, line.code, "flash-code"));
+/* 一句话那种行（按钮下面的说明、指令的结果、最底下一句）：页面里写死的一排（index.html），圆点 + 文字 + 箭头，详情在下面展开。
+ * 只换字不重建：文字那一格是按钮的 aria-describedby、结果的 aria-live，读屏只念它，不念详情。
+ * box 是 {row, lamp, text, more, detail}（app.js flashBox；只有 text 必须有）；line 是 {text, name, code, tone, detail, srOnly}，null 就整行藏起来。
+ * tone 不给就没有圆点；name 是状态行那种「名称　状态」；srOnly 的整行只给读屏 */
+function flashPaintMsg(doc, details, key, box, line) {
+  if (!box || !box.text) return;
+  flashClear(box.text);
+  if (line && line.name) {
+    box.text.appendChild(doc.createTextNode(line.name));
+    box.text.appendChild(flashEl(doc, "span", "sr-only", L("：", ": ")));
+    var value = flashEl(doc, "span", "flash-msg-value");
+    if (line.text) value.appendChild(doc.createTextNode(line.text));
+    if (line.code) value.appendChild(flashDataSpan(doc, line.code, "flash-code"));
+    box.text.appendChild(value);
+  } else if (line) {
+    box.text.appendChild(doc.createTextNode(line.text));
+    if (line.code) box.text.appendChild(flashDataSpan(doc, line.code, "flash-code"));
+  }
+  box.text.classList.toggle("hidden", !line);
+  if (box.row) {
+    box.row.classList.toggle("hidden", !line);
+    box.row.classList.toggle("sr-only", !!(line && line.srOnly));
+  }
+  if (box.lamp) box.lamp.className = "lamp" + (line && line.tone ? " " + line.tone : line && line.tone === "" ? "" : " hidden");
+  if (box.more && box.detail) {
+    var lines = (line && line.detail) || [];
+    var sig = line ? [line.text].concat(lines).join("\n") : "";       // 换了一件事就收起
+    details.attach({ key: key, sig: sig, name: line ? line.name || line.text : "", btn: box.more, body: box.detail });
+    details.fill(key, lines, sig);
+  }
 }
 
 /* 黄灯只给读屏听的那一截（圆点读屏看不见），字同启动自检 */
@@ -1070,20 +1162,15 @@ function flashRowValue(doc, line) {
   return span;
 }
 
-/* flashLines 里的一项画成一行：圆点 名称 状态 箭头，详情在下面展开（web/detail.js）。没有名称的是一句普通小字 */
+/* flashLines 里的一项画成一行：圆点 名称 状态 箭头，详情在下面展开（web/detail.js） */
 function flashLineRow(doc, details, line) {
-  if (!line.name) {
-    var p = flashEl(doc, "p", "flash-line");
-    flashFillLine(doc, p, line);
-    return p;
-  }
   var body = null, more = null;
   if (line.detail && line.detail.length) {
     body = flashEl(doc, "div", "", line.detail.join("\n"));
     more = details.attach({ key: "flash:row:" + line.kind, sig: line.sig, name: line.name, body: body });
   }
   return statusLine(doc, { cls: line.plain ? "flash-plain" : "", tone: line.attn ? "warn" : line.tone || "", name: line.name,
-                           sr: line.attn ? flashAttnSr() : "", value: flashRowValue(doc, line), more: more, body: body });
+                           sr: line.attn || line.tone === "warn" ? flashAttnSr() : "", value: flashRowValue(doc, line), more: more, body: body });
 }
 
 /* 「闪购助手」那一行：页面里写死的（index.html #flash-helper-row），右端放着开始、继续、打开三颗按钮，所以只换字、不重建 */
@@ -1230,13 +1317,15 @@ function flashTick(countdowns, now) {
   (countdowns || []).forEach(function (c) { c.el.textContent = flashCountdownText(c.kind, c.at, now); });
 }
 
-/* 浮层顶部那一排按 flashControlView 的结果画（发布闸关着时最底下那句只说停止）：els 是 {start, stop, resume, open, note, desc}
- * （index.html 的 #flash-start、#flash-stop、#flash-resume、#flash-open、#flash-ctl-note、#flash-desc）。按钮只改显隐、禁用和字，
- * 节点本身不换（焦点、监听都在上面）。「打开闪购助手」只改显隐：它的禁用由 app.js 按断线管。
- * 浮层最底下那句：三颗里有一颗露着、发布闸开着时不写；只剩停止（闸关着）时写「这里只能停止……」；一颗都没有时写
- * 「这里只看状态……」。例外：发布闸开着、一颗都没有是因为够不着闪购助手（view.unreached：没开、读不出、还在查看）时
- * 也不写——这时写「这里只看状态」，人会以为这里本来就没有开始键 */
-function renderFlashControls(doc, els, view) {
+/* 浮层顶部那一排按 flashControlView 的结果画：els 是 {start, stop, resume, open, openIcon, note, desc}
+ * （index.html 的 #flash-start、#flash-stop、#flash-resume、#flash-open、#flash-open-icon；note、desc 是 #flash-ctl-note、#flash-desc 那两行，
+ * 形状见 flashPaintMsg）。按钮只改显隐、禁用和字，节点本身不换（焦点、监听都在上面）。「打开闪购助手」只改显隐：它的禁用由 app.js 按断线管。
+ * details 同 renderFlashPanel。
+ * 浮层最底下那句：三颗里有一颗露着、发布闸开着时不写；只剩停止（闸关着）时写「此处仅支持停止」；一颗都没有时写「仅显示状态」。
+ * 例外：版本太旧时上面「控制功能　需要更新」已经说了，不写；发布闸开着、一颗都没有是因为够不着闪购助手（view.unreached：没开、
+ * 读不出、还在查看）时也不写——这时写「仅显示状态」，人会以为这里本来就没有开始键 */
+function renderFlashControls(doc, els, view, details) {
+  details = details || createDetails(doc);
   ["start", "stop", "resume"].forEach(function (k) {
     var el = els[k];
     var b = view[k];
@@ -1251,22 +1340,22 @@ function renderFlashControls(doc, els, view) {
     if (els.open) els.open.classList.toggle("hidden", !view.open.shown || !!(els.openIcon && view.helperUp));
     if (els.openIcon) els.openIcon.classList.toggle("hidden", !view.open.shown || !view.helperUp);
   }
-  if (els.note) {
-    flashFillLine(doc, els.note, view.note);
-    els.note.classList.toggle("hidden", !view.note);
+  flashPaintMsg(doc, details, "flash:ctl", els.note, view.note);
+  var desc = null;
+  if (view.any && view.gated) {
+    desc = { text: L("此处仅支持停止", "Only Stop is available here"),
+             detail: [L("其他操作在专用 Chrome 的闪购面板中进行。", "Use the Flash Sale panel in the dedicated Chrome for everything else.")] };
+  } else if (!view.any && !view.tooOld && !(view.unreached && !view.gated)) {
+    desc = { text: L("仅显示状态", "Status only"),
+             detail: [L("开始、停止等操作在专用 Chrome 的闪购面板中进行。", "Use the Flash Sale panel in the dedicated Chrome to start or stop.")] };
   }
-  if (els.desc) {
-    // 有开始/停止/继续按钮，或者闪购没开、读不出时不显示这一句；只剩停止（发布闸关着）、一颗都没有时才写
-    var desc = !view.any ? (view.unreached && !view.gated ? null : L("这里只看状态，操作到闪购面板里。", "Status only. Use the Flash Sale panel to make changes."))
-      : view.gated ? L("这里只能停止，其他操作到闪购面板里。", "Only Stop works here. Use the Flash Sale panel for the rest.") : null;
-    els.desc.classList.toggle("hidden", !desc);
-    if (desc) els.desc.textContent = desc;
-  }
+  flashPaintMsg(doc, details, "flash:desc", els.desc, desc);
 }
 
-/* 浮层里那一句（#flash-note）：控制的结果（flashResultLine）、断线、open 没打开、内置拉起的进度和结果。line 是 {text, code} 或纯文字 */
-function renderFlashNote(doc, el, line) {
-  flashFillLine(doc, el, typeof line === "string" ? { text: line } : line);
+/* 浮层里那一句（#flash-note 那一行，box 的形状见 flashPaintMsg）：控制的结果（flashResultLine）、断线、open 没打开、内置拉起的进度和
+ * 结果。line 是 flashResultLine 给的那种，或纯文字（没有圆点）；null 是收掉 */
+function renderFlashNote(doc, box, line, details) {
+  flashPaintMsg(doc, details || createDetails(doc), "flash:note", box, typeof line === "string" ? { text: line } : line);
 }
 
 if (typeof module !== "undefined" && module.exports) {
@@ -1281,10 +1370,10 @@ if (typeof module !== "undefined" && module.exports) {
     flashApprovalsLine, flashCutoffDay, flashCutoffLine,
     flashWaitingRenewal, flashRank, flashPosition, flashSortProducts, flashSummaryParts, flashSummary, flashAutoRenewOff, flashProductParts,
     flashRowsToShow, flashMoreText, flashAlertsToShow,
-    flashVersionParts, flashVersionOlder, flashControlTooOld, flashControlDone, flashActiveControl, flashStarting, flashStartingText,
-    flashWaitingText, flashNotReadyNote, flashRetryingNote, flashStopQueuedText, flashGiveawayNote, flashNotFoundNote, flashControlView,
-    flashStartClick, flashStopTooSoon, flashNewArmId, flashOwnErrorText,
-    flashRefusedText, flashStopBlockedText, flashResultLine, FLASH_STOP_RETRY_SEC, FLASH_STOP_RETRY_GAP_SEC,
+    flashVersionParts, flashVersionOlder, flashControlTooOld, flashControlDone, flashActiveControl, flashStarting, flashStartingLine,
+    flashWaitingText, flashNotReadyNote, flashRetryingNote, flashStopQueuedLine, flashGiveawayNote, flashControlView,
+    flashStartClick, flashStopTooSoon, flashNewArmId, flashCommandText, flashOwnErrorLine,
+    flashRefusedLine, flashStopBlockedText, flashResultLine, FLASH_STOP_RETRY_SEC, FLASH_STOP_RETRY_GAP_SEC,
     renderFlashPanel, flashTick, renderFlashControls, renderFlashNote,
   };
 }

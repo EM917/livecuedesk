@@ -2091,7 +2091,7 @@ def reloading_doc(page):
                                          ("no_list", ["stale"])])
 def test_after_start_is_accepted_a_reloading_page_stays_calm_for_thirty_seconds(page, after, tmp_path):
     """开始被接受后的 30 秒里：页面加载中、出错、不在商品列表，超过 15 秒没更新，都不算要人处理——按钮不变橙、
-    浮层不出红字（状态里 control 是「开始、在等生效」，页面据此写「正在开始…（闪购助手在刷新页面）」）。
+    浮层不出红字（状态里 control 是「开始、在等生效」，页面据此写「正在开始…」「商品后台　刷新中」）。
     边界：差 0.1 秒还算；正好 30 秒那一跳 control 收掉，照原规则提醒，另发一条 not_seen。
     page 和 stale 这两个观察照旧在状态里，只是不进 attention。"""
     p, clock = control_pipeline(tmp_path)

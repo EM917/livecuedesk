@@ -24,9 +24,10 @@ const F = require("../web/flash.js");
 const SCOPE_ROOTS = ["flash-btn", "flash-tile-card", "flash-cell"];
 // 替人按闪购助手上的按钮：开始、停止、继续，和「打开闪购助手」（文字按钮、标题行里的图标、首页的图标是同一个动作）
 const ACTION_IDS = ["flash-start", "flash-stop", "flash-resume", "flash-open", "flash-open-icon", "flash-open-home"];
-// 只管本程序自己的显示：顶栏小格、卡片按钮（展开收起）、标题行的箭头、「还有 N 个」、展开详情的两颗箭头（web/detail.js）。打开时会发 flash_find：后端只看文件系统
+// 只管本程序自己的显示：顶栏小格、卡片按钮（展开收起）、标题行的箭头、「还有 N 个」、展开详情的几颗箭头（web/detail.js）。打开时会发 flash_find：后端只看文件系统
 // 再找一次闪购助手装在哪，不连 9334、不拉起（app/pipeline_flash.py 的 _flash_find）
-const VIEW_ONLY_IDS = ["flash-btn", "flash-tile", "flash-toggle", "flash-more", "flash-helper-more", "flash-remind-more"];
+const VIEW_ONLY_IDS = ["flash-btn", "flash-tile", "flash-toggle", "flash-more", "flash-helper-more", "flash-remind-more",
+                       "flash-ctl-note-more", "flash-note-more", "flash-desc-more"];
 // 本程序自己的设置：闪购停摆时要不要在窗口顶部出一条提醒（发 set_flash_remind，不发 flash_control）
 const OWN_SETTING_IDS = ["flash-remind-toggle"];
 const ALLOWED_IDS = [...ACTION_IDS, ...VIEW_ONLY_IDS, ...OWN_SETTING_IDS];
@@ -78,7 +79,7 @@ test("1d 静态：web/index.html 里闪购的三块地方，能动手的只有�
   assert.deepEqual(offenders(found), [], "闪购的面板、卡片、小格里多了别的能动手的东西：只许开始、停止、继续、打开闪购助手");
   // 检查本身会不会红：往闪购三块地方里各塞一个别的，都要被抓到；塞在闪购外面的不算（不是整页都查）
   const put = (before, extra) => { assert.ok(html.includes(before), "页面里找不到插入点 " + before); return html.replace(before, extra + before); };
-  assert.deepEqual(offenders(interactiveInFlashScope(put('<p id="flash-note"', '<button id="flash-approve-all" type="button">批准</button>'))),
+  assert.deepEqual(offenders(interactiveInFlashScope(put('<span id="flash-note"', '<button id="flash-approve-all" type="button">批准</button>'))),
                    ["<button id=flash-approve-all>"], "面板里多一个按钮要红");
   assert.deepEqual(offenders(interactiveInFlashScope(put('<ul id="flash-products"', '<a href="#">x</a>'))), ["<a>"], "面板里多一个没有 id 的链接要红");
   assert.deepEqual(offenders(interactiveInFlashScope(put('<div id="flash-remind-body"', '<span id="flash-x" role="button">x</span>'))),
@@ -258,9 +259,9 @@ for (const lang of ["zh", "en"]) {
     hello(page, { flash_sale: idle(), flash_start_enabled: true });
     page.el("flash-btn").click();
     const start = page.el("flash-start");
-    const ARMED = T("再点一次开始", "Click Again to Start");
+    const ARMED = T("确认开始", "Confirm Start");
     start.click();                                                       // 第一下：武装
-    assert.equal(start.textContent, ARMED, "前提：第一下点过，按钮写「再点一次开始」");
+    assert.equal(start.textContent, ARMED, "前提：第一下点过，按钮写「确认开始」");
     assert.deepEqual(sentCtl(page).map((m) => m.step), ["arm"], "前提：只发了 arm");
     page.advance(100);
     page.push(Object.assign({ type: "flash_sale" }, calm({ running: true })));   // 开始生效了：开始键藏起来、停止顶上来

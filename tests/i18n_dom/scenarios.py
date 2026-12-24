@@ -103,7 +103,7 @@ GUARD_NAMES = ("home-guard", "live-guard", "live-guard-marked", "live-guard-trip
 GUARD_ZH = tuple(n + "-zh" for n in GUARD_NAMES)
 # 闪购浮层顶部那一排（开始、停止、继续、打开闪购助手；闪购助手 0.8.0 起，接口见 docs/flash-status-contract.md「控制」）的几种样子，
 # 英文页进 G10 的扫描，中文页（-zh）核对中文、出截图；两种都在默认窗口 1000px 量浮层和这一排（flash_ctl_state、
-# flash_ctl_scenario）。idle 没在运行（出开始）、armed 点了一下开始（「再点一次开始」）、running 在运行（出停止）、
+# flash_ctl_scenario）。idle 没在运行（出开始）、armed 点了一下开始（「确认开始」）、running 在运行（出停止）、
 # paused 确认框里点了取消的暂停（停止加继续）、awaiting 弹着确认框（停止不能点）、old 闪购助手 0.7.3（只剩打开）、
 # starting 开始被接受、页面刷新中（不变色、「正在开始…」）、skip 带 0.8.2 的不续开原因和卡片序号、rejected 闪购助手
 # 回了 409 busy（浮层里那一句）、gated 在运行但发布闸关着（只有停止，最底下那句只说停止；把闸改回 False 时的样子）、

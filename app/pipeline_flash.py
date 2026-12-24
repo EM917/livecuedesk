@@ -1001,7 +1001,7 @@ class FlashSaleMixin:
         self._flash_log_control(action, error, detail)
         self._flash_note_result(cmd, action, error, detail, rejected=True)
         try:
-            await self._flash_refresh()   # 停止的重试刚作废时，页面上的「正在重试…」要收掉；别的时候状态没变，不发
+            await self._flash_refresh()   # 停止的重试刚作废时，页面上的「重试中」要收掉；别的时候状态没变，不发
         except Exception:
             pass
         await self._flash_send_result(action, error)
@@ -1009,7 +1009,7 @@ class FlashSaleMixin:
     def _flash_drop_stop(self, busy_action):
         """开始、继续还在发送中（phase=sending）时收到的停止：照旧不发（在途时只发第一个），但不静静丢掉：
         终端一行；本机动作记录写一对被拒的 request / result（result 的 error=dropped，同 _flash_stop_run 里被顶掉的停止，
-        prev_cmd 是在途的那一条）；给控制页回一条 error=in_flight（页面写「没有发出：开始或继续还在发送中……」）。
+        prev_cmd 是在途的那一条）；给控制页回一条 error=in_flight（页面写「「停止」未发送」，原因在详情里）。
         不碰进度（_flash_ctl、_flash_ctl_cmd 还是在途那一条的），不读密钥、不发 POST：停止不会因此多发一次。"""
         print("[警告] 闪购助手：中控请求停止 → 没有发出（{}还在发送中），稍等再点一次停止".format(
             _CTL_NAMES.get(busy_action, busy_action)))
@@ -1024,7 +1024,7 @@ class FlashSaleMixin:
         busy、loading、no_response；当场读 /status 连不上、没读懂也算），隔 STOP_RETRY_GAP_SEC 秒再试，直到收到别的结果，
         或者从第一次算起再试一次就要超过 STOP_RETRY_SEC 秒。awaiting_approval、captcha 这类要人去专用 Chrome 里处理的，
         不再试（页面那句告诉人去哪儿点）。
-        等着再试的那几秒，进度是 {"action": "stop", "phase": "retrying"}（页面写「正在重试…」）；这时有人点了开始、继续，
+        等着再试的那几秒，进度是 {"action": "stop", "phase": "retrying"}（页面写「重试中」）；这时有人点了开始、继续，
         _flash_control 把进度换掉，这里醒来看到换了人就不再发、不发结果（作废那一行终端已经打过）。每一次尝试都重新读
         /status 和密钥。接受了以后和别的指令一样等生效（phase=waiting）；最后只发一条结果，再试过的带 tries（试了几次）。
         退出时不取消（同 _flash_control_run）；真被取消了（事件循环收摊），进度还是这里的就换回发之前的那一份。"""

@@ -82,7 +82,7 @@ CHROME_RETRIES = 1
 MAX_JOBS = 8
 STEPS_LATE_MS = 10000     # 场景的步骤最多晚这么久（scan.js 里 collect 等的上限，两处要一样）
 # 桌面、浮窗截图（TLT_DOM_SHOTS）另加的参数。--force-prefers-reduced-motion：浮层弹出有 .16 秒的 popover-in 动画
-# （style.css，减少动态效果时关掉），截图可能截在动画半路，整个浮层半透明发灰——闪购「再点一次开始」那张就截成过这样
+# （style.css，减少动态效果时关掉），截图可能截在动画半路，整个浮层半透明发灰——闪购「确认开始」那张就截成过这样
 # （2026-10-28 审查第 8 条）。关掉动画，截到的就是画好的样子；扫描（--dump-dom）不受影响
 SHOT_FLAGS = ("--hide-scrollbars", "--force-prefers-reduced-motion")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
@@ -1126,9 +1126,8 @@ FLASH_CTL_EXPECT = {
 FLASH_CTL_TEXT = {
     "idle": {"flash-start": ("开始", "Start"), "flash-ctl-note": None,
              "flash-desc": None},
-    "armed": {"flash-start": ("再点一次开始", "Click Again to Start"),
-              "flash-ctl-note": ("闪购里开着自动发 Giveaway 的话，会一起开始发。",
-                                 "If Auto-publish giveaways is on in Flash Sale, giveaways start too.")},
+    "armed": {"flash-start": ("确认开始", "Confirm Start"),
+              "flash-ctl-note": ("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-publish is on")},
     "running": {"flash-stop": ("停止闪购", "Stop Flash Sale")},
     # 「闪购助手」那一行：状态词，后果写在名称下面
     "paused": {"flash-resume": ("继续", "Resume"),
@@ -1136,22 +1135,21 @@ FLASH_CTL_TEXT = {
                "flash-helper-sub": ("暂停期间不会自动续开", "No automatic renewals while paused")},
     "awaiting": {"flash-helper-value": ("待确认", "Confirmation needed"),
                  "flash-helper-sub": ("处理前不会自动续开", "No automatic renewals until handled"),
-                 "flash-ctl-note": ("确认框处理完以后才能从这里停止。", "Stop works here once the confirmation is handled.")},
-    "old": {"flash-ctl-note": ("闪购 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale 0.8.0 or later."),
-            "flash-desc": ("这里只看状态，操作到闪购面板里。", "Status only. Use the Flash Sale panel to make changes.")},
+                 "flash-ctl-note": ("处理确认框后，才能从这里停止闪购。", "Stop is available here after the confirmation is handled.")},
+    # 版本太旧：另起一行「控制功能　需要更新」（中间夹着只给读屏听的「（提醒）」），最底下那句不再写
+    "old": {"flash-ctl-note": None, "flash-detail": ("控制功能（提醒）需要更新", "Controls (warning)Update required"), "flash-desc": None},
     # 胶囊也写「正在开始…」，不写「未开始」
     "starting": {"flash-start": ("正在开始…", "Starting…"), "flash-state": ("正在开始…", "Starting…"), "flash-ctl-note": None,
                  "flash-helper-value": ("正在开始…", "Starting…"),
-                 "flash-detail": ("正在开始…（闪购在刷新页面）", "Starting… (Flash Sale is reloading the page)")},
+                 "flash-detail": ("商品后台刷新中", "LIVE ManagerReloading…")},
     "skip": {"flash-helper-value": ("运行中", "Running"), "flash-detail": None},
-    "rejected": {"flash-note": ("闪购没有接受：正忙，稍等再试。", "Flash Sale declined: It’s busy. Try again in a moment.")},
+    "rejected": {"flash-note": ("「开始」未执行", "Start not carried out")},
     # 发布闸关着（把闸改回去时的样子；0.20.0 起出厂开着）：只有停止，最底下那句只说停止
     "gated": {"flash-stop": ("停止闪购", "Stop Flash Sale"), "flash-ctl-note": None,
-              "flash-desc": ("这里只能停止，其他操作到闪购面板里。", "Only Stop works here. Use the Flash Sale panel for the rest.")},
+              "flash-desc": ("此处仅支持停止", "Only Stop is available here")},
     # 停止收下了还在排队（stop_pending）：开始露着但不能点，胶囊和「闪购助手」那一行都不写「未开始」
     "queued": {"flash-start": ("开始", "Start"), "flash-state": ("正在停止…", "Stopping…"),
-               "flash-ctl-note": ("有一个停止还在排队，等它送到页面再开始。",
-                                  "A Stop is still queued. Start again once it reaches the page."),
+               "flash-ctl-note": ("「停止」排队中", "Stop queued"),
                "flash-helper-value": ("正在停止…", "Stopping…"), "flash-detail": None},
     # 有批准在等（2 件，用英文「多件」那一支）。截止句是按「现在 + 2 小时」造的，今天还是今晚看钟点，不钉整句
     # 待批准那一行在这一格最上面（#flash-approve），下面几行里不重复。中间夹着只给读屏听的「（提醒）」
@@ -1186,7 +1184,7 @@ def _flash_ctl_name(kind, lang):
 @pytest.mark.parametrize("kind", S.FLASH_CTL_KINDS)
 def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
     """闪购浮层顶部那一排在真浏览器里：浮层打开了（场景点了 #flash-btn），露出来、能点的按钮照 flash.js flashControlView 的规则，
-    文案对（武装态「再点一次开始」和旁边 Giveaway 那句、过渡「正在开始…」、版本门槛、确认框、409 那一句、停止排队那句、
+    文案对（武装态「确认开始」和旁边 Giveaway 那句、过渡「正在开始…」、版本门槛、确认框、409 那一句、停止排队那句、
     最底下那句），开始后的过渡里顶栏按钮
     不变色，skip 的不续开原因和卡片序号画出来了、认不出的原因代码在 translate="no" 里、同一档按序号排。"""
     html = dom.scan(_flash_ctl_name(kind, lang))["dom"]
@@ -1255,7 +1253,7 @@ def test_flash_open_text_button_fits_in_the_smallest_window(dom, name):
 @pytest.mark.parametrize("lang", ("en", "zh"))
 @pytest.mark.parametrize("kind", S.FLASH_CTL_KINDS)
 def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
-    """默认窗口 1000px：闪购浮层不出窗口、不横向溢出；顶部那一排（最宽的是英文的 Click Again to Start；
+    """默认窗口 1000px：闪购浮层不出窗口、不横向溢出；顶部那一排（最宽的是英文的 Confirm Start；
     闪购助手没在运行时文字按钮 Open 是唯一入口，unreachable 种类量它）不溢出、按钮都在浮层里、露出来的排在同一行、字不被截；旁边那句、结果那句、闪购助手那一行、商品表不横向溢出。
     顶栏照 test_live_top_bar_fits 的下限（1000px 品牌标签不窄于 100px），一条都不放宽：点开浮层不该挤到顶栏。"""
     result = dom.scan(_flash_ctl_name(kind, lang))

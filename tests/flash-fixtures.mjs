@@ -35,6 +35,32 @@ export function makeEls(doc) {
   return els;
 }
 
+/** 一句话那种行的几个节点（web/flash.js flashPaintMsg，index.html 的 #flash-ctl-note、#flash-note、#flash-desc 三行；app.js flashBox）。 */
+export function makeBox(doc) {
+  const box = { row: doc.createElement("div"), lamp: doc.createElement("span"), text: doc.createElement("span"),
+                more: doc.createElement("button"), detail: doc.createElement("div") };
+  for (const k of ["row", "text", "more"]) box[k].classList.add("hidden");
+  return box;
+}
+/** renderFlashControls 要的那几个节点。 */
+export function makeCtlEls(doc) {
+  const els = { note: makeBox(doc), desc: makeBox(doc) };
+  for (const k of ["start", "stop", "resume"]) (els[k] = doc.createElement("button")).classList.add("hidden");
+  return els;
+}
+/** 那一行画出来是什么：藏着是 null，不然 {text, tone, detail, srOnly, open}。tone 是圆点的类（"" 灰，null 没有圆点）。
+ * x 是 makeBox 的盒子，或者整页（有 el(id)）加 id */
+export function msgOf(x, id) {
+  const g = (k, tail) => (id ? x.el(id + tail) : x[k]);
+  const has = (el, c) => el.classList.contains(c);
+  const row = g("row", "-row"), text = g("text", ""), lamp = g("lamp", "-lamp"), more = g("more", "-more"), body = g("detail", "-detail");
+  if (has(row, "hidden") !== has(text, "hidden")) throw new Error("整行和文字的显隐对不上");
+  if (has(row, "hidden")) return null;
+  return { text: text.textContent, tone: has(lamp, "hidden") ? null : lamp.className.replace(/^lamp ?/, ""),
+           detail: has(more, "hidden") ? [] : body.children.map((p) => p.textContent), srOnly: has(row, "sr-only"),
+           open: more.getAttribute("aria-expanded") === "true" };
+}
+
 const part = (el, cls) => el.descendants().find((n) => n.classList.contains(cls)) || null;
 /** 标准的一行（web/detail.js statusLine 画的）拆开看：{name, value, tone, detail, open}。detail 是展开才看得到的字（没有是 ""），
  * open 是展开着没有（没有箭头是 null）。el 是那一行，或者只装着这一行的盒子（#flash-approve、#flash-cutoff） */
@@ -87,7 +113,8 @@ export function autoRenewProduct(fields) {
   return p;
 }
 
-/** SAMPLE 的一份深拷贝，extra 盖在上面。 */
-export const st = (extra = {}) => Object.assign(JSON.parse(JSON.stringify(SAMPLE)), extra);
+/** SAMPLE 的一份深拷贝，extra 盖在上面。样例的版本是 0.7.2，太旧、不能从这里控制（页面会多一行「控制功能　需要更新」）：
+ * 这里换成带控制接口的 0.9.0；要看旧版的样子，extra 里写 app_version。 */
+export const st = (extra = {}) => Object.assign(JSON.parse(JSON.stringify(SAMPLE)), { app_version: "0.9.0" }, extra);
 
 export const NOW = Date.UTC(2026, 9, 27, 21, 36, 10);            // 样例 updated_at 之后 3 秒

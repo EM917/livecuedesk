@@ -105,7 +105,7 @@ test("各行：连不上、读不出、陈旧（详情带本机时刻）、卡�
   assert.deepEqual(lines(calm({ attention: ["mystery"] })), [RUN, "Needs attention: mystery"]);
   assert.deepEqual(lines(calm({ page: "maintenance", running: false, paused_reason: null })), ["Flash Sale Helper: Not started", "LIVE Manager: maintenance"]);
   assert.deepEqual(lines(calm({ paused_reason: "cooldown", attention: ["paused"] })), ["Flash Sale Helper: Paused · cooldown"]);
-  assert.deepEqual(lines(calm({ products: [], alerts: [] })), [RUN, "No products in the list yet."]);
+  assert.deepEqual(lines(calm({ products: [], alerts: [] })), [RUN, "Products: None"]);
 });
 
 test("Auto-renew off：checked 为准，没有或读不出才看 enabled；中文那边同一张表", () => {
@@ -222,13 +222,13 @@ test("T3 批准句：页面在加载、要登录、有验证码时照写；暂�
   assert.deepEqual(both, ["Flash Sale Helper: Confirmation needed", "Awaiting approval: 2 items"]);
 });
 
-test("T3 截止句：今天、今晚（过了午夜）、别的日子（日期）", () => {
+test("T3 截止句：今天、明天（过了午夜到 06:00）、别的日子（日期）", () => {
   const line = (cutoff_ms, now = T3_NOW) => F.flashLineText(F.flashCutoffLine(t3calm({ running: true, cutoff_ms }), now));
-  assert.equal(line(at(18, 23, 30)), "Cut-off time: today 23:30");
-  assert.equal(line(at(19, 1, 30)), "Cut-off time: tonight 01:30 (after midnight)");
+  assert.equal(line(at(18, 23, 30)), "Cut-off time: Today 23:30");
+  assert.equal(line(at(19, 1, 30)), "Cut-off time: Tomorrow 01:30");
   assert.equal(line(at(19, 23, 30)), "Cut-off time: Nov 19, 2026 23:30");
-  assert.equal(line(at(19, 7, 5)), "Cut-off time: Nov 19, 2026 07:05");      // 06:00 以后不算今晚
-  assert.equal(line(at(20, 1, 30)), "Cut-off time: Nov 20, 2026 01:30");      // 超过 24 小时不算今晚
+  assert.equal(line(at(19, 7, 5)), "Cut-off time: Nov 19, 2026 07:05");      // 06:00 以后写日期
+  assert.equal(line(at(20, 1, 30)), "Cut-off time: Nov 20, 2026 01:30");      // 超过 24 小时写日期
   const today = F.flashCutoffLine(t3calm({ running: true, cutoff_ms: at(18, 23, 30) }), T3_NOW);
   assert.deepEqual([today.attn, today.plain], [false, true]);
   assert.equal(F.flashCutoffDay(at(19, 1, 30), T3_NOW).kind, "tonight");
@@ -236,7 +236,7 @@ test("T3 截止句：今天、今晚（过了午夜）、别的日子（日期�
 
 test("T3 截止句：已过点而在运行时照写钟点，不写「到点后」也不写「已过」；没在运行不写", () => {
   const past = F.flashCutoffLine(t3calm({ running: true, cutoff_ms: at(18, 19, 0) }), T3_NOW);
-  assert.equal(F.flashLineText(past), "Cut-off time: today 19:00");
+  assert.equal(F.flashLineText(past), "Cut-off time: Today 19:00");
   assert.ok(!/after the|passed|past|no more/i.test(F.flashLineText(past)));
   for (const running of [false, null, undefined, "true"]) {
     assert.equal(F.flashCutoffLine(t3calm({ running, cutoff_ms: at(18, 23, 30) }), T3_NOW), null, String(running));
@@ -254,18 +254,18 @@ test("T3 截止句：cutoff_ms 不是数、now 缺失或不是数、陈旧、连
   assert.ok(!/Date\.now\(|new Date\(\)/.test(F.flashCutoffDay.toString() + F.flashCutoffLine.toString() + F.flashApprovalsLine.toString()));
 });
 
-test("T3 顺序：批准那一行在要处理的几行之后、「正在开始」之前；截止时间永远最后；批准在等时不写「还没有商品」", () => {
+test("T3 顺序：批准那一行在要处理的几行之后、「商品后台　刷新中」之前；截止时间永远最后；批准在等时不写「商品　无」", () => {
   const state = t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30), alerts: [] });
   const out = t3lines(state, { now: T3_NOW }, 3).map(F.flashLineText);
-  assert.deepEqual(out, [RUN, "Awaiting approval: 2 items", "Cut-off time: today 23:30"], "没看过的记录（3 条）不另写一行");
+  assert.deepEqual(out, [RUN, "Awaiting approval: 2 items", "Cut-off time: Today 23:30"], "没看过的记录（3 条）不另写一行");
   const started = t3calm({ approvals_pending: 2, control: { action: "start", phase: "waiting" } });
   const o2 = t3lines(started).map(F.flashLineText);
-  assert.deepEqual(o2, ["Flash Sale Helper: Starting…", "Awaiting approval: 2 items", F.flashStartingText("start")]);
+  assert.deepEqual(o2, ["Flash Sale Helper: Starting…", "Awaiting approval: 2 items", "LIVE Manager: Reloading…"]);
   const empty = t3calm({ products: [], products_total: 0, approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) });
   const o3 = t3lines(empty).map(F.flashLineText);
-  assert.deepEqual(o3, [RUN, "Awaiting approval: 2 items", "Cut-off time: today 23:30"]);
+  assert.deepEqual(o3, [RUN, "Awaiting approval: 2 items", "Cut-off time: Today 23:30"]);
   const none = t3calm({ products: [], products_total: 0, running: true, cutoff_ms: at(18, 23, 30) });
-  assert.deepEqual(t3lines(none).map(F.flashLineText), [RUN, "No products in the list yet.", "Cut-off time: today 23:30"]);
+  assert.deepEqual(t3lines(none).map(F.flashLineText), [RUN, "Products: None", "Cut-off time: Today 23:30"]);
 });
 
 test("T3 字段缺失、0、null 时行表和以前逐字一样", () => {
@@ -284,11 +284,11 @@ test("T3 浮层：截止时间那一行没有圆点（.flash-plain）；待批�
   F.renderFlashPanel(doc, els, only, { now: T3_NOW });
   assert.equal(helperOf(els).value, "Running");
   assert.ok(visible(els.detail));
-  assert.deepEqual(els.detail.children.map(rowText), ["Cut-off time: today 23:30"]);
+  assert.deepEqual(els.detail.children.map(rowText), ["Cut-off time: Today 23:30"]);
   assert.ok(els.detail.children[0].classList.contains("flash-plain") && rowOf(els.detail.children[0]).tone === "");
   const both = t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) });
   F.renderFlashPanel(doc, els, both, { now: T3_NOW });
-  assert.deepEqual(els.detail.children.map(rowText), ["Awaiting approval: 2 items", "Cut-off time: today 23:30"]);
+  assert.deepEqual(els.detail.children.map(rowText), ["Awaiting approval: 2 items", "Cut-off time: Today 23:30"]);
   assert.deepEqual([rowOf(els.detail.children[0]).tone, rowOf(els.detail.children[0]).open], ["warn", false]);
   assert.equal(els.detail.querySelector(".dtl-btn").getAttribute("aria-label"), "Details: Awaiting approval");
   F.renderFlashPanel(doc, els, t3calm(), { now: T3_NOW });                  // 都没有：和以前一样

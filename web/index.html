@@ -896,19 +896,45 @@
               <button id="flash-open-home" class="btn icon hidden" type="button" title="打开闪购助手" aria-label="打开闪购助手"
                       data-en-title="Open Flash Sale Helper" data-en-aria-label="Open Flash Sale Helper"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></button>
             </div>
-            <p id="flash-ctl-note" class="flash-ctl-note hidden"></p>
+            <!-- 按钮下面的说明、指令的结果、最底下一句都是这样一排：圆点、文字、箭头，下面是详情（flash.js flashPaintMsg 填）。
+                 读屏只念文字那一格：aria-describedby、aria-live 都在它身上，详情在外面 -->
+            <div id="flash-ctl-note-row" class="ln hidden">
+              <div class="ln-head">
+                <span id="flash-ctl-note-lamp" class="lamp hidden" aria-hidden="true"></span>
+                <span id="flash-ctl-note" class="ln-name flash-msg hidden"></span>
+                <button id="flash-ctl-note-more" class="dtl-btn hidden" type="button" aria-expanded="false" aria-controls="flash-ctl-note-detail"
+                        aria-label="详情" data-en-aria-label="Details"></button>
+              </div>
+              <div id="flash-ctl-note-detail" class="dtl-body hidden"></div>
+            </div>
             <!-- 那一句：指令的结果（flash.js flashResultLine）、断线、open 没打开、内置拉起的进度和结果。挨着按钮，点的人正看着那儿 -->
-            <p id="flash-note" class="flash-note hidden" aria-live="polite"></p>
+            <div id="flash-note-row" class="ln hidden">
+              <div class="ln-head">
+                <span id="flash-note-lamp" class="lamp hidden" aria-hidden="true"></span>
+                <span id="flash-note" class="ln-name flash-msg hidden" aria-live="polite"></span>
+                <button id="flash-note-more" class="dtl-btn hidden" type="button" aria-expanded="false" aria-controls="flash-note-detail"
+                        aria-label="详情" data-en-aria-label="Details"></button>
+              </div>
+              <div id="flash-note-detail" class="dtl-body hidden"></div>
+            </div>
             <p id="flash-summary" class="flash-summary hidden"></p>
             <ul id="flash-products" class="flash-products hidden" tabindex="-1"></ul>
             <button id="flash-more" class="btn small flash-more hidden" type="button"></button>
             <p id="flash-alerts-title" class="flash-sub hidden" role="heading" aria-level="3" data-en="Recent Activity">最近记录</p>
             <ol id="flash-alerts" class="flash-alerts hidden"></ol>
             <p id="flash-version" class="flash-version"></p>
-            <!-- 最底下一句随顶部那一排换（flash.js renderFlashControls）：开始、停止、继续一颗都没有时（版本太旧、发布闸关着又没在跑；
-                 没收到状态之前也是它）写「只看状态」那句；发布闸关着、只有停止时写「只能停止」那句；有开始/停止/继续按钮，
-                 或者闪购没开、读不出时这一句不显示 -->
-            <p id="flash-desc" class="share-desc" data-en="Status only. Use the Flash Sale panel to make changes.">这里只看状态，操作到闪购面板里。</p>
+            <!-- 最底下一句随顶部那一排换（flash.js renderFlashControls）：开始、停止、继续一颗都没有时（发布闸关着又没在跑；
+                 没收到状态之前也是它）写「仅显示状态」；发布闸关着、只有停止时写「此处仅支持停止」；有开始/停止/继续按钮，
+                 或者闪购没开、读不出、版本太旧时这一句不显示 -->
+            <div id="flash-desc-row" class="ln">
+              <div class="ln-head">
+                <span id="flash-desc-lamp" class="lamp hidden" aria-hidden="true"></span>
+                <span id="flash-desc" class="ln-name flash-msg" data-en="Status only">仅显示状态</span>
+                <button id="flash-desc-more" class="dtl-btn hidden" type="button" aria-expanded="false" aria-controls="flash-desc-detail"
+                        aria-label="详情" data-en-aria-label="Details"></button>
+              </div>
+              <div id="flash-desc-detail" class="dtl-body hidden"></div>
+            </div>
           </div>
         </section>
 

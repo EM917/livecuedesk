@@ -5058,7 +5058,12 @@
   var flashOpenBtn = document.getElementById("flash-open");
   var flashOpenIcon = document.getElementById("flash-open-icon");   // 闪购助手在运行时「打开闪购助手」收成这颗图标（标题行里），同一个动作
   var flashOpenHome = document.getElementById("flash-open-home");   // 首页看不到标题行：同样的图标放在面板里（paintFlashControls 挪位置），同一个动作
-  var flashNote = document.getElementById("flash-note");
+  // 一句话那种行的几个节点（flash.js flashPaintMsg）：圆点、文字、箭头、详情
+  function flashBox(id) {
+    return { row: document.getElementById(id + "-row"), lamp: document.getElementById(id + "-lamp"), text: document.getElementById(id),
+             more: document.getElementById(id + "-more"), detail: document.getElementById(id + "-detail") };
+  }
+  var flashNote = flashBox("flash-note");
   var flashMore = document.getElementById("flash-more");
   var flashCtl = document.getElementById("flash-ctl");
   var flashHelperHead = document.getElementById("flash-helper-head");   // 「闪购助手」那一行的第一排：开始、继续、打开在它行尾
@@ -5069,8 +5074,8 @@
     resume: document.getElementById("flash-resume"),
     openIcon: flashOpenIcon,
     open: flashOpenBtn,               // 「打开闪购助手」：后端既没找到 flash/、也没找到 .app（app_found=false）时藏起来，禁用照旧在 setStatus 里管
-    note: document.getElementById("flash-ctl-note"),
-    desc: document.getElementById("flash-desc"),
+    note: flashBox("flash-ctl-note"),
+    desc: flashBox("flash-desc"),
   };
   // 本页刚点出去、后端还没回话的动作（start / stop / resume）：在途时那一排马上禁用，不等后端把 control.phase=sending
   // 发回来。后端把它记成在途（状态里 control.phase=sending）、或者回了 flash_control_result（广播给所有控制页）、
@@ -5227,19 +5232,19 @@
     var iconNow = homePlaced ? flashOpenHome : flashOpenIcon;
     var iconOff = homePlaced ? flashOpenIcon : flashOpenHome;
     if (view.stop.shown) moveTo(flashOpenHome, flashCtl, null); else moveTo(flashOpenHome, flashHelperHead, flashHelperMore);
-    renderFlashControls(document, Object.assign({}, flashCtlEls, { openIcon: iconNow }), view);
+    renderFlashControls(document, Object.assign({}, flashCtlEls, { openIcon: iconNow }), view, details);
     if (iconOff) iconOff.classList.add("hidden");
     // 行尾什么都没露：空出箭头那一格，状态词才和别的行对齐（同 web/detail.js statusLine 的 .ln-bare）
     if (flashHelperHead) {
       flashHelperHead.classList.toggle("ln-bare", !view.start.shown && !view.resume.shown &&
         [flashOpenBtn, view.stop.shown ? null : flashOpenHome, flashHelperMore].every(function (b) { return !b || b.classList.contains("hidden"); }));
     }
-    // 「再点一次开始」武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
+    // 「确认开始」武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
     if (flashCtlEls.start) {
       if (ui.armed && view.start.shown && !view.start.disabled) flashCtlEls.start.dataset.confirm = "1";
       else delete flashCtlEls.start.dataset.confirm;
     }
-    // 按下的那颗变成不能点（正在发送…）或藏起来（开始运行了，换成停止）时，焦点挪到这一排本身（#flash-ctl 带
+    // 按下的那颗变成不能点（发送中）或藏起来（开始运行了，换成停止）时，焦点挪到这一排本身（#flash-ctl 带
     // tabindex="-1"），不滚动：键盘和读屏的人不会掉出浮层、掉回页面开头（同「还有 N 个」挪到商品列表的做法）。
     // 只看重画前焦点在哪：真浏览器里按钮一禁用，焦点就可能已经回到 body
     var ctlBtns = [flashCtlEls.start, flashCtlEls.stop, flashCtlEls.resume];
@@ -5304,19 +5309,15 @@
     lsSet(FLASH_SEEN_KEY, JSON.stringify(next));
   }
 
-  // line：纯文字，或 flashResultLine 的 {text, code}（认不出的代码放进 translate="no"）。action：这句是哪个动作的结果
+  // line：纯文字，或 flashResultLine 给的那种（主行、圆点、详情）。action：这句是哪个动作的结果
   function showFlashNote(line, action) {
-    if (!flashNote) return;
-    renderFlashNote(document, flashNote, line);
-    flashNote.classList.remove("hidden");
+    renderFlashNote(document, flashNote, line, details);
     flashNoteAction = action || null;
   }
   function clearFlashNote() {
     flashNoteAction = null;
     flashResultUnseen = false;    // 那句话没了，也就没有「没看过的结果」了
-    if (!flashNote) return;
-    flashNote.textContent = "";
-    flashNote.classList.add("hidden");
+    renderFlashNote(document, flashNote, null, details);
   }
   function showFlashOffline() {
     showFlashNote(L("与本地服务断开，正在重连——稍候再试。",
@@ -5455,7 +5456,7 @@
   if (flashOpenBtn) flashOpenBtn.addEventListener("click", openFlashHelper);
   if (flashOpenIcon) flashOpenIcon.addEventListener("click", openFlashHelper);
   if (flashOpenHome) flashOpenHome.addEventListener("click", openFlashHelper);
-  // 「开始」点两下（用户 10-27 定）：第一下变「再点一次开始」，6 秒内再点才发，到点复原；武装后 400 毫秒内的第二下不算
+  // 「开始」点两下（用户 10-27 定）：第一下变「确认开始」，6 秒内再点才发，到点复原；武装后 400 毫秒内的第二下不算
   // ——鼠标双击一次就发出开始的话，专用 Chrome 里的页面会被刷新（flash.js flashStartClick）。只改这一颗：
   // 清空字幕那套（confirmTwice）不动。
   // 两下都发给后端（直播助手平台轮廓 §4.4，用户 10-29 同意）：第一下发 {step: "arm", id: 新编号}，第二下发

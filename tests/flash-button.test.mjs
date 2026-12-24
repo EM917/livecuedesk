@@ -279,20 +279,20 @@ for (const lang of ["zh", "en"]) {
     assert.ok(hidden(page, "flash-note"), "打开浮层不是用户要的操作：不写断线那句");
   });
 
-  test(name("app_found=false（没找到闪购助手装在哪）：「打开闪购助手」藏起来，旁边说一句；再找到了（新的一份状态）就露出来"), () => {
+  test(name("app_found=false（没找到闪购助手装在哪）：「打开闪购助手」藏起来，那一行写「未找到」、详情里两步；再找到了（新的一份状态）就露出来"), () => {
     const page = loadDesktop({ lang });
     const gone = { conn: "unreachable", stale: false, products: [], alerts: [], attention: [], app_found: false };
     hello(page, { flash_sale: gone });
     assert.ok(!hidden(page, "flash-btn"), "没找到 .app 也有按钮（后端只在 9334 像闪购时才给这份状态）");
     btn(page).click();
     assert.ok(hidden(page, "flash-open"));
-    assert.ok(!hidden(page, "flash-ctl-note"));
-    assert.equal(page.el("flash-ctl-note").textContent, T(
-      "找不到闪购助手。把它拖进「应用程序」，再把这里收起、展开一次。",
-      "Couldn’t find Flash Sale Helper. Drag it to Applications, then close and reopen this panel."));
+    assert.ok(hidden(page, "flash-ctl-note"));
+    assert.deepEqual([helperOf(page).value, helperOf(page).tone, ...helperOf(page).detail], [T("未找到", "Not found"), "",
+      T("1. 将闪购助手拖入「应用程序」。", "1. Drag Flash Sale Helper to Applications."),
+      T("2. 收起这一栏，再重新展开。", "2. Close this section, then open it again.")]);
     page.push(Object.assign({ type: "flash_sale" }, gone, { app_found: true }));
     assert.ok(!hidden(page, "flash-open"));
-    assert.ok(hidden(page, "flash-ctl-note"));
+    assert.deepEqual([helperOf(page).value, helperOf(page).detail], [T("未运行", "Not running"), []]);
     page.push(Object.assign({ type: "flash_sale" }, calm({ app_found: false, app_version: "0.9.0" })));
     assert.ok(hidden(page, "flash-open") && hidden(page, "flash-open-icon"), "在运行时也不出「打开」（文字按钮和标题行图标都不出）");
     assert.ok(!hidden(page, "flash-stop"), "停止照常（0.8.0 起的版本）");

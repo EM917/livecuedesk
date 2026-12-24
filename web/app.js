@@ -4045,7 +4045,7 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = cls;
-    btn.textContent = L("我加好了，再查一次", "Check Again");
+    btn.textContent = L("再查一次", "Check Again");
     btn.addEventListener("click", function () { sendRecheck(false); });
     return btn;
   }
@@ -4142,8 +4142,9 @@
   // 折起来。按钮就地切换，不重画（键盘焦点留在按钮上）
   var incidentOpen = Object.create(null);   // id → 展开时的那段文字
 
-  // fda：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面（drawFdaLines）
-  function foldIncident(span, id, text, fda) {
+  // fda：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面（drawFdaLines）。toFix：这一条是授权步骤（带 recheck），
+  // 折叠按钮写「怎么开」
+  function foldIncident(span, id, text, fda, toFix) {
     var lines = String(text).split("\n").map(function (s) { return s.trim(); })
                             .filter(function (s) { return s; });
     if (!span || lines.length <= BANNER_FOLD_LINES) {
@@ -4165,7 +4166,8 @@
     function paint() {
       var open = incidentOpen[id] === text;
       rest.classList.toggle("hidden", !open);
-      more.textContent = open ? L("收起", "Hide") : L("显示全部步骤", "Show All Steps");
+      more.textContent = open ? L("收起", "Hide")
+        : toFix ? L("怎么开", "How to Fix") : L("显示全部步骤", "Show All Steps");
       more.setAttribute("aria-expanded", open ? "true" : "false");
     }
     more.addEventListener("click", function () {
@@ -4193,7 +4195,7 @@
       // 当数据，不当 HTML；开头自带的 🔴⚠️ 换成按级别画的图标
       var text = stripStatusEmoji(incidents[k].text);
       setIconText(row, barIconFor(level), text);
-      foldIncident(row.lastChild, k, text, incidents[k].fda);
+      foldIncident(row.lastChild, k, text, incidents[k].fda, incidents[k].recheck);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
       if (incidents[k].recheck) {
         // 接在第一行的字（和「显示全部步骤」）后面：折着时也看得见
@@ -5954,6 +5956,30 @@
 
   if (asrHintBtn) asrHintBtn.addEventListener("click", startAsrFetch);
 
+  // 带 fix_label 的行：办法默认收着，点按钮才出来。展开与否按行名记住：切回窗口会自动重查、整个列表重画
+  var scFixOpen = Object.create(null);   // 行名 → 展开着
+
+  function foldSelfcheckFix(fix, name, label) {
+    var more = document.createElement("button");
+    more.type = "button";
+    more.className = "banner-more sc-more";
+    var word = document.createElement("span");
+    more.appendChild(word);
+    more.appendChild(iconEl("chev"));
+    function paint() {
+      var open = !!scFixOpen[name];
+      fix.classList.toggle("hidden", !open);
+      word.textContent = open ? L("收起", "Hide") : label;
+      more.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    more.addEventListener("click", function () {
+      scFixOpen[name] = !scFixOpen[name];
+      paint();
+    });
+    paint();
+    return more;
+  }
+
   function renderSelfcheck(msg) {
     if (!scBox || !msg.checks) return;
     scRecheckShown = msg.checks.some(function (c) { return !!c.recheck; });
@@ -5999,7 +6025,8 @@
         } else {
           fix.textContent = c.fix;   // 不再拼「→」：这不是链接，没法点（designer.md #1）
         }
-        if (c.recheck) fix.appendChild(recheckButton("btn small sc-recheck"));   // 「我加好了，再查一次」，在那几步下面
+        if (c.recheck) fix.appendChild(recheckButton("btn small sc-recheck"));   // 「再查一次」，在那几步下面
+        if (c.fix_label) detail.appendChild(foldSelfcheckFix(fix, c.name, c.fix_label));
         detail.appendChild(fix);
       }
       if (c.action === "download_asr_model") {

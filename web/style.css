@@ -1684,6 +1684,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .sc-item.fail .sc-detail { color: var(--fail); font-weight: 600; }
 .sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「我加好了，再查一次」，在那几步下面 */
 .sc-item .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
+.sc-item .sc-more { display: inline-flex; align-items: center; gap: 2px; font-weight: 400; }   /* 「怎么开 / 怎么修」：接在主行后面 */
+.sc-item .sc-more .i { width: 12px; height: 12px; }
+.sc-item .sc-more[aria-expanded="true"] .i { transform: rotate(180deg); }
 
 /* 视觉隐藏但读屏可读：自检提醒/失败项在文字里补一句级别说明（app.js
    renderSelfcheck），色弱/读屏用户不用只靠圆点颜色猜级别 */

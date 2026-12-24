@@ -197,9 +197,9 @@ def test_the_comment_reviewer_sends_the_same_header_and_is_rebuilt_when_the_id_c
     assert (bad, bad_flag, ok, ok_flag) == (400, True, 200, False)
     assert [r["headers"].get(T.WORKSPACE_HEADER) for r in seen] == [None, None, WS, WS]
     zh, en = both(bad_note[0])
-    assert zh == ("Claude 接口返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID，只用规则")
-    assert en == ("The Claude API returned HTTP 400: Anthropic says this API key isn’t scoped to a workspace, "
-                  "so requests need a workspace ID. Rules only")
+    assert zh == "这把 Claude 密钥没绑工作区，只用规则"
+    assert en == "This Claude API key isn’t tied to a workspace. Rules only"
+    assert bad_note[2] == "怎么修"
     fix_zh, fix_en = both(bad_note[1])
     assert "wrkspc_" in fix_zh and "「字幕 > 翻译引擎」" in fix_zh and "Default" in fix_zh
     assert "wrkspc_" in fix_en and "Captions > Translation Engine" in fix_en and not CJK.search(fix_en)
@@ -221,11 +221,12 @@ def test_the_selfcheck_row_says_what_anthropic_said_and_what_to_do(key_only):
     assert row["level"] == selfcheck.FAIL
     detail, detail_en = both(row["detail"])
     fix, fix_en = both(row["fix"])
-    assert detail == "Claude 接口返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID"
-    assert detail_en == ("The Claude API returned HTTP 400: Anthropic says this API key isn’t scoped to a "
-                         "workspace, so requests need a workspace ID.")
-    assert fix == ("在 Claude Console 新建一把选了工作区（例如 Default）的密钥、在「字幕 > 翻译引擎」里重新填写；"
-                   "或者在「字幕 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 Workspaces 页面上有）")
+    assert detail == "这把 Claude 密钥没绑工作区，翻译用不了。"
+    assert detail_en == "This Claude API key isn’t tied to a workspace, so it can’t translate."
+    assert fix == ("两个办法选一个：\n"
+                   "1. 去 Claude Console 新建一把选了工作区（比如 Default）的密钥，填进「字幕 > 翻译引擎」里。\n"
+                   "2. 把工作区 ID 填进「字幕 > 翻译引擎」里。ID 是 wrkspc_ 开头，在 Console 的 Workspaces 页面上。")
+    assert row["fix_label"] == "怎么修"
     assert not CJK.search(detail_en + fix_en)
     assert KEY not in json.dumps(row, ensure_ascii=False) + detail_en + fix_en
 

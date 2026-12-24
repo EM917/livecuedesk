@@ -10,7 +10,7 @@
 //     表外的键不画；比不上的那一颗接在最后，不丢；
 //   * 点了只发 {type}，不带任何路径或参数；断线时发不出去也不报错；
 //   * 刷新页面（hello 回放 config.incidents）照样画出来；
-//   * 自检「浏览器登录态」那一行带 fda 时一样，「我加好了，再查一次」还在那几步下面。
+//   * 自检「浏览器登录态」那一行带 fda 时一样，「再查一次」还在那几步下面。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,35 +20,35 @@ import { runDesktop, leftoverChinese } from "./desktop-dom.mjs";
 const style = readFileSync(new URL("../web/style.css", import.meta.url), "utf8");
 const ID = "login-unreadable";
 
-// 样例照 app/browser_login.py fda_steps(buttons=True) 的样子抄（虚构路径）
+// 样例照 app/browser_login.py no_login_notice + fda_steps(buttons=True) 的样子抄（虚构路径）
 const TEXT = {
   zh: {
-    head: "解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：系统拒绝读取。照下面三步给 Python 打开「完全磁盘访问权限」：",
-    settings: "1. 点「打开完全磁盘访问设置」，会打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-    python: "2. 点「在访达里选中 Python」，把访达里选中的文件拖进那一页的列表，再把它的开关打开。要加的文件：",
+    head: "读不到 Safari 里的 TikTok 登录，系统没给权限。",
+    settings: "1. 点「打开完全磁盘访问设置」。",
+    python: "2. 点「在访达里选中 Python」，把选中的文件拖进列表，打开它的开关。",
     path: "「/opt/demo/bin/python3.13」",
-    named: "列表里显示的名字是 python3.13，不是本程序的名字。",
-    terminal: "本程序是从终端启动的：点「在访达里选中终端」，把「终端」也拖进那个列表，再打开它的开关。",
-    quit: "3. 按 ⌘Q 完全退出本程序，再打开它。",
-    tail: "有的直播间 TikTok 只把流地址给已登录的观众。读到登录后这条提示自动消失。",
+    named: "列表里它叫 python3.13。",
+    terminal: "你是从终端启动的，还要点「在访达里选中终端」，把「终端」也拖进列表，打开开关。",
+    quit: "3. 按 ⌘Q 退出 LiveCueDesk，再打开。",
+    tail: "这个权限给的是 Python，用它跑的别的脚本也能读这台电脑上受保护的数据。不用了就把开关关掉。",
     labels: { settings: "打开完全磁盘访问设置", python: "在访达里选中 Python", terminal: "在访达里选中终端" },
-    more: "显示全部步骤", again: "我加好了，再查一次",
-    observed: "系统不允许本程序读取浏览器数据。照下面三步给 Python 打开「完全磁盘访问权限」：",
-    rowName: "浏览器登录态", rowDetail: "Safari：系统拒绝读取",
+    more: "怎么开", again: "再查一次",
+    observed: "要登录才能看的直播间可能连不上，别的照常。",
+    rowName: "浏览器登录态", rowDetail: "读不到 Safari，系统没给权限。只有要登录才能看的直播间用得到。",
   },
   en: {
-    head: "When looking up the stream URL, the app first reads the TikTok sign-in from Safari only. Safari: macOS didn’t allow access. Follow these three steps to turn on Full Disk Access for Python:",
-    settings: "1. Click Open Full Disk Access Settings. It opens System Settings > Privacy & Security > Full Disk Access.",
-    python: "2. Click Show Python in Finder, drag the selected file into the list on that page, and turn on its switch. File to add:",
+    head: "Can’t read your TikTok sign-in from Safari. macOS hasn’t given the app access.",
+    settings: "1. Click Open Full Disk Access Settings.",
+    python: "2. Click Show Python in Finder, drag the selected file into the list, and turn on its switch.",
     path: "“/opt/demo/bin/python3.13”",
-    named: "The list shows python3.13, not the app’s name.",
-    terminal: "The app was started from a terminal. Click Show Terminal in Finder, drag Terminal into the same list, and turn on its switch.",
-    quit: "3. Press ⌘Q to quit the app completely, then open it again.",
-    tail: "For some live streams, TikTok provides the stream URL only to signed-in viewers. This notice disappears once a sign-in is found.",
+    named: "In the list it’s called python3.13.",
+    terminal: "You started the app from a terminal, so also click Show Terminal in Finder, drag Terminal into the list, and turn on its switch.",
+    quit: "3. Press ⌘Q to quit LiveCueDesk, then open it again.",
+    tail: "This gives access to Python, so any script it runs can read protected data on this computer. Turn the switch off when you no longer need it.",
     labels: { settings: "Open Full Disk Access Settings", python: "Show Python in Finder", terminal: "Show Terminal in Finder" },
-    more: "Show All Steps", again: "Check Again",
-    observed: "macOS didn’t allow the app to read browser data. Follow these three steps to turn on Full Disk Access for Python:",
-    rowName: "Browser Login", rowDetail: "Safari: macOS didn’t allow access",
+    more: "How to Fix", again: "Check Again",
+    observed: "Streams that need a sign-in may not connect. Other streams work as usual.",
+    rowName: "Browser Login", rowDetail: "Can’t read Safari. macOS hasn’t given the app access. Only streams that need a sign-in use this.",
   },
 };
 
@@ -89,7 +89,7 @@ for (const lang of ["zh", "en"]) {
 
   for (const terminal of [false, true]) {
     test(lang + "：持续提示带 fda 时，按钮接在第 1 步、第 2 步" + (terminal ? "、「终端」那一句" : "") +
-         "后面，折在「显示全部步骤」里；点了只发类型", () => {
+         "后面，折在「怎么开」里；点了只发类型", () => {
       const page = runDesktop(lang);
       hello(page);
       incident(page, { text: notice(W, terminal), recheck: true, fda: anchors(W, terminal) });
@@ -97,6 +97,7 @@ for (const lang of ["zh", "en"]) {
       const rest = s.querySelector(".incident-rest");
       assert.ok(rest, "超过 3 行：折起来");
       assert.equal(rest.classList.contains("hidden"), true, "其余几行折着");
+      assert.equal(s.querySelector(".banner-more").textContent, W.more);
       const buttons = fdaButtons(s);
       const keys = terminal ? ["settings", "python", "terminal"] : ["settings", "python"];
       assert.deepEqual(buttons.map(label), keys.map((k) => W.labels[k]));
@@ -109,7 +110,7 @@ for (const lang of ["zh", "en"]) {
       // 字没变：去掉按钮，折起来的那几行和原来一字不差（.incident > span 是 pre-line）
       const textOnly = rest.childNodes.filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("");
       assert.equal(textOnly, "\n" + notice(W, terminal).split("\n").slice(1).join("\n"));
-      // 「我加好了，再查一次」还在第一行
+      // 「再查一次」还在第一行
       assert.equal(s.querySelector(".incident-recheck").textContent, W.again);
       buttons.forEach((btn) => btn.click());
       assert.deepEqual(fdaSent(page), keys.map((k) => ({ type: TYPES[k] })), "只发类型，不带路径或别的字段");
@@ -162,7 +163,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(fdaSent(page), [{ type: "open_fda_settings" }]);
   });
 
-  test(lang + "：自检「浏览器登录态」那一行带 fda 时，按钮接在对应那一行后面，「我加好了，再查一次」还在下面", () => {
+  test(lang + "：自检「浏览器登录态」那一行带 fda 时，按钮接在对应那一行后面，「再查一次」还在下面", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
     const fix = [W.observed, W.settings, W.python, W.path, W.named, W.terminal, W.quit].join("\n");
@@ -178,7 +179,7 @@ for (const lang of ["zh", "en"]) {
       assert.equal(lineBefore(btn), W[["settings", "python", "terminal"][i]]);
     });
     const again = fixEl.querySelector(".sc-recheck");
-    assert.ok(again, "「我加好了，再查一次」还在");
+    assert.ok(again, "「再查一次」还在");
     assert.ok(fixEl.childNodes.indexOf(again) > fixEl.childNodes.indexOf(buttons[2]), "在那几步下面");
     buttons[1].click();
     assert.deepEqual(fdaSent(page), [{ type: "reveal_python" }]);
@@ -201,7 +202,7 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样式：持续提示里的按钮用这一条的字色加下划线，同「我加好了，再查一次」；自检那一行里的按钮行内接在字后面", () => {
+test("样式：持续提示里的按钮用这一条的字色加下划线，同「再查一次」；自检那一行里的按钮行内接在字后面", () => {
   assert.match(style, /\.incident \.incident-fda \{[^}]*color: inherit;[^}]*text-decoration: underline;/);
   assert.match(style, /\.sc-item \.sc-fix \.sc-fda \{[^}]*margin-left:/);
 });

@@ -162,11 +162,10 @@ def test_pull_failures_read_in_both_languages(monkeypatch):
 
 
 INSTALL_HINTS_ZH = {
-    "darwin": "到 ollama.com 下载 Ollama（约 179 MB），拖进「应用程序」打开一次，"
-              "然后重开本程序——翻译模型会自动下载，不用敲任何命令。",
-    "win32": "到 ollama.com 下载并安装 Ollama（安装器约 1.5 GB，需要管理员权限，"
-             "所以本程序无法代劳），装完重开本程序——翻译模型会自动下载。",
-    "linux": "按 ollama.com 上的说明装好 Ollama 后重开本程序，翻译模型会自动下载。",
+    "darwin": "1. 去 ollama.com 下载 Ollama（约 179 MB）。\n2. 拖进「应用程序」，打开一次。\n"
+              "3. 重开 LiveCueDesk，翻译模型会自动下载。",
+    "win32": "1. 去 ollama.com 下载并装好 Ollama（约 1.5 GB，要管理员权限）。\n2. 重开 LiveCueDesk，翻译模型会自动下载。",
+    "linux": "1. 照 ollama.com 上的说明装好 Ollama。\n2. 重开 LiveCueDesk，翻译模型会自动下载。",
 }
 
 

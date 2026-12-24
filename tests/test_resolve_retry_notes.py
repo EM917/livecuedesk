@@ -146,12 +146,12 @@ def test_borrowed_but_the_first_browser_refused_keeps_the_refusal_and_the_steps(
     for first in (("safari",), None):
         message = browser_only_message(3, TODAY, first=first)
         assert "已借用 Chrome 里的 TikTok 登录再试，TikTok 仍然没有给出流地址。" in message
-        assert "Safari：" + "系统拒绝读取" in message
-        assert str(bl.FDA_OBSERVED + bl.fda_steps()) in message
+        assert "Safari：" + "系统没给权限" in message
+        assert str(bl.fda_steps()) in message
         assert "「{}」".format(TARGETS[0]) in message
         english = en(message)
         assert ("Tried again with the TikTok sign-in from Chrome. TikTok still didn’t provide a stream URL. "
-                "Looked for a TikTok sign-in in your browsers. Safari: macOS didn’t allow access.") in english
+                "Looked for a TikTok sign-in in your browsers. Safari: macOS hasn’t given access.") in english
         assert "Full Disk Access" in english
         # 4003110 那句单独是第一行（横幅折叠时只露它）
         assert english.split("\n")[0] == en(browser_only_message(3, None)).split(" To watch now")[0].rstrip()
@@ -191,5 +191,5 @@ def test_todays_lookup_ends_with_the_paths_in_the_status(lookups):
     asyncio.run(p._run_session(ROOM))
     (err,) = [m for m in statuses(server) if m["state"] == "error"]
     assert err["paths"] == TARGETS
-    assert "已借用 Chrome 里的 TikTok 登录再试" in err["detail"] and "Safari：系统拒绝读取" in err["detail"]
+    assert "已借用 Chrome 里的 TikTok 登录再试" in err["detail"] and "Safari：系统没给权限" in err["detail"]
     assert err["detail"].endswith("看看主播是不是在播。")

@@ -163,23 +163,20 @@ def test_two_interpreters_get_one_reveal_each_and_one_failure_does_not_stop_the_
     assert notices(server) == [bl.fda_open_failed("reveal_python", 1, second)]
 
 
-# ---- open 没成：照实说退出码 ------------------------------------------------------------------
+# ---- open 没成：照实说没打开（退出码只进终端） ------------------------------------------------------------------
 
 @pytest.mark.parametrize("kind,zh,en", [
     ("open_fda_settings",
-     "没能打开「完全磁盘访问权限」那一页（open 返回 1）。可以自己打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-     "Couldn’t open the Full Disk Access page (open returned 1). You can open System Settings > Privacy & "
-     "Security > Full Disk Access yourself."),
+     "没能打开那一页。自己去「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
+     "Couldn’t open that page. Go to System Settings > Privacy & Security > Full Disk Access."),
     ("reveal_python",
-     "没能在访达里选中「{}」（open 返回 1）。可以在「完全磁盘访问权限」的列表下面点「+」，按 ⌘⇧G，粘贴这个路径后回车、"
-     "点「打开」。".format(PY),
-     "Couldn’t show “{}” in Finder (open returned 1). You can click + under the Full Disk Access list, press "
-     "⌘⇧G, paste this path, press Return, and click Open.".format(PY)),
+     "没能在访达里选中「{}」。在「完全磁盘访问权限」的列表下面点「+」，按 ⌘⇧G，粘贴这个路径，回车，点「打开」。".format(PY),
+     "Couldn’t show “{}” in Finder. Click + under the Full Disk Access list, press ⌘⇧G, paste this path, press "
+     "Return, and click Open.".format(PY)),
     ("reveal_terminal",
-     "没能在访达里选中「{}」（open 返回 1）。可以在「完全磁盘访问权限」的列表下面点「+」，按 ⌘⇧G，粘贴这个路径后回车、"
-     "点「打开」。".format(TERMINAL),
-     "Couldn’t show “{}” in Finder (open returned 1). You can click + under the Full Disk Access list, press "
-     "⌘⇧G, paste this path, press Return, and click Open.".format(TERMINAL)),
+     "没能在访达里选中「{}」。在「完全磁盘访问权限」的列表下面点「+」，按 ⌘⇧G，粘贴这个路径，回车，点「打开」。".format(TERMINAL),
+     "Couldn’t show “{}” in Finder. Click + under the Full Disk Access list, press ⌘⇧G, paste this path, press "
+     "Return, and click Open.".format(TERMINAL)),
 ])
 def test_a_non_zero_exit_code_is_told_as_seen(monkeypatch, tmp_path, capsys, kind, zh, en):
     p, server = darwin_pipeline(monkeypatch, tmp_path, FakeExec(rc=1))
@@ -351,7 +348,7 @@ def test_the_button_steps_read_cleanly_in_both_languages(monkeypatch, terminal, 
     assert not i18n.CJK.search(en) and "  " not in en
     for pattern, arm in ((EN_LABELS, en), (EN_CAUSAL, en), (ZH_LABELS, zh), (ZH_CAUSAL, zh)):
         assert not pattern.search(arm), (pattern.search(arm).group(), arm)
-    assert ("Files to add:" in en) is (n == 2) and ("File to add:" in en) is (n == 1)
+    assert ("(do this for each one)" in en) is (n == 2)
     assert ("Start.command" in zh) is terminal
     # 权限范围那句一字不动、仍是最后一行
     assert zh.split("\n")[-1] == str(bl.fda_steps(targets, terminal=terminal)).split("\n")[-1]

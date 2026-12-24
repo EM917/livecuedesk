@@ -233,7 +233,7 @@ def test_selfcheck_reports_the_glossary_and_warns_when_it_is_missing(tr, monkeyp
     broken = DeepLTranslator()
     monkeypatch.setattr(broken, "_api", FakeAPI(create_status=456))
     bad = run(selfcheck._check_deepl(args, broken))
-    assert bad["level"] == selfcheck.WARN and "26.5%" in bad["detail"]
+    assert bad["level"] == selfcheck.WARN and "词表没用上" in bad["detail"]
 
 
 def test_selfcheck_says_traditional_chinese_has_no_native_glossary(tr, monkeypatch):

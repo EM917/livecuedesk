@@ -165,13 +165,15 @@ def _install_hint_on(monkeypatch, platform):
     """localmodel.install_hint 按 sys.platform 给三种说法：只在调它的那一下换平台，事件循环和别的
     代码都不在改过的平台下跑。"""
     from app import localmodel
-    real = localmodel.install_hint
+    # 连着换几次平台时都要包最初那个函数：套在上一层外面的话，里层改的平台会盖掉外层的
+    real = getattr(localmodel.install_hint, "_real", localmodel.install_hint)
 
     def hint():
         with monkeypatch.context() as mp:
             mp.setattr(sys, "platform", platform)
             return real()
 
+    hint._real = real
     monkeypatch.setattr(localmodel, "install_hint", hint)
 
 
@@ -244,28 +246,27 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     assert watchlist.startswith("1 entry active. “re:perdí \\d+ kilos” (line 2) never matches: "
                                 "Accents are removed before matching"), watchlist
     assert "“¡¿!” (line 4) isn’t active" in watchlist, watchlist
-    assert shown["login-none"]["fix"] == "Sign in to TikTok in Chrome (or Safari), then try again."
+    assert shown["login-none"]["fix"] == "Sign in to TikTok once in Safari or Chrome."
     blocked = shown["login-blocked"]
-    assert blocked["detail"].startswith("Chrome: macOS didn’t allow access; Safari: readable, but "
-                                        "no TikTok sign-in cookie"), blocked
-    assert blocked["fix"].startswith("macOS didn’t allow the app to read browser data. Follow these three "
-                                     "steps to turn on Full Disk Access for Python:\n1. Open System Settings > "
-                                     "Privacy & Security > Full Disk Access.")
+    assert blocked["detail"] == ("Can’t read Chrome. macOS hasn’t given the app access. Safari: no TikTok sign-in "
+                                 "found. Only streams that need a sign-in use this."), blocked
+    assert blocked["fix_label"] == "How to Fix"
+    assert blocked["fix"].startswith("Turn on Full Disk Access for Python:\n1. Open System Settings > Privacy & "
+                                     "Security > Full Disk Access.\n")
     assert "“{}”".format(FDA_PATH) in blocked["fix"]
-    assert blocked["fix"].endswith(" Sign in to TikTok in Chrome (or Safari), then try again.")
+    assert blocked["fix"].endswith("\nSign in to TikTok once in Safari or Chrome.")
     assert shown["login-ok"]["detail"] == "Chrome: found a TikTok sign-in"
     refused = shown["login-first-refused"]
     assert refused["level"] == "warn" and refused["recheck"] is True
-    assert refused["detail"] == ("Safari: macOS didn’t allow access; Chrome: found a TikTok sign-in. When looking up "
-                                 "the stream URL, the app first reads the TikTok sign-in from Safari only and skips "
-                                 "that step when it can’t read it. Only live streams where TikTok provides the stream "
-                                 "URL only to signed-in viewers need this. Other live streams aren’t affected.")
-    assert refused["fix"].startswith("macOS didn’t allow the app to read browser data. Follow these three steps")
+    assert refused["detail"] == ("Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. "
+                                 "Only streams that need a sign-in use this.")
     assert "“{}”".format(FDA_PATH) in refused["fix"] and "Sign in to TikTok" not in refused["fix"]
-    for platform in ("darwin", "win32", "linux"):
-        google = shown["google-" + platform]["fix"]
-        assert google.startswith("For fully local translation with no request caps: "), google
-        assert "ollama.com" in google, google
+    for platform, step in (("darwin", "1. Download Ollama from ollama.com"),
+                           ("win32", "1. Download and install Ollama from ollama.com"),
+                           ("linux", "1. Install Ollama by following the instructions on ollama.com")):
+        google = shown["google-" + platform]
+        assert google["fix"].startswith(step), google
+        assert google["fix_label"] == "How to Translate on This Computer", google
     # 中文那次拼出来的是各模块自己的中文句子
     zh_checks = next(m for m in results[i18n.ZH][2] if m["type"] == "selfcheck")["checks"]
     assert zh_checks[0]["fix"].startswith("2026-09-20 安装 GPU 加速组件没成功（pip 返回 1）")
@@ -306,13 +307,12 @@ def test_the_selfcheck_banner_is_built_from_real_check_names_and_fixes(
                 if m.get("id") == Pipeline.SELFCHECK_INCIDENT and m.get("level") != "clear"]
 
     assert banners(i18n.EN) == [
-        "Startup Check: Audio (ffmpeg) isn’t working. Quit and reopen the app to install it "
-        "automatically.",
+        "Startup Check: Audio (ffmpeg) isn’t working. Reopen the app to install it automatically.",
         "Startup Check: Speech Recognition isn’t working. Couldn’t detect the hardware: sysctl "
         "failed",
         "Startup Check: 3 items aren’t working (Audio (ffmpeg), Speech Recognition, Banned-Term "
         "List)"]
-    assert banners(i18n.ZH) == ["自检：音频组件 ffmpeg 未生效——关闭程序后重新打开，会自动补装",
+    assert banners(i18n.ZH) == ["自检：音频组件 ffmpeg 未生效——重开程序，会自动补装。",
                                 "自检：语音识别 未生效——硬件探测失败：sysctl failed",
                                 "自检：3 项未生效（音频组件 ffmpeg、语音识别、违禁词表）"]
 

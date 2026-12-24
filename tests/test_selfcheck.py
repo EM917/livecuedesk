@@ -161,7 +161,7 @@ def test_apple_silicon_on_the_cpu_backend_is_flagged(monkeypatch):
     c = run(selfcheck.check_asr(SimpleNamespace(backend="auto", model=None,
                                                device="auto")))
     assert c["level"] == "warn"
-    assert "CPU" in c["detail"]
+    assert "没用上这台 Mac 的 GPU" in c["detail"] and "慢一倍多" in c["detail"]
     assert c["fix"]
 
 

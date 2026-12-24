@@ -173,8 +173,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 登录（动作）	sign in	log in | logged in	苹果的说法；名词写 sign-in
 登录（名词）	sign-in		同上
 完全磁盘访问权限	Full Disk Access		照抄 macOS 原名
-登录优先这一步	the app first reads the TikTok sign-in from {browser} only	the login-first layer | signed-in step	解析流地址时先只读一个浏览器里的登录
-完全磁盘访问权限那几步	Follow these three steps to turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
+完全磁盘访问权限那几步	Turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
 打开完全磁盘访问设置	Open Full Disk Access Settings	Open Privacy Settings	按钮名 Title Case；只在 macOS 上有
 在访达里选中 Python	Show Python in Finder		Show … in Finder 是访达菜单的原词
 在访达里选中终端	Show Terminal in Finder		同上

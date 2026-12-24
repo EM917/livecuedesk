@@ -248,8 +248,7 @@ def test_every_observation_reads_as_plain_english(code):
 def test_blocked_names_no_browser_in_english():
     """spec §10 覆盖 7：observed_text 按浏览器逐条拼，BLOCKED 的说法里不点名浏览器。"""
     text = en(bl.observed_text({"chrome": bl.BLOCKED, "safari": bl.BLOCKED}))
-    assert text == "Chrome: macOS didn’t allow access; Safari: macOS didn’t allow access"
-    assert en(bl.FDA_OBSERVED).strip() == "macOS didn’t allow the app to read browser data."
+    assert text == "Chrome: macOS hasn’t given access; Safari: macOS hasn’t given access"
 
 
 @pytest.mark.parametrize("targets", [["/opt/anaconda3/bin/python3.13"],
@@ -257,11 +256,11 @@ def test_blocked_names_no_browser_in_english():
 def test_full_disk_access_steps_in_english(targets):
     text = en(bl.fda_steps(targets))
     assert_clean_english(text, targets)
-    assert text.startswith("Follow these three steps to turn on Full Disk Access for Python:\n"
-                           "1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +.")
+    assert text.startswith("Turn on Full Disk Access for Python:\n"
+                           "1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, ")
     for t in targets:
         assert "“{}”".format(t) in text
-    assert ("(do this for each path)" in text) == (len(targets) > 1)
+    assert ("(do this for each one)" in text) == (len(targets) > 1)
 
 
 @pytest.mark.parametrize("login", [
@@ -280,14 +279,15 @@ def test_steps_and_the_no_login_notice_in_english(monkeypatch, login):
         assert_clean_english(steps, login)
     notice = en(bl.no_login_notice(login))
     assert_clean_english(notice, login)
-    # 头一句只说登录优先那一步读了什么（2026-10-29）：不再说「程序没有读到浏览器里的 TikTok 登录」
-    assert notice.startswith("When looking up the stream URL, the app")
+    impact = "Streams that need a sign-in may not connect. Other streams work as usual."
     assert "didn’t find a TikTok sign-in in your browsers" not in notice
-    assert notice.endswith(" This notice disappears once a sign-in is found.")
+    assert "disappears" not in notice and impact in notice
     # 不再指向自检那一行：步骤就在这条提示里，直播中首页隐藏着、那一行看不见
     assert "Browser Login" not in notice and "Startup Check" not in notice
     if bl.BLOCKED in login.values():
-        assert notice.split("\n")[0].endswith(en(bl.fda_steps()).split("\n")[0])
+        lines = notice.split("\n")
+        assert lines[0].startswith("Can’t read your TikTok sign-in from ")
+        assert lines[0].endswith(". macOS hasn’t given the app access.") and lines[1] == impact
 
 
 # ---- comment_source：面板上每一种状态说明 ---------------------------------------------------

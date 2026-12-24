@@ -272,7 +272,9 @@ def _browser_login(mp, tmp_path):
             selfcheck._browser_login_row({"Chrome": bl.NOT_READ}),
             selfcheck._browser_login_row({"Chrome": bl.OK, "Safari": bl.BLOCKED}),
             selfcheck._browser_login_row({"Chrome": bl.BLOCKED}),
-            # 登录优先那一步要读的 Safari 被系统拒绝读取、Chrome 读到了登录（login-5）：detail 多一句那一步只读谁
+            # 没被拒、也没读到登录：detail 是逐个浏览器的观察接上「只有要登录才能看的直播间用得到」
+            selfcheck._browser_login_row({"Chrome": bl.NOT_LOGGED_IN}),
+            # 登录优先那一步要读的 Safari 被系统拒绝读取、Chrome 读到了登录（login-5）：detail 说读不到哪个、哪个读到了
             selfcheck._browser_login_row({"chrome": bl.OK, "safari": bl.BLOCKED}),
             # macOS 上带「完全磁盘访问权限」那几步时多一个 fda（那几步旁边的按钮跟在哪几行后面），也得是英文
             selfcheck._browser_login_row({"Chrome": bl.BLOCKED}, buttons=True)]
@@ -382,7 +384,11 @@ def test_every_selfcheck_row_reads_as_english(scenario, monkeypatch, tmp_path):
         #   不是文字，英文界面上不用换。fda：同一行在 macOS 上多出来的 {按钮: 那一行}，只跟着 recheck 出现，
         #   那几行是文字，也得是英文
         # - action / size_mb / busy：「语音识别」一行模型还没下全时多带「现在下载」那一下（app/selfcheck.py _check）
-        extra = set(en) - {"name", "level", "detail", "fix"}
+        # - fix_label：办法收在按钮后面的行多带按钮上的字，也得是英文
+        if "fix_label" in row:
+            assert en["fix_label"] in ("How to Fix", "How to Install", "How to Translate on This Computer"), \
+                (scenario, en["fix_label"])
+        extra = set(en) - {"name", "level", "detail", "fix", "fix_label"}
         assert extra in (set(), {"recheck"}, {"recheck", "fda"}, {"action", "size_mb", "busy"}) \
             and en["level"] == row["level"]
         if "recheck" in extra:
@@ -430,9 +436,9 @@ def test_manual_install_command_follows_the_note_in_english_order(monkeypatch, t
         + ". Then reopen the app.")
     assert row["fix"] == NOTE + "。也可以停播后" + cmd + "，装好后重开程序"
     assert i18n.text(row["detail"], i18n.EN) == (
-        "This Mac supports GPU acceleration, but recognition is running on the CPU: ct2 + "
-        "large-v3-turbo (model not downloaded yet, about 1.6 GB). That’s more than twice as "
-        "slow, and long sessions tend to build a backlog.")
+        "Speech recognition isn’t using this Mac’s GPU. It’s more than twice as slow, and alerts may be late "
+        "in long sessions.")
+    assert row["fix_label"] == "怎么修"
 
 
 def test_comments_install_and_update_commands(monkeypatch, tmp_path):
@@ -450,23 +456,18 @@ def test_comments_install_and_update_commands(monkeypatch, tmp_path):
            "upgrade." in [i18n.text(r["detail"], i18n.EN) for r in rows]
     outdated = next(r for r in rows if "7.0.0" in r["detail"])
     assert i18n.text(outdated["detail"], i18n.EN) == (
-        "The comments component, TikTokLive 7.0.0, is older than 7.0.1. It can’t connect when "
-        "the comment service uses its backup route.")
+        "The comments component is out of date (7.0.0, needs 7.0.1 or later), so comments sometimes can’t "
+        "connect.")
 
 
-# I10：换 Python 的照做步骤。macOS 上多一句「完全磁盘访问权限」要给新的 Python 重新授权
-SWITCH_ZH = ("从 python.org 下载安装 Python 3.10 或更新版本；装好之后完全退出程序，删掉程序文件夹里的 "
-             ".venv 文件夹，再重新打开程序，它会用新的 Python 重新安装运行组件（约 1.4 GB，需要联网）")
-SWITCH_EN = ("Install Python 3.10 or later from python.org. Then quit the app completely, delete the "
-             ".venv folder in the app folder, and open the app again. It reinstalls its components "
-             "with the new Python (about 1.4 GB, needs an internet connection).")
-# 路径和步骤指向点「开始翻译」后窗口顶部那条提示（2026-10-29）：直播中首页隐藏着，「浏览器登录态」那一行看不见
-FDA_ZH = ("。换了 Python 之后，要把新的 Python 再加进「完全磁盘访问权限」一次：点「开始翻译」后，系统拒绝读取"
-          "浏览器数据时，窗口顶部那条提示里有路径和步骤；不加的话，TikTok 要求登录才给流地址的直播间拿不到流")
-FDA_EN = (" After switching, add the new Python to Full Disk Access once more. After you click Start, if "
-          "macOS doesn’t allow the app to read browser data, the notice at the top of the window shows the "
-          "path and steps. Without it, the app can’t get the stream for live streams where TikTok provides "
-          "the stream URL only to signed-in viewers.")
+# I10：换 Python 的照做步骤。macOS 上多一步：给新的 Python 重新授「完全磁盘访问权限」
+SWITCH_ZH = ("1. 从 python.org 装 Python 3.10 或更新的。\n2. 退出 LiveCueDesk，删掉程序文件夹里的 .venv 文件夹。\n"
+             "3. 再打开，会自动重装组件（约 1.4 GB，要联网）。")
+SWITCH_EN = ("1. Install Python 3.10 or later from python.org.\n2. Quit LiveCueDesk and delete the .venv folder in "
+             "the app folder.\n3. Open it again. It reinstalls its components (about 1.4 GB, needs an internet "
+             "connection).")
+FDA_ZH = "\n4. 给新的 Python 再开一次「完全磁盘访问权限」，步骤在「浏览器登录态」那一行。"
+FDA_EN = "\n4. Turn on Full Disk Access again for the new Python. The steps are in the Browser Login row."
 
 
 @pytest.mark.parametrize("darwin", [True, False], ids=["macos", "windows"])
@@ -501,24 +502,19 @@ def test_a_rosetta_python_gets_its_own_asr_row(monkeypatch, tmp_path):
 
     不说「较小的模型」（审查小问题）：--model 显式指定时模型不一定小，用的是哪个，括号里的
     detail 写着。夹具里的模型是 large-v3-turbo，以前拼出来就是「较小的模型（ct2 + large-v3-turbo…）」。"""
-    rows = [r for r in _rows("asr", monkeypatch, tmp_path) if "Rosetta" in r["detail"]]
+    rows = [r for r in _rows("asr", monkeypatch, tmp_path) if "Intel" in r["detail"]]
     assert len(rows) == 1
     row = rows[0]
     assert row["level"] == selfcheck.WARN
-    assert row["detail"] == ("这台 Mac 是 Apple 芯片，但程序在用 Intel 版的 Python（经 Rosetta 转译运行），"
-                             "识别只能用 CPU（ct2 + large-v3-turbo（模型还没下载，约 1.6 GB））"
-                             "——慢，长时间监听容易积压")
+    assert row["detail"] == "Python 装成了 Intel 版，语音识别很慢，播久了报警可能会晚。"
     english = i18n.text(row["detail"], i18n.EN)
-    assert english == (
-        "This Mac has Apple silicon, but the app is running on an Intel version of Python "
-        "(translated by Rosetta), so recognition can only run on the CPU: ct2 + large-v3-turbo "
-        "(model not downloaded yet, about 1.6 GB). It’s slow, and long sessions tend to build "
-        "a backlog.")
+    assert english == ("This Python is the Intel version, so speech recognition is slow and alerts may be late in "
+                       "long sessions.")
     assert "较小" not in row["detail"] and "smaller" not in english
-    # Rosetta 只在 macOS 上：步骤带「完全磁盘访问权限」那一句
-    assert row["fix"] == "换成 Apple 芯片原生的 Python：" + SWITCH_ZH + FDA_ZH
-    assert i18n.text(row["fix"], i18n.EN) == (
-        "Switch to a Python built for Apple silicon. " + SWITCH_EN + FDA_EN)
+    # Rosetta 只在 macOS 上：步骤带「完全磁盘访问权限」那一步
+    assert row["fix"] == SWITCH_ZH + FDA_ZH
+    assert i18n.text(row["fix"], i18n.EN) == SWITCH_EN + FDA_EN
+    assert row["fix_label"] == "怎么修"
 
 
 def test_the_low_disk_row_points_to_the_storage_row_in_both_languages(monkeypatch):
@@ -549,15 +545,15 @@ def test_the_released_model_error_from_asr_reads_as_english():
     args = SimpleNamespace(backend="auto", model=None, device="auto")
     row = run(selfcheck.check_asr(args, {"fallback": {"from": "mlx", "to": "ct2 (cpu)",
                                                        "error": error}}))
-    assert row["detail"] == "mlx 识别出错，已改用 ct2 (cpu)——较慢，长时间监听容易积压（识别模型已释放）"
+    assert row["detail"] == "语音识别换成了慢的方式，报警可能会晚。技术细节：识别模型已释放"
     assert i18n.text(row["detail"], i18n.EN) == (
-        "Recognition on mlx ran into an error, so the app switched to ct2 (cpu). It’s slower, and "
-        "long sessions tend to build a backlog. Details: The speech model had already been "
-        "unloaded")
+        "Speech recognition switched to a slower mode, so alerts may be late. Details: The speech model had "
+        "already been unloaded")
     row = run(selfcheck.check_asr(args, {"load_error": {"backend": "mlx", "model": "turbo",
                                                          "error": error}}))
+    # 加载失败那一行不带错误原话了（同一刻的横幅和审计里有）
     assert not CJK.search(i18n.text(row["detail"], i18n.EN))
-    assert row["detail"].endswith("本场不会识别：识别模型已释放")
+    assert row["detail"] == "语音模型没加载成，这场没有字幕和违禁词报警。"
 
 
 def test_banned_term_notes_join_into_sentences(monkeypatch):
@@ -582,7 +578,7 @@ def test_banned_term_notes_join_into_sentences(monkeypatch):
      "1 entry active. banned_terms.txt isn’t UTF-8 encoded. Line 4 couldn’t be read and was "
      "skipped. The other entry is active. Save it as UTF-8"),
     (Detector(count=13, effective=0, decode_error="x", skipped=range(1, 13)),
-     "None of the entries in the list can match. The app won’t raise any banned-term alerts. "
+     "None of the listed terms can match, so there won’t be any alerts. "
      "banned_terms.txt isn’t UTF-8 encoded. Lines 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and more (12 "
      "lines in all) couldn’t be read and were skipped. The other 0 entries are active. Save it "
      "as UTF-8"),
@@ -610,12 +606,10 @@ def test_deepl_glossary_size_uses_english_plurals(tsv, expected, monkeypatch):
 
 def test_browser_login_scope_reads_after_any_observation(monkeypatch, tmp_path):
     rows = _rows("browser_login", monkeypatch, tmp_path)
-    scope = (". Only live streams where TikTok provides the stream URL only to signed-in viewers "
-             "need this. Other live streams aren’t affected.")
+    scope = ". Only streams that need a sign-in use this."
     details = [i18n.text(r["detail"], i18n.EN) for r in rows]
     assert OBSERVED + scope in details
-    assert ("Didn’t find Chrome, Safari, or another browser with a TikTok sign-in the app can "
-            "use" + scope) in details
+    assert "No browser to read a TikTok sign-in from was found. Only streams that need a sign-in use this." in details
     # 「登录」这个动作全仓只用 sign in / sign-in（术语见 `tests/i18n_terms.tsv`：登录（动作））
     assert not [d for d in details if "log in" in d.lower() or "login" in d.lower()], details
 
@@ -637,27 +631,25 @@ def test_an_unfinished_check_says_so_and_keeps_the_error_english(monkeypatch, tm
         "works.")
 
 
-MODEL_LOAD_FIX_EN = ("Check your network connection and available storage, then click Start to "
-                     "try again. If this keeps happening, quit and reopen the app.")
+MODEL_LOAD_FIX_EN = "Check your network and storage, then click Start. If that doesn’t help, reopen the app."
 
 
 def test_a_failed_model_load_reads_like_the_banner(monkeypatch, tmp_path):
     """同一次加载失败，横幅（pipeline）和自检「Speech Recognition」一行同时出现：说法要一样。"""
     rows = _rows("asr", monkeypatch, tmp_path)
-    failed = [r for r in rows if str(r["detail"]).startswith("识别模型（mlx/large-v3-turbo）没能加载")]
+    failed = [r for r in rows if str(r["detail"]).startswith("语音模型没加载成")]
     assert failed
     for row in failed:
-        assert i18n.text(row["detail"], i18n.EN).startswith(
-            "The speech model (mlx/large-v3-turbo) didn’t load. Speech won’t be recognized")
+        assert i18n.text(row["detail"], i18n.EN) == (
+            "The speech model didn’t load, so there are no captions or banned-term alerts this session.")
         assert i18n.text(row["fix"], i18n.EN) == MODEL_LOAD_FIX_EN
 
 
 def test_stream_lookup_rows_say_sign_in(monkeypatch, tmp_path):
     rows = _rows("resolver", monkeypatch, tmp_path)
     texts = [i18n.text(r[k], i18n.EN) for r in rows for k in ("detail", "fix") if r.get(k)]
-    assert ("yt-dlp works. Stream lookup uses the TikTok sign-in from these browsers, in this "
-            "order: Chrome / Safari") in texts
-    assert "Sign in to TikTok once in Chrome or Safari." in texts
+    assert "Working. Sign-ins are read in this order: Chrome / Safari" in texts
+    assert "Sign in to TikTok once in Safari or Chrome." in texts
     assert not [t for t in texts if "log in" in t.lower() or "login" in t.lower()], texts
 
 
@@ -680,7 +672,7 @@ def test_selfcheck_audit_and_terminal_do_not_depend_on_the_ui_language(monkeypat
     assert_language_independent(results)
     zh_audit, zh_out, zh_got = results[i18n.ZH]
     # 终端和审计确实写了这些行（中文），不是两边都空
-    assert "[自检] ❌ 音频组件 ffmpeg：找不到 ffmpeg，无法拉取直播音频" in zh_out
+    assert "[自检] ❌ 音频组件 ffmpeg：找不到 ffmpeg，收不到直播声音。" in zh_out
     assert '"name": "语音识别"' in "\n".join(zh_audit)
     # 本机页面：中文那次是中文，英文那次是英文
     _, _, en_got = results[i18n.EN]

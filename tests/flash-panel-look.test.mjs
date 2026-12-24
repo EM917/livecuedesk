@@ -188,7 +188,7 @@ test("「开始 / 停止 / 继续」那颗按钮：点下去的三条路不变�
     else { cmdNote('stop', 'accepted', 'panel'); stop('panel'); }
   };`), "#run 点下去的三条路（开始 / 继续 / 停止）变了：这一段在 SRC 里要逐字在");
   const body = fnBody("renderPanel");
-  assert.ok(body.includes("run.textContent = !S.running ? '▶ 开始自动续开' : S.paused ? '▶ 继续' : '⏸ 停止';"), "按钮上的字变了（中控、日志、说明都按这几个字）");
+  assert.ok(body.includes("run.textContent = !S.running ? '▶ 开始' : S.paused ? '▶ 继续' : '⏸ 停止';"), "按钮上的字变了（中控、日志、说明都按这几个字）");
   assert.ok(body.includes("run.classList.toggle('stop', S.running && !S.paused);"));
   assert.ok(body.includes("run.classList.toggle('go', !S.running);"));
   // 开始是绿色实心；停止、继续墨色；等批准时停止退成描边（问题框里的批准才是最重的）；任何时候都看得见、点得到
@@ -249,7 +249,9 @@ test("颜色的意思：运行中绿；等批准、暂停、没在工作、已�
   assert.equal(prop(".pill::before", "background"), undefined);
   assert.match(prop(".box.alert", "box-shadow"), /^0 0 0 2px var\(--attn\)/, "等批准 / 暂停的面板边不是黄的");
   assert.equal(prop(".why.bad", "color"), "var(--attn)");
-  assert.equal(prop(".why.bad::before", "background"), "var(--attn)");
+  assert.equal(prop(".wr.hot .wdot", "background"), "var(--attn)");
+  assert.match(prop(".wdot", "border"), /solid var\(--text2\)/, "只是提示的那几行不是空心灯");
+  assert.equal(prop(".wdot", "background"), undefined);
   assert.equal(prop(".c-stop", "color"), "var(--attn)");
   assert.equal(prop(".c-stop::before", "background"), "var(--attn)");
   assert.equal(prop(".c-live::before", "background"), "var(--on)");
@@ -451,8 +453,8 @@ test("界面文案精简定稿：面板上新写的句子，英文逐字整句�
     ["alarm(`Giveaway 连续 ${G.failures} 次没发出去,自动发已关掉,请看一下`)"],
     ["alarm(`🎁 ${name}:平台拒了,先发别的,${mins} 分钟后再试。看一下奖品`)"],
     // 面板上的说明和悬停提示
-    ["`开始会先刷新页面,之后停了的闪购会自动续开。${topN() ? `最前面 ${topN()} 个和没打勾的` : '没打勾的'}不碰。"],
-    ["已经过了,开始时会清掉。"],
+    ["zhEn('开始时会刷新页面', 'The page reloads on start')"],
+    ["zhEn(`截止时间 ${cut} 已过,开始时清除`, `Cut-off time ${cutEn} has passed and clears on start`)"],
     ['title="打了勾、带灰色 ⚡、还没设轮次的商品也设上闪购,开播后自动点 Start。每天要你批准一次"'],
     ['title="只管已经加载出来的商品要不要设闪购,先点「加载全部商品」。设过的、你单独取消过勾的都不动"'],
     ['title="按列表顺序数,置顶的算第 1 个。这几个停了也不续开;0 就是都自动开"'],
@@ -597,8 +599,8 @@ test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：
 });
 
 const FINGERPRINT = {
-  renderPanel: "66f45fb6ff3aaaf85683146a79d55beb939347043ffc1c8cc3ee28ad7c67e97d",
-  renderGiveaway: "dbc125724b9c975b555e5cc6f9dd2a2dc3e056c968c4fe549ab74d17ba034264",
+  renderPanel: "a31fc5f72cd72d6e0a8e81ba9687727e1572790a43896ae4132057c67e86b47f",
+  renderGiveaway: "76d8a3a757878e2a3de01e89174f8f18523784ace6094070666c463403a8f7d3",
   renderApprovals: "a57777ff8ac102e46e06cdca9fab1163b3e9412acf0595abda58ab368a226205",
 };
 test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPanel、renderGiveaway、renderApprovals）全文指纹不变〔改坏：删掉 renderPanel 里 jos.disabled 那一行〕", () => {
@@ -624,7 +626,7 @@ test("#why：「Giveaway 面板开着」变黄，「页面在后台」只在运�
   const [iCut, mCut] = one(/^\s*if \(S\.running && pastCutoff\(\)\) warns\.push\((.*)\);\s*$/, "已到截止时间那句");
   const [iHid, mHid] = one(/^\s*if \(S\.hiddenSince && Date\.now\(\) - S\.hiddenSince > 60000\) warns\.push\((.*)\);\s*$/, "页面在后台那句");
   const [iBad] = one(/^\s*why\.classList\.toggle\('bad', /, "#why 定颜色那一行");
-  const [iTxt] = one(/^\s*why\.textContent = curLang\(\) === 'en' \? warns\.map\(dispWarn\)\.join\(' · '\) : warns\.join\(' · '\);/, "#why 写字那一行（英文界面也是拿中文原句一条一条换）");
+  const [iTxt] = one(/^\s*paintWhy\(warns\);/, "#why 画行那一句（中英界面都是拿中文原句一条一条换，见 flash-panel-warn.test.mjs）");
   assert.ok(iBad > Math.max(iGw, iCut, iHid, iTxt), "定颜色那一行要在几句都推完以后");
   // 照脚本里推的原句造出来（改了措辞，这里造出来的也跟着变）
   const gw = new Function(`return ${mGw[1]};`)();

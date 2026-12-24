@@ -193,9 +193,12 @@ section('S6', () => {
   T('S6 提示语英文整句在 launcher.mjs 里恰好出现一次', '去掉提示语英文末尾「Click Add to save. Return cancels.」', cnt(src, en) === 1, cnt(src, en));
   // 这几个框和通知里的句子逐字钉住(带 ${…} 的照源码原样写)
   for (const [what, s] of [
-    ['认不清哪些窗口开着 中文', "'认不清哪些窗口开着,什么都没做。过半分钟再双击一次。'"],
-    ['认不清哪些窗口开着 英文', "'Couldn’t tell which windows are open, so nothing was done. Double-click again in 30 seconds.'"],
-    ['有一个账号正开着(认不出名字)英文', "'An account is already open. To switch accounts, press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again. If its windows are closed, click its Dock icon first.'"],
+    ['无法确认已打开的窗口 整框', 'noteBox(tt(\'无法确认已打开的窗口\', \'Couldn’t confirm which windows are open\'), tt(\'未做任何更改。30 秒后再次打开闪购助手。\', \'Nothing was changed. Open Flash Sale Helper again in 30 seconds.\'))'],
+    ['无可用操作 整框', 'noteBox(tt(\'无可用操作\', \'Nothing to open or close\'), tt(\'没有可打开的账号，也没有可关闭的窗口。\', \'There’s no account to open and no window to close.\'))'],
+    ['账号已打开(认不出名字)正文', 'tt(\'切换账号：在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\\n窗口已关闭时，先点程序坞中的图标。\', \'To switch, press ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\\nIf its windows are closed, click its Dock icon first.\')'],
+    ['选账号框 关闭窗口那一行', 'tt(\'关闭窗口…\', \'Close window…\')'],
+    ['选要关的窗口 每一行', 'tt(`窗口 ${a.pair}${a.pair === 1 ? \'（由 LiveCueDesk 控制）\' : \'\'}：${nm}`, `Window ${a.pair}${a.pair === 1 ? \' (controlled by LiveCueDesk)\' : \'\'}: ${nm}`)'],
+    ['旧账号的默认名', 'tt(\'账号 1\', \'Account 1\')'],
     ['选要关的窗口 标题', 'tt(\'选择要关闭的窗口\', \'Choose a window to close\'), tt(\'30 秒后自动取消。\', \'Cancels automatically after 30 seconds.\')'],
     ['关闭窗口 N 标题', 'tt(`关闭窗口 ${a.pair}？`, `Close window ${a.pair}?`)'],
     ['关闭窗口 N 正文 中文', '`窗口 ${a.pair}（${nm}）的商品后台和闪购将一同关闭。\\n直播中请勿关闭。`'],

@@ -521,7 +521,7 @@ function keepAwake() {
   process.on('exit', () => { try { c.kill(); } catch {} });
   if (c.pid) log(`防睡眠已开(caffeinate -i -w ${process.pid},进程号 ${c.pid})`);
 }
-// 启动页地址是设置,不是写死的:TikTok 换了地址,改设置(或在卡片上点「把这一页设为启动页」)就行,不用出新版本。规则见 realHostOk,不合规的不用,记一行
+// 启动页地址是设置,不是写死的:TikTok 换了地址,改设置(或在卡片上点「设为启动页」)就行,不用出新版本。规则见 realHostOk,不合规的不用,记一行
 function loadStartUrl() {
   let j;
   try { j = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); }
@@ -595,7 +595,6 @@ function runOsa(args, ms) {   // 返回 { ok, out, timedOut };spawnSync 的超�
   return { ok: r.status === 0 && !r.error, out: String(r.stdout || '').replace(/\r?\n$/, ''), timedOut: !!(r.error && r.error.code === 'ETIMEDOUT') };
 }
 const tt = (zh, en) => (LANG.lang === 'en' ? en : zh);
-const dlgTitle = () => tt('闪购', 'Flash Sale');
 const osaScript = (lines, params) => { const a = []; for (const l of lines) a.push('-e', l); a.push('--', ...params); return a; };
 const CHOOSE_SCRIPT = ['on run argv', 'set rows to items 6 thru -1 of argv', 'set r to choose from list rows with title (item 1 of argv) with prompt (item 2 of argv) default items {item 5 of argv} OK button name (item 3 of argv) cancel button name (item 4 of argv)', 'if r is false then return "CANCEL"', 'return item 1 of r', 'end run'];
 // 只给第二步的多窗口入口(frontDoorMulti)在「已经有窗口开着、要再开一个」时用:和 CHOOSE_SCRIPT 一样,只是没有 default items,框弹出来什么都不选中,不点一下选一行就点不了「打开」(直播中双击再回车不会开出第二个窗口)。第 5 个参数留着占位,不用
@@ -624,7 +623,7 @@ function addAccount(name, { keepLast = false } = {}) {
   let id = null;
   for (let n = 2; n <= 999 && !id; n++) if (SLOT_ID_RE.test(`s${n}`) && !cur.slots.some(x => x.id === `s${n}`)) id = `s${n}`;
   if (!id || cur.slots.length >= 20) { log('账号已经够多了,不能再加'); return null; }
-  const slots = cur.slots.map(x => (x.id === 'main' && !x.n ? { id: 'main', n: tt('原来的账号', 'Original account') } : x));
+  const slots = cur.slots.map(x => (x.id === 'main' && !x.n ? { id: 'main', n: tt('账号 1', 'Account 1') } : x));
   slots.push({ id, n: cleanName(name, tt(`账号 ${cur.slots.length + 1}`, `Account ${cur.slots.length + 1}`)) });
   if (!saveSlots({ slots, last: keepLast ? cur.last : id })) return null;
   log(`加了一个账号:${id}`);
@@ -642,10 +641,10 @@ function promptName() {
   promptName.timedOut = r.timedOut === true;   // 前台启动要分得清「超时」和「点了取消」(超时发一条通知)
   return r.ok && !r.timedOut ? r.out : null;
 }
-// 选账号框:每行「编号. 名字」,最后一行「＋ 加一个新账号…」,默认 last。按编号对回账号,不靠名字匹配。返回 { id } / { add: true } / { cancel: true }(取消、30 秒没点、读不懂都算取消)
+// 选账号框:每行「编号. 名字」,最后一行「添加账号…」,默认 last。按编号对回账号,不靠名字匹配。返回 { id } / { add: true } / { cancel: true }(取消、30 秒没点、读不懂都算取消)
 function chooseAccount() {
   const rows = SLOTS.slots.map((s, i) => `${i + 1}. ${slotName(s) || s.id}`);
-  const addRow = tt('＋ 加一个新账号…', '+ Add a new account…');
+  const addRow = tt('添加账号…', 'Add account…');
   const def = rows[Math.max(0, SLOTS.slots.findIndex(s => s.id === SLOTS.last))];
   const prompt = tt('30 秒后自动取消。', 'Cancels automatically after 30 seconds.');
   const r = runOsa(osaScript(CHOOSE_SCRIPT, [tt('选择账号', 'Choose an account'), prompt, tt('打开', 'Open'), tt('取消', 'Cancel'), def, ...rows, addRow]), 30000);
@@ -674,7 +673,7 @@ function noteAccountOpen(id) {
   const n = id ? slotName(SLOTS.slots.find(s => s.id === id)) : '';
   const body = n
     ? tt(`当前账号为「${n}」。切换时，在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\n窗口已关闭时，先点程序坞中的图标。`, `The current account is “${n}”. To switch, press ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\nIf its windows are closed, click its Dock icon first.`)
-    : tt('有一个账号正开着。要换账号:在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手。窗口都关了就先点它的 Dock 图标。', 'An account is already open. To switch accounts, press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again. If its windows are closed, click its Dock icon first.');
+    : tt('切换账号：在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\n窗口已关闭时，先点程序坞中的图标。', 'To switch, press ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\nIf its windows are closed, click its Dock icon first.');
   runOsa(osaScript(NOTE_SCRIPT, [tt('账号已打开', 'Account open'), body, tt('好', 'OK')]), 65000);
 }
 // 状态口有应答吗(只连不发)
@@ -764,7 +763,7 @@ async function addAccountOnly() {
 // 引导卡片(0.10 起):只在 Partner Center 的页面上。放在隔离环境(isolated world)里跑:页面的脚本看不到它,也不往页面里加任何变量。
 // 不点页面上的任何东西,只看页面上有没有写着 Enter LIVE Manager 的按钮。不抢焦点。放在 <html> 下面,页面换路由也还在。
 // 和闪购助手的来往都走 #fsa-guide 上的属性(页面的脚本看得到这个元素,隔离的只是脚本,不是 DOM):闪购助手每 2 秒写 data-s(显示什么);人真的点了
-// 「把这一页设为启动页」(isTrusted)才写 data-req,内容是只有卡片和闪购助手知道的 GUIDE_NONCE,闪购助手对上了才存它自己读到的 location.href。页面自己写 data-req 不算。
+// 「设为启动页」(isTrusted)才写 data-req,内容是只有卡片和闪购助手知道的 GUIDE_NONCE,闪购助手对上了才存它自己读到的 location.href。页面自己写 data-req 不算。
 // 0.11 起:data-s 里多了 lang(卡片用哪种语言)。卡片上的「中文 | EN」也一样:人真的点了才写 data-lang-req = GUIDE_NONCE:<zh|en>,闪购助手对上了才换(见 pushGuide)。
 // 没有用 Runtime.addBinding:它要先 Runtime.enable(不开就不生效),而 Runtime.enable 容易被网站的反爬发现,同一个标签页进 LIVE Manager 时还会带过去。
 const GUIDE_WORLD = '__fsa_guide', GUIDE_NONCE = crypto.randomBytes(12).toString('hex'), GUIDE_INST = crypto.randomBytes(4).toString('hex');
@@ -782,29 +781,59 @@ const guideSrc = () => `(() => {
     const box = E('div', 'box-sizing:border-box;width:320px;padding:14px 16px;background:rgba(255,255,255,.97);color:#1d1d1f;border:.5px solid rgba(0,0,0,.12);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.18);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif', '', root);
     box.addEventListener('mousedown', e => e.preventDefault());   // 点卡片不抢焦点
     const BTN = 'border:0;background:none;font:inherit;cursor:pointer;';
+    // 圆点:绿 / 黄 / 红是实心,灰是空心圈;只给眼睛看
+    const DOT = { on: 'background:#34c759', warn: 'background:#ff9f0a', fail: 'background:#ff3b30', off: 'border:1.5px solid #86868b' };
+    const LINE = 'display:flex;align-items:center;gap:6px;';
+    const dot = (tone, to) => E('span', 'flex:none;box-sizing:border-box;width:8px;height:8px;border-radius:50%;' + DOT[tone], '', to).setAttribute('aria-hidden', 'true');
+    let open = false;   // 「详情」展开着吗:记在这里,重画不丢
     let closedFor = null, shown = null, asking = false, langAsk = null, langAskAt = 0;
     const draw = (s, hasBtn) => {
-      // 0.11 起:按闪购写来的 s.lang 显示(中文的字和 0.10 一字不差)。刚点了语言开关、闪购还没写回来时先按点的那个显示,最多 6 秒
+      // 0.11 起:按闪购写来的 s.lang 显示。刚点了语言开关、闪购还没写回来时先按点的那个显示,最多 6 秒
       if (langAsk && (s.lang === langAsk || Date.now() - langAskAt > 6000)) langAsk = null;
       const L = langAsk || (s.lang === 'en' ? 'en' : 'zh'), en = L === 'en';
       const key = JSON.stringify([{ ...s, t: 0 }, hasBtn, asking, L]);
       if (key === shown) return;
       shown = key;
+      const hadFocus = !!root.activeElement && root.activeElement.id === 'fsa-guide-more';   // 键盘焦点在「详情」上时重画:还给新画的那颗
       box.replaceChildren();
-      const head = E('div', 'display:flex;justify-content:space-between;font-weight:600;margin-bottom:6px', en ? 'Flash Sale ready · next steps' : '闪购已就绪 · 下一步', box);
-      const x = E('button', BTN + 'color:#86868b;padding:0 0 0 8px', '✕', head);
+      const head = E('div', LINE + 'font-weight:600;margin-bottom:6px', '', box);
+      dot(s.look ? 'fail' : s.failed ? 'warn' : 'on', head);   // 卡片里有黄、红提示时跟着变,取较重的一个
+      E('span', '', en ? 'Flash Sale Helper' : '闪购助手', head);
+      E('span', 'font-weight:400;color:#6e6e73', en ? 'Open' : '已打开', head);
+      const x = E('button', BTN + 'color:#86868b;padding:0 0 0 8px;margin-left:auto', '✕', head);
       x.tabIndex = -1;
       x.onclick = () => { closedFor = warnOf(s); host.style.display = 'none'; };
-      const W = 'color:#b33000;background:rgba(255,149,0,.12);border-radius:8px;padding:6px 8px;margin-bottom:6px';
-      if (s.failed) E('div', W, en ? (s.failed === 'manual' ? "Can’t open the start page" : "Can’t open the start page. Opened the Partner Center home page instead")
-        : s.failed === 'manual' ? '启动页打不开' : '启动页打不开,已改开 Partner Center 首页', box);
-      if (s.look) E('div', W, en ? "A page looks like LIVE Manager, but Flash Sale doesn’t recognize its address, so the panel isn’t there. Send this address to the developer: " + s.look
-        : '有个页面像是 LIVE Manager,但闪购认不出它的地址,面板没有装上去。请把地址发给开发者:' + s.look, box);
-      for (const t of en ? ["1) If you're not logged in, log in", "2) Find this stream's creator in the creator list (Creator) and click Enter LIVE Manager", "3) Once you're in the LIVE console, the Flash Sale panel appears automatically"]
-        : ['1) 没登录就先登录', '2) 在达人列表（Creator）里找到这场要播的达人，点 Enter LIVE Manager', '3) 到了 LIVE console，闪购面板会自动出现']) E('div', 'margin-bottom:2px', t, box);
-      if (hasBtn) E('div', 'color:#0058b9;font-weight:600;margin-top:6px', en ? 'This page has Enter LIVE Manager' : '这一页就有 Enter LIVE Manager', box);
-      const row = E('div', 'display:flex;justify-content:space-between;align-items:baseline;margin-top:8px', '', box);   // 「把这一页设为启动页」和语言开关在同一行
-      const set = E('button', BTN + 'display:block;color:#0066cc;padding:0;text-align:left', en ? 'Make this the start page' : '把这一页设为启动页', row);
+      const warn = (tone, name, state) => {
+        const w = E('div', LINE + 'color:#b33000;background:rgba(255,149,0,.12);border-radius:8px;padding:6px 8px;margin-bottom:6px', '', box);
+        dot(tone, w); E('span', 'font-weight:600', name, w); E('span', '', state, w);
+      };
+      if (s.look) warn('fail', en ? 'LIVE Manager' : '商品后台', en ? 'Not recognized' : '无法识别');
+      if (s.failed) warn('warn', en ? 'Start page' : '启动页', s.failed === 'manual' ? (en ? 'Couldn’t open' : '无法打开') : (en ? 'Home page opened' : '已打开首页'));
+      const next = E('div', LINE + 'justify-content:space-between;font-size:12px;color:#6e6e73', '', box);
+      E('span', '', hasBtn ? (en ? 'Click Enter LIVE Manager on this page' : '点此页面中的 Enter LIVE Manager') : (en ? 'Click Enter LIVE Manager in the creator list' : '在达人列表中点 Enter LIVE Manager'), next);
+      // 「详情」:展开后字不变,只转箭头;详情的字一直在,收起时用 hidden 藏(所以它的样式里不写 display)
+      const more = E('button', BTN + LINE + 'flex:none;min-height:24px;padding:0 4px;font-size:12px;color:#0066cc', en ? 'Details' : '详情', next);
+      more.type = 'button';
+      more.id = 'fsa-guide-more';
+      more.setAttribute('aria-label', en ? 'Details: Flash Sale Helper' : '详情：闪购助手');
+      more.setAttribute('aria-controls', 'fsa-guide-detail');
+      const arrow = E('span', 'flex:none;width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0', '', more);
+      const detail = E('div', 'margin-top:4px;font-size:12px;line-height:18px;color:#6e6e73;overflow-wrap:anywhere', '', box);
+      detail.id = 'fsa-guide-detail';
+      const lines = [];
+      if (s.look) lines.push(...(en ? ['A page in the dedicated Chrome looks like LIVE Manager, but its address isn’t recognized, so the Flash Sale panel isn’t shown.', 'Send this address to the developer:', s.look]
+        : ['专用 Chrome 中有页面像是商品后台（LIVE Manager），但地址无法识别，闪购面板未显示。', '将以下地址发送给开发者：', s.look]));
+      if (s.failed && s.failed !== 'manual') lines.push(...(en ? ['The start page couldn’t be opened, so the Partner Center home page was opened this time.', 'The start page setting wasn’t changed.']
+        : ['启动页无法打开，本次已打开 Partner Center 首页。', '启动页设置未更改。']));
+      lines.push(...(en ? ['1. Sign in to TikTok if you aren’t signed in.', '2. Find this stream’s creator in the creator list (Creator) and click Enter LIVE Manager.', '3. The Flash Sale panel appears in the LIVE console.']
+        : ['1. 未登录时，先登录 TikTok。', '2. 在达人列表（Creator）中找到本场达人，点 Enter LIVE Manager。', '3. 进入 LIVE console 后，闪购面板自动显示。']));
+      for (const t of lines) E('div', 'margin-bottom:4px', t, detail);
+      const paint = () => { detail.hidden = !open; more.setAttribute('aria-expanded', String(open)); arrow.style.transform = open ? 'rotate(45deg)' : 'rotate(-45deg)'; };
+      more.onclick = () => { open = !open; paint(); };
+      paint();
+      if (hadFocus) more.focus({ preventScroll: true });
+      const row = E('div', 'display:flex;justify-content:space-between;align-items:baseline;margin-top:8px', '', box);   // 「设为启动页」和语言开关在同一行
+      const set = E('button', BTN + 'display:block;color:#0066cc;padding:0;text-align:left', en ? 'Set as Start Page' : '设为启动页', row);
       set.tabIndex = -1;
       set.onclick = e => { if (!e.isTrusted) return; asking = true; host.setAttribute('data-req', '${GUIDE_NONCE}'); shown = null; };
       // 语言开关「中文 | EN」:只认人真的点(isTrusted),和上面一样写一个带 GUIDE_NONCE 的请求(data-lang-req),闪购取走、存下、再写回 data-s
@@ -819,9 +848,10 @@ const guideSrc = () => `(() => {
         b.setAttribute('aria-pressed', String(code === L));
         b.onclick = e => { if (!e.isTrusted || code === (langAsk || L)) return; langAsk = code; langAskAt = Date.now(); host.setAttribute('data-lang-req', '${GUIDE_NONCE}:' + code); shown = null; };   // 后台小改合集:没重画之前也按刚点的那个语言算(点 EN 后马上点回中文不再被吞)
       }
-      if (s.saved) E('div', 'color:#1a7431;margin-top:4px', en ? 'This page is now the start page; the helper opens here first next time' : '已把这一页设为启动页,下次打开就先到这里', box);
-      else if (s.bad) E('div', 'color:#c4000f;margin-top:4px', en ? "This page's address can't be used as the start page" : '这一页的地址不能设为启动页', box);
-      else if (asking) E('div', 'color:#86868b;margin-top:4px', en ? 'Saving…' : '正在保存…', box);
+      const said = (tone, css, text) => { const d = E('div', LINE + 'margin-top:4px;' + css, '', box); dot(tone, d); E('span', '', text, d); };
+      if (s.saved) said('on', 'color:#1a7431', en ? 'Start page set' : '已设为启动页');
+      else if (s.bad) said('fail', 'color:#c4000f', en ? 'Couldn’t set as start page' : '无法设为启动页');
+      else if (asking) said('off', 'color:#86868b', en ? 'Saving…' : '保存中');
     };
     const warnOf = s => (s.failed ? 'F' : '') + (s.look || '');
     const tick = () => {
@@ -830,7 +860,7 @@ const guideSrc = () => `(() => {
       if (!cur) document.documentElement.appendChild(host);
       let s = null;
       try { s = JSON.parse(host.getAttribute('data-s')); } catch (e) {}
-      if (s && Date.now() - s.t > 15000) s = null;   // 闪购好久没写了(退出了、连接断了):不再说"已就绪"
+      if (s && Date.now() - s.t > 15000) s = null;   // 闪购好久没写了(退出了、连接断了):不再说"已打开"
       if (s && (s.saved || s.bad)) asking = false;
       const show = here() && s && !s.hide && closedFor !== warnOf(s);
       host.style.display = show ? '' : 'none';
@@ -841,7 +871,7 @@ const guideSrc = () => `(() => {
   };
   if (document.documentElement && document.readyState !== 'loading') go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
 })();`;
-// 在页面里执行:把要显示的写给卡片,取走"把这一页设为启动页"的请求(0.11 起还有换语言的请求 data-lang-req)。这一页的地址由这里读,不听卡片的。
+// 在页面里执行:把要显示的写给卡片,取走"设为启动页"的请求(0.11 起还有换语言的请求 data-lang-req)。这一页的地址由这里读,不听卡片的。
 // 回 null(都没有)或 [data-req, location.href, data-lang-req](没有的是 null)
 const GUIDE_PUSH = state => `(() => { const h = document.getElementById('fsa-guide'); if (!h) return null; h.setAttribute('data-s', ${JSON.stringify(state)}); const q = h.getAttribute('data-req'), l = h.getAttribute('data-lang-req'); if (!q && !l) return null; if (q) h.removeAttribute('data-req'); if (l) h.removeAttribute('data-lang-req'); return [q, location.href, l]; })()`;
 const LOOKS_LIVE = /\bLIVE (manager|console)\b/i;
@@ -937,7 +967,7 @@ async function waitUntil(fn, ms) {
 // ───────── 同时开两个窗口:前台入口(第二小步)─────────
 // 只在双击 .app、两个以上账号、第二个窗口已放出(PAIRS_READY)时走;都只在 PAIR 为 1 的入口进程里跑。名字只出现在弹框里,日志只写编号
 const CONFIRM_SCRIPT = ['on run argv', 'set r to display dialog (item 2 of argv) with title (item 1 of argv) buttons {(item 4 of argv), (item 3 of argv)} default button (item 4 of argv) cancel button (item 4 of argv) giving up after 60', 'if gave up of r then return "CANCEL"', 'return button returned of r', 'end run'];
-const noteBox = body => runOsa(osaScript(NOTE_SCRIPT, [dlgTitle(), body, tt('好', 'OK')]), 65000);
+const noteBox = (title, body) => runOsa(osaScript(NOTE_SCRIPT, [title, body, tt('好', 'OK')]), 65000);
 // 两个按钮的确认框,默认按钮是「取消」;点了「关闭」才返回真(取消、60 秒没点、没有 osascript 都是假)
 const confirmBox = (title, body) => { const ok = tt('关闭', 'Close'); const r = runOsa(osaScript(CONFIRM_SCRIPT, [title, body, ok, tt('取消', 'Cancel')]), 65000); return r.ok && !r.timedOut && r.out === ok; };
 const pickPair = busy => { for (let n = 1; n <= MAX_PAIRS; n++) if (!busy[n]) return n; return null; };
@@ -1028,9 +1058,9 @@ async function closeWindowAt(a) {
   try { const c = await CDP.connect(url, 5000); try { await c.send('Browser.close', {}, undefined, 5000); } catch {} c.abort('关窗口'); } catch { return 'no_port'; }
   return (await waitUntil(() => !pidAlive(l.pid), 20000)) ? 'closed' : 'still_open';
 }
-// 「关闭一个窗口…」:按账号名列开着的窗口(窗口 1 标「中控管的这个」),选一个、确认(默认是「取消」),再关。都在里面退出
+// 「关闭窗口…」:按账号名列开着的窗口(窗口 1 标「由 LiveCueDesk 控制」),选一个、确认(默认是「取消」),再关。都在里面退出
 async function closeOneWindow(closable) {
-  const rows = closable.map(a => { const i = SLOTS.slots.findIndex(s => s.id === a.id), nm = slotName(SLOTS.slots[i]) || a.id; return { a, nm, row: tt(`窗口 ${a.pair}${a.pair === 1 ? '(中控管的这个)' : ''}:${i + 1}. ${nm}`, `Window ${a.pair}${a.pair === 1 ? ' (managed by the control hub)' : ''}: ${i + 1}. ${nm}`) }; });
+  const rows = closable.map(a => { const i = SLOTS.slots.findIndex(s => s.id === a.id), nm = slotName(SLOTS.slots[i]) || a.id; return { a, nm, row: tt(`窗口 ${a.pair}${a.pair === 1 ? '（由 LiveCueDesk 控制）' : ''}：${nm}`, `Window ${a.pair}${a.pair === 1 ? ' (controlled by LiveCueDesk)' : ''}: ${nm}`) }; });
   const r = runOsa(osaScript(CHOOSE_SCRIPT, [tt('选择要关闭的窗口', 'Choose a window to close'), tt('30 秒后自动取消。', 'Cancels automatically after 30 seconds.'), tt('下一步', 'Next'), tt('取消', 'Cancel'), rows[0].row, ...rows.map(x => x.row)]), 30000);
   const pick = r.ok && !r.timedOut ? rows.find(x => x.row === r.out) : null;
   if (!pick) { log('前台启动:关窗口取消(或超时),什么都没关'); process.exit(0); }
@@ -1049,7 +1079,7 @@ async function frontDoorMulti() {
   const oa = await openAccounts();
   if (oa.timeout || oa.conflict) {
     log(`前台启动:${oa.timeout ? '查开着的窗口超过 4 秒' : '两个窗口认不清各是哪个账号'},只弹提示`);
-    noteBox(tt('认不清哪些窗口开着,什么都没做。过半分钟再双击一次。', 'Couldn’t tell which windows are open, so nothing was done. Double-click again in 30 seconds.'));
+    noteBox(tt('无法确认已打开的窗口', 'Couldn’t confirm which windows are open'), tt('未做任何更改。30 秒后再次打开闪购助手。', 'Nothing was changed. Open Flash Sale Helper again in 30 seconds.'));
     process.exit(0);
   }
   const orphans = oa.list.filter(a => a.chrome && !a.unsure && a.pair != null && !oa.helpers[a.pair]);
@@ -1060,10 +1090,10 @@ async function frontDoorMulti() {
   for (const h of Object.values(oa.helpers)) if (h.id) openIds.add(h.id);
   const rows = pair ? SLOTS.slots.map((s, i) => ({ s, row: `${i + 1}. ${slotName(s) || s.id}` })).filter(x => !openIds.has(x.s.id)) : [];
   const closable = oa.list.filter(a => a.chrome && !a.unsure && a.pair != null).sort((x, y) => x.pair - y.pair);
-  const addRow = pair && SLOTS.slots.length < 20 ? tt('＋ 加一个新账号…', '+ Add a new account…') : null;
-  const closeRow = closable.length ? tt('关闭一个窗口…', 'Close a window…') : null;
+  const addRow = pair && SLOTS.slots.length < 20 ? tt('添加账号…', 'Add account…') : null;
+  const closeRow = closable.length ? tt('关闭窗口…', 'Close window…') : null;
   const all = [...rows.map(x => x.row), ...(addRow ? [addRow] : []), ...(closeRow ? [closeRow] : [])];
-  if (!all.length) { log('前台启动:没有能打开的账号、也没有能关的窗口,只弹提示'); noteBox(tt('现在没有能打开的账号,也没有能关的窗口。', 'There is no account to open and no window to close right now.')); process.exit(0); }
+  if (!all.length) { log('前台启动:没有能打开的账号、也没有能关的窗口,只弹提示'); noteBox(tt('无可用操作', 'Nothing to open or close'), tt('没有可打开的账号，也没有可关闭的窗口。', 'There’s no account to open and no window to close.')); process.exit(0); }
   const title = pair ? tt(`在窗口 ${pair} 中打开账号`, `Open an account in window ${pair}`) : tt('已打开 2 个窗口', '2 windows open');
   const prompt = pair
     ? tt('直播中请勿打开。\n30 秒后自动取消。', 'Don’t open one while you’re live.\nCancels automatically after 30 seconds.')

@@ -2266,8 +2266,10 @@ const CARD = `(() => { const h = document.getElementById('fsa-guide'); return h 
 const CARD_PARTS = `(() => { const h = document.getElementById('fsa-guide'); if (!h) return null; const box = h.shadowRoot.firstElementChild;
   const parts = [...box.querySelectorAll('*')].map(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join('')).filter(Boolean);
   const g = box.querySelector('[role=group]'); let ds = null; try { ds = JSON.parse(h.getAttribute('data-s')); } catch (e) {}
-  return { shown: h.style.display !== 'none', parts, aria: g && g.getAttribute('aria-label'), pressed: [...box.querySelectorAll('button[data-lang]')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')), ds }; })()`;
+  const more = box.querySelector('[aria-controls=fsa-guide-detail]'), detail = box.querySelector('#fsa-guide-detail'), lamp = box.querySelector('[aria-hidden=true]');
+  return { shown: h.style.display !== 'none', parts, more: more && [more.textContent, more.getAttribute('aria-label'), more.getAttribute('aria-expanded'), detail.hidden, getComputedStyle(detail).display].join(), lamp: lamp && getComputedStyle(lamp).backgroundColor, aria: g && g.getAttribute('aria-label'), pressed: [...box.querySelectorAll('button[data-lang]')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')), ds }; })()`;
 const cardClick = label => `(() => { const h = document.getElementById('fsa-guide'); [...h.shadowRoot.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(label)})).click(); return 1; })()`;
+const LAMP = { on: 'rgb(52, 199, 89)', warn: 'rgb(255, 159, 10)', fail: 'rgb(255, 59, 48)' };   // 标题前的圆点
 // 人真的点(isTrusted):页面脚本的 .click() 不算
 const realClick = async (c, sid, label) => {
   const r = await ev(c, sid, `(() => { const h = document.getElementById('fsa-guide'); const q = [...h.shadowRoot.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(label)})).getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; })()`);
@@ -2287,19 +2289,19 @@ await run('guide', async () => {
   const hidden = (ms = 8000) => waitFor(async () => { const x = await card(); return !x || !x.shown; }, ms, 100);
   const go = async u => { await c.send('Page.navigate', { url: u }, sid); await waitFor(async () => (await ev(c, sid, 'location.href', 3000)) === u, 8000, 50); };
   const k = await shown();
-  check('Partner Center 页面上出现卡片,步骤都在', k && ['闪购已就绪 · 下一步', '没登录就先登录', '在达人列表（Creator）里找到这场要播的达人，点 Enter LIVE Manager', '到了 LIVE console，闪购面板会自动出现', '把这一页设为启动页'].every(x => k.text.includes(x)), k && k.text);
-  check('这一页没有那个按钮:不说「这一页就有」', k && !k.text.includes('这一页就有'));
+  check('Partner Center 页面上出现卡片,步骤都在', k && ['闪购助手已打开', '在达人列表中点 Enter LIVE Manager', '1. 未登录时，先登录 TikTok。', '2. 在达人列表（Creator）中找到本场达人，点 Enter LIVE Manager。', '3. 进入 LIVE console 后，闪购面板自动显示。', '设为启动页'].every(x => k.text.includes(x)), k && k.text);
+  check('这一页没有那个按钮:不说「点此页面中的」', k && !k.text.includes('点此页面中的'));
   check('不抢焦点;页面的脚本看不到任何东西(没有多出变量,也没有页面脚本)', (await ev(c, sid, `document.activeElement === document.body && !window.FSA && !Object.keys(window).some(x => /fsa|guide/i.test(x))`)) === true, await ev(c, sid, `Object.keys(window).filter(x => /fsa|guide/i.test(x))`));
   // 这一页有按钮
   await go(MOCK + '/partner/creators?btn=1');
-  const kb = await shown(x => x.text.includes('这一页就有 Enter LIVE Manager'));
-  check('有 Enter LIVE Manager 按钮的页面:卡片说「这一页就有 Enter LIVE Manager」', !!kb, kb && kb.text);
+  const kb = await shown(x => x.text.includes('点此页面中的 Enter LIVE Manager'));
+  check('有 Enter LIVE Manager 按钮的页面:卡片说「点此页面中的 Enter LIVE Manager」', !!kb, kb && kb.text);
   await sleep(1500);
   check('卡片没有点页面上的按钮', (await ev(c, sid, 'window.__clicks || 0')) === 0);
   // 页面换路由、把 body 清空
   await ev(c, sid, `history.pushState({}, '', '/partner/route2'), document.body.replaceChildren(), 1`);
   await sleep(2500);
-  const kr = await shown(x => !x.text.includes('这一页就有'));
+  const kr = await shown(x => !x.text.includes('点此页面中的'));
   check('页面换路由、body 清空:卡片还在,而且只有一个,跟着新路由更新', kr && kr.n === 1, kr);
   await ev(c, sid, `history.pushState({}, '', '/other'), 1`);
   check('路由换到 Partner Center 以外:卡片收起', !!(await hidden()));
@@ -2333,15 +2335,15 @@ await run('guide', async () => {
   const saved1 = MOCK + '/partner/custom?x=1&y=2';
   await go(saved1);
   await shown();
-  await realClick(c, sid, '把这一页设为启动页');
+  await realClick(c, sid, '设为启动页');
   const stored = await waitFor(() => { try { return JSON.parse(fs.readFileSync(sf, 'utf8')); } catch { return null; } }, 6000, 100);
-  check('点「把这一页设为启动页」:存进 settings.json,地址完整,权限 600,没有留下临时文件', stored && stored.start_url === saved1 && mode(sf) === '600' && !fs.readdirSync(inst.dir).some(f => f.endsWith('.tmp')), stored);
-  check('卡片确认「已把这一页设为启动页」', !!(await shown(x => x.text.includes('已把这一页设为启动页'))));
+  check('点「设为启动页」:存进 settings.json,地址完整,权限 600,没有留下临时文件', stored && stored.start_url === saved1 && mode(sf) === '600' && !fs.readdirSync(inst.dir).some(f => f.endsWith('.tmp')), stored);
+  check('卡片确认「已设为启动页」', !!(await shown(x => x.text.includes('已设为启动页'))));
   check('点卡片不抢焦点', (await ev(c, sid, 'document.activeElement === document.body')) === true);
   await go(MOCK + '/partner/bad/page');
   await shown();
-  await realClick(c, sid, '把这一页设为启动页');
-  const kBad = await shown(x => x.text.includes('这一页的地址不能设为启动页'));
+  await realClick(c, sid, '设为启动页');
+  const kBad = await shown(x => x.text.includes('无法设为启动页'));
   check('不合规的地址:不存,卡片说不能设', !!kBad && JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === saved1, kBad && kBad.text);
   // 页面的脚本改不了启动页:自己写 data-req、自己调 .click() 都不算,只有人真的点才算(复查 SHOULD-FIX 4)
   const beforeForge = fs.readFileSync(sf, 'utf8');
@@ -2350,14 +2352,14 @@ await run('guide', async () => {
   await ev(c, sid, `document.getElementById('fsa-guide').setAttribute('data-req', '1'), 1`);
   await sleep(3500);
   check('页面脚本自己写 data-req:不算,启动页没变', fs.readFileSync(sf, 'utf8') === beforeForge, fs.readFileSync(sf, 'utf8'));
-  await ev(c, sid, cardClick('把这一页设为启动页'));
+  await ev(c, sid, cardClick('设为启动页'));
   await sleep(3500);
   check('页面脚本调卡片按钮的 .click()(不是人点的):不算,启动页没变', fs.readFileSync(sf, 'utf8') === beforeForge, fs.readFileSync(sf, 'utf8'));
   // 点了以后页面正好卡住:那一下超时、过后才回来,这个请求不能丢
   const savedLate = MOCK + '/partner/late';
   await go(savedLate);
   await shown();
-  await realClick(c, sid, '把这一页设为启动页');
+  await realClick(c, sid, '设为启动页');
   await c.send('Runtime.evaluate', { expression: `(() => { const t = Date.now(); while (Date.now() - t < 4500) {} return 1; })()` }, sid, 15000);
   check('点了以后页面卡了一下:请求没丢,照样存下', !!(await waitFor(() => JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === savedLate, 6000, 100)), fs.readFileSync(sf, 'utf8'));
   // 连接断了:卡片不会变成两个,设启动页照样能用
@@ -2371,7 +2373,7 @@ await run('guide', async () => {
   const saved2 = MOCK + '/partner/after-drop';
   await go(saved2);
   await shown();
-  await realClick(c, sid, '把这一页设为启动页');
+  await realClick(c, sid, '设为启动页');
   check('重连以后设启动页照样能用', !!(await waitFor(() => JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === saved2, 6000, 100)));
   // 存下的启动页:什么相关的标签页都没有时,重开闪购助手就开它
   await go(MOCK + '/other');
@@ -2385,7 +2387,7 @@ await run('guide', async () => {
   await inst.stop();
 });
 
-// ═════════════ 0.10-8b. 闪购助手退出了:卡片不再说已就绪;换了闪购助手:新的卡片顶掉旧的,点了照样算 ═════════════
+// ═════════════ 0.10-8b. 闪购助手退出了:卡片不再说已打开;换了闪购助手:新的卡片顶掉旧的,点了照样算 ═════════════
 await run('guide2', async () => {
   const inst = await launch('guide2', siteArgs(PARTNER_URL, ['--swap-gap', '19000']));
   instances.push(inst);
@@ -2401,18 +2403,18 @@ await run('guide2', async () => {
   const oldPid = inst.info.launcherPid;
   process.kill(inst.child.pid, 'SIGUSR2');
   await waitFor(() => !alive(oldPid), 10000, 50);
-  check('闪购助手退出 17 秒内:卡片收起来,不再说已就绪', !!(await waitFor(async () => !(await card()).shown, 17000, 200)), await card());
+  check('闪购助手退出 17 秒内:卡片收起来,不再说已打开', !!(await waitFor(async () => !(await card()).shown, 17000, 200)), await card());
   const ri = await waitFor(() => { const x = JSON.parse(fs.readFileSync(path.join(inst.dir, 'run.json'), 'utf8')); return x.launcherPid !== oldPid && x.launcherSwaps === 1 ? x : null; }, 25000, 100);
   check('新的闪购助手起来了', !!ri);
   const k2 = await waitFor(async () => { const x = await card(); return x && x.shown ? x : null; }, 12000, 100);
   const inst2 = await ev(c, sid, `document.getElementById('fsa-guide').dataset.i`);
   check('新的闪购助手:卡片回来,是它自己装的(顶掉旧的),只有一个', !!k2 && k2.n === 1 && inst2 !== inst1, { k2, inst1, inst2 });
   const sf = path.join(inst.dir, 'settings.json');
-  await realClick(c, sid, '把这一页设为启动页');
-  check('新卡片上点「把这一页设为启动页」:存下了', !!(await waitFor(() => { try { return JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === PARTNER_URL; } catch { return false; } }, 6000, 100)));
-  const kS = await waitFor(async () => { const x = await card(); return x && x.text.includes('已把这一页设为启动页') ? x : null; }, 6000, 100);
+  await realClick(c, sid, '设为启动页');
+  check('新卡片上点「设为启动页」:存下了', !!(await waitFor(() => { try { return JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === PARTNER_URL; } catch { return false; } }, 6000, 100)));
+  const kS = await waitFor(async () => { const x = await card(); return x && x.text.includes('已设为启动页') ? x : null; }, 6000, 100);
   check('卡片确认了', !!kS);
-  check('过一阵确认的话收掉(不会一直挂着)', !!(await waitFor(async () => { const x = await card(); return x && !x.text.includes('已把这一页设为启动页'); }, 22000, 300)));
+  check('过一阵确认的话收掉(不会一直挂着)', !!(await waitFor(async () => { const x = await card(); return x && !x.text.includes('已设为启动页'); }, 22000, 300)));
   c.close();
   await inst.stop();
 });
@@ -2439,8 +2441,8 @@ await run('startfail', async () => {
     if (t) {
       const c = await cdpConnect(guardPort(inst.info.cdpPort));
       const sid = await attachTo(c, t.id);
-      const k = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes(FAILTXT) ? x : null; }, 8000, 100);
-      check(`${name}:卡片说打不开,也能「把这一页设为启动页」`, !!k && k.text.includes('把这一页设为启动页'), k && k.text);
+      const k = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes('启动页已打开首页') && x.text.includes('启动页无法打开，本次已打开 Partner Center 首页。启动页设置未更改。') ? x : null; }, 8000, 100);
+      check(`${name}:卡片说打不开,也能「设为启动页」`, !!k && k.text.includes('设为启动页'), k && k.text);
       c.close();
     }
     await sleep(3000);
@@ -2504,7 +2506,7 @@ await run('lookalike', async () => {
   await sleep(4500);
   check('只报一次', nOf(logOf(inst), textOf(w1)) === 1);
   check('没有往那个页面上装任何东西', (await ev(c, sa, `({ fsa: !!window.FSA, runs: window.__mockRuns || 0, card: !!document.getElementById('fsa-guide') })`)).fsa === false && (await ev(c, sa, 'window.__mockRuns || 0')) === 0);
-  const kk = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes(textOf(w1)) ? x : null; }, 8000, 100);
+  const kk = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes('商品后台无法识别') && x.text.includes(`专用 Chrome 中有页面像是商品后台（LIVE Manager），但地址无法识别，闪购面板未显示。将以下地址发送给开发者：${w1}`) ? x : null; }, 8000, 100);
   check('Partner Center 的卡片上也说了', !!kk, kk && kk.text);
   // 大标题写着 LIVE console
   await c.send('Target.createTarget', { url: MOCK + '/moved/h1' });
@@ -2556,12 +2558,12 @@ await run('coldstart', async () => {
       check(`${name}:告诉主播打不开、手动打开 Partner Center(warn,日志也有)`, !!a && a.level === 'warn' && a.text.replace(/^启动页打不开\([^)]*\)。/, '') === '在专用 Chrome 里手动打开 Partner Center:' + FB && logOf(inst).includes(a.text), st && st.alerts.map(x => x.text));
       check(`${name}:只说了一次,没有自动另开标签页`, !tabs.includes(FB) && nOf(logOf(inst), MSG) === 1, tabs);
       check(`${name}:中文时系统通知是「无法打开启动页」,不带网址`, !!a && JSON.stringify(notesOf(inst).map(n => [n.lang, n.title, n.subtitle, n.text])) === JSON.stringify([['zh', '无法打开启动页', '闪购助手', '在专用 Chrome 中打开 Partner Center。']]), notesOf(inst));
-      // 主播照着提示自己开 Partner Center:卡片说打不开,但不说「已改开」(什么也没开;复查 F1)
+      // 主播照着提示自己开 Partner Center:卡片说打不开,但不说「已打开首页」(什么也没开;复查 F1)
       const c2 = await cdpConnect(guardPort(inst.info.cdpPort));
       const { targetId } = await c2.send('Target.createTarget', { url: PARTNER_URL });
       const sid2 = await attachTo(c2, targetId);
-      const k = await waitFor(async () => { const x = await ev(c2, sid2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes('启动页打不开') ? x : null; }, 10000, 100);
-      check(`${name}:手动开的 Partner Center 上,卡片说打不开、没说已改开首页`, !!k && k.parts.includes('启动页打不开') && !k.parts.some(p => p.includes('已改开')), k && k.parts);
+      const k = await waitFor(async () => { const x = await ev(c2, sid2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes('启动页') && x.parts.includes('无法打开') ? x : null; }, 10000, 100);
+      check(`${name}:手动开的 Partner Center 上,卡片说打不开、没说已改开首页`, !!k && k.parts.includes('启动页') && k.parts.includes('无法打开') && k.lamp === LAMP.warn && !k.parts.some(p => p.includes('已打开首页') || p.includes('本次已打开')), k && k.parts);
       c2.close();
     } else check(`${name}:不报,也不另开标签页`, !st && !tabs.includes(FB), { st: st && st.alerts.map(x => x.text), tabs });
     await inst.stop();
@@ -2624,9 +2626,9 @@ const langFile = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } c
 const seedDir = (name, files = {}) => { const d = path.join(WORK, name); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); for (const [k, v] of Object.entries(files)) fs.writeFileSync(path.join(d, k), v, { mode: 0o600 }); return d; };
 const langLine = (lang, at) => JSON.stringify({ lang, at }) + '\n';
 // 卡片上每个元素自己的字(按顺序),加上开关的 aria-label、哪个是选中的、闪购助手写给卡片的 data-s
-// 中文的字就是 0.10 的(一字不差),最后是开关;英文的按 glossary
-const ZH_PARTS = ['闪购已就绪 · 下一步', '✕', '1) 没登录就先登录', '2) 在达人列表（Creator）里找到这场要播的达人，点 Enter LIVE Manager', '3) 到了 LIVE console，闪购面板会自动出现', '把这一页设为启动页', '中文', '|', 'EN'];
-const EN_PARTS = ['Flash Sale ready · next steps', '✕', "1) If you're not logged in, log in", "2) Find this stream's creator in the creator list (Creator) and click Enter LIVE Manager", "3) Once you're in the LIVE console, the Flash Sale panel appears automatically", 'Make this the start page', '中文', '|', 'EN'];
+// 最后是开关。「详情」里的三步一直在页面里,收起时藏着
+const ZH_PARTS = ['闪购助手', '已打开', '✕', '在达人列表中点 Enter LIVE Manager', '详情', '1. 未登录时，先登录 TikTok。', '2. 在达人列表（Creator）中找到本场达人，点 Enter LIVE Manager。', '3. 进入 LIVE console 后，闪购面板自动显示。', '设为启动页', '中文', '|', 'EN'];
+const EN_PARTS = ['Flash Sale Helper', 'Open', '✕', 'Click Enter LIVE Manager in the creator list', 'Details', '1. Sign in to TikTok if you aren’t signed in.', '2. Find this stream’s creator in the creator list (Creator) and click Enter LIVE Manager.', '3. The Flash Sale panel appears in the LIVE console.', 'Set as Start Page', '中文', '|', 'EN'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // 人真的点卡片上的语言开关(isTrusted)
 const langClick = async (c, sid, code) => {
@@ -2839,7 +2841,18 @@ await run('langcard', async () => {
   const cardIs = (fn, ms = 8000) => waitFor(async () => { const x = await card(); return x && x.shown && fn(x) ? x : null; }, ms, 100);
   const go = async u => { await c.send('Page.navigate', { url: u }, sid); await waitFor(async () => (await ev(c, sid, 'location.href', 3000)) === u, 8000, 50); };
   const kz = await cardIs(x => !!x.ds);
-  check('中文:卡片上的字和 0.10 一字不差,只多了「中文 | EN」开关(中文选中,aria-label「语言」)', !!kz && same(kz.parts, ZH_PARTS) && kz.aria === '语言' && kz.pressed.join() === 'zh:true,en:false' && kz.ds.lang === 'zh', kz);
+  check('中文:卡片上的字逐字对得上,有「中文 | EN」开关(中文选中,aria-label「语言」)', !!kz && same(kz.parts, ZH_PARTS) && kz.aria === '语言' && kz.pressed.join() === 'zh:true,en:false' && kz.ds.lang === 'zh', kz);
+  check('标题圆点是绿的;三步默认收着(aria-expanded 是 false,量出来不显示),读屏名「详情：闪购助手」', !!kz && kz.lamp === LAMP.on && kz.more === '详情,详情：闪购助手,false,true,none', kz);
+  await realClick(c, sid, '详情');
+  const ko = await cardIs(x => /,true,false,block$/.test(x.more), 3000);
+  check('点「详情」:展开,按钮的字和读屏名不变,不抢焦点', !!ko && ko.more === '详情,详情：闪购助手,true,false,block' && same(ko.parts, ZH_PARTS) && (await ev(c, sid, 'document.activeElement === document.body')) === true, ko);
+  await ev(c, sid, `history.replaceState({}, '', location.href), document.body.appendChild(Object.assign(document.createElement('button'), { id: 'tmpbtn', textContent: 'Enter LIVE Manager' })), 1`);
+  const kre = await cardIs(x => x.parts.includes('点此页面中的 Enter LIVE Manager'), 4000);
+  check('卡片重画以后还展开着', !!kre && kre.more === '详情,详情：闪购助手,true,false,block', kre);
+  await ev(c, sid, `document.getElementById('tmpbtn').remove(), 1`);
+  await cardIs(x => same(x.parts, ZH_PARTS), 4000);
+  await realClick(c, sid, '详情');
+  check('再点一次:收起', !!(await cardIs(x => x.more === '详情,详情：闪购助手,false,true,none', 3000)));
   // 不是人点的不算
   await ev(c, sid, `document.getElementById('fsa-guide').shadowRoot.querySelector('button[data-lang=en]').click(), 1`);
   await ev(c, sid, `document.getElementById('fsa-guide').setAttribute('data-lang-req', 'en'), 1`);
@@ -2873,7 +2886,7 @@ await run('langcard', async () => {
   await langClick(c, sid, 'zh');
   const kz2 = await cardIs(x => x.ds.lang === 'zh' && same(x.parts, ZH_PARTS), 6000);
   const fz = langFile(lf);
-  check('点「中文」:换回中文,卡片上的字又和 0.10 一字不差,lang.json {zh, 点的时候}', !!kz2 && !!fz && fz.lang === 'zh' && fz.at >= tz && fz.at > fe.at, { kz2, fz });
+  check('点「中文」:换回中文,卡片上的字又逐字是中文那一套,lang.json {zh, 点的时候}', !!kz2 && !!fz && fz.lang === 'zh' && fz.at >= tz && fz.at > fe.at, { kz2, fz });
   await langClick(c, sid, 'zh');
   await sleep(3000);
   check('点已经选中的那个:什么都不做', fs.readFileSync(lf, 'utf8') === langLine('zh', fz.at));
@@ -2889,18 +2902,18 @@ await run('langcard', async () => {
   await langClick(c, sid, 'en');
   await cardIs(x => x.ds.lang === 'en', 6000);
   await go(MOCK + '/partner/creators?btn=1');
-  check('英文:「这一页就有 Enter LIVE Manager」', !!(await cardIs(x => x.parts.includes('This page has Enter LIVE Manager'))), await card());
+  check('英文:「点此页面中的 Enter LIVE Manager」', !!(await cardIs(x => x.parts.includes('Click Enter LIVE Manager on this page'))), await card());
   await go(MOCK + '/partner/en-saved');
   await cardIs(x => x.ds.lang === 'en');
-  await realClick(c, sid, 'Make this the start page');
-  check('英文:设为启动页以后的确认', !!(await cardIs(x => x.parts.includes('This page is now the start page; the helper opens here first next time'), 6000)) && JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === MOCK + '/partner/en-saved', await card());
+  await realClick(c, sid, 'Set as Start Page');
+  check('英文:设为启动页以后的确认', !!(await cardIs(x => x.parts.includes('Start page set'), 6000)) && JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === MOCK + '/partner/en-saved', await card());
   await go(MOCK + '/partner/bad/page');
   await cardIs(x => x.ds.lang === 'en');
-  await realClick(c, sid, 'Make this the start page');
-  check('英文:不能设为启动页', !!(await cardIs(x => x.parts.includes("This page's address can't be used as the start page"), 6000)), await card());
+  await realClick(c, sid, 'Set as Start Page');
+  check('英文:不能设为启动页', !!(await cardIs(x => x.parts.includes('Couldn’t set as start page'), 6000)), await card());
   const w1 = `${new URL(MOCK).host}/moved/console`;
   const { targetId: lk } = await c.send('Target.createTarget', { url: MOCK + '/moved/console' });
-  const kl = await cardIs(x => x.parts.includes(`A page looks like LIVE Manager, but Flash Sale doesn’t recognize its address, so the panel isn’t there. Send this address to the developer: ${w1}`), 12000);
+  const kl = await cardIs(x => ['LIVE Manager', 'Not recognized', 'A page in the dedicated Chrome looks like LIVE Manager, but its address isn’t recognized, so the Flash Sale panel isn’t shown.', 'Send this address to the developer:', w1].every(p => x.parts.includes(p)) && x.lamp === LAMP.fail, 12000);
   check('英文:「看起来是 LIVE Manager」那句', !!kl, await card());
   const stL = await inst.status();
   check('/status 的 alerts 里那句还是中文', stL.alerts.some(a => a.text === `有个页面像是 LIVE Manager,但闪购认不出它的地址,面板没有装上去。请把地址发给开发者:${w1}` && a.level === 'warn'), stL.alerts.map(a => a.text));
@@ -2919,7 +2932,7 @@ await run('langcard', async () => {
   if (tf) {
     const c2 = await cdpConnect(guardPort(fi.info.cdpPort));
     const s2 = await attachTo(c2, tf.id);
-    const k = await waitFor(async () => { const x = await ev(c2, s2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes("Can’t open the start page. Opened the Partner Center home page instead") ? x : null; }, 8000, 100);
+    const k = await waitFor(async () => { const x = await ev(c2, s2, CARD_PARTS, 3000); return x && x.shown && ['Start page', 'Home page opened', 'The start page couldn’t be opened, so the Partner Center home page was opened this time.', 'The start page setting wasn’t changed.'].every(p => x.parts.includes(p)) && x.lamp === LAMP.warn ? x : null; }, 8000, 100);
     check('英文:启动页打不开、已改开首页', !!k, await ev(c2, s2, CARD_PARTS, 3000));
     c2.close();
   } else check('英文:启动页打不开、已改开首页', false, (await tabsOf(fi)).map(p => p.url));
@@ -3008,7 +3021,7 @@ await run('langnotify', async () => {
   const { targetId: pt } = await c3.send('Target.createTarget', { url: PARTNER_URL });
   const s3 = await attachTo(c3, pt);
   const k = await waitFor(async () => { const x = await ev(c3, s3, CARD_PARTS, 3000); return x && x.shown && x.ds && x.ds.failed ? x : null; }, 10000, 100);
-  check('手动开的 Partner Center 上,卡片说打不开(英文),没说已改开首页', !!k && k.parts.includes("Can’t open the start page") && !k.parts.some(p => p.includes('instead')), k && k.parts);
+  check('手动开的 Partner Center 上,卡片说打不开(英文),没说已改开首页', !!k && k.parts.includes('Start page') && k.parts.includes('Couldn’t open') && !k.parts.some(p => /home page/i.test(p)), k && k.parts);
   c3.close();
   await cs.stop();
 });

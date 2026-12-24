@@ -257,15 +257,15 @@ test("第 9 条：「全部看过 / All Seen」画成下划线文字（常规字
 // ---- 10 同看面板第二句 ----------------------------------------------------------------------------------------
 
 for (const lang of ["zh", "en"]) {
-  test("第 10 条：同看面板第二句不再以「已打开。」「On.」开头（" + lang + "）；后端那句同样", () => {
+  test("第 10 条：同看开着时不再有「扫下面的二维码」那句说明，二维码和链接自己摆在那里（" + lang + "）", () => {
     const page = loadDesktop({ lang });
     hello(page);
     page.push({ type: "viewer", on: true, ip: "192.168.1.5", url: "http://192.168.1.5:8766/#k=fake", viewers: 2, max_viewers: 12, note: "" });
-    const desc = page.el("share-desc").textContent;
-    assert.equal(desc, lang === "en"
-      ? "On a phone connected to the same Wi-Fi, scan the QR code or open the link below."
-      : "手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。");
-    assert.doesNotMatch(desc, /^(已打开。|On\.)/);
+    assert.ok(page.el("share-desc").classList.contains("hidden"));
+    assert.ok(!page.el("share-link-note").classList.contains("hidden"));
+    const line = web("index.html").match(/<p id="share-link-note"[^>]*data-en="([^"]*)">([^<]*)<\/p>/);
+    assert.equal(line[lang === "en" ? 1 : 2], lang === "en" ? "Anyone with the link can view. Don’t share it." : "持有链接即可查看，请勿转发");
+    assert.doesNotMatch(page.el("share-live-note").textContent, /^(已打开。|On\.)/);
   });
 }
 

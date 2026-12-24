@@ -5,7 +5,7 @@
 （tests/flash-control.en.test.mjs、tests/flash.en.test.mjs、tests/flash-paused-wording.test.mjs、
 tests/test_rule8_en.py、tests/test_browser_login.py、tests/viewer.en.test.mjs 等），不在这里重复；
 这里只放它们都没碰到的：app/viewer.py 里给「手机同看」卡片发的那段说明的英文。
-中文那半由 tests/test_viewer_control.py 钉着（「当密码看待」）。
+中文那半由 tests/test_viewer_control.py 钉着（「当作密码保管」）。
 
 另一件要记住的事（闪购用户脚本 flash/tiktok-flash-sale-autoroll.user.js 自己画的那块面板）：
 它的中文写死在脚本里，英文在脚本自己的英文表（EN_TEXT / EN_PAT）里，不走本程序的 L()，
@@ -18,9 +18,12 @@ from app.pipeline_flash_remind import (DIALOG_INCIDENT, FAILING_INCIDENT, GONE_I
 from tools import i18n_pairs as P
 
 KEY_NOTE_EN = ("This link contains an access key. Treat it like a password. "
-               "Anyone who has it can see captions and alerts.")
-OFF_NOTE_EN = ("Off. When this is on, phones on the same Wi-Fi can scan to view captions and alerts. "
-               "They can only view, not control the app.")
+               "Anyone who has it can see captions, comments and alerts.")
+OFF_NOTE_EN = "View only for phones on the same Wi-Fi"
+CANNOT_CONTROL = ("手机扫码后可查看字幕、弹幕和报警，并可请求重译单条字幕。不可开始、停止或更改设置。",
+                  "Phones can view captions, comments and alerts, and ask to retranslate a caption. "
+                  "They can’t start, stop or change settings.")
+LINK_NOTE = ("持有链接即可查看，请勿转发", "Anyone with the link can view. Don’t share it.")
 
 _ON = dict(on=True, port=8766, url="http://192.168.1.23:8766/#k=abc", ip="192.168.1.23",
            ips=["192.168.1.23"], viewers=1)
@@ -28,6 +31,10 @@ _ON = dict(on=True, port=8766, url="http://192.168.1.23:8766/#k=abc", ip="192.16
 
 def _lines(**kwargs):
     return i18n.render(viewer_mod.share_note(**kwargs), i18n.EN).split("\n")
+
+
+def _detail(**kwargs):
+    return i18n.render(viewer_mod.share_note_detail(**kwargs), i18n.EN).split("\n")
 
 
 def test_the_phone_viewing_card_says_in_english_that_the_link_is_a_password():
@@ -40,10 +47,13 @@ def test_the_phone_viewing_card_says_in_english_that_the_link_is_a_password():
 
 def test_the_key_note_stays_on_the_card_whatever_else_the_card_says():
     # 二维码没画出来（要手动输地址）、有好几个地址、地址变了：这几种开着、有链接的状态都不能漏掉钥匙那一句
-    lines = _lines(**dict(_ON, qr_ok=False))
-    assert lines == [i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.EN), KEY_NOTE_EN], lines
-    # 没读到局域网地址：页面上没有链接，只给这一句，不带钥匙那句
+    assert _lines(**dict(_ON, qr_ok=False)) == [i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.EN)]
+    lines = _detail(on=True, port=8766, url=_ON["url"], qr_ok=False)
+    assert lines == [i18n.render(viewer_mod.NOTE_TYPE_LINK, i18n.EN), KEY_NOTE_EN], lines
+    # 没读到局域网地址：页面上没有链接，只给这一句和它的步骤，不带钥匙那句
     assert _lines(**dict(_ON, url=None, ip=None, ips=[])) == [i18n.render(viewer_mod.NOTE_NO_IP, i18n.EN)]
+    lines = _detail(on=True, port=8766, url=None)
+    assert lines == i18n.render(viewer_mod.NOTE_NO_IP_DETAIL, i18n.EN).split("\n"), lines
     cases = [dict(_ON, ips=["192.168.1.23", "10.0.0.5"]),
              dict(_ON, ip_changed=("192.168.1.22", "192.168.1.23"))]
     for case in cases:
@@ -53,18 +63,20 @@ def test_the_key_note_stays_on_the_card_whatever_else_the_card_says():
 
 
 def test_the_no_qr_line_reads_word_for_word_in_both_languages():
-    assert i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.ZH) == "二维码没出来，在手机浏览器里输入上面的地址。"
-    assert i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.EN) == (
-        "Couldn’t create the QR code. Type the address above into the phone’s browser.")
+    assert i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.ZH) == "无法生成"
+    assert i18n.render(viewer_mod.NOTE_QR_FAILED, i18n.EN) == "Couldn’t create"
+    assert i18n.render(viewer_mod.NOTE_TYPE_LINK, i18n.ZH) == "在手机浏览器中输入面板中的链接。"
+    assert i18n.render(viewer_mod.NOTE_TYPE_LINK, i18n.EN) == "Type the link shown here into the phone’s browser."
 
 
 def test_the_off_card_says_in_english_that_phones_can_only_view():
     assert i18n.render(viewer_mod.NOTE_OFF, i18n.EN) == OFF_NOTE_EN
     assert _lines(on=False) == [OFF_NOTE_EN]
-    # 保护的是句尾这半句（手机只能看、不能操作）；开头的「Off. / 关闭。」和桌面页的写法不一致
-    # （桌面状态字旁边已经写了「关着」），要不要改交用户定，这里不为它钉死
-    assert i18n.render(viewer_mod.NOTE_OFF, i18n.EN).endswith("They can only view, not control the app.")
-    assert str(viewer_mod.NOTE_OFF).endswith("只能看，不能操作本程序。")
+    # 主行保「只能看」，「不能开始、停止、改设置」在详情里写全：两处都要在
+    assert str(viewer_mod.NOTE_OFF) == "手机仅可查看，需连接同一 Wi-Fi"
+    index = P.read("web/index.html")
+    assert '<p data-en="{}">{}</p>'.format(CANNOT_CONTROL[1], CANNOT_CONTROL[0]) in index
+    assert 'data-en="{}">{}</p>'.format(OFF_NOTE_EN, viewer_mod.NOTE_OFF) in index
 
 
 # ---- 闪购的四条持续提示（app/pipeline_flash_remind.py 的 _flash_remind_text） -----------------
@@ -97,27 +109,28 @@ def test_the_flash_reminders_say_in_both_languages_that_flash_sales_wont_renew()
         assert str(text) == REMIND_ZH[key], key
 
 
-# ---- 桌面上钥匙那句：web/app.js 里那一对和后端 NOTE_KEY 中英两半逐字绑在一起 ----------------------
-# 桌面平时只在 #share-url 的悬停提示里看到它（英文还由 tests/app.en.test.mjs 钉着，中文原来没人钉）。
+# ---- 桌面上钥匙那句：web/index.html 详情里那一段和后端 NOTE_KEY 中英两半逐字绑在一起；主行另有一句短的 --------
 
 def test_the_desktop_key_hint_is_the_same_pair_as_the_backend_key_note():
-    src = P.read("web/app.js")
-    pairs = P.pairs_of("web/app.js", src)
-    assert len(pairs) >= 100, len(pairs)                                  # 防空转：抽到了 app.js 的对
-    lines = src.splitlines()
-    hint = [p for p in pairs if "shareUrl.title = L(" in lines[p.line - 1]]
-    assert len(hint) == 1, hint
-    assert hint[0].zh == str(viewer_mod.NOTE_KEY)
-    assert hint[0].ens == [viewer_mod.NOTE_KEY.en]
-    assert "当密码看待" in hint[0].zh and "Treat it like a password" in hint[0].ens[0]
+    src = P.read("web/index.html")
+    detail = src[src.index('id="share-help"'):src.index('id="switch-panel"')]
+    assert detail.count('<p data-en="{}">{}</p>'.format(viewer_mod.NOTE_KEY.en, viewer_mod.NOTE_KEY)) == 1
+    assert "当作密码保管" in viewer_mod.NOTE_KEY and "Treat it like a password" in viewer_mod.NOTE_KEY.en
 
 
-# ---- 两处「只能看 / View only」（手机只能看、不能操作） --------------------------------------------
+def test_the_link_warning_is_on_the_main_line_not_only_in_the_details():
+    src = P.read("web/index.html")
+    line = '<p id="share-link-note" class="share-desc hidden" data-en="{}">{}</p>'.format(LINK_NOTE[1], LINK_NOTE[0])
+    assert src.count(line) == 1
+    assert src.index(line) < src.index('id="share-help"')
+
+
+# ---- 两处「仅可查看 / View only」（手机只能看、不能操作） --------------------------------------------
 # 首页手机同看卡片第二行，和手机页底栏。字样检查，挡不住存心绕的；删掉任何一处或改成 Read-only 都会红。
 
 def test_both_view_only_labels_are_still_there():
     index = P.read("web/index.html")
     viewer = P.read("web/viewer.html")
     assert 'id="share-tile"' in index and 'class="ro-note"' in viewer      # 防空转：两个位置还在
-    assert '<span class="tile-line" data-en="View only">只能看</span>' in index
+    assert '<span class="tile-line" data-en="View only">仅可查看</span>' in index
     assert '<span class="ro-note" data-en="View only">只看模式 · 不能操作</span>' in viewer

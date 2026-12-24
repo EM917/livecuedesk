@@ -186,14 +186,20 @@ def test_the_exact_tier_is_called_jingque_on_both_pages():
 def test_no_lan_address_note_only_says_what_was_seen_and_what_to_do():
     # 以前叫中控在手机上手工输入 http://<本机地址>:{port}/#k=<没显示的钥匙>：这时载荷里没有口令，照着做做不成
     zh, en = i18n.render(viewer.NOTE_NO_IP, i18n.ZH), i18n.render(viewer.NOTE_NO_IP, i18n.EN)
-    for text in (zh, en):
+    for text in (zh, en, str(viewer.NOTE_NO_IP_DETAIL), viewer.NOTE_NO_IP_DETAIL.en):
         assert "#k=" not in text and "<" not in text and "{" not in text, text
-    assert zh == ("没读到这台电脑的网络地址，出不了二维码。把电脑连上手机用的 Wi-Fi，"
-                  "等一分钟左右，或点「停止同看」再点「开始同看」。")
-    assert en == ("The app couldn’t find this computer’s local network address, so there’s no QR code. "
-                  "Connect the computer to the phone’s Wi-Fi and wait about a minute, or click Stop "
-                  "Sharing, then Start Sharing.")
-    # 「一分钟左右」说的是同看开着时重读地址的间隔（app/viewer_share.py _viewer_ip_watch）
+    assert zh == "无法读取网络地址"
+    assert en == "Can’t read the network address"
+    detail = viewer.share_note_detail(True, port=8766, url=None)
+    assert i18n.render(detail, i18n.ZH) == (
+        "未读取到这台电脑的局域网地址，无法生成二维码。\n"
+        "1. 将电脑连接到手机所用的 Wi-Fi，约 1 分钟后自动重新读取。\n"
+        "2. 需要立即读取时，点「停止同看」，再点「开始同看」。")
+    assert i18n.render(detail, i18n.EN) == (
+        "The app couldn’t find this computer’s local network address, so there’s no QR code.\n"
+        "1. Connect the computer to the phone’s Wi-Fi. The app checks again in about a minute.\n"
+        "2. To check now, click Stop Sharing, then Start Sharing.")
+    # 「约 1 分钟」说的是同看开着时重读地址的间隔（app/viewer_share.py _viewer_ip_watch）
     assert viewer.IP_REFRESH_SEC == 60
     assert viewer.share_note(True, port=8766, url=None) == zh
 

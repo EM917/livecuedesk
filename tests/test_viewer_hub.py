@@ -1540,7 +1540,7 @@ def test_a_click_swallowed_by_a_phones_own_cooldown_does_not_spend_a_shared_toke
 
 # ---- 安静时的 viewer_ping（专家审查 F8）----
 # 协议层的 heartbeat ping 帧浏览器里的脚本看不见：网络静默断掉时手机页拿不到 onclose，以前一直挂着
-# 「N 秒没有新消息」不重连。现在手机 50 秒什么都收不到就自己断开重连（web/viewer.js VIEWER_SILENT_SEC），
+# 「N 秒无更新」不重连。现在手机 50 秒什么都收不到就自己断开重连（web/viewer.js VIEWER_SILENT_SEC），
 # hub 在写队列安静满 VIEWER_PING_SEC 秒时发一条 viewer_ping，连得好好的手机就不会被误断。
 
 def test_a_quiet_writer_sends_a_viewer_ping_after_the_whole_replay(monkeypatch):

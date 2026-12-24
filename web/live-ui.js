@@ -12,14 +12,16 @@
 // 浏览器里 L/LN 是 i18n.js 定义的全局函数（这里的 var 不会清掉它）；node 测试里从 i18n.js 取
 if (typeof L === "undefined") { var I18N_ = require("./i18n.js"); var L = I18N_.L, LN = I18N_.LN, APP_NAME = I18N_.APP_NAME; }
 
-/* 顶栏「手机同看」按钮：关着只写功能名；开着没人看写「开着」；有人在看直接写
- * 人数，比「开着」信息多、字还短（pm.md #3）。count 只给窄窗口用——那时按钮
+/* 顶栏「手机同看」按钮：关着只写功能名；开着没人看写「已开启」；有人在看直接写
+ * 人数，比「已开启」信息多（pm.md #3）；刚才点了开始没开成（failed）写「无法开启」。count 只给窄窗口用——那时按钮
  * 只剩图标，文字视觉隐藏，人数作为图标旁的数字露出来；没人看时为空串 */
-function shareButtonText(on, viewers) {
-  if (!on) return { text: L("手机同看", "Phone Viewing"), count: "" };
+function shareButtonText(on, viewers, failed) {
+  if (!on) {
+    return { text: failed ? L("手机同看 · 无法开启", "Phone Viewing · Couldn’t turn on") : L("手机同看", "Phone Viewing"), count: "" };
+  }
   var n = Math.floor(Number(viewers));
-  if (!(n > 0)) return { text: L("手机同看 · 开着", "Phone Viewing · On"), count: "" };
-  return { text: L("手机同看 · " + n + " 人", "Phone Viewing · " + n), count: String(n) };
+  if (!(n > 0)) return { text: L("手机同看 · 已开启", "Phone Viewing · On"), count: "" };
+  return { text: L("手机同看 · " + n + " 人观看", "Phone Viewing · " + n + " watching"), count: String(n) };
 }
 
 /* 顶栏「浮窗」按钮（app/float_window.py）：什么时候露出、点亮、禁用。

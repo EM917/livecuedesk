@@ -21,9 +21,10 @@ test("语言确实是英文（不然下面全是空转）", () => {
 
 test("手机同看按钮：关着写功能名，开着没人看写 On，有人看只写人数（不变形，不用分单复数）", () => {
   assert.deepEqual(U.shareButtonText(false, 3), { text: "Phone Viewing", count: "" });
+  assert.deepEqual(U.shareButtonText(false, 0, true), { text: "Phone Viewing · Couldn’t turn on", count: "" });
   assert.deepEqual(U.shareButtonText(true, 0), { text: "Phone Viewing · On", count: "" });
-  assert.deepEqual(U.shareButtonText(true, 1), { text: "Phone Viewing · 1", count: "1" });
-  assert.deepEqual(U.shareButtonText(true, 2), { text: "Phone Viewing · 2", count: "2" });
+  assert.deepEqual(U.shareButtonText(true, 1), { text: "Phone Viewing · 1 watching", count: "1" });
+  assert.deepEqual(U.shareButtonText(true, 2), { text: "Phone Viewing · 2 watching", count: "2" });
   english(U.shareButtonText(true, "x").text);
 });
 

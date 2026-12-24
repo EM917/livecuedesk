@@ -75,7 +75,7 @@ function applyStatic(root) {
 var CONN_TEXT = {
   connecting: L("连接中…", "Connecting…"),
   connected: L("已连接", "Connected"),
-  reconnecting: L("已断开，{n} 秒后重连…", "Reconnecting in {n} sec…"),
+  reconnecting: L("{n} 秒后重新连接", "Reconnecting in {n} sec"),
   denied: L("链接已失效", "Link expired"),
   // 地址栏和这台手机的存储里都没有口令（顺延事项，#148 / D5 的后果）：从主屏幕图标打开读不到 Safari 存的那份、
   // 电脑换了地址或端口、Safari 清掉了网站数据。这时链接并没有失效，墙上的二维码照样能用，以前却和 4401（服务端
@@ -83,9 +83,9 @@ var CONN_TEXT = {
   nokey: L("手机上没有同看钥匙", "No access key"),
   full: L("同看人数已满（12 人）", "Full (12 max)"),
   off: L("中控已关闭手机同看", "Operator stopped sharing"),
-  stale: L("{n} 秒没有新消息", "No updates for {n} sec"),
+  stale: L("{n} 秒无更新", "No updates for {n} sec"),
   // 断开超过 STALE_RECONNECT_SEC 之后胶囊里的字（V4）：只放这一个短句。胶囊不换行，
-  // 以前把「请找中控确认…」整句塞进来，英文在 390 宽下后半句整段看不到，「状态未知」被挤成 0 宽
+  // 以前把该怎么办那句整句塞进来，英文在 390 宽下后半句整段看不到，「状态未知」被挤成 0 宽
   offline: L("未连接 {n} 秒", "Not connected for {n} sec"),
 };
 
@@ -141,12 +141,11 @@ function commentHeadText(word, n) {
   return n ? L(word + " · 新 " + n + " 条", word + " · " + n + " new") : word;
 }
 
-// 断线拖得够久（A9），光说「N 秒后重连」已经不够：告诉看的人能做什么。这句放在胶囊下面
-// 整宽、能换行的 #stale-line 里（V4）。#stale-line 原来那句「N 秒没有新消息」只在已连接时出现，
+// 断线拖得够久（A9），光说「N 秒后重新连接」已经不够：告诉看的人能做什么。这句放在胶囊下面
+// 整宽、能换行的 #stale-line 里（V4）。#stale-line 原来那句「N 秒无更新」只在已连接时出现，
 // 两句不会同时出现
 var STALE_RECONNECT_SEC = 60;
-var RECONNECT_HELP = L("请找中控确认同看是否还开着，或重新扫码",
-                       "Ask the operator whether sharing is still on, or scan the QR code again.");
+var RECONNECT_HELP = L("重新扫码，或联系中控", "Scan the QR code again, or ask the operator.");
 
 // 重连中时胶囊和 #stale-line 各写什么。offlineSec 是**离断开那一刻**过了多少秒（V7：以前从
 // 上次连上算起，连着 30 分钟后掉线，掉线那一刻就显示「已经 1800 秒没连上」）；这台手机还没
@@ -194,7 +193,7 @@ function backoffDelay(n, rand) {
 }
 
 // ---- 静默断开（专家审查 F8）----
-// 网络在中间静默断掉时浏览器拿不到 onclose，以前只会一直显示「N 秒没有新消息」，不会自己重连。
+// 网络在中间静默断掉时浏览器拿不到 onclose，以前只会一直显示「N 秒无更新」，不会自己重连。
 // 服务端安静满 20 秒就发一条 viewer_ping（app/viewer.py VIEWER_PING_SEC），所以连得好好的手机
 // 不会超过 20 来秒什么都收不到；已连接状态下 VIEWER_SILENT_SEC 秒一条都没收到（ping 也算），就当这条
 // 连接已经断了，主动断开、走正常的重连。50 秒 = 两次 ping 再留 10 秒余量
@@ -796,7 +795,7 @@ if (typeof document !== "undefined") {
     // 掉线那一刻就显示「已经 1800 秒没连上」，还叫看的人去找中控。还没连上过的手机这里是 null，
     // 一直显示普通的「N 秒后重连」，和以前一样
     var disconnectedAt = null;
-    var lastMessageAt = null;     // 上一次收到消息的时间（ms，viewer_ping 不算），驱动 45 秒的「N 秒没有新消息」
+    var lastMessageAt = null;     // 上一次收到消息的时间（ms，viewer_ping 不算），驱动 45 秒的「N 秒无更新」
     // 上一次收到任何一帧的时间（ms，viewer_ping 也算）：已连接时超过 VIEWER_SILENT_SEC 没变就主动断开重连（F8）。
     // 两个时间分开记：#stale-line 照旧说的是「没有新内容」（安静的直播间里照样显示），断不断开只看连接本身
     var lastFrameAt = null;
@@ -817,7 +816,7 @@ if (typeof document !== "undefined") {
 
     var pendingRetrySec = 0;   // 下一次重连前的倒计时秒数，供 statusText 的 {n} 用
 
-    // 胶囊下面那一行（整宽、能换行）：已连接时是「N 秒没有新消息」，断开拖久了是「请找中控确认…」
+    // 胶囊下面那一行（整宽、能换行）：已连接时是「N 秒无更新」，断开拖久了是「重新扫码，或联系中控」
     // （V4，原来塞在胶囊里），其余时候隐藏。两句的条件互斥：一个要已连接，一个要重连中
     function renderStaleLine() {
       if (!staleLine) return;
@@ -829,7 +828,7 @@ if (typeof document !== "undefined") {
       }
       staleLine.textContent = text;
       staleLine.classList.toggle("hidden", !text);
-      // 灯：断开太久那句要人处理（黄）；已连接时的「N 秒没有新消息」只是说明（空心）
+      // 灯：断开太久那句要人处理（黄）；已连接时的「N 秒无更新」只是说明（空心）
       staleLine.classList.toggle("warn", connState === "reconnecting");
     }
 

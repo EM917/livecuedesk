@@ -464,11 +464,17 @@
   var shareCollapse = document.getElementById("share-collapse");
   var shareCount = document.getElementById("share-count");
   var shareAddrChanged = document.getElementById("share-addr-changed");
-  var shareNote = document.getElementById("share-note");
+  var shareLamp = document.getElementById("share-lamp");
+  var shareStatus = document.getElementById("share-status");
+  var shareStatusValue = document.getElementById("share-status-value");
+  var shareLinkNote = document.getElementById("share-link-note");
+  var shareFailDetail = document.getElementById("share-fail-detail");
   var shareIpList = document.getElementById("share-ip-list");
-  var shareFirstNote = document.getElementById("share-first-note");
-  // 浮层标题旁的 ⓘ：三段「手机连不上时」的排查说明，跟首页输入框旁那颗同一种收放
-  bindRow(shareHelpBtn, shareHelp);
+  // 标题行的「详情」：能看到什么、链接当密码保管、手机无法打开时的五步；没开成时原因排在最上面。
+  // 状况行（没读到地址、二维码没画出来）另有自己的一份，字由后端给
+  details.attach({ key: "share:help", btn: shareHelpBtn, body: shareHelp });
+  details.attach({ key: "share:note", btn: document.getElementById("share-status-more"),
+                   body: document.getElementById("share-status-detail") });
 
   // 浮窗（app/float_window.py）：顶栏 #float-btn 开关一个始终在最上面的小窗。只有桌面应用窗口模式才有
   // （config.float_window.available），而且只在监听中/连接中露出，和 #switch-btn 同一处切换（setStatus）；
@@ -4455,8 +4461,8 @@
   // ---- 手机同看卡片（#share-card）----
   // 状态 1/2/3/6/7 的文案是这里用结构化字段（url/viewers/ips/ambiguous）拼出来的；
   // 状态 4/5/8（没读到局域网地址 / 端口被占用，带原始报错 / 二维码生成失败）用的是
-  // server.viewer.note——那几句话依赖后端才知道的事实（真实的 OSError 文本、qr.encode
-  // 是否抛了异常），前端原样显示，不二次改写、不重新猜一遍原因（规则八）。
+  // server.viewer.note（短状态）和 note_detail（详情，一行一条）——那几句话依赖后端才知道的事实
+  // （真实的 OSError 文本、qr.encode 是否抛了异常），前端原样显示，不二次改写、不重新猜一遍原因（规则八）。
   var shareOn = false;        // 上一次渲染出来的开关状态，用来判定「刚打开」（A8 一次性提示）
   var shareLastIp = null;     // 上一次渲染用的局域网地址，用来判定「地址变了」（A9）
   var shareLastUrl = null;    // url 变了（如换了链接）就重置用户手选的候选地址
@@ -4516,39 +4522,40 @@
   }
 
   // 顶栏按钮只反映「同看是否打开」这一件事，跟面板本身是否展开无关——
-  // 中控可能收起面板但没关同看，这时按钮要接着显示「开着」
+  // 中控可能收起面板但没关同看，这时按钮要接着显示「已开启」
   // 有人在看时写人数（shareButtonText，web/live-ui.js）；文字写进 #share-btn-text，
   // 不再整段覆盖按钮（按钮里还有图标和窄窗口用的人数）
-  // 小格上的状态字（窗口 1200px 起露出）：关着 / 开着 / N 人在看；人数（860–1199px 露出）照旧是 #share-btn-count
+  // 小格上的状态字（窗口 1200px 起露出）：关着 / 已开启 / N 人观看 / 无法开启（failed：刚才点了开始、没开成）；人数（860–1199px 露出）照旧是 #share-btn-count
   var shareChipState = document.getElementById("share-chip-state");
-  function updateShareBtn(on, viewers) {
+  function updateShareBtn(on, viewers, failed) {
     if (!shareBtn) return;
-    var label = shareButtonText(on, viewers);
+    var label = shareButtonText(on, viewers, failed);
     if (shareBtnText) shareBtnText.textContent = label.text;
     if (shareBtnCount) {
       shareBtnCount.textContent = label.count;
       shareBtnCount.classList.toggle("hidden", !label.count);
     }
     shareBtn.classList.toggle("on", on);
+    shareBtn.classList.toggle("fail", !!failed);
+    var off = failed ? L("无法开启", "Couldn’t turn on") : L("关着", "Off");
     var n = Math.floor(Number(viewers));
     if (shareChipState) {
-      shareChipState.textContent = !on ? L("关着", "Off") : n > 0 ? L(n + " 人在看", n + " watching") : L("开着", "On");
+      shareChipState.textContent = !on ? off : n > 0 ? L(n + " 人观看", n + " watching") : L("已开启", "On");
     }
-    // 首页「手机同看」卡片：开着 · N 人在看（设计 T1；没人看时只写开着）/ 关着，和小格、面板同一组词
-    paintTile(shareTile, shareTileLamp, shareTileState, on ? "on" : "",
-              !on ? L("关着", "Off") : n > 0 ? L("开着 · " + n + " 人在看", "On · " + n + " watching") : L("开着", "On"));
+    // 首页「手机同看」卡片：已开启 · N 人观看（设计 T1；没人看时只写已开启）/ 关着 / 无法开启，和小格、面板同一组词
+    paintTile(shareTile, shareTileLamp, shareTileState, on ? "on" : failed ? "fail" : "",
+              !on ? off : n > 0 ? L("已开启 · " + n + " 人观看", "On · " + n + " watching") : L("已开启", "On"));
   }  updateShareBtn(false, 0);   // 页面刚加载：小格上先写「关着」，收到同看的状态再改
 
 
-  // 手机同看开着时：完整的那句话常驻在面板顶部，也写进顶栏按钮的悬停说明。走的是明文 http，
+  // 手机同看开着时：谁能看到、外出时停止这一句常驻在面板顶部，也写进顶栏按钮的悬停说明。走的是明文 http，
   // 同一个 Wi-Fi 里的人都有可能看到字幕和弹幕。每次启动都是关的，要手动打开（app/viewer_share.py）。
   // 文字没变就不重写 DOM，读屏软件不会重复念
   function updateShareNote(on) {
     var sentence = L(
-      "手机同看开着：同一个 Wi-Fi 里的人有可能看到字幕和弹幕。在外面直播时建议关掉。",
-      "Phone Viewing is on: people on the same Wi-Fi may be able to see captions and comments. " +
-      "Turn it off when you stream away from home.");
-    var btnTitle = on ? sentence : L("打开/收起手机同看面板", "Show or hide Phone Viewing");
+      "同一 Wi-Fi 内的人可能看到，外出时建议停止",
+      "May be visible on this Wi-Fi. Stop sharing when away.");
+    var btnTitle = on ? sentence : L("手机同看", "Phone Viewing");
     if (shareBtn && shareBtn.title !== btnTitle) shareBtn.title = btnTitle;
     if (!shareLiveNote) return;
     var want = on ? sentence : "";
@@ -4556,19 +4563,37 @@
     shareLiveNote.classList.toggle("hidden", !on);
   }
 
+  // 状况行：灯 + 二维码 + 短状态 +「详情」。kind 是哪一种（"ip" 没读到地址、"qr" 二维码没画出来），空串 = 没事，收掉
+  function paintShareStatus(kind, text, detail) {
+    if (!shareStatus) return;
+    shareStatus.classList.toggle("hidden", !kind);
+    shareStatusValue.textContent = kind ? text : "";
+    details.fill("share:note", kind && detail ? String(detail).split("\n") : [], kind);
+  }
+
+  // 没开成的原因：详情最上面几行，平时没有
+  function paintShareFail(detail) {
+    if (!shareFailDetail) return;
+    shareFailDetail.classList.toggle("hidden", !detail);
+    shareFailDetail.textContent = detail || "";
+  }
+
   function renderShare(state) {
     if (!shareToggle || !state) return;
     lastShareState = state;
     var on = !!state.on;
     var justOpened = on && !shareOn;
-    updateShareBtn(on, state.viewers);
+    var failed = !on && !!state.note_detail;   // 关着而带着详情：刚才点了开始、没开成（app/viewer.py off_state）
+    updateShareBtn(on, state.viewers, failed);
     updateShareNote(on);
 
-    // 顶栏按钮同一个状态写的是「开着」（updateShareBtn），这里跟着改成
-    // 「开着/关着」，别再各写各的（pm.md #3）
-    shareState.textContent = on ? L("开着", "On") : L("关着", "Off");
-    if (shareFirstNote) shareFirstNote.classList.toggle("hidden", on);   // 「第一次打开时…」只在关着时说
-    shareState.className = "share-state " + (on ? "on" : "off");
+    // 和顶栏按钮、首页卡片（updateShareBtn）同一组词，别再各写各的（pm.md #3）。字没变就不重写，读屏不重复念
+    var stateText = on ? L("已开启", "On") : failed ? L("无法开启", "Couldn’t turn on") : L("关着", "Off");
+    if (shareState.textContent !== stateText) shareState.textContent = stateText;
+    shareState.className = "share-state " + (on ? "on" : failed ? "fail" : "off");
+    if (shareLamp) shareLamp.className = "lamp" + (on ? " on" : failed ? " fail" : "");
+    paintShareFail(failed ? state.note_detail : "");
+    shareDesc.classList.toggle("hidden", on);     // 开着以后由 #share-live-note 那一行接替
     shareToggle.classList.toggle("hidden", on);   // 打开后靠卡片里的「关闭」按钮，不重复放一个
 
     if (state.url !== shareLastUrl) {
@@ -4578,12 +4603,10 @@
 
     if (!on) {
       shareBody.classList.add("hidden");
-      // note 有内容时是刚失败的一次尝试（状态 5：端口被占，带真实报错）；否则是普通关闭说明
-      // 状态字已经写着「关着」，这句不再以「关闭。」开头
-      shareDesc.textContent = state.note ||
-        L("打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，只能看，不能操作本程序。",
-          "When this is on, phones on the same Wi-Fi can scan to view captions and alerts. " +
-          "They can only view, not control the app.");
+      // 没开成（状态 5：端口被占）时 note 是「无法开启」，已经写在标题行和卡片上，这一行照旧写未开启的说明
+      shareDesc.textContent = (!failed && state.note) ||
+        L("手机仅可查看，需连接同一 Wi-Fi", "View only for phones on the same Wi-Fi");
+      paintShareStatus("");
       shareLastIp = null;
       shareOn = false;
       return;
@@ -4593,38 +4616,26 @@
 
     if (!state.ip) {
       // 状态 4：没读到局域网地址，没有二维码
-      shareDesc.textContent = state.note ||
-        L("没读到这台电脑的网络地址，出不了二维码。",
-          "The app couldn’t find this computer’s local network address, so there’s no QR code.");
+      paintShareStatus("ip", state.note || L("无法读取网络地址", "Can’t read the network address"), state.note_detail);
+      if (shareLinkNote) shareLinkNote.classList.add("hidden");
       shareUrl.textContent = "";
       shareQr.classList.add("hidden");
       shareIpList.classList.add("hidden");
       shareCount.textContent = "";
-      shareNote.classList.add("hidden");
     } else {
       var activeIp = shareSelectedIp || state.ip;
       var url = buildViewerUrl(state.url, activeIp) || state.url || "";
       var n = state.viewers || 0;
       var max = state.max_viewers || 12;
-      shareDesc.textContent = L("手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。",
-        "On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");
       shareUrl.textContent = url;      // 大号可选中：用户可以直接长按复制，不必点按钮
-      shareUrl.title = L("这个链接里带着一把钥匙，当密码看待；发给谁，谁就能看到字幕和报警。",
-        "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");
-      // 英文 “N watching” 单复数同形，不用 LN
-      shareCount.textContent = L("当前 " + n + " 人在看，最多 " + max + " 人。", n + " watching (limit " + max + ")");
+      if (shareLinkNote) shareLinkNote.classList.remove("hidden");   // 「持有链接即可查看，请勿转发」：有链接就一直在
+      shareCount.textContent = L("观看人数　" + n + " / " + max, "Watching: " + n + " of " + max);
 
       var ok = (typeof renderQR === "function") && renderQR(shareQr, state.qr_rows, 220);
       shareQr.classList.toggle("hidden", !ok);
-      if (!ok) {
-        // 状态 8：二维码没能生成——note 是后端已经拼好的那句话
-        shareNote.textContent = state.note ||
-          L("二维码没出来，在手机浏览器里输入上面的地址。",
-            "Couldn’t create the QR code. Type the address above into the phone’s browser.");
-        shareNote.classList.remove("hidden");
-      } else {
-        shareNote.classList.add("hidden");
-      }
+      // 状态 8：二维码没能生成。只有后端也说没生成（qr_rows 是空的）时 note 才是这一句
+      if (ok) paintShareStatus("");
+      else paintShareStatus("qr", (!state.qr_rows && state.note) || L("无法生成", "Couldn’t create"), state.note_detail);
 
       if (state.ambiguous && Array.isArray(state.ips) && state.ips.length > 1) {
         shareIpList.classList.remove("hidden");
@@ -4636,17 +4647,14 @@
 
     // A9：地址变了。只在「已经打开着」的连续期间比较，刚打开的这一次不算「变了」
     if (shareLastIp && state.ip && state.ip !== shareLastIp) {
-      shareAddrChanged.textContent = L("本机地址已从 " + shareLastIp + " 变为 " + state.ip +
-        "，之前发出去的链接需要重新扫码",
-        "This computer’s address changed from " + shareLastIp + " to " + state.ip +
-        ". Phones need to scan the new QR code.");
+      shareAddrChanged.textContent = L("链接已变更，手机需重新扫码", "Link changed. Phones need to scan the new QR code.");
       shareAddrChanged.classList.remove("hidden");
     } else {
       shareAddrChanged.classList.add("hidden");
     }
     if (state.ip) shareLastIp = state.ip;
 
-    // A8：系统可能弹出的网络权限确认框，改成开之前就说（#share-first-note，关着时露出），开着以后不再盖掉正常描述。
+    // A8：系统可能弹出的网络权限确认框写在「详情」里（#share-help，开没开都能展开）。
     // 从关到开的这一刻照旧把面板滚回顶上
     if (justOpened && sharePanel) sharePanel.scrollTop = 0;
     shareOn = on;

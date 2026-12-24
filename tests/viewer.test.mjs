@@ -17,7 +17,7 @@ const V = require("../web/viewer.js");
 test("statusText 覆盖 8 个状态；被拒的几种拆成两半，接起来是原来的整句", () => {
   assert.equal(V.statusText("connecting"), "连接中…");
   assert.equal(V.statusText("connected"), "已连接");
-  assert.equal(V.statusText("reconnecting", 3), "已断开，3 秒后重连…");
+  assert.equal(V.statusText("reconnecting", 3), "3 秒后重新连接");
   assert.equal(V.statusText("denied"), "链接已失效");
   assert.equal(V.statusNext("denied"), "请向中控要新的二维码");
   assert.equal(V.statusText("denied") + "，" + V.statusNext("denied"), "链接已失效，请向中控要新的二维码");
@@ -29,7 +29,7 @@ test("statusText 覆盖 8 个状态；被拒的几种拆成两半，接起来是
   assert.equal(V.statusText("full") + "，" + V.statusNext("full"), "同看人数已满（12 人），稍后再试");
   assert.equal(V.statusText("off"), "中控已关闭手机同看");
   assert.equal(V.statusNext("off"), "", "中控关了同看：整句做标题，没有第二行");
-  assert.equal(V.statusText("stale", 50), "50 秒没有新消息");
+  assert.equal(V.statusText("stale", 50), "50 秒无更新");
   for (const s of ["connecting", "connected", "reconnecting", "stale", "offline", "weird"]) assert.equal(V.statusNext(s), "");
 });
 test("statusText 未知值有兜底文案", () => {
@@ -39,15 +39,15 @@ test("statusText 未知值有兜底文案", () => {
 
 // ---- reconnectTexts（V4、V7）----
 // V7：秒数是离掉线那一刻的秒数，由调用方算好传进来；还没连上过传 null。
-// V4：胶囊里只放短句，「请找中控确认…」那句放到胶囊下面能换行的 #stale-line
-test("reconnectTexts：断开不到 60 秒是普通的「N 秒后重连」，#stale-line 不显示", () => {
-  assert.deepEqual(V.reconnectTexts(null, 3), { pill: "已断开，3 秒后重连…", line: "" });
-  assert.deepEqual(V.reconnectTexts(0, 1), { pill: "已断开，1 秒后重连…", line: "" });
-  assert.deepEqual(V.reconnectTexts(60, 2), { pill: "已断开，2 秒后重连…", line: "" }, "正好 60 秒还不算拖久");
+// V4：胶囊里只放短句，「重新扫码，或联系中控」那句放到胶囊下面能换行的 #stale-line
+test("reconnectTexts：断开不到 60 秒是普通的「N 秒后重新连接」，#stale-line 不显示", () => {
+  assert.deepEqual(V.reconnectTexts(null, 3), { pill: "3 秒后重新连接", line: "" });
+  assert.deepEqual(V.reconnectTexts(0, 1), { pill: "1 秒后重新连接", line: "" });
+  assert.deepEqual(V.reconnectTexts(60, 2), { pill: "2 秒后重新连接", line: "" }, "正好 60 秒还不算拖久");
 });
 test("reconnectTexts：断开超过 60 秒，胶囊只写「未连接 N 秒」，该做什么写在 #stale-line", () => {
   assert.equal(V.STALE_RECONNECT_SEC, 60);
-  assert.deepEqual(V.reconnectTexts(61, 15), { pill: "未连接 61 秒", line: "请找中控确认同看是否还开着，或重新扫码" });
+  assert.deepEqual(V.reconnectTexts(61, 15), { pill: "未连接 61 秒", line: "重新扫码，或联系中控" });
   assert.equal(V.statusText("offline", 1800), "未连接 1800 秒");
 });
 // R4 量过的是改之前胶囊里最长的那几句；被拒的几种现在拆成两半（顶栏只写前半句），量过的那一句就是两半接起来的整句
@@ -921,7 +921,7 @@ test("session_break：即便消息里带了 streamer，手机端分隔文案也�
 // ---- DOM 回归：断线秒数从掉线那一刻算起（V7），长句在 #stale-line（V4）----
 // 补核（10-22）实测：连接 30 分钟后掉线，掉线那一刻胶囊就写「已经 1800 秒没连上。请找中控确认…」——
 // 秒数从上一次 viewer_hello 算起，把连着的时间也算了进去；这句还塞在不换行的胶囊里，被截掉一半。
-test("连着 30 分钟后掉线：那一刻是普通的「N 秒后重连」；断开 61 秒才改口，长句放在 #stale-line", () => {
+test("连着 30 分钟后掉线：那一刻是普通的「N 秒后重新连接」；断开 61 秒才改口，长句放在 #stale-line", () => {
   withFakeViewerPage(({ elements, ws, clock, tick, fireReconnect }) => {
     const pill = elements["conn-text"];
     const line = elements["stale-line"];
@@ -929,19 +929,19 @@ test("连着 30 分钟后掉线：那一刻是普通的「N 秒后重连」；�
     clock.now += 30 * 60 * 1000;
     ws.onmessage({ data: JSON.stringify({ type: "caption", id: 1, ts: clock.now / 1000, original: "hola" }) });
     ws.onclose({ code: 1006 });
-    assert.match(pill.textContent, /^已断开，\d+ 秒后重连…$/, "掉线那一刻不能把连着的 30 分钟算进去");
+    assert.match(pill.textContent, /^\d+ 秒后重新连接$/, "掉线那一刻不能把连着的 30 分钟算进去");
     assert.equal(line.classList.contains("hidden"), true);
 
     clock.now += 60 * 1000;
     tick();
-    assert.match(pill.textContent, /^已断开，\d+ 秒后重连…$/, "断开正好 60 秒还不算拖久");
+    assert.match(pill.textContent, /^\d+ 秒后重新连接$/, "断开正好 60 秒还不算拖久");
     assert.equal(line.classList.contains("hidden"), true);
 
     clock.now += 1000;
     tick();
     assert.equal(pill.textContent, "未连接 61 秒");
     assert.equal(line.classList.contains("hidden"), false, "该做什么写在胶囊下面那一行");
-    assert.equal(line.textContent, "请找中控确认同看是否还开着，或重新扫码");
+    assert.equal(line.textContent, "重新扫码，或联系中控");
 
     // 重连上了：那一行立刻收起，不等下一秒的秒表；胶囊回到「已连接」
     const ws2 = fireReconnect();
@@ -957,7 +957,7 @@ test("连着 30 分钟后掉线：那一刻是普通的「N 秒后重连」；�
     ws2.onclose({ code: 1006 });
     clock.now += 30 * 1000;
     tick();
-    assert.match(pill.textContent, /^已断开，\d+ 秒后重连…$/);
+    assert.match(pill.textContent, /^\d+ 秒后重新连接$/);
     assert.equal(line.classList.contains("hidden"), true);
   });
 });
@@ -971,21 +971,21 @@ test("掉线后在「重连中 / 已满 / 已关闭」之间转：秒数仍从�
     clock.now += 50 * 1000;
     fireReconnect().onclose({ code: 1006 });   // 下一次重连没有关闭帧就断了：回到普通重连
     tick();
-    assert.match(elements["conn-text"].textContent, /^已断开，\d+ 秒后重连…$/, "离掉线才 50 秒");
+    assert.match(elements["conn-text"].textContent, /^\d+ 秒后重新连接$/, "离掉线才 50 秒");
     clock.now += 20 * 1000;
     tick();
     assert.equal(elements["conn-text"].textContent, "未连接 70 秒");
-    assert.equal(elements["stale-line"].textContent, "请找中控确认同看是否还开着，或重新扫码");
+    assert.equal(elements["stale-line"].textContent, "重新扫码，或联系中控");
   });
 });
 
-test("已连接时 #stale-line 照旧是「N 秒没有新消息」，和断线那句不同时出现", () => {
+test("已连接时 #stale-line 照旧是「N 秒无更新」，和断线那句不同时出现", () => {
   withFakeViewerPage(({ elements, clock, tick }) => {
     const line = elements["stale-line"];
     clock.now += 46 * 1000;
     tick();
     assert.equal(line.classList.contains("hidden"), false);
-    assert.equal(line.textContent, "46 秒没有新消息");
+    assert.equal(line.textContent, "46 秒无更新");
   });
 });
 
@@ -1416,7 +1416,7 @@ test("viewer_hello 说回放 0 条：hello 之后来的第一条就是实时的"
 
 // ---- 静默断开（专家审查 F8）----
 // 补核实测（10-22，Chromium）：47 秒没消息，连接对象不变，页面没有发起重连——网络在中间静默断掉时浏览器拿不到
-// onclose，手机只会一直写「N 秒没有新消息」。现在服务端安静满 20 秒发一条 viewer_ping（app/viewer.py），
+// onclose，手机只会一直写「N 秒无更新」。现在服务端安静满 20 秒发一条 viewer_ping（app/viewer.py），
 // 已连接时 50 秒一帧都没收到就主动断开、走正常的重连
 test("silentTooLong：只在已连接时、离上一帧超过 50 秒才算", () => {
   assert.equal(V.VIEWER_SILENT_SEC, 50);
@@ -1438,7 +1438,7 @@ test("已连接 50 秒一帧都没收到（连 viewer_ping 也没有）：主动
     clock.now += 1000;
     tick();
     assert.equal(closed, 1, "超过 50 秒：主动关掉这条连接");
-    assert.match(elements["conn-text"].textContent, /^已断开，\d+ 秒后重连…$/, "同没有关闭帧的断开：走正常的重连退避");
+    assert.match(elements["conn-text"].textContent, /^\d+ 秒后重新连接$/, "同没有关闭帧的断开：走正常的重连退避");
     assert.equal(elements["stream-text"].textContent, "状态未知", "断开期间不再说「直播中」");
     // 不等旧连接的 onclose（网络断了，它可能很久才来）：重连定时器已经排上
     const ws2 = fireReconnect();
@@ -1448,7 +1448,7 @@ test("已连接 50 秒一帧都没收到（连 viewer_ping 也没有）：主动
     ws.onclose({ code: 1006 });
     ws.onmessage({ data: JSON.stringify({ type: "caption", id: 5, ts: 1, original: "tarde" }) });
     assert.equal(elements["caption-list"].children.length, 0, "撒手的旧连接送来的字幕不画");
-    assert.match(elements["conn-text"].textContent, /^已断开，\d+ 秒后重连…$/, "旧连接的 onclose 不改新连接的状态");
+    assert.match(elements["conn-text"].textContent, /^\d+ 秒后重新连接$/, "旧连接的 onclose 不改新连接的状态");
     ws2.onmessage({ data: helloMsg(0) });
     assert.equal(elements["conn-text"].textContent, "已连接");
     tick();
@@ -1456,7 +1456,7 @@ test("已连接 50 秒一帧都没收到（连 viewer_ping 也没有）：主动
   });
 });
 
-test("viewer_ping 让安静的连接不被误断；但它不算新消息：「N 秒没有新消息」照旧按内容数", () => {
+test("viewer_ping 让安静的连接不被误断；但它不算新消息：「N 秒无更新」照旧按内容数", () => {
   withFakeViewerPage(({ elements, ws, clock, tick, FakeWebSocket }) => {
     let closed = 0;
     ws.close = () => { closed += 1; };
@@ -1468,7 +1468,7 @@ test("viewer_ping 让安静的连接不被误断；但它不算新消息：「N 
     assert.equal(closed, 0, "一直收得到 ping：连接好好的，不断");
     assert.equal(FakeWebSocket.instances.length, 1);
     assert.equal(elements["conn-text"].textContent, "已连接");
-    assert.equal(elements["stale-line"].textContent, "120 秒没有新消息", "ping 不是新内容：安静的直播间照样这么写");
+    assert.equal(elements["stale-line"].textContent, "120 秒无更新", "ping 不是新内容：安静的直播间照样这么写");
     clock.now += 51 * 1000;                     // ping 也不来了
     tick();
     assert.equal(closed, 1);

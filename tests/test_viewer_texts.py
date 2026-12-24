@@ -157,41 +157,71 @@ def test_every_share_note_reads_as_plain_english(case):
     assert "  " not in en and not en.startswith(" "), (case, en)
 
 
+_DETAIL_CASES = {
+    "no LAN address": dict(on=True, port=8766, url=None),
+    "no QR code": dict(on=True, port=8766, url="http://192.168.1.23:8766/#k=abc", qr_ok=False),
+    "port busy": dict(on=False, port=8766, ports=[8766, 8767, 8770],
+                      error="[Errno 48] Address already in use"),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_DETAIL_CASES))
+def test_every_share_note_detail_reads_as_plain_english(case):
+    """「详情」里的几行：同样中英逐行对应、过闸；主行只有短短一行。"""
+    detail = viewer_mod.share_note_detail(**_DETAIL_CASES[case])
+    assert isinstance(detail, Bi)
+    assert_clean(detail, case)
+    en = i18n.render(detail, "en")
+    assert en.count("\n") == str(detail).count("\n") >= 1, (case, en)
+    assert "\n" not in viewer_mod.share_note(**_SHARE_CASES[case])
+
+
+def test_only_the_three_troubles_have_details():
+    """前端拿「关着而有详情」认没开成：平常关着、开着都不许带。"""
+    assert viewer_mod.share_note_detail(False, port=8766) is None
+    assert viewer_mod.share_note_detail(True, port=8766, url="http://192.168.1.23:8766/#k=abc") is None
+    assert viewer_mod.off_state()["note_detail"] is None
+
+
 def test_the_share_note_english_wording():
     note = i18n.render(viewer_mod.share_note(**_SHARE_CASES["several addresses"]), "en")
     lines = note.split("\n")
-    assert lines[0] == "On a phone connected to the same Wi-Fi, scan the QR code or open: " \
+    assert lines[0] == "On the same Wi-Fi, scan the QR code or open: " \
                        "http://192.168.1.23:8766/#k=abc"
-    assert lines[1] == "1 watching (limit {})".format(viewer_mod.MAX_VIEWERS)
+    assert lines[1] == "Watching: 1 of {}".format(viewer_mod.MAX_VIEWERS)
     assert lines[3] == ("This computer has several network addresses: 192.168.1.23, 10.0.0.5. "
-                        "The QR code uses 192.168.1.23. If a phone can’t open it, type another "
-                        "address from the list.")
-    busy = i18n.render(viewer_mod.share_note(**_SHARE_CASES["port busy"]), "en")
-    assert busy == ("Phone Viewing didn’t turn on (tried 8766–8770). Quit apps that use those ports, "
-                    "then try again. Details: [Errno 48] Address already in use")
+                        "The link uses 192.168.1.23.")
+    assert i18n.render(viewer_mod.share_note(**_SHARE_CASES["port busy"]), "en") == "Couldn’t turn on"
+    busy = i18n.render(viewer_mod.share_note_detail(**_DETAIL_CASES["port busy"]), "en")
+    assert busy == ("Tried 8766–8770. Quit apps that use those ports, then click Start Sharing.\n"
+                    "Details: [Errno 48] Address already in use")
     # 换链接确认框：{n} 原样下发，前端点按钮时才填
     assert "{n}" in viewer_mod.NOTE_ROTATE_CONFIRM.en
 
 
 def test_no_free_viewer_port_is_an_oserror_that_keeps_its_english():
     """端口候选一个都没有时抛的是 OSError（不能是 ViewerError：那是 RuntimeError，会逃出
-    viewer_share 的 except OSError，同看开关收不到回执），文字带着英文。viewer_share 取用处
-    用 of + bimap 清洗截断，两种语言都保住。"""
+    viewer_share 的 except OSError，同看开关收不到回执），文字带着英文，给终端看。它是程序自己
+    说的、不是系统返回的，界面上不写「系统返回」那一行（viewer_share 认 NoViewerPort，传空）。"""
     hub = viewer_mod.ViewerHub(SimpleNamespace(), ports=[])
     with pytest.raises(OSError) as exc:
         asyncio.run(hub.start())
     assert str(exc.value) == "没有可用的观众端口"
     err = bimap(lambda s: strip_query(s, 200), of(exc.value))
     assert err == "没有可用的观众端口" and err.en == "No viewer port is available"
-    note = viewer_mod.share_note(False, port=8766, ports=[8766], error=err)
-    assert str(note) == "手机同看没打开，端口 8766 都用不了。关掉占用这些端口的程序再试。系统返回：没有可用的观众端口"
-    assert i18n.render(note, "en") == ("Phone Viewing didn’t turn on (tried 8766). Quit apps that use "
-                                       "those ports, then try again. Details: No viewer port is available")
+    assert isinstance(exc.value, viewer_mod.NoViewerPort)
+    assert viewer_mod.share_note(False, port=8766, ports=[8766], error="") == "无法开启"
+    detail = viewer_mod.share_note_detail(False, port=8766, ports=[8766], error="")
+    assert str(detail) == "端口 8766 均不可用。退出占用这些端口的程序，再点「开始同看」。"
+    assert i18n.render(detail, "en") == "Tried 8766. Quit apps that use those ports, then click Start Sharing."
 
 
-def test_a_busy_port_reaches_the_desktop_in_english(monkeypatch, tmp_path):
-    """整条路：中控点打开 → 端口全被占 → 发给桌面的 viewer 载荷。note 是双语的：中文与原来
-    逐字相同，英文里系统原话原样放在 Details 后面。"""
+@pytest.mark.parametrize("fail,said", [
+    (OSError("[Errno 48] Address already in use"), "[Errno 48] Address already in use"),
+    (viewer_mod.NoViewerPort(i18n.L("没有可用的观众端口", "No viewer port is available")), None)])
+def test_a_busy_port_reaches_the_desktop_in_english(monkeypatch, tmp_path, fail, said):
+    """整条路：中控点打开 → 端口全被占 → 发给桌面的 viewer 载荷。note、note_detail 是双语的，
+    系统原话原样放在「系统返回：/ Details:」后面；不是系统说的（said 是 None）就没有这一行。"""
     from tests.test_viewer_control import FakeHub, FakeQR, StubServer, install_qr
 
     monkeypatch.setattr(settings_mod, "SETTINGS_FILE", tmp_path / "settings.json")
@@ -205,15 +235,19 @@ def test_a_busy_port_reaches_the_desktop_in_english(monkeypatch, tmp_path):
     server = StubServer()
     p = pipeline_mod.Pipeline(args, server)
     monkeypatch.setattr(p, "_make_viewer_hub", lambda ports, token: FakeHub(
-        ports, token, fail=OSError(i18n.L("没有可用的观众端口", "No viewer port is available"))))
+        ports, token, fail=fail))
     monkeypatch.setattr(p, "_start_viewer_ip_watch", lambda: None)
     install_qr(monkeypatch, FakeQR())
     asyncio.run(p._set_viewer_share(True))
-    note = server.of_type("viewer")[-1]["note"]
-    assert note.endswith("系统返回：没有可用的观众端口")
-    en = i18n.render(note, "en")
-    assert en.startswith("Phone Viewing didn’t turn on") and en.endswith("Details: No viewer port is available")
+    state = server.of_type("viewer")[-1]
+    note, detail = state["note"], state["note_detail"]
+    assert str(note) == "无法开启" and i18n.render(note, "en") == "Couldn’t turn on"
+    zh, en = str(detail).split("\n"), i18n.render(detail, "en").split("\n")
+    assert zh[0].startswith("端口 ") and en[0].startswith("Tried ")
+    assert zh[1:] == ([] if said is None else ["系统返回：" + said])
+    assert en[1:] == ([] if said is None else ["Details: " + said])
     assert_clean(note, "port busy")
+    assert_clean(detail, "port busy")
 
 
 @pytest.mark.parametrize("relative", ["web/viewer.js", "web/viewer.html"])
@@ -261,8 +295,11 @@ def test_the_phone_page_only_uses_the_viewer_asset_prefix():
         assert name not in html, name
 
 
-def test_the_help_line_only_states_observations():
-    """手机打不开时，程序这边真正知道的只有「没有连接进来」。"""
-    assert "只知道没有连接进来" in viewer_mod.NOTE_TROUBLE
-    assert "可以依次试" in viewer_mod.NOTE_TROUBLE
-    assert_clean(viewer_mod.NOTE_TROUBLE, "NOTE_TROUBLE")
+def test_the_help_steps_are_the_same_on_the_page_and_in_the_backend():
+    """「手机无法打开时」的五步：后端载荷和 web/index.html 的详情逐行同字；只写能做的事。"""
+    zh, en = str(viewer_mod.NOTE_HELP).split("\n"), viewer_mod.NOTE_HELP.en.split("\n")
+    assert len(zh) == len(en) == 6 and [line[:2] for line in zh[1:]] == ["1.", "2.", "3.", "4.", "5."]
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    for z, e in zip(zh, en):
+        assert '<p data-en="{}">{}</p>'.format(e, z) in html, z
+    assert_clean(viewer_mod.NOTE_HELP, "NOTE_HELP")

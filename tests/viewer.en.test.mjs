@@ -33,8 +33,8 @@ const wholeStatus = (s) => V.statusText(s) + (V.statusNext(s) ? " · " + V.statu
 test("连接状态胶囊：短写法，{n} 填上秒数", () => {
   assert.equal(V.statusText("connecting"), "Connecting…");
   assert.equal(V.statusText("connected"), "Connected");
-  assert.equal(V.statusText("reconnecting", 4), "Reconnecting in 4 sec…");
-  assert.equal(V.statusText("reconnecting"), "Reconnecting in 0 sec…");
+  assert.equal(V.statusText("reconnecting", 4), "Reconnecting in 4 sec");
+  assert.equal(V.statusText("reconnecting"), "Reconnecting in 0 sec");
   // 被拒的几种拆成两半（新界面）：前半句在顶栏和取景框标题，后半句（该怎么办）是取景框第二行；用 “ · ” 接起来就是原来的整句
   assert.equal(V.statusText("denied"), "Link expired");
   assert.equal(V.statusNext("denied"), "Ask the operator for a new QR code");
@@ -325,7 +325,7 @@ test("连着 75 秒后掉线：掉线那一刻是普通的重连倒计时，不�
     clock.now += 75000;
     ws.onclose({ code: 1006 });
   });
-  assert.match(els["conn-text"].textContent, /^Reconnecting in \d+ sec…$/);
+  assert.match(els["conn-text"].textContent, /^Reconnecting in \d+ sec$/);
   assert.equal(els["stale-line"].classList.contains("hidden"), true);
   assertNoChinese(els);
 });
@@ -347,10 +347,10 @@ test("断开 61 秒才改口：胶囊只写 Not connected for 61 sec，该做什
     send({ type: "viewer_hello", ok: true, ts: clock.now / 1000, share_since: 0, viewers: 1,
            max_viewers: 12, read_only: true });
   });
-  assert.match(seen.at60, /^Reconnecting in \d+ sec…$/, "断开正好 60 秒还不算拖久");
+  assert.match(seen.at60, /^Reconnecting in \d+ sec$/, "断开正好 60 秒还不算拖久");
   assert.equal(seen.lineAt60, true);
   assert.equal(seen.at61, "Not connected for 61 sec");
-  assert.equal(seen.line61, "Ask the operator whether sharing is still on, or scan the QR code again.");
+  assert.equal(seen.line61, "Scan the QR code again, or ask the operator.");
   assert.equal(seen.lineHidden61, false);
   // 连上之后：胶囊回到 Connected，那一行收起
   assert.equal(els["conn-text"].textContent, "Connected");
@@ -367,7 +367,7 @@ test("胶囊长度（V4）：断开再久，英文胶囊也不比已有最长的
     english(pill);
     english(line);
   }
-  assert.deepEqual(V.reconnectTexts(60, 4), { pill: "Reconnecting in 4 sec…", line: "" });
+  assert.deepEqual(V.reconnectTexts(60, 4), { pill: "Reconnecting in 4 sec", line: "" });
 });
 
 test("字幕的翻译结局（F4）：failed、dropped 与桌面角标同一句，ok、pending 照旧", () => {

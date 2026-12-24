@@ -484,7 +484,7 @@ _CHECKS = ("checks[].name", "checks[].detail", "checks[].fix", "checks[].fix_lab
            "checks[].state", "checks[].note", "checks[].more", "checks[].more_label")
 _ENGINE = ("active_label", "note")
 _DISK = ("items[].label", "items[].note")        # hf / ollama 的 label 是模型名：ASCII，不会误报
-_VIEWER = ("note", "rotate_confirm", "error")
+_VIEWER = ("note", "note_detail", "rotate_confirm", "error")
 UI_FIELDS = {
     "status": ("detail",),
     "notice": ("text",),

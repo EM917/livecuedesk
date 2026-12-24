@@ -295,7 +295,7 @@ def test_the_avoid_matcher_and_the_extractor_work_on_fixtures():
     assert [en for _, _, en in english_ui_strings("web/x.js", js)] == ["Switch Room"]
     # 带占位符的 avoid：JS 拼出来的英文里变量被抽掉（"On · " + n + " viewers" 抽成 "On ·  viewers"），照样要抓到
     on_viewers = _avoid_rx("On · {n} viewers")
-    js_concat = 'el.textContent = L("开着 · " + n + " 人在看", "On · " + n + " viewers");\n'
+    js_concat = 'el.textContent = L("已开启 · " + n + " 人观看", "On · " + n + " viewers");\n'
     assert [en for _, _, en in english_ui_strings("web/x.js", js_concat)] == ["On ·  viewers"]
     assert all(on_viewers.search(en) for _, _, en in english_ui_strings("web/x.js", js_concat))
     assert on_viewers.search("On · 3 viewers") and on_viewers.search("On · {n} viewers")

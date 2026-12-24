@@ -14,15 +14,18 @@ const { shareButtonText, floatButtonState, connectHint, stripStatusEmoji, barIco
 test("同看关着：只写功能名，没有人数", () => {
   assert.deepEqual(shareButtonText(false, 3), { text: "手机同看", count: "" });
 });
-test("开着没人看：写「开着」", () => {
-  assert.deepEqual(shareButtonText(true, 0), { text: "手机同看 · 开着", count: "" });
-  assert.deepEqual(shareButtonText(true, undefined), { text: "手机同看 · 开着", count: "" });
-  assert.deepEqual(shareButtonText(true, -1), { text: "手机同看 · 开着", count: "" });
-  assert.deepEqual(shareButtonText(true, "abc"), { text: "手机同看 · 开着", count: "" });
+test("开着没人看：写「已开启」", () => {
+  assert.deepEqual(shareButtonText(true, 0), { text: "手机同看 · 已开启", count: "" });
+  assert.deepEqual(shareButtonText(true, undefined), { text: "手机同看 · 已开启", count: "" });
+  assert.deepEqual(shareButtonText(true, -1), { text: "手机同看 · 已开启", count: "" });
+  assert.deepEqual(shareButtonText(true, "abc"), { text: "手机同看 · 已开启", count: "" });
+});
+test("没开成：写「无法开启」", () => {
+  assert.deepEqual(shareButtonText(false, 0, true), { text: "手机同看 · 无法开启", count: "" });
 });
 test("有人在看：写人数，count 给窄窗口的徽标", () => {
-  assert.deepEqual(shareButtonText(true, 2), { text: "手机同看 · 2 人", count: "2" });
-  assert.deepEqual(shareButtonText(true, "3"), { text: "手机同看 · 3 人", count: "3" });
+  assert.deepEqual(shareButtonText(true, 2), { text: "手机同看 · 2 人观看", count: "2" });
+  assert.deepEqual(shareButtonText(true, "3"), { text: "手机同看 · 3 人观看", count: "3" });
 });
 
 test("浮窗按钮：服务端提供这个功能 + 正在监听才露出；开着才点亮；等回执时禁用", () => {

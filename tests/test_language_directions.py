@@ -26,7 +26,7 @@ from app.room_language import WARMUP, WINDOW, RoomLanguage, spanish_in_setting
 from app.translator import (MAX_PREDICT, MAX_PREDICT_DENSE, CachedTranslator, ClaudeTranslator,
                             looks_fabricated, looks_like_reply, predict_cap, text_weight, too_long)
 from tests.helpers import run
-from tests.test_asr_key import (PCM, UNO, asr_configs, ct2, make_pipeline,   # noqa: F401（ct2 是夹具）
+from tests.test_asr_key import (PCM, UNO, asr_configs, ct2, make_pipeline,   # noqa: F401  （PCM 没用到；ct2 是夹具）
                                 one_session, profiles)
 from tests.test_asr_signals_pipeline import LOUD, stream_round
 from tests.test_asr_signals_pipeline import make_pipeline as signals_pipeline
@@ -506,7 +506,7 @@ def test_every_strong_request_in_a_spanish_room_keeps_its_prompt(tmp_path, claud
     strong = engine("你好朋友们", model=ClaudeTranslator.STRONG_MODEL, role="strong")
     p = bare_pipeline(tmp_path, Fast("hymt2"))
     p.args.source = "es,en"
-    retranslate(p, dict(english(7, "hello friends"), target="zh-CN"), strong)
+    retranslate(p, dict(english(7, "hello friends", lang="en"), target="zh-CN"), strong)
     assert [is_mexican(b) for b in bodies(strong)] == [True]
 
     strong = engine("", model=ClaudeTranslator.STRONG_MODEL, role="strong")
@@ -799,6 +799,27 @@ def test_an_alert_context_in_english_is_judged_as_english(tmp_path, out, kept):
 
     got = run(go()).server.of("alert_update")[-1]["context_zh"]
     assert got == (out if kept else "From the other engine")
+
+
+@pytest.mark.parametrize("out, kept", [("只剩两箱了", True), ("只剩3箱了", False)])
+def test_a_retranslation_into_chinese_with_a_changed_number_is_dropped(tmp_path, out, kept):
+    p = bare_pipeline(tmp_path, Fast("hymt2"))
+    retranslate(p, dict(english(7, "Quedan 2 cajas"), target="zh-CN"), Strong(result=out, model="x"))
+    shown = [m["translated"] for m in p.server.of("caption_update") if m.get("translated")]
+    assert shown == ([out] if kept else [])
+
+
+@pytest.mark.parametrize("out, kept", [("只剩两箱了", True), ("只剩3箱了", False)])
+def test_an_alert_context_in_chinese_with_a_changed_number_goes_to_the_other_engine(tmp_path, out, kept):
+    """数字对不上的那一版不用，换常驻引擎再译一次；第二次的不再检查，照样显示。"""
+    async def go():
+        p = bare_pipeline(tmp_path, Fast("hymt2", out="常驻引擎说只剩5箱"))
+        p.target, p._strong = "zh-CN", Strong(result=out, model="x")
+        await p._translate_alert([1], "Quedan 2 cajas", "es")
+        return p
+
+    got = run(go()).server.of("alert_update")[-1]["context_zh"]
+    assert got == (out if kept else "常驻引擎说只剩5箱")
 
 
 @pytest.mark.parametrize("target, out, shown", [

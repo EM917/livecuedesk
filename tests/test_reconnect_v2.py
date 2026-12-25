@@ -340,7 +340,7 @@ def test_an_empty_bucket_reconnects_to_the_same_url_and_says_so(monkeypatch, tmp
     assert sequence(events)[:4] == ["L", "R", "L", "R"]
     assert sequence(events).count("L") == 3
     capped = [d for _, d in server.statuses if "后重新获取" in d]
-    assert capped[0] == ("直播流：已中断，重新连接中\n3 分钟后重新获取流地址。\n"
+    assert capped[0] == ("直播流：已中断，4 秒后重新连接\n3 分钟后重新获取流地址。\n"
                          "本场第 2 次中断。")
     assert not [d for _, d in server.statuses if "每小时" in d]
     rows = audit_rows(tmp_path)
@@ -816,12 +816,12 @@ def _text(p, sess, plan):
      "Live stream: Interrupted. Reconnecting…\nInterruption 7 this session."),
     ("reuse", 2, "直播流：已中断，2 秒后重新连接\n本场第 7 次中断。",
      "Live stream: Interrupted. Reconnecting in 2 sec…\nInterruption 7 this session."),
-    ("reuse_capped", 8, "直播流：已中断，重新连接中\n2 分钟后重新获取流地址。\n本场第 7 次中断。",
-     "Live stream: Interrupted. Reconnecting…\nLooking up the stream URL "
+    ("reuse_capped", 8, "直播流：已中断，8 秒后重新连接\n2 分钟后重新获取流地址。\n本场第 7 次中断。",
+     "Live stream: Interrupted. Reconnecting in 8 sec…\nLooking up the stream URL "
      "again in 2 min.\nInterruption 7 this session."),
     ("reuse_failed_capped", 8,
-     "直播流：已中断，重新连接中\n2 分钟后重新获取流地址。\n本场第 7 次中断。",
-     "Live stream: Interrupted. Reconnecting…\nLooking up the stream URL "
+     "直播流：已中断，8 秒后重新连接\n2 分钟后重新获取流地址。\n本场第 7 次中断。",
+     "Live stream: Interrupted. Reconnecting in 8 sec…\nLooking up the stream URL "
      "again in 2 min.\nInterruption 7 this session."),
 ])
 def test_every_reconnect_line_reads_right_in_both_languages_and_names_no_cause(

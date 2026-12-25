@@ -264,12 +264,13 @@ class EngineProvisionMixin:
         """选了本地引擎、模型还没下好：下好之前用的是谁。live=False 是 A（下载在跑或失败过都成立，所以不写
         「正在下载」）；live=True 是 B（直播中、要等停止才下载）。
         第一行是主行（现在用谁、字幕还发给谁），换行以后是详情。{sent} 是外发那半句。"""
-        from .translator import engine_label, model_label
+        from .translator import engine_label, in_sentence, model_label
 
         current = self._engine_name(getattr(self, "translator", None))
         sent = self._sent_half(current)
         args = {"model": model_label(model), "engine": engine_label(current) if current else "",
-                "sent": sent if sent is not None else ""}
+                "sent": sent if sent is not None else "",
+                "who": in_sentence(current, first=True) if current else ""}      # 整句开头的那个引擎名
         if not current:
             main = L("{model} 未下载，仅显示原文", "{model} not downloaded. Original text only.")
             more = ([L("点「停止」后自动下载。", "The model downloads after you click Stop.")] if live
@@ -280,10 +281,10 @@ class EngineProvisionMixin:
                     else [L("下载完成后自动切换。", "The app switches when the download finishes.")])
         else:
             main = L("{model} 未下载，{sent}", "{model} not downloaded. {sent}.")
-            more = ([L("本场使用「{engine}」。", "{engine} is used for this session."),
+            more = ([L("本场使用「{who}」。", "{who} is used for this session."),
                      L("点「停止」后自动下载。", "The model downloads after you click Stop.")] if live
-                    else [L("当前使用「{engine}」。下载完成后自动切换。",
-                            "{engine} is in use. The app switches when the download finishes.")])
+                    else [L("当前使用「{who}」。下载完成后自动切换。",
+                            "{who} is in use. The app switches when the download finishes.")])
         text = L("\n", "\n").join([main] + more)
         # 只填这一次：值（模型名、引擎名、外发那半句）原样填进去，不对填完的整句再填——
         # 模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
@@ -386,7 +387,7 @@ class EngineProvisionMixin:
         """真的去下载（调用方已确认不在直播）。进度和结果都告诉界面；失败时带上
         Ollama 的原话，替换掉停在半截的百分比。返回是否成功。"""
         from . import localmodel
-        from .translator import HYMT2_SMALL, engine_label
+        from .translator import HYMT2_SMALL, in_sentence
 
         await self._provision_note(
             L("正在准备翻译模型…\n约 1.1 GB，仅需下载一次。",
@@ -432,12 +433,12 @@ class EngineProvisionMixin:
                          "下一场停止后自动重试。",
                          "Translation model download failed. Captions are sent to {to}.\nDetails: {error}\n"
                          "{engine} is in use.\nThe app tries again after the next session stops."),
-                       to=to, error=shown, engine=engine_label(current))
+                       to=to, error=shown, engine=in_sentence(current, first=True))
         elif current:
             text = fit(L("翻译模型下载失败\n技术细节：{error}\n当前使用 {engine}。\n下一场停止后自动重试。",
                          "Translation model download failed\nDetails: {error}\n{engine} is in use.\n"
                          "The app tries again after the next session stops."),
-                       error=shown, engine=engine_label(current))
+                       error=shown, engine=in_sentence(current, first=True))
         else:
             text = L("翻译模型下载失败，仅显示原文\n技术细节：{error}\n当前仅显示原文。\n下一场停止后自动重试。",
                      "Translation model download failed. Original text only.\nDetails: {error}\n"

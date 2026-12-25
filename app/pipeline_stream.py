@@ -258,7 +258,7 @@ class StreamWatchMixin:
         if plan.mode in ("lookup", "reuse"):
             return with_detail(soon.format(plan.delay) if plan.delay else now, count)      # 不用等的：马上就连
         return with_detail(
-            now,
+            soon.format(plan.delay),      # 到了上限也要先等这几秒才连
             L("{}后重新获取流地址。", "Looking up the stream URL again in {}.").format(
                 self._duration_text(plan.next_lookup_sec or 0)),
             count)

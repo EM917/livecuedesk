@@ -289,8 +289,11 @@ async def delete(item_ids, hf_dir=None, log_dir=None, current_log=None,
             freed += it["size"]
             done.append(it["id"])
         except OSError as exc:
+            # 终端那份把个数拼回名字里：界面的名字改短了，终端和运行日志留原句
+            name = ("{}（{}）".format(it["label"], it["count"]) if "count" in it   # i18n: terminal
+                    else it["label"])
             fail(L("{}（{}）", "{} ({})").format(it["label"], of(exc)),
-                 "{}：{}".format(it["label"], of(exc)))   # i18n: terminal
+                 "{}：{}".format(name, of(exc)))   # i18n: terminal
     return freed, done, failed
 
 

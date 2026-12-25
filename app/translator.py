@@ -198,6 +198,15 @@ def terminal_label(name):
     return "OpenAI" if name == "openai" else engine_label(name)
 
 
+def in_sentence(name, first=False):
+    """引擎名放进整句里：兼容接口的英文前面加冠词（first 是句首，用大写的 The），中文和别的引擎同 engine_label。
+    标题、状态行、「No OpenAI-compatible API key」这类不是整句，不走这里。"""
+    if name != "openai":
+        return engine_label(name)
+    said = L("{}", "the {}").format(engine_label(name))
+    return bimap(lambda text: text[:1].upper() + text[1:], said) if first else said      # 中文是 OpenAI 开头，不受影响
+
+
 def key_label(name):
     """说「哪家的密钥」时的引擎名：兼容接口的英文名自己以 API 结尾，套进「{} API key」之前去掉，免得成「API API key」。"""
     return bimap(lambda s: s.removesuffix(" API"), engine_label(name))

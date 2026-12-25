@@ -3703,7 +3703,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                       "Live stream: No data. Retrying in {:.0f} sec.").format(delay),
                     self._gap_lead(gap),
                     # 说的是刚才没数据的那一次（i=1 是上面问过的第一次），不是接下来要试的
-                    L("第 {}/{} 次。", "Attempt {} of {}.").format(i, total)))
+                    L("第 {}/{} 次。", "Attempt {} of {}.").format(i, total)),
+                tone="attn")
             await asyncio.sleep(delay)
             probes += 1
             if await _media_url_works(media):
@@ -4287,7 +4288,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 期间出来的字幕照常上屏。这一轮没宣布过直播中（一帧都没拉到）时界面本来就是「正在连接」，不改口
             if got_audio:
                 await self.server.status("connecting", L("直播流：已中断，重新连接中",
-                                                         "Live stream: Interrupted. Reconnecting…"))
+                                                         "Live stream: Interrupted. Reconnecting…"),
+                                         tone="attn")
 
         async def asr_worker():
             asr_failures = 0
@@ -6518,7 +6520,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         （和 _quota_fallback 同一个做法）。没有本地模型时返回 None，留在原引擎按冷却
         重试。**绝不**自动改发 Google：那等于不打招呼换了字幕的去处。
         what 只给终端那一行。"""
-        from .translator import engine_label, terminal_label
+        from .translator import engine_label, in_sentence, terminal_label
 
         loop = asyncio.get_running_loop()
         try:
@@ -6543,7 +6545,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 第一行是主行，换行以后是详情
         was = engine_label(getattr(old, "name", None))
         # 只管显示的一份（「返回代码 N」）；what 是终端那行用的，不改它。带不带模型名和 what 同一个条件
-        returned = fit(L("{} 返回代码 {}", "{} returned code {}"), was, status)
+        returned = fit(L("{} 返回代码 {}", "{} returned code {}"),
+                       in_sentence(getattr(old, "name", None), first=True), status)
         if status == 404 and getattr(old, "name", None) != "deepl":
             returned += L("（模型 {}）", " (model {})").format(self._model_of(old))
         note = L("\n", "\n").join([

@@ -780,7 +780,7 @@ class CommentTranslator:
         try:
             self._claude_engine = CachedTranslator(self._claude_factory())
         except Exception as exc:
-            print("[警告] 弹幕翻译没能建起 Claude 实例: {}".format(exc))
+            print("[警告] 弹幕翻译没能建起 Claude 实例: {}".format(getattr(exc, "log", None) or exc))
             return None
         self._claude_for = inner
         return self._claude_engine
@@ -823,7 +823,7 @@ class CommentTranslator:
         try:
             self._redo_engine = self._claude_strong_factory()
         except Exception as exc:
-            print("[警告] 弹幕重译没能建起 Claude 实例: {}".format(exc))
+            print("[警告] 弹幕重译没能建起 Claude 实例: {}".format(getattr(exc, "log", None) or exc))
             return None
         self._redo_for = inner
         return self._redo_engine

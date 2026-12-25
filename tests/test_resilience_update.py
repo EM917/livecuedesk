@@ -188,7 +188,7 @@ def test_live_update_that_cannot_fetch_keeps_monitoring_and_says_so(monkeypatch,
     assert pip_calls == [] and execs == []
     assert not any(e[0] in ("rev-parse", "merge") for e in events)
     notice = server.of_type("notice")[-1]["text"]
-    assert notice == ("更新失败，监听未中断\n无法从 GitHub 获取新版本（{} 秒内未完成下载）。监听未中断，停止后可再次更新。"
+    assert notice == ("更新失败，监听未中断\n无法从 GitHub 获取新版本（{} 秒内未完成下载）。停止后可再次更新。"
                       .format(updater_mod.FETCH_TIMEOUT_SEC))
     assert server.of_type("update_aborted")                     # 按钮要恢复，能再试
     assert not [s for s in server.statuses() if s[0] == "idle"]  # 直播中不许把界面打回待机
@@ -1778,16 +1778,18 @@ MAIN_DIALOGS = [
     ("缺少必要组件\n\n", "Required components are missing\n\n"),
     ("音频组件未安装。", "Audio isn’t installed."),
     ("语音识别组件未安装。", "The speech recognition component isn’t installed."),
-    ("重新打开后将自动安装。", "Reopen the app to install them."),
+    ("重新打开后将自动安装。", "Reopen the app to finish installing."),
     ("无法启动，端口不可用\n\n无法使用端口 {}–{}。\n退出占用这些端口的程序，再重新打开。",
      "No available ports\n\nLiveCueDesk couldn’t use ports {}–{}.\n"
      "Quit any apps using those ports, then reopen LiveCueDesk."),
     ("无法启动\n\n{}。", "Can’t start\n\n{}."),
     ("\n去掉 --translator 参数后重新启动，在「字幕 > 翻译引擎」中填写。",
      "\nStart again without --translator, then enter the key in Captions > Translation Engine."),
-    ("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n如再次发生，将运行日志（run.log）发送给开发者。",
+    ("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n如再次发生，将运行日志（run.log）发送给开发者。位置见常见问题。",
      "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\n"
-     "If it happens again, send the run log (run.log) to the developer."),
+     "If it happens again, send the run log (run.log) to the developer. See the FAQ for its location."),
+    ("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n后台服务异常退出：{}",
+     "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\nThe background service quit unexpectedly: {}"),
     ("已退回更新前的版本\n\nLiveCueDesk 无法自动重新打开，需手动打开。",
      "Reverted to the previous version\n\nLiveCueDesk couldn’t reopen itself. Open it again."),
 ]
@@ -1797,6 +1799,16 @@ MAIN_DIALOGS = [
 def test_main_dialog_wording_is_pinned_in_both_languages(pair):
     """main.py 这几个弹框的定稿中英逐字钉住（读语法树，不 import main）。"""
     assert pair in _l_pairs(REPO / "main.py")
+
+
+def test_the_crash_dialog_only_mentions_the_run_log_where_one_is_written():
+    """运行日志只在 macOS 上写（app/runlog.py）：别的系统上弹框不提这个文件，留报错原话。"""
+    tree = ast.parse((REPO / "main.py").read_text(encoding="utf-8"))
+    (branch,) = [n for n in ast.walk(tree) if isinstance(n, ast.If)
+                 and ast.unparse(n.test) == "sys.platform == 'darwin'" and "run.log" in ast.unparse(n)]
+    assert "run.log" in ast.unparse(branch.body[0])
+    other = ast.unparse(branch.orelse[0])
+    assert "run.log" not in other and ".format(of(exc))" in other
 
 
 # ---- 检查更新失败不再无声 ---------------------------------------------------------------------
@@ -2020,7 +2032,7 @@ def test_update_with_nothing_newer_on_the_tracked_branch_does_not_pause(monkeypa
     p.updater = u
     run(p._apply_update())
     assert state["stops"] == [] and pip_calls == [] and execs == []
-    assert server.of_type("notice")[-1]["text"] == "更新失败，监听未中断\n远端分支没有更新的提交。监听未中断。"
+    assert server.of_type("notice")[-1]["text"] == "更新失败，监听未中断\n远端分支没有更新的提交。"
 
     idle_server, idle_events = RecordingServer(), []
     u2, pip_calls2, execs2 = make_updater(monkeypatch, idle_server, idle_events,
@@ -2057,7 +2069,7 @@ def test_live_update_to_a_tag_off_the_tracked_branch_keeps_monitoring(monkeypatc
     run(p._apply_update())
     assert state["stops"] == [] and pip_calls == [] and execs == []
     notice = server.of_type("notice")[-1]["text"]
-    assert notice == "更新失败，监听未中断\n版本 v9.9.9 不在此安装跟踪的分支上。监听未中断。"
+    assert notice == "更新失败，监听未中断\n版本 v9.9.9 不在此安装跟踪的分支上。"
     assert "停止后" not in notice
     mainline = next(e for e in events if e[0] == "merge-base:mainline")
     assert mainline[1] == ("merge-base", "--is-ancestor", TARGET, TARGET)   # 标签的提交、@{u}

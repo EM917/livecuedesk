@@ -579,8 +579,9 @@ def _in_sentence(engine, first=False):
     """引擎名放进整句里：兼容接口的英文前面加冠词（first 是句首，用大写的 The），中文和别的引擎同 engine_label。
     标题、状态行、「No OpenAI-compatible API key」这类不是整句，不走这里。"""
     from .translator import engine_label
-    name = engine_label(engine)
-    return L("{}", "The {}" if first else "the {}").format(name) if engine == "openai" else name
+    if engine != "openai":
+        return engine_label(engine)
+    return (L("{}", "The {}") if first else L("{}", "the {}")).format(engine_label(engine))
 
 
 async def _check_paid_api(engine, key, translator):

@@ -89,3 +89,19 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("app-version").title, (zh ? "已迁移 2 个，1 个失败" : "2 moved, 1 failed") + "\n" + why);
   });
 }
+
+for (const lang of ["zh", "en"]) {
+  test("字幕记录那一行连着两次收到同一句：展开着的详情不合上；换一句才合上（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page);
+    const say = (text) => page.push({ type: "notice", where: "transcripts", text });
+    const more = page.el("transcript-status-more");
+    const text = lang === "zh" ? "无法打开文件夹\n路径不存在。" : "Couldn’t open the folder\nThe path doesn’t exist.";
+    say(text);
+    more.click();
+    say(text);
+    assert.equal(more.getAttribute("aria-expanded"), "true");
+    say(text + "!");
+    assert.equal(more.getAttribute("aria-expanded"), "false");
+  });
+}

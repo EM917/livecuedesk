@@ -6821,7 +6821,7 @@
   function showTranscriptStatus(text, tone) {
     if (!transcriptStatusEl) return;
     var lines = foldLines(text);
-    details.attach({ key: "transcript:status", btn: transcriptStatusMore, body: transcriptDetail, name: lines[0] });
+    details.attach({ key: "transcript:status", btn: transcriptStatusMore, body: transcriptDetail, name: lines[0], sig: text });
     details.fill("transcript:status", lines.slice(1), text);
     transcriptLamp.className = "lamp" + (tone ? " " + tone : "");
     transcriptLine.classList.remove("hidden");

@@ -1,6 +1,6 @@
 # Banned-term alerts
 
-*Moved from the README (Banned-Term Alerts). The text is unchanged except for relative links and heading levels.*
+*Moved from the README (Banned-Term Alerts) and kept up to date here since.*
 
 For compliance monitoring of live selling, the app can raise an alert when the
 streamer says something on a banned-term list. Matching runs on the recognised

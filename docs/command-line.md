@@ -1,6 +1,6 @@
 # Command line
 
-*Moved from the README (Quick Start and Command-Line Flags). The text is unchanged except for relative links.*
+*Moved from the README (Quick Start and Command-Line Flags) and kept up to date here since.*
 
 ## Installing and updating a clone
 

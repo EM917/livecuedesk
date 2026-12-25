@@ -532,7 +532,7 @@ initial installation requires about 6 GB and access to PyPI, Hugging Face,
 ollama.com and GitHub; see "Disk Space" for the breakdown. Corporate security policies
 frequently block these.
 
-*The entries below moved from the README when it was shortened: from "When something goes wrong", "Privacy", "Limits", "Screenshots" and "Credits and license". The text is unchanged except for relative links.*
+*The entries below moved from the README when it was shortened: from "When something goes wrong", "Privacy", "Limits", "Screenshots" and "Credits and license". They are kept up to date here.*
 
 <a id="update-now"></a>**Update does not start or finish.** The message says what went wrong. In most cases, opening Details shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If it says "Not updated. Flash Sale Helper is running.", quit the dedicated Chrome with ⌘Q, wait about 15 seconds, then click Update again.
 

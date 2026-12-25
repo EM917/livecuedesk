@@ -1,6 +1,6 @@
 # Install and update
 
-*Moved from the README (Quick start, From a terminal, Updating, Updating a zip install). The text is unchanged except for relative links and heading levels.*
+*Moved from the README (Quick start, From a terminal, Updating, Updating a zip install) and kept up to date here since.*
 
 ## Install, step by step
 

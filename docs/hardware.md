@@ -1,6 +1,6 @@
 # Hardware, disk space and system requirements
 
-*Moved from the README (Disk Space, Quick Start and Automatic Hardware Configuration). The text is unchanged except for relative links and the later note on recognition audio clips.*
+*Moved from the README (Disk Space, Quick Start and Automatic Hardware Configuration) and kept up to date here since.*
 
 ## Disk Space
 

@@ -3220,7 +3220,7 @@
       commentHeadWord = L("连接中", "Connecting…");
       commentHeadTone = "warn";
     } else if (backendState === "disconnected" || backendState === "silent_restart") {
-      // silent_restart：连着但久没动静，程序正要重连。带着说明时子行露出来（多久没收到在详情里）
+      // silent_restart：连着但久没动静，程序正要重连。带着说明时子行露出来（多久没收到）
       title = backendState === "silent_restart" ? backendDetail || "" : "";
       cls += " warn disc";
       if (!title) cls += " hidden";

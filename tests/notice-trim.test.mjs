@@ -138,10 +138,12 @@ for (const lang of ["en", "zh"]) {
     assert.ok(shown(rest), "只是数字变了，照旧展开着");
     page.push({ type: "comment_source", backend: "error", detail: "D\nB" });
     assert.ok(!shown(rest), "换了一件事，收起");
-    // 久没动静、正要重连：黄灯写重新连接中，多久没收到在详情里
-    page.push({ type: "comment_source", backend: "silent_restart", detail: "R\nS" });
+    // 久没动静、正要重连：标题行黄灯写重新连接中，子行写多久没收到，没有详情按钮
+    const quiet = lang === "en" ? "No comments for 15 min" : "15 分钟未收到弹幕";
+    page.push({ type: "comment_source", backend: "silent_restart", detail: quiet });
     assert.ok(shown(source) && source.classList.contains("warn"));
-    assert.equal(source.textContent, "R");
+    assert.equal(source.textContent, quiet);
+    assert.ok(!shown(more) && !shown(rest));
     assert.equal(page.el("comment-head-state").textContent, lang === "en" ? "Reconnecting…" : "重新连接中");
     assert.equal(page.el("comment-lamp").className, "lamp warn");
     // 不是出错的，后端另给圆点颜色；不给照旧红

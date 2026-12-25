@@ -881,10 +881,8 @@ class CommentSource:
                 await self._set_state(
                     "silent_restart",
                     "连接着但 {} 分钟没有收到弹幕，已重连评论流".format(minutes),  # i18n: audit
-                    # 这时还没连回来（子进程下一步才结束）：面板写「重新连接中」
-                    ui=with_detail(L("重新连接中", "Reconnecting…"),
-                                   L("连接期间 {} 分钟未收到弹幕。",
-                                     "No comments for {} min while connected.").format(minutes)))
+                    # 这时还没连回来（子进程下一步才结束）：「重新连接中」由标题行写（web/app.js 按状态名写），子行只说多久没收到
+                    ui=L("{} 分钟未收到弹幕", "No comments for {} min").format(minutes))
                 await self._terminate(proc)
                 return   # 这次子进程的看门狗任务到此为止，_run_once 的 finally 会把它收掉
         except asyncio.CancelledError:

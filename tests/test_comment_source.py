@@ -28,6 +28,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 from app import comment_source as cs_mod
+from app import i18n
 from app import pipeline as pipeline_mod
 from app.comment_source import CommentSource, event_to_item, worker_available
 from app.pipeline import Pipeline
@@ -1037,8 +1038,10 @@ def test_silence_watchdog_restarts_after_threshold_and_reconnects_at_backoff_min
         await cs.stop()
 
     run(scenario())
-    # 审计照旧写「已重连」那句；面板上这时还没连回来，写「重新连接中」
-    assert ("silent_restart", "重新连接中\n连接期间 15 分钟未收到弹幕。", None) in cs.ui_log
+    # 审计照旧写「已重连」那句；面板的子行只说多久没收到（「重新连接中」由标题行写，tests/notice-trim.test.mjs）
+    assert ("silent_restart", "15 分钟未收到弹幕", None) in cs.ui_log
+    said = next(d for s, d, _ in cs.ui_log if s == "silent_restart")
+    assert i18n.render(said, i18n.EN) == "No comments for 15 min"
     assert ("silent_restart", "连接着但 15 分钟没有收到弹幕，已重连评论流") in state_log
     detail = next(d for s, d in state_log if s == "silent_restart")
     assert "15" in detail and "分钟" in detail and "已重连评论流" in detail

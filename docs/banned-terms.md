@@ -22,7 +22,7 @@ match**; the choice is remembered for the next session.
   stays until you click Mark as Read. Every match is also listed in the
   Banned-Term Alerts panel, which keeps the latest 50 until you click Clear
   Alerts in its ⋯ menu. During a session,
-  Alerts in the top bar is green while there are no alerts, red after an exact
+  Alerts in the top bar is green while there are no alerts or only similar matches, red after an exact
   match, and yellow after a variant match with no exact one. It is also red if
   no term in the list is usable. The window title counts unseen alerts while the
   window is in the background, the matched sentence is

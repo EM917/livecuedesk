@@ -11,7 +11,7 @@ from collections import OrderedDict
 
 from . import incident_log
 from .glossary import LAYER_BRAND, LAYER_PROFILE, has_bracket_note, in_text_as_word
-from .i18n import L, bimap
+from .i18n import L, bimap, fit
 from .number_match import numbers_mismatch
 
 # 单次 translate 调用的结局，按 asyncio 任务隔离。
@@ -192,6 +192,11 @@ def engine_label(name):
     return ENGINE_LABELS.get(name, str(name)) if name else L("不翻译", "No translation")
 
 
+def key_label(name):
+    """说「哪家的密钥」时的引擎名：兼容接口的英文名自己以 API 结尾，套进「{} API key」之前去掉，免得成「API API key」。"""
+    return bimap(lambda s: s.removesuffix(" API"), engine_label(name))
+
+
 def model_label(model):
     """模型名给人看的形态：hf.co/tencent/Hy-MT2-7B-GGUF:Q4_K_M → Hy-MT2 7B，
     claude-sonnet-5-5 → Claude Sonnet 5.5。"""
@@ -251,9 +256,8 @@ def restore_engine(cli_value, saved, key_lookup=None):
         # 说人话的引擎名，不露内部代号（deepl/auto）——跟「不猜原因」是同一条规矩：
         # 面向用户的文字里不能有代号，只能有引擎选择菜单里那种名字（engine_label）
         return "auto", (L("\n", "\n").join([        # 第一行是主行，换行以后是详情（字幕卡片里点开才看得到）
-            # 兼容接口的英文名自己以 API 结尾，套进去之前去掉，免得成「API API key」
-            L("{} 未配置密钥，字幕可能发送至 Google", "No {} API key. Captions may be sent to Google.")
-            .format(bimap(lambda s: s.removesuffix(" API"), engine_label(name))),
+            fit(L("{} 未配置密钥，字幕可能发送至 Google", "No {} API key. Captions may be sent to Google."),
+                key_label(name)),
             L("当前使用「自动」：优先在本机翻译，本地模型不可用时使用 Google。",
               "Automatic is in use. It translates on this computer first and uses Google when no local "
               "model is available."),
@@ -1221,7 +1225,7 @@ class OpenAITranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("OPENAI_API_KEY")
         if not self.api_key:
-            raise _no_key(L("未配置接口密钥", "No API key"), "OpenAI")
+            raise _no_key(L("未配置接口密钥", "No OpenAI-compatible API key"), "OpenAI")
         base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
         self.base = base
         self.url = base + "/chat/completions"

@@ -676,25 +676,25 @@ def test_engine_fallbacks_say_the_same_thing_in_chinese(monkeypatch, tmp_path):
     run(scenario())
     zh = [i18n.render(m["text"], i18n.ZH) for m in server.messages if m["type"] == "notice"]
     assert zh == [
-        "Claude 不可用，已改用 本地 Hy-MT2 1.8B\n"
+        "Claude 不可用，已改用本地 Hy-MT2 1.8B\n"
         "Claude 返回代码 403。\n"
         "本场在本机翻译。\n"
         "1. 点「停止」。\n"
         "2. 在「字幕 > 翻译引擎」中重新填写密钥。\n"
         "3. 重新选择 Claude，点「保存」。",
-        "OpenAI 兼容接口 不可用，已改用 本地 Hy-MT2 1.8B\n"
-        "OpenAI 兼容接口 返回代码 404（模型 gpt-x）。\n"
+        "OpenAI 兼容接口不可用，已改用本地 Hy-MT2 1.8B\n"
+        "OpenAI 兼容接口返回代码 404（模型 gpt-x）。\n"
         "本场在本机翻译。\n"
         "1. 点「停止」。\n"
         "2. 在「字幕 > 翻译引擎」中更换模型。\n"
         "3. 重新选择 OpenAI 兼容接口，点「保存」。",
-        "DeepL 不可用，已改用 本地 Hy-MT2 1.8B\n"
+        "DeepL 不可用，已改用本地 Hy-MT2 1.8B\n"
         "DeepL 返回代码 404。\n"
         "本场在本机翻译。\n"
         "1. 点「停止」。\n"
         "2. 在「字幕 > 翻译引擎」中更换模型。\n"
         "3. 重新选择 DeepL，点「保存」。",
-        "DeepL 额度已用完，已改用 本地 Hy-MT2 1.8B\n"
+        "DeepL 额度已用完，已改用本地 Hy-MT2 1.8B\n"
         "本场在本机翻译。\n"
         "DeepL 升级或续费后，点「停止」，在「字幕 > 翻译引擎」中选择 DeepL，点「保存」。"]
 
@@ -783,6 +783,22 @@ def test_choosing_an_engine_that_is_not_ready_is_english(monkeypatch, tmp_path,
         "Hy-MT2 7B not downloaded. Original text only.\nThe model downloads after you click Stop.",
         "Not switched · The API key is missing."]
     assert i18n.render(server.messages[-1]["text"], i18n.ZH) == "未切换 · 缺少密钥"
+
+
+@pytest.mark.parametrize("engine,zh,english", [
+    ("openai", "未切换 · 未配置接口密钥", "Not switched · No OpenAI-compatible API key"),
+    ("deepl", "未切换 · 未配置 DeepL 密钥", "Not switched · No DeepL API key"),
+    ("claude", "未切换 · 未配置 Claude 密钥", "Not switched · No Claude API key")])
+def test_saving_without_a_key_says_whose_key_is_missing(monkeypatch, tmp_path, engine, zh, english):
+    """没填密钥就点「保存」：建引擎的地方是真的（translator.create_translator），整句中英逐字。"""
+    from app import translator
+    p, server = make_pipeline(monkeypatch, tmp_path)
+    monkeypatch.setattr(translator, "api_key", lambda name: None)
+    before = p.translator
+    run(p.set_engine(engine))
+    (text,) = [m["text"] for m in server.messages if m["type"] == "notice"]
+    assert (str(text), i18n.render(text, EN)) == (zh, english)
+    assert p.translator is before
 
 
 def test_alert_translation_reasons_are_short_english_fragments(monkeypatch, tmp_path):

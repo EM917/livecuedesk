@@ -127,7 +127,7 @@ def test_the_terminal_keeps_the_original_sentence_when_a_key_is_refused(monkeypa
         "[警告] {}，本场已改用本地 Hy-MT2 1.8B继续翻译。点「停止」后在「字幕 > 翻译引擎」里{}、重选 Claude 即可回来。\n"
     ).format(what, back)
     (notice,) = [m["text"] for m in pl.server.messages if m.get("type") == "notice"]
-    assert notice.split("\n")[0] == "Claude 不可用，已改用 本地 Hy-MT2 1.8B"
+    assert notice.split("\n")[0] == "Claude 不可用，已改用本地 Hy-MT2 1.8B"
 
 
 def test_it_survives_into_the_next_session(monkeypatch, pl):

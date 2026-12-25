@@ -434,7 +434,7 @@ def want_a(before):
         sz, se = SENT[before]
         return ("Hy-MT2 7B 未下载，%s\n当前使用「%s」。下载完成后自动切换。" % (sz, lz),
                 "Hy-MT2 7B not downloaded. %s.\n%s is in use. The app switches when the download finishes." % (se, le))
-    return ("Hy-MT2 7B 未下载，当前使用 %s\n下载完成后自动切换。" % lz,
+    return ("Hy-MT2 7B 未下载，当前使用%s\n下载完成后自动切换。" % lz,
             "Hy-MT2 7B not downloaded. Using %s.\nThe app switches when the download finishes." % le)
 
 
@@ -449,7 +449,7 @@ def want_b(before):
         return ("Hy-MT2 7B 未下载，%s\n本场使用「%s」。\n点「停止」后自动下载。" % (sz, lz),
                 "Hy-MT2 7B not downloaded. %s.\n%s is used for this session.\n"
                 "The model downloads after you click Stop." % (se, le))
-    return ("Hy-MT2 7B 未下载，当前使用 %s\n点「停止」后自动下载。" % lz,
+    return ("Hy-MT2 7B 未下载，当前使用%s\n点「停止」后自动下载。" % lz,
             "Hy-MT2 7B not downloaded. Using %s.\nThe model downloads after you click Stop." % le)
 
 
@@ -526,7 +526,7 @@ def test_download_failure_sentence_says_who_gets_the_captions(world):
 def test_download_failure_sentence_with_a_local_engine_names_no_receiver(world):
     text = failed_status(world, "gemma")
     label = translator.engine_label("gemma")
-    assert zh(text) == "翻译模型下载失败\n技术细节：boom\n当前使用 {}。\n下一场停止后自动重试。".format(zh(label))
+    assert zh(text) == "翻译模型下载失败\n技术细节：boom\n当前使用本地 TranslateGemma。\n下一场停止后自动重试。"
     assert en(text) == ("Translation model download failed\nDetails: boom\n{} is in use.\n"
                         "The app tries again after the next session stops.").format(en(label))
 

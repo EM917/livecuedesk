@@ -22,7 +22,7 @@ from pathlib import Path
 from . import asr_risk, i18n, incident_log, login_log, selfcheck_log
 from .asr import DEFAULT_TEMPERATURE, MODEL_SIZES_MB
 from .browser_login import FDA_OPEN_TYPES
-from .i18n import LN, L, bimap, of, with_detail
+from .i18n import LN, L, bimap, fit, of, with_detail
 from .comment_levels import snapshot as level_snapshot
 from .comment_source import CommentSource
 from .comments import CommentTranslator
@@ -6079,7 +6079,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         else:
             # 第一行是主行，换行以后是详情（字幕卡片里点开、页脚悬停才看得到）
             note = L("\n", "\n").join([
-                L("DeepL 额度已用完，已改用 {}", "DeepL quota used up. Using {}.").format(engine_label(name)),
+                fit(L("DeepL 额度已用完，已改用 {}", "DeepL quota used up. Using {}."), engine_label(name)),
                 L("本场在本机翻译。", "This session is translated on this computer."),
                 L("DeepL 升级或续费后，点「停止」，在「字幕 > 翻译引擎」中选择 DeepL，点「保存」。",
                   "After you upgrade or renew DeepL, click Stop, choose DeepL in Captions > "
@@ -6243,8 +6243,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if said:
                     code += L("：", ": ") + said.rstrip(" .。")  # i18n: data（接口原话）
                 text = with_detail(
-                    self._alerts_unaffected(L("翻译引擎：{} 返回错误",
-                                              "Translation Engine: {} returned an error").format(label)),
+                    self._alerts_unaffected(fit(L("翻译引擎：{} 返回错误",
+                                                  "Translation Engine: {} returned an error"), label)),
                     L("字幕显示原文。", "Captions show the original text."),
                     L("1. 点「停止」。", "1. Click Stop."),
                     L("2. 在「字幕 > 翻译引擎」中更换引擎。",
@@ -6260,8 +6260,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if said:
                 code += L("：", ": ") + said
             text = with_detail(
-                self._alerts_unaffected(L("翻译引擎：{} 无译文",
-                                          "Translation Engine: No translation from {}").format(label)),
+                self._alerts_unaffected(fit(L("翻译引擎：{} 无译文",
+                                              "Translation Engine: No translation from {}"), label)),
                 L("连续 {} 次没有译文，字幕显示原文。",
                   "No translation {} times in a row. Captions show the original text.").format(
                       getattr(tr, "fail_streak", 0)),
@@ -6288,14 +6288,17 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     def _engine_rejected_text(label, name, status, model):
         """远程引擎回 401/403/404 时的 (主行, 详情最后那行代码)。直播中和停止之后（_settle_engine_incident）共用。"""
         code = L("返回代码 {}", "Code {}").format(status)
+        from .translator import key_label
+
         if status != 404:
             main = L("翻译引擎：{} 密钥未被接受", "Translation Engine: {} API key not accepted")
+            label = key_label(name)
         elif name == "deepl":            # DeepL 没有模型可说
             main = L("翻译引擎：{} 不可用", "Translation Engine: {} unavailable")
         else:
             main = L("翻译引擎：{} 模型不可用", "Translation Engine: {} model unavailable")
             code += L("（模型 {}）", " (model {})").format(model)
-        return main.format(label), code
+        return fit(main, label), code
 
     def _note_failure_kind(self, tr, failure):
         """Claude 请求这一次失败的类别（translator 的 last_failure）：translation_engine_error 带 kind 记一条、终端
@@ -6488,8 +6491,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._refusal_mark = mark
         await self.server.broadcast({"type": "notice", "text": with_detail(
             L("1 条字幕未翻译，已显示原文", "1 caption not translated. Showing the original text."),
-            L("{} 拒答，违禁词报警不受影响。", "{} returned a refusal. Banned-term alerts aren’t affected."
-              ).format(engine_label(name)),
+            fit(L("{} 拒答，违禁词报警不受影响。", "{} returned a refusal. Banned-term alerts aren’t affected."),
+                engine_label(name)),
             L("本场再次出现时不再提示，仅记入审计日志。",
               "Later refusals this session are only written to the audit log."))})
 
@@ -6539,11 +6542,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 第一行是主行，换行以后是详情
         was = engine_label(getattr(old, "name", None))
         # 只管显示的一份（「返回代码 N」）；what 是终端那行用的，不改它。带不带模型名和 what 同一个条件
-        returned = L("{} 返回代码 {}", "{} returned code {}").format(was, status)
+        returned = fit(L("{} 返回代码 {}", "{} returned code {}"), was, status)
         if status == 404 and getattr(old, "name", None) != "deepl":
             returned += L("（模型 {}）", " (model {})").format(self._model_of(old))
         note = L("\n", "\n").join([
-            L("{} 不可用，已改用 {}", "{} unavailable. Using {}.").format(was, engine_label(new.name)),
+            fit(L("{} 不可用，已改用 {}", "{} unavailable. Using {}."), was, engine_label(new.name)),
             L("{}。", "{}.").format(returned),
             L("本场在本机翻译。", "This session is translated on this computer."),
             L("1. 点「停止」。", "1. Click Stop."),
@@ -6551,7 +6554,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
              if status == 404
              else L("2. 在「字幕 > 翻译引擎」中重新填写密钥。",
                     "2. In Captions > Translation Engine, re-enter the API key.")),
-            L("3. 重新选择 {}，点「保存」。", "3. Choose {} again and click Save.").format(was)])
+            fit(L("3. 重新选择 {}，点「保存」。", "3. Choose {} again and click Save."), was)])
         print("[警告] " + incident_log.engine_replaced(what, engine_label(new.name), was, status))
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})

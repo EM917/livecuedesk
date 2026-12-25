@@ -20,7 +20,7 @@ import os
 import shutil
 from pathlib import Path
 
-from .i18n import L, LN, of
+from .i18n import L, LN, fit, of
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -561,13 +561,13 @@ WORKSPACE_FIX_ENGINE = L("此 Claude 密钥未绑定工作区，无法翻译。�
                          "is on the Workspaces page in the Console.")
 
 
-def _key_rejected(label, status):
-    """密钥没通过（401 / 403）：付费接口和 DeepL 同一行。"""
+def _key_rejected(label, status, shown=None):
+    """密钥没通过（401 / 403）：付费接口和 DeepL 同一行。label 进审计的原句，shown 是界面上的引擎名（不给就同一个）。"""
     return _check(NAMES["translator"], FAIL,
                   L("{} 不认这把密钥（代码 {}）。", "{} didn’t accept this API key (code {}).").format(label, status),
                   state=L("密钥未被接受", "API key not accepted"),
-                  more=[L("{} 未接受此密钥（代码 {}）。", "{} didn’t accept this API key (code {}).").format(
-                            label, status),
+                  more=[fit(L("{} 未接受此密钥（代码 {}）。", "{} didn’t accept this API key (code {})."),
+                            shown or label, status),
                         L("在「字幕 > 翻译引擎」中重新填写密钥。",
                           "Enter the key again in Captions > Translation Engine.")])
 
@@ -584,15 +584,16 @@ async def _check_paid_api(engine, key, translator):
 
     有密钥时再真问一次接口（列模型，不花 token，最多等 5 秒）：密钥被拒、模型下线，
     这一行要在开播前变红，而不是等整场字幕都翻不出来。"""
-    from .translator import api_key
+    from .translator import api_key, engine_label, key_label
 
-    label = {"claude": "Claude", "openai": "OpenAI"}.get(engine, engine)
+    label = {"claude": "Claude", "openai": "OpenAI"}.get(engine, engine)     # 审计、终端的原句里用
+    shown, whose = engine_label(engine), key_label(engine)                   # 详情里用：和主行、设置下拉里同一个叫法
     if not api_key(key):
         return _check(NAMES["translator"], FAIL,
                       L("{} 还没有密钥。", "No API key for {} yet.").format(label),
                       state=L("未配置密钥", "No API key"),
-                      more=[L("在「字幕 > 翻译引擎」中填写 {} 的 API 密钥。",
-                              "Enter the {} API key in Captions > Translation Engine.").format(label),
+                      more=[fit(L("在「字幕 > 翻译引擎」中填写 {} 的 API 密钥。",
+                                  "Enter the {} API key in Captions > Translation Engine."), whose),
                             L("没有密钥时，选择「自动」。", "If you don’t have a key, choose Automatic.")])
     inner = getattr(translator, "inner", translator)
     probe = getattr(inner, "probe_key", None)
@@ -606,13 +607,13 @@ async def _check_paid_api(engine, key, translator):
                       L("{} 这次没连上（{}）。", "Couldn’t reach {} this time ({}).").format(
                           label, type(exc).__name__),
                       state=_CANT_CONNECT,
-                      more=[L("无法连接 {}。连接恢复前，字幕显示原文，违禁词报警不受影响。",
-                              "Couldn’t connect to {}. Until it connects, captions show the original text. "
-                              "Banned-term alerts still work.").format(label),
+                      more=[fit(L("无法连接 {}。连接恢复前，字幕显示原文，违禁词报警不受影响。",
+                                  "Couldn’t connect to {}. Until it connects, captions show the original text. "
+                                  "Banned-term alerts still work."), shown),
                             L("检查网络连接。", "Check your network connection."),
                             _TECH_DETAILS.format(type(exc).__name__)])
     if status in (401, 403):
-        return _key_rejected(label, status)
+        return _key_rejected(label, status, shown)
     if status == 400 and getattr(inner, "probe_workspace_missing", False):
         return _check(NAMES["translator"], FAIL, WORKSPACE_MISSING_TEXT,
                       state=L("未绑定工作区", "No workspace"), more=WORKSPACE_FIX_ENGINE)
@@ -622,8 +623,8 @@ async def _check_paid_api(engine, key, translator):
                       L("{} 里没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404).").format(
                           label, model),
                       state=L("模型不可用", "Model unavailable"),
-                      more=[L("{} 没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404).").format(
-                                label, model),
+                      more=[fit(L("{} 没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404)."),
+                                shown, model),
                             L("在「字幕 > 翻译引擎」中选择其他引擎。",
                               "Choose another engine in Captions > Translation Engine.")])
     if status != 200:
@@ -631,8 +632,8 @@ async def _check_paid_api(engine, key, translator):
                       L("没能确认 {} 的密钥（代码 {}）。", "Couldn’t check the {} API key (code {}).").format(
                           label, status),
                       state=L("密钥未验证", "API key not verified"),
-                      more=[L("无法验证 {} 的密钥（代码 {}）。", "Couldn’t verify the {} API key (code {}).").format(
-                          label, status)])
+                      more=[fit(L("无法验证 {} 的密钥（代码 {}）。", "Couldn’t verify the {} API key (code {})."),
+                                whose, status)])
     return _check(NAMES["translator"], OK,
                   L("{}（付费 API，密钥已验证）", "{} (paid API, key verified)").format(label),
                   state=_paid_state(engine))

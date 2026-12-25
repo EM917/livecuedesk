@@ -986,6 +986,49 @@ def test_every_row_has_a_state(scenario, monkeypatch, tmp_path):
     assert not [str(r["detail"]) for r in _rows(scenario, monkeypatch, tmp_path) if not r.get("state")]
 
 
+_KEEP_ZH = "。连接恢复前，字幕显示原文，违禁词报警不受影响。"
+_KEEP_EN = ". Until it connects, captions show the original text. Banned-term alerts still work."
+
+
+@pytest.mark.parametrize("key, status, detail, zh_more, en_more", [
+    (None, None, "OpenAI 还没有密钥。",
+     ["在「字幕 > 翻译引擎」中填写 OpenAI 兼容接口的 API 密钥。", "没有密钥时，选择「自动」。"],
+     ["Enter the OpenAI-compatible API key in Captions > Translation Engine.",
+      "If you don’t have a key, choose Automatic."]),
+    ("k", OSError(), "OpenAI 这次没连上（OSError）。",
+     ["无法连接 OpenAI 兼容接口" + _KEEP_ZH, "检查网络连接。", "技术细节：OSError"],
+     ["Couldn’t connect to OpenAI-compatible API" + _KEEP_EN, "Check your network connection.", "Details: OSError"]),
+    ("k", 401, "OpenAI 不认这把密钥（代码 401）。",
+     ["OpenAI 兼容接口未接受此密钥（代码 401）。", "在「字幕 > 翻译引擎」中重新填写密钥。"],
+     ["OpenAI-compatible API didn’t accept this API key (code 401).",
+      "Enter the key again in Captions > Translation Engine."]),
+    ("k", 404, "OpenAI 里没有模型 gpt-x（代码 404）。",
+     ["OpenAI 兼容接口没有模型 gpt-x（代码 404）。", "在「字幕 > 翻译引擎」中选择其他引擎。"],
+     ["OpenAI-compatible API doesn’t have the model gpt-x (code 404).",
+      "Choose another engine in Captions > Translation Engine."]),
+    ("k", 500, "没能确认 OpenAI 的密钥（代码 500）。",
+     ["无法验证 OpenAI 兼容接口的密钥（代码 500）。"], ["Couldn’t verify the OpenAI-compatible API key (code 500)."]),
+])
+def test_the_openai_row_uses_the_name_on_screen(monkeypatch, key, status, detail, zh_more, en_more):
+    """选了 OpenAI 兼容接口：点开的详情和主行、设置下拉里同一个叫法；审计和终端记的 detail 还是原句。"""
+    from app import translator
+    monkeypatch.setattr(translator, "api_key", lambda name: key)
+
+    class Compatible:
+        PROBE_CHECKS_MODEL = True
+        model = "gpt-x"
+
+        async def probe_key(self):
+            if isinstance(status, Exception):
+                raise status
+            return status
+
+    row = run(selfcheck._check_paid_api("openai", "OPENAI_API_KEY", Compatible()))
+    assert str(row["detail"]) == detail
+    assert row["more"].split("\n") == zh_more
+    assert _english(row)["more"].split("\n") == en_more
+
+
 def test_final_wording_of_rows_the_scenarios_do_not_make(monkeypatch, tmp_path):
     from app import pipeline
 

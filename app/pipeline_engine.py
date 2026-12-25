@@ -36,7 +36,7 @@ import asyncio
 import time
 
 from . import incident_log
-from .i18n import L, bimap
+from .i18n import L, bimap, fit
 
 # 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
 # 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
@@ -285,9 +285,9 @@ class EngineProvisionMixin:
                     else [L("当前使用「{engine}」。下载完成后自动切换。",
                             "{engine} is in use. The app switches when the download finishes.")])
         text = L("\n", "\n").join([main] + more)
-        # 只 format 这一次：值（模型名、引擎名、外发那半句）原样填进去，不对填完的整句再 format——
+        # 只填这一次：值（模型名、引擎名、外发那半句）原样填进去，不对填完的整句再填——
         # 模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
-        return text.format(**args)
+        return fit(text, **args)
 
     def _pending_engine_log(self, model, live=False):
         """同一件事在终端和运行日志里的原句（app/incident_log.py）。"""
@@ -428,16 +428,16 @@ class EngineProvisionMixin:
         shown = bimap(lambda s: s[:120], error)
         to = self._sent_to(current)
         if to is not None:              # 在用的引擎会把字幕发出去：发给谁写在主行
-            text = L("翻译模型下载失败，字幕将发送至 {to}\n技术细节：{error}\n当前使用 {engine}。\n"
-                     "下一场停止后自动重试。",
-                     "Translation model download failed. Captions are sent to {to}.\nDetails: {error}\n"
-                     "{engine} is in use.\nThe app tries again after the next session stops.").format(
-                to=to, error=shown, engine=engine_label(current))
+            text = fit(L("翻译模型下载失败，字幕将发送至 {to}\n技术细节：{error}\n当前使用 {engine}。\n"
+                         "下一场停止后自动重试。",
+                         "Translation model download failed. Captions are sent to {to}.\nDetails: {error}\n"
+                         "{engine} is in use.\nThe app tries again after the next session stops."),
+                       to=to, error=shown, engine=engine_label(current))
         elif current:
-            text = L("翻译模型下载失败\n技术细节：{error}\n当前使用 {engine}。\n下一场停止后自动重试。",
-                     "Translation model download failed\nDetails: {error}\n{engine} is in use.\n"
-                     "The app tries again after the next session stops.").format(
-                error=shown, engine=engine_label(current))
+            text = fit(L("翻译模型下载失败\n技术细节：{error}\n当前使用 {engine}。\n下一场停止后自动重试。",
+                         "Translation model download failed\nDetails: {error}\n{engine} is in use.\n"
+                         "The app tries again after the next session stops."),
+                       error=shown, engine=engine_label(current))
         else:
             text = L("翻译模型下载失败，仅显示原文\n技术细节：{error}\n当前仅显示原文。\n下一场停止后自动重试。",
                      "Translation model download failed. Original text only.\nDetails: {error}\n"

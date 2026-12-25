@@ -1919,8 +1919,9 @@ def test_offline_has_two_stages_and_nothing_overflows(dom, name):
             assert one[".strip-status"]["right"] <= one[".chips"]["left"] + EDGE, one
             assert one[".chips"]["right"] <= one[".strip-actions"]["left"] + EDGE, one
     first = sorted(_heads(late["all"][".cond-head"]), key=lambda m: m["top"])[0]
-    assert "cond-fail" in first["cls"] and re.search(r"20 (seconds|秒)", first["text"]), "20 秒后状态行第一条该是红的「超过 20 秒没有连上」：{}".format(first)
-    assert not any(re.search(r"20 (seconds|秒)", m["text"]) for m in early["all"][".cond-head"]), "第一段还不该有那一条"
+    gone = r"LiveCueDesk(: Not connected|：未连接)"
+    assert "cond-fail" in first["cls"] and re.search(gone, first["text"]), "20 秒后状态行第一条该是红的「LiveCueDesk：未连接」：{}".format(first)
+    assert not any(re.search(gone, m["text"]) for m in early["all"][".cond-head"]), "第一段还不该有那一条"
     assert "fail" in late["one"]["#strip-mark"]["cls"], "20 秒后总灯该红 {}".format(late["one"]["#strip-mark"])
 
 
@@ -2853,7 +2854,8 @@ def test_home_summary_card_shows_the_five_figures_in_all_three_states(dom, name)
         need(len(figs) == count, "该有 {} 个数 {}".format(count, len(figs)))
         rows = _rows(al["#sum-figs .fig"])
         if rows:
-            need(len(rows[0]) == min(_cols(w, 5), count), "该一排 {} 个，实际每行 {}".format(min(_cols(w, 5), count), [len(r) for r in rows]))
+            per_row = 2 if count == 4 and 600 <= w < 860 else min(_cols(w, 5), count)   # 只有四个数时，600–859 按 2×2 排
+            need(len(rows[0]) == per_row, "该一排 {} 个，实际每行 {}".format(per_row, [len(r) for r in rows]))
         for sel in ("#sum-figs .k", "#sum-figs .v"):
             for m in _shown(al[sel]):
                 need(_fits_text(m), "{} 被截 {}".format(sel, m))
@@ -2910,14 +2912,15 @@ def test_home_details_all_unfolded(dom, name):
     need(len(buttons) >= 7, "至少七颗：自检四行、两条提示、状态横幅，现在 {}".format(len(buttons)))
     need(len(bodies) == len(buttons), "详情块 {} 个、按钮 {} 颗".format(len(bodies), len(buttons)))
     for m in buttons:
-        need(m["expanded"] == "true" and _fits_text(m), "没展开或字截断了 {}".format(m))
+        fits = _fits_text(m) if m["text"] else m["scrollWidth"] <= m["clientWidth"] + 1     # 只有箭头的按钮没有文字外框
+        need(m["expanded"] == "true" and fits, "没展开或字截断了 {}".format(m))
         need(m["width"] >= 24 and m["height"] >= 24, "点得到的地方小于 24×24 {}".format(m))
     for m in _shown(reach):
         need(m["hit"], "点不到 {}".format(m))
     for m in bodies + _shown(got["all"][".ln-value"]):
         need(m["scrollWidth"] <= m["clientWidth"] + 1, "横向溢出 {}".format(m))
     lines, heads = _shown(got["all"][".ln"]), _shown(got["all"][".ln-head"])
-    need(len(lines) == 4 and len({(round(m["left"]), round(m["right"])) for m in heads}) == 1, "四行该左右对齐 {}".format(heads))
+    need(len(lines) == 5 and len({(round(m["left"]), round(m["right"])) for m in heads}) == 1, "五行该左右对齐 {}".format(heads))
     need(all(m["height"] >= 32 for m in lines), "一行不到 32px {}".format(lines))
     need.done(name)
 

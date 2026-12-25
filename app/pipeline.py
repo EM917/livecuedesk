@@ -3695,13 +3695,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if gap is None:
             return False, probes
         sess["gap"] = None
-        total = len(self.DIRECT_RECHECK_DELAYS)
+        total = len(self.DIRECT_RECHECK_DELAYS) + 1     # 界面上「第 n/m 次」的 m：连同上面已经问过的那一次
         for i, delay in enumerate(self.DIRECT_RECHECK_DELAYS, 1):
             await self.server.status(
                 "connecting", with_detail(
                     L("直播流：流地址无数据，{:.0f} 秒后重试",
                       "Live stream: No data. Retrying in {:.0f} sec.").format(delay),
                     self._gap_lead(gap),
+                    # 说的是刚才没数据的那一次（i=1 是上面问过的第一次），不是接下来要试的
                     L("第 {}/{} 次。", "Attempt {} of {}.").format(i, total)))
             await asyncio.sleep(delay)
             probes += 1

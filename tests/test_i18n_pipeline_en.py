@@ -234,7 +234,7 @@ def test_a_direct_url_that_stops_serving_after_sleep_is_english(monkeypatch, tmp
     assert texts[texts.index("Live stream: Connecting…") + 1] == (
         "Live stream: No data. Retrying in 2 sec.\n"
         "This computer just resumed after sleep or suspension.\n"
-        "Attempt 1 of 4.")
+        "Attempt 1 of 5.")
     assert texts[-1] == ("Monitoring: Stopped · No data from the stream URL\n"
                          "Enter the live link or a new stream URL, then click Start.")
 

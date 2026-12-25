@@ -1411,8 +1411,8 @@ def test_a_direct_address_that_fails_right_after_a_gap_is_tried_again_before_end
     run(p._run_stream_inner(DIRECT))
     assert len(probes) == 3 and len(sessions) == 3      # 第三次探到数据：重连（之后的空轮照旧由预算兜底）
     retries = [d for _, d in server.statuses if "流地址无数据，" in d]
-    assert retries == ["直播流：流地址无数据，2 秒后重试\n电脑刚从休眠或挂起中恢复。\n第 1/4 次。",
-                       "直播流：流地址无数据，4 秒后重试\n电脑刚从休眠或挂起中恢复。\n第 2/4 次。"]
+    assert retries == ["直播流：流地址无数据，2 秒后重试\n电脑刚从休眠或挂起中恢复。\n第 1/5 次。",
+                       "直播流：流地址无数据，4 秒后重试\n电脑刚从休眠或挂起中恢复。\n第 2/5 次。"]
     assert "ended" not in [state for state, _ in server.statuses]
     assert_no_cause_labels(retries)
     assert of_type(audit_rows(tmp_path), "session_end")[0]["reason"] == "reconnect_exhausted"
@@ -1446,6 +1446,8 @@ def test_a_direct_address_still_dead_after_the_retries_ends_and_says_how_often_i
     assert len(probes) == 5
     retries = [d for _, d in server.statuses if "流地址无数据，" in d]
     assert len(retries) == 4 and retries[-1].startswith("直播流：流地址无数据，16 秒后重试\n程序约 60 秒未运行。\n")
+    # 一共问 5 次；每条说的是刚没数据的那一次，最后一条之后还会再问第 5 次
+    assert [d.split("\n")[-1] for d in retries] == ["第 {}/5 次。".format(n) for n in (1, 2, 3, 4)]
     assert all("休眠" not in d for d in retries)
     assert server.statuses[-1][0] == "ended"
     rows = audit_rows(tmp_path)

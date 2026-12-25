@@ -345,8 +345,8 @@ same one across restarts when it is free, so a printed QR code keeps working —
 see the next entry.
 
 <a id="phone-viewing"></a>**Can colleagues watch from their phones?** Yes. Click **Phone Viewing**
-(a card on the home page; during a session, the phone icon in the top bar, labelled
-**Phone Viewing** once the window is at least 1,200 px wide) and click **Start Sharing** in the panel that
+(a card on the home page; during a session, **Phone** in the top bar, only an icon
+when the window is narrower than 860 px) and click **Start Sharing** in the panel that
 opens. The first time, macOS may ask to allow incoming network connections, or
 Windows Firewall may ask for access; choose Allow. A phone on the same Wi-Fi as this computer can
 scan the QR code or type in the address shown in the panel, and can only view
@@ -354,40 +354,48 @@ captions and alerts — it cannot control the app in any way (no start/stop,
 engine switch, or settings changes). Each phone page is in that phone's own
 language, with a toggle at the bottom. Up to 12 phones can watch at once.
 Phone Viewing is off every time the app starts; click **Start Sharing** each
-time. While it is on, the top-bar button reads "Phone Viewing · On" (or the
-number of viewers once someone is watching) and the panel keeps a line at the
-top (it cannot be closed; it goes away when you turn sharing off) saying that
-people on the same Wi-Fi may be able to see captions and comments, so turn it
-off when you stream away from home. The key in the link does not change on
-restart. The link carries a key and should be treated like a password: whoever
+time. While it is on, **Phone** in the top bar has a green light, followed in a
+window at least 1,200 px wide by "On", or "N watching" once someone is watching.
+The panel keeps a line at the top, "May be visible on this Wi-Fi. Stop sharing
+when away." (it cannot be closed; it goes away when you stop sharing). The access key in the link does not change on
+restart. The link contains an access key and should be treated like a password: whoever
 has it can see captions and alerts. When a phone opens the link, the page saves
-the key in that phone's browser and then removes it from the address bar;
-reloading or reopening the page on that phone uses the saved key. Whether the
-browser's own history still keeps the address as scanned, key included, has not
+the access key in that phone's browser and then removes it from the address bar;
+reloading or reopening the page on that phone uses the saved access key. Whether the
+browser's own history still keeps the address as scanned, access key included, has not
 been checked. While this computer's local network address and the Phone Viewing
 port stay the same, the QR code keeps working, and scanning it again saves the
-key again. If either one changes, the panel shows a new QR code: scan that one.
-A QR code printed earlier points to the old address, and the key saved on the
-phone belongs to the old address too. When the browser does not keep the key
+access key again. If either one changes, the panel shows a new QR code: scan that one.
+A QR code printed earlier points to the old address, and the access key saved on the
+phone belongs to the old address too. When the browser does not keep the access key
 (the page saves it and reads it back to check), for example with site data
-turned off in the browser's settings, the key stays in the address bar and the
+turned off in the browser's settings, the access key stays in the address bar and the
 page works as before. Clicking **New Link** disconnects every phone currently
-watching; each phone drops the old key and needs the new QR code.
+watching; each phone drops the old access key and needs the new QR code.
 
 Two iPhone cases have not been tried on an actual iPhone. A Home Screen icon added
-after the key left the address bar has no key in its own address. If iOS opens
+after the access key left the address bar has no access key in its own address. If iOS opens
 that icon as a web app, the icon has storage of its own, and scanning again
-saves the key in Safari only, so the icon cannot get it: scan in Safari and
+saves the access key in Safari only, so the icon cannot get it: scan in Safari and
 watch in Safari instead. An icon added while the address still had `#k=` keeps
 working. Separately, Safari may clear a site's saved data when the site has not
-been opened for 7 days; the page then has no key, and scanning the QR code again
+been opened for 7 days; the page then has no access key, and scanning the QR code again
 fixes it.
 
 When a phone can't connect, the
-only thing the app knows is that no connection came in; try, in order:
-confirming the phone is on the same Wi-Fi; typing in another address from the
-panel's list; opening the same link in a browser on this computer to confirm
-the service itself is running. The address is plain `http://` on the LAN, not
+only thing the app knows is that no connection came in; try, in order
+(Details in the panel lists the same five steps):
+
+1. Check that the phone is on the same Wi-Fi as this computer.
+2. Check that your computer allows LiveCueDesk to accept network connections.
+3. If several network addresses are listed, choose another one and scan again.
+4. In WeChat, open the link in a browser from the top-right menu, or scan with
+   the phone’s camera.
+5. If it still doesn’t open, ask the network administrator whether this Wi-Fi
+   allows devices to connect to each other.
+
+You can also open the same link in a browser on this computer to confirm the
+service itself is running. The address is plain `http://` on the LAN, not
 a secure context, so there are no system notifications and no screen
 wake-lock, and the alert sound may stop once the page is backgrounded or the
 phone is locked. v1 only works within the same local network — not across

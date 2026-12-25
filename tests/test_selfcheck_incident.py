@@ -85,6 +85,20 @@ def test_a_row_with_its_own_steps_is_not_repeated_in_the_banner():
 
 
 @pytest.mark.i18n_fixture
+@pytest.mark.parametrize("shown, lines", [
+    (dict(more=["部分记录将丢失。", "1. 第一步"], more_label="授权"), ["部分记录将丢失。"]),
+    (dict(more=["部分记录将丢失。"]), ["部分记录将丢失。"]),
+    (dict(note="部分记录将丢失"), ["部分记录将丢失", "办法"]),
+    (dict(), ["办法"]),
+])
+def test_a_row_with_a_state_never_shows_the_audit_sentence(shown, lines):
+    """detail 是审计记的原句：带状态词的行，不管给没给详情和按钮字，顶上提示里都不出现它。"""
+    row = selfcheck._check("审计日志", "fail", "写不进去，有没有漏报事后查不了。", "办法", state="无法写入", **shown)
+    assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
+        "审计日志不可用", *lines, "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+
+
+@pytest.mark.i18n_fixture
 def test_warn_alone_does_not_raise_an_incident():
     """warn 是「能用但有取舍」（免费翻译接口限流、商品词表没配……），不该占顶栏。"""
     p = _bare_pipeline()

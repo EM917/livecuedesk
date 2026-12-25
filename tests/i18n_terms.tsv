@@ -172,7 +172,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 登录（动作）	sign in	log in | logged in	苹果的说法；名词写 sign-in
 登录（名词）	sign-in		同上
 完全磁盘访问权限	Full Disk Access		照抄 macOS 原名
-完全磁盘访问权限那几步	Turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
+为 Python 打开「完全磁盘访问权限」：	Turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
 打开系统设置	Open System Settings	Open Settings | Open Privacy Settings | Open Full Disk Access Settings	授权步骤的按钮；启动器对话框的按钮也是它
 在访达中显示	Show Python in Finder		Show … in Finder 是访达菜单的原词
 在访达中显示终端	Show Terminal in Finder		同上

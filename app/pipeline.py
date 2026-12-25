@@ -2263,7 +2263,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     def _selfcheck_incident_text(fails):
         """只写观察到的事实（哪项不可用）和能做的事，不猜原因（规则八同样的道理）。第一行是主行，换行后是详情。
         单项时详情带上那一行的说明和办法——顶栏这时候就是最直接的求助入口；那一行自己有展开步骤的（带按钮字）只接
-        详情第一行，步骤到那一行去看。多项时不堆每一项的办法：两项主行写名字，三项以上主行写数、名字在详情里。
+        详情第一行，步骤到那一行去看；换成短写法的行（带 state）不接 detail，那是审计记的原句。
+        多项时不堆每一项的办法：两项主行写名字，三项以上主行写数、名字在详情里。
         最后都指到「记录与系统 > 启动自检」：直播中首页藏着，停下来才看得到。"""
         names = L("、", ", ").join(c.get("name") for c in fails)
         lines = [L("{}不可用", "{} unavailable").format(names)]
@@ -2274,7 +2275,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             elif c.get("more"):
                 lines.append(c["more"])
             else:
-                lines += [c.get("detail"), c.get("fix")]
+                lines += [c.get("note") if c.get("state") else c.get("detail"), c.get("fix")]
         elif len(fails) > 2:
             lines = [L("启动自检：{} 项异常", "Startup Check: {} issues").format(len(fails)), names]
         lines.append(L("停止监听后，可在「记录与系统 > 启动自检」中查看。",

@@ -184,6 +184,11 @@ def _placeholder(record):
             "bad_fields": _bad_field_types(record)}
 
 
+# 自检有三行在界面上改了名字（app/selfcheck.py NAMES），审计照旧记原来的名字：前后的文件对得上
+_SELFCHECK_NAMES = {"音频组件": "音频组件 ffmpeg", "商品词表": "领域词表",  # i18n: audit
+                    "浏览器登录": "浏览器登录态"}  # i18n: audit
+
+
 class AuditLog:
     def __init__(self, room_url="", log_dir=None, extra=None):
         self._lock = threading.Lock()
@@ -732,7 +737,7 @@ class AuditLog:
             "at": datetime.now().isoformat(timespec="milliseconds"),
             "full": bool(full),
             "summary": summary,
-            "checks": [{"name": c.get("name"), "level": c.get("level"),
+            "checks": [{"name": _SELFCHECK_NAMES.get(c.get("name"), c.get("name")), "level": c.get("level"),
                         "detail": strip_url_queries(c.get("detail"), 500)}
                        for c in checks],
         })

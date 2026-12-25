@@ -18,34 +18,32 @@ function selfcheckSummary(summary) {
   "use strict";
   var sum = summary || {};
   var sig = sum.fail + "/" + sum.warn + "/" + sum.total;
-  if (sum.fail) return { text: LN(sum.fail, sum.fail + " 项功能未生效", "1 feature isn’t working",
-                                  sum.fail + " features aren’t working"), icon: "fail", sig: sig };
-  if (sum.warn) return { text: LN(sum.warn, "通过 · " + sum.warn + " 项提醒", "Passed · 1 warning",
-                                  "Passed · " + sum.warn + " warnings"), icon: "warn", sig: sig };
+  if (sum.fail) return { text: LN(sum.fail, sum.fail + " 项异常", "1 issue", sum.fail + " issues"), icon: "fail", sig: sig };
+  if (sum.warn) return { text: LN(sum.warn, sum.warn + " 项提醒", "1 warning", sum.warn + " warnings"), icon: "warn", sig: sig };
   // 全绿是常态：只说结论，不报检查了几项（那个数每个版本都在变，对中控没有信息量）
-  return { text: L("全部通过", "All passed"), icon: "pass", sig: sig };
+  return { text: L("全部正常", "No issues"), icon: "pass", sig: sig };
 }
 
 /* 首页取景框右上角的自检结论（index.html #selfcheck-verdict，设计 R4）：同一份 summary，字和灯的颜色。
- * 还没收到自检结果（summary 是 null / undefined）：「自检中…」空心灯（tone ""）。有失败红，同时有提醒写
- * 「N 项提醒 · N 项功能未生效」（设计 R1 那一句）；只有提醒黄；都没有绿「全部通过」。
- * 「功能未生效」和「记录与系统」那一行的摘要（selfcheckSummary）是同一个说法（2026-12-18 设计定，以前这一句写「功能用不了」） */
+ * 还没收到自检结果（summary 是 null / undefined）：「检查中」空心灯（tone ""）。有失败红，同时有提醒写
+ * 「N 项异常 · N 项提醒」（重的在前）；只有提醒黄；都没有绿「全部正常」。
+ * 和「记录与系统」那一行的摘要（selfcheckSummary）是同一个说法。写「异常」不写「不可用」：没配词表也算红行 */
 function selfcheckVerdict(summary) {
   "use strict";
-  if (!summary) return { text: L("自检中…", "Checking…"), tone: "" };
+  if (!summary) return { text: L("检查中", "Checking…"), tone: "" };
   var fail = Math.max(0, Math.floor(Number(summary.fail)) || 0);
   var warn = Math.max(0, Math.floor(Number(summary.warn)) || 0);
   var warnText = LN(warn, warn + " 项提醒", "1 warning", warn + " warnings");
-  var failText = LN(fail, fail + " 项功能未生效", "1 feature isn’t working", fail + " features aren’t working");
-  if (fail && warn) return { text: warnText + " · " + failText, tone: "fail" };
+  var failText = LN(fail, fail + " 项异常", "1 issue", fail + " issues");
+  if (fail && warn) return { text: failText + " · " + warnText, tone: "fail" };
   if (fail) return { text: failText, tone: "fail" };
   if (warn) return { text: warnText, tone: "warn" };
-  return { text: L("全部通过", "All passed"), tone: "on" };
+  return { text: L("全部正常", "No issues"), tone: "on" };
 }
 
 /* 引擎摘要：人话名 + 回退前缀 + 免费额度提示，全部拼进一行 active 文案。
- * label 是同一行去掉「备用引擎 · / 等模型 · 」前缀的样子（首页字幕卡片上的引擎名：回退另由卡片的黄灯和「备用引擎」说）。
- * 前缀有两种：后端带了 pending_engine（选了本地引擎、模型还没下好、先用着别的）写「等模型 · 」，卡片不变黄
+ * label 是同一行去掉「备用引擎 · 」前缀、「 · 本地模型未下载」后缀的样子（首页字幕卡片上的引擎名：回退另由卡片的黄灯和「备用引擎」说）。
+ * 前后缀有两种：后端带了 pending_engine（选了本地引擎、模型还没下好、先用着别的）在用的引擎后面写「 · 本地模型未下载」，卡片不变黄
  * （waiting 为真）；否则有回退说明写「备用引擎 · 」。
  * usageNote 是 DeepL 用量的全文（免费额度、约剩几小时），放进引擎说明的详情第一行；没有用量是空串。
  * hasNote 供调用方决定要不要给 engine-note 写说明（等模型的说明也在里面）；sig 是
@@ -67,22 +65,25 @@ function engineSummary(info) {
   var label = active;
   var hasNote = !!data.note;
   var waiting = !!data.pending_engine;
-  if (waiting) active = L("等模型 · " + active, "Waiting for model · " + active);
+  if (waiting) active = L(active + " · 本地模型未下载", active + " · Local model not downloaded");
   else if (hasNote) active = L("备用引擎 · " + active, "Fallback · " + active);
   return { text: active, label: label, hasNote: hasNote, waiting: waiting,
            usageNote: usageNote, sig: hasNote ? String(data.note) : "" };
 }
 
-/* 报警摘要：mode 开关、state 卡片第二行的词表条数、list 展开区「违禁词表」那一行的状态。
- * count<=0 时 list 必须写明不会报警，跟 alertsEnabled 无关——没有词就永远不会命中。 */
+/* 报警摘要：mode 开关、state 卡片第二行的词表条数、list 展开区「违禁词表」那一行的状态、tone 首页卡片的灯（on 绿、fail 红、空串灰）。
+ * count 为 0 时跟 alertsEnabled 无关——没有词就永远不会命中：红灯、状态「无可用词条」、下面一行「不会报警」，list 写明不会报警
+ * （读不出文件时条数也是 0，所以不写「未配置」）。count 是 null / undefined：后端还没报过条数，灯和状态照开关，
+ * 两处条数都写「检查中」，不说「不会报警」。 */
 function watchSummary(alertsEnabled, count) {
   "use strict";
-  var configured = count > 0;
+  var configured = count > 0, known = count !== null && count !== undefined, none = known && !configured;
   var terms = LN(count, count + " 个词条", "1 term", count + " terms");
   return {
-    mode: alertsEnabled ? L("已开启", "On") : L("已关闭", "Off"),
-    state: configured ? terms : L("词表为空", "List empty"),
-    list: configured ? terms : L("无可用词条，不会报警", "No usable terms. No alerts will show."),
+    mode: none ? L("无可用词条", "No usable terms") : alertsEnabled ? L("已开启", "On") : L("已关闭", "Off"),
+    tone: none ? "fail" : alertsEnabled ? "on" : "",
+    state: configured ? terms : none ? L("不会报警", "No alerts will show") : L("检查中", "Checking…"),
+    list: configured ? terms : none ? L("无可用词条，不会报警", "No usable terms. No alerts will show.") : L("检查中", "Checking…"),
     configured: configured
   };
 }

@@ -61,8 +61,8 @@ test("占位、弹幕占位、角标：英文措辞照 tests/i18n_terms.tsv，�
   const view = (extra) => F.floatCommentView(Object.assign({ id: "c", user: "ana", text: "hola", translated: null, state: "" }, extra));
   assert.equal(english(view({ state: "pending" }).zh), "Translating…");
   const chips = [[{ translate_state: "failed" }, "Translation failed"],
-                 [{ translate_state: "failed", refused: true }, "Not translated (API refusal)"],
-                 [{ translate_state: "failed", not_translation: true }, "Not translated (the result didn’t look like a translation)"],
+                 [{ translate_state: "failed", refused: true }, "Refused by API"],
+                 [{ translate_state: "failed", not_translation: true }, "Invalid translation"],
                  [{ translate_state: "dropped" }, "Translation skipped"]];
   for (const [update, chip] of chips) {
     const st = F.floatInitialState();
@@ -74,7 +74,7 @@ test("占位、弹幕占位、角标：英文措辞照 tests/i18n_terms.tsv，�
 
 test("结束卡片（专家审查 U3）：英文只写状态和去哪儿看，过三道筛；术语同中控页的状态胶囊", () => {
   const s = F.floatInitialState();
-  F.floatReduce(s, { type: "status", state: "ended", detail: "The previous session’s captions are below." });
+  F.floatReduce(s, { type: "status", state: "ended", detail: "No live status for 30 min." });
   const ended = F.floatEndView(s);
   assert.equal(english(ended.title), "Stream ended");              // 同 web/app.js STATUS_TEXT.ended（术语见 `tests/i18n_terms.tsv`：直播已结束）
   assert.equal(english(ended.note), "See the main window for details.");
@@ -135,7 +135,7 @@ test("英文页写出来的每一处：除了数据区，一个汉字都不剩",
   page.push(caption(2, "no se oye"));
   page.push({ type: "caption_update", id: 2, translated: null, translate_state: "failed", refused: true });
   assert.deepEqual(leftovers(page.el("f-root")), []);
-  assert.equal(page.el("f-chip").textContent, "Not translated (API refusal)");
+  assert.equal(page.el("f-chip").textContent, "Refused by API");
   page.push({ type: "session_break", ts: T + 9999, streamer: "otra" });
   assert.deepEqual(leftovers(page.el("f-root")), []);
   assert.equal(page.el("f-empty").textContent, "Waiting for captions…");

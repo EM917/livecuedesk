@@ -57,7 +57,7 @@
            这层 span 只负责外观；状态写进它的 data-state（不用 :has，Safari 15.4 以下不认） -->
       <span class="status-pill">
         <span id="status-dot" class="dot idle"></span>
-        <span id="status-text" class="status-text" data-en="Starting…">等待连接…</span>
+        <span id="status-text" class="status-text" data-en="Starting…">启动中</span>
       </span>
       <!-- 本场品牌：只在连接中/直播中且这一场选了品牌时露出（app.js updateActiveBrandTag）。窗口 1200px 起在这里，
            更窄时同一个名字写在字幕区标题行（#stage-brand） -->
@@ -67,7 +67,7 @@
          全称在 .chip-full 里（视觉隐藏，读屏照念）。点报警、闪购 = 把右边停靠栏里那一格展开并滚到看得见（已经展开就不动）；
          点手机 = 打开整列面板 #share-panel；点浮窗 = 直接开关浮窗 -->
     <nav class="chips" aria-label="模块" data-en-aria-label="Modules">
-      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（开启 / 关闭 / N 条报警） -->
+      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（已开启 / 已关闭 / N 条） -->
       <button id="alert-btn" class="chip hidden" type="button" title="违禁词报警" data-en-title="Banned-Term Alerts"
               aria-controls="alert-panel">
         <svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>
@@ -121,13 +121,13 @@
            跟停止之间隔开一道竖线，防止手滑点错——点错「换主播」可挽回（面板里还要再确认一次）；「停止」在这一场播上过以后
            要点两下（app.js stopConfirm），第一次连接中点一下就取消。
            窄于 960px 只剩图标（title、aria-label 照旧写全） -->
-      <button id="switch-btn" class="btn switch-btn hidden" type="button" title="不停止监听，直接换成另一个主播"
-              data-en-title="Switch to another streamer without stopping" aria-label="换主播" data-en-aria-label="Switch Streamer"
+      <button id="switch-btn" class="btn switch-btn hidden" type="button" title="换主播"
+              data-en-title="Switch Streamer" aria-label="换主播" data-en-aria-label="Switch Streamer"
               aria-expanded="false" aria-controls="switch-panel"><svg class="i" aria-hidden="true"><use href="#i-switch"/></svg><span class="lbl" data-en="Switch Streamer">换主播</span></button>
       <span class="strip-vr" aria-hidden="true"></span>
-      <!-- 停止：平时是小方块加「停止」；播上过以后第一下武装，#stop-armed 写「再点停止」叠在同一个位置（平时的那份留在按钮里、
+      <!-- 停止：平时是小方块加「停止」；播上过以后第一下武装，#stop-armed 写「确认停止」叠在同一个位置（平时的那份留在按钮里、
            藏起来、撑着宽度，旁边的东西不挪），6 秒内再点才停（app.js stopConfirm） -->
-      <button id="stop-btn" class="btn destructive hidden" title="停止当前直播间" data-en-title="Stop monitoring this stream"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span><span id="stop-armed" class="stop-armed" aria-hidden="true"></span></button>
+      <button id="stop-btn" class="btn destructive hidden" title="停止监听" data-en-title="Stop monitoring"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span><span id="stop-armed" class="stop-armed" aria-hidden="true"></span></button>
     </div>
     <!-- 界面语言的两段切换（用户 2026-10-29）：中文用户困在英文界面里时，认不出「记录与系统」最后那一行的
          App Language。两颗按钮都写语言自称（中文 / English），lang 是各自的语言、标 translate="no"，和
@@ -153,8 +153,11 @@
     <!-- 各条放在这一层里：展开时是它在里面滚，「另有 N 条 / 收起」在它外面（不跟着滚走） -->
     <div id="cond-list" class="cond-list">
       <div id="migrate-bar" class="update-bar hidden">
-        <span id="migrate-text" data-en="The glossary has streamer-specific entries left over from an old template.">词表里有旧模板遗留的主播专属条目</span>
-        <button id="migrate-btn" class="btn primary" data-en="Migrate Old Entries">迁移旧词表</button>
+        <span id="migrate-text"></span>
+        <button id="migrate-btn" class="btn primary" data-en="Move">迁移</button>
+        <button id="migrate-more" class="btn small dtl-btn dtl-word" type="button" aria-expanded="false" aria-controls="migrate-detail"
+                aria-label="详情：其他主播的条目" data-en-aria-label="Details: Other streamers’ entries" data-en="Details">详情</button>
+        <div id="migrate-detail" class="dtl-body hidden"><p data-en="These entries come from an old template in glossary.txt and affect other streamers’ translations.">这些条目来自旧模板，位于 glossary.txt，会影响其他主播的翻译。</p><p data-en="They move to each streamer’s own glossary (profiles/).">迁移后移至各主播的词表（profiles/）。</p></div>
       </div>
       <div id="update-bar" class="update-bar hidden">
         <span id="update-text" data-en="New version available">新版本</span>
@@ -173,9 +176,9 @@
       <!-- 识别落后/降级：中控必须看得见「检测正在落后多少秒」 -->
       <div id="incident-bar" class="incident-bar hidden"></div>
       <div id="health-bar" class="health-bar hidden"></div>
-      <!-- 精确命中的违禁词：每条一行（app.js addExactLine），「标为已看」或「清空报警」撤掉。外面这层不占位 -->
+      <!-- 精确命中的违禁词：每条一行（app.js addExactLine），「标为已读」或「清空报警」撤掉。外面这层不占位 -->
       <div id="alert-lines" class="alert-lines"></div>
-      <!-- 860 以下：变体、疑似的新报警汇总成一条（「新 N 条 · “词” · 时间」），点它展开报警那一格（app.js paintAlertNewLine） -->
+      <!-- 860 以下：变体、疑似的新报警汇总成一条（「N 条新报警 · “词” · 时间」），点它展开报警那一格（app.js paintAlertNewLine） -->
       <div id="alert-new" class="alert-new hidden"><button id="alert-new-btn" class="alert-new-btn" type="button"></button></div>
       <!-- 同上，换主播以前那一场的（标「上一场」），新主播的另起一条 -->
       <div id="alert-new-prev" class="alert-new hidden"><button id="alert-new-prev-btn" class="alert-new-btn" type="button"></button></div>
@@ -264,20 +267,20 @@
            后面（#prev-caps-head 和之后的 .cap）。首页滚的是 #history；连接中、直播中 setStatus 只切这一整块的显隐 -->
       <!-- 播完的小结卡片（设计 R9）：本页看着从首页开起来、播上过的那一场，停了 / 下播 / 出错回到首页时才出，再开一场就收起；
            刷新页面后不补出，演示模式不出。五个数就是这一场「每场回顾」里的（recap_get 带这一场的 id，字和格式用 recap.js 的）；
-           等后端推来这一场的摘要（config.recap_summary）才要，不轮询，没到之前一行空心灯「正在整理这一场的概况…」，30 秒没来就收起。
-           没有收尾记录的场次：缺的数写「—」，不写结束时间，下面照回顾的说法加一句。两个按钮只展开「记录与系统」里那一行并滚过去，
-           不发指令（「打开每场回顾」要的是这一场），断线时照样能点。逻辑见 app.js「播完的小结卡片」 -->
+           等后端推来这一场的摘要（config.recap_summary）才要，不轮询，没到之前一行空心灯「整理中」，30 秒没来就收起。
+           没有收尾记录的场次：缺的数写「—」，不写结束时间，下面照回顾的说法加一句；没有闪购记录的场次不出「闪购续开」那一格。两个按钮只展开「记录与系统」里那一行并滚过去，
+           不发指令（「查看回顾」要的是这一场），断线时照样能点。逻辑见 app.js「播完的小结卡片」 -->
       <section id="last-summary" class="summary hidden" aria-labelledby="sum-title">
         <div class="sum-head">
           <span id="sum-title" class="sum-title" data-en="Latest Session">最近一场</span>
           <span id="sum-handle" class="sum-handle hidden"></span>
           <span id="sum-when" class="sum-when hidden"></span>
           <span class="sum-acts">
-            <button id="sum-open-transcript" class="btn sum-link" type="button" aria-controls="transcript-body" data-en="Open Transcript">打开字幕记录</button>
-            <button id="sum-open-recap" class="btn sum-link" type="button" aria-controls="recap-body" data-en="Open Session Recap" disabled>打开每场回顾</button>
+            <button id="sum-open-transcript" class="btn sum-link" type="button" aria-controls="transcript-body" data-en="Open Transcript">查看字幕</button>
+            <button id="sum-open-recap" class="btn sum-link" type="button" aria-controls="recap-body" data-en="Open Session Recap" disabled>查看回顾</button>
           </span>
         </div>
-        <div id="sum-wait" class="sum-wait" role="status"><span class="lamp" aria-hidden="true"></span><span data-en="Putting the summary together…">正在整理这一场的概况…</span></div>
+        <div id="sum-wait" class="sum-wait" role="status"><span class="lamp" aria-hidden="true"></span><span data-en="Preparing summary…">整理中</span></div>
         <!-- 五个数：名字在前（读屏先读名字），样式把数放到上面（style.css .summary .fig .v 的 order） -->
         <dl id="sum-figs" class="figs hidden">
           <div id="sum-fig-length" class="fig"><dt class="k" data-en="Length">时长</dt><dd id="sum-length" class="v"></dd></div>
@@ -293,7 +296,7 @@
         <span class="tick tl" aria-hidden="true"></span><span class="tick bl" aria-hidden="true"></span><span class="tick br" aria-hidden="true"></span>
         <div class="ff-head">
           <div class="sp-title">
-            <h2 data-en="Enter a TikTok Live Link or @username">输入 TikTok 直播间地址或 @用户名</h2>
+            <h2 data-en="Live Link or @username">直播间链接或 @用户名</h2>
             <button id="input-help-btn" class="help-btn" type="button" aria-expanded="false"
                     aria-controls="input-help" title="输入说明" data-en-title="About links">
               <!-- SF Symbols「info.circle」，跟「记录与系统」里的行图标同一套画法（描边、currentColor） -->
@@ -305,11 +308,11 @@
             </button>
           </div>
           <!-- 自检结论（设计 R4）：文字按钮加灯，数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict）：
-               还没结果「自检中…」空心灯；全过绿「全部通过」；只有提醒黄「N 项提醒」；有失败红「N 项功能未生效」。
+               还没结果「检查中」空心灯；全过绿「全部正常」；只有提醒黄「N 项提醒」；有失败红「N 项异常」。
                点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见，焦点给 #sc-head（app.js）。
                只开合页面上的东西、不发指令，不进断线置灰的名单；断开超过 20 秒写「—」配虚线灯（style.css body.offline） -->
           <button id="selfcheck-verdict" class="verdict" type="button" aria-controls="sc-list"
-                  title="启动自检" data-en-title="Startup Check"><span id="selfcheck-verdict-text" class="verdict-text" data-en="Checking…">自检中…</span><span id="selfcheck-verdict-lamp" class="lamp" aria-hidden="true"></span></button>
+                  title="启动自检" data-en-title="Startup Check"><span id="selfcheck-verdict-text" class="verdict-text" data-en="Checking…">检查中</span><span id="selfcheck-verdict-lamp" class="lamp" aria-hidden="true"></span></button>
         </div>
 
         <div class="sp-input-row">
@@ -323,21 +326,24 @@
              文字由 app.js 写（UNRECOGNIZED_INPUT_MSG），这里留空 -->
         <p id="room-input-error" class="field-error hidden" role="alert"></p>
 
-        <!-- 语音模型还没下载时的一行（2026-10-29 用户选的 launch-2 A）：自检「语音识别」一行的「现在下载」收在
+        <!-- 语音模型还没下载时的一行（2026-10-29 用户选的 launch-2 A）：自检「语音识别」一行的「下载」收在
              「记录与系统 > 启动自检」里，只有提醒时整行折叠，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。
              app.js renderAsrHint 看自检那一行带不带 download_asr_model：带着才出现，下好后服务端重发那一行就自己消失。
-             按钮发同一条指令。连接中、直播中整个开始面板藏着，这一行跟着藏。文字由 app.js 写，这里留空 -->
+             按钮发同一条指令。连接中、直播中整个开始面板藏着，这一行跟着藏。状态（多大）由 app.js 写，这里留空 -->
         <div id="asr-model-hint" class="sp-model-hint hidden">
-          <span id="asr-model-hint-text" class="sp-model-hint-text"></span>
+          <span class="lamp warn" aria-hidden="true"></span>
+          <span id="asr-model-hint-text" class="sp-model-hint-text"><span class="ln-name" data-en="Speech model">语音模型</span> <span id="asr-model-hint-state" class="ln-value"></span></span>
           <button id="asr-model-hint-btn" class="btn small" type="button" aria-describedby="asr-model-hint-text"
-                  data-en="Download Now">现在下载</button>
+                  data-en="Download">下载</button>
         </div>
 
         <!-- 原来的两段灰字，收进「?」：只有少数场景用得上，不该常驻首屏 -->
         <div id="input-help" class="sp-help hidden">
-          <p data-en="You can also paste a .flv or .m3u8 stream URL.">也可以直接粘贴 .flv / .m3u8 流地址。</p>
-          <p data-en-html="For some live streams, TikTok doesn’t provide a stream URL to the app. In that case, <b>paste the live link and the .flv URL from your browser together</b>, separated by a space. The link is used for comments and glossaries, and the .flv URL for audio.">个别直播间 TikTok 不把流地址给程序。这时把<b>直播间链接和浏览器里的 .flv 地址一起粘进来</b>（中间空格隔开）：前者管弹幕和词表，后者作音频源。</p>
-          <p data-en="The speech model downloads the first time you click Start, and captions wait until it finishes. Until it’s downloaded, Download Now appears below the input field. Click it before you go live.">识别模型在第一次点「开始翻译」时下载，字幕要等它下完。还没下载时，输入框下面会出现「现在下载」，开播前点它先下好。</p>
+          <p data-en="Stream URLs (.flv, .m3u8) also work. With a stream URL alone, comments and the streamer’s glossary aren’t available.">支持 .flv 和 .m3u8 流地址。仅使用流地址时，弹幕和主播词表不可用。</p>
+          <p data-en="If no stream URL is found:">未获取到流地址时：</p>
+          <p data-en="1. Open the live stream in your browser and get its .flv URL.">1. 在浏览器中打开直播间，取得 .flv 地址。</p>
+          <p data-en="2. Paste the live link and the .flv URL together, separated by a space.">2. 将直播间链接与 .flv 地址一起粘贴，以空格分隔。</p>
+          <p data-en="The speech model downloads the first time you click Start, and captions appear when it finishes. You can also click Download below the input field beforehand.">语音模型在首次开始时下载，完成后显示字幕。也可提前点输入框下方的「下载」。</p>
         </div>
 
         <div class="sp-options">
@@ -411,8 +417,8 @@
       <div id="recent-rooms" class="recent-rooms hidden">
         <div class="recent-head">
           <span class="recent-label" data-en="Recent Streams">最近的直播间</span>
-          <button id="recent-clear" class="recent-clear" title="清除最近直播间记录" type="button"
-                  data-en-title="Clear recent streams" data-en="Clear History">清除记录</button>
+          <button id="recent-clear" class="recent-clear" title="清空最近的直播间" type="button"
+                  data-en-title="Clear recent streams" data-en="Clear History">清空</button>
         </div>
         <div id="recent-list" class="recent-list"></div>
       </div>
@@ -661,7 +667,7 @@
                降噪曾经整整没跑起来，只在一行日志里说了句话，没人发现。
                有失败项时 app.js 自动展开并把摘要标红（has-fail），全绿时收起。
                图标是一盏真正的状态灯：颜色和图形一起变（app.js setSelfcheckIcon），
-               不是只换背景色——之前「自检中…」还没出结果时就已经显示绿底对勾，
+               不是只换背景色——之前「检查中」还没出结果时就已经显示绿底对勾，
                颜色和文字自相矛盾（designer.md #1）。这里的初始态（灰色空盾牌）
                只是给 JS 跑起来之前、以及 JS 被禁用时的合理默认 -->
           <div id="selfcheck" class="set-item">
@@ -672,7 +678,7 @@
                 </svg>
               </span>
               <span class="set-name" data-en="Startup Check">启动自检</span>
-              <span id="sc-summary" class="set-value" data-en="Checking…">自检中…</span>
+              <span id="sc-summary" class="set-value" data-en="Checking…">检查中</span>
               <span id="sc-toggle" class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <ul id="sc-list" class="sc-list set-body hidden"></ul>
@@ -849,7 +855,7 @@
           <svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg>回到最新
         </button>
       </div>
-      <!-- 当前字幕的取景框：四个角和抬头（左：这一句的时间 · 语言；右角：直播中时「没有延迟 / 落后 N 秒」）画在这一层，
+      <!-- 当前字幕的取景框：四个角和抬头（左：这一句的时间 · 语言；右角：直播中时「无延迟 / 延迟 N 秒」）画在这一层，
            #live-bar 本身的滚动写法一个字没动。直播画面（不是首页）才显示。抬头的字由 app.js paintFrameHead /
            paintFrameCorner 写（textContent，不量任何东西）。连接中那张卡片（#connect-hint，不是 .inline 的那种）也放在这里 -->
       <div id="live-frame" class="live-frame">
@@ -876,17 +882,17 @@
               <path d="M4.34 4.34l2.27 2.27" opacity=".85"/>
             </g>
           </svg>
-          <span id="connect-hint-text" data-en="Connecting…">正在连接…</span>
+          <span id="connect-hint-text" data-en="Connecting…">正在连接</span>
         </div>
       <footer id="live-bar" class="live-bar hidden">
         <div id="live-translated" class="live-translated i18n-data"></div>
         <div id="live-original" class="live-original i18n-data"></div>
-        <!-- 翻译状态角标 + 「语音识别不确定」角标（默认关，见 web/live-ui.js captionAsrChip）+ 「约 N 秒前」：
+        <!-- 翻译状态角标 + 「识别存疑」角标（默认关，见 web/live-ui.js captionAsrChip）+ 「N 秒前」：
              界面文字（app.js 用 L() 写），不是字幕，所以不带 i18n-data。整行没内容时 app.js 加 hidden -->
         <div id="live-meta" class="live-meta hidden">
           <span id="live-state" class="live-state hidden"></span>
           <span id="live-asr" class="live-state live-asr hidden"></span>
-          <!-- 「数字可能不对」角标（web/live-ui.js captionNumbersChip）：原文和译文里的数字对不上时才出现 -->
+          <!-- 「数字存疑」角标（web/live-ui.js captionNumbersChip）：原文和译文里的数字对不上时才出现 -->
           <span id="live-num" class="live-state live-num hidden"></span>
           <!-- 覆盖率角标（web/live-ui.js coverageChip）：近几分钟收到的直播音频偏低时才出现 -->
           <span id="live-cov" class="live-state live-cov hidden"></span>
@@ -901,7 +907,7 @@
          之后记住他上次的开合（app.js setPanelOpen）。首页不显示（只有上一场没清的报警：点首页的报警小格时，报警那一格用整列面板的样子出现） -->
     <aside id="dock" class="dock" aria-label="模块" data-en-aria-label="Modules">
       <div class="dock-share">
-        <!-- 违禁词报警：本工具的核心产出，不自动消失，只能手动清空。直播中这一格一直在，空着写「还没有报警」，
+        <!-- 违禁词报警：本工具的核心产出，不自动消失，只能手动清空。直播中这一格一直在，空着写「暂无报警」，
              报警关着写 N18。标题和小格的颜色跟着页面上还在的最重那条走（精确红、变体黄、只有疑似是普通亮灯） -->
         <section id="alert-panel" class="panel cap-alerts hidden" tabindex="-1" aria-labelledby="alert-title">
           <div class="panel-head">
@@ -1047,19 +1053,21 @@
                       data-en-title="Comments menu" data-en-aria-label="Comments menu"
                       aria-haspopup="true" aria-expanded="false" aria-controls="comment-menu"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
               <div id="comment-menu" class="menu hidden">
-                <!-- 以前没有 title，英文也只写 Clear，和清空字幕那颗同名（专家审查 V3）。这里写全 -->
-                <button id="clear-comments" type="button" title="清空历史弹幕" data-en-title="Clear comment history"
-                        data-en="Clear Comments">清空弹幕</button>
+                <!-- 英文以前只写 Clear，和清空字幕那颗同名（专家审查 V3）。这里写全；没有悬停，和按钮上的字重复 -->
+                <button id="clear-comments" type="button" data-en="Clear Comments">清空弹幕</button>
               </div>
             </span>
             <button id="toggle-comments" class="btn icon panel-chev" type="button" title="收起" aria-label="收起"
                     data-en-title="Hide" data-en-aria-label="Hide" aria-expanded="true" aria-controls="comment-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           </div>
           <div id="comment-body" class="panel-body comments-body">
-            <!-- 子行：评论流没连上时的那句（「评论流断开，重连中…」、后端给的原因；连上了整个收起，app.js refreshCommentPanel），
+            <!-- 子行：弹幕没连上时后端给的原因（连上了、没有原因、在重连时整个收起，app.js refreshCommentPanel），
                  模型复核本场关掉以后的「本场重新启用」 -->
             <div class="cmt-subline">
               <span id="comment-source" class="cmt-source" data-en="Not connected">未连接</span>
+              <button id="comment-source-more" class="btn small dtl-btn dtl-word hidden" type="button" aria-expanded="false" aria-controls="comment-source-detail"
+                      aria-label="详情：观众弹幕" data-en-aria-label="Details: Comments" data-en="Details">详情</button>
+              <div id="comment-source-detail" class="dtl-body hidden"></div>
               <!-- 原来弹幕栏标题旁的「弹幕留意」胶囊：标题行已经写了留意方式，这颗不再露出（元素和它的开合照旧，测试认它的 id） -->
               <button id="guard-state" class="guard-state hidden" type="button" aria-expanded="false" aria-controls="guard-drawer">
                 <span class="guard-state-dot" aria-hidden="true"></span><span id="guard-state-text"></span>
@@ -1205,8 +1213,8 @@
         <p id="switch-sub" class="switch-sub"></p>
         <div class="switch-row">
           <input id="switch-input" class="field" type="text" spellcheck="false"
-                 placeholder="新主播的直播间地址或 @用户名"
-                 data-en-placeholder="New streamer’s live link or @username">
+                 placeholder="直播间链接或 @用户名"
+                 data-en-placeholder="Live link or @username">
         </div>
         <!-- 最近直播间：同开始面板的数据，但这里点了只填入并武装，绝不直接开始——
              直播中误触一下 chip 不该立刻断流（见 app.js 的两段式确认）。
@@ -1223,11 +1231,11 @@
             </select>
           </label>
         </div>
-        <p class="switch-carry" data-en="Keeps spoken language: ">沿用：主播语言 <span id="switch-source-echo"></span></p>
+        <p class="switch-carry" data-en="Spoken language ">主播语言 <span id="switch-source-echo"></span></p>
         <p id="switch-error" class="switch-error hidden"></p>
-        <button id="switch-confirm" class="btn primary" type="button" disabled data-en="Switch Streamer">确认换主播</button>
-        <p id="switch-hint" class="switch-hint"
-           data-en="No captions from either streamer until the new streamer starts speaking.">切换期间两个主播都没有字幕，直到新主播出现第一句。</p>
+        <button id="switch-confirm" class="btn primary" type="button" disabled data-en="Switch Streamer">换主播</button>
+        <p id="switch-hint" class="switch-hint"><span class="lamp warn" aria-hidden="true"></span> <span
+           data-en="No captions or alerts while switching">切换期间没有字幕和报警</span></p>
       </div>
     </div>
   </div>

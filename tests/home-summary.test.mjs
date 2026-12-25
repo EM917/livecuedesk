@@ -49,7 +49,9 @@ const asks = (page) => page.sent.filter((m) => m.type === "recap_get");
 const card = (page) => !page.el("last-summary").classList.contains("hidden");
 const waiting = (page) => card(page) && !page.el("sum-wait").classList.contains("hidden");
 const figures = (page) => card(page) && !waiting(page);
-const figs = (page) => ["length", "heard", "breaks", "alerts", "renewals"].map((k) => page.el("sum-" + k).textContent);
+// 整格藏着的（没有闪购记录的「闪购续开」）是 null
+const figs = (page) => ["length", "heard", "breaks", "alerts", "renewals"].map((k) =>
+  page.el("sum-fig-" + k).classList.contains("hidden") ? null : page.el("sum-" + k).textContent);
 function goLive(page, ts = NOW + 1, streamer = "luna_demo") {
   page.push({ type: "status", state: "connecting", detail: "" });
   page.push({ type: "config", room_url: ROOM, session_started_at: null });
@@ -89,9 +91,9 @@ const CASES = [
   ["零次、零个也照写", { breaks: 0, alerts: 0, flash: { has_rounds: true, rounds: 1, sold: 1, renewals: 0, products: [] } },
     ["1 小时 12 分钟", "96%", "0", "0", "0"]],
   ["不满一小时、没有闪购记录", { duration_sec: 1800, heard: { pct: 100 }, flash: { has_rounds: false } },
-    ["30 分钟", "100%", "7", "5", "—"]],
-  ["没有闪购记录、flash 里却带着续开 0（不是「0」，是「—」）", { flash: { has_rounds: false, renewals: 0 } },
-    ["1 小时 12 分钟", "96%", "7", "5", "—"]],
+    ["30 分钟", "100%", "7", "5", null]],
+  ["没有闪购记录、flash 里却带着续开 0（不是「0」，整格不出）", { flash: { has_rounds: false, renewals: 0 } },
+    ["1 小时 12 分钟", "96%", "7", "5", null]],
 ];
 for (const lang of ["zh", "en"]) {
   for (const [name, extra, zhFigs] of CASES) {
@@ -111,7 +113,7 @@ for (const lang of ["zh", "en"]) {
       assert.equal(card5[1], row[N.heard], "声音接收");
       assert.equal(card5[2], digits(row[N.breaks]), "中断（那一页带单位，卡片只写数）");
       assert.equal(card5[3], row[N.alerts], "违禁词报警");
-      if (card5[4] === "—") assert.equal(row[N.flash], undefined, "没有闪购记录：那一页没有这一行，卡片写「—」");
+      if (card5[4] === null) assert.equal(row[N.flash], undefined, "没有闪购记录：那一页没有这一行，卡片没有这一格");
       else assert.ok(row[N.flash].match(/\d+/g).includes(card5[4]), "闪购续开：那一页「续开 N 次」的 N");
       // 画着的数不被之后别的回包改
       page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap: recapOf("session-new", NOW + 2, { breaks: 99 }) });
@@ -150,7 +152,7 @@ test("换主播：换之前那段的摘要不用（换完才到、换之前就�
   const page = boot();
   goLive(page, NOW + 100);
   page.push({ type: "config", recap_summary: sum("session-a0", NOW + 101) });       // 换之前就到了（先存着的候选）
-  page.push({ type: "status", state: "connecting", detail: "正在切换到 @moda_demo…" });
+  page.push({ type: "status", state: "connecting", detail: "正在切换至 @moda_demo…" });
   page.push({ type: "config", room_url: ROOM2, session_started_at: null });
   page.push({ type: "session_break", ts: NOW + 400, streamer: "moda_demo" });
   page.push({ type: "config", recap_summary: sum("session-a", NOW + 102) });         // 换完才到
@@ -181,7 +183,7 @@ test("换主播以前那段的摘要：重连后 hello 又带来它，哪怕它�
   const page = boot();
   goLive(page, NOW + 100);
   page.push({ type: "config", recap_summary: sum("session-a", NOW + 101) });         // 换之前那段，换之前到的
-  page.push({ type: "status", state: "connecting", detail: "正在切换到 @moda_demo…" });
+  page.push({ type: "status", state: "connecting", detail: "正在切换至 @moda_demo…" });
   page.push({ type: "config", room_url: ROOM2, session_started_at: null });
   page.push({ type: "session_break", ts: NOW + 400, streamer: "moda_demo" });
   page.push({ type: "status", state: "live", detail: "" });
@@ -244,7 +246,7 @@ test("摘要比回首页先到（出错收尾）：存着，回首页的那一�
   page.push({ type: "config", recap_summary: sum("session-new", NOW + 2) });
   assert.equal(asks(page).length, 0, "还没回首页：不要");
   assert.equal(card(page), false);
-  page.push({ type: "status", state: "error", detail: "内部错误，已停止：x" });
+  page.push({ type: "status", state: "error", detail: "监听：已停止 · 内部错误\nx" });
   assert.deepEqual(asks(page), [{ type: "recap_get", id: "session-new" }]);
   assert.ok(waiting(page));
   page.push({ type: "config", recap_summary: sum("session-new", NOW + 2) });          // 同一条又广播一遍
@@ -494,7 +496,7 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "config", recap_summary: sum("session-new", NOW + 2, { complete: false }) });
     page.push({ type: "recap", asked: "session-new", list: [], recap: recapOf("session-new", NOW + 2, {
       complete: false, duration_sec: null, flash: { has_rounds: false } }) });
-    assert.deepEqual(figs(page), ["—", "96%", "7", "5", "—"]);
+    assert.deepEqual(figs(page), ["—", "96%", "7", "5", null]);
     assert.ok(page.el("sum-fig-length").classList.contains("missing"));
     assert.ok(page.el("sum-fig-renewals").classList.contains("missing"));
     assert.equal(page.el("sum-fig-breaks").classList.contains("missing"), false);

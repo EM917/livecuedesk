@@ -206,7 +206,7 @@ def test_the_hook_is_wired_to_the_real_status_broadcast(attention):
     async def ended():
         await p2.server.status("connecting", "")
         await p2.server.status("live", "")
-        await p2.server.status("ended", "上一场字幕在下方。")
+        await p2.server.status("ended", "")
     asyncio.run(ended())
     assert host2.calls == [] and len(attention) == 1
 
@@ -299,7 +299,7 @@ def test_the_real_model_download_progress_after_an_end_keeps_the_end_card(attent
     async def go():
         await p.server.status("live", "")
         await p.server.status("ended", "")
-        await p._provision_note("正在准备本地翻译模型（约 1.1 GB，只需这一次）…")
+        await p._provision_note("正在准备翻译模型…\n约 1.1 GB，仅需下载一次。")
         await p._provision_note("正在下载翻译模型… 40%")
     asyncio.run(go())
     assert [m["state"] for m in sent if m.get("type") == "status"] == ["live", "ended"]

@@ -15,7 +15,7 @@
      观众名、译文和弹幕 id；重译在途时停止或换主播，这一下记成 cancelled、进点它的那一场的文件
      （弹幕重译任务登记在本场，收尾时关审计之前取消；不再只计进 late_records）；
   9. 手机收不到 comment_redo，也发不出 retranslate_comment；
- 10. 译出来了也说一句（2026-10-26 起）：「已重译」或「重译结果和原来一样」，消息带 same。
+ 10. 译出来了也说一句（2026-10-26 起）：「已重译」或「已重译，结果相同」，消息带 same。
 
 2026-10-26 改了的断言：成功的那条 comment_redo 以前不带说明（shape 里是 ("redo", "ok", False)），
 现在带 text 和 same（("redo", "ok", True)）；第 8 节以前钉「审计一条都没多」，现在钉每次点击一条
@@ -144,7 +144,7 @@ def redos(sent):
 
 def shape(sent):
     """发给页面的消息，压成 (类型, 关键字段)，方便整串比对。comment_redo 压成 (redo, 状态, 有没有说明)：
-    成了的那条也有说明（「已重译」或「重译结果和原来一样」）。"""
+    成了的那条也有说明（「已重译」或「已重译，结果相同」）。"""
     out = []
     for m in sent:
         if m["type"] == "comment_redo":
@@ -264,9 +264,10 @@ def test_a_comment_haiku_did_not_translate_can_be_retranslated_with_sonnet(monke
     assert len(strong.posts) == 1
 
 
-def test_a_failed_retranslation_of_a_comment_that_never_had_a_translation_says_the_original_stays(
+def test_a_failed_retranslation_says_only_what_was_observed_with_or_without_a_translation(
         monkeypatch, tmp_path):
-    """原来就没有译文的弹幕，重译也没成：不能说「原来的译文没变」（它没有译文），说还是显示原文。"""
+    """原来就没有译文的弹幕，重译也没成：不能说「原来的译文没变」（它没有译文）。屏幕上是译文还是原文，
+    就在这行说明上面，两种都不另说。"""
     from tests.test_claude_translator import Resp, message
     wrapped, _inner, _s = subtitle_engine(monkeypatch)
     p = full_pipeline(monkeypatch, tmp_path, wrapped)
@@ -286,9 +287,8 @@ def test_a_failed_retranslation_of_a_comment_that_never_had_a_translation_says_t
 
     run(scenario())
     notes = {m["id"]: m["text"] for m in redos(p.server.sent) if m.get("text")}
-    assert notes["c0"].endswith("还是显示原文")
-    assert en(notes["c0"]).endswith("Still showing the original text.")
-    assert notes["c1"].endswith("原来的译文没变")               # 译出来过的：照旧
+    assert notes["c0"] == notes["c1"] == "重译失败\nClaude Sonnet 5.5 返回代码 500。"
+    assert en(notes["c0"]) == "Couldn’t retranslate\nClaude Sonnet 5.5 returned code 500."
     for text in notes.values():
         check_rule8(text)
 
@@ -391,9 +391,9 @@ def test_a_429_on_the_retranslation_instance_pauses_only_that_instance(monkeypat
     texts = [m["text"] for m in redos(sent) if "text" in m]
     assert len(texts) == 2
     for text in texts:
-        assert "代码 429" in text and "弹幕重译先停" in text
+        assert "代码 429" in text and text.startswith("重译失败，") and "秒后可重试" in text.split("\n")[0]
         check_rule8(text)
-    assert "paused for" in en(texts[1])
+    assert en(texts[1]).startswith("Couldn’t retranslate. Try again in ")
 
 
 # ---------------------------------------------------------------------------
@@ -454,7 +454,7 @@ def test_a_second_click_while_the_first_is_running_gets_a_note_and_one_request(m
     run(scenario())
     (note,) = [m for m in redos(sent) if "redo_state" not in m]
     assert note == {"type": "comment_redo", "id": "c0", "text": redo.note_busy()}     # 没有 redo_state：按钮不动
-    assert en(note["text"]) == "This comment is already being retranslated."
+    assert en(note["text"]) == "Retranslating…"
     check_rule8(note["text"])
     assert shape(sent) == [("redo", "pending", False), ("redo", None, True),
                            ("update", "ok", "新译文"), ("redo", "ok", True)]
@@ -499,8 +499,9 @@ def test_the_twenty_first_retranslation_within_a_minute_is_refused_with_a_note(m
     refusals = [m for m in redos(sent) if m.get("redo_state") == "failed"]
     assert len(refusals) == 1 and refusals[0]["id"] == "c20"
     text = refusals[0]["text"]
-    assert text == "弹幕重译每分钟最多 20 次，约 40 秒后可以再点"
-    assert en(text) == "At most 20 comments can be retranslated per minute. Try again in about 40 sec."
+    assert text == "40 秒后可重试\n弹幕重译每分钟最多 20 次。"
+    assert refusals[0]["tone"] == "warn"
+    assert en(text) == "Try again in 40 sec\nUp to 20 comments can be retranslated per minute."
     check_rule8(text)
 
 
@@ -551,9 +552,10 @@ def test_an_unknown_comment_id_gets_a_note_and_no_request(monkeypatch):
     assert strong.made == [] and strong.posts == []
     (msg,) = sent
     assert msg["type"] == "comment_redo" and msg["id"] == "nunca-vista" and msg["redo_state"] == "failed"
-    assert msg["text"] == "这条没存原文，不能重译。只存最近 200 条弹幕。"
-    assert en(msg["text"]) == ("No saved original for this comment, so it can’t be retranslated. Only the "
-                               "latest 200 comments are kept.")
+    assert msg["text"] == "无法重译：原文未保留\n仅保留最近 200 条弹幕的原文。"
+    assert msg["tone"] == "warn"
+    assert en(msg["text"]) == ("Can’t retranslate. Original not kept.\n"
+                               "Only the latest 200 comments are kept.")
     check_rule8(msg["text"])
 
 
@@ -618,9 +620,9 @@ def test_a_demo_comment_gets_its_own_note_under_any_engine_and_costs_nothing(mon
     assert strong.made == [] and strong.posts == []
     (msg,) = sent
     assert msg == {"type": "comment_redo", "id": "demo-c1", "redo_state": "failed",
-                   "text": redo.note_demo()}
-    assert msg["text"] == "演示弹幕不能重译。"
-    assert en(msg["text"]) == "Demo comments can’t be retranslated."
+                   "text": redo.note_demo(), "tone": ""}              # 圆点灰
+    assert msg["text"] == "演示弹幕不支持重译"
+    assert en(msg["text"]) == "Not available for demo comments"
     check_rule8(msg["text"])
 
 
@@ -701,9 +703,9 @@ def test_other_engines_never_retranslate_and_never_touch_the_local_strong_model(
     assert msg["redo_state"] == "failed" and msg["id"] == "c0"
     label = {"hymt2": "Local Hy-MT2 1.8B", "hymt2-7b": "Local Hy-MT2 7B", "gemma": "Local TranslateGemma",
              "google": "Google (free)", "deepl": "DeepL", "openai": "OpenAI-compatible API"}[name]
-    assert en(msg["text"]) == ("Retranslating comments needs Claude. The current engine is " + label
+    assert en(msg["text"]) == ("Can’t retranslate. Requires the Claude engine.\nCurrent engine: " + label
                                + ". Change it in Captions > Translation Engine.")
-    assert "弹幕重译要用 Claude" in msg["text"]
+    assert msg["text"].split("\n")[0] == "无法重译：需要 Claude 引擎" and msg["tone"] == "warn"
     check_rule8(msg["text"])
     assert not p.server.of("comment_update") or all(
         m["state"] != "ok" for m in p.server.of("comment_update"))
@@ -714,7 +716,7 @@ def test_with_no_translation_engine_the_note_says_so(monkeypatch):
     seed(ct, ("c0", SOURCE))
     run(ct.retranslate("c0"))
     (msg,) = sent
-    assert en(msg["text"]).endswith("The current engine is No translation. "
+    assert en(msg["text"]).endswith("Current engine: No translation. "
                                     "Change it in Captions > Translation Engine.")
 
 
@@ -768,9 +770,8 @@ def test_a_reply_that_is_not_a_translation_is_discarded_and_the_old_translation_
     assert shape(sent) == [("redo", "pending", False), ("redo", "failed", True)]
     assert not [m for m in sent if m["type"] == "comment_update"]       # 屏幕上的译文没动
     text = redos(sent)[-1]["text"]
-    assert text == "没重译成：结果不像译文，没采用，原来的译文没变"
-    assert en(text) == ("Couldn’t retranslate: the result didn’t look like a translation. "
-                        "The current translation is unchanged.")
+    assert text == "重译失败\n返回结果无效，未采用。"
+    assert en(text) == "Couldn’t retranslate\nThe result wasn’t a usable translation."
     check_rule8(text)
 
 
@@ -780,7 +781,7 @@ def test_a_reply_far_longer_than_a_short_comment_is_discarded_too(monkeypatch):
     seed(ct, ("c0", "Sii todo"))
     run(ct.retranslate("c0"))
     assert not [m for m in sent if m["type"] == "comment_update"]
-    assert "不像译文" in redos(sent)[-1]["text"]
+    assert redos(sent)[-1]["text"] == "重译失败\n返回结果无效，未采用。"
 
 
 # ---------------------------------------------------------------------------
@@ -803,36 +804,33 @@ def failure_of(monkeypatch, response):
 def test_a_refusal_is_reported_as_what_the_api_returned(monkeypatch):
     refusal = Resp(200, dict(message(stop="refusal"), stop_details={"type": "refusal", "category": "x"}))
     zh, english = failure_of(monkeypatch, refusal)
-    assert zh == "没重译成：Claude Sonnet 5.5 不肯翻这一条，原来的译文没变"
-    assert english == ("Couldn’t retranslate: Claude Sonnet 5.5 declined this one. The current translation "
-                       "is unchanged.")
+    assert zh == "重译失败\nClaude Sonnet 5.5 拒绝翻译本条。"
+    assert english == "Couldn’t retranslate\nClaude Sonnet 5.5 declined this one."
 
 
 def test_an_http_status_is_reported_as_is(monkeypatch):
     zh, english = failure_of(monkeypatch, Resp(500, {"error": {"type": "api_error"}}))
-    assert zh == "没重译成：Claude Sonnet 5.5 没给译文（代码 500），原来的译文没变"
-    assert english == ("Couldn’t retranslate: Claude Sonnet 5.5 returned no translation (code 500). "
-                       "The current translation is unchanged.")
+    assert zh == "重译失败\nClaude Sonnet 5.5 返回代码 500。"
+    assert english == "Couldn’t retranslate\nClaude Sonnet 5.5 returned code 500."
 
 
 def test_a_400_carries_the_apis_own_words_not_ours(monkeypatch):
     bad = Resp(400, {"error": {"type": "invalid_request_error", "message": "something is off."}})
     zh, english = failure_of(monkeypatch, bad)
-    assert "没给译文（代码 400，invalid_request_error: something is off）" in zh
-    assert "returned no translation (code 400, invalid_request_error: something is off)" in english
+    assert "返回代码 400（invalid_request_error: something is off）。" in zh
+    assert "returned code 400 (invalid_request_error: something is off)." in english
 
 
 def test_a_rejected_key_pauses_this_instance_and_says_for_how_long(monkeypatch):
     zh, english = failure_of(monkeypatch, Resp(401, {"error": {"type": "authentication_error"}}))
-    assert "没给译文（代码 401），弹幕重译先停 120 秒" in zh
-    assert "returned no translation (code 401). Comment retranslation is paused for 120 sec" in english
+    assert zh == "重译失败，120 秒后可重试\nClaude Sonnet 5.5 返回代码 401。"
+    assert english == "Couldn’t retranslate. Try again in 120 sec.\nClaude Sonnet 5.5 returned code 401."
 
 
 def test_an_empty_answer_is_reported_without_a_guess(monkeypatch):
     zh, english = failure_of(monkeypatch, Resp(200, message(text_block(""))))
-    assert zh == "没重译成：没拿到译文，原来的译文没变"
-    assert english == ("Couldn’t retranslate: no translation came back. "
-                       "The current translation is unchanged.")
+    assert zh == "重译失败\n未收到译文。"
+    assert english == "Couldn’t retranslate\nNo translation came back."
 
 
 def test_an_old_status_is_not_blamed_on_this_attempt(monkeypatch):
@@ -855,7 +853,7 @@ def test_an_old_status_is_not_blamed_on_this_attempt(monkeypatch):
     run(scenario())
     first, second = [m["text"] for m in redos(sent) if "text" in m]
     assert "代码 500" in first
-    assert "代码" not in second and "没拿到译文" in second
+    assert "代码" not in second and "未收到译文" in second
 
 
 def test_no_key_means_a_note_pointing_at_the_settings_row(monkeypatch, capsys):
@@ -869,8 +867,9 @@ def test_no_key_means_a_note_pointing_at_the_settings_row(monkeypatch, capsys):
     run(ct.retranslate("c0"))
     (msg,) = sent
     assert msg["redo_state"] == "failed"
-    assert msg["text"] == "没有可用的 Claude 密钥，弹幕不能重译。在「字幕 > 翻译引擎」里填。"
-    assert en(msg["text"]) == ("No Claude API key is available, so comments can’t be retranslated. "
+    assert msg["text"] == "无法重译：未配置 Claude 密钥\n在「字幕 > 翻译引擎」中填写。"
+    assert msg["tone"] == "warn"
+    assert en(msg["text"]) == ("Can’t retranslate. No Claude API key.\n"
                                "Enter one in Captions > Translation Engine.")
     check_rule8(msg["text"])
     assert "弹幕重译没能建起 Claude 实例" in capsys.readouterr().out
@@ -1262,7 +1261,7 @@ def test_the_retranslation_instance_is_not_wrapped_in_the_repeat_cache(monkeypat
 
 
 # ---------------------------------------------------------------------------
-# 10. 成了也说一句：「已重译」或「重译结果和原来一样」（R1，2026-10-26 用户要的）
+# 10. 成了也说一句：「已重译」或「已重译，结果相同」（R1，2026-10-26 用户要的）
 # ---------------------------------------------------------------------------
 
 def oks(sent):
@@ -1285,11 +1284,11 @@ def test_a_successful_retranslation_says_so_and_whether_the_translation_changed(
 
     run(scenario())
     got = [(m["same"], m["text"]) for m in oks(sent)]
-    assert got == [(False, "已重译"), (True, "重译结果和原来一样"), (True, "重译结果和原来一样"),
+    assert got == [(False, "已重译"), (True, "已重译，结果相同"), (True, "已重译，结果相同"),
                    (False, "已重译")]
     assert [en(text) for _same, text in got] == [
-        "Retranslated", "The retranslation is the same as before.",
-        "The retranslation is the same as before.", "Retranslated"]
+        "Retranslated", "Retranslated, same result",
+        "Retranslated, same result", "Retranslated"]
     for _same, text in got:
         check_rule8(text)
     # 和原来一样也照发 comment_update（留存、手机、字幕记录照旧），说明跟在它后面
@@ -1346,7 +1345,7 @@ def test_the_comparison_uses_what_the_batch_translation_put_on_screen(monkeypatc
 
     run(scenario())
     (ok,) = oks(p.server.sent)
-    assert ok["same"] is True and en(ok["text"]) == "The retranslation is the same as before."
+    assert ok["same"] is True and en(ok["text"]) == "Retranslated, same result"
 
 
 def test_a_batch_that_timed_out_takes_its_translations_back_from_the_ledger(monkeypatch):
@@ -1375,7 +1374,8 @@ def test_a_batch_that_timed_out_takes_its_translations_back_from_the_ledger(monk
     run(scenario())
     assert [m["state"] for m in sent if m["type"] == "comment_update"][0] == "failed"
     failed = [m for m in redos(sent) if m.get("redo_state") == "failed"]
-    assert failed[0]["text"].endswith("还是显示原文")
+    assert failed[0]["text"] == "重译失败\nClaude Sonnet 5.5 返回代码 500。"
+    assert failed[0]["tone"] == "fail"
     (ok,) = oks(sent)
     assert (ok["same"], ok["text"]) == (False, "已重译")
 

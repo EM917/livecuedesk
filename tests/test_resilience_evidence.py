@@ -22,7 +22,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import alert_notify, selfcheck, settings, window_attention, window_close
+from app import alert_notify, i18n, selfcheck, settings, window_attention, window_close
 from app import audit as audit_mod
 from app import pipeline as pipeline_mod
 from app.audit import AuditLog, clean_error
@@ -476,12 +476,11 @@ def test_a_write_failure_on_another_thread_raises_one_banner_and_recovery_replac
     assert hooked
     assert len(immediate) == 1 and immediate[0]["level"] == "error"
     assert len(failing) == 1 and failing[0]["level"] == "error"
-    assert "审计日志写不进去" in failing[0]["text"] and "No space" in failing[0]["text"]
+    assert failing[0]["text"].split("\n")[0] == "审计日志：写入失败，部分记录将丢失" and "No space" in failing[0]["text"]
     assert_plain(failing[0]["text"])
     all_msgs = p.server.incidents("session:audit-write")
     assert len(all_msgs) == 2
-    assert all_msgs[1]["level"] == "warn" and "已恢复写入" in all_msgs[1]["text"]
-    assert "20 条记录没有留下" in all_msgs[1]["text"]
+    assert all_msgs[1]["level"] == "warn" and all_msgs[1]["text"].split("\n")[0] == "审计日志：已恢复 · 缺失 20 条记录"
     assert_plain(all_msgs[1]["text"])
     p.audit.close()
 
@@ -578,11 +577,15 @@ def test_unwritable_logs_is_a_selfcheck_failure_with_a_fix(monkeypatch, tmp_path
     monkeypatch.setattr(audit_mod, "LOG_DIR", blocker / "logs")
     c = asyncio.run(selfcheck.check_audit())
     assert c["level"] == selfcheck.FAIL
-    assert "写不进去" in c["detail"] and "有没有漏报事后查不了" in c["detail"] and c["fix"]
+    assert "写不进去" in c["detail"] and "有没有漏报事后查不了" in c["detail"]
+    assert c["state"] == "无法写入" and "sudo chown" in c["more"]
 
 
 def test_audit_fix_lines():
-    assert "受控文件夹访问" in selfcheck._audit_fix(True)
+    windows = selfcheck._audit_fix(True)
+    assert i18n.render(windows, i18n.ZH) == "将程序文件夹移出「文档」和「桌面」，或在「受控文件夹访问」中允许 python。"
+    assert i18n.render(windows, i18n.EN) == (
+        "Move the app folder out of Documents and Desktop, or allow python in Controlled folder access.")
     assert selfcheck._audit_fix(False).startswith('sudo chown -R "$(whoami)" ')
 
 
@@ -601,7 +604,7 @@ def test_a_session_without_an_audit_file_shows_a_red_banner(monkeypatch, tmp_pat
         return banner
 
     banner = run(go())
-    assert banner["level"] == "error" and "不会留下任何证据" in banner["text"]
+    assert banner["level"] == "error" and banner["text"].split("\n")[0] == "审计日志：无法创建 · 本场报警不留记录"
     assert_plain(banner["text"])
     assert "session:audit-open" not in server.config["incidents"]
 
@@ -854,7 +857,7 @@ def test_the_corrupt_settings_banner_shows_once_and_goes_after_an_engine_is_chos
 
     shown = run(go())
     assert shown["level"] == "warn" and "settings.json.corrupt-" in shown["text"]
-    assert "重新填写" in shown["text"]
+    assert shown["text"].startswith("设置文件损坏，需要重新配置\n重新选择翻译引擎并填写密钥。\n")
     assert_plain(shown["text"])
     assert [m["level"] for m in p.server.incidents("settings-corrupt")] == ["warn", "clear"]
 

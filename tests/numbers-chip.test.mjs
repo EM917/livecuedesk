@@ -14,9 +14,9 @@ import { loadDesktop, hello, caption } from "./desktop-page.mjs";
 
 const read = (name) => readFileSync(new URL("../web/" + name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const TEXT = {
-  zh: { chip: "数字可能不对，看原文", title: "原文和译文里的数字看起来对不上。译文没有改动。" },
-  en: { chip: "Numbers may not match · check the original",
-        title: "The numbers in the original and the translation don’t seem to match. The translation is shown as is." },
+  zh: { chip: "数字存疑", title: "原文与译文中的数字不一致，译文未改动。" },
+  en: { chip: "Check numbers",
+        title: "Numbers in the original and the translation differ. The translation is unchanged." },
 };
 
 function pure(lang, msgs) {
@@ -117,7 +117,7 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样子和「语音识别不确定」一样：琥珀色的圆灯加字；大字幕那一行里有它的位置", () => {
+test("样子和「识别存疑」一样：琥珀色的圆灯加字；大字幕那一行里有它的位置", () => {
   const css = read("style.css");
   assert.match(css, /\.cap \.asr-chip, \.cap \.num-chip \{[^}]*color: var\(--attention\)/);
   assert.match(css, /\.live-state\.live-asr, \.live-state\.live-num \{[^}]*color: var\(--attention\)/);

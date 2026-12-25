@@ -165,7 +165,7 @@ def _room(streamer):
 
 
 def _clean_checks():
-    """全绿的自检：名字查 selfcheck.NAMES，词表 / 浏览器登录态 / 磁盘三行调真的检查函数。"""
+    """全绿的自检：名字查 selfcheck.NAMES，词表 / 浏览器登录 / 磁盘三行调真的检查函数。"""
     names, ok = selfcheck.NAMES, selfcheck.OK
     detector = SimpleNamespace(enabled=True, count=53, effective_count=53, load_warnings=[],
                                source_path="banned_terms.txt")
@@ -550,13 +550,13 @@ AUTONYMS = {"中文"}
 # 文字也必须是这四个字，不按 class 整类放行
 AUTONYM_IDS = {"lang-head-zh": "界面语言"}
 HOME_MAX_SCROLL = 48     # 首页最多滚这么多 CSS 像素（.start-panel 顶上的空白最多 72px，滚掉的只是空白）
-STARTING = {"等待连接…", "Starting…", "连接中…", "Connecting…"}
+STARTING = {"启动中", "Starting…", "连接中", "Connecting…"}
 # 没有已播时长时状态词后面直接接空格和 @主播名（图里不放时长：它每秒在变，两次出的图就不逐字节相同了）
 STATUS_LIVE = {"en": "Live @", "zh": "直播中 @"}
 STATUS_IDLE = {"en": "Ready", "zh": "待机"}
 # 首页的模块卡片，从左到右：字幕、弹幕留意、违禁词报警、闪购、手机同看（按钮 id）；取景框右上角自检全绿的那句
 HOME_TILES = ["engine-head", "guard-head", "watch-head", "flash-tile", "share-tile"]
-VERDICT_OK = {"en": "All passed", "zh": "全部通过"}
+VERDICT_OK = {"en": "No issues", "zh": "全部正常"}
 
 
 def _autonym(v):

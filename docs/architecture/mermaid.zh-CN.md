@@ -34,7 +34,7 @@ flowchart TD
     FF --> VAD["能量 VAD 切段（2.5–9 秒）"]
     VAD --> AQ["音频队列<br/>上限 60 秒"]
     AQ --> ASR["Whisper 语音识别<br/>MLX GPU / faster-whisper<br/>置信度过滤 + 幻觉丢弃"]
-    GL["领域词表<br/>全局 · 本场品牌 · 主播"] -.->|"识别热词"| ASR
+    GL["商品词表<br/>全局 · 本场品牌 · 主播"] -.->|"识别热词"| ASR
     ASR -->|"原文字幕，不等翻译"| SRV["CaptionServer"]
     ASR --> TQ["翻译队列<br/>最多 4 句，满则丢最旧"]
     TQ --> TR["翻译引擎<br/>Hy-MT2 1.8B / 7B（本地）/ TranslateGemma / DeepL / Google / Claude / OpenAI / 关闭"]

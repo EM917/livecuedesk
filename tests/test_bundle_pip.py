@@ -158,7 +158,7 @@ def test_manual_pip_commands_inside_the_shell_name_the_venv_python(monkeypatch, 
     monkeypatch.setattr(updater_mod, "_on_windows", lambda: True)
     assert '& "{}" -m pip install -r requirements.txt'.format(in_shell) in Updater(server=None)._manual_command(
         pip=True)
-    fix = str(selfcheck._pip_command("TikTokLive", upgrade=True))
+    fix = str(selfcheck._pip_line("TikTokLive", upgrade=True))
     assert '"{}" -m pip install -U "TikTokLive"'.format(in_shell) in fix
     assert all(shell_python not in cmd for cmd in (update, fix))
 
@@ -206,4 +206,4 @@ def test_outside_the_shell_every_pip_command_still_uses_sys_executable(monkeypat
     monkeypatch.setattr(updater_mod, "_on_windows", lambda: True)
     assert '& "/opt/py/bin/python3" -m pip install -r requirements.txt' in Updater(server=None)._manual_command(
         pip=True)
-    assert '"/opt/py/bin/python3" -m pip install -U "TikTokLive"' in str(selfcheck._pip_command("TikTokLive"))
+    assert '"/opt/py/bin/python3" -m pip install -U "TikTokLive"' in str(selfcheck._pip_line("TikTokLive"))

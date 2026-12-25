@@ -28,28 +28,28 @@ test("已经有字幕卡片：画分隔线", () => {
 
 // ---- sessionDividerText：时间 + 主播名 ----
 
-test("带主播名：时间 + 「以下为 @主播」", () => {
+test("带主播名：时间 · @主播", () => {
   // 本地时间刻意选个三个字段都是个位数的时刻，同时验证补零
   const d = new Date(2024, 0, 1, 3, 4, 5);
   const ts = d.getTime() / 1000;
   assert.equal(sessionDividerText({ ts: ts, streamer: "brisafakeperson" }),
-    "── 03:04:05 以下为 @brisafakeperson ──");
+    "── 03:04:05 · @brisafakeperson ──");
 });
 
 test("主播名取不到（空串）：通用文案，不编造身份", () => {
   const d = new Date(2024, 5, 15, 23, 59, 0);
   const ts = d.getTime() / 1000;
   assert.equal(sessionDividerText({ ts: ts, streamer: "" }),
-    "── 23:59:00 以下为新的一场 ──");
+    "── 23:59:00 · 新场次 ──");
 });
 
 test("msg 缺失/streamer 缺失字段：不抛异常，落到通用文案", () => {
-  assert.match(sessionDividerText({}), /^── \d\d:\d\d:\d\d 以下为新的一场 ──$/);
-  assert.match(sessionDividerText(undefined), /^── \d\d:\d\d:\d\d 以下为新的一场 ──$/);
+  assert.match(sessionDividerText({}), /^── \d\d:\d\d:\d\d · 新场次 ──$/);
+  assert.match(sessionDividerText(undefined), /^── \d\d:\d\d:\d\d · 新场次 ──$/);
 });
 
 // ---- 弹幕栏里的分隔线：重连回放之后还在原来的位置（专家审查 F1）----
-// 补核实测：实时顺序是「c1 c2 c3 线 c4 c5」，重连后变成「线 c1…c5」，上一位主播的弹幕被标成「以下为 @新主播」。
+// 补核实测：实时顺序是「c1 c2 c3 线 c4 c5」，重连后变成「线 c1…c5」，上一位主播的弹幕被标成「· @新主播」。
 // 服务端的回放顺序是先字幕（分隔线夹在中间）、最后弹幕（app/server.py replay_messages）；页面在 node:vm 里
 // 真跑（tests/desktop-page.mjs），按这个顺序推消息。弹幕的 ts 是本机收到的时间，和分隔线同一个钟
 

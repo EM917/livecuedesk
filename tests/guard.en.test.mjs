@@ -174,7 +174,7 @@ test("没经过模型复核的条数", () => {
 });
 
 // 以前这里还钉状态胶囊 #guard-state 的 label / title。胶囊已经不露出（style.css `#guard-state { display: none !important; }`），
-// label / title 只给藏着的胶囊用；看得见的是弹幕格标题行的状态字 #comment-head-state（app.js paintCommentHead / guardHeadText）：
+// label / title 只给藏着的胶囊用；看得见的是弹幕格标题行的状态字 #comment-head-state（app.js paintCommentHead）：
 // 评论流连上、格子展开时写「Connected · 留意方式」（guard.js guardStateHead 的短句），
 // title 是同一句，有原因的另起一行接着写。tone 只给胶囊用、页面上还没有看得见的落点，断言先留着。中文在 guard.test.mjs
 test("状态（弹幕格标题行）和设置行摘要", () => {

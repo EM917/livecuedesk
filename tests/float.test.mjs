@@ -28,15 +28,15 @@ const F = require("../web/float.js");
 const TEXT = {
   zh: {
     waiting: "等待字幕", connecting: "连接中", translating: "翻译中",
-    failed: "翻译失败", refused: "未翻译（接口拒答）", notTranslation: "未翻译（结果不像译文）",
+    failed: "翻译失败", refused: "接口拒答", notTranslation: "译文无效",
     dropped: "翻译已跳过", callPill: "疑似号召举报或不买", noQuestionMark: "短句，无问号",
     lagRe: /^3\d 秒前$/,
     endedTitle: "直播已结束", errorTitle: "监听已停止", endNote: "详情见主窗口", goMain: "回到主窗口",
   },
   en: {
     waiting: "Waiting for captions…", connecting: "Connecting…", translating: "Translating…",
-    failed: "Translation failed", refused: "Not translated (API refusal)",
-    notTranslation: "Not translated (the result didn’t look like a translation)",
+    failed: "Translation failed", refused: "Refused by API",
+    notTranslation: "Invalid translation",
     dropped: "Translation skipped", callPill: "Possible call to report or not buy",
     noQuestionMark: "Short, no question mark", lagRe: /^3\d sec ago$/,
     endedTitle: "Stream ended", errorTitle: "Monitoring stopped", endNote: "See the main window for details.",
@@ -127,8 +127,8 @@ test("待译停留：不用翻译的（skipped）、回放来的直接上；换�
 test("字幕：每一种没译成的结局都留着原文，角标和中控页同一句", () => {
   const endings = [
     [{ translate_state: "failed" }, "翻译失败", true],
-    [{ translate_state: "failed", refused: true }, "未翻译（接口拒答）", true],
-    [{ translate_state: "failed", not_translation: true }, "未翻译（结果不像译文）", true],
+    [{ translate_state: "failed", refused: true }, "接口拒答", true],
+    [{ translate_state: "failed", not_translation: true }, "译文无效", true],
     [{ translate_state: "dropped" }, "翻译已跳过", false],
   ];
   for (const [update, chip, fail] of endings) {
@@ -301,7 +301,7 @@ test("结束卡片：只有 ended / error 才有；标题只写状态，说明�
   }
   F.floatReduce(s, { type: "status", state: "ended", detail: "上一场字幕在下方。" });
   assert.deepEqual(F.floatEndView(s), { state: "ended", title: "直播已结束", note: "详情见主窗口" });
-  F.floatReduce(s, { type: "status", state: "error", detail: "内部错误，已停止：boom" });
+  F.floatReduce(s, { type: "status", state: "error", detail: "监听：已停止 · 内部错误\nboom" });
   assert.deepEqual(F.floatEndView(s), { state: "error", title: "监听已停止", note: "详情见主窗口" });
   // detail 不转述（主窗口的横幅里才有）：卡片上的字不随它变
   F.floatReduce(s, { type: "status", state: "error", detail: "别的原文" });
@@ -779,7 +779,7 @@ test("float.html 只载入四个脚本，顺序对，每个都带 ?v=；样式�
 test("角标在字幕上面：字幕区从下面裁，状态行永远裁不到；裁了有渐隐", () => {
   // 假 DOM 没有版面，G10 的无头 Chrome 只在 CI 上跑：这里静态钉住结构和样式规则。
   // 以前角标排在译文、原文后面，字号调大或一段长西语没译成时，max-height 62% + overflow:hidden
-  // 把「未翻译（接口拒答）」和句子结尾一起从底部裁掉，看上去像程序没在翻译
+  // 把「接口拒答」和句子结尾一起从底部裁掉，看上去像程序没在翻译
   const html = readFileSync(new URL("../web/float.html", import.meta.url), "utf8").replace(/<!--[\s\S]*?-->/g, "");
   const section = /<section id="f-caption"[\s\S]*?<\/section>/.exec(html)[0];
   const at = (id) => section.indexOf('id="' + id + '"');

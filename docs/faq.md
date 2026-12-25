@@ -4,9 +4,8 @@
 
 *An entry that sends you to a README section by name, such as "Disk Space", now means [hardware.md](hardware.md#disk-space).*
 
-**A Startup Check row is failing.** Each row says what to do directly
-beneath it (on some rows you click a button such as How to Fix to see the
-steps), and a failing check also stays in a banner at the top of
+**A Startup Check row shows an issue.** Click the arrow at the end of the row
+(or its Allow or Add button) to see what to do. A failing check also stays in a banner at the top of
 the window, idle or live, until a later check passes. The most frequent causes
 are an empty `banned_terms.txt` (no alerts can be raised at all) and an
 incompletely downloaded noise-reduction model (delete `models/bd.rnnn` and
@@ -50,8 +49,8 @@ browser can be pinned with `--cookies-browser safari`, or cookies supplied via
 `"cookies_browser_only": "safari"` in `settings.json`; an explicit
 `--cookies-browser` takes precedence over it.
 
-<a id="browser-login"></a>**The Browser Login row of the Startup Check says macOS hasn’t given the app access.** Click
-How to Fix on that row to see the steps. macOS does
+<a id="browser-login"></a>**The Browser Login row of the Startup Check says No access.** Click
+Allow on that row to see the steps. macOS does
 not let other apps read a browser's data directory unless the reading app has
 Full Disk Access. The entry to add is **not** this .app: the app is a launcher
 script that hands over to a Python interpreter, and macOS records the permission
@@ -59,13 +58,13 @@ against the interpreter file's path (measured 2026-09-17 on macOS 27: the TCC
 log shows `identifier_type=Path` with a `python3.x` path and never mentions the
 bundle). The notice at the top of the window after you click Start, the error
 message, and this row (when no browser has a TikTok sign-in) print the exact
-path(s) for your machine. Three steps: 1. click Open Full Disk Access
+path(s) for your machine. Three steps: 1. click Open System
 Settings, which opens System Settings → Privacy & Security → Full Disk Access;
 2. click Show Python in Finder, drag the selected file into the list, and
 switch the new entry on, once for each path shown (the list shows the entry as
 `python3.x`, not under the app's name); 3. press ⌘Q to quit the app completely
 and reopen it. The two buttons sit next to steps 1 and 2 on the notice (click
-How to Fix) and on this row, on a Mac only. They run `open` on the Full
+Allow) and on this row, on a Mac only. They run `open` on the Full
 Disk Access page and `open -R` on the interpreter path shown, nothing else: the
 app never changes the setting itself. Only if you start the app from a terminal
 (for example with Start.command), click Show Terminal in Finder and drag
@@ -89,8 +88,7 @@ upgrading a different Python (for example Homebrew pulling in a newer
 `python@3.x` as a dependency) does not change the path. It changes when that
 Python itself is upgraded, moved or removed, or when the environment is
 rebuilt; the row then shows the new one. With an unchanged path, the entry can
-also be in the list with its switch on while the row still says macOS hasn’t
-given the app access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
+also be in the list with its switch on while the row still says No access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
 interpreter, not just this app: any script run with that Python can read
 protected data on this computer, such as Mail, Messages and Safari data. When
 you no longer need the TikTok sign-in from your browser, switch the entry off in
@@ -104,7 +102,7 @@ of these codes in the audit log: `blocked_by_system`, `no_browser_data`,
 not come out of decryption; start again and, if a Keychain dialog asks for
 "Chrome Safe Storage", enter the Mac login password and choose Always Allow.
 
-<a id="code-4003110"></a>**"TikTok didn't provide a stream URL for this live stream (code 4003110)."**
+<a id="code-4003110"></a>**"TikTok didn't provide a stream URL" (code 4003110 in the details).**
 That code is TikTok's generic refusal; the response carries no reason, and the
 app does not invent one. The app retries up to three times, each lookup taking
 about 40 seconds, and the page says which attempt is running. Meanwhile, open
@@ -131,7 +129,7 @@ two weeks.
 **The first start appears stuck downloading the recognition model.** The model
 is being retrieved from Hugging Face (large-v3 is approximately 3 GB). Progress
 is displayed on the page and this occurs only once. To avoid the wait during a
-live stream, download it beforehand: click Download Now below the input field on
+live stream, download it beforehand: click Download below the input field on
 the home page (the same button is on the Speech Recognition row in Records and System →
 Startup Check). The button appears only while the model is missing and is
 unavailable while connecting or live.
@@ -176,13 +174,13 @@ stream URL fails six times in a row. A pasted stream URL stops after two
 connection attempts in a row with no audio. The status line counts the
 interruptions in this session ("interruption 7 this session").
 
-Two notices say how much was heard. "No stream audio for N min" appears after
-2 minutes without stream audio and goes away with the first audio. "Only N% of
-stream audio arrived in the last 5 min" appears when less than 70% arrived,
-and goes away above 85%; a small "Last 5 min: N% received" badge under the
+Two notices say how much was heard. "Stream audio: Nothing received for
+N min" appears after 2 minutes without stream audio and goes away with the first
+audio. "Stream audio: N% received" appears when less than 70% of the last 5 minutes arrived,
+and goes away above 85%; a small "Stream audio N%" badge under the
 large caption shows the same number. Audio that only arrives late, when the
 app closes a stalled connection, is still transcribed and checked for banned
-terms; it doesn't count as received in real time, and the notices say how much
+terms; it doesn't count as received in real time, and Details in the notices says how much
 of it was checked. Details: [Keeping the stream](fault-tolerance.md#keeping-the-stream).
 
 To go back to the previous reconnect rules for one run (look up the stream URL
@@ -219,7 +217,7 @@ said; English segments are translated into Spanish.
 **Switching to another streamer during a session.** Click **Switch Streamer**
 in the top bar, paste the new live link or @username, or pick one from Recent
 Streams (the current streamer is marked and can't be picked), and choose the
-brand. The button then reads **Click Again to Switch to @name**; click it
+brand. The button then reads **Confirm Switch to @name**; click it
 within 6 seconds to confirm. The current session stops and a new one starts
 with the same spoken language, re-reading the glossaries and the banned-term
 list. Neither streamer has captions until the new one starts speaking, and a
@@ -227,8 +225,8 @@ divider in the caption history marks the change. **Stop**, by contrast, ends
 monitoring and returns to the home page.
 
 **Recognition cannot keep pace with the stream.** Use a smaller model
-(`--model small`) or `--beam 1`. On Apple Silicon, confirm the Startup Check
-reports the `mlx` backend rather than `ct2` — the CPU path runs at
+(`--model small`) or `--beam 1`. On Apple Silicon, confirm the Speech
+Recognition row of the Startup Check shows `mlx-whisper`, not `faster-whisper` — the CPU path runs at
 approximately real time and accumulates backlog.
 
 **Performance is poor on a Mac with 8 GB of RAM.** Apple Silicon defaults to
@@ -296,7 +294,7 @@ clip is saved, but it never gets the badge; `relabel` is only recorded). The thr
 recognition failure; no flag doesn't mean recognition was right. Banned-term matching still
 runs first on the raw recognized text and uses none of this. With `"asr_uncertain_chip": true`
 in `settings.json` (off by default; read when a session starts), captions whose segment hit one
-of the first four rules get a "Recognition unclear · check the original" badge on the caption
+of the first four rules get a "Recognition unclear" badge on the caption
 card and under the large caption; hover it to see what was observed. The text itself is never
 changed, the translation engine is not told anything, and the badge never appears on alerts, the
 phone page or the Floating Window. To switch off the risk flags, the audio clips and the badge

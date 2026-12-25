@@ -20,7 +20,7 @@ def test_denoise_reports_fail_when_model_is_corrupt(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "_arnndn_probe", lambda path: False)
     c = run(selfcheck.check_denoise(SimpleNamespace(denoise="auto")))
     assert c["level"] == "fail"
-    assert c["fix"]                      # 必须给出怎么修
+    assert c["more"]                     # 必须给出怎么修
 
 
 def test_denoise_off_by_choice_is_not_a_failure(tmp_path, monkeypatch):
@@ -85,7 +85,7 @@ def test_ffmpeg_that_cannot_execute_is_a_failure(monkeypatch):
     monkeypatch.setattr(selfcheck, "_ffmpeg_runs", lambda exe: False)
     c = run(selfcheck.check_ffmpeg())
     assert c["level"] == "fail"
-    assert c["fix"]
+    assert c["more"]
 
 
 def test_model_cache_does_not_confuse_turbo_with_large_v3(tmp_path, monkeypatch):
@@ -162,7 +162,7 @@ def test_apple_silicon_on_the_cpu_backend_is_flagged(monkeypatch):
                                                device="auto")))
     assert c["level"] == "warn"
     assert "没用上这台 Mac 的 GPU" in c["detail"] and "慢一倍多" in c["detail"]
-    assert c["fix"]
+    assert c["more"]
 
 
 def test_apple_silicon_on_mlx_is_not_flagged(monkeypatch):
@@ -193,7 +193,7 @@ def test_disk_check_uses_the_documented_requirement(monkeypatch):
     c = run(selfcheck.check_disk())
     assert c["level"] == "warn"
     assert str(selfcheck.INSTALL_NEED_GB) in c["detail"]
-    assert c["fix"]
+    assert c["state"] == "剩余 4.0 GB" and c["more"].startswith("完整安装约需 {} GB".format(selfcheck.INSTALL_NEED_GB))
 
     monkeypatch.setattr(_sh, "disk_usage", lambda p: Usage(0, 0, 1 * 1024 ** 3))
     assert run(selfcheck.check_disk())["level"] == "fail"

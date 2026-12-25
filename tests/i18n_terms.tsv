@@ -25,52 +25,52 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 连接中	Connecting…		进行中的状态用单字符省略号 …
 直播中	Live	Streaming | On Air	首页状态胶囊的用词
 直播已结束	Stream ended	Finished	说 TikTok 那边的直播结束，不等于一场结束
-出错了	Error	Something went wrong	胶囊里只放一个词，细节看横幅
-与本地服务断开	lost connection to the local service	backend	用户能理解的层级只到 local service
-没有延迟	On time	No delay | In sync	识别没在落后时的绿字，句首大写
-落后 N 秒	{n} sec behind	lagging {n} sec	sec 是缩写，单复数同形
+出错	Error	Something went wrong	胶囊里只放一个词，细节看横幅
+程序未连接	App not connected	backend	页面和程序断开；后面接这一下没做成什么
+无延迟	On time	No delay | In sync	识别没在落后时的绿字，句首大写
+延迟 N 秒	{n} sec behind	lagging {n} sec	sec 是缩写，单复数同形
 另有 N 条	{n} more	others	状态行收着时，第一条以外还有几条提示
-开启 · 词表 N 条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
+已开启 · N 个词条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
 N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
-还没有报警	No alerts yet.	Nothing yet	报警面板空着时那一句
-报警关着，命中只记下来。	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
-评论流已连接 · 仅规则	Connected · Rules only		弹幕那一格展开时的标题行
-评论流已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
+暂无报警	No alerts	Nothing yet	报警那一格开着、还没有命中时
+报警已关闭，命中仅记录	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
+已连接 · 仅规则	Connected · Rules only		弹幕那一格展开时的标题行
+已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
 N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
-评论流状态 · 新 N 条	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
+评论流状态 · N 条新弹幕	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
 N 人观看	{n} watching		状态条手机小格；没人看写 On，关着写 Off
 进行中 N	{n} ongoing		状态条闪购小格上的字
 已停止 N	{n} stopped		同上，闪购小格的另一半
 运行中 · 进行中 N	Running · {n} ongoing		闪购那一格平静时的标题行
 翻译中	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
 直播中 · 01:12:45	Live · {hh:mm:ss}	Elapsed | Live for 1h 12m	状态条上的已播时长，等宽数字
-再点停止	Stop?	Click Again to Stop | Confirm Stop	停止按钮的二次确认态；状态条只留了平时的宽度
-违禁词「{词}」：	Banned term “{term}”:	Banned word	状态行里精确命中的标题；英文用弯双引号
-标为已看	Mark as Seen	Got It	只撤状态行那一条，报警格里的不删
-新 N 条 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	new alerts	窗口窄于 860 时状态行的汇总写法
+确认停止	Stop?	Click Again to Stop | Confirm Stop	停止按钮的二次确认态；状态条只留了平时的宽度
+违禁词「{词}」	Banned term “{term}”	Banned word	状态行里精确命中的标题；英文用弯双引号
+标为已读	Mark as Read	Got It	只撤状态行那一条，报警格里的不删
+N 条新报警 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	new alerts	窗口窄于 860 时状态行的汇总写法
 持有链接即可查看，请勿转发	Anyone with the link can view. Don’t share it.		同看面板链接下面的安全提醒，有链接就一直在
 上一场 ·	Previous Session ·	Last stream · | Previous ·	状态行里换主播以前那一场的前缀
 停止闪购	Stop Flash Sale		闪购那一格里停止按钮上的字，写全
 记录与系统	Records and System		首页一组列表的标题，原来的设置分组
 译成 {语言}	Captions in {language}	Translating to	首页字幕卡片的第二行
 备用引擎	Fallback	Fell back | Downgraded	首页字幕卡片的黄色状态字
-等模型 · {引擎名}	Waiting for model · {engine}		选了本地引擎、模型没下好、先用别的引擎时
+{引擎名} · 本地模型未下载	{engine} · Local model not downloaded	Waiting for model	选了本地引擎、模型没下好、先用别的引擎时
 仅规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
 停止时提醒：已开启	Notify when stopped: On	Notices on	首页闪购卡片第二行；整句各一条，不拼
 停止时提醒：已关闭	Notify when stopped: Off		同上
 已开启 · N 人观看	On · {n} watching	On · {n} viewers	首页手机同看卡片的状态字
 仅可查看	View only	Watch only	首页手机同看卡片的小字；手机不能操作本程序
-全部通过	All passed		首页自检结论；也是自检行的总结
+全部正常	No issues	All passed	首页自检结论；也是自检行的总结
 N 项提醒	{n} warnings		单数写 1 warning
-N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t working
+N 项异常	{n} issues		单数写 1 issue；没配词表也算，所以不写不可用
 最近一场	Latest Session	Last Stream | Last Session	首页播完的小结卡片标题；Latest 不会被读成最后一条
 时长	Length	Duration | Alerts raised	小结卡片上的数的名字
 声音接收	Audio received	Captions heard	同上
 闪购续开	Flash Sale renewals	Flash restarts	小结卡片第五个数的名字
-正在整理这一场的概况…	Putting the summary together…	Summarizing…	小结卡片在等回顾时；summary 只用在这一句
-打开字幕记录	Open Transcript	View Transcript	小结卡片右上角的文字按钮
+整理中	Preparing summary…	Summarizing… | Putting the summary together…	小结卡片在等回顾时；summary 只用在这一句
+查看字幕	Open Transcript	View Transcript	小结卡片右上角的文字按钮
 没有这个数（小结卡片）	—	N/A	小结卡片上回顾里没有的数写 —，两种语言一样
-打开每场回顾	Open Session Recap	Show Recap	同上
+查看回顾	Open Session Recap	Show Recap	同上
 手机同看	Phone Viewing	Phone Viewer | Phone view | Mirror to Phone | Screen Share	viewer 留给人；构词同 Screen Mirroring
 浮窗	Floating Window	Mini Player | Pop-out | Picture in Picture | Overlay	Overlay 会被读成盖在画面上
 主窗口	main window	main app | control window	浮窗以外的大窗口
@@ -98,7 +98,7 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 不限	Any	All brands	None 会被读成「没有品牌」
 品牌词表	brand glossary	brand list	帮助翻译用的品牌词
 粉丝	Follower	Fan | Friend	TikTok 随弹幕发的「和主播的关系」；Fan 太泛
-送过礼	Gifter	Donor	Donor 带慈善含义
+送礼	Gifter	Donor	Donor 带慈善含义
 订阅	Subscriber		同上
 词表	glossary	dictionary	帮助翻译用的
 违禁词表	banned-term list	blacklist | banned glossary	必须和 glossary 分开：它决定报不报警
@@ -112,10 +112,8 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 疑似（分级）	Similar		报警分级的第三档；「命中」已留给 match
 启动自检	Startup Check	Self-Test | Self-check | Diagnostics | Health Check	health 已被「识别落后」那条提示占了
 自检项	check		自检里的一行
-通过	passed		自检三级；读屏的级别说明里才用 failed
 提醒	warning		自检的中间一级
-未生效	isn’t working		强调功能没起作用，不是测试没过
-现在下载	Download Now	Prefetch | Get Model	Now 说清是现在就下、不等开播
+下载	Download	Prefetch | Get Model | Download Now	语音模型那一行的按钮；多大写在状态里
 翻译引擎	Translation Engine		指路时写 Captions > Translation Engine
 回退	fallback	downgrade	正文写 switched to {engine}
 本地模型	local model	offline model	跑在本机上的翻译模型
@@ -146,7 +144,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 识别门限	speech recognition threshold	silence threshold | VAD	说 silence 会替人认定没人说话，只说音量
 识别落后	falling behind	lagging	识别跟不上直播时的说法
 积压	backlog	queue	同上，指攒下的音频
-语音识别不确定	Recognition unclear	Uncertain recognition | Low confidence | Possible error	unclear 同「拿不准」；角标不说识别错了
+识别存疑	Recognition unclear	Uncertain recognition | Low confidence | Possible error	unclear 同「拿不准」；角标不说识别错了
 检测已降级	Detection degraded	Detection impaired	识别明显落后时的提示
 人声降噪	Noise Reduction	Voice Isolation	Voice Isolation 是苹果的名字，这里做不到那么强
 审计日志	audit log	compliance log	和 README 同名；审计文件内容不翻译
@@ -171,22 +169,21 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 仅查看	View only	Read-only mode	手机页底栏左边那几个字
 提示音	Sound	Ringtone | Beep	手机同看页的提示音开关
 演示模式	Demo mode	Test mode	后端回放演示字幕的模式
-浏览器登录态	Browser Login		自检里的一行
+浏览器登录	Browser Login		自检里的一行
 登录（动作）	sign in	log in | logged in	苹果的说法；名词写 sign-in
 登录（名词）	sign-in		同上
 完全磁盘访问权限	Full Disk Access		照抄 macOS 原名
-完全磁盘访问权限那几步	Turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
-打开完全磁盘访问设置	Open Full Disk Access Settings	Open Privacy Settings	按钮名 Title Case；只在 macOS 上有
-在访达里选中 Python	Show Python in Finder		Show … in Finder 是访达菜单的原词
-在访达里选中终端	Show Terminal in Finder		同上
-再查一次	Check Again	Recheck | I’ve Added It	点了让程序当场重看一次
+为 Python 打开「完全磁盘访问权限」：	Turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
+打开系统设置	Open System Settings	Open Settings | Open Privacy Settings | Open Full Disk Access Settings	授权步骤的按钮；启动器对话框的按钮也是它
+在访达中显示	Show Python in Finder		Show … in Finder 是访达菜单的原词
+在访达中显示终端	Show Terminal in Finder		同上
+重新检查	Check Again	Recheck | I’ve Added It	点了让程序当场重看一次
 文件与文件夹	Files & Folders	Files and Folders | Desktop access	照抄 macOS 系统设置里的原名
-打开系统设置	Open System Settings	Open Settings	启动器读不了自己文件夹时的对话框按钮
-用终端打开	Open in Terminal	Use Terminal	同上
+用终端打开	Open in Terminal	Use Terminal	启动器读不了自己文件夹时的对话框按钮
 应用程序	Applications	Applications folder	照抄 macOS 原名；句子里写 drag it to Applications
 访达	Finder	File Explorer	只用在只有 macOS 才有的功能里
 直播流解析	Stream Lookup	Stream Resolution	Resolution 容易被当成分辨率
-音频组件 ffmpeg	Audio (ffmpeg)	Audio Component	ffmpeg 全小写，是它的品牌写法
+音频组件	Audio	Audio Component	自检里的一行；ffmpeg 写在右边当数值，全小写
 Giveaway	Giveaway		指 TikTok 后台的功能，中文也不译成赠品、抽奖
 互关	Follower	Mutual	2026-10-21 起不显示，带互关标记的只标 Follower
 疑似（弹幕留意的类别名）	Possible	Suspected | Likely	类别名的固定前缀；程序只看文字，不下结论

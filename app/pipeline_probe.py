@@ -148,10 +148,10 @@ class ApiProbeMixin:
     def _probe_text(self, state):
         codes = state["failed"] or ["?"]
         at = state["at"] if state["at"] is not None else time.time()
-        return L("{time} 检查时，TikTok 没有正常回应（{codes}）。不一定影响你这一场，"
-                 "开播前先点一次「开始翻译」试试。",
-                 "At the {time} check, TikTok didn’t give a normal reply ({codes}). It may not affect "
-                 "your stream. Before going live, click Start once to try it.").format(
+        return L("TikTok 接口检查未通过\n检查时间：{time}。结果：{codes}\n"
+                 "不一定影响直播。建议开播前点「开始翻译」测试一次。",
+                 "TikTok check didn’t pass\nChecked at {time}. Result: {codes}\n"
+                 "It may not affect your stream. Click Start once to test before you go live.").format(
             time=time.strftime("%m-%d %H:%M", time.localtime(at)),
             codes=L("、", ", ").join([self._probe_code_text(c) for c in codes]))
 

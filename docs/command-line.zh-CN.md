@@ -25,7 +25,7 @@
 | `--denoise` | RNNoise 人声降噪：`auto`/`on`/`off` | `auto`（开） |
 | `--port` | 本地 UI 端口 | `8765` |
 | `--cookies` | yt-dlp cookies.txt 路径（yt-dlp 报告直播间要登录才能看时用） | 无 |
-| `--glossary` | 领域词表文件，见[词表](translation-engines.zh-CN.md#词表) | 项目目录下的 `glossary.txt`，首次运行时由 `glossary.example.txt` 生成 |
+| `--glossary` | 商品词表文件，见[词表](translation-engines.zh-CN.md#词表) | 项目目录下的 `glossary.txt`，首次运行时由 `glossary.example.txt` 生成 |
 | `--banned-terms` | 违禁词表文件，见[违禁词报警](../README.zh-CN.md#违禁词报警) | 项目目录下的 `banned_terms.txt`，首次运行时由 `banned_terms.example.txt` 生成 |
 | `--demo` | 演示模式，仅驱动 UI | 关 |
 | `--doctor` | 打印硬件体检和推荐配置后退出 | 关 |

@@ -4,7 +4,10 @@
 别家商品——盲评里发生过这类事（例词是编的示例词：「esta toalla → 示例毛巾」）。全局表只放
 任何西语带货直播都成立的词条，品牌与商品线按直播间地址自动加载。
 """
+import pytest
+
 from app import glossary as G
+from tests.helpers import run
 
 
 def _files(monkeypatch, tmp_path, global_text, profiles=None, brands=None):
@@ -282,3 +285,41 @@ def test_brand_options_empty_when_brands_dir_is_missing(monkeypatch, tmp_path):
 def test_brand_options_empty_when_directory_has_no_valid_brand_files(monkeypatch, tmp_path):
     _files(monkeypatch, tmp_path, "x => y\n")
     assert G.brand_options() == []
+
+
+@pytest.mark.parametrize("global_text,zh,en", [
+    ("el cargador rápido => 20W 快充充电器\n",
+     "商品词表：含 1 个其他主播的条目\n"
+     "1 个条目仅适用于 brisa，例如 el cargador rápido => 20W 快充充电器。其他主播的字幕中可能出现不相关的商品名。\n"
+     "将这些条目移至 profiles/brisa.txt。",
+     "Glossary: 1 entry belongs to another streamer\n"
+     "1 entry is only for brisa, such as el cargador rápido => 20W 快充充电器. Other streamers’ captions may "
+     "show unrelated product names.\n"
+     "Move it to profiles/brisa.txt."),
+    ("el cargador rápido => 20W 快充充电器\nla toalla => 示例毛巾\n",
+     "商品词表：含 2 个其他主播的条目\n"
+     "2 个条目仅适用于 brisa，例如 el cargador rápido => 20W 快充充电器。其他主播的字幕中可能出现不相关的商品名。\n"
+     "将这些条目移至 profiles/brisa.txt。",
+     "Glossary: 2 entries belong to another streamer\n"
+     "2 entries are only for brisa, such as el cargador rápido => 20W 快充充电器. Other streamers’ captions may "
+     "show unrelated product names.\n"
+     "Move them to profiles/brisa.txt."),
+])
+def test_the_misplaced_entries_notice_is_filled_in_the_right_order(monkeypatch, tmp_path, capsys, global_text, zh, en):
+    """开场那条页脚提示：三行各填各的（几个、谁的、哪个词），中英整段逐字；终端里并成一行。"""
+    from tests.test_resilience_stream import make_pipeline
+
+    _files(monkeypatch, tmp_path, global_text)
+    (tmp_path / "profiles" / "brisa.example.txt").write_text(
+        "el cargador rápido => 20W 快充充电器\nla toalla => 示例毛巾\n", encoding="utf-8")
+    p, server = make_pipeline(monkeypatch, tmp_path)
+
+    async def scenario():
+        await p._begin_session("https://www.tiktok.com/@luna_demo/live")
+        await p._end_session()
+
+    run(scenario())
+    (text,) = [m["text"] for m in server.messages
+               if m.get("type") == "notice" and str(m["text"]).startswith("商品词表")]
+    assert str(text) == zh and text.en == en
+    assert "[警告] " + zh.replace("\n", " ") + "\n" in capsys.readouterr().out

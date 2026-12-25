@@ -167,11 +167,11 @@ row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅�
 
 row(11.5, "状态横幅的 tone：只管灯的颜色，下一条不带的照旧按状态定", (lang) => {
   const page = homePage(lang);
-  const cls = () => ["ok", "cond-info", "cond-attn", "cond-fail"].filter((c) => page.el("status-banner").classList.contains(c));
+  const cls = () => ["tone-ok", "tone-attn", "cond-info", "cond-attn", "cond-fail"].filter((c) => page.el("status-banner").classList.contains(c));
   page.push({ type: "status", state: "idle", detail: "a", tone: "ok" });
-  assert.deepEqual(cls(), ["ok", "cond-info"], "办成了：绿，次序同普通的一条");
+  assert.deepEqual(cls(), ["tone-ok", "cond-info"], "办成了：绿，次序同普通的一条");
   page.push({ type: "status", state: "idle", detail: "b", tone: "attn" });
-  assert.deepEqual(cls(), ["cond-attn"]);
+  assert.deepEqual(cls(), ["tone-attn", "cond-attn"]);
   page.push({ type: "status", state: "idle", detail: "c" });
   assert.deepEqual(cls(), ["cond-info"]);
 });
@@ -230,7 +230,7 @@ row(15, ".incident-close（动态，×）：点了发 dismiss_incident id、ts",
   assert.deepEqual(sentOf(page, "dismiss_incident"), [{ type: "dismiss_incident", id: "login-unreadable", ts: 1 }]);
 });
 
-row(16, ".incident-recheck（动态）我加好了，再查一次：点了发 recheck_browser_login", (lang) => {
+row(16, ".incident-recheck（动态）重新检查：点了发 recheck_browser_login", (lang) => {
   const page = homePage(lang);
   page.push(Object.assign({ text: "demo\nstep", recheck: true }, INCIDENT));
   const b = page.el("incident-bar").querySelector(".incident-recheck");
@@ -354,7 +354,7 @@ row(23, "#start-btn 开始翻译：在取景框里；点了发 start（url、sou
   assert.equal(page.store.get("roomUrl"), ROOM);
 });
 
-row(24, "#asr-model-hint-btn 现在下载：在取景框里，自检「语音识别」那一行带 action 才露，点了发 download_asr_model", (lang) => {
+row(24, "#asr-model-hint-btn 下载：在取景框里，自检「语音识别」那一行带 action 才露，点了发 download_asr_model", (lang) => {
   const asr = { name: "Speech Recognition", level: "warn", detail: "model not downloaded", fix: "Download it.", action: "download_asr_model", size_mb: 3100, busy: false };
   const page = homePage(lang, { selfcheck: { summary: { fail: 0, warn: 1, total: 1 }, checks: [asr] } });
   inChain(page, "asr-model-hint-btn", "field-frame");
@@ -407,7 +407,7 @@ row(28, "#brand-hint-open 添加：没有可选品牌时「品牌词表 未配�
   assert.ok(hiddenNow(homePage(lang), "brand-empty-hint"), "有品牌时不露");
 });
 
-row(29, "#recent-clear 清除记录：两下确认，第二下发 clear_recent_rooms", (lang) => {
+row(29, "#recent-clear 清空：两下确认，第二下发 clear_recent_rooms", (lang) => {
   const page = homePage(lang);
   inChain(page, "recent-clear", "recent-rooms");
   assertShown(page, "recent-clear");
@@ -433,7 +433,7 @@ row(30, ".recent-chip（动态）最近直播间的主播：账号等宽字，�
 // =====================================================================================================================
 const BROWSER_ROW = { name: "Browser Login", level: "warn", detail: "no sign-in", fix: "1. settings step\n2. python step", recheck: true,
   fda: { settings: "1. settings step", python: "2. python step" } };
-const ASR_ROW = { name: "Speech Recognition", level: "warn", detail: "model not downloaded", fix: "Download it.", action: "download_asr_model", size_mb: 3100, busy: false };
+const ASR_ROW = { name: "Speech Recognition", level: "warn", detail: "model not downloaded", fix: "", state: "Not downloaded · 3.1 GB", more: "Download it.", action: "download_asr_model", size_mb: 3100, busy: false };
 const CHECKS = (rows) => ({ summary: { fail: 0, warn: rows.length, total: rows.length }, checks: rows });
 
 row(31, "#sc-head 启动自检：记录与系统第 1 行，点了本地展开 / 收起 #sc-list", (lang) => {
@@ -458,7 +458,7 @@ row(32, ".sc-fda（动态）自检里的完全磁盘访问按钮：展开启动�
   assert.deepEqual(page.sent.filter((m) => /^(open_fda_settings|reveal_python)$/.test(m.type)), [{ type: "open_fda_settings" }, { type: "reveal_python" }]);
 });
 
-row(33, ".sc-recheck（动态）自检里的「再查一次」：点了发 recheck_browser_login", (lang) => {
+row(33, ".sc-recheck（动态）自检里的「重新检查」：点了发 recheck_browser_login", (lang) => {
   const page = homePage(lang, { selfcheck: CHECKS([BROWSER_ROW]) });
   open(page, "selfcheck");
   const b = page.el("sc-list").querySelector(".sc-recheck");
@@ -467,14 +467,15 @@ row(33, ".sc-recheck（动态）自检里的「再查一次」：点了发 reche
   assert.equal(sentOf(page, "recheck_browser_login").length, 1);
 });
 
-row(34, ".sc-action（动态）自检里的「现在下载」：点了发 download_asr_model，和 #24 一起变灰", (lang) => {
+row(34, ".sc-action（动态）自检里的「下载」：点了发 download_asr_model，这颗撤掉、#24 变灰", (lang) => {
   const page = homePage(lang, { selfcheck: CHECKS([ASR_ROW]) });
   open(page, "selfcheck");
   const b = page.el("sc-list").querySelector(".sc-action");
   assert.ok(b);
   b.click();
   assert.deepEqual(sentOf(page, "download_asr_model"), [{ type: "download_asr_model" }]);
-  assert.ok(b.disabled && page.el("asr-model-hint-btn").disabled, "两处一起灰");
+  assert.equal(page.el("sc-list").querySelector(".sc-action"), null, "点不了第二次");
+  assert.ok(page.el("asr-model-hint-btn").disabled, "首页那颗灰了");
 });
 
 // =====================================================================================================================
@@ -579,7 +580,7 @@ row(40, "「违禁词表」那一行：没读到前是灰点；有词写条数�
   assert.equal(page.el("watch-list-lamp").className, "lamp", "词表条数还没到：灰点，不先报红");
   shows(53, t("53 个词条", "53 terms"), "lamp on");
   shows(0, t("无可用词条，不会报警", "No usable terms. No alerts will show."), "lamp fail");
-  assert.equal(page.el("watch-list-sr").textContent, t("（未通过）", " (failed)"));
+  assert.equal(page.el("watch-list-sr").textContent, t("（异常）", " (issue)"));
 });
 
 // 设置里字固定的四对详情：默认收着，点一下展开、再点收起，按钮的字不变

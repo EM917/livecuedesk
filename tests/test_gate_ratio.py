@@ -220,11 +220,12 @@ def test_a_quiet_stream_gets_the_notice_and_one_audit_row_with_numbers_only(monk
     text = shown["text"]
     zh, en = str(text), i18n.render(text, EN)
     sent = int(round(row["sent_sec"]))
-    assert zh == ("近 5 分钟收到 300 秒直播音频，只有 {} 秒送去了识别，其余的音量一直低于识别门限；"
-                  "程序继续监听".format(sent))
-    assert en == ("In the last 5 min, 300 sec of stream audio arrived, but only {} sec was sent to "
-                  "speech recognition. The rest stayed below the speech recognition threshold. "
-                  "Monitoring continues.".format(sent))
+    assert zh == ("直播声音：部分音量过低 · 部分未检测违禁词\n"
+                  "近 5 分钟收到 300 秒声音，识别了 {} 秒，其余音量低于识别门限。\n"
+                  "监听仍在继续。".format(sent))
+    assert en == ("Stream audio: Some too quiet · Some not checked for banned terms\n"
+                  "In the last 5 min, 300 sec of audio arrived and {} sec was sent to speech "
+                  "recognition. The rest was below the threshold.\nMonitoring continues.".format(sent))
     assert "session:quiet_audio" not in server.config["incidents"]
 
 
@@ -254,9 +255,9 @@ def _info(audio=300.0, sent=120.0):
 def test_the_notice_updates_while_low_and_clears_with_an_ok_row(monkeypatch, tmp_path):
     p, server, sess = _session(monkeypatch, tmp_path)
     _events(p, sess, ("gated", _info(sent=120.0)))
-    assert "只有 120 秒" in str(server.config["incidents"][GATED]["text"])
+    assert "识别了 120 秒" in str(server.config["incidents"][GATED]["text"])
     _events(p, sess, ("gated_more", _info(sent=210.0)))           # 回差区间里：数字更新，不撤
-    assert "只有 210 秒" in str(server.config["incidents"][GATED]["text"])
+    assert "识别了 210 秒" in str(server.config["incidents"][GATED]["text"])
     _events(p, sess, ("gated_ok", _info(sent=290.0)))
     assert GATED not in server.config["incidents"]
     levels = [m["level"] for m in server.incidents(GATED)]
@@ -278,7 +279,7 @@ def test_the_nothing_passed_notice_wins_and_the_partial_one_comes_back_after_spe
     assert GATED not in server.config["incidents"]
     _events(p, sess, ("speech", {}), ("gated_more", _info(sent=150.0)))
     incidents = server.config["incidents"]
-    assert "session:quiet_audio" not in incidents and "只有 150 秒" in str(incidents[GATED]["text"])
+    assert "session:quiet_audio" not in incidents and "识别了 150 秒" in str(incidents[GATED]["text"])
     assert [r["state"] for r in of_type(rows_of(p.audit.path), "gated_audio")] == ["low"]
 
 
@@ -312,5 +313,8 @@ def test_the_words_name_no_cause(sent):
     assert not rules.ZH_LABELS.search(zh) and not rules.ZH_CAUSAL.search(zh)
     assert not rules.EN_LABELS.search(en) and not rules.EN_CAUSAL.search(en)
     assert not i18n.CJK.search(en)
+    # 主行「Some too quiet」是定稿的字，说的是低于识别门限；别处照旧不许这么写
+    assert en.count("Some too quiet") == 1
+    rest = en.replace("Stream audio: Some too quiet · ", "", 1)
     for word in ("too quiet", "too low", "microphone", "might", "may "):
-        assert word not in en.lower()
+        assert word not in rest.lower()

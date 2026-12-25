@@ -397,7 +397,7 @@ def test_a_retry_that_is_refused_stays_not_a_translation_but_is_recorded_as_a_re
     assert (refusal["seq"], refusal["engine"], refusal["model"], refusal["category"]) == \
         (1, "claude", "claude-haiku-5-5", "general_harms")
     (notice,) = p.server.of("notice")
-    assert "refusal" in notice["text"] and "原文" in notice["text"]
+    assert "拒答" in notice["text"] and "原文" in notice["text"].split("\n")[0]
     assert not p.server.of("incident") and rows(p.audit, "translation_engine_error") == []
     assert not p._bg_tasks
     out = capsys.readouterr().out
@@ -574,7 +574,7 @@ def test_a_short_reply_from_the_retranslation_is_discarded_and_the_old_translati
                              quality=QUALITY_FAST)
     p._for_translation = lambda text: (text, None)
     run(p.retranslate(7))
-    assert only_note(p) == "重译没有成功：结果不像译文，已丢弃，原译文保持不变"
+    assert only_note(p) == "重译失败\n返回结果无效，未采用。"
     assert not [m for m in of(p, "caption_update") if m.get("translated")]
 
 

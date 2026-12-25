@@ -28,6 +28,7 @@ import pytest
 
 from app import audit as audit_mod
 from app import comment_source as cs_mod
+from app import i18n
 from app import pipeline as pipeline_mod
 from app import selfcheck
 from app import updater as updater_mod
@@ -886,6 +887,7 @@ LONG_WAIT = 5.0     # 「长等」设得远大于立刻重连所需的时间，W
 def make_source(monkeypatch, procs, on_stale=None, versions=("7.0.1",), two_arg_state=False):
     state_log = []
     raw_log = []
+    ui_log = []                       # 面板上显示的 (state, 字, 圆点颜色)；state_log 是审计里那句
 
     async def on_items(items):
         pass
@@ -894,12 +896,14 @@ def make_source(monkeypatch, procs, on_stale=None, versions=("7.0.1",), two_arg_
         async def on_state(state, detail=""):
             state_log.append((state, detail))
     else:
-        async def on_state(state, detail="", raw=""):
+        async def on_state(state, detail="", raw="", ui=None, tone=None):
             state_log.append((state, detail))
+            ui_log.append((state, ui, tone))
             if raw:
                 raw_log.append((state, detail, raw))
 
     cs = CommentSource(on_items=on_items, on_state=on_state, cookies_browser="none")
+    cs.ui_log = ui_log
     for name, value in (("BACKOFF_MIN_SEC", 0.01), ("BACKOFF_MAX_SEC", 0.05),
                         ("HEALTHY_SEC", 0.02), ("OFFLINE_RETRY_SEC", 0.02),
                         ("SIGN_ERROR_WAIT_SEC", LONG_WAIT), ("BLOCKED_WAIT_SEC", LONG_WAIT),
@@ -964,6 +968,10 @@ def test_rejected_then_upgraded_reconnects_immediately(monkeypatch):
     details = [d for _, d in state_log]
     assert any("正在检查" in d for d in details)
     assert any("7.0.0" in d and "7.0.1" in d for d in details)
+    # 面板：正在检查是黄点，不是出错；更新完正在重连
+    assert ("error", "正在检查更新…\n评论服务拒绝了连接（代码 400）。", "warn") in cs.ui_log
+    assert ("connecting", "重新连接中\n弹幕组件已从 7.0.0 更新到 7.0.1。", None) in cs.ui_log
+    assert not any("InvalidStatusCode" in str(ui) for _s, ui, _t in cs.ui_log)
     assert not any("InvalidStatusCode" in d for d in details)     # 原始英文报错没上面板
     assert any("InvalidStatusCode" in raw and "http_status=400" in raw
                and "handshake_msg=invalid route params" in raw for _, _, raw in raw_log)
@@ -979,6 +987,10 @@ def test_rejected_without_update_waits_and_says_what_happened(monkeypatch):
     assert len(calls) == 1                                           # 仍在长等窗口内
     final = [d for _, d in state_log if "分钟后自动重试" in d][-1]
     assert "HTTP 400" in final and "已是可用的最新版本" in final
+    assert any(
+        s == "error" and t is None and str(ui).endswith(
+            " 分钟后重试\n评论服务拒绝了连接（代码 400）。\n弹幕组件已是最新版本。")
+        for s, ui, t in cs.ui_log)
     assert any("分钟后自动重试" in d and "http_status=400" in raw for _, d, raw in raw_log)
     _no_banned_labels(state_log)
 
@@ -1029,6 +1041,7 @@ def test_version_changed_since_spawn_reconnects_without_a_check(monkeypatch):
     assert _run_until(cs, lambda: len(calls) >= 2, limit=100) is True
     assert asked == []
     assert any("已更新到 7.0.1" in d for _, d in state_log)
+    assert ("connecting", "重新连接中\n弹幕组件已从 7.0.0 更新到 7.0.1。", None) in cs.ui_log
 
 
 def test_rejected_status_with_unexpected_exit_code_maps_to_eight(monkeypatch):
@@ -1084,6 +1097,9 @@ def test_accepts_raw_detection():
         return None
 
     assert cs_mod._accepts_raw(varargs) is True
+    # 面板上的字和圆点颜色只给收得下的回调
+    assert cs_mod._accepts_ui(p._publish_comment_source) is True
+    assert cs_mod._accepts_ui(lambda state, detail="", raw="": None) is False
 
 
 # ---------------------------------------------------------------------------
@@ -1135,6 +1151,24 @@ def test_comment_states_are_written_to_the_session_audit_once_per_change():
     broadcasts = [m for m in p.server.messages if m["type"] == "comment_source"]
     assert len(broadcasts) == 6
     assert all("raw" not in m and "raw reason" not in m["detail"] for m in broadcasts)
+
+
+def test_the_panel_gets_its_own_words_and_the_audit_keeps_the_old_ones():
+    """ui、tone 只管显示：广播里是 ui（和圆点颜色），审计和去重的键照旧用 detail。"""
+    p = Pipeline.__new__(Pipeline)
+    p.server = StubServer()
+    p.audit = FakeAudit()
+
+    async def scenario():
+        await p._publish_comment_source("offline", "主播未开播", ui="主播未在直播", tone="")
+        await p._publish_comment_source("offline", "主播未开播", ui="主播未在直播", tone="")
+        await p._publish_comment_source("connected", "")
+
+    run(scenario())
+    assert p.audit.records == [("offline", "主播未开播", ""), ("connected", "", "")]
+    assert p.server.messages == [
+        {"type": "comment_source", "backend": "offline", "detail": "主播未在直播", "tone": ""}] * 2 + [
+        {"type": "comment_source", "backend": "connected", "detail": ""}]
 
 
 def test_audit_log_writes_comment_source_records(tmp_path):
@@ -1246,25 +1280,48 @@ def test_selfcheck_comments_row(monkeypatch, version, level, needle):
     c = run(selfcheck.check_comments(_args()))
     assert c["name"] == "观众弹幕" and c["level"] == level and needle in c["detail"]
     for word in BANNED_LABELS:
-        assert word not in c["detail"] + c["fix"]
+        assert word not in c["detail"] + c["state"] + c.get("more", "")
 
 
 def test_selfcheck_pip_command_is_valid_for_each_shell(monkeypatch):
     """复查确认：Windows 默认终端是 PowerShell，带引号路径开头的一行会报语法错误，必须加 &。"""
     monkeypatch.setattr(selfcheck.os, "name", "nt")
-    win = selfcheck._pip_command("TikTokLive>=7.0.1,<8")
-    assert "PowerShell" in win and "& \"" in win and "pip install -U" in win
+    win = selfcheck._pip_line("TikTokLive>=7.0.1,<8")
+    assert win.startswith("& \"") and "pip install -U" in win
     monkeypatch.setattr(selfcheck.os, "name", "posix")
-    posix = selfcheck._pip_command("TikTokLive>=7.0.1,<8", upgrade=False)
+    posix = selfcheck._pip_line("TikTokLive>=7.0.1,<8", upgrade=False)
     assert "& " not in posix and "pip install \"TikTokLive" in posix
+
+
+@pytest.mark.parametrize("os_name, zh, en", [("posix", "在「终端」中运行", "in Terminal."), ("nt", "在 PowerShell 中运行", "in PowerShell.")])
+@pytest.mark.parametrize("version", [None, "7.0.0"])
+def test_selfcheck_comments_row_names_the_shell_before_the_command(monkeypatch, os_name, zh, en, version):
+    """命令单独一行、在最后，前一行说在哪个终端里运行。"""
+    monkeypatch.setattr(sys, "version_info", (3, 13, 0))
+    monkeypatch.setattr(updater_mod, "tiktoklive_version", lambda: version)
+
+    async def direct(fn, *args):
+        return fn(*args)
+
+    monkeypatch.setattr(selfcheck, "_to_thread", direct)
+    coro = selfcheck.check_comments(_args())
+    with monkeypatch.context() as mp:                # 只在这一步里改，不开事件循环
+        mp.setattr(selfcheck.os, "name", os_name)
+        try:
+            coro.send(None)
+        except StopIteration as done:
+            c = done.value
+    more = c["more"].split("\n")
+    assert zh in more[-2] and i18n.text(c["more"], i18n.EN).split("\n")[-2].endswith(en)
+    assert more[-1].startswith("& \"" if os_name == "nt" else "\"") and updater_mod.TIKTOKLIVE_SPEC in more[-1]
 
 
 def test_selfcheck_not_installed_row_states_the_real_rule(monkeypatch):
     monkeypatch.setattr(sys, "version_info", (3, 13, 0))
     monkeypatch.setattr(updater_mod, "tiktoklive_version", lambda: None)
     c = run(selfcheck.check_comments(_args()))
-    assert "自动安装" not in c["detail"] + c["fix"]
-    assert "程序启动和开播时会自动试着装，一小时最多一次。" in c["fix"] and updater_mod.TIKTOKLIVE_SPEC in c["fix"]
+    assert "自动安装" not in c["detail"] + c["state"] + c.get("more", "")
+    assert "程序启动和开始监听时自动尝试安装，每小时最多一次。" in c["more"] and updater_mod.TIKTOKLIVE_SPEC in c["more"]
 
 
 def test_run_selfcheck_records_the_component_version(monkeypatch):
@@ -1340,9 +1397,9 @@ def test_selfcheck_outdated_row_states_facts_not_an_upgrade_in_progress(monkeypa
     monkeypatch.setattr(sys, "version_info", (3, 13, 0))
     monkeypatch.setattr(updater_mod, "tiktoklive_version", lambda: "7.0.0")
     c = run(selfcheck.check_comments(_args()))
-    assert "正在" not in c["detail"]
-    assert "程序启动时会自动试着升级，一小时最多一次。" in c["fix"] and "pip install -U" in c["fix"]
-    assert updater_mod.TIKTOKLIVE_SPEC in c["fix"]
+    assert "正在" not in c["detail"] + c["state"] + c["more"]
+    assert "程序启动时自动尝试更新，每小时最多一次。" in c["more"] and "pip install -U" in c["more"]
+    assert updater_mod.TIKTOKLIVE_SPEC in c["more"]
 
 
 def test_selfcheck_comments_on_python_39_says_unavailable(monkeypatch):

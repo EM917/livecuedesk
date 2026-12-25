@@ -226,8 +226,8 @@ function rootToken(name, dark) {
   return m ? m[1].trim() : null;
 }
 
-test("关系标签（粉丝 / 送过礼 / 订阅）：三种都是中性小标签（--text-2 字、不上彩色底），字对页面底 / 卡片底 / 弹幕栏底 4.5:1 以上", () => {
-  // 以前蓝（粉丝）、紫（送过礼）、灰（订阅）三种底色；换新配色后平时黑白，三种标签一个样，靠字区分
+test("关系标签（粉丝 / 送礼 / 订阅）：三种都是中性小标签（--text-2 字、不上彩色底），字对页面底 / 卡片底 / 弹幕栏底 4.5:1 以上", () => {
+  // 以前蓝（粉丝）、紫（送礼）、灰（订阅）三种底色；换新配色后平时黑白，三种标签一个样，靠字区分
   for (const dark of [false, true]) {
     const ink = rootToken("text-2", dark);
     assert.match(ink || "", /^#[0-9a-f]{6}$/i, "--text-2 要写成不透明的 6 位十六进制：" + ink);
@@ -240,7 +240,7 @@ test("关系标签（粉丝 / 送过礼 / 订阅）：三种都是中性小标�
   }
   assert.equal(decls(".cmt-rel").color, "var(--text-2)");
   assert.equal(decls(".cmt-rel").background, "transparent", "不上彩色底");
-  // 粉丝 / 送过礼不再有自己的颜色规则；「互关」也不显示（2026-10-21，web/app.js relTags 把它标成「粉丝」）
+  // 粉丝 / 送礼不再有自己的颜色规则；「互关」也不显示（2026-10-21，web/app.js relTags 把它标成「粉丝」）
   for (const sel of [".cmt-rel-follower", ".cmt-rel-gifter", ".cmt-rel-mutual"]) assert.deepEqual(decls(sel), {}, sel);
 });
 

@@ -14,9 +14,9 @@ test("小结卡片标题：最近一场 / Latest Session（不再是上一场直
   assert.doesNotMatch(HTML, /Last Stream|上一场直播/);
 });
 
-test("小结卡片：违禁词报警（行名）、正在整理这一场的概况…（等的那一行），英文原文不动", () => {
+test("小结卡片：违禁词报警（行名）、整理中（等的那一行）", () => {
   assert.match(HTML, /<dt class="k" data-en="Banned-term alerts">违禁词报警<\/dt>/);
-  assert.match(HTML, /<span data-en="Putting the summary together…">正在整理这一场的概况…<\/span>/);
+  assert.match(HTML, /<span data-en="Preparing summary…">整理中<\/span>/);
   assert.doesNotMatch(HTML, /违禁词提醒|正在整理本场概况/);
 });
 
@@ -43,8 +43,9 @@ test("「停止时提醒」开关：名称，和收在详情里的五句（四�
   assert.doesNotMatch(HTML, /when Flash Sales/);
 });
 
-test("断线那一句：中文第一句以句号收，Mac 和英文同一种写法（不再是冒号、macOS）", () => {
-  assert.ok(APP.includes("请重新打开。Mac 双击「LiveCueDesk.app」，"));
+test("断线那一句：主行「名称：状态」，详情里 Mac 和英文同一种写法（不写 macOS）", () => {
+  assert.ok(APP.includes("LiveCueDesk：未连接\\n超过 20 秒未连接到程序，正在继续尝试。\\n"));
+  assert.ok(APP.includes("程序已退出时，重新打开 LiveCueDesk.app（Mac）或 Start.bat（Windows）。"));
   assert.ok(!APP.includes("请重新打开：") && !APP.includes("macOS 双击"));
 });
 

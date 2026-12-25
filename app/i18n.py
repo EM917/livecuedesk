@@ -125,6 +125,11 @@ def LN(n, zh, en_one, en_many):
 APP_NAME = L("LiveCueDesk", "LiveCueDesk")
 
 
+def with_detail(main, *more):
+    """提示类文字的约定（web/detail.js、app/viewer.py main_line）：第一行是主行，换行以后每行一条详情。空的不占行。"""
+    return L("\n", "\n").join([main] + [m for m in more if m])
+
+
 def of(exc):
     """异常里的界面文字：raise X(L(...)) 抛出来的保留英文；其余照旧 str(exc)。"""
     args = getattr(exc, "args", ())
@@ -480,7 +485,7 @@ def accept_lang(header):
 # 每种发往桌面界面的消息里，哪些字段是界面散文（会原样显示给中控的句子）。
 # 路径写法："a.b" 进字典，"a[]" 逐个列表元素，"*" 字典里的每个值。
 # 新加一种消息类型要登记在这里或 DATA_ONLY：没登记的类型，运行时网记一条违例。
-_CHECKS = ("checks[].name", "checks[].detail", "checks[].fix", "checks[].fix_label",
+_CHECKS = ("checks[].name", "checks[].detail", "checks[].fix",
            "checks[].state", "checks[].note", "checks[].more", "checks[].more_label")
 _ENGINE = ("active_label", "note")
 # hf / ollama 的 label 是模型名：ASCII，不会误报。detail 是一行一句的列表，所以带 []（逐行查）
@@ -495,8 +500,8 @@ UI_FIELDS = {
     "health": ("text",),
     "caption": ("why",),
     "caption_update": ("why",),
-    "alert": ("why",),
-    "alert_update": ("why",),
+    "alert": ("why", "reason"),          # reason：电脑页面悬停里的说法；why 是审计和手机页用的
+    "alert_update": ("why", "reason"),
     "comment_source": ("detail",),
     "selfcheck": _CHECKS,
     "engine": _ENGINE,

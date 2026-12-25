@@ -86,9 +86,9 @@ def test_demo_and_a_room_argument_are_silent_even_with_a_note(rig, capsys, attr,
 
 # ---- 没接着听：每一行只弹自己那一句，记号读完就删 --------------------------------------------------
 
-ROW3 = "LiveCueDesk 刚才意外退出过，已自动重新打开。"
-ROW4 = "LiveCueDesk 刚才意外退出，已经重新打开，现在没在监听。要继续就点「开始翻译」。"
-ROW5 = "LiveCueDesk 10 分钟里意外退出了不止一次，现在没在监听。要继续就点「开始翻译」。"
+ROW3 = "程序意外退出，已重新打开"
+ROW4 = "程序意外退出，监听已停止\nLiveCueDesk 已重新打开。\n点「开始翻译」可继续监听。"
+ROW5 = "程序意外退出，监听已停止\nLiveCueDesk 在 10 分钟内多次意外退出。\n点「开始翻译」可继续监听。"
 
 
 def _cases():
@@ -138,11 +138,11 @@ def test_the_english_lines_are_paired_and_say_only_what_was_seen(rig):
     p, server, started = rig
     from app.i18n import Bi
     english = {
-        "no_marker": "LiveCueDesk quit unexpectedly and reopened by itself.",
-        "stale_beat": "LiveCueDesk quit unexpectedly and reopened, but it isn’t monitoring now. Click Start "
-                      "to continue.",
-        "not_first_crash": "LiveCueDesk quit unexpectedly more than once in 10 minutes and isn’t "
-                           "monitoring now. Click Start to continue.",
+        "no_marker": "App quit unexpectedly and reopened",
+        "stale_beat": "App quit unexpectedly. Monitoring stopped.\nLiveCueDesk has reopened.\n"
+                      "Click Start to continue.",
+        "not_first_crash": "App quit unexpectedly. Monitoring stopped.\n"
+                           "LiveCueDesk quit more than once in 10 minutes.\nClick Start to continue.",
     }
     for reason, text_zh in (("no_marker", ROW3), ("stale_beat", ROW4), ("not_first_crash", ROW5)):
         text = p._crash_restart_text(reason)
@@ -165,7 +165,8 @@ def test_a_valid_marker_resumes_the_same_room_and_remembers_the_beat(rig, capsys
     assert type(p._crash_resume["beat"]) is int
     assert not crash_exit.live_marker_path().exists()
     states = [(m["state"], m.get("detail", "")) for m in server.messages if m.get("type") == "status"]
-    assert states and states[-1][0] == "connecting" and "已经重新打开，正在接着听 @brisafakeperson…" in states[-1][1]
+    assert states and states[-1] == ("connecting", "正在恢复监听 @brisafakeperson…")
+    assert [m for m in server.messages if m.get("type") == "status"][-1]["tone"] == "attn"        # 灯是黄的
     out = capsys.readouterr().out
     assert "崩溃后接着监听" in out and "https" not in out          # 终端行里没有地址、没有 media
     # 黄条不在这里发：_run_stream_inner 开头会清掉 session: 开头的提示，要在 _begin_session 里发
@@ -190,9 +191,10 @@ def test_the_resumed_banner_says_at_least_and_mentions_alerts_only_when_they_wer
     item = server.config["incidents"][CRASH_RESUMED]
     assert item["level"] == "warn" and "违禁词报警" in item["text"] and "至少 9" in item["text"]
     sec = int(re.search(r"至少 (\d+) 秒", item["text"]).group(1))
-    assert str(item["text"]) == "LiveCueDesk 刚才意外退出，已经接着听了。中间至少 {} 秒没有字幕和违禁词报警。".format(sec)
-    assert item["text"].en == ("LiveCueDesk quit unexpectedly and is monitoring again. At least {} sec of "
-                               "captions and banned-term alerts are missing.").format(sec)
+    assert str(item["text"]) == (
+        "监听：已恢复，至少 {} 秒未监听\n程序曾意外退出。\n中断期间没有字幕和违禁词报警。").format(sec)
+    assert item["text"].en == ("Monitoring: Resumed · At least {} sec missed\nThe app quit unexpectedly.\n"
+                               "No captions or banned-term alerts during the gap.").format(sec)
     assert p._crash_resume is None                                  # 只发一次
     run(p._publish_crash_resumed(True))
     assert len([m for m in server.messages if m.get("id") == CRASH_RESUMED]) == 1
@@ -201,10 +203,10 @@ def test_the_resumed_banner_says_at_least_and_mentions_alerts_only_when_they_wer
     text = server.config["incidents"][CRASH_RESUMED]["text"]
     assert "违禁词" not in text and "没有字幕" in text
     sec = int(re.search(r"至少 (\d+) 秒", text).group(1))
-    assert str(text) == "LiveCueDesk 刚才意外退出，已经接着听了。中间至少 {} 秒没有字幕。".format(sec)
-    assert text.en == (
-        "LiveCueDesk quit unexpectedly and is monitoring again. At least {} sec of captions are "
-        "missing.").format(sec)
+    assert str(text) == (
+        "监听：已恢复，至少 {} 秒未监听\n程序曾意外退出。\n中断期间没有字幕。").format(sec)
+    assert text.en == ("Monitoring: Resumed · At least {} sec missed\nThe app quit unexpectedly.\n"
+                       "No captions during the gap.").format(sec)
     assert _no_notice(server)
 
 

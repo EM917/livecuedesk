@@ -32,7 +32,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from app import browser_login, diskspace, flash_sale, i18n, qr, selfcheck, viewer
-from app.pipeline import LIVE_ENDED_NOTE, Pipeline, browser_only_message
+from app.pipeline import Pipeline, browser_only_message
 from app.server import CaptionServer, replay_payloads
 from app.telemetry import Telemetry
 from app.translator import engine_label, mask_key, restore_engine
@@ -132,7 +132,7 @@ GOODS_NAMES = tuple("home-goods-" + k for k in GOODS_KINDS)
 DESKTOP_EN = ("home-idle", "home-selfcheck-fail", "live-full", "live-float", "connecting", "offline",
               "error-4003110", "live-bad", "reconnect-no-audio", "live-flash", "home-flash",
               "home-asr-fetch", "live-hint") + GUARD_NAMES + FLASH_CTL_NAMES + GOODS_NAMES
-# 新装机、语音模型还没下载的首页（输入框下面那一行 #asr-model-hint 和自检里的「现在下载」）：英文那份进上面的扫描，
+# 新装机、语音模型还没下载的首页（输入框下面那一行 #asr-model-hint 和自检里的「下载」）：英文那份进上面的扫描，
 # 两份都量这一行放不放得下（tests/test_i18n_dom.py）
 ASR_FETCH_HOMES = ("home-asr-fetch", "home-asr-fetch-zh")
 ASR_HINT_MEASURE = ("#asr-model-hint", "#asr-model-hint-text", "#asr-model-hint-btn")
@@ -182,7 +182,7 @@ def _produce(server, steps, **attrs):
 # ---- 后端文字（全部来自生产代码） ---------------------------------------------------------
 
 def _checks(fail, free_gb, asr=None):
-    """自检各行。名字查 NAMES；词表、领域词表、浏览器登录态、磁盘四行直接调真实的检查函数，
+    """自检各行。名字查 NAMES；词表、商品词表、浏览器登录、磁盘四行直接调真实的检查函数，
     其余几行的 detail 是版本号、模型名这类 ASCII 数据。asr 给了就用它当「语音识别」那一行（_asr_missing_row）。"""
     names, ok = selfcheck.NAMES, selfcheck.OK
     detector = None if fail else SimpleNamespace(
@@ -202,7 +202,7 @@ def _checks(fail, free_gb, asr=None):
 
 
 def _asr_missing_row():
-    """「语音识别」一行，模型还没下载（带「现在下载」：action / size_mb / busy）。真的跑 selfcheck.check_asr，
+    """「语音识别」一行，模型还没下载（带「下载」：action / size_mb / busy）。真的跑 selfcheck.check_asr，
     只替掉硬件推导和缓存查询（同 tests/test_i18n_selfcheck_en.py 的 _asr），文字全部来自生产代码。"""
     from app import hwdetect
     args = SimpleNamespace(backend="auto", model=None, device="auto", compute_type="auto")
@@ -528,7 +528,7 @@ def _home_zh(tmp):
 
 
 def _home_asr_fetch(tmp, lang):
-    """新装机：语音模型还没下载。首页输入框下面那一行（#asr-model-hint）出现，自检「语音识别」一行带着「现在下载」
+    """新装机：语音模型还没下载。首页输入框下面那一行（#asr-model-hint）出现，自检「语音识别」一行带着「下载」
     （自检这一行不点开：扫描连藏着的元素也扫）。中文那份只量版面、出截图，不扫漏翻。"""
     with i18n.use(lang):
         server = _server(lang, tmp, asr=_asr_missing_row())
@@ -824,7 +824,7 @@ def _phone(tmp):
     """手机四个场景。phone-live：每条后端文字都带 text_en / why_en，最后一条 status 是 ended。"""
     with i18n.use("en"):
         server, live = _live_server("en", tmp)
-        ended = {"type": "status", "state": "ended", "detail": LIVE_ENDED_NOTE}
+        ended = {"type": "status", "state": "ended", "detail": ""}
         messages = _phone_messages(server, live + [ended])
     denied = [{"type": "viewer_denied", "reason": "token"}]
     full = [{"type": "viewer_denied", "reason": "full"}]

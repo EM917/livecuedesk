@@ -228,6 +228,21 @@ def test_the_end_of_the_lookup_chain_names_the_layers_in_english(monkeypatch, ca
     assert en(exc.value.ui).endswith("\nSome stream URLs can’t be used:\nlive page fallback: on this computer "
                                      "or local network, not connected for safety")
     assert_clean_english(en(exc.value.ui), "chain end ui")
+    # 界面上显示的是另一份（ResolveError.ui）：第一行主行，拿到但不能用的地址列在最后，每个一行；审计和终端照旧是上面那份
+    shown = resolver.ui_text(exc.value)
+    assert str(shown).split("\n")[:3] == [
+        "无法连接直播间", "直播不一定已结束。核对用户名，稍后重试。",
+        "浏览器中可以观看时，将直播间链接与 .flv 地址一起粘贴，以空格分隔。"]
+    assert str(shown).split("\n")[3:] == [
+        "部分流地址不可用：", "直播页兜底：指向本机或局域网，出于安全考虑未连接"]
+    shown = en(shown)
+    assert_clean_english(shown, "chain end, on screen")
+    assert shown.split("\n")[:3] == [
+        "Can’t connect to live stream", "The stream may still be live. Check the username and try again later.",
+        "If it plays in your browser, paste the live link and the .flv URL together, separated by a space."]
+    assert shown.split("\n")[3:] == [
+        "Some stream URLs can’t be used:",
+        "live page fallback: on this computer or local network, not connected for safety"]
 
 
 def test_the_page_list_of_unusable_urls_adds_the_dns_line_once():
@@ -338,6 +353,18 @@ def test_every_observation_reads_as_plain_english(code):
     text = en(bl.observed_text({"chrome": code}))
     assert text.startswith("Chrome: ") and text[len("Chrome: ")].islower(), text
     assert_clean_english(text, code)
+    shown = en(bl.observed_text({"chrome": code}, ui=True))        # 界面上的说法是另一张表
+    assert shown.startswith("Chrome: ") and shown[len("Chrome: ")].islower() or code == bl.OK, shown
+    assert_clean_english(shown, code)
+
+
+def test_the_words_on_screen_leave_the_audited_ones_alone():
+    """自检的 detail（审计、终端记的）用 _OBSERVED，界面上用 _OBSERVED_UI：每种观察两张表都要有。"""
+    assert set(bl._OBSERVED) == set(bl._OBSERVED_UI)
+    assert str(bl.observed_text({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN})) == (
+        "Safari：系统没给权限；Chrome：没看到 TikTok 登录")
+    assert str(bl.observed_text({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN}, ui=True)) == (
+        "Safari：未获授权；Chrome：未找到 TikTok 登录")
 
 
 def test_blocked_names_no_browser_in_english():
@@ -351,11 +378,12 @@ def test_blocked_names_no_browser_in_english():
 def test_full_disk_access_steps_in_english(targets):
     text = en(bl.fda_steps(targets))
     assert_clean_english(text, targets)
-    assert text.startswith("Turn on Full Disk Access for Python:\n"
+    assert text.startswith("This access applies to Python, so other scripts it runs can also read protected data. Turn "
+                           "it off when no longer needed.\nTurn on Full Disk Access for Python:\n"
                            "1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, ")
     for t in targets:
         assert "“{}”".format(t) in text
-    assert ("(do this for each one)" in text) == (len(targets) > 1)
+    assert ("(repeat for each file)" in text) == (len(targets) > 1)
 
 
 @pytest.mark.parametrize("login", [
@@ -381,18 +409,19 @@ def test_steps_and_the_no_login_notice_in_english(monkeypatch, login):
     assert "Browser Login" not in notice and "Startup Check" not in notice
     if bl.BLOCKED in login.values():
         lines = notice.split("\n")
-        assert lines[0].startswith("Can’t read your TikTok sign-in from ")
-        assert lines[0].endswith(". macOS hasn’t given the app access.") and lines[1] == impact
+        blocked = ", ".join(bl.label(b) for b, c in login.items() if c == bl.BLOCKED)
+        assert lines[0] == "Can’t read {} sign-in".format(blocked), lines
+        assert lines[1] == impact
 
 
 # ---- comment_source：面板上每一种状态说明 ---------------------------------------------------
 
-def _english_details(state_log):
-    return [(state, en(detail)) for state, detail in state_log if detail]
+def _english_details(ui_log):
+    return [(state, en(ui)) for state, ui, _tone in ui_log if ui]
 
 
-def _assert_details_clean(state_log):
-    got = _english_details(state_log)
+def _assert_details_clean(ui_log):
+    got = _english_details(ui_log)
     assert got
     for state, text in got:
         assert_clean_english(text, state)
@@ -400,22 +429,20 @@ def _assert_details_clean(state_log):
 
 
 @pytest.mark.parametrize("outcome,expect", [
-    ("no-update", "The comment service refused the connection (HTTP 400). The comments "
-                  "component is already the latest version. Retrying in 1 min."),
-    ("pip-failed", "The comment service refused the connection (HTTP 400). Couldn’t check for "
-                   "a comments component update. Retrying in 1 min."),
-    ("cooldown", "The comment service refused the connection (HTTP 400). Already checked for a "
-                 "comments component update in the last few hours. Retrying in 1 min."),
-    ("recently-failed", "The comment service refused the connection (HTTP 400). A comments "
-                        "component update check failed recently. Retrying in 1 min."),
+    ("no-update", "The comments component is up to date."),
+    ("pip-failed", "Couldn’t check for a comments component update."),
+    ("cooldown", "Already checked for updates in the last few hours."),
+    ("recently-failed", "A recent update check failed."),
+    ("busy", "The comments component isn’t updated during monitoring."),
 ])
 def test_a_refused_comments_connection_in_english(monkeypatch, outcome, expect):
     stale, _asked = make_stale(outcome, announce_first=outcome != "cooldown")
     cs, state_log, _raw, _calls = make_source(
         monkeypatch, [FakeProc([REJECTED_400], returncode=8)], on_stale=stale)
     assert _run_until(cs, lambda: any("分钟后自动重试" in d for _, d in state_log)) is True
-    texts = _assert_details_clean(state_log)
-    assert expect in texts, texts
+    texts = _assert_details_clean(cs.ui_log)
+    assert ("Couldn’t connect. Retrying in 1 min.\nThe comment service refused the connection "
+            "(code 400).\n" + expect) in texts, texts
 
 
 def test_an_upgrade_after_a_blocked_connection_in_english(monkeypatch):
@@ -423,25 +450,25 @@ def test_an_upgrade_after_a_blocked_connection_in_english(monkeypatch):
     cs, state_log, _raw, calls = make_source(
         monkeypatch, [FakeProc([BLOCKED_200], returncode=7)], on_stale=stale)
     assert _run_until(cs, lambda: len(calls) >= 2, limit=100) is True
-    texts = _assert_details_clean(state_log)
-    assert "TikTok didn’t accept the comments connection. Checking for a comments component " \
-           "update…" in texts
+    texts = _assert_details_clean(cs.ui_log)
+    assert "Checking for updates…\nTikTok didn’t accept the comments connection." in texts
     # 中文和英文说同一件事：不写「暂时」，看不出会拒多久（复审 rule8-and-copy）
     assert "TikTok 没有接受评论连接，正在检查弹幕组件有没有更新…" in [d for _, d in state_log]
-    assert "Comments component updated from 7.0.1 to 7.0.2. Reconnecting…" in texts
+    assert "正在检查更新…\nTikTok 未接受评论连接。" in [str(ui) for _, ui, _tone in cs.ui_log]
+    assert "Reconnecting…\nComments component updated from 7.0.1 to 7.0.2." in texts
 
 
 @pytest.mark.parametrize("lines,returncode,expect", [
-    ([], 3, "The streamer isn’t live"),
-    ([], 4, "The comment signing service returned an error. Retrying later."),
-    ([], 6, "Couldn’t find this streamer"),
-    ([], 5, "TikTok asked for a sign-in to show comments. Sign in to TikTok in your browser, "
-            "then click Stop, then Start."),
+    ([], 3, "Streamer not live"),
+    ([], 4, "Couldn’t connect. Retrying.\nThe comment signing service returned an error. The app retries "
+            "automatically."),
+    ([], 6, "Streamer not found"),
+    ([], 5, "TikTok sign-in required\n1. Sign in to TikTok in your browser.\n2. Click Stop, then click Start."),
 ])
 def test_other_comment_states_in_english(monkeypatch, lines, returncode, expect):
     cs, state_log, _raw, _calls = make_source(monkeypatch, [FakeProc(lines, returncode=returncode)])
-    assert _run_until(cs, lambda: any(en(d) == expect for _, d in state_log), limit=100) is True
-    _assert_details_clean(state_log)
+    assert _run_until(cs, lambda: any(en(ui) == expect for _, ui, _tone in cs.ui_log), limit=100) is True
+    _assert_details_clean(cs.ui_log)
 
 
 def test_a_comments_connection_error_ends_without_the_raw_text(monkeypatch):
@@ -459,17 +486,18 @@ def test_a_comments_connection_error_ends_without_the_raw_text(monkeypatch):
     async def scenario():
         cs.start("abc")
         ok = await wait_until(lambda: len(calls) >= 2, limit=100)
-        shown.extend(state_log)           # 下一个子进程已经起了：这时的最后一句就是这次掉线后面板停着的话
+        shown.extend(cs.ui_log)           # 下一个子进程已经起了：这时的最后一句就是这次掉线后面板停着的话
         await cs.stop()
         return ok
 
     assert run(scenario()) is True
     assert shown, state_log
-    final_state, final_detail = shown[-1]
+    final_state, final_detail, _tone = shown[-1]
     assert final_state == "error"
-    assert final_detail == "评论连接出错，稍后自动重试"
-    assert en(final_detail) == "Comments connection error. Retrying shortly."
-    for _state, detail in shown:
+    assert final_detail == "连接失败，稍后重试"
+    assert en(final_detail) == "Couldn’t connect. Retrying."
+    assert {d for s, d in state_log if s == "error"} == {"评论连接出错，稍后自动重试"}      # 审计里照旧
+    for _state, detail, _t in shown:
         for lang in (i18n.ZH, i18n.EN):
             text = str(i18n.render(detail, lang))
             assert "RuntimeError" not in text and "boom" not in text, (lang, text)
@@ -482,10 +510,14 @@ def test_a_comment_state_reaches_the_page_in_english_and_the_audit_in_chinese(tm
     本机页面那边中文就是中文、英文就是英文。"""
     from app import comment_source as cs_mod
 
-    detail = L("{}{}，{} 分钟后自动重试", "{}{}. Retrying in {} min.").format(
-        L("评论服务拒绝了连接{}", "The comment service refused the connection{}").format(
-            cs_mod._http_note(400)),
-        L("；", ". ") + cs_mod._FRESHEN_NOTES["no-update"], 5)
+    detail = "{}{}，{} 分钟后自动重试".format(
+        "评论服务拒绝了连接{}".format(cs_mod._http_note(400)),
+        "；" + cs_mod._FRESHEN_NOTES["no-update"], 5)
+    ui = i18n.with_detail(
+        L("连接失败，{} 分钟后重试", "Couldn’t connect. Retrying in {} min.").format(5),
+        L("评论服务拒绝了连接{}。", "The comment service refused the connection{}.").format(
+            cs_mod._code_note(400)),
+        cs_mod._FRESHEN_UI["no-update"])
 
     class FakeClient:
         def __init__(self):
@@ -503,7 +535,7 @@ def test_a_comment_state_reaches_the_page_in_english_and_the_audit_in_chinese(tm
             p.server.clients.add(client)
             p.server._transports[client] = None
             p.audit = AuditLog(room_url="https://www.tiktok.com/@demo/live", log_dir=tmp_path / lang)
-            asyncio.run(p._publish_comment_source("error", detail, raw="http_status=400"))
+            asyncio.run(p._publish_comment_source("error", detail, raw="http_status=400", ui=ui))
             p.audit.close(reason="user_stop")
         rows = [json.loads(line) for line in p.audit.path.read_text(encoding="utf-8").splitlines()]
         audits[lang] = [{k: v for k, v in r.items() if k not in ("at", "ts", "started_at",
@@ -513,18 +545,17 @@ def test_a_comment_state_reaches_the_page_in_english_and_the_audit_in_chinese(tm
     assert audits[i18n.ZH] == audits[i18n.EN]
     assert audits[i18n.ZH][0]["detail"] == ("评论服务拒绝了连接（HTTP 400）；弹幕组件已是可用的"
                                             "最新版本，5 分钟后自动重试")
-    assert pages[i18n.ZH] == [audits[i18n.ZH][0]["detail"]]
-    assert pages[i18n.EN] == ["The comment service refused the connection (HTTP 400). The "
-                              "comments component is already the latest version. Retrying in "
-                              "5 min."]
+    assert pages[i18n.ZH] == ["连接失败，5 分钟后重试\n评论服务拒绝了连接（代码 400）。\n弹幕组件已是最新版本。"]
+    assert pages[i18n.EN] == ["Couldn’t connect. Retrying in 5 min.\nThe comment service refused the "
+                              "connection (code 400).\nThe comments component is up to date."]
 
 
 def test_comment_hints_about_the_engine_in_english():
     from app import comments as comments_mod
 
-    for hint in (comments_mod.REMOTE_ENGINE_HINT, comments_mod.LARGE_MODEL_HINT):
-        assert_clean_english(en(hint), str(hint))
-        assert "original text" in en(hint)
+    hint = comments_mod.ORIGINAL_ONLY_HINT
+    assert_clean_english(en(hint), str(hint))
+    assert "original text" in en(hint)
 
 
 # ---- 第八条家族的中文 ------------------------------------------------------------------------

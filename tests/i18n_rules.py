@@ -21,7 +21,7 @@
 - 没写成检查的标点和句式（靠自己对）：顶栏按钮不加省略号（写 Switch Streamer，不写 Switch Streamer…）；
   不用分号（冒号后逐条列「名字：原因」时才用 “; ”）；冒号后面除非专有名词或整句，否则小写；说明和提示整句带句号；
   范围用 en dash（2–5 minutes）；按钮 1–3 个词、动词开头。
-- 图标按钮的 aria-label 就写它的名字（Close、Show comments）；读屏用的级别说明写成 “ (warning)” / “ (failed)”。"""
+- 图标按钮的 aria-label 就写它的名字（Close、Show comments）；读屏用的级别说明写成 “ (warning)” / “ (issue)”。"""
 import re
 
 # ---- 抽对范围 ----------------------------------------------------------------------------
@@ -54,7 +54,7 @@ UI_FILES = (
     "app/browser_login.py", "app/comment_redo.py", "app/comment_source.py", "app/comments.py",
     "app/detector.py",
     "app/diskspace.py", "app/ffmpeg_bin.py", "app/float_window.py", "app/hwdetect.py",
-    "app/instance.py", "app/localmodel.py",
+    "app/incident_log.py", "app/instance.py", "app/localmodel.py",
     "app/macbrand.py", "app/native_dialog.py", "app/pipeline.py", "app/pipeline_disk.py",
     "app/pipeline_engine.py", "app/pipeline_flash.py", "app/pipeline_float.py", "app/pipeline_guard.py",
     "app/pipeline_asr_fetch.py", "app/pipeline_crash.py", "app/pipeline_flash_recap.py", "app/pipeline_probe.py",
@@ -152,7 +152,6 @@ UI_NAMES = {
     "开始": "Start",
     "停止": "Stop",
     "换主播": "Switch Streamer",
-    "确认换主播": "Switch Streamer",
     "更新": "Update",
     "更新说明": "Release Notes",
     "重译": "Retranslate",
@@ -161,14 +160,14 @@ UI_NAMES = {
     # 句子里也不许再写它（tests/test_ui_wording.py 的旧路径那几条钉着）
     "翻译引擎": "Translation Engine",
     "启动自检": "Startup Check",
-    "音频组件 ffmpeg": "Audio (ffmpeg)",
+    "音频组件": "Audio",
     "人声降噪": "Noise Reduction",
     "语音识别": "Speech Recognition",
     "违禁词表": "Banned-Term List",
-    "领域词表": "Glossary",
+    "商品词表": "Glossary",
     "审计日志": "Audit Log",
     "直播流解析": "Stream Lookup",
-    "浏览器登录态": "Browser Login",
+    "浏览器登录": "Browser Login",
     "观众弹幕": "Comments",
     "磁盘空间": "Storage",
     "违禁词报警": "Banned-Term Alerts",
@@ -180,7 +179,7 @@ UI_NAMES = {
     "清空字幕": "Clear",
     # 弹幕栏那颗 2026-10-23 起英文是 Clear Comments（专家审查 V3），和顶栏的 Clear 分开；句子里引用它要写全
     "清空弹幕": "Clear Comments",
-    "清除记录": "Clear History",
+    "下载": "Download",
     "清空报警": "Clear Alerts",
     "隐藏当前": "Hide Current",
     "回到最新": "Jump to Latest",
@@ -192,9 +191,9 @@ UI_NAMES = {
     "添加": "Add",
     "打开闪购助手": "Open Flash Sale Helper",
     # 「完全磁盘访问权限」那几步旁边的按钮（browser_login.FDA_BUTTON_LABELS，只在 macOS 上有）
-    "打开完全磁盘访问设置": "Open Full Disk Access Settings",
-    "在访达里选中 Python": "Show Python in Finder",
-    "在访达里选中终端": "Show Terminal in Finder",
+    "打开系统设置": "Open System Settings",
+    "在访达中显示": "Show Python in Finder",
+    "在访达中显示终端": "Show Terminal in Finder",
     # macOS 自己的界面：照抄苹果的英文原名
     "系统设置": "System Settings",
     "隐私与安全性": "Privacy & Security",
@@ -254,6 +253,8 @@ EN_WORD_EXCEPTIONS = {}
 # ---- G3：同一句中文只许有一种英文 -------------------------------------------------------
 # 中文臂 → 理由。同一句中文在不同位置确实该译成不同英文时才登记。
 SAME_ZH_DIFFERENT_EN = {
+    "直播间链接或 @用户名": "首页输入框上方的标题读作 Live Link or @username（Title Case，是标题）；换主播面板输入框里的占位字读作 "
+                            "Live link or @username（句首大写）",
     "已关闭": "状态词读作 Off；自检「观众弹幕留意」那一行的整句读作 Turned off（审计和终端记的是它，不跟着界面换）",
     "关闭": "状态读作 Off（设置行摘要、同看开关），窗口按钮读作 Close（关窗确认框）",
     "浮窗": "全称读作 Floating Window；状态条上那颗小格的简称读作 Float（只此一处，tests/float-button.test.mjs 钉着）。"
@@ -271,6 +272,9 @@ SAME_ZH_DIFFERENT_EN = {
           "照拆句的规矩（英文不用分号）；只有在冒号或括号后面逐条列「名字：原因」时读作 '; '"
           "（浏览器登录的观察、没过安全校验的解析层），"
           "改成句号会让后面几条脱离冒号，读不出还是同一张清单",
+    "没有可用的翻译引擎": "报警没译出来的原因有两份：手机页把它拼进括号里，读作小写开头的片段；电脑页面悬停里是句首，读作大写开头"
+                        "（app/pipeline.py _translate_alert 的 why 和 reason）",
+    "翻译超时或出错": "同上，why 和 reason 两份只差句首大小写",
 }
 
 # ---- R13–R16：英文界面字的写法（tests/test_i18n_style_rules.py 执行） ---------------------------
@@ -328,32 +332,22 @@ STYLE_CHECKS = {"R13": R13_CHECKS, "R15": R15_CHECKS, "R16": R16_CHECKS}
 
 # R13、R15、R16 的例外：规则号 → {(中文臂 Pair.zh_key, 哪一条检查的说明): 理由}。只放行登记的那一条检查，
 # 同一句的别的检查照查。例外必须还在被用到（过期的登记会让测试红）。
-_PIP_ZH_PS = '在 PowerShell 里执行：& "{}" -m pip install{} "{}"{}'
-_PIP_ZH_TERM = '在终端里执行："{}" -m pip install{} "{}"{}'
+_PIP_LINE = '{}"{}" -m pip install{} "{}"{}'      # 命令那一行，两种终端同一个模板（app/selfcheck.py _pip_line）
 STYLE_EXCEPTIONS = {
     "R13": {
-        (_PIP_ZH_PS, R13_QUOTES):
+        (_PIP_LINE, R13_QUOTES):
             "整句是一条要用户原样复制的命令行，直引号是命令本身的写法，改成弯引号会让命令跑不起来",
-        (_PIP_ZH_TERM, R13_QUOTES):
-            "同上：给 Terminal 的 pip 命令行，直引号原样保留",
         ('"生成中 " + done + "/" + total', "省略号前面不加空格"):
             "JS 里拼的「Creating 1 of 4…」：抽出来的字里看不到数，成了「of …」；上屏时省略号紧跟着数字",
     },
-    "R15": {
-        (_PIP_ZH_PS, R15_AMP):
-            "& 是 PowerShell 的调用运算符，是命令行的一部分，不是「和」",
-    },
+    "R15": {},
 }
 
 # ---- R2：英文可以少引用中文里的变量（只限 JS，逐条登记） ------------------------------------
 # JS 的对按两臂引用的变量比（tools/i18n_pairs.py 的 R2）。英文有意省掉中文里的某个变量时登记在这里：
 # 中文臂的字面文字（变量处为空，即 Pair.zh）→ 理由。登记了的对，英文臂的变量只要是中文臂的子集就算过；
 # 英文多出中文里没有的变量照样报。
-R2_EN_OMITS = {
-    "再点一次：改听 @（停止监听 @）": "换主播的武装态：@A 已经写在上面的副标题里（Now monitoring @A. "
-                                  "Nothing changes until you confirm.），英文只说改听谁，按钮才放得下"
-                                  "（tests/switch.en.test.mjs 钉着按钮字）",
-}
+R2_EN_OMITS = {}
 
 # ---- R12：中文恒等函数 ------------------------------------------------------------------
 # 只在英文一路改东西、中文一路原样返回的函数。strip-check 把 f(x, …) 剥成 x。
@@ -365,7 +359,6 @@ ZH_IDENTITY_CALLS = {
     "_ui_layer": "app.resolver:_ui_layer",
     "_ui_reason": "app.resolver:_ui_reason",
     "_ui_check_error": "app.updater:_ui_check_error",
-    "_space_before": "app.browser_login:_space_before",
 }
 
 # ---- strip-check 认的几种等价写法（tools/i18n_strip_check.py） ----------------------------

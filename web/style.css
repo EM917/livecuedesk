@@ -419,7 +419,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .btn.primary:active, #stop-btn:active { background-color: var(--ink); opacity: .7; }
 /* 禁用的实心按钮：留一块 --surface 底让位置还看得见，字 --text-3 */
 .btn.primary:disabled, #stop-btn:disabled { background-color: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); opacity: 1; }
-/* 停止的武装态（app.js stopConfirm，设计 R1 第 8 条）：「再点停止 / Stop?」叠在平时那份上面，红字红边、不填底、没有小方块。
+/* 停止的武装态（app.js stopConfirm，设计 R1 第 8 条）：「确认停止 / Stop?」叠在平时那份上面，红字红边、不填底、没有小方块。
    平时的小方块和字只是藏起来（visibility），还撑着按钮的宽度，旁边的东西不挪 */
 #stop-btn { position: relative; }
 .stop-armed {
@@ -460,7 +460,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
      .cond          在清单里；.cond-head 是这一条的第一块（左边的灯画在它身上）；.cond-sep 是第二条起的第一块（上边一道线）
      .cond-first / .cond-rest   清单里的第一条 / 其余的（收着时只露第一条）
      .cond-fail / .cond-attn / .cond-info   级别：灯和冒号前的标题（<b class="cond-title">）用状态色，普通提示的标题不上色；
-                              持续提示、状态横幅的标题不加粗不上色，只有灯
+                              持续提示、状态横幅、识别落后的标题不加粗不上色，只有灯
    收着：只露第一条（可以折行，不截断），右边「另有 N 条 ▾」；点开就地向下展开整张清单，把下面推下去（不盖住），
    最高占窗口四成，再多在里面滚。没有提示时整块不占位（.empty） */
 .conditions {
@@ -483,12 +483,12 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions:not(.open) .cond-rest { display: none; }
 /* 持续提示每一条各算状态行里的一条：外面这层不占位，里面的 .incident 直接排进状态行 */
 .incident-bar { display: contents; }
-/* 精确命中的违禁词（app.js addExactLine）：同上，每一行各算一条；行尾「标为已看」是行内的文字按钮 */
+/* 精确命中的违禁词（app.js addExactLine）：同上，每一行各算一条；行尾「标为已读」是行内的文字按钮 */
 .alert-lines { display: contents; }
 .alert-line .cond-act {
   height: auto; min-height: 0; padding: 0; margin: 0; vertical-align: baseline;   /* 左右都不留：折到第二行时和上一行左边对齐，以前的 4px + 2px 让它多缩 6px（设计 12-17 第 7 条） */
   font-size: var(--fs-callout); font-weight: 400; color: var(--text); background: transparent; box-shadow: none;
-  text-decoration: underline;   /* 「标为已看」加下划线、常规字重，看得出能点（设计第 6 条） */
+  text-decoration: underline;   /* 「标为已读」加下划线、常规字重，看得出能点（设计第 6 条） */
 }
 .alert-line .cond-act:hover { text-decoration: underline; background: transparent; }
 /* 860 以下变体、疑似的汇总那一条：整行是一颗按钮（点它展开报警那一格） */
@@ -499,7 +499,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .alert-new-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
 /* 「另有 N 条 ▾」/「收起 ▴」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
    × 在它左边。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
-   只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条自己带展开按钮（「详情」「怎么开」）时
+   只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条自己带展开按钮（「详情」「授权」）时
    脚本留着它，下面 `.conditions:not(.has-label):not(.open) .cond-toggle` 不画它，免得像还有东西没展开 */
 .cond-toggle {
   position: absolute; top: 5px; right: 8px; z-index: 2;
@@ -522,7 +522,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.open .cond-first.cond-head.dismissible { padding-right: 120px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
-/* 只有一条、它带着收起的详情（「详情」「怎么开」）时：右边那个箭头不画，那一条里已经有自己的开关；
+/* 只有一条、它带着收起的详情（「详情」「授权」）时：右边那个箭头不画，那一条里已经有自己的开关；
    有「另有 N 条」或已展开（「收起」）时照旧。条的右内边距也还给正文 */
 .conditions:not(.has-label):not(.open) .cond-toggle { display: none; }
 .conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head { padding-right: 16px; }
@@ -550,12 +550,17 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 .cond-head.cond-fail::before { background: var(--critical); box-shadow: none; }
 .cond-head.cond-attn::before { background: var(--attention); box-shadow: none; }
-.cond-head.cond-info.ok::before { background: var(--on); box-shadow: none; }   /* 办成了的普通提示：更新完成、组件装好 */
+/* status 带 tone 时横幅这颗灯照它画，次序和总灯用同一个颜色（app.js paintBannerTone）；GPU 加速装好那条持续提示也画绿 */
+.incident.tone-ok.cond-head::before,
+.status-banner.tone-ok.cond-head::before { background: var(--on); box-shadow: none; }
+.status-banner.tone-info.cond-head::before { background: none; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.status-banner.tone-attn.cond-head::before { background: var(--attention); box-shadow: none; }
+.status-banner.tone-fail.cond-head::before { background: var(--critical); box-shadow: none; }
 .cond-title { font-weight: 600; }
 .cond-fail .cond-title { color: var(--critical); }
 .cond-attn .cond-title { color: var(--attention); }
-/* 持续提示、状态横幅的主行是普通字，级别只看左边的灯（违禁词、更新、弹幕留意、识别落后那几条照旧） */
-.incident .cond-title, .status-banner .cond-title { font-weight: inherit; color: inherit; }
+/* 持续提示、状态横幅、识别落后的主行是普通字，级别只看左边的灯（违禁词、更新、弹幕留意那几条照旧） */
+.incident .cond-title, .status-banner .cond-title, .health-bar .cond-title { font-weight: inherit; color: inherit; }
 /* 原来条子开头那颗图标（setIconText 写的）：灯已经说了级别，不再画 */
 .conditions .incident > .i, .conditions .health-bar > .i, .conditions .status-banner > .i,
 .conditions #update-text > .i, .conditions .guard-bar-main > .i { display: none; }
@@ -573,11 +578,9 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   gap: 6px 12px;
 }
 .update-bar a { color: var(--text-2); text-decoration: underline; font-size: var(--fs-footnote); }
-/* 直播中点「一键更新」的确认文案能长到约 320px（「再点一次确认更新：更新期间
-   监听暂停，更新完自动恢复」），而 .btn 全站默认 white-space:nowrap + 固定
-   高度——窗口窄于约 560px（最小可缩到 420px）时这句话会被裁掉而不是折行，
-   偏偏它在说「监听会暂停」，被裁掉不是小事。只放开这一个按钮的折行，
-   高度改 min-height 让两行文字撑得开（engineer.md #9） */
+/* 直播中点「一键更新」后等第二次点：监听会暂停写在主行（app.js paintUpdateText），按钮只写「确认更新」，
+   灯转黄。条里的按钮放开折行、高度用 min-height：窄窗口（最小 420px）时字折行、不被裁掉（engineer.md #9） */
+.update-bar.armed.cond-head::before { background: var(--attention); box-shadow: none; }
 .update-bar .btn.primary {
   height: auto; min-height: var(--h-small); padding: 4px 10px;
   font-size: var(--fs-footnote); white-space: normal; text-align: center; line-height: 1.4;
@@ -589,6 +592,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   flex-basis: 100%; margin: 0;
   font-size: var(--fs-footnote); line-height: 1.5; color: var(--label-2);
 }
+#migrate-detail { flex-basis: 100%; margin-top: 0; }   /* 「迁移」那条的详情：另起一行 */
 
 /* ---------- 状态横幅 ----------
    出错的（没有 .info）是出问题的一条，普通提示（.info）是普通的一条；级别只看左边的灯，字都是 --text */
@@ -599,7 +603,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 /* 详情里的每一段段前留 6px，一段折成两行和新起一段才看得出区别（同设计稿 components.css 的 .cond-step） */
 .status-banner .banner-rest { margin-top: 0; }
 .status-banner .banner-rest .banner-line { margin-top: 6px; }
-/* 横幅、持续提示行尾的「详情」「怎么开」和闪购那几条的「查看」：样子同别处的 .dtl-btn，上下各收 2px，不把那一行撑高 */
+/* 横幅、持续提示行尾的「详情」「授权」和闪购那几条的「查看」：样子同别处的 .dtl-btn，上下各收 2px，不把那一行撑高 */
 .banner-more { margin: -2px 0 -2px 8px; vertical-align: top; }
 .incident-view { margin: -2px 0 -2px 8px; vertical-align: top; }
 
@@ -666,7 +670,7 @@ body:not(.home) .history {
           mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent);
 }
 
-/* 当前字幕的取景框：四个角 + 抬头（时间 · 语言；右角没有延迟 / 落后 N 秒）。只有正常（绿灯）时四个角是绿色。
+/* 当前字幕的取景框：四个角 + 抬头（时间 · 语言；右角无延迟 / 延迟 N 秒）。只有正常（绿灯）时四个角是绿色。
    最小高度 = 抬头露在框里的那半截 + 下留白 + #live-bar 自己的最小高度（同一个式子，见 .live-bar），保证缩到最小时当前字幕也整句在框里。
    抬头 22px 高，上一半坐在框的上沿外面（负外边距），框里只占 11px；下留白 10px */
 .live-frame {
@@ -867,9 +871,9 @@ body.home .cap, body.home .session-sep { max-width: var(--home-w); margin-left: 
 
 .cap .fail-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--fail); text-transform: none; letter-spacing: 0; font-weight: 600; }
 
-/* 「语音识别不确定」角标（默认关，web/live-ui.js captionAsrChip）：是一句话，不是语言码，所以不转大写；
+/* 「识别存疑」角标（默认关，web/live-ui.js captionAsrChip）：是一个词，不是语言码，所以不转大写；
    用提醒的琥珀色，不用红色——红色留给「翻译失败」。图标是线性三角（#i-warn），不用 emoji。
-   「数字可能不对」角标（web/live-ui.js captionNumbersChip）同一个样子 */
+   「数字存疑」角标（web/live-ui.js captionNumbersChip）同一个样子 */
 .cap .asr-chip, .cap .num-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 0;
   text-transform: none; letter-spacing: 0; color: var(--attention); background: transparent; font-weight: 600;
@@ -1027,18 +1031,20 @@ html:not([lang="en"]) .en-page-only { display: none; }
 /* 输入框下面的就地错误提示（#room-input-error，专家审查 U9）：同换主播面板的 .switch-error，红字小号。
    输入框本身描一圈红边（aria-invalid）——出了问题才有红 */
 .field-error { font-size: var(--fs-footnote); color: var(--critical); margin-top: 8px; line-height: 18px; }
+.field-error > .lamp, .switch-error > .lamp { margin-right: 8px; vertical-align: 1px; }
+.field-error-note { display: block; margin-left: calc(var(--lamp) + 8px); color: var(--text-2); }   /* 主行下面次要色的小字 */
 .field[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--critical); }
 
-/* 语音模型还没下载时输入框下面那一行（#asr-model-hint，2026-10-29 launch-2 A）：一句话 + 「现在下载」。
+/* 语音模型还没下载时输入框下面那一行（#asr-model-hint，2026-10-29 launch-2 A）：和自检一行同一种摆法（圆点 名称 状态 「下载」）。
    白卡片同 .sp-help 那一档，灰字、普通灰底按钮（.btn），不用蓝色实心——首屏的蓝色只留给「开始翻译」；也不用橙色，
-   橙色留给要中控处理的提醒。放不下时文字折行，按钮不缩 */
+   只有圆点是黄的。放不下时文字折行，按钮不缩 */
 .sp-model-hint {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 12px; padding: 8px 8px 8px 16px;
   border-radius: var(--r-group); background: var(--card);
   font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2);
 }
-.sp-model-hint-text { min-width: 0; }
+.sp-model-hint-text { display: flex; flex: 1 1 auto; gap: 0 8px; min-width: 0; }
 
 .sp-help {
   margin-top: 12px; padding: 12px 16px;
@@ -1177,7 +1183,7 @@ body:not(.home) .copyright.noting #app-version {
   overflow-wrap: anywhere;   /* 见 .live-translated */
 }
 
-/* 大字幕下面的一小行：翻译状态角标 + 「约 N 秒前」。两样都是说明，不是字幕，字号固定不跟滑块走
+/* 大字幕下面的一小行：翻译状态角标 + 「N 秒前」。两样都是说明，不是字幕，字号固定不跟滑块走
    （跟着变大反而盖住字幕）。行只在有内容时出现：滞后数只在这一句停得比平常久（超过 15 秒）时才有，
    所以正常的直播里这一行平时是收起的，出现的那一下内容往上挤一行（24px）：条子上面有空着的地方（短句）时先用掉
    那块空，条高不变；两行中文、两行西语已经占满时条子长高这一行。这是有意的，一个平时不在的东西出现，本身就是信号。 */
@@ -1186,7 +1192,7 @@ body:not(.home) .copyright.noting #app-version {
   gap: 4px 8px; margin-top: 6px; min-height: 18px;
   order: 1;                  /* 见 .live-translated：最下面 */
 }
-/* 当前字幕下面的记号：圆灯加字（不再有胶囊框、三角）。不只靠颜色——字本身就写着「未翻译」「语音识别不确定」 */
+/* 当前字幕下面的记号：圆灯加字（不再有胶囊框、三角）。不只靠颜色——字本身就写着「接口拒答」「识别存疑」 */
 .live-state {
   display: inline-flex; align-items: center; gap: 6px; padding: 0;
   font-size: var(--fs-footnote); line-height: 18px; font-weight: 600;
@@ -1199,7 +1205,7 @@ body:not(.home) .copyright.noting #app-version {
 /* 没译成：红灯红字（--critical 在 --bg 上 5.6:1） */
 .live-state.fail { color: var(--critical); background: transparent; }
 .live-state.live-asr, .live-state.live-num { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; }
-/* 覆盖率角标（web/live-ui.js coverageChip）：只在偏低时出现，和「语音识别不确定」同一种提醒色 */
+/* 覆盖率角标（web/live-ui.js coverageChip）：只在偏低时出现，和「识别存疑」同一种提醒色 */
 .live-state.live-cov { display: inline-flex; align-items: center; gap: 6px; color: var(--attention); background: transparent; font-variant-numeric: tabular-nums; }
 .live-lag { font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 
@@ -1245,7 +1251,7 @@ body:not(.home) .copyright.noting #app-version {
   font-size: var(--fs-footnote); font-weight: 500;
   color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline);
 }
-/* 空着（还没有报警）、报警关着：一句话，13px --text-2，没有灯、没有图 */
+/* 空着（暂无报警）、报警关着：一句话，13px --text-2，没有灯、没有图 */
 .empty-state { margin: 2px 0; font-size: var(--fs-callout); line-height: 1.5; color: var(--text-2); }
 
 
@@ -1257,10 +1263,12 @@ body:not(.home) .copyright.noting #app-version {
    识别落后（lagging）是要留意的一条，降级（degraded）是出问题的一条；持续提示按自己的 error / warn / info。
    后端文字开头自带的 🔴⚠️ 由 stripStatusEmoji 去掉；原来条子开头的图标不再画（灯说了级别） */
 .health-bar, .incident { display: block; }
+/* 主行和某条持续提示一样时它让给那一条（web/app.js syncHealthCond）：不在清单里就不画。不能改用 .hidden，取景框右角要看它 */
+.cond-list > .health-bar:not(.cond) { display: none; }
 .incident-bar { display: contents; }
 /* 文字里的换行照着断（「没有读到 TikTok 登录」那条的完全磁盘访问权限步骤，路径单独一行，I8） */
 .incident > span { white-space: pre-line; }
-/* 「再查一次」（web/app.js recheckButton）：在详情最后单独一行；没有详情的接在主行后面 */
+/* 「重新检查」（web/app.js recheckButton）：在详情最后单独一行；没有详情的接在主行后面 */
 .incident .incident-recheck {
   margin-left: 4px; padding: 0 6px;
   font: inherit; font-size: var(--fs-footnote);
@@ -1268,7 +1276,7 @@ body:not(.home) .copyright.noting #app-version {
 }
 .incident-rest .incident-recheck { display: block; margin: 6px 0 0; padding: 0; }
 .incident .incident-recheck:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
-/* 「完全磁盘访问权限」那几步旁边的按钮（web/app.js drawFdaLines）：同「再查一次」的样子，行内接在那一步的字后面 */
+/* 「完全磁盘访问权限」那几步旁边的按钮（web/app.js drawFdaLines）：同「重新检查」的样子，行内接在那一步的字后面 */
 .incident .incident-fda {
   margin-left: 4px; padding: 0 6px;
   font: inherit; font-size: var(--fs-footnote);
@@ -1631,7 +1639,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   font-size: var(--fs-footnote); color: var(--fail); margin-top: 8px; line-height: 18px;
 }
 /* 确认按钮放不下一行时折行，两种语言都要（spec §11 第 3 条，中文可见修正）：浮层内宽只有
-   388px，中文武装态「再点一次：改听 @B（停止监听 @A）」两个用户名一长就要 400 多 px，
+   388px，武装态「确认换到 @B」用户名一长就放不下（以前那句带两个用户名，要 400 多 px），
    .btn 的 nowrap 让它从按钮右边溢出去。单行时照旧 36px 高、文字居中，看不出变化 */
 #switch-confirm {
   width: 100%; height: auto; min-height: var(--h-large); margin-top: 12px; padding: 8px 12px;
@@ -1642,28 +1650,9 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 
 /* ---------- 「记录与系统」：启动自检 ---------- */
 .sc-list { list-style: none; margin: 0; }
-.sc-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: var(--fs-footnote); line-height: 18px; }
-/* 状态用小圆点代替 ✅⚠️❌ 表情。通过＝实心圆点，提醒＝空心圆环——形状本身
-   就能分辨，不是只靠 warn 的橙色和 fail 的红色（两者亮度接近，色弱基本
-   分不清，见 engineer.md #3）。失败沿用实心圆点（红），detail 那一列
-   本来就已经加粗变红，颜色以外的区分已经够了 */
-.sc-item::before {
-  content: ""; flex: none; width: 6px; height: 6px; margin-top: 6px;
-  border-radius: 50%; background: var(--green);
-}
-.sc-item.warn::before { background: transparent; border: 1.5px solid var(--orange); }
-.sc-item.fail::before { background: var(--red); }
-.sc-item .sc-name { flex: none; min-width: 96px; color: var(--label-2); }
-/* 英文名更长（Speech Recognition 约 120px、Translation Engine 约 110px）：名字列放宽，
-   右边的说明才对得齐（spec §11 第 4 条） */
-html[lang="en"] .sc-item .sc-name { min-width: 128px; }
-.sc-item .sc-detail { flex: 1; color: var(--label); }
-.sc-item .sc-fix { display: block; color: var(--label); margin-top: 2px; white-space: pre-line; }   /* 「完全磁盘访问权限」那几步分行写，路径单独一行（I8） */
-.sc-item .sc-action { display: flex; width: max-content; max-width: 100%; margin-top: 6px; }   /* 「语音识别」一行的「现在下载」：单独一行，跟在说明后面 */
-.sc-item.fail .sc-detail { color: var(--fail); font-weight: 600; }
-.ln .sc-fix .sc-recheck, .sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「再查一次」，在那几步下面 */
-.ln .sc-fix .sc-fda, .sc-item .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
-.sc-item .sc-more { margin: -3px 0 -3px 6px; vertical-align: top; }   /* 「怎么开 / 怎么修」：接在主行后面，不把那一行撑高 */
+.sc-line.fail .ln-value { color: var(--fail); font-weight: 600; }   /* 异常的行只有状态词变红，详情用正常字色 */
+.ln .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「重新检查」，在那几步下面 */
+.ln .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
 
 /* 视觉隐藏但读屏可读：自检提醒/失败项在文字里补一句级别说明（app.js
    renderSelfcheck），色弱/读屏用户不用只靠圆点颜色猜级别 */
@@ -1732,7 +1721,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   color: var(--text); background: var(--raised);
   border: none; border-radius: 16px; cursor: pointer;
   box-shadow: var(--float-shadow);
-  white-space: nowrap;      /* 带条数的「回到最新 · 12 条新字幕」比光秃秃的名字长，不许折行（高度是定死的） */
+  white-space: nowrap;      /* 带条数的「回到最新 · 12 条」比光秃秃的名字长，不许折行（高度是定死的） */
 }
 .jump-latest:hover { background: var(--surface); }
 .jump-latest:active { transform: translate(-50%, 1px); }
@@ -1770,6 +1759,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 弹幕重译成了（「已重译」「重译结果和原来一样」，app.js receiveCommentRedo）：不是提醒，照抽屉里的
    .gev-redo-note——次要文字的颜色、没有底色和内边距，和弹幕的字对齐。以前这四样内联写在 app.js 里 */
 .redo-note.done { margin-top: 2px; padding: 0; color: var(--label-2); background: none; }
+
+/* 说明前面的圆点（guard.js guardNoteLamp），颜色是 .lamp 自己的 */
+.redo-note > .lamp, .gev-redo-note > .lamp { margin-right: 6px; }
 
 /* 观众弹幕的「重译」（app.js syncCommentRedo）：和字幕的 .redo 一样悬停才出现，放在 ☆ 按钮（right 8px、
    22px 宽）的左边。译文行和头一行都可能排到这个位置，所以做成不透明的悬浮小胶囊（同「回到最新」），
@@ -1885,7 +1877,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .cmt-head { font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
 .cmt-rel { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px;
   line-height: 16px; color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
-/* 粉丝 / 送过礼 / 订阅：三种标签都是中性的小标签，靠字区分，不再有蓝、紫、灰三种底 */
+/* 粉丝 / 送礼 / 订阅：三种标签都是中性的小标签，靠字区分，不再有蓝、紫、灰三种底 */
 /* 长网址、长串没有空格可断：放大字号后会顶出弹幕栏被裁掉（2026-10-15 演示里一条带网址的弹幕） */
 .cmt-zh { font-size: calc(15px * var(--cap-scale)); line-height: 1.5; margin-top: 1px; overflow-wrap: anywhere; }
 .cmt-zh.pending { color: var(--label-2); font-style: normal; font-size: calc(var(--fs-callout) * var(--cap-scale)); }
@@ -1913,6 +1905,8 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 .cmt-source.on::before { background: var(--on); box-shadow: none; }
 .cmt-source.warn::before { background: var(--attention); box-shadow: none; }
+.cmt-source.fail::before { background: var(--fail); box-shadow: none; }
+.cmt-subline > .dtl-body { flex: 1 0 100%; margin-top: 0; }   /* 详情另起一行 */
 /* 评论流断开重连：子行那句用黄字、灯改黄，灯和字隔 8px（灯 8px + 内边距 16px；设计第 4 条） */
 .cmt-source.disc { padding-left: calc(var(--lamp-dense) + 8px); color: var(--attention); }
 /* ---------- 弹幕留意（Comment Review，web/guard.js） ----------
@@ -2006,7 +2000,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 箭头 ›：抽屉收着朝右（查看），开着转成朝上（收起） */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
-/* 「全部已读」：和「标为已看」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
+/* 「全部已读」：和「标为已读」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
 #guard-bar-seen, #guard-bar-seen:hover, #guard-bar-seen:active {
   flex: none; height: auto; min-height: 0; padding: 0 2px; border-radius: 4px;
   font-size: var(--fs-callout); font-weight: 400; color: var(--text); background: transparent; box-shadow: none;
@@ -2213,7 +2207,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 
 /* ---------- 连接中 ----------
    当前字幕的取景框里：macOS 活动指示器（8 根辐条按 8 步旋转）+ 「正在连接 @xxx…」（或模型下载的进度、
-   「等待第一句字幕…」）。已有字幕时（.inline）改成字幕历史末尾一行、左对齐，不遮旧字幕。放在哪由 app.js syncConnectHint 挪 */
+   「等待字幕」）。已有字幕时（.inline）改成字幕历史末尾一行、左对齐，不遮旧字幕。放在哪由 app.js syncConnectHint 挪 */
 .connect-hint {
   flex: 1 1 auto;
   display: flex; flex-direction: row; align-items: center; gap: 12px;
@@ -2411,7 +2405,7 @@ body.offline .verdict-text { text-decoration: none; }
 .sp-opt .icon-btn { margin-left: calc(-1 * var(--sp-2)); }
 #brand-empty-hint { flex: 1 0 100%; min-width: 0; }   /* 「品牌词表 未配置」：自己占一行 */
 
-/* 最近直播间：一行 —— 标签、账号（等宽）、右边「清除记录」；放不下就折行，账号不截断 */
+/* 最近直播间：一行 —— 标签、账号（等宽）、右边「清空」；放不下就折行，账号不截断 */
 .start-panel .recent-rooms { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4); margin-top: var(--sp-7); }
 .start-panel .recent-head, .start-panel .recent-list { display: contents; }
 .start-panel .recent-label { order: 0; margin-right: var(--sp-3); font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }

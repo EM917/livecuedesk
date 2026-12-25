@@ -4,7 +4,7 @@
 (function () {
   // 浏览器把 127.0.0.1 的站点数据整个禁掉（隐私开关/企业策略）时，localStorage
   // 一碰就抛 SecurityError——不兜住的话整个初始化脚本在第一行就断掉，页面停在
-  // 「等待连接…」且没有任何报错。这些值只是本地偏好，真正要紧的都在 settings.json
+  // 「启动中」且没有任何报错。这些值只是本地偏好，真正要紧的都在 settings.json
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 忽略 */ } }
   "use strict";
@@ -37,7 +37,7 @@
   //   不去改名字，英文界面的检查（G5/G10）也跳过它们。
   // - 正文：字幕原文和译文、弹幕正文和译文、报警原话和译文，不标 translate——用浏览器翻译看页面的
   //   人读的就是这些，不能把这条退路堵上。只加 class "i18n-data"，英文界面的检查按它豁免，不算漏翻。
-  //   同一个节点有时放正文、有时放「翻译中…」这类界面提示的，class 跟着当下的内容加上或去掉，
+  //   同一个节点有时放正文、有时放「翻译中」这类界面提示的，class 跟着当下的内容加上或去掉，
   //   界面提示照样要查（写法同 viewer.js）
   function markName(el) {
     el.setAttribute("translate", "no");
@@ -83,7 +83,7 @@
   var startBtn = document.getElementById("start-btn");
   var roomInputError = document.getElementById("room-input-error");
   var asrHint = document.getElementById("asr-model-hint");          // 语音模型还没下载时的一行（renderAsrHint）
-  var asrHintText = document.getElementById("asr-model-hint-text");
+  var asrHintState = document.getElementById("asr-model-hint-state");
   var asrHintBtn = document.getElementById("asr-model-hint-btn");
   var recentRooms = document.getElementById("recent-rooms");
   var recentList = document.getElementById("recent-list");
@@ -111,10 +111,10 @@
   var engineDetail = document.getElementById("engine-detail");
   var liveTranslated = document.getElementById("live-translated");
   var liveOriginal = document.getElementById("live-original");
-  var liveMeta = document.getElementById("live-meta");     // 大字幕下面一小行：翻译状态角标 + 「约 N 秒前」
+  var liveMeta = document.getElementById("live-meta");     // 大字幕下面一小行：翻译状态角标 + 「N 秒前」
   var liveState = document.getElementById("live-state");
-  var liveAsr = document.getElementById("live-asr");       // 「语音识别不确定」角标（默认关）
-  var liveNum = document.getElementById("live-num");       // 「数字可能不对」角标
+  var liveAsr = document.getElementById("live-asr");       // 「识别存疑」角标（默认关）
+  var liveNum = document.getElementById("live-num");       // 「数字存疑」角标
   var liveLag = document.getElementById("live-lag");
   var connectHintEl = document.getElementById("connect-hint");
   var connectHintText = document.getElementById("connect-hint-text");
@@ -188,12 +188,13 @@
   var guardRulesLamp = document.getElementById("guard-rules-lamp");
   var guardRulesSr = document.getElementById("guard-rules-sr");
   var backendState = "idle";   // 后端 TikTokLive 抓取协程的状态：idle/connecting/connected/disconnected/error/unavailable
-  var backendDetail = "";      // backendState 为 error/unavailable 时的说明文字
+  var backendDetail = "";      // 后端给的说明：第一行是主行，换行以后是详情
+  var backendTone = null;      // 后端另给的圆点颜色（""＝灰、"warn"＝黄）；null＝照 backendState 画
   var streamActive = false;    // 直播中/连接中：这时面板即使空着也要显示
   // 违禁词警示：默认关闭（负责人明确要求，见 CLAUDE.md），实际值以后端 hello/
   // alert_mode 广播为准；本地只在用户没点过开关、也还没收到后端值之前用这个默认。
   var alertsEnabled = false;
-  var watchlistCount = 0;   // 最近一次 renderWatchlist 报的词表条数，watchSummary（settings-rows.js）据此算摘要
+  var watchlistCount = null;   // 最近一次 renderWatchlist 报的词表条数（还没报过是 null），watchSummary（settings-rows.js）据此算灯和字
   // Object.create(null)：commentById 的键直接取自服务端转发的弹幕 id（最终来自
   // TikTok 页面上任意脚本可控的 viewer_comments.items[].id），普通字面量 {} 遇到
   // "__proto__" 这个键时会触发 Object.prototype 的存取器而不是新增普通键，
@@ -211,6 +212,7 @@
   var COMMENT_REDO_KEEP = 200;
   var commentRedoState = Object.create(null);    // 弹幕 id -> "pending" | "failed"
   var commentRedoNotes = Object.create(null);    // 弹幕 id -> 正在显示的重译说明
+  var commentRedoTones = Object.create(null);    // 弹幕 id -> 那句说明的圆点颜色（没给就没有圆点）
   var commentRedoStateTimers = Object.create(null), commentRedoNoteTimers = Object.create(null);
   // 能点「重译」的状态：译好了的，和没译出来的（失败、积压跳过）。
   // 已是目标语言（same）、引擎不翻弹幕（skipped）的没有可重译的
@@ -387,7 +389,7 @@
       });
     });
     condsEl.classList.toggle("empty", !all.length);
-    // 只有一条、又没有收着的详情（状态横幅、持续提示行尾的「详情」「怎么开」）时，右边不要箭头：展开也看不到更多
+    // 只有一条、又没有收着的详情（状态横幅、持续提示行尾的「详情」「授权」）时，右边不要箭头：展开也看不到更多
     var folded = all.length === 1 && condNodes(all[0]).some(function (n) { return !!n.querySelector(".banner-more"); });
     var showToggle = all.length > 1 || folded;
     condsEl.classList.toggle("has-toggle", showToggle);
@@ -395,7 +397,7 @@
     paintCondToggle();
     paintMasterLamp();
   }
-  // 收着：「另有 N 条 ▾」；只有一条（带「详情」或「怎么开」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
+  // 收着：「另有 N 条 ▾」；只有一条（带「详情」或「授权」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
   // 那一条自己带展开开关）；开着：「收起 ▴」
   function paintCondToggle() {
     if (!condToggle) return;
@@ -562,16 +564,15 @@
   var switchSourceEcho = document.getElementById("switch-source-echo");
   var switchError = document.getElementById("switch-error");
   var switchConfirmBtn = document.getElementById("switch-confirm");
-  var switchHint = document.getElementById("switch-hint");
 
   // 页面生命周期里语言不变（换语言整页重载），加载时求值一次就够
   var STATUS_TEXT = {
     idle: L("待机", "Ready"),
-    connecting: L("连接中…", "Connecting…"),
+    connecting: L("连接中", "Connecting…"),
     live: L("直播中", "Live"),
     ended: L("直播已结束", "Stream ended"),
-    error: L("出错了", "Error"),
-    offline: L("与本地服务断开，重连中…", "Reconnecting…"),   // 完整说明在横幅里
+    error: L("出错", "Error"),
+    offline: L("重新连接中", "Reconnecting…"),   // 完整说明在横幅里
   };
 
   var ws = null;
@@ -604,14 +605,14 @@
   // 最近一条 status 带的结构化进度（专家审查 U7）：首次下载识别模型时后端带 {kind:"model_download", pct}，
   // 字幕区中间的卡片据此写下载进度（web/live-ui.js connectHint）。不带就是 null，卡片照旧写「正在连接」
   var statusProgress = null;
-  // 这一场有没有出过字幕（专家审查 U8）：直播中还没出过时，字幕区中间写「等待第一句字幕…」。
+  // 这一场有没有出过字幕（专家审查 U8）：直播中还没出过时，字幕区中间写「等待字幕」。
   // 新的一场（session_break，实时和回放都算）、重连的 hello（回放会按顺序重新走一遍）时归零，来一条字幕置真。
   // 不按「#history 里有没有本场的 .cap」现算：直播中点了「清空字幕」之后页面上一条也没有，
-  // 那时写「等待第一句」不对——这一场早就出过字幕了，只是被清掉了
+  // 那时写「等待字幕」不对——这一场早就出过字幕了，只是被清掉了
   var sessionCaptionSeen = false;
   // 回放里的场次分隔线在弹幕栏里的位置（专家审查 F1）。服务端先回放字幕（分隔线夹在字幕中间），最后才回放
-  // 弹幕；分隔线要是在字幕阶段就插进弹幕栏，就跑到所有回放弹幕的最前面，上一位主播的弹幕被标成「以下为
-  // @新主播」。所以回放的分隔线先记在这里，回放弹幕时插到第一条 ts 不早于它的弹幕前面（弹幕的 ts 是本机
+  // 弹幕；分隔线要是在字幕阶段就插进弹幕栏，就跑到所有回放弹幕的最前面，上一位主播的弹幕被标成
+  // 「· @新主播」。所以回放的分隔线先记在这里，回放弹幕时插到第一条 ts 不早于它的弹幕前面（弹幕的 ts 是本机
   // 收到的时间，和分隔线同一个钟）；回放之后的第一条实时消息到了，剩下的（换场之后还没有弹幕）补在末尾
   var pendingCommentBreaks = [];
 
@@ -924,13 +925,13 @@
 
   // 只清这一页的字幕：点「清空」、hello 重建前的清场、别的页面点了清空后的同步，都走这里
   function clearCaptionsView() {
-    // 分隔条（.session-sep，换主播时插的「── HH:MM:SS 以下为 @B ──」）跟着
+    // 分隔条（.session-sep，换主播时插的「── HH:MM:SS · @B ──」）跟着
     // 字幕一起清掉，不然重连回放前清场时，旧分隔条会越攒越多
     var caps = historyEl.querySelectorAll(".cap, .session-sep");
     for (var i = 0; i < caps.length; i++) caps[i].remove();
     cardsById = {};              // 卡片没了，id 映射也要清，否则一直涨
     hideLiveBar();
-    captionsBelow = 0;           // 没有字幕了，「N 条新字幕」也就没有意义
+    captionsBelow = 0;           // 没有字幕了，「N 条」也就没有意义
     syncCaptionDependentUi();
     updateJumpButton();
   }
@@ -940,34 +941,28 @@
   // 别装作已经清掉了（重新连上后 hello 会把缓存里的放回来）
   function forgetOnServer(kind) {
     if (send({ type: "clear_history", kind: kind })) return;
-    showVersionNote(kind === "comments"
-      ? L("与本地服务断开，只清空了本页——重新连上后这些弹幕会回来。",
-          "Lost connection to the local service. Only this page was cleared, and the comments come back once it reconnects.")
-      : L("与本地服务断开，只清空了本页——重新连上后这些字幕会回来。",
-          "Lost connection to the local service. Only this page was cleared, and the captions come back once it reconnects."),
-      8000);
+    showVersionNote(L("仅清空本页，连接后恢复", "Cleared here only. Items return after reconnecting."), 8000);
   }
 
-  // 「清空字幕」「清空弹幕」两段式确认（专家审查 V3），做法同首页「清除记录」（resetRecentClear 那一对）：
-  // 第一次点只把按钮改成「再点确认」，CLEAR_CONFIRM_MS 内再点才真的清，到点自动复原。
+  // 「清空字幕」「清空弹幕」两段式确认（专家审查 V3），做法同首页「最近的直播间」那颗「清空」（resetRecentClear 那一对）：
+  // 第一次点只把按钮改成「确认清空」，CLEAR_CONFIRM_MS 内再点才真的清，到点自动复原。
   // 以前一点就清：清的不只是这一页，服务端缓存一起清（forgetOnServer），浮窗跟着清，刷新、重连后也拿不回，
   // 没有撤销；而这两颗按钮直播中一直摆在中控手边。不用 window.confirm——应用窗口（pywebview）里它可能弹不出来。
-  // 窗口 6 秒，和「清除记录」「一键更新」的确认一样长。
-  // 英文武装态写 Clear?，不写「清除记录」那句 Click Again to Clear：顶栏只给这颗按钮留了 Clear 的宽度，
-  // 145px 的那句在 1000px 窗口里把品牌标签挤到 48px。
-  // 中文武装态写「再点确认」（用户 10-23 定）：四个字和「清空字幕」一样宽，武装时顶栏不变；
+  // 窗口 6 秒，和首页那颗「清空」、「一键更新」的确认一样长。
+  // 英文武装态写 Clear?，不写长句：顶栏只给这颗按钮留了 Clear 的宽度。
+  // 中文武装态写「确认清空」：四个字和「清空字幕」一样宽，武装时顶栏不变；
   // 以前的「再点一次清空」多 26px，中文直播顶栏武装那 6 秒会截状态胶囊
   var CLEAR_CONFIRM_MS = 6000;
   // opts（停止按钮用，清空的两颗不传，和以前逐字相同）：
   //   face       写字的那一块。不传就是按钮本身（整个换字）；停止按钮传 #stop-armed，小方块和平时的字留在按钮里
-  //   armedText  武装时的字，不传是「再点确认 / Clear?」
+  //   armedText  武装时的字，不传是「确认清空 / Clear?」
   //   armedLabel 武装时把同一句写进 aria-label（停止按钮的 #stop-armed 对读屏藏着），复原时去掉
   //   when       每一下点之前问一次「这一下要不要确认」，答「不要」就直接 run（停止：这一场还没播上过）
   // 返回 { reset }：别处要让武装作废（回首页、换主播、断线）时调
   function confirmTwice(btn, idleText, run, opts) {
     opts = opts || {};
     var face = opts.face || btn;
-    var armedText = opts.armedText || L("再点确认", "Clear?");
+    var armedText = opts.armedText || L("确认清空", "Clear?");
     var timer = null;
     function reset() {
       if (timer) clearTimeout(timer);
@@ -1037,11 +1032,23 @@
     return { url: url, media: media };
   }
 
-  var UNRECOGNIZED_INPUT_MSG = L("认不出这个输入：请粘贴直播间链接，或输入主播的英文用户名" +
-                                 "（到主播主页复制 @ 后面的部分，中文昵称不行）。",
-                                 "This isn’t a live link or username. Paste the live link, or enter " +
-                                 "the streamer’s username, which is the part after @ on their profile. " +
-                                 "Display names won’t work.");
+  // 认不出输入时的两行：主行，和下面次要色的小字
+  var UNRECOGNIZED_INPUT_MSG = L("无法识别链接或用户名", "Link or username not recognized");
+  var UNRECOGNIZED_INPUT_NOTE = L("@用户名见主播主页，昵称不可用。",
+                                  "The @username is on the streamer’s profile. Display names don’t work.");
+
+  // 把这两行写进 el（开始面板的 #room-input-error、换主播面板的 #switch-error 共用）
+  function putUnrecognizedInput(el) {
+    el.textContent = "";
+    [["lamp fail", ""], ["field-error-main", UNRECOGNIZED_INPUT_MSG], ["field-error-note", UNRECOGNIZED_INPUT_NOTE]]
+      .forEach(function (part) {
+        var span = document.createElement("span");
+        span.className = part[0];
+        if (part[1]) span.textContent = part[1]; else span.setAttribute("aria-hidden", "true");
+        el.appendChild(span);
+      });
+    el.classList.remove("hidden");
+  }
 
   // 组装一条「开始」指令的 payload。开始面板和换主播面板字段完全一致，
   // 只是 source/alerts 恒取开始面板当前的值、brand 各取各自下拉的值（见调用处）
@@ -1064,12 +1071,11 @@
   }
 
   // 输错地址的就地提示（专家审查 U9）：一次输入错误不是程序出错，不动全局状态。以前走
-  // setStatus({state:"error"})：状态胶囊变红「出错了」、顶部挂红横幅，开始面板还摆着，看着像整个程序坏了。
+  // setStatus({state:"error"})：状态胶囊变红「出错」、顶部挂红横幅，开始面板还摆着，看着像整个程序坏了。
   // 现在只在输入框下面说一句、给输入框标 aria-invalid；再输入、或者下一次认得出的开始，就清掉
-  function showRoomInputError(text) {
+  function showRoomInputError() {
     if (!roomInputError) return;
-    roomInputError.textContent = text;
-    roomInputError.classList.remove("hidden");
+    putUnrecognizedInput(roomInputError);
     roomInput.setAttribute("aria-invalid", "true");
     roomInput.setAttribute("aria-describedby", "room-input-error");
   }
@@ -1083,14 +1089,14 @@
 
   function startStream() {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setStatus({ state: "offline", detail: L("与本地服务断开，正在重连——稍候再点「开始翻译」",
-        "Lost connection to the local service. Reconnecting… Click Start again in a moment.") });
+      setStatus({ state: "offline", tone: "attn",
+                  detail: L("程序未连接，无法开始", "App not connected. Can’t start.") });
       return;
     }
     var parsed = parseRoomInput(roomInput.value);
     if (parsed.error === "empty") { roomInput.focus(); return; }
     if (parsed.error) {
-      showRoomInputError(UNRECOGNIZED_INPUT_MSG);
+      showRoomInputError();
       roomInput.focus();
       return;
     }
@@ -1119,9 +1125,8 @@
       }
       pendingStart = null;
       try { ws.close(); } catch (e) { /* noop */ }   // 强制换一条新连接
-      stickyOfflineDetail = L("指令未送达（连接中断），已自动重连——请再点一次「开始翻译」。",
-        "The command didn’t go through (connection interrupted). The page reconnected. Click Start again.");
-      setStatus({ state: "offline", detail: stickyOfflineDetail });
+      stickyOfflineDetail = L("开始失败，可重试", "Couldn’t start. Try again.");
+      setStatus({ state: "offline", detail: stickyOfflineDetail, tone: "fail" });
     }, 8000);
   }
 
@@ -1137,7 +1142,7 @@
   }
   // ---- 停止点两次（今天 → 现在） ----
   // 今天：点一下就发 stop。现在：这一场播上过以后（sessionWentLive，和「连接中」画中性还是黄是同一个判断），第一下只武装——
-  // #stop-armed 写「再点停止 / Stop?」叠在平时那份上面（平时的小方块和字藏起来但还撑着宽度，按钮不变宽、旁边不挪），
+  // #stop-armed 写「确认停止 / Stop?」叠在平时那份上面（平时的小方块和字藏起来但还撑着宽度，按钮不变宽、旁边不挪），
   // 红字红边、不填底（style.css #stop-btn[data-confirm="1"]），6 秒内（CLEAR_CONFIRM_MS，同清空）再点才发 stop，过时复原。
   // 播到一半断流重连（状态也是「连接中」）照样两下；只有一开始还没播上的「连接中」点一下就取消（when 答「不要」，画法不变）。
   // 为什么：直播中「停止」一直摆在手边，点错一下就断了整场（机主选的）。武装在回首页、换主播、断线时作废（stopConfirm.reset）
@@ -1146,13 +1151,30 @@
     pendingStart = null;                             // 在途的「开始」随之作废
     if (startWatchdog) clearTimeout(startWatchdog);
     send({ type: "stop" });
-  }, { face: stopArmed || stopBtn, armedText: L("再点停止", "Stop?"), armedLabel: true,
+  }, { face: stopArmed || stopBtn, armedText: L("确认停止", "Stop?"), armedLabel: true,
        when: function () { return sessionWentLive(); } });
+
+  // 更新条的主行：平时写有哪个新版本；等第二次点的那几秒写更新时监听会怎样（灯转黄，条在状态行里的次序不动）
+  var updateVersion = "";
+  function paintUpdateText() {
+    var armed = updateBtn.dataset.confirm === "1";
+    updateBar.classList.toggle("armed", armed);
+    // 暂停多久要看这次要不要装新组件，页面不知道：不许诺时长，服务端的状态行会说
+    setIconText(updateText, "arrow-clockwise", armed
+      ? L("更新时暂停监听，完成后恢复", "Monitoring pauses, then resumes after the update")
+      : L("新版本 " + updateVersion, "Version " + updateVersion + " available"));
+    boldTitle(updateText.lastChild);
+  }
+  function disarmUpdate() {
+    if (updateBtn.dataset.confirm !== "1") return;
+    delete updateBtn.dataset.confirm;
+    paintUpdateText();
+  }
 
   function resetUpdateBtn() {
     if (updateConfirmTimer) clearTimeout(updateConfirmTimer);
     updateConfirmTimer = null;
-    delete updateBtn.dataset.confirm;
+    disarmUpdate();
     updateBtn.disabled = false;
     updateBtn.textContent = L("更新", "Update");
     updateRunning = false;          // 按钮回到可点：这次更新不在进行了（条要不要摆由 syncNoticeBars 定）
@@ -1163,15 +1185,14 @@
     // 不用 window.confirm——应用窗口（pywebview）里它可能根本弹不出来
     if (streamActive && updateBtn.dataset.confirm !== "1") {
       updateBtn.dataset.confirm = "1";
-      // 暂停多久要看这次要不要装新组件，页面不知道：不许诺时长，服务端的状态行会说
-      updateBtn.textContent = L("再点一次确认更新：更新期间监听暂停，更新完自动恢复",
-                                "Click Again to Update. Monitoring pauses and resumes afterward.");
+      updateBtn.textContent = L("确认更新", "Confirm Update");
+      paintUpdateText();
       updateConfirmTimer = setTimeout(resetUpdateBtn, 6000);
       return;
     }
     if (updateConfirmTimer) clearTimeout(updateConfirmTimer);
     updateConfirmTimer = null;
-    delete updateBtn.dataset.confirm;
+    disarmUpdate();
     updateBtn.disabled = true;
     updateBtn.textContent = L("更新中", "Updating…");
     updateRunning = true;
@@ -1242,9 +1263,8 @@
 
   function showUpdate(info) {
     if (!info || !info.version) return;
-    setIconText(updateText, "arrow-clockwise", L("新版本 " + info.version,
-                                                 "Version " + info.version + " available"));
-    boldTitle(updateText.lastChild);
+    updateVersion = info.version;
+    paintUpdateText();
     if (info.can_auto) {
       updateBtn.classList.remove("hidden");
       updateLink.textContent = L("更新说明", "Release Notes");
@@ -1288,19 +1308,15 @@
   // 只迁移整条与旧官方模板一致的行，用户自己写的内容绝不动。
   function handleMigration(msg) {
     if (msg.stage === "available") {
-      migrateText.textContent = LN(msg.count, "glossary.txt 里有 " + msg.count +
-        " 条旧模板遗留的主播专属词条，会污染其他主播的直播",
-        "glossary.txt has 1 streamer-specific entry left over from the old template. " +
-        "It also affects other streamers’ translations.",
-        "glossary.txt has " + msg.count + " streamer-specific entries left over from the old template. " +
-        "They also affect other streamers’ translations.");
+      migrateText.textContent = LN(msg.count, msg.count + " 个条目属于其他主播",
+        "1 entry belongs to another streamer", msg.count + " entries belong to other streamers");
       boldTitle(migrateText);
       migrateOffered = true;
       syncNoticeBars();
     } else if (msg.stage === "plan") {
       if (!msg.entries || !msg.entries.length) {
-        showVersionNote(L("没有可以安全自动迁移的条目（改动过的条目需手动移到 profiles/）",
-                          "Nothing can be moved automatically. Move edited entries to profiles/ by hand."), 8000);
+        showVersionNote(L("没有可自动迁移的条目\n已修改的条目需手动移至 profiles/。",
+                          "No entries to move automatically\nMove edited entries to profiles/ by hand."), 8000);
         migrateBtn.disabled = false;
         return;
       }
@@ -1308,51 +1324,43 @@
         return e.display + "  → profiles/" + e.streamer + ".txt";
       });
       var ok = window.confirm(LN(lines.length,
-        "将迁移以下 " + lines.length + " 条（先备份 glossary.txt）：\n\n" +
-        lines.join("\n") + "\n\n只迁移与旧官方模板完全一致的条目，" +
-        "你自己添加或改过的内容不会被改动。继续？",
-        "This entry will be moved (glossary.txt is backed up first):\n\n" +
-        lines.join("\n") + "\n\nOnly entries that exactly match the old official template are moved. " +
-        "Anything you added or edited stays as it is. Continue?",
-        "These " + lines.length + " entries will be moved (glossary.txt is backed up first):\n\n" +
-        lines.join("\n") + "\n\nOnly entries that exactly match the old official template are moved. " +
-        "Anything you added or edited stays as it is. Continue?"));
+        "迁移 " + lines.length + " 个条目？\n\n" + lines.join("\n") +
+        "\n\n迁移前将备份 glossary.txt。自行添加或修改的条目不会迁移。",
+        "Move 1 entry?\n\n" + lines.join("\n") +
+        "\n\nglossary.txt is backed up first. Entries you added or edited aren’t moved.",
+        "Move " + lines.length + " entries?\n\n" + lines.join("\n") +
+        "\n\nglossary.txt is backed up first. Entries you added or edited aren’t moved."));
       if (ok) {
         send({ type: "migrate_glossary", confirm: true });
       } else {
         migrateBtn.disabled = false;
       }
     } else if (msg.stage === "done") {
+      // 页脚只露第一行，备份在哪、没迁成的还在哪在悬停里（putFooterNote）
+      var backup = msg.result ? L("备份：" + msg.result.backup + "。", "Backup: " + msg.result.backup + ".") : "";
+      var kept = L("未迁移的条目仍在 glossary.txt 中。", " Entries that weren’t moved are still in glossary.txt.");
       migrateBtn.disabled = false;
       if (msg.result && msg.result.total) {
         migrateOffered = false;
         syncNoticeBars();
-        var note = LN(msg.result.total, "已迁移 " + msg.result.total + " 条（备份：" +
-                   msg.result.backup + "）",
-                   "Moved 1 entry (backup: " + msg.result.backup + ")",
-                   "Moved " + msg.result.total + " entries (backup: " + msg.result.backup + ")");
-        if (msg.result.failed) {
-          // 接在上一句后面：英文另起一句
-          note += LN(msg.result.failed, "；另有 " + msg.result.failed +
-                  " 条因 profile 写入失败未迁移，仍保留在原词表里",
-                  ". 1 entry wasn’t moved because its profile couldn’t be written. It’s still in glossary.txt.",
-                  ". " + msg.result.failed + " entries weren’t moved because their profiles couldn’t be " +
-                  "written. They’re still in glossary.txt.");
-        }
-        showVersionNote(note, 10000);
+        var note = msg.result.failed
+          ? L("已迁移 " + msg.result.total + " 个，" + msg.result.failed + " 个失败",
+              msg.result.total + " moved, " + msg.result.failed + " failed")
+          : LN(msg.result.total, "已迁移 " + msg.result.total + " 个条目", "1 entry moved",
+               msg.result.total + " entries moved");
+        showVersionNote(note + "\n" + backup + (msg.result.failed ? kept : ""), 10000);
       } else if (msg.result && msg.result.failed) {
-        showVersionNote(LN(msg.result.failed, "迁移失败：profiles/ 目录写不进去，" + msg.result.failed +
-                        " 条全部保留在原词表（已留备份 " + msg.result.backup + "）",
-                        "Couldn’t write to the profiles/ folder, so the entry wasn’t moved. " +
-                        "It’s still in glossary.txt (backup: " + msg.result.backup + ").",
-                        "Couldn’t write to the profiles/ folder, so no entries were moved. All " +
-                        msg.result.failed + " are still in glossary.txt (backup: " + msg.result.backup + ")."),
-                        10000);
+        showVersionNote(L("迁移失败", "Couldn’t move entries") + "\n" + backup + kept, 10000);
       } else {
         showVersionNote(L("没有需要迁移的条目", "Nothing to move"), 6000);
       }
     }
   }
+
+  // 「迁移」旁边的「详情」：字固定，写在 index.html 里，这里只接开合
+  var migrateMore = document.getElementById("migrate-more");
+  var migrateDetail = document.getElementById("migrate-detail");
+  if (migrateMore && migrateDetail) details.attach({ key: "migrate", btn: migrateMore, body: migrateDetail });
 
   if (migrateBtn) {
     migrateBtn.addEventListener("click", function () {
@@ -1485,7 +1493,7 @@
   // ---- WebSocket ----
   var offlineSince = 0;
   var stickyOfflineDetail = "";   // 看门狗留下的行动指引，重连成功前不许被空 detail 抹掉
-  // 断开超过这么久（今天就有的那条线：onclose 里的那句「超过 20 秒没有连上本地服务」）算第二段（body.offline）
+  // 断开超过这么久（今天就有的那条线：onclose 里的那句「LiveCueDesk：未连接」）算第二段（body.offline）
   var OFFLINE_GONE_MS = 20000;
   var lostAt = 0;                 // 这次断开的时刻（毫秒）；hello 里交给 alertReplayAfter 后清零
   var alertReplayAfter = null;    // 这条连接上回放的精确命中，ts（秒）晚于它的算断着时来的；刷新后的第一条 hello 是 null
@@ -1497,18 +1505,20 @@
     ws.onopen = function () { retries = 0; offlineSince = 0; stickyOfflineDetail = ""; };
 
     ws.onclose = function () {
-      // 断开 20 秒还连不回来：说看到了什么（20 秒没连上）和程序关了的话怎么办，而不是永远「重连中…」。
+      // 断开 20 秒还连不回来：说看到了什么（20 秒没连上）和程序关了的话怎么办，而不是永远「重新连接中」。
       // 中文以前写「本地程序似乎已经关闭」，替中控认定了原因，英文却只说观察（专家审查 U4）：两边对齐成英文的意思
       if (!offlineSince) offlineSince = Date.now();
       if (!lostAt) lostAt = Date.now();   // 断开的那一刻（连回来以后判断回放里哪些精确命中是断着时来的）
       var gone = offlineGone();
       setStatus({
         state: "offline",
+        tone: !gone && stickyOfflineDetail ? "fail" : "",
+        // 第一行是主行，换行以后是详情（web/detail.js）
         detail: gone
-          ? L("超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开。Mac 双击「LiveCueDesk.app」，" +
-              "Windows 双击「Start.bat」。",
-              "No connection to the app’s local service for over 20 seconds. If the app has quit, reopen it. " +
-              "On Mac, double-click LiveCueDesk.app. On Windows, double-click Start.bat.")
+          ? L("LiveCueDesk：未连接\n超过 20 秒未连接到程序，正在继续尝试。\n" +
+              "程序已退出时，重新打开 LiveCueDesk.app（Mac）或 Start.bat（Windows）。",
+              "LiveCueDesk: Not connected\nNo connection to the app for over 20 seconds. Still trying to reconnect.\n" +
+              "If the app has quit, open LiveCueDesk.app (Mac) or Start.bat (Windows).")
           : stickyOfflineDetail,
       });
       var delay = Math.min(5000, 700 * Math.pow(2, retries++));
@@ -1569,7 +1579,7 @@
         commentById = Object.create(null);
         commentMeta = Object.create(null);
         pendingCommentBreaks = [];
-        resetCommentRedo();         // 断线期间那次重译的结果收不到了：「重译中…」不能一直挂着
+        resetCommentRedo();         // 断线期间那次重译的结果收不到了：「重译中」不能一直挂着
         commentFollowing = true;   // 回放重建整个列表：从最新处开始看
         commentsNewWhileCollapsed = 0;
         commentsBelow = 0;
@@ -1585,7 +1595,10 @@
         sessionCaptionSeen = false;
         if (msg.config) {
           syncCaptionSize(msg.config);
-          if (msg.config.comment_backend) backendState = msg.config.comment_backend;
+          if (msg.config.comment_backend) {
+            backendState = msg.config.comment_backend;
+            backendTone = msg.config.comment_tone == null ? null : msg.config.comment_tone;
+          }
           if (msg.config.comment_detail != null) backendDetail = msg.config.comment_detail;
           // 弹幕留意：状态、事件、关注名单以服务端为准，整份换掉；回放里带来的事件不算新事件
           applyGuardConfig(msg.config, true);
@@ -1646,6 +1659,7 @@
           healthBar.classList.add("hidden");
           syncHealthCond();
           if (msg.config.health) renderHealth(msg.config.health);
+          else details.forget("health");
           if (msg.config.target_lang) showTargetLang(msg.config.target_lang);
           if (msg.config.source_lang && !sourceTouched) selectSourceLang(msg.config.source_lang);
           if (msg.config.glossary_migration) {
@@ -1718,7 +1732,7 @@
         break;
       // 点「重译」没有开始或没成功：话显示在被点的那条字幕旁边（不是页脚那一行）
       case "retranslate_note":
-        showRedoNote(msg.id, msg.text);
+        showRedoNote(msg.id, msg.text, msg.tone);
         break;
       case "config":
         // 另一个窗口调了字幕字号（或本页松手后服务端的回执）：本页没动过滑块就跟上
@@ -1734,7 +1748,7 @@
           fillRoomInput(msg.room_url);
           // 换主播（专家审查 F5）：这条 config 是停完上一位之后才到的，新一场的第一条 status 还要再等开场
           // 那几步。胶囊和「正在连接 @…」的主播名都取自输入框，以前要等那条 status 才改过来，这几秒里
-          // 胶囊写着「连接中… · @上一位」，横幅却已经是「正在切换到 @新的」。现在输入框一换就按最近
+          // 胶囊写着「连接中 · @上一位」，横幅却已经是「正在切换至 @新的…」。现在输入框一换就按最近
           // 一条 status 的状态重画这两处；横幅的字是服务端写的，不动
           if (isListening(statusState)) {
             paintStatusText(statusState);
@@ -1786,6 +1800,7 @@
         // 回放里的分隔线是历史，不碰：此刻的状态由 hello 的 config.health 定
         if (!msg.replay) {
           healthBar.classList.add("hidden");
+          details.forget("health");
           syncHealthCond();
           sessionLiveSeen = false;      // 换主播：新的一场，总灯的「断流重连」从头算
           if (stopConfirm) stopConfirm.reset();   // 停止的武装是对上一场的，作废
@@ -1830,6 +1845,7 @@
         if (msg.backend) {
           backendState = msg.backend;
           backendDetail = msg.detail || "";
+          backendTone = msg.tone == null ? null : msg.tone;
         }
         refreshCommentPanel();
         break;
@@ -1895,7 +1911,7 @@
     return state === "connecting" || state === "live";
   }
 
-  // 连接中/直播中额外带上正在听谁：「连接中… · @A」「直播中 · @A」。主播名和
+  // 连接中/直播中额外带上正在听谁：「连接中 · @A」「直播中 · @A」。主播名和
   // 顶栏「换主播」面板认的是同一个来源（config.room_url，经 streamerFromInput
   // 提取），取不到（房间链接还没回填、或本来就是纯直连地址没有主播身份）就
   // 不带这半句。连接中也要带：点错了要等连上才看得出来，而失败的连接中位
@@ -1977,7 +1993,7 @@
     if (flashOpenHome) flashOpenHome.disabled = state === "offline";
     paintFlashControls();
     startBtn.disabled = state === "connecting" || state === "offline";   // 断开时首页的「开始」也点不了（今天只看连接中）
-    syncAsrFetchBtn();      // 自检「语音识别」一行的「现在下载」：连接中、直播中置灰
+    syncAsrFetchBtn();      // 自检「语音识别」一行的「下载」：连接中、直播中置灰
     streamActive = active;
     updateFloatBtn();       // 浮窗按钮跟换主播同一条显示规则
     updateAlertModeTag();   // 报警小格和那一格只在连接中/直播中露出，别的状态下退回隐藏
@@ -2011,11 +2027,13 @@
       renderStatusBanner(detail, msg.paths, !!msg.command);
       // 状态行里这一条的级别（今天：出错是出问题，别的都是普通）。现在多两种：断开超过 20 秒那句是出问题（红，总灯跟着红）；
       // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯、黄标题）
-      // 带 tone 的听它的（只管颜色，app/server.py status）："ok" 是普通的一条、灯画绿
-      var bannerLevel = msg.tone || statusBannerLevel(state);
-      statusBanner.classList.toggle("info", bannerLevel === "info" || bannerLevel === "ok");
-      statusBanner.classList.toggle("ok", bannerLevel === "ok");
+      // 带 tone 的（后端 app/server.py status，或页面自己发的断线提示）听它的：灯、排在第几条、总灯用同一个显示颜色。ok 是普通的
+      // 一条、灯画绿（paintBannerTone）。同色里照原来的级别排（data.was）：主播未在直播画黄，状态仍是出错，排在别的黄提示前面
+      bannerWas = statusBannerLevel(state);
+      var bannerLevel = msg.tone === "ok" ? "info" : msg.tone || bannerWas;
+      statusBanner.classList.toggle("info", bannerLevel === "info");
       statusBanner.classList.toggle("attn", bannerLevel === "attn");
+      paintBannerTone(msg.tone);
     }
     bannerCoveredBy = detail ? incidentSaying(detail) : null;
     statusBanner.classList.toggle("hidden", !detail || !!bannerCoveredBy);
@@ -2068,6 +2086,11 @@
   }
   setInterval(paintElapsed, 1000);
 
+  // 横幅自己那颗灯：ok 绿 / info 灰 / attn 黄 / fail 红，不给就按级别画（style.css .status-banner.tone-*）
+  function paintBannerTone(tone) {
+    ["ok", "info", "attn", "fail"].forEach(function (t) { statusBanner.classList.toggle("tone-" + t, tone === t); });
+  }
+
   function statusBannerLevel(state) {
     if (state === "error") return "fail";
     if (state === "offline" && offlineGone()) return "fail";
@@ -2076,7 +2099,7 @@
   }
 
   // ---- 和本机后台断开的两段（今天 → 现在） ----
-  // 今天：状态胶囊写「与本地服务断开，重连中…」，20 秒后横幅换成那句「超过 20 秒没有连上……」；按钮只有闪购那几颗置灰。
+  // 今天：状态胶囊写「重新连接中」，20 秒后横幅换成「LiveCueDesk：未连接」；按钮只有闪购那几颗置灰。
   // 现在（设计 R1 第 12 条，用同一条 20 秒的线 offlineGone）：
   //   第一段 body.reconnecting（断开起前 20 秒）：状态词和灯黄，各处的数变淡（style.css，换色不用透明度），会发指令的按钮置灰；
   //   第二段 body.offline（超过 20 秒）：横幅那句是出问题的一条（statusBannerLevel，总灯跟着红），各模块的灯变「不知道」
@@ -2090,7 +2113,7 @@
   }
 
   // 断开期间点了也发不出去的按钮：从断开第一秒起置灰（disabled），连回来恢复。闪购的开始、停止、继续、「打开闪购助手」、首页的
-  // 「开始」、自检的「现在下载」今天就按断线置灰（各自的函数里看 statusState），不在这张表里。清空字幕、弹幕、报警只清本页，
+  // 「开始」、自检的「下载」今天就按断线置灰（各自的函数里看 statusState），不在这张表里。清空字幕、弹幕、报警只清本页，
   // 不算。表里的按钮：断开时还能点的就置灰、记一个 data-cmd-lock；连回来只把自己置灰的那几颗放开，有自己规矩的再按自己的规矩画一遍
   var COMMAND_LOCK = [
     ["stop-btn"], ["switch-btn"], ["switch-confirm", function () { renderSwitchButton(); }],
@@ -2111,7 +2134,7 @@
     ["goods-make", function () { paintGoodsButton(); }],      // 能不能点看这一场的状态（正在整理、正在直播时不能点）
   ];
   // 动态画出来的那几类（没有 id，每次重画都是新元素）：每条字幕的「重译」、弹幕的「重译」和星标、留意里每条的加入关注名单 / 忽略 / 重译、
-  // 关注名单里的「移出」、持续提示的 × 和「再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
+  // 关注名单里的「移出」、持续提示的 × 和「重新检查」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
   // 画完（或断开时）对它们所在的容器扫一遍：断开时还能点的置灰并打记号，连回来只放开自己置灰的
   var COMMAND_LOCK_SEL = ".redo, .cmt-redo, .guard-mark-btn, .gev-mark, .gev-dismiss, .gev-redo, .gmk-un, "
     + ".incident-close, .incident-recheck, .incident-fda, .sc-recheck, .sc-fda, .recent-chip";
@@ -2184,14 +2207,14 @@
     stripMark.setAttribute("class", "mark " + tone);
   }
 
-  // 当前字幕取景框的右角：直播中时照今天的「识别落后」消息写（health 的 level 和 backlog_sec）——落后黄灯「落后 N 秒」、
-  // 降级红灯「落后 N 秒」；没收到过或已追上是绿灯「没有延迟」（整个画面唯一的绿字），这时四个角也是绿的。
+  // 当前字幕取景框的右角：直播中时照今天的「识别落后」消息写（health 的 level 和 backlog_sec）——落后黄灯「延迟 N 秒」、
+  // 降级红灯「延迟 N 秒」（没有积压的红灯是识别连续出错，写「识别出错」）；没收到过或已追上是绿灯「无延迟」（整个画面唯一的绿字），这时四个角也是绿的。
   // 连接中、首页不写。判断只看识别落后那一条此刻露没露、是哪一级（renderHealth 和收起它的几处），不另造
   var frameCorner = document.getElementById("live-frame-corner");
   var frameCornerText = document.getElementById("live-frame-corner-text");
   function paintFrameCorner() {
     if (!frameCorner) return;
-    // 播上过以后断流重连：右角黄灯写「连接中…」（今天这时不写）。第一次连接中照旧不写
+    // 播上过以后断流重连：右角黄灯写「连接中」（今天这时不写）。第一次连接中照旧不写
     var relive = statusState === "connecting" && sessionWentLive();
     var show = statusState === "live" || relive;
     var behind = !healthBar.classList.contains("hidden");
@@ -2200,8 +2223,9 @@
     frameCorner.classList.toggle("on", tone === "on");
     frameCorner.classList.toggle("warn", tone === "warn");
     frameCorner.classList.toggle("fail", tone === "fail");
-    var text = !show ? "" : relive ? STATUS_TEXT.connecting : tone === "on" ? L("没有延迟", "On time")
-      : LN(healthBehindSec, "落后 " + healthBehindSec + " 秒", healthBehindSec + " sec behind", healthBehindSec + " sec behind");
+    var text = !show ? "" : relive ? STATUS_TEXT.connecting : tone === "on" ? L("无延迟", "On time")
+      : tone === "fail" && !healthBehindSec ? L("识别出错", "Recognition error")
+      : LN(healthBehindSec, "延迟 " + healthBehindSec + " 秒", healthBehindSec + " sec behind", healthBehindSec + " sec behind");
     if (frameCornerText && frameCornerText.textContent !== text) frameCornerText.textContent = text;
     if (liveFrame) liveFrame.classList.toggle("healthy", tone === "on");
   }
@@ -2221,12 +2245,13 @@
 
   // 状态行里的「状态横幅」那一条：出错的（没有 .info）是出问题的一条，.info 是普通的一条。横幅的显示照旧由上面
   // 几段代码切 .hidden，这里照着登记。可复制命令在横幅的详情里；还没画进去（那条状态没有字）时自己算一条
+  var bannerWas = "fail";      // 横幅这一条照状态定的级别；显示颜色（tone）和它不一样时，同色里照它排（web/conditions.js）
   function syncStatusCond() {
     var banner = !statusBanner.classList.contains("hidden");
     var cmd = !!fixCmd && !fixCmd.classList.contains("hidden") && !fixCmd.classList.contains("banner-path");
     var level = !banner ? "fail" : statusBanner.classList.contains("attn") ? "attn"
       : statusBanner.classList.contains("info") ? "info" : "fail";
-    conds.toggle("status", banner || cmd, level, banner ? { node: statusBanner } : { node: fixCmd });
+    conds.toggle("status", banner || cmd, level, banner ? { node: statusBanner, was: bannerWas } : { node: fixCmd });
   }
 
   // ---- 状态横幅（专家审查 U10、I8、U6） ----
@@ -2362,7 +2387,7 @@
   }
 
   // 连接中：当前字幕的取景框里写转圈 + 「正在连接 @xxx…」；首次下载识别模型时写下载进度；直播中这一场还没出过
-  // 字幕时写「等待第一句字幕…」（显示规则见 web/live-ui.js connectHint）。已有字幕时（.inline）挪到 #history 末尾
+  // 字幕时写「等待字幕」（显示规则见 web/live-ui.js connectHint）。已有字幕时（.inline）挪到 #history 末尾
   // 当一行，并跟到底部——停止后再开、换主播时历史还在。显示、隐藏的判断不动，只是放在哪儿
   var liveFrame = document.getElementById("live-frame");
   function syncConnectHint(state) {
@@ -2388,11 +2413,13 @@
   var transBannerOn = false;
 
   function translateFailText() {
-    return L("连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
-             "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
-             "The last several captions couldn’t be translated, so captions show the original text. " +
-             "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
-             "Captions > Translation Engine after you click Stop.");
+    return [
+      L("字幕翻译：连续失败 · 违禁词报警不受影响", "Caption translation: Keeps failing · Banned-term alerts not affected"),
+      L("字幕显示原文，语音识别不受影响。", "Captions show the original text. Speech recognition isn’t affected."),
+      L("持续失败时：", "If this continues:"),
+      L("1. 点「停止」。", "1. Click Stop."),
+      L("2. 在「字幕 > 翻译引擎」中更换引擎。", "2. Choose another engine in Captions > Translation Engine."),
+    ].join("\n");
   }
 
   function trackTranslateHealth(msg) {
@@ -2406,15 +2433,16 @@
       // 只要翻译还在持续失败，警告就要顶回来
       if (failStreak >= 4) {
         transBannerOn = true;
-        bannerHoldsStatus = false;           // 横幅里不再是 status 的字，见 bannerHoldsStatus
         // 只写看到的事和能做的事（专家审查 U4）：中文以前写「翻译服务可能暂时连不上」，猜了原因，英文却没猜；
-        // 英文原来叫人直接去换引擎，可首页在直播中整块收起，所以写明先点「停止」（用户 10-22 定 D2）。
+        // 英文原来叫人直接去换引擎，可首页在直播中整块收起，所以详情里写明先点「停止」（用户 10-22 定 D2）。
         // 两臂不含「可能 / 似乎 / might」由 tests/translate-fail-banner.test.mjs 钉着（D3：只管这一条）
-        setIconText(statusBanner, "warn", translateFailText());
-        boldTitle(statusBanner.lastChild);
+        renderStatusBanner(translateFailText());
+        bannerHoldsStatus = false;           // 横幅里不再是 status 的字，见 bannerHoldsStatus
         statusBanner.classList.remove("hidden");
         statusBanner.classList.remove("info");
         statusBanner.classList.remove("attn");
+        bannerWas = "fail";
+        paintBannerTone(null);
         syncStatusCond();
       }
     } else if (msg.translate_state === "ok") {
@@ -2452,7 +2480,7 @@
     var stateChip = document.createElement("span");
     stateChip.className = "lang-chip state-chip";
     meta.appendChild(stateChip);
-    // 「语音识别不确定」角标：服务端只在开关打开、这一段命中识别风险规则时才带 asr_flag（web/live-ui.js
+    // 「识别存疑」角标：服务端只在开关打开、这一段命中识别风险规则时才带 asr_flag（web/live-ui.js
     // captionAsrChip）。只在 caption 消息里有，caption_update 不带，所以只在建卡片时画一次；
     // 重连回放的 caption 里还留着这个键，角标跟着回来
     var asrChip = captionAsrChip(msg);
@@ -2463,7 +2491,7 @@
       asrEl.title = asrChip.title;
       meta.appendChild(asrEl);
     }
-    // 「数字可能不对」角标：跟着译文走，applyTranslation 每次换译文时重画
+    // 「数字存疑」角标：跟着译文走，applyTranslation 每次换译文时重画
     var numChip = document.createElement("span");
     numChip.className = "num-chip hidden";
     meta.appendChild(numChip);
@@ -2488,7 +2516,7 @@
     redo.type = "button";
     // 「更强」不写成「最准」：Claude 引擎下的 Sonnet 5.5 档位没有测过准确率，测出来之前不说它更准
     // （docs/engine-benchmarks.zh-CN.md：只能说读起来更顺，不能说更准）
-    redo.title = L("用更强的模型重新翻译这一条", "Retranslate with the stronger model");
+    redo.title = L("使用更强的模型重新翻译", "Retranslate with the stronger model");
     redo.textContent = L("重译", "Retranslate");
     redo.addEventListener("click", function () {
       send({ type: "retranslate", id: msg.id });
@@ -2511,7 +2539,7 @@
     // 翻上去看的时候，新字幕不会把视野拉走，但按钮上要数出下面攒了多少没看的（回放的不算）。
     // 在 stickToBottom 之前数：贴底跟随时它会把计数归零
     if (!msg.replay && streamActive && !following) captionsBelow++;
-    // 这一场出过字幕了：「等待第一句字幕…」收起（专家审查 U8）。中间那张卡片还露着的时候（连接中）
+    // 这一场出过字幕了：「等待字幕」收起（专家审查 U8）。中间那张卡片还露着的时候（连接中）
     // 重新摆一次：卡片是追加在 #history 里的，新字幕又追加在它后面——页面重连时 hello 的 status 先到、
     // 回放的字幕后到，「正在连接」被顶到回放字幕的上面、滚出视野。重摆会把它挪回末尾、改成一行并跟到底部。
     // 卡片收着时不用管：它下次露出来时 syncConnectHint 自己会挪到末尾
@@ -2538,16 +2566,16 @@
 
   // ---- 底部大字幕：换上一句 / 待译停留 ----
   // 一句话上大字幕只走 showOnLiveBar：大字放译文（没有译文时放原文），小字放原文（没有译文时收起）。
-  // receivedAt 是这一句到达页面的时刻：等过译文的那一句按到达时算「约 N 秒前」，不按换上去的时刻
+  // receivedAt 是这一句到达页面的时刻：等过译文的那一句按到达时算「N 秒前」，不按换上去的时刻
   function showOnLiveBar(msg, receivedAt) {
     cancelLiveHold();
     liveBar.classList.remove("hidden");
-    // 还在等译文、先放原文时：大字灰（别把原文当成译文读），下面小字写「翻译中…」（界面文字，不是字幕）；译文到了再换
+    // 还在等译文、先放原文时：大字灰（别把原文当成译文读），下面小字写「翻译中」（界面文字，不是字幕）；译文到了再换
     var waiting = !msg.translated && msg.translate_state === "pending";
     liveTranslated.textContent = msg.translated || msg.original || "";
     liveTranslated.classList.toggle("pending", waiting);
     markBody(liveOriginal, !waiting);
-    liveOriginal.textContent = msg.translated ? (msg.original || "") : waiting ? L("翻译中…", "Translating…") : "";
+    liveOriginal.textContent = msg.translated ? (msg.original || "") : waiting ? L("翻译中", "Translating…") : "";
     liveOriginal.classList.toggle("hidden", !msg.translated && !waiting);
     liveBarId = msg.id;
     markOnAir(msg.id);
@@ -2599,16 +2627,15 @@
     liveHold = null;
   }
 
-  // ---- 底部大字幕下面的一小行：翻译状态角标 + 「约 N 秒前」 ----
+  // ---- 底部大字幕下面的一小行：翻译状态角标 + 「N 秒前」 ----
   // 大字幕没译成（译失败、被拒答、结果不像译文、因积压被跳过）时显示的是原文。
   // 以前这时什么说明都没有，大字号的西语看着像程序没在翻译；现在和历史卡片同款的角标写在下面
   // （字从 web/live-ui.js 的同一个函数来），原文照旧留在大字幕上。还在等译文的不画角标（见 liveBarChip）。
-  // 「约 N 秒前」：这一句的声音结束到现在，数字每秒涨一次，大字幕上的这一句停多久它就老多久。
+  // 「N 秒前」：这一句的声音结束到现在，数字每秒涨一次，大字幕上的这一句停多久它就老多久。
   // 只在超过 CAPTION_LAG_SHOW_SEC 秒（web/live-ui.js）才出现：健康的直播里一句话换下一句的间隔不到那么久，
   // 它一出现就说明这一句比平常停得久（主播停了，或者积压了）；这里只写数字，不猜是哪一种。
   var liveAudioEndAt = null;   // 大字幕这一句音频结束的时刻（毫秒，本机时钟）；不知道是 null
-  liveLag.title = L("从这一句的声音结束算起，超过 " + CAPTION_LAG_SHOW_SEC + " 秒才显示",
-                    "Counted from when the audio for this line ended. Shown after " + CAPTION_LAG_SHOW_SEC + " sec");
+  liveLag.title = L("自本句声音结束起计算。", "Counted from the end of this line’s audio.");
 
   function syncLiveMeta() {
     var any = !liveState.classList.contains("hidden") || !liveLag.classList.contains("hidden")
@@ -2634,7 +2661,7 @@
     syncLiveMeta();
   }
 
-  // 「语音识别不确定」角标跟着大字幕上的这一句走：换句时重画，caption_update 不动它（那类消息不带 asr_flag）
+  // 「识别存疑」角标跟着大字幕上的这一句走：换句时重画，caption_update 不动它（那类消息不带 asr_flag）
   function paintLiveAsr(msg) {
     if (!liveAsr) return;
     var chip = captionAsrChip(msg);
@@ -2652,6 +2679,8 @@
   function paintLiveState(msg) {
     var chip = liveBarChip(msg);
     liveState.textContent = chip.text;
+    if (chip.title) liveState.title = chip.title;
+    else liveState.removeAttribute("title");
     liveState.classList.toggle("hidden", !chip.text);
     liveState.classList.toggle("fail", chip.fail);
     paintNumbersChip(liveNum, msg);
@@ -2679,6 +2708,7 @@
     liveBarId = null;
     liveAudioEndAt = null;
     liveState.textContent = "";
+    liveState.removeAttribute("title");
     liveState.classList.add("hidden");
     if (liveAsr) {
       liveAsr.textContent = "";
@@ -2716,7 +2746,16 @@
     if (old) old.remove();
   }
 
-  function showRedoNote(id, text) {
+  // 重译说明就地一行小字：只画主行，换行以后的详情放悬停（字幕、弹幕同一个写法）。
+  // tone 是后端给的圆点颜色："warn" 黄、"fail" 红、"" 灰；没给就不画圆点（「重译中」「已重译」）
+  function redoNoteText(el, text, tone) {
+    var lines = foldLines(text);
+    el.textContent = lines[0] || "";
+    guardNoteLamp(document, el, tone);
+    if (lines.length > 1) el.title = lines.slice(1).join("\n");
+  }
+
+  function showRedoNote(id, text, tone) {
     if (!text) return;
     var card = cardsById[id];
     if (!card) {
@@ -2727,7 +2766,7 @@
     var note = document.createElement("div");
     note.className = "redo-note";
     note.setAttribute("role", "status");
-    note.textContent = text;
+    redoNoteText(note, text, tone);
     card.appendChild(note);
     redoNoteTimers[id] = setTimeout(function () { clearRedoNote(card); }, REDO_NOTE_MS);
     // 译文行下面多了一行：正在贴底看的人得跟着再贴一次
@@ -2751,7 +2790,7 @@
       // 小字永远是西语原文（从卡片取）。以前拿当前大字顶上去：第二次译文
       // （重译）到来时大字已经是中文，顶栏就变成两行中文，原文不见了
       var origEl = card ? card.querySelector(".orig") : null;
-      // 先放原文、小字写着「翻译中…」的那一句：小字换回原文（卡片上的），大字不再是灰的
+      // 先放原文、小字写着「翻译中」的那一句：小字换回原文（卡片上的），大字不再是灰的
       var wasWaiting = liveTranslated.classList.contains("pending");
       liveOriginal.textContent = origEl ? origEl.textContent : wasWaiting ? "" : liveOriginal.textContent;
       markBody(liveOriginal, true);
@@ -2760,7 +2799,7 @@
       liveTranslated.classList.remove("pending");
     } else if (liveBarId === msg.id && msg.translate_state && msg.translate_state !== "pending"
                && liveTranslated.classList.contains("pending")) {
-      // 确定不会有译文了（失败、跳过……）：大字照旧是原文，不再是灰的；「翻译中…」收起，角标说结局
+      // 确定不会有译文了（失败、跳过……）：大字照旧是原文，不再是灰的；「翻译中」收起，角标说结局
       liveTranslated.classList.remove("pending");
       liveOriginal.textContent = "";
       markBody(liveOriginal, true);
@@ -2781,7 +2820,7 @@
   function renderSessionBreak(msg) {
     // 新的一场还没出过字幕（专家审查 U8）。放在下面「没有字幕就不画线」的提前返回之前：
     // 直播中点了「清空字幕」再开下一场（停止再开、换主播），页面上一条 .cap 也没有、这里提前返回，
-    // 而上一场留下的「出过」还是真；不在这里归零，新一场就不写「等待第一句字幕…」（tests/ui-states.test.mjs 钉着）
+    // 而上一场留下的「出过」还是真；不在这里归零，新一场就不写「等待字幕」（tests/ui-states.test.mjs 钉着）
     sessionCaptionSeen = false;
     var caps = historyEl.querySelectorAll(".cap");
     // 要不要画、画什么字是纯逻辑，抽到 web/session-divider.js 里单独测
@@ -2833,7 +2872,7 @@
 
   function applyTranslation(card, msg) {
     // 重译有自己的状态位，绝不能走普通翻译那条 pending 分支——
-    // 那会把正在阅读的译文换成「翻译中…」，而强模型若返回空（约 2% 会），
+    // 那会把正在阅读的译文换成「翻译中」，而强模型若返回空（约 2% 会），
     // 服务端不会再广播，页面就永远停在那里，好译文也没了。
     if (msg.strong_state) {
       var redoBtn = card.querySelector(".redo");
@@ -2842,7 +2881,7 @@
       card.classList.toggle("redoing", msg.strong_state === "pending");
       if (redoBtn) {
         redoBtn.disabled = msg.strong_state === "pending";
-        redoBtn.textContent = msg.strong_state === "pending" ? L("重译中…", "Retranslating…")
+        redoBtn.textContent = msg.strong_state === "pending" ? L("重译中", "Retranslating…")
           : (msg.strong_state === "failed" ? L("重译失败", "Couldn’t retranslate") : L("重译", "Retranslate"));
         if (msg.strong_state === "failed") {
           setTimeout(function () { redoBtn.textContent = L("重译", "Retranslate"); }, 4000);
@@ -2867,12 +2906,12 @@
     var trans = card.querySelector(".trans");
     var stateChip = card.querySelector(".state-chip");
     var state = msg.translate_state;
-    markBody(trans, !!msg.translated);   // 译文是正文；「翻译中…」是界面提示
+    markBody(trans, !!msg.translated);   // 译文是正文；「翻译中」是界面提示
     if (msg.translated) {
       trans.textContent = msg.translated;
       trans.classList.remove("pending");
     } else if (state === "pending") {
-      trans.textContent = L("翻译中…", "Translating…");
+      trans.textContent = L("翻译中", "Translating…");
       trans.classList.add("pending");
     } else {
       trans.textContent = "";
@@ -2883,10 +2922,12 @@
     var chip = captionStateChip(msg);
     stateChip.classList.toggle("fail-chip", chip.fail);
     stateChip.textContent = chip.text;
+    if (chip.title) stateChip.title = chip.title;
+    else stateChip.removeAttribute("title");
     paintNumbersChip(card.querySelector(".num-chip"), msg);
   }
 
-  // 「数字可能不对」角标，卡片和大字幕同一句（web/live-ui.js captionNumbersChip）。跟着屏幕上的那一版译文走：
+  // 「数字存疑」角标，卡片和大字幕同一句（web/live-ui.js captionNumbersChip）。跟着屏幕上的那一版译文走：
   // 重译出来的数字对得上，角标就收起
   function paintNumbersChip(el, msg) {
     if (!el) return;
@@ -2960,7 +3001,7 @@
     var zh = document.createElement("div");
     zh.className = "alert-zh";
     markBody(zh, !!msg.context_zh);
-    zh.textContent = msg.context_zh || L("翻译中…", "Translating…");
+    zh.textContent = msg.context_zh || L("翻译中", "Translating…");
     if (!msg.context_zh) zh.classList.add("pending");
     item.appendChild(zh);
     if (msg.alert_id) item.dataset.alertId = msg.alert_id;
@@ -3078,15 +3119,16 @@
     if (msg.context_zh) {
       zh.textContent = msg.context_zh;
       zh.classList.remove("failed");
+      zh.removeAttribute("title");
       return;
     }
     // 译不出来要说出来。以前这里把整行清空，中控看到一片空白，比停在
-    // 「翻译中…」还糟——上面那行西语原话才是他真正要看的东西。
-    // why 是服务端渲染好的界面文字；英文没有原因时整句不带括号
-    // 新界面里译文在上、原文在下：说「下面的原话」（手机页 viewer.js 这一步不动）
-    zh.textContent = L("译文失败（" + (msg.why || "未知原因") + "）——请看下面的原话",
-                       msg.why ? "Couldn’t translate (" + msg.why + "). See the original below."
-                               : "Couldn’t translate. See the original below.");
+    // 「翻译中」还糟——上面那行西语原话才是他真正要看的东西。
+    // 主动跳过的（识别积压、强模型占用）写「翻译已跳过」，认服务端给的 skipped，不认字。原话就在下一行，
+    // 原因放悬停：reason 是服务端渲染好的界面文字（why 是审计和手机页用的那一份）
+    zh.textContent = msg.skipped ? L("翻译已跳过", "Translation skipped") : L("翻译失败", "Translation failed");
+    zh.title = msg.reason ? L(msg.reason + "。以原话为准。", msg.reason + ". Refer to the original.")
+                          : L("以原话为准。", "Refer to the original.");
     zh.classList.add("failed");
   }
 
@@ -3124,7 +3166,7 @@
 
   // 弹幕栏里这一场有没有弹幕（专家审查 U8）：从末尾往前看，到最近一条场次分隔线为止。
   // 以前用列表的 children.length 判断空不空：第二场起列表里留着上一场的弹幕、或者只剩那条分隔线，
-  // 空态那句（「已连接，等待观众发评论…」「评论流断开，重连中…」）就再也不出现，要刷新页面才看得到。
+  // 空态那句（「暂无弹幕」「弹幕未连接」）就再也不出现，要刷新页面才看得到。
   // 分隔线和上一场的弹幕都不算这一场的
   function sessionHasComments() {
     var kids = commentList.children;
@@ -3140,6 +3182,8 @@
   // show 只看 streamActive，不再是「有内容也算」：待机页面（含刚停止那一刻）
   // 不该显示上一场的弹幕面板/小入口，但列表内容本身不清空，下一场开始时
   // streamActive 一变回 true，原样恢复显示。
+  details.attach({ key: "comment-source", btn: document.getElementById("comment-source-more"),
+                   body: document.getElementById("comment-source-detail") });
   function refreshCommentPanel() {
     var has = sessionHasComments();
     var show = streamActive;
@@ -3150,58 +3194,66 @@
 
     // 标题旁的小字状态 + 空态文案：中控要能一眼分清「没人发弹幕」和
     // 「抓取本身出了问题」，两者处理方式完全不同（前者等，后者去修）。
-    // 后端说明原样写进去，太长由 CSS 截成最多 6 行（style.css .cmt-source）：以前在这里按
-    // 80 个字符截，英文只截得出半句话（spec §11 第 6 条）
+    // 后端说明的第一行原样写进去，太长由 CSS 截成最多 6 行（style.css .cmt-source）：以前在这里按
+    // 80 个字符截，英文只截得出半句话（spec §11 第 6 条）。换行以后的是详情，收在「详情」后面（web/detail.js）
     var title, cls = "cmt-source", emptyText, headTip = "";
-    commentHeadWarnText = false;     // 只有「评论流断开，重连中…」这一种：标题行的「未连接」和子行那句都用黄字（设计第 4 条）
+    commentHeadWarnText = false;     // 只有「重新连接中」这一种：标题行那句用黄字（设计第 4 条）
+    commentHeadFault = false;
     // 小字状态在标题行下面的子行里（#comment-source），英文不再重复「评论流」这个主语。
-    // 标题行另写一个短的状态词配灯（commentHeadWord / commentHeadTone，paintCommentHead 画）：断开时写「未连接」配黄灯，
-    // 子行照旧写「评论流断开，重连中…」（「重连中…」只留给和本地服务断开那一种意思）
+    // 标题行另写一个短的状态词配灯（commentHeadWord / commentHeadTone，paintCommentHead 画）：断开时写「重新连接中」配黄灯，
+    // 子行不再重复。空白区只有连上了才写「暂无弹幕」，别的都写「弹幕未连接」：没连上不能读成没人发
+    var notConnected = L("弹幕未连接", "Comments not connected");
     if (backendState === "connected") {
       // 连上是常态，不占一行：整个小字元素收起（圆点是绝对定位在它里面的，只清文字会留下一颗孤零零的点），
       // 这句话挪进标题的 title。其余状态（连接中、断开、出错、带原因的）照旧写在子行里
       title = "";
       cls += " on hidden";
-      headTip = L("评论流已连接", "Connected");
-      emptyText = L("已连接，等待观众发评论…", "Connected. Waiting for comments…");
+      headTip = L("已连接", "Connected");
+      emptyText = L("暂无弹幕", "No comments");
       commentHeadWord = headTip;
       commentHeadTone = "on";
     } else if (backendState === "connecting") {
       // 带说明的连接中（读浏览器登录态、组件刚更新完正在重连）要让中控看得见
-      var cdetail = backendDetail || L("正在连接评论流…", "Connecting…");
-      title = cdetail;
-      emptyText = cdetail;
-      commentHeadWord = L("正在连接评论流…", "Connecting…");
+      title = backendDetail || "";
+      if (!title) cls += " hidden";      // 没有说明：标题行已经写「连接中」，子行不重复
+      emptyText = notConnected;
+      commentHeadWord = L("连接中", "Connecting…");
       commentHeadTone = "warn";
-    } else if (backendState === "disconnected") {
-      title = L("评论流断开，重连中…", "Disconnected. Reconnecting…");
+    } else if (backendState === "disconnected" || backendState === "silent_restart") {
+      // silent_restart：连着但久没动静，程序正要重连。带着说明时子行露出来（多久没收到在详情里）
+      title = backendState === "silent_restart" ? backendDetail || "" : "";
       cls += " warn disc";
+      if (!title) cls += " hidden";
       commentHeadWarnText = true;
-      emptyText = title;
-      commentHeadWord = L("未连接", "Not connected");
+      emptyText = notConnected;
+      commentHeadWord = L("重新连接中", "Reconnecting…");
       commentHeadTone = "warn";
     } else if (backendState === "error" || backendState === "unavailable"
                || (backendState && backendState !== "idle" && backendDetail)) {
       // 后端还会发 offline / not_found / login_required / blocked 之类带原因的
       // 状态：没有专门分支的一律把 detail 原样给中控看，别显示成「未连接」
       // 让人以为弹幕功能没启动
-      var detail = backendDetail || "";
-      title = detail;
-      cls += " warn";
-      emptyText = detail;
+      // 不是出错的（粘的是流地址、启动参数关了、主播未在直播、正在安装组件）后端另给圆点颜色
+      title = backendDetail || "";
+      commentHeadTone = backendTone === null ? "fail" : backendTone;
+      if (commentHeadTone) cls += " " + commentHeadTone;
+      emptyText = notConnected;
       commentHeadWord = L("未连接", "Not connected");
-      commentHeadTone = "fail";
+      commentHeadFault = true;
     } else {
       title = L("未连接", "Not connected");
       // 没有原因、也不在重连：标题行已经写「未连接」，下面那行不再重复（只在有原因或在重连时出现）
       cls += " hidden";
-      emptyText = L("开播后自动连接评论流", "Comments connect when the stream starts.");
+      emptyText = notConnected;
       commentHeadWord = title;
       commentHeadTone = "";
     }
 
-    commentSource.textContent = title;
+    var lines = foldLines(title);
+    commentSource.textContent = lines[0] || "";
     commentSource.className = cls;
+    details.fill("comment-source", cls.indexOf("hidden") >= 0 ? [] : lines.slice(1),
+                 String(lines[0] || "").replace(/\d+/g, ""));
     syncCmtSubline();
     if (commentTitleEl) {
       if (headTip) commentTitleEl.title = headTip;
@@ -3211,26 +3263,27 @@
     paintCommentHead();
   }
 
-  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「评论流已连接 · 仅规则」），收起写「评论流状态 · 新 N 条」
-  // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
+  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「已连接 · 仅规则」），收起写「评论流状态 · N 条新弹幕」
+  // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红（后端另给了颜色的照它画）、没连空心。
   // 留意方式写 guard.js guardStateHead 的短句（仅规则、规则 + Claude、复核已暂停……），放不下省略号；title 里是同一句加原因
   var commentHeadState = document.getElementById("comment-head-state");
   var commentLamp = document.getElementById("comment-lamp");
   var commentHeadWord = L("未连接", "Not connected");
   var commentHeadTone = "";
   var commentHeadWarnText = false;
+  var commentHeadFault = false;          // 弹幕没连上、后端给了原因：标题行以它为准，不换成「N 件需要留意」
   var commentsNewWhileCollapsed = 0;     // 弹幕格收着期间新来了几条（renderComment 数，展开、清空、重连时清零）
   function paintCommentHead() {
     if (!commentHeadState) return;
     var collapsed = commentPanel.classList.contains("collapsed");
-    // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；评论流出错（tone=fail）时仍以出错为准
-    var review = guardRedUnseen > 0 && commentHeadTone !== "fail";
+    // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；评论流没连上、有原因时仍以它为准
+    var review = guardRedUnseen > 0 && !commentHeadFault;
     // 没连上时只写「未连接」
     var mode = guardState && guardState.status && streamActive && !review && !collapsed && commentHeadTone === "on"
       ? guardStateHead(guardState) : "";
     var n = commentsNewWhileCollapsed;
     var text = review ? LN(guardRedUnseen, guardRedUnseen + " 件需要留意", "1 to review", guardRedUnseen + " to review")
-      : collapsed ? (n ? L(commentHeadWord + " · 新 " + n + " 条", commentHeadWord + " · " + n + " new") : commentHeadWord)
+      : collapsed ? (n ? L(commentHeadWord + " · " + n + " 条新弹幕", commentHeadWord + " · " + n + " new") : commentHeadWord)
       : (mode ? commentHeadWord + " · " + mode : commentHeadWord);
     if (commentHeadState.textContent !== text) commentHeadState.textContent = text;
     commentHeadState.title = [text].concat(mode ? guardStateDetail(guardState) : []).join("\n");
@@ -3245,9 +3298,9 @@
   // 带 mutual 的只标「粉丝」（互关里观众那一侧一定关注了主播），和 follower 并成一个。
   // 抓取端照旧收 mutual（字段统计、审计都不动），只是页面不画。只在电脑上显示，手机页收不到这个字段
   var REL_LABELS = {
-    follower: [L("粉丝", "Follower"), L("关注了主播", "Follows the streamer")],
-    gifter: [L("送过礼", "Gifter"), L("给主播送过礼物", "Has sent the streamer a gift")],
-    subscriber: [L("订阅", "Subscriber"), L("订阅了主播", "Subscribes to the streamer")],
+    follower: [L("粉丝", "Follower"), L("已关注主播", "Follows the streamer")],
+    gifter: [L("送礼", "Gifter"), L("送过礼物", "Has sent the streamer a gift")],
+    subscriber: [L("订阅", "Subscriber"), L("已订阅主播", "Subscribes to the streamer")],
   };
   function relTags(rel) {
     if (!Array.isArray(rel)) return [];
@@ -3286,7 +3339,7 @@
     zh.className = "cmt-zh";
     markBody(zh, msg.state !== "pending");
     if (msg.state === "pending") {
-      zh.textContent = L("翻译中…", "Translating…");
+      zh.textContent = L("翻译中", "Translating…");
       zh.classList.add("pending");
     } else {
       zh.textContent = msg.translated || msg.text || "";
@@ -3397,11 +3450,13 @@
     var busy = commentRedoState[id] === "pending";
     return {
       disabled: busy || !usable,
-      text: busy ? L("重译中…", "Retranslating…")
+      text: busy ? L("重译中", "Retranslating…")
         : (commentRedoState[id] === "failed" ? L("重译失败", "Couldn’t retranslate") : L("重译", "Retranslate")),
-      title: usable ? L("用更强的模型重新翻译这条弹幕", "Retranslate this comment with the stronger model")
-                    : L("弹幕重译需要 Claude 引擎", "Comment retranslation needs the Claude engine"),
-      note: commentRedoNotes[id] || ""
+      title: usable ? L("使用更强的模型重新翻译", "Retranslate with the stronger model")
+                    : L("需要 Claude 引擎", "Requires the Claude engine"),
+      note: foldLines(commentRedoNotes[id] || "")[0] || "",          // 抽屉里那一行也只画主行，详情放悬停
+      noteTitle: foldLines(commentRedoNotes[id] || "").slice(1).join("\n"),
+      noteTone: commentRedoTones[id]
     };
   }
 
@@ -3451,8 +3506,8 @@
     if (old) old.remove();
   }
 
-  // 重译成了，服务端也说一句（app/comment_redo.py note_done，2026-10-26 用户要的）：「已重译」或「重译结果
-  // 和原来一样」（带 same）。和没成的说明走同一套：画在那条弹幕下面、抽屉那一行也有，COMMENT_REDO_NOTE_MS 后收起
+  // 重译成了，服务端也说一句（app/comment_redo.py note_done，2026-10-26 用户要的）：「已重译」或「已重译，
+  // 结果相同」（带 same）。和没成的说明走同一套：画在那条弹幕下面、抽屉那一行也有，COMMENT_REDO_NOTE_MS 后收起
   function receiveCommentRedo(msg) {
     var item = commentById[msg.id];
     var done = msg.redo_state === "ok";
@@ -3484,6 +3539,7 @@
     if (msg.text) {
       // 抽屉里那一行也显示这句说明，几秒后收起
       commentRedoNotes[msg.id] = msg.text;
+      commentRedoTones[msg.id] = msg.tone;
       clearTimeout(commentRedoNoteTimers[msg.id]);
       commentRedoNoteTimers[msg.id] = setTimeout(function () {
         delete commentRedoNoteTimers[msg.id];
@@ -3506,7 +3562,7 @@
     // .redo-note.done（#146 时先内联在这里，挪进样式表后页面上看起来一样）
     note.className = done ? "redo-note done" : "redo-note";
     note.setAttribute("role", "status");
-    note.textContent = msg.text;
+    redoNoteText(note, msg.text, msg.tone);
     item.appendChild(note);
     commentRedoTimers[msg.id] = setTimeout(function () {
       delete commentRedoTimers[msg.id];
@@ -4127,8 +4183,8 @@
     drawIncidents();
   }
 
-  // 「再查一次」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
-  // recheck，自检「浏览器登录态」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
+  // 「重新检查」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
+  // recheck，自检「浏览器登录」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
   // 2026-10-29 新 Mac 上，中控照着做完以后，点「开始翻译」之前没有任何地方告诉他成没成。点了让后端当场重看一次，
   // 结果走 notice；页面上有这个按钮时，从系统设置切回窗口（先离开、再回来）也自动发一次，两次之间至少隔
   // RECHECK_GAP_MS。自动发的带 auto：结果和上一次一样，后端就不再发 notice
@@ -4149,7 +4205,7 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = cls;
-    btn.textContent = L("再查一次", "Check Again");
+    btn.textContent = L("重新检查", "Check Again");
     btn.addEventListener("click", function () { sendRecheck(false); });
     return btn;
   }
@@ -4180,10 +4236,10 @@
 
   // 「完全磁盘访问权限」那几步旁边的按钮（app/browser_login.py fda_button_lines、fda_open_argvs；app/pipeline.py
   // _open_fda）。2026-10-29 用户照着黄条的文字做不下来，是我们替他打开了那一页、在访达里选中了解释器，他拖进去才
-  // 成功。「没有读到 TikTok 登录」那条和自检「浏览器登录态」那一行带 fda（{settings|python|terminal: 那一步的那一行
+  // 成功。「没有读到 TikTok 登录」那条和自检「浏览器登录」那一行带 fda（{settings|python|terminal: 那一步的那一行
   // 字}）时，按钮接在那一行后面：哪一行只按 fda 给的字整行比对（同 pathOfLine），不从文字里猜；比不上的接在最后，
   // 不丢。fda 只在 macOS 上带，「终端」那一个只在从终端启动时带；表外的键不画。点了只发类型，不带任何路径或参数：
-  // argv 在后端写死。按钮名和后端第 1、2 步里叫人去点的名字是同一套（browser_login.FDA_BUTTON_LABELS）
+  // argv 在后端写死。按钮名和后端第 2 步、「终端」那一步里叫人去点的名字是同一套（browser_login.FDA_BUTTON_LABELS）
   var FDA_BUTTONS = [
     { key: "settings", type: "open_fda_settings" },
     { key: "python", type: "reveal_python" },
@@ -4191,9 +4247,9 @@
   ];
 
   function fdaLabel(key) {
-    if (key === "settings") return L("打开完全磁盘访问设置", "Open Full Disk Access Settings");
-    if (key === "python") return L("在访达里选中 Python", "Show Python in Finder");
-    return L("在访达里选中终端", "Show Terminal in Finder");
+    if (key === "settings") return L("打开系统设置", "Open System Settings");
+    if (key === "python") return L("在访达中显示", "Show Python in Finder");
+    return L("在访达中显示终端", "Show Terminal in Finder");
   }
 
   function fdaButton(item, cls) {
@@ -4201,6 +4257,7 @@
     btn.type = "button";
     btn.className = cls;
     btn.textContent = fdaLabel(item.key);
+    if (item.key === "python") btn.setAttribute("aria-label", L("在访达中显示 Python", "Show Python in Finder"));
     btn.addEventListener("click", function () { send({ type: item.type }); });
     return btn;
   }
@@ -4251,7 +4308,7 @@
   // 持续提示照同一个约定（BANNER_FOLD_LINES）：第一行是主行，换行以后都是详情，默认收着——「读不到 TikTok 登录」带完全
   // 磁盘访问权限那几步的那种，读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下八九行（审查第 1 轮）。持续提示每变
   // 一条整排重画：展开与否按 id 记，重画、文字变了（分钟数每次都变）都保留，撤掉了才忘记（drawIncidents 里的 forget）。
-  // 那几步旁边的按钮跟在 fda 给的那几行后面（drawFdaLines）；「再查一次」在详情最后，没有详情的接在主行后面
+  // 那几步旁边的按钮跟在 fda 给的那几行后面（drawFdaLines）；「重新检查」在详情最后，没有详情的接在主行后面
   function foldIncident(span, id, item, text) {
     var lines = foldLines(text);
     var steps = lines.slice(BANNER_FOLD_LINES);
@@ -4269,14 +4326,15 @@
     drawFdaLines(rest, steps, item.fda, "incident-fda");
     if (recheck) rest.appendChild(recheck);
     span.textContent = lines[0];
-    // 带 recheck 的是授权步骤，按钮写「怎么开」
+    // 带 recheck 的是授权步骤，按钮写「授权」
     span.appendChild(details.attach({ key: "inc:" + id, name: lines[0], body: rest, cls: "banner-more",
-                                      word: item.recheck ? L("怎么开", "How to Fix") : L("详情", "Details") }));
+                                      word: item.recheck ? L("授权", "Allow") : L("详情", "Details") }));
     span.appendChild(rest);
   }
 
   function drawIncidents() {
     if (incidentBar) details.keepFocus(redrawIncidents);
+    syncHealthCond();      // 说同一件事的健康提示让给持续提示，那条撤掉了再放出来
   }
 
   function redrawIncidents() {
@@ -4295,7 +4353,7 @@
       // 当数据，不当 HTML；开头自带的 🔴⚠️ 换成按级别画的图标
       var text = stripStatusEmoji(incidents[k].text);
       setIconText(row, barIconFor(level), text);
-      if (k === "mlx-ready") row.classList.add("ok");   // GPU 加速装好了：普通的一条，灯画绿
+      if (k === "mlx-ready") row.classList.add("tone-ok");   // GPU 加速装好了：普通的一条，灯画绿
       foldIncident(row.lastChild, k, incidents[k], text);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
       if (FLASH_INCIDENTS.indexOf(k) !== -1) row.lastChild.appendChild(flashViewButton());
@@ -4336,22 +4394,52 @@
     // 晚到的一条不该再把它揭开
     if (msg.level === "ok" || !streamActive) {
       healthBar.classList.add("hidden");
+      details.forget("health");
       syncHealthCond();
       return;
     }
-    setIconText(healthBar, barIconFor(msg.level), stripStatusEmoji(msg.text || ""));
-    boldTitle(healthBar.lastChild);
+    details.keepFocus(function () { drawHealth(msg.level, stripStatusEmoji(msg.text || "")); });
     healthBar.classList.remove("hidden");
     healthBar.classList.toggle("degraded", msg.level === "degraded");
     healthBehindSec = Math.round(Number(msg.backlog_sec) || 0);
     syncHealthCond();
   }
 
+  // 照同一个约定（BANNER_FOLD_LINES）：第一行是主行，换行以后都是详情
+  function drawHealth(level, text) {
+    var lines = foldLines(text);
+    healthMain = lines[0] || "";
+    setIconText(healthBar, barIconFor(level), healthMain);
+    var span = healthBar.lastChild;
+    if (lines.length > BANNER_FOLD_LINES) {
+      var rest = document.createElement("div");
+      rest.className = "incident-rest";
+      rest.textContent = lines.slice(BANNER_FOLD_LINES).join("\n");
+      span.appendChild(details.attach({ key: "health", name: healthMain, word: L("详情", "Details"),
+                                        body: rest, cls: "banner-more", sig: healthMain.replace(/\d+/g, "") }));
+      span.appendChild(rest);
+    } else {
+      details.forget("health");
+    }
+    boldTitle(span);
+  }
+
+  // 有没有哪条持续提示的主行和这一行一字不差（识别连续出错、改用 CPU 时后端两种都发）
+  function incidentMainIs(main) {
+    return !!main && Object.keys(incidents).some(function (k) {
+      return mainLine(stripStatusEmoji(incidents[k].text)) === main;
+    });
+  }
+
   // 状态行里「识别落后」那一条：落后（lagging）要留意，降级（degraded）出问题。显示、隐藏照旧由上面和收起它的几处切 .hidden；
-  // 取景框右角的「没有延迟 / 落后 N 秒」跟着同一份（paintFrameCorner）
+  // 取景框右角的「无延迟 / 延迟 N 秒」跟着同一份（paintFrameCorner）
+  // 某条持续提示的主行和它一字不差时，状态行里只留那一条：#health-bar 没有 .cond，样式不画它
+  // （style.css `.cond-list > .health-bar:not(.cond)`）；它的 .hidden 不动，右角照旧看它
   var healthBehindSec = 0;
+  var healthMain = "";
   function syncHealthCond() {
-    mirrorCond("health", healthBar, healthBar.classList.contains("degraded") ? "fail" : "attn");
+    if (incidentMainIs(healthMain)) conds.remove("health");
+    else mirrorCond("health", healthBar, healthBar.classList.contains("degraded") ? "fail" : "attn");
     paintFrameCorner();
   }
 
@@ -4376,7 +4464,7 @@
           chip.type = "button";
           markName(chip);                           // 整个 chip 只有主播名；title 仍要双语（R7：自己的属性不豁免）
           chip.textContent = "@" + e.streamer;      // textContent：主播名当数据，不当 HTML
-          chip.title = L("点击开始翻译 @" + e.streamer, "Start with @" + e.streamer);
+          chip.title = L("开始翻译 @" + e.streamer, "Start with @" + e.streamer);
           chip.addEventListener("click", function () {
             roomInput.value = e.url;                // 地址在背后填好，界面上只见主播名
             // 「下拉显示什么就发什么」：本页手动改过品牌下拉就沿用当前值，
@@ -4412,14 +4500,14 @@
     recentClearConfirmTimer = null;
     if (recentClear) {
       delete recentClear.dataset.confirm;
-      recentClear.textContent = L("清除记录", "Clear History");
+      recentClear.textContent = L("清空", "Clear History");
     }
   }
   if (recentClear) {
     recentClear.addEventListener("click", function () {
       if (recentClear.dataset.confirm !== "1") {
         recentClear.dataset.confirm = "1";
-        recentClear.textContent = L("再点一次清除", "Click Again to Clear");
+        recentClear.textContent = L("确认清空", "Clear?");
         recentClearConfirmTimer = setTimeout(resetRecentClear, 6000);
         return;
       }
@@ -4945,16 +5033,9 @@
     // 换主播面板只在直播中/连接中才能打开，这时唯一可能在途的 pendingStart
     // 只会是换主播自己刚发的那条（开始面板此刻已经隐藏，发不出新的）
     switchConfirmBtn.disabled = label.disabled || !!pendingStart || commandsLocked();   // 和本机后台断开时也不能点（断线两段）
-    // 第二下（「再点一次：改听 @B」）武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
+    // 第二下（「确认换到 @B」）武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
     if (switchArmState && switchArmState.armed && switchArmState.target && !label.disabled) switchConfirmBtn.dataset.confirm = "1";
     else delete switchConfirmBtn.dataset.confirm;
-    if (switchHint) {
-      setTextWithHandle(switchHint, switchArmState.target
-        ? L("切换期间两个主播都没有字幕，直到 @" + switchArmState.target + " 出现第一句。",
-            "No captions from either streamer until @" + switchArmState.target + " starts speaking.")
-        : L("切换期间两个主播都没有字幕，直到新主播出现第一句。",
-            "No captions from either streamer until the new streamer starts speaking."), switchArmState.target);
-    }
   }
 
   // 输入框变化：只「武装」第一步，绝不直接发送（见 web/switch.js）。品牌
@@ -4990,7 +5071,7 @@
   }
 
   // 6 秒未确认自动复位：不能只靠 shouldConfirmSwitch 兜底判断——不然过期后
-  // 按钮文案会一直停在「再点一次…」，看着像还能点，实际点了也没反应。
+  // 按钮文案会一直停在「确认换到…」，看着像还能点，实际点了也没反应。
   // 复位只解除武装、保留目标（expireSwitchState），按钮回到可点的「换到 @B」
   function startSwitchResetTimer() {
     clearSwitchResetTimer();
@@ -5027,9 +5108,7 @@
         markName(chip);
         chip.classList.add("handle");
         chip.textContent = "@" + e.streamer;      // textContent：主播名当数据，不当 HTML
-        // 不写「武装」：那是代码里两段式确认的叫法（web/switch.js），不是给中控看的词（专家审查 V5）
-        chip.title = L("填入 @" + e.streamer + "，再点一次确认才会换",
-                       "Select @" + e.streamer + ". You’ll still need to confirm.");
+        chip.title = L("选择后需确认", "Needs confirmation");
         chip.addEventListener("click", function () {
           switchInput.value = e.url;
           armSwitchFromChip(streamerFromInput(e.url));   // 大小写规则同开始面板的 chip
@@ -5055,8 +5134,8 @@
       // 顶栏是「直播中 · @A」，这里以前的「当前监听」/chip 的「监听中」是第三种
       // 说法，混用容易让人以为指的不是同一件事（pm.md #7）
       setTextWithHandle(switchSub, cur
-        ? L("当前 @" + cur + "，确认前不会中断", "Now monitoring @" + cur + ". Nothing changes until you confirm.")
-        : L("确认前不会中断当前监听", "Monitoring continues until you confirm."), cur);
+        ? L("当前 @" + cur + " · 确认前不中断", "Current: @" + cur + " · Continues until you confirm")
+        : L("确认前不中断", "Continues until you confirm"), cur);
     }
     if (switchSourceEcho) {
       var opt = sourceSel.options[sourceSel.selectedIndex];
@@ -5094,12 +5173,11 @@
     if (action !== "confirm") return;
     var parsed = parseRoomInput(switchInput.value);
     if (parsed.error) {
-      showSwitchError(UNRECOGNIZED_INPUT_MSG);
+      if (switchError) putUnrecognizedInput(switchError);
       return;
     }
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      showSwitchError(L("与本地服务断开，正在重连——稍候再试。",
-                        "Lost connection to the local service. Reconnecting… Try again in a moment."));
+      showSwitchError(L("程序未连接，操作未执行", "App not connected. Nothing was done."));
       return;
     }
     clearSwitchResetTimer();
@@ -5670,14 +5748,13 @@
     // 统一叫「报警」：这一行摘要「已开启/已关闭 · N 个词条」，跟卡片名称
     // 「违禁词报警」、顶栏标签「报警开」用同一个词，不再是「警示」（pm.md #7）
     var sum = watchSummary(alertsEnabled, watchlistCount);
-    if (watchMode) watchMode.textContent = sum.mode;
-    // 首页「违禁词报警」卡片的灯：开着绿、关着空心（字是上面的 #watch-mode）
-    paintTile(watchHead, watchTileLamp, null, alertsEnabled ? "on" : "", null);
+    // 首页「违禁词报警」卡片的灯和状态字：开着绿、关着空心；一条能用的词都没有时红（watchSummary）
+    paintTile(watchHead, watchTileLamp, watchMode, sum.tone, sum.mode);
     updateAlertModeTag();
   }
 
   // 报警小格（状态条）和违禁词报警那一格（停靠栏）：连接中/直播中才有（待机时没有场次可言）。#alert-mode-tag 是小格里的
-  // 状态字（以前是「报警开」标签，关着时整个不显示；新界面里报警关着照样有这一格，写「关闭」，那一格里写 N18）
+  // 状态字（以前是「报警开」标签，关着时整个不显示；新界面里报警关着照样有这一格，写「已关闭」，那一格里写 N18）
   function updateAlertModeTag() {
     if (!alertModeTag) return;
     var show = streamActive && alertsEnabled;
@@ -5687,7 +5764,7 @@
   }
 
   // 违禁词报警那一格的标题行和报警小格：颜色跟着页面上还在的最重那条走（有精确红，只有变体黄，只有疑似是普通亮灯），
-  // 读每条报警已有的分级（.tier-*）。没有报警时：开着写「开启 · 词表 N 条」（不知道条数就只写开启），关着写「关闭」
+  // 读每条报警已有的分级（.tier-*）。没有报警时：开着写「已开启 · N 个词条」（还没收到条数就只写已开启；收到了而且是 0 写「无可用词条」、红灯），关着写「已关闭」
   var alertBtn = document.getElementById("alert-btn");
   var alertLamp = document.getElementById("alert-lamp");
   var alertStateEl = document.getElementById("alert-state");
@@ -5716,20 +5793,24 @@
     if (alertMenuBtnEl) alertMenuBtnEl.classList.toggle("hidden", !n);  // 没有报警时标题行不要「⋯」（里面只有清空报警）
     if (!n && alertMenu && isPopoverOpen(alertMenu)) closePanelMenus();
     // 首页那些是上一场的事：中性（空心灯，不上红黄）
-    var tone = !streamActive ? "" : n ? alertWorst() : (alertsEnabled ? "on" : "");
-    var head = n ? LN(n, n + " 条报警", "1 alert", n + " alerts")
-                 : !alertsEnabled ? L("关闭", "Off")
-                 : watchlistCount > 0 ? L("开启 · 词表 " + watchlistCount + " 条", "On · " + watchlistCount + " terms")
-                 : L("开启", "On");
+    // 报警开着、词条却一条能用的都没有：不会报警，红灯
+    var noTerms = alertsEnabled && watchlistCount !== null && watchlistCount <= 0;
+    var tone = !streamActive ? "" : n ? alertWorst() : !alertsEnabled ? "" : noTerms ? "fail" : "on";
+    var head = n ? LN(n, n + " 条", "1 alert", n + " alerts")
+                 : !alertsEnabled ? L("已关闭", "Off")
+                 : noTerms ? L("已开启 · 无可用词条", "On · No usable terms")
+                 : watchlistCount > 0 ? L("已开启 · " + watchlistCount + " 个词条", "On · " + watchlistCount + " terms")
+                 : L("已开启", "On");
     alertStateEl.textContent = head;
     alertStateEl.classList.toggle("is-fail", tone === "fail");
     alertStateEl.classList.toggle("is-warn", tone === "warn");
     if (alertLamp) alertLamp.className = "lamp" + (tone ? " " + tone : "");
     if (alertEmpty) {
       alertEmpty.classList.toggle("hidden", n > 0);
-      alertEmpty.textContent = n ? "" : alertsEnabled
-        ? L("还没有报警", "No alerts yet.")
-        : L("报警关着，命中只记下来。", "Alerts are off. Matches are only logged.");
+      alertEmpty.textContent = n ? ""
+        : !alertsEnabled ? L("报警已关闭，命中仅记录", "Alerts are off. Matches are only logged.")
+        : noTerms ? L("无可用词条，不会报警", "No usable terms. No alerts will show.")
+        : L("暂无报警", "No alerts");
     }
     if (alertBtn) {
       alertBtn.classList.toggle("lit", tone === "on");
@@ -5737,7 +5818,7 @@
       alertBtn.classList.toggle("fail", tone === "fail");
       alertBtn.setAttribute("aria-label", L("违禁词报警：", "Banned-Term Alerts: ") + head);
     }
-    alertModeTag.textContent = n ? LN(n, n + " 条报警", "1 alert", n + " alerts") : alertsEnabled ? L("开启", "On") : L("关闭", "Off");
+    alertModeTag.textContent = n ? L("{n} 条", "{n}").replace("{n}", String(n)) : alertsEnabled ? L("已开启", "On") : L("已关闭", "Off");
     if (alertChipN) {
       alertChipN.textContent = n ? String(n) : "";
       alertChipN.classList.toggle("hidden", !n);
@@ -5803,10 +5884,10 @@
   // 今天：报警只进报警那一格（和窗口标题），格子收着、或者停靠栏在下面看不见时，来了也看不到。
   // 现在（设计 R1 第 2 条）：
   //   * 精确命中（tier exact）：这一页收到的、不是回放的、报警开着时的，每一条立刻在状态行登记一条出问题的（任何宽度都出），
-  //     标题「违禁词“词”：」，正文是那句话，译文到了补上（updateExactLine），行内「标为已看」。同级里排最前（conditions.js 的 top）。
-  //     「标为已看」只撤这一条、不删报警格里的那一条；「清空报警」全撤；回首页全撤（红线不带回首页）。
+  //     标题「违禁词“词”」，正文是那句话，译文到了补上（updateExactLine），行内「标为已读」。同级里排最前（conditions.js 的 top）。
+  //     「标为已读」只撤这一条、不删报警格里的那一条；「清空报警」全撤；回首页全撤（红线不带回首页）。
   //     只记在这一页的内存里：不发给后端、不同步手机，刷新以后回放进来的旧报警不再弹红（看 msg.replay，和窗口标题同一个判断）。
-  //   * 窗口窄于 860（停靠栏接在字幕下面）：变体、疑似不一条一条出，汇总成一条要留意的「新 N 条 · “词” · 时间」（T13），
+  //   * 窗口窄于 860（停靠栏接在字幕下面）：变体、疑似不一条一条出，汇总成一条要留意的「N 条新报警 · “词” · 时间」（T13），
   //     点它展开报警那一格并滚到看得见；他展开过报警那一格（箭头、小格、点这一条）或清空报警就撤。860 及以上不出
   var alertLinesBox = document.getElementById("alert-lines");
   var alertNewRow = document.getElementById("alert-new");
@@ -5851,7 +5932,7 @@
     title.className = "cond-title";
     title.appendChild(document.createTextNode(L("违禁词「", "Banned term “")));
     title.appendChild(nameSpan(String(msg.term || "")));     // 词条是名字
-    title.appendChild(document.createTextNode(L("」：", "”:")));
+    title.appendChild(document.createTextNode(L("」", "”")));
     row.appendChild(title);
     row.appendChild(document.createTextNode(" "));
     var said = document.createElement("span");
@@ -5861,7 +5942,7 @@
     var seen = document.createElement("button");
     seen.type = "button";
     seen.className = "btn text small cond-act alert-line-seen";
-    seen.textContent = L("标为已看", "Mark as Seen");
+    seen.textContent = L("标为已读", "Mark as Read");
     seen.addEventListener("click", function () { removeExactLine(key); });
     row.appendChild(seen);
     alertLinesBox.appendChild(row);
@@ -5904,7 +5985,7 @@
     conds.remove("alert:" + key);
   }
   // 换主播（不是回放的 session_break）：上一场的红线留着，标题前加「上一场 · 」（他别以为是新主播说的）；
-  // 860 以下那条汇总也一样，换成「上一场」的那一条，新主播的另起一条。回首页、清空报警、标为已看照旧撤（复查第 1 轮要拍板 5）
+  // 860 以下那条汇总也一样，换成「上一场」的那一条，新主播的另起一条。回首页、清空报警、标为已读照旧撤（复查第 1 轮要拍板 5）
   function markAlertConditionsPrevious() {
     if (!exactLines) return;
     Object.keys(exactLines).forEach(function (key) {
@@ -5937,7 +6018,7 @@
       var head = document.createElement("b");
       head.className = "cond-title";
       if (previous) head.appendChild(document.createTextNode(L("上一场 · ", "Previous Session · ")));
-      head.appendChild(document.createTextNode(LN(sum.n, "新 " + sum.n + " 条 · 「", "1 new · “", sum.n + " new · “")));
+      head.appendChild(document.createTextNode(LN(sum.n, sum.n + " 条新报警 · 「", "1 new · “", sum.n + " new · “")));
       head.appendChild(nameSpan(sum.term));
       head.appendChild(document.createTextNode(L("」", "”") + " · " + when));
       btn.appendChild(head);
@@ -6016,10 +6097,11 @@
     if (watchListValue) watchListValue.textContent = sum.list;
     if (watchListLamp) watchListLamp.className = "lamp " + tone;
     if (watchListSr) watchListSr.textContent = SC_LEVEL_SR_TEXT[tone] || "";
-    paintAlertHead();         // 违禁词报警那一格的「开启 · 词表 N 条」
+    paintTile(watchHead, watchTileLamp, watchMode, sum.tone, sum.mode);
+    paintAlertHead();         // 违禁词报警那一格的「已开启 · N 个词条」
   }
 
-  // 自检总览图标：颜色和图形一起变，不是只换背景色——「自检中…」还没出结果时
+  // 自检总览图标：颜色和图形一起变，不是只换背景色——还没出结果时
   // 就已经显示绿底对勾，是这次要修的自相矛盾（designer.md #1）。四态都画在
   // 同一个盾牌轮廓上，内部的勾/叹号/叉用状态自己的颜色（跟 .set-icon.<level>
   // 的背景色一致），在纯白盾牌上「抠」出一个同色标记，效果上等价于 SF Symbols
@@ -6046,28 +6128,26 @@
   // 自检结果。有失败项时默认展开——「功能悄悄坏了」必须让人一眼看到，
   // 全绿时收起来不打扰
   var scLastSig = null;   // 结论没变就别动展开状态
-  var SC_LEVEL_SR_TEXT = { warn: L("（提醒）", " (warning)"), fail: L("（未通过）", " (failed)") };
+  var SC_LEVEL_SR_TEXT = { warn: L("（提醒）", " (warning)"), fail: L("（异常）", " (issue)") };
 
-  // 自检「语音识别」一行上的「现在下载」（app/selfcheck.py ACTION_DOWNLOAD_ASR，后端 app/pipeline_asr_fetch.py）：
-  // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、和本地服务断开、正在下载时置灰——服务端在
-  // 这些时候也不下。下完服务端重发这一行：模型下全了这一行就没有 action，按钮跟着没了
+  // 自检「语音识别」一行上的「下载」（app/selfcheck.py ACTION_DOWNLOAD_ASR，后端 app/pipeline_asr_fetch.py）：
+  // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、和本地服务断开时置灰——服务端在这些时候也不下。
+  // 正在下载时这一行没有按钮，状态写「下载中」。下完服务端重发这一行：模型下全了就没有 action
   var asrFetchBtn = null;
   var asrFetchBusy = false;
+  var asrFetchMb = null;     // 那一行带的 size_mb
   var ASR_FETCH_OFF_STATES = { connecting: true, live: true, offline: true };
 
-  function asrFetchLabel(sizeMb) {
-    var mb = Number(sizeMb) || 0;
-    if (!mb) return L("现在下载", "Download Now");
-    if (mb < 1000) return L("现在下载（约 {mb} MB）", "Download Now (about {mb} MB)").replace("{mb}", String(mb));
-    return L("现在下载（约 {gb} GB）", "Download Now (about {gb} GB)").replace("{gb}", (mb / 1000).toFixed(1));
+  // 首页那颗按钮上的字（自检里那颗下载中就撤掉了，只有「下载」）；多大写在那一行的状态里
+  function asrFetchLabel() {
+    return asrFetchBusy ? L("下载中", "Downloading…") : L("下载", "Download");
   }
 
-  // 首页那一行的大小：「约 3.1 GB」「约 484 MB」；不知道多大是空串（同 app/selfcheck.py _size_text）
+  // 首页那一行、自检那一行的大小：「3.1 GB」「484 MB」；不知道多大是空串
   function asrSizeText(sizeMb) {
     var mb = Number(sizeMb) || 0;
     if (!mb) return "";
-    if (mb < 1000) return L("约 {mb} MB", "about {mb} MB").replace("{mb}", String(mb));
-    return L("约 {gb} GB", "about {gb} GB").replace("{gb}", (mb / 1000).toFixed(1));
+    return mb < 1000 ? mb + " MB" : (mb / 1000).toFixed(1) + " GB";
   }
 
   // 两颗按钮（自检里那颗、首页那颗）同一个置灰规则；首页那颗的字也在这里跟着 asrFetchBusy 变
@@ -6076,50 +6156,60 @@
     if (asrFetchBtn) asrFetchBtn.disabled = off;
     if (asrHintBtn) {
       asrHintBtn.disabled = off;
-      asrHintBtn.textContent = asrFetchBusy ? L("正在下载…", "Downloading…") : L("现在下载", "Download Now");
+      asrHintBtn.textContent = asrFetchLabel();
     }
   }
 
-  // 两颗按钮点的都是这一下：发出去了才把两颗一起变成灰的「正在下载…」，只有服务端重发那一行才放回来
+  // 自检那一行当场改成「下载中 · 3.1 GB」、撤掉按钮；键盘焦点原来在按钮上的，挪给行尾的箭头
+  function showAsrFetching() {
+    var btn = asrFetchBtn, head = btn && btn.parentNode;
+    asrFetchBtn = null;
+    if (!head) return;
+    var value = head.querySelector(".ln-value"), more = head.querySelector(".sc-more");
+    var size = asrSizeText(asrFetchMb), focused = document.activeElement === btn;
+    if (value) value.textContent = size ? L("下载中 · " + size, "Downloading… " + size) : L("下载中", "Downloading…");
+    head.removeChild(btn);
+    if (focused && more) more.focus({ preventScroll: true });
+  }
+
+  // 两颗按钮点的都是这一下：发出去了首页那颗才变成灰的「下载中」、自检那一行才换状态，只有服务端重发那一行才放回来
   function startAsrFetch() {
     if (!send({ type: "download_asr_model" })) return;    // 断开了：什么都没发出去，按钮照旧
     asrFetchBusy = true;
-    if (asrFetchBtn) asrFetchBtn.textContent = L("正在下载…", "Downloading…");
+    showAsrFetching();
     syncAsrFetchBtn();
   }
 
-  function asrFetchButton(c) {
+  function asrFetchButton() {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn small sc-action";
-    asrFetchBusy = !!c.busy;
-    btn.textContent = asrFetchBusy ? L("正在下载…", "Downloading…") : asrFetchLabel(c.size_mb);
+    btn.textContent = L("下载", "Download");
     btn.addEventListener("click", startAsrFetch);
     return btn;
   }
 
   // 首页输入框下面那一行（#asr-model-hint，2026-10-29 用户选的 launch-2 A）：自检那一行收在「记录与系统 > 启动自检」里，
-  // 只有提醒时整行折叠成「通过 · N 项提醒」，新装机的中控开播前看不到它。这一行跟自检那一行看同一个 action：
+  // 只有提醒时整行折叠成「N 项提醒」，新装机的中控开播前看不到它。这一行跟自检那一行看同一个 action：
   // 带着才出现（row 是那一行，没有就是 null），下好后服务端重发那一行、没有 action 了，这一行自己消失。
-  // 下载中这句话不变（确实还没下完），只有按钮变成灰的「正在下载…」；进度在顶部横幅里（_provision_note）。
+  // 下载中这一行的状态不变（确实还没下完），只有按钮变成灰的「下载中」；进度在顶部横幅里（_provision_note）。
   // 连接中、直播中整个开始面板藏着（setStatus），这里不另外判断
   function renderAsrHint(row) {
     if (!asrHint) return;
     asrHint.classList.toggle("hidden", !row);
     if (!row) return;
     var size = asrSizeText(row.size_mb);
-    asrHintText.textContent = size
-      ? L("语音模型还没下载（{size}）", "The speech model isn’t downloaded yet ({size})").replace("{size}", size)
-      : L("语音模型还没下载", "The speech model isn’t downloaded yet");
+    asrHintState.textContent = L("未下载", "Not downloaded") + (size ? " · " + size : "");
+    if (asrHintBtn) asrHintBtn.title = size ? L("约 {size}", "About {size}").replace("{size}", size) : "";
   }
 
   if (asrHintBtn) asrHintBtn.addEventListener("click", startAsrFetch);
 
-  // 自检行的字段（app/selfcheck.py _check）：带 state 的画成标准的一行，详情一律收着；没有 state 的照旧画整句 detail，
-  // 详情只在带 more 或 fix_label 时收着。展开与否按行名记住：切回窗口会自动重查、整个列表重画
+  // 自检行的字段（app/selfcheck.py _check）：每行画成标准的一行，详情一律收着；没给 state 的，那个位置写 detail。
+  // 展开与否按行名记住：切回窗口会自动重查、整个列表重画
   var SC_TONE = { ok: "on", warn: "warn", fail: "fail" };
 
-  // 详情块：more，没有就用 fix；「再查一次」在最后。都没有就是 null
+  // 详情块：more，没有就用 fix；「重新检查」在最后。都没有就是 null
   function selfcheckSteps(c) {
     var text = c.more || c.fix;
     if (!text) return null;
@@ -6133,43 +6223,15 @@
   }
 
   function selfcheckMore(c, steps) {
-    return details.attach({ key: "sc:" + c.name, name: c.name, word: c.more_label || c.fix_label, body: steps, cls: "sc-more" });
+    return details.attach({ key: "sc:" + c.name, name: c.name, word: c.more_label, body: steps, cls: "sc-more" });
   }
 
   function selfcheckLine(c, steps, action) {
     return statusLine(document, {
       tag: "li", cls: "sc-line " + c.level, tone: c.dot === "off" ? "" : SC_TONE[c.level],
-      name: c.name, sr: SC_LEVEL_SR_TEXT[c.level], value: c.state, note: c.note,
+      name: c.name, sr: SC_LEVEL_SR_TEXT[c.level], value: c.state || c.detail, note: c.note,
       action: action, more: steps && selfcheckMore(c, steps), body: steps,
     });
-  }
-
-  function selfcheckOldRow(c, steps, action) {
-    var li = document.createElement("li");
-    li.className = "sc-item " + c.level;
-    var name = document.createElement("span");
-    name.className = "sc-name";
-    name.textContent = c.name;          // 状态由 .sc-item.<level>::before 的圆点/圆环表示
-    var detail = document.createElement("span");
-    detail.className = "sc-detail";
-    detail.textContent = c.detail;
-    // 提醒/失败：圆点的形状已经跟通过项不一样（实心 vs 空心），但色弱看不出
-    // 颜色差异时还是分不清「提醒」和「失败」——补一句读屏可读、视觉隐藏的
-    // 级别说明，不额外占版面（engineer.md #3）
-    if (SC_LEVEL_SR_TEXT[c.level]) {
-      var srLevel = document.createElement("span");
-      srLevel.className = "sr-only";
-      srLevel.textContent = SC_LEVEL_SR_TEXT[c.level];
-      name.appendChild(srLevel);
-    }
-    if (steps) {
-      if (c.more || c.fix_label) detail.appendChild(selfcheckMore(c, steps));
-      detail.appendChild(steps);
-    }
-    if (action) detail.appendChild(action);
-    li.appendChild(name);
-    li.appendChild(detail);
-    return li;
   }
 
   function renderSelfcheck(msg) {
@@ -6199,9 +6261,11 @@
       var action = null;
       if (c.action === "download_asr_model") {
         asrRow = c;
-        action = asrFetchBtn = asrFetchButton(c);
+        asrFetchBusy = !!c.busy;
+        asrFetchMb = c.size_mb;
+        if (!c.busy) action = asrFetchBtn = asrFetchButton();
       }
-      scList.appendChild(c.state ? selfcheckLine(c, steps, action) : selfcheckOldRow(c, steps, action));
+      scList.appendChild(selfcheckLine(c, steps, action));
     });
     lockCommandsIn(scList);
     renderAsrHint(asrRow);
@@ -6211,7 +6275,7 @@
     // 一变就无条件同步」——从「有失败」变回「全绿」也要跟着收起，所以直接用
     // r.open，不像引擎回退提示那样还要额外判断（见 nextAutoOpen 的注释）
     //
-    // 「语音识别」一行带着「现在下载」也只是提醒，不展开：首页输入框下面那一行在说（renderAsrHint）。
+    // 「语音识别」一行带着「下载」也只是提醒，不展开：首页输入框下面那一行在说（renderAsrHint）。
     // 2026-10-29 用户在 launch-2 的三种做法里选的是首页这一行（A），不是让这一行自己展开（B）
     var r = nextAutoOpen(scLastSig, scSum.sig, sum.fail > 0);
     scLastSig = r.sig;
@@ -6389,7 +6453,7 @@
   syncTiles();
 
   // ---- 取景框右上角的自检结论（设计 R4） ----
-  // 数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict 算字和颜色）：还没结果是空心灯「自检中…」。
+  // 数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict 算字和颜色）：还没结果是空心灯「检查中」。
   // 点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见（在 #history 里滚），焦点给 #sc-head。
   // 不弹浮层、不发指令，不进断线置灰的名单。断开超过 20 秒写「—」配虚线灯只是样式（style.css body.offline）
   function paintSelfcheckVerdict(summary) {
@@ -6473,6 +6537,7 @@
     // 识别落后提示只描述正在进行的那一场：后端停止时不会补发 level=ok，
     // 一场在落后状态下结束，这条会一直留在首页上
     healthBar.classList.add("hidden");
+    details.forget("health");
     syncHealthCond();
     // 换主播面板只在直播中有意义（按钮本身这时也被隐藏了）：停止之后若还开着，
     // 关掉它，不然会变成一块摆在待机页面上的残留浮层
@@ -6645,7 +6710,7 @@
     var fellBack = engSum.hasNote && !engSum.waiting;
     paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
               fellBack ? L("备用引擎", "Fallback") : L("已开启", "On"));
-    // 等模型：第三行写带前缀的整句（次要字色、可折两行），灯和状态字仍是绿的「已开启」；回退照旧只写引擎名（黄灯说回退）
+    // 等模型：第三行写带「本地模型未下载」的整句（次要字色、可折两行），灯和状态字仍是绿的「已开启」；回退照旧只写引擎名（黄灯说回退）
     engineActive.textContent = engSum.waiting ? engSum.text : engSum.label;
     engineActive.title = engSum.text;
     engineUsageNote = engSum.usageNote;
@@ -6880,7 +6945,7 @@
   // 违禁词报警、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
   //   - config.recap_summary {id, started_at, …}：每一场收尾（关审计）以后，后端在后台重算「最近一场」，变了才推（app/pipeline_recap.py）；
   //   - recap_get {id} → {type: "recap", asked: id, recap}：「每场回顾」那一行用的同一条，带 id 只要那一场。
-  // 不轮询：回首页时先出等的样子（空心灯「正在整理这一场的概况…」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
+  // 不轮询：回首页时先出等的样子（空心灯「整理中」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
   // 30 秒（SUMMARY_WAIT_MS）没来就收起，不报错。
   //
   // 不许冒出上上场的。后端的次序：点停止是先发 status idle（「正在停止…」）、再关审计、再在后台算摘要；
@@ -6895,7 +6960,7 @@
   // 两关都过、却比回首页先到的，先存着（sumTrack.cand），回首页时直接要。
   // 不出的：页面打开时已经在连接中、直播中的那一场（刷新后不补出）；一开始就没连上（没到过直播中）；演示模式（演示的字幕都带
   // demo: true，后端演示模式也从来不推摘要）：这一场里、或这条连接上见过一条演示字幕就不出。
-  // 不碰每场回顾那一行：卡片只认自己发的那个 id（sumTrack.asked），那一行只认 wantedRecapId。点「打开每场回顾」才是那一行自己的请求。
+  // 不碰每场回顾那一行：卡片只认自己发的那个 id（sumTrack.asked），那一行只认 wantedRecapId。点「查看回顾」才是那一行自己的请求。
   // 卡片和两个按钮只开合页面上的东西（不进 COMMAND_LOCK）：断线时照旧显示、照样能点。
   var SUMMARY_WAIT_MS = 30000;
   var SUMMARY_SLACK_SEC = 5;
@@ -6913,14 +6978,16 @@
     return m ? m[1] + ":" + m[2] : null;
   }
   // 卡片上的五个数：[名字, 字或 null]，null 画成「—」。和每场回顾那一页同一份数据、同一套函数：时长 recapDuration(duration_sec)、
-  // 声音接收 recapHeardText(heard)、中断 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
-  // 记录 has_rounds 不是 true 时没有）。后三个只写数，单位在名字里（设计 R9 的画法）
+  // 声音接收 heard.pct（只写数，是估的这件事在每场回顾里说）、中断 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开
+  // flash.renewals（这一场没有闪购记录 has_rounds 不是 true 时没有，整格不出）。后三个只写数，单位在名字里（设计 R9 的画法）
   function summaryFigures(recap) {
     var num = function (v) { var n = recapCount(v); return n === null ? null : recapUsageNum(n, ","); };
     var flash = recap.flash && typeof recap.flash === "object" ? recap.flash : null;
+    var pct = recap.heard && typeof recap.heard === "object" ? recap.heard.pct : null;
+    var heard = typeof pct === "number" && isFinite(pct) ? Math.max(0, Math.min(100, Math.round(pct))) + "%" : null;
     return [
       ["length", recapDuration(recap.duration_sec)],
-      ["heard", recapHeardText(recap.heard)],
+      ["heard", heard],
       ["breaks", num(recap.breaks)],
       ["alerts", num(recap.alerts)],
       ["renewals", flash && flash.has_rounds === true ? num(flash.renewals) : null],
@@ -6984,6 +7051,7 @@
       var box = document.getElementById("sum-fig-" + f[0]);
       if (value) value.textContent = f[1] === null ? "—" : f[1];
       if (box) box.classList.toggle("missing", f[1] === null);
+      if (box && f[0] === "renewals") box.classList.toggle("hidden", f[1] === null);   // 没有闪购记录：整格不出
     });
     var whole = recap.complete === true;
     if (sumNoteEl) {

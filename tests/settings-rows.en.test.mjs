@@ -21,16 +21,16 @@ test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "en");
 });
 
-test("自检摘要：失败 / 提醒 / 全部通过，1 用单数，图标和签名与中文相同", () => {
+test("自检摘要：失败 / 提醒 / 全部正常，1 用单数，图标和签名与中文相同", () => {
   assert.deepEqual(R.selfcheckSummary({ fail: 1, warn: 2, total: 11 }),
-    { text: "1 feature isn’t working", icon: "fail", sig: "1/2/11" });
-  assert.equal(R.selfcheckSummary({ fail: 2, warn: 0, total: 11 }).text, "2 features aren’t working");
+    { text: "1 issue", icon: "fail", sig: "1/2/11" });
+  assert.equal(R.selfcheckSummary({ fail: 2, warn: 0, total: 11 }).text, "2 issues");
   assert.deepEqual(R.selfcheckSummary({ fail: 0, warn: 1, total: 11 }),
-    { text: "Passed · 1 warning", icon: "warn", sig: "0/1/11" });
-  assert.equal(R.selfcheckSummary({ fail: 0, warn: 2, total: 11 }).text, "Passed · 2 warnings");
+    { text: "1 warning", icon: "warn", sig: "0/1/11" });
+  assert.equal(R.selfcheckSummary({ fail: 0, warn: 2, total: 11 }).text, "2 warnings");
   assert.deepEqual(R.selfcheckSummary({ fail: 0, warn: 0, total: 11 }),
-    { text: "All passed", icon: "pass", sig: "0/0/11" });
-  assert.equal(R.selfcheckSummary({ fail: 0, warn: 0, total: 1 }).text, "All passed");   // 一项也一样，不分单复数
+    { text: "No issues", icon: "pass", sig: "0/0/11" });
+  assert.equal(R.selfcheckSummary({ fail: 0, warn: 0, total: 1 }).text, "No issues");   // 一项也一样，不分单复数
   for (const sum of [{ fail: 0, warn: 0, total: 0 }, {}, undefined]) english(R.selfcheckSummary(sum).text);
 });
 
@@ -49,28 +49,30 @@ test("引擎摘要：不翻译、免费额度（紧凑写法）、回退前缀�
   assert.equal(R.engineSummary({}).text, "", "什么都没有：和中文一样是空串");
 });
 
-test("引擎摘要的前缀：等模型写「Waiting for model ·」、回退写「Fallback ·」、两样都没有就没有前缀", () => {
+test("引擎摘要的前缀：等模型在后面写「 · Local model not downloaded」、回退写「Fallback ·」、两样都没有就没有前缀", () => {
   const note = "Ollama on this computer doesn’t have Hy-MT2 7B yet.";
   const waiting = R.engineSummary({ active_label: "Google (free)", note, pending_engine: "hymt2-7b" });
-  assert.equal(english(waiting.text), "Waiting for model · Google (free)");
+  assert.equal(english(waiting.text), "Google (free) · Local model not downloaded");
   assert.deepEqual([waiting.label, waiting.waiting, waiting.hasNote], ["Google (free)", true, true]);
   const fell = R.engineSummary({ active_label: "Google (free)", note: "DeepL has no API key yet.", pending_engine: null });
   assert.equal(fell.text, "Fallback · Google (free)");
   assert.equal(fell.waiting, false);
   const plain = R.engineSummary({ active_label: "Google (free)", pending_engine: null });
   assert.deepEqual([plain.text, plain.label, plain.waiting, plain.hasNote], ["Google (free)", "Google (free)", false, false]);
-  assert.doesNotMatch(plain.text, /Fallback|Waiting/);
+  assert.doesNotMatch(plain.text, /Fallback|Local model/);
 });
 
 test("报警摘要：开关、词表条数（1 用单数）、一条都没有时写明不会报警", () => {
-  assert.deepEqual(R.watchSummary(true, 53), { mode: "On", state: "53 terms", list: "53 terms", configured: true });
-  assert.deepEqual(R.watchSummary(false, 1), { mode: "Off", state: "1 term", list: "1 term", configured: true });
+  assert.deepEqual(R.watchSummary(true, 53), { mode: "On", tone: "on", state: "53 terms", list: "53 terms", configured: true });
+  assert.deepEqual(R.watchSummary(false, 1), { mode: "Off", tone: "", state: "1 term", list: "1 term", configured: true });
   assert.equal(R.watchSummary(false, 2).state, "2 terms");
   for (const enabled of [true, false]) {
     const empty = R.watchSummary(enabled, 0);
-    assert.equal(empty.state, "List empty");
+    assert.deepEqual([empty.tone, empty.mode, empty.state], ["fail", "No usable terms", "No alerts will show"]);
     assert.equal(english(empty.list), "No usable terms. No alerts will show.");
     assert.equal(empty.configured, false);
+    const early = R.watchSummary(enabled, null);      // 条数还没报上来：不说不会报警
+    assert.deepEqual([early.state, early.list], ["Checking…", "Checking…"]);
   }
 });
 

@@ -88,8 +88,9 @@ def test_falling_back_to_google_hangs_a_lasting_notice(monkeypatch, pl):
     assert new.name == "google" and pl.translator is new
     item = shown(pl)
     assert item is not None and item["level"] == "warn"
-    assert "发送给 Google" in item["text"]                        # 说清字幕开始发给 Google
-    assert "Captions are now sent to Google" in i18n.render(item["text"], i18n.EN)
+    # 主行就说清字幕开始发给 Google（不能只在详情里）
+    assert item["text"].split("\n")[0] == "DeepL 额度已用完，字幕将发送至 Google"
+    assert i18n.render(item["text"], i18n.EN).split("\n")[0] == "DeepL quota used up. Captions are sent to Google."
     notices = [m for m in pl.server.messages if m.get("type") == "notice"]
     assert len(notices) == 1 and notices[0]["text"] == item["text"]   # 文字就是那句 notice
     assert not KEY.startswith("session:")

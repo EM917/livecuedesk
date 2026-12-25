@@ -199,11 +199,21 @@ def test_the_comment_reviewer_sends_the_same_header_and_is_rebuilt_when_the_id_c
     zh, en = both(bad_note[0])
     assert zh == "这把 Claude 密钥没绑工作区，只用规则"
     assert en == "This Claude API key isn’t tied to a workspace. Rules only"
-    assert bad_note[2] == "怎么修"
-    fix_zh, fix_en = both(bad_note[1])
-    assert "wrkspc_" in fix_zh and "「字幕 > 翻译引擎」" in fix_zh and "Default" in fix_zh
-    assert "wrkspc_" in fix_en and "Captions > Translation Engine" in fix_en and not CJK.search(fix_en)
+    assert both(bad_note[1]) == ("仅规则 · 复核不可用", "Rules only · Review unavailable")
+    fix_zh, fix_en = both(i18n.L("\n", "\n").join(bad_note[2]))
+    assert fix_zh.split("\n") == [
+        "此 Claude 密钥未绑定工作区，Claude 复核未启用。选择以下任一方法：",
+        "• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「弹幕留意」。",
+        "• 在「字幕 > 翻译引擎」中选择 Claude，填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 Workspaces 页面。"]
+    assert fix_en.split("\n") == [
+        "This Claude API key isn’t tied to a workspace, so Claude review isn’t in use. Do one of these:",
+        "• In the Claude Console, create a key with a workspace selected (for example, Default), then enter it in "
+        "Comment Review.",
+        "• Choose Claude in Captions > Translation Engine and enter the workspace ID. It starts with wrkspc_ and is "
+        "on the Workspaces page in the Console."]
+    assert not CJK.search(fix_en)
     assert "key verified" in i18n.render(ok_note[0], EN)
+    assert both(ok_note[1]) == ("已开启 · Claude 复核", "On · Claude review") and ok_note[2] == []
     assert KEY not in json.dumps([zh, en, fix_zh, fix_en], ensure_ascii=False)
 
 
@@ -220,13 +230,20 @@ def test_the_selfcheck_row_says_what_anthropic_said_and_what_to_do(key_only):
     row, seen = serve(body)
     assert row["level"] == selfcheck.FAIL
     detail, detail_en = both(row["detail"])
-    fix, fix_en = both(row["fix"])
+    fix, fix_en = both(row["more"])
     assert detail == "这把 Claude 密钥没绑工作区，翻译用不了。"
     assert detail_en == "This Claude API key isn’t tied to a workspace, so it can’t translate."
-    assert fix == ("两个办法选一个：\n"
-                   "1. 去 Claude Console 新建一把选了工作区（比如 Default）的密钥，填进「字幕 > 翻译引擎」里。\n"
-                   "2. 把工作区 ID 填进「字幕 > 翻译引擎」里。ID 是 wrkspc_ 开头，在 Console 的 Workspaces 页面上。")
-    assert row["fix_label"] == "怎么修"
+    assert fix == ("此 Claude 密钥未绑定工作区，无法翻译。违禁词报警不受影响。选择以下任一方法：\n"
+                   "• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「字幕 > 翻译引擎」。\n"
+                   "• 在「字幕 > 翻译引擎」中填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 Workspaces 页面。")
+    assert fix_en == (
+        "This Claude API key isn’t tied to a workspace, so it can’t translate. Banned-term alerts still work. "
+        "Do one of these:\n"
+        "• In the Claude Console, create a key with a workspace selected (for example, Default), then enter it in "
+        "Captions > Translation Engine.\n"
+        "• Enter the workspace ID in Captions > Translation Engine. It starts with wrkspc_ and is on the Workspaces "
+        "page in the Console.")
+    assert both(row["state"]) == ("未绑定工作区", "No workspace") and "more_label" not in row
     assert not CJK.search(detail_en + fix_en)
     assert KEY not in json.dumps(row, ensure_ascii=False) + detail_en + fix_en
 
@@ -269,16 +286,20 @@ def test_the_banner_explains_it_on_the_first_400_and_the_audit_keeps_the_origina
     shown = [m["text"] for m in server.incidents(pipeline_mod.Pipeline.ENGINE_INCIDENT) if m["level"] != "clear"]
     assert len(shown) == 1
     zh, en = both(shown[0])
-    assert zh == ("Claude 返回 HTTP 400：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID。"
-                  "字幕先显示原文（违禁词报警不受影响）。点「停止」后，可以在 Claude Console 新建一把选了工作区"
-                  "（例如 Default）的密钥、在「字幕 > 翻译引擎」里重新填写；或者在「字幕 > 翻译引擎」里填上工作区 ID"
-                  "（wrkspc_ 开头，Console 的 Workspaces 页面上有）")
-    assert en == ("Claude returned HTTP 400: Anthropic says this API key isn’t scoped to a workspace, so requests "
-                  "need a workspace ID. Captions show the original text (banned-term alerts aren’t affected). "
-                  "After you click Stop, you can create a key with a workspace selected (for example, Default) in "
-                  "the Claude Console and enter it in Captions > Translation Engine, or enter the workspace ID in "
-                  "Captions > Translation Engine. It starts with wrkspc_ and is listed on the Workspaces page in "
-                  "the Console.")
+    assert zh == ("翻译引擎：密钥未绑定工作区 · 违禁词报警不受影响\n"
+                  "Anthropic 返回：密钥未绑定工作区（代码 400）。字幕显示原文。\n"
+                  "1. 点「停止」。\n"
+                  "2. 在 Claude Console 新建已选工作区（例如 Default）的密钥。\n"
+                  "3. 在「字幕 > 翻译引擎」中填写该密钥。\n"
+                  "也可直接填写工作区 ID：以 wrkspc_ 开头，见 Console 的 Workspaces 页面。")
+    assert en == ("Translation Engine: API key has no workspace · Banned-term alerts not affected\n"
+                  "Anthropic returned: the API key isn’t scoped to a workspace (code 400). Captions show the "
+                  "original text.\n"
+                  "1. Click Stop.\n"
+                  "2. In the Claude Console, create a key with a workspace selected (for example, Default).\n"
+                  "3. Enter the key in Captions > Translation Engine.\n"
+                  "Or enter the workspace ID there. It starts with wrkspc_ and is listed on the Workspaces page "
+                  "in the Console.")
     assert "This API key" not in zh and "This API key" not in en       # 接口原话不再照抄进横幅
     # 审计照旧写接口原话（证据），终端也是；两处都没有密钥
     ((args, kwargs),) = audit.calls
@@ -334,15 +355,13 @@ def test_retranslate_failures_use_the_paired_line_instead_of_the_original(key_on
         return strong
 
     strong, _ = serve(body)
-    redo = both(comment_redo.failure_text(strong, None, None, False, had=False))
-    caption = both(p._retranslate_failure_text(strong, None, None, False, True))
-    assert redo == ("没重译成：Claude Sonnet 5.5 没给译文（代码 400，Anthropic 返回：密钥未绑定工作区，"
-                    "需填写工作区 ID），还是显示原文",
-                    "Couldn’t retranslate: Claude Sonnet 5.5 returned no translation (code 400, Anthropic says "
-                    "this API key has no workspace, so a workspace ID is needed). Still showing "
-                    "the original text.")
-    assert caption[0].startswith("重译没有成功：Claude Sonnet 5.5 返回 HTTP 400（Anthropic 返回：密钥未绑定工作区")
-    assert caption[1].startswith("Couldn’t retranslate: Claude Sonnet 5.5 returned HTTP 400 (Anthropic says")
+    redo = both(comment_redo.failure_text(strong, None, None, False))
+    caption = both(p._retranslate_failure_text(strong, None, None, False))
+    assert redo == ("重译失败\nClaude Sonnet 5.5 返回代码 400（{}）。".format(T.WORKSPACE_MISSING_SAID),
+                    "Couldn’t retranslate\nClaude Sonnet 5.5 returned code 400 ({}).".format(
+                        T.WORKSPACE_MISSING_SAID.en))
+    assert "工作区" in redo[0] and "workspace ID" in redo[1]
+    assert caption == redo, "字幕重译和弹幕重译同一份字"
     assert not CJK.search(redo[1] + caption[1])
 
 

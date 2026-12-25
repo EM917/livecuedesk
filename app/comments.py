@@ -27,7 +27,7 @@ from collections import OrderedDict
 
 from . import comment_redo as redo
 from .glossary import for_target
-from .i18n import L
+from .i18n import L, with_detail
 from .translator import (MAX_LENGTH_RATIO, REPLY_RETRIES, CachedTranslator, ClaudeTranslator,
                          adds_a_sentence, begin_translate_call, engine_is_claude, is_chinese,
                          looks_fabricated, text_weight, translate_call_outcome)
@@ -52,12 +52,11 @@ _LEADING_NUM_RE = re.compile(r"^\s*\d+\s*[.。、)）:：]\s*")   # i18n: data
 #     而且接的可能是用户自己的本机服务，用量和能力都不知道。
 # 其它引擎下弹幕只显示原文，每场提示一次。
 COMMENT_ENGINES = ("hymt2", "gemma", "claude")
-REMOTE_ENGINE_HINT = L("当前翻译引擎不翻译弹幕（只有本地 Hy-MT2 1.8B、本地 TranslateGemma 和 Claude 会），弹幕只显示原文",
-                       "The current translation engine doesn’t translate comments. Only Local "
-                       "Hy-MT2 1.8B, Local TranslateGemma and Claude do, so comments show the "
-                       "original text.")
-LARGE_MODEL_HINT = L("弹幕不用本地 Hy-MT2 7B 翻译，只显示原文",
-                     "Comments aren’t translated with local Hy-MT2 7B. They show the original text.")
+ORIGINAL_ONLY_HINT = with_detail(
+    L("弹幕翻译：当前引擎不支持", "Comment translation: Not available with this engine"),
+    L("弹幕仅显示原文。", "Comments show the original text."),
+    L("支持弹幕翻译的引擎：本地 Hy-MT2 1.8B、本地 TranslateGemma、Claude。",
+      "Engines that translate comments: Local Hy-MT2 1.8B, Local TranslateGemma and Claude."))
 _NOT_YET = object()
 
 
@@ -67,11 +66,8 @@ def engine_allows_comments(translator):
 
 
 def original_only_hint(translator):
-    """弹幕只显示原文时对中控说的那句话。7B 是本地模型，不能和其它引擎一样说成
-    「不翻译弹幕的引擎」。"""
-    if getattr(translator, "name", None) == "hymt2-7b":
-        return LARGE_MODEL_HINT
-    return REMOTE_ENGINE_HINT
+    """弹幕只显示原文时对中控说的那句话。远程引擎和本地 7B 说的是同一件事，同一句。"""
+    return ORIGINAL_ONLY_HINT
 
 
 def _comment_claude():
@@ -857,24 +853,24 @@ class CommentTranslator:
         if cid.startswith(redo.DEMO_ID_PREFIX):
             # --demo 的虚构弹幕：从来没进过账本，不能当成「挤出了最近 200 条」来答
             self._redo_audit(audit, "demo")
-            await self._redo_refused(cid, redo.note_demo())
+            await self._redo_refused(cid, redo.note_demo(), "")
             return
         text = self._ledger.original(cid)
         if text is None:
             self._redo_audit(audit, "gone")
-            await self._redo_refused(cid, redo.note_gone())
+            await self._redo_refused(cid, redo.note_gone(), "warn")
             return
         had = self._ledger.has_translation(cid)
         translator = self._translator()
         # 铁律：只有 Claude 能翻弹幕重译。别的引擎（尤其是本地 7B）到这里就停，不去叫强模型
         if not engine_is_claude(translator):
             self._redo_audit(audit, "needs_claude", had)
-            await self._redo_refused(cid, redo.note_needs_claude(translator))
+            await self._redo_refused(cid, redo.note_needs_claude(translator), "warn")
             return
         engine = self._redo_engine_for(translator)
         if engine is None:
             self._redo_audit(audit, "no_key", had)
-            await self._redo_refused(cid, redo.note_no_key())
+            await self._redo_refused(cid, redo.note_no_key(), "warn")
             return
         refused = self._ledger.begin(cid)
         if refused is not None:
@@ -883,7 +879,7 @@ class CommentTranslator:
             if kind == "busy":
                 await self._redo_say(cid, redo.note_busy())          # 按钮已经是「重译中…」
             else:
-                await self._redo_refused(cid, redo.note_full(wait))
+                await self._redo_refused(cid, redo.note_full(wait), "warn")
             return
         model = getattr(engine, "model", None)
         t0 = time.monotonic()
@@ -896,7 +892,7 @@ class CommentTranslator:
             raise
         except Exception as exc:
             print("[警告] 弹幕重译出错: {}".format(exc))
-            out, why, code = None, redo.note_unknown(had), "exception"
+            out, why, code = None, redo.note_unknown(), "exception"
         finally:
             self._ledger.finish(cid)
         ms = (time.monotonic() - t0) * 1000.0
@@ -915,7 +911,7 @@ class CommentTranslator:
                                         "same": same, "text": redo.note_done(same)})
         else:
             self._redo_audit(audit, code, had, ms, model)
-            await self._redo_refused(cid, why)
+            await self._redo_refused(cid, why, "fail")
 
     def _redo_audit(self, audit, why, had=None, ms=None, model=None, same=None):
         """一次弹幕重译的结局写进本场审计（AuditLog.comment_redo）：只有代码、数字和布尔。先记再回话：
@@ -951,17 +947,18 @@ class CommentTranslator:
                 out, discarded = None, True
         if out:
             return out, None, None
-        return (None, redo.failure_text(engine, error_before, translate_call_outcome(), discarded, had),
+        return (None, redo.failure_text(engine, error_before, translate_call_outcome(), discarded),
                 code or "no_output")
 
     async def _redo_say(self, cid, text):
         """只说一句话，不动按钮的状态。"""
         await self._safe_broadcast({"type": "comment_redo", "id": cid, "text": text})
 
-    async def _redo_refused(self, cid, text):
-        """这次点击没有换出新译文：按钮标成失败，再在那条弹幕下面说明。"""
+    async def _redo_refused(self, cid, text, tone):
+        """这次点击没有换出新译文：按钮标成失败，再在那条弹幕下面说明。tone 是那行说明前面的圆点："warn" 黄
+        （现在不能重译）、"fail" 红（译了没成）、"" 灰（演示弹幕）。只管颜色。"""
         await self._safe_broadcast({"type": "comment_redo", "id": cid, "redo_state": "failed",
-                                    "text": text})
+                                    "text": text, "tone": tone})
 
     async def _translate_many(self, translator, texts, target, glossary):
         """一批几条：返回 [(译文或 None, 没译出来的原因代码或 None), ...]，顺序同 texts。"""

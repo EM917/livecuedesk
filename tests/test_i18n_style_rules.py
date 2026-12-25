@@ -205,8 +205,8 @@ def test_each_rule_catches_its_bad_samples_and_lets_the_good_ones_through():
 
 def test_an_exception_only_releases_the_one_check_it_names():
     # 登记的是（中文臂，哪一条检查）：pip 那句再塞个感叹号，照样报
-    zh = '在终端里执行："{}" -m pip install{} "{}"{}'
-    en = 'run this in Terminal: "{}" -m pip install{} "{}"{}'
+    zh = rules._PIP_LINE
+    en = rules._PIP_LINE
     py = lambda text: P.python_pairs("app/example.py", "x = L({!r}, {!r})\n".format(zh, text))   # noqa: E731
     assert style_violations(py(en), "R13"), "防空转：直引号本来就报"
     assert not _unexcused(py(en), "R13")

@@ -29,15 +29,15 @@ test("还没输入：禁用，写 Switch Streamer（与顶栏按钮同名）", (
 test("目标就是当前主播：禁用，说清已经在听这个人（大小写不敏感，写当前的原样）", () => {
   const st = S.armSwitch("BrisaFakePerson", "brisafakeperson", 1000);
   assert.deepEqual(S.switchButtonLabel(st, "BrisaFakePerson"),
-    { text: "Already Monitoring @BrisaFakePerson", disabled: true });
+    { text: "Monitoring @BrisaFakePerson", disabled: true });
 });
 
 test("武装：英文只写改听谁（@A 已在副标题里），有没有当前主播都一样", () => {
   const armed = S.armSwitch("demo_cosas01", "brisafakeperson", 1000);
   assert.deepEqual(S.switchButtonLabel(armed, "brisafakeperson"),
-    { text: "Click Again to Switch to @demo_cosas01", disabled: false });
+    { text: "Confirm Switch to @demo_cosas01", disabled: false });
   assert.deepEqual(S.switchButtonLabel(armed, ""),
-    { text: "Click Again to Switch to @demo_cosas01", disabled: false });
+    { text: "Confirm Switch to @demo_cosas01", disabled: false });
 });
 
 test("超时复位后：目标保留，可点，写 Switch to @B", () => {

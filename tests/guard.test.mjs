@@ -179,7 +179,7 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
 
 // 以前这里钉状态胶囊 #guard-state 的 label / title（常态只画「弹幕留意」、整句在 title）。胶囊已经不露出
 // （style.css `#guard-state { display: none !important; }`），label / title 只给藏着的胶囊用。看得见的是弹幕格标题行的状态字
-// #comment-head-state（app.js paintCommentHead / guardHeadText）：评论流连上、格子展开时写「评论流已连接 · 留意方式」——
+// #comment-head-state（app.js paintCommentHead）：评论流连上、格子展开时写「已连接 · 留意方式」——
 // 每个状态写 guard.js guardStateHead 的短句（没复核绝不显示成没问题）；title 是同一句，有原因的另起一行接着写。英文在 guard.en.test.mjs
 test("弹幕格标题行：每个状态写短句，关闭和所有 warn 都带着「弹幕留意」或「复核」，title 是同一句加原因", () => {
   // text：抽屉状态行、标题行用的短句
@@ -195,9 +195,9 @@ test("弹幕格标题行：每个状态写短句，关闭和所有 warn 都带�
     assert.equal(head.textContent, text, why);
     assert.equal(head.title, [text, ...detail].join("\n"), why);
   };
-  shows("评论流已连接 · 仅规则", "rules");
+  shows("已连接 · 仅规则", "rules");
   page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
-  shows("评论流已连接 · 规则 + Claude", "claude");
+  shows("已连接 · 规则 + Claude", "claude");
   // 不是常态的都说得出是弹幕留意、不是评论流：关闭、被环境变量关闭，以及每一个 warn
   const others = STATUS_CODES.filter((c) => c !== "rules" && c !== "claude");
   assert.ok(others.length >= 10 && others.includes("tripped") && others.includes("off"), others.join());
@@ -206,12 +206,12 @@ test("弹幕格标题行：每个状态写短句，关闭和所有 warn 都带�
     page.push({ type: "config", guard_state: st });
     const text = G.guardStateHead(st);
     assert.match(text, /弹幕留意|复核/, status);
-    shows("评论流已连接 · " + text, status, G.guardStateDetail(st));
+    shows("已连接 · " + text, status, G.guardStateDetail(st));
   }
   page.push({ type: "config", guard_state: { status: "env_off" } });
-  shows("评论流已连接 · 弹幕留意已关闭", "env_off", ["由环境变量 TLT_COMMENT_GUARD 关闭。"]);
+  shows("已连接 · 弹幕留意已关闭", "env_off", ["由环境变量 TLT_COMMENT_GUARD 关闭。"]);
   page.push({ type: "config", guard_state: { status: "off" } });
-  shows("评论流已连接 · 弹幕留意已关闭", "off");
+  shows("已连接 · 弹幕留意已关闭", "off");
   // 短词不带「仅规则」以外的标签词、因果词，也过第八条的中文臂
   for (const st of [STATE, { status: "claude", backend: "claude", enabled: true }]) {
     page.push({ type: "config", guard_state: st });
@@ -774,12 +774,13 @@ test("抽屉：redoOf 给了就画「重译」按钮和说明，点了回调 onR
   assert.equal(box.querySelector(".gev-redo"), null);
   G.guardRenderEvents(doc, box, { e1: ev }, {
     marked: {}, onRedo: (cid) => clicked.push(cid),
-    redoOf: (cid) => ({ text: "重译", title: "用更强的模型重新翻译这条弹幕", disabled: false, note: "弹幕重译没有成功" }) });
+    redoOf: (cid) => ({ text: "重译", title: "用更强的模型重新翻译这条弹幕", disabled: false, note: "重译失败", noteTitle: "未收到译文。" }) });
   const btn = box.querySelector(".gev-redo");
   assert.equal(btn.textContent, "重译");
   btn.click();
   assert.deepEqual(clicked, ["c9"]);
-  assert.equal(box.querySelector(".gev-redo-note").textContent, "弹幕重译没有成功");
+  assert.equal(box.querySelector(".gev-redo-note").textContent, "重译失败");
+  assert.equal(box.querySelector(".gev-redo-note").title, "未收到译文。");
 });
 
 // ---- 接线：重连不算「已看」（专家审查 F2）---------------------------------------------------------

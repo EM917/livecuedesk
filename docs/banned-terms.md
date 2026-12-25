@@ -19,8 +19,9 @@ match**; the choice is remembered for the next session.
   to the audit log (tagged `suppressed: "alerts_off"`); nothing pops up and no
   strong-model re-translation is spent.
 - With it on, an exact match adds a red line at the top of the window, which
-  stays until you click Mark as Read. Every match also stays in the Banned-Term
-  Alerts panel until you click Clear Alerts in its ⋯ menu. During a session,
+  stays until you click Mark as Read. Every match is also listed in the
+  Banned-Term Alerts panel, which keeps the latest 50 until you click Clear
+  Alerts in its ⋯ menu. During a session,
   Alerts in the top bar is green while there are no alerts, red after an exact
   match, and yellow after a variant match with no exact one. It is also red if
   no term in the list is usable. The window title counts unseen alerts while the

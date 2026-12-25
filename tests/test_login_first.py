@@ -735,9 +735,10 @@ def test_no_readable_login_raises_a_persistent_incident_and_monitoring_still_sta
     assert first_line == "无法读取 Safari 登录信息"
     assert "没有读到浏览器里的 TikTok 登录" not in text
     assert "Chrome" not in text and world.reads() == ["safari"]     # 这一步只读 Safari；Chrome 这次没被读
-    assert text.split("\n")[1] == "需要登录的直播间可能无法连接，其他直播间不受影响。"
+    assert text.split("\n")[1:3] == ["此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。",
+                                     "需要登录的直播间可能无法连接，其他直播间不受影响。"]
     # Safari 读不了，叫人去登录是白忙。wire 把平台定成 macOS：那几步按按钮写（「在访达中显示」等）
-    assert bl.fda_steps(buttons=True) in text and "中登录 TikTok" not in text
+    assert bl.fda_steps(buttons=True, scope=False) in text and "中登录 TikTok" not in text
     assert banner["fda"] == bl.fda_button_lines()
     assert "自检" not in text and "浏览器登录" not in text            # 那一行可能不带步骤，直播中也看不见
     assert not any(word in text for word in GUESSED_LABELS)
@@ -757,7 +758,7 @@ def test_no_readable_login_raises_a_persistent_incident_and_monitoring_still_sta
 
 
 @pytest.mark.parametrize("observed,must_have,must_not_have", [
-    ({"safari": "blocked_by_system"}, ["无法读取 Safari 登录信息", bl.fda_steps()],
+    ({"safari": "blocked_by_system"}, ["无法读取 Safari 登录信息\n" + bl.FDA_SCOPE + "\n", bl.fda_steps(scope=False)],
      [bl.KEYCHAIN_STEPS, "中登录 TikTok"]),
     ({"safari": "not_logged_in"}, ["Safari 中未找到 TikTok 登录", "在 Safari 中登录 TikTok 后重试。"], ["完全磁盘访问权限"]),
     ({"safari": "no_browser_data", "chrome": "keychain_wait"},
@@ -793,11 +794,15 @@ def test_the_notice_says_which_browser_later_steps_borrowed(monkeypatch, tmp_pat
     banner = server.config["incidents"][INCIDENT]
     text = banner["text"]
     lines = text.split("\n")
-    assert lines[:3] == ["无法读取 Safari 登录信息", "需要登录的直播间可能无法连接，其他直播间不受影响。",
+    assert lines[:4] == ["无法读取 Safari 登录信息",
+                         "此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。",
+                         "需要登录的直播间可能无法连接，其他直播间不受影响。",
                          "本次使用了 Chrome 中的 TikTok 登录信息。"], lines
     assert "没有读到浏览器里的 TikTok 登录" not in text and "中登录 TikTok" not in text
     en = i18n.render(text, i18n.EN)
     assert en.startswith("Can’t read Safari sign-in\n"
+                         "This access applies to Python, so other scripts it runs can also read protected data. "
+                         "Turn it off when no longer needed.\n"
                          "Streams that need a sign-in may not connect. Other streams work as usual.\n"
                          "This time, the TikTok sign-in from Chrome was used.\n"), en
     assert "didn’t find a TikTok sign-in in your browsers" not in en

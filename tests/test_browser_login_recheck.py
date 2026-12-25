@@ -155,12 +155,13 @@ def test_still_refused_then_readable_with_a_sign_in(monkeypatch, tmp_path, capsy
 def test_the_row_carries_the_button_only_with_the_fda_steps():
     blocked = selfcheck._browser_login_row({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN})
     assert blocked["level"] == selfcheck.WARN and blocked["recheck"] is True
-    assert bl.fda_steps() in blocked["more"]
+    assert blocked["more"].startswith(bl.FDA_SCOPE + "\n") and bl.fda_steps(scope=False) in blocked["more"]
     # 别的浏览器读到了登录、登录优先那一步要读的 Safari 却被系统拒绝读取（login-5，用户 2026-10-29 选 A）：同样是
     # 「提醒」，带那几步和按钮
     refused = selfcheck._browser_login_row({"safari": bl.BLOCKED, "chrome": bl.OK})
     assert refused["level"] == selfcheck.WARN and refused["recheck"] is True
-    assert refused["more"].endswith("仅影响需要登录才能观看的直播间。\n" + bl.fda_steps())
+    assert refused["more"].startswith(bl.FDA_SCOPE + "\n")
+    assert refused["more"].endswith("仅影响需要登录才能观看的直播间。\n" + bl.fda_steps(scope=False))
     # 那一步读到了登录（Chrome 被拒不相干）、读得到没登录、什么都没找到：不带按钮
     assert "recheck" not in selfcheck._browser_login_row({"safari": bl.OK, "chrome": bl.BLOCKED})
     assert "recheck" not in selfcheck._browser_login_row({"safari": bl.NOT_LOGGED_IN})

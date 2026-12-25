@@ -1013,7 +1013,9 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
         # 看不出登没登录：叫人去看一下。只加在这一行，不进 steps_list
         more.append(L("打开 {}，确认已登录 TikTok。", "Open {} and check that you’re signed in to TikTok.").format(
             names(b for b, c in observed.items() if c == bl.READABLE)))
-    more += bl.steps_list(observed, buttons=buttons and blocked, sign_in=_SIGN_IN)
+    more += bl.steps_list(observed, buttons=buttons and blocked, sign_in=_SIGN_IN, scope=False)
+    if blocked:
+        more.insert(0, bl.FDA_SCOPE)        # 详情第一行：点按钮之前先看到权限的范围
     # 状态词只取一个，先说没读成的，再说没登录的；只用来选字，等级和步骤不看它
     if blocked:
         state = L("未授权", "No access")

@@ -268,9 +268,10 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     assert blocked["detail"] == ("Can’t read Chrome. macOS hasn’t given the app access. Safari: no TikTok sign-in "
                                  "found. Only streams that need a sign-in use this."), blocked
     assert (blocked["state"], blocked["more_label"]) == ("No access", "Allow")
-    assert blocked["more"].startswith("Chrome: no access; Safari: no TikTok sign-in found\n"
-                                     "This only affects streams that need a sign-in.\nThis access applies to Python, so other scripts it runs can also read "
-                                     "protected data. Turn it off when no longer needed.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & "
+    assert blocked["more"].startswith("This access applies to Python, so other scripts it runs can also read "
+                                     "protected data. Turn it off when no longer needed.\n"
+                                     "Chrome: no access; Safari: no TikTok sign-in found\n"
+                                     "This only affects streams that need a sign-in.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & "
                                      "Security > Full Disk Access.\n")
     assert "“{}”".format(FDA_PATH) in blocked["more"]
     assert blocked["more"].endswith("\nSign in to TikTok in Safari or Chrome.")

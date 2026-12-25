@@ -414,7 +414,7 @@ def quit_step(terminal=None):
 # 2026-10-29 新 Mac 上，用户照着黄条的文字做不下来：是我们替他执行了
 #   open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 #   open -R <解释器的真实路径>
-# 他把访达里选中的那个文件拖进列表才成功。这几个按钮做的就是这两条命令（从终端启动时再加一条选中「终端」），
+# 他把访达里选中的那个文件拖进列表才成功。这几个按钮做的就是这两条命令（从终端启动时再加一条显示「终端」），
 # 只打开系统界面，程序绝不自己改系统设置。页面发来的指令只有类型（app/pipeline.py _open_fda），argv 全在这里写死，
 # 不收页面传来的任何路径或参数。只在 macOS 上有（fda_buttons_here）。
 FDA_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
@@ -473,7 +473,13 @@ def fda_button_lines(targets=None, terminal=None):
     return _fda_lines(targets, terminal, True)[1]
 
 
-def fda_steps(targets=None, terminal=None, buttons=False):
+# 权限范围那一句。详情层里写在最前面：点按钮之前先看到
+FDA_SCOPE = L("此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。",
+              "This access applies to Python, so other scripts it runs can also read protected data. Turn it "
+              "off when no longer needed.")
+
+
+def fda_steps(targets=None, terminal=None, buttons=False, scope=True):
     """系统拒绝读取时能照做的几步，一行一件事：权限范围、编号的三步、一行补充（不带按钮时三步前面多一行
     「为 Python 打开…」）。界面上都收在详情层里。
 
@@ -494,12 +500,16 @@ def fda_steps(targets=None, terminal=None, buttons=False):
     buttons=True（持续提示和自检「浏览器登录」那一行，页面在 macOS 上画按钮，见 fda_button_lines）：第 1 步后面跟着
     「打开系统设置」，第 2 步叫人点「在访达中显示」、把选中的文件拖进列表（2026-10-29 用户就是这样做成的），从终端启动时
     「终端」那一句单独一行、叫人点「在访达中显示终端」。⌘⇧G 手动粘贴挪进 README / docs/faq 当备用，按钮打开失败时那一句
-    notice 里也给（fda_open_failed）。buttons=False（解析失败的横幅，那里没有按钮）照旧是 ⌘⇧G 的写法。"""
-    return L("\n", "\n").join(_fda_lines(targets, terminal, buttons)[0])
+    notice 里也给（fda_open_failed）。buttons=False（解析失败的横幅，那里没有按钮）照旧是 ⌘⇧G 的写法。
+
+    scope=False：不带权限范围那一句。自检那一行和顶上的提示在步骤前面还有别的行，它们自己把 FDA_SCOPE 放到
+    详情第一行；解析失败那段话（代码 4003110）照旧跟在浏览器登录情况后面，用默认的 True。"""
+    lines = _fda_lines(targets, terminal, buttons)[0]
+    return L("\n", "\n").join(([FDA_SCOPE] if scope else []) + lines)
 
 
 def _fda_lines(targets, terminal, buttons):
-    """(fda_steps 的各行, {按钮: 它跟在后面的那一行})。不带按钮时第二项是空的。"""
+    """(fda_steps 的各行（不含权限范围那一句）, {按钮: 它跟在后面的那一行})。不带按钮时第二项是空的。"""
     targets = fda_targets() if targets is None else list(targets)
     terminal = started_from_terminal() if terminal is None else terminal
     names = L("、", ", ").join(os.path.basename(t) for t in targets)
@@ -508,10 +518,7 @@ def _fda_lines(targets, terminal, buttons):
     named = L("在列表中显示为 {}。", "In the list it’s called {}.").format(names)
     open_page = L("1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。",
                   "1. Open System Settings > Privacy & Security > Full Disk Access.")
-    lines = [L("此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。",
-               "This access applies to Python, so other scripts it runs can also read protected data. Turn it "
-               "off when no longer needed.")]
-    anchors = {}
+    lines, anchors = [], {}
     if buttons:
         anchors["settings"] = open_page
         anchors["python"] = L("2. 点「{}」，将选中的 Python 文件拖入列表，并打开开关{}。",
@@ -608,14 +615,14 @@ def observed_text(login, ui=False):
                              for b, c in (login or {}).items())
 
 
-def steps_list(login, buttons=False, sign_in=LOGIN_STEPS):
-    """和这些观察对应的、能照做的步骤，一项一件事（可能不止一项，一项里可能分了行）。buttons 原样交给 fda_steps
+def steps_list(login, buttons=False, sign_in=LOGIN_STEPS, scope=True):
+    """和这些观察对应的、能照做的步骤，一项一件事（可能不止一项，一项里可能分了行）。buttons、scope 原样交给 fda_steps
     （自检那一行在 macOS 上画按钮时为真）；sign_in 是「去登录」那一步的说法（自检那一行没有「重试」可点）。"""
     login = login or {}
     codes = set(login.values())
     steps = []
     if BLOCKED in codes:
-        steps.append(fda_steps(buttons=buttons))
+        steps.append(fda_steps(buttons=buttons, scope=scope))
     if codes & {NOT_LOGGED_IN, NO_TIKTOK, NO_DATA}:
         steps.append(sign_in)
     if CANNOT_DECRYPT in codes:
@@ -650,7 +657,7 @@ def no_login_notice(login, seen=None, buttons=False):
     解析里各层的观察合在一起（pipeline._login_seen），只用来照实补一句「这次用了 Chrome 里的登录」。
 
     第一行是主行（页面上一直露着），换行后都是详情（web/app.js foldIncident 收在按钮后面，手机同看只收第一行）。
-    系统拒绝读取时：主行只说读不到哪个浏览器，详情依次是影响、别的浏览器读到了登录（有才有）、授权那几步。别的几种：
+    系统拒绝读取时：主行只说读不到哪个浏览器，详情依次是权限范围、影响、别的浏览器读到了登录（有才有）、授权那几步。别的几种：
     第一种观察做主行，它能做的一步、其余观察（各带自己能做的一步）、别的浏览器读到了登录（有才有）、影响都在详情里。
     不指向自检那一行：步骤就在这条提示里。
 
@@ -662,10 +669,10 @@ def no_login_notice(login, seen=None, buttons=False):
     if BLOCKED in codes:
         lines = [L("无法读取 {} 登录信息", "Can’t read {} sign-in").format(
                      L("、", ", ").join(label(b) for b, c in login.items() if c == BLOCKED)),
-                 _NO_LOGIN_IMPACT]
+                 FDA_SCOPE, _NO_LOGIN_IMPACT]
         if borrowed:
             lines.append(borrowed)
-        lines.append(fda_steps(buttons=buttons))
+        lines.append(fda_steps(buttons=buttons, scope=False))
         if KEYCHAIN_WAIT in codes:
             lines.append(KEYCHAIN_STEPS)
         return L("\n", "\n").join(lines)

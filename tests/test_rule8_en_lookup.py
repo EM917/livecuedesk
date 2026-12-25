@@ -411,7 +411,7 @@ def test_steps_and_the_no_login_notice_in_english(monkeypatch, login):
         lines = notice.split("\n")
         blocked = ", ".join(bl.label(b) for b, c in login.items() if c == bl.BLOCKED)
         assert lines[0] == "Can’t read {} sign-in".format(blocked), lines
-        assert lines[1] == impact
+        assert lines[1:3] == [en(bl.FDA_SCOPE), impact]
 
 
 # ---- comment_source：面板上每一种状态说明 ---------------------------------------------------

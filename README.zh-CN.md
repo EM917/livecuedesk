@@ -38,7 +38,7 @@ LiveCueDesk 是看 TikTok 外语直播用的桌面程序。贴上直播间地址
 需要 macOS 12.3 以上或 Windows，约 6 GB 可用空间。闪购另有要求，见[闪购](#闪购)。
 
 1. 在[最新发布](https://github.com/EM917/livecuedesk/releases/latest)里下载 `Source code (zip)` 并解压。
-2. 安装 [Python](https://www.python.org/downloads/) 3.10 或更新的版本。
+2. 安装 [Python](https://www.python.org/downloads/) 3.10 或更高版本。
 3. 安装 [Ollama](https://ollama.com/download) 并打开一次。不装的话，程序改用 Google 翻译，字幕文本会发送给 Google。
 4. 启动程序。macOS 双击 `LiveCueDesk.app`；Windows 双击 `Start.bat`。
 5. 贴上直播间地址或 `@用户名`，点「开始翻译」。

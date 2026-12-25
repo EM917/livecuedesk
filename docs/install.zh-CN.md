@@ -4,10 +4,10 @@
 
 ## 安装步骤
 
-需要 macOS 12.3 或更新的系统，或者 Windows，另外留出约 6 GB 的磁盘空间。第一次启动要从 PyPI、Hugging Face 和 GitHub 下载组件和模型。公司网络连不上这几个网站，就装不下去。闪购部分还要别的东西，见[要准备什么](flash-sale-guide.zh-CN.md#2-要准备什么)。
+需要 macOS 12.3 或更高版本，或者 Windows，另外留出约 6 GB 的磁盘空间。第一次启动要从 PyPI、Hugging Face 和 GitHub 下载组件和模型。公司网络连不上这几个网站，就装不下去。闪购部分还要别的东西，见[要准备什么](flash-sale-guide.zh-CN.md#2-要准备什么)。
 
 1. 打开[最新 Release](https://github.com/EM917/livecuedesk/releases/latest)，在 Assets 里下载 `Source code (zip)`，解压到任意位置。
-2. 从 [python.org](https://www.python.org/downloads/) 装 Python 3.10 或更新的版本，安装选项保持默认。找不到 Python 3.10 或更新的版本时，启动程序会打开下载页。
+2. 从 [python.org](https://www.python.org/downloads/) 装 Python 3.10 或更高版本，安装选项保持默认。找不到 Python 3.10 或更高版本时，启动程序会打开下载页。
 3. 装 [Ollama](https://ollama.com/download)（免费的，在你电脑上运行模型的软件），装完打开一次。Windows 上安装包约 1.5 GB，需要管理员权限。程序启动后会让 Ollama 下载翻译模型 Hy-MT2 1.8B（约 1 GB）。不装 Ollama 也能用，翻译会改走 Google 的免费接口，字幕文本会发给 Google。
 4. 启动程序。
    - macOS：双击 `LiveCueDesk.app`，别把它拖出所在的文件夹。如果提示打不开，到「系统设置 → 隐私与安全性」点「仍要打开」；macOS 14 及更早的系统，改成右键点程序，选「打开」。`Start.command` 是另一种启动方式，会在「终端」窗口里启动。双击后提示「无法读取程序文件夹」时，照对话框里的几步做，或者改用 `Start.command`。见[常见问题](faq.zh-CN.md#zh-folder-permission)。

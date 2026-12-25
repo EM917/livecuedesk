@@ -269,7 +269,7 @@ Claude Sonnet 5.5，否则是最强的本地模型）；这个按钮按手机做
 下面只有一个按钮「回到主窗口」，点了把主窗口提到最前；Mac 上程序不在前台时，Dock 图标还会跳一下。只有程序在自己的窗口里运行时才有「浮窗」按钮，加了 `--browser` 就没有。
 （在浏览器里打开一个正在运行的应用窗口的地址，会看到这个按钮，点它会在应用里打开浮窗。）
 
-<a id="zh-viewer-comments"></a>**观众弹幕。** 评论由程序自己通过 TikTokLive 获取，这需要 Python 3.10 或更新版本；
+<a id="zh-viewer-comments"></a>**观众弹幕。** 评论由程序自己通过 TikTokLive 获取，这需要 Python 3.10 或更高版本；
 没装的话，程序启动时、或者开播要用弹幕时会自动装上（[做法说明](fault-tolerance.zh-CN.md#保住直播流)）。
 一般免登录，TikTok 要求登录时会借用浏览器里的 TikTok 登录态重试一次。
 弹幕只在当前翻译引擎是本地模型（Hy-MT2 1.8B 或 TranslateGemma）或 Claude 时

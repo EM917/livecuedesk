@@ -95,7 +95,7 @@ Approvals are recorded under the TikTok account signed in at the time. They expi
 | Approvals | One row: all approved, or how many are not, with **Approve All**. **Details** holds the full list and **Clear Approvals**. |
 | Restart Settings | **Flash Sale Values** with **Edit** (section 7); **Cut-Off Time**; **Skip First Products** (default 2, 0–10); **Prioritize Stopped Products** (on by default); **Check Method**: **Scroll** (default) or **Jump**. |
 | Set Rounds Automatically | Switch, off by default; **Select All** / **Deselect All** for those products. |
-| Log | Recent actions and, for anything not done, why. |
+| Log | Collapsed by default, showing the latest line. Open it for recent actions and, for anything not done, why. |
 
 ## 7. Flash Sale Values
 

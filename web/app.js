@@ -3721,7 +3721,7 @@
     };
   }
 
-  // 一条弹幕的译文或重译状态变了：抽屉开着、而且「最近需要留意」里有这一条，就重画
+  // 一条弹幕的译文或重译状态变了：抽屉开着、而且「最近」里有这一条，就重画
   function guardCommentChanged(cid) {
     if (guardDrawerShows(cid)) drawGuardDrawer();
   }

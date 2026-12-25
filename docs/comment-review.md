@@ -1,6 +1,6 @@
 # Comment Review
 
-*Moved from the README (Comment Review). The text is unchanged except for relative links and heading levels.*
+*Moved from the README (Comment Review) and kept up to date here since.*
 
 When a viewer insults the streamer, calls the products fake or a scam, calls for reports, floods the chat, or
 pulls people somewhere else, the app marks that comment in the Comments panel and adds a line at the top of the
@@ -88,10 +88,11 @@ loaded during a session.
   automatically, and an amber caused by an unconfirmed entry only gets the model's opinion and is never promoted. The
   interface shows the category name and a snippet cut from the original comment; sentences the model wrote itself
   never appear.
-- **Only that one comment leaves your computer**, plus the same viewer's previous comment from within 2 minutes.
+- **The review sends only that one comment**, plus the same viewer's previous comment from within 2 minutes.
   Phone numbers, strings of 7 or more digits, links, email addresses and `@handles` are masked first, and the text is
   cut to 280 characters. Nicknames, account ids, the streamer's name, timestamps and captions are never sent. With
-  Rules only selected, nothing is sent at all.
+  Rules only selected, the review sends nothing. If the translation engine is Claude, comments are also sent to
+  Anthropic for translation, as written, with nothing masked.
 - **Cost.** Billed by Anthropic API usage, separate from a Claude subscription. One call (a batch of up to 8 comments)
   cost about $0.0004 in a small smoke test of 4 calls. The app makes at most 10 calls a minute and 600 per session, so
   a session costs about $0.25 at the very most. At the current pace of the stream the estimate is 1 to 20 calls an

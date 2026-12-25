@@ -350,7 +350,7 @@ when the window is narrower than 860 px) and click **Start Sharing** in the pane
 opens. The first time, macOS may ask to allow incoming network connections, or
 Windows Firewall may ask for access; choose Allow. A phone on the same Wi-Fi as this computer can
 scan the QR code or type in the address shown in the panel, and can only view
-captions and alerts — it cannot control the app in any way (no start/stop,
+captions, comments and alerts — it cannot control the app in any way (no start/stop,
 engine switch, or settings changes). Each phone page is in that phone's own
 language, with a toggle at the bottom. Up to 12 phones can watch at once.
 Phone Viewing is off every time the app starts; click **Start Sharing** each
@@ -359,7 +359,7 @@ window at least 1,200 px wide by "On", or "N watching" once someone is watching.
 The panel keeps a line at the top, "May be visible on this Wi-Fi. Stop sharing
 when away." (it cannot be closed; it goes away when you stop sharing). The access key in the link does not change on
 restart. The link contains an access key and should be treated like a password: whoever
-has it can see captions and alerts. When a phone opens the link, the page saves
+has it can see captions, comments and alerts. When a phone opens the link, the page saves
 the access key in that phone's browser and then removes it from the address bar;
 reloading or reopening the page on that phone uses the saved access key. Whether the
 browser's own history still keeps the address as scanned, access key included, has not
@@ -532,7 +532,7 @@ initial installation requires about 6 GB and access to PyPI, Hugging Face,
 ollama.com and GitHub; see "Disk Space" for the breakdown. Corporate security policies
 frequently block these.
 
-*The entries below moved from the README when it was shortened: from "When something goes wrong", "Privacy", "Limits", "Screenshots" and "Credits and license". The text is unchanged except for relative links.*
+*The entries below moved from the README when it was shortened: from "When something goes wrong", "Privacy", "Limits", "Screenshots" and "Credits and license". They are kept up to date here.*
 
 <a id="update-now"></a>**Update does not start or finish.** The message says what went wrong. In most cases, opening Details shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If it says "Not updated. Flash Sale Helper is running.", quit the dedicated Chrome with ⌘Q, wait about 15 seconds, then click Update again.
 
@@ -553,7 +553,7 @@ Speech recognition runs on your computer. Some features send text to other servi
 
 Caption records and recognition audio clips are saved on your computer, and the app does not upload the files.
 
-Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
+Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, comments and alerts, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
 
 The flash-sale module works only in its own Chrome window, on your seller account, and its files stay on this Mac (see [What stays on your computer](flash-sale-guide.md#what-stays-on-your-computer)). LiveCueDesk reads the module's state and product titles from it on this computer; product titles are not sent to phones and are not printed in the terminal.
 

@@ -78,7 +78,7 @@ Choose the engine in Captions → Translation Engine on the home page. API keys 
 
 ## Phone Viewing
 
-Up to 12 phones can follow the captions and alerts. Each phone joins the same Wi-Fi as the computer and scans a QR code.
+Up to 12 phones can follow the captions, comments and alerts. Each phone joins the same Wi-Fi as the computer and scans a QR code.
 
 A phone can watch and ask for one line to be retranslated. It cannot start, stop or change anything. The link contains an access key, so treat it like a password. New Link disconnects every phone.
 

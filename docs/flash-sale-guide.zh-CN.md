@@ -39,7 +39,7 @@ LiveCueDesk 的闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的�
 1. 在 LiveCueDesk 里点「闪购」，再点「打开闪购助手」。
 2. 会打开一个单独的 Chrome 窗口。它有自己的登录，和你平常用的 Chrome 分开，要在这里登录 TikTok Shop。登录会记住。
 3. 它先打开 Partner Center，右下角有一张引导卡片。找到这场直播的达人，点 Enter LIVE Manager，再打开 **Buy now** 标签。
-4. 右下角出现面板（「闪购自动续开」）就好了。
+4. 右下角出现面板（「闪购」）就好了。
 
 想下次先打开别的页面：在那个页面的引导卡片上点「设为启动页」。
 
@@ -70,7 +70,7 @@ LiveCueDesk 的闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的�
 - 按现在这组「闪购参数」的数字去设（数字改了要重新批准）；
 - 设置时、点 Start 后平台弹出的确认框（每一种批一次）；
 - 替你点 "ready to start" 卡片上的 Start；
-- 打开自动发以后的每一批 Giveaway；
+- 打开「自动发布」以后的每一批 Giveaway；
 - 打开「自动设置轮次」以后，给这些商品设上。
 
 运行中遇到没批准的事，面板顶上会出现一个问题框，写着要批准什么，带「批准」「不批准」两个按钮，同时响警报，系统通知写「待批准」。你回答之前只有那一件在等。点了「不批准」：数字或弹窗那两种会暂停（处理好以后点「▶ 继续」）；"ready to start" 那种这次运行里不再替你点；Giveaway 那种会关掉「自动发布」；没设轮次那种会关掉那个开关。
@@ -156,7 +156,7 @@ LiveCueDesk 自己从不打开 TikTok 的卖家页面。它只把后台程序拉
 
 ### 登录和第一个页面
 
-窗口先打开 TikTok Shop 的 Partner Center（美国站的地址）。自己找到这场直播的达人，点 Enter LIVE Manager，再打开 Buy now 标签。右下角会出现一个小面板，标题是「闪购自动续开」（面板是英文时叫 Auto-restart）。面板一开始跟着这台 Mac 的语言，标题栏上的「中文 / EN」可以切换。
+窗口先打开 TikTok Shop 的 Partner Center（美国站的地址）。自己找到这场直播的达人，点 Enter LIVE Manager，再打开 Buy now 标签。右下角会出现一个小面板，标题是「闪购」（面板是英文时叫 Auto-Restart）。面板一开始跟着这台 Mac 的语言，标题栏上的「中文 / EN」可以切换。
 
 只能用一个登录。从 LiveCueDesk 打开时，它一直用同一个专用 Chrome 登录，没有选账号的框。（在几个登录之间选，只有单独的 Flash Sale Helper 程序里才有；这个仓库不带打好的那个程序。）
 

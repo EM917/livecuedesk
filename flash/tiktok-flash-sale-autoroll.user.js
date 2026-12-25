@@ -604,7 +604,7 @@
     // part-4.mjs
     ["🔎 搜索框里有「(光标在里面)」(不是脚本输入的),先不搜,也不动它", "🔎 The cursor is in the search box (not put there by the script); not searching, and leaving it alone"],
     // L3247 part-4.mjs, part-6.mjs
-    ["闪购", "Auto-restart"],
+    ["闪购", "Auto-Restart"],
     // L3276 part-5.mjs
     ["▶ 已批准自动点 \"ready to start\" 的 Start,接着自动点", "▶ Approved auto-clicking Start on \"ready to start\" cards; auto-clicking again"],
     // L3300 part-5.mjs

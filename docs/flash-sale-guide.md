@@ -39,7 +39,7 @@ To find stopped products it scrolls the Buy now list one screen at a time, and w
 1. In LiveCueDesk, click **Flash Sale**, then **Open Flash Sale Helper**.
 2. A separate Chrome window opens. It keeps its own sign-in, apart from your normal Chrome, so sign in to TikTok Shop there. The sign-in is remembered.
 3. It opens Partner Center first, with a guide card at the bottom right. Find the stream's creator and click Enter LIVE Manager, then open the **Buy now** tab.
-4. When the panel (**Auto-restart**) appears at the bottom right, you are set.
+4. When the panel (**Auto-Restart**) appears at the bottom right, you are set.
 
 To open a different page first next time, click **Set as Start Page** on the guide card on that page.
 
@@ -109,7 +109,7 @@ Used each time a sale is set up again:
 | Time per round | 10 min | 1–20 min |
 | Time between rounds | 30 s | 30–3600 s |
 
-All rounds is filled in as the smaller of this value and the stock the setup window shows for that variant, so 999 means "as much as the window allows". Click **Edit** to change the values, then **Use for Now** (this tab only), **Save as Default**, or the reset button. New values need a new approval before they are first used.
+All rounds is filled in as the smaller of this value and the stock the setup window shows for that variant, so 999 means "as much as the window allows". Click **Edit** to change the values, then **Use for Now** (this tab only), **Save as Default**, or **Reset**. New values need a new approval before they are first used.
 
 <a id="troubleshooting"></a>
 
@@ -156,7 +156,7 @@ LiveCueDesk itself never opens TikTok's seller pages. It only starts the backgro
 
 ### Sign-in and the first page
 
-The window opens TikTok Shop Partner Center first (the US address). Click Enter LIVE Manager for the stream's creator yourself, then open the Buy now tab. A small panel titled **Auto-restart** (闪购自动续开 when the panel is in Chinese) appears at the bottom right. The panel follows your Mac's language at first; 中文 / EN on its title bar switches it.
+The window opens TikTok Shop Partner Center first (the US address). Click Enter LIVE Manager for the stream's creator yourself, then open the Buy now tab. A small panel titled **Auto-Restart** (闪购 when the panel is in Chinese) appears at the bottom right. The panel follows your Mac's language at first; 中文 / EN on its title bar switches it.
 
 There is one sign-in only. Opened from LiveCueDesk, the module always uses the same dedicated Chrome sign-in; there is no account picker. (Choosing between several sign-ins is only possible from the separate Flash Sale Helper app; this repository does not include that app ready-built.)
 

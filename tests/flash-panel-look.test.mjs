@@ -297,7 +297,7 @@ test("英文表 C9–C18：按钮、标题、设置行名是 Title Case，弯撇
   // 12-24 换了名称的几处(上面的旧名留着,日志里还在用)
   Object.assign(want, { "加载全部": "Load All", "闪购参数": "Flash Sale Values", "存为默认": "Save as Default", "自动发布": "Auto-Publish", "自动发布 Giveaway": "Auto-Publish Giveaways", "详情:续开设置": "Details: Restart Settings" });
   for (const [zh, en] of Object.entries(want)) assert.equal(toEn(zh), en, zh);
-  assert.equal(toEn("闪购"), "Auto-restart", "面板标题照旧");
+  assert.equal(toEn("闪购"), "Auto-Restart", "面板标题和提示条里的行名同一种大小写");
   assert.ok(fnBody("renderApprovals").includes("zhEn('全部批准', 'Approve All')"));
   // 引用按钮名的整句跟着改（合并单 2c：和按钮上的字大小写一致）
   assert.equal(toEn("列表还没读到:点「读取列表」,或者自己打开一次 Giveaway 面板"), 'List not read yet: click "Read List" or open the Giveaway panel once yourself');

@@ -423,7 +423,8 @@
   }
   // 冒号前那段（没有冒号就是第一句）包成 <b class="cond-title">：字符串本身不拆、不改，只把画出来的第一段文字分两截
   // （web/conditions.js splitTitle）。出问题、要留意的标题用状态色，普通提示的不上色；
-  // 持续提示和状态横幅的标题照样分出来，但不加粗也不上色，级别只看左边的灯（style.css）
+  // 持续提示、状态横幅、识别延迟、更新、迁移、弹幕留意的标题照样分出来，但不加粗也不上色，级别只看左边的灯（style.css）；
+  // 只有违禁词命中那几条照旧醒目
   function boldTitle(el) {
     if (!el) return;
     var kids = el.childNodes;

@@ -218,7 +218,7 @@ def test_no_white_text_sits_on_the_red_text_token(sheet):
 # 以前 .incident.error、.health-bar.degraded 是白字红底（钉着白字配 --fail-bar ≥ 4.5:1）；黄条、蓝条也是整条彩色底。
 # 现在提示条、出错条都是 --surface 底、正文 --text，开头的图标用含义色（出错 --critical、要人处理 --attention、说明中性）。
 # 直播画面换新布局后：这几根条子都排进状态行 .conditions（底 --surface），每一条是 .cond（正文 --text、自己不带底色）；
-# 开头的图标不再画，含义色改由左边的灯（.cond-head::before）和冒号前的标题（.cond-title）带。
+# 开头的图标不再画，含义色改由左边的灯（.cond-head::before）和冒号前的标题（.cond-title，只剩违禁词命中那几条）带。
 # 门槛不降：正文 4.5:1，灯和标题（原来的图标）在这里也按 4.5:1 钉（设计只要求 3:1）。
 
 STATE_ROWS = [".update-bar", ".status-banner", ".health-bar", ".incident"]
@@ -259,7 +259,7 @@ def test_desktop_state_rows_icons_reach_4_5_to_1_on_surface(selector, row, dark)
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
 def test_desktop_error_status_banner_text_reaches_4_5_to_1_on_surface(dark):
     """出错的状态横幅整行字曾是 --critical、底 --surface。后来只有冒号前的标题（.cond-fail .cond-title）是 --critical，
-    落在 .conditions 的 --surface 上（违禁词那几条现在还是）；横幅、持续提示和识别落后的标题现在也是正文的字，只靠左边的灯，
+    落在 .conditions 的 --surface 上（违禁词那几条现在还是）；横幅、持续提示、识别延迟、更新、迁移、弹幕留意的标题现在也是正文的字，只靠左边的灯，
     所以跟着 .cond 的 --text 走（上面 test_desktop_state_rows_text_… 钉着对比度）。"""
     toks = tokens("style.css", dark)
     bg = color(decls("style.css", ".conditions")["background"], toks)
@@ -267,8 +267,11 @@ def test_desktop_error_status_banner_text_reaches_4_5_to_1_on_surface(dark):
     assert rule["color"] == "var(--critical)" and "background" not in rule
     got = ratio(color(rule["color"], toks), bg)
     assert got >= 4.5, "{} 只有 {:.2f}:1".format("深色" if dark else "浅色", got)
-    for sel in (".incident .cond-title", ".status-banner .cond-title", ".health-bar .cond-title"):
+    for sel in (".incident .cond-title", ".status-banner .cond-title", ".health-bar .cond-title",
+                ".update-bar .cond-title", ".guard-bar .cond-title"):
         assert decls("style.css", sel) == {"font-weight": "inherit", "color": "inherit"}, sel
+    for sel in (".alert-line .cond-title", ".alert-new .cond-title"):       # 违禁词命中那几条没有自己的规则：照旧加粗上色
+        assert not [1 for sels, _, _ in RULES["style.css"] if sel in sels], sel
 
 
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])

@@ -644,7 +644,7 @@ function approvals(plan, { acct = "tt:123456|u:", last4 = "…3456" } = {}) {
     { $ }, new Map(), () => false, () => {}, () => plan, (a, b) => (state.lang === "en" ? b : a), () => state.lang, apLabel, apEls, () => acct, () => last4, () => (state.lang === "en" ? "tomorrow 06:00" : "明天 06:00"), () => "明天 06:00", () => "21:05:07", { createElement: make });
   const T = k => $(k).textContent;
   return { sum: T("#apSumT"), dot: $("#apDot").className, all: [$("#apAll").hidden, T("#apAll")], til: [$("#apTil").hidden, T("#apTil")], note: T("#apNote").split("\n"), hint: [$("#apHintRow").hidden, $("#apHint").on.warn, T("#apHint")],
-    need: $("#apNeed").kids.map(k => k.title), right: $("#apTbl").all("r").map(k => k.textContent), tips: $("#apTbl").all("t").map(k => k.title) };
+    need: $("#apNeed").kids.map(k => k.title), tail: $("#apNeed").all("tail").map(k => k.textContent), right: $("#apTbl").all("r").map(k => k.textContent), tips: $("#apTbl").all("t").map(k => k.title) };
 }
 
 test("批准卡：还有几项、有效到什么时候、账号三种情况、每项右边和悬停，中英逐字〔改坏：改掉 renderApprovals 里任意一句；悬停换回 x.desc〕", () => {
@@ -675,4 +675,8 @@ test("批准卡：还有几项、有效到什么时候、账号三种情况、�
   assert.equal(zh[1], "自动开始 已就绪的闪购");
   assert.deepEqual(en.map(toEn), [`Flash Sale Values ${SET_EN}\nApproved 21:05:07, expires tomorrow 06:00`, "Auto-Start Ready flash sales"]);
   assert.deepEqual(pick("need", two), [[`闪购参数 ${SET}`, "自动开始 已就绪的闪购"], [`Flash Sale Values ${SET_EN}`, "Auto-Start Ready flash sales"]]);
+  // 直接列出来的 Giveaway:中奖人数没读到的那一项行尾写明,别的项和读到了的都不写
+  const gwOf = winners => no(JSON.stringify({ kind: "giveaway-publish", key: "k", name: "杯子", winners, mins: 10 }));
+  assert.deepEqual(pick("tail", [gwOf(null), ...two]), [["中奖人数未读取"], ["Winner count not read"]]);
+  assert.deepEqual(pick("tail", [gwOf(3)]), [[], []]);
 });

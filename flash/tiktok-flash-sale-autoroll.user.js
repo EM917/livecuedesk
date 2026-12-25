@@ -2626,12 +2626,12 @@
   // 批准卡里的一项 → { name 名称, value 名称下面的数值, more 只在详情的表里写的 }。
   //   x.ok 是 true(已批准)的闪购参数 / 自动设置轮次两种只写时长;还没批准的写全五个数(主播批准的就是这五个数)
   function apLabel(x) {
-    const o = apParse(x.fp), k = x.kind || apKind(x.fp), nums = x.ok === true ? zhEn(`每轮 ${o.durationMin} 分钟`, `${o.durationMin} min per round`) : apNums(o), L = (name, value, more = []) => ({ name, value, more });
+    const o = apParse(x.fp), k = x.kind || apKind(x.fp), nums = x.ok === true ? zhEn(`每轮 ${o.durationMin} 分钟`, `${o.durationMin} min per round`) : apNums(o), L = (name, value, more = [], tail = '') => ({ name, value, more, tail });
     if (k === 'recurring-setup') return L(zhEn('闪购参数', 'Flash Sale Values'), nums);
     if (k === 'cold-start') return L(zhEn('自动设置轮次', 'Set Rounds Automatically'), nums);
     if (k === 'auto-start-ready') return L(zhEn('自动开始', 'Auto-Start'), zhEn('已就绪的闪购', 'Ready flash sales'));
     if (k === 'giveaway-publish') return L(zhEn('自动发布 Giveaway', 'Auto-Publish Giveaways'), [gwShow(o.name || o.key), o.winners ? zhEn(`${o.winners} 人中奖`, `${o.winners} ${pl(o.winners, 'winner')}`) : '', o.mins != null ? zhEn(`${o.mins} 分钟`, `${o.mins} min`) : ''].filter(Boolean).join(' · '),
-      o.winners ? [] : [zhEn('中奖人数未读取,发布前会再次询问。', 'Winners not read yet. You’ll be asked again before publishing.')]);
+      o.winners ? [] : [zhEn('中奖人数未读取,发布前会再次询问。', 'Winners not read yet. You’ll be asked again before publishing.')], o.winners ? '' : zhEn('中奖人数未读取', 'Winner count not read'));
     if (k === 'dialog') return L(zhEn('页面弹窗', 'Page Pop-Up'), zhEn(`「${apTitle(o)}」`, `“${apTitle(o)}”`), apBtns(o));
     return L(zhEn('其他操作', 'Other Action'), disp(x.desc || apDesc(x.fp)));
   }
@@ -8797,6 +8797,7 @@
   .apit{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;font-size:12px;line-height:1.45;border-top:1px solid var(--hairline)}
   .apit .dot{margin:5px 0 0}
   .apit .t{flex:1;min-width:0;overflow-wrap:anywhere}
+  .apit .tail{flex:none;max-width:45%;text-align:right;color:var(--attn);font-weight:600}
   .an,.av{display:block}
   .nb{white-space:nowrap}
   .av{font-size:11px;color:var(--text2)}
@@ -9478,7 +9479,7 @@
     aTxt(ui.$('#apAll'), zhEn('全部批准', 'Approve All'));
     aTxt(ui.$('#apTil'), zhEn('有效至早上 6 点', 'Valid until 6 AM'));
     { const nb = ui.$('#apNeed'), names = rest.map(x => apLabel(x)), key = JSON.stringify([rest.map(x => x.fp), names]);   // 还没批准的(问题框里正在问的除外)直接列出来,不收起
-      if (nb.dataset.key !== key) { nb.dataset.key = key; nb.textContent = ''; rest.forEach((x, i) => { const r = document.createElement('div'); r.className = 'apit'; r.innerHTML = '<span class="dot need"></span><span class="t"></span>'; r.querySelector('.t').append(...apEls(names[i])); r.title = `${names[i].name} ${names[i].value}`; nb.appendChild(r); }); } }
+      if (nb.dataset.key !== key) { nb.dataset.key = key; nb.textContent = ''; rest.forEach((x, i) => { const r = document.createElement('div'); r.className = 'apit'; r.innerHTML = '<span class="dot need"></span><span class="t"></span>'; r.querySelector('.t').append(...apEls(names[i])); r.title = `${names[i].name} ${names[i].value}`; if (names[i].tail) { const s = document.createElement('span'); s.className = 'tail'; s.textContent = names[i].tail; r.append(s); } nb.appendChild(r); }); } }
     const untilZh = t => untilShow(t).replace(/^(?=\d)/, ' ');   // 接在「至」后面:今天、明天不空格,日期空一格
     const hint = ui.$('#apHint'), acct = acctNow(), last4 = acct ? acctShort(acct) : '';
     aTxt(ui.$('#apNote'), [plan.length ? zhEn('批准范围为所列全部项目,失效时间显示在各项右侧。', 'Covers every item listed. Each item shows when it expires.') : '',

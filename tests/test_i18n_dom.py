@@ -3065,8 +3065,7 @@ def test_bad_session_scenarios_carry_the_stream_notices(tmp_path):
     assert quiet["incidents"]["session:no_audio"]["text"].startswith(
         "Stream audio: Nothing received for 5 min · Not checked for banned terms\n")
     assert quiet["status"]["detail"] == ("Live stream: Interrupted. Reconnecting…\n"
-                                         "The current stream URL isn’t returning data. Looking it up again in "
-                                         "2 min.\nInterruption 7 this session.")
+                                         "Looking up the stream URL again in 2 min.\nInterruption 7 this session.")
 
 
 def test_guard_scenarios_carry_the_data_the_page_needs(tmp_path):

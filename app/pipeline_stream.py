@@ -259,8 +259,7 @@ class StreamWatchMixin:
             return with_detail(soon.format(plan.delay) if plan.delay else now, count)      # 不用等的：马上就连
         return with_detail(
             now,
-            L("当前流地址没有返回数据，{}后重新获取。",
-              "The current stream URL isn’t returning data. Looking it up again in {}.").format(
+            L("{}后重新获取流地址。", "Looking up the stream URL again in {}.").format(
                 self._duration_text(plan.next_lookup_sec or 0)),
             count)
 

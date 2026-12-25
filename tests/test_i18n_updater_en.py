@@ -177,6 +177,22 @@ def test_live_update_notices_in_english(monkeypatch, isolated, overrides, expect
     assert execs == []
 
 
+@pytest.mark.parametrize("overrides,can_auto,zh,english", [
+    ({}, False, "当前为 ZIP 安装", "This copy was installed from a ZIP file"),
+    ({"status": (127, "", "not found")}, True, "未找到 git", "git wasn’t found")])
+def test_a_copy_that_cannot_update_itself_is_not_told_to_try_again(monkeypatch, isolated, overrides, can_auto,
+                                                                 zh, english):
+    """直播中点更新，ZIP 安装或没有 git：停止后再点也更新不了，悬停最后只写监听没断。"""
+    server, events = RecordingServer(), []
+    u, _pip, _execs = make_updater(monkeypatch, server, events, git_overrides=overrides)
+    u.latest = dict(u.latest, can_auto=can_auto)
+    run(u.apply(live=_live))
+    assert last_english(server, "notice") == (
+        "Can’t update automatically\n" + english + ". Monitoring continues.")
+    assert str(server.of_type("notice")[-1]["text"]) == "无法自动更新\n" + zh + "。监听未中断。"
+    assert server.statuses() == []
+
+
 def test_waiting_for_the_pip_lock_in_english(monkeypatch, isolated, capsys):
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events)

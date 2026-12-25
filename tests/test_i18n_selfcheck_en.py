@@ -964,6 +964,12 @@ _LOGIN_EN = "This only affects streams that need a sign-in."
     ({"chrome": "error:RuntimeError"}, "无法读取", "Can’t read",
      ["Chrome：读取出错（RuntimeError）", _LOGIN_ZH, "问题持续时，将此情况反馈给开发者。"],
      ["Chrome: error while reading (RuntimeError)", _LOGIN_EN, "If this continues, report it to the developer."]),
+    ({"safari": "readable", "chrome": "error:OSError"}, "无法读取", "Can’t read",      # 一个看不出、一个出错：两行都给
+     ["Safari：无法确认是否已登录 TikTok；Chrome：读取出错（OSError）", _LOGIN_ZH, "打开 Safari，确认已登录 TikTok。",
+      "问题持续时，将此情况反馈给开发者。"],
+     ["Safari: couldn’t tell whether you’re signed in to TikTok; Chrome: error while reading (OSError)", _LOGIN_EN,
+      "Open Safari and check that you’re signed in to TikTok.",
+      "If this continues, report it to the developer."]),
     ({"chrome": "readable"}, "无法确认", "Unknown",
      ["Chrome：无法确认是否已登录 TikTok", _LOGIN_ZH, "打开 Chrome，确认已登录 TikTok。"],
      ["Chrome: couldn’t tell whether you’re signed in to TikTok", _LOGIN_EN,
@@ -978,6 +984,49 @@ def test_the_browser_login_row_picks_one_state(observed, zh, en, zh_more, en_mor
     assert (row["more"].split("\n") if "more" in row else None) == zh_more
     assert (english["more"].split("\n") if "more" in row else None) == en_more
     assert "more_label" not in row
+
+
+_KEEP_ZH = "。连接恢复前，字幕显示原文，违禁词报警不受影响。"
+_KEEP_EN = ". Until it connects, captions show the original text. Banned-term alerts still work."
+
+
+@pytest.mark.parametrize("key, status, detail, zh_more, en_more", [
+    (None, None, "OpenAI 还没有密钥。",
+     ["在「字幕 > 翻译引擎」中填写 OpenAI 兼容接口的 API 密钥。", "没有密钥时，选择「自动」。"],
+     ["Enter the OpenAI-compatible API key in Captions > Translation Engine.",
+      "If you don’t have a key, choose Automatic."]),
+    ("k", OSError(), "OpenAI 这次没连上（OSError）。",
+     ["无法连接 OpenAI 兼容接口" + _KEEP_ZH, "检查网络连接。", "技术细节：OSError"],
+     ["Couldn’t connect to OpenAI-compatible API" + _KEEP_EN, "Check your network connection.", "Details: OSError"]),
+    ("k", 401, "OpenAI 不认这把密钥（代码 401）。",
+     ["OpenAI 兼容接口未接受此密钥（代码 401）。", "在「字幕 > 翻译引擎」中重新填写密钥。"],
+     ["OpenAI-compatible API didn’t accept this API key (code 401).",
+      "Enter the key again in Captions > Translation Engine."]),
+    ("k", 404, "OpenAI 里没有模型 gpt-x（代码 404）。",
+     ["OpenAI 兼容接口没有模型 gpt-x（代码 404）。", "在「字幕 > 翻译引擎」中选择其他引擎。"],
+     ["OpenAI-compatible API doesn’t have the model gpt-x (code 404).",
+      "Choose another engine in Captions > Translation Engine."]),
+    ("k", 500, "没能确认 OpenAI 的密钥（代码 500）。",
+     ["无法验证 OpenAI 兼容接口的密钥（代码 500）。"], ["Couldn’t verify the OpenAI-compatible API key (code 500)."]),
+])
+def test_the_openai_row_uses_the_name_on_screen(monkeypatch, key, status, detail, zh_more, en_more):
+    """选了 OpenAI 兼容接口：点开的详情和主行、设置下拉里同一个叫法；审计和终端记的 detail 还是原句。"""
+    from app import translator
+    monkeypatch.setattr(translator, "api_key", lambda name: key)
+
+    class Compatible:
+        PROBE_CHECKS_MODEL = True
+        model = "gpt-x"
+
+        async def probe_key(self):
+            if isinstance(status, Exception):
+                raise status
+            return status
+
+    row = run(selfcheck._check_paid_api("openai", "OPENAI_API_KEY", Compatible()))
+    assert str(row["detail"]) == detail
+    assert row["more"].split("\n") == zh_more
+    assert _english(row)["more"].split("\n") == en_more
 
 
 @pytest.mark.parametrize("scenario", sorted(SCENARIOS))
@@ -1073,7 +1122,7 @@ def test_selfcheck_audit_and_terminal_do_not_depend_on_the_ui_language(monkeypat
     assert_language_independent(results)
     zh_audit, zh_out, zh_got = results[i18n.ZH]
     # 终端和审计确实写了这些行（中文），不是两边都空
-    assert "[自检] ❌ 音频组件：找不到 ffmpeg，收不到直播声音。" in zh_out
+    assert "[自检] ❌ 音频组件 ffmpeg：找不到 ffmpeg，收不到直播声音。" in zh_out
     assert '"name": "语音识别"' in "\n".join(zh_audit)
     # 本机页面：中文那次是中文，英文那次是英文
     _, _, en_got = results[i18n.EN]

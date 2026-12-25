@@ -99,7 +99,7 @@ def test_the_first_failure_waits_30_minutes_and_shows_nothing(rig):
     assert st["runs"]["n"] == 1
 
 
-def test_the_second_failure_in_a_row_waits_20_hours_and_shows_the_banner_when_idle(rig):
+def test_the_second_failure_in_a_row_waits_20_hours_and_shows_the_banner_when_idle(rig, capsys):
     p, server, calls, script = rig
     script += [failed("http=500"), failed("http=500", "no_key:status_code")]
     tick(p, NOW)
@@ -111,6 +111,9 @@ def test_the_second_failure_in_a_row_waits_20_hours_and_shows_the_banner_when_id
     assert item["text"].startswith("TikTok 接口检查未通过\n检查时间：") and "HTTP 500" in item["text"] and "回话里少了 status_code" in item["text"]
     assert "开始翻译" in item["text"]
     assert st["runs"]["n"] == 2
+    at = time.strftime("%m-%d %H:%M", time.localtime(st["at"]))
+    assert ("[提示] {} 检查时，TikTok 没有正常回应（HTTP 500、回话里少了 status_code）。不一定影响你这一场，"
+            "开播前先点一次「开始翻译」试试。\n").format(at) in capsys.readouterr().out          # 终端：改短以前的原句
 
 
 def test_more_failures_keep_the_banner_and_do_not_resend_it(rig):

@@ -3,6 +3,9 @@
 曾经只有 save_setting("translator", ...) 而没有任何读回——用户在页面选了
 DeepL，重启后被静默重置回 auto，一整场直播跑在 1.8B 上（2026-08-26 实测）。
 """
+import pytest
+
+from app import translator
 from app.translator import restore_engine
 
 
@@ -100,3 +103,13 @@ def test_note_cleared_after_user_picks_an_engine(monkeypatch, tmp_path):
     _run(p.set_engine("hymt2"))
     assert p.args.translator_note is None
     assert p.server.sent[-1].get("note") is None
+
+
+@pytest.mark.parametrize("make, name", [("DeepLTranslator", "DeepL"), ("ClaudeTranslator", "Claude"),
+                                        ("OpenAITranslator", "OpenAI")])
+def test_a_missing_key_carries_the_original_sentence_for_the_terminal(monkeypatch, make, name):
+    """命令行点名了引擎、没填密钥：弹框用短句，终端打界面改短以前的原句（main.py 取 exc.log）。"""
+    monkeypatch.setattr(translator, "api_key", lambda env: "")
+    with pytest.raises(RuntimeError) as caught:
+        getattr(translator, make)()
+    assert caught.value.log == "还没有填 {} 密钥——在「字幕 > 翻译引擎」里填一次即可".format(name)

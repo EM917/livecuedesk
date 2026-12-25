@@ -130,6 +130,21 @@ def with_detail(main, *more):
     return L("\n", "\n").join([main] + [m for m in more if m])
 
 
+_FIT = "\x00"        # fit 填进去的值两头的记号，出来之前都去掉
+
+
+def fit(template, *args, **kwargs):
+    """同 template.format(…)，填的是名字（引擎名、收件人这类，可能以汉字开头或结尾）时用。模板照「中文和英文之间
+    留一个空格」写；填进去的那一头是汉字、挨着的也是汉字时，中文那一臂把这个空格去掉：「{} 未配置密钥」→
+    「DeepL 未配置密钥」「OpenAI 兼容接口未配置密钥」。值自己里面的空格、英文那一臂都不动。只给界面上的字用。"""
+    def mark(value):
+        return Bi(_FIT + _zh(value) + _FIT, _en(value)) if isinstance(value, str) else value
+
+    out = template.format(*[mark(a) for a in args], **{k: mark(v) for k, v in kwargs.items()})
+    zh = re.sub(r"(?<={0}) {1}(?={0})|(?<={0}){1} (?={0})".format(CJK.pattern, _FIT), "", str(out))
+    return Bi(zh.replace(_FIT, ""), _en(out))
+
+
 def of(exc):
     """异常里的界面文字：raise X(L(...)) 抛出来的保留英文；其余照旧 str(exc)。"""
     args = getattr(exc, "args", ())

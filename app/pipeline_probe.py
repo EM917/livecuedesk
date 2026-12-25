@@ -27,7 +27,7 @@ import random
 import time
 from pathlib import Path
 
-from . import api_probe
+from . import api_probe, incident_log
 from .i18n import L
 from .settings import load_settings, update_setting
 
@@ -145,30 +145,34 @@ class ApiProbeMixin:
             return L("没在时限内回话", "No reply in time")
         return code
 
-    def _probe_text(self, state):
-        codes = state["failed"] or ["?"]
+    def _probe_seen(self, state):
+        """(检查时间, [每个失败代码一句观察])：界面和终端那两句共用。"""
         at = state["at"] if state["at"] is not None else time.time()
+        return (time.strftime("%m-%d %H:%M", time.localtime(at)),
+                [self._probe_code_text(c) for c in state["failed"] or ["?"]])
+
+    def _probe_text(self, state):
+        when, codes = self._probe_seen(state)
         return L("TikTok 接口检查未通过\n检查时间：{time}。结果：{codes}\n"
                  "不一定影响直播。建议开播前点「开始翻译」测试一次。",
                  "TikTok check didn’t pass\nChecked at {time}. Result: {codes}\n"
                  "It may not affect your stream. Click Start once to test before you go live.").format(
-            time=time.strftime("%m-%d %H:%M", time.localtime(at)),
-            codes=L("、", ", ").join([self._probe_code_text(c) for c in codes]))
+            time=when, codes=L("、", ", ").join(codes))
 
-    async def _probe_incident(self, text):
-        """挂（给文字）或撤（None）api_probe 这一条提示——全程序唯一挂撤它的地方。"""
+    async def _probe_incident(self, text, log=None):
+        """挂（给文字）或撤（None）api_probe 这一条提示——全程序唯一挂撤它的地方。log 是只给终端和运行日志的原句。"""
         if text is None:
             if self._incident_shown(PROBE_INCIDENT) is not None:
                 await self._incident(PROBE_INCIDENT, "clear")
             return
-        await self._incident(PROBE_INCIDENT, "warn", text)
+        await self._incident(PROBE_INCIDENT, "warn", text, log=log)
 
     async def _probe_maybe_show(self, state, now):
         """每次醒来都判（不依赖这次有没有发请求）：连续 2 次失败、空闲、今天没点过 ×、还没挂着，就挂。
         这样「监听中不探，结束监听回到空闲后一次醒来就补挂」。"""
         if (state["streak"] >= 2 and self._probe_enabled() and not self._stream_active()
                 and state["dismissed_on"] != _day(now) and self._incident_shown(PROBE_INCIDENT) is None):
-            await self._probe_incident(self._probe_text(state))
+            await self._probe_incident(self._probe_text(state), log=incident_log.probe_failed(*self._probe_seen(state)))
 
     def _probe_dismiss_today(self):
         """中控点了 ×：当天不再挂，隔天会再挂。"""

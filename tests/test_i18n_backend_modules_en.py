@@ -68,7 +68,7 @@ def test_the_engine_fallback_note_reads_in_both_languages():
                         "model is available.\n"
                         "Enter the key in Captions > Translation Engine and click Save.")
     other = translator.restore_engine(None, "openai", key_lookup=lambda env: None)[1]
-    assert str(other).startswith("OpenAI 兼容接口 未配置密钥，字幕可能发送至 Google\n")
+    assert str(other).startswith("OpenAI 兼容接口未配置密钥，字幕可能发送至 Google\n")
     # 说得出是哪个引擎的密钥，又不写成「API API key」
     assert en(other).startswith("No OpenAI-compatible API key. Captions may be sent to Google.\n")
     # 终端照旧是中文（main.py：print("[警告] " + warn)）
@@ -78,7 +78,7 @@ def test_the_engine_fallback_note_reads_in_both_languages():
 @pytest.mark.parametrize("cls,zh,english", [
     (translator.DeepLTranslator, "未配置 DeepL 密钥", "No DeepL API key"),
     (translator.ClaudeTranslator, "未配置 Claude 密钥", "No Claude API key"),
-    (translator.OpenAITranslator, "未配置接口密钥", "No API key")])
+    (translator.OpenAITranslator, "未配置接口密钥", "No OpenAI-compatible API key")])
 def test_a_missing_api_key_says_whose_key_is_missing(monkeypatch, cls, zh, english):
     monkeypatch.setattr(translator, "api_key", lambda name: None)
     with pytest.raises(RuntimeError) as info:

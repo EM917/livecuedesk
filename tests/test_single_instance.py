@@ -282,17 +282,18 @@ def test_a_launch_that_is_not_plain_never_waits():
 
 @pytest.mark.parametrize("text", [instance.ALREADY_RUNNING_TEXT, instance.STARTING_TEXT])
 def test_the_two_lines_read_in_both_languages(text):
-    assert text.startswith("[信息] ") and "LiveCueDesk " in text   # 第二句是「[信息] 另一份 LiveCueDesk 正在启动…」，不以产品名开头
+    assert text.startswith("[信息] ") and "LiveCueDesk " in text   # 第二句是「[信息] 另一份 LiveCueDesk 已经在启动了…」，不以产品名开头
     assert not re.search(r"LiveCueDesk[一-鿿]|[一-鿿]LiveCueDesk", text), "LiveCueDesk 和汉字之间留一个半角空格"
     english = i18n.text(text, "en")
     assert english.startswith("[Info] ") and not i18n.CJK.search(english)
     assert "LiveCueDesk" in english and "Terminal window" in english
 
 
-def test_the_two_lines_say_what_the_sheet_says():
-    assert instance.ALREADY_RUNNING_TEXT == ("[信息] LiveCueDesk 已在运行，可点程序坞中的图标返回窗口。"
-                                             "此终端窗口可以关闭。")
-    assert instance.STARTING_TEXT == "[信息] 另一份 LiveCueDesk 正在启动，窗口将在几秒后出现。此终端窗口可以关闭。"
+def test_the_two_terminal_lines_are_the_original_ones():
+    # 只打在终端里：照旧是界面改短以前的原句
+    assert instance.ALREADY_RUNNING_TEXT == ("[信息] LiveCueDesk 已经开着了，点程序坞里的 LiveCueDesk 图标回去。"
+                                             "这个终端窗口可以关掉。")
+    assert instance.STARTING_TEXT == "[信息] 另一份 LiveCueDesk 已经在启动了，等几秒窗口就会出来。这个终端窗口可以关掉。"
 
 
 # ---- main.py：语法树 + 把 _claim_start 抠出来跑 ----------------------------------------------------------

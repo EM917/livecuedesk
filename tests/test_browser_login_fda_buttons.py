@@ -373,7 +373,7 @@ def test_without_buttons_the_steps_are_unchanged():
     assert "在访达中显示" not in bl.fda_steps([PY], terminal=True)
 
 
-# ---- 自检「浏览器登录态」那一行 ---------------------------------------------------------------------
+# ---- 自检「浏览器登录」那一行 ---------------------------------------------------------------------
 
 def test_the_selfcheck_row_carries_the_buttons_on_macos(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "platform", "darwin")
@@ -384,7 +384,9 @@ def test_the_selfcheck_row_carries_the_buttons_on_macos(monkeypatch, tmp_path):
     monkeypatch.delenv("TERM_PROGRAM", raising=False)
     observed, row = run(selfcheck.browser_login_state())
     assert row["recheck"] is True and row["fda"] == bl.fda_button_lines()
-    assert bl.fda_steps(buttons=True) in row["more"]
+    assert str(row["more"]).split("\n")[0] == bl.FDA_SCOPE
+    assert "\n" + bl.fda_steps(buttons=True, scope=False) + "\n" in row["more"]
+    assert str(row["more"]).count(bl.FDA_SCOPE) == 1
     lines = [line.strip() for line in str(row["more"]).split("\n")]
     assert all(lines.count(str(line)) == 1 for line in row["fda"].values())
     # 别的浏览器读到了登录、登录优先那一步要读的 Safari 被拒（login-5，#163）：这一行是「提醒」，走同一段，也带按钮；

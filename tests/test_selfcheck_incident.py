@@ -208,6 +208,22 @@ def test_incident_is_withdrawn_once_every_failure_clears():
 
 
 @pytest.mark.i18n_fixture
+def test_the_terminal_keeps_the_original_startup_check_sentences(capsys):
+    """终端：改名的行用原来的名字，办法是原来那句；页面上是新的短句。"""
+    p = _bare_pipeline()
+    p.detector = SimpleNamespace(source_path="/x/words.txt")
+    row = selfcheck._check(selfcheck.NAMES["ffmpeg"], selfcheck.FAIL, "找不到 ffmpeg，收不到直播声音。", state="未安装",
+                           more=["缺少 ffmpeg，无法接收直播声音。"])
+    run(p._publish_selfcheck([row]))
+    assert "[提示] 自检：音频组件 ffmpeg 未生效——重开程序，会自动补装。\n" in capsys.readouterr().out
+    words = selfcheck._check(selfcheck.NAMES["watchlist"], selfcheck.FAIL, "词表里的词都匹配不上，不会报警。", state="无可用词条")
+    run(p._publish_selfcheck([words]))
+    assert "[提示] 自检：违禁词表 未生效——按提示改好 words.txt 后点「停止」再「开始翻译」\n" in capsys.readouterr().out
+    run(p._publish_selfcheck([row, words]))
+    assert "[提示] 自检：2 项未生效（音频组件 ffmpeg、违禁词表）\n" in capsys.readouterr().out
+
+
+@pytest.mark.i18n_fixture
 def test_incident_does_not_repeat_when_the_same_failure_is_republished():
     """同样的失败重新发布（比如直播中语音识别每轮都刷新一次）不该重复起一条新提示。
 
@@ -220,10 +236,10 @@ def test_incident_does_not_repeat_when_the_same_failure_is_republished():
     calls = []
     original_incident = p._incident
 
-    async def spy(key, level, text=""):
+    async def spy(key, level, text="", log=None):
         if key == p.SELFCHECK_INCIDENT:
             calls.append((level, text))
-        await original_incident(key, level, text)
+        await original_incident(key, level, text, log=log)
 
     p._incident = spy
     run(p._publish_selfcheck(_checks(("fail", "人声降噪", "修法"))))

@@ -832,7 +832,7 @@ class CommentTranslator:
         """中控在某条弹幕上点了「重译」（web/app.js 发 retranslate_comment）。永不抛异常。
 
         每一条出路都用 comment_redo 消息回话，页面把话显示在那条弹幕下面（文字见 comment_redo.py）：
-        没重译的说为什么没有；译出来了说「已重译」或「重译结果和原来一样」（带 same），同时用
+        没重译的说为什么没有；译出来了说「已重译」或「已重译，结果相同」（带 same），同时用
         comment_update 换掉那条弹幕的译文——服务端的留存和手机页都跟着换。每条出路也都往本场审计
         写一条 comment_redo（见 _redo_audit）。手机发不出这个动作（app/viewer.py 的入站只认 retranslate）。"""
         try:
@@ -877,7 +877,7 @@ class CommentTranslator:
             kind, wait = refused
             self._redo_audit(audit, kind, had)                       # busy / full
             if kind == "busy":
-                await self._redo_say(cid, redo.note_busy())          # 按钮已经是「重译中…」
+                await self._redo_say(cid, redo.note_busy())          # 按钮已经是「重译中」
             else:
                 await self._redo_refused(cid, redo.note_full(wait), "warn")
             return

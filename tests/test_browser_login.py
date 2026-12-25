@@ -518,8 +518,10 @@ def test_pipeline_passes_the_observation_through_not_the_text(monkeypatch, tmp_p
     with pytest.raises(resolver.ResolveError) as exc:
         asyncio.run(p._resolve_media("https://www.tiktok.com/@x/live"))
     assert exc.value.kind == "browser_only" and exc.value.login == login
-    assert bl.fda_steps() in str(exc.value) and _PASTE in str(exc.value)
-    assert bl.LOGIN_STEPS not in str(exc.value)
+    shown = resolver.ui_text(exc.value)
+    assert bl.fda_steps() in shown and _PASTE in shown
+    assert bl.LOGIN_STEPS not in shown
+    assert str(exc.value).startswith("TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 3 次，")   # 终端记的原句
     assert [r.get("login") for r in p.audit.records] == [login] * 3
 
 
@@ -613,8 +615,8 @@ def test_selfcheck_row_when_the_system_refuses(monkeypatch, tmp_path):
     assert row["detail"] == "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。"
     assert (row["state"], row["more_label"]) == ("未授权", "授权")
     assert row["more"] == (
-        "Chrome：未获授权；Safari：未获授权\n仅影响需要登录才能观看的直播间。\n"
         "此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n"
+        "Chrome：未获授权；Safari：未获授权\n仅影响需要登录才能观看的直播间。\n"
         "1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n"
         "2. 点「在访达中显示」，将选中的 Python 文件拖入列表，并打开开关（每个文件重复一次）。\n"
         "「/opt/homebrew/Cellar/python@3.14/3.14.7/bin/python3.14」\n"
@@ -689,8 +691,9 @@ def test_selfcheck_row_warns_when_the_first_step_cannot_read_safari(monkeypatch,
     assert (row["state"], row["more_label"]) == ("未授权", "授权")
     # 能照做的只有授权那几步：Chrome 已经读到登录，「在 Chrome（或 Safari）里登录」不相干。
     # 这里是 macOS（browser_login_state 传 buttons=bl.fda_buttons_here()），那几步按按钮写、带 fda（#165）
-    assert row["more"] == ("Chrome：已找到 TikTok 登录；Safari：未获授权\n仅影响需要登录才能观看的直播间。\n"
-                           + bl.fda_steps(buttons=True))
+    assert row["more"] == ("此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n"
+                           "Chrome：已找到 TikTok 登录；Safari：未获授权\n仅影响需要登录才能观看的直播间。\n"
+                           + bl.fda_steps(buttons=True, scope=False))
     assert "在 Safari 或 Chrome 中登录" not in row["more"]
     assert row["recheck"] is True
     assert row["fda"] == bl.fda_button_lines()
@@ -700,8 +703,10 @@ def test_selfcheck_row_warns_when_the_first_step_cannot_read_safari(monkeypatch,
     assert en["detail"] == ("Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. "
                             "Only streams that need a sign-in use this.")
     assert (en["state"], en["more_label"]) == ("No access", "Allow")
-    assert en["more"].startswith("Chrome: TikTok sign-in found; Safari: no access\n"
-                                 "This only affects streams that need a sign-in.\nThis access applies to Python")
+    assert en["more"].startswith("This access applies to Python, so other scripts it runs can also read protected data. "
+                                 "Turn it off when no longer needed.\n"
+                                 "Chrome: TikTok sign-in found; Safari: no access\n"
+                                 "This only affects streams that need a sign-in.\n1. Open System Settings")
     for pattern, arm in ((EN_LABELS, en["detail"]), (EN_CAUSAL, en["detail"]), (ZH_CAUSAL, row["detail"])):
         assert not pattern.search(arm), (pattern.search(arm).group(), arm)
 
@@ -711,7 +716,8 @@ def test_the_steps_skip_the_sign_in_line_when_another_browser_has_one():
     登录」是给一个登录都没读到的时候的。"""
     row = selfcheck._browser_login_row({"safari": bl.BLOCKED, "chrome": bl.OK, "firefox": bl.NOT_LOGGED_IN})
     assert row["level"] == "warn" and row["recheck"] is True
-    assert row["more"].endswith("\n仅影响需要登录才能观看的直播间。\n" + bl.fda_steps())
+    assert row["more"].startswith(bl.FDA_SCOPE + "\nSafari：未获授权；")
+    assert row["more"].endswith("\n仅影响需要登录才能观看的直播间。\n" + bl.fda_steps(scope=False))
     # 只说被拒的那个和读到了登录的那个
     assert row["detail"] == "读不到 safari，系统没给权限。chrome 里的登录读到了。只有要登录才能看的直播间用得到。".replace(
         "safari", bl.label("safari")).replace("chrome", bl.label("chrome"))
@@ -1274,19 +1280,22 @@ _EN_IMPACT = "Streams that need a sign-in may not connect. Other streams work as
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_no_login_notice_with_the_fda_steps_is_split_into_lines(monkeypatch, login, lang):
     """「读不到 TikTok 登录」那条持续提示带完全磁盘访问权限那几步时：第一行只说读不到哪个浏览器（页面
-    折叠时只露这一行，web/app.js foldIncident）；第二行是影响哪类直播间；下面是那几步，原样连在一起、权限范围在最前
-    单独一行，钥匙串那一步在它后面另起一行。不指向自检「浏览器登录态」那一行：步骤就在这条提示里。"""
+    折叠时只露这一行，web/app.js foldIncident）；第二行（详情第一行）是权限范围，第三行是影响哪类直播间；下面是那几步，
+    原样连在一起，钥匙串那一步在它后面另起一行。不指向自检「浏览器登录」那一行：步骤就在这条提示里。"""
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: list(_SPACED))
     text = bl.no_login_notice(login)
     rendered = i18n.render(text, lang)
     lines = rendered.split("\n")
-    steps = i18n.render(bl.fda_steps(), lang).split("\n")
+    steps = i18n.render(bl.fda_steps(scope=False), lang).split("\n")
     assert lines[0] == (_ZH_HEAD if lang == "zh" else _EN_HEAD), lines[0]
-    assert lines[1] == (_ZH_IMPACT if lang == "zh" else _EN_IMPACT), lines[1]
-    tail = [i18n.render(bl.KEYCHAIN_STEPS, lang)] if "keychain_wait" in login.values() else []
-    assert lines[2:] == steps + tail, lines
     scope = _ZH_SCOPE if lang == "zh" else _EN_SCOPE
-    assert steps[0] == scope, steps
+    assert lines[1] == scope, lines[1]
+    assert lines[2] == (_ZH_IMPACT if lang == "zh" else _EN_IMPACT), lines[2]
+    tail = [i18n.render(bl.KEYCHAIN_STEPS, lang)] if "keychain_wait" in login.values() else []
+    assert lines[3:] == steps + tail, lines
+    assert lines.count(scope) == 1, lines
+    # 解析失败那段话（代码 4003110）里的步骤照旧自己带着这一句，写在步骤前面
+    assert i18n.render(bl.fda_steps(), lang).split("\n") == [scope] + steps
     for gone in ("自检", "浏览器登录", "Startup Check", "Browser Login", "自动消失", "disappears"):
         assert gone not in rendered, gone
     assert all(line == line.strip() and line for line in lines), lines
@@ -1344,8 +1353,8 @@ def test_no_login_notice_says_what_later_steps_borrowed(monkeypatch, lang):
     lines = i18n.render(bl.no_login_notice(login, seen), lang).split("\n")
     borrowed = ("本次使用了 Chrome 中的 TikTok 登录信息。" if lang == "zh"
                 else "This time, the TikTok sign-in from Chrome was used.")
-    assert lines[:3] == [_ZH_HEAD if lang == "zh" else _EN_HEAD, _ZH_IMPACT if lang == "zh" else _EN_IMPACT,
-                         borrowed], lines
+    assert lines[:4] == [_ZH_HEAD if lang == "zh" else _EN_HEAD, _ZH_SCOPE if lang == "zh" else _EN_SCOPE,
+                         _ZH_IMPACT if lang == "zh" else _EN_IMPACT, borrowed], lines
     first = "\n".join(lines)
     assert "Edge" not in first
     assert borrowed not in i18n.render(bl.no_login_notice(login, {"safari": bl.BLOCKED}), lang)

@@ -26,7 +26,7 @@ import re
 import time
 from collections import OrderedDict, deque
 
-from .i18n import L, with_detail
+from .i18n import L, fit, with_detail
 from .translator import engine_label, model_label, said_for_ui
 
 ORIGINAL_KEEP = 200            # 服务端留多少条弹幕的原文，供「重译」按 id 取回
@@ -183,19 +183,19 @@ def failure_text(strong, error_before, outcome, discarded, engine=None):
     if discarded:
         why = L("返回结果无效，未采用。", "The result wasn’t a usable translation.")
     elif outcome and outcome[0] == "refusal":
-        why = L("{} 拒绝翻译本条。", "{} declined this one.").format(engine)
+        why = fit(L("{} 拒绝翻译本条。", "{} declined this one."), engine)
     elif error and error[0] is not None and paused > 0:
         # 暂停的只是重译用的这个连接：字幕翻译、弹幕翻译另有自己的，不受影响
         main = L("重译失败，{} 秒后可重试", "Couldn’t retranslate. Try again in {} sec.").format(
             int(round(paused)))
-        why = L("{} 返回代码 {}。", "{} returned code {}.").format(engine, error[0])
+        why = fit(L("{} 返回代码 {}。", "{} returned code {}."), engine, error[0])
     elif error and error[0] is not None and error is not error_before and error[1]:
         # 400/402 带着接口自己的说明（引擎只在这两种回应里留原话，见 ClaudeTranslator.SAYS_WHY_STATUSES）：照抄，
         # 不替它解释（「密钥没绑工作区」换成成对的一句，said_for_ui）
-        why = L("{} 返回代码 {}（{}）。", "{} returned code {} ({}).").format(
-            engine, error[0], said_for_ui(strong, error[1]))
+        why = fit(L("{} 返回代码 {}（{}）。", "{} returned code {} ({})."),
+                  engine, error[0], said_for_ui(strong, error[1]))
     elif error and error[0] is not None and error is not error_before:
-        why = L("{} 返回代码 {}。", "{} returned code {}.").format(engine, error[0])
+        why = fit(L("{} 返回代码 {}。", "{} returned code {}."), engine, error[0])
     else:
         why = L("未收到译文。", "No translation came back.")
     return with_detail(main, why)

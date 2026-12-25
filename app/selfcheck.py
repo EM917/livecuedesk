@@ -20,15 +20,16 @@ import os
 import shutil
 from pathlib import Path
 
-from .i18n import L, LN, of
+from .i18n import L, LN, fit, of
 
 ROOT = Path(__file__).resolve().parent.parent
 
 OK, WARN, FAIL = "ok", "warn", "fail"
 
-# 每一行自检的名字，按稳定 id 查：界面、终端用的都是这里的值；审计里有三行仍记改名前的（app/audit.py _SELFCHECK_NAMES）。直播中只重查识别
+# 每一行自检的名字，按稳定 id 查：界面用的都是这里的值；审计和终端里有三行仍记改名前的（app/audit.py selfcheck_name）。直播中只重查识别
 # 那一行时，pipeline 也按 NAMES["asr"] 在整轮结果里认出它（L() 的结果按中文比较相等，
 # 测试里 _check("语音识别", …) 造的行照样认得出）。
+# 不能用（FAIL）的行，原来的「能做的事」在 app/selfcheck_log.py FIXES（顶上那条提示的终端原句要用）：加一种、改 detail 要对着改
 # 自检的 name / detail / fix 都写成 L()：终端和审计拿中文，界面在发出去的那一刻换英文
 NAMES = {"ffmpeg": L("音频组件", "Audio"), "denoise": L("人声降噪", "Noise Reduction"),
          "asr": L("语音识别", "Speech Recognition"),
@@ -560,13 +561,13 @@ WORKSPACE_FIX_ENGINE = L("此 Claude 密钥未绑定工作区，无法翻译。�
                          "is on the Workspaces page in the Console.")
 
 
-def _key_rejected(label, status):
-    """密钥没通过（401 / 403）：付费接口和 DeepL 同一行。"""
+def _key_rejected(label, status, shown=None):
+    """密钥没通过（401 / 403）：付费接口和 DeepL 同一行。label 进审计的原句，shown 是界面上的引擎名（不给就同一个）。"""
     return _check(NAMES["translator"], FAIL,
                   L("{} 不认这把密钥（代码 {}）。", "{} didn’t accept this API key (code {}).").format(label, status),
                   state=L("密钥未被接受", "API key not accepted"),
-                  more=[L("{} 未接受此密钥（代码 {}）。", "{} didn’t accept this API key (code {}).").format(
-                            label, status),
+                  more=[fit(L("{} 未接受此密钥（代码 {}）。", "{} didn’t accept this API key (code {})."),
+                            shown or label, status),
                         L("在「字幕 > 翻译引擎」中重新填写密钥。",
                           "Enter the key again in Captions > Translation Engine.")])
 
@@ -583,15 +584,16 @@ async def _check_paid_api(engine, key, translator):
 
     有密钥时再真问一次接口（列模型，不花 token，最多等 5 秒）：密钥被拒、模型下线，
     这一行要在开播前变红，而不是等整场字幕都翻不出来。"""
-    from .translator import api_key
+    from .translator import api_key, engine_label, key_label
 
-    label = {"claude": "Claude", "openai": "OpenAI"}.get(engine, engine)
+    label = {"claude": "Claude", "openai": "OpenAI"}.get(engine, engine)     # 审计、终端的原句里用
+    shown, whose = engine_label(engine), key_label(engine)                   # 详情里用：和主行、设置下拉里同一个叫法
     if not api_key(key):
         return _check(NAMES["translator"], FAIL,
                       L("{} 还没有密钥。", "No API key for {} yet.").format(label),
                       state=L("未配置密钥", "No API key"),
-                      more=[L("在「字幕 > 翻译引擎」中填写 {} 的 API 密钥。",
-                              "Enter the {} API key in Captions > Translation Engine.").format(label),
+                      more=[fit(L("在「字幕 > 翻译引擎」中填写 {} 的 API 密钥。",
+                                  "Enter the {} API key in Captions > Translation Engine."), whose),
                             L("没有密钥时，选择「自动」。", "If you don’t have a key, choose Automatic.")])
     inner = getattr(translator, "inner", translator)
     probe = getattr(inner, "probe_key", None)
@@ -605,13 +607,13 @@ async def _check_paid_api(engine, key, translator):
                       L("{} 这次没连上（{}）。", "Couldn’t reach {} this time ({}).").format(
                           label, type(exc).__name__),
                       state=_CANT_CONNECT,
-                      more=[L("无法连接 {}。连接恢复前，字幕显示原文，违禁词报警不受影响。",
-                              "Couldn’t connect to {}. Until it connects, captions show the original text. "
-                              "Banned-term alerts still work.").format(label),
+                      more=[fit(L("无法连接 {}。连接恢复前，字幕显示原文，违禁词报警不受影响。",
+                                  "Couldn’t connect to {}. Until it connects, captions show the original text. "
+                                  "Banned-term alerts still work."), shown),
                             L("检查网络连接。", "Check your network connection."),
                             _TECH_DETAILS.format(type(exc).__name__)])
     if status in (401, 403):
-        return _key_rejected(label, status)
+        return _key_rejected(label, status, shown)
     if status == 400 and getattr(inner, "probe_workspace_missing", False):
         return _check(NAMES["translator"], FAIL, WORKSPACE_MISSING_TEXT,
                       state=L("未绑定工作区", "No workspace"), more=WORKSPACE_FIX_ENGINE)
@@ -621,8 +623,8 @@ async def _check_paid_api(engine, key, translator):
                       L("{} 里没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404).").format(
                           label, model),
                       state=L("模型不可用", "Model unavailable"),
-                      more=[L("{} 没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404).").format(
-                                label, model),
+                      more=[fit(L("{} 没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404)."),
+                                shown, model),
                             L("在「字幕 > 翻译引擎」中选择其他引擎。",
                               "Choose another engine in Captions > Translation Engine.")])
     if status != 200:
@@ -630,8 +632,8 @@ async def _check_paid_api(engine, key, translator):
                       L("没能确认 {} 的密钥（代码 {}）。", "Couldn’t check the {} API key (code {}).").format(
                           label, status),
                       state=L("密钥未验证", "API key not verified"),
-                      more=[L("无法验证 {} 的密钥（代码 {}）。", "Couldn’t verify the {} API key (code {}).").format(
-                          label, status)])
+                      more=[fit(L("无法验证 {} 的密钥（代码 {}）。", "Couldn’t verify the {} API key (code {})."),
+                                whose, status)])
     return _check(NAMES["translator"], OK,
                   L("{}（付费 API，密钥已验证）", "{} (paid API, key verified)").format(label),
                   state=_paid_state(engine))
@@ -910,7 +912,7 @@ async def check_browser_login(cookies_browser="auto"):
 
 
 async def browser_login_state(cookies_browser="auto"):
-    """(各浏览器的观察 {浏览器: 代码}, 自检「浏览器登录」那一行)。启动自检和「再查一次」
+    """(各浏览器的观察 {浏览器: 代码}, 自检「浏览器登录」那一行)。启动自检和「重新检查」
     （pipeline._recheck_browser_login）共用：只用 browser_login.probe，不解密、不碰钥匙串（读 Safari 实测 0.0 秒）。
     不是 macOS 时观察为空，那一行是「本机不适用」。cookies_browser 同 check_browser_login。"""
     import sys
@@ -955,8 +957,8 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
     审计只记名字、等级和详情（audit.selfcheck），recheck 不进审计。
 
     buttons=True（browser_login_state，只在 macOS 上走到）：那几步按按钮写（browser_login.fda_steps(buttons=True)），
-    这一行再多一个 fda（{按钮: 那一行}，browser_login.fda_button_lines），页面把「打开完全磁盘访问设置」「在访达里
-    选中 Python」（从终端启动时还有「在访达里选中终端」）接在对应的那一行后面。fda 同样不进审计。"""
+    这一行再多一个 fda（{按钮: 那一行}，browser_login.fda_button_lines），页面把「打开系统设置」「在访达中显示
+    Python」（从终端启动时还有「在访达中显示终端」）接在对应的那一行后面。fda 同样不进审计。"""
     from . import browser_login as bl
 
     name = NAMES["browser_login"]
@@ -1012,7 +1014,9 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
         # 看不出登没登录：叫人去看一下。只加在这一行，不进 steps_list
         more.append(L("打开 {}，确认已登录 TikTok。", "Open {} and check that you’re signed in to TikTok.").format(
             names(b for b, c in observed.items() if c == bl.READABLE)))
-    more += bl.steps_list(observed, buttons=buttons and blocked, sign_in=_SIGN_IN)
+    more += bl.steps_list(observed, buttons=buttons and blocked, sign_in=_SIGN_IN, scope=False)
+    if blocked:
+        more.insert(0, bl.FDA_SCOPE)        # 详情第一行：点按钮之前先看到权限的范围
     # 状态词只取一个，先说没读成的，再说没登录的；只用来选字，等级和步骤不看它
     if blocked:
         state = L("未授权", "No access")

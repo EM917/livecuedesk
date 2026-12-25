@@ -306,8 +306,28 @@ def test_other_install_failures_read_in_both_languages(tmp_path):
 def test_main_fail_alert_prints_the_detail_but_keeps_it_out_of_the_dialog():
     """返回码、完整路径、系统原话只打印：detail 只进 print，不进 osascript / MessageBoxW 的参数。"""
     func = _main_function("_fail_alert")
-    assert [a.arg for a in func.args.args] == ["message", "detail"]
+    assert [a.arg for a in func.args.args] == ["message", "detail", "log"]
     used = [n for n in ast.walk(func) if isinstance(n, ast.Name) and n.id == "detail"]
     printed = [a for call in _calls(func, "print") for a in ast.walk(call)
                if isinstance(a, ast.Name) and a.id == "detail"]
     assert len(printed) == 1 and len(used) == 2          # 一处 if detail、一处 print(detail)
+
+
+def test_install_failures_carry_the_original_lines_for_the_terminal(monkeypatch, tmp_path):
+    """弹框是短句，终端是界面改短以前的原句（app/dialog_log.py）加下一行的细节：每一类各对上一条。"""
+    from app import bootstrap, dialog_log
+
+    monkeypatch.setattr(bootstrap, "_free_gb", lambda root: 2.34)
+    cases = [("No space left on device", "/x", dialog_log.disk_full(2.34)),
+             ("No space left on device", None, dialog_log.disk_full()),
+             ("ERROR: No matching distribution found", None, dialog_log.package_not_found(True)),
+             ("Max retries exceeded", None, dialog_log.server_unreachable()),
+             ("something new", None, dialog_log.INSTALL_FAILED)]
+    for tail, root, want in cases:
+        assert bootstrap.pip_failure_text(tail, 1, "/l/b.log", "3.13", root).log == want
+    assert bootstrap.pip_failure_text("requires a different Python", 1, None, "3.9").log \
+        == dialog_log.no_packages("3.9", ("3.12", "3.13"))
+    assert bootstrap.pip_failure_text("No matching distribution found", 1).log == dialog_log.package_not_found(False)
+    for marked in (True, False):
+        assert bootstrap.failure_text(bootstrap.PipMissing(marked=marked)).log == dialog_log.pip_missing(marked)
+    assert bootstrap.failure_text(RuntimeError("boom")).log == dialog_log.INSTALL_FAILED

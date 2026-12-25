@@ -35,7 +35,8 @@ while_idle_downloads_then_switches）。所以这两个方法改成运行时从 
 import asyncio
 import time
 
-from .i18n import L, bimap
+from . import incident_log
+from .i18n import L, bimap, fit
 
 # 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
 # 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
@@ -115,7 +116,7 @@ class EngineProvisionMixin:
 
         用户显式选了 hymt2 / hymt2-7b / gemma 时**同样**要做这些：以前这里
         「用户指定了引擎就不自作主张」直接返回，于是选了本地 Hy-MT2 的机器
-        Ollama 永远不会被启动，自检一直红着「Ollama 没在运行」、每句翻译
+        Ollama 永远不会被启动，自检一直红着「Ollama 未运行」、每句翻译
         0.8 毫秒失败——用户明明就是要这个引擎，把它跑起来才是不自作主张。
 
         **直播中不下载。** 下载和拉流抢同一条网络（7B 有 4.6 GB），而会话日志里以前
@@ -230,12 +231,12 @@ class EngineProvisionMixin:
         self.args.translator_note = AUTO_GOOGLE_NOTE
         notice = AUTO_GOOGLE_NOTICE
         try:
-            print("[警告] " + notice)
+            print("[警告] " + incident_log.AUTO_GOOGLE)
             await self.server.broadcast({"type": "notice", "text": notice})
         except Exception:
             pass
         try:
-            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", notice)
+            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", notice, log=incident_log.AUTO_GOOGLE)
         except Exception:
             pass
 
@@ -284,16 +285,23 @@ class EngineProvisionMixin:
                     else [L("当前使用「{engine}」。下载完成后自动切换。",
                             "{engine} is in use. The app switches when the download finishes.")])
         text = L("\n", "\n").join([main] + more)
-        # 只 format 这一次：值（模型名、引擎名、外发那半句）原样填进去，不对填完的整句再 format——
+        # 只填这一次：值（模型名、引擎名、外发那半句）原样填进去，不对填完的整句再填——
         # 模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
-        return text.format(**args)
+        return fit(text, **args)
+
+    def _pending_engine_log(self, model, live=False):
+        """同一件事在终端和运行日志里的原句（app/incident_log.py）。"""
+        from .translator import model_label, terminal_label
+
+        current = self._engine_name(getattr(self, "translator", None))
+        return incident_log.engine_pending(model_label(model), current, terminal_label(current) if current else "", live)
 
     async def _say_engine_pending(self, model):
         """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（字幕卡片里一直看得到）。
         这句话出什么错都不许挡住后面的起下载、公布引擎、自检。"""
         try:
             text = self._pending_engine_text(model)
-            print("[信息] " + text)
+            print("[信息] " + self._pending_engine_log(model))
             self.args.translator_note = text
             await self.server.broadcast({"type": "notice", "text": text})
         except Exception:
@@ -313,7 +321,7 @@ class EngineProvisionMixin:
                 return
             self._pending_told_session = session_task
             text = self._pending_engine_text(model)
-            print("[信息] " + text)
+            print("[信息] " + self._pending_engine_log(model))
             await self.server.broadcast({"type": "notice", "text": text})
         except Exception:
             pass
@@ -369,7 +377,7 @@ class EngineProvisionMixin:
         waiting = getattr(self, "_engine_pending", None)
         if waiting and local_engine_model(waiting) == need and not self._update_in_progress():
             # 选了、在等的就是这个模型：这一句要说清本场用的是谁
-            said = text = self._pending_engine_text(need, live=True)
+            text, said = self._pending_engine_text(need, live=True), self._pending_engine_log(need, live=True)
             tone = None
         print("[信息] " + said)
         await self._provision_note(text, tone=tone)
@@ -420,16 +428,16 @@ class EngineProvisionMixin:
         shown = bimap(lambda s: s[:120], error)
         to = self._sent_to(current)
         if to is not None:              # 在用的引擎会把字幕发出去：发给谁写在主行
-            text = L("翻译模型下载失败，字幕将发送至 {to}\n技术细节：{error}\n当前使用 {engine}。\n"
-                     "下一场停止后自动重试。",
-                     "Translation model download failed. Captions are sent to {to}.\nDetails: {error}\n"
-                     "{engine} is in use.\nThe app tries again after the next session stops.").format(
-                to=to, error=shown, engine=engine_label(current))
+            text = fit(L("翻译模型下载失败，字幕将发送至 {to}\n技术细节：{error}\n当前使用 {engine}。\n"
+                         "下一场停止后自动重试。",
+                         "Translation model download failed. Captions are sent to {to}.\nDetails: {error}\n"
+                         "{engine} is in use.\nThe app tries again after the next session stops."),
+                       to=to, error=shown, engine=engine_label(current))
         elif current:
-            text = L("翻译模型下载失败\n技术细节：{error}\n当前使用 {engine}。\n下一场停止后自动重试。",
-                     "Translation model download failed\nDetails: {error}\n{engine} is in use.\n"
-                     "The app tries again after the next session stops.").format(
-                error=shown, engine=engine_label(current))
+            text = fit(L("翻译模型下载失败\n技术细节：{error}\n当前使用 {engine}。\n下一场停止后自动重试。",
+                         "Translation model download failed\nDetails: {error}\n{engine} is in use.\n"
+                         "The app tries again after the next session stops."),
+                       error=shown, engine=engine_label(current))
         else:
             text = L("翻译模型下载失败，仅显示原文\n技术细节：{error}\n当前仅显示原文。\n下一场停止后自动重试。",
                      "Translation model download failed. Original text only.\nDetails: {error}\n"

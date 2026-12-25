@@ -306,7 +306,7 @@ def test_brand_options_empty_when_directory_has_no_valid_brand_files(monkeypatch
      "Move them to profiles/brisa.txt."),
 ])
 def test_the_misplaced_entries_notice_is_filled_in_the_right_order(monkeypatch, tmp_path, capsys, global_text, zh, en):
-    """开场那条页脚提示：三行各填各的（几个、谁的、哪个词），中英整段逐字；终端里并成一行。"""
+    """开场那条页脚提示：三行各填各的（几个、谁的、哪个词），中英整段逐字；终端里是改短以前的原句。"""
     from tests.test_resilience_stream import make_pipeline
 
     _files(monkeypatch, tmp_path, global_text)
@@ -322,4 +322,6 @@ def test_the_misplaced_entries_notice_is_filled_in_the_right_order(monkeypatch, 
     (text,) = [m["text"] for m in server.messages
                if m.get("type") == "notice" and str(m["text"]).startswith("商品词表")]
     assert str(text) == zh and text.en == en
-    assert "[警告] " + zh.replace("\n", " ") + "\n" in capsys.readouterr().out
+    count = len(global_text.splitlines())
+    assert ("[警告] glossary.txt 里有 {} 条「brisa」的专属词条（如 el cargador rápido => 20W 快充充电器），在其他主播的直播里"
+            "会凭空冒出别家商品——建议把它们移到 profiles/brisa.txt\n").format(count) in capsys.readouterr().out

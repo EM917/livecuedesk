@@ -336,6 +336,35 @@ def test_start_while_download_runs_says_exactly_the_reminder(world):
     assert "下载完成后自动切换" in zh(text) and getattr(p, "_pull_deferred", None) is None
 
 
+def test_the_terminal_keeps_the_original_pending_sentences(world, capsys):
+    """四个地方（选的那一刻、开播提醒、直播中推迟下载、直播中选）打到终端的都是界面改短以前的那一行。"""
+    a = "[信息] Hy-MT2 7B 还没下好，先用「Google 免费接口」，字幕仍会发给 Google。下好自动换上。\n"
+    b = "[信息] Hy-MT2 7B 还没下好，这场先用「Google 免费接口」，字幕仍会发给 Google。停止后自动下载。\n"
+    pick(world, "google")
+    assert a in capsys.readouterr().out
+    live_start(world, "google", downloading=True)
+    assert a in capsys.readouterr().out
+    live_start(world, "google", downloading=False)
+    out = capsys.readouterr().out
+    assert b in out and "未下载" not in out
+    p = world.p
+    p._engine_pending = None
+
+    async def scenario():
+        p._stream_task = asyncio.get_running_loop().create_future()
+        await p.set_engine("hymt2-7b")
+        p._stream_task.cancel()
+
+    run(scenario())
+    assert b in capsys.readouterr().out
+
+
+def test_the_terminal_keeps_the_old_name_of_the_compatible_api(world, capsys):
+    pick(world, "openai")
+    assert ("[信息] Hy-MT2 7B 还没下好，先用「OpenAI」，字幕仍会发给这个接口的提供方。下好自动换上。\n"
+            in capsys.readouterr().out)
+
+
 def test_defer_pull_without_waiting_engine_keeps_the_old_sentence(world):
     """没有在等的引擎（或在等的不是这个模型）：_defer_pull 的字和改动前逐字一样。"""
     p = world.p
@@ -411,7 +440,7 @@ def want_a(before):
         sz, se = SENT[before]
         return ("Hy-MT2 7B 未下载，%s\n当前使用「%s」。下载完成后自动切换。" % (sz, lz),
                 "Hy-MT2 7B not downloaded. %s.\n%s is in use. The app switches when the download finishes." % (se, le))
-    return ("Hy-MT2 7B 未下载，当前使用 %s\n下载完成后自动切换。" % lz,
+    return ("Hy-MT2 7B 未下载，当前使用%s\n下载完成后自动切换。" % lz,
             "Hy-MT2 7B not downloaded. Using %s.\nThe app switches when the download finishes." % le)
 
 
@@ -426,7 +455,7 @@ def want_b(before):
         return ("Hy-MT2 7B 未下载，%s\n本场使用「%s」。\n点「停止」后自动下载。" % (sz, lz),
                 "Hy-MT2 7B not downloaded. %s.\n%s is used for this session.\n"
                 "The model downloads after you click Stop." % (se, le))
-    return ("Hy-MT2 7B 未下载，当前使用 %s\n点「停止」后自动下载。" % lz,
+    return ("Hy-MT2 7B 未下载，当前使用%s\n点「停止」后自动下载。" % lz,
             "Hy-MT2 7B not downloaded. Using %s.\nThe model downloads after you click Stop." % le)
 
 
@@ -503,7 +532,7 @@ def test_download_failure_sentence_says_who_gets_the_captions(world):
 def test_download_failure_sentence_with_a_local_engine_names_no_receiver(world):
     text = failed_status(world, "gemma")
     label = translator.engine_label("gemma")
-    assert zh(text) == "翻译模型下载失败\n技术细节：boom\n当前使用 {}。\n下一场停止后自动重试。".format(zh(label))
+    assert zh(text) == "翻译模型下载失败\n技术细节：boom\n当前使用本地 TranslateGemma。\n下一场停止后自动重试。"
     assert en(text) == ("Translation model download failed\nDetails: boom\n{} is in use.\n"
                         "The app tries again after the next session stops.").format(en(label))
 

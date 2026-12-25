@@ -134,7 +134,7 @@ ALLOW = {
                 # demo 只认 True：手机上要能看出「这是演示数据，不是真实直播」，
                 # 否则演示时空着的报警面板会被当成「这场很干净」
                 "demo",
-                # strong/strong_state 供手机端显示「重译中…/已重译/重译失败」，
+                # strong/strong_state 供手机端显示「重译中/已重译/重译失败」，
                 # 也用来隐藏已经是强模型译文那条的「重译」按钮
                 "strong", "strong_state"),
     "caption_update": ("id", "translated", "translate_state", "failed", "why",

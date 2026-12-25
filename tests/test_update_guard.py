@@ -877,7 +877,7 @@ def test_main_reexecs_main_py_after_a_rollback_and_shows_the_message():
     func = _main_funcs()["_check_update_guard"]
     src = ast.unparse(func)
     assert "update_guard.on_boot(ROOT, others_running=others_running)" in src
-    assert "_info_dialog(outcome.message)" in src                  # 不阻塞的系统提示框
+    assert "_info_dialog(outcome.message, log=outcome.log)" in src                  # 不阻塞的系统提示框
     assert "main.py" in src and _calls(func, "execv") and _calls(func, "replace_process")
     assert src.index("_info_dialog") < src.index("release_lock") < src.index("execv")
 

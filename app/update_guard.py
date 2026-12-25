@@ -39,7 +39,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import filelock
+from . import dialog_log, filelock
 from .i18n import L
 from .settings import load_settings, save_setting
 
@@ -71,11 +71,12 @@ _state = {"armed": None, "lock": None}
 class BootOutcome:
     """on_boot 的结果。kind：none / invalid / other-instance / counted / moved / dirty / git-failed /
     reset-failed / rolled-back。rolled_back 时 message 是给对话框的那句话（L()）；拼这句话本身出了错时
-    是 None（文件已经退回，照样要重新 exec）。"""
+    是 None（文件已经退回，照样要重新 exec）。log 是同一件事只给终端和运行日志的原句（app/dialog_log.py）。"""
 
-    def __init__(self, kind, message=None):
+    def __init__(self, kind, message=None, log=None):
         self.kind = kind
         self.message = message
+        self.log = log
 
     @property
     def rolled_back(self):
@@ -318,10 +319,10 @@ def _count_or_roll_back(root, guard, git):
         except Exception:
             pass
     try:
-        message = rollback_message(from_version, to_version)
+        message, log = rollback_message(from_version, to_version), dialog_log.rolled_back(from_version, to_version)
     except Exception:
-        message = None
-    return BootOutcome("rolled-back", message)
+        message = log = None
+    return BootOutcome("rolled-back", message, log)
 
 
 def _give_back_resume(guard):

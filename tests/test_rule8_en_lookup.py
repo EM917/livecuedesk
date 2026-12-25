@@ -354,7 +354,11 @@ def test_every_observation_reads_as_plain_english(code):
     assert text.startswith("Chrome: ") and text[len("Chrome: ")].islower(), text
     assert_clean_english(text, code)
     shown = en(bl.observed_text({"chrome": code}, ui=True))        # 界面上的说法是另一张表
-    assert shown.startswith("Chrome: ") and shown[len("Chrome: ")].islower() or code == bl.OK, shown
+    assert shown.startswith("Chrome: "), shown
+    if code == bl.OK:
+        assert shown == "Chrome: TikTok sign-in found"        # 以 TikTok 开头，大写是对的
+    else:
+        assert shown[len("Chrome: ")].islower(), shown
     assert_clean_english(shown, code)
 
 
@@ -411,7 +415,7 @@ def test_steps_and_the_no_login_notice_in_english(monkeypatch, login):
         lines = notice.split("\n")
         blocked = ", ".join(bl.label(b) for b, c in login.items() if c == bl.BLOCKED)
         assert lines[0] == "Can’t read {} sign-in".format(blocked), lines
-        assert lines[1] == impact
+        assert lines[1:3] == [en(bl.FDA_SCOPE), impact]
 
 
 # ---- comment_source：面板上每一种状态说明 ---------------------------------------------------

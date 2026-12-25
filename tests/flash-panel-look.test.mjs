@@ -475,6 +475,20 @@ test("界面文案精简定稿：面板上新写的句子，英文逐字整句�
   for (const [frag, n = 1] of sent) assert.equal(code.split(frag).length - 1, n, "脚本里发出的这句变了：" + frag);
 });
 
+test("标题条的状态词和大按钮的字只靠英文表翻：每一个都逐字钉住，少一条英文界面就会露中文〔改坏：删掉英文表里「▶ 开始」或「观察模式」那条〕", () => {
+  const want = {
+    "已暂停": "Paused", "运行中": "Running", "观察模式": "Observe only", "未开始": "Not started",
+    "▶ 开始": "▶ Start", "▶ 继续": "▶ Resume", "⏸ 停止": "⏸ Stop",
+  };
+  for (const [zh, en] of Object.entries(want)) assert.equal(toEn(zh), en, zh);
+  // 上面这张表和 renderPanel 真正写上去的字一个不多、一个不少
+  const body = fnBody("renderPanel"), shown = ["st.textContent = ", "run.textContent = "].flatMap(a => [...between(body, a, ";").matchAll(/'([^']*[\u4e00-\u9fff][^']*)'/g)].map(m => m[1]));
+  assert.deepEqual(shown.sort(), Object.keys(want).sort());
+  // 这两句现在的面板不再直接显示，英文表里还留着，译文照旧
+  assert.equal(toEn("点「开始」以后才会设"), 'Starts after you click "▶ Start"');
+  assert.equal(toEn("要先点上面的「开始」"), 'Click "▶ Start" above first');
+});
+
 test("短写法（12-24）：设置行、悬停、详情的新字，中英逐字；去掉的悬停不再回来〔改坏：改掉 EN 表里任意一句〕", () => {
   const rows = [
     ["收起面板", "Collapse panel"], ["展开面板", "Expand panel"], ["10 分钟", "10 min"], ["5 分钟", "5 min"],

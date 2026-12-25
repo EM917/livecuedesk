@@ -221,7 +221,7 @@ def _live_note(main, reason, again):
         tail = L("停止后可再次更新。", "You can update again after you stop.") if again else None
     ended = str(reason).endswith("。")   # i18n: data（只看句末有没有句号）
     if tail is None:
-        return _NL.join([main, reason if ended else reason + L("。", ".")])
+        return _NL.join([main, reason if ended else L("{}。", "{}.").format(reason)])
     if ended:
         return _NL.join([main, reason, tail])
     return _NL.join([main, reason + L("。", ". ") + tail])

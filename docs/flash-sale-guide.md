@@ -31,7 +31,7 @@ To find stopped products it scrolls the Buy now list one screen at a time, and w
 ## 2. What you need
 
 - A Mac, with Google Chrome in `/Applications`.
-- Node.js 22 or newer (from nodejs.org).
+- Node.js 22 or later (from nodejs.org).
 - LiveCueDesk installed from this repository. The `flash/` folder comes with it; there is nothing else to install.
 
 ## 3. First time: sign in
@@ -73,7 +73,7 @@ These are done automatically only after you approve them on the panel:
 - each giveaway batch, when auto-publish is on;
 - setting up products with no rounds set, when that switch is on.
 
-When something not approved comes up during a run, a box at the top of the panel asks what to approve, with **Approve** and **Don’t Approve**. An alert sounds, and the system notification says **Awaiting approval**. Until you answer, only that item waits. If you don't approve: for the values or a pop-up, the module pauses (fix the cause, then **▶ Resume**); for "ready to start", it stops clicking those for this run; for a giveaway, it turns off **Auto-Publish**; for products with no rounds set, it turns that switch off.
+When something not approved comes up during a run, a box at the top of the panel asks what to approve, with **Approve** and **Don’t Approve**. An alert sounds, and the system notification says **Awaiting approval**. This step won’t run until you approve it. If you don't approve: for the values or a pop-up, the module pauses (fix the cause, then **▶ Resume**); for "ready to start", it stops clicking those for this run; for a giveaway, it turns off **Auto-Publish**; for products with no rounds set, it turns that switch off.
 
 Approvals are recorded under the TikTok account signed in at the time. They expire at the next 06:00 on this Mac (approvals given between 04:00 and 05:59 last until the 06:00 after that) and when the signed-in account changes. **Clear Approvals** withdraws them all.
 
@@ -95,7 +95,7 @@ Approvals are recorded under the TikTok account signed in at the time. They expi
 | Approvals | One row: all approved, or how many are not, with **Approve All**. **Details** holds the full list and **Clear Approvals**. |
 | Restart Settings | **Flash Sale Values** with **Edit** (section 7); **Cut-Off Time**; **Skip First Products** (default 2, 0–10); **Prioritize Stopped Products** (on by default); **Check Method**: **Scroll** (default) or **Jump**. |
 | Set Rounds Automatically | Switch, off by default; **Select All** / **Deselect All** for those products. |
-| Log | Recent actions and, for anything not done, why. |
+| Log | Collapsed by default, showing the latest line. Open it for recent actions and, for anything not done, why. |
 
 ## 7. Flash Sale Values
 
@@ -115,13 +115,13 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 
 ## 8. Troubleshooting
 
-- **Open Flash Sale Helper says it could not open.** Check Node.js 22 or newer and Google Chrome in `/Applications`, then click again. If it says the background program is open but not answering, press ⌘Q in the dedicated Chrome, wait a few seconds and click again.
+- **The panel says "Couldn’t open Flash Sale Helper" after you click Open.** Check Node.js 22 or later and Google Chrome in `/Applications`, then click again. If it says "Flash Sale Helper isn’t responding", press ⌘Q in the dedicated Chrome, wait a few seconds and click again.
 - **The panel says it is paused.** You declined an approval, a captcha appeared, or there were too many failures in a row. Fix the cause and click **▶ Resume**.
 - **An alert about a pop-up the script did not open.** A pop-up is blocking the page. Close or confirm it yourself.
 - **Awaiting approval.** See section 5.
 - **The product list will not load.** The list shows System error and Retry did not bring it back. Click **⏸ Stop**, then **▶ Start** (the page reloads once).
 - **The log says someone is using the page.** Expected: the module waits about 5 seconds after the page is left alone.
-- **A setup window is "left to you".** You worked in a setup window the module opened, so it left it to you without submitting. Click Set up, or close it with ×.
+- **A setup window shows "Not submitted".** You worked in a setup window the module opened, so it left it to you without submitting. Click Set up, or close it with ×.
 - **All dedicated Chrome windows are closed but the module is still running.** Click the Chrome icon in the Dock to carry on, or press ⌘Q to quit.
 - **The start page cannot be opened.** Check the network and open Partner Center yourself in the dedicated Chrome; you can make that page the start page from the card.
 - **A page looks like LIVE Manager but the module does not run there.** TikTok may have moved LIVE Manager to a new address. Report it with the address shown under **Details** on the card.
@@ -129,7 +129,7 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 - **The search box still has a product ID in it.** Click ⊗ in the search box and check that the full list is back.
 - **The page is frozen.** Click **⏸ Stop**, then **▶ Start**.
 - **LiveCueDesk can’t control Flash Sale.** Use Start and Stop on the Flash Sale panel. If the previous background program is stuck, recover it like this:
-  1. In the run log (`~/Library/Logs/FlashSaleHelper.log`), find the old process ID. It is the number on the line 「上一个闪购(进程号 …)没有退出」.
+  1. In the run log (`~/Library/Logs/FlashSaleHelper.log`), find the last line with 「上一个闪购(进程号 …)没有退出」 and note its process ID.
   2. Open Activity Monitor and select the row named node with the same PID.
   3. Click ✕ at the top of the window and choose Force Quit.
 - **Still stuck?** The run log is `~/Library/Logs/FlashSaleHelper.log`. Before you share it or a screenshot in an issue at https://github.com/EM917/livecuedesk/issues, remove your shop's, products' and viewers' names.
@@ -140,7 +140,7 @@ The flash-sale module is updated together with LiveCueDesk. If an update would r
 
 ## 10. More details
 
-*Moved from the README (Flash sales). The text is unchanged except for relative links.*
+*Moved from the README (Flash sales) and kept up to date here since.*
 
 The flash-sale module keeps LIVE flash sales going in TikTok Shop's LIVE Manager during a stream. It has two parts:
 

@@ -1600,7 +1600,7 @@ async function main() {
   if (FRONT) await frontDoor();            // 前台启动:单账号没按 ⌥ 就原样返回;其余都在里面退出
   const pairWhy = wrongPairChrome() || sameSlotOtherPair();   // 0.11.9 起:这个账号已经在另一个窗口(另一对口)开着:不往里塞新窗口,退出。在读写 pid 文件之前;第二小步多看一样:另一对的助手开的是不是我这个账号
   if (pairWhy) await refuseOtherPair(pairWhy);
-  if (!fs.existsSync(SCRIPT_FILE)) throw errorWith(`找不到脚本文件:${SCRIPT_FILE}`, '无法打开闪购助手\n程序文件不完整。重新下载完整项目。', 'Couldn’t open Flash Sale Helper\nApp files are incomplete. Download a fresh copy of the complete project.');
+  if (!fs.existsSync(SCRIPT_FILE)) throw errorWith(`找不到脚本文件:${SCRIPT_FILE}`, '无法打开闪购助手\n程序文件不完整。重新下载 LiveCueDesk。', 'Couldn’t open Flash Sale Helper\nApp files are incomplete. Download LiveCueDesk again.');
   const src = fs.readFileSync(SCRIPT_FILE, 'utf8');
   const version = (src.match(/const VERSION = '([^']+)'/) || [])[1] || '?';
   const source = wrap(src);
@@ -1667,7 +1667,7 @@ async function main() {
       if (up) { try { fs.writeFileSync(PIDFILE, String(old)); } catch {} }   // 它是好的才还给它;它卡死了不还,pid 文件留着自己的
       if (up) { log(`上一个闪购助手(进程号 ${old})还在正常回话,这个是多余的,退出`); process.exit(0); }
       log(`上一个闪购(进程号 ${old})没有退出、也不回话:不等了,接手往下走`);   // 进程号只在这一行里;强制退出的步骤在使用说明第 8 节
-      notify('闪购助手正在打开\n无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。', 'Flash Sale Helper is opening\nYou don’t need to open it again.\nIf LiveCueDesk can’t control it, use the Flash Sale panel. Recovery steps are in the guide.');
+      notify('闪购助手正在打开\n无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明「遇到问题」。', 'Flash Sale Helper is opening\nYou don’t need to open it again.\nIf LiveCueDesk can’t control it, use the Flash Sale panel. Recovery steps are in the guide under Troubleshooting.');
     }
   }
   keepAwake();

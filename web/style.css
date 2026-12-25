@@ -454,7 +454,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 
 /* ---------- 状态行 ----------
-   状态条下面一整行。今天的几根提示条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别落后、
+   状态条下面一整行。今天的几根提示条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别延迟、
    弹幕留意）都放在 #conditions 里，各自什么时候出现、消失照旧由 app.js 原来那几段代码管；它们一变就到清单
    （web/conditions.js）里登记或撤掉，app.js renderConditions 照清单的次序给每一块写 order 和下面这几个类：
      .cond          在清单里；.cond-head 是这一条的第一块（左边的灯画在它身上）；.cond-sep 是第二条起的第一块（上边一道线）
@@ -550,7 +550,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 .cond-head.cond-fail::before { background: var(--critical); box-shadow: none; }
 .cond-head.cond-attn::before { background: var(--attention); box-shadow: none; }
-/* status 带 tone 时横幅这颗灯照它画，次序和总灯用同一个颜色（app.js paintBannerTone）；GPU 加速装好那条持续提示也画绿 */
+/* status 带 tone 时横幅这颗灯照它画，次序用同一个颜色，总灯只看有没有红（app.js paintBannerTone、paintMasterLamp）；GPU 加速装好那条持续提示也画绿 */
 .incident.tone-ok.cond-head::before,
 .status-banner.tone-ok.cond-head::before { background: var(--on); box-shadow: none; }
 .status-banner.tone-info.cond-head::before { background: none; box-shadow: inset 0 0 0 1.5px var(--text-2); }
@@ -579,7 +579,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   gap: 6px 12px;
 }
 .update-bar a { color: var(--text-2); text-decoration: underline; font-size: var(--fs-footnote); }
-/* 直播中点「一键更新」后等第二次点：监听会暂停写在主行（app.js paintUpdateText），按钮只写「确认更新」，
+/* 直播中点「更新」后等第二次点：监听会暂停写在主行（app.js paintUpdateText），按钮只写「确认更新」，
    灯转黄。条里的按钮放开折行、高度用 min-height：窄窗口（最小 420px）时字折行、不被裁掉（engineer.md #9） */
 .update-bar.armed.cond-head::before { background: var(--attention); box-shadow: none; }
 .update-bar .btn.primary {
@@ -1260,14 +1260,14 @@ body:not(.home) .copyright.noting #app-version {
    提到 --label-2 的 4.5:1 以上；斜体和字号不变（字号跟着字幕字号滑块走，同 .trans） */
 .cap .trans.pending { color: var(--text-dim); font-style: normal; font-size: calc(15px * var(--cap-scale)); }
 
-/* ---------- 识别落后 / 降级、持续提示（都是状态行里的一条，外观见上面「状态行」） ----------
-   识别落后（lagging）是要留意的一条，降级（degraded）是出问题的一条；持续提示按自己的 error / warn / info。
+/* ---------- 识别延迟（两级）、持续提示（都是状态行里的一条，外观见上面「状态行」） ----------
+   识别延迟（lagging）是要留意的一条，更重的一级（degraded）是出问题的一条；持续提示按自己的 error / warn / info。
    后端文字开头自带的 🔴⚠️ 由 stripStatusEmoji 去掉；原来条子开头的图标不再画（灯说了级别） */
 .health-bar, .incident { display: block; }
 /* 主行和某条持续提示一样时它让给那一条（web/app.js syncHealthCond）：不在清单里就不画。不能改用 .hidden，取景框右角要看它 */
 .cond-list > .health-bar:not(.cond) { display: none; }
 .incident-bar { display: contents; }
-/* 文字里的换行照着断（「没有读到 TikTok 登录」那条的完全磁盘访问权限步骤，路径单独一行，I8） */
+/* 文字里的换行照着断（读不到 TikTok 登录那条的完全磁盘访问权限步骤，路径单独一行，I8） */
 .incident > span { white-space: pre-line; }
 /* 「重新检查」（web/app.js recheckButton）：在详情最后单独一行；没有详情的接在主行后面 */
 .incident .incident-recheck {
@@ -1284,7 +1284,7 @@ body:not(.home) .copyright.noting #app-version {
   color: inherit; text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
 .incident .incident-fda:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
-/* 带 × 的那几条（时钟跳变、没有读到 TikTok 登录，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字靠左；
+/* 带 × 的那几条（时钟跳变、读不到 TikTok 登录……，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字靠左；
    右边让出 × 的宽度，长句折行时也不压到 × 下面。× 是图标按钮：无底无边，图标 --text-2 */
 .incident.dismissible { padding-right: 44px; }
 .incident-close {
@@ -1653,7 +1653,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .sc-list { list-style: none; margin: 0; }
 .sc-line.fail .ln-value { color: var(--fail); font-weight: 600; }   /* 异常的行只有状态词变红，详情用正常字色 */
 .ln .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「重新检查」，在那几步下面 */
-.ln .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
+.ln .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开系统设置」等，行内接在那一步后面 */
 
 /* 视觉隐藏但读屏可读：自检提醒/失败项在文字里补一句级别说明（app.js
    renderSelfcheck），色弱/读屏用户不用只靠圆点颜色猜级别 */
@@ -1757,7 +1757,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   font-size: var(--fs-footnote); line-height: 1.45;
   color: var(--warn-fg); background: var(--warn-bg); border-radius: 6px;
 }
-/* 弹幕重译成了（「已重译」「重译结果和原来一样」，app.js receiveCommentRedo）：不是提醒，照抽屉里的
+/* 弹幕重译成了（「已重译」「已重译，结果相同」，app.js receiveCommentRedo）：不是提醒，照抽屉里的
    .gev-redo-note——次要文字的颜色、没有底色和内边距，和弹幕的字对齐。以前这四样内联写在 app.js 里 */
 .redo-note.done { margin-top: 2px; padding: 0; color: var(--label-2); background: none; }
 

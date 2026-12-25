@@ -70,7 +70,7 @@ function floatApplyConfig(state, cfg) {
 
 /* 收到一条状态（实时的 status 或 hello / config 里带的）之后页面记哪个状态。结束卡片露着时来的 idle 不改：
  * 停止按钮只在连接中 / 直播中才有，这时的 idle 是别的事顺带把状态写回了待机（这场结束后才开始的本地翻译模型
- * 下载报进度、yt-dlp 自动更新完、在主窗口里点的一键更新没成），后端这时也不关窗（app/pipeline_float.py
+ * 下载报进度、yt-dlp 自动更新完、在主窗口里点的更新没成），后端这时也不关窗（app/pipeline_float.py
  * _float_on_status），卡片照旧说「详情见主窗口」。只有下一场的 connecting / live 把卡片收起 */
 function floatNextStatus(prev, next) {
   next = next || "";
@@ -355,8 +355,8 @@ function floatPaintMeta(els, state, nowMs) {
     els.time.classList.toggle("hidden", !at);
   }
   els.meta.classList.toggle("hidden", !(meta.connecting || chip || meta.lag));
-  // 取景框的角：有字幕、不在连接中、没有「N 秒前」才是绿的（浮窗收不到识别落后消息，
-  // 它的「落后」就是这里自己算的「N 秒前」）；译文失败的角标不影响角的颜色，同主窗口
+  // 取景框的角：有字幕、不在连接中、没有「N 秒前」才是绿的（浮窗收不到识别延迟消息，
+  // 它的延迟就是这里自己算的「N 秒前」）；译文失败的角标不影响角的颜色，同主窗口
   if (els.frame) els.frame.classList.toggle("healthy", !!cv && !floatEndView(state) && !meta.connecting && !meta.lag);
 }
 

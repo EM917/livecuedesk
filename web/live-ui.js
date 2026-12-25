@@ -83,8 +83,8 @@ function modelDownloadText(progress) {
 }
 
 /* 后端提示条（health / incident）的文字开头自带状态 emoji（app/pipeline.py 的
- * 「🔴 检测已降级…」「⚠️ 识别开始落后…」）：那几条同时打印到终端，终端里要留着；
- * 界面上换成按级别画的线性图标，文字开头那几个去掉，不然图标和 emoji 叠两遍。
+ * 「✅ 识别已追上…」）：那几条同时打印到终端，终端里要留着；
+ * 界面上级别由左边的灯说，文字开头那几个去掉。
  * 只去开头连续的这几种，句中的不动 */
 var STATUS_EMOJI_PREFIX = /^(?:(?:🔴|🟠|🟡|⚠|✅|❌)️?\s*)+/;
 function stripStatusEmoji(text) {

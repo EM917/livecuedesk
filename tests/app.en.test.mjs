@@ -636,8 +636,8 @@ test("英文页：弹幕面板的状态与空态、统计消息不画", () => {
   assert.deepEqual(source(), ["", "Comments not connected"]);
   assert.equal(sourceShown(), false);
   assert.equal(page.el("comment-head-state").textContent, "Connecting…");
-  page.push({ type: "comment_source", backend: "connecting", detail: "Reading the browser login…" });
-  assert.deepEqual(source(), ["Reading the browser login…", "Comments not connected"], "后端给了说明才露出来");
+  page.push({ type: "comment_source", backend: "connecting", detail: "Reading browser sign-in…" });
+  assert.deepEqual(source(), ["Reading browser sign-in…", "Comments not connected"], "后端给了说明才露出来");
   assert.equal(sourceShown(), true);
   assert.equal(page.el("comment-title-text").title, "");
   page.push({ type: "comment_source", backend: "disconnected" });
@@ -663,10 +663,11 @@ test("弹幕状态的后端说明整句写进去，截断交给 CSS（spec §11 
   // 由 style.css 的 .cmt-source 截成最多 6 行
   const page = runDesktop();
   hello(page);
-  const refused = "The comment service refused the connection (HTTP 400). " +
-                  "Couldn’t check for a comments component update. Retrying in 2 min.";
-  const updated = "Comments component updated from 7.0.0 to 7.0.2. Reconnecting… " +
-                  "(the operator should see this whole line)";
+  // 现在后端给的主行都很短，这里是造出来的长句：只看它会不会被脚本截断
+  const refused = "Demo line one: a single long sentence from the backend, well over eighty characters, " +
+                  "that has to reach the page whole.";
+  const updated = "Demo line two: another long sentence for the connecting state, also over eighty characters, " +
+                  "that has to reach the page whole.";
   assert.ok(refused.length > 80 && updated.length > 80);
   page.push({ type: "comment_source", backend: "error", detail: refused });
   assert.equal(page.el("comment-source").textContent, refused);

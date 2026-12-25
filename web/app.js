@@ -356,7 +356,7 @@
   var details = createDetails(document);
 
   // ---- 状态行：几根提示条统一成一张清单（web/conditions.js） ----
-  // 今天的几根条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别落后、弹幕留意）都放在 #conditions 里。
+  // 今天的几根条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别延迟、弹幕留意）都放在 #conditions 里。
   // 每一根什么时候出现、消失，照旧由原来那段代码定（它们照旧切自己的 .hidden）；切完马上到清单里登记或撤掉
   // （conds.toggle，条件就是刚切的那个）。renderConditions 只在清单变了时画：按清单的次序给每一块写 order 和几个类
   // （外观见 style.css「状态行」），不挪节点、不跟字幕走。条目的身体就是原来的元素（字、按钮、折叠、可复制命令、关闭照旧）
@@ -460,7 +460,7 @@
     });
   }
   // 翻译引擎、违禁词报警、弹幕留意第三步起是首页的模块卡片（一次开一张），开合见下面「首页的模块卡片」（selectTile）；
-  // 闪购提醒那一组在闪购卡片的展开区里常显，不再开合
+  // 「停止时提醒」那一组在闪购卡片的展开区里常显，不再开合
   bindRow(inputHelpBtn, inputHelp);
   bindRow(langHead, langBody);
   bindRow(transcriptHead, transcriptBody);
@@ -949,10 +949,10 @@
   // 第一次点只把按钮改成「确认清空」，CLEAR_CONFIRM_MS 内再点才真的清，到点自动复原。
   // 以前一点就清：清的不只是这一页，服务端缓存一起清（forgetOnServer），浮窗跟着清，刷新、重连后也拿不回，
   // 没有撤销；而这两颗按钮直播中一直摆在中控手边。不用 window.confirm——应用窗口（pywebview）里它可能弹不出来。
-  // 窗口 6 秒，和首页那颗「清空」、「一键更新」的确认一样长。
+  // 窗口 6 秒，和首页那颗「清空」、更新条「更新」的确认一样长。
   // 英文武装态写 Clear?，不写长句：顶栏只给这颗按钮留了 Clear 的宽度。
   // 中文武装态写「确认清空」：四个字和「清空字幕」一样宽，武装时顶栏不变；
-  // 以前的「再点一次清空」多 26px，中文直播顶栏武装那 6 秒会截状态胶囊
+  // 更早写过一句更长的，多 26px，中文直播顶栏武装那 6 秒会截状态胶囊
   var CLEAR_CONFIRM_MS = 6000;
   // opts（停止按钮用，清空的两颗不传，和以前逐字相同）：
   //   face       写字的那一块。不传就是按钮本身（整个换字）；停止按钮传 #stop-armed，小方块和平时的字留在按钮里
@@ -1205,7 +1205,7 @@
   // 唯一的例外是更新已经在进行（服务端回过 updating）：按钮上的「更新中」是这次更新唯一的进度，
   // 监听又恰恰是更新暂停的，这时收起会让中控以为什么都没发生
   var updateOffered = false;      // 服务端说有新版本（showUpdate 收到过）
-  var updateRunning = false;      // 点了「一键更新」、服务端回了 updating，还没结束
+  var updateRunning = false;      // 点了「更新」、服务端回了 updating，还没结束
   // 点页脚版本号手动检查的那一刻。直播中条不摆，而这是中控自己问的，必须有回应：
   // 这个窗口内到的、条被收起的「有新版本」改在页脚写一句（「已是最新」「检查失败」本来就在页脚）
   var manualCheckAt = 0;
@@ -1606,7 +1606,7 @@
           if (msg.config.watchlist) renderWatchlist(msg.config.watchlist);
           // 违禁词警示开关：hello 每次都带真实值（默认关闭），不猜测、不沿用上一场
           setAlertsEnabled(!!msg.config.alerts_enabled);
-          // 闪购提醒的开关：老后端不带这个键就不动
+          // 「停止时提醒」的开关：老后端不带这个键就不动
           if ("flash_remind_enabled" in msg.config) setFlashRemind(!!msg.config.flash_remind_enabled);
           if (msg.config.disk) renderDisk(msg.config.disk);
           if (msg.config.recent_rooms) renderRecentRooms(msg.config.recent_rooms);
@@ -1654,8 +1654,8 @@
           setSessionStartedAt(msg.config.session_started_at);
           helloStatusDone = true;
           if (msg.config.status) setStatus(msg.config.status);
-          // 识别落后提示同样以服务端为准（专家审查 F3）：先收起，再按 config.health 画。以前 hello 不碰它，
-          // 断线期间那条「已追上」没收到的页面，一直挂着旧的「识别开始落后」到这一场停止。放在 setStatus
+          // 识别延迟那条提示同样以服务端为准（专家审查 F3）：先收起，再按 config.health 画。以前 hello 不碰它，
+          // 断线期间那条「已追上」没收到的页面，一直挂着旧的「语音识别：延迟 N 秒」到这一场停止。放在 setStatus
           // 之后：renderHealth 只在这一场还在进行时才揭开它
           healthBar.classList.add("hidden");
           syncHealthCond();
@@ -1796,7 +1796,7 @@
         updateCaption(msg);
         break;
       case "session_break":
-        // 新的一场开始：上一场的识别落后提示作废（专家审查 F3）。换主播走 quiet 停止、不发 idle，新一场的
+        // 新的一场开始：上一场的识别延迟提示作废（专家审查 F3）。换主播走 quiet 停止、不发 idle，新一场的
         // 统计循环又从 ok 数起、等级不变就不广播，不在这里收起，它会一直挂到下一次等级变化。
         // 回放里的分隔线是历史，不碰：此刻的状态由 hello 的 config.health 定
         if (!msg.replay) {
@@ -1969,7 +1969,7 @@
     }
     paintStatusText(state);
 
-    // 更新失败/被拒绝后恢复「一键更新」按钮，允许再试
+    // 更新失败/被拒绝后恢复「更新」按钮，允许再试
     if (state === "error" || state === "idle") resetUpdateBtn();
 
     // offline（本地连接断线重连中）不代表直播本身发生了变化：布局（开始面板/
@@ -1988,7 +1988,7 @@
     // 换主播按钮和停止按钮同一处切换：只在直播中/连接中有意义，待机/已结束/
     // 出错/离线时没有「正在监听的主播」可换
     if (switchBtn) switchBtn.classList.toggle("hidden", !active);
-    // 和本地服务断开期间「打开闪购助手」和开始、停止、继续点了也发不出去：先禁用，重连后的 hello 再带回真实状态
+    // 程序未连接期间「打开闪购助手」和开始、停止、继续点了也发不出去：先禁用，重连后的 hello 再带回真实状态
     if (flashOpenBtn) flashOpenBtn.disabled = state === "offline";
     if (flashOpenIcon) flashOpenIcon.disabled = state === "offline";
     if (flashOpenHome) flashOpenHome.disabled = state === "offline";
@@ -2027,8 +2027,8 @@
     if (detail) {
       renderStatusBanner(detail, msg.paths, !!msg.command);
       // 状态行里这一条的级别（今天：出错是出问题，别的都是普通）。现在多两种：断开超过 20 秒那句是出问题（红，总灯跟着红）；
-      // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯、黄标题）
-      // 带 tone 的（后端 app/server.py status，或页面自己发的断线提示）听它的：灯、排在第几条、总灯用同一个显示颜色。ok 是普通的
+      // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯）
+      // 带 tone 的（后端 app/server.py status，或页面自己发的断线提示）听它的：灯和排在第几条用同一个显示颜色，总灯只看有没有红。ok 是普通的
       // 一条、灯画绿（paintBannerTone）。同色里照原来的级别排（data.was）：主播未在直播画黄，状态仍是出错，排在别的黄提示前面
       bannerWas = statusBannerLevel(state);
       var bannerLevel = msg.tone === "ok" ? "info" : msg.tone || bannerWas;
@@ -2099,7 +2099,7 @@
     return "info";
   }
 
-  // ---- 和本机后台断开的两段（今天 → 现在） ----
+  // ---- 程序未连接的两段（今天 → 现在） ----
   // 今天：状态胶囊写「重新连接中」，20 秒后横幅换成「LiveCueDesk：未连接」；按钮只有闪购那几颗置灰。
   // 现在（设计 R1 第 12 条，用同一条 20 秒的线 offlineGone）：
   //   第一段 body.reconnecting（断开起前 20 秒）：状态词和灯黄，各处的数变淡（style.css，换色不用透明度），会发指令的按钮置灰；
@@ -2125,7 +2125,7 @@
     ["recent-clear"], ["transcript-export"], ["transcript-dir-btn"], ["brands-dir-btn"],
     ["guard-key-save"], ["guard-clear-auto"], ["guard-dir-btn"],
     // 终查后加的一批：点了会发指令、发不出去就静默丢掉（或只在连回来时补发）的。字号滑块、字幕译成、界面语言（设置下拉、
-    // 「中文 / English」两段、字幕译成下面那条提示里的切换）、翻译引擎的选择和保存、弹幕留意的开关和模式、闪购提醒、品牌下拉
+    // 「中文 / English」两段、字幕译成下面那条提示里的切换）、翻译引擎的选择和保存、弹幕留意的开关和模式、停止时提醒、品牌下拉
     // （点开时会发刷新）、打开 brands 文件夹；有自己置灰规矩的（留意的开关、本场重新启用两颗、磁盘删除）放开时按各自的规矩重画
     ["font-size"], ["target-lang"], ["lang-quick-zh"], ["lang-quick-en"], ["ui-lang-select"],
     ["engine-select"], ["engine-save"], ["brand-select"], ["brand-hint-open"],
@@ -2208,9 +2208,9 @@
     stripMark.setAttribute("class", "mark " + tone);
   }
 
-  // 当前字幕取景框的右角：直播中时照今天的「识别落后」消息写（health 的 level 和 backlog_sec）——落后黄灯「延迟 N 秒」、
+  // 当前字幕取景框的右角：直播中时照识别延迟消息写（health 的 level 和 backlog_sec）——落后黄灯「延迟 N 秒」、
   // 降级红灯「延迟 N 秒」（没有积压的红灯是识别连续出错，写「识别出错」）；没收到过或已追上是绿灯「无延迟」（整个画面唯一的绿字），这时四个角也是绿的。
-  // 连接中、首页不写。判断只看识别落后那一条此刻露没露、是哪一级（renderHealth 和收起它的几处），不另造
+  // 连接中、首页不写。判断只看识别延迟那一条此刻露没露、是哪一级（renderHealth 和收起它的几处），不另造
   var frameCorner = document.getElementById("live-frame-corner");
   var frameCornerText = document.getElementById("live-frame-corner-text");
   function paintFrameCorner() {
@@ -3211,7 +3211,7 @@
       commentHeadWord = headTip;
       commentHeadTone = "on";
     } else if (backendState === "connecting") {
-      // 带说明的连接中（读浏览器登录态、组件刚更新完正在重连）要让中控看得见
+      // 带说明的连接中（读浏览器登录信息、组件刚更新完正在重连）要让中控看得见
       title = backendDetail || "";
       if (!title) cls += " hidden";      // 没有说明：标题行已经写「连接中」，子行不重复
       emptyText = notConnected;
@@ -4159,13 +4159,13 @@
   if (guardClearAuto) guardClearAuto.addEventListener("click", function () { send({ type: "guard_clear_auto" }); });
   if (guardDirBtn) guardDirBtn.addEventListener("click", function () { send({ type: "open_guard_dir" }); });
 
-  // 识别落后时必须让中控看见——假装一切正常比晚几秒报警危险得多
+  // 识别延迟时必须让中控看见——假装一切正常比晚几秒报警危险得多
   // 持续提示（电脑休眠过、审计日志写不进去、识别改用 CPU……）：按 id 覆盖，level=clear 去掉。
   // 和 health（识别积压，会被「已追上」覆盖）、notice（几秒后消失）不同：这类状况中控必须
   // 看到，刷新页面也还在（服务端放在 hello 的 config.incidents 里）。
   var incidents = Object.create(null);
   // 带 × 的持续提示：时钟跳变那一条（2026-10-21 用户决定：一场合盖几十次，那条黄条一直挂着关不掉）和
-  // 「没有读到 TikTok 登录」那一条（2026-11-11 用户决定：不打算开那项权限时，它一直挂着关不掉）。
+  // 读不到 TikTok 登录那一条（login-unreadable，2026-11-11 用户决定：不打算开那项权限时，它一直挂着关不掉）。
   // 跟服务端 Pipeline.DISMISSABLE_INCIDENTS 是同一份（tests/test_clock_gap_dismiss.py 比对）；别的提示照旧
   // 只由程序自己撤。点 × 是让服务端撤：所有页面、手机同看一起收起，刷新也不再冒出来。时钟：又跳一次服务端会
   // 重新挂出（「本场第 N 次」接着数），10 分钟没再跳服务端也会自己收起。登录：这次运行里同样的观察不再挂出，
@@ -4241,7 +4241,7 @@
 
   // 「完全磁盘访问权限」那几步旁边的按钮（app/browser_login.py fda_button_lines、fda_open_argvs；app/pipeline.py
   // _open_fda）。2026-10-29 用户照着黄条的文字做不下来，是我们替他打开了那一页、在访达里选中了解释器，他拖进去才
-  // 成功。「没有读到 TikTok 登录」那条和自检「浏览器登录」那一行带 fda（{settings|python|terminal: 那一步的那一行
+  // 成功。读不到 TikTok 登录那条和自检「浏览器登录」那一行带 fda（{settings|python|terminal: 那一步的那一行
   // 字}）时，按钮接在那一行后面：哪一行只按 fda 给的字整行比对（同 pathOfLine），不从文字里猜；比不上的接在最后，
   // 不丢。fda 只在 macOS 上带，「终端」那一个只在从终端启动时带；表外的键不画。点了只发类型，不带任何路径或参数：
   // argv 在后端写死。按钮名和后端第 2 步、「终端」那一步里叫人去点的名字是同一套（browser_login.FDA_BUTTON_LABELS）
@@ -4395,7 +4395,7 @@
   }
 
   function renderHealth(msg) {
-    // 「识别落后/已降级」只对正在进行的这一场成立；停止或出错回到首页后，
+    // 识别延迟（两级）只对正在进行的这一场成立；停止或出错回到首页后，
     // 晚到的一条不该再把它揭开
     if (msg.level === "ok" || !streamActive) {
       healthBar.classList.add("hidden");
@@ -4436,7 +4436,7 @@
     });
   }
 
-  // 状态行里「识别落后」那一条：落后（lagging）要留意，降级（degraded）出问题。显示、隐藏照旧由上面和收起它的几处切 .hidden；
+  // 状态行里「语音识别：延迟 N 秒」那一条：落后（lagging）要留意，降级（degraded）出问题。显示、隐藏照旧由上面和收起它的几处切 .hidden；
   // 取景框右角的「无延迟 / 延迟 N 秒」跟着同一份（paintFrameCorner）
   // 某条持续提示的主行和它一字不差时，状态行里只留那一条：#health-bar 没有 .cond，样式不画它
   // （style.css `.cond-list > .health-bar:not(.cond)`）；它的 .hidden 不动，右角照旧看它
@@ -4496,7 +4496,7 @@
     renderSwitchRecentList();
   }
 
-  // 两段式确认，做法同顶栏「一键更新」（resetUpdateBtn/updateBtn 那一对）：
+  // 两段式确认，做法同更新条的「更新」（resetUpdateBtn/updateBtn 那一对）：
   // 第一次点只改文案、6 秒后自动复位，第二次点在窗口内才真的发送。这份列表
   // 是「一键开始」的唯一数据来源，误触清空的代价不小，原来一点就清、连按钮
   // 本身还是最显眼的系统蓝，是最容易被误触的地方之一（pm.md #5）
@@ -6140,7 +6140,7 @@
   var SC_LEVEL_SR_TEXT = { warn: L("（提醒）", " (warning)"), fail: L("（异常）", " (issue)") };
 
   // 自检「语音识别」一行上的「下载」（app/selfcheck.py ACTION_DOWNLOAD_ASR，后端 app/pipeline_asr_fetch.py）：
-  // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、和本地服务断开时置灰——服务端在这些时候也不下。
+  // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、程序未连接时置灰——服务端在这些时候也不下。
   // 正在下载时这一行没有按钮，状态写「下载中」。下完服务端重发这一行：模型下全了就没有 action
   var asrFetchBtn = null;
   var asrFetchBusy = false;
@@ -6549,7 +6549,7 @@
     captionsBelow = 0;
     scrollToTopNow();
     updateJumpButton();
-    // 识别落后提示只描述正在进行的那一场：后端停止时不会补发 level=ok，
+    // 识别延迟提示只描述正在进行的那一场：后端停止时不会补发 level=ok，
     // 一场在落后状态下结束，这条会一直留在首页上
     healthBar.classList.add("hidden");
     details.forget("health");
@@ -6721,17 +6721,17 @@
     var engSum = engineSummary(info);
     // 首页「字幕」卡片：灯和状态字「已开启」，启动时被回退是黄「备用引擎」（设计 T10）；
     // 下面一行是在用的引擎名（#engine-active，不带「备用引擎 · 」，整句在它的 title 里）
-    // 等模型（选了本地引擎、还没下好、先用着别的）不算回退：卡片照旧绿灯「已开启」，不变黄（说明在展开区里）
+    // 本地模型未下载（选了本地引擎、还没下好、先用着别的）不算回退：卡片照旧绿灯「已开启」，不变黄（说明在展开区里）
     var fellBack = engSum.hasNote && !engSum.waiting;
     paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
               fellBack ? L("备用引擎", "Fallback") : L("已开启", "On"));
-    // 等模型：第三行写带「本地模型未下载」的整句（次要字色、可折两行），灯和状态字仍是绿的「已开启」；回退照旧只写引擎名（黄灯说回退）
+    // 本地模型未下载：第三行写「{引擎} · 本地模型未下载」的整句（次要字色、可折两行），灯和状态字仍是绿的「已开启」；回退照旧只写引擎名（黄灯说回退）
     engineActive.textContent = engSum.waiting ? engSum.text : engSum.label;
     engineActive.title = engSum.text;
     engineUsageNote = engSum.usageNote;
-    // 引擎被回退、在等模型的提示（如「DeepL 未配置密钥，字幕可能发送至 Google」，来自 app/translator.py
+    // 引擎被回退、本地模型未下载的提示（如「DeepL 未配置密钥，字幕可能发送至 Google」，来自 app/translator.py
     // restore_engine），压过常规说明——用户上次的选择被改掉了，必须看得见。第一行是主行，换行以后是详情
-    // 等模型（程序自己在下，下好自己换）不要人动手：不带圆点，只有这期间完全没有翻译时才是黄点；回退（缺密钥等）是黄点
+    // 本地模型未下载（程序自己在下，下好自己换）不要人动手：不带圆点，只有这期间完全没有翻译时才是黄点；回退（缺密钥等）是黄点
     if (engSum.hasNote) {
       syncEngineFields();
       drawEngineNote(mainLine(String(info.note)), foldLines(info.note).slice(1),
@@ -7171,7 +7171,7 @@
       var id = sumTrack && sumTrack.shown;
       if (!id || !recapHead || !recapBody) return;
       setRowOpen(recapHead, recapBody, true);
-      // 那一行自己的请求（改的是它的 wantedRecapId）：要卡片上这一场，两边是同一份回顾。断开着时那一行照旧写「与本地服务断开…」
+      // 那一行自己的请求（改的是它的 wantedRecapId）：要卡片上这一场，两边是同一份回顾。断开着时那一行照旧写「程序未连接，操作未执行」
       recapNote(L("加载中", "Loading…"));
       askRecap(id);
       revealPanel(document.getElementById("recap-card"));

@@ -173,7 +173,7 @@
         <button id="fix-command-copy" class="btn small" data-en="Copy">复制</button>
       </div>
 
-      <!-- 识别落后/降级：中控必须看得见「检测正在落后多少秒」 -->
+      <!-- 持续提示、识别延迟：中控必须看得见「语音识别：延迟 N 秒」 -->
       <div id="incident-bar" class="incident-bar hidden"></div>
       <div id="health-bar" class="health-bar hidden"></div>
       <!-- 精确命中的违禁词：每条一行（app.js addExactLine），「标为已读」或「清空报警」撤掉。外面这层不占位 -->
@@ -656,7 +656,7 @@
         </div>
       </section>
 
-      <!-- 记录与系统：macOS 系统设置式的 inset grouped list（以前叫「设置」，翻译引擎、违禁词报警、弹幕留意、闪购提醒
+      <!-- 记录与系统：macOS 系统设置式的 inset grouped list（以前叫「设置」，翻译引擎、违禁词报警、弹幕留意、停止时提醒
            第三步起在上面的模块卡片里）。每行左图标、中名称、右一句状态摘要 + 箭头；点行就地展开原有内容。行本身是 <button>，
            键盘 Tab/空格/回车天然可用；aria-expanded 驱动箭头旋转 -->
       <section id="records" class="settings" aria-label="记录与系统" data-en-aria-label="Records and System">

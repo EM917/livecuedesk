@@ -460,7 +460,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
      .cond          在清单里；.cond-head 是这一条的第一块（左边的灯画在它身上）；.cond-sep 是第二条起的第一块（上边一道线）
      .cond-first / .cond-rest   清单里的第一条 / 其余的（收着时只露第一条）
      .cond-fail / .cond-attn / .cond-info   级别：灯和冒号前的标题（<b class="cond-title">）用状态色，普通提示的标题不上色；
-                              持续提示、状态横幅的标题不加粗不上色，只有灯
+                              持续提示、状态横幅、识别落后的标题不加粗不上色，只有灯
    收着：只露第一条（可以折行，不截断），右边「另有 N 条 ▾」；点开就地向下展开整张清单，把下面推下去（不盖住），
    最高占窗口四成，再多在里面滚。没有提示时整块不占位（.empty） */
 .conditions {
@@ -558,8 +558,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .cond-title { font-weight: 600; }
 .cond-fail .cond-title { color: var(--critical); }
 .cond-attn .cond-title { color: var(--attention); }
-/* 持续提示、状态横幅的主行是普通字，级别只看左边的灯（违禁词、更新、弹幕留意、识别落后那几条照旧） */
-.incident .cond-title, .status-banner .cond-title { font-weight: inherit; color: inherit; }
+/* 持续提示、状态横幅、识别落后的主行是普通字，级别只看左边的灯（违禁词、更新、弹幕留意那几条照旧） */
+.incident .cond-title, .status-banner .cond-title, .health-bar .cond-title { font-weight: inherit; color: inherit; }
 /* 原来条子开头那颗图标（setIconText 写的）：灯已经说了级别，不再画 */
 .conditions .incident > .i, .conditions .health-bar > .i, .conditions .status-banner > .i,
 .conditions #update-text > .i, .conditions .guard-bar-main > .i { display: none; }

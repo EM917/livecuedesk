@@ -259,7 +259,7 @@ def test_desktop_state_rows_icons_reach_4_5_to_1_on_surface(selector, row, dark)
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
 def test_desktop_error_status_banner_text_reaches_4_5_to_1_on_surface(dark):
     """出错的状态横幅整行字曾是 --critical、底 --surface。后来只有冒号前的标题（.cond-fail .cond-title）是 --critical，
-    落在 .conditions 的 --surface 上（违禁词、识别落后那几条现在还是）；横幅和持续提示的标题现在也是正文的字，只靠左边的灯，
+    落在 .conditions 的 --surface 上（违禁词那几条现在还是）；横幅、持续提示和识别落后的标题现在也是正文的字，只靠左边的灯，
     所以跟着 .cond 的 --text 走（上面 test_desktop_state_rows_text_… 钉着对比度）。"""
     toks = tokens("style.css", dark)
     bg = color(decls("style.css", ".conditions")["background"], toks)
@@ -267,7 +267,7 @@ def test_desktop_error_status_banner_text_reaches_4_5_to_1_on_surface(dark):
     assert rule["color"] == "var(--critical)" and "background" not in rule
     got = ratio(color(rule["color"], toks), bg)
     assert got >= 4.5, "{} 只有 {:.2f}:1".format("深色" if dark else "浅色", got)
-    for sel in (".incident .cond-title", ".status-banner .cond-title"):
+    for sel in (".incident .cond-title", ".status-banner .cond-title", ".health-bar .cond-title"):
         assert decls("style.css", sel) == {"font-weight": "inherit", "color": "inherit"}, sel
 
 

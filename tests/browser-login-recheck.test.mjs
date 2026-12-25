@@ -3,13 +3,13 @@
 // 2026-10-29 新 Mac 上，中控照着「完全磁盘访问权限」那几步做完，在点「开始翻译」之前没有任何地方告诉他成没成。
 // 这里在假 DOM 里把桌面页跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍：
 //   * 「没有读到 TikTok 登录」那条带 recheck 时，点开「授权」，那几步最后有这颗按钮；不带的没有；只有一行的接在字后面；
-//   * 自检「浏览器登录态」那一行带 recheck 时，那几步下面有这颗按钮；
+//   * 自检「浏览器登录」那一行带 recheck 时，那几步下面有这颗按钮；
 //   * 点了发 {type: "recheck_browser_login"}，不带别的字段；
 //   * 页面上有这颗按钮时，离开窗口再回来（blur→focus、visibilitychange）自动发一次，带 auto；两次之间至少隔 5 秒；
 //     没离开过、按钮不在了，都不发；
 //   * 刷新页面（hello 回放 config.incidents）照样画出按钮；
 //   * Safari 被系统拒绝读取、Chrome 读到了登录（login-5，用户 2026-10-29 选 A）：点「开始翻译」之前，自检摘要就是
-//     「通过 · 1 项提醒」，那一行带那几步和这颗按钮。
+//     「1 项提醒」，那一行带那几步和这颗按钮。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -27,17 +27,17 @@ const TEXT = {
       "2. 点「+」，按 ⌘⇧G，粘贴以下路径并回车，点「打开」，然后打开开关：\n" +
       "「/opt/demo/bin/python3.13」\n在列表中显示为 python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，然后重新打开。",
     signIn: "Safari 中未找到 TikTok 登录\n在 Safari 中登录 TikTok 后重试。\n需要登录的直播间可能无法连接，其他直播间不受影响。",
-    again: "重新检查", more: "授权", label: "怎么开",
-    row: { name: "浏览器登录态", level: "warn", detail: "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。",
-           fix: "1. …\n2. …", recheck: true, fix_label: "怎么开" },
-    okRow: { name: "浏览器登录态", level: "ok", detail: "Safari：读到了 TikTok 登录", fix: "" },
+    again: "重新检查", more: "授权", label: "授权",
+    row: { name: "浏览器登录", level: "warn", detail: "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。",
+           fix: "1. …\n2. …", recheck: true, fix_label: "授权" },
+    okRow: { name: "浏览器登录", level: "ok", detail: "Safari：读到了 TikTok 登录", fix: "" },
     // 照 app/selfcheck.py _browser_login_row 的样子抄：登录优先那一步要读的 Safari 被拒，Chrome 读到了登录
-    refusedRow: { name: "浏览器登录态", level: "warn",
+    refusedRow: { name: "浏览器登录", level: "warn",
                   detail: "读不到 Safari，系统没给权限。Chrome 里的登录读到了。只有要登录才能看的直播间用得到。",
-                  fix: "1. …\n2. …", recheck: true, fix_label: "怎么开" },
+                  fix: "1. …\n2. …", recheck: true, fix_label: "授权" },
     others: [{ name: "语音识别", level: "ok", detail: "large-v3-turbo", fix: "" },
              { name: "审计日志", level: "ok", detail: "能正常写入", fix: "" }],
-    oneWarning: "通过 · 1 项提醒",
+    oneWarning: "1 项提醒",
   },
   en: {
     notice: "Can’t read Safari sign-in\n" +
@@ -46,16 +46,16 @@ const TEXT = {
       "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch:\n" +
       "“/opt/demo/bin/python3.13”\nIn the list it’s called python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.",
     signIn: "No TikTok sign-in found in Safari\nSign in to TikTok in Safari, then try again.\nStreams that need a sign-in may not connect. Other streams work as usual.",
-    again: "Check Again", more: "Allow", label: "How to Fix",
+    again: "Check Again", more: "Allow", label: "Allow",
     row: { name: "Browser Login", level: "warn", detail: "Can’t read Chrome, Safari. macOS hasn’t given the app access. Only streams that need a sign-in use this.",
-           fix: "1. …\n2. …", recheck: true, fix_label: "How to Fix" },
+           fix: "1. …\n2. …", recheck: true, fix_label: "Allow" },
     okRow: { name: "Browser Login", level: "ok", detail: "Safari: found a TikTok sign-in", fix: "" },
     refusedRow: { name: "Browser Login", level: "warn",
                   detail: "Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. Only streams that need a sign-in use this.",
-                  fix: "1. …\n2. …", recheck: true, fix_label: "How to Fix" },
+                  fix: "1. …\n2. …", recheck: true, fix_label: "Allow" },
     others: [{ name: "Speech Recognition", level: "ok", detail: "large-v3-turbo", fix: "" },
              { name: "Audit Log", level: "ok", detail: "Can write to the log", fix: "" }],
-    oneWarning: "Passed · 1 warning",
+    oneWarning: "1 warning",
   },
 };
 
@@ -123,7 +123,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(button(span(page), "incident-recheck").textContent, W.again);
   });
 
-  test(lang + "：自检「浏览器登录态」那一行带那几步时，下面有「重新检查」", () => {
+  test(lang + "：自检「浏览器登录」那一行带那几步时，下面有「重新检查」", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
     selfcheck(page, [W.row]);
@@ -139,7 +139,7 @@ for (const lang of ["zh", "en"]) {
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  test(lang + "：Safari 被拒、Chrome 读到登录（login-5 A）：开始之前摘要就是「通过 · 1 项提醒」，点开那一行有步骤和按钮", () => {
+  test(lang + "：Safari 被拒、Chrome 读到登录（login-5 A）：开始之前摘要就是「1 项提醒」，点开那一行有步骤和按钮", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
     const checks = [W.others[0], W.refusedRow, W.others[1]];

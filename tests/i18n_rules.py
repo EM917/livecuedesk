@@ -21,7 +21,7 @@
 - 没写成检查的标点和句式（靠自己对）：顶栏按钮不加省略号（写 Switch Streamer，不写 Switch Streamer…）；
   不用分号（冒号后逐条列「名字：原因」时才用 “; ”）；冒号后面除非专有名词或整句，否则小写；说明和提示整句带句号；
   范围用 en dash（2–5 minutes）；按钮 1–3 个词、动词开头。
-- 图标按钮的 aria-label 就写它的名字（Close、Show comments）；读屏用的级别说明写成 “ (warning)” / “ (failed)”。"""
+- 图标按钮的 aria-label 就写它的名字（Close、Show comments）；读屏用的级别说明写成 “ (warning)” / “ (issue)”。"""
 import re
 
 # ---- 抽对范围 ----------------------------------------------------------------------------
@@ -162,14 +162,14 @@ UI_NAMES = {
     # 句子里也不许再写它（tests/test_ui_wording.py 的旧路径那几条钉着）
     "翻译引擎": "Translation Engine",
     "启动自检": "Startup Check",
-    "音频组件 ffmpeg": "Audio (ffmpeg)",
+    "音频组件": "Audio",
     "人声降噪": "Noise Reduction",
     "语音识别": "Speech Recognition",
     "违禁词表": "Banned-Term List",
-    "领域词表": "Glossary",
+    "商品词表": "Glossary",
     "审计日志": "Audit Log",
     "直播流解析": "Stream Lookup",
-    "浏览器登录态": "Browser Login",
+    "浏览器登录": "Browser Login",
     "观众弹幕": "Comments",
     "磁盘空间": "Storage",
     "违禁词报警": "Banned-Term Alerts",
@@ -329,19 +329,13 @@ STYLE_CHECKS = {"R13": R13_CHECKS, "R15": R15_CHECKS, "R16": R16_CHECKS}
 
 # R13、R15、R16 的例外：规则号 → {(中文臂 Pair.zh_key, 哪一条检查的说明): 理由}。只放行登记的那一条检查，
 # 同一句的别的检查照查。例外必须还在被用到（过期的登记会让测试红）。
-_PIP_ZH_PS = '在 PowerShell 里执行：& "{}" -m pip install{} "{}"{}'
-_PIP_ZH_TERM = '在终端里执行："{}" -m pip install{} "{}"{}'
+_PIP_LINE = '{}"{}" -m pip install{} "{}"{}'      # 命令那一行，两种终端同一个模板（app/selfcheck.py _pip_line）
 STYLE_EXCEPTIONS = {
     "R13": {
-        (_PIP_ZH_PS, R13_QUOTES):
+        (_PIP_LINE, R13_QUOTES):
             "整句是一条要用户原样复制的命令行，直引号是命令本身的写法，改成弯引号会让命令跑不起来",
-        (_PIP_ZH_TERM, R13_QUOTES):
-            "同上：给 Terminal 的 pip 命令行，直引号原样保留",
     },
-    "R15": {
-        (_PIP_ZH_PS, R15_AMP):
-            "& 是 PowerShell 的调用运算符，是命令行的一部分，不是「和」",
-    },
+    "R15": {},
 }
 
 # ---- R2：英文可以少引用中文里的变量（只限 JS，逐条登记） ------------------------------------

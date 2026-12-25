@@ -244,7 +244,7 @@ def test_js_pairs_strip_back_to_the_base_tokens():
         var STATUS = { idle: "待机", live: "直播中" };
         function f(n, s) {
           var raw = s.replace(/[!?.,;:)\\]'"<>]+$/, "");
-          return n + " 项功能未生效" + raw;
+          return n + " 项异常" + raw;
         }
     ''')
     new = _d('''
@@ -252,7 +252,7 @@ def test_js_pairs_strip_back_to_the_base_tokens():
         var STATUS = { idle: L("待机", "Ready"), live: L("直播中", "Live") };
         function f(n, s) {
           var raw = s.replace(/[!?.,;:)\\]'"<>]+$/, "");   // 正则原样
-          return LN(n, n + " 项功能未生效", "1 feature isn’t working", n + " features aren’t working") + raw;
+          return LN(n, n + " 项异常", "1 issue", n + " issues") + raw;
         }
     ''')
     ok, counts, why = S.compare_js(base, new)
@@ -331,7 +331,7 @@ def test_literals_replaced_by_constants_that_resolve_to_them():
             return asr
     '''
     others = {"app/i18n.py": 'APP_NAME = "LiveCueDesk"\n',
-              "app/selfcheck.py": 'NAMES = {"asr": "语音识别", "ffmpeg": "音频组件 ffmpeg"}\n'}
+              "app/selfcheck.py": 'NAMES = {"asr": "语音识别", "ffmpeg": "音频组件"}\n'}
     ok, cmp, why = _const(base, new, others)
     assert ok, why
     assert [expr for _, _, expr in cmp.mapping] == ["selfcheck.NAMES['asr']", "LIVE_ENDED_NOTE",
@@ -357,7 +357,7 @@ def test_an_existing_constant_may_become_an_alias():
     ('X = "语音识别"\nx = X\nY = 2\nY = 3\n', "基点这里没有语句"),                 # 同一个名字赋两次
 ])
 def test_anything_beyond_the_three_allowed_changes_is_caught(new, why):
-    others = {"app/selfcheck.py": 'NAMES = {"asr": "语音识别", "ffmpeg": "音频组件 ffmpeg"}\n'}
+    others = {"app/selfcheck.py": 'NAMES = {"asr": "语音识别", "ffmpeg": "音频组件"}\n'}
     ok, _, got = _const('x = "语音识别"\n', new, others)
     assert not ok and why in got
 

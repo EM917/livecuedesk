@@ -224,18 +224,18 @@ def install_hint():
     """没装 Ollama 时给用户的话。分平台说实话，别承诺做不到的事。"""
     url = OLLAMA_DOWNLOAD.get(sys.platform)
     if sys.platform == "darwin":
-        return (L("1. 去 ollama.com 下载 Ollama（约 179 MB）。\n"
-                  "2. 拖进「应用程序」，打开一次。\n"
-                  "3. 重开 LiveCueDesk，翻译模型会自动下载。",
+        return (L("1. 从 ollama.com 下载 Ollama（约 179 MB）。\n"
+                  "2. 将 Ollama 拖入「应用程序」并打开一次。\n"
+                  "3. 重新打开程序，翻译模型会自动下载。",
                   "1. Download Ollama from ollama.com (about 179 MB).\n"
-                  "2. Drag it to Applications and open it once.\n"
-                  "3. Reopen LiveCueDesk. The translation model downloads automatically."), url)
+                  "2. Drag Ollama to Applications and open it once.\n"
+                  "3. Reopen the app. The translation model downloads automatically."), url)
     if sys.platform == "win32":
-        return (L("1. 去 ollama.com 下载并装好 Ollama（约 1.5 GB，要管理员权限）。\n"
-                  "2. 重开 LiveCueDesk，翻译模型会自动下载。",
+        return (L("1. 从 ollama.com 下载并安装 Ollama（约 1.5 GB，需要管理员权限）。\n"
+                  "2. 重新打开程序，翻译模型会自动下载。",
                   "1. Download and install Ollama from ollama.com (about 1.5 GB, needs administrator rights).\n"
-                  "2. Reopen LiveCueDesk. The translation model downloads automatically."), url)
-    return (L("1. 照 ollama.com 上的说明装好 Ollama。\n2. 重开 LiveCueDesk，翻译模型会自动下载。",
+                  "2. Reopen the app. The translation model downloads automatically."), url)
+    return (L("1. 按 ollama.com 上的说明安装 Ollama。\n2. 重新打开程序，翻译模型会自动下载。",
               "1. Install Ollama by following the instructions on ollama.com.\n"
-              "2. Reopen LiveCueDesk. The translation model downloads automatically."),
+              "2. Reopen the app. The translation model downloads automatically."),
             "https://ollama.com/download")

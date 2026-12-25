@@ -1,8 +1,8 @@
 // 首页新结构的「最怕」第 3 条：自检有失败项却看不出来。
 //   取景框右上角的自检结论 #selfcheck-verdict（数就是 selfcheck 消息里的 summary）：
-//   有失败：结论红（灯 .fail）、字「N 项功能未生效」（同时有提醒写「N 项提醒 · N 项功能未生效」）；
+//   有失败：结论红（灯 .fail）、字「N 项异常」（同时有提醒写「N 项异常 · N 项提醒」）；
 //           「记录与系统 > 启动自检」那一行自己展开，那一行的摘要写失败数、行头带 .has-fail；
-//   只有提醒：结论黄、那一行不自己展开；全过：绿「全部通过」；还没结果：空心灯「检查中」；
+//   只有提醒：结论黄、那一行不自己展开；全过：绿「全部正常」；还没结果：空心灯「检查中」；
 //   点结论 = 那一行展开（已展开不收）、焦点给 #sc-head；
 //   断线：结论不进断线置灰（照样点得开）；超过 20 秒（body.offline）样式把结论写成「—」配虚线灯（读 web/style.css 那几条）。
 // 页面是 node:vm 里真跑的 web/app.js，中文、英文两种界面各跑一遍。
@@ -12,8 +12,8 @@ import { web } from "./desktop-page.mjs";
 import { homePage, SELFCHECK, sentOf, chain, assertShown, hiddenNow, expanded } from "./home-helpers.mjs";
 
 const TEXT = {
-  zh: { fail: "1 项功能未生效", both: "1 项提醒 · 1 项功能未生效", warn: "1 项提醒", ok: "全部通过", wait: "检查中", failRow: "1 项功能未生效" },
-  en: { fail: "1 feature isn’t working", both: "1 warning · 1 feature isn’t working", warn: "1 warning", ok: "All passed", wait: "Checking…", failRow: "1 feature isn’t working" },
+  zh: { fail: "1 项异常", both: "1 项异常 · 1 项提醒", warn: "1 项提醒", ok: "全部正常", wait: "检查中", failRow: "1 项异常" },
+  en: { fail: "1 issue", both: "1 issue · 1 warning", warn: "1 warning", ok: "No issues", wait: "Checking…", failRow: "1 issue" },
 };
 const verdict = (page) => ({ text: page.el("selfcheck-verdict-text").textContent, lamp: page.el("selfcheck-verdict-lamp").className,
                              cls: page.el("selfcheck-verdict").className });
@@ -41,7 +41,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(page.el("sc-list").children.some((li) => li.className.includes("fail")), "清单里有那一条失败项");
   });
 
-  test(name("失败和提醒都有：结论写「N 项提醒 · N 项功能未生效」，还是红"), () => {
+  test(name("失败和提醒都有：结论写「N 项异常 · N 项提醒」，还是红"), () => {
     const page = homePage(lang, { selfcheck: SELFCHECK(1, 1) });
     assert.equal(verdict(page).text, W.both);
     assert.match(verdict(page).lamp, /\bfail\b/);
@@ -52,8 +52,8 @@ for (const lang of ["zh", "en"]) {
     const sc = (fail, warn) => ({ summary: { fail, warn, total: fail + warn + 1 },
       checks: SELFCHECK(1, 1).checks.concat([{ name: "Extra", level: "ok", detail: "ok" }]) });
     const N = {
-      zh: { both: "3 项提醒 · 2 项功能未生效", fail: "2 项功能未生效", warn: "3 项提醒", failRow: "2 项功能未生效" },
-      en: { both: "3 warnings · 2 features aren’t working", fail: "2 features aren’t working", warn: "3 warnings", failRow: "2 features aren’t working" },
+      zh: { both: "2 项异常 · 3 项提醒", fail: "2 项异常", warn: "3 项提醒", failRow: "2 项异常" },
+      en: { both: "2 issues · 3 warnings", fail: "2 issues", warn: "3 warnings", failRow: "2 issues" },
     }[lang];
     const both = homePage(lang, { selfcheck: sc(2, 3) });
     assert.equal(verdict(both).text, N.both);
@@ -66,7 +66,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(homePage(lang, { selfcheck: sc(2, 0) }).el("sc-summary").textContent, N.failRow, "那一行的摘要也写 2");
   });
 
-  test(name("只有提醒：结论黄、那一行不自己展开；全部通过：绿；还没结果：空心灯「检查中」"), () => {
+  test(name("只有提醒：结论黄、那一行不自己展开；全部正常：绿；还没结果：空心灯「检查中」"), () => {
     const warn = homePage(lang, { selfcheck: SELFCHECK(0, 1) });
     assert.equal(verdict(warn).text, W.warn);
     assert.match(verdict(warn).lamp, /\bwarn\b/);

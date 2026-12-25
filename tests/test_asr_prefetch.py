@@ -94,14 +94,18 @@ def test_the_row_offers_a_download_with_its_size_only_while_the_model_is_missing
     assert row["size_mb"] == 3100 and row["busy"] is False
     assert row["detail"] == "语音模型还没下载（约 3.1 GB）"
     assert en(row["detail"]) == "The speech model isn’t downloaded yet (about 3.1 GB)"
-    assert row["fix"] == "开播前先下好，不然开播时字幕要等。"
-    assert en(row["fix"]) == "Download it before you go live, or captions will have to wait."
+    assert row["fix"] == ""
+    assert (row["state"], en(row["state"])) == ("未下载 · 3.1 GB", "Not downloaded · 3.1 GB")
+    assert row["more"] == "开播时模型未下载完，字幕会延后出现。\n下载大小约 3.1 GB。"
+    assert en(row["more"]) == ("If the model isn’t downloaded when you go live, captions start late.\n"
+                               "The download is about 3.1 GB.")
 
     _asr_env(monkeypatch, cached=True)
     row = run(selfcheck.check_asr(ARGS))
     assert row["level"] == selfcheck.OK
     assert "action" not in row and "size_mb" not in row and "busy" not in row
     assert row["detail"] == "mlx + large-v3（模型已下载）"
+    assert row["state"] == en(row["state"]) == "mlx-whisper large-v3" and "more" not in row
 
 
 def test_while_downloading_the_row_says_so_and_drops_the_steps(monkeypatch):
@@ -111,6 +115,8 @@ def test_while_downloading_the_row_says_so_and_drops_the_steps(monkeypatch):
     assert row["detail"] == "正在下载语音模型（约 3.1 GB）"
     assert en(row["detail"]) == "Downloading the speech model (about 3.1 GB)"
     assert row["fix"] == ""
+    assert (row["state"], en(row["state"])) == ("下载中 · 3.1 GB", "Downloading… 3.1 GB")
+    assert row["more"] == "开播时模型未下载完，字幕会延后出现。"
 
 
 def test_a_model_of_unknown_size_still_gets_the_button_without_a_size(monkeypatch):
@@ -119,6 +125,10 @@ def test_a_model_of_unknown_size_still_gets_the_button_without_a_size(monkeypatc
     assert row["action"] == "download_asr_model" and row["size_mb"] is None
     assert row["detail"] == "语音模型还没下载"
     assert en(row["detail"]) == "The speech model isn’t downloaded yet"
+    assert (row["state"], en(row["state"])) == ("未下载", "Not downloaded")
+    assert row["more"] == "开播时模型未下载完，字幕会延后出现。"
+    row = run(selfcheck.check_asr(ARGS, {"fetching": True}))
+    assert (row["state"], en(row["state"])) == ("下载中", "Downloading…")
 
 
 def test_the_cpu_on_apple_silicon_warning_keeps_its_own_steps_and_no_button(monkeypatch):
@@ -130,7 +140,9 @@ def test_the_cpu_on_apple_silicon_warning_keeps_its_own_steps_and_no_button(monk
     row = run(selfcheck.check_asr(ARGS))
     assert "action" not in row
     assert row["detail"] == "语音识别没用上这台 Mac 的 GPU，慢一倍多，播久了报警可能会晚。"
-    assert row["fix"] == "重开程序会自动补装。一直这样就反馈给开发者。" and "fix_label" not in row
+    assert row["state"] == "未使用 GPU"
+    assert row["more"] == ("识别速度慢一倍以上，长时间监听时报警可能延后。\n1. 重新打开程序，缺少的组件会自动安装。\n"
+                           "2. 问题持续时，将此情况反馈给开发者。") and "fix_label" not in row
 
 
 # ---- 两边共用的推导 ---------------------------------------------------------------------------

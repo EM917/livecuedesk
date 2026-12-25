@@ -48,7 +48,7 @@ def test_local_engine_with_ollama_down_is_a_failure(monkeypatch):
     """配了本地引擎但 Ollama 没开——这正是「配置看着对，其实不工作」。"""
     c = check("hymt2", "…1.8B…", reachable=False, monkeypatch=monkeypatch)
     assert c["level"] == "fail"
-    assert c["fix"]
+    assert c["more"]
 
 
 def test_google_is_a_warning_with_a_way_out(monkeypatch):
@@ -59,9 +59,10 @@ def test_google_is_a_warning_with_a_way_out(monkeypatch):
     """
     c = check("google", monkeypatch=monkeypatch)
     assert c["level"] == "warn"
-    assert "ollama.com" in c["fix"]
-    assert "ollama pull" not in c["fix"]
+    assert "ollama.com" in c["more"]
+    assert "ollama pull" not in c["more"]
     assert "违禁词报警照常" in c["detail"]      # 别让人以为报警也废了
+    assert "违禁词报警不受影响" in c["more"]
 
 
 def test_no_translator_object_does_not_guess():

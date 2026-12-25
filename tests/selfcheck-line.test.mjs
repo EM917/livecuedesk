@@ -32,7 +32,7 @@ for (const lang of ["zh", "en"]) {
     ]);
     const all = [0, 1, 2, 3].map((i) => parts(row(page, i)));
     assert.deepEqual(all.map((p) => p.lamp), ["lamp on", "lamp warn", "lamp fail", "lamp"]);
-    assert.deepEqual(all.map((p) => p.name.textContent), ["", T("（提醒）", " (warning)"), T("（未通过）", " (failed)"), ""].map((s) => base.name + s));
+    assert.deepEqual(all.map((p) => p.name.textContent), ["", T("（提醒）", " (warning)"), T("（异常）", " (issue)"), ""].map((s) => base.name + s));
     assert.deepEqual(all.map((p) => p.value), ["4 GB", "4 GB", "4 GB", "4 GB"]);
     assert.ok(all.every((p) => p.right.length === 0 && p.head.cls.includes("ln-bare")), "没有详情：没有按钮，右边空出箭头那一格");
     assert.deepEqual(all[1].below.map((e) => [e.cls.join(" "), e.textContent]), [["ln-note", "small print"]]);

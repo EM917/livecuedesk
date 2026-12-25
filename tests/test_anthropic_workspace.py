@@ -220,13 +220,13 @@ def test_the_selfcheck_row_says_what_anthropic_said_and_what_to_do(key_only):
     row, seen = serve(body)
     assert row["level"] == selfcheck.FAIL
     detail, detail_en = both(row["detail"])
-    fix, fix_en = both(row["fix"])
+    fix, fix_en = both(row["more"])
     assert detail == "这把 Claude 密钥没绑工作区，翻译用不了。"
     assert detail_en == "This Claude API key isn’t tied to a workspace, so it can’t translate."
-    assert fix == ("两个办法选一个：\n"
-                   "1. 去 Claude Console 新建一把选了工作区（比如 Default）的密钥，填进「字幕 > 翻译引擎」里。\n"
-                   "2. 把工作区 ID 填进「字幕 > 翻译引擎」里。ID 是 wrkspc_ 开头，在 Console 的 Workspaces 页面上。")
-    assert row["fix_label"] == "怎么修"
+    assert fix == ("此 Claude 密钥未绑定工作区，无法翻译。违禁词报警不受影响。选择以下任一方法：\n"
+                   "• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「字幕 > 翻译引擎」。\n"
+                   "• 在「字幕 > 翻译引擎」中填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 Workspaces 页面。")
+    assert both(row["state"]) == ("未绑定工作区", "No workspace") and "fix_label" not in row
     assert not CJK.search(detail_en + fix_en)
     assert KEY not in json.dumps(row, ensure_ascii=False) + detail_en + fix_en
 

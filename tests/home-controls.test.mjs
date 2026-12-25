@@ -403,7 +403,7 @@ row(30, ".recent-chip（动态）最近直播间的主播：账号等宽字，�
 // =====================================================================================================================
 const BROWSER_ROW = { name: "Browser Login", level: "warn", detail: "no sign-in", fix: "1. settings step\n2. python step", recheck: true,
   fda: { settings: "1. settings step", python: "2. python step" } };
-const ASR_ROW = { name: "Speech Recognition", level: "warn", detail: "model not downloaded", fix: "Download it.", action: "download_asr_model", size_mb: 3100, busy: false };
+const ASR_ROW = { name: "Speech Recognition", level: "warn", detail: "model not downloaded", fix: "", state: "Not downloaded · 3.1 GB", more: "Download it.", action: "download_asr_model", size_mb: 3100, busy: false };
 const CHECKS = (rows) => ({ summary: { fail: 0, warn: rows.length, total: rows.length }, checks: rows });
 
 row(31, "#sc-head 启动自检：记录与系统第 1 行，点了本地展开 / 收起 #sc-list", (lang) => {
@@ -437,14 +437,15 @@ row(33, ".sc-recheck（动态）自检里的「重新检查」：点了发 reche
   assert.equal(sentOf(page, "recheck_browser_login").length, 1);
 });
 
-row(34, ".sc-action（动态）自检里的「下载」：点了发 download_asr_model，和 #24 一起变灰", (lang) => {
+row(34, ".sc-action（动态）自检里的「下载」：点了发 download_asr_model，这颗撤掉、#24 变灰", (lang) => {
   const page = homePage(lang, { selfcheck: CHECKS([ASR_ROW]) });
   open(page, "selfcheck");
   const b = page.el("sc-list").querySelector(".sc-action");
   assert.ok(b);
   b.click();
   assert.deepEqual(sentOf(page, "download_asr_model"), [{ type: "download_asr_model" }]);
-  assert.ok(b.disabled && page.el("asr-model-hint-btn").disabled, "两处一起灰");
+  assert.equal(page.el("sc-list").querySelector(".sc-action"), null, "点不了第二次");
+  assert.ok(page.el("asr-model-hint-btn").disabled, "首页那颗灰了");
 });
 
 // =====================================================================================================================

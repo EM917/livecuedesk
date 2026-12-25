@@ -739,7 +739,7 @@ def test_no_readable_login_raises_a_persistent_incident_and_monitoring_still_sta
     # Safari 读不了，叫人去登录是白忙。wire 把平台定成 macOS：那几步按按钮写（「在访达中显示」等）
     assert bl.fda_steps(buttons=True) in text and "中登录 TikTok" not in text
     assert banner["fda"] == bl.fda_button_lines()
-    assert "自检" not in text and "浏览器登录态" not in text            # 那一行可能不带步骤，直播中也看不见
+    assert "自检" not in text and "浏览器登录" not in text            # 那一行可能不带步骤，直播中也看不见
     assert not any(word in text for word in GUESSED_LABELS)
     assert not INCIDENT.startswith("session:")
 

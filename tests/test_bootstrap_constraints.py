@@ -681,8 +681,8 @@ def test_the_upgrade_text_says_what_was_seen_and_what_to_do(platform):
     assert not i18n.CJK.search(en) and "3.9" in en and "3.10" in en and "python.org" in en
     assert ("完全磁盘访问权限" in text) is darwin
     assert ("Full Disk Access" in en) is darwin
-    # 路径和步骤指向窗口顶部那条提示，不指向「浏览器登录态」那一行：直播中首页隐藏着，那一行看不见（2026-10-29）
-    assert "浏览器登录态" not in text and "Browser Login" not in en
+    # 路径和步骤指向窗口顶部那条提示，不指向「浏览器登录」那一行：直播中首页隐藏着，那一行看不见（2026-10-29）
+    assert "浏览器登录" not in text and "Browser Login" not in en
     assert ("窗口顶上的提示里有步骤" in text) is darwin
     assert ("the notice at the top of the window has the steps" in en) is darwin
     for word in ("可能", "似乎", "might", "maybe", "probably"):

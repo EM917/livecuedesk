@@ -843,7 +843,7 @@ test("英文页：翻译引擎说明与密钥框、自检的读屏级别、复�
   assert.equal(save.textContent, "Save");
 
   const levels = page.el("sc-list").querySelectorAll(".sr-only").map((n) => n.textContent);
-  assert.deepEqual(levels, [" (warning)", " (failed)"]);
+  assert.deepEqual(levels, [" (warning)", " (issue)"]);
 
   page.push({ type: "status", state: "error", detail: "Something broke.", command: "pip install x" });
   const copy = page.el("fix-command-copy");

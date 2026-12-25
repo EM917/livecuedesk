@@ -31,7 +31,7 @@ HINT = "Install Ollama from ollama.com, then reopen the app."      # localmodel.
 WARNING = "Line 7 'foo # x' can't match: put the comment on its own line"   # detector.load_warnings
 OBSERVED = "Chrome: no TikTok sign-in"                               # browser_login.observed_text
 
-ENGLISH_NAMES = {"Audio (ffmpeg)", "Noise Reduction", "Speech Recognition", "Translation Engine",
+ENGLISH_NAMES = {"Audio", "Noise Reduction", "Speech Recognition", "Translation Engine",
                  "Banned-Term List", "Glossary", "Audit Log", "Stream Lookup", "Browser Login",
                  "Comments", "Comment Review", "Storage"}
 UNFILLED = re.compile(r"\{[^{}]*\}")
@@ -380,13 +380,13 @@ def test_every_selfcheck_row_reads_as_english(scenario, monkeypatch, tmp_path):
             assert not UNFILLED.search(en[key]), (scenario, key, en[key])
             assert "  " not in en[key].strip(), (scenario, key, en[key])    # 拼接处没有多空格
         # 两种行多带键，别的行、别的情况都只有这四个键：
-        # - recheck：「浏览器登录态」那一行带「完全磁盘访问权限」那几步时多出来的布尔键（页面画「重新检查」），
+        # - recheck：「浏览器登录」那一行带「完全磁盘访问权限」那几步时多出来的布尔键（页面画「重新检查」），
         #   不是文字，英文界面上不用换。fda：同一行在 macOS 上多出来的 {按钮: 那一行}，只跟着 recheck 出现，
         #   那几行是文字，也得是英文
         # - action / size_mb / busy：「语音识别」一行模型还没下全时多带「下载」那一下（app/selfcheck.py _check）
         # - fix_label：办法收在按钮后面的行多带按钮上的字，也得是英文
         if "fix_label" in row:
-            assert en["fix_label"] in ("How to Fix", "How to Install", "How to Translate on This Computer"), \
+            assert en["fix_label"] in ("How to Fix", "Allow"), \
                 (scenario, en["fix_label"])
         # - state / note / more / more_label：标准的一行显示用的字（web/detail.js statusLine），给了的都得是英文；
         #   dot 是圆点颜色，不是文字
@@ -435,16 +435,23 @@ def test_pip_command_reads_as_the_end_of_a_sentence(monkeypatch, tmp_path):
 
 
 def test_manual_install_command_follows_the_note_in_english_order(monkeypatch, tmp_path):
-    row = _one("asr", monkeypatch, tmp_path, lambda r: NOTE in r["fix"])
-    cmd = _pip(monkeypatch, "mlx-whisper", upgrade=False)
-    assert i18n.text(row["fix"], i18n.EN) == (
-        NOTE + "\nTo install it yourself, wait until you’re not monitoring, then " + i18n.text(cmd, i18n.EN)
-        + ". Then reopen the app.")
-    assert row["fix"] == NOTE + "\n想自己装，等下播后" + cmd + "，再重开程序。"
+    row = _one("asr", monkeypatch, tmp_path, lambda r: NOTE in r.get("more", ""))
+    with monkeypatch.context() as mp:
+        mp.setattr(sys, "executable", PY)
+        cmd = selfcheck._pip_line("mlx-whisper", upgrade=False)
+    assert str(cmd).endswith(' -m pip install "mlx-whisper" -c "{}"'.format(selfcheck.ROOT / "constraints.txt"))
+    assert i18n.text(row["more"], i18n.EN).split("\n") == [
+        "Recognition is more than twice as slow, and alerts may be delayed in long sessions.", NOTE,
+        "To install it manually, run this command in Terminal after the stream, then reopen the app.",
+        i18n.text(cmd, i18n.EN)]
+    assert row["more"].split("\n") == [
+        "识别速度慢一倍以上，长时间监听时报警可能延后。", NOTE,
+        "手动安装：直播结束后，在「终端」中运行以下命令，再重新打开程序。", cmd]
+    assert (row["state"], i18n.text(row["state"], i18n.EN)) == ("未使用 GPU", "Not using GPU")
     assert i18n.text(row["detail"], i18n.EN) == (
         "Speech recognition isn’t using this Mac’s GPU. It’s more than twice as slow, and alerts may be late "
         "in long sessions.")
-    assert row["fix_label"] == "怎么修"
+    assert "fix_label" not in row
 
 
 def test_comments_install_and_update_commands(monkeypatch, tmp_path):
@@ -467,12 +474,12 @@ def test_comments_install_and_update_commands(monkeypatch, tmp_path):
 
 
 # I10：换 Python 的照做步骤。macOS 上多一步：给新的 Python 重新授「完全磁盘访问权限」
-SWITCH_ZH = ("1. 从 python.org 装 Python 3.10 或更新的。\n2. 退出 LiveCueDesk，删掉程序文件夹里的 .venv 文件夹。\n"
-             "3. 再打开，会自动重装组件（约 1.4 GB，要联网）。")
+SWITCH_ZH = ("1. 从 python.org 安装 Python 3.10 或更高版本。\n2. 退出 LiveCueDesk，删除程序文件夹中的 .venv 文件夹。\n"
+             "3. 重新打开程序，组件会自动重新安装（约 1.4 GB，需要联网）。")
 SWITCH_EN = ("1. Install Python 3.10 or later from python.org.\n2. Quit LiveCueDesk and delete the .venv folder in "
-             "the app folder.\n3. Open it again. It reinstalls its components (about 1.4 GB, needs an internet "
+             "the app folder.\n3. Reopen the app. It reinstalls its components (about 1.4 GB, needs an internet "
              "connection).")
-FDA_ZH = "\n4. 给新的 Python 再开一次「完全磁盘访问权限」，步骤在「浏览器登录态」那一行。"
+FDA_ZH = "\n4. 为新的 Python 重新授予「完全磁盘访问权限」，步骤见「浏览器登录」一行。"
 FDA_EN = "\n4. Turn on Full Disk Access again for the new Python. The steps are in the Browser Login row."
 
 
@@ -518,9 +525,11 @@ def test_a_rosetta_python_gets_its_own_asr_row(monkeypatch, tmp_path):
                        "long sessions.")
     assert "较小" not in row["detail"] and "smaller" not in english
     # Rosetta 只在 macOS 上：步骤带「完全磁盘访问权限」那一步
-    assert row["fix"] == SWITCH_ZH + FDA_ZH
-    assert i18n.text(row["fix"], i18n.EN) == SWITCH_EN + FDA_EN
-    assert row["fix_label"] == "怎么修"
+    assert row["more"] == "当前 Python 为 Intel 版，识别速度较慢，长时间监听时报警可能延后。\n" + SWITCH_ZH + FDA_ZH
+    assert i18n.text(row["more"], i18n.EN) == (
+        "The current Python is the Intel version, so recognition is slow and alerts may be delayed in long "
+        "sessions.\n" + SWITCH_EN + FDA_EN)
+    assert (row["state"], i18n.text(row["state"], i18n.EN)) == ("未使用 GPU", "Not using GPU")
 
 
 def test_the_low_disk_row_points_to_the_storage_row_in_both_languages(monkeypatch):
@@ -555,6 +564,8 @@ def test_the_released_model_error_from_asr_reads_as_english():
     assert i18n.text(row["detail"], i18n.EN) == (
         "Speech recognition switched to a slower mode, so alerts may be late. Details: The speech model had "
         "already been unloaded")
+    assert row["more"].split("\n")[-1] == "技术细节：识别模型已释放"
+    assert i18n.text(row["more"], i18n.EN).split("\n")[-1] == "Details: The speech model had already been unloaded"
     row = run(selfcheck.check_asr(args, {"load_error": {"backend": "mlx", "model": "turbo",
                                                          "error": error}}))
     # 加载失败那一行不带错误原话了（同一刻的横幅和审计里有）
@@ -637,7 +648,8 @@ def test_an_unfinished_check_says_so_and_keeps_the_error_english(monkeypatch, tm
         "works.")
 
 
-MODEL_LOAD_FIX_EN = "Check your network and storage, then click Start. If that doesn’t help, reopen the app."
+MODEL_LOAD_MORE_EN = ("There are no captions or banned-term alerts this session.\n1. Check your network connection and "
+                      "storage.\n2. Click Start to try again.\n3. If it’s still unavailable, reopen the app.")
 
 
 def test_a_failed_model_load_reads_like_the_banner(monkeypatch, tmp_path):
@@ -648,7 +660,7 @@ def test_a_failed_model_load_reads_like_the_banner(monkeypatch, tmp_path):
     for row in failed:
         assert i18n.text(row["detail"], i18n.EN) == (
             "The speech model didn’t load, so there are no captions or banned-term alerts this session.")
-        assert i18n.text(row["fix"], i18n.EN) == MODEL_LOAD_FIX_EN
+        assert i18n.text(row["more"], i18n.EN) == MODEL_LOAD_MORE_EN
 
 
 def test_stream_lookup_rows_say_sign_in(monkeypatch, tmp_path):
@@ -664,48 +676,28 @@ def test_stream_lookup_rows_say_sign_in(monkeypatch, tmp_path):
 _HYMT = "本地 Hy-MT2 1.8B"
 _HYMT_EN = "Local Hy-MT2 1.8B"
 
-# (场景, 主行中, 主行英, 办法中, 办法英, 按钮中, 按钮英)。办法是 HINT 的行，HINT 是 localmodel.install_hint 的替身
+# (场景, 主行中, 主行英, 办法中, 办法英, 按钮中, 按钮英)。办法、按钮空着的行已经换成
+# 状态加详情（下面 STATE_ROWS 逐字认），这里只认审计和终端记的那句 detail 没变
 FINAL_ROWS = [
     ("ffmpeg", "找不到 ffmpeg，收不到直播声音。",
-     "Couldn’t find ffmpeg, so the app can’t get the stream’s audio.",
-     "重开程序，会自动补装。", "Reopen the app to install it automatically.", None, None),
-    ("ffmpeg", "ffmpeg 跑不起来，收不到直播声音。", "ffmpeg won’t run, so the app can’t get the stream’s audio.",
-     "macOS 提示「无法验证开发者」的话，在「系统设置」→「隐私与安全性」里放行。还不行就用 brew install ffmpeg 装一个。",
-     "If macOS says the developer can’t be verified, allow it in System Settings > Privacy & Security. If that "
-     "doesn’t help, install it with brew install ffmpeg.", None, None),
+     "Couldn’t find ffmpeg, so the app can’t get the stream’s audio.", "", "", None, None),
+    ("ffmpeg", "ffmpeg 跑不起来，收不到直播声音。", "ffmpeg won’t run, so the app can’t get the stream’s audio.", "", "", None, None),
     ("denoise", "降噪还没下载，第一次点「开始翻译」时会自动下。",
      "Noise reduction isn’t downloaded yet. It downloads the first time you click Start.", "", "", None, None),
-    ("denoise", "降噪用不了，背景音乐会影响识别。", "Noise reduction won’t run, so background music can affect recognition.",
-     "删掉程序文件夹里的 models/bd.rnnn，再点「开始翻译」，会重新下载。",
-     "Delete models/bd.rnnn in the app folder, then click Start. The app downloads it again.", None, None),
+    ("denoise", "降噪用不了，背景音乐会影响识别。", "Noise reduction won’t run, so background music can affect recognition.", "", "", None, None),
     ("asr", "语音识别的组件没装好，听不了直播。",
-     "The speech recognition component isn’t installed, so the app can’t monitor streams.",
-     "重开程序，会自动补装。一直这样就反馈给开发者。",
-     "Reopen the app to install it automatically. If this keeps happening, report it to the developer.",
-     None, None),
+     "The speech recognition component isn’t installed, so the app can’t monitor streams.", "", "", None, None),
     ("translator", "在用 Google 免费翻译，播久了可能整段翻不出来。违禁词报警照常。",
      "Using free Google translation. In long sessions, whole stretches may go untranslated. Banned-term alerts "
-     "still work.", HINT, HINT, "怎么换成本机翻译", "How to Translate on This Computer"),
-    ("translator", _HYMT + " 用不了，Ollama 没在运行。", _HYMT_EN + " isn’t available. Ollama isn’t running.",
-     "程序会自动打开 Ollama。一直没好，就自己打开它，再在「字幕 > 翻译引擎」里点一次「保存」。",
-     "The app opens Ollama automatically. If nothing changes, open it yourself, then click Save in Captions > "
-     "Translation Engine.", None, None),
-    ("translator", _HYMT + " 用不了，Ollama 没在运行。", _HYMT_EN + " isn’t available. Ollama isn’t running.",
-     HINT, HINT, "怎么装", "How to Install"),
+     "still work.", "", "", None, None),
+    ("translator", _HYMT + " 用不了，Ollama 没在运行。", _HYMT_EN + " isn’t available. Ollama isn’t running.", "", "", None, None),
     ("translator", _HYMT + " 的模型 hy-mt2-1.8b 还没下好，字幕先显示原文，违禁词报警照常。",
      _HYMT_EN + " needs the model hy-mt2-1.8b, which isn’t downloaded yet. Captions show the original text. "
-     "Banned-term alerts still work.",
-     "模型没在直播时会自动下载，进度在首页。不想等，就在「字幕 > 翻译引擎」里换一个引擎。",
-     "The model downloads automatically when you’re not monitoring, with progress on the home screen. Or choose "
-     "another engine in Captions > Translation Engine.", None, None),
-    ("translator", "Claude 还没有密钥。", "No API key for Claude yet.",
-     "在「字幕 > 翻译引擎」里填密钥。没有密钥就选「自动」。",
-     "Enter a key in Captions > Translation Engine. If you don’t have one, choose Automatic.", None, None),
+     "Banned-term alerts still work.", "", "", None, None),
+    ("translator", "Claude 还没有密钥。", "No API key for Claude yet.", "", "", None, None),
     ("deepl", "DeepL 能用，但译成 en 时用不了它的词表，商品名可能翻不准。",
      "DeepL works, but its glossary isn’t used for en, so product names may be less accurate.", "", "", None, None),
-    ("deepl", "DeepL 连不上（connection reset）。", "Couldn’t connect to DeepL (connection reset).",
-     "检查密钥和网络，或者换成本地 Hy-MT2。", "Check the API key and your network, or switch to Local Hy-MT2.",
-     None, None),
+    ("deepl", "DeepL 连不上（connection reset）。", "Couldn’t connect to DeepL (connection reset).", "", "", None, None),
     ("deepl", "DeepL 能用，但词表没用上，商品名可能翻不准。",
      "DeepL works, but its glossary isn’t in use, so product names may be less accurate.",
      "词表没建成的话，2 分钟后会自动再试。", "If the glossary couldn’t be created, the app tries again in 2 minutes.",
@@ -746,17 +738,144 @@ def test_final_wording_of_each_row(scenario, zh, en, zh_fix, en_fix, zh_label, e
         assert english.get("fix_label") == en_label
 
 
+# (场景, detail 开头, 等级, 圆点, 状态中, 状态英, [详情中], [详情英])：标准的一行，圆点、状态、详情逐字认；这些行不带按钮字
+_LATER_ZH = "2. 问题持续时，将此情况反馈给开发者。"
+_LATER_EN = "2. If this continues, report it to the developer."
+_REOPEN_ZH = "1. 重新打开程序，缺少的组件会自动安装。"
+_REOPEN_EN = "1. Reopen the app to install the missing component automatically."
+STATE_ROWS = [
+    ("ffmpeg", "找不到 ffmpeg", "fail", None, "未安装", "Not installed",
+     ["缺少 ffmpeg，无法接收直播声音。", "重新打开程序，缺少的组件会自动安装。"],
+     ["ffmpeg is missing, so the app can’t receive stream audio.",
+      "Reopen the app to install the missing component automatically."]),
+    ("ffmpeg", "ffmpeg 跑不起来", "fail", None, "不可用", "Unavailable",
+     ["ffmpeg 无法运行，无法接收直播声音。", "1. macOS 提示「无法验证开发者」时，在「系统设置 > 隐私与安全性」中允许打开。",
+      "2. 仍不可用时，在「终端」中运行 brew install ffmpeg。"],
+     ["ffmpeg can’t run, so the app can’t receive stream audio.",
+      "1. If macOS says the developer can’t be verified, allow it in System Settings > Privacy & Security.",
+      "2. If it’s still unavailable, run brew install ffmpeg in Terminal."]),
+    ("ffmpeg", "实测可用", "ok", None, "ffmpeg", "ffmpeg", None, None),
+    ("denoise", "已按 --denoise off", "ok", "off", "已关闭", "Off", ["由启动参数 --denoise off 关闭。"],
+     ["Turned off by the --denoise off launch option."]),
+    ("denoise", "降噪还没下载", "warn", None, "未下载", "Not downloaded", ["首次点「开始翻译」时自动下载。"],
+     ["It downloads automatically the first time you click Start."]),
+    ("denoise", "实测可用", "ok", None, "可用", "Available", None, None),
+    ("denoise", "降噪用不了", "fail", None, "不可用", "Unavailable",
+     ["背景音乐会影响识别。", "1. 删除程序文件夹中的 models/bd.rnnn。", "2. 点「开始翻译」，程序会重新下载。"],
+     ["Background music can affect recognition.", "1. Delete models/bd.rnnn in the app folder.",
+      "2. Click Start. The app downloads it again."]),
+    ("asr", "语音识别换成了慢的方式，报警可能会晚。技术细节：RuntimeError: boom", "warn", None, "已改用 CPU",
+     "Switched to CPU",
+     ["识别速度较慢，报警可能延后。", "1. 直播结束后重新打开程序。", _LATER_ZH, "技术细节：RuntimeError: boom"],
+     ["Recognition is slower, so alerts may be delayed.", "1. Reopen the app after the stream.", _LATER_EN,
+      "Details: RuntimeError: boom"]),
+    ("asr", "语音识别换成了慢的方式，报警可能会晚。技术细节：无错误详情", "warn", None, "已改用 CPU", "Switched to CPU",
+     ["识别速度较慢，报警可能延后。", "1. 直播结束后重新打开程序。", _LATER_ZH],      # 没有错误详情：不画技术细节那一行
+     ["Recognition is slower, so alerts may be delayed.", "1. Reopen the app after the stream.", _LATER_EN]),
+    ("asr", "语音模型没加载成", "fail", None, "模型加载失败", "Model didn’t load",
+     ["本场没有字幕和违禁词报警。", "1. 检查网络连接和磁盘空间。", "2. 点「开始翻译」重试。", "3. 仍不可用时，重新打开程序。"],
+     ["There are no captions or banned-term alerts this session.", "1. Check your network connection and storage.",
+      "2. Click Start to try again.", "3. If it’s still unavailable, reopen the app."]),
+    ("asr", "硬件探测失败", "fail", None, "检查失败", "Check failed",
+     ["无法读取本机硬件信息，无法确认语音识别是否可用。", "技术细节：sysctl failed"],
+     ["Couldn’t read this computer’s hardware information, so the app can’t tell whether speech recognition works.",
+      "Details: sysctl failed"]),
+    ("asr", "语音识别的组件没装好", "fail", None, "未安装", "Not installed",
+     ["缺少语音识别组件，无法监听直播。", _REOPEN_ZH, _LATER_ZH],
+     ["The speech recognition component is missing, so the app can’t monitor streams.", _REOPEN_EN, _LATER_EN]),
+    ("asr", "ct2 + ", "ok", None, "faster-whisper large-v3-turbo", "faster-whisper large-v3-turbo", None, None),
+    ("translator", "已按 --translator none", "ok", "off", "已关闭", "Off", ["由启动参数 --translator none 关闭。"],
+     ["Turned off by the --translator none launch option."]),
+    ("translator", "翻译引擎尚未初始化", "warn", None, "未就绪", "Not ready", ["点「开始翻译」后重新检查。"],
+     ["It’s checked again after you click Start."]),
+    ("translator", _HYMT + " 用不了", "fail", None, "Ollama 未运行", "Ollama not running",
+     [_HYMT + " 需要 Ollama。", "程序会自动打开 Ollama。",
+      "仍未运行时，手动打开 Ollama，然后在「字幕 > 翻译引擎」中点「保存」。"],
+     [_HYMT_EN + " needs Ollama.", "The app opens Ollama automatically.",
+      "If it still isn’t running, open Ollama yourself, then click Save in Captions > Translation Engine."]),
+    ("translator", _HYMT + " 用不了", "fail", None, "Ollama 未安装", "Ollama not installed",
+     [_HYMT + " 需要 Ollama。", HINT], [_HYMT_EN + " needs Ollama.", HINT]),
+    ("translator", _HYMT + " 的模型", "fail", None, "模型未下载", "Model not downloaded",
+     [_HYMT + " 需要模型 hy-mt2-1.8b。下载完成前，字幕显示原文，违禁词报警不受影响。", "未监听时自动下载，进度显示在首页。",
+      "也可在「字幕 > 翻译引擎」中选择其他引擎。"],
+     [_HYMT_EN + " needs the model hy-mt2-1.8b. Until it’s downloaded, captions show the original text. Banned-term "
+      "alerts still work.",
+      "It downloads automatically when you’re not monitoring, with progress on the home screen.",
+      "You can also choose another engine in Captions > Translation Engine."]),
+    ("translator", _HYMT + "（离线", "ok", None, _HYMT, _HYMT_EN, None, None),
+    ("translator", "本地 Hy-MT2 7B（离线", "ok", None, "本地 Hy-MT2 7B", "Local Hy-MT2 7B", None, None),
+    ("translator", "本地 TranslateGemma（离线", "ok", None, "本地 TranslateGemma", "Local TranslateGemma", None, None),
+    ("translator", "在用 Google 免费翻译", "warn", None, "Google 免费接口", "Google (free)",
+     ["字幕将发送至 Google。", "长时间监听时，部分字幕可能无法翻译。违禁词报警不受影响。", "改用本机翻译：", HINT],
+     ["Captions are sent to Google.",
+      "In long sessions, some captions may go untranslated. Banned-term alerts still work.",
+      "To translate on this computer:", HINT]),
+    ("translator", "OpenAI（付费 API）", "ok", None, "OpenAI · 付费 API", "OpenAI · Paid API", None, None),
+    ("translator", "Claude（付费 API，密钥已验证）", "ok", None, "Claude · 付费 API", "Claude · Paid API", None, None),
+    ("translator", "Claude 还没有密钥", "fail", None, "未配置密钥", "No API key",
+     ["在「字幕 > 翻译引擎」中填写 Claude 的 API 密钥。", "没有密钥时，选择「自动」。"],
+     ["Enter the Claude API key in Captions > Translation Engine.", "If you don’t have a key, choose Automatic."]),
+    ("translator", "Claude 这次没连上", "warn", None, "无法连接", "Can’t connect",
+     ["无法连接 Claude。连接恢复前，字幕显示原文，违禁词报警不受影响。", "检查网络连接。", "技术细节：TimeoutError"],
+     ["Couldn’t connect to Claude. Until it connects, captions show the original text. Banned-term alerts still work.",
+      "Check your network connection.", "Details: TimeoutError"]),
+    ("translator", "Claude 不认这把密钥", "fail", None, "密钥未被接受", "API key not accepted",
+     ["Claude 未接受此密钥（代码 401）。", "在「字幕 > 翻译引擎」中重新填写密钥。"],
+     ["Claude didn’t accept this API key (code 401).", "Enter the key again in Captions > Translation Engine."]),
+    ("translator", "Claude 里没有模型", "fail", None, "模型不可用", "Model unavailable",
+     ["Claude 没有模型 claude-x（代码 404）。", "在「字幕 > 翻译引擎」中选择其他引擎。"],
+     ["Claude doesn’t have the model claude-x (code 404).", "Choose another engine in Captions > Translation Engine."]),
+    ("translator", "没能确认 Claude 的密钥", "warn", None, "密钥未验证", "API key not verified",
+     ["无法验证 Claude 的密钥（代码 500）。"], ["Couldn’t verify the Claude API key (code 500)."]),
+    ("deepl", "DeepL 不认这把密钥", "fail", None, "密钥未被接受", "API key not accepted",
+     ["DeepL 未接受此密钥（代码 403）。", "在「字幕 > 翻译引擎」中重新填写密钥。"],
+     ["DeepL didn’t accept this API key (code 403).", "Enter the key again in Captions > Translation Engine."]),
+    ("deepl", "DeepL 能用，但译成", "warn", None, "DeepL · 未使用词表", "DeepL · No glossary",
+     ["译为 en 时，DeepL 不使用词表，商品名可能不准确。"],
+     ["DeepL doesn’t use its glossary for en, so product names may be less accurate."]),
+    ("deepl", "DeepL 连不上", "fail", None, "无法连接", "Can’t connect",
+     ["无法连接 DeepL。", "检查 API 密钥和网络连接，或在「字幕 > 翻译引擎」中选择本地 Hy-MT2。",
+      "技术细节：connection reset"],
+     ["Couldn’t connect to DeepL.",
+      "Check the API key and your network connection, or choose Local Hy-MT2 in Captions > Translation Engine.",
+      "Details: connection reset"]),
+    ("deepl", "DeepL（付费 API）", "ok", None, "DeepL", "DeepL", None, None),
+    ("deepl", "DeepL + 原生术语表", "ok", None, "DeepL", "DeepL", None, None),
+]
+
+
+@pytest.mark.parametrize("scenario, detail, level, dot, zh, en, zh_more, en_more", STATE_ROWS)
+def test_state_and_details_of_each_row(scenario, detail, level, dot, zh, en, zh_more, en_more, monkeypatch, tmp_path):
+    rows = [r for r in _rows(scenario, monkeypatch, tmp_path)
+            if str(r["detail"]).startswith(detail) and r.get("state") == zh]
+    assert rows, (detail, zh)
+    for row in rows:
+        english = _english(row)
+        assert (row["level"], row.get("dot"), english["state"]) == (level, dot, en)
+        assert (row["more"].split("\n") if "more" in row else None) == zh_more
+        assert (english["more"].split("\n") if "more" in row else None) == en_more
+        assert row["fix"] == "" and "fix_label" not in row and "more_label" not in row
+
+
+@pytest.mark.parametrize("scenario", ["ffmpeg", "denoise", "asr", "translator"])
+def test_every_row_of_the_converted_checks_has_a_state(scenario, monkeypatch, tmp_path):
+    """漏写 state 时页面会把整句 detail 露到主行。"""
+    assert not [str(r["detail"]) for r in _rows(scenario, monkeypatch, tmp_path) if not r.get("state")]
+
+
 def test_final_wording_of_rows_the_scenarios_do_not_make(monkeypatch, tmp_path):
     from app import pipeline
 
     monkeypatch.setattr(pipeline, "DENOISE_MODEL", tmp_path / "missing.rnnn")
     row = run(selfcheck.check_denoise(SimpleNamespace(denoise="auto"), {"checksum_mismatch": True}))
-    assert (row["detail"], row["fix"]) == ("降噪没装好，背景音乐会影响识别。",
-                                           "下次点「开始翻译」会再下一次。还是这样就反馈给开发者。")
-    assert (_english(row)["detail"], _english(row)["fix"]) == (
-        "Noise reduction isn’t installed, so background music can affect recognition.",
-        "The app downloads it again the next time you click Start. If this doesn’t change, report it to the "
-        "developer.")
+    assert (row["detail"], row["state"], row["more"]) == (
+        "降噪没装好，背景音乐会影响识别。", "下载失败",
+        "下载的文件未通过校验，未保存。\n背景音乐会影响识别。\n下次点「开始翻译」时自动重新下载。\n"
+        "问题持续时，将此情况反馈给开发者。")
+    assert (_english(row)["detail"], _english(row)["state"], _english(row)["more"]) == (
+        "Noise reduction isn’t installed, so background music can affect recognition.", "Download failed",
+        "The downloaded file didn’t pass verification and wasn’t saved.\nBackground music can affect recognition.\n"
+        "The app downloads it again the next time you click Start.\nIf this continues, report it to the developer.")
 
     row = run(selfcheck.check_watchlist(Detector(count=6, effective=0, warnings=[WARNING])))
     assert row["detail"] == "词表里的词都匹配不上，不会报警。" + WARNING
@@ -826,7 +945,7 @@ def test_selfcheck_audit_and_terminal_do_not_depend_on_the_ui_language(monkeypat
     assert_language_independent(results)
     zh_audit, zh_out, zh_got = results[i18n.ZH]
     # 终端和审计确实写了这些行（中文），不是两边都空
-    assert "[自检] ❌ 音频组件 ffmpeg：找不到 ffmpeg，收不到直播声音。" in zh_out
+    assert "[自检] ❌ 音频组件：找不到 ffmpeg，收不到直播声音。" in zh_out
     assert '"name": "语音识别"' in "\n".join(zh_audit)
     # 本机页面：中文那次是中文，英文那次是英文
     _, _, en_got = results[i18n.EN]

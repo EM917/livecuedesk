@@ -723,7 +723,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if getattr(self, "updater", None) is not None:
                 return self.updater.check_and_notify(delay=0, manual=True)
         elif mtype == "recheck_browser_login":
-            # 「重新检查」（持续提示和自检「浏览器登录态」那一行上的按钮）：不读别的字段，auto 只决定结果
+            # 「重新检查」（持续提示和自检「浏览器登录」那一行上的按钮）：不读别的字段，auto 只决定结果
             # 没变时发不发 notice。放后台跑、立刻返回。只有本机页面发得出来：手机入站只认 retranslate，浮窗页只读
             self._spawn(self._recheck_browser_login(auto=msg.get("auto") is True))
             return None
@@ -1587,7 +1587,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
         「没有读到 TikTok 登录」那一条：记下关掉的是哪种观察（_login_obs，挂出时记的），之后的解析看到同样的观察、
         又拿到了流地址，就不再挂（_sync_login_incident）。只记在内存里：程序重开后照常挂一次。「系统拒绝读取」
-        那种的步骤在「记录与系统 > 启动自检」的「浏览器登录态」一行里还有（直播中首页隐藏着，停下来才看得见）。"""
+        那种的步骤在「记录与系统 > 启动自检」的「浏览器登录」一行里还有（直播中首页隐藏着，停下来才看得见）。"""
         try:
             key = str(key or "")
             if key not in self.DISMISSABLE_INCIDENTS:
@@ -2819,7 +2819,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         2026-10-29 新 Mac 上，做完以后在点「开始翻译」之前没有任何地方告诉中控成没成：程序只在启动时、开场时的
         整轮自检和下一次解析时才重新看权限；持续提示只在内存里，程序一重开就没了，跟权限生没生效无关。现在当场看：
           * 对装了的浏览器跑一遍 browser_login.probe（不解密、不碰钥匙串，读 Safari 实测 0.0 秒），放进线程；
-          * 照 _refresh_asr_check 的做法只替换自检里「浏览器登录态」那一行，再 _publish_selfcheck（审计照
+          * 照 _refresh_asr_check 的做法只替换自检里「浏览器登录」那一行，再 _publish_selfcheck（审计照
             _audit_selfcheck，只记等级变了的行）；
           * 登录优先那一步要读的浏览器（没点名时只有 Safari）都读到登录：撤掉「没有读到 TikTok 登录」那条提示；
             读得到、没有登录：那条提示换成叫人去登录的那种（不再带这个按钮，也不带上一次解析里「后面几步借用了谁」
@@ -2879,7 +2879,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     FDA_OPEN_TIMEOUT_SEC = 10
 
     def _open_fda(self, kind):
-        """「完全磁盘访问权限」那几步旁边的按钮（持续提示和自检「浏览器登录态」那一行上，web/app.js fdaButton）：
+        """「完全磁盘访问权限」那几步旁边的按钮（持续提示和自检「浏览器登录」那一行上，web/app.js fdaButton）：
         open_fda_settings 打开那一页，reveal_python 在访达里选中解释器，reveal_terminal 在访达里选中「终端」。
 
         2026-10-29 用户照着黄条的文字做不下来，是我们替他执行了这两条 open，他拖进去才成功。页面只发类型，不读别的

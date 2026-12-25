@@ -10,7 +10,7 @@
 //     表外的键不画；比不上的那一颗接在最后，不丢；
 //   * 点了只发 {type}，不带任何路径或参数；断线时发不出去也不报错；
 //   * 刷新页面（hello 回放 config.incidents）照样画出来；
-//   * 自检「浏览器登录态」那一行带 fda 时一样，「重新检查」还在那几步下面。
+//   * 自检「浏览器登录」那一行带 fda 时一样，「重新检查」还在那几步下面。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,7 +35,7 @@ const TEXT = {
     labels: { settings: "打开系统设置", python: "在访达中显示", terminal: "在访达中显示终端" },
     more: "授权", again: "重新检查",
     observed: "需要登录的直播间可能无法连接，其他直播间不受影响。",
-    rowName: "浏览器登录态", rowDetail: "读不到 Safari，系统没给权限。只有要登录才能看的直播间用得到。",
+    rowName: "浏览器登录", rowDetail: "读不到 Safari，系统没给权限。只有要登录才能看的直播间用得到。",
   },
   en: {
     head: "Can’t read Safari sign-in",
@@ -165,7 +165,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(fdaSent(page), [{ type: "open_fda_settings" }]);
   });
 
-  test(lang + "：自检「浏览器登录态」那一行带 fda 时，按钮接在对应那一行后面，「重新检查」还在下面", () => {
+  test(lang + "：自检「浏览器登录」那一行带 fda 时，按钮接在对应那一行后面，「重新检查」还在下面", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
     const fix = [W.observed, W.scope, W.settings, W.python, W.path, W.named, W.terminal, W.quit].join("\n");

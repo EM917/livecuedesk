@@ -1679,6 +1679,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .sc-item .sc-fix { display: block; color: var(--label); margin-top: 2px; white-space: pre-line; }   /* 「完全磁盘访问权限」那几步分行写，路径单独一行（I8） */
 .sc-item .sc-action { display: flex; width: max-content; max-width: 100%; margin-top: 6px; }   /* 「语音识别」一行的「下载」：单独一行，跟在说明后面 */
 .sc-item.fail .sc-detail { color: var(--fail); font-weight: 600; }
+.sc-line.fail .ln-value { color: var(--fail); font-weight: 600; }   /* 异常的行只有状态词变红，详情用正常字色 */
 .ln .sc-fix .sc-recheck, .sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「重新检查」，在那几步下面 */
 .ln .sc-fix .sc-fda, .sc-item .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
 .sc-item .sc-more { margin: -3px 0 -3px 6px; vertical-align: top; }   /* 「怎么开 / 怎么修」：接在主行后面，不把那一行撑高 */

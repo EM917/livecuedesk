@@ -9,7 +9,7 @@
 //   4. 「有新版本」条和「迁移旧词表」条：直播中不摆，回到首页再摆；更新进行中（updating）不收；
 //      直播中点页脚版本号手动检查、找到新版本时，条仍不摆，页脚写一句作答（否则那次点击没有任何回应）；
 //   5. 首页标题把「或 @用户名」并进去，下面那行字没了，ⓘ 按钮还在、还管着 #input-help；
-//   6. 自检行：全绿只写「全部通过」，失败照旧自动展开。
+//   6. 自检行：全绿只写「全部正常」，失败照旧自动展开。
 // 纯函数的文案在 tests/guard*.test.mjs、tests/settings-rows*.test.mjs；后端那几句在 tests/test_pipeline_reconnect.py、
 // tests/test_i18n_pipeline_en.py。
 import { test } from "node:test";
@@ -32,8 +32,8 @@ const TEXT = {
     demo: "Demo mode: built-in sample lines simulate live captions (not connected to a real stream)",
     connected: "Connected",
     updating: "Updating…",
-    pass: "All passed",
-    fail: "1 feature isn’t working",
+    pass: "No issues",
+    fail: "1 issue",
     heading: "Live Link or @username",
   },
   zh: {
@@ -41,8 +41,8 @@ const TEXT = {
     demo: "演示模式：内置台词模拟直播字幕（未连接真实直播）",
     connected: "评论流已连接",
     updating: "更新中…",
-    pass: "全部通过",
-    fail: "1 项功能未生效",
+    pass: "全部正常",
+    fail: "1 项异常",
     heading: "直播间链接或 @用户名",
   },
 };

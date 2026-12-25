@@ -310,7 +310,7 @@
             </button>
           </div>
           <!-- 自检结论（设计 R4）：文字按钮加灯，数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict）：
-               还没结果「检查中」空心灯；全过绿「全部通过」；只有提醒黄「N 项提醒」；有失败红「N 项功能未生效」。
+               还没结果「检查中」空心灯；全过绿「全部正常」；只有提醒黄「N 项提醒」；有失败红「N 项异常」。
                点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见，焦点给 #sc-head（app.js）。
                只开合页面上的东西、不发指令，不进断线置灰的名单；断开超过 20 秒写「—」配虚线灯（style.css body.offline） -->
           <button id="selfcheck-verdict" class="verdict" type="button" aria-controls="sc-list"
@@ -610,7 +610,7 @@
                降噪曾经整整没跑起来，只在一行日志里说了句话，没人发现。
                有失败项时 app.js 自动展开并把摘要标红（has-fail），全绿时收起。
                图标是一盏真正的状态灯：颜色和图形一起变（app.js setSelfcheckIcon），
-               不是只换背景色——之前「自检中…」还没出结果时就已经显示绿底对勾，
+               不是只换背景色——之前「检查中」还没出结果时就已经显示绿底对勾，
                颜色和文字自相矛盾（designer.md #1）。这里的初始态（灰色空盾牌）
                只是给 JS 跑起来之前、以及 JS 被禁用时的合理默认 -->
           <div id="selfcheck" class="set-item">
@@ -621,7 +621,7 @@
                 </svg>
               </span>
               <span class="set-name" data-en="Startup Check">启动自检</span>
-              <span id="sc-summary" class="set-value" data-en="Checking…">自检中…</span>
+              <span id="sc-summary" class="set-value" data-en="Checking…">检查中</span>
               <span id="sc-toggle" class="set-chevron" aria-hidden="true"><svg class="i"><use href="#i-right"/></svg></span>
             </button>
             <ul id="sc-list" class="sc-list set-body hidden"></ul>

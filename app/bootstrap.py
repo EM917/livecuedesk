@@ -779,7 +779,7 @@ def python_upgrade_steps(darwin=None, windows=None, inline=False):
               "main.py with the new Python (for example, {}).").format(example)
     if not darwin:
         return steps
-    # 路径和步骤指向窗口顶部那条提示，不指向自检「浏览器登录态」那一行：直播中首页整块隐藏，那一行看不见
+    # 路径和步骤指向窗口顶部那条提示，不指向自检「浏览器登录」那一行：直播中首页整块隐藏，那一行看不见
     # （2026-10-29 时那一行在别的浏览器读到登录时还不带步骤，见 selfcheck.python_switch_steps）
     fda = L("新的 Python 还要加进「完全磁盘访问权限」，不然要登录才能看的直播间拿不到。点「开始翻译」后"
             "要是读不到登录，窗口顶上的提示里有步骤。",
@@ -1407,7 +1407,7 @@ def mlx_giveup_note(root):
     info = read_mlx_giveup(Path(root) / ".venv" / MLX_GIVEUP)
     if info is None:
         return None
-    # 返回码和日期收进同一对括号。句末带句号：自检那一行（selfcheck.check_asr）换行接着写
+    # 返回码和日期收进同一对括号。自检那一行（selfcheck.check_asr）把它当详情里的一行
     try:
         day = (datetime.fromtimestamp(info["ts"]).strftime("%Y-%m-%d") if info["ts"]
                else L("之前", "earlier"))
@@ -1415,7 +1415,7 @@ def mlx_giveup_note(root):
         day = L("之前", "earlier")
     code = (L("，代码 {}", ", code {}").format(info["pip_exit"])
             if info["pip_exit"] is not None else "")
-    return (L("GPU 加速没装上（{}{}）。重开程序不会重装，没在监听时每天自动再试一次，装好会告诉你。",
-              "GPU acceleration couldn’t be installed (attempted {}{}). Reopening the app doesn’t "
-              "retry it. When it isn’t monitoring, the app retries once a day and tells you once "
+    return (L("GPU 加速组件安装失败（{}{}）。重新打开程序不会重试；未监听时每天自动重试一次，安装完成后显示通知。",
+              "The GPU acceleration component couldn’t be installed ({}{}). Reopening the app doesn’t "
+              "retry it. When it isn’t monitoring, the app retries once a day and notifies you when "
               "it’s installed.").format(day, code))

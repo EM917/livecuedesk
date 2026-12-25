@@ -293,7 +293,7 @@ def test_selfcheck_fails_when_ollama_runs_without_the_configured_model(monkeypat
     c = run(selfcheck.check_translator(SimpleNamespace(translator="hymt2-7b"), seven))
     assert c["level"] == "fail"
     assert HYMT2_LARGE in c["detail"] and "违禁词报警照常" in c["detail"]
-    plain(c["detail"] + c["fix"])
+    plain(c["detail"] + c["more"])
 
     gemma = SimpleNamespace(name="gemma", inner=SimpleNamespace(model="translategemma:4b"))
     assert run(selfcheck.check_translator(SimpleNamespace(translator="gemma"),
@@ -1364,7 +1364,7 @@ def test_selfcheck_names_a_rejected_deepl_key(monkeypatch):
     c = run(selfcheck._check_deepl(
         SimpleNamespace(translator="deepl", target="zh-CN", source="es"), tr))
     assert c["level"] == "fail" and "代码 403" in c["detail"]
-    assert "已就绪" not in c["detail"] and "重填密钥" in c["fix"]
+    assert "已就绪" not in c["detail"] and "重新填写密钥" in c["more"]
 
 
 def test_deepl_glossary_warning_no_longer_guesses_a_cause(monkeypatch):
@@ -1422,7 +1422,7 @@ def test_selfcheck_asks_the_paid_api_once(monkeypatch, settings_file, cls, env, 
         assert tr.model in c["detail"]
     elif status != 200:
         assert "代码 {}".format(status) in c["detail"]
-    plain(c["detail"] + c["fix"])
+    plain(c["detail"] + c.get("more", ""))
 
 
 def test_selfcheck_without_any_key_says_so(monkeypatch, settings_file):

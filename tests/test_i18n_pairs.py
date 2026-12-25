@@ -93,12 +93,14 @@ def test_a_command_in_parentheses_has_no_full_stop_after_it():
 
 
 def test_the_reinstall_hint_reads_the_same_everywhere():
-    """「关闭程序（后）重新打开，会自动补装」和「重开程序，会自动补装」各只有一种英文说法。"""
+    """「关闭程序（后）重新打开，会自动补装」「重开程序，会自动补装」「重新打开程序，缺少的组件会自动安装」各只有一种英文说法。"""
     total = 0
-    for zh, lead in (("关闭程序后?重新打开，会自动补装", "Quit and reopen"), ("重开程序，会自动补装", "Reopen")):
+    part = r"\w+( \w+)?"
+    for zh, lead, what in (("关闭程序后?重新打开，会自动补装", "Quit and reopen", part), ("重开程序，会自动补装", "Reopen", part),
+                           ("重新打开程序，缺少的组件会自动安装", "Reopen", "the missing component")):
         got = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens if re.search(zh, p.zh)]
         assert got, zh
-        assert not [g for g in got if not re.search(lead + r" the app to install \w+( \w+)? automatically\.",
+        assert not [g for g in got if not re.search(lead + " the app to install " + what + r" automatically\.",
                                                     g[2])], got
         total += len(got)
     assert total >= 5, total
@@ -327,7 +329,7 @@ def test_chinese_is_checked_in_the_pipeline_family_functions_only():
 @pytest.mark.parametrize("call", [
     'L("待机", "Ready")',
     'L("正在连接 @" + streamer + "…", "Connecting to @" + streamer + "…")',
-    'LN(sum.fail, sum.fail + " 项功能未生效", "1 feature isn’t working", sum.fail + " features aren’t working")',
+    'LN(sum.fail, sum.fail + " 项异常", "1 issue", sum.fail + " issues")',
     'L("(" + n + ") 疑似违禁词 · ", "(" + n + ") Possible Banned Terms · ")',
     'L(`共 ${n} 条`, `${n} in total`)',
     'L("", "")',

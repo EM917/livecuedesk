@@ -18,29 +18,27 @@ function selfcheckSummary(summary) {
   "use strict";
   var sum = summary || {};
   var sig = sum.fail + "/" + sum.warn + "/" + sum.total;
-  if (sum.fail) return { text: LN(sum.fail, sum.fail + " 项功能未生效", "1 feature isn’t working",
-                                  sum.fail + " features aren’t working"), icon: "fail", sig: sig };
-  if (sum.warn) return { text: LN(sum.warn, "通过 · " + sum.warn + " 项提醒", "Passed · 1 warning",
-                                  "Passed · " + sum.warn + " warnings"), icon: "warn", sig: sig };
+  if (sum.fail) return { text: LN(sum.fail, sum.fail + " 项异常", "1 issue", sum.fail + " issues"), icon: "fail", sig: sig };
+  if (sum.warn) return { text: LN(sum.warn, sum.warn + " 项提醒", "1 warning", sum.warn + " warnings"), icon: "warn", sig: sig };
   // 全绿是常态：只说结论，不报检查了几项（那个数每个版本都在变，对中控没有信息量）
-  return { text: L("全部通过", "All passed"), icon: "pass", sig: sig };
+  return { text: L("全部正常", "No issues"), icon: "pass", sig: sig };
 }
 
 /* 首页取景框右上角的自检结论（index.html #selfcheck-verdict，设计 R4）：同一份 summary，字和灯的颜色。
  * 还没收到自检结果（summary 是 null / undefined）：「检查中」空心灯（tone ""）。有失败红，同时有提醒写
- * 「N 项提醒 · N 项功能未生效」（设计 R1 那一句）；只有提醒黄；都没有绿「全部通过」。
- * 「功能未生效」和「记录与系统」那一行的摘要（selfcheckSummary）是同一个说法（2026-12-18 设计定，以前这一句写「功能用不了」） */
+ * 「N 项异常 · N 项提醒」（重的在前）；只有提醒黄；都没有绿「全部正常」。
+ * 和「记录与系统」那一行的摘要（selfcheckSummary）是同一个说法。写「异常」不写「不可用」：没配词表也算红行 */
 function selfcheckVerdict(summary) {
   "use strict";
   if (!summary) return { text: L("检查中", "Checking…"), tone: "" };
   var fail = Math.max(0, Math.floor(Number(summary.fail)) || 0);
   var warn = Math.max(0, Math.floor(Number(summary.warn)) || 0);
   var warnText = LN(warn, warn + " 项提醒", "1 warning", warn + " warnings");
-  var failText = LN(fail, fail + " 项功能未生效", "1 feature isn’t working", fail + " features aren’t working");
-  if (fail && warn) return { text: warnText + " · " + failText, tone: "fail" };
+  var failText = LN(fail, fail + " 项异常", "1 issue", fail + " issues");
+  if (fail && warn) return { text: failText + " · " + warnText, tone: "fail" };
   if (fail) return { text: failText, tone: "fail" };
   if (warn) return { text: warnText, tone: "warn" };
-  return { text: L("全部通过", "All passed"), tone: "on" };
+  return { text: L("全部正常", "No issues"), tone: "on" };
 }
 
 /* 引擎摘要：人话名 + 回退前缀 + 免费额度提示，全部拼进一行 active 文案。

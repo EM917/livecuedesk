@@ -33,7 +33,7 @@ def find_ffmpeg():
 
 def ffmpeg_source():
     """描述当前 ffmpeg 来源，用于 doctor 展示。"""
-    # doctor 打在终端上（中文）；自检「音频组件 ffmpeg」那一行的「实测可用（…）」上界面，
+    # doctor 打在终端上（中文）；自检「音频组件」那一行的「实测可用（…）」进审计，
     # 英文是 Working (…)
     exe = find_ffmpeg()
     if exe is None:

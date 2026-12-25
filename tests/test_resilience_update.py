@@ -691,8 +691,8 @@ def test_cpu_warning_names_the_failed_gpu_install_instead_of_promising_a_reinsta
     monkeypatch.setattr(selfcheck, "_importable", lambda name: True)
     c = run(selfcheck.check_asr(SimpleNamespace(backend="auto", model=None, device="auto")))
     assert c["level"] == "warn"
-    assert "2026-09-10" in c["fix"] and "代码 1" in c["fix"]
-    assert "会自动补装" not in c["fix"] and "mlx-whisper" in c["fix"]
+    assert "2026-09-10" in c["more"] and "代码 1" in c["more"]
+    assert "缺少的组件会自动安装" not in c["more"] and "mlx-whisper" in c["more"]
 
 
 def make_mlx_updater(monkeypatch, isolated, live, pip_result, installed):

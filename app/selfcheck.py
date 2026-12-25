@@ -30,19 +30,19 @@ OK, WARN, FAIL = "ok", "warn", "fail"
 # 那一行时，pipeline 也按 NAMES["asr"] 在整轮结果里认出它（L() 的结果按中文比较相等，
 # 测试里 _check("语音识别", …) 造的行照样认得出）。
 # 自检的 name / detail / fix 都写成 L()：终端和审计拿中文，界面在发出去的那一刻换英文
-NAMES = {"ffmpeg": L("音频组件 ffmpeg", "Audio (ffmpeg)"), "denoise": L("人声降噪", "Noise Reduction"),
+NAMES = {"ffmpeg": L("音频组件", "Audio"), "denoise": L("人声降噪", "Noise Reduction"),
          "asr": L("语音识别", "Speech Recognition"),
          "translator": L("翻译引擎", "Translation Engine"),
-         "watchlist": L("违禁词表", "Banned-Term List"), "glossary": L("领域词表", "Glossary"),
+         "watchlist": L("违禁词表", "Banned-Term List"), "glossary": L("商品词表", "Glossary"),
          "audit": L("审计日志", "Audit Log"), "resolver": L("直播流解析", "Stream Lookup"),
-         "browser_login": L("浏览器登录态", "Browser Login"),
+         "browser_login": L("浏览器登录", "Browser Login"),
          "comments": L("观众弹幕", "Comments"), "comment_guard": L("弹幕留意", "Comment Review"),
          "disk": L("磁盘空间", "Storage")}
 
 
 # 自检行上可以点的那一下：值是页面要发回来的控制指令（handle_control 的 mtype），页面据此画按钮
 ACTION_DOWNLOAD_ASR = "download_asr_model"
-# 收起步骤的按钮上的字（_check 的 fix_label）
+# 还没换成 state / more 的几行，收起步骤的按钮上的字（_check 的 fix_label）
 HOW_FIX = L("怎么修", "How to Fix")
 
 
@@ -110,16 +110,27 @@ async def check_ffmpeg():
         return _check(NAMES["ffmpeg"], FAIL,
                       L("找不到 ffmpeg，收不到直播声音。",
                         "Couldn’t find ffmpeg, so the app can’t get the stream’s audio."),
-                      L("重开程序，会自动补装。", "Reopen the app to install it automatically."))
+                      state=L("未安装", "Not installed"),
+                      more=[L("缺少 ffmpeg，无法接收直播声音。",
+                              "ffmpeg is missing, so the app can’t receive stream audio."),
+                            L("重新打开程序，缺少的组件会自动安装。",
+                              "Reopen the app to install the missing component automatically.")])
     if not await _to_thread(_ffmpeg_runs, exe):
         return _check(NAMES["ffmpeg"], FAIL,
                       L("ffmpeg 跑不起来，收不到直播声音。",
                         "ffmpeg won’t run, so the app can’t get the stream’s audio."),
-                      L("macOS 提示「无法验证开发者」的话，在「系统设置」→「隐私与安全性」里放行。"
-                        "还不行就用 brew install ffmpeg 装一个。",
-                        "If macOS says the developer can’t be verified, allow it in System Settings > "
-                        "Privacy & Security. If that doesn’t help, install it with brew install ffmpeg."))
-    return _check(NAMES["ffmpeg"], OK, L("实测可用（{}）", "Working ({})").format(ffmpeg_source()))
+                      state=L("不可用", "Unavailable"),
+                      more=[L("ffmpeg 无法运行，无法接收直播声音。",
+                              "ffmpeg can’t run, so the app can’t receive stream audio."),
+                            L("1. macOS 提示「无法验证开发者」时，在「系统设置 > 隐私与安全性」中允许打开。",
+                              "1. If macOS says the developer can’t be verified, allow it in System Settings > "
+                              "Privacy & Security."),
+                            L("2. 仍不可用时，在「终端」中运行 brew install ffmpeg。",
+                              "2. If it’s still unavailable, run brew install ffmpeg in Terminal.")])
+    return _check(NAMES["ffmpeg"], OK, L("实测可用（{}）", "Working ({})").format(ffmpeg_source()), state="ffmpeg")
+
+
+_MUSIC_AFFECTS = L("背景音乐会影响识别。", "Background music can affect recognition.")
 
 
 async def check_denoise(args, state=None):
@@ -131,27 +142,40 @@ async def check_denoise(args, state=None):
     from .pipeline import DENOISE_MODEL, _arnndn_probe
     if getattr(args, "denoise", "auto") == "off":
         return _check(NAMES["denoise"], OK,
-                      L("已按 --denoise off 主动关闭", "Turned off with --denoise off"))
+                      L("已按 --denoise off 主动关闭", "Turned off with --denoise off"),
+                      state=L("已关闭", "Off"), dot="off",
+                      more=[L("由启动参数 --denoise off 关闭。", "Turned off by the --denoise off launch option.")])
     if not DENOISE_MODEL.exists():
         if (state or {}).get("checksum_mismatch"):
             return _check(NAMES["denoise"], FAIL,
                           L("降噪没装好，背景音乐会影响识别。",
                             "Noise reduction isn’t installed, so background music can affect recognition."),
-                          L("下次点「开始翻译」会再下一次。还是这样就反馈给开发者。",
-                            "The app downloads it again the next time you click Start. If this doesn’t "
-                            "change, report it to the developer."))
+                          state=L("下载失败", "Download failed"),
+                          more=[L("下载的文件未通过校验，未保存。",
+                                  "The downloaded file didn’t pass verification and wasn’t saved."),
+                                _MUSIC_AFFECTS,
+                                L("下次点「开始翻译」时自动重新下载。",
+                                  "The app downloads it again the next time you click Start."),
+                                L("问题持续时，将此情况反馈给开发者。",
+                                  "If this continues, report it to the developer.")])
         return _check(NAMES["denoise"], WARN,
                       L("降噪还没下载，第一次点「开始翻译」时会自动下。",
-                        "Noise reduction isn’t downloaded yet. It downloads the first time you click Start."))
+                        "Noise reduction isn’t downloaded yet. It downloads the first time you click Start."),
+                      state=L("未下载", "Not downloaded"),
+                      more=[L("首次点「开始翻译」时自动下载。",
+                              "It downloads automatically the first time you click Start.")])
     if await _to_thread(_arnndn_probe, str(DENOISE_MODEL)):
         size = DENOISE_MODEL.stat().st_size // 1024
         return _check(NAMES["denoise"], OK,
-                      L("实测可用（模型 {} KB）", "Working (model {} KB)").format(size))
+                      L("实测可用（模型 {} KB）", "Working (model {} KB)").format(size),
+                      state=L("可用", "Available"))
     return _check(NAMES["denoise"], FAIL,
                   L("降噪用不了，背景音乐会影响识别。",
                     "Noise reduction won’t run, so background music can affect recognition."),
-                  L("删掉程序文件夹里的 models/bd.rnnn，再点「开始翻译」，会重新下载。",
-                    "Delete models/bd.rnnn in the app folder, then click Start. The app downloads it again."))
+                  state=L("不可用", "Unavailable"),
+                  more=[_MUSIC_AFFECTS,
+                        L("1. 删除程序文件夹中的 models/bd.rnnn。", "1. Delete models/bd.rnnn in the app folder."),
+                        L("2. 点「开始翻译」，程序会重新下载。", "2. Click Start. The app downloads it again.")])
 
 
 # app/asr.py 的 Transcriber 在模型放掉之后又被调 transcribe 时抛的 RuntimeError 原文。那一行在
@@ -164,9 +188,23 @@ _ASR_RELEASED = L("识别模型已释放", "The speech model had already been un
 # 识别组件没装（两种后端同一句）
 _ASR_MISSING = L("语音识别的组件没装好，听不了直播。",
                  "The speech recognition component isn’t installed, so the app can’t monitor streams.")
-_ASR_MISSING_FIX = L("重开程序，会自动补装。一直这样就反馈给开发者。",
-                     "Reopen the app to install it automatically. If this keeps happening, report it to "
-                     "the developer.")
+# 「语音识别」几种行的详情里同样的几句
+_ASR_REINSTALL = [L("1. 重新打开程序，缺少的组件会自动安装。",
+                    "1. Reopen the app to install the missing component automatically."),
+                  L("2. 问题持续时，将此情况反馈给开发者。", "2. If this continues, report it to the developer.")]
+_ASR_HALF_SPEED = L("识别速度慢一倍以上，长时间监听时报警可能延后。",
+                    "Recognition is more than twice as slow, and alerts may be delayed in long sessions.")
+_ASR_LATE_CAPTIONS = L("开播时模型未下载完，字幕会延后出现。",
+                       "If the model isn’t downloaded when you go live, captions start late.")
+_NO_GPU = L("未使用 GPU", "Not using GPU")
+_TECH_DETAILS = L("技术细节：{}", "Details: {}")
+
+
+def _asr_missing():
+    return _check(NAMES["asr"], FAIL, _ASR_MISSING, state=L("未安装", "Not installed"),
+                  more=[L("缺少语音识别组件，无法监听直播。",
+                          "The speech recognition component is missing, so the app can’t monitor streams.")]
+                  + _ASR_REINSTALL)
 
 
 def _asr_error(error):
@@ -181,22 +219,27 @@ async def check_asr(args, state=None):
     state = state or {}
     fallback = state.get("fallback")
     if fallback:
+        error = _asr_error(fallback.get("error"))
         return _check(NAMES["asr"], WARN,
                       L("语音识别换成了慢的方式，报警可能会晚。技术细节：{}",
                         "Speech recognition switched to a slower mode, so alerts may be late. Details: {}")
-                      .format(_asr_error(fallback.get("error")) or L("无错误详情", "not available")),
-                      L("下播后重开程序再试。一直这样就反馈给开发者。",
-                        "Reopen the app after the stream to try again. If this keeps happening, report it "
-                        "to the developer."))
+                      .format(error or L("无错误详情", "not available")),
+                      state=L("已改用 CPU", "Switched to CPU"),
+                      more=[L("识别速度较慢，报警可能延后。", "Recognition is slower, so alerts may be delayed."),
+                            L("1. 直播结束后重新打开程序。", "1. Reopen the app after the stream."),
+                            _ASR_REINSTALL[1]] + ([_TECH_DETAILS.format(error)] if error else []))
     load_error = state.get("load_error")
     if load_error:
         return _check(NAMES["asr"], FAIL,
                       L("语音模型没加载成，这场没有字幕和违禁词报警。",
                         "The speech model didn’t load, so there are no captions or banned-term alerts this "
                         "session."),
-                      L("看看网络和磁盘空间，再点「开始翻译」。还不行就重开程序。",
-                        "Check your network and storage, then click Start. If that doesn’t help, reopen "
-                        "the app."))
+                      state=L("模型加载失败", "Model didn’t load"),
+                      more=[L("本场没有字幕和违禁词报警。",
+                              "There are no captions or banned-term alerts this session."),
+                            L("1. 检查网络连接和磁盘空间。", "1. Check your network connection and storage."),
+                            L("2. 点「开始翻译」重试。", "2. Click Start to try again."),
+                            L("3. 仍不可用时，重新打开程序。", "3. If it’s still unavailable, reopen the app.")])
     try:
         from .asr import asr_plan
         # 和开播时（_run_session）、待机提前下载（pipeline_asr_fetch）用同一份推导：device 必须一起传，
@@ -205,15 +248,20 @@ async def check_asr(args, state=None):
         rec = asr_plan(args)
     except Exception as exc:
         return _check(NAMES["asr"], FAIL,
-                      L("硬件探测失败：{}", "Couldn’t detect the hardware: {}").format(of(exc)))
+                      L("硬件探测失败：{}", "Couldn’t detect the hardware: {}").format(of(exc)),
+                      state=L("检查失败", "Check failed"),
+                      more=[L("无法读取本机硬件信息，无法确认语音识别是否可用。",
+                              "Couldn’t read this computer’s hardware information, so the app can’t tell whether "
+                              "speech recognition works."),
+                            _TECH_DETAILS.format(of(exc))])
     model = rec["model"]
     # 这几个库第一次 import 要几百毫秒到一秒，放线程里做——run_selfcheck 特意
     # 挂在后台就是为了不挡住界面，在协程里同步 import 等于白挂
     if rec["backend"] == "mlx":
         if not await _to_thread(_importable, "mlx_whisper"):
-            return _check(NAMES["asr"], FAIL, _ASR_MISSING, _ASR_MISSING_FIX)
+            return _asr_missing()
     elif not await _to_thread(_importable, "faster_whisper"):
-        return _check(NAMES["asr"], FAIL, _ASR_MISSING, _ASR_MISSING_FIX)
+        return _asr_missing()
     cached = _model_cached(model, rec["backend"])
     fetching = bool(state.get("fetching"))
     size_mb = _model_size_mb(model)
@@ -231,22 +279,19 @@ async def check_asr(args, state=None):
         info = {}
     if info.get("apple_silicon") and rec["backend"] != "mlx":
         # 首次安装没装上 mlx-whisper 时留了放弃记号，重开程序不会补装——那时不能再说
-        # 「重新打开会自动补装」，要说哪天没装上、程序接下来会做什么、中控能做什么
+        # 「重新打开会自动安装」，要说哪天没装上、程序接下来会做什么、中控能做什么
         from .bootstrap import mlx_giveup_note
         note = mlx_giveup_note(ROOT)
-        # note 自带句末句号，手动装的办法另起一行（这一格是 pre-line）
-        fix = (L("重开程序会自动补装。一直这样就反馈给开发者。",
-                 "Reopen the app to install what’s missing. If this keeps happening, report it to the "
-                 "developer.")
-               if note is None else
-               note + L("\n想自己装，等下播后", "\nTo install it yourself, wait until you’re not monitoring, then ")
-               + _pip_command("mlx-whisper", upgrade=False)
-               + L("，再重开程序。", ". Then reopen the app."))
+        steps = _ASR_REINSTALL if note is None else [
+            note,
+            L("手动安装：直播结束后，在「终端」中运行以下命令，再重新打开程序。",
+              "To install it manually, run this command in Terminal after the stream, then reopen the app."),
+            _pip_line("mlx-whisper", upgrade=False)]
         return _check(NAMES["asr"], WARN,
                       L("语音识别没用上这台 Mac 的 GPU，慢一倍多，播久了报警可能会晚。",
                         "Speech recognition isn’t using this Mac’s GPU. It’s more than twice as slow, and "
                         "alerts may be late in long sessions."),
-                      fix, fix_label=None if note is None else HOW_FIX)
+                      state=_NO_GPU, more=[_ASR_HALF_SPEED] + steps)
     if info.get("rosetta"):
         # I10：Apple 芯片上跑着 Intel 版 Python（经 Rosetta 转译）。这时 platform.machine() 报
         # x86_64，上面那句「有 GPU 加速能力」认不出来，以前这一行照样报绿，识别却一直在 CPU 上跑。
@@ -255,23 +300,34 @@ async def check_asr(args, state=None):
                       L("Python 装成了 Intel 版，语音识别很慢，播久了报警可能会晚。",
                         "This Python is the Intel version, so speech recognition is slow and alerts may be "
                         "late in long sessions."),
-                      python_switch_steps(), fix_label=HOW_FIX)
+                      state=_NO_GPU,
+                      more=[L("当前 Python 为 Intel 版，识别速度较慢，长时间监听时报警可能延后。",
+                              "The current Python is the Intel version, so recognition is slow and alerts may be "
+                              "delayed in long sessions."),
+                            python_switch_steps()])
     if cached:
-        return _check(NAMES["asr"], OK, detail)
+        backend = "mlx-whisper" if rec["backend"] == "mlx" else "faster-whisper"
+        return _check(NAMES["asr"], OK, detail, state="{} {}".format(backend, model))
     # 待机时就能下：这一行带一个「下载」（web/app.js renderSelfcheck 画按钮，点了发 download_asr_model）。
     # 上面两种 WARN（Apple 芯片却在用 CPU、Rosetta）不带：那时要做的是换后端 / 换 Python，换了之后要的是
     # 另一个模型，现在下的用不上
+    # 主行写多大不带「约」，详情里带（2026-10-29 新装机：large-v3 约 3.1 GB，第一次点开始才下，直播已经开始了）
+    short = _size_text(size_mb, about=False)
+    more = [_ASR_LATE_CAPTIONS]
     if fetching:
         detail = (L("正在下载语音模型（{}）", "Downloading the speech model ({})").format(size) if size
                   else L("正在下载语音模型", "Downloading the speech model"))
-        fix = ""
+        state = (L("下载中 · {}", "Downloading… {}").format(short) if short
+                 else L("下载中", "Downloading…"))
     else:
-        # 写上多大（2026-10-29 新装机：large-v3 约 3.1 GB，第一次点开始才下，直播已经开始了）
         detail = (L("语音模型还没下载（{}）", "The speech model isn’t downloaded yet ({})").format(size) if size
                   else L("语音模型还没下载", "The speech model isn’t downloaded yet"))
-        fix = L("开播前先下好，不然开播时字幕要等。", "Download it before you go live, or captions will have to wait.")
-    return _check(NAMES["asr"], WARN, detail, fix, action=ACTION_DOWNLOAD_ASR, size_mb=size_mb,
-                  busy=fetching)
+        state = (L("未下载 · {}", "Not downloaded · {}").format(short) if short
+                 else L("未下载", "Not downloaded"))
+        if size:
+            more.append(L("下载大小{}。", "The download is {}.").format(size))
+    return _check(NAMES["asr"], WARN, detail, action=ACTION_DOWNLOAD_ASR, size_mb=size_mb, busy=fetching,
+                  state=state, more=more)
 
 
 def _model_size_mb(model):
@@ -280,10 +336,12 @@ def _model_size_mb(model):
     return MODEL_SIZES_MB.get(model)
 
 
-def _size_text(size_mb):
-    """「约 3.1 GB」「约 484 MB」；不知道多大是 None。和开播时「正在加载语音识别模型」那句同一种写法。"""
+def _size_text(size_mb, about=True):
+    """「约 3.1 GB」「约 484 MB」；不知道多大是 None。about=False 不带「约」（状态里写的那种，和首页那一行同一种写法）。"""
     if not size_mb:
         return None
+    if not about:
+        return "{:.1f} GB".format(size_mb / 1000) if size_mb >= 1000 else "{} MB".format(size_mb)
     if size_mb >= 1000:
         return L("约 {:.1f} GB", "about {:.1f} GB").format(size_mb / 1000)
     return L("约 {} MB", "about {} MB").format(size_mb)
@@ -350,24 +408,38 @@ def _model_cached(model, backend):
 
 
 async def _ollama_down_hint():
-    """Ollama 不通时给用户的话和按钮上的字：装了就说程序会自己打开（按钮字是 None，直接露着），
-    没装就给安装引导、收在「怎么装」后面。以前一律写「打开 Ollama」——brew 装的机器上根本没有
-    可以「打开」的东西。"""
+    """Ollama 不通时这一行的 (状态, [详情])：装了就说程序会自己打开，没装就给安装步骤。以前一律写「打开 Ollama」——
+    brew 装的机器上根本没有可以「打开」的东西。"""
     from . import localmodel
     if await _to_thread(localmodel.is_installed):
-        return (L("程序会自动打开 Ollama。一直没好，就自己打开它，再在「字幕 > 翻译引擎」里点一次「保存」。",
-                  "The app opens Ollama automatically. If nothing changes, open it yourself, then click Save "
-                  "in Captions > Translation Engine."), None)
+        return (L("Ollama 未运行", "Ollama not running"),
+                [L("程序会自动打开 Ollama。", "The app opens Ollama automatically."),
+                 L("仍未运行时，手动打开 Ollama，然后在「字幕 > 翻译引擎」中点「保存」。",
+                   "If it still isn’t running, open Ollama yourself, then click Save in Captions > Translation "
+                   "Engine.")])
     hint, _url = localmodel.install_hint()
-    return hint, L("怎么装", "How to Install")
+    return L("Ollama 未安装", "Ollama not installed"), [hint]
 
 
 def _ollama_down(label, hint):
-    """选了本机引擎、Ollama 没在运行的那一行。hint 是 _ollama_down_hint 给的 (办法, 按钮字)。"""
-    fix, fix_label = hint
+    """选了本机引擎、Ollama 没在运行的那一行。hint 是 _ollama_down_hint 给的 (状态, [详情])。"""
+    state, steps = hint
     return _check(NAMES["translator"], FAIL,
                   L("{} 用不了，Ollama 没在运行。", "{} isn’t available. Ollama isn’t running.").format(label),
-                  fix, fix_label=fix_label)
+                  state=state, more=[L("{} 需要 Ollama。", "{} needs Ollama.").format(label)] + steps)
+
+
+def _translator_off():
+    return _check(NAMES["translator"], OK,
+                  L("已按 --translator none 主动关闭", "Turned off with --translator none"),
+                  state=L("已关闭", "Off"), dot="off",
+                  more=[L("由启动参数 --translator none 关闭。",
+                          "Turned off by the --translator none launch option.")])
+
+
+def _paid_state(engine):
+    from .translator import engine_label
+    return L("{} · 付费 API", "{} · Paid API").format(engine_label(engine))
 
 
 async def check_translator(args, translator=None):
@@ -380,8 +452,7 @@ async def check_translator(args, translator=None):
     """
     name = getattr(args, "translator", "auto")
     if name == "none" or (translator is None and name == "none"):
-        return _check(NAMES["translator"], OK,
-                      L("已按 --translator none 主动关闭", "Turned off with --translator none"))
+        return _translator_off()
 
     if translator is not None:
         from .translator import model_listed
@@ -401,7 +472,8 @@ async def check_translator(args, translator=None):
                     if tier == "7B" else "")
             return _check(NAMES["translator"], OK,
                           L("本地 Hy-MT2 {}（离线、无限流{}）",
-                            "Local Hy-MT2 {} (offline, unlimited{})").format(tier, note))
+                            "Local Hy-MT2 {} (offline, unlimited{})").format(tier, note),
+                          state=L("本地 Hy-MT2 {}", "Local Hy-MT2 {}").format(tier))
         if engine == "gemma":
             names = await _to_thread(_ollama_tags)
             if names is None:
@@ -410,7 +482,8 @@ async def check_translator(args, translator=None):
                 return _model_missing(L("本地 TranslateGemma", "Local TranslateGemma"), model)
             return _check(NAMES["translator"], OK,
                           L("本地 TranslateGemma（离线、无限流）",
-                            "Local TranslateGemma (offline, unlimited)"))
+                            "Local TranslateGemma (offline, unlimited)"),
+                          state=L("本地 TranslateGemma", "Local TranslateGemma"))
         if engine == "google":
             from . import localmodel
             # 装好 Ollama 之后模型是程序自己拉的，不用再让用户敲 ollama pull
@@ -419,22 +492,27 @@ async def check_translator(args, translator=None):
                           L("在用 Google 免费翻译，播久了可能整段翻不出来。违禁词报警照常。",
                             "Using free Google translation. In long sessions, whole stretches may go "
                             "untranslated. Banned-term alerts still work."),
-                          hint, fix_label=L("怎么换成本机翻译", "How to Translate on This Computer"))
+                          state=L("Google 免费接口", "Google (free)"),
+                          more=[L("字幕将发送至 Google。", "Captions are sent to Google."),
+                                L("长时间监听时，部分字幕可能无法翻译。违禁词报警不受影响。",
+                                  "In long sessions, some captions may go untranslated. Banned-term alerts still "
+                                  "work."),
+                                L("改用本机翻译：", "To translate on this computer:"), hint])
         if engine == "deepl":
             return await _check_deepl(args, translator)
         key = {"claude": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}.get(engine)
         if key:
             return await _check_paid_api(engine, key, translator)
-        return _check(NAMES["translator"], OK, L("{}（付费 API）", "{} (paid API)").format(engine))
+        return _check(NAMES["translator"], OK, L("{}（付费 API）", "{} (paid API)").format(engine),
+                      state=_paid_state(engine))
 
     # 没有引擎对象（还没建，或翻译被关掉）——只能就配置说话，不假装知道更多
     if name == "none":
-        return _check(NAMES["translator"], OK,
-                      L("已按 --translator none 主动关闭", "Turned off with --translator none"))
+        return _translator_off()
     return _check(NAMES["translator"], WARN,
                   L("翻译引擎尚未初始化", "The translation engine hasn’t started yet."),
-                  L("点一次「开始翻译」后本项会重新检查",
-                    "This row is checked again after you click Start."))
+                  state=L("未就绪", "Not ready"),
+                  more=[L("点「开始翻译」后重新检查。", "It’s checked again after you click Start.")])
 
 
 def _model_missing(label, model):
@@ -442,26 +520,45 @@ def _model_missing(label, model):
                   L("{} 的模型 {} 还没下好，字幕先显示原文，违禁词报警照常。",
                     "{} needs the model {}, which isn’t downloaded yet. Captions show the original text. "
                     "Banned-term alerts still work.").format(label, model),
-                  L("模型没在直播时会自动下载，进度在首页。不想等，就在「字幕 > 翻译引擎」里换一个引擎。",
-                    "The model downloads automatically when you’re not monitoring, with progress on the home "
-                    "screen. Or choose another engine in Captions > Translation Engine."))
+                  state=L("模型未下载", "Model not downloaded"),
+                  more=[L("{} 需要模型 {}。下载完成前，字幕显示原文，违禁词报警不受影响。",
+                          "{} needs the model {}. Until it’s downloaded, captions show the original text. "
+                          "Banned-term alerts still work.").format(label, model),
+                        L("未监听时自动下载，进度显示在首页。",
+                          "It downloads automatically when you’re not monitoring, with progress on the home "
+                          "screen."),
+                        L("也可在「字幕 > 翻译引擎」中选择其他引擎。",
+                          "You can also choose another engine in Captions > Translation Engine.")])
 
 
 # 验证 Claude 密钥时接口回 400、原话是「这把密钥没绑工作区，请求里要带工作区 ID」（translator.workspace_missing）。
 # 只说接口说了什么和能做的两件事；工作区 ID 只有「字幕 > 翻译引擎」选 Claude 时有框可填
 WORKSPACE_MISSING_TEXT = L("这把 Claude 密钥没绑工作区，翻译用不了。",
                            "This Claude API key isn’t tied to a workspace, so it can’t translate.")
-WORKSPACE_FIX_ENGINE = L("两个办法选一个：\n"
-                         "1. 去 Claude Console 新建一把选了工作区（比如 Default）的密钥，填进「字幕 > 翻译引擎」里。\n"
-                         "2. 把工作区 ID 填进「字幕 > 翻译引擎」里。ID 是 wrkspc_ 开头，在 Console 的 Workspaces 页面上。",
-                         "Do one of these:\n"
-                         "1. In the Claude Console, create a key with a workspace selected (for example, "
+# 二选一，不分先后，所以用圆点不用 1、2
+WORKSPACE_FIX_ENGINE = L("此 Claude 密钥未绑定工作区，无法翻译。违禁词报警不受影响。选择以下任一方法：\n"
+                         "• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「字幕 > 翻译引擎」。\n"
+                         "• 在「字幕 > 翻译引擎」中填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 Workspaces 页面。",
+                         "This Claude API key isn’t tied to a workspace, so it can’t translate. Banned-term alerts "
+                         "still work. Do one of these:\n"
+                         "• In the Claude Console, create a key with a workspace selected (for example, "
                          "Default), then enter it in Captions > Translation Engine.\n"
-                         "2. Enter the workspace ID in Captions > Translation Engine. It starts with wrkspc_ and "
+                         "• Enter the workspace ID in Captions > Translation Engine. It starts with wrkspc_ and "
                          "is on the Workspaces page in the Console.")
 
 
-_REENTER_KEY = L("在「字幕 > 翻译引擎」里重填密钥。", "Enter the key again in Captions > Translation Engine.")
+def _key_rejected(label, status):
+    """密钥没通过（401 / 403）：付费接口和 DeepL 同一行。"""
+    return _check(NAMES["translator"], FAIL,
+                  L("{} 不认这把密钥（代码 {}）。", "{} didn’t accept this API key (code {}).").format(label, status),
+                  state=L("密钥未被接受", "API key not accepted"),
+                  more=[L("{} 未接受此密钥（代码 {}）。", "{} didn’t accept this API key (code {}).").format(
+                            label, status),
+                        L("在「字幕 > 翻译引擎」中重新填写密钥。",
+                          "Enter the key again in Captions > Translation Engine.")])
+
+
+_CANT_CONNECT = L("无法连接", "Can’t connect")
 
 
 async def _check_paid_api(engine, key, translator):
@@ -479,42 +576,52 @@ async def _check_paid_api(engine, key, translator):
     if not api_key(key):
         return _check(NAMES["translator"], FAIL,
                       L("{} 还没有密钥。", "No API key for {} yet.").format(label),
-                      L("在「字幕 > 翻译引擎」里填密钥。没有密钥就选「自动」。",
-                        "Enter a key in Captions > Translation Engine. If you don’t have one, choose "
-                        "Automatic."))
+                      state=L("未配置密钥", "No API key"),
+                      more=[L("在「字幕 > 翻译引擎」中填写 {} 的 API 密钥。",
+                              "Enter the {} API key in Captions > Translation Engine.").format(label),
+                            L("没有密钥时，选择「自动」。", "If you don’t have a key, choose Automatic.")])
     inner = getattr(translator, "inner", translator)
     probe = getattr(inner, "probe_key", None)
     if probe is None:
-        return _check(NAMES["translator"], OK, L("{}（付费 API）", "{} (paid API)").format(label))
+        return _check(NAMES["translator"], OK, L("{}（付费 API）", "{} (paid API)").format(label),
+                      state=_paid_state(engine))
     try:
         status = await asyncio.wait_for(probe(), timeout=5)
     except Exception as exc:
         return _check(NAMES["translator"], WARN,
                       L("{} 这次没连上（{}）。", "Couldn’t reach {} this time ({}).").format(
                           label, type(exc).__name__),
-                      L("看看网络。没连上时字幕先显示原文，违禁词报警照常。",
-                        "Check your network. Until it connects, captions show the original text. Banned-term "
-                        "alerts still work."))
+                      state=_CANT_CONNECT,
+                      more=[L("无法连接 {}。连接恢复前，字幕显示原文，违禁词报警不受影响。",
+                              "Couldn’t connect to {}. Until it connects, captions show the original text. "
+                              "Banned-term alerts still work.").format(label),
+                            L("检查网络连接。", "Check your network connection."),
+                            _TECH_DETAILS.format(type(exc).__name__)])
     if status in (401, 403):
-        return _check(NAMES["translator"], FAIL,
-                      L("{} 不认这把密钥（代码 {}）。", "{} didn’t accept this API key (code {}).").format(
-                          label, status),
-                      _REENTER_KEY)
+        return _key_rejected(label, status)
     if status == 400 and getattr(inner, "probe_workspace_missing", False):
-        return _check(NAMES["translator"], FAIL, WORKSPACE_MISSING_TEXT, WORKSPACE_FIX_ENGINE, fix_label=HOW_FIX)
+        return _check(NAMES["translator"], FAIL, WORKSPACE_MISSING_TEXT,
+                      state=L("未绑定工作区", "No workspace"), more=WORKSPACE_FIX_ENGINE)
     if status == 404 and getattr(inner, "PROBE_CHECKS_MODEL", False):
         model = getattr(inner, "model", None) or getattr(inner, "MODEL", "?")
         return _check(NAMES["translator"], FAIL,
                       L("{} 里没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404).").format(
                           label, model),
-                      L("在「字幕 > 翻译引擎」里换一个引擎。",
-                        "Choose another engine in Captions > Translation Engine."))
+                      state=L("模型不可用", "Model unavailable"),
+                      more=[L("{} 没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404).").format(
+                                label, model),
+                            L("在「字幕 > 翻译引擎」中选择其他引擎。",
+                              "Choose another engine in Captions > Translation Engine.")])
     if status != 200:
         return _check(NAMES["translator"], WARN,
                       L("没能确认 {} 的密钥（代码 {}）。", "Couldn’t check the {} API key (code {}).").format(
-                          label, status))
+                          label, status),
+                      state=L("密钥未验证", "API key not verified"),
+                      more=[L("无法验证 {} 的密钥（代码 {}）。", "Couldn’t verify the {} API key (code {}).").format(
+                          label, status)])
     return _check(NAMES["translator"], OK,
-                  L("{}（付费 API，密钥已验证）", "{} (paid API, key verified)").format(label))
+                  L("{}（付费 API，密钥已验证）", "{} (paid API, key verified)").format(label),
+                  state=_paid_state(engine))
 
 
 async def _check_deepl(args, translator):
@@ -534,7 +641,7 @@ async def _check_deepl(args, translator):
     target = getattr(args, "target", "zh-CN")
     source = (getattr(args, "source", None) or "es").lower()
     if not hasattr(inner, "_ensure_glossary"):
-        return _check(NAMES["translator"], OK, L("DeepL（付费 API）", "DeepL (paid API)"))
+        return _check(NAMES["translator"], OK, L("DeepL（付费 API）", "DeepL (paid API)"), state="DeepL")
     # 先问一次用量：DeepL 最轻的鉴权请求。密钥被拒（401/403）时下面建术语表同样
     # 失败，而那条路只会报「术语表没建起来」——等于把一把被拒的密钥说成「已就绪」
     try:
@@ -542,22 +649,27 @@ async def _check_deepl(args, translator):
     except Exception:
         status = None          # 连不上或回应读不懂：交给下面建术语表那一步去报
     if status in (401, 403):
-        return _check(NAMES["translator"], FAIL,
-                      L("{} 不认这把密钥（代码 {}）。", "{} didn’t accept this API key (code {}).").format(
-                          "DeepL", status),
-                      _REENTER_KEY)
+        return _key_rejected("DeepL", status)
     if target not in inner._GLOSSARY_TARGET:
         return _check(NAMES["translator"], WARN,
                       L("DeepL 能用，但译成 {} 时用不了它的词表，商品名可能翻不准。",
                         "DeepL works, but its glossary isn’t used for {}, so product names may be less "
-                        "accurate.").format(target))
+                        "accurate.").format(target),
+                      state=L("DeepL · 未使用词表", "DeepL · No glossary"),
+                      more=[L("译为 {} 时，DeepL 不使用词表，商品名可能不准确。",
+                              "DeepL doesn’t use its glossary for {}, so product names may be less accurate.").format(
+                                  target)])
     try:
         gid = await inner._ensure_glossary(source, target)
     except Exception as exc:
         return _check(NAMES["translator"], FAIL,
                       L("DeepL 连不上（{}）。", "Couldn’t connect to DeepL ({}).").format(of(exc)),
-                      L("检查密钥和网络，或者换成本地 Hy-MT2。",
-                        "Check the API key and your network, or switch to Local Hy-MT2."))
+                      state=_CANT_CONNECT,
+                      more=[L("无法连接 DeepL。", "Couldn’t connect to DeepL."),
+                            L("检查 API 密钥和网络连接，或在「字幕 > 翻译引擎」中选择本地 Hy-MT2。",
+                              "Check the API key and your network connection, or choose Local Hy-MT2 in Captions > "
+                              "Translation Engine."),
+                            _TECH_DETAILS.format(of(exc))])
     if not gid:
         return _check(NAMES["translator"], WARN,
                       L("DeepL 能用，但词表没用上，商品名可能翻不准。",
@@ -569,7 +681,8 @@ async def _check_deepl(args, translator):
     return _check(NAMES["translator"], OK,
                   LN(n, "DeepL + 原生术语表（{} 条，{}→{}）",
                      "DeepL + native glossary (1 entry, {1}→{2})",
-                     "DeepL + native glossary ({} entries, {}→{})").format(n, source, target))
+                     "DeepL + native glossary ({} entries, {}→{})").format(n, source, target),
+                  state="DeepL")
 
 
 def _ollama_tags():
@@ -720,7 +833,7 @@ async def check_browser_login(cookies_browser="auto"):
 
 
 async def browser_login_state(cookies_browser="auto"):
-    """(各浏览器的观察 {浏览器: 代码}, 自检「浏览器登录态」那一行)。启动自检和「再查一次」
+    """(各浏览器的观察 {浏览器: 代码}, 自检「浏览器登录」那一行)。启动自检和「再查一次」
     （pipeline._recheck_browser_login）共用：只用 browser_login.probe，不解密、不碰钥匙串（读 Safari 实测 0.0 秒）。
     不是 macOS 时观察为空，那一行是「本机不适用」。cookies_browser 同 check_browser_login。"""
     import sys
@@ -754,7 +867,7 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
       * 别的浏览器读到了登录，登录优先那一步要读的却被系统拒绝读取（login-5，用户 2026-10-29 选 A）。以前这时
         这一行是「通过」、不带步骤：新 Mac 授权之前就是「Safari：系统拒绝读取；Chrome：读到了 TikTok 登录」，
         登录优先那一步每次解析都跳过，中控点「开始翻译」之前看不到任何授权提示，要等第一次解析完窗口顶部才挂出那条
-        带步骤的提示。现在是「提醒」（摘要「通过 · 1 项提醒」；提醒不自己展开，web/app.js nextAutoOpen）。这种情况
+        带步骤的提示。现在是「提醒」（摘要「1 项提醒」；提醒不自己展开，web/app.js nextAutoOpen）。这种情况
         步骤只按被拒的那一步给（「在 Chrome（或 Safari）里登录」不相干），之后和第一种走同一段：按钮之类挂在这一行
         上的东西两种情况都带。detail 只说读不到被拒的那个、别的哪个浏览器里的登录读到了，不说
         Chrome 的登录对哪类直播间管不管用（第八条：那天授权前后两段不是同一分钟配对）。
@@ -816,7 +929,7 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
         look = L("去 {} 看一下有没有登录 TikTok。", "Open {} and check whether you’re signed in to TikTok.").format(
             names(b for b, c in observed.items() if c == bl.READABLE))
         fix = (look + L("\n", "\n") + fix) if codes & {bl.CANNOT_DECRYPT, bl.KEYCHAIN_WAIT} else look
-    row = _check(name, WARN, detail, fix, fix_label=L("怎么开", "How to Fix") if blocked else None)
+    row = _check(name, WARN, detail, fix, fix_label=L("授权", "Allow") if blocked else None)
     if blocked:
         row["recheck"] = True
         if buttons:
@@ -834,24 +947,24 @@ def python_switch_steps(darwin=None):
     从 python.org 装。重装组件约 1.4 GB（INSTALL_NEED_GB 里「运行环境」那一份）。
     macOS 的「完全磁盘访问权限」按解释器文件登记（browser_login.fda_targets）：换了 Python，新的
     那个不在列表里，TikTok 要求登录才给流地址的直播间就拿不到流——要提醒重新授权一次（审查小问题）。
-    步骤指向「浏览器登录态」那一行：login-5 之后那一行在登录优先那一步被系统拒绝读取时带路径和步骤。"""
+    步骤指向「浏览器登录」那一行：login-5 之后那一行在登录优先那一步被系统拒绝读取时带路径和步骤。"""
     import sys
     darwin = sys.platform == "darwin" if darwin is None else darwin
-    steps = L("1. 从 python.org 装 Python 3.10 或更新的。\n"
-              "2. 退出 LiveCueDesk，删掉程序文件夹里的 .venv 文件夹。\n"
-              "3. 再打开，会自动重装组件（约 1.4 GB，要联网）。",
+    steps = L("1. 从 python.org 安装 Python 3.10 或更高版本。\n"
+              "2. 退出 LiveCueDesk，删除程序文件夹中的 .venv 文件夹。\n"
+              "3. 重新打开程序，组件会自动重新安装（约 1.4 GB，需要联网）。",
               "1. Install Python 3.10 or later from python.org.\n"
               "2. Quit LiveCueDesk and delete the .venv folder in the app folder.\n"
-              "3. Open it again. It reinstalls its components (about 1.4 GB, needs an internet connection).")
+              "3. Reopen the app. It reinstalls its components (about 1.4 GB, needs an internet connection).")
     if darwin:
-        steps += L("\n4. 给新的 Python 再开一次「完全磁盘访问权限」，步骤在「浏览器登录态」那一行。",
+        steps += L("\n4. 为新的 Python 重新授予「完全磁盘访问权限」，步骤见「浏览器登录」一行。",
                    "\n4. Turn on Full Disk Access again for the new Python. The steps are in the Browser Login "
                    "row.")
     return steps
 
 
-def _pip_command(spec, upgrade=True):
-    """给中控复制的手动安装命令。Windows 默认终端是 PowerShell：以带引号的路径开头的一行
+def _pip_line(spec, upgrade=True):
+    """手动安装的那一行命令。Windows 默认终端是 PowerShell：以带引号的路径开头的一行
     会被当成表达式报错，前面必须加 &。
 
     项目根有 constraints.txt 时末尾带 -c 和它的绝对路径（I4）：手动装的也是测试过的那一套版本，
@@ -859,19 +972,19 @@ def _pip_command(spec, upgrade=True):
     壳里时抄 .venv/bin/python，不抄壳里那个（macbundle.pip_python）。"""
     from .bootstrap import CONSTRAINTS
     from .macbundle import pip_python
-    python = pip_python(ROOT)
-    flag = " -U" if upgrade else ""
     pinned = ROOT / CONSTRAINTS
     pin = ' -c "{}"'.format(pinned) if pinned.is_file() else ""  # i18n: data（命令行参数）
-    # 这句只接在「也可以……后」的后面（英文是 "…, you can also " / "…quit the app and "），
-    # 所以英文小写开头；「语音识别」那一行还接在「想自己装，等下播后」后面（"…, then "），同样小写
+    # 路径里可能有中文：填进成对的模板，当数据
+    return L("{}\"{}\" -m pip install{} \"{}\"{}", "{}\"{}\" -m pip install{} \"{}\"{}").format(
+        "& " if os.name == "nt" else "", pip_python(ROOT), " -U" if upgrade else "", spec, pin)
+
+
+def _pip_command(spec, upgrade=True):
+    """「在终端里执行：<命令>」。只接在「也可以……后」的后面（英文是 "…quit the app and "），所以英文小写开头。"""
+    line = _pip_line(spec, upgrade)
     if os.name == "nt":
-        return L("在 PowerShell 里执行：& \"{}\" -m pip install{} \"{}\"{}",
-                 "run this in PowerShell: & \"{}\" -m pip install{} \"{}\"{}").format(
-                     python, flag, spec, pin)
-    return L("在终端里执行：\"{}\" -m pip install{} \"{}\"{}",
-             "run this in Terminal: \"{}\" -m pip install{} \"{}\"{}").format(
-                 python, flag, spec, pin)
+        return L("在 PowerShell 里执行：{}", "run this in PowerShell: {}").format(line)
+    return L("在终端里执行：{}", "run this in Terminal: {}").format(line)
 
 
 async def check_comments(args):
@@ -936,7 +1049,7 @@ async def check_comment_guard(guard):
         return _check(name, OK, L("已被环境变量 TLT_COMMENT_GUARD 关闭",
                                   "Turned off by the TLT_COMMENT_GUARD environment variable"))
     if not state["enabled"]:
-        return _check(name, OK, L("已关闭", "Turned off"))
+        return _check(name, OK, L("已关闭", "Off"))
     notes = []
     rules = state.get("rules")
     if rules:

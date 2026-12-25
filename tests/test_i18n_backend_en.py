@@ -206,7 +206,7 @@ def _rows_from_other_modules(monkeypatch, tmp_path):
     terms = tmp_path / "banned_terms.txt"
     terms.write_text("curar\nre:perdí \\d+ kilos\nhola # saludo\n¡¿!\n", encoding="utf-8")
     rows["watchlist"] = run(selfcheck.check_watchlist(load_detector(str(terms))))
-    # 浏览器登录态行 × browser_login 的观察、步骤与 LOGIN_STEPS
+    # 浏览器登录行 × browser_login 的观察、步骤与 LOGIN_STEPS
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: [FDA_PATH])
     rows["login-none"] = selfcheck._browser_login_row({})
     rows["login-blocked"] = selfcheck._browser_login_row({"chrome": bl.BLOCKED,
@@ -235,11 +235,13 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     en_got = results[i18n.EN][2]
     assert_no_chinese_on_the_page(en_got)
     shown = dict(zip(rows, next(m for m in en_got if m["type"] == "selfcheck")["checks"]))
-    fix = shown["asr"]["fix"]
-    assert fix.startswith("GPU acceleration couldn’t be installed (attempted 2026-09-20, code 1). Reopening the "
-                          "app doesn’t retry it. "), fix
-    assert "\nTo install it yourself, wait until you’re not monitoring, then run this in " in fix, fix
-    assert fix.endswith("mlx-whisper\". Then reopen the app."), fix
+    more = shown["asr"]["more"].split("\n")
+    assert shown["asr"]["state"] == "Not using GPU" and len(more) == 4, more
+    assert more[1].startswith("The GPU acceleration component couldn’t be installed (2026-09-20, code 1). "
+                              "Reopening the app doesn’t retry it. "), more
+    assert more[2] == ("To install it manually, run this command in Terminal after the stream, then reopen the "
+                       "app."), more
+    assert more[3].endswith("mlx-whisper\""), more
     assert shown["ffmpeg-bundled"]["detail"] == "Working (built-in imageio-ffmpeg)"
     assert shown["ffmpeg-system"]["detail"] == "Working (system ffmpeg)"
     watchlist = shown["watchlist"]["detail"]
@@ -250,7 +252,7 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     blocked = shown["login-blocked"]
     assert blocked["detail"] == ("Can’t read Chrome. macOS hasn’t given the app access. Safari: no TikTok sign-in "
                                  "found. Only streams that need a sign-in use this."), blocked
-    assert blocked["fix_label"] == "How to Fix"
+    assert blocked["fix_label"] == "Allow"
     assert blocked["fix"].startswith("This access applies to Python, so other scripts it runs can also read "
                                      "protected data. Turn it off when no longer needed.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & "
                                      "Security > Full Disk Access.\n")
@@ -266,15 +268,17 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
                            ("win32", "1. Download and install Ollama from ollama.com"),
                            ("linux", "1. Install Ollama by following the instructions on ollama.com")):
         google = shown["google-" + platform]
-        assert google["fix"].startswith(step), google
-        assert google["fix_label"] == "How to Translate on This Computer", google
+        assert google["state"] == "Google (free)" and "fix_label" not in google, google
+        more = google["more"].split("\n")
+        assert more[0] == "Captions are sent to Google.", google
+        assert more[2] == "To translate on this computer:" and more[3].startswith(step), google
     # 中文那次拼出来的是各模块自己的中文句子
     zh_checks = next(m for m in results[i18n.ZH][2] if m["type"] == "selfcheck")["checks"]
-    assert zh_checks[0]["fix"].startswith("GPU 加速没装上（2026-09-20，代码 1）。")
+    assert "\nGPU 加速组件安装失败（2026-09-20，代码 1）。" in zh_checks[0]["more"]
 
 
 def _failing_rows(monkeypatch):
-    """三种真的 fail 行：找不到 ffmpeg（有 fix）、探测硬件出错（没有 fix，提示条只有 detail）、
+    """三种真的 fail 行：找不到 ffmpeg、探测硬件出错、
     违禁词表为空。"""
     from app import ffmpeg_bin, hwdetect, selfcheck
 
@@ -292,7 +296,7 @@ def _failing_rows(monkeypatch):
 def test_the_selfcheck_banner_is_built_from_real_check_names_and_fixes(
         monkeypatch, tmp_path, capsys):
     """顶栏的自检提示（pipeline._selfcheck_incident_text）接上 selfcheck.NAMES 的名字和各行真的
-    fix / detail：一项、换一项、三项。"""
+    more / detail：一项、换一项、三项。"""
     ffmpeg, asr, watchlist = _failing_rows(monkeypatch)
 
     async def publish(p):
@@ -310,14 +314,15 @@ def test_the_selfcheck_banner_is_built_from_real_check_names_and_fixes(
     see = ("停止监听后，可在「记录与系统 > 启动自检」中查看。",
            "After you click Stop, see Records and System > Startup Check.")
     assert banners(i18n.EN) == [
-        "Audio (ffmpeg) unavailable\nCouldn’t find ffmpeg, so the app can’t get the stream’s audio.\n"
-        "Reopen the app to install it automatically.\n" + see[1],
-        "Speech Recognition unavailable\nCouldn’t detect the hardware: sysctl failed\n" + see[1],
-        "Startup Check: 3 issues\nAudio (ffmpeg), Speech Recognition, Banned-Term List\n" + see[1]]
+        "Audio unavailable\nffmpeg is missing, so the app can’t receive stream audio.\n"
+        "Reopen the app to install the missing component automatically.\n" + see[1],
+        "Speech Recognition unavailable\nCouldn’t read this computer’s hardware information, so the app can’t tell "
+        "whether speech recognition works.\nDetails: sysctl failed\n" + see[1],
+        "Startup Check: 3 issues\nAudio, Speech Recognition, Banned-Term List\n" + see[1]]
     assert banners(i18n.ZH) == [
-        "音频组件 ffmpeg不可用\n找不到 ffmpeg，收不到直播声音。\n重开程序，会自动补装。\n" + see[0],
-        "语音识别不可用\n硬件探测失败：sysctl failed\n" + see[0],
-        "启动自检：3 项异常\n音频组件 ffmpeg、语音识别、违禁词表\n" + see[0]]
+        "音频组件不可用\n缺少 ffmpeg，无法接收直播声音。\n重新打开程序，缺少的组件会自动安装。\n" + see[0],
+        "语音识别不可用\n无法读取本机硬件信息，无法确认语音识别是否可用。\n技术细节：sysctl failed\n" + see[0],
+        "启动自检：3 项异常\n音频组件、语音识别、违禁词表\n" + see[0]]
 
 
 @pytest.mark.parametrize("login", [

@@ -4078,7 +4078,7 @@
   }
 
   // 「重新检查」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
-  // recheck，自检「浏览器登录态」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
+  // recheck，自检「浏览器登录」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
   // 2026-10-29 新 Mac 上，中控照着做完以后，点「开始翻译」之前没有任何地方告诉他成没成。点了让后端当场重看一次，
   // 结果走 notice；页面上有这个按钮时，从系统设置切回窗口（先离开、再回来）也自动发一次，两次之间至少隔
   // RECHECK_GAP_MS。自动发的带 auto：结果和上一次一样，后端就不再发 notice
@@ -4121,7 +4121,7 @@
 
   // 「完全磁盘访问权限」那几步旁边的按钮（app/browser_login.py fda_button_lines、fda_open_argvs；app/pipeline.py
   // _open_fda）。2026-10-29 用户照着黄条的文字做不下来，是我们替他打开了那一页、在访达里选中了解释器，他拖进去才
-  // 成功。「没有读到 TikTok 登录」那条和自检「浏览器登录态」那一行带 fda（{settings|python|terminal: 那一步的那一行
+  // 成功。「没有读到 TikTok 登录」那条和自检「浏览器登录」那一行带 fda（{settings|python|terminal: 那一步的那一行
   // 字}）时，按钮接在那一行后面：哪一行只按 fda 给的字整行比对（同 pathOfLine），不从文字里猜；比不上的接在最后，
   // 不丢。fda 只在 macOS 上带，「终端」那一个只在从终端启动时带；表外的键不画。点了只发类型，不带任何路径或参数：
   // argv 在后端写死。按钮名和后端第 2 步、「终端」那一步里叫人去点的名字是同一套（browser_login.FDA_BUTTON_LABELS）
@@ -5944,21 +5944,22 @@
   // 自检结果。有失败项时默认展开——「功能悄悄坏了」必须让人一眼看到，
   // 全绿时收起来不打扰
   var scLastSig = null;   // 结论没变就别动展开状态
-  var SC_LEVEL_SR_TEXT = { warn: L("（提醒）", " (warning)"), fail: L("（未通过）", " (failed)") };
+  var SC_LEVEL_SR_TEXT = { warn: L("（提醒）", " (warning)"), fail: L("（异常）", " (issue)") };
 
   // 自检「语音识别」一行上的「下载」（app/selfcheck.py ACTION_DOWNLOAD_ASR，后端 app/pipeline_asr_fetch.py）：
-  // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、和本地服务断开、正在下载时置灰——服务端在
-  // 这些时候也不下。下完服务端重发这一行：模型下全了这一行就没有 action，按钮跟着没了
+  // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、和本地服务断开时置灰——服务端在这些时候也不下。
+  // 正在下载时这一行没有按钮，状态写「下载中」。下完服务端重发这一行：模型下全了就没有 action
   var asrFetchBtn = null;
   var asrFetchBusy = false;
+  var asrFetchMb = null;     // 那一行带的 size_mb
   var ASR_FETCH_OFF_STATES = { connecting: true, live: true, offline: true };
 
-  // 按钮上的字，两颗同一个；多大写在那一行的状态里
+  // 首页那颗按钮上的字（自检里那颗下载中就撤掉了，只有「下载」）；多大写在那一行的状态里
   function asrFetchLabel() {
     return asrFetchBusy ? L("下载中", "Downloading…") : L("下载", "Download");
   }
 
-  // 首页那一行的大小：「3.1 GB」「484 MB」；不知道多大是空串
+  // 首页那一行、自检那一行的大小：「3.1 GB」「484 MB」；不知道多大是空串
   function asrSizeText(sizeMb) {
     var mb = Number(sizeMb) || 0;
     if (!mb) return "";
@@ -5975,26 +5976,37 @@
     }
   }
 
-  // 两颗按钮点的都是这一下：发出去了才把两颗一起变成灰的「下载中」，只有服务端重发那一行才放回来
+  // 自检那一行当场改成「下载中 · 3.1 GB」、撤掉按钮；键盘焦点原来在按钮上的，挪给行尾的箭头
+  function showAsrFetching() {
+    var btn = asrFetchBtn, head = btn && btn.parentNode;
+    asrFetchBtn = null;
+    if (!head) return;
+    var value = head.querySelector(".ln-value"), more = head.querySelector(".sc-more");
+    var size = asrSizeText(asrFetchMb), focused = document.activeElement === btn;
+    if (value) value.textContent = size ? L("下载中 · " + size, "Downloading… " + size) : L("下载中", "Downloading…");
+    head.removeChild(btn);
+    if (focused && more) more.focus({ preventScroll: true });
+  }
+
+  // 两颗按钮点的都是这一下：发出去了首页那颗才变成灰的「下载中」、自检那一行才换状态，只有服务端重发那一行才放回来
   function startAsrFetch() {
     if (!send({ type: "download_asr_model" })) return;    // 断开了：什么都没发出去，按钮照旧
     asrFetchBusy = true;
-    if (asrFetchBtn) asrFetchBtn.textContent = asrFetchLabel();
+    showAsrFetching();
     syncAsrFetchBtn();
   }
 
-  function asrFetchButton(c) {
+  function asrFetchButton() {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn small sc-action";
-    asrFetchBusy = !!c.busy;
-    btn.textContent = asrFetchLabel();
+    btn.textContent = L("下载", "Download");
     btn.addEventListener("click", startAsrFetch);
     return btn;
   }
 
   // 首页输入框下面那一行（#asr-model-hint，2026-10-29 用户选的 launch-2 A）：自检那一行收在「记录与系统 > 启动自检」里，
-  // 只有提醒时整行折叠成「通过 · N 项提醒」，新装机的中控开播前看不到它。这一行跟自检那一行看同一个 action：
+  // 只有提醒时整行折叠成「N 项提醒」，新装机的中控开播前看不到它。这一行跟自检那一行看同一个 action：
   // 带着才出现（row 是那一行，没有就是 null），下好后服务端重发那一行、没有 action 了，这一行自己消失。
   // 下载中这一行的状态不变（确实还没下完），只有按钮变成灰的「下载中」；进度在顶部横幅里（_provision_note）。
   // 连接中、直播中整个开始面板藏着（setStatus），这里不另外判断
@@ -6093,7 +6105,9 @@
       var action = null;
       if (c.action === "download_asr_model") {
         asrRow = c;
-        action = asrFetchBtn = asrFetchButton(c);
+        asrFetchBusy = !!c.busy;
+        asrFetchMb = c.size_mb;
+        if (!c.busy) action = asrFetchBtn = asrFetchButton();
       }
       scList.appendChild(c.state ? selfcheckLine(c, steps, action) : selfcheckOldRow(c, steps, action));
     });

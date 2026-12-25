@@ -60,9 +60,9 @@ N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Of
 闪购提醒：关闭	Flash Sale Notices: Off		同上
 开着 · N 人在看	On · {n} watching	On · {n} viewers	首页手机同看卡片的状态字
 只能看	View only	Watch only	「只能看，不能操作本程序」的短写
-全部通过	All passed		首页自检结论；也是自检行的总结
+全部正常	No issues	All passed	首页自检结论；也是自检行的总结
 N 项提醒	{n} warnings		单数写 1 warning
-N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t working
+N 项异常	{n} issues		单数写 1 issue；没配词表也算，所以不写不可用
 最近一场	Latest Session	Last Stream | Last Session	首页播完的小结卡片标题；Latest 不会被读成最后一条
 时长	Length	Duration | Alerts raised	小结卡片上的数的名字
 声音接收	Audio received	Captions heard	同上
@@ -108,9 +108,7 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 疑似（分级）	Similar		报警分级的第三档；「命中」已留给 match
 启动自检	Startup Check	Self-Test | Self-check | Diagnostics | Health Check	health 已被「识别落后」那条提示占了
 自检项	check		自检里的一行
-通过	passed		自检三级；读屏的级别说明里才用 failed
 提醒	warning		自检的中间一级
-未生效	isn’t working		强调功能没起作用，不是测试没过
 下载	Download	Prefetch | Get Model | Download Now	语音模型那一行的按钮；多大写在状态里
 翻译引擎	Translation Engine		指路时写 Captions > Translation Engine
 回退	fallback	downgrade	正文写 switched to {engine}
@@ -170,7 +168,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 只看模式	View only	Read-only mode	手机同看的只看开关
 提示音	Sound	Ringtone | Beep	手机同看页的提示音开关
 演示模式	Demo mode	Test mode	后端回放演示字幕的模式
-浏览器登录态	Browser Login		自检里的一行
+浏览器登录	Browser Login		自检里的一行
 登录（动作）	sign in	log in | logged in	苹果的说法；名词写 sign-in
 登录（名词）	sign-in		同上
 完全磁盘访问权限	Full Disk Access		照抄 macOS 原名
@@ -184,7 +182,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 应用程序	Applications	Applications folder	照抄 macOS 原名；句子里写 drag it to Applications
 访达	Finder	File Explorer	只用在只有 macOS 才有的功能里
 直播流解析	Stream Lookup	Stream Resolution	Resolution 容易被当成分辨率
-音频组件 ffmpeg	Audio (ffmpeg)	Audio Component	ffmpeg 全小写，是它的品牌写法
+音频组件	Audio	Audio Component	自检里的一行；ffmpeg 写在右边当数值，全小写
 Giveaway	Giveaway		指 TikTok 后台的功能，中文也不译成赠品、抽奖
 互关	Follower	Mutual	2026-10-21 起不显示，带互关标记的只标 Follower
 疑似（弹幕留意的类别名）	Possible	Suspected | Likely	类别名的固定前缀；程序只看文字，不下结论

@@ -1,10 +1,10 @@
 // 首页输入框下面那一行「● 语音模型　未下载 · 3.1 GB　[下载]」（#asr-model-hint，2026-10-29 用户选的 launch-2 A）。
 //
 // 自检「语音识别」一行的「下载」（tests/asr-fetch.test.mjs）收在「记录与系统 > 启动自检」里，只有提醒时整行折叠成
-// 「通过 · N 项提醒」，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。首页这一行跟自检那一行
+// 「N 项提醒」，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。首页这一行跟自检那一行
 // 看同一个东西（这一行带不带 action: "download_asr_model"），页面（web/app.js renderAsrHint）：
 //   1. 带 action 才出现，写上多大（GB 一位小数，不到 1 GB 写 MB，不知道多大就不写）；不带就藏起来；
-//   2. 按钮发同一条 {type: "download_asr_model"}，点了马上变成灰的「下载中」；自检里那颗跟着一起变，反过来也一样；
+//   2. 按钮发同一条 {type: "download_asr_model"}，点了马上变成灰的「下载中」；自检里那颗撤掉、那一行写「下载中」，反过来也一样；
 //      和本地服务断开时什么都没发出去，按钮照旧；
 //   3. 后端说 busy（下载中重连、重放的 hello）时是灰的「下载中」；下完后端重发那一行（没有 action），这一行
 //      自己消失；没下成（重发、不再 busy）按钮回来，可以再点；
@@ -17,15 +17,15 @@ import { loadDesktop, web } from "./desktop-page.mjs";
 const CJK = /[　-〿぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;
 const TEXT = {
   zh: { gb: "未下载 · 3.1 GB", mb: "未下载 · 484 MB", plain: "未下载", about: "约 3.1 GB",
-        btn: "下载", busy: "下载中" },
+        btn: "下载", busy: "下载中", busyRow: "下载中 · 3.1 GB" },
   en: { gb: "Not downloaded · 3.1 GB", mb: "Not downloaded · 484 MB", plain: "Not downloaded", about: "About 3.1 GB",
-        btn: "Download", busy: "Downloading…" },
+        btn: "Download", busy: "Downloading…", busyRow: "Downloading… 3.1 GB" },
 };
 
 function asrRow(extra) {
   return Object.assign({ name: "Speech Recognition", level: "warn",
                          detail: "mlx + large-v3 (model not downloaded yet, about 3.1 GB)",
-                         fix: "Click Download here before you go live." }, extra);
+                         fix: "", state: "Not downloaded · 3.1 GB", more: "Captions start late." }, extra);
 }
 const ACTION = { action: "download_asr_model", size_mb: 3100, busy: false };
 const DONE = { name: "Speech Recognition", level: "ok", detail: "mlx + large-v3 (model downloaded)", fix: "" };
@@ -95,14 +95,14 @@ for (const lang of ["zh", "en"]) {
     assert.equal(shown(idlePage(lang, [cpu])), false);
   });
 
-  test(name("点了发 download_asr_model，两颗按钮一起变成灰的「下载中」"), () => {
+  test(name("点了发 download_asr_model，首页这颗变成灰的「下载中」，自检里那颗撤掉"), () => {
     const page = idlePage(lang, [asrRow(ACTION)]);
     btn(page).click();
     assert.deepEqual(fetches(page), [{ type: "download_asr_model" }]);
-    for (const b of [btn(page), scBtn(page)]) {
-      assert.equal(b.textContent, X.busy);
-      assert.equal(b.disabled, true);
-    }
+    assert.equal(btn(page).textContent, X.busy);
+    assert.equal(btn(page).disabled, true);
+    assert.equal(scBtn(page), null);
+    assert.equal(page.el("sc-list").querySelector(".ln-value").textContent, X.busyRow);
     btn(page).click();
     assert.equal(fetches(page).length, 1, "灰了就点不出第二条");
     assert.equal(text(page), X.gb, "下完之前这句话照旧（还没下载完）");

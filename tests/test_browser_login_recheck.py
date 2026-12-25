@@ -2,7 +2,7 @@
 
 2026-10-29 新 Mac 上，中控照着「完全磁盘访问权限」那几步做完以后，在点「开始翻译」之前没有任何地方告诉他成没成：
 程序只在启动、开场的整轮自检和下一次解析时才重新看权限，持续提示只在内存里，程序一重开就没了。这个指令让程序
-当场看一次：只跑 browser_login.probe（不解密、不碰钥匙串），只替换自检「浏览器登录态」那一行，按结果撤掉或改写
+当场看一次：只跑 browser_login.probe（不解密、不碰钥匙串），只替换自检「浏览器登录」那一行，按结果撤掉或改写
 「没有读到 TikTok 登录」那条提示，发一句 notice，终端打一行代码。
 
 这里全是假的：假的 probe、假的「装了哪些浏览器」。不读真实浏览器数据、不连网、不 import main。
@@ -169,7 +169,7 @@ def test_the_row_carries_the_button_only_with_the_fda_steps():
 
 def test_the_recheck_row_follows_the_browser_the_first_step_reads(monkeypatch, tmp_path):
     """重查算出的那一行和启动自检同一个规矩：登录优先那一步要读的浏览器（没点名时只有 Safari）被系统拒绝读取，Chrome
-    读到了登录也是「提醒」、带按钮，摘要是「通过 · 1 项提醒」；中控用 --cookies-browser 点名了 Chrome，那一步只读
+    读到了登录也是「提醒」、带按钮，摘要是「1 项提醒」；中控用 --cookies-browser 点名了 Chrome，那一步只读
     Chrome，这一行就是「通过」。"""
     probe = FakeProbe({"safari": bl.BLOCKED, "chrome": bl.OK})
     p, server = wire(monkeypatch, tmp_path, probe)

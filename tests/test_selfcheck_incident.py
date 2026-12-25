@@ -30,7 +30,7 @@ def _checks(*levels_and_names):
 @pytest.mark.i18n_fixture
 def test_incident_appears_when_a_check_fails():
     p = _bare_pipeline()
-    checks = _checks(("ok", "音频组件 ffmpeg", ""),
+    checks = _checks(("ok", "音频组件", ""),
                      ("fail", "人声降噪", "删除模型后重新开始，程序会重新下载"))
     run(p._publish_selfcheck(checks))
     incident = p.server.config["incidents"][p.SELFCHECK_INCIDENT]
@@ -57,7 +57,7 @@ def test_incident_text_states_the_fact_and_the_fix_not_a_guessed_cause():
 def test_incident_reports_count_and_names_when_several_checks_fail():
     p = _bare_pipeline()
     checks = _checks(("fail", "人声降噪", "修法A"),
-                     ("ok", "音频组件 ffmpeg", ""),
+                     ("ok", "音频组件", ""),
                      ("fail", "语音识别", "修法B"))
     run(p._publish_selfcheck(checks))
     text = p.server.config["incidents"][p.SELFCHECK_INCIDENT]["text"]
@@ -85,10 +85,10 @@ def test_a_row_with_its_own_steps_is_not_repeated_in_the_banner():
 
 @pytest.mark.i18n_fixture
 def test_warn_alone_does_not_raise_an_incident():
-    """warn 是「能用但有取舍」（免费翻译接口限流、领域词表没配……），不该占顶栏。"""
+    """warn 是「能用但有取舍」（免费翻译接口限流、商品词表没配……），不该占顶栏。"""
     p = _bare_pipeline()
-    checks = _checks(("ok", "音频组件 ffmpeg", ""),
-                     ("warn", "领域词表", "编辑 glossary.txt"))
+    checks = _checks(("ok", "音频组件", ""),
+                     ("warn", "商品词表", "编辑 glossary.txt"))
     run(p._publish_selfcheck(checks))
     assert p.SELFCHECK_INCIDENT not in p.server.config.get("incidents", {})
 
@@ -158,7 +158,7 @@ def test_incident_follows_a_live_asr_load_failure_and_its_recovery(monkeypatch):
     p._asr_fallback = None
     p.server.config["selfcheck"] = {
         "checks": [selfcheck._check("语音识别", selfcheck.OK, "ct2 + small"),
-                  selfcheck._check("音频组件 ffmpeg", selfcheck.OK, "实测可用")],
+                  selfcheck._check("音频组件", selfcheck.OK, "实测可用")],
         "summary": {"total": 2, "ok": 2, "warn": 0, "fail": 0}}
 
     # 开播时模型加载失败：_refresh_asr_check 只重查这一行，顶栏要跟着挂出来

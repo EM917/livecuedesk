@@ -583,7 +583,7 @@ def _row_text(row):
 
 
 def _assert_plain(row, decrypting_calls):
-    assert row["name"] == "浏览器登录态"
+    assert row["name"] == "浏览器登录"
     assert not any(word in _row_text(row) for word in GUESSED_LABELS)
     assert SENTINEL not in json.dumps(row, ensure_ascii=False)
     assert decrypting_calls == []
@@ -608,10 +608,10 @@ def test_selfcheck_row_when_the_system_refuses(monkeypatch, tmp_path):
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
     # 权限范围、编号的三步、路径各占一行，最后是「移除再重复第 2 步」（专家审查 I8、S2；2026-10-29 缩成三步）；
-    # 自检那一行按换行显示（.sc-fix pre-line），收在「怎么开」后面。macOS 上第 2 步按它旁边的按钮写
+    # 自检那一行按换行显示（.sc-fix pre-line），收在「授权」后面。macOS 上第 2 步按它旁边的按钮写
     # （「在访达中显示」），fda 记着按钮跟在哪两行后面
     assert row["detail"] == "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。"
-    assert row["fix_label"] == "怎么开"
+    assert row["fix_label"] == "授权"
     assert row["fix"] == (
         "此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n"
         "1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n"
@@ -677,13 +677,13 @@ def test_selfcheck_row_warns_when_the_first_step_cannot_read_safari(monkeypatch,
     """login-5（用户 2026-10-29 选 A）：登录优先那一步没点名浏览器时只读 Safari（resolver._login_first_browsers），
     Safari 被系统拒绝读取时每次解析都跳过这一步。以前这一行只要 Chrome 读到了登录就是「通过」、不带步骤，中控点
     「开始翻译」之前看不到任何授权提示，要等第一次解析完顶部才挂出那条带步骤的提示。现在这一行是「提醒」（摘要
-    「通过 · 1 项提醒」），带「完全磁盘访问权限」那三步和「重新检查」。只写看到的和程序自己怎么走，
+    「1 项提醒」），带「完全磁盘访问权限」那三步和「重新检查」。只写看到的和程序自己怎么走，
     不说 Chrome 的登录管不管用（第八条：那天授权前后不是同一分钟配对）。"""
     calls = _first_step_refused(monkeypatch, tmp_path)
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
     assert row["detail"] == "读不到 Safari，系统没给权限。Chrome 里的登录读到了。只有要登录才能看的直播间用得到。"
-    assert row["fix_label"] == "怎么开"
+    assert row["fix_label"] == "授权"
     # 能照做的只有授权那几步：Chrome 已经读到登录，「在 Chrome（或 Safari）里登录」不相干。
     # 这里是 macOS（browser_login_state 传 buttons=bl.fda_buttons_here()），那几步按按钮写、带 fda（#165）
     assert row["fix"] == bl.fda_steps(buttons=True)
@@ -695,7 +695,7 @@ def test_selfcheck_row_warns_when_the_first_step_cannot_read_safari(monkeypatch,
     en = i18n.render(row, i18n.EN)
     assert en["detail"] == ("Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. "
                             "Only streams that need a sign-in use this.")
-    assert en["fix_label"] == "How to Fix"
+    assert en["fix_label"] == "Allow"
     for pattern, arm in ((EN_LABELS, en["detail"]), (EN_CAUSAL, en["detail"]), (ZH_CAUSAL, row["detail"])):
         assert not pattern.search(arm), (pattern.search(arm).group(), arm)
 
@@ -798,7 +798,7 @@ def test_run_all_lists_the_row_and_reads_nothing_under_pytest(monkeypatch):
     monkeypatch.setattr(resolver, "_installed_browsers", lambda: ("chrome", "safari"))
     args = SimpleNamespace(denoise="off", backend="auto", model=None, translator="none",
                            device="auto", comments=False)
-    rows = [c for c in run(selfcheck.run_all(args, None, None)) if c["name"] == "浏览器登录态"]
+    rows = [c for c in run(selfcheck.run_all(args, None, None)) if c["name"] == "浏览器登录"]
     assert len(rows) == 1 and rows[0]["level"] == "ok"
 
 
@@ -1276,7 +1276,7 @@ def test_no_login_notice_with_the_fda_steps_is_split_into_lines(monkeypatch, log
     assert lines[2:] == steps + tail, lines
     scope = _ZH_SCOPE if lang == "zh" else _EN_SCOPE
     assert steps[0] == scope, steps
-    for gone in ("自检", "浏览器登录态", "Startup Check", "Browser Login", "自动消失", "disappears"):
+    for gone in ("自检", "浏览器登录", "Startup Check", "Browser Login", "自动消失", "disappears"):
         assert gone not in rendered, gone
     assert all(line == line.strip() and line for line in lines), lines
     if lang == "en":

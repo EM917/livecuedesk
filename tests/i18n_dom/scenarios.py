@@ -182,7 +182,7 @@ def _produce(server, steps, **attrs):
 # ---- 后端文字（全部来自生产代码） ---------------------------------------------------------
 
 def _checks(fail, free_gb, asr=None):
-    """自检各行。名字查 NAMES；词表、领域词表、浏览器登录态、磁盘四行直接调真实的检查函数，
+    """自检各行。名字查 NAMES；词表、商品词表、浏览器登录、磁盘四行直接调真实的检查函数，
     其余几行的 detail 是版本号、模型名这类 ASCII 数据。asr 给了就用它当「语音识别」那一行（_asr_missing_row）。"""
     names, ok = selfcheck.NAMES, selfcheck.OK
     detector = None if fail else SimpleNamespace(

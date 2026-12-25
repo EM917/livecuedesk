@@ -20,7 +20,7 @@ def test_denoise_reports_fail_when_model_is_corrupt(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline, "_arnndn_probe", lambda path: False)
     c = run(selfcheck.check_denoise(SimpleNamespace(denoise="auto")))
     assert c["level"] == "fail"
-    assert c["fix"]                      # 必须给出怎么修
+    assert c["more"]                     # 必须给出怎么修
 
 
 def test_denoise_off_by_choice_is_not_a_failure(tmp_path, monkeypatch):
@@ -85,7 +85,7 @@ def test_ffmpeg_that_cannot_execute_is_a_failure(monkeypatch):
     monkeypatch.setattr(selfcheck, "_ffmpeg_runs", lambda exe: False)
     c = run(selfcheck.check_ffmpeg())
     assert c["level"] == "fail"
-    assert c["fix"]
+    assert c["more"]
 
 
 def test_model_cache_does_not_confuse_turbo_with_large_v3(tmp_path, monkeypatch):
@@ -162,7 +162,7 @@ def test_apple_silicon_on_the_cpu_backend_is_flagged(monkeypatch):
                                                device="auto")))
     assert c["level"] == "warn"
     assert "没用上这台 Mac 的 GPU" in c["detail"] and "慢一倍多" in c["detail"]
-    assert c["fix"]
+    assert c["more"]
 
 
 def test_apple_silicon_on_mlx_is_not_flagged(monkeypatch):

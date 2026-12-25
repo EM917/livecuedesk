@@ -151,7 +151,7 @@ LiveCueDesk itself never opens TikTok's seller pages. It only starts the backgro
 
 ### Two details of the run
 
-- **Restarts flash sales that have ended.** When a product's LIVE flash sale has ended, it clicks ⚡, sets the product up again as a recurring flash sale with the panel's Flash Sale Values, and clicks Start. It does not use Duplicate. The factory values are: All rounds 999 (capped at the stock the setup window shows for each variant), Limit per round 5, countdown 10 s, duration 10 min, 30 s between rounds. You can change them on the panel. In one run, one product is restarted at most 300 times.
+- **Restarts flash sales that have ended.** When a product's LIVE flash sale has ended, it clicks ⚡, sets the product up again as a recurring flash sale with the panel's Flash Sale Values, and clicks Start. It does not use Duplicate. The factory values are: All rounds 999 (capped at the stock the setup window shows for each variant), Limit per round 5, countdown 10 s, time per round 10 min, time between rounds 30 s. You can change them on the panel. In one run, one product is restarted at most 300 times.
 - **Scrolls the Buy now list** to find products that stopped, and, after it has gone through the list, clicks ↻ next to Buy now once in a while. It may type a product ID into the list's search box to check one product, then clears it.
 
 ### Sign-in and the first page

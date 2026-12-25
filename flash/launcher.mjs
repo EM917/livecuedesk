@@ -1667,7 +1667,7 @@ async function main() {
       if (up) { try { fs.writeFileSync(PIDFILE, String(old)); } catch {} }   // 它是好的才还给它;它卡死了不还,pid 文件留着自己的
       if (up) { log(`上一个闪购助手(进程号 ${old})还在正常回话,这个是多余的,退出`); process.exit(0); }
       log(`上一个闪购(进程号 ${old})没有退出、也不回话:不等了,接手往下走`);   // 进程号只在这一行里;强制退出的步骤在使用说明第 8 节
-      notify('闪购助手正在打开\n无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。', 'Flash Sale Helper is opening\nYou don’t need to open it again.\nIf LiveCueDesk can’t control it, use the Flash Sale panel. Recovery steps are in the guide.');
+      notify('闪购助手正在打开\n无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明「遇到问题」。', 'Flash Sale Helper is opening\nYou don’t need to open it again.\nIf LiveCueDesk can’t control it, use the Flash Sale panel. Recovery steps are in the guide under Troubleshooting.');
     }
   }
   keepAwake();

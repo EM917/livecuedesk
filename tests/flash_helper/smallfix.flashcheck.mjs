@@ -224,7 +224,7 @@ section('S6', () => {
     ['通知 窗口 pair 正在打开', 'notify(`窗口 ${pair} 正在打开\\n尚未就绪。`, `Window ${pair} is opening\\nNot ready yet.`)'],
     ['通知 窗口 pair 打开失败', 'notify(`窗口 ${pair} 打开失败\\n原因见运行日志，位置见使用说明「遇到问题」。`, `Couldn’t open window ${pair}\\nSee the run log. Its location is in the guide under Troubleshooting.`)'],
     ['通知 LiveCueDesk 无法控制闪购', 'notify(\'LiveCueDesk 无法控制闪购\\n在闪购面板中开始或停止，连接后自动恢复。\', \'LiveCueDesk can’t control Flash Sale\\nUse Start and Stop on the Flash Sale panel. The connection will resume automatically.\')'],
-    ['通知 闪购助手正在打开', 'notify(\'闪购助手正在打开\\n无需重复打开。\\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。\', \'Flash Sale Helper is opening\\nYou don’t need to open it again.\\nIf LiveCueDesk can’t control it, use the Flash Sale panel. Recovery steps are in the guide.\')'],
+    ['通知 闪购助手正在打开', 'notify(\'闪购助手正在打开\\n无需重复打开。\\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明「遇到问题」。\', \'Flash Sale Helper is opening\\nYou don’t need to open it again.\\nIf LiveCueDesk can’t control it, use the Flash Sale panel. Recovery steps are in the guide under Troubleshooting.\')'],
     ['通知 LiveCueDesk 无法控制窗口 2', 'notify(\'LiveCueDesk 无法控制窗口 2\\n在此窗口的闪购面板中开始或停止。\\n弹窗（如 Failed）需手动处理。\', \'LiveCueDesk can’t control window 2\\nUse Start and Stop on this window’s panel.\\nHandle pop-ups (such as Failed) yourself.\')'],
     ['通知 无法打开启动页', 'notify(\'无法打开启动页\\n在专用 Chrome 中打开 Partner Center。\', \'Couldn’t open the start page\\nOpen Partner Center in the dedicated Chrome.\')'],
     ['通知 NO_PORT_SAY', 'const NO_PORT_SAY = \'无法连接专用 Chrome\\n在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\\n窗口已关闭时，先点程序坞中的图标。\';'],
@@ -269,7 +269,7 @@ section('S10', () => {
   T('S10 oldPid = pid; 只出现一次,在 PAIR === 2 那一行后面、写 pid 文件前面', '去掉 oldPid = pid;(B2 不生效)', (() => { const i = src.indexOf('if (PAIR === 2 && pidAlive(pid)) {'), j = src.indexOf('oldPid = pid;'), w = src.indexOf('fs.writeFileSync(PIDFILE, String(process.pid));'); return cnt(src, 'oldPid = pid;') === 1 && i > 0 && j > i && w > j; })());
   const i0 = src.indexOf('if (oldPid && !isLauncher(oldPid)) oldPid = 0;'), i1 = src.indexOf('keepAwake();', i0);   // B2 裁定以后:这一段到 keepAwake() 为止(通知以后不再退出,往下走)
   const region = i0 >= 0 && i1 > i0 ? src.slice(i0, i1) : '';
-  T('S10 B2 的通知原文里没有「重启」「restart」,先说「无需重复打开」,恢复步骤指到使用说明', '把通知改回叫人重启电脑、或改回先说原因再说怎么办(横幅会截断)', region.length > 300 && !/重启|restart/i.test(region) && region.includes("notify('闪购助手正在打开\\n无需重复打开。\\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。'"), region.length);
+  T('S10 B2 的通知原文里没有「重启」「restart」,先说「无需重复打开」,恢复步骤指到使用说明', '把通知改回叫人重启电脑、或改回先说原因再说怎么办(横幅会截断)', region.length > 300 && !/重启|restart/i.test(region) && region.includes("notify('闪购助手正在打开\\n无需重复打开。\\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明「遇到问题」。'"), region.length);
   const gz = readF(path.join(REPO, 'docs', 'flash-sale-guide.zh-CN.md')) || '', ge = readF(path.join(REPO, 'docs', 'flash-sale-guide.md')) || '';
   const z8 = gz.slice(gz.indexOf('## 8. '), gz.indexOf('## 9. ')), e8 = ge.slice(ge.indexOf('## 8. '), ge.indexOf('## 9. '));
   T('S10 通知指的恢复步骤在使用说明第 8 节(中英):进程号在运行日志哪一行、「活动监视器」、名为 node、✕、「强制退出」;运行日志那一行带进程号;不叫人重启', '去掉使用说明里的步骤(通知指的地方没有内容)', region.includes('log(`上一个闪购(进程号 ${old})没有退出、也不回话:不等了,接手往下走`)') && ['上一个闪购(进程号', '活动监视器', 'node', '✕', '强制退出'].every(w => z8.includes(w)) && ['上一个闪购(进程号', 'Activity Monitor', 'node', '✕', 'Force Quit'].every(w => e8.includes(w)) && !/重启/.test(z8), [z8.length, e8.length]);

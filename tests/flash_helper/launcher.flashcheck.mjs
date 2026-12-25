@@ -2074,7 +2074,7 @@ await run('relinkstart', async () => {
   // 后台小改合集(B2,裁定以后):等满 20 秒以后接手,再等旧的最多 10 秒;旧的不开口(问口当场被拒)→ 不退出,接手往下走(pid 文件留着自己的),通知一次;这里因为故意没有 Chrome 才退出 1
   const bNotes = b.notify.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } });
   check('上一个一直不退(后台小改合集 B2):接手、再等 10 秒、不回话就接手往下走(口开起来、通知「闪购助手正在打开」、不还 pid 文件;这里因为故意没有 Chrome 才退出 1),holder 没被发信号', b.code === 1 && b.ms >= 29500 && b.ms < 38000 && /已接手\(进程号 \d+\);等上一个闪购助手\(进程号 \d+\)退出,最多 10 秒/.test(b.log) && /没有退出、也不回话:不等了,接手往下走/.test(b.log) && /中控接口:http:\/\//.test(b.log) && /没有找到 Google Chrome/.test(b.log) && !/还在正常回话/.test(b.log)
-    && b.pidFile === null && b.holderAlive && bNotes.length === 2 && bNotes[0] && bNotes[0].title === '闪购助手正在打开' && bNotes[0].text === '无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。' && b.log.includes(`上一个闪购(进程号 ${b.holderPid})没有退出`) && bNotes[1] && bNotes[1].title === '未找到 Google Chrome', { code: b.code, ms: b.ms, pid: b.pidFile, holder: b.holderPid, holderAlive: b.holderAlive, notes: bNotes, log: b.log.slice(-300) });
+    && b.pidFile === null && b.holderAlive && bNotes.length === 2 && bNotes[0] && bNotes[0].title === '闪购助手正在打开' && bNotes[0].text === '无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明「遇到问题」。' && b.log.includes(`上一个闪购(进程号 ${b.holderPid})没有退出`) && bNotes[1] && bNotes[1].title === '未找到 Google Chrome', { code: b.code, ms: b.ms, pid: b.pidFile, holder: b.holderPid, holderAlive: b.holderAlive, notes: bNotes, log: b.log.slice(-300) });
   const c = await go(null, true);
   info('进程号是别的程序的:', c.ms, 'ms');
   check('pid 文件里的进程号被别的程序用了:不等,马上往下走', c.code === 1 && c.ms < 4000 && !/还没退出/.test(c.log) && /没有找到 Google Chrome/.test(c.log), { code: c.code, ms: c.ms, log: c.log.slice(-160) });
@@ -4237,7 +4237,7 @@ await run('takeover', async () => {
       aliveAt40 && /已接手\(进程号 \d+\);等上一个闪购助手\(进程号 \d+\)退出,最多 10 秒/.test(lg40) && /没有退出、也不回话:不等了,接手往下走/.test(lg40) && /中控接口没开起来/.test(lg40) && /控制密钥已还原成原来那把/.test(lg40) && /启动专用 Chrome/.test(lg40) && !/还在正常回话/.test(lg40)
       && pid40 === String(L.l.pid) && tok40 === ORIG, { aliveAt40, pid: pid40, launcher: L.l.pid, tokOrig: tok40 === ORIG, log: lg40.slice(-600) });
     check('takeover B2④ 第 44 秒通知恰好两条:一条「闪购助手正在打开」(进程号只在运行日志里);一条「LiveCueDesk 无法控制闪购」',
-      notes44.length === 2 && notes44[0].title === '闪购助手正在打开' && notes44[0].text === '无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。' && lg40.includes(`上一个闪购(进程号 ${h.pid})没有退出`) && notes44[1].title === 'LiveCueDesk 无法控制闪购' && notes44[1].text === '在闪购面板中开始或停止，连接后自动恢复。', { notes: notes44 });
+      notes44.length === 2 && notes44[0].title === '闪购助手正在打开' && notes44[0].text === '无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明「遇到问题」。' && lg40.includes(`上一个闪购(进程号 ${h.pid})没有退出`) && notes44[1].title === 'LiveCueDesk 无法控制闪购' && notes44[1].text === '在闪购面板中开始或停止，连接后自动恢复。', { notes: notes44 });
     check('takeover B2④ 按进程号结束假后台以后 8 秒内 GET /status 回 200、schema 是 1,日志有「中控接口端口让出来了,已开起来」,密钥换了(64 位十六进制、不是原来那把)',
       !!st && /中控接口端口让出来了,已开起来/.test(lgAfter) && !!tokAfter && HEX.test(tokAfter) && tokAfter !== ORIG, { st: st && st.json, tok: tokAfter && tokAfter !== ORIG, log: lgAfter.slice(-400) });
     check('takeover B2④ 最后因为没有 Chrome 退出 1(或被测试结束),用时 55–75 秒', (L.code === 1 || L.exit == null) && (L.exit == null || (ms >= 55000 && ms < 75000)), { code: L.code, ms });

@@ -2221,6 +2221,30 @@ def test_design_flash_cell_order_icon_and_a_product_stay_visible(dom, name):
 
 @needs_chrome
 @needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.flash_alerts_names())
+def test_design_flash_recent_activity_is_capped_and_fades_only_when_cut(dom, name):
+    """展开的「最近记录」任何窗口高度都限高（860 高以下 38px，往上随高度放宽、最多 100px），框底渐隐只碰得到超出的字，滚到底
+    最后一行完整露出；每个窗口大小第一件商品都完整可见、离那一格的下边至少 6px。"""
+    result = dom.scan(name)
+    rest, end = _mark(result, "rest"), _mark(result, "end")
+    h = result["viewport"]["height"]
+    box, panel = rest["one"]["#flash-alerts"], rest["one"]["#flash-panel"]
+    cap = min(100, max(38, 0.45 * h - 349))
+    assert _vis(box) and box["height"] <= cap + EDGE, "限高 {}，现在 {}".format(cap, box["height"])
+    assert "linear-gradient" in box["mask"], box["mask"]
+    rows = rest["all"][".flash-alert"]
+    cut = box["scrollHeight"] > box["clientHeight"]
+    if not cut:                                   # 没超出：字都在渐隐段上面
+        assert rows[-1]["bottom"] <= box["top"] + cap - 16 + EDGE, "没超出却有字落在渐隐里 {} / {}".format(rows[-1], box)
+    last, after = end["all"][".flash-alert"][-1], end["one"]["#flash-alerts"]
+    assert last["bottom"] <= after["top"] + cap - 16 + EDGE, "滚到底最后一行没露全 {} / {}".format(last, after)
+    first = rest["all"][".flash-row"][0]
+    margin = panel["top"] + panel["clientHeight"] - first["bottom"]
+    assert first["top"] >= panel["top"] - EDGE and margin >= 6, "第一件商品余量只有 {:.1f}px".format(margin)
+
+
+@needs_chrome
+@needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.design_cmt_names())
 def test_design_comment_time_sits_at_the_right_edge_and_the_star_covers_it(dom, name):
     """第 7 条：每条弹幕的时间右端和列表内容的右端（分隔线右端）对齐；键盘走到星上时，星的右端就是时间的右端，时间先藏（visibility）。"""

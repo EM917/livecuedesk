@@ -206,6 +206,9 @@ def test_app_js_still_sets_the_alert_tag_body_class_style_no_longer_uses_it():
 # 窄处、长英文下量出来会挤坏的几处：版面要开真页面看，这里只钉规则还在、挂在哪一档。(外面的 @ 规则, 选择器, 声明)
 FIT_RULES = [
     ('', '#flash-helper-head', {'flex-wrap': 'nowrap'}),
+    ('', '#flash-alerts', {'max-height': 'var(--flash-alerts-h)', 'overflow-y': 'auto', 'padding-bottom': '16px',
+                           '--flash-alerts-h': 'clamp(38px, calc(45vh - 349px), 100px)'}),
+    ('@media (max-height: 859.98px)', '#flash-cell #flash-panel .ln', {'padding': '1px 0'}),
     ('', '#flash-helper-head > .ln-name', {'flex-shrink': '0'}),
     ('@media (min-width: 1200px) and (max-width: 1279.98px)', 'html[lang="en"] #alert-btn.no-terms .chip-state', {'display': 'none'}),
     ('', '.ln-value:empty', {'flex-basis': '0'}),

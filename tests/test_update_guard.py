@@ -822,6 +822,7 @@ def test_after_a_rollback_the_resume_says_so_and_the_audit_reason_differs(isolat
     assert run(p.resume_after_update(now=1030.0)) is True
     assert starts == ["https://www.tiktok.com/@fake_host/live"]
     assert p._resume_reason == "update_rolled_back"
+    assert p.server.of_type("status")[-1]["tone"] == "attn"
     detail = p.server.statuses()[-1][1]
     assert detail == "已退回 v1.0.0，正在恢复监听…\nv1.1.0 启动后字幕界面未连接。"
     assert i18n.text(detail, "en") == ("Reverted to v1.0.0. Resuming monitoring…\n"

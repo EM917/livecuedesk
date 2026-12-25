@@ -344,6 +344,19 @@ for (const lang of ["zh", "en"]) {
     assert.equal(span().querySelector(".incident-rest").textContent, "two");
   });
 
+  test(lang + "：GPU 加速装好那条（mlx-ready）画绿点，别的普通提示还是灰的", () => {
+    const page = runDesktop(lang);
+    hello(page, { status: { state: "idle", detail: "" } });
+    incident(page, "mlx-ready", "info", "one\ntwo");
+    incident(page, "session:other", "info", "three");
+    const rows = page.el("incident-bar").children;
+    assert.equal(rows.length, 2);
+    const by = (text) => rows.find((r) => r.textContent.includes(text));
+    assert.ok(by("one").cls.includes("ok"), "办成了的：绿");
+    assert.ok(by("one").cls.includes("cond-info"), "样式认的是这两个类一起：" + by("one").cls);
+    assert.ok(!by("three").cls.includes("ok"));
+  });
+
   // 「没有读到 TikTok 登录」那条持续提示带完全磁盘访问权限那几步时，读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
   // 八九行（审查第 1 轮）：和状态横幅一样，默认只露第一行和「详情」
   test(lang + "：带详情的持续提示默认只露第一行和「详情」，能展开、收起，重画时保留（U10）", () => {

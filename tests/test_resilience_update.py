@@ -26,7 +26,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import bootstrap, selfcheck
+from app import bootstrap, i18n, selfcheck
 from app import settings as settings_mod
 from app import updater as updater_mod
 from app.audit import AuditLog
@@ -333,6 +333,14 @@ def test_live_update_pip_failure_restores_monitoring_on_the_current_version(monk
     out = capsys.readouterr().out
     assert "pip 返回 1" in out and "logs/update-" in out
     assert text.startswith("更新失败，已恢复监听\n新版本的组件安装失败，仍为 v1.0.0\n当前版本：v")
+    assert i18n.render(text, "en").startswith(
+        "Update failed. Monitoring resumed.\nThe new version’s components didn’t install. Still on v1.0.0\n"
+        "Current version: v")
+    lines = out.splitlines()              # 终端和运行日志照旧写界面改短以前的原句
+    assert "[警告] 新版本的组件没装上，还在用 v1.0.0" in lines
+    assert "[提示] 一键更新没完成：新版本的组件没装上，还在用 v1.0.0。已在当前版本上自动恢复监听" in lines
+    paused = next(m for m in server.of_type("status") if m["detail"].startswith("更新中，监听已暂停\n"))
+    assert paused["tone"] == "attn"
     assert p._resume_reason == "update_failed"
     assert settings_mod.load_settings().get("resume_after_update") is None
     assert server.of_type("update_aborted")
@@ -448,6 +456,8 @@ def test_idle_update_pip_failure_does_not_merge_and_hands_over_a_command(monkeyp
     state, detail, command = server.statuses()[-1]
     assert state == "idle" and detail == (
         "更新失败\n新版本的组件安装失败，仍为 v1.0.0\n可在「终端」中运行以下命令手动更新（Windows 为 PowerShell）：")
+    assert server.of_type("status")[-1]["tone"] == "attn"
+    assert [m["tone"] for m in server.of_type("status") if m["detail"] == "正在安装组件…"] == ["info"]
     assert "pip 返回 超时" in capsys.readouterr().out
     assert command.startswith('cd "') and "pip install -r requirements.txt" in command
 
@@ -465,6 +475,7 @@ def test_idle_update_success_writes_the_requirements_stamp_then_restarts(monkeyp
     assert (isolated / ".venv" / bootstrap.REQ_STAMP).read_text().strip() == \
         bootstrap.requirements_digest(REQS)
     assert server.statuses()[-1][:2] == ("idle", "更新完成，正在重新打开…")
+    assert server.of_type("status")[-1]["tone"] == "ok"
     assert settings_mod.load_settings().get("resume_after_update") is None
 
 
@@ -492,6 +503,7 @@ def test_resume_marker_is_used_once_and_only_when_fresh(isolated):
     assert run(p.resume_after_update(now=now)) is False and len(starts) == 1
     from app.provenance import app_version
     assert server.statuses()[-1][:2] == ("connecting", "已更新到 v{}，正在恢复监听…".format(app_version()))
+    assert server.of_type("status")[-1]["tone"] == "ok"
 
     for stale in ({"url": URL, "at": now - Pipeline.RESUME_AFTER_UPDATE_MAX_SEC - 1},
                   {"url": "file:///etc/passwd", "at": now},
@@ -711,8 +723,8 @@ def make_mlx_updater(monkeypatch, isolated, live, pip_result, installed):
     u = Updater(server)
     incidents = []
 
-    async def incident(key, level, text=""):
-        incidents.append((key, level, text))
+    async def incident(key, level, text="", log=None):
+        incidents.append((key, level, text, log))
 
     u.attach_pipeline(SimpleNamespace(_stream_active=lambda: live["on"], _incident=incident))
     calls = []
@@ -747,7 +759,9 @@ def test_mlx_background_retry_waits_a_day_stays_off_live_and_clears_the_marker(m
     live["on"] = True
     assert calls[0]["abort_if"]() is True                                 # 开播就叫停
     assert not marker.exists()
-    assert incidents == [("mlx-ready", "info", updater_mod.MLX_READY_TEXT)]
+    assert incidents == [
+        ("mlx-ready", "info", updater_mod.MLX_READY_TEXT,
+         "GPU 加速装好了，下播后重开程序生效。第一次开始时可能要先下载约 3 GB。")]    # 日志照旧写原来的整句
     assert "重新打开程序生效" in updater_mod.MLX_READY_TEXT
     assert str(updater_mod.MLX_READY_TEXT) == (
         "GPU 加速已安装，下播后重新打开程序生效\n重新打开后首次开始时，可能需要下载约 3 GB 的模型。")
@@ -1057,6 +1071,7 @@ def test_ytdlp_freshen_pip_failure_is_retried_later_and_success_after_failures_s
     assert run(u.freshen_ytdlp(reason="resolve-failures", now=NOW)) == "installed"
     assert u.server.statuses()[-1][:2] == (
         "idle", "直播解析组件已更新，可重试\nyt-dlp 2026.9.1")
+    assert u.server.of_type("status")[-1]["tone"] == "ok"
     p.audit.close()
 
 
@@ -2184,10 +2199,12 @@ def test_pip_failure_after_the_operator_stopped_does_not_restart_monitoring(monk
     run(scenario())
     assert state["starts"] == [] and execs == []
     assert "更新失败\n新版本的组件安装失败" in server.config["incidents"]["update"]["text"]
-    assert "pip 返回 1" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "pip 返回 1" in out
+    assert "[提示] 一键更新没完成：新版本的组件没装上，还在用 v1.0.0" in out.splitlines()
 
 
-def test_restart_failure_after_merge_drops_the_marker_and_restores_monitoring(monkeypatch, isolated):
+def test_restart_failure_after_merge_drops_the_marker_and_restores_monitoring(monkeypatch, isolated, capsys):
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events)
 
@@ -2205,6 +2222,13 @@ def test_restart_failure_after_merge_drops_the_marker_and_restores_monitoring(mo
     assert state["starts"] == [(URL, MEDIA)]
     assert server.config["incidents"]["update"]["text"] == (
         "已更新，重新打开程序后生效\n监听已在旧版本上恢复。\n建议下播后重新打开程序。")
+    assert i18n.render(server.config["incidents"]["update"]["text"], "en") == (
+        "Updated. Reopen the app to finish.\nMonitoring resumed on the old version.\n"
+        "Reopen the app after the stream.")
+    lines = capsys.readouterr().out.splitlines()
+    assert "[警告] 新版本已装好，但自动重启失败。退出程序再打开就是新版本" in lines
+    assert ("[提示] 一键更新没完成：新版本已装好，但自动重启失败。退出程序再打开就是新版本。"
+            "已在当前版本上自动恢复监听") in lines
 
 
 def test_unexpected_error_after_pausing_still_restores_monitoring(monkeypatch, isolated):

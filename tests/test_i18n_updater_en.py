@@ -97,6 +97,7 @@ def test_idle_update_outcomes_in_english(monkeypatch, isolated, overrides, pip_c
                                    pip_code=pip_code)
     run(u.apply())
     assert expect in last_english(server, "status")
+    assert server.of_type("status")[-1]["tone"] == ("ok" if expect.startswith("Update complete") else "attn")
 
 
 def test_the_precheck_refusals_in_english(monkeypatch, isolated):
@@ -106,6 +107,8 @@ def test_the_precheck_refusals_in_english(monkeypatch, isolated):
     run(u.apply())
     assert last_english(server, "status") == (
         "Can’t update automatically\nThis copy was installed from a ZIP file. Download the new version: http://x")
+    assert server.statuses()[-1][1] == "无法自动更新\n当前为 ZIP 安装。新版本下载地址：http://x"
+    assert server.of_type("status")[-1]["tone"] == "attn"
 
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events,
@@ -115,6 +118,10 @@ def test_the_precheck_refusals_in_english(monkeypatch, isolated):
         "Can’t update automatically\ngit wasn’t found. Do one of the following:\n"
         "1. Download the new version’s ZIP file from GitHub.\n"
         "2. Install git, then run this command in Terminal (PowerShell on Windows)")
+    assert server.statuses()[-1][1] == (
+        "无法自动更新\n未找到 git。可任选一种方式：\n1. 从 GitHub 下载新版本 ZIP。\n"
+        "2. 安装 git 后，在「终端」中运行以下命令（Windows 为 PowerShell）")
+    assert server.of_type("status")[-1]["tone"] == "attn"
 
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(
@@ -137,7 +144,11 @@ def test_restart_failure_in_english(monkeypatch, isolated, capsys):
     monkeypatch.setattr(updater_mod.os, "execv", broken_execv)
     run(u.apply())
     assert last_english(server, "status") == "Updated. Reopen the app to finish."
-    assert "exec format error" in capsys.readouterr().out      # 出错原话只打终端
+    assert server.statuses()[-1][1] == "已更新，重新打开程序后生效"
+    assert server.of_type("status")[-1]["tone"] == "attn"
+    out = capsys.readouterr().out
+    assert "exec format error" in out                          # 出错原话只打终端
+    assert "[警告] 新版本已装好，但自动重启失败。退出程序再打开就是新版本" in out.splitlines()
 
 
 # ---- 在监听：一次性提示，监听照常 --------------------------------------------------------------
@@ -183,7 +194,10 @@ def test_waiting_for_the_pip_lock_in_english(monkeypatch, isolated, capsys):
     assert last_english(server, "notice") == (
         "Not updated. Another component is installing.\nYou can update again when it finishes.\n"
         "Monitoring continues.")
-    assert "等了 0 秒还没装完" in capsys.readouterr().out      # 等了多久只打终端
+    out = capsys.readouterr().out
+    assert "等了 0 秒还没装完" in out                          # 等了多久只打终端
+    assert ("[警告] 一键更新没完成：后台正在安装别的组件，等它装完再点「一键更新」（手动更新：{}）"
+            .format(u._manual_command())) in out.splitlines()
 
 
 # ---- 检查更新、页脚、GPU 组件 ------------------------------------------------------------------
@@ -261,6 +275,63 @@ def test_the_terminal_says_the_same_in_both_languages(monkeypatch, isolated, cap
     assert got[i18n.ZH][1] == got[i18n.EN][1]                 # 缓存里存的都是同一个 Bi
     assert CJK.search(i18n.render(got[i18n.ZH][1], "zh"))
     assert not CJK.search(i18n.render(got[i18n.EN][1], "en"))
+
+
+_GIT_1 = (1, "", "")
+_FATAL = (1, "", "fatal: x")
+
+
+@pytest.mark.parametrize("overrides,pip_code,manual,line", [
+    ({"fetch": (None, "", "timeout")}, 0, True, "一键更新没完成：没能从 GitHub 取到新版本（90 秒内没下载完）"),
+    ({"fetch": _FATAL}, 0, True, "一键更新没完成：没能从 GitHub 取到新版本（fatal: x）"),
+    ({"fetch": _GIT_1}, 0, True, "一键更新没完成：没能从 GitHub 取到新版本（git 返回 1）"),
+    ({"rev-parse:tag": _GIT_1}, 0, True, "一键更新没完成：取下来的版本里没有标签 v9.9.9（git 返回 1）"),
+    ({"rev-parse": _FATAL}, 0, True, "一键更新没完成：找不到这份安装跟踪的远端分支（fatal: x）"),
+    ({"rev-parse:HEAD": (0, TARGET + "\n", "")}, 0, False,
+     "一键更新没完成：这份安装跟踪的远端分支上没有比当前更新的提交"),
+    ({"merge-base:mainline": _GIT_1}, 0, False, "一键更新没完成：版本 v9.9.9 不在这份安装跟踪的远端分支上"),
+    ({"merge-base:mainline": (128, "", "fatal: x")}, 0, True,
+     "一键更新没完成：查不了版本 v9.9.9 在不在这份安装跟踪的远端分支上（fatal: x）"),
+    ({"show:VERSION": _GIT_1}, 0, True, "一键更新没完成：读不到远端分支上的版本号（git 返回 1）"),
+    ({"show:VERSION": (0, "1.0.0\n", "")}, 0, False,
+     "一键更新没完成：这份安装跟踪的远端分支上是 v1.0.0，不比当前的 v1.0.0 新"),
+    ({"show:requirements.txt": _GIT_1}, 0, True, "一键更新没完成：读不到新版本的组件清单（git 返回 1）"),
+    ({"merge-base": _GIT_1}, 0, True, "一键更新没完成：本地代码没法直接快进到新版本（git 返回 1）"),
+    ({}, 1, None, "新版本的组件没装上，还在用 v1.0.0"),
+    ({"merge": _FATAL}, 0, None, "新版本的代码没能合并（fatal: x），继续使用当前版本 v1.0.0"),
+])
+def test_the_terminal_keeps_the_full_sentences(monkeypatch, isolated, capsys, overrides, pip_code, manual, line):
+    """界面上的原因改短了，终端和运行日志（app/runlog.py）里照旧是改短以前的整句，一行一条。
+    manual：这一条后面照旧接手动命令 / 不接；None 是没有括号那半截的出口。"""
+    server, events = RecordingServer(), []
+    u, _pip, _execs = make_updater(monkeypatch, server, events, git_overrides=overrides, pip_code=pip_code)
+    run(u.apply())
+    tail = "（手动更新：{}）".format(u._manual_command()) if manual else ""
+    assert "[警告] " + line + tail in capsys.readouterr().out.splitlines()
+
+
+def test_an_unrecognized_tag_keeps_its_full_sentence_in_the_terminal(monkeypatch, isolated, capsys):
+    server, events = RecordingServer(), []
+    u, _pip, _execs = make_updater(monkeypatch, server, events)
+    u.latest = dict(u.latest, version="not a tag")
+    run(u.apply())
+    assert "[警告] 一键更新没完成：认不出新版本的标签（not a tag）" in capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.parametrize("overrides,can_auto,line", [
+    ({}, False, "一键更新没有开始：当前是 ZIP 安装，程序没法自己更新"),
+    ({"status": (127, "", "not found")}, True, "一键更新没有开始：这台电脑上找不到 git，程序没法自己更新"),
+    ({"status": (0, " M app/pipeline.py\n M web/app.js\n", "")}, True,
+     "一键更新没有开始：本次没有自动更新：这几个程序文件被改过——app/pipeline.py、web/app.js"),
+    ({}, True, "更新时又开始了监听，没更新到 v9.9.9。下播后再点「一键更新」"),
+])
+def test_the_terminal_keeps_the_full_sentences_while_monitoring(monkeypatch, isolated, capsys, overrides,
+                                                                can_auto, line):
+    server, events = RecordingServer(), []
+    u, _pip, _execs = make_updater(monkeypatch, server, events, git_overrides=overrides)
+    u.latest = dict(u.latest, can_auto=can_auto)
+    run(u.apply(live=_live))
+    assert "[警告] " + line in capsys.readouterr().out.splitlines()
 
 
 # ---- I11：Windows 上的手动命令按 PowerShell 写 --------------------------------------------------

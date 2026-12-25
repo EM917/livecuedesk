@@ -961,12 +961,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         await self.server.status("connecting", text, tone="attn")
         return token
 
-    async def _resume_after_update_failure(self, token, reason, main=None):
+    async def _resume_after_update_failure(self, token, reason, main=None, log=None):
         """停了监听之后更新没成：工作区还是旧代码，在当前版本上把监听恢复起来，并用持续
         提示说清楚（状态行马上会被「连接中/直播中」盖掉，一次性提示几秒就没了）。
 
         更新期间中控自己点过开始/停止，或者此刻已经在监听：照中控的意思，不再替他开始。
-        main：新版本其实已经装好、只是没能自己重新打开（updater.UPDATED_REOPEN）：主行写这一句，不说更新失败。"""
+        main：新版本其实已经装好、只是没能自己重新打开（updater.UPDATED_REOPEN）：主行写这一句，不说更新失败。
+        log：同一个原因只给终端和运行日志的原句（中文），不带就用 reason。"""
         from .provenance import app_version
         from .updater import REOPEN_AFTER_STREAM, UPDATE_FAILED
         if load_settings().get("resume_after_update") is not None:
@@ -977,16 +978,19 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         nl = L("\n", "\n")
         version = L("当前版本：v{}", "Current version: v{}").format(app_version())
         failed = nl.join([UPDATE_FAILED, reason, version]) if main is None else None
+        said = "一键更新没完成：{}".format(reason if log is None else log)   # i18n: terminal
         if token.get("operator_acted") or self._stream_active():
             after = [REOPEN_AFTER_STREAM] if self._stream_active() else []
-            await self._incident("update", "warn", failed if main is None else nl.join([main] + after))
+            await self._incident("update", "warn", failed if main is None else nl.join([main] + after),
+                                 log=said)
             return
         if not url:
             await self.server.status("idle", failed if main is None else main, tone="attn")
             return
         await self._incident("update", "warn", nl.join(
             [L("更新失败，已恢复监听", "Update failed. Monitoring resumed."), reason, version] if main is None else
-            [main, L("监听已在旧版本上恢复。", "Monitoring resumed on the old version."), REOPEN_AFTER_STREAM]))
+            [main, L("监听已在旧版本上恢复。", "Monitoring resumed on the old version."), REOPEN_AFTER_STREAM]),
+            log=said + "。已在当前版本上自动恢复监听")   # i18n: terminal
         self._resume_reason = "update_failed"
         # 品牌词表跟着这次恢复走：token 里没有这个键（老流程/测试构造的半成品
         # token）按不限处理，和「缺字段按不限」的宽容原则一致
@@ -1537,7 +1541,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return "lagging"
         return "ok"
 
-    async def _incident(self, key, level, text="", recheck=False, fda=None):
+    async def _incident(self, key, level, text="", recheck=False, fda=None, log=None):
         """在界面顶部持续显示、直到明确清除的提示（电脑休眠过、审计日志写不进去、
         识别改用 CPU、网络断了……）。key 相同的覆盖同一条，level="clear" 去掉。
 
@@ -1548,11 +1552,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         recheck=True：这一条的第一行带「我加好了，再查一次」（web/app.js），点了发 recheck_browser_login。眼下只有
         「没有读到 TikTok 登录」那条在系统拒绝读取时带（_sync_login_incident）。不带时消息和以前逐字节相同。
         fda（{按钮: 那一行}，browser_login.fda_button_lines）：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面，
-        同一条在 macOS 上带（_sync_login_incident）；页面点了发 open_fda_settings 等（_open_fda）。"""
+        同一条在 macOS 上带（_sync_login_incident）；页面点了发 open_fda_settings 等（_open_fda）。
+        log：只给终端和运行日志的那一句（中文），界面改短了、日志要照旧写全时带；不带就打 text。不进发给页面的消息。"""
         if level == "clear":
             print("[提示] {} 已清除".format(key))
         else:
-            print("[提示] {}".format(text))
+            print("[提示] {}".format(text if log is None else log))
         msg = {"type": "incident", "id": key, "level": level, "text": text, "ts": time.time()}
         if recheck:
             msg["recheck"] = True

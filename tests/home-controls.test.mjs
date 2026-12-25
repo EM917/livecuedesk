@@ -859,6 +859,8 @@ row(62, "#lang-head 界面语言：记录与系统第 5 行，只在 ui_lang_ava
   assertShown(page, "lang-head");
   open(page, "lang");
   assertShown(page, "lang-body");
+  assert.match(web("index.html"),
+               /<p class="set-note" data-en="Phone Viewing pages follow each phone’s language">手机同看页跟随手机语言<\/p>/);
   assert.ok(hiddenNow(homePage(lang, { ui_lang_available: null }), "lang-card"), "闸关着：整行不在");
 });
 

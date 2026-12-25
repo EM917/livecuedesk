@@ -233,7 +233,8 @@ for (const lang of ["en", "zh"]) {
     assert.ok(!/9\.9\.12/.test(foot()));
     // 一次点击只答一次
     page.push({ type: "update_available", version: "9.9.13", can_auto: true, url: "https://example.invalid/r", quiet: false });
-    assert.match(foot(), /9\.9\.13/, "窗口内第一条非静默的作答");
+    assert.ok(foot().endsWith(lang === "en" ? "Version 9.9.13 available. Stop to update." : "新版本 9.9.13，停止后可更新"),
+              "窗口内第一条非静默的作答，整句：" + foot());
     page.fire(8000);
     page.push({ type: "update_available", version: "9.9.14", can_auto: true, url: "https://example.invalid/r", quiet: false });
     assert.ok(!/9\.9\.14/.test(foot()), "答过一次就不再写");

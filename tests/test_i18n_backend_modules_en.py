@@ -271,10 +271,16 @@ def test_disk_delete_failures_read_in_both_languages(tmp_path, monkeypatch):
     monkeypatch.setattr(diskspace.shutil, "rmtree", rmtree_fails)
     ids = ["hf:nope", "ollama:hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M",
            "ollama:llama3:8b", "hf:models--someone--other-model"]
+    log = []
     freed, done, failed = run(diskspace.delete(
         ids, hf_dir=hub, log_dir=logs, ollama_models=models, ollama_delete=ollama_refuses,
-        active_ollama="hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M"))
+        active_ollama="hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M", log=log))
     assert (freed, done) == (0, [])
+    # 同样几条给终端和运行日志的说法：界面改短以前的原句
+    assert log == ["hf:nope：不在盘点清单里，跳过",
+                   "hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M：正在使用中，不删",
+                   "llama3:8b：Ollama 没有删除成功",
+                   "someone/other-model：Resource busy"]
     assert failed == ["hf:nope（不在列表中）",
                       "hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M（使用中）",
                       "llama3:8b（Ollama 删除失败）",
@@ -294,8 +300,10 @@ def test_a_cache_entry_that_points_outside_is_refused_in_both_languages(tmp_path
         os.symlink(str(outside), str(hub / "models--evil--escape"), target_is_directory=True)
     except (OSError, NotImplementedError):
         pytest.skip("这台机器上建不了目录符号链接")
+    log = []
     _, _, failed = run(diskspace.delete(["hf:models--evil--escape"], hf_dir=hub,
-                                        log_dir=tmp_path / "logs"))
+                                        log_dir=tmp_path / "logs", log=log))
+    assert log == ["evil/escape：路径不在缓存目录内，拒绝"]
     assert failed == ["evil/escape（路径无效）"]
     assert en(failed[0]) == "evil/escape (invalid path)"
     assert outside.is_dir()

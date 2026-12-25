@@ -833,14 +833,16 @@ def test_local_model_download_notes_are_english(monkeypatch, tmp_path):
         "Ollama, which the translation engine uses, isn’t running. Starting it…"]
 
 
-def test_disk_delete_notes_are_english(monkeypatch, tmp_path):
+def test_disk_delete_notes_are_english(monkeypatch, tmp_path, capsys):
     from app import diskspace
     p, server = make_pipeline(monkeypatch, tmp_path)
     results = iter([(1_200_000, ["a"], ["b (skipped)", "c (skipped)"]),
                     (2_400_000, ["a", "b"], []), (0, [], ["b (skipped)"])])
 
-    async def fake_delete(ids, **kw):
-        return next(results)
+    async def fake_delete(ids, log=None, **kw):
+        freed, done, failed = next(results)
+        log.extend(f.replace(" (skipped)", "：不在盘点清单里，跳过") for f in failed)
+        return freed, done, failed
 
     async def no_models():
         return []
@@ -869,6 +871,15 @@ def test_disk_delete_notes_are_english(monkeypatch, tmp_path):
             diskspace.human(1_200_000)),
         "Deleted 2 items, freed {}".format(diskspace.human(2_400_000)),
         "Not deleted: b (skipped)"]
+    done_one, done_two = diskspace.human(1_200_000), diskspace.human(2_400_000)
+    assert [str(m["text"]) for m in server.messages if m.get("type") == "notice"] == [
+        "直播中无法删除", "已删除 1 项，释放 {}。未删除：b (skipped)、c (skipped)".format(done_one),
+        "已删除 2 项，释放 {}".format(done_two), "未删除：b (skipped)"]
+    # 终端和运行日志照旧写界面改短以前的整句：一项没删也写「已删除 0 项」
+    assert [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("[磁盘]")] == [
+        "[磁盘] 已删除 1 项，释放 {}；未删除：b：不在盘点清单里，跳过；c：不在盘点清单里，跳过".format(done_one),
+        "[磁盘] 已删除 2 项，释放 {}".format(done_two),
+        "[磁盘] 已删除 0 项，释放 0 B；未删除：b：不在盘点清单里，跳过"]
 
 
 # ---- G8（M5b）：引擎出错与回退写进审计和终端的，与界面语言无关 --------------------------------

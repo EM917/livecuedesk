@@ -229,37 +229,47 @@ def _fsize(path):
 
 async def delete(item_ids, hf_dir=None, log_dir=None, current_log=None,
                  ollama_models=(), ollama_delete=None, now=None,
-                 active_asr=None, active_ollama=None):
+                 active_asr=None, active_ollama=None, log=None):
     """按 id 删除。id 先回查盘点结果，查不到的一律忽略——不存在「按路径删」这条路。
 
     ollama_delete: async fn(name) -> bool，由调用方提供（这里不联网）。
+    log：给一个列表，就把每条失败说明的终端说法（中文，界面改短以前的原句）按同样的次序放进去。
     返回 (释放的字节数, [删掉的 id], [失败说明])。"""
     known = {it["id"]: it for it in inventory(hf_dir, ollama_models, log_dir,
                                               active_asr=active_asr, active_ollama=active_ollama,
                                               current_log=current_log, now=now)}
     hub = Path(hf_dir) if hf_dir else hf_hub_dir()
     freed, done, failed = 0, [], []
+
+    def fail(text, terminal):
+        failed.append(text)
+        if log is not None:
+            log.append(terminal)
+
     for item_id in item_ids:
         it = known.get(str(item_id))
         if it is None:
-            failed.append(L("{}（不在列表中）", "{} (not in the list)").format(item_id))
+            fail(L("{}（不在列表中）", "{} (not in the list)").format(item_id),
+                 "{}：不在盘点清单里，跳过".format(item_id))   # i18n: terminal
             continue
         if it["role"] == "in_use":
             # 界面上这类勾选框是禁用的，但清单可能是开播前刷出来的——服务端必须自己守
-            failed.append(L("{}（使用中）", "{} (in use)").format(it["label"]))
+            fail(L("{}（使用中）", "{} (in use)").format(it["label"]),
+                 "{}：正在使用中，不删".format(it["label"]))   # i18n: terminal
             continue
         try:
             if it["kind"] == "hf":
                 target = (hub / it["id"][len("hf:"):]).resolve()
                 # 双保险：必须仍在缓存目录之内、且是 models-- 开头的目录
                 if hub.resolve() not in target.parents or not target.name.startswith("models--"):
-                    failed.append(L("{}（路径无效）", "{} (invalid path)").format(it["label"]))
+                    fail(L("{}（路径无效）", "{} (invalid path)").format(it["label"]),
+                         "{}：路径不在缓存目录内，拒绝".format(it["label"]))   # i18n: terminal
                     continue
                 shutil.rmtree(target)
             elif it["kind"] == "ollama":
                 if ollama_delete is None or not await ollama_delete(it["label"]):
-                    failed.append(L("{}（Ollama 删除失败）", "{} (Ollama didn’t delete it)")
-                                  .format(it["label"]))
+                    fail(L("{}（Ollama 删除失败）", "{} (Ollama didn’t delete it)").format(it["label"]),
+                         "{}：Ollama 没有删除成功".format(it["label"]))   # i18n: terminal
                     continue
             elif it["kind"] == "evidence":
                 from .asr_evidence import evidence_dir
@@ -279,7 +289,8 @@ async def delete(item_ids, hf_dir=None, log_dir=None, current_log=None,
             freed += it["size"]
             done.append(it["id"])
         except OSError as exc:
-            failed.append(L("{}（{}）", "{} ({})").format(it["label"], of(exc)))
+            fail(L("{}（{}）", "{} ({})").format(it["label"], of(exc)),
+                 "{}：{}".format(it["label"], of(exc)))   # i18n: terminal
     return freed, done, failed
 
 

@@ -42,6 +42,10 @@ STEPS_EN = ("\n1. Press ⌘Q in the dedicated Chrome (if its windows are closed,
             "\n2. Wait about 15 seconds.\n3. Update again.")
 BLOCKED = "此次更新包含闪购助手的文件，需先退出闪购助手。" + STEPS
 BLOCKED_EN = "This update includes Flash Sale Helper files, so quit it first." + STEPS_EN
+# 终端和运行日志里照旧写界面改短以前的原句
+BLOCKED_LOG = "闪购开着。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」（窗口都关了就先点它的 Dock 图标）"
+LATE_BLOCKED_LOG = ("更新到一半闪购开了，所以没换成 v1.1.0。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」"
+                    "（窗口都关了就先点它的 Dock 图标）")
 LATE_BLOCKED = "更新期间闪购助手已打开，未安装 v1.1.0。" + STEPS
 LATE_BLOCKED_EN = "Flash Sale Helper opened during the update, so v1.1.0 wasn’t installed." + STEPS_EN
 
@@ -168,8 +172,8 @@ def _hooks(events):
         events.append(("pause", to_version))
         return "token"
 
-    async def resume(token, text):
-        events.append(("resume", str(text)))
+    async def resume(token, text, log=None):
+        events.append(("resume", str(text), log))
 
     def before_restart(token, to_version, commits=None):
         events.append(("before_restart", to_version))
@@ -180,7 +184,7 @@ def _hooks(events):
 
 # ---- 1. 会换闪购的文件、闪购在跑 → 不更新 ----------------------------------------------------------
 
-def test_flash_running_and_files_change_means_no_update(make_world, monkeypatch):
+def test_flash_running_and_files_change_means_no_update(make_world, monkeypatch, capsys):
     w = make_world(flash=True)
     fakes = Fakes(monkeypatch, running=True)
     u, server, pips = _updater()
@@ -194,6 +198,7 @@ def test_flash_running_and_files_change_means_no_update(make_world, monkeypatch)
     state, detail, command = server.statuses()[-1]
     assert state == "idle" and command is None                                      # 不给手动命令
     assert detail == MAIN + "\n" + BLOCKED                              # 不接「到 GitHub 下载」那半句
+    assert "[警告] 一键更新没完成：" + BLOCKED_LOG in capsys.readouterr().out.splitlines()
     assert fakes.node_calls == 0                                                    # 在跑就不用查脚本了
 
 
@@ -295,11 +300,11 @@ def test_flash_starting_during_the_update_blocks_the_merge(make_world, monkeypat
 
     assert _git(w["install"], "rev-parse", "HEAD") == w["commits"]["v1.0.0"] and w["execs"] == []
     assert fakes.running_calls == 2
-    assert events == [("pause", "1.1.0"), ("resume", LATE_BLOCKED)]               # 走 _update_failed：监听交回管线
+    assert events == [("pause", "1.1.0"), ("resume", LATE_BLOCKED, LATE_BLOCKED_LOG)]               # 走 _update_failed：监听交回管线
     assert server.of_type("update_aborted")
 
 
-def test_late_block_without_a_resume_hook_gives_the_reason_but_no_manual_command(make_world, monkeypatch):
+def test_late_block_without_a_resume_hook_gives_the_reason_but_no_manual_command(make_world, monkeypatch, capsys):
     w = make_world(flash=True)
     Fakes(monkeypatch, running=[False, True])
     u, server, _pips = _updater()
@@ -310,6 +315,7 @@ def test_late_block_without_a_resume_hook_gives_the_reason_but_no_manual_command
     state, detail, command = server.statuses()[-1]
     assert (state, detail, command) == ("idle", MAIN + "\n" + LATE_BLOCKED, None)     # 不给手动命令
     assert i18n.render(detail, "en") == MAIN_EN + "\n" + LATE_BLOCKED_EN
+    assert "[警告] " + LATE_BLOCKED_LOG in capsys.readouterr().out.splitlines()
 
 
 def test_late_block_while_monitoring_only_notices(make_world, monkeypatch):
@@ -324,7 +330,7 @@ def test_late_block_while_monitoring_only_notices(make_world, monkeypatch):
 
 # ---- 5. 脚本检查不过 ---------------------------------------------------------------------------------
 
-def test_a_script_that_fails_node_check_stops_the_update_and_names_the_file(make_world, monkeypatch):
+def test_a_script_that_fails_node_check_stops_the_update_and_names_the_file(make_world, monkeypatch, capsys):
     w = make_world(flash=True)
     fakes = Fakes(monkeypatch, running=False, fail=("launcher.mjs",))
     u, server, pips = _updater()
@@ -341,6 +347,7 @@ def test_a_script_that_fails_node_check_stops_the_update_and_names_the_file(make
     en = i18n.render(detail, "en")
     assert "A Flash Sale script in the new version failed a check (flash/launcher.mjs)" in en
     assert_clean_english(en, "script check")
+    assert "[警告] 一键更新没完成：新版本里闪购的脚本没通过检查（flash/launcher.mjs）" in capsys.readouterr().out.splitlines()
 
 
 # ---- 6. 找不到 node、太旧、读不出版本 → 都当没找到，照常合并 -----------------------------------------------

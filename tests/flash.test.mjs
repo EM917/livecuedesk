@@ -607,7 +607,7 @@ test("T3 批准那一行：1 项、2 项、99+ 项（中文）；详情写专用
   assert.deepEqual([one.attn, two.attn, cap.attn], [true, true, true]);
   assert.deepEqual([one, two, cap].map(F.flashLineText), ["待批准：1 项", "待批准：2 项", "待批准：99+ 项"]);
   for (const line of [one, two, cap]) {
-    assert.deepEqual(line.detail, ["在专用 Chrome 的闪购面板中点「批准」。"]);
+    assert.deepEqual(line.detail, ["在专用 Chrome 的闪购面板中批准。"]);
     assert.ok(!/因为|照常|可能/.test(F.flashLineText(line) + line.detail.join("")));
   }
 });
@@ -700,7 +700,7 @@ test("T3 浮层：截止时间那一行没有圆点（.flash-plain）；待批�
   const both = t3calm({ approvals_pending: 2, running: true, cutoff_ms: at(18, 23, 30) });
   F.renderFlashPanel(doc, els, both, { now: T3_NOW });
   assert.deepEqual(els.detail.children.map(rowText), ["待批准：2 项", "截止时间：今天 23:30"]);
-  assert.deepEqual([rowOf(els.detail.children[0]).tone, rowOf(els.detail.children[0]).detail], ["warn", "在专用 Chrome 的闪购面板中点「批准」。"]);
+  assert.deepEqual([rowOf(els.detail.children[0]).tone, rowOf(els.detail.children[0]).detail], ["warn", "在专用 Chrome 的闪购面板中批准。"]);
   els.approve = doc.createElement("div");
   els.cutoff = doc.createElement("div");
   F.renderFlashPanel(doc, els, both, { now: T3_NOW });

@@ -271,7 +271,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "flash-approve"));
     const row = rowOf(page.el("flash-approve"));
     assert.deepEqual([row.name, row.value, row.tone], [T2("待批准", "Awaiting approval"), T2("2 项", "2 items"), "warn"]);
-    assert.equal(row.detail, T2("在专用 Chrome 的闪购面板中点「批准」。", "Click Approve in the Flash Sale panel in the dedicated Chrome."));
+    assert.equal(row.detail, T2("在专用 Chrome 的闪购面板中批准。", "Approve in the Flash Sale panel in the dedicated Chrome."));
     assert.ok(!page.el("flash-detail").children.some((el) => rowOf(el).name === row.name), "下面几行不重复");
     assert.ok(page.el("conditions").classList.contains("empty"), "不出状态行");
     page.push(Object.assign({ type: "flash_sale" }, calm({ approvals_pending: 0 })));

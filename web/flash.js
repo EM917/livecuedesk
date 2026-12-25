@@ -371,7 +371,7 @@ function flashApprovalsLine(st) {
   if (!Number.isInteger(n) || n < 1) return null;
   return { kind: "approve", attn: true, name: L("待批准", "Awaiting approval"),
            text: n >= 99 ? L("99+ 项", "99+ items") : LN(n, n + " 项", "1 item", n + " items"),
-           detail: [L("在专用 Chrome 的闪购面板中点「批准」。", "Click Approve in the Flash Sale panel in the dedicated Chrome.")] };
+           detail: [L("在专用 Chrome 的闪购面板中批准。", "Approve in the Flash Sale panel in the dedicated Chrome.")] };
 }
 
 /* 截止的那一刻（毫秒）按本机日历说成哪一天，now 必须传进来（这里不取系统时间）：

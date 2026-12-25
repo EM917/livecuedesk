@@ -411,8 +411,38 @@ def test_progress_goes_to_the_idle_status_and_stays_quiet_once_a_session_starts(
     progress = next(m for m in statuses(server) if "%" in str(m["detail"]))
     assert progress["state"] == "idle"
     assert progress["detail"] == "语音模型：下载中 50%\nsmall，30 / 60 MB，仅首次需要。\n下载期间请勿关闭窗口。"
+    assert en(progress["detail"]) == ("Speech model: Downloading… 50%\nsmall, 30 of 60 MB, first time only.\n"
+                                      "Keep this window open while it downloads.")
     assert "progress" not in progress                    # 页面中间那张「正在连接」卡片只认开播时的
     assert quiet == []
+
+
+def test_progress_of_a_model_of_unknown_size_shows_megabytes_only(monkeypatch, tmp_path):
+    """不知道总大小：写已经下了多少 MB，不写百分比，也不写「/ 总共」。"""
+    p, _server = make_pipeline(monkeypatch, tmp_path)
+    monkeypatch.setenv("HF_HOME", str(tmp_path / "hf-unknown"))
+    hub = tmp_path / "hf-unknown" / "hub"
+    hub.mkdir(parents=True)
+    with open(hub / "blob", "wb") as fh:
+        fh.truncate(25_000_000)
+    monkeypatch.setattr(Pipeline, "MODEL_DOWNLOAD_POLL_SEC", 0.02)
+    got = []
+
+    async def report(text, pct, mb):
+        got.append((text, pct, mb))
+
+    async def scenario():
+        task = asyncio.ensure_future(p._model_download_progress("ficticio-sin-talla", report=report, baseline=0))
+        await poll_until(lambda: got, 5, "进度")
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    run(scenario())
+    text, pct, mb = got[0]
+    assert (pct, mb) == (None, 25)
+    assert text == "语音模型：下载中 25 MB\nficticio-sin-talla，仅首次需要。\n下载期间请勿关闭窗口。"
+    assert en(text) == ("Speech model: Downloading… 25 MB\nficticio-sin-talla, first time only.\n"
+                        "Keep this window open while it downloads.")
 
 
 def test_the_session_progress_counts_what_was_already_downloaded_before_start(monkeypatch, tmp_path, ct2):

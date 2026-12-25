@@ -1264,6 +1264,8 @@ body:not(.home) .copyright.noting #app-version {
    识别落后（lagging）是要留意的一条，降级（degraded）是出问题的一条；持续提示按自己的 error / warn / info。
    后端文字开头自带的 🔴⚠️ 由 stripStatusEmoji 去掉；原来条子开头的图标不再画（灯说了级别） */
 .health-bar, .incident { display: block; }
+/* 主行和某条持续提示一样时它让给那一条（web/app.js syncHealthCond）：不在清单里就不画。不能改用 .hidden，取景框右角要看它 */
+.cond-list > .health-bar:not(.cond) { display: none; }
 .incident-bar { display: contents; }
 /* 文字里的换行照着断（「没有读到 TikTok 登录」那条的完全磁盘访问权限步骤，路径单独一行，I8） */
 .incident > span { white-space: pre-line; }

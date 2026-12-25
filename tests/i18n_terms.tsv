@@ -37,7 +37,7 @@ N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
 已连接 · 仅规则	Connected · Rules only		弹幕那一格展开时的标题行
 已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
 N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
-评论流状态 · 新 N 条	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
+评论流状态 · N 条新弹幕	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
 N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Off
 进行中 N	{n} ongoing		状态条闪购小格上的字
 已停止 N	{n} stopped		同上，闪购小格的另一半

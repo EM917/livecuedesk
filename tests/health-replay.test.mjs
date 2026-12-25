@@ -5,7 +5,12 @@
 // 页面在 node:vm 里真跑（tests/desktop-page.mjs）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { loadDesktop, hello, caption, T } from "./desktop-page.mjs";
+
+const web = (f) => readFileSync(new URL("../web/" + f, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const STYLE = web("style.css");
+const HTML = web("index.html");
 
 const LAGGING = { level: "lagging", backlog_sec: 23.0, text: "语音识别：延迟 23 秒 · 报警延后" };
 // 识别连续出错时 pipeline 发的那条（Pipeline._asr_unrecoverable）：等级是 degraded，积压却是 0
@@ -121,7 +126,13 @@ test("和持续提示主行一字不差：状态行里只留持续提示那一�
   page.push(Object.assign({ type: "health" }, ASR_FAILING));
   assert.equal(inList(), null, "同一件事不并排说两遍");
   assert.ok(bar(page).shown, "元素本身照旧（取景框右角看它）");
+  // 但不能画出来：不在清单里就没有 .cond，样式照这个藏它（不然顶上多一行没有圆点的同样的话）
+  const drawn = () => page.el("health-bar").cls.includes("cond");
+  assert.equal(drawn(), false);
+  assert.match(STYLE, /\.cond-list > \.health-bar:not\(\.cond\) \{ display: none; \}/);
+  assert.match(HTML, /<div id="cond-list" class="cond-list">(?:(?!<\/section>)[\s\S])*\n      <div id="health-bar" class="health-bar hidden">/);
   assert.equal(page.el("live-frame-corner-text").textContent, "识别出错");
   page.push({ type: "incident", id: "session:asr-failing", level: "clear", text: "", ts: T + 1 });
   assert.equal(inList(), "fail");
+  assert.equal(drawn(), true, "那条撤掉了：重新画出来");
 });

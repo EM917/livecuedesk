@@ -20,7 +20,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 import app.resolver
-from app import asr
+from app import asr, i18n
 from app import pipeline as pipeline_mod
 from app import selfcheck
 from app.audit import AuditLog
@@ -185,6 +185,11 @@ def fake_mlx_cache(monkeypatch):
     return holder
 
 
+def both(text):
+    """界面上的一句：(中文, 英文)。"""
+    return str(text), i18n.render(text, "en")
+
+
 def health_texts(server):
     return [m["text"] for m in server.of("health")]
 
@@ -236,7 +241,17 @@ def test_repeated_mlx_failures_switch_to_the_cached_cpu_turbo(monkeypatch, tmp_p
     incidents = server.config["incidents"]
     assert "asr-fallback" in incidents and "session:asr-failing" not in incidents
     # 主行和持续提示的主行一字不差（页面按主行去重），审计里记的照旧是原来那句
-    assert str(incidents["asr-fallback"]["text"]).split("\n")[0] == "语音识别：已改用 CPU · 报警可能延后"
+    assert both(incidents["asr-fallback"]["text"]) == (
+        "语音识别：已改用 CPU · 报警可能延后\n"
+        "GPU 识别连续出错，当前使用 ct2/large-v3-turbo/cpu/int8，速度较慢。\n"
+        "直播结束后重新打开程序，将再次尝试 GPU。",
+        "Speech Recognition: Switched to CPU · Alerts may be delayed\n"
+        "GPU speech recognition kept failing. Using ct2/large-v3-turbo/cpu/int8, which is slower.\n"
+        "Reopen the app after the stream to try the GPU again.")
+    assert [both(m["text"])[1] for m in server.of("health")][:2] == [
+        "Speech Recognition: Keeps failing · Not checking for banned terms\n"
+        "Failed 3 times in a row. Switching to CPU (ct2/large-v3-turbo/cpu/int8).",
+        "Speech Recognition: Switched to CPU · Alerts may be delayed"]
     assert "语音识别：连续出错 · 期间未检测违禁词\n连续 3 次出错，正在改用 CPU（ct2/large-v3-turbo/cpu/int8）。" \
         in health_texts(server)
     assert [(r["reason"], r["text"]) for r in rows(p.audit.path, "health")][:2] == [
@@ -885,7 +900,17 @@ def test_mlx_load_failure_falls_back_only_to_a_fully_cached_cpu_turbo(monkeypatc
     assert (config["backend"], config["model"], config["device"]) == \
         ("ct2", "large-v3-turbo", "cpu")
     assert config["requested"]["backend"] == "mlx" and config["fallback"]["from"]
-    assert "asr-fallback" in server.config["incidents"]
+    assert [both(d) for s, d in server.statuses if s == "connecting" and "改用 CPU" in d] == [(
+        "语音模型：加载失败，正在改用 CPU…\nmlx/large-v3 未能加载，正在加载 ct2/large-v3-turbo/cpu/int8。",
+        "Speech model: Couldn’t load. Switching to CPU…\n"
+        "mlx/large-v3 didn’t load. Loading ct2/large-v3-turbo/cpu/int8.")]
+    assert both(server.config["incidents"]["asr-fallback"]["text"]) == (
+        "语音识别：已改用 CPU · 报警可能延后\n"
+        "语音模型 mlx/large-v3 未能加载，当前使用 ct2/large-v3-turbo/cpu/int8，速度较慢。\n"
+        "直播结束后重新打开程序，将再次尝试原模型。",
+        "Speech Recognition: Switched to CPU · Alerts may be delayed\n"
+        "The speech model mlx/large-v3 didn’t load. Using ct2/large-v3-turbo/cpu/int8, which is slower.\n"
+        "Reopen the app after the stream to try the original model again.")
     row = run(selfcheck.check_asr(p.args, p._asr_check_state()))
     assert row["level"] == "warn" and "换成了慢的方式" in row["detail"]
 

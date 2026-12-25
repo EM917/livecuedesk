@@ -606,6 +606,11 @@ def test_supervise_respawns_after_clean_exit(monkeypatch):
     assert len(calls) >= 2
 
 
+def shown_texts(cs):
+    """面板上显示过的每一句：(中文, 英文)。"""
+    return [(str(ui), ui.en) for _state, ui, _tone in cs.ui_log if ui]
+
+
 def test_supervise_user_not_found_stops_without_retry(monkeypatch):
     proc = FakeProc(stdout_lines=[], returncode=6)
     cs, items_log, state_log, calls = make_source(monkeypatch, [proc])
@@ -619,7 +624,8 @@ def test_supervise_user_not_found_stops_without_retry(monkeypatch):
 
     n = run(scenario())
     assert n == 1
-    assert state_log[-1][0] == "unavailable"
+    assert state_log[-1] == ("unavailable", "找不到该主播")          # 审计里记的照旧
+    assert shown_texts(cs)[-1] == ("未找到该主播", "Streamer not found")
 
 
 def test_a_component_that_did_not_install_says_where_to_look_in_both_languages(monkeypatch):
@@ -646,6 +652,18 @@ def test_a_component_that_did_not_install_says_where_to_look_in_both_languages(m
          "Component not installed\nInstallation failed. The app tries again later.\n"
          "To install it yourself, click Stop, then see Comments in Records and System > Startup Check.",
          None)]
+
+
+def test_an_old_python_says_so_in_both_languages(monkeypatch):
+    cs, items_log, state_log, calls = make_source(monkeypatch, [])
+    monkeypatch.setattr(cs_mod.sys, "version_info", (3, 9, 6))
+    monkeypatch.setattr(cs_mod, "worker_available", lambda: bool(state_log))    # 报过一次就放行，不用等
+
+    run(cs._await_provisioned())
+    assert state_log == [("unavailable", "弹幕需要 Python 3.10+（当前 3.9）")]     # 审计里记的照旧
+    assert shown_texts(cs) == [
+        ("需要更新 Python\n弹幕需要 Python 3.10 或更高版本，当前为 3.9。",
+         "Python update required\nComments need Python 3.10 or later. Current version: 3.9.")]
 
 
 def test_supervise_login_required_retries_with_session_cookies(monkeypatch):
@@ -689,7 +707,13 @@ def test_supervise_login_required_without_cookies_gives_up(monkeypatch):
 
     n = run(scenario())
     assert n == 1
-    assert "登录" in state_log[-1][1]
+    assert state_log[-2:] == [                                        # 审计里记的照旧
+        ("connecting", "正在读取浏览器登录态…"),
+        ("unavailable", "TikTok 要登录才给看弹幕。在浏览器里登录 TikTok，再点「停止」再「开始翻译」")]
+    assert shown_texts(cs)[-2:] == [
+        ("正在读取浏览器登录…", "Reading browser sign-in…"),
+        ("需要登录 TikTok\n1. 在浏览器中登录 TikTok。\n2. 点「停止」，再点「开始翻译」。",
+         "TikTok sign-in required\n1. Sign in to TikTok in your browser.\n2. Click Stop, then Start.")]
 
 
 def test_supervise_sign_error_waits_before_retry(monkeypatch):
@@ -927,6 +951,9 @@ def test_hourly_connect_cap(monkeypatch):
     # 达到上限时最多只应该已经尝试过 MAX_CONNECTS_PER_HOUR 次——「过多」的
     # 提示必须出现在第三次尝试之前，不是之后才马后炮
     assert calls_at_cap == 2
+    assert ("error", "连接尝试过多，暂停到下一小时") in state_log        # 审计里记的照旧
+    assert ("已暂停，下一小时恢复\n本小时的连接次数已达程序上限。",
+            "Paused until the next hour\nThe app reached its own connection cap for this hour.") in shown_texts(cs)
 
 
 def test_hourly_cap_releases_once_the_window_has_passed(monkeypatch):
@@ -1205,6 +1232,28 @@ def test_begin_session_starts_comment_source_by_streamer(monkeypatch, tmp_path):
     run(scenario())
     assert started == ["abc"]
     assert stopped == [True]
+
+
+def test_comments_waiting_for_the_stream_url_say_so_in_both_languages(monkeypatch, tmp_path):
+    """macOS 上弹幕等第一次流地址解析返回才起：这段时间面板写「等待直播流」，审计里记的还是原来那句。"""
+    from app import resolver
+    monkeypatch.setattr(resolver, "_login_first_enabled", lambda: True)
+    started = []
+    monkeypatch.setattr(CommentSource, "start", lambda self, unique_id: started.append(unique_id))
+    p, server = make_pipeline(monkeypatch, tmp_path)
+
+    async def scenario():
+        await p._begin_session("https://www.tiktok.com/@abc/live")
+        return p.audit.path
+
+    path = run(scenario())
+    assert started == []
+    shown = server.of_type("comment_source")[-1]
+    assert shown["backend"] == "connecting"
+    assert (str(shown["detail"]), shown["detail"].en) == ("等待直播流", "Waiting for the stream…")
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert [(r["state"], r["detail"]) for r in records if r["type"] == "comment_source"] == [
+        ("connecting", "流地址解析完成后连接评论…")]
 
 
 def test_begin_session_direct_url_skips_comment_source(monkeypatch, tmp_path):

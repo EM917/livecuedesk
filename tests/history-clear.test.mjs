@@ -412,10 +412,11 @@ test("英文页查漏本身不瞎：按钮上写了一句中文就会被报出�
   assert.equal(leftoverChinese(page).length, 1);
 });
 
-// 专家审查 V3：英文界面上两颗清空按钮以前都只叫 Clear，清空弹幕那颗连 title 都没有。
+// 专家审查 V3：英文界面上两颗清空按钮以前都只叫 Clear。
 // 顶栏那颗按钮上仍只写 Clear（Clear Captions 在 1000px 窗口把品牌标签挤到 100px 以下，G10 实测，
-// 术语见 `tests/i18n_terms.tsv`：清空字幕），「字幕」两个字交给 title 说；弹幕栏那颗写全 Clear Comments
-test("两颗清空按钮都有中英 title，英文名和 title 都分得开；弹幕那颗英文写全", async () => {
+// 术语见 `tests/i18n_terms.tsv`：清空字幕），「字幕」两个字交给 title 说；弹幕栏那颗写全 Clear Comments，
+// 悬停和按钮上的字重复，不写
+test("两颗清空按钮英文名分得开；清空字幕有中英 title，弹幕那颗英文写全、没有悬停", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const tag = (id) => {
@@ -429,9 +430,8 @@ test("两颗清空按钮都有中英 title，英文名和 title 都分得开；�
   assert.deepEqual([cap.attrs.title, cap.attrs["data-en-title"]], ["清空历史字幕", "Clear caption history"]);
   const cmt = tag("clear-comments");
   assert.deepEqual([cmt.text, cmt.attrs["data-en"]], ["清空弹幕", "Clear Comments"]);
-  assert.deepEqual([cmt.attrs.title, cmt.attrs["data-en-title"]], ["清空历史弹幕", "Clear comment history"]);
+  assert.deepEqual([cmt.attrs.title, cmt.attrs["data-en-title"]], [undefined, undefined]);
   assert.notEqual(cap.attrs["data-en"], cmt.attrs["data-en"], "英文按钮名不能再一样");
-  assert.notEqual(cap.attrs["data-en-title"], cmt.attrs["data-en-title"]);
 });
 
 test("两颗「回到最新」在静态页里是同一个样子（样式类、英文名、图标）", async () => {

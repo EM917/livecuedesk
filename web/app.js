@@ -4323,7 +4323,8 @@
 
   // 状态行里「识别落后」那一条：落后（lagging）要留意，降级（degraded）出问题。显示、隐藏照旧由上面和收起它的几处切 .hidden；
   // 取景框右角的「无延迟 / 延迟 N 秒」跟着同一份（paintFrameCorner）
-  // 某条持续提示的主行和它一字不差时，状态行里只留那一条；#health-bar 的显示不动，右角照旧看它
+  // 某条持续提示的主行和它一字不差时，状态行里只留那一条：#health-bar 没有 .cond，样式不画它
+  // （style.css `.cond-list > .health-bar:not(.cond)`）；它的 .hidden 不动，右角照旧看它
   var healthBehindSec = 0;
   var healthMain = "";
   function syncHealthCond() {

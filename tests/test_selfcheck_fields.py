@@ -51,6 +51,25 @@ def test_summary_and_audit_do_not_see_the_new_fields(tmp_path):
     assert written[0] == written[1] == [{"name": NAME, "level": "warn", "detail": "x"}]
 
 
+def test_the_audit_keeps_the_old_row_names():
+    """三行在界面上改了名字，写进审计的还是原来的名字；别的行照抄。"""
+    written = []
+
+    class Audit(AuditLog):
+        def __init__(self):
+            pass
+
+        def _write(self, record):
+            written.append([c["name"] for c in record["checks"]])
+
+    rows = [selfcheck._check(name, selfcheck.OK, "x") for name in selfcheck.NAMES.values()]
+    Audit().selfcheck(rows, selfcheck.summarize(rows))
+    assert written == [["音频组件 ffmpeg", "人声降噪", "语音识别", "翻译引擎", "违禁词表", "领域词表", "审计日志",
+                        "直播流解析", "浏览器登录态", "观众弹幕", "弹幕留意", "磁盘空间"]]
+    assert [selfcheck.NAMES[k] for k in ("ffmpeg", "glossary", "browser_login")] == ["音频组件", "商品词表", "浏览器登录"]
+    assert [r["name"] for r in rows] == list(selfcheck.NAMES.values()), "界面那份不跟着改"
+
+
 def test_the_strip_shows_the_rows_own_words():
     """顶上那条的详情：给了 more（界面定稿的字）就用它，没给的用 detail 加 fix，最后都指到启动自检那一行。"""
     def text(**kw):

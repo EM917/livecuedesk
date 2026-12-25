@@ -657,6 +657,28 @@ row(44, "#guard-backend 模型复核：改了发 guard_set {backend}；选 Claud
   assertShown(page, "guard-key-row");
 });
 
+row(44, "「模型复核」那一行恢复正常后忘掉展开；和发送内容那颗详情同时露着时，两颗名字不同", (lang, t) => {
+  const page = homePage(lang);
+  open(page, "guard");
+  const state = (status) => page.push({ type: "config", guard_state: { enabled: true, backend: "claude", status, since: 1, trip: null,
+    rules: { count: 5, warnings: 0 }, n_marked: 0, unreviewed: 0, weak: false, streamer: "luna_demo" } });
+  const more = () => page.el("guard-status").querySelector(".dtl-btn");
+  const isOpen = () => more().getAttribute("aria-expanded") === "true" && !page.el("guard-status").querySelector(".dtl-body").classList.contains("hidden");
+  state("no_key");
+  assertShown(page, "guard-status");
+  assertShown(page, "guard-privacy-more");
+  assert.equal(more().getAttribute("aria-label"), t("详情：模型复核", "Details: Model review"));
+  assert.equal(page.el("guard-privacy-more").getAttribute(t("aria-label", "data-en-aria-label")), t("详情：发送内容", "Details: What is sent"));
+  assert.ok(!isOpen());
+  more().click();
+  state("no_key");
+  assert.ok(isOpen(), "同一个状况：展开的照旧展开着");
+  state("claude");
+  assert.ok(hiddenNow(page, "guard-status"), "正常了：这一行没了");
+  state("no_key");
+  assert.ok(!isOpen(), "又出状况：从收着开始");
+});
+
 row(45, "#guard-key 弹幕留意的密钥框：选 Claude 且没存密钥才露；卡片收起再展开，没保存的字还在", (lang) => {
   const page = homePage(lang);
   open(page, "guard");

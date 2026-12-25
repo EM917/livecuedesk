@@ -22,7 +22,9 @@ const ID = "login-unreadable";
 // 样例照 app/browser_login.py no_login_notice 的样子抄（虚构路径）：第一行只说读不到哪个浏览器
 const TEXT = {
   zh: {
-    notice: "无法读取 Safari 登录信息\n需要登录的直播间可能无法连接，其他直播间不受影响。\n" +
+    notice: "无法读取 Safari 登录信息\n" +
+      "此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n" +
+      "需要登录的直播间可能无法连接，其他直播间不受影响。\n" +
       "1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n" +
       "2. 点「+」，按 ⌘⇧G，粘贴以下路径并回车，点「打开」，然后打开开关：\n" +
       "「/opt/demo/bin/python3.13」\n在列表中显示为 python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，然后重新打开。",
@@ -41,6 +43,7 @@ const TEXT = {
   },
   en: {
     notice: "Can’t read Safari sign-in\n" +
+      "This access applies to Python, so other scripts it runs can also read protected data. Turn it off when no longer needed.\n" +
       "Streams that need a sign-in may not connect. Other streams work as usual.\n" +
       "1. Open System Settings > Privacy & Security > Full Disk Access.\n" +
       "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch:\n" +

@@ -59,7 +59,7 @@ const TEXT = {
       "持续失败时：" + "1. 点「停止」。" + "2. 在「字幕 > 翻译引擎」中更换引擎。",
     clockGap: "电脑时钟跳了一下",
     // app/browser_login.py no_login_notice：Safari 被系统拒绝读取（带完全磁盘访问权限那几步，分行）
-    loginNotice: "无法读取 Safari 登录信息\n需要登录的直播间可能无法连接，其他直播间不受影响。\n此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n为 Python 打开「完全磁盘访问权限」：\n1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n2. 点「+」，按 ⌘⇧G，粘贴以下路径并回车，点「打开」，然后打开开关（每个文件重复一次）：\n「/opt/homebrew/bin/python3.14」\n「/Users/demo user/miniconda3/bin/python3.13」\n在列表中显示为 python3.14、python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，然后重新打开。\n开关已打开但仍无法读取时，在列表中选中该项，点「−」移除，再重复第 2 步。",
+    loginNotice: "无法读取 Safari 登录信息\n此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n需要登录的直播间可能无法连接，其他直播间不受影响。\n为 Python 打开「完全磁盘访问权限」：\n1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n2. 点「+」，按 ⌘⇧G，粘贴以下路径并回车，点「打开」，然后打开开关（每个文件重复一次）：\n「/opt/homebrew/bin/python3.14」\n「/Users/demo user/miniconda3/bin/python3.13」\n在列表中显示为 python3.14、python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，然后重新打开。\n开关已打开但仍无法读取时，在列表中选中该项，点「−」移除，再重复第 2 步。",
     loginShort: "Safari 中未找到 TikTok 登录",
   },
   en: {
@@ -94,7 +94,7 @@ const TEXT = {
       "Captions show the original text. Speech recognition isn’t affected." + "If this continues:" +
       "1. Click Stop." + "2. Choose another engine in Captions > Translation Engine.",
     clockGap: "The computer clock jumped",
-    loginNotice: "Can’t read Safari sign-in\nStreams that need a sign-in may not connect. Other streams work as usual.\nThis access applies to Python, so other scripts it runs can also read protected data. Turn it off when no longer needed.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch (repeat for each file):\n“/opt/homebrew/bin/python3.14”\n“/Users/demo user/miniconda3/bin/python3.13”\nIn the list it’s called python3.14, python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.\nIf the switch is on and access still fails, select the item in the list, click −, and repeat step 2.",
+    loginNotice: "Can’t read Safari sign-in\nThis access applies to Python, so other scripts it runs can also read protected data. Turn it off when no longer needed.\nStreams that need a sign-in may not connect. Other streams work as usual.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch (repeat for each file):\n“/opt/homebrew/bin/python3.14”\n“/Users/demo user/miniconda3/bin/python3.13”\nIn the list it’s called python3.14, python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.\nIf the switch is on and access still fails, select the item in the list, click −, and repeat step 2.",
     loginShort: "No TikTok sign-in found in Safari",
   },
 };

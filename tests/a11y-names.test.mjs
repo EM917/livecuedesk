@@ -30,3 +30,7 @@ test("两颗「回到最新」读屏名分字幕和弹幕：按钮上的字（�
     assert.match(HTML, new RegExp('id="' + id + '-of" hidden data-en="' + en + '">' + zh + "<"));
   }
 });
+
+test("「全部移出」的读屏名以看得见的字开头", () => {
+  assert.equal(attr("guard-clear-auto", "aria-label"), "全部移出：自动加入的观众");
+});

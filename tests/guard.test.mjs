@@ -729,7 +729,7 @@ test("画名单：昵称和 @handle 是名字，「移出」走回调，空名�
   row.querySelector(".gmk-un").click();
   assert.deepEqual(gone, [UID_A]);
   assert.equal(row.querySelector(".gmk-un").textContent, "移出名单");
-  assert.equal(row.querySelector(".gmk-un").getAttribute("aria-label"), "移出关注名单 Ana");
+  assert.equal(row.querySelector(".gmk-un").getAttribute("aria-label"), "移出名单：Ana");
   assert.equal(G.guardRenderMarked(doc, box, {}, {}), 0);
   assert.equal(box.querySelector(".guard-empty").textContent, "暂无关注的观众");
 });

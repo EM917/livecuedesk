@@ -831,10 +831,10 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   assert.equal(note(), " · 1 entry moved");
   migrate({ stage: "done", result: { total: 2, failed: 1, backup: "glossary.bak" } });
   assert.equal(note(), " · 2 moved, 1 failed");
-  assert.equal(hover(), "2 moved, 1 failed\nBackup: glossary.bak. Entries that weren’t moved are still in glossary.txt.");
+  assert.equal(hover(), "2 moved, 1 failed\nBackup: glossary.bak. Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.");
   migrate({ stage: "done", result: { total: 0, failed: 2, backup: "glossary.bak" } });
   assert.equal(note(), " · Couldn’t move entries");
-  assert.equal(hover(), "Couldn’t move entries\nBackup: glossary.bak. Entries that weren’t moved are still in glossary.txt.");
+  assert.equal(hover(), "Couldn’t move entries\nBackup: glossary.bak. Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.");
   migrate({ stage: "done", result: { total: 0 } });
   assert.equal(note(), " · Nothing to move");
   assert.deepEqual(leftoverChinese(page), []);

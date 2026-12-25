@@ -1339,7 +1339,8 @@
     } else if (msg.stage === "done") {
       // 页脚只露第一行，备份在哪、没迁成的还在哪在悬停里（putFooterNote）
       var backup = msg.result ? L("备份：" + msg.result.backup + "。", "Backup: " + msg.result.backup + ".") : "";
-      var kept = L("未迁移的条目仍在 glossary.txt 中。", " Entries that weren’t moved are still in glossary.txt.");
+      var kept = L("无法写入 profiles/ 文件夹，未迁移的条目仍在 glossary.txt 中。",
+                   " Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.");
       migrateBtn.disabled = false;
       if (msg.result && msg.result.total) {
         migrateOffered = false;

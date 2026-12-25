@@ -73,3 +73,19 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.sent.length, before, "只滚动，不多发指令");
   });
 }
+
+for (const lang of ["zh", "en"]) {
+  const zh = lang === "zh";
+  test("词表迁移部分失败、全部失败：悬停里写原因，主行不变（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page);
+    const done = (total, failed) => page.push({ type: "glossary_migration", stage: "done",
+                                                result: { total, failed, backup: "glossary.bak" } });
+    const why = zh ? "备份：glossary.bak。无法写入 profiles/ 文件夹，未迁移的条目仍在 glossary.txt 中。"
+      : "Backup: glossary.bak. Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.";
+    done(0, 2);
+    assert.equal(page.el("app-version").title, (zh ? "迁移失败" : "Couldn’t move entries") + "\n" + why);
+    done(2, 1);
+    assert.equal(page.el("app-version").title, (zh ? "已迁移 2 个，1 个失败" : "2 moved, 1 failed") + "\n" + why);
+  });
+}

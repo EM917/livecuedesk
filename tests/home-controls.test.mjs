@@ -799,6 +799,60 @@ row(61, "#disk-delete 删除：先 confirm，答是发 disk_delete {ids}，答�
   assert.deepEqual(sentOf(yes, "disk_delete"), [{ type: "disk_delete", ids: ["hf:x"] }]);
 });
 
+// 审计日志和识别音频片段（后端给了 count、detail 的两种）：字和 app/diskspace.py 的 inventory 一样
+const diskLogs = (tr) => ({ free: DISK.free, items: [DISK.items[0],
+  { id: "logs:all", kind: "logs", label: tr("全部审计日志", "All audit logs"), size: 3 * 1048576, role: "app", note: "",
+    count: tr("12 个文件，不含本场", "12 files, not including this session"),
+    detail: [tr("12 个文件，不含本场", "12 files, not including this session")] },
+  { id: "evidence:all", kind: "evidence", label: tr("识别音频片段", "Recognition audio clips"), size: 5 * 1048576, role: "app",
+    note: tr("直播声音，仅保存在本机", "Stream audio, kept only on this computer"),
+    count: tr("40 段，不含本场", "40 clips, not including this session"),
+    detail: [tr("40 段，不含本场", "40 clips, not including this session"),
+             tr("删除后不影响程序运行", "Deleting them doesn’t affect the app")] }] });
+const diskParts = (page) => page.el("disk-list").querySelectorAll(".disk-item").map((r) => ({
+  row: r, pick: r.children[0], box: r.children[0].children[0], more: r.children[1], body: r.children[2] }));
+
+row(60, ".disk-item 行尾箭头（动态）：在 <label> 外面，点它只展开详情、不勾选；重画后还开着", (lang, tr) => {
+  const page = homePage(lang);
+  open(page, "disk");
+  const disk = Object.assign({ type: "disk" }, diskLogs(tr));
+  page.push(disk);
+  let [model, logs, clips] = diskParts(page);
+  assert.equal(model.row.children.length, 1, "模型没有详情：没有箭头");
+  assert.deepEqual([logs, clips].map((r) => [r.pick.tagName, r.more.tagName, r.pick.contains(r.more), r.more.textContent]),
+                   [["LABEL", "BUTTON", false, ""], ["LABEL", "BUTTON", false, ""]]);
+  assert.deepEqual([logs, clips].map((r) => r.more.getAttribute("aria-label")),
+                   [tr("详情：全部审计日志", "Details: All audit logs"), tr("详情：识别音频片段", "Details: Recognition audio clips")]);
+  assert.deepEqual([logs, clips].map((r) => r.body.children.map((p) => p.textContent)),
+                   [disk.items[1].detail, disk.items[2].detail], "详情一行一句");
+  const state = (r) => [r.more.getAttribute("aria-expanded"), !r.body.classList.contains("hidden"), r.box.checked];
+  assert.deepEqual([state(logs), state(clips)], [["false", false, false], ["false", false, false]], "默认收着");
+  logs.more.click();
+  assert.deepEqual([state(logs), state(clips)], [["true", true, false], ["false", false, false]], "只开这一行，不勾选");
+  assert.ok(page.el("disk-delete").disabled, "没勾选：删除还是灰的");
+  page.push(disk);
+  const before = logs;
+  [model, logs, clips] = diskParts(page);
+  assert.notEqual(logs.row, before.row, "列表重画过");
+  assert.deepEqual([state(logs), state(clips)], [["true", true, false], ["false", false, false]], "重画后还开着");
+  logs.more.click();
+  assert.deepEqual(state(logs), ["false", false, false], "再点收起");
+});
+
+row(61, "#disk-delete 确认框：审计日志和音频片段写明几个、不含本场，再写大小", (lang, tr) => {
+  const page = homePage(lang);
+  open(page, "disk");
+  page.push(Object.assign({ type: "disk" }, diskLogs(tr)));
+  for (const r of diskParts(page)) { r.box.checked = true; r.box.fire("change"); }
+  page.el("disk-delete").click();
+  assert.deepEqual(page.confirms.map(String), [tr(
+    "删除 3 项（3.0 GB）？\n此操作无法撤销。\n\n· mlx-community/whisper，3.0 GB\n" +
+      "· 全部审计日志，12 个文件，不含本场，3 MB\n· 识别音频片段，40 段，不含本场，5 MB",
+    "Delete 3 items (3.0 GB)?\nThis can’t be undone.\n\n· mlx-community/whisper, 3.0 GB\n" +
+      "· All audit logs, 12 files, not including this session, 3 MB\n" +
+      "· Recognition audio clips, 40 clips, not including this session, 5 MB")]);
+});
+
 row(62, "#lang-head 界面语言：记录与系统第 5 行，只在 ui_lang_available 时露，点了展开", (lang) => {
   const page = homePage(lang);
   inChain(page, "lang-head", "records");

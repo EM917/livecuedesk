@@ -237,7 +237,9 @@ function hello(page, extra) {
     disk: { free: 50 * GB, items: [
       { id: "hf:x", kind: "hf", label: "mlx-community/whisper", size: 3 * GB, role: "app", note: "" },
       { id: "ollama:y", kind: "ollama", label: "hy-mt2:7b", size: 5 * GB, role: "other", note: "" },
-      { id: "hf:z", kind: "hf", label: "whisper-small", size: GB, role: "in_use", note: "" }] },
+      { id: "hf:z", kind: "hf", label: "whisper-small", size: GB, role: "in_use", note: "" },
+      { id: "logs:all", kind: "logs", label: "All audit logs", size: 1048576, role: "app", note: "",
+        count: "12 files, not including this session", detail: ["12 files, not including this session"] }] },
     selfcheck: { summary: { fail: 1, warn: 1, total: 3 }, checks: [
       { name: "Speech Recognition", level: "pass", detail: "ok" },
       { name: "Noise Reduction", level: "warn", detail: "slow", fix: "Restart the app." },

@@ -228,6 +228,15 @@ FIT_RULES = [
 ]   # 窄处版面规则完
 
 
+def test_the_no_terms_class_is_set_by_app_js_and_used_by_style_css():
+    """右栏「无可用词条」在窄一点的英文窗口里收起，靠脚本加的类和样式里用它的规则：少一头就不收了。"""
+    app = (WEB_DIR / "app.js").read_text(encoding="utf-8")
+    assert re.search(r'alertBtn\.classList\.toggle\("no-terms",', app), "app.js 没有给 #alert-btn 加 no-terms"
+    rules = rules_with_media((WEB_DIR / "style.css").read_text(encoding="utf-8"))
+    used = [sel for _, sels, _ in rules for sel in sels if "#alert-btn.no-terms" in sel]
+    assert used, "style.css 里没有用到 #alert-btn.no-terms 的规则"
+
+
 def test_the_narrow_layout_rules_are_there():
     rules = rules_with_media((WEB_DIR / "style.css").read_text(encoding="utf-8"))
     for at, selector, want in FIT_RULES:

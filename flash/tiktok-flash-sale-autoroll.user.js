@@ -9482,10 +9482,11 @@
       if (nb.dataset.key !== key) { nb.dataset.key = key; nb.textContent = ''; rest.forEach((x, i) => { const r = document.createElement('div'); r.className = 'apit'; r.innerHTML = '<span class="dot need"></span><span class="t"></span>'; r.querySelector('.t').append(...apEls(names[i])); r.title = `${names[i].name} ${names[i].value}`; if (names[i].tail) { const s = document.createElement('span'); s.className = 'tail'; s.textContent = names[i].tail; r.append(s); } nb.appendChild(r); }); } }
     const untilZh = t => untilShow(t).replace(/^(?=\d)/, ' ');   // 接在「至」后面:今天、明天不空格,日期空一格
     const hint = ui.$('#apHint'), acct = acctNow(), last4 = acct ? acctShort(acct) : '';
-    aTxt(ui.$('#apNote'), [plan.length ? zhEn('批准范围为所列全部项目,失效时间显示在各项右侧。', 'Covers every item listed. Each item shows when it expires.') : '',
+    aTxt(ui.$('#apNote'), [acct ? '' : zhEn('批准在早上 6 点失效。', 'Approvals end at 6 AM.'), acct ? '' : zhEn('在能读取账号的标签页里批准。', 'Approve in a tab that can read the account if you can.'),
+      plan.length ? zhEn('批准范围为所列全部项目,失效时间显示在各项右侧。', 'Covers every item listed. Each item shows when it expires.') : '',
       need.length ? zhEn(`${need.length} 项待批准`, `${need.length} awaiting approval`) : ok.length ? zhEn(`有效至${untilZh(Math.min(...ok.map(x => x.until)))}`, `Valid until ${untilShow(Math.min(...ok.map(x => x.until)))}`) : '',
-      acct ? zhEn('批准在早上 6 点或更换账号后失效。', 'Approvals end at 6 AM or when the account changes.') : zhEn('在能读取账号的标签页里批准。', 'Approve in a tab that can read the account if you can.')].filter(Boolean).join('\n'));
-    aTxt(hint, !acct ? zhEn('账号:无法读取,批准不会随换号失效', 'Account: Can’t read it. Approvals stay after a switch') : last4 === '读不到' ? zhEn('账号:无法读取', 'Account: Can’t read') : zhEn(`账号:${last4}`, `Account: ${last4}`));   // acctShort 的「读不到」还写进日志,只在这里换
+      acct ? zhEn('批准在早上 6 点或更换账号后失效。', 'Approvals end at 6 AM or when the account changes.') : ''].filter(Boolean).join('\n'));
+    aTxt(hint, !acct || last4 === '读不到' ? zhEn('账号:无法读取', 'Account: Can’t read') : zhEn(`账号:${last4}`, `Account: ${last4}`));   // acctShort 的「读不到」还写进日志,只在这里换
     hint.classList.toggle('warn', !acct);
     { const open = !ui.$('#apBox').hidden, more = ui.$('#apMore'), name = zhEn('详情:批准', 'Details: Approvals');   // 详情默认收起、不记;字不变,只转箭头。读不到账号时那句黄字不收起,直接显示在这一行下面
       ui.$('#apHintRow').hidden = !(!acct || open);

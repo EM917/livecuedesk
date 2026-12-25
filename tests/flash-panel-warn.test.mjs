@@ -665,8 +665,8 @@ test("批准卡：还有几项、有效到什么时候、账号三种情况、�
   // 账号：读得到（收在详情里）、后四位取不到、整个读不到（黄字，不收起）
   assert.deepEqual(pick("hint", two), [[true, false, "账号:…3456"], [true, false, "Account: …3456"]]);
   assert.deepEqual(pick("hint", two, { last4: "读不到" }), [[true, false, "账号:无法读取"], [true, false, "Account: Can’t read"]]);
-  assert.deepEqual(pick("hint", two, { acct: "" }), [[false, true, "账号:无法读取,批准不会随换号失效"], [false, true, "Account: Can’t read it. Approvals stay after a switch"]]);
-  assert.deepEqual(pick("note", two, { acct: "" }).map(n => n.at(-1)), ["在能读取账号的标签页里批准。", "Approve in a tab that can read the account if you can."]);
+  assert.deepEqual(pick("hint", two, { acct: "" }), [[false, true, "账号:无法读取"], [false, true, "Account: Can’t read"]]);
+  assert.deepEqual(pick("note", two, { acct: "" }).map(n => n.slice(0, 2)), [["批准在早上 6 点失效。", "在能读取账号的标签页里批准。"], ["Approvals end at 6 AM.", "Approve in a tab that can read the account if you can."]]);
   // 每项右边、悬停（名称加数值，已批准的也写全五个数；第二行由观察器翻，中文原句要在英文词典里查得到）
   const mix = [yes(FP.set), no(FP.ready)];
   assert.deepEqual(pick("right", mix), [["至明天 06:00", "待批准"], ["Until tomorrow 06:00", "Awaiting approval"]]);

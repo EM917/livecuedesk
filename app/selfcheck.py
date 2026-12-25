@@ -912,7 +912,7 @@ async def check_browser_login(cookies_browser="auto"):
 
 
 async def browser_login_state(cookies_browser="auto"):
-    """(各浏览器的观察 {浏览器: 代码}, 自检「浏览器登录」那一行)。启动自检和「再查一次」
+    """(各浏览器的观察 {浏览器: 代码}, 自检「浏览器登录」那一行)。启动自检和「重新检查」
     （pipeline._recheck_browser_login）共用：只用 browser_login.probe，不解密、不碰钥匙串（读 Safari 实测 0.0 秒）。
     不是 macOS 时观察为空，那一行是「本机不适用」。cookies_browser 同 check_browser_login。"""
     import sys
@@ -957,8 +957,8 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
     审计只记名字、等级和详情（audit.selfcheck），recheck 不进审计。
 
     buttons=True（browser_login_state，只在 macOS 上走到）：那几步按按钮写（browser_login.fda_steps(buttons=True)），
-    这一行再多一个 fda（{按钮: 那一行}，browser_login.fda_button_lines），页面把「打开完全磁盘访问设置」「在访达里
-    选中 Python」（从终端启动时还有「在访达里选中终端」）接在对应的那一行后面。fda 同样不进审计。"""
+    这一行再多一个 fda（{按钮: 那一行}，browser_login.fda_button_lines），页面把「打开系统设置」「在访达中显示
+    Python」（从终端启动时还有「在访达中显示终端」）接在对应的那一行后面。fda 同样不进审计。"""
     from . import browser_login as bl
 
     name = NAMES["browser_login"]

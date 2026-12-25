@@ -53,7 +53,7 @@ SETTINGS_KEY = "comment_guard"              # settings.json 里的键：{enabled
 BACKENDS = ("none", "claude")               # 用户决定 6：直播时只用 Claude Haiku 5.5，没有本地模型
 # guard_reenable：熔断后「本场重新启用」（Claude 后端不占显存、不熔断，只有识别落后时的暂停，会自己恢复；
 # 这条消息留着给以后的本地后端，现在收到了什么都不做）；
-# guard_clear_auto：弹幕留意卡片展开区里的「清空自动加入的」；打开规则文件夹是 open_guard_dir，在 pipeline.handle_control
+# guard_clear_auto：弹幕留意卡片展开区里「自动加入」那一行的「全部移出」；打开规则文件夹是 open_guard_dir，在 pipeline.handle_control
 GUARD_CONTROL_TYPES = frozenset(("guard_set", "guard_mark", "guard_dismiss", "guard_reenable",
                                  "guard_clear_auto"))
 UID_SOURCES = ("id", "id_str", "sec_uid", "handle")
@@ -200,7 +200,7 @@ class GuardRuntime:
     def status_code(self):
         """config.guard_state.status：只发代码，文案在前端。选了 Claude：没有密钥 no_key；识别落后时 paused；
         后端自己的状态（cooldown / key_rejected / model_missing / offline / invalid，见 ClaudeReviewer.status）；
-        其余 claude。选「不用模型」是 rules。"""
+        其余 claude。选「仅规则」是 rules。"""
         return self._status()[0]
 
     def _status(self):
@@ -482,7 +482,7 @@ class GuardRuntime:
         if ms > self.observe_ms_max:
             self.observe_ms_max = ms
         if "dup_id" in r["tags"]:
-            return item                      # 连接重放的历史评论：accept 也会按 id 丢掉
+            return item                      # 连接重放的历史弹幕：accept 也会按 id 丢掉
         try:
             prev_text = self._take_prev(ukey, text, now)
         except Exception:
@@ -632,12 +632,12 @@ class GuardRuntime:
         return "ok"
 
     def _marks_editable(self):
-        """名单现在能不能改：直播中（守卫开着）能；待机时也能——弹幕留意卡片展开区里的「移出」「清空自动加入的」
+        """名单现在能不能改：直播中（守卫开着）能；待机时也能——弹幕留意卡片展开区里的「移出名单」「全部移出」
         改的是上一场载入的那份（它还在内存里，主播名也合规）。关着的那一场（名单已清空）改不了。"""
         return self.enabled or (not self._open and self.marks.streamer is not None)
 
     def clear_auto(self):
-        """弹幕留意卡片展开区里的「清空自动加入的」：移出所有 by=auto 的人，手动加入的不动。返回移出了几个。"""
+        """弹幕留意卡片展开区里「自动加入」那一行的「全部移出」：移出所有 by=auto 的人，手动加入的不动。返回移出了几个。"""
         if not self._marks_editable():
             return 0
         gone = self.marks.clear_auto()
@@ -744,7 +744,7 @@ class GuardRuntime:
     # ------------------------------------------------------------------------------------
     def configure_reviewer(self):
         """按设置和当前密钥备好复核后端：选了 Claude 且有密钥就造一个（同一把密钥沿用，它记着这把密钥被拒过），
-        没有密钥就是 None（状态 no_key）。选「不用模型」时撤掉自己造的；外面塞进来的（测试里的替身）不碰。"""
+        没有密钥就是 None（状态 no_key）。选「仅规则」时撤掉自己造的；外面塞进来的（测试里的替身）不碰。"""
         mine = isinstance(self.reviewer, cr.ClaudeReviewer)
         if self.cfg["backend"] != "claude":
             if mine:
@@ -851,8 +851,8 @@ class GuardRuntime:
             self._sync_gate(t)
 
     def _skip_review(self, entry, fresh=None):
-        """这条候选没能得到模型意见：计数；选了 Claude 的话，显示出来的那一条写「未经模型复核」。
-        选「不用模型」的人不需要被提醒没复核（rv 不动）。fresh 是刚做的标注（还没发出去）：就地改，不另发。"""
+        """这条候选没能得到模型意见：计数；选了 Claude 的话，显示出来的那一条写「未复核」。
+        选「仅规则」的人不需要被提醒没复核（rv 不动）。fresh 是刚做的标注（还没发出去）：就地改，不另发。"""
         self.unreviewed += 1
         if self.cfg["backend"] != "claude":
             return
@@ -880,8 +880,8 @@ class GuardRuntime:
 
     async def _stop_review(self):
         """取消复核任务并等它真的收掉（最多 1 秒）：永不返回的复核不能挂住收尾，也不留下悬着的任务。
-        还排在队里的、正在问模型还没回来的候选一律记成「未复核」（计数 + 弹幕上的「模型复核中…」改成
-        「未经模型复核」）：没拿到模型意见的弹幕，合规计数不能少报。"""
+        还排在队里的、正在问模型还没回来的候选一律记成「未复核」（计数 + 弹幕上的「模型复核中」改成
+        「未复核」）：没拿到模型意见的弹幕，合规计数不能少报。"""
         task = self._review_task
         self._review_task = None
         for entry in self._review_q.drain():
@@ -986,7 +986,7 @@ class GuardRuntime:
                 self._skip_inflight(everyone)       # 收尾 / 换场取消：这一批没有拿到模型意见
             raise
         except Exception as exc:
-            # 后端自己的 bug（真后端永不抛）：这一批记「未复核」，别让「复核中…」一直挂在界面上
+            # 后端自己的 bug（真后端永不抛）：这一批记「未复核」，别让「模型复核中」一直挂在界面上
             print("[弹幕] 复核后端出错：{}".format(exc))
             if token == self._token:
                 self._skip_inflight(everyone)
@@ -1449,7 +1449,7 @@ class CommentGuardMixin:
             except (Exception, asyncio.CancelledError) as exc:
                 print("[弹幕] 演示弹幕收尾出错：{}".format(exc))
             # 先把真实的名单还回去，再按它重发页面上的状态：演示的名单和事件不留在弹幕留意卡片里，
-            # 「移出」「清空自动加入的」也不会对着一份已经丢掉的名单空转
+            # 「移出名单」「全部移出」也不会对着一份已经丢掉的名单空转
             demo_marks.close()
             guard.marks = real_marks
             if tmp_dir is not None:
@@ -1472,7 +1472,7 @@ class CommentGuardMixin:
         await self.server.broadcast({"type": "comment_update", "id": cid, "translated": zh, "state": "ok"})
 
     def _open_guard_dir(self):
-        """弹幕留意卡片展开区里的「打开规则文件夹」：comment_guard/local/ 是用户自己放词表的地方，平时程序不生成它，
+        """弹幕留意卡片展开区里「规则」那一行的「打开」：comment_guard/local/ 是用户自己放词表的地方，平时程序不生成它，
         点了才建（不存在就打不开），再用系统方式打开。只在本机控制面可用（手机入站只认 retranslate）。
         打不开不算错误：只打一行警告、给界面提一次性提示，同 _open_brands_dir。"""
         try:

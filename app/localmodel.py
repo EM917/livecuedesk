@@ -66,7 +66,7 @@ def find_binary():
         return exe
     # 双击 .app 启动时 PATH 只有 /usr/bin:/bin:/usr/sbin:/sbin，which 找不到
     # Homebrew 装的 ollama——实录：一台 brew 装了 Ollama 的 Mac，程序每次都
-    # 判成「没安装」，自检一直红着「Ollama 没在运行」，而它明明能自己起
+    # 判成「没安装」，自检一直红着「Ollama 未运行」，而它明明能自己起
     for d in _KNOWN_BIN_DIRS.get(sys.platform, ()):
         cand = Path(d).expanduser() / ("ollama.exe" if sys.platform == "win32" else "ollama")
         if cand.exists():
@@ -210,7 +210,7 @@ async def pull(model, on_progress=None):
                         return True, None
         if await is_running():
             return True, None
-        # 句末不加句号：pipeline_engine 把它拼进「翻译模型没下成：…。…」
+        # 句末不加句号：pipeline_engine 把它拼进「翻译模型下载失败」那段话的「技术细节：…」
         return False, L("下载没有收到完成信号，Ollama 已经连不上",
                         "The download ended without a completion signal, and Ollama is no "
                         "longer reachable")

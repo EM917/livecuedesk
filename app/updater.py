@@ -46,7 +46,7 @@ QUIET_NOTICE_SEC = 6 * 3600
 # 地址，握手 HTTP 400；7.0.1（2026-09-10，上游 PR #377）做了编码，连上并收到评论。
 TIKTOKLIVE_MIN = (7, 0, 1)
 TIKTOKLIVE_SPEC = "TikTokLive>=7.0.1,<8"
-# 评论连接被拒时找补丁版本的冷却：pip 要去问 PyPI，拒绝又往往连着来
+# 弹幕连接被拒时找补丁版本的冷却：pip 要去问 PyPI，拒绝又往往连着来
 TIKTOKLIVE_FRESHEN_COOLDOWN_SEC = 6 * 3600
 # 更新检查失败（断网、PyPI 不通、pip 出错）后多久可以再试：失败不进六小时冷却，
 # 否则网络一分钟后就恢复了，修复版本却要再等六小时才拿得到
@@ -180,7 +180,7 @@ MLX_RETRY_TIMEOUT_SEC = 1800
 PIP_ABORT_POLL_SEC = 2.0
 PIP_ABORTED = "aborted"
 PIP_SKIPPED = "skipped"
-# 点「一键更新」时 pip 锁被占着，先等这么久：后台的 mlx-whisper 安装每 PIP_ABORT_POLL_SEC
+# 点「更新」时 pip 锁被占着，先等这么久：后台的 mlx-whisper 安装每 PIP_ABORT_POLL_SEC
 # 秒看一次有没有在更新，看到就自己撤。等不到的（yt-dlp 保鲜这类不会撤的）这次就不更新
 UPDATE_LOCK_WAIT_SEC = 2 * PIP_ABORT_POLL_SEC + 1
 MLX_READY_TEXT = L("GPU 加速已安装，下播后重新打开程序生效\n"
@@ -401,7 +401,7 @@ def _log_label(path):
 # PowerShell 的写法在那里跑不了。
 
 def _on_windows():
-    """按 os.name 判断，和 selfcheck._pip_command 一致。测试换替身用。"""
+    """按 os.name 判断，和 selfcheck._pip_line 一致。测试换替身用。"""
     return os.name == "nt"
 
 
@@ -424,7 +424,7 @@ def _git_steps(tag):
 def powershell_command(path, discard=False, pip=False, python=None, tag=None):
     """Windows 上的手动更新命令。每一步写成 `if ($?) { … }`：上一步成功才跑，和 && 一样遇错即停，
     Windows PowerShell 5.1 和 PowerShell 7 都认。cd 是 PowerShell 里 Set-Location 的内置别名；
-    以带引号的路径开头的一句会被当成字符串表达式，跑程序前面要加 &（同 selfcheck._pip_command）。"""
+    以带引号的路径开头的一句会被当成字符串表达式，跑程序前面要加 &（同 selfcheck._pip_line）。"""
     steps = ["git checkout -- ."] if discard else []
     steps += _git_steps(tag)
     if pip:
@@ -1043,7 +1043,7 @@ class Updater:
         return False
 
     async def freshen_tiktoklive(self, reason="comment-rejected", announce=None):
-        """评论连接被服务端拒绝时，看 TikTokLive 有没有补丁版本，有就升。
+        """弹幕连接被服务端拒绝时，看 TikTokLive 有没有补丁版本，有就升。
 
         和「解析连续失败就升 yt-dlp」是同一个思路：对接的接口一变，修复通常先出现
         在上游的补丁版本里（2026-09-10 的 7.0.1 就是），而老安装从来不会自己去拿。
@@ -1085,7 +1085,7 @@ class Updater:
             return {"outcome": "cooldown", "before": before}
         if now - self._tiktoklive_freshen_failed_at < TIKTOKLIVE_FRESHEN_RETRY_SEC:
             return {"outcome": "recently-failed", "before": before}
-        # 在监听或一键更新进行中不升（专家审查 I5；用户 D6）。评论被拒多半就发生在直播中：这次只说明、不查，
+        # 在监听或一键更新进行中不升（专家审查 I5；用户 D6）。弹幕连接被拒多半就发生在直播中：这次只说明、不查，
         # 不记冷却
         if self._busy_for_background_pip():
             print("[信息] 正在监听或一键更新，弹幕组件 TikTokLive 的更新检查这次跳过（{}）".format(reason))
@@ -1187,7 +1187,7 @@ class Updater:
         # 界面上弹出来。连续发几个 patch 的日子（真实发生过：一天 12 个 release，
         # 全部来自实盘暴露的问题），不降噪就是把用户轰一遍。
         #
-        # 规则：短时间内已经提示过就只静默刷新版本信息，让「一键更新」按钮
+        # 规则：短时间内已经提示过就只静默刷新版本信息，让「更新」按钮
         # 保持可用，但不再弹醒目提示。手动点「检查更新」永远给回应——
         # 那是用户主动问的。
         quiet = False
@@ -1273,7 +1273,7 @@ class Updater:
                                        重启前留下「重启后接着监听」的记号；commits 一并记进记号（I6：
                                        事后看得出这次重启是从哪个提交换到哪个）。返回是否留了。"""
         if self.latest is None or self._applying:
-            return   # 重复点击「一键更新」不能并发跑两次 git/pip
+            return   # 重复点击「更新」不能并发跑两次 git/pip
         self._applying = True
         try:
             await self._apply_inner(live=live, pause=pause, resume=resume,

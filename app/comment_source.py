@@ -309,7 +309,7 @@ def event_to_item(ev):
 
 
 def session_cookies(cookies_browser):
-    """借用浏览器登录态取 (sessionid, tt-target-idc)；任何异常/无结果返回 (None, None)。
+    """借用浏览器登录取 (sessionid, tt-target-idc)；任何异常/无结果返回 (None, None)。
 
     阻塞 IO（起子进程读浏览器 cookie 数据库）——调用方必须放到
     run_in_executor 里跑，不能在事件循环里直接 await 这个同步函数。
@@ -397,7 +397,7 @@ class CommentSource:
         """on_items: async fn(items: list[dict])。
         on_state: async fn(state: str, detail: str)。detail 是审计里记的那句（中文）；回调还收 ui、tone
         的话，另给面板上显示的字（第一行主行，换行后是详情）和圆点颜色（""＝灰、"warn"＝黄，None＝照状态画）。
-        cookies_browser: 借用浏览器登录态时试哪个/哪些浏览器，语义同
+        cookies_browser: 借用浏览器登录时试哪个/哪些浏览器，语义同
         resolver.py 的同名参数（"auto"/"none"/具体浏览器名）。
         """
         self._on_items = on_items
@@ -702,7 +702,7 @@ class CommentSource:
     COOKIE_READ_TIMEOUT_SEC = 20.0   # 与 resolver.BROWSER_ATTEMPT_TIMEOUT 同量级
 
     async def _fetch_session_cookies(self):
-        """读浏览器登录态要有上限：macOS 上 Chrome 的 cookie 库受钥匙串保护，
+        """读浏览器登录要有上限：macOS 上 Chrome 的 cookie 库受钥匙串保护，
         授权对话框弹在别处没人点，线程会一直等下去，监督协程跟着卡死在这里、
         面板永远「未连接」。超时按「没拿到」处理，走需要登录的提示。"""
         loop = asyncio.get_running_loop()

@@ -954,7 +954,7 @@ async def _resolve_via_api(url, cookies_browser="auto"):
                         print("[信息] 接口曾拒绝匿名请求（代码 4003110）："
                               "已借用 {} 的 TikTok 登录状态取到流地址".format(browser))
                         return picked, False
-                # 走到这里：借了浏览器登录态也没能绕过，统一在函数末尾抛错
+                # 走到这里：借了浏览器登录也没能绕过，统一在函数末尾抛错
             else:
                 data = (info or {}).get("data") or {}
                 if data.get("status") is not None and data["status"] != LIVE_STATUS:

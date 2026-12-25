@@ -122,7 +122,7 @@ DENOISE_MIN_BYTES = 100_000   # 完整模型约 300 KB；明显小于此值 = �
 _TRANSCRIBE_LOCK = threading.Lock()
 
 # 桌面点的「重译」排队时（_retranslate_serial 在自己的任务里设，retranslate() 读）：证据音频在入队时已经
-# 存过；按钮的「重译中…」发没发过、终态（ok / failed）发没发过、retranslate() 有没有接手记审计（owned）记在
+# 存过；按钮的「重译中」发没发过、终态（ok / failed）发没发过、retranslate() 有没有接手记审计（owned）记在
 # 这里，被取消或出错时据此决定要不要把按钮撤回来、要不要替它记一条 cancelled。
 # 用 ContextVar 而不是给 retranslate() 加参数：手机那条路（viewer_share）和测试替身都按原来的签名调它
 _RETRANSLATE_TRACK = contextvars.ContextVar("tlt_retranslate_track", default=None)
@@ -572,7 +572,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self.comment_source.on_provision = lambda: (
             self.updater.ensure_tiktoklive("comments")
             if getattr(self, "updater", None) is not None else None)
-        # 评论连接被服务端拒绝时找组件的补丁版本（和解析失败时升 yt-dlp 同一个思路）
+        # 弹幕连接被服务端拒绝时找组件的补丁版本（和解析失败时升 yt-dlp 同一个思路）
         self.comment_source.on_stale = lambda reason, announce=None: (
             self.updater.freshen_tiktoklive(reason, announce=announce)
             if getattr(self, "updater", None) is not None else None)
@@ -2200,7 +2200,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         没人看的日志里说了一句。自检把这类问题变成界面上的红条。"""
         from .selfcheck import run_all
         # 记下这次自检看到的弹幕组件版本：之后组件被自动升级（被拒时找到了补丁），
-        # 评论流重新连上时对得上号就知道要不要重查，免得「观众弹幕」一行停在旧版本
+        # 弹幕重新连上时对得上号就知道要不要重查，免得「观众弹幕」一行停在旧版本
         self._selfcheck_tiktoklive = _tiktoklive_version()
         asr_state = self._asr_check_state()
         try:
@@ -2900,7 +2900,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     def _open_fda(self, kind):
         """「完全磁盘访问权限」那几步旁边的按钮（持续提示和自检「浏览器登录」那一行上，web/app.js fdaButton）：
-        open_fda_settings 打开那一页，reveal_python 在访达里选中解释器，reveal_terminal 在访达里选中「终端」。
+        open_fda_settings 打开那一页，reveal_python 在访达中显示解释器，reveal_terminal 在访达中显示「终端」。
 
         2026-10-29 用户照着黄条的文字做不下来，是我们替他执行了这两条 open，他拖进去才成功。页面只发类型，不读别的
         字段：argv 写死在 browser_login.fda_open_argvs，只打开系统界面，程序绝不自己改系统设置。放后台跑、立刻返回
@@ -5750,7 +5750,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 # 终端里 print 过一遍，但窗口应用的用户看不到终端
                 "note": getattr(self.args, "translator_note", None),
                 # 选了本地引擎、模型还没下好、先用着别的引擎时，在等哪个引擎的模型（引擎名，如 hymt2-7b）；
-                # 没在等是 None。页面据此把摘要前缀写成「等模型」而不是「备用引擎」（只在这一份里，
+                # 没在等是 None。页面据此把摘要写成「{引擎} · 本地模型未下载」而不是「备用引擎 · {引擎}」（只在这一份里，
                 # 手机同看页和浮窗收不到引擎信息：engine 不在 viewer.ALLOW 里（默认拒绝），浮窗只转发 FLOAT_TYPES）
                 "pending_engine": getattr(self, "_engine_pending", None),
                 "keys": {env: mask_key(os.environ.get(env) or stored.get(env, ""))
@@ -6288,12 +6288,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     @staticmethod
     def _engine_rejected_text(label, name, status, model):
         """远程引擎回 401/403/404 时的 (主行, 详情最后那行代码)。直播中和停止之后（_settle_engine_incident）共用。"""
-        code = L("返回代码 {}", "Code {}").format(status)
         from .translator import key_label
 
+        code = L("返回代码 {}", "Code {}").format(status)
         if status != 404:
-            main = L("翻译引擎：{} 密钥未被接受", "Translation Engine: {} API key not accepted")
             label = key_label(name)
+            main = L("翻译引擎：{} 密钥未被接受", "Translation Engine: {} API key not accepted")
         elif name == "deepl":            # DeepL 没有模型可说
             main = L("翻译引擎：{} 不可用", "Translation Engine: {} unavailable")
         else:
@@ -6615,8 +6615,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     def _retranslate_will_run(self, seq):
         """这一条排上队之后会去调强模型吗（原文还在、还不是强模型译的）。是的话入队时就发 pending：
-        排在后面的那一条按钮也显示「重译中…」，不会被当成没点上。不会的（找不到原文、已经重译过）
-        不发——retranslate() 自己回话，不能先亮「重译中…」再等别人来撤。"""
+        排在后面的那一条按钮也显示「重译中」，不会被当成没点上。不会的（找不到原文、已经重译过）
+        不发——retranslate() 自己回话，不能先亮「重译中」再等别人来撤。"""
         recent = getattr(self, "_recent", None)
         quality = getattr(self, "_quality", None) or {}
         return recent is not None and seq in recent and quality.get(seq, 0) < QUALITY_STRONG
@@ -6666,7 +6666,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
         被取消（停止、换主播、下播收尾，都走 _cancel_retranslates）时补发一条
         comment_redo(redo_state=cancelled) 再往外抛。comments 那边被取消时只记一条 cancelled 审计就抛出来，
-        不发终态；不补的话，页面上那条弹幕的按钮一直灰着停在「重译中…」，点不了第二次，要等页面重连或刷新
+        不发终态；不补的话，页面上那条弹幕的按钮一直灰着停在「重译中」，点不了第二次，要等页面重连或刷新
         才恢复——换主播之后旧弹幕还留在屏幕上，看得见（b5-recog-input 第 1 轮审查）。web/app.js
         receiveCommentRedo 把 pending、failed 以外的取值都当成复位，按钮回到「重译」，不用改前端（同字幕
         重译的 strong_state=cancelled）。审计在 comments 那边先记好（同步），这里的广播慢也不影响它。
@@ -6688,12 +6688,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         被取消（停止、换主播，见 _cancel_retranslates）时，发过 pending 而终态还没发的，补一条
         strong_state=cancelled 把按钮撤回「重译」：桌面（web/app.js applyTranslation）和手机
         （web/viewer.js retranslateLabel）都把不认识的取值当成可点的「重译」，不用改前端。
-        服务端留存的那条字幕也跟着补上，重连回放不会停在「重译中…」。
+        服务端留存的那条字幕也跟着补上，重连回放不会停在「重译中」。
         还没开始调强模型就被取消的（排在队里，或者强模型连接还没准备好；retranslate() 还没接手记审计），
         这里替它往本场审计（audit：入队时登记到的那一场）记一条 translation_strong(error=cancelled,
         queued=true)——中控点过「重译」这件事在审计里有痕迹，和已经在等强模型时被取消的那条分得开。
         出了别的异常（准备强模型、拼提示、发译文时抛的）：发过 pending 而终态还没发的，补一条
-        strong_state=failed，按钮恢复成可点；不补的话按钮和服务端留存的那条字幕一直停在「重译中…」。"""
+        strong_state=failed，按钮恢复成可点；不补的话按钮和服务端留存的那条字幕一直停在「重译中」。"""
         track = {"pending": False, "settled": False, "owned": False}
         token = _RETRANSLATE_TRACK.set(track)    # retranslate() 读它；finally 里复原，不漏给调用方
         try:
@@ -6773,7 +6773,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     async def _cancel_retranslates(self, sess):
         """这一场桌面点的「重译」（字幕和弹幕）还在排队或在等强模型：关审计之前先取消，等它们把 cancelled 记进
-        这一场的审计、撤掉按钮的「重译中…」、放掉 _strong_inflight 和强模型连接（最多等 RETRANSLATE_CANCEL_WAIT_SEC）。
+        这一场的审计、撤掉按钮的「重译中」、放掉 _strong_inflight 和强模型连接（最多等 RETRANSLATE_CANCEL_WAIT_SEC）。
         以前它们在停止之后接着跑，结果写进已经关掉的审计（静默丢掉，专家审查 B6）。只认这一场自己的 sess。
         撤按钮：字幕重译由 _retranslate_serial 补发 strong_state=cancelled；弹幕重译被取消时 app/comments.py
         _retranslate 先记一条 comment_redo(why=cancelled) 再往外抛（名额还回去，不再广播新译文），外面那层
@@ -6914,7 +6914,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 await self._note_refusal(strong, seq, refusal[1], retranslate=trigger)
             # 「这一条有没有译文」到这里才看。以前在开头看一次：等强模型的这段时间里快译刚好上了屏、强模型
             # 又没出译文时，走的是下面「连快译都还没有」那一支，_publish_translation 因为已有可用译文直接返回、
-            # 不发 strong_state，按钮一直停在「重译中…」，提示还说这一条仍然没有译文。从这里到发出终态
+            # 不发 strong_state，按钮一直停在「重译中」，提示还说这一条仍然没有译文。从这里到发出终态
             # 之间没有 await，看到的就是发出去那一刻的样子
             had = self._quality.get(seq, 0) > 0
             if had:

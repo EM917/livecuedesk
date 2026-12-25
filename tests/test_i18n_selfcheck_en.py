@@ -986,12 +986,6 @@ def test_the_browser_login_row_picks_one_state(observed, zh, en, zh_more, en_mor
     assert "more_label" not in row
 
 
-@pytest.mark.parametrize("scenario", sorted(SCENARIOS))
-def test_every_row_has_a_state(scenario, monkeypatch, tmp_path):
-    """漏写 state 时页面会把整句 detail 露到主行。"""
-    assert not [str(r["detail"]) for r in _rows(scenario, monkeypatch, tmp_path) if not r.get("state")]
-
-
 _KEEP_ZH = "。连接恢复前，字幕显示原文，违禁词报警不受影响。"
 _KEEP_EN = ". Until it connects, captions show the original text. Banned-term alerts still work."
 
@@ -1033,6 +1027,12 @@ def test_the_openai_row_uses_the_name_on_screen(monkeypatch, key, status, detail
     assert str(row["detail"]) == detail
     assert row["more"].split("\n") == zh_more
     assert _english(row)["more"].split("\n") == en_more
+
+
+@pytest.mark.parametrize("scenario", sorted(SCENARIOS))
+def test_every_row_has_a_state(scenario, monkeypatch, tmp_path):
+    """漏写 state 时页面会把整句 detail 露到主行。"""
+    assert not [str(r["detail"]) for r in _rows(scenario, monkeypatch, tmp_path) if not r.get("state")]
 
 
 def test_final_wording_of_rows_the_scenarios_do_not_make(monkeypatch, tmp_path):

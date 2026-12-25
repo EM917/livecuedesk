@@ -1069,7 +1069,7 @@ def main():
         missing, said = [], []       # said：同一件事打到终端的原句
         from app.ffmpeg_bin import find_ffmpeg
         if find_ffmpeg() is None:
-            missing.append(L("音频组件 ffmpeg 未安装。", "Audio (ffmpeg) isn’t installed."))
+            missing.append(L("音频组件未安装。", "Audio isn’t installed."))
             said.append(dialog_log.FFMPEG_MISSING)
         try:
             import faster_whisper  # noqa: F401

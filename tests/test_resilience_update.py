@@ -1776,7 +1776,7 @@ MAIN_DIALOGS = [
      "Required components are missing\n\nLiveCueDesk can’t start.\n"
      "Check your network, then reopen the app to continue."),
     ("缺少必要组件\n\n", "Required components are missing\n\n"),
-    ("音频组件 ffmpeg 未安装。", "Audio (ffmpeg) isn’t installed."),
+    ("音频组件未安装。", "Audio isn’t installed."),
     ("语音识别组件未安装。", "The speech recognition component isn’t installed."),
     ("重新打开后将自动安装。", "Reopen the app to install them."),
     ("无法启动，端口不可用\n\n无法使用端口 {}–{}。\n退出占用这些端口的程序，再重新打开。",

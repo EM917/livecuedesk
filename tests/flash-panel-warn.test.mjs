@@ -15,12 +15,12 @@ const CODE = SRC.slice(SRC.indexOf("/* WARN END */"));
 const state = { lang: "zh" };
 const apCore = between("  const apParse = ", "  const recurringFp = ");
 const run = { S: { modalNoted: true }, asks: new Map() };   // 弹窗还开着没有、正在等批准的几件
-const { warnView, warnNotice, coldWhy, askView, apLabel, toEn, pl, CJK } = new Function("state", "S", "asks", `${CATALOG}
+const { warnView, warnNotice, coldWhy, askView, apLabel, gwShow, toEn, pl, CJK } = new Function("state", "S", "asks", `${CATALOG}
   const toEn = makeToEn(EN_TEXT, EN_PAT), curLang = () => state.lang, disp = s => (state.lang === 'en' ? toEn(s) : s), zhEn = (a, b) => (state.lang === 'en' ? b : a);
   const apParse = ${apCore}  function apDesc(fp) {${between("  function apDesc(fp) {", "\n  }\n")}\n  }
   ${ASK}
   ${WARN}
-  return { warnView, warnNotice, coldWhy, askView, apLabel, toEn, pl, CJK };`)(state, run.S, run.asks);
+  return { warnView, warnNotice, coldWhy, askView, apLabel, gwShow, toEn, pl, CJK };`)(state, run.S, run.asks);
 const inLang = (lang, fn) => { state.lang = lang; try { return fn(); } finally { state.lang = "zh"; } };
 const view = (raw, live = false) => inLang("zh", () => warnView(raw, live));
 const viewEn = (raw, live = false) => inLang("en", () => warnView(raw, live));
@@ -266,6 +266,7 @@ const NUM = { allRounds: 999, perRound: 5, countdownSec: 10, durationMin: 10, in
 const SET = "总库存 999 · 每轮 5 · 倒计时 10 秒 · 时长 10 分钟 · 轮间 30 秒", SET_EN = "All rounds 999 · Per round 5 · Countdown 10 sec · Duration 10 min · Between rounds 30 sec";
 const FP = { set: JSON.stringify({ kind: "recurring-setup", ...NUM }), cold: JSON.stringify({ kind: "cold-start", ...NUM, pre: 1 }), ready: JSON.stringify({ kind: "auto-start-ready" }),
   gw: JSON.stringify({ kind: "giveaway-publish", key: "k", name: "Cup · (A)", winners: 2, mins: 5 }), gw0: JSON.stringify({ kind: "giveaway-publish", key: "k", name: "Cup", winners: null, mins: 5 }),
+  gwNo: JSON.stringify({ kind: "giveaway-publish", key: "k", name: "(没有名字 123)", winners: 2, mins: 5 }),
   dlg: JSON.stringify({ head: "Start this sale", body: "Start this sale now", btns: ["OK", "Cancel"] }), dlg0: JSON.stringify({ head: "", body: "", btns: [] }) };
 const ask = (fp, detail, title = "Cup") => { const o = JSON.parse(fp); return { fp, detail, title, kind: o.kind || "dialog", desc: "原来的描述" }; };
 const COLD = (a, b, m, N) => `给打了勾、带 ⚡、没设轮次的商品设闪购,现在看到 ${a} 个${b ? `,还有 ${b} 个没看清有没有 ⚡,有的也会设` : ""}。数字:${SET}。库存不够就按库存填;价格用窗口里带好的,闪购不核价。开播后自动点 Start${m ? `,已经设好的 ${m} 个也会点` : ""},弹出的确认框没批准过会先问你。${N ? `最前面 ${N} 个和` : ""}没打勾的不碰。不批准的话「没设轮次的也设上」会关掉,停了的闪购照常续开`;
@@ -287,6 +288,8 @@ test("问题框：每一种的问题、必须看到的内容、小字、详情�
       ["Auto-publish giveaway?", ["Cup · (A) · 2 winners · 5 min · 3 left"], ["Can’t be canceled. Publishes one after another"], ["Comment keyword: hola", "While ticked, the remaining ones publish one after another.", "Viewers see it as soon as it’s published."]]],
     [ask(FP.gw0, `Cup · 中奖人数还没读到(发之前会再问) · 时长 5 分钟${GW_END}`, null), ["自动发布 Giveaway?", ["Cup · 中奖人数未读取 · 5 分钟"], ["发布后不可取消,连续发布"], ["勾选期间会连续发布剩余份数。", "发布后观众立即可见。", "发布前会再次询问中奖人数。"]],
       ["Auto-publish giveaway?", ["Cup · Winners not read yet · 5 min"], ["Can’t be canceled. Publishes one after another"], ["While ticked, the remaining ones publish one after another.", "Viewers see it as soon as it’s published.", "You’ll be asked again about winners before publishing."]]],
+    [ask(FP.gwNo, `(没有名字 123)(评论口令:hola) · 2 个中奖 · 时长 5 分钟 · 还剩 3 份${GW_END}`, null), ["自动发布 Giveaway?", ["(未命名 123) · 2 人中奖 · 5 分钟 · 剩余 3 份"], ["发布后不可取消,连续发布"], ["评论口令:hola", "勾选期间会连续发布剩余份数。", "发布后观众立即可见。"]],   // 读不到名字的:和列表、「下一场」同一个叫法
+      ["Auto-publish giveaway?", ["(Untitled 123) · 2 winners · 5 min · 3 left"], ["Can’t be canceled. Publishes one after another"], ["Comment keyword: hola", "While ticked, the remaining ones publish one after another.", "Viewers see it as soon as it’s published."]]],
     [ask(FP.dlg, "以前的批准失效了。再批准一次,就会自动点 Start 和「OK」,闪购马上开始(Cup (red))"), ["批准已失效,重新批准?", ["「Start this sale」 · Cup (red)"], ["批准后闪购立即开始"], ["批准后会自动点 Start 和「OK」。"]],
       ["Approval expired. Approve again?", ["“Start this sale” · Cup (red)"], ["The flash sale starts right after you approve"], ["Start and OK are then clicked automatically."]]],
     [ask(FP.dlg, "要点「OK」:Start this sale now? Price 5"), ["点击弹窗的「OK」?", ["Start this sale now? Price 5"], [], ["弹窗按钮:OK / Cancel"]], ["Click “OK” in this pop-up?", ["Start this sale now? Price 5"], [], ["Buttons: OK / Cancel"]]],
@@ -342,6 +345,7 @@ test("批准卡里的每一项：名称、数值、只在详情里写的，中�
     [{ fp: FP.cold }, ["自动设置轮次", SET, []], ["Set Rounds Automatically", SET_EN, []]], [{ fp: FP.ready }, ["自动开始", "已就绪的闪购", []], ["Auto-Start", "Ready flash sales", []]],
     [{ fp: FP.gw }, ["自动发布 Giveaway", "Cup · (A) · 2 人中奖 · 5 分钟", []], ["Auto-Publish Giveaways", "Cup · (A) · 2 winners · 5 min", []]],
     [{ fp: FP.gw0 }, ["自动发布 Giveaway", "Cup · 5 分钟", ["中奖人数未读取,发布前会再次询问。"]], ["Auto-Publish Giveaways", "Cup · 5 min", ["Winners not read yet. You’ll be asked again before publishing."]]],
+    [{ fp: FP.gwNo }, ["自动发布 Giveaway", "(未命名 123) · 2 人中奖 · 5 分钟", []], ["Auto-Publish Giveaways", "(Untitled 123) · 2 winners · 5 min", []]],
     [{ fp: FP.dlg }, ["页面弹窗", "「Start this sale」", ["弹窗按钮:OK / Cancel"]], ["Page Pop-Up", "“Start this sale”", ["Buttons: OK / Cancel"]]],
     [{ fp: FP.dlg0 }, ["页面弹窗", "「无标题」", []], ["Page Pop-Up", "“Untitled”", []]],
     [{ fp: JSON.stringify({ kind: "new-kind" }), desc: "内部描述" }, ["其他操作", "内部描述", []], ["Other Action", "内部描述", []]],
@@ -399,7 +403,7 @@ function panel(S = {}) {
   const api = new Function("ui", "S", "document", "state", "warnView", "toEn", "pl", "env", `const zhEn = (a, b) => (state.lang === 'en' ? b : a), disp = s => (state.lang === 'en' ? toEn(s) : s);
     const askView = a => env.ask(a), cutShow = () => env.cut, pastCutoff = () => env.past, topN = () => env.top, renderPanel = () => { env.painted++; };
     ${ROWS}
-    return { paintWhy, paintClk, askEls, apEls, gwShow, dtlOpen };`)({ root, $: s => els[s] }, env.S, { createElement: t => new El(t) }, state, warnView, toEn, pl, env);
+    return { paintWhy, paintClk, askEls, apEls, dtlOpen };`)({ root, $: s => els[s] }, env.S, { createElement: t => new El(t) }, state, warnView, toEn, pl, env);
   return { ...api, env, root, why: els["#why"], clk: els["#clk"] };
 }
 const HID = n => `页面在后台已 ${n} 秒;把它单独放一个窗口,别被挡住`;
@@ -496,15 +500,15 @@ test("面板上的截止时间：今天 / 次日（6 点前）/ 月-日；日志
 
 // ── Giveaway 状态行 ──
 function giveaway(G, S = {}) {
-  const p = panel(), els = Object.fromEntries(["#gwOn", "#gwRead", "#gwSt", "#gwNow"].map(k => [k, new El("div")]));
+  const els = Object.fromEntries(["#gwOn", "#gwRead", "#gwSt", "#gwNow"].map(k => [k, new El("div")]));
   for (const e of Object.values(els)) e.classList = { on: {}, toggle(k, v) { this.on[k] = v; } };
   const body = between("  function renderGiveaway() {\n", "    const tbl = ui.$('#gwTbl');");
   const g = { on: true, now: null, list: [], keys: new Set(), failures: 0, retryAt: 0, coolSince: 0, lockUntil: 0, published: 0, refused: [], ...G };
   new Function("S", "ui", "document", "zhEn", "pl", "mkEl", "gwShow", "gwFirst", "gwRefused", "short", "pad", body)({ running: true, busy: false, ...S, gw: g }, { $: k => els[k] }, {}, (a, b) => (state.lang === "en" ? b : a), pl,
-    (t, c, kids = []) => { const e = new El(t); e.className = c; e.append(...kids); return e; }, p.gwShow, (l, f) => l.find(f), k => g.refused.includes(k), s => (s.length > 30 ? s.slice(0, 30) + "…" : s), n => String(n).padStart(2, "0"));
+    (t, c, kids = []) => { const e = new El(t); e.className = c; e.append(...kids); return e; }, gwShow, (l, f) => l.find(f), k => g.refused.includes(k), s => (s.length > 30 ? s.slice(0, 30) + "…" : s), n => String(n).padStart(2, "0"));
   return [els["#gwSt"].kids.map(k => k.textContent).join(" "), els["#gwNow"].kids.map(k => k.textContent), els["#gwSt"].classList.on.bad, els["#gwSt"].all("c-stop").length];
 }
-test("Giveaway 状态行：当前这场 · 自动发布的一个状态，发不出去的排在「下一场」前面，没选中的进详情；中英逐字〔改坏：把「下一场」挪到最前〕", () => {
+test("Giveaway 状态行：当前这场 · 自动发布的一个状态，发不出去的排在「下一场」前面，没选中的进详情；中英逐字〔改坏：把「下一场」挪到最前；去掉 add(emptied, …)〕", () => {
   const A = { key: "a", name: "Cup", count: 2 }, B = { key: "b", name: "Hat", count: 1, invalid: true }, keys = new Set(["a"]), soon = Date.now() + 4500;
   const rows = [
     [[{ list: [A], keys }], ["当前无 Giveaway · 下一场 Cup x2", [], false, 0], ["None live · Next Cup x2", [], false, 0]],
@@ -518,10 +522,14 @@ test("Giveaway 状态行：当前这场 · 自动发布的一个状态，发不�
     [[{ list: [A] }, { running: false }], ["当前无 Giveaway · 未勾选下一场", ["点「开始」后才会自动发布。"], false, 0], ["None live · No next giveaway ticked", ["Auto-publish begins after you click Start."], false, 0]],
     [[{ list: [A], keys }, { running: false }], ["当前无 Giveaway · 自动发布未运行", ["点「开始」后才会自动发布。"], false, 0], ["None live · Auto-publish not running", ["Auto-publish begins after you click Start."], false, 0]],
     [[{ list: [A], keys: new Set(["gone"]), lockUntil: soon }], ["当前无 Giveaway · 已全部发布", ["刚点过 Start,5 秒后可再次发布。"], false, 0], ["None live · All published", ["Start was just clicked. Next publish available in 5 seconds."], false, 0]],
+    [[{ keys: new Set(["gone"]), published: 2 }], ["当前无 Giveaway · 已全部发布", ["列表未读取", "本次已发布 2 场。"], false, 0], ["None live · All published", ["List not read", "2 published this run."], false, 0]],   // 列表里只有勾选的那些,发完自己扣空了:不是没读过
+    [[{ keys: new Set(["gone"]), published: 1, now: { busy: true, left: 201 } }], ["进行中 3:21 · 已全部发布", ["列表未读取", "本次已发布 1 场。"], false, 0], ["Live 3:21 · All published", ["List not read", "1 published this run."], false, 0]],
+    [[{ keys: new Set(["gone"]) }], ["当前无 Giveaway · 列表未读取", ["已全部发布"], false, 0], ["None live · List not read", ["All published"], false, 0]],   // 这次一场都没发过:照旧先说没读到列表
+    [[{ keys: new Set(["gone"]), published: 2 }, { running: false }], ["当前无 Giveaway · 列表未读取", ["点「开始」后才会自动发布。", "本次已发布 2 场。"], false, 0], ["None live · List not read", ["Auto-publish begins after you click Start.", "2 published this run."], false, 0]],
     [[{ list: [{ key: "a", name: "(没有名字 123)", count: 1 }], keys }], ["当前无 Giveaway · 下一场 (未命名 123)", [], false, 0], ["None live · Next (Untitled 123)", [], false, 0]],
   ];
   for (const [args, zh, en] of rows) { assert.deepEqual(giveaway(...args), zh); assert.deepEqual(inLang("en", () => giveaway(...args)), en); }
-  assert.equal(panel().gwShow("我的(没有名字 1)杯子"), "我的(没有名字 1)杯子", "页面上真的名字不换");
+  assert.equal(gwShow("我的(没有名字 1)杯子"), "我的(没有名字 1)杯子", "页面上真的名字不换");
 });
 
 // ── 续开设置：自动设置轮次的状态行、截止时间 ──

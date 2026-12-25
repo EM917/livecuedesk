@@ -225,6 +225,14 @@ test("商品名两行写全，不省略〔改坏：#tbl td.t 改回 nowrap〕", 
   assert.equal(t.overflow, "visible");
 });
 
+test("Giveaway 状态行：名字放不下就在原行省略，不折到第二行，前面几段不被挤窄〔改坏：#gwSt 改回 flex-wrap:wrap〕", () => {
+  const d = sel => Object.assign({}, ...rulesFor(sel).map(r => decls(r.body)));
+  assert.equal(d("#gwSt")["flex-wrap"], "nowrap");
+  for (const s of ["#gwSt>.chip", "#gwSt>.muted"]) assert.equal(d(s).flex, "none", s);
+  const n = d(".gwn");
+  assert.deepEqual([n.flex, n["min-width"], n.overflow, n["text-overflow"], n["white-space"]], ["0 1 auto", "0", "hidden", "ellipsis", "nowrap"]);
+});
+
 // ── 颜色 ──
 const hex = h => { h = h.replace("#", ""); if (h.length === 3) h = [...h].map(c => c + c).join(""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
 const lum = rgb => { const c = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
@@ -681,7 +689,7 @@ test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：
 
 const FINGERPRINT = {
   renderPanel: "3dd341db391490e11fbb15b7d915a039582822ddb699bb72bc0c6d28732683e8",
-  renderGiveaway: "25f6c919edf92f439755df55f56a9d4b6c25d052800a39d18547b93acda895a3",
+  renderGiveaway: "7fc2a034a21326f92376eea800e8f9be98601aa992e64a303a1ed75d9a883a5f",
   renderApprovals: "84f2482cb4274ec462af00696980cf27131b0cc10c677c43ae72eeaf2f847dd3",
 };
 test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPanel、renderGiveaway、renderApprovals）全文指纹不变〔改坏：删掉 renderPanel 里 jos.disabled 那一行〕", () => {

@@ -106,7 +106,7 @@ Used each time a sale is set up again:
 | All rounds | 999 | 1–999 |
 | Limit per round | 5 | up to All rounds |
 | Countdown | 10 s | 10–300 s |
-| Duration | 10 min | 1–20 min |
+| Time per round | 10 min | 1–20 min |
 | Time between rounds | 30 s | 30–3600 s |
 
 All rounds is filled in as the smaller of this value and the stock the setup window shows for that variant, so 999 means "as much as the window allows". Click **Edit** to change the values, then **Use for Now** (this tab only), **Save as Default**, or the reset button. New values need a new approval before they are first used.

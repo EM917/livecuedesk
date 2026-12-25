@@ -2621,6 +2621,8 @@
     `All rounds ${o.allRounds} · Per round ${o.perRound} · Countdown ${o.countdownSec} sec · Duration ${o.durationMin} min · Between rounds ${o.intervalSec} sec`);
   const apTitle = o => { const t = o.head || String(o.body || '').slice(0, 40) || zhEn('无标题', 'Untitled'); return curLang() === 'en' ? t.split('‹商品›').join('‹product›') : t; };
   const apBtns = o => { const t = Array.isArray(o.btns) ? o.btns.filter(Boolean).join(' / ') : String(o.btns || ''); return t ? [zhEn(`弹窗按钮:${t}`, `Buttons: ${t}`)] : []; };
+  // Giveaway 读不到名字时的替代名(gwName 给的「(没有名字 编号)」,批准记录和日志还用它):只在面板上换个写法
+  const gwShow = n => String(n).replace(/^\(没有名字 (?=[^()]*(?:\)|…)$)/, zhEn('(未命名 ', '(Untitled '));
   // 批准卡里的一项 → { name 名称, value 名称下面的数值, more 只在详情的表里写的 }。
   //   x.ok 是 true(已批准)的闪购参数 / 自动设置轮次两种只写时长;还没批准的写全五个数(主播批准的就是这五个数)
   function apLabel(x) {
@@ -2628,7 +2630,7 @@
     if (k === 'recurring-setup') return L(zhEn('闪购参数', 'Flash Sale Values'), nums);
     if (k === 'cold-start') return L(zhEn('自动设置轮次', 'Set Rounds Automatically'), nums);
     if (k === 'auto-start-ready') return L(zhEn('自动开始', 'Auto-Start'), zhEn('已就绪的闪购', 'Ready flash sales'));
-    if (k === 'giveaway-publish') return L(zhEn('自动发布 Giveaway', 'Auto-Publish Giveaways'), [o.name || o.key, o.winners ? zhEn(`${o.winners} 人中奖`, `${o.winners} ${pl(o.winners, 'winner')}`) : '', o.mins != null ? zhEn(`${o.mins} 分钟`, `${o.mins} min`) : ''].filter(Boolean).join(' · '),
+    if (k === 'giveaway-publish') return L(zhEn('自动发布 Giveaway', 'Auto-Publish Giveaways'), [gwShow(o.name || o.key), o.winners ? zhEn(`${o.winners} 人中奖`, `${o.winners} ${pl(o.winners, 'winner')}`) : '', o.mins != null ? zhEn(`${o.mins} 分钟`, `${o.mins} min`) : ''].filter(Boolean).join(' · '),
       o.winners ? [] : [zhEn('中奖人数未读取,发布前会再次询问。', 'Winners not read yet. You’ll be asked again before publishing.')]);
     if (k === 'dialog') return L(zhEn('页面弹窗', 'Page Pop-Up'), zhEn(`「${apTitle(o)}」`, `“${apTitle(o)}”`), apBtns(o));
     return L(zhEn('其他操作', 'Other Action'), disp(x.desc || apDesc(x.fp)));
@@ -2667,7 +2669,7 @@
       const q = zhEn('自动发布 Giveaway?', 'Auto-publish giveaway?'), name = String(o.name || ''), w = +o.winners || 0;   // 名字从指纹里取:它里面就算有括号、「·」也分得清
       m = name && d.startsWith(name) && /^(?:\(评论口令:([\s\S]*)\))? · (?:\d+ 个中奖|中奖人数还没读到\(发之前会再问\)) · 时长 [\d.]+ 分钟(?: · 还剩 (\d+) 份)?。发出去不能取消,观众马上看到。批准后,勾着的时候会一份接一份自动发$/.exec(d.slice(name.length));
       if (!m || o.mins == null) return raw(q);
-      return view(q, [[name, w ? zhEn(`${w} 人中奖`, `${w} ${pl(w, 'winner')}`) : zhEn('中奖人数未读取', 'Winners not read yet'), zhEn(`${o.mins} 分钟`, `${o.mins} min`), m[2] ? zhEn(`剩余 ${m[2]} 份`, `${m[2]} left`) : ''].filter(Boolean).join(' · ')],
+      return view(q, [[gwShow(name), w ? zhEn(`${w} 人中奖`, `${w} ${pl(w, 'winner')}`) : zhEn('中奖人数未读取', 'Winners not read yet'), zhEn(`${o.mins} 分钟`, `${o.mins} min`), m[2] ? zhEn(`剩余 ${m[2]} 份`, `${m[2]} left`) : ''].filter(Boolean).join(' · ')],
         [zhEn('发布后不可取消,连续发布', 'Can’t be canceled. Publishes one after another')], [
           ...(m[1] ? [zhEn(`评论口令:${m[1]}`, `Comment keyword: ${m[1]}`)] : []), zhEn('勾选期间会连续发布剩余份数。', 'While ticked, the remaining ones publish one after another.'),
           zhEn('发布后观众立即可见。', 'Viewers see it as soon as it’s published.'), ...(w ? [] : [zhEn('发布前会再次询问中奖人数。', 'You’ll be asked again about winners before publishing.')])]);
@@ -8677,7 +8679,8 @@
   #coldSt{flex:1 1 0;min-width:0;white-space:normal}
   /* Giveaway 状态行:当前这场 · 自动发布的一个状态,行尾箭头点开详情。名字放不下就省略 */
   .gwrow{display:flex;align-items:center;gap:8px}
-  #gwSt{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:0 5px}
+  #gwSt{flex:1 1 0;min-width:0;display:flex;flex-wrap:nowrap;align-items:center;gap:0 5px}
+  #gwSt>.chip,#gwSt>.muted{flex:none}
   #gwSt.bad{color:var(--attn)}
   .gwn{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #gwMoreBtn,#coldMoreBtn{min-width:24px;min-height:24px;text-align:right}
@@ -9228,8 +9231,6 @@
     const body = mkEl('div', 'wd', v.more.map(t => mkEl('div', 'wl', [t])));
     return { top, dt: mkEl('div', 'dt', [dtl(`ask:${a.fp}`, v.q, body, renderPanel), body]) };
   }
-  // Giveaway 读不到名字时的替代名(gwName 给的「(没有名字 编号)」,批准记录和日志还用它):只在面板上换个写法
-  const gwShow = n => String(n).replace(/^\(没有名字 (?=[^()]*(?:\)|…)$)/, zhEn('(未命名 ', '(Untitled '));
   // 批准卡里的一项:名称一行,数值在下面次要色一行;more 只有详情的表里才写
   const apEls = (l, more) => [mkEl('span', 'an', [l.name]), ...[l.value, ...(more ? l.more : [])].filter(Boolean).map(t => mkEl('span', 'av', [t]))];
   /* ROWS END */
@@ -9390,11 +9391,13 @@
     add(run && G.coolSince && G.retryAt > now, zhEn('发布过于频繁', 'Publishing too often'), zhEn('平台提示发布过于频繁,稍后自动重试。', 'TikTok reports publishing too often. Retries automatically.'), true);
     add(run && !next && refused, zhEn('无法发布', 'Can’t publish'), zhEn('平台已拒绝所勾选的 Giveaway,几分钟后自动重试。', 'TikTok declined the ticked giveaways. Retries in a few minutes.'), true);   // 剩下的里有平台刚拒过的
     add(run && !next && !refused && ticked.length, zhEn('奖品失效', 'Prize invalid'), zhEn('所勾选 Giveaway 的奖品均已失效,勾选其他 Giveaway。', 'The prizes of all ticked giveaways are invalid. Tick other giveaways.'), true);   // 勾选的还在列表里,不是发完了
+    const done = run && G.keys.size && !next && !ticked.length, doneT = zhEn('已全部发布', 'All published'), emptied = done && !G.list.length && G.published;   // emptied:列表里的都是脚本自己发完扣掉的,不是没读过
+    add(emptied, doneT);
     add(!G.list.length, zhEn('列表未读取', 'List not read'));
     add(G.on && !G.keys.size, zhEn('未勾选下一场', 'No next giveaway ticked'));
     add(G.on && !S.running, zhEn('自动发布未运行', 'Auto-publish not running'), zhEn('点「开始」后才会自动发布。', 'Auto-publish begins after you click Start.'));
     if (run && next) segs.push({ name: nextT, t: zhEn(`下一场 ${nextT}`, `Next ${nextT}`) });
-    add(run && G.keys.size && !next && !ticked.length, zhEn('已全部发布', 'All published'));
+    add(done && !emptied, doneT);
     const lines = segs.flatMap((x, i) => (x.more ? [x.more] : i ? [x.t] : [])), sec = t => Math.ceil((t - now) / 1000);
     if (wait && now < G.lockUntil) lines.push(zhEn(`刚点过 Start,${sec(G.lockUntil)} 秒后可再次发布。`, `Start was just clicked. Next publish available in ${sec(G.lockUntil)} ${pl(sec(G.lockUntil), 'second')}.`));
     if (wait && G.retryAt > now) lines.push(zhEn(`${sec(G.retryAt)} 秒后重新检查。`, `Checks again in ${sec(G.retryAt)} ${pl(sec(G.retryAt), 'second')}.`));

@@ -29,7 +29,7 @@
 
 ```mermaid
 flowchart TD
-    URL["TikTok 直播间地址"] --> RESOLVE["解析直播流<br/>登录直播页（macOS）→ 官方接口 → 重试 → WebKit（macOS）→ yt-dlp → 借登录态 → 直播页<br/>（优先纯音频档，见「抗故障」）"]
+    URL["TikTok 直播间地址"] --> RESOLVE["解析直播流<br/>登录直播页（macOS）→ 官方接口 → 重试 → WebKit（macOS）→ yt-dlp → 借用浏览器登录 → 直播页<br/>（优先纯音频档，见「抗故障」）"]
     RESOLVE -->|"校验后的媒体地址"| FF["ffmpeg → RNNoise 人声降噪 → 16 kHz PCM"]
     FF --> VAD["能量 VAD 切段（2.5–9 秒）"]
     VAD --> AQ["音频队列<br/>上限 60 秒"]

@@ -20,6 +20,7 @@ for (const lang of ["zh", "en"]) {
     more().click();
     page.push({ type: "incident", id: "session:network", level: "error", text });
     assert.ok(hidden(page, "status-banner"));
+    say(text);                  // 持续提示已经在，同一句状态又来一遍
     page.push({ type: "incident", id: "session:network", level: "clear" });
     say(text);
     assert.equal(more().getAttribute("aria-expanded"), "true", "让给持续提示的那一回不忘");

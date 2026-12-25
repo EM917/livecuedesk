@@ -2969,6 +2969,16 @@ def test_home_captions_card_third_line_breaks_only_at_the_dot(dom, name):
 
 @needs_chrome
 @needs_mac
+@pytest.mark.parametrize("name", S_HOME.zipnote_names())
+def test_home_zip_update_details_button_stays_on_the_right(dom, name):
+    got = _mark(dom.scan(name), "top")["one"]
+    head, btn = got[".update-zip-note .ln-head"], got[".update-zip-note .dtl-btn"]
+    assert _vis(head) and _vis(btn), (head, btn)
+    assert abs(head["right"] - btn["right"]) <= 1, "「详情」没靠右 {} / {}".format(btn, head)
+
+
+@needs_chrome
+@needs_mac
 @pytest.mark.parametrize("name", S_HOME.badurl_names())
 def test_home_unrecognized_address_shows_its_hint_under_the_input(dom, name):
     """输入框里填认不出的字、点开始：输入框下面的就地提示（#room-input-error）露出、在取景框里、字不截断、没盖住开始按钮，点开始 / 输入框照样点得到。"""

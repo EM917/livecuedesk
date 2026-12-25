@@ -150,6 +150,23 @@ def dots_names():
     return ["hm-dots-" + state + _tag(w, h, lang) for state in ("ready", "waiting") for lang in ("en", "zh") for w, h in DOTS_SIZES]
 
 
+# ---- ZIP 安装的更新条 ----------------------------------------------------------------------
+def zipnote_scenarios(tmp):
+    """420 宽：「直接替换旧文件夹会丢失设置和记录」后面的「详情」放不下、换到下一行。"""
+    out = {}
+    update = {"type": "update_available", "version": "9.9.10", "can_auto": False, "url": "https://example.invalid/rel"}
+    for lang in ("en", "zh"):
+        name = "hm-zipnote" + _tag(420, 480, lang)
+        steps = [{"wait": 400}, {"clickAll": "#cond-toggle"}, {"wait": 300},
+                 {"mark": "top", "sel": [".update-zip-note .ln-head", ".update-zip-note .dtl-btn"], "all": []}]
+        out[name] = _scenario(tmp, lang, "base", name, 420, 480, steps, scan_at=2000, extra=[update])
+    return out
+
+
+def zipnote_names():
+    return ["hm-zipnote" + _tag(420, 480, lang) for lang in ("en", "zh")]
+
+
 # ---- 首页本身 ------------------------------------------------------------------------------
 
 def home_scenarios(tmp):
@@ -404,7 +421,7 @@ def connecting_names():
 
 
 def all_names():
-    return base_names() + tile_names() + row_names() + summary_names() + error_names() + details_names() + badurl_names() + offline_names() + connecting_names() + dots_names()
+    return base_names() + tile_names() + row_names() + summary_names() + error_names() + details_names() + badurl_names() + offline_names() + connecting_names() + dots_names() + zipnote_names()
 
 
 def english_names():
@@ -413,6 +430,6 @@ def english_names():
 
 def build(tmp):
     out = {}
-    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, details_scenarios, badurl_scenarios, offline_scenarios, connecting_scenarios, dots_scenarios):
+    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, details_scenarios, badurl_scenarios, offline_scenarios, connecting_scenarios, dots_scenarios, zipnote_scenarios):
         out.update(fn(tmp))
     return out

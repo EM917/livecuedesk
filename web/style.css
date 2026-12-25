@@ -591,6 +591,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 /* ZIP 安装时「下载」链接升级为主按钮 */
 .update-bar a.btn.primary { color: var(--text); text-decoration: none; }
 /* ZIP 安装的更新条：另起一行写直接替换会丢东西，怎么换点「详情」（专家审查 I2，web/app.js showZipKeepNote） */
+.update-zip-note .ln-head > .dtl-btn { margin-left: auto; }   /* 窄窗口里「详情」自己换到下一行时靠右 */
 .update-zip-note {
   flex-basis: 100%; margin: 0;
   font-size: var(--fs-footnote); line-height: 1.5; color: var(--label-2);

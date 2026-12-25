@@ -166,6 +166,7 @@ def test_a_valid_marker_resumes_the_same_room_and_remembers_the_beat(rig, capsys
     assert not crash_exit.live_marker_path().exists()
     states = [(m["state"], m.get("detail", "")) for m in server.messages if m.get("type") == "status"]
     assert states and states[-1] == ("connecting", "正在恢复监听 @brisafakeperson…")
+    assert [m for m in server.messages if m.get("type") == "status"][-1]["tone"] == "attn"        # 灯是黄的
     out = capsys.readouterr().out
     assert "崩溃后接着监听" in out and "https" not in out          # 终端行里没有地址、没有 media
     # 黄条不在这里发：_run_stream_inner 开头会清掉 session: 开头的提示，要在 _begin_session 里发

@@ -549,7 +549,11 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 .cond-head.cond-fail::before { background: var(--critical); box-shadow: none; }
 .cond-head.cond-attn::before { background: var(--attention); box-shadow: none; }
-.status-banner.ok.cond-head::before { background: var(--on); box-shadow: none; }   /* 办成了的一句（status 带 tone "ok"） */
+/* status 带 tone 时只换横幅自己这颗灯，级别、次序、总灯照旧按状态（app.js paintBannerTone） */
+.status-banner.tone-ok.cond-head::before { background: var(--on); box-shadow: none; }
+.status-banner.tone-info.cond-head::before { background: none; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.status-banner.tone-attn.cond-head::before { background: var(--attention); box-shadow: none; }
+.status-banner.tone-fail.cond-head::before { background: var(--critical); box-shadow: none; }
 .cond-title { font-weight: 600; }
 .cond-fail .cond-title { color: var(--critical); }
 .cond-attn .cond-title { color: var(--attention); }

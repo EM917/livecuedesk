@@ -1988,13 +1988,12 @@
       renderStatusBanner(detail, msg.paths);
       // 状态行里这一条的级别（今天：出错是出问题，别的都是普通）。现在多两种：断开超过 20 秒那句是出问题（红，总灯跟着红）；
       // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯、黄标题）
-      // 带 tone 的听它的（只管颜色）：主播没在播是灰，等不到开播、监听停了是红（app/server.py status）；
-      // "ok" 是普通一条、灯画绿（style.css）
-      var bannerOk = msg.tone === "ok";
-      var bannerLevel = bannerOk ? "info" : msg.tone || statusBannerLevel(state);
-      statusBanner.classList.toggle("ok", bannerOk);
+      // 级别管排在第几条和总灯，只看状态。后端给的 tone（app/server.py status）只换这一条自己那颗灯的颜色（paintBannerTone）：
+      // 主播没在播是灰灯，照旧按出错排在最前、总灯照旧红
+      var bannerLevel = statusBannerLevel(state);
       statusBanner.classList.toggle("info", bannerLevel === "info");
       statusBanner.classList.toggle("attn", bannerLevel === "attn");
+      paintBannerTone(msg.tone);
     }
     bannerCoveredBy = detail ? incidentSaying(detail) : null;
     statusBanner.classList.toggle("hidden", !detail || !!bannerCoveredBy);
@@ -2046,6 +2045,11 @@
     paintElapsed();
   }
   setInterval(paintElapsed, 1000);
+
+  // 横幅自己那颗灯：ok 绿 / info 灰 / attn 黄 / fail 红，不给就按级别画（style.css .status-banner.tone-*）
+  function paintBannerTone(tone) {
+    ["ok", "info", "attn", "fail"].forEach(function (t) { statusBanner.classList.toggle("tone-" + t, tone === t); });
+  }
 
   function statusBannerLevel(state) {
     if (state === "error") return "fail";
@@ -2389,7 +2393,7 @@
         statusBanner.classList.remove("hidden");
         statusBanner.classList.remove("info");
         statusBanner.classList.remove("attn");
-        statusBanner.classList.remove("ok");
+        paintBannerTone(null);
         syncStatusCond();
       }
     } else if (msg.translate_state === "ok") {

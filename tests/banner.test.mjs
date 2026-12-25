@@ -184,24 +184,53 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("incident-bar").textContent, W.network(4));
   });
 
-  test(lang + "：status 带 tone 时横幅那一条的灯听它的（只管颜色），下一条不带的照旧按状态定", () => {
+  test(lang + "：status 带 tone 时横幅那一条的灯听它的（只管颜色，级别和总灯照旧看状态），下一条不带的照旧按状态定", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
     const level = () => ["fail", "attn", "info"].filter((t) => page.el("status-banner").cls.includes("cond-" + t));
+    const lamp = () => ["ok", "info", "attn", "fail"].filter((t) => page.el("status-banner").cls.includes("tone-" + t));
+    const master = () => page.el("strip-mark").getAttribute("class");
     status(page, "error", W.resolving, { tone: "info" });
-    assert.deepEqual(level(), ["info"], "主播没在播：灰");
+    assert.deepEqual([level(), lamp(), master()], [["fail"], ["info"], "mark fail"], "主播没在播：灯灰，级别和总灯照旧");
     assert.equal(page.el("status-dot").className, "dot error", "状态照旧");
     status(page, "error", W.resolving);
-    assert.deepEqual(level(), ["fail"]);
+    assert.deepEqual([level(), lamp()], [["fail"], []]);
     status(page, "ended", W.resolving, { tone: "fail" });
-    assert.deepEqual(level(), ["fail"], "等不到开播、监听停了：红");
+    assert.deepEqual([level(), lamp(), master()], [["info"], ["fail"], "mark idle"], "等不到开播、监听停了：灯红，级别和总灯照旧");
     status(page, "ended", W.resolving);
-    assert.deepEqual(level(), ["info"]);
+    assert.deepEqual([level(), lamp()], [["info"], []]);
+    status(page, "connecting", W.resolving, { tone: "attn" });
+    assert.deepEqual([level(), lamp()], [["info"], ["attn"]], "意外退出后正在恢复监听：灯黄");
     status(page, "idle", W.resolving, { tone: "ok" });
-    assert.deepEqual(level(), ["info"], "办成了的一句：普通一条");
-    assert.ok(page.el("status-banner").cls.includes("ok"), "灯是绿的（样式看 .ok）");
+    assert.deepEqual([level(), lamp()], [["info"], ["ok"]], "办成了的一句：普通一条，灯绿");
     status(page, "idle", W.resolving);
-    assert.equal(page.el("status-banner").cls.includes("ok"), false);
+    assert.deepEqual([level(), lamp()], [["info"], []]);
+  });
+
+  test(lang + "：挂着一条黄提示时，灰灯的「主播未在直播」仍是第一条", () => {
+    const page = runDesktop(lang);
+    hello(page, { status: { state: "idle", detail: "" } });
+    incident(page, "engine:auto_google", "warn", W.loginShort);
+    status(page, "error", W.resolving, { tone: "info" });
+    const banner = page.el("status-banner");
+    const warn = page.el("incident-bar").children[0];
+    assert.ok(warn.cls.includes("cond-attn") && warn.cls.includes("cond-rest"), "黄的那条收在「另有 1 条」里");
+    assert.ok(banner.cls.includes("cond-first"), "收着时露的是它");
+    assert.deepEqual([banner.style.order, warn.style.order], ["1", "2"]);
+  });
+
+  test(lang + "：横幅换成「连续翻译失败」那句时，上一条 status 的灯色不留下", () => {
+    const page = runDesktop(lang);
+    hello(page, { status: { state: "live", detail: "" } });
+    status(page, "connecting", W.reconnect, { tone: "attn" });
+    const banner = page.el("status-banner");
+    assert.ok(banner.cls.includes("tone-attn"));
+    for (let i = 1; i <= 4; i++) {
+      page.push({ type: "caption", id: i, ts: 1760000000 + i, src: "hola", src_lang: "es" });
+      page.push({ type: "caption_update", id: i, translate_state: "failed" });
+    }
+    assert.equal(banner.textContent, W.transFail);
+    assert.ok(!banner.cls.includes("tone-attn") && banner.cls.includes("cond-fail"));
   });
 
   // 横幅是共用的：「连续多条字幕翻译失败」那句（trackTranslateHealth）会整段换掉横幅里的字。翻译恢复、那句收起之后，
@@ -489,8 +518,13 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样式：办成了的一句（.ok）灯是绿的", () => {
-  assert.match(style, /\.status-banner\.ok\.cond-head::before \{ background: var\(--on\)/);
+test("样式：status 带 tone 时横幅的灯——绿、灰（空心）、黄、红", () => {
+  const fill = (v) => new RegExp("\\{ background: var\\(--" + v + "\\); box-shadow: none; \\}");
+  const rule = (t) => style.split("\n").find((l) => l.startsWith(".status-banner.tone-" + t + ".cond-head::before "));
+  assert.match(rule("ok"), fill("on"));
+  assert.match(rule("info"), /\{ background: none; box-shadow: inset 0 0 0 1\.5px var\(--text-2\); \}/);
+  assert.match(rule("attn"), fill("attention"));
+  assert.match(rule("fail"), fill("critical"));
 });
 
 test("样式：横幅和提示里的「详情」不把那一行撑高；路径行在横幅里有上下空；ZIP 说明独占一行", () => {

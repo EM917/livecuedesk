@@ -209,8 +209,8 @@ def test_empty_word_list_warns_the_operator(monkeypatch, tmp_path):
         await p._end_session()
 
     run(scenario())
-    notices = [m for m in server.of_type("notice") if "词表为空" in m.get("text", "")]
-    assert notices
+    assert "违禁词表无可用词条，不会报警\n编辑 banned_terms.txt 后重新开始。" in [
+        m.get("text", "") for m in server.of_type("notice")]
 
 
 def test_detector_state_reset_between_rooms(monkeypatch, tmp_path):

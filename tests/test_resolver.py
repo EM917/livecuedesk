@@ -1,9 +1,11 @@
 """resolver：错误归类（kind + 中文话术）、媒体地址安检（SSRF 防线）、页面挖流。"""
 import asyncio
+import sys
+import types
 
 import pytest
 
-from app import i18n
+from app import i18n, resolver
 from app.resolver import (
     ResolveError,
     _check_media_url,
@@ -106,6 +108,67 @@ def test_each_kind_of_lookup_error_on_screen_is_pinned_word_for_word(kind):
         zh, english = zh + "\n技术细节：" + err, english + "\nDetails: " + err
     shown = _ytdlp_ui(kind, err)
     assert i18n.text(shown, i18n.ZH) == zh and i18n.text(shown, i18n.EN) == english
+
+
+def _both(text):
+    return i18n.text(text, i18n.ZH), i18n.text(text, i18n.EN)
+
+
+def test_a_lookup_that_times_out_on_screen_is_pinned_word_for_word(monkeypatch):
+    class Hung:
+        returncode = None
+
+        async def communicate(self):
+            await asyncio.sleep(60)
+
+        def kill(self):
+            self.returncode = -9
+
+        async def wait(self):
+            return self.returncode
+
+    async def spawn(*_a, **_k):
+        return Hung()
+
+    monkeypatch.setattr(resolver.asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(resolver, "_stamp_anon", lambda: None)
+    with pytest.raises(ResolveError) as exc:
+        asyncio.run(resolver._run_ytdlp("https://www.tiktok.com/@x/live", timeout=0.01))
+    assert exc.value.kind == "network"
+    assert _both(resolver.ui_text(exc.value)) == (
+        "获取流地址超时\n确认本机可以打开 tiktok.com，然后重试。",
+        "Stream URL lookup timed out\nCheck that this computer can open tiktok.com, then try again.")
+    assert str(exc.value) == "解析直播流超时（请确认这台电脑能打开 tiktok.com，然后重试）"      # 审计、终端照旧
+
+
+@pytest.mark.parametrize("module,kind,shown,recorded", [
+    (None, "internal",
+     ("yt-dlp 未安装\n重新打开程序后将自动安装。\n手动安装：pip install -r requirements.txt",
+      "yt-dlp not installed\nReopen the app to install it automatically.\n"
+      "To install it by hand: pip install -r requirements.txt"),
+     "组件 yt-dlp 缺失：请关闭程序后重新打开，会自动补装。（进阶：pip install -r requirements.txt）"),
+    (types.ModuleType("yt_dlp"), "unknown",
+     ("未获取到流地址\nyt-dlp 未返回流地址。", "No stream URL found\nyt-dlp didn’t return a stream URL."),
+     "yt-dlp 没有返回流地址"),
+], ids=["not-installed", "no-output"])
+def test_no_ytdlp_or_no_output_on_screen_is_pinned_word_for_word(monkeypatch, module, kind, shown, recorded):
+    async def nothing(_url, **_k):
+        return None, False
+
+    async def silent(_url, **_k):
+        return 0, "", ""
+
+    monkeypatch.setitem(sys.modules, "yt_dlp", module)          # None = import 不到
+    monkeypatch.setattr(resolver, "_resolve_via_api", nothing)
+    monkeypatch.setattr(resolver, "_resolve_via_webkit", nothing)
+    monkeypatch.setattr(resolver, "_run_ytdlp", silent)
+    # 没有输出时现在会先转去直播页兜底，走不到最后那道防线；让前面那一关放行，才量得到它的字
+    monkeypatch.setattr(resolver, "_first_url", lambda _out: "x")
+    with pytest.raises(ResolveError) as exc:
+        asyncio.run(resolver.resolve_stream_url("https://www.tiktok.com/@x/live", cookies_browser="none"))
+    assert exc.value.kind == kind
+    assert _both(resolver.ui_text(exc.value)) == shown
+    assert str(exc.value) == recorded                            # 审计、终端照旧
 
 
 def test_the_network_message_says_only_that_tiktok_was_unreachable():

@@ -32,7 +32,7 @@ class StubServer:
         self.config = {}
         self.statuses = []
 
-    async def status(self, state, detail=""):
+    async def status(self, state, detail="", **extra):     # extra：tone 这类只管显示的字段
         self.statuses.append((state, detail))
 
     async def broadcast(self, msg):
@@ -311,11 +311,11 @@ def drive(monkeypatch, tmp_path, url, rounds, resolves=(), back_live=False):
 
     real_status = server.status
 
-    async def status(state, detail=""):
+    async def status(state, detail="", **extra):
         m = ATTEMPT.search(detail)
         if m:
             events.append(("shown", int(m.group(1)), int(m.group(2))))
-        await real_status(state, detail)
+        await real_status(state, detail, **extra)
 
     import app.resolver
     monkeypatch.setattr(app.resolver, "resolve_stream_url", fake_resolve)

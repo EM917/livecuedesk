@@ -324,7 +324,7 @@ row(23, "#start-btn 开始翻译：在取景框里；点了发 start（url、sou
   assert.equal(page.store.get("roomUrl"), ROOM);
 });
 
-row(24, "#asr-model-hint-btn 现在下载：在取景框里，自检「语音识别」那一行带 action 才露，点了发 download_asr_model", (lang) => {
+row(24, "#asr-model-hint-btn 下载：在取景框里，自检「语音识别」那一行带 action 才露，点了发 download_asr_model", (lang) => {
   const asr = { name: "Speech Recognition", level: "warn", detail: "model not downloaded", fix: "Download it.", action: "download_asr_model", size_mb: 3100, busy: false };
   const page = homePage(lang, { selfcheck: { summary: { fail: 0, warn: 1, total: 1 }, checks: [asr] } });
   inChain(page, "asr-model-hint-btn", "field-frame");
@@ -377,7 +377,7 @@ row(28, "#brand-hint-open 打开 brands 文件夹（文字）：没有可选品�
   assert.ok(hiddenNow(homePage(lang), "brand-empty-hint"), "有品牌时不露");
 });
 
-row(29, "#recent-clear 清除记录：两下确认，第二下发 clear_recent_rooms", (lang) => {
+row(29, "#recent-clear 清空：两下确认，第二下发 clear_recent_rooms", (lang) => {
   const page = homePage(lang);
   inChain(page, "recent-clear", "recent-rooms");
   assertShown(page, "recent-clear");
@@ -437,7 +437,7 @@ row(33, ".sc-recheck（动态）自检里的「重新检查」：点了发 reche
   assert.equal(sentOf(page, "recheck_browser_login").length, 1);
 });
 
-row(34, ".sc-action（动态）自检里的「现在下载」：点了发 download_asr_model，和 #24 一起变灰", (lang) => {
+row(34, ".sc-action（动态）自检里的「下载」：点了发 download_asr_model，和 #24 一起变灰", (lang) => {
   const page = homePage(lang, { selfcheck: CHECKS([ASR_ROW]) });
   open(page, "selfcheck");
   const b = page.el("sc-list").querySelector(".sc-action");

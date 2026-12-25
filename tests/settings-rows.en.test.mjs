@@ -48,17 +48,17 @@ test("引擎摘要：不翻译、免费额度（紧凑写法）、回退前缀�
   assert.equal(R.engineSummary({}).text, "", "什么都没有：和中文一样是空串");
 });
 
-test("引擎摘要的前缀：等模型写「Waiting for model ·」、回退写「Fallback ·」、两样都没有就没有前缀", () => {
+test("引擎摘要的前缀：等模型在后面写「 · Local model not downloaded」、回退写「Fallback ·」、两样都没有就没有前缀", () => {
   const note = "Ollama on this computer doesn’t have Hy-MT2 7B yet.";
   const waiting = R.engineSummary({ active_label: "Google (free)", note, pending_engine: "hymt2-7b" });
-  assert.equal(english(waiting.text), "Waiting for model · Google (free)");
+  assert.equal(english(waiting.text), "Google (free) · Local model not downloaded");
   assert.deepEqual([waiting.label, waiting.waiting, waiting.hasNote], ["Google (free)", true, true]);
   const fell = R.engineSummary({ active_label: "Google (free)", note: "DeepL has no API key yet.", pending_engine: null });
   assert.equal(fell.text, "Fallback · Google (free)");
   assert.equal(fell.waiting, false);
   const plain = R.engineSummary({ active_label: "Google (free)", pending_engine: null });
   assert.deepEqual([plain.text, plain.label, plain.waiting, plain.hasNote], ["Google (free)", "Google (free)", false, false]);
-  assert.doesNotMatch(plain.text, /Fallback|Waiting/);
+  assert.doesNotMatch(plain.text, /Fallback|Local model/);
 });
 
 test("报警摘要：开关、词表条数（1 用单数）、三种说明", () => {
@@ -76,7 +76,7 @@ test("报警摘要：开关、词表条数（1 用单数）、三种说明", () 
   assert.equal(R.watchSummary(false, 2).state, "2 terms");
   for (const enabled of [true, false]) {
     const empty = R.watchSummary(enabled, 0);
-    assert.equal(empty.state, "List empty");
+    assert.deepEqual([empty.tone, empty.mode, empty.state], ["fail", "No usable terms", "No alerts will show"]);
     assert.equal(english(empty.desc), "No banned terms are loaded, so there won’t be any alerts.");
     assert.equal(empty.configured, false);
   }

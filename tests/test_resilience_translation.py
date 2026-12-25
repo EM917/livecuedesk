@@ -46,7 +46,7 @@ class Server:
     async def broadcast(self, msg):
         self.sent.append(msg)
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.sent.append({"type": "status", "state": state, "detail": detail})
 
     def of(self, kind):
@@ -1540,7 +1540,7 @@ def test_a_failed_download_replaces_the_progress_with_ollamas_words(ollama, tmp_
     details = [m["detail"] for m in p.server.of("status")]
     assert any("50%" in d for d in details)            # 进度确实显示过
     last = plain(details[-1])
-    assert "翻译模型没下成" in last and "file does not exist" in last
+    assert "翻译模型下载失败，字幕将发送至 Google" in last and "file does not exist" in last
     assert "Google 免费接口" in last and "%" not in last
     assert [(r["state"], r["error"]) for r in rows(p.audit, "model_pull")] == [
         ("start", None), ("failed", "pull model manifest: file does not exist")]
@@ -1563,7 +1563,7 @@ def test_a_progress_note_scheduled_just_before_a_failure_does_not_cover_it(
         return p
 
     details = [m["detail"] for m in run(scenario()).server.of("status")]
-    assert "翻译模型没下成" in details[-1] and "file does not exist" in details[-1]
+    assert "翻译模型下载失败，字幕将发送至 Google" in details[-1] and "file does not exist" in details[-1]
     assert not [d for d in details if "%" in d]
 
 

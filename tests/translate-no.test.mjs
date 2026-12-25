@@ -376,7 +376,7 @@ test("桌面：最近直播间 chip 是主播名；换主播面板里「（当�
   const page = desktopLive();
   const chips = page.el("recent-list").children;
   assert.deepEqual(chips.map((c) => [c.textContent, kind(c)]), [["@maria.ventas", "name"], ["@otra.tienda", "name"]]);
-  assert.equal(chips[0].title, "点击开始翻译 @maria.ventas");
+  assert.equal(chips[0].title, "开始翻译 @maria.ventas");
 
   page.el("switch-btn").click();                                 // 打开面板才画它的列表
   const [current, other] = page.el("switch-recent-list").children;
@@ -583,7 +583,7 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
      ["直播中", /span#status-text/], ["品牌 · 中文品牌", /#active-brand-tag\.active-brand-tag @title$/, "withName"], ["品牌 · 中文品牌", /#stage-brand\.stage-brand @title$/, "withName"], ["不限（默认）", /option$/],
      ["（当前）", /button\.recent-chip > span$/], ["早于 30 天的会话审计日志（3 个文件）", /span\.disk-name$/],
      ["识别音频片段（4 段，不含本场）", /span\.disk-name$/],
-     ["点击开始翻译 @maria.ventas", /button\.recent-chip @title$/],
+     ["开始翻译 @maria.ventas", /button\.recent-chip @title$/],
      ["疑似", /span\.alert-tier$/], ["」", /div\.alert-head > span\.alert-headtext > span\.alert-term$/],   // 12-16 起词、时间、主播各包一层：引号在词那层里，时间那层没有中文
      ["重译", /button\.redo$/], ["翻译失败", /div\.meta > span\.lang-chip$/],
      ["重译", /button\.cmt-redo$/], ["弹幕重译需要 Claude 引擎", /button\.cmt-redo @title$/]]);

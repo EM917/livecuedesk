@@ -49,7 +49,9 @@ const asks = (page) => page.sent.filter((m) => m.type === "recap_get");
 const card = (page) => !page.el("last-summary").classList.contains("hidden");
 const waiting = (page) => card(page) && !page.el("sum-wait").classList.contains("hidden");
 const figures = (page) => card(page) && !waiting(page);
-const figs = (page) => ["length", "heard", "breaks", "alerts", "renewals"].map((k) => page.el("sum-" + k).textContent);
+// 整格藏着的（没有闪购记录的「闪购续开」）是 null
+const figs = (page) => ["length", "heard", "breaks", "alerts", "renewals"].map((k) =>
+  page.el("sum-fig-" + k).classList.contains("hidden") ? null : page.el("sum-" + k).textContent);
 function goLive(page, ts = NOW + 1, streamer = "luna_demo") {
   page.push({ type: "status", state: "connecting", detail: "" });
   page.push({ type: "config", room_url: ROOM, session_started_at: null });
@@ -85,13 +87,13 @@ const ROW_NAMES = {
   en: { length: "Length", heard: "Heard", breaks: "Interruptions", alerts: "Banned-term alerts", flash: "Flash Sale" },
 };
 const CASES = [
-  ["平常的一场", {}, ["1 小时 12 分", "约 96%", "7", "5", "9"]],
+  ["平常的一场", {}, ["1 小时 12 分", "96%", "7", "5", "9"]],
   ["零次、零个也照写", { breaks: 0, alerts: 0, flash: { has_rounds: true, rounds: 1, sold: 1, renewals: 0, products: [] } },
-    ["1 小时 12 分", "约 96%", "0", "0", "0"]],
+    ["1 小时 12 分", "96%", "0", "0", "0"]],
   ["不满一小时、没有闪购记录", { duration_sec: 1800, heard: { pct: 100 }, flash: { has_rounds: false } },
-    ["30 分", "约 100%", "7", "5", "—"]],
-  ["没有闪购记录、flash 里却带着续开 0（不是「0」，是「—」）", { flash: { has_rounds: false, renewals: 0 } },
-    ["1 小时 12 分", "约 96%", "7", "5", "—"]],
+    ["30 分", "100%", "7", "5", null]],
+  ["没有闪购记录、flash 里却带着续开 0（不是「0」，整格不出）", { flash: { has_rounds: false, renewals: 0 } },
+    ["1 小时 12 分", "96%", "7", "5", null]],
 ];
 for (const lang of ["zh", "en"]) {
   for (const [name, extra, zhFigs] of CASES) {
@@ -108,10 +110,10 @@ for (const lang of ["zh", "en"]) {
       page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
       const row = rowValues(page), N = ROW_NAMES[lang];
       assert.equal(card5[0], row[N.length], "时长");
-      assert.equal(card5[1], row[N.heard], "声音听到");
-      assert.equal(card5[2], digits(row[N.breaks]), "断了几次（那一页带单位，卡片只写数）");
+      assert.equal(row[N.heard], (lang === "zh" ? "约 " : "About ") + card5[1], "声音接收（那一页带「约」，卡片只写数）");
+      assert.equal(card5[2], digits(row[N.breaks]), "中断（那一页带单位，卡片只写数）");
       assert.equal(card5[3], row[N.alerts], "违禁词报警");
-      if (card5[4] === "—") assert.equal(row[N.flash], undefined, "没有闪购记录：那一页没有这一行，卡片写「—」");
+      if (card5[4] === null) assert.equal(row[N.flash], undefined, "没有闪购记录：那一页没有这一行，卡片没有这一格");
       else assert.ok(row[N.flash].match(/\d+/g).includes(card5[4]), "闪购续开：那一页「续开 N 次」的 N");
       // 画着的数不被之后别的回包改
       page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap: recapOf("session-new", NOW + 2, { breaks: 99 }) });
@@ -202,7 +204,7 @@ test("摘要到了、回包没回来时，别的摘要（上一场的）再来�
   assert.deepEqual(asks(page), [{ type: "recap_get", id: "session-new" }]);
   const recap = recapOf("session-new", NOW + 2);
   page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
-  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
+  assert.deepEqual(figs(page), ["1 小时 12 分", "96%", "7", "5", "9"]);
 });
 
 test("要过、回包没回来就断线：重连后 hello 带回同一条摘要，再要一次（同一个 id），回包来了画出五个数", () => {
@@ -219,7 +221,7 @@ test("要过、回包没回来就断线：重连后 hello 带回同一条摘要�
   const recap = recapOf("session-new", NOW + 2);
   page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
   assert.ok(figures(page));
-  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
+  assert.deepEqual(figs(page), ["1 小时 12 分", "96%", "7", "5", "9"]);
 });
 
 test("直播中断线、断线期间这一场结束：重连的 hello 直接带着收尾状态和摘要，也出卡片并要回顾（靠记下的「播上过」）", () => {
@@ -233,7 +235,7 @@ test("直播中断线、断线期间这一场结束：重连的 hello 直接带�
   const recap = recapOf("session-new", NOW + 2);
   page.push({ type: "recap", asked: "session-new", list: listOf(recap), recap });
   assert.ok(figures(page));
-  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"]);
+  assert.deepEqual(figs(page), ["1 小时 12 分", "96%", "7", "5", "9"]);
 });
 
 // ---------------------------------------------------------------- 3. 摘要比回首页先到
@@ -494,7 +496,7 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "config", recap_summary: sum("session-new", NOW + 2, { complete: false }) });
     page.push({ type: "recap", asked: "session-new", list: [], recap: recapOf("session-new", NOW + 2, {
       complete: false, duration_sec: null, flash: { has_rounds: false } }) });
-    assert.deepEqual(figs(page), ["—", lang === "en" ? "About 96%" : "约 96%", "7", "5", "—"]);
+    assert.deepEqual(figs(page), ["—", "96%", "7", "5", null]);
     assert.ok(page.el("sum-fig-length").classList.contains("missing"));
     assert.ok(page.el("sum-fig-renewals").classList.contains("missing"));
     assert.equal(page.el("sum-fig-breaks").classList.contains("missing"), false);
@@ -539,7 +541,7 @@ test("每场回顾那一行开着、看着另一场：卡片的请求和回包�
   page.push({ type: "recap", asked: "session-old", list: LIST2, recap: recapOf("session-old", NOW - 7200, { breaks: 4 }) });
   const rowNow = page.el("recap-view").textContent;
   assert.notEqual(rowNow, loading);
-  assert.deepEqual(figs(page), ["1 小时 12 分", "约 96%", "7", "5", "9"], "那一行的回包没改卡片");
+  assert.deepEqual(figs(page), ["1 小时 12 分", "96%", "7", "5", "9"], "那一行的回包没改卡片");
   assert.equal(rowValues(page)["断了几次"], "4 次");
   assert.equal(asks(page).filter((m) => m.id === "session-new").length, 1);
 });

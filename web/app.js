@@ -83,7 +83,7 @@
   var startBtn = document.getElementById("start-btn");
   var roomInputError = document.getElementById("room-input-error");
   var asrHint = document.getElementById("asr-model-hint");          // 语音模型还没下载时的一行（renderAsrHint）
-  var asrHintText = document.getElementById("asr-model-hint-text");
+  var asrHintState = document.getElementById("asr-model-hint-state");
   var asrHintBtn = document.getElementById("asr-model-hint-btn");
   var recentRooms = document.getElementById("recent-rooms");
   var recentList = document.getElementById("recent-list");
@@ -185,7 +185,7 @@
   // 违禁词警示：默认关闭（负责人明确要求，见 CLAUDE.md），实际值以后端 hello/
   // alert_mode 广播为准；本地只在用户没点过开关、也还没收到后端值之前用这个默认。
   var alertsEnabled = false;
-  var watchlistCount = 0;   // 最近一次 renderWatchlist 报的词表条数，watchSummary（settings-rows.js）据此算 desc
+  var watchlistCount = null;   // 最近一次 renderWatchlist 报的词表条数（还没报过是 null），watchSummary（settings-rows.js）据此算灯和字
   // Object.create(null)：commentById 的键直接取自服务端转发的弹幕 id（最终来自
   // TikTok 页面上任意脚本可控的 viewer_comments.items[].id），普通字面量 {} 遇到
   // "__proto__" 这个键时会触发 Object.prototype 的存取器而不是新增普通键，
@@ -914,26 +914,25 @@
       8000);
   }
 
-  // 「清空字幕」「清空弹幕」两段式确认（专家审查 V3），做法同首页「清除记录」（resetRecentClear 那一对）：
-  // 第一次点只把按钮改成「再点确认」，CLEAR_CONFIRM_MS 内再点才真的清，到点自动复原。
+  // 「清空字幕」「清空弹幕」两段式确认（专家审查 V3），做法同首页「最近的直播间」那颗「清空」（resetRecentClear 那一对）：
+  // 第一次点只把按钮改成「确认清空」，CLEAR_CONFIRM_MS 内再点才真的清，到点自动复原。
   // 以前一点就清：清的不只是这一页，服务端缓存一起清（forgetOnServer），浮窗跟着清，刷新、重连后也拿不回，
   // 没有撤销；而这两颗按钮直播中一直摆在中控手边。不用 window.confirm——应用窗口（pywebview）里它可能弹不出来。
-  // 窗口 6 秒，和「清除记录」「一键更新」的确认一样长。
-  // 英文武装态写 Clear?，不写「清除记录」那句 Click Again to Clear：顶栏只给这颗按钮留了 Clear 的宽度，
-  // 145px 的那句在 1000px 窗口里把品牌标签挤到 48px。
-  // 中文武装态写「再点确认」（用户 10-23 定）：四个字和「清空字幕」一样宽，武装时顶栏不变；
+  // 窗口 6 秒，和首页那颗「清空」、「一键更新」的确认一样长。
+  // 英文武装态写 Clear?，不写长句：顶栏只给这颗按钮留了 Clear 的宽度。
+  // 中文武装态写「确认清空」：四个字和「清空字幕」一样宽，武装时顶栏不变；
   // 以前的「再点一次清空」多 26px，中文直播顶栏武装那 6 秒会截状态胶囊
   var CLEAR_CONFIRM_MS = 6000;
   // opts（停止按钮用，清空的两颗不传，和以前逐字相同）：
   //   face       写字的那一块。不传就是按钮本身（整个换字）；停止按钮传 #stop-armed，小方块和平时的字留在按钮里
-  //   armedText  武装时的字，不传是「再点确认 / Clear?」
+  //   armedText  武装时的字，不传是「确认清空 / Clear?」
   //   armedLabel 武装时把同一句写进 aria-label（停止按钮的 #stop-armed 对读屏藏着），复原时去掉
   //   when       每一下点之前问一次「这一下要不要确认」，答「不要」就直接 run（停止：这一场还没播上过）
   // 返回 { reset }：别处要让武装作废（回首页、换主播、断线）时调
   function confirmTwice(btn, idleText, run, opts) {
     opts = opts || {};
     var face = opts.face || btn;
-    var armedText = opts.armedText || L("再点确认", "Clear?");
+    var armedText = opts.armedText || L("确认清空", "Clear?");
     var timer = null;
     function reset() {
       if (timer) clearTimeout(timer);
@@ -1003,11 +1002,23 @@
     return { url: url, media: media };
   }
 
-  var UNRECOGNIZED_INPUT_MSG = L("认不出这个输入：请粘贴直播间链接，或输入主播的英文用户名" +
-                                 "（到主播主页复制 @ 后面的部分，中文昵称不行）。",
-                                 "This isn’t a live link or username. Paste the live link, or enter " +
-                                 "the streamer’s username, which is the part after @ on their profile. " +
-                                 "Display names won’t work.");
+  // 认不出输入时的两行：主行，和下面次要色的小字
+  var UNRECOGNIZED_INPUT_MSG = L("无法识别链接或用户名", "Link or username not recognized");
+  var UNRECOGNIZED_INPUT_NOTE = L("@用户名见主播主页，昵称不可用。",
+                                  "The @username is on the streamer’s profile. Display names don’t work.");
+
+  // 把这两行写进 el（开始面板的 #room-input-error、换主播面板的 #switch-error 共用）
+  function putUnrecognizedInput(el) {
+    el.textContent = "";
+    [["lamp fail", ""], ["field-error-main", UNRECOGNIZED_INPUT_MSG], ["field-error-note", UNRECOGNIZED_INPUT_NOTE]]
+      .forEach(function (part) {
+        var span = document.createElement("span");
+        span.className = part[0];
+        if (part[1]) span.textContent = part[1]; else span.setAttribute("aria-hidden", "true");
+        el.appendChild(span);
+      });
+    el.classList.remove("hidden");
+  }
 
   // 组装一条「开始」指令的 payload。开始面板和换主播面板字段完全一致，
   // 只是 source/alerts 恒取开始面板当前的值、brand 各取各自下拉的值（见调用处）
@@ -1032,10 +1043,9 @@
   // 输错地址的就地提示（专家审查 U9）：一次输入错误不是程序出错，不动全局状态。以前走
   // setStatus({state:"error"})：状态胶囊变红「出错了」、顶部挂红横幅，开始面板还摆着，看着像整个程序坏了。
   // 现在只在输入框下面说一句、给输入框标 aria-invalid；再输入、或者下一次认得出的开始，就清掉
-  function showRoomInputError(text) {
+  function showRoomInputError() {
     if (!roomInputError) return;
-    roomInputError.textContent = text;
-    roomInputError.classList.remove("hidden");
+    putUnrecognizedInput(roomInputError);
     roomInput.setAttribute("aria-invalid", "true");
     roomInput.setAttribute("aria-describedby", "room-input-error");
   }
@@ -1056,7 +1066,7 @@
     var parsed = parseRoomInput(roomInput.value);
     if (parsed.error === "empty") { roomInput.focus(); return; }
     if (parsed.error) {
-      showRoomInputError(UNRECOGNIZED_INPUT_MSG);
+      showRoomInputError();
       roomInput.focus();
       return;
     }
@@ -1941,7 +1951,7 @@
     if (flashOpenIcon) flashOpenIcon.disabled = state === "offline";
     paintFlashControls();
     startBtn.disabled = state === "connecting" || state === "offline";   // 断开时首页的「开始」也点不了（今天只看连接中）
-    syncAsrFetchBtn();      // 自检「语音识别」一行的「现在下载」：连接中、直播中置灰
+    syncAsrFetchBtn();      // 自检「语音识别」一行的「下载」：连接中、直播中置灰
     streamActive = active;
     updateFloatBtn();       // 浮窗按钮跟换主播同一条显示规则
     updateAlertModeTag();   // 报警小格和那一格只在连接中/直播中露出，别的状态下退回隐藏
@@ -1978,8 +1988,11 @@
       renderStatusBanner(detail, msg.paths);
       // 状态行里这一条的级别（今天：出错是出问题，别的都是普通）。现在多两种：断开超过 20 秒那句是出问题（红，总灯跟着红）；
       // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯、黄标题）
-      // 带 tone 的听它的（只管颜色）：主播没在播是灰，等不到开播、监听停了是红（app/server.py status）
-      var bannerLevel = msg.tone || statusBannerLevel(state);
+      // 带 tone 的听它的（只管颜色）：主播没在播是灰，等不到开播、监听停了是红（app/server.py status）；
+      // "ok" 是普通一条、灯画绿（style.css）
+      var bannerOk = msg.tone === "ok";
+      var bannerLevel = bannerOk ? "info" : msg.tone || statusBannerLevel(state);
+      statusBanner.classList.toggle("ok", bannerOk);
       statusBanner.classList.toggle("info", bannerLevel === "info");
       statusBanner.classList.toggle("attn", bannerLevel === "attn");
     }
@@ -2056,7 +2069,7 @@
   }
 
   // 断开期间点了也发不出去的按钮：从断开第一秒起置灰（disabled），连回来恢复。闪购的开始、停止、继续、「打开闪购助手」、首页的
-  // 「开始」、自检的「现在下载」今天就按断线置灰（各自的函数里看 statusState），不在这张表里。清空字幕、弹幕、报警只清本页，
+  // 「开始」、自检的「下载」今天就按断线置灰（各自的函数里看 statusState），不在这张表里。清空字幕、弹幕、报警只清本页，
   // 不算。表里的按钮：断开时还能点的就置灰、记一个 data-cmd-lock；连回来只把自己置灰的那几颗放开，有自己规矩的再按自己的规矩画一遍
   var COMMAND_LOCK = [
     ["stop-btn"], ["switch-btn"], ["switch-confirm", function () { renderSwitchButton(); }],
@@ -2376,6 +2389,7 @@
         statusBanner.classList.remove("hidden");
         statusBanner.classList.remove("info");
         statusBanner.classList.remove("attn");
+        statusBanner.classList.remove("ok");
         syncStatusCond();
       }
     } else if (msg.translate_state === "ok") {
@@ -4320,7 +4334,7 @@
           chip.type = "button";
           markName(chip);                           // 整个 chip 只有主播名；title 仍要双语（R7：自己的属性不豁免）
           chip.textContent = "@" + e.streamer;      // textContent：主播名当数据，不当 HTML
-          chip.title = L("点击开始翻译 @" + e.streamer, "Start with @" + e.streamer);
+          chip.title = L("开始翻译 @" + e.streamer, "Start with @" + e.streamer);
           chip.addEventListener("click", function () {
             roomInput.value = e.url;                // 地址在背后填好，界面上只见主播名
             // 「下拉显示什么就发什么」：本页手动改过品牌下拉就沿用当前值，
@@ -4356,14 +4370,14 @@
     recentClearConfirmTimer = null;
     if (recentClear) {
       delete recentClear.dataset.confirm;
-      recentClear.textContent = L("清除记录", "Clear History");
+      recentClear.textContent = L("清空", "Clear History");
     }
   }
   if (recentClear) {
     recentClear.addEventListener("click", function () {
       if (recentClear.dataset.confirm !== "1") {
         recentClear.dataset.confirm = "1";
-        recentClear.textContent = L("再点一次清除", "Click Again to Clear");
+        recentClear.textContent = L("确认清空", "Clear?");
         recentClearConfirmTimer = setTimeout(resetRecentClear, 6000);
         return;
       }
@@ -5012,7 +5026,7 @@
     if (action !== "confirm") return;
     var parsed = parseRoomInput(switchInput.value);
     if (parsed.error) {
-      showSwitchError(UNRECOGNIZED_INPUT_MSG);
+      if (switchError) putUnrecognizedInput(switchError);
       return;
     }
     if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -5555,10 +5569,9 @@
     // 统一叫「报警」：这一行摘要「开启/关闭 · 词表 N 条」，跟卡片名称
     // 「违禁词报警」、顶栏标签「报警开」用同一个词，不再是「警示」（pm.md #7）
     var sum = watchSummary(alertsEnabled, watchlistCount);
-    if (watchMode) watchMode.textContent = sum.mode;
     if (watchDesc) watchDesc.textContent = sum.desc;
-    // 首页「违禁词报警」卡片的灯：开着绿、关着空心（字是上面的 #watch-mode）
-    paintTile(watchHead, watchTileLamp, null, alertsEnabled ? "on" : "", null);
+    // 首页「违禁词报警」卡片的灯和状态字：开着绿、关着空心；一条能用的词都没有时红（watchSummary）
+    paintTile(watchHead, watchTileLamp, watchMode, sum.tone, sum.mode);
     updateAlertModeTag();
   }
 
@@ -5889,7 +5902,7 @@
   }
 
   // 词表状态、开关状态搭配出来的说明句由 watchSummary（settings-rows.js）统一算，
-  // count<=0 时的「未配置」文案跟开关状态无关——没有词就永远不会命中，这句话
+  // count 为 0 时的文案跟开关状态无关——没有词就永远不会命中，这句话
   // 本身已经说清楚了，watchSummary 内部已经处理了这条分支，这里不用再分两路写。
   function renderWatchlist(msg) {
     if (!watchState) return;
@@ -5900,10 +5913,11 @@
     var sum = watchSummary(alertsEnabled, watchlistCount);
     watchState.textContent = sum.state;
     if (watchDesc) watchDesc.textContent = sum.desc;
+    paintTile(watchHead, watchTileLamp, watchMode, sum.tone, sum.mode);
     paintAlertHead();         // 违禁词报警那一格的「开启 · 词表 N 条」
   }
 
-  // 自检总览图标：颜色和图形一起变，不是只换背景色——「自检中…」还没出结果时
+  // 自检总览图标：颜色和图形一起变，不是只换背景色——还没出结果时
   // 就已经显示绿底对勾，是这次要修的自相矛盾（designer.md #1）。四态都画在
   // 同一个盾牌轮廓上，内部的勾/叹号/叉用状态自己的颜色（跟 .set-icon.<level>
   // 的背景色一致），在纯白盾牌上「抠」出一个同色标记，效果上等价于 SF Symbols
@@ -5932,26 +5946,23 @@
   var scLastSig = null;   // 结论没变就别动展开状态
   var SC_LEVEL_SR_TEXT = { warn: L("（提醒）", " (warning)"), fail: L("（未通过）", " (failed)") };
 
-  // 自检「语音识别」一行上的「现在下载」（app/selfcheck.py ACTION_DOWNLOAD_ASR，后端 app/pipeline_asr_fetch.py）：
+  // 自检「语音识别」一行上的「下载」（app/selfcheck.py ACTION_DOWNLOAD_ASR，后端 app/pipeline_asr_fetch.py）：
   // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、和本地服务断开、正在下载时置灰——服务端在
   // 这些时候也不下。下完服务端重发这一行：模型下全了这一行就没有 action，按钮跟着没了
   var asrFetchBtn = null;
   var asrFetchBusy = false;
   var ASR_FETCH_OFF_STATES = { connecting: true, live: true, offline: true };
 
-  function asrFetchLabel(sizeMb) {
-    var mb = Number(sizeMb) || 0;
-    if (!mb) return L("现在下载", "Download Now");
-    if (mb < 1000) return L("现在下载（约 {mb} MB）", "Download Now (about {mb} MB)").replace("{mb}", String(mb));
-    return L("现在下载（约 {gb} GB）", "Download Now (about {gb} GB)").replace("{gb}", (mb / 1000).toFixed(1));
+  // 按钮上的字，两颗同一个；多大写在那一行的状态里
+  function asrFetchLabel() {
+    return asrFetchBusy ? L("下载中", "Downloading…") : L("下载", "Download");
   }
 
-  // 首页那一行的大小：「约 3.1 GB」「约 484 MB」；不知道多大是空串（同 app/selfcheck.py _size_text）
+  // 首页那一行的大小：「3.1 GB」「484 MB」；不知道多大是空串
   function asrSizeText(sizeMb) {
     var mb = Number(sizeMb) || 0;
     if (!mb) return "";
-    if (mb < 1000) return L("约 {mb} MB", "about {mb} MB").replace("{mb}", String(mb));
-    return L("约 {gb} GB", "about {gb} GB").replace("{gb}", (mb / 1000).toFixed(1));
+    return mb < 1000 ? mb + " MB" : (mb / 1000).toFixed(1) + " GB";
   }
 
   // 两颗按钮（自检里那颗、首页那颗）同一个置灰规则；首页那颗的字也在这里跟着 asrFetchBusy 变
@@ -5960,15 +5971,15 @@
     if (asrFetchBtn) asrFetchBtn.disabled = off;
     if (asrHintBtn) {
       asrHintBtn.disabled = off;
-      asrHintBtn.textContent = asrFetchBusy ? L("正在下载…", "Downloading…") : L("现在下载", "Download Now");
+      asrHintBtn.textContent = asrFetchLabel();
     }
   }
 
-  // 两颗按钮点的都是这一下：发出去了才把两颗一起变成灰的「正在下载…」，只有服务端重发那一行才放回来
+  // 两颗按钮点的都是这一下：发出去了才把两颗一起变成灰的「下载中」，只有服务端重发那一行才放回来
   function startAsrFetch() {
     if (!send({ type: "download_asr_model" })) return;    // 断开了：什么都没发出去，按钮照旧
     asrFetchBusy = true;
-    if (asrFetchBtn) asrFetchBtn.textContent = L("正在下载…", "Downloading…");
+    if (asrFetchBtn) asrFetchBtn.textContent = asrFetchLabel();
     syncAsrFetchBtn();
   }
 
@@ -5977,7 +5988,7 @@
     btn.type = "button";
     btn.className = "btn small sc-action";
     asrFetchBusy = !!c.busy;
-    btn.textContent = asrFetchBusy ? L("正在下载…", "Downloading…") : asrFetchLabel(c.size_mb);
+    btn.textContent = asrFetchLabel();
     btn.addEventListener("click", startAsrFetch);
     return btn;
   }
@@ -5985,16 +5996,15 @@
   // 首页输入框下面那一行（#asr-model-hint，2026-10-29 用户选的 launch-2 A）：自检那一行收在「记录与系统 > 启动自检」里，
   // 只有提醒时整行折叠成「通过 · N 项提醒」，新装机的中控开播前看不到它。这一行跟自检那一行看同一个 action：
   // 带着才出现（row 是那一行，没有就是 null），下好后服务端重发那一行、没有 action 了，这一行自己消失。
-  // 下载中这句话不变（确实还没下完），只有按钮变成灰的「正在下载…」；进度在顶部横幅里（_provision_note）。
+  // 下载中这一行的状态不变（确实还没下完），只有按钮变成灰的「下载中」；进度在顶部横幅里（_provision_note）。
   // 连接中、直播中整个开始面板藏着（setStatus），这里不另外判断
   function renderAsrHint(row) {
     if (!asrHint) return;
     asrHint.classList.toggle("hidden", !row);
     if (!row) return;
     var size = asrSizeText(row.size_mb);
-    asrHintText.textContent = size
-      ? L("语音模型还没下载（{size}）", "The speech model isn’t downloaded yet ({size})").replace("{size}", size)
-      : L("语音模型还没下载", "The speech model isn’t downloaded yet");
+    asrHintState.textContent = L("未下载", "Not downloaded") + (size ? " · " + size : "");
+    if (asrHintBtn) asrHintBtn.title = size ? L("约 {size}", "About {size}").replace("{size}", size) : "";
   }
 
   if (asrHintBtn) asrHintBtn.addEventListener("click", startAsrFetch);
@@ -6095,7 +6105,7 @@
     // 一变就无条件同步」——从「有失败」变回「全绿」也要跟着收起，所以直接用
     // r.open，不像引擎回退提示那样还要额外判断（见 nextAutoOpen 的注释）
     //
-    // 「语音识别」一行带着「现在下载」也只是提醒，不展开：首页输入框下面那一行在说（renderAsrHint）。
+    // 「语音识别」一行带着「下载」也只是提醒，不展开：首页输入框下面那一行在说（renderAsrHint）。
     // 2026-10-29 用户在 launch-2 的三种做法里选的是首页这一行（A），不是让这一行自己展开（B）
     var r = nextAutoOpen(scLastSig, scSum.sig, sum.fail > 0);
     scLastSig = r.sig;
@@ -6273,7 +6283,7 @@
   syncTiles();
 
   // ---- 取景框右上角的自检结论（设计 R4） ----
-  // 数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict 算字和颜色）：还没结果是空心灯「自检中…」。
+  // 数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict 算字和颜色）：还没结果是空心灯「检查中」。
   // 点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见（在 #history 里滚），焦点给 #sc-head。
   // 不弹浮层、不发指令，不进断线置灰的名单。断开超过 20 秒写「—」配虚线灯只是样式（style.css body.offline）
   function paintSelfcheckVerdict(summary) {
@@ -6509,7 +6519,7 @@
     var fellBack = engSum.hasNote && !engSum.waiting;
     paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
               fellBack ? L("已回退", "Fallback") : L("开启", "On"));
-    // 等模型：第三行写带前缀的整句（次要字色、可折两行），灯和状态字仍是绿的「开启」；回退照旧只写引擎名（黄灯说回退）
+    // 等模型：第三行写带「本地模型未下载」的整句（次要字色、可折两行），灯和状态字仍是绿的「开启」；回退照旧只写引擎名（黄灯说回退）
     engineActive.textContent = engSum.waiting ? engSum.text : engSum.label;
     engineActive.title = engSum.text;
     syncEngineRow();
@@ -6718,7 +6728,7 @@
   }
 
   // ---- 播完的小结卡片（#last-summary，设计 R9） ----
-  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音听到、断了几次、
+  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音接收、中断、
   // 违禁词报警、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
   //   - config.recap_summary {id, started_at, …}：每一场收尾（关审计）以后，后端在后台重算「最近一场」，变了才推（app/pipeline_recap.py）；
   //   - recap_get {id} → {type: "recap", asked: id, recap}：「每场回顾」那一行用的同一条，带 id 只要那一场。
@@ -6755,14 +6765,16 @@
     return m ? m[1] + ":" + m[2] : null;
   }
   // 卡片上的五个数：[名字, 字或 null]，null 画成「—」。和每场回顾那一页同一份数据、同一套函数：时长 recapDuration(duration_sec)、
-  // 声音听到 recapHeardText(heard)、断了几次 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
-  // 记录 has_rounds 不是 true 时没有）。后三个只写数，单位在名字里（设计 R9 的画法）
+  // 声音接收 heard.pct（只写数，是估的这件事在每场回顾里说）、中断 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开
+  // flash.renewals（这一场没有闪购记录 has_rounds 不是 true 时没有，整格不出）。后三个只写数，单位在名字里（设计 R9 的画法）
   function summaryFigures(recap) {
     var num = function (v) { var n = recapCount(v); return n === null ? null : String(n); };
     var flash = recap.flash && typeof recap.flash === "object" ? recap.flash : null;
+    var pct = recap.heard && typeof recap.heard === "object" ? recap.heard.pct : null;
+    var heard = typeof pct === "number" && isFinite(pct) ? Math.max(0, Math.min(100, Math.round(pct))) + "%" : null;
     return [
       ["length", recapDuration(recap.duration_sec)],
-      ["heard", recapHeardText(recap.heard)],
+      ["heard", heard],
       ["breaks", num(recap.breaks)],
       ["alerts", num(recap.alerts)],
       ["renewals", flash && flash.has_rounds === true ? num(flash.renewals) : null],
@@ -6826,6 +6838,7 @@
       var box = document.getElementById("sum-fig-" + f[0]);
       if (value) value.textContent = f[1] === null ? "—" : f[1];
       if (box) box.classList.toggle("missing", f[1] === null);
+      if (box && f[0] === "renewals") box.classList.toggle("hidden", f[1] === null);   // 没有闪购记录：整格不出
     });
     var whole = recap.complete === true;
     if (sumNoteEl) {

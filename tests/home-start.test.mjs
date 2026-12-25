@@ -8,7 +8,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { homePage, ROOM, sentOf, chain, assertShown, hiddenNow, press } from "./home-helpers.mjs";
 
-const BAD = { zh: "认不出这个输入", en: "This isn’t a live link or username" };
+const BAD = { zh: ["无法识别链接或用户名", "@用户名见主播主页，昵称不可用。"],
+              en: ["Link or username not recognized", "The @username is on the streamer’s profile. Display names don’t work."] };
 
 for (const lang of ["zh", "en"]) {
   const name = (s) => s + "（" + lang + "）";
@@ -45,7 +46,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hiddenNow(page, "room-input-error"), "提示不藏");
     assertShown(page, "room-input-error");
     assert.ok(chain(page, "room-input-error").includes("field-frame"), "提示在取景框里：" + chain(page, "room-input-error").join(" < "));
-    assert.ok(page.el("room-input-error").textContent.startsWith(BAD[lang]), page.el("room-input-error").textContent);
+    assert.equal(page.el("room-input-error").textContent, BAD[lang].join(""));
     assert.equal(page.el("room-input").getAttribute("aria-invalid"), "true");
     assert.equal(page.el("room-input").getAttribute("aria-describedby"), "room-input-error");
     assert.equal(page.active(), page.el("room-input"), "焦点回到输入框");

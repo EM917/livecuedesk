@@ -765,7 +765,7 @@ class CaptionServer:
           * paths：要原样复制的文件路径列表（专家审查 I8，「完全磁盘访问权限」那一步要加的解释器路径）。
             不复用 command：command 是可以原样照做的命令，路径不是命令。手机同看只转发 state 和 ts
             （app/viewer.py 的白名单），本机路径不出这台电脑；
-          * tone：横幅那一条的灯，"info"（灰）/ "attn"（黄）/ "fail"（红）。只管颜色：状态照旧是 state，不给就按
+          * tone：横幅那一条的灯，"ok"（绿）/ "info"（灰）/ "attn"（黄）/ "fail"（红）。只管颜色：状态照旧是 state，不给就按
             state 定（web/app.js statusBannerLevel）。"""
         msg = {"type": "status", "state": state, "detail": detail, "ts": time.time()}
         if command:

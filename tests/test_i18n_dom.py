@@ -859,14 +859,14 @@ def _hidden(html, element_id):
 
 
 # 首页输入框下面那一行（#asr-model-hint，2026-10-29 launch-2 A）的文字和按钮；大小来自 app/asr.py MODEL_SIZES_MB
-ASR_HINT_TEXT = {"en": ("The speech model isn’t downloaded yet (about 3.1 GB)", "Download Now"),
-                 "zh": ("语音模型还没下载（约 3.1 GB）", "现在下载")}
+ASR_HINT_TEXT = {"en": ("Not downloaded · 3.1 GB", "Download"),
+                 "zh": ("未下载 · 3.1 GB", "下载")}
 
 
 @needs_chrome
 @pytest.mark.parametrize("name", S.ASR_FETCH_HOMES)
 def test_home_says_the_speech_model_is_not_downloaded(dom, name):
-    """新装机、语音模型还没下载：首页输入框下面那一行出现，句子和按钮都画出来了；自检那一行也带着「现在下载」。
+    """新装机、语音模型还没下载：首页输入框下面那一行出现，句子和按钮都画出来了；自检那一行也带着「下载」。
     英文页的漏翻由 test_english_page_has_no_chinese_left 扫（home-asr-fetch 在 DESKTOP_EN 里）。"""
     result = dom.scan(name)
     html = result["dom"]
@@ -876,7 +876,7 @@ def test_home_says_the_speech_model_is_not_downloaded(dom, name):
     assert _holders(html, sentence), "没画出「{}」".format(sentence)
     assert re.search(r'<button[^>]*\bid="asr-model-hint-btn"[^>]*>{}</button>'.format(re.escape(label)), html), \
         "首页按钮不是「{}」".format(label)
-    assert "sc-action" in html, "自检「语音识别」一行没带「现在下载」"
+    assert "sc-action" in html, "自检「语音识别」一行没带「下载」"
 
 
 @needs_chrome
@@ -2779,22 +2779,23 @@ def test_home_summary_card_shows_the_five_figures_in_all_three_states(dom, name)
         need(_fits_text(one["#sum-wait"]), "等待那一行被截 {}".format(one["#sum-wait"]))
     else:
         need(not _vis(one["#sum-wait"]) and _vis(one["#sum-figs"]), "该有五个数、没有等待那一行")
-        need(len(figs) == 5, "五个数 {}".format(len(figs)))
+        count = 5 if kind == "full" else 4          # 没有闪购记录的场次不出「闪购续开」那一格
+        need(len(figs) == count, "该有 {} 个数 {}".format(count, len(figs)))
         rows = _rows(al["#sum-figs .fig"])
         if rows:
-            need(len(rows[0]) == min(_cols(w, 5), 5), "五个数该一排 {} 个，实际每行 {}".format(_cols(w, 5), [len(r) for r in rows]))
+            need(len(rows[0]) == min(_cols(w, 5), count), "该一排 {} 个，实际每行 {}".format(min(_cols(w, 5), count), [len(r) for r in rows]))
         for sel in ("#sum-figs .k", "#sum-figs .v"):
             for m in _shown(al[sel]):
                 need(_fits_text(m), "{} 被截 {}".format(sel, m))
         values = [m["text"] for m in _shown(al["#sum-figs .v"])]
-        need(len(values) == 5 and all(values), "五个数都该有字 {}".format(values))
+        need(len(values) == count and all(values), "每个数都该有字 {}".format(values))
         when = one["#sum-when"]
         if kind == "full":
             need("\u2014" not in "".join(values), "齐的不该有「—」{}".format(values))
             need(_vis(when) and ("\u2013" in when["text"] or "-" in when["text"]), "齐的头一行该写 开始–结束 {}".format(when))
             need(not _vis(one["#sum-note"]), "齐的不该有说明 {}".format(one["#sum-note"]))
         else:
-            need(values[0] == "\u2014" and values[4] == "\u2014", "缺的：时长、闪购续开写「—」{}".format(values))
+            need(values[0] == "\u2014", "缺的：时长写「—」{}".format(values))
             need(not _vis(when) or "\u2013" not in when["text"], "缺的不写结束时间 {}".format(when))
             need(_vis(one["#sum-note"]) and _fits_text(one["#sum-note"]), "缺的该多一句说明 {}".format(one["#sum-note"]))
     need.done(name)
@@ -3176,7 +3177,7 @@ def test_the_flash_control_scenarios_differ_from_live_float_only_where_they_say(
 
 def test_screenshots_turn_off_the_popover_animation(tmp_path, monkeypatch):
     """不开 Chrome：截图（TLT_DOM_SHOTS）那一次 Chrome 带 --force-prefers-reduced-motion，浮层不会截在弹出动画半路、
-    半透明发灰（审查第 8 条：「再点确认」那张截图就是这样）；扫描那一次不带。"""
+    半透明发灰（审查第 8 条：「确认清空」那张截图就是这样）；扫描那一次不带。"""
     site = _Site(WEB_DIR)
     sc = {"page": "float", "page_lang": "en", "lang": "en", "size": [460, 330]}
     calls = []

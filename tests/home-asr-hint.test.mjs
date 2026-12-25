@@ -1,12 +1,12 @@
-// 首页输入框下面那一行「语音模型还没下载（约 3.1 GB）[现在下载]」（#asr-model-hint，2026-10-29 用户选的 launch-2 A）。
+// 首页输入框下面那一行「● 语音模型　未下载 · 3.1 GB　[下载]」（#asr-model-hint，2026-10-29 用户选的 launch-2 A）。
 //
-// 自检「语音识别」一行的「现在下载」（tests/asr-fetch.test.mjs）收在「记录与系统 > 启动自检」里，只有提醒时整行折叠成
+// 自检「语音识别」一行的「下载」（tests/asr-fetch.test.mjs）收在「记录与系统 > 启动自检」里，只有提醒时整行折叠成
 // 「通过 · N 项提醒」，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。首页这一行跟自检那一行
 // 看同一个东西（这一行带不带 action: "download_asr_model"），页面（web/app.js renderAsrHint）：
-//   1. 带 action 才出现，写上多大（GB 一位小数，不到 1 GB 写 MB，不知道多大就不写括号）；不带就藏起来；
-//   2. 按钮发同一条 {type: "download_asr_model"}，点了马上变成灰的「正在下载…」；自检里那颗跟着一起变，反过来也一样；
+//   1. 带 action 才出现，写上多大（GB 一位小数，不到 1 GB 写 MB，不知道多大就不写）；不带就藏起来；
+//   2. 按钮发同一条 {type: "download_asr_model"}，点了马上变成灰的「下载中」；自检里那颗跟着一起变，反过来也一样；
 //      和本地服务断开时什么都没发出去，按钮照旧；
-//   3. 后端说 busy（下载中重连、重放的 hello）时是灰的「正在下载…」；下完后端重发那一行（没有 action），这一行
+//   3. 后端说 busy（下载中重连、重放的 hello）时是灰的「下载中」；下完后端重发那一行（没有 action），这一行
 //      自己消失；没下成（重发、不再 busy）按钮回来，可以再点；
 //   4. 连接中、直播中整个开始面板本来就藏着；断开时置灰；待机、已结束、出错时可以点。
 // 页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs），中文、英文两种界面各跑一遍。
@@ -16,17 +16,16 @@ import { loadDesktop, web } from "./desktop-page.mjs";
 
 const CJK = /[　-〿぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;
 const TEXT = {
-  zh: { gb: "语音模型还没下载（约 3.1 GB）", mb: "语音模型还没下载（约 484 MB）", plain: "语音模型还没下载",
-        btn: "现在下载", busy: "正在下载…" },
-  en: { gb: "The speech model isn’t downloaded yet (about 3.1 GB)",
-        mb: "The speech model isn’t downloaded yet (about 484 MB)",
-        plain: "The speech model isn’t downloaded yet", btn: "Download Now", busy: "Downloading…" },
+  zh: { gb: "未下载 · 3.1 GB", mb: "未下载 · 484 MB", plain: "未下载", about: "约 3.1 GB",
+        btn: "下载", busy: "下载中" },
+  en: { gb: "Not downloaded · 3.1 GB", mb: "Not downloaded · 484 MB", plain: "Not downloaded", about: "About 3.1 GB",
+        btn: "Download", busy: "Downloading…" },
 };
 
 function asrRow(extra) {
   return Object.assign({ name: "Speech Recognition", level: "warn",
                          detail: "mlx + large-v3 (model not downloaded yet, about 3.1 GB)",
-                         fix: "Click Download Now here before you go live." }, extra);
+                         fix: "Click Download here before you go live." }, extra);
 }
 const ACTION = { action: "download_asr_model", size_mb: 3100, busy: false };
 const DONE = { name: "Speech Recognition", level: "ok", detail: "mlx + large-v3 (model downloaded)", fix: "" };
@@ -48,7 +47,7 @@ function idlePage(lang, checks, state = "idle") {
 }
 const hint = (page) => page.el("asr-model-hint");
 const shown = (page) => !hint(page).classList.contains("hidden");
-const text = (page) => page.el("asr-model-hint-text").textContent;
+const text = (page) => page.el("asr-model-hint-state").textContent;
 const btn = (page) => page.el("asr-model-hint-btn");
 const scBtn = (page) => page.el("sc-list").querySelector(".sc-action");
 const fetches = (page) => page.sent.filter((m) => m.type === "download_asr_model");
@@ -63,7 +62,8 @@ test("页面源码：这一行在输入框下面、开始面板里，起始是�
   const options = html.indexOf('class="sp-options"');
   assert.ok(panel < input && input < row && row < options, "要在输入框之后、常用选项之前");
   assert.match(html, /<div id="asr-model-hint" class="sp-model-hint hidden"/);
-  assert.match(html, /<button id="asr-model-hint-btn"[^>]*data-en="Download Now"[^>]*>现在下载<\/button>/);
+  assert.match(html, /<button id="asr-model-hint-btn"[^>]*data-en="Download"[^>]*>下载<\/button>/);
+  assert.match(html, /<span class="lamp warn" aria-hidden="true"><\/span>\s*<span id="asr-model-hint-text"[^>]*><span class="ln-name" data-en="Speech model">语音模型<\/span>/);
   assert.match(html, /id="asr-model-hint-btn"[^>]*aria-describedby="asr-model-hint-text"/);
 });
 
@@ -75,6 +75,7 @@ for (const lang of ["zh", "en"]) {
     const page = idlePage(lang, [asrRow(ACTION), { name: "Storage", level: "ok", detail: "80 GB", fix: "" }]);
     assert.equal(shown(page), true);
     assert.equal(text(page), X.gb);
+    assert.equal(btn(page).title, X.about, "「约」在按钮的悬停里");
     assert.equal(btn(page).textContent, X.btn);
     assert.equal(btn(page).disabled, false);
     if (lang === "en") assert.doesNotMatch(text(page) + btn(page).textContent, CJK);
@@ -83,6 +84,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(text(page), X.mb);
     pushChecks(page, [asrRow(Object.assign({}, ACTION, { size_mb: null }))]);
     assert.equal(text(page), X.plain);
+    assert.equal(btn(page).title, "");
   });
 
   test(name("模型已下载、自检还没出结果、别的提醒：这一行都不出现"), () => {
@@ -93,7 +95,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(shown(idlePage(lang, [cpu])), false);
   });
 
-  test(name("点了发 download_asr_model，两颗按钮一起变成灰的「正在下载…」"), () => {
+  test(name("点了发 download_asr_model，两颗按钮一起变成灰的「下载中」"), () => {
     const page = idlePage(lang, [asrRow(ACTION)]);
     btn(page).click();
     assert.deepEqual(fetches(page), [{ type: "download_asr_model" }]);
@@ -128,7 +130,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(btn(page).disabled, false);
   });
 
-  test(name("后端说正在下载：灰的「正在下载…」；下完这一行消失；没下成按钮回来"), () => {
+  test(name("后端说正在下载：灰的「下载中」；下完这一行消失；没下成按钮回来"), () => {
     const page = idlePage(lang, [asrRow(Object.assign({}, ACTION, { busy: true }))]);
     assert.equal(shown(page), true);
     assert.equal(btn(page).textContent, X.busy);
@@ -167,7 +169,7 @@ for (const lang of ["zh", "en"]) {
 const scOpen = (page) => !page.el("sc-list").classList.contains("hidden");
 
 for (const lang of ["zh", "en"]) {
-  test("带「现在下载」的提醒不让「启动自检」自己展开，首页这一行在说（" + lang + "）", () => {
+  test("带「下载」的提醒不让「启动自检」自己展开，首页这一行在说（" + lang + "）", () => {
     const page = idlePage(lang, [asrRow(ACTION)]);
     assert.equal(shown(page), true);
     assert.equal(scOpen(page), false);

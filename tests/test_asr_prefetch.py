@@ -1,4 +1,4 @@
-"""待机时提前下载语音识别模型：自检「语音识别」一行的「现在下载」（app/pipeline_asr_fetch.py）。
+"""待机时提前下载语音识别模型：自检「语音识别」一行的「下载」（app/pipeline_asr_fetch.py）。
 
 2026-10-29 新 Mac 上第一次真正开播：新装机第一次点「开始翻译」，要等拿到流地址之后才开始下载 large-v3
 （约 3.1 GB），那时直播已经开始了，字幕要等它下完。自检早就知道模型还没下（「首次开播需先下载模型」），
@@ -235,10 +235,17 @@ def test_idle_click_downloads_the_planned_model_once_and_refreshes_the_row(monke
     assert refreshed[0] is True and refreshed[-1] is False   # 开始时那一行转成「正在下载」，下完刷回来
     assert ct2["built"] == []                             # 只下文件，不加载
     idle = [m["detail"] for m in statuses(server) if m["state"] == "idle"]
-    assert idle[0] == "正在下载语音识别模型 small（约 484 MB，只需这一次）…"
-    assert en(idle[0]) == "Downloading speech model small (about 484 MB, only needed once)…"
-    assert idle[-1] == "语音识别模型已下载，可以开始了。"
-    assert en(idle[-1]) == "The speech model is downloaded. You can start now."
+    assert idle[0] == "正在下载语音模型 · 484 MB…"
+    assert en(idle[0]) == "Downloading speech model · 484 MB…"
+    assert idle[-1] == "语音模型已下载"
+    assert en(idle[-1]) == "Speech model downloaded"
+    tones = [m.get("tone") for m in statuses(server) if m["state"] == "idle"]
+    assert (tones[0], tones[-1]) == ("attn", "ok")        # 灯：在下是黄，下好是绿
+
+
+@pytest.mark.parametrize("size_mb, text", [(3100, "3.1 GB"), (484, "484 MB"), (None, "")])
+def test_the_size_in_the_main_line_is_a_plain_number(size_mb, text):
+    assert Pipeline._plain_size(size_mb) == text
 
 
 @pytest.mark.parametrize("busy", ["stream", "update"])
@@ -258,7 +265,7 @@ def test_a_click_while_connecting_live_or_updating_downloads_nothing(monkeypatch
     assert fetched == []
     assert statuses(server) == []
     assert "这次不下载识别模型" in capsys.readouterr().out
-    # 页面一点就把按钮置灰成「正在下载…」：没下也要重发那一行，按钮才回得来
+    # 页面一点就把按钮置灰成「下载中」：没下也要重发那一行，按钮才回得来
     assert refreshed == [False]
 
 
@@ -315,13 +322,14 @@ def test_not_enough_storage_downloads_nothing_and_says_how_much_is_needed(monkey
 
     run(scenario())
     assert fetched == []
-    # 那句话叫中控腾出空间后再点：页面上点击时置灰的「正在下载…」要靠重发这一行（不再 busy）放回来，
+    # 那句话叫中控腾出空间后再点：页面上点击时置灰的「下载中」要靠重发这一行（不再 busy）放回来，
     # 不重发就一直灰着，再也点不了（审查 review-launch）
     assert refreshed == [False]
     (msg,) = statuses(server)
-    assert msg["detail"] == "空间不够，没下载。只剩 0.8 GB，要 1.5 GB。腾点空间，再点「现在下载」。"
-    assert en(msg["detail"]) == ("Not enough storage, so it wasn’t downloaded. 0.8 GB available, 1.5 GB needed. "
-                                 "Free up some space, then click Download Now.")
+    assert msg["detail"] == "空间不足，无法下载语音模型\n剩余 0.8 GB，需要 1.5 GB。\n清理空间后，再次点「下载」。"
+    assert en(msg["detail"]) == ("Not enough space for the speech model\n0.8 GB available, 1.5 GB needed.\n"
+                                 "Free up space, then click Download again.")
+    assert msg["tone"] == "attn"
 
 
 def test_a_failed_download_says_what_happened_and_what_to_do(monkeypatch, tmp_path, ct2, capsys):
@@ -339,9 +347,9 @@ def test_a_failed_download_says_what_happened_and_what_to_do(monkeypatch, tmp_pa
 
     run(scenario())
     last = [m["detail"] for m in statuses(server)][-1]
-    assert last == "语音模型没下完（Connection reset by peer）。再点一次「现在下载」。"
-    assert en(last) == ("The speech model didn’t finish downloading (Connection reset by peer). "
-                        "Click Download Now again.")
+    assert last == "语音模型下载失败\n技术细节：Connection reset by peer\n再次点「下载」重试。"
+    assert en(last) == ("Speech model download failed\nDetails: Connection reset by peer\n"
+                        "Click Download to try again.")
     assert "[警告] 识别模型没能提前下载完：Connection reset by peer" in capsys.readouterr().out
 
 
@@ -416,7 +424,7 @@ def test_progress_goes_to_the_idle_status_and_stays_quiet_once_a_session_starts(
 
 
 def test_the_session_progress_counts_what_was_already_downloaded_before_start(monkeypatch, tmp_path, ct2):
-    """点了「现在下载」、下到一半点开始：开播那边（_settle_asr_fetch）的进度从提前下载的起点算。以前它自己从
+    """点了「下载」、下到一半点开始：开播那边（_settle_asr_fetch）的进度从提前下载的起点算。以前它自己从
     点开始那一刻量起点，已经下好的部分不算：large-v3 下了 2.5 GB 再点开始，卡片上从 0% 重新数（审查 review-launch）。"""
     p, server, fetched, gate, refreshed = _idle_pipeline(monkeypatch, tmp_path, ct2)
     gate.clear()

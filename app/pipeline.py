@@ -771,7 +771,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         elif mtype == "open_guard_dir":
             return self._open_guard_dir()      # 弹幕留意的规则文件夹，见 pipeline_guard.py
         elif mtype == "download_asr_model":
-            # 自检「语音识别」一行的「现在下载」：待机时提前下载识别模型（app/pipeline_asr_fetch.py）。放后台跑、
+            # 自检「语音识别」一行的「下载」：待机时提前下载识别模型（app/pipeline_asr_fetch.py）。放后台跑、
             # 立刻返回；连接中、直播中、更新中不下。只有本机页面发得出来：手机入站只认 retranslate，浮窗页的
             # 入站一律丢弃
             return self._request_asr_prefetch()
@@ -892,8 +892,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         except OSError as exc:
             print("[警告] 打开品牌词表文件夹失败：{}".format(exc))
             return self.server.broadcast(
-                {"type": "notice", "text": L("无法打开文件夹：{}",
-                                             "Couldn’t open the folder: {}").format(BRAND_DIR)})
+                {"type": "notice", "text": L("无法打开文件夹\n{}",
+                                             "Couldn’t open the folder\n{}").format(BRAND_DIR)})
         return None
 
     # 一键更新暂停监听后，新进程要在这么久之内起来，才自动接着监听（记号读到即删）
@@ -2167,8 +2167,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         return bool(getattr(updater, "_applying", False)) \
             or getattr(self, "_update_pause", None) is not None
 
-    async def _provision_note(self, text):
-        """后台备模型的进度：待机时走 status（首页大字），直播中只发 notice。
+    async def _provision_note(self, text, tone=None):
+        """后台备模型的进度：待机时走 status（首页大字，tone 是那一条的灯，见 app/server.py status），直播中只发
+        notice。
         这个下载要几分钟，而用户完全可以在它跑着的时候点开始——那时再广播
         status=idle 会把界面从「直播中」拽回待机、停止按钮消失，每 5% 刷一次。
 
@@ -2181,7 +2182,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 更新期间状态行是「正在更新，监听已暂停」那句，也不能被下载进度盖掉
             await self.server.broadcast({"type": "notice", "text": text})
         else:
-            await self.server.status("idle", text)
+            await self.server.status("idle", text, **({"tone": tone} if tone else {}))
 
     # 后台的事（模型下载进度）不能盖掉的结束状态：这一场自己结束了，主窗口要一直说清是怎么结束的
     KEEP_END_STATES = ("ended", "error")
@@ -2217,7 +2218,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     def _asr_check_state(self):
         """交给自检「语音识别」那一行的实际加载结果（加载失败、出错后改用了 CPU），以及待机时的提前下载
-        是不是还没完（fetching：那一行的「现在下载」置灰，见 app/pipeline_asr_fetch.py）。"""
+        是不是还没完（fetching：那一行的「下载」置灰，见 app/pipeline_asr_fetch.py）。"""
         return {"load_error": getattr(self, "_asr_load_error", None),
                 "fallback": getattr(self, "_asr_fallback", None),
                 "fetching": self._asr_fetching()}
@@ -3788,7 +3789,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._stage(sess, "model_load", self.STAGE_MODEL_LOAD_SEC)
         # 上一场「改用 CPU」的加载被停止打断、还在线程里跑：先等它，别和下面的加载同时驻留两份
         await self._settle_fallback_load(key)
-        # 待机时点了「现在下载」、还没下完：先等它下完，下面的加载命中缓存，不并行起第二份下载
+        # 待机时点了「下载」、还没下完：先等它下完，下面的加载命中缓存，不并行起第二份下载
         await self._settle_asr_fetch()
         if self._transcriber is None or self._transcriber_key != key:
             # 正在用的是出错后改用的 CPU 模型：先放掉再加载新配置，两个模型不同时驻留
@@ -4686,8 +4687,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     async def _asr_loaded_ok(self, refresh=False):
         """按配置加载成功：之前记下的加载失败作废，自检「语音识别」那一行刷回来。
 
-        那一行还带着「现在下载」时也刷新：没点「现在下载」就开播，模型是这一场加载时自己下好的。不刷新的话，
-        停下后自检那一行和首页输入框下面那一行（web/app.js renderAsrHint）还说「语音模型还没下载」。"""
+        那一行还带着「下载」时也刷新：没点「下载」就开播，模型是这一场加载时自己下好的。不刷新的话，
+        停下后自检那一行和首页输入框下面那一行（web/app.js renderAsrHint）还说没下载。"""
         if getattr(self, "_asr_load_error", None) is not None:
             self._asr_load_error = None
             refresh = True
@@ -4695,7 +4696,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             await self._refresh_asr_check()
 
     def _asr_row_offers_download(self):
-        """已发布的自检里，「语音识别」那一行是不是还带着「现在下载」（action）。"""
+        """已发布的自检里，「语音识别」那一行是不是还带着「下载」（action）。"""
         from .selfcheck import ACTION_DOWNLOAD_ASR
         return any(c.get("action") == ACTION_DOWNLOAD_ASR for c in self._published_checks() or [])
 

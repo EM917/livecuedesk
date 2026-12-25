@@ -197,6 +197,11 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(level(), ["fail"], "等不到开播、监听停了：红");
     status(page, "ended", W.resolving);
     assert.deepEqual(level(), ["info"]);
+    status(page, "idle", W.resolving, { tone: "ok" });
+    assert.deepEqual(level(), ["info"], "办成了的一句：普通一条");
+    assert.ok(page.el("status-banner").cls.includes("ok"), "灯是绿的（样式看 .ok）");
+    status(page, "idle", W.resolving);
+    assert.equal(page.el("status-banner").cls.includes("ok"), false);
   });
 
   // 横幅是共用的：「连续多条字幕翻译失败」那句（trackTranslateHealth）会整段换掉横幅里的字。翻译恢复、那句收起之后，
@@ -483,6 +488,10 @@ for (const lang of ["zh", "en"]) {
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 }
+
+test("样式：办成了的一句（.ok）灯是绿的", () => {
+  assert.match(style, /\.status-banner\.ok\.cond-head::before \{ background: var\(--on\)/);
+});
 
 test("样式：横幅和提示里的「详情」不把那一行撑高；路径行在横幅里有上下空；ZIP 说明独占一行", () => {
   assert.match(style, /\.banner-more \{ margin: -2px 0 -2px 8px; vertical-align: top; \}/);

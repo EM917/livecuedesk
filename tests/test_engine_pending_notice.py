@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import i18n, localmodel, pipeline as pipeline_mod, translator, viewer as viewer_mod
+from app import i18n, localmodel, pipeline as pipeline_mod, pipeline_engine, translator, viewer as viewer_mod
 from app.pipeline import Pipeline
 from tests.helpers import poll_until, run
 
@@ -22,7 +22,7 @@ class StubServer:
         self.broadcasts = []
         self.statuses = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.statuses.append((state, detail))
 
     async def broadcast(self, msg):
@@ -347,9 +347,9 @@ def test_defer_pull_without_waiting_engine_keeps_the_old_sentence(world):
         (text,) = [m["text"] for m in p.server.broadcasts if m.get("type") == "notice"] or [None]
         status = p.server.statuses
         out = text or status[-1][1]
-        assert zh(out) == "本地翻译模型 Hy-MT2 7B 还没下载，停止后自动下载"
-        assert en(out) == ("The local translation model Hy-MT2 7B isn’t downloaded yet. It downloads "
-                           "automatically after monitoring stops.")
+        assert zh(out) == "翻译模型未下载\nHy-MT2 7B 将在停止后自动下载。"
+        assert en(out) == ("Translation model not downloaded\nHy-MT2 7B downloads automatically "
+                           "after monitoring stops.")
 
 
 def test_a_failing_sentence_does_not_break_picking_an_engine(world, monkeypatch):
@@ -492,18 +492,35 @@ def failed_status(w, before):
     return p.server.statuses[-1][1]
 
 
-def test_download_failure_sentence_has_quotes_and_unchanged_english(world):
+def test_download_failure_sentence_says_who_gets_the_captions(world):
     text = failed_status(world, "google")
-    assert zh(text) == "翻译模型没下成：boom。先用「Google 免费接口」，下一场停止后自动再试"
-    assert en(text) == ("Couldn’t download the translation model: boom. Using Google (free) for now. The app "
-                        "tries again after the next session stops.")
+    assert zh(text) == "翻译模型下载失败，字幕将发送至 Google\n技术细节：boom\n当前使用 Google 免费接口。\n下一场停止后自动重试。"
+    assert en(text) == ("Translation model download failed. Captions are sent to Google.\nDetails: boom\n"
+                        "Google (free) is in use.\nThe app tries again after the next session stops.")
+
+
+def test_download_failure_sentence_with_a_local_engine_names_no_receiver(world):
+    text = failed_status(world, "gemma")
+    label = translator.engine_label("gemma")
+    assert zh(text) == "翻译模型下载失败\n技术细节：boom\n当前使用 {}。\n下一场停止后自动重试。".format(zh(label))
+    assert en(text) == ("Translation model download failed\nDetails: boom\n{} is in use.\n"
+                        "The app tries again after the next session stops.").format(en(label))
+
+
+def test_the_receiver_in_the_main_line_covers_the_same_engines_as_the_sent_half():
+    P = pipeline_engine.EngineProvisionMixin
+    for name in ("google", "deepl", "claude", "openai", "hymt2", "hymt2-7b", "gemma", "auto", "none", None):
+        assert (P._sent_to(name) is None) == (P._sent_half(name) is None), name
+    assert [zh(P._sent_to(n)) for n in ("google", "deepl", "claude", "openai")] == [
+        "Google", "DeepL", "Anthropic", "接口提供方"]
+    assert en(P._sent_to("openai")) == "the API provider"
 
 
 def test_download_failure_sentence_without_translation(world):
     text = failed_status(world, None)
-    assert zh(text) == "翻译模型没下成：boom。先不翻译，下一场停止后自动再试"
-    assert en(text) == ("Couldn’t download the translation model: boom. No translation for now. The app tries "
-                        "again after the next session stops.")
+    assert zh(text) == "翻译模型下载失败，仅显示原文\n技术细节：boom\n当前仅显示原文。\n下一场停止后自动重试。"
+    assert en(text) == ("Translation model download failed. Original text only.\nDetails: boom\n"
+                        "Captions show the original text.\nThe app tries again after the next session stops.")
 
 
 def test_sent_half_list_matches_the_engines_the_page_counts_as_sending_out():
@@ -661,30 +678,30 @@ def test_remind_start_after_deferred_leftover_says_exactly_one_sentence(world):
 
 
 def test_defer_pull_during_update_says_the_old_sentence_word_for_word(world, monkeypatch):
-    """4：一键更新进行中、在等的正是这个模型：_defer_pull 说的仍是旧句「…更新结束后自动下载」，不换新句。"""
+    """4：一键更新进行中、在等的正是这个模型：_defer_pull 说的仍是「…更新结束后自动下载」，不换成「用的是谁」那句。"""
     p = world.p
     p.translator = Named("google")
     p._engine_pending = "hymt2-7b"
     monkeypatch.setattr(p, "_update_in_progress", lambda: True)
     run(p._defer_pull(translator.HYMT2_LARGE))
     out = ([m["text"] for m in p.server.broadcasts if m.get("type") == "notice"] or [p.server.statuses[-1][1]])[-1]
-    assert zh(out) == "本地翻译模型 Hy-MT2 7B 还没下载，更新结束后自动下载"
-    assert en(out) == ("The local translation model Hy-MT2 7B isn’t downloaded yet. It downloads "
-                       "automatically after the update finishes.")
+    assert zh(out) == "翻译模型未下载\nHy-MT2 7B 将在更新结束后自动下载。"
+    assert en(out) == ("Translation model not downloaded\nHy-MT2 7B downloads automatically "
+                       "after the update finishes.")
 
 
 def test_defer_pull_when_the_model_in_use_vanished_keeps_the_old_sentence(world):
     """4：正在用的本地模型中途被删掉：args.translator 是 hymt2-7b、可没有在等的引擎（_engine_pending 空）：
-    仍说旧句，不说「本场继续用」。"""
+    仍说这一句，不说「本场继续用」。"""
     p = world.p
     p.args.translator = "hymt2-7b"
     p.translator = Named("hymt2-7b")
     p._engine_pending = None
     run(p._defer_pull(translator.HYMT2_LARGE))
     out = ([m["text"] for m in p.server.broadcasts if m.get("type") == "notice"] or [p.server.statuses[-1][1]])[-1]
-    assert zh(out) == "本地翻译模型 Hy-MT2 7B 还没下载，停止后自动下载"
-    assert en(out) == ("The local translation model Hy-MT2 7B isn’t downloaded yet. It downloads "
-                       "automatically after monitoring stops.")
+    assert zh(out) == "翻译模型未下载\nHy-MT2 7B 将在停止后自动下载。"
+    assert en(out) == ("Translation model not downloaded\nHy-MT2 7B downloads automatically "
+                       "after monitoring stops.")
 
 
 @pytest.mark.parametrize("how", ["deferred_live", "download_running"])

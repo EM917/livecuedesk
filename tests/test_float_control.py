@@ -299,7 +299,7 @@ def test_the_real_model_download_progress_after_an_end_keeps_the_end_card(attent
     async def go():
         await p.server.status("live", "")
         await p.server.status("ended", "")
-        await p._provision_note("正在准备本地翻译模型（约 1.1 GB，只需这一次）…")
+        await p._provision_note("正在准备翻译模型…\n约 1.1 GB，仅需下载一次。")
         await p._provision_note("正在下载本地翻译模型：40%（440 / 1100 MB，只需这一次）…")
     asyncio.run(go())
     assert [m["state"] for m in sent if m.get("type") == "status"] == ["live", "ended"]

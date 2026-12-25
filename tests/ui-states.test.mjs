@@ -26,7 +26,7 @@ const TEXT = {
     waiting: "Waiting for the first caption…",
     cmtConnected: "Connected. Waiting for comments…",
     cmtDisconnected: "Disconnected. Reconnecting…",
-    badInput: /^This isn’t a live link or username\. .*Display names won’t work\.$/,
+    badInput: /^Link or username not recognizedThe @username is on the streamer’s profile\. Display names don’t work\.$/,
     ready: "Ready",
   },
   zh: {
@@ -35,7 +35,7 @@ const TEXT = {
     waiting: "等待第一句字幕…",
     cmtConnected: "已连接，等待观众发评论…",
     cmtDisconnected: "评论流断开，重连中…",
-    badInput: /^认不出这个输入：请粘贴直播间链接，或输入主播的英文用户名.*中文昵称不行）。$/,
+    badInput: /^无法识别链接或用户名@用户名见主播主页，昵称不可用。$/,
     ready: "待机",
   },
 };

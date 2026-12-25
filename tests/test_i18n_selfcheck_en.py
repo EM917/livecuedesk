@@ -383,7 +383,7 @@ def test_every_selfcheck_row_reads_as_english(scenario, monkeypatch, tmp_path):
         # - recheck：「浏览器登录态」那一行带「完全磁盘访问权限」那几步时多出来的布尔键（页面画「重新检查」），
         #   不是文字，英文界面上不用换。fda：同一行在 macOS 上多出来的 {按钮: 那一行}，只跟着 recheck 出现，
         #   那几行是文字，也得是英文
-        # - action / size_mb / busy：「语音识别」一行模型还没下全时多带「现在下载」那一下（app/selfcheck.py _check）
+        # - action / size_mb / busy：「语音识别」一行模型还没下全时多带「下载」那一下（app/selfcheck.py _check）
         # - fix_label：办法收在按钮后面的行多带按钮上的字，也得是英文
         if "fix_label" in row:
             assert en["fix_label"] in ("How to Fix", "How to Install", "How to Translate on This Computer"), \

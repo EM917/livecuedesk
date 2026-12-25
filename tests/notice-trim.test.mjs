@@ -34,7 +34,7 @@ const TEXT = {
     updating: "Updating…",
     pass: "All passed",
     fail: "1 feature isn’t working",
-    heading: "Enter a TikTok Live Link or @username",
+    heading: "Live Link or @username",
   },
   zh: {
     ended: "上一场字幕在下方。",
@@ -43,7 +43,7 @@ const TEXT = {
     updating: "更新中…",
     pass: "全部通过",
     fail: "1 项功能未生效",
-    heading: "输入 TikTok 直播间地址或 @用户名",
+    heading: "直播间链接或 @用户名",
   },
 };
 

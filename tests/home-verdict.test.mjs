@@ -2,7 +2,7 @@
 //   取景框右上角的自检结论 #selfcheck-verdict（数就是 selfcheck 消息里的 summary）：
 //   有失败：结论红（灯 .fail）、字「N 项功能未生效」（同时有提醒写「N 项提醒 · N 项功能未生效」）；
 //           「记录与系统 > 启动自检」那一行自己展开，那一行的摘要写失败数、行头带 .has-fail；
-//   只有提醒：结论黄、那一行不自己展开；全过：绿「全部通过」；还没结果：空心灯「自检中…」；
+//   只有提醒：结论黄、那一行不自己展开；全过：绿「全部通过」；还没结果：空心灯「检查中」；
 //   点结论 = 那一行展开（已展开不收）、焦点给 #sc-head；
 //   断线：结论不进断线置灰（照样点得开）；超过 20 秒（body.offline）样式把结论写成「—」配虚线灯（读 web/style.css 那几条）。
 // 页面是 node:vm 里真跑的 web/app.js，中文、英文两种界面各跑一遍。
@@ -12,7 +12,7 @@ import { web } from "./desktop-page.mjs";
 import { homePage, SELFCHECK, sentOf, chain, assertShown, hiddenNow, expanded } from "./home-helpers.mjs";
 
 const TEXT = {
-  zh: { fail: "1 项功能未生效", both: "1 项提醒 · 1 项功能未生效", warn: "1 项提醒", ok: "全部通过", wait: "自检中…", failRow: "1 项功能未生效" },
+  zh: { fail: "1 项功能未生效", both: "1 项提醒 · 1 项功能未生效", warn: "1 项提醒", ok: "全部通过", wait: "检查中", failRow: "1 项功能未生效" },
   en: { fail: "1 feature isn’t working", both: "1 warning · 1 feature isn’t working", warn: "1 warning", ok: "All passed", wait: "Checking…", failRow: "1 feature isn’t working" },
 };
 const verdict = (page) => ({ text: page.el("selfcheck-verdict-text").textContent, lamp: page.el("selfcheck-verdict-lamp").className,
@@ -66,7 +66,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(homePage(lang, { selfcheck: sc(2, 0) }).el("sc-summary").textContent, N.failRow, "那一行的摘要也写 2");
   });
 
-  test(name("只有提醒：结论黄、那一行不自己展开；全部通过：绿；还没结果：空心灯「自检中…」"), () => {
+  test(name("只有提醒：结论黄、那一行不自己展开；全部通过：绿；还没结果：空心灯「检查中」"), () => {
     const warn = homePage(lang, { selfcheck: SELFCHECK(0, 1) });
     assert.equal(verdict(warn).text, W.warn);
     assert.match(verdict(warn).lamp, /\bwarn\b/);
@@ -81,7 +81,7 @@ for (const lang of ["zh", "en"]) {
     const wait = homePage(lang, { selfcheck: null });
     assert.equal(wait.el("selfcheck-verdict-lamp").className, "lamp", "空心灯：没有颜色类");
     assert.ok(!/\b(on|warn|fail)\b/.test(wait.el("selfcheck-verdict").className));
-    assert.match(web("index.html"), /id="selfcheck-verdict-text"[^>]*data-en="Checking…"[^>]*>自检中…</, "页面自带的字就是「自检中…」");
+    assert.match(web("index.html"), /id="selfcheck-verdict-text"[^>]*data-en="Checking…"[^>]*>检查中</, "页面自带的字就是「检查中」");
   });
 
   test(name("点结论 = 那一行展开（已展开不收）、焦点给 #sc-head；不发任何消息"), () => {

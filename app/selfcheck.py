@@ -258,7 +258,7 @@ async def check_asr(args, state=None):
                       python_switch_steps(), fix_label=HOW_FIX)
     if cached:
         return _check(NAMES["asr"], OK, detail)
-    # 待机时就能下：这一行带一个「现在下载」（web/app.js renderSelfcheck 画按钮，点了发 download_asr_model）。
+    # 待机时就能下：这一行带一个「下载」（web/app.js renderSelfcheck 画按钮，点了发 download_asr_model）。
     # 上面两种 WARN（Apple 芯片却在用 CPU、Rosetta）不带：那时要做的是换后端 / 换 Python，换了之后要的是
     # 另一个模型，现在下的用不上
     if fetching:

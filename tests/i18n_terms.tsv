@@ -54,7 +54,7 @@ N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Of
 记录与系统	Records and System		首页一组列表的标题，原来的设置分组
 字幕译成{语言}	Captions in {language}	Translating to	首页字幕卡片的第二行
 已回退	Fallback	Fell back | Downgraded	首页字幕卡片的黄色状态字
-等模型 · {引擎名}	Waiting for model · {engine}		选了本地引擎、模型没下好、先用别的引擎时
+{引擎名} · 本地模型未下载	{engine} · Local model not downloaded	Waiting for model	选了本地引擎、模型没下好、先用别的引擎时
 只用规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
 闪购提醒：开启	Flash Sale Notices: On	Notices on	首页闪购卡片第二行；整句各一条，不拼
 闪购提醒：关闭	Flash Sale Notices: Off		同上
@@ -65,7 +65,7 @@ N 项提醒	{n} warnings		单数写 1 warning
 N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t working
 最近一场	Latest Session	Last Stream | Last Session	首页播完的小结卡片标题；Latest 不会被读成最后一条
 时长	Length	Duration | Alerts raised	小结卡片上的数的名字
-声音听到	Heard	Captions heard	同上
+声音接收	Audio received	Captions heard	同上
 闪购续开	Flash Sale renewals	Flash restarts	小结卡片第五个数的名字
 整理中	Preparing summary…	Summarizing… | Putting the summary together…	小结卡片在等回顾时；summary 只用在这一句
 查看字幕	Open Transcript	View Transcript	小结卡片右上角的文字按钮
@@ -111,7 +111,7 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 通过	passed		自检三级；读屏的级别说明里才用 failed
 提醒	warning		自检的中间一级
 未生效	isn’t working		强调功能没起作用，不是测试没过
-现在下载	Download Now	Prefetch | Get Model	Now 说清是现在就下、不等开播
+下载	Download	Prefetch | Get Model | Download Now	语音模型那一行的按钮；多大写在状态里
 翻译引擎	Translation Engine		指路时写 Captions > Translation Engine
 回退	fallback	downgrade	正文写 switched to {engine}
 本地模型	local model	offline model	跑在本机上的翻译模型

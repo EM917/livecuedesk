@@ -132,7 +132,7 @@ GOODS_NAMES = tuple("home-goods-" + k for k in GOODS_KINDS)
 DESKTOP_EN = ("home-idle", "home-selfcheck-fail", "live-full", "live-float", "connecting", "offline",
               "error-4003110", "live-bad", "reconnect-no-audio", "live-flash", "home-flash",
               "home-asr-fetch", "live-hint") + GUARD_NAMES + FLASH_CTL_NAMES + GOODS_NAMES
-# 新装机、语音模型还没下载的首页（输入框下面那一行 #asr-model-hint 和自检里的「现在下载」）：英文那份进上面的扫描，
+# 新装机、语音模型还没下载的首页（输入框下面那一行 #asr-model-hint 和自检里的「下载」）：英文那份进上面的扫描，
 # 两份都量这一行放不放得下（tests/test_i18n_dom.py）
 ASR_FETCH_HOMES = ("home-asr-fetch", "home-asr-fetch-zh")
 ASR_HINT_MEASURE = ("#asr-model-hint", "#asr-model-hint-text", "#asr-model-hint-btn")
@@ -202,7 +202,7 @@ def _checks(fail, free_gb, asr=None):
 
 
 def _asr_missing_row():
-    """「语音识别」一行，模型还没下载（带「现在下载」：action / size_mb / busy）。真的跑 selfcheck.check_asr，
+    """「语音识别」一行，模型还没下载（带「下载」：action / size_mb / busy）。真的跑 selfcheck.check_asr，
     只替掉硬件推导和缓存查询（同 tests/test_i18n_selfcheck_en.py 的 _asr），文字全部来自生产代码。"""
     from app import hwdetect
     args = SimpleNamespace(backend="auto", model=None, device="auto", compute_type="auto")
@@ -516,7 +516,7 @@ def _home_zh(tmp):
 
 
 def _home_asr_fetch(tmp, lang):
-    """新装机：语音模型还没下载。首页输入框下面那一行（#asr-model-hint）出现，自检「语音识别」一行带着「现在下载」
+    """新装机：语音模型还没下载。首页输入框下面那一行（#asr-model-hint）出现，自检「语音识别」一行带着「下载」
     （自检这一行不点开：扫描连藏着的元素也扫）。中文那份只量版面、出截图，不扫漏翻。"""
     with i18n.use(lang):
         server = _server(lang, tmp, asr=_asr_missing_row())

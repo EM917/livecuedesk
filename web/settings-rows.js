@@ -27,12 +27,12 @@ function selfcheckSummary(summary) {
 }
 
 /* 首页取景框右上角的自检结论（index.html #selfcheck-verdict，设计 R4）：同一份 summary，字和灯的颜色。
- * 还没收到自检结果（summary 是 null / undefined）：「自检中…」空心灯（tone ""）。有失败红，同时有提醒写
+ * 还没收到自检结果（summary 是 null / undefined）：「检查中」空心灯（tone ""）。有失败红，同时有提醒写
  * 「N 项提醒 · N 项功能未生效」（设计 R1 那一句）；只有提醒黄；都没有绿「全部通过」。
  * 「功能未生效」和「记录与系统」那一行的摘要（selfcheckSummary）是同一个说法（2026-12-18 设计定，以前这一句写「功能用不了」） */
 function selfcheckVerdict(summary) {
   "use strict";
-  if (!summary) return { text: L("自检中…", "Checking…"), tone: "" };
+  if (!summary) return { text: L("检查中", "Checking…"), tone: "" };
   var fail = Math.max(0, Math.floor(Number(summary.fail)) || 0);
   var warn = Math.max(0, Math.floor(Number(summary.warn)) || 0);
   var warnText = LN(warn, warn + " 项提醒", "1 warning", warn + " warnings");
@@ -44,8 +44,8 @@ function selfcheckVerdict(summary) {
 }
 
 /* 引擎摘要：人话名 + 回退前缀 + 免费额度提示，全部拼进一行 active 文案。
- * label 是同一行去掉「已回退 · / 等模型 · 」前缀的样子（首页字幕卡片上的引擎名：回退另由卡片的黄灯和「已回退」说）。
- * 前缀有两种：后端带了 pending_engine（选了本地引擎、模型还没下好、先用着别的）写「等模型 · 」，卡片不变黄
+ * label 是同一行去掉「已回退 · 」前缀、「 · 本地模型未下载」后缀的样子（首页字幕卡片上的引擎名：回退另由卡片的黄灯和「已回退」说）。
+ * 前后缀有两种：后端带了 pending_engine（选了本地引擎、模型还没下好、先用着别的）在用的引擎后面写「 · 本地模型未下载」，卡片不变黄
  * （waiting 为真）；否则有回退说明写「已回退 · 」。
  * hasNote 供调用方决定要不要给 engine-note 写说明（等模型的说明也在里面）；sig 是
  * 说明本身的签名（空串代表「没有说明」），同样只给 nextAutoOpen 用。
@@ -65,20 +65,23 @@ function engineSummary(info) {
   var label = active;
   var hasNote = !!data.note;
   var waiting = !!data.pending_engine;
-  if (waiting) active = L("等模型 · " + active, "Waiting for model · " + active);
+  if (waiting) active = L(active + " · 本地模型未下载", active + " · Local model not downloaded");
   else if (hasNote) active = L("已回退 · " + active, "Fallback · " + active);
   return { text: active, label: label, hasNote: hasNote, waiting: waiting, sig: hasNote ? String(data.note) : "" };
 }
 
 /* 报警摘要：开关文案、词表状态、以及词表状态和开关状态搭配出来的说明句。
- * count<=0 时 desc 只说「词表为空」，跟 alertsEnabled 无关——没有词就永远
- * 不会命中，这句话本身已经说清楚了，不需要再跟开关状态二选一。 */
+ * count 为 0 时跟 alertsEnabled 无关——没有词就永远不会命中：红灯、状态「无可用词条」、下面一行「不会报警」
+ * （读不出文件时条数也是 0，所以不写「未配置」）。count 是 null / undefined：后端还没报过条数，灯和状态照开关。
+ * tone 是首页卡片的灯：on 绿、fail 红、空串灰。 */
 function watchSummary(alertsEnabled, count) {
   "use strict";
-  var configured = count > 0;
+  var configured = count > 0, known = count !== null && count !== undefined, none = known && !configured;
   return {
-    mode: alertsEnabled ? L("开启", "On") : L("关闭", "Off"),
-    state: configured ? LN(count, "词表 " + count + " 条", "1 term", count + " terms") : L("词表为空", "List empty"),
+    mode: none ? L("无可用词条", "No usable terms") : alertsEnabled ? L("开启", "On") : L("关闭", "Off"),
+    tone: none ? "fail" : alertsEnabled ? "on" : "",
+    state: configured ? LN(count, count + " 个词条", "1 term", count + " terms")
+      : none ? L("不会报警", "No alerts will show") : L("检查中", "Checking…"),
     desc: configured
       ? (alertsEnabled
           ? L("开播后，主播一说到词表里的词就报警。",

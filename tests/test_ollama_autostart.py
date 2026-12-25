@@ -20,7 +20,7 @@ class StubServer:
         self.statuses = []
         self.broadcasts = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.statuses.append((state, detail))
 
     async def broadcast(self, msg):

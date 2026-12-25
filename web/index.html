@@ -128,7 +128,7 @@
       <span class="strip-vr" aria-hidden="true"></span>
       <!-- 停止：平时是小方块加「停止」；播上过以后第一下武装，#stop-armed 写「再点停止」叠在同一个位置（平时的那份留在按钮里、
            藏起来、撑着宽度，旁边的东西不挪），6 秒内再点才停（app.js stopConfirm） -->
-      <button id="stop-btn" class="btn destructive hidden" title="停止当前直播间" data-en-title="Stop monitoring this stream"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span><span id="stop-armed" class="stop-armed" aria-hidden="true"></span></button>
+      <button id="stop-btn" class="btn destructive hidden" title="停止监听" data-en-title="Stop monitoring"><span class="stop-glyph" aria-hidden="true"></span><span class="lbl" data-en="Stop">停止</span><span id="stop-armed" class="stop-armed" aria-hidden="true"></span></button>
     </div>
     <!-- 界面语言的两段切换（用户 2026-10-29）：中文用户困在英文界面里时，认不出「记录与系统」最后那一行的
          App Language。两颗按钮都写语言自称（中文 / English），lang 是各自的语言、标 translate="no"，和
@@ -270,7 +270,7 @@
       <!-- 播完的小结卡片（设计 R9）：本页看着从首页开起来、播上过的那一场，停了 / 下播 / 出错回到首页时才出，再开一场就收起；
            刷新页面后不补出，演示模式不出。五个数就是这一场「每场回顾」里的（recap_get 带这一场的 id，字和格式用 recap.js 的）；
            等后端推来这一场的摘要（config.recap_summary）才要，不轮询，没到之前一行空心灯「整理中」，30 秒没来就收起。
-           没有收尾记录的场次：缺的数写「—」，不写结束时间，下面照回顾的说法加一句。两个按钮只展开「记录与系统」里那一行并滚过去，
+           没有收尾记录的场次：缺的数写「—」，不写结束时间，下面照回顾的说法加一句；没有闪购记录的场次不出「闪购续开」那一格。两个按钮只展开「记录与系统」里那一行并滚过去，
            不发指令（「查看回顾」要的是这一场），断线时照样能点。逻辑见 app.js「播完的小结卡片」 -->
       <section id="last-summary" class="summary hidden" aria-labelledby="sum-title">
         <div class="sum-head">
@@ -286,8 +286,8 @@
         <!-- 五个数：名字在前（读屏先读名字），样式把数放到上面（style.css .summary .fig .v 的 order） -->
         <dl id="sum-figs" class="figs hidden">
           <div id="sum-fig-length" class="fig"><dt class="k" data-en="Length">时长</dt><dd id="sum-length" class="v"></dd></div>
-          <div id="sum-fig-heard" class="fig"><dt class="k" data-en="Heard">声音听到</dt><dd id="sum-heard" class="v"></dd></div>
-          <div id="sum-fig-breaks" class="fig"><dt class="k" data-en="Interruptions">断了几次</dt><dd id="sum-breaks" class="v"></dd></div>
+          <div id="sum-fig-heard" class="fig"><dt class="k" data-en="Audio received">声音接收</dt><dd id="sum-heard" class="v"></dd></div>
+          <div id="sum-fig-breaks" class="fig"><dt class="k" data-en="Interruptions">中断</dt><dd id="sum-breaks" class="v"></dd></div>
           <div id="sum-fig-alerts" class="fig"><dt class="k" data-en="Banned-term alerts">违禁词报警</dt><dd id="sum-alerts" class="v"></dd></div>
           <div id="sum-fig-renewals" class="fig"><dt class="k" data-en="Flash Sale renewals">闪购续开</dt><dd id="sum-renewals" class="v"></dd></div>
         </dl>
@@ -298,7 +298,7 @@
         <span class="tick tl" aria-hidden="true"></span><span class="tick bl" aria-hidden="true"></span><span class="tick br" aria-hidden="true"></span>
         <div class="ff-head">
           <div class="sp-title">
-            <h2 data-en="Enter a TikTok Live Link or @username">输入 TikTok 直播间地址或 @用户名</h2>
+            <h2 data-en="Live Link or @username">直播间链接或 @用户名</h2>
             <button id="input-help-btn" class="help-btn" type="button" aria-expanded="false"
                     aria-controls="input-help" title="输入说明" data-en-title="About links">
               <!-- SF Symbols「info.circle」，跟「记录与系统」里的行图标同一套画法（描边、currentColor） -->
@@ -310,11 +310,11 @@
             </button>
           </div>
           <!-- 自检结论（设计 R4）：文字按钮加灯，数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict）：
-               还没结果「自检中…」空心灯；全过绿「全部通过」；只有提醒黄「N 项提醒」；有失败红「N 项功能未生效」。
+               还没结果「检查中」空心灯；全过绿「全部通过」；只有提醒黄「N 项提醒」；有失败红「N 项功能未生效」。
                点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见，焦点给 #sc-head（app.js）。
                只开合页面上的东西、不发指令，不进断线置灰的名单；断开超过 20 秒写「—」配虚线灯（style.css body.offline） -->
           <button id="selfcheck-verdict" class="verdict" type="button" aria-controls="sc-list"
-                  title="启动自检" data-en-title="Startup Check"><span id="selfcheck-verdict-text" class="verdict-text" data-en="Checking…">自检中…</span><span id="selfcheck-verdict-lamp" class="lamp" aria-hidden="true"></span></button>
+                  title="启动自检" data-en-title="Startup Check"><span id="selfcheck-verdict-text" class="verdict-text" data-en="Checking…">检查中</span><span id="selfcheck-verdict-lamp" class="lamp" aria-hidden="true"></span></button>
         </div>
 
         <div class="sp-input-row">
@@ -328,21 +328,24 @@
              文字由 app.js 写（UNRECOGNIZED_INPUT_MSG），这里留空 -->
         <p id="room-input-error" class="field-error hidden" role="alert"></p>
 
-        <!-- 语音模型还没下载时的一行（2026-10-29 用户选的 launch-2 A）：自检「语音识别」一行的「现在下载」收在
+        <!-- 语音模型还没下载时的一行（2026-10-29 用户选的 launch-2 A）：自检「语音识别」一行的「下载」收在
              「记录与系统 > 启动自检」里，只有提醒时整行折叠，新装机的中控开播前看不到，第一次点「开始翻译」才开始下 3.1 GB。
              app.js renderAsrHint 看自检那一行带不带 download_asr_model：带着才出现，下好后服务端重发那一行就自己消失。
-             按钮发同一条指令。连接中、直播中整个开始面板藏着，这一行跟着藏。文字由 app.js 写，这里留空 -->
+             按钮发同一条指令。连接中、直播中整个开始面板藏着，这一行跟着藏。状态（多大）由 app.js 写，这里留空 -->
         <div id="asr-model-hint" class="sp-model-hint hidden">
-          <span id="asr-model-hint-text" class="sp-model-hint-text"></span>
+          <span class="lamp warn" aria-hidden="true"></span>
+          <span id="asr-model-hint-text" class="sp-model-hint-text"><span class="ln-name" data-en="Speech model">语音模型</span> <span id="asr-model-hint-state" class="ln-value"></span></span>
           <button id="asr-model-hint-btn" class="btn small" type="button" aria-describedby="asr-model-hint-text"
-                  data-en="Download Now">现在下载</button>
+                  data-en="Download">下载</button>
         </div>
 
         <!-- 原来的两段灰字，收进「?」：只有少数场景用得上，不该常驻首屏 -->
         <div id="input-help" class="sp-help hidden">
-          <p data-en="You can also paste a .flv or .m3u8 stream URL.">也可以直接粘贴 .flv / .m3u8 流地址。</p>
-          <p data-en-html="For some live streams, TikTok doesn’t provide a stream URL to the app. In that case, <b>paste the live link and the .flv URL from your browser together</b>, separated by a space. The link is used for comments and glossaries, and the .flv URL for audio.">个别直播间 TikTok 不把流地址给程序。这时把<b>直播间链接和浏览器里的 .flv 地址一起粘进来</b>（中间空格隔开）：前者管弹幕和词表，后者作音频源。</p>
-          <p data-en="The speech model downloads the first time you click Start, and captions wait until it finishes. Until it’s downloaded, Download Now appears below the input field. Click it before you go live.">识别模型在第一次点「开始翻译」时下载，字幕要等它下完。还没下载时，输入框下面会出现「现在下载」，开播前点它先下好。</p>
+          <p data-en="Stream URLs (.flv, .m3u8) also work. With a stream URL alone, comments and the streamer’s glossary aren’t available.">支持 .flv 和 .m3u8 流地址。仅使用流地址时，弹幕和主播词表不可用。</p>
+          <p data-en="If no stream URL is found:">未获取到流地址时：</p>
+          <p data-en="1. Open the live stream in your browser and get its .flv URL.">1. 在浏览器中打开直播间，取得 .flv 地址。</p>
+          <p data-en="2. Paste the live link and the .flv URL together, separated by a space.">2. 将直播间链接与 .flv 地址一起粘贴，以空格分隔。</p>
+          <p data-en="The speech model downloads the first time you click Start, and captions appear when it finishes. You can also click Download below the input field beforehand.">语音模型在首次开始时下载，完成后显示字幕。也可提前点输入框下方的「下载」。</p>
         </div>
 
         <div class="sp-options">
@@ -407,8 +410,8 @@
       <div id="recent-rooms" class="recent-rooms hidden">
         <div class="recent-head">
           <span class="recent-label" data-en="Recent Streams">最近的直播间</span>
-          <button id="recent-clear" class="recent-clear" title="清除最近直播间记录" type="button"
-                  data-en-title="Clear recent streams" data-en="Clear History">清除记录</button>
+          <button id="recent-clear" class="recent-clear" title="清空最近的直播间" type="button"
+                  data-en-title="Clear recent streams" data-en="Clear History">清空</button>
         </div>
         <div id="recent-list" class="recent-list"></div>
       </div>
@@ -528,7 +531,7 @@
               <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-bell"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
               <span id="watch-tile-name" class="tn" data-en="Banned-Term Alerts">违禁词报警</span>
               <span class="ts"><span id="watch-tile-lamp" class="lamp" aria-hidden="true"></span><span id="watch-mode" class="tile-state" data-en="Off">关闭</span></span>
-              <span class="tv"><span id="watch-state" class="tile-line watch-state" data-en="Checking…">检查中…</span></span>
+              <span class="tv"><span id="watch-state" class="tile-line watch-state" data-en="Checking…">检查中</span></span>
             </button>
             <div id="watch-body" class="tile-area hidden" role="region" aria-labelledby="watch-tile-name">
               <!-- 违禁词报警模式：默认关闭。关闭时命中仍会记入审计（不会漏），

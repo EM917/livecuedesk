@@ -292,8 +292,8 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   // 认不出的输入：说明写在输入框下面（专家审查 U9），不再走状态横幅；连接断开时点开始
   page.el("room-input").value = "hola mundo";
   page.el("start-btn").click();
-  assert.match(page.el("room-input-error").textContent, /^This isn’t a live link or username\. .*Display names won’t work\.$/);
-  assert.doesNotMatch(page.el("status-banner").textContent, /live link or username/);
+  assert.match(page.el("room-input-error").textContent, /^Link or username not recognizedThe @username is on the streamer’s profile\. Display names don’t work\.$/);
+  assert.doesNotMatch(page.el("status-banner").textContent, /not recognized/);
   page.offline();
   page.el("start-btn").click();
   assert.equal(page.el("status-banner").textContent,
@@ -716,14 +716,14 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：换主播浮层、最近直播间、清除记录", () => {
+test("英文页：换主播浮层、最近直播间、清空", () => {
   const page = runDesktop();
   hello(page);
   const chips = page.el("recent-list").children;
   assert.deepEqual(chips.map((c) => c.title), ["Start with @maria.ventas", "Start with @otra.tienda"]);
   const clear = page.el("recent-clear");
   clear.click();
-  assert.equal(clear.textContent, "Click Again to Clear");
+  assert.equal(clear.textContent, "Clear?");
   page.fire(6000);
   assert.equal(clear.textContent, "Clear History");
 

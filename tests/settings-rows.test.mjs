@@ -81,11 +81,11 @@ test("有回退提示：文案加「已回退 ·」前缀，hasNote 为真，sig
   assert.equal(s.sig, "上次选的翻译引擎 DeepL 还没有密钥，本次先用自动");
 });
 
-test("等模型：后端带了 pending_engine 就写「等模型 ·」前缀（不是「已回退」）；回退照旧；两样都没有没有前缀", () => {
+test("等模型：后端带了 pending_engine 就在引擎名后面写「 · 本地模型未下载」（不是「已回退」）；回退照旧；两样都没有没有前缀", () => {
   const note = "本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」；下好后自动换上。";
   const waiting = engineSummary({ engine: "hymt2-7b", active_label: "Google 免费接口", note, pending_engine: "hymt2-7b" });
-  assert.equal(waiting.text, "等模型 · Google 免费接口");
-  assert.equal(waiting.label, "Google 免费接口", "label 不带前缀");
+  assert.equal(waiting.text, "Google 免费接口 · 本地模型未下载");
+  assert.equal(waiting.label, "Google 免费接口", "label 只有引擎名");
   assert.deepEqual([waiting.waiting, waiting.hasNote, waiting.sig], [true, true, note]);
   const fell = engineSummary({ engine: "auto", active_label: "Google 免费接口", note: "x", pending_engine: null });
   assert.deepEqual([fell.text, fell.waiting], ["已回退 · Google 免费接口", false]);
@@ -103,7 +103,7 @@ test("没有回退提示：hasNote 为假，sig 是空串", () => {
 
 test("词表非空、开关开：desc 说明会实时报警", () => {
   assert.deepEqual(watchSummary(true, 53), {
-    mode: "开启", state: "词表 53 条", configured: true,
+    mode: "开启", tone: "on", state: "53 个词条", configured: true,
     desc: "开播后，主播一说到词表里的词就报警。",
   });
 });
@@ -111,17 +111,25 @@ test("词表非空、开关开：desc 说明会实时报警", () => {
 test("词表非空、开关关：desc 说明只记下来", () => {
   const s = watchSummary(false, 53);
   assert.equal(s.mode, "关闭");
+  assert.equal(s.tone, "");
   assert.equal(s.desc, "报警关着，命中只记下来。");
 });
 
-test("词表为空：不管开关状态，desc 都是「不会报警」，跟开关状态无关", () => {
+test("词表里一条能用的都没有：不管开关状态，desc 都是「不会报警」，跟开关状态无关", () => {
   const on = watchSummary(true, 0);
   const off = watchSummary(false, 0);
-  assert.equal(on.state, "词表为空");
-  assert.equal(off.state, "词表为空");
+  for (const s of [on, off]) assert.deepEqual([s.tone, s.mode, s.state], ["fail", "无可用词条", "不会报警"]);
   assert.equal(on.desc, off.desc);
   assert.equal(on.desc, "没有读到违禁词，不会报警。");
   assert.equal(on.configured, false);
+});
+
+test("后端还没报过条数：灯和状态照开关，第三行写检查中，不当成没有词", () => {
+  for (const none of [null, undefined]) {
+    const on = watchSummary(true, none), off = watchSummary(false, none);
+    assert.deepEqual([on.tone, on.mode, on.state], ["on", "开启", "检查中"]);
+    assert.deepEqual([off.tone, off.mode, off.state], ["", "关闭", "检查中"]);
+  }
 });
 
 // ---- nextAutoOpen：签名没变就不动，变了才按调用方的规则展开/收起 ----

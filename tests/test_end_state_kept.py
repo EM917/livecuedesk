@@ -20,7 +20,7 @@ from app.translator import HYMT2_SMALL
 from tests.helpers import run
 from tests.test_resilience_stream import make_pipeline
 
-PROGRESS = ("正在准备本地翻译模型（约 1.1 GB，只需这一次）…",
+PROGRESS = ("正在准备翻译模型…\n约 1.1 GB，仅需下载一次。",
             "正在下载本地翻译模型：40%（440 / 1100 MB，只需这一次）…")
 
 
@@ -91,4 +91,4 @@ def test_the_real_deferred_pull_after_an_ended_session_reports_in_notices(monkey
     assert run(scenario()) is True
     assert statuses(server) == [("ended", "直播已结束。")]
     said = notices(server)
-    assert said[0].startswith("正在准备本地翻译模型") and any("正在下载本地翻译模型" in t for t in said)
+    assert said[0].startswith("正在准备翻译模型") and any("正在下载本地翻译模型" in t for t in said)

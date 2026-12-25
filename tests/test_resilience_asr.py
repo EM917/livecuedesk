@@ -989,9 +989,9 @@ def test_the_published_asr_row_follows_load_failures_and_recoveries(monkeypatch,
 
 
 def test_a_session_that_downloads_the_model_itself_takes_download_now_away(monkeypatch, tmp_path):
-    """没点「现在下载」就开播：模型是这一场加载时自己下好的（以前的路），加载成功、之前也没失败过。启动时
-    发布的那一行还带着「现在下载」，不刷新的话，停下后自检那一行和首页输入框下面那一行（web/app.js
-    renderAsrHint，launch-2 A）照旧说「语音模型还没下载」，点了才发现早就下好了。"""
+    """没点「下载」就开播：模型是这一场加载时自己下好的（以前的路），加载成功、之前也没失败过。启动时
+    发布的那一行还带着「下载」，不刷新的话，停下后自检那一行和首页输入框下面那一行（web/app.js
+    renderAsrHint，launch-2 A）照旧说没下载，点了才发现早就下好了。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     _asr_check_world(monkeypatch)
     disk = {"cached": False}

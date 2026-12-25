@@ -72,7 +72,7 @@ The app tells you when this changes:
 - If you pick a local engine whose model is not downloaded yet, the app says which engine it keeps using until the download finishes.
 - If your DeepL quota runs out, the app switches to a local model. Without one it switches to Google, and the same notice appears at the top of the window.
 
-One feature sends caption text no matter which engine you use: when you click Make Product List in a session's recap, the original captions of that session go to Anthropic. It needs an Anthropic API key. See [Product List](docs/goods-list.md).
+One feature sends caption text no matter which engine you use: when you click Create next to Product List in a session's recap, the original captions of that session go to Anthropic. It needs an Anthropic API key. See [Product List](docs/goods-list.md).
 
 Choose the engine in Captions → Translation Engine on the home page. API keys go there too and are saved in `settings.json` on your computer. For glossaries, Retranslate and a comparison of engines, see [Translation engines](docs/translation-engines.md).
 
@@ -126,7 +126,7 @@ For the panel, approvals and troubleshooting, see [the flash-sale guide](docs/fl
 
 ## Privacy
 
-- Transcripts and recognition audio clips are saved on your computer. The app does not upload the files. If you click Make Product List, the original captions of that session are sent to Anthropic, without the audio, the comments or the streamer's account name. Names the streamer says out loud are in the captions, so they are sent too.
+- Transcripts and recognition audio clips are saved on your computer. The app does not upload the files. If you click Create next to Product List, the original captions of that session are sent to Anthropic, without the audio, the comments or the streamer's account name. Names the streamer says out loud are in the captions, so they are sent too.
 - Comment Review uses only rules on your computer by default. If you choose Claude Haiku 5.5 review, comments that need a second look are masked and sent to Anthropic.
 - Viewer comments come from TikTok through TikTokLive, which signs its connection through the third-party Euler Stream service.
 - The app also contacts TikTok for the stream and GitHub to check for updates, and downloads software and models from PyPI, Hugging Face, GitHub and ollama.com.

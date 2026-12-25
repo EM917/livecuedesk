@@ -45,6 +45,7 @@ from .comment_marks import MAX_VIEWERS, SESSION_PREFIX, MarkStore, clean_key
 from .comment_redo import DEMO_ID_PREFIX
 from .comments import CommentTranslator, account_fields
 from .i18n import L
+from .pipeline_transcript import folder_unopened_text
 from .settings import load_settings
 
 ENV_SWITCH = "TLT_COMMENT_GUARD"            # =off：应急总开关，界面坏了也能整体关掉
@@ -1480,8 +1481,7 @@ class CommentGuardMixin:
         except OSError as exc:
             print("[弹幕] 打开规则文件夹失败：{}".format(exc))
             return self.server.broadcast(
-                {"type": "notice", "text": L("无法打开文件夹\n{}",
-                                             "Couldn’t open the folder\n{}").format(cg.LOCAL_DIR)})
+                {"type": "notice", "text": folder_unopened_text(cg.LOCAL_DIR)})
         return None
 
     async def _flush_guard_edit(self):

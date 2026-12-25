@@ -208,7 +208,7 @@ def test_an_empty_session_gives_an_empty_srt_and_a_header_only_csv(tmp_path):
     assert ex.render_srt(tr) == ""
     assert ex.render_csv(tr) == "time,kind,user,original,translation\r\n"
     md = ex.render_markdown(tr)
-    assert "（没有）" in md and md.count("（没有）") == 2 and md.endswith("\n") and not md.endswith("\n\n")
+    assert md.splitlines().count("无") == 2 and md.endswith("\n") and not md.endswith("\n\n")
 
 
 # ---- Markdown：转义、跨零点、没有主播名 ---------------------------------------------------------
@@ -239,7 +239,7 @@ def test_a_session_across_midnight_gets_a_date_line_where_the_day_changes(tmp_pa
 
 def test_a_session_without_a_streamer_gets_a_plain_title(tmp_path):
     path = make(tmp_path, start(streamer=""))
-    assert ex.render_markdown(read_transcript(path)).startswith("# 这一场的字幕记录\n")
+    assert ex.render_markdown(read_transcript(path)).startswith("# 本场字幕记录\n")
     with i18n.use(i18n.EN):
         assert ex.render_markdown(read_transcript(path)).startswith("# Session transcript\n")
 

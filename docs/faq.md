@@ -452,7 +452,7 @@ account field, and for now also candidate account-level and badge fields (`level
 translation and display name. The file is written line by line, so a crash loses
 at most the line being written. It is separate from the audit log, which never
 holds comment text. The app does not upload or delete the file. If you click
-Make Product List, the original captions of that session are sent to Anthropic;
+Create next to Product List, the original captions of that session are sent to Anthropic;
 see [Product List](goods-list.md#what-is-sent-and-to-whom).
 
 The page keeps the most recent 300 captions and 100 comments, and the app
@@ -467,7 +467,7 @@ scrolled up, the **Jump to Latest** button shows how many new captions have
 arrived since (in the comment column, how many new comments).
 
 To export, stop the session, open Records and System → Transcripts and click Export
-Latest Session. The app writes three files next to the saved one and opens the
+next to Latest session. The app writes three files next to the saved one and opens the
 folder: a Markdown file (captions and comments in separate sections, each with
 the original and its translation), a CSV file with the columns `time`, `kind`,
 `user`, `original` and `translation` (UTF-8 with a byte-order mark, so Excel
@@ -479,8 +479,8 @@ leading apostrophe, so Excel never runs a viewer's comment as a formula.
 The home page, where Records and System is, is hidden while a session runs; the export covers the latest finished
 session that recorded something. A start that got no stream address, or that
 you stopped at once, leaves a file with only a header: it stays in the folder,
-but Export Latest Session and the session count in Records and System skip it. "Open
-Folder" opens the `transcripts` folder without exporting.
+but Export and the session count in Records and System skip it. Open, next to
+Location, opens the `transcripts` folder without exporting.
 
 **Closing the console window.** On Windows that console window is the app
 itself, so closing it quits the app. On macOS, closing the app window quits it
@@ -528,7 +528,7 @@ frequently block these.
 
 *The entries below moved from the README when it was shortened: from "When something goes wrong", "Privacy", "Limits", "Screenshots" and "Credits and license". The text is unchanged except for relative links.*
 
-<a id="update-now"></a>**Update Now does not start or finish.** The message says what went wrong. In most cases it also shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If the message says the update replaces flash-sale files while the flash-sale module is running, quit the dedicated Chrome with ⌘Q, wait a few seconds, then click Update Now again.
+<a id="update-now"></a>**Update does not start or finish.** The message says what went wrong. In most cases, opening Details shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If the message says the update replaces flash-sale files while the flash-sale module is running, quit the dedicated Chrome with ⌘Q, wait a few seconds, then click Update again.
 
 **The Comments panel is empty or shows the original text without a translation.** Check these:
 
@@ -542,7 +542,7 @@ frequently block these.
 Speech recognition runs on your computer. Some features send text to other services:
 
 - Translation: with DeepL, Google, Claude or an OpenAI-compatible API, caption text goes to that service. Without a local model, Automatic uses Google, and so does DeepL once its quota runs out. With Claude, viewer comments and Retranslate requests go to Anthropic too, and comments are sent as written, with nothing masked. With DeepL and captions in Simplified Chinese, your glossary is also uploaded to your DeepL account. With Claude, matching glossary entries are sent to Anthropic with the captions. See [Where caption text goes](translation-engines.md#where-caption-text-goes).
-- Make Product List: the original captions of that session go to Anthropic, whichever translation engine you use. The audio, the comments and the streamer's account name are not sent. Names the streamer says out loud are in the captions, so they are sent too. See [Product List](goods-list.md#what-is-sent-and-to-whom).
+- Product List: when you click Create, the original captions of that session go to Anthropic, whichever translation engine you use. The audio, the comments and the streamer's account name are not sent. Names the streamer says out loud are in the captions, so they are sent too. See [Product List](goods-list.md#what-is-sent-and-to-whom).
 - Comment Review: it uses rules on your computer unless you choose Claude Haiku 5.5. Then the comments that need a second look go to Anthropic, with the same viewer's previous comment if it is recent. For this review, phone numbers, links and @accounts are masked first, and nicknames are not sent. See [Comment Review](comment-review.md#optional-claude-haiku-55-review).
 
 Caption records and recognition audio clips are saved on your computer, and the app does not upload the files.

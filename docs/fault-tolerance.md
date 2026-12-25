@@ -139,7 +139,7 @@ valid for about two weeks, so one capture covers a whole stream. See also
   stream is not live, or where yt-dlp reports that it needs a sign-in,
   starts the count over, and a connection error is not counted. It installs
   only a version released at least 7 days earlier, and never while
-  monitoring or during Update Now. The next Start uses it, with no restart.
+  monitoring or during an update. The next Start uses it, with no restart.
 - TikTokLive, which fetches viewer comments, is installed and updated along
   several paths. If it is missing, the app installs it at startup, or when
   a stream needs comments, trying at most once an hour. At startup the app
@@ -148,9 +148,9 @@ valid for about two weeks, so one capture covers a whole stream. See also
   waits for monitoring to stop. When TikTok refuses the comment connection,
   the app also looks for a newer TikTokLive, this time under the yt-dlp
   rules (a 7.x version at least 7 days old, not while monitoring or during
-  Update Now). Refusals come while monitoring, so in practice this check
+  an update). Refusals come while monitoring, so in practice this check
   installs nothing, and the Comments panel says the component isn't updated
-  during monitoring. Update Now also installs a newer TikTokLive when the
+  during monitoring. An update also installs a newer TikTokLive when the
   new release requires one.
 - While monitoring, the computer is kept from going to sleep on its own, and a
   gap where the app did not run at all is recorded and shown on screen. The

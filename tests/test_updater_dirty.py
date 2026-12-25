@@ -13,7 +13,7 @@ class FakeServer:
     def __init__(self):
         self.statuses = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.statuses.append((state, detail, command))
 
     async def broadcast(self, msg):
@@ -111,7 +111,7 @@ def test_the_command_survives_a_page_reload():
 
     async def go():
         await srv.broadcast({"type": "status", "state": "idle",
-                             "detail": "本次没有自动更新",
+                             "detail": "未更新，程序文件已修改",
                              "command": 'cd "/x" && git pull --ff-only'})
 
     _asyncio.get_event_loop_policy().new_event_loop().run_until_complete(go())

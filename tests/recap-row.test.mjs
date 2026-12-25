@@ -24,9 +24,10 @@ const LIST = [{ id: RECAP.id, started_at: RECAP.started_at, duration_sec: 7500, 
               { id: OLDER.id, started_at: OLDER.started_at, duration_sec: 3600, complete: true }];
 const SUMMARY = { id: RECAP.id, started_at: RECAP.started_at, duration_sec: 7500, complete: true, heard_pct: 96, breaks: 2 };
 
+// 假页面的时钟不在 2026 年，所以摘要带年份
 const TEXT = {
-  zh: { summary: "最近一场：听到 96%，断了 2 次", none: "还没有", loading: "正在读取…", firstRow: "开始时间" },
-  en: { summary: "Latest: heard 96%, 2 interruptions", none: "None yet", loading: "Loading…", firstRow: "Started" },
+  zh: { summary: "2026 年 11 月 25 日 20:00", none: "无", loading: "加载中", firstRow: "开始时间" },
+  en: { summary: "Nov 25, 2026 20:00", none: "None", loading: "Loading…", firstRow: "Started" },
 };
 
 function start(lang, summary = SUMMARY) {
@@ -44,7 +45,7 @@ for (const lang of ["zh", "en"]) {
   test(lang + "：摘要来自 hello，之后的 config 广播会更新，没有场次写「" + T.none + "」", () => {
     const page = start(lang);
     assert.equal(page.el("recap-summary").textContent, T.summary);
-    page.push({ type: "config", recap_summary: Object.assign({}, SUMMARY, { breaks: 0, heard_pct: 100 }) });
+    page.push({ type: "config", recap_summary: Object.assign({}, SUMMARY, { started_at: "2026-11-26T09:30:00" }) });
     assert.notEqual(page.el("recap-summary").textContent, T.summary);
     page.push({ type: "config", recap_summary: null });
     assert.equal(page.el("recap-summary").textContent, T.none);
@@ -110,7 +111,7 @@ for (const lang of ["zh", "en"]) {
     page.el("recap-head").click();
     assert.equal(asks(page).length, 0);
     assert.notEqual(viewText(page), T.loading);
-    assert.ok(viewText(page).length > 10);
+    assert.equal(viewText(page), lang === "en" ? "App not connected. Nothing was done." : "程序未连接，操作未执行");
   });
 }
 

@@ -115,7 +115,7 @@ row(7, "#migrate-btn 迁移旧词表：点了发 migrate_glossary，回包 plan 
   assert.deepEqual(sentOf(page, "migrate_glossary").pop(), { type: "migrate_glossary", confirm: true });
 });
 
-row(8, "#update-btn 一键更新：首页点一下发 apply_update", (lang) => {
+row(8, "#update-btn 更新：首页点一下发 apply_update", (lang) => {
   const page = homePage(lang, { update: UPDATE });
   inChain(page, "update-btn", "update-bar");
   assertShown(page, "update-btn");
@@ -123,17 +123,18 @@ row(8, "#update-btn 一键更新：首页点一下发 apply_update", (lang) => {
   assert.deepEqual(sentOf(page, "apply_update"), [{ type: "apply_update" }]);
 });
 
-row(9, "#update-link 更新说明：指向新版本说明页；不能自动更新时变成「前往下载」按钮样式", (lang, L) => {
+row(9, "#update-link 更新说明：指向新版本说明页；不能自动更新时变成「下载」按钮样式", (lang, L) => {
   const page = homePage(lang, { update: UPDATE });
   assertShown(page, "update-link");
   assert.equal(page.el("update-link").href, UPDATE.url);
   assert.equal(page.el("update-link").textContent, L("更新说明", "Release Notes"));
   const zip = homePage(lang, { update: Object.assign({}, UPDATE, { can_auto: false }) });
   assert.equal(zip.el("update-link").className, "btn primary");
-  assert.ok(hiddenNow(zip, "update-btn"), "ZIP 安装没有「一键更新」");
+  assert.equal(zip.el("update-link").textContent, L("下载", "Download"));
+  assert.ok(hiddenNow(zip, "update-btn"), "ZIP 安装没有「更新」");
 });
 
-row(10, ".update-zip-note a（动态）怎么更新：只在不能自动更新时才有，指向仓库说明页", (lang) => {
+row(10, ".update-zip-note a（动态）安装说明：只在不能自动更新时才有，指向仓库说明页", (lang) => {
   const page = homePage(lang, { update: Object.assign({}, UPDATE, { can_auto: false }) });
   const note = page.el("update-bar").querySelector(".update-zip-note");
   assert.ok(note, "不能自动更新：多出一行说明");
@@ -144,15 +145,44 @@ row(10, ".update-zip-note a（动态）怎么更新：只在不能自动更新�
   assert.equal(homePage(lang, { update: UPDATE }).el("update-bar").querySelector(".update-zip-note"), null, "能自动更新就没有");
 });
 
-row(11, "#fix-command-copy 复制：状态消息带命令才露；点了写「已选中，按 ⌘C」（页面里没有剪贴板）", (lang, L) => {
+row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅的「详情」最后；点了写「已选中，按 ⌘C」（页面里没有剪贴板）", (lang, L) => {
   const page = homePage(lang);
   assert.ok(hiddenNow(page, "fix-command"), "没有命令时整条藏着");
-  page.push({ type: "status", state: "error", detail: "demo problem", command: "xattr -dr demo ~/demo" });
+  page.push({ type: "status", state: "error", detail: "demo problem\nstep", command: "xattr -dr demo ~/demo" });
+  const rest = page.el("status-banner").querySelector(".banner-rest");
+  assert.equal(rest.children[rest.children.length - 1].id, "fix-command", "命令紧跟在详情最后一行下面");
+  assert.ok(rest.classList.contains("hidden"), "默认收着");
+  page.el("status-banner").querySelector(".banner-more").click();
+  assert.ok(!rest.classList.contains("hidden"));
   assertShown(page, "fix-command-copy");
   inChain(page, "fix-command-copy", "fix-command");
   page.el("fix-command-copy").click();
   assert.equal(page.el("fix-command-copy").textContent, L("已选中，按 ⌘C", "Selected. Press ⌘C"));
   assert.equal(page.sent.filter((m) => m.type !== "hello").length, 0, "本地的事，不发消息");
+  page.push({ type: "status", state: "idle", detail: "demo problem\nstep" });
+  assert.ok(hiddenNow(page, "fix-command"), "下一条不带命令：收起");
+  page.push({ type: "status", state: "error", detail: "", command: "xattr -dr demo ~/demo" });
+  assertShown(page, "fix-command-copy");
+});
+
+row(11.5, "状态横幅的 tone：只管灯的颜色，下一条不带的照旧按状态定", (lang) => {
+  const page = homePage(lang);
+  const cls = () => ["ok", "cond-info", "cond-attn", "cond-fail"].filter((c) => page.el("status-banner").classList.contains(c));
+  page.push({ type: "status", state: "idle", detail: "a", tone: "ok" });
+  assert.deepEqual(cls(), ["ok", "cond-info"], "办成了：绿，次序同普通的一条");
+  page.push({ type: "status", state: "idle", detail: "b", tone: "attn" });
+  assert.deepEqual(cls(), ["cond-attn"]);
+  page.push({ type: "status", state: "idle", detail: "c" });
+  assert.deepEqual(cls(), ["cond-info"]);
+});
+
+row(11.6, "#app-version 悬停：很多天没查到更新时，最近一次的原因接在「检查更新」后面", (lang, L) => {
+  const plain = L("检查更新", "Check for Updates");
+  const page = homePage(lang, { update_check: { note: "N days", detail: "last" } });
+  assert.match(page.el("app-version").textContent, / · N days$/);
+  assert.equal(page.el("app-version").title, plain + "\nlast");
+  page.push({ type: "config", update_check: null });
+  assert.equal(page.el("app-version").title, plain);
 });
 
 const FOUR = "one\ntwo\nthree\nfour";
@@ -697,7 +727,7 @@ row(51, "#transcript-head 字幕记录：记录与系统第 2 行，点了展开
   assertShown(page, "transcript-body");
 });
 
-row(52, "#transcript-export 导出最近一场：发 export_transcript", (lang) => {
+row(52, "#transcript-export 「最近一场」一行的导出：发 export_transcript", (lang) => {
   const page = homePage(lang);
   open(page, "transcript");
   assertShown(page, "transcript-export");
@@ -705,7 +735,7 @@ row(52, "#transcript-export 导出最近一场：发 export_transcript", (lang) 
   assert.deepEqual(sentOf(page, "export_transcript"), [{ type: "export_transcript" }]);
 });
 
-row(53, "#transcript-dir-btn 打开文件夹：发 open_transcripts_dir", (lang) => {
+row(53, "#transcript-dir-btn 「存储位置」一行的打开：发 open_transcripts_dir", (lang) => {
   const page = homePage(lang);
   open(page, "transcript");
   assertShown(page, "transcript-dir-btn");
@@ -740,17 +770,24 @@ row(55, "#recap-select 选择场次：回包后露出，换一场发带 id 的 r
   assert.deepEqual(sentOf(page, "recap_get").pop(), { type: "recap_get", id: OLDER.id });
 });
 
-row(56, "details.recap-product > summary（动态）商品行：这一场有闪购轮次才有，展开区里看得见", (lang) => {
+row(56, "#recap-view .dtl-btn（动态）「闪购」一行的详情：这一场有闪购轮次才有，商品都在里面，点了展开", (lang, t) => {
   const page = homePage(lang);
   open(page, "recap");
   page.push({ type: "recap", asked: "latest", list: LIST, recap: RECAP });
-  const sums = byTag(page.el("recap-view"), "summary");
-  const withClass = (name) => sums.filter((el) => String(el.className).split(" ").includes(name)).length;
-  assert.equal(withClass("recap-product-head"), RECAP.flash.products.length, "有轮次：每个商品一行");
-  assert.equal(withClass("recap-how-head"), 1, "有闪购记录：页脚有「这些数怎么算的」");
+  const view = page.el("recap-view");
+  const named = () => view.querySelectorAll(".dtl-btn").filter((el) => el.getAttribute("aria-label") === t("详情：闪购", "Details: Flash Sale"));
+  assert.equal(byTag(view, "summary").length, 0, "不用原生 details");
+  assert.equal(named().length, 1);
+  const body = view.querySelectorAll(".dtl-body").find((el) => el.getAttribute("id") === named()[0].getAttribute("aria-controls"));
+  assert.equal(body.querySelectorAll(".recap-product").length, RECAP.flash.products.length, "有轮次：每个商品一行");
+  assert.ok(body.querySelectorAll(".recap-how").length >= 1, "有闪购记录：详情里有口径");
+  assert.ok(body.classList.contains("hidden"), "默认收着");
+  named()[0].click();
+  assert.equal(named()[0].getAttribute("aria-expanded"), "true");
+  assert.equal(body.classList.contains("hidden"), false);
   assertShown(page, "recap-view");
   page.push({ type: "recap", asked: "latest", list: LIST, recap: Object.assign({}, RECAP, { flash: { has_rounds: false } }) });
-  assert.equal(byTag(page.el("recap-view"), "summary").length, 0, "没有轮次就没有");
+  assert.equal(named().length, 0, "没有轮次就没有");
 });
 
 row(59, "#disk-head 磁盘空间：记录与系统第 4 行，点开才发 disk_inventory", (lang) => {
@@ -763,14 +800,14 @@ row(59, "#disk-head 磁盘空间：记录与系统第 4 行，点开才发 disk_
   assertShown(page, "disk-list");
 });
 
-row(60, ".disk-item 勾选（动态）：点了本地刷新「删除所选」；「正在用」的灰着不能选", (lang) => {
+row(60, ".disk-item 勾选（动态）：点了本地刷新「删除」按钮的字；「使用中」的灰着不能选", (lang) => {
   const page = homePage(lang);
   open(page, "disk");
   page.push(Object.assign({ type: "disk" }, DISK));              // 展开才去要，回包到了才有列表
   const rows = page.el("disk-list").querySelectorAll(".disk-item");
   assert.equal(rows.length, 3);
-  const boxes = rows.map((r) => r.children[0]);
-  assert.ok(boxes[2].disabled, "正在用：灰");
+  const boxes = rows.map((r) => r.children[0].children[0]);
+  assert.ok(boxes[2].disabled, "使用中：灰");
   assert.ok(page.el("disk-delete").disabled, "没选：删除灰");
   boxes[0].checked = true;
   boxes[0].fire("change");
@@ -778,12 +815,12 @@ row(60, ".disk-item 勾选（动态）：点了本地刷新「删除所选」；
   assert.equal(page.sent.filter((m) => m.type !== "hello" && m.type !== "disk_inventory").length, 0);
 });
 
-row(61, "#disk-delete 删除所选：先 confirm，答是发 disk_delete {ids}，答否不发", (lang) => {
+row(61, "#disk-delete 删除：先 confirm，答是发 disk_delete {ids}，答否不发", (lang) => {
   const no = homePage(lang);
   open(no, "disk");
   no.push(Object.assign({ type: "disk" }, DISK));
-  no.el("disk-list").querySelectorAll(".disk-item")[0].children[0].checked = true;
-  no.el("disk-list").querySelectorAll(".disk-item")[0].children[0].fire("change");
+  no.el("disk-list").querySelectorAll(".disk-item")[0].children[0].children[0].checked = true;
+  no.el("disk-list").querySelectorAll(".disk-item")[0].children[0].children[0].fire("change");
   assertShown(no, "disk-delete");
   no.el("disk-delete").click();
   assert.equal(no.confirms.length, 1);
@@ -791,11 +828,65 @@ row(61, "#disk-delete 删除所选：先 confirm，答是发 disk_delete {ids}�
   const yes = homePage(lang, {}, { page: { confirmAnswer: true } });
   open(yes, "disk");
   yes.push(Object.assign({ type: "disk" }, DISK));
-  const box = yes.el("disk-list").querySelectorAll(".disk-item")[0].children[0];
+  const box = yes.el("disk-list").querySelectorAll(".disk-item")[0].children[0].children[0];
   box.checked = true;
   box.fire("change");
   yes.el("disk-delete").click();
   assert.deepEqual(sentOf(yes, "disk_delete"), [{ type: "disk_delete", ids: ["hf:x"] }]);
+});
+
+// 审计日志和识别音频片段（后端给了 count、detail 的两种）：字和 app/diskspace.py 的 inventory 一样
+const diskLogs = (tr) => ({ free: DISK.free, items: [DISK.items[0],
+  { id: "logs:all", kind: "logs", label: tr("全部审计日志", "All audit logs"), size: 3 * 1048576, role: "app", note: "",
+    count: tr("12 个文件，不含本场", "12 files, not including this session"),
+    detail: [tr("12 个文件，不含本场", "12 files, not including this session")] },
+  { id: "evidence:all", kind: "evidence", label: tr("识别音频片段", "Recognition audio clips"), size: 5 * 1048576, role: "app",
+    note: tr("直播声音，仅保存在本机", "Stream audio, kept only on this computer"),
+    count: tr("40 段，不含本场", "40 clips, not including this session"),
+    detail: [tr("40 段，不含本场", "40 clips, not including this session"),
+             tr("删除后不影响程序运行", "Deleting them doesn’t affect the app")] }] });
+const diskParts = (page) => page.el("disk-list").querySelectorAll(".disk-item").map((r) => ({
+  row: r, pick: r.children[0], box: r.children[0].children[0], more: r.children[1], body: r.children[2] }));
+
+row(60, ".disk-item 行尾箭头（动态）：在 <label> 外面，点它只展开详情、不勾选；重画后还开着", (lang, tr) => {
+  const page = homePage(lang);
+  open(page, "disk");
+  const disk = Object.assign({ type: "disk" }, diskLogs(tr));
+  page.push(disk);
+  let [model, logs, clips] = diskParts(page);
+  assert.equal(model.row.children.length, 1, "模型没有详情：没有箭头");
+  assert.deepEqual([logs, clips].map((r) => [r.pick.tagName, r.more.tagName, r.pick.contains(r.more), r.more.textContent]),
+                   [["LABEL", "BUTTON", false, ""], ["LABEL", "BUTTON", false, ""]]);
+  assert.deepEqual([logs, clips].map((r) => r.more.getAttribute("aria-label")),
+                   [tr("详情：全部审计日志", "Details: All audit logs"), tr("详情：识别音频片段", "Details: Recognition audio clips")]);
+  assert.deepEqual([logs, clips].map((r) => r.body.children.map((p) => p.textContent)),
+                   [disk.items[1].detail, disk.items[2].detail], "详情一行一句");
+  const state = (r) => [r.more.getAttribute("aria-expanded"), !r.body.classList.contains("hidden"), r.box.checked];
+  assert.deepEqual([state(logs), state(clips)], [["false", false, false], ["false", false, false]], "默认收着");
+  logs.more.click();
+  assert.deepEqual([state(logs), state(clips)], [["true", true, false], ["false", false, false]], "只开这一行，不勾选");
+  assert.ok(page.el("disk-delete").disabled, "没勾选：删除还是灰的");
+  page.push(disk);
+  const before = logs;
+  [model, logs, clips] = diskParts(page);
+  assert.notEqual(logs.row, before.row, "列表重画过");
+  assert.deepEqual([state(logs), state(clips)], [["true", true, false], ["false", false, false]], "重画后还开着");
+  logs.more.click();
+  assert.deepEqual(state(logs), ["false", false, false], "再点收起");
+});
+
+row(61, "#disk-delete 确认框：审计日志和音频片段写明几个、不含本场，再写大小", (lang, tr) => {
+  const page = homePage(lang);
+  open(page, "disk");
+  page.push(Object.assign({ type: "disk" }, diskLogs(tr)));
+  for (const r of diskParts(page)) { r.box.checked = true; r.box.fire("change"); }
+  page.el("disk-delete").click();
+  assert.deepEqual(page.confirms.map(String), [tr(
+    "删除 3 项（3.0 GB）？\n此操作无法撤销。\n\n· mlx-community/whisper，3.0 GB\n" +
+      "· 全部审计日志，12 个文件，不含本场，3 MB\n· 识别音频片段，40 段，不含本场，5 MB",
+    "Delete 3 items (3.0 GB)?\nThis can’t be undone.\n\n· mlx-community/whisper, 3.0 GB\n" +
+      "· All audit logs, 12 files, not including this session, 3 MB\n" +
+      "· Recognition audio clips, 40 clips, not including this session, 5 MB")]);
 });
 
 row(62, "#lang-head 界面语言：记录与系统第 5 行，只在 ui_lang_available 时露，点了展开", (lang) => {
@@ -804,6 +895,8 @@ row(62, "#lang-head 界面语言：记录与系统第 5 行，只在 ui_lang_ava
   assertShown(page, "lang-head");
   open(page, "lang");
   assertShown(page, "lang-body");
+  assert.match(web("index.html"),
+               /<p class="set-note" data-en="Phone Viewing pages follow each phone’s language">手机同看页跟随手机语言<\/p>/);
   assert.ok(hiddenNow(homePage(lang, { ui_lang_available: null }), "lang-card"), "闸关着：整行不在");
 });
 

@@ -779,14 +779,15 @@ def test_update_pause_and_resume_are_english(monkeypatch, tmp_path):
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     texts = statuses_en(server)
-    assert texts[0] == ("Updating. Monitoring is paused while the new version’s components "
-                        "install (up to about 10 min). Then the app restarts and resumes "
-                        "monitoring.")
-    assert "Updating. Monitoring is paused and resumes in about 1 minute." in texts
-    assert texts[-1] == "Updated to v{}. Resuming monitoring @brisafakeperson…".format(
+    assert texts[0] == ("Updating. Monitoring paused.\nThe app restarts and resumes monitoring when done.\n"
+                        "Installing components takes up to about 10 min.")
+    assert ("Updating. Monitoring paused.\nThe app restarts and resumes monitoring when done.\n"
+            "Takes about 1 min.") in texts
+    assert texts[-1] == "Updated to v{}. Resuming monitoring…".format(
         app_version())
     assert incidents_en(server, "update") == [
-        "The update didn’t finish: The app hit an error during the update (RuntimeError)."]
+        "Update failed\nThe app hit an error during the update (RuntimeError)\nCurrent version: v{}".format(
+            app_version())]
     assert started == [ROOM]
 
 
@@ -831,7 +832,7 @@ def test_demo_terms_brands_and_retranslate_notes_are_english(monkeypatch, tmp_pa
         "stream)"]
     assert notices_en(server) == [
         "The banned-term list changed. Click Stop, then Start, to apply it.",
-        "Couldn’t open the folder\n{}".format(tmp_path / "brands")]
+        "Couldn’t open the folder\nLocation: {}".format(tmp_path / "brands")]
     # 点「重译」被拒：不再是页脚的 notice，而是显示在被点的那条字幕旁边的 retranslate_note
     (note,) = [m for m in server.messages if m.get("type") == "retranslate_note"]
     assert note["id"] == 7
@@ -884,14 +885,16 @@ def test_local_model_download_notes_are_english(monkeypatch, tmp_path):
         "Starting local translation…"]
 
 
-def test_disk_delete_notes_are_english(monkeypatch, tmp_path):
+def test_disk_delete_notes_are_english(monkeypatch, tmp_path, capsys):
     from app import diskspace
     p, server = make_pipeline(monkeypatch, tmp_path)
-    results = iter([(1_200_000, ["a"], ["b: skipped", "c: skipped"]),
-                    (2_400_000, ["a", "b"], [])])
+    results = iter([(1_200_000, ["a"], ["b (skipped)", "c (skipped)"]),
+                    (2_400_000, ["a", "b"], []), (0, [], ["b (skipped)"])])
 
-    async def fake_delete(ids, **kw):
-        return next(results)
+    async def fake_delete(ids, log=None, **kw):
+        freed, done, failed = next(results)
+        log.extend(f.replace(" (skipped)", "：不在盘点清单里，跳过") for f in failed)
+        return freed, done, failed
 
     async def no_models():
         return []
@@ -909,15 +912,26 @@ def test_disk_delete_notes_are_english(monkeypatch, tmp_path):
         server.config["status"] = {"state": "idle"}
         await p._disk_delete(["a"])
         await p._disk_delete(["a", "b"])
+        await p._disk_delete(["b"])
 
     with i18n.use(EN):
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     assert notices_en(server) == [
-        "Files can’t be deleted during a stream. Click Stop first.",
-        "Deleted 1 item and freed {}. Not deleted: b: skipped; c: skipped".format(
+        "Can’t delete during a stream",
+        "Deleted 1 item, freed {}. Not deleted: b (skipped), c (skipped)".format(
             diskspace.human(1_200_000)),
-        "Deleted 2 items and freed {}.".format(diskspace.human(2_400_000))]
+        "Deleted 2 items, freed {}".format(diskspace.human(2_400_000)),
+        "Not deleted: b (skipped)"]
+    done_one, done_two = diskspace.human(1_200_000), diskspace.human(2_400_000)
+    assert [str(m["text"]) for m in server.messages if m.get("type") == "notice"] == [
+        "直播中无法删除", "已删除 1 项，释放 {}。未删除：b (skipped)、c (skipped)".format(done_one),
+        "已删除 2 项，释放 {}".format(done_two), "未删除：b (skipped)"]
+    # 终端和运行日志照旧写界面改短以前的整句：一项没删也写「已删除 0 项」
+    assert [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("[磁盘]")] == [
+        "[磁盘] 已删除 1 项，释放 {}；未删除：b：不在盘点清单里，跳过；c：不在盘点清单里，跳过".format(done_one),
+        "[磁盘] 已删除 2 项，释放 {}".format(done_two),
+        "[磁盘] 已删除 0 项，释放 0 B；未删除：b：不在盘点清单里，跳过"]
 
 
 # ---- G8（M5b）：引擎出错与回退写进审计和终端的，与界面语言无关 --------------------------------

@@ -779,8 +779,8 @@ def test_an_update_whose_markers_cannot_be_saved_does_not_promise_to_resume(monk
 
     blocked["on"] = False
     assert execs
-    assert server.statuses()[-1][:2] == ("idle", "更新完成，正在自动重启…")
-    assert not any("重启后自动恢复监听" in str(s[1]) for s in server.statuses())
+    assert server.statuses()[-1][:2] == ("idle", "更新完成，正在重新打开…")
+    assert not any("自动恢复监听" in str(s[1]) for s in server.statuses())
     out = capsys.readouterr().out
     assert "重启后不会自动接着监听" in out and "新版本起不来时，不会自动退回" in out
     assert path.read_bytes() == raw
@@ -823,10 +823,11 @@ def test_after_a_rollback_the_resume_says_so_and_the_audit_reason_differs(isolat
     assert run(p.resume_after_update(now=1030.0)) is True
     assert starts == ["https://www.tiktok.com/@fake_host/live"]
     assert p._resume_reason == "update_rolled_back"
+    assert p.server.of_type("status")[-1]["tone"] == "attn"
     detail = p.server.statuses()[-1][1]
-    assert detail == "一键更新到 v1.1.0 之后字幕界面一直没有连上，已退回 v1.0.0，正在自动恢复监听 @fake_host…"
-    assert i18n.text(detail, "en") == ("After the update to v1.1.0, the caption window never connected. "
-                                       "The app went back to v1.0.0. Resuming monitoring @fake_host…")
+    assert detail == "已退回 v1.0.0，正在恢复监听…\nv1.1.0 启动后字幕界面未连接。"
+    assert i18n.text(detail, "en") == ("Reverted to v1.0.0. Resuming monitoring…\n"
+                                       "After the update to v1.1.0, the caption window never connected.")
 
 
 # ---- main.py 的调用位置（不 import main，读语法树） ------------------------------------------------

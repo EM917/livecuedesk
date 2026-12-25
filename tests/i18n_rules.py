@@ -153,7 +153,7 @@ UI_NAMES = {
     "停止": "Stop",
     "换主播": "Switch Streamer",
     "确认换主播": "Switch Streamer",
-    "一键更新": "Update Now",
+    "更新": "Update",
     "更新说明": "Release Notes",
     "重译": "Retranslate",
     "不限": "Any",
@@ -184,7 +184,6 @@ UI_NAMES = {
     "清空报警": "Clear Alerts",
     "隐藏当前": "Hide Current",
     "回到最新": "Jump to Latest",
-    "删除所选": "Delete Selected",
     "保存": "Save",
     "最近的直播间": "Recent Streams",
     "最近直播间": "Recent Streams",
@@ -262,15 +261,15 @@ SAME_ZH_DIFFERENT_EN = {
     "闪购": "全称读作 Flash Sale；状态条上那颗小格的简称读作 Flash（只此一处，tests/flash-button.test.mjs 钉着）。"
             "中文的简称和全称本来就是同一个词",
     "违禁词报警": "功能名和按钮、标题读作 Banned-Term Alerts（Title Case）；首页小结卡片和每场回顾里的行名读作 "
-                  "Banned-term alerts（句首大写，和同一排的 Length / Heard / Interruptions 一个写法，"
+                  "Banned-term alerts（句首大写，和同一排的 Length / Audio received / Interruptions 一个写法，"
                   "tests/recap.en.test.mjs 钉着）。中文是同一个词，只有英文的大小写写法不同（2026-12-18 设计把行名的中文"
                   "从「违禁词提醒」改成「违禁词报警」，英文不动）",
-    "最近一场": "首页小结卡片的标题读作 Latest Session（Title Case，是标题）；每场回顾那一行右边的摘要读作 "
-                "Latest session（句首大写，是行内的小字，tests/recap.en.test.mjs 钉着）。中文是同一个词，"
+    "最近一场": "首页小结卡片的标题读作 Latest Session（Title Case，是标题）；字幕记录里导出那一行的行名读作 "
+                "Latest session（句首大写，是行名，tests/test_transcript_ui.py 钉着）。中文是同一个词，"
                 "只有英文的大小写写法不同（2026-12-18 设计把卡片标题的中文从「上一场直播」改成「最近一场」）",
     "；": "把几条完整的句子连起来时读作 '. '（自检行的 notes、弹幕被拒后的更新检查结果），"
           "照拆句的规矩（英文不用分号）；只有在冒号或括号后面逐条列「名字：原因」时读作 '; '"
-          "（磁盘「未删除」清单、浏览器登录的观察、没过安全校验的解析层），"
+          "（浏览器登录的观察、没过安全校验的解析层），"
           "改成句号会让后面几条脱离冒号，读不出还是同一张清单",
 }
 
@@ -337,6 +336,8 @@ STYLE_EXCEPTIONS = {
             "整句是一条要用户原样复制的命令行，直引号是命令本身的写法，改成弯引号会让命令跑不起来",
         (_PIP_ZH_TERM, R13_QUOTES):
             "同上：给 Terminal 的 pip 命令行，直引号原样保留",
+        ('"生成中 " + done + "/" + total', "省略号前面不加空格"):
+            "JS 里拼的「Creating 1 of 4…」：抽出来的字里看不到数，成了「of …」；上屏时省略号紧跟着数字",
     },
     "R15": {
         (_PIP_ZH_PS, R15_AMP):

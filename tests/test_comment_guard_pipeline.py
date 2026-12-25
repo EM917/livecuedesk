@@ -1970,7 +1970,7 @@ def test_open_guard_dir_failure_is_one_paired_notice_not_an_error(monkeypatch, t
     run(p.handle_control({"type": "open_guard_dir"}))      # 失败时返回一个要等的广播
     assert "打开规则文件夹失败" in capsys.readouterr().out
     assert [m["text"] for m in server.of_type("notice")] == [
-        i18n.L("无法打开文件夹\n{}", "Couldn’t open the folder\n{}").format(tmp_path / "no-local-dir")]
+        i18n.L("无法打开文件夹\n位置：{}", "Couldn’t open the folder\nLocation: {}").format(tmp_path / "no-local-dir")]
 
 
 def test_the_demo_comment_stream_goes_through_the_guard_and_leaves_no_trace(monkeypatch, tmp_path):

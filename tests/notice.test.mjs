@@ -6,7 +6,7 @@
 //   2. 长句不截断：整句写进页脚，页脚这时可以换行长高（.copyright.noting），字用 --label-2；
 //   3. 提示都显示完，版权那一行原样恢复（版本号回来，页脚回到一行高）——版权那行字本身不动；
 //   4. 页面对一次点击的回应照旧立刻显示；被它顶掉的服务端提示之后完整再显示一遍，不丢；
-//      「检查更新中…」是占位，结果一到直接换掉它；
+//      「正在检查更新…」是占位，结果一到直接换掉它；
 //   5. 顶部已经挂着同一句持续提示（改发 Google：后端 notice 和持续提示各发一次）时页脚不重复这一句。
 // 页面在 node:vm 里真的跑一遍（tests/desktop-dom.mjs），中文页、英文页各走一遍。fire(ms) 触发的是时长正好为 ms 的定时器。
 import { test } from "node:test";
@@ -26,7 +26,7 @@ const TEXT = {
     google: "DeepL 免费额度已用完，且本机没有可用的本地模型，已自动改用 Google 免费接口继续翻译——注意：字幕文本会" +
             "发送给 Google。在 DeepL 升级/续费后重选 DeepL 即可回来。",
     a: "已是最新版本", b: "违禁词表已修改，停止后再开始才生效", c: "浮窗没能打开",
-    checking: "检查更新中…", offline: "未连接到本地服务", gone: "弹幕已不在列表中",
+    checking: "正在检查更新…", offline: "未连接", gone: "弹幕已不在列表中",
   },
   en: {
     google: "The DeepL free quota is used up, and no local model is available on this computer, so the app " +
@@ -34,7 +34,7 @@ const TEXT = {
             "renew DeepL, choose DeepL again to switch back.",
     a: "You’re on the latest version", b: "The banned-term list changed. Stop and Start to apply it.",
     c: "The floating window couldn’t open",
-    checking: "Checking for updates…", offline: "Not connected to the local service",
+    checking: "Checking for updates…", offline: "Not connected",
     gone: "Comment no longer in the list",
   },
 };
@@ -92,13 +92,13 @@ for (const lang of ["zh", "en"]) {
     assert.equal(foot(), " · v1.2.3");
   });
 
-  test(lang + "：点了什么的回应立刻显示；被顶掉的服务端提示之后完整再显示一遍；「检查更新中…」结果一到就换掉", () => {
+  test(lang + "：点了什么的回应立刻显示；被顶掉的服务端提示之后完整再显示一遍；「正在检查更新…」结果一到就换掉", () => {
     const page = runDesktop(lang);
     hello(page);
     const foot = () => page.el("app-version").textContent;
     notice(page, W.a);
     notice(page, W.b);
-    page.el("app-version").click();                           // 点版本号：「检查更新中…」立刻出来，顶掉正显示的 A
+    page.el("app-version").click();                           // 点版本号：「正在检查更新…」立刻出来，顶掉正显示的 A
     assert.equal(foot(), " · " + W.checking);
     notice(page, W.a);                                        // 已经排着的同一句不再排第二遍
     // 检查的结果是服务端的 notice：直接换掉占位，不排在它后面等 8 秒

@@ -14,6 +14,7 @@ import asyncio
 import concurrent.futures
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -1290,9 +1291,11 @@ def test_the_storage_row_lists_the_clips_except_this_session(tmp_path):
     ev = [it for it in items if it["kind"] == "evidence"]
     assert len(ev) == 1 and ev[0]["id"] == "evidence:all" and ev[0]["role"] == "app"
     assert ev[0]["size"] == 5000
-    assert ev[0]["label"] == "识别音频片段（5 段，不含本场）"
-    assert "只存在这台电脑上" in ev[0]["note"] and "1024 MB" in ev[0]["note"]
-    assert "14 天" in ev[0]["note"]
+    assert ev[0]["label"] == "识别音频片段"
+    assert ev[0]["note"] == "直播声音，仅保存在本机"
+    assert ev[0]["count"] == "5 段，不含本场"
+    assert ev[0]["detail"] == ["5 段，不含本场", "内容：违禁词命中、重译等片段的直播声音",
+                               "超过 1024 MB 或 14 天时，从最旧的开始删除", "删除后不影响程序运行"]
 
 
 def test_the_storage_row_reads_in_english(tmp_path):
@@ -1300,16 +1303,19 @@ def test_the_storage_row_reads_in_english(tmp_path):
     with i18n.use(i18n.EN):
         items = diskspace.inventory(hf_dir=tmp_path / "none", log_dir=logs, current_log=current)
         ev = [it for it in items if it["kind"] == "evidence"][0]
-        label, note = i18n.render(ev["label"], i18n.EN), i18n.render(ev["note"], i18n.EN)
-    assert label == "Recognition audio clips (5 clips, not including this session)"
-    assert note.startswith("Short clips of stream audio, such as parts with a banned-term match") and "1024 MB" in note
-    assert not i18n.CJK.search(label + note)
+        ev = i18n.render(ev, i18n.EN)
+    assert ev["label"] == "Recognition audio clips"
+    assert ev["note"] == "Stream audio, kept only on this computer"
+    assert ev["count"] == "5 clips, not including this session"
+    assert ev["detail"] == ["5 clips, not including this session",
+                            "Contents: stream audio around banned-term matches, retranslated captions and similar parts",
+                            "The oldest clips are deleted past 1,024 MB or 14 days", "Deleting them doesn’t affect the app"]
+    assert not i18n.CJK.search("".join([ev["label"], ev["note"], *ev["detail"]]))
     one = tmp_path / "one" / "logs"
     _old_session(one / "asr-evidence", "session-20261014-100000", 1, 10)
     single = [it for it in diskspace.inventory(hf_dir=tmp_path / "none", log_dir=one)
               if it["kind"] == "evidence"][0]
-    assert i18n.render(single["label"], i18n.EN) == (
-        "Recognition audio clips (1 clip, not including this session)")
+    assert i18n.render(single["count"], i18n.EN) == "1 clip, not including this session"
 
 
 def test_deleting_the_clips_keeps_this_session_and_everything_else(tmp_path):
@@ -1322,26 +1328,21 @@ def test_deleting_the_clips_keeps_this_session_and_everything_else(tmp_path):
     assert current.exists()                                           # 审计日志不碰
 
 
-def test_the_list_hint_promises_a_redownload_only_for_models(tmp_path):
-    """识别音频片段和审计日志也标「本程序」，删了就没了：列表下面那句「删了会自动重下」只能说模型，
-    否则和这一行自己的说明（删了不影响程序）打架。"""
-    import re
-    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
-    m = re.search(r'<span id="disk-hint"[^>]*data-en="([^"]*)">([^<]*)</span>', html)
-    en, zh = m.group(1), m.group(2)
-    assert "标「本程序」的模型删了会在下次需要时自动重下" in zh
-    assert "Models marked This app download again when needed." in en
-    assert "Items marked This app download again" not in en
+def test_only_models_promise_a_redownload(tmp_path):
+    """识别音频片段和审计日志删了就没了：「自动重新下载」只能写在模型的说明里，这几项自己的字里不许出现。"""
     logs, current = _evidence_tree(tmp_path)
-    notes = {}
+    (logs / "session-20200101-000000.jsonl").write_text("{}\n", encoding="utf-8")
+    hub = tmp_path / "hub"
+    (hub / "models--Systran--faster-whisper-small").mkdir(parents=True)
+    items = diskspace.inventory(hf_dir=hub, log_dir=logs, current_log=current)
+    assert {it["kind"] for it in items} == {"hf", "logs", "evidence"}
     for lang in (i18n.ZH, i18n.EN):
-        with i18n.use(lang):
-            items = diskspace.inventory(hf_dir=tmp_path / "none", log_dir=logs, current_log=current)
-            notes[lang] = [i18n.render(it["note"], lang) for it in items
-                           if it["kind"] == "evidence"][0]
-        assert not re.search(r"重下|重新下载|download", notes[lang]), notes[lang]
-    assert notes[i18n.ZH].endswith("删了不影响程序")
-    assert notes[i18n.EN].endswith("Deleting them doesn’t affect the app.")
+        for it in i18n.render(items, lang):
+            says = "".join([it["note"], *it.get("detail", [])])
+            assert bool(re.search(r"重下|重新下载|[Dd]ownload", says)) == (it["kind"] == "hf"), says
+    ev = [it for it in items if it["kind"] == "evidence"][0]
+    assert ev["detail"][-1] == "删除后不影响程序运行"
+    assert i18n.render(ev["detail"], i18n.EN)[-1] == "Deleting them doesn’t affect the app"
 
 
 def test_no_clips_means_no_row(tmp_path):

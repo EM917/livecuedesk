@@ -237,7 +237,9 @@ function hello(page, extra) {
     disk: { free: 50 * GB, items: [
       { id: "hf:x", kind: "hf", label: "mlx-community/whisper", size: 3 * GB, role: "app", note: "" },
       { id: "ollama:y", kind: "ollama", label: "hy-mt2:7b", size: 5 * GB, role: "other", note: "" },
-      { id: "hf:z", kind: "hf", label: "whisper-small", size: GB, role: "in_use", note: "" }] },
+      { id: "hf:z", kind: "hf", label: "whisper-small", size: GB, role: "in_use", note: "" },
+      { id: "logs:all", kind: "logs", label: "All audit logs", size: 1048576, role: "app", note: "",
+        count: "12 files, not including this session", detail: ["12 files, not including this session"] }] },
     selfcheck: { summary: { fail: 1, warn: 1, total: 3 }, checks: [
       { name: "Speech Recognition", level: "pass", detail: "ok" },
       { name: "Noise Reduction", level: "warn", detail: "slow", fix: "Restart the app." },
@@ -257,14 +259,14 @@ test("查漏本身不瞎：app.js 写出的中文文字、写过的属性（哪�
   const staticTitle = page.el("clear-btn").title;               // index.html 的中文初值（英文归 data-en-title）
   assert.match(staticTitle, CJK, "index.html 改了 #clear-btn 的 title，换一个有中文 title 的元素");
   const row = page.document.createElement("div");
-  row.appendChild(page.document.createTextNode("正在统计…"));
+  row.appendChild(page.document.createTextNode("计算中"));
   page.el("disk-list").appendChild(row);
   page.el("engine-key").placeholder = "API 密钥";               // 与 index.html 的初值相同，照样要报
   page.confirms.push("确定删除以下内容？");
   page.document.title = "有新版本";
   assert.deepEqual(leftoverChinese(page).sort(), [
     "confirm: 确定删除以下内容？",
-    "div#disk-list > div: 正在统计…",
+    "div#disk-list > div: 计算中",
     "document.title: 有新版本",
     "input#engine-key @placeholder: API 密钥",
   ]);
@@ -654,21 +656,22 @@ test("弹幕状态的后端说明整句写进去，截断交给 CSS（spec §11 
 test("英文页：磁盘列表、删除按钮的单复数、删除确认框", () => {
   const page = runDesktop();
   hello(page);
-  assert.equal(page.el("disk-summary").textContent, "50.0 GB available · Models and logs 9.0 GB");
+  assert.equal(page.el("disk-summary").textContent, "50.0 GB left");
   const roles = page.el("disk-list").querySelectorAll(".disk-role").map((n) => n.textContent);
-  assert.deepEqual(roles, ["This app", "Not this app", "In use"]);
+  assert.deepEqual(roles, ["In use"], "只有正在用的带标签");
+  assert.deepEqual([page.el("disk-total-size").textContent, page.el("disk-total").classList.contains("hidden")], ["9.0 GB", false]);
   const del = page.el("disk-delete");
-  assert.equal(del.textContent, "Delete Selected");
-  const boxes = page.el("disk-list").querySelectorAll(".disk-item").map((row) => row.children[0]);
+  assert.equal(del.textContent, "Delete");
+  const boxes = page.el("disk-list").querySelectorAll(".disk-item").map((row) => row.children[0].children[0]);
   boxes[0].checked = true;
   boxes[0].fire("change");
-  assert.equal(del.textContent, "Delete 1 Item (3.0 GB)");
+  assert.equal(del.textContent, "Delete 3.0 GB");
   boxes[1].checked = true;
   boxes[1].fire("change");
-  assert.equal(del.textContent, "Delete 2 Items (8.0 GB)");
+  assert.equal(del.textContent, "Delete 8.0 GB");
   del.click();
   assert.equal(page.confirms.pop(),
-               "Delete these items? This can’t be undone.\n\n· mlx-community/whisper (3.0 GB)\n· hy-mt2:7b (5.0 GB)");
+               "Delete 2 items (8.0 GB)?\nThis can’t be undone.\n\n· mlx-community/whisper, 3.0 GB\n· hy-mt2:7b, 5.0 GB");
   page.answerConfirm(true);
   del.click();
   assert.equal(del.textContent, "Deleting…");
@@ -676,7 +679,7 @@ test("英文页：磁盘列表、删除按钮的单复数、删除确认框", ()
   assert.equal(page.el("disk-list").textContent, "Calculating…");
   page.push({ type: "disk", free: null, items: [] });
   assert.deepEqual([page.el("disk-summary").textContent, page.el("disk-list").textContent],
-                   ["Models and logs 1 KB", "No models or logs to manage."]);
+                   ["Models and logs 1 KB", "No items"]);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -755,11 +758,11 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   const page = runDesktop();
   hello(page);
   const note = () => page.el("app-version").textContent;
-  assert.equal(page.el("update-text").textContent, "Version 1.3.0 is available");
+  assert.equal(page.el("update-text").textContent, "Version 1.3.0 available");
   assert.equal(page.el("update-link").textContent, "Release Notes");
   assert.equal(page.document.title, "LiveCueDesk", "回放的更新提示不改标题");
   page.push({ type: "update_available", version: "1.3.1", can_auto: false, url: "https://example.invalid/dl" });
-  assert.equal(page.el("update-link").textContent, "Download New Version");
+  assert.equal(page.el("update-link").textContent, "Download");
   assert.equal(page.document.title, "Update Available · LiveCueDesk");
   const btn = page.el("update-btn");
   btn.click();                                                            // 直播中：先要再点一次
@@ -767,13 +770,13 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   btn.click();
   assert.equal(btn.textContent, "Updating…");
   page.push({ type: "status", state: "idle", detail: "" });
-  assert.equal(btn.textContent, "Update Now");
+  assert.equal(btn.textContent, "Update");
 
   page.el("app-version").click();
   assert.equal(note(), " · Checking for updates…");
   page.offline();
   page.el("app-version").click();
-  assert.equal(note(), " · Not connected to the local service");
+  assert.equal(note(), " · Not connected");
   page.online();
 
   const migrate = (msg) => page.push(Object.assign({ type: "glossary_migration" }, msg));
@@ -1494,13 +1497,29 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   page.el("transcript-export").click();
   assert.deepEqual(page.sent.filter((m) => m.type === "export_transcript"), [{ type: "export_transcript" }]);
   assert.equal(status.textContent, "Exporting…");
-  const done = "Exported 2 captions, 1 comment (Markdown, CSV and SRT files) to /app/transcripts";
-  page.push({ type: "notice", text: done, where: "transcripts" });
+  const done = "Exported 2 captions, 1 comment";
+  const more = page.el("transcript-status-more"), detail = page.el("transcript-detail"), lamp = page.el("transcript-lamp");
+  assert.equal(page.el("transcript-line").cls.includes("hidden"), false);
+  page.push({ type: "notice", text: done, where: "transcripts", tone: "on" });
+  assert.equal(lamp.className, "lamp on");
+  assert.ok(more.cls.includes("hidden"), "没有详情就没有按钮");
   assert.equal(status.textContent, done);
   assert.equal(page.el("app-version").textContent, " · " + done, "页脚那一句照旧");
   // 别处的 notice 不往这一行写
   page.push({ type: "notice", text: "Update check finished" });
   assert.equal(status.textContent, done);
+  // 换行以后的是详情：主行只写第一行，点「详情」才露；换了一句就收起
+  page.push({ type: "notice", text: "Export failed\nDetails: disk full", where: "transcripts", tone: "fail" });
+  assert.equal(status.textContent, "Export failed");
+  assert.equal(lamp.className, "lamp fail");
+  assert.equal(detail.textContent, "Details: disk full");
+  assert.equal(more.cls.includes("hidden"), false);
+  assert.ok(detail.cls.includes("hidden"));
+  assert.equal(more.getAttribute("aria-label"), "Details: Export failed");
+  more.click();
+  assert.equal(detail.cls.includes("hidden"), false);
+  page.push({ type: "notice", text: "Couldn’t open the folder\nLocation: /app/transcripts", where: "transcripts", tone: "fail" });
+  assert.ok(detail.cls.includes("hidden"));
   // 打开文件夹
   page.el("transcript-dir-btn").click();
   assert.deepEqual(page.sent.filter((m) => m.type === "open_transcripts_dir"), [{ type: "open_transcripts_dir" }]);
@@ -1508,7 +1527,7 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   page.offline();
   page.el("transcript-export").click();
   assert.equal(status.textContent,
-               "Lost connection to the local service. Reconnecting… Try again in a moment.");
+               "App not connected. Nothing was done.");
   assert.deepEqual(leftoverChinese(page), []);
 });
 

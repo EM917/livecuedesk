@@ -458,7 +458,7 @@ def _disk_reply(server, lang):
 
 def _recap_reply():
     """点开「每场回顾」（#recap-head）时后端回的 recap（web/recap.js 按它画整页）：一场收尾了的、带闪购的概况（虚构的商品名）。
-    形状同 app/session_recap.py recap_of；数字是手写的样例，只为让页面把各行、闪购的折叠项和页脚都画出来给扫描看。"""
+    形状同 app/session_recap.py recap_of；数字是手写的样例，只为让页面把各行和它们的详情都画出来给扫描看。"""
     rounds = [{"round": 1, "sold": 4, "renewals": 1, "restocked": 0, "mid": True, "observed_sec": 240.0,
                "end": "round_changed", "stock_total": 20, "opened_at": "2026-09-28T19:10:00"},
               {"round": 2, "sold": 7, "renewals": 0, "restocked": 2, "mid": False, "observed_sec": 600.0,
@@ -544,9 +544,9 @@ def _home_selfcheck_fail(tmp):
     with i18n.use("en"):
         server = _server("en", tmp, selfcheck_fail=True, free_gb=4)
         _, note = restore_engine(None, "deepl", key_lookup=lambda env: "")
-        stale = update_check_note({"update_check_error": {
+        stale, reason = update_check_note({"update_check_error": {
             "since": NOW - 20 * 86400, "at": NOW, "status_or_exc": "HTTP 503"}})
-        server.config.update(engine=_engine(note), update_check={"note": stale},
+        server.config.update(engine=_engine(note), update_check={"note": stale, "detail": reason},
                              update={"version": "v9.9.10", "notes": "", "url": RELEASES_URL,
                                      "can_auto": True})
         return _scenario("home-selfcheck-fail", "desktop", "en", _desktop_messages(server, "en"),

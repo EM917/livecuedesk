@@ -483,7 +483,8 @@ def accept_lang(header):
 _CHECKS = ("checks[].name", "checks[].detail", "checks[].fix", "checks[].fix_label",
            "checks[].state", "checks[].note", "checks[].more", "checks[].more_label")
 _ENGINE = ("active_label", "note")
-_DISK = ("items[].label", "items[].note")        # hf / ollama 的 label 是模型名：ASCII，不会误报
+# hf / ollama 的 label 是模型名：ASCII，不会误报。detail 是一行一句的列表，所以带 []（逐行查）
+_DISK = ("items[].label", "items[].note", "items[].count", "items[].detail[]")
 _VIEWER = ("note", "note_detail", "rotate_confirm", "error")
 UI_FIELDS = {
     "status": ("detail",),
@@ -504,7 +505,7 @@ UI_FIELDS = {
     # config 的各个键并进 server.config，hello 时整份重放。health 是 server.broadcast 存下的识别落后提示
     # （专家审查 F3），和 incidents 一样随 hello 重放
     "config": (("status.detail", "incidents.*.text", "health.text", "comment_detail",
-                "update_check.note")
+                "update_check.note", "update_check.detail")
                + tuple("selfcheck." + p for p in _CHECKS)
                + tuple("engine." + p for p in _ENGINE)
                + tuple("disk." + p for p in _DISK)

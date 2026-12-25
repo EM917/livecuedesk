@@ -237,6 +237,8 @@
   var diskSummary = document.getElementById("disk-summary");
   var diskBody = document.getElementById("disk-body");
   var diskList = document.getElementById("disk-list");
+  var diskTotal = document.getElementById("disk-total");
+  var diskTotalSize = document.getElementById("disk-total-size");
   var diskDelete = document.getElementById("disk-delete");
   // 「记录与系统」里新增的可展开行（自检、磁盘沿用原来的 #sc-head / #disk-head）
   var engineHead = document.getElementById("engine-head");
@@ -261,7 +263,12 @@
   var transcriptHead = document.getElementById("transcript-head");
   var transcriptBody = document.getElementById("transcript-body");
   var transcriptSummaryEl = document.getElementById("transcript-summary");
+  var transcriptMore = document.getElementById("transcript-more");
+  var transcriptLine = document.getElementById("transcript-line");
+  var transcriptLamp = document.getElementById("transcript-lamp");
   var transcriptStatusEl = document.getElementById("transcript-status");
+  var transcriptStatusMore = document.getElementById("transcript-status-more");
+  var transcriptDetail = document.getElementById("transcript-detail");
   var transcriptExportBtn = document.getElementById("transcript-export");
   var transcriptDirBtn = document.getElementById("transcript-dir-btn");
   var recapHead = document.getElementById("recap-head");
@@ -273,7 +280,14 @@
   var goodsBox = document.getElementById("goods-box");
   var goodsSends = document.getElementById("goods-sends");
   var goodsMake = document.getElementById("goods-make");
+  var goodsMore = document.getElementById("goods-more");
+  var goodsLamp = document.getElementById("goods-lamp");
   var goodsStatus = document.getElementById("goods-status");
+  var goodsNote = document.getElementById("goods-note");
+  var goodsSteps = document.getElementById("goods-steps");
+  var goodsStepsBody = document.getElementById("goods-steps-body");
+  var goodsError = document.getElementById("goods-error");
+  var goodsErrorBody = document.getElementById("goods-error-body");
   var goodsView = document.getElementById("goods-view");
   // 「停止时提醒」（app/pipeline_flash_remind.py 的总开关）：第三步起是闪购卡片展开区里常显的一小组（#flash-remind-card）
   var flashRemindToggle = document.getElementById("flash-remind-toggle");
@@ -571,6 +585,7 @@
   var startWatchdog = null;
   var pendingStart = null;   // 已发出但服务器还没回执的「开始」指令（重连后补发）
   var updateCheckNote = "";  // 很久没连上更新服务器时版本号后面那句话（文字由服务端给）
+  var updateCheckDetail = "";  // 最近一次没查到的原因（同上），接在版本号的悬停提示后面
   var updateConfirmTimer = null;
   var recentClearConfirmTimer = null;
   var liveBarId = null;      // 底部大字幕当前显示的是哪一条（译文回来要就地替换）
@@ -1139,7 +1154,7 @@
     updateConfirmTimer = null;
     delete updateBtn.dataset.confirm;
     updateBtn.disabled = false;
-    updateBtn.textContent = L("一键更新", "Update Now");
+    updateBtn.textContent = L("更新", "Update");
     updateRunning = false;          // 按钮回到可点：这次更新不在进行了（条要不要摆由 syncNoticeBars 定）
   }
 
@@ -1158,14 +1173,14 @@
     updateConfirmTimer = null;
     delete updateBtn.dataset.confirm;
     updateBtn.disabled = true;
-    updateBtn.textContent = L("更新中…", "Updating…");
+    updateBtn.textContent = L("更新中", "Updating…");
     updateRunning = true;
     send({ type: "apply_update" });
   });
 
   // 「有新版本」条和「迁移旧词表」条：都是可以晚点做的事，不是问题。直播中不摆（中控在看字幕，
   // 不该被它们占一行），回到首页（enterHomeLayout）再露出来；页脚版本号照旧能点来手动检查更新。
-  // 唯一的例外是更新已经在进行（服务端回过 updating）：按钮上的「更新中…」是这次更新唯一的进度，
+  // 唯一的例外是更新已经在进行（服务端回过 updating）：按钮上的「更新中」是这次更新唯一的进度，
   // 监听又恰恰是更新暂停的，这时收起会让中控以为什么都没发生
   var updateOffered = false;      // 服务端说有新版本（showUpdate 收到过）
   var updateRunning = false;      // 点了「一键更新」、服务端回了 updating，还没结束
@@ -1182,10 +1197,9 @@
     mirrorCond("migrate", migrateBar, "info");
   }
 
-  // ZIP 安装的更新条上多一行：要复制到新文件夹的那几样（专家审查 I2；用户 10-22 选「先补说明，挪数据另外排期」）。
-  // 设置、词表、审计日志（logs/，合规证据）、字幕记录都放在程序文件夹里，直接拿新解压的文件夹替换旧的，这些就
-  // 一起没了。comment_guard 只列 local/ 和 marked/：它的 defaults/ 是随程序发的，整个文件夹盖过去会把新版本的
-  // 默认规则换回旧的。docs/install.md「Updating a zip install」一节写的是同一份清单（tests/banner.test.mjs 两边比对）
+  // ZIP 安装的更新条上多一行：直接替换旧文件夹会丢东西（专家审查 I2；用户 10-22 选「先补说明，挪数据另外排期」）。
+  // 设置、词表、审计日志（合规证据）、字幕记录都放在程序文件夹里。怎么换收在「详情」里；要复制哪些文件的清单只在
+  // docs/install.md「Updating a zip install」一节写一份（tests/banner.test.mjs 查那一节列全了），这里给链接
   var INSTALL_DOC_URL = "https://github.com/EM917/livecuedesk/blob/main/docs/";
   var zipKeepNote = null;
 
@@ -1195,26 +1209,32 @@
       return;
     }
     if (!zipKeepNote) {
-      zipKeepNote = document.createElement("p");
+      zipKeepNote = document.createElement("div");
       zipKeepNote.className = "update-zip-note";
-      var text = document.createElement("span");
-      // profiles/、brands/ 只拷自己的 .txt：整个文件夹拷过去会把新版本自带的 *.example.txt 和 README 换成旧的
-      // （和 comment_guard 只列 local/、marked/、不碰 defaults/ 同一个道理；docs/install.md「Updating a zip install」一节同样写法）
-      text.textContent = L("更新时不要直接替换旧文件夹：先把旧文件夹里的 settings.json、banned_terms.txt、" +
-                           "glossary.txt，logs/、transcripts/、comment_guard/local/、comment_guard/marked/，" +
-                           "以及 profiles/、brands/ 里你自己的 .txt 文件复制到新文件夹。",
-                           "Don’t replace the old folder when you update. First copy settings.json, " +
-                           "banned_terms.txt, glossary.txt, logs/, transcripts/, comment_guard/local/, " +
-                           "comment_guard/marked/ and your own .txt files in profiles/ and brands/ from the old " +
-                           "folder into the new one.");
+      var name = L("直接替换旧文件夹会丢失设置和记录", "Replacing the old folder loses settings and records");
+      var steps = document.createElement("div");
+      [L("1. 下载并解压新版本。", "1. Download and unzip the new version."),
+       L("2. 将旧文件夹中的设置、词表、字幕记录、审计日志、关注名单和弹幕规则复制到新文件夹。",
+         "2. Copy settings, word lists, transcripts, audit logs, marked viewers and comment rules from the old " +
+         "folder to the new one."),
+       L("3. 打开新文件夹中的 LiveCueDesk。", "3. Open LiveCueDesk in the new folder.")].forEach(function (t) {
+        var p = document.createElement("p");
+        p.textContent = t;
+        steps.appendChild(p);
+      });
+      var last = document.createElement("p");
       var link = document.createElement("a");
       link.href = INSTALL_DOC_URL + (UI_LANG === "en" ? "install.md#updating-zip" : "install.zh-CN.md#zh-updating-zip");
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = L("怎么更新", "How to Update");
-      zipKeepNote.appendChild(text);
-      zipKeepNote.appendChild(document.createTextNode(" "));
-      zipKeepNote.appendChild(link);
+      link.textContent = L("安装说明", "Install Guide");
+      last.appendChild(document.createTextNode(L("文件清单：", "File list: ")));
+      last.appendChild(link);
+      steps.appendChild(last);
+      zipKeepNote.appendChild(statusLine(document, {
+        tone: "warn", sr: SC_LEVEL_SR_TEXT.warn, name: name, body: steps,
+        more: details.attach({ key: "update:zip", name: name, word: L("详情", "Details"), body: steps }),
+      }));
       updateBar.appendChild(zipKeepNote);
     }
     zipKeepNote.classList.remove("hidden");
@@ -1222,8 +1242,8 @@
 
   function showUpdate(info) {
     if (!info || !info.version) return;
-    setIconText(updateText, "arrow-clockwise", L("发现新版本 " + info.version,
-                                                 "Version " + info.version + " is available"));
+    setIconText(updateText, "arrow-clockwise", L("新版本 " + info.version,
+                                                 "Version " + info.version + " available"));
     boldTitle(updateText.lastChild);
     if (info.can_auto) {
       updateBtn.classList.remove("hidden");
@@ -1232,7 +1252,7 @@
     } else {
       // ZIP 安装无法自动更新——别摆一个点了必失败的按钮，直接给下载入口
       updateBtn.classList.add("hidden");
-      updateLink.textContent = L("前往下载新版本", "Download New Version");
+      updateLink.textContent = L("下载", "Download");
       updateLink.className = "btn primary";
     }
     showZipKeepNote(!info.can_auto);
@@ -1242,9 +1262,8 @@
     if (!info.quiet && streamActive && !updateRunning && manualCheckAt
         && Date.now() - manualCheckAt < MANUAL_CHECK_WINDOW_MS) {
       manualCheckAt = 0;
-      showVersionNote(L("有新版本 " + info.version + "，停止监听后在首页查看",
-                        "Version " + info.version + " is available. Check the home screen after you stop monitoring."),
-                      8000);
+      showVersionNote(L("新版本 " + info.version + "，停止后可更新",
+                        "Version " + info.version + " available. Stop to update."), 8000);
     }
     // 静默模式：短时间内已经提示过了。按钮照常可用，但不再改标题——
     // 标题会闪在任务栏/标签页上，连续几个 patch 的日子那是纯粹的骚扰。
@@ -1255,14 +1274,14 @@
   // 点底部版本号即可手动检查更新
   versionEl.addEventListener("click", function () {
     if (!send({ type: "check_update" })) {
-      showVersionNote(L("未连接到本地服务", "Not connected to the local service"), 3000);
+      showVersionNote(L("未连接", "Not connected"), 3000);
       return;
     }
     manualCheckAt = Date.now();
     // 「检查中…」的恢复定时器要能被随后到达的结果提示接管，
     // 否则结果刚显示就被这个定时器抹回版本号。它是占位：结果（不管是页面自己写的还是服务端的 notice）
     // 一到就直接换掉它，不排在它后面等 8 秒
-    showVersionNote(L("检查更新中…", "Checking for updates…"), 8000, { placeholder: true });
+    showVersionNote(L("正在检查更新…", "Checking for updates…"), 8000, { placeholder: true });
   });
 
   // 「迁移旧词表」：扫描 → 展示 → 用户确认 → 服务端备份并迁移。
@@ -1345,12 +1364,12 @@
   // ---- 页脚版本号旁的一句话（专家审查 U2；用户 10-22 选「先做小改动」） ----
   // 以前每条都是 showVersionNote(text, 6000)：后一条直接顶掉前一条，6 秒就没，11px 的 --label-3 淡灰，
   // 页脚又固定一行高，DeepL 改发 Google 那句约 100 字，1000 宽时折出的第二行落在窗口外。现在分两种来路：
-  //   * 页面对一次点击的回应（showVersionNote：「检查更新中…」「未连接到本地服务」「弹幕已不在列表中」
+  //   * 页面对一次点击的回应（showVersionNote：「正在检查更新…」「未连接」「弹幕已不在列表中」
   //     这类）：点了就要马上看到，照旧立刻显示，停多久由调用方给。顶掉的若是一条服务端提示，那条放回队首，
   //     之后完整再显示一遍，不丢；
   //   * 服务端发来的提示（queueNotice：notice 消息，以及找不到那条字幕 / 弹幕时退回页脚的重译说明）：排队，
   //     一条显示完再显示下一条，不再互相顶掉；每条按字数停 10–12 秒（noticeMs）。
-  // 「检查更新中…」这种占位（placeholder）谁来都直接换掉、不放回队列：结果一到就该看到结果。
+  // 「正在检查更新…」这种占位（placeholder）谁来都直接换掉、不放回队列：结果一到就该看到结果。
   // 显示提示时页脚可以长高、长句换行（style.css .copyright.noting），字用 --label-2；版权那行字本身不动
   // （10-15 用户选过不动），提示只写在版本号这个 span 里。顶部已经挂着同一句持续提示时（改发 Google 那条，
   // 后端 notice 和持续提示各发一次）页脚不再重复这一句，见 incidentSaying。
@@ -1402,8 +1421,7 @@
     versionEl.appendChild(sep);
     versionEl.appendChild(document.createTextNode(mainLine(note.text)));   // 页脚没有展开的地方：只画主行，整段在 title 里
     versionEl.classList.add("noting");
-    // 直播画面里页脚只露两行、长句末尾省略：整句也放进 title（设计第 13 条），平时的「点击检查更新」到点后换回来
-    footerTitled = true;
+    // 直播画面里页脚只露两行、长句末尾省略：整句也放进 title（设计第 13 条），平时的「检查更新」到点后换回来
     versionEl.title = note.text;
     if (copyrightEl && copyrightEl.classList) copyrightEl.classList.add("noting");
     footerTimer = setTimeout(endFooterNote, note.ms);
@@ -1424,13 +1442,10 @@
     restoreVersion();
   }
 
-  var footerTitled = false;   // 版本号上的 title 正借给临时提示用着；提示收掉时换回「点击检查更新」（和 index.html 里那一对同一句）
   function restoreVersion() {
     versionEl.classList.remove("noting");
-    if (footerTitled) {
-      versionEl.title = L("点击检查更新", "Click to check for updates");
-      footerTitled = false;
-    }
+    // 提示用过的 title 换回来（和 index.html 里那一对同一句）；很多天没查到更新时，最近一次的原因接在后面
+    versionEl.title = L("检查更新", "Check for Updates") + (updateCheckNote && updateCheckDetail ? "\n" + updateCheckDetail : "");
     if (copyrightEl && copyrightEl.classList) copyrightEl.classList.remove("noting");
     if (currentVersion) {
       versionEl.textContent = " · v" + currentVersion + (updateCheckNote ? " · " + updateCheckNote : "");
@@ -1443,6 +1458,7 @@
   // 连续很多天没连上更新服务器：只在页脚版本号旁边安静地提一句，不进自检、不进横幅
   function renderUpdateCheck(info) {
     updateCheckNote = info && info.note ? String(info.note) : "";
+    updateCheckDetail = info && info.detail ? String(info.detail) : "";
     if (!footerNote) restoreVersion();   // 正在显示的提示到点后会带上它
   }
 
@@ -1636,8 +1652,9 @@
             handleMigration({ stage: "available",
                               count: msg.config.glossary_migration.count });
           }
-          updateCheckNote = msg.config.update_check && msg.config.update_check.note
-            ? String(msg.config.update_check.note) : "";
+          var check = msg.config.update_check;
+          updateCheckNote = check && check.note ? String(check.note) : "";
+          updateCheckDetail = check && check.detail ? String(check.detail) : "";
           if (msg.config.version) {
             currentVersion = msg.config.version;
             if (!footerNote) restoreVersion();   // 正在显示的提示不因重连被抹掉，到点后带上版本号
@@ -1666,7 +1683,7 @@
         break;
       case "updating":
         updateBtn.disabled = true;
-        updateBtn.textContent = L("更新中…", "Updating…");
+        updateBtn.textContent = L("更新中", "Updating…");
         updateRunning = true;
         syncNoticeBars();       // 直播中收起着的条，更新一开始就要露出来
         break;
@@ -1691,7 +1708,7 @@
       case "notice":
         if (msg.text) queueNotice(msg.text);      // 排队、按字数停 10–12 秒（专家审查 U2，见 queueNotice）
         // 字幕记录行的按钮（导出、打开文件夹）：同一句话也写在按钮下面，页脚常常不在视野里
-        if (msg.text && msg.where === "transcripts") showTranscriptStatus(msg.text);
+        if (msg.text && msg.where === "transcripts") showTranscriptStatus(msg.text, msg.tone);
         // 「打开闪购助手」没打开、内置拉起的进度和结果：写在闪购浮层里，点的人正看着那儿
         // 第一行是主行，换行以后是详情；tone 是圆点的颜色（同 web/detail.js，没有这个键就不画圆点）
         if (msg.text && msg.where === "flash") {
@@ -1981,24 +1998,23 @@
     }
 
     // 附带的命令：程序自己已经帮不上忙时，至少让用户有一条能照做的路
+    // （横幅有字时收在它的详情最后，见 drawStatusBanner）
     if (fixCmd) {
-      if (msg.command) {
-        fixCmdText.textContent = msg.command;
-        fixCmd.classList.remove("hidden");
-      } else {
-        fixCmd.classList.add("hidden");
-      }
+      if (msg.command) fixCmdText.textContent = msg.command;
+      fixCmd.classList.toggle("hidden", !msg.command);
     }
 
     var detail = String(msg.detail || "");
     statusDetail = detail;
     // detail 为空只收起横幅，不改写里面的字（tests/notice-trim.test.mjs 钉着）
     if (detail) {
-      renderStatusBanner(detail, msg.paths);
+      renderStatusBanner(detail, msg.paths, !!msg.command);
       // 状态行里这一条的级别（今天：出错是出问题，别的都是普通）。现在多两种：断开超过 20 秒那句是出问题（红，总灯跟着红）；
       // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯、黄标题）
-      var bannerLevel = statusBannerLevel(state);
-      statusBanner.classList.toggle("info", bannerLevel === "info");
+      // 带 tone 的听它的（只管颜色，app/server.py status）："ok" 是普通的一条、灯画绿
+      var bannerLevel = msg.tone || statusBannerLevel(state);
+      statusBanner.classList.toggle("info", bannerLevel === "info" || bannerLevel === "ok");
+      statusBanner.classList.toggle("ok", bannerLevel === "ok");
       statusBanner.classList.toggle("attn", bannerLevel === "attn");
     }
     bannerCoveredBy = detail ? incidentSaying(detail) : null;
@@ -2203,14 +2219,14 @@
     if (frameTag.textContent !== text) frameTag.textContent = text;
   }
 
-  // 状态行里的「状态横幅」那一条（连同可复制命令）：出错的（没有 .info）是出问题的一条，.info 是普通的一条。
-  // 横幅和命令各自的显示照旧由上面几段代码切 .hidden，这里照着登记
+  // 状态行里的「状态横幅」那一条：出错的（没有 .info）是出问题的一条，.info 是普通的一条。横幅的显示照旧由上面
+  // 几段代码切 .hidden，这里照着登记。可复制命令在横幅的详情里；还没画进去（那条状态没有字）时自己算一条
   function syncStatusCond() {
     var banner = !statusBanner.classList.contains("hidden");
-    var cmd = !!fixCmd && !fixCmd.classList.contains("hidden");
+    var cmd = !!fixCmd && !fixCmd.classList.contains("hidden") && !fixCmd.classList.contains("banner-path");
     var level = !banner ? "fail" : statusBanner.classList.contains("attn") ? "attn"
       : statusBanner.classList.contains("info") ? "info" : "fail";
-    conds.toggle("status", banner || cmd, level, banner ? { node: statusBanner, extra: fixCmd } : { node: fixCmd });
+    conds.toggle("status", banner || cmd, level, banner ? { node: statusBanner } : { node: fixCmd });
   }
 
   // ---- 状态横幅（专家审查 U10、I8、U6） ----
@@ -2239,11 +2255,12 @@
   // 一变（哪怕撤的是一条不存在的 id），就会把那句已经过时的翻译失败重新露出来
   var bannerHoldsStatus = false;
 
-  function renderStatusBanner(detail, paths) {
-    details.keepFocus(function () { drawStatusBanner(detail, paths); });
+  function renderStatusBanner(detail, paths, command) {
+    details.keepFocus(function () { drawStatusBanner(detail, paths, command); });
   }
 
-  function drawStatusBanner(detail, paths) {
+  // command：这条状态带可复制的命令（#fix-command），画在详情最后一行
+  function drawStatusBanner(detail, paths, command) {
     bannerHoldsStatus = true;
     var pathList = (Array.isArray(paths) ? paths : []).map(String).filter(function (p) { return p; });
     var lines = foldLines(detail);
@@ -2274,6 +2291,10 @@
       drawn[path] = true;
       rest.appendChild(bannerPathRow(path));
     });
+    if (command && fixCmd) {
+      fixCmd.classList.add("banner-path");
+      rest.appendChild(fixCmd);
+    }
     if (!rest.firstChild) {
       details.forget("status");
       return;
@@ -4274,6 +4295,7 @@
       // 当数据，不当 HTML；开头自带的 🔴⚠️ 换成按级别画的图标
       var text = stripStatusEmoji(incidents[k].text);
       setIconText(row, barIconFor(level), text);
+      if (k === "mlx-ready") row.classList.add("ok");   // GPU 加速装好了：普通的一条，灯画绿
       foldIncident(row.lastChild, k, incidents[k], text);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
       if (FLASH_INCIDENTS.indexOf(k) !== -1) row.lastChild.appendChild(flashViewButton());
@@ -4407,7 +4429,7 @@
   }
 
   // 磁盘空间卡：展开时才向服务端要盘点（要 walk 几十 GB 的缓存目录），
-  // 勾选后「删除所选」先弹确认，列出每一项和体积——删的是几 GB 的模型和
+  // 勾选后「删除」先弹确认，列出每一项和体积——删的是几 GB 的模型和
   // 合规证据，没有回头路
   var diskItems = [];
 
@@ -4423,46 +4445,64 @@
     diskItems = Array.isArray(info.items) ? info.items : [];
     var total = 0;
     diskItems.forEach(function (it) { total += it.size || 0; });
-    diskSummary.textContent = (info.free != null ? L("剩余 " + humanSize(info.free) + " · ",
-                                                     humanSize(info.free) + " available · ") : "")
-      + L("本机模型与日志 " + humanSize(total), "Models and logs " + humanSize(total));
+    var models = humanSize(total);
+    // 合计在展开后的第一行；读不到剩余量时才写进这一行的摘要
+    diskSummary.textContent = info.free != null ? L("剩余 " + humanSize(info.free), humanSize(info.free) + " left")
+      : L("模型与日志 " + models, "Models and logs " + models);
     diskSummary.title = diskSummary.textContent;   // 摘要被截断时补全文，见 designer.md #6
-    diskList.innerHTML = "";
+    diskTotal.classList.toggle("hidden", !diskItems.length);
+    diskTotalSize.textContent = models;
     if (!diskItems.length) {
-      diskList.textContent = L("没有找到可管理的模型或日志。", "No models or logs to manage.");
+      diskNote(L("暂无可管理的项目", "No items"));
       syncDiskButton();
       return;
     }
-    // 三个词与 index.html #disk-hint 那行说明用词逐字一致
-    var ROLE = { in_use: L("正在用", "In use"), app: L("本程序", "This app"), other: L("非本程序", "Not this app") };
-    diskItems.forEach(function (it) {
-      var row = document.createElement("label");
-      row.className = "disk-item role-" + it.role;
-      var box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = it.id;
-      box.disabled = it.role === "in_use";
-      box.addEventListener("change", syncDiskButton);
-      var name = document.createElement("span");
-      name.className = "disk-name";
-      // 模型（hf/ollama）的标签是模型名，按名字标；日志两项（kind=logs）和识别音频片段（kind=evidence）
-      // 的标签是后端写的界面句子，要能换成英文——按 kind 分，不加新字段（spec §6、§17 第 6 条）
-      if (it.kind !== "logs" && it.kind !== "evidence") markName(name);
-      name.textContent = it.label;                 // textContent：模型名当数据，不当 HTML
-      var tag = document.createElement("span");
-      tag.className = "disk-role";
-      tag.textContent = ROLE[it.role] || it.role;
-      var size = document.createElement("span");
-      size.className = "disk-size";
-      size.textContent = humanSize(it.size);
-      var note = document.createElement("span");
-      note.className = "disk-note";
-      note.textContent = it.note || "";
-      row.appendChild(box); row.appendChild(name); row.appendChild(tag);
-      row.appendChild(size); row.appendChild(note);
-      diskList.appendChild(row);
+    details.keepFocus(function () {
+      diskList.innerHTML = "";
+      diskItems.forEach(function (it) { diskList.appendChild(diskRow(it)); });
     });
     syncDiskButton();
+  }
+  // 列表的位置只写一句：计算中、没有东西
+  function diskNote(text) {
+    diskList.innerHTML = "";
+    diskList.appendChild(statusLine(document, { tone: "", name: text }));
+  }
+  // 一项：勾选框、名称、大小（正在用的多一个标签），下面一句小字；整块是 <label>，点哪都勾得上。
+  // 审计日志和识别音频片段（it.detail）行尾有箭头，放在 <label> 外面，点它不勾选
+  function diskRow(it) {
+    var row = document.createElement("div");
+    row.className = "disk-item role-" + it.role;
+    var pick = document.createElement("label");
+    pick.className = "disk-pick";
+    var box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = it.id;
+    box.disabled = it.role === "in_use";
+    box.addEventListener("change", syncDiskButton);
+    pick.appendChild(box);
+    function put(cls, text) {
+      var el = document.createElement("span");
+      el.className = cls;
+      el.textContent = text;                       // textContent：模型名当数据，不当 HTML
+      pick.appendChild(el);
+      return el;
+    }
+    var name = put("disk-name", it.label);
+    // 模型（hf/ollama）的标签是模型名，按名字标；日志两项（kind=logs）和识别音频片段（kind=evidence）
+    // 的标签是后端写的界面句子，要能换成英文——按 kind 分，不加新字段（spec §6、§17 第 6 条）
+    if (it.kind !== "logs" && it.kind !== "evidence") markName(name);
+    if (it.role === "in_use") put("disk-role", L("使用中", "In use"));
+    put("disk-size", humanSize(it.size));
+    put("disk-note", it.note || "");
+    row.appendChild(pick);
+    if (it.detail && it.detail.length) {
+      var body = document.createElement("div");
+      row.appendChild(details.attach({ key: "disk:" + it.id, name: it.label, body: body }));
+      details.fill("disk:" + it.id, it.detail);
+      row.appendChild(body);
+    }
+    return row;
   }
 
   function diskSelected() {
@@ -4480,9 +4520,7 @@
     diskItems.forEach(function (it) { if (ids.indexOf(it.id) !== -1) bytes += it.size || 0; });
     diskDelete.disabled = ids.length === 0 || commandsLocked();
     diskDelete.textContent = ids.length
-      ? LN(ids.length, "删除所选（" + ids.length + " 项，" + humanSize(bytes) + "）",
-           "Delete 1 Item (" + humanSize(bytes) + ")",
-           "Delete " + ids.length + " Items (" + humanSize(bytes) + ")") : L("删除所选", "Delete Selected");
+      ? L("删除 " + humanSize(bytes), "Delete " + humanSize(bytes)) : L("删除", "Delete");
   }
 
   if (diskHead) {
@@ -4490,7 +4528,8 @@
       var open = diskBody.classList.contains("hidden");
       setRowOpen(diskHead, diskBody, open);
       if (open) {
-        diskList.textContent = L("正在统计…", "Calculating…");
+        diskTotal.classList.add("hidden");
+        diskNote(L("计算中", "Calculating…"));
         send({ type: "disk_inventory" });
       }
     });
@@ -4499,14 +4538,20 @@
     diskDelete.addEventListener("click", function () {
       var ids = diskSelected();
       if (!ids.length) return;
+      var bytes = 0;
       var lines = diskItems.filter(function (it) { return ids.indexOf(it.id) !== -1; })
         .map(function (it) {
-          return L("· " + it.label + "（" + humanSize(it.size) + "）", "· " + it.label + " (" + humanSize(it.size) + ")");
+          bytes += it.size || 0;
+          var parts = [it.label].concat(it.count ? [it.count] : [], [humanSize(it.size)]);   // 几个文件、含不含本场：删之前要看到
+          return "· " + parts.join(L("，", ", "));
         });
-      if (!window.confirm(L("确定删除以下内容？删了就没有了。\n\n", "Delete these items? This can’t be undone.\n\n") +
+      var size = humanSize(bytes);
+      if (!window.confirm(LN(lines.length, "删除 " + lines.length + " 项（" + size + "）？\n此操作无法撤销。\n\n",
+                             "Delete 1 item (" + size + ")?\nThis can’t be undone.\n\n",
+                             "Delete " + lines.length + " items (" + size + ")?\nThis can’t be undone.\n\n") +
                           lines.join("\n"))) return;
       diskDelete.disabled = true;
-      diskDelete.textContent = L("删除中…", "Deleting…");
+      diskDelete.textContent = L("删除中", "Deleting…");
       send({ type: "disk_delete", ids: ids });
     });
   }
@@ -6689,15 +6734,22 @@
   function renderTranscripts(info) {
     if (transcriptSummaryEl) transcriptSummaryEl.textContent = transcriptSummary(info);
   }
-  function showTranscriptStatus(text) {
-    if (transcriptStatusEl) transcriptStatusEl.textContent = text;
+  // 按钮下面那一行：圆点、主行，有详情的行尾多一颗「详情」。第一行是主行，换行以后是详情（和提示类文字同一个约定，见 foldLines）
+  if (transcriptMore) details.attach({ key: "transcript:where", btn: transcriptMore, body: document.getElementById("transcript-where") });
+  function showTranscriptStatus(text, tone) {
+    if (!transcriptStatusEl) return;
+    var lines = foldLines(text);
+    details.attach({ key: "transcript:status", btn: transcriptStatusMore, body: transcriptDetail, name: lines[0] });
+    details.fill("transcript:status", lines.slice(1), text);
+    transcriptLamp.className = "lamp" + (tone ? " " + tone : "");
+    transcriptLine.classList.remove("hidden");
+    transcriptStatusEl.textContent = lines[0];
   }
   if (transcriptExportBtn) {
     transcriptExportBtn.addEventListener("click", function () {
-      showTranscriptStatus(L("正在导出…", "Exporting…"));
+      showTranscriptStatus(L("导出中", "Exporting…"));
       if (!send({ type: "export_transcript" })) {
-        showTranscriptStatus(L("与本地服务断开，正在重连——稍候再试。",
-                               "Lost connection to the local service. Reconnecting… Try again in a moment."));
+        showTranscriptStatus(L("程序未连接，操作未执行", "App not connected. Nothing was done."), "warn");
       }
     });
   }
@@ -6707,15 +6759,12 @@
 
   // ---- 每场回顾（「记录与系统」里的一行，app/pipeline_recap.py、web/recap.js） ----
   function renderRecapSummary(info) {
-    if (recapSummaryEl) recapSummaryEl.textContent = recapSummary(info);
+    if (recapSummaryEl) recapSummaryEl.textContent = recapSummary(info, Date.now());
   }
-  function recapNote(text) {
+  function recapNote(text, tone) {
     if (!recapView) return;
     while (recapView.firstChild) recapView.removeChild(recapView.firstChild);
-    var p = document.createElement("p");
-    p.className = "set-note";
-    p.textContent = text;
-    recapView.appendChild(p);
+    recapView.appendChild(statusLine(document, { tone: tone || "", name: text }));
   }
   function askRecap(id) {
     wantedRecapId = id || "latest";
@@ -6723,8 +6772,7 @@
     var msg = { type: "recap_get" };
     if (id) msg.id = id;
     if (!send(msg)) {
-      recapNote(L("与本地服务断开，正在重连——稍候再试。",
-                  "Lost connection to the local service. Reconnecting… Try again in a moment."));
+      recapNote(L("程序未连接，操作未执行", "App not connected. Nothing was done."), "warn");
     }
   }
   function applyRecap(msg) {
@@ -6734,7 +6782,7 @@
     var shown = msg.recap && msg.recap.id ? msg.recap.id : null;
     recapSelect.classList.toggle("hidden", !list.length);
     renderRecapSelect(document, recapSelect, list, shown, Date.now());
-    renderRecap(document, recapView, msg.recap || null, list, Date.now());
+    details.keepFocus(function () { renderRecap(document, recapView, msg.recap || null, list, Date.now(), details); });
     askGoods(shown);
   }
 
@@ -6747,15 +6795,26 @@
     goodsBusy = goodsUnsent = false;
     if (!goodsBox) return;
     goodsBox.classList.add("hidden");
-    setGoodsStatus("");
-    renderGoods(document, goodsView, null, null);
+    setGoodsStatus(goodsSays(""), "");
+    renderGoods(document, goodsView, null, null, details);
   }
-  function setGoodsStatus(text) {
-    if (goodsStatus.textContent !== text) goodsStatus.textContent = text;      // 一样的字不重写：读屏会再念一遍
+  if (goodsMore) details.attach({ key: "goods:sends", btn: goodsMore, body: document.getElementById("goods-detail") });
+  // 那一行的圆点、状态、小字和没成功时的详情（goods.js goodsSays 的形状）。sig 是哪一种状况，换了一种，展开着的就收起。
+  // 详情按钮有两颗，一次只露一颗：带字的在生成按钮左边（先去别处处理），只有箭头的在最右（再点一次就行）
+  function setGoodsStatus(says, tone, sig) {
+    goodsLamp.className = "lamp" + (tone ? " " + tone : "");
+    if (goodsStatus.textContent !== says.text) goodsStatus.textContent = says.text;      // 一样的字不重写：读屏会再念一遍
+    goodsNote.textContent = says.note;
+    goodsNote.classList.toggle("hidden", !says.note);
+    details.attach({ key: "goods:steps", btn: goodsSteps, body: goodsStepsBody, name: says.text, sig: sig });
+    details.attach({ key: "goods:error", btn: goodsError, body: goodsErrorBody, name: says.text, sig: sig });
+    details.fill("goods:steps", says.word ? says.lines : [], sig);
+    details.fill("goods:error", says.word ? [] : says.lines, sig);
   }
   function paintGoodsButton() {
     if (!goodsMake) return;
-    goodsMake.textContent = goodsButtonText(goodsNow && goodsNow.list);
+    goodsMake.textContent = goodsButtonText(goodsNow, goodsUnsent);
+    goodsMake.setAttribute("aria-label", goodsButtonLabel(goodsNow, goodsUnsent));
     goodsMake.disabled = goodsBusy || commandsLocked() || goodsButtonOff(goodsNow && goodsNow.state);
   }
   function askGoods(id) {
@@ -6767,7 +6826,7 @@
   // 重连以后：断开前点了整理、或正在整理的，进度和结果可能在断开时丢了，再问一次，免得按钮一直灰着。
   // 断开前的回答是「正在直播」的也再问：下播那一刻后端会自己再发一次（app/pipeline_goods.py），断开时会错过。
   // 问了还没拿到回包就断开的（goodsNow 还是空的）也再问：不然这一块一直不出现。断开时点了整理、没发出去的也再问：
-  // 不然那句「与本地服务断开」连回来以后还留着。这一问只读本机，不外发
+  // 不然那句「程序未连接」连回来以后还留着。这一问只读本机，不外发
   function recheckGoods() {
     if (wantedGoodsId && (!goodsNow || goodsBusy || goodsUnsent || goodsNow.state === "working" || goodsNow.state === "live")) {
       askGoods(wantedGoodsId);
@@ -6775,17 +6834,18 @@
   }
   function applyGoods(msg) {
     if (!goodsBox || !wantedGoodsId || msg.asked !== wantedGoodsId) return;
-    var justMade = goodsJustMade(goodsNow, goodsBusy, msg);
     goodsNow = msg;
     goodsBusy = goodsUnsent = false;
     var demo = msg.state === "demo";
     var list = demo ? null : msg.list;
     var nothing = goodsNothingToMake(msg.state);
-    goodsSends.textContent = goodsSendsText(msg.lines, !!list);
+    details.fill("goods:sends", nothing ? [] : goodsSendsLines(msg.lines, !!list));     // 没东西可生成时箭头和详情也藏起来
     goodsSends.classList.toggle("hidden", nothing);
     goodsMake.classList.toggle("hidden", nothing);
-    setGoodsStatus(goodsStatusText(msg, justMade));
-    renderGoods(document, goodsView, list, list ? recapWhen(list.made_at, Date.now()) : null);
+    setGoodsStatus(goodsStatusText(msg), goodsTone(msg), msg.state === "failed" && msg.error ? msg.error.code : msg.state);
+    details.keepFocus(function () {
+      renderGoods(document, goodsView, list, list ? recapWhen(list.made_at, Date.now()) : null, details);
+    });
     paintGoodsButton();
     goodsBox.classList.toggle("hidden", demo);
   }
@@ -6794,9 +6854,8 @@
       if (!wantedGoodsId || goodsBusy) return;
       goodsBusy = send({ type: "goods_make", id: wantedGoodsId });      // 发出去了就置灰等回包；发不出去不置灰，可以再点
       goodsUnsent = !goodsBusy;
-      setGoodsStatus(goodsBusy ? goodsProgressText(null)
-        : L("与本地服务断开，正在重连——稍候再试。",
-            "Lost connection to the local service. Reconnecting… Try again in a moment."));
+      setGoodsStatus(goodsSays(goodsBusy ? goodsProgressText(null)
+        : L("程序未连接，操作未执行", "App not connected. Nothing was done.")), goodsBusy ? "" : "warn");
       paintGoodsButton();
     });
   }
@@ -6805,7 +6864,7 @@
       var opening = recapBody.classList.contains("hidden");
       setRowOpen(recapHead, recapBody, opening);
       if (opening) {
-        recapNote(L("正在读取…", "Loading…"));
+        recapNote(L("加载中", "Loading…"));
         askRecap(null);
       }
     });
@@ -6817,7 +6876,7 @@
   }
 
   // ---- 播完的小结卡片（#last-summary，设计 R9） ----
-  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音听到、断了几次、
+  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音接收、中断、
   // 违禁词报警、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
   //   - config.recap_summary {id, started_at, …}：每一场收尾（关审计）以后，后端在后台重算「最近一场」，变了才推（app/pipeline_recap.py）；
   //   - recap_get {id} → {type: "recap", asked: id, recap}：「每场回顾」那一行用的同一条，带 id 只要那一场。
@@ -6854,10 +6913,10 @@
     return m ? m[1] + ":" + m[2] : null;
   }
   // 卡片上的五个数：[名字, 字或 null]，null 画成「—」。和每场回顾那一页同一份数据、同一套函数：时长 recapDuration(duration_sec)、
-  // 声音听到 recapHeardText(heard)、断了几次 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
+  // 声音接收 recapHeardText(heard)、中断 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
   // 记录 has_rounds 不是 true 时没有）。后三个只写数，单位在名字里（设计 R9 的画法）
   function summaryFigures(recap) {
-    var num = function (v) { var n = recapCount(v); return n === null ? null : String(n); };
+    var num = function (v) { var n = recapCount(v); return n === null ? null : recapUsageNum(n, ","); };
     var flash = recap.flash && typeof recap.flash === "object" ? recap.flash : null;
     return [
       ["length", recapDuration(recap.duration_sec)],
@@ -7030,7 +7089,7 @@
       if (!id || !recapHead || !recapBody) return;
       setRowOpen(recapHead, recapBody, true);
       // 那一行自己的请求（改的是它的 wantedRecapId）：要卡片上这一场，两边是同一份回顾。断开着时那一行照旧写「与本地服务断开…」
-      recapNote(L("正在读取…", "Loading…"));
+      recapNote(L("加载中", "Loading…"));
       askRecap(id);
       revealPanel(document.getElementById("recap-card"));
       if (typeof recapHead.focus === "function") recapHead.focus({ preventScroll: true });

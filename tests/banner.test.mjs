@@ -7,7 +7,7 @@
 //       点开、再点收起，按钮的字不变；只有一行的没有按钮；
 //   I8  status 带 paths 时每条路径是一行可复制的代码行（含空格的路径也整条复制），文字里那几行不再重复；
 //       没有 paths 时不从文字里猜路径；
-//   I2  ZIP 安装的更新条多一行：要复制到新文件夹的那几样，链接到 docs/install*.md 里同一份清单。
+//   I2  ZIP 安装的更新条多一行：直接替换旧文件夹会丢东西；步骤在「详情」里，最后一行链接到 docs/install*.md 的文件清单。
 // 横幅文字本身（中英两套、分行）由 tests/test_browser_login.py 钉着；这里的样例照它的输出抄来（虚构路径）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -45,7 +45,11 @@ const TEXT = {
     // 没登录的那种：一段话，页面上 2 行
     short: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。借用浏览器里的 TikTok 登录时观察到——Chrome：没看到 TikTok 登录。在 Safari 或 Chrome 里登录一次 TikTok。想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来（中间空格隔开），一次约两周有效。也可以在浏览器里打开这个直播间，看看主播是不是在播。",
     more: "详情", copy: "复制", copied: "已复制", selected: "已选中，按 ⌘C",
-    zipAnchor: "zh-updating-zip", zipDoc: "install.zh-CN.md", howTo: "怎么更新",
+    zipAnchor: "zh-updating-zip", zipDoc: "install.zh-CN.md", docLink: "安装说明",
+    zipMain: "直接替换旧文件夹会丢失设置和记录",
+    zipSteps: ["1. 下载并解压新版本。",
+      "2. 将旧文件夹中的设置、词表、字幕记录、审计日志、关注名单和弹幕规则复制到新文件夹。",
+      "3. 打开新文件夹中的 LiveCueDesk。", "文件清单：安装说明"],
     // app/pipeline.py 流自然断开时的 status；识别排空期间字幕照常上屏，翻译失败横幅可能在这时顶出来
     reconnect: "直播流中断，正在重连…",
     // 专家审查 U4 改过：不猜原因、写明先点「停止」（tests/translate-fail-banner.test.mjs 钉着文字本身）
@@ -76,7 +80,11 @@ const TEXT = {
     lead: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream.",
     short: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream. Looked for a TikTok sign-in in your browsers. Chrome: no TikTok sign-in found. Sign in to TikTok once in Safari or Chrome. To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks. You can also open this live stream in your browser to check whether the streamer is live.",
     more: "Details", copy: "Copy", copied: "Copied", selected: "Selected. Press ⌘C",
-    zipAnchor: "updating-zip", zipDoc: "install.md", howTo: "How to Update",
+    zipAnchor: "updating-zip", zipDoc: "install.md", docLink: "Install Guide",
+    zipMain: "Replacing the old folder loses settings and records",
+    zipSteps: ["1. Download and unzip the new version.",
+      "2. Copy settings, word lists, transcripts, audit logs, marked viewers and comment rules from the old folder to the new one.",
+      "3. Open LiveCueDesk in the new folder.", "File list: Install Guide"],
     reconnect: "The stream was interrupted. Reconnecting…",
     transFail: "The last several captions couldn’t be translated, so captions show the original text. " +
       "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
@@ -336,6 +344,19 @@ for (const lang of ["zh", "en"]) {
     assert.equal(span().querySelector(".incident-rest").textContent, "two");
   });
 
+  test(lang + "：GPU 加速装好那条（mlx-ready）画绿点，别的普通提示还是灰的", () => {
+    const page = runDesktop(lang);
+    hello(page, { status: { state: "idle", detail: "" } });
+    incident(page, "mlx-ready", "info", "one\ntwo");
+    incident(page, "session:other", "info", "three");
+    const rows = page.el("incident-bar").children;
+    assert.equal(rows.length, 2);
+    const by = (text) => rows.find((r) => r.textContent.includes(text));
+    assert.ok(by("one").cls.includes("ok"), "办成了的：绿");
+    assert.ok(by("one").cls.includes("cond-info"), "样式认的是这两个类一起：" + by("one").cls);
+    assert.ok(!by("three").cls.includes("ok"));
+  });
+
   // 「没有读到 TikTok 登录」那条持续提示带完全磁盘访问权限那几步时，读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
   // 八九行（审查第 1 轮）：和状态横幅一样，默认只露第一行和「详情」
   test(lang + "：带详情的持续提示默认只露第一行和「详情」，能展开、收起，重画时保留（U10）", () => {
@@ -436,7 +457,7 @@ for (const lang of ["zh", "en"]) {
   });
 
   // ---- I2 ----------------------------------------------------------------------------------------------
-  test(lang + "：ZIP 安装的更新条写明要复制到新文件夹的几样，并链到安装文档里同一份清单（I2）", () => {
+  test(lang + "：ZIP 安装的更新条写明直接替换会丢设置和记录，步骤在「详情」里、链到安装文档里的文件清单（I2）", () => {
     const page = runDesktop(lang);
     hello(page);
     page.push({ type: "update_available", version: "9.9.9", can_auto: false, url: "https://example.invalid/dl" });
@@ -444,13 +465,17 @@ for (const lang of ["zh", "en"]) {
     const note = bar.children.find((el) => el.cls.includes("update-zip-note"));
     assert.ok(note, "ZIP 安装多一行说明");
     assert.equal(shown(note), true);
-    for (const name of KEEP) assert.ok(note.textContent.includes(name), name);
-    assert.ok(note.textContent.includes(lang === "zh" ? "不要直接替换旧文件夹" : "Don’t replace the old folder"));
-    // profiles/、brands/ 只拷自己的 .txt（整个文件夹拷过去会把新版本自带的 *.example.txt 换成旧的），和安装文档同一说法
-    const ownTxt = lang === "zh" ? "profiles/、brands/ 里你自己的 .txt" : "your own .txt files in profiles/ and brands/";
-    assert.ok(note.textContent.includes(ownTxt), note.textContent);
-    const link = note.children.find((el) => el.tagName === "A");
-    assert.equal(link.textContent, W.howTo);
+    assert.ok(note.querySelector(".ln-name").textContent.startsWith(W.zipMain), "主行一直露着");
+    assert.ok(note.querySelector(".lamp").cls.includes("warn"));
+    const more = note.querySelector(".dtl-btn"), body = note.querySelector(".dtl-body");
+    assert.equal(more.textContent, W.more);
+    assert.equal(more.getAttribute("aria-expanded"), "false");
+    assert.equal(shown(body), false, "步骤默认收着");
+    assert.deepEqual(body.children.map((p) => p.textContent), W.zipSteps);
+    more.click();
+    assert.equal(shown(body), true);
+    const link = body.children[body.children.length - 1].children.find((el) => el.tagName === "A");
+    assert.equal(link.textContent, W.docLink);
     assert.equal(link.href, "https://github.com/EM917/livecuedesk/blob/main/docs/" + W.zipDoc + "#" + W.zipAnchor);
     assert.equal(link.target, "_blank");
     // 安装文档里真有这个锚点，那一节列的是同一份清单，并写明审计日志在 logs/
@@ -461,7 +486,9 @@ for (const lang of ["zh", "en"]) {
     const section = doc.slice(at, end < 0 ? undefined : end);
     for (const name of KEEP) assert.ok(section.includes("`" + name.replace(/\/$/, "") ), name + " 不在 " + W.zipDoc + " 那一节");
     assert.ok(section.includes(lang === "zh" ? "审计日志" : "audit log"));
-    // 能一键更新的安装：这一行收起
+    // profiles/、brands/ 只拷自己的 .txt（整个文件夹拷过去会把新版本自带的 *.example.txt 换成旧的）
+    assert.ok(section.includes(lang === "zh" ? "`profiles/`、`brands/` 里你自己的 `.txt`" : "your own `.txt` files in `profiles/` and `brands/`"), section);
+    // 能自动更新的安装：这一行收起
     page.push({ type: "update_available", version: "9.9.10", can_auto: true, url: "https://example.invalid/rel" });
     assert.equal(shown(note), false);
     assert.equal(bar.children.filter((el) => el.cls.includes("update-zip-note")).length, 1, "不重复建");

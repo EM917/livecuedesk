@@ -26,7 +26,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import bootstrap, selfcheck
+from app import bootstrap, i18n, selfcheck
 from app import settings as settings_mod
 from app import updater as updater_mod
 from app.audit import AuditLog
@@ -188,7 +188,8 @@ def test_live_update_that_cannot_fetch_keeps_monitoring_and_says_so(monkeypatch,
     assert pip_calls == [] and execs == []
     assert not any(e[0] in ("rev-parse", "merge") for e in events)
     notice = server.of_type("notice")[-1]["text"]
-    assert "监听没有中断" in notice and "{} 秒".format(updater_mod.FETCH_TIMEOUT_SEC) in notice
+    assert notice == ("更新失败，监听未中断\n无法从 GitHub 获取新版本（{} 秒内未完成下载）。监听未中断，停止后可再次更新。"
+                      .format(updater_mod.FETCH_TIMEOUT_SEC))
     assert server.of_type("update_aborted")                     # 按钮要恢复，能再试
     assert not [s for s in server.statuses() if s[0] == "idle"]  # 直播中不许把界面打回待机
     p.audit.close()
@@ -267,7 +268,7 @@ def test_live_update_fetches_first_then_pauses_installs_merges_and_leaves_a_resu
     assert p._stop_reason == "update"
     details = [s[1] for s in server.statuses()]
     # 这次要先装组件：暂停时说清最长要等多久（不再一律说「约 1 分钟」）
-    assert "正在更新，监听已暂停：先安装新版本需要的组件（最长约 10 分钟），装好后自动重启并恢复监听" \
+    assert "更新中，监听已暂停\n完成后自动重新打开并恢复监听。\n安装组件最长约 10 分钟。" \
         in details
     assert execs and "main.py" in " ".join(execs[0])
 
@@ -331,7 +332,15 @@ def test_live_update_pip_failure_restores_monitoring_on_the_current_version(monk
     text = server.config["incidents"]["update"]["text"]
     out = capsys.readouterr().out
     assert "pip 返回 1" in out and "logs/update-" in out
-    assert "新版本的组件没装上，还在用 v1.0.0" in text and "已在当前版本上自动恢复监听" in text
+    assert text.startswith("更新失败，已恢复监听\n新版本的组件安装失败，仍为 v1.0.0\n当前版本：v")
+    assert i18n.render(text, "en").startswith(
+        "Update failed. Monitoring resumed.\nThe new version’s components didn’t install. Still on v1.0.0\n"
+        "Current version: v")
+    lines = out.splitlines()              # 终端和运行日志照旧写界面改短以前的原句
+    assert "[警告] 新版本的组件没装上，还在用 v1.0.0" in lines
+    assert "[提示] 一键更新没完成：新版本的组件没装上，还在用 v1.0.0。已在当前版本上自动恢复监听" in lines
+    paused = next(m for m in server.of_type("status") if m["detail"].startswith("更新中，监听已暂停\n"))
+    assert paused["tone"] == "attn"
     assert p._resume_reason == "update_failed"
     assert settings_mod.load_settings().get("resume_after_update") is None
     assert server.of_type("update_aborted")
@@ -430,7 +439,8 @@ def test_update_does_not_pause_monitoring_while_another_pip_holds_the_lock(monke
 
     run(scenario())
     assert state["stops"] == [] and pip_calls == []
-    assert "后台正在安装别的组件" in server.of_type("notice")[-1]["text"]
+    assert server.of_type("notice")[-1]["text"] == (
+        "未更新，正在安装其他组件\n安装完成后可再次更新。\n监听未中断。")
 
 
 # ---- 一键更新：没在监听 ----------------------------------------------------------------------
@@ -444,7 +454,10 @@ def test_idle_update_pip_failure_does_not_merge_and_hands_over_a_command(monkeyp
 
     assert "merge" not in [e[0] for e in events] and execs == []
     state, detail, command = server.statuses()[-1]
-    assert state == "idle" and "新版本的组件没装上，还在用 v" in detail
+    assert state == "idle" and detail == (
+        "更新失败\n新版本的组件安装失败，仍为 v1.0.0\n可在「终端」中运行以下命令手动更新（Windows 为 PowerShell）：")
+    assert server.of_type("status")[-1]["tone"] == "attn"
+    assert [m["tone"] for m in server.of_type("status") if m["detail"] == "正在安装组件…"] == ["info"]
     assert "pip 返回 超时" in capsys.readouterr().out
     assert command.startswith('cd "') and "pip install -r requirements.txt" in command
 
@@ -461,7 +474,8 @@ def test_idle_update_success_writes_the_requirements_stamp_then_restarts(monkeyp
     assert execs
     assert (isolated / ".venv" / bootstrap.REQ_STAMP).read_text().strip() == \
         bootstrap.requirements_digest(REQS)
-    assert server.statuses()[-1][:2] == ("idle", "更新完成，正在自动重启…")
+    assert server.statuses()[-1][:2] == ("idle", "更新完成，正在重新打开…")
+    assert server.of_type("status")[-1]["tone"] == "ok"
     assert settings_mod.load_settings().get("resume_after_update") is None
 
 
@@ -487,7 +501,9 @@ def test_resume_marker_is_used_once_and_only_when_fresh(isolated):
     assert starts == [(URL, MEDIA)] and p._resume_reason == "update"
     assert settings_mod.load_settings().get("resume_after_update") is None   # 读到即删
     assert run(p.resume_after_update(now=now)) is False and len(starts) == 1
-    assert "@someone" in server.statuses()[-1][1]
+    from app.provenance import app_version
+    assert server.statuses()[-1][:2] == ("connecting", "已更新到 v{}，正在恢复监听…".format(app_version()))
+    assert server.of_type("status")[-1]["tone"] == "ok"
 
     for stale in ({"url": URL, "at": now - Pipeline.RESUME_AFTER_UPDATE_MAX_SEC - 1},
                   {"url": "file:///etc/passwd", "at": now},
@@ -707,8 +723,8 @@ def make_mlx_updater(monkeypatch, isolated, live, pip_result, installed):
     u = Updater(server)
     incidents = []
 
-    async def incident(key, level, text=""):
-        incidents.append((key, level, text))
+    async def incident(key, level, text="", log=None):
+        incidents.append((key, level, text, log))
 
     u.attach_pipeline(SimpleNamespace(_stream_active=lambda: live["on"], _incident=incident))
     calls = []
@@ -743,10 +759,12 @@ def test_mlx_background_retry_waits_a_day_stays_off_live_and_clears_the_marker(m
     live["on"] = True
     assert calls[0]["abort_if"]() is True                                 # 开播就叫停
     assert not marker.exists()
-    assert incidents == [("mlx-ready", "info", updater_mod.MLX_READY_TEXT)]
-    assert "重开程序生效" in updater_mod.MLX_READY_TEXT
+    assert incidents == [
+        ("mlx-ready", "info", updater_mod.MLX_READY_TEXT,
+         "GPU 加速装好了，下播后重开程序生效。第一次开始时可能要先下载约 3 GB。")]    # 日志照旧写原来的整句
+    assert "重新打开程序生效" in updater_mod.MLX_READY_TEXT
     assert str(updater_mod.MLX_READY_TEXT) == (
-        "GPU 加速装好了，下播后重开程序生效。第一次开始时可能要先下载约 3 GB。")
+        "GPU 加速已安装，下播后重新打开程序生效\n重新打开后首次开始时，可能需要下载约 3 GB 的模型。")
     assert installed["pinned_before_pip"] is True        # 装之前就钉住：这个进程不换识别方式
 
 
@@ -1052,7 +1070,8 @@ def test_ytdlp_freshen_pip_failure_is_retried_later_and_success_after_failures_s
     u.server.config["status"] = {"state": "error", "detail": "x"}
     assert run(u.freshen_ytdlp(reason="resolve-failures", now=NOW)) == "installed"
     assert u.server.statuses()[-1][:2] == (
-        "idle", "已自动更新直播解析组件（yt-dlp 2026.9.1）——请重新点「开始翻译」试试。")
+        "idle", "直播解析组件已更新，可重试\nyt-dlp 2026.9.1")
+    assert u.server.of_type("status")[-1]["tone"] == "ok"
     p.audit.close()
 
 
@@ -1165,7 +1184,7 @@ def test_resolve_failures_upgrade_ytdlp_once_the_failed_session_has_ended(monkey
     assert flow.outcomes == [("resolve-failures", "installed")]
     assert flow.pip == [("yt-dlp[curl-cffi]==2026.9.1", False)]    # 装的时候拉流任务已经结束
     assert flow.server.statuses[-1] == (
-        "idle", "已自动更新直播解析组件（yt-dlp 2026.9.1）——请重新点「开始翻译」试试。")
+        "idle", "直播解析组件已更新，可重试\nyt-dlp 2026.9.1")
 
 
 def test_resolve_failures_in_the_reconnect_loop_wait_until_the_session_gives_up(monkeypatch, isolated):
@@ -1188,7 +1207,7 @@ def test_resolve_failures_in_the_reconnect_loop_wait_until_the_session_gives_up(
     assert flow.outcomes == [("resolve-failures", "installed")]          # 排队的只有一个
     assert flow.pip == [("yt-dlp[curl-cffi]==2026.9.1", False)]
     assert flow.server.statuses[-2][0] == "error"                         # 放弃重连的那一句之后
-    assert flow.server.statuses[-1][1].startswith("已自动更新直播解析组件")
+    assert flow.server.statuses[-1][1] == "直播解析组件已更新，可重试\nyt-dlp 2026.9.1"
 
 
 def test_a_new_session_started_before_the_wait_ends_still_blocks_the_upgrade(monkeypatch, isolated):
@@ -1319,7 +1338,7 @@ def test_stopping_while_the_upgrade_waits_installs_after_the_stop_has_finished(m
     assert flow.pip == [("yt-dlp[curl-cffi]==2026.9.1", False)]
     assert flow.lock_held_at_pip == [False]
     assert flow.server.statuses[-1] == (
-        "idle", "已自动更新直播解析组件（yt-dlp 2026.9.1）——请重新点「开始翻译」试试。")
+        "idle", "直播解析组件已更新，可重试\nyt-dlp 2026.9.1")
 
 
 def test_eligible_release_rules():
@@ -1834,7 +1853,7 @@ def test_footer_note_counts_only_the_observed_failure_streak(isolated):
     now = 1_800_000_000.0
     day = 86400
     streak = {"update_check_error": {"at": now, "since": now - 15 * day, "status_or_exc": "HTTP 403"}}
-    assert updater_mod.update_check_note(streak) == "已连续 15 天没能连上更新服务器（最近一次：HTTP 403）"
+    assert updater_mod.update_check_note(streak) == ("无法检查更新（15 天）", "最近一次：代码 403")
     young = {"update_check_error": {"at": now, "since": now - 13 * day, "status_or_exc": "超时"}}
     assert updater_mod.update_check_note(young) is None
     # 半个月没打开程序，回来第一次检查就超时：只看到一次失败，不能说成 15 天连不上
@@ -1857,7 +1876,8 @@ def test_footer_note_counts_only_the_observed_failure_streak(isolated):
     run(u._publish_check_health())
     run(u._publish_check_health())                  # 没变化不重复广播
     configs = server.of_type("config")
-    assert len(configs) == 1 and "20 天" in configs[0]["update_check"]["note"]
+    assert len(configs) == 1 and configs[0]["update_check"] == {
+        "note": "无法检查更新（20 天）", "detail": "最近一次：代码 403"}
     assert "20 天" in server.config["update_check"]["note"]     # 刷新页面也在
 
 
@@ -1884,7 +1904,7 @@ def test_live_update_skips_pip_when_this_exact_list_is_already_installed(monkeyp
     run(p._apply_update())
 
     assert pip_calls == [] and execs and state["stops"] == [True]
-    assert "正在更新，监听已暂停（约 1 分钟后自动恢复）" in [s[1] for s in server.statuses()]
+    assert "更新中，监听已暂停\n完成后自动重新打开并恢复监听。\n预计约 1 分钟。" in [s[1] for s in server.statuses()]
     assert settings_mod.load_settings()["resume_after_update"]["url"] == URL
 
 
@@ -1987,7 +2007,7 @@ def test_live_update_blocked_by_modified_files_is_a_notice_not_idle(monkeypatch,
 
     assert server.statuses() == [] and server.config["status"]["state"] == "live"
     notice = server.of_type("notice")[-1]["text"]
-    assert "app/pipeline.py" in notice and "监听没有中断" in notice
+    assert notice == "未更新，程序文件已修改\n已修改的文件：app/pipeline.py。监听未中断，停止后可再次更新。"
     assert server.of_type("update_aborted") and "fetch" not in [e[0] for e in events]
     assert state["stops"] == [] and pip_calls == [] and execs == []
 
@@ -2000,14 +2020,14 @@ def test_update_with_nothing_newer_on_the_tracked_branch_does_not_pause(monkeypa
     p.updater = u
     run(p._apply_update())
     assert state["stops"] == [] and pip_calls == [] and execs == []
-    assert "没有比当前更新的提交" in server.of_type("notice")[-1]["text"]
+    assert server.of_type("notice")[-1]["text"] == "更新失败，监听未中断\n远端分支没有更新的提交。监听未中断。"
 
     idle_server, idle_events = RecordingServer(), []
     u2, pip_calls2, execs2 = make_updater(monkeypatch, idle_server, idle_events,
                                           git_overrides={"show:VERSION": (0, "1.0.0\n", "")})
     run(u2.apply())
     state2, detail, command = idle_server.statuses()[-1]
-    assert state2 == "idle" and "不比当前的 v1.0.0 新" in detail and "http://x" in detail
+    assert state2 == "idle" and "不高于当前的 v1.0.0" in detail and "http://x" in detail
     assert command is None and pip_calls2 == [] and execs2 == []   # git pull 也不会有变化，不给命令
 
 
@@ -2028,7 +2048,7 @@ def test_live_update_when_the_code_already_contains_the_release_does_not_pause(m
 
 def test_live_update_to_a_tag_off_the_tracked_branch_keeps_monitoring(monkeypatch, isolated):
     """S3：标签不在跟踪的远端分支上——不更新，监听照常。这种情形不给 merge 命令（照做这份安装就离开了主线），
-    停播时给的是下载页（command=False），所以直播中的提示也不叫人「停播后再点」。"""
+    停播时给的是下载页（command=False），所以直播中的提示也不叫人「停止后可再次更新」。"""
     server, events = RecordingServer(), []
     u, pip_calls, execs = make_updater(monkeypatch, server, events,
                                        git_overrides={"merge-base:mainline": (1, "", "")})
@@ -2037,8 +2057,8 @@ def test_live_update_to_a_tag_off_the_tracked_branch_keeps_monitoring(monkeypatc
     run(p._apply_update())
     assert state["stops"] == [] and pip_calls == [] and execs == []
     notice = server.of_type("notice")[-1]["text"]
-    assert "版本 v9.9.9 不在这份安装跟踪的远端分支上" in notice and "监听没有中断" in notice
-    assert "停播后" not in notice
+    assert notice == "更新失败，监听未中断\n版本 v9.9.9 不在此安装跟踪的分支上。监听未中断。"
+    assert "停止后" not in notice
     mainline = next(e for e in events if e[0] == "merge-base:mainline")
     assert mainline[1] == ("merge-base", "--is-ancestor", TARGET, TARGET)   # 标签的提交、@{u}
 
@@ -2051,7 +2071,7 @@ def test_live_update_that_cannot_fast_forward_keeps_monitoring(monkeypatch, isol
     p.updater = u
     run(p._apply_update())
     assert state["stops"] == [] and pip_calls == [] and execs == []
-    assert "没法直接快进" in server.of_type("notice")[-1]["text"]
+    assert "无法快进" in server.of_type("notice")[-1]["text"]
 
 
 def test_update_makes_the_background_mlx_install_back_off_instead_of_giving_up(monkeypatch, isolated):
@@ -2104,7 +2124,7 @@ def test_update_makes_the_background_mlx_install_back_off_instead_of_giving_up(m
 
     assert run(scenario()) == updater_mod.PIP_ABORTED
     assert killed and execs and len(pip_calls) == 1
-    assert "后台正在安装别的组件" not in json.dumps(server.sent, ensure_ascii=False)
+    assert "正在安装其他组件" not in json.dumps(server.sent, ensure_ascii=False)
 
 
 def _slow_pip(u, events, gate_box, code=0):
@@ -2144,7 +2164,7 @@ def test_stop_clicked_while_the_update_installs_is_handled_and_not_undone(monkey
     run(scenario())
     assert execs                                                     # 更新照常完成
     assert settings_mod.load_settings().get("resume_after_update") is None   # 重启后不自动接着听
-    assert server.statuses()[-1][:2] == ("idle", "更新完成，正在自动重启…")
+    assert server.statuses()[-1][:2] == ("idle", "更新完成，正在重新打开…")
     assert state["starts"] == []
 
 
@@ -2168,7 +2188,8 @@ def test_start_clicked_while_the_update_installs_blocks_the_restart(monkeypatch,
     run(scenario())
     assert "merge" not in [e[0] for e in events] and execs == []    # 不在中控正听着时重启
     assert state["starts"] == [(other, None)]                       # 也没有被换回原来的房间
-    assert "又开始了监听" in server.config["incidents"]["update"]["text"]
+    assert server.config["incidents"]["update"]["text"].startswith(
+        "更新失败\n更新期间开始了监听，未安装 v9.9.9。停止后可再次更新。\n当前版本：v")
 
 
 def test_pip_failure_after_the_operator_stopped_does_not_restart_monitoring(monkeypatch, isolated, capsys):
@@ -2189,11 +2210,13 @@ def test_pip_failure_after_the_operator_stopped_does_not_restart_monitoring(monk
 
     run(scenario())
     assert state["starts"] == [] and execs == []
-    assert "新版本的组件没装上" in server.config["incidents"]["update"]["text"]
-    assert "pip 返回 1" in capsys.readouterr().out
+    assert "更新失败\n新版本的组件安装失败" in server.config["incidents"]["update"]["text"]
+    out = capsys.readouterr().out
+    assert "pip 返回 1" in out
+    assert "[提示] 一键更新没完成：新版本的组件没装上，还在用 v1.0.0" in out.splitlines()
 
 
-def test_restart_failure_after_merge_drops_the_marker_and_restores_monitoring(monkeypatch, isolated):
+def test_restart_failure_after_merge_drops_the_marker_and_restores_monitoring(monkeypatch, isolated, capsys):
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events)
 
@@ -2209,7 +2232,15 @@ def test_restart_failure_after_merge_drops_the_marker_and_restores_monitoring(mo
     assert "merge" in [e[0] for e in events]
     assert settings_mod.load_settings().get("resume_after_update") is None   # 这个进程接着听，记号作废
     assert state["starts"] == [(URL, MEDIA)]
-    assert "自动重启失败" in server.config["incidents"]["update"]["text"]
+    assert server.config["incidents"]["update"]["text"] == (
+        "已更新，重新打开程序后生效\n监听已在旧版本上恢复。\n建议下播后重新打开程序。")
+    assert i18n.render(server.config["incidents"]["update"]["text"], "en") == (
+        "Updated. Reopen the app to finish.\nMonitoring resumed on the old version.\n"
+        "Reopen the app after the stream.")
+    lines = capsys.readouterr().out.splitlines()
+    assert "[警告] 新版本已装好，但自动重启失败。退出程序再打开就是新版本" in lines
+    assert ("[提示] 一键更新没完成：新版本已装好，但自动重启失败。退出程序再打开就是新版本。"
+            "已在当前版本上自动恢复监听") in lines
 
 
 def test_unexpected_error_after_pausing_still_restores_monitoring(monkeypatch, isolated):

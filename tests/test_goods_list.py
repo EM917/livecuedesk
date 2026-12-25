@@ -789,7 +789,8 @@ def test_the_page_and_the_documents_name_the_model_that_is_called():
     root = pathlib.Path(G.__file__).resolve().parent.parent
     name = "Claude " + " ".join(G.MODEL.replace("claude-", "").replace("-", " ", 1).split()).title().replace("-", ".")
     assert name == "Claude Sonnet 5.5"
-    for page in ("web/goods.js", "web/index.html", "docs/goods-list.md", "docs/goods-list.zh-CN.md"):
+    # index.html 里一直露着的那句只写发给 Anthropic，模型名在它的详情里（goods.js goodsSendsLines）
+    for page in ("web/goods.js", "docs/goods-list.md", "docs/goods-list.zh-CN.md"):
         assert name in (root / page).read_text(encoding="utf-8"), page
 
 

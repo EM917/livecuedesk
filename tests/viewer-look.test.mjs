@@ -391,7 +391,7 @@ test("（最怕 5）手机页的元素清单一个不多；只加载自己的样
 
 // 主窗口才有的控件和功能名：手机页的界面字（viewer.html 的文字和 data-en、viewer.js 的字符串）里一个都不许有
 const MAIN_ONLY = ["换主播", "Switch Streamer", "闪购", "Flash", "浮窗", "Floating Window", "留意", "Comment Review",
-  "关注名单", "Marked Viewers", "设置", "Settings", "一键更新", "Update Now", "开始翻译", "清空", "Clear History",
+  "关注名单", "Marked Viewers", "设置", "Settings", "新版本", "更新说明", "Release Notes", "开始翻译", "清空", "Clear History",
   "启动自检", "Startup Check", "翻译引擎", "Translation Engine"];
 function uiStrings() {
   const html = VIEWER_HTML.replace(/<!--[\s\S]*?-->/g, "");

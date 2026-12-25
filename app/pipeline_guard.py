@@ -1303,13 +1303,15 @@ class CommentGuardMixin:
             print("[弹幕] 留意启动出错：{}".format(exc))
 
     async def _send_guard_notices(self):
-        """守卫攒下的提示代码 -> 文字 -> 终端和页面各一份，发完清掉。"""
+        """守卫攒下的提示代码 -> 文字 -> 终端和页面各一份（字不同），发完清掉。"""
         guard = self.guard
         codes, guard.notices = guard.notices, []
         for code in codes:
-            text = guard_notice(code)
-            print("[弹幕] " + text)
-            await self.server.broadcast({"type": "notice", "text": text})
+            await self._say_guard_notice(code)
+
+    async def _say_guard_notice(self, code):
+        print("[弹幕] " + guard_notice_log(code))
+        await self.server.broadcast({"type": "notice", "text": guard_notice(code)})
 
     async def _publish_comment_guard_config(self, reset=True):
         """把状态（reset=True 时连同清空的事件表和这个主播的名单）写进 server.config 并广播；
@@ -1379,9 +1381,7 @@ class CommentGuardMixin:
         if fp == guard._rules_notified:
             return
         guard._rules_notified = fp
-        text = guard_notice("rules_changed")
-        print("[弹幕] " + text)
-        await self.server.broadcast({"type": "notice", "text": text})
+        await self._say_guard_notice("rules_changed")
 
     # ---- 控制消息（只有本机页面发得出来；手机入站只认 retranslate）----
     async def _handle_guard_control(self, msg):
@@ -1396,9 +1396,7 @@ class CommentGuardMixin:
                 code = guard.mark(msg.get("key"), bool(msg.get("on")), nick=msg.get("nick") or "",
                                   handle=msg.get("handle"))
                 if code == "full":
-                    text = guard_notice("marks_full")
-                    print("[弹幕] " + text)
-                    await self.server.broadcast({"type": "notice", "text": text})
+                    await self._say_guard_notice("marks_full")
                 await self._flush_guard_edit()
             elif mtype == "guard_clear_auto":
                 if guard.clear_auto():
@@ -1564,23 +1562,31 @@ class CommentGuardMixin:
 
 
 def guard_notice(code):
-    """提示文字（界面文字都在这里；守卫的其它地方只出代码）。只写观察到的事和能做的事。"""
+    """页脚提示的文字（界面文字都在这里；守卫的其它地方只出代码）。只写观察到的事和能做的事。
+    第一行是主行，换行以后是详情（页脚悬停才看得到）。终端和日志里那句在 guard_notice_log。"""
     if code == "marks_corrupt":
-        return L("关注名单读不出来，先从空的开始，原来的已备份",
-                 "Couldn’t read your marked viewers. The list starts empty, and the old one is "
-                 "backed up.")
+        return L("关注名单已重置，原名单已备份\n名单文件无法读取，本场从空名单开始。",
+                 "Marked viewers list reset. Old list backed up.\n"
+                 "The list file couldn’t be read. This session starts with an empty list.")
     if code == "marks_unreadable":
-        return L("关注名单读不出来，先从空的开始，这场的改动不会保存",
-                 "Couldn’t read your marked viewers. The list starts empty, and this session’s "
-                 "changes won’t be saved.")
+        return L("无法读取关注名单，本场为空且不保存",
+                 "Can’t read marked viewers. List is empty and won’t be saved.")
     if code == "marks_write_failed":
-        return L("关注名单没存上，先记着，下次改动和停止时再存",
-                 "Couldn’t save your marked viewers. They’re kept for now, and the app tries again "
-                 "on the next change and when the session ends.")
+        return L("关注名单保存失败，将自动重试", "Couldn’t save marked viewers. The app will try again.")
     if code == "marks_full":
-        return L("关注名单已满（{} 人），先移出几位再加入",
-                 "The marked-viewers list is full ({} viewers). Unmark someone first.").format(MAX_VIEWERS)
+        return L("未加入，关注名单已满（{} 人）",
+                 "Not added. Marked viewers list is full ({} viewers).").format(MAX_VIEWERS)
     if code == "rules_changed":
-        return L("弹幕留意的规则文件已修改，点「停止」再「开始翻译」后生效",
-                 "The Comment Review rules changed. Click Stop, then Start, to apply them.")
+        return L("弹幕留意规则已修改，下一场生效", "Comment Review rules changed. They apply next session.")
     return ""
+
+
+def guard_notice_log(code):
+    """同一批提示在终端（也就是运行日志）里的那句。界面文字怎么改都不动它：翻旧日志按这几句找。"""
+    return {
+        "marks_corrupt": "关注名单读不出来，先从空的开始，原来的已备份",
+        "marks_unreadable": "关注名单读不出来，先从空的开始，这场的改动不会保存",
+        "marks_write_failed": "关注名单没存上，先记着，下次改动和停止时再存",
+        "marks_full": "关注名单已满（{} 人），先移出几位再加入".format(MAX_VIEWERS),
+        "rules_changed": "弹幕留意的规则文件已修改，点「停止」再「开始翻译」后生效",
+    }.get(code, "")

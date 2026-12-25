@@ -2009,7 +2009,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 箭头 ›：抽屉收着朝右（查看），开着转成朝上（收起） */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
-/* 「全部看过」：和「标为已看」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
+/* 「全部已读」：和「标为已看」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
 #guard-bar-seen, #guard-bar-seen:hover, #guard-bar-seen:active {
   flex: none; height: auto; min-height: 0; padding: 0 2px; border-radius: 4px;
   font-size: var(--fs-callout); font-weight: 400; color: var(--text); background: transparent; box-shadow: none;
@@ -2098,9 +2098,8 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .guard-marked-box { margin-top: 14px; }
 .guard-sub { margin-bottom: 4px; font-size: var(--fs-footnote); font-weight: 600; color: var(--label-2); }
 .guard-marked-list { max-height: 220px; overflow-y: auto; }
-.guard-marked-box > .btn { margin-top: 8px; }
-.guard-rules-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 14px; }
-.guard-rules { font-size: var(--fs-footnote); color: var(--label-2); }
+#guard-auto-row { margin-top: 8px; }
+.guard-rules-row { margin-top: 14px; }
 
 /* ---------- 最近直播间 ----------
    开始面板与换主播面板共用这组类。chip 是无描边的胶囊：首页灰底上用白色，
@@ -2167,6 +2166,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 #ui-lang-select { width: 100%; }
 #ui-lang-select:disabled { color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline); cursor: default; background-color: transparent; }
 .set-note { margin-top: 8px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2); }
+.set-note + .set-note { margin-top: 4px; }
 
 /* ---------- 「记录与系统」：字幕记录 ----------
    说明一段、两个小按钮并排（窄窗口折行）。行本身默认收起，永不自动展开 */

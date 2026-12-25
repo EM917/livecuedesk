@@ -304,7 +304,7 @@ R13_CHECKS = (
 # JS 里拼出来的按钮字认不出，不查。
 TITLE_CASE_TAGS = ("button", "h1", "h2", "h3", "h4", "h5", "h6")
 TITLE_SMALL_WORDS = frozenset({"a", "an", "the", "and", "or", "but", "to", "in", "on", "of", "for",
-                               "with", "from", "by", "at"})
+                               "with", "from", "by", "at", "as"})
 TITLE_KEEP_LOWER = frozenset({"ffmpeg", "yt-dlp", "iPhone", "iOS", "macOS"})
 
 # R15 &：只在照抄苹果系统原名时用（Privacy & Security），其余写 and；不写 and/or。

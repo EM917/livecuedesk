@@ -32,7 +32,7 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 另有 N 条	{n} more	others	状态行收着时，第一条以外还有几条提示
 开启 · 词表 N 条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
 N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
-还没有报警	No alerts yet.	Nothing yet	和 No comments to review yet. 同一种空态写法
+还没有报警	No alerts yet.	Nothing yet	报警面板空着时那一句
 报警关着，命中只记下来。	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
 评论流已连接 · 仅规则	Connected · Rules only		弹幕那一格展开时的标题行
 评论流已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
@@ -191,20 +191,20 @@ Giveaway	Giveaway		指 TikTok 后台的功能，中文也不译成赠品、抽�
 疑似（弹幕留意的类别名）	Possible	Suspected | Likely	类别名的固定前缀；程序只看文字，不下结论
 弹幕留意	Comment Review	Moderation | Comment Moderation | Comment Guard	Moderation 暗示能处理，而本程序只读
 需要留意的弹幕	comments to review	flagged comments	alert 已是违禁词报警的名字；flagged 带判断
-需要留意 n 件	{n} items to review	incidents	数的是事件，一次刷屏算 1 件
-拿不准	unclear	uncertain | maybe	maybe 撞「因果词」检查
+n 件需要留意	{n} items to review	incidents	数的是事件，一次刷屏算 1 件
+不确定	unclear	uncertain | maybe	maybe 撞「因果词」检查
 关注名单	Marked Viewers	Watch List | Follow List | Block List	Watch、Follow、Block 各撞别的词
-加入关注名单	Mark	Add to List	动词对，短；中文按钮写全
+加入关注名单	Mark	Add to List	动词对，短；中文按钮写「加入名单」，悬停和 ☆ 写全
 移出关注名单	Unmark	Unfollow	同上
 模型复核	model review	AI review | Auto review	「AI」不说明做了什么
-模型意见	Model:	AI says	单独的 Review: 会跟 Comment Review: 挨着读不清
+模型：	Model:	AI says	单独的 Review: 会跟 Comment Review: 挨着读不清
 同一人的前一条	the same viewer’s previous comment	the last message	随弹幕送去复核的上下文，隐私说明里用
 刷屏	flooding	spam	spam 带判断
 引流	redirect	promotion | traffic diversion	说的是把人引去别处这个动作
 本场重新启用	Turn Back On for This Session	Re-enable	弹幕留意被关掉后的按钮
 弱信号	weak signals		只是线索，还没有定论
 规则	rules	lexicon	词表（glossary）是翻译用的，这里是判定规则
-规则文件夹	Open Rules Folder		同上
+打开规则文件夹	Open Rules Folder		按钮上只写「打开 / Open」，读屏念这一句
 疑似辱骂	Possible insult		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 疑似人身威胁	Possible threat of harm		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 疑似涉性言语	Possible sexual remark		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
@@ -212,9 +212,9 @@ Giveaway	Giveaway		指 TikTok 后台的功能，中文也不译成赠品、抽�
 疑似号召举报或不买	Possible call to report or not buy		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 疑似扬言举报	Possible threat to report		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 疑似刷屏	Possible flooding		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
-疑似反复发同一句	Possible repeated comment		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似重复发言	Possible repeated comment		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 多账号同一句	Same comment from several accounts		只写观察，不加「疑似」；后端已不再发
 疑似引流（链接）	Possible redirect (link)		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 疑似引流（联系方式）	Possible redirect (contact info)		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
-疑似拉人去别处	Possible redirect to another stream or shop		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似站外引流	Possible redirect to another stream or shop		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 疑似冒充官方或诈骗信息	Possible impersonation or scam offer		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …

@@ -44,14 +44,14 @@ test("类别名：中文一律「疑似……」，只有 flood_brigade 写观�
 });
 
 test("琥珀理由：只写观察；多账号同句带账号数和秒数；认不出的返回空串", () => {
-  assert.equal(G.guardAmberText("maybe_question"), "句子很短，没有问号");
-  assert.equal(G.guardAmberText("grievance"), "说的是自己的遭遇");
-  assert.equal(G.guardAmberText("quote"), "像在转述别人的话");
+  assert.equal(G.guardAmberText("maybe_question"), "短句，无问号");
+  assert.equal(G.guardAmberText("grievance"), "自述经历");
+  assert.equal(G.guardAmberText("quote"), "疑似转述");
   assert.equal(G.guardAmberText("accumulated"), "同一人 10 分钟内第 2 次");
-  assert.equal(G.guardAmberText("question_link"), "问句里带链接");
-  assert.equal(G.guardAmberText("pending"), "命中的词条还没确认");
-  assert.equal(G.guardAmberText("self"), "句子是第一人称");
-  assert.equal(G.guardAmberText("review"), "模型标出");
+  assert.equal(G.guardAmberText("question_link"), "问句含链接");
+  assert.equal(G.guardAmberText("pending"), "词条未确认");
+  assert.equal(G.guardAmberText("self"), "第一人称");
+  assert.equal(G.guardAmberText("review"), "模型标记");
   assert.equal(G.guardAmberText("brigade", { n: 5, window_sec: 20 }), "5 个账号，20 秒内同一句");
   assert.equal(G.guardAmberText("nope"), "");
   assert.equal(G.guardAmberText(null), "");
@@ -62,15 +62,15 @@ test("琥珀理由：只写观察；多账号同句带账号数和秒数；认�
   }
 });
 
-test("模型意见：中文写「模型意见：…」，没有结果返回空串", () => {
-  assert.equal(G.guardReviewText("pending"), "模型复核中…");
-  assert.equal(G.guardReviewText("agree"), "模型意见：同意规则");
-  assert.equal(G.guardReviewText("question"), "模型意见：提问");
-  assert.equal(G.guardReviewText("complaint"), "模型意见：客诉");
-  assert.equal(G.guardReviewText("friendly"), "模型意见：友好");
-  assert.equal(G.guardReviewText("neutral"), "模型意见：未见攻击");
-  assert.equal(G.guardReviewText("unsure"), "模型意见：拿不准");
-  assert.equal(G.guardReviewText("skipped"), "未经模型复核");
+test("模型意见：中文写「模型：…」，没有结果返回空串", () => {
+  assert.equal(G.guardReviewText("pending"), "模型复核中");
+  assert.equal(G.guardReviewText("agree"), "模型：同意规则");
+  assert.equal(G.guardReviewText("question"), "模型：提问");
+  assert.equal(G.guardReviewText("complaint"), "模型：客诉");
+  assert.equal(G.guardReviewText("friendly"), "模型：友好");
+  assert.equal(G.guardReviewText("neutral"), "模型：未见攻击");
+  assert.equal(G.guardReviewText("unsure"), "模型：不确定");
+  assert.equal(G.guardReviewText("skipped"), "未复核");
   assert.equal(G.guardReviewText(null), "");
   assert.equal(G.guardReviewText("weird"), "");
 });
@@ -81,24 +81,20 @@ test("事件计数：只写数过的数，不写恶意、水军，不写原因",
   assert.equal(G.guardCountText({ kind: "comment", n: 1 }), "共 1 条");
 });
 
-test("完整一句（没有行名的地方用）：每个代码都有话，带数字的取 state 里的数；没复核绝不写成没问题", () => {
+test("短句（没有行名的地方用）：每个代码都有话，自己带着「弹幕留意」或「复核」；没复核绝不写成没问题", () => {
   const expect = {
-    off: "弹幕留意：已关闭", rules: "弹幕留意：只用规则", claude: "弹幕留意：规则 + Claude",
-    starting: "弹幕留意：Claude 组件载入中，先只用规则",
-    no_key: "没有 Claude 密钥，只用规则", no_sdk: "缺少 Claude 组件，只用规则", no_review: "这个版本还没有模型复核，只用规则", offline: "连不上 Claude，先只用规则",
-    prompt_missing: "读不到复核提示词文件，只用规则",
-    model_missing: "Claude 接口里找不到复核用的模型，只用规则", invalid: "Claude 没接受复核请求，本场只用规则",
+    off: "弹幕留意已关闭", env_off: "弹幕留意已关闭", rules: "仅规则", claude: "规则 + Claude",
+    starting: "复核加载中", paused: "复核已暂停", tripped: "本场复核已停止", cooldown: "复核已暂停，5 分钟后重试",
+    no_key: "复核未配置密钥", key_rejected: "复核密钥未被接受", prompt_missing: "复核不可用", no_review: "复核不可用",
+    no_sdk: "复核组件未安装", offline: "复核无法连接 Claude", model_missing: "复核模型不可用", invalid: "复核请求失败",
   };
-  for (const [status, text] of Object.entries(expect)) assert.equal(G.guardStateHead({ status }), text, status);
-  assert.match(G.guardStateHead({ status: "env_off" }), /TLT_COMMENT_GUARD/);
-  assert.equal(G.guardStateHead({ status: "paused", lag_sec: 4.4 }), "模型复核暂停：识别落后 4 秒");
-  assert.equal(G.guardStateHead({ status: "paused", trip: { sec: 7 } }), "模型复核暂停：识别落后 7 秒");
-  assert.equal(G.guardStateHead({ status: "tripped", lag_sec: 12 }), "本场模型复核已停用：识别落后 12 秒。只用规则。");
-  assert.equal(G.guardStateHead({ status: "key_rejected", http: 401 }), "Claude 密钥没被接受（HTTP 401），只用规则");
-  assert.equal(G.guardStateHead({ status: "cooldown", wait_min: 5 }), "Claude 要求稍后再试，5 分钟内只用规则");
+  assert.deepEqual(STATUS_CODES.filter((c) => !(c in expect)), [], "新加的状态要在这里补一行");
+  for (const [status, text] of Object.entries(expect)) {
+    assert.equal(G.guardStateHead({ status, lag_sec: 4.4, http: 401, wait_min: 5 }), text, status);
+  }
   // 认不出的状态：按开关写，不留空
-  assert.equal(G.guardStateHead({ status: "zzz", enabled: true }), "弹幕留意：只用规则");
-  assert.equal(G.guardStateHead({ status: "zzz", enabled: false }), "弹幕留意：已关闭");
+  assert.equal(G.guardStateHead({ status: "zzz", enabled: true }), "仅规则");
+  assert.equal(G.guardStateHead({ status: "zzz", enabled: false }), "弹幕留意已关闭");
   for (const status of STATUS_CODES) {
     const t = G.guardStateHead({ status, lag_sec: 3, http: 401, wait_min: 2 });
     assert.ok(t && !ZH_LABELS.test(t) && !ZH_CAUSAL.test(t), status + "：" + t);
@@ -120,10 +116,11 @@ test("状态词和详情（卡片展开区有行名的那一行用）：每个�
     offline: ["无法连接 Claude", ["当前仅使用规则。"]],
     model_missing: ["模型不可用", ["Claude 接口中没有复核使用的模型。当前仅使用规则。"]],
     invalid: ["请求失败", ["Claude 未接受复核请求。本场仅使用规则。"]],
+    cooldown: ["已暂停，5 分钟后重试", ["Claude 要求等待。5 分钟内仅使用规则。"]],
   };
-  assert.deepEqual(STATUS_CODES.filter((c) => !(c in expect)), ["cooldown"], "新加的状态要在这里补一行");
+  assert.deepEqual(STATUS_CODES.filter((c) => !(c in expect)), [], "新加的状态要在这里补一行");
   for (const [status, [word, detail]] of Object.entries(expect)) {
-    const st = { status, lag_sec: 4.4, http: 401 };
+    const st = { status, lag_sec: 4.4, http: 401, wait_min: 5 };
     assert.equal(G.guardStateText(st), word, status);
     assert.deepEqual(G.guardStateDetail(st), detail, status);
     for (const t of [word, ...detail]) assert.ok(!ZH_LABELS.test(t) && !ZH_CAUSAL.test(t), status + "：" + t);
@@ -150,10 +147,10 @@ test("状态行画不画：常态不画；没在复核是黄点；有没复核�
   assert.equal(G.guardStateRow(paused).value, "已暂停 · " + G.guardUnreviewedText(paused));
 });
 
-test("没经过模型复核的条数：只在选了 Claude 时说，1 条和多条各一句", () => {
+test("没经过模型复核的条数：只在选了 Claude 时说", () => {
   assert.equal(G.guardUnreviewedText({ backend: "none", unreviewed: 9 }), "");
   assert.equal(G.guardUnreviewedText({ backend: "claude", unreviewed: 0 }), "");
-  assert.equal(G.guardUnreviewedText({ backend: "claude", unreviewed: 3 }), "本场 3 条没经过模型复核");
+  assert.equal(G.guardUnreviewedText({ backend: "claude", unreviewed: 3 }), "未复核 3 条");
   assert.equal(G.guardUnreviewedText(null), "");
 });
 
@@ -163,7 +160,7 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
   assert.equal(G.guardCapsule(null), null);
   assert.equal(G.guardCapsule({}), null);
   const rules = G.guardCapsule(STATE);
-  assert.deepEqual([rules.text, rules.tone, rules.reenable], ["弹幕留意：只用规则", "idle", false]);
+  assert.deepEqual([rules.text, rules.tone, rules.reenable], ["仅规则", "idle", false]);
   assert.equal(G.guardCapsule({ status: "claude", backend: "claude" }).tone, "on");
   for (const status of ["starting", "paused", "tripped", "no_key", "no_sdk", "no_review", "prompt_missing", "key_rejected", "offline",
     "cooldown", "model_missing", "invalid"]) {
@@ -172,7 +169,7 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
   const tripped = G.guardCapsule({ status: "tripped", lag_sec: 9, backend: "claude", unreviewed: 4 });
   assert.equal(tripped.reenable, true);
   assert.equal(tripped.reenableOk, true);
-  assert.equal(tripped.unreviewed, "本场 4 条没经过模型复核");
+  assert.equal(tripped.unreviewed, "未复核 4 条");
   assert.equal(G.guardCapsule({ status: "tripped", reenable_ok: false }).reenableOk, false);
   assert.equal(G.guardCapsule({ status: "rules" }).reenable, false);
 });
@@ -180,39 +177,38 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
 // 以前这里钉状态胶囊 #guard-state 的 label / title（常态只画「弹幕留意」、整句在 title）。胶囊已经不露出
 // （style.css `#guard-state { display: none !important; }`），label / title 只给藏着的胶囊用。看得见的是弹幕格标题行的状态字
 // #comment-head-state（app.js paintCommentHead / guardHeadText）：评论流连上、格子展开时写「评论流已连接 · 留意方式」——
-// 仅规则 / 规则 + Claude 写短词，别的状态（关闭、被环境变量关闭、每一个 warn）写 guard.js 的整句（没复核绝不显示成没问题）；
-// title 和字相同（放不下省略号时看全句）。英文在 guard.en.test.mjs
-test("弹幕格标题行：仅规则 / 规则 + Claude 写短词，关闭和所有 warn 写全句，title 同字", () => {
-  // text（抽屉状态行、标题行的整句用的）仍是整句
-  assert.equal(G.guardCapsule(STATE).text, "弹幕留意：只用规则");
+// 每个状态写 guard.js guardStateHead 的短句（没复核绝不显示成没问题）；title 是同一句，有原因的另起一行接着写。英文在 guard.en.test.mjs
+test("弹幕格标题行：每个状态写短句，关闭和所有 warn 都带着「弹幕留意」或「复核」，title 是同一句加原因", () => {
+  // text：抽屉状态行、标题行用的短句
+  assert.equal(G.guardCapsule(STATE).text, "仅规则");
   const claude = G.guardCapsule({ status: "claude", backend: "claude", enabled: true });
-  assert.deepEqual([claude.text, claude.tone], ["弹幕留意：规则 + Claude", "on"]);
+  assert.deepEqual([claude.text, claude.tone], ["规则 + Claude", "on"]);
   const page = loadDesktop({ lang: "zh" });
   helloDesktop(page, { guard_state: STATE, guard_events: {}, guard_marked: {} });
   page.push({ type: "comment_source", backend: "connected" });
   const head = page.el("comment-head-state");
   assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格展开着");
-  const shows = (text, why) => {
+  const shows = (text, why, detail = []) => {
     assert.equal(head.textContent, text, why);
-    assert.equal(head.title, text, why);
+    assert.equal(head.title, [text, ...detail].join("\n"), why);
   };
   shows("评论流已连接 · 仅规则", "rules");
   page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
   shows("评论流已连接 · 规则 + Claude", "claude");
-  // 不是常态的都写全：关闭、被环境变量关闭，以及每一个 warn
+  // 不是常态的都说得出是弹幕留意、不是评论流：关闭、被环境变量关闭，以及每一个 warn
   const others = STATUS_CODES.filter((c) => c !== "rules" && c !== "claude");
   assert.ok(others.length >= 10 && others.includes("tripped") && others.includes("off"), others.join());
   for (const status of others) {
     const st = { status, lag_sec: 3, http: 401, wait_min: 2 };
     page.push({ type: "config", guard_state: st });
     const text = G.guardStateHead(st);
-    assert.ok(text.length > "弹幕留意".length, status);
-    shows("评论流已连接 · " + text, status);
+    assert.match(text, /弹幕留意|复核/, status);
+    shows("评论流已连接 · " + text, status, G.guardStateDetail(st));
   }
   page.push({ type: "config", guard_state: { status: "env_off" } });
-  assert.match(head.textContent, /TLT_COMMENT_GUARD/);
+  shows("评论流已连接 · 弹幕留意已关闭", "env_off", ["由环境变量 TLT_COMMENT_GUARD 关闭。"]);
   page.push({ type: "config", guard_state: { status: "off" } });
-  shows("评论流已连接 · 弹幕留意：已关闭", "off");
+  shows("评论流已连接 · 弹幕留意已关闭", "off");
   // 短词不带「仅规则」以外的标签词、因果词，也过第八条的中文臂
   for (const st of [STATE, { status: "claude", backend: "claude", enabled: true }]) {
     page.push({ type: "config", guard_state: st });
@@ -232,11 +228,16 @@ test("设置行摘要：开关 · 实际在起作用的复核方式 · 关注人
   assert.equal(G.guardSummary(null, 0), "已关闭");
 });
 
-test("规则条数和体检警告", () => {
-  assert.equal(G.guardRulesText(STATE), "规则 510 条已生效");
-  assert.equal(G.guardRulesText(Object.assign({}, STATE, { rules: { count: 12, warnings: 3 } })), "规则 12 条已生效 · 3 条体检警告");
-  assert.equal(G.guardRulesText({ rules: null }), "");
-  assert.equal(G.guardRulesText(null), "");
+test("规则条数、体检提醒数和圆点；还没载过写「未加载」、灰点", () => {
+  assert.equal(G.guardRulesText(STATE), "510 条");
+  assert.equal(G.guardRulesTone(STATE), "on");
+  const warned = Object.assign({}, STATE, { rules: { count: 12, warnings: 3 } });
+  assert.equal(G.guardRulesText(warned), "12 条 · 3 项提醒");
+  assert.equal(G.guardRulesTone(warned), "warn");
+  for (const none of [{ rules: null }, null]) {
+    assert.equal(G.guardRulesText(none), "未加载");
+    assert.equal(G.guardRulesTone(none), "");
+  }
 });
 
 test("时刻：24 小时制 HH:MM:SS；关注名单里更早的人写「N 天前」", () => {
@@ -313,24 +314,24 @@ test("红条：类别胶囊 + 来源和命中的词条写进 title；琥珀：�
   assert.deepEqual(red.cls, ["guard-alert"]);
   assert.equal(red.pill.text, "疑似人身威胁");
   assert.equal(red.pill.level, "alert");
-  assert.deepEqual(red.pill.title.split("\n"), ["来源：规则", "命中的词条：insult/threat:te voy a matar"]);
+  assert.deepEqual(red.pill.title.split("\n"), ["来源：规则", "命中词条：insult/threat:te voy a matar"]);
   assert.equal(red.note, "");
   const amber = G.guardCommentView(comment({ guard: AMBER }), STATE, {});
   assert.deepEqual(amber.cls, ["guard-amber"]);
   assert.equal(amber.pill.text, "疑似指称假货或骗局");
-  assert.equal(amber.note, "句子很短，没有问号");
-  assert.ok(amber.pill.title.includes("句子很短，没有问号"));
+  assert.equal(amber.note, "短句，无问号");
+  assert.ok(amber.pill.title.includes("短句，无问号"));
 });
 
 test("模型意见写在备注里，模型标出的琥珀来源写「模型复核」，证据片段单独一行", () => {
   const v = G.guardCommentView(comment({ guard: Object.assign({}, AMBER, { amb: "review", src: "review", rv: "unsure",
     evidence: "es falso" }) }), STATE, {});
-  assert.equal(v.note, "模型标出 · 模型意见：拿不准");
+  assert.equal(v.note, "模型标记 · 模型：不确定");
   assert.equal(v.evidence, "es falso");
   assert.equal(v.pill.title.split("\n")[0], "来源：模型复核");
   const agree = G.guardCommentView(comment({ guard: Object.assign({}, RED, { rv: "agree" }) }), STATE, {});
-  assert.equal(agree.note, "模型意见：同意规则");
-  assert.equal(G.guardCommentView(comment({ guard: Object.assign({}, RED, { rv: "pending" }) }), STATE, {}).note, "模型复核中…");
+  assert.equal(agree.note, "模型：同意规则");
+  assert.equal(G.guardCommentView(comment({ guard: Object.assign({}, RED, { rv: "pending" }) }), STATE, {}).note, "模型复核中");
 });
 
 test("多账号同句的琥珀理由取事件里的账号数和秒数", () => {
@@ -434,7 +435,7 @@ test("画标记：★、胶囊、☆ 按钮、琥珀备注、证据都插在对�
   assert.equal(head.querySelector(".guard-mark-btn").getAttribute("aria-pressed"), "false");
   // 备注和证据在头和译文行之间，顺序：头、备注、证据、译文、原文
   assert.deepEqual(item.children.map((x) => x.cls[0]), ["cmt-head", "guard-part", "guard-part", "cmt-zh", "cmt-orig"]);
-  assert.equal(item.children[1].querySelector(".guard-note").textContent, "句子很短，没有问号 · 模型意见：同意规则");   // 第二行 = 标签 · 说明，说明在 .guard-note 里
+  assert.equal(item.children[1].querySelector(".guard-note").textContent, "短句，无问号 · 模型：同意规则");   // 第二行 = 标签 · 说明，说明在 .guard-note 里
   assert.ok(item.children[2].cls.includes("guard-ev") && item.children[2].cls.includes("i18n-data"), "证据是弹幕正文，带正文 class");
   head.querySelector(".guard-mark-btn").click();
   assert.deepEqual(clicks, [[UID_A, true]]);
@@ -480,19 +481,27 @@ test("顶部条：红条事件数、琥珀事件数、关注的人发言数分�
   assert.equal(all.show, true);
   // 按事件计：a 里有 2 条弹幕也只算 1 件（用户决定 10）
   assert.deepEqual([all.red, all.amber, all.marked], [2, 1, 2]);
-  assert.deepEqual(all.parts.slice(0, 3), ["需要留意 2 件", "拿不准 1 件", "关注的人发言 2 条"]);
+  assert.deepEqual(all.parts.slice(0, 3), ["2 件需要留意", "1 件不确定", "关注名单发言 2 条"]);
   assert.equal(all.parts[3], "疑似人身威胁 ×1、疑似辱骂 ×1、疑似引流（链接） ×1", "人身威胁排最前");
   assert.equal(all.parts[4], "最新 " + G.guardTimeText(1005));
-  assert.equal(all.text, all.parts.join(" · "));
+  assert.equal(all.full, all.parts.join(" · "), "整行放悬停");
+  assert.equal(all.text, "疑似人身威胁 · 2 件需要留意", "条上只写最重的一类和件数");
   // 已看到 1000：只剩 b 是未读
   const later = G.guardBarSummary(events, 1000, { markedTs: [1001, 999] });
   assert.deepEqual([later.red, later.amber, later.marked], [0, 1, 1]);
-  assert.equal(later.parts[0], "拿不准 1 件", "为 0 的不写");
+  assert.equal(later.parts[0], "1 件不确定", "为 0 的不写");
+  assert.equal(later.text, "1 件不确定", "没有红条就不写类别");
+  assert.equal(G.guardBarSummary({}, 0, { markedTs: [1, 2] }).text, "关注名单发言 2 条");
+  // 威胁那件只是不确定、需要留意的是引流：条上的类别只从红条里挑
+  const mixed = G.guardBarSummary({ a: event({ id: "a", cat: "threat", lvl: "amber", ts: 1 }), c: events.c }, 0);
+  assert.equal(mixed.text, "疑似引流（链接） · 1 件需要留意");
+  assert.equal(G.guardBarSummary({ z: event({ id: "z", cat: "brand_new", ts: 1 }) }, 0).text, "1 件需要留意", "认不出的类别不写名字");
   // 全部看过：不显示
   const none = G.guardBarSummary(events, 1005, { markedTs: [1001] });
   assert.equal(none.show, false);
   assert.deepEqual(none.parts, []);
   assert.equal(none.text, "");
+  assert.equal(none.full, "");
   assert.equal(G.guardBarSummary({}, 0).show, false);
   assert.equal(G.guardBarSummary(null, 0).show, false);
 });
@@ -503,7 +512,7 @@ test("顶部条：每个类别后面的计数都写成「名字 ×n」，一个�
       const events = {};
       for (let i = 0; i < n; i++) events["e" + i] = event({ id: "e" + i, cat, lvl: "alert", n: 40, ts: 5000 + i });
       const sum = G.guardBarSummary(events, 0);
-      assert.equal(sum.parts[0], "需要留意 " + n + " 件", "数的是事件，不是事件里 40 条弹幕");
+      assert.equal(sum.parts[0], n + " 件需要留意", "数的是事件，不是事件里 40 条弹幕");
       assert.equal(sum.parts[1], G.guardCatLabel(cat) + " ×" + n, cat + " ×" + n);
       assert.doesNotMatch(sum.parts[1], /[^×\s]\s\d+$/, "名字后面光一个空格加数字读不出是计数：" + sum.parts[1]);
     }
@@ -517,11 +526,11 @@ test("顶部条：每个类别后面的计数都写成「名字 ×n」，一个�
   const events = {};
   cats.forEach((cat, i) => { events["e" + i] = event({ id: "e" + i, cat, lvl: i === 4 ? "amber" : "alert", ts: 6000 + i }); });
   const full = G.guardBarSummary(events, 0, { markedTs: [6001, 6002, 6003] });
-  assert.deepEqual(full.parts.slice(0, 3), ["需要留意 4 件", "拿不准 1 件", "关注的人发言 3 条"]);
+  assert.deepEqual(full.parts.slice(0, 3), ["4 件需要留意", "1 件不确定", "关注名单发言 3 条"]);
   for (const part of full.parts.filter((x) => !x.startsWith("最新"))) {
     for (const piece of part.split("、")) {
       if (/\d$/.test(piece)) assert.match(piece, / ×\d+$|[件条]$/, "数字没有量词或 ×：" + piece);
-      else assert.match(piece, /\d+ [件条类]$|^疑似|^多账号|^需要|^拿不准|^关注|^另 \d+ 类$/, piece);
+      else assert.match(piece, /\d+ [件条类]$|^疑似|^多账号|^\d+ 件(需要留意|不确定)$|^关注|^另 \d+ 类$/, piece);
     }
   }
 });
@@ -540,11 +549,11 @@ test("顶部条：超过 3 类只写前 3 类，其余折成「另 n 类」；�
   assert.deepEqual(sum.cats.map((c) => c.code), ["threat", "insult", "accuse_call", "promo_contact", "flood_user"]);
   assert.equal(sum.more, 2);
   assert.equal(sum.parts[1], "疑似人身威胁 ×1、疑似辱骂 ×1、疑似号召举报或不买 ×1、另 2 类");
-  assert.ok(!sum.text.includes("疑似刷屏"));
+  assert.ok(!sum.full.includes("疑似刷屏"));
   // 刚好 3 类：不写「另」
   const three = G.guardBarSummary({ a: events.e0, b: events.e1, c: events.e2 }, 0);
   assert.equal(three.more, 0);
-  assert.ok(!three.text.includes("另"));
+  assert.ok(!three.full.includes("另"));
 });
 
 test("顶部条只数红条和琥珀的事件；忽略的事件和形状不对的事件不算；冲场的一个事件算 1 件，不数其中的弹幕条数", () => {
@@ -556,7 +565,7 @@ test("顶部条只数红条和琥珀的事件；忽略的事件和形状不对�
   ];
   const sum = G.guardBarSummary(events, 0);
   assert.equal(sum.red, 1);
-  assert.equal(sum.parts[0], "需要留意 1 件");
+  assert.equal(sum.parts[0], "1 件需要留意");
   assert.equal(sum.parts[1], "疑似刷屏 ×1", "类别也按事件计");
   assert.equal(G.guardEventList(events).length, 2, "列表只去掉忽略的和形状不对的；note 档由条自己筛掉");
 });
@@ -570,7 +579,7 @@ test("顶部条按事件计：一次冲场、一次多账号同句各算 1 件�
   assert.deepEqual([one.red, one.amber], [1, 0]);
   const sum = G.guardBarSummary([flood, brigade, single], 0);
   assert.deepEqual([sum.red, sum.amber], [2, 1], "60 条冲场 + 12 个账号同句 + 1 条威胁 = 2 件红 + 1 件琥珀");
-  assert.deepEqual(sum.parts.slice(0, 2), ["需要留意 2 件", "拿不准 1 件"]);
+  assert.deepEqual(sum.parts.slice(0, 2), ["2 件需要留意", "1 件不确定"]);
   assert.equal(sum.parts[2], "疑似人身威胁 ×1、疑似刷屏 ×1、多账号同一句 ×1");
   // 同一个冲场事件被后端持续更新（同一个 id、n 在涨）：仍然是 1 件
   const grown = G.guardBarSummary({ f: Object.assign({}, flood, { n: 400, ts: 4010 }) }, 0);
@@ -610,8 +619,8 @@ test("抽屉：每行有时间、昵称、类别胶囊、原文、已有译文�
   assert.equal(second.querySelector(".gev-text").textContent, "es falso");
   assert.ok(second.querySelector(".gev-text").cls.includes("i18n-data"), "弹幕原文是正文");
   assert.equal(second.querySelector(".gev-zh").textContent, "是假的");
-  assert.equal(second.querySelector(".gev-note").textContent, "命中的词条还没确认 · 模型意见：拿不准");
-  assert.deepEqual(second.querySelectorAll(".btn").map((b) => b.textContent), ["定位", "加入关注名单", "忽略"]);
+  assert.equal(second.querySelector(".gev-note").textContent, "词条未确认 · 模型：不确定");
+  assert.deepEqual(second.querySelectorAll(".btn").map((b) => b.textContent), ["定位", "加入名单", "忽略"]);
   assert.equal(rows[1].querySelector(".gev-zh"), null, "没有译文就不画那一行");
   assert.equal(rows[1].querySelector(".gev-note"), null);
   assert.ok(rows[1].cls.includes("alert"));
@@ -624,7 +633,7 @@ test("抽屉：每行有时间、昵称、类别胶囊、原文、已有译文�
   assert.equal(box2.querySelectorAll(".guard-ev-row")[0].getAttribute("data-ev"), "e79");
 });
 
-test("抽屉：三个按钮各走各的回调；已关注的人按钮写「移出关注名单」", () => {
+test("抽屉：三个按钮各走各的回调；已关注的人按钮写「移出名单」", () => {
   const doc = makeDoc();
   const box = doc.createElement("div");
   const calls = [];
@@ -633,7 +642,8 @@ test("抽屉：三个按钮各走各的回调；已关注的人按钮写「移�
     onDismiss: (ev) => calls.push(["dismiss", ev.id]) };
   G.guardRenderEvents(doc, box, { g1: event() }, ctx);
   const buttons = box.querySelectorAll(".btn");
-  assert.deepEqual(buttons.map((b) => b.textContent), ["定位", "移出关注名单", "忽略"]);
+  assert.deepEqual(buttons.map((b) => b.textContent), ["定位", "移出名单", "忽略"]);
+  assert.equal(buttons[1].getAttribute("title"), "移出关注名单", "悬停写全");
   buttons.forEach((b) => b.click());
   assert.deepEqual(calls, [["locate", "g1"], ["mark", UID_A, false], ["dismiss", "g1"]]);
 });
@@ -652,7 +662,7 @@ test("抽屉：多账号同句的事件折叠成一行，展开后列前 20 个�
   assert.equal(names.length, 20);
   assert.equal(names[0].getAttribute("translate"), "no");
   assert.equal(row.querySelector(".gev-more").textContent, "另 5 个");
-  assert.equal(row.querySelector("summary").textContent, "展开账号");
+  assert.equal(row.querySelector("summary").textContent, "查看账号");
   assert.deepEqual(row.querySelectorAll(".btn").map((b) => b.textContent), ["定位", "忽略"]);
   assert.equal(row.querySelector(".guard-pill").textContent, "多账号同一句");
 });
@@ -661,7 +671,7 @@ test("抽屉：没有事件写一句空话；认不出的类别不抛", () => {
   const doc = makeDoc();
   const box = doc.createElement("div");
   assert.equal(G.guardRenderEvents(doc, box, {}, { marked: {} }), 0);
-  assert.equal(box.querySelector(".guard-empty").textContent, "暂时没有需要留意的弹幕");
+  assert.equal(box.querySelector(".guard-empty").textContent, "暂无需要留意的弹幕");
   G.guardRenderEvents(doc, box, { z: event({ id: "z", cat: "brand_new", sample: undefined }) }, { marked: {} });
   assert.equal(box.querySelectorAll(".guard-ev-row").length, 1, "重画先清空旧的");
   assert.equal(box.querySelector(".guard-pill").textContent, "需要留意");
@@ -681,10 +691,10 @@ test("关注名单：最近发言的在前；自动加入写类别，手动加�
   const rows = G.guardMarkedRows(marked, now);
   assert.deepEqual(rows.map((r) => r.key), ["h1", "n:Solo", UID_A]);
   assert.equal(rows[0].how, "手动加入");
-  assert.equal(rows[0].keyNote, "按 @账号记，对方改账号后对不上");
+  assert.equal(rows[0].keyNote, "仅按 @账号匹配");
   assert.equal(rows[0].lastText, "最近发言 09:05:07");
-  assert.equal(rows[1].keyNote, "只有昵称，只在本场有效");
-  assert.equal(rows[2].how, "自动加入：疑似人身威胁");
+  assert.equal(rows[1].keyNote, "仅本场有效");
+  assert.equal(rows[2].how, "自动加入 · 疑似人身威胁");
   assert.equal(rows[2].keyNote, "");
   assert.equal(rows[2].lastText, "最近发言 3 天前");
   assert.equal(rows[2].auto, true);
@@ -702,12 +712,13 @@ test("画名单：昵称和 @handle 是名字，「移出」走回调，空名�
   assert.equal(row.querySelector(".gmk-nick").getAttribute("translate"), "no");
   assert.equal(row.querySelector(".gmk-handle").textContent, "@ana_demo");
   assert.equal(row.querySelector(".gmk-handle").getAttribute("translate"), "no");
-  assert.equal(row.querySelector(".gmk-meta").textContent.startsWith("自动加入：疑似人身威胁 · 最近发言"), true);
+  assert.equal(row.querySelector(".gmk-meta").textContent.startsWith("自动加入 · 疑似人身威胁 · 最近发言"), true);
   row.querySelector(".gmk-un").click();
   assert.deepEqual(gone, [UID_A]);
-  assert.equal(row.querySelector(".gmk-un").textContent, "移出关注名单");
+  assert.equal(row.querySelector(".gmk-un").textContent, "移出名单");
+  assert.equal(row.querySelector(".gmk-un").getAttribute("aria-label"), "移出关注名单 Ana");
   assert.equal(G.guardRenderMarked(doc, box, {}, {}), 0);
-  assert.equal(box.querySelector(".guard-empty").textContent, "还没有关注的人");
+  assert.equal(box.querySelector(".guard-empty").textContent, "暂无关注的观众");
 });
 
 test("设置行里的名单标题：关注名单 · @主播（主播名是名字）", () => {
@@ -808,7 +819,8 @@ test("接线：实时来了红色事件，之后页面重连（hello 回放同�
   guardHello(page, { g1: RED_EV("g1", T + 1) });       // 服务端 config 里的事件随 hello 回来
   const after = guardShown(page);
   assert.deepEqual([after.bar, after.fab], [true, "1"], "重连不等于中控看过了");
-  assert.match(after.text, /^需要留意 1 件 · 疑似人身威胁 ×1/);
+  assert.equal(after.text, "疑似人身威胁 · 1 件需要留意");
+  assert.match(page.el("guard-bar-main").title, /^1 件需要留意 · 疑似人身威胁 ×1 · 最新 /, "其余计数和时间在悬停里");
   assert.equal(page.store.get("guardSeenTs"), seen, "重连的 hello 不往前推「已看」");
 });
 
@@ -831,7 +843,7 @@ test("接线：断线期间新到的事件只随回放到达，也算未读；�
   guardHello(page, { g1: RED_EV("g1", T + 5), g2: RED_EV("g2", T + 30) });
   const shown = guardShown(page);
   assert.deepEqual([shown.bar, shown.fab], [true, "1"]);
-  assert.match(shown.text, /^需要留意 1 件/, "g1 早于已看的时刻，不算；g2 是断线期间来的，算");
+  assert.match(shown.text, / · 1 件需要留意$/, "g1 早于已看的时刻，不算；g2 是断线期间来的，算");
 });
 
 test("接线：点了「已看」之后再重连，不再亮", () => {

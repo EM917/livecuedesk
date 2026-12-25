@@ -1470,7 +1470,7 @@ def test_a_cached_question_verdict_is_not_reused_for_the_assertion_variant(monke
 
 
 def test_a_cached_attack_verdict_is_not_reused_for_the_innocent_question_variant(monkeypatch, tmp_path):
-    """评审的场景 B（反过来）：断言先被缓存成攻击，无辜的提问不能凭缓存变成「模型标出」的琥珀。"""
+    """评审的场景 B（反过来）：断言先被缓存成攻击，无辜的提问不能凭缓存变成「模型标记」的琥珀。"""
     rt, session, log = runtime(monkeypatch, tmp_path, always(QUESTION_VS_ASSERTION))
     sink = Sink()
 
@@ -1558,7 +1558,7 @@ def test_ending_a_session_marks_queued_and_in_flight_candidates_unreviewed_and_t
     told = {}
     for msg in sink.of("comment_guard"):
         told[msg["id"]] = msg["guard"]["rv"]
-    assert told == {"a1": "skipped", "a2": "skipped", "a3": "skipped"}       # 页面上的「模型复核中…」撤掉了
+    assert told == {"a1": "skipped", "a2": "skipped", "a3": "skipped"}       # 页面上的「模型复核中」撤掉了
     assert record["unreviewed"] == 4 and rt.unreviewed == 4 and record["reviews"] == 0      # 3 条在路上（含隐藏的线索）+ 1 条排队
     assert [r["outcome"] for r in of(audit_records(log), "comment_guard_review")] == ["cancelled"]
 

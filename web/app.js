@@ -180,9 +180,13 @@
   var guardWeak = document.getElementById("guard-weak");
   var guardMarkedHeading = document.getElementById("guard-marked-heading");
   var guardMarkedList = document.getElementById("guard-marked-list");
+  var guardAutoRow = document.getElementById("guard-auto-row");
+  var guardAutoN = document.getElementById("guard-auto-n");
   var guardClearAuto = document.getElementById("guard-clear-auto");
   var guardDirBtn = document.getElementById("guard-dir-btn");
   var guardRulesEl = document.getElementById("guard-rules");
+  var guardRulesLamp = document.getElementById("guard-rules-lamp");
+  var guardRulesSr = document.getElementById("guard-rules-sr");
   var backendState = "idle";   // 后端 TikTokLive 抓取协程的状态：idle/connecting/connected/disconnected/error/unavailable
   var backendDetail = "";      // backendState 为 error/unavailable 时的说明文字
   var streamActive = false;    // 直播中/连接中：这时面板即使空着也要显示
@@ -826,6 +830,12 @@
     targetHint.addEventListener("pointerenter", stopTargetHintTimer);
     targetHint.addEventListener("focusin", stopTargetHintTimer);
   }
+  // 断线时改界面语言：没改成。三处入口（字幕语言浮层、首页两段切换、「界面语言」下拉）同一句
+  function langNotSaved() {
+    setStatus({ state: "offline",
+                detail: L("程序未连接，更改未保存\n正在重新连接，稍后可重试。",
+                          "App not connected. Change not saved.\nReconnecting. Try again in a moment.") });
+  }
   if (targetHintSwitch) {
     // 和「记录与系统」里「界面语言」那一行的下拉发同一条 set_ui_lang：服务端存设置、广播新语言，本页见到不一样就重载（reloadForLang）
     targetHintSwitch.addEventListener("click", function () {
@@ -833,9 +843,7 @@
       var value = targetHintLang;
       closeTargetHint();
       if (send({ type: "set_ui_lang", value: value })) return;
-      setStatus({ state: "offline",
-                  detail: L("与本地服务断开，正在重连——稍候再试。",
-                            "Lost connection to the local service. Reconnecting… Try again in a moment.") });
+      langNotSaved();
     });
   }
 
@@ -1330,7 +1338,7 @@
   // ---- 页脚版本号旁的一句话（专家审查 U2；用户 10-22 选「先做小改动」） ----
   // 以前每条都是 showVersionNote(text, 6000)：后一条直接顶掉前一条，6 秒就没，11px 的 --label-3 淡灰，
   // 页脚又固定一行高，DeepL 改发 Google 那句约 100 字，1000 宽时折出的第二行落在窗口外。现在分两种来路：
-  //   * 页面对一次点击的回应（showVersionNote：「检查更新中…」「未连接到本地服务」「这条弹幕已经不在列表里」
+  //   * 页面对一次点击的回应（showVersionNote：「检查更新中…」「未连接到本地服务」「弹幕已不在列表中」
   //     这类）：点了就要马上看到，照旧立刻显示，停多久由调用方给。顶掉的若是一条服务端提示，那条放回队首，
   //     之后完整再显示一遍，不丢；
   //   * 服务端发来的提示（queueNotice：notice 消息，以及找不到那条字幕 / 弹幕时退回页脚的重译说明）：排队，
@@ -3172,33 +3180,27 @@
 
   // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「评论流已连接 · 仅规则」），收起写「评论流状态 · 新 N 条」
   // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
-  // 留意方式的几个词是 guard.js guardSummary 已有的（仅规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
-  // 的整句，放不下省略号，完整的在 title 里
+  // 留意方式写 guard.js guardStateHead 的短句（仅规则、规则 + Claude、复核已暂停……），放不下省略号；title 里是同一句加原因
   var commentHeadState = document.getElementById("comment-head-state");
   var commentLamp = document.getElementById("comment-lamp");
   var commentHeadWord = L("未连接", "Not connected");
   var commentHeadTone = "";
   var commentHeadWarnText = false;
   var commentsNewWhileCollapsed = 0;     // 弹幕格收着期间新来了几条（renderComment 数，展开、清空、重连时清零）
-  function guardHeadText(st) {
-    if (!st || !st.status) return "";
-    if (st.status === "rules") return L("仅规则", "Rules only");
-    if (st.status === "claude") return L("规则 + Claude", "Rules + Claude");
-    var cap = guardCapsule(st);
-    return cap ? cap.text : "";
-  }
   function paintCommentHead() {
     if (!commentHeadState) return;
     var collapsed = commentPanel.classList.contains("collapsed");
     // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；评论流出错（tone=fail）时仍以出错为准
     var review = guardRedUnseen > 0 && commentHeadTone !== "fail";
-    var mode = guardState && streamActive ? guardHeadText(guardState) : "";
+    // 没连上时只写「未连接」
+    var mode = guardState && guardState.status && streamActive && !review && !collapsed && commentHeadTone === "on"
+      ? guardStateHead(guardState) : "";
     var n = commentsNewWhileCollapsed;
     var text = review ? LN(guardRedUnseen, guardRedUnseen + " 件需要留意", "1 to review", guardRedUnseen + " to review")
       : collapsed ? (n ? L(commentHeadWord + " · 新 " + n + " 条", commentHeadWord + " · " + n + " new") : commentHeadWord)
-      : (mode && commentHeadTone === "on" ? commentHeadWord + " · " + mode : commentHeadWord);   // 没连上时只写「未连接」
+      : (mode ? commentHeadWord + " · " + mode : commentHeadWord);
     if (commentHeadState.textContent !== text) commentHeadState.textContent = text;
-    commentHeadState.title = text;
+    commentHeadState.title = [text].concat(mode ? guardStateDetail(guardState) : []).join("\n");
     commentHeadState.classList.toggle("is-warn", review || commentHeadWarnText);
     if (commentLamp) commentLamp.className = "lamp" + (review ? " warn" : commentHeadTone ? " " + commentHeadTone : "");
     // 「弹幕 / 留意」里「留意」带数字：同一个数（没看过的红级留意）
@@ -3749,7 +3751,7 @@
     if (show) {
       guardBarText.textContent = sum.text;
       boldTitle(guardBarText);
-      guardBarMain.title = sum.text;
+      guardBarMain.title = sum.full;             // 条上只写最重的一类和件数，其余计数、类别、时间在悬停里
       guardBar.classList.toggle("has-red", sum.red > 0);
     }
     // 状态行：留意那一条一律是「要留意」（黄），总灯不因它变红（设计第 14 条；以前有红级的是 fail）。
@@ -3779,10 +3781,10 @@
     if (guardReenableCap && !show) guardReenableCap.classList.add("hidden");
     syncCmtSubline();
     if (!show || !guardStateBtn) return;
-    guardStateTextEl.textContent = cap.label;     // 常态只画「弹幕留意」，完整一句在 title 里
+    guardStateTextEl.textContent = cap.label;     // 常态只画「弹幕留意」，短句在 title 里
     guardStateBtn.className = "guard-state " + cap.tone;
     guardStateBtn.title = cap.unreviewed ? cap.title + "\n" + cap.unreviewed : cap.title;
-    // 读屏读到的名字以看得见的字开头，再接完整一句（键盘用户看不到 title）
+    // 读屏读到的名字以看得见的字开头，再接短句（键盘用户看不到 title）
     if (cap.text && cap.text !== cap.label) guardStateBtn.setAttribute("aria-label", cap.text);
     else guardStateBtn.removeAttribute("aria-label");
     guardStateBtn.setAttribute("aria-expanded", guardDrawerOpen ? "true" : "false");
@@ -3849,6 +3851,7 @@
     guardDrawerDirty = false;
     var cap = guardCapsule(guardState);
     guardDrawerState.textContent = cap ? cap.text : "";
+    guardDrawerState.title = cap ? [cap.text].concat(guardStateDetail(guardState)).join("\n") : "";
     if (cap && cap.unreviewed) {
       var extra = document.createElement("span");
       extra.className = "gds-extra";
@@ -3917,7 +3920,12 @@
     syncGuardKeyRow();
     guardFillHeading(document, guardMarkedHeading, st.streamer || "");
     guardRenderMarked(document, guardMarkedList, guardMarked, guardCtx());
-    guardClearAuto.classList.toggle("hidden", !Object.keys(guardMarked).some(function (k) { return guardMarked[k].by === "auto"; }));
+    var nAuto = Object.keys(guardMarked).filter(function (k) { return guardMarked[k].by === "auto"; }).length;
+    guardAutoRow.classList.toggle("hidden", !nAuto);
+    guardAutoN.textContent = LN(nAuto, nAuto + " 人", "1 viewer", nAuto + " viewers");
+    var rulesTone = guardRulesTone(st);
+    guardRulesLamp.className = "lamp" + (rulesTone ? " " + rulesTone : "");
+    guardRulesSr.textContent = SC_LEVEL_SR_TEXT[rulesTone] || "";
     guardRulesEl.textContent = guardRulesText(st);
   }
 
@@ -3950,7 +3958,7 @@
     var cid = ev && ev.sample ? ev.sample.cid : null;
     var item = cid ? commentById[cid] : null;
     if (!item) {      // 弹幕列表只留最近 100 条：这一条已经滚出去了
-      showVersionNote(L("这条弹幕已经不在列表里", "That comment is no longer in the list"), 4000);
+      showVersionNote(L("弹幕已不在列表中", "Comment no longer in the list"), 4000);
       return;
     }
     if (commentPanel.classList.contains("collapsed")) setCommentsOpen(true);   // 面板收起着就先展开
@@ -6998,9 +7006,7 @@
       var value = langQuickSend(langQuickNow, code);
       if (!value) return;
       if (send({ type: "set_ui_lang", value: value })) return;
-      setStatus({ state: "offline",
-                  detail: L("与本地服务断开，正在重连——稍候再试。",
-                            "Lost connection to the local service. Reconnecting… Try again in a moment.") });
+      langNotSaved();
     });
   });
 
@@ -7062,9 +7068,7 @@
     uiLangSelect.addEventListener("change", function () {
       if (send({ type: "set_ui_lang", value: uiLangSelect.value })) return;
       if (langSetting) uiLangSelect.value = langSetting;
-      setStatus({ state: "offline",
-                  detail: L("与本地服务断开，正在重连——稍候再试。",
-                            "Lost connection to the local service. Reconnecting… Try again in a moment.") });
+      langNotSaved();
     });
   }
 

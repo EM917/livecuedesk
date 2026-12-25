@@ -604,7 +604,7 @@ def tail_wrap_names():
 
 
 def tail_seen_scenarios(tmp):
-    """弹幕留意那一条（状态行里，直播中有新事件时弹出）右边的「全部看过」：画成下划线文字（第 9 条）。同 live-guard，不点开留意页。"""
+    """弹幕留意那一条（状态行里，直播中有新事件时弹出）右边的「全部已读」：画成下划线文字（第 9 条）。同 live-guard，不点开留意页。"""
     out = {}
     for lang in ("en", "zh"):
         sc = S._guard_scenario(tmp, lang, "live-guard", live=True)
@@ -631,7 +631,7 @@ def tail_chip_scenarios(tmp):
     return out
 
 
-# 状态行里精确命中那一条的右边「标为已看」、弹幕留意那一条的「全部看过」：cond-many 里都有（420 宽「标为已看」会折到第二行）。
+# 状态行里精确命中那一条的右边「标为已看」、弹幕留意那一条的「全部已读」：cond-many 里都有（420 宽「标为已看」会折到第二行）。
 # 状态行展开超过窗口四成时底部的渐隐也在 cond-many 的 open / open-bottom 里量（COND_SEL 带 #cond-list）
 
 

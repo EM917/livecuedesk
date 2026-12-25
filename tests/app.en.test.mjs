@@ -977,10 +977,13 @@ test("英文页：弹幕留意——标题行、设置行都是英文，设置�
   assert.equal(page.el("guard-toggle").checked, true);
   assert.equal(page.el("guard-backend").value, "none");
   assert.equal(page.el("guard-status").cls.includes("hidden"), true, "仅规则是常态，卡片上已经写了，这里不重复");
-  assert.equal(page.el("guard-rules").textContent, "510 rules active");
+  assert.equal(page.el("guard-rules").textContent, "510 active");
+  assert.equal(page.el("guard-rules-lamp").className, "lamp on");
+  assert.equal(page.el("guard-rules-sr").textContent, "");
   assert.equal(page.el("guard-marked-heading").textContent, "Marked Viewers · @luna_demo");
   assert.equal(page.el("guard-marked-list").querySelectorAll(".guard-mk-row").length, 1);
-  assert.equal(page.el("guard-clear-auto").cls.includes("hidden"), false, "名单里有自动加入的人");
+  assert.equal(page.el("guard-auto-row").cls.includes("hidden"), false, "名单里有自动加入的人");
+  assert.equal(page.el("guard-auto-n").textContent, "1 viewer");
   assert.equal(page.el("guard-key-row").cls.includes("hidden"), true);
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
@@ -1014,7 +1017,7 @@ test("英文页：弹幕栏里的标记——红条类别、关注的人 ★、�
   assert.equal(first.querySelector(".guard-pill").textContent, "Possible threat of harm");
   assert.equal(first.querySelector(".guard-mark-btn").getAttribute("aria-label"), "Unmark");
   assert.ok(second.cls.includes("guard-amber") && !second.cls.includes("guard-marked"));
-  assert.equal(second.querySelector(".guard-note").textContent, "Short, with no question mark");
+  assert.equal(second.querySelector(".guard-note").textContent, "Short, no question mark");
   // 点 ☆：发加入消息（键是字符串，19 位原样）
   second.querySelector(".guard-mark-btn").click();
   assert.deepEqual(page.sent.pop(), { type: "guard_mark", key: "11", on: true, nick: "Lupita", handle: "lupita", uid_src: null });
@@ -1028,7 +1031,7 @@ test("英文页：弹幕栏里的标记——红条类别、关注的人 ★、�
   assert.equal(first.querySelector(".guard-mark-btn").getAttribute("aria-label"), "Mark");
   // 复核结果经 comment_guard 后补
   page.push({ type: "comment_guard", id: "c2", guard: { lvl: "amber", amb: "review", cats: ["accuse_claim"], src: "review", rv: "unsure", why: [] } });
-  assert.equal(second.querySelector(".guard-note").textContent, "Flagged by the model · Model: unsure");
+  assert.equal(second.querySelector(".guard-note").textContent, "Flagged by model · Model: unsure");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1059,23 +1062,25 @@ test("英文页：顶部条——新事件弹出，每秒最多重画一次；�
   page.fire(1000);
   assert.equal(bar.cls.includes("hidden"), false);
   assert.ok(bar.cls.includes("has-red"));
-  assert.equal(text(), "1 item to review · Possible threat of harm ×1 · Latest " + (new Date((T + 5) * 1000)).toTimeString().slice(0, 8));
-  assert.equal(page.el("guard-bar-main").title, text());
+  const full = () => page.el("guard-bar-main").title;      // 条上只写最重的一类和件数，整行在悬停里
+  assert.equal(text(), "Possible threat of harm · 1 item to review");
+  assert.equal(full(), "1 item to review · Possible threat of harm ×1 · Latest " + (new Date((T + 5) * 1000)).toTimeString().slice(0, 8));
   // 冲场：事件被同一个 id 持续更新，条数在涨，但事件还是 1 件（用户决定 10：按事件计，不数里面的弹幕）
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", kind: "flood", cat: "flood_user", n: 60, ts: T + 6 }) });
-  assert.match(text(), /^1 item to review · Possible flooding ×1 · Latest /);
-  // 琥珀不出红点，但算「拿不准」
+  assert.equal(text(), "Possible flooding · 1 item to review");
+  assert.match(full(), /^1 item to review · Possible flooding ×1 · Latest /);
+  // 琥珀不出红点，但算「不确定」
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g2", cat: "accuse_claim", lvl: "amber", amb: "pending", ts: T + 7 }) });
-  assert.match(text(), /^1 item to review · 1 unclear · /);
+  assert.match(full(), /^1 item to review · 1 unclear · /);
   // 关注的人发言：回放的不算，实时的算
   page.advance(1500);
   page.push(guardComment({ id: "c8", replay: true, ts: T + 8 }));
-  assert.doesNotMatch(text(), /marked viewers/);
+  assert.doesNotMatch(full(), /marked viewers/);
   page.push(guardComment({ id: "c9", ts: T + 9 }));
   page.fire(1000);                                   // 这一秒内已经画过一次：压住的那次到点补上
-  assert.match(text(), /^1 item to review · 1 unclear · 1 from marked viewers · /);
+  assert.match(full(), /^1 item to review · 1 unclear · 1 from marked viewers · /);
   // 全部看过（假时钟走到事件之后，已看的时刻才盖得住它们）
   page.advance(30000);
   page.el("guard-bar-seen").click();
@@ -1088,7 +1093,7 @@ test("英文页：顶部条——新事件弹出，每秒最多重画一次；�
   page.push({ type: "guard_event", ev: { id: "g3", dismissed: true } });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g4", lvl: "amber", cat: "insult", ts: T + 101 }) });
-  assert.match(text(), /^1 unclear/);
+  assert.equal(text(), "1 unclear");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1134,7 +1139,7 @@ test("英文页：抽屉——点「留意」展开，两个页签，忽略 / �
   assert.equal(drawer.cls.includes("hidden"), false);
   assert.equal(page.el("comment-tab-review").getAttribute("aria-selected"), "true");
   assert.equal(page.el("comment-tab-list").getAttribute("aria-selected"), "false");
-  assert.equal(page.el("guard-drawer-state").textContent, "Comment Review: rules only");
+  assert.equal(page.el("guard-drawer-state").textContent, "Rules only");
   const row = page.el("guard-events").querySelector(".guard-ev-row");
   assert.equal(row.querySelector(".gev-user").textContent, "Pedro");
   assert.equal(row.querySelector(".gev-zh").textContent, "I'm going to kill you", "取弹幕栏里已有的译文");
@@ -1167,7 +1172,7 @@ test("英文页：抽屉——点「留意」展开，两个页签，忽略 / �
   left[0].querySelectorAll(".btn").find((b) => b.textContent === "Dismiss").click();
   assert.deepEqual(page.sent.pop(), { type: "guard_dismiss", ev_id: "g0" });
   assert.equal(page.el("guard-events").querySelector(".guard-ev-row"), null);
-  assert.equal(page.el("guard-events").querySelector(".guard-empty").textContent, "No comments to review yet.");
+  assert.equal(page.el("guard-events").querySelector(".guard-empty").textContent, "No comments to review");
   // 第二个页签：关注名单
   page.el("guard-tab-marked").click();
   assert.equal(page.el("guard-pane-marked").cls.includes("hidden"), false);
@@ -1218,11 +1223,11 @@ test("英文页：顶部条右侧的控件写的是点了会怎样——抽屉�
 test("英文页：模型复核熔断后，标题行和抽屉都有原因和「本场重新启用」", () => {
   const page = runDesktop();
   helloGuard(page, { guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "tripped", lag_sec: 12, unreviewed: 3 }) });
-  // 以前看胶囊上的字；胶囊不露了，原因写在标题行（评论流连上、格子展开时「Connected · 整句」，title 同字）
+  // 以前看胶囊上的字；胶囊不露了，标题行写短句（评论流连上、格子展开时），原因在 title 的下一行
   page.push({ type: "comment_source", backend: "connected" });
-  const tripped = "Connected · Model review is off for this session: speech recognition fell 12 sec behind. Rules only.";
-  assert.equal(page.el("comment-head-state").textContent, tripped);
-  assert.equal(page.el("comment-head-state").title, tripped);
+  const why = "Speech recognition fell 12 sec behind. Using rules only for this session.";
+  assert.equal(page.el("comment-head-state").textContent, "Connected · Review stopped this session");
+  assert.equal(page.el("comment-head-state").title, "Connected · Review stopped this session\n" + why);
   // 胶囊的气色（tone）现在没有看得见的落点，先照旧钉在藏着的胶囊上
   assert.ok(page.el("guard-state").cls.includes("warn"));
   // 不开抽屉也能重新启用：子行里有同一个按钮
@@ -1234,7 +1239,9 @@ test("英文页：模型复核熔断后，标题行和抽屉都有原因和「�
   const again = page.el("guard-reenable");
   assert.equal(again.cls.includes("hidden"), false);
   assert.equal(again.disabled, false);
-  assert.match(page.el("guard-drawer-state").textContent, /3 comments weren’t reviewed by the model this session\.$/);
+  assert.equal(page.el("guard-drawer-state").textContent, "Review stopped this session3 not reviewed");   // 两行：没复核的条数在 .gds-extra 里
+  assert.equal(page.el("guard-drawer-state").querySelector(".gds-extra").textContent, "3 not reviewed");
+  assert.equal(page.el("guard-drawer-state").title, "Review stopped this session\n" + why);
   again.click();
   assert.deepEqual(page.sent.pop(), { type: "guard_reenable" });
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "tripped", lag_sec: 12, reenable_ok: false }) });
@@ -1345,8 +1352,8 @@ test("英文页：停止之后顶部条、「观众弹幕 / 留意」切换、�
   page.push({ type: "config", guard_events: {}, guard_marked: {} });
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true);
   assert.equal(page.el("guard-marked-list").querySelectorAll(".guard-mk-row").length, 0);
-  assert.equal(page.el("guard-marked-list").querySelector(".guard-empty").textContent, "No marked viewers yet.");
-  assert.equal(page.el("guard-clear-auto").cls.includes("hidden"), true);
+  assert.equal(page.el("guard-marked-list").querySelector(".guard-empty").textContent, "No marked viewers");
+  assert.equal(page.el("guard-auto-row").cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1360,7 +1367,7 @@ test("英文页：上一场的「关注的人发言」和未读红条不带进�
   page.push(guardComment({ id: "c2", ts: T + 6 }));
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", lvl: "amber", cat: "insult", ts: T + 7 }) });
   page.fire(1000);
-  assert.match(text(), /2 from marked viewers/);
+  assert.match(page.el("guard-bar-main").title, /2 from marked viewers/);
   // 停止、再开一场：先是「连接中」，后端的重置 config 要等模型和审计就绪才到
   page.push({ type: "status", state: "idle", detail: "" });
   assert.equal(bar.cls.includes("hidden"), true);
@@ -1434,7 +1441,7 @@ test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不�
   openReview(page);
   assert.equal(drawer.cls.includes("hidden"), false);
   locate("g2").click();
-  assert.equal(page.el("app-version").textContent, " \u00b7 That comment is no longer in the list");
+  assert.equal(page.el("app-version").textContent, " \u00b7 Comment no longer in the list");
   assert.equal(list.scrollTop, 4700);
   assert.equal(drawer.cls.includes("hidden"), false, "找不到那条弹幕时没有地方可定位：留在留意页，不切走");
   // 同一个入口再点一次收起（以前点胶囊；现在是状态行那一条 #guard-bar-main）；点「留意」打开、点「弹幕」收起也是同一个开关
@@ -1464,7 +1471,7 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   page.push({ type: "config", transcripts: { count: 1 } });
   assert.equal(page.el("transcript-summary").textContent, "1 session");
   page.push({ type: "config", transcripts: { count: 0 } });
-  assert.equal(page.el("transcript-summary").textContent, "None yet");
+  assert.equal(page.el("transcript-summary").textContent, "None");
   assert.equal(head.getAttribute("aria-expanded"), "false");
   head.click();
   assert.equal(head.getAttribute("aria-expanded"), "true");

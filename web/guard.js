@@ -14,7 +14,7 @@
  * - **账号 id 一律当字符串比**：TikTok 的用户 id 约 19 位，超过 JS 的 2^53，Number() / parseInt 会让两个
  *   不同的人比出相等。这个文件里没有任何一处把 uid 转成数字（tests/guard.test.mjs 钉着）；
  * - **关注高亮不进缓存**：页面按 config.guard_marked 每个条目的 keys 对每条弹幕现算，加入和移出都即时生效；
- * - **只写观察，不写原因**（CLAUDE.md 第八条）：类别写「疑似……」/ “Possible …”，琥珀理由写「没有问号」
+ * - **只写观察，不写原因**（CLAUDE.md 第八条）：类别写「疑似……」/ “Possible …”，琥珀理由写「无问号」
  *   「第 2 次」，不写「也可能是提问」；
  * - **昵称、账号、弹幕原文是数据**：昵称 / 账号标 translate="no"，弹幕正文带 class i18n-data（同 app.js
  *   的 markName / markBody），英文界面的检查不把它们当漏翻。 */
@@ -46,11 +46,11 @@ function guardCatLabel(code) {
     case "accuse_call": return L("疑似号召举报或不买", "Possible call to report or not buy");
     case "accuse_report": return L("疑似扬言举报", "Possible threat to report");
     case "flood_user": return L("疑似刷屏", "Possible flooding");
-    case "flood_repeat": return L("疑似反复发同一句", "Possible repeated comment");
+    case "flood_repeat": return L("疑似重复发言", "Possible repeated comment");
     case "flood_brigade": return L("多账号同一句", "Same comment from several accounts");
     case "promo_link": return L("疑似引流（链接）", "Possible redirect (link)");
     case "promo_contact": return L("疑似引流（联系方式）", "Possible redirect (contact info)");
-    case "promo_pull": return L("疑似拉人去别处", "Possible redirect to another stream or shop");
+    case "promo_pull": return L("疑似站外引流", "Possible redirect to another stream or shop");
     case "promo_scam": return L("疑似冒充官方或诈骗信息", "Possible impersonation or scam offer");
     default: return L("需要留意", "To review");     // 认不出的类别（后端新加了、前端还没跟）
   }
@@ -64,14 +64,14 @@ function guardCatLabel(code) {
  * 这里留着它只为认得旧数据。 */
 function guardAmberText(amb, ev) {
   switch (amb) {
-    case "maybe_question": return L("句子很短，没有问号", "Short, with no question mark");
-    case "grievance": return L("说的是自己的遭遇", "Describes the viewer’s own experience");
-    case "quote": return L("像在转述别人的话", "Reads like a quote");
+    case "maybe_question": return L("短句，无问号", "Short, no question mark");
+    case "grievance": return L("自述经历", "Own experience");
+    case "quote": return L("疑似转述", "Possible quote");
     case "accumulated": return L("同一人 10 分钟内第 2 次", "Second time from this viewer in 10 min");
-    case "question_link": return L("问句里带链接", "Link inside a question");
-    case "pending": return L("命中的词条还没确认", "Matched an entry that isn’t confirmed yet");
-    case "self": return L("句子是第一人称", "Written in the first person");
-    case "review": return L("模型标出", "Flagged by the model");
+    case "question_link": return L("问句含链接", "Link in a question");
+    case "pending": return L("词条未确认", "Unconfirmed entry");
+    case "self": return L("第一人称", "First person");
+    case "review": return L("模型标记", "Flagged by model");
     case "brigade": {
       var n = Math.round(Number(ev && ev.n));
       var s = Math.round(Number(ev && ev.window_sec));
@@ -83,17 +83,17 @@ function guardAmberText(amb, ev) {
   }
 }
 
-/* 模型意见（英文写 “Model: …”，与功能状态的 “Comment Review: …” 分开）。没有结果（null）返回空串 */
+/* 模型意见（中文「模型：…」、英文 “Model: …”）。没有结果（null）返回空串 */
 function guardReviewText(rv) {
   switch (rv) {
-    case "pending": return L("模型复核中…", "Model reviewing…");
-    case "agree": return L("模型意见：同意规则", "Model: agrees with rules");
-    case "question": return L("模型意见：提问", "Model: question");
-    case "complaint": return L("模型意见：客诉", "Model: complaint");
-    case "friendly": return L("模型意见：友好", "Model: friendly");
-    case "neutral": return L("模型意见：未见攻击", "Model: no attack found");
-    case "unsure": return L("模型意见：拿不准", "Model: unsure");
-    case "skipped": return L("未经模型复核", "Not reviewed by the model");
+    case "pending": return L("模型复核中", "Model reviewing…");
+    case "agree": return L("模型：同意规则", "Model: agrees with rules");
+    case "question": return L("模型：提问", "Model: question");
+    case "complaint": return L("模型：客诉", "Model: complaint");
+    case "friendly": return L("模型：友好", "Model: friendly");
+    case "neutral": return L("模型：未见攻击", "Model: no attack found");
+    case "unsure": return L("模型：不确定", "Model: unsure");
+    case "skipped": return L("未复核", "Not reviewed");
     default: return "";
   }
 }
@@ -108,19 +108,12 @@ function guardCountText(ev) {
   return LN(m, "共 " + m + " 条", "1 comment", m + " comments");
 }
 
-/* 冒号后面除非是专有名词或完整句子，否则小写（这一条没有规则钉着，靠 guardLowerFirst）。类别名是标签式的 “Possible …”；
- * 第二个字母也是大写的（缩写、TikTok 这类专有名词）就原样留着 */
-function guardLowerFirst(text) {
-  var s = String(text == null ? "" : text);
-  if (s.length > 1 && s.charAt(1) === s.charAt(1).toUpperCase() && s.charAt(1) !== s.charAt(1).toLowerCase()) return s;
-  return s.charAt(0).toLowerCase() + s.slice(1);
-}
-
 function guardLagSec(state) {
   var t = state && state.trip;
   var sec = state && state.lag_sec != null ? state.lag_sec : (t && typeof t === "object" ? t.sec : null);
   return Math.max(0, Math.round(Number(sec) || 0));
 }
+function guardWaitMin(state) { return Math.max(1, Math.round(Number(state && state.wait_min) || 0)); }
 
 /* 功能状态。后端只发 status 代码；带数字的几种从 state 里取：lag_sec / trip.sec（识别落后几秒）、http（密钥被拒的
  * HTTP 状态码）、wait_min（Claude 要求等几分钟）。这几个键是模型复核才有的，规则层不发。
@@ -128,7 +121,7 @@ function guardLagSec(state) {
  * model_missing / invalid；no_review、no_sdk、starting、tripped 是更早的版本和以后可能有的熔断型后端用的，
  * 现在没有谁发，文案留着，万一收到也不会落到默认的一句。
  * 分三个函数：guardStateText 是有行名的地方用的状态词（卡片展开区那一行），guardStateDetail 是那一行的详情，
- * guardStateHead 是没有行名的地方（弹幕格标题行、「留意」页、胶囊的读屏名）用的完整一句。 */
+ * guardStateHead 是没有行名的地方（弹幕格标题行、「留意」页、胶囊的读屏名）用的带名称的短句。 */
 function guardStateText(state) {
   var st = state || {};
   switch (st.status) {
@@ -147,7 +140,10 @@ function guardStateText(state) {
     case "offline": return L("无法连接 Claude", "Can’t connect to Claude");
     case "model_missing": return L("模型不可用", "Model unavailable");
     case "invalid": return L("请求失败", "Request failed");
-    case "cooldown": return guardStateHead(st);
+    case "cooldown": {
+      var mins = guardWaitMin(st);
+      return L("已暂停，" + mins + " 分钟后重试", "Paused. Retrying in " + mins + " min.");
+    }
     default: return st.enabled ? L("仅规则", "Rules only") : L("已关闭", "Off");
   }
 }
@@ -179,6 +175,11 @@ function guardStateDetail(state) {
                                     "The Claude API doesn’t have the review model. Using rules only.")];
     case "invalid": return [L("Claude 未接受复核请求。本场仅使用规则。",
                               "Claude didn’t accept the review requests. Using rules only for this session.")];
+    case "cooldown": {
+      var mins = guardWaitMin(st);
+      return [L("Claude 要求等待。" + mins + " 分钟内仅使用规则。",
+                "Claude asked the app to wait. Using rules only for " + mins + " min.")];
+    }
     default: return [];
   }
 }
@@ -198,46 +199,31 @@ function guardStateRow(state) {
            tone: envOff && !unreviewed ? "" : "warn", value: parts.join(" · "), detail: guardStateDetail(st) };
 }
 
-/* 完整一句，自己带着「弹幕留意」或「模型复核」 */
+/* 没有行名的地方用的短句：自己带着「弹幕留意」或「复核」，不然接在「评论流已连接 · 」后面会读成评论流关了、评论流缺密钥。
+ * 原因和此刻只用规则写在 guardStateDetail 里，由调用方放进悬停 */
 function guardStateHead(state) {
   var st = state || {};
-  var sec = guardLagSec(st);
   switch (st.status) {
-    case "env_off": return L("弹幕留意：已被环境变量 TLT_COMMENT_GUARD 关闭",
-                             "Comment Review: turned off by the TLT_COMMENT_GUARD environment variable");
-    case "off": return L("弹幕留意：已关闭", "Comment Review: off");
-    case "rules": return L("弹幕留意：只用规则", "Comment Review: rules only");
-    case "starting": return L("弹幕留意：Claude 组件载入中，先只用规则",
-                              "Comment Review: loading the Claude component. Rules only for now.");
-    case "claude": return L("弹幕留意：规则 + Claude", "Comment Review: rules + Claude");
-    case "paused": return L("模型复核暂停：识别落后 " + sec + " 秒",
-                            "Model review paused: speech recognition is " + sec + " sec behind");
-    case "tripped": return L("本场模型复核已停用：识别落后 " + sec + " 秒。只用规则。",
-                             "Model review is off for this session: speech recognition fell " + sec
-                             + " sec behind. Rules only.");
-    case "no_key": return L("没有 Claude 密钥，只用规则", "No Claude API key. Using rules only.");
-    case "prompt_missing": return L("读不到复核提示词文件，只用规则",
-                                    "The review prompt file couldn’t be read. Using rules only.");
-    case "no_review": return L("这个版本还没有模型复核，只用规则",
-                               "Model review isn’t in this version yet. Using rules only.");
-    case "no_sdk": return L("缺少 Claude 组件，只用规则", "The Claude component isn’t installed. Using rules only.");
-    case "key_rejected": {
-      var code = Math.round(Number(st.http) || 0);
-      return L("Claude 密钥没被接受（HTTP " + code + "），只用规则",
-               "The Claude API key wasn’t accepted (HTTP " + code + "). Using rules only.");
-    }
-    case "offline": return L("连不上 Claude，先只用规则", "Can’t reach Claude. Using rules only for now.");
-    case "model_missing": return L("Claude 接口里找不到复核用的模型，只用规则",
-                                   "The Claude API doesn’t have the review model. Using rules only.");
-    case "invalid": return L("Claude 没接受复核请求，本场只用规则",
-                             "Claude didn’t accept the review requests. Using rules only for this session.");
+    case "env_off":
+    case "off": return L("弹幕留意已关闭", "Comment Review off");
+    case "rules": return L("仅规则", "Rules only");
+    case "claude": return L("规则 + Claude", "Rules + Claude");
+    case "starting": return L("复核加载中", "Loading review…");
+    case "paused": return L("复核已暂停", "Review paused");
     case "cooldown": {
-      var mins = Math.max(1, Math.round(Number(st.wait_min) || 0));
-      return L("Claude 要求稍后再试，" + mins + " 分钟内只用规则",
-               "Claude asked the app to wait. Using rules only for " + mins + " min.");
+      var mins = guardWaitMin(st);
+      return L("复核已暂停，" + mins + " 分钟后重试", "Review paused. Retrying in " + mins + " min.");
     }
-    default: return st.enabled ? L("弹幕留意：只用规则", "Comment Review: rules only")
-                               : L("弹幕留意：已关闭", "Comment Review: off");
+    case "tripped": return L("本场复核已停止", "Review stopped this session");
+    case "no_key": return L("复核未配置密钥", "Review has no API key");
+    case "key_rejected": return L("复核密钥未被接受", "Review API key not accepted");
+    case "prompt_missing":
+    case "no_review": return L("复核不可用", "Review unavailable");
+    case "no_sdk": return L("复核组件未安装", "Review component not installed");
+    case "offline": return L("复核无法连接 Claude", "Review can’t connect to Claude");
+    case "model_missing": return L("复核模型不可用", "Review model unavailable");
+    case "invalid": return L("复核请求失败", "Review request failed");
+    default: return st.enabled ? L("仅规则", "Rules only") : L("弹幕留意已关闭", "Comment Review off");
   }
 }
 
@@ -245,15 +231,14 @@ function guardStateHead(state) {
 function guardUnreviewedText(state) {
   var n = Math.max(0, Math.round(Number(state && state.unreviewed) || 0));
   if (!state || state.backend !== "claude" || n <= 0) return "";
-  return LN(n, "本场 " + n + " 条没经过模型复核", "1 comment wasn’t reviewed by the model this session.",
-            n + " comments weren’t reviewed by the model this session.");
+  return L("未复核 " + n + " 条", n + " not reviewed");
 }
 
 /* 弹幕栏状态胶囊：{ text, label, title, tone, unreviewed, reenable, reenableOk }。state 还没到（老后端）返回 null。
- * text 永远是完整一句（抽屉里的状态行也用它）；label 才是胶囊上画的那几个字：
- * 只用规则、规则 + Claude 是常态，胶囊上只留名字「弹幕留意」，圆点颜色已经分得出两种（绿＝Claude 在复核，
- * 灰＝只用规则），完整一句放进按钮的 title。已关闭、被环境变量关闭和所有 warn 照旧写全。
- * tone：on＝Claude 在复核；warn＝选了 Claude 但没在复核（暂停、停用、没密钥……）；idle＝只用规则或已关闭。
+ * text 是带名称的短句（抽屉里的状态行也用它）；label 才是胶囊上画的那几个字：
+ * 仅规则、规则 + Claude 是常态，胶囊上只留名字「弹幕留意」，圆点颜色已经分得出两种（绿＝Claude 在复核，
+ * 灰＝仅规则），短句放进按钮的 title。已关闭、被环境变量关闭和所有 warn 照旧写短句，详情在 title 里。
+ * tone：on＝Claude 在复核；warn＝选了 Claude 但没在复核（暂停、停用、没密钥……）；idle＝仅规则或已关闭。
  * 「没复核」绝不显示成「没问题」：warn 的几种一直带着说明 */
 function guardCapsule(state) {
   if (!state || typeof state !== "object" || !state.status) return null;
@@ -261,9 +246,9 @@ function guardCapsule(state) {
   var tone = st === "claude" ? "on" : (st === "rules" || st === "off" || st === "env_off" ? "idle" : "warn");
   var text = guardStateHead(state);
   var short = st === "rules" || st === "claude";
-  var action = L("查看最近需要留意的弹幕", "See recent comments to review");
+  var action = L("查看弹幕留意", "View Comment Review");
   return { text: text, label: short ? L("弹幕留意", "Comment Review") : text,
-           title: short ? text + "\n" + action : action,
+           title: (short ? [text] : guardStateDetail(state)).concat(action).join("\n"),
            tone: tone, unreviewed: guardUnreviewedText(state),
            reenable: st === "tripped", reenableOk: state.reenable_ok !== false };
 }
@@ -290,14 +275,20 @@ function guardTileDetail(state, nMarked) {
   return guardSummaryParts(state, nMarked).slice(1).join(" · ");
 }
 
-/* 卡片展开区底部：规则条数和体检警告数。state.rules 还没有（没载过词表）返回空串 */
+/* 卡片展开区底部「规则」那一行的数：规则条数和体检提醒数。state.rules 还没有（没载过词表）写「未加载」 */
 function guardRulesText(state) {
   var r = state && state.rules;
-  if (!r || typeof r.count !== "number") return "";
-  var out = LN(r.count, "规则 " + r.count + " 条已生效", "1 rule active", r.count + " rules active");
+  if (!r || typeof r.count !== "number") return L("未加载", "Not loaded");
+  var out = L(r.count + " 条", r.count + " active");
   var w = Math.max(0, Math.round(Number(r.warnings) || 0));
-  if (w > 0) out += " · " + LN(w, w + " 条体检警告", "1 rule check warning", w + " rule check warnings");
+  if (w > 0) out += " · " + LN(w, w + " 项提醒", "1 warning", w + " warnings");
   return out;
+}
+/* 同一行的圆点：绿；有体检提醒黄；还没载过灰 */
+function guardRulesTone(state) {
+  var r = state && state.rules;
+  if (!r || typeof r.count !== "number") return "";
+  return Math.round(Number(r.warnings) || 0) > 0 ? "warn" : "on";
 }
 
 // ---- 时间 --------------------------------------------------------------------------------------
@@ -404,7 +395,7 @@ function guardCommentView(c, state, marked, index, events) {
   var review = guardReviewText(g.rv);
   var title = [g.src === "review" ? L("来源：模型复核", "Source: model review") : L("来源：规则", "Source: rules")];
   var why = Array.isArray(g.why) ? g.why.filter(function (w) { return typeof w === "string" && w; }) : [];
-  if (why.length) title.push(L("命中的词条：", "Matched entries: ") + why.join(", "));
+  if (why.length) title.push(L("命中词条：", "Matched entries: ") + why.join(", "));
   if (amber) title.push(amber);
   if (review) title.push(review);
   out.pill = { text: label, title: title.join("\n"), level: level };
@@ -519,11 +510,12 @@ function guardBarViewText(open) {
  * **红条、琥珀和各类别都按事件计**（用户 2026-10-13 决定）：一次冲场算 1 件，不数事件里的弹幕条数
  * （ev.n 只用在抽屉那一行的说明里，见 guardCountText）；关注的人发言数的是发言本身，按条计。
  * 类别后面的计数写成「名字 ×n」（guardCatCount），关注的人发言写「n 条」：数字不紧贴名字。
- * 返回 { red, amber, marked, cats, more, latestTs, parts, text, show }：red / amber 是事件数，
- * parts 是各段文字，text 是用 " · " 连起来的整行。 */
+ * 返回 { red, amber, marked, cats, more, latestTs, parts, full, text, show }：red / amber 是事件数，
+ * parts 是各段文字，full 是用 " · " 连起来的整行（放悬停）；text 是条上画的短句：最重的一类 · 几件需要留意。
+ * 最重的一类只在红条里挑（cats 把琥珀也算进去，直接取第一个会把「不确定」的威胁写成需要留意的）；没有红条就只写第一段。 */
 function guardBarSummary(events, seenTs, opts) {
   var seen = Number(seenTs) || 0;
-  var red = 0, amber = 0, latest = 0, tally = Object.create(null);
+  var red = 0, amber = 0, latest = 0, tally = Object.create(null), redCats = Object.create(null);
   guardEventList(events).forEach(function (ev) {
     var ts = Number(ev.ts) || 0;
     if (ts <= seen || (ev.lvl !== "alert" && ev.lvl !== "amber")) return;
@@ -531,6 +523,7 @@ function guardBarSummary(events, seenTs, opts) {
     if (ts > latest) latest = ts;
     var cat = ev.cat || "other";
     tally[cat] = (tally[cat] || 0) + 1;
+    if (ev.lvl === "alert") redCats[cat] = true;
   });
   var spoke = 0, markedTs = opts && Array.isArray(opts.markedTs) ? opts.markedTs : [];
   for (var i = 0; i < markedTs.length; i++) if (Number(markedTs[i]) > seen) spoke++;
@@ -541,10 +534,13 @@ function guardBarSummary(events, seenTs, opts) {
   });
   var shown = cats.slice(0, GUARD_BAR_CATS), more = cats.length - shown.length;
   var parts = [];
-  if (red) parts.push(LN(red, "需要留意 " + red + " 件", "1 item to review", red + " items to review"));
-  if (amber) parts.push(LN(amber, "拿不准 " + amber + " 件", amber + " unclear", amber + " unclear"));
-  if (spoke) parts.push(LN(spoke, "关注的人发言 " + spoke + " 条", spoke + " from marked viewers", spoke + " from marked viewers"));
+  if (red) parts.push(LN(red, red + " 件需要留意", "1 item to review", red + " items to review"));
+  if (amber) parts.push(LN(amber, amber + " 件不确定", amber + " unclear", amber + " unclear"));
+  if (spoke) parts.push(LN(spoke, "关注名单发言 " + spoke + " 条", spoke + " from marked viewers", spoke + " from marked viewers"));
   var show = parts.length > 0;
+  // 认不出的类别名字就叫「需要留意」，写在件数前面是同一句话说两遍，只写件数
+  var top = GUARD_CAT_ORDER.filter(function (cat) { return redCats[cat]; })[0];
+  var text = (top ? guardCatLabel(top) + " · " : "") + (parts[0] || "");
   if (show && shown.length) {
     var names = shown.map(function (c) { return guardCatCount(c.label, c.n); });
     if (more > 0) names.push(L("另 " + more + " 类", more + " more"));
@@ -553,10 +549,10 @@ function guardBarSummary(events, seenTs, opts) {
   var latestText = latest ? guardTimeText(latest) : "";
   if (show && latestText) parts.push(L("最新 " + latestText, "Latest " + latestText));
   return { red: red, amber: amber, marked: spoke, cats: cats, more: more, latestTs: latest, parts: parts,
-           text: parts.join(" · "), show: show };
+           full: parts.join(" · "), text: text, show: show };
 }
 
-// ---- 抽屉：最近需要留意 ----------------------------------------------------------------------------
+// ---- 抽屉：最近 ----------------------------------------------------------------------------
 
 /* 事件 -> 抽屉里一行的数据（不碰 DOM）。translation：弹幕栏里这条已有的译文（没有传空串） */
 function guardEventRow(ev, marked, index, translation) {
@@ -581,14 +577,14 @@ function guardEventRow(ev, marked, index, translation) {
   };
 }
 
-/* 画抽屉的「最近需要留意」页签。ctx：{ marked, index, translationOf(cid), redoOf(cid), onLocate(ev), onRedo(cid),
+/* 画抽屉的「最近」页签。ctx：{ marked, index, translationOf(cid), redoOf(cid), onLocate(ev), onRedo(cid),
  * onMark(who, on), onDismiss(ev) }。redoOf 返回「重译」按钮的样子（{ text, title, disabled, note }），没有可重译的返回 null。
  * 最多 GUARD_EVENTS_MAX 条，新的在上；多账号同句的事件折叠成一行，展开后列出前 20 个账号和样例句 */
 function guardRenderEvents(doc, box, events, ctx) {
   while (box.firstChild) box.removeChild(box.firstChild);
   var list = guardEventList(events).slice(0, GUARD_EVENTS_MAX);
   if (!list.length) {
-    box.appendChild(guardEl(doc, "div", "guard-empty", L("暂时没有需要留意的弹幕", "No comments to review yet.")));
+    box.appendChild(guardEl(doc, "div", "guard-empty", L("暂无需要留意的弹幕", "No comments to review")));
     return 0;
   }
   var index = ctx && ctx.index ? ctx.index : guardMarkIndex(ctx && ctx.marked);
@@ -621,7 +617,7 @@ function guardRenderEvents(doc, box, events, ctx) {
     }
     if (row.kind === "brigade" && row.accounts.length) {
       var det = guardEl(doc, "details", "gev-accounts");
-      det.appendChild(guardEl(doc, "summary", "", L("展开账号", "Show accounts")));
+      det.appendChild(guardEl(doc, "summary", "", L("查看账号", "View accounts")));
       var ul = guardEl(doc, "ul", "gev-account-list");
       row.accounts.forEach(function (name) { if (name) ul.appendChild(guardName(guardEl(doc, "li", "", name))); });
       if (row.moreAccounts) {
@@ -637,7 +633,8 @@ function guardRenderEvents(doc, box, events, ctx) {
       actions.appendChild(locate);
     }
     if (row.markKey) {
-      var mark = guardButton(doc, "btn small gev-mark", row.marked ? L("移出关注名单", "Unmark") : L("加入关注名单", "Mark"));
+      var mark = guardButton(doc, "btn small gev-mark", row.marked ? L("移出名单", "Unmark") : L("加入名单", "Mark"),
+                             row.marked ? L("移出关注名单", "Unmark") : L("加入关注名单", "Mark"));
       mark.addEventListener("click", function () { if (ctx && ctx.onMark) ctx.onMark(ev.sample || {}, !row.marked); });
       actions.appendChild(mark);
     }
@@ -645,7 +642,7 @@ function guardRenderEvents(doc, box, events, ctx) {
     dismiss.addEventListener("click", function () { if (ctx && ctx.onDismiss) ctx.onDismiss(ev); });
     actions.appendChild(dismiss);
     // 「重译」放最后：它是后出现的（译文回来以后才有），字也会变（重译中… / 重译失败），放前面会把
-    // 「加入关注名单」「忽略」挤得挪位置，点歪。说明只放 title，可见的字就是按钮的名字
+    // 「加入名单」「忽略」挤得挪位置，点歪。说明只放 title，可见的字就是按钮的名字
     if (redo) {
       var rb = guardButton(doc, "btn small gev-redo", redo.text);
       if (redo.title) rb.setAttribute("title", redo.title);
@@ -669,12 +666,11 @@ function guardMarkedRows(marked, nowSec) {
     if (!e || typeof e !== "object") return;
     var keys = Array.isArray(e.keys) ? e.keys : [];
     var onlyHandle = keys.length > 0 && keys.every(function (k) { return typeof k === "string" && k.indexOf("h:") === 0; });
-    var catText = e.cat ? guardLowerFirst(guardCatLabel(e.cat)) : "";    // 冒号后小写；中文不受影响
     var how = e.by === "auto"
-      ? (catText ? L("自动加入：" + catText, "Added automatically: " + catText) : L("自动加入", "Added automatically"))
+      ? L("自动加入", "Added automatically") + (e.cat ? " · " + guardCatLabel(e.cat) : "")
       : L("手动加入", "Added by you");
-    var keyNote = e.session ? L("只有昵称，只在本场有效", "Name only. Works for this session only.")
-      : (onlyHandle ? L("按 @账号记，对方改账号后对不上", "Saved by @handle. It won’t match if they change it.") : "");
+    var keyNote = e.session ? L("仅本场有效", "This session only")
+      : (onlyHandle ? L("仅按 @账号匹配", "Matched by @handle only") : "");
     var seen = guardLastSeenText(e.last_seen, nowSec);
     out.push({ key: primary, nick: e.nick ? String(e.nick) : "", handle: e.handle ? String(e.handle) : "",
                auto: e.by === "auto", how: how, keyNote: keyNote, lastSeen: Number(e.last_seen) || 0,
@@ -688,19 +684,21 @@ function guardRenderMarked(doc, box, marked, ctx) {
   while (box.firstChild) box.removeChild(box.firstChild);
   var rows = guardMarkedRows(marked, ctx && ctx.now);
   if (!rows.length) {
-    box.appendChild(guardEl(doc, "div", "guard-empty", L("还没有关注的人", "No marked viewers yet.")));
+    box.appendChild(guardEl(doc, "div", "guard-empty", L("暂无关注的观众", "No marked viewers")));
     return 0;
   }
   rows.forEach(function (row) {
     var el = guardEl(doc, "div", "guard-mk-row");
     el.setAttribute("data-key", row.key);
     var main = guardEl(doc, "div", "gmk-main");
-    main.appendChild(guardName(guardEl(doc, "span", "gmk-nick", row.nick || row.handle || row.key)));
+    var shown = row.nick || row.handle || row.key;
+    main.appendChild(guardName(guardEl(doc, "span", "gmk-nick", shown)));
     if (row.handle) main.appendChild(guardName(guardEl(doc, "span", "gmk-handle", "@" + row.handle)));
     el.appendChild(main);
     el.appendChild(guardEl(doc, "div", "gmk-meta", [row.how, row.lastText].filter(Boolean).join(" · ")));
     if (row.keyNote) el.appendChild(guardEl(doc, "div", "gmk-note", row.keyNote));
-    var un = guardButton(doc, "btn small gmk-un", L("移出关注名单", "Unmark"));
+    var un = guardButton(doc, "btn small gmk-un", L("移出名单", "Unmark"));
+    un.setAttribute("aria-label", L("移出关注名单", "Unmark") + " " + shown);
     un.addEventListener("click", function () { if (ctx && ctx.onUnmark) ctx.onUnmark(row.key); });
     el.appendChild(un);
     box.appendChild(el);
@@ -728,7 +726,7 @@ if (typeof module !== "undefined" && module.exports) {
     GUARD_CAT_ORDER, GUARD_BAR_CATS, GUARD_EVENTS_MAX, GUARD_ACCOUNTS_MAX,
     guardCatLabel, guardAmberText, guardReviewText, guardCountText, guardStateText, guardStateDetail, guardStateRow,
     guardStateHead, guardUnreviewedText,
-    guardCapsule, guardSummary, guardTileDetail, guardRulesText, guardTimeText, guardLastSeenText,
+    guardCapsule, guardSummary, guardTileDetail, guardRulesText, guardRulesTone, guardTimeText, guardLastSeenText,
     guardKeys, guardMarkIndex, guardIsMarked, guardMarkKey, guardMarkMessage, guardCommentView,
     guardDecorateComment, guardEventList, guardCatCount, guardBarViewText, guardBarSummary, guardEventRow, guardRenderEvents,
     guardMarkedRows, guardRenderMarked, guardFillHeading, guardFabTitle,

@@ -26,7 +26,7 @@ from app import resolver, settings
 from app.asr import ASRResult
 from app.comments import CommentTranslator
 from app.pipeline import Pipeline
-from app.pipeline_guard import (GUARD_CONTROL_TYPES, GuardRuntime, env_disabled, guard_notice,
+from app.pipeline_guard import (GUARD_CONTROL_TYPES, GuardRuntime, env_disabled, guard_notice, guard_notice_log,
                                 normalize_settings)
 from tests.guard_support import (LINK_TEXT, RED_TEXT, ROUTED_TEXT, UID, FakeSource, RecServer,
                                  audit_records, item, new_runtime, of, start, use_fixture_rules, virtual_mono, virtual_perf)
@@ -705,7 +705,7 @@ def test_editing_the_rules_during_a_session_notifies_once_and_does_not_hot_reloa
     run(scenario())
 
 
-def test_a_corrupt_marked_file_gives_one_paired_notice_and_starts_empty(monkeypatch, tmp_path):
+def test_a_corrupt_marked_file_gives_one_paired_notice_and_starts_empty(monkeypatch, tmp_path, capsys):
     (tmp_path / "marked").mkdir()
     (tmp_path / "marked" / "luna_demo.json").write_text("not json at all", encoding="utf-8")
     p, server = make_pipeline(monkeypatch, tmp_path)
@@ -716,7 +716,9 @@ def test_a_corrupt_marked_file_gives_one_paired_notice_and_starts_empty(monkeypa
 
     run(scenario())
     assert guard_notices(server) == ["marks_corrupt"]
-    assert str(guard_notice("marks_corrupt")) == "关注名单读不出来，先从空的开始，原来的已备份"
+    assert str(guard_notice("marks_corrupt")) == "关注名单已重置，原名单已备份\n名单文件无法读取，本场从空名单开始。"
+    out = capsys.readouterr().out
+    assert "[弹幕] 关注名单读不出来，先从空的开始，原来的已备份\n" in out and "已重置" not in out     # 日志里还是原来那句
     assert list((tmp_path / "marked").glob("luna_demo.json.bak-*"))
 
 
@@ -733,18 +735,30 @@ def test_notices_are_chinese_and_english_pairs_and_free_of_cause_labels():
 
 
 @pytest.mark.parametrize("code, zh, english", [
-    ("marks_corrupt", "关注名单读不出来，先从空的开始，原来的已备份",
-     "Couldn’t read your marked viewers. The list starts empty, and the old one is backed up."),
-    ("marks_unreadable", "关注名单读不出来，先从空的开始，这场的改动不会保存",
-     "Couldn’t read your marked viewers. The list starts empty, and this session’s changes won’t be "
-     "saved."),
-    ("marks_write_failed", "关注名单没存上，先记着，下次改动和停止时再存",
-     "Couldn’t save your marked viewers. They’re kept for now, and the app tries again on the next "
-     "change and when the session ends."),
+    ("marks_corrupt", "关注名单已重置，原名单已备份\n名单文件无法读取，本场从空名单开始。",
+     "Marked viewers list reset. Old list backed up.\n"
+     "The list file couldn’t be read. This session starts with an empty list."),
+    ("marks_unreadable", "无法读取关注名单，本场为空且不保存",
+     "Can’t read marked viewers. List is empty and won’t be saved."),
+    ("marks_write_failed", "关注名单保存失败，将自动重试", "Couldn’t save marked viewers. The app will try again."),
+    ("marks_full", "未加入，关注名单已满（500 人）", "Not added. Marked viewers list is full (500 viewers)."),
+    ("rules_changed", "弹幕留意规则已修改，下一场生效", "Comment Review rules changed. They apply next session."),
 ])
 def test_the_marked_list_notices_are_pinned_word_for_word(code, zh, english):
     text = guard_notice(code)
     assert str(text) == zh and text.en == english
+
+
+@pytest.mark.parametrize("code, line", [
+    ("marks_corrupt", "关注名单读不出来，先从空的开始，原来的已备份"),
+    ("marks_unreadable", "关注名单读不出来，先从空的开始，这场的改动不会保存"),
+    ("marks_write_failed", "关注名单没存上，先记着，下次改动和停止时再存"),
+    ("marks_full", "关注名单已满（500 人），先移出几位再加入"),
+    ("rules_changed", "弹幕留意的规则文件已修改，点「停止」再「开始翻译」后生效"),
+    ("nope", ""),
+])
+def test_the_log_lines_do_not_follow_the_screen_text(code, line):
+    assert guard_notice_log(code) == line
 
 
 # ---- 设置与控制消息 ---------------------------------------------------------------------------
@@ -1668,7 +1682,7 @@ def test_an_unreadable_marked_file_gets_a_notice_that_does_not_claim_a_backup(mo
     assert guard_notices(server) == ["marks_unreadable"]
     text = guard_notice("marks_unreadable")
     assert "备份" not in str(text) and "backup" not in text.en.lower()
-    assert "不会保存" in str(text) and "won’t be saved" in text.en           # 说清楚这一场的改动存不下来
+    assert "不保存" in str(text) and "won’t be saved" in text.en           # 说清楚这一场的改动存不下来
     assert not list(folder.glob("*.bak-*")) and json.loads(target.read_text())["viewers"].keys() == {UID}
 
 

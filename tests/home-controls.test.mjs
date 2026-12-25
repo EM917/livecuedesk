@@ -668,15 +668,16 @@ row(48, ".gmk-un（动态）关注名单里的「移出」：点了发 guard_mar
   assert.ok(m[0].key, "带着这个人的 key");
 });
 
-row(49, "#guard-clear-auto 清空自动加入的：名单里有自动加入的人才露，点了发 guard_clear_auto", (lang) => {
+row(49, "#guard-clear-auto 全部移出：名单里有自动加入的人才露，点了发 guard_clear_auto", (lang) => {
   const page = homePage(lang);
   open(page, "guard");
   assertShown(page, "guard-clear-auto");
+  inChain(page, "guard-clear-auto", "guard-auto-row");      // 整行一起露、一起藏
   page.el("guard-clear-auto").click();
   assert.deepEqual(sentOf(page, "guard_clear_auto"), [{ type: "guard_clear_auto" }]);
 });
 
-row(50, "#guard-dir-btn 打开规则文件夹：发 open_guard_dir", (lang) => {
+row(50, "#guard-dir-btn 「规则」那一行的打开：发 open_guard_dir", (lang) => {
   const page = homePage(lang);
   open(page, "guard");
   assertShown(page, "guard-dir-btn");

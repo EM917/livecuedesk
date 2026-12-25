@@ -190,7 +190,7 @@
           <span id="guard-bar-text" class="guard-bar-text"></span>
           <span id="guard-bar-view" class="guard-bar-view" data-en="View">查看</span>
         </button>
-        <button id="guard-bar-seen" class="btn small" type="button" data-en="All Seen">全部看过</button>
+        <button id="guard-bar-seen" class="btn small" type="button" data-en="Mark All as Read">全部已读</button>
       </div>
     </div>
   </section>
@@ -538,11 +538,25 @@
               <div class="guard-marked-box">
                 <div id="guard-marked-heading" class="guard-sub"></div>
                 <div id="guard-marked-list" class="guard-marked-list"></div>
-                <button id="guard-clear-auto" class="btn small hidden" type="button" data-en="Clear Auto-Added">清空自动加入的</button>
+                <!-- 名单里有自动加入的人才有的一行，app.js syncGuardSettings 填人数 -->
+                <div id="guard-auto-row" class="ln hidden">
+                  <div class="ln-head">
+                    <span class="ln-name" data-en="Added automatically">自动加入</span>
+                    <span id="guard-auto-n" class="ln-value"></span>
+                    <button id="guard-clear-auto" class="btn small" type="button" data-en="Unmark All"
+                            aria-label="移出全部自动加入的观众" data-en-aria-label="Unmark all automatically added viewers">全部移出</button>
+                  </div>
+                </div>
               </div>
-              <div class="guard-rules-row">
-                <button id="guard-dir-btn" class="btn small" type="button" data-en="Open Rules Folder">打开规则文件夹</button>
-                <span id="guard-rules" class="guard-rules"></span>
+              <!-- 圆点和条数 app.js syncGuardSettings 填（guard.js guardRulesTone / guardRulesText） -->
+              <div class="ln guard-rules-row">
+                <div class="ln-head">
+                  <span id="guard-rules-lamp" class="lamp" aria-hidden="true"></span>
+                  <span class="ln-name"><span data-en="Rules">规则</span><span id="guard-rules-sr" class="sr-only"></span></span>
+                  <span id="guard-rules" class="ln-value"></span>
+                  <button id="guard-dir-btn" class="btn small" type="button" data-en="Open"
+                          aria-label="打开规则文件夹" data-en-aria-label="Open Rules Folder">打开</button>
+                </div>
               </div>
             </div>
           </div>
@@ -775,7 +789,8 @@
                 <option value="zh" lang="zh-CN" translate="no">中文</option>
                 <option value="en" lang="en" translate="no">English</option>
               </select>
-              <p class="set-note" data-en="The window reloads once after you switch. Phone Viewing pages follow each phone’s language.">切换后窗口会刷新一次。手机同看页按各自手机的语言显示。</p>
+              <p class="set-note" data-en="The window reloads once after you switch.">切换后窗口将刷新一次。</p>
+              <p class="set-note" data-en="Phone Viewing pages use each phone’s language.">手机同看页面使用手机的语言。</p>
             </div>
           </div>
 
@@ -992,7 +1007,7 @@
                 </div>
                 <div class="guard-tabs" role="tablist">
                   <button id="guard-tab-recent" class="guard-tab on" type="button" role="tab" aria-selected="true"
-                          aria-controls="guard-pane-recent" data-en="Recent">最近需要留意</button>
+                          aria-controls="guard-pane-recent" data-en="Recent">最近</button>
                   <button id="guard-tab-marked" class="guard-tab" type="button" role="tab" aria-selected="false"
                           aria-controls="guard-pane-marked"><span data-en="Marked Viewers">关注名单</span> <span id="guard-tab-marked-n" class="guard-tab-n"></span></button>
                 </div>

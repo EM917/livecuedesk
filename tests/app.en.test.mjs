@@ -1240,7 +1240,7 @@ test("英文页：抽屉——点「留意」展开，两个页签，忽略 / �
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：顶部条右侧的控件写的是点了会怎样——抽屉收着是 View，开着是 Hide，aria-expanded 跟着一致", () => {
+test("英文页：顶部条右侧的控件一直写 View，展开没展开由 aria-expanded 说（箭头跟着它转）", () => {
   const page = runDesktop();
   helloGuard(page);
   page.advance(1500);
@@ -1249,26 +1249,26 @@ test("英文页：顶部条右侧的控件写的是点了会怎样——抽屉�
   const view = page.el("guard-bar-view");
   const main = page.el("guard-bar-main");
   const drawer = page.el("guard-drawer");
-  const shows = (label, open) => {
-    assert.equal(view.textContent, label);
+  const shows = (open) => {
+    assert.equal(view.textContent, "View", "字不跟着换");
     assert.equal(main.getAttribute("aria-expanded"), open ? "true" : "false");
     assert.equal(drawer.cls.includes("hidden"), !open);
   };
-  shows("View", false);
+  shows(false);
   tapGuardBar(page);                              // 点条本身：展开
-  shows("Hide", true);
+  shows(true);
   tapGuardBar(page);                              // 同一个控件再点：收起
-  shows("View", false);
-  openReview(page);                               // 点弹幕格里的「留意」展开（以前点胶囊）：条上也跟着写 Hide
-  shows("Hide", true);
+  shows(false);
+  openReview(page);                               // 点弹幕格里的「留意」展开（以前点胶囊）：条上的 aria-expanded 也跟着变
+  shows(true);
   backToComments(page);                           // 点「观众弹幕」回到列表（以前点抽屉右上角的 ×）：收起
-  shows("View", false);
+  shows(false);
   openReview(page);
   page.el("guard-tab-marked").click();            // 换页签不改写它
-  shows("Hide", true);
-  // 直播停了：抽屉跟着收起，条上写回 View（下一场的条不会带着「Hide」出现）
+  shows(true);
+  // 直播停了：抽屉跟着收起，条也回到没展开（下一场的条不会带着展开出现）
   page.push({ type: "status", state: "idle", detail: "" });
-  shows("View", false);
+  shows(false);
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
 });

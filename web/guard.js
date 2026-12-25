@@ -199,7 +199,7 @@ function guardStateRow(state) {
            tone: envOff && !unreviewed ? "" : "warn", value: parts.join(" · "), detail: guardStateDetail(st) };
 }
 
-/* 没有行名的地方用的短句：自己带着「弹幕留意」或「复核」，不然接在「评论流已连接 · 」后面会读成评论流关了、评论流缺密钥。
+/* 没有行名的地方用的短句：自己带着「弹幕留意」或「复核」，不然接在弹幕格标题行的「已连接 · 」后面会读成弹幕关了、弹幕缺密钥。
  * 原因和此刻只用规则写在 guardStateDetail 里，由调用方放进悬停，「留意」页另有「详情」 */
 function guardStateHead(state) {
   var st = state || {};
@@ -227,7 +227,7 @@ function guardStateHead(state) {
   }
 }
 
-/* 本场有几条没经过模型复核。只在选了 Claude 时说：选「不用模型」的人不需要被提醒没复核 */
+/* 本场有几条没经过模型复核。只在选了 Claude 时说：选「仅规则」的人不需要被提醒没复核 */
 function guardUnreviewedText(state) {
   var n = Math.max(0, Math.round(Number(state && state.unreviewed) || 0));
   if (!state || state.backend !== "claude" || n <= 0) return "";
@@ -506,9 +506,10 @@ function guardCatCount(label, n) {
   return label + " \u00d7" + Math.max(0, Math.round(Number(n) || 0));
 }
 
-/* 顶部条右侧那个控件的字：抽屉收着写「查看」，开着写「收起」——写的是点了之后会发生什么 */
-function guardBarViewText(open) {
-  return open ? L("收起", "Hide") : L("查看", "View");
+/* 顶部条右侧那个控件的字：一直是「查看」，不跟着换。展开没展开靠箭头转向（style.css）和
+ * #guard-bar-main 的 aria-expanded */
+function guardBarViewText() {
+  return L("查看", "View");
 }
 
 /* 顶部条那一行。events 是事件表，seenTs 是「已看」的时刻（秒），opts.markedTs 是关注的人本场发言的时刻们。
@@ -727,11 +728,6 @@ function guardFillHeading(doc, el, streamer) {
   }
 }
 
-/* 弹幕栏收起时，浮钮上红点旁的提示：未读红条的事件数（和顶部条同口径：一次冲场算 1 件） */
-function guardFabTitle(red) {
-  return LN(red, red + " 件需要留意", "1 item to review", red + " items to review");
-}
-
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     GUARD_CAT_ORDER, GUARD_BAR_CATS, GUARD_EVENTS_MAX, GUARD_ACCOUNTS_MAX,
@@ -740,6 +736,6 @@ if (typeof module !== "undefined" && module.exports) {
     guardCapsule, guardSummary, guardTileDetail, guardRulesText, guardRulesTone, guardTimeText, guardLastSeenText,
     guardKeys, guardMarkIndex, guardIsMarked, guardMarkKey, guardMarkMessage, guardCommentView,
     guardDecorateComment, guardEventList, guardCatCount, guardBarViewText, guardBarSummary, guardEventRow, guardRenderEvents,
-    guardMarkedRows, guardRenderMarked, guardFillHeading, guardFabTitle,
+    guardMarkedRows, guardRenderMarked, guardFillHeading,
   };
 }

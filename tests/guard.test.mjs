@@ -538,10 +538,8 @@ test("顶部条：每个类别后面的计数都写成「名字 ×n」，一个�
   }
 });
 
-test("顶部条右侧控件的字：抽屉收着写「查看」，开着写「收起」", () => {
-  assert.equal(G.guardBarViewText(false), "查看");
-  assert.equal(G.guardBarViewText(true), "收起");
-  assert.equal(G.guardBarViewText(undefined), "查看");
+test("顶部条右侧控件的字：一直写「查看」，展开了也不换（展开没展开靠箭头和 aria-expanded）", () => {
+  for (const open of [false, true, undefined]) assert.equal(G.guardBarViewText(open), "查看");
 });
 
 test("顶部条：超过 3 类只写前 3 类，其余折成「另 n 类」；没有的类别不凭空出现", () => {
@@ -809,8 +807,8 @@ function guardHello(page, events) {
   helloDesktop(page, { guard_state: STATE, guard_events: events || {}, guard_marked: {} });
 }
 
-// 以前「浮钮上红点的提示」钉的是 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title）。浮钮没了，guardFabTitle 页面上
-// 已经没人调；同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead），title 同字
+// 以前「浮钮上红点的提示」钉的是 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title）。浮钮没了，函数也删了；
+// 同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead），title 同字
 test("接线：收起的弹幕格标题行写没看过的红条件数——1 件、7 件，title 同字", () => {
   for (const n of [1, 7]) {
     const events = {};

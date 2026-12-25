@@ -673,7 +673,7 @@ class RecordingServer(CaptionServer):
         self.messages.append(dict(msg))
         await super().broadcast(msg)
 
-    async def status(self, state, detail=""):
+    async def status(self, state, detail="", tone=None):
         self.messages.append({"type": "status", "state": state, "detail": detail})
 
 

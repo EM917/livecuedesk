@@ -16,7 +16,7 @@
     能做的事，不猜原因（CLAUDE.md 第八条，英文同样适用）；
   * 译出来了也说一句（2026-10-26 用户要的）：以前成功时屏幕上只是译文换了，新译文和原来一样时
     什么都不变，点的人分不清是成了、没成还是根本没点上。现在在那条弹幕下面说几秒「已重译」或
-    「重译结果和原来一样」（note_done；比的是账本里记着的上一版译文，见 same_translation）；
+    「已重译，结果相同」（note_done；比的是账本里记着的上一版译文，见 same_translation）；
   * 每次点击往本场审计写一条 comment_redo（2026-10-26 用户要的，app/audit.py）：只有代码和数字——
     结局、用时、模型、新旧译文一不一样。弹幕的原文、译文、观众名和弹幕 id 都不进审计，和其它弹幕
     审计（comment_translation_failed、comment_guard_*）同一口径。
@@ -26,7 +26,7 @@ import re
 import time
 from collections import OrderedDict, deque
 
-from .i18n import L
+from .i18n import L, with_detail
 from .translator import engine_label, model_label, said_for_ui
 
 ORIGINAL_KEEP = 200            # 服务端留多少条弹幕的原文，供「重译」按 id 取回
@@ -99,38 +99,38 @@ class RedoLedger:
 # ALLOW 里没有它，默认拒绝）。
 
 def note_gone():
-    return L("这条没存原文，不能重译。只存最近 {} 条弹幕。",
-             "No saved original for this comment, so it can’t be retranslated. Only the latest "
-             "{} comments are kept.").format(ORIGINAL_KEEP)
+    return with_detail(L("无法重译：原文未保留", "Can’t retranslate. Original not kept."),
+                       L("仅保留最近 {} 条弹幕的原文。", "Only the latest {} comments are kept.").format(
+                           ORIGINAL_KEEP))
 
 
 def note_demo():
     """--demo 的弹幕是程序自己编的，没有走过翻译、账本里也没有它们的原文：点了就直说。"""
-    return L("演示弹幕不能重译。", "Demo comments can’t be retranslated.")
+    return L("演示弹幕不支持重译", "Not available for demo comments")
 
 
 def note_needs_claude(translator):
     name = getattr(translator, "name", None)
-    return L("弹幕重译要用 Claude，现在用的是{}。在「字幕 > 翻译引擎」里换。",
-             "Retranslating comments needs Claude. The current engine is {}. Change it in Captions "
-             "> Translation Engine.").format(engine_label(name))
+    return with_detail(L("无法重译：需要 Claude 引擎", "Can’t retranslate. Requires the Claude engine."),
+                       L("当前引擎：{}。在「字幕 > 翻译引擎」中更换。",
+                         "Current engine: {}. Change it in Captions > Translation Engine.").format(
+                             engine_label(name)))
 
 
 def note_no_key():
-    return L("没有可用的 Claude 密钥，弹幕不能重译。在「字幕 > 翻译引擎」里填。",
-             "No Claude API key is available, so comments can’t be retranslated. Enter one in "
-             "Captions > Translation Engine.")
+    return with_detail(L("无法重译：未配置 Claude 密钥", "Can’t retranslate. No Claude API key."),
+                       L("在「字幕 > 翻译引擎」中填写。", "Enter one in Captions > Translation Engine."))
 
 
 def note_busy():
-    return L("这条弹幕正在重译中", "This comment is already being retranslated.")
+    return L("重译中", "Retranslating…")
 
 
 def note_done(same):
     """译出来了（2026-10-26 用户要的）：新译文和原来那版一样时，屏幕上什么都不变，不说一句就像白点了。
     「已重译」和手机页重译按钮的那句同一个说法（web/viewer.js retranslateLabel）。"""
     if same:
-        return L("重译结果和原来一样", "The retranslation is the same as before.")
+        return L("已重译，结果相同", "Retranslated, same result")
     return L("已重译", "Retranslated")
 
 
@@ -157,49 +157,45 @@ def same_translation(old, new):
 
 
 def note_full(wait):
-    return L("弹幕重译每分钟最多 {} 次，约 {} 秒后可以再点",
-             "At most {} comments can be retranslated per minute. Try again in about {} sec."
-             ).format(PER_MINUTE, wait)
+    return with_detail(L("{} 秒后可重试", "Try again in {} sec").format(wait),
+                       L("弹幕重译每分钟最多 {} 次。", "Up to {} comments can be retranslated per minute.").format(
+                           PER_MINUTE))
 
 
-def note_unknown(had=True):
+def note_unknown():
     """账本和引擎之外的意外：没拿到译文，也不知道看到了什么。"""
-    return failure_text(None, None, None, False, had)
+    return failure_text(None, None, None, False)
 
 
-def failure_text(strong, error_before, outcome, discarded, had=True):
-    """这次重译没出译文：把观察到的事说出来，后面接上屏幕上现在是什么样。
+def failure_text(strong, error_before, outcome, discarded, engine=None):
+    """这次重译没出译文：主行「重译失败」（要等的写几秒后能再点），看到了什么放详情（页面上是悬停）。
 
-    和 Pipeline._retranslate_failure_text 看同样的东西（这一次调用的结局、引擎自己记下的 HTTP
-    回应），只是说的是弹幕。last_error 在 200 时清空、非 200 时换一个新元组，所以「调用前后是不是
-    同一个对象」能分出这一次有没有新的 HTTP 回应——连不上时它不变，旧的状态码不能算到这一次头上。"""
-    engine = model_label(getattr(strong, "model", None) or "Claude")
+    字幕重译（Pipeline._retranslate_failure_text）和弹幕重译共用。看的东西：这一次调用的结局、引擎自己记下的
+    HTTP 回应。last_error 在 200 时清空、非 200 时换一个新元组，所以「调用前后是不是同一个对象」能分出这一次
+    有没有新的 HTTP 回应——连不上时它不变，旧的状态码不能算到这一次头上。
+    engine 不给就写模型名：Claude 这时同时有三个模型在用（字幕 Haiku、弹幕 Haiku、重译 Sonnet），只写「Claude」
+    看不出是哪一个在报错。"""
+    if engine is None:
+        engine = model_label(getattr(strong, "model", None) or "Claude")
     error = getattr(strong, "last_error", None)
     paused = getattr(strong, "cooldown_until", 0.0) - time.monotonic()
+    main = L("重译失败", "Couldn’t retranslate")
     if discarded:
-        head = L("没重译成：结果不像译文，没采用",
-                 "Couldn’t retranslate: the result didn’t look like a translation")
+        why = L("返回结果无效，未采用。", "The result wasn’t a usable translation.")
     elif outcome and outcome[0] == "refusal":
-        head = L("没重译成：{} 不肯翻这一条",
-                 "Couldn’t retranslate: {} declined this one").format(engine)
+        why = L("{} 拒绝翻译本条。", "{} declined this one.").format(engine)
     elif error and error[0] is not None and paused > 0:
-        # 暂停的只是弹幕重译用的这个连接：字幕翻译、弹幕翻译另有自己的，不受影响
-        head = L("没重译成：{} 没给译文（代码 {}），弹幕重译先停 {} 秒",
-                 "Couldn’t retranslate: {} returned no translation (code {}). Comment retranslation "
-                 "is paused for {} sec").format(engine, error[0], int(round(paused)))
+        # 暂停的只是重译用的这个连接：字幕翻译、弹幕翻译另有自己的，不受影响
+        main = L("重译失败，{} 秒后可重试", "Couldn’t retranslate. Try again in {} sec.").format(
+            int(round(paused)))
+        why = L("{} 返回代码 {}。", "{} returned code {}.").format(engine, error[0])
     elif error and error[0] is not None and error is not error_before and error[1]:
-        # 400/402 带着接口自己的说明（引擎只在这两种回应里留原话）：照抄，不替它解释（「密钥没绑工作区」
-        # 换成成对的一句，said_for_ui）
-        head = L("没重译成：{} 没给译文（代码 {}，{}）",
-                 "Couldn’t retranslate: {} returned no translation (code {}, {})").format(
+        # 400/402 带着接口自己的说明（引擎只在这两种回应里留原话，见 ClaudeTranslator.SAYS_WHY_STATUSES）：照抄，
+        # 不替它解释（「密钥没绑工作区」换成成对的一句，said_for_ui）
+        why = L("{} 返回代码 {}（{}）。", "{} returned code {} ({}).").format(
             engine, error[0], said_for_ui(strong, error[1]))
     elif error and error[0] is not None and error is not error_before:
-        head = L("没重译成：{} 没给译文（代码 {}）",
-                 "Couldn’t retranslate: {} returned no translation (code {})").format(engine, error[0])
+        why = L("{} 返回代码 {}。", "{} returned code {}.").format(engine, error[0])
     else:
-        head = L("没重译成：没拿到译文",
-                 "Couldn’t retranslate: no translation came back")
-    # had：这条弹幕原来有没有译文。没译出来过的（失败、积压跳过）屏幕上是原文，不能说「原来的译文没变」
-    if not had:
-        return L("{}，还是显示原文", "{}. Still showing the original text.").format(head)
-    return L("{}，原来的译文没变", "{}. The current translation is unchanged.").format(head)
+        why = L("未收到译文。", "No translation came back.")
+    return with_detail(main, why)

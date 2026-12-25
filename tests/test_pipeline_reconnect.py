@@ -30,10 +30,11 @@ def _v1_reconnect_rules(monkeypatch):
 class StubServer:
     def __init__(self):
         self.config = {}
-        self.statuses = []
+        self.statuses, self.tones = [], []
 
-    async def status(self, state, detail=""):
+    async def status(self, state, detail="", tone=None):
         self.statuses.append((state, detail))
+        self.tones.append(tone)
 
     async def broadcast(self, msg):
         pass
@@ -115,7 +116,7 @@ def test_reconnect_resumes_with_fresh_url(monkeypatch, tmp_path):
     run(p._run_stream_inner("https://www.tiktok.com/@x/live"))
     # 断流后拿到新地址重连了一次，且第二轮会话用的是新地址
     assert sessions == ["http://cdn/a.flv", "http://cdn/b.flv"]
-    assert any(s[0] == "connecting" and "自动重连" in s[1] for s in server.statuses)
+    assert any(s[0] == "connecting" and "秒后重新连接" in s[1] for s in server.statuses)
     assert server.statuses[-1][0] == "ended"
 
 
@@ -137,7 +138,7 @@ def test_reconnect_budget_exhausts(monkeypatch, tmp_path):
     run(p._run_stream_inner("https://www.tiktok.com/@x/live"))
     assert server.statuses[-1][0] == "error"           # 预算用尽 → 明确报错
     assert len(sessions) == 6                          # 恰好首连 1 次 + 重连 5 次
-    assert any("自动重连" in s[1] for s in server.statuses)
+    assert any("秒后重新连接" in s[1] for s in server.statuses)
 
 
 def test_good_run_resets_budget(monkeypatch, tmp_path):
@@ -236,7 +237,8 @@ def test_direct_url_ends_cleanly_after_good_run(monkeypatch, tmp_path):
     assert len(sessions) == 1                    # 播完即收，零重连
     assert probes == ["https://cdn.example.com/room/stream.flv"]
     assert server.statuses[-1][0] == "ended"
-    assert "拉不到数据" in server.statuses[-1][1]
+    assert "已停止 · 流地址无数据" in server.statuses[-1][1]
+    assert server.tones[-1] == "fail"             # 圆点红：监听停了
 
 
 def test_direct_url_dead_stream_gets_one_retry(monkeypatch, tmp_path):
@@ -266,7 +268,7 @@ def test_direct_url_dead_stream_gets_one_retry(monkeypatch, tmp_path):
 # 轮次把这个计数清零。房间地址预算 5，粘贴的流地址预算 1。以前界面显示的 N 是退避用的计数，
 # 它只在播满 30 秒时清零——网络劣化、每轮只播二十几秒时会出现「第 6/5 次」「第 11/5 次」。
 
-ATTEMPT = re.compile(r"自动重连（第 (\d+)/(\d+) 次）")
+ATTEMPT = re.compile(r"秒后重新连接\n第 (\d+)/(\d+) 次尝试。")
 F = (False, 0.0)       # 一帧音频都没有
 S = (True, 20.0)       # 播了 20 秒就断（有声，但不到 30 秒，不清退避）
 LONG = (True, 60.0)    # 播了 60 秒
@@ -309,11 +311,11 @@ def drive(monkeypatch, tmp_path, url, rounds, resolves=(), back_live=False):
 
     real_status = server.status
 
-    async def status(state, detail=""):
+    async def status(state, detail="", tone=None):
         m = ATTEMPT.search(detail)
         if m:
             events.append(("shown", int(m.group(1)), int(m.group(2))))
-        await real_status(state, detail)
+        await real_status(state, detail, tone=tone)
 
     import app.resolver
     monkeypatch.setattr(app.resolver, "resolve_stream_url", fake_resolve)

@@ -14,7 +14,7 @@ class FakeServer:
         self.config = {"room_url": room_url} if room_url else {}
         self.statuses = []
 
-    async def status(self, state, detail=""):
+    async def status(self, state, detail="", tone=None):
         self.statuses.append((state, detail))
 
 

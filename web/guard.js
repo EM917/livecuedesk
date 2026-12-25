@@ -545,6 +545,7 @@ function guardRenderEvents(doc, box, events, ctx) {
     var redo = row.cid && ctx && ctx.redoOf ? ctx.redoOf(row.cid) : null;
     if (redo && redo.note) {
       var said = guardEl(doc, "div", "gev-redo-note", redo.note);
+      if (redo.noteTitle) said.title = redo.noteTitle;
       said.setAttribute("role", "status");
       el.appendChild(said);
     }

@@ -240,7 +240,7 @@ def test_closing_it_between_the_retries_keeps_it_closed_for_the_rest_of_that_loo
 
 @pytest.mark.parametrize("kind,back", [("browser_only", True), ("offline", False)])
 def test_only_the_lookup_tiktok_refused_lifts_the_dismissal(kind, back, monkeypatch, tmp_path):
-    """走真的 _resolve_media：TikTok 不给流地址（browser_only）的那种失败，等待那句会说「步骤见顶部那条提示」，
+    """走真的 _resolve_media：TikTok 不给流地址（browser_only）的那种失败，等待那句会说「步骤见顶部提示」，
     关掉过也重新挂出；别的失败（主播没在播）不挂。"""
     p, server, seen = blocked(monkeypatch, tmp_path)
     p.BROWSER_ONLY_RETRY_SEC = 0.0
@@ -257,4 +257,4 @@ def test_only_the_lookup_tiktok_refused_lifts_the_dismissal(kind, back, monkeypa
         asyncio.run(p._resolve_media(ROOM))
     assert bool(shown(p)) is back
     waits = [str(m.get("detail") or "") for m in server.messages if m.get("type") == "status"]
-    assert any("步骤见顶部那条提示" in w for w in waits) is back
+    assert any("步骤见顶部提示" in w for w in waits) is back

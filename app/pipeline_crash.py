@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 from . import crash_exit
-from .i18n import L
+from .i18n import L, with_detail
 from .settings import _create_private
 
 
@@ -290,14 +290,13 @@ class CrashResumeMixin:
                 return
             self._crash_resume = None
             sec = max(0, int(time.time()) - int(info["beat"]))
-            if alerts_enabled:
-                text = L("LiveCueDesk 刚才意外退出，已经接着听了。中间至少 {sec} 秒没有字幕和违禁词报警。",
-                         "LiveCueDesk quit unexpectedly and is monitoring again. At least {sec} sec of captions "
-                         "and banned-term alerts are missing.")
-            else:
-                text = L("LiveCueDesk 刚才意外退出，已经接着听了。中间至少 {sec} 秒没有字幕。",
-                         "LiveCueDesk quit unexpectedly and is monitoring again. At least {sec} sec of captions "
-                         "are missing.")
-            await self._incident(self.CRASH_RESUMED_INCIDENT, "warn", text.format(sec=sec))
+            text = with_detail(
+                L("监听：已恢复，至少 {} 秒未监听",
+                  "Monitoring: Resumed. At least {} sec not monitored.").format(sec),
+                L("程序曾意外退出。", "The app quit unexpectedly."),
+                L("中断期间没有字幕和违禁词报警。", "No captions or banned-term alerts during the gap.")
+                if alerts_enabled else
+                L("中断期间没有字幕。", "No captions during the gap."))
+            await self._incident(self.CRASH_RESUMED_INCIDENT, "warn", text)
         except Exception as exc:
             print("[警告] 崩溃接着听的提示没发出去：{}".format(type(exc).__name__))

@@ -80,6 +80,20 @@ def test_hello_replays_the_progress():
     assert hello["status"]["progress"] == {"kind": "model_download", "pct": 12}
 
 
+def test_the_tone_rides_along_is_replayed_and_never_reaches_the_phone():
+    """tone（圆点颜色和 state 平常的不一样时）：同样只在给了时才带，留在 config 里重放，下一条不带就清掉，手机收不到。"""
+    from app import i18n
+    from app.viewer import filter_payload
+
+    server = RecordingServer()
+    asyncio.run(server.status("ended", "监听：已停止 · 流地址无数据", tone="fail"))
+    assert statuses(server)[-1]["tone"] == "fail"
+    assert i18n.render(server._float_config(server.config))["status"]["tone"] == "fail"
+    assert "tone" not in filter_payload(dict(statuses(server)[-1]))
+    asyncio.run(server.status("connecting", ""))
+    assert "tone" not in statuses(server)[-1] and "tone" not in server.config["status"]
+
+
 # ---- pipeline：只有模型下载那一处带 progress ----
 
 def _pipeline(monkeypatch, tmp_path, server):

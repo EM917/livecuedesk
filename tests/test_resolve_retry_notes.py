@@ -78,21 +78,20 @@ def test_each_retry_says_which_lookup_is_running_and_the_wait_says_what_to_do(lo
     with pytest.raises(ResolveError):
         asyncio.run(p._resolve_media(ROOM))
     got = connecting(server)
-    tip = "可以先在浏览器里打开这个直播间，看看主播是不是在播。"
-    assert got == [
-        "TikTok 暂时没有把这个直播间的流地址给程序，0 秒后自动重试（第 2/3 次）…" + tip,
-        "正在第 2/3 次查流地址（每次约 40 秒）…",
-        "TikTok 暂时没有把这个直播间的流地址给程序，0 秒后自动重试（第 3/3 次）…" + tip,
-        "正在第 3/3 次查流地址（每次约 40 秒）…",
-    ]
+    def wait(n):
+        return ("直播流：未获取到地址，0 秒后重试\nTikTok 未提供流地址，第 {}/3 次。\n"
+                "可在浏览器中查看主播是否在直播。").format(n)
+
+    def wait_en(n):
+        return ("Live stream: No stream URL yet. Retrying in 0 sec.\n"
+                "TikTok didn’t provide a stream URL. Attempt {} of 3.\n"
+                "Check in your browser whether the streamer is live.").format(n)
+
+    # 等待那句说的是刚才没拿到的那一次；接着查的是下一次
+    assert got == [wait(1), "直播流：正在获取流地址（2/3）…", wait(2), "直播流：正在获取流地址（3/3）…"]
     assert [en(t) for t in got] == [
-        "TikTok didn’t provide a stream URL for this live stream. Retrying in 0 sec (attempt 2 of 3)… "
-        "Meanwhile, you can open this live stream in your browser to check whether the streamer is live.",
-        "Looking up the stream URL, attempt 2 of 3 (about 40 sec each)…",
-        "TikTok didn’t provide a stream URL for this live stream. Retrying in 0 sec (attempt 3 of 3)… "
-        "Meanwhile, you can open this live stream in your browser to check whether the streamer is live.",
-        "Looking up the stream URL, attempt 3 of 3 (about 40 sec each)…",
-    ]
+        wait_en(1), "Live stream: Looking up the stream URL (2 of 3)…",
+        wait_en(2), "Live stream: Looking up the stream URL (3 of 3)…"]
     for text in got:
         rule8_clean(text)
 
@@ -101,13 +100,13 @@ def test_a_first_layer_refused_by_macos_adds_only_the_observation(lookups):
     p, server, script = lookups
     with pytest.raises(ResolveError):
         asyncio.run(p._resolve_media(ROOM))
-    waits = [t for t in connecting(server) if "自动重试" in t]
+    waits = [t for t in connecting(server) if "秒后重试" in t]
     assert len(waits) == 2
-    seen = "查流地址时没有读到 Safari 里的 TikTok 登录，步骤见顶部那条提示。"
-    assert all(t.endswith("看看主播是不是在播。" + seen) for t in waits), waits
+    seen = "未能读取 Safari 的 TikTok 登录，步骤见顶部提示。"
+    assert all(t.endswith("查看主播是否在直播。\n" + seen) for t in waits), waits
     assert en(waits[0]).endswith(
-        "check whether the streamer is live. The stream URL lookup couldn’t read the TikTok sign-in "
-        "from Safari. The steps are in the notice at the top.")
+        "whether the streamer is live.\nCouldn’t read the TikTok sign-in from Safari. See the notice at "
+        "the top.")
     for text in waits:
         rule8_clean(text)
         assert "所以" not in text and "so " not in en(text)
@@ -120,24 +119,24 @@ def test_no_observation_when_the_first_layer_read_a_sign_in_or_read_nothing(look
         script["first_layer"] = first
         with pytest.raises(ResolveError):
             asyncio.run(p._resolve_media(ROOM))
-        assert not any("顶部那条提示" in t for t in connecting(server)), first
+        assert not any("顶部提示" in t for t in connecting(server)), first
 
 
 def test_the_first_lookup_is_not_announced_twice(lookups):
-    """第一次查流地址之前 _run_session 已经发过「正在获取流地址…」：只在重试前发「第 i/n 次」。"""
+    """第一次查流地址之前 _run_session 已经发过「正在获取流地址…」：只在重试前发「（i/n）」。"""
     p, server, script = lookups
     with pytest.raises(ResolveError):
         asyncio.run(p._resolve_media(ROOM))
-    assert not any("第 1/3 次查流地址" in t for t in connecting(server))
+    assert not any("（1/3）" in t for t in connecting(server))
 
 
 # ---- 收场那句 -----------------------------------------------------------------------------------
 
 def test_the_final_message_ends_with_checking_in_the_browser():
     message = browser_only_message(3, None)
-    assert message.endswith("一次约两周有效。也可以在浏览器里打开这个直播间，看看主播是不是在播。")
-    assert en(message).endswith("A .flv URL usually works for about two weeks. You can also open this live "
-                                "stream in your browser to check whether the streamer is live.")
+    assert message.endswith("地址约两周内有效。\n可在浏览器中查看主播是否在直播。")
+    assert en(message).endswith("It works for about two weeks.\nCheck in your browser whether the streamer is "
+                                "live.")
     rule8_clean(message)
 
 
@@ -153,17 +152,17 @@ def test_borrowed_but_the_first_browser_refused_keeps_the_refusal_and_the_steps(
         assert ("Tried again with the TikTok sign-in from Chrome. TikTok still didn’t provide a stream URL. "
                 "Looked for a TikTok sign-in in your browsers. Safari: macOS hasn’t given access.") in english
         assert "Full Disk Access" in english
-        # 4003110 那句单独是第一行（横幅折叠时只露它）
-        assert english.split("\n")[0] == en(browser_only_message(3, None)).split(" To watch now")[0].rstrip()
+        # 主行和 4003110 那句各占一行（横幅只露第一行）
+        assert english.split("\n")[:2] == en(browser_only_message(3, None)).split("\n")[:2]
         rule8_clean(message)
 
 
-def test_borrowed_and_the_first_browser_was_fine_stays_one_line(monkeypatch):
-    """借到了登录、被拒的不是登录优先那一步要读的浏览器：照旧一句话，不带那几步。"""
+def test_borrowed_and_the_first_browser_was_fine_adds_no_steps(monkeypatch):
+    """借到了登录、被拒的不是登录优先那一步要读的浏览器：接在代码那句后面，不带那几步。"""
     login = {"safari": bl.OK, "chrome": bl.BLOCKED}
     message = browser_only_message(3, login, first=("safari",))
-    assert "\n" not in str(message) and "完全磁盘访问权限" not in message
-    assert "已借用 Safari 里的 TikTok 登录再试" in message
+    assert len(message.split("\n")) == 5 and "完全磁盘访问权限" not in message
+    assert "已借用 Safari 里的 TikTok 登录再试" in message.split("\n")[1]
 
 
 @pytest.mark.parametrize("login,first,wants", [
@@ -192,4 +191,4 @@ def test_todays_lookup_ends_with_the_paths_in_the_status(lookups):
     (err,) = [m for m in statuses(server) if m["state"] == "error"]
     assert err["paths"] == TARGETS
     assert "已借用 Chrome 里的 TikTok 登录再试" in err["detail"] and "Safari：系统没给权限" in err["detail"]
-    assert err["detail"].endswith("看看主播是不是在播。")
+    assert err["detail"].endswith("查看主播是否在直播。")

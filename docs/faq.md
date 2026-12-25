@@ -104,7 +104,7 @@ of these codes in the audit log: `blocked_by_system`, `no_browser_data`,
 not come out of decryption; start again and, if a Keychain dialog asks for
 "Chrome Safe Storage", enter the Mac login password and choose Always Allow.
 
-<a id="code-4003110"></a>**"TikTok didn't provide a stream URL for this live stream (code 4003110)."**
+<a id="code-4003110"></a>**"TikTok didn't provide a stream URL" (code 4003110 in the details).**
 That code is TikTok's generic refusal; the response carries no reason, and the
 app does not invent one. The app retries up to three times, each lookup taking
 about 40 seconds, and the page says which attempt is running. Meanwhile, open
@@ -219,7 +219,7 @@ said; English segments are translated into Spanish.
 **Switching to another streamer during a session.** Click **Switch Streamer**
 in the top bar, paste the new live link or @username, or pick one from Recent
 Streams (the current streamer is marked and can't be picked), and choose the
-brand. The button then reads **Click Again to Switch to @name**; click it
+brand. The button then reads **Confirm Switch to @name**; click it
 within 6 seconds to confirm. The current session stops and a new one starts
 with the same spoken language, re-reading the glossaries and the banned-term
 list. Neither streamer has captions until the new one starts speaking, and a

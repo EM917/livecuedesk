@@ -2397,7 +2397,7 @@ def test_narrow_home_sheets_sit_under_the_conditions_row(dom, name):
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.armed_names())
 def test_the_armed_switch_confirm_is_not_cut(dom, name):
-    """换主播确认按钮武装后（点开换主播面板、再点一个最近直播间）：按钮上写「再点一次：改听 @B（停止监听 @A）」，带两个主播名，
+    """换主播确认按钮武装后（点开换主播面板、再点一个最近直播间）：按钮上写「确认换到 @B」，带主播名，
     是它最长的时候。不被截（scrollWidth ≤ clientWidth+1，文字宽 ≤ 内宽，同旧的那条；面板在 420×480 里可以滚，不要求整颗在窗口里）；最坏数据（两个 24 字符的账号）也一样。
     这是旧 test_live_top_bar_fits 里「#switch-confirm 不被截」那条的新版（5 档宽度 × 6 个场景 → 每个断点两侧 × 平常/最坏 × 中英）。"""
     result = dom.scan(name)
@@ -3000,8 +3000,9 @@ def test_bad_session_scenarios_carry_the_stream_notices(tmp_path):
     quiet = built["reconnect-no-audio"]["messages"][0]["config"]
     assert quiet["incidents"]["session:no_audio"]["text"].startswith(
         "Stream audio: Nothing received for 5 min · Not checked for banned terms\n")
-    assert quiet["status"]["detail"] == ("The current stream URL isn’t returning data. The app keeps "
-                                         "retrying and looks up the stream URL again in 2 min.")
+    assert quiet["status"]["detail"] == ("Live stream: Interrupted. Reconnecting…\n"
+                                         "The current stream URL isn’t returning data. Looking it up again in "
+                                         "2 min.\nInterruption 7 this session.")
 
 
 def test_guard_scenarios_carry_the_data_the_page_needs(tmp_path):

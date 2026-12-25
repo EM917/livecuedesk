@@ -9,7 +9,7 @@
 //      和它互不牵连；Esc / 点外面 / × 关），清空了小格就没了；直播中照旧是停靠栏里的一格。报警关着时小格照露、写「关闭」、空心灯；
 //   6. 正在取景框里的那一句：历史里那张卡片加 .on-air（直播画面里藏起来），换句挪到新的那张，回首页去掉；卡片本身不删，
 //      跟随用的计数不变；
-//   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「再点一次开始」、换主播「再点一次：改听 @B」；
+//   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「再点一次开始」、换主播「确认换到 @B」；
 //   8. 状态行：只有一条时不要右边的箭头（没有折起来的部分时脚本藏它；那一条折着时样式不画它）；「电脑休眠过」那条按普通的一条排（在要留意的后面）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -320,7 +320,7 @@ for (const lang of ["zh", "en"]) {
     const input = page.el("switch-input");
     input.value = "@otra.tienda";
     input.fire("input");
-    assert.match(confirm.textContent, lang === "en" ? /^Click Again to Switch to @otra\.tienda$/ : /^再点一次：改听 @otra\.tienda/);
+    assert.match(confirm.textContent, lang === "en" ? /^Confirm Switch to @otra\.tienda$/ : /^确认换到 @otra\.tienda$/);
     assert.equal(confirm.dataset.confirm, "1", "第二下等着：红字红边");
     input.value = "@luna_demo";                      // 改回正在听的那个：不能点，也就不红
     input.fire("input");

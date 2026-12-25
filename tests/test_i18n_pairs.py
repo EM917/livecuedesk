@@ -93,9 +93,10 @@ def test_a_command_in_parentheses_has_no_full_stop_after_it():
 
 
 def test_the_reinstall_hint_reads_the_same_everywhere():
-    """「关闭程序（后）重新打开，会自动补装」和「重开程序，会自动补装」各只有一种英文说法。"""
+    """「关闭程序（后）重新打开，会自动补装」「重开程序，会自动补装」「重新打开程序，将自动安装」各只有一种英文说法。"""
     total = 0
-    for zh, lead in (("关闭程序后?重新打开，会自动补装", "Quit and reopen"), ("重开程序，会自动补装", "Reopen")):
+    for zh, lead in (("关闭程序后?重新打开，会自动补装", "Quit and reopen"), ("重开程序，会自动补装", "Reopen"),
+                     ("重新打开程序，将自动安装", "Reopen")):
         got = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens if re.search(zh, p.zh)]
         assert got, zh
         assert not [g for g in got if not re.search(lead + r" the app to install \w+( \w+)? automatically\.",
@@ -356,13 +357,13 @@ def test_bad_js_pairs_are_caught(call, rule):
 def test_a_registered_js_pair_may_leave_out_a_variable(monkeypatch):
     """R2_EN_OMITS：登记了的对，英文可以少引用中文里的变量；多引用、换变量照样报，
     没登记的照样报。"""
-    omit = 'L("再点一次：改听 @" + target + "（停止监听 @" + cur + "）", "Click Again to Switch to @" + target)'
-    assert "再点一次：改听 @（停止监听 @）" in rules.R2_EN_OMITS
+    omit = 'L("改听 @" + target + "（不听 @" + cur + "）", "Listen to @" + target)'
+    monkeypatch.setattr(rules, "R2_EN_OMITS", {"改听 @（不听 @）": "测试"})
     assert _rules(_js("var x = " + omit + ";")) == []
     monkeypatch.setattr(rules, "R2_EN_OMITS", {})
     assert _rules(_js("var x = " + omit + ";")) == ["R2"]
-    monkeypatch.setattr(rules, "R2_EN_OMITS", {"再点一次：改听 @（停止监听 @）": "测试"})
-    extra = omit.replace('"Click Again to Switch to @" + target', '"Switch to @" + other')
+    monkeypatch.setattr(rules, "R2_EN_OMITS", {"改听 @（不听 @）": "测试"})
+    extra = omit.replace('"Listen to @" + target', '"Listen to @" + other')
     assert _rules(_js("var x = " + extra + ";")) == ["R2"]
 
 

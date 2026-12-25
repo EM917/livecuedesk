@@ -700,12 +700,13 @@ test("抽屉：redoOf 给了就画「重译」按钮和说明，点了回调 onR
   assert.equal(box.querySelector(".gev-redo"), null);
   G.guardRenderEvents(doc, box, { e1: ev }, {
     marked: {}, onRedo: (cid) => clicked.push(cid),
-    redoOf: (cid) => ({ text: "重译", title: "用更强的模型重新翻译这条弹幕", disabled: false, note: "弹幕重译没有成功" }) });
+    redoOf: (cid) => ({ text: "重译", title: "用更强的模型重新翻译这条弹幕", disabled: false, note: "重译失败", noteTitle: "未收到译文。" }) });
   const btn = box.querySelector(".gev-redo");
   assert.equal(btn.textContent, "重译");
   btn.click();
   assert.deepEqual(clicked, ["c9"]);
-  assert.equal(box.querySelector(".gev-redo-note").textContent, "弹幕重译没有成功");
+  assert.equal(box.querySelector(".gev-redo-note").textContent, "重译失败");
+  assert.equal(box.querySelector(".gev-redo-note").title, "未收到译文。");
 });
 
 // ---- 接线：重连不算「已看」（专家审查 F2）---------------------------------------------------------

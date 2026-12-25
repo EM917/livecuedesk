@@ -51,12 +51,12 @@ def test_the_translation_engine_row_is_named_one_way():
     # 提示里指「翻译引擎」这一行在哪，一律写「在「字幕 > 翻译引擎」里」（英文 Captions > Translation Engine；
     # 2026-12 首页改成模块卡片，原来的「设置 > 翻译引擎」随「设置」分组一起没了）。
     # 以前另有「在「翻译引擎」里」「在页面上的「翻译引擎」里」「在页面的「翻译引擎」里」「在「翻译引擎」面板」四种。
-    # 唯一的例外是启动自检里的那一项：「见「记录与系统 > 启动自检」里的「翻译引擎」一项」说的是自检列表的一行，
+    # 唯一的例外是启动自检里的那一项：「见「记录与系统 > 启动自检」里的「翻译引擎」一项」（新写法是「中的」）说的是自检列表的一行，
     # 不是字幕卡片里那一项
     bad = []
     for p in PAIRS:
         for m in re.finditer("「翻译引擎」", p.zh):
-            if not p.zh[:m.start()].endswith("「记录与系统 > 启动自检」里的"):
+            if not p.zh[:m.start()].endswith(("「记录与系统 > 启动自检」里的", "「记录与系统 > 启动自检」中的")):
                 bad.append(_where(p))
         if re.search("在页面上?的「|「翻译引擎」面板", p.zh):
             bad.append(_where(p))

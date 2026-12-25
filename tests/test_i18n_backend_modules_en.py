@@ -365,8 +365,9 @@ def test_missing_ffmpeg_reads_in_both_languages(monkeypatch):
     with pytest.raises(RuntimeError) as info:
         run(first_frame())
     assert str(info.value) == "缺少音频组件 ffmpeg——请关闭程序后重新打开，会自动补装"
-    assert en(of(info.value)) == ("Audio (ffmpeg) is missing. Quit and reopen the app to "
-                                  "install it automatically.")
+    # 上面那句进审计；页面上显示的是带着的另一份，中英成对
+    assert str(info.value.ui) == "音频组件：未安装\n重新打开程序，将自动安装 ffmpeg。"
+    assert en(info.value.ui) == "Audio: Not installed\nReopen the app to install ffmpeg automatically."
 
 
 # ---- audit：写不进去时的错误文字 ---------------------------------------------------------

@@ -298,9 +298,9 @@ def test_a_dead_old_url_is_looked_up_without_waiting(monkeypatch, tmp_path):
 
     events, server, p = drive(monkeypatch, tmp_path, ROOM, [LONG, F, F], on_round=dead_second_round)
     texts = [d for _, d in server.statuses if "中断" in d]
-    assert texts[1] == "直播流中断，正在重连（本场第 2 次中断）…"
-    assert i18n.render(texts[1], EN) == ("The stream was interrupted. Reconnecting now "
-                                         "(interruption 2 this session)…")
+    assert texts[1] == "直播流：已中断，重新连接中\n本场第 2 次中断。"
+    assert i18n.render(texts[1], EN) == ("Live stream: Interrupted. Reconnecting…\n"
+                                         "Interruption 2 this session.")
 
 
 def test_a_pasted_stream_url_still_gets_one_retry(monkeypatch, tmp_path):
@@ -331,9 +331,9 @@ def test_an_empty_bucket_reconnects_to_the_same_url_and_says_so(monkeypatch, tmp
     # 开场 1 次、第一次断流查 1 次，桶空了：之后用原地址，直到又有令牌（剧本演完，查到已结束）
     assert sequence(events)[:4] == ["L", "R", "L", "R"]
     assert sequence(events).count("L") == 3
-    capped = [d for _, d in server.statuses if "重新查流地址" in d]
-    assert capped[0] == "直播流中断，4 秒后自动重连（本场第 2 次中断）。3 分钟后重新查流地址。"
-    assert any(d.startswith("原来的流地址拉不到数据。程序会一直重试，") for d in capped)
+    capped = [d for _, d in server.statuses if "后重新获取" in d]
+    assert capped[0] == ("直播流：已中断，重新连接中\n当前流地址没有返回数据，3 分钟后重新获取。\n"
+                         "本场第 2 次中断。")
     assert not [d for _, d in server.statuses if "每小时" in d]
     rows = audit_rows(tmp_path)
     assert len(of_type(rows, "lookup_capped")) == 1
@@ -438,7 +438,7 @@ def _clock_sleep(monkeypatch, clock):
 
 def test_a_long_room_wait_still_leaves_a_token_to_look_up_once_the_room_is_live(monkeypatch, tmp_path):
     """等房间恢复等得比桶撑得久：复查要给回到在播之后那次查询留一个令牌。以前复查把桶扣空，看到在播的
-    那一刻反而查不了，只能先用原来的流地址，状态行还说原地址拉不到数据、3 分钟后再查。"""
+    那一刻反而查不了，只能先用原来的流地址，状态行还说原地址没有返回数据、3 分钟后重新获取。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     sess, policy, clock = _drained(p, server, tmp_path)
     policy.round_ended(False, 0.0, mode="reuse")     # 断流前那一轮用的是原地址、没声音
@@ -505,12 +505,13 @@ def test_the_room_wait_says_when_it_checks_again_and_stops_within_ten_minutes(mo
     assert outcome == "timeout" and waited <= p.HOST_WAIT_MAX_SEC
     assert [t - 1000.0 for t in probes] == [360.0, 540.0]
     waiting = [d for s, d in server.statuses if s == "connecting"]
-    assert str(waiting[0]) == ("TikTok 接口返回房间状态 3（不是在播状态），为少向 TikTok 发请求，"
-                               "6 分钟后再复查（已等 0 分钟）…")
-    assert i18n.render(waiting[0], EN) == ("TikTok’s API returned stream status 3 (not live). To keep "
-                                           "requests to TikTok low, the app checks again in 6 min "
-                                           "(0 min so far)…")
-    assert str(waiting[1]).endswith("3 分钟后再复查（已等 6 分钟）…")
+    assert str(waiting[0]) == ("直播流：等待直播恢复\nTikTok 返回：未在直播（状态 3）。\n"
+                               "6 分钟后再次检查，以减少对 TikTok 的请求，已等待 0 分钟。")
+    assert i18n.render(waiting[0], EN) == ("Live stream: Waiting for the stream to resume\n"
+                                           "TikTok returned: not live (status 3).\n"
+                                           "Checking again in 6 min to keep requests to TikTok low. "
+                                           "Waited 0 min.")
+    assert str(waiting[1]).endswith("\n3 分钟后再次检查，以减少对 TikTok 的请求，已等待 6 分钟。")
     assert not any("每 60 秒" in str(d) for d in waiting)
     end = server.statuses[-1]
     assert end[0] == "ended" and str(end[1]).startswith("9 分钟内 TikTok 接口一直没有返回在播状态")
@@ -537,7 +538,7 @@ def test_a_slow_bucket_still_checks_the_room_once_before_giving_up(monkeypatch, 
     outcome, waited = run(p._host_wait(ROOM, 3, sess, 0.0))
     assert outcome == "timeout" and len(probes) == 1
     first = [d for s, d in server.statuses if s == "connecting"][0]
-    assert str(first).endswith("30 分钟后再复查（已等 0 分钟）…")
+    assert str(first).endswith("\n30 分钟后再次检查，以减少对 TikTok 的请求，已等待 0 分钟。")
 
 
 def test_the_recheck_after_a_clock_gap_says_how_long_it_really_waits(monkeypatch, tmp_path):
@@ -555,12 +556,12 @@ def test_the_recheck_after_a_clock_gap_says_how_long_it_really_waits(monkeypatch
     status, waited, why = run(p._recheck_ended_after_gap(ROOM, 4, sess, 0.0))
     assert status == 2 and waited == pytest.approx(360.0)
     text = [d for s, d in server.statuses if s == "connecting"][0]
-    assert str(text) == ("电脑刚从休眠或挂起中恢复，TikTok 接口返回房间状态 4（已结束）；"
-                         "360 秒后再查一次再下结论…")
+    assert str(text) == ("直播流：正在确认直播状态…\n电脑刚从休眠或挂起中恢复。\n"
+                         "TikTok 返回：已结束（状态 4）。\n360 秒后再次检查。")
     assert policy.bucket.available() == 1
 
 
-def test_v1_room_wait_lines_are_unchanged(monkeypatch, tmp_path):
+def test_v1_room_wait_lines_say_the_fixed_interval(monkeypatch, tmp_path):
     p, server = make_pipeline(monkeypatch, tmp_path)
     from app.audit import AuditLog
     p.audit = AuditLog(room_url=ROOM, log_dir=tmp_path / "logs")
@@ -575,8 +576,8 @@ def test_v1_room_wait_lines_are_unchanged(monkeypatch, tmp_path):
     assert outcome == "timeout" and waited == 600
     waiting = [str(d) for s, d in server.statuses if s == "connecting"]
     assert len(waiting) == 10
-    assert waiting[0] == ("TikTok 接口返回房间状态 3（不是在播状态），每 60 秒复查一次，最多 10 分钟"
-                          "（已等 0 分钟）…")
+    assert waiting[0] == ("直播流：等待直播恢复\nTikTok 返回：未在直播（状态 3）。\n"
+                          "每 60 秒检查一次，最多 10 分钟，已等待 0 分钟。")
 
 
 # ---- V2 下照样收手：状态 4、时钟跳变后复查、等房间超时、自然结束放掉防睡眠 ------------------------
@@ -751,7 +752,7 @@ def test_a_capped_4003110_retry_says_how_often_it_really_tried(monkeypatch, tmp_
         run(p._resolve_media(ROOM, reconnect=3, sess=sess))
     assert len(calls) == tried
     zh = str(err.value)
-    assert "已自动重试 {} 次".format(tried) in zh and "已自动重试 3 次" not in zh
+    assert "已尝试 {} 次".format(tried) in zh and "已尝试 3 次" not in zh
     out = capsys.readouterr().out
     assert "程序自己的上限" in out and "试了 {} 次就停下".format(tried) in out
 
@@ -767,13 +768,13 @@ def test_a_full_bucket_4003110_message_is_unchanged(monkeypatch, tmp_path, capsy
     monkeypatch.setattr(resolver, "resolve_stream_url", refuse)
     with pytest.raises(ResolveError) as err:
         run(p._resolve_media(ROOM, sess=sess))
-    assert "已自动重试 3 次" in str(err.value)
+    assert "已尝试 3 次" in str(err.value)
     assert "程序自己的上限" not in capsys.readouterr().out
 
 
-def test_the_4003110_chinese_first_sentence_stops_at_the_code(monkeypatch, tmp_path):
-    """设计第二轮 c：中文第一句整句是红的，句中只许逗号和分号；「（代码 4003110）」后面是句号，和英文断在同一处
-    （英文「(code 4003110). Retried …」）。以前是逗号，红色一路红到「原因 TikTok 不说明」。"""
+def test_the_4003110_main_line_is_short_and_the_code_opens_the_details(monkeypatch, tmp_path):
+    """设计第二轮 c：主行只说没拿到流地址，不带句号；代码、试了几次、TikTok 不说原因在详情第一行，「代码 4003110」
+    后面就是句号，中英断在同一处。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     sess = p._new_session_state(None)
     sess["policy"] = V2Policy(False, clock=Clock())
@@ -786,9 +787,8 @@ def test_the_4003110_chinese_first_sentence_stops_at_the_code(monkeypatch, tmp_p
         run(p._resolve_media(ROOM, sess=sess))
     msg = err.value.args[0]
     zh, en = str(msg), getattr(msg, "en", "")
-    assert zh.startswith("TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 3 次，原因 TikTok 不说明；")
-    assert "（代码 4003110），" not in zh
-    assert en.startswith("TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried")
+    assert zh.startswith("直播流：TikTok 未提供流地址\n代码 4003110。已尝试 3 次，TikTok 未说明原因。")
+    assert en.startswith("Live stream: TikTok didn’t provide a stream URL\nTikTok returned code 4003110. Tried 3 times. ")
 
 
 # ---- 文字 ----------------------------------------------------------------------------------
@@ -798,18 +798,19 @@ def _text(p, sess, plan):
 
 
 @pytest.mark.parametrize("mode,delay,zh,en", [
-    ("lookup", 4, "直播流中断，4 秒后自动重连（本场第 7 次中断）…",
-     "The stream was interrupted. Reconnecting in 4 sec (interruption 7 this session)…"),
-    ("lookup", 0, "直播流中断，正在重连（本场第 7 次中断）…",
-     "The stream was interrupted. Reconnecting now (interruption 7 this session)…"),
-    ("reuse", 2, "直播流中断，2 秒后自动重连（本场第 7 次中断）…",
-     "The stream was interrupted. Reconnecting in 2 sec (interruption 7 this session)…"),
-    ("reuse_capped", 8, "直播流中断，8 秒后自动重连（本场第 7 次中断）。2 分钟后重新查流地址。",
-     "The stream was interrupted. Reconnecting in 8 sec (interruption 7 this session). The app looks "
-     "up the stream URL again in 2 min."),
-    ("reuse_failed_capped", 8, "原来的流地址拉不到数据。程序会一直重试，2 分钟后重新查流地址。",
-     "The current stream URL isn’t returning data. The app keeps retrying and looks up the stream "
-     "URL again in 2 min."),
+    ("lookup", 4, "直播流：已中断，4 秒后重新连接\n本场第 7 次中断。",
+     "Live stream: Interrupted. Reconnecting in 4 sec…\nInterruption 7 this session."),
+    ("lookup", 0, "直播流：已中断，重新连接中\n本场第 7 次中断。",
+     "Live stream: Interrupted. Reconnecting…\nInterruption 7 this session."),
+    ("reuse", 2, "直播流：已中断，2 秒后重新连接\n本场第 7 次中断。",
+     "Live stream: Interrupted. Reconnecting in 2 sec…\nInterruption 7 this session."),
+    ("reuse_capped", 8, "直播流：已中断，重新连接中\n当前流地址没有返回数据，2 分钟后重新获取。\n本场第 7 次中断。",
+     "Live stream: Interrupted. Reconnecting…\nThe current stream URL isn’t returning data. Looking it up "
+     "again in 2 min.\nInterruption 7 this session."),
+    ("reuse_failed_capped", 8,
+     "直播流：已中断，重新连接中\n当前流地址没有返回数据，2 分钟后重新获取。\n本场第 7 次中断。",
+     "Live stream: Interrupted. Reconnecting…\nThe current stream URL isn’t returning data. Looking it up "
+     "again in 2 min.\nInterruption 7 this session."),
 ])
 def test_every_reconnect_line_reads_right_in_both_languages_and_names_no_cause(
         monkeypatch, tmp_path, mode, delay, zh, en):
@@ -833,13 +834,13 @@ def test_the_next_lookup_never_reads_zero_minutes(monkeypatch, tmp_path):
     sess = p._new_session_state(None)
     sess["policy"] = V2Policy(False, clock=Clock())
     text = str(_text(p, sess, Plan(2, "reuse_capped", next_lookup_sec=20.0)))
-    assert "20 秒后重新查流地址" in text and "0 分钟" not in text
+    assert "20 秒后重新获取" in text and "0 分钟" not in text
 
 
-def test_v1_keeps_its_words(monkeypatch, tmp_path):
+def test_v1_says_which_attempt_out_of_how_many(monkeypatch, tmp_path):
     from app.reconnect_policy import Plan
     p, server = make_pipeline(monkeypatch, tmp_path)
     sess = p._new_session_state(None)
     sess["policy"] = V1Policy(False)
     assert str(_text(p, sess, Plan(4, "lookup", attempt=2, attempts=5))) == \
-        "直播流中断，4 秒后自动重连（第 2/5 次）…"
+        "直播流：已中断，4 秒后重新连接\n第 2/5 次尝试。"

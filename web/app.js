@@ -533,7 +533,6 @@
   var switchSourceEcho = document.getElementById("switch-source-echo");
   var switchError = document.getElementById("switch-error");
   var switchConfirmBtn = document.getElementById("switch-confirm");
-  var switchHint = document.getElementById("switch-hint");
 
   // 页面生命周期里语言不变（换语言整页重载），加载时求值一次就够
   var STATUS_TEXT = {
@@ -2347,11 +2346,13 @@
   var transBannerOn = false;
 
   function translateFailText() {
-    return L("连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
-             "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
-             "The last several captions couldn’t be translated, so captions show the original text. " +
-             "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
-             "Captions > Translation Engine after you click Stop.");
+    return [
+      L("字幕翻译：连续失败 · 违禁词报警不受影响", "Caption translation: Keeps failing · Banned-term alerts not affected"),
+      L("字幕显示原文，语音识别不受影响。", "Captions show the original text. Speech recognition isn’t affected."),
+      L("持续失败时：", "If this continues:"),
+      L("1. 点「停止」。", "1. Click Stop."),
+      L("2. 在「字幕 > 翻译引擎」中更换引擎。", "2. Choose another engine in Captions > Translation Engine."),
+    ].join("\n");
   }
 
   function trackTranslateHealth(msg) {
@@ -2365,12 +2366,11 @@
       // 只要翻译还在持续失败，警告就要顶回来
       if (failStreak >= 4) {
         transBannerOn = true;
-        bannerHoldsStatus = false;           // 横幅里不再是 status 的字，见 bannerHoldsStatus
         // 只写看到的事和能做的事（专家审查 U4）：中文以前写「翻译服务可能暂时连不上」，猜了原因，英文却没猜；
-        // 英文原来叫人直接去换引擎，可首页在直播中整块收起，所以写明先点「停止」（用户 10-22 定 D2）。
+        // 英文原来叫人直接去换引擎，可首页在直播中整块收起，所以详情里写明先点「停止」（用户 10-22 定 D2）。
         // 两臂不含「可能 / 似乎 / might」由 tests/translate-fail-banner.test.mjs 钉着（D3：只管这一条）
-        setIconText(statusBanner, "warn", translateFailText());
-        boldTitle(statusBanner.lastChild);
+        renderStatusBanner(translateFailText());
+        bannerHoldsStatus = false;           // 横幅里不再是 status 的字，见 bannerHoldsStatus
         statusBanner.classList.remove("hidden");
         statusBanner.classList.remove("info");
         statusBanner.classList.remove("attn");
@@ -2677,6 +2677,13 @@
     if (old) old.remove();
   }
 
+  // 重译说明就地一行小字：只画主行，换行以后的详情放悬停（字幕、弹幕同一个写法）
+  function redoNoteText(el, text) {
+    var lines = foldLines(text);
+    el.textContent = lines[0] || "";
+    if (lines.length > 1) el.title = lines.slice(1).join("\n");
+  }
+
   function showRedoNote(id, text) {
     if (!text) return;
     var card = cardsById[id];
@@ -2688,7 +2695,7 @@
     var note = document.createElement("div");
     note.className = "redo-note";
     note.setAttribute("role", "status");
-    note.textContent = text;
+    redoNoteText(note, text);
     card.appendChild(note);
     redoNoteTimers[id] = setTimeout(function () { clearRedoNote(card); }, REDO_NOTE_MS);
     // 译文行下面多了一行：正在贴底看的人得跟着再贴一次
@@ -3382,7 +3389,8 @@
         : (commentRedoState[id] === "failed" ? L("重译失败", "Couldn’t retranslate") : L("重译", "Retranslate")),
       title: usable ? L("使用更强的模型重新翻译", "Retranslate with the stronger model")
                     : L("需要 Claude 引擎", "Requires the Claude engine"),
-      note: commentRedoNotes[id] || ""
+      note: foldLines(commentRedoNotes[id] || "")[0] || "",          // 抽屉里那一行也只画主行，详情放悬停
+      noteTitle: foldLines(commentRedoNotes[id] || "").slice(1).join("\n")
     };
   }
 
@@ -3432,8 +3440,8 @@
     if (old) old.remove();
   }
 
-  // 重译成了，服务端也说一句（app/comment_redo.py note_done，2026-10-26 用户要的）：「已重译」或「重译结果
-  // 和原来一样」（带 same）。和没成的说明走同一套：画在那条弹幕下面、抽屉那一行也有，COMMENT_REDO_NOTE_MS 后收起
+  // 重译成了，服务端也说一句（app/comment_redo.py note_done，2026-10-26 用户要的）：「已重译」或「已重译，
+  // 结果相同」（带 same）。和没成的说明走同一套：画在那条弹幕下面、抽屉那一行也有，COMMENT_REDO_NOTE_MS 后收起
   function receiveCommentRedo(msg) {
     var item = commentById[msg.id];
     var done = msg.redo_state === "ok";
@@ -3487,7 +3495,7 @@
     // .redo-note.done（#146 时先内联在这里，挪进样式表后页面上看起来一样）
     note.className = done ? "redo-note done" : "redo-note";
     note.setAttribute("role", "status");
-    note.textContent = msg.text;
+    redoNoteText(note, msg.text);
     item.appendChild(note);
     commentRedoTimers[msg.id] = setTimeout(function () {
       delete commentRedoTimers[msg.id];
@@ -4888,16 +4896,9 @@
     // 换主播面板只在直播中/连接中才能打开，这时唯一可能在途的 pendingStart
     // 只会是换主播自己刚发的那条（开始面板此刻已经隐藏，发不出新的）
     switchConfirmBtn.disabled = label.disabled || !!pendingStart || commandsLocked();   // 和本机后台断开时也不能点（断线两段）
-    // 第二下（「再点一次：改听 @B」）武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
+    // 第二下（「确认换到 @B」）武装着：红字红边（同清空那套两下确认，style.css .btn[data-confirm="1"]）
     if (switchArmState && switchArmState.armed && switchArmState.target && !label.disabled) switchConfirmBtn.dataset.confirm = "1";
     else delete switchConfirmBtn.dataset.confirm;
-    if (switchHint) {
-      setTextWithHandle(switchHint, switchArmState.target
-        ? L("切换期间两个主播都没有字幕，直到 @" + switchArmState.target + " 出现第一句。",
-            "No captions from either streamer until @" + switchArmState.target + " starts speaking.")
-        : L("切换期间两个主播都没有字幕，直到新主播出现第一句。",
-            "No captions from either streamer until the new streamer starts speaking."), switchArmState.target);
-    }
   }
 
   // 输入框变化：只「武装」第一步，绝不直接发送（见 web/switch.js）。品牌
@@ -4933,7 +4934,7 @@
   }
 
   // 6 秒未确认自动复位：不能只靠 shouldConfirmSwitch 兜底判断——不然过期后
-  // 按钮文案会一直停在「再点一次…」，看着像还能点，实际点了也没反应。
+  // 按钮文案会一直停在「确认换到…」，看着像还能点，实际点了也没反应。
   // 复位只解除武装、保留目标（expireSwitchState），按钮回到可点的「换到 @B」
   function startSwitchResetTimer() {
     clearSwitchResetTimer();
@@ -4970,9 +4971,7 @@
         markName(chip);
         chip.classList.add("handle");
         chip.textContent = "@" + e.streamer;      // textContent：主播名当数据，不当 HTML
-        // 不写「武装」：那是代码里两段式确认的叫法（web/switch.js），不是给中控看的词（专家审查 V5）
-        chip.title = L("填入 @" + e.streamer + "，再点一次确认才会换",
-                       "Select @" + e.streamer + ". You’ll still need to confirm.");
+        chip.title = L("选择后需确认", "Needs confirmation");
         chip.addEventListener("click", function () {
           switchInput.value = e.url;
           armSwitchFromChip(streamerFromInput(e.url));   // 大小写规则同开始面板的 chip
@@ -4998,8 +4997,8 @@
       // 顶栏是「直播中 · @A」，这里以前的「当前监听」/chip 的「监听中」是第三种
       // 说法，混用容易让人以为指的不是同一件事（pm.md #7）
       setTextWithHandle(switchSub, cur
-        ? L("当前 @" + cur + "，确认前不会中断", "Now monitoring @" + cur + ". Nothing changes until you confirm.")
-        : L("确认前不会中断当前监听", "Monitoring continues until you confirm."), cur);
+        ? L("当前 @" + cur + " · 确认前不中断", "Current: @" + cur + " · Continues until you confirm")
+        : L("确认前不中断", "Continues until you confirm"), cur);
     }
     if (switchSourceEcho) {
       var opt = sourceSel.options[sourceSel.selectedIndex];

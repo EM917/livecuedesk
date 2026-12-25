@@ -152,7 +152,6 @@ UI_NAMES = {
     "开始": "Start",
     "停止": "Stop",
     "换主播": "Switch Streamer",
-    "确认换主播": "Switch Streamer",
     "一键更新": "Update Now",
     "更新说明": "Release Notes",
     "重译": "Retranslate",
@@ -353,11 +352,7 @@ STYLE_EXCEPTIONS = {
 # JS 的对按两臂引用的变量比（tools/i18n_pairs.py 的 R2）。英文有意省掉中文里的某个变量时登记在这里：
 # 中文臂的字面文字（变量处为空，即 Pair.zh）→ 理由。登记了的对，英文臂的变量只要是中文臂的子集就算过；
 # 英文多出中文里没有的变量照样报。
-R2_EN_OMITS = {
-    "再点一次：改听 @（停止监听 @）": "换主播的武装态：@A 已经写在上面的副标题里（Now monitoring @A. "
-                                  "Nothing changes until you confirm.），英文只说改听谁，按钮才放得下"
-                                  "（tests/switch.en.test.mjs 钉着按钮字）",
-}
+R2_EN_OMITS = {}
 
 # ---- R12：中文恒等函数 ------------------------------------------------------------------
 # 只在英文一路改东西、中文一路原样返回的函数。strip-check 把 f(x, …) 剥成 x。

@@ -229,7 +229,7 @@ minute are accepted, and the app keeps the original text of only the latest 200
 comments; a click it cannot serve gets a short note under that comment, and the
 existing translation (or the original text, for a comment that had none) stays.
 When a retranslation comes back, a note under the comment (and on its row in the
-drawer) says **Retranslated**, or **The retranslation is the same as before.**
+drawer) says **Retranslated**, or **Retranslated, same result**
 when it matches the translation already shown, for a few seconds. While
 monitoring, each click writes one `comment_redo` record to the session's audit
 log with codes and numbers only: whether a new translation came back and, if

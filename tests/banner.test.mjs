@@ -28,7 +28,7 @@ const TEXT = {
     network: (m) => "网络：无法连接 TikTok · 已 " + m + " 分钟未监听\n网络恢复后自动重新连接。",
     resolving: "直播流：正在获取流地址…",
     // app/pipeline.py browser_only_message：Safari 系统没给权限 + Chrome 没登录（从 .app 启动：没有「终端」那几句）
-    blocked: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。\n" +
+    blocked: "直播流：TikTok 未提供流地址\n代码 4003110。已尝试 2 次，TikTok 未说明原因。\n" +
       "借用浏览器里的 TikTok 登录时观察到——Safari：系统没给权限；Chrome：没看到 TikTok 登录。\n" +
       "给 Python 打开「完全磁盘访问权限」：\n" +
       "1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n" +
@@ -40,17 +40,19 @@ const TEXT = {
       "加过了、开关也开着还不行，就在列表里选中它，点「−」删掉，重做第 2 步。\n" +
       "这个权限给的是 Python，用它跑的别的脚本也能读这台电脑上受保护的数据。不用了就把开关关掉。\n" +
       "在 Safari 或 Chrome 里登录一次 TikTok。\n" +
-      "想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来（中间空格隔开），一次约两周有效。也可以在浏览器里打开这个直播间，看看主播是不是在播。",
-    lead: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。",
-    // 没登录的那种：一段话，页面上 2 行
-    short: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。借用浏览器里的 TikTok 登录时观察到——Chrome：没看到 TikTok 登录。在 Safari 或 Chrome 里登录一次 TikTok。想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来（中间空格隔开），一次约两周有效。也可以在浏览器里打开这个直播间，看看主播是不是在播。",
+      "稍后可重新点「开始翻译」。部分直播整场都无法获取。\n" +
+      "使用浏览器中的流地址：将直播间链接和 .flv 地址一起粘贴，中间留一个空格。地址约两周内有效。\n" +
+      "可在浏览器中查看主播是否在直播。",
+    lead: "直播流：TikTok 未提供流地址",
+    // 只有主行、没有详情的那种（app/pipeline.py 地址格式不对）
+    short: "地址无效，需以 http:// 或 https:// 开头",
     more: "详情", copy: "复制", copied: "已复制", selected: "已选中，按 ⌘C",
     zipAnchor: "zh-updating-zip", zipDoc: "install.zh-CN.md", howTo: "怎么更新",
     // app/pipeline.py 流自然断开时的 status；识别排空期间字幕照常上屏，翻译失败横幅可能在这时顶出来
-    reconnect: "直播流中断，正在重连…",
+    reconnect: "直播流：已中断，重新连接中",
     // 专家审查 U4 改过：不猜原因、写明先点「停止」（tests/translate-fail-banner.test.mjs 钉着文字本身）
-    transFail: "连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
-      "一直这样的话，点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎。",
+    transFail: "字幕翻译：连续失败 · 违禁词报警不受影响" + "详情" + "字幕显示原文，语音识别不受影响。" +
+      "持续失败时：" + "1. 点「停止」。" + "2. 在「字幕 > 翻译引擎」中更换引擎。",
     clockGap: "电脑时钟跳了一下",
     // app/browser_login.py no_login_notice：Safari 被系统拒绝读取（带完全磁盘访问权限那几步，分行）
     loginNotice: "读不到 Safari 里的 TikTok 登录，系统没给权限。\n要登录才能看的直播间可能连不上，别的照常。\n给 Python 打开「完全磁盘访问权限」：\n1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。\n2. 点「+」，按 ⌘⇧G，粘贴下面的路径，回车，点「打开」，再打开它的开关（每个都做一遍）：\n「/opt/homebrew/bin/python3.14」\n「/Users/demo user/miniconda3/bin/python3.13」\n列表里它叫 python3.14、python3.13。\n3. 按 ⌘Q 退出 LiveCueDesk，再打开。\n加过了、开关也开着还不行，就在列表里选中它，点「−」删掉，重做第 2 步。\n这个权限给的是 Python，用它跑的别的脚本也能读这台电脑上受保护的数据。不用了就把开关关掉。",
@@ -60,7 +62,7 @@ const TEXT = {
     network: (m) => "Network: Can’t reach TikTok · Not monitoring for " + m +
       " min\nThe app reconnects when the network is back.",
     resolving: "Live stream: Looking up the stream URL…",
-    blocked: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream.\n" +
+    blocked: "Live stream: TikTok didn’t provide a stream URL\nTikTok returned code 4003110. Tried 2 times. TikTok doesn’t say why.\n" +
       "Looked for a TikTok sign-in in your browsers. Safari: macOS hasn’t given access; Chrome: no TikTok sign-in found.\n" +
       "Turn on Full Disk Access for Python:\n" +
       "1. Open System Settings > Privacy & Security > Full Disk Access.\n" +
@@ -72,15 +74,17 @@ const TEXT = {
       "If it’s already in the list with its switch on and this still shows, select it, click −, and do step 2 again.\n" +
       "This gives access to Python, so any script it runs can read protected data on this computer. Turn the switch off when you no longer need it.\n" +
       "Sign in to TikTok once in Safari or Chrome.\n" +
-      " To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks. You can also open this live stream in your browser to check whether the streamer is live.",
-    lead: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream.",
-    short: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream. Looked for a TikTok sign-in in your browsers. Chrome: no TikTok sign-in found. Sign in to TikTok once in Safari or Chrome. To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks. You can also open this live stream in your browser to check whether the streamer is live.",
+      "Click Start again later. For some streams it never works.\n" +
+      "To use a URL from your browser, paste the live link and the .flv URL together, separated by a space. It works for about two weeks.\n" +
+      "Check in your browser whether the streamer is live.",
+    lead: "Live stream: TikTok didn’t provide a stream URL",
+    short: "Address not valid. Must start with http:// or https://",
     more: "Details", copy: "Copy", copied: "Copied", selected: "Selected. Press ⌘C",
     zipAnchor: "updating-zip", zipDoc: "install.md", howTo: "How to Update",
-    reconnect: "The stream was interrupted. Reconnecting…",
-    transFail: "The last several captions couldn’t be translated, so captions show the original text. " +
-      "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
-      "Captions > Translation Engine after you click Stop.",
+    reconnect: "Live stream: Interrupted. Reconnecting…",
+    transFail: "Caption translation: Keeps failing · Banned-term alerts not affected" + "Details" +
+      "Captions show the original text. Speech recognition isn’t affected." + "If this continues:" +
+      "1. Click Stop." + "2. Choose another engine in Captions > Translation Engine.",
     clockGap: "The computer clock jumped",
     loginNotice: "Can’t read your TikTok sign-in from Safari. macOS hasn’t given the app access.\nStreams that need a sign-in may not connect. Other streams work as usual.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its switch (do this for each one):\n“/opt/homebrew/bin/python3.14”\n“/Users/demo user/miniconda3/bin/python3.13”\nIn the list it’s called python3.14, python3.13.\n3. Press ⌘Q to quit LiveCueDesk, then open it again.\nIf it’s already in the list with its switch on and this still shows, select it, click −, and do step 2 again.\nThis gives access to Python, so any script it runs can read protected data on this computer. Turn the switch off when you no longer need it.",
     loginShort: "No TikTok sign-in found in Safari. Sign in there. Streams that need a sign-in may not connect. Other streams work as usual.",
@@ -250,7 +254,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(folded(page), true);
     const seen = visible(page);
     assert.deepEqual(seen.map((b) => b.kind), ["line"]);
-    assert.equal(seen[0].text, W.lead, "第一行就是 4003110 那句说明，一个字都没折掉");
+    assert.equal(seen[0].text, W.lead, "只露主行：没拿到流地址");
     const more = moreBtn(page);
     assert.ok(seen[0].el.children.includes(more), "按钮接在第一行的字后面（行内），折着时只占这一行");
     assert.equal(more.textContent, W.more);
@@ -285,7 +289,7 @@ for (const lang of ["zh", "en"]) {
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  test(lang + "：只有一行的变体（没登录、借到登录仍不给）没有「详情」（U10）", () => {
+  test(lang + "：只有主行的（地址格式不对）没有「详情」（U10）", () => {
     const page = runDesktop(lang);
     hello(page);
     status(page, "error", W.short);
@@ -481,4 +485,18 @@ test("样式：横幅和提示里的「详情」不把那一行撑高；路径�
   assert.match(style, /\.incident > span \{ white-space: pre-line; \}/);
   // × 对着第一行：详情展开后不跟着跑到中间
   assert.match(style, /\.incident-close \{\s*position: absolute; right: 12px; top: 8px;/);
+});
+
+test("status 带 tone：只管这一条的颜色（粘的流地址没数据是红、第一次连接时拿不到地址是黄），不带照状态画", () => {
+  const page = runDesktop("zh");
+  hello(page);
+  const cls = () => ["info", "attn"].filter((c) => page.el("status-banner").classList.contains(c));
+  page.push({ type: "status", state: "connecting", detail: TEXT.zh.resolving });
+  assert.deepEqual(cls(), ["info"]);
+  page.push({ type: "status", state: "connecting", detail: TEXT.zh.resolving, tone: "attn" });
+  assert.deepEqual(cls(), ["attn"]);
+  page.push({ type: "status", state: "ended", detail: TEXT.zh.lead, tone: "fail" });
+  assert.deepEqual(cls(), [], "都不带就是出问题的红");
+  page.push({ type: "status", state: "ended", detail: TEXT.zh.lead });
+  assert.deepEqual(cls(), ["info"]);
 });

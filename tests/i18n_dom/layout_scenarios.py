@@ -239,7 +239,7 @@ def dockfull_names():
 
 SHEET_SEL = ["#dock", "#stage", "#strip", "#conditions", "#app-body", "#share-panel", "#switch-panel", "#flash-cell", "#switch-confirm",
              "#app-body-wrap", "#flash-panel", "#alert-panel", "#alert-body", "#live-frame", ".frame-head"]
-# 换主播确认按钮武装后（点开面板、再点一个最近直播间）：上面写「再点一次：改听 @B（停止监听 @A）」，带两个主播名，最长。
+# 换主播确认按钮武装后（点开面板、再点一个最近直播间）：上面写「确认换到 @B」，带主播名，最长。
 # 旧的 test_live_top_bar_fits 在 5 档宽度 × 6 个直播场景量过它不被截；这里每个断点两侧加默认窗口、最小窗口都量，
 # 平常数据一份、最坏数据（当前 24 字符账号、要换的那个也是 24 字符）一份
 ARMED_SIZES = ((420, 480), (599, 760), (600, 760), (720, 760), (859, 760), (860, 760), (960, 760), (1000, 760), (1200, 800))

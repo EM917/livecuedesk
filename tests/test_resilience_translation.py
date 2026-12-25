@@ -444,8 +444,9 @@ def test_ollama_errors_in_a_row_are_reported_once_until_a_success(monkeypatch, t
     incidents = p.server.of("incident")
     assert [m["level"] for m in incidents] == ["warn", "clear", "warn"]
     assert incidents[0]["id"] == Pipeline.ENGINE_INCIDENT
-    assert "HTTP 404" in incidents[0]["text"] and said in incidents[0]["text"]
-    assert "HTTP 500" in incidents[2]["text"]
+    assert "返回代码 404" in incidents[0]["text"] and said in incidents[0]["text"]
+    assert "返回代码 500" in incidents[2]["text"]
+    assert incidents[0]["text"].split("\n")[0].endswith("无译文 · 违禁词报警不受影响")
     plain(incidents[0]["text"])
     errors = rows(p.audit, "translation_engine_error")
     assert [(r["engine"], r["model"], r["status"], r["error"]) for r in errors] == [
@@ -730,7 +731,7 @@ def test_a_cooldown_is_announced_once_until_a_real_success(tmp_path):
 
     p = run(scenario())
     notices = [plain(m["text"]) for m in p.server.of("notice")]
-    assert len(notices) == 2 and "HTTP 429" in notices[0] and "120" in notices[0]
+    assert len(notices) == 2 and notices[0].split("\n")[0] == "翻译暂停 120 秒，字幕显示原文"
     assert [(r["engine"], r["status"], r["seconds"])
             for r in rows(p.audit, "translation_cooldown")] == [("google", 429, 120)] * 2
     assert len(session.calls) == 3
@@ -1014,7 +1015,8 @@ def test_a_rejected_key_is_reported_once_and_never_falls_back_to_google(
     assert p.translator is engine and google.closed and built == ["auto"]
     (incident,) = p.server.of("incident")
     assert incident["level"] == "error"
-    assert "HTTP 403" in plain(incident["text"]) and "重新填写密钥" in incident["text"]
+    assert "返回代码 403" in plain(incident["text"]) and "重新填写密钥" in incident["text"]
+    assert incident["text"].split("\n")[0] == "翻译引擎：DeepL 密钥未被接受 · 违禁词报警不受影响"
     assert [(r["engine"], r["status"], r["model"], r["error"])
             for r in rows(p.audit, "translation_engine_error")] == [("deepl", 403, None, None)]
     assert p.args.translator_note is None
@@ -1022,7 +1024,7 @@ def test_a_rejected_key_is_reported_once_and_never_falls_back_to_google(
 
 def test_the_rejected_key_banner_stops_promising_retries_once_the_session_ends(
         monkeypatch, tmp_path, settings_file):
-    """合并时发现的接缝：「程序每 N 秒再试一次」只在监听时成立。stream 组的收尾只撤它自己
+    """合并时发现的接缝：「每 N 秒重试一次」只在监听时成立。stream 组的收尾只撤它自己
     那几条提示，这一条原样留在停下来的界面上。收尾时改成已经发生的事和下一步。"""
     engine = ScriptedEngine("deepl", script=[("http", 403, None, 120)])
     monkeypatch.setattr("app.pipeline.create_translator", lambda name: Fast("google"))
@@ -1036,11 +1038,12 @@ def test_the_rejected_key_banner_stops_promising_retries_once_the_session_ends(
 
     p = run(scenario())
     banners = [m for m in p.server.of("incident") if m["id"] == Pipeline.ENGINE_INCIDENT]
-    assert "秒再试一次" in banners[0]["text"]
+    assert "秒重试一次" in banners[0]["text"]
     last = banners[-1]
-    assert last["level"] == "error" and "再试一次" not in last["text"]
-    assert "下一场开始后会再试" in last["text"]
-    assert "HTTP 403" in plain(last["text"]) and "重新填写密钥" in last["text"]
+    assert last["level"] == "error" and "重试一次" not in last["text"]
+    assert "下一场将再次尝试" in last["text"]
+    assert last["text"].split("\n")[0] == "翻译引擎：DeepL 密钥未被接受"
+    assert "返回代码 403" in plain(last["text"]) and "重新填写密钥" in last["text"]
     assert p._engine_rejection is None
 
 
@@ -1119,9 +1122,9 @@ def test_a_refusal_shows_the_original_and_never_switches_engines(
         == [("failed", True), ("failed", True)]
     assert not p.server.of("incident")
     (notice,) = p.server.of("notice")
-    assert "refusal" in plain(notice["text"]) and "原文" in notice["text"]
+    assert "Claude 拒答" in plain(notice["text"]) and "原文" in notice["text"].split("\n")[0]
     assert "违禁词报警不受影响" in notice["text"]
-    assert notice["text"].en.startswith("Claude didn’t translate one caption")
+    assert notice["text"].en.startswith("1 caption not translated. Showing the original text.\nClaude returned a refusal.")
     assert [(r["seq"], r["engine"], r["model"], r["category"])
             for r in rows(p.audit, "translation_refusal")] == [
         (1, "claude", "claude-haiku-5-5", "general_harms"),
@@ -1281,8 +1284,8 @@ def test_a_claude_429_is_announced_and_audited_like_the_other_engines(monkeypatc
 
     p = run(scenario())
     (notice,) = p.server.of("notice")
-    assert "HTTP 429" in plain(notice["text"]) and "20" in notice["text"]
-    assert notice["text"].en.startswith("Claude returned HTTP 429. Requests are paused for 20 sec")
+    assert plain(notice["text"]).startswith("翻译暂停 20 秒，字幕显示原文\n")
+    assert notice["text"].en.startswith("Translation paused for 20 sec. Showing the original text.\n")
     assert [(r["engine"], r["status"], r["seconds"])
             for r in rows(p.audit, "translation_cooldown")] == [("claude", 429, 20)]
     assert len(session.calls) == 1
@@ -1325,10 +1328,9 @@ def test_repeated_claude_400_or_402_puts_the_apis_words_in_a_banner(monkeypatch,
     assert [m["level"] for m in incidents] == ["error", "clear"]
     text = plain(incidents[0]["text"])
     words = "{}: {}".format(said["type"], said["message"].rstrip("."))
-    assert text.startswith("Claude 返回 HTTP {}（模型 claude-haiku-5-5）：{}。".format(status, words))
-    assert incidents[0]["text"].en.startswith(
-        "Claude returned HTTP {} (model claude-haiku-5-5): {}. Captions show the original "
-        "text".format(status, words))
+    assert text.split("\n")[0] == "翻译引擎：Claude 返回错误 · 违禁词报警不受影响"
+    assert text.endswith("\n返回代码 {}（模型 claude-haiku-5-5）：{}".format(status, words))
+    assert incidents[0]["text"].en.endswith("\nCode {} (model claude-haiku-5-5): {}".format(status, words))
     assert [(r["engine"], r["status"], r["model"], r["error"])
             for r in rows(p.audit, "translation_engine_error")] == [
         ("claude", status, "claude-haiku-5-5", "{}: {}".format(said["type"], said["message"]))]

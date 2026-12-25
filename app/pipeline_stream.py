@@ -245,30 +245,23 @@ class StreamWatchMixin:
                 bucket.per_hour_max(), plan.next_lookup_sec or 0))
 
     def _reconnect_text(self, sess, policy, plan):
-        """重连时状态行那一句。V1 一字不动（「第 N/M 次」）；V2 换成本场累计第几次中断——新规则下
+        """重连时状态行那一句。主行只说断了、几秒后再连；V1 的详情写第几次尝试，V2 写本场累计第几次中断——新规则下
         「第 N/M 次」不再对应「还剩几次就放弃」。到了上限时说的是程序自己的规矩，不是 TikTok 那边的事
         （第八条：不能让人读成「TikTok 限了我们」）。"""
+        soon = L("直播流：已中断，{} 秒后重新连接", "Live stream: Interrupted. Reconnecting in {} sec…")
+        now = L("直播流：已中断，重新连接中", "Live stream: Interrupted. Reconnecting…")
         if policy.name == "v1":
-            return L("直播流中断，{} 秒后自动重连（第 {}/{} 次）…",
-                     "The stream was interrupted. Reconnecting in {} sec (attempt {} of {})…"
-                     ).format(plan.delay, plan.attempt, plan.attempts)
-        k = sess.get("break_no", 0)
-        if plan.mode == "lookup" and not plan.delay:
-            return L("直播流中断，正在重连（本场第 {} 次中断）…",
-                     "The stream was interrupted. Reconnecting now "
-                     "(interruption {} this session)…").format(k)
+            return with_detail(soon.format(plan.delay),
+                               L("第 {}/{} 次尝试。", "Attempt {} of {}.").format(plan.attempt, plan.attempts))
+        count = L("本场第 {} 次中断。", "Interruption {} this session.").format(sess.get("break_no", 0))
         if plan.mode in ("lookup", "reuse"):
-            return L("直播流中断，{} 秒后自动重连（本场第 {} 次中断）…",
-                     "The stream was interrupted. Reconnecting in {} sec (interruption {} this "
-                     "session)…").format(plan.delay, k)
-        wait = self._duration_text(plan.next_lookup_sec or 0)
-        if plan.mode == "reuse_failed_capped":
-            return L("原来的流地址拉不到数据。程序会一直重试，{}后重新查流地址。",
-                     "The current stream URL isn’t returning data. The app keeps retrying and looks "
-                     "up the stream URL again in {}.").format(wait)
-        return L("直播流中断，{} 秒后自动重连（本场第 {} 次中断）。{}后重新查流地址。",
-                 "The stream was interrupted. Reconnecting in {} sec (interruption {} this session). "
-                 "The app looks up the stream URL again in {}.").format(plan.delay, k, wait)
+            return with_detail(soon.format(plan.delay) if plan.delay else now, count)      # 不用等的：马上就连
+        return with_detail(
+            now,
+            L("当前流地址没有返回数据，{}后重新获取。",
+              "The current stream URL isn’t returning data. Looking it up again in {}.").format(
+                self._duration_text(plan.next_lookup_sec or 0)),
+            count)
 
     # ---- 统计循环每一跳 ----
 

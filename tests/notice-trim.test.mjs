@@ -29,7 +29,7 @@ const UPDATE = { version: "9.9.9", can_auto: true, url: "https://example.invalid
 const TEXT = {
   en: {
     timeout: "TikTok’s API didn’t report the stream as live for 30 min. Monitoring stopped. Click Start to start again.",
-    demo: "Demo mode: built-in sample lines simulate live captions (not connected to a real stream)",
+    demo: "Demo mode: Not a real stream",
     connected: "Connected", notConnected: "Not connected",
     updating: "Updating…",
     pass: "All passed",
@@ -38,7 +38,7 @@ const TEXT = {
   },
   zh: {
     timeout: "30 分钟内 TikTok 接口一直没有返回在播状态，监听已停止。可以点「开始翻译」重新开始。",
-    demo: "演示模式：内置台词模拟直播字幕（未连接真实直播）",
+    demo: "演示模式：未连接真实直播",
     connected: "已连接", notConnected: "未连接",
     updating: "更新中…",
     pass: "全部通过",
@@ -62,11 +62,11 @@ for (const lang of ["en", "zh"]) {
   test(lang + "：直播中（detail 为空）横幅收起，演示模式那句未连接真实直播的话照旧", () => {
     const page = runDesktop(lang);
     hello(page, "idle");
-    status(page, "connecting", "Connecting to the stream audio…");
+    status(page, "connecting", "Live stream: Connecting…");
     assert.ok(shown(page.el("status-banner")), "连接中的说明在横幅里");
     status(page, "live", "");                     // 收到首帧音频：后端发空 detail
     assert.ok(!shown(page.el("status-banner")), "直播中不再摆一条「已连接，开始识别」");
-    assert.equal(page.el("status-banner").textContent, "Connecting to the stream audio…", "横幅只是收起，不被改写");
+    assert.equal(page.el("status-banner").textContent, "Live stream: Connecting…", "横幅只是收起，不被改写");
     status(page, "live", W.demo);                 // 演示模式：要提醒这不是真的
     assert.ok(shown(page.el("status-banner")));
     assert.equal(page.el("status-banner").textContent, W.demo);

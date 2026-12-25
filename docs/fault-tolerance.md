@@ -87,8 +87,8 @@ valid for about two weeks, so one capture covers a whole stream. See also
   stops after two connection attempts in a row with no audio; one that stops
   serving data after playing for 30 s or more ends the session instead of
   reconnecting.
-- As soon as the stream drops, the status line says "The stream was
-  interrupted. Reconnecting…" instead of showing Live until the queued audio
+- As soon as the stream drops, the status line says "Live stream:
+  Interrupted. Reconnecting…" instead of showing Live until the queued audio
   has been transcribed. Audio that had already arrived is still transcribed
   and its captions keep appearing; translations still in progress get up to
   5 s more in the background and no longer hold up the reconnect. Measured

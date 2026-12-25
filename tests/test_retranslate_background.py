@@ -281,7 +281,7 @@ def test_a_late_finalizer_does_not_cancel_the_next_sessions_retranslates(pl, tmp
 
 def test_a_cancelled_direct_call_releases_what_it_held(pl, tmp_path):
     """以前页面一断开，server 那边等着的 retranslate() 就被取消：_strong_inflight 和强模型连接漏掉，
-    这一条之后再点只会回「正在重译中」。现在 finally 里放掉，取消也记进审计。"""
+    这一条之后再点只会回「重译中」。现在 finally 里放掉，取消也记进审计。"""
     audit = _session(pl, tmp_path)
 
     async def scenario():
@@ -440,7 +440,7 @@ def test_a_fast_translation_that_lands_during_the_wait_does_not_strand_the_butto
     assert kept["translated"] == "大家好"                  # 快译原样留着，没被失败擦掉
     assert pl._strong_inflight == set()
     notes = _notes(pl, 3)
-    assert len(notes) == 1 and notes[0].endswith("原译文保持不变")
+    assert len(notes) == 1 and notes[0].split("\n")[0] == "重译失败"
 
 
 def test_a_direct_retranslate_call_also_reports_failed_when_the_fast_one_landed(pl):
@@ -485,4 +485,4 @@ def test_without_a_fast_translation_the_failure_still_marks_the_caption_untransl
                if m.get("type") == "caption_update" and m.get("id") == 3
                and m.get("strong_state") == "failed"]
     assert len(updates) == 1 and updates[0]["translated"] is None
-    assert _notes(pl, 3)[0].endswith("这一条仍然没有译文")
+    assert _notes(pl, 3)[0] == "重译失败\n未收到译文。"

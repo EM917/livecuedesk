@@ -364,8 +364,8 @@ test("桌面：弹幕的「重译」按钮和它的说明是界面文字——�
   assert.deepEqual([btn.title, btn.disabled], ["使用更强的模型重新翻译", false]);
   page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
   assert.deepEqual([btn.textContent, btn.disabled], ["重译中", true]);
-  const said = "弹幕重译没有成功：Claude Sonnet 5.5 返回 HTTP 500，原译文保持不变";
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said });
+  const said = "重译失败";
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said + "\nClaude Sonnet 5.5 返回代码 500。" });
   assert.equal(btn.textContent, "重译失败");
   const note = byClass(item, "redo-note");
   assert.deepEqual([note.textContent, kind(note)], [said, null], "说明是界面文字，不是正文");

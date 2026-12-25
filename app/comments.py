@@ -892,7 +892,7 @@ class CommentTranslator:
             raise
         except Exception as exc:
             print("[警告] 弹幕重译出错: {}".format(exc))
-            out, why, code = None, redo.note_unknown(had), "exception"
+            out, why, code = None, redo.note_unknown(), "exception"
         finally:
             self._ledger.finish(cid)
         ms = (time.monotonic() - t0) * 1000.0
@@ -947,7 +947,7 @@ class CommentTranslator:
                 out, discarded = None, True
         if out:
             return out, None, None
-        return (None, redo.failure_text(engine, error_before, translate_call_outcome(), discarded, had),
+        return (None, redo.failure_text(engine, error_before, translate_call_outcome(), discarded),
                 code or "no_output")
 
     async def _redo_say(self, cid, text):

@@ -2,6 +2,7 @@
 // 照 tests/brand.test.mjs / tests/follow.test.mjs 的加载方式。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { loadDesktop, hello, ROOM } from "./desktop-page.mjs";
 
@@ -98,33 +99,33 @@ test("目标就是当前主播：兜底拒绝（正常情况下 armSwitch 不会
 
 test("初始态（还没输入过）：中性文案，禁用", () => {
   assert.deepEqual(switchButtonLabel(initialSwitchState(), "alice"),
-    { text: "确认换主播", disabled: true });
+    { text: "换主播", disabled: true });
 });
 
-test("武装了、目标是别的主播：带双方名字的确认文案，可点", () => {
+test("武装了、目标是别的主播：写确认换到谁，可点", () => {
   const s = { target: "bob", armed: true, armedAt: 1000 };
   assert.deepEqual(switchButtonLabel(s, "alice"),
-    { text: "再点一次：改听 @bob（停止监听 @alice）", disabled: false });
+    { text: "确认换到 @bob", disabled: false });
 });
 
-test("武装了但当前主播未知：确认文案不带停止监听那半句", () => {
+test("武装了但当前主播未知：确认文案一样", () => {
   const s = { target: "bob", armed: true, armedAt: 1000 };
   assert.deepEqual(switchButtonLabel(s, ""),
-    { text: "再点一次：改听 @bob", disabled: false });
+    { text: "确认换到 @bob", disabled: false });
 });
 
 test("目标就是当前主播（不论武装与否）：禁用并说明已经在听谁", () => {
   const unarmed = { target: "alice", armed: false, armedAt: null };
   assert.deepEqual(switchButtonLabel(unarmed, "alice"),
-    { text: "正在监听的就是 @alice", disabled: true });
+    { text: "正在监听 @alice", disabled: true });
   const armed = { target: "alice", armed: true, armedAt: 1000 };   // 防御：不应出现，但也要禁用
   assert.deepEqual(switchButtonLabel(armed, "alice"),
-    { text: "正在监听的就是 @alice", disabled: true });
+    { text: "正在监听 @alice", disabled: true });
 });
 
 test("认不出目标、没有 currentStreamer：中性文案，禁用", () => {
   assert.deepEqual(switchButtonLabel(initialSwitchState(), ""),
-    { text: "确认换主播", disabled: true });
+    { text: "换主播", disabled: true });
 });
 
 // ---- 超时复位之后：按钮回到可点的第一步，点一下重新武装 ----
@@ -200,4 +201,14 @@ test("接线：待机时重连，输入框里已有的地址不被 hello 盖掉�
   page.el("room-input").value = ROOM_B;                                      // 中控在开始面板里敲了新的
   hello(page, { status: { state: "idle", detail: "" }, room_url: ROOM });
   assert.equal(page.el("room-input").value, ROOM_B);
+});
+
+// ---- 确认按钮下面那句 ----
+
+test("按钮下面那句写死在页面里：切换期间没有字幕和报警（安全提醒，不收进详情）", () => {
+  const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+  const hint = html.match(/<p id="switch-hint"[\s\S]*?<\/p>/)[0];
+  assert.ok(hint.includes(">切换期间没有字幕和报警</span>"), hint);
+  assert.ok(hint.includes('data-en="No captions or alerts while switching"'), hint);
+  assert.ok(!/class="[^"]*\bhidden\b/.test(hint), "一直露着");
 });

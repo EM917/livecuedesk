@@ -318,9 +318,9 @@ def test_a_caption_without_a_saved_original_says_so(tmp_path):
     p._recent.clear()
     run(p.retranslate(7))
     text = only_note(p)
-    assert text == "这条字幕没有可重译的原文记录（程序只保留最近 {} 条需要翻译的字幕）".format(RECENT_KEEP)
-    assert en(text) == ("This caption has no saved original to retranslate. The app keeps only "
-                        "the latest {} captions that needed translation.".format(RECENT_KEEP))
+    assert text == "无法重译：原文未保留\n仅保留最近 {} 条字幕的原文。".format(RECENT_KEEP)
+    assert en(text) == ("Can’t retranslate. Original not kept.\n"
+                        "Only the latest {} captions are kept.".format(RECENT_KEEP))
     assert [m.get("strong_state") for m in of(p, "caption_update")] == ["failed"]   # 按钮与手机
 
 
@@ -329,10 +329,10 @@ def test_no_local_model_says_so_where_the_caption_is(monkeypatch, tmp_path):
     monkeypatch.setattr(translator, "create_strong_translator", lambda: None)
     p = retranslate_pipeline(tmp_path, Fast("hymt2", model=HYMT2_SMALL))
     run(p.retranslate(7))
-    assert only_note(p) == "没有可用的本地模型，无法重译（见「记录与系统 > 启动自检」里的「翻译引擎」一项）"
+    assert only_note(p) == "无法重译：无可用的本地模型\n停止监听后，查看「记录与系统 > 启动自检」中的「翻译引擎」。"
     assert en(notes(p)[0]["text"]) == (
-        "No local model is available, so this can’t be retranslated. See the Translation Engine "
-        "row in Records and System > Startup Check.")
+        "Can’t retranslate. No local model.\n"
+        "After you click Stop, see Translation Engine in Records and System > Startup Check.")
     assert not of(p, "notice")                        # 不再是页脚那一行
     assert [m.get("strong_state") for m in of(p, "caption_update")] == ["failed"]
 
@@ -344,15 +344,15 @@ def test_a_claude_engine_without_a_key_does_not_blame_a_missing_local_model(
     run(p.retranslate(7))
     text = only_note(p)
     assert "本地模型" not in text and "Claude" in text
-    assert en(text) == ("Retranslating needs a Claude API key, and none is available. Enter one "
-                        "in Captions > Translation Engine.")
+    assert en(text) == ("Can’t retranslate. No Claude API key.\n"
+                        "Enter one in Captions > Translation Engine.")
 
 
 def test_an_already_retranslated_caption_answers_the_click(tmp_path):
     strong = Strong(result="x")
     p = retranslate_pipeline(tmp_path, Fast("hymt2"), strong=strong, quality=QUALITY_STRONG)
     run(p.retranslate(7))
-    assert en(only_note(p)) == "This caption is already retranslated."
+    assert en(only_note(p)) == "Already retranslated"
     assert strong.calls == 0 and not of(p, "caption_update")      # 不是失败，按钮不变
 
 
@@ -361,7 +361,7 @@ def test_a_caption_already_being_retranslated_answers_the_click(tmp_path):
     p = retranslate_pipeline(tmp_path, Fast("hymt2"), strong=strong, quality=QUALITY_FAST)
     p._strong_inflight.add(7)
     run(p.retranslate(7))
-    assert en(only_note(p)) == "This caption is already being retranslated."
+    assert en(only_note(p)) == "Retranslating…"
     assert strong.calls == 0
 
 
@@ -397,31 +397,27 @@ def failed_retranslate(tmp_path, strong, quality=QUALITY_FAST, trigger="manual",
 
 @pytest.mark.parametrize("flaky,zh,english", [
     (dict(refuse="general_harms"),
-     "重译没有成功：Claude Sonnet 5.5 拒绝翻译这一条（接口返回 refusal），原译文保持不变",
-     "Couldn’t retranslate: Claude Sonnet 5.5 declined to translate this caption (the API "
-     "returned a refusal). The current translation is unchanged."),
+     "重译失败\nClaude Sonnet 5.5 拒绝翻译本条。",
+     "Couldn’t retranslate\nClaude Sonnet 5.5 declined this one."),
     (dict(error=(500, None)),
-     "重译没有成功：Claude Sonnet 5.5 返回 HTTP 500，原译文保持不变",
-     "Couldn’t retranslate: Claude Sonnet 5.5 returned HTTP 500. The current translation is "
-     "unchanged."),
+     "重译失败\nClaude Sonnet 5.5 返回代码 500。",
+     "Couldn’t retranslate\nClaude Sonnet 5.5 returned code 500."),
     # 400/402 带着接口自己的说明：照抄，不解释
     (dict(error=(400, "invalid_request_error: thinking.type.between_tools is not supported.")),
-     "重译没有成功：Claude Sonnet 5.5 返回 HTTP 400（invalid_request_error: "
-     "thinking.type.between_tools is not supported），原译文保持不变",
-     "Couldn’t retranslate: Claude Sonnet 5.5 returned HTTP 400 (invalid_request_error: "
-     "thinking.type.between_tools is not supported). The current translation is unchanged."),
-    # 暂停的只是重译用的连接：写「重译请求」，不写成「请求」让人以为字幕也停了
+     "重译失败\nClaude Sonnet 5.5 返回代码 400（invalid_request_error: "
+     "thinking.type.between_tools is not supported）。",
+     "Couldn’t retranslate\nClaude Sonnet 5.5 returned code 400 (invalid_request_error: "
+     "thinking.type.between_tools is not supported)."),
+    # 暂停的只是重译用的连接：主行写几秒后能再点
     (dict(error=(429, None), cooldown=30.0),
-     "重译没有成功：Claude Sonnet 5.5 返回 HTTP 429，程序暂停重译请求 30 秒，原译文保持不变",
-     "Couldn’t retranslate: Claude Sonnet 5.5 returned HTTP 429. Retranslate requests are "
-     "paused for 30 sec. The current translation is unchanged."),
+     "重译失败，30 秒后可重试\nClaude Sonnet 5.5 返回代码 429。",
+     "Couldn’t retranslate. Try again in 30 sec.\nClaude Sonnet 5.5 returned code 429."),
     (dict(error=(404, None), cooldown=120.0),
-     "重译没有成功：Claude Sonnet 5.5 返回 HTTP 404，程序暂停重译请求 120 秒，原译文保持不变",
-     "Couldn’t retranslate: Claude Sonnet 5.5 returned HTTP 404. Retranslate requests are "
-     "paused for 120 sec. The current translation is unchanged."),
+     "重译失败，120 秒后可重试\nClaude Sonnet 5.5 返回代码 404。",
+     "Couldn’t retranslate. Try again in 120 sec.\nClaude Sonnet 5.5 returned code 404."),
     (dict(),
-     "重译没有成功：没有拿到译文，原译文保持不变",
-     "Couldn’t retranslate: no translation came back. The current translation is unchanged."),
+     "重译失败\n未收到译文。",
+     "Couldn’t retranslate\nNo translation came back."),
 ])
 def test_a_failed_retranslate_reports_what_was_observed(tmp_path, flaky, zh, english):
     p = failed_retranslate(tmp_path, Flaky(**flaky))
@@ -431,11 +427,11 @@ def test_a_failed_retranslate_reports_what_was_observed(tmp_path, flaky, zh, eng
     assert not [m for m in of(p, "caption_update") if m.get("translated")]    # 屏幕上那一版不动
 
 
-def test_a_retranslate_that_fails_on_a_caption_with_no_translation_says_so(tmp_path):
+def test_a_retranslate_that_fails_on_a_caption_with_no_translation_marks_it_failed(tmp_path):
+    """还没有译文的那条重译也没成：说明和别的一样（原文就在说明上面），角标改「翻译失败」。"""
     p = failed_retranslate(tmp_path, Flaky(error=(500, None)), quality=0)
     text = only_note(p)
-    assert text.endswith("这一条仍然没有译文")
-    assert en(text).endswith("This caption still has no translation.")
+    assert text == "重译失败\nClaude Sonnet 5.5 返回代码 500。"
     assert of(p, "caption_update")[-1]["translate_state"] == "failed"
 
 
@@ -444,7 +440,7 @@ def test_a_stale_http_error_is_not_blamed_for_a_failure_that_left_no_new_respons
     strong = Flaky()
     strong.last_error = (503, None)               # 早先某次留下的
     p = failed_retranslate(tmp_path, strong)
-    assert en(only_note(p)).startswith("Couldn’t retranslate: no translation came back.")
+    assert en(only_note(p)) == "Couldn’t retranslate\nNo translation came back."
 
 
 def test_a_discarded_lookalike_is_reported_as_discarded(tmp_path):
@@ -454,17 +450,15 @@ def test_a_discarded_lookalike_is_reported_as_discarded(tmp_path):
     p._for_translation = lambda text: (text, None)
     run(p.retranslate(7))
     text = only_note(p)
-    assert text == "重译没有成功：结果不像译文，已丢弃，原译文保持不变"
-    assert en(text) == ("Couldn’t retranslate: the result didn’t look like a translation, so it "
-                        "was discarded. The current translation is unchanged.")
+    assert text == "重译失败\n返回结果无效，未采用。"
+    assert en(text) == "Couldn’t retranslate\nThe result wasn’t a usable translation."
 
 
 def test_a_local_model_failure_names_the_local_model_not_claude(monkeypatch, tmp_path):
     p = failed_retranslate(tmp_path, Flaky(error=(500, "boom"), model=HYMT2_LARGE),
                            engine=Fast("hymt2", model=HYMT2_SMALL))
     # Ollama 的原话也照抄（和引擎横幅一样）
-    assert en(only_note(p)) == ("Couldn’t retranslate: the local model returned HTTP 500 (boom). "
-                                "The current translation is unchanged.")
+    assert en(only_note(p)) == "Couldn’t retranslate\nThe local model returned code 500 (boom)."
 
 
 @pytest.mark.parametrize("trigger", ["viewer", "banned_term"])
@@ -606,8 +600,7 @@ def test_the_claude_retranslate_note_names_the_model_not_just_claude(tmp_path):
     """同时有三个 Claude 模型在用（字幕、弹幕、重译）：说明里要看得出是哪一个。"""
     p = failed_retranslate(tmp_path, Flaky(error=(404, None), cooldown=120.0))
     text = en(only_note(p))
-    assert "Claude Sonnet 5.5 returned HTTP 404" in text
-    assert "Retranslate requests are paused for 120 sec" in text
+    assert text == "Couldn’t retranslate. Try again in 120 sec.\nClaude Sonnet 5.5 returned code 404."
 
 
 # ---- 报警上下文翻译：Sonnet 拒答要看得见 ----

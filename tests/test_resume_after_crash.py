@@ -190,9 +190,10 @@ def test_the_resumed_banner_says_at_least_and_mentions_alerts_only_when_they_wer
     item = server.config["incidents"][CRASH_RESUMED]
     assert item["level"] == "warn" and "违禁词报警" in item["text"] and "至少 9" in item["text"]
     sec = int(re.search(r"至少 (\d+) 秒", item["text"]).group(1))
-    assert str(item["text"]) == "LiveCueDesk 刚才意外退出，已经接着听了。中间至少 {} 秒没有字幕和违禁词报警。".format(sec)
-    assert item["text"].en == ("LiveCueDesk quit unexpectedly and is monitoring again. At least {} sec of "
-                               "captions and banned-term alerts are missing.").format(sec)
+    assert str(item["text"]) == (
+        "监听：已恢复，至少 {} 秒未监听\n程序曾意外退出。\n中断期间没有字幕和违禁词报警。").format(sec)
+    assert item["text"].en == ("Monitoring: Resumed. At least {} sec not monitored.\nThe app quit unexpectedly.\n"
+                               "No captions or banned-term alerts during the gap.").format(sec)
     assert p._crash_resume is None                                  # 只发一次
     run(p._publish_crash_resumed(True))
     assert len([m for m in server.messages if m.get("id") == CRASH_RESUMED]) == 1
@@ -201,10 +202,10 @@ def test_the_resumed_banner_says_at_least_and_mentions_alerts_only_when_they_wer
     text = server.config["incidents"][CRASH_RESUMED]["text"]
     assert "违禁词" not in text and "没有字幕" in text
     sec = int(re.search(r"至少 (\d+) 秒", text).group(1))
-    assert str(text) == "LiveCueDesk 刚才意外退出，已经接着听了。中间至少 {} 秒没有字幕。".format(sec)
-    assert text.en == (
-        "LiveCueDesk quit unexpectedly and is monitoring again. At least {} sec of captions are "
-        "missing.").format(sec)
+    assert str(text) == (
+        "监听：已恢复，至少 {} 秒未监听\n程序曾意外退出。\n中断期间没有字幕。").format(sec)
+    assert text.en == ("Monitoring: Resumed. At least {} sec not monitored.\nThe app quit unexpectedly.\n"
+                       "No captions during the gap.").format(sec)
     assert _no_notice(server)
 
 

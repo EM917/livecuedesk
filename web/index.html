@@ -1064,8 +1064,8 @@
         <p id="switch-sub" class="switch-sub"></p>
         <div class="switch-row">
           <input id="switch-input" class="field" type="text" spellcheck="false"
-                 placeholder="新主播的直播间地址或 @用户名"
-                 data-en-placeholder="New streamer’s live link or @username">
+                 placeholder="直播间链接或 @用户名"
+                 data-en-placeholder="Live link or @username">
         </div>
         <!-- 最近直播间：同开始面板的数据，但这里点了只填入并武装，绝不直接开始——
              直播中误触一下 chip 不该立刻断流（见 app.js 的两段式确认）。
@@ -1076,17 +1076,17 @@
         </div>
         <div class="switch-row secondary">
           <label data-en="Brand ">本场品牌
-            <select id="switch-brand-select" title="整场只卖这个牌子时选它：加载该品牌的商品词表。混卖别家货时选「不限」。"
-                    data-en-title="If this stream sells only one brand, choose it to load that brand’s product glossary. For mixed brands, choose Any.">
+            <select id="switch-brand-select" title="仅售一个品牌时选择，混合销售选「不限」"
+                    data-en-title="Choose a brand if the stream sells only one. For mixed brands, choose Any.">
               <option value="" data-en="Any (default)">不限（默认）</option>
             </select>
           </label>
         </div>
-        <p class="switch-carry" data-en="Keeps spoken language: ">沿用：主播语言 <span id="switch-source-echo"></span></p>
+        <p class="switch-carry" data-en="Spoken language ">主播语言 <span id="switch-source-echo"></span></p>
         <p id="switch-error" class="switch-error hidden"></p>
-        <button id="switch-confirm" class="btn primary" type="button" disabled data-en="Switch Streamer">确认换主播</button>
-        <p id="switch-hint" class="switch-hint"
-           data-en="No captions from either streamer until the new streamer starts speaking.">切换期间两个主播都没有字幕，直到新主播出现第一句。</p>
+        <button id="switch-confirm" class="btn primary" type="button" disabled data-en="Switch Streamer">换主播</button>
+        <p id="switch-hint" class="switch-hint"><span class="lamp warn" aria-hidden="true"></span> <span
+           data-en="No captions or alerts while switching">切换期间没有字幕和报警</span></p>
       </div>
     </div>
   </div>

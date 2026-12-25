@@ -1647,7 +1647,7 @@ body:not(.home) .copyright.noting #app-version {
   font-size: var(--fs-footnote); color: var(--fail); margin-top: 8px; line-height: 18px;
 }
 /* 确认按钮放不下一行时折行，两种语言都要（spec §11 第 3 条，中文可见修正）：浮层内宽只有
-   388px，中文武装态「再点一次：改听 @B（停止监听 @A）」两个用户名一长就要 400 多 px，
+   388px，武装态「确认换到 @B」用户名一长就放不下（以前那句带两个用户名，要 400 多 px），
    .btn 的 nowrap 让它从按钮右边溢出去。单行时照旧 36px 高、文字居中，看不出变化 */
 #switch-confirm {
   width: 100%; height: auto; min-height: var(--h-large); margin-top: 12px; padding: 8px 12px;

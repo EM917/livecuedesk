@@ -351,13 +351,13 @@ def test_page_layer_note_carries_the_code(monkeypatch, tmp_path):
 
 # ---- 以 browser_only 收场时给中控的话 -------------------------------------
 
-_FIXED_FACTS = ("代码 4003110", "已自动重试 3 次，原因 TikTok 不说明")
-_PASTE = "把直播间链接和浏览器里的 .flv 地址一起粘进来"
+_FIXED_FACTS = ("代码 4003110", "已尝试 3 次，TikTok 未说明原因")
+_PASTE = "将直播间链接和 .flv 地址一起粘贴"
 
 
 def _advice(message):
-    """固定话术之间新接上的那一段。"""
-    return message.split("有时整场都不给。", 1)[1].split("想现在就看", 1)[0]
+    """固定话术之间新接上的那一段：接在代码那句后面、「稍后可重新点」那一行之前。"""
+    return message.split("TikTok 未说明原因。", 1)[1].split("\n稍后可重新点", 1)[0]
 
 
 @pytest.mark.parametrize("login,must_have,must_not_have", [
@@ -402,7 +402,7 @@ def test_browser_only_message_without_observations_is_the_old_text():
 # 固定话术里的三件事实。那几句写在 pipeline.browser_only_message 里（M5a 给它写英文），
 # 中间接上的 advice 是 browser_login 的（本文件管）。中英文都只写这次真看到的，不写「不是 X 问题」
 # （否定句里也不许出现原因标签），也不写程序没做过的对照（CLAUDE.md 第八条；禁用词在 tests/i18n_rules.py 的 EN_LABELS、EN_CAUSAL）
-_FIXED_FACTS_EN = ("code 4003110", "Retried 3 times", "TikTok doesn’t say why")
+_FIXED_FACTS_EN = ("code 4003110", "Tried 3 times", "TikTok doesn’t say why")
 _FDA_PATHS = ["/opt/homebrew/bin/python3.14", "/opt/anaconda3/bin/python3.13"]
 # 句号（或右括号）后面紧跟着下一句的大写字母 = 两句英文粘在了一起（中文句子不用空格，
 # 英文要）。macOS 开头的那句是小写开头，单独列出来
@@ -450,8 +450,7 @@ def _assert_plain_english(text, where):
 def test_browser_only_advice_in_english(monkeypatch, login, must_have):
     """browser_login 这一段自己的英文：没有中文、没有贴标签和猜原因的词、句子之间有空格。
     只有一行时开头带一个空格：它接在 browser_only_message 前一句的句号后面，结尾是句号。带「完全磁盘访问权限」
-    那几步（分了行）时前后都换行、不带空格：4003110 那句要单独成为横幅的第一行，横幅折叠时只露它（专家审查
-    U10）；后面接的「想现在就看」是另一件事，也单独一行（审查第 1 轮）——以前这里钉的是「一律以一个空格开头、
+    那几步（分了行）时前后都换行、不带空格：不和代码那句、权限范围那句接在一起；后面接的「稍后可重新点」是另一件事，也单独一行（审查第 1 轮）——以前这里钉的是「一律以一个空格开头、
     以句号结尾」，那是改之前的拼法。"""
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: list(_FDA_PATHS))
     advice = i18n.render(bl.browser_only_advice(login), "en")
@@ -465,7 +464,7 @@ def test_browser_only_advice_in_english(monkeypatch, login, must_have):
     _assert_plain_english(advice.strip(), login)
     for text in must_have:
         assert text in advice, (text, advice)
-    assert str(bl.browser_only_advice(login)) == _advice(browser_only_message(3, login))
+    assert str(bl.browser_only_advice(login)).rstrip("\n") == _advice(browser_only_message(3, login))
 
 
 def test_browser_only_message_in_english_keeps_the_fixed_facts(monkeypatch):
@@ -486,7 +485,7 @@ class _StubServer:
     def __init__(self):
         self.config, self.messages = {}, []
 
-    async def status(self, state, detail=""):
+    async def status(self, state, detail="", tone=None):
         self.messages.append(detail)
 
     async def broadcast(self, msg):
@@ -1173,17 +1172,19 @@ def test_fda_steps_say_to_remove_and_add_again_and_what_the_permission_covers():
     {"safari": "blocked_by_system", "chrome": "ok"},                 # 2026-10-29：借到了 Chrome，Safari 被拒
 ])
 @pytest.mark.parametrize("lang", ["zh", "en"])
-def test_blocked_message_keeps_the_4003110_sentence_alone_on_the_first_line(monkeypatch, login, lang):
-    """U10：横幅超过 3 行时页面只露第一行（web/app.js renderStatusBanner）。第一行必须正好是「接口不给流地址」
-    那句第八条的说明，一个字都不能被折进去；后面是观察、几步和路径。"""
+def test_blocked_message_keeps_the_main_line_and_the_4003110_sentence_on_lines_of_their_own(
+        monkeypatch, login, lang):
+    """U10：横幅只露第一行（web/app.js renderStatusBanner），第一行正好是「TikTok 未提供流地址」；带 4003110 的
+    那句第八条的说明单独是第二行，后面是观察、几步和路径。"""
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: list(_SPACED))
     lines = i18n.render(browser_only_message(3, login), lang).split("\n")
     lead = i18n.render(browser_only_message(3, None), lang)
-    tail = "想现在就看" if lang == "zh" else " To watch now"
-    assert lead.startswith(lines[0]) and tail in lead[len(lines[0]):], (lines[0], lead)
-    assert "4003110" in lines[0]
+    assert lines[:2] == lead.split("\n")[:2], (lines[:2], lead)
+    assert lines[0] == ("直播流：TikTok 未提供流地址" if lang == "zh"
+                        else "Live stream: TikTok didn’t provide a stream URL")
+    assert "4003110" in lines[1]
     assert len(lines) > 3, lines
-    assert all(line == line.strip() for line in lines[:-1]), lines
+    assert all(line and line == line.strip() for line in lines), lines
     for path in _SPACED:
         assert sum(1 for line in lines if path_line(line, [path])) == 1, (path, lines)
 
@@ -1193,11 +1194,15 @@ def test_blocked_message_keeps_the_4003110_sentence_alone_on_the_first_line(monk
     {"chrome": "ok"}, {"chrome": "keychain_wait"}, {"chrome": "readable"},
     {"chrome": "cannot_decrypt"}, {"chrome": "error:RuntimeError"},
 ])
-def test_messages_without_the_full_disk_access_steps_stay_one_line(login):
-    """没有「完全磁盘访问权限」那几步的变体（没登录、借到登录仍不给、钥匙串……）照旧是一段话：页面上 2–3 行，
-    不折叠，拼法也和改之前一样。"""
+def test_messages_without_the_full_disk_access_steps_keep_the_observation_with_the_code_line(login):
+    """没有「完全磁盘访问权限」那几步的变体（没登录、借到登录仍不给、钥匙串……）：观察和那一步接在代码那句
+    后面，不另起行。所以不管看到什么，都是同样的五行。"""
     message = browser_only_message(3, login)
-    assert "\n" not in str(message) and "\n" not in i18n.render(message, "en")
+    advice = bl.browser_only_advice(login)
+    for lang in ("zh", "en"):
+        lines = i18n.render(message, lang).split("\n")
+        assert len(lines) == 5, lines
+        assert "4003110" in lines[1] and lines[1].endswith(i18n.render(advice, lang)), lines
 
 
 def test_the_paths_on_their_own_lines_are_the_paths_the_status_carries(monkeypatch):
@@ -1216,17 +1221,17 @@ def test_the_paths_on_their_own_lines_are_the_paths_the_status_carries(monkeypat
 # ---- 审查第 1 轮：权限范围那句后面不再接别的事 -------------------------------------------------------------
 
 _LOGIN = {"zh": "在 Safari 或 Chrome 里登录一次 TikTok。", "en": "Sign in to TikTok once in Safari or Chrome."}
-_FLV = {"zh": "想现在就看：", "en": "To watch now,"}
+_LATER = {"zh": "稍后可重新点", "en": "Click Start again later."}
 
 
 @pytest.mark.parametrize("login,after_scope", [
     ({"safari": "blocked_by_system", "chrome": "not_logged_in"}, "login"),   # 专家量的那种
-    ({"chrome": "blocked_by_system", "safari": "blocked_by_system"}, "flv"),
+    ({"chrome": "blocked_by_system", "safari": "blocked_by_system"}, "later"),
     ({"chrome": "blocked_by_system", "safari": "keychain_wait"}, "keychain"),
 ])
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_each_step_after_the_permission_scope_starts_a_line(monkeypatch, login, after_scope, lang):
-    """展开后的 4003110 横幅：权限范围那句单独一行；「在 Chrome 里登录」「钥匙串」和 pipeline 接在最后的「想现在就看」
+    """展开后的 4003110 横幅：权限范围那句单独一行；「在 Chrome 里登录」「钥匙串」和 pipeline 接在最后的「稍后可重新点」
     各自另起一行，不接在权限范围后面（接在后面读起来像是在接着讲权限范围）。自检那一行（steps_text 默认）照旧，
     见 steps_text 的说明。"""
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: list(_SPACED))
@@ -1235,10 +1240,10 @@ def test_each_step_after_the_permission_scope_starts_a_line(monkeypatch, login, 
     at = lines.index(scope)
     nxt = {"login": _LOGIN[lang], "keychain": i18n.render(bl.KEYCHAIN_STEPS, lang)}.get(after_scope)
     if nxt is None:
-        assert lines[at + 1].startswith(_FLV[lang]), lines[at:]
+        assert lines[at + 1].startswith(_LATER[lang]), lines[at:]
     else:
         assert lines[at + 1] == nxt, lines[at:]
-        assert lines[at + 2].startswith(_FLV[lang]) and at + 3 == len(lines), lines[at:]
+        assert lines[at + 2].startswith(_LATER[lang]) and at + 5 == len(lines), lines[at:]
     steps = i18n.render(bl.steps_text(login, lines=True), lang).split("\n")
     assert scope in steps
     assert steps[-1] == (nxt or scope), steps

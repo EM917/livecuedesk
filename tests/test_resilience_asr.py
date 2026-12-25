@@ -44,7 +44,7 @@ class StubServer:
         self.statuses = []
         self.broadcasts = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.statuses.append((state, detail))
 
     async def broadcast(self, msg):
@@ -1244,7 +1244,7 @@ def test_a_mid_live_list_edit_is_announced_once_per_change(monkeypatch, tmp_path
         return path
 
     path = run(scenario())
-    notices = [m for m in server.of("notice") if "违禁词表已修改" in m.get("text", "")]
+    notices = [m for m in server.of("notice") if "违禁词表：已修改" in m.get("text", "")]
     assert len(notices) == 2
     changed = rows(path, "terms_changed")
     assert len(changed) == 2 and changed[0]["hash"] != changed[1]["hash"]

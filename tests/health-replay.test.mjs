@@ -143,6 +143,26 @@ test("健康提示有详情时收在「详情」后面；数字变了展开着�
   assert.ok(rest().cls.includes("hidden"), "追上以后再落后，重新收着");
 });
 
+test("换场、停止、重连（那边已经没有这条了）都忘掉展开：再落后是收着的", () => {
+  const degraded = { type: "health", level: "degraded", backlog_sec: 72, text: "语音识别：延迟 72 秒 · 3 段未检测违禁词\n说明一行。" };
+  const ways = {
+    换场: (page) => page.push({ type: "session_break", streamer: "otra_demo", ts: T + 60, session: "s2" }),
+    停止: (page) => { page.push({ type: "status", state: "idle", detail: "" }); page.push({ type: "status", state: "live", detail: "" }); },
+    重连: (page) => hello(page),
+  };
+  for (const [how, go] of Object.entries(ways)) {
+    const page = loadDesktop({ lang: "zh" });
+    hello(page);
+    const rest = () => page.el("health-bar").querySelector(".incident-rest");
+    page.push(degraded);
+    page.el("health-bar").querySelector(".banner-more").click();
+    assert.ok(!rest().cls.includes("hidden"), how + "：先展开");
+    go(page);
+    page.push(degraded);
+    assert.ok(rest().cls.includes("hidden"), how + "：重新收着");
+  }
+});
+
 test("和持续提示主行一字不差：状态行里只留持续提示那一条，右角照旧；那条撤掉了健康提示再出来", () => {
   const page = loadDesktop({ lang: "zh" });
   hello(page);

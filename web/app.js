@@ -3983,6 +3983,7 @@
     if (drawn === guardStatusDrawn) return;
     guardStatusDrawn = drawn;
     guardStatusEl.classList.toggle("hidden", !row);
+    if (!row || !row.detail.length) details.forget("set:guard-status");   // 恢复正常：下次再出状况是收着的
     details.keepFocus(function () {
       guardStatusEl.textContent = "";
       if (!row) return;

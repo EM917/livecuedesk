@@ -2189,7 +2189,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
    一般的行没有圆点（.recap-plain）：位置空着，名称和「意外退出」「商品清单」那几行对得齐 */
 #recap-select { width: 100%; }
 .recap-view { margin-top: 12px; }
-.recap-plain > .ln-head > .lamp { visibility: hidden; }
+.recap-plain > .ln-head > .lamp, .ln-plain > .ln-head > .lamp { visibility: hidden; }
 .recap-row .ln-value { font-variant-numeric: tabular-nums; }
 .recap-foot .ln-name { color: var(--text-2); }
 .recap-product { display: flex; justify-content: space-between; gap: 12px; color: var(--text); }

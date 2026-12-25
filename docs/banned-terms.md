@@ -18,16 +18,20 @@ match**; the choice is remembered for the next session.
 - With the switch off, detection still runs and every match is still written
   to the audit log (tagged `suppressed: "alerts_off"`); nothing pops up and no
   strong-model re-translation is spent.
-- With it on, a match opens a red Possible Banned Terms panel at the top of the
-  window, which stays until you clear it. During a session the top bar shows
-  Alerts on, the window title counts unseen alerts while the window is in the
-  background, the matched sentence is
+- With it on, an exact match adds a red line at the top of the window, which
+  stays until you click Mark as Read. Every match is also listed in the
+  Banned-Term Alerts panel, which keeps the latest 50 until you click Clear
+  Alerts in its ⋯ menu. During a session,
+  Alerts in the top bar is green while there are no alerts, red after an exact
+  match, and yellow after a variant match with no exact one. It is also red if
+  no term in the list is usable. The window title counts unseen alerts while the
+  window is in the background, the matched sentence is
   [re-translated with the strongest model](translation-engines.md#re-translating-with-the-strongest-model),
   and phones on [Phone Viewing](faq.md#phone-viewing) see the alert too.
 - A system notification, without the term and without sound, is sent only if
   `"alert_os_notify": true` is set in `settings.json`.
 - A problem with the list itself — empty, unreadable, or no entry able to
-  match — fails the Banned-Term List row of the Startup Check. That row opens
+  match — fails the Banned-Term List row of the Startup Check. The Startup Check opens
   by itself and a banner stays at the top of the window until it passes.
 
 The list is `banned_terms.txt` in the app folder, one word or phrase per line;

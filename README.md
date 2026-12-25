@@ -38,7 +38,7 @@ This project is not affiliated with TikTok.
 Requires macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The flash-sale module needs more: see [Flash sales](#flash-sales).
 
 1. Download `Source code (zip)` from the [latest release](https://github.com/EM917/livecuedesk/releases/latest) and unzip it.
-2. Install [Python](https://www.python.org/downloads/) 3.10 or newer.
+2. Install [Python](https://www.python.org/downloads/) 3.10 or later.
 3. Install [Ollama](https://ollama.com/download) and open it once. Without Ollama, the app translates through Google, which sends caption text to Google.
 4. Start the app. On macOS, double-click `LiveCueDesk.app`. On Windows, double-click `Start.bat`.
 5. Paste a live link or `@username` and click Start.
@@ -64,7 +64,7 @@ Speech recognition always runs on your computer. Whether caption text leaves you
 | Claude | Anthropic's servers | Anthropic, with viewer comments, Retranslate requests and matching glossary entries | Yes |
 | OpenAI-compatible API | OpenAI's servers, or the server you set in `OPENAI_BASE_URL`, which can be your own | OpenAI, or the server you set | Yes |
 | Google (free) | Google's servers | Google | No |
-| Don't Translate | Nothing runs | Nowhere | No |
+| No translation | Nothing runs | Nowhere | No |
 
 The app tells you when this changes:
 
@@ -100,7 +100,7 @@ The list is `banned_terms.txt` in the app folder. The shipped list is a starting
 
 ## Flash sales
 
-macOS only. Requires Google Chrome and Node.js 22 or newer. Off until you open it.
+macOS only. Requires Google Chrome and Node.js 22 or later. Off until you open it.
 
 The flash-sale module works in a separate Chrome window that you sign in to yourself. When a product's LIVE flash sale has ended, it sets the sale up again with the values on its panel and clicks Start.
 
@@ -110,7 +110,7 @@ What it does:
 
 - Restarts flash sales that have ended, and starts ones marked "ready to start"
 - Clicks OK on the kinds of confirmation pop-up you have approved
-- Publishes giveaways and sets up products with no rounds set (both off by default)
+- Auto-publishes giveaways, and sets rounds automatically for products that have none (both off by default)
 
 What it won't do:
 

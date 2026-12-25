@@ -47,7 +47,7 @@
 
 界面窗口本身是系统自带的浏览器内核渲染的（macOS 上是 WKWebView，Windows 上是
 WebView2），不是随程序打包的独立内核。macOS 上目前用到的 CSS 特性里，要求最高
-的是 `:focus-visible`，需要 **Safari 15.4 / macOS 12.3（Monterey）或更新**——
+的是 `:focus-visible`，需要 **Safari 15.4 / macOS 12.3（Monterey）或更高版本**——
 这是根据代码里实际用到的特性推算的，不是在那个具体系统版本上实测过；苹果历史上
 也给前两个大版本的 macOS 补发过对应的 Safari 点版本，所以部分更旧的系统可能也
 已经够用。低于这个版本时程序仍能正常运行、正常显示字幕，只是个别控件的键盘焦点

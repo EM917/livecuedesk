@@ -34,8 +34,8 @@ only the last four characters are shown so you can tell which key is in place.
 
 **Claude keys that aren't scoped to a workspace.** In the Claude Console a key can be
 created without choosing a workspace. Anthropic then asks for a workspace ID on every
-request, and translation fails with HTTP 400 (`invalid_request_error`, "This API key is
-not scoped to a workspace…"). Either create the key with a workspace selected (for
+request, and translation fails: the app says "API key has no workspace" (code 400,
+`invalid_request_error`, "This API key is not scoped to a workspace…"). Either create the key with a workspace selected (for
 example, Default), or keep the key and enter the workspace ID in the box under the key
 when Claude is selected (or set `ANTHROPIC_WORKSPACE_ID`). The ID starts with `wrkspc_`
 and is listed on the Workspaces page of the Console
@@ -87,7 +87,7 @@ The app is mainly tuned and tested on Spanish streams translated into Chinese; o
 
 Automatic checks whether Ollama on your computer has Hy-MT2 1.8B, then TranslateGemma, and uses Google's free endpoint if it finds neither. It never picks the 7B model.
 
-Speech recognition always runs on your computer. So do Hy-MT2 and TranslateGemma, and Don't Translate sends nothing out. Automatic looks for Hy-MT2 1.8B, then TranslateGemma, in Ollama on your computer. It looks when the app starts, when you pick Automatic again, and after the app itself starts Ollama or finishes downloading a model. If it finds one, captions stay on your computer. If it finds none (not installed, not running, not downloaded yet, only the 7B model installed, or the lookup timed out), it sends caption text to Google, and it does not look again if you start Ollama or download a model yourself while the app is open. To keep captions on your computer, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Captions → Translation Engine yourself: when they fail, the app shows only the original text and does not switch to Google on its own. If you start the app from the command line, `--translator gemma` picks TranslateGemma the same way. (If you pick a local engine whose model is not on this computer yet while Ollama is running, the app keeps using the previous engine until the model has downloaded, then switches. If you pick it during a live stream, the download starts after you stop. If the previous engine is Google, captions still go to Google until the switch.)
+Speech recognition always runs on your computer. So do Hy-MT2 and TranslateGemma, and "No translation" sends nothing out. Automatic looks for Hy-MT2 1.8B, then TranslateGemma, in Ollama on your computer. It looks when the app starts, when you pick Automatic again, and after the app itself starts Ollama or finishes downloading a model. If it finds one, captions stay on your computer. If it finds none (not installed, not running, not downloaded yet, only the 7B model installed, or the lookup timed out), it sends caption text to Google, and it does not look again if you start Ollama or download a model yourself while the app is open. To keep captions on your computer, pick "Local Hy-MT2 1.8B" or "Local Hy-MT2 7B" in Captions → Translation Engine yourself: when they fail, the app shows only the original text and does not switch to Google on its own. If you start the app from the command line, `--translator gemma` picks TranslateGemma the same way. (If you pick a local engine whose model is not on this computer yet while Ollama is running, the app keeps using the previous engine until the model has downloaded, then switches. If you pick it during a live stream, the download starts after you stop. If the previous engine is Google, captions still go to Google until the switch.)
 
 With DeepL, Google or Claude, caption text goes to that provider. With an OpenAI-compatible API it goes to the server you set up, which can be your own. If your DeepL quota runs out, the app switches to a local model, or to Google when there is none, and the Translation Engine row says so. A switch to Google also puts a notice at the top of the window, and it stays there until you choose an engine again. With Claude, viewer comments and Retranslate requests go to Anthropic too; comments are sent as written, with nothing masked. Glossary entries can also go to DeepL or Anthropic; see [Glossaries](#glossaries).
 
@@ -226,7 +226,7 @@ Three ways to invoke it:
   than replacing anything silently
 
 A viewer comment that was translated, or that came back untranslated, has a
-Retranslate button too, in the comment column and the Comment Review drawer on
+Retranslate button too, in the comment column and its Review tab on
 this computer (phones do not have it); a comment already in your language has
 none. It works only when the engine is Claude: it asks Claude Sonnet 5.5 on its
 own connection, with the same instructions the comment translation uses, and the
@@ -238,7 +238,7 @@ minute are accepted, and the app keeps the original text of only the latest 200
 comments; a click it cannot serve gets a short note under that comment, and the
 existing translation (or the original text, for a comment that had none) stays.
 When a retranslation comes back, a note under the comment (and on its row in the
-drawer) says **Retranslated**, or **Retranslated, same result**
+Review tab) says **Retranslated**, or **Retranslated, same result**
 when it matches the translation already shown, for a few seconds. While
 monitoring, each click writes one `comment_redo` record to the session's audit
 log with codes and numbers only: whether a new translation came back and, if

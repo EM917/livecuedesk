@@ -13,7 +13,7 @@ start again; it re-downloads). The checks run again on every start, so a
 resolved issue clears on the next run. A passing row indicates the capability
 was executed, not merely configured.
 
-**The update button reports that something is blocking it.** The message names
+**Update says "Not updated. App files were changed."** Details lists
 the affected files and provides a complete command with your project path and a
 Copy button. On builds older than v0.10.4 the machine cannot repair itself, as
 the fix is delivered by the update that is being blocked. Those builds say to
@@ -161,8 +161,8 @@ arrives, the waits grow (2 s, then 4, 8, 16 and at most 30 s; 60 s after 30
 minutes without audio). Any audio resets them. To keep requests to TikTok low,
 the app looks up the stream URL at most 26 times in any hour, and checks of
 the stream status while waiting for it to resume count toward the same limit;
-past it, the app keeps reconnecting to the same stream URL and the status line
-says when the next lookup is. After 30 minutes without audio it looks up at
+past it, the app keeps reconnecting to the same stream URL and Details in the
+status line says when the next lookup is. After 30 minutes without audio it looks up at
 most once every 15 minutes. While the computer cannot reach TikTok it waits
 without looking anything up, for up to 30 minutes.
 
@@ -171,8 +171,8 @@ only when TikTok reports the stream as ended (status 4, checked again if the
 computer was asleep), when TikTok's API hasn't reported it as live for about
 10 minutes, when TikTok can't be reached for 30 minutes, or when looking up the
 stream URL fails six times in a row. A pasted stream URL stops after two
-connection attempts in a row with no audio. The status line counts the
-interruptions in this session ("interruption 7 this session").
+connection attempts in a row with no audio. Details in the status line counts
+the interruptions in this session ("Interruption 7 this session").
 
 Two notices say how much was heard. "Stream audio: Nothing received for
 N min" appears after 2 minutes without stream audio and goes away with the first
@@ -185,7 +185,7 @@ of it was checked. Details: [Keeping the stream](fault-tolerance.md#keeping-the-
 
 To go back to the previous reconnect rules for one run (look up the stream URL
 on every reconnect, stop after six connection attempts in a row with no audio,
-"attempt N of M" in the status line), start the app with `TLT_RECONNECT_V2=0`.
+"Attempt N of M" in the status line's Details), start the app with `TLT_RECONNECT_V2=0`.
 FLV streams then also go back to ffmpeg's own reconnect. The notices above, the
 limits on how long stopping a stalled stream can take, and the audit records
 stay the same. `TLT_FFMPEG_LEGACY=1` is a separate switch: it brings back the
@@ -345,8 +345,8 @@ same one across restarts when it is free, so a printed QR code keeps working —
 see the next entry.
 
 <a id="phone-viewing"></a>**Can colleagues watch from their phones?** Yes. Click **Phone Viewing**
-(a card on the home page; during a session, the phone icon in the top bar, labelled
-**Phone Viewing** once the window is at least 1,200 px wide) and click **Start Sharing** in the panel that
+(a card on the home page; during a session, **Phone** in the top bar, only an icon
+when the window is narrower than 860 px) and click **Start Sharing** in the panel that
 opens. The first time, macOS may ask to allow incoming network connections, or
 Windows Firewall may ask for access; choose Allow. A phone on the same Wi-Fi as this computer can
 scan the QR code or type in the address shown in the panel, and can only view
@@ -354,40 +354,48 @@ captions and alerts — it cannot control the app in any way (no start/stop,
 engine switch, or settings changes). Each phone page is in that phone's own
 language, with a toggle at the bottom. Up to 12 phones can watch at once.
 Phone Viewing is off every time the app starts; click **Start Sharing** each
-time. While it is on, the top-bar button reads "Phone Viewing · On" (or the
-number of viewers once someone is watching) and the panel keeps a line at the
-top (it cannot be closed; it goes away when you turn sharing off) saying that
-people on the same Wi-Fi may be able to see captions and comments, so turn it
-off when you stream away from home. The key in the link does not change on
-restart. The link carries a key and should be treated like a password: whoever
+time. While it is on, **Phone** in the top bar has a green light, followed in a
+window at least 1,200 px wide by "On", or "N watching" once someone is watching.
+The panel keeps a line at the top, "May be visible on this Wi-Fi. Stop sharing
+when away." (it cannot be closed; it goes away when you stop sharing). The access key in the link does not change on
+restart. The link contains an access key and should be treated like a password: whoever
 has it can see captions and alerts. When a phone opens the link, the page saves
-the key in that phone's browser and then removes it from the address bar;
-reloading or reopening the page on that phone uses the saved key. Whether the
-browser's own history still keeps the address as scanned, key included, has not
+the access key in that phone's browser and then removes it from the address bar;
+reloading or reopening the page on that phone uses the saved access key. Whether the
+browser's own history still keeps the address as scanned, access key included, has not
 been checked. While this computer's local network address and the Phone Viewing
 port stay the same, the QR code keeps working, and scanning it again saves the
-key again. If either one changes, the panel shows a new QR code: scan that one.
-A QR code printed earlier points to the old address, and the key saved on the
-phone belongs to the old address too. When the browser does not keep the key
+access key again. If either one changes, the panel shows a new QR code: scan that one.
+A QR code printed earlier points to the old address, and the access key saved on the
+phone belongs to the old address too. When the browser does not keep the access key
 (the page saves it and reads it back to check), for example with site data
-turned off in the browser's settings, the key stays in the address bar and the
+turned off in the browser's settings, the access key stays in the address bar and the
 page works as before. Clicking **New Link** disconnects every phone currently
-watching; each phone drops the old key and needs the new QR code.
+watching; each phone drops the old access key and needs the new QR code.
 
 Two iPhone cases have not been tried on an actual iPhone. A Home Screen icon added
-after the key left the address bar has no key in its own address. If iOS opens
+after the access key left the address bar has no access key in its own address. If iOS opens
 that icon as a web app, the icon has storage of its own, and scanning again
-saves the key in Safari only, so the icon cannot get it: scan in Safari and
+saves the access key in Safari only, so the icon cannot get it: scan in Safari and
 watch in Safari instead. An icon added while the address still had `#k=` keeps
 working. Separately, Safari may clear a site's saved data when the site has not
-been opened for 7 days; the page then has no key, and scanning the QR code again
+been opened for 7 days; the page then has no access key, and scanning the QR code again
 fixes it.
 
 When a phone can't connect, the
-only thing the app knows is that no connection came in; try, in order:
-confirming the phone is on the same Wi-Fi; typing in another address from the
-panel's list; opening the same link in a browser on this computer to confirm
-the service itself is running. The address is plain `http://` on the LAN, not
+only thing the app knows is that no connection came in; try, in order
+(Details in the panel lists the same five steps):
+
+1. Check that the phone is on the same Wi-Fi as this computer.
+2. Check that your computer allows LiveCueDesk to accept network connections.
+3. If several network addresses are listed, choose another one and scan again.
+4. In WeChat, open the link in a browser from the top-right menu, or scan with
+   the phone’s camera.
+5. If it still doesn’t open, ask the network administrator whether this Wi-Fi
+   allows devices to connect to each other.
+
+You can also open the same link in a browser on this computer to confirm the
+service itself is running. The address is plain `http://` on the LAN, not
 a secure context, so there are no system notifications and no screen
 wake-lock, and the alert sound may stop once the page is backgrounded or the
 phone is locked. v1 only works within the same local network — not across
@@ -406,8 +414,8 @@ the operator's alert panel and the audit log are unaffected, and nothing is
 sent to the server.
 
 <a id="floating-window"></a>**Can I keep the captions on top of other apps?** Yes, in the app's own
-window. While a stream is running, click **Floating Window** in the top bar
-(an icon until the window is at least 1,400 px wide). A small dark window opens
+window. While a stream is running, click **Float** in the top bar
+(only an icon when the window is narrower than 860 px). A small dark window opens
 and stays above other apps. On macOS it also
 stays on top when another app (a browser, say) is full screen, and clicking it
 does not bring LiveCueDesk to the front, except for its **Show Main Window** button. It shows the
@@ -424,7 +432,7 @@ its close button, when you click **Stop**, or when you close the main window.
 When the stream ends or monitoring stops with an error, it stays open and says
 **Stream ended** or **Monitoring stopped** (see the main window for details),
 with one button, **Show Main Window**, which brings the main window to the
-front; on a Mac, if the app is not the active app, its Dock icon also bounces once. The **Floating Window** button exists only when the app runs in its own window, so it is not there
+front; on a Mac, if the app is not the active app, its Dock icon also bounces once. The **Float** button exists only when the app runs in its own window, so it is not there
 with `--browser`. (A browser tab opened on the address of a running app window does show
 it, and clicking it opens the window in the app.)
 
@@ -455,7 +463,7 @@ see [Product List](goods-list.md#what-is-sent-and-to-whom).
 
 The page keeps the most recent 300 captions and 100 comments, and the app
 replays the same ones after a reload or reconnection. **Clear** above the captions
-(the Previous Session heading on the home page) and **Clear Comments** in the comment column remove them from the
+(the Previous Session heading on the home page) and **Clear Comments** in the ⋯ menu next to Comments remove them from the
 app as well, so a cleared caption or comment does not come back after a reload;
 the transcript and the audit log are not touched. Each takes two clicks: the
 first turns the button into **Clear?**, and a second click within 6 seconds
@@ -492,7 +500,7 @@ macOS, launching that way now also copies them to
 that path, or look under **Log Reports** in the Console app). Each line carries a
 time and a process ID, and every launch starts with a line naming the version and
 the app folder. Before anything is written, API keys (and the Claude workspace
-ID), cookies, the Phone Viewing link’s key and Flash Sale’s control key
+ID), cookies, the Phone Viewing link’s access key and Flash Sale’s control key
 are removed, and web addresses keep only their path (everything after `?` or `#`
 is dropped); removed parts read `<已抹去>` (the log, like the terminal, is always
 in Chinese). At 5 MB the file is renamed `run.log.1`, and at most 3 older files
@@ -526,7 +534,7 @@ frequently block these.
 
 *The entries below moved from the README when it was shortened: from "When something goes wrong", "Privacy", "Limits", "Screenshots" and "Credits and license". The text is unchanged except for relative links.*
 
-<a id="update-now"></a>**Update does not start or finish.** The message says what went wrong. In most cases, opening Details shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If the message says the update replaces flash-sale files while the flash-sale module is running, quit the dedicated Chrome with ⌘Q, wait a few seconds, then click Update again.
+<a id="update-now"></a>**Update does not start or finish.** The message says what went wrong. In most cases, opening Details shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If it says "Not updated. Flash Sale Helper is running.", quit the dedicated Chrome with ⌘Q, wait about 15 seconds, then click Update again.
 
 **The Comments panel is empty or shows the original text without a translation.** Check these:
 
@@ -553,7 +561,7 @@ The flash-sale module works only in its own Chrome window, on your seller accoun
 
 - On a computer without Apple Silicon or an NVIDIA GPU, recognition can fall behind. Audio more than 60 seconds behind is dropped, oldest first, and the window shows how much.
 - Phone Viewing needs the phone to be on the same network. It uses plain http, so phones get no system notifications, and sound may stop when a phone locks.
-- Select and copy text from the window, or export a whole session from Records and System → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear above the captions and Clear Comments in the comment column remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
+- Select and copy text from the window, or export a whole session from Records and System → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear above the captions and Clear Comments in the ⋯ menu next to Comments remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
 - The terminal, the logs and the audit log are always in Chinese, whatever the interface language.
 - The flash-sale module runs on macOS only and with one dedicated Chrome sign-in. It depends on the LIVE Manager page as it looks now; when TikTok changes that page, it may stop finding buttons until it is updated.
 - Platform rules may not allow automated actions. Check them yourself before you use the flash-sale module; you use it at your own risk. Follow local laws, and do not rebroadcast or redistribute other people's content.

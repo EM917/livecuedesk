@@ -1090,7 +1090,7 @@
 
   function startStream() {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setStatus({ state: "offline", tone: "attn",
+      setStatus({ state: "offline", tone: offlineGone() ? "fail" : "attn",   // 断开超过 20 秒：横幅保持红
                   detail: L("程序未连接，无法开始", "App not connected. Can’t start.") });
       return;
     }

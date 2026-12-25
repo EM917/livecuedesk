@@ -38,3 +38,20 @@ for (const lang of ["zh", "en"]) {
     assert.equal(more().getAttribute("aria-expanded"), "false");
   });
 }
+
+for (const lang of ["zh", "en"]) {
+  test("断开时在输入框按回车：20 秒内黄，超过 20 秒保持红（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page, { status: { state: "idle", detail: "" } });
+    const enter = () => page.el("room-input").listeners.keydown.forEach((cb) => cb({ key: "Enter" }));
+    const tone = () => ["attn", "fail"].filter((t) => page.el("status-banner").cls.includes("tone-" + t));
+    page.el("room-input").value = "https://www.tiktok.com/@luna_demo/live";
+    page.closeSocket();
+    enter();
+    assert.equal(page.el("status-banner").textContent, lang === "zh" ? "程序未连接，无法开始" : "App not connected. Can’t start.");
+    assert.deepEqual(tone(), ["attn"]);
+    page.advance(21000);
+    enter();
+    assert.deepEqual(tone(), ["fail"]);
+  });
+}

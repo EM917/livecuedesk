@@ -517,9 +517,9 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.has-label .cond-first.cond-head { padding-right: 120px; }
 .conditions.has-label .cond-first .incident-close { right: 116px; }
 .conditions.has-label .cond-first.cond-head.dismissible { padding-right: 144px; }   /* × 占到离右边 138px 处，字不压到它下面；展开时一样 */
-/* 展开时（设计第 8、12 条）：每一行的字一直用到「另有 N 条」那一列的左边为止（那一列约 86px 宽，贴右边 8px），不再在约 85% 宽处折行；
+/* 展开时（设计第 8、12 条）：每一行的字一直用到「另有 N 条」那一列的左边为止（那一列约 86px 宽，条数到两位数约 94px，贴右边 8px，所以让出 104px），不再在约 85% 宽处折行；
    第一行带 × 时 × 在「另有 N 条」左边，别的行的 × 和它的右边对齐（× 的图标右端和它的箭头右端同在离右边 16px 处） */
-.conditions.open .cond.cond-head { padding-right: 100px; }
+.conditions.open .cond.cond-head { padding-right: 104px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
 /* 只有一条、它带着收起的详情（「详情」「授权」）时：右边那个箭头不画，那一条里已经有自己的开关；

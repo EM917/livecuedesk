@@ -765,7 +765,7 @@ test("紧跟着标题行：开始、继续、打开在「闪购助手」那一�
       + '"[^>]*>[^<]*</span> <button id="' + id + '-more" class="dtl-btn hidden" type="button" aria-expanded="false" aria-controls="' + id
       + '-detail" aria-label="详情" data-en-aria-label="Details"></button> </div> <div id="' + id + '-detail" class="dtl-body hidden"></div>$'));
   }
-  assert.match(html, /<script src="\/static\/flash\.js\?v=14"><\/script>\n {2}<script src="\/static\/recap\.js\?v=6"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=2"><\/script>\n {2}<script src="\/static\/app\.js\?v=128"><\/script>/);
+  assert.match(html, /<script src="\/static\/flash\.js\?v=14"><\/script>\n {2}<script src="\/static\/recap\.js\?v=6"><\/script>\n {2}<script src="\/static\/conditions\.js\?v=3"><\/script>\n {2}<script src="\/static\/app\.js\?v=128"><\/script>/);
 });
 
 test("样式：那一排放不下就折行（不横向撑出浮层），焦点环只给键盘；卡片序号不跟标题一起缩", () => {

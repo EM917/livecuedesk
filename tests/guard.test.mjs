@@ -18,6 +18,7 @@ import { ALL_CATS, AMBER_CODES, RV_CODES, STATUS_CODES, STATE, UID_A, UID_B, com
 
 const require = createRequire(import.meta.url);
 const G = require("../web/guard.js");
+const { createDetails } = require("../web/detail.js");
 
 // 与 tests/i18n_rules.py 的 ZH_LABELS / ZH_CAUSAL 相同（第八条家族的中文臂，guard.js 整个文件在家族里）
 const ZH_LABELS = /年龄|限流|封禁|封号|私密|观看限制|地区|风控|被挡|被墙|拦截|繁忙/;
@@ -125,6 +126,8 @@ test("状态词和详情（卡片展开区有行名的那一行用）：每个�
     assert.deepEqual(G.guardStateDetail(st), detail, status);
     for (const t of [word, ...detail]) assert.ok(!ZH_LABELS.test(t) && !ZH_CAUSAL.test(t), status + "：" + t);
   }
+  // 没有 lag_sec、只有 trip.sec 时，秒数从 trip.sec 取
+  assert.deepEqual(G.guardStateDetail({ status: "paused", trip: { sec: 7 } }), ["语音识别延迟 7 秒。当前仅使用规则。"]);
   // 认不出的状态：按开关写，不留空
   assert.equal(G.guardStateText({ status: "zzz", enabled: true }), "仅规则");
   assert.equal(G.guardStateText({ status: "zzz", enabled: false }), "已关闭");
@@ -379,7 +382,7 @@ test("抽屉：多账号同句的事件数残缺时一行里没有「0 个账号
     const box = doc.createElement("div");
     const ev = event(Object.assign({ id: "b2", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade",
                                      accounts: [{ user: "Cuenta 1" }], window_sec: undefined, n: undefined }, part));
-    G.guardRenderEvents(doc, box, { b2: ev }, { marked: {} });
+    G.guardRenderEvents(doc, box, { b2: ev }, { marked: {}, details: createDetails(doc) });
     const row = box.querySelector(".guard-ev-row");
     assert.equal(row.querySelector(".gev-note"), null, JSON.stringify(part));
     assert.equal(row.querySelector(".guard-pill").textContent, "多账号同一句");
@@ -655,16 +658,28 @@ test("抽屉：多账号同句的事件折叠成一行，展开后列前 20 个�
   for (let i = 0; i < 25; i++) accounts.push({ user: "Cuenta " + i, uid: "70" + i });
   const ev = event({ id: "b1", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade", n: 25, window_sec: 20,
                      accounts, sample: { cid: "c9", user: "Cuenta 24", text: "quiero uno ya mismo luna", uid: "7024" } });
-  G.guardRenderEvents(doc, box, { b1: ev }, { marked: {} });
+  const details = createDetails(doc);
+  const draw = (events) => G.guardRenderEvents(doc, box, events, { marked: {}, details });
+  draw({ b1: ev });
   const row = box.querySelector(".guard-ev-row");
   assert.equal(row.querySelector(".gev-note").textContent, "25 个账号，20 秒内同一句");
   const names = row.querySelectorAll("li").filter((li) => !li.cls.includes("gev-more"));
   assert.equal(names.length, 20);
   assert.equal(names[0].getAttribute("translate"), "no");
   assert.equal(row.querySelector(".gev-more").textContent, "另 5 个");
-  assert.equal(row.querySelector("summary").textContent, "查看账号");
-  assert.deepEqual(row.querySelectorAll(".btn").map((b) => b.textContent), ["定位", "忽略"]);
+  const more = () => box.querySelector(".dtl-btn"), folded = () => box.querySelector(".gev-account-list").cls.includes("hidden");
+  assert.equal(more().textContent, "查看账号");
+  assert.deepEqual(row.querySelectorAll(".btn").map((b) => b.textContent), ["查看账号", "定位", "忽略"]);
   assert.equal(row.querySelector(".guard-pill").textContent, "多账号同一句");
+  // 默认收着；点开后字不变，整块重画还开着；这件事不在列表里了就忘掉
+  assert.deepEqual([folded(), more().getAttribute("aria-expanded")], [true, "false"]);
+  more().click();
+  assert.deepEqual([folded(), more().getAttribute("aria-expanded"), more().textContent], [false, "true", "查看账号"]);
+  draw({ b1: ev });
+  assert.deepEqual([folded(), more().getAttribute("aria-expanded")], [false, "true"], "重画后还开着");
+  draw({});
+  draw({ b1: ev });
+  assert.deepEqual([folded(), more().getAttribute("aria-expanded")], [true, "false"], "撤掉再出现是收着的");
 });
 
 test("抽屉：没有事件写一句空话；认不出的类别不抛", () => {

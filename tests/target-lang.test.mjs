@@ -19,7 +19,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-import { FakeEl, hello as helloLive, loadDesktop, web } from "./desktop-page.mjs";
+import { FakeEl, hello as helloLive, LANG_NOT_SAVED, langNotSavedBanner, loadDesktop, web } from "./desktop-page.mjs";
 
 const require = createRequire(import.meta.url);
 const { TARGET_LANGS, targetLangExtra, captionsLangHint } = require("../web/live-ui.js");
@@ -346,5 +346,6 @@ for (const lang of ["zh", "en"]) {
     p.el("target-hint-switch").click();
     assert.deepEqual(uiLangSent(p), []);
     assert.equal(p.el("status-dot").className, "dot offline");
+    assert.deepEqual(langNotSavedBanner(p), LANG_NOT_SAVED[lang]);
   });
 }

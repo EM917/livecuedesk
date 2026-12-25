@@ -18,7 +18,7 @@ comment_guard/
     cues.txt             负面线索（只决定送不送模型）
     thresholds.txt       阈值（数字以这个文件为准）
     prompt-v1.txt        模型复核的提示词（英文数据；改了升版本号，哈希写进审计）
-  local/                 gitignored，用户自己编辑；目录不存在也行，程序不主动生成（「弹幕留意」里点「打开规则文件夹」才建）
+  local/                 gitignored，用户自己编辑；目录不存在也行，程序不主动生成（「弹幕留意」里「规则」那一行点「打开」才建）
   marked/<主播小写>.json  gitignored：关注名单
   bench/                 gitignored：本地模型实测记录（本地模型没有排期）
   retained/              gitignored：可选留存（后续 PR）

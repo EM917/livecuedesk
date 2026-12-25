@@ -2080,7 +2080,6 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 /* 同上：留意页里红级那条的模型意见行也不用红字 */
 .gev-redo-note { margin-top: 2px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); }
 .gev-accounts { margin-top: 2px; font-size: var(--fs-footnote); color: var(--label-2); }
-.gev-accounts summary { cursor: pointer; }
 .gev-account-list { margin: 2px 0 0 16px; }
 .gev-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .guard-mk-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 0; border-top: 0.5px solid var(--separator); }

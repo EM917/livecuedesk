@@ -7,7 +7,7 @@
 // 页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs），中文、英文两种界面各跑一遍（和语言无关的只跑一遍）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { web } from "./desktop-page.mjs";
+import { LANG_NOT_SAVED, langNotSavedBanner, web } from "./desktop-page.mjs";
 import {
   DISK, homePage, loadDesktop, ROOM, T, calm, flashIdle, GUARD_STATE, GUARD_UID, GUARD_ENTRY, SELFCHECK, HEAD, AREA,
   open, expanded, press, sentOf, shown, assertShown, hiddenNow, chain, staticParentOf,
@@ -822,6 +822,7 @@ row(63, "#ui-lang-select 界面语言下拉：发 set_ui_lang；发不出去退�
   change(off, "ui-lang-select", other);
   assert.equal(sentOf(off, "set_ui_lang").length, 0, "断开着：发不出去");
   assert.equal(off.el("ui-lang-select").value, "system", "下拉退回上一个值");
+  assert.deepEqual(langNotSavedBanner(off), LANG_NOT_SAVED[lang]);
 });
 
 // =====================================================================================================================

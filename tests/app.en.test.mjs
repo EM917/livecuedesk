@@ -1125,6 +1125,23 @@ test("英文页：收起的弹幕格标题行上只显示未读红条的事件�
   assert.deepEqual(leftoverChinese(page), []);
 });
 
+test("英文页：抽屉——多账号同句的账号名单点了才展开，来了别的事件整块重画后还开着", () => {
+  const page = runDesktop();
+  helloGuard(page);
+  page.push({ type: "guard_event", ev: guardEvent({ id: "b1", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade",
+    n: 2, window_sec: 20, ts: T + 5, accounts: [{ user: "Ana" }, { user: "Pedro" }] }) });
+  openReview(page);
+  const more = () => page.el("guard-events").querySelector(".dtl-btn");
+  const list = () => page.el("guard-events").querySelector(".gev-account-list");
+  assert.deepEqual([more().textContent, more().getAttribute("aria-expanded"), list().cls.includes("hidden")], ["View accounts", "false", true]);
+  more().click();
+  assert.deepEqual([more().textContent, more().getAttribute("aria-expanded"), list().cls.includes("hidden")], ["View accounts", "true", false]);
+  const before = more();
+  page.push({ type: "guard_event", ev: guardEvent({ id: "g2", ts: T + 6 }) });
+  assert.notEqual(more(), before, "确实重画过");
+  assert.deepEqual([more().getAttribute("aria-expanded"), list().cls.includes("hidden")], ["true", false]);
+});
+
 test("英文页：抽屉——点「留意」展开，两个页签，忽略 / 加入 / 定位 / 重新启用都发对的消息", () => {
   const page = runDesktop();
   helloGuard(page);

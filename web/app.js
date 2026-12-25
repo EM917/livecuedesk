@@ -3615,7 +3615,7 @@
       onMark: function (who, on) { send(guardMarkMessage(who, on)); },
       onUnmark: function (key) { send({ type: "guard_mark", key: key, on: false }); },
       onLocate: guardLocate, onDismiss: guardDismiss, translationOf: guardTranslationOf,
-      redoOf: commentRedoView, onRedo: sendCommentRedo
+      redoOf: commentRedoView, onRedo: sendCommentRedo, details: details
     };
   }
 

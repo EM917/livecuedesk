@@ -14,6 +14,7 @@ import { loadDesktop, hello as helloDesktop, T } from "./desktop-page.mjs";
 
 const require = createRequire(import.meta.url);
 const G = require("../web/guard.js");
+const { createDetails } = require("../web/detail.js");
 
 const EN_LABELS = /\b(age|aged|age[- ]restrict\w*|rate[- ]?limit\w*|throttl\w*|ban(s|ned)?\b(?![- ]terms?)|block(ed|ing|s)?|restrict\w*)\b/i;
 const EN_CAUSAL = /\b(because|due to|caused by|the reason|probably|likely|must be|seems to|private|regions?|regional|maybe|perhaps|(?:not|isn[’']t) an? [\w -]*(?:problem|issue))\b/i;
@@ -158,6 +159,8 @@ test("状态词和详情：每个代码的英文逐字对", () => {
     assert.deepEqual(G.guardStateDetail(st), detail, status);
     detail.forEach(english);
   }
+  // 没有 lag_sec、只有 trip.sec 时，秒数从 trip.sec 取
+  assert.deepEqual(G.guardStateDetail({ status: "paused", trip: { sec: 7 } }), ["Speech recognition is 7 sec behind. Using rules only."]);
   assert.equal(G.guardStateText({ status: "zzz", enabled: true }), "Rules only");
   assert.equal(G.guardStateText({ status: "zzz", enabled: false }), "Off");
   assert.equal(G.guardStateRow({ status: "env_off" }).name, "Comment Review");
@@ -339,9 +342,9 @@ test("抽屉：按钮 Show in Comments / Mark / Unmark / Dismiss，空态一句�
   const accounts = [];
   for (let i = 0; i < 22; i++) accounts.push({ user: "Cuenta " + i });
   G.guardRenderEvents(doc, box, { b1: event({ id: "b1", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade",
-    n: 22, window_sec: 20, accounts, sample: { cid: "c9", user: "Cuenta 21", text: "quiero uno" } }) }, { marked: {} });
+    n: 22, window_sec: 20, accounts, sample: { cid: "c9", user: "Cuenta 21", text: "quiero uno" } }) }, { marked: {}, details: createDetails(doc) });
   assert.equal(box.querySelector(".gev-note").textContent, "Same comment from 22 accounts in 20 seconds");
-  assert.equal(box.querySelector("summary").textContent, "View accounts");
+  assert.equal(box.querySelector(".dtl-btn").textContent, "View accounts");
   assert.equal(box.querySelector(".gev-more").textContent, "2 more");
   for (const t of uiTexts(box)) english(t);
 });

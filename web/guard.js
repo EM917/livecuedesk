@@ -578,11 +578,13 @@ function guardEventRow(ev, marked, index, translation) {
 }
 
 /* 画抽屉的「最近」页签。ctx：{ marked, index, translationOf(cid), redoOf(cid), onLocate(ev), onRedo(cid),
- * onMark(who, on), onDismiss(ev) }。redoOf 返回「重译」按钮的样子（{ text, title, disabled, note }），没有可重译的返回 null。
+ * onMark(who, on), onDismiss(ev), details }。details 是全窗口那一份详情层（web/detail.js，多账号那一行用）。redoOf 返回「重译」按钮的样子（{ text, title, disabled, note }），没有可重译的返回 null。
  * 最多 GUARD_EVENTS_MAX 条，新的在上；多账号同句的事件折叠成一行，展开后列出前 20 个账号和样例句 */
 function guardRenderEvents(doc, box, events, ctx) {
   while (box.firstChild) box.removeChild(box.firstChild);
   var list = guardEventList(events).slice(0, GUARD_EVENTS_MAX);
+  // 已经不在列表里的事件：忘掉它展开着
+  if (ctx && ctx.details) ctx.details.forget("guard:acc:", list.map(function (ev) { return "guard:acc:" + ev.id; }));
   if (!list.length) {
     box.appendChild(guardEl(doc, "div", "guard-empty", L("暂无需要留意的弹幕", "No comments to review")));
     return 0;
@@ -616,13 +618,13 @@ function guardRenderEvents(doc, box, events, ctx) {
       el.appendChild(said);
     }
     if (row.kind === "brigade" && row.accounts.length) {
-      var det = guardEl(doc, "details", "gev-accounts");
-      det.appendChild(guardEl(doc, "summary", "", L("查看账号", "View accounts")));
+      var det = guardEl(doc, "div", "gev-accounts");
       var ul = guardEl(doc, "ul", "gev-account-list");
       row.accounts.forEach(function (name) { if (name) ul.appendChild(guardName(guardEl(doc, "li", "", name))); });
       if (row.moreAccounts) {
         ul.appendChild(guardEl(doc, "li", "gev-more", L("另 " + row.moreAccounts + " 个", row.moreAccounts + " more")));
       }
+      det.appendChild(ctx.details.attach({ key: "guard:acc:" + row.id, word: L("查看账号", "View accounts"), body: ul }));
       det.appendChild(ul);
       el.appendChild(det);
     }

@@ -124,6 +124,7 @@ def test_the_check_knows_the_cjk_bracket_trap(sample, bad):
 # ---- 旧路径不许回来：首页没有「设置」分组了（界面和后端的字另有一条，见 tests/test_ui_wording.py） ----------------
 # README、docs、维护者说明里指路到「设置 → …」「Settings → …」「在设置里」「设置分组」都是旧首页的写法。
 # 写法要窄，只拦指路的搭配；放过的（都是别的东西，不是首页那个分组）：
+#   · 闪购面板的状态「设置中 · 剩余 N」（正在设置轮次；和 tests/test_ui_wording.py 同一条例外）
 #   · 系统设置 / System Settings（macOS 自己的，含「系统设置 → 隐私与安全性」「System Settings → Privacy & Security」）
 #   · settings.json、「设置键」「设置文件」「设置里留下的 ui_lang」这类配置词（后面不跟箭头，本来就不命中；
 #     「设置里」单独不拦，只拦「在设置里」「设置里「X」」这种指路）
@@ -133,7 +134,7 @@ _OLD_PATH_DOCS = re.compile(
     r"|「设置」分组|「设置」里|设置分组|设置行|在设置里|设置里「|设置的「"
     r"|\bin Settings\b|\bunder Settings\b|\bUnder Settings\b|Settings (?:group|row|list|section)\b"
     r"|Settings (?:is|are) hidden"
-    r"|(?<!系统)到设置里|(?<!系统)设置中|(?<!系统)设置页|打开设置(?!窗口)"      # 「到设置里」「设置中」「设置页」「打开设置」（「打开设置窗口」是闪购助手说的 TikTok 页面窗口，放过）
+    r"|(?<!系统)到设置里|(?<!系统)设置中(?! · 剩余 )|(?<!系统)设置页|打开设置(?!窗口)"      # 「到设置里」「设置中」「设置页」「打开设置」（「打开设置窗口」是闪购助手说的 TikTok 页面窗口，放过）
     r"|(?<!System )Settings (?:page|tab|menu|panel)\b|(?<!System )Settings ?-{1,2}>")      # Settings page / tab / menu / panel、Settings ->
 
 
@@ -168,6 +169,6 @@ def test_the_old_path_pattern_in_docs_catches_the_old_wording(hit):
                                 "在「记录与系统 → 启动自检」里", "Records and System → Storage", "「字幕 → 翻译引擎」",
                                 "在「续开设置」里设截止时间", "in Comment Review",
                                 "设置里留下的 ui_lang", "设置里存着的目标语言是 en", "settings.json 里的 ui_lang", "点 ⚡ 打开设置窗口看过",
-                                "System Settings page", "「系统设置」页", "系统设置中允许", "Settings (the macOS app) opens"])
+                                "System Settings page", "「系统设置」页", "系统设置中允许", "设置中 · 剩余 3", "Settings (the macOS app) opens"])
 def test_the_old_path_pattern_in_docs_lets_system_and_config_words_through(ok):
     assert not _OLD_PATH_DOCS.search(ok), ok

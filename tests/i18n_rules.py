@@ -256,8 +256,6 @@ EN_WORD_EXCEPTIONS = {}
 SAME_ZH_DIFFERENT_EN = {
     "直播间链接或 @用户名": "首页输入框上方的标题读作 Live Link or @username（Title Case，是标题）；换主播面板输入框里的占位字读作 "
                             "Live link or @username（句首大写）",
-    "已关闭": "状态词读作 Off；自检「观众弹幕留意」那一行的整句读作 Turned off（审计和终端记的是它，不跟着界面换）",
-    "关闭": "状态读作 Off（设置行摘要、同看开关），窗口按钮读作 Close（关窗确认框）",
     "浮窗": "全称读作 Floating Window；状态条上那颗小格的简称读作 Float（只此一处，tests/float-button.test.mjs 钉着）。"
             "中文的简称和全称本来就是同一个词",
     "闪购": "全称读作 Flash Sale；状态条上那颗小格的简称读作 Flash（只此一处，tests/flash-button.test.mjs 钉着）。"

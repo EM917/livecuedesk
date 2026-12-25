@@ -21,7 +21,8 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 上一场	previous session	last stream	标签只写 Previous
 换主播	Switch Streamer	Change Streamer | Switch Room	Switch 更像改听另一个人，而且短
 最近的直播间	Recent Streams	Recent Rooms	room 是中文直译
-待机	Ready	Idle | Standby	Idle 是工程师用词；首页胶囊用 Ready
+待机	Ready	Idle	Idle 是工程师用词；首页胶囊用 Ready
+待命	Standby		只用在闪购面板：这一页不点击
 连接中	Connecting…		进行中的状态用单字符省略号 …
 直播中	Live	Streaming | On Air	首页状态胶囊的用词
 直播已结束	Stream ended	Finished	说 TikTok 那边的直播结束，不等于一场结束
@@ -37,7 +38,7 @@ N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
 已连接 · 仅规则	Connected · Rules only		弹幕那一格展开时的标题行
 已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
 N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
-评论流状态 · N 条新弹幕	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
+弹幕连接状态 · N 条新弹幕	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
 N 人观看	{n} watching		状态条手机小格；没人看写 On，关着写 Off
 进行中 N	{n} ongoing		状态条闪购小格上的字
 已停止 N	{n} stopped		同上，闪购小格的另一半
@@ -121,6 +122,7 @@ N 项异常	{n} issues		单数写 1 issue；没配词表也算，所以不写不
 本地模型	local model	offline model	跑在本机上的翻译模型
 免费额度	free quota	free tier	DeepL 等引擎的免费用量
 密钥	API key		填给翻译引擎的钥匙；不叫 token
+密钥未被接受	API key not accepted		填的密钥被服务方拒绝时的状态
 工作区	workspace		Anthropic 自己的叫法；密钥可带工作区 ID
 token	tokens		接口的计量单位，中文也写 token；计数用复数
 字幕	captions	subtitles	苹果 Live Captions、Zoom、Meet 都叫 captions
@@ -132,8 +134,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 留意	Review		弹幕那一格两项切换的第二项
 弹幕菜单	Comments menu	Options	停靠栏标题行「⋯」按钮的 title
 报警菜单	Alerts menu		同上
-查看	View	Expand	停靠栏箭头：收着时写它；不用 Show
-收起	Hide	Collapse	同上：开着时写它
+查看	View	Expand	按钮和链接词；不用 Show
 字幕字号	Caption size	Font size	字幕区的字号设置
 清空字幕	Clear	Clear Captions	按钮放不下全写；tooltip 写 Clear caption history
 清空弹幕	Clear Comments		弹幕栏不挤，写全，和顶栏的 Clear 分开
@@ -147,7 +148,6 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 识别落后	falling behind	lagging	识别跟不上直播时的说法
 积压	backlog	queue	同上，指攒下的音频
 识别存疑	Recognition unclear	Uncertain recognition | Low confidence | Possible error	unclear 同「拿不准」；角标不说识别错了
-检测已降级	Detection degraded	Detection impaired	识别明显落后时的提示
 人声降噪	Noise Reduction	Voice Isolation	Voice Isolation 是苹果的名字，这里做不到那么强
 审计日志	audit log	compliance log	和 README 同名；审计文件内容不翻译
 磁盘空间	Storage	Disk Usage	macOS 里同一个功能就叫 Storage，而且更短
@@ -218,3 +218,4 @@ n 件需要留意	{n} items to review	incidents	数的是事件，一次刷屏�
 疑似引流（联系方式）	Possible redirect (contact info)		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 疑似站外引流	Possible redirect to another stream or shop		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
 疑似冒充官方或诈骗信息	Possible impersonation or scam offer		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+程序坞	Dock		macOS 中文系统的叫法

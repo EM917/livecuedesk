@@ -14,7 +14,7 @@ import time
 import pytest
 
 from app import comments as comments_mod
-from app import i18n
+from app import i18n, incident_log
 from app.comments import COMMENT_ENGINES, CommentTranslator, engine_allows_comments
 from app.translator import CachedTranslator, ClaudeTranslator
 from tests import i18n_rules
@@ -192,7 +192,9 @@ def test_without_a_key_the_comment_instance_cannot_be_built_and_the_batch_fails(
     wrapped, _inner, _s = subtitle_engine(monkeypatch)
 
     def no_key():
-        raise RuntimeError("未配置 Claude 密钥")
+        exc = RuntimeError("未配置 Claude 密钥")
+        exc.log = incident_log.no_key("Claude")
+        raise exc
 
     ct, sent = make({"tr": wrapped}, no_key)
 
@@ -202,6 +204,9 @@ def test_without_a_key_the_comment_instance_cannot_be_built_and_the_batch_fails(
 
     run(scenario())
     assert updates(sent) == {"c0": ("failed", None)}
+    # 终端和运行日志：界面改短以前的原句
+    assert ("[警告] 弹幕翻译没能建起 Claude 实例: 还没有填 Claude 密钥——在「字幕 > 翻译引擎」里填一次即可\n"
+            in capsys.readouterr().out)
 
 
 # ---------------------------------------------------------------------------

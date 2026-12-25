@@ -29,7 +29,7 @@ import pytest
 
 from app import comment_redo as redo
 from app import comments as comments_mod
-from app import i18n, translator, viewer
+from app import i18n, incident_log, translator, viewer
 from app.audit import AuditLog
 from app.comments import CommentTranslator
 from app.pipeline import Pipeline
@@ -860,7 +860,9 @@ def test_no_key_means_a_note_pointing_at_the_settings_row(monkeypatch, capsys):
     holder, _inner, _s = claude_holder(monkeypatch)
 
     def no_key():
-        raise RuntimeError("未配置 Claude 密钥")
+        exc = RuntimeError("未配置 Claude 密钥")
+        exc.log = incident_log.no_key("Claude")
+        raise exc
 
     ct, sent = make(holder, no_key)
     seed(ct, ("c0", SOURCE))
@@ -872,7 +874,9 @@ def test_no_key_means_a_note_pointing_at_the_settings_row(monkeypatch, capsys):
     assert en(msg["text"]) == ("Can’t retranslate. No Claude API key.\n"
                                "Enter one in Captions > Translation Engine.")
     check_rule8(msg["text"])
-    assert "弹幕重译没能建起 Claude 实例" in capsys.readouterr().out
+    # 终端和运行日志：界面改短以前的原句
+    assert ("[警告] 弹幕重译没能建起 Claude 实例: 还没有填 Claude 密钥——在「字幕 > 翻译引擎」里填一次即可\n"
+            in capsys.readouterr().out)
 
 
 def test_an_exception_inside_never_leaves_the_button_stuck(monkeypatch):

@@ -9,6 +9,7 @@
 页脚 notice 的排队和停留时间在前端那一批（b4-banners）做。
 """
 import asyncio
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -17,6 +18,7 @@ from app import i18n
 from app import pipeline as pipeline_mod
 from app.pipeline import Pipeline
 from app.server import CaptionServer
+from app.translator import ENGINE_LABELS, BaseTranslator, engine_label, terminal_label
 from app.viewer import filter_payload
 
 KEY = Pipeline.GOOGLE_FALLBACK_INCIDENT
@@ -128,6 +130,59 @@ def test_the_terminal_keeps_the_original_sentence_when_a_key_is_refused(monkeypa
     ).format(what, back)
     (notice,) = [m["text"] for m in pl.server.messages if m.get("type") == "notice"]
     assert notice.split("\n")[0] == "Claude 不可用，已改用本地 Hy-MT2 1.8B"
+
+
+def _compatible_api(status, cooldown=0.0):
+    engine = Engine("openai")
+    engine.model, engine.last_error = "gpt-x", (status, "")
+    engine.cooldown_until = time.monotonic() + cooldown if cooldown else 0.0
+    return engine
+
+
+def _failure_lines(monkeypatch, p, capsys, engine, local=None):
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: local)
+    p.translator = engine
+    capsys.readouterr()
+    asyncio.run(p._note_engine_failure(engine))
+    return capsys.readouterr().out
+
+
+def test_the_terminal_keeps_the_old_name_of_the_compatible_api(monkeypatch, pl, capsys):
+    """界面上叫「OpenAI 兼容接口」，终端和运行日志里照旧叫 OpenAI。"""
+    assert _failure_lines(monkeypatch, pl, capsys, _compatible_api(429, cooldown=30)) == (
+        "[警告] OpenAI 返回 HTTP 429，程序暂停请求 30 秒后自动重试；这期间字幕先显示原文，违禁词报警不受影响\n")
+    assert _failure_lines(monkeypatch, pl, capsys, _compatible_api(401)) == (
+        "[警告] OpenAI 返回 HTTP 401\n"
+        "[提示] OpenAI 返回 HTTP 401，字幕先显示原文（违禁词报警不受影响），程序每 {} 秒再试一次；点「停止」后可以在"
+        "「字幕 > 翻译引擎」里重新填写密钥，或换一个引擎\n").format(BaseTranslator.REJECT_COOLDOWN_SEC)
+    assert shown(pl) is None
+    (banner,) = [m["text"] for m in pl.server.incidents(Pipeline.ENGINE_INCIDENT)]
+    assert banner.split("\n")[0].startswith("翻译引擎：OpenAI 兼容接口密钥未被接受")
+    assert _failure_lines(monkeypatch, pl, capsys, _compatible_api(404), local=Engine("hymt2")) == (
+        "[警告] OpenAI 返回 HTTP 404（模型 gpt-x）\n"
+        "[警告] OpenAI 返回 HTTP 404（模型 gpt-x），本场已改用本地 Hy-MT2 1.8B继续翻译。点「停止」后在「字幕 > 翻译引擎」里"
+        "换好模型、重选 OpenAI 即可回来。\n")
+    notice = [m["text"] for m in pl.server.messages if m.get("type") == "notice"][-1]
+    assert notice.split("\n")[0] == "OpenAI 兼容接口不可用，已改用本地 Hy-MT2 1.8B"
+
+
+def test_the_terminal_name_is_the_same_for_a_single_caption(pl, capsys):
+    engine = _compatible_api(200)
+    capsys.readouterr()
+    pl._note_reply(engine, 7, ("像在回话", "x"))
+    pl._note_reply_retry(engine, 7, {"rejected": [("像在回话", "x")], "steps": []})
+    pl._note_failure_kind(engine, {"kind": "http", "status": 503})
+    asyncio.run(pl._note_refusal(engine, 7, None))
+    assert capsys.readouterr().out == (
+        "[警告] OpenAI 回来的不是第 7 条字幕的译文（像在回话），这一条显示原文\n"
+        "[警告] OpenAI 回来的不是第 7 条字幕的译文（像在回话），没有重试，这一条显示原文\n"
+        "[警告] OpenAI 返回 HTTP 503（模型 gpt-x），这一句显示原文；同一种情况这一场不再打印\n"
+        "[警告] OpenAI 没有翻译第 7 条字幕（stop_reason=refusal，类别 未给出），这一条显示原文\n")
+
+
+def test_only_the_compatible_api_has_another_name_in_the_terminal():
+    assert {n for n in [*ENGINE_LABELS, None] if terminal_label(n) != engine_label(n)} == {"openai"}
+    assert terminal_label("openai") == "OpenAI"
 
 
 def test_it_survives_into_the_next_session(monkeypatch, pl):

@@ -6133,7 +6133,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             translation_engine_error 带 kind（timeout / connect / http / other）+ 一行终端。不挂横幅：页面上
             「连续 4 条失败」的通用横幅兜底。同一个引擎、同一场、同一种 kind 只记一次，见 _note_failure_kind。
         返回本场改用的本地引擎，没有就是 None。文字只写回应本身和能做的事，不猜原因。"""
-        from .translator import BaseTranslator, engine_label, workspace_missing
+        from .translator import BaseTranslator, engine_label, terminal_label, workspace_missing
 
         if tr is not self.translator:
             return None                 # 这条翻译期间引擎已经换了：旧引擎的事不再报
@@ -6148,7 +6148,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return None
         status, said = err[0], err[1]
         name = getattr(tr, "name", None)
-        label = engine_label(name)
+        label, said_label = engine_label(name), terminal_label(name)     # 后一个只进终端和运行日志
         audit = getattr(self, "audit", None)
         mark = (tr, audit)
         remaining = getattr(tr, "cooldown_until", 0.0) - time.monotonic()
@@ -6164,7 +6164,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                   "Banned-term alerts aren’t affected. The app then retries automatically."))
             # 哪个引擎、什么代码只写在终端和审计里
             print("[警告] {} 返回 HTTP 429，程序暂停请求 {} 秒后自动重试；这期间字幕先显示原文，"  # i18n: terminal
-                  "违禁词报警不受影响".format(label, seconds))  # i18n: terminal
+                  "违禁词报警不受影响".format(said_label, seconds))  # i18n: terminal
             if audit is not None:
                 audit.translation_cooldown(name, 429, seconds)
             await self.server.broadcast({"type": "notice", "text": text})
@@ -6177,7 +6177,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if audit is not None:
                 audit.translation_engine_error(
                     name, status, model=None if name == "deepl" else model)
-            what = L("{} 返回 HTTP {}", "{} returned HTTP {}").format(label, status)
+            what = L("{} 返回 HTTP {}", "{} returned HTTP {}").format(said_label, status)
             if status == 404 and name != "deepl":
                 what += L("（模型 {}）", " (model {})").format(model)
             print("[警告] " + what)
@@ -6214,7 +6214,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._engine_error_mark = mark
             if audit is not None:
                 audit.translation_engine_error(name, status, error=said, model=model)
-            what = (L("{} 返回 HTTP {}", "{} returned HTTP {}").format(label, status)
+            what = (L("{} 返回 HTTP {}", "{} returned HTTP {}").format(said_label, status)
                     + L("（模型 {}）", " (model {})").format(model))
             if said:
                 what += L("：", ": ") + said.rstrip(" .。")  # i18n: data（去掉接口原话末尾的句号）
@@ -6222,7 +6222,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._engine_incident_up = True
             self._engine_rejection = None
             if no_workspace:
-                log = incident_log.engine_no_workspace(label, status)
+                log = incident_log.engine_no_workspace(said_label, status)
                 text = with_detail(
                     self._alerts_unaffected(L("翻译引擎：密钥未绑定工作区",
                                               "Translation Engine: API key has no workspace")),
@@ -6305,7 +6305,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         """Claude 请求这一次失败的类别（translator 的 last_failure）：translation_engine_error 带 kind 记一条、终端
         打一行。同一个引擎、同一场、同一种 kind 只记一次，中间成功过一次（_note_engine_ok）才会再记——和这个
         记录类型原来的规则一致。只记类别和状态码，不猜原因（超时不等于网络慢，5xx 不说是谁的问题）。"""
-        from .translator import engine_label
+        from .translator import terminal_label
 
         kind = str(failure.get("kind"))
         audit = getattr(self, "audit", None)
@@ -6338,19 +6338,19 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         else:
             seen = "请求出错（{}）".format(what)  # i18n: terminal
         print("[警告] {} {}（模型 {}），这一句显示原文；同一种情况这一场不再打印".format(
-            engine_label(name), seen, model))
+            terminal_label(name), seen, model))
 
     def _note_reply(self, tr, seq, reply):
         """引擎回来的不是译文（translator.looks_like_reply）：记审计、打一行终端，这一句显示原文。
         每一次都记——打包运行时终端指向 /dev/null，审计是事后唯一看得到它回了什么的地方。"""
-        from .translator import engine_label
+        from .translator import terminal_label
 
         why, said = reply
         audit = getattr(self, "audit", None)
         if audit is not None:
             audit.translation_rejected(seq, getattr(tr, "name", None), self._model_of(tr), why, said)
         print("[警告] {} 回来的不是第 {} 条字幕的译文（{}），这一条显示原文".format(
-            engine_label(getattr(tr, "name", None)), seq, why))
+            terminal_label(getattr(tr, "name", None)), seq, why))
 
     def _retry_reply_skipped(self, tr):
         """这一次不重试：引擎已经被换掉了（tr 是这一条开始时抓的快照）、引擎在暂停请求（429、
@@ -6429,7 +6429,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         """Claude 的回话被拦下并（或没有）重试之后：每一次被拦下的都记一条 translation_rejected
         （attempt / retry / retry_ms 的含义见 AuditLog.translation_rejected），再打一行终端。
         每一次都记，理由同 _note_reply。"""
-        from .translator import engine_label
+        from .translator import terminal_label
 
         rejected, steps = retry["rejected"], retry["steps"]
         audit = getattr(self, "audit", None)
@@ -6439,7 +6439,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 audit.translation_rejected(seq, getattr(tr, "name", None), self._model_of(tr),
                                            why, said, attempt=n + 1,
                                            retry=step[0], retry_ms=step[1])
-        label = engine_label(getattr(tr, "name", None))
+        label = terminal_label(getattr(tr, "name", None))
         why = rejected[0][0]
         result = steps[-1][0] if steps else None
         if result == "ok":
@@ -6470,7 +6470,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         也会拒答，而以前本地 7B 不会，这条路是新的。审计和终端照记（审计带上 trigger，和字幕
         快译被拒分得开），界面上的话不在这里说——点重译的人在字幕旁边已经收到说明了
         （_retranslate_note），本场一次的那个全局提示是给「字幕没译出来」的，用在这里会说错。"""
-        from .translator import engine_label, model_label
+        from .translator import engine_label, model_label, terminal_label
 
         name = getattr(tr, "name", None)
         audit = getattr(self, "audit", None)
@@ -6485,7 +6485,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 model_label(self._model_of(tr)), seq, category or "未给出"))
             return
         print("[警告] {} 没有翻译第 {} 条字幕（stop_reason=refusal，类别 {}），这一条显示原文".format(
-            engine_label(name), seq, category or "未给出"))
+            terminal_label(name), seq, category or "未给出"))
         mark = (tr, audit)
         if getattr(self, "_refusal_mark", None) == mark:
             return
@@ -6518,7 +6518,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         （和 _quota_fallback 同一个做法）。没有本地模型时返回 None，留在原引擎按冷却
         重试。**绝不**自动改发 Google：那等于不打招呼换了字幕的去处。
         what 只给终端那一行。"""
-        from .translator import engine_label
+        from .translator import engine_label, terminal_label
 
         loop = asyncio.get_running_loop()
         try:
@@ -6556,7 +6556,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
              else L("2. 在「字幕 > 翻译引擎」中重新填写密钥。",
                     "2. In Captions > Translation Engine, re-enter the API key.")),
             fit(L("3. 重新选择 {}，点「保存」。", "3. Choose {} again and click Save."), was)])
-        print("[警告] " + incident_log.engine_replaced(what, engine_label(new.name), was, status))
+        print("[警告] " + incident_log.engine_replaced(
+            what, terminal_label(new.name), terminal_label(getattr(old, "name", None)), status))
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})
         await self._publish_engine()

@@ -181,8 +181,8 @@ _SENT_TO = {"google": "字幕仍会发给 Google", "deepl": "字幕仍会发给 
 
 
 def engine_pending(model, engine, name, live):
-    """选了本地引擎、模型还没下好。engine 是在用引擎的代号（没有是 None），name 是它在界面上的名字；live 同
-    pipeline_engine._pending_engine_text。"""
+    """选了本地引擎、模型还没下好。engine 是在用引擎的代号（没有是 None），name 是它在终端里的名字
+    （translator.terminal_label）；live 同 pipeline_engine._pending_engine_text。"""
     first = "这场先" if live else "先"  # i18n: terminal
     use = "{}用「{}」".format(first, name) if engine else first + "不翻译"  # i18n: terminal
     sent = "，" + _SENT_TO[engine] if engine in _SENT_TO else ""  # i18n: terminal

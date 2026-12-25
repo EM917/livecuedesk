@@ -291,10 +291,10 @@ class EngineProvisionMixin:
 
     def _pending_engine_log(self, model, live=False):
         """同一件事在终端和运行日志里的原句（app/incident_log.py）。"""
-        from .translator import engine_label, model_label
+        from .translator import model_label, terminal_label
 
         current = self._engine_name(getattr(self, "translator", None))
-        return incident_log.engine_pending(model_label(model), current, engine_label(current) if current else "", live)
+        return incident_log.engine_pending(model_label(model), current, terminal_label(current) if current else "", live)
 
     async def _say_engine_pending(self, model):
         """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（字幕卡片里一直看得到）。

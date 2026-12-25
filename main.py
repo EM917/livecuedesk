@@ -1047,9 +1047,9 @@ def main():
         args.translator, _load_settings().get("translator"))
     if warn:
         from app.incident_log import no_key_fallback
-        from app.translator import engine_label
-        print("[警告] " + no_key_fallback(engine_label(str(_load_settings().get("translator")).strip()),
-                                          engine_label("auto")))
+        from app.translator import terminal_label
+        print("[警告] " + no_key_fallback(terminal_label(str(_load_settings().get("translator")).strip()),
+                                          terminal_label("auto")))
     # 只 print 不够：窗口应用没有可见终端，回退提示必须能到界面上。
     # 挂在 args 上，_publish_engine 会把它带进引擎面板
     args.translator_note = warn

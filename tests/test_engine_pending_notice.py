@@ -359,6 +359,12 @@ def test_the_terminal_keeps_the_original_pending_sentences(world, capsys):
     assert b in capsys.readouterr().out
 
 
+def test_the_terminal_keeps_the_old_name_of_the_compatible_api(world, capsys):
+    pick(world, "openai")
+    assert ("[信息] Hy-MT2 7B 还没下好，先用「OpenAI」，字幕仍会发给这个接口的提供方。下好自动换上。\n"
+            in capsys.readouterr().out)
+
+
 def test_defer_pull_without_waiting_engine_keeps_the_old_sentence(world):
     """没有在等的引擎（或在等的不是这个模型）：_defer_pull 的字和改动前逐字一样。"""
     p = world.p

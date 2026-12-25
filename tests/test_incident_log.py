@@ -15,6 +15,7 @@ from app import incident_log as log
 from app.i18n import L, with_detail
 from app.pipeline import Pipeline
 from app.server import CaptionServer
+from app.translator import terminal_label
 from tests.helpers import run
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -99,13 +100,15 @@ ROOT = Path(__file__).resolve().parent.parent
     (log.engine_pending("Hy-MT2 7B", "deepl", "DeepL", True), "Hy-MT2 7B 还没下好，这场先用「DeepL」，字幕仍会发给 DeepL。停止后自动下载。"),
     (log.engine_pending("Hy-MT2 7B", "claude", "Claude", False),
      "Hy-MT2 7B 还没下好，先用「Claude」，字幕仍会发给 Anthropic。下好自动换上。"),
-    (log.engine_pending("Hy-MT2 7B", "openai", "OpenAI 兼容接口", True),
-     "Hy-MT2 7B 还没下好，这场先用「OpenAI 兼容接口」，字幕仍会发给这个接口的提供方。停止后自动下载。"),
+    (log.engine_pending("Hy-MT2 7B", "openai", terminal_label("openai"), True),
+     "Hy-MT2 7B 还没下好，这场先用「OpenAI」，字幕仍会发给这个接口的提供方。停止后自动下载。"),
     (log.engine_pending("Hy-MT2 7B", "gemma", "本地 TranslateGemma", False), "Hy-MT2 7B 还没下好，先用「本地 TranslateGemma」。下好自动换上。"),
     (log.engine_pending("Hy-MT2 7B", "gemma", "本地 TranslateGemma", True), "Hy-MT2 7B 还没下好，这场先用「本地 TranslateGemma」。停止后自动下载。"),
     (log.engine_pending("Hy-MT2 7B", None, "", False), "Hy-MT2 7B 还没下好，先不翻译。下好自动换上。"),
     (log.engine_pending("Hy-MT2 7B", None, "", True), "Hy-MT2 7B 还没下好，这场先不翻译。停止后自动下载。"),
     (log.no_key("DeepL"), "还没有填 DeepL 密钥——在「字幕 > 翻译引擎」里填一次即可"),
+    (log.no_key_fallback(terminal_label("openai"), terminal_label("auto")),
+     "上次选的翻译引擎 OpenAI 还没有密钥，本次先用「自动」（没有本地模型时会用 Google）。在「字幕 > 翻译引擎」里重新填一次密钥即可。"),
     (log.no_key_fallback("DeepL", "自动"),
      "上次选的翻译引擎 DeepL 还没有密钥，本次先用「自动」（没有本地模型时会用 Google）。在「字幕 > 翻译引擎」里重新填一次密钥即可。"),
     (login_log.browser_only(3),
@@ -329,6 +332,36 @@ def test_every_dialog_in_main_hands_the_terminal_its_own_line():
     assert [a.arg for a in first_run.args.args] == ["text", "log"]
     shown = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_first_run_dialog"]
     assert shown and all(len(n.args) == 2 for n in shown)
+
+
+def _calls(node, name):
+    return [n for n in ast.walk(node) if isinstance(n, ast.Call)
+            and name in (getattr(n.func, "id", ""), getattr(n.func, "attr", ""))]
+
+
+def test_main_prints_the_old_lines_for_missing_parts():
+    """缺组件、不带链接启动时逐条直接 print：said 里只收 dialog_log 的原句，打印的就是 said，不是给弹框的 missing。"""
+    _tree, main = _main_function("main")
+    said = [n for n in _calls(main, "append") if getattr(n.func.value, "id", "") == "said"]
+    assert [ast.unparse(n.args[0]) for n in said] == ["dialog_log.FFMPEG_MISSING", "dialog_log.ASR_MISSING"]
+    shown = [n for n in _calls(main, "append") if getattr(n.func.value, "id", "") == "missing"]
+    loops = [n for n in ast.walk(main) if isinstance(n, ast.For) and _calls(n, "print")
+             and getattr(n.iter, "id", "") in ("said", "missing")]
+    assert len(shown) >= len(said) and [n.iter.id for n in loops] == ["said"]
+    (printed,) = _calls(loops[0], "print")
+    assert ast.unparse(printed.args[0]) == "'⚠️ ' + " + loops[0].target.id
+
+
+def test_main_prints_the_old_line_when_the_saved_engine_has_no_key():
+    """上次选的引擎没有密钥：终端打 no_key_fallback（名字用终端的叫法），新短句 warn 只交给界面。"""
+    _tree, main = _main_function("main")
+    (guard,) = [n for n in ast.walk(main) if isinstance(n, ast.If) and getattr(n.test, "id", "") == "warn"]
+    (printed,) = _calls(guard, "print")
+    prefix, line = printed.args[0].left, printed.args[0].right
+    assert prefix.value == "[警告] " and line.func.id == "no_key_fallback"
+    assert [n.func.id for n in line.args] == ["terminal_label", "terminal_label"]
+    everywhere = [n for p in _calls(main, "print") for n in ast.walk(p) if getattr(n, "id", "") == "warn"]
+    assert everywhere == []
 
 
 def test_the_terminal_gets_the_log_line_and_the_page_gets_the_short_one(capsys):

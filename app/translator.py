@@ -192,6 +192,12 @@ def engine_label(name):
     return ENGINE_LABELS.get(name, str(name)) if name else L("不翻译", "No translation")
 
 
+def terminal_label(name):
+    """终端和运行日志的原句里用的引擎名：界面把兼容接口改叫「OpenAI 兼容接口」以前它叫 OpenAI，那边照旧
+    （和自检、「还没有填 OpenAI 密钥」同一个叫法）。别的引擎同 engine_label。"""
+    return "OpenAI" if name == "openai" else engine_label(name)
+
+
 def key_label(name):
     """说「哪家的密钥」时的引擎名：兼容接口的英文名自己以 API 结尾，套进「{} API key」之前去掉，免得成「API API key」。"""
     return bimap(lambda s: s.removesuffix(" API"), engine_label(name))

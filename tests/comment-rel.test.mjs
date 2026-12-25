@@ -2,7 +2,7 @@
 //
 // 用户反映有的标了「互关」的观众其实不是互关；这个标记是 TikTok 随每条弹幕发的
 // （app/comment_source.py _REL_FLAGS），本机核实不了。用户定：带 mutual 的只标一个「粉丝 / Follower」
-// （互关里观众那一侧一定关注了主播），「送过礼」「订阅」不变；抓取端照旧收 mutual（字段统计、审计不动），
+// （互关里观众那一侧一定关注了主播），「送礼」「订阅」不变；抓取端照旧收 mutual（字段统计、审计不动），
 // 后端那一半由 tests/test_comment_source.py、tests/test_comments.py 钉着。
 //
 // 桌面页在 node:vm 里真跑（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍；
@@ -19,9 +19,9 @@ const ROOM = "https://www.tiktok.com/@luna_demo/live";
 
 const TEXT = {
   zh: {
-    follower: ["粉丝", "关注了主播"],
-    gifter: ["送过礼", "给主播送过礼物"],
-    subscriber: ["订阅", "订阅了主播"],
+    follower: ["粉丝", "已关注主播"],
+    gifter: ["送礼", "送过礼物"],
+    subscriber: ["订阅", "已订阅主播"],
     mutual: /互关|互相关注/,
   },
   en: {
@@ -69,7 +69,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(chipsFor(page, ["follower"]), [chip("follower")], "只有 follower 的照旧");
   });
 
-  test(L("「送过礼」「订阅」不变：单独带、和 mutual 一起带都照画"), () => {
+  test(L("「送礼」「订阅」不变：单独带、和 mutual 一起带都照画"), () => {
     const page = runDesktop(lang);
     hello(page);
     assert.deepEqual(chipsFor(page, ["gifter"]), [chip("gifter")]);

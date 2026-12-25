@@ -297,7 +297,8 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   page.offline();
   page.el("start-btn").click();
   assert.equal(page.el("status-banner").textContent,
-               "Lost connection to the local service. Reconnecting… Click Start again in a moment.");
+               "App not connected. Can’t start.");
+  assert.ok(page.el("status-banner").classList.contains("attn"), "没发出去：黄");
   assert.equal(page.el("start-btn").disabled, true, "12-16 起：状态成了断开，「开始」置灰");
   page.online();
   page.push({ type: "status", state: "idle", detail: "" });             // 连回来（hello 带回真实状态）：「开始」恢复
@@ -308,12 +309,15 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   page.fire(8000);
   page.fire(8000);
   assert.equal(page.el("status-banner").textContent,
-               "The command didn’t go through (connection interrupted). The page reconnected. Click Start again.");
+               "Couldn’t start. Try again.");
+  assert.ok(!page.el("status-banner").classList.contains("info") && !page.el("status-banner").classList.contains("attn"), "开始失败：红");
   // 断开 20 秒以上
   page.closeSocket();
   page.advance(21000);
   page.closeSocket();
-  assert.match(page.el("status-banner").textContent, /^No connection to the app’s local service for over 20 seconds\. /);
+  assert.equal(page.el("status-banner").textContent, "LiveCueDesk: Not connected" + "Details" +
+               "No connection to the app for over 20 seconds. Still trying to reconnect." +
+               "If the app has quit, open LiveCueDesk.app (Mac) or Start.bat (Windows).");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -337,7 +341,7 @@ test("英文页：字幕卡片、重译按钮、翻译失败横幅", () => {
   for (let id = 3; id <= 6; id++) page.push({ type: "caption", id, ts: T, original: "x", translate_state: "failed" });
   assert.equal(page.el("history").querySelectorAll(".state-chip")[2].textContent, "Translation failed");
   assert.match(page.el("status-banner").textContent,
-               /^The last several captions couldn’t be translated, so captions show the original text\. /);
+               /^Caption translation: Keeps failing · Banned-term alerts not affectedDetails/);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -350,35 +354,44 @@ test("英文页：点「重译」被拒或没成功，说明显示在被点的�
   const notes = (card) => card.querySelectorAll(".redo-note").map((n) => n.textContent);
   const footer = () => page.el("app-version").textContent;
   const before = footer();
-  const sorry = "Couldn’t retranslate: Claude returned HTTP 500. The current translation is unchanged.";
+  // 第一行是主行，换行以后的详情放悬停（app/comment_redo.py failure_text）
+  const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";
 
-  page.push({ type: "retranslate_note", id: 1, text: sorry });
+  page.push({ type: "retranslate_note", id: 1, text: sorry + "\n" + why, tone: "fail" });
+  assert.equal(card1.querySelector(".redo-note").querySelector(".lamp").className, "lamp fail");
   assert.deepEqual(notes(card1), [sorry]);
+  assert.equal(card1.querySelector(".redo-note").title, why);
   assert.deepEqual(notes(card2), []);                       // 只在被点的那一条
   assert.equal(footer(), before);                           // 不再落在页脚那一行
   assert.equal(card1.querySelector(".redo-note").getAttribute("role"), "status");
 
   // 同一条再来一句：换掉，不叠加
-  page.push({ type: "retranslate_note", id: 1, text: "This caption is already being retranslated." });
-  assert.deepEqual(notes(card1), ["This caption is already being retranslated."]);
+  page.push({ type: "retranslate_note", id: 1, text: "Retranslating…" });
+  assert.deepEqual(notes(card1), ["Retranslating…"]);
+  assert.equal(card1.querySelector(".redo-note").querySelector(".lamp"), null);   // 没带 tone：没有圆点
+  // 圆点颜色照后端给的：黄、灰（空字符串）
+  for (const [tone, cls] of [["warn", "lamp warn"], ["", "lamp"]]) {
+    page.push({ type: "retranslate_note", id: 1, text: sorry, tone });
+    assert.equal(card1.querySelector(".redo-note").querySelector(".lamp").className, cls);
+  }
   // 到点收起（也只收这一条自己的计时器）
   page.fire(7000);
   assert.deepEqual(notes(card1), []);
 
   // 失败状态本身不收说明（服务端先发 failed 再发说明；顺序反过来也不该把说明吞掉）
-  page.push({ type: "retranslate_note", id: 2, text: sorry });
+  page.push({ type: "retranslate_note", id: 2, text: sorry + "\n" + why });
   page.push({ type: "caption_update", id: 2, strong_state: "failed" });
   assert.deepEqual(notes(card2), [sorry]);
   // 又点了一次、或这次成了：上一次的说明不再适用
   page.push({ type: "caption_update", id: 2, strong_state: "pending" });
   assert.deepEqual(notes(card2), []);
-  page.push({ type: "retranslate_note", id: 2, text: sorry });
+  page.push({ type: "retranslate_note", id: 2, text: sorry + "\n" + why });
   page.push({ type: "caption_update", id: 2, translated: "a better translation", strong: true, strong_state: "ok", quality: 2 });
   assert.deepEqual(notes(card2), []);
 
   // 那条字幕已经不在页面上了（清空了、被挤出去）：话退回页脚那一行，不能丢
-  page.push({ type: "retranslate_note", id: 99, text: "This caption has no saved original to retranslate." });
-  assert.match(footer(), /This caption has no saved original to retranslate\./);
+  page.push({ type: "retranslate_note", id: 99, text: "Can’t retranslate. Original not kept.\nOnly the latest 200 captions are kept." });
+  assert.match(footer(), /Can’t retranslate\. Original not kept\.$/);
   page.push({ type: "retranslate_note", id: 1, text: "" });  // 空话不画
   assert.deepEqual(notes(card1), []);
   assert.deepEqual(leftoverChinese(page), []);
@@ -390,8 +403,8 @@ const CLAUDE_ENGINE = { type: "engine", engine: "claude", keys: { ANTHROPIC_API_
                         active: "claude", active_label: "Claude", note: "" };
 const LOCAL_ENGINE = { type: "engine", engine: "hymt2", keys: {}, active: "hymt2",
                        active_label: "Local Hy-MT2 1.8B", note: "" };
-const REDO_OFF = "Comment retranslation needs the Claude engine";
-const REDO_ON = "Retranslate this comment with the stronger model";
+const REDO_OFF = "Requires the Claude engine";
+const REDO_ON = "Retranslate with the stronger model";
 
 test("英文页：弹幕的「重译」——译好了才有；只有 Claude 引擎能点（别的引擎是灰的，悬停说明）；点了发 retranslate_comment", () => {
   const page = runDesktop();
@@ -450,7 +463,7 @@ test("英文页：弹幕重译的进行中、成功、失败；说明显示在�
   const zh = (item) => item.querySelector(".cmt-zh");
   const footer = () => page.el("app-version").textContent;
   const before = footer();
-  const sorry = "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 500. The current translation is unchanged.";
+  const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";   // 第一行画出来，第二行放悬停
 
   page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
   assert.deepEqual([btn1.textContent, btn1.disabled, item1.cls.includes("redoing")], ["Retranslating…", true, true]);
@@ -465,9 +478,10 @@ test("英文页：弹幕重译的进行中、成功、失败；说明显示在�
 
   // 没成：按钮写「Couldn’t retranslate」4 秒，说明在弹幕下面，不落在页脚，原译文不动
   page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry });
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why });
   assert.equal(btn1.textContent, "Couldn’t retranslate");
   assert.deepEqual(notes(item1), [sorry]);
+  assert.equal(item1.querySelector(".redo-note").title, why);
   assert.deepEqual(notes(item2), []);
   assert.equal(footer(), before);
   assert.equal(item1.querySelector(".redo-note").getAttribute("role"), "status");
@@ -504,16 +518,16 @@ test("英文页：接口拒答的字幕有自己的角标，不算进连续翻�
     page.push({ type: "caption_update", id, translated: null, translate_state: "failed", refused: true });
   }
   const chips = () => page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  assert.deepEqual(chips(), Array(6).fill("Not translated (API refusal)"));
-  assert.ok(!/couldn’t be translated/.test(banner().textContent) || banner().classList.contains("hidden"),
+  assert.deepEqual(chips(), Array(6).fill("Refused by API"));
+  assert.ok(!/Keeps failing/.test(banner().textContent) || banner().classList.contains("hidden"),
             "拒答不该顶出「翻译失败」横幅");
   // 拒答夹在中间不清零：真失败照样数到第四条才出横幅
   for (let id = 7; id <= 9; id++) page.push({ type: "caption", id, ts: T, original: "x", translate_state: "failed" });
   page.push({ type: "caption", id: 10, ts: T, original: "x", translate_state: "pending" });
   page.push({ type: "caption_update", id: 10, translated: null, translate_state: "failed", refused: true });
-  assert.ok(!/couldn’t be translated/.test(banner().textContent) || banner().classList.contains("hidden"));
+  assert.ok(!/Keeps failing/.test(banner().textContent) || banner().classList.contains("hidden"));
   page.push({ type: "caption", id: 11, ts: T, original: "x", translate_state: "failed" });
-  assert.match(banner().textContent, /^The last several captions couldn’t be translated, /);
+  assert.match(banner().textContent, /^Caption translation: Keeps failing · Banned-term alerts not affected/);
   assert.ok(!banner().classList.contains("hidden"));
   assert.deepEqual(leftoverChinese(page), []);
 });
@@ -528,33 +542,33 @@ test("英文页：回来的不是译文（模型在回话）的字幕有自己�
     page.push({ type: "caption_update", id, translated: null, translate_state: "failed", not_translation: true });
   }
   const chips = () => page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  assert.deepEqual(chips(), Array(5).fill("Not translated (the result didn’t look like a translation)"));
-  assert.ok(!/couldn’t be translated/.test(banner().textContent) || banner().classList.contains("hidden"),
+  assert.deepEqual(chips(), Array(5).fill("Invalid translation"));
+  assert.ok(!/Keeps failing/.test(banner().textContent) || banner().classList.contains("hidden"),
             "回话不该顶出「翻译失败」横幅");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：被拒答的字幕点重译又被拒答，角标留着「未翻译（接口拒答）」，不顶出横幅", () => {
+test("英文页：被拒答的字幕点重译又被拒答，角标留着「接口拒答」，不顶出横幅", () => {
   // 点重译的人最可能点的就是快译被拒答的那几条。Sonnet 也拒答时服务端发的消息形状由
   // tests/test_claude_strong.py 钉着：带 refused，页面据此保留角标、不计入连续失败
   const page = runDesktop();
   hello(page);
   const banner = () => page.el("status-banner");
   const chips = () => page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  const bannerUp = () => /couldn’t be translated/.test(banner().textContent) && !banner().classList.contains("hidden");
+  const bannerUp = () => /Keeps failing/.test(banner().textContent) && !banner().classList.contains("hidden");
   const refusedAgain = (id, extra) => {
     page.push({ type: "caption_update", id, strong_state: "pending" });
     page.push(Object.assign({ type: "caption_update", id, translated: null, translate_state: "failed",
                               target_lang: "zh-CN", translate_ms: 0, quality: 2, strong_state: "failed" }, extra));
-    page.push({ type: "retranslate_note", id, text: "Couldn’t retranslate: Claude Sonnet 5.5 declined to translate this caption (the API returned a refusal). This caption still has no translation." });
+    page.push({ type: "retranslate_note", id, text: "Couldn’t retranslate\nClaude Sonnet 5.5 declined this one." });
   };
   for (let id = 1; id <= 4; id++) {
     page.push({ type: "caption", id, ts: T, original: "x", translate_state: "pending" });
     page.push({ type: "caption_update", id, translated: null, translate_state: "failed", refused: true });
   }
-  assert.deepEqual(chips(), Array(4).fill("Not translated (API refusal)"));
+  assert.deepEqual(chips(), Array(4).fill("Refused by API"));
   for (let id = 1; id <= 4; id++) refusedAgain(id, { refused: true });
-  assert.deepEqual(chips(), Array(4).fill("Not translated (API refusal)"));
+  assert.deepEqual(chips(), Array(4).fill("Refused by API"));
   assert.ok(!bannerUp(), "重译被拒答不该顶出「翻译失败」横幅");
   assert.equal(page.el("history").querySelectorAll(".cap")[0].querySelectorAll(".redo-note").length, 1);
   assert.deepEqual(leftoverChinese(page), []);
@@ -572,10 +586,10 @@ test("英文页：被拒答的字幕点重译又被拒答，角标留着「未�
   }
   assert.deepEqual(control.el("history").querySelectorAll(".state-chip").map((c) => c.textContent),
                    Array(4).fill("Translation failed"));
-  assert.match(control.el("status-banner").textContent, /^The last several captions couldn’t be translated, /);
+  assert.match(control.el("status-banner").textContent, /^Caption translation: Keeps failing · Banned-term alerts not affected/);
 });
 
-test("英文页：报警头用弯双引号，译不出来的说明按有没有原因分两句", () => {
+test("英文页：报警头用弯双引号，没译成写失败或跳过，原因放悬停", () => {
   const page = runDesktop();
   hello(page);
   page.push({ type: "alert", alert_id: "a1", ts: T, term: "milagro", tier: "exact", streamer: "maria.ventas",
@@ -585,10 +599,16 @@ test("英文页：报警头用弯双引号，译不出来的说明按有没有�
   const head = first.querySelector(".alert-head").children[1].textContent;
   assert.match(head, /^“milagro” \d\d:\d\d:\d\d @maria\.ventas$/);
   assert.equal(first.querySelector(".alert-zh").textContent, "Translating…");
-  page.push({ type: "alert_update", alert_id: "a1", why: "timeout" });
-  assert.equal(first.querySelector(".alert-zh").textContent, "Couldn’t translate (timeout). See the original below.");   // 新界面报警卡片译文在上、原话在下
+  page.push({ type: "alert_update", alert_id: "a1", why: "timed out", reason: "Translation timed out or failed", skipped: false });
+  assert.equal(first.querySelector(".alert-zh").textContent, "Translation failed");
+  assert.equal(first.querySelector(".alert-zh").title, "Translation timed out or failed. Refer to the original.");   // 新界面报警卡片译文在上、原话在下
   page.push({ type: "alert_update", alert_id: "a2" });
-  assert.equal(second.querySelector(".alert-zh").textContent, "Couldn’t translate. See the original below.");
+  assert.equal(second.querySelector(".alert-zh").textContent, "Translation failed");
+  assert.equal(second.querySelector(".alert-zh").title, "Refer to the original.", "没有原因时只留后半句");
+  // 主动让路没译的（识别积压、强模型占用）：认 skipped，不认字
+  page.push({ type: "alert_update", alert_id: "a2", reason: "Skipped while speech recognition was behind", skipped: true });
+  assert.equal(second.querySelector(".alert-zh").textContent, "Translation skipped");
+  assert.equal(second.querySelector(".alert-zh").title, "Skipped while speech recognition was behind. Refer to the original.");
   page.push({ type: "config", alerts_session: { session: "s2", streamer: "otra.tienda", total: 0 } });
   assert.equal(first.querySelector(".alert-prev").textContent, "Previous");
   assert.deepEqual(leftoverChinese(page), []);
@@ -599,23 +619,29 @@ test("英文页：弹幕面板的状态与空态、统计消息不画", () => {
   hello(page);
   const source = () => [page.el("comment-source").textContent, page.el("comment-empty").textContent];
   const sourceShown = () => !page.el("comment-source").cls.includes("hidden");
-  assert.deepEqual(source(), ["Not connected", "Comments connect when the stream starts."]);
+  assert.deepEqual(source(), ["Not connected", "Comments not connected"]);
   // 12-16 起：没有原因、也不在重连时下面那行不出现（标题行已经写 “Not connected”，不重复）
   assert.equal(sourceShown(), false);
   assert.equal(page.el("comment-head-state").textContent, "Not connected", "标题行只写「未连接」，不带后半句");
   assert.equal(page.el("comment-title-text").title, "");
   // 连上是常态：小字整个收起（圆点在它里面），“Connected” 挪进标题的 title；空态那句照旧
   page.push({ type: "comment_source", backend: "connected" });
-  assert.deepEqual(source(), ["", "Connected. Waiting for comments…"]);
+  assert.deepEqual(source(), ["", "No comments"]);
   assert.equal(sourceShown(), false);
   assert.equal(page.el("comment-title-text").title, "Connected");
   page.push({ type: "comment_source", backend: "connecting" });
-  assert.deepEqual(source(), ["Connecting…", "Connecting…"]);
+  // 没有说明的连接中：标题行写 “Connecting…”，下面那行不重复；空白区不写成没人发弹幕
+  assert.deepEqual(source(), ["", "Comments not connected"]);
+  assert.equal(sourceShown(), false);
+  assert.equal(page.el("comment-head-state").textContent, "Connecting…");
+  page.push({ type: "comment_source", backend: "connecting", detail: "Reading the browser login…" });
+  assert.deepEqual(source(), ["Reading the browser login…", "Comments not connected"], "后端给了说明才露出来");
   assert.equal(sourceShown(), true);
   assert.equal(page.el("comment-title-text").title, "");
   page.push({ type: "comment_source", backend: "disconnected" });
-  assert.deepEqual(source(), ["Disconnected. Reconnecting…", "Disconnected. Reconnecting…"]);
-  assert.equal(sourceShown(), true);
+  assert.deepEqual(source(), ["", "Comments not connected"]);
+  assert.equal(sourceShown(), false);
+  assert.equal(page.el("comment-head-state").textContent, "Reconnecting…", "标题行直接写重新连接中");
   page.push({ type: "comment", id: "c1", ts: T, user: "Ana", text: "hola", state: "pending" });
   assert.equal(page.el("comment-list").querySelector(".cmt-zh").textContent, "Translating…");
   // 和主播的关系：不显示 Mutual，带互关的只标一个 Follower；认不出的标签不画
@@ -642,7 +668,7 @@ test("弹幕状态的后端说明整句写进去，截断交给 CSS（spec §11 
   assert.ok(refused.length > 80 && updated.length > 80);
   page.push({ type: "comment_source", backend: "error", detail: refused });
   assert.equal(page.el("comment-source").textContent, refused);
-  assert.equal(page.el("comment-empty").textContent, refused);
+  assert.equal(page.el("comment-empty").textContent, "Comments not connected", "空白区不重复说明");
   page.push({ type: "comment_source", backend: "connecting", detail: updated });
   assert.equal(page.el("comment-source").textContent, updated);
   const rule = web("style.css").match(/\n\.cmt-source \{([^}]*)\}/);
@@ -726,28 +752,24 @@ test("英文页：换主播浮层、最近直播间、清空", () => {
 
   page.el("switch-btn").click();
   assert.equal(page.el("switch-sub").textContent,
-               "Now monitoring @maria.ventas. Nothing changes until you confirm.");
-  assert.equal(page.el("switch-hint").textContent,
-               "No captions from either streamer until the new streamer starts speaking.");
+               "Current: @maria.ventas · Continues until you confirm");
   const [current, other] = page.el("switch-recent-list").children;
   assert.equal(current.textContent, "@maria.ventas (current)");
-  assert.equal(other.title, "Select @otra.tienda. You’ll still need to confirm.");
+  assert.equal(other.title, "Needs confirmation");
   const input = page.el("switch-input");
   input.value = "@otra.tienda";
   input.fire("input");
-  assert.equal(page.el("switch-hint").textContent,
-               "No captions from either streamer until @otra.tienda starts speaking.");
   page.advance(1000);                                                    // 过了防抖，这一下算确认
   page.offline();
   page.el("switch-confirm").click();
   assert.equal(page.el("switch-error").textContent,
-               "Lost connection to the local service. Reconnecting… Try again in a moment.");
+               "App not connected. Nothing was done.");
   page.online();
   page.el("room-input").value = "";                                      // 取不到正在听的主播名
   page.el("switch-btn").click();                                         // 收起
   page.el("switch-btn").click();                                         // 重新打开
   assert.equal(page.el("switch-panel").classList.contains("hidden"), false);
-  assert.equal(page.el("switch-sub").textContent, "Monitoring continues until you confirm.");
+  assert.equal(page.el("switch-sub").textContent, "Continues until you confirm");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1510,10 +1532,12 @@ test("英文页：抽屉里的「重译」——没译出来的也能点；只�
   assert.equal(item.querySelector(".cmt-zh").textContent, "I'm going to kill you");
   assert.equal(item.querySelector(".cmt-orig").cls.includes("hidden"), false, "先失败、重译成了：原文行回来");
   // 没成：说明画在抽屉那一行，几秒后收起
-  const sorry = "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 500. The current translation is unchanged.";
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry });
+  const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";   // 第一行画出来，第二行放悬停
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why, tone: "fail" });
   assert.equal(redo().textContent, "Couldn’t retranslate");
+  assert.equal(row().querySelector(".gev-redo-note").querySelector(".lamp").className, "lamp fail");
   assert.equal(row().querySelector(".gev-redo-note").textContent, sorry);
+  assert.equal(row().querySelector(".gev-redo-note").title, why);
   assert.equal(row().querySelector(".gev-redo-note").getAttribute("role"), "status");
   page.fire(4000);                                   // 「重译失败」4 秒后回到「重译」
   assert.equal(redo().textContent, "Retranslate");
@@ -1524,7 +1548,7 @@ test("英文页：抽屉里的「重译」——没译出来的也能点；只�
 });
 
 
-test("英文页：重译进行中断了线——重连（hello + 回放）后按钮不再卡在「重译中…」；抽屉开着时回放补上译文", () => {
+test("英文页：重译进行中断了线——重连（hello + 回放）后按钮不再卡在「重译中」；抽屉开着时回放补上译文", () => {
   const page = runDesktop();
   helloGuard(page);
   page.push(CLAUDE_ENGINE);
@@ -1578,8 +1602,8 @@ test("英文页：抽屉里正显示着的那一行，重译的说明只出现�
   openReview(page);
   const footer = () => page.el("app-version").textContent;
   const before = footer();
-  const sorry = "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 500. The comment still shows the original text.";
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry });
+  const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";   // 第一行画出来，第二行放悬停
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why });
   const row = page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   assert.equal(row.querySelector(".gev-redo-note").textContent, sorry);
   assert.equal(footer(), before, "抽屉里已经有了，页脚不再重复");

@@ -2,7 +2,7 @@
 //
 // 页面在 node:vm 里真的跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍：
 //   U7 首次下载识别模型：status 带结构化的 progress（kind 为 model_download）时，中间卡片写下载进度；
-//      顶部横幅照旧是服务端那整句。没有 progress 的连接中（detail 再长）卡片照旧写「正在连接 @…」，
+//      顶部横幅照旧是服务端那几行。没有 progress 的连接中（detail 再长）卡片照旧写「正在连接 @…」，
 //      不把横幅那句搬进来；
 //   U8 直播中这一场还没出过字幕：中间卡片写「等待字幕」，第一句一到就收起（直播中清空过字幕、
 //      再开下一场也一样）；
@@ -24,27 +24,27 @@ const TEXT = {
     connecting: "Connecting to @luna_demo…",
     download: (p) => "Downloading speech model… " + p + "%",
     waiting: "Waiting for captions…",
-    cmtConnected: "Connected. Waiting for comments…",
-    cmtDisconnected: "Disconnected. Reconnecting…",
+    cmtConnected: "No comments",
+    cmtDisconnected: "Comments not connected",
     badInput: /^Link or username not recognizedThe @username is on the streamer’s profile\. Display names don’t work\.$/,
     ready: "Ready",
   },
   zh: {
     connecting: "正在连接 @luna_demo…",
-    download: (p) => "正在下载识别模型… " + p + "%",
+    download: (p) => "正在下载语音模型… " + p + "%",
     waiting: "等待字幕",
-    cmtConnected: "已连接，等待观众发评论…",
-    cmtDisconnected: "评论流断开，重连中…",
+    cmtConnected: "暂无弹幕",
+    cmtDisconnected: "弹幕未连接",
     badInput: /^无法识别链接或用户名@用户名见主播主页，昵称不可用。$/,
     ready: "待机",
   },
 };
 // 服务端发的下载进度那句（app/pipeline.py _model_download_progress 的样子，虚构的数）：只进横幅
 const DL_DETAIL = {
-  en: "Downloading speech model large-v3-turbo… 37% (600 of 1620 MB, first time only). Keep this window open.",
-  zh: "正在下载识别模型 large-v3-turbo：37%（600 / 1620 MB，仅首次需要，请保持窗口打开）…",
+  en: "Speech model: Downloading… 37%\nlarge-v3-turbo, 600 of 1620 MB, first time only.\nKeep this window open while it downloads.",
+  zh: "语音模型：下载中 37%\nlarge-v3-turbo，600 / 1620 MB，仅首次需要。\n下载期间请勿关闭窗口。",
 };
-const RESOLVING = { en: "Getting the stream URL…", zh: "正在解析直播流地址…" };
+const RESOLVING = { en: "Live stream: Looking up the stream URL…", zh: "直播流：正在获取流地址…" };
 
 function hello(page, status, extra = {}) {
   page.push({ type: "hello", config: Object.assign({ status, room_url: ROOM, version: "1.2.3" }, extra) });
@@ -81,11 +81,13 @@ for (const lang of ["en", "zh"]) {
 
   // ---- U7 ------------------------------------------------------------------------------------------
 
-  test(lang + "：U7 首次下载模型：中间卡片写下载进度，横幅照旧是服务端那整句", () => {
+  test(lang + "：U7 首次下载模型：中间卡片写下载进度，横幅照旧是服务端那几行", () => {
     const page = runDesktop(lang);
     hello(page, { state: "connecting", detail: DL_DETAIL[lang], progress: { kind: "model_download", pct: 37 } });
     assert.deepEqual(hint(page), { shown: true, inline: false, text: W.download(37), parent: "live-frame" });
-    assert.equal(page.el("status-banner").textContent, DL_DETAIL[lang]);
+    // 第一行是主行，其余几行收在「详情」后面
+    const [main, ...more] = DL_DETAIL[lang].split("\n");
+    assert.equal(page.el("status-banner").textContent, main + (lang === "en" ? "Details" : "详情") + more.join(""));
     assert.equal(isShown(page.el("status-banner")), true);
     // 进度往前走：每条 status 都带着新的百分比
     status(page, "connecting", DL_DETAIL[lang].replace("37", "64"), { progress: { kind: "model_download", pct: 64 } });
@@ -135,7 +137,7 @@ for (const lang of ["en", "zh"]) {
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  test(lang + "：U8 页面打开时已经在直播、回放里有这一场的字幕：不写「等待第一句」", () => {
+  test(lang + "：U8 页面打开时已经在直播、回放里有这一场的字幕：不写「等待字幕」", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1, { replay: true });
@@ -143,7 +145,7 @@ for (const lang of ["en", "zh"]) {
     assert.equal(hint(page).shown, false);
   });
 
-  test(lang + "：U8 回放里只有上一场的字幕（这一场的分隔线在最后）：写「等待第一句」，改成末尾一行", () => {
+  test(lang + "：U8 回放里只有上一场的字幕（这一场的分隔线在最后）：写「等待字幕」，改成末尾一行", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1, { replay: true });
@@ -153,7 +155,7 @@ for (const lang of ["en", "zh"]) {
     assert.equal(lastChild(page), page.el("connect-hint"), "这一行在上一场字幕的下面");
   });
 
-  test(lang + "：U8 停止后再开：上一场字幕还在，「等待第一句」是末尾一行；新一场第一句到了收起", () => {
+  test(lang + "：U8 停止后再开：上一场字幕还在，「等待字幕」是末尾一行；新一场第一句到了收起", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1);
@@ -170,7 +172,7 @@ for (const lang of ["en", "zh"]) {
     assert.equal(hint(page).shown, false);
   });
 
-  test(lang + "：U8 直播中点了清空字幕：这一场早就出过字幕，不改写成「等待第一句」", () => {
+  test(lang + "：U8 直播中点了清空字幕：这一场早就出过字幕，不改写成「等待字幕」", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1);
@@ -204,7 +206,7 @@ for (const lang of ["en", "zh"]) {
     });
   }
 
-  test(lang + "：U8 连接中又回到直播中（流断了重连上）：这一场出过字幕，不写「等待第一句」", () => {
+  test(lang + "：U8 连接中又回到直播中（流断了重连上）：这一场出过字幕，不写「等待字幕」", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1);

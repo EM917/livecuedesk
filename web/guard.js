@@ -197,14 +197,14 @@ function guardCapsule(state) {
            reenable: st === "tripped", reenableOk: state.reenable_ok !== false };
 }
 
-/* 卡片上的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「只用规则」 */
+/* 卡片上的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「仅规则」 */
 function guardSummaryParts(state, nMarked) {
   var st = state || {};
   var on = !!st.enabled;
   var parts = [on ? L("开启", "On") : L("关闭", "Off")];
   if (on) {
     parts.push(st.status === "claude" || st.status === "paused" ? L("规则 + Claude", "Rules + Claude")
-                                                               : L("只用规则", "Rules only"));
+                                                               : L("仅规则", "Rules only"));
   }
   var n = Math.max(0, Math.round(Number(nMarked != null ? nMarked : st.n_marked) || 0));
   if (n > 0) parts.push(LN(n, "关注 " + n + " 人", n + " marked", n + " marked"));
@@ -347,6 +347,13 @@ function guardEl(doc, tag, cls, text) {
   if (cls) el.className = cls;
   if (text != null) el.textContent = text;
   return el;
+}
+// 重译说明那行小字前面的圆点（字幕、弹幕栏、留意页共用）：tone 是 "warn" 黄 / "fail" 红 / "" 灰，没给就不画
+function guardNoteLamp(doc, el, tone) {
+  if (tone == null) return;
+  var lamp = guardEl(doc, "span", "lamp" + (tone ? " " + tone : ""));
+  lamp.setAttribute("aria-hidden", "true");
+  el.insertBefore(lamp, el.firstChild);
 }
 function guardName(el) { el.setAttribute("translate", "no"); return el; }      // 昵称、账号：浏览器翻译不去改
 function guardBody(el) { el.classList.add("i18n-data"); return el; }          // 弹幕正文：留给浏览器翻译，英文检查豁免
@@ -545,6 +552,8 @@ function guardRenderEvents(doc, box, events, ctx) {
     var redo = row.cid && ctx && ctx.redoOf ? ctx.redoOf(row.cid) : null;
     if (redo && redo.note) {
       var said = guardEl(doc, "div", "gev-redo-note", redo.note);
+      guardNoteLamp(doc, said, redo.noteTone);
+      if (redo.noteTitle) said.title = redo.noteTitle;
       said.setAttribute("role", "status");
       el.appendChild(said);
     }

@@ -379,7 +379,7 @@ class EngineProvisionMixin:
                 else L("停止后", "after monitoring stops"))
         text = L("翻译模型未下载\n{} 将在{}自动下载。",
                  "Translation model not downloaded\n{} downloads automatically {}.").format(model_label(need), when)
-        said, tone = "本地翻译模型 {} 还没下载，{}自动下载".format(model_label(need), when), "attn"   # said 进终端，字不动
+        said, tone = "本地翻译模型 {} 还没下载，{}自动下载".format(model_label(need), when), "attn"  # i18n: terminal（said 进终端，字不动）
         from .translator import local_engine_model
         waiting = getattr(self, "_engine_pending", None)
         if waiting and local_engine_model(waiting) == need and not self._update_in_progress():

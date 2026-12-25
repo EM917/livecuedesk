@@ -102,7 +102,7 @@ of these codes in the audit log: `blocked_by_system`, `no_browser_data`,
 not come out of decryption; start again and, if a Keychain dialog asks for
 "Chrome Safe Storage", enter the Mac login password and choose Always Allow.
 
-<a id="code-4003110"></a>**"TikTok didn't provide a stream URL for this live stream (code 4003110)."**
+<a id="code-4003110"></a>**"TikTok didn't provide a stream URL" (code 4003110 in the details).**
 That code is TikTok's generic refusal; the response carries no reason, and the
 app does not invent one. The app retries up to three times, each lookup taking
 about 40 seconds, and the page says which attempt is running. Meanwhile, open
@@ -174,13 +174,13 @@ stream URL fails six times in a row. A pasted stream URL stops after two
 connection attempts in a row with no audio. The status line counts the
 interruptions in this session ("interruption 7 this session").
 
-Two notices say how much was heard. "No stream audio for N min" appears after
-2 minutes without stream audio and goes away with the first audio. "Only N% of
-stream audio arrived in the last 5 min" appears when less than 70% arrived,
-and goes away above 85%; a small "Last 5 min: N% received" badge under the
+Two notices say how much was heard. "Stream audio: Nothing received for
+N min" appears after 2 minutes without stream audio and goes away with the first
+audio. "Stream audio: N% received" appears when less than 70% of the last 5 minutes arrived,
+and goes away above 85%; a small "Stream audio N%" badge under the
 large caption shows the same number. Audio that only arrives late, when the
 app closes a stalled connection, is still transcribed and checked for banned
-terms; it doesn't count as received in real time, and the notices say how much
+terms; it doesn't count as received in real time, and Details in the notices says how much
 of it was checked. Details: [Keeping the stream](fault-tolerance.md#keeping-the-stream).
 
 To go back to the previous reconnect rules for one run (look up the stream URL
@@ -217,7 +217,7 @@ said; English segments are translated into Spanish.
 **Switching to another streamer during a session.** Click **Switch Streamer**
 in the top bar, paste the new live link or @username, or pick one from Recent
 Streams (the current streamer is marked and can't be picked), and choose the
-brand. The button then reads **Click Again to Switch to @name**; click it
+brand. The button then reads **Confirm Switch to @name**; click it
 within 6 seconds to confirm. The current session stops and a new one starts
 with the same spoken language, re-reading the glossaries and the banned-term
 list. Neither streamer has captions until the new one starts speaking, and a
@@ -294,7 +294,7 @@ clip is saved, but it never gets the badge; `relabel` is only recorded). The thr
 recognition failure; no flag doesn't mean recognition was right. Banned-term matching still
 runs first on the raw recognized text and uses none of this. With `"asr_uncertain_chip": true`
 in `settings.json` (off by default; read when a session starts), captions whose segment hit one
-of the first four rules get a "Recognition unclear · check the original" badge on the caption
+of the first four rules get a "Recognition unclear" badge on the caption
 card and under the large caption; hover it to see what was observed. The text itself is never
 changed, the translation engine is not told anything, and the badge never appears on alerts, the
 phone page or the Floating Window. To switch off the risk flags, the audio clips and the badge

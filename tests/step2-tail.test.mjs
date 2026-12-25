@@ -2,7 +2,7 @@
 // 几何那一半（量真页面）在 tests/test_i18n_dom.py 的「第二步收尾」几条。页面是 node:vm 里真跑的 web/app.js、web/flash.js，中英各一遍。
 //   1 带标签的弹幕固定两行（名字 + 时间 / 标签 · 说明），说明一律次要字色    2 闪购那一格所有要处理的句子在截止时间前面
 //   3 user_interaction 暂停：标题「已暂停」、颜色照旧黄、判断不动；那句话写后果    4 禁用的图标按钮用 --text-3、悬停不变
-//   5 弹幕格最小高度只在子行露出来时算子行那 34px    6 留意页底色跟圆角    7 标为已看折行左对齐    8 状态标签不转大写
+//   5 弹幕格最小高度只在子行露出来时算子行那 34px    6 留意页底色跟圆角    7 标为已读折行左对齐    8 状态标签不转大写
 //   9 全部看过是下划线文字    10 同看面板第二句不再以「已打开。」「On.」开头    11 状态行展开超过四成时底部渐隐
 //   12 星和时间用同一个条件    13 品牌和报警格隔 8px    14 时长和主播名的间距；没有时长时没有「·」
 import { test } from "node:test";
@@ -184,7 +184,7 @@ test("第 4 条：禁用的图标按钮字色用 --text-3，悬停不变亮、�
 // ---- 5 弹幕格最小高度 ----------------------------------------------------------------------------------------
 
 for (const lang of ["zh", "en"]) {
-  test("第 5 条：子行没露出来时最小高度不算那 34px；露出来（评论流断开、本场重新启用）才算，露出的东西收起又撤掉（" + lang + "）", () => {
+  test("第 5 条：子行没露出来时最小高度不算那 34px；露出来（后端给了说明、本场重新启用）才算，露出的东西收起又撤掉（" + lang + "）", () => {
     assert.match(rule("#comment-panel"), /--cmt-subline-h:\s*0px/);
     assert.match(rule("#comment-panel.has-subline"), /--cmt-subline-h:\s*34px/);
     assert.match(rule("#comment-panel.open"), /var\(--cmt-subline-h\)/, "最小高度还是按这个变量算");
@@ -194,7 +194,9 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "comment_source", backend: "connected" });
     assert.ok(!panel.classList.contains("has-subline"), "连上了：子行收起，不算");
     page.push({ type: "comment_source", backend: "disconnected" });
-    assert.ok(panel.classList.contains("has-subline"), "断开：子行露出来");
+    assert.ok(!panel.classList.contains("has-subline"), "断开：标题行写重新连接中，子行不露");
+    page.push({ type: "comment_source", backend: "error", detail: "HTTP 400" });
+    assert.ok(panel.classList.contains("has-subline"), "后端给了说明：子行露出来");
     page.push({ type: "comment_source", backend: "connected" });
     assert.ok(!panel.classList.contains("has-subline"), "又连上：撤掉");
     // 熔断后子行里露出「本场重新启用」
@@ -216,9 +218,9 @@ test("第 6 条：留意页（.guard-drawer）有自己的底色，底边两个�
   assert.match(rule(".panel"), /border-radius:\s*var\(--r-group\)/, "弹幕格自己的圆角就是这个");
 });
 
-// ---- 7 标为已看折行 -------------------------------------------------------------------------------------------
+// ---- 7 标为已读折行 -------------------------------------------------------------------------------------------
 
-test("第 7 条：「标为已看」不留左右内边距和外边距——折到第二行时和上一行左边对齐", () => {
+test("第 7 条：「标为已读」不留左右内边距和外边距——折到第二行时和上一行左边对齐", () => {
   const r = rule(".alert-line .cond-act");
   assert.match(r, /padding:\s*0\s*[;}]|padding:\s*0;/);
   assert.match(r, /margin:\s*0\s*[;}]|margin:\s*0;/);

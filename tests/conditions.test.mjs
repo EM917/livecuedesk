@@ -36,6 +36,16 @@ test("同一级新的在前", () => {
   assert.deepEqual(ids(c), ["c", "b", "a"]);
 });
 
+test("同色里原来更重的在前（data.was），没给的照新旧", () => {
+  const c = createConditions();
+  c.set("status", "attn", { was: "fail" });          // 主播未在直播：状态是出错，显示成黄
+  c.set("a", "attn", {});
+  c.set("b", "attn", {});
+  assert.deepEqual(c.list().map((it) => it.id), ["status", "b", "a"]);
+  c.set("x", "fail", {});
+  assert.deepEqual([c.first().id, c.worst()], ["x", "fail"], "颜色仍排在前面");
+});
+
 test("只改文字不算新：倒计时每秒更新不会跳到最前", () => {
   const c = createConditions();
   c.set("retry", "info", { text: "10" });

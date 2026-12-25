@@ -238,7 +238,7 @@ minute are accepted, and the app keeps the original text of only the latest 200
 comments; a click it cannot serve gets a short note under that comment, and the
 existing translation (or the original text, for a comment that had none) stays.
 When a retranslation comes back, a note under the comment (and on its row in the
-drawer) says **Retranslated**, or **The retranslation is the same as before.**
+drawer) says **Retranslated**, or **Retranslated, same result**
 when it matches the translation already shown, for a few seconds. While
 monitoring, each click writes one `comment_redo` record to the session's audit
 log with codes and numbers only: whether a new translation came back and, if
@@ -257,7 +257,7 @@ be more correct. Details are in
 
 During a stream, when the numbers in the original and the translation don't
 match (2 boxes became 3, or `70% de descuento` became 30% off), the caption is
-marked **Numbers may not match · check the original**. The translation still
+marked **Check numbers**. The translation still
 appears as is and is never changed or blocked. If you click Retranslate and the
 new translation matches, the mark goes away. No mark doesn't mean every number
 is right: it can't see a number that was left out, two numbers that were

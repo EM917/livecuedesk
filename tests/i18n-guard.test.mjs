@@ -59,8 +59,8 @@ test("中文页：守卫不执行，L 还是 i18n.js 的那个，各模块照旧
   assert.equal(ctx.alertTitle(2), "(2) 疑似违禁词 · LiveCueDesk");
   assert.equal(ctx.selfcheckSummary({ fail: 0, warn: 0, total: 11 }).text, "全部正常");
   assert.equal(ctx.shareButtonText(true, 2).text, "手机同看 · 2 人观看");
-  assert.equal(ctx.switchButtonLabel(null, "").text, "确认换主播");
-  assert.match(ctx.sessionDividerText({ ts: 1, streamer: "x" }), / 以下为 @x ──$/);
+  assert.equal(ctx.switchButtonLabel(null, "").text, "换主播");
+  assert.match(ctx.sessionDividerText({ ts: 1, streamer: "x" }), /^── \d\d:\d\d:\d\d · @x ──$/);
   assert.equal(ctx.buildBrandOptionList([])[0].label, "不限（默认）");
   assert.equal(ctx.guardCatLabel("threat"), "疑似人身威胁");
   assert.equal(ctx.flashChip({ conn: "unreachable" }, 0).text, "未运行");
@@ -78,7 +78,7 @@ test("英文页：守卫同样不执行，各模块出英文（窗口标题与�
   assert.equal(ctx.selfcheckSummary({ fail: 0, warn: 0, total: 11 }).text, "No issues");
   assert.equal(ctx.shareButtonText(true, 2).text, "Phone Viewing · 2 watching");
   assert.equal(ctx.switchButtonLabel(null, "").text, "Switch Streamer");
-  assert.match(ctx.sessionDividerText({ ts: 1, streamer: "x" }), / Now monitoring @x ──$/);
+  assert.match(ctx.sessionDividerText({ ts: 1, streamer: "x" }), /^── \d\d:\d\d:\d\d · @x ──$/);
   assert.equal(ctx.buildBrandOptionList([])[0].label, "Any (default)");
   assert.equal(ctx.alertTierText("fuzzy"), "Similar");
   assert.equal(ctx.guardCatLabel("threat"), "Possible threat of harm");

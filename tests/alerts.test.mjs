@@ -72,10 +72,10 @@ test("别的场次的报警标成上一场；没有场次标记的不判", () =>
 });
 
 test("本场总数多于面板上的条数时说出来", () => {
-  assert.equal(A.sessionNote(73, 50), "显示最近 50 条，本场共 73 条");
+  assert.equal(A.sessionNote(73, 50), "显示 50 条，共 73 条");
   assert.equal(A.sessionNote(50, 50), "");
   assert.equal(A.sessionNote(3, 3), "");
-  assert.equal(A.sessionNote(12, 0), "显示最近 0 条，本场共 12 条");
+  assert.equal(A.sessionNote(12, 0), "显示 0 条，共 12 条");
   assert.equal(A.ALERT_PANEL_CAP, 50);
 });
 

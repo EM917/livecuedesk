@@ -9,7 +9,7 @@
 //      和它互不牵连；Esc / 点外面 / × 关），清空了小格就没了；直播中照旧是停靠栏里的一格。报警关着时小格照露、写「关闭」、空心灯；
 //   6. 正在取景框里的那一句：历史里那张卡片加 .on-air（直播画面里藏起来），换句挪到新的那张，回首页去掉；卡片本身不删，
 //      跟随用的计数不变；
-//   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「确认开始」、换主播「再点一次：改听 @B」；
+//   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「确认开始」、换主播「确认换到 @B」；
 //   8. 状态行：只有一条时不要右边的箭头（没有折起来的部分时脚本藏它；那一条折着时样式不画它）；「电脑休眠过」那条按普通的一条排（在要留意的后面）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -244,11 +244,29 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "alert-panel") && has(page, "alert-panel", "open"), "直播中那一格不是浮层：Esc 不碰它");
   });
 
-  test(name("报警关着：直播中小格照露、写「关闭」、空心灯；没有报警时标题行没有「⋯」"), () => {
+  test(name("报警开着：没收到词条数只写已开启；有词条写条数；一条能用的都没有时红灯、说清不会报警"), () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true });
+    const cell = () => [page.el("alert-state").textContent, page.el("alert-lamp").className, page.el("alert-empty").textContent];
+    assert.deepEqual(cell(), [T2("已开启", "On"), "lamp on", T2("暂无报警", "No alerts")]);
+    page.push({ type: "watchlist", count: 53 });
+    assert.deepEqual(cell(), [T2("已开启 · 53 个词条", "On · 53 terms"), "lamp on", T2("暂无报警", "No alerts")]);
+    assert.equal(page.el("alert-mode-tag").textContent, T2("已开启", "On"));
+    page.push({ type: "watchlist", count: 0 });
+    assert.deepEqual(cell(), [T2("已开启 · 无可用词条", "On · No usable terms"), "lamp fail",
+                              T2("无可用词条，不会报警", "No usable terms. No alerts will show.")]);
+    page.push(alertMsg("a1", "variant"));
+    assert.deepEqual(cell(), [T2("1 条", "1 alert"), "lamp warn", ""], "有报警时照旧跟着最重那条走");
+    assert.equal(page.el("alert-mode-tag").textContent, T2("1 条", "1"));
+    assert.equal(page.el("alert-btn").getAttribute("aria-label"), T2("违禁词报警：1 条", "Banned-Term Alerts: 1 alert"));
+  });
+
+  test(name("报警关着：直播中小格照露、写「已关闭」、空心灯；没有报警时标题行没有「⋯」"), () => {
     const page = loadDesktop({ lang });
     hello(page, { alerts_enabled: false });
     assert.ok(!hidden(page, "alert-btn"));
-    assert.equal(page.el("alert-mode-tag").textContent, T2("关闭", "Off"));
+    assert.equal(page.el("alert-mode-tag").textContent, T2("已关闭", "Off"));
+    assert.equal(page.el("alert-empty").textContent, T2("报警已关闭，命中仅记录", "Alerts are off. Matches are only logged."));
     for (const c of ["lit", "warn", "fail"]) assert.ok(!has(page, "alert-btn", c), c);
     assert.equal(page.el("alert-lamp").className, "lamp", "空心灯");
     assert.ok(hidden(page, "alert-menu-btn"), "没有报警：标题行不要「⋯」（里面只有清空报警）");
@@ -302,7 +320,7 @@ for (const lang of ["zh", "en"]) {
     const input = page.el("switch-input");
     input.value = "@otra.tienda";
     input.fire("input");
-    assert.match(confirm.textContent, lang === "en" ? /^Click Again to Switch to @otra\.tienda$/ : /^再点一次：改听 @otra\.tienda/);
+    assert.match(confirm.textContent, lang === "en" ? /^Confirm Switch to @otra\.tienda$/ : /^确认换到 @otra\.tienda$/);
     assert.equal(confirm.dataset.confirm, "1", "第二下等着：红字红边");
     input.value = "@luna_demo";                      // 改回正在听的那个：不能点，也就不红
     input.fire("input");

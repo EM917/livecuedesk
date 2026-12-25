@@ -54,7 +54,7 @@ UI_FILES = (
     "app/browser_login.py", "app/comment_redo.py", "app/comment_source.py", "app/comments.py",
     "app/detector.py",
     "app/diskspace.py", "app/ffmpeg_bin.py", "app/float_window.py", "app/hwdetect.py",
-    "app/instance.py", "app/localmodel.py",
+    "app/incident_log.py", "app/instance.py", "app/localmodel.py",
     "app/macbrand.py", "app/native_dialog.py", "app/pipeline.py", "app/pipeline_disk.py",
     "app/pipeline_engine.py", "app/pipeline_flash.py", "app/pipeline_float.py", "app/pipeline_guard.py",
     "app/pipeline_asr_fetch.py", "app/pipeline_crash.py", "app/pipeline_flash_recap.py", "app/pipeline_probe.py",
@@ -152,7 +152,6 @@ UI_NAMES = {
     "开始": "Start",
     "停止": "Stop",
     "换主播": "Switch Streamer",
-    "确认换主播": "Switch Streamer",
     "一键更新": "Update Now",
     "更新说明": "Release Notes",
     "重译": "Retranslate",
@@ -256,6 +255,8 @@ EN_WORD_EXCEPTIONS = {}
 # ---- G3：同一句中文只许有一种英文 -------------------------------------------------------
 # 中文臂 → 理由。同一句中文在不同位置确实该译成不同英文时才登记。
 SAME_ZH_DIFFERENT_EN = {
+    "直播间链接或 @用户名": "首页输入框上方的标题读作 Live Link or @username（Title Case，是标题）；换主播面板输入框里的占位字读作 "
+                            "Live link or @username（句首大写）",
     "已关闭": "状态词读作 Off；自检「观众弹幕留意」那一行的整句读作 Turned off（审计和终端记的是它，不跟着界面换）",
     "关闭": "状态读作 Off（设置行摘要、同看开关），窗口按钮读作 Close（关窗确认框）",
     "浮窗": "全称读作 Floating Window；状态条上那颗小格的简称读作 Float（只此一处，tests/float-button.test.mjs 钉着）。"
@@ -273,6 +274,9 @@ SAME_ZH_DIFFERENT_EN = {
           "照拆句的规矩（英文不用分号）；只有在冒号或括号后面逐条列「名字：原因」时读作 '; '"
           "（磁盘「未删除」清单、浏览器登录的观察、没过安全校验的解析层），"
           "改成句号会让后面几条脱离冒号，读不出还是同一张清单",
+    "没有可用的翻译引擎": "报警没译出来的原因有两份：手机页把它拼进括号里，读作小写开头的片段；电脑页面悬停里是句首，读作大写开头"
+                        "（app/pipeline.py _translate_alert 的 why 和 reason）",
+    "翻译超时或出错": "同上，why 和 reason 两份只差句首大小写",
 }
 
 # ---- R13–R16：英文界面字的写法（tests/test_i18n_style_rules.py 执行） ---------------------------
@@ -343,11 +347,7 @@ STYLE_EXCEPTIONS = {
 # JS 的对按两臂引用的变量比（tools/i18n_pairs.py 的 R2）。英文有意省掉中文里的某个变量时登记在这里：
 # 中文臂的字面文字（变量处为空，即 Pair.zh）→ 理由。登记了的对，英文臂的变量只要是中文臂的子集就算过；
 # 英文多出中文里没有的变量照样报。
-R2_EN_OMITS = {
-    "再点一次：改听 @（停止监听 @）": "换主播的武装态：@A 已经写在上面的副标题里（Now monitoring @A. "
-                                  "Nothing changes until you confirm.），英文只说改听谁，按钮才放得下"
-                                  "（tests/switch.en.test.mjs 钉着按钮字）",
-}
+R2_EN_OMITS = {}
 
 # ---- R12：中文恒等函数 ------------------------------------------------------------------
 # 只在英文一路改东西、中文一路原样返回的函数。strip-check 把 f(x, …) 剥成 x。

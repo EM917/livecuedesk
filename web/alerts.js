@@ -68,10 +68,8 @@ function isOtherSession(msg, currentSession) {
    要说出来，不然「50」看起来像是全部。shown 是面板上属于本场的条数。 */
 function sessionNote(total, shown) {
   var n = shown || 0;
-  // 手动清过面板时 n 可以是 0，本场只有 1 条也会走到这里：英文按 total 分单复数
-  return total > n ? LN(total, "显示最近 " + n + " 条，本场共 " + total + " 条",
-                        "Showing the latest " + n + " of 1 alert this session",
-                        "Showing the latest " + n + " of " + total + " alerts this session") : "";
+  // 手动清过面板时 n 可以是 0
+  return total > n ? L("显示 " + n + " 条，共 " + total + " 条", "Showing " + n + " of " + total) : "";
 }
 
 if (typeof module !== "undefined" && module.exports) {

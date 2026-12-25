@@ -550,7 +550,7 @@ AUTONYMS = {"中文"}
 # 文字也必须是这四个字，不按 class 整类放行
 AUTONYM_IDS = {"lang-head-zh": "界面语言"}
 HOME_MAX_SCROLL = 48     # 首页最多滚这么多 CSS 像素（.start-panel 顶上的空白最多 72px，滚掉的只是空白）
-STARTING = {"等待连接…", "Starting…", "连接中…", "Connecting…"}
+STARTING = {"启动中", "Starting…", "连接中", "Connecting…"}
 # 没有已播时长时状态词后面直接接空格和 @主播名（图里不放时长：它每秒在变，两次出的图就不逐字节相同了）
 STATUS_LIVE = {"en": "Live @", "zh": "直播中 @"}
 STATUS_IDLE = {"en": "Ready", "zh": "待机"}

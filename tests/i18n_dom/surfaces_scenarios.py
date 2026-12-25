@@ -241,7 +241,7 @@ def _many_steps():
 def phone_scenarios(tmp):
     base = _phone_data(tmp, "base")
     worst = _phone_data(tmp, "worst")
-    ended = {"type": "status", "state": "ended", "detail": S.LIVE_ENDED_NOTE}
+    ended = {"type": "status", "state": "ended", "detail": ""}
     denied = [{"type": "viewer_denied", "reason": "token"}]
     full = [{"type": "viewer_denied", "reason": "full"}]
     off = [{"type": "viewer_denied", "reason": "off"}]

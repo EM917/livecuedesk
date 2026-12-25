@@ -549,6 +549,7 @@ class CaptionServer:
             if "backend" in msg:
                 self.config["comment_backend"] = msg.get("backend")
                 self.config["comment_detail"] = msg.get("detail", "")
+                self.config["comment_tone"] = msg.get("tone")
         elif msg.get("type") == "comment_update":
             # 译文是后补的：历史里那条也要补上，否则重连回放会只剩原文/pending
             for c in reversed(self.comments):
@@ -765,8 +766,8 @@ class CaptionServer:
           * paths：要原样复制的文件路径列表（专家审查 I8，「完全磁盘访问权限」那一步要加的解释器路径）。
             不复用 command：command 是可以原样照做的命令，路径不是命令。手机同看只转发 state 和 ts
             （app/viewer.py 的白名单），本机路径不出这台电脑；
-          * tone：横幅那一条的灯，"ok"（绿）/ "info"（灰）/ "attn"（黄）/ "fail"（红）。只管这颗灯：状态、排在第几条、
-            总灯照旧看 state；不给就按 state 画（web/app.js paintBannerTone、statusBannerLevel）。"""
+          * tone：横幅那一条的显示颜色，"ok"（绿）/ "info"（灰）/ "attn"（黄）/ "fail"（红），和 state 平常的不一样时才给。
+            灯、排在第几条、总灯都看它，state 本身不变；不给就按 state 画（web/app.js paintBannerTone、statusBannerLevel）。"""
         msg = {"type": "status", "state": state, "detail": detail, "ts": time.time()}
         if command:
             msg["command"] = command

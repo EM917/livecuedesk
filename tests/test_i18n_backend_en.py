@@ -424,5 +424,5 @@ def test_engine_notes_name_the_engines_in_english(monkeypatch, tmp_path):
     assert labels and labels <= {"Local Hy-MT2 1.8B", "Google (free)"}, labels
     banner = [i18n.render(m["text"], i18n.EN) for m in server.incidents(Pipeline.ENGINE_INCIDENT)
               if m["level"] != "clear"]
-    assert banner and banner[-1].startswith("Local Hy-MT2 1.8B returned no translation 3 times "
-                                            "in a row."), banner
+    assert banner and banner[-1].startswith("Translation Engine: No translation from Local Hy-MT2 1.8B · "
+                                            "Banned-term alerts not affected\nNo translation 3 times in a row."), banner

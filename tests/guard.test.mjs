@@ -134,10 +134,10 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
 
 // 以前这里钉状态胶囊 #guard-state 的 label / title（常态只画「弹幕留意」、整句在 title）。胶囊已经不露出
 // （style.css `#guard-state { display: none !important; }`），label / title 只给藏着的胶囊用。看得见的是弹幕格标题行的状态字
-// #comment-head-state（app.js paintCommentHead / guardHeadText）：评论流连上、格子展开时写「评论流已连接 · 留意方式」——
-// 只用规则 / 规则 + Claude 写短词，别的状态（关闭、被环境变量关闭、每一个 warn）写 guard.js 的整句（没复核绝不显示成没问题）；
+// #comment-head-state（app.js paintCommentHead / guardHeadText）：评论流连上、格子展开时写「已连接 · 留意方式」——
+// 仅规则 / 规则 + Claude 写短词，别的状态（关闭、被环境变量关闭、每一个 warn）写 guard.js 的整句（没复核绝不显示成没问题）；
 // title 和字相同（放不下省略号时看全句）。英文在 guard.en.test.mjs
-test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和所有 warn 写全句，title 同字", () => {
+test("弹幕格标题行：仅规则 / 规则 + Claude 写短词，关闭和所有 warn 写全句，title 同字", () => {
   // text（抽屉状态行、标题行的整句用的）仍是整句
   assert.equal(G.guardCapsule(STATE).text, "弹幕留意：只用规则");
   const claude = G.guardCapsule({ status: "claude", backend: "claude", enabled: true });
@@ -151,9 +151,9 @@ test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和�
     assert.equal(head.textContent, text, why);
     assert.equal(head.title, text, why);
   };
-  shows("评论流已连接 · 只用规则", "rules");
+  shows("已连接 · 仅规则", "rules");
   page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
-  shows("评论流已连接 · 规则 + Claude", "claude");
+  shows("已连接 · 规则 + Claude", "claude");
   // 不是常态的都写全：关闭、被环境变量关闭，以及每一个 warn
   const others = STATUS_CODES.filter((c) => c !== "rules" && c !== "claude");
   assert.ok(others.length >= 10 && others.includes("tripped") && others.includes("off"), others.join());
@@ -162,12 +162,12 @@ test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和�
     page.push({ type: "config", guard_state: st });
     const text = G.guardStateText(st);
     assert.ok(text.length > "弹幕留意".length, status);
-    shows("评论流已连接 · " + text, status);
+    shows("已连接 · " + text, status);
   }
   page.push({ type: "config", guard_state: { status: "env_off" } });
   assert.match(head.textContent, /TLT_COMMENT_GUARD/);
   page.push({ type: "config", guard_state: { status: "off" } });
-  shows("评论流已连接 · 弹幕留意：已关闭", "off");
+  shows("已连接 · 弹幕留意：已关闭", "off");
   // 短词不带「只用规则」以外的标签词、因果词，也过第八条的中文臂
   for (const st of [STATE, { status: "claude", backend: "claude", enabled: true }]) {
     page.push({ type: "config", guard_state: st });
@@ -176,14 +176,14 @@ test("弹幕格标题行：只用规则 / 规则 + Claude 写短词，关闭和�
 });
 
 test("设置行摘要：开关 · 实际在起作用的复核方式 · 关注人数", () => {
-  assert.equal(G.guardSummary(STATE, 0), "开启 · 只用规则");
+  assert.equal(G.guardSummary(STATE, 0), "开启 · 仅规则");
   assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "claude", backend: "claude" }), 12), "开启 · 规则 + Claude · 关注 12 人");
   // 选了 Claude 但没在复核：写实际在起作用的
-  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "no_sdk", backend: "claude" }), 0), "开启 · 只用规则");
-  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "no_review", backend: "claude" }), 0), "开启 · 只用规则");
+  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "no_sdk", backend: "claude" }), 0), "开启 · 仅规则");
+  assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "no_review", backend: "claude" }), 0), "开启 · 仅规则");
   assert.equal(G.guardSummary(Object.assign({}, STATE, { enabled: false, status: "off" }), 3), "关闭 · 关注 3 人");
-  assert.equal(G.guardSummary(STATE), "开启 · 只用规则", "没传人数就看 state.n_marked");
-  assert.equal(G.guardSummary(Object.assign({}, STATE, { n_marked: 2 })), "开启 · 只用规则 · 关注 2 人");
+  assert.equal(G.guardSummary(STATE), "开启 · 仅规则", "没传人数就看 state.n_marked");
+  assert.equal(G.guardSummary(Object.assign({}, STATE, { n_marked: 2 })), "开启 · 仅规则 · 关注 2 人");
   assert.equal(G.guardSummary(null, 0), "关闭");
 });
 
@@ -700,12 +700,13 @@ test("抽屉：redoOf 给了就画「重译」按钮和说明，点了回调 onR
   assert.equal(box.querySelector(".gev-redo"), null);
   G.guardRenderEvents(doc, box, { e1: ev }, {
     marked: {}, onRedo: (cid) => clicked.push(cid),
-    redoOf: (cid) => ({ text: "重译", title: "用更强的模型重新翻译这条弹幕", disabled: false, note: "弹幕重译没有成功" }) });
+    redoOf: (cid) => ({ text: "重译", title: "用更强的模型重新翻译这条弹幕", disabled: false, note: "重译失败", noteTitle: "未收到译文。" }) });
   const btn = box.querySelector(".gev-redo");
   assert.equal(btn.textContent, "重译");
   btn.click();
   assert.deepEqual(clicked, ["c9"]);
-  assert.equal(box.querySelector(".gev-redo-note").textContent, "弹幕重译没有成功");
+  assert.equal(box.querySelector(".gev-redo-note").textContent, "重译失败");
+  assert.equal(box.querySelector(".gev-redo-note").title, "未收到译文。");
 });
 
 // ---- 接线：重连不算「已看」（专家审查 F2）---------------------------------------------------------

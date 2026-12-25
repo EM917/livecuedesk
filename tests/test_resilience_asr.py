@@ -20,7 +20,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 import app.resolver
-from app import asr
+from app import asr, i18n
 from app import pipeline as pipeline_mod
 from app import selfcheck
 from app.audit import AuditLog
@@ -44,7 +44,7 @@ class StubServer:
         self.statuses = []
         self.broadcasts = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.statuses.append((state, detail))
 
     async def broadcast(self, msg):
@@ -185,6 +185,11 @@ def fake_mlx_cache(monkeypatch):
     return holder
 
 
+def both(text):
+    """界面上的一句：(中文, 英文)。"""
+    return str(text), i18n.render(text, "en")
+
+
 def health_texts(server):
     return [m["text"] for m in server.of("health")]
 
@@ -231,10 +236,27 @@ def test_repeated_mlx_failures_switch_to_the_cached_cpu_turbo(monkeypatch, tmp_p
     assert "hf_secret" not in json.dumps(fallback) and "hf_secret" not in json.dumps(
         rows(p.audit.path, "asr_failed"))
     assert [m["level"] for m in server.of("health")] == ["degraded", "lagging", "ok"]
-    assert any("已改用 CPU 识别" in t for t in health_texts(server))
+    assert "语音识别：已改用 CPU · 报警可能延后" in health_texts(server)
     assert not any("请点「停止」再「开始翻译」" in t for t in health_texts(server))
     incidents = server.config["incidents"]
     assert "asr-fallback" in incidents and "session:asr-failing" not in incidents
+    # 主行和持续提示的主行一字不差（页面按主行去重），审计里记的照旧是原来那句
+    assert both(incidents["asr-fallback"]["text"]) == (
+        "语音识别：已改用 CPU · 报警可能延后\n"
+        "GPU 识别连续出错，当前使用 ct2/large-v3-turbo/cpu/int8，速度较慢。\n"
+        "直播结束后重新打开程序，将再次尝试 GPU。",
+        "Speech Recognition: Switched to CPU · Alerts may be delayed\n"
+        "GPU speech recognition kept failing. Using ct2/large-v3-turbo/cpu/int8, which is slower.\n"
+        "Reopen the app after the stream to try the GPU again.")
+    assert [both(m["text"])[1] for m in server.of("health")][:2] == [
+        "Speech Recognition: Keeps failing · Not checking for banned terms\n"
+        "Failed 3 times in a row. Switching to CPU (ct2/large-v3-turbo/cpu/int8).",
+        "Speech Recognition: Switched to CPU · Alerts may be delayed"]
+    assert "语音识别：连续出错 · 期间未检测违禁词\n连续 3 次出错，正在改用 CPU（ct2/large-v3-turbo/cpu/int8）。" \
+        in health_texts(server)
+    assert [(r["reason"], r["text"]) for r in rows(p.audit.path, "health")][:2] == [
+        ("asr_failing", "🔴 识别连续 3 次出错，这期间的音频没有做违禁词检测，正在改用 CPU 识别…"),
+        ("asr_fallback", "⚠️ GPU 识别连续出错，已改用 CPU 识别（较慢，可能积压）")]
     assert [r["reason"] for r in rows(p.audit.path, "health")] == [
         "asr_failing", "asr_fallback", "backlog"]
     assert p._asr_check_state()["fallback"]["to"] == "ct2/large-v3-turbo/cpu/int8"
@@ -258,10 +280,13 @@ def test_failures_without_a_cached_fallback_do_not_reload_and_say_so(monkeypatch
     assert events == [] and broken.calls == 7
     assert p._transcriber is broken
     texts = health_texts(server)
-    assert len(texts) == 1 and "程序自动恢复不了——请关闭程序重新打开" in texts[0]
+    assert len(texts) == 1 and texts[0].startswith("语音识别：未检测违禁词 · 需重新打开程序\n")
+    assert "无法自动恢复。\n1. 退出并重新打开程序。" in texts[0]
     assert "请点「停止」" not in texts[0]
     incident = server.config["incidents"]["session:asr-failing"]
-    assert incident["level"] == "error" and "关闭程序重新打开" in incident["text"]
+    assert incident["level"] == "error" and incident["text"] == texts[0]
+    assert [r["text"] for r in rows(p.audit.path, "health")] == [
+        "🔴 识别连续 3 次出错，这期间的音频没有做违禁词检测。程序自动恢复不了——请关闭程序重新打开；若仍出错请反馈"]
     fallback = rows(p.audit.path, "asr_backend_fallback")
     assert len(fallback) == 1 and fallback[0]["to"] is None
     assert fallback[0]["reason"] == "fallback_not_cached"
@@ -305,7 +330,7 @@ def test_the_switch_happens_at_most_once_per_session(monkeypatch, tmp_path):
     stream_once(p, slot)
 
     assert len(created) == 1                       # 换上的也坏了：不再来回加载
-    assert "程序自动恢复不了" in health_texts(server)[-1]
+    assert "无法自动恢复" in health_texts(server)[-1]
     fallback = rows(p.audit.path, "asr_backend_fallback")
     assert [r["to"] for r in fallback] == ["ct2/large-v3-turbo/cpu/int8", None]
     assert fallback[1]["reason"] == "already_switched"
@@ -328,7 +353,7 @@ def test_a_fallback_that_fails_to_load_is_reported_not_retried(monkeypatch, tmp_
     stream_once(p, slot)
 
     assert len(calls) == 1
-    assert "程序自动恢复不了" in health_texts(server)[-1]
+    assert "无法自动恢复" in health_texts(server)[-1]
     fallback = rows(p.audit.path, "asr_backend_fallback")
     assert len(fallback) == 1 and fallback[0]["to"] is None
     assert "truncated" in fallback[0]["fallback_error"]
@@ -592,7 +617,7 @@ def test_stop_during_the_cpu_switch_never_loads_a_model_next_to_it(monkeypatch, 
         if not same_config:
             p.args.beam = 3                              # 改了识别参数：配置 key 变了
         second = asyncio.ensure_future(p._run_stream_inner(DIRECT_URL))
-        waited = await _until(lambda: any("还在加载" in d for _, d in server.statuses))
+        waited = await _until(lambda: any("正在等待上一场的 CPU 模型（" in d for _, d in server.statuses))
         gate.set()
         await second
         return waited
@@ -655,8 +680,8 @@ def test_a_stalled_call_is_audited_once_and_reannounced_only_on_change(tmp_path)
     run(p._check_asr_stall(calm, now=1071.0))          # 没新变化：不重复发
     health = p.server.of("health")
     assert len(health) == 1 and health[0]["level"] == "degraded"
-    assert "61 秒没有返回" in health[0]["text"]
-    assert "「停止/开始」不会重新加载识别模型" in health[0]["text"]
+    assert str(health[0]["text"]).startswith("语音识别：61 秒无响应 · 报警可能遗漏\n")
+    assert "停止后重新开始不会重新加载模型" in health[0]["text"]
     stalled = rows(p.audit.path, "asr_stalled")
     assert stalled == [dict(stalled[0], inflight_sec=61.0, backlog_sec=40.0, dropped=0)]
 
@@ -669,9 +694,13 @@ def test_a_stalled_call_is_audited_once_and_reannounced_only_on_change(tmp_path)
     p._asr_inflight = None                             # 调用终于返回了
     run(p._check_asr_stall(dropping, now=1091.0))
     last = p.server.of("health")[-1]
-    assert last["level"] == "degraded" and "已丢弃 2 段" in last["text"]
+    assert last["level"] == "degraded" and str(last["text"]).startswith(
+        "语音识别：延迟 58 秒 · 2 段未检测违禁词\n")
     assert "不会漏掉" not in last["text"]
-    assert [r["reason"] for r in rows(p.audit.path, "health")] == ["asr_stalled", "backlog"]
+    health = rows(p.audit.path, "health")
+    assert [r["reason"] for r in health] == ["asr_stalled", "backlog"]
+    assert health[0]["text"].startswith("🔴 一段音频识别已 61 秒没有返回；")        # 审计里照旧
+    assert health[1]["text"].startswith("🔴 检测已降级：识别落后 58 秒；")
 
 
 def test_the_degraded_banner_no_longer_promises_no_loss():
@@ -680,7 +709,7 @@ def test_the_degraded_banner_no_longer_promises_no_loss():
     assert "不会漏掉" not in p.server.of("health")[-1]["text"]
     p.telemetry.audio_segments_dropped = 3
     run(p._announce_health("degraded", 59.0))
-    assert "已丢弃 3 段" in p.server.of("health")[-1]["text"]
+    assert "本场共 3 段" in p.server.of("health")[-1]["text"]
 
 
 def test_the_worker_marks_a_call_in_flight_only_while_it_runs(monkeypatch, tmp_path):
@@ -742,7 +771,7 @@ def test_health_stays_red_while_every_asr_call_fails(monkeypatch, tmp_path):
     assert snap["audio_segments_dropped"] == 5 and snap["audio_segments_asr_failed"] == 5
     health = server.of("health")
     assert [m["level"] for m in health] == ["degraded"]
-    assert "程序自动恢复不了" in health[0]["text"]
+    assert "无法自动恢复" in health[0]["text"]
     assert [(r["level"], r["reason"]) for r in rows(p.audit.path, "health")] == [
         ("degraded", "asr_failing")]
     assert "session:asr-failing" in server.config["incidents"]
@@ -755,9 +784,10 @@ def test_the_degraded_text_counts_only_audio_the_backlog_pushed_out():
     p.telemetry.drop_audio(asr_failed=True)
     run(p._announce_health("degraded", 45.0))
     assert "已丢弃" not in p.server.of("health")[-1]["text"]
+    assert "未检测" not in p.server.of("health")[-1]["text"]
     p.telemetry.drop_audio()                            # 这一段才是积压挤掉的
     run(p._announce_health("degraded", 59.0))
-    assert "已丢弃 1 段" in p.server.of("health")[-1]["text"]
+    assert "本场共 1 段" in p.server.of("health")[-1]["text"]
 
 
 def test_the_stall_check_counts_only_audio_the_backlog_pushed_out(tmp_path):
@@ -820,7 +850,8 @@ def test_model_load_failure_is_audited_and_names_no_cause(monkeypatch, tmp_path)
     assert slots == []
     state, text = server.statuses[-1]
     assert state == "error"
-    assert "识别模型（ct2/small）没能加载" in text and "确认网络和磁盘空间" in text
+    assert str(text).startswith("语音模型：加载失败 · 无字幕和报警\n1. 检查网络和磁盘空间。\n")
+    assert "\nct2/small：" in text
     assert "请检查网络后" not in text and "下载/加载识别模型失败" not in text
     assert "hf_secret" not in text
     failed = rows(_latest_log(tmp_path), "asr_load_failed")
@@ -869,7 +900,17 @@ def test_mlx_load_failure_falls_back_only_to_a_fully_cached_cpu_turbo(monkeypatc
     assert (config["backend"], config["model"], config["device"]) == \
         ("ct2", "large-v3-turbo", "cpu")
     assert config["requested"]["backend"] == "mlx" and config["fallback"]["from"]
-    assert "asr-fallback" in server.config["incidents"]
+    assert [both(d) for s, d in server.statuses if s == "connecting" and "改用 CPU" in d] == [(
+        "语音模型：加载失败，正在改用 CPU…\nmlx/large-v3 未能加载，正在加载 ct2/large-v3-turbo/cpu/int8。",
+        "Speech model: Couldn’t load. Switching to CPU…\n"
+        "mlx/large-v3 didn’t load. Loading ct2/large-v3-turbo/cpu/int8.")]
+    assert both(server.config["incidents"]["asr-fallback"]["text"]) == (
+        "语音识别：已改用 CPU · 报警可能延后\n"
+        "语音模型 mlx/large-v3 未能加载，当前使用 ct2/large-v3-turbo/cpu/int8，速度较慢。\n"
+        "直播结束后重新打开程序，将再次尝试原模型。",
+        "Speech Recognition: Switched to CPU · Alerts may be delayed\n"
+        "The speech model mlx/large-v3 didn’t load. Using ct2/large-v3-turbo/cpu/int8, which is slower.\n"
+        "Reopen the app after the stream to try the original model again.")
     row = run(selfcheck.check_asr(p.args, p._asr_check_state()))
     assert row["level"] == "warn" and "换成了慢的方式" in row["detail"]
 
@@ -1232,7 +1273,7 @@ def test_a_mid_live_list_edit_is_announced_once_per_change(monkeypatch, tmp_path
         return path
 
     path = run(scenario())
-    notices = [m for m in server.of("notice") if "违禁词表已修改" in m.get("text", "")]
+    notices = [m for m in server.of("notice") if "违禁词表：已修改" in m.get("text", "")]
     assert len(notices) == 2
     changed = rows(path, "terms_changed")
     assert len(changed) == 2 and changed[0]["hash"] != changed[1]["hash"]

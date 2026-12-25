@@ -263,11 +263,13 @@ def test_an_audit_still_failing_at_stop_leaves_a_record_instead_of_a_promise(mon
 
     run(scenario())
     banners = incidents_of(server, "session:audit-write")
-    assert banners and "程序会继续重试" in banners[0]["text"]
+    assert banners and "正在重试" in banners[0]["text"]
     last = banners[-1]
-    assert last["level"] == "error" and "继续重试" not in last["text"]
-    assert "到这场监听结束也没有恢复" in last["text"]
-    assert re.search(r"\d+ 条记录没有留下，\d+ 条会话头/报警/会话尾没能补写", last["text"])
+    assert last["level"] == "error" and "正在重试" not in last["text"]
+    assert last["text"].startswith("审计日志：未恢复 · ")
+    total, retained, lost = (int(n) for n in re.search(
+        r"未恢复 · (\d+) 条记录未写入\n.*报警和场次记录 (\d+) 条，其他 (\d+) 条。", last["text"]).groups())
+    assert total == retained + lost and retained > 0
     assert server.config["incidents"]["session:audit-write"]["text"] == last["text"]
 
 
@@ -282,7 +284,7 @@ def test_an_audit_that_recovered_before_stop_ends_on_the_recovered_note(monkeypa
 
     run(scenario())
     last = incidents_of(server, "session:audit-write")[-1]
-    assert last["level"] == "warn" and "现在已恢复写入" in last["text"]
+    assert last["level"] == "warn" and last["text"].startswith("审计日志：已恢复 · ")
 
 
 # ---- 一键更新进行中不下载模型 --------------------------------------------------------------

@@ -25,16 +25,17 @@ const pureModule = () => createRequire(import.meta.url)("../web/live-ui.js");
 
 const TEXT = {
   zh: {
-    pending: "翻译中…", failed: "翻译失败", refused: "未翻译（接口拒答）",
-    notTranslation: "未翻译（结果不像译文）", dropped: "翻译已跳过",
+    pending: "翻译中", failed: "翻译失败", refused: "接口拒答", refusedTitle: "翻译接口拒答，显示原文。",
+    notTranslation: "译文无效", dropped: "翻译已跳过",
     sec: (n) => n + " 秒前", min: (n) => n + " 分钟前",
-    lagTitle: "从这一句的声音结束算起，超过 15 秒才显示",
+    lagTitle: "自本句声音结束起计算。",
   },
   en: {
-    pending: "Translating…", failed: "Translation failed", refused: "Not translated (API refusal)",
-    notTranslation: "Not translated (the result didn’t look like a translation)", dropped: "Translation skipped",
+    pending: "Translating…", failed: "Translation failed", refused: "Refused by API",
+    refusedTitle: "The translation API returned a refusal. Showing the original text.",
+    notTranslation: "Invalid translation", dropped: "Translation skipped",
     sec: (n) => n + " sec ago", min: (n) => n + " min ago",
-    lagTitle: "Counted from when the audio for this line ended. Shown after 15 sec",
+    lagTitle: "Counted from the end of this line’s audio.",
   },
 };
 const CJK = /[　-〿぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;
@@ -61,7 +62,7 @@ for (const lang of ["zh", "en"]) {
 
   // ---- 0. 待译停留 ----------------------------------------------------------------------------
   // 用户 10-22 定的「等译文到了再一起换」：新的一句还在翻译时大字幕停在上一句，有了结局再整句换上；
-  // 等满 HOLD_MS 还没结局就照以前的样子先放原文。卡片（字幕记录）不受影响，照常先出原文、「翻译中…」
+  // 等满 HOLD_MS 还没结局就照以前的样子先放原文。卡片（字幕记录）不受影响，照常先出原文、「翻译中」
 
   // 大字幕上先摆好一句译好了的（上一句）
   const settled = (page, id, es, zh) => {
@@ -77,10 +78,10 @@ for (const lang of ["zh", "en"]) {
     page.advance(3999);
     assert.equal(bar(page).big, "你好", "还没到 4 秒：停在上一句");
     page.fire(HOLD_MS);
-    // 12-16 起：先放的原文大字是灰的（.pending），下面小字写「翻译中…」（界面文字，不算正文），不画角标
+    // 12-16 起：先放的原文大字是灰的（.pending），下面小字写「翻译中」（界面文字，不算正文），不画角标
     assert.deepEqual([bar(page).big, bar(page).small, bar(page).chip], ["esto tarda mucho", X.pending, null]);
     assert.ok(page.el("live-translated").classList.contains("pending"), "先放原文：大字灰");
-    assert.ok(!page.el("live-original").classList.contains("i18n-data"), "「翻译中…」是界面文字，照样要查");
+    assert.ok(!page.el("live-original").classList.contains("i18n-data"), "「翻译中」是界面文字，照样要查");
     page.push({ type: "caption_update", id: 2, translated: "这个要很久", translate_state: "ok", quality: 1 });
     assert.deepEqual([bar(page).big, bar(page).small], ["这个要很久", "esto tarda mucho"]);
     assert.ok(!page.el("live-translated").classList.contains("pending"), "译文到了：大字不再是灰的");
@@ -96,6 +97,8 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual([bar(page).big, bar(page).small, bar(page).chip], ["no se oye bien", null, X.refused]);
     assert.ok(page.el("live-state").classList.contains("fail"));
     assert.deepEqual(cardChips(page), ["", X.refused]);
+    assert.equal(page.el("live-state").title, X.refusedTitle, "悬停说显示的是原文");
+    assert.deepEqual(page.el("history").querySelectorAll(".state-chip").map((c) => c.title || ""), ["", X.refusedTitle]);
     page.fire(HOLD_MS);                                                  // 已经换上了：4 秒到点什么都不做
     assert.deepEqual([bar(page).big, bar(page).chip], ["no se oye bien", X.refused]);
     page.push(caption(3, "otra"));
@@ -169,7 +172,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual([bar(page).big, bar(page).small], ["已经译好", "ya traducida"]);
     page.push(caption(3, "en espera"));
     page.push(caption(4, "ultima", { replay: true, restore: true }));    // 重连回放：断线前屏幕上就是它
-    assert.deepEqual([bar(page).big, bar(page).small], ["ultima", X.pending], "restore 那句还在翻译：同样先灰、写「翻译中…」");
+    assert.deepEqual([bar(page).big, bar(page).small], ["ultima", X.pending], "restore 那句还在翻译：同样先灰、写「翻译中」");
     page.fire(HOLD_MS);                                                  // 第 3 句的等待已经被 restore 取代
     assert.equal(bar(page).big, "ultima");
   });
@@ -207,12 +210,12 @@ for (const lang of ["zh", "en"]) {
 
   // 以前这条钉的是「译文还在路上时大字幕先放原文」：每句先闪一下西语、约 0.9 秒后跳成中文（专家审查 U1）。
   // 用户 10-22 定了「等译文到了再一起换」，这里改钉新的样子
-  test(L("大字幕：译文还在路上时不换句——停在上一句（第一句之前就空着），卡片上照常是「翻译中…」；译文到了整句一起换上"), () => {
+  test(L("大字幕：译文还在路上时不换句——停在上一句（第一句之前就空着），卡片上照常是「翻译中」；译文到了整句一起换上"), () => {
     const page = loadDesktop({ lang });
     hello(page);
     page.push(caption(1, "hola a todas"));
     assert.ok(hiddenOf(page, "live-bar"), "第一句：大字幕先不放西语");
-    assert.equal(cardTrans(page), X.pending, "历史卡片上有「翻译中…」");
+    assert.equal(cardTrans(page), X.pending, "历史卡片上有「翻译中」");
 
     page.push({ type: "caption_update", id: 1, translated: "大家好", translate_state: "ok", quality: 1 });
     assert.deepEqual([bar(page).big, bar(page).small, bar(page).chip], ["大家好", "hola a todas", null]);
@@ -410,7 +413,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(bar(page), { big: "no se oye", small: X.pending, chip: null, lag: X.sec(20), meta: true }, "只有滞后");
     page.push({ type: "caption_update", id: 1, translated: null, translate_state: "failed", refused: true });
     assert.deepEqual(bar(page), { big: "no se oye", small: null, chip: X.refused, lag: X.sec(20), meta: true }, "角标 + 滞后");
-    assert.ok(!page.el("live-translated").classList.contains("pending"), "确定没有译文了：大字不再是灰的，「翻译中…」收起");
+    assert.ok(!page.el("live-translated").classList.contains("pending"), "确定没有译文了：大字不再是灰的，「翻译中」收起");
     page.push({ type: "caption_update", id: 1, translated: "听不清", translate_state: "ok", quality: 2 });
     assert.deepEqual([bar(page).chip, bar(page).lag, bar(page).meta], [null, X.sec(20), true]);
     onBar(page, caption(2, "sin datos"));
@@ -745,7 +748,7 @@ function fontPx(selector, scale) {
   return Number(px[1]) * scale;
 }
 // 没调过滑块时的字号（--cap-scale = 1）。12-16 起历史字幕、弹幕照设计稿放大一号：卡片译文 17 → 19、原文 13 → 14、
-// 「翻译中…」14 → 15，弹幕原文 12 → 13（弹幕译文设计稿也是 15，不动）。滑块照旧按比例带
+// 「翻译中」14 → 15，弹幕原文 12 → 13（弹幕译文设计稿也是 15，不动）。滑块照旧按比例带
 const TODAY = {
   ".cap .orig": 14, ".cap .trans": 19, ".cap .trans.pending": 15,
   ".cmt-zh": 15, ".cmt-zh.pending": 13, ".cmt-orig": 13,
@@ -778,7 +781,7 @@ test("样式表：大字幕下面的一行说明（角标、滞后）字号固�
   }
 });
 
-test("样式表：「翻译中…」占位提示不再用 --label-3（约 2:1），提到 --label-2 的档", () => {
+test("样式表：「翻译中」占位提示不再用 --label-3（约 2:1），提到 --label-2 的档", () => {
   // --text-dim 是 --label-2 的别名，两个都指到 --text-2（界面换新配色后）
   assert.equal(rootVar("--text-dim"), "var(--text-2)");
   assert.equal(rootVar("--label-2"), "var(--text-2)");

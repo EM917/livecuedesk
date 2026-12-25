@@ -30,7 +30,7 @@ function initialSwitchState() {
  *
  * target 为空（认不出主播名）：回到初始态，不武装。
  * target 就是当前正在监听的主播（大小写不敏感）：记下 target 但不武装——
- * 调用方（switchButtonLabel）据此显示「正在监听的就是 @A」而不是确认文案，
+ * 调用方（switchButtonLabel）据此显示「正在监听 @A」而不是确认文案，
  * 按钮本该被禁用，没有什么可确认的。
  * 其余情况：武装，armedAt 记为 now，交给 shouldConfirmSwitch 判断是否过期/防抖。 */
 function armSwitch(target, currentStreamer, now) {
@@ -52,7 +52,7 @@ function isSwitchExpired(state, now) {
 // 这条规则本身也能被测，不依赖真的等 6 秒。
 /* 超时只解除「武装」，目标保留：输入框里还是那个主播，按钮回到可点的第一步
  * （「换到 @B」），点一下重新武装。以前连目标一起清掉，按钮变成禁用的
- * 「确认换主播」，中控犹豫超过 6 秒就只能改输入或重点 chip 才能继续。 */
+ * 「换主播」，中控犹豫超过 6 秒就只能改输入或重点 chip 才能继续。 */
 function expireSwitchState(state, now) {
   if (!isSwitchExpired(state, now)) return state;
   return { target: state.target, armed: false, armedAt: null };
@@ -88,27 +88,22 @@ function shouldConfirmSwitch(state, now, currentStreamer) {
 
 /* 确认按钮该显示什么文案、要不要禁用。三种情况：
  *   1. 目标就是当前主播：不管武装与否，禁用并说清楚「已经在监听这个人」
- *   2. 武装了、目标是别的主播：「再点一次：改听 @B（停止监听 @A）」
+ *   2. 武装了、目标是别的主播：「确认换到 @B」
  *   3. 有目标但没武装（超时复位过）：「换到 @B」，可点——点一下重新武装
  *   4. 其余（还没输入、输入认不出主播）：中性文案，禁用 */
 function switchButtonLabel(state, currentStreamer) {
   var cur = currentStreamer ? String(currentStreamer) : "";
   var target = state && state.target ? state.target : "";
   if (target && cur && target.toLowerCase() === cur.toLowerCase()) {
-    return { text: L("正在监听的就是 @" + cur, "Already Monitoring @" + cur), disabled: true };
+    return { text: L("正在监听 @" + cur, "Monitoring @" + cur), disabled: true };
   }
   if (state && state.armed && target) {
-    // 英文不写括号那半句：@A 已经在上面的副标题里，按钮才放得下。
-    // 两臂引用的变量因此不同，登记在 tests/i18n_rules.py 的 R2_EN_OMITS。
-    // 中文武装态今天就放不下，要靠 #switch-confirm 能折行（spec §11 第 3 条，L1）
-    var text = cur
-      ? L("再点一次：改听 @" + target + "（停止监听 @" + cur + "）",
-          "Click Again to Switch to @" + target)
-      : L("再点一次：改听 @" + target, "Click Again to Switch to @" + target);
+    // 不写「停止监听 @A」：@A 已经写在上面的副标题里（当前 @A · 确认前不中断），按钮才放得下
+    var text = L("确认换到 @" + target, "Confirm Switch to @" + target);
     return { text: text, disabled: false };
   }
   if (target) return { text: L("换到 @" + target, "Switch to @" + target), disabled: false };
-  return { text: L("确认换主播", "Switch Streamer"), disabled: true };
+  return { text: L("换主播", "Switch Streamer"), disabled: true };
 }
 
 /* Node 测试环境导出；浏览器里作为全局函数被 app.js 使用 */

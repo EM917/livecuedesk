@@ -32,7 +32,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from app import browser_login, diskspace, flash_sale, i18n, qr, selfcheck, viewer
-from app.pipeline import LIVE_ENDED_NOTE, Pipeline, browser_only_message
+from app.pipeline import Pipeline, browser_only_message
 from app.server import CaptionServer, replay_payloads
 from app.telemetry import Telemetry
 from app.translator import engine_label, mask_key, restore_engine
@@ -824,7 +824,7 @@ def _phone(tmp):
     """手机四个场景。phone-live：每条后端文字都带 text_en / why_en，最后一条 status 是 ended。"""
     with i18n.use("en"):
         server, live = _live_server("en", tmp)
-        ended = {"type": "status", "state": "ended", "detail": LIVE_ENDED_NOTE}
+        ended = {"type": "status", "state": "ended", "detail": ""}
         messages = _phone_messages(server, live + [ended])
     denied = [{"type": "viewer_denied", "reason": "token"}]
     full = [{"type": "viewer_denied", "reason": "full"}]

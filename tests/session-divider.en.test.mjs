@@ -19,18 +19,18 @@ test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "en");
 });
 
-test("有主播名：── HH:MM:SS Now monitoring @x ──", () => {
+test("有主播名：── HH:MM:SS · @x ──", () => {
   const ts = 1759212089;
   assert.equal(D.sessionDividerText({ ts, streamer: "demo_cosas01" }),
-    "── " + hhmmss(ts) + " Now monitoring @demo_cosas01 ──");
+    "── " + hhmmss(ts) + " · @demo_cosas01 ──");
 });
 
 test("没有主播名：写 New session，不编造主播身份", () => {
   const ts = 1759212089;
   for (const msg of [{ ts }, { ts, streamer: "" }]) {
-    assert.equal(D.sessionDividerText(msg), "── " + hhmmss(ts) + " New session ──");
+    assert.equal(D.sessionDividerText(msg), "── " + hhmmss(ts) + " · New session ──");
   }
   const text = D.sessionDividerText(undefined);
-  assert.match(text, /^── \d\d:\d\d:\d\d New session ──$/);
+  assert.match(text, /^── \d\d:\d\d:\d\d · New session ──$/);
   assert.ok(!CJK.test(text), text);
 });

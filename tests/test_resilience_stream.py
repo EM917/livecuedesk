@@ -55,6 +55,11 @@ class RecordingServer(CaptionServer):
         return [(m["state"], m.get("detail", "")) for m in self.messages
                 if m.get("type") == "status"]
 
+    def tones(self, main):
+        """主行以 main 开头的那几条 status 的圆点颜色（没带 tone 的是 None）。"""
+        return [m.get("tone") for m in self.messages
+                if m.get("type") == "status" and str(m.get("detail", "")).startswith(main)]
+
     def incidents(self, key):
         return [m for m in self.messages if m.get("type") == "incident" and m.get("id") == key]
 
@@ -377,8 +382,8 @@ def test_clock_gap_with_a_stopped_monotonic_clock_is_recorded_and_stays_on_scree
     assert gap["gap_sec"] == 1380.0 and gap["wall_sec"] == 1390.0 and gap["mono_sec"] == 10.0
     assert gap["from"] and gap["to"]
     text = server.config["incidents"]["session:clock_gap"]["text"]
-    assert "电脑休眠或挂起了约 23 分钟" in text and "没有监听" in text
-    assert "接电源" in text
+    assert str(text).startswith("电脑休眠约 23 分钟，未监听\n")
+    assert "电脑休眠或挂起，期间未监听" in text and "接通电源" in text
     assert sess["gap"] is not None and sess["gap"]["diverged"] is True
     assert_no_cause_labels([text])
 
@@ -391,7 +396,7 @@ def test_clock_gap_on_a_clock_that_keeps_counting_only_says_the_program_did_not_
     gap = of_type(rows_of(p.audit.path), "clock_gap")[0]
     assert gap["clocks_diverged"] is False and gap["gap_sec"] == 60.0
     text = server.config["incidents"]["session:clock_gap"]["text"]
-    assert "程序约 60 秒没有运行" in text and "休眠或挂起了" not in text
+    assert str(text).startswith("程序未运行约 60 秒，未监听\n") and "休眠或挂起" not in text
     assert sess["gap"]["diverged"] is False
 
 
@@ -487,9 +492,10 @@ def test_offline_right_after_a_clock_gap_is_rechecked_once_before_ending(monkeyp
     run(p._run_stream_inner(ROOM))
     assert sessions == ["http://cdn/a.flv", "http://cdn/b.flv"]   # 复查说在播：接着监听
     assert probes == [ROOM]                                        # 只多问了一次房间接口
-    rechecks = [d for _, d in server.statuses if "再查一次" in d]
-    assert rechecks == ["电脑刚从休眠或挂起中恢复，TikTok 接口返回房间状态 4（已结束）；"
-                        "30 秒后再查一次再下结论…"]
+    rechecks = [d for _, d in server.statuses if "再次检查" in d]
+    assert rechecks == ["直播流：正在确认直播状态…\n电脑刚从休眠或挂起中恢复。\n"
+                        "TikTok 返回：已结束（状态 4）。\n30 秒后再次检查。"]
+    assert server.tones("直播流：正在确认直播状态") == ["attn"]
     assert server.statuses[-1][0] == "ended"                       # 第二次（没有休眠）才收手
     rows = audit_rows(tmp_path)
     waits = of_type(rows, "host_wait")
@@ -513,11 +519,11 @@ def test_offline_confirmed_by_the_recheck_ends_the_session(monkeypatch, tmp_path
     monkeypatch.setattr(resolver, "probe_room_status", probe)
     monkeypatch.setattr(p, "_stream_session", fake_session)
     run(p._run_stream_inner(ROOM))
-    assert server.statuses[-1][0] == "ended" and server.statuses[-1][1] == "上一场字幕在下方。"
+    assert server.statuses[-1][0] == "ended" and server.statuses[-1][1] == ""
     # 两个钟一起走多了（Windows 休眠或事件循环卡住）：不说休眠
-    rechecks = [d for _, d in server.statuses if "再查一次" in d]
-    assert rechecks == ["程序刚才约 60 秒没有运行，TikTok 接口返回房间状态 4（已结束）；"
-                        "30 秒后再查一次再下结论…"]
+    rechecks = [d for _, d in server.statuses if "再次检查" in d]
+    assert rechecks == ["直播流：正在确认直播状态…\n程序约 60 秒未运行。\n"
+                        "TikTok 返回：已结束（状态 4）。\n30 秒后再次检查。"]
     rows = audit_rows(tmp_path)
     assert [w["outcome"] for w in of_type(rows, "host_wait")] == ["ended"]
     assert of_type(rows, "session_end")[0]["reason"] == "offline"
@@ -555,7 +561,7 @@ def test_an_ended_verdict_that_beats_the_first_stats_tick_after_wake_is_still_re
     gaps = of_type(rows, "clock_gap")
     assert len(gaps) == 1 and gaps[0]["clocks_diverged"] is True
     assert [(w["trigger"], w["outcome"]) for w in of_type(rows, "host_wait")] == [("clock_gap", "live")]
-    assert any(d.startswith("电脑刚从休眠或挂起中恢复") for _, d in server.statuses)
+    assert any("\n电脑刚从休眠或挂起中恢复。\n" in d for _, d in server.statuses)
     assert "session:clock_gap" in server.config["incidents"]      # 已经发生过的事留在屏幕上
     assert of_type(rows, "session_end")[0]["reason"] == "offline"
 
@@ -626,8 +632,9 @@ def test_a_room_status_other_than_4_waits_and_resumes_when_live_again(monkeypatc
     monkeypatch.setattr(p, "_stream_session", fake_session)
     run(p._run_stream_inner(ROOM))
     assert sessions == ["http://cdn/a.flv", "http://cdn/b.flv"]
-    waiting = [d for s, d in server.statuses if "复查" in d]
-    assert waiting and "TikTok 接口返回房间状态 3（不是在播状态），每 60 秒复查一次，最多 10 分钟" in waiting[0]
+    waiting = [d for s, d in server.statuses if "等待直播恢复" in d]
+    assert waiting and "TikTok 返回：未在直播（状态 3）。\n每 60 秒检查一次，最多 10 分钟" in waiting[0]
+    assert set(server.tones("直播流：等待直播恢复")) == {"attn"}
     assert_no_cause_labels([d for _, d in server.statuses])
     waits = of_type(audit_rows(tmp_path), "host_wait")
     assert [(w["status"], w["outcome"], w["waited_sec"]) for w in waits] == [
@@ -858,8 +865,8 @@ def test_a_network_outage_pauses_resolving_without_spending_the_budget(monkeypat
     # 断网 11 次重探（远超 5 次重连预算）期间一次解析都没发，网络回来后接着监听
     assert len(resolves) == 3 and sessions == ["http://cdn/a.flv", "http://cdn/b.flv"]
     assert server.statuses[-1][0] == "ended"
-    down_texts = [d for _, d in server.statuses if "本机连不上 www.tiktok.com" in d]
-    assert down_texts and "网络恢复后自动重连" in down_texts[0]
+    down_texts = [d for _, d in server.statuses if d.startswith("网络：无法连接 TikTok · 已 ")]
+    assert down_texts and down_texts[0].endswith("未监听\n网络恢复后自动重新连接。")
     levels = [m["level"] for m in server.incidents("session:network")]
     assert levels[0] == "error" and levels[-1] == "clear"
     assert "session:network" not in server.config.get("incidents", {})
@@ -887,7 +894,7 @@ def test_a_network_that_never_returns_gives_up_at_the_ceiling(monkeypatch, tmp_p
     run(p._run_stream_inner(ROOM))
     assert len(probes) == 4                       # 首探 + 60 秒里每 20 秒一次
     state, detail = server.statuses[-1]
-    assert state == "error" and "本机连不上 www.tiktok.com 已超过 1 分钟" in detail
+    assert state == "error" and detail.startswith("监听：已停止 · 无法连接 TikTok\n超过 1 分钟无法连接 www.tiktok.com。")
     assert of_type(audit_rows(tmp_path), "session_end")[0]["reason"] == "network_down"
 
 
@@ -896,7 +903,7 @@ ONGOING = ("session:network", "session:audio_rate", "session:quiet_audio", "sess
 
 @pytest.mark.i18n_fixture
 def test_stopping_during_an_outage_takes_down_the_banners_that_promise_more_listening(monkeypatch, tmp_path):
-    """断网时点停止：「网络恢复后自动重连」这类说「正在进行」的提示一起撤掉。剧本靠 V1 每次重连都先探网络
+    """断网时点停止：「网络恢复后自动重新连接」这类说「正在进行」的提示一起撤掉。剧本靠 V1 每次重连都先探网络
     （这个文件整个钉在 V1 上）；V2 有声之后先用原地址重连，不探 www.tiktok.com。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     calls = []
@@ -1301,7 +1308,8 @@ def test_meter_events_become_audit_rows_and_persistent_notices(monkeypatch, tmp_
     ]))
     incidents = server.config["incidents"]
     assert "session:audio_rate" not in incidents
-    assert incidents["session:quiet_audio"]["text"].startswith("已收到 121 秒直播音频，但音量一直低于识别门限")
+    assert incidents["session:quiet_audio"]["text"].startswith(
+        "直播声音：音量过低 · 未检测违禁词\n已收到 121 秒声音，音量低于识别门限，未识别。")
     run(p._on_audio_events(sess, [("recovered", {"audio_sec": 58.0, "wall_sec": 60.0}),
                                   ("speech", {})]))
     assert "session:quiet_audio" not in server.config["incidents"]
@@ -1372,8 +1380,8 @@ def test_a_direct_address_that_stopped_serving_ends_with_a_plain_statement(monke
     monkeypatch.setattr(p, "_stream_session", fake_session)
     run(p._run_stream_inner(DIRECT))
     state, detail = server.statuses[-1]
-    assert state == "ended" and detail.startswith("这个直连地址已经拉不到数据，监听已停止")
-    assert not [d for _, d in server.statuses if "再试" in d]      # 没有时钟跳变：探一次就下结论
+    assert state == "ended" and detail.startswith("监听：已停止 · 流地址无数据\n")
+    assert not [d for _, d in server.statuses if "流地址无数据，" in d]      # 没有时钟跳变：探一次就下结论
     end = of_type(audit_rows(tmp_path), "session_end")[0]
     assert end["reason"] == "stream_ended" and end["probes"] == 1
 
@@ -1402,9 +1410,9 @@ def test_a_direct_address_that_fails_right_after_a_gap_is_tried_again_before_end
     monkeypatch.setattr(p, "_stream_session", fake_session)
     run(p._run_stream_inner(DIRECT))
     assert len(probes) == 3 and len(sessions) == 3      # 第三次探到数据：重连（之后的空轮照旧由预算兜底）
-    retries = [d for _, d in server.statuses if "再试" in d]
-    assert retries == ["电脑刚从休眠或挂起中恢复，这个直连地址暂时拉不到数据；2 秒后再试（第 1/4 次）…",
-                       "电脑刚从休眠或挂起中恢复，这个直连地址暂时拉不到数据；4 秒后再试（第 2/4 次）…"]
+    retries = [d for _, d in server.statuses if "流地址无数据，" in d]
+    assert retries == ["直播流：流地址无数据，2 秒后重试\n电脑刚从休眠或挂起中恢复。\n第 1/4 次。",
+                       "直播流：流地址无数据，4 秒后重试\n电脑刚从休眠或挂起中恢复。\n第 2/4 次。"]
     assert "ended" not in [state for state, _ in server.statuses]
     assert_no_cause_labels(retries)
     assert of_type(audit_rows(tmp_path), "session_end")[0]["reason"] == "reconnect_exhausted"
@@ -1436,8 +1444,8 @@ def test_a_direct_address_still_dead_after_the_retries_ends_and_says_how_often_i
     monkeypatch.setattr(p, "_stream_session", fake_session)
     run(p._run_stream_inner(DIRECT))
     assert len(probes) == 5
-    retries = [d for _, d in server.statuses if "再试" in d]
-    assert len(retries) == 4 and retries[-1].startswith("程序刚才约 60 秒没有运行，这个直连地址暂时拉不到数据；16 秒后再试")
+    retries = [d for _, d in server.statuses if "流地址无数据，" in d]
+    assert len(retries) == 4 and retries[-1].startswith("直播流：流地址无数据，16 秒后重试\n程序约 60 秒未运行。\n")
     assert all("休眠" not in d for d in retries)
     assert server.statuses[-1][0] == "ended"
     rows = audit_rows(tmp_path)

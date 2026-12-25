@@ -1362,7 +1362,7 @@ def test_float_page_shows_what_the_scenario_says(dom):
     for cls in ("guard-alert", "guard-amber", "guard-marked", "guard-note"):
         assert cls in html, "弹幕里没有 {} 的行".format(cls)
     for text in ("Possible redirect (link)", "Describes the viewer’s own experience", "Model: no attack found",
-                 "Not translated (API refusal)"):
+                 "Refused by API"):
         assert text in html, "页面上没有「{}」".format(text)
     assert "Short, with no question mark" not in html, "比最近 5 条都早的弹幕还留在浮窗里"
     assert "guard-mark-btn" not in html, "浮窗只显示，不该有加入关注名单的按钮"
@@ -1757,7 +1757,7 @@ def test_conditions_open_close_and_scroll(dom, name):
     toggle = collapsed["one"]["#cond-toggle"]
     if not (_vis(toggle) and re.search(r"\d", toggle["text"])):
         problems.append("收着时右边该有「另有 N 条」{}".format(toggle))
-    # 精确命中：新来的一条立刻在状态行出一条红的，排在别的前面；行内「标为已看」点得到。<860 变体汇总成一条「新 N 条」
+    # 精确命中：新来的一条立刻在状态行出一条红的，排在别的前面；行内「标为已读」点得到。<860 变体汇总成一条「N 条新报警」
     lines = _heads(opened["all"][".alert-line"])
     if len(lines) != 1:
         problems.append("精确命中应出一条红的，实际 {}".format(len(lines)))
@@ -1789,7 +1789,7 @@ def test_conditions_open_close_and_scroll(dom, name):
             problems.append("滚到底后最后一条仍在容器外 {} / {}".format(tail, last))
     elif "420x480" in name:
         problems.append("420×480 下状态行该多到要滚，场景没造够 {}".format(last))
-    for sel, what in (("#cond-toggle", "「收起」"), (".incident-close", "条上的 ×"), (".alert-line .cond-act", "「标为已看」")):
+    for sel, what in (("#cond-toggle", "「收起」"), (".incident-close", "条上的 ×"), (".alert-line .cond-act", "「标为已读」")):
         items = opened["reach"][sel]
         if not items:
             problems.append("{} 一个都没有".format(what))
@@ -1876,11 +1876,11 @@ def test_comment_segment_has_equal_gaps_above_and_below(dom, name):
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.stop_names())
 def test_stop_arms_without_moving_anything(dom, name):
-    """直播中点一下停止：变成「再点停止 / Stop?」（data-confirm=1），按钮宽度不变、旁边的小格和换主播一点不挪，状态条不溢出。"""
+    """直播中点一下停止：变成「确认停止 / Stop?」（data-confirm=1），按钮宽度不变、旁边的小格和换主播一点不挪，状态条不溢出。"""
     result = dom.scan(name)
     idle, armed = _mark(result, "idle")["one"], _mark(result, "armed")["one"]
     assert armed["#stop-btn"]["confirm"] == "1" and not idle["#stop-btn"]["confirm"], (idle["#stop-btn"], armed["#stop-btn"])
-    assert _vis(armed["#stop-armed"]) and armed["#stop-armed"]["text"] in ("再点停止", "Stop?"), armed["#stop-armed"]
+    assert _vis(armed["#stop-armed"]) and armed["#stop-armed"]["text"] in ("确认停止", "Stop?"), armed["#stop-armed"]
     assert armed["#stop-armed"]["textWidth"] <= armed["#stop-btn"]["width"] - 8, "武装的字贴边或被截 {} / {}".format(armed["#stop-armed"], armed["#stop-btn"])
     for sel in ("#stop-btn", "#switch-btn", ".chips", ".strip-actions", "#status-text"):
         for key in ("left", "width"):
@@ -2056,7 +2056,7 @@ def test_tail_comment_panel_min_height_counts_the_subline_only_when_it_shows(dom
 def test_tail_state_chip_keeps_its_case_and_language_codes_stay_uppercase(dom):
     """第 8 条：历史里的状态标签（「Translation skipped」）照原文大小写，语言码（ES、EN）照旧大写。"""
     got = _mark(dom.scan("tail-chip@1200x800"), "rest")["all"]
-    states = [m for m in got[".cap .state-chip"] if m["text"].startswith("Skipped")]
+    states = [m for m in got[".cap .state-chip"] if m["text"].startswith("Translation skipped")]
     assert states, "场景里该有一条被积压跳过的字幕 {}".format([m["text"] for m in got[".cap .state-chip"]])
     for m in states:
         assert m["tt"] == "none" and m["text"] == "Translation skipped", m
@@ -2068,7 +2068,7 @@ def test_tail_state_chip_keeps_its_case_and_language_codes_stay_uppercase(dom):
 @needs_mac
 @pytest.mark.parametrize("name", [n for n in S_LAYOUT.cond_names() if n.startswith("cond-many")])
 def test_tail_condition_row_button_is_underlined_text_and_the_open_list_fades(dom, name):
-    """第 7、9 条的样子：精确命中那一条行尾的「标为已看」是下划线文字、常规字重、没有框和底色；
+    """第 7、9 条的样子：精确命中那一条行尾的「标为已读」是下划线文字、常规字重、没有框和底色；
     第 11 条：状态行展开、超过窗口四成要滚时底部渐隐 24px，滚到底就没有了。"""
     result = dom.scan(name)
     opened, bottom = _mark(result, "open"), _mark(result, "open-bottom")
@@ -2077,7 +2077,7 @@ def test_tail_condition_row_button_is_underlined_text_and_the_open_list_fades(do
     assert acts, acts
     for m in acts:
         if "underline" not in m["td"] or m["shadow"] != "none" or m["fw"] != "400" or m["bg"] not in ("rgba(0, 0, 0, 0)", "transparent"):
-            problems.append("「标为已看」该是下划线文字、常规字重、没有框和底色 {}".format(m))
+            problems.append("「标为已读」该是下划线文字、常规字重、没有框和底色 {}".format(m))
     lst, lst_bottom = opened["one"]["#cond-list"], bottom["one"]["#cond-list"]
     if lst["scrollHeight"] > lst["clientHeight"] + 1:      # 内容超过四成：真的在滚
         if lst["mask"] == "none" or "24px" not in lst["mask"]:
@@ -2093,23 +2093,23 @@ def test_tail_condition_row_button_is_underlined_text_and_the_open_list_fades(do
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.tail_wrap_names())
 def test_tail_wrapped_mark_as_seen_lines_up_with_the_line_above(dom, name):
-    """第 7 条：420 宽时精确命中那一条的「标为已看」折到第二行，左边和上一行对齐（以前多缩 6px：4px 内边距加 2px 外边距）。"""
+    """第 7 条：420 宽时精确命中那一条的「标为已读」折到第二行，左边和上一行对齐（以前多缩 6px：4px 内边距加 2px 外边距）。"""
     one = _mark(dom.scan(name), "rest")
     rows = [m for m in one["all"][".alert-line"] if _vis(m)]
     acts = [m for m in one["all"][".alert-line .cond-act"] if _vis(m)]
     assert rows and acts, (rows, acts)
     # 折到第二行、而且是那一行的第一个东西（左边在内容左边 36px 附近：文字没折过去的才算；文字自己折了两行、按钮跟在后面的不算）
     starts = [(a, r) for a in acts for r in rows if _within(a, r) and a["top"] > r["top"] + 28 and a["left"] < r["left"] + 36 + 20]
-    assert starts, "场景里该有「标为已看」整个折到第二行去的一条（不然上面的对齐没量到）{}".format([(a["left"] - r["left"], a["top"] - r["top"]) for a in acts for r in rows if _within(a, r)])
+    assert starts, "场景里该有「标为已读」整个折到第二行去的一条（不然上面的对齐没量到）{}".format([(a["left"] - r["left"], a["top"] - r["top"]) for a in acts for r in rows if _within(a, r)])
     for a, r in starts:
-        assert abs(a["left"] - (r["left"] + 36)) <= 1.0, "折到第二行的「标为已看」没和上一行左边对齐：{} / 行内容左边 {}".format(a["left"], r["left"] + 36)
+        assert abs(a["left"] - (r["left"] + 36)) <= 1.0, "折到第二行的「标为已读」没和上一行左边对齐：{} / 行内容左边 {}".format(a["left"], r["left"] + 36)
 
 
 @needs_chrome
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.tail_seen_names())
 def test_tail_all_seen_is_underlined_text_without_a_box(dom, name):
-    """第 9 条：弹幕留意那一条右边的「全部看过 / All Seen」画成和「标为已看」一样的下划线文字：下划线、常规字重、没有框和底色；点得到。"""
+    """第 9 条：弹幕留意那一条右边的「全部看过 / All Seen」画成和「标为已读」一样的下划线文字：下划线、常规字重、没有框和底色；点得到。"""
     seen = dom.scan(name)["measure"]["#guard-bar-seen"]
     assert _vis(seen) and seen["inView"] and seen["hit"], "场景里该有露出来的「全部看过」{}".format(seen)
     assert "underline" in seen["td"] and seen["shadow"] == "none" and seen["fw"] == "400" and seen["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), seen
@@ -2464,7 +2464,7 @@ def test_narrow_home_sheets_sit_under_the_conditions_row(dom, name):
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.armed_names())
 def test_the_armed_switch_confirm_is_not_cut(dom, name):
-    """换主播确认按钮武装后（点开换主播面板、再点一个最近直播间）：按钮上写「再点一次：改听 @B（停止监听 @A）」，带两个主播名，
+    """换主播确认按钮武装后（点开换主播面板、再点一个最近直播间）：按钮上写「确认换到 @B」，带主播名，
     是它最长的时候。不被截（scrollWidth ≤ clientWidth+1，文字宽 ≤ 内宽，同旧的那条；面板在 420×480 里可以滚，不要求整颗在窗口里）；最坏数据（两个 24 字符的账号）也一样。
     这是旧 test_live_top_bar_fits 里「#switch-confirm 不被截」那条的新版（5 档宽度 × 6 个场景 → 每个断点两侧 × 平常/最坏 × 中英）。"""
     result = dom.scan(name)
@@ -3060,15 +3060,17 @@ def test_bad_session_scenarios_carry_the_stream_notices(tmp_path):
     built = S.build(tmp_path)
     bad = built["live-bad"]["messages"]
     incidents = bad[0]["config"]["incidents"]
-    assert incidents["session:audio_rate"]["text"].startswith("Only 30% of stream audio arrived in the "
-                                                              "last 5 min.")
+    assert incidents["session:audio_rate"]["text"].startswith(
+        "Stream audio: 30% received · Rest not checked for banned terms\nMeasured over the last 5 min.")
     assert incidents["session:clock_gap"]["text"]
     stats = [m for m in bad if m["type"] == "stats"]
     assert stats and stats[-1]["coverage_low"] is True and stats[-1]["coverage_pct"] == 31
     quiet = built["reconnect-no-audio"]["messages"][0]["config"]
-    assert quiet["incidents"]["session:no_audio"]["text"].startswith("No stream audio for 5 min.")
-    assert quiet["status"]["detail"] == ("The current stream URL isn’t returning data. The app keeps "
-                                         "retrying and looks up the stream URL again in 2 min.")
+    assert quiet["incidents"]["session:no_audio"]["text"].startswith(
+        "Stream audio: Nothing received for 5 min · Not checked for banned terms\n")
+    assert quiet["status"]["detail"] == ("Live stream: Interrupted. Reconnecting…\n"
+                                         "The current stream URL isn’t returning data. Looking it up again in "
+                                         "2 min.\nInterruption 7 this session.")
 
 
 def test_guard_scenarios_carry_the_data_the_page_needs(tmp_path):

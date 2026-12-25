@@ -35,7 +35,7 @@ class StubServer:
         self.config = {}
         self.messages = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.messages.append({"type": "status", "state": state, "detail": detail})
 
     async def broadcast(self, msg):

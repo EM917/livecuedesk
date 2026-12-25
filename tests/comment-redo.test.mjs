@@ -1,5 +1,5 @@
 // 弹幕重译完了说一句（2026-10-26 用户要的，R1）：服务端在 redo_state=ok 的 comment_redo 里带上 same 和一句
-// 说明——「已重译」或「重译结果和原来一样」（app/comment_redo.py note_done）。页面把它画在那条弹幕下面几秒，
+// 说明——「已重译」或「已重译，结果相同」（app/comment_redo.py note_done）。页面把它画在那条弹幕下面几秒，
 // 「弹幕留意」抽屉里那一行也有；和没重译成的说明走同一套（COMMENT_REDO_NOTE_MS），只差两处：
 //   1. 成了不是提醒：不用 .redo-note 的提醒底色（类名多一个 done，样子在 style.css 的 .redo-note.done；
 //      #146 时先内联在 app.js 里，b6 挪进样式表——这里钉住样式表里有这条、页面上不再内联）；
@@ -16,14 +16,13 @@ const css = readFileSync(new URL("../web/style.css", import.meta.url), "utf8").r
 
 // 服务端按界面语言发的几句（app/comment_redo.py note_done、failure_text）
 const SAID = {
-  zh: { done: "已重译", same: "重译结果和原来一样",
-        failed: "弹幕重译没有成功：Claude Sonnet 5.5 返回 HTTP 500，原译文保持不变" },
-  en: { done: "Retranslated", same: "The retranslation is the same as before.",
-        failed: "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 500. "
-                + "The current translation is unchanged." },
+  zh: { done: "已重译", same: "已重译，结果相同",
+        failed: "重译失败", why: "Claude Sonnet 5.5 返回代码 500。" },
+  en: { done: "Retranslated", same: "Retranslated, same result",
+        failed: "Couldn’t retranslate", why: "Claude Sonnet 5.5 returned code 500." },
 };
 const BUTTON = {
-  zh: { idle: "重译", busy: "重译中…", failed: "重译失败" },
+  zh: { idle: "重译", busy: "重译中", failed: "重译失败" },
   en: { idle: "Retranslate", busy: "Retranslating…", failed: "Couldn’t retranslate" },
 };
 const CLAUDE_ENGINE = { type: "engine", engine: "claude", keys: { ANTHROPIC_API_KEY: "…abcd" },
@@ -46,7 +45,7 @@ const redoOk = (id, same, text) => ({ type: "comment_redo", id, redo_state: "ok"
 
 test("页面上用的几句就是服务端发的那几句（app/comment_redo.py 里中英成对写着）", () => {
   assert.ok(py.includes('L("已重译", "Retranslated")'));
-  assert.ok(py.includes('L("重译结果和原来一样", "The retranslation is the same as before.")'));
+  assert.ok(py.includes('L("已重译，结果相同", "Retranslated, same result")'));
 });
 
 test("样式：成了的那句在 style.css 里是 .redo-note.done——次要文字的颜色、没有提醒底色和内边距", () => {
@@ -73,6 +72,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(notes(item1), [said.done]);
     const note = item1.querySelector(".redo-note");
     assert.ok(note.cls.includes("done"), "成了的那句有自己的类名");
+    assert.equal(note.querySelector(".lamp"), null, "没带 tone：没有圆点");
     assert.equal(note.getAttribute("role"), "status", "读屏会念出来");
     assert.deepEqual(Object.keys(note.style), [], "不再内联样式：样子交给 style.css 的 .redo-note.done");
     assert.deepEqual([button(item1).textContent, button(item1).disabled], [btn.idle, false], "按钮回到原样");
@@ -84,7 +84,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(notes(item1), [], "几秒后收起");
   });
 
-  test(`${lang}：重译结果和原来一样——译文不动，说明照样出来`, () => {
+  test(`${lang}：重译出来和原来一样——译文不动，说明照样出来`, () => {
     const { page, item1 } = setup(lang);
     page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
     page.push({ type: "comment_update", id: "c1", state: "ok", translated: "多少钱" });
@@ -100,10 +100,13 @@ for (const lang of ["zh", "en"]) {
   test(`${lang}：没重译成——照旧是提醒的样子，按钮写「重译失败」4 秒；再点、再成了时换成新的一句`, () => {
     const { page, item1 } = setup(lang);
     page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
-    page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said.failed });
+    page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said.failed + "\n" + said.why, tone: "fail" });
     assert.deepEqual(notes(item1), [said.failed]);
     const note = item1.querySelector(".redo-note");
+    assert.equal(note.firstChild.className, "lamp fail", "说明前面是红点");
+    assert.equal(note.firstChild.getAttribute("aria-hidden"), "true");
     assert.ok(!note.cls.includes("done"));
+    assert.equal(note.title, said.why, "哪个模型、什么代码在悬停里");
     assert.deepEqual(Object.keys(note.style), [], "没成的说明用 style.css 里 .redo-note 的提醒底色");
     assert.equal(button(item1).textContent, btn.failed);
     assert.equal(shown(item1), "多少钱", "原译文不动");
@@ -128,7 +131,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(footer(page), before, "页脚上一句不知道指哪条的「已重译」没有用");
     page.push(redoOk("gone-1", true, said.same));
     assert.equal(footer(page), before);
-    page.push({ type: "comment_redo", id: "gone-2", redo_state: "failed", text: said.failed });
+    page.push({ type: "comment_redo", id: "gone-2", redo_state: "failed", text: said.failed + "\n" + said.why });
     assert.ok(footer(page).includes(said.failed), "没成的说明不能丢");
   });
 

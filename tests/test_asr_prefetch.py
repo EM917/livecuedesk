@@ -383,7 +383,7 @@ def test_starting_while_the_download_runs_waits_for_it_instead_of_starting_anoth
         p.handle_control({"type": "download_asr_model"})
         await poll_until(lambda: fetched, 5, "开始下载")
         run_task = asyncio.ensure_future(p._run_stream_inner(UNO))
-        await poll_until(lambda: any("还在下载" in str(m["detail"]) for m in statuses(server)), 5,
+        await poll_until(lambda: any("下载完成后开始识别" in str(m["detail"]) for m in statuses(server)), 5,
                          "开播时说在等下载")
         await real_wait(0.2)
         assert ct2["built"] == []                 # 下载没完：不加载（加载就是第二份下载）
@@ -393,11 +393,11 @@ def test_starting_while_the_download_runs_waits_for_it_instead_of_starting_anoth
     run(scenario())
     assert fetched == [("ct2", "small")]
     assert len(ct2["built"]) == 1
-    waiting = next(m for m in statuses(server) if "还在下载" in str(m["detail"]))
+    waiting = next(m for m in statuses(server) if "下载完成后" in str(m["detail"]))
     assert waiting["state"] == "connecting"
-    assert waiting["detail"] == "语音识别模型 small 还在下载，等它下完再开始识别…"
-    assert en(waiting["detail"]) == ("Speech model small is still downloading. Recognition starts when it "
-                                     "finishes…")
+    assert waiting["detail"] == "语音模型：下载中\nsmall 下载完成后开始识别。"
+    assert en(waiting["detail"]) == ("Speech model: Downloading…\nSpeech recognition starts when small "
+                                     "finishes downloading.")
 
 
 def test_progress_goes_to_the_idle_status_and_stays_quiet_once_a_session_starts(monkeypatch, tmp_path, ct2):
@@ -432,9 +432,39 @@ def test_progress_goes_to_the_idle_status_and_stays_quiet_once_a_session_starts(
     quiet = run(scenario())
     progress = next(m for m in statuses(server) if "%" in str(m["detail"]))
     assert progress["state"] == "idle"
-    assert progress["detail"] == "正在下载识别模型 small：50%（30 / 60 MB，仅首次需要，请保持窗口打开）…"
+    assert progress["detail"] == "语音模型：下载中 50%\nsmall，30 / 60 MB，仅首次需要。\n下载期间请勿关闭窗口。"
+    assert en(progress["detail"]) == ("Speech model: Downloading… 50%\nsmall, 30 of 60 MB, first time only.\n"
+                                      "Keep this window open while it downloads.")
     assert "progress" not in progress                    # 页面中间那张「正在连接」卡片只认开播时的
     assert quiet == []
+
+
+def test_progress_of_a_model_of_unknown_size_shows_megabytes_only(monkeypatch, tmp_path):
+    """不知道总大小：写已经下了多少 MB，不写百分比，也不写「/ 总共」。"""
+    p, _server = make_pipeline(monkeypatch, tmp_path)
+    monkeypatch.setenv("HF_HOME", str(tmp_path / "hf-unknown"))
+    hub = tmp_path / "hf-unknown" / "hub"
+    hub.mkdir(parents=True)
+    with open(hub / "blob", "wb") as fh:
+        fh.truncate(25_000_000)
+    monkeypatch.setattr(Pipeline, "MODEL_DOWNLOAD_POLL_SEC", 0.02)
+    got = []
+
+    async def report(text, pct, mb):
+        got.append((text, pct, mb))
+
+    async def scenario():
+        task = asyncio.ensure_future(p._model_download_progress("ficticio-sin-talla", report=report, baseline=0))
+        await poll_until(lambda: got, 5, "进度")
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    run(scenario())
+    text, pct, mb = got[0]
+    assert (pct, mb) == (None, 25)
+    assert text == "语音模型：下载中 25 MB\nficticio-sin-talla，仅首次需要。\n下载期间请勿关闭窗口。"
+    assert en(text) == ("Speech model: Downloading… 25 MB\nficticio-sin-talla, first time only.\n"
+                        "Keep this window open while it downloads.")
 
 
 def test_the_session_progress_counts_what_was_already_downloaded_before_start(monkeypatch, tmp_path, ct2):
@@ -463,7 +493,7 @@ def test_the_session_progress_counts_what_was_already_downloaded_before_start(mo
             fh.truncate(30_000_000)                 # 点开始之前已经下好一半
         await poll_until(lambda: any("%" in str(m["detail"]) for m in statuses(server)), 5, "待机时的进度")
         run_task = asyncio.ensure_future(p._run_stream_inner(UNO))
-        await poll_until(lambda: any("还在下载" in str(m["detail"]) for m in statuses(server)), 5,
+        await poll_until(lambda: any("下载完成后开始识别" in str(m["detail"]) for m in statuses(server)), 5,
                          "开播时说在等下载")
         await real_wait(0.1)
         with open(hub / "blob2", "wb") as fh:

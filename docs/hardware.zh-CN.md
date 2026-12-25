@@ -42,7 +42,7 @@
 
 ## 最低系统要求与窗口内核
 
-程序需要 macOS 14 或更高，或者 Windows 10（22H2 或更新）、Windows 11。
+程序需要 macOS 14 或更高版本，或者 Windows 10（22H2 或更高版本）、Windows 11。
 
 - macOS 的下限来自 onnxruntime。程序没有它就跑不起来，它给 Python 3.14 的安装包要 macOS 14 和 Apple 芯片。[Ollama](https://docs.ollama.com/macos) 也要求 macOS 14。
 - Windows 的下限是 [Ollama](https://docs.ollama.com/windows) 的要求。

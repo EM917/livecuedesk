@@ -52,14 +52,14 @@ This project is not affiliated with TikTok.
 Requires macOS 14 or later, or Windows 10/11, and about 6 GB of free disk space. On Windows, Ollama takes about 4 GB more. The flash-sale module needs more: see [Flash sales](#flash-sales).
 
 1. Download `Source code (zip)` from the [latest release](https://github.com/EM917/livecuedesk/releases/latest) and unzip it.
-2. Install [Python 3.14](https://www.python.org/downloads/latest/python3.14/). Python 3.15 does not work yet.
+2. Install [Python 3.14](https://www.python.org/downloads/latest/python3.14/). Python 3.15 does not work yet. On an Intel Mac, install 3.13 instead: see [Install](docs/install.md#install-step-by-step).
 3. Install [Ollama](https://ollama.com/download) and open it once. Without Ollama, or until the translation model has downloaded (about 1.1 GB, automatic), the app translates through Google, which sends caption text to Google.
 4. Start the app. On macOS, double-click `LiveCueDesk.app`. On Windows, double-click `Start.bat`.
 5. Paste a live link or `@username`, set Spoken language (Spanish + English by default), and click Start.
 
 The first launch takes a few minutes to install what the app needs. The speech model (up to about 3 GB) downloads the first time you click Start, and captions wait until it finishes. To get it earlier, click Download below the input field. These downloads come from PyPI, Hugging Face and GitHub. A network that blocks those sites stops the install.
 
-**macOS says the app cannot be opened.** Go to System Settings → Privacy & Security and click Open Anyway. On macOS 14 and earlier, right-click the app and choose Open.
+**macOS says the app cannot be opened.** Go to System Settings → Privacy & Security and click Open Anyway. On macOS 14, right-click the app and choose Open.
 
 **macOS says the app is running from a temporary location.** Open Terminal, type `xattr -dr com.apple.quarantine` and a space, drag the folder that contains the app into the Terminal window, and press Return. Then double-click the app again. You only do this once.
 

@@ -52,14 +52,14 @@
 需要 macOS 14 以上或 Windows 10/11，约 6 GB 可用空间，Windows 上 Ollama 另占约 4 GB。闪购另有要求，见[闪购](#闪购)。
 
 1. 在[最新发布](https://github.com/EM917/livecuedesk/releases/latest)里下载 `Source code (zip)` 并解压。
-2. 安装 [Python 3.14](https://www.python.org/downloads/latest/python3.14/)。3.15 暂时装不上。
+2. 安装 [Python 3.14](https://www.python.org/downloads/latest/python3.14/)。3.15 暂时装不上。Intel 芯片的 Mac 改装 3.13，见[安装步骤](docs/install.zh-CN.md#安装步骤)。
 3. 安装 [Ollama](https://ollama.com/download) 并打开一次。没装，或者翻译模型（约 1.1 GB，程序会自动下载）还没下完时，用 Google 翻译，字幕文本会发送给 Google。
 4. 启动程序。macOS 双击 `LiveCueDesk.app`；Windows 双击 `Start.bat`。
-5. 贴上直播间地址或 `@用户名`，选好「主播语言」（默认西语加英语），点「开始翻译」。
+5. 贴上直播间地址或 `@用户名`，选好「主播语言」（默认「西班牙语 + 英语」），点「开始翻译」。
 
 第一次启动要几分钟，用来装运行环境。语音模型（最多约 3 GB）在第一次点「开始翻译」时才下载，下完才有字幕；想提前下好，点输入框下面的「下载」。这些东西来自 PyPI、Hugging Face 和 GitHub，连不上这些网站的网络装不了。
 
-**macOS 提示无法打开。** 到「系统设置 → 隐私与安全性」，点「仍要打开」。macOS 14 及更早的版本，右键点程序再选「打开」。
+**macOS 提示无法打开。** 到「系统设置 → 隐私与安全性」，点「仍要打开」。macOS 14 上右键点程序，再选「打开」。
 
 **macOS 提示程序在临时位置运行。** 打开「终端」，输入 `xattr -dr com.apple.quarantine` 和一个空格，把程序所在的文件夹拖进终端窗口，按回车，再重新双击程序。只需要做一次。
 

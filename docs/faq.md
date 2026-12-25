@@ -553,7 +553,7 @@ Speech recognition runs on your computer. Some features send text to other servi
 
 Caption records and recognition audio clips are saved on your computer, and the app does not upload the files.
 
-Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
+Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, comments and alerts, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
 
 The flash-sale module works only in its own Chrome window, on your seller account, and its files stay on this Mac (see [What stays on your computer](flash-sale-guide.md#what-stays-on-your-computer)). LiveCueDesk reads the module's state and product titles from it on this computer; product titles are not sent to phones and are not printed in the terminal.
 

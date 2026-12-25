@@ -1778,7 +1778,7 @@ MAIN_DIALOGS = [
     ("缺少必要组件\n\n", "Required components are missing\n\n"),
     ("音频组件未安装。", "Audio isn’t installed."),
     ("语音识别组件未安装。", "The speech recognition component isn’t installed."),
-    ("重新打开后将自动安装。", "Reopen the app to install them."),
+    ("重新打开后将自动安装。", "Reopen the app to finish installing."),
     ("无法启动，端口不可用\n\n无法使用端口 {}–{}。\n退出占用这些端口的程序，再重新打开。",
      "No available ports\n\nLiveCueDesk couldn’t use ports {}–{}.\n"
      "Quit any apps using those ports, then reopen LiveCueDesk."),

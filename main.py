@@ -1079,7 +1079,7 @@ def main():
             said.append(dialog_log.ASR_MISSING)
         if missing:
             if args.url:
-                missing.append(L("重新打开后将自动安装。", "Reopen the app to install them."))
+                missing.append(L("重新打开后将自动安装。", "Reopen the app to finish installing."))
                 _fail_alert(L("缺少必要组件\n\n", "Required components are missing\n\n")
                             + L("\n", "\n").join(missing), log="\n".join(said))  # i18n: terminal
                 sys.exit(1)

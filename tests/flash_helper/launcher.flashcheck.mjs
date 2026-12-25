@@ -2005,7 +2005,7 @@ await run('firstconnect', async () => {
   check('等了 14 秒:launcher 还在,接口开着,报 loading', alive(b.info.launcherPid) && stB && stB.page === 'loading' && !logOf(b).includes(GONE), stB && stB.page);
   const said = await statusUntil(b, s => s.alerts.some(a => a.text === NO_PORT && a.level === 'warn'), 8000);
   check('约 15 秒还连不上:告诉主播怎么办,/status 的 alerts 里有一条 warn,日志也有(正式运行时还弹系统通知),只说一次', !!said && logOf(b).includes(NO_PORT) && nOf(logOf(b), NO_PORT) === 1 && Date.now() - t0 >= 6000, { ms: Date.now() - t0 });
-  check('0.11:中文时系统通知和 0.10 一样(标题「闪购」,文字就是这句),只弹一次', JSON.stringify(notesOf(b).map(n => [n.lang, n.title, n.text])) === JSON.stringify([['zh', '闪购', NO_PORT]]), notesOf(b));
+  check('中文时系统通知是三段的「无法连接专用 Chrome」,只弹一次', JSON.stringify(notesOf(b).map(n => [n.lang, n.title, n.subtitle, n.text])) === JSON.stringify([['zh', '无法连接专用 Chrome', '闪购助手', '在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\n窗口已关闭时，先点程序坞中的图标。']]), notesOf(b));
   const rB = await ctlR(b, 'start', 'tlt', 'fc-1');
   check('这时开始:409 loading,密钥能用', rB.status === 409 && rB.json.error === 'loading', rB.json);
   await pxy(b, 'accept');
@@ -2073,8 +2073,8 @@ await run('relinkstart', async () => {
   info('上一个一直不退:', b.ms, 'ms');
   // 后台小改合集(B2,裁定以后):等满 20 秒以后接手,再等旧的最多 10 秒;旧的不开口(问口当场被拒)→ 不退出,接手往下走(pid 文件留着自己的),通知一次;这里因为故意没有 Chrome 才退出 1
   const bNotes = b.notify.split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } });
-  check('上一个一直不退(后台小改合集 B2):接手、再等 10 秒、不回话就接手往下走(口开起来、通知「不用再点」、不还 pid 文件;这里因为故意没有 Chrome 才退出 1),holder 没被发信号', b.code === 1 && b.ms >= 29500 && b.ms < 38000 && /已接手\(进程号 \d+\);等上一个闪购助手\(进程号 \d+\)退出,最多 10 秒/.test(b.log) && /没有退出、也不回话:不等了,接手往下走/.test(b.log) && /中控接口:http:\/\//.test(b.log) && /没有找到 Google Chrome/.test(b.log) && !/还在正常回话/.test(b.log)
-    && b.pidFile === null && b.holderAlive && bNotes.length === 2 && bNotes[0] && /不用再点/.test(bNotes[0].text) && /名叫 node/.test(bNotes[0].text) && bNotes[0].text.includes(`PID 那一栏是 ${b.holderPid} `) && !/重启/.test(bNotes[0].text) && bNotes[1] && /^出错:/.test(bNotes[1].text), { code: b.code, ms: b.ms, pid: b.pidFile, holder: b.holderPid, holderAlive: b.holderAlive, notes: bNotes, log: b.log.slice(-300) });
+  check('上一个一直不退(后台小改合集 B2):接手、再等 10 秒、不回话就接手往下走(口开起来、通知「闪购助手正在打开」、不还 pid 文件;这里因为故意没有 Chrome 才退出 1),holder 没被发信号', b.code === 1 && b.ms >= 29500 && b.ms < 38000 && /已接手\(进程号 \d+\);等上一个闪购助手\(进程号 \d+\)退出,最多 10 秒/.test(b.log) && /没有退出、也不回话:不等了,接手往下走/.test(b.log) && /中控接口:http:\/\//.test(b.log) && /没有找到 Google Chrome/.test(b.log) && !/还在正常回话/.test(b.log)
+    && b.pidFile === null && b.holderAlive && bNotes.length === 2 && bNotes[0] && bNotes[0].title === '闪购助手正在打开' && bNotes[0].text === '无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。' && b.log.includes(`上一个闪购(进程号 ${b.holderPid})没有退出`) && bNotes[1] && bNotes[1].title === '未找到 Google Chrome', { code: b.code, ms: b.ms, pid: b.pidFile, holder: b.holderPid, holderAlive: b.holderAlive, notes: bNotes, log: b.log.slice(-300) });
   const c = await go(null, true);
   info('进程号是别的程序的:', c.ms, 'ms');
   check('pid 文件里的进程号被别的程序用了:不等,马上往下走', c.code === 1 && c.ms < 4000 && !/还没退出/.test(c.log) && /没有找到 Google Chrome/.test(c.log), { code: c.code, ms: c.ms, log: c.log.slice(-160) });
@@ -2266,8 +2266,10 @@ const CARD = `(() => { const h = document.getElementById('fsa-guide'); return h 
 const CARD_PARTS = `(() => { const h = document.getElementById('fsa-guide'); if (!h) return null; const box = h.shadowRoot.firstElementChild;
   const parts = [...box.querySelectorAll('*')].map(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join('')).filter(Boolean);
   const g = box.querySelector('[role=group]'); let ds = null; try { ds = JSON.parse(h.getAttribute('data-s')); } catch (e) {}
-  return { shown: h.style.display !== 'none', parts, aria: g && g.getAttribute('aria-label'), pressed: [...box.querySelectorAll('button[data-lang]')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')), ds }; })()`;
+  const more = box.querySelector('[aria-controls=fsa-guide-detail]'), detail = box.querySelector('#fsa-guide-detail'), lamp = box.querySelector('[aria-hidden=true]');
+  return { shown: h.style.display !== 'none', parts, more: more && [more.textContent, more.getAttribute('aria-label'), more.getAttribute('aria-expanded'), detail.hidden, getComputedStyle(detail).display].join(), lamp: lamp && getComputedStyle(lamp).backgroundColor, close: ([...box.querySelectorAll('button')].find(b => b.textContent === '✕') || box).getAttribute('aria-label'), aria: g && g.getAttribute('aria-label'), pressed: [...box.querySelectorAll('button[data-lang]')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')), ds }; })()`;
 const cardClick = label => `(() => { const h = document.getElementById('fsa-guide'); [...h.shadowRoot.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(label)})).click(); return 1; })()`;
+const LAMP = { on: 'rgb(52, 199, 89)', warn: 'rgb(255, 159, 10)', fail: 'rgb(255, 59, 48)' };   // 标题前的圆点
 // 人真的点(isTrusted):页面脚本的 .click() 不算
 const realClick = async (c, sid, label) => {
   const r = await ev(c, sid, `(() => { const h = document.getElementById('fsa-guide'); const q = [...h.shadowRoot.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(label)})).getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 }; })()`);
@@ -2287,19 +2289,19 @@ await run('guide', async () => {
   const hidden = (ms = 8000) => waitFor(async () => { const x = await card(); return !x || !x.shown; }, ms, 100);
   const go = async u => { await c.send('Page.navigate', { url: u }, sid); await waitFor(async () => (await ev(c, sid, 'location.href', 3000)) === u, 8000, 50); };
   const k = await shown();
-  check('Partner Center 页面上出现卡片,步骤都在', k && ['闪购已就绪 · 下一步', '没登录就先登录', '在达人列表（Creator）里找到这场要播的达人，点 Enter LIVE Manager', '到了 LIVE console，闪购面板会自动出现', '把这一页设为启动页'].every(x => k.text.includes(x)), k && k.text);
-  check('这一页没有那个按钮:不说「这一页就有」', k && !k.text.includes('这一页就有'));
+  check('Partner Center 页面上出现卡片,步骤都在', k && ['闪购助手已打开', '在达人列表中点 Enter LIVE Manager', '1. 未登录时，先登录 TikTok。', '2. 在达人列表（Creator）中找到本场达人，点 Enter LIVE Manager。', '3. 进入 LIVE console 后，闪购面板自动显示。', '设为启动页'].every(x => k.text.includes(x)), k && k.text);
+  check('这一页没有那个按钮:不说「点此页面中的」', k && !k.text.includes('点此页面中的'));
   check('不抢焦点;页面的脚本看不到任何东西(没有多出变量,也没有页面脚本)', (await ev(c, sid, `document.activeElement === document.body && !window.FSA && !Object.keys(window).some(x => /fsa|guide/i.test(x))`)) === true, await ev(c, sid, `Object.keys(window).filter(x => /fsa|guide/i.test(x))`));
   // 这一页有按钮
   await go(MOCK + '/partner/creators?btn=1');
-  const kb = await shown(x => x.text.includes('这一页就有 Enter LIVE Manager'));
-  check('有 Enter LIVE Manager 按钮的页面:卡片说「这一页就有 Enter LIVE Manager」', !!kb, kb && kb.text);
+  const kb = await shown(x => x.text.includes('点此页面中的 Enter LIVE Manager'));
+  check('有 Enter LIVE Manager 按钮的页面:卡片说「点此页面中的 Enter LIVE Manager」', !!kb, kb && kb.text);
   await sleep(1500);
   check('卡片没有点页面上的按钮', (await ev(c, sid, 'window.__clicks || 0')) === 0);
   // 页面换路由、把 body 清空
   await ev(c, sid, `history.pushState({}, '', '/partner/route2'), document.body.replaceChildren(), 1`);
   await sleep(2500);
-  const kr = await shown(x => !x.text.includes('这一页就有'));
+  const kr = await shown(x => !x.text.includes('点此页面中的'));
   check('页面换路由、body 清空:卡片还在,而且只有一个,跟着新路由更新', kr && kr.n === 1, kr);
   await ev(c, sid, `history.pushState({}, '', '/other'), 1`);
   check('路由换到 Partner Center 以外:卡片收起', !!(await hidden()));
@@ -2333,15 +2335,15 @@ await run('guide', async () => {
   const saved1 = MOCK + '/partner/custom?x=1&y=2';
   await go(saved1);
   await shown();
-  await realClick(c, sid, '把这一页设为启动页');
+  await realClick(c, sid, '设为启动页');
   const stored = await waitFor(() => { try { return JSON.parse(fs.readFileSync(sf, 'utf8')); } catch { return null; } }, 6000, 100);
-  check('点「把这一页设为启动页」:存进 settings.json,地址完整,权限 600,没有留下临时文件', stored && stored.start_url === saved1 && mode(sf) === '600' && !fs.readdirSync(inst.dir).some(f => f.endsWith('.tmp')), stored);
-  check('卡片确认「已把这一页设为启动页」', !!(await shown(x => x.text.includes('已把这一页设为启动页'))));
+  check('点「设为启动页」:存进 settings.json,地址完整,权限 600,没有留下临时文件', stored && stored.start_url === saved1 && mode(sf) === '600' && !fs.readdirSync(inst.dir).some(f => f.endsWith('.tmp')), stored);
+  check('卡片确认「已设为启动页」', !!(await shown(x => x.text.includes('已设为启动页'))));
   check('点卡片不抢焦点', (await ev(c, sid, 'document.activeElement === document.body')) === true);
   await go(MOCK + '/partner/bad/page');
   await shown();
-  await realClick(c, sid, '把这一页设为启动页');
-  const kBad = await shown(x => x.text.includes('这一页的地址不能设为启动页'));
+  await realClick(c, sid, '设为启动页');
+  const kBad = await shown(x => x.text.includes('无法设为启动页'));
   check('不合规的地址:不存,卡片说不能设', !!kBad && JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === saved1, kBad && kBad.text);
   // 页面的脚本改不了启动页:自己写 data-req、自己调 .click() 都不算,只有人真的点才算(复查 SHOULD-FIX 4)
   const beforeForge = fs.readFileSync(sf, 'utf8');
@@ -2350,14 +2352,14 @@ await run('guide', async () => {
   await ev(c, sid, `document.getElementById('fsa-guide').setAttribute('data-req', '1'), 1`);
   await sleep(3500);
   check('页面脚本自己写 data-req:不算,启动页没变', fs.readFileSync(sf, 'utf8') === beforeForge, fs.readFileSync(sf, 'utf8'));
-  await ev(c, sid, cardClick('把这一页设为启动页'));
+  await ev(c, sid, cardClick('设为启动页'));
   await sleep(3500);
   check('页面脚本调卡片按钮的 .click()(不是人点的):不算,启动页没变', fs.readFileSync(sf, 'utf8') === beforeForge, fs.readFileSync(sf, 'utf8'));
   // 点了以后页面正好卡住:那一下超时、过后才回来,这个请求不能丢
   const savedLate = MOCK + '/partner/late';
   await go(savedLate);
   await shown();
-  await realClick(c, sid, '把这一页设为启动页');
+  await realClick(c, sid, '设为启动页');
   await c.send('Runtime.evaluate', { expression: `(() => { const t = Date.now(); while (Date.now() - t < 4500) {} return 1; })()` }, sid, 15000);
   check('点了以后页面卡了一下:请求没丢,照样存下', !!(await waitFor(() => JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === savedLate, 6000, 100)), fs.readFileSync(sf, 'utf8'));
   // 连接断了:卡片不会变成两个,设启动页照样能用
@@ -2371,7 +2373,7 @@ await run('guide', async () => {
   const saved2 = MOCK + '/partner/after-drop';
   await go(saved2);
   await shown();
-  await realClick(c, sid, '把这一页设为启动页');
+  await realClick(c, sid, '设为启动页');
   check('重连以后设启动页照样能用', !!(await waitFor(() => JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === saved2, 6000, 100)));
   // 存下的启动页:什么相关的标签页都没有时,重开闪购助手就开它
   await go(MOCK + '/other');
@@ -2385,7 +2387,7 @@ await run('guide', async () => {
   await inst.stop();
 });
 
-// ═════════════ 0.10-8b. 闪购助手退出了:卡片不再说已就绪;换了闪购助手:新的卡片顶掉旧的,点了照样算 ═════════════
+// ═════════════ 0.10-8b. 闪购助手退出了:卡片不再说已打开;换了闪购助手:新的卡片顶掉旧的,点了照样算 ═════════════
 await run('guide2', async () => {
   const inst = await launch('guide2', siteArgs(PARTNER_URL, ['--swap-gap', '19000']));
   instances.push(inst);
@@ -2401,18 +2403,18 @@ await run('guide2', async () => {
   const oldPid = inst.info.launcherPid;
   process.kill(inst.child.pid, 'SIGUSR2');
   await waitFor(() => !alive(oldPid), 10000, 50);
-  check('闪购助手退出 17 秒内:卡片收起来,不再说已就绪', !!(await waitFor(async () => !(await card()).shown, 17000, 200)), await card());
+  check('闪购助手退出 17 秒内:卡片收起来,不再说已打开', !!(await waitFor(async () => !(await card()).shown, 17000, 200)), await card());
   const ri = await waitFor(() => { const x = JSON.parse(fs.readFileSync(path.join(inst.dir, 'run.json'), 'utf8')); return x.launcherPid !== oldPid && x.launcherSwaps === 1 ? x : null; }, 25000, 100);
   check('新的闪购助手起来了', !!ri);
   const k2 = await waitFor(async () => { const x = await card(); return x && x.shown ? x : null; }, 12000, 100);
   const inst2 = await ev(c, sid, `document.getElementById('fsa-guide').dataset.i`);
   check('新的闪购助手:卡片回来,是它自己装的(顶掉旧的),只有一个', !!k2 && k2.n === 1 && inst2 !== inst1, { k2, inst1, inst2 });
   const sf = path.join(inst.dir, 'settings.json');
-  await realClick(c, sid, '把这一页设为启动页');
-  check('新卡片上点「把这一页设为启动页」:存下了', !!(await waitFor(() => { try { return JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === PARTNER_URL; } catch { return false; } }, 6000, 100)));
-  const kS = await waitFor(async () => { const x = await card(); return x && x.text.includes('已把这一页设为启动页') ? x : null; }, 6000, 100);
+  await realClick(c, sid, '设为启动页');
+  check('新卡片上点「设为启动页」:存下了', !!(await waitFor(() => { try { return JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === PARTNER_URL; } catch { return false; } }, 6000, 100)));
+  const kS = await waitFor(async () => { const x = await card(); return x && x.text.includes('已设为启动页') ? x : null; }, 6000, 100);
   check('卡片确认了', !!kS);
-  check('过一阵确认的话收掉(不会一直挂着)', !!(await waitFor(async () => { const x = await card(); return x && !x.text.includes('已把这一页设为启动页'); }, 22000, 300)));
+  check('过一阵确认的话收掉(不会一直挂着)', !!(await waitFor(async () => { const x = await card(); return x && !x.text.includes('已设为启动页'); }, 22000, 300)));
   c.close();
   await inst.stop();
 });
@@ -2439,8 +2441,8 @@ await run('startfail', async () => {
     if (t) {
       const c = await cdpConnect(guardPort(inst.info.cdpPort));
       const sid = await attachTo(c, t.id);
-      const k = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes(FAILTXT) ? x : null; }, 8000, 100);
-      check(`${name}:卡片说打不开,也能「把这一页设为启动页」`, !!k && k.text.includes('把这一页设为启动页'), k && k.text);
+      const k = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes('启动页已打开首页') && x.text.includes('启动页无法打开，本次已打开 Partner Center 首页。启动页设置未更改。') ? x : null; }, 8000, 100);
+      check(`${name}:卡片说打不开,也能「设为启动页」`, !!k && k.text.includes('设为启动页'), k && k.text);
       c.close();
     }
     await sleep(3000);
@@ -2504,7 +2506,7 @@ await run('lookalike', async () => {
   await sleep(4500);
   check('只报一次', nOf(logOf(inst), textOf(w1)) === 1);
   check('没有往那个页面上装任何东西', (await ev(c, sa, `({ fsa: !!window.FSA, runs: window.__mockRuns || 0, card: !!document.getElementById('fsa-guide') })`)).fsa === false && (await ev(c, sa, 'window.__mockRuns || 0')) === 0);
-  const kk = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes(textOf(w1)) ? x : null; }, 8000, 100);
+  const kk = await waitFor(async () => { const x = await ev(c, sid, CARD, 3000); return x && x.shown && x.text.includes('商品后台无法识别') && x.text.includes(`专用 Chrome 中有页面像是商品后台（LIVE Manager），但地址无法识别，闪购面板未显示。将以下地址发送给开发者：${w1}`) ? x : null; }, 8000, 100);
   check('Partner Center 的卡片上也说了', !!kk, kk && kk.text);
   // 大标题写着 LIVE console
   await c.send('Target.createTarget', { url: MOCK + '/moved/h1' });
@@ -2555,13 +2557,13 @@ await run('coldstart', async () => {
       const a = st && st.alerts.find(x => x.text.startsWith(MSG));
       check(`${name}:告诉主播打不开、手动打开 Partner Center(warn,日志也有)`, !!a && a.level === 'warn' && a.text.replace(/^启动页打不开\([^)]*\)。/, '') === '在专用 Chrome 里手动打开 Partner Center:' + FB && logOf(inst).includes(a.text), st && st.alerts.map(x => x.text));
       check(`${name}:只说了一次,没有自动另开标签页`, !tabs.includes(FB) && nOf(logOf(inst), MSG) === 1, tabs);
-      check(`${name}:0.11:中文时系统通知就是这句(标题「闪购」)`, !!a && JSON.stringify(notesOf(inst).map(n => [n.lang, n.title, n.text])) === JSON.stringify([['zh', '闪购', a.text]]), notesOf(inst));
-      // 主播照着提示自己开 Partner Center:卡片说打不开,但不说「已改开」(什么也没开;复查 F1)
+      check(`${name}:中文时系统通知是「无法打开启动页」,不带网址`, !!a && JSON.stringify(notesOf(inst).map(n => [n.lang, n.title, n.subtitle, n.text])) === JSON.stringify([['zh', '无法打开启动页', '闪购助手', '在专用 Chrome 中打开 Partner Center。']]), notesOf(inst));
+      // 主播照着提示自己开 Partner Center:卡片说打不开,但不说「已打开首页」(什么也没开;复查 F1)
       const c2 = await cdpConnect(guardPort(inst.info.cdpPort));
       const { targetId } = await c2.send('Target.createTarget', { url: PARTNER_URL });
       const sid2 = await attachTo(c2, targetId);
-      const k = await waitFor(async () => { const x = await ev(c2, sid2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes('启动页打不开') ? x : null; }, 10000, 100);
-      check(`${name}:手动开的 Partner Center 上,卡片说打不开、没说已改开首页`, !!k && k.parts.includes('启动页打不开') && !k.parts.some(p => p.includes('已改开')), k && k.parts);
+      const k = await waitFor(async () => { const x = await ev(c2, sid2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes('启动页') && x.parts.includes('无法打开') ? x : null; }, 10000, 100);
+      check(`${name}:手动开的 Partner Center 上,卡片说打不开、没说已改开首页`, !!k && k.parts.includes('启动页') && k.parts.includes('无法打开') && k.lamp === LAMP.warn && !k.parts.some(p => p.includes('已打开首页') || p.includes('本次已打开')), k && k.parts);
       c2.close();
     } else check(`${name}:不报,也不另开标签页`, !st && !tabs.includes(FB), { st: st && st.alerts.map(x => x.text), tabs });
     await inst.stop();
@@ -2586,7 +2588,7 @@ await run('allclosed', async () => {
   const st = await statusUntil(inst, s => s.alerts.some(a => a.text === ALL_CLOSED && a.level === 'warn'), 10000);
   check('全都关了:告诉主播怎么接着用、怎么退出(warn,日志也有);闪购助手还在', !!st && logOf(inst).includes(ALL_CLOSED) && alive(inst.info.launcherPid), st && st.alerts.map(a => a.text));
   check('只说一次', nOf(logOf(inst), ALL_CLOSED) === 1);
-  check('0.11:中文时系统通知和 0.10 一样(标题「闪购」,文字就是这句)', JSON.stringify(notesOf(inst).map(n => [n.lang, n.title, n.text])) === JSON.stringify([['zh', '闪购', ALL_CLOSED]]), notesOf(inst));
+  check('中文时系统通知是三段的「闪购助手仍在后台运行」', JSON.stringify(notesOf(inst).map(n => [n.lang, n.title, n.subtitle, n.text])) === JSON.stringify([['zh', '闪购助手仍在后台运行', '闪购助手', '点程序坞中的专用 Chrome 图标继续使用。\n在专用 Chrome 中按 ⌘Q 退出。']]), notesOf(inst));
   await c.send('Target.createTarget', { url: LIVE });
   check('再开一个 LIVE Manager:照常接管', !!(await statusUntil(inst, s => s.page === 'ok' && s.page_version, 15000)));
   c.close();
@@ -2624,9 +2626,9 @@ const langFile = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } c
 const seedDir = (name, files = {}) => { const d = path.join(WORK, name); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); for (const [k, v] of Object.entries(files)) fs.writeFileSync(path.join(d, k), v, { mode: 0o600 }); return d; };
 const langLine = (lang, at) => JSON.stringify({ lang, at }) + '\n';
 // 卡片上每个元素自己的字(按顺序),加上开关的 aria-label、哪个是选中的、闪购助手写给卡片的 data-s
-// 中文的字就是 0.10 的(一字不差),最后是开关;英文的按 glossary
-const ZH_PARTS = ['闪购已就绪 · 下一步', '✕', '1) 没登录就先登录', '2) 在达人列表（Creator）里找到这场要播的达人，点 Enter LIVE Manager', '3) 到了 LIVE console，闪购面板会自动出现', '把这一页设为启动页', '中文', '|', 'EN'];
-const EN_PARTS = ['Flash Sale ready · next steps', '✕', "1) If you're not logged in, log in", "2) Find this stream's creator in the creator list (Creator) and click Enter LIVE Manager", "3) Once you're in the LIVE console, the Flash Sale panel appears automatically", 'Make this the start page', '中文', '|', 'EN'];
+// 最后是开关。「详情」里的三步一直在页面里,收起时藏着
+const ZH_PARTS = ['闪购助手', '已打开', '✕', '在达人列表中点 Enter LIVE Manager', '详情', '1. 未登录时，先登录 TikTok。', '2. 在达人列表（Creator）中找到本场达人，点 Enter LIVE Manager。', '3. 进入 LIVE console 后，闪购面板自动显示。', '设为启动页', '中文', '|', 'EN'];
+const EN_PARTS = ['Flash Sale Helper', 'Open', '✕', 'Click Enter LIVE Manager in the creator list', 'Details', '1. Sign in to TikTok if you aren’t signed in.', '2. Find this stream’s creator in the creator list (Creator) and click Enter LIVE Manager.', '3. The Flash Sale panel appears in the LIVE console.', 'Set as Start Page', '中文', '|', 'EN'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // 人真的点卡片上的语言开关(isTrusted)
 const langClick = async (c, sid, code) => {
@@ -2638,7 +2640,7 @@ const swapL = async (inst, n) => {   // 模拟换 launcher(热更新):Chrome 不
   process.kill(inst.child.pid, 'SIGUSR2');
   return waitFor(() => { const x = JSON.parse(fs.readFileSync(path.join(inst.dir, 'run.json'), 'utf8')); return x.launcherPid !== old && x.launcherSwaps === n ? x : null; }, 15000, 100);
 };
-const noteRows = inst => notesOf(inst).map(n => [n.lang, n.title, n.text]);
+const noteRows = inst => notesOf(inst).map(n => [n.lang, n.title, n.subtitle, n.text]);
 
 // 0.11-1. lang.json:读(没有、写坏了、不对 = 中文,文件不动)、写(紧凑 JSON、600、先写临时文件再改名,一直读也读不到半截的),settings.json 不碰
 await run('langfile', async () => {
@@ -2839,7 +2841,19 @@ await run('langcard', async () => {
   const cardIs = (fn, ms = 8000) => waitFor(async () => { const x = await card(); return x && x.shown && fn(x) ? x : null; }, ms, 100);
   const go = async u => { await c.send('Page.navigate', { url: u }, sid); await waitFor(async () => (await ev(c, sid, 'location.href', 3000)) === u, 8000, 50); };
   const kz = await cardIs(x => !!x.ds);
-  check('中文:卡片上的字和 0.10 一字不差,只多了「中文 | EN」开关(中文选中,aria-label「语言」)', !!kz && same(kz.parts, ZH_PARTS) && kz.aria === '语言' && kz.pressed.join() === 'zh:true,en:false' && kz.ds.lang === 'zh', kz);
+  check('中文:卡片上的字逐字对得上,有「中文 | EN」开关(中文选中,aria-label「语言」)', !!kz && same(kz.parts, ZH_PARTS) && kz.aria === '语言' && kz.pressed.join() === 'zh:true,en:false' && kz.ds.lang === 'zh', kz);
+  check('标题圆点是绿的;三步默认收着(aria-expanded 是 false,量出来不显示),读屏名「详情：闪购助手」', !!kz && kz.lamp === LAMP.on && kz.more === '详情,详情：闪购助手,false,true,none', kz);
+  check('中文:✕ 的读屏名「关闭」', !!kz && kz.close === '关闭', kz);
+  await realClick(c, sid, '详情');
+  const ko = await cardIs(x => /,true,false,block$/.test(x.more), 3000);
+  check('点「详情」:展开,按钮的字和读屏名不变,不抢焦点', !!ko && ko.more === '详情,详情：闪购助手,true,false,block' && same(ko.parts, ZH_PARTS) && (await ev(c, sid, 'document.activeElement === document.body')) === true, ko);
+  await ev(c, sid, `history.replaceState({}, '', location.href), document.body.appendChild(Object.assign(document.createElement('button'), { id: 'tmpbtn', textContent: 'Enter LIVE Manager' })), 1`);
+  const kre = await cardIs(x => x.parts.includes('点此页面中的 Enter LIVE Manager'), 4000);
+  check('卡片重画以后还展开着', !!kre && kre.more === '详情,详情：闪购助手,true,false,block', kre);
+  await ev(c, sid, `document.getElementById('tmpbtn').remove(), 1`);
+  await cardIs(x => same(x.parts, ZH_PARTS), 4000);
+  await realClick(c, sid, '详情');
+  check('再点一次:收起', !!(await cardIs(x => x.more === '详情,详情：闪购助手,false,true,none', 3000)));
   // 不是人点的不算
   await ev(c, sid, `document.getElementById('fsa-guide').shadowRoot.querySelector('button[data-lang=en]').click(), 1`);
   await ev(c, sid, `document.getElementById('fsa-guide').setAttribute('data-lang-req', 'en'), 1`);
@@ -2857,6 +2871,7 @@ await run('langcard', async () => {
   check('闪购助手存下 {lang: en, at: 点的时候}(比默认的 at 1 新,人点的赢),权限 600', !!fe && fe.at >= tc && fe.at > 1 && fe.at <= Date.now() && mode(lf) === '600', fe);
   const kd = await cardIs(x => x.ds.lang === 'en', 5000);
   check('闪购助手马上写回卡片(data-s 的 lang 是 en):EN 选中,aria-label「Language」', !!kd && kd.pressed.join() === 'zh:false,en:true' && kd.aria === 'Language' && same(kd.parts, EN_PARTS), kd);
+  check('英文:✕ 的读屏名「Close」', !!kd && kd.close === 'Close', kd);
   check('英文卡片上除了开关上的「中文」没有中文字', !!kd && kd.parts.every(p => p === '中文' || !HAS_CJK.test(p)), kd && kd.parts);
   check('运行日志记一行(中文)', nOf(logOf(inst), '语言换成 English(引导卡片)') === 1);
   // 页面通过对语言跟上
@@ -2873,7 +2888,7 @@ await run('langcard', async () => {
   await langClick(c, sid, 'zh');
   const kz2 = await cardIs(x => x.ds.lang === 'zh' && same(x.parts, ZH_PARTS), 6000);
   const fz = langFile(lf);
-  check('点「中文」:换回中文,卡片上的字又和 0.10 一字不差,lang.json {zh, 点的时候}', !!kz2 && !!fz && fz.lang === 'zh' && fz.at >= tz && fz.at > fe.at, { kz2, fz });
+  check('点「中文」:换回中文,卡片上的字又逐字是中文那一套,lang.json {zh, 点的时候}', !!kz2 && !!fz && fz.lang === 'zh' && fz.at >= tz && fz.at > fe.at, { kz2, fz });
   await langClick(c, sid, 'zh');
   await sleep(3000);
   check('点已经选中的那个:什么都不做', fs.readFileSync(lf, 'utf8') === langLine('zh', fz.at));
@@ -2889,18 +2904,18 @@ await run('langcard', async () => {
   await langClick(c, sid, 'en');
   await cardIs(x => x.ds.lang === 'en', 6000);
   await go(MOCK + '/partner/creators?btn=1');
-  check('英文:「这一页就有 Enter LIVE Manager」', !!(await cardIs(x => x.parts.includes('This page has Enter LIVE Manager'))), await card());
+  check('英文:「点此页面中的 Enter LIVE Manager」', !!(await cardIs(x => x.parts.includes('Click Enter LIVE Manager on this page'))), await card());
   await go(MOCK + '/partner/en-saved');
   await cardIs(x => x.ds.lang === 'en');
-  await realClick(c, sid, 'Make this the start page');
-  check('英文:设为启动页以后的确认', !!(await cardIs(x => x.parts.includes('This page is now the start page; the helper opens here first next time'), 6000)) && JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === MOCK + '/partner/en-saved', await card());
+  await realClick(c, sid, 'Set as Start Page');
+  check('英文:设为启动页以后的确认', !!(await cardIs(x => x.parts.includes('Start page set'), 6000)) && JSON.parse(fs.readFileSync(sf, 'utf8')).start_url === MOCK + '/partner/en-saved', await card());
   await go(MOCK + '/partner/bad/page');
   await cardIs(x => x.ds.lang === 'en');
-  await realClick(c, sid, 'Make this the start page');
-  check('英文:不能设为启动页', !!(await cardIs(x => x.parts.includes("This page's address can't be used as the start page"), 6000)), await card());
+  await realClick(c, sid, 'Set as Start Page');
+  check('英文:不能设为启动页', !!(await cardIs(x => x.parts.includes('Couldn’t set as start page'), 6000)), await card());
   const w1 = `${new URL(MOCK).host}/moved/console`;
   const { targetId: lk } = await c.send('Target.createTarget', { url: MOCK + '/moved/console' });
-  const kl = await cardIs(x => x.parts.includes(`A page looks like LIVE Manager, but Flash Sale doesn’t recognize its address, so the panel isn’t there. Send this address to the developer: ${w1}`), 12000);
+  const kl = await cardIs(x => ['LIVE Manager', 'Not recognized', 'A page in the dedicated Chrome looks like LIVE Manager, but its address isn’t recognized, so the Flash Sale panel isn’t shown.', 'Send this address to the developer:', w1].every(p => x.parts.includes(p)) && x.lamp === LAMP.fail, 12000);
   check('英文:「看起来是 LIVE Manager」那句', !!kl, await card());
   const stL = await inst.status();
   check('/status 的 alerts 里那句还是中文', stL.alerts.some(a => a.text === `有个页面像是 LIVE Manager,但闪购认不出它的地址,面板没有装上去。请把地址发给开发者:${w1}` && a.level === 'warn'), stL.alerts.map(a => a.text));
@@ -2919,7 +2934,7 @@ await run('langcard', async () => {
   if (tf) {
     const c2 = await cdpConnect(guardPort(fi.info.cdpPort));
     const s2 = await attachTo(c2, tf.id);
-    const k = await waitFor(async () => { const x = await ev(c2, s2, CARD_PARTS, 3000); return x && x.shown && x.parts.includes("Can’t open the start page. Opened the Partner Center home page instead") ? x : null; }, 8000, 100);
+    const k = await waitFor(async () => { const x = await ev(c2, s2, CARD_PARTS, 3000); return x && x.shown && ['Start page', 'Home page opened', 'The start page couldn’t be opened, so the Partner Center home page was opened this time.', 'The start page setting wasn’t changed.'].every(p => x.parts.includes(p)) && x.lamp === LAMP.warn ? x : null; }, 8000, 100);
     check('英文:启动页打不开、已改开首页', !!k, await ev(c2, s2, CARD_PARTS, 3000));
     c2.close();
   } else check('英文:启动页打不开、已改开首页', false, (await tabsOf(fi)).map(p => p.url));
@@ -2944,32 +2959,30 @@ await run('langnotify', async () => {
       FSA_CHROME: path.join(fake, 'no-such-chrome.app'), ...extra };
   };
   const runL = env => spawnSync(process.execPath, [LAUNCHER], { env, encoding: 'utf8', timeout: 20000 });
-  const rows = env => jsonLines(env.FSA_NOTIFY_FILE).map(n => [n.lang, n.title, n.text]);
+  const rows = env => jsonLines(env.FSA_NOTIFY_FILE).map(n => [n.lang, n.title, n.subtitle, n.text]);
   const logIn = env => { try { return fs.readFileSync(env.FSA_LOG, 'utf8'); } catch { return ''; } };
   const e1 = envOf('zh-noscript', null), r1 = runL(e1);
-  check('中文、找不到脚本文件:通知和 0.10 一样(标题「闪购」,「出错:找不到脚本文件:…」)', r1.status === 1 && same(rows(e1), [['zh', '闪购', `出错:找不到脚本文件:${e1.FSA_SCRIPT}`]]) && logIn(e1).includes(`出错:找不到脚本文件:${e1.FSA_SCRIPT}`), { st: r1.status, n: rows(e1) });
+  check('中文、找不到脚本文件:通知是「无法打开闪购助手」、不带路径;运行日志还是原句', r1.status === 1 && same(rows(e1), [['zh', '无法打开闪购助手', '闪购助手', '程序文件不完整。重新下载完整项目。']]) && logIn(e1).includes(`出错:找不到脚本文件:${e1.FSA_SCRIPT}`), { st: r1.status, n: rows(e1) });
   const e2 = envOf('en-noscript', 'en'), r2 = runL(e2);
-  check('英文、找不到脚本文件:通知是英文(标题 LiveCueDesk),路径原样;运行日志照旧中文', r2.status === 1 && same(rows(e2), [['en', 'LiveCueDesk', `Error: Can't find the script file: ${e2.FSA_SCRIPT}`]]) && logIn(e2).includes(`出错:找不到脚本文件:${e2.FSA_SCRIPT}`), { st: r2.status, n: rows(e2) });
+  check('英文、找不到脚本文件:通知是英文、不带路径;运行日志照旧中文(带路径)', r2.status === 1 && same(rows(e2), [['en', 'Couldn’t open Flash Sale Helper', 'Flash Sale Helper', 'App files are incomplete. Download a fresh copy of the complete project.']]) && logIn(e2).includes(`出错:找不到脚本文件:${e2.FSA_SCRIPT}`), { st: r2.status, n: rows(e2) });
   const e3 = envOf('zh-nochrome', null, { FSA_SCRIPT: MOCK_SCRIPT }), r3 = runL(e3);
-  check('中文、没有 Google Chrome:通知和 0.10 一样', r3.status === 1 && same(rows(e3), [['zh', '闪购', '出错:没有找到 Google Chrome(应在 /Applications/Google Chrome.app)']]), { st: r3.status, n: rows(e3), log: logIn(e3).slice(-200) });
+  check('中文、没有 Google Chrome:通知是「未找到 Google Chrome」', r3.status === 1 && same(rows(e3), [['zh', '未找到 Google Chrome', '闪购助手', '将 Google Chrome 安装到「应用程序」文件夹后重试。']]), { st: r3.status, n: rows(e3), log: logIn(e3).slice(-200) });
   const e4 = envOf('en-nochrome', 'en', { FSA_SCRIPT: MOCK_SCRIPT }), r4 = runL(e4);
-  check('英文、没有 Google Chrome:通知是英文', r4.status === 1 && same(rows(e4), [['en', 'LiveCueDesk', 'Error: Google Chrome not found (it should be in /Applications/Google Chrome.app)']]) && logIn(e4).includes('出错:没有找到 Google Chrome'), { st: r4.status, n: rows(e4) });
+  check('英文、没有 Google Chrome:通知是英文', r4.status === 1 && same(rows(e4), [['en', 'Google Chrome not found', 'Flash Sale Helper', 'Install Google Chrome in the Applications folder, then try again.']]) && logIn(e4).includes('出错:没有找到 Google Chrome'), { st: r4.status, n: rows(e4) });
   check('不设 FSA_NOTIFY_FILE:和以前一样什么都不记', (() => { const e5 = envOf('none', 'en'); delete e5.FSA_NOTIFY_FILE; const r5 = runL(e5); return r5.status === 1 && !fs.existsSync(path.join(g, 'none', 'notify.log')); })());
   // 连不上专用 Chrome(15 秒后):英文
   const NO_PORT = '闪购连不上专用 Chrome。在专用 Chrome 里按 ⌘Q 退出,等十几秒,再打开闪购助手';
-  const NO_PORT_EN = 'Flash Sale can’t connect to the dedicated Chrome. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then open Flash Sale Helper again';
   seedDir('langnoport', { 'lang.json': langLine('en', Date.now()) });
   const b = await launch('langnoport', ['--script', MOCK_SCRIPT, '--cdp-proxy', '--proxy-refused', '--no-chrome-app']);
   instances.push(b);
   const nb = await waitFor(() => noteRows(b).length ? noteRows(b) : null, 25000, 200);
   await sleep(1000);
-  check('英文、连不上专用 Chrome:系统通知是英文(标题 LiveCueDesk),只弹一次', !!nb && same(noteRows(b), [['en', 'LiveCueDesk', NO_PORT_EN]]), noteRows(b));
+  check('英文、连不上专用 Chrome:系统通知是英文,只弹一次', !!nb && same(noteRows(b), [['en', 'Couldn’t connect to the dedicated Chrome', 'Flash Sale Helper', 'Press ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\nIf its windows are closed, click its Dock icon first.']]), noteRows(b));
   const sb = await b.status();
   check('这时 /status 的 alerts 里还是那句中文(warn)', !!sb && sb.alerts.some(a => a.text === NO_PORT && a.level === 'warn'), sb && sb.alerts);
   await b.stop();
   // 运行中在页面上换成英文,之后窗口都关了:通知按换了以后的语言
   const ALL_CLOSED = '专用 Chrome 的窗口都关了,闪购还在后台。点 Dock 上的 Chrome 图标可以接着用;在 Chrome 里按 ⌘Q 才是退出';
-  const ALL_CLOSED_EN = 'All dedicated Chrome windows are closed. Flash Sale is still running in the background. Click the Chrome icon in the Dock to carry on. To quit, press ⌘Q in Chrome';
   seedDir('langclosed');
   const ic = await launch('langclosed', ['--script', MOCK_LANG_SCRIPT]);
   instances.push(ic);
@@ -2980,7 +2993,7 @@ await run('langnotify', async () => {
     check('页面上换成英文,闪购助手跟上', !!(await waitFor(() => { const j = langFile(ic.info.lang); return j && j.lang === 'en' && j.at === tP; }, 6000, 100)));
     for (const p of await tabsOf(ic)) await rp.c.send('Target.closeTarget', { targetId: p.id });
     const nc = await waitFor(() => noteRows(ic).length ? noteRows(ic) : null, 10000, 200);
-    check('窗口都关了:系统通知是英文', !!nc && same(nc, [['en', 'LiveCueDesk', ALL_CLOSED_EN]]), noteRows(ic));
+    check('窗口都关了:系统通知是英文', !!nc && same(nc, [['en', 'Flash Sale Helper is still running', 'Flash Sale Helper', 'Click the dedicated Chrome in the Dock to continue.\nPress ⌘Q in it to quit.']]), noteRows(ic));
     check('/status 的 alerts 里还是那句中文(warn)', !!(await statusUntil(ic, s => s.alerts.some(a => a.text === ALL_CLOSED && a.level === 'warn'), 5000)));
     rp.c.close();
   }
@@ -3003,15 +3016,14 @@ await run('langnotify', async () => {
   await pxy(cs, 'accept');
   const st = await statusUntil(cs, s => s.alerts.some(a => a.text.startsWith('启动页打不开(')), 15000);
   const a = st && st.alerts.find(x => x.text.startsWith('启动页打不开('));
-  const hostZh = a && (/^启动页打不开\((.*?)\)。/.exec(a.text) || [])[1];
-  const want = hostZh != null && `Can’t open the start page (${hostZh === '网络错误' ? 'network error' : hostZh}). Open Partner Center yourself in the dedicated Chrome: ${FB}`;
+  const want = ['en', 'Couldn’t open the start page', 'Flash Sale Helper', 'Open Partner Center in the dedicated Chrome.'];
   await waitFor(() => noteRows(cs).length, 5000, 100);
-  check('英文、冷启动时启动页打不开:系统通知是英文(网站、地址原样);/status 和运行日志里那句还是中文', !!a && same(noteRows(cs), [['en', 'LiveCueDesk', want]]) && logOf(cs).includes(a.text), { alert: a && a.text, n: noteRows(cs) });
+  check('英文、冷启动时启动页打不开:系统通知是英文、不带网址;/status 和运行日志里那句还是中文、带网站和地址', !!a && /^启动页打不开\([^)]+\)。/.test(a.text) && a.text.endsWith(FB) && same(noteRows(cs), [want]) && logOf(cs).includes(a.text), { alert: a && a.text, n: noteRows(cs) });
   const c3 = await cdpConnect(guardPort(cs.info.cdpPort));
   const { targetId: pt } = await c3.send('Target.createTarget', { url: PARTNER_URL });
   const s3 = await attachTo(c3, pt);
   const k = await waitFor(async () => { const x = await ev(c3, s3, CARD_PARTS, 3000); return x && x.shown && x.ds && x.ds.failed ? x : null; }, 10000, 100);
-  check('手动开的 Partner Center 上,卡片说打不开(英文),没说已改开首页', !!k && k.parts.includes("Can’t open the start page") && !k.parts.some(p => p.includes('instead')), k && k.parts);
+  check('手动开的 Partner Center 上,卡片说打不开(英文),没说已改开首页', !!k && k.parts.includes('Start page') && k.parts.includes('Couldn’t open') && !k.parts.some(p => /home page/i.test(p)), k && k.parts);
   c3.close();
   await cs.stop();
 });
@@ -3030,8 +3042,7 @@ await run('langdefault', async () => {
   fs.rmSync(g, { recursive: true, force: true });
   fs.mkdirSync(fake, { recursive: true });
   const p1 = guardPort(20000 + Math.floor(Math.random() * 20000)), p2 = guardPort(p1 + 1);
-  const NOCHROME_ZH = '出错:没有找到 Google Chrome(应在 /Applications/Google Chrome.app)', NOCHROME_EN = 'Error: Google Chrome not found (it should be in /Applications/Google Chrome.app)';
-  const ZH_ROW = ['zh', '闪购', NOCHROME_ZH], EN_ROW = ['en', 'LiveCueDesk', NOCHROME_EN];
+  const ZH_ROW = ['zh', '未找到 Google Chrome', '闪购助手', '将 Google Chrome 安装到「应用程序」文件夹后重试。'], EN_ROW = ['en', 'Google Chrome not found', 'Flash Sale Helper', 'Install Google Chrome in the Applications folder, then try again.'];
   const dirFor = (tag, seed = {}) => {
     const d = path.join(g, tag);
     fs.mkdirSync(d, { recursive: true });
@@ -3040,7 +3051,7 @@ await run('langdefault', async () => {
   };
   const once = (d, extra) => {
     const r = runDirect(directEnv(d, fake, p1, p2, extra));
-    return { st: r.status, lang: rawOf(path.join(d, 'lang.json')), rows: jsonLines(path.join(d, 'notify.log')).map(n => [n.lang, n.title, n.text]), log: rawOf(path.join(d, 'launcher.log')) || '' };
+    return { st: r.status, lang: rawOf(path.join(d, 'lang.json')), rows: jsonLines(path.join(d, 'notify.log')).map(n => [n.lang, n.title, n.subtitle, n.text]), log: rawOf(path.join(d, 'launcher.log')) || '' };
   };
   const one = (tag, seed, sys, extra = {}) => { const d = dirFor(tag, seed); return { d, ...once(d, { FSA_TEST_SYSLANG: sys, ...extra }) }; };
   // 新装(目录里什么都没有):跟系统语言
@@ -3049,7 +3060,7 @@ await run('langdefault', async () => {
   check('没有留下临时文件', !fs.readdirSync(x1.d).some(n => n.endsWith('.tmp')), fs.readdirSync(x1.d));
   for (const [tag, sys, want] of [['new-zh', 'zh-Hans-CN', 'zh'], ['new-zh-hant', 'zh-Hant-TW', 'zh'], ['new-fr', 'fr-FR', 'en'], ['new-en-gb', 'en-GB', 'en'], ['new-empty', '', 'zh'], ['new-unset', undefined, 'zh']]) {
     const x = one(tag, {}, sys);
-    check(`新装、系统语言 ${sys === undefined ? '(测试没给 FSA_TEST_SYSLANG = 读不到)' : sys === '' ? '(空)' : sys}:${want === 'en' ? '英文' : '中文'},写一次 {${want}, 1}${want === 'zh' ? ',通知和 0.10 一字不差' : ''}`,
+    check(`新装、系统语言 ${sys === undefined ? '(测试没给 FSA_TEST_SYSLANG = 读不到)' : sys === '' ? '(空)' : sys}:${want === 'en' ? '英文' : '中文'},写一次 {${want}, 1}${want === 'zh' ? ',通知是中文的「未找到 Google Chrome」' : ''}`,
       x.st === 1 && x.lang === langLine(want, 1) && same(x.rows, [want === 'en' ? EN_ROW : ZH_ROW]) && (sys ? x.log.includes(`跟系统语言(${sys})`) : x.log.includes('跟系统语言(读不到),按中文')), x);
   }
   // 只有不相干的文件(不在 §8 那一串里):还算新装
@@ -3060,7 +3071,7 @@ await run('langdefault', async () => {
     ['pending-stop.json', { 'pending-stop.json': '{}\n' }], ['Chrome 配置目录', { 'chrome-profile': DIR_MARK }], ['launcher-*.pid', { [`launcher-${p1}.pid`]: '999999' }], ['运行日志', { 'launcher.log': '旧的一行\n' }]];
   for (const [what, seed] of ran) {
     const x = one('ran-' + Object.keys(seed)[0].replace(/[^a-z0-9]+/gi, '-'), seed, 'en-US');
-    check(`用过的电脑(已经有${what})、系统语言 en-US:中文,写一次 {zh, 1},通知和 0.10 一字不差`, x.st === 1 && x.lang === langLine('zh', 1) && same(x.rows, [ZH_ROW]) && x.log.includes('语言:还没选过,这台电脑以前用过闪购,按中文'), x);
+    check(`用过的电脑(已经有${what})、系统语言 en-US:中文,写一次 {zh, 1},通知是中文的「未找到 Google Chrome」`, x.st === 1 && x.lang === langLine('zh', 1) && same(x.rows, [ZH_ROW]) && x.log.includes('语言:还没选过,这台电脑以前用过闪购,按中文'), x);
   }
   // 只写一次:第二次启动(系统语言换了也一样)按文件,文件不动
   const lf1 = path.join(x1.d, 'lang.json'), st1 = fs.statSync(lf1);
@@ -3073,7 +3084,7 @@ await run('langdefault', async () => {
   check('lang.json 写坏了、新装、en-US:照旧中文(不当作没有,不跟系统语言),文件不动', xb.st === 1 && xb.lang === '{oops' && same(xb.rows, [ZH_ROW]) && /语言文件读不了/.test(xb.log) && !xb.log.includes('还没选过'), xb);
   // 脚本文件都没有:通知按定下来的语言,但什么都不写(lang.json 在确认脚本文件在以后才写)
   const xs = one('no-script', {}, 'en-US', { FSA_SCRIPT: path.join(g, 'no-script', 'no-such-script.user.js') });
-  check('新装、en-US、找不到脚本文件:通知是英文,lang.json、Chrome 配置目录、控制密钥都没写', xs.st === 1 && xs.lang === null && same(xs.rows, [['en', 'LiveCueDesk', `Error: Can't find the script file: ${path.join(g, 'no-script', 'no-such-script.user.js')}`]]) && !fs.existsSync(path.join(xs.d, 'chrome-profile')) && !fs.existsSync(path.join(xs.d, 'control-token')), { ...xs, files: fs.readdirSync(xs.d) });
+  check('新装、en-US、找不到脚本文件:通知是英文,lang.json、Chrome 配置目录、控制密钥都没写', xs.st === 1 && xs.lang === null && same(xs.rows, [['en', 'Couldn’t open Flash Sale Helper', 'Flash Sale Helper', 'App files are incomplete. Download a fresh copy of the complete project.']]) && !fs.existsSync(path.join(xs.d, 'chrome-profile')) && !fs.existsSync(path.join(xs.d, 'control-token')), { ...xs, files: fs.readdirSync(xs.d) });
   // 复查 M2:at 只收 0 ≤ 整数 < 2^52(和页面脚本一样)
   for (const [name, body, want] of [['at = 1e300', '{"lang":"en","at":1e300}\n', 'zh'], ['at = 2^52', `{"lang":"en","at":${2 ** 52}}\n`, 'zh'], ['at = 1.5', '{"lang":"en","at":1.5}\n', 'zh'],
     ['at = 2^53 + 2', `{"lang":"en","at":${2 ** 53 + 2}}\n`, 'zh'], ['at = 2^52 - 1', `{"lang":"en","at":${2 ** 52 - 1}}\n`, 'en'], ['at = 1(默认)', langLine('en', 1), 'en'], ['at = 0', langLine('en', 0), 'en']]) {
@@ -3561,7 +3572,7 @@ await run('bootguard', async () => {
     const lg1 = logOf(inst);
     check('g1 运行日志有「开机守门拦下了一次」(T、开始、心跳、动手时间都写对);alerts 比放行后多出恰好一条:warn,文字就是那句中文,没有 🖥 那种「外部程序请求停止」,也没有发系统通知(notify.log 里没有这句)',
       !!told && lg1.includes(`开机守门拦下了一次:磁盘上留着上次停下(${bgIso(T)})之前的"在运行"(开始于 ${bgIso(S0)},心跳 ${bgIso(B0)}),已在页面脚本读它之前改成停(${bgIso(bgDid(mk.w))})`)
-        && !!stT && extra.length === 1 && extra[0].level === 'warn' && extra[0].text === BG_TOLD && !stT.alerts.some(a => /^🖥/.test(a.text)) && !notesOf(inst).some(n => String(n.text).includes(BG_TOLD)), { extra, notes: notesOf(inst).length, alerts: stT && stT.alerts, log: lg1.split('\n').filter(l => /开机守门/.test(l)) });
+        && !!stT && extra.length === 1 && extra[0].level === 'warn' && extra[0].text === BG_TOLD && !stT.alerts.some(a => /^🖥/.test(a.text)) && !notesOf(inst).some(n => [n.title, n.subtitle, n.text].some(t => String(t).includes(BG_TOLD))), { extra, notes: notesOf(inst).length, alerts: stT && stT.alerts, log: lg1.split('\n').filter(l => /开机守门/.test(l)) });
     check('g1 守门下岗了(读到装好脚本的页面以后),只下岗一次', nOf(lg1, '开机守门下岗:已经从装好脚本的 LIVE Manager 页面读到状态') === 1, lg1.split('\n').filter(l => /开机守门/.test(l)));
     const stL = await statusUntil(inst, s => s.last_stop && s.last_stop.how === 'boot_guard', 10000);   // 后台小改合集:守门动手以后 /status 的 last_stop
     check('g1 后台小改合集:/status 的 last_stop 是 boot_guard / launcher / null,at 是 UTC 带毫秒的 ISO', !!stL && stL.last_stop.by === 'launcher' && stL.last_stop.request_id === null && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(stL.last_stop.at), stL && stL.last_stop);
@@ -4153,8 +4164,8 @@ await run('takeover', async () => {
     await Promise.race([L.done, sleep(45000)]);
     const ms = (L.exit || Date.now()) - L.t0, lg = logOfS(s), notes = notesOfS(s);
     info('B2② 旧的看到 pid 文件换了主人就退:', ms, 'ms');
-    check('takeover B2② 旧的看到 pid 文件换了主人就退:日志有「已接手…最多 10 秒」,没有「没有退出、也不回话」,最后是「没有找到 Google Chrome」退出 1,用时 19.5–27 秒,通知里没有 B2 那句(没有「不用再点」)',
-      L.code === 1 && ms >= 19500 && ms < 27000 && /已接手\(进程号 \d+\);等上一个闪购助手\(进程号 \d+\)退出,最多 10 秒/.test(lg) && !/没有退出、也不回话/.test(lg) && /没有找到 Google Chrome/.test(lg) && !notes.some(n => /没有退出、也不回话|不用再点/.test(n.text)),
+    check('takeover B2② 旧的看到 pid 文件换了主人就退:日志有「已接手…最多 10 秒」,没有「没有退出、也不回话」,最后是「没有找到 Google Chrome」退出 1,用时 19.5–27 秒,通知里没有 B2 那句(没有「闪购助手正在打开」)',
+      L.code === 1 && ms >= 19500 && ms < 27000 && /已接手\(进程号 \d+\);等上一个闪购助手\(进程号 \d+\)退出,最多 10 秒/.test(lg) && !/没有退出、也不回话/.test(lg) && /没有找到 Google Chrome/.test(lg) && !notes.some(n => /没有退出、也不回话|闪购助手正在打开|无需重复打开/.test(n.title + n.text)),
       { code: L.code, ms, notes, log: lg.slice(-400) });
   } catch (e) { check('takeover B2② 没有抛异常', false, e.stack || e.message); }
   finally { killAll(); }
@@ -4225,8 +4236,8 @@ await run('takeover', async () => {
     check('takeover B2④ 旧的卡死、占着口:第 40 秒 launcher 还活着(甲的做法 33 秒就退了),日志有「已接手…最多 10 秒」「没有退出、也不回话:不等了,接手往下走」「中控接口没开起来」「控制密钥已还原成原来那把」「启动专用 Chrome」,没有「还在正常回话」,pid 文件是 launcher 自己的进程号,密钥文件是原来那把',
       aliveAt40 && /已接手\(进程号 \d+\);等上一个闪购助手\(进程号 \d+\)退出,最多 10 秒/.test(lg40) && /没有退出、也不回话:不等了,接手往下走/.test(lg40) && /中控接口没开起来/.test(lg40) && /控制密钥已还原成原来那把/.test(lg40) && /启动专用 Chrome/.test(lg40) && !/还在正常回话/.test(lg40)
       && pid40 === String(L.l.pid) && tok40 === ORIG, { aliveAt40, pid: pid40, launcher: L.l.pid, tokOrig: tok40 === ORIG, log: lg40.slice(-600) });
-    check('takeover B2④ 第 44 秒通知恰好两条:一条含「不用再点」和假后台的进程号、「名叫 node」;一条含「LiveCueDesk 现在管不到闪购」',
-      notes44.length === 2 && /不用再点/.test(notes44[0].text) && /名叫 node/.test(notes44[0].text) && notes44[0].text.includes(`PID 那一栏是 ${h.pid} `) && /LiveCueDesk 现在管不到闪购/.test(notes44[1].text), { notes: notes44 });
+    check('takeover B2④ 第 44 秒通知恰好两条:一条「闪购助手正在打开」(进程号只在运行日志里);一条「LiveCueDesk 无法控制闪购」',
+      notes44.length === 2 && notes44[0].title === '闪购助手正在打开' && notes44[0].text === '无需重复打开。\nLiveCueDesk 无法控制时，在闪购面板中操作，恢复步骤见使用说明。' && lg40.includes(`上一个闪购(进程号 ${h.pid})没有退出`) && notes44[1].title === 'LiveCueDesk 无法控制闪购' && notes44[1].text === '在闪购面板中开始或停止，连接后自动恢复。', { notes: notes44 });
     check('takeover B2④ 按进程号结束假后台以后 8 秒内 GET /status 回 200、schema 是 1,日志有「中控接口端口让出来了,已开起来」,密钥换了(64 位十六进制、不是原来那把)',
       !!st && /中控接口端口让出来了,已开起来/.test(lgAfter) && !!tokAfter && HEX.test(tokAfter) && tokAfter !== ORIG, { st: st && st.json, tok: tokAfter && tokAfter !== ORIG, log: lgAfter.slice(-400) });
     check('takeover B2④ 最后因为没有 Chrome 退出 1(或被测试结束),用时 55–75 秒', (L.code === 1 || L.exit == null) && (L.exit == null || (ms >= 55000 && ms < 75000)), { code: L.code, ms });
@@ -4250,9 +4261,9 @@ await run('takeover', async () => {
     const ms = (L.exit || Date.now()) - L.t0, lg = logOfS(s);
     await occ.close();
     info('B3① 端口一直被占:', ms, 'ms,第 27 秒还活着:', aliveAt27);
-    const told = notes27.filter(n => /LiveCueDesk 现在管不到闪购/.test(n.text));
-    check('takeover B3① 端口一直被别的程序占着:第 27 秒 launcher 还活着(老做法 25.5 秒就退了),日志有「中控接口没开起来」「控制密钥已还原成原来那把」「每秒再试一次」「LiveCueDesk 现在管不到闪购」,通知恰好一条含「LiveCueDesk 现在管不到闪购」、不含「关掉」「退出它」「脚本还在运行」',
-      aliveAt27 && /中控接口没开起来/.test(lg27) && /控制密钥已还原成原来那把/.test(lg27) && /每秒再试一次/.test(lg27) && /LiveCueDesk 现在管不到闪购/.test(lg27) && notes27.length === 1 && told.length === 1 && !/关掉|退出它|脚本还在运行/.test(told[0].text),
+    const told = notes27.filter(n => n.title === 'LiveCueDesk 无法控制闪购' && n.text === '在闪购面板中开始或停止，连接后自动恢复。');
+    check('takeover B3① 端口一直被别的程序占着:第 27 秒 launcher 还活着(老做法 25.5 秒就退了),日志有「中控接口没开起来」「控制密钥已还原成原来那把」「每秒再试一次」「LiveCueDesk 现在管不到闪购」,通知恰好一条「LiveCueDesk 无法控制闪购」、不含「关掉」「退出它」「脚本还在运行」',
+      aliveAt27 && /中控接口没开起来/.test(lg27) && /控制密钥已还原成原来那把/.test(lg27) && /每秒再试一次/.test(lg27) && /LiveCueDesk 现在管不到闪购/.test(lg27) && notes27.length === 1 && told.length === 1 && !/关掉|退出它|脚本还在运行/.test(told[0].title + told[0].text),
       { aliveAt27, notes: notes27, log: lg27.slice(-600) });
     check('takeover B3① 最后退出码 1、用时 29.5–36 秒、日志有「Chrome 没有启动成功」(这是测试环境没有 Chrome,不是 B3)', L.code === 1 && ms >= 29500 && ms < 36000 && /Chrome 没有启动成功/.test(lg), { code: L.code, ms, log: lg.slice(-300) });
     check('takeover B3① 从日志出现「控制密钥已还原成原来那把」起每 200 毫秒读一次密钥文件,一直是原来那把', restored != null && reads.length > 20 && reads.every(x => x === ORIG), { restored: restored != null, n: reads.length, bad: reads.filter(x => x !== ORIG).slice(0, 3) });
@@ -4311,12 +4322,12 @@ await run('takeover', async () => {
     const occ = await occupy(s.p2, { x: 1 });
     const L = startL(s);
     await sleep(9000 - (Date.now() - L.t0));
-    const noteBefore = notesOfS(s).filter(n => /LiveCueDesk 现在管不到闪购/.test(n.text));
+    const noteBefore = notesOfS(s).filter(n => n.title === 'LiveCueDesk 无法控制闪购' && n.text === '在闪购面板中开始或停止，连接后自动恢复。');
     await sleep(10000 - (Date.now() - L.t0));
     await occ.close();
     const st = await waitFor(async () => { const r = await req(s.p2, 'GET', '/status'); return r.status === 200 && r.json && r.json.schema === 1 ? r : null; }, Math.max(1000, 17000 - (Date.now() - L.t0)), 300);
     const aliveAt = L.exit == null, lg = logOfS(s), tok = readT(s.tokenFile);
-    check('takeover B3⑤ 发过通知以后照样每 5 秒接着试:第 9 秒前 notify.log 已有一条「LiveCueDesk 现在管不到闪购」,第 17 秒前 /status 回 200、schema 是 1,日志有「让出来了,已开起来」,密钥文件换了,launcher 全程没退出',
+    check('takeover B3⑤ 发过通知以后照样每 5 秒接着试:第 9 秒前 notify.log 已有一条「LiveCueDesk 无法控制闪购」,第 17 秒前 /status 回 200、schema 是 1,日志有「让出来了,已开起来」,密钥文件换了,launcher 全程没退出',
       noteBefore.length === 1 && !!st && aliveAt && /让出来了,已开起来/.test(lg) && !!tok && HEX.test(tok) && tok !== ORIG, { notes: noteBefore.length, st: !!st, aliveAt, tokChanged: tok !== ORIG, log: lg.slice(-400) });
   } catch (e) { check('takeover B3⑤ 没有抛异常', false, e.stack || e.message); }
   finally { killAll(); }
@@ -4550,11 +4561,11 @@ await run('build', async () => {
       const r2 = spawnSync('/bin/bash', [exe], { encoding: 'utf8', timeout: 20000, env: { PATH: pathFor(old), HOME: home, OSA_LOG: osaLog, DEF_LOG: defLog, NODE_LOG: nodeLog, ...(defOut != null ? { DEF_OUT: defOut } : {}), ...(o.env || {}) } });
       return { status: r2.status, osa: readLines(osaLog), def: readLines(defLog), node: readLines(nodeLog) };
     };
-    // 中文的两句和 0.10 的 build-app.sh 一字不差
-    const ZH1 = 'display alert "闪购" message "这台电脑没有安装 Node.js(需要 22 或更新版本),请先安装:https://nodejs.org"';
-    const ZH2 = 'display alert "闪购" message "这台电脑的 Node.js 版本是 v20.11.1,太旧了(需要 22 或更新)。请到 https://nodejs.org 下载安装最新的 LTS 版本。"';
-    const EN1 = 'display alert "Flash Sale" message "Node.js is not installed on this Mac (version 22 or newer is required); please install it first: https://nodejs.org"';
-    const EN2 = 'display alert "Flash Sale" message "This Mac has Node.js v20.11.1, which is too old (version 22 or newer is required). Download and install the latest LTS version from https://nodejs.org."';
+    // 四句逐字(\\n 是交给 AppleScript 的两个字符,它自己换行)
+    const ZH1 = 'display alert "需要安装 Node.js" message "版本 22 或更高。\\n从 nodejs.org 安装后，重新打开闪购助手。"';
+    const ZH2 = 'display alert "需要更新 Node.js" message "当前版本为 v20.11.1，需要 22 或更高版本。\\n从 nodejs.org 安装最新的 LTS 版本后，重新打开闪购助手。"';
+    const EN1 = 'display alert "Node.js required" message "Version 22 or later.\\nInstall it from nodejs.org, then open Flash Sale Helper again."';
+    const EN2 = 'display alert "Node.js update required" message "The current version is v20.11.1. Version 22 or later is needed.\\nInstall the latest LTS version from nodejs.org, then open Flash Sale Helper again."';
     const EN_FILE = JSON.stringify({ lang: 'en', at: Date.now() }) + '\n';   // launcher.mjs 写的就是这种紧凑写法
     // 0.11 原有的 7 条:§8 以后都在"用过的电脑"上跑(临时 HOME 里有 control-token;假 defaults 说 en-US,要是没认出用过就会变英文)
     const sCases = [

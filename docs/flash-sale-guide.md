@@ -41,7 +41,7 @@ To find stopped products it scrolls the Buy now list one screen at a time, and w
 3. It opens Partner Center first, with a guide card at the bottom right. Find the stream's creator and click Enter LIVE Manager, then open the **Buy now** tab.
 4. When the panel (**Auto-restart**) appears at the bottom right, you are set.
 
-To open a different page first next time, click **Make this the start page** on the guide card on that page.
+To open a different page first next time, click **Set as Start Page** on the guide card on that page.
 
 The card and the panel follow the Mac's language at first. Click 中文 or EN on the card or on the panel's title bar to switch; the choice is remembered.
 
@@ -124,10 +124,14 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 - **A setup window is "left to you".** You worked in a setup window the module opened, so it left it to you without submitting. Click Set up, or close it with ×.
 - **All dedicated Chrome windows are closed but the module is still running.** Click the Chrome icon in the Dock to carry on, or press ⌘Q to quit.
 - **The start page cannot be opened.** Check the network and open Partner Center yourself in the dedicated Chrome; you can make that page the start page from the card.
-- **A page looks like LIVE Manager but the module does not run there.** TikTok may have moved LIVE Manager to a new address. Report it with the address shown on the card.
+- **A page looks like LIVE Manager but the module does not run there.** TikTok may have moved LIVE Manager to a new address. Report it with the address shown under **Details** on the card.
 - **The log says it skipped a product at the top of the list**, or that **Start is greyed out**. Expected: see section 1.
 - **The search box still has a product ID in it.** Click ⊗ in the search box and check that the full list is back.
 - **The page is frozen.** Click **⏸ Stop**, then **▶ Start**.
+- **LiveCueDesk can’t control Flash Sale.** Use Start and Stop on the Flash Sale panel. If the previous background program is stuck, recover it like this:
+  1. In the run log (`~/Library/Logs/FlashSaleHelper.log`), find the old process ID. It is the number on the line 「上一个闪购(进程号 …)没有退出」.
+  2. Open Activity Monitor and select the row named node with the same PID.
+  3. Click ✕ at the top of the window and choose Force Quit.
 - **Still stuck?** The run log is `~/Library/Logs/FlashSaleHelper.log`. Before you share it or a screenshot in an issue at https://github.com/EM917/livecuedesk/issues, remove your shop's, products' and viewers' names.
 
 ## 9. Updating

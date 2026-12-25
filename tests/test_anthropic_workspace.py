@@ -199,11 +199,21 @@ def test_the_comment_reviewer_sends_the_same_header_and_is_rebuilt_when_the_id_c
     zh, en = both(bad_note[0])
     assert zh == "这把 Claude 密钥没绑工作区，只用规则"
     assert en == "This Claude API key isn’t tied to a workspace. Rules only"
-    assert bad_note[2] == "怎么修"
-    fix_zh, fix_en = both(bad_note[1])
-    assert "wrkspc_" in fix_zh and "「字幕 > 翻译引擎」" in fix_zh and "Default" in fix_zh
-    assert "wrkspc_" in fix_en and "Captions > Translation Engine" in fix_en and not CJK.search(fix_en)
+    assert both(bad_note[1]) == ("仅规则 · 复核不可用", "Rules only · Review unavailable")
+    fix_zh, fix_en = both(i18n.L("\n", "\n").join(bad_note[2]))
+    assert fix_zh.split("\n") == [
+        "此 Claude 密钥未绑定工作区，Claude 复核未启用。选择以下任一方法：",
+        "• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「弹幕留意」。",
+        "• 在「字幕 > 翻译引擎」中选择 Claude，填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 Workspaces 页面。"]
+    assert fix_en.split("\n") == [
+        "This Claude API key isn’t tied to a workspace, so Claude review isn’t in use. Do one of these:",
+        "• In the Claude Console, create a key with a workspace selected (for example, Default), then enter it in "
+        "Comment Review.",
+        "• Choose Claude in Captions > Translation Engine and enter the workspace ID. It starts with wrkspc_ and is "
+        "on the Workspaces page in the Console."]
+    assert not CJK.search(fix_en)
     assert "key verified" in i18n.render(ok_note[0], EN)
+    assert both(ok_note[1]) == ("已开启 · Claude 复核", "On · Claude review") and ok_note[2] == []
     assert KEY not in json.dumps([zh, en, fix_zh, fix_en], ensure_ascii=False)
 
 
@@ -220,13 +230,20 @@ def test_the_selfcheck_row_says_what_anthropic_said_and_what_to_do(key_only):
     row, seen = serve(body)
     assert row["level"] == selfcheck.FAIL
     detail, detail_en = both(row["detail"])
-    fix, fix_en = both(row["fix"])
+    fix, fix_en = both(row["more"])
     assert detail == "这把 Claude 密钥没绑工作区，翻译用不了。"
     assert detail_en == "This Claude API key isn’t tied to a workspace, so it can’t translate."
-    assert fix == ("两个办法选一个：\n"
-                   "1. 去 Claude Console 新建一把选了工作区（比如 Default）的密钥，填进「字幕 > 翻译引擎」里。\n"
-                   "2. 把工作区 ID 填进「字幕 > 翻译引擎」里。ID 是 wrkspc_ 开头，在 Console 的 Workspaces 页面上。")
-    assert row["fix_label"] == "怎么修"
+    assert fix == ("此 Claude 密钥未绑定工作区，无法翻译。违禁词报警不受影响。选择以下任一方法：\n"
+                   "• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「字幕 > 翻译引擎」。\n"
+                   "• 在「字幕 > 翻译引擎」中填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 Workspaces 页面。")
+    assert fix_en == (
+        "This Claude API key isn’t tied to a workspace, so it can’t translate. Banned-term alerts still work. "
+        "Do one of these:\n"
+        "• In the Claude Console, create a key with a workspace selected (for example, Default), then enter it in "
+        "Captions > Translation Engine.\n"
+        "• Enter the workspace ID in Captions > Translation Engine. It starts with wrkspc_ and is on the Workspaces "
+        "page in the Console.")
+    assert both(row["state"]) == ("未绑定工作区", "No workspace") and "more_label" not in row
     assert not CJK.search(detail_en + fix_en)
     assert KEY not in json.dumps(row, ensure_ascii=False) + detail_en + fix_en
 

@@ -828,7 +828,7 @@ def test_model_load_failure_is_audited_and_names_no_cause(monkeypatch, tmp_path)
     assert (failed[0]["backend"], failed[0]["model"], failed[0]["device"]) == ("ct2", "small", "cpu")
     assert "hf_secret" not in failed[0]["error"] and "model.bin" in failed[0]["error"]
     row = run(selfcheck.check_asr(p.args, p._asr_check_state()))
-    assert row["level"] == "fail" and "语音模型没加载成" in row["detail"] and row["fix"]
+    assert row["level"] == "fail" and "语音模型没加载成" in row["detail"] and row["more"]
 
     # 之后加载成功：那条失败作废
     monkeypatch.setattr(asr, "create_transcriber", lambda **kw: Working(**kw))
@@ -901,7 +901,7 @@ def test_check_asr_trusts_the_pipelines_load_result():
     fail = run(selfcheck.check_asr(args, {"load_error": {
         "backend": "mlx", "model": "large-v3", "device": "auto", "error": "boom"}}))
     # 加载失败那一行不带错误原话（横幅和审计里有）
-    assert fail["level"] == "fail" and fail["detail"] == "语音模型没加载成，这场没有字幕和违禁词报警。" and fail["fix"]
+    assert fail["level"] == "fail" and fail["detail"] == "语音模型没加载成，这场没有字幕和违禁词报警。" and fail["more"]
     warn = run(selfcheck.check_asr(args, {"fallback": {
         "from": "mlx/large-v3", "to": "ct2/large-v3-turbo/cpu/int8", "error": "boom"}}))
     assert warn["level"] == "warn" and warn["detail"] == "语音识别换成了慢的方式，报警可能会晚。技术细节：boom"
@@ -989,9 +989,9 @@ def test_the_published_asr_row_follows_load_failures_and_recoveries(monkeypatch,
 
 
 def test_a_session_that_downloads_the_model_itself_takes_download_now_away(monkeypatch, tmp_path):
-    """没点「现在下载」就开播：模型是这一场加载时自己下好的（以前的路），加载成功、之前也没失败过。启动时
-    发布的那一行还带着「现在下载」，不刷新的话，停下后自检那一行和首页输入框下面那一行（web/app.js
-    renderAsrHint，launch-2 A）照旧说「语音模型还没下载」，点了才发现早就下好了。"""
+    """没点「下载」就开播：模型是这一场加载时自己下好的（以前的路），加载成功、之前也没失败过。启动时
+    发布的那一行还带着「下载」，不刷新的话，停下后自检那一行和首页输入框下面那一行（web/app.js
+    renderAsrHint，launch-2 A）照旧说没下载，点了才发现早就下好了。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     _asr_check_world(monkeypatch)
     disk = {"cached": False}
@@ -1046,10 +1046,10 @@ def test_cpu_row_reads_the_mlx_giveup_marker_in_both_forms(monkeypatch, tmp_path
 
     row = run(selfcheck.check_asr(SimpleNamespace(backend="auto", model=None, device="auto")))
 
-    assert row["level"] == "warn" and day in row["fix"]
-    assert ("，代码 1）" in row["fix"]) == (form == "json")
-    assert "自动补装" not in row["fix"] and "没在监听时每天自动再试一次" in row["fix"]
-    assert "mlx-whisper" in row["fix"]
+    assert row["level"] == "warn" and day in row["more"]
+    assert ("，代码 1）" in row["more"]) == (form == "json")
+    assert "缺少的组件会自动安装" not in row["more"] and "未监听时每天自动重试一次" in row["more"]
+    assert "mlx-whisper" in row["more"]
 
 
 # ---- 违禁词表体检：只报告，不改匹配 ------------------------------------------------
@@ -1094,9 +1094,12 @@ def test_watchlist_row_names_the_lines_and_counts_only_live_entries(tmp_path):
     f = tmp_path / "banned_terms.txt"
     f.write_text(DEAD_LIST, encoding="utf-8")
     row = run(selfcheck.check_watchlist(load_detector(f)))
-    assert row["level"] == "warn" and row["fix"]
+    assert row["level"] == "warn" and row["state"] == "4 个词条 · 需检查"
     assert row["detail"].startswith("4 条已生效")
     assert "第 2 行" in row["detail"] and "第 3 行" in row["detail"]
+    more = row["more"].split("\n")                        # 逐条各占一行，最后是怎么生效
+    assert "第 2 行" in more[0] and "第 3 行" in more[1]
+    assert more[-1] == "修改 banned_terms.txt 后，点「停止」，再点「开始翻译」。"
 
     f.write_text("re:perdí \\d+ kilos\n", encoding="utf-8")
     assert run(selfcheck.check_watchlist(load_detector(f)))["level"] == "fail"
@@ -1145,7 +1148,8 @@ def test_a_gbk_saved_list_keeps_its_ascii_terms(tmp_path):
     f.write_bytes("# 违禁词表——一行一个\nbajar de peso\nre:perd[i]\\s*\\d+\n".encode("gbk"))
     det = load_detector(f)
     assert det.decode_error and det.skipped_lines == [] and det.count == 2
-    assert "读不出的只有注释行" in run(selfcheck.check_watchlist(det))["detail"]
+    row = run(selfcheck.check_watchlist(det))
+    assert "读不出的只有注释行" in row["detail"] and "仅注释行无法读取" in row["more"]
 
 
 def test_load_detector_never_raises(monkeypatch, tmp_path):
@@ -1154,7 +1158,7 @@ def test_load_detector_never_raises(monkeypatch, tmp_path):
     det = load_detector(folder)
     assert det.read_error and not det.enabled
     row = run(selfcheck.check_watchlist(det))
-    assert row["level"] == "fail" and "读不出来" in row["detail"]
+    assert row["level"] == "fail" and "读不出来" in row["detail"] and row["state"] == "无法读取"
 
     policy = tmp_path / "policy.txt"
     policy.write_bytes("curar => fuzzy 0\n# comentário\n".encode("cp1252"))

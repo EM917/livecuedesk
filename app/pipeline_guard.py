@@ -1482,8 +1482,8 @@ class CommentGuardMixin:
         except OSError as exc:
             print("[弹幕] 打开规则文件夹失败：{}".format(exc))
             return self.server.broadcast(
-                {"type": "notice", "text": L("无法打开文件夹：{}",
-                                             "Couldn’t open the folder: {}").format(cg.LOCAL_DIR)})
+                {"type": "notice", "text": L("无法打开文件夹\n{}",
+                                             "Couldn’t open the folder\n{}").format(cg.LOCAL_DIR)})
         return None
 
     async def _flush_guard_edit(self):

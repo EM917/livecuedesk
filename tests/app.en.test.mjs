@@ -292,8 +292,8 @@ test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   // 认不出的输入：说明写在输入框下面（专家审查 U9），不再走状态横幅；连接断开时点开始
   page.el("room-input").value = "hola mundo";
   page.el("start-btn").click();
-  assert.match(page.el("room-input-error").textContent, /^This isn’t a live link or username\. .*Display names won’t work\.$/);
-  assert.doesNotMatch(page.el("status-banner").textContent, /live link or username/);
+  assert.match(page.el("room-input-error").textContent, /^Link or username not recognizedThe @username is on the streamer’s profile\. Display names don’t work\.$/);
+  assert.doesNotMatch(page.el("status-banner").textContent, /not recognized/);
   page.offline();
   page.el("start-btn").click();
   assert.equal(page.el("status-banner").textContent,
@@ -713,14 +713,14 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：换主播浮层、最近直播间、清除记录", () => {
+test("英文页：换主播浮层、最近直播间、清空", () => {
   const page = runDesktop();
   hello(page);
   const chips = page.el("recent-list").children;
   assert.deepEqual(chips.map((c) => c.title), ["Start with @maria.ventas", "Start with @otra.tienda"]);
   const clear = page.el("recent-clear");
   clear.click();
-  assert.equal(clear.textContent, "Click Again to Clear");
+  assert.equal(clear.textContent, "Clear?");
   page.fire(6000);
   assert.equal(clear.textContent, "Clear History");
 
@@ -763,9 +763,17 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   assert.equal(page.document.title, "Update Available · LiveCueDesk");
   const btn = page.el("update-btn");
   btn.click();                                                            // 直播中：先要再点一次
-  assert.equal(btn.textContent, "Click Again to Update. Monitoring pauses and resumes afterward.");
+  assert.equal(btn.textContent, "Confirm Update");
+  assert.equal(page.el("update-text").textContent, "Monitoring pauses, then resumes after the update");
+  assert.ok(page.el("update-bar").classList.contains("armed"));
+  page.fire(6000);                                                        // 过时：主行、按钮都复原
+  assert.equal(btn.textContent, "Update Now");
+  assert.equal(page.el("update-text").textContent, "Version 1.3.1 is available");
+  assert.ok(!page.el("update-bar").classList.contains("armed"));
+  btn.click();
   btn.click();
   assert.equal(btn.textContent, "Updating…");
+  assert.equal(page.el("update-text").textContent, "Version 1.3.1 is available");
   page.push({ type: "status", state: "idle", detail: "" });
   assert.equal(btn.textContent, "Update Now");
 
@@ -777,24 +785,30 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   page.online();
 
   const migrate = (msg) => page.push(Object.assign({ type: "glossary_migration" }, msg));
-  assert.equal(page.el("migrate-text").textContent, "glossary.txt has 3 streamer-specific entries left over from " +
-                                                    "the old template. They also affect other streamers’ translations.");
+  assert.equal(page.el("migrate-text").textContent, "3 entries belong to other streamers");
   migrate({ stage: "available", count: 1 });
-  assert.match(page.el("migrate-text").textContent, /^glossary\.txt has 1 streamer-specific entry .* It also affects/);
+  assert.equal(page.el("migrate-text").textContent, "1 entry belongs to another streamer");
   migrate({ stage: "plan", entries: [{ display: "tono", streamer: "maria" }, { display: "gel", streamer: "ana" }] });
-  assert.match(page.confirms.pop(), /^These 2 entries will be moved \(glossary\.txt is backed up first\):\n\ntono {2}→ profiles\/maria\.txt\ngel {2}→ profiles\/ana\.txt\n\nOnly entries .* Continue\?$/);
+  assert.equal(page.confirms.pop(), "Move 2 entries?\n\ntono  → profiles/maria.txt\ngel  → profiles/ana.txt\n\n" +
+                                    "glossary.txt is backed up first. Entries you added or edited aren’t moved.");
   migrate({ stage: "plan", entries: [{ display: "tono", streamer: "maria" }] });
-  assert.match(page.confirms.pop(), /^This entry will be moved /);
+  assert.match(page.confirms.pop(), /^Move 1 entry\?\n\ntono /);
   migrate({ stage: "plan", entries: [] });
-  assert.equal(note(), " · Nothing can be moved automatically. Move edited entries to profiles/ by hand.");
+  // 页脚只露第一行，备份在哪、没迁成的还在哪在悬停里
+  const hover = () => page.el("app-version").title;
+  assert.equal(note(), " · No entries to move automatically");
+  assert.equal(hover(), "No entries to move automatically\nMove edited entries to profiles/ by hand.");
+  migrate({ stage: "done", result: { total: 2, failed: 0, backup: "glossary.bak" } });
+  assert.equal(note(), " · 2 entries moved");
+  assert.equal(hover(), "2 entries moved\nBackup: glossary.bak.");
+  migrate({ stage: "done", result: { total: 1, failed: 0, backup: "glossary.bak" } });
+  assert.equal(note(), " · 1 entry moved");
   migrate({ stage: "done", result: { total: 2, failed: 1, backup: "glossary.bak" } });
-  assert.equal(note(), " · Moved 2 entries (backup: glossary.bak). 1 entry wasn’t moved because its profile " +
-                       "couldn’t be written. It’s still in glossary.txt.");
-  migrate({ stage: "done", result: { total: 1, failed: 2, backup: "glossary.bak" } });
-  assert.match(note(), /^ · Moved 1 entry \(backup: glossary\.bak\)\. 2 entries weren’t moved /);
+  assert.equal(note(), " · 2 moved, 1 failed");
+  assert.equal(hover(), "2 moved, 1 failed\nBackup: glossary.bak. Entries that weren’t moved are still in glossary.txt.");
   migrate({ stage: "done", result: { total: 0, failed: 2, backup: "glossary.bak" } });
-  assert.equal(note(), " · Couldn’t write to the profiles/ folder, so no entries were moved. " +
-                       "All 2 are still in glossary.txt (backup: glossary.bak).");
+  assert.equal(note(), " · Couldn’t move entries");
+  assert.equal(hover(), "Couldn’t move entries\nBackup: glossary.bak. Entries that weren’t moved are still in glossary.txt.");
   migrate({ stage: "done", result: { total: 0 } });
   assert.equal(note(), " · Nothing to move");
   assert.deepEqual(leftoverChinese(page), []);
@@ -826,7 +840,7 @@ test("英文页：翻译引擎说明与密钥框、自检的读屏级别、复�
   assert.equal(save.textContent, "Save");
 
   const levels = page.el("sc-list").querySelectorAll(".sr-only").map((n) => n.textContent);
-  assert.deepEqual(levels, [" (warning)", " (failed)"]);
+  assert.deepEqual(levels, [" (warning)", " (issue)"]);
 
   page.push({ type: "status", state: "error", detail: "Something broke.", command: "pip install x" });
   const copy = page.el("fix-command-copy");

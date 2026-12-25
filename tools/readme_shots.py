@@ -165,7 +165,7 @@ def _room(streamer):
 
 
 def _clean_checks():
-    """全绿的自检：名字查 selfcheck.NAMES，词表 / 浏览器登录态 / 磁盘三行调真的检查函数。"""
+    """全绿的自检：名字查 selfcheck.NAMES，词表 / 浏览器登录 / 磁盘三行调真的检查函数。"""
     names, ok = selfcheck.NAMES, selfcheck.OK
     detector = SimpleNamespace(enabled=True, count=53, effective_count=53, load_warnings=[],
                                source_path="banned_terms.txt")
@@ -556,7 +556,7 @@ STATUS_LIVE = {"en": "Live @", "zh": "直播中 @"}
 STATUS_IDLE = {"en": "Ready", "zh": "待机"}
 # 首页的模块卡片，从左到右：字幕、弹幕留意、违禁词报警、闪购、手机同看（按钮 id）；取景框右上角自检全绿的那句
 HOME_TILES = ["engine-head", "guard-head", "watch-head", "flash-tile", "share-tile"]
-VERDICT_OK = {"en": "All passed", "zh": "全部通过"}
+VERDICT_OK = {"en": "No issues", "zh": "全部正常"}
 
 
 def _autonym(v):

@@ -228,10 +228,10 @@ def test_the_link_check_catches_a_broken_link_and_a_broken_anchor(tmp_path):
 MOVED = [
     # (文件, 一定要在里面的一句)
     ("docs/install.md", "From a terminal"), ("docs/install.md", "Updating a zip install"),
-    ("docs/install.md", 'id="updating-zip"'), ("docs/install.md", "Download Now"),
+    ("docs/install.md", 'id="updating-zip"'), ("docs/install.md", "click Download below"),
     ("docs/install.md", "administrator rights"), ("docs/install.md", "--browser"),
     ("docs/install.zh-CN.md", "从命令行启动"), ("docs/install.zh-CN.md", 'id="zh-updating-zip"'),
-    ("docs/install.zh-CN.md", "现在下载"), ("docs/install.zh-CN.md", "管理员权限"), ("docs/install.zh-CN.md", "--browser"),
+    ("docs/install.zh-CN.md", "点首页输入框下面的「下载」"), ("docs/install.zh-CN.md", "管理员权限"), ("docs/install.zh-CN.md", "--browser"),
     ("docs/faq.md", "Update Now does not start or finish"), ("docs/faq.md", "cannot_decrypt"),
     ("docs/faq.md", "WeChat"), ("docs/faq.md", "Known limits"), ("docs/faq.md", "rnnoise-models"),
     ("docs/faq.md", "pasted on its own"), ("docs/faq.md", "Euler Stream"),

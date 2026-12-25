@@ -513,7 +513,9 @@ def test_the_room_wait_says_when_it_checks_again_and_stops_within_ten_minutes(mo
     assert str(waiting[1]).endswith("3 分钟后再复查（已等 6 分钟）…")
     assert not any("每 60 秒" in str(d) for d in waiting)
     end = server.statuses[-1]
-    assert end[0] == "ended" and str(end[1]).startswith("9 分钟内 TikTok 接口一直没有返回在播状态")
+    assert end[0] == "ended" and str(end[1]).startswith(
+        "监听：已停止 · 未查到开播状态\n9 分钟内 TikTok 未返回在播状态，最后一次：")
+    assert [m for m in server.messages if m["type"] == "status"][-1]["tone"] == "fail"       # 灯是红的
     assert sess["end"]["reason"] == "host_wait_timeout" and sess["end"]["waited_sec"] == 540
     for text in waiting:
         zh, en = str(text), i18n.render(text, EN)
@@ -719,7 +721,8 @@ def test_v2_waiting_for_the_room_ends_monitoring_within_ten_minutes(monkeypatch,
                                    ResolveError("没开播", kind="offline", status=3)])
     _v2_session(monkeypatch, p, [LONG, F], probe=probe)
     run(p._run_stream_inner(ROOM))
-    assert server.statuses[-1][0] == "ended" and "监听已停止" in str(server.statuses[-1][1])
+    assert server.statuses[-1][0] == "ended" and str(server.statuses[-1][1]).startswith("监听：已停止 · ")
+    assert [m for m in server.messages if m["type"] == "status"][-1]["tone"] == "fail"
     rows = audit_rows(tmp_path)
     end = of_type(rows, "session_end")[0]
     assert end["reason"] == "host_wait_timeout" and end["status"] == 3

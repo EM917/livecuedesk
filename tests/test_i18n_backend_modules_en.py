@@ -162,10 +162,10 @@ def test_pull_failures_read_in_both_languages(monkeypatch):
 
 
 INSTALL_HINTS_ZH = {
-    "darwin": "1. 去 ollama.com 下载 Ollama（约 179 MB）。\n2. 拖进「应用程序」，打开一次。\n"
-              "3. 重开 LiveCueDesk，翻译模型会自动下载。",
-    "win32": "1. 去 ollama.com 下载并装好 Ollama（约 1.5 GB，要管理员权限）。\n2. 重开 LiveCueDesk，翻译模型会自动下载。",
-    "linux": "1. 照 ollama.com 上的说明装好 Ollama。\n2. 重开 LiveCueDesk，翻译模型会自动下载。",
+    "darwin": "1. 从 ollama.com 下载 Ollama（约 179 MB）。\n2. 将 Ollama 拖入「应用程序」并打开一次。\n"
+              "3. 重新打开程序，翻译模型会自动下载。",
+    "win32": "1. 从 ollama.com 下载并安装 Ollama（约 1.5 GB，需要管理员权限）。\n2. 重新打开程序，翻译模型会自动下载。",
+    "linux": "1. 按 ollama.com 上的说明安装 Ollama。\n2. 重新打开程序，翻译模型会自动下载。",
 }
 
 
@@ -492,11 +492,11 @@ def test_the_mlx_giveup_note_reads_in_both_languages(tmp_path):
     marker = tmp_path / ".venv" / bootstrap.MLX_GIVEUP
     bootstrap.write_mlx_giveup(marker, 1, "首次安装时单独安装 mlx-whisper 没成功", now=at)
     note = bootstrap.mlx_giveup_note(tmp_path)
-    assert note == ("GPU 加速没装上（2026-09-20，代码 1）。重开程序不会重装，没在监听时每天自动再试一次，"
-                    "装好会告诉你。")
-    assert en(note) == ("GPU acceleration couldn’t be installed (attempted 2026-09-20, code 1). "
+    assert note == ("GPU 加速组件安装失败（2026-09-20，代码 1）。重新打开程序不会重试；未监听时每天自动重试一次，"
+                    "安装完成后显示通知。")
+    assert en(note) == ("The GPU acceleration component couldn’t be installed (2026-09-20, code 1). "
                         "Reopening the app doesn’t retry it. When it isn’t monitoring, the app retries "
-                        "once a day and tells you once it’s installed.")
+                        "once a day and notifies you when it’s installed.")
     # 写进记号文件的说明只写不读，是中文数据
     assert json.loads(marker.read_text(encoding="utf-8"))["note"] == \
         "首次安装时单独安装 mlx-whisper 没成功"
@@ -506,11 +506,11 @@ def test_the_mlx_giveup_note_without_a_date_or_exit_code(tmp_path, monkeypatch):
     monkeypatch.setattr(bootstrap, "read_mlx_giveup",
                         lambda path: {"at": None, "pip_exit": None, "note": "", "ts": None})
     note = bootstrap.mlx_giveup_note(tmp_path)
-    assert note.startswith("GPU 加速没装上（之前）。重开程序不会重装")
-    assert en(note).startswith("GPU acceleration couldn’t be installed (attempted earlier). ")
+    assert note.startswith("GPU 加速组件安装失败（之前）。重新打开程序不会重试")
+    assert en(note).startswith("The GPU acceleration component couldn’t be installed (earlier). ")
     assert no_cjk(en(note))
     monkeypatch.setattr(bootstrap, "read_mlx_giveup",
                         lambda path: {"at": None, "pip_exit": 2, "note": "", "ts": 1e20})
     note = bootstrap.mlx_giveup_note(tmp_path)          # 时间戳读不出来：同样当作「之前」
-    assert note.startswith("GPU 加速没装上（之前，代码 2）")
-    assert en(note).startswith("GPU acceleration couldn’t be installed (attempted earlier, code 2). ")
+    assert note.startswith("GPU 加速组件安装失败（之前，代码 2）")
+    assert en(note).startswith("The GPU acceleration component couldn’t be installed (earlier, code 2). ")

@@ -14,7 +14,7 @@ def test_install_hint_is_honest_per_platform(monkeypatch):
     """Windows 的安装器要管理员权限，程序代劳不了——就得说清楚，不能含糊。"""
     monkeypatch.setattr(sys, "platform", "win32")
     text, url = localmodel.install_hint()
-    assert "要管理员权限" in text
+    assert "需要管理员权限" in text
     assert url and url.endswith(".exe")
 
     monkeypatch.setattr(sys, "platform", "darwin")

@@ -51,10 +51,14 @@ def test_summary_and_audit_do_not_see_the_new_fields(tmp_path):
     assert written[0] == written[1] == [{"name": NAME, "level": "warn", "detail": "x"}]
 
 
-def test_the_strip_uses_more_when_there_is_no_fix():
+def test_the_strip_shows_the_rows_own_words():
+    """顶上那条的详情：给了 more（界面定稿的字）就用它，没给的用 detail 加 fix，最后都指到启动自检那一行。"""
     def text(**kw):
-        return Pipeline._selfcheck_incident_text([selfcheck._check(NAME, selfcheck.FAIL, "看到的", **kw)])
+        lines = Pipeline._selfcheck_incident_text([selfcheck._check(NAME, selfcheck.FAIL, "看到的", **kw)]).split("\n")
+        assert lines[0] == NAME + "不可用" and lines[-1] == "停止监听后，可在「记录与系统 > 启动自检」中查看。", lines
+        return lines[1:-1]
 
-    assert text(fix="办法", more="详情").endswith("办法")
-    assert text(more="详情").endswith("详情")
-    assert text().endswith("看到的")
+    assert text(fix="办法", more="详情") == ["详情"]
+    assert text(more="详情") == ["详情"]
+    assert text(fix="办法") == ["看到的", "办法"]
+    assert text() == ["看到的"]

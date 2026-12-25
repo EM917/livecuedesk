@@ -6,7 +6,7 @@
   - 这次运行里，之后的解析在登录优先那一层看到同样的观察（哪个浏览器、什么结果）：不再挂；
   - 三种情况照常再挂：这次解析以 TikTok 不给流地址收场（等待那句正指着顶部这条提示；同一轮查流地址里只强挂
     一次，中控在重试的间隙关掉的不再弹回来）；观察变了；读到过登录以后又读不到（解析读到、重查读到都算）；
-  - 「我加好了，再查一次」不会把关掉的那一条带回来；重查改写过的那一条被关掉，记的是改写后的那种观察；
+  - 「重新检查」不会把关掉的那一条带回来；重查改写过的那一条被关掉，记的是改写后的那种观察；
   - 只记在内存里：程序重开后照常挂一次。那几步在自检「浏览器登录态」那一行里还看得到。
 时钟跳变那一条的 × 在 tests/test_clock_gap_dismiss.py；页面那一半在 tests/incident-dismiss.test.mjs。
 全部用替身：假的 probe、假的解析记录，不读真实浏览器数据、不联网。主播名是虚构的。
@@ -114,7 +114,7 @@ def test_reading_the_login_once_makes_the_next_refusal_a_new_one(monkeypatch, tm
 
 
 def test_checking_again_does_not_bring_a_closed_banner_back(monkeypatch, tmp_path):
-    """「我加好了，再查一次」（自检那一行上还有这个按钮）：结果照样说一句，关掉的那一条不回来。"""
+    """「重新检查」（自检那一行上还有这个按钮）：结果照样说一句，关掉的那一条不回来。"""
     probe = FakeProbe({"safari": bl.BLOCKED, "chrome": bl.OK}, {"safari": bl.NOT_LOGGED_IN, "chrome": bl.OK})
     p, server, seen = blocked(monkeypatch, tmp_path, probe)
     close(p, seen)
@@ -185,7 +185,7 @@ def test_a_banner_that_came_back_is_not_still_counted_as_closed(monkeypatch, tmp
 
 
 def test_checking_again_and_finding_the_sign_in_makes_the_next_refusal_a_new_one(monkeypatch, tmp_path):
-    """关掉以后去开了权限，「我加好了，再查一次」读到了登录；之后又被系统拒绝读取：那是新的一回事，照常挂。"""
+    """关掉以后去开了权限，「重新检查」读到了登录；之后又被系统拒绝读取：那是新的一回事，照常挂。"""
     p, server, seen = blocked(monkeypatch, tmp_path, FakeProbe({"safari": bl.OK, "chrome": bl.OK}))
     close(p, seen)
     run(p._recheck_browser_login())

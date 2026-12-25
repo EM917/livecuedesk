@@ -4,9 +4,8 @@
 
 *An entry that sends you to a README section by name, such as "Disk Space", now means [hardware.md](hardware.md#disk-space).*
 
-**A Startup Check row is failing.** Each row says what to do directly
-beneath it (on some rows you click a button such as How to Fix to see the
-steps), and a failing check also stays in a banner at the top of
+**A Startup Check row shows an issue.** Click the arrow at the end of the row
+(or its Allow or Add button) to see what to do. A failing check also stays in a banner at the top of
 the window, idle or live, until a later check passes. The most frequent causes
 are an empty `banned_terms.txt` (no alerts can be raised at all) and an
 incompletely downloaded noise-reduction model (delete `models/bd.rnnn` and
@@ -50,8 +49,8 @@ browser can be pinned with `--cookies-browser safari`, or cookies supplied via
 `"cookies_browser_only": "safari"` in `settings.json`; an explicit
 `--cookies-browser` takes precedence over it.
 
-<a id="browser-login"></a>**The Browser Login row of the Startup Check says macOS hasn’t given the app access.** Click
-How to Fix on that row to see the steps. macOS does
+<a id="browser-login"></a>**The Browser Login row of the Startup Check says No access.** Click
+Allow on that row to see the steps. macOS does
 not let other apps read a browser's data directory unless the reading app has
 Full Disk Access. The entry to add is **not** this .app: the app is a launcher
 script that hands over to a Python interpreter, and macOS records the permission
@@ -59,13 +58,13 @@ against the interpreter file's path (measured 2026-09-17 on macOS 27: the TCC
 log shows `identifier_type=Path` with a `python3.x` path and never mentions the
 bundle). The notice at the top of the window after you click Start, the error
 message, and this row (when no browser has a TikTok sign-in) print the exact
-path(s) for your machine. Three steps: 1. click Open Full Disk Access
+path(s) for your machine. Three steps: 1. click Open System
 Settings, which opens System Settings → Privacy & Security → Full Disk Access;
 2. click Show Python in Finder, drag the selected file into the list, and
 switch the new entry on, once for each path shown (the list shows the entry as
 `python3.x`, not under the app's name); 3. press ⌘Q to quit the app completely
 and reopen it. The two buttons sit next to steps 1 and 2 on the notice (click
-How to Fix) and on this row, on a Mac only. They run `open` on the Full
+Allow) and on this row, on a Mac only. They run `open` on the Full
 Disk Access page and `open -R` on the interpreter path shown, nothing else: the
 app never changes the setting itself. Only if you start the app from a terminal
 (for example with Start.command), click Show Terminal in Finder and drag
@@ -89,8 +88,7 @@ upgrading a different Python (for example Homebrew pulling in a newer
 `python@3.x` as a dependency) does not change the path. It changes when that
 Python itself is upgraded, moved or removed, or when the environment is
 rebuilt; the row then shows the new one. With an unchanged path, the entry can
-also be in the list with its switch on while the row still says macOS hasn’t
-given the app access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
+also be in the list with its switch on while the row still says No access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
 interpreter, not just this app: any script run with that Python can read
 protected data on this computer, such as Mail, Messages and Safari data. When
 you no longer need the TikTok sign-in from your browser, switch the entry off in
@@ -131,7 +129,7 @@ two weeks.
 **The first start appears stuck downloading the recognition model.** The model
 is being retrieved from Hugging Face (large-v3 is approximately 3 GB). Progress
 is displayed on the page and this occurs only once. To avoid the wait during a
-live stream, download it beforehand: click Download Now below the input field on
+live stream, download it beforehand: click Download below the input field on
 the home page (the same button is on the Speech Recognition row in Records and System →
 Startup Check). The button appears only while the model is missing and is
 unavailable while connecting or live.
@@ -227,8 +225,8 @@ divider in the caption history marks the change. **Stop**, by contrast, ends
 monitoring and returns to the home page.
 
 **Recognition cannot keep pace with the stream.** Use a smaller model
-(`--model small`) or `--beam 1`. On Apple Silicon, confirm the Startup Check
-reports the `mlx` backend rather than `ct2` — the CPU path runs at
+(`--model small`) or `--beam 1`. On Apple Silicon, confirm the Speech
+Recognition row of the Startup Check shows `mlx-whisper`, not `faster-whisper` — the CPU path runs at
 approximately real time and accumulates backlog.
 
 **Performance is poor on a Mac with 8 GB of RAM.** Apple Silicon defaults to

@@ -237,7 +237,7 @@ DETAILS_SIZES = ((420, 760), (860, 760), (1200, 800))
 
 
 def details_scenarios(tmp):
-    """详情层（web/detail.js）全部点开再量：自检行（标准的一行和还没换的旧写法各有）、两条持续提示、状态横幅。"""
+    """详情层（web/detail.js）全部点开再量：自检行、两条持续提示、状态横幅。"""
     from app import browser_login, selfcheck
     from app.pipeline import browser_only_message
     L, names = S.i18n.L, selfcheck.NAMES
@@ -249,8 +249,8 @@ def details_scenarios(tmp):
                                more_label=L("添加", "Add"), note=L("只影响译文。", "Only affects translations.")),
               selfcheck._check(names["browser_login"], selfcheck.WARN, "x", state=L("未授权", "No access"), more=steps,
                                more_label=L("授权", "Allow")),
-              selfcheck._check(names["audit"], selfcheck.FAIL, L("写不进去。", "Can’t write."), steps[0],
-                               fix_label=selfcheck.HOW_FIX)]
+              selfcheck._check(names["audit"], selfcheck.FAIL, L("写不进去。", "Can’t write."), state=L("无法写入", "Can’t write"),
+                               more=steps)]
     out = {}
     for lang in ("en", "zh"):
         with S.i18n.use(lang):

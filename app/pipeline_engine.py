@@ -258,6 +258,12 @@ class EngineProvisionMixin:
                      "so captions are still sent to this API’s provider")
         return None
 
+    @staticmethod
+    def _sent_to(engine):
+        """字幕发给谁：主行里只写收件人的那几句用（名单和 _sent_half 同一份）；不外发的引擎返回 None。"""
+        return {"google": "Google", "deepl": "DeepL", "claude": "Anthropic",
+                "openai": L("接口提供方", "the API provider")}.get(engine)
+
     def _pending_engine_text(self, model, live=False):
         """选了本地引擎、模型还没下好：下好之前用的是谁。live=False 是 A（下载在跑或失败过都成立，所以不写
         「正在下载」）；live=True 是 B（直播中、要等停止才下载）。整句一条 L，{sent} 是外发那半句。"""
@@ -371,16 +377,17 @@ class EngineProvisionMixin:
         self._audit_pull("deferred", need)
         when = (L("更新结束后", "after the update finishes") if self._update_in_progress()
                 else L("停止后", "after monitoring stops"))
-        text = L("本地翻译模型 {} 还没下载，{}自动下载",
-                 "The local translation model {} isn’t downloaded yet. It downloads "
-                 "automatically {}.").format(model_label(need), when)
+        text = L("翻译模型未下载\n{} 将在{}自动下载。",
+                 "Translation model not downloaded\n{} downloads automatically {}.").format(model_label(need), when)
+        said, tone = "本地翻译模型 {} 还没下载，{}自动下载".format(model_label(need), when), "attn"   # said 进终端，字不动
         from .translator import local_engine_model
         waiting = getattr(self, "_engine_pending", None)
         if waiting and local_engine_model(waiting) == need and not self._update_in_progress():
             # 选了、在等的就是这个模型：这一句要说清本场用的是谁
-            text = self._pending_engine_text(need, live=True)
-        print("[信息] " + text)
-        await self._provision_note(text)
+            said = text = self._pending_engine_text(need, live=True)
+            tone = None
+        print("[信息] " + said)
+        await self._provision_note(text, tone=tone)
 
     async def _pull_model(self, need):
         """真的去下载（调用方已确认不在直播）。进度和结果都告诉界面；失败时带上
@@ -388,11 +395,11 @@ class EngineProvisionMixin:
         from . import localmodel
         from .translator import HYMT2_SMALL, engine_label
 
-        size = (L("约 1.1 GB，", "about 1.1 GB, ") if need == HYMT2_SMALL
-                else L("首次需要下载，", "first-time download, "))
         await self._provision_note(
-            L("正在准备本地翻译模型（{}只需这一次）…",
-              "Preparing the local translation model ({}only needed once)…").format(size))
+            L("正在准备翻译模型…\n约 1.1 GB，仅需下载一次。",
+              "Preparing translation model…\nAbout 1.1 GB, only needed once.") if need == HYMT2_SMALL
+            else L("正在准备翻译模型…\n仅需下载一次。", "Preparing translation model…\nOnly needed once."),
+            tone="attn")
         last = [-10.0]
         finished = [False]
 
@@ -429,17 +436,24 @@ class EngineProvisionMixin:
         self._audit_pull("failed", need, error)
         current = getattr(self.translator, "name", None)
         shown = bimap(lambda s: s[:120], error)
-        if current:
-            text = L("翻译模型没下成：{error}。先用「{engine}」，下一场停止后自动再试",
-                     "Couldn’t download the translation model: {error}. Using {engine} for now. The app "
-                     "tries again after the next session stops.").format(
+        to = self._sent_to(current)
+        if to is not None:              # 在用的引擎会把字幕发出去：发给谁写在主行
+            text = L("翻译模型下载失败，字幕将发送至 {to}\n技术细节：{error}\n当前使用 {engine}。\n"
+                     "下一场停止后自动重试。",
+                     "Translation model download failed. Captions are sent to {to}.\nDetails: {error}\n"
+                     "{engine} is in use.\nThe app tries again after the next session stops.").format(
+                to=to, error=shown, engine=engine_label(current))
+        elif current:
+            text = L("翻译模型下载失败\n技术细节：{error}\n当前使用 {engine}。\n下一场停止后自动重试。",
+                     "Translation model download failed\nDetails: {error}\n{engine} is in use.\n"
+                     "The app tries again after the next session stops.").format(
                 error=shown, engine=engine_label(current))
         else:
-            text = L("翻译模型没下成：{error}。先不翻译，下一场停止后自动再试",
-                     "Couldn’t download the translation model: {error}. No translation for now. The app "
-                     "tries again after the next session stops.").format(
-                error=shown)
-        await self._provision_note(text)
+            text = L("翻译模型下载失败，仅显示原文\n技术细节：{error}\n当前仅显示原文。\n下一场停止后自动重试。",
+                     "Translation model download failed. Original text only.\nDetails: {error}\n"
+                     "Captions show the original text.\nThe app tries again after the next session stops."
+                     ).format(error=shown)
+        await self._provision_note(text, tone="attn")
         return False
 
     async def _apply_pending_engine(self, engine):

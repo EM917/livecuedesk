@@ -5,8 +5,8 @@
 //      英文 “Jump to Latest · 12 new captions”（1 条时 “1 new caption”）；回放的不算；点按钮、
 //      自己滚回底部、清空，都归零；
 //   2. 弹幕栏自己滚，也有自己的「回到最新」，数的是弹幕，和字幕那颗互不相干；
-//   3. 「清空字幕」「清空弹幕」要点两次（专家审查 V3）：第一次按钮变成「再点确认」（英文 Clear?），
-//      6 秒内再点才清（和「清除记录」「一键更新」的确认一样长），到点复原；
+//   3. 「清空字幕」「清空弹幕」要点两次（专家审查 V3）：第一次按钮变成「确认清空」（英文 Clear?），
+//      6 秒内再点才清（和首页那颗「清空」、「一键更新」的确认一样长），到点复原；
 //      清的时候除了删节点，还发 clear_history 给服务端（缓存才会清，刷新后不会又回来）；
 //      hello 重建前的内部清场和别的页面清空后的回声（history_cleared）不能再发一遍，不然两个页面互相清；
 //      连接断着时服务端收不到：只清了本页，页脚说一声；
@@ -38,7 +38,7 @@ const TEXT = {
     comments: (n) => "回到最新 · " + n + " 条新弹幕",
     offlineCaptions: "与本地服务断开，只清空了本页——重新连上后这些字幕会回来。",
     offlineComments: "与本地服务断开，只清空了本页——重新连上后这些弹幕会回来。",
-    armed: "再点确认", clearCaptions: "清空字幕", clearComments: "清空弹幕",
+    armed: "确认清空", clearCaptions: "清空字幕", clearComments: "清空弹幕",
   },
 };
 
@@ -81,7 +81,7 @@ const comment = (page, id) =>
 const isShown = (el) => !el.classList.contains("hidden");
 // 两段式确认（V3）：第一次只是武装，紧接着第二次才真的清
 const clearTwice = (btn) => { btn.click(); btn.click(); };
-// 武装窗口 6 秒，和首页「清除记录」、顶栏「一键更新」的确认一样长（web/app.js 那两处都是 6000）
+// 武装窗口 6 秒，和首页「清空」、顶栏「一键更新」的确认一样长（web/app.js 那两处都是 6000）
 const CLEAR_CONFIRM_MS = 6000;
 const clearsSent = (page) => page.sent.filter((m) => m.type === "clear_history");
 // 按时间走的武装定时器：只接管时长是 CLEAR_CONFIRM_MS 的 setTimeout，记下到期时刻；tick(ms) 往前走，

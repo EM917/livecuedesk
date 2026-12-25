@@ -14,9 +14,9 @@ test("小结卡片标题：最近一场 / Latest Session（不再是上一场直
   assert.doesNotMatch(HTML, /Last Stream|上一场直播/);
 });
 
-test("小结卡片：违禁词报警（行名）、正在整理这一场的概况…（等的那一行），英文原文不动", () => {
+test("小结卡片：违禁词报警（行名）、整理中（等的那一行）", () => {
   assert.match(HTML, /<dt class="k" data-en="Banned-term alerts">违禁词报警<\/dt>/);
-  assert.match(HTML, /<span data-en="Putting the summary together…">正在整理这一场的概况…<\/span>/);
+  assert.match(HTML, /<span data-en="Preparing summary…">整理中<\/span>/);
   assert.doesNotMatch(HTML, /违禁词提醒|正在整理本场概况/);
 });
 

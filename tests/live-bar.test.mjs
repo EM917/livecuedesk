@@ -697,7 +697,7 @@ function clockedPage(lang) {
   };
   return { page, runTo };
 }
-for (const [lang, armed, idle] of [["zh", "再点确认", "清空字幕"], ["en", "Clear?", "Clear"]]) {
+for (const [lang, armed, idle] of [["zh", "确认清空", "清空字幕"], ["en", "Clear?", "Clear"]]) {
   test("两段式确认（" + lang + "）：确认清空之后马上再武装，新的一次照样等满自己的 6 秒，不被上一次的复原定时器提前复原", () => {
     const { page, runTo } = clockedPage(lang);
     page.push({ type: "hello", config: { status: { state: "live", detail: "" },

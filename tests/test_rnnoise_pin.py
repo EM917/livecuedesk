@@ -147,7 +147,7 @@ def test_the_denoise_row_reads_the_download_state(monkeypatch, tmp_path):
     red = run(selfcheck.check_denoise(args, {"checksum_mismatch": True}))
     assert plain["level"] == "warn"                                 # 还没下载过：照旧黄
     assert red["level"] == "fail"
-    english = i18n.text(red["detail"], "en") + " " + i18n.text(red["fix"], "en")
+    english = i18n.text(red["detail"], "en") + " " + i18n.text(red["more"], "en")
     assert not i18n.CJK.search(english) and "isn’t installed" in english and "downloads it again" in english
     off = run(selfcheck.check_denoise(SimpleNamespace(denoise="off"), {"checksum_mismatch": True}))
     assert off["level"] == "ok"                                     # 主动关掉的不受影响

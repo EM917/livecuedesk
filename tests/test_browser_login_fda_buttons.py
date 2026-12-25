@@ -11,8 +11,8 @@ open，只打开系统界面，程序绝不自己改系统设置。这里钉：
   * 只在 macOS 上有：别的平台持续提示、自检那一行都不带 fda，硬发过来什么都不执行，只回一句无害的话；
   * open 没成时把退出码照实告诉用户（第八条：只报观察）；
   * 手机同看、浮窗发不进来；手机也看不到 fda；
-  * 文字按按钮写：第 1 步配「打开完全磁盘访问设置」，第 2 步配「在访达里选中 Python」，从终端启动时「终端」那一句配
-    「在访达里选中终端」；按钮跟在哪一行后面（fda）就是文字里整整一行。
+  * 文字按按钮写：第 1 步配「打开系统设置」，第 2 步配「在访达中显示」，从终端启动时「终端」那一句配
+    「在访达中显示终端」；按钮跟在哪一行后面（fda）就是文字里整整一行。
 
 这里全是假的：假的 exec（不真跑 open，不会在跑测试的电脑上弹出系统设置或访达）、假的 probe。
 """
@@ -167,16 +167,16 @@ def test_two_interpreters_get_one_reveal_each_and_one_failure_does_not_stop_the_
 
 @pytest.mark.parametrize("kind,zh,en", [
     ("open_fda_settings",
-     "没能打开那一页。自己去「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-     "Couldn’t open that page. Go to System Settings > Privacy & Security > Full Disk Access."),
+     "无法打开系统设置\n手动前往「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。",
+     "Couldn’t open System Settings\nGo to System Settings > Privacy & Security > Full Disk Access."),
     ("reveal_python",
-     "没能在访达里选中「{}」。在「完全磁盘访问权限」的列表下面点「+」，按 ⌘⇧G，粘贴这个路径，回车，点「打开」。".format(PY),
-     "Couldn’t show “{}” in Finder. Click + under the Full Disk Access list, press ⌘⇧G, paste this path, press "
-     "Return, and click Open.".format(PY)),
+     "无法在访达中显示文件\n在「完全磁盘访问权限」列表下方点「+」，按 ⌘⇧G，粘贴 {} 并回车，然后点「打开」。".format(PY),
+     "Couldn’t show the file in Finder\n"
+     "Click + under the Full Disk Access list, press ⌘⇧G, paste {}, press Return, and click Open.".format(PY)),
     ("reveal_terminal",
-     "没能在访达里选中「{}」。在「完全磁盘访问权限」的列表下面点「+」，按 ⌘⇧G，粘贴这个路径，回车，点「打开」。".format(TERMINAL),
-     "Couldn’t show “{}” in Finder. Click + under the Full Disk Access list, press ⌘⇧G, paste this path, press "
-     "Return, and click Open.".format(TERMINAL)),
+     "无法在访达中显示文件\n在「完全磁盘访问权限」列表下方点「+」，按 ⌘⇧G，粘贴 {} 并回车，然后点「打开」。".format(TERMINAL),
+     "Couldn’t show the file in Finder\n"
+     "Click + under the Full Disk Access list, press ⌘⇧G, paste {}, press Return, and click Open.".format(TERMINAL)),
 ])
 def test_a_non_zero_exit_code_is_told_as_seen(monkeypatch, tmp_path, capsys, kind, zh, en):
     p, server = darwin_pipeline(monkeypatch, tmp_path, FakeExec(rc=1))
@@ -248,7 +248,7 @@ def test_off_macos_nothing_runs_and_one_harmless_line_comes_back(monkeypatch, tm
     click(p, {"type": kind})
     assert exe.calls == [] and not p._bg_tasks
     assert notices(server) == [bl.FDA_NOT_HERE]
-    assert i18n.render(bl.FDA_NOT_HERE, i18n.EN) == "This button is only for macOS. Nothing was opened on this computer."
+    assert i18n.render(bl.FDA_NOT_HERE, i18n.EN) == "macOS only"
     assert out_lines(capsys)[-1] == "[信息] 完全磁盘访问权限：本机不是 macOS，{} 什么都没执行".format(kind)
 
 
@@ -302,7 +302,7 @@ def test_the_terminal_button_only_when_started_from_a_terminal(monkeypatch, tmp_
     fda = server.config["incidents"][INCIDENT]["fda"]
     assert ("terminal" in fda) is terminal
     text = server.config["incidents"][INCIDENT]["text"]
-    assert ("在访达里选中终端" in text) is terminal
+    assert ("在访达中显示终端" in text) is terminal
 
 
 # ---- 按钮跟在哪一行后面：文字里整整一行 -------------------------------------------------------------
@@ -320,14 +320,17 @@ def test_each_anchor_is_a_whole_line_of_the_steps(monkeypatch, terminal, targets
     anchors = bl.fda_button_lines()
     assert list(anchors) == (["settings", "python", "terminal"] if terminal else ["settings", "python"])
     notice = i18n.render(bl.no_login_notice({"safari": bl.BLOCKED}, buttons=True), lang)
-    row_fix = i18n.render(bl.steps_text({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN}, buttons=True), lang)
+    row_fix = i18n.render(selfcheck._browser_login_row({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN}, buttons=True)["more"],
+                          lang)
     for where in (notice, row_fix):
         lines = [line.strip() for line in where.split("\n")]
         for key, line in anchors.items():
             assert lines.count(i18n.render(line, lang)) == 1, (key, lang, where)
-    # 第 1 步配「打开完全磁盘访问设置」，第 2 步配「在访达里选中 Python」，「终端」那一句配「在访达里选中终端」
+    # 第 2 步、「终端」那一句写着要点的按钮名；第 1 步写的是要去的那一页，旁边的按钮就是打开它
     for key, line in anchors.items():
-        assert i18n.render(bl.FDA_BUTTON_LABELS[key], lang) in i18n.render(line, lang)
+        name = (bl.FDA_BUTTON_LABELS[key] if key != "settings" else
+                i18n.L("系统设置 > 隐私与安全性 > 完全磁盘访问权限", "System Settings > Privacy & Security > Full Disk Access"))
+        assert i18n.render(name, lang) in i18n.render(line, lang)
     assert i18n.render(anchors["settings"], lang).startswith("1. ")
     assert i18n.render(anchors["python"], lang).startswith("2. ")
 
@@ -348,10 +351,11 @@ def test_the_button_steps_read_cleanly_in_both_languages(monkeypatch, terminal, 
     assert not i18n.CJK.search(en) and "  " not in en
     for pattern, arm in ((EN_LABELS, en), (EN_CAUSAL, en), (ZH_LABELS, zh), (ZH_CAUSAL, zh)):
         assert not pattern.search(arm), (pattern.search(arm).group(), arm)
-    assert ("(do this for each one)" in en) is (n == 2)
+    assert ("(repeat for each file)" in en) is (n == 2)
     assert ("Start.command" in zh) is terminal
-    # 权限范围那句一字不动、仍是最后一行
-    assert zh.split("\n")[-1] == str(bl.fda_steps(targets, terminal=terminal)).split("\n")[-1]
+    # 权限范围那句和不带按钮的写法一字不差，都在第一行（步骤之前）
+    assert zh.split("\n")[0] == str(bl.fda_steps(targets, terminal=terminal)).split("\n")[0]
+    assert zh.startswith("此权限授予 Python")
 
 
 def test_the_failure_and_off_macos_lines_stay_within_rule_8():
@@ -366,7 +370,7 @@ def test_without_buttons_the_steps_are_unchanged():
     """解析失败的横幅里没有按钮：照旧是 ⌘⇧G 的写法（buttons 默认关着）。"""
     assert bl.fda_steps([PY], terminal=False) == bl.fda_steps([PY], terminal=False, buttons=False)
     assert "⌘⇧G" in bl.fda_steps([PY], terminal=False)
-    assert "在访达里选中" not in bl.fda_steps([PY], terminal=True)
+    assert "在访达中显示" not in bl.fda_steps([PY], terminal=True)
 
 
 # ---- 自检「浏览器登录态」那一行 ---------------------------------------------------------------------
@@ -380,8 +384,8 @@ def test_the_selfcheck_row_carries_the_buttons_on_macos(monkeypatch, tmp_path):
     monkeypatch.delenv("TERM_PROGRAM", raising=False)
     observed, row = run(selfcheck.browser_login_state())
     assert row["recheck"] is True and row["fda"] == bl.fda_button_lines()
-    assert bl.fda_steps(buttons=True) in row["fix"]
-    lines = [line.strip() for line in str(row["fix"]).split("\n")]
+    assert bl.fda_steps(buttons=True) in row["more"]
+    lines = [line.strip() for line in str(row["more"]).split("\n")]
     assert all(lines.count(str(line)) == 1 for line in row["fda"].values())
     # 别的浏览器读到了登录、登录优先那一步要读的 Safari 被拒（login-5，#163）：这一行是「提醒」，走同一段，也带按钮；
     # Safari 读得到只是没登录：不带；直接调（不给 buttons）也不带

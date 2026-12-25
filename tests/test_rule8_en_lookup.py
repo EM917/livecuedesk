@@ -228,6 +228,21 @@ def test_the_end_of_the_lookup_chain_names_the_layers_in_english(monkeypatch, ca
     assert en(exc.value.ui).endswith("\nSome stream URLs can’t be used:\nlive page fallback: on this computer "
                                      "or local network, not connected for safety")
     assert_clean_english(en(exc.value.ui), "chain end ui")
+    # 界面上显示的是另一份（ResolveError.ui）：第一行主行，拿到但不能用的地址列在最后，每个一行；审计和终端照旧是上面那份
+    shown = resolver.ui_text(exc.value)
+    assert str(shown).split("\n")[:3] == [
+        "无法连接直播间", "直播不一定已结束。核对用户名，稍后重试。",
+        "浏览器中可以观看时，将直播间链接与 .flv 地址一起粘贴，以空格分隔。"]
+    assert str(shown).split("\n")[3:] == [
+        "部分流地址不可用：", "直播页兜底：指向本机或局域网，出于安全考虑未连接"]
+    shown = en(shown)
+    assert_clean_english(shown, "chain end, on screen")
+    assert shown.split("\n")[:3] == [
+        "Can’t connect to live stream", "The stream may still be live. Check the username and try again later.",
+        "If it plays in your browser, paste the live link and the .flv URL together, separated by a space."]
+    assert shown.split("\n")[3:] == [
+        "Some stream URLs can’t be used:",
+        "live page fallback: on this computer or local network, not connected for safety"]
 
 
 def test_the_page_list_of_unusable_urls_adds_the_dns_line_once():
@@ -338,6 +353,18 @@ def test_every_observation_reads_as_plain_english(code):
     text = en(bl.observed_text({"chrome": code}))
     assert text.startswith("Chrome: ") and text[len("Chrome: ")].islower(), text
     assert_clean_english(text, code)
+    shown = en(bl.observed_text({"chrome": code}, ui=True))        # 界面上的说法是另一张表
+    assert shown.startswith("Chrome: ") and shown[len("Chrome: ")].islower() or code == bl.OK, shown
+    assert_clean_english(shown, code)
+
+
+def test_the_words_on_screen_leave_the_audited_ones_alone():
+    """自检的 detail（审计、终端记的）用 _OBSERVED，界面上用 _OBSERVED_UI：每种观察两张表都要有。"""
+    assert set(bl._OBSERVED) == set(bl._OBSERVED_UI)
+    assert str(bl.observed_text({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN})) == (
+        "Safari：系统没给权限；Chrome：没看到 TikTok 登录")
+    assert str(bl.observed_text({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN}, ui=True)) == (
+        "Safari：未获授权；Chrome：未找到 TikTok 登录")
 
 
 def test_blocked_names_no_browser_in_english():
@@ -351,11 +378,12 @@ def test_blocked_names_no_browser_in_english():
 def test_full_disk_access_steps_in_english(targets):
     text = en(bl.fda_steps(targets))
     assert_clean_english(text, targets)
-    assert text.startswith("Turn on Full Disk Access for Python:\n"
+    assert text.startswith("This access applies to Python, so other scripts it runs can also read protected data. Turn "
+                           "it off when no longer needed.\nTurn on Full Disk Access for Python:\n"
                            "1. Open System Settings > Privacy & Security > Full Disk Access.\n2. Click +, ")
     for t in targets:
         assert "“{}”".format(t) in text
-    assert ("(do this for each one)" in text) == (len(targets) > 1)
+    assert ("(repeat for each file)" in text) == (len(targets) > 1)
 
 
 @pytest.mark.parametrize("login", [
@@ -381,8 +409,9 @@ def test_steps_and_the_no_login_notice_in_english(monkeypatch, login):
     assert "Browser Login" not in notice and "Startup Check" not in notice
     if bl.BLOCKED in login.values():
         lines = notice.split("\n")
-        assert lines[0].startswith("Can’t read your TikTok sign-in from ")
-        assert lines[0].endswith(". macOS hasn’t given the app access.") and lines[1] == impact
+        blocked = ", ".join(bl.label(b) for b, c in login.items() if c == bl.BLOCKED)
+        assert lines[0] == "Can’t read {} sign-in".format(blocked), lines
+        assert lines[1] == impact
 
 
 # ---- comment_source：面板上每一种状态说明 ---------------------------------------------------

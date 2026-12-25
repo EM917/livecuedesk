@@ -83,7 +83,7 @@
   var startBtn = document.getElementById("start-btn");
   var roomInputError = document.getElementById("room-input-error");
   var asrHint = document.getElementById("asr-model-hint");          // 语音模型还没下载时的一行（renderAsrHint）
-  var asrHintText = document.getElementById("asr-model-hint-text");
+  var asrHintState = document.getElementById("asr-model-hint-state");
   var asrHintBtn = document.getElementById("asr-model-hint-btn");
   var recentRooms = document.getElementById("recent-rooms");
   var recentList = document.getElementById("recent-list");
@@ -185,7 +185,7 @@
   // 违禁词警示：默认关闭（负责人明确要求，见 CLAUDE.md），实际值以后端 hello/
   // alert_mode 广播为准；本地只在用户没点过开关、也还没收到后端值之前用这个默认。
   var alertsEnabled = false;
-  var watchlistCount = 0;   // 最近一次 renderWatchlist 报的词表条数，watchSummary（settings-rows.js）据此算 desc
+  var watchlistCount = null;   // 最近一次 renderWatchlist 报的词表条数（还没报过是 null），watchSummary（settings-rows.js）据此算灯和字
   // Object.create(null)：commentById 的键直接取自服务端转发的弹幕 id（最终来自
   // TikTok 页面上任意脚本可控的 viewer_comments.items[].id），普通字面量 {} 遇到
   // "__proto__" 这个键时会触发 Object.prototype 的存取器而不是新增普通键，
@@ -363,7 +363,7 @@
       });
     });
     condsEl.classList.toggle("empty", !all.length);
-    // 只有一条、又没有收着的详情（状态横幅、持续提示行尾的「详情」「怎么开」）时，右边不要箭头：展开也看不到更多
+    // 只有一条、又没有收着的详情（状态横幅、持续提示行尾的「详情」「授权」）时，右边不要箭头：展开也看不到更多
     var folded = all.length === 1 && condNodes(all[0]).some(function (n) { return !!n.querySelector(".banner-more"); });
     var showToggle = all.length > 1 || folded;
     condsEl.classList.toggle("has-toggle", showToggle);
@@ -371,7 +371,7 @@
     paintCondToggle();
     paintMasterLamp();
   }
-  // 收着：「另有 N 条 ▾」；只有一条（带「详情」或「怎么开」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
+  // 收着：「另有 N 条 ▾」；只有一条（带「详情」或「授权」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
   // 那一条自己带展开开关）；开着：「收起 ▴」
   function paintCondToggle() {
     if (!condToggle) return;
@@ -921,26 +921,25 @@
       8000);
   }
 
-  // 「清空字幕」「清空弹幕」两段式确认（专家审查 V3），做法同首页「清除记录」（resetRecentClear 那一对）：
-  // 第一次点只把按钮改成「再点确认」，CLEAR_CONFIRM_MS 内再点才真的清，到点自动复原。
+  // 「清空字幕」「清空弹幕」两段式确认（专家审查 V3），做法同首页「最近的直播间」那颗「清空」（resetRecentClear 那一对）：
+  // 第一次点只把按钮改成「确认清空」，CLEAR_CONFIRM_MS 内再点才真的清，到点自动复原。
   // 以前一点就清：清的不只是这一页，服务端缓存一起清（forgetOnServer），浮窗跟着清，刷新、重连后也拿不回，
   // 没有撤销；而这两颗按钮直播中一直摆在中控手边。不用 window.confirm——应用窗口（pywebview）里它可能弹不出来。
-  // 窗口 6 秒，和「清除记录」「一键更新」的确认一样长。
-  // 英文武装态写 Clear?，不写「清除记录」那句 Click Again to Clear：顶栏只给这颗按钮留了 Clear 的宽度，
-  // 145px 的那句在 1000px 窗口里把品牌标签挤到 48px。
-  // 中文武装态写「再点确认」（用户 10-23 定）：四个字和「清空字幕」一样宽，武装时顶栏不变；
+  // 窗口 6 秒，和首页那颗「清空」、「一键更新」的确认一样长。
+  // 英文武装态写 Clear?，不写长句：顶栏只给这颗按钮留了 Clear 的宽度。
+  // 中文武装态写「确认清空」：四个字和「清空字幕」一样宽，武装时顶栏不变；
   // 以前的「再点一次清空」多 26px，中文直播顶栏武装那 6 秒会截状态胶囊
   var CLEAR_CONFIRM_MS = 6000;
   // opts（停止按钮用，清空的两颗不传，和以前逐字相同）：
   //   face       写字的那一块。不传就是按钮本身（整个换字）；停止按钮传 #stop-armed，小方块和平时的字留在按钮里
-  //   armedText  武装时的字，不传是「再点确认 / Clear?」
+  //   armedText  武装时的字，不传是「确认清空 / Clear?」
   //   armedLabel 武装时把同一句写进 aria-label（停止按钮的 #stop-armed 对读屏藏着），复原时去掉
   //   when       每一下点之前问一次「这一下要不要确认」，答「不要」就直接 run（停止：这一场还没播上过）
   // 返回 { reset }：别处要让武装作废（回首页、换主播、断线）时调
   function confirmTwice(btn, idleText, run, opts) {
     opts = opts || {};
     var face = opts.face || btn;
-    var armedText = opts.armedText || L("再点确认", "Clear?");
+    var armedText = opts.armedText || L("确认清空", "Clear?");
     var timer = null;
     function reset() {
       if (timer) clearTimeout(timer);
@@ -1010,11 +1009,23 @@
     return { url: url, media: media };
   }
 
-  var UNRECOGNIZED_INPUT_MSG = L("认不出这个输入：请粘贴直播间链接，或输入主播的英文用户名" +
-                                 "（到主播主页复制 @ 后面的部分，中文昵称不行）。",
-                                 "This isn’t a live link or username. Paste the live link, or enter " +
-                                 "the streamer’s username, which is the part after @ on their profile. " +
-                                 "Display names won’t work.");
+  // 认不出输入时的两行：主行，和下面次要色的小字
+  var UNRECOGNIZED_INPUT_MSG = L("无法识别链接或用户名", "Link or username not recognized");
+  var UNRECOGNIZED_INPUT_NOTE = L("@用户名见主播主页，昵称不可用。",
+                                  "The @username is on the streamer’s profile. Display names don’t work.");
+
+  // 把这两行写进 el（开始面板的 #room-input-error、换主播面板的 #switch-error 共用）
+  function putUnrecognizedInput(el) {
+    el.textContent = "";
+    [["lamp fail", ""], ["field-error-main", UNRECOGNIZED_INPUT_MSG], ["field-error-note", UNRECOGNIZED_INPUT_NOTE]]
+      .forEach(function (part) {
+        var span = document.createElement("span");
+        span.className = part[0];
+        if (part[1]) span.textContent = part[1]; else span.setAttribute("aria-hidden", "true");
+        el.appendChild(span);
+      });
+    el.classList.remove("hidden");
+  }
 
   // 组装一条「开始」指令的 payload。开始面板和换主播面板字段完全一致，
   // 只是 source/alerts 恒取开始面板当前的值、brand 各取各自下拉的值（见调用处）
@@ -1039,10 +1050,9 @@
   // 输错地址的就地提示（专家审查 U9）：一次输入错误不是程序出错，不动全局状态。以前走
   // setStatus({state:"error"})：状态胶囊变红「出错了」、顶部挂红横幅，开始面板还摆着，看着像整个程序坏了。
   // 现在只在输入框下面说一句、给输入框标 aria-invalid；再输入、或者下一次认得出的开始，就清掉
-  function showRoomInputError(text) {
+  function showRoomInputError() {
     if (!roomInputError) return;
-    roomInputError.textContent = text;
-    roomInputError.classList.remove("hidden");
+    putUnrecognizedInput(roomInputError);
     roomInput.setAttribute("aria-invalid", "true");
     roomInput.setAttribute("aria-describedby", "room-input-error");
   }
@@ -1063,7 +1073,7 @@
     var parsed = parseRoomInput(roomInput.value);
     if (parsed.error === "empty") { roomInput.focus(); return; }
     if (parsed.error) {
-      showRoomInputError(UNRECOGNIZED_INPUT_MSG);
+      showRoomInputError();
       roomInput.focus();
       return;
     }
@@ -1122,10 +1132,27 @@
   }, { face: stopArmed || stopBtn, armedText: L("再点停止", "Stop?"), armedLabel: true,
        when: function () { return sessionWentLive(); } });
 
+  // 更新条的主行：平时写有哪个新版本；等第二次点的那几秒写更新时监听会怎样（灯转黄，条在状态行里的次序不动）
+  var updateVersion = "";
+  function paintUpdateText() {
+    var armed = updateBtn.dataset.confirm === "1";
+    updateBar.classList.toggle("armed", armed);
+    // 暂停多久要看这次要不要装新组件，页面不知道：不许诺时长，服务端的状态行会说
+    setIconText(updateText, "arrow-clockwise", armed
+      ? L("更新时暂停监听，完成后恢复", "Monitoring pauses, then resumes after the update")
+      : L("发现新版本 " + updateVersion, "Version " + updateVersion + " is available"));
+    boldTitle(updateText.lastChild);
+  }
+  function disarmUpdate() {
+    if (updateBtn.dataset.confirm !== "1") return;
+    delete updateBtn.dataset.confirm;
+    paintUpdateText();
+  }
+
   function resetUpdateBtn() {
     if (updateConfirmTimer) clearTimeout(updateConfirmTimer);
     updateConfirmTimer = null;
-    delete updateBtn.dataset.confirm;
+    disarmUpdate();
     updateBtn.disabled = false;
     updateBtn.textContent = L("一键更新", "Update Now");
     updateRunning = false;          // 按钮回到可点：这次更新不在进行了（条要不要摆由 syncNoticeBars 定）
@@ -1136,15 +1163,14 @@
     // 不用 window.confirm——应用窗口（pywebview）里它可能根本弹不出来
     if (streamActive && updateBtn.dataset.confirm !== "1") {
       updateBtn.dataset.confirm = "1";
-      // 暂停多久要看这次要不要装新组件，页面不知道：不许诺时长，服务端的状态行会说
-      updateBtn.textContent = L("再点一次确认更新：更新期间监听暂停，更新完自动恢复",
-                                "Click Again to Update. Monitoring pauses and resumes afterward.");
+      updateBtn.textContent = L("确认更新", "Confirm Update");
+      paintUpdateText();
       updateConfirmTimer = setTimeout(resetUpdateBtn, 6000);
       return;
     }
     if (updateConfirmTimer) clearTimeout(updateConfirmTimer);
     updateConfirmTimer = null;
-    delete updateBtn.dataset.confirm;
+    disarmUpdate();
     updateBtn.disabled = true;
     updateBtn.textContent = L("更新中…", "Updating…");
     updateRunning = true;
@@ -1210,9 +1236,8 @@
 
   function showUpdate(info) {
     if (!info || !info.version) return;
-    setIconText(updateText, "arrow-clockwise", L("发现新版本 " + info.version,
-                                                 "Version " + info.version + " is available"));
-    boldTitle(updateText.lastChild);
+    updateVersion = info.version;
+    paintUpdateText();
     if (info.can_auto) {
       updateBtn.classList.remove("hidden");
       updateLink.textContent = L("更新说明", "Release Notes");
@@ -1257,19 +1282,15 @@
   // 只迁移整条与旧官方模板一致的行，用户自己写的内容绝不动。
   function handleMigration(msg) {
     if (msg.stage === "available") {
-      migrateText.textContent = LN(msg.count, "glossary.txt 里有 " + msg.count +
-        " 条旧模板遗留的主播专属词条，会污染其他主播的直播",
-        "glossary.txt has 1 streamer-specific entry left over from the old template. " +
-        "It also affects other streamers’ translations.",
-        "glossary.txt has " + msg.count + " streamer-specific entries left over from the old template. " +
-        "They also affect other streamers’ translations.");
+      migrateText.textContent = LN(msg.count, msg.count + " 个条目属于其他主播",
+        "1 entry belongs to another streamer", msg.count + " entries belong to other streamers");
       boldTitle(migrateText);
       migrateOffered = true;
       syncNoticeBars();
     } else if (msg.stage === "plan") {
       if (!msg.entries || !msg.entries.length) {
-        showVersionNote(L("没有可以安全自动迁移的条目（改动过的条目需手动移到 profiles/）",
-                          "Nothing can be moved automatically. Move edited entries to profiles/ by hand."), 8000);
+        showVersionNote(L("没有可自动迁移的条目\n已修改的条目需手动移至 profiles/。",
+                          "No entries to move automatically\nMove edited entries to profiles/ by hand."), 8000);
         migrateBtn.disabled = false;
         return;
       }
@@ -1277,51 +1298,43 @@
         return e.display + "  → profiles/" + e.streamer + ".txt";
       });
       var ok = window.confirm(LN(lines.length,
-        "将迁移以下 " + lines.length + " 条（先备份 glossary.txt）：\n\n" +
-        lines.join("\n") + "\n\n只迁移与旧官方模板完全一致的条目，" +
-        "你自己添加或改过的内容不会被改动。继续？",
-        "This entry will be moved (glossary.txt is backed up first):\n\n" +
-        lines.join("\n") + "\n\nOnly entries that exactly match the old official template are moved. " +
-        "Anything you added or edited stays as it is. Continue?",
-        "These " + lines.length + " entries will be moved (glossary.txt is backed up first):\n\n" +
-        lines.join("\n") + "\n\nOnly entries that exactly match the old official template are moved. " +
-        "Anything you added or edited stays as it is. Continue?"));
+        "迁移 " + lines.length + " 个条目？\n\n" + lines.join("\n") +
+        "\n\n迁移前将备份 glossary.txt。自行添加或修改的条目不会迁移。",
+        "Move 1 entry?\n\n" + lines.join("\n") +
+        "\n\nglossary.txt is backed up first. Entries you added or edited aren’t moved.",
+        "Move " + lines.length + " entries?\n\n" + lines.join("\n") +
+        "\n\nglossary.txt is backed up first. Entries you added or edited aren’t moved."));
       if (ok) {
         send({ type: "migrate_glossary", confirm: true });
       } else {
         migrateBtn.disabled = false;
       }
     } else if (msg.stage === "done") {
+      // 页脚只露第一行，备份在哪、没迁成的还在哪在悬停里（putFooterNote）
+      var backup = msg.result ? L("备份：" + msg.result.backup + "。", "Backup: " + msg.result.backup + ".") : "";
+      var kept = L("未迁移的条目仍在 glossary.txt 中。", " Entries that weren’t moved are still in glossary.txt.");
       migrateBtn.disabled = false;
       if (msg.result && msg.result.total) {
         migrateOffered = false;
         syncNoticeBars();
-        var note = LN(msg.result.total, "已迁移 " + msg.result.total + " 条（备份：" +
-                   msg.result.backup + "）",
-                   "Moved 1 entry (backup: " + msg.result.backup + ")",
-                   "Moved " + msg.result.total + " entries (backup: " + msg.result.backup + ")");
-        if (msg.result.failed) {
-          // 接在上一句后面：英文另起一句
-          note += LN(msg.result.failed, "；另有 " + msg.result.failed +
-                  " 条因 profile 写入失败未迁移，仍保留在原词表里",
-                  ". 1 entry wasn’t moved because its profile couldn’t be written. It’s still in glossary.txt.",
-                  ". " + msg.result.failed + " entries weren’t moved because their profiles couldn’t be " +
-                  "written. They’re still in glossary.txt.");
-        }
-        showVersionNote(note, 10000);
+        var note = msg.result.failed
+          ? L("已迁移 " + msg.result.total + " 个，" + msg.result.failed + " 个失败",
+              msg.result.total + " moved, " + msg.result.failed + " failed")
+          : LN(msg.result.total, "已迁移 " + msg.result.total + " 个条目", "1 entry moved",
+               msg.result.total + " entries moved");
+        showVersionNote(note + "\n" + backup + (msg.result.failed ? kept : ""), 10000);
       } else if (msg.result && msg.result.failed) {
-        showVersionNote(LN(msg.result.failed, "迁移失败：profiles/ 目录写不进去，" + msg.result.failed +
-                        " 条全部保留在原词表（已留备份 " + msg.result.backup + "）",
-                        "Couldn’t write to the profiles/ folder, so the entry wasn’t moved. " +
-                        "It’s still in glossary.txt (backup: " + msg.result.backup + ").",
-                        "Couldn’t write to the profiles/ folder, so no entries were moved. All " +
-                        msg.result.failed + " are still in glossary.txt (backup: " + msg.result.backup + ")."),
-                        10000);
+        showVersionNote(L("迁移失败", "Couldn’t move entries") + "\n" + backup + kept, 10000);
       } else {
         showVersionNote(L("没有需要迁移的条目", "Nothing to move"), 6000);
       }
     }
   }
+
+  // 「迁移」旁边的「详情」：字固定，写在 index.html 里，这里只接开合
+  var migrateMore = document.getElementById("migrate-more");
+  var migrateDetail = document.getElementById("migrate-detail");
+  if (migrateMore && migrateDetail) details.attach({ key: "migrate", btn: migrateMore, body: migrateDetail });
 
   if (migrateBtn) {
     migrateBtn.addEventListener("click", function () {
@@ -1618,6 +1631,7 @@
           healthBar.classList.add("hidden");
           syncHealthCond();
           if (msg.config.health) renderHealth(msg.config.health);
+          else details.forget("health");
           if (msg.config.target_lang) showTargetLang(msg.config.target_lang);
           if (msg.config.source_lang && !sourceTouched) selectSourceLang(msg.config.source_lang);
           if (msg.config.glossary_migration) {
@@ -1757,6 +1771,7 @@
         // 回放里的分隔线是历史，不碰：此刻的状态由 hello 的 config.health 定
         if (!msg.replay) {
           healthBar.classList.add("hidden");
+          details.forget("health");
           syncHealthCond();
           sessionLiveSeen = false;      // 换主播：新的一场，总灯的「断流重连」从头算
           if (stopConfirm) stopConfirm.reset();   // 停止的武装是对上一场的，作废
@@ -1948,7 +1963,7 @@
     if (flashOpenHome) flashOpenHome.disabled = state === "offline";
     paintFlashControls();
     startBtn.disabled = state === "connecting" || state === "offline";   // 断开时首页的「开始」也点不了（今天只看连接中）
-    syncAsrFetchBtn();      // 自检「语音识别」一行的「现在下载」：连接中、直播中置灰
+    syncAsrFetchBtn();      // 自检「语音识别」一行的「下载」：连接中、直播中置灰
     streamActive = active;
     updateFloatBtn();       // 浮窗按钮跟换主播同一条显示规则
     updateAlertModeTag();   // 报警小格和那一格只在连接中/直播中露出，别的状态下退回隐藏
@@ -1985,9 +2000,12 @@
       renderStatusBanner(detail, msg.paths);
       // 状态行里这一条的级别（今天：出错是出问题，别的都是普通）。现在多两种：断开超过 20 秒那句是出问题（红，总灯跟着红）；
       // 播上过以后又回到连接中（断流重连）那句是要留意（黄灯、黄标题）
+      // 级别管排在第几条和总灯，只看状态。后端给的 tone（app/server.py status）只换这一条自己那颗灯的颜色（paintBannerTone）：
+      // 主播没在播是灰灯，照旧按出错排在最前、总灯照旧红
       var bannerLevel = statusBannerLevel(state);
       statusBanner.classList.toggle("info", bannerLevel === "info");
       statusBanner.classList.toggle("attn", bannerLevel === "attn");
+      paintBannerTone(msg.tone);
     }
     bannerCoveredBy = detail ? incidentSaying(detail) : null;
     statusBanner.classList.toggle("hidden", !detail || !!bannerCoveredBy);
@@ -2040,6 +2058,11 @@
   }
   setInterval(paintElapsed, 1000);
 
+  // 横幅自己那颗灯：ok 绿 / info 灰 / attn 黄 / fail 红，不给就按级别画（style.css .status-banner.tone-*）
+  function paintBannerTone(tone) {
+    ["ok", "info", "attn", "fail"].forEach(function (t) { statusBanner.classList.toggle("tone-" + t, tone === t); });
+  }
+
   function statusBannerLevel(state) {
     if (state === "error") return "fail";
     if (state === "offline" && offlineGone()) return "fail";
@@ -2062,7 +2085,7 @@
   }
 
   // 断开期间点了也发不出去的按钮：从断开第一秒起置灰（disabled），连回来恢复。闪购的开始、停止、继续、「打开闪购助手」、首页的
-  // 「开始」、自检的「现在下载」今天就按断线置灰（各自的函数里看 statusState），不在这张表里。清空字幕、弹幕、报警只清本页，
+  // 「开始」、自检的「下载」今天就按断线置灰（各自的函数里看 statusState），不在这张表里。清空字幕、弹幕、报警只清本页，
   // 不算。表里的按钮：断开时还能点的就置灰、记一个 data-cmd-lock；连回来只把自己置灰的那几颗放开，有自己规矩的再按自己的规矩画一遍
   var COMMAND_LOCK = [
     ["stop-btn"], ["switch-btn"], ["switch-confirm", function () { renderSwitchButton(); }],
@@ -2083,7 +2106,7 @@
     ["goods-make", function () { paintGoodsButton(); }],      // 能不能点看这一场的状态（正在整理、正在直播时不能点）
   ];
   // 动态画出来的那几类（没有 id，每次重画都是新元素）：每条字幕的「重译」、弹幕的「重译」和星标、留意里每条的加入关注名单 / 忽略 / 重译、
-  // 关注名单里的「移出」、持续提示的 × 和「再查一次」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
+  // 关注名单里的「移出」、持续提示的 × 和「重新检查」/ 完全磁盘访问那几颗、自检行里同样两种、最近直播间的小块。
   // 画完（或断开时）对它们所在的容器扫一遍：断开时还能点的置灰并打记号，连回来只放开自己置灰的
   var COMMAND_LOCK_SEL = ".redo, .cmt-redo, .guard-mark-btn, .gev-mark, .gev-dismiss, .gev-redo, .gmk-un, "
     + ".incident-close, .incident-recheck, .incident-fda, .sc-recheck, .sc-fda, .recent-chip";
@@ -2382,6 +2405,7 @@
         statusBanner.classList.remove("hidden");
         statusBanner.classList.remove("info");
         statusBanner.classList.remove("attn");
+        paintBannerTone(null);
         syncStatusCond();
       }
     } else if (msg.translate_state === "ok") {
@@ -4074,8 +4098,8 @@
     drawIncidents();
   }
 
-  // 「再查一次」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
-  // recheck，自检「浏览器登录态」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
+  // 「重新检查」（app/pipeline.py _recheck_browser_login）：「读不到 TikTok 登录」那条在系统没给权限时带
+  // recheck，自检「浏览器登录」那一行带「完全磁盘访问权限」那几步时也带（app/selfcheck.py _browser_login_row）。
   // 2026-10-29 新 Mac 上，中控照着做完以后，点「开始翻译」之前没有任何地方告诉他成没成。点了让后端当场重看一次，
   // 结果走 notice；页面上有这个按钮时，从系统设置切回窗口（先离开、再回来）也自动发一次，两次之间至少隔
   // RECHECK_GAP_MS。自动发的带 auto：结果和上一次一样，后端就不再发 notice
@@ -4096,7 +4120,7 @@
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = cls;
-    btn.textContent = L("再查一次", "Check Again");
+    btn.textContent = L("重新检查", "Check Again");
     btn.addEventListener("click", function () { sendRecheck(false); });
     return btn;
   }
@@ -4127,10 +4151,10 @@
 
   // 「完全磁盘访问权限」那几步旁边的按钮（app/browser_login.py fda_button_lines、fda_open_argvs；app/pipeline.py
   // _open_fda）。2026-10-29 用户照着黄条的文字做不下来，是我们替他打开了那一页、在访达里选中了解释器，他拖进去才
-  // 成功。「没有读到 TikTok 登录」那条和自检「浏览器登录态」那一行带 fda（{settings|python|terminal: 那一步的那一行
+  // 成功。「没有读到 TikTok 登录」那条和自检「浏览器登录」那一行带 fda（{settings|python|terminal: 那一步的那一行
   // 字}）时，按钮接在那一行后面：哪一行只按 fda 给的字整行比对（同 pathOfLine），不从文字里猜；比不上的接在最后，
   // 不丢。fda 只在 macOS 上带，「终端」那一个只在从终端启动时带；表外的键不画。点了只发类型，不带任何路径或参数：
-  // argv 在后端写死。按钮名和后端第 1、2 步里叫人去点的名字是同一套（browser_login.FDA_BUTTON_LABELS）
+  // argv 在后端写死。按钮名和后端第 2 步、「终端」那一步里叫人去点的名字是同一套（browser_login.FDA_BUTTON_LABELS）
   var FDA_BUTTONS = [
     { key: "settings", type: "open_fda_settings" },
     { key: "python", type: "reveal_python" },
@@ -4138,9 +4162,9 @@
   ];
 
   function fdaLabel(key) {
-    if (key === "settings") return L("打开完全磁盘访问设置", "Open Full Disk Access Settings");
-    if (key === "python") return L("在访达里选中 Python", "Show Python in Finder");
-    return L("在访达里选中终端", "Show Terminal in Finder");
+    if (key === "settings") return L("打开系统设置", "Open System Settings");
+    if (key === "python") return L("在访达中显示", "Show Python in Finder");
+    return L("在访达中显示终端", "Show Terminal in Finder");
   }
 
   function fdaButton(item, cls) {
@@ -4148,6 +4172,7 @@
     btn.type = "button";
     btn.className = cls;
     btn.textContent = fdaLabel(item.key);
+    if (item.key === "python") btn.setAttribute("aria-label", L("在访达中显示 Python", "Show Python in Finder"));
     btn.addEventListener("click", function () { send({ type: item.type }); });
     return btn;
   }
@@ -4198,7 +4223,7 @@
   // 持续提示照同一个约定（BANNER_FOLD_LINES）：第一行是主行，换行以后都是详情，默认收着——「读不到 TikTok 登录」带完全
   // 磁盘访问权限那几步的那种，读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下八九行（审查第 1 轮）。持续提示每变
   // 一条整排重画：展开与否按 id 记，重画、文字变了（分钟数每次都变）都保留，撤掉了才忘记（drawIncidents 里的 forget）。
-  // 那几步旁边的按钮跟在 fda 给的那几行后面（drawFdaLines）；「再查一次」在详情最后，没有详情的接在主行后面
+  // 那几步旁边的按钮跟在 fda 给的那几行后面（drawFdaLines）；「重新检查」在详情最后，没有详情的接在主行后面
   function foldIncident(span, id, item, text) {
     var lines = foldLines(text);
     var steps = lines.slice(BANNER_FOLD_LINES);
@@ -4216,9 +4241,9 @@
     drawFdaLines(rest, steps, item.fda, "incident-fda");
     if (recheck) rest.appendChild(recheck);
     span.textContent = lines[0];
-    // 带 recheck 的是授权步骤，按钮写「怎么开」
+    // 带 recheck 的是授权步骤，按钮写「授权」
     span.appendChild(details.attach({ key: "inc:" + id, name: lines[0], body: rest, cls: "banner-more",
-                                      word: item.recheck ? L("怎么开", "How to Fix") : L("详情", "Details") }));
+                                      word: item.recheck ? L("授权", "Allow") : L("详情", "Details") }));
     span.appendChild(rest);
   }
 
@@ -4277,16 +4302,34 @@
     if (footerNote && footerNote.server && incidentSaying(footerNote.text)) endFooterNote();
   }
 
+  // 第一行是主行，换行以后是详情（同持续提示）。秒数一变整条重画，展开与否按键记，追上了、换场了才忘
+  function drawHealth(msg) {
+    var text = stripStatusEmoji(msg.text || "");
+    var steps = foldLines(text).slice(BANNER_FOLD_LINES);
+    var main = mainLine(text);
+    setIconText(healthBar, barIconFor(msg.level), main);
+    var span = healthBar.lastChild;
+    if (steps.length) {
+      var rest = document.createElement("div");
+      rest.className = "incident-rest";
+      rest.textContent = steps.join("\n");
+      span.appendChild(details.attach({ key: "health", name: main, body: rest, cls: "banner-more",
+                                        word: L("详情", "Details") }));
+      span.appendChild(rest);
+    }
+    boldTitle(span);
+  }
+
   function renderHealth(msg) {
     // 「识别落后/已降级」只对正在进行的这一场成立；停止或出错回到首页后，
     // 晚到的一条不该再把它揭开
     if (msg.level === "ok" || !streamActive) {
       healthBar.classList.add("hidden");
+      details.forget("health");
       syncHealthCond();
       return;
     }
-    setIconText(healthBar, barIconFor(msg.level), stripStatusEmoji(msg.text || ""));
-    boldTitle(healthBar.lastChild);
+    details.keepFocus(function () { drawHealth(msg); });
     healthBar.classList.remove("hidden");
     healthBar.classList.toggle("degraded", msg.level === "degraded");
     healthBehindSec = Math.round(Number(msg.backlog_sec) || 0);
@@ -4322,7 +4365,7 @@
           chip.type = "button";
           markName(chip);                           // 整个 chip 只有主播名；title 仍要双语（R7：自己的属性不豁免）
           chip.textContent = "@" + e.streamer;      // textContent：主播名当数据，不当 HTML
-          chip.title = L("点击开始翻译 @" + e.streamer, "Start with @" + e.streamer);
+          chip.title = L("开始翻译 @" + e.streamer, "Start with @" + e.streamer);
           chip.addEventListener("click", function () {
             roomInput.value = e.url;                // 地址在背后填好，界面上只见主播名
             // 「下拉显示什么就发什么」：本页手动改过品牌下拉就沿用当前值，
@@ -4358,14 +4401,14 @@
     recentClearConfirmTimer = null;
     if (recentClear) {
       delete recentClear.dataset.confirm;
-      recentClear.textContent = L("清除记录", "Clear History");
+      recentClear.textContent = L("清空", "Clear History");
     }
   }
   if (recentClear) {
     recentClear.addEventListener("click", function () {
       if (recentClear.dataset.confirm !== "1") {
         recentClear.dataset.confirm = "1";
-        recentClear.textContent = L("再点一次清除", "Click Again to Clear");
+        recentClear.textContent = L("确认清空", "Clear?");
         recentClearConfirmTimer = setTimeout(resetRecentClear, 6000);
         return;
       }
@@ -5017,7 +5060,7 @@
     if (action !== "confirm") return;
     var parsed = parseRoomInput(switchInput.value);
     if (parsed.error) {
-      showSwitchError(UNRECOGNIZED_INPUT_MSG);
+      if (switchError) putUnrecognizedInput(switchError);
       return;
     }
     if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -5593,10 +5636,9 @@
     // 统一叫「报警」：这一行摘要「开启/关闭 · 词表 N 条」，跟卡片名称
     // 「违禁词报警」、顶栏标签「报警开」用同一个词，不再是「警示」（pm.md #7）
     var sum = watchSummary(alertsEnabled, watchlistCount);
-    if (watchMode) watchMode.textContent = sum.mode;
     if (watchDesc) watchDesc.textContent = sum.desc;
-    // 首页「违禁词报警」卡片的灯：开着绿、关着空心（字是上面的 #watch-mode）
-    paintTile(watchHead, watchTileLamp, null, alertsEnabled ? "on" : "", null);
+    // 首页「违禁词报警」卡片的灯和状态字：开着绿、关着空心；一条能用的词都没有时红（watchSummary）
+    paintTile(watchHead, watchTileLamp, watchMode, sum.tone, sum.mode);
     updateAlertModeTag();
   }
 
@@ -5927,7 +5969,7 @@
   }
 
   // 词表状态、开关状态搭配出来的说明句由 watchSummary（settings-rows.js）统一算，
-  // count<=0 时的「未配置」文案跟开关状态无关——没有词就永远不会命中，这句话
+  // count 为 0 时的文案跟开关状态无关——没有词就永远不会命中，这句话
   // 本身已经说清楚了，watchSummary 内部已经处理了这条分支，这里不用再分两路写。
   function renderWatchlist(msg) {
     if (!watchState) return;
@@ -5938,10 +5980,11 @@
     var sum = watchSummary(alertsEnabled, watchlistCount);
     watchState.textContent = sum.state;
     if (watchDesc) watchDesc.textContent = sum.desc;
+    paintTile(watchHead, watchTileLamp, watchMode, sum.tone, sum.mode);
     paintAlertHead();         // 违禁词报警那一格的「开启 · 词表 N 条」
   }
 
-  // 自检总览图标：颜色和图形一起变，不是只换背景色——「自检中…」还没出结果时
+  // 自检总览图标：颜色和图形一起变，不是只换背景色——还没出结果时
   // 就已经显示绿底对勾，是这次要修的自相矛盾（designer.md #1）。四态都画在
   // 同一个盾牌轮廓上，内部的勾/叹号/叉用状态自己的颜色（跟 .set-icon.<level>
   // 的背景色一致），在纯白盾牌上「抠」出一个同色标记，效果上等价于 SF Symbols
@@ -5968,28 +6011,26 @@
   // 自检结果。有失败项时默认展开——「功能悄悄坏了」必须让人一眼看到，
   // 全绿时收起来不打扰
   var scLastSig = null;   // 结论没变就别动展开状态
-  var SC_LEVEL_SR_TEXT = { warn: L("（提醒）", " (warning)"), fail: L("（未通过）", " (failed)") };
+  var SC_LEVEL_SR_TEXT = { warn: L("（提醒）", " (warning)"), fail: L("（异常）", " (issue)") };
 
-  // 自检「语音识别」一行上的「现在下载」（app/selfcheck.py ACTION_DOWNLOAD_ASR，后端 app/pipeline_asr_fetch.py）：
-  // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、和本地服务断开、正在下载时置灰——服务端在
-  // 这些时候也不下。下完服务端重发这一行：模型下全了这一行就没有 action，按钮跟着没了
+  // 自检「语音识别」一行上的「下载」（app/selfcheck.py ACTION_DOWNLOAD_ASR，后端 app/pipeline_asr_fetch.py）：
+  // 待机时提前下载识别模型，不用等第一次开播。连接中、直播中、和本地服务断开时置灰——服务端在这些时候也不下。
+  // 正在下载时这一行没有按钮，状态写「下载中」。下完服务端重发这一行：模型下全了就没有 action
   var asrFetchBtn = null;
   var asrFetchBusy = false;
+  var asrFetchMb = null;     // 那一行带的 size_mb
   var ASR_FETCH_OFF_STATES = { connecting: true, live: true, offline: true };
 
-  function asrFetchLabel(sizeMb) {
-    var mb = Number(sizeMb) || 0;
-    if (!mb) return L("现在下载", "Download Now");
-    if (mb < 1000) return L("现在下载（约 {mb} MB）", "Download Now (about {mb} MB)").replace("{mb}", String(mb));
-    return L("现在下载（约 {gb} GB）", "Download Now (about {gb} GB)").replace("{gb}", (mb / 1000).toFixed(1));
+  // 首页那颗按钮上的字（自检里那颗下载中就撤掉了，只有「下载」）；多大写在那一行的状态里
+  function asrFetchLabel() {
+    return asrFetchBusy ? L("下载中", "Downloading…") : L("下载", "Download");
   }
 
-  // 首页那一行的大小：「约 3.1 GB」「约 484 MB」；不知道多大是空串（同 app/selfcheck.py _size_text）
+  // 首页那一行、自检那一行的大小：「3.1 GB」「484 MB」；不知道多大是空串
   function asrSizeText(sizeMb) {
     var mb = Number(sizeMb) || 0;
     if (!mb) return "";
-    if (mb < 1000) return L("约 {mb} MB", "about {mb} MB").replace("{mb}", String(mb));
-    return L("约 {gb} GB", "about {gb} GB").replace("{gb}", (mb / 1000).toFixed(1));
+    return mb < 1000 ? mb + " MB" : (mb / 1000).toFixed(1) + " GB";
   }
 
   // 两颗按钮（自检里那颗、首页那颗）同一个置灰规则；首页那颗的字也在这里跟着 asrFetchBusy 变
@@ -5998,50 +6039,60 @@
     if (asrFetchBtn) asrFetchBtn.disabled = off;
     if (asrHintBtn) {
       asrHintBtn.disabled = off;
-      asrHintBtn.textContent = asrFetchBusy ? L("正在下载…", "Downloading…") : L("现在下载", "Download Now");
+      asrHintBtn.textContent = asrFetchLabel();
     }
   }
 
-  // 两颗按钮点的都是这一下：发出去了才把两颗一起变成灰的「正在下载…」，只有服务端重发那一行才放回来
+  // 自检那一行当场改成「下载中 · 3.1 GB」、撤掉按钮；键盘焦点原来在按钮上的，挪给行尾的箭头
+  function showAsrFetching() {
+    var btn = asrFetchBtn, head = btn && btn.parentNode;
+    asrFetchBtn = null;
+    if (!head) return;
+    var value = head.querySelector(".ln-value"), more = head.querySelector(".sc-more");
+    var size = asrSizeText(asrFetchMb), focused = document.activeElement === btn;
+    if (value) value.textContent = size ? L("下载中 · " + size, "Downloading… " + size) : L("下载中", "Downloading…");
+    head.removeChild(btn);
+    if (focused && more) more.focus({ preventScroll: true });
+  }
+
+  // 两颗按钮点的都是这一下：发出去了首页那颗才变成灰的「下载中」、自检那一行才换状态，只有服务端重发那一行才放回来
   function startAsrFetch() {
     if (!send({ type: "download_asr_model" })) return;    // 断开了：什么都没发出去，按钮照旧
     asrFetchBusy = true;
-    if (asrFetchBtn) asrFetchBtn.textContent = L("正在下载…", "Downloading…");
+    showAsrFetching();
     syncAsrFetchBtn();
   }
 
-  function asrFetchButton(c) {
+  function asrFetchButton() {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn small sc-action";
-    asrFetchBusy = !!c.busy;
-    btn.textContent = asrFetchBusy ? L("正在下载…", "Downloading…") : asrFetchLabel(c.size_mb);
+    btn.textContent = L("下载", "Download");
     btn.addEventListener("click", startAsrFetch);
     return btn;
   }
 
   // 首页输入框下面那一行（#asr-model-hint，2026-10-29 用户选的 launch-2 A）：自检那一行收在「记录与系统 > 启动自检」里，
-  // 只有提醒时整行折叠成「通过 · N 项提醒」，新装机的中控开播前看不到它。这一行跟自检那一行看同一个 action：
+  // 只有提醒时整行折叠成「N 项提醒」，新装机的中控开播前看不到它。这一行跟自检那一行看同一个 action：
   // 带着才出现（row 是那一行，没有就是 null），下好后服务端重发那一行、没有 action 了，这一行自己消失。
-  // 下载中这句话不变（确实还没下完），只有按钮变成灰的「正在下载…」；进度在顶部横幅里（_provision_note）。
+  // 下载中这一行的状态不变（确实还没下完），只有按钮变成灰的「下载中」；进度在顶部横幅里（_provision_note）。
   // 连接中、直播中整个开始面板藏着（setStatus），这里不另外判断
   function renderAsrHint(row) {
     if (!asrHint) return;
     asrHint.classList.toggle("hidden", !row);
     if (!row) return;
     var size = asrSizeText(row.size_mb);
-    asrHintText.textContent = size
-      ? L("语音模型还没下载（{size}）", "The speech model isn’t downloaded yet ({size})").replace("{size}", size)
-      : L("语音模型还没下载", "The speech model isn’t downloaded yet");
+    asrHintState.textContent = L("未下载", "Not downloaded") + (size ? " · " + size : "");
+    if (asrHintBtn) asrHintBtn.title = size ? L("约 {size}", "About {size}").replace("{size}", size) : "";
   }
 
   if (asrHintBtn) asrHintBtn.addEventListener("click", startAsrFetch);
 
-  // 自检行的字段（app/selfcheck.py _check）：带 state 的画成标准的一行，详情一律收着；没有 state 的照旧画整句 detail，
-  // 详情只在带 more 或 fix_label 时收着。展开与否按行名记住：切回窗口会自动重查、整个列表重画
+  // 自检行的字段（app/selfcheck.py _check）：每行画成标准的一行，详情一律收着；没给 state 的，那个位置写 detail。
+  // 展开与否按行名记住：切回窗口会自动重查、整个列表重画
   var SC_TONE = { ok: "on", warn: "warn", fail: "fail" };
 
-  // 详情块：more，没有就用 fix；「再查一次」在最后。都没有就是 null
+  // 详情块：more，没有就用 fix；「重新检查」在最后。都没有就是 null
   function selfcheckSteps(c) {
     var text = c.more || c.fix;
     if (!text) return null;
@@ -6055,43 +6106,15 @@
   }
 
   function selfcheckMore(c, steps) {
-    return details.attach({ key: "sc:" + c.name, name: c.name, word: c.more_label || c.fix_label, body: steps, cls: "sc-more" });
+    return details.attach({ key: "sc:" + c.name, name: c.name, word: c.more_label, body: steps, cls: "sc-more" });
   }
 
   function selfcheckLine(c, steps, action) {
     return statusLine(document, {
       tag: "li", cls: "sc-line " + c.level, tone: c.dot === "off" ? "" : SC_TONE[c.level],
-      name: c.name, sr: SC_LEVEL_SR_TEXT[c.level], value: c.state, note: c.note,
+      name: c.name, sr: SC_LEVEL_SR_TEXT[c.level], value: c.state || c.detail, note: c.note,
       action: action, more: steps && selfcheckMore(c, steps), body: steps,
     });
-  }
-
-  function selfcheckOldRow(c, steps, action) {
-    var li = document.createElement("li");
-    li.className = "sc-item " + c.level;
-    var name = document.createElement("span");
-    name.className = "sc-name";
-    name.textContent = c.name;          // 状态由 .sc-item.<level>::before 的圆点/圆环表示
-    var detail = document.createElement("span");
-    detail.className = "sc-detail";
-    detail.textContent = c.detail;
-    // 提醒/失败：圆点的形状已经跟通过项不一样（实心 vs 空心），但色弱看不出
-    // 颜色差异时还是分不清「提醒」和「失败」——补一句读屏可读、视觉隐藏的
-    // 级别说明，不额外占版面（engineer.md #3）
-    if (SC_LEVEL_SR_TEXT[c.level]) {
-      var srLevel = document.createElement("span");
-      srLevel.className = "sr-only";
-      srLevel.textContent = SC_LEVEL_SR_TEXT[c.level];
-      name.appendChild(srLevel);
-    }
-    if (steps) {
-      if (c.more || c.fix_label) detail.appendChild(selfcheckMore(c, steps));
-      detail.appendChild(steps);
-    }
-    if (action) detail.appendChild(action);
-    li.appendChild(name);
-    li.appendChild(detail);
-    return li;
   }
 
   function renderSelfcheck(msg) {
@@ -6121,9 +6144,11 @@
       var action = null;
       if (c.action === "download_asr_model") {
         asrRow = c;
-        action = asrFetchBtn = asrFetchButton(c);
+        asrFetchBusy = !!c.busy;
+        asrFetchMb = c.size_mb;
+        if (!c.busy) action = asrFetchBtn = asrFetchButton();
       }
-      scList.appendChild(c.state ? selfcheckLine(c, steps, action) : selfcheckOldRow(c, steps, action));
+      scList.appendChild(selfcheckLine(c, steps, action));
     });
     lockCommandsIn(scList);
     renderAsrHint(asrRow);
@@ -6133,7 +6158,7 @@
     // 一变就无条件同步」——从「有失败」变回「全绿」也要跟着收起，所以直接用
     // r.open，不像引擎回退提示那样还要额外判断（见 nextAutoOpen 的注释）
     //
-    // 「语音识别」一行带着「现在下载」也只是提醒，不展开：首页输入框下面那一行在说（renderAsrHint）。
+    // 「语音识别」一行带着「下载」也只是提醒，不展开：首页输入框下面那一行在说（renderAsrHint）。
     // 2026-10-29 用户在 launch-2 的三种做法里选的是首页这一行（A），不是让这一行自己展开（B）
     var r = nextAutoOpen(scLastSig, scSum.sig, sum.fail > 0);
     scLastSig = r.sig;
@@ -6311,7 +6336,7 @@
   syncTiles();
 
   // ---- 取景框右上角的自检结论（设计 R4） ----
-  // 数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict 算字和颜色）：还没结果是空心灯「自检中…」。
+  // 数就是 renderSelfcheck 拿到的 summary（settings-rows.js selfcheckVerdict 算字和颜色）：还没结果是空心灯「检查中」。
   // 点它 = 「记录与系统 > 启动自检」那一行展开（已经展开就不收）、滚到看得见（在 #history 里滚），焦点给 #sc-head。
   // 不弹浮层、不发指令，不进断线置灰的名单。断开超过 20 秒写「—」配虚线灯只是样式（style.css body.offline）
   function paintSelfcheckVerdict(summary) {
@@ -6395,6 +6420,7 @@
     // 识别落后提示只描述正在进行的那一场：后端停止时不会补发 level=ok，
     // 一场在落后状态下结束，这条会一直留在首页上
     healthBar.classList.add("hidden");
+    details.forget("health");
     syncHealthCond();
     // 换主播面板只在直播中有意义（按钮本身这时也被隐藏了）：停止之后若还开着，
     // 关掉它，不然会变成一块摆在待机页面上的残留浮层
@@ -6546,7 +6572,7 @@
     var fellBack = engSum.hasNote && !engSum.waiting;
     paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
               fellBack ? L("已回退", "Fallback") : L("开启", "On"));
-    // 等模型：第三行写带前缀的整句（次要字色、可折两行），灯和状态字仍是绿的「开启」；回退照旧只写引擎名（黄灯说回退）
+    // 等模型：第三行写带「本地模型未下载」的整句（次要字色、可折两行），灯和状态字仍是绿的「开启」；回退照旧只写引擎名（黄灯说回退）
     engineActive.textContent = engSum.waiting ? engSum.text : engSum.label;
     engineActive.title = engSum.text;
     syncEngineRow();
@@ -6755,11 +6781,11 @@
   }
 
   // ---- 播完的小结卡片（#last-summary，设计 R9） ----
-  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音听到、断了几次、
+  // 这一场播上过、停了 / 下播 / 出错回到首页时，取景框上面出一张卡片：这一场「每场回顾」里的五个数（时长、声音接收、中断、
   // 违禁词报警、闪购续开），字和格式用 recap.js 的。后端一个字段没加，用的是现成的两样消息：
   //   - config.recap_summary {id, started_at, …}：每一场收尾（关审计）以后，后端在后台重算「最近一场」，变了才推（app/pipeline_recap.py）；
   //   - recap_get {id} → {type: "recap", asked: id, recap}：「每场回顾」那一行用的同一条，带 id 只要那一场。
-  // 不轮询：回首页时先出等的样子（空心灯「正在整理这一场的概况…」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
+  // 不轮询：回首页时先出等的样子（空心灯「整理中」），这一场的摘要推来了，按它的 id 要一次；摘要或回包
   // 30 秒（SUMMARY_WAIT_MS）没来就收起，不报错。
   //
   // 不许冒出上上场的。后端的次序：点停止是先发 status idle（「正在停止…」）、再关审计、再在后台算摘要；
@@ -6774,7 +6800,7 @@
   // 两关都过、却比回首页先到的，先存着（sumTrack.cand），回首页时直接要。
   // 不出的：页面打开时已经在连接中、直播中的那一场（刷新后不补出）；一开始就没连上（没到过直播中）；演示模式（演示的字幕都带
   // demo: true，后端演示模式也从来不推摘要）：这一场里、或这条连接上见过一条演示字幕就不出。
-  // 不碰每场回顾那一行：卡片只认自己发的那个 id（sumTrack.asked），那一行只认 wantedRecapId。点「打开每场回顾」才是那一行自己的请求。
+  // 不碰每场回顾那一行：卡片只认自己发的那个 id（sumTrack.asked），那一行只认 wantedRecapId。点「查看回顾」才是那一行自己的请求。
   // 卡片和两个按钮只开合页面上的东西（不进 COMMAND_LOCK）：断线时照旧显示、照样能点。
   var SUMMARY_WAIT_MS = 30000;
   var SUMMARY_SLACK_SEC = 5;
@@ -6792,14 +6818,16 @@
     return m ? m[1] + ":" + m[2] : null;
   }
   // 卡片上的五个数：[名字, 字或 null]，null 画成「—」。和每场回顾那一页同一份数据、同一套函数：时长 recapDuration(duration_sec)、
-  // 声音听到 recapHeardText(heard)、断了几次 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开 flash.renewals（这一场没有闪购
-  // 记录 has_rounds 不是 true 时没有）。后三个只写数，单位在名字里（设计 R9 的画法）
+  // 声音接收 heard.pct（只写数，是估的这件事在每场回顾里说）、中断 breaks、违禁词报警 alerts（一个总数，同回顾）、闪购续开
+  // flash.renewals（这一场没有闪购记录 has_rounds 不是 true 时没有，整格不出）。后三个只写数，单位在名字里（设计 R9 的画法）
   function summaryFigures(recap) {
     var num = function (v) { var n = recapCount(v); return n === null ? null : String(n); };
     var flash = recap.flash && typeof recap.flash === "object" ? recap.flash : null;
+    var pct = recap.heard && typeof recap.heard === "object" ? recap.heard.pct : null;
+    var heard = typeof pct === "number" && isFinite(pct) ? Math.max(0, Math.min(100, Math.round(pct))) + "%" : null;
     return [
       ["length", recapDuration(recap.duration_sec)],
-      ["heard", recapHeardText(recap.heard)],
+      ["heard", heard],
       ["breaks", num(recap.breaks)],
       ["alerts", num(recap.alerts)],
       ["renewals", flash && flash.has_rounds === true ? num(flash.renewals) : null],
@@ -6863,6 +6891,7 @@
       var box = document.getElementById("sum-fig-" + f[0]);
       if (value) value.textContent = f[1] === null ? "—" : f[1];
       if (box) box.classList.toggle("missing", f[1] === null);
+      if (box && f[0] === "renewals") box.classList.toggle("hidden", f[1] === null);   // 没有闪购记录：整格不出
     });
     var whole = recap.complete === true;
     if (sumNoteEl) {

@@ -158,8 +158,8 @@ Measured on the same 60 lines of real captions:
 
 Nearly all of those 65 points are product names. With no glossary in place DeepL
 still returns fluent Chinese, so nothing looks wrong on screen — which is why the
-Startup Check actually builds the glossary and reports its entry count instead of
-merely checking that a key is present.
+Startup Check actually builds the glossary instead of merely checking that a key
+is present.
 
 The following constraints are measured, not assumed:
 

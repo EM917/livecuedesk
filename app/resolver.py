@@ -34,7 +34,7 @@ class ResolveError(RuntimeError):
     只有代码，没有 cookie 的值。
 
     ui、brief：只给界面用的字（可不给）。message 是审计和终端里记的原句，界面要换说法就另写这两个，
-    不改原句。ui 是整段，第一行是主行，换行以后是详情；brief 是一行短原因，拼进「部分流地址不可用」
+    不改原句。ui 是整段，第一行是主行，换行以后是详情，用 ui_text 取；brief 是一行短原因，拼进「部分流地址不可用」
     那张清单（_rejected_list）。没给 ui 的，界面照旧显示原句。
     """
 
@@ -45,6 +45,12 @@ class ResolveError(RuntimeError):
         self.login = dict(login or {})
         self.ui = ui
         self.brief = brief
+
+
+def ui_text(exc):
+    """解析失败在界面上显示的字：给了 ui 的用 ui，没给的就是异常自己的文字。"""
+    ui = getattr(exc, "ui", None)
+    return of(exc) if ui is None else ui
 
 
 _DIRECT_RE = re.compile(r"\.(flv|m3u8)(\?|$)", re.IGNORECASE)
@@ -1053,6 +1059,7 @@ async def probe_room_status(url):
 
 
 # 各种办法都没拿到、也没有一条确认下播时说的话。不说「下播了」
+# 这一份进审计和终端，字不动；界面上显示的是下面的 _NOT_ENDED_UI
 _NOT_ENDED = L(
     "连不上这个直播间，但不代表下播了。核对一下用户名，过会儿再点「开始翻译」。\n"
     "浏览器里看得到的话，把直播间链接和浏览器里的 .flv 地址一起粘进来，中间空一格。",
@@ -1060,13 +1067,56 @@ _NOT_ENDED = L(
     "username, then click Start again in a little while.\n"
     "If you can see it in your browser, paste the live link and the .flv URL from your browser "
     "together, separated by a space.")
+_NOT_ENDED_UI = L(
+    "无法连接直播间\n"
+    "直播不一定已结束。核对用户名，稍后重试。\n"
+    "浏览器中可以观看时，将直播间链接与 .flv 地址一起粘贴，以空格分隔。",
+    "Can’t connect to live stream\n"
+    "The stream may still be live. Check the username and try again later.\n"
+    "If it plays in your browser, paste the live link and the .flv URL together, separated by a space.")
+
+# 页面 / 接口明确说本场已结束时界面上显示的字；审计和终端照旧记异常自己的那句（ResolveError.ui）
+_PAGE_ENDED_UI = L("主播未在直播\n依据：直播页显示本场直播已结束。",
+                   "Streamer not live\nSource: the live page shows the stream has ended.")
+_API_ENDED_UI = L("主播未在直播\n依据：TikTok 接口显示本场直播已结束。",
+                  "Streamer not live\nSource: TikTok’s API shows the stream has ended.")
+
+# yt-dlp 报错归成的几类（_classify_ytdlp_error 的 kind）在界面上各写什么：第一行主行，换行后是详情
+_YTDLP_UI = {
+    "offline": _NOT_ENDED_UI,
+    "not_found": L("未找到直播间\n核对用户名，或在直播间中选择「分享 > 复制链接」后重新粘贴。",
+                   "Live stream not found\n"
+                   "Check the username, or click Share > Copy link in the live stream and paste it again."),
+    "login": L("TikTok 返回需要登录\n在浏览器中登录 TikTok 后重试。已登录时，尝试其他直播间。",
+               "TikTok’s reply asks for a sign-in\n"
+               "Sign in to TikTok in your browser and try again. If you’re already signed in, try another "
+               "live stream."),
+    "network": L("无法连接 TikTok\n检查网络连接后重试。",
+                 "Can’t reach TikTok\nCheck your network connection and try again."),
+    "unknown": L("无法连接直播间\n检查直播状态、网络连接和直播间链接后重试。",
+                 "Can’t connect to live stream\n"
+                 "Check that the streamer is live, your network is working and the link is correct, then try "
+                 "again."),
+}
+
+
+def _ytdlp_detail(err_text):
+    """接在说明后面的「技术细节」那一行：yt-dlp 报错的最后一行。没有报错文字是空串。"""
+    lines = [ln.strip() for ln in err_text.strip().splitlines() if ln.strip()]
+    return L("\n技术细节：{}", "\nDetails: {}").format(lines[-1][:200]) if lines else ""
+
+
+def _ytdlp_ui(kind, err_text):
+    """_classify_ytdlp_error 归成 kind 的那一条在界面上的字。带不带「技术细节」和它的原句一致。"""
+    ui = _YTDLP_UI[kind]
+    return ui + _ytdlp_detail(err_text) if kind in ("login", "network", "unknown") else ui
 
 
 def _classify_ytdlp_error(err_text):
-    """把 yt-dlp 的英文报错归类成 (kind, 用户能行动的中文话术)；技术细节只留最后一行。"""
+    """把 yt-dlp 的英文报错归类成 (kind, 用户能行动的中文话术)；技术细节只留最后一行。
+    这句话进审计和终端，字不动；界面上显示的是 _ytdlp_ui。"""
     lowered = err_text.lower()
-    lines = [ln.strip() for ln in err_text.strip().splitlines() if ln.strip()]
-    detail = L("\n技术细节：{}", "\nDetails: {}").format(lines[-1][:200]) if lines else ""
+    detail = _ytdlp_detail(err_text)
     if "not currently live" in lowered or "room is offline" in lowered:
         # 注意：TikTok 对**未登录**的请求也经常返回「not currently live」——浏览器里在播、
         # 这里却报未开播的情况实测很常见：同一时刻 6 个在播房间里 5 个被判为未开播，
@@ -1309,7 +1359,10 @@ async def _run_ytdlp(url, cookies=None, browser=None, timeout=YTDLP_TIMEOUT_SEC,
             raise ResolveError(L("解析直播流超时（请确认这台电脑能打开 tiktok.com，然后重试）",
                                  "Stream lookup timed out. Check that this computer can open "
                                  "tiktok.com, then try again."),
-                               kind="network") from None
+                               kind="network",
+                               ui=L("获取流地址超时\n确认本机可以打开 tiktok.com，然后重试。",
+                                    "Stream URL lookup timed out\n"
+                                    "Check that this computer can open tiktok.com, then try again.")) from None
         raise
     if anonymous:
         _stamp_anon()
@@ -1551,7 +1604,7 @@ async def _login_page_layer(url, cookies_browser, layer, trace, rejected, crashe
             raise ResolveError(L("主播当前没有在直播（直播页确认本场已结束）",
                                  "The streamer isn’t live right now. The live page confirms "
                                  "the stream has ended."),
-                               kind="offline", status=note.get("status"))
+                               kind="offline", status=note.get("status"), ui=_PAGE_ENDED_UI)
         if page_url:
             checked = await _vet(page_url, layer, rejected)
             if checked is None:
@@ -1694,7 +1747,7 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
         raise ResolveError(L("主播当前没有在直播（TikTok 接口确认直播已结束）",
                              "The streamer isn’t live right now. TikTok’s API confirms the "
                              "stream has ended."),
-                           kind="offline", status=api_note.get("status"))
+                           kind="offline", status=api_note.get("status"), ui=_API_ENDED_UI)
     _mark(trace, "官方接口", api_outcome, t0, **_layer_note(api_note))   # i18n: audit
 
     # 第 1.5 层：登录直播页重试（见 LOGIN_RETRY_LAYER 上面那次 37.6 秒的实录）。只有第一次
@@ -1732,7 +1785,7 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
             raise ResolveError(L("主播当前没有在直播（直播页确认本场已结束）",
                                  "The streamer isn’t live right now. The live page confirms "
                                  "the stream has ended."),
-                               kind="offline", status=wk_note.get("status"))
+                               kind="offline", status=wk_note.get("status"), ui=_PAGE_ENDED_UI)
     except (ResolveError, asyncio.CancelledError):
         raise
     except Exception as exc:
@@ -1748,7 +1801,10 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
                              "（进阶：pip install -r requirements.txt）",
                              "yt-dlp is missing. Quit and reopen the app to install it "
                              "automatically. (Advanced: pip install -r requirements.txt)"),
-                           kind="internal") from None
+                           kind="internal",
+                           ui=L("yt-dlp 未安装\n重新打开程序后将自动安装。\n手动安装：pip install -r requirements.txt",
+                                "yt-dlp not installed\nReopen the app to install it automatically.\n"
+                                "To install it by hand: pip install -r requirements.txt")) from None
 
     # 第 2 层：yt-dlp 匿名解析。
     code, out, err = 1, "", ""
@@ -1831,7 +1887,8 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
                     raise ResolveError(L("主播当前没有在直播（直播页确认本场已结束）",
                                          "The streamer isn’t live right now. The live page "
                                          "confirms the stream has ended."),
-                                       kind="offline", status=page_note.get("status"))
+                                       kind="offline", status=page_note.get("status"),
+                                       ui=_PAGE_ENDED_UI)
                 if not fallback:
                     continue
                 checked = await _vet(fallback, "直播页兜底", rejected)   # i18n: audit
@@ -1858,6 +1915,7 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
         if tail:
             print("[错误] yt-dlp: " + " | ".join(tail))    # 英文原始输出只进终端
         kind, message = _classify_ytdlp_error(err_text)
+        ui = _ytdlp_ui(kind, err_text)     # 界面上的写法（ResolveError.ui）；message 进审计和终端
         # yt-dlp 把「提取器被挡」也说成「未开播」。我们已经把每条路都走过了，
         # 而没有任何一条**确认**过房间结束，所以不能替它下这个断言。
         if kind == "offline":
@@ -1868,10 +1926,9 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
         if browser_only is not None:
             # 接口早就说了「不给程序」，后面各层也都没拿到：把这个明确的原因
             # 传上去，上层据此隔一会儿自动重试，而不是当成普通失败
-            kind, message = "browser_only", of(browser_only)
-        ui = None
+            kind, message, ui = "browser_only", of(browser_only), None
         if rejected:
-            ui = message + L("\n", "\n") + _rejected_list(rejected)
+            ui = (message if ui is None else ui) + L("\n", "\n") + _rejected_list(rejected)
             message += L("（另有拿到的地址没过安全校验：{}）",
                          " (Other stream URLs were found but failed the safety check: {})").format(
                 L("；", "; ").join(L("{}：{}", "{}: {}").format(layer, _ui_reason(exc))
@@ -1883,5 +1940,7 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
     if not lines:
         # 退出码 0 但没有任何输出：我们不知道发生了什么，不能替它说「下播了」
         message = L("yt-dlp 没有返回流地址", "yt-dlp didn’t return a stream URL.")
-        raise ResolveError(message, kind="unknown")
+        raise ResolveError(message, kind="unknown",
+                           ui=L("未获取到流地址\nyt-dlp 未返回流地址。",
+                                "No stream URL found\nyt-dlp didn’t return a stream URL."))
     return await _check_media_url(lines[0])

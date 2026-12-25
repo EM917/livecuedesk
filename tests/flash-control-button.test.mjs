@@ -228,7 +228,7 @@ for (const lang of ["zh", "en"]) {
     // 清空字幕（confirmTwice）照旧：武装后马上再点就清，不受 400 毫秒的限制
     const clear = page.el("clear-btn");
     clear.click();
-    assert.equal(clear.textContent, T("再点确认", "Clear?"), "「再点确认」只对应 Clear?");
+    assert.equal(clear.textContent, T("确认清空", "Clear?"), "「确认清空」只对应 Clear?");
   });
 
   test(name("停止、继续点一下就发；在途时那一排禁用、写「发送中」；后端记成在途以后由状态说了算，结果回来放开"), () => {

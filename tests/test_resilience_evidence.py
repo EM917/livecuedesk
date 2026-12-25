@@ -22,7 +22,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import alert_notify, selfcheck, settings, window_attention, window_close
+from app import alert_notify, i18n, selfcheck, settings, window_attention, window_close
 from app import audit as audit_mod
 from app import pipeline as pipeline_mod
 from app.audit import AuditLog, clean_error
@@ -578,11 +578,15 @@ def test_unwritable_logs_is_a_selfcheck_failure_with_a_fix(monkeypatch, tmp_path
     monkeypatch.setattr(audit_mod, "LOG_DIR", blocker / "logs")
     c = asyncio.run(selfcheck.check_audit())
     assert c["level"] == selfcheck.FAIL
-    assert "写不进去" in c["detail"] and "有没有漏报事后查不了" in c["detail"] and c["fix"]
+    assert "写不进去" in c["detail"] and "有没有漏报事后查不了" in c["detail"]
+    assert c["state"] == "无法写入" and "sudo chown" in c["more"]
 
 
 def test_audit_fix_lines():
-    assert "受控文件夹访问" in selfcheck._audit_fix(True)
+    windows = selfcheck._audit_fix(True)
+    assert i18n.render(windows, i18n.ZH) == "将程序文件夹移出「文档」和「桌面」，或在「受控文件夹访问」中允许 python。"
+    assert i18n.render(windows, i18n.EN) == (
+        "Move the app folder out of Documents and Desktop, or allow python in Controlled folder access.")
     assert selfcheck._audit_fix(False).startswith('sudo chown -R "$(whoami)" ')
 
 
@@ -854,7 +858,7 @@ def test_the_corrupt_settings_banner_shows_once_and_goes_after_an_engine_is_chos
 
     shown = run(go())
     assert shown["level"] == "warn" and "settings.json.corrupt-" in shown["text"]
-    assert "重新填写" in shown["text"]
+    assert shown["text"].startswith("设置文件损坏，需要重新配置\n重新选择翻译引擎并填写密钥。\n")
     assert_plain(shown["text"])
     assert [m["level"] for m in p.server.incidents("settings-corrupt")] == ["warn", "clear"]
 

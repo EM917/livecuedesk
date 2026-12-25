@@ -20,7 +20,7 @@ from app.translator import HYMT2_SMALL
 from tests.helpers import run
 from tests.test_resilience_stream import make_pipeline
 
-PROGRESS = ("正在准备本地翻译模型（约 1.1 GB，只需这一次）…",
+PROGRESS = ("正在准备翻译模型…\n约 1.1 GB，仅需下载一次。",
             "正在下载本地翻译模型：40%（440 / 1100 MB，只需这一次）…")
 
 
@@ -91,4 +91,18 @@ def test_the_real_deferred_pull_after_an_ended_session_reports_in_notices(monkey
     assert run(scenario()) is True
     assert statuses(server) == [("ended", "直播已结束。")]
     said = notices(server)
-    assert said[0].startswith("正在准备本地翻译模型") and any("正在下载本地翻译模型" in t for t in said)
+    assert said[0].startswith("正在准备翻译模型") and any("正在下载本地翻译模型" in t for t in said)
+
+
+def test_the_lamp_colour_is_kept_for_a_refreshed_page_and_dropped_by_the_next_status(monkeypatch, tmp_path):
+    """status 带的 tone（横幅那颗灯的颜色）留在 config["status"] 里，刷新的页面还看得到；下一条不带的把它换掉。"""
+    _p, server = make_pipeline(monkeypatch, tmp_path)
+
+    async def scenario():
+        await server.status("error", "x", tone="info")
+        kept = dict(server.config["status"])
+        await server.status("error", "x")
+        return kept
+
+    kept = run(scenario())
+    assert kept["tone"] == "info" and "tone" not in server.config["status"]

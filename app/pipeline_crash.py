@@ -230,16 +230,16 @@ class CrashResumeMixin:
     def _crash_restart_text(self, reason):
         """没接着听时界面上说的那句（A5 的第 3、4、5 行）：只写观察，不写原因。"""
         if reason == "not_first_crash":
-            return L("LiveCueDesk {minutes} 分钟里意外退出了不止一次，现在没在监听。要继续就点「开始翻译」。",
-                     "LiveCueDesk quit unexpectedly more than once in {minutes} minutes and isn’t monitoring "
-                     "now. Click Start to continue.").format(
+            return L("程序意外退出，监听已停止\nLiveCueDesk 在 {minutes} 分钟内多次意外退出。\n"
+                     "点「开始翻译」可继续监听。",
+                     "App quit unexpectedly. Monitoring stopped.\n"
+                     "LiveCueDesk quit more than once in {minutes} minutes.\nClick Start to continue.").format(
                          minutes=crash_exit.RESTART_WINDOW_SEC // 60)
         if reason in ("no_marker", "pid_mismatch"):
-            return L("LiveCueDesk 刚才意外退出过，已自动重新打开。",
-                     "LiveCueDesk quit unexpectedly and reopened by itself.")
-        return L("LiveCueDesk 刚才意外退出，已经重新打开，现在没在监听。要继续就点「开始翻译」。",
-                 "LiveCueDesk quit unexpectedly and reopened, but it isn’t monitoring now. Click Start to "
-                 "continue.")
+            return L("程序意外退出，已重新打开", "App quit unexpectedly and reopened")   # 退出时没在听，不说监听停了
+        return L("程序意外退出，监听已停止\nLiveCueDesk 已重新打开。\n点「开始翻译」可继续监听。",
+                 "App quit unexpectedly. Monitoring stopped.\nLiveCueDesk has reopened.\n"
+                 "Click Start to continue.")
 
     async def resume_after_crash(self, note):
         """启动时调用（main.py，没给直播间地址、也不是一键更新重启时）：看护在崩溃后重启了我们，崩之前正在听、
@@ -273,9 +273,8 @@ class CrashResumeMixin:
         self._restore_started_at = self._valid_started_at(marker.get("session_started_at"), now)
         print("[信息] 崩溃后接着监听：{}，心跳距现在 {} 秒".format(streamer or "?", max(0, now - beat)))
         await self.server.status(
-            "connecting", L("LiveCueDesk 刚才意外退出，已经重新打开，正在接着听{}…",
-                            "LiveCueDesk quit unexpectedly and reopened. Resuming monitoring{}…")
-            .format(" @" + streamer if streamer else ""))
+            "connecting", L("正在恢复监听{}…", "Resuming monitoring{}…")
+            .format(" @" + streamer if streamer else ""), tone="attn")
         media = marker.get("media")
         await self.start_stream(url, media=media if isinstance(media, str) and media else None)
         return True

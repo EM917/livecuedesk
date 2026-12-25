@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import selfcheck
+from app import audit, i18n, selfcheck
 from app.pipeline import Pipeline
 from app.server import CaptionServer
 from tests.helpers import run
@@ -30,12 +30,14 @@ def _checks(*levels_and_names):
 @pytest.mark.i18n_fixture
 def test_incident_appears_when_a_check_fails():
     p = _bare_pipeline()
-    checks = _checks(("ok", "音频组件 ffmpeg", ""),
+    checks = _checks(("ok", "音频组件", ""),
                      ("fail", "人声降噪", "删除模型后重新开始，程序会重新下载"))
     run(p._publish_selfcheck(checks))
     incident = p.server.config["incidents"][p.SELFCHECK_INCIDENT]
     assert incident["level"] == "error"
-    assert incident["text"] == "自检：人声降噪 未生效——删除模型后重新开始，程序会重新下载"
+    assert incident["text"] == (
+        "人声降噪不可用\n详情：人声降噪\n删除模型后重新开始，程序会重新下载\n"
+        "停止监听后，可在「记录与系统 > 启动自检」中查看。")
 
 
 @pytest.mark.i18n_fixture
@@ -45,7 +47,7 @@ def test_incident_text_states_the_fact_and_the_fix_not_a_guessed_cause():
     checks = _checks(("fail", "语音识别", "确认网络和磁盘空间后点「开始翻译」重试"))
     run(p._publish_selfcheck(checks))
     text = p.server.config["incidents"][p.SELFCHECK_INCIDENT]["text"]
-    assert text.startswith("自检：语音识别 未生效——")
+    assert text.startswith("语音识别不可用\n")
     assert "确认网络和磁盘空间后点「开始翻译」重试" in text
     for guess in ("年龄", "限流", "封禁", "因为"):
         assert guess not in text
@@ -55,19 +57,100 @@ def test_incident_text_states_the_fact_and_the_fix_not_a_guessed_cause():
 def test_incident_reports_count_and_names_when_several_checks_fail():
     p = _bare_pipeline()
     checks = _checks(("fail", "人声降噪", "修法A"),
-                     ("ok", "音频组件 ffmpeg", ""),
+                     ("ok", "音频组件", ""),
                      ("fail", "语音识别", "修法B"))
     run(p._publish_selfcheck(checks))
     text = p.server.config["incidents"][p.SELFCHECK_INCIDENT]["text"]
-    assert text == "自检：2 项未生效（人声降噪、语音识别）"
+    assert text == "人声降噪、语音识别不可用\n停止监听后，可在「记录与系统 > 启动自检」中查看。"
+
+
+@pytest.mark.i18n_fixture
+def test_three_or_more_failures_put_the_count_first_and_the_names_in_the_details():
+    """三项以上主行写数、名字在详情里；两项的名字在主行。"""
+    checks = _checks(("fail", "人声降噪", "修法A"), ("fail", "语音识别", "修法B"), ("fail", "审计日志", ""))
+    assert Pipeline._selfcheck_incident_text(checks).split("\n") == [
+        "启动自检：3 项异常", "人声降噪、语音识别、审计日志", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+
+
+@pytest.mark.i18n_fixture
+def test_the_banner_carries_the_whole_details_whatever_the_button_says():
+    """单项不能用时整段 more 都接上（直播中首页藏着，步骤只有这里看得到），那一行有没有按钮字都一样。"""
+    row = selfcheck._check("审计日志", "fail", "写不进去", state="无法写入",
+                           more=["部分记录将丢失。", "1. 第一步", "2. 第二步"], more_label="授权")
+    assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
+        "审计日志不可用", "部分记录将丢失。", "1. 第一步", "2. 第二步", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+    row = selfcheck._check("审计日志", "fail", "写不进去", "旧办法", state="无法写入", more=["部分记录将丢失。", "检查磁盘。"])
+    assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
+        "审计日志不可用", "部分记录将丢失。", "检查磁盘。", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+
+
+@pytest.mark.i18n_fixture
+@pytest.mark.parametrize("shown, lines", [
+    (dict(more=["部分记录将丢失。", "1. 第一步"], more_label="授权"), ["部分记录将丢失。", "1. 第一步"]),
+    (dict(more=["部分记录将丢失。"]), ["部分记录将丢失。"]),
+    (dict(note="部分记录将丢失"), ["部分记录将丢失", "办法"]),
+    (dict(), ["办法"]),
+])
+def test_a_row_with_a_state_never_shows_the_audit_sentence(shown, lines):
+    """detail 是审计记的原句：带状态词的行，不管给没给详情和按钮字，顶上提示里都不出现它。"""
+    row = selfcheck._check("审计日志", "fail", "写不进去，有没有漏报事后查不了。", "办法", state="无法写入", **shown)
+    assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
+        "审计日志不可用", *lines, "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+
+
+def _banner(row):
+    """真实的一行自检 → 顶上提示的中英各行。"""
+    assert row["level"] == selfcheck.FAIL
+    text = Pipeline._selfcheck_incident_text([row])
+    return i18n.render(text, i18n.ZH).split("\n"), i18n.render(text, i18n.EN).split("\n")
+
+
+def test_the_banner_for_an_empty_banned_term_list_keeps_the_steps():
+    """真实的那一行（按钮字「添加」）：直播中也要看得到在哪个文件里加词。"""
+    row = run(selfcheck.check_watchlist(SimpleNamespace(enabled=False)))
+    assert _banner(row) == (
+        ["违禁词表不可用", "词表为空时，不会报警。", "1. 打开程序文件夹中的 banned_terms.txt。",
+         "2. 每行填写一个词或短语，保存。", "3. 点「开始翻译」生效。",
+         "停止监听后，可在「记录与系统 > 启动自检」中查看。"],
+        ["Banned-Term List unavailable", "There are no alerts while the list is empty.",
+         "1. Open banned_terms.txt in the app folder.", "2. Enter one word or phrase per line, then save.",
+         "3. Click Start to apply.", "After you click Stop, see Records and System > Startup Check."])
+
+
+@pytest.mark.parametrize("windows", [False, True])
+def test_the_banner_for_an_unwritable_audit_log_keeps_the_steps(windows, monkeypatch, tmp_path):
+    """真实的那一行（没有按钮字）：和违禁词表空着那一行同一种接法，整段详情都在。"""
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(audit, "LOG_DIR", blocker / "logs")
+    with monkeypatch.context() as mp:
+        coro = selfcheck.check_audit()
+        # check_audit 里只有 os.name 决定走哪一臂；换整个 os 的替身，免得 pathlib 跟着变
+        mp.setattr(selfcheck, "os", SimpleNamespace(name="nt" if windows else "posix"))
+        row = run(coro)
+    zh, en = _banner(row)
+    if windows:
+        fix_zh = ["将程序文件夹移出「文档」和「桌面」，或在「受控文件夹访问」中允许 python。"]
+        fix_en = ["Move the app folder out of Documents and Desktop, or allow python in Controlled folder access."]
+    else:
+        command = selfcheck._audit_fix(False)
+        fix_zh, fix_en = ["在「终端」中运行以下命令：", command], ["Run this command in Terminal:", command]
+    # 错误类型因系统而异（FileNotFoundError / NotADirectoryError），从那一行里取
+    tech = i18n.render(row["more"], i18n.ZH).split("\n")[-1]
+    assert tech.startswith("技术细节：")
+    assert zh == ["审计日志不可用", "写入恢复前，漏报无法事后核查。", *fix_zh, tech,
+                  "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+    assert en == ["Audit Log unavailable", "Until it can write again, missed alerts can’t be checked afterward.",
+                  *fix_en, tech.replace("技术细节：", "Details: "),
+                  "After you click Stop, see Records and System > Startup Check."]
 
 
 @pytest.mark.i18n_fixture
 def test_warn_alone_does_not_raise_an_incident():
-    """warn 是「能用但有取舍」（免费翻译接口限流、领域词表没配……），不该占顶栏。"""
+    """warn 是「能用但有取舍」（免费翻译接口限流、商品词表没配……），不该占顶栏。"""
     p = _bare_pipeline()
-    checks = _checks(("ok", "音频组件 ffmpeg", ""),
-                     ("warn", "领域词表", "编辑 glossary.txt"))
+    checks = _checks(("ok", "音频组件", ""),
+                     ("warn", "商品词表", "编辑 glossary.txt"))
     run(p._publish_selfcheck(checks))
     assert p.SELFCHECK_INCIDENT not in p.server.config.get("incidents", {})
 
@@ -137,7 +220,7 @@ def test_incident_follows_a_live_asr_load_failure_and_its_recovery(monkeypatch):
     p._asr_fallback = None
     p.server.config["selfcheck"] = {
         "checks": [selfcheck._check("语音识别", selfcheck.OK, "ct2 + small"),
-                  selfcheck._check("音频组件 ffmpeg", selfcheck.OK, "实测可用")],
+                  selfcheck._check("音频组件", selfcheck.OK, "实测可用")],
         "summary": {"total": 2, "ok": 2, "warn": 0, "fail": 0}}
 
     # 开播时模型加载失败：_refresh_asr_check 只重查这一行，顶栏要跟着挂出来

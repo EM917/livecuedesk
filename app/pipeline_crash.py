@@ -230,10 +230,11 @@ class CrashResumeMixin:
     def _crash_restart_text(self, reason):
         """没接着听时界面上说的那句（A5 的第 3、4、5 行）：只写观察，不写原因。"""
         if reason == "not_first_crash":
-            return L("程序意外退出，监听已停止\nLiveCueDesk 在 {minutes} 分钟内多次意外退出。\n"
-                     "点「开始翻译」可继续监听。",
-                     "App quit unexpectedly. Monitoring stopped.\n"
-                     "LiveCueDesk quit more than once in {minutes} minutes.\nClick Start to continue.").format(
+            # 这一支不看监听记号，不知道退出前在不在听：不说监听停了
+            return L("程序多次意外退出，未在监听\nLiveCueDesk 在 {minutes} 分钟内多次意外退出。\n"
+                     "点「开始翻译」可开始监听。",
+                     "App quit more than once. Not monitoring.\n"
+                     "LiveCueDesk quit more than once in {minutes} minutes.\nClick Start to monitor.").format(
                          minutes=crash_exit.RESTART_WINDOW_SEC // 60)
         if reason in ("no_marker", "pid_mismatch"):
             return L("程序意外退出，已重新打开", "App quit unexpectedly and reopened")   # 退出时没在听，不说监听停了

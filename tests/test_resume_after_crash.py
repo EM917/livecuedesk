@@ -88,7 +88,7 @@ def test_demo_and_a_room_argument_are_silent_even_with_a_note(rig, capsys, attr,
 
 ROW3 = "程序意外退出，已重新打开"
 ROW4 = "程序意外退出，监听已停止\nLiveCueDesk 已重新打开。\n点「开始翻译」可继续监听。"
-ROW5 = "程序意外退出，监听已停止\nLiveCueDesk 在 10 分钟内多次意外退出。\n点「开始翻译」可继续监听。"
+ROW5 = "程序多次意外退出，未在监听\nLiveCueDesk 在 10 分钟内多次意外退出。\n点「开始翻译」可开始监听。"
 
 
 def _cases():
@@ -146,8 +146,8 @@ def test_the_english_lines_are_paired_and_say_only_what_was_seen(rig):
         "no_marker": "App quit unexpectedly and reopened",
         "stale_beat": "App quit unexpectedly. Monitoring stopped.\nLiveCueDesk has reopened.\n"
                       "Click Start to continue.",
-        "not_first_crash": "App quit unexpectedly. Monitoring stopped.\n"
-                           "LiveCueDesk quit more than once in 10 minutes.\nClick Start to continue.",
+        "not_first_crash": "App quit more than once. Not monitoring.\n"
+                           "LiveCueDesk quit more than once in 10 minutes.\nClick Start to monitor.",
     }
     for reason, text_zh in (("no_marker", ROW3), ("stale_beat", ROW4), ("not_first_crash", ROW5)):
         text = p._crash_restart_text(reason)

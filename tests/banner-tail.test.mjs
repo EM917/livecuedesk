@@ -1,0 +1,40 @@
+// 顶部横幅、闪购提示、页脚、字幕记录、报警小格上几处显示和读屏的小地方。页面是 node:vm 里真跑的 web/app.js
+// （tests/desktop-page.mjs），中文、英文各跑一遍。
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadDesktop, hello, T } from "./desktop-page.mjs";
+import { homePage } from "./home-helpers.mjs";
+
+const hidden = (page, id) => page.el(id).classList.contains("hidden");
+
+for (const lang of ["zh", "en"]) {
+  const zh = lang === "zh";
+  test("状态横幅收起以后忘掉展开着；只是让给持续提示的不忘（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page);
+    const banner = page.el("status-banner");
+    const more = () => banner.querySelector(".banner-more");
+    const text = zh ? "直播流：已中断\n稍后自动重新连接。" : "Stream: Interrupted\nReconnecting shortly.";
+    const say = (detail) => page.push({ type: "status", state: "live", detail });
+    say(text);
+    more().click();
+    page.push({ type: "incident", id: "session:network", level: "error", text });
+    assert.ok(hidden(page, "status-banner"));
+    page.push({ type: "incident", id: "session:network", level: "clear" });
+    say(text);
+    assert.equal(more().getAttribute("aria-expanded"), "true", "让给持续提示的那一回不忘");
+    say("");
+    say(text);
+    assert.equal(more().getAttribute("aria-expanded"), "false", "撤掉过一次，再出来是收着的");
+
+    // 「连续翻译失败」那句：翻译恢复时收起，下一次出来也是收着的
+    say("");
+    const fail = (id) => page.push({ type: "caption", id, ts: T, original: "x", translate_state: "failed" });
+    [1, 2, 3, 4].forEach(fail);
+    more().click();
+    page.push({ type: "caption", id: 5, ts: T, original: "y", translated: "z", translate_state: "ok" });
+    assert.ok(hidden(page, "status-banner"));
+    [6, 7, 8, 9].forEach(fail);
+    assert.equal(more().getAttribute("aria-expanded"), "false");
+  });
+}

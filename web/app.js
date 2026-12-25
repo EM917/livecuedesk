@@ -2035,7 +2035,7 @@
       statusBanner.classList.toggle("info", bannerLevel === "info");
       statusBanner.classList.toggle("attn", bannerLevel === "attn");
       paintBannerTone(msg.tone);
-    }
+    } else details.forget("status");   // 横幅收起了：下次挂出来是收着的。只是让给持续提示的不忘
     bannerCoveredBy = detail ? incidentSaying(detail) : null;
     statusBanner.classList.toggle("hidden", !detail || !!bannerCoveredBy);
     syncStatusCond();
@@ -2453,7 +2453,7 @@
         // 横幅里还是翻译失败那句：收起。中途来过一条带 detail 的 status、横幅里已经换成它的字（那句 status 还是
         // 当下的）：照 status 的规则显示，不跟着翻译恢复一起收掉——否则之后持续提示一变又把它放出来，忽隐忽现
         if (bannerHoldsStatus) syncBannerCover();
-        else statusBanner.classList.add("hidden");
+        else { statusBanner.classList.add("hidden"); details.forget("status"); }
         syncStatusCond();
       }
     }

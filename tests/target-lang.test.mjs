@@ -200,8 +200,8 @@ test("index.html：提示浮层紧跟在「字幕译成」后面，默认藏着�
 });
 
 const HINT = {
-  en: "App language not changed",
-  zh: "界面语言未更改",
+  en: "Caption language changed. App language not changed.",
+  zh: "字幕语言已更改，界面语言未更改",
 };
 // 每种界面「选了另一种语言」时：选哪一项、按钮写什么、lang 属性、发什么、aria-label
 const OTHER = {

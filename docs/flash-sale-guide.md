@@ -73,7 +73,7 @@ These are done automatically only after you approve them on the panel:
 - each giveaway batch, when auto-publish is on;
 - setting up products with no rounds set, when that switch is on.
 
-When something not approved comes up during a run, a box at the top of the panel asks what to approve, with **Approve** and **Don’t Approve**. An alert sounds, and the system notification says **Awaiting approval**. Until you answer, only that item waits. If you don't approve: for the values or a pop-up, the module pauses (fix the cause, then **▶ Resume**); for "ready to start", it stops clicking those for this run; for a giveaway, it turns off **Auto-Publish**; for products with no rounds set, it turns that switch off.
+When something not approved comes up during a run, a box at the top of the panel asks what to approve, with **Approve** and **Don’t Approve**. An alert sounds, and the system notification says **Awaiting approval**. This step won’t run until you approve it. If you don't approve: for the values or a pop-up, the module pauses (fix the cause, then **▶ Resume**); for "ready to start", it stops clicking those for this run; for a giveaway, it turns off **Auto-Publish**; for products with no rounds set, it turns that switch off.
 
 Approvals are recorded under the TikTok account signed in at the time. They expire at the next 06:00 on this Mac (approvals given between 04:00 and 05:59 last until the 06:00 after that) and when the signed-in account changes. **Clear Approvals** withdraws them all.
 

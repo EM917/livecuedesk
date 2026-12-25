@@ -179,6 +179,13 @@ test("过渡里要人处理的照常写（登录、验证码、暂停、卡住�
   const captcha = Object.assign(clone(login), { page: "captcha" });
   assert.deepEqual(lines(captcha), ["闪购助手：正在开始…", "商品后台：需要验证码"]);
   assert.ok([login, captcha].every((s) => F.flashLines(s, 0)[1].attn));
+  // 未打开：后端不算它要变色（灰灯照旧），也只留这一行；认不出的代码照旧两行
+  const closed = Object.assign(clone(login), { page: "no_page", attention: [] });
+  assert.deepEqual(lines(closed), ["闪购助手：正在开始…", "商品后台：未打开"]);
+  assert.equal(F.flashLines(closed, 0)[1].attn, false);
+  assert.deepEqual(F.flashLines(closed, 0)[1].detail, ["在专用 Chrome 中打开商品后台（LIVE Manager）后，才能开始闪购。"]);
+  const unknown = Object.assign(clone(closed), { page: "maintenance" });
+  assert.deepEqual(lines(unknown), ["闪购助手：正在开始…", STARTING, "商品后台：maintenance"]);
   const stuck = calm({ attention: ["stuck"], control: { action: "start", phase: "waiting" },
                        products: [product("stopped", { stuck: true })] });
   assert.deepEqual(lines(stuck, 1), ["闪购助手：正在开始…", "已停止的商品：1 个 · 超过 1 分钟", STARTING]);

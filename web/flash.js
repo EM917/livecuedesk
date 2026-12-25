@@ -520,9 +520,11 @@ function flashLines(st, unread, ui) {
   });
   var approvalsLine = flashApprovalsLine(st);
   if (approvalsLine) lines.push(approvalsLine);
-  // 刷新中，页面又报未登录、要验证码：只留要人处理的那一行「商品后台」，不并排再写「刷新中」
+  // 刷新中，页面又报未登录、要验证码、未打开：只留要人处理的那一行「商品后台」，不并排再写「刷新中」（未打开的灯照旧是灰的；
+  // 认不出的代码照旧两行）
   var starting = quiet ? flashStartingLine(st.control.action) : null;
-  if (starting && !lines.some(function (line) { return line.attn && line.name === starting.name; })) lines.push(starting);
+  if (starting && page !== "no_page" &&
+      !lines.some(function (line) { return line.attn && line.name === starting.name; })) lines.push(starting);
   lines = lines.concat(info);
   // 列表是空的：别的都没话说时才写。第一行（闪购助手）不算话，除非它自己就在说停着、没开始；「控制功能」那一行也不算。
   // 开始、继续在等生效时（quiet）也不写

@@ -222,6 +222,10 @@ test("开始后的过渡：第一行 Starting…、下面 LIVE Manager: Reloadin
   const s = calm({ page: "error", stale: true, running: false, paused_reason: null, products: [], attention: [],
                    control: { action: "start", phase: "waiting" } });
   assert.deepEqual(F.flashLines(s, 0).map(F.flashLineText), ["Flash Sale Helper: Starting…", STARTING]);
+  // 刷新中又报未打开：只留这一行；认不出的代码照旧两行
+  const at = (code) => F.flashLines(Object.assign(clone(s), { page: code }), 0).map(F.flashLineText);
+  assert.deepEqual(at("no_page").map(english), ["Flash Sale Helper: Starting…", "LIVE Manager: Not open"]);
+  assert.deepEqual(at("maintenance"), ["Flash Sale Helper: Starting…", STARTING, "LIVE Manager: maintenance"]);
   const button = F.flashButtonState(s, 0);
   assert.equal(button.attn, false, "按钮不变色");
   assert.equal(button.title, "Flash Sale · Starting…", "不写 Not started：读起来像没开起来");

@@ -212,7 +212,8 @@ def _quit_flash_steps(first):
 
 
 def _live_note(main, reason, again):
-    """直播中的一次性提示（页脚）：主行一句，原因在悬停里，最后写监听没断。again：停止后再点更新有用。"""
+    """直播中的一次性提示（页脚）：主行一句，原因在悬停里，最后写监听没断。again：停止后再点更新有用（ZIP 安装、
+    没有 git 时没用，只写监听没断）。"""
     tail = (L("监听未中断，停止后可再次更新。", "Monitoring continues. You can update again after you stop.")
             if again else L("监听未中断。", "Monitoring continues."))
     if str(reason).endswith("。"):   # i18n: data（只看句末有没有句号）
@@ -1325,7 +1326,7 @@ class Updater:
                    "This copy was installed from a ZIP file. Download the new version: {}").format(
                     self.latest["url"])],
                 None, live, L("当前为 ZIP 安装", "This copy was installed from a ZIP file"),
-                log="当前是 ZIP 安装，程序没法自己更新")   # i18n: terminal
+                again=False, log="当前是 ZIP 安装，程序没法自己更新")   # i18n: terminal
             return False
         # --untracked-files=no 是关键：未跟踪的文件 git pull 根本不会动它，
         # 拿它们挡住更新纯属误伤。真实案例：用户目录里多了一个 .run.log 和两个
@@ -1342,7 +1343,7 @@ class Updater:
                  L("2. 安装 git 后，在「终端」中运行以下命令（Windows 为 PowerShell）",
                    "2. Install git, then run this command in Terminal (PowerShell on Windows)")],
                 self._manual_command(), live, L("未找到 git", "git wasn’t found"),
-                log="这台电脑上找不到 git，程序没法自己更新")   # i18n: terminal
+                again=False, log="这台电脑上找不到 git，程序没法自己更新")   # i18n: terminal
             return False
         if out.strip():
             # porcelain 是「两位状态 + 空格 + 文件名」，而未暂存修改的第一位
@@ -1364,15 +1365,16 @@ class Updater:
             return False
         return True
 
-    async def _refuse(self, main, detail, command, live, live_reason, log):
+    async def _refuse(self, main, detail, command, live, live_reason, log, again=True):
         """预检没过的出口。没在监听：状态行一句主行，详情里写怎么办，加一条能照做的命令（只是没更新，程序本身
-        好好的，所以是 idle 不是 error）。在监听：一次性提示，说清监听没有中断。log：只给终端的原句（中文）。"""
+        好好的，所以是 idle 不是 error）。在监听：一次性提示，说清监听没有中断；again=False（ZIP 安装、没有 git）：
+        停止后再点也更新不了，不写「停止后可再次更新」。log：只给终端的原句（中文）。"""
         if not live:
             await self.server.status("idle", _NL.join([main] + detail), command=command, tone="attn")
             return
         print("[警告] 一键更新没有开始：{}".format(log))
         await self.server.broadcast({"type": "update_aborted"})
-        await self._notice(_live_note(main, live_reason, True))
+        await self._notice(_live_note(main, live_reason, again))
 
     async def _not_updated(self, reason, live, command=True, download=True, main=None, *, log):
         """还没停监听时的失败出口。直播中只发一次性提示——监听照常，不能把界面状态打回

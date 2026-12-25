@@ -4236,7 +4236,7 @@
     btn.type = "button";
     btn.className = "btn small incident-view";
     btn.textContent = L("查看", "View");
-    btn.setAttribute("aria-label", L("查看：" + line, "View: " + line));
+    btn.setAttribute("aria-label", L("查看 " + line, "View " + line));
     btn.addEventListener("click", function () { openFlashPanel(); });
     return btn;
   }

@@ -150,7 +150,7 @@ for (const lang of ["zh", "en"]) {
     const views = page.el("incident-bar").children.map((r) => r.querySelector(".incident-view"));
     assert.deepEqual(views.map((b) => b.textContent), lang === "zh" ? ["查看", "查看"] : ["View", "View"]);
     assert.deepEqual(views.map((b) => b.getAttribute("aria-label")).sort(),
-                     lines.map((l) => (lang === "zh" ? "查看：" : "View: ") + l).sort());
+                     lines.map((l) => (lang === "zh" ? "查看 " : "View ") + l).sort());
   });
 }
 

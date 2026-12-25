@@ -129,7 +129,7 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 - **The search box still has a product ID in it.** Click ⊗ in the search box and check that the full list is back.
 - **The page is frozen.** Click **⏸ Stop**, then **▶ Start**.
 - **LiveCueDesk can’t control Flash Sale.** Use Start and Stop on the Flash Sale panel. If the previous background program is stuck, recover it like this:
-  1. In the run log (`~/Library/Logs/FlashSaleHelper.log`), find the old process ID. It is the number on the line 「上一个闪购(进程号 …)没有退出」.
+  1. In the run log (`~/Library/Logs/FlashSaleHelper.log`), find the last line with 「上一个闪购(进程号 …)没有退出」 and note its process ID.
   2. Open Activity Monitor and select the row named node with the same PID.
   3. Click ✕ at the top of the window and choose Force Quit.
 - **Still stuck?** The run log is `~/Library/Logs/FlashSaleHelper.log`. Before you share it or a screenshot in an issue at https://github.com/EM917/livecuedesk/issues, remove your shop's, products' and viewers' names.

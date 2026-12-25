@@ -6,7 +6,11 @@ Hy-MT2 7B」。自检报错东西比不自检更糟——它会让人相信一�
 """
 from types import SimpleNamespace
 
-from app import selfcheck
+import pytest
+
+from app import i18n, selfcheck
+from app.pipeline_engine import AUTO_GOOGLE_NOTE
+from app.translator import restore_engine
 from tests.helpers import run
 
 
@@ -63,6 +67,41 @@ def test_google_is_a_warning_with_a_way_out(monkeypatch):
     assert "ollama pull" not in c["more"]
     assert "违禁词报警照常" in c["detail"]      # 别让人以为报警也废了
     assert "违禁词报警不受影响" in c["more"]
+
+
+def google_row(configured, note=None):
+    return run(selfcheck.check_translator(
+        SimpleNamespace(translator=configured, translator_note=note), FakeTranslator("google")))
+
+
+NO_KEY_NOTE = restore_engine(None, "deepl", key_lookup=lambda env: "")[1]
+
+
+@pytest.mark.parametrize("configured, note", [
+    ("deepl", "DeepL 额度已用完，字幕将发送至 Google"),     # 额度用完：设置仍是 deepl
+    ("auto", AUTO_GOOGLE_NOTE),                             # 「自动」中途改走
+    ("auto", NO_KEY_NOTE),                                  # 启动时上次选的引擎没有密钥
+])
+def test_google_picked_by_the_app_says_where_captions_go(configured, note):
+    """程序换到 Google：字幕去向变了，不点开也看得见。等级、审计记的那句、详情和自己选的一样。"""
+    assert note
+    row, own = google_row(configured, note), google_row("google")
+    en = i18n.render(row, i18n.EN)
+    assert (row["state"], en["state"]) == ("已改用 Google", "Switched to Google")
+    assert (row["note"], en["note"]) == ("字幕正发送至 Google", "Captions are now sent to Google")
+    assert {k: v for k, v in row.items() if k not in ("state", "note")} \
+        == {k: v for k, v in own.items() if k != "state"}
+
+
+@pytest.mark.parametrize("configured, note", [
+    ("google", None),
+    ("auto", None),                                         # 一开始就没有本地模型，不是中途换的
+    ("hymt2-7b", "本地 Hy-MT2 7B 还没下好"),                # 等模型时接着用原来的 Google
+])
+def test_google_that_was_not_switched_to_shows_only_its_name(configured, note):
+    row = google_row(configured, note)
+    assert (row["state"], i18n.render(row, i18n.EN)["state"]) == ("Google 免费接口", "Google (free)")
+    assert "note" not in row
 
 
 def test_no_translator_object_does_not_guess():

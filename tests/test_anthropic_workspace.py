@@ -227,6 +227,13 @@ def test_the_selfcheck_row_says_what_anthropic_said_and_what_to_do(key_only):
     assert fix == ("此 Claude 密钥未绑定工作区，无法翻译。违禁词报警不受影响。选择以下任一方法：\n"
                    "• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「字幕 > 翻译引擎」。\n"
                    "• 在「字幕 > 翻译引擎」中填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 Workspaces 页面。")
+    assert fix_en == (
+        "This Claude API key isn’t tied to a workspace, so it can’t translate. Banned-term alerts still work. "
+        "Do one of these:\n"
+        "• In the Claude Console, create a key with a workspace selected (for example, Default), then enter it in "
+        "Captions > Translation Engine.\n"
+        "• Enter the workspace ID in Captions > Translation Engine. It starts with wrkspc_ and is on the Workspaces "
+        "page in the Console.")
     assert both(row["state"]) == ("未绑定工作区", "No workspace") and "more_label" not in row
     assert not CJK.search(detail_en + fix_en)
     assert KEY not in json.dumps(row, ensure_ascii=False) + detail_en + fix_en

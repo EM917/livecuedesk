@@ -138,7 +138,7 @@ More detail is in the [FAQ](docs/faq.md).
 | What you see | What to do |
 | --- | --- |
 | "TikTok didn't provide a stream URL" (code 4003110) | Click Start again a little later. A few streams never give one |
-| The Startup Check verdict on the home page is red | Open Records and System → Startup Check. Each row shows its fix |
+| The Startup Check verdict on the home page is red | Open Records and System → Startup Check. Click the arrow at the end of the row (or its Allow or Add button) to see what to do |
 | Status says Live but no captions appear | The app skips silence and music. If it continues, read the notice at the top of the window |
 | Captions fall behind | Usually the computer is too slow for the speech model. Use a smaller one: see [Hardware](docs/hardware.md). For other causes, see the [FAQ](docs/faq.md) |
 | A phone cannot open the Phone Viewing link | Check that the phone is on the same Wi-Fi, then try another address listed in the panel |

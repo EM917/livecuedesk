@@ -437,6 +437,17 @@ def _paid_state(engine):
     return L("{} · 付费 API", "{} · Paid API").format(engine_label(engine))
 
 
+def _switched_to_google(args):
+    """正在用 Google 时：是不是程序换过来的（不是用户选的）。只决定界面上写「已改用 Google」还是引擎名。
+    算换的：选的是要密钥的引擎，在用的却是 Google（DeepL 额度用完，设置仍是 deepl）；选的是「自动」而且留着说明
+    （中途从本地模型改走 Google，或启动时上次选的引擎没有密钥、回落到「自动」）。
+    不算：一开始就选「自动」、本机没有本地模型；选了本地引擎、模型还没下好，先接着用原来的 Google。"""
+    from .translator import ENGINE_KEY_ENV
+
+    name = getattr(args, "translator", "auto")
+    return name in ENGINE_KEY_ENV or (name == "auto" and bool(getattr(args, "translator_note", None)))
+
+
 async def check_translator(args, translator=None):
     """报的必须是**管线真正在用的那个引擎**，不是这里重新推导一遍。
 
@@ -483,11 +494,16 @@ async def check_translator(args, translator=None):
             from . import localmodel
             # 装好 Ollama 之后模型是程序自己拉的，不用再让用户敲 ollama pull
             hint, _url = localmodel.install_hint()
+            # 数据去向变了，不点开也要看得见；用户自己选的 Google 只写引擎名
+            switched = _switched_to_google(args)
             return _check(NAMES["translator"], WARN,
                           L("在用 Google 免费翻译，播久了可能整段翻不出来。违禁词报警照常。",
                             "Using free Google translation. In long sessions, whole stretches may go "
                             "untranslated. Banned-term alerts still work."),
-                          state=L("Google 免费接口", "Google (free)"),
+                          state=(L("已改用 Google", "Switched to Google") if switched
+                                 else L("Google 免费接口", "Google (free)")),
+                          note=(L("字幕正发送至 Google", "Captions are now sent to Google") if switched
+                                else None),
                           more=[L("字幕将发送至 Google。", "Captions are sent to Google."),
                                 L("长时间监听时，部分字幕可能无法翻译。违禁词报警不受影响。",
                                   "In long sessions, some captions may go untranslated. Banned-term alerts still "

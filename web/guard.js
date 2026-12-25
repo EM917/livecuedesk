@@ -76,8 +76,8 @@ function guardAmberText(amb, ev) {
       var n = Math.round(Number(ev && ev.n));
       var s = Math.round(Number(ev && ev.window_sec));
       if (!isFinite(n) || !isFinite(s) || n < 1 || s < 1) return "";
-      return LN(n, n + " 个账号，" + s + " 秒内同一句", "Same comment from 1 account in " + s + " seconds",
-                "Same comment from " + n + " accounts in " + s + " seconds");
+      // 前面的类别名已经写着「多账号同一句」，这里只写数（同「10 秒内 7 条」）
+      return LN(n, s + " 秒内 " + n + " 个账号", "1 account in " + s + " s", n + " accounts in " + s + " s");
     }
     default: return "";
   }

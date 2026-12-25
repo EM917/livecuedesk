@@ -61,8 +61,8 @@ test("琥珀理由：只写观察；多账号同句 1 个账号用单数", () =>
   assert.equal(G.guardAmberText("pending"), "Unconfirmed entry");
   assert.equal(G.guardAmberText("self"), "First person");
   assert.equal(G.guardAmberText("review"), "Flagged by model");
-  assert.equal(G.guardAmberText("brigade", { n: 5, window_sec: 20 }), "Same comment from 5 accounts in 20 seconds");
-  assert.equal(G.guardAmberText("brigade", { n: 1, window_sec: 20 }), "Same comment from 1 account in 20 seconds");
+  assert.equal(G.guardAmberText("brigade", { n: 5, window_sec: 20 }), "5 accounts in 20 s");
+  assert.equal(G.guardAmberText("brigade", { n: 1, window_sec: 20 }), "1 account in 20 s");
   for (const code of AMBER_CODES) english(G.guardAmberText(code, { n: 3, window_sec: 20 }));
 });
 
@@ -95,7 +95,7 @@ test("多账号同句的事件还没到：理由留空、类别胶囊照旧，�
   }
   const events = { b1: { id: "b1", n: 5, window_sec: 20 } };
   assert.equal(G.guardCommentView(comment({ guard: g }), STATE, {}, undefined, events).note,
-               "Same comment from 5 accounts in 20 seconds");
+               "5 accounts in 20 s");
 });
 
 test("模型意见：英文写 “Model: …”，和功能状态分得开", () => {
@@ -342,7 +342,7 @@ test("抽屉：按钮 Show in Comments / Mark / Unmark / Dismiss，空态一句�
   for (let i = 0; i < 22; i++) accounts.push({ user: "Cuenta " + i });
   G.guardRenderEvents(doc, box, { b1: event({ id: "b1", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade",
     n: 22, window_sec: 20, accounts, sample: { cid: "c9", user: "Cuenta 21", text: "quiero uno" } }) }, { marked: {}, details: createDetails(doc) });
-  assert.equal(box.querySelector(".gev-note").textContent, "Same comment from 22 accounts in 20 seconds");
+  assert.equal(box.querySelector(".gev-note").textContent, "22 accounts in 20 s");
   assert.equal(box.querySelector(".dtl-btn").textContent, "View accounts");
   assert.equal(box.querySelector(".gev-more").textContent, "2 more");
   for (const t of uiTexts(box)) english(t);

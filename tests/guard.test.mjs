@@ -53,7 +53,7 @@ test("琥珀理由：只写观察；多账号同句带账号数和秒数；认�
   assert.equal(G.guardAmberText("pending"), "词条未确认");
   assert.equal(G.guardAmberText("self"), "第一人称");
   assert.equal(G.guardAmberText("review"), "模型标记");
-  assert.equal(G.guardAmberText("brigade", { n: 5, window_sec: 20 }), "5 个账号，20 秒内同一句");
+  assert.equal(G.guardAmberText("brigade", { n: 5, window_sec: 20 }), "20 秒内 5 个账号");
   assert.equal(G.guardAmberText("nope"), "");
   assert.equal(G.guardAmberText(null), "");
   for (const code of AMBER_CODES) {
@@ -340,7 +340,7 @@ test("模型意见写在备注里，模型标出的琥珀来源写「模型复�
 test("多账号同句的琥珀理由取事件里的账号数和秒数", () => {
   const g = { lvl: "amber", amb: "brigade", cats: ["flood_brigade"], ev: "b1", why: [] };
   const events = { b1: { id: "b1", n: 5, window_sec: 20 } };
-  assert.equal(G.guardCommentView(comment({ guard: g }), STATE, {}, undefined, events).note, "5 个账号，20 秒内同一句");
+  assert.equal(G.guardCommentView(comment({ guard: g }), STATE, {}, undefined, events).note, "20 秒内 5 个账号");
 });
 
 // 2026-10-14 直播：一波口令的第一条先画出来，它的事件消息还没到页面，理由写成了「0 个账号，0 秒内同一句」。
@@ -372,8 +372,8 @@ test("琥珀理由里的数永远不写 0、不缺、不是 NaN：每个代码 �
     }
   }
   for (const bad of BAD_EVENTS) assert.equal(G.guardAmberText("brigade", bad), "", JSON.stringify(bad));
-  assert.equal(G.guardAmberText("brigade", { n: "5", window_sec: "20" }), "5 个账号，20 秒内同一句", "数字字符串照样认");
-  assert.equal(G.guardAmberText("brigade", { n: 1, window_sec: 20 }), "1 个账号，20 秒内同一句");
+  assert.equal(G.guardAmberText("brigade", { n: "5", window_sec: "20" }), "20 秒内 5 个账号", "数字字符串照样认");
+  assert.equal(G.guardAmberText("brigade", { n: 1, window_sec: 20 }), "20 秒内 1 个账号");
 });
 
 test("抽屉：多账号同句的事件数残缺时一行里没有「0 个账号」，类别和账号照旧", () => {
@@ -666,7 +666,7 @@ test("抽屉：多账号同句的事件折叠成一行，展开后列前 20 个�
   const draw = (events) => G.guardRenderEvents(doc, box, events, { marked: {}, details });
   draw({ b1: ev });
   const row = box.querySelector(".guard-ev-row");
-  assert.equal(row.querySelector(".gev-note").textContent, "25 个账号，20 秒内同一句");
+  assert.equal(row.querySelector(".gev-note").textContent, "20 秒内 25 个账号");
   const names = row.querySelectorAll("li").filter((li) => !li.cls.includes("gev-more"));
   assert.equal(names.length, 20);
   assert.equal(names[0].getAttribute("translate"), "no");

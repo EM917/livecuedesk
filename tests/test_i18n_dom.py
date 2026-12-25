@@ -903,7 +903,7 @@ def test_guard_scenario_clicks_took_effect(dom):
     for cls in ("guard-alert", "guard-amber", "guard-marked"):
         assert cls in html, "弹幕栏里没有 {} 的行".format(cls)
     for name in ("Possible call to report or not buy", "Possible redirect (link)", "Short, no question mark",
-                 "Same comment from 5 accounts in 20 seconds", "Model: agrees with rules"):
+                 "5 accounts in 20 s", "Model: agrees with rules"):
         assert name in html, "页面上没有「{}」".format(name)
     assert _inner(html, "guard-drawer-state") == "Rules only"
     marked = dom.scan("live-guard-marked")["dom"]

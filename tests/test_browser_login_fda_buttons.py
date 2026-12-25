@@ -320,7 +320,8 @@ def test_each_anchor_is_a_whole_line_of_the_steps(monkeypatch, terminal, targets
     anchors = bl.fda_button_lines()
     assert list(anchors) == (["settings", "python", "terminal"] if terminal else ["settings", "python"])
     notice = i18n.render(bl.no_login_notice({"safari": bl.BLOCKED}, buttons=True), lang)
-    row_fix = i18n.render(bl.steps_text({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN}, buttons=True), lang)
+    row_fix = i18n.render(selfcheck._browser_login_row({"safari": bl.BLOCKED, "chrome": bl.NOT_LOGGED_IN}, buttons=True)["more"],
+                          lang)
     for where in (notice, row_fix):
         lines = [line.strip() for line in where.split("\n")]
         for key, line in anchors.items():
@@ -383,8 +384,8 @@ def test_the_selfcheck_row_carries_the_buttons_on_macos(monkeypatch, tmp_path):
     monkeypatch.delenv("TERM_PROGRAM", raising=False)
     observed, row = run(selfcheck.browser_login_state())
     assert row["recheck"] is True and row["fda"] == bl.fda_button_lines()
-    assert bl.fda_steps(buttons=True) in row["fix"]
-    lines = [line.strip() for line in str(row["fix"]).split("\n")]
+    assert bl.fda_steps(buttons=True) in row["more"]
+    lines = [line.strip() for line in str(row["more"]).split("\n")]
     assert all(lines.count(str(line)) == 1 for line in row["fda"].values())
     # 别的浏览器读到了登录、登录优先那一步要读的 Safari 被拒（login-5，#163）：这一行是「提醒」，走同一段，也带按钮；
     # Safari 读得到只是没登录：不带；直接调（不给 buttons）也不带

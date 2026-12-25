@@ -142,7 +142,7 @@ def test_the_cpu_on_apple_silicon_warning_keeps_its_own_steps_and_no_button(monk
     assert row["detail"] == "语音识别没用上这台 Mac 的 GPU，慢一倍多，播久了报警可能会晚。"
     assert row["state"] == "未使用 GPU"
     assert row["more"] == ("识别速度慢一倍以上，长时间监听时报警可能延后。\n1. 重新打开程序，缺少的组件会自动安装。\n"
-                           "2. 问题持续时，将此情况反馈给开发者。") and "fix_label" not in row
+                           "2. 问题持续时，将此情况反馈给开发者。") and "more_label" not in row
 
 
 # ---- 两边共用的推导 ---------------------------------------------------------------------------

@@ -193,7 +193,7 @@ def test_disk_check_uses_the_documented_requirement(monkeypatch):
     c = run(selfcheck.check_disk())
     assert c["level"] == "warn"
     assert str(selfcheck.INSTALL_NEED_GB) in c["detail"]
-    assert c["fix"]
+    assert c["state"] == "剩余 4.0 GB" and c["more"].startswith("完整安装约需 {} GB".format(selfcheck.INSTALL_NEED_GB))
 
     monkeypatch.setattr(_sh, "disk_usage", lambda p: Usage(0, 0, 1 * 1024 ** 3))
     assert run(selfcheck.check_disk())["level"] == "fail"

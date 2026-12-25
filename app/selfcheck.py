@@ -42,31 +42,26 @@ NAMES = {"ffmpeg": L("音频组件", "Audio"), "denoise": L("人声降噪", "Noi
 
 # 自检行上可以点的那一下：值是页面要发回来的控制指令（handle_control 的 mtype），页面据此画按钮
 ACTION_DOWNLOAD_ASR = "download_asr_model"
-# 还没换成 state / more 的几行，收起步骤的按钮上的字（_check 的 fix_label）
-HOW_FIX = L("怎么修", "How to Fix")
 
 
-def _check(name, level, detail, fix="", action=None, size_mb=None, busy=False, fix_label=None,
-           state=None, note=None, more=None, more_label=None, dot=None):
+def _check(name, level, detail, fix="", action=None, size_mb=None, busy=False, state=None,
+           note=None, more=None, more_label=None, dot=None):
     """一行自检。action 是这一行上能点的那一下（目前只有 ACTION_DOWNLOAD_ASR：待机时提前下载识别模型，
     见 app/pipeline_asr_fetch.py）；带 action 时一起带上 size_mb（按钮上写多大，不知道是 None）和
-    busy（正在做，按钮置灰）。没有 action 的行和以前逐字节相同。fix_label 给了的行，页面把 fix 收在写着这几个字
-    的按钮后面（web/app.js drawSelfcheck）；没给的行不带这个键。审计只记 name / level / detail。
+    busy（正在做，按钮置灰）。没有 action 的行不带这三个键。审计只记 name / level / detail，页面不显示 detail。
 
-    下面五个只管界面怎么显示，不影响等级、计数和审计。给了 state 的行，页面画成标准的一行（web/detail.js statusLine），
-    不再显示 detail；没给的照旧显示 detail。没给的键不带：
+    下面五个只管界面怎么显示（web/app.js selfcheckLine 画成标准的一行），不影响等级、计数和审计。每一行都要给 state，
+    别的没给就不带那个键：
     state       主行右边的状态词或数值，不成句（「未配置」「剩余 4.0 GB」）
     note        名称下方的次要色小字，一句
-    more        点开才有的详情。一行一条的列表，或者自己用换行分好的一段；没给就用 fix。fda 仍按整行比对
-    more_label  展开按钮上的字（「授权」「添加」）；没给就用 fix_label，再没有就只画箭头
+    more        点开才有的详情。一行一条的列表，或者自己用换行分好的一段；没给就用 fix。fda 按整行比对
+    more_label  展开按钮上的字（「授权」「添加」）；没给就只画箭头
     dot         圆点颜色，只有 "off"（灰，没开）；别的跟着 level 走"""
     if dot not in (None, "off"):
         raise ValueError("dot 只能是 None 或 off：{!r}".format(dot))
     row = {"name": name, "level": level, "detail": detail, "fix": fix}
     if action:
         row.update(action=action, size_mb=size_mb, busy=bool(busy))
-    if fix_label:
-        row["fix_label"] = fix_label
     if isinstance(more, (list, tuple)):
         more = L("\n", "\n").join(more)
     shown = {"state": state, "note": note, "more": more, "more_label": more_label, "dot": dot}
@@ -674,8 +669,11 @@ async def _check_deepl(args, translator):
         return _check(NAMES["translator"], WARN,
                       L("DeepL 能用，但词表没用上，商品名可能翻不准。",
                         "DeepL works, but its glossary isn’t in use, so product names may be less accurate."),
-                      L("词表没建成的话，2 分钟后会自动再试。",
-                        "If the glossary couldn’t be created, the app tries again in 2 minutes."))
+                      state=L("DeepL · 未使用词表", "DeepL · No glossary"),
+                      more=[L("DeepL 未使用词表，商品名可能不准确。",
+                              "DeepL isn’t using its glossary, so product names may be less accurate."),
+                            L("词表创建失败时，2 分钟后自动重试。",
+                              "If the glossary couldn’t be created, the app tries again in 2 minutes.")])
     n = len(inner.glossary_tsv(load_glossary().entries).splitlines())
     # 英文单数那一臂不带条数，所以用显式下标取后两个参数
     return _check(NAMES["translator"], OK,
@@ -692,6 +690,12 @@ def _ollama_tags():
     return _ollama_models_or_none()
 
 
+# 违禁词表一条能用的都没有（空表、词都匹配不上）时的状态词，和首页违禁词卡片同一个
+_NO_TERMS = L("无可用词条", "No usable terms")
+# 两张词表是空的时，展开步骤的按钮
+_ADD = L("添加", "Add")
+
+
 async def check_watchlist(detector):
     """违禁词表为空 = 这个工具的核心功能没有生效。
 
@@ -705,17 +709,26 @@ async def check_watchlist(detector):
             return _check(name, FAIL,
                           L("{} 读不出来（{}），不会报警。",
                             "Couldn’t read {} ({}), so there won’t be any alerts.").format(fname, read_error),
-                          L("看看这个文件打不打得开，再点「停止」再「开始翻译」。",
-                            "Check that the file opens, then click Stop, then Start."))
+                          state=L("无法读取", "Can’t read"),
+                          more=[L("无法读取 {}，违禁词报警不可用。",
+                                  "Couldn’t read {}, so there won’t be any alerts.").format(fname),
+                                L("1. 确认该文件可以正常打开。", "1. Check that the file opens."),
+                                L("2. 点「停止」，再点「开始翻译」。", "2. Click Stop, then click Start."),
+                                _TECH_DETAILS.format(read_error)])
         return _check(name, FAIL,
                       L("违禁词表是空的，不会报警。",
                         "The banned-term list is empty, so there won’t be any alerts."),
-                      L("在程序文件夹里的 banned_terms.txt 里加词，一行一个，再点「开始翻译」。",
-                        "Add terms to banned_terms.txt in the app folder, one per line, then click Start."))
+                      state=_NO_TERMS, more_label=_ADD,
+                      more=[L("词表为空时，不会报警。", "There are no alerts while the list is empty."),
+                            L("1. 打开程序文件夹中的 banned_terms.txt。", "1. Open banned_terms.txt in the app folder."),
+                            L("2. 每行填写一个词或短语，保存。", "2. Enter one word or phrase per line, then save."),
+                            L("3. 点「开始翻译」生效。", "3. Click Start to apply.")])
     warnings = list(getattr(detector, "load_warnings", None) or [])
     effective = getattr(detector, "effective_count", detector.count)
-    # 每条 note 的英文都不带句末句号（与中文一样），由下面的 L("；", ". ").join 接成几句
+    # 每条 note 的英文都不带句末句号（与中文一样），由下面的 L("；", ". ").join 接成几句，进 detail（审计记的是它）。
+    # shown 是同样几条在详情层里的说法，一条一行
     notes = []
+    shown = []
     if getattr(detector, "decode_error", None):
         skipped = list(getattr(detector, "skipped_lines", None) or [])
         # 英文单数那一臂不说条数（「其余 1 条」写成 The other entry），所以用显式下标
@@ -731,26 +744,51 @@ async def check_watchlist(detector):
                    if len(skipped) > 10 else ""))
             if skipped else L("读不出的只有注释行", "Only comment lines couldn’t be read"),
             effective))
+        shown.append(_not_utf8_line(fname, skipped, effective))
     notes += [w["text"] for w in warnings[:5]]
+    shown += [w["text"] for w in warnings[:5]]
     if len(warnings) > 5:
         notes.append(LN(len(warnings) - 5, "另有 {} 条同类问题", "1 more similar issue",
                         "{} more similar issues").format(len(warnings) - 5))
-    fix = L("按提示改好 {} 后点「停止」再「开始翻译」",
-            "Fix {} as described above, then click Stop and Start.").format(fname)
+        shown.append(LN(len(warnings) - 5, "另有 {} 条类似问题。", "1 more similar issue.",
+                        "{} more similar issues.").format(len(warnings) - 5))
+    shown.append(L("修改 {} 后，点「停止」，再点「开始翻译」。",
+                   "Edit {}, then click Stop, then click Start.").format(fname))
     if effective <= 0:
         return _check(name, FAIL,
                       L("词表里的词都匹配不上，不会报警。",
                         "None of the listed terms can match, so there won’t be any alerts.")
                       + (L("", " ") + L("；", ". ").join(notes) if notes else ""),
-                      fix)
+                      state=_NO_TERMS,
+                      more=[L("所有词条都无法匹配，不会报警。",
+                              "None of the terms can match, so there won’t be any alerts.")] + shown)
     if notes:
         return _check(name, WARN,
                       LN(effective, "{} 条已生效；", "1 entry active. ",
                          "{} entries active. ").format(effective) + L("；", ". ").join(notes),
-                      fix)
+                      state=LN(effective, "{} 个词条 · 需检查", "1 term · Needs checking",
+                               "{} terms · Needs checking").format(effective),
+                      more=shown)
     return _check(name, OK,
                   LN(detector.count, "{} 条已生效", "1 entry active",
-                     "{} entries active").format(detector.count))
+                     "{} entries active").format(detector.count),
+                  state=LN(detector.count, "{} 个词条", "1 term", "{} terms").format(detector.count))
+
+
+def _not_utf8_line(fname, skipped, effective):
+    """违禁词表不是 UTF-8 时详情里的那一行：跳过了哪几行（超过 10 个只列前 10 个和总数）、还有多少条有效、怎么存。"""
+    if skipped:
+        numbers = L("、", ", ").join(str(n) for n in skipped[:10])
+        if len(skipped) > 10:
+            numbers += L(" 等 {}", " and more ({} lines in all)").format(len(skipped))
+        lost = LN(len(skipped), "已跳过第 {} 行", "Line {} was skipped.", "Lines {} were skipped.").format(numbers)
+        left = LN(effective, "其余 {} 个词条有效。", "The other term is active.",
+                  "The other {} terms are active.").format(effective)
+    else:
+        lost = L("仅注释行无法读取", "Only comment lines couldn’t be read.")
+        left = LN(effective, "{} 个词条有效。", "The only term is active.", "All {} terms are active.").format(effective)
+    return L("{} 不是 UTF-8 编码，{}，{}将文件另存为 UTF-8。",
+             "{} isn’t UTF-8 encoded. {} {} Save the file as UTF-8.").format(fname, lost, left)
 
 
 async def check_glossary(glossary):
@@ -758,10 +796,15 @@ async def check_glossary(glossary):
         return _check(NAMES["glossary"], WARN,
                       L("还没有商品词表，商品名和行话可能翻错。",
                         "No glossary yet, so product names and slang may be mistranslated."),
-                      L("在程序文件夹里的 glossary.txt 里加词。", "Add entries to glossary.txt in the app folder."))
+                      state=L("未配置", "Not set up"), more_label=_ADD,
+                      more=[L("没有词表时，商品名和行业用语可能翻译不准确。",
+                              "Without a glossary, product names and slang may be translated inaccurately."),
+                            L("在程序文件夹中的 glossary.txt 中添加条目。",
+                              "Add entries to glossary.txt in the app folder.")])
     return _check(NAMES["glossary"], OK,
                   LN(len(glossary.entries), "{} 条已生效", "1 entry active",
-                     "{} entries active").format(len(glossary.entries)))
+                     "{} entries active").format(len(glossary.entries)),
+                  state=LN(len(glossary.entries), "{} 个条目", "1 entry", "{} entries").format(len(glossary.entries)))
 
 
 async def check_audit():
@@ -771,25 +814,29 @@ async def check_audit():
         probe = LOG_DIR / ".write_probe"
         probe.write_text("ok", encoding="utf-8")
         probe.unlink()
-        return _check(NAMES["audit"], OK, L("能正常写入", "Can write to the log"))
+        return _check(NAMES["audit"], OK, L("能正常写入", "Can write to the log"),
+                      state=L("可用", "Available"))
     except OSError as exc:
         # FAIL 而不是 WARN：写不进去就是整场没有证据——报警照常上屏，审计里一条没有。
-        # WARN 时界面只显示「⚠️ 自检通过，1 项提醒」且不自动展开，等于没说
+        # WARN 时界面只显示「1 项提醒」且不自动展开，等于没说
         windows = os.name == "nt"
-        fix = _audit_fix(windows)
+        steps = [_audit_fix(windows)]
         if not windows:
-            fix = L("在「终端」里运行这条命令：\n", "Run this in Terminal:\n") + fix
+            steps.insert(0, L("在「终端」中运行以下命令：", "Run this command in Terminal:"))
         return _check(NAMES["audit"], FAIL,
                       L("写不进去（{}），有没有漏报事后查不了。",
                         "Can’t write to the log ({}), so missed alerts can’t be checked afterward.").format(of(exc)),
-                      fix, fix_label=None if windows else HOW_FIX)
+                      state=L("无法写入", "Can’t write"),
+                      more=[L("写入恢复前，漏报无法事后核查。",
+                              "Until it can write again, missed alerts can’t be checked afterward.")]
+                      + steps + [_TECH_DETAILS.format(of(exc))])
 
 
 def _audit_fix(windows):
     """logs/ 写不进去时能照做的一步。目录归属不对（比如用 sudo 跑过安装或程序）时
     chown 能修；logs/ 还没建出来时要改的是它的上一级。"""
     if windows:
-        return L("把程序文件夹移出「文档」和「桌面」，或者在「受控文件夹访问」里允许 python。",
+        return L("将程序文件夹移出「文档」和「桌面」，或在「受控文件夹访问」中允许 python。",
                  "Move the app folder out of Documents and Desktop, or allow python in "
                  "Controlled folder access.")
     import shlex
@@ -799,24 +846,36 @@ def _audit_fix(windows):
     return 'sudo chown -R "$(whoami)" {}'.format(shlex.quote(str(target)))
 
 
+_SIGN_IN = L("在 Safari 或 Chrome 中登录 TikTok。", "Sign in to TikTok in Safari or Chrome.")
+
+
 async def check_resolver():
     """能不能拿到直播流地址。TikTok 对未登录请求会把在播房间报成未开播。"""
     if not await _to_thread(_importable, "yt_dlp"):     # yt-dlp 导入很重
         return _check(NAMES["resolver"], FAIL,
                       L("缺一个查流地址的组件（yt-dlp）。",
                         "A component for looking up stream URLs (yt-dlp) is missing."),
-                      L("重开程序，会自动补装。", "Reopen the app to install it automatically."))
+                      state=L("未安装", "Not installed"),
+                      more=[L("缺少 yt-dlp，无法获取流地址。",
+                              "yt-dlp is missing, so the app can’t look up stream URLs."),
+                            L("重新打开程序，缺少的组件会自动安装。",
+                              "Reopen the app to install the missing component automatically.")])
     from .resolver import _installed_browsers
     browsers = await _to_thread(_installed_browsers)
     if browsers:
         return _check(NAMES["resolver"], OK,
                       L("能查流地址。读登录的顺序：{}", "Working. Sign-ins are read in this order: {}")
-                      .format(L(" / ", " / ").join(browsers)))
+                      .format(L(" / ", " / ").join(browsers)),
+                      state=L("可用", "Available"))
     return _check(NAMES["resolver"], WARN,
                   L("没找到能读 TikTok 登录的浏览器，有的直播间在播，可能显示没开播。",
                     "No browser to read a TikTok sign-in from was found. Some live streams may show as not "
                     "live."),
-                  L("在 Safari 或 Chrome 里登录一次 TikTok。", "Sign in to TikTok once in Safari or Chrome."))
+                  state=L("部分可用", "Partly available"),
+                  more=[L("未找到可读取 TikTok 登录的浏览器，部分正在直播的直播间可能显示为未开播。",
+                          "No browser to read a TikTok sign-in from was found. Some live streams may show as not "
+                          "live."),
+                        _SIGN_IN])
 
 
 async def check_browser_login(cookies_browser="auto"):
@@ -844,7 +903,8 @@ async def browser_login_state(cookies_browser="auto"):
         return {}, _check(NAMES["browser_login"], OK,
                           L("这一项只检查 macOS 上的浏览器数据读取权限，本机不适用",
                             "This check only covers reading browser data on macOS. It doesn’t apply "
-                            "to this computer."))
+                            "to this computer."),
+                          state=L("不适用", "Not applicable"), dot="off")
     from .resolver import _installed_browsers, _login_first_browsers
     browsers = await _to_thread(_installed_browsers)
     first = await _to_thread(_login_first_browsers, cookies_browser)
@@ -855,14 +915,17 @@ async def browser_login_state(cookies_browser="auto"):
     return observed, _browser_login_row(observed, first, buttons=bl.fda_buttons_here())
 
 
+_LOGIN_IMPACT = L("仅影响需要登录才能观看的直播间。", "This only affects streams that need a sign-in.")
+
+
 def _browser_login_row(observed, first=("safari",), buttons=False):
     """{浏览器: 代码} → 自检的一行。大多数直播间不登录也能解析，所以借不到只是 WARN。
 
     first 是登录优先那一步要读的浏览器（resolver._login_first_browsers：没点名时只有 Safari，点了名就是那一个，
     --cookies-browser none 时为空）。默认值是没点名时的样子，测试和别处直接拿观察造行时用。
 
-    带「完全磁盘访问权限」那几步时多一个 recheck=True：页面在这一行下面画「再查一次」（web/app.js
-    renderSelfcheck），点了发 recheck_browser_login。两种情况带这几步：
+    带「完全磁盘访问权限」那几步时多一个 recheck=True：页面在那几步下面画「重新检查」（web/app.js
+    selfcheckSteps），点了发 recheck_browser_login。两种情况带这几步：
       * 有浏览器被系统拒绝读取、又没有哪个读到登录；
       * 别的浏览器读到了登录，登录优先那一步要读的却被系统拒绝读取（login-5，用户 2026-10-29 选 A）。以前这时
         这一行是「通过」、不带步骤：新 Mac 授权之前就是「Safari：系统拒绝读取；Chrome：读到了 TikTok 登录」，
@@ -884,15 +947,17 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
                       L("没找到能读 TikTok 登录的浏览器。只有要登录才能看的直播间用得到。",
                         "No browser to read a TikTok sign-in from was found. Only streams that need a sign-in "
                         "use this."),
-                      bl.LOGIN_STEPS)
+                      state=L("未找到浏览器", "No browser found"), more=[_LOGIN_IMPACT, _SIGN_IN])
     if all(code == bl.NOT_READ for code in observed.values()):
         return _check(name, OK,
                       L("这次运行没有读取浏览器数据（测试环境或 TLT_NO_BROWSER）",
-                        "Browser data wasn’t read this run (test environment or TLT_NO_BROWSER)"))
+                        "Browser data wasn’t read this run (test environment or TLT_NO_BROWSER)"),
+                      state=L("未检查", "Not checked"), dot="off")
 
     def names(browsers):
         return L("、", ", ").join(bl.label(b) for b in browsers)
 
+    more = [bl.observed_text(observed, ui=True), _LOGIN_IMPACT]
     refused = {b: observed[b] for b in first if observed.get(b) == bl.BLOCKED}
     if refused and bl.OK in observed.values():
         # 下面只按被拒的那一步判等级、给步骤（login-5）
@@ -902,7 +967,8 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
                        names(refused), names(b for b, c in observed.items() if c == bl.OK))
         observed = refused
     elif any(code == bl.OK for code in observed.values()):
-        return _check(name, OK, bl.observed_text(observed))
+        return _check(name, OK, bl.observed_text(observed),
+                      state=names(b for b, c in observed.items() if c == bl.OK))
     elif bl.BLOCKED in observed.values():
         blocked_names = names(b for b, c in observed.items() if c == bl.BLOCKED)
         others = {b: c for b, c in observed.items() if c not in (bl.BLOCKED, bl.NOT_READ)}
@@ -922,14 +988,23 @@ def _browser_login_row(observed, first=("safari",), buttons=False):
         detail = L("{}。只有要登录才能看的直播间用得到。",
                    "{}. Only streams that need a sign-in use this.").format(bl.observed_text(observed))
     blocked = bl.BLOCKED in observed.values()
-    fix = bl.steps_text(observed, lines=True, buttons=buttons and blocked)
     codes = set(observed.values())
-    if not blocked and bl.READABLE in codes and not codes & {bl.NOT_LOGGED_IN, bl.NO_TIKTOK, bl.NO_DATA}:
-        # 看不出登没登录：叫人去看一下。只加在这一行，不进 steps_text
-        look = L("去 {} 看一下有没有登录 TikTok。", "Open {} and check whether you’re signed in to TikTok.").format(
-            names(b for b, c in observed.items() if c == bl.READABLE))
-        fix = (look + L("\n", "\n") + fix) if codes & {bl.CANNOT_DECRYPT, bl.KEYCHAIN_WAIT} else look
-    row = _check(name, WARN, detail, fix, fix_label=L("授权", "Allow") if blocked else None)
+    signed_out = codes & {bl.NOT_LOGGED_IN, bl.NO_TIKTOK, bl.NO_DATA}
+    if not blocked and bl.READABLE in codes and not signed_out:
+        # 看不出登没登录：叫人去看一下。只加在这一行，不进 steps_list
+        more.append(L("打开 {}，确认已登录 TikTok。", "Open {} and check that you’re signed in to TikTok.").format(
+            names(b for b, c in observed.items() if c == bl.READABLE)))
+    more += bl.steps_list(observed, buttons=buttons and blocked, sign_in=_SIGN_IN)
+    # 状态词只取一个，先说没读成的，再说没登录的；只用来选字，等级和步骤不看它
+    if blocked:
+        state = L("未授权", "No access")
+    elif codes & {bl.CANNOT_DECRYPT, bl.KEYCHAIN_WAIT} or any(str(c).startswith("error:") for c in codes):
+        state = L("无法读取", "Can’t read")
+    elif signed_out:
+        state = L("未找到登录", "No sign-in found")
+    else:
+        state = L("无法确认", "Unknown")
+    row = _check(name, WARN, detail, state=state, more=more, more_label=L("授权", "Allow") if blocked else None)
     if blocked:
         row["recheck"] = True
         if buttons:
@@ -979,14 +1054,6 @@ def _pip_line(spec, upgrade=True):
         "& " if os.name == "nt" else "", pip_python(ROOT), " -U" if upgrade else "", spec, pin)
 
 
-def _pip_command(spec, upgrade=True):
-    """「在终端里执行：<命令>」。只接在「也可以……后」的后面（英文是 "…quit the app and "），所以英文小写开头。"""
-    line = _pip_line(spec, upgrade)
-    if os.name == "nt":
-        return L("在 PowerShell 里执行：{}", "run this in PowerShell: {}").format(line)
-    return L("在终端里执行：{}", "run this in Terminal: {}").format(line)
-
-
 async def check_comments(args):
     """观众弹幕组件 TikTokLive：装没装、版本够不够。只读包元数据，不连 TikTok。
 
@@ -998,7 +1065,9 @@ async def check_comments(args):
 
     name = NAMES["comments"]
     if getattr(args, "comments", True) is False:
-        return _check(name, OK, L("已按 --no-comments 关闭", "Turned off with --no-comments"))
+        return _check(name, OK, L("已按 --no-comments 关闭", "Turned off with --no-comments"),
+                      state=L("已关闭", "Off"), dot="off",
+                      more=[L("由启动参数 --no-comments 关闭。", "Turned off by the --no-comments launch option.")])
     if sys.version_info < (3, 10):
         # I10 + D14：本程序最低版本提到了 3.10（用户 10-22 决定），3.9 上 main.py 在版本检查那里就停下、
         # 弹出「太旧」（bootstrap.refuse_old_python），正常走不到这里。这一行留着兜底：说的不是
@@ -1010,8 +1079,13 @@ async def check_comments(args):
                         "This version of the app needs Python 3.10 or later (current: {}.{}). "
                         "Python needs an upgrade.")
                       .format(sys.version_info[0], sys.version_info[1]),
-                      python_upgrade_steps(inline=True))
+                      state=L("需要更新 Python", "Python update required"),
+                      more=[L("程序需要 Python 3.10 或更高版本，当前为 {}.{}。",
+                              "The app needs Python 3.10 or later. The current version is {}.{}.").format(
+                                  sys.version_info[0], sys.version_info[1]),
+                            python_upgrade_steps(inline=True)])
     from .updater import TIKTOKLIVE_SPEC
+    terminal = L(" PowerShell ", "PowerShell") if os.name == "nt" else L("「终端」", "Terminal")
     version = await _to_thread(tiktoklive_version)
     if version is None:
         # 只写事实和真实的规则：安装有一小时冷却，这一行不知道此刻有没有在装
@@ -1019,10 +1093,16 @@ async def check_comments(args):
                       L("弹幕组件还没装上，看不到弹幕。字幕和违禁词报警照常。",
                         "The comments component isn’t installed yet, so comments won’t show. Captions and "
                         "banned-term alerts still work."),
-                      L("程序启动和开播时会自动试着装，一小时最多一次。也可以关掉程序后",
-                        "The app tries to install it at launch and when you click Start, at most once an hour. "
-                        "You can also quit the app and ")
-                      + _pip_command(TIKTOKLIVE_SPEC, upgrade=False), fix_label=HOW_FIX)
+                      state=L("未安装", "Not installed"),
+                      more=[L("缺少弹幕组件，无法显示弹幕。字幕和违禁词报警不受影响。",
+                              "The comments component is missing, so comments won’t show. Captions and banned-term "
+                              "alerts still work."),
+                            L("程序启动和开始监听时自动尝试安装，每小时最多一次。",
+                              "The app tries to install it at launch and when you click Start, at most once an "
+                              "hour."),
+                            L("手动安装：退出程序，在{}中运行以下命令。",
+                              "To install it manually, quit the app and run this command in {}.").format(terminal),
+                            _pip_line(TIKTOKLIVE_SPEC, upgrade=False)])
     if tiktoklive_outdated(version):
         need = ".".join(str(x) for x in TIKTOKLIVE_MIN)  # i18n: data（版本号）
         # 只写观察到的事实和能做的事：升级此刻是否在跑、下次何时试，这一行都不知道，别说
@@ -1030,11 +1110,17 @@ async def check_comments(args):
                       L("弹幕组件太旧（{}，要 {} 以上），有时会连不上弹幕。",
                         "The comments component is out of date ({}, needs {} or later), so comments sometimes "
                         "can’t connect.").format(version, need),
-                      L("程序启动时会自动试着升级，一小时最多一次。也可以关掉程序后",
-                        "The app tries to update it at each launch, at most once an hour. You can also quit "
-                        "the app and ")
-                      + _pip_command(TIKTOKLIVE_SPEC, upgrade=True), fix_label=HOW_FIX)
-    return _check(name, OK, L("弹幕组件 TikTokLive {}", "TikTokLive {}").format(version))
+                      state=L("需要更新", "Update required"),
+                      more=[L("弹幕组件当前为 {}，需要 {} 或更高版本。弹幕有时可能无法连接。",
+                              "The comments component is version {} and needs {} or later. Comments sometimes can’t "
+                              "connect.").format(version, need),
+                            L("程序启动时自动尝试更新，每小时最多一次。",
+                              "The app tries to update it at each launch, at most once an hour."),
+                            L("手动更新：退出程序，在{}中运行以下命令。",
+                              "To update it manually, quit the app and run this command in {}.").format(terminal),
+                            _pip_line(TIKTOKLIVE_SPEC, upgrade=True)])
+    return _check(name, OK, L("弹幕组件 TikTokLive {}", "TikTokLive {}").format(version),
+                  state="TikTokLive {}".format(version))
 
 
 async def check_comment_guard(guard):
@@ -1047,74 +1133,104 @@ async def check_comment_guard(guard):
     state = guard.state()
     if state["status"] == "env_off":
         return _check(name, OK, L("已被环境变量 TLT_COMMENT_GUARD 关闭",
-                                  "Turned off by the TLT_COMMENT_GUARD environment variable"))
+                                  "Turned off by the TLT_COMMENT_GUARD environment variable"),
+                      state=L("已关闭", "Off"), dot="off",
+                      more=[L("由环境变量 TLT_COMMENT_GUARD 关闭。",
+                              "Turned off by the TLT_COMMENT_GUARD environment variable.")])
     if not state["enabled"]:
-        return _check(name, OK, L("已关闭", "Off"))
+        return _check(name, OK, L("已关闭", "Off"), state=L("已关闭", "Off"), dot="off")
     notes = []
+    issues = []       # 规则有警告时详情里的那一行，放最后
+    shown = L("已开启", "On")
     rules = state.get("rules")
     if rules:
         notes.append(LN(rules["count"], "规则 {} 条已生效", "1 rule active", "{} rules active").format(
             rules["count"]))
+        shown = LN(rules["count"], "已开启 · 规则 {} 条", "On · 1 rule", "On · {} rules").format(rules["count"])
         if rules["warnings"]:
             notes.append(LN(rules["warnings"], "{} 条体检警告", "1 rule check warning",
                             "{} rule check warnings").format(rules["warnings"]))
-    fix = ""
-    fix_label = None
+            issues.append(LN(rules["warnings"], "规则检查发现 {} 个问题。", "1 issue found in the rules.",
+                             "{} issues found in the rules.").format(rules["warnings"]))
+    more = []
     if state["backend"] != "claude":
         notes.append(L("不用模型复核", "No model review"))
     else:
-        text, fix, fix_label = await _comment_review_note(guard.reviewer)
+        text, shown, more = await _comment_review_note(guard.reviewer)
         notes.append(text)
-    return _check(name, OK, L("；", ". ").join(notes), fix, fix_label=fix_label)
+    return _check(name, OK, L("；", ". ").join(notes), state=shown, more=more + issues)
 
 
 async def _comment_review_note(reviewer):
-    """选了 Claude 复核时，这一行里关于复核的那一句、（有问题时）能做的事、步骤要收起时按钮上的字（否则 None）。"""
+    """选了 Claude 复核时：这一行里关于复核的那一句（进 detail，审计记的是它）、主行的状态词、详情的各行
+    （为什么没在用、能做的事；复核可用时是空的）。"""
     use_rules = L("只用规则", "Rules only")
+    unavailable = L("仅规则 · 复核不可用", "Rules only · Review unavailable")
     if reviewer is None:
         return (L("选了 Claude 复核，但还没有 Claude 密钥，", "Claude review is selected, but there is no Claude API "
                   "key yet. ") + use_rules,
-                L("在「弹幕留意」里填写密钥，或把模型复核留在「不用模型」",
-                  "Enter a key in Comment Review, or leave Model review on None."), None)
+                L("仅规则 · 未配置密钥", "Rules only · No API key"),
+                [L("未配置 Claude 密钥，Claude 复核未启用。",
+                   "There’s no Claude API key, so Claude review isn’t in use."),
+                 L("在「弹幕留意」中填写密钥，或将「模型复核」设为「仅规则」。",
+                   "Enter a key in Comment Review, or set Model review to Rules only.")])
     if getattr(reviewer, "prompt", True) is None:
         # 密钥是有的，读不到的是复核提示词：不能说「没有密钥」，也不用去探针（反正不会送）
         return (L("选了 Claude 复核，但读不到复核提示词文件，", "Claude review is selected, but the review prompt "
-                  "file couldn’t be read. ") + use_rules,
-                L("重新安装或更新程序，或把模型复核留在「不用模型」",
-                  "Reinstall or update the app, or leave Model review on None."), None)
+                  "file couldn’t be read. ") + use_rules, unavailable,
+                [L("无法读取复核提示词文件，Claude 复核未启用。",
+                   "Couldn’t read the review prompt file, so Claude review isn’t in use."),
+                 L("重新安装或更新程序，或将「模型复核」设为「仅规则」。",
+                   "Reinstall or update the app, or set Model review to Rules only.")])
     model = "Claude Haiku 5.5" if reviewer.model == "claude-haiku-5-5" else reviewer.model
     try:
         status = await asyncio.wait_for(reviewer.probe_key(), timeout=5)
     except Exception as exc:
         return (L("这次没连上 Claude（{}），先", "Couldn’t reach Claude this time ({}). ").format(type(exc).__name__)
-                + use_rules, "", None)
+                + use_rules, unavailable,
+                [L("无法连接 Claude，Claude 复核未启用。",
+                   "Couldn’t connect to Claude, so Claude review isn’t in use."),
+                 _TECH_DETAILS.format(type(exc).__name__)])
     if status in (401, 403):
         return (L("Claude 不认这把密钥（代码 {}），", "Claude didn’t accept this API key (code {}). ").format(status)
                 + use_rules,
-                L("在「弹幕留意」里重填密钥。", "Enter the key again in Comment Review."), None)
+                L("仅规则 · 密钥未被接受", "Rules only · API key not accepted"),
+                [L("Claude 未接受此密钥（代码 {}），Claude 复核未启用。",
+                   "Claude didn’t accept this API key (code {}), so Claude review isn’t in use.").format(status),
+                 L("在「弹幕留意」中重新填写密钥。", "Enter the key again in Comment Review.")])
     if status == 400 and getattr(reviewer, "probe_workspace_missing", False):
+        # 二选一，不分先后，所以用圆点不用 1、2（同 WORKSPACE_FIX_ENGINE）
         return (L("这把 Claude 密钥没绑工作区，", "This Claude API key isn’t tied to a workspace. ") + use_rules,
-                L("两个办法选一个：\n"
-                  "1. 去 Claude Console 新建一把选了工作区（比如 Default）的密钥，填到「弹幕留意」。\n"
-                  "2. 在「字幕 > 翻译引擎」里选 Claude，填上工作区 ID。ID 是 wrkspc_ 开头，在 Console 的 Workspaces 页面上。",
-                  "Do one of these:\n"
-                  "1. In the Claude Console, create a key with a workspace selected (for example, Default), then "
-                  "enter it in Comment Review.\n"
-                  "2. Choose Claude in Captions > Translation Engine and enter the workspace ID. It starts with "
-                  "wrkspc_ and is on the Workspaces page in the Console."), HOW_FIX)
+                unavailable,
+                [L("此 Claude 密钥未绑定工作区，Claude 复核未启用。选择以下任一方法：",
+                   "This Claude API key isn’t tied to a workspace, so Claude review isn’t in use. Do one of these:"),
+                 L("• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「弹幕留意」。",
+                   "• In the Claude Console, create a key with a workspace selected (for example, Default), then "
+                   "enter it in Comment Review."),
+                 L("• 在「字幕 > 翻译引擎」中选择 Claude，填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 "
+                   "Workspaces 页面。",
+                   "• Choose Claude in Captions > Translation Engine and enter the workspace ID. It starts with "
+                   "wrkspc_ and is on the Workspaces page in the Console.")])
     if status == 404:
         return (L("Claude 里没有模型 {}（代码 404），", "Claude doesn’t have the model {} (code 404). ")
-                .format(model) + use_rules, "", None)
+                .format(model) + use_rules, unavailable,
+                [L("Claude 没有模型 {}（代码 404），Claude 复核未启用。",
+                   "Claude doesn’t have the model {} (code 404), so Claude review isn’t in use.").format(model)])
     if status != 200:
         return (L("没能确认 Claude 的密钥（代码 {}），", "Couldn’t check the Claude API key (code {}). ")
-                .format(status) + use_rules, "", None)
-    return (L("{} 复核可用（密钥已验证）", "{} review is available (key verified)").format(model), "", None)
+                .format(status) + use_rules, unavailable,
+                [L("无法验证 Claude 的密钥（代码 {}），Claude 复核未启用。",
+                   "Couldn’t verify the Claude API key (code {}), so Claude review isn’t in use.").format(status)])
+    return (L("{} 复核可用（密钥已验证）", "{} review is available (key verified)").format(model),
+            L("已开启 · Claude 复核", "On · Claude review"), [])
 
 
 # 一次完整安装的实测占用（见 docs/hardware.zh-CN.md「磁盘空间」）：
 #   运行环境 1.4 GB + 语音模型 large-v3 2.9 GB + 翻译模型 1.8B 1.1 GB ≈ 6 GB
 # 门槛按这个来，别让用户下到一半才发现放不下。
 INSTALL_NEED_GB = 6
+_DISK_USAGE = L("占用情况见「记录与系统 > 磁盘空间」。",
+                "To see what’s using space, go to Records and System > Storage.")
 
 
 async def check_disk():
@@ -1122,22 +1238,29 @@ async def check_disk():
         free = shutil.disk_usage(ROOT).free / 1024 ** 3
     except OSError:
         return _check(NAMES["disk"], WARN,
-                      L("无法读取磁盘剩余空间", "Couldn’t check available storage."))
+                      L("无法读取磁盘剩余空间", "Couldn’t check available storage."),
+                      state=L("无法读取", "Can’t read"))
     if free < 3:
         return _check(NAMES["disk"], FAIL,
                       L("只剩 {:.1f} GB，装全要约 {} GB。",
                         "Only {:.1f} GB available. A full install needs about {} GB.").format(
                           free, INSTALL_NEED_GB),
-                      L("腾点空间再重开。程序占了多少在「记录与系统 > 磁盘空间」里看。",
-                        "Free up some space, then reopen the app. Records and System > Storage shows what the "
-                        "app is using."))
+                      state=L("剩余 {:.1f} GB", "{:.1f} GB left").format(free),
+                      more=[L("完整安装约需 {} GB。", "A full install needs about {} GB.").format(INSTALL_NEED_GB),
+                            L("清理磁盘空间后，重新打开程序。", "Free up space, then reopen the app."),
+                            _DISK_USAGE])
     if free < INSTALL_NEED_GB:
         return _check(NAMES["disk"], WARN,
                       L("只剩 {:.1f} GB，装全要约 {} GB，模型可能下不全。",
                         "Only {:.1f} GB available. A full install needs about {} GB, so models may not finish "
                         "downloading.").format(free, INSTALL_NEED_GB),
-                      L("腾点空间。", "Free up some space."))
-    return _check(NAMES["disk"], OK, L("剩余 {:.0f} GB", "{:.0f} GB available").format(free))
+                      state=L("剩余 {:.1f} GB", "{:.1f} GB left").format(free),
+                      more=[L("完整安装约需 {} GB，模型可能无法下载完整。",
+                              "A full install needs about {} GB, so models may not finish downloading.").format(
+                                  INSTALL_NEED_GB),
+                            L("清理磁盘空间。", "Free up space."), _DISK_USAGE])
+    left = L("剩余 {:.0f} GB", "{:.0f} GB left").format(free)
+    return _check(NAMES["disk"], OK, left, state=left)
 
 
 async def run_all(args, detector=None, glossary=None, translator=None, asr_state=None, guard=None,
@@ -1171,9 +1294,12 @@ async def run_all(args, detector=None, glossary=None, translator=None, asr_state
                                  L("这一项没能检查完（{}）——它是好是坏都不知道",
                                    "This check didn’t finish ({}), so the app can’t tell "
                                    "whether this part works.").format(of(r)),
-                                 L("把这条信息反馈给开发者；这不影响其它功能",
-                                   "Send this message to the developer. Other features aren’t "
-                                   "affected.")))
+                                 state=L("检查失败", "Check failed"),
+                                 more=[L("检查未完成，无法确认此项是否可用。其他功能不受影响。",
+                                         "The check didn’t finish, so the app can’t tell whether this part works. "
+                                         "Other features aren’t affected."),
+                                       L("将以下信息反馈给开发者。", "Send the details below to the developer."),
+                                       _TECH_DETAILS.format(of(r) or type(r).__name__)]))
         else:
             checks.append(r)
     return checks

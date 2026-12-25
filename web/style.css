@@ -1660,29 +1660,9 @@ body:not(.home) .copyright.noting #app-version {
 
 /* ---------- 「记录与系统」：启动自检 ---------- */
 .sc-list { list-style: none; margin: 0; }
-.sc-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; font-size: var(--fs-footnote); line-height: 18px; }
-/* 状态用小圆点代替 ✅⚠️❌ 表情。通过＝实心圆点，提醒＝空心圆环——形状本身
-   就能分辨，不是只靠 warn 的橙色和 fail 的红色（两者亮度接近，色弱基本
-   分不清，见 engineer.md #3）。失败沿用实心圆点（红），detail 那一列
-   本来就已经加粗变红，颜色以外的区分已经够了 */
-.sc-item::before {
-  content: ""; flex: none; width: 6px; height: 6px; margin-top: 6px;
-  border-radius: 50%; background: var(--green);
-}
-.sc-item.warn::before { background: transparent; border: 1.5px solid var(--orange); }
-.sc-item.fail::before { background: var(--red); }
-.sc-item .sc-name { flex: none; min-width: 96px; color: var(--label-2); }
-/* 英文名更长（Speech Recognition 约 120px、Translation Engine 约 110px）：名字列放宽，
-   右边的说明才对得齐（spec §11 第 4 条） */
-html[lang="en"] .sc-item .sc-name { min-width: 128px; }
-.sc-item .sc-detail { flex: 1; color: var(--label); }
-.sc-item .sc-fix { display: block; color: var(--label); margin-top: 2px; white-space: pre-line; }   /* 「完全磁盘访问权限」那几步分行写，路径单独一行（I8） */
-.sc-item .sc-action { display: flex; width: max-content; max-width: 100%; margin-top: 6px; }   /* 「语音识别」一行的「下载」：单独一行，跟在说明后面 */
-.sc-item.fail .sc-detail { color: var(--fail); font-weight: 600; }
 .sc-line.fail .ln-value { color: var(--fail); font-weight: 600; }   /* 异常的行只有状态词变红，详情用正常字色 */
-.ln .sc-fix .sc-recheck, .sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「重新检查」，在那几步下面 */
-.ln .sc-fix .sc-fda, .sc-item .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
-.sc-item .sc-more { margin: -3px 0 -3px 6px; vertical-align: top; }   /* 「怎么开 / 怎么修」：接在主行后面，不把那一行撑高 */
+.ln .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「重新检查」，在那几步下面 */
+.ln .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
 
 /* 视觉隐藏但读屏可读：自检提醒/失败项在文字里补一句级别说明（app.js
    renderSelfcheck），色弱/读屏用户不用只靠圆点颜色猜级别 */

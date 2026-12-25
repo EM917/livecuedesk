@@ -576,7 +576,7 @@ def test_selfcheck_manual_commands_carry_the_constraints(monkeypatch):
     monkeypatch.setattr(sys, "executable", "/opt/py/bin/python3")
     for os_name, prefix in (("posix", '"/opt/py/bin/python3"'), ("nt", '& "/opt/py/bin/python3"')):
         monkeypatch.setattr(selfcheck.os, "name", os_name)
-        cmd = str(selfcheck._pip_command("mlx-whisper", upgrade=False))
+        cmd = str(selfcheck._pip_line("mlx-whisper", upgrade=False))
         assert prefix + ' -m pip install "mlx-whisper" -c "{}"'.format(REPO / "constraints.txt") in cmd
 
 
@@ -584,7 +584,7 @@ def test_selfcheck_manual_command_without_a_constraints_file(monkeypatch, tmp_pa
     from app import selfcheck
     monkeypatch.setattr(selfcheck, "ROOT", tmp_path)
     monkeypatch.setattr(selfcheck.os, "name", "posix")
-    assert " -c " not in str(selfcheck._pip_command("mlx-whisper", upgrade=False))
+    assert " -c " not in str(selfcheck._pip_line("mlx-whisper", upgrade=False))
 
 
 # ---- D14：最低 Python 3.10 --------------------------------------------------------------------
@@ -726,8 +726,8 @@ def test_the_terminal_example_matches_the_platform(platform):
 @pytest.mark.parametrize("platform", sorted(PLATFORMS))
 def test_the_upgrade_steps_never_ask_to_delete_the_venv(platform):
     """升级提示和自检里 3.9 那一行给同一段步骤：启动器不再认 3.9 建的 .venv、ensure_env 会重建，
-    所以不叫人删 .venv（selfcheck.python_switch_steps 那一段才要删，给 Rosetta 用）。自检那一格
-    不保留换行，inline 版把提醒接在同一段里，别的一字不差。"""
+    所以不叫人删 .venv（selfcheck.python_switch_steps 那一段才要删，给 Rosetta 用）。自检那一行
+    的详情（inline 版）分成编号的几行，要做的事、大小、命令例子和提醒一样不少。"""
     darwin, windows = PLATFORMS[platform]
     for inline in (False, True):
         steps = bootstrap.python_upgrade_steps(darwin, windows, inline=inline)
@@ -735,9 +735,20 @@ def test_the_upgrade_steps_never_ask_to_delete_the_venv(platform):
             assert ".venv" not in t and "删" not in t and "delete" not in t.lower()
     block = bootstrap.python_upgrade_steps(darwin, windows)
     inline = bootstrap.python_upgrade_steps(darwin, windows, inline=True)
-    assert "\n" not in str(inline) and "\n" not in i18n.text(inline, i18n.EN)
-    assert str(inline) == str(block).replace("\n", "")
-    assert i18n.text(inline, i18n.EN) == i18n.text(block, i18n.EN).replace("\n", " ")
+    example = "py -3.13 main.py" if windows else "python3.13 main.py"
+    zh = ["1. 从 python.org 安装新版本。",
+          "2. 重新打开程序，组件会自动重新安装（约 1.4 GB，需要联网）。从终端启动时，使用新的 Python 运行 main.py（例如 "
+          + example + "）。",
+          "3. 将新的 Python 加入「完全磁盘访问权限」，否则无法打开需要登录的直播间。点「开始翻译」后仍无法读取登录时，步骤见窗口"
+          "顶部的提示。"]
+    en = ["1. Install a newer version from python.org.",
+          "2. Reopen the app. It reinstalls its components (about 1.4 GB, needs an internet connection). If you use a "
+          "terminal, run main.py with the new Python (for example, " + example + ").",
+          "3. Add the new Python to Full Disk Access, or streams that need a sign-in won’t load. After you click Start, "
+          "if the app can’t read your sign-in, the notice at the top of the window has the steps."]
+    lines = 3 if darwin else 2
+    assert str(inline).split("\n") == zh[:lines]
+    assert i18n.text(inline, i18n.EN).split("\n") == en[:lines]
     assert str(bootstrap.python_too_old_text("3.9", darwin, windows)).endswith(str(block))
 
 

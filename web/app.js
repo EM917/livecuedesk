@@ -6021,8 +6021,8 @@
 
   if (asrHintBtn) asrHintBtn.addEventListener("click", startAsrFetch);
 
-  // 自检行的字段（app/selfcheck.py _check）：带 state 的画成标准的一行，详情一律收着；没有 state 的照旧画整句 detail，
-  // 详情只在带 more 或 fix_label 时收着。展开与否按行名记住：切回窗口会自动重查、整个列表重画
+  // 自检行的字段（app/selfcheck.py _check）：每行画成标准的一行，详情一律收着；没给 state 的，那个位置写 detail。
+  // 展开与否按行名记住：切回窗口会自动重查、整个列表重画
   var SC_TONE = { ok: "on", warn: "warn", fail: "fail" };
 
   // 详情块：more，没有就用 fix；「重新检查」在最后。都没有就是 null
@@ -6039,43 +6039,15 @@
   }
 
   function selfcheckMore(c, steps) {
-    return details.attach({ key: "sc:" + c.name, name: c.name, word: c.more_label || c.fix_label, body: steps, cls: "sc-more" });
+    return details.attach({ key: "sc:" + c.name, name: c.name, word: c.more_label, body: steps, cls: "sc-more" });
   }
 
   function selfcheckLine(c, steps, action) {
     return statusLine(document, {
       tag: "li", cls: "sc-line " + c.level, tone: c.dot === "off" ? "" : SC_TONE[c.level],
-      name: c.name, sr: SC_LEVEL_SR_TEXT[c.level], value: c.state, note: c.note,
+      name: c.name, sr: SC_LEVEL_SR_TEXT[c.level], value: c.state || c.detail, note: c.note,
       action: action, more: steps && selfcheckMore(c, steps), body: steps,
     });
-  }
-
-  function selfcheckOldRow(c, steps, action) {
-    var li = document.createElement("li");
-    li.className = "sc-item " + c.level;
-    var name = document.createElement("span");
-    name.className = "sc-name";
-    name.textContent = c.name;          // 状态由 .sc-item.<level>::before 的圆点/圆环表示
-    var detail = document.createElement("span");
-    detail.className = "sc-detail";
-    detail.textContent = c.detail;
-    // 提醒/失败：圆点的形状已经跟通过项不一样（实心 vs 空心），但色弱看不出
-    // 颜色差异时还是分不清「提醒」和「失败」——补一句读屏可读、视觉隐藏的
-    // 级别说明，不额外占版面（engineer.md #3）
-    if (SC_LEVEL_SR_TEXT[c.level]) {
-      var srLevel = document.createElement("span");
-      srLevel.className = "sr-only";
-      srLevel.textContent = SC_LEVEL_SR_TEXT[c.level];
-      name.appendChild(srLevel);
-    }
-    if (steps) {
-      if (c.more || c.fix_label) detail.appendChild(selfcheckMore(c, steps));
-      detail.appendChild(steps);
-    }
-    if (action) detail.appendChild(action);
-    li.appendChild(name);
-    li.appendChild(detail);
-    return li;
   }
 
   function renderSelfcheck(msg) {
@@ -6109,7 +6081,7 @@
         asrFetchMb = c.size_mb;
         if (!c.busy) action = asrFetchBtn = asrFetchButton();
       }
-      scList.appendChild(c.state ? selfcheckLine(c, steps, action) : selfcheckOldRow(c, steps, action));
+      scList.appendChild(selfcheckLine(c, steps, action));
     });
     lockCommandsIn(scList);
     renderAsrHint(asrRow);

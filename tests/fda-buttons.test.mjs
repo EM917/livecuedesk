@@ -206,5 +206,5 @@ for (const lang of ["zh", "en"]) {
 
 test("样式：持续提示里的按钮用这一条的字色加下划线，同「重新检查」；自检那一行里的按钮行内接在字后面", () => {
   assert.match(style, /\.incident \.incident-fda \{[^}]*color: inherit;[^}]*text-decoration: underline;/);
-  assert.match(style, /\.sc-item \.sc-fix \.sc-fda \{[^}]*margin-left:/);
+  assert.match(style, /\.ln \.sc-fix \.sc-fda \{[^}]*margin-left:/);
 });

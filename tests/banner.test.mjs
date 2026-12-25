@@ -499,7 +499,7 @@ test("样式：横幅和提示里的「详情」不把那一行撑高；路径�
   assert.match(style, /\.status-banner \.banner-path \{[^}]*margin: 6px 0; text-align: left/);
   assert.match(style, /\.update-zip-note \{[^}]*flex-basis: 100%/);
   // 「完全磁盘访问权限」那几步分了行：自检那一行和「没有读到登录」那条持续提示都照着换行显示
-  assert.match(style, /\.sc-item \.sc-fix \{[^}]*white-space: pre-line/);
+  assert.match(style, /\.dtl-body \{[^}]*white-space: pre-line/);
   assert.match(style, /\.incident > span \{ white-space: pre-line; \}/);
   // × 对着第一行：详情展开后不跟着跑到中间
   assert.match(style, /\.incident-close \{\s*position: absolute; right: 12px; top: 8px;/);

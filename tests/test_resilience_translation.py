@@ -1380,7 +1380,7 @@ def test_deepl_glossary_warning_no_longer_guesses_a_cause(monkeypatch):
     c = run(selfcheck._check_deepl(
         SimpleNamespace(translator="deepl", target="zh-CN", source="es"), tr))
     assert c["level"] == "warn"
-    plain(c["detail"] + c["fix"])
+    plain(c["detail"] + c["state"] + c["more"])
 
 
 # ---------------------------------------------------------------------------

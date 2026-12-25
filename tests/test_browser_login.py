@@ -440,7 +440,7 @@ def _assert_plain_english(text, where):
     ({"chrome": "cannot_decrypt", "edge": "cannot_decrypt"},
      ["access to “Chrome Safe Storage”, “Microsoft Edge Safe Storage”"]),
     ({"chrome": "error:RuntimeError"},
-     ["Chrome: error while reading (RuntimeError)", "If this keeps happening, report it to the developer."]),
+     ["Chrome: error while reading (RuntimeError)", "If this continues, report it to the developer."]),
     # 能读、看不出登没登录：没有对应的步骤，只有观察那一行
     ({"chrome": "readable"},
      ["\nBrowser sign-ins: Chrome: couldn’t tell whether you’re signed in to TikTok\n"]),
@@ -579,7 +579,7 @@ def _selfcheck_env(monkeypatch, tmp_path, browsers=("chrome", "safari")):
 
 
 def _row_text(row):
-    return row["detail"] + row["fix"]
+    return row["detail"] + row["state"] + row.get("more", "")
 
 
 def _assert_plain(row, decrypting_calls):
@@ -608,11 +608,12 @@ def test_selfcheck_row_when_the_system_refuses(monkeypatch, tmp_path):
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
     # 权限范围、编号的三步、路径各占一行，最后是「移除再重复第 2 步」（专家审查 I8、S2；2026-10-29 缩成三步）；
-    # 自检那一行按换行显示（.sc-fix pre-line），收在「授权」后面。macOS 上第 2 步按它旁边的按钮写
+    # 自检那一行按换行显示（.dtl-body pre-line），收在「授权」后面。macOS 上第 2 步按它旁边的按钮写
     # （「在访达中显示」），fda 记着按钮跟在哪两行后面
     assert row["detail"] == "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。"
-    assert row["fix_label"] == "授权"
-    assert row["fix"] == (
+    assert (row["state"], row["more_label"]) == ("未授权", "授权")
+    assert row["more"] == (
+        "Chrome：未获授权；Safari：未获授权\n仅影响需要登录才能观看的直播间。\n"
         "此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。\n"
         "1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。\n"
         "2. 点「在访达中显示」，将选中的 Python 文件拖入列表，并打开开关（每个文件重复一次）。\n"
@@ -634,8 +635,9 @@ def test_selfcheck_row_when_readable_but_not_logged_in(monkeypatch, tmp_path):
     assert row["level"] == "warn"
     assert "Chrome：没看到 TikTok 登录" in row["detail"]
     assert "Safari：没有 TikTok 的数据" in row["detail"]
-    assert row["fix"] == "在 Safari 或 Chrome 中登录 TikTok 后重试。"
-    assert "fix_label" not in row
+    assert row["state"] == "未找到登录" and "more_label" not in row
+    assert row["more"].split("\n") == [
+        "Chrome：未找到 TikTok 登录；Safari：没有 TikTok 数据", "仅影响需要登录才能观看的直播间。", "在 Safari 或 Chrome 中登录 TikTok。"]
     _assert_plain(row, calls)
 
 
@@ -646,6 +648,7 @@ def test_selfcheck_row_is_ok_when_one_browser_shows_a_login(monkeypatch, tmp_pat
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "ok"
     assert row["detail"] == "Chrome：系统没给权限；Safari：读到了 TikTok 登录"
+    assert row["state"] == "Safari" and "more" not in row          # 只列读到登录的浏览器
     _assert_plain(row, calls)
 
 
@@ -683,11 +686,12 @@ def test_selfcheck_row_warns_when_the_first_step_cannot_read_safari(monkeypatch,
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
     assert row["detail"] == "读不到 Safari，系统没给权限。Chrome 里的登录读到了。只有要登录才能看的直播间用得到。"
-    assert row["fix_label"] == "授权"
+    assert (row["state"], row["more_label"]) == ("未授权", "授权")
     # 能照做的只有授权那几步：Chrome 已经读到登录，「在 Chrome（或 Safari）里登录」不相干。
     # 这里是 macOS（browser_login_state 传 buttons=bl.fda_buttons_here()），那几步按按钮写、带 fda（#165）
-    assert row["fix"] == bl.fda_steps(buttons=True)
-    assert bl.LOGIN_STEPS not in row["fix"]
+    assert row["more"] == ("Chrome：已找到 TikTok 登录；Safari：未获授权\n仅影响需要登录才能观看的直播间。\n"
+                           + bl.fda_steps(buttons=True))
+    assert "在 Safari 或 Chrome 中登录" not in row["more"]
     assert row["recheck"] is True
     assert row["fda"] == bl.fda_button_lines()
     assert selfcheck.summarize([row]) == {"total": 1, "fail": 0, "warn": 1, "ok": 0}
@@ -695,7 +699,9 @@ def test_selfcheck_row_warns_when_the_first_step_cannot_read_safari(monkeypatch,
     en = i18n.render(row, i18n.EN)
     assert en["detail"] == ("Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. "
                             "Only streams that need a sign-in use this.")
-    assert en["fix_label"] == "Allow"
+    assert (en["state"], en["more_label"]) == ("No access", "Allow")
+    assert en["more"].startswith("Chrome: TikTok sign-in found; Safari: no access\n"
+                                 "This only affects streams that need a sign-in.\nThis access applies to Python")
     for pattern, arm in ((EN_LABELS, en["detail"]), (EN_CAUSAL, en["detail"]), (ZH_CAUSAL, row["detail"])):
         assert not pattern.search(arm), (pattern.search(arm).group(), arm)
 
@@ -705,7 +711,7 @@ def test_the_steps_skip_the_sign_in_line_when_another_browser_has_one():
     登录」是给一个登录都没读到的时候的。"""
     row = selfcheck._browser_login_row({"safari": bl.BLOCKED, "chrome": bl.OK, "firefox": bl.NOT_LOGGED_IN})
     assert row["level"] == "warn" and row["recheck"] is True
-    assert row["fix"] == bl.fda_steps()
+    assert row["more"].endswith("\n仅影响需要登录才能观看的直播间。\n" + bl.fda_steps())
     # 只说被拒的那个和读到了登录的那个
     assert row["detail"] == "读不到 safari，系统没给权限。chrome 里的登录读到了。只有要登录才能看的直播间用得到。".replace(
         "safari", bl.label("safari")).replace("chrome", bl.label("chrome"))
@@ -772,7 +778,9 @@ def test_selfcheck_row_without_browser_data(monkeypatch, tmp_path):
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
     assert "Chrome：没找到它的数据；Safari：没找到它的数据" in row["detail"]
-    assert row["fix"] == bl.LOGIN_STEPS
+    assert row["state"] == "未找到登录"
+    assert row["more"] == ("Chrome：未找到浏览器数据；Safari：未找到浏览器数据\n仅影响需要登录才能观看的直播间。\n"
+                           "在 Safari 或 Chrome 中登录 TikTok。")
     _assert_plain(row, calls)
 
 
@@ -790,7 +798,8 @@ def test_selfcheck_unparseable_safari_file_is_only_readable(monkeypatch, tmp_pat
     row = run(selfcheck.check_browser_login())
     assert row["level"] == "warn"
     assert "Safari：看不出有没有登录 TikTok" in row["detail"]
-    assert row["fix"] == "去 Safari 看一下有没有登录 TikTok。"
+    assert row["state"] == "无法确认"
+    assert row["more"] == ("Safari：无法确认是否已登录 TikTok\n仅影响需要登录才能观看的直播间。\n打开 Safari，确认已登录 TikTok。")
     _assert_plain(row, calls)
 
 
@@ -1108,8 +1117,8 @@ def test_blocked_message_and_selfcheck_row_use_the_runtime_paths(monkeypatch, tm
     assert "「/opt/x/bin/python3.12」" in message and "TikTok Live Translator" not in message
     assert "LiveCueDesk" not in str(message).replace(str(bl.quit_step()), "")
     row = selfcheck._browser_login_row({"chrome": "blocked_by_system"})
-    assert "「/opt/x/bin/python3.12」" in row["fix"] and "TikTok Live Translator" not in row["fix"]
-    assert "LiveCueDesk" not in str(row["fix"]).replace(str(bl.quit_step()), "")
+    assert "「/opt/x/bin/python3.12」" in row["more"] and "TikTok Live Translator" not in row["more"]
+    assert "LiveCueDesk" not in str(row["more"]).replace(str(bl.quit_step()), "")
 
 
 # ---- 专家审查 I8、S2、U10：步骤分行、路径单独一行、删掉再加、权限范围、4003110 那句单独在第一行 ----
@@ -1232,8 +1241,8 @@ _FLV = {"zh": "想现在就看：", "en": "To watch now,"}
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_each_step_after_the_permission_steps_starts_a_line(monkeypatch, login, after_steps, lang):
     """展开后的 4003110 横幅：授权那几步各占一行；「在 Chrome 中登录」「钥匙串」和 pipeline 接在最后的「想现在就看」
-    各自另起一行，不接在授权那几步后面（接在后面读起来像是在接着讲权限）。自检那一行（steps_text 默认）照旧，
-    见 steps_text 的说明。"""
+    各自另起一行，不接在授权那几步后面（接在后面读起来像是在接着讲权限）。自检那一行每一步都另起一行
+    （selfcheck._browser_login_row）；steps_text 默认接成一段。"""
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: list(_SPACED))
     last = _ZH_REMOVE if lang == "zh" else _EN_REMOVE
     lines = [line.strip() for line in i18n.render(browser_only_message(3, login), lang).split("\n")]

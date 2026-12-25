@@ -578,7 +578,8 @@ def test_unwritable_logs_is_a_selfcheck_failure_with_a_fix(monkeypatch, tmp_path
     monkeypatch.setattr(audit_mod, "LOG_DIR", blocker / "logs")
     c = asyncio.run(selfcheck.check_audit())
     assert c["level"] == selfcheck.FAIL
-    assert "写不进去" in c["detail"] and "有没有漏报事后查不了" in c["detail"] and c["fix"]
+    assert "写不进去" in c["detail"] and "有没有漏报事后查不了" in c["detail"]
+    assert c["state"] == "无法写入" and "sudo chown" in c["more"]
 
 
 def test_audit_fix_lines():

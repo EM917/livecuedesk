@@ -74,10 +74,11 @@ def test_three_or_more_failures_put_the_count_first_and_the_names_in_the_details
 
 @pytest.mark.i18n_fixture
 def test_a_row_with_its_own_steps_is_not_repeated_in_the_banner():
-    """那一行自己有展开步骤（带按钮字）的，只接那一行的说明，步骤到那一行去看；另给了 more、没有按钮字的，用 more。"""
-    row = selfcheck._check("审计日志", "fail", "写不进去", "1. 第一步\n2. 第二步", fix_label="怎么修")
+    """那一行自己有展开步骤（带按钮字）的，只接那一行详情的第一行，步骤到那一行去看；没有按钮字的，整段 more 都接。"""
+    row = selfcheck._check("审计日志", "fail", "写不进去", state="无法写入",
+                           more=["部分记录将丢失。", "1. 第一步", "2. 第二步"], more_label="授权")
     assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
-        "审计日志不可用", "写不进去", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+        "审计日志不可用", "部分记录将丢失。", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
     row = selfcheck._check("审计日志", "fail", "写不进去", "旧办法", state="无法写入", more=["部分记录将丢失。", "检查磁盘。"])
     assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
         "审计日志不可用", "部分记录将丢失。", "检查磁盘。", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]

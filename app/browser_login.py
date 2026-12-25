@@ -608,24 +608,29 @@ def observed_text(login, ui=False):
                              for b, c in (login or {}).items())
 
 
-def steps_text(login, lines=False, buttons=False):
-    """和这些观察对应的、能照做的步骤（可能不止一步）。buttons 原样交给 fda_steps（自检那一行在 macOS 上画按钮时为真）。
-
-    lines=True（解析失败那段话 browser_only_advice、自检那一行）：有哪一步分了行（「完全磁盘访问权限」、解密那几步）时
-    每一步另起一行，不接在别的步骤后面（审查第 1 轮）。"""
+def steps_list(login, buttons=False, sign_in=LOGIN_STEPS):
+    """和这些观察对应的、能照做的步骤，一项一件事（可能不止一项，一项里可能分了行）。buttons 原样交给 fda_steps
+    （自检那一行在 macOS 上画按钮时为真）；sign_in 是「去登录」那一步的说法（自检那一行没有「重试」可点）。"""
     login = login or {}
     codes = set(login.values())
     steps = []
     if BLOCKED in codes:
         steps.append(fda_steps(buttons=buttons))
     if codes & {NOT_LOGGED_IN, NO_TIKTOK, NO_DATA}:
-        steps.append(LOGIN_STEPS)
+        steps.append(sign_in)
     if CANNOT_DECRYPT in codes:
         steps.append(decrypt_steps([b for b, c in login.items() if c == CANNOT_DECRYPT]))
     if KEYCHAIN_WAIT in codes:
         steps.append(KEYCHAIN_STEPS)
     if not steps and any(str(c).startswith("error:") for c in codes):
-        steps.append(L("一直这样就反馈给开发者。", "If this keeps happening, report it to the developer."))
+        steps.append(L("问题持续时，将此情况反馈给开发者。", "If this continues, report it to the developer."))
+    return steps
+
+
+def steps_text(login, lines=False):
+    """steps_list 接成一段。lines=True（解析失败那段话 browser_only_advice）：有哪一步分了行（「完全磁盘访问权限」、
+    解密那几步）时每一步另起一行，不接在别的步骤后面（审查第 1 轮）。"""
+    steps = steps_list(login)
     if lines and any("\n" in step for step in steps):
         return L("\n", "\n").join(steps)
     return L("", " ").join(steps)            # 中文句子直接相连，英文句子之间要空格

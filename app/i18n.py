@@ -480,7 +480,7 @@ def accept_lang(header):
 # 每种发往桌面界面的消息里，哪些字段是界面散文（会原样显示给中控的句子）。
 # 路径写法："a.b" 进字典，"a[]" 逐个列表元素，"*" 字典里的每个值。
 # 新加一种消息类型要登记在这里或 DATA_ONLY：没登记的类型，运行时网记一条违例。
-_CHECKS = ("checks[].name", "checks[].detail", "checks[].fix", "checks[].fix_label",
+_CHECKS = ("checks[].name", "checks[].detail", "checks[].fix",
            "checks[].state", "checks[].note", "checks[].more", "checks[].more_label")
 _ENGINE = ("active_label", "note")
 _DISK = ("items[].label", "items[].note")        # hf / ollama 的 label 是模型名：ASCII，不会误报

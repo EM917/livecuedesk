@@ -248,27 +248,33 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     assert watchlist.startswith("1 entry active. “re:perdí \\d+ kilos” (line 2) never matches: "
                                 "Change “í” to [ií]"), watchlist
     assert "“¡¿!” (line 4) isn’t active" in watchlist, watchlist
-    assert shown["login-none"]["fix"] == "Sign in to TikTok in Safari or Chrome, then try again."
+    terms = shown["watchlist"]["more"].split("\n")
+    assert shown["watchlist"]["state"] == "1 term · Needs checking" and len(terms) == 4, terms
+    assert terms[-1] == "Edit banned_terms.txt, then click Stop, then click Start.", terms
+    assert shown["login-none"]["state"] == "No browser found"
+    assert shown["login-none"]["more"] == ("This only affects streams that need a sign-in.\n"
+                                           "Sign in to TikTok in Safari or Chrome.")
     blocked = shown["login-blocked"]
     assert blocked["detail"] == ("Can’t read Chrome. macOS hasn’t given the app access. Safari: no TikTok sign-in "
                                  "found. Only streams that need a sign-in use this."), blocked
-    assert blocked["fix_label"] == "Allow"
-    assert blocked["fix"].startswith("This access applies to Python, so other scripts it runs can also read "
+    assert (blocked["state"], blocked["more_label"]) == ("No access", "Allow")
+    assert blocked["more"].startswith("Chrome: no access; Safari: no TikTok sign-in found\n"
+                                     "This only affects streams that need a sign-in.\nThis access applies to Python, so other scripts it runs can also read "
                                      "protected data. Turn it off when no longer needed.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & "
                                      "Security > Full Disk Access.\n")
-    assert "“{}”".format(FDA_PATH) in blocked["fix"]
-    assert blocked["fix"].endswith("\nSign in to TikTok in Safari or Chrome, then try again.")
-    assert shown["login-ok"]["detail"] == "Chrome: found a TikTok sign-in"
+    assert "“{}”".format(FDA_PATH) in blocked["more"]
+    assert blocked["more"].endswith("\nSign in to TikTok in Safari or Chrome.")
+    assert shown["login-ok"]["detail"] == "Chrome: found a TikTok sign-in" and shown["login-ok"]["state"] == "Chrome"
     refused = shown["login-first-refused"]
     assert refused["level"] == "warn" and refused["recheck"] is True
     assert refused["detail"] == ("Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. "
                                  "Only streams that need a sign-in use this.")
-    assert "“{}”".format(FDA_PATH) in refused["fix"] and "Sign in to TikTok" not in refused["fix"]
+    assert "“{}”".format(FDA_PATH) in refused["more"] and "Sign in to TikTok" not in refused["more"]
     for platform, step in (("darwin", "1. Download Ollama from ollama.com"),
                            ("win32", "1. Download and install Ollama from ollama.com"),
                            ("linux", "1. Install Ollama by following the instructions on ollama.com")):
         google = shown["google-" + platform]
-        assert google["state"] == "Google (free)" and "fix_label" not in google, google
+        assert google["state"] == "Google (free)" and "more_label" not in google, google
         more = google["more"].split("\n")
         assert more[0] == "Captions are sent to Google.", google
         assert more[2] == "To translate on this computer:" and more[3].startswith(step), google

@@ -28,6 +28,7 @@ import pytest
 
 from app import audit as audit_mod
 from app import comment_source as cs_mod
+from app import i18n
 from app import pipeline as pipeline_mod
 from app import selfcheck
 from app import updater as updater_mod
@@ -1246,25 +1247,48 @@ def test_selfcheck_comments_row(monkeypatch, version, level, needle):
     c = run(selfcheck.check_comments(_args()))
     assert c["name"] == "观众弹幕" and c["level"] == level and needle in c["detail"]
     for word in BANNED_LABELS:
-        assert word not in c["detail"] + c["fix"]
+        assert word not in c["detail"] + c["state"] + c.get("more", "")
 
 
 def test_selfcheck_pip_command_is_valid_for_each_shell(monkeypatch):
     """复查确认：Windows 默认终端是 PowerShell，带引号路径开头的一行会报语法错误，必须加 &。"""
     monkeypatch.setattr(selfcheck.os, "name", "nt")
-    win = selfcheck._pip_command("TikTokLive>=7.0.1,<8")
-    assert "PowerShell" in win and "& \"" in win and "pip install -U" in win
+    win = selfcheck._pip_line("TikTokLive>=7.0.1,<8")
+    assert win.startswith("& \"") and "pip install -U" in win
     monkeypatch.setattr(selfcheck.os, "name", "posix")
-    posix = selfcheck._pip_command("TikTokLive>=7.0.1,<8", upgrade=False)
+    posix = selfcheck._pip_line("TikTokLive>=7.0.1,<8", upgrade=False)
     assert "& " not in posix and "pip install \"TikTokLive" in posix
+
+
+@pytest.mark.parametrize("os_name, zh, en", [("posix", "在「终端」中运行", "in Terminal."), ("nt", "在 PowerShell 中运行", "in PowerShell.")])
+@pytest.mark.parametrize("version", [None, "7.0.0"])
+def test_selfcheck_comments_row_names_the_shell_before_the_command(monkeypatch, os_name, zh, en, version):
+    """命令单独一行、在最后，前一行说在哪个终端里运行。"""
+    monkeypatch.setattr(sys, "version_info", (3, 13, 0))
+    monkeypatch.setattr(updater_mod, "tiktoklive_version", lambda: version)
+
+    async def direct(fn, *args):
+        return fn(*args)
+
+    monkeypatch.setattr(selfcheck, "_to_thread", direct)
+    coro = selfcheck.check_comments(_args())
+    with monkeypatch.context() as mp:                # 只在这一步里改，不开事件循环
+        mp.setattr(selfcheck.os, "name", os_name)
+        try:
+            coro.send(None)
+        except StopIteration as done:
+            c = done.value
+    more = c["more"].split("\n")
+    assert zh in more[-2] and i18n.text(c["more"], i18n.EN).split("\n")[-2].endswith(en)
+    assert more[-1].startswith("& \"" if os_name == "nt" else "\"") and updater_mod.TIKTOKLIVE_SPEC in more[-1]
 
 
 def test_selfcheck_not_installed_row_states_the_real_rule(monkeypatch):
     monkeypatch.setattr(sys, "version_info", (3, 13, 0))
     monkeypatch.setattr(updater_mod, "tiktoklive_version", lambda: None)
     c = run(selfcheck.check_comments(_args()))
-    assert "自动安装" not in c["detail"] + c["fix"]
-    assert "程序启动和开播时会自动试着装，一小时最多一次。" in c["fix"] and updater_mod.TIKTOKLIVE_SPEC in c["fix"]
+    assert "自动安装" not in c["detail"] + c["state"] + c.get("more", "")
+    assert "程序启动和开始监听时自动尝试安装，每小时最多一次。" in c["more"] and updater_mod.TIKTOKLIVE_SPEC in c["more"]
 
 
 def test_run_selfcheck_records_the_component_version(monkeypatch):
@@ -1340,9 +1364,9 @@ def test_selfcheck_outdated_row_states_facts_not_an_upgrade_in_progress(monkeypa
     monkeypatch.setattr(sys, "version_info", (3, 13, 0))
     monkeypatch.setattr(updater_mod, "tiktoklive_version", lambda: "7.0.0")
     c = run(selfcheck.check_comments(_args()))
-    assert "正在" not in c["detail"]
-    assert "程序启动时会自动试着升级，一小时最多一次。" in c["fix"] and "pip install -U" in c["fix"]
-    assert updater_mod.TIKTOKLIVE_SPEC in c["fix"]
+    assert "正在" not in c["detail"] + c["state"] + c["more"]
+    assert "程序启动时自动尝试更新，每小时最多一次。" in c["more"] and "pip install -U" in c["more"]
+    assert updater_mod.TIKTOKLIVE_SPEC in c["more"]
 
 
 def test_selfcheck_comments_on_python_39_says_unavailable(monkeypatch):

@@ -768,10 +768,23 @@ def python_upgrade_steps(darwin=None, windows=None, inline=False):
     一句，例子按平台写：Windows 上 python.org 的安装程序装的是 py 启动器，没有 python3.13 这个命令。
     macOS 的「完全磁盘访问权限」按解释器文件登记（browser_login.fda_targets）：换了 Python，新的
     那个不在列表里，要登录才给流地址的直播间就拿不到流——和 selfcheck.python_switch_steps 同一个提醒。
-    inline：自检那一格不保留换行，那句提醒接在同一段里；对话框里另起一行。"""
+    inline：自检「观众弹幕」那一行的详情用的说法，分成编号的几行；对话框里是下面那两段。"""
     darwin = sys.platform == "darwin" if darwin is None else darwin
     windows = sys.platform == "win32" if windows is None else windows
     example = "py -3.13 main.py" if windows else "python3.13 main.py"  # i18n: data（命令行）
+    if inline:
+        lines = [L("1. 从 python.org 安装新版本。", "1. Install a newer version from python.org."),
+                 L("2. 重新打开程序，组件会自动重新安装（约 1.4 GB，需要联网）。从终端启动时，使用新的 Python 运行 "
+                   "main.py（例如 {}）。",
+                   "2. Reopen the app. It reinstalls its components (about 1.4 GB, needs an internet connection). "
+                   "If you use a terminal, run main.py with the new Python (for example, {}).").format(example)]
+        if darwin:
+            lines.append(L("3. 将新的 Python 加入「完全磁盘访问权限」，否则无法打开需要登录的直播间。点「开始翻译」后"
+                           "仍无法读取登录时，步骤见窗口顶部的提示。",
+                           "3. Add the new Python to Full Disk Access, or streams that need a sign-in won’t load. "
+                           "After you click Start, if the app can’t read your sign-in, the notice at the top of "
+                           "the window has the steps."))
+        return L("\n", "\n").join(lines)
     steps = L("到 python.org 装好新版，再打开程序，组件会重装（约 1.4 GB，要联网）。从终端运行的，"
               "改用新的 Python 跑 main.py（例如 {}）。",
               "Install a newer version from python.org, then open the app again. It reinstalls its "
@@ -786,8 +799,6 @@ def python_upgrade_steps(darwin=None, windows=None, inline=False):
             "Also add the new Python to Full Disk Access, or live streams that need a TikTok sign-in "
             "won’t load. After you click Start, if the app can’t read your sign-in, the notice at "
             "the top of the window has the steps.")
-    if inline:
-        return L("{}{}", "{} {}").format(steps, fda)
     return steps + "\n" + fda
 
 

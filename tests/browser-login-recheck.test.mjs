@@ -29,12 +29,12 @@ const TEXT = {
     signIn: "Safari 中未找到 TikTok 登录\n在 Safari 中登录 TikTok 后重试。\n需要登录的直播间可能无法连接，其他直播间不受影响。",
     again: "重新检查", more: "授权", label: "授权",
     row: { name: "浏览器登录", level: "warn", detail: "Chrome、Safari 都读不到，系统没给权限。只有要登录才能看的直播间用得到。",
-           fix: "1. …\n2. …", recheck: true, fix_label: "授权" },
+           fix: "", more: "1. …\n2. …", recheck: true, more_label: "授权" },
     okRow: { name: "浏览器登录", level: "ok", detail: "Safari：读到了 TikTok 登录", fix: "" },
     // 照 app/selfcheck.py _browser_login_row 的样子抄：登录优先那一步要读的 Safari 被拒，Chrome 读到了登录
     refusedRow: { name: "浏览器登录", level: "warn",
                   detail: "读不到 Safari，系统没给权限。Chrome 里的登录读到了。只有要登录才能看的直播间用得到。",
-                  fix: "1. …\n2. …", recheck: true, fix_label: "授权" },
+                  fix: "", more: "1. …\n2. …", recheck: true, more_label: "授权" },
     others: [{ name: "语音识别", level: "ok", detail: "large-v3-turbo", fix: "" },
              { name: "审计日志", level: "ok", detail: "能正常写入", fix: "" }],
     oneWarning: "1 项提醒",
@@ -48,11 +48,11 @@ const TEXT = {
     signIn: "No TikTok sign-in found in Safari\nSign in to TikTok in Safari, then try again.\nStreams that need a sign-in may not connect. Other streams work as usual.",
     again: "Check Again", more: "Allow", label: "Allow",
     row: { name: "Browser Login", level: "warn", detail: "Can’t read Chrome, Safari. macOS hasn’t given the app access. Only streams that need a sign-in use this.",
-           fix: "1. …\n2. …", recheck: true, fix_label: "Allow" },
+           fix: "", more: "1. …\n2. …", recheck: true, more_label: "Allow" },
     okRow: { name: "Browser Login", level: "ok", detail: "Safari: found a TikTok sign-in", fix: "" },
     refusedRow: { name: "Browser Login", level: "warn",
                   detail: "Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. Only streams that need a sign-in use this.",
-                  fix: "1. …\n2. …", recheck: true, fix_label: "Allow" },
+                  fix: "", more: "1. …\n2. …", recheck: true, more_label: "Allow" },
     others: [{ name: "Speech Recognition", level: "ok", detail: "large-v3-turbo", fix: "" },
              { name: "Audit Log", level: "ok", detail: "Can write to the log", fix: "" }],
     oneWarning: "1 warning",
@@ -154,7 +154,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(li.cls.includes("warn"));
     const fix = button(li, "sc-fix");
     assert.ok(fix, "带那几步");
-    assert.ok(fix.textContent.startsWith(W.refusedRow.fix), fix.textContent);
+    assert.ok(fix.textContent.startsWith(W.refusedRow.more), fix.textContent);
     const again = button(fix, "sc-recheck");
     assert.ok(again, "那几步下面有「重新检查」");
     assert.equal(again.textContent, W.again);
@@ -168,7 +168,7 @@ for (const lang of ["zh", "en"]) {
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  test(lang + "：自检行带 fix_label 时步骤默认收着，点按钮才出来；整个列表重画后照旧展开着（按行名记）", () => {
+  test(lang + "：自检行带 more_label 时步骤默认收着，点按钮才出来；整个列表重画后照旧展开着（按行名记）", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
     selfcheck(page, [W.row, W.others[0]]);
@@ -189,10 +189,10 @@ for (const lang of ["zh", "en"]) {
     assert.equal(shown(button(again, "sc-fix")), false);
     selfcheck(page, [W.row]);
     assert.equal(shown(button(row(), "sc-fix")), false, "收起也记住");
-    // 不带 fix_label 的行照旧直接露着，没有这颗按钮
-    selfcheck(page, [{ name: W.others[0].name, level: "warn", detail: "x", fix: "y" }]);
-    assert.equal(button(row(), "sc-more"), null);
-    assert.equal(shown(button(row(), "sc-fix")), true);
+    // 不带 more_label 的行也收着，按钮只有箭头
+    selfcheck(page, [{ name: W.others[0].name, level: "warn", detail: "x", more: "y" }]);
+    assert.equal(button(row(), "sc-more").textContent, "");
+    assert.equal(shown(button(row(), "sc-fix")), false);
   });
 
   test(lang + "：页面上有这颗按钮时，离开窗口再回来自动发一次（带 auto），两次之间至少隔 5 秒", () => {
@@ -257,5 +257,5 @@ for (const lang of ["zh", "en"]) {
 
 test("样式：持续提示里的「重新检查」用这一条的字色加下划线（橙底、红底上的蓝字对比不够）", () => {
   assert.match(style, /\.incident \.incident-recheck \{[^}]*color: inherit;[^}]*text-decoration: underline;/);
-  assert.match(style, /\.sc-item \.sc-fix \.sc-recheck \{[^}]*display: block;/);
+  assert.match(style, /\.ln \.sc-fix \.sc-recheck \{[^}]*display: block;/);
 });

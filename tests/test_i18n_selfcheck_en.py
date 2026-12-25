@@ -10,7 +10,7 @@
 
 只断言本模块自己的句子（spec §12.1 G7「每个 M 只断言自己拥有的句子」）。别的模块拼进来的文字——
 bootstrap.mlx_giveup_note、localmodel.install_hint、ffmpeg_bin.ffmpeg_source、browser_login 的
-LOGIN_STEPS / observed_text / steps_text、detector 的 load_warnings——这里都换成 ASCII 替身：
+LOGIN_STEPS / observed_text / steps_list、detector 的 load_warnings——这里都换成 ASCII 替身：
 它们的英文归各自的迁移提交，跨模块组合留给收紧闸的提交（Z0）。
 """
 import re
@@ -247,8 +247,8 @@ def _audit(mp, tmp_path):
     mp.setattr(audit, "LOG_DIR", Unwritable())
     rows.append(run(selfcheck.check_audit()))
     for windows in (False, True):                   # 两个平台的修法各一句
-        rows.append(selfcheck._check(selfcheck.NAMES["audit"], selfcheck.FAIL, "-",
-                                     selfcheck._audit_fix(windows)))
+        rows.append(selfcheck._check(selfcheck.NAMES["audit"], selfcheck.FAIL, "-", state="-",
+                                     more=[selfcheck._audit_fix(windows)]))
     return rows
 
 
@@ -266,8 +266,8 @@ def _resolver(mp, tmp_path):
 def _browser_login(mp, tmp_path):
     from app import browser_login as bl
     mp.setattr(bl, "LOGIN_STEPS", "Sign in to TikTok in Chrome, then try again.")
-    mp.setattr(bl, "observed_text", lambda observed: OBSERVED)
-    mp.setattr(bl, "steps_text", lambda observed, **_kw: "Sign in to TikTok in Chrome.")
+    mp.setattr(bl, "observed_text", lambda observed, ui=False: OBSERVED)
+    mp.setattr(bl, "steps_list", lambda observed, **_kw: ["Sign in to TikTok in Chrome."])
     rows = [selfcheck._browser_login_row({}),
             selfcheck._browser_login_row({"Chrome": bl.NOT_READ}),
             selfcheck._browser_login_row({"Chrome": bl.OK, "Safari": bl.BLOCKED}),
@@ -314,8 +314,8 @@ def _comments(mp, tmp_path):
     for os_name in ("posix", "nt"):                 # 手动安装命令：终端 / PowerShell 各一句
         with mp.context() as other_os:              # 只包住这个纯字符串函数，别的都不在改过的 os.name 下跑
             other_os.setattr(selfcheck.os, "name", os_name)
-            fix = selfcheck._pip_command("TikTokLive", upgrade=os_name == "nt")
-        rows.append(selfcheck._check(selfcheck.NAMES["comments"], selfcheck.WARN, "-", fix))
+            command = selfcheck._pip_line("TikTokLive", upgrade=os_name == "nt")
+        rows.append(selfcheck._check(selfcheck.NAMES["comments"], selfcheck.WARN, "-", state="-", more=[command]))
     return rows
 
 
@@ -384,17 +384,13 @@ def test_every_selfcheck_row_reads_as_english(scenario, monkeypatch, tmp_path):
         #   不是文字，英文界面上不用换。fda：同一行在 macOS 上多出来的 {按钮: 那一行}，只跟着 recheck 出现，
         #   那几行是文字，也得是英文
         # - action / size_mb / busy：「语音识别」一行模型还没下全时多带「下载」那一下（app/selfcheck.py _check）
-        # - fix_label：办法收在按钮后面的行多带按钮上的字，也得是英文
-        if "fix_label" in row:
-            assert en["fix_label"] in ("How to Fix", "Allow"), \
-                (scenario, en["fix_label"])
         # - state / note / more / more_label：标准的一行显示用的字（web/detail.js statusLine），给了的都得是英文；
         #   dot 是圆点颜色，不是文字
         for key in ("state", "note", "more", "more_label"):
             if key in row:
                 assert en[key] and not CJK.search(en[key]) and not UNFILLED.search(en[key]), (scenario, key, en[key])
         assert en.get("dot") in (None, "off"), (scenario, en["dot"])
-        extra = set(en) - {"name", "level", "detail", "fix", "fix_label", "state", "note", "more", "more_label", "dot"}
+        extra = set(en) - {"name", "level", "detail", "fix", "state", "note", "more", "more_label", "dot"}
         assert extra in (set(), {"recheck"}, {"recheck", "fda"}, {"action", "size_mb", "busy"}) \
             and en["level"] == row["level"]
         if "recheck" in extra:
@@ -419,19 +415,18 @@ def _one(scenario, monkeypatch, tmp_path, pick):
 
 
 def _pip(monkeypatch, spec, upgrade):
-    """这台机器上 _pip_command 给的那句（Windows 跑器上是 PowerShell 那句）。"""
+    """这台机器上 _pip_line 给的那一行（Windows 跑器上前面带 &）。"""
     with monkeypatch.context() as mp:
         mp.setattr(sys, "executable", PY)
-        return selfcheck._pip_command(spec, upgrade=upgrade)
+        return selfcheck._pip_line(spec, upgrade=upgrade)
 
 
-def test_pip_command_reads_as_the_end_of_a_sentence(monkeypatch, tmp_path):
-    fixes = [i18n.text(r["fix"], i18n.EN) for r in _rows("comments", monkeypatch, tmp_path)]
+def test_the_pip_command_is_a_line_of_its_own(monkeypatch, tmp_path):
+    lines = [i18n.text(r["more"], i18n.EN) for r in _rows("comments", monkeypatch, tmp_path) if "more" in r]
     # I4（b3-deps）：末尾带 -c 和 constraints.txt 的绝对路径，手动装的也是测试过的那一套版本
     pin = ' -c "{}"'.format(selfcheck.ROOT / "constraints.txt")
-    assert 'run this in Terminal: "/opt/py/bin/python3" -m pip install "TikTokLive"' + pin in fixes
-    assert ('run this in PowerShell: & "/opt/py/bin/python3" -m pip install -U "TikTokLive"' + pin
-            in fixes)
+    assert '"/opt/py/bin/python3" -m pip install "TikTokLive"' + pin in lines
+    assert '& "/opt/py/bin/python3" -m pip install -U "TikTokLive"' + pin in lines
 
 
 def test_manual_install_command_follows_the_note_in_english_order(monkeypatch, tmp_path):
@@ -451,19 +446,22 @@ def test_manual_install_command_follows_the_note_in_english_order(monkeypatch, t
     assert i18n.text(row["detail"], i18n.EN) == (
         "Speech recognition isn’t using this Mac’s GPU. It’s more than twice as slow, and alerts may be late "
         "in long sessions.")
-    assert "fix_label" not in row
+    assert "more_label" not in row
 
 
 def test_comments_install_and_update_commands(monkeypatch, tmp_path):
     from app.updater import TIKTOKLIVE_SPEC
     rows = _rows("comments", monkeypatch, tmp_path)
-    fixes = [i18n.text(r["fix"], i18n.EN) for r in rows]
-    assert ("The app tries to install it at launch and when you click Start, at most once an "
-            "hour. You can also quit the app and "
-            + i18n.text(_pip(monkeypatch, TIKTOKLIVE_SPEC, upgrade=False), i18n.EN)) in fixes
-    assert ("The app tries to update it at each launch, at most once an hour. You can also quit "
-            "the app and " + i18n.text(_pip(monkeypatch, TIKTOKLIVE_SPEC, upgrade=True), i18n.EN)
-            ) in fixes
+    shell = "PowerShell" if selfcheck.os.name == "nt" else "Terminal"
+    more = [i18n.text(r["more"], i18n.EN).split("\n") for r in rows if "more" in r]
+    assert ["The comments component is missing, so comments won’t show. Captions and banned-term alerts still work.",
+            "The app tries to install it at launch and when you click Start, at most once an hour.",
+            "To install it manually, quit the app and run this command in " + shell + ".",
+            _pip(monkeypatch, TIKTOKLIVE_SPEC, upgrade=False)] in more
+    assert ["The comments component is version 7.0.0 and needs 7.0.1 or later. Comments sometimes can’t connect.",
+            "The app tries to update it at each launch, at most once an hour.",
+            "To update it manually, quit the app and run this command in " + shell + ".",
+            _pip(monkeypatch, TIKTOKLIVE_SPEC, upgrade=True)] in more
     # D14（b3-deps）：最低版本提到 3.10 之后，3.9 那一行说的是整个程序需要升级，不再只是弹幕不可用
     assert "This version of the app needs Python 3.10 or later (current: 3.9). Python needs an " \
            "upgrade." in [i18n.text(r["detail"], i18n.EN) for r in rows]
@@ -497,16 +495,17 @@ def test_the_python_39_comments_row_says_how_to_switch(monkeypatch, tmp_path):
     D14（b3-deps）：最低版本提到 3.10 之后改成「需要升级」——3.9 上整个程序都不往下跑，不再说
     「字幕和违禁词报警不受影响」。步骤和升级提示是同一段（bootstrap.python_upgrade_steps）：
     不叫人删 .venv（第 2 轮审查：以前给的是 python_switch_steps，要删 .venv，和升级提示对不上），
-    这一格不保留换行，所以用 inline 版。"""
+    这一行的详情用分成编号几行的 inline 版。"""
     from app import bootstrap
     rows = _rows("comments", monkeypatch, tmp_path)
     row = next(r for r in rows if "3.9" in r["detail"])
     steps = bootstrap.python_upgrade_steps(inline=True)
     assert row["detail"] == "这个版本的程序需要 Python 3.10 或更新的版本（当前 3.9），需要升级"
-    assert row["fix"] == steps
-    assert i18n.text(row["fix"], i18n.EN) == i18n.text(steps, i18n.EN)
-    assert ".venv" not in row["fix"] and ".venv" not in i18n.text(row["fix"], i18n.EN)
-    assert "\n" not in row["fix"]
+    assert (row["state"], i18n.text(row["state"], i18n.EN)) == ("需要更新 Python", "Python update required")
+    assert row["more"] == "程序需要 Python 3.10 或更高版本，当前为 3.9。\n" + steps
+    assert i18n.text(row["more"], i18n.EN) == (
+        "The app needs Python 3.10 or later. The current version is 3.9.\n" + i18n.text(steps, i18n.EN))
+    assert ".venv" not in row["more"] and ".venv" not in i18n.text(row["more"], i18n.EN)
     assert row["level"] == selfcheck.WARN
 
 
@@ -539,9 +538,9 @@ def test_the_low_disk_row_points_to_the_storage_row_in_both_languages(monkeypatc
                         lambda path: SimpleNamespace(total=0, used=0, free=2.5 * 1024 ** 3))
     row = run(selfcheck.check_disk())
     assert row["level"] == selfcheck.FAIL
-    assert "「记录与系统 > 磁盘空间」" in row["fix"]
-    assert "Records and System > Storage" in i18n.text(row["fix"], i18n.EN)
-    assert not CJK.search(i18n.text(row["fix"], i18n.EN))
+    assert "「记录与系统 > 磁盘空间」" in row["more"]
+    assert "Records and System > Storage" in i18n.text(row["more"], i18n.EN)
+    assert not CJK.search(i18n.text(row["more"], i18n.EN))
 
 
 def test_the_released_model_error_from_asr_reads_as_english():
@@ -584,8 +583,15 @@ def test_banned_term_notes_join_into_sentences(monkeypatch):
     assert row["detail"] == ("10 条已生效；banned_terms.txt 不是 UTF-8 编码，第 3、5 行读不出已跳过，"
                              "其余 10 条照常生效——请用 UTF-8 另存；" + "；".join([WARNING] * 5)
                              + "；另有 1 条同类问题")
-    assert i18n.text(row["fix"], i18n.EN) == (
-        "Fix banned_terms.txt as described above, then click Stop and Start.")
+    # 详情里逐条各占一行，不用「；」接
+    assert (row["state"], _english(row)["state"]) == ("10 个词条 · 需检查", "10 terms · Needs checking")
+    assert row["more"].split("\n") == (
+        ["banned_terms.txt 不是 UTF-8 编码，已跳过第 3、5 行，其余 10 个词条有效。将文件另存为 UTF-8。"] + [WARNING] * 5
+        + ["另有 1 条类似问题。", "修改 banned_terms.txt 后，点「停止」，再点「开始翻译」。"])
+    assert _english(row)["more"].split("\n") == (
+        ["banned_terms.txt isn’t UTF-8 encoded. Lines 3, 5 were skipped. The other 10 terms are active. Save the file as "
+         "UTF-8."] + [WARNING] * 5
+        + ["1 more similar issue.", "Edit banned_terms.txt, then click Stop, then click Start."])
 
 
 @pytest.mark.parametrize("detector, expected", [
@@ -606,6 +612,35 @@ def test_banned_term_notes_join_into_sentences(monkeypatch):
 def test_banned_term_counts_use_english_plurals(detector, expected):
     row = run(selfcheck.check_watchlist(detector))
     assert i18n.text(row["detail"], i18n.EN) == expected
+
+
+_NOT_UTF8 = "banned_terms.txt isn’t UTF-8 encoded. "
+_EDIT_EN = "\nEdit banned_terms.txt, then click Stop, then click Start."
+
+
+@pytest.mark.parametrize("detector, state, more", [
+    (Detector(count=1), "1 term", None),
+    (Detector(count=2), "2 terms", None),
+    (Detector(count=3, effective=1, decode_error="x", skipped=(4,)), "1 term · Needs checking",
+     _NOT_UTF8 + "Line 4 was skipped. The other term is active. Save the file as UTF-8." + _EDIT_EN),
+    (Detector(count=13, effective=0, decode_error="x", skipped=range(1, 13)), "No usable terms",
+     "None of the terms can match, so there won’t be any alerts.\n" + _NOT_UTF8
+     + "Lines 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and more (12 lines in all) were skipped. The other 0 terms are active. Save "
+     "the file as UTF-8." + _EDIT_EN),
+    (Detector(count=3, effective=2, decode_error="x"), "2 terms · Needs checking",
+     _NOT_UTF8 + "Only comment lines couldn’t be read. All 2 terms are active. Save the file as UTF-8." + _EDIT_EN),
+    (Detector(count=3, effective=1, decode_error="x"), "1 term · Needs checking",
+     _NOT_UTF8 + "Only comment lines couldn’t be read. The only term is active. Save the file as UTF-8." + _EDIT_EN),
+])
+def test_banned_term_state_and_details_use_english_plurals(detector, state, more):
+    row = _english(run(selfcheck.check_watchlist(detector)))
+    assert (row["state"], row.get("more")) == (state, more)
+
+
+def test_the_lines_left_out_of_the_banned_term_details_are_counted():
+    row = run(selfcheck.check_watchlist(Detector(count=13, effective=1, decode_error="x", skipped=range(1, 13))))
+    assert row["more"].split("\n")[0] == ("banned_terms.txt 不是 UTF-8 编码，已跳过第 1、2、3、4、5、6、7、8、9、10 等 12 行，"
+                                          "其余 1 个词条有效。将文件另存为 UTF-8。")
 
 
 @pytest.mark.parametrize("tsv, expected", [
@@ -646,6 +681,12 @@ def test_an_unfinished_check_says_so_and_keeps_the_error_english(monkeypatch, tm
     assert i18n.text(disk["detail"], i18n.EN) == (
         "This check didn’t finish (The probe crashed), so the app can’t tell whether this part "
         "works.")
+    assert (disk["state"], _english(disk)["state"]) == ("检查失败", "Check failed")
+    assert disk["more"].split("\n") == ["检查未完成，无法确认此项是否可用。其他功能不受影响。", "将以下信息反馈给开发者。",
+                                        "技术细节：探测炸了"]
+    assert _english(disk)["more"].split("\n") == [
+        "The check didn’t finish, so the app can’t tell whether this part works. Other features aren’t affected.",
+        "Send the details below to the developer.", "Details: The probe crashed"]
 
 
 MODEL_LOAD_MORE_EN = ("There are no captions or banned-term alerts this session.\n1. Check your network connection and "
@@ -665,9 +706,9 @@ def test_a_failed_model_load_reads_like_the_banner(monkeypatch, tmp_path):
 
 def test_stream_lookup_rows_say_sign_in(monkeypatch, tmp_path):
     rows = _rows("resolver", monkeypatch, tmp_path)
-    texts = [i18n.text(r[k], i18n.EN) for r in rows for k in ("detail", "fix") if r.get(k)]
+    texts = [i18n.text(r[k], i18n.EN) for r in rows for k in ("detail", "state", "more") if r.get(k)]
     assert "Working. Sign-ins are read in this order: Chrome / Safari" in texts
-    assert "Sign in to TikTok once in Safari or Chrome." in texts
+    assert [t for t in texts if t.endswith("\nSign in to TikTok in Safari or Chrome.")]
     assert not [t for t in texts if "log in" in t.lower() or "login" in t.lower()], texts
 
 
@@ -676,69 +717,51 @@ def test_stream_lookup_rows_say_sign_in(monkeypatch, tmp_path):
 _HYMT = "本地 Hy-MT2 1.8B"
 _HYMT_EN = "Local Hy-MT2 1.8B"
 
-# (场景, 主行中, 主行英, 办法中, 办法英, 按钮中, 按钮英)。办法、按钮空着的行已经换成
-# 状态加详情（下面 STATE_ROWS 逐字认），这里只认审计和终端记的那句 detail 没变
+# (场景, 中, 英)：审计和终端记的那句 detail 不变；界面上的状态和详情在下面 STATE_ROWS 逐字认
 FINAL_ROWS = [
     ("ffmpeg", "找不到 ffmpeg，收不到直播声音。",
-     "Couldn’t find ffmpeg, so the app can’t get the stream’s audio.", "", "", None, None),
-    ("ffmpeg", "ffmpeg 跑不起来，收不到直播声音。", "ffmpeg won’t run, so the app can’t get the stream’s audio.", "", "", None, None),
+     "Couldn’t find ffmpeg, so the app can’t get the stream’s audio."),
+    ("ffmpeg", "ffmpeg 跑不起来，收不到直播声音。", "ffmpeg won’t run, so the app can’t get the stream’s audio."),
     ("denoise", "降噪还没下载，第一次点「开始翻译」时会自动下。",
-     "Noise reduction isn’t downloaded yet. It downloads the first time you click Start.", "", "", None, None),
-    ("denoise", "降噪用不了，背景音乐会影响识别。", "Noise reduction won’t run, so background music can affect recognition.", "", "", None, None),
+     "Noise reduction isn’t downloaded yet. It downloads the first time you click Start."),
+    ("denoise", "降噪用不了，背景音乐会影响识别。", "Noise reduction won’t run, so background music can affect recognition."),
     ("asr", "语音识别的组件没装好，听不了直播。",
-     "The speech recognition component isn’t installed, so the app can’t monitor streams.", "", "", None, None),
+     "The speech recognition component isn’t installed, so the app can’t monitor streams."),
     ("translator", "在用 Google 免费翻译，播久了可能整段翻不出来。违禁词报警照常。",
      "Using free Google translation. In long sessions, whole stretches may go untranslated. Banned-term alerts "
-     "still work.", "", "", None, None),
-    ("translator", _HYMT + " 用不了，Ollama 没在运行。", _HYMT_EN + " isn’t available. Ollama isn’t running.", "", "", None, None),
+     "still work."),
+    ("translator", _HYMT + " 用不了，Ollama 没在运行。", _HYMT_EN + " isn’t available. Ollama isn’t running."),
     ("translator", _HYMT + " 的模型 hy-mt2-1.8b 还没下好，字幕先显示原文，违禁词报警照常。",
      _HYMT_EN + " needs the model hy-mt2-1.8b, which isn’t downloaded yet. Captions show the original text. "
-     "Banned-term alerts still work.", "", "", None, None),
-    ("translator", "Claude 还没有密钥。", "No API key for Claude yet.", "", "", None, None),
+     "Banned-term alerts still work."),
+    ("translator", "Claude 还没有密钥。", "No API key for Claude yet."),
     ("deepl", "DeepL 能用，但译成 en 时用不了它的词表，商品名可能翻不准。",
-     "DeepL works, but its glossary isn’t used for en, so product names may be less accurate.", "", "", None, None),
-    ("deepl", "DeepL 连不上（connection reset）。", "Couldn’t connect to DeepL (connection reset).", "", "", None, None),
+     "DeepL works, but its glossary isn’t used for en, so product names may be less accurate."),
+    ("deepl", "DeepL 连不上（connection reset）。", "Couldn’t connect to DeepL (connection reset)."),
     ("deepl", "DeepL 能用，但词表没用上，商品名可能翻不准。",
-     "DeepL works, but its glossary isn’t in use, so product names may be less accurate.",
-     "词表没建成的话，2 分钟后会自动再试。", "If the glossary couldn’t be created, the app tries again in 2 minutes.",
-     None, None),
-    ("disk", "只剩 2.5 GB，装全要约 6 GB。", "Only 2.5 GB available. A full install needs about 6 GB.",
-     "腾点空间再重开。程序占了多少在「记录与系统 > 磁盘空间」里看。",
-     "Free up some space, then reopen the app. Records and System > Storage shows what the app is using.",
-     None, None),
+     "DeepL works, but its glossary isn’t in use, so product names may be less accurate."),
+    ("disk", "只剩 2.5 GB，装全要约 6 GB。", "Only 2.5 GB available. A full install needs about 6 GB."),
     ("disk", "只剩 4.2 GB，装全要约 6 GB，模型可能下不全。",
-     "Only 4.2 GB available. A full install needs about 6 GB, so models may not finish downloading.",
-     "腾点空间。", "Free up some space.", None, None),
-    ("watchlist", "违禁词表是空的，不会报警。", "The banned-term list is empty, so there won’t be any alerts.",
-     "在程序文件夹里的 banned_terms.txt 里加词，一行一个，再点「开始翻译」。",
-     "Add terms to banned_terms.txt in the app folder, one per line, then click Start.", None, None),
+     "Only 4.2 GB available. A full install needs about 6 GB, so models may not finish downloading."),
+    ("watchlist", "违禁词表是空的，不会报警。", "The banned-term list is empty, so there won’t be any alerts."),
     ("watchlist", "banned_terms.txt 读不出来（PermissionError），不会报警。",
-     "Couldn’t read banned_terms.txt (PermissionError), so there won’t be any alerts.",
-     "看看这个文件打不打得开，再点「停止」再「开始翻译」。", "Check that the file opens, then click Stop, then Start.",
-     None, None),
-    ("glossary", "还没有商品词表，商品名和行话可能翻错。", "No glossary yet, so product names and slang may be mistranslated.",
-     "在程序文件夹里的 glossary.txt 里加词。", "Add entries to glossary.txt in the app folder.", None, None),
-    ("resolver", "缺一个查流地址的组件（yt-dlp）。", "A component for looking up stream URLs (yt-dlp) is missing.",
-     "重开程序，会自动补装。", "Reopen the app to install it automatically.", None, None),
+     "Couldn’t read banned_terms.txt (PermissionError), so there won’t be any alerts."),
+    ("glossary", "还没有商品词表，商品名和行话可能翻错。", "No glossary yet, so product names and slang may be mistranslated."),
+    ("resolver", "缺一个查流地址的组件（yt-dlp）。", "A component for looking up stream URLs (yt-dlp) is missing."),
     ("resolver", "没找到能读 TikTok 登录的浏览器，有的直播间在播，可能显示没开播。",
-     "No browser to read a TikTok sign-in from was found. Some live streams may show as not live.",
-     "在 Safari 或 Chrome 里登录一次 TikTok。", "Sign in to TikTok once in Safari or Chrome.", None, None),
+     "No browser to read a TikTok sign-in from was found. Some live streams may show as not live."),
 ]
 
 
-@pytest.mark.parametrize("scenario, zh, en, zh_fix, en_fix, zh_label, en_label", FINAL_ROWS)
-def test_final_wording_of_each_row(scenario, zh, en, zh_fix, en_fix, zh_label, en_label, monkeypatch, tmp_path):
-    rows = [r for r in _rows(scenario, monkeypatch, tmp_path) if r["detail"] == zh and r["fix"] == zh_fix]
-    assert rows, (zh, zh_fix)
+@pytest.mark.parametrize("scenario, zh, en", FINAL_ROWS)
+def test_the_audited_sentence_of_each_row_is_unchanged(scenario, zh, en, monkeypatch, tmp_path):
+    rows = [r for r in _rows(scenario, monkeypatch, tmp_path) if r["detail"] == zh]
+    assert rows, zh
     for row in rows:
-        assert row.get("fix_label") == zh_label
-        english = _english(row)
-        assert english["detail"] == en
-        assert english["fix"] == en_fix
-        assert english.get("fix_label") == en_label
+        assert _english(row)["detail"] == en
 
 
-# (场景, detail 开头, 等级, 圆点, 状态中, 状态英, [详情中], [详情英])：标准的一行，圆点、状态、详情逐字认；这些行不带按钮字
+# (场景, detail 开头, 等级, 圆点, 状态中, 状态英, [详情中], [详情英])：标准的一行，圆点、状态、详情逐字认。带按钮字的只有 ROW_BUTTONS 那几行
 _LATER_ZH = "2. 问题持续时，将此情况反馈给开发者。"
 _LATER_EN = "2. If this continues, report it to the developer."
 _REOPEN_ZH = "1. 重新打开程序，缺少的组件会自动安装。"
@@ -839,9 +862,59 @@ STATE_ROWS = [
      ["Couldn’t connect to DeepL.",
       "Check the API key and your network connection, or choose Local Hy-MT2 in Captions > Translation Engine.",
       "Details: connection reset"]),
+    ("deepl", "DeepL 能用，但词表没用上", "warn", None, "DeepL · 未使用词表", "DeepL · No glossary",
+     ["DeepL 未使用词表，商品名可能不准确。", "词表创建失败时，2 分钟后自动重试。"],
+     ["DeepL isn’t using its glossary, so product names may be less accurate.",
+      "If the glossary couldn’t be created, the app tries again in 2 minutes."]),
     ("deepl", "DeepL（付费 API）", "ok", None, "DeepL", "DeepL", None, None),
     ("deepl", "DeepL + 原生术语表", "ok", None, "DeepL", "DeepL", None, None),
+    ("watchlist", "banned_terms.txt 读不出来", "fail", None, "无法读取", "Can’t read",
+     ["无法读取 banned_terms.txt，违禁词报警不可用。", "1. 确认该文件可以正常打开。", "2. 点「停止」，再点「开始翻译」。",
+      "技术细节：PermissionError"],
+     ["Couldn’t read banned_terms.txt, so there won’t be any alerts.", "1. Check that the file opens.",
+      "2. Click Stop, then click Start.", "Details: PermissionError"]),
+    ("watchlist", "违禁词表是空的", "fail", None, "无可用词条", "No usable terms",
+     ["词表为空时，不会报警。", "1. 打开程序文件夹中的 banned_terms.txt。", "2. 每行填写一个词或短语，保存。",
+      "3. 点「开始翻译」生效。"],
+     ["There are no alerts while the list is empty.", "1. Open banned_terms.txt in the app folder.",
+      "2. Enter one word or phrase per line, then save.", "3. Click Start to apply."]),
+    ("watchlist", "2 条已生效", "ok", None, "2 个词条", "2 terms", None, None),
+    ("glossary", "还没有商品词表", "warn", None, "未配置", "Not set up",
+     ["没有词表时，商品名和行业用语可能翻译不准确。", "在程序文件夹中的 glossary.txt 中添加条目。"],
+     ["Without a glossary, product names and slang may be translated inaccurately.",
+      "Add entries to glossary.txt in the app folder."]),
+    ("glossary", "1 条已生效", "ok", None, "1 个条目", "1 entry", None, None),
+    ("glossary", "2 条已生效", "ok", None, "2 个条目", "2 entries", None, None),
+    ("audit", "能正常写入", "ok", None, "可用", "Available", None, None),
+    ("resolver", "缺一个查流地址的组件", "fail", None, "未安装", "Not installed",
+     ["缺少 yt-dlp，无法获取流地址。", "重新打开程序，缺少的组件会自动安装。"],
+     ["yt-dlp is missing, so the app can’t look up stream URLs.",
+      "Reopen the app to install the missing component automatically."]),
+    ("resolver", "能查流地址", "ok", None, "可用", "Available", None, None),
+    ("resolver", "没找到能读 TikTok 登录的浏览器", "warn", None, "部分可用", "Partly available",
+     ["未找到可读取 TikTok 登录的浏览器，部分正在直播的直播间可能显示为未开播。", "在 Safari 或 Chrome 中登录 TikTok。"],
+     ["No browser to read a TikTok sign-in from was found. Some live streams may show as not live.",
+      "Sign in to TikTok in Safari or Chrome."]),
+    ("browser_login", "这一项只检查 macOS", "ok", "off", "不适用", "Not applicable", None, None),
+    ("browser_login", "没找到能读 TikTok 登录的浏览器", "warn", None, "未找到浏览器", "No browser found",
+     ["仅影响需要登录才能观看的直播间。", "在 Safari 或 Chrome 中登录 TikTok。"],
+     ["This only affects streams that need a sign-in.", "Sign in to TikTok in Safari or Chrome."]),
+    ("browser_login", "这次运行没有读取浏览器数据", "ok", "off", "未检查", "Not checked", None, None),
+    ("comments", "已按 --no-comments", "ok", "off", "已关闭", "Off", ["由启动参数 --no-comments 关闭。"],
+     ["Turned off by the --no-comments launch option."]),
+    ("comments", "弹幕组件 TikTokLive", "ok", None, "TikTokLive 7.0.0", "TikTokLive 7.0.0", None, None),
+    ("disk", "无法读取磁盘剩余空间", "warn", None, "无法读取", "Can’t read", None, None),
+    ("disk", "只剩 2.5 GB", "fail", None, "剩余 2.5 GB", "2.5 GB left",
+     ["完整安装约需 6 GB。", "清理磁盘空间后，重新打开程序。", "占用情况见「记录与系统 > 磁盘空间」。"],
+     ["A full install needs about 6 GB.", "Free up space, then reopen the app.",
+      "To see what’s using space, go to Records and System > Storage."]),
+    ("disk", "只剩 4.2 GB", "warn", None, "剩余 4.2 GB", "4.2 GB left",
+     ["完整安装约需 6 GB，模型可能无法下载完整。", "清理磁盘空间。", "占用情况见「记录与系统 > 磁盘空间」。"],
+     ["A full install needs about 6 GB, so models may not finish downloading.", "Free up space.",
+      "To see what’s using space, go to Records and System > Storage."]),
+    ("disk", "剩余 120 GB", "ok", None, "剩余 120 GB", "120 GB left", None, None),
 ]
+ROW_BUTTONS = {"违禁词表是空的": ("添加", "Add"), "还没有商品词表": ("添加", "Add")}
 
 
 @pytest.mark.parametrize("scenario, detail, level, dot, zh, en, zh_more, en_more", STATE_ROWS)
@@ -854,11 +927,50 @@ def test_state_and_details_of_each_row(scenario, detail, level, dot, zh, en, zh_
         assert (row["level"], row.get("dot"), english["state"]) == (level, dot, en)
         assert (row["more"].split("\n") if "more" in row else None) == zh_more
         assert (english["more"].split("\n") if "more" in row else None) == en_more
-        assert row["fix"] == "" and "fix_label" not in row and "more_label" not in row
+        assert row["fix"] == ""
+        assert (row.get("more_label"), english.get("more_label")) == ROW_BUTTONS.get(detail, (None, None))
 
 
-@pytest.mark.parametrize("scenario", ["ffmpeg", "denoise", "asr", "translator"])
-def test_every_row_of_the_converted_checks_has_a_state(scenario, monkeypatch, tmp_path):
+_LOGIN_ZH = "仅影响需要登录才能观看的直播间。"
+_LOGIN_EN = "This only affects streams that need a sign-in."
+
+
+@pytest.mark.parametrize("observed, zh, en, zh_more, en_more", [
+    ({"safari": "not_logged_in", "chrome": "readable"}, "未找到登录", "No sign-in found",
+     ["Safari：未找到 TikTok 登录；Chrome：无法确认是否已登录 TikTok", _LOGIN_ZH, "在 Safari 或 Chrome 中登录 TikTok。"],
+     ["Safari: no TikTok sign-in found; Chrome: couldn’t tell whether you’re signed in to TikTok", _LOGIN_EN,
+      "Sign in to TikTok in Safari or Chrome."]),
+    ({"safari": "not_logged_in", "chrome": "cannot_decrypt"}, "无法读取", "Can’t read",
+     ["Safari：未找到 TikTok 登录；Chrome：无法解密登录信息", _LOGIN_ZH, "在 Safari 或 Chrome 中登录 TikTok。",
+      "1. 点「开始翻译」。", "2. 出现请求访问「Chrome Safe Storage」的「钥匙串」对话框时，输入电脑密码。", "3. 点「始终允许」。"],
+     ["Safari: no TikTok sign-in found; Chrome: couldn’t unlock the sign-in", _LOGIN_EN,
+      "Sign in to TikTok in Safari or Chrome.", "1. Click Start.",
+      "2. If a keychain dialog asks for access to “Chrome Safe Storage”, enter this computer’s password.",
+      "3. Click Always Allow."]),
+    ({"chrome": "keychain_wait"}, "无法读取", "Can’t read",
+     ["Chrome：读取未完成", _LOGIN_ZH, "如出现「钥匙串」对话框，点「始终允许」后重试。"],
+     ["Chrome: reading didn’t finish", _LOGIN_EN, "If a keychain dialog is on screen, click Always Allow, then try again."]),
+    ({"chrome": "error:RuntimeError"}, "无法读取", "Can’t read",
+     ["Chrome：读取出错（RuntimeError）", _LOGIN_ZH, "问题持续时，将此情况反馈给开发者。"],
+     ["Chrome: error while reading (RuntimeError)", _LOGIN_EN, "If this continues, report it to the developer."]),
+    ({"chrome": "readable"}, "无法确认", "Unknown",
+     ["Chrome：无法确认是否已登录 TikTok", _LOGIN_ZH, "打开 Chrome，确认已登录 TikTok。"],
+     ["Chrome: couldn’t tell whether you’re signed in to TikTok", _LOGIN_EN,
+      "Open Chrome and check that you’re signed in to TikTok."]),
+    ({"safari": "ok", "chrome": "ok", "firefox": "blocked_by_system"}, "Safari、Chrome", "Safari, Chrome", None, None),
+])
+def test_the_browser_login_row_picks_one_state(observed, zh, en, zh_more, en_more):
+    """没读成的在前、没登录的其次、都没有才是「无法确认」；等级不看这个词。"""
+    row = selfcheck._browser_login_row(observed)
+    english = _english(row)
+    assert (row["state"], english["state"], row["level"]) == (zh, en, "ok" if zh_more is None else "warn")
+    assert (row["more"].split("\n") if "more" in row else None) == zh_more
+    assert (english["more"].split("\n") if "more" in row else None) == en_more
+    assert "more_label" not in row
+
+
+@pytest.mark.parametrize("scenario", sorted(SCENARIOS))
+def test_every_row_has_a_state(scenario, monkeypatch, tmp_path):
     """漏写 state 时页面会把整句 detail 露到主行。"""
     assert not [str(r["detail"]) for r in _rows(scenario, monkeypatch, tmp_path) if not r.get("state")]
 
@@ -884,18 +996,20 @@ def test_final_wording_of_rows_the_scenarios_do_not_make(monkeypatch, tmp_path):
     # 全匹配不上、又没有逐条说明：主行到句号为止，末尾不带空格
     row = run(selfcheck.check_watchlist(Detector(count=6, effective=0)))
     assert row["detail"] == "词表里的词都匹配不上，不会报警。"
+    assert row["state"] == "无可用词条"
+    assert row["more"] == "所有词条都无法匹配，不会报警。\n修改 banned_terms.txt 后，点「停止」，再点「开始翻译」。"
     assert _english(row)["detail"] == "None of the listed terms can match, so there won’t be any alerts."
 
 
 def test_final_wording_of_the_comments_main_lines(monkeypatch, tmp_path):
     rows = _rows("comments", monkeypatch, tmp_path)
-    pairs = {(str(r["detail"]), _english(r)["detail"], r.get("fix_label")) for r in rows}
+    pairs = {(str(r["detail"]), _english(r)["detail"], r["state"], _english(r)["state"]) for r in rows}
     assert ("弹幕组件还没装上，看不到弹幕。字幕和违禁词报警照常。",
             "The comments component isn’t installed yet, so comments won’t show. Captions and banned-term alerts "
-            "still work.", "怎么修") in pairs
+            "still work.", "未安装", "Not installed") in pairs
     assert ("弹幕组件太旧（7.0.0，要 7.0.1 以上），有时会连不上弹幕。",
             "The comments component is out of date (7.0.0, needs 7.0.1 or later), so comments sometimes can’t "
-            "connect.", "怎么修") in pairs
+            "connect.", "需要更新", "Update required") in pairs
 
 
 def test_final_wording_of_the_audit_log_command_line(monkeypatch, tmp_path):
@@ -907,9 +1021,12 @@ def test_final_wording_of_the_audit_log_command_line(monkeypatch, tmp_path):
         coro = selfcheck.check_audit()
         mp.setattr(selfcheck.os, "name", "posix")
         row = _now(coro)
-    assert row["fix"].startswith("在「终端」里运行这条命令：\nsudo chown ")
-    assert _english(row)["fix"].startswith("Run this in Terminal:\nsudo chown ")
-    assert (row["fix_label"], _english(row)["fix_label"]) == ("怎么修", "How to Fix")
+    zh, en = row["more"].split("\n"), _english(row)["more"].split("\n")
+    assert zh[:2] == ["写入恢复前，漏报无法事后核查。", "在「终端」中运行以下命令："]
+    assert en[:2] == ["Until it can write again, missed alerts can’t be checked afterward.", "Run this command in Terminal:"]
+    assert zh[2] == en[2] and zh[2].startswith("sudo chown ")
+    assert len(zh) == len(en) == 4 and zh[3].startswith("技术细节：") and en[3].startswith("Details: ")
+    assert (row["state"], _english(row)["state"]) == ("无法写入", "Can’t write") and "more_label" not in row
 
 
 @pytest.mark.parametrize("first, zh, en", [
@@ -953,5 +1070,5 @@ def test_selfcheck_audit_and_terminal_do_not_depend_on_the_ui_language(monkeypat
     en_rows = next(m for m in en_got if m["type"] == "selfcheck")["checks"]
     assert len(en_rows) == len(zh_rows) == len(rows)
     assert {c["name"] for c in en_rows} <= ENGLISH_NAMES
-    assert not [c for c in en_rows for k in ("name", "detail", "fix") if CJK.search(c[k])]
+    assert not [c for c in en_rows for k in ("name", "detail", "state", "more") if CJK.search(c.get(k, ""))]
     assert zh_rows[0]["name"] == rows[0]["name"] and CJK.search(zh_rows[0]["name"])

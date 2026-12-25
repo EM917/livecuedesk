@@ -1094,9 +1094,12 @@ def test_watchlist_row_names_the_lines_and_counts_only_live_entries(tmp_path):
     f = tmp_path / "banned_terms.txt"
     f.write_text(DEAD_LIST, encoding="utf-8")
     row = run(selfcheck.check_watchlist(load_detector(f)))
-    assert row["level"] == "warn" and row["fix"]
+    assert row["level"] == "warn" and row["state"] == "4 个词条 · 需检查"
     assert row["detail"].startswith("4 条已生效")
     assert "第 2 行" in row["detail"] and "第 3 行" in row["detail"]
+    more = row["more"].split("\n")                        # 逐条各占一行，最后是怎么生效
+    assert "第 2 行" in more[0] and "第 3 行" in more[1]
+    assert more[-1] == "修改 banned_terms.txt 后，点「停止」，再点「开始翻译」。"
 
     f.write_text("re:perdí \\d+ kilos\n", encoding="utf-8")
     assert run(selfcheck.check_watchlist(load_detector(f)))["level"] == "fail"
@@ -1145,7 +1148,8 @@ def test_a_gbk_saved_list_keeps_its_ascii_terms(tmp_path):
     f.write_bytes("# 违禁词表——一行一个\nbajar de peso\nre:perd[i]\\s*\\d+\n".encode("gbk"))
     det = load_detector(f)
     assert det.decode_error and det.skipped_lines == [] and det.count == 2
-    assert "读不出的只有注释行" in run(selfcheck.check_watchlist(det))["detail"]
+    row = run(selfcheck.check_watchlist(det))
+    assert "读不出的只有注释行" in row["detail"] and "仅注释行无法读取" in row["more"]
 
 
 def test_load_detector_never_raises(monkeypatch, tmp_path):
@@ -1154,7 +1158,7 @@ def test_load_detector_never_raises(monkeypatch, tmp_path):
     det = load_detector(folder)
     assert det.read_error and not det.enabled
     row = run(selfcheck.check_watchlist(det))
-    assert row["level"] == "fail" and "读不出来" in row["detail"]
+    assert row["level"] == "fail" and "读不出来" in row["detail"] and row["state"] == "无法读取"
 
     policy = tmp_path / "policy.txt"
     policy.write_bytes("curar => fuzzy 0\n# comentário\n".encode("cp1252"))

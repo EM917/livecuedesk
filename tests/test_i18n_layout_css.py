@@ -55,7 +55,6 @@ L1_RULES = {
         'html[lang="en"] body',
         'html[lang="en"]:not(.i18n-done) body',
         'html[lang="en"] .zh-page-only',
-        'html[lang="en"] .sc-item .sc-name',
     ],
     "viewer.css": ['html[lang="en"] body'],
 }

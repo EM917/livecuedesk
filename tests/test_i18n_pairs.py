@@ -93,11 +93,10 @@ def test_a_command_in_parentheses_has_no_full_stop_after_it():
 
 
 def test_the_reinstall_hint_reads_the_same_everywhere():
-    """「关闭程序（后）重新打开，会自动补装」「重开程序，会自动补装」「重新打开程序，缺少的组件会自动安装」各只有一种英文说法。"""
+    """「关闭程序（后）重新打开，会自动补装」「重新打开程序，缺少的组件会自动安装」各只有一种英文说法。"""
     total = 0
     part = r"\w+( \w+)?"
-    for zh, lead, what in (("关闭程序后?重新打开，会自动补装", "Quit and reopen", part), ("重开程序，会自动补装", "Reopen", part),
-                           ("重新打开程序，缺少的组件会自动安装", "Reopen", "the missing component")):
+    for zh, lead, what in (("关闭程序后?重新打开，会自动补装", "Quit and reopen", part), ("重新打开程序，缺少的组件会自动安装", "Reopen", "the missing component")):
         got = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens if re.search(zh, p.zh)]
         assert got, zh
         assert not [g for g in got if not re.search(lead + " the app to install " + what + r" automatically\.",

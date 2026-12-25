@@ -820,7 +820,7 @@ test("整张表：标题前写 #序号（不跟标题一起被省略号吃掉）
     product("live", { id: "c", title: "Gamma (Fictional)", position: 3, skip: "max_renewals" }),
     product("stopped", { id: "d", title: "Delta (Fictional)", position: 1, skip: "slot_1" }),
     product("pending", { id: "e", title: "Epsilon (Fictional)", position: 7, skip: "brand_new_reason" }),
-  ] });
+  ], products_total: 5 });
   F.renderFlashPanel(doc, els, state, { now: NOW });
   const rows = els.products.children;
   assert.deepEqual(rows.map((li) => li.querySelector(".flash-title").textContent),

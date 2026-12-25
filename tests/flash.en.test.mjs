@@ -139,8 +139,8 @@ test("商品行和摘要：倒计时、轮次、库存、续开次数分单复�
                "1 with no flash sale · 1 ended manually");
   assert.equal(F.flashSummary([product("live")]), "1 ongoing");
   assert.deepEqual(F.flashSummaryParts(SAMPLE.products), { count: 9, parts: ["1 stopped", "1 ready to start",
-    "1 status unknown", "3 ongoing", "1 between rounds", "1 with no flash sale", "1 ended manually"] });
-  assert.deepEqual(F.flashSummaryParts([product("live")]), { count: 1, parts: ["1 ongoing"] });
+    "1 status unknown", "3 ongoing", "1 between rounds", "1 with no flash sale", "1 ended manually"], unlisted: 0 });
+  assert.deepEqual(F.flashSummaryParts([product("live")]), { count: 1, parts: ["1 ongoing"], unlisted: 0 });
   const sdoc = makeFlashDoc();
   const sels = makeEls(sdoc);
   F.renderFlashPanel(sdoc, sels, SAMPLE, { now: NOW });

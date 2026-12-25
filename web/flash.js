@@ -615,7 +615,8 @@ function flashSortProducts(list) {
 /* 商品那一行：总数，和各状态几个（「已停止 1」「待开始 1」…），只列数量不为 0 的，先后同排序。
  * total 是后端的 products_total（闪购助手给了多少个，含后端超出 300 个截掉的）：比列表长时，总数按它写，
  * 末尾再加一项「未列出 n」，各项加起来正好是总数——截掉的不静默丢掉（闪购助手会话 10-27：一场最多 300 个）。
- * {count, parts: [「已停止 1」, …]}，没有商品返回 null。浮层里只写「商品　9」，分项放在这一行的悬停和读屏里（renderFlashPanel） */
+ * {count, parts: [「已停止 1」, …], unlisted}，没有商品返回 null。浮层里只写「商品　9」，分项放在这一行的悬停和读屏里；
+ * 有截掉的，商品列表末尾另有一行「未列出 n」（renderFlashPanel） */
 function flashSummaryParts(list, total) {
   var products = (Array.isArray(list) ? list : []).filter(function (p) { return p && typeof p === "object"; });
   var all = flashInt(total);
@@ -637,7 +638,7 @@ function flashSummaryParts(list, total) {
   add("ended_by_user", function (n) { return L("已手动结束 " + n, n + " ended manually"); });
   add("other", function (n) { return L("其他 " + n, n + " other"); });
   if (unlisted) parts.push(L("未列出 " + unlisted, unlisted + " not listed"));
-  return { count: products.length + unlisted, parts: parts };
+  return { count: products.length + unlisted, parts: parts, unlisted: unlisted };
 }
 
 /* 分项拼成一句（「商品」那一行的悬停和读屏）：没有商品是空串 */
@@ -1380,7 +1381,13 @@ function renderFlashPanel(doc, els, st, view) {
   products.slice(0, rows.shown).forEach(function (p) {
     els.products.appendChild(flashProductRow(doc, p, st, now, countdowns));
   });
-  els.products.classList.toggle("hidden", !products.length);
+  var unlisted = summary ? summary.unlisted : 0;
+  if (unlisted) {      // 超过 300 个被截掉的：列表末尾看得见地写一行，商品收着时也在
+    var cut = flashEl(doc, "li", "flash-row");
+    cut.appendChild(flashEl(doc, "div", "flash-row-detail", L("未列出 " + unlisted, unlisted + " not listed")));
+    els.products.appendChild(cut);
+  }
+  els.products.classList.toggle("hidden", !products.length && !unlisted);
   els.more.textContent = rows.more ? flashMoreText(rows.more) : "";
   els.more.classList.toggle("hidden", !rows.more);
 

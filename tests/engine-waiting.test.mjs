@@ -41,7 +41,7 @@ for (const lang of ["zh", "en"]) {
     const note = page.el("engine-note");
     const [main, detail] = T.note.split("\n");
     assert.equal(note.textContent, main, "展开区那一行只写主行（字幕还发给谁）");
-    assert.ok(page.el("engine-note-lamp").cls.includes("hidden"), "等模型的说明不带圆点（不是黄的）");
+    assert.ok(page.el("engine-note-lamp").cls.includes("hidden"), "「本地模型未下载」的说明不带圆点（不是黄的）");
     assert.equal(page.el("engine-note-sr").textContent, "");
     assert.equal(note.descendants().filter((d) => String(d.tagName).toLowerCase() === "svg").length, 0, "不带三角图标");
     const more = page.el("engine-more"), body = page.el("engine-detail");

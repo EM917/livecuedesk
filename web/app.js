@@ -3176,7 +3176,7 @@
   }
 
   // 面板什么时候露面、空着的时候说什么。直播中面板必须在——否则中控分不清
-  // 「今天没人发弹幕」和「评论流压根没连上」，而后者是要去处理的。
+  // 「今天没人发弹幕」和「弹幕压根没连上」，而后者是要去处理的。
   // show 只看 streamActive，不再是「有内容也算」：待机页面（含刚停止那一刻）
   // 不该显示上一场的弹幕面板/小入口，但列表内容本身不清空，下一场开始时
   // streamActive 一变回 true，原样恢复显示。
@@ -3197,7 +3197,7 @@
     var title, cls = "cmt-source", emptyText, headTip = "";
     commentHeadWarnText = false;     // 只有「重新连接中」这一种：标题行那句用黄字（设计第 4 条）
     commentHeadFault = false;
-    // 小字状态在标题行下面的子行里（#comment-source），英文不再重复「评论流」这个主语。
+    // 小字状态在标题行下面的子行里（#comment-source），英文不再重复「弹幕」这个主语。
     // 标题行另写一个短的状态词配灯（commentHeadWord / commentHeadTone，paintCommentHead 画）：断开时写「重新连接中」配黄灯，
     // 子行不再重复。空白区只有连上了才写「暂无弹幕」，别的都写「弹幕未连接」：没连上不能读成没人发
     var notConnected = L("弹幕未连接", "Comments not connected");
@@ -3261,8 +3261,8 @@
     paintCommentHead();
   }
 
-  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「已连接 · 仅规则」），收起写「评论流状态 · N 条新弹幕」
-  // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红（后端另给了颜色的照它画）、没连空心。
+  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「弹幕连接状态 · 留意方式」（如「已连接 · 仅规则」），收起写「弹幕连接状态 · N 条新弹幕」
+  // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说弹幕连没连上：连上绿、连接中和断开黄、出错红（后端另给了颜色的照它画）、没连空心。
   // 留意方式写 guard.js guardStateHead 的短句（仅规则、规则 + Claude、复核已暂停……），放不下省略号；title 里是同一句加原因
   var commentHeadState = document.getElementById("comment-head-state");
   var commentLamp = document.getElementById("comment-lamp");
@@ -3274,7 +3274,7 @@
   function paintCommentHead() {
     if (!commentHeadState) return;
     var collapsed = commentPanel.classList.contains("collapsed");
-    // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；评论流没连上、有原因时仍以它为准
+    // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；弹幕没连上、有原因时仍以它为准
     var review = guardRedUnseen > 0 && !commentHeadFault;
     // 没连上时只写「未连接」
     var mode = guardState && guardState.status && streamActive && !review && !collapsed && commentHeadTone === "on"

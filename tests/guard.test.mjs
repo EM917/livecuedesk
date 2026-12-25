@@ -158,7 +158,7 @@ test("没经过模型复核的条数：只在选了 Claude 时说", () => {
 });
 
 // guardCapsule 的 tone 只给状态胶囊 #guard-state 用；胶囊已经不露出（style.css `#guard-state { display: none !important; }`），
-// 页面上还没有看得见的地方用到 tone（标题行的灯只说评论流）。断言先留着，等网页定 tone 落到哪
+// 页面上还没有看得见的地方用到 tone（标题行的灯只说弹幕连没连上）。断言先留着，等网页定 tone 落到哪
 test("状态胶囊：气色（tone）、重新启用、没有状态返回 null", () => {
   assert.equal(G.guardCapsule(null), null);
   assert.equal(G.guardCapsule({}), null);
@@ -179,7 +179,7 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
 
 // 以前这里钉状态胶囊 #guard-state 的 label / title（常态只画「弹幕留意」、整句在 title）。胶囊已经不露出
 // （style.css `#guard-state { display: none !important; }`），label / title 只给藏着的胶囊用。看得见的是弹幕格标题行的状态字
-// #comment-head-state（app.js paintCommentHead）：评论流连上、格子展开时写「已连接 · 留意方式」——
+// #comment-head-state（app.js paintCommentHead）：弹幕已连接、格子展开时写「已连接 · 留意方式」——
 // 每个状态写 guard.js guardStateHead 的短句（没复核绝不显示成没问题）；title 是同一句，有原因的另起一行接着写。英文在 guard.en.test.mjs
 test("弹幕格标题行：每个状态写短句，关闭和所有 warn 都带着「弹幕留意」或「复核」，title 是同一句加原因", () => {
   // text：抽屉状态行、标题行用的短句
@@ -198,7 +198,7 @@ test("弹幕格标题行：每个状态写短句，关闭和所有 warn 都带�
   shows("已连接 · 仅规则", "rules");
   page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
   shows("已连接 · 规则 + Claude", "claude");
-  // 不是常态的都说得出是弹幕留意、不是评论流：关闭、被环境变量关闭，以及每一个 warn
+  // 不是常态的都说得出是弹幕留意、不是弹幕连接：关闭、被环境变量关闭，以及每一个 warn
   const others = STATUS_CODES.filter((c) => c !== "rules" && c !== "claude");
   assert.ok(others.length >= 10 && others.includes("tripped") && others.includes("off"), others.join());
   for (const status of others) {
@@ -538,10 +538,8 @@ test("顶部条：每个类别后面的计数都写成「名字 ×n」，一个�
   }
 });
 
-test("顶部条右侧控件的字：抽屉收着写「查看」，开着写「收起」", () => {
-  assert.equal(G.guardBarViewText(false), "查看");
-  assert.equal(G.guardBarViewText(true), "收起");
-  assert.equal(G.guardBarViewText(undefined), "查看");
+test("顶部条右侧控件的字：一直写「查看」，展开了也不换（展开没展开靠箭头和 aria-expanded）", () => {
+  for (const open of [false, true, undefined]) assert.equal(G.guardBarViewText(open), "查看");
 });
 
 test("顶部条：超过 3 类只写前 3 类，其余折成「另 n 类」；没有的类别不凭空出现", () => {
@@ -809,8 +807,8 @@ function guardHello(page, events) {
   helloDesktop(page, { guard_state: STATE, guard_events: events || {}, guard_marked: {} });
 }
 
-// 以前「浮钮上红点的提示」钉的是 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title）。浮钮没了，guardFabTitle 页面上
-// 已经没人调；同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead），title 同字
+// 以前「浮钮上红点的提示」钉的是 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title）。浮钮没了，函数也删了；
+// 同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead），title 同字
 test("接线：收起的弹幕格标题行写没看过的红条件数——1 件、7 件，title 同字", () => {
   for (const n of [1, 7]) {
     const events = {};

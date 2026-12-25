@@ -560,6 +560,12 @@ test("静态页：默认藏着、标题和按钮中英都有；goods.js 在 flas
   // 状态空着时也不许 display: none 的活动区域，后来写进去的字读屏念不出来
   assert.ok(rules.includes(".goods-view:empty { display: none; }"));
   for (const r of rules.filter((r) => r.includes("#goods-status"))) assert.ok(!/display/.test(r), r);
+  // 它用的是公用的一行（.ln、.ln-head、.ln-name、.ln-value）：那几条样式也不许在空着时把整格、整行藏掉
+  const css = web("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const shared = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, sel, body]) =>
+    sel.split(",").map((s) => [s.trim(), body])).filter(([s]) => /\.ln(?:-head|-name|-value)?(?![\w-])[^\s>+~]*$/.test(s));
+  assert.ok(shared.length >= 6, "找得到公用一行的样式");
+  for (const [s, body] of shared) assert.ok(!/:empty/.test(s) && !/display:\s*none|visibility:\s*hidden/.test(body), s + " {" + body + "}");
   assert.deepEqual(["goods-steps", "goods-make", "goods-error"].map((id) => html.indexOf('<button id="' + id + '"')).every((at, i, all) => at > (all[i - 1] || 0)), true,
                    "带字的详情在生成按钮左边，箭头在最右");
   assert.match(html, /<span id="goods-status" class="ln-value" role="status"><\/span>/);

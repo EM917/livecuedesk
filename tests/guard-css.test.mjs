@@ -246,7 +246,7 @@ test("关系标签（粉丝 / 送礼 / 订阅）：三种都是中性小标签�
   for (const sel of [".cmt-rel-follower", ".cmt-rel-gifter", ".cmt-rel-mutual"]) assert.deepEqual(decls(sel), {}, sel);
 });
 
-// ---- 条右侧的「查看 / 收起」 ----------------------------------------------------------------------
+// ---- 条右侧的「查看」 ----------------------------------------------------------------------
 
 test("顶部条右侧的箭头：抽屉收着朝右，开着（aria-expanded=true）转成朝上", () => {
   assert.equal(decls(".guard-bar-view::after").content, '"\\203A"');

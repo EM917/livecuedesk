@@ -8,7 +8,7 @@
  *   2. 渲染函数：第一个参数是 document，只用 createElement / appendChild / removeChild / setAttribute / textContent。
  *
  * 几条不变量：
- * - **点之前就写明发什么、发给谁、要钱**：整理是真的外发，只从按钮的点击里发（app.js）；认不出的状态按钮一律不可点；
+ * - **点之前就写明发什么、发给谁、要钱**：生成是真的外发，只从按钮的点击里发（app.js）；认不出的状态按钮一律不可点；
  * - **商品名、价格、原话、译文都是数据**：一律 textContent，不用 innerHTML。商品名和价格标 translate="no"；原话和译文只带
  *   class "i18n-data"，留给浏览器的「翻译此页」（用户决定 6，tests/translate-no.test.mjs）；
  * - **原话放在整句字幕里显示**：引用的那一段正常颜色，前后浅色。译文是整句的，这样两行对得上，人也看得到上下文；
@@ -49,7 +49,7 @@ function goodsSendsText() {
 }
 
 /* 那句说明的详情：发什么、哪个模型、什么不发。没有句数时第一行不带数。again 是这一场已经有一份清单：多一行，重新生成要重新花钱。
- * 不写「新的会换掉旧的」：新的一份整理得比旧的少时，程序留旧的（app/pipeline_goods.py _keep_goods）。 */
+ * 不写「新的会换掉旧的」：新的一份比旧的少时，程序留旧的（app/pipeline_goods.py _keep_goods）。 */
 function goodsSendsLines(lines, again) {
   var n = goodsCount(lines);
   var out = [

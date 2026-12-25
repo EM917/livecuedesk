@@ -175,7 +175,7 @@ test("没经过模型复核的条数", () => {
 
 // 以前这里还钉状态胶囊 #guard-state 的 label / title。胶囊已经不露出（style.css `#guard-state { display: none !important; }`），
 // label / title 只给藏着的胶囊用；看得见的是弹幕格标题行的状态字 #comment-head-state（app.js paintCommentHead）：
-// 评论流连上、格子展开时写「Connected · 留意方式」（guard.js guardStateHead 的短句），
+// 弹幕已连接、格子展开时写「Connected · 留意方式」（guard.js guardStateHead 的短句），
 // title 是同一句，有原因的另起一行接着写。tone 只给胶囊用、页面上还没有看得见的落点，断言先留着。中文在 guard.test.mjs
 test("状态（弹幕格标题行）和设置行摘要", () => {
   const cap = G.guardCapsule(STATE);
@@ -195,7 +195,7 @@ test("状态（弹幕格标题行）和设置行摘要", () => {
   shows("Connected · Rules only", "rules");
   page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
   shows("Connected · Rules + Claude", "claude");
-  // 关闭和所有 warn：说得出是弹幕留意、不是评论流
+  // 关闭和所有 warn：说得出是弹幕留意、不是弹幕连接
   for (const status of STATUS_CODES.filter((c) => c !== "rules" && c !== "claude")) {
     const st = { status, lag_sec: 3, http: 401, wait_min: 2 };
     page.push({ type: "config", guard_state: st });
@@ -283,8 +283,8 @@ test("顶部条：1 件用单数；按事件计（一次冲场只算 1 件）；
   assert.ok(!two.full.includes("comments to review"));
 });
 
-// 以前上面那条还钉 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title，「N items to review」）。浮钮没了，guardFabTitle
-// 页面上已经没人调；同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead，「N to review」），title 同字
+// 以前上面那条还钉 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title，「N items to review」）。浮钮没了，函数也删了；
+// 同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead，「N to review」），title 同字
 test("收起的弹幕格标题行：没看过的红条 1 件用单数写法、4 件，title 同字", () => {
   for (const [n, text] of [[1, "1 to review"], [4, "4 to review"]]) {
     const events = {};
@@ -324,9 +324,8 @@ test("顶部条：每个类别后面的计数都写成 “Name ×n”，一个�
   for (const part of full.parts) english(part);
 });
 
-test("顶部条右侧控件的字：抽屉收着写 “View”，开着写 “Hide”", () => {
-  assert.equal(english(G.guardBarViewText(false)), "View");
-  assert.equal(english(G.guardBarViewText(true)), "Hide");
+test("顶部条右侧控件的字：一直写 “View”，展开了也不换", () => {
+  for (const open of [false, true]) assert.equal(english(G.guardBarViewText(open)), "View");
 });
 
 test("抽屉：按钮 Show in Comments / Mark / Unmark / Dismiss，空态一句话，多账号 “n more”", () => {

@@ -126,7 +126,7 @@ for (const lang of ["zh", "en"]) {
     }
   });
 
-  test(name("「留意」开着时收起弹幕格：状态行那一条回到「查看」；再点它，弹幕格展开并在「留意」页"), () => {
+  test(name("「留意」开着时收起弹幕格：状态行那一条回到没展开（字一直是「查看」）；再点它，弹幕格展开并在「留意」页"), () => {
     const page = loadDesktop({ lang });
     hello(page, { guard_state: { enabled: true, backend: "none", status: "rules", since: 1, trip: null,
                                  rules: { count: 5, warnings: 0 }, n_marked: 0, unreviewed: 0, weak: false, streamer: "luna_demo" } });
@@ -140,10 +140,11 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "guard-bar"));
     main.click();
     assert.ok(!hidden(page, "guard-drawer"), "点「查看」：留意那一页开着");
-    assert.equal(view.textContent, T2("收起", "Hide"));
+    assert.equal(view.textContent, T2("查看", "View"), "展开了字也不换");
+    assert.equal(main.getAttribute("aria-expanded"), "true");
     page.el("toggle-comments").click();              // 收起弹幕格
     assert.ok(commentsCollapsed(page), "弹幕格收起（去掉 .open）");
-    assert.equal(view.textContent, T2("查看", "View"), "弹幕格收起了，那一条回到「查看」");
+    assert.equal(view.textContent, T2("查看", "View"), "弹幕格收起了，那一条还是「查看」");
     assert.equal(main.getAttribute("aria-expanded"), "false");
     main.click();
     assert.ok(!commentsCollapsed(page), "点一下就展开弹幕格（带回 .open）");

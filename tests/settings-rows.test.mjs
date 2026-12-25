@@ -82,7 +82,7 @@ test("有回退提示：文案加「备用引擎 ·」前缀，hasNote 为真，
   assert.equal(s.sig, "DeepL 未配置密钥，字幕可能发送至 Google");
 });
 
-test("等模型：后端带了 pending_engine 就在引擎名后面写「 · 本地模型未下载」（不是「备用引擎」）；回退照旧；两样都没有没有前缀", () => {
+test("本地模型未下载：后端带了 pending_engine 就在引擎名后面写「 · 本地模型未下载」（不是「备用引擎」）；回退照旧；两样都没有没有前缀", () => {
   const note = "本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」；下好后自动换上。";
   const waiting = engineSummary({ engine: "hymt2-7b", active_label: "Google 免费接口", note, pending_engine: "hymt2-7b" });
   assert.equal(waiting.text, "Google 免费接口 · 本地模型未下载");

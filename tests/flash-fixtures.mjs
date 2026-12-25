@@ -49,7 +49,9 @@ export function makeCtlEls(doc) {
   for (const k of ["start", "stop", "resume"]) (els[k] = doc.createElement("button")).classList.add("hidden");
   return els;
 }
+const ATTN_SR = /(（提醒）| \(warning\))$/;
 /** 那一行画出来是什么：藏着是 null，不然 {text, tone, detail, srOnly, open}。tone 是圆点的类（"" 灰，null 没有圆点）。
+ * 黄灯的字尾带一截只给读屏听的「（提醒）」：有没有和灯对不上就抛，对得上时 text 里去掉它（写的是看得见的字）。
  * x 是 makeBox 的盒子，或者整页（有 el(id)）加 id */
 export function msgOf(x, id) {
   const g = (k, tail) => (id ? x.el(id + tail) : x[k]);
@@ -57,7 +59,9 @@ export function msgOf(x, id) {
   const row = g("row", "-row"), text = g("text", ""), lamp = g("lamp", "-lamp"), more = g("more", "-more"), body = g("detail", "-detail");
   if (has(row, "hidden") !== has(text, "hidden")) throw new Error("整行和文字的显隐对不上");
   if (has(row, "hidden")) return null;
-  return { text: text.textContent, tone: has(lamp, "hidden") ? null : lamp.className.replace(/^lamp ?/, ""),
+  const tone = has(lamp, "hidden") ? null : lamp.className.replace(/^lamp ?/, ""), last = text.children[text.children.length - 1];
+  if ((tone === "warn") !== !!(last && has(last, "sr-only") && ATTN_SR.test(last.textContent))) throw new Error("黄灯和读屏的「（提醒）」对不上：" + text.textContent);
+  return { text: text.textContent.replace(ATTN_SR, ""), tone,
            detail: has(more, "hidden") ? [] : body.children.map((p) => p.textContent), srOnly: has(row, "sr-only"),
            open: more.getAttribute("aria-expanded") === "true" };
 }

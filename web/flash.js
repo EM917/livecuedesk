@@ -11,7 +11,8 @@
  *   1. 纯函数（文案、排序、计数、未读判断、倒计时、那一排按钮显示什么）：node 测试直接 require，
  *      tests/flash.test.mjs / flash.en.test.mjs / flash-control.test.mjs / flash-control.en.test.mjs；
  *   2. 渲染函数：第一个参数是 document，只用 createElement / createElementNS / appendChild / removeChild /
- *      setAttribute / classList / textContent，node 测试里的假 DOM 也能跑。数据一律 textContent，不用 innerHTML。
+ *      setAttribute / classList / textContent，node 测试里的假 DOM 也能跑（按 id 找元素只有接焦点、去掉重复一行那两处，
+ *      假 DOM 里没有 getElementById 时跳过）。数据一律 textContent，不用 innerHTML。
  * 加载方式照 web/guard.js：浏览器里是全局函数，Node 里走 module.exports。
  *
  * 几条不变量：
@@ -448,9 +449,10 @@ function flashHelperLine(st, ui) {
   // 只写看到的，不说它卡住了、也不说它没在运行
   if (st.conn === "bad_response") {
     var steps = [L("1. 等待几秒，查看状态是否恢复。", "1. Wait a few seconds and check the status."),
-                 L("2. 仍未恢复时，在专用 Chrome 中按 ⌘Q 退出。", "2. If it hasn’t recovered, press ⌘Q in the dedicated Chrome."),
-                 L("3. 点「打开」。", "3. Click Open.")];
-    if (lost) steps = steps.concat(flashNotFoundSteps(steps.length));
+                 L("2. 仍未恢复时，在专用 Chrome 中按 ⌘Q 退出。", "2. If it hasn’t recovered, press ⌘Q in the dedicated Chrome.")];
+    if (lost) steps = steps.concat(flashNotFoundSteps(steps.length));     // 没找到时「打开」藏着，做完这两步才出来
+    var last = steps.length + 1;
+    steps.push(L(last + ". 点「打开」。", last + ". Click Open."));
     return st.why === "no_answer" ? row("no_answer", "warn", L("无响应", "Not responding"), { detail: steps })
                                   : row("bad_response", "warn", L("无法读取", "Can’t read"), { detail: steps });
   }
@@ -518,8 +520,9 @@ function flashLines(st, unread, ui) {
   });
   var approvalsLine = flashApprovalsLine(st);
   if (approvalsLine) lines.push(approvalsLine);
+  // 刷新中，页面又报未登录、要验证码：只留要人处理的那一行「商品后台」，不并排再写「刷新中」
   var starting = quiet ? flashStartingLine(st.control.action) : null;
-  if (starting) lines.push(starting);
+  if (starting && !lines.some(function (line) { return line.attn && line.name === starting.name; })) lines.push(starting);
   lines = lines.concat(info);
   // 列表是空的：别的都没话说时才写。第一行（闪购助手）不算话，除非它自己就在说停着、没开始；「控制功能」那一行也不算。
   // 开始、继续在等生效时（quiet）也不写
@@ -800,9 +803,9 @@ function flashStopQueuedLine() {
 }
 
 /* 「开始」点了第一下（按钮写「确认开始」）时：开始会把闪购助手里开着的自动发布 Giveaway 一起带起来，发出去收不回，所以不收进详情。
- * /status 里没有「开没开自动发布」的字段，所以不看数据、每次武装都写。「自动发布 / Auto-publish」是闪购面板上那个开关的名字 */
+ * /status 里没有「开没开自动发布」的字段，所以不看数据、每次武装都写。「自动发布 / Auto-Publish」是闪购面板上那个开关的名字，大小写照它 */
 function flashGiveawayNote() {
-  return { text: L("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-publish is on"), tone: "warn" };
+  return { text: L("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-Publish is on"), tone: "warn" };
 }
 
 /* 开始、继续因为页面没准备好不能点时：/status 的 page 是什么，上面「商品后台」那一行已经写着，这里同一个词只给读屏；
@@ -827,7 +830,7 @@ function flashAwaitingNote() {
  * start / stop / resume 各是 {shown, disabled, text}；note 是按钮旁边那句（#flash-ctl-note，按钮的 aria-describedby），
  * null 就不写；any 是三颗里有没有一颗露出来（最底下那句写不写看它）；tooOld 是版本太旧；unreached 是有状态、但
  * conn 不是 ok（闪购助手没开、读不出、还在查看）——三颗一颗都不出是因为够不着它，最底下那句照这个说（renderFlashControls）。
- * ui：{armed: 「开始」点了第一下, pending: 刚点出去、后端还没回话的动作, offline: 和本地服务断开,
+ * ui：{armed: 「开始」点了第一下, pending: 刚点出去、后端还没回话的动作, offline: 和本机后台断开（程序未连接）,
  *      gated: 发布闸关着（hello 的 config.flash_start_enabled 不是 true，后端 flash_sale.START_ENABLED）}。
  * 规则（tests/flash-control.test.mjs 逐条钉着）：
  * - 连不上、读不出、正在查看：三颗都不出；版本认得出且低于 0.8.0：也不出（上面另有「控制功能　需要更新」那一行）；
@@ -1007,7 +1010,8 @@ function flashRefusedLine(code, action) {
     // 这四种上面几行也写着（商品后台、待确认），详情同一套
     case "no_page": case "login_required": case "captcha":
       return flashCommandLine("not_accepted", action, flashPageDetail(code));
-    case "awaiting_approval": return flashCommandLine("not_accepted", action, flashPausedDetail(code));
+    case "awaiting_approval":      // 最后一句说的是停止：点的是开始、继续时不写
+      return flashCommandLine("not_accepted", action, action === "stop" ? flashPausedDetail(code) : flashPausedDetail(code).slice(0, 2));
     case "loading":
       return flashCommandLine("not_run", action, [L("页面加载中，稍后重试。", "The page is loading. Try again shortly.")]);
     case "already_running": return { text: L("闪购已在运行", "Flash Sale is already running"), tone: "on" };
@@ -1099,6 +1103,40 @@ function flashResultBody(msg) {
 
 var FLASH_SVG_NS = "http://www.w3.org/2000/svg";
 
+/* 黄灯只给读屏听的那一截（圆点读屏看不见），字同启动自检 */
+function flashAttnSr() { return L("（提醒）", " (warning)"); }
+
+/* 重画一块（redraw），键盘焦点别丢。焦点原来在 holders 里某一块的按钮上、重画后那颗按钮没了或藏起来了（那一行撤掉了、
+ * 这一次没有详情可看），而焦点没有去别处：挪到停止那一排 #flash-ctl（带 tabindex="-1"，不滚动）——app.js paintFlashControls
+ * 里按下的按钮没了时也是去那儿。焦点不在这里、还有地方待着的都不动 */
+function flashKeepPlace(doc, holders, redraw) {
+  var had = doc.activeElement;
+  function path() { for (var out = [], n = had; n; n = n.parentNode) out.push(n); return out; }
+  var home = had && holders.filter(function (h) { return h && path().indexOf(h) >= 0; })[0];
+  redraw();
+  if (!home || !doc.getElementById) return;
+  var still = path();
+  if (still.indexOf(home) >= 0 && !still.some(function (n) { return n.classList && n.classList.contains("hidden"); })) return;
+  var now = doc.activeElement, ctl = doc.getElementById("flash-ctl");
+  if (ctl && (!now || now === had || now === doc.body)) ctl.focus({ preventScroll: true });
+}
+
+/* 指令的结果（#flash-note）和按钮下面那句说明（#flash-ctl-note）是同一句话时（开始被排队中的停止挡住：两处都是「「停止」排队中」），
+ * 只留上面那一行，结果那句连字一起清掉：停止送到、上面那一行撤掉以后，「排队中」已经不准，不能再冒出来（#flash-note 带 aria-live，
+ * 读屏还会再念一遍）。两行谁先到都有，所以两边画完都来看一眼 */
+function flashDropTwin(doc) {
+  if (!doc.getElementById) return;
+  var above = doc.getElementById("flash-ctl-note"), text = doc.getElementById("flash-note"), row = doc.getElementById("flash-note-row");
+  if (!above || !text || !row) return;
+  var twin = !above.classList.contains("hidden") && above.textContent === text.textContent;
+  var off = twin || !text.textContent;
+  flashKeepPlace(doc, [doc.getElementById("flash-note-more")], function () {
+    text.classList.toggle("hidden", off);
+    row.classList.toggle("hidden", off);
+    if (twin) flashClear(text);
+  });
+}
+
 function flashEl(doc, tag, cls, text) {
   var el = doc.createElement(tag);
   if (cls) el.className = cls;
@@ -1130,9 +1168,14 @@ function flashClear(el) {
 /* 一句话那种行（按钮下面的说明、指令的结果、最底下一句）：页面里写死的一排（index.html），圆点 + 文字 + 箭头，详情在下面展开。
  * 只换字不重建：文字那一格是按钮的 aria-describedby、结果的 aria-live，读屏只念它，不念详情。
  * box 是 {row, lamp, text, more, detail}（app.js flashBox；只有 text 必须有）；line 是 {text, name, code, tone, detail, srOnly}，null 就整行藏起来。
- * tone 不给就没有圆点；name 是状态行那种「名称　状态」；srOnly 的整行只给读屏。detail 一项一行，要带原样代码的那一项给 {text, code} */
+ * tone 不给就没有圆点，黄灯另带一截只给读屏听的「（提醒）」；name 是状态行那种「名称　状态」；srOnly 的整行只给读屏。
+ * detail 一项一行，要带原样代码的那一项给 {text, code} */
 function flashPaintMsg(doc, details, key, box, line) {
   if (!box || !box.text) return;
+  flashKeepPlace(doc, [box.more], function () { flashDrawMsg(doc, details, key, box, line); });
+  flashDropTwin(doc);
+}
+function flashDrawMsg(doc, details, key, box, line) {
   flashClear(box.text);
   if (line && line.name) {
     box.text.appendChild(doc.createTextNode(line.name));
@@ -1145,6 +1188,7 @@ function flashPaintMsg(doc, details, key, box, line) {
     box.text.appendChild(doc.createTextNode(line.text));
     if (line.code) box.text.appendChild(flashDataSpan(doc, line.code, "flash-code"));
   }
+  if (line && line.tone === "warn") box.text.appendChild(flashEl(doc, "span", "sr-only", flashAttnSr()));
   box.text.classList.toggle("hidden", !line);
   if (box.row) {
     box.row.classList.toggle("hidden", !line);
@@ -1166,9 +1210,6 @@ function flashPaintMsg(doc, details, key, box, line) {
     });
   }
 }
-
-/* 黄灯只给读屏听的那一截（圆点读屏看不见），字同启动自检 */
-function flashAttnSr() { return L("（提醒）", " (warning)"); }
 
 /* 状态词；带代码的是「文字 + 原样的代码」 */
 function flashRowValue(doc, line) {
@@ -1297,7 +1338,8 @@ function renderFlashPanel(doc, els, st, view) {
   var lines = flashLines(st, unread.length, { gated: !!view.gated, now: now });
   // 只收撤掉了的那几行（下次再出来是收着的）；还在的，重画后照旧开着
   details.forget("flash:row:", lines.map(function (line) { return "flash:row:" + line.kind; }));
-  details.keepFocus(function () {
+  // 哪一行撤掉了、键盘焦点正好在它的箭头上：keepFocus 找不到新画的那一颗，由 flashKeepPlace 接住
+  flashKeepPlace(doc, [els.approve, els.cutoff, els.detail, els.helperMore], function () { details.keepFocus(function () {
     renderFlashHelper(doc, els, details, lines.length ? lines[0] : null);
     lines = lines.slice(1);
     // 待批准单独放在这一格最上面（#flash-approve，设计 R1 第 3 条），截止时间单独放在要处理的几行后面、停止那一排上面
@@ -1314,7 +1356,7 @@ function renderFlashPanel(doc, els, st, view) {
     flashClear(els.detail);
     lines.forEach(function (line) { els.detail.appendChild(flashLineRow(doc, details, line)); });
     els.detail.classList.toggle("hidden", !lines.length);
-  });
+  }); });
 
   var products = st && Array.isArray(st.products) ? flashSortProducts(st.products, st) : [];
   // 「商品　9」：各状态几个放在悬停和读屏里（每个商品自己那行写着状态，停着的排最前）
@@ -1343,7 +1385,7 @@ function renderFlashPanel(doc, els, st, view) {
   var alerts = flashAlertsToShow(st && st.alerts, unread);
   flashClear(els.alerts);
   alerts.forEach(function (a) { els.alerts.appendChild(flashAlertRow(doc, a, unread.indexOf(a) >= 0)); });
-  renderFlashAlertsRow(els, details, alerts.length > 0, unread.length, view);
+  flashKeepPlace(doc, [els.alertsMore], function () { renderFlashAlertsRow(els, details, alerts.length > 0, unread.length, view); });
 
   var version = st && typeof st.app_version === "string" ? st.app_version.slice(0, 20) : "";
   els.version.textContent = version ? L("版本 " + version, "Version " + version) : "";

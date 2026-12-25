@@ -4218,11 +4218,13 @@
     return btn;
   }
 
-  function flashViewButton() {
+  // line 是那条提示的主行：几颗「查看」同屏时读屏靠它分清
+  function flashViewButton(line) {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn small incident-view";
     btn.textContent = L("查看", "View");
+    btn.setAttribute("aria-label", L("查看：" + line, "View: " + line));
     btn.addEventListener("click", function () { openFlashPanel(); });
     return btn;
   }
@@ -4364,7 +4366,7 @@
       if (k === "mlx-ready") row.classList.add("tone-ok");   // GPU 加速装好了：普通的一条，灯画绿
       foldIncident(row.lastChild, k, incidents[k], text);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
-      if (FLASH_INCIDENTS.indexOf(k) !== -1) row.lastChild.appendChild(flashViewButton());
+      if (FLASH_INCIDENTS.indexOf(k) !== -1) row.lastChild.appendChild(flashViewButton(foldLines(text)[0]));
       if (DISMISSABLE_INCIDENTS.indexOf(k) !== -1) {
         row.classList.add("dismissible");
         var closeBtn = document.createElement("button");

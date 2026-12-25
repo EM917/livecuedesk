@@ -139,3 +139,17 @@ for (const lang of ["zh", "en"]) {
     assert.equal(link.getAttribute("aria-label"), null);
   });
 }
+
+for (const lang of ["zh", "en"]) {
+  test("闪购提示的几颗「查看」读屏名带上各自那一条的主行（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    const lines = lang === "zh" ? ["闪购助手：已停止", "闪购助手：无响应"]
+      : ["Flash Sale Helper: Stopped", "Flash Sale Helper: Not responding"];
+    hello(page);
+    ["flash:self_stopped", "flash:gone"].forEach((id, i) => page.push({ type: "incident", id, level: "warn", text: lines[i], since: i + 1 }));
+    const views = page.el("incident-bar").children.map((r) => r.querySelector(".incident-view"));
+    assert.deepEqual(views.map((b) => b.textContent), lang === "zh" ? ["查看", "查看"] : ["View", "View"]);
+    assert.deepEqual(views.map((b) => b.getAttribute("aria-label")).sort(),
+                     lines.map((l) => (lang === "zh" ? "查看：" : "View: ") + l).sort());
+  });
+}

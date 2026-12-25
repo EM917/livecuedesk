@@ -897,6 +897,19 @@
     paintCaptionsTile();
   }
 
+  // 「甲 · 乙」这样的一行：以「·」为界分段，一段是一个整块，放不下就在「·」后面换行，不从词中间断开（「·」跟着前一段）。
+  // textContent 和原来那一串一样
+  function paintDotParts(el, text) {
+    el.textContent = "";
+    String(text).split(" · ").forEach(function (part, i, all) {
+      if (i) el.appendChild(document.createTextNode(" "));
+      var span = document.createElement("span");
+      span.className = "dot-part";
+      span.textContent = i < all.length - 1 ? part + " ·" : part;
+      el.appendChild(span);
+    });
+  }
+
   // 首页「字幕」卡片上的「译成 {语言}」（设计 T7）：语言名就是下拉里选中那一项的字（各语言的自称，是数据，标 translate="no"）
   function paintCaptionsTile() {
     if (!captionsTileLang || !targetSel) return;
@@ -6747,7 +6760,7 @@
     paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
               fellBack ? L("备用引擎", "Fallback") : L("已开启", "On"));
     // 本地模型未下载：第三行写「{引擎} · 本地模型未下载」的整句（次要字色、可折两行），灯和状态字仍是绿的「已开启」；回退照旧只写引擎名（黄灯说回退）
-    engineActive.textContent = engSum.waiting ? engSum.text : engSum.label;
+    paintDotParts(engineActive, engSum.waiting ? engSum.text : engSum.label);
     engineActive.title = engSum.text;
     engineUsageNote = engSum.usageNote;
     // 引擎被回退、本地模型未下载的提示（如「DeepL 未配置密钥，字幕可能发送至 Google」，来自 app/translator.py

@@ -2475,6 +2475,7 @@ body.offline .verdict-text { text-decoration: none; }
 .tile .tile-state { min-width: 0; overflow-wrap: anywhere; }
 .tile .tv { margin-top: var(--sp-4); font-size: var(--fs-footnote); line-height: 1.4; color: var(--text-2); min-height: calc(2 * 1.4em); }
 .tile .tile-line { display: block; overflow-wrap: anywhere; }
+.tile .dot-part { display: inline-block; }   /* 一段一个整块：在「·」后面换行（比一整行还宽的那一段才在自己里面折） */
 /* 选中的卡片和它的展开区共用一圈 1px 墨色边：卡片往下盖过展开区上沿 1px，边线不断；箭头转下；不加绿点（设计第 3 条） */
 .tile.sel {
   position: relative; z-index: 1; border-color: var(--ink); border-bottom-color: transparent; background: var(--surface);

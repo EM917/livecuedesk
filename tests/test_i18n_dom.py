@@ -2951,6 +2951,24 @@ def test_home_details_all_unfolded(dom, name):
 
 @needs_chrome
 @needs_mac
+@pytest.mark.parametrize("name", S_HOME.dots_names())
+def test_home_captions_card_third_line_breaks_only_at_the_dot(dom, name):
+    """「字幕」卡片第三行按「·」分段：放得下一整行的段不从中间折开；五张卡片等高，里面不横向溢出。"""
+    got = _mark(dom.scan(name), "top")["all"]
+    tiles, lines, parts = _shown(got[".tile"]), _shown(got[".tile .tile-line"]), _shown(got[".tile .dot-part"])
+    need = _Need()
+    need(len(tiles) == 5 and max(m["height"] for m in tiles) - min(m["height"] for m in tiles) <= 1, "五张卡片该等高 {}".format([m["height"] for m in tiles]))
+    for m in tiles + lines + parts:
+        need(m["scrollWidth"] <= m["clientWidth"] + 1, "横向溢出 {}".format(m))
+    need(parts, "第三行没分段")
+    full = max(m["width"] for m in lines)
+    for m in parts:                      # 只有比一整行还宽的那一段（英文「Local model not downloaded」）才在自己里面换行
+        need(m["height"] <= 1.5 * m["lh"] or m["width"] >= full - 1, "放得下的一段自己折行了 {}".format(m))
+    need.done(name)
+
+
+@needs_chrome
+@needs_mac
 @pytest.mark.parametrize("name", S_HOME.badurl_names())
 def test_home_unrecognized_address_shows_its_hint_under_the_input(dom, name):
     """输入框里填认不出的字、点开始：输入框下面的就地提示（#room-input-error）露出、在取景框里、字不截断、没盖住开始按钮，点开始 / 输入框照样点得到。"""

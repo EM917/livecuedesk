@@ -353,7 +353,8 @@ test("英文页：点「重译」被拒或没成功，说明显示在被点的�
   page.push({ type: "caption", id: 1, ts: T, original: "hola", translated: "hello", translate_state: "ok" });
   page.push({ type: "caption", id: 2, ts: T, original: "que tal", translated: "how are you", translate_state: "ok" });
   const [card1, card2] = page.el("history").querySelectorAll(".cap");
-  const notes = (card) => card.querySelectorAll(".redo-note").map((n) => n.textContent);
+  const notes = (card) => card.querySelectorAll(".redo-note")
+    .map((n) => n.childNodes.filter((c) => !(c.cls && c.cls.includes("sr-only"))).map((c) => c.textContent).join(""));   // 看得见的字
   const footer = () => page.el("app-version").textContent;
   const before = footer();
   // 第一行是主行，换行以后的详情放悬停（app/comment_redo.py failure_text）
@@ -461,7 +462,8 @@ test("英文页：弹幕重译的进行中、成功、失败；说明显示在�
   page.push({ type: "comment", id: "c2", ts: T, user: "Bea", text: "hola", translated: "hi", state: "ok" });
   const [item1, item2] = page.el("comment-list").querySelectorAll(".cmt-item");
   const [btn1, btn2] = [item1, item2].map((it) => it.querySelector(".cmt-redo"));
-  const notes = (item) => item.querySelectorAll(".redo-note").map((n) => n.textContent);
+  const notes = (item) => item.querySelectorAll(".redo-note")
+    .map((n) => n.childNodes.filter((c) => !(c.cls && c.cls.includes("sr-only"))).map((c) => c.textContent).join(""));   // 看得见的字
   const zh = (item) => item.querySelector(".cmt-zh");
   const footer = () => page.el("app-version").textContent;
   const before = footer();
@@ -602,14 +604,14 @@ test("英文页：报警头用弯双引号，没译成写失败或跳过，原�
   assert.match(head, /^“milagro” \d\d:\d\d:\d\d @maria\.ventas$/);
   assert.equal(first.querySelector(".alert-zh").textContent, "Translating…");
   page.push({ type: "alert_update", alert_id: "a1", why: "timed out", reason: "Translation timed out or failed", skipped: false });
-  assert.equal(first.querySelector(".alert-zh").textContent, "Translation failed");
+  assert.equal(first.querySelector(".alert-zh").childNodes[0].textContent, "Translation failed");
   assert.equal(first.querySelector(".alert-zh").title, "Translation timed out or failed. Refer to the original.");   // 新界面报警卡片译文在上、原话在下
   page.push({ type: "alert_update", alert_id: "a2" });
-  assert.equal(second.querySelector(".alert-zh").textContent, "Translation failed");
+  assert.equal(second.querySelector(".alert-zh").childNodes[0].textContent, "Translation failed");
   assert.equal(second.querySelector(".alert-zh").title, "Refer to the original.", "没有原因时只留后半句");
   // 主动让路没译的（识别积压、强模型占用）：认 skipped，不认字
   page.push({ type: "alert_update", alert_id: "a2", reason: "Skipped while speech recognition was behind", skipped: true });
-  assert.equal(second.querySelector(".alert-zh").textContent, "Translation skipped");
+  assert.equal(second.querySelector(".alert-zh").childNodes[0].textContent, "Translation skipped");
   assert.equal(second.querySelector(".alert-zh").title, "Skipped while speech recognition was behind. Refer to the original.");
   page.push({ type: "config", alerts_session: { session: "s2", streamer: "otra.tienda", total: 0 } });
   assert.equal(first.querySelector(".alert-prev").textContent, "Previous");
@@ -831,10 +833,10 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   assert.equal(note(), " · 1 entry moved");
   migrate({ stage: "done", result: { total: 2, failed: 1, backup: "glossary.bak" } });
   assert.equal(note(), " · 2 moved, 1 failed");
-  assert.equal(hover(), "2 moved, 1 failed\nBackup: glossary.bak. Entries that weren’t moved are still in glossary.txt.");
+  assert.equal(hover(), "2 moved, 1 failed\nBackup: glossary.bak. Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.");
   migrate({ stage: "done", result: { total: 0, failed: 2, backup: "glossary.bak" } });
   assert.equal(note(), " · Couldn’t move entries");
-  assert.equal(hover(), "Couldn’t move entries\nBackup: glossary.bak. Entries that weren’t moved are still in glossary.txt.");
+  assert.equal(hover(), "Couldn’t move entries\nBackup: glossary.bak. Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.");
   migrate({ stage: "done", result: { total: 0 } });
   assert.equal(note(), " · Nothing to move");
   assert.deepEqual(leftoverChinese(page), []);

@@ -37,7 +37,8 @@ function setup(lang, config) {
   const [item1, item2] = page.el("comment-list").querySelectorAll(".cmt-item");
   return { page, item1, item2 };
 }
-const notes = (item) => item.querySelectorAll(".redo-note").map((n) => n.textContent);
+const notes = (item) => item.querySelectorAll(".redo-note")
+    .map((n) => n.childNodes.filter((c) => !(c.cls && c.cls.includes("sr-only"))).map((c) => c.textContent).join(""));   // 看得见的字
 const shown = (item) => item.querySelector(".cmt-zh").textContent;
 const button = (item) => item.querySelector(".cmt-redo");
 const footer = (page) => page.el("app-version").textContent;

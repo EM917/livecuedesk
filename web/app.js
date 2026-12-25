@@ -839,7 +839,7 @@
     if (targetHintShown || !lang || !langAvailable) return;
     targetHintShown = true;
     targetHintLang = lang;
-    targetHintText.textContent = L("界面语言未更改", "App language not changed");
+    targetHintText.textContent = L("字幕语言已更改，界面语言未更改", "Caption language changed. App language not changed.");
     // 按钮的名字就是语言自称本身（同首页的两段切换 #lang-quick），读屏照按钮的 lang 用那种语言的声音念；
     // 不另写 aria-label——它也会跟着 lang 被念成另一种语言的声音，英文页上还会多一处中文。提示那句话
     // 由 index.html 上的 aria-describedby 接上
@@ -1090,7 +1090,7 @@
 
   function startStream() {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setStatus({ state: "offline", tone: "attn",
+      setStatus({ state: "offline", tone: offlineGone() ? "fail" : "attn",   // 断开超过 20 秒：横幅保持红
                   detail: L("程序未连接，无法开始", "App not connected. Can’t start.") });
       return;
     }
@@ -1270,10 +1270,12 @@
       updateBtn.classList.remove("hidden");
       updateLink.textContent = L("更新说明", "Release Notes");
       updateLink.className = "";
+      updateLink.removeAttribute("aria-label");
     } else {
       // ZIP 安装无法自动更新——别摆一个点了必失败的按钮，直接给下载入口
       updateBtn.classList.add("hidden");
       updateLink.textContent = L("下载", "Download");
+      updateLink.setAttribute("aria-label", L("下载：新版本", "Download: New version"));
       updateLink.className = "btn primary";
     }
     showZipKeepNote(!info.can_auto);
@@ -1339,7 +1341,8 @@
     } else if (msg.stage === "done") {
       // 页脚只露第一行，备份在哪、没迁成的还在哪在悬停里（putFooterNote）
       var backup = msg.result ? L("备份：" + msg.result.backup + "。", "Backup: " + msg.result.backup + ".") : "";
-      var kept = L("未迁移的条目仍在 glossary.txt 中。", " Entries that weren’t moved are still in glossary.txt.");
+      var kept = L("无法写入 profiles/ 文件夹，未迁移的条目仍在 glossary.txt 中。",
+                   " Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.");
       migrateBtn.disabled = false;
       if (msg.result && msg.result.total) {
         migrateOffered = false;
@@ -2035,7 +2038,7 @@
       statusBanner.classList.toggle("info", bannerLevel === "info");
       statusBanner.classList.toggle("attn", bannerLevel === "attn");
       paintBannerTone(msg.tone);
-    }
+    } else details.forget("status");   // 横幅收起了：下次挂出来是收着的。只是让给持续提示的不忘
     bannerCoveredBy = detail ? incidentSaying(detail) : null;
     statusBanner.classList.toggle("hidden", !detail || !!bannerCoveredBy);
     syncStatusCond();
@@ -2453,7 +2456,7 @@
         // 横幅里还是翻译失败那句：收起。中途来过一条带 detail 的 status、横幅里已经换成它的字（那句 status 还是
         // 当下的）：照 status 的规则显示，不跟着翻译恢复一起收掉——否则之后持续提示一变又把它放出来，忽隐忽现
         if (bannerHoldsStatus) syncBannerCover();
-        else statusBanner.classList.add("hidden");
+        else { statusBanner.classList.add("hidden"); details.forget("status"); }
         syncStatusCond();
       }
     }
@@ -2753,7 +2756,10 @@
     var lines = foldLines(text);
     el.textContent = lines[0] || "";
     guardNoteLamp(document, el, tone);
-    if (lines.length > 1) el.title = lines.slice(1).join("\n");
+    if (lines.length > 1) {
+      el.title = lines.slice(1).join("\n");
+      appendSrText(el, el.title);
+    }
   }
 
   function showRedoNote(id, text, tone) {
@@ -3131,6 +3137,15 @@
     zh.title = msg.reason ? L(msg.reason + "。以原话为准。", msg.reason + ". Refer to the original.")
                           : L("以原话为准。", "Refer to the original.");
     zh.classList.add("failed");
+    appendSrText(zh, zh.title);
+  }
+
+  // 只给读屏的一段字：悬停里的原因键盘和读屏拿不到，在这里补一份，看得见的样子不变
+  function appendSrText(el, text) {
+    var sr = document.createElement("span");
+    sr.className = "sr-only";
+    sr.textContent = L("：", ": ") + text;
+    el.appendChild(sr);
   }
 
   clearAlertsBtn.addEventListener("click", function () {
@@ -3706,7 +3721,7 @@
     };
   }
 
-  // 一条弹幕的译文或重译状态变了：抽屉开着、而且「最近需要留意」里有这一条，就重画
+  // 一条弹幕的译文或重译状态变了：抽屉开着、而且「最近」里有这一条，就重画
   function guardCommentChanged(cid) {
     if (guardDrawerShows(cid)) drawGuardDrawer();
   }
@@ -4215,11 +4230,13 @@
     return btn;
   }
 
-  function flashViewButton() {
+  // line 是那条提示的主行：几颗「查看」同屏时读屏靠它分清
+  function flashViewButton(line) {
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn small incident-view";
     btn.textContent = L("查看", "View");
+    btn.setAttribute("aria-label", L("查看：" + line, "View: " + line));
     btn.addEventListener("click", function () { openFlashPanel(); });
     return btn;
   }
@@ -4361,7 +4378,7 @@
       if (k === "mlx-ready") row.classList.add("tone-ok");   // GPU 加速装好了：普通的一条，灯画绿
       foldIncident(row.lastChild, k, incidents[k], text);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
-      if (FLASH_INCIDENTS.indexOf(k) !== -1) row.lastChild.appendChild(flashViewButton());
+      if (FLASH_INCIDENTS.indexOf(k) !== -1) row.lastChild.appendChild(flashViewButton(foldLines(text)[0]));
       if (DISMISSABLE_INCIDENTS.indexOf(k) !== -1) {
         row.classList.add("dismissible");
         var closeBtn = document.createElement("button");
@@ -5604,6 +5621,7 @@
     // 首页没有闪购小格（样式藏着）：万一点到，等于选中闪购卡片（已经选中就不动，同直播中「点小格不收起」）
     if (!streamActive) {
       if (tileSel !== "flash") setTileSel("flash");
+      revealPanel(flashTile);      // 卡片已经开着、又在屏幕外时，只滚过去
       return;
     }
     // 直播中：手机同看、换主播的整列面板盖着停靠栏，先让开（用键盘点不会有「点外面」那一下）
@@ -5803,8 +5821,9 @@
     var tone = !streamActive ? "" : n ? alertWorst() : !alertsEnabled ? "" : noTerms ? "fail" : "on";
     var head = n ? LN(n, n + " 条", "1 alert", n + " alerts")
                  : !alertsEnabled ? L("已关闭", "Off")
-                 : noTerms ? L("已开启 · 无可用词条", "On · No usable terms")
-                 : watchlistCount > 0 ? L("已开启 · " + watchlistCount + " 个词条", "On · " + watchlistCount + " terms")
+                 : noTerms ? L("无可用词条", "No usable terms")
+                 : watchlistCount > 0 ? LN(watchlistCount, "已开启 · " + watchlistCount + " 个词条",
+                                           "On · 1 term", "On · " + watchlistCount + " terms")
                  : L("已开启", "On");
     alertStateEl.textContent = head;
     alertStateEl.classList.toggle("is-fail", tone === "fail");
@@ -5821,6 +5840,7 @@
       alertBtn.classList.toggle("lit", tone === "on");
       alertBtn.classList.toggle("warn", tone === "warn");
       alertBtn.classList.toggle("fail", tone === "fail");
+      alertBtn.classList.toggle("no-terms", noTerms && !n);    // 窄一点的英文窗口里样式收掉这几个字（style.css）
       alertBtn.setAttribute("aria-label", L("违禁词报警：", "Banned-Term Alerts: ") + head);
       // 窗口窄于 1200 时小格上没有状态字，只有红点：全句放悬停（宽的那一档也一样）
       alertBtn.title = noTerms && !n ? L("违禁词报警：无可用词条，不会报警", "Banned-Term Alerts: No usable terms. No alerts will show.")
@@ -6194,6 +6214,7 @@
     btn.type = "button";
     btn.className = "btn small sc-action";
     btn.textContent = L("下载", "Download");
+    btn.setAttribute("aria-label", L("下载：语音识别", "Download: Speech Recognition"));
     btn.addEventListener("click", startAsrFetch);
     return btn;
   }
@@ -6819,7 +6840,7 @@
   function showTranscriptStatus(text, tone) {
     if (!transcriptStatusEl) return;
     var lines = foldLines(text);
-    details.attach({ key: "transcript:status", btn: transcriptStatusMore, body: transcriptDetail, name: lines[0] });
+    details.attach({ key: "transcript:status", btn: transcriptStatusMore, body: transcriptDetail, name: lines[0], sig: text });
     details.fill("transcript:status", lines.slice(1), text);
     transcriptLamp.className = "lamp" + (tone ? " " + tone : "");
     transcriptLine.classList.remove("hidden");

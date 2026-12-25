@@ -329,7 +329,7 @@ test("桌面：报警的词条、主播名是名字；原话、译文是正文�
   page.push({ type: "alert_update", alert_id: "a2", why: "超时" });
   const failed = byClass(second, "alert-zh");
   // 新界面报警卡片译文在上、原话在下，原话就在下一行；悬停写原因和「以原话为准」
-  assert.deepEqual([failed.textContent, kind(failed)], ["翻译失败", null]);
+  assert.deepEqual([failed.childNodes[0].textContent, kind(failed)], ["翻译失败", null]);
 
   page.push(REPLAYED_ALERT);
   const replayed = byClass(page.el("alert-list").querySelector('[data-alert-id="a4"]'), "alert-zh");
@@ -368,7 +368,7 @@ test("桌面：弹幕的「重译」按钮和它的说明是界面文字——�
   page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said + "\nClaude Sonnet 5.5 返回代码 500。" });
   assert.equal(btn.textContent, "重译失败");
   const note = byClass(item, "redo-note");
-  assert.deepEqual([note.textContent, kind(note)], [said, null], "说明是界面文字，不是正文");
+  assert.deepEqual([note.childNodes[0].textContent, kind(note)], [said, null], "说明是界面文字，不是正文");
   assert.deepEqual([byClass(item, "cmt-zh").textContent, kind(byClass(item, "cmt-zh"))], ["多少钱", "body"]);
 });
 

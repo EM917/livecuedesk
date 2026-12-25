@@ -532,9 +532,9 @@ def _home_selfcheck_fail(tmp):
     with i18n.use("en"):
         server = _server("en", tmp, selfcheck_fail=True, free_gb=4)
         _, note = restore_engine(None, "deepl", key_lookup=lambda env: "")
-        stale = update_check_note({"update_check_error": {
+        stale, reason = update_check_note({"update_check_error": {
             "since": NOW - 20 * 86400, "at": NOW, "status_or_exc": "HTTP 503"}})
-        server.config.update(engine=_engine(note), update_check={"note": stale},
+        server.config.update(engine=_engine(note), update_check={"note": stale, "detail": reason},
                              update={"version": "v9.9.10", "notes": "", "url": RELEASES_URL,
                                      "can_auto": True})
         return _scenario("home-selfcheck-fail", "desktop", "en", _desktop_messages(server, "en"),

@@ -444,7 +444,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   background-color: transparent; color: var(--text-3); box-shadow: inset 0 0 0 1px var(--hairline);
 }
 
-/* 停止、删除所选之类：平时就是普通按钮，不再红底红字（红色只给武装态） */
+/* 停止、磁盘空间的删除之类：平时就是普通按钮，不再红底红字（红色只给武装态） */
 .btn.destructive, .btn.danger { color: var(--text); }
 .btn.destructive:disabled, .btn.danger:disabled { color: var(--text-3); }
 /* 两段式确认的武装态：红字 + 红描边、不填底；不改字重（顶栏里的按钮宽度不许变）。app.js 点第一下时给按钮加 data-confirm="1"，6 秒后自己复原 */
@@ -549,6 +549,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 .cond-head.cond-fail::before { background: var(--critical); box-shadow: none; }
 .cond-head.cond-attn::before { background: var(--attention); box-shadow: none; }
+.cond-head.cond-info.ok::before { background: var(--on); box-shadow: none; }   /* 办成了的普通提示：更新完成、组件装好 */
 .cond-title { font-weight: 600; }
 .cond-fail .cond-title { color: var(--critical); }
 .cond-attn .cond-title { color: var(--attention); }
@@ -578,9 +579,9 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   height: auto; min-height: var(--h-small); padding: 4px 10px;
   font-size: var(--fs-footnote); white-space: normal; text-align: center; line-height: 1.4;
 }
-/* ZIP 安装时「前往下载新版本」链接升级为主按钮 */
+/* ZIP 安装时「下载」链接升级为主按钮 */
 .update-bar a.btn.primary { color: var(--text); text-decoration: none; }
-/* ZIP 安装的更新条：另起一行写要复制到新文件夹的那几样（专家审查 I2，web/app.js showZipKeepNote） */
+/* ZIP 安装的更新条：另起一行写直接替换会丢东西，怎么换点「详情」（专家审查 I2，web/app.js showZipKeepNote） */
 .update-zip-note {
   flex-basis: 100%; margin: 0;
   font-size: var(--fs-footnote); line-height: 1.5; color: var(--label-2);

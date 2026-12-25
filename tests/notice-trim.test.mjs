@@ -40,7 +40,7 @@ const TEXT = {
     ended: "上一场字幕在下方。",
     demo: "演示模式：内置台词模拟直播字幕（未连接真实直播）",
     connected: "评论流已连接",
-    updating: "更新中…",
+    updating: "更新中",
     pass: "全部通过",
     fail: "1 项功能未生效",
     heading: "输入 TikTok 直播间地址或 @用户名",
@@ -193,7 +193,7 @@ for (const lang of ["en", "zh"]) {
     page.push({ type: "updating" });             // 更新开始：监听被暂停，按钮上的进度是唯一的反馈
     assert.ok(shown(bar), "更新进行中不收");
     assert.equal(page.el("update-btn").textContent, W.updating);
-    status(page, "connecting", "Updating. Monitoring is paused and resumes in about 1 minute.");
+    status(page, "connecting", "Updating. Monitoring paused.\nThe app restarts and resumes monitoring when done.\nTakes about 1 min.");
     assert.ok(shown(bar));
     page.push({ type: "update_aborted" });       // 没更新成：监听没断，条跟着收起
     assert.ok(!shown(bar));
@@ -208,14 +208,14 @@ for (const lang of ["en", "zh"]) {
     hello(page, "live");
     const manualCheck = () => {
       page.el("app-version").click();
-      assert.match(foot(), lang === "en" ? /Checking for updates/ : /检查更新中/);
+      assert.match(foot(), lang === "en" ? /Checking for updates/ : /正在检查更新/);
     };
     // 手动点：服务端回 update_available（手动检查永远不是静默的）
     manualCheck();
     page.push({ type: "update_available", version: "9.9.9", can_auto: true, url: "https://example.invalid/r", quiet: false });
     assert.ok(!shown(page.el("update-bar")), "直播中条照旧不摆");
     assert.match(foot(), /9\.9\.9/, "但页脚有回应，不是「检查中…」8 秒后悄悄变回版本号");
-    assert.ok(!/检查更新中|Checking for updates/.test(foot()));
+    assert.ok(!/正在检查更新|Checking for updates/.test(foot()));
     assert.equal(foot().includes("1.2.3"), false, "回应顶替了版本号那一行");
     page.fire(8000);                              // 一次性提示到点：版本号回来
     assert.match(foot(), /v1\.2\.3/);

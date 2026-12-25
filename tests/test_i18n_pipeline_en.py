@@ -727,14 +727,15 @@ def test_update_pause_and_resume_are_english(monkeypatch, tmp_path):
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     texts = statuses_en(server)
-    assert texts[0] == ("Updating. Monitoring is paused while the new version’s components "
-                        "install (up to about 10 min). Then the app restarts and resumes "
-                        "monitoring.")
-    assert "Updating. Monitoring is paused and resumes in about 1 minute." in texts
-    assert texts[-1] == "Updated to v{}. Resuming monitoring @brisafakeperson…".format(
+    assert texts[0] == ("Updating. Monitoring paused.\nThe app restarts and resumes monitoring when done.\n"
+                        "Installing components takes up to about 10 min.")
+    assert ("Updating. Monitoring paused.\nThe app restarts and resumes monitoring when done.\n"
+            "Takes about 1 min.") in texts
+    assert texts[-1] == "Updated to v{}. Resuming monitoring…".format(
         app_version())
     assert incidents_en(server, "update") == [
-        "The update didn’t finish: The app hit an error during the update (RuntimeError)."]
+        "Update failed\nThe app hit an error during the update (RuntimeError)\nCurrent version: v{}".format(
+            app_version())]
     assert started == [ROOM]
 
 
@@ -835,8 +836,8 @@ def test_local_model_download_notes_are_english(monkeypatch, tmp_path):
 def test_disk_delete_notes_are_english(monkeypatch, tmp_path):
     from app import diskspace
     p, server = make_pipeline(monkeypatch, tmp_path)
-    results = iter([(1_200_000, ["a"], ["b: skipped", "c: skipped"]),
-                    (2_400_000, ["a", "b"], [])])
+    results = iter([(1_200_000, ["a"], ["b (skipped)", "c (skipped)"]),
+                    (2_400_000, ["a", "b"], []), (0, [], ["b (skipped)"])])
 
     async def fake_delete(ids, **kw):
         return next(results)
@@ -857,15 +858,17 @@ def test_disk_delete_notes_are_english(monkeypatch, tmp_path):
         server.config["status"] = {"state": "idle"}
         await p._disk_delete(["a"])
         await p._disk_delete(["a", "b"])
+        await p._disk_delete(["b"])
 
     with i18n.use(EN):
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     assert notices_en(server) == [
-        "Files can’t be deleted during a stream. Click Stop first.",
-        "Deleted 1 item and freed {}. Not deleted: b: skipped; c: skipped".format(
+        "Can’t delete during a stream",
+        "Deleted 1 item, freed {}. Not deleted: b (skipped), c (skipped)".format(
             diskspace.human(1_200_000)),
-        "Deleted 2 items and freed {}.".format(diskspace.human(2_400_000))]
+        "Deleted 2 items, freed {}".format(diskspace.human(2_400_000)),
+        "Not deleted: b (skipped)"]
 
 
 # ---- G8（M5b）：引擎出错与回退写进审计和终端的，与界面语言无关 --------------------------------

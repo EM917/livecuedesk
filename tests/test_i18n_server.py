@@ -407,7 +407,7 @@ def test_messages_the_test_feeds_directly_are_skipped(net):
 
     server = CaptionServer(port=0)
     run(server.broadcast({"type": "incident", "id": "a", "text": "电脑休眠过"}))
-    run(server.status("idle", "本次没有自动更新"))
+    run(server.status("idle", "未更新，程序文件已修改"))
     asyncio.run(Wrapped(port=0).broadcast({"type": "notice", "text": "夹具"}))
     _phone_hub().fanout({"type": "incident", "id": "a", "text": "电脑休眠过"})
     assert net == []

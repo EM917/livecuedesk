@@ -156,7 +156,6 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 打开字幕记录文件夹	Open Transcripts Folder	Reveal	要跨平台，访达和资源管理器叫法不通用
 使用中	In use		磁盘空间里正在用、删不了的那一项的标记
 更新	Update		更新按钮
-一键更新	Update Now		同上，立刻更新
 更新说明	Release Notes		同上，看改了什么
 设置	Settings	Preferences	首页已改叫 Records and System；不写 Preferences
 字幕译成	Captions in	Translate to | Target Language	旧标签被当成界面语言，改成连着选项读

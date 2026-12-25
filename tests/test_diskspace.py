@@ -153,7 +153,7 @@ def test_pipeline_refuses_to_delete_while_live(monkeypatch, tmp_path):
     monkeypatch.setattr(diskspace, "delete", never)
     asyncio.run(p.handle_control({"type": "disk_delete", "ids": ["hf:x"]}))
     assert called == []
-    assert any("直播进行中" in (m.get("text") or "") for m in server.messages)
+    assert "直播中无法删除" in [m.get("text") for m in server.messages]
 
 
 def test_pipeline_delete_calls_module_and_republishes(monkeypatch, tmp_path):

@@ -104,7 +104,7 @@ def test_unreleased_commits_on_main_are_not_installed(world):
     assert (install / "feature.txt").exists() and not (install / "unreleased.txt").exists()
     assert _git(install, "rev-parse", "origin/main") == c["unreleased"]   # 取下来了，但没合并
     assert world["execs"] and "main.py" in " ".join(world["execs"][0])
-    assert server.statuses()[-1][1] == "更新完成，正在自动重启…"
+    assert server.statuses()[-1][1] == "更新完成，正在重新打开…"
 
 
 def test_a_tag_that_is_not_on_the_tracked_branch_is_refused(world, capsys):
@@ -124,7 +124,7 @@ def test_a_tag_that_is_not_on_the_tracked_branch_is_refused(world, capsys):
     assert world["execs"] == [] and pips == []
     state, detail, command = server.statuses()[-1]
     assert state == "idle" and command is None
-    assert detail == ("本次没有更新（版本 v1.2.0 不在这份安装跟踪的远端分支上）。新版本可以到 GitHub 下载："
+    assert detail == ("更新失败\n版本 v1.2.0 不在此安装跟踪的分支上\n也可从 GitHub 下载新版本："
                       "http://x/releases/latest")
     assert "git merge" not in capsys.readouterr().out                # 终端里也不给那条命令
     # 为什么不给 merge 命令：照做之后，主线上的下一个版本没法快进
@@ -139,7 +139,7 @@ def test_a_tag_that_is_not_on_the_tracked_branch_is_refused(world, capsys):
 
 def test_an_upstream_tag_that_moved_does_not_block_the_update(world):
     """上游挪过一个旧标签（同名标签打到了别的提交）：不带 --force 的 `git fetch --tags` 会以
-    「would clobber existing tag」整个失败，一键更新卡在「没能从 GitHub 取到新版本」、手动命令也一样，而且
+    「would clobber existing tag」整个失败，一键更新卡在「无法从 GitHub 获取新版本」、手动命令也一样，而且
     不会自己好（第 1 轮审查实测）。带 --force：一键更新和手动命令都照常到新标签，本地那个旧标签跟着上游。"""
     dev, install, c = world["dev"], world["install"], world["commits"]
     _git(dev, "tag", "-f", "v1.0.0", c["unreleased"])
@@ -155,7 +155,7 @@ def test_an_upstream_tag_that_moved_does_not_block_the_update(world):
     run(u.apply())
 
     assert _git(install, "rev-parse", "HEAD") == c["v1.1.0"]
-    assert world["execs"] and server.statuses()[-1][1] == "更新完成，正在自动重启…"
+    assert world["execs"] and server.statuses()[-1][1] == "更新完成，正在重新打开…"
     assert _git(install, "rev-parse", "v1.0.0^{commit}") == c["unreleased"]
     # 手动命令（逐条跑，不经 shell）同样走得通；取新版本那一步和一键更新是同一条
     assert shlex.split(updater_mod._git_steps("v1.1.0")[0])[1:] == list(updater_mod.FETCH_ARGS)
@@ -252,7 +252,7 @@ def test_a_tag_that_cannot_be_fast_forwarded_to_is_refused(world):
 
     assert world["execs"] == [] and pips == []
     state, detail, command = server.statuses()[-1]
-    assert "本地代码没法直接快进到新版本" in detail
+    assert "本地代码无法快进到新版本" in detail
     if updater_mod._on_windows():
         # Windows 上给的是 PowerShell 写法（I11）：5.1 不认 &&，每一步写成 if ($?) { … }，先取标签再快进
         assert command.endswith(
@@ -270,7 +270,7 @@ def test_a_release_whose_tag_never_arrives_is_refused(world):
     run(u.apply())
 
     assert world["execs"] == [] and pips == []
-    assert "取下来的版本里没有标签 v9.0.0" in server.statuses()[-1][1]
+    assert "下载内容中没有标签 v9.0.0" in server.statuses()[-1][1]
     assert _git(world["install"], "rev-parse", "HEAD") == world["commits"]["v1.0.0"]
 
 
@@ -335,5 +335,5 @@ def test_an_unusable_tag_name_is_refused_before_touching_git(world):
     run(u.apply())
     assert world["execs"] == [] and pips == []
     state, detail, command = server.statuses()[-1]
-    assert "认不出新版本的标签" in detail and command is None
+    assert "无法识别新版本标签" in detail and command is None
     assert not (Path(os.getcwd()) / "pwned").exists()

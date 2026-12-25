@@ -2,7 +2,7 @@
 
 真的 Updater（git、pip、execv、GitHub 都换成替身，见 tests/test_resilience_update.py），把每一条
 出口走一遍，看交给界面的状态行和一次性提示在英文下是不是干净的英文：没有中文、没有贴标签的词、
-两句之间有空格，按钮名写成 Update Now / Start、终端写成 Terminal。中文那一路由原有测试钉着
+两句之间有空格，按钮名写成 Update / Start、终端写成 Terminal。中文那一路由原有测试钉着
 （它们一条没改），这里另外钉住终端输出与界面语言无关。
 
 I11（2026-10-21 专家审查）：Windows 上手动更新命令按 PowerShell 写（Windows PowerShell 5.1 不认 &&），
@@ -70,26 +70,26 @@ def last_english(server, kind):
     ({}, None, "The new version’s components didn’t install. Still on v1.0.0"),
     ({}, 1, "The new version’s components didn’t install. Still on v1.0.0"),
     ({"fetch": (None, "", "timeout")}, 0,
-     "The update didn’t finish (couldn’t get the new version from GitHub (didn’t finish "
-     "downloading in 90 sec)). Running the line below in Terminal usually fixes this:"),
+     "Update failed\nCouldn’t get the new version from GitHub (download didn’t finish in 90 sec)\n"
+     "To update manually, run this command in Terminal (PowerShell on Windows):"),
     ({"rev-parse": (1, "", "fatal: no upstream configured for branch 'main'")}, 0,
-     "The update didn’t finish (couldn’t find the remote branch this copy tracks (fatal: no "
-     "upstream configured for branch 'main'))."),
+     "Update failed\nCouldn’t find the remote branch this copy tracks (fatal: no "
+     "upstream configured for branch 'main')\n"),
     ({"rev-parse:HEAD": (0, TARGET + "\n", "")}, 0,
-     "The app wasn’t updated (the remote branch this copy tracks has nothing newer). You can "
-     "download the new version from GitHub: http://x"),
+     "Update failed\nThe remote branch has nothing newer\n"
+     "You can also download the new version from GitHub: http://x"),
     ({"show:VERSION": (0, "1.0.0\n", "")}, 0,
-     "(the remote branch this copy tracks has v1.0.0, which isn’t newer than the current v1.0.0)"),
+     "\nThe remote version is v1.0.0, not newer than the current v1.0.0\n"),
     ({"show:VERSION": (1, "", "")}, 0,
-     "(couldn’t read the version number on the remote branch (git returned 1))"),
+     "\nCouldn’t read the remote version number (git returned 1)\n"),
     ({"show:requirements.txt": (1, "", "")}, 0,
-     "(couldn’t read the new version’s component list (git returned 1))"),
+     "\nCouldn’t read the new version’s component list (git returned 1)\n"),
     ({"merge-base": (1, "", "")}, 0,
-     "(the local code can’t fast-forward to the new version (git returned 1))"),
+     "\nThe local code can’t fast-forward to the new version (git returned 1)\n"),
     ({"merge": (1, "", "fatal: Not possible to fast-forward, aborting.")}, 0,
-     "Couldn’t merge the new version’s code (fatal: Not possible to fast-forward, aborting.). "
-     "Keeping the current version, v1.0.0. To update manually, run the line below in Terminal:"),
-    ({}, 0, "Update complete. Restarting…"),
+     "Update failed\nCouldn’t merge the new version’s code (fatal: Not possible to fast-forward, aborting.). "
+     "Still on v1.0.0\nTo update manually, run this command in Terminal (PowerShell on Windows):"),
+    ({}, 0, "Update complete. Reopening…"),
 ])
 def test_idle_update_outcomes_in_english(monkeypatch, isolated, overrides, pip_code, expect):
     server, events = RecordingServer(), []
@@ -105,26 +105,26 @@ def test_the_precheck_refusals_in_english(monkeypatch, isolated):
     u.latest = {"can_auto": False, "url": "http://x"}
     run(u.apply())
     assert last_english(server, "status") == (
-        "This copy was installed from a ZIP file and can’t update itself. Download the new "
-        "version from GitHub: http://x")
+        "Can’t update automatically\nThis copy was installed from a ZIP file. Download the new version: http://x")
 
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events,
                                    git_overrides={"status": (127, "", "not found")})
     run(u.apply())
-    assert last_english(server, "status").startswith(
-        "git isn’t available on this computer, so the app can’t update itself. Download the new "
-        "version’s ZIP file from GitHub, or install git and run:")
+    assert last_english(server, "status") == (
+        "Can’t update automatically\ngit wasn’t found. Do one of the following:\n"
+        "1. Download the new version’s ZIP file from GitHub.\n"
+        "2. Install git, then run this command in Terminal (PowerShell on Windows)")
 
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(
         monkeypatch, server, events,
         git_overrides={"status": (0, " M app/pipeline.py\n M web/app.js\n", "")})
     run(u.apply())
-    assert last_english(server, "status").startswith(
-        "The update didn’t start. These app files were changed, and updating would overwrite "
-        "them: app/pipeline.py, web/app.js. If you didn’t change them on purpose, run the line "
-        "below in Terminal")
+    assert last_english(server, "status") == (
+        "Not updated. App files were changed.\nChanged files: app/pipeline.py, web/app.js\n"
+        "Updating would overwrite these changes. To discard them and update, run this command in "
+        "Terminal (PowerShell on Windows).\nThis command permanently discards the changes above.")
 
 
 def test_restart_failure_in_english(monkeypatch, isolated, capsys):
@@ -136,9 +136,7 @@ def test_restart_failure_in_english(monkeypatch, isolated, capsys):
 
     monkeypatch.setattr(updater_mod.os, "execv", broken_execv)
     run(u.apply())
-    assert last_english(server, "status") == (
-        "The new version is installed, but the app couldn’t restart itself. Quit the app and open it again to "
-        "use it")
+    assert last_english(server, "status") == "Updated. Reopen the app to finish."
     assert "exec format error" in capsys.readouterr().out      # 出错原话只打终端
 
 
@@ -150,17 +148,15 @@ def _live():
 
 @pytest.mark.parametrize("overrides,expect", [
     ({"status": (0, " M app/pipeline.py\n", "")},
-     "The update didn’t start. These app files were changed: app/pipeline.py. Monitoring "
-     "continues. After the stream, click Update Now to see what to do."),
+     "Not updated. App files were changed.\nChanged files: app/pipeline.py. Monitoring continues. "
+     "You can update again after you stop."),
     ({"fetch": (None, "", "timeout")},
-     "The update didn’t finish: couldn’t get the new version from GitHub (didn’t finish "
-     "downloading in 90 sec). Monitoring continues. After the stream, you can click Update Now "
-     "again."),
+     "Update failed. Monitoring continues.\nCouldn’t get the new version from GitHub (download didn’t "
+     "finish in 90 sec). Monitoring continues. You can update again after you stop."),
     ({"rev-parse:HEAD": (0, TARGET + "\n", "")},
-     "The update didn’t finish: the remote branch this copy tracks has nothing newer. "
-     "Monitoring continues."),
-    ({}, "Monitoring started again during the update, so v9.9.9 wasn’t installed. Click Update Now after "
-         "the stream. Monitoring continues."),
+     "Update failed. Monitoring continues.\nThe remote branch has nothing newer. Monitoring continues."),
+    ({}, "Not updated. Monitoring started.\nMonitoring started during the update, so v9.9.9 wasn’t installed. "
+         "You can update again after you stop.\nMonitoring continues."),
 ])
 def test_live_update_notices_in_english(monkeypatch, isolated, overrides, expect):
     server, events = RecordingServer(), []
@@ -184,8 +180,8 @@ def test_waiting_for_the_pip_lock_in_english(monkeypatch, isolated, capsys):
             lock.release()
 
     run(go())
-    assert last_english(server, "notice").startswith(
-        "The update didn’t finish: another component is still installing. Click Update Now after it finishes. "
+    assert last_english(server, "notice") == (
+        "Not updated. Another component is installing.\nYou can update again when it finishes.\n"
         "Monitoring continues.")
     assert "等了 0 秒还没装完" in capsys.readouterr().out      # 等了多久只打终端
 
@@ -193,8 +189,8 @@ def test_waiting_for_the_pip_lock_in_english(monkeypatch, isolated, capsys):
 # ---- 检查更新、页脚、GPU 组件 ------------------------------------------------------------------
 
 @pytest.mark.parametrize("kwargs,expect", [
-    ({"status": 403}, "Couldn’t check for updates (GitHub returned HTTP 403)."),
-    ({"exc": OSError("unreachable")}, "Couldn’t check for updates (couldn’t reach GitHub)."),
+    ({"status": 403}, "Couldn’t check for updates (code 403)"),
+    ({"exc": OSError("unreachable")}, "Couldn’t reach GitHub"),
     ({"status": 200}, "v1.0.0 is the latest version."),
 ])
 def test_manual_update_check_in_english(monkeypatch, isolated, kwargs, expect):
@@ -206,19 +202,20 @@ def test_manual_update_check_in_english(monkeypatch, isolated, kwargs, expect):
 
 
 @pytest.mark.parametrize("stored,zh,en", [
-    ("HTTP 403", "HTTP 403", "HTTP 403"),
+    ("HTTP 403", "代码 403", "code 403"),
     ("超时", "超时", "timed out"),
     ("ClientConnectorError", "ClientConnectorError", "ClientConnectorError"),
     (None, "未知", "unknown"),
 ])
 def test_footer_note_in_english(stored, zh, en):
     now, day = 1_800_000_000.0, 86400
-    note = updater_mod.update_check_note(
+    note, detail = updater_mod.update_check_note(
         {"update_check_error": {"at": now, "since": now - 15 * day, "status_or_exc": stored}})
-    assert note == "已连续 15 天没能连上更新服务器（最近一次：{}）".format(zh)
-    text = i18n.render(note, "en")
-    assert text == "Couldn’t reach the update server for 15 days in a row (last result: {})".format(en)
-    assert_clean_english(text, stored)
+    assert (note, detail) == ("无法检查更新（15 天）", "最近一次：{}".format(zh))
+    texts = i18n.render(note, "en"), i18n.render(detail, "en")
+    assert texts == ("Couldn’t check for updates (15 days)", "Last result: {}".format(en))
+    for text in texts:
+        assert_clean_english(text, stored)
 
 
 def test_footer_note_reads_the_stored_reason_as_data(isolated):
@@ -226,16 +223,16 @@ def test_footer_note_reads_the_stored_reason_as_data(isolated):
     assert updater_mod._ui_check_error("超时") == "超时"
     assert updater_mod._ui_check_error(["x"]) == ["x"] and updater_mod._ui_check_error(None) is None
     now, day = 1_800_000_000.0, 86400
-    note = updater_mod.update_check_note(
+    note, detail = updater_mod.update_check_note(
         {"update_check_error": {"at": now, "since": now - 15 * day, "status_or_exc": ["x"]}})
-    assert note == "已连续 15 天没能连上更新服务器（最近一次：['x']）"
+    assert (note, detail) == ("无法检查更新（15 天）", "最近一次：['x']")
 
 
 def test_the_gpu_component_note_in_english():
     text = i18n.render(updater_mod.MLX_READY_TEXT, "en")
     assert_clean_english(text, "MLX_READY_TEXT")
-    assert text == ("GPU acceleration is installed. Reopen the app after the stream to use it. The first "
-                    "time you start, it may need to download about 3 GB first.")
+    assert text == ("GPU acceleration installed. Reopen the app after the stream.\n"
+                    "The first time you start after that, about 3 GB may need to download.")
 
 
 # ---- 终端与界面语言无关 ------------------------------------------------------------------------
@@ -301,13 +298,13 @@ def test_the_manual_command_follows_the_platform(monkeypatch, isolated):
 
 
 @pytest.mark.parametrize("overrides,pip_code,zh_says", [
-    ({"fetch": (None, "", "timeout")}, 0, "复制下面这行到 PowerShell 里执行通常就能解决："),
-    ({"merge": (1, "", "fatal: x")}, 0, "。复制下面这行到 PowerShell 里执行可以手动更新："),
-    ({}, None, "。复制下面这行到 PowerShell 里执行可以手动更新："),
-    ({"status": (127, "", "not found")}, 0, "或者装好 git 后在 PowerShell 里执行："),
-    ({"status": (0, " M app/pipeline.py\n", "")}, 0, "复制下面这行到 PowerShell 里执行，"),
+    ({"fetch": (None, "", "timeout")}, 0, "\n可在「终端」中运行以下命令手动更新（Windows 为 PowerShell）："),
+    ({"merge": (1, "", "fatal: x")}, 0, "\n可在「终端」中运行以下命令手动更新（Windows 为 PowerShell）："),
+    ({}, None, "\n可在「终端」中运行以下命令手动更新（Windows 为 PowerShell）："),
+    ({"status": (127, "", "not found")}, 0, "\n2. 安装 git 后，在「终端」中运行以下命令（Windows 为 PowerShell）"),
+    ({"status": (0, " M app/pipeline.py\n", "")}, 0, "在「终端」中运行以下命令（Windows 为 PowerShell）。"),
 ])
-def test_windows_failures_say_to_paste_into_powershell(monkeypatch, isolated, overrides, pip_code,
+def test_windows_failures_name_powershell_and_give_its_command(monkeypatch, isolated, overrides, pip_code,
                                                       zh_says):
     monkeypatch.setattr(updater_mod, "_on_windows", lambda: True)
     server, events = RecordingServer(), []
@@ -317,17 +314,17 @@ def test_windows_failures_say_to_paste_into_powershell(monkeypatch, isolated, ov
     state, detail, command = server.statuses()[-1]
     assert state == "idle" and command and "&&" not in command and "if ($?)" in command
     english = last_english(server, "status")
-    assert "PowerShell" in english and "Terminal" not in english
-    chinese = i18n.render(detail, "zh")
-    assert zh_says in chinese and "「终端」" not in chinese
+    assert "(PowerShell on Windows)" in english
+    assert zh_says in i18n.render(detail, "zh")
 
 
-def test_macos_failures_still_say_terminal_in_chinese(isolated, monkeypatch):
-    """macOS 那一路的中文一字不动。"""
+def test_macos_failures_name_terminal_and_give_its_command(isolated, monkeypatch):
+    """两个平台同一句话（「终端」，Windows 为 PowerShell），命令各给各的。"""
     server, events = RecordingServer(), []
     u, _pip, _execs = make_updater(monkeypatch, server, events,
                                    git_overrides={"fetch": (None, "", "timeout")})
     run(u.apply())
     state, detail, command = server.statuses()[-1]
     assert "&&" in command
-    assert i18n.render(detail, "zh").endswith("。复制下面这行到「终端」里执行通常就能解决：")
+    assert i18n.render(detail, "zh").endswith(
+        "\n可在「终端」中运行以下命令手动更新（Windows 为 PowerShell）：")

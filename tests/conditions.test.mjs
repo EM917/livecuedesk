@@ -133,8 +133,8 @@ test("网址、时间里的冒号不算", () => {
 });
 
 test("没有冒号：第一句是标题；版本号里的点不算句号", () => {
-  assert.deepEqual(splitTitle("Version 1.2.3 is available"), { title: "Version 1.2.3 is available", rest: "" });
-  assert.deepEqual(splitTitle("发现新版本 0.31.0。更新完自动恢复"), { title: "发现新版本 0.31.0。", rest: "更新完自动恢复" });
+  assert.deepEqual(splitTitle("Version 1.2.3 available"), { title: "Version 1.2.3 available", rest: "" });
+  assert.deepEqual(splitTitle("新版本 0.31.0。更新完自动恢复"), { title: "新版本 0.31.0。", rest: "更新完自动恢复" });
 });
 
 test("冒号太靠后不当标题，退回第一句", () => {

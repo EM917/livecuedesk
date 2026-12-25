@@ -659,17 +659,17 @@ test("英文页：磁盘列表、删除按钮的单复数、删除确认框", ()
   assert.deepEqual(roles, ["In use"], "只有正在用的带标签");
   assert.deepEqual([page.el("disk-total-size").textContent, page.el("disk-total").classList.contains("hidden")], ["9.0 GB", false]);
   const del = page.el("disk-delete");
-  assert.equal(del.textContent, "Delete Selected");
+  assert.equal(del.textContent, "Delete");
   const boxes = page.el("disk-list").querySelectorAll(".disk-item").map((row) => row.children[0].children[0]);
   boxes[0].checked = true;
   boxes[0].fire("change");
-  assert.equal(del.textContent, "Delete 1 Item (3.0 GB)");
+  assert.equal(del.textContent, "Delete 3.0 GB");
   boxes[1].checked = true;
   boxes[1].fire("change");
-  assert.equal(del.textContent, "Delete 2 Items (8.0 GB)");
+  assert.equal(del.textContent, "Delete 8.0 GB");
   del.click();
   assert.equal(page.confirms.pop(),
-               "Delete these items? This can’t be undone.\n\n· mlx-community/whisper (3.0 GB)\n· hy-mt2:7b (5.0 GB)");
+               "Delete 2 items (8.0 GB)?\nThis can’t be undone.\n\n· mlx-community/whisper, 3.0 GB\n· hy-mt2:7b, 5.0 GB");
   page.answerConfirm(true);
   del.click();
   assert.equal(del.textContent, "Deleting…");
@@ -759,11 +759,11 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   const page = runDesktop();
   hello(page);
   const note = () => page.el("app-version").textContent;
-  assert.equal(page.el("update-text").textContent, "Version 1.3.0 is available");
+  assert.equal(page.el("update-text").textContent, "Version 1.3.0 available");
   assert.equal(page.el("update-link").textContent, "Release Notes");
   assert.equal(page.document.title, "LiveCueDesk", "回放的更新提示不改标题");
   page.push({ type: "update_available", version: "1.3.1", can_auto: false, url: "https://example.invalid/dl" });
-  assert.equal(page.el("update-link").textContent, "Download New Version");
+  assert.equal(page.el("update-link").textContent, "Download");
   assert.equal(page.document.title, "Update Available · LiveCueDesk");
   const btn = page.el("update-btn");
   btn.click();                                                            // 直播中：先要再点一次
@@ -771,13 +771,13 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   btn.click();
   assert.equal(btn.textContent, "Updating…");
   page.push({ type: "status", state: "idle", detail: "" });
-  assert.equal(btn.textContent, "Update Now");
+  assert.equal(btn.textContent, "Update");
 
   page.el("app-version").click();
   assert.equal(note(), " · Checking for updates…");
   page.offline();
   page.el("app-version").click();
-  assert.equal(note(), " · Not connected to the local service");
+  assert.equal(note(), " · Not connected");
   page.online();
 
   const migrate = (msg) => page.push(Object.assign({ type: "glossary_migration" }, msg));

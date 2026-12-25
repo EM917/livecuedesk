@@ -953,39 +953,40 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self.audit.update_stop(from_version, to_version)
         self._stop_reason = "update"
         await self.stop_stream(quiet=True)
-        if pip_minutes:
-            text = L("正在更新，监听已暂停：先安装新版本需要的组件（最长约 {} 分钟），"
-                     "装好后自动重启并恢复监听",
-                     "Updating. Monitoring is paused while the new version’s components "
-                     "install (up to about {} min). Then the app restarts and resumes "
-                     "monitoring.").format(pip_minutes)
-        else:
-            text = L("正在更新，监听已暂停（约 1 分钟后自动恢复）",
-                     "Updating. Monitoring is paused and resumes in about 1 minute.")
-        await self.server.status("connecting", text)
+        text = L("\n", "\n").join([
+            L("更新中，监听已暂停", "Updating. Monitoring paused."),
+            L("完成后自动重新打开并恢复监听。", "The app restarts and resumes monitoring when done."),
+            L("安装组件最长约 {} 分钟。", "Installing components takes up to about {} min.").format(pip_minutes)
+            if pip_minutes else L("预计约 1 分钟。", "Takes about 1 min.")])
+        await self.server.status("connecting", text, tone="attn")
         return token
 
-    async def _resume_after_update_failure(self, token, text):
+    async def _resume_after_update_failure(self, token, reason, main=None):
         """停了监听之后更新没成：工作区还是旧代码，在当前版本上把监听恢复起来，并用持续
         提示说清楚（状态行马上会被「连接中/直播中」盖掉，一次性提示几秒就没了）。
 
-        更新期间中控自己点过开始/停止，或者此刻已经在监听：照中控的意思，不再替他开始。"""
+        更新期间中控自己点过开始/停止，或者此刻已经在监听：照中控的意思，不再替他开始。
+        main：新版本其实已经装好、只是没能自己重新打开（updater.UPDATED_REOPEN）：主行写这一句，不说更新失败。"""
+        from .provenance import app_version
+        from .updater import REOPEN_AFTER_STREAM, UPDATE_FAILED
         if load_settings().get("resume_after_update") is not None:
             save_setting("resume_after_update", None)   # 这个进程接着听，不再靠重启后恢复
         self._update_pause = None
         token = token or {}
         url = token.get("url")
+        nl = L("\n", "\n")
+        version = L("当前版本：v{}", "Current version: v{}").format(app_version())
+        failed = nl.join([UPDATE_FAILED, reason, version]) if main is None else None
         if token.get("operator_acted") or self._stream_active():
-            await self._incident("update", "warn",
-                                 L("一键更新没完成：{}", "The update didn’t finish: {}.").format(text))
+            after = [REOPEN_AFTER_STREAM] if self._stream_active() else []
+            await self._incident("update", "warn", failed if main is None else nl.join([main] + after))
             return
         if not url:
-            await self.server.status("idle", text)
+            await self.server.status("idle", failed if main is None else main, tone="attn")
             return
-        await self._incident("update", "warn",
-                             L("一键更新没完成：{}。已在当前版本上自动恢复监听",
-                               "The update didn’t finish: {}. Monitoring resumed on the "
-                               "current version.").format(text))
+        await self._incident("update", "warn", nl.join(
+            [L("更新失败，已恢复监听", "Update failed. Monitoring resumed."), reason, version] if main is None else
+            [main, L("监听已在旧版本上恢复。", "Monitoring resumed on the old version."), REOPEN_AFTER_STREAM]))
         self._resume_reason = "update_failed"
         # 品牌词表跟着这次恢复走：token 里没有这个键（老流程/测试构造的半成品
         # token）按不限处理，和「缺字段按不限」的宽容原则一致
@@ -1042,9 +1043,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             print("[信息] 一键更新留下的「重启后接着监听」记号已超过 {} 分钟或内容不对，没有自动开始"
                   .format(self.RESUME_AFTER_UPDATE_MAX_SEC // 60))
             return False
-        from .provenance import app_version, streamer_of
+        from .provenance import app_version
         media = marker.get("media")
-        streamer = streamer_of(url)
         # 新版本起不来、退回到这个版本之后接着听（app/update_guard.py 在记号里写了 rolled_back_from）：
         # 状态行和审计都照实说是退回来的，不说「已更新到」
         rolled_back_from = marker.get("rolled_back_from")
@@ -1058,14 +1058,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 开播时间：记号里有就算同一场（老记号没有这个键，当新的一场）
         self._restore_started_at = self._valid_started_at(marker.get("session_started_at"), now)
         if rolled_back_from:
-            text = L("一键更新到 v{} 之后字幕界面一直没有连上，已退回 v{}，正在自动恢复监听{}…",
-                     "After the update to v{}, the caption window never connected. The app went back "
-                     "to v{}. Resuming monitoring{}…").format(
-                str(rolled_back_from).lstrip("vV"), app_version(), " @" + streamer if streamer else "")
+            text = L("已退回 v{}，正在恢复监听…\nv{} 启动后字幕界面未连接。",
+                     "Reverted to v{0}. Resuming monitoring…\n"
+                     "After the update to v{1}, the caption window never connected.").format(
+                app_version(), str(rolled_back_from).lstrip("vV"))
         else:
-            text = L("已更新到 v{}，正在自动恢复监听{}…", "Updated to v{}. Resuming monitoring{}…").format(
-                app_version(), " @" + streamer if streamer else "")
-        await self.server.status("connecting", text)
+            text = L("已更新到 v{}，正在恢复监听…", "Updated to v{}. Resuming monitoring…").format(app_version())
+        await self.server.status("connecting", text, tone="attn" if rolled_back_from else "ok")
         await self.start_stream(url, media=media if isinstance(media, str) and media else None)
         return True
 

@@ -138,7 +138,7 @@ def test_delete_refuses_models_in_use_even_if_asked(tmp_path):
 
     freed, done, failed = asyncio.run(go())
     assert done == [] and freed == 0
-    assert failed and "正在使用中" in failed[0]
+    assert failed == ["mlx-community/whisper-large-v3-mlx（使用中）"]
     assert d.exists()
 
 

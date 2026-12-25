@@ -115,7 +115,7 @@ row(7, "#migrate-btn 迁移旧词表：点了发 migrate_glossary，回包 plan 
   assert.deepEqual(sentOf(page, "migrate_glossary").pop(), { type: "migrate_glossary", confirm: true });
 });
 
-row(8, "#update-btn 一键更新：首页点一下发 apply_update", (lang) => {
+row(8, "#update-btn 更新：首页点一下发 apply_update", (lang) => {
   const page = homePage(lang, { update: UPDATE });
   inChain(page, "update-btn", "update-bar");
   assertShown(page, "update-btn");
@@ -123,17 +123,18 @@ row(8, "#update-btn 一键更新：首页点一下发 apply_update", (lang) => {
   assert.deepEqual(sentOf(page, "apply_update"), [{ type: "apply_update" }]);
 });
 
-row(9, "#update-link 更新说明：指向新版本说明页；不能自动更新时变成「前往下载」按钮样式", (lang, L) => {
+row(9, "#update-link 更新说明：指向新版本说明页；不能自动更新时变成「下载」按钮样式", (lang, L) => {
   const page = homePage(lang, { update: UPDATE });
   assertShown(page, "update-link");
   assert.equal(page.el("update-link").href, UPDATE.url);
   assert.equal(page.el("update-link").textContent, L("更新说明", "Release Notes"));
   const zip = homePage(lang, { update: Object.assign({}, UPDATE, { can_auto: false }) });
   assert.equal(zip.el("update-link").className, "btn primary");
-  assert.ok(hiddenNow(zip, "update-btn"), "ZIP 安装没有「一键更新」");
+  assert.equal(zip.el("update-link").textContent, L("下载", "Download"));
+  assert.ok(hiddenNow(zip, "update-btn"), "ZIP 安装没有「更新」");
 });
 
-row(10, ".update-zip-note a（动态）怎么更新：只在不能自动更新时才有，指向仓库说明页", (lang) => {
+row(10, ".update-zip-note a（动态）安装说明：只在不能自动更新时才有，指向仓库说明页", (lang) => {
   const page = homePage(lang, { update: Object.assign({}, UPDATE, { can_auto: false }) });
   const note = page.el("update-bar").querySelector(".update-zip-note");
   assert.ok(note, "不能自动更新：多出一行说明");
@@ -144,15 +145,44 @@ row(10, ".update-zip-note a（动态）怎么更新：只在不能自动更新�
   assert.equal(homePage(lang, { update: UPDATE }).el("update-bar").querySelector(".update-zip-note"), null, "能自动更新就没有");
 });
 
-row(11, "#fix-command-copy 复制：状态消息带命令才露；点了写「已选中，按 ⌘C」（页面里没有剪贴板）", (lang, L) => {
+row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅的「详情」最后；点了写「已选中，按 ⌘C」（页面里没有剪贴板）", (lang, L) => {
   const page = homePage(lang);
   assert.ok(hiddenNow(page, "fix-command"), "没有命令时整条藏着");
-  page.push({ type: "status", state: "error", detail: "demo problem", command: "xattr -dr demo ~/demo" });
+  page.push({ type: "status", state: "error", detail: "demo problem\nstep", command: "xattr -dr demo ~/demo" });
+  const rest = page.el("status-banner").querySelector(".banner-rest");
+  assert.equal(rest.children[rest.children.length - 1].id, "fix-command", "命令紧跟在详情最后一行下面");
+  assert.ok(rest.classList.contains("hidden"), "默认收着");
+  page.el("status-banner").querySelector(".banner-more").click();
+  assert.ok(!rest.classList.contains("hidden"));
   assertShown(page, "fix-command-copy");
   inChain(page, "fix-command-copy", "fix-command");
   page.el("fix-command-copy").click();
   assert.equal(page.el("fix-command-copy").textContent, L("已选中，按 ⌘C", "Selected. Press ⌘C"));
   assert.equal(page.sent.filter((m) => m.type !== "hello").length, 0, "本地的事，不发消息");
+  page.push({ type: "status", state: "idle", detail: "demo problem\nstep" });
+  assert.ok(hiddenNow(page, "fix-command"), "下一条不带命令：收起");
+  page.push({ type: "status", state: "error", detail: "", command: "xattr -dr demo ~/demo" });
+  assertShown(page, "fix-command-copy");
+});
+
+row(11.5, "状态横幅的 tone：只管灯的颜色，下一条不带的照旧按状态定", (lang) => {
+  const page = homePage(lang);
+  const cls = () => ["ok", "cond-info", "cond-attn", "cond-fail"].filter((c) => page.el("status-banner").classList.contains(c));
+  page.push({ type: "status", state: "idle", detail: "a", tone: "ok" });
+  assert.deepEqual(cls(), ["ok", "cond-info"], "办成了：绿，次序同普通的一条");
+  page.push({ type: "status", state: "idle", detail: "b", tone: "attn" });
+  assert.deepEqual(cls(), ["cond-attn"]);
+  page.push({ type: "status", state: "idle", detail: "c" });
+  assert.deepEqual(cls(), ["cond-info"]);
+});
+
+row(11.6, "#app-version 悬停：很多天没查到更新时，最近一次的原因接在「检查更新」后面", (lang, L) => {
+  const plain = L("检查更新", "Check for Updates");
+  const page = homePage(lang, { update_check: { note: "N days", detail: "last" } });
+  assert.match(page.el("app-version").textContent, / · N days$/);
+  assert.equal(page.el("app-version").title, plain + "\nlast");
+  page.push({ type: "config", update_check: null });
+  assert.equal(page.el("app-version").title, plain);
 });
 
 const FOUR = "one\ntwo\nthree\nfour";
@@ -734,7 +764,7 @@ row(59, "#disk-head 磁盘空间：记录与系统第 4 行，点开才发 disk_
   assertShown(page, "disk-list");
 });
 
-row(60, ".disk-item 勾选（动态）：点了本地刷新「删除所选」；「使用中」的灰着不能选", (lang) => {
+row(60, ".disk-item 勾选（动态）：点了本地刷新「删除」按钮的字；「使用中」的灰着不能选", (lang) => {
   const page = homePage(lang);
   open(page, "disk");
   page.push(Object.assign({ type: "disk" }, DISK));              // 展开才去要，回包到了才有列表
@@ -749,7 +779,7 @@ row(60, ".disk-item 勾选（动态）：点了本地刷新「删除所选」；
   assert.equal(page.sent.filter((m) => m.type !== "hello" && m.type !== "disk_inventory").length, 0);
 });
 
-row(61, "#disk-delete 删除所选：先 confirm，答是发 disk_delete {ids}，答否不发", (lang) => {
+row(61, "#disk-delete 删除：先 confirm，答是发 disk_delete {ids}，答否不发", (lang) => {
   const no = homePage(lang);
   open(no, "disk");
   no.push(Object.assign({ type: "disk" }, DISK));

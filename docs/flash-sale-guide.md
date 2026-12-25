@@ -132,7 +132,7 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 
 ## 9. Updating
 
-The flash-sale module is updated together with LiveCueDesk. If an update would replace its files while it is running, Update Now does not update and asks you to quit the dedicated Chrome first. After an update, the new module takes effect the next time you open it. Your sign-in and saved values stay where they are.
+The flash-sale module is updated together with LiveCueDesk. If an update would replace its files while it is running, clicking Update does not update and asks you to quit the dedicated Chrome first. After an update, the new module takes effect the next time you open it. Your sign-in and saved values stay where they are.
 
 ## 10. More details
 

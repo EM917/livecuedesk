@@ -275,14 +275,14 @@ def test_disk_delete_failures_read_in_both_languages(tmp_path, monkeypatch):
         ids, hf_dir=hub, log_dir=logs, ollama_models=models, ollama_delete=ollama_refuses,
         active_ollama="hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M"))
     assert (freed, done) == (0, [])
-    assert failed == ["hf:nope：不在盘点清单里，跳过",
-                      "hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M：正在使用中，不删",
-                      "llama3:8b：Ollama 没有删除成功",
-                      "someone/other-model：Resource busy"]
-    assert [en(f) for f in failed] == ["hf:nope: not in the list, skipped",
-                                       "hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M: in use, not deleted",
-                                       "llama3:8b: Ollama didn’t delete it",
-                                       "someone/other-model: Resource busy"]
+    assert failed == ["hf:nope（不在列表中）",
+                      "hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M（使用中）",
+                      "llama3:8b（Ollama 删除失败）",
+                      "someone/other-model（Resource busy）"]
+    assert [en(f) for f in failed] == ["hf:nope (not in the list)",
+                                       "hf.co/tencent/Hy-MT2-1.8B-GGUF:Q4_K_M (in use)",
+                                       "llama3:8b (Ollama didn’t delete it)",
+                                       "someone/other-model (Resource busy)"]
 
 
 def test_a_cache_entry_that_points_outside_is_refused_in_both_languages(tmp_path):
@@ -296,8 +296,8 @@ def test_a_cache_entry_that_points_outside_is_refused_in_both_languages(tmp_path
         pytest.skip("这台机器上建不了目录符号链接")
     _, _, failed = run(diskspace.delete(["hf:models--evil--escape"], hf_dir=hub,
                                         log_dir=tmp_path / "logs"))
-    assert failed == ["evil/escape：路径不在缓存目录内，拒绝"]
-    assert en(failed[0]) == "evil/escape: path is outside the cache folder, refused"
+    assert failed == ["evil/escape（路径无效）"]
+    assert en(failed[0]) == "evil/escape (invalid path)"
     assert outside.is_dir()
 
 

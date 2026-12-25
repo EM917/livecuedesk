@@ -242,25 +242,23 @@ async def delete(item_ids, hf_dir=None, log_dir=None, current_log=None,
     for item_id in item_ids:
         it = known.get(str(item_id))
         if it is None:
-            failed.append(L("{}：不在盘点清单里，跳过", "{}: not in the list, skipped").format(item_id))
+            failed.append(L("{}（不在列表中）", "{} (not in the list)").format(item_id))
             continue
         if it["role"] == "in_use":
             # 界面上这类勾选框是禁用的，但清单可能是开播前刷出来的——服务端必须自己守
-            failed.append(L("{}：正在使用中，不删", "{}: in use, not deleted").format(it["label"]))
+            failed.append(L("{}（使用中）", "{} (in use)").format(it["label"]))
             continue
         try:
             if it["kind"] == "hf":
                 target = (hub / it["id"][len("hf:"):]).resolve()
                 # 双保险：必须仍在缓存目录之内、且是 models-- 开头的目录
                 if hub.resolve() not in target.parents or not target.name.startswith("models--"):
-                    failed.append(L("{}：路径不在缓存目录内，拒绝",
-                                    "{}: path is outside the cache folder, refused")
-                                  .format(it["label"]))
+                    failed.append(L("{}（路径无效）", "{} (invalid path)").format(it["label"]))
                     continue
                 shutil.rmtree(target)
             elif it["kind"] == "ollama":
                 if ollama_delete is None or not await ollama_delete(it["label"]):
-                    failed.append(L("{}：Ollama 没有删除成功", "{}: Ollama didn’t delete it")
+                    failed.append(L("{}（Ollama 删除失败）", "{} (Ollama didn’t delete it)")
                                   .format(it["label"]))
                     continue
             elif it["kind"] == "evidence":
@@ -281,7 +279,7 @@ async def delete(item_ids, hf_dir=None, log_dir=None, current_log=None,
             freed += it["size"]
             done.append(it["id"])
         except OSError as exc:
-            failed.append(L("{}：{}", "{}: {}").format(it["label"], of(exc)))
+            failed.append(L("{}（{}）", "{} ({})").format(it["label"], of(exc)))
     return freed, done, failed
 
 

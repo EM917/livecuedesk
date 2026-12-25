@@ -802,6 +802,7 @@ const guideSrc = () => `(() => {
       E('span', 'font-weight:400;color:#6e6e73', en ? 'Open' : '已打开', head);
       const x = E('button', BTN + 'color:#86868b;padding:0 0 0 8px;margin-left:auto', '✕', head);
       x.tabIndex = -1;
+      x.setAttribute('aria-label', en ? 'Close' : '关闭');
       x.onclick = () => { closedFor = warnOf(s); host.style.display = 'none'; };
       const warn = (tone, name, state) => {
         const w = E('div', LINE + 'color:#b33000;background:rgba(255,149,0,.12);border-radius:8px;padding:6px 8px;margin-bottom:6px', '', box);

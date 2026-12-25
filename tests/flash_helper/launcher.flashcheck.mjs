@@ -2267,7 +2267,7 @@ const CARD_PARTS = `(() => { const h = document.getElementById('fsa-guide'); if 
   const parts = [...box.querySelectorAll('*')].map(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join('')).filter(Boolean);
   const g = box.querySelector('[role=group]'); let ds = null; try { ds = JSON.parse(h.getAttribute('data-s')); } catch (e) {}
   const more = box.querySelector('[aria-controls=fsa-guide-detail]'), detail = box.querySelector('#fsa-guide-detail'), lamp = box.querySelector('[aria-hidden=true]');
-  return { shown: h.style.display !== 'none', parts, more: more && [more.textContent, more.getAttribute('aria-label'), more.getAttribute('aria-expanded'), detail.hidden, getComputedStyle(detail).display].join(), lamp: lamp && getComputedStyle(lamp).backgroundColor, aria: g && g.getAttribute('aria-label'), pressed: [...box.querySelectorAll('button[data-lang]')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')), ds }; })()`;
+  return { shown: h.style.display !== 'none', parts, more: more && [more.textContent, more.getAttribute('aria-label'), more.getAttribute('aria-expanded'), detail.hidden, getComputedStyle(detail).display].join(), lamp: lamp && getComputedStyle(lamp).backgroundColor, close: ([...box.querySelectorAll('button')].find(b => b.textContent === '✕') || box).getAttribute('aria-label'), aria: g && g.getAttribute('aria-label'), pressed: [...box.querySelectorAll('button[data-lang]')].map(b => b.dataset.lang + ':' + b.getAttribute('aria-pressed')), ds }; })()`;
 const cardClick = label => `(() => { const h = document.getElementById('fsa-guide'); [...h.shadowRoot.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(label)})).click(); return 1; })()`;
 const LAMP = { on: 'rgb(52, 199, 89)', warn: 'rgb(255, 159, 10)', fail: 'rgb(255, 59, 48)' };   // 标题前的圆点
 // 人真的点(isTrusted):页面脚本的 .click() 不算
@@ -2843,6 +2843,7 @@ await run('langcard', async () => {
   const kz = await cardIs(x => !!x.ds);
   check('中文:卡片上的字逐字对得上,有「中文 | EN」开关(中文选中,aria-label「语言」)', !!kz && same(kz.parts, ZH_PARTS) && kz.aria === '语言' && kz.pressed.join() === 'zh:true,en:false' && kz.ds.lang === 'zh', kz);
   check('标题圆点是绿的;三步默认收着(aria-expanded 是 false,量出来不显示),读屏名「详情：闪购助手」', !!kz && kz.lamp === LAMP.on && kz.more === '详情,详情：闪购助手,false,true,none', kz);
+  check('中文:✕ 的读屏名「关闭」', !!kz && kz.close === '关闭', kz);
   await realClick(c, sid, '详情');
   const ko = await cardIs(x => /,true,false,block$/.test(x.more), 3000);
   check('点「详情」:展开,按钮的字和读屏名不变,不抢焦点', !!ko && ko.more === '详情,详情：闪购助手,true,false,block' && same(ko.parts, ZH_PARTS) && (await ev(c, sid, 'document.activeElement === document.body')) === true, ko);
@@ -2870,6 +2871,7 @@ await run('langcard', async () => {
   check('闪购助手存下 {lang: en, at: 点的时候}(比默认的 at 1 新,人点的赢),权限 600', !!fe && fe.at >= tc && fe.at > 1 && fe.at <= Date.now() && mode(lf) === '600', fe);
   const kd = await cardIs(x => x.ds.lang === 'en', 5000);
   check('闪购助手马上写回卡片(data-s 的 lang 是 en):EN 选中,aria-label「Language」', !!kd && kd.pressed.join() === 'zh:false,en:true' && kd.aria === 'Language' && same(kd.parts, EN_PARTS), kd);
+  check('英文:✕ 的读屏名「Close」', !!kd && kd.close === 'Close', kd);
   check('英文卡片上除了开关上的「中文」没有中文字', !!kd && kd.parts.every(p => p === '中文' || !HAS_CJK.test(p)), kd && kd.parts);
   check('运行日志记一行(中文)', nOf(logOf(inst), '语言换成 English(引导卡片)') === 1);
   // 页面通过对语言跟上

@@ -1247,7 +1247,7 @@ await run('P9', async () => {
     const before = pids();
     const r = await runOnce(LAUNCHER, x.env, [], 40000);
     const ch = chooseCalls(x), rows = ch[0] ? ch[0].params.slice(5) : [];
-    T('P9b 两个窗口都开着:选账号框的行只有「关闭窗口…」,确认按钮是「下一步」,标题「已打开 2 个窗口」、提示「最多 2 个。…」;答 CANCEL → 入口退出 0,没起任何子进程(pid 文件没变)', '满了还给开', ch.length === 1 && JSON.stringify(rows) === JSON.stringify(['关闭窗口…']) && ch[0].params[2] === '下一步' && ch[0].params[0] === '已打开 2 个窗口' && /default items/.test(ch[0].argv.join('\n')) && ch[0].params[1] === '最多 2 个。打开其他账号前需关闭窗口。\n30 秒后自动取消。' && r.code === 0 && JSON.stringify(pids()) === JSON.stringify(before) && before.length === 2, { code: r.code, ch, before, after: pids() });
+    T('P9b 两个窗口都开着:选账号框的行只有「关闭窗口…」,确认按钮是「下一步」,标题「已打开 2 个窗口」、提示「最多 2 个。…」;答 CANCEL → 入口退出 0,没起任何子进程(pid 文件没变)', '满了还给开', ch.length === 1 && JSON.stringify(rows) === JSON.stringify(['关闭窗口…']) && ch[0].params[2] === '下一步' && ch[0].params[0] === '已打开 2 个窗口' && /default items/.test(ch[0].argv.join('\n')) && ch[0].params[1] === '最多 2 个。打开其他账号前需关闭一个窗口。\n30 秒后自动取消。' && r.code === 0 && JSON.stringify(pids()) === JSON.stringify(before) && before.length === 2, { code: r.code, ch, before, after: pids() });
     await finish(x);
   }
   {   // P9c 只有 s2 的假 Chrome 在 q1、没有助手:不弹选账号框,接回到窗口 2

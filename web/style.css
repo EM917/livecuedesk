@@ -1223,7 +1223,7 @@ body:not(.home) .copyright.noting #app-version {
    （精确 / 变体 / 疑似），颜色之外还有字可认。标题行的灯、状态字按页面上还在的最重那条上色（app.js paintAlertHead） */
 .alert-note { margin: 0 0 6px; font-size: var(--fs-footnote); font-weight: 400; color: var(--label-2); }
 .alert-list { display: flex; flex-direction: column; }
-.alert-item { display: flex; flex-direction: column; padding: 8px 0; border-top: 0.5px solid var(--hairline); }
+.alert-item { position: relative; display: flex; flex-direction: column; padding: 8px 0; border-top: 0.5px solid var(--hairline); }
 .alert-item:first-child { border-top: 0; padding-top: 2px; }
 /* 报警条目的头一行：分级胶囊、词（加粗，精确的用红）、账号（常规字重、灰），时间靠右、等宽、灰（app.js renderAlert 把三段各包一层，
    外面那层 display: contents，三段直接排进这一行）。程序没给命中位置，不加下划线 */
@@ -2084,7 +2084,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .gev-line .guard-pill:not(.weak) { padding-left: 0; }
 .gev-note { color: var(--label-2); }
 /* 同上：留意页里红级那条的模型意见行也不用红字 */
-.gev-redo-note { margin-top: 2px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); }
+.gev-redo-note { position: relative; margin-top: 2px; font-size: var(--fs-footnote); line-height: 1.4; color: var(--label-2); }
 .gev-accounts { margin-top: 2px; font-size: var(--fs-footnote); color: var(--label-2); }
 .gev-account-list { margin: 2px 0 0 16px; }
 .gev-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

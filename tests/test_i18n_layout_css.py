@@ -222,6 +222,9 @@ FIT_RULES = [
     ('', '.engine-note-text', {'flex': '1 1 auto'}),
     ('', '.flash-remind-row', {'gap': '12px'}),
     ('', '.ln-plain > .ln-head > .lamp', {'visibility': 'hidden'}),
+    # 这两处里有只给读屏的绝对定位字：自己不定位，它会把外层撑出一大段空白
+    ('', '.alert-item', {'position': 'relative'}),
+    ('', '.gev-redo-note', {'position': 'relative'}),
 ]   # 窄处版面规则完
 
 

@@ -105,3 +105,18 @@ for (const lang of ["zh", "en"]) {
     assert.equal(more.getAttribute("aria-expanded"), "false");
   });
 }
+
+for (const lang of ["zh", "en"]) {
+  const zh = lang === "zh";
+  test("报警那一格的标题：没有可用词条只写这一句；1 个词条英文用单数（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true });
+    const head = () => page.el("alert-state").textContent;
+    page.push({ type: "watchlist", count: 0 });
+    assert.equal(head(), zh ? "无可用词条" : "No usable terms");
+    page.push({ type: "watchlist", count: 1 });
+    assert.equal(head(), zh ? "已开启 · 1 个词条" : "On · 1 term");
+    page.push({ type: "watchlist", count: 2 });
+    assert.equal(head(), zh ? "已开启 · 2 个词条" : "On · 2 terms");
+  });
+}

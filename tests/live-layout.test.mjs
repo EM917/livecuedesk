@@ -282,7 +282,7 @@ for (const lang of ["zh", "en"]) {
     const plain = T2("违禁词报警", "Banned-Term Alerts");
     assert.deepEqual(chip(), [T2("已开启", "On"), false, plain]);
     page.push({ type: "watchlist", count: 0 });
-    assert.deepEqual(cell(), [T2("已开启 · 无可用词条", "On · No usable terms"), "lamp fail",
+    assert.deepEqual(cell(), [T2("无可用词条", "No usable terms"), "lamp fail",
                               T2("无可用词条，不会报警", "No usable terms. No alerts will show.")]);
     assert.deepEqual(chip(), [T2("无可用词条", "No usable terms"), true,
                               T2("违禁词报警：无可用词条，不会报警", "Banned-Term Alerts: No usable terms. No alerts will show.")]);

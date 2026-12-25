@@ -5805,8 +5805,9 @@
     var tone = !streamActive ? "" : n ? alertWorst() : !alertsEnabled ? "" : noTerms ? "fail" : "on";
     var head = n ? LN(n, n + " 条", "1 alert", n + " alerts")
                  : !alertsEnabled ? L("已关闭", "Off")
-                 : noTerms ? L("已开启 · 无可用词条", "On · No usable terms")
-                 : watchlistCount > 0 ? L("已开启 · " + watchlistCount + " 个词条", "On · " + watchlistCount + " terms")
+                 : noTerms ? L("无可用词条", "No usable terms")
+                 : watchlistCount > 0 ? LN(watchlistCount, "已开启 · " + watchlistCount + " 个词条",
+                                           "On · 1 term", "On · " + watchlistCount + " terms")
                  : L("已开启", "On");
     alertStateEl.textContent = head;
     alertStateEl.classList.toggle("is-fail", tone === "fail");

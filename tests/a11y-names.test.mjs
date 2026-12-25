@@ -18,3 +18,7 @@ test("品牌词表的「添加」：读屏名带上是哪张词表", () => {
   assert.equal(attr("brand-hint-open", "aria-label"), "添加：品牌词表");
   assert.equal(attr("brand-hint-open", "data-en-aria-label"), "Add: Brand Glossary");
 });
+
+test("「更新」按钮接着更新条那一句：等第二下时读屏听得到监听会暂停", () => {
+  assert.equal(attr("update-btn", "aria-describedby"), "update-text");
+});

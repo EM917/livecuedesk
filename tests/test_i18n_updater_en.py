@@ -163,9 +163,9 @@ def _live():
      "You can update again after you stop."),
     ({"fetch": (None, "", "timeout")},
      "Update failed. Monitoring continues.\nCouldn’t get the new version from GitHub (download didn’t "
-     "finish in 90 sec). Monitoring continues. You can update again after you stop."),
+     "finish in 90 sec). You can update again after you stop."),
     ({"rev-parse:HEAD": (0, TARGET + "\n", "")},
-     "Update failed. Monitoring continues.\nThe remote branch has nothing newer. Monitoring continues."),
+     "Update failed. Monitoring continues.\nThe remote branch has nothing newer."),
     ({}, "Not updated. Monitoring started.\nMonitoring started during the update, so v9.9.9 wasn’t installed. "
          "You can update again after you stop.\nMonitoring continues."),
 ])

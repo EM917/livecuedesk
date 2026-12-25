@@ -188,7 +188,7 @@ def test_live_update_that_cannot_fetch_keeps_monitoring_and_says_so(monkeypatch,
     assert pip_calls == [] and execs == []
     assert not any(e[0] in ("rev-parse", "merge") for e in events)
     notice = server.of_type("notice")[-1]["text"]
-    assert notice == ("更新失败，监听未中断\n无法从 GitHub 获取新版本（{} 秒内未完成下载）。监听未中断，停止后可再次更新。"
+    assert notice == ("更新失败，监听未中断\n无法从 GitHub 获取新版本（{} 秒内未完成下载）。停止后可再次更新。"
                       .format(updater_mod.FETCH_TIMEOUT_SEC))
     assert server.of_type("update_aborted")                     # 按钮要恢复，能再试
     assert not [s for s in server.statuses() if s[0] == "idle"]  # 直播中不许把界面打回待机
@@ -2032,7 +2032,7 @@ def test_update_with_nothing_newer_on_the_tracked_branch_does_not_pause(monkeypa
     p.updater = u
     run(p._apply_update())
     assert state["stops"] == [] and pip_calls == [] and execs == []
-    assert server.of_type("notice")[-1]["text"] == "更新失败，监听未中断\n远端分支没有更新的提交。监听未中断。"
+    assert server.of_type("notice")[-1]["text"] == "更新失败，监听未中断\n远端分支没有更新的提交。"
 
     idle_server, idle_events = RecordingServer(), []
     u2, pip_calls2, execs2 = make_updater(monkeypatch, idle_server, idle_events,
@@ -2069,7 +2069,7 @@ def test_live_update_to_a_tag_off_the_tracked_branch_keeps_monitoring(monkeypatc
     run(p._apply_update())
     assert state["stops"] == [] and pip_calls == [] and execs == []
     notice = server.of_type("notice")[-1]["text"]
-    assert notice == "更新失败，监听未中断\n版本 v9.9.9 不在此安装跟踪的分支上。监听未中断。"
+    assert notice == "更新失败，监听未中断\n版本 v9.9.9 不在此安装跟踪的分支上。"
     assert "停止后" not in notice
     mainline = next(e for e in events if e[0] == "merge-base:mainline")
     assert mainline[1] == ("merge-base", "--is-ancestor", TARGET, TARGET)   # 标签的提交、@{u}

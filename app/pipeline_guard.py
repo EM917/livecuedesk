@@ -1584,9 +1584,9 @@ def guard_notice(code):
 def guard_notice_log(code):
     """同一批提示在终端（也就是运行日志）里的那句。界面文字怎么改都不动它：翻旧日志按这几句找。"""
     return {
-        "marks_corrupt": "关注名单读不出来，先从空的开始，原来的已备份",
-        "marks_unreadable": "关注名单读不出来，先从空的开始，这场的改动不会保存",
-        "marks_write_failed": "关注名单没存上，先记着，下次改动和停止时再存",
-        "marks_full": "关注名单已满（{} 人），先移出几位再加入".format(MAX_VIEWERS),
-        "rules_changed": "弹幕留意的规则文件已修改，点「停止」再「开始翻译」后生效",
+        "marks_corrupt": "关注名单读不出来，先从空的开始，原来的已备份",  # i18n: terminal
+        "marks_unreadable": "关注名单读不出来，先从空的开始，这场的改动不会保存",  # i18n: terminal
+        "marks_write_failed": "关注名单没存上，先记着，下次改动和停止时再存",  # i18n: terminal
+        "marks_full": "关注名单已满（{} 人），先移出几位再加入".format(MAX_VIEWERS),  # i18n: terminal
+        "rules_changed": "弹幕留意的规则文件已修改，点「停止」再「开始翻译」后生效",  # i18n: terminal
     }.get(code, "")

@@ -1662,12 +1662,10 @@ def test_a_spaced_path_after_a_path_stops_where_the_words_stop():
     assert viewer_mod.scrub_text("写不进 /tmp/x 磁盘 识别/翻译 停了", 1000) == "写不进 … 磁盘 识别/翻译 停了"
 
 
-def test_a_phone_never_sees_a_spaced_path_in_a_notice(loop, monkeypatch):
-    """走真的白名单：回放里的和实时的持续提示，中文和派生的英文都不带路径的任何一截。"""
+def _notices_on_the_phone(text, monkeypatch):
+    """同一段提示走真的白名单发两遍（一条在回放里、一条实时），返回手机收到的两条。"""
     from app import i18n
-    from app.browser_login import fda_steps
 
-    text = fda_steps([SPACED_PATH])
     monkeypatch.setattr(i18n, "I18N_ENABLED", True)
     server = StubServer(incidents={"fda": {"id": "fda", "level": "warn", "text": text, "ts": 1.0}})
     hub = make_hub(server)
@@ -1680,4 +1678,27 @@ def test_a_phone_never_sees_a_spaced_path_in_a_notice(loop, monkeypatch):
         for field in ("text", "text_en"):
             for piece in ("Jane", "Doe", "miniconda3"):
                 assert piece not in m[field], (field, m[field])
-        assert "「…」" in m["text"] and "“…”" in m["text_en"]
+    return notices
+
+
+def test_a_phone_never_sees_a_spaced_path_in_a_notice(loop, monkeypatch):
+    """路径在第一行（手机只收这一行）：换成「…」，中文和派生的英文都不带路径的任何一截，前后的字还在。"""
+    from app.i18n import L
+
+    text = L("无法读取「{}」，请检查权限", "Can’t read “{}”. Check permissions").format(SPACED_PATH)
+    for m in _notices_on_the_phone(text, monkeypatch):
+        assert m["text"] == "无法读取「…」，请检查权限"
+        assert m["text_en"] == "Can’t read “…”. Check permissions"
+
+
+def test_a_phone_gets_only_the_first_line_of_a_notice(loop, monkeypatch):
+    """多行的提示（真的授权步骤，路径单独占一行）：第二行以后是详情，不发给手机，中英都一样。"""
+    from app.browser_login import fda_steps
+
+    text = fda_steps([SPACED_PATH])
+    zh, en = str(text).split("\n"), text.en.split("\n")
+    assert any(SPACED_PATH in line for line in zh[1:])           # 路径确实在后面几行
+    assert any(SPACED_PATH in line for line in en[1:])
+    for m in _notices_on_the_phone(text, monkeypatch):
+        assert m["text"] == zh[0].strip()
+        assert m["text_en"] == en[0].strip()

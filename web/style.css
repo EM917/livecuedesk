@@ -2008,6 +2008,11 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 /* 箭头 ›：抽屉收着朝右，开着转成朝上 */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
+/* 窄窗口只留箭头、收起「查看」两个字，把地方让给件数；读屏照念 */
+@media (max-width: 599.98px) {
+  .guard-bar-view { font-size: 0; }
+  .guard-bar-view::after { font-size: var(--fs-callout); margin-left: 0; }
+}
 /* 「全部已读」：和「标为已读」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
 #guard-bar-seen, #guard-bar-seen:hover, #guard-bar-seen:active {
   flex: none; height: auto; min-height: 0; padding: 0 2px; border-radius: 4px;

@@ -79,7 +79,7 @@ OLD_SETTINGS_PATH = re.compile(
     r"|在设置里|设置的「"                    # 在设置里 / 设置的「弹幕留意」
     r"|(?<!System )Settings ?[>›→]"         # Settings > X
     r"|\bin Settings\b|\bunder Settings\b|Settings (?:group|row|list|section)\b"
-    r"|(?<!系统)到设置里|(?<!系统)设置中|(?<!系统)设置页|打开设置(?!窗口)"      # 到设置里 / 设置中 / 设置页 / 打开设置（「打开设置窗口」是 TikTok 页面的窗口，放过）
+    r"|(?<!系统)到设置里|(?<!系统)设置中(?! · 剩余 )|(?<!系统)设置页|打开设置(?!窗口)"      # 到设置里 / 设置中 / 设置页 / 打开设置（「打开设置窗口」是 TikTok 页面的窗口，放过；「设置中 · 剩余 N」是闪购面板的状态，正在设轮次，也放过）
     r"|(?<!System )Settings (?:page|tab|menu|panel)\b|(?<!System )Settings ?-{1,2}>"   # Settings page / tab / menu / panel、Settings ->
 )
 
@@ -171,7 +171,8 @@ def test_the_old_path_pattern_catches_what_it_should_and_lets_system_settings_th
                "Click Open System Settings.", "Open Full Disk Access Settings", "点「打开完全磁盘访问设置」",
                "settings.json", "改了设置键 ui_lang", "在「字幕 > 翻译引擎」里", "Captions > Translation Engine",
                "Records and System > Startup Check", "in Comment Review",
-               "设置里留下的 ui_lang", "settings.json 里的 ui_lang", "点 ⚡ 打开设置窗口看过", "System Settings page", "系统设置中允许"):
+               "设置里留下的 ui_lang", "settings.json 里的 ui_lang", "点 ⚡ 打开设置窗口看过", "System Settings page", "系统设置中允许",
+               "设置中 · 剩余 3"):
         assert not OLD_SETTINGS_PATH.search(ok), ok
 
 

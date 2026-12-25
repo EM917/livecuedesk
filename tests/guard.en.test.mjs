@@ -175,7 +175,7 @@ test("没经过模型复核的条数", () => {
 
 // 以前这里还钉状态胶囊 #guard-state 的 label / title。胶囊已经不露出（style.css `#guard-state { display: none !important; }`），
 // label / title 只给藏着的胶囊用；看得见的是弹幕格标题行的状态字 #comment-head-state（app.js paintCommentHead）：
-// 评论流连上、格子展开时写「Connected · 留意方式」（guard.js guardStateHead 的短句），
+// 弹幕已连接、格子展开时写「Connected · 留意方式」（guard.js guardStateHead 的短句），
 // title 是同一句，有原因的另起一行接着写。tone 只给胶囊用、页面上还没有看得见的落点，断言先留着。中文在 guard.test.mjs
 test("状态（弹幕格标题行）和设置行摘要", () => {
   const cap = G.guardCapsule(STATE);
@@ -195,7 +195,7 @@ test("状态（弹幕格标题行）和设置行摘要", () => {
   shows("Connected · Rules only", "rules");
   page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
   shows("Connected · Rules + Claude", "claude");
-  // 关闭和所有 warn：说得出是弹幕留意、不是评论流
+  // 关闭和所有 warn：说得出是弹幕留意、不是弹幕连接
   for (const status of STATUS_CODES.filter((c) => c !== "rules" && c !== "claude")) {
     const st = { status, lag_sec: 3, http: 401, wait_min: 2 };
     page.push({ type: "config", guard_state: st });

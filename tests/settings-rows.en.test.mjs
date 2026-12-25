@@ -49,7 +49,7 @@ test("引擎摘要：不翻译、免费额度（紧凑写法）、回退前缀�
   assert.equal(R.engineSummary({}).text, "", "什么都没有：和中文一样是空串");
 });
 
-test("引擎摘要的前缀：等模型在后面写「 · Local model not downloaded」、回退写「Fallback ·」、两样都没有就没有前缀", () => {
+test("引擎摘要的前缀：本地模型未下载时在后面写「 · Local model not downloaded」、回退写「Fallback ·」、两样都没有就没有前缀", () => {
   const note = "Ollama on this computer doesn’t have Hy-MT2 7B yet.";
   const waiting = R.engineSummary({ active_label: "Google (free)", note, pending_engine: "hymt2-7b" });
   assert.equal(english(waiting.text), "Google (free) · Local model not downloaded");

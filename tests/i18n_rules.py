@@ -359,6 +359,7 @@ JS_ZH_UNIT_ONLY = {
             "后面只写数字 2，再写 2 times 是多余的字（tests/recap.test.mjs、recap.en.test.mjs 两边各钉着）",
     },
 }
+
 # ---- R12：中文恒等函数 ------------------------------------------------------------------
 # 只在英文一路改东西、中文一路原样返回的函数。strip-check 把 f(x, …) 剥成 x。
 # 值是「模块:属性」，tests/test_i18n_strip_check.py 逐个证明中文模式下 str(f(x)) == x。

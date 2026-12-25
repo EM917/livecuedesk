@@ -158,7 +158,7 @@ test("没经过模型复核的条数：只在选了 Claude 时说", () => {
 });
 
 // guardCapsule 的 tone 只给状态胶囊 #guard-state 用；胶囊已经不露出（style.css `#guard-state { display: none !important; }`），
-// 页面上还没有看得见的地方用到 tone（标题行的灯只说评论流）。断言先留着，等网页定 tone 落到哪
+// 页面上还没有看得见的地方用到 tone（标题行的灯只说弹幕连没连上）。断言先留着，等网页定 tone 落到哪
 test("状态胶囊：气色（tone）、重新启用、没有状态返回 null", () => {
   assert.equal(G.guardCapsule(null), null);
   assert.equal(G.guardCapsule({}), null);
@@ -179,7 +179,7 @@ test("状态胶囊：气色（tone）、重新启用、没有状态返回 null",
 
 // 以前这里钉状态胶囊 #guard-state 的 label / title（常态只画「弹幕留意」、整句在 title）。胶囊已经不露出
 // （style.css `#guard-state { display: none !important; }`），label / title 只给藏着的胶囊用。看得见的是弹幕格标题行的状态字
-// #comment-head-state（app.js paintCommentHead）：评论流连上、格子展开时写「已连接 · 留意方式」——
+// #comment-head-state（app.js paintCommentHead）：弹幕已连接、格子展开时写「已连接 · 留意方式」——
 // 每个状态写 guard.js guardStateHead 的短句（没复核绝不显示成没问题）；title 是同一句，有原因的另起一行接着写。英文在 guard.en.test.mjs
 test("弹幕格标题行：每个状态写短句，关闭和所有 warn 都带着「弹幕留意」或「复核」，title 是同一句加原因", () => {
   // text：抽屉状态行、标题行用的短句
@@ -198,7 +198,7 @@ test("弹幕格标题行：每个状态写短句，关闭和所有 warn 都带�
   shows("已连接 · 仅规则", "rules");
   page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
   shows("已连接 · 规则 + Claude", "claude");
-  // 不是常态的都说得出是弹幕留意、不是评论流：关闭、被环境变量关闭，以及每一个 warn
+  // 不是常态的都说得出是弹幕留意、不是弹幕连接：关闭、被环境变量关闭，以及每一个 warn
   const others = STATUS_CODES.filter((c) => c !== "rules" && c !== "claude");
   assert.ok(others.length >= 10 && others.includes("tripped") && others.includes("off"), others.join());
   for (const status of others) {

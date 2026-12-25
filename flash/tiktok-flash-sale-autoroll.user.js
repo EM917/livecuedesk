@@ -5795,7 +5795,8 @@
     add(on && S.paused, 'mute', zhEn('已暂停', 'Paused'), zhEn('点「继续」后恢复。', 'Continues after you click Resume.'));
     add(on && !S.paused && !S.leader, 'mute', zhEn('待命', 'Standby'), zhEn('由另一个 LIVE Manager 标签页负责,本页不执行点击。', 'Another LIVE Manager tab is in charge. This tab doesn’t click anything.'));
     add(w === 'approval', 'stop', zhEn('待批准', 'Awaiting approval'));
-    add(w === 'modal' || (busy && left > 0 && leftSetupOpen()), 'stop', zhEn('弹窗未关闭', 'Pop-up open'), zhEn('关闭页面上的弹窗后继续。', 'Continues after the pop-up on the page is closed.'));
+    const pop = w === 'modal' && dialogs().length > 0;   // 'modal' 也包括脚本自己在查商品、Giveaway 面板开着:页面上没弹窗就不叫人去关
+    add(pop || (busy && left > 0 && leftSetupOpen()), 'stop', zhEn('弹窗未关闭', 'Pop-up open'), zhEn('关闭页面上的弹窗后继续。', 'Continues after the pop-up on the page is closed.'));
     add(w === 'acct', 'stop', zhEn('账号未读取', 'Account not read'), zhEn('无法读取登录账号,读取成功后自动继续。', 'Can’t read the signed-in account. Continues automatically once it’s read.'));
     add(check, 'stop', zhEn(`${check} 个需检查`, `${check} to check`),
       ...(stuck ? [zhEn(`${stuck} 个已点 Start,但卡片仍显示待开始。`, `Start was clicked on ${stuck}, but the card still says ready to start.`)] : []),
@@ -5807,6 +5808,7 @@
     add(w === 'start' && !C.liveSince, 'stop', zhEn('开播状态未知', 'LIVE status unknown'), zhEn('未检测到 Go LIVE 按钮和可用的 Start,检测到后自动继续。', 'No Go LIVE button or available Start detected. Continues once either is found.'));
     const why = { draft: zhEn('等待上一个商品开始。', 'Waiting for the previous product to start.'), prelive: zhEn('上一个商品的 Start 暂不可点。', 'Start isn’t available yet on the previous product.'), work: zhEn('正在优先处理续开和待开始的闪购。', 'Restarts and ready flash sales go first.'),
       gw: zhEn('Giveaway 即将结束,等待发布下一场。', 'A giveaway is about to end. Waiting to publish the next one.'), confirm: zhEn('正在确认刚设置的商品。', 'Confirming the product just set up.') }[w];
+    add(w === 'modal' && !pop, 'mute', zhEn('等待中', 'Waiting'));
     add(why, 'mute', zhEn('等待中', 'Waiting'), why);
     add(busy && (!C.passed || w === 'pass'), 'mute', zhEn('检查中', 'Checking…'), zhEn('正在从头检查商品列表,完成后开始设置。', 'Checking the product list from the top. Setup starts afterwards.'));
     add(busy && C.passed && !left && S.partial, 'mute', zhEn('检查中', 'Checking…'), zhEn('商品列表尚未全部加载。', 'The product list hasn’t fully loaded.'));   // 没看全,不能说设完了

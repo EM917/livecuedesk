@@ -538,8 +538,8 @@ function cold(C = {}, o = {}) {
   const S = { running: true, mode: "live", paused: "", leader: true, buyNow: true, listOk: true, partial: false, products: new Map((o.products || []).map((p, i) => [i, { known: true, state: "none", ...p }])), ...o.S,
     cold: { on: true, halt: "", haltStart: false, gone: 0, sets: 0, wait: "", passed: true, liveSince: 0, ...C } };
   const body = between("  function coldLine() {\n", "\n  }\n");
-  const r = new Function("S", "zhEn", "pl", "coldWhy", "coldParkLeft", "coldList", "coldStuckN", "coldTicked", "coldNotLive", "coldQuietMs", "hostBusy", "leftSetupOpen", "pastCutoff", body)(S, (a, b) => (state.lang === "en" ? b : a), pl, coldWhy,
-    () => o.park || 0, () => Array(o.left || 0), () => o.stuck || 0, () => true, () => !!o.pre, () => 15000, () => !!o.host, () => !!o.modal, () => !!o.cut);
+  const r = new Function("S", "zhEn", "pl", "coldWhy", "coldParkLeft", "coldList", "coldStuckN", "coldTicked", "coldNotLive", "coldQuietMs", "hostBusy", "leftSetupOpen", "pastCutoff", "dialogs", body)(S, (a, b) => (state.lang === "en" ? b : a), pl, coldWhy,
+    () => o.park || 0, () => Array(o.left || 0), () => o.stuck || 0, () => true, () => !!o.pre, () => 15000, () => !!o.host, () => !!o.modal, () => !!o.cut, () => (o.dialog ? [{}] : []));
   return r && [r.tone, r.st, r.more];
 }
 const both = (C, o) => [cold(C, o), inLang("en", () => cold(C, o))];
@@ -557,7 +557,8 @@ test("「自动设置轮次」状态行：主行只写一个状态，没选中�
     [{}, { cut: true, left: 4, stuck: 1 }, ["stop", "1 个需检查", ["1 个已点 Start,但卡片仍显示待开始。", "不再设置新的闪购。", "剩余 4 个。"]], ["stop", "1 to check", ["Start was clicked on 1, but the card still says ready to start.", "No more flash sales will be set up.", "4 left."]]],
     [{}, { S: { listOk: false }, left: 4 }, ["mute", "等待中", ["商品列表不可用,恢复后自动继续。", "剩余 4 个。"]], ["mute", "Waiting", ["The product list isn’t available. Continues once it’s back.", "4 left."]]],
     [{ wait: "approval" }, { left: 4, host: true }, ["stop", "待批准", ["页面空闲 15 秒后继续。", "剩余 4 个。"]], ["stop", "Awaiting approval", ["Continues after the page is idle for 15 sec.", "4 left."]]],
-    [{ wait: "modal" }, { left: 1 }, ["stop", "弹窗未关闭", ["关闭页面上的弹窗后继续。", "剩余 1 个。"]], ["stop", "Pop-up open", ["Continues after the pop-up on the page is closed.", "1 left."]]],
+    [{ wait: "modal" }, { left: 1 }, ["mute", "等待中", ["剩余 1 个。"]], ["mute", "Waiting", ["1 left."]]],   // 页面上没弹窗:脚本在查商品、Giveaway 面板开着
+    [{ wait: "modal" }, { left: 1, dialog: true }, ["stop", "弹窗未关闭", ["关闭页面上的弹窗后继续。", "剩余 1 个。"]], ["stop", "Pop-up open", ["Continues after the pop-up on the page is closed.", "1 left."]]],
     [{ wait: "acct" }, { left: 1 }, ["stop", "账号未读取", ["无法读取登录账号,读取成功后自动继续。", "剩余 1 个。"]], ["stop", "Account not read", ["Can’t read the signed-in account. Continues automatically once it’s read.", "1 left."]]],
     [{ wait: "host", gone: 2 }, { left: 1, stuck: 1 }, ["stop", "3 个需检查", ["1 个已点 Start,但卡片仍显示待开始。", "2 个已设置的闪购不再显示在卡片上,不会自动重设。", "页面空闲 15 秒后继续。", "剩余 1 个。"]], ["stop", "3 to check", ["Start was clicked on 1, but the card still says ready to start.", "2 flash sales set up earlier are no longer on their cards and won’t be set up again.", "Continues after the page is idle for 15 sec.", "1 left."]]],
     [{ wait: "host" }, { left: 1 }, ["mute", "页面使用中", ["页面空闲 15 秒后继续。", "剩余 1 个。"]], ["mute", "Page in use", ["Continues after the page is idle for 15 sec.", "1 left."]]],

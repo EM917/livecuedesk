@@ -44,7 +44,7 @@ test("按钮：Start / Stop / Resume / Confirm Start，在途、等生效 Sendin
   assert.equal(F.flashControlView(idle(), {}).start.text, "Start");
   assert.equal(F.flashControlView(idle(), { armed: true }).start.text, "Confirm Start");
   assert.equal(english(F.flashControlView(idle(), { armed: true }).note.text),
-               "Giveaways also start if Auto-publish is on");
+               "Giveaways also start if Auto-Publish is on");
   assert.deepEqual(said(F.flashControlView(idle({ stop_pending: true }), {}).note), QUEUED);
   assert.deepEqual(F.flashChip(idle({ stop_pending: true }), 0), { tone: "idle", text: "Stopping…" });
   assert.deepEqual(F.flashChip(calm({ stop_pending: true }), 0), { tone: "idle", text: "Stopping…" });   // 在运行、还在排队：不写 Running

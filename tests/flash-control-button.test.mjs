@@ -163,7 +163,7 @@ for (const lang of ["zh", "en"]) {
     start(page).click();
     assert.equal(text(page, "flash-start"), T("确认开始", "Confirm Start"));
     assert.ok(!hidden(page, "flash-ctl-note"));
-    assert.deepEqual(msg(page, "flash-ctl-note"), [T("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-publish is on"), "warn"]);
+    assert.deepEqual(msg(page, "flash-ctl-note"), [T("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-Publish is on"), "warn"]);
     const [arm] = sent(page);
     assert.deepEqual(Object.keys(arm).sort(), ["action", "id", "step", "type"]);
     assert.deepEqual([arm.type, arm.action, arm.step], ["flash_control", "start", "arm"]);

@@ -1123,7 +1123,7 @@ FLASH_CTL_TEXT = {
     "idle": {"flash-start": ("开始", "Start"), "flash-ctl-note": None,
              "flash-desc": None},
     "armed": {"flash-start": ("确认开始", "Confirm Start"),
-              "flash-ctl-note": ("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-publish is on")},
+              "flash-ctl-note": ("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-Publish is on")},
     "running": {"flash-stop": ("停止闪购", "Stop Flash Sale")},
     # 「闪购助手」那一行：状态词，后果写在名称下面
     "paused": {"flash-resume": ("继续", "Resume"),

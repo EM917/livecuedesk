@@ -800,9 +800,9 @@ function flashStopQueuedLine() {
 }
 
 /* 「开始」点了第一下（按钮写「确认开始」）时：开始会把闪购助手里开着的自动发布 Giveaway 一起带起来，发出去收不回，所以不收进详情。
- * /status 里没有「开没开自动发布」的字段，所以不看数据、每次武装都写。「自动发布 / Auto-publish」是闪购面板上那个开关的名字 */
+ * /status 里没有「开没开自动发布」的字段，所以不看数据、每次武装都写。「自动发布 / Auto-Publish」是闪购面板上那个开关的名字 */
 function flashGiveawayNote() {
-  return { text: L("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-publish is on"), tone: "warn" };
+  return { text: L("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-Publish is on"), tone: "warn" };
 }
 
 /* 开始、继续因为页面没准备好不能点时：/status 的 page 是什么，上面「商品后台」那一行已经写着，这里同一个词只给读屏；

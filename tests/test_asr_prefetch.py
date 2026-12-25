@@ -358,7 +358,9 @@ def test_a_failed_download_says_what_happened_and_what_to_do(monkeypatch, tmp_pa
         await poll_until(lambda: len(refreshed) >= 2, 5, "下载失败后刷新那一行")
 
     run(scenario())
-    last = [m["detail"] for m in statuses(server)][-1]
+    msg = statuses(server)[-1]
+    assert msg["tone"] == "attn"        # 灯是黄的
+    last = msg["detail"]
     assert last == "语音模型下载失败\n技术细节：Connection reset by peer\n再次点「下载」重试。"
     assert en(last) == ("Speech model download failed\nDetails: Connection reset by peer\n"
                         "Click Download to try again.")

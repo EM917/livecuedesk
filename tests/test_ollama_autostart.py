@@ -21,7 +21,7 @@ class StubServer:
         self.broadcasts = []
 
     async def status(self, state, detail="", command=None, tone=None):
-        self.statuses.append((state, detail))
+        self.statuses.append((state, detail, tone))
 
     async def broadcast(self, msg):
         self.broadcasts.append(msg)
@@ -290,6 +290,9 @@ def test_explicit_engine_pulls_the_model_it_needs(world):
     run(p.ensure_local_translator())
     assert calls["start"] == 0
     assert calls["pull"] == [translator.HYMT2_LARGE]
+    state_, detail, tone = p.server.statuses[0]
+    assert (state_, i18n.render(detail, i18n.ZH), tone) == (
+        "idle", "正在准备翻译模型…\n仅需下载一次。", "attn")       # 灯是黄的
     assert calls["create"] == []               # 显式引擎不重建
     assert calls["selfcheck"] == 1
 

@@ -23,7 +23,7 @@ class StubServer:
         self.statuses = []
 
     async def status(self, state, detail="", command=None, tone=None):
-        self.statuses.append((state, detail))
+        self.statuses.append((state, detail, tone))
 
     async def broadcast(self, msg):
         self.broadcasts.append(msg)
@@ -348,6 +348,7 @@ def test_defer_pull_without_waiting_engine_keeps_the_old_sentence(world):
         status = p.server.statuses
         out = text or status[-1][1]
         assert zh(out) == "翻译模型未下载\nHy-MT2 7B 将在停止后自动下载。"
+        assert status[-1][2] == "attn"                             # 灯是黄的
         assert en(out) == ("Translation model not downloaded\nHy-MT2 7B downloads automatically "
                            "after monitoring stops.")
 
@@ -487,8 +488,12 @@ def test_sentence_a_exact_words_when_start_finds_the_download_running(world, bef
 
 
 def failed_status(w, before):
-    """原来是 before，选 7B 下载失败：返回 _pull_model 失败那一句（最后一条 status）。"""
+    """原来是 before，选 7B 下载失败：返回 _pull_model 失败那一句（最后一条 status）。
+    「正在准备翻译模型…」和失败那一句的灯都是黄的，不管原来用的是谁。"""
     p = pick(w, before)
+    (preparing,) = [s for s in p.server.statuses if zh(s[1]).startswith("正在准备翻译模型…")]
+    assert preparing[2] == "attn"
+    assert p.server.statuses[-1][2] == "attn"
     return p.server.statuses[-1][1]
 
 
@@ -700,6 +705,7 @@ def test_defer_pull_when_the_model_in_use_vanished_keeps_the_old_sentence(world)
     run(p._defer_pull(translator.HYMT2_LARGE))
     out = ([m["text"] for m in p.server.broadcasts if m.get("type") == "notice"] or [p.server.statuses[-1][1]])[-1]
     assert zh(out) == "翻译模型未下载\nHy-MT2 7B 将在停止后自动下载。"
+    assert p.server.statuses[-1][2] == "attn"                      # 灯是黄的
     assert en(out) == ("Translation model not downloaded\nHy-MT2 7B downloads automatically "
                        "after monitoring stops.")
 

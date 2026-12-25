@@ -47,7 +47,7 @@ class Server:
         self.sent.append(msg)
 
     async def status(self, state, detail="", command=None, tone=None):
-        self.sent.append({"type": "status", "state": state, "detail": detail})
+        self.sent.append({"type": "status", "state": state, "detail": detail, "tone": tone})
 
     def of(self, kind):
         return [m for m in self.sent if m.get("type") == kind]
@@ -1539,6 +1539,9 @@ def test_a_failed_download_replaces_the_progress_with_ollamas_words(ollama, tmp_
     p = run(scenario())
     details = [m["detail"] for m in p.server.of("status")]
     assert any("50%" in d for d in details)            # 进度确实显示过
+    tones = [m["tone"] for m in p.server.of("status")]
+    assert plain(details[0]) == "正在准备翻译模型…\n约 1.1 GB，仅需下载一次。"
+    assert (tones[0], tones[-1]) == ("attn", "attn")   # 灯：准备下载、下载失败都是黄的
     last = plain(details[-1])
     assert "翻译模型下载失败，字幕将发送至 Google" in last and "file does not exist" in last
     assert "Google 免费接口" in last and "%" not in last

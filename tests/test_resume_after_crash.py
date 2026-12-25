@@ -192,7 +192,7 @@ def test_the_resumed_banner_says_at_least_and_mentions_alerts_only_when_they_wer
     sec = int(re.search(r"至少 (\d+) 秒", item["text"]).group(1))
     assert str(item["text"]) == (
         "监听：已恢复，至少 {} 秒未监听\n程序曾意外退出。\n中断期间没有字幕和违禁词报警。").format(sec)
-    assert item["text"].en == ("Monitoring: Resumed. At least {} sec not monitored.\nThe app quit unexpectedly.\n"
+    assert item["text"].en == ("Monitoring: Resumed · At least {} sec missed\nThe app quit unexpectedly.\n"
                                "No captions or banned-term alerts during the gap.").format(sec)
     assert p._crash_resume is None                                  # 只发一次
     run(p._publish_crash_resumed(True))
@@ -204,7 +204,7 @@ def test_the_resumed_banner_says_at_least_and_mentions_alerts_only_when_they_wer
     sec = int(re.search(r"至少 (\d+) 秒", text).group(1))
     assert str(text) == (
         "监听：已恢复，至少 {} 秒未监听\n程序曾意外退出。\n中断期间没有字幕。").format(sec)
-    assert text.en == ("Monitoring: Resumed. At least {} sec not monitored.\nThe app quit unexpectedly.\n"
+    assert text.en == ("Monitoring: Resumed · At least {} sec missed\nThe app quit unexpectedly.\n"
                        "No captions during the gap.").format(sec)
     assert _no_notice(server)
 

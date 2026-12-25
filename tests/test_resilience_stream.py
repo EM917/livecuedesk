@@ -55,6 +55,11 @@ class RecordingServer(CaptionServer):
         return [(m["state"], m.get("detail", "")) for m in self.messages
                 if m.get("type") == "status"]
 
+    def tones(self, main):
+        """主行以 main 开头的那几条 status 的圆点颜色（没带 tone 的是 None）。"""
+        return [m.get("tone") for m in self.messages
+                if m.get("type") == "status" and str(m.get("detail", "")).startswith(main)]
+
     def incidents(self, key):
         return [m for m in self.messages if m.get("type") == "incident" and m.get("id") == key]
 
@@ -490,6 +495,7 @@ def test_offline_right_after_a_clock_gap_is_rechecked_once_before_ending(monkeyp
     rechecks = [d for _, d in server.statuses if "再次检查" in d]
     assert rechecks == ["直播流：正在确认直播状态…\n电脑刚从休眠或挂起中恢复。\n"
                         "TikTok 返回：已结束（状态 4）。\n30 秒后再次检查。"]
+    assert server.tones("直播流：正在确认直播状态") == ["attn"]
     assert server.statuses[-1][0] == "ended"                       # 第二次（没有休眠）才收手
     rows = audit_rows(tmp_path)
     waits = of_type(rows, "host_wait")
@@ -628,6 +634,7 @@ def test_a_room_status_other_than_4_waits_and_resumes_when_live_again(monkeypatc
     assert sessions == ["http://cdn/a.flv", "http://cdn/b.flv"]
     waiting = [d for s, d in server.statuses if "等待直播恢复" in d]
     assert waiting and "TikTok 返回：未在直播（状态 3）。\n每 60 秒检查一次，最多 10 分钟" in waiting[0]
+    assert set(server.tones("直播流：等待直播恢复")) == {"attn"}
     assert_no_cause_labels([d for _, d in server.statuses])
     waits = of_type(audit_rows(tmp_path), "host_wait")
     assert [(w["status"], w["outcome"], w["waited_sec"]) for w in waits] == [

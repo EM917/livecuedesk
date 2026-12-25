@@ -205,6 +205,7 @@
   var COMMENT_REDO_KEEP = 200;
   var commentRedoState = Object.create(null);    // 弹幕 id -> "pending" | "failed"
   var commentRedoNotes = Object.create(null);    // 弹幕 id -> 正在显示的重译说明
+  var commentRedoTones = Object.create(null);    // 弹幕 id -> 那句说明的圆点颜色（没给就没有圆点）
   var commentRedoStateTimers = Object.create(null), commentRedoNoteTimers = Object.create(null);
   // 能点「重译」的状态：译好了的，和没译出来的（失败、积压跳过）。
   // 已是目标语言（same）、引擎不翻弹幕（skipped）的没有可重译的
@@ -1678,7 +1679,7 @@
         break;
       // 点「重译」没有开始或没成功：话显示在被点的那条字幕旁边（不是页脚那一行）
       case "retranslate_note":
-        showRedoNote(msg.id, msg.text);
+        showRedoNote(msg.id, msg.text, msg.tone);
         break;
       case "config":
         // 另一个窗口调了字幕字号（或本页松手后服务端的回执）：本页没动过滑块就跟上
@@ -2677,14 +2678,16 @@
     if (old) old.remove();
   }
 
-  // 重译说明就地一行小字：只画主行，换行以后的详情放悬停（字幕、弹幕同一个写法）
-  function redoNoteText(el, text) {
+  // 重译说明就地一行小字：只画主行，换行以后的详情放悬停（字幕、弹幕同一个写法）。
+  // tone 是后端给的圆点颜色："warn" 黄、"fail" 红、"" 灰；没给就不画圆点（「重译中」「已重译」）
+  function redoNoteText(el, text, tone) {
     var lines = foldLines(text);
     el.textContent = lines[0] || "";
+    guardNoteLamp(document, el, tone);
     if (lines.length > 1) el.title = lines.slice(1).join("\n");
   }
 
-  function showRedoNote(id, text) {
+  function showRedoNote(id, text, tone) {
     if (!text) return;
     var card = cardsById[id];
     if (!card) {
@@ -2695,7 +2698,7 @@
     var note = document.createElement("div");
     note.className = "redo-note";
     note.setAttribute("role", "status");
-    redoNoteText(note, text);
+    redoNoteText(note, text, tone);
     card.appendChild(note);
     redoNoteTimers[id] = setTimeout(function () { clearRedoNote(card); }, REDO_NOTE_MS);
     // 译文行下面多了一行：正在贴底看的人得跟着再贴一次
@@ -3390,7 +3393,8 @@
       title: usable ? L("使用更强的模型重新翻译", "Retranslate with the stronger model")
                     : L("需要 Claude 引擎", "Requires the Claude engine"),
       note: foldLines(commentRedoNotes[id] || "")[0] || "",          // 抽屉里那一行也只画主行，详情放悬停
-      noteTitle: foldLines(commentRedoNotes[id] || "").slice(1).join("\n")
+      noteTitle: foldLines(commentRedoNotes[id] || "").slice(1).join("\n"),
+      noteTone: commentRedoTones[id]
     };
   }
 
@@ -3473,6 +3477,7 @@
     if (msg.text) {
       // 抽屉里那一行也显示这句说明，几秒后收起
       commentRedoNotes[msg.id] = msg.text;
+      commentRedoTones[msg.id] = msg.tone;
       clearTimeout(commentRedoNoteTimers[msg.id]);
       commentRedoNoteTimers[msg.id] = setTimeout(function () {
         delete commentRedoNoteTimers[msg.id];
@@ -3495,7 +3500,7 @@
     // .redo-note.done（#146 时先内联在这里，挪进样式表后页面上看起来一样）
     note.className = done ? "redo-note done" : "redo-note";
     note.setAttribute("role", "status");
-    redoNoteText(note, msg.text);
+    redoNoteText(note, msg.text, msg.tone);
     item.appendChild(note);
     commentRedoTimers[msg.id] = setTimeout(function () {
       delete commentRedoTimers[msg.id];

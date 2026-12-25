@@ -72,6 +72,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(notes(item1), [said.done]);
     const note = item1.querySelector(".redo-note");
     assert.ok(note.cls.includes("done"), "成了的那句有自己的类名");
+    assert.equal(note.querySelector(".lamp"), null, "没带 tone：没有圆点");
     assert.equal(note.getAttribute("role"), "status", "读屏会念出来");
     assert.deepEqual(Object.keys(note.style), [], "不再内联样式：样子交给 style.css 的 .redo-note.done");
     assert.deepEqual([button(item1).textContent, button(item1).disabled], [btn.idle, false], "按钮回到原样");
@@ -99,9 +100,11 @@ for (const lang of ["zh", "en"]) {
   test(`${lang}：没重译成——照旧是提醒的样子，按钮写「重译失败」4 秒；再点、再成了时换成新的一句`, () => {
     const { page, item1 } = setup(lang);
     page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
-    page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said.failed + "\n" + said.why });
+    page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said.failed + "\n" + said.why, tone: "fail" });
     assert.deepEqual(notes(item1), [said.failed]);
     const note = item1.querySelector(".redo-note");
+    assert.equal(note.firstChild.className, "lamp fail", "说明前面是红点");
+    assert.equal(note.firstChild.getAttribute("aria-hidden"), "true");
     assert.ok(!note.cls.includes("done"));
     assert.equal(note.title, said.why, "哪个模型、什么代码在悬停里");
     assert.deepEqual(Object.keys(note.style), [], "没成的说明用 style.css 里 .redo-note 的提醒底色");

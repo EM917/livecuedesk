@@ -3628,7 +3628,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             with_detail(
                 L("直播流：正在确认直播状态…", "Live stream: Checking the stream status…"),
                 self._gap_lead(gap), self._room_status_line(status),
-                L("{:.0f} 秒后再次检查。", "Checking again in {:.0f} sec.").format(delay)))
+                L("{:.0f} 秒后再次检查。", "Checking again in {:.0f} sec.").format(delay)),
+            tone="attn")
         await asyncio.sleep(delay)
         waited += delay
         waited += await self._room_token(sess)      # 令牌这时已经够了；不够（钟被拨过）再等
@@ -3695,7 +3696,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                ).format(self.HOST_WAIT_POLL_SEC, self.HOST_WAIT_MAX_SEC / 60, waited / 60)
             text = with_detail(L("直播流：等待直播恢复", "Live stream: Waiting for the stream to resume"),
                                self._room_status_line(status), next_check)
-            await self.server.status("connecting", text)
+            await self.server.status("connecting", text, tone="attn")
             await asyncio.sleep(gap)
             waited += gap
             polled = True
@@ -3932,7 +3933,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     sess["end"] = policy.exhausted()
                     return
                 self._note_reconnect_plan(sess, policy, plan)
-                await self.server.status("connecting", self._reconnect_text(sess, policy, plan))
+                await self.server.status("connecting", self._reconnect_text(sess, policy, plan), tone="attn")
                 if plan.delay:
                     with self._stage_during(sess, "backoff",
                                             plan.delay + self.STAGE_BACKOFF_SLACK_SEC):
@@ -6861,7 +6862,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 await self._publish_translation(seq, None, False, ms, QUALITY_STRONG,
                                                 job["target"], extra)
             await self._retranslate_note(seq, trigger, self._retranslate_failure_text(
-                strong, error_before, outcome, discarded))
+                strong, error_before, outcome, discarded), "fail")
         except asyncio.CancelledError:
             # 停止、换主播时被取消（_cancel_retranslates 在关审计之前取消，等这里写完）：这一次的结局记进本场
             # 审计，error 记 cancelled（英文代码，同 session_end 的 reason）。以前它在停止后接着跑，结果写进
@@ -6905,7 +6906,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 return "HTTP {}{}".format(error[0], "：" + error[1] if error[1] else "")  # i18n: audit
         return None
 
-    async def _retranslate_refused(self, seq, trigger, text):
+    async def _retranslate_refused(self, seq, trigger, text, tone="warn"):
         """这次点击没有开始重译（找不到原文、没有可用的强模型）：按钮和手机上都标成失败，
         再在字幕旁边说明。"""
         track = _RETRANSLATE_TRACK.get()
@@ -6913,15 +6914,19 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             track["settled"] = True          # 终态在这里发：被取消时不用再撤按钮
         await self.server.broadcast({"type": "caption_update", "id": seq,
                                      "strong_state": "failed"})
-        await self._retranslate_note(seq, trigger, text)
+        await self._retranslate_note(seq, trigger, text, tone)
 
-    async def _retranslate_note(self, seq, trigger, text):
+    async def _retranslate_note(self, seq, trigger, text, tone=None):
         """在被点的那条字幕旁边显示几秒（web/app.js 的 retranslate_note）。只对桌面上点的
         那一下说：trigger 是 viewer（手机）或报警自动触发时，桌面上没人点过，不冒提示。
-        手机不转发这个类型（app/viewer.py 的白名单默认拒绝），手机靠按钮上的失败状态。"""
+        手机不转发这个类型（app/viewer.py 的白名单默认拒绝），手机靠按钮上的失败状态。
+        tone 是这行小字前面的圆点："warn" 黄（现在不能重译）、"fail" 红（译了没成）；不给就没有圆点。只管颜色。"""
         if trigger != "manual":
             return
-        await self.server.broadcast({"type": "retranslate_note", "id": seq, "text": text})
+        msg = {"type": "retranslate_note", "id": seq, "text": text}
+        if tone is not None:
+            msg["tone"] = tone
+        await self.server.broadcast(msg)
 
     def _for_translation(self, text):
         """送给翻译器的那一份文本，以及配套的词表提示。

@@ -321,6 +321,7 @@ def test_a_caption_without_a_saved_original_says_so(tmp_path):
     assert text == "无法重译：原文未保留\n仅保留最近 {} 条字幕的原文。".format(RECENT_KEEP)
     assert en(text) == ("Can’t retranslate. Original not kept.\n"
                         "Only the latest {} captions are kept.".format(RECENT_KEEP))
+    assert notes(p)[0]["tone"] == "warn"                                             # 圆点黄
     assert [m.get("strong_state") for m in of(p, "caption_update")] == ["failed"]   # 按钮与手机
 
 
@@ -333,6 +334,7 @@ def test_no_local_model_says_so_where_the_caption_is(monkeypatch, tmp_path):
     assert en(notes(p)[0]["text"]) == (
         "Can’t retranslate. No local model.\n"
         "After you click Stop, see Translation Engine in Records and System > Startup Check.")
+    assert notes(p)[0]["tone"] == "warn"
     assert not of(p, "notice")                        # 不再是页脚那一行
     assert [m.get("strong_state") for m in of(p, "caption_update")] == ["failed"]
 
@@ -346,6 +348,7 @@ def test_a_claude_engine_without_a_key_does_not_blame_a_missing_local_model(
     assert "本地模型" not in text and "Claude" in text
     assert en(text) == ("Can’t retranslate. No Claude API key.\n"
                         "Enter one in Captions > Translation Engine.")
+    assert notes(p)[0]["tone"] == "warn"
 
 
 def test_an_already_retranslated_caption_answers_the_click(tmp_path):
@@ -353,6 +356,7 @@ def test_an_already_retranslated_caption_answers_the_click(tmp_path):
     p = retranslate_pipeline(tmp_path, Fast("hymt2"), strong=strong, quality=QUALITY_STRONG)
     run(p.retranslate(7))
     assert en(only_note(p)) == "Already retranslated"
+    assert "tone" not in notes(p)[0]                              # 不是提醒：没有圆点
     assert strong.calls == 0 and not of(p, "caption_update")      # 不是失败，按钮不变
 
 
@@ -423,6 +427,7 @@ def test_a_failed_retranslate_reports_what_was_observed(tmp_path, flaky, zh, eng
     p = failed_retranslate(tmp_path, Flaky(**flaky))
     text = only_note(p)
     assert text == zh and en(text) == english
+    assert notes(p)[0]["tone"] == "fail"                                      # 圆点红
     assert [m.get("strong_state") for m in of(p, "caption_update")] == ["pending", "failed"]
     assert not [m for m in of(p, "caption_update") if m.get("translated")]    # 屏幕上那一版不动
 

@@ -271,6 +271,14 @@ def sequence(events):
     return ["R" if e[0] == "round" else "L" for e in events]
 
 
+def test_the_reconnect_line_is_amber_even_before_any_audio_arrived(monkeypatch, tmp_path):
+    """第一次连上却一帧声音都没有：页面这时还没播上过，不会自己把「连接中」画成黄，颜色要由后端带过去。"""
+    events, server, p = drive(monkeypatch, tmp_path, ROOM, [F, F])
+    assert not [s for s, _ in server.statuses if s == "live"]
+    tones = server.tones("直播流：已中断，")
+    assert len(tones) >= 2 and set(tones) == {"attn"}
+
+
 def test_after_audio_the_first_reconnect_does_not_ask_tiktok(monkeypatch, tmp_path):
     events, server, p = drive(monkeypatch, tmp_path, ROOM, [LONG, S, F, F])
     # 开场查一次；有声两轮都用原地址；无声 → 查；又无声 → 查；剧本演完 → 查到已结束

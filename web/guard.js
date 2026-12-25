@@ -348,6 +348,13 @@ function guardEl(doc, tag, cls, text) {
   if (text != null) el.textContent = text;
   return el;
 }
+// 重译说明那行小字前面的圆点（字幕、弹幕栏、留意页共用）：tone 是 "warn" 黄 / "fail" 红 / "" 灰，没给就不画
+function guardNoteLamp(doc, el, tone) {
+  if (tone == null) return;
+  var lamp = guardEl(doc, "span", "lamp" + (tone ? " " + tone : ""));
+  lamp.setAttribute("aria-hidden", "true");
+  el.insertBefore(lamp, el.firstChild);
+}
 function guardName(el) { el.setAttribute("translate", "no"); return el; }      // 昵称、账号：浏览器翻译不去改
 function guardBody(el) { el.classList.add("i18n-data"); return el; }          // 弹幕正文：留给浏览器翻译，英文检查豁免
 function guardButton(doc, cls, text, title) {
@@ -545,6 +552,7 @@ function guardRenderEvents(doc, box, events, ctx) {
     var redo = row.cid && ctx && ctx.redoOf ? ctx.redoOf(row.cid) : null;
     if (redo && redo.note) {
       var said = guardEl(doc, "div", "gev-redo-note", redo.note);
+      guardNoteLamp(doc, said, redo.noteTone);
       if (redo.noteTitle) said.title = redo.noteTitle;
       said.setAttribute("role", "status");
       el.appendChild(said);

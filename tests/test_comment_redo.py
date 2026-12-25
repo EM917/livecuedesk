@@ -500,6 +500,7 @@ def test_the_twenty_first_retranslation_within_a_minute_is_refused_with_a_note(m
     assert len(refusals) == 1 and refusals[0]["id"] == "c20"
     text = refusals[0]["text"]
     assert text == "40 秒后可重试\n弹幕重译每分钟最多 20 次。"
+    assert refusals[0]["tone"] == "warn"
     assert en(text) == "Try again in 40 sec\nUp to 20 comments can be retranslated per minute."
     check_rule8(text)
 
@@ -552,6 +553,7 @@ def test_an_unknown_comment_id_gets_a_note_and_no_request(monkeypatch):
     (msg,) = sent
     assert msg["type"] == "comment_redo" and msg["id"] == "nunca-vista" and msg["redo_state"] == "failed"
     assert msg["text"] == "无法重译：原文未保留\n仅保留最近 200 条弹幕的原文。"
+    assert msg["tone"] == "warn"
     assert en(msg["text"]) == ("Can’t retranslate. Original not kept.\n"
                                "Only the latest 200 comments are kept.")
     check_rule8(msg["text"])
@@ -618,7 +620,7 @@ def test_a_demo_comment_gets_its_own_note_under_any_engine_and_costs_nothing(mon
     assert strong.made == [] and strong.posts == []
     (msg,) = sent
     assert msg == {"type": "comment_redo", "id": "demo-c1", "redo_state": "failed",
-                   "text": redo.note_demo()}
+                   "text": redo.note_demo(), "tone": ""}              # 圆点灰
     assert msg["text"] == "演示弹幕不支持重译"
     assert en(msg["text"]) == "Not available for demo comments"
     check_rule8(msg["text"])
@@ -703,7 +705,7 @@ def test_other_engines_never_retranslate_and_never_touch_the_local_strong_model(
              "google": "Google (free)", "deepl": "DeepL", "openai": "OpenAI"}[name]
     assert en(msg["text"]) == ("Can’t retranslate. Requires the Claude engine.\nCurrent engine: " + label
                                + ". Change it in Captions > Translation Engine.")
-    assert msg["text"].split("\n")[0] == "无法重译：需要 Claude 引擎"
+    assert msg["text"].split("\n")[0] == "无法重译：需要 Claude 引擎" and msg["tone"] == "warn"
     check_rule8(msg["text"])
     assert not p.server.of("comment_update") or all(
         m["state"] != "ok" for m in p.server.of("comment_update"))
@@ -866,6 +868,7 @@ def test_no_key_means_a_note_pointing_at_the_settings_row(monkeypatch, capsys):
     (msg,) = sent
     assert msg["redo_state"] == "failed"
     assert msg["text"] == "无法重译：未配置 Claude 密钥\n在「字幕 > 翻译引擎」中填写。"
+    assert msg["tone"] == "warn"
     assert en(msg["text"]) == ("Can’t retranslate. No Claude API key.\n"
                                "Enter one in Captions > Translation Engine.")
     check_rule8(msg["text"])
@@ -1371,7 +1374,8 @@ def test_a_batch_that_timed_out_takes_its_translations_back_from_the_ledger(monk
     run(scenario())
     assert [m["state"] for m in sent if m["type"] == "comment_update"][0] == "failed"
     failed = [m for m in redos(sent) if m.get("redo_state") == "failed"]
-    assert failed[0]["text"].split("\n")[0] == "重译失败"
+    assert failed[0]["text"] == "重译失败\nClaude Sonnet 5.5 返回代码 500。"
+    assert failed[0]["tone"] == "fail"
     (ok,) = oks(sent)
     assert (ok["same"], ok["text"]) == (False, "已重译")
 

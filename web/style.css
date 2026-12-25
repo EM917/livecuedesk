@@ -1789,6 +1789,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
    .gev-redo-note——次要文字的颜色、没有底色和内边距，和弹幕的字对齐。以前这四样内联写在 app.js 里 */
 .redo-note.done { margin-top: 2px; padding: 0; color: var(--label-2); background: none; }
 
+/* 说明前面的圆点（guard.js guardNoteLamp），颜色是 .lamp 自己的 */
+.redo-note > .lamp, .gev-redo-note > .lamp { margin-right: 6px; }
+
 /* 观众弹幕的「重译」（app.js syncCommentRedo）：和字幕的 .redo 一样悬停才出现，放在 ☆ 按钮（right 8px、
    22px 宽）的左边。译文行和头一行都可能排到这个位置，所以做成不透明的悬浮小胶囊（同「回到最新」），
    不用 .redo 那种半透明灰底——后者会让底下的字透出来。字幕引擎不是 Claude 时是灰的，悬停有说明 */

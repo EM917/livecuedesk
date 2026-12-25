@@ -357,7 +357,8 @@ test("英文页：点「重译」被拒或没成功，说明显示在被点的�
   // 第一行是主行，换行以后的详情放悬停（app/comment_redo.py failure_text）
   const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";
 
-  page.push({ type: "retranslate_note", id: 1, text: sorry + "\n" + why });
+  page.push({ type: "retranslate_note", id: 1, text: sorry + "\n" + why, tone: "fail" });
+  assert.equal(card1.querySelector(".redo-note").querySelector(".lamp").className, "lamp fail");
   assert.deepEqual(notes(card1), [sorry]);
   assert.equal(card1.querySelector(".redo-note").title, why);
   assert.deepEqual(notes(card2), []);                       // 只在被点的那一条
@@ -367,6 +368,12 @@ test("英文页：点「重译」被拒或没成功，说明显示在被点的�
   // 同一条再来一句：换掉，不叠加
   page.push({ type: "retranslate_note", id: 1, text: "Retranslating…" });
   assert.deepEqual(notes(card1), ["Retranslating…"]);
+  assert.equal(card1.querySelector(".redo-note").querySelector(".lamp"), null);   // 没带 tone：没有圆点
+  // 圆点颜色照后端给的：黄、灰（空字符串）
+  for (const [tone, cls] of [["warn", "lamp warn"], ["", "lamp"]]) {
+    page.push({ type: "retranslate_note", id: 1, text: sorry, tone });
+    assert.equal(card1.querySelector(".redo-note").querySelector(".lamp").className, cls);
+  }
   // 到点收起（也只收这一条自己的计时器）
   page.fire(7000);
   assert.deepEqual(notes(card1), []);
@@ -1515,8 +1522,9 @@ test("英文页：抽屉里的「重译」——没译出来的也能点；只�
   assert.equal(item.querySelector(".cmt-orig").cls.includes("hidden"), false, "先失败、重译成了：原文行回来");
   // 没成：说明画在抽屉那一行，几秒后收起
   const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";   // 第一行画出来，第二行放悬停
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why });
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why, tone: "fail" });
   assert.equal(redo().textContent, "Couldn’t retranslate");
+  assert.equal(row().querySelector(".gev-redo-note").querySelector(".lamp").className, "lamp fail");
   assert.equal(row().querySelector(".gev-redo-note").textContent, sorry);
   assert.equal(row().querySelector(".gev-redo-note").title, why);
   assert.equal(row().querySelector(".gev-redo-note").getAttribute("role"), "status");

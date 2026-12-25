@@ -853,24 +853,24 @@ class CommentTranslator:
         if cid.startswith(redo.DEMO_ID_PREFIX):
             # --demo 的虚构弹幕：从来没进过账本，不能当成「挤出了最近 200 条」来答
             self._redo_audit(audit, "demo")
-            await self._redo_refused(cid, redo.note_demo())
+            await self._redo_refused(cid, redo.note_demo(), "")
             return
         text = self._ledger.original(cid)
         if text is None:
             self._redo_audit(audit, "gone")
-            await self._redo_refused(cid, redo.note_gone())
+            await self._redo_refused(cid, redo.note_gone(), "warn")
             return
         had = self._ledger.has_translation(cid)
         translator = self._translator()
         # 铁律：只有 Claude 能翻弹幕重译。别的引擎（尤其是本地 7B）到这里就停，不去叫强模型
         if not engine_is_claude(translator):
             self._redo_audit(audit, "needs_claude", had)
-            await self._redo_refused(cid, redo.note_needs_claude(translator))
+            await self._redo_refused(cid, redo.note_needs_claude(translator), "warn")
             return
         engine = self._redo_engine_for(translator)
         if engine is None:
             self._redo_audit(audit, "no_key", had)
-            await self._redo_refused(cid, redo.note_no_key())
+            await self._redo_refused(cid, redo.note_no_key(), "warn")
             return
         refused = self._ledger.begin(cid)
         if refused is not None:
@@ -879,7 +879,7 @@ class CommentTranslator:
             if kind == "busy":
                 await self._redo_say(cid, redo.note_busy())          # 按钮已经是「重译中…」
             else:
-                await self._redo_refused(cid, redo.note_full(wait))
+                await self._redo_refused(cid, redo.note_full(wait), "warn")
             return
         model = getattr(engine, "model", None)
         t0 = time.monotonic()
@@ -911,7 +911,7 @@ class CommentTranslator:
                                         "same": same, "text": redo.note_done(same)})
         else:
             self._redo_audit(audit, code, had, ms, model)
-            await self._redo_refused(cid, why)
+            await self._redo_refused(cid, why, "fail")
 
     def _redo_audit(self, audit, why, had=None, ms=None, model=None, same=None):
         """一次弹幕重译的结局写进本场审计（AuditLog.comment_redo）：只有代码、数字和布尔。先记再回话：
@@ -954,10 +954,11 @@ class CommentTranslator:
         """只说一句话，不动按钮的状态。"""
         await self._safe_broadcast({"type": "comment_redo", "id": cid, "text": text})
 
-    async def _redo_refused(self, cid, text):
-        """这次点击没有换出新译文：按钮标成失败，再在那条弹幕下面说明。"""
+    async def _redo_refused(self, cid, text, tone):
+        """这次点击没有换出新译文：按钮标成失败，再在那条弹幕下面说明。tone 是那行说明前面的圆点："warn" 黄
+        （现在不能重译）、"fail" 红（译了没成）、"" 灰（演示弹幕）。只管颜色。"""
         await self._safe_broadcast({"type": "comment_redo", "id": cid, "redo_state": "failed",
-                                    "text": text})
+                                    "text": text, "tone": tone})
 
     async def _translate_many(self, translator, texts, target, glossary):
         """一批几条：返回 [(译文或 None, 没译出来的原因代码或 None), ...]，顺序同 texts。"""

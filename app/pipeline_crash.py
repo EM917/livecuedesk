@@ -292,7 +292,7 @@ class CrashResumeMixin:
             sec = max(0, int(time.time()) - int(info["beat"]))
             text = with_detail(
                 L("监听：已恢复，至少 {} 秒未监听",
-                  "Monitoring: Resumed. At least {} sec not monitored.").format(sec),
+                  "Monitoring: Resumed · At least {} sec missed").format(sec),
                 L("程序曾意外退出。", "The app quit unexpectedly."),
                 L("中断期间没有字幕和违禁词报警。", "No captions or banned-term alerts during the gap.")
                 if alerts_enabled else

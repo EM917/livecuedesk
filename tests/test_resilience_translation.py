@@ -19,7 +19,7 @@ from app.audit import AuditLog
 from app.comments import CommentTranslator
 from app.pipeline import AUDIO_BACKLOG_WARN_SEC, Pipeline
 from app.telemetry import Telemetry
-from app.translator import (HYMT2_LARGE, HYMT2_SMALL, CachedTranslator,
+from app.translator import (BaseTranslator, HYMT2_LARGE, HYMT2_SMALL, CachedTranslator,
                             ClaudeTranslator, DeepLTranslator, GoogleWebTranslator,
                             OllamaGemmaTranslator, OllamaHyMT2Translator, OpenAITranslator)
 from tests.helpers import run
@@ -1020,6 +1020,33 @@ def test_a_rejected_key_is_reported_once_and_never_falls_back_to_google(
     assert [(r["engine"], r["status"], r["model"], r["error"])
             for r in rows(p.audit, "translation_engine_error")] == [("deepl", 403, None, None)]
     assert p.args.translator_note is None
+
+
+def test_a_deepl_404_says_unavailable_without_a_model_or_a_key_to_reenter(
+        monkeypatch, tmp_path, settings_file):
+    """DeepL 没有模型可说：404 写「DeepL 不可用」；步骤只叫人换引擎，不提密钥；代码那行不带模型。"""
+    engine = ScriptedEngine("deepl", script=[("http", 404, None, 120)])
+    monkeypatch.setattr("app.pipeline.create_translator", lambda name: Fast("google"))
+
+    async def scenario():
+        p = bare_pipeline(tmp_path, engine, engine="deepl")
+        p._heal_local_engine = noop
+        await p._translate_and_update(job(1))
+        return p
+
+    p = run(scenario())
+    (incident,) = p.server.of("incident")
+    assert incident["level"] == "error"
+    assert str(incident["text"]) == (
+        "翻译引擎：DeepL 不可用 · 违禁词报警不受影响\n字幕显示原文，每 {} 秒重试一次。\n1. 点「停止」。\n"
+        "2. 在「字幕 > 翻译引擎」中更换引擎。\n返回代码 404").format(BaseTranslator.REJECT_COOLDOWN_SEC)
+    assert incident["text"].en == (
+        "Translation Engine: DeepL unavailable · Banned-term alerts not affected\n"
+        "Captions show the original text. Retrying every {} sec.\n1. Click Stop.\n"
+        "2. Choose another engine in Captions > Translation Engine.\nCode 404").format(
+            BaseTranslator.REJECT_COOLDOWN_SEC)
+    assert [(r["engine"], r["status"], r["model"], r["error"])
+            for r in rows(p.audit, "translation_engine_error")] == [("deepl", 404, None, None)]
 
 
 def test_the_rejected_key_banner_stops_promising_retries_once_the_session_ends(

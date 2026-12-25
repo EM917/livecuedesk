@@ -440,7 +440,7 @@ def test_a_fast_translation_that_lands_during_the_wait_does_not_strand_the_butto
     assert kept["translated"] == "大家好"                  # 快译原样留着，没被失败擦掉
     assert pl._strong_inflight == set()
     notes = _notes(pl, 3)
-    assert len(notes) == 1 and notes[0].split("\n")[0] == "重译失败"
+    assert notes == ["重译失败\n未收到译文。"]
 
 
 def test_a_direct_retranslate_call_also_reports_failed_when_the_fast_one_landed(pl):

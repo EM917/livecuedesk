@@ -287,7 +287,7 @@ for (const lang of ["en", "zh"]) {
       assert.equal(list.querySelectorAll(".cmt-item").length, prevComments ? 1 : 0);
       assert.equal(isShown(page.el("comment-empty")), true);
       assert.equal(page.el("comment-empty").textContent, W.cmtConnected);
-      // 评论流状态变了，空态跟着改说法
+      // 弹幕连接状态变了，空态跟着改说法
       page.push({ type: "comment_source", backend: "disconnected" });
       assert.equal(page.el("comment-empty").textContent, W.cmtDisconnected);
       // 这一场的第一条弹幕：空态收起

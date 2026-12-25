@@ -999,13 +999,13 @@ test("英文页：弹幕留意——标题行、设置行都是英文，设置�
   const page = runDesktop();
   helloGuard(page);
   // 以前看胶囊 #guard-state 露出来、上面写「Comment Review」、title 是整句。胶囊已经不露出：有这个功能、直播中时
-  // 露出的是「观众弹幕 / 留意」切换；留意方式写在标题行（评论流连上、格子展开时「Connected · Rules only」，title 同字）
+  // 露出的是「观众弹幕 / 留意」切换；留意方式写在标题行（弹幕已连接、格子展开时「Connected · Rules only」，title 同字）
   assert.equal(page.el("comment-switch").cls.includes("hidden"), false);
   page.push({ type: "comment_source", backend: "connected" });
   const head = page.el("comment-head-state");
   assert.equal(head.textContent, "Connected · Rules only");
   assert.equal(head.title, "Connected · Rules only");
-  // 胶囊的气色（tone）现在没有看得见的落点（标题行的灯只说评论流），先照旧钉在藏着的胶囊上
+  // 胶囊的气色（tone）现在没有看得见的落点（标题行的灯只说弹幕连没连上），先照旧钉在藏着的胶囊上
   assert.ok(page.el("guard-state").cls.includes("idle"));
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true, "回放里带来的事件不弹顶部条");
   const card = page.el("guard-card");
@@ -1318,7 +1318,7 @@ test("英文页：「留意」页的状态行有「详情」，点开是原因�
 test("英文页：模型复核熔断后，标题行和抽屉都有原因和「本场重新启用」", () => {
   const page = runDesktop();
   helloGuard(page, { guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "tripped", lag_sec: 12, unreviewed: 3 }) });
-  // 以前看胶囊上的字；胶囊不露了，标题行写短句（评论流连上、格子展开时），原因在 title 的下一行
+  // 以前看胶囊上的字；胶囊不露了，标题行写短句（弹幕已连接、格子展开时），原因在 title 的下一行
   page.push({ type: "comment_source", backend: "connected" });
   const why = "Speech recognition fell 12 sec behind. Using rules only for this session.";
   assert.equal(page.el("comment-head-state").textContent, "Connected · Review stopped this session");

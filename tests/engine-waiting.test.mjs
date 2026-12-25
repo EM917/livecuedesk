@@ -33,7 +33,7 @@ for (const lang of ["zh", "en"]) {
                           page.el("engine-head").cls.includes("warn"),
                           page.el("engine-head").cls.includes("has-warn")];
 
-  test(lang + "：等模型：摘要写「 · 本地模型未下载」，卡片照旧绿灯「已开启」、不变黄", () => {
+  test(lang + "：本地模型未下载：摘要写「 · 本地模型未下载」，卡片照旧绿灯「已开启」、不变黄", () => {
     const page = start(lang, { engine: "hymt2-7b", note: T.note, pending_engine: "hymt2-7b" });
     assert.equal(page.el("engine-active").title, T.wait);
     assert.equal(page.el("engine-active").textContent, T.wait, "卡片第三行写整句（设计 12-18 第 2 条）");
@@ -62,7 +62,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("engine-active").textContent, T.plain, "备用引擎：卡片第三行不带前缀");
   });
 
-  test(lang + "：两样都没有：没有前缀，卡片绿灯「已开启」；等模型之后下好（pending_engine 回到空）前缀跟着没了", () => {
+  test(lang + "：两样都没有：没有前缀，卡片绿灯「已开启」；本地模型未下载、之后下好（pending_engine 回到空）前缀跟着没了", () => {
     const page = start(lang, { engine: "hymt2-7b", note: T.note, pending_engine: "hymt2-7b" });
     assert.equal(page.el("engine-active").title, T.wait);
     page.push({ type: "engine", engine: "hymt2-7b", keys: {}, active: "google", active_label: TEXT[lang].plain,
@@ -101,7 +101,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(body.childNodes.map((p) => p.textContent), ["1. one", "2. two", "3. three"]);
   });
 
-  test(lang + "：等模型期间完全没有翻译：说明前面是黄点，卡片照旧绿灯", () => {
+  test(lang + "：本地模型未下载、期间完全没有翻译：说明前面是黄点，卡片照旧绿灯", () => {
     const page = start(lang, { engine: "hymt2-7b", active: null, note: "x not downloaded", pending_engine: "hymt2-7b" });
     assert.ok(page.el("engine-note-lamp").cls.includes("warn"));
     assert.equal(page.el("engine-tile-state").textContent, TEXT[lang].on);

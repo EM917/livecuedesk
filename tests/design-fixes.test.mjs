@@ -138,7 +138,7 @@ for (const lang of ["zh", "en"]) {
     assert.match(rule(".guard-mark-btn"), /right:\s*0/, "星的右端就是时间的右端");
   });
 
-  test(name("第 14 条：留意在状态行里是「要留意」（黄），总灯不红；列表里那一条自己仍是红的；弹幕标题行展开也写「N 件需要留意」、灯和字黄；评论流出错仍以出错为准"), () => {
+  test(name("第 14 条：留意在状态行里是「要留意」（黄），总灯不红；列表里那一条自己仍是红的；弹幕标题行展开也写「N 件需要留意」、灯和字黄；弹幕连接出错仍以出错为准"), () => {
     const page = loadDesktop({ lang });
     hello(page, { guard_state: GUARD_STATE, alerts_enabled: false });
     page.push({ type: "comment_source", backend: "connected", detail: "" });
@@ -160,7 +160,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(has(page, "comment-head-state", "is-warn"), "字黄");
     assert.ok(page.el("comment-lamp").cls.includes("warn"), "灯黄");
     assert.equal(page.el("comment-tab-review-n").textContent, "1", "「留意」带数字");
-    // 评论流出错：仍以出错为准
+    // 弹幕连接出错：仍以出错为准
     page.push({ type: "comment_source", backend: "error", detail: "boom" });
     assert.equal(page.el("comment-head-state").textContent, lang === "zh" ? "未连接" : "Not connected");
     assert.ok(page.el("comment-lamp").cls.includes("fail"));

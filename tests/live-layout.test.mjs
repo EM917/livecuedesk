@@ -252,10 +252,17 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "watchlist", count: 53 });
     assert.deepEqual(cell(), [T2("已开启 · 53 个词条", "On · 53 terms"), "lamp on", T2("暂无报警", "No alerts")]);
     assert.equal(page.el("alert-mode-tag").textContent, T2("已开启", "On"));
+    // 状态条的报警小格：[状态字, 红点, 悬停]。状态字只在 1200 以上露出，窄的几档靠「报警」、红点和悬停
+    const chip = () => [page.el("alert-mode-tag").textContent, has(page, "alert-btn", "fail"), page.el("alert-btn").title];
+    const plain = T2("违禁词报警", "Banned-Term Alerts");
+    assert.deepEqual(chip(), [T2("已开启", "On"), false, plain]);
     page.push({ type: "watchlist", count: 0 });
     assert.deepEqual(cell(), [T2("已开启 · 无可用词条", "On · No usable terms"), "lamp fail",
                               T2("无可用词条，不会报警", "No usable terms. No alerts will show.")]);
+    assert.deepEqual(chip(), [T2("无可用词条", "No usable terms"), true,
+                              T2("违禁词报警：无可用词条，不会报警", "Banned-Term Alerts: No usable terms. No alerts will show.")]);
     page.push(alertMsg("a1", "variant"));
+    assert.deepEqual(chip(), [T2("1 条", "1"), false, plain]);
     assert.deepEqual(cell(), [T2("1 条", "1 alert"), "lamp warn", ""], "有报警时照旧跟着最重那条走");
     assert.equal(page.el("alert-mode-tag").textContent, T2("1 条", "1"));
     assert.equal(page.el("alert-btn").getAttribute("aria-label"), T2("违禁词报警：1 条", "Banned-Term Alerts: 1 alert"));

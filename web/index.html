@@ -67,7 +67,7 @@
          全称在 .chip-full 里（视觉隐藏，读屏照念）。点报警、闪购 = 把右边停靠栏里那一格展开并滚到看得见（已经展开就不动）；
          点手机 = 打开整列面板 #share-panel；点浮窗 = 直接开关浮窗 -->
     <nav class="chips" aria-label="模块" data-en-aria-label="Modules">
-      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（已开启 / 已关闭 / N 条） -->
+      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（已开启 / 已关闭 / 无可用词条 / N 条） -->
       <button id="alert-btn" class="chip hidden" type="button" title="违禁词报警" data-en-title="Banned-Term Alerts"
               aria-controls="alert-panel">
         <svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>

@@ -203,7 +203,7 @@ function silentTooLong(connState, lastFrameAt, now) {
   return now - lastFrameAt > VIEWER_SILENT_SEC * 1000;
 }
 
-// 违禁词报警开关的手机端提示文案（界面上只说「报警」，不说「警示」，专家审查 V5）：
+// 违禁词报警开关的手机端提示文案（界面上只说「报警」，专家审查 V5）：
 // 中控这场没打开报警时，命中仍会记进审计，
 // 但手机上也看不到报警——不能让手机这边毫无提示，否则同看的人会误以为
 // 「这场很干净」。关闭时给一行常驻灰字；打开时不显示（返回空串，调用方据此隐藏）。
@@ -863,7 +863,7 @@ if (typeof document !== "undefined") {
       if (connState === "connected" && state !== "connected") disconnectedAt = Date.now();
       connState = state;
       renderConnBar();
-      renderStaleLine();   // 连上时立刻收起「请找中控确认…」，不等下一秒的秒表
+      renderStaleLine();   // 连上时立刻收起「重新扫码，或联系中控」，不等下一秒的秒表
       renderStreamStale();
       refreshAllRetranslateButtons();   // 断线/重连都要跟着刷「重译」按钮的可点状态
       renderPageState();
@@ -1122,7 +1122,7 @@ if (typeof document !== "undefined") {
       if (lastOfReplay) endReplay();
     }
 
-    // ---- 违禁词警示开关：中控这场没打开时，常驻一行灰字提醒——命中仍记入
+    // ---- 违禁词报警开关：中控这场没打开时，常驻一行灰字提醒——命中仍记入
     //      审计，只是这台手机（和中控屏幕）都看不到报警 ----
     function renderAlertMode(msg) {
       if (!alertModeLine) return;

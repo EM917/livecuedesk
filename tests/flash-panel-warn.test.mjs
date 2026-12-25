@@ -473,9 +473,9 @@ test("大按钮下面那一行：没运行、截止时间已过、运行中，�
   p.env.top = 0; p.paintClk(0);
   assert.equal(det()[1], "不包括未勾选的商品。");
   Object.assign(p.env, { cut: "今天 21:00", past: true }); p.paintClk(0);
-  assert.deepEqual(lines(), ["开始时会刷新页面", "截止时间 今天 21:00 已过,开始时清除"]);
+  assert.deepEqual(lines(), ["开始时会刷新页面", "截止时间今天 21:00 已过,开始时清除"]);
   p.env.past = false; p.env.S.running = true; p.paintClk(3);
-  assert.deepEqual([lines(), p.clk.all("dtl").length], [["已续开 3 次 · 截止 今天 21:00"], 0]);
+  assert.deepEqual([lines(), p.clk.all("dtl").length], [["已续开 3 次 · 截止今天 21:00"], 0]);
   inLang("en", () => {
     p.env.cut = "Today 21:00"; p.paintClk(1);
     assert.deepEqual(lines(), ["1 restart · Cut-off time today 21:00"]);
@@ -660,7 +660,7 @@ test("批准卡：还有几项、有效到什么时候、账号三种情况、�
   for (const p of [done, [no(FP.set, true), no(FP.ready)]]) assert.deepEqual([approvals(p).all[0], approvals(p).til[0]], [true, true], "都批准了、问题框在问的时候，按钮和小字一起藏");
   const cover = ["批准范围为所列全部项目,失效时间显示在各项右侧。", "Covers every item listed. Each item shows when it expires."], end = ["批准在早上 6 点或更换账号后失效。", "Approvals end at 6 AM or when the account changes."];
   assert.deepEqual(pick("note", two), [[cover[0], "2 项待批准", end[0]], [cover[1], "2 awaiting approval", end[1]]]);
-  assert.deepEqual(pick("note", done), [[cover[0], "有效至 明天 06:00", end[0]], [cover[1], "Valid until tomorrow 06:00", end[1]]]);
+  assert.deepEqual(pick("note", done), [[cover[0], "有效至明天 06:00", end[0]], [cover[1], "Valid until tomorrow 06:00", end[1]]]);
   // 账号：读得到（收在详情里）、后四位取不到、整个读不到（黄字，不收起）
   assert.deepEqual(pick("hint", two), [[true, false, "账号:…3456"], [true, false, "Account: …3456"]]);
   assert.deepEqual(pick("hint", two, { last4: "读不到" }), [[true, false, "账号:无法读取"], [true, false, "Account: Can’t read"]]);
@@ -668,7 +668,7 @@ test("批准卡：还有几项、有效到什么时候、账号三种情况、�
   assert.deepEqual(pick("note", two, { acct: "" }).map(n => n.at(-1)), ["在能读取账号的标签页里批准。", "Approve in a tab that can read the account if you can."]);
   // 每项右边、悬停（名称加数值，已批准的也写全五个数；第二行由观察器翻，中文原句要在英文词典里查得到）
   const mix = [yes(FP.set), no(FP.ready)];
-  assert.deepEqual(pick("right", mix), [["至 明天 06:00", "待批准"], ["Until tomorrow 06:00", "Awaiting approval"]]);
+  assert.deepEqual(pick("right", mix), [["至明天 06:00", "待批准"], ["Until tomorrow 06:00", "Awaiting approval"]]);
   const [zh, en] = pick("tips", mix);
   assert.match(zh[0], /^闪购参数 总库存 999 · 每轮 5 · 倒计时 10 秒 · 时长 10 分钟 · 轮间 30 秒\n批准时间 .+,失效时间 明天 06:00$/);
   assert.equal(zh[1], "自动开始 已就绪的闪购");

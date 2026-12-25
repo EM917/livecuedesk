@@ -466,7 +466,7 @@ test("界面文案精简定稿：面板上新写的句子，英文逐字整句�
     ["alarm(`🎁 ${name}:平台拒了,先发别的,${mins} 分钟后再试。看一下奖品`)"],
     // 面板上的说明和悬停提示
     ["zhEn('开始时会刷新页面', 'The page reloads on start')"],
-    ["zhEn(`截止时间 ${cut} 已过,开始时清除`, `Cut-off time ${cutEn} has passed and clears on start`)"],
+    ["zhEn(`截止时间${cutZh} 已过,开始时清除`, `Cut-off time ${cutEn} has passed and clears on start`)"],
     ["<div>「自动设置轮次」适用于已勾选、带灰色 ⚡ 且未设置轮次的商品。</div>\n        <div>按「闪购参数」设置,开播后自动点 Start。每天需批准一次。</div>"],
     ["zhEn('「全选」和「全不选」仅作用于已加载的商品,已设置和单独取消勾选的不变。', '“Select All” and “Deselect All” apply to loaded products only. Ones already set up or unticked individually stay the same.')"],
     ["<div>「跳过前几个商品」从列表顶部数起,置顶商品为第 1 个。</div>\n        <div>跳过的商品停止后不续开,也不点 Start。0 表示不跳过。</div>"],
@@ -688,9 +688,9 @@ test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：
 });
 
 const FINGERPRINT = {
-  renderPanel: "3dd341db391490e11fbb15b7d915a039582822ddb699bb72bc0c6d28732683e8",
+  renderPanel: "d102ba2b14bbbcc9aef75418a30edf3e0ae30cf29afca9e8cb1fe2e54138dbc5",
   renderGiveaway: "7fc2a034a21326f92376eea800e8f9be98601aa992e64a303a1ed75d9a883a5f",
-  renderApprovals: "84f2482cb4274ec462af00696980cf27131b0cc10c677c43ae72eeaf2f847dd3",
+  renderApprovals: "528d7beef692d9c4b5a34690c9f4399f18d166fb4e9be129c4dbf5efba526185",
 };
 test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPanel、renderGiveaway、renderApprovals）全文指纹不变〔改坏：删掉 renderPanel 里 jos.disabled 那一行〕", () => {
   for (const [fn, want] of Object.entries(FINGERPRINT)) {
@@ -702,7 +702,7 @@ test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPan
 // 面板的 HTML 模板（`</style>` 到 `` `; ``）整段钉指纹：模板里的 id 全不全、按钮次序、有没有 disabled、输入框的上下限，
 // 光靠别的测试查「id 都在」「批准在前」抓不全（把问题框挪到「停止」上面、给「停止」加 disabled 都能绿）。
 // 指纹取自合并副本 ui/v1-merge 的 a9ba697（第一段并完的头；模板在这个提交上和第四步的 064773e 一样）。
-const TEMPLATE_FINGERPRINT = "e2d1265dbd461be2030dc9dcabae63abac301e516959356d411b4196ecde1e0a";
+const TEMPLATE_FINGERPRINT = "5719740f9c874dc9079e1d3b637483a26f8a5822f825073a0d54d12675311c5b";
 test("面板的 HTML 模板整段指纹不变〔改坏：给 #run 加 disabled，或把 #ask 挪到 #run 上面〕", () => {
   const got = createHash("sha256").update(TEMPLATE).digest("hex");
   assert.equal(got, TEMPLATE_FINGERPRINT, `面板的 HTML 模板改了。它决定面板上有哪些按钮、勾选框、输入框，按什么次序摆、能不能点。改了这里要重跑闪购对照和假页面点击，再更新指纹（新的是 ${got}）`);

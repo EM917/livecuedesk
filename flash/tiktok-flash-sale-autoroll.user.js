@@ -8598,7 +8598,8 @@
   .log:focus-visible,.tw:focus-visible{outline:2px solid var(--on);outline-offset:-2px}
   .hd{flex:none;box-sizing:border-box;height:42px;display:flex;align-items:center;gap:6px;padding:10px 10px 10px 12px}
   .icon{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--ink)}
-  .ttl{flex:1;min-width:0;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 放不下时版本号整个让出去(折到看不见的第二行),不截成半个 */
+  .ttl{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;height:20px;font-size:14px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden}
   .ttl small{margin-left:4px;font-family:var(--mono);font-size:11px;font-weight:400;color:var(--text2)}
   .pill{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap}
   .pill::before{content:"";flex:none;box-sizing:border-box;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--text2)}
@@ -8625,10 +8626,13 @@
   .wr+.wr{border-top:1px solid var(--hairline)}
   .wdot{box-sizing:border-box;width:8px;height:8px;margin-top:8px;border-radius:50%;border:1.5px solid var(--text2)}
   .wr.hot .wdot{border:0;background:var(--attn)}
-  .wh{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:24px}
-  .wn{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--text)}
-  .wn.raw{white-space:normal}
-  .ws{flex:1 0 auto;display:flex;align-items:center;gap:6px;max-width:100%;font-variant-numeric:tabular-nums}
+  .wh{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;min-height:24px}
+  .wn{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;line-height:24px;color:var(--text)}
+  /* 认不出的整句:按正文换行,时间接在句子后面 */
+  .wh.raw{display:block;padding:3px 0}
+  .wh.raw .wn{display:inline;margin-right:6px;line-height:inherit;white-space:normal}
+  .wh.raw .ws,.wh.raw .wtm{display:inline}
+  .ws{flex:1 0 auto;display:flex;align-items:center;gap:4px;max-width:100%;font-variant-numeric:tabular-nums}
   .wr.hot .wst{color:var(--attn);font-weight:600}
   .wnote{font-size:11px;padding-bottom:2px}
   .wd{padding:2px 0 4px;color:var(--text2)}
@@ -8645,6 +8649,7 @@
   .cfg{position:relative}
   .k{flex:1 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* 设置项右边的摘要(闪购参数、截止时间):放不下就折到第二行,不省略 */
+  #cfgSum{white-space:pre-line}
   .v{flex:1000 1 0;min-width:0;padding:6px 0;font-size:12px;line-height:1.35;color:var(--text2);text-align:right;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
   .link{flex:none;padding:6px 0 6px 4px;border:0;background:none;color:var(--text);font-size:13px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
   .link:disabled{color:var(--text3);text-decoration:none;cursor:default}
@@ -8688,6 +8693,8 @@
   .fold{padding:8px 12px;font-size:12px;line-height:1.45;color:var(--text2);overflow-wrap:anywhere}
   #gwMore,#coldMore{padding-top:0}
   #setMore{border-bottom:1px solid var(--hairline)}
+  /* 一个设置一段(.para),段和段之间空开 */
+  #setMore .para{margin-top:8px}
   .tw{max-height:26vh;overflow:auto}
   .gw .tw{max-height:22vh;border-top:1px solid var(--hairline)}
   table{width:100%;border-collapse:collapse}
@@ -8749,7 +8756,7 @@
   .ap td.r{padding-top:9px}
   .ap td.r.need{color:var(--attn);font-weight:600}
   #apHint{flex:1 1 auto;font-size:12px}#apHint.warn{color:var(--attn)}
-  #apAll{flex:none;margin-left:16px;white-space:nowrap}
+  #apAll{flex:none;white-space:nowrap}
   .dot{display:block;box-sizing:border-box;width:8px;height:8px;margin-left:5px;border-radius:50%;border:1.5px solid var(--text2)}
   .dot.ok{border:0;background:var(--on)}.dot.need{border:0;background:var(--attn)}
   #laNote{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -8763,6 +8770,7 @@
   .lang button{height:16px;padding:0 6px;border:0;border-radius:5px;background:none;font-size:11px;font-weight:500;line-height:16px;color:var(--text2)}
   .lang button.on{color:var(--text);font-weight:600;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
   .lang button:not(.on):hover{color:var(--text)}
+  .en .lang button{padding:0 4px}
   .en .sw::before{content:"Off"}
   .en .sw.on::before{content:"On"}
   .en .sw:disabled::before{content:""}
@@ -8772,23 +8780,26 @@
   #leader b{display:block;grid-column:2;font-weight:inherit}
   #leader i{display:block;grid-column:2;font-style:normal;font-size:11px;font-weight:400;color:var(--text2)}
   #leaderNote,.sub{display:block;margin:0;font-size:11px}
+  .lead .cell{padding-top:5px;padding-bottom:5px}
   .lead .k{flex:1 1 0;white-space:normal;line-height:1.25}
   #leaderMsg:empty{display:none}
   #leaderMsg{color:var(--attn);padding:6px 12px}
   #leaderMsg.tip{color:var(--text2)}
-  /* 批准那一栏:灯 + 一句话;「全部批准」放不下就和「详情」一起折到第二行,和字对齐 */
-  .apsum{flex-wrap:wrap;gap:4px 8px;padding-top:8px;padding-bottom:8px}
+  /* 批准那一栏只有一行:灯 · 一句话和有效期(放不下时有效期折在这一格里)·「全部批准」·「详情」 */
+  .apsum{box-sizing:border-box;gap:8px;padding-top:6px;padding-bottom:6px}
+  .apl{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
   .apsum.need #apSumT{color:var(--attn);font-weight:600}
-  #apSumT{flex:1 1 200px;min-width:0;white-space:normal;line-height:1.4}
+  #apSumT{flex:0 0 auto;max-width:100%;white-space:normal;line-height:1.4}
   #apSum .dot{flex:none;margin-left:0}
   #apNeed:empty{display:none}
   .apit{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;font-size:12px;line-height:1.45;border-top:1px solid var(--hairline)}
   .apit .dot{margin:5px 0 0}
   .apit .t{flex:1;min-width:0;overflow-wrap:anywhere}
   .an,.av{display:block}
+  .nb{white-space:nowrap}
   .av{font-size:11px;color:var(--text2)}
-  #apTil{flex:0 0 100%;margin:0 0 0 16px}
-  #apHintRow{padding-top:6px;padding-bottom:6px;border-top:1px solid var(--hairline)}
+  #apTil{margin:0}
+  #apHintRow{box-sizing:border-box;padding-top:6px;padding-bottom:6px;border-top:1px solid var(--hairline)}
   #apHintRow #apHint{white-space:normal}
   #apBox[hidden],#apHintRow[hidden],#apAll[hidden]{display:none}
   #apBox>.note{display:block;white-space:pre-line;margin:0;padding:8px 12px;border-top:1px solid var(--hairline);font-size:12px}
@@ -8812,7 +8823,7 @@
       <div class="gwst" id="leaderMsg"></div>
     </div>
     <div class="group ap" id="apCard">
-      <div class="cell apsum" id="apSum"><span class="dot" id="apDot"></span><span class="k" id="apSumT"></span><button id="apAll" class="tint" hidden></button><button id="apMore" class="link dtl" aria-expanded="false" aria-controls="apBox"></button><span class="note" id="apTil" hidden></span></div>
+      <div class="cell apsum" id="apSum"><span class="dot" id="apDot"></span><span class="apl"><span class="k" id="apSumT"></span><span class="note" id="apTil" hidden></span></span><button id="apAll" class="tint" hidden></button><button id="apMore" class="link dtl" aria-expanded="false" aria-controls="apBox"></button></div>
       <div id="apNeed"></div>
       <div class="cell" id="apHintRow" hidden><span class="k muted" id="apHint"></span></div>
       <div id="apBox" hidden>
@@ -8839,12 +8850,12 @@
     <div class="group">
       <div class="fold" id="setMore" hidden>
         <div>「总库存」对应 TikTok 的 All rounds,「每轮限购」对应 Limit per round。</div>
-        <div>「跳过前几个商品」从列表顶部数起,置顶商品为第 1 个。</div>
-        <div>跳过的商品停止后不续开,也不点 Start。0 表示不跳过。</div>
-        <div>「自动设置轮次」适用于已勾选、带灰色 ⚡ 且未设置轮次的商品。</div>
-        <div>按「闪购参数」设置,开播后自动点 Start。每天需批准一次。</div>
-        <div>「优先处理已停止商品」会先跳到已停止的商品,处理后回到原位置。「检查方式」为「跳转」时不可用。</div>
-        <div>检查方式「逐屏」查看每个商品,「跳转」仅查看可能已停止的商品。</div>
+        <div class="para"><div>「跳过前几个商品」从列表顶部数起,置顶商品为第 1 个。</div>
+        <div>跳过的商品停止后不续开,也不点 Start。0 表示不跳过。</div></div>
+        <div class="para"><div>「自动设置轮次」适用于已勾选、带灰色 ⚡ 且未设置轮次的商品。</div>
+        <div>按「闪购参数」设置,开播后自动点 Start。每天需批准一次。</div></div>
+        <div class="para"><div>「优先处理已停止商品」会先跳到已停止的商品,处理后回到原位置。「检查方式」为「跳转」时不可用。</div></div>
+        <div class="para"><div>检查方式「逐屏」查看每个商品,「跳转」仅查看可能已停止的商品。</div></div>
       </div>
       <div class="cell"><span class="k">闪购参数</span><span class="v" id="cfgSum"></span><button id="cfgEdit" class="link">修改</button></div>
       <div class="cfg" id="cfgBox" hidden><div class="cfgin">
@@ -9164,6 +9175,8 @@
     return b;
   }
   const mkEl = (tag, cls, kids = []) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
+  // 「总库存 100 · 每轮 5 · …」换行时在「·」后面断,名称和它的数值不拆到两行;长的(商品名)照常换行。字不变
+  const nbSeg = t => String(t).split(/( · )/).filter(Boolean).map(x => (x === ' · ' || x.length > 24 ? x : mkEl('span', 'nb', [x])));
   const setTxt = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   // 按样子的签名重画:样子没变只改字(秒数、个数每拍都在变),按钮不换新的,点得中、焦点也不丢;真要重画时,焦点还给同一件事的那颗「详情」
   function drawBy(box, sig, build) {
@@ -9186,10 +9199,10 @@
     rows.sort((a, b) => b.hot - a.hot);   // 要处理的在前
     drawBy(box, JSON.stringify(rows.map(r => [r.key, r.hot, !!r.hm, r.notes.length, r.more.length])), () => {
       ui.whyEls = rows.map(r => {
-        const e = { name: mkEl('span', r.raw ? 'wn raw' : 'wn'), st: mkEl('span', 'wst'), tm: mkEl('span', 'wtm'), notes: r.notes.map(() => mkEl('div', 'wnote')), more: r.more.map(() => mkEl('div', 'wl')) };
+        const e = { name: mkEl('span', 'wn'), st: mkEl('span', 'wst'), tm: mkEl('span', 'wtm'), notes: r.notes.map(() => mkEl('div', 'wnote')), more: r.more.map(() => mkEl('div', 'wl')) };
         const side = mkEl('span', 'ws', r.hm ? [e.st, e.tm] : [e.st]), body = mkEl('div', 'wd', e.more);
         if (r.more.length) side.append(dtl(`why:${r.key}`, r.name, body, renderPanel));   // 点开把下面的商品表推下去了:renderPanel 会重新量它的位置
-        const main = mkEl('div', 'wm', [mkEl('div', 'wh', [e.name, side]), ...e.notes]);
+        const main = mkEl('div', 'wm', [mkEl('div', r.raw ? 'wh raw' : 'wh', [e.name, side]), ...e.notes]);
         if (r.more.length) main.append(body);
         box.append(mkEl('div', r.hot ? 'wr hot' : 'wr', [mkEl('span', 'wdot'), main]));
         return e;
@@ -9200,14 +9213,14 @@
     rows.forEach((r, i) => {
       const e = ui.whyEls[i];
       setTxt(e.name, r.name); if (e.name.title !== r.name) e.name.title = r.name;
-      setTxt(e.st, r.st); setTxt(e.tm, zhEn(r.hm, `· ${r.hm}`));
+      setTxt(e.st, r.st); setTxt(e.tm, r.st ? zhEn(r.hm, `· ${r.hm}`) : r.hm);
       r.notes.forEach((t, j) => setTxt(e.notes[j], t));
       r.more.forEach((t, j) => setTxt(e.more[j], t));
     });
   }
   // 大按钮下面那一行:没运行时「开始时会刷新页面 [详情]」,截止时间已过再加一行;运行时是续开次数和截止时间
   function paintClk(total) {
-    const box = ui.$('#clk'), cut = cutShow(), cutEn = cut.replace(/^To/, 'to'), late = !S.running && !!cut && pastCutoff(), N = topN();
+    const box = ui.$('#clk'), cut = cutShow(), cutEn = cut.replace(/^To/, 'to'), cutZh = cut.replace(/^(?=\d)/, ' '), late = !S.running && !!cut && pastCutoff(), N = topN();
     drawBy(box, JSON.stringify([S.running, late]), () => {
       const e = ui.clkEls = { t: mkEl('span', ''), late: mkEl('div', ''), more: [mkEl('div', 'wl'), mkEl('div', 'wl')] };
       box.append(e.t);
@@ -9218,21 +9231,21 @@
       box.append(body);
     });
     const e = ui.clkEls;
-    if (S.running) { setTxt(e.t, zhEn(`已续开 ${total} 次${cut ? ` · 截止 ${cut}` : ''}`, `${total} ${pl(total, 'restart', 'restarts')}${cut ? ` · Cut-off time ${cutEn}` : ''}`)); return; }
+    if (S.running) { setTxt(e.t, zhEn(`已续开 ${total} 次${cut ? ` · 截止${cutZh}` : ''}`, `${total} ${pl(total, 'restart', 'restarts')}${cut ? ` · Cut-off time ${cutEn}` : ''}`)); return; }
     setTxt(e.t, zhEn('开始时会刷新页面', 'The page reloads on start'));
-    setTxt(e.late, zhEn(`截止时间 ${cut} 已过,开始时清除`, `Cut-off time ${cutEn} has passed and clears on start`));
+    setTxt(e.late, zhEn(`截止时间${cutZh} 已过,开始时清除`, `Cut-off time ${cutEn} has passed and clears on start`));
     setTxt(e.more[0], zhEn('已停止的闪购会自动续开。', 'Stopped flash sales restart automatically.'));
     setTxt(e.more[1], zhEn(`不包括${N ? `最前面 ${N} 个和` : ''}未勾选的商品。`, N ? `The first ${N === 1 ? 'product' : `${N} products`} and unticked ones are not included.` : 'Unticked products are not included.'));
   }
   // 问题框里一件事的字(两颗按钮在 renderApprovals 里画):top 放在按钮上面 = 问题、必须看到的内容、小字;dt 放在按钮下面 = 详情(没有就是 null)
   function askEls(a) {
-    const v = askView(a), top = [mkEl('div', 'h', [v.q]), ...v.nums.map(t => mkEl('div', 'dn', [t])), ...v.notes.map(t => mkEl('div', 'dm', [t]))];
+    const v = askView(a), top = [mkEl('div', 'h', [v.q]), ...v.nums.map(t => mkEl('div', 'dn', nbSeg(t))), ...v.notes.map(t => mkEl('div', 'dm', [t]))];
     if (!v.more.length) return { top, dt: null };
     const body = mkEl('div', 'wd', v.more.map(t => mkEl('div', 'wl', [t])));
     return { top, dt: mkEl('div', 'dt', [dtl(`ask:${a.fp}`, v.q, body, renderPanel), body]) };
   }
   // 批准卡里的一项:名称一行,数值在下面次要色一行;more 只有详情的表里才写
-  const apEls = (l, more) => [mkEl('span', 'an', [l.name]), ...[l.value, ...(more ? l.more : [])].filter(Boolean).map(t => mkEl('span', 'av', [t]))];
+  const apEls = (l, more) => [mkEl('span', 'an', [l.name]), ...[l.value, ...(more ? l.more : [])].filter(Boolean).map(t => mkEl('span', 'av', nbSeg(t)))];
   /* ROWS END */
   let alarmFloor = 0, lastPaused = '';   // 解除暂停的时间:之前的报警不再显示
   function renderPanel() {
@@ -9271,9 +9284,9 @@
     ui.$('#topnDec').disabled = topN() <= 0;
     ui.$('#topnInc').disabled = topN() >= TOPN_MAX;
     const cfgSum = ui.$('#cfgSum');
-    { const R = CFG.recurring, src = settingsSource === 'temporary' ? zhEn(' · 临时', ' · Temporary') : settingsSource === 'default' ? zhEn(' · 自定', ' · Custom') : '';
+    { const R = CFG.recurring, src = settingsSource === 'temporary' ? zhEn(' · 临时', '\nTemporary') : settingsSource === 'default' ? zhEn(' · 自定', '\nCustom') : '';
       cfgSum.textContent = zhEn(`总库存 ${R.allRounds} · 每轮 ${R.perRound}`, `All rounds ${R.allRounds} · Per round ${R.perRound}`) + src;
-      cfgSum.title = apNums(R) + src; }   // 五个数写全的在悬停里,和批准框同一种写法
+      cfgSum.title = apNums(R) + src.replace('\n', ' · '); }   // 五个数写全的在悬停里,和批准框同一种写法
     const run = ui.$('#run');
     run.textContent = !S.running ? '▶ 开始' : S.paused ? '▶ 继续' : '⏸ 停止';
     run.classList.toggle('stop', S.running && !S.paused);
@@ -9464,9 +9477,10 @@
     aTxt(ui.$('#apTil'), zhEn('有效至早上 6 点', 'Valid until 6 AM'));
     { const nb = ui.$('#apNeed'), names = rest.map(x => apLabel(x)), key = JSON.stringify([rest.map(x => x.fp), names]);   // 还没批准的(问题框里正在问的除外)直接列出来,不收起
       if (nb.dataset.key !== key) { nb.dataset.key = key; nb.textContent = ''; rest.forEach((x, i) => { const r = document.createElement('div'); r.className = 'apit'; r.innerHTML = '<span class="dot need"></span><span class="t"></span>'; r.querySelector('.t').append(...apEls(names[i])); r.title = `${names[i].name} ${names[i].value}`; nb.appendChild(r); }); } }
+    const untilZh = t => untilShow(t).replace(/^(?=\d)/, ' ');   // 接在「至」后面:今天、明天不空格,日期空一格
     const hint = ui.$('#apHint'), acct = acctNow(), last4 = acct ? acctShort(acct) : '';
     aTxt(ui.$('#apNote'), [plan.length ? zhEn('批准范围为所列全部项目,失效时间显示在各项右侧。', 'Covers every item listed. Each item shows when it expires.') : '',
-      need.length ? zhEn(`${need.length} 项待批准`, `${need.length} awaiting approval`) : ok.length ? zhEn(`有效至 ${untilShow(Math.min(...ok.map(x => x.until)))}`, `Valid until ${untilShow(Math.min(...ok.map(x => x.until)))}`) : '',
+      need.length ? zhEn(`${need.length} 项待批准`, `${need.length} awaiting approval`) : ok.length ? zhEn(`有效至${untilZh(Math.min(...ok.map(x => x.until)))}`, `Valid until ${untilShow(Math.min(...ok.map(x => x.until)))}`) : '',
       acct ? zhEn('批准在早上 6 点或更换账号后失效。', 'Approvals end at 6 AM or when the account changes.') : zhEn('在能读取账号的标签页里批准。', 'Approve in a tab that can read the account if you can.')].filter(Boolean).join('\n'));
     aTxt(hint, !acct ? zhEn('账号:无法读取,批准不会随换号失效', 'Account: Can’t read it. Approvals stay after a switch') : last4 === '读不到' ? zhEn('账号:无法读取', 'Account: Can’t read') : zhEn(`账号:${last4}`, `Account: ${last4}`));   // acctShort 的「读不到」还写进日志,只在这里换
     hint.classList.toggle('warn', !acct);
@@ -9484,7 +9498,7 @@
       r.querySelector('.t').append(...apEls(apLabel(x), true));
       r.querySelector('.t').title = x.ok ? `${tip}\n批准时间 ${curLang() === 'en' ? hhmmss(new Date(x.at)) : new Date(x.at).toLocaleTimeString()},失效时间 ${untilText(x.until)}` : tip;
       const rc = r.querySelector('.r');
-      rc.textContent = x.ok ? zhEn(`至 ${untilShow(x.until)}`, `Until ${untilShow(x.until)}`) : zhEn('待批准', 'Awaiting approval');   // 没批准的只有这一种说法(被问着的那行照旧橙色粗体)
+      rc.textContent = x.ok ? zhEn(`至${untilZh(x.until)}`, `Until ${untilShow(x.until)}`) : zhEn('待批准', 'Awaiting approval');   // 没批准的只有这一种说法(被问着的那行照旧橙色粗体)
       rc.classList.toggle('need', !x.ok && x.asked);
       tbl.appendChild(r);
     }

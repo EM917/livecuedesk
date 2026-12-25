@@ -120,3 +120,22 @@ for (const lang of ["zh", "en"]) {
     assert.equal(head(), zh ? "已开启 · 2 个词条" : "On · 2 terms");
   });
 }
+
+for (const lang of ["zh", "en"]) {
+  const zh = lang === "zh";
+  test("两颗「下载」的读屏名说清下载什么；更新链接换回「更新说明」时去掉（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page, { status: { state: "idle", detail: "" }, selfcheck: { summary: { total: 1, fail: 0, warn: 1 },
+      checks: [{ name: "Speech Recognition", level: "warn", detail: "d", fix: "", action: "download_asr_model",
+                 size_mb: 3100, busy: false }] } });
+    const asr = page.el("sc-list").querySelector(".sc-action");
+    assert.equal(asr.textContent, zh ? "下载" : "Download");
+    assert.equal(asr.getAttribute("aria-label"), zh ? "下载：语音识别" : "Download: Speech Recognition");
+    const link = page.el("update-link");
+    page.push({ type: "update_available", version: "9.9.9", can_auto: false });
+    assert.equal(link.textContent, zh ? "下载" : "Download");
+    assert.equal(link.getAttribute("aria-label"), zh ? "下载：新版本" : "Download: New version");
+    page.push({ type: "update_available", version: "9.9.9", can_auto: true });
+    assert.equal(link.getAttribute("aria-label"), null);
+  });
+}

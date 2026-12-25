@@ -1270,10 +1270,12 @@
       updateBtn.classList.remove("hidden");
       updateLink.textContent = L("更新说明", "Release Notes");
       updateLink.className = "";
+      updateLink.removeAttribute("aria-label");
     } else {
       // ZIP 安装无法自动更新——别摆一个点了必失败的按钮，直接给下载入口
       updateBtn.classList.add("hidden");
       updateLink.textContent = L("下载", "Download");
+      updateLink.setAttribute("aria-label", L("下载：新版本", "Download: New version"));
       updateLink.className = "btn primary";
     }
     showZipKeepNote(!info.can_auto);
@@ -6197,6 +6199,7 @@
     btn.type = "button";
     btn.className = "btn small sc-action";
     btn.textContent = L("下载", "Download");
+    btn.setAttribute("aria-label", L("下载：语音识别", "Download: Speech Recognition"));
     btn.addEventListener("click", startAsrFetch);
     return btn;
   }

@@ -2936,7 +2936,8 @@ def test_home_details_all_unfolded(dom, name):
     need(len(buttons) >= 7, "至少七颗：自检四行、两条提示、状态横幅，现在 {}".format(len(buttons)))
     need(len(bodies) == len(buttons), "详情块 {} 个、按钮 {} 颗".format(len(bodies), len(buttons)))
     for m in buttons:
-        fits = _fits_text(m) if m["text"] else m["scrollWidth"] <= m["clientWidth"] + 1     # 只有箭头的按钮没有文字外框
+        # 按种类分，不按有没有字分：带字的按钮丢了字也要红；只有箭头的按钮（没有 dtl-word）没有文字外框
+        fits = _fits_text(m) if "dtl-word" in m["cls"].split() else m["scrollWidth"] <= m["clientWidth"] + 1
         need(m["expanded"] == "true" and fits, "没展开或字截断了 {}".format(m))
         need(m["width"] >= 24 and m["height"] >= 24, "点得到的地方小于 24×24 {}".format(m))
     for m in _shown(reach):

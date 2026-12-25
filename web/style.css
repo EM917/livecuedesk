@@ -2264,6 +2264,10 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   .chip-state { display: inline; }
   .chip-n { display: none; }
 }
+/* 1200–1279 英文、报警开着但没有可用词条：「No usable terms」太长，报警小格会压到账号，这一种只留名称和灯 */
+@media (min-width: 1200px) and (max-width: 1279.98px) {
+  html[lang="en"] #alert-btn.no-terms .chip-state { display: none; }
+}
 /* 860–1199（小格是简称 + 灯 + 数字）：已播时长（状态词后面「 · 12:30:00」，两位小时约 58px）挤进来以后，最坏的数据
    （24 字符账号、两位数人数和条数）1000 宽时英文只剩约 20px。小格左右内边距 10 → 8、换主播和停止之间那道竖线两边 10 → 6，
    各让出 16 和 8，1000 宽英文回到 40 以上。≥1200 的样子不动 */

@@ -189,7 +189,9 @@ def test_the_chip_label_rules_do_not_depend_on_the_page_language():
     chip_rules = [sel for sel in lists if any(("chip" in part or "#float-btn" in part or "#flash-btn" in part
                                                 or "#switch-btn" in part or "active-brand-tag" in part) for part in sel)]
     assert chip_rules
-    assert not [sel for sel in chip_rules if any("html[lang" in part for part in sel)], "小格、品牌、换主播的规则不该只给一种语言"
+    # 唯一的例外：只有英文那句「No usable terms」长到放不下，中文照常写
+    english_only = [['html[lang="en"] #alert-btn.no-terms .chip-state']]
+    assert [sel for sel in chip_rules if any("html[lang" in part for part in sel)] == english_only, "小格、品牌、换主播的规则不该只给一种语言"
 
 
 def test_app_js_still_sets_the_alert_tag_body_class_style_no_longer_uses_it():
@@ -205,6 +207,7 @@ def test_app_js_still_sets_the_alert_tag_body_class_style_no_longer_uses_it():
 FIT_RULES = [
     ('', '#flash-helper-head', {'flex-wrap': 'nowrap'}),
     ('', '#flash-helper-head > .ln-name', {'flex-shrink': '0'}),
+    ('@media (min-width: 1200px) and (max-width: 1279.98px)', 'html[lang="en"] #alert-btn.no-terms .chip-state', {'display': 'none'}),
 ]   # 窄处版面规则完
 
 

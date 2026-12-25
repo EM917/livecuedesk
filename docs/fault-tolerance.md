@@ -160,8 +160,9 @@ valid for about two weeks, so one capture covers a whole stream. See also
 
 ## Keeping up
 
-- When recognition falls behind, audio waits in a queue: a notice appears once
-  it is 10 s behind, detection is marked degraded at 30 s, and only audio more
+- When recognition falls behind, audio waits in a queue: once it is
+  10 s behind, a notice says "Speech Recognition: N sec behind · Alerts delayed";
+  at 30 s the second half becomes "Audio may be dropped". Only audio more
   than 60 s behind is dropped, with the count shown on screen and written to
   the audit log.
 - Audio is cut into segments of up to 9 s, and a segment in which no frame

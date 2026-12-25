@@ -9186,7 +9186,7 @@
     box.dataset.sig = sig;
     box.textContent = '';
     build();
-    if (k) for (const b of box.querySelectorAll('.dtl')) if (b.dataset.k === k) b.focus({ preventScroll: true });
+    if (k) { const all = [...box.querySelectorAll('.dtl')], b = all.find(x => x.dataset.k === k) || all[0]; if (b) b.focus({ preventScroll: true }); }   // 原来那一行收掉了:焦点给头一颗,不掉到页面上
   }
   // 提示条:一条一行,圆点 名称 状态 [详情]。warns 是中文原句(判断都在原句上算完了),这里才换成短写法;认不出的整句照画
   function paintWhy(warns) {
@@ -9203,9 +9203,10 @@
         const e = { name: mkEl('span', 'wn'), st: mkEl('span', 'wst'), tm: mkEl('span', 'wtm'), notes: r.notes.map(() => mkEl('div', 'wnote')), more: r.more.map(() => mkEl('div', 'wl')) };
         const side = mkEl('span', 'ws', r.hm ? [e.st, e.tm] : [e.st]), body = mkEl('div', 'wd', e.more);
         if (r.more.length) side.append(dtl(`why:${r.key}`, r.name, body, renderPanel));   // 点开把下面的商品表推下去了:renderPanel 会重新量它的位置
+        const dot = mkEl('span', 'wdot'); if (r.hot) { dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', zhEn('提醒', 'Warning')); }   // 黄点只有颜色,读屏另念一声
         const main = mkEl('div', 'wm', [mkEl('div', r.raw ? 'wh raw' : 'wh', [e.name, side]), ...e.notes]);
         if (r.more.length) main.append(body);
-        box.append(mkEl('div', r.hot ? 'wr hot' : 'wr', [mkEl('span', 'wdot'), main]));
+        box.append(mkEl('div', r.hot ? 'wr hot' : 'wr', [dot, main]));
         return e;
       });
       const keep = new Set(rows.map(r => `why:${r.key}`));

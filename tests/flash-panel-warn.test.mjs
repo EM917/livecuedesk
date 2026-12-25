@@ -681,6 +681,16 @@ test("批准卡：还有几项、有效到什么时候、账号三种情况、�
   assert.deepEqual(pick("tail", [gwOf(3)]), [[], []]);
 });
 
+test("黄点的行读屏多念一声「提醒」，灰点的行不念；收掉带焦点的那一行，焦点落到剩下的详情上〔改坏：焦点只找原来那一行〕", () => {
+  const sr = (S, lang = "zh") => inLang(lang, () => { const p = panel(S); p.paintWhy([HID(75)]); return p.why.all("wdot").map(e => e.attrs["aria-label"] || ""); });
+  assert.deepEqual([sr({}), sr({}, "en"), sr({ running: false })], [["提醒"], ["Warning"], [""]]);
+  const p = panel();
+  p.paintWhy(["最久没看到:3 分钟", HID(75)]);
+  p.why.all("dtl")[0].focus();
+  p.paintWhy(["最久没看到:3 分钟"]);
+  assert.equal(p.root.activeElement, p.why.all("dtl")[0]);
+});
+
 test("「平台已拒绝」那条读不到名字时换成面板的写法，英文不露中文〔改坏：名字不过 gwShow〕", () => {
   const raw = "🎁 (没有名字 77):平台拒了,先发别的,3 分钟后再试。看一下奖品";
   assert.equal(warnView(raw, false).name, "(未命名 77)");

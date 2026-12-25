@@ -7,7 +7,7 @@
 You need macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The first launch downloads software and models from PyPI, Hugging Face and GitHub. A work network that cannot reach those sites stops the install. The flash-sale module needs more: see [What you need](flash-sale-guide.md#2-what-you-need).
 
 1. Open the [latest release](https://github.com/EM917/livecuedesk/releases/latest), download `Source code (zip)` under Assets, and unzip it anywhere.
-2. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/) with the default options. If the launcher finds no Python 3.10 or newer, it opens the download page.
+2. Install Python 3.10 or later from [python.org](https://www.python.org/downloads/) with the default options. If the launcher finds no Python 3.10 or later, it opens the download page.
 3. Install [Ollama](https://ollama.com/download), a free app that runs models on your computer, and open it once. On Windows the installer is about 1.5 GB and needs administrator rights. When the app starts, it has Ollama download the Hy-MT2 1.8B translation model (about 1 GB). Without Ollama, the app translates through Google's free endpoint, which sends caption text to Google.
 4. Start the app.
    - On macOS, double-click `LiveCueDesk.app` and keep it inside its folder. If macOS says it cannot be opened, go to System Settings → Privacy & Security and click Open Anyway. On macOS 14 and earlier, right-click the app and choose Open instead. `Start.command` starts the app from a Terminal window instead. If double-clicking says “Can’t read the app’s folder”, follow the steps in that dialog or use `Start.command`. See [the FAQ](faq.md#folder-permission).

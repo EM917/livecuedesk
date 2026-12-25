@@ -38,7 +38,7 @@ This project is not affiliated with TikTok.
 Requires macOS 12.3 or later, or Windows, and about 6 GB of free disk space. The flash-sale module needs more: see [Flash sales](#flash-sales).
 
 1. Download `Source code (zip)` from the [latest release](https://github.com/EM917/livecuedesk/releases/latest) and unzip it.
-2. Install [Python](https://www.python.org/downloads/) 3.10 or newer.
+2. Install [Python](https://www.python.org/downloads/) 3.10 or later.
 3. Install [Ollama](https://ollama.com/download) and open it once. Without Ollama, the app translates through Google, which sends caption text to Google.
 4. Start the app. On macOS, double-click `LiveCueDesk.app`. On Windows, double-click `Start.bat`.
 5. Paste a live link or `@username` and click Start.
@@ -100,7 +100,7 @@ The list is `banned_terms.txt` in the app folder. The shipped list is a starting
 
 ## Flash sales
 
-macOS only. Requires Google Chrome and Node.js 22 or newer. Off until you open it.
+macOS only. Requires Google Chrome and Node.js 22 or later. Off until you open it.
 
 The flash-sale module works in a separate Chrome window that you sign in to yourself. When a product's LIVE flash sale has ended, it sets the sale up again with the values on its panel and clicks Start.
 

@@ -2376,7 +2376,7 @@
     ['gwRefusedAll', /^勾选的 Giveaway 现在都发不了,平台刚拒过/, () => ({ name: zhEn('Giveaway', 'Giveaways'), st: zhEn('无法发布', 'Can’t publish'), notes: [zhEn('平台已拒绝', 'Declined by TikTok')],
       more: [zhEn('所选 Giveaway 中有刚被平台拒绝的,其余暂不可发布。', 'TikTok just declined at least one, and the others can’t be published right now.'), zhEn('几分钟后自动重试。', 'Trying again automatically in a few minutes.')],
       push: zhEn('平台已拒绝,几分钟后重试', 'Declined by TikTok. Trying again in a few minutes.') })],
-    ['gwRefused', /^🎁 (?<p>[\s\S]+):平台拒了,先发别的,(?<n>\d+) 分钟后再试/, g => warnProd(g, { st: zhEn('平台已拒绝', 'Declined by TikTok'),
+    ['gwRefused', /^🎁 (?<p>[\s\S]+):平台拒了,先发别的,(?<n>\d+) 分钟后再试/, g => warnProd({ ...g, p: gwShow(g.p) }, { st: zhEn('平台已拒绝', 'Declined by TikTok'),
       more: [zhEn(`先发布其他 Giveaway,${g.n} 分钟后重试。`, `Others go first. Trying again in ${g.n} min.`), zhEn('检查奖品。', 'Check its prize.')],
       push: zhEn(`${g.n} 分钟后重试,检查奖品`, `Trying again in ${g.n} min. Check its prize.`) })],
     ['gwOff', /^Giveaway 连续 (?<n>\d+) 次没发出去,自动发已关掉/, g => { const t = zhEn(`连续失败 ${g.n} 次`, `${g.n} ${pl(g.n, 'failure')} in a row`); return { name: zhEn('自动发布 Giveaway', 'Auto-Publish Giveaways'), st: zhEn('已关闭', 'Off'), notes: [t],

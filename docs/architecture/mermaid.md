@@ -1,9 +1,5 @@
 # The audio chain as Mermaid
 
-*Moved from the README (Architecture) and kept up to date here since.*
-
-*The first part, "How the audio becomes captions", moved from the README (How it works) and kept up to date here since.*
-
 ## How the audio becomes captions
 
 <p align="center">

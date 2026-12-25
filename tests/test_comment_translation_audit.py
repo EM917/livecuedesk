@@ -11,6 +11,8 @@ import asyncio
 import json
 import time
 
+import pytest
+
 from app import comments as comments_mod
 from app.comments import CommentTranslator, implausible_reason, plausible_translation
 from app.translator import CachedTranslator
@@ -209,7 +211,7 @@ def test_retried_and_rescued_counts_reach_the_summary_and_the_failure_record(mon
 
 def test_the_rescue_rate_can_be_worked_out_per_first_reason_code(monkeypatch):
     """被救回的不在 reasons 里：不按第一次的原因拆开，「救回率低于两成就撤掉」只能看总数，
-    reply_meta 常被救回、reply_fabricated 从不被救回时，总数读起来像整体失败。"""
+    reply_meta 常被救回、reply_numbers 从不被救回时，总数读起来像整体失败。"""
     made = Sibling([reply("1. 你好朋友们\n2. " + META_REPLY + "\n3. 我付了钱"),
                     reply("是的，全部"), reply("我付了钱")])      # c1 重发后译出；c2 重发还是丢了数字
     ct, audit, sent = scenario_with(monkeypatch, made, "hola amigos", "Sii todo",
@@ -217,9 +219,9 @@ def test_the_rescue_rate_can_be_worked_out_per_first_reason_code(monkeypatch):
     assert updates(sent) == {"c0": ("ok", "你好朋友们"), "c1": ("ok", "是的，全部"),
                              "c2": ("failed", None)}
     (record,) = audit.records
-    assert record["reasons"] == {"reply_fabricated": 1}
+    assert record["reasons"] == {"reply_numbers": 1}
     assert (record["retried_reasons"], record["rescued_reasons"]) == \
-        ({"reply_meta": 1, "reply_fabricated": 1}, {"reply_meta": 1})
+        ({"reply_meta": 1, "reply_numbers": 1}, {"reply_meta": 1})
     summary = ct.translation_summary(audit)
     assert (summary["retried_reasons"], summary["rescued_reasons"]) == \
         (record["retried_reasons"], record["rescued_reasons"])
@@ -308,6 +310,21 @@ def test_implausible_reason_agrees_with_plausible_translation():
              ("hola", ""), ("¿qué? ¿cómo?", "好的")]
     for text, out in cases:
         assert plausible_translation(text, out, "zh-CN") is (implausible_reason(text, out, "zh-CN") is None)
+
+
+@pytest.mark.parametrize("target, text, out, code", [
+    ("zh-CN", "me llegaron 2 cajas", "我收到了3箱", "reply_numbers"),      # 译成了别的数
+    ("zh-CN", "pague 20 dolares", "我付了钱", "reply_numbers"),            # 数字整个没了
+    ("es", "I paid 20 for it", "Pagué 30 por él", "reply_numbers"),
+    ("en", "quiero 2", "I want three", "reply_numbers"),
+    # 真回话、真编造的，就算数字也对不上，还是原来的代码
+    ("zh-CN", "quiero 2", "请提供更多上下文", "reply_fabricated"),
+    ("en", "quiero 2", "Could you please provide more context?", "reply_fabricated"),
+    ("zh-CN", "¿qué? ¿cómo?", "好的", "reply_fabricated"),
+    ("zh-CN", "Sii todo", "请提供更多上下文", "reply_meta")])
+def test_a_wrong_number_has_its_own_code_apart_from_a_made_up_reply(target, text, out, code):
+    """数字译错的句子是通顺的，混在 reply_fabricated 里就看不出两样各有多少；代码仍以 reply_ 开头，照样重发一次。"""
+    assert implausible_reason(text, out, target) == code
 
 
 def test_why_no_output_only_blames_a_status_seen_on_this_call():

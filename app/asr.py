@@ -66,8 +66,8 @@ SCRIPT_HISTORY = 12      # 只看最近这么多条接受的字幕
 SCRIPT_MIN_HISTORY = 6   # 历史不足这么多条时不判（开播头几段没有参照）
 
 
-def _script_of(text):
-    """一段文字的主要文字系统；没有字母就是 None。数字与标点不算。"""
+def _script_counts(text):
+    """一段文字里每种文字系统各有几个字母。数字与标点不算。"""
     counts = {}
     for ch in text:
         if not ch.isalpha():
@@ -79,9 +79,26 @@ def _script_of(text):
                 break
         else:
             counts["other"] = counts.get("other", 0) + 1
-    if not counts:
-        return None
-    return max(counts, key=counts.get)
+    return counts
+
+
+def _script_of(text):
+    """一段文字的主要文字系统；没有字母就是 None。"""
+    counts = _script_counts(text)
+    return max(counts, key=counts.get) if counts else None
+
+
+def _familiar_script(text, history):
+    """这段主要的文字系统没在最近的字幕里出现过，但它其实属于这场直播：返回那种文字，否则 None。
+
+    日语一句里本来就混着假名和汉字，「送料無料」「最終価格五千円」全是汉字，照主要文字判就成了「换了一种
+    文字」；日语、韩语句子里夹一个拉丁字母的品牌名，字母一多也一样。被扣掉的不进历史，所以会一扣再扣，
+    丢的偏偏是价格、包邮、品牌这类短句。只认拉丁字母以外的：拉丁字母哪种幻觉里都可能有（西语直播里的
+    「MBC 뉴스…」），拿它当证据等于不过滤。"""
+    counts = _script_counts(text)
+    if "kana" in history and max(counts, key=counts.get, default=None) == "cjk":
+        return "kana"
+    return next((s for s in counts if s not in ("latin", "other") and s in history), None)
 
 
 _URL_RE = re.compile(r"(https?://|www\.|\b[\w-]+\.(com|net|org|es|mx|co|ar|gov|edu|info|tv)\b)",
@@ -801,7 +818,7 @@ class _FilterMixin:
         history = getattr(self, "_script_history", None)
         if history is None:
             history = self._script_history = []
-        if len(history) < SCRIPT_MIN_HISTORY or script in history:
+        if len(history) < SCRIPT_MIN_HISTORY or script in history or _familiar_script(text, history):
             self._script_pending = None
             return False
         if getattr(self, "_script_pending", None) == script:
@@ -818,7 +835,8 @@ class _FilterMixin:
         history = getattr(self, "_script_history", None)
         if history is None:
             history = self._script_history = []
-        history.append(script)
+        # 夹着品牌名的那句按直播自己的文字记：记成拉丁字母的话，后面十来句里纯英文的幻觉就放行了
+        history.append(script if script in history else _familiar_script(text, history) or script)
         del history[:-SCRIPT_HISTORY]
 
     def _fold(self, seg_iter, detected_lang):

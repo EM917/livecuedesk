@@ -500,6 +500,149 @@ def test_links_to_the_usr_bin_shim_are_not_run_without_developer_tools(w, route)
     assert w.find(w.root) == (0, FALLBACK)
 
 
+# ---- 按安装位置找：3.15 起不挑（2026-12-24，onnxruntime 没有它的安装包）---------------------
+
+PAGE_314 = "https://www.python.org/downloads/latest/python3.14/"
+
+
+class Machine:
+    """一台假电脑：真的 find_python.sh，只把三处安装位置换成临时目录；PATH 里只有它要用的系统命令和
+    假的 open / osascript（记下参数，不弹框、不开浏览器）。假 Python 用测试进程自己的 Python 冒充版本、
+    真跑探测代码，所以挑谁是脚本自己判断出来的。"""
+
+    def __init__(self, tmp_path):
+        self.root = tmp_path / "project"
+        self.framework, self.brew, self.local, self.path, self.conda = (
+            tmp_path / n for n in ("Versions", "brew", "local", "path", "conda"))
+        for d in (self.root, self.framework, self.brew, self.local, self.path, self.conda):
+            d.mkdir()
+        text = FINDER.read_text(encoding="utf-8")
+        for real, fake in (("/Library/Frameworks/Python.framework/Versions", self.framework),
+                           ("/opt/homebrew/bin", self.brew), ("/usr/local/bin", self.local)):
+            assert real in text
+            text = text.replace(real, str(fake))
+        self.finder = tmp_path / "find_python.sh"
+        self.finder.write_text(text, encoding="utf-8")
+        for name in ("ls", "grep", "sort", "readlink"):
+            (self.path / name).symlink_to(shutil.which(name))
+        self.calls_log = tmp_path / "calls.log"
+        for name in ("open", "osascript"):
+            fake = self.path / name
+            fake.write_text('#!/bin/sh\nprintf "%s\\037" "${0##*/}" "$@" >> "$TLT_CALLS"\n', encoding="utf-8")
+            fake.chmod(0o755)
+
+    def python(self, path, version):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        info = tuple(int(n) for n in version.split(".")) + (0, "final", 0)
+        path.write_text("#!/bin/sh\nexec '{}' -I -S -c \"import sys; sys.version_info = {}; exec(sys.argv[1])\" "
+                        "\"$2\"\n".format(sys.executable, repr(info).replace('"', "'")), encoding="utf-8")
+        path.chmod(0o755)
+        return path
+
+    def org(self, version):
+        """python.org 安装包装的那种。"""
+        return self.python(self.framework / version / "bin" / "python3", version)
+
+    def venv(self, cfg_text, link=None):
+        bin_ = self.root / ".venv" / "bin"
+        bin_.mkdir(parents=True)
+        (self.root / ".venv" / "pyvenv.cfg").write_text(cfg_text, encoding="utf-8")
+        if link is not None:
+            (bin_ / "python").symlink_to(link)
+
+    def find(self):
+        """返回 (退出码, 挑中的路径, stderr)。"""
+        env = {"PATH": "{}:{}".format(self.path, self.conda), "TLT_CALLS": str(self.calls_log)}
+        proc = subprocess.run([BASH, "-c", '. "$1"; find_python "$2"', "bash", str(self.finder), str(self.root)],
+                              env=env, capture_output=True, timeout=120)
+        return proc.returncode, proc.stdout.decode("utf-8").rstrip("\n"), proc.stderr.decode("utf-8")
+
+    def calls(self):
+        return self.calls_log.read_text(encoding="utf-8").split("\037")[:-1] if self.calls_log.exists() else []
+
+
+@pytest.fixture
+def m(tmp_path):
+    return Machine(tmp_path)
+
+
+def test_without_a_315_the_newest_python_org_install_still_wins(m):
+    m.org("3.12")
+    newest = m.org("3.14")
+    m.python(m.brew / "python3", "3.13")
+    assert m.find() == (0, str(newest), "")
+
+
+def test_a_315_from_python_org_is_passed_over_for_an_older_one(m):
+    """python.org 的下载页默认给 3.15：以前「版本最新的优先」正好挑中它，组件装到一半失败。"""
+    m.org("3.15")
+    usable = m.org("3.13")
+    assert m.find() == (0, str(usable), "")
+    assert m.calls() == []
+
+
+def test_homebrew_python3_is_315_but_python314_is_still_there(m):
+    """Homebrew 的 python3 换成 3.15 以后，3.14 只剩 python3.14 这一个名字。"""
+    m.python(m.brew / "python3", "3.15")
+    usable = m.python(m.brew / "python3.14", "3.14")
+    m.python(m.brew / "python3.12", "3.12")
+    assert m.find() == (0, str(usable), "")
+
+
+@pytest.mark.parametrize("name", ["python3", "python3.12"])
+def test_a_usable_python_on_the_path_is_found_behind_a_315(m, name):
+    m.org("3.15")
+    usable = m.python(m.conda / name, "3.12")
+    assert m.find() == (0, str(usable), "")
+
+
+def test_only_315_says_install_314_and_hands_out_no_interpreter(m):
+    """不返回解释器：返回了，启动器就会拿它去装组件，装到一半失败，还留下一个 3.15 的 .venv。"""
+    m.org("3.15")
+    m.python(m.brew / "python3", "3.16")
+    code, chosen, said = m.find()
+    assert (code, chosen) == (3, "")
+    assert "需要安装 Python 3.14" in said and PAGE_314 in said and ".venv" not in said
+    calls = m.calls()
+    assert calls[:3] == ["open", PAGE_314, "osascript"]       # 双击 .app 时没有终端，靠对话框说
+    dialog = calls[-1]
+    assert "需要安装 Python 3.14" in dialog and "Install Python 3.14" in dialog and ".venv" not in dialog
+
+
+def test_only_315_with_its_half_installed_venv_also_says_to_delete_it(m):
+    """以前装到一半留下的 .venv 是 3.15 建的：装好 3.14 以后程序还会往它里面装，所以要先删。"""
+    made_by = m.org("3.15")
+    m.venv(_cfg(home=made_by.parent, version="3.15.3", executable=made_by), link=made_by)
+    code, chosen, said = m.find()
+    assert (code, chosen) == (3, "")
+    assert "先删掉程序文件夹里的 .venv 文件夹" in said and "Python 3.15 建的" in said
+    assert "先删掉程序文件夹里的 .venv 文件夹" in m.calls()[-1] and "delete the .venv folder" in m.calls()[-1]
+
+
+def test_a_venv_made_by_315_does_not_pull_315_back_in(m):
+    made_by = m.org("3.15")
+    usable = m.org("3.14")
+    m.venv(_cfg(home=made_by.parent, version="3.15.3", executable=made_by), link=made_by)
+    assert m.find() == (0, str(usable), "")
+
+
+def test_a_venv_whose_python3_became_315_is_rebuilt_with_a_usable_one(m):
+    """.venv 链到的 python3 原地升到了 3.15（cfg 还记着 3.13）：拿 3.15 重建必定失败，改用 3.14。"""
+    became = m.python(m.brew / "python3", "3.15")
+    usable = m.org("3.14")
+    m.venv(_cfg(home=m.brew, executable=m.brew / "python3.13"), link=became)
+    assert m.find() == (0, str(usable), "")
+
+
+@pytest.mark.parametrize("version", [None, "3.9"])
+def test_no_python_or_only_an_old_one_is_still_plain_not_found(m, version):
+    """返回 1，不说话：「需要先安装」那一句由启动器说。"""
+    if version:
+        m.org(version)
+    assert m.find() == (1, "", "")
+    assert m.calls() == []
+
+
 # ---- 文件本身 -----------------------------------------------------------------------------
 
 def test_the_finder_parses_in_system_bash():
@@ -523,19 +666,20 @@ def _probes():
 
 
 def test_every_probe_in_the_finder_uses_the_310_floor():
-    """三处探测（.venv 的解释器、按安装位置的候选、PATH 上的 python3）都是 3.10，和
+    """探测只有一段代码（.venv 的解释器和按安装位置的候选都调 _tlt_probe_python），下限是 3.10，和
     app/bootstrap.MIN_PYTHON 同一个数。"""
     from app import bootstrap
     probes = _probes()
-    assert len(probes) == 3
+    assert len(probes) == 1
     floor = "(3, {})".format(bootstrap.MIN_PYTHON[1])
     for code in probes:
         assert floor in code and "(3, 9)" not in code, code
 
 
-@pytest.mark.parametrize("fake, ok", [((3, 9, 18), False), ((3, 10, 0), True), ((3, 13, 5), True)],
-                         ids=["3.9", "3.10", "3.13"])
-def test_the_probes_refuse_39_and_accept_310_when_really_run(fake, ok):
+@pytest.mark.parametrize("fake, ok", [((3, 9, 18), False), ((3, 10, 0), True), ((3, 13, 5), True),
+                                      ((3, 14, 11), True), ((3, 15, 0), False), ((3, 16, 0), False)],
+                         ids=["3.9", "3.10", "3.13", "3.14", "3.15", "3.16"])
+def test_the_probes_refuse_39_and_315_and_accept_what_is_between_when_really_run(fake, ok):
     """假解释器判断不了版本：把每一段探测代码拿出来，用测试进程自己的 Python 冒充这个版本真跑。"""
     for code in _probes():
         wrapper = "import sys; sys.version_info = {!r}\n".format(fake) + code
@@ -544,9 +688,9 @@ def test_the_probes_refuse_39_and_accept_310_when_really_run(fake, ok):
 
 
 def test_start_bat_uses_the_same_floor():
-    """Windows 的 Start.bat 不 source 这个文件，自己写着两处下限（py 启动器、PATH 上的 python）。"""
+    """Windows 的 Start.bat 不 source 这个文件，自己写着一段探测（上限见 tests/test_python_ceiling.py）。"""
     text = (ROOT / "Start.bat").read_text(encoding="utf-8")
-    assert re.findall(r"sys\.version_info>=\((\d+),(\d+)\)", text) == [("3", "10"), ("3", "10")]
+    assert re.findall(r"v<\((\d+),(\d+)\)", text) == [("3", "10")]
 
 
 def test_no_bash4_only_features():

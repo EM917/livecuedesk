@@ -28,6 +28,12 @@
 #   3. 两样都用不了才落回原来的顺序；.venv 跑不起来时 ensure_env 照旧用它重建。
 # 没有 .venv 的新装机行为不变。
 #
+# 上限 3.14（2026-12-24）：语音识别要的 onnxruntime 没有 3.15 的安装包，也没有源码包，3.15 上装到一半必定
+# 失败，还留下一个 3.15 的 .venv。python.org 的下载页默认给的却是 3.15，以前按「版本最新」正好挑中它。现在
+# 3.15 起一律不挑，.venv 是它建的也一样；电脑上只有它时 find_python 不返回解释器（不让安装开始），自己说明
+# 请装 3.14、打开下载页，返回 3。onnxruntime 出了 3.15 的安装包后再提这个数：本文件两处 15、
+# Start.bat、setup.sh、setup.ps1 一起改（tests/test_find_python.py 钉着它们一致）。
+#
 # 只用 macOS 自带 /bin/bash 3.2 有的写法：没有关联数组、${var,,}、mapfile。
 
 # 去掉两头的空白（含 \r）
@@ -127,7 +133,12 @@ _tlt_clt_python_ok() {
   [ -n "$devdir" ] && [ -x "$devdir/usr/bin/python3" ]
 }
 
-# $1 能不能当 .venv 的解释器用。$2=要求的主次版本（空=不比版本，只要 ≥3.10）$3=项目根
+# 跑一下 $1：打印主次版本；退出码 0=能用，1=低于 3.10，3=3.15 或更新（见文件头「上限」），别的=跑不起来
+_tlt_probe_python() {
+  "$1" -c 'import sys; v = sys.version_info; print("%d.%d" % sys.version_info[:2]); raise SystemExit(1 if v < (3, 10) else 3 if v >= (3, 15) else 0)' 2>/dev/null
+}
+
+# $1 能不能当 .venv 的解释器用。$2=要求的主次版本（空=不比版本，只要 3.10–3.14）$3=项目根
 _tlt_venv_candidate_ok() {
   local out dir real root nl='
 '
@@ -144,15 +155,15 @@ _tlt_venv_candidate_ok() {
   if [ "$dir" = /usr/bin ] || [ "$real" = /usr/bin ]; then
     _tlt_clt_python_ok || return 1
   fi
-  out="$("$1" -c 'import sys; print("%d.%d" % sys.version_info[:2]); raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null)" || return 1
+  out="$(_tlt_probe_python "$1")" || return 1
   out="${out##*"$nl"}"     # 只看最后一行：站点钩子往 stdout 多打一行也不误判
   [ -z "$2" ] || [ "$out" = "$2" ]
 }
 
 # <项目根>/.venv 的解释器。先认建它的那个：pyvenv.cfg 的 executable，没有或用不了再试
-# home 下的 python<主.次> 和 python3——必须还在、能跑、≥3.10、主次版本和 cfg 记的一样
+# home 下的 python<主.次> 和 python3——必须还在、能跑、是 3.10–3.14、主次版本和 cfg 记的一样
 # （同一路径上的 python3 可能已经被升级成别的版本，这正是 10-19 的事）；cfg 不记版本就
-# 不认这些路径。都不行再认 .venv/bin/python 链到的项目外那个：能跑、≥3.10 就行，不比
+# 不认这些路径。都不行再认 .venv/bin/python 链到的项目外那个：能跑、是 3.10–3.14 就行，不比
 # 版本——它就是 .venv 现在实际在跑的解释器（文件头第 2 步）。
 find_venv_python() {
   local root="${1:-$PWD}" cfg v want home p proot
@@ -185,11 +196,12 @@ find_venv_python() {
   return 1
 }
 
-# 按常见安装位置寻找 Python 3.10+。顺序很重要：python.org / Homebrew 的真实
+# 按常见安装位置寻找 Python 3.10–3.14。顺序很重要：python.org / Homebrew 的真实
 # 安装优先；/usr/bin/python3 垫片必须先确认装过开发者工具才能碰。
+# 一个能用的都没有时：见过 3.15 或更新的返回 3，否则返回 1。
 find_installed_python() {
-  local candidates=() p v
-  # python.org 官方框架：全部版本按新到旧依次候选（老版本过不了 ≥3.10 检查时
+  local candidates=() p v rc=1
+  # python.org 官方框架：全部版本按新到旧依次候选（太新、太旧的过不了检查时
   # 还能落到下一个，不能只挑一个）
   for v in $(ls /Library/Frameworks/Python.framework/Versions 2>/dev/null \
              | grep -E '^3\.[0-9]+$' | sort -t. -k2,2nr); do
@@ -199,23 +211,55 @@ find_installed_python() {
   if _tlt_clt_python_ok; then
     candidates+=(/usr/bin/python3)
   fi
-  for p in "${candidates[@]}"; do
-    if [ -x "$p" ] && "$p" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
-      echo "$p"
-      return 0
-    fi
-  done
   # 终端登录 shell 里 PATH 是全的，pyenv/conda 等安装也一并尝试
   p="$(command -v python3 2>/dev/null)"
-  if [ -n "$p" ] && [ "$p" != "/usr/bin/python3" ] && \
-     "$p" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
-    echo "$p"
-    return 0
-  fi
-  return 1
+  [ "$p" = /usr/bin/python3 ] || candidates+=("$p")
+  # 最后试带版本号的名字：Homebrew 的 python3 已经是 3.15 时，3.14 只剩 python3.14 这一个名字
+  for v in 14 13 12 11 10; do
+    candidates+=("/opt/homebrew/bin/python3.$v" "/usr/local/bin/python3.$v" "$(command -v "python3.$v" 2>/dev/null)")
+  done
+  for p in "${candidates[@]}"; do
+    [ -x "$p" ] || continue
+    _tlt_probe_python "$p" >/dev/null
+    case $? in
+      0) echo "$p"; return 0 ;;
+      3) rc=3 ;;
+    esac
+  done
+  return $rc
 }
 
-# $1=项目根目录（含 .venv 的那一层），不给就用当前目录
+# 电脑上只有 3.15 或更新的 Python：说清楚请装 3.14，打开那一页。stdout 是交给启动器的解释器路径，所以
+# 终端的字走 stderr（中文）；双击 .app 时没有终端，再弹一个对话框（中文一段、英文一段，和两个启动器一样）。
+# 上次用 3.15 装到一半的 .venv 还在时多说一句：装好 3.14 以后程序仍会往那个 .venv 里装，得先删掉。$1=项目根
+_tlt_say_install_314() {
+  local url="https://www.python.org/downloads/latest/python3.14/" cfg="$1/.venv/pyvenv.cfg" v zh="" en=""
+  if [ -f "$cfg" ] &&
+     { v="$(_tlt_cfg_value "$cfg" version)" || v="$(_tlt_cfg_value "$cfg" version_info)"; } &&
+     v="$(_tlt_major_minor "$v")" && [ "${v%%.*}" -eq 3 ] && [ "${v#*.}" -ge 15 ]; then
+    zh="再打开之前，先删掉程序文件夹里的 .venv 文件夹（在访达里按 ⌘⇧. 显示），它是 Python $v 建的。"
+    en="Before that, delete the .venv folder in the app folder. It was made with Python $v. Press ⌘⇧. in Finder to show it."
+  fi
+  {
+    echo ""
+    echo "[只找到 Python 3.15 或更高版本] 组件暂时装不上 3.15，这次没有安装。需要安装 Python 3.14（免费，约 2 分钟）："
+    echo "  1. 下载页已打开：$url"
+    echo "  2. 下载 macOS 安装包并安装，已有的 Python 不用卸载"
+    echo "  3. 重新打开 LiveCueDesk"
+    [ -z "$zh" ] || echo "  $zh"
+  } >&2
+  open "$url" >/dev/null 2>&1
+  osascript -e "display dialog \"需要安装 Python 3.14\n\n只找到 Python 3.15 或更高版本，组件暂时装不上（安装 3.14 免费，约 2 分钟）。\n下载页已打开。安装后重新打开 LiveCueDesk。${zh:+\n$zh}\n\nPython 3.14 required\n\nOnly Python 3.15 or later was found, and the app’s components don’t install on it yet (3.14 is free, about 2 minutes).\nThe download page is open. Install Python 3.14, then open LiveCueDesk again.${en:+\n$en}\" with title \"LiveCueDesk\" buttons {\"OK\"} default button 1 with icon note" >/dev/null 2>&1
+  return 0
+}
+
+# $1=项目根目录（含 .venv 的那一层），不给就用当前目录。找到就打印路径、返回 0；一个都没有返回 1；
+# 只有 3.15 或更新的，说明之后返回 3（启动器见到 3 直接退出就行，不用再说一遍）
 find_python() {
-  find_venv_python "${1:-$PWD}" || find_installed_python
+  local root="${1:-$PWD}" rc
+  find_venv_python "$root" && return 0
+  find_installed_python
+  rc=$?
+  [ $rc -ne 3 ] || _tlt_say_install_314 "$root"
+  return $rc
 }

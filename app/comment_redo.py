@@ -174,13 +174,17 @@ def failure_text(strong, error_before, outcome, discarded, engine=None):
     HTTP 回应。last_error 在 200 时清空、非 200 时换一个新元组，所以「调用前后是不是同一个对象」能分出这一次
     有没有新的 HTTP 回应——连不上时它不变，旧的状态码不能算到这一次头上。
     engine 不给就写模型名：Claude 这时同时有三个模型在用（字幕 Haiku、弹幕 Haiku、重译 Sonnet），只写「Claude」
-    看不出是哪一个在报错。"""
+    看不出是哪一个在报错。
+    discarded：译文回来了、被丢掉时的原因代码（comments.implausible_reason），没丢就是空的；字幕重译只给真假。"""
     if engine is None:
         engine = model_label(getattr(strong, "model", None) or "Claude")
     error = getattr(strong, "last_error", None)
     paused = getattr(strong, "cooldown_until", 0.0) - time.monotonic()
     main = L("重译失败", "Couldn’t retranslate")
-    if discarded:
+    if discarded == "reply_numbers":
+        why = L("译文中的数字与原文不一致，未采用。",
+                "The numbers in the translation don’t match the original, so it wasn’t used.")
+    elif discarded:
         why = L("返回结果无效，未采用。", "The result wasn’t a usable translation.")
     elif outcome and outcome[0] == "refusal":
         why = fit(L("{} 拒绝翻译本条。", "{} declined this one."), engine)

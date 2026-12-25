@@ -140,8 +140,6 @@ LiveCueDesk 的闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的�
 
 ## 10. 更多细节
 
-*本节从 README（闪购）移来，之后在这里更新。*
-
 闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的直播闪购一直开着。它分两块：
 
 - **后台程序**（`flash/launcher.mjs`，用 Node.js 运行）：打开一个专用 Chrome 窗口，把一个小面板放进 LIVE Manager 页面；

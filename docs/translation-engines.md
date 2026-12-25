@@ -1,7 +1,5 @@
 # Translation engines
 
-*Moved from the README (Translation Engines) and kept up to date here since.*
-
 Installing [Ollama](https://ollama.com/download) completes the setup. On the
 next launch the app starts it if required, downloads the 1.1 GB Hy-MT2
 1.8B model through Ollama's API with on-screen progress, and switches to it. No
@@ -141,73 +139,77 @@ Simplified Chinese, the whole glossary in effect is uploaded to your DeepL
 account; the Startup Check already does this, before any stream starts. With
 Claude, the entries that match a line are sent to Anthropic with that line.
 
-## DeepL: the native glossary decides everything
+## DeepL uses its own glossary
 
-DeepL accepts no prompt, so per-sentence glossary injection does nothing for it —
-only a **native glossary** held in the account applies. The app builds one
-from the glossary in effect for the session (the global, brand and streamer lists
-merged). The glossary name carries a fingerprint of its contents, so an edit, or
-a different streamer or brand, rebuilds it with no manual step.
+For DeepL the app uses a **native glossary** in your DeepL account, not per-line
+hints. The app builds it from the glossary in effect for the session (the global,
+brand and streamer lists merged). The glossary name carries a fingerprint of its
+contents, so an edit, or a different streamer or brand, rebuilds it with no manual
+step.
 
 Measured on the same 60 lines of real captions:
 
-| | Glossary compliance | Median latency |
+| | Glossary adherence | Median latency |
 |---|---|---|
 | DeepL, no glossary | 26.5% | 388 ms |
 | DeepL + native glossary | 91.8% | 542 ms |
 
-Nearly all of those 65 points are product names. With no glossary in place DeepL
-still returns fluent Chinese, so nothing looks wrong on screen — which is why the
-Startup Check actually builds the glossary instead of merely checking that a key
-is present.
+Nearly all of those 65 points are product names. Without the glossary DeepL still
+returns fluent Chinese, so nothing looks wrong on screen. That is why the Startup
+Check actually builds the glossary and does not stop at checking that a key is
+present.
 
-The following constraints are measured, not assumed:
+Limits we found by testing:
 
 - **The free tier permits exactly one glossary** (creating a second returns 456).
   Only glossaries the app created are deleted — their names start with
   `tlt-`. Glossaries you created in the DeepL dashboard are left alone.
-- **A glossary is a hint, not a substitution.** `las gotas → 维生素滴剂` applies,
-  while a colloquial nickname mapped to a product name (`<nickname> → <product name>`)
-  does not fire when the nickname sits inside a longer phrase such as `me paso a <nickname>`. The
-  post-translation rule-based replacement is therefore retained.
-- **Traditional Chinese gets no native glossary.** DeepL offers a single `zh`
-  glossary target and `glossary.txt` is written in Simplified Chinese; attaching
-  it pushes Simplified terms into Traditional output.
-- **The source language must be explicit.** When transcription reports no
-  language, no glossary is attached rather than guessing — a wrong guess forces
-  the whole line through the wrong language.
+- **An entry in the glossary is not applied every time.** `las gotas → 维生素滴剂`
+  is applied. A colloquial nickname mapped to a product name
+  (`<nickname> → <product name>`) is not, when the nickname sits inside a longer
+  phrase such as `me paso a <nickname>`. That is why the rule-based replacement
+  after translation stays.
+- **Traditional Chinese gets no native glossary.** `glossary.txt` is written in
+  Simplified Chinese, and attaching it pushes Simplified terms into Traditional
+  output.
+- **Each session's glossary covers one language**: the first one in **Spoken language**, or Spanish when it is set to
+  **Detect Automatically**. To use your glossary with a stream in another language, pick that language there.
+- **The glossary is attached only when the source language is known.** When
+  transcription reports no language, the app attaches none and does not guess: a
+  wrong guess makes DeepL read the whole line in the wrong language.
 
-Quota is billed on source length, and the burn rate depends heavily on how
-densely the streamer talks — two measured sessions differ by 2.3×:
+Quota is billed on source length. The more densely the streamer talks, the faster
+it goes; two measured sessions differ by 2.3×:
 
 | Session, every caption through DeepL | Burn rate | 1,000,000 characters covers |
 |---|---|---|
 | Dense (38.4 min, 567 lines) | 95,824 chars/hour | ~10 hours |
 | Sparser (4.4 h, 2,041 lines) | 41,363 chars/hour | ~24 hours |
 
-Read your own remaining budget in Captions → Translation Engine, which shows how
-much of the free quota your key has used (from the `used / limit` DeepL returns),
-rather than from this table; DeepL's allowance size and renewal terms are theirs
-to change, so check their current pricing before planning around a number here.
+To see what you have left, open Captions → Translation Engine. It shows how much of
+the free quota your key has used, from the `used / limit` DeepL returns; don't work
+it out from this table. DeepL sets the size of the allowance and how it renews, so
+check their current terms before planning around a number here.
 
-**Caption text is sent to DeepL.** Local engines never leave the machine; this
-one does. The stream being monitored belongs to someone else, and whether that is
-acceptable is a business decision.
+**Caption text is sent to DeepL.** Local engines send nothing out; DeepL does. The
+stream being monitored belongs to someone else, and whether its captions may be sent
+out is a business decision.
 
 ## Re-translating with the strongest model
 
-The strongest model available is applied per sentence rather than for a period
-of time. With any engine other than Claude (a local model, Google, DeepL or an
+Re-translating takes one sentence and translates it again with the strongest model
+available. With any engine other than Claude (a local model, Google, DeepL or an
 OpenAI-compatible API) that is the strongest local model installed (Hy-MT2 7B if
 you pulled it, otherwise 1.8B), which needs Ollama. With Claude as the engine it
-is Claude Sonnet 5.5, so no local model has to be installed for it. What justifies
-it is specific content — prices, promotional conditions, health claims — which
-is episodic, and only the operator or the detector knows which sentence that
-is. Measured cost: loading the model takes 1.9 s and a complete one-shot call
-2.3 s, after which it is unloaded, leaving recognition unaffected. Keeping it
-resident instead would raise recognition from 1.4 s to 3.2 s and alert latency
-from 6.8 s to 10.6 s. Those figures are for the local models; Claude Sonnet 5.5
-runs on Anthropic's servers, so it adds no memory load on this computer.
+is Claude Sonnet 5.5, so no local model has to be installed for it.
+
+It is worth using on sentences about prices, promotional conditions and health
+claims. They come up now and then, and only the operator or the detector knows
+which sentence it is. Loading the model takes 1.9 s and a complete one-shot call
+2.3 s, both measured. The model is unloaded right after, so recognition is not
+affected. Keeping it loaded would raise recognition from 1.4 s to 3.2 s and alert
+latency from 6.8 s to 10.6 s. Those figures are for the local models; Claude Sonnet
+5.5 runs on Anthropic's servers, so it adds no memory load on this computer.
 
 Three ways to invoke it:
 
@@ -217,26 +219,26 @@ Three ways to invoke it:
   that caption for a few seconds and the existing translation stays. Phones on
   [Phone Viewing](faq.md#phone-viewing) have the same button
 - **On a banned-term match** — with [alerts](../README.md#banned-term-alerts) on, the
-  matched sentence is re-translated automatically. The fast translation appears
-  first so nothing is delayed; the accurate one replaces it about two seconds
-  later
+  matched sentence is re-translated automatically. The first translation
+  appears without waiting, and the new one replaces it about two seconds later
 - **After the session** — `python3 tools/retranslate_audit.py` re-translates a
   session's audit log, appending `translation_strong` records without altering
-  any existing line, and prints the segments whose translation changed rather
-  than replacing anything silently
+  any existing line, and lists the segments whose translation changed for a person
+  to check
 
 A viewer comment that was translated, or that came back untranslated, has a
 Retranslate button too, in the comment column and its Review tab on
 this computer (phones do not have it); a comment already in your language has
 none. It works only when the engine is Claude: it asks Claude Sonnet 5.5 on its
-own connection, with the same instructions the comment translation uses, and the
-result has to pass the same check that it reads as a translation and not as a
-reply. With any other engine the button is greyed out and its tooltip says so,
+own connection, with the basic comment instructions (without the slang part that
+comment translation gets on Spanish streams), and the result has to pass the same
+check that it reads as a translation and not as a reply. With any other engine the button is greyed out and its tooltip says so,
 because comments never load a local model, the 7B included. A comment that is
 already being retranslated is not sent again, at most 20 retranslations per
 minute are accepted, and the app keeps the original text of only the latest 200
-comments; a click it cannot serve gets a short note under that comment, and the
-existing translation (or the original text, for a comment that had none) stays.
+comments; a click that can't be carried out gets a short note under that comment,
+and the existing translation (or the original text, for a comment that had none)
+stays.
 When a retranslation comes back, a note under the comment (and on its row in the
 Review tab) says **Retranslated**, or **Retranslated, same result**
 when it matches the translation already shown, for a few seconds. While
@@ -248,9 +250,9 @@ shown before. Once monitoring has stopped, a click writes no record: no session
 is open then. Comment text, translations, viewer names and comment ids are not
 written to the audit log.
 
-Measured on the same 259 captions, re-translation with 7B reads more easily
-than 1.8B — that difference survived the correction — but it was not shown to
-be more correct. Details are in
+On the same 259 captions, re-translation with 7B reads more easily than 1.8B, and
+that difference holds after the correction for multiple comparisons. Whether it is
+also more accurate, the test could not show. Details are in
 [docs/engine-benchmarks.md](engine-benchmarks.md#re-translating-with-the-strongest-model).
 
 ## Finding translation errors without reading everything
@@ -260,31 +262,37 @@ match (2 boxes became 3, or `70% de descuento` became 30% off), the caption is
 marked **Check numbers**. The translation still
 appears as is and is never changed or blocked. If you click Retranslate and the
 new translation matches, the mark goes away. No mark doesn't mean every number
-is right: it can't see a number that was left out, two numbers that were
-swapped, or a wrong unit or meaning when the number itself is unchanged. The
-mark appears only in the main window, not on phones or in the Floating Window.
+is right: it can't see a number that was left out or two numbers that were
+swapped. The mark appears only in the main window, not on phones or in the
+Floating Window.
 
 Three other places are stricter. A retranslation whose numbers still don't match is not used, and the previous version
 stays. A viewer comment whose translated numbers don't match shows only the original. The caption quoted in an alert is
 translated once more with the regular engine, and that second version is shown without another check.
 
-Known limits of the number check, all rare in the Spanish streams we tried:
+What the number check misses:
 
-- It misses a wrong last digit in a price or height written out in Chinese when
-  the original ends in 0: 9.90 became 九块九毛九, or 1.60 became 一米六五.
-- It misses some prices turned into clock times: an English price after "at"
-  (`at 9.50` became 9:50), a price range with no obvious price word and
-  no currency right after it (`De 7.30 a 8.50 según la talla` became 7:30 to
-  8:50), or a range that looks like whole or half hours (`Precio: de 15.00 a 20.00` became
-  3 to 8 o'clock).
-- It can miss a wrong hour when the original has two times 12 hours apart
-  (8.00 to 20.00).
-- It can mark a correct time when the original uses a dot and the translation
-  says it in words (`a las 7.30` became "half past seven" or `siete y media`),
-  when nothing near the number says it is a time (`Hoy 8.30 en vivo`), or when
-  a 24-hour time is phrased in a less common way (`Hoy de 20 a 22 horas`).
-- It can mark a correct weight when the translation uses jin, a Chinese unit of half a kilo (`10 kilos` became 二十斤), or a correct
-  height that was spoken entirely in words (`un metro sesenta`) or turned into centimeters (`1 metro 60` became 160厘米).
+- Two numbers that were swapped (was 80, now 45 became was 45, now 80), a number that was left out, or 8 in the
+  evening that became 8 in the morning.
+- A number spoken as a word when the streamer isn't speaking Spanish, English, Portuguese or Chinese: Korean 이만 원
+  (20,000 won) became 200,000. Numbers written in digits (2만 원, 30%) are checked.
+- A number that can be read two ways: `9 90` can be 9.90 or 990, and an English `1.500` with no currency can be 1,500
+  or 1.5. (`1.500 dollars` is read as 1,500, so $1.50 gets marked.)
+- The same number in another currency: `83 dólares` became 83 pesos.
+- Cents or minutes that were spoken as words and dropped: `treinta y cinco cincuenta` (35.50) became 35, or
+  `seven thirty` became seven o'clock.
+- Pounds that became the same number of jin, a Chinese unit of half a kilo (`130 pounds` became 130 斤). In some places
+  a libra is exactly one jin.
+- Some prices that became clock times: `at 9.50` became 9:50, or `De 7.30 a 8.50 según la talla` became 7:30 to 8:50.
+- A wrong hour when the original has two times exactly 12 hours apart (8.00 to 20.00).
+
+What it can mark even though the translation is right:
+
+- A time written with a dot when nothing near it says it is a time (`Hoy 8.30 en vivo`) or when it became Spanish words
+  (7.30 became `siete y media`), or a 24-hour time phrased in a less common way (`Hoy de 20 a 22 horas`).
+- Rare conversions: Fahrenheit to Celsius, square feet or Korean pyeong to square meters, Thai Buddhist or Japanese era
+  years to the common calendar.
+- Vietnamese prices that leave out "thousand" (`bán 650` became 650 thousand).
 
 Scanning a session's captions by eye to find mistranslations is slow and will
 miss things. `tools/retranslate_audit.py` re-translates a session with the

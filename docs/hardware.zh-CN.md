@@ -1,7 +1,5 @@
 # 硬件、磁盘空间与系统要求
 
-*本文从 README（磁盘空间、快速开始和硬件自动配置）移来，之后在这里更新。*
-
 ## 磁盘空间
 
 语音识别和本地翻译模型都在本机运行，因此模型也存在本机。以下数值来自一次实际安装的实测，具体体积会随系统与依赖版本略有出入。
@@ -10,15 +8,16 @@
 |---|---|---|
 | 运行环境（`.venv`） | 1.4 GB | 首次启动 |
 | 语音模型 `large-v3`（Apple Silicon GPU / CUDA） | 2.9 GB | 首次识别，或在首页点「下载」 |
-| 语音模型 `large-v3-turbo`（CPU 路径） | 1.5 GB | 首次识别，或在首页点「下载」 |
-| Ollama 程序本身 | 0.2 GB | 手动安装一次 |
+| 语音模型 `large-v3-turbo`（Apple 芯片，GPU 组件 MLX 没装上时） | 1.5 GB | 首次识别，或在首页点「下载」 |
+| 语音模型 `small` 或 `base`（其他没有 NVIDIA 显卡的电脑） | 0.5 GB 或 0.15 GB | 首次识别，或在首页点「下载」 |
+| Ollama 程序本身 | macOS 0.2 GB，Windows 至少 4 GB | 手动安装一次 |
 | 翻译模型 Hy-MT2 1.8B | 1.1 GB | 装好 Ollama 后由程序自动下载 |
 | 翻译模型 Hy-MT2 7B（可选） | 4.6 GB | 仅在你主动拉取时 |
 | 降噪模型 | 0.3 MB | 首次开播 |
 
 **建议预留约 6 GB**：运行环境 + `large-v3` + 1.8B 翻译模型，这是常规配置。
-额外使用 7B 档再加 4.6 GB。走 CPU 路径的机器约需 4.5 GB，因为
-`large-v3-turbo` 更小。
+额外使用 7B 档再加 4.6 GB。Windows 上再给 Ollama 加至少 4 GB。既不是 Apple 芯片、
+也没有 NVIDIA 显卡的电脑，会用更小的 `small` 或 `base`，占用更少，识别也没那么准。
 
 下载都是一次性的。模型存放在系统级缓存中，与其它使用相同缓存的工具共享，
 不会按项目重复占用。
@@ -43,16 +42,19 @@
 
 ## 最低系统要求与窗口内核
 
-*这段话在 README 里紧跟「快速开始」的步骤，文中的「上面」指那里 Windows 的一步（「发布者未知」的警告）。那些步骤现在在[安装和更新](install.zh-CN.md)里。*
+程序需要 macOS 14 或更高，或者 Windows 10（22H2 或更新）、Windows 11。
+
+- macOS 的下限来自 onnxruntime。程序没有它就跑不起来，它给 Python 3.14 的安装包要 macOS 14 和 Apple 芯片。[Ollama](https://docs.ollama.com/macos) 也要求 macOS 14。
+- Windows 的下限是 [Ollama](https://docs.ollama.com/windows) 的要求。
 
 界面窗口本身是系统自带的浏览器内核渲染的（macOS 上是 WKWebView，Windows 上是
-WebView2），不是随程序打包的独立内核。macOS 上目前用到的 CSS 特性里，要求最高
-的是 `:focus-visible`，需要 **Safari 15.4 / macOS 12.3（Monterey）或更高版本**——
-这是根据代码里实际用到的特性推算的，不是在那个具体系统版本上实测过；苹果历史上
-也给前两个大版本的 macOS 补发过对应的 Safari 点版本，所以部分更旧的系统可能也
-已经够用。低于这个版本时程序仍能正常运行、正常显示字幕，只是个别控件的键盘焦点
-描边会退回系统默认样式。Windows 上的 WebView2 独立于系统自动更新，没有实际意义
-上的最低版本要求；如果这台机器是第一次遇到 WebView2，参考上面「发布者未知」那条。
+WebView2），不是随程序打包的独立内核。单看界面样式，下限比整个程序低：macOS 上目前
+用到的 CSS 特性里，要求最高的是 `:focus-visible`，需要
+**Safari 15.4 / macOS 12.3（Monterey）或更高版本**。这是根据代码里实际用到的特性推算的，
+没有在那个系统版本上实测过，也不表示程序能在 macOS 12.3 上运行。
+
+Windows 上的 WebView2 独立于系统自动更新，没有实际意义上的最低版本要求。启动程序时
+Windows 提示「发布者未知」的话，见[安装步骤](install.zh-CN.md#安装步骤)的第 4 步。
 
 ## 硬件自动配置
 
@@ -61,8 +63,9 @@ WebView2），不是随程序打包的独立内核。macOS 上目前用到的 CS
 | 硬件 | 选定配置 | 结果 |
 |---|---|---|
 | Apple Silicon（M1 及以上） | MLX GPU 后端 + `large-v3` | 最准模型，比实时快约 5 倍 |
+| Apple Silicon，没装上 MLX | CPU + `large-v3-turbo` | 勉强跟得上实时 |
 | NVIDIA 显卡 | CUDA + `large-v3` (float16) | 最准模型，速度富余 |
-| CPU（≥8 核，≥8 GB 内存） | CPU + `small` (int8) | 可实时运行，精度中等 |
+| 其他 CPU（≥8 核，≥8 GB 内存） | CPU + `small` (int8) | 可实时运行，精度中等 |
 | 低配置 CPU | CPU + `base` (int8) | 优先保证跟上进度 |
 
 实测数据（M3 Pro，90 秒直播录音；RTF = 识别耗时 / 音频时长，需小于 1 才不丢段）：

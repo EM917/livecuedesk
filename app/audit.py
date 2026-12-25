@@ -792,8 +792,10 @@ class AuditLog:
         2026-10-14 直播中一条弹幕没译出来，事后查不到是接口报错、冷却、拒答还是回了一句话。
         reasons：{原因代码: 条数}，代码见 app/comments.py 的 implausible_reason / why_no_output，
         外加 timeout / exception / no_engine。弹幕原文和模型的回话都不进审计（弹幕与审计隔离）。
+        reply_numbers（只是数字和原文对不上）是 2026-12-24 从 reply_fabricated 里分出来的，之前的记录
+        两样都记在 reply_fabricated 里，前后比要把这两个代码加起来。
 
-        retried / rescued：这一批里有弹幕被判成回话（reply_*）后原样重发过一次，重发了几条、
+        retried / rescued：这一批里有弹幕的译文没过检查（reply_*）、原样重发过一次，重发了几条、
         其中几条译出来了（译出来的不在 reasons 里）。retried_reasons / rescued_reasons 是这两个数
         按**第一次**被判成什么（reply_*）拆开的 {代码: 条数}：被救回的不在 reasons 里，不拆开就算不出
         各代码的救回率。只在重发过（retried > 0）时才写这四个键，没重发的批次保持原来的 5 个键。
@@ -814,7 +816,7 @@ class AuditLog:
         why：没换出新译文时的原因代码（英文代码，不是给人看的句子），译出来了是 null、ok 为 true。
           没发请求就拒了的：bad_id（消息里没有弹幕 id）、demo（演示弹幕）、gone（原文已不在账本里）、
           needs_claude（字幕引擎不是 Claude）、no_key（建不起 Claude 实例）、busy（这条正在重译）、
-          full（这一分钟的次数用满了）；发了请求没译出来的：reply_*（结果不像译文，丢弃，代码同
+          full（这一分钟的次数用满了）；发了请求没译出来的：reply_*（结果不像译文、或数字对不上，丢弃，代码同
           comment_translation_failed）、cooldown、refusal、http_<状态码>、no_output、exception；
           cancelled（重译到一半任务被取消：目前只有程序退出时会这样；停止、换主播还取消不到它，那时
           这一条到得晚、只计进 late_records，见 comments.py _retranslate）。

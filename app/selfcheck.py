@@ -654,7 +654,10 @@ async def _check_deepl(args, translator):
 
     inner = getattr(translator, "inner", translator)
     target = getattr(args, "target", "zh-CN")
-    source = (getattr(args, "source", None) or "es").lower()
+    # 主播语言可以是一串（默认「es,en」）。表只能按一种语言建，字幕也是一句一种语言来认领的：拿一整串
+    # 去问，槽位就被「es,en」占住，之后每一句西语都对不上，一场都不挂表。取第一个（主语言）
+    source = (getattr(args, "source", None) or "es").lower().split(",")[0].strip()
+    source = "es" if source in ("", "auto") else source
     if not hasattr(inner, "_ensure_glossary"):
         return _check(NAMES["translator"], OK, L("DeepL（付费 API）", "DeepL (paid API)"), state="DeepL")
     # 先问一次用量：DeepL 最轻的鉴权请求。密钥被拒（401/403）时下面建术语表同样

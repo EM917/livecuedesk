@@ -1,7 +1,5 @@
 # Command line
 
-*Moved from the README (Quick Start and Command-Line Flags) and kept up to date here since.*
-
 ## Installing and updating a clone
 
 > Prefer to control the install yourself? `bash setup.sh` (macOS/Linux) or `powershell -ExecutionPolicy Bypass -File setup.ps1` (Windows) does the same steps explicitly.
@@ -25,6 +23,7 @@
 | `--denoise` | RNNoise voice denoising: `auto`/`on`/`off` | `auto` (on) |
 | `--port` | Local UI port | `8765` |
 | `--cookies` | Path to a yt-dlp cookies.txt file (use it when yt-dlp reports that the stream needs a login) | none |
+| `--cookies-browser` | Which browser's TikTok sign-in the app may read to get the stream: `auto`, `none` (read none), or one browser such as `safari` or `chrome` | `auto` |
 | `--glossary` | Glossary file; see [Glossaries](translation-engines.md#glossaries) | `glossary.txt` in the project folder, created from `glossary.example.txt` on first run |
 | `--banned-terms` | Banned-term list; see [Banned-Term Alerts](../README.md#banned-term-alerts) | `banned_terms.txt` in the project folder, created from `banned_terms.example.txt` on first run |
 | `--demo` | Demo mode — drives only the UI | off |

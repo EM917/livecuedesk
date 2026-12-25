@@ -160,6 +160,35 @@ def test_a_second_source_language_does_not_evict_the_first(tr, monkeypatch):
     assert [g["glossary_id"] for g in api.glossaries] == [es]
 
 
+@pytest.mark.parametrize("source", ["es,en", "ES, en", "auto", None])
+def test_the_startup_check_claims_the_slot_for_one_language(tr, monkeypatch, tmp_path, source):
+    """主播语言默认是一串（es,en）。启动自检先建表：拿一整串去建，槽位被「es,en」占住，
+    之后每一句西语都对不上，一场都不挂表——自检那行还写着已就绪。走真的自检，再译一句西语。"""
+    from types import SimpleNamespace
+
+    from app import glossary, selfcheck
+
+    path = tmp_path / "g.txt"
+    path.write_text("botella => 水壶\n", encoding="utf-8")
+    entries = glossary.load(str(path)).entries
+    assert entries, "词表没读出来，检查本身坏了"
+    monkeypatch.setattr(glossary, "load", lambda *a, **k: SimpleNamespace(entries=entries))
+    monkeypatch.setattr(glossary, "active", lambda: SimpleNamespace(entries=entries))
+    api = FakeAPI()
+
+    async def fake(method, path, form=None, body=None):
+        if path == "/v2/usage":
+            return 200, {}
+        return await api(method, path, form=form, body=body)
+
+    monkeypatch.setattr(tr, "_api", fake)
+    row = run(selfcheck._check_deepl(SimpleNamespace(target="zh-CN", source=source), tr))
+    assert row["level"] == selfcheck.OK, row
+    run(tr.translate("quiero la botella", "zh-CN", source="es"))
+    assert api.bodies()[0].get("glossary_id") == "gid-1"
+    assert [f["source_lang"] for m, p, f, b in api.calls if m == "POST" and p == "/v2/glossaries"] == ["es"]
+
+
 def test_traditional_chinese_gets_no_native_glossary(tr, monkeypatch):
     """术语表只有一个 zh，而词表里的译法是简体——实测挂上去会把简体词塞进
     繁体译文（"quiero las gotas" → "我想要维生素滴剂"）。"""

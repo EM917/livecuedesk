@@ -97,6 +97,38 @@ def test_cooldown_suppresses_repeat():
     assert d.scan("prohibido de nuevo", ts=140)           # 冷却过后再报
 
 
+# ---- 电脑时间往回拨（改时间、联网对时）：ts 变小了，冷却和窗口不能一直停在原来那一刻 ----
+
+def test_clock_set_back_does_not_leave_a_term_cooling_down():
+    for term in ("prohibido", "re:prohibid[oa]"):
+        d = BannedTermDetector([term], cooldown_sec=30)
+        assert d.scan("prohibido", ts=100000)
+        assert terms_of(d.scan("prohibido otra vez", ts=96410)) == [term]      # 拨回一小时，照样报
+        assert d.scan("prohibido otra vez", ts=96420) == []                    # 冷却从新的时间重新算
+        assert terms_of(d.scan("prohibido de nuevo", ts=96445)) == [term]
+
+
+def test_old_hit_does_not_cool_down_again_when_the_clock_catches_up():
+    d = BannedTermDetector(["prohibido"], cooldown_sec=30)
+    assert d.scan("prohibido", ts=100000)
+    d.scan("hola a todos", ts=96400)                      # 拨回一小时，这一小时里没再说过
+    assert terms_of(d.scan("prohibido", ts=100005)) == ["prohibido"]
+
+
+def test_clock_set_back_does_not_freeze_the_window():
+    d = det(["sin receta medica"], window_sec=12)
+    d.scan("vendemos medicamento sin", ts=100000)
+    d.scan("hola", ts=96400)
+    hits = d.scan("sin receta medica", ts=96420)          # 前面那句是 20 秒以前的，早该滑出窗口
+    assert hits[0]["context"] == "sin receta medica"
+
+
+def test_phrase_split_by_the_clock_change_still_hits():
+    d = det(["sin receta medica"], window_sec=12)
+    d.scan("vendemos medicamento sin", ts=100000)
+    assert terms_of(d.scan("receta medica para todos", ts=96400)) == ["sin receta medica"]
+
+
 def test_multiple_terms_reported_independently():
     d = det(["prohibido", "garantizado"])
     hits = d.scan("esto es prohibido y garantizado", ts=100)

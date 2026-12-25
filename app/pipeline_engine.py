@@ -35,6 +35,7 @@ while_idle_downloads_then_switches）。所以这两个方法改成运行时从 
 import asyncio
 import time
 
+from . import incident_log
 from .i18n import L, bimap
 
 # 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
@@ -230,12 +231,12 @@ class EngineProvisionMixin:
         self.args.translator_note = AUTO_GOOGLE_NOTE
         notice = AUTO_GOOGLE_NOTICE
         try:
-            print("[警告] " + notice)
+            print("[警告] " + incident_log.AUTO_GOOGLE)
             await self.server.broadcast({"type": "notice", "text": notice})
         except Exception:
             pass
         try:
-            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", notice)
+            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", notice, log=incident_log.AUTO_GOOGLE)
         except Exception:
             pass
 
@@ -288,12 +289,19 @@ class EngineProvisionMixin:
         # 模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
         return text.format(**args)
 
+    def _pending_engine_log(self, model, live=False):
+        """同一件事在终端和运行日志里的原句（app/incident_log.py）。"""
+        from .translator import engine_label, model_label
+
+        current = self._engine_name(getattr(self, "translator", None))
+        return incident_log.engine_pending(model_label(model), current, engine_label(current) if current else "", live)
+
     async def _say_engine_pending(self, model):
         """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（字幕卡片里一直看得到）。
         这句话出什么错都不许挡住后面的起下载、公布引擎、自检。"""
         try:
             text = self._pending_engine_text(model)
-            print("[信息] " + text)
+            print("[信息] " + self._pending_engine_log(model))
             self.args.translator_note = text
             await self.server.broadcast({"type": "notice", "text": text})
         except Exception:
@@ -313,7 +321,7 @@ class EngineProvisionMixin:
                 return
             self._pending_told_session = session_task
             text = self._pending_engine_text(model)
-            print("[信息] " + text)
+            print("[信息] " + self._pending_engine_log(model))
             await self.server.broadcast({"type": "notice", "text": text})
         except Exception:
             pass
@@ -369,7 +377,7 @@ class EngineProvisionMixin:
         waiting = getattr(self, "_engine_pending", None)
         if waiting and local_engine_model(waiting) == need and not self._update_in_progress():
             # 选了、在等的就是这个模型：这一句要说清本场用的是谁
-            said = text = self._pending_engine_text(need, live=True)
+            text, said = self._pending_engine_text(need, live=True), self._pending_engine_log(need, live=True)
             tone = None
         print("[信息] " + said)
         await self._provision_note(text, tone=tone)

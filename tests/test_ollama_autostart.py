@@ -143,6 +143,13 @@ def test_auto_going_from_local_to_google_says_so(monkeypatch, world):
     assert at_publish == [AUTO_GOOGLE_NOTE]
 
 
+def test_auto_going_to_google_keeps_the_original_sentence_in_the_terminal(monkeypatch, world, capsys):
+    rebuild_auto(monkeypatch, world, "hymt2", "google")
+    said = ("本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
+            "要换回本地模型，点「停止」后到「字幕 > 翻译引擎」。")
+    assert "[警告] {0}\n".format(said) in capsys.readouterr().out
+
+
 def test_auto_going_from_cached_local_to_google_says_so(monkeypatch, world):
     """真的缓存层（CachedTranslator，name 转给里面那层）套着本地引擎，也认得出之前是本地。"""
     cached = translator.CachedTranslator(SimpleNamespace(name="gemma"))

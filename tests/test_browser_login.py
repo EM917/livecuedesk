@@ -518,8 +518,10 @@ def test_pipeline_passes_the_observation_through_not_the_text(monkeypatch, tmp_p
     with pytest.raises(resolver.ResolveError) as exc:
         asyncio.run(p._resolve_media("https://www.tiktok.com/@x/live"))
     assert exc.value.kind == "browser_only" and exc.value.login == login
-    assert bl.fda_steps() in str(exc.value) and _PASTE in str(exc.value)
-    assert bl.LOGIN_STEPS not in str(exc.value)
+    shown = resolver.ui_text(exc.value)
+    assert bl.fda_steps() in shown and _PASTE in shown
+    assert bl.LOGIN_STEPS not in shown
+    assert str(exc.value).startswith("TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 3 次，")   # 终端记的原句
     assert [r.get("login") for r in p.audit.records] == [login] * 3
 
 

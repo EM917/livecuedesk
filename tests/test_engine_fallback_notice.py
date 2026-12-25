@@ -103,6 +103,33 @@ def test_falling_back_to_a_local_engine_only_sends_the_notice(monkeypatch, pl):
     assert [m["type"] for m in pl.server.messages].count("notice") == 1
 
 
+def test_the_terminal_keeps_the_original_quota_sentences(monkeypatch, pl, capsys):
+    """终端和运行日志：界面改短以前的原句，一行打完。Google 那一支 print 一次、持续提示再打一次，和以前一样。"""
+    capsys.readouterr()
+    fall_back_to(monkeypatch, pl, "google")
+    said = ("DeepL 免费额度已用完，且本机没有可用的本地模型，已自动改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"
+            "在 DeepL 升级/续费后重选 DeepL 即可回来。")
+    assert capsys.readouterr().out == "[警告] {0}\n[提示] {0}\n".format(said)
+    fall_back_to(monkeypatch, pl, "hymt2")
+    assert capsys.readouterr().out.startswith(
+        "[警告] DeepL 免费额度已用完，本场已自动改用本地引擎（hymt2）继续翻译。在 DeepL 升级/续费后重选 DeepL 即可回来。\n")
+
+
+@pytest.mark.parametrize("status, back", [(401, "重新填写密钥"), (404, "换好模型")])
+def test_the_terminal_keeps_the_original_sentence_when_a_key_is_refused(monkeypatch, pl, capsys, status, back):
+    """远程引擎被拒、改用本机模型：页脚是新的分行短句，终端是原来那一行。"""
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda engine: Engine("hymt2"))
+    pl.translator = old = Engine("claude")
+    capsys.readouterr()
+    what = "Claude 返回 HTTP {}".format(status)
+    asyncio.run(pl._rejection_fallback(old, what, status))
+    assert capsys.readouterr().out == (
+        "[警告] {}，本场已改用本地 Hy-MT2 1.8B继续翻译。点「停止」后在「字幕 > 翻译引擎」里{}、重选 Claude 即可回来。\n"
+    ).format(what, back)
+    (notice,) = [m["text"] for m in pl.server.messages if m.get("type") == "notice"]
+    assert notice.split("\n")[0] == "Claude 不可用，已改用 本地 Hy-MT2 1.8B"
+
+
 def test_it_survives_into_the_next_session(monkeypatch, pl):
     """下一场开始时只清 session: 开头的提示；下一场还在用 Google，这一条留着。"""
     fall_back_to(monkeypatch, pl, "google")

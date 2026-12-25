@@ -322,7 +322,7 @@ def test_audit_trouble_during_a_session_is_english(monkeypatch, tmp_path):
     assert written[1].startswith("Audit Log: Resumed · 3 records missing\nWriting failed from 14:01:02 to 14:03:04.")
 
 
-def test_a_damaged_settings_file_is_explained_in_english(monkeypatch, tmp_path):
+def test_a_damaged_settings_file_is_explained_in_english(monkeypatch, tmp_path, capsys):
     p, server = make_pipeline(monkeypatch, tmp_path)
     monkeypatch.setattr(settings_mod, "take_corrupt_notice", lambda: "settings.json.bad-1")
     with i18n.use(EN):
@@ -330,6 +330,7 @@ def test_a_damaged_settings_file_is_explained_in_english(monkeypatch, tmp_path):
     assert incidents_en(server, "settings-corrupt") == [
         "Settings file damaged. Set up again.\nChoose the translation engine and enter the API key "
         "again.\nThe old file was backed up as settings.json.bad-1."]
+    assert "[提示] 设置文件损坏，已备份为 settings.json.bad-1；翻译引擎和密钥需要重新填写\n" in capsys.readouterr().out
 
 
 # ---- 健康提示：积压三档、识别卡住 --------------------------------------------------------------

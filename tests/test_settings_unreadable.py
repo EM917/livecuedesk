@@ -388,7 +388,7 @@ def _pipeline():
 
 
 @posix_only
-def test_an_unreadable_settings_file_gets_a_banner_until_it_reads_again(settings_file, unreadable):
+def test_an_unreadable_settings_file_gets_a_banner_until_it_reads_again(settings_file, unreadable, capsys):
     settings.load_settings()
     p = _pipeline()
 
@@ -408,6 +408,8 @@ def test_an_unreadable_settings_file_gets_a_banner_until_it_reads_again(settings
     assert_plain(shown["text"])
     assert [m["level"] for m in p.server.incidents("settings-unreadable")] == ["warn", "clear"]
     assert "settings-corrupt" not in p.server.config.get("incidents", {})
+    assert ("[提示] 读不出设置文件 {}：{}。为了不盖掉里面原有的设置，在它能读出来之前，改的设置都不会保存\n".format(
+        settings_file, "[Errno {}] {}".format(errno.EACCES, os.strerror(errno.EACCES)))) in capsys.readouterr().out       # 终端：改短以前的原句
 
 
 @posix_only

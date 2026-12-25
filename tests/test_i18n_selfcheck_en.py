@@ -1073,7 +1073,7 @@ def test_selfcheck_audit_and_terminal_do_not_depend_on_the_ui_language(monkeypat
     assert_language_independent(results)
     zh_audit, zh_out, zh_got = results[i18n.ZH]
     # 终端和审计确实写了这些行（中文），不是两边都空
-    assert "[自检] ❌ 音频组件：找不到 ffmpeg，收不到直播声音。" in zh_out
+    assert "[自检] ❌ 音频组件 ffmpeg：找不到 ffmpeg，收不到直播声音。" in zh_out
     assert '"name": "语音识别"' in "\n".join(zh_audit)
     # 本机页面：中文那次是中文，英文那次是英文
     _, _, en_got = results[i18n.EN]

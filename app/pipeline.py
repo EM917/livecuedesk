@@ -19,7 +19,7 @@ from datetime import datetime
 from inspect import isawaitable
 from pathlib import Path
 
-from . import asr_risk, i18n, incident_log
+from . import asr_risk, i18n, incident_log, login_log, selfcheck_log
 from .asr import DEFAULT_TEMPERATURE, MODEL_SIZES_MB
 from .browser_login import FDA_OPEN_TYPES
 from .i18n import LN, L, bimap, of, with_detail
@@ -908,7 +908,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 await self._resume_after_update_failure(
                     pause, L("程序在更新期间出错（{}）",
                              "The app hit an error during the update ({})").format(
-                        type(exc).__name__))
+                        type(exc).__name__), log=incident_log.UPDATE_CRASHED.format(type(exc).__name__))
         finally:
             self._update_pause = None
             # 更新期间推迟的模型下载：走到这里说明没有重启（没更新成、或中控自己停了监听）
@@ -1764,7 +1764,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             audit.terms_changed(digest)
         text = L("违禁词表：已修改 · 重新开始后生效",
                  "Banned-Term List: Changed · Applies after Stop, then Start")
-        print("[提示] " + text)
+        print("[提示] " + incident_log.TERMS_CHANGED)
         await self.server.broadcast({"type": "notice", "text": text})
 
     async def _run_stream_inner(self, url):
@@ -2015,7 +2015,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                    "unrelated product names.").format(n, owner, variant, zh),
                 LN(n, "将这些条目移至 profiles/{}.txt。", "Move it to profiles/{}.txt.",
                    "Move them to profiles/{}.txt.").format(owner))
-            print("[警告] " + str(text).replace("\n", " "))
+            print("[警告] " + incident_log.misplaced_terms(n, owner, variant, zh))
             await self.server.broadcast({"type": "notice", "text": text})
             # 界面上给一个「迁移旧词表」入口。能一键迁移的只是整条与旧官方
             # 模板一致的行（migration_plan 的严判据）——可能少于提示条数，
@@ -2217,9 +2217,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 整轮自检要等 Ollama、解析器、磁盘这些慢探测，开播时和模型加载并行跑：这期间加载
         # 失败了（_refresh_asr_check 已经把那一行刷红），不能再用开跑时的旧状态盖回绿色
         checks = await self._with_live_asr_row(checks, asr_state)
-        for c in checks:
+        for c in checks:       # 改了名字的三行，终端照旧用原来的名字（和审计同一份）
             icon = {"ok": "✅", "warn": "⚠️ ", "fail": "❌"}[c["level"]]
-            print("[自检] {} {}：{}".format(icon, c["name"], c["detail"]))
+            print("[自检] {} {}：{}".format(icon, selfcheck_log.selfcheck_name(c["name"]), c["detail"]))
         await self._publish_selfcheck(checks)
 
     def _asr_check_state(self):
@@ -2263,7 +2263,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 内容没变就别重发：直播中语音识别那一行按 ASR_STALL_SEC 等周期反复刷新，
         # 状态没变也会重新过一遍这里
         if (incidents.get(self.SELFCHECK_INCIDENT) or {}).get("text") != text:
-            await self._incident(self.SELFCHECK_INCIDENT, "error", text)
+            terms = Path(getattr(getattr(self, "detector", None), "source_path", None) or "banned_terms.txt").name
+            await self._incident(self.SELFCHECK_INCIDENT, "error", text, log=selfcheck_log.incident(fails, terms))
 
     @staticmethod
     def _selfcheck_incident_text(fails):
@@ -2710,10 +2711,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                         self.BROWSER_ONLY_RETRY_SEC + self.STAGE_BACKOFF_SLACK_SEC):
                     await asyncio.sleep(self.BROWSER_ONLY_RETRY_SEC)
         first = self._login_first()
-        err = ResolveError(browser_only_message(tried or self.BROWSER_ONLY_RETRIES,
-                                                getattr(last, "login", None), first),
-                           kind="browser_only",
-                           login=getattr(last, "login", None))
+        said = (tried or self.BROWSER_ONLY_RETRIES, getattr(last, "login", None), first)
+        err = ResolveError(login_log.browser_only(*said),      # 终端记的原句；界面上的是 ui
+                           kind="browser_only", login=getattr(last, "login", None), ui=browser_only_message(*said))
         err.login_first = first        # _fda_paths 照同一个判断决定带不带路径
         raise err from last
 
@@ -2806,7 +2806,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     extra["recheck"] = True
                 if fda:
                     extra["fda"] = fda
-                await self._incident(self.LOGIN_INCIDENT, "warn", text, **extra)
+                await self._incident(self.LOGIN_INCIDENT, "warn", text, log=login_log.no_login(
+                    observed, self._login_seen(layers, login), buttons=buttons), **extra)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -2888,7 +2889,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             text = bl.no_login_notice(first)
             self._login_obs = tuple(sorted(first.items()))      # 之后点 × 关掉的是这一种观察；先记下、再广播
             if shown.get("text") != text or shown.get("recheck"):
-                await self._incident(self.LOGIN_INCIDENT, "warn", text)
+                await self._incident(self.LOGIN_INCIDENT, "warn", text, log=login_log.no_login(first))
         last, self._login_recheck_last = getattr(self, "_login_recheck_last", None), dict(first)
         if auto and last == first:
             return
@@ -5560,7 +5561,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                    "Settings file damaged. Set up again.\n"
                                    "Choose the translation engine and enter the API key again.\n"
                                    "The old file was backed up as {}.")
-                                 .format(name))
+                                 .format(name), log=incident_log.settings_corrupt(name))
         elif getattr(self, "_settings_notice_shown", False) \
                 and "translator" in load_settings():
             self._settings_notice_shown = False
@@ -5583,7 +5584,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                    "Can’t read settings. Changes won’t be saved.\n"
                                    "The app won’t write to the file until it can be read, so your existing "
                                    "settings are untouched.\n"
-                                   "Details: {}: {}").format(*problem))
+                                   "Details: {}: {}").format(*problem),
+                                 log=incident_log.settings_unreadable(*problem))
         elif not problem and shown:
             self._settings_unreadable_shown = None
             await self._incident("settings-unreadable", "clear")
@@ -5695,7 +5697,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         save_setting("translator", engine)
         if self._stream_active():
             text = self._pending_engine_text(model, live=True)
-            print("[信息] " + text)
+            print("[信息] " + self._pending_engine_log(model, live=True))
             self.args.translator_note = text     # 引擎面板上一直看得到，直到下次选引擎
             self._pull_deferred = model
             self._pull_deferred_session = getattr(self, "audit", None)
@@ -6073,8 +6075,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                      "The DeepL free quota is used up, and no local model is available on this computer.\n"
                      "After you upgrade or renew DeepL, click Stop and choose DeepL again in "
                      "Captions > Translation Engine.")
-            print("[警告] DeepL 免费额度已用完，且本机没有可用的本地模型，已自动改用 Google 免费接口继续翻译——"
-                  "注意：字幕文本会发送给 Google。在 DeepL 升级/续费后重选 DeepL 即可回来。")
+            print("[警告] " + incident_log.QUOTA_GOOGLE)
         else:
             # 第一行是主行，换行以后是详情（字幕卡片里点开、页脚悬停才看得到）
             note = L("\n", "\n").join([
@@ -6084,15 +6085,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                   "After you upgrade or renew DeepL, click Stop, choose DeepL in Captions > "
                   "Translation Engine and click Save.")])
             # 终端和运行日志留原来那一句（只给终端看，不上屏）
-            print("[警告] DeepL 免费额度已用完，本场已自动改用本地引擎（{}）继续"  # i18n: terminal
-                  "翻译。在 DeepL 升级/续费后重选 DeepL 即可回来。".format(name))  # i18n: terminal
+            print("[警告] " + incident_log.quota_local(name))
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})
         if name == "google":
             # 字幕从这一刻起发给 Google：数据去向变了，不能只在页脚闪 6 秒（专家审查 U2）。再挂一条持续提示，
             # 文字就是上面那句；不带 session: 前缀，跨场保留（下一场还在用 Google），换了引擎才撤（见
             # _settle_google_fallback）。改用本地引擎那一支数据没出这台电脑，照旧只发 notice。手机跟着显示
-            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", note)
+            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", note, log=incident_log.QUOTA_GOOGLE)
         await self._publish_engine()
         return new
 
@@ -6180,7 +6180,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if status == 404 and name != "deepl":
                 what += L("（模型 {}）", " (model {})").format(model)
             print("[警告] " + what)
-            fallback = await self._rejection_fallback(tr, status)
+            fallback = await self._rejection_fallback(tr, what, status)
             if fallback is None:
                 self._engine_incident_up = True
                 main, code = self._engine_rejected_text(label, name, status, model)
@@ -6509,10 +6509,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._engine_rejection = None
             await self._incident(self.ENGINE_INCIDENT, "clear")
 
-    async def _rejection_fallback(self, old, status):
+    async def _rejection_fallback(self, old, what, status):
         """远程引擎拒绝了密钥或模型：本机有本地模型就本场改用它，下拉框里的选择不动
         （和 _quota_fallback 同一个做法）。没有本地模型时返回 None，留在原引擎按冷却
-        重试。**绝不**自动改发 Google：那等于不打招呼换了字幕的去处。"""
+        重试。**绝不**自动改发 Google：那等于不打招呼换了字幕的去处。
+        what 只给终端那一行。"""
         from .translator import engine_label
 
         loop = asyncio.get_running_loop()
@@ -6537,7 +6538,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 这句在直播中出现，首页那时是隐藏的：先说「停止」（专家审查 U4，同 _note_engine_failure）
         # 第一行是主行，换行以后是详情
         was = engine_label(getattr(old, "name", None))
-        # 只管显示的一份（「返回代码 N」）；what 是终端那行和顶上横幅用的，不改它。带不带模型名和 what 同一个条件
+        # 只管显示的一份（「返回代码 N」）；what 是终端那行用的，不改它。带不带模型名和 what 同一个条件
         returned = L("{} 返回代码 {}", "{} returned code {}").format(was, status)
         if status == 404 and getattr(old, "name", None) != "deepl":
             returned += L("（模型 {}）", " (model {})").format(self._model_of(old))
@@ -6551,7 +6552,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
              else L("2. 在「字幕 > 翻译引擎」中重新填写密钥。",
                     "2. In Captions > Translation Engine, re-enter the API key.")),
             L("3. 重新选择 {}，点「保存」。", "3. Choose {} again and click Save.").format(was)])
-        print("[警告] " + note)
+        print("[警告] " + incident_log.engine_replaced(what, engine_label(new.name), was, status))
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})
         await self._publish_engine()

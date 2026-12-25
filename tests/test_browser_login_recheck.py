@@ -187,7 +187,7 @@ def test_the_recheck_row_follows_the_browser_the_first_step_reads(monkeypatch, t
     assert notices(server)[-1] == bl.recheck_notice({"chrome": bl.OK})
 
 
-def test_readable_without_a_sign_in_turns_the_notice_into_the_sign_in_kind(monkeypatch, tmp_path):
+def test_readable_without_a_sign_in_turns_the_notice_into_the_sign_in_kind(monkeypatch, tmp_path, capsys):
     probe = FakeProbe({"safari": bl.NOT_LOGGED_IN, "chrome": bl.OK})
     p, server = wire(monkeypatch, tmp_path, probe)
     raise_blocked_notice(p)
@@ -200,6 +200,8 @@ def test_readable_without_a_sign_in_turns_the_notice_into_the_sign_in_kind(monke
     # 是刚才重查看到的。拼在一起就成了「同一次解析里」从来没出现过的组合
     assert "本次使用了" not in shown["text"]
     assert "This time, the TikTok sign-in" not in i18n.render(shown["text"], i18n.EN)
+    assert ("[提示] Safari 里没有 TikTok 登录，去登录一下。要登录才能看的直播间可能连不上，别的照常。\n"
+            in capsys.readouterr().out)                                         # 终端：改短以前的原句
     assert notices(server)[-1] == "Safari 中未找到 TikTok 登录\n在 Safari 中登录 TikTok 后重试。"
 
 

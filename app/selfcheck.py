@@ -26,9 +26,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 OK, WARN, FAIL = "ok", "warn", "fail"
 
-# 每一行自检的名字，按稳定 id 查：界面、终端用的都是这里的值；审计里有三行仍记改名前的（app/audit.py _SELFCHECK_NAMES）。直播中只重查识别
+# 每一行自检的名字，按稳定 id 查：界面用的都是这里的值；审计和终端里有三行仍记改名前的（app/audit.py selfcheck_name）。直播中只重查识别
 # 那一行时，pipeline 也按 NAMES["asr"] 在整轮结果里认出它（L() 的结果按中文比较相等，
 # 测试里 _check("语音识别", …) 造的行照样认得出）。
+# 不能用（FAIL）的行，原来的「能做的事」在 app/selfcheck_log.py FIXES（顶上那条提示的终端原句要用）：加一种、改 detail 要对着改
 # 自检的 name / detail / fix 都写成 L()：终端和审计拿中文，界面在发出去的那一刻换英文
 NAMES = {"ffmpeg": L("音频组件", "Audio"), "denoise": L("人声降噪", "Noise Reduction"),
          "asr": L("语音识别", "Speech Recognition"),

@@ -1249,7 +1249,7 @@ def test_session_start_records_the_list_that_was_in_effect(monkeypatch, tmp_path
     assert start["tiktoklive_version"] == "7.0.1"      # 原有字段还在
 
 
-def test_a_mid_live_list_edit_is_announced_once_per_change(monkeypatch, tmp_path):
+def test_a_mid_live_list_edit_is_announced_once_per_change(monkeypatch, tmp_path, capsys):
     p, server = make_pipeline(monkeypatch, tmp_path, terms="bajar de peso\n")
     f = tmp_path / "banned_terms.txt"
 
@@ -1277,6 +1277,8 @@ def test_a_mid_live_list_edit_is_announced_once_per_change(monkeypatch, tmp_path
     assert len(notices) == 2
     changed = rows(path, "terms_changed")
     assert len(changed) == 2 and changed[0]["hash"] != changed[1]["hash"]
+    # 终端里照旧是界面改短以前的原句
+    assert capsys.readouterr().out.count("[提示] 违禁词表已修改，点「停止」再「开始翻译」后生效\n") == 2
 
 
 # ---- 自检结论进审计 ------------------------------------------------------------

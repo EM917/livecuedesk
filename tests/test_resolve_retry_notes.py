@@ -21,7 +21,7 @@ import asyncio
 import pytest
 
 from app import browser_login as bl
-from app import i18n
+from app import i18n, login_log
 from app import resolver
 from app.pipeline import _fda_paths, browser_only_message
 from app.resolver import LOGIN_LAYER, ResolveError
@@ -183,13 +183,21 @@ def test_fda_paths_follow_the_same_rule_as_the_text(monkeypatch, login, first, w
     assert (str(bl.fda_steps()) in exc.args[0]) is wants
 
 
-def test_todays_lookup_ends_with_the_paths_in_the_status(lookups):
+def test_todays_lookup_ends_with_the_paths_in_the_status(lookups, monkeypatch, capsys):
     """整条路走一遍：_resolve_media 收场的错误交给 _run_session，状态里带上要加进完全磁盘访问权限的路径。"""
     p, server, script = lookups
     p.args.cookies_browser = "auto"
+    monkeypatch.setattr(bl, "fda_buttons_here", lambda platform=None: True)
+    monkeypatch.setattr(bl, "started_from_terminal", lambda environ=None: False)
     p._session_state = p._new_session_state(None)
     asyncio.run(p._run_session(ROOM))
     (err,) = [m for m in statuses(server) if m["state"] == "error"]
+    # 终端里两条都是界面改短以前的原句（带授权步骤的本来就分行）
+    out = capsys.readouterr().out
+    assert "[错误] " + login_log.browser_only(3, TODAY, ("safari",)) + "\n" in out
+    assert "[错误] TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 3 次，原因 TikTok 不说明；" in out
+    assert "[提示] " + login_log.no_login({"safari": bl.BLOCKED}, TODAY, buttons=True) + "\n" in out
+    assert "[提示] 读不到 Safari 里的 TikTok 登录，系统没给权限。\n" in out
     assert err["paths"] == TARGETS
     assert "已使用 Chrome 中的 TikTok 登录信息重试" in err["detail"] and "Safari：未获授权" in err["detail"]
     assert err["detail"].endswith("查看主播是否在直播。")

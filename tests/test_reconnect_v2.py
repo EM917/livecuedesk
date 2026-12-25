@@ -762,8 +762,9 @@ def test_a_capped_4003110_retry_says_how_often_it_really_tried(monkeypatch, tmp_
     with pytest.raises(ResolveError) as err:
         run(p._resolve_media(ROOM, reconnect=3, sess=sess))
     assert len(calls) == tried
-    zh = str(err.value)
+    zh = str(resolver.ui_text(err.value))
     assert "已尝试 {} 次".format(tried) in zh and "已尝试 3 次" not in zh
+    assert "已自动重试 {} 次，原因 TikTok 不说明".format(tried) in str(err.value)          # 终端记的原句
     out = capsys.readouterr().out
     assert "程序自己的上限" in out and "试了 {} 次就停下".format(tried) in out
 
@@ -779,7 +780,7 @@ def test_a_full_bucket_4003110_message_is_unchanged(monkeypatch, tmp_path, capsy
     monkeypatch.setattr(resolver, "resolve_stream_url", refuse)
     with pytest.raises(ResolveError) as err:
         run(p._resolve_media(ROOM, sess=sess))
-    assert "已尝试 3 次" in str(err.value)
+    assert "已尝试 3 次" in resolver.ui_text(err.value) and "已自动重试 3 次" in str(err.value)
     assert "程序自己的上限" not in capsys.readouterr().out
 
 
@@ -796,7 +797,7 @@ def test_the_4003110_main_line_is_short_and_the_code_opens_the_details(monkeypat
     monkeypatch.setattr(resolver, "resolve_stream_url", refuse)
     with pytest.raises(ResolveError) as err:
         run(p._resolve_media(ROOM, sess=sess))
-    msg = err.value.args[0]
+    msg = resolver.ui_text(err.value)
     zh, en = str(msg), getattr(msg, "en", "")
     assert zh.startswith("直播流：TikTok 未提供流地址\n代码 4003110。已尝试 3 次，TikTok 未说明原因。")
     assert en.startswith("Live stream: TikTok didn’t provide a stream URL\nTikTok returned code 4003110. Tried 3 times. ")

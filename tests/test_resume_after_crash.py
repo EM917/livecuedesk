@@ -119,7 +119,12 @@ def test_each_negative_case_shows_only_its_own_line_and_deletes_the_marker(rig, 
     assert [m["id"] for m in _crash_incidents(server)] == [CRASH_RESTART]      # 只弹这一条
     assert not crash_exit.live_marker_path().exists()                          # 读完（不管接不接）就删
     assert _no_notice(server)
-    assert "没有自动接着听（{}）".format(reason) in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "没有自动接着听（{}）".format(reason) in out
+    assert "[提示] {}\n".format({       # 终端：界面改短以前的原句
+        ROW3: "LiveCueDesk 刚才意外退出过，已自动重新打开。",
+        ROW4: "LiveCueDesk 刚才意外退出，已经重新打开，现在没在监听。要继续就点「开始翻译」。",
+        ROW5: "LiveCueDesk 10 分钟里意外退出了不止一次，现在没在监听。要继续就点「开始翻译」。"}[text]) in out
     # 页面后连上也看得到：晚连上的页面从 hello 里拿 config["incidents"]
     assert server.config["incidents"][CRASH_RESTART]["text"] == text
     assert server.config["incidents"][CRASH_RESTART]["level"] == "warn"

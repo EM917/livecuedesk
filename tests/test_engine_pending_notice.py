@@ -336,6 +336,29 @@ def test_start_while_download_runs_says_exactly_the_reminder(world):
     assert "下载完成后自动切换" in zh(text) and getattr(p, "_pull_deferred", None) is None
 
 
+def test_the_terminal_keeps_the_original_pending_sentences(world, capsys):
+    """四个地方（选的那一刻、开播提醒、直播中推迟下载、直播中选）打到终端的都是界面改短以前的那一行。"""
+    a = "[信息] Hy-MT2 7B 还没下好，先用「Google 免费接口」，字幕仍会发给 Google。下好自动换上。\n"
+    b = "[信息] Hy-MT2 7B 还没下好，这场先用「Google 免费接口」，字幕仍会发给 Google。停止后自动下载。\n"
+    pick(world, "google")
+    assert a in capsys.readouterr().out
+    live_start(world, "google", downloading=True)
+    assert a in capsys.readouterr().out
+    live_start(world, "google", downloading=False)
+    out = capsys.readouterr().out
+    assert b in out and "未下载" not in out
+    p = world.p
+    p._engine_pending = None
+
+    async def scenario():
+        p._stream_task = asyncio.get_running_loop().create_future()
+        await p.set_engine("hymt2-7b")
+        p._stream_task.cancel()
+
+    run(scenario())
+    assert b in capsys.readouterr().out
+
+
 def test_defer_pull_without_waiting_engine_keeps_the_old_sentence(world):
     """没有在等的引擎（或在等的不是这个模型）：_defer_pull 的字和改动前逐字一样。"""
     p = world.p

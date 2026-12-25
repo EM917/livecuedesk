@@ -113,8 +113,9 @@ def test_retry_banners_and_the_final_error_are_english_and_only_say_what_was_obs
                        wait(2), "Live stream: Looking up the stream URL (3 of 3)…"]
     for text in banners:
         assert_rule8_clean(text)
-    assert i18n.render(i18n.of(caught.value), EN) == BROWSER_ONLY_3_EN
-    assert "TikTok 未说明原因" in str(caught.value)          # 审计与终端拿到的仍是中文
+    assert i18n.render(resolver_mod.ui_text(caught.value), EN) == BROWSER_ONLY_3_EN
+    assert "TikTok 未说明原因" in str(caught.value.ui)
+    assert "原因 TikTok 不说明" in str(caught.value)          # 终端拿到的是中文原句
 
 
 def test_a_dead_pasted_stream_url_says_so_in_english(monkeypatch, tmp_path):

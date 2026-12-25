@@ -73,10 +73,12 @@ def test_browser_only_gives_up_with_a_plain_message(monkeypatch, tmp_path):
     assert exc.value.kind == "browser_only"
     # 文案只写观察和现在就能用的办法，不给拒绝安原因——否定句也不写；程序没解析过对照房间，
     # 也不说「其它直播间正常」（CLAUDE.md 第八条）
-    assert "已尝试 3 次，TikTok 未说明原因" in str(exc.value)
-    assert "其它直播间" not in str(exc.value)
-    assert "限流" not in str(exc.value) and "年龄" not in str(exc.value)
-    assert ".flv" in str(exc.value)
+    assert "已尝试 3 次，TikTok 未说明原因" in exc.value.ui
+    assert "已自动重试 3 次，原因 TikTok 不说明" in str(exc.value)      # 终端记的原句
+    for said in (str(exc.value.ui), str(exc.value)):
+        assert "其它直播间" not in said
+        assert "限流" not in said and "年龄" not in said
+        assert ".flv" in said
 
 
 @pytest.mark.parametrize("kind", ["offline", "not_found", "network", "internal", "unknown", "login"])

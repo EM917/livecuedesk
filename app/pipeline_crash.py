@@ -258,7 +258,8 @@ class CrashResumeMixin:
         reason, info = self._crash_resume_verdict(note, marker, now)
         if reason is not None:
             print("[警告] 崩溃重启：没有自动接着听（{}）".format(reason))
-            await self._incident(self.CRASH_RESTART_INCIDENT, "warn", self._crash_restart_text(reason))
+            await self._incident(self.CRASH_RESTART_INCIDENT, "warn", self._crash_restart_text(reason),
+                                 log=incident_log.crash_not_resumed(reason, crash_exit.RESTART_WINDOW_SEC // 60))
             return False
         from .provenance import streamer_of
         url, beat = info["url"], info["beat"]

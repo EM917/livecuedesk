@@ -211,6 +211,8 @@ def test_connecting_shows_within_half_a_second_of_eof_while_the_backlog_is_recog
     assert at - eof["t"] < 0.5
     assert recognized_then == 0                     # 第一段还卡在识别里，就已经改口了
     assert str(detail) == RECONNECTING
+    assert [m.get("tone") for _, m in p.server.timed
+            if m.get("type") == "status" and str(m.get("detail", "")) == RECONNECTING] == ["attn"]
     assert i18n.render(detail, i18n.EN) == RECONNECTING_EN
     assert not rules.ZH_LABELS.search(RECONNECTING) and not rules.ZH_CAUSAL.search(RECONNECTING)
     assert not rules.EN_LABELS.search(RECONNECTING_EN)

@@ -3703,7 +3703,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                       "Live stream: No data. Retrying in {:.0f} sec.").format(delay),
                     self._gap_lead(gap),
                     # 说的是刚才没数据的那一次（i=1 是上面问过的第一次），不是接下来要试的
-                    L("第 {}/{} 次。", "Attempt {} of {}.").format(i, total)))
+                    L("第 {}/{} 次。", "Attempt {} of {}.").format(i, total)),
+                tone="attn")
             await asyncio.sleep(delay)
             probes += 1
             if await _media_url_works(media):
@@ -4287,7 +4288,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 期间出来的字幕照常上屏。这一轮没宣布过直播中（一帧都没拉到）时界面本来就是「正在连接」，不改口
             if got_audio:
                 await self.server.status("connecting", L("直播流：已中断，重新连接中",
-                                                         "Live stream: Interrupted. Reconnecting…"))
+                                                         "Live stream: Interrupted. Reconnecting…"),
+                                         tone="attn")
 
         async def asr_worker():
             asr_failures = 0

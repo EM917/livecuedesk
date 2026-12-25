@@ -1413,6 +1413,8 @@ def test_a_direct_address_that_fails_right_after_a_gap_is_tried_again_before_end
     retries = [d for _, d in server.statuses if "流地址无数据，" in d]
     assert retries == ["直播流：流地址无数据，2 秒后重试\n电脑刚从休眠或挂起中恢复。\n第 1/5 次。",
                        "直播流：流地址无数据，4 秒后重试\n电脑刚从休眠或挂起中恢复。\n第 2/5 次。"]
+    assert [m.get("tone") for m in server.messages
+            if m.get("type") == "status" and "流地址无数据，" in m.get("detail", "")] == ["attn", "attn"]
     assert "ended" not in [state for state, _ in server.statuses]
     assert_no_cause_labels(retries)
     assert of_type(audit_rows(tmp_path), "session_end")[0]["reason"] == "reconnect_exhausted"

@@ -894,8 +894,12 @@ test("英文页：翻译引擎说明与密钥框、自检的读屏级别、复�
 
   page.push({ type: "status", state: "error", detail: "Something broke.", command: "pip install x" });
   const copy = page.el("fix-command-copy");
+  page.sandbox.navigator.platform = "MacIntel";
   copy.click();                                                          // 没有剪贴板接口：帮用户选中
-  assert.equal(copy.textContent, "Selected. Press ⌘C");
+  assert.equal(copy.textContent, "Press ⌘C to Copy");
+  page.sandbox.navigator.platform = "Win32";
+  copy.click();
+  assert.equal(copy.textContent, "Press Ctrl+C to Copy");
   page.fire(3000);
   assert.equal(copy.textContent, "Copy");
   page.sandbox.navigator.clipboard = { writeText: () => ({ then: (ok) => ok() }) };

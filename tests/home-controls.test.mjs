@@ -145,7 +145,7 @@ row(10, ".update-zip-note a（动态）安装说明：只在不能自动更新�
   assert.equal(homePage(lang, { update: UPDATE }).el("update-bar").querySelector(".update-zip-note"), null, "能自动更新就没有");
 });
 
-row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅的「详情」最后；点了写「已选中，按 ⌘C」（页面里没有剪贴板）", (lang, L) => {
+row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅的「详情」最后；点了写「按 ⌘C 复制」（页面里没有剪贴板），Windows 写 Ctrl+C", (lang, L) => {
   const page = homePage(lang);
   assert.ok(hiddenNow(page, "fix-command"), "没有命令时整条藏着");
   page.push({ type: "status", state: "error", detail: "demo problem\nstep", command: "xattr -dr demo ~/demo" });
@@ -156,8 +156,11 @@ row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅�
   assert.ok(!rest.classList.contains("hidden"));
   assertShown(page, "fix-command-copy");
   inChain(page, "fix-command-copy", "fix-command");
-  page.el("fix-command-copy").click();
-  assert.equal(page.el("fix-command-copy").textContent, L("已选中，按 ⌘C", "Selected. Press ⌘C"));
+  for (const [platform, text] of [["MacIntel", L("按 ⌘C 复制", "Press ⌘C to Copy")], ["Win32", L("按 Ctrl+C 复制", "Press Ctrl+C to Copy")]]) {
+    page.sandbox.navigator.platform = platform;
+    page.el("fix-command-copy").click();
+    assert.equal(page.el("fix-command-copy").textContent, text);
+  }
   assert.equal(page.sent.filter((m) => m.type !== "hello").length, 0, "本地的事，不发消息");
   page.push({ type: "status", state: "idle", detail: "demo problem\nstep" });
   assert.ok(hiddenNow(page, "fix-command"), "下一条不带命令：收起");
@@ -204,8 +207,9 @@ row(13, ".banner-path .btn（动态）路径行的复制：status 带 paths 才�
   page.push({ type: "status", state: "error", detail: "demo\nneeds access", paths: ["/opt/demo/bin/python3.13"] });
   const btn = page.el("status-banner").querySelector(".banner-path").querySelector(".btn");
   assert.ok(btn, "路径行里有复制按钮");
+  page.sandbox.navigator.platform = "MacIntel";
   btn.click();
-  assert.equal(btn.textContent, L("已选中，按 ⌘C", "Selected. Press ⌘C"));
+  assert.equal(btn.textContent, L("按 ⌘C 复制", "Press ⌘C to Copy"));
   assert.equal(page.sent.filter((m) => m.type !== "hello").length, 0);
 });
 

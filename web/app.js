@@ -6320,13 +6320,19 @@
     }
   }
 
+  // 复制键按系统写：苹果是 ⌘C，Windows 和 Linux 是 Ctrl+C。只影响这颗按钮上的字
+  function copyKeyText() {
+    var mac = /^(Mac|iPhone|iPad)/.test(navigator.platform || "");
+    return mac ? L("按 ⌘C 复制", "Press ⌘C to Copy") : L("按 Ctrl+C 复制", "Press Ctrl+C to Copy");
+  }
+
   function selectCode(codeEl, btn) {
     var range = document.createRange();
     range.selectNodeContents(codeEl);
     var sel = window.getSelection();
     sel.removeAllRanges();
     sel.addRange(range);
-    btn.textContent = L("已选中，按 ⌘C", "Selected. Press ⌘C");
+    btn.textContent = copyKeyText();
     setTimeout(function () { btn.textContent = L("复制", "Copy"); }, 3000);
   }
 

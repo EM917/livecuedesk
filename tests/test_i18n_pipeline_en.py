@@ -578,7 +578,7 @@ def test_engine_fallbacks_are_explained_in_english(monkeypatch, tmp_path, ascii_
     assert_no_chinese(english_ui(server.messages))
     assert notices_en(server) == [
         "Claude unavailable. Using Local Hy-MT2 1.8B.\n"
-        "Claude returned HTTP 403.\n"
+        "Claude returned code 403.\n"
         "This session is translated on this computer.\n"
         "1. Click Stop.\n"
         "2. In Captions > Translation Engine, re-enter the API key.\n"
@@ -591,6 +591,47 @@ def test_engine_fallbacks_are_explained_in_english(monkeypatch, tmp_path, ascii_
         "After you upgrade or renew DeepL, click Stop, choose DeepL in Captions > Translation Engine and "
         "click Save."]
     assert i18n.render(p.args.translator_note, EN) == notices_en(server)[-1]
+
+
+def test_engine_fallbacks_say_the_same_thing_in_chinese(monkeypatch, tmp_path):
+    """上面那几句的中文整句，引擎名用真的（不套 ascii_engine_labels）。代码 404 才带模型名；DeepL 没有模型名可带。
+    DeepL 改走 Google 那一句由 tests/notice.test.mjs 钉着。"""
+    p, server = make_pipeline(monkeypatch, tmp_path)
+    monkeypatch.setattr(pipeline_mod, "create_translator", lambda name: FakeEngine("hymt2"))
+
+    async def scenario():
+        for engine in (FakeEngine("claude", status=403),
+                       FakeEngine("openai", status=404, model="gpt-x"),
+                       FakeEngine("deepl", status=404)):
+            p.translator = engine
+            await p._note_engine_failure(engine)
+        p.translator = old = FakeEngine("deepl")
+        await p._quota_fallback(old)
+
+    run(scenario())
+    zh = [i18n.render(m["text"], i18n.ZH) for m in server.messages if m["type"] == "notice"]
+    assert zh == [
+        "Claude 不可用，已改用 本地 Hy-MT2 1.8B\n"
+        "Claude 返回代码 403。\n"
+        "本场在本机翻译。\n"
+        "1. 点「停止」。\n"
+        "2. 在「字幕 > 翻译引擎」中重新填写密钥。\n"
+        "3. 重新选择 Claude，点「保存」。",
+        "OpenAI 兼容接口 不可用，已改用 本地 Hy-MT2 1.8B\n"
+        "OpenAI 兼容接口 返回代码 404（模型 gpt-x）。\n"
+        "本场在本机翻译。\n"
+        "1. 点「停止」。\n"
+        "2. 在「字幕 > 翻译引擎」中更换模型。\n"
+        "3. 重新选择 OpenAI 兼容接口，点「保存」。",
+        "DeepL 不可用，已改用 本地 Hy-MT2 1.8B\n"
+        "DeepL 返回代码 404。\n"
+        "本场在本机翻译。\n"
+        "1. 点「停止」。\n"
+        "2. 在「字幕 > 翻译引擎」中更换模型。\n"
+        "3. 重新选择 DeepL，点「保存」。",
+        "DeepL 额度已用完，已改用 本地 Hy-MT2 1.8B\n"
+        "本场在本机翻译。\n"
+        "DeepL 升级或续费后，点「停止」，在「字幕 > 翻译引擎」中选择 DeepL，点「保存」。"]
 
 
 def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
@@ -632,7 +673,8 @@ def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
     # 改用本地模型的两句（后两条）按步骤写：先「1. 点「停止」。」，再「2. 在「字幕 > 翻译引擎」中…」
     assert all("点「停止」后" in t and "「字幕 > 翻译引擎」里" in t for t in zh[:5]), zh
     assert all(t.index("1. 点「停止」。") < t.index("2. 在「字幕 > 翻译引擎」中") for t in zh[5:]), zh
-    assert all("click stop" in t.lower() and "Captions > Translation Engine" in t for t in en), en
+    assert all("click Stop" in t and "Captions > Translation Engine" in t for t in en[:5]), en
+    assert all(t.index("1. Click Stop.") < t.index("2. In Captions > Translation Engine") for t in en[5:]), en
     # 审查时没有断言钉住的两句，写出全文：Claude 连续 400 的持续提示、改用本地模型后 404 的换回办法
     assert zh[2] == ("Claude 返回 HTTP 400（模型 claude-x）：invalid_request_error: bad request。"
                      "字幕先显示原文（违禁词报警不受影响）；点「停止」后可以在「字幕 > 翻译引擎」里"
@@ -644,7 +686,7 @@ def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
     assert "点「停止」后可以在「字幕 > 翻译引擎」里换一个引擎" in zh[3]
     assert zh[6].endswith("\n1. 点「停止」。\n2. 在「字幕 > 翻译引擎」中更换模型。\n3. 重新选择 OpenAI，点「保存」。"), zh[6]
     assert en[6] == ("OpenAI unavailable. Using Local Hy-MT2 1.8B.\n"
-                     "OpenAI returned HTTP 404 (model gpt-x).\n"
+                     "OpenAI returned code 404 (model gpt-x).\n"
                      "This session is translated on this computer.\n"
                      "1. Click Stop.\n"
                      "2. In Captions > Translation Engine, change the model.\n"
@@ -677,6 +719,7 @@ def test_choosing_an_engine_that_is_not_ready_is_english(monkeypatch, tmp_path,
         "The model downloads after you click Stop.",
         "Hy-MT2 7B not downloaded. Original text only.\nThe model downloads after you click Stop.",
         "Not switched · The API key is missing."]
+    assert i18n.render(server.messages[-1]["text"], i18n.ZH) == "未切换 · 缺少密钥"
 
 
 def test_alert_translation_reasons_are_short_english_fragments(monkeypatch, tmp_path):

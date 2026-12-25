@@ -6055,7 +6055,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if status == 404 and name != "deepl":
                 what += L("（模型 {}）", " (model {})").format(model)
             print("[警告] " + what)
-            fallback = await self._rejection_fallback(tr, what, status)
+            fallback = await self._rejection_fallback(tr, status)
             if fallback is None:
                 self._engine_incident_up = True
                 self._engine_rejection = {"what": what, "status": status}   # 停止时改写用
@@ -6346,7 +6346,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._engine_rejection = None
             await self._incident(self.ENGINE_INCIDENT, "clear")
 
-    async def _rejection_fallback(self, old, what, status):
+    async def _rejection_fallback(self, old, status):
         """远程引擎拒绝了密钥或模型：本机有本地模型就本场改用它，下拉框里的选择不动
         （和 _quota_fallback 同一个做法）。没有本地模型时返回 None，留在原引擎按冷却
         重试。**绝不**自动改发 Google：那等于不打招呼换了字幕的去处。"""
@@ -6374,9 +6374,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 这句在直播中出现，首页那时是隐藏的：先说「停止」（专家审查 U4，同 _note_engine_failure）
         # 第一行是主行，换行以后是详情
         was = engine_label(getattr(old, "name", None))
+        # 只管显示的一份（「返回代码 N」）；what 是终端那行和顶上横幅用的，不改它。带不带模型名和 what 同一个条件
+        returned = L("{} 返回代码 {}", "{} returned code {}").format(was, status)
+        if status == 404 and getattr(old, "name", None) != "deepl":
+            returned += L("（模型 {}）", " (model {})").format(self._model_of(old))
         note = L("\n", "\n").join([
             L("{} 不可用，已改用 {}", "{} unavailable. Using {}.").format(was, engine_label(new.name)),
-            L("{}。", "{}.").format(what),
+            L("{}。", "{}.").format(returned),
             L("本场在本机翻译。", "This session is translated on this computer."),
             L("1. 点「停止」。", "1. Click Stop."),
             (L("2. 在「字幕 > 翻译引擎」中更换模型。", "2. In Captions > Translation Engine, change the model.")

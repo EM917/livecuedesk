@@ -1063,7 +1063,7 @@ def test_a_rejected_key_switches_to_a_local_model_when_there_is_one(
     assert p.args.translator == "claude"                # 下拉框里的选择不动
     assert p.server.of("caption_update")[-1]["translated"] == "本地引擎的结果"
     (notice,) = p.server.of("notice")
-    assert "Claude 返回 HTTP 401" in plain(notice["text"])
+    assert "Claude 返回代码 401" in plain(notice["text"])
     assert "本地 Hy-MT2 1.8B" in notice["text"]
     assert not p.server.of("incident")
     assert [(r["engine"], r["status"]) for r in rows(p.audit, "translation_engine_error")] \

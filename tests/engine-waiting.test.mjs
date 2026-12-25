@@ -4,6 +4,7 @@
 // 中文页、英文页各走一遍整页接线（#engine-active 的 title 是摘要全句、#engine-tile-state / #engine-tile-lamp / #engine-head 是卡片）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { runDesktop, leftoverChinese } from "./desktop-dom.mjs";
 
@@ -109,3 +110,41 @@ for (const lang of ["zh", "en"]) {
     assert.equal(first(), lang === "zh" ? "额度和计费由 DeepL 账户方案决定。" : "Your DeepL plan sets the quota and billing.");
   });
 }
+
+// 选引擎时看得到的中文逐字钉住（数据发给谁、怎么计费、报警会不会延后）；英文那一份在 app.en.test.mjs
+test("zh：八个引擎的下拉选项、主行、详情、密钥框和工作区框的占位字、卡片上「译成 {语言}」", () => {
+  const page = start("zh", { engine: "deepl", active: "deepl", active_label: "DeepL", keys: { DEEPL_API_KEY: "…abcd" } });
+  const select = page.el("engine-select"), key = page.el("engine-key");
+  const KEEP = "密钥框留空时，继续使用已保存的密钥。";
+  const WANT = [
+    // 值, 下拉里的字, 主行, 详情, 密钥框占位字（没有密钥框的是 null）
+    ["auto", "自动", "本地模型不可用时，字幕将发送至 Google",
+     ["优先使用本地模型翻译。", "本地模型未安装、未运行或未下载完成时，改用 Google 免费接口。"], null],
+    ["hymt2", "本地 Hy-MT2 1.8B", "在本机翻译", [], null],
+    ["hymt2-7b", "本地 Hy-MT2 7B", "在本机翻译，报警可能延后",
+     ["术语翻译更准确。", "与语音识别共用内存，内存占用高于 1.8B。"], null],
+    ["deepl", "DeepL", "字幕将发送至 DeepL", ["额度和计费由 DeepL 账户方案决定。", KEEP], "已保存 …abcd"],
+    ["claude", "Claude", "字幕和弹幕将发送至 Anthropic，按用量计费",
+     ["重译请求同样发送至 Anthropic 并计费。", KEEP,
+      "密钥未绑定工作区时，需填写工作区 ID。可在 Claude Console 的 Workspaces 页面查看，以 wrkspc_ 开头。"], "API 密钥"],
+    ["openai", "OpenAI 兼容接口", "字幕将发送至接口提供方，按用量计费", [KEEP], "API 密钥"],
+    ["google", "Google 免费接口", "字幕将发送至 Google", ["Google 按 IP 限制请求次数。达到上限时，字幕显示原文。"], null],
+    ["none", "不翻译", "仅显示原文", [], null],
+  ];
+  const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+  const options = [.../<select id="engine-select"[^>]*>([\s\S]*?)<\/select>/.exec(html)[1]
+    .matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((o) => [o[1], o[2]]);
+  assert.deepEqual(options, WANT.map((w) => [w[0], w[1]]));
+  for (const [engine, , main, detail, placeholder] of WANT) {
+    select.value = engine;
+    select.fire("change");
+    assert.equal(page.el("engine-note").textContent, main, engine);
+    assert.deepEqual(page.el("engine-detail").childNodes.map((p) => p.textContent), detail, engine);
+    assert.equal(page.el("engine-more").cls.includes("hidden"), !detail.length, engine + "：没有详情就没有箭头");
+    assert.equal(key.cls.includes("hidden"), placeholder === null, engine + "：要密钥的才有密钥框");
+    if (placeholder !== null) assert.equal(key.placeholder, placeholder, engine);
+  }
+  assert.equal(page.el("engine-workspace").placeholder, "工作区 ID（选填）");
+  page.push({ type: "config", target_lang: "id" });         // 假 DOM 的下拉没有静态选项：用会补一项的语言
+  assert.equal(page.el("captions-tile-lang").textContent, "译成 Bahasa Indonesia");
+});

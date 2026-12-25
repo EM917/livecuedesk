@@ -69,7 +69,8 @@ def test_the_engine_fallback_note_reads_in_both_languages():
                         "Enter the key in Captions > Translation Engine and click Save.")
     other = translator.restore_engine(None, "openai", key_lookup=lambda env: None)[1]
     assert str(other).startswith("OpenAI 兼容接口 未配置密钥，字幕可能发送至 Google\n")
-    assert en(other).startswith("No API key. Captions may be sent to Google.\n")      # 不写成「API API key」
+    # 说得出是哪个引擎的密钥，又不写成「API API key」
+    assert en(other).startswith("No OpenAI-compatible API key. Captions may be sent to Google.\n")
     # 终端照旧是中文（main.py：print("[警告] " + warn)）
     assert str("[警告] " + note) == "[警告] " + str(note)
 

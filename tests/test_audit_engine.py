@@ -313,7 +313,7 @@ def test_existing_rejection_records_are_byte_for_byte_unchanged(monkeypatch, tmp
     assert raw == [old]
 
 
-async def _no_fallback(self, old, what, status):
+async def _no_fallback(self, old, status):
     return None
 
 

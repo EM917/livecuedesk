@@ -575,6 +575,14 @@ def _key_rejected(label, status, shown=None):
 _CANT_CONNECT = L("无法连接", "Can’t connect")
 
 
+def _in_sentence(engine, first=False):
+    """引擎名放进整句里：兼容接口的英文前面加冠词（first 是句首，用大写的 The），中文和别的引擎同 engine_label。
+    标题、状态行、「No OpenAI-compatible API key」这类不是整句，不走这里。"""
+    from .translator import engine_label
+    name = engine_label(engine)
+    return L("{}", "The {}" if first else "the {}").format(name) if engine == "openai" else name
+
+
 async def _check_paid_api(engine, key, translator):
     """Claude / OpenAI。
 
@@ -584,10 +592,10 @@ async def _check_paid_api(engine, key, translator):
 
     有密钥时再真问一次接口（列模型，不花 token，最多等 5 秒）：密钥被拒、模型下线，
     这一行要在开播前变红，而不是等整场字幕都翻不出来。"""
-    from .translator import api_key, engine_label, key_label
+    from .translator import api_key, key_label
 
     label = {"claude": "Claude", "openai": "OpenAI"}.get(engine, engine)     # 审计、终端的原句里用
-    shown, whose = engine_label(engine), key_label(engine)                   # 详情里用：和主行、设置下拉里同一个叫法
+    shown, whose = _in_sentence(engine), key_label(engine)                   # 详情里用：和主行、设置下拉里同一个叫法
     if not api_key(key):
         return _check(NAMES["translator"], FAIL,
                       L("{} 还没有密钥。", "No API key for {} yet.").format(label),
@@ -613,7 +621,7 @@ async def _check_paid_api(engine, key, translator):
                             L("检查网络连接。", "Check your network connection."),
                             _TECH_DETAILS.format(type(exc).__name__)])
     if status in (401, 403):
-        return _key_rejected(label, status, shown)
+        return _key_rejected(label, status, _in_sentence(engine, first=True))
     if status == 400 and getattr(inner, "probe_workspace_missing", False):
         return _check(NAMES["translator"], FAIL, WORKSPACE_MISSING_TEXT,
                       state=L("未绑定工作区", "No workspace"), more=WORKSPACE_FIX_ENGINE)
@@ -624,7 +632,7 @@ async def _check_paid_api(engine, key, translator):
                           label, model),
                       state=L("模型不可用", "Model unavailable"),
                       more=[fit(L("{} 没有模型 {}（代码 404）。", "{} doesn’t have the model {} (code 404)."),
-                                shown, model),
+                                _in_sentence(engine, first=True), model),
                             L("在「字幕 > 翻译引擎」中选择其他引擎。",
                               "Choose another engine in Captions > Translation Engine.")])
     if status != 200:

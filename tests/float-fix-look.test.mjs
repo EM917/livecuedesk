@@ -1,7 +1,7 @@
 // 浮窗补改（第四步复查后）钉住的几件事，只管样子：
 //   1. 出错卡片：float.js 的 floatPaintEnd 按 end.state 给 #f-end 加 .is-error（只有「监听已停止」那张），样式在标题前画 8px 红灯，
 //      标题字仍是正文色、四个角仍是中性；「直播已结束」那张不变；
-//   2. 矮窗口里状态行收紧（@media (max-height: 200px) 里的 .f-meta、.f-chip），「约 N 秒前」用样式挪到时间那一行（所有窗口大小），
+//   2. 矮窗口里状态行收紧（@media (max-height: 200px) 里的 .f-meta、.f-chip），「N 秒前」用样式挪到时间那一行（所有窗口大小），
 //      元素还在状态行里；这些都不碰 .f-caption（那一块的写法由 float-look.test.mjs 钉着）；
 //   3. 被标弹幕的说明是次要字色、昵称默认 400 被关注的 600、下面两个角臂缩到 10px。
 import { test } from "node:test";
@@ -72,14 +72,14 @@ test("矮窗口里状态行收紧：只动 .f-meta 和 .f-chip，不碰字幕块
   assert.ok(!/button|\.f-end-back\s*\{[^}]*(display|pointer-events|visibility)/.test(low.body.replace(rule(low.body, ".f-end-back"), "")), "@media 里不藏按钮");
 });
 
-test("「约 N 秒前」用样式挪到时间那一行，所有窗口大小都这样，元素还在状态行里", () => {
+test("「N 秒前」用样式挪到时间那一行，所有窗口大小都这样，元素还在状态行里", () => {
   const lag = rule(topLevel, ".f-lag");
   assert.match(lag, /position: absolute/);
   assert.match(lag, /top: 0/);
   assert.match(lag, /right: 14px/);
   assert.ok(!/margin-left: auto/.test(lag));
   for (const b of mediaBlocks) assert.ok(!/\.f-lag/.test(b.body), "不分窗口大小，@media 里不再另写 .f-lag");
-  assert.ok(!/\.f-caption\s*\{[^}]*position/.test(css) && !/\.f-meta\s*\{[^}]*position/.test(css), "字幕块和状态行都不是定位元素，「约 N 秒前」不会被字幕块的裁切吃掉");
+  assert.ok(!/\.f-caption\s*\{[^}]*position/.test(css) && !/\.f-meta\s*\{[^}]*position/.test(css), "字幕块和状态行都不是定位元素，「N 秒前」不会被字幕块的裁切吃掉");
   const html = readFileSync(new URL("../web/float.html", import.meta.url), "utf8");
   assert.match(html, /<div id="f-meta"[^>]*>[\s\S]*<span id="f-lag"[\s\S]*?<\/div>/, "元素留在状态行里（读屏照念）");
 });

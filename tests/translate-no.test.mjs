@@ -458,16 +458,16 @@ function phoneLive() {
   return page;
 }
 
-test("手机：字幕原文和译文是正文；「翻译中…」和译文失败的说明是界面提示", () => {
+test("手机：字幕原文和译文是正文；「翻译中」和译文失败的说明是界面提示", () => {
   const page = phoneLive();
   const [first, second] = page.el("caption-list").children;
   assert.equal(kind(byClass(first, "cap-orig")), "body");
   const trans = byClass(first, "cap-trans");
-  assert.deepEqual([trans.textContent, kind(trans)], ["翻译中…", null]);
+  assert.deepEqual([trans.textContent, kind(trans)], ["翻译中", null]);
   page.push({ type: "caption_update", id: 1, translated: "大家好" });
   assert.deepEqual([trans.textContent, kind(trans)], ["大家好", "body"]);
   const failed = byClass(second, "cap-trans");
-  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看下面的原话", null]);
+  assert.deepEqual([failed.textContent, kind(failed)], ["翻译失败", null]);
 });
 
 test("手机：报警头只把词条标成名字，拼起来与原来相同；原话、译文是正文", () => {
@@ -480,15 +480,15 @@ test("手机：报警头只把词条标成名字，拼起来与原来相同；�
   assert.equal(kind(byClass(first, "alert-ctx")), "body");
 
   const zh = byClass(first, "alert-zh");
-  assert.deepEqual([zh.textContent, kind(zh)], ["译文正在补…", null]);
+  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中", null]);
   page.push({ type: "alert_update", alert_id: "a1", context_zh: "这是奇迹" });
   assert.deepEqual([zh.textContent, kind(zh)], ["这是奇迹", "body"]);
   page.push({ type: "alert_update", alert_id: "a2", failed: true, why: "超时" });
   const failed = byClass(second, "alert-zh");
-  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看下面的原话", null]);
+  assert.deepEqual([failed.textContent, kind(failed)], ["翻译失败", null]);
 });
 
-test("手机：弹幕的观众名是名字；原文、译文是正文；「翻译中…」是界面提示", () => {
+test("手机：弹幕的观众名是名字；原文、译文是正文；「翻译中」是界面提示", () => {
   const page = phoneLive();
   const item = page.el("comment-list").children[0];
   const head = byClass(item, "cmt-head");
@@ -496,7 +496,7 @@ test("手机：弹幕的观众名是名字；原文、译文是正文；「翻�
   assert.deepEqual(nameTexts(head), ["李四"]);
   assert.equal(kind(byClass(item, "cmt-orig")), "body");
   const zh = byClass(item, "cmt-zh");
-  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中…", null]);
+  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中", null]);
   page.push({ type: "comment_update", id: "c1", state: "ok", translated: "多少钱" });
   assert.deepEqual([zh.textContent, kind(zh)], ["多少钱", "body"]);
 });
@@ -592,12 +592,12 @@ test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）�
 test("G10 scan.js 扫手机：名字和正文都豁免，界面提示照查", () => {
   assertScan(runScan(phoneFull()),
     ["李四", "王五", "治愈", "大家好", "你们好", "这能治愈", "多少钱", "好看"],
-    [["翻译中…", /div\.cap-trans$/], ["译文失败（超时）——请看下面的原话", /div\.cap-trans$/],
-     ["译文正在补…", /div\.alert-zh$/], ["译文失败（超时）——请看下面的原话", /div\.alert-zh$/],
-     ["翻译中…", /div\.cmt-zh$/],
+    [["翻译中", /div\.cap-trans$/], ["翻译失败", /div\.cap-trans$/],
+     ["翻译中", /div\.alert-zh$/], ["翻译失败", /div\.alert-zh$/],
+     ["翻译中", /div\.cmt-zh$/],
      // 新界面：分级是单独的小标签，引号在词那层里（同桌面 12-16 的做法），时间那层没有中文
      ["精确", /span\.alert-head-label > span\.alert-kind$/], ["」", /span\.alert-head-label > span > span\.alert-term > span$/],
-     ["取消这条报警（只在本机隐藏）", /button\.alert-dismiss @aria-label$/], ["重译", /button\.cap-retranslate$/]]);
+     ["隐藏此报警（仅此手机）", /button\.alert-dismiss @aria-label$/], ["重译", /button\.cap-retranslate$/]]);
 });
 
 // ---- 5. 两种标记只落在叶子上 -------------------------------------------------------------------

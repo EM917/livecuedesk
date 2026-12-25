@@ -333,7 +333,7 @@ test("英文页：字幕卡片、重译按钮、翻译失败横幅", () => {
   assert.equal(redo.textContent, "Retranslate");
   page.push({ type: "caption", id: 2, ts: T, original: "que tal", translate_state: "dropped" });
   const chips = page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  assert.deepEqual(chips, ["", "Skipped (backlog)"]);
+  assert.deepEqual(chips, ["", "Translation skipped"]);
   for (let id = 3; id <= 6; id++) page.push({ type: "caption", id, ts: T, original: "x", translate_state: "failed" });
   assert.equal(page.el("history").querySelectorAll(".state-chip")[2].textContent, "Translation failed");
   assert.match(page.el("status-banner").textContent,
@@ -685,34 +685,31 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   hello(page);
   const desc = () => page.el("share-desc").textContent;
   assert.equal(page.el("share-state").textContent, "Off");
-  assert.equal(desc(), "When this is on, phones on the same Wi-Fi can scan to view captions and alerts. " +
-                       "They can only view, not control the app.");
-  // 12-16 起系统权限框那句开之前就说（#share-first-note，只在关着时露出），开着以后不再盖掉正常描述
-  // 那一句是页面上的静态字（假 DOM 不带静态字，英文看 data-en；静态字的中英对照由 tests/test_i18n_static_html.py 查）
-  const firstNoteShown = () => !page.el("share-first-note").cls.includes("hidden");
-  assert.match(page.el("share-first-note").getAttribute("data-en"), /^The first time you turn this on, macOS may ask .* Choose Allow\.$/);
-  assert.equal(firstNoteShown(), true, "关着：说「第一次打开时…」");
+  assert.equal(desc(), "View only for phones on the same Wi-Fi");
+  // 系统权限框那句在「详情」里，开没开都能展开（静态字的中英对照由 tests/test_i18n_static_html.py 查）
+  assert.match(web("index.html"), /data-en="The first time you turn this on, your computer may ask to allow network connections\. Choose Allow\."/);
+  const status = () => page.el("share-status").cls.includes("hidden") ? null : page.el("share-status-value").textContent;
+  assert.equal(status(), null);
   page.push({ type: "viewer", on: true, note: "" });                     // 刚打开
   assert.equal(page.el("share-state").textContent, "On");
-  assert.equal(firstNoteShown(), false, "开着：不再说「第一次打开时…」");
-  assert.equal(desc(), "The app couldn’t find this computer’s local network address, so there’s no QR code.");
+  assert.ok(page.el("share-desc").cls.includes("hidden"), "开着：不再写未开启的说明");
+  assert.equal(status(), "Can’t read the network address");
   page.push({ type: "viewer", on: true, note: "" });                     // 没读到局域网地址
-  assert.equal(desc(), "The app couldn’t find this computer’s local network address, so there’s no QR code.");
+  assert.equal(status(), "Can’t read the network address");
+  assert.ok(page.el("share-status-more").cls.includes("hidden"), "没带详情：不画「详情」");
   const url = "http://192.168.1.5:8766/#k=fake";
   page.push({ type: "viewer", on: true, ip: "192.168.1.5", url, viewers: 2, max_viewers: 12, note: "" });
-  assert.equal(desc(), "On a phone connected to the same Wi-Fi, scan the QR code or open the link below.");   // 网址只写在下面的 #share-url 里，这句不再带
   assert.equal(page.el("share-url").textContent, url);
-  assert.equal(page.el("share-count").textContent, "2 watching (limit 12)");
-  assert.equal(page.el("share-url").title,
-               "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");
-  assert.equal(page.el("share-note").textContent, "Couldn’t create the QR code. Type the address above into the phone’s browser.");
+  assert.ok(!page.el("share-link-note").cls.includes("hidden"));
+  assert.equal(page.el("share-link-note").getAttribute("data-en"), "Anyone with the link can view. Don’t share it.");
+  assert.equal(page.el("share-count").textContent, "Watching: 2 of 12");
+  assert.equal(status(), "Couldn’t create");
   page.push({ type: "viewer", on: true, ip: "10.0.0.7", url: "http://10.0.0.7:8766/#k=fake", viewers: 1, note: "" });
-  assert.equal(page.el("share-addr-changed").textContent,
-               "This computer’s address changed from 192.168.1.5 to 10.0.0.7. Phones need to scan the new QR code.");
-  assert.equal(page.el("share-count").textContent, "1 watching (limit 12)");
+  assert.equal(page.el("share-addr-changed").textContent, "Link changed. Phones need to scan the new QR code.");
+  assert.equal(page.el("share-count").textContent, "Watching: 1 of 12");
   page.el("share-rotate").click();
-  assert.equal(page.confirms.pop(), "Changing the link disconnects the phones watching now (1). " +
-                                    "They’ll need to scan the new QR code. Continue?");
+  assert.equal(page.confirms.pop(), "Create a new link?\nThe current link stops working. Phones watching now (1) " +
+                                    "will be disconnected and need to scan the new QR code.");
   assert.deepEqual(leftoverChinese(page), []);
 });
 

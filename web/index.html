@@ -94,8 +94,8 @@
       <!-- 手机同看：直播中在，只负责开关下面的整列面板 #share-panel（不碰同看开关本身）。首页由模块卡片里的「手机同看」
            代替（style.css body.home #share-btn，元素留着；首页的 #share-panel 挪进那张卡片的展开区，见 app.js placeMovables）。
            #share-btn-text 是全称加状态（读屏念），由 app.js updateShareBtn 写；#share-btn-count 是人数 -->
-      <button id="share-btn" class="chip" type="button" title="打开/收起手机同看面板"
-              data-en-title="Show or hide Phone Viewing"
+      <button id="share-btn" class="chip" type="button" title="手机同看"
+              data-en-title="Phone Viewing"
               aria-expanded="false" aria-controls="share-panel">
         <svg class="i" aria-hidden="true"><use href="#i-iphone"/></svg>
         <span class="chip-name" aria-hidden="true" data-en="Phone">手机</span>
@@ -108,8 +108,7 @@
            只在桌面应用窗口里、监听中/连接中才露出（app.js updateFloatBtn，同换主播的显示规则）。
            「Float / 浮窗」只作这颗小格的简称（术语见 `tests/i18n_terms.tsv`：浮窗），全称照旧是「浮窗 / Floating Window」 -->
       <button id="float-btn" class="chip float-btn hidden" type="button" aria-pressed="false"
-              title="在始终置顶的小窗里看最新字幕和弹幕"
-              data-en-title="Show the latest caption and comments in a window that stays on top">
+              title="浮窗" data-en-title="Floating Window">
         <svg class="i" aria-hidden="true"><use href="#i-float"/></svg>
         <span class="chip-name" aria-hidden="true" data-en="Float">浮窗</span>
         <span class="lamp" aria-hidden="true"></span>
@@ -577,15 +576,15 @@
             </div>
           </div>
 
-          <!-- 手机同看：卡片上「开着 · N 人在看」/「关着」（设计 T1）和「只能看」（N25）。展开区：首页时 #share-panel 挪进来，
+          <!-- 手机同看：卡片上「已开启 · N 人观看」/「已关闭」/「无法开启」（设计 T1）和「仅可查看」（N25）。展开区：首页时 #share-panel 挪进来，
                是展开区里的普通一块，不是浮层（Esc、点外面、开别的浮层都不收它；它自己的收起 × 首页不显示，卡片自己收）。
                直播中照旧是状态条手机小格打开的整列面板 -->
           <div id="share-tile-card" class="tile-card">
             <button id="share-tile" class="tile" type="button" aria-expanded="false" aria-controls="share-area">
               <span class="ti" aria-hidden="true"><svg class="i"><use href="#i-iphone"/></svg><svg class="i go"><use href="#i-right"/></svg></span>
               <span id="share-tile-name" class="tn" data-en="Phone Viewing">手机同看</span>
-              <span class="ts"><span id="share-tile-lamp" class="lamp" aria-hidden="true"></span><span id="share-tile-state" class="tile-state" data-en="Off">关着</span></span>
-              <span class="tv"><span class="tile-line" data-en="View only">只能看</span></span>
+              <span class="ts"><span id="share-tile-lamp" class="lamp" aria-hidden="true"></span><span id="share-tile-state" class="tile-state" data-en="Off">已关闭</span></span>
+              <span class="tv"><span class="tile-line" data-en="View only">仅可查看</span></span>
             </button>
             <div id="share-area" class="tile-area hidden" role="region" aria-labelledby="share-tile-name"></div>
           </div>
@@ -977,21 +976,17 @@
          这里是直播中的位置（整列面板）；首页时整个 #share-panel 挪进模块卡片「手机同看」的展开区（#share-area），
          那时去掉 .sheet / .popover / role="dialog"、不带 .hidden，是展开区里的普通一块（app.js placeMovables）。
          文案表见 spec §11——状态 1/2/3/6/7 由这里的结构化字段拼出来，
-         状态 4/5/8（没读到地址 / 端口被占 / 二维码生成失败）是后端已经拼好
-         的整段话（server.viewer.note），前端原样显示，不再二次改写。待机和直播中都能打开 -->
+         状态 4/5/8（没读到地址 / 端口被占 / 二维码生成失败）的短状态和详情由后端给
+         （server.viewer.note / note_detail），前端原样显示，不再二次改写。待机和直播中都能打开。
+         标题行：灯 名称 …… 状态 [详情] ×；在首页时灯、名称、状态由卡片写，这里只留给读屏（style.css #share-area） -->
     <div id="share-panel" class="share-panel sheet popover hidden" role="dialog" tabindex="-1" aria-label="手机同看" data-en-aria-label="Phone Viewing">
       <div id="share-card" class="share-card">
         <div class="share-head">
-          <span class="share-title" data-en="Phone Viewing">
-            <svg class="i" aria-hidden="true"><use href="#i-iphone"/></svg>手机同看
-            <!-- 三段连不上时的排查说明收进 ⓘ，跟首页输入框旁那颗同一种交互（designer.md #11） -->
-            <button id="share-help-btn" class="help-btn" type="button" aria-expanded="false"
-                    aria-controls="share-help" title="手机连不上时" data-en-title="If a phone can’t connect">
-              <svg class="i" aria-hidden="true"><use href="#i-info"/></svg>
-            </button>
-          </span>
+          <span class="share-title"><span id="share-lamp" class="lamp" aria-hidden="true"></span><span data-en="Phone Viewing">手机同看</span></span>
           <div class="share-head-right">
-            <span id="share-state" class="share-state off" data-en="Off">关着</span>
+            <span id="share-state" class="share-state off" role="status" data-en="Off">已关闭</span>
+            <button id="share-help-btn" class="btn small dtl-btn dtl-word" type="button" aria-expanded="false" aria-controls="share-help"
+                    aria-label="详情：手机同看" data-en-aria-label="Details: Phone Viewing" data-en="Details">详情</button>
             <!-- 只收起面板，不碰同看开关——跟下面「停止同看」（真的断开在看的手机）
                  是两件事，照换主播面板 #switch-close 的外观和语义（app.js） -->
             <button id="share-collapse" class="popover-close" type="button" title="收起面板" aria-label="收起面板"
@@ -1002,13 +997,18 @@
         </div>
         <!-- 手机同看开着时一直在（app.js updateShareNote 写字、显隐）；关着时隐藏。不是条子，用面板里的说明文字样式 -->
         <p id="share-live-note" class="share-desc share-live-note hidden" role="status"></p>
-        <p id="share-desc" class="share-desc"
-           data-en="When this is on, phones on the same Wi-Fi can scan to view captions and alerts. They can only view, not control the app.">
-          打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，只能看，不能操作本程序。
-        </p>
-        <!-- 第一次打开时系统可能弹的确认框：开之前就说（开着以后不再说，app.js renderShare 只在关着时露出） -->
-        <p id="share-first-note" class="share-desc"
-           data-en="The first time you turn this on, macOS may ask to allow incoming network connections, or Windows Firewall may ask for access. Choose Allow.">第一次打开时，系统可能弹出是否允许接受网络连接的确认框（macOS）或防火墙提示（Windows），请选允许。</p>
+        <p id="share-desc" class="share-desc" data-en="View only for phones on the same Wi-Fi">手机仅可查看，需连接同一 Wi-Fi</p>
+        <!-- 状况行：只有开着却没读到地址、或二维码没画出来时才有（app.js paintShareStatus）。没开成的写在标题行和卡片上，不用这一行 -->
+        <div id="share-status" class="ln hidden">
+          <div class="ln-head">
+            <span class="lamp warn" aria-hidden="true"></span>
+            <span class="ln-name" data-en="QR code">二维码</span>
+            <span id="share-status-value" class="ln-value"></span>
+            <button id="share-status-more" class="btn small dtl-btn dtl-word hidden" type="button" aria-expanded="false" aria-controls="share-status-detail"
+                    aria-label="详情：二维码" data-en-aria-label="Details: QR code" data-en="Details">详情</button>
+          </div>
+          <div id="share-status-detail" class="dtl-body hidden"></div>
+        </div>
         <button id="share-toggle" class="btn primary" type="button" data-en="Start Sharing">开始同看</button>
 
         <div id="share-body" class="share-body hidden">
@@ -1016,9 +1016,11 @@
             <canvas id="share-qr" class="share-qr" width="0" height="0"></canvas>
             <div class="share-right">
               <div id="share-url" class="share-url" tabindex="0" translate="no"></div>
+              <!-- 链接等于密码：有链接就一直在，不收进详情 -->
+              <p id="share-link-note" class="share-desc hidden" data-en="Anyone with the link can view. Don’t share it.">持有链接即可查看，请勿转发</p>
               <div class="share-actions">
                 <button id="share-copy" class="btn small" type="button" data-en="Copy Link">复制链接</button>
-                <button id="share-rotate" class="btn small" type="button" data-en="New Link">换一个链接</button>
+                <button id="share-rotate" class="btn small" type="button" data-en="New Link">更换链接</button>
                 <!-- 断开全部在看的手机，跟上面只收起面板的 × 不是同一件事，
                      红字标出来避免和「关闭=收起」混淆（pm.md #3） -->
                 <button id="share-close" class="btn small danger" type="button" data-en="Stop Sharing">停止同看</button>
@@ -1027,23 +1029,23 @@
             </div>
           </div>
           <p id="share-addr-changed" class="share-addr-changed hidden"></p>
-          <p id="share-note" class="share-note hidden"></p>
-          <ul id="share-ip-list" class="share-ip-list hidden" translate="no"></ul>
+          <ul id="share-ip-list" class="share-ip-list hidden" translate="no" aria-label="网络地址" data-en-aria-label="Network address"></ul>
         </div>
-        <div id="share-help" class="share-help-box hidden">
-          <p class="share-help"
-             data-en="The phone needs to be on the same Wi-Fi as this computer. If it can’t connect, ask the network administrator whether this Wi-Fi allows devices to connect to each other.">
-            手机要和这台电脑连同一个 Wi-Fi。连不上时，可以问网络管理员这个 Wi-Fi 是否允许设备互相访问。
-          </p>
-          <p class="share-help"
-             data-en="If the link gets stuck or shows a warning in WeChat, tap the menu in the top-right corner to open it in a browser, or scan with the phone’s camera instead.">
-            在微信里打开卡住或提示风险时，点右上角用浏览器打开，或改用手机相机扫码。
-          </p>
-          <p class="share-help"
-             data-en="If the page won’t open on the phone, all the app can tell is that no connection came in. Try these in order: make sure the phone is on the same Wi-Fi, type in another address from the list, then open the same link in a browser on this computer to check that the service is running.">
-            手机打不开时，程序这边只知道没有连接进来。可以依次试：确认手机连的是同一个 Wi-Fi；
-            用列表里另一个地址手工输入；在本机浏览器打开同一个链接，确认服务本身在跑。
-          </p>
+        <!-- 详情层：没开成的原因（平时没有）在最上面，其余的字固定 -->
+        <div id="share-help" class="dtl-body hidden">
+          <div id="share-fail-detail" class="hidden"></div>
+          <p data-en="Phones can view captions, comments and alerts, and ask to retranslate a caption. They can’t start, stop or change settings.">手机扫码后可查看字幕、弹幕和报警，并可请求重译单条字幕。不可开始、停止或更改设置。</p>
+          <p data-en="Phones can retranslate a caption with a stronger model. It takes a few seconds.">手机端可重译单条字幕，使用更强的模型，需数秒。</p>
+          <p data-en="With the Claude engine, the caption is sent to Anthropic and billed by usage.">翻译引擎为 Claude 时，原文将发送至 Anthropic，按用量计费。</p>
+          <p data-en="While sharing is on, people on the same Wi-Fi may be able to see captions, comments and alerts.">开启期间，同一 Wi-Fi 内的人可能看到字幕、弹幕和报警。</p>
+          <p data-en="This link contains an access key. Treat it like a password. Anyone who has it can see captions, comments and alerts.">链接中包含访问密钥，应当作密码保管。持有链接的人都能看到字幕、弹幕和报警。</p>
+          <p data-en="The first time you turn this on, your computer may ask to allow network connections. Choose Allow.">首次开启时，系统可能询问是否允许网络连接，选择「允许」。</p>
+          <p data-en="If the page doesn’t open on the phone:">手机无法打开时：</p>
+          <p data-en="1. Check that the phone is on the same Wi-Fi as this computer.">1. 确认手机与这台电脑连接同一个 Wi-Fi。</p>
+          <p data-en="2. Check that your computer allows LiveCueDesk to accept network connections.">2. 确认系统已允许 LiveCueDesk 接受网络连接。</p>
+          <p data-en="3. If several network addresses are listed, choose another one and scan again.">3. 有多个网络地址时，选择另一个地址后重新扫码。</p>
+          <p data-en="4. In WeChat, open the link in a browser from the top-right menu, or scan with the phone’s camera.">4. 微信中无法打开时，点右上角用浏览器打开，或用手机相机扫码。</p>
+          <p data-en="5. If it still doesn’t open, ask the network administrator whether this Wi-Fi allows devices to connect to each other.">5. 仍无法打开时，向网络管理员确认此 Wi-Fi 是否允许设备互相访问。</p>
         </div>
       </div>
     </div>

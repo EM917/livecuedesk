@@ -330,7 +330,7 @@ class ViewerShareMixin:
         token = viewer_mod.sanitize_token(saved.get("viewer_token"))
         if token is None:
             # 手改坏了或首次打开：重新生成并存回。关闭同看**不**清 token——
-            # 贴在墙上的二维码还要能用，只有「换一个链接」才换
+            # 贴在墙上的二维码还要能用，只有「更换链接」才换
             token = viewer_mod.new_token()
             self._save_setting("viewer_token", token)
         ports = viewer_mod.pick_ports(getattr(self.server, "port", 8765),
@@ -346,8 +346,10 @@ class ViewerShareMixin:
             self._viewer_audit("viewer_share", state="off",
                                port=ports[0] if ports else None, viewers=0,
                                reason="port_busy")
-            await self._publish_viewer(error=bimap(lambda s: strip_query(s, 200), of(exc)),
-                                       ports=ports)
+            # 程序自己说的「没有可用的观众端口」不是系统原话：传空，界面上不写「系统返回」那一行
+            said = "" if isinstance(exc, viewer_mod.NoViewerPort) else \
+                bimap(lambda s: strip_query(s, 200), of(exc))
+            await self._publish_viewer(error=said, ports=ports)
             return
         self.server.viewer = hub
         self._viewer_pinned_ip = None
@@ -376,7 +378,7 @@ class ViewerShareMixin:
             await self._publish_viewer()
 
     async def _rotate_viewer_token(self):
-        """「换一个链接」：换 token，在看的手机全部断开（要重新扫码）。"""
+        """「更换链接」：换 token，在看的手机全部断开（要重新扫码）。"""
         from . import viewer as viewer_mod
 
         async with self._viewer_lock():

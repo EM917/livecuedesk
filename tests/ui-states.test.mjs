@@ -4,7 +4,7 @@
 //   U7 首次下载识别模型：status 带结构化的 progress（kind 为 model_download）时，中间卡片写下载进度；
 //      顶部横幅照旧是服务端那整句。没有 progress 的连接中（detail 再长）卡片照旧写「正在连接 @…」，
 //      不把横幅那句搬进来；
-//   U8 直播中这一场还没出过字幕：中间卡片写「等待第一句字幕…」，第一句一到就收起（直播中清空过字幕、
+//   U8 直播中这一场还没出过字幕：中间卡片写「等待字幕」，第一句一到就收起（直播中清空过字幕、
 //      再开下一场也一样）；
 //      第二场起弹幕栏只数这一场的弹幕，上一场的弹幕和分隔线不算，空态那句照样出来；
 //      页面重连时 hello 的 status 先到、回放字幕后到，「正在连接」挪回末尾、改成一行并跟到底部；
@@ -23,7 +23,7 @@ const TEXT = {
   en: {
     connecting: "Connecting to @luna_demo…",
     download: (p) => "Downloading speech model… " + p + "%",
-    waiting: "Waiting for the first caption…",
+    waiting: "Waiting for captions…",
     cmtConnected: "Connected. Waiting for comments…",
     cmtDisconnected: "Disconnected. Reconnecting…",
     badInput: /^This isn’t a live link or username\. .*Display names won’t work\.$/,
@@ -32,7 +32,7 @@ const TEXT = {
   zh: {
     connecting: "正在连接 @luna_demo…",
     download: (p) => "正在下载识别模型… " + p + "%",
-    waiting: "等待第一句字幕…",
+    waiting: "等待字幕",
     cmtConnected: "已连接，等待观众发评论…",
     cmtDisconnected: "评论流断开，重连中…",
     badInput: /^认不出这个输入：请粘贴直播间链接，或输入主播的英文用户名.*中文昵称不行）。$/,
@@ -122,7 +122,7 @@ for (const lang of ["en", "zh"]) {
 
   // ---- U8：直播中的第一句之前 ------------------------------------------------------------------------
 
-  test(lang + "：U8 直播中、这一场还没出字幕：中间卡片写「等待第一句字幕…」，第一句一到就收起", () => {
+  test(lang + "：U8 直播中、这一场还没出字幕：中间卡片写「等待字幕」，第一句一到就收起", () => {
     const page = runDesktop(lang);
     hello(page, { state: "connecting", detail: RESOLVING[lang] });
     status(page, "live");
@@ -184,7 +184,7 @@ for (const lang of ["en", "zh"]) {
   // 「这一场出没出过字幕」要在返回之前归零，不然新一场沿用上一场的「出过」，中间什么都不写
   for (const viaIdle of [false, true]) {
     test(lang + "：U8 直播中清空字幕后开下一场（" + (viaIdle ? "停止再开" : "直接换主播") +
-         "）：中间卡片写「等待第一句字幕…」", () => {
+         "）：中间卡片写「等待字幕」", () => {
       const page = runDesktop(lang);
       hello(page, { state: "live", detail: "" });
       caption(page, 1);

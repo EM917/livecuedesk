@@ -177,13 +177,13 @@ UI_NAMES = {
     "开始同看": "Start Sharing",
     "停止同看": "Stop Sharing",
     "复制链接": "Copy Link",
-    "换一个链接": "New Link",
+    "更换链接": "New Link",
     "清空字幕": "Clear",
     # 弹幕栏那颗 2026-10-23 起英文是 Clear Comments（专家审查 V3），和顶栏的 Clear 分开；句子里引用它要写全
     "清空弹幕": "Clear Comments",
     "清除记录": "Clear History",
     "清空报警": "Clear Alerts",
-    "清除已看过的报警": "Clear Seen",
+    "隐藏当前": "Hide Current",
     "回到最新": "Jump to Latest",
     "删除所选": "Delete Selected",
     "保存": "Save",
@@ -256,6 +256,7 @@ EN_WORD_EXCEPTIONS = {}
 # ---- G3：同一句中文只许有一种英文 -------------------------------------------------------
 # 中文臂 → 理由。同一句中文在不同位置确实该译成不同英文时才登记。
 SAME_ZH_DIFFERENT_EN = {
+    "已关闭": "状态词读作 Off；自检「观众弹幕留意」那一行的整句读作 Turned off（审计和终端记的是它，不跟着界面换）",
     "关闭": "状态读作 Off（设置行摘要、同看开关），窗口按钮读作 Close（关窗确认框）",
     "浮窗": "全称读作 Floating Window；状态条上那颗小格的简称读作 Float（只此一处，tests/float-button.test.mjs 钉着）。"
             "中文的简称和全称本来就是同一个词",

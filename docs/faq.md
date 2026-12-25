@@ -401,8 +401,8 @@ so one phone tapping repeatedly can't queue up work or slow down the
 operator's computer. All phones together also share a limit of 20 a minute (up
 to 5 in a burst) that reconnecting doesn't reset; taps beyond it do nothing.
 While speech recognition is falling behind, retranslations asked for from a
-phone aren't run, and the phone's button shows **Couldn't Retranslate · Try
-Again**. Each alert has a ✕ to hide it, plus a **Clear Seen**
+phone aren't run, and the phone's button shows **Couldn't retranslate ·
+Retry**. Each alert has a ✕ to hide it, plus a **Hide Current**
 button to hide everything currently shown — both act only on that one phone:
 the operator's alert panel and the audit log are unaffected, and nothing is
 sent to the server.
@@ -414,7 +414,7 @@ and stays above other apps. On macOS it also
 stays on top when another app (a browser, say) is full screen, and clicking it
 does not bring LiveCueDesk to the front, except for its **Show Main Window** button. It shows the
 latest caption large, with the original under it and, above it, the same status
-labels as the main window ("About N sec ago" once the line is more than 15 seconds
+labels as the main window ("N sec ago" once the line is more than 15 seconds
 old, "Connecting…" while it reconnects), and the most recent comments with their
 translations (up to five; make the window taller to see all five). Comments
 that Comment Review marks red or amber keep their marks there. It only displays:

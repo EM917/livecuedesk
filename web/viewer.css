@@ -208,7 +208,7 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
   overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 4px -16px 0; padding: 12px 16px;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent);
           mask-image: linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 12px), transparent); }
-/* 报警全清掉（点「清除已看过」、换了一场）以后列表是空的，不留那 24px 内边距。删卡片用 removeChild、清空用 innerHTML = ""，
+/* 报警全清掉（点「隐藏当前」、换了一场）以后列表是空的，不留那 24px 内边距。删卡片用 removeChild、清空用 innerHTML = ""，
    不留空白字，:empty 配得上 */
 .alert-list:empty { padding: 0; }
 .alert-item { padding: 8px 0 10px; border-top: 1px solid var(--hairline); }
@@ -253,16 +253,10 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 .end-frame { margin: 12px 0 8px; }
 
 /* ---------- 字幕：译文在上、大一号、正文色（不用蓝）；原文在下、次要字色 ---------- */
-/* 列表的抬头一行，下面一道细线：翻出视野一半的字幕在线下被裁，不压在字上 */
-.retranslate-hint { flex: none; font-size: var(--fs-label); color: var(--text-2); line-height: 1.4; padding: 10px 0 8px; margin: 0 16px; border-bottom: 1px solid var(--hairline); }
-/* 连接中、被拒、满员时（取景框亮着）抬头不画：那时没有能重译的字幕 */
-.frame:not(.hidden) + .retranslate-hint { display: none; }
-/* 列表里还没有字幕时也不画。不认 :has 的旧手机照旧一直显示 */
-.retranslate-hint:has(+ .caption-section > .caption-list:empty) { display: none; }
 /* flex: 1 1 0 + height: 0 + min-height: 160px：字幕区对 .main 的最小高度只贡献 160px。以前 flex: 1 1 auto，字幕区（overflow:auto）
    整段内容的高度被算进 .main 的 min-height:auto，.main 和 body 一起被撑到几千像素，字幕区不再是滚动容器、整页在滚，
    viewer.js 给它设的 scrollTop 没处可滚，直播中不会自动跟到最新一句（离屏验 WKWebView 390×844 量到：字幕区高 5950 = 内容高 5950） */
-/* 顶上 24px 静态渐隐（补改三.1，同主窗口的历史）：往上滚走的那一条不被抬头下面那道线横着切开；padding-top 24px，滚到最顶时
+/* 顶上 24px 静态渐隐（补改三.1，同主窗口的历史）：往上滚走的那一条不被上边沿横着切开；padding-top 24px，滚到最顶时
    第一条不落在渐隐里。-webkit- 前缀带上（Safari 15.4 要）。只是遮罩，不改滚动的任何数 */
 .caption-section { flex: 1 1 0; height: 0; min-height: 160px; overflow-y: auto; padding: 24px 16px 8px; -webkit-overflow-scrolling: touch; background: var(--bg);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 6px, #000 24px); mask-image: linear-gradient(to bottom, transparent 0, transparent 6px, #000 24px); }
@@ -275,7 +269,7 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 .cap-meta { grid-column: 1; grid-row: 1; align-self: center; text-transform: uppercase; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: var(--fs-label); color: var(--text-2); min-height: var(--h-chip); display: flex; align-items: center; }
 .cap-trans { grid-column: 1 / -1; grid-row: 2; font-size: var(--fs-lead); line-height: 1.35; word-break: break-word; min-height: 1.35em; }
 .cap-orig { grid-column: 1 / -1; grid-row: 3; font-size: var(--fs-ui); color: var(--text-2); margin-top: 2px; line-height: 1.4; word-break: break-word; }
-/* 还在等的「翻译中…」、跳过的、失败的：都不是译文，用次要字色、不斜体；失败那一句另带一颗红灯 */
+/* 还在等的「翻译中」、跳过的、失败的：都不是译文，用次要字色、不斜体；失败那一句另带一颗红灯 */
 .cap-trans.pending, .cap-trans.skipped { color: var(--text-2); }
 .cap-trans.failed { display: grid; grid-template-columns: var(--lamp-dense) minmax(0, 1fr); column-gap: 8px; font-size: var(--fs-ui); font-weight: 600; color: var(--critical); }
 .cap-trans.failed::before { content: ""; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%; background: var(--critical); margin-top: calc((1.4em - var(--lamp-dense)) / 2); }
@@ -347,7 +341,7 @@ html[data-i18n="on"]:not(.i18n-done) body { visibility: hidden; animation: i18n-
 .cmt-zh.pending { color: var(--text-2); }
 .cmt-orig { font-size: var(--fs-2); color: var(--text-2); word-break: break-word; }
 
-/* ---------- 底栏：sticky 贴底，--surface 底。只看模式、语言、提示音，下面一行提示音说明 ---------- */
+/* ---------- 底栏：sticky 贴底，--surface 底。「仅查看」、语言、提示音，下面一行提示音说明 ---------- */
 .bottom-bar {
   position: sticky; bottom: 0; z-index: 5; flex: none;
   padding: 8px 16px calc(env(safe-area-inset-bottom) + 6px);

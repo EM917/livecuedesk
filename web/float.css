@@ -52,7 +52,7 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 /* ---- 取景框的角：三个角（上边留给状态），画在 #f-caption 外面一层（#f-root 里的 #f-frame，pointer-events 不收），
    位置和高度由 float.js 的 floatPaintFrame 按当前露着的那一块写（top / height）。角离窗口边 4px，
    不压字幕的字（字幕左右内边距 14px、底内边距 8px）。平常中性（--f-dim），字幕健康时绿（.healthy），
-   连接中或「约 N 秒前」时 float.js 不加 .healthy，回到中性 ---- */
+   连接中或「N 秒前」时 float.js 不加 .healthy，回到中性 ---- */
 .f-frame { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; }
 .f-tick { position: absolute; width: 18px; height: 18px; border: 0 solid var(--f-dim); }
 .f-tick.tl { top: 4px; left: 4px; border-top-width: 2px; border-left-width: 2px; border-top-left-radius: 6px; }
@@ -74,17 +74,17 @@ html[lang="en"]:not(.i18n-done) body { visibility: hidden; animation: i18n-revea
 .f-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 6px; }
 .f-big { font-size: var(--f-big); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .f-small { margin-top: 4px; font-size: var(--f-small); line-height: 1.4; color: var(--f-dim); overflow-wrap: anywhere; }
-/* 状态行里的字：时间（等宽、数字不晃）、翻译状态角标、「连接中…」、「约 N 秒前」。都不着底色：
+/* 状态行里的字：时间（等宽、数字不晃）、翻译状态角标、「连接中」、「N 秒前」。都不着底色：
    灯 + 字（灯用伪元素画，字本身写着意思，不只靠颜色）。角标：没译成红灯红字，被积压跳过是空心灯 */
 .f-time { position: absolute; top: 0; left: 28px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; font-size: 11px; line-height: 12px; color: var(--f-dim); }
 .f-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 12px; line-height: 18px; font-weight: 500; color: var(--f-dim); }
 .f-chip::before, .f-conn::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--f-control); }
 .f-chip.fail { color: var(--f-red-ink); font-weight: 600; }
 .f-chip.fail::before { background: var(--f-red); box-shadow: none; }
-/* 「连接中…」：大字幕上那一句是旧的。黄灯 + 黄字 */
+/* 「连接中」：大字幕上那一句是旧的。黄灯 + 黄字 */
 .f-conn { color: var(--f-amber-ink); font-weight: 600; }
 .f-conn::before { background: var(--f-amber); box-shadow: none; }
-/* 「约 N 秒前」：不带底色的小字，用样式挪到最上面时间那一行的右边（元素还在状态行里，读屏照念）。
+/* 「N 秒前」：不带底色的小字，用样式挪到最上面时间那一行的右边（元素还在状态行里，读屏照念）。
    定位基准是 .f-root（.f-caption 自己不是定位元素），所以不会被字幕块的裁切吃掉，也不占状态行的位置；
    所有窗口大小都这样放。数字等宽，每秒跳一次不晃 */
 .f-lag { position: absolute; top: 0; right: 14px; font-size: 11px; line-height: 12px; color: var(--f-dim); font-variant-numeric: tabular-nums; }

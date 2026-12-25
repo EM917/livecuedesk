@@ -73,19 +73,19 @@ function applyStatic(root) {
 // 写在顶栏和取景框的标题，后半句（该怎么办）是取景框的第二行，见下面 CONN_NEXT。两半在同一个 role="status" 的框里，
 // 读屏连着读，意思和原来的整句一样
 var CONN_TEXT = {
-  connecting: L("连接中…", "Connecting…"),
+  connecting: L("连接中", "Connecting…"),
   connected: L("已连接", "Connected"),
-  reconnecting: L("已断开，{n} 秒后重连…", "Reconnecting in {n} sec…"),
+  reconnecting: L("{n} 秒后重新连接", "Reconnecting in {n} sec"),
   denied: L("链接已失效", "Link expired"),
   // 地址栏和这台手机的存储里都没有口令（顺延事项，#148 / D5 的后果）：从主屏幕图标打开读不到 Safari 存的那份、
   // 电脑换了地址或端口、Safari 清掉了网站数据。这时链接并没有失效，墙上的二维码照样能用，以前却和 4401（服务端
   // 不认这把口令）共用「链接已失效」。按第八条只写看到的（这台手机上没有）和能做的（重新扫码），不说为什么没有
-  nokey: L("手机上没有同看钥匙", "No access key"),
-  full: L("同看人数已满（12 人）", "Full (12 max)"),
-  off: L("中控已关闭手机同看", "Operator stopped sharing"),
-  stale: L("{n} 秒没有新消息", "No updates for {n} sec"),
+  nokey: L("无访问密钥", "No access key"),
+  full: L("人数已满（12 人）", "Full (12 max)"),
+  off: L("手机同看已停止", "Phone Viewing stopped"),
+  stale: L("{n} 秒无更新", "No updates for {n} sec"),
   // 断开超过 STALE_RECONNECT_SEC 之后胶囊里的字（V4）：只放这一个短句。胶囊不换行，
-  // 以前把「请找中控确认…」整句塞进来，英文在 390 宽下后半句整段看不到，「状态未知」被挤成 0 宽
+  // 以前把该怎么办那句整句塞进来，英文在 390 宽下后半句整段看不到，「状态未知」被挤成 0 宽
   offline: L("未连接 {n} 秒", "Not connected for {n} sec"),
 };
 
@@ -97,16 +97,16 @@ function statusText(state, n) {
 
 // 被拒的几种的后半句：该怎么办（取景框的第二行，设计 N23、N24）。中控关了同看（off）没有第二行
 var CONN_NEXT = {
-  denied: L("请向中控要新的二维码", "Ask the operator for a new QR code"),
-  nokey: L("请重新扫码", "Scan the QR code again"),
-  full: L("稍后再试", "Try again later"),
+  denied: L("联系中控获取新二维码", "Ask the operator for a new QR code"),
+  nokey: L("重新扫码", "Scan the QR code again"),
+  full: L("稍后重试", "Try again later"),
 };
 function statusNext(state) {
   return CONN_NEXT[state] || "";
 }
 
 // ---- 这一页的取景框和总灯（新界面）：只看连接状态和直播状态，纯显示 ----
-// 取景框只在这几种时候用（设计 v1 的手机页）：连接中、被拒（链接失效、手机上没有钥匙、中控关了同看）、满员，
+// 取景框只在这几种时候用（设计 v1 的手机页）：连接中、被拒（链接失效、手机上没有访问密钥、同看已停止）、满员，
 // 和直播已结束。前五种是顶上那个框（标题 + 该怎么办），直播已结束是接在字幕列表末尾的那个
 var REFUSED_STATES = { denied: true, nokey: true, full: true, off: true };
 function stateFrameText(connState) {
@@ -141,12 +141,11 @@ function commentHeadText(word, n) {
   return n ? L(word + " · 新 " + n + " 条", word + " · " + n + " new") : word;
 }
 
-// 断线拖得够久（A9），光说「N 秒后重连」已经不够：告诉看的人能做什么。这句放在胶囊下面
-// 整宽、能换行的 #stale-line 里（V4）。#stale-line 原来那句「N 秒没有新消息」只在已连接时出现，
+// 断线拖得够久（A9），光说「N 秒后重新连接」已经不够：告诉看的人能做什么。这句放在胶囊下面
+// 整宽、能换行的 #stale-line 里（V4）。#stale-line 原来那句「N 秒无更新」只在已连接时出现，
 // 两句不会同时出现
 var STALE_RECONNECT_SEC = 60;
-var RECONNECT_HELP = L("请找中控确认同看是否还开着，或重新扫码",
-                       "Ask the operator whether sharing is still on, or scan the QR code again.");
+var RECONNECT_HELP = L("重新扫码，或联系中控", "Scan the QR code again, or ask the operator.");
 
 // 重连中时胶囊和 #stale-line 各写什么。offlineSec 是**离断开那一刻**过了多少秒（V7：以前从
 // 上次连上算起，连着 30 分钟后掉线，掉线那一刻就显示「已经 1800 秒没连上」）；这台手机还没
@@ -166,7 +165,7 @@ function reconnectTexts(offlineSec, retrySec) {
 // 光写「已结束」会和 pipeline 里房间状态 4 的 L("已结束", "ended") 撞车。
 var STREAM_TEXT = {
   idle: L("未开始", "Not started"),
-  connecting: L("连接中", "Connecting"),
+  connecting: L("直播连接中", "Stream connecting…"),   // 和旁边连接状态的「连接中」分开：说的是直播，不是这台手机
   live: L("直播中", "Live"),
   ended: L("直播已结束", "Stream ended"),
   error: L("已停止", "Stopped"),
@@ -194,7 +193,7 @@ function backoffDelay(n, rand) {
 }
 
 // ---- 静默断开（专家审查 F8）----
-// 网络在中间静默断掉时浏览器拿不到 onclose，以前只会一直显示「N 秒没有新消息」，不会自己重连。
+// 网络在中间静默断掉时浏览器拿不到 onclose，以前只会一直显示「N 秒无更新」，不会自己重连。
 // 服务端安静满 20 秒就发一条 viewer_ping（app/viewer.py VIEWER_PING_SEC），所以连得好好的手机
 // 不会超过 20 来秒什么都收不到；已连接状态下 VIEWER_SILENT_SEC 秒一条都没收到（ping 也算），就当这条
 // 连接已经断了，主动断开、走正常的重连。50 秒 = 两次 ping 再留 10 秒余量
@@ -209,7 +208,7 @@ function silentTooLong(connState, lastFrameAt, now) {
 // 但手机上也看不到报警——不能让手机这边毫无提示，否则同看的人会误以为
 // 「这场很干净」。关闭时给一行常驻灰字；打开时不显示（返回空串，调用方据此隐藏）。
 function alertModeText(on) {
-  return on ? "" : L("这场没开违禁词报警", "Banned-term alerts are off for this session.");
+  return on ? "" : L("违禁词报警　已关闭", "Banned-Term Alerts: Off");
 }
 
 // 让「回放的 alert」与「随后实时同 id 的 alert」只渲染一份：只按 alert_id 取键，
@@ -285,7 +284,7 @@ function pickToken(hash, storage, key) {
 }
 
 // 被拒（4401：服务端不认这把口令）时清掉存着的口令：这一次说「链接已失效」，下次打开存储里没有了，
-// 说「手机上没有同看钥匙，请重新扫码」（nokey），不再拿同一把口令去连。存储抛错不影响调用方
+// 说「无访问密钥」「重新扫码」（nokey），不再拿同一把口令去连。存储抛错不影响调用方
 function forgetToken(storage, key) {
   try { storage.removeItem(key); } catch (e) { /* 存储用不了：本来也没存进去 */ }
 }
@@ -301,9 +300,9 @@ function retranslateLabel(state, strong) {
       ? { hidden: true, text: L("已重译", "Retranslated"), disabled: true }
       : { hidden: false, text: L("重译", "Retranslate"), disabled: false };
   }
-  if (state === "pending") return { hidden: false, text: L("重译中…", "Retranslating…"), disabled: true };
+  if (state === "pending") return { hidden: false, text: L("重译中", "Retranslating…"), disabled: true };
   if (state === "ok") return { hidden: false, text: L("已重译", "Retranslated"), disabled: true };
-  if (state === "failed") return { hidden: false, text: L("重译失败，可再试", "Couldn’t Retranslate · Try Again"),
+  if (state === "failed") return { hidden: false, text: L("重译失败 · 重试", "Couldn’t retranslate · Retry"),
                                    disabled: false };
   return { hidden: false, text: L("重译", "Retranslate"), disabled: !!strong };   // 未知取值，兜底成可点
 }
@@ -421,11 +420,11 @@ function shouldRenderSessionDivider(hasExistingItems) {
   return !!hasExistingItems;
 }
 
-// 手机端文案固定「── 新的一场 ──」，不带主播名、不带时间：主播名是内部归属
+// 手机端文案固定「── 新场次 ──」，不带主播名、不带时间：主播名是内部归属
 // 信息，viewer.py 的 ALLOW 白名单本就不下发（见 session_break 只放行 ts），
 // 这里即使收到带 streamer 的 msg 也不采用，双重保险。
 function sessionDividerText() {
-  return L("── 新的一场 ──", "── New session ──");
+  return L("── 新场次 ──", "── New session ──");
 }
 
 // ============ 二、浏览器专用：DOM + WebSocket ============
@@ -460,7 +459,7 @@ if (typeof document !== "undefined") {
     //   英文界面的检查（G10）也跳过它们。
     // - 正文：字幕原文和译文、弹幕正文和译文、报警原话和译文，不标 translate——用浏览器翻译看
     //   这一页的人读的就是这些。只加 class "i18n-data"，英文界面的检查按它豁免，不算漏翻。同一个
-    //   节点有时放正文、有时放「翻译中…」这类界面提示的，class 跟着当下的内容加上或去掉
+    //   节点有时放正文、有时放「翻译中」这类界面提示的，class 跟着当下的内容加上或去掉
     function markName(el) {
       el.setAttribute("translate", "no");
     }
@@ -796,7 +795,7 @@ if (typeof document !== "undefined") {
     // 掉线那一刻就显示「已经 1800 秒没连上」，还叫看的人去找中控。还没连上过的手机这里是 null，
     // 一直显示普通的「N 秒后重连」，和以前一样
     var disconnectedAt = null;
-    var lastMessageAt = null;     // 上一次收到消息的时间（ms，viewer_ping 不算），驱动 45 秒的「N 秒没有新消息」
+    var lastMessageAt = null;     // 上一次收到消息的时间（ms，viewer_ping 不算），驱动 45 秒的「N 秒无更新」
     // 上一次收到任何一帧的时间（ms，viewer_ping 也算）：已连接时超过 VIEWER_SILENT_SEC 没变就主动断开重连（F8）。
     // 两个时间分开记：#stale-line 照旧说的是「没有新内容」（安静的直播间里照样显示），断不断开只看连接本身
     var lastFrameAt = null;
@@ -817,7 +816,7 @@ if (typeof document !== "undefined") {
 
     var pendingRetrySec = 0;   // 下一次重连前的倒计时秒数，供 statusText 的 {n} 用
 
-    // 胶囊下面那一行（整宽、能换行）：已连接时是「N 秒没有新消息」，断开拖久了是「请找中控确认…」
+    // 胶囊下面那一行（整宽、能换行）：已连接时是「N 秒无更新」，断开拖久了是「重新扫码，或联系中控」
     // （V4，原来塞在胶囊里），其余时候隐藏。两句的条件互斥：一个要已连接，一个要重连中
     function renderStaleLine() {
       if (!staleLine) return;
@@ -829,7 +828,7 @@ if (typeof document !== "undefined") {
       }
       staleLine.textContent = text;
       staleLine.classList.toggle("hidden", !text);
-      // 灯：断开太久那句要人处理（黄）；已连接时的「N 秒没有新消息」只是说明（空心）
+      // 灯：断开太久那句要人处理（黄）；已连接时的「N 秒无更新」只是说明（空心）
       staleLine.classList.toggle("warn", connState === "reconnecting");
     }
 
@@ -1158,8 +1157,8 @@ if (typeof document !== "undefined") {
 
     // ---- 识别健康度：白名单只留 level，文案按 level 查表自己生成 ----
     var HEALTH_TEXT = {
-      lagging: L("识别开始落后，报警会有延迟", "Recognition is falling behind. Alerts will be delayed."),
-      degraded: L("识别出问题了，字幕和报警可能会漏", "Speech recognition is having trouble. Captions and alerts may be missed."),
+      lagging: L("识别延迟，报警延后", "Speech recognition is behind. Alerts are delayed."),
+      degraded: L("识别异常，字幕和报警可能缺失", "Speech recognition trouble. Captions and alerts may be missing."),
     };
     // 这一场已经结束的几种状态（同 app/server.py 的 SESSION_OVER_STATES）：落后提示只说正在进行的那一场。
     // 停止、下播、出错之后晚到的一条（比如下播之后、统计循环被取消之前的那一跳）不揭开，同桌面的 renderHealth
@@ -1226,7 +1225,7 @@ if (typeof document !== "undefined") {
       var dismissBtn = document.createElement("button");
       dismissBtn.type = "button";
       dismissBtn.className = "alert-dismiss";
-      dismissBtn.setAttribute("aria-label", L("取消这条报警（只在本机隐藏）", "Dismiss this alert (this phone only)"));
+      dismissBtn.setAttribute("aria-label", L("隐藏此报警（仅此手机）", "Hide this alert (this phone only)"));
       dismissBtn.innerHTML = ICON_XMARK;
       dismissBtn.addEventListener("click", function () { dismissAlert(msg.alert_id); });
       head.appendChild(dismissBtn);
@@ -1238,7 +1237,7 @@ if (typeof document !== "undefined") {
       markBody(zh, !!msg.context_zh);
       // 报警原话译到的是本场的目标语言（pipeline 里 self.target），不一定是中文，
       // 所以只说「译文」。class 名 alert-zh、字段名 context_zh 是历史叫法，不是界面文字
-      zh.textContent = msg.context_zh || L("译文正在补…", "Translating…");
+      zh.textContent = msg.context_zh || L("翻译中", "Translating…");
       item.appendChild(zh);
 
       var ctx = document.createElement("div");
@@ -1270,18 +1269,13 @@ if (typeof document !== "undefined") {
         entry.zhEl.classList.remove("pending", "failed");
       } else if (entry.msg.failed) {
         markBody(entry.zhEl, false);
-        // 与桌面 app.js 报警、本页字幕失败同一句：目标语言不一定是中文，只说「译文」。
-        // 英文没有原因时整句不带括号
-        // 新界面译文在上、原话在下：「下面 / below」（设计 C1、C2，同主窗口）
-        entry.zhEl.textContent = L("译文失败（" + (pick(entry.msg, "why") || "未知原因") + "）——请看下面的原话",
-                                   pick(entry.msg, "why")
-                                     ? "Couldn’t translate (" + pick(entry.msg, "why") + "). See the original below."
-                                     : "Couldn’t translate. See the original below.");
+        // 与本页字幕失败同一句。原因不写：手机页没有详情层，电脑上有；原话就在正下方
+        entry.zhEl.textContent = L("翻译失败", "Translation failed");
         entry.zhEl.classList.remove("pending");
         entry.zhEl.classList.add("failed");
       }
     }
-    // 摘掉一张已经在列表里的报警卡片：本地取消（取消按钮）和「清除已看过」共用。
+    // 摘掉一张已经在列表里的报警卡片：本地取消（× 按钮）和「隐藏当前」共用。
     // 只改 DOM 和这台手机自己的 alertsById，不发服务端、不碰审计。
     function removeAlertCard(key) {
       var entry = alertsById[key];
@@ -1300,12 +1294,12 @@ if (typeof document !== "undefined") {
       alertBadge.classList.toggle("warn", tone === "warn");
       alertBadge.classList.toggle("fail", tone === "fail");
     }
-    // 取消按钮：只取消这一条。只在这台手机上隐藏，桌面报警面板和审计日志都不受影响。
+    // × 按钮：只隐藏这一条。只在这台手机上隐藏，桌面报警面板和审计日志都不受影响。
     function dismissAlert(alertId) {
       dismissedAlerts.add(alertId);
       removeAlertCard(alertKey({ alert_id: alertId }));
     }
-    // 「清除已看过的报警」：把这台手机眼下还显示着的报警一次性全部取消。
+    // 「隐藏当前」：把这台手机眼下还显示着的报警一次性全部取消。
     function clearSeenAlerts() {
       var ids = Object.keys(alertsById).map(function (key) { return alertsById[key].msg.alert_id; });
       dismissedAlerts.addMany(ids);
@@ -1379,14 +1373,11 @@ if (typeof document !== "undefined") {
     }
     function applyCaptionState(msg, transEl) {
       transEl.classList.remove("pending", "failed", "skipped");
-      markBody(transEl, !!msg.translated);   // 译文是正文；失败说明、「翻译中…」是界面提示
+      markBody(transEl, !!msg.translated);   // 译文是正文；失败说明、「翻译中」是界面提示
       if (msg.translated) {
         transEl.textContent = msg.translated;
       } else if (msg.failed) {
-        transEl.textContent = L("译文失败（" + (pick(msg, "why") || "未知原因") + "）——请看下面的原话",
-                                pick(msg, "why")
-                                  ? "Couldn’t translate (" + pick(msg, "why") + "). See the original below."
-                                  : "Couldn’t translate. See the original below.");
+        transEl.textContent = L("翻译失败", "Translation failed");
         transEl.classList.add("failed");
       } else if (msg.translate_state === "failed" || msg.translate_state === "dropped") {
         // F4：服务端说「这条不会有译文了」用的是 translate_state（pipeline 的 _publish_translation
@@ -1396,14 +1387,14 @@ if (typeof document !== "undefined") {
         // 细分不在手机白名单里，只能写笼统的「翻译失败」；原文和「重译」按钮还在，可以自己重试。
         // 颜色也照桌面角标（captionStateChip 的 fail）：只有 failed 是提醒色（.failed）；dropped 是程序为了跟上
         // 直播主动跳过的，桌面画成普通的灰角标、不标红，手机以前却和 failed 一样用提醒色，同一件事两边说法不同。
-        // 现在 dropped 用 .skipped（次要文字的颜色，不斜体：斜体留给还在等的「翻译中…」）
+        // 现在 dropped 用 .skipped（次要文字的颜色，不斜体：斜体留给还在等的「翻译中」）
         var failedNow = msg.translate_state === "failed";
         transEl.textContent = failedNow
           ? L("翻译失败", "Translation failed")
-          : L("翻译已跳过（积压）", "Skipped (backlog)");
+          : L("翻译已跳过", "Translation skipped");
         transEl.classList.add(failedNow ? "failed" : "skipped");
       } else if (msg.translate_state === "pending") {
-        transEl.textContent = L("翻译中…", "Translating…");
+        transEl.textContent = L("翻译中", "Translating…");
         transEl.classList.add("pending");
       } else {
         transEl.textContent = "";
@@ -1421,7 +1412,7 @@ if (typeof document !== "undefined") {
 
     // 换主播（或程序重启后的每一场）广播的场次分隔：白名单只给这条消息放行
     // ts（见 app/viewer.py 的 ALLOW），主播名不下发手机（内部归属信息），
-    // 分隔条文案固定写「新的一场」，不像桌面页那样带 @主播名。
+    // 分隔条文案固定写「新场次」，不像桌面页那样带 @主播名。
     //
     // 已有字幕才画：页面刚连上、这是第一场（程序启动后的第一场）时字幕区还
     // 空着，不画多余的分隔线。.prev-session 只加 class，不直接摸按钮的
@@ -1459,7 +1450,7 @@ if (typeof document !== "undefined") {
       zh.className = "cmt-zh";
       markBody(zh, msg.state !== "pending");
       if (msg.state === "pending") {
-        zh.textContent = L("翻译中…", "Translating…");
+        zh.textContent = L("翻译中", "Translating…");
         zh.classList.add("pending");
       } else {
         zh.textContent = msg.translated || msg.text || "";
@@ -1498,7 +1489,7 @@ if (typeof document !== "undefined") {
       entry.msg = applyUpdate(entry.msg, msg);
       markBody(entry.zhEl, entry.msg.state !== "pending");
       if (entry.msg.state === "pending") {
-        entry.zhEl.textContent = L("翻译中…", "Translating…");
+        entry.zhEl.textContent = L("翻译中", "Translating…");
         entry.zhEl.classList.add("pending");
       } else {
         entry.zhEl.textContent = entry.msg.translated || entry.msg.text || "";
@@ -1509,12 +1500,12 @@ if (typeof document !== "undefined") {
     }
 
     // 这行小字紧挨着「弹幕 / Comments」标题：英文不再重复 Comments（同桌面），
-    // 中文也不再重复「弹幕」（以前写「弹幕　弹幕已连接」，设计第四步建议 3）：写短的「已连接」「连接中…」
+    // 中文也不再重复「弹幕」（以前写「弹幕　弹幕已连接」，设计第四步建议 3）：写短的「已连接」「连接中」
     var COMMENT_SOURCE_TEXT = {
       idle: L("未连接", "Not connected"),
-      connecting: L("连接中…", "Connecting…"),
+      connecting: L("连接中", "Connecting…"),
       live: L("已连接", "Connected"),
-      unavailable: L("暂时不可用", "Temporarily unavailable"),
+      unavailable: L("不可用", "Unavailable"),
     };
     function renderCommentSource(msg) {
       if (!commentToggle) return;
@@ -1524,8 +1515,8 @@ if (typeof document !== "undefined") {
       commentBackend = COMMENT_SOURCE_TEXT[backend] ? backend : "unavailable";
       paintCommentHead();
     }
-    // 弹幕那一行：灯 + 「弹幕」 + 状态字（收起时后面接「· 新 N 条」）。灯只说弹幕这一路：连上绿；连接中、暂时不可用黄；
-    // 没连空心（同主窗口）。这台手机自己没连着的时候不知道弹幕的情况：灯空心，字写「连接中…」（第一次连）或
+    // 弹幕那一行：灯 + 「弹幕」 + 状态字（收起时后面接「· 新 N 条」）。灯只说弹幕这一路：连上绿；连接中、不可用黄；
+    // 没连空心（同主窗口）。这台手机自己没连着的时候不知道弹幕的情况：灯空心，字写「连接中」（第一次连）或
     // 留空（重连、被拒），不留着断开前的「已连接」。只是显示
     function paintCommentHead() {
       var word, tone;

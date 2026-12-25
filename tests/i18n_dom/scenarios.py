@@ -255,6 +255,18 @@ def _share_on(viewers):
                      ip_changed=("192.168.1.20", ip))
 
 
+def share_failed():
+    """点了「开始同看」没开成（端口都被占着）时的载荷：真的 off_state，系统原话照旧是英文。"""
+    return viewer.off_state(port=8766, error="[Errno 48] Address already in use", ports=[8766, 8767])
+
+
+def share_no_ip():
+    """同看开着、没读到局域网地址时的载荷：真的 ViewerHub.state()，没有链接也没有二维码。"""
+    hub = viewer.ViewerHub(None, ports=[8766, 8767], token=FAKE_TOKEN)
+    hub._running = True
+    return hub.state()
+
+
 def _health(server, dropped):
     """_announce_health 三档：先落后、再追上、最后降级（界面上留下的是降级那一句）。"""
     tel = Telemetry()

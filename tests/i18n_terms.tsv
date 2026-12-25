@@ -38,17 +38,17 @@ N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
 评论流已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
 N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
 评论流状态 · 新 N 条	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
-N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Off
+N 人观看	{n} watching		状态条手机小格；没人看写 On，关着写 Off
 进行中 N	{n} ongoing		状态条闪购小格上的字
 已停止 N	{n} stopped		同上，闪购小格的另一半
 运行中 · 进行中 N	Running · {n} ongoing		闪购那一格平静时的标题行
-翻译中…	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
+翻译中	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
 直播中 · 01:12:45	Live · {hh:mm:ss}	Elapsed | Live for 1h 12m	状态条上的已播时长，等宽数字
 再点停止	Stop?	Click Again to Stop | Confirm Stop	停止按钮的二次确认态；状态条只留了平时的宽度
 违禁词「{词}」：	Banned term “{term}”:	Banned word	状态行里精确命中的标题；英文用弯双引号
 标为已看	Mark as Seen	Got It	只撤状态行那一条，报警格里的不删
 新 N 条 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	new alerts	窗口窄于 860 时状态行的汇总写法
-手机连同一个 Wi-Fi，扫下面的二维码，或打开下面的链接。	On a phone connected to the same Wi-Fi, scan the QR code or open the link below.		同看面板的说明句，网址已写在二维码旁
+持有链接即可查看，请勿转发	Anyone with the link can view. Don’t share it.		同看面板链接下面的安全提醒，有链接就一直在
 上一场 ·	Previous Session ·	Last stream · | Previous ·	状态行里换主播以前那一场的前缀
 停止闪购	Stop Flash Sale		闪购那一格里停止按钮上的字，写全
 记录与系统	Records and System		首页一组列表的标题，原来的设置分组
@@ -58,8 +58,8 @@ N 人在看	{n} watching		状态条手机小格；没人看写 On，关着写 Of
 只用规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
 闪购提醒：开启	Flash Sale Notices: On	Notices on	首页闪购卡片第二行；整句各一条，不拼
 闪购提醒：关闭	Flash Sale Notices: Off		同上
-开着 · N 人在看	On · {n} watching	On · {n} viewers	首页手机同看卡片的状态字
-只能看	View only	Watch only	「只能看，不能操作本程序」的短写
+已开启 · N 人观看	On · {n} watching	On · {n} viewers	首页手机同看卡片的状态字
+仅可查看	View only	Watch only	首页手机同看卡片的小字；手机不能操作本程序
 全部通过	All passed		首页自检结论；也是自检行的总结
 N 项提醒	{n} warnings		单数写 1 warning
 N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t working
@@ -167,7 +167,7 @@ token	tokens		接口的计量单位，中文也写 token；计数用复数
 跟随系统	System ({resolved})		界面语言的默认项，括号里是系统语言
 二维码	QR code		手机同看的二维码
 局域网地址	local network address	LAN IP | intranet address	手机同看用的本机地址
-只看模式	View only	Read-only mode	手机同看的只看开关
+仅查看	View only	Read-only mode	手机页底栏左边那几个字
 提示音	Sound	Ringtone | Beep	手机同看页的提示音开关
 演示模式	Demo mode	Test mode	后端回放演示字幕的模式
 浏览器登录态	Browser Login		自检里的一行

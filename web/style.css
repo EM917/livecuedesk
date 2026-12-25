@@ -1589,14 +1589,13 @@ body:not(.home) .copyright.noting #app-version {
 .share-head, .switch-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .share-head-right { display: flex; align-items: center; gap: 10px; }
 .share-title, .switch-title { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: 600; }
-.share-title > .i { display: none; }   /* 整列面板的标题前不放图标 */
-.share-title .help-btn { margin: -4px 0 -4px -2px; }
-/* 状态字前加一个点：开＝绿色实心，关＝空心圈——颜色之外位置和字也能认 */
-.share-state { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-footnote); font-weight: 500; }
-.share-state::before { content: ""; width: var(--lamp-dense); height: var(--lamp-dense); border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+/* 标题行：灯（#share-lamp，开＝绿、关＝空心圈、没开成＝红）名称 …… 状态 [详情] × */
+.share-state { font-size: var(--fs-footnote); font-weight: 500; }
 .share-state.on { color: var(--text); }
-.share-state.on::before { background: var(--on); box-shadow: none; }
 .share-state.off { color: var(--label-2); }
+.share-state.fail { color: var(--critical); }
+#share-status { margin-top: 6px; }
+#share-fail-detail { margin-bottom: 4px; }
 .share-desc { font-size: var(--fs-footnote); color: var(--label-2); margin-top: 6px; line-height: 18px; word-break: break-word; }
 #share-toggle { margin-top: 12px; }
 
@@ -1615,11 +1614,14 @@ body:not(.home) .copyright.noting #app-version {
 }
 .share-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .share-count { font-size: var(--fs-footnote); color: var(--label-2); margin-top: 6px; }
+.share-addr-changed::before {
+  content: ""; display: inline-block; width: var(--lamp-dense); height: var(--lamp-dense); margin-right: 6px;
+  border-radius: 50%; background: var(--attention);
+}
 .share-addr-changed {
   font-size: var(--fs-footnote); color: var(--warn-fg); background: var(--warn-bg);
   padding: 6px 10px; border-radius: var(--r-control); margin-top: 8px; line-height: 18px;
 }
-.share-note { font-size: var(--fs-footnote); color: var(--label-2); margin-top: 8px; line-height: 18px; }
 .share-ip-list {
   list-style: none; display: flex; gap: 6px; flex-wrap: wrap;
   margin-top: 8px; padding: 0;
@@ -1631,13 +1633,7 @@ body:not(.home) .copyright.noting #app-version {
 }
 /* 选中的地址：分段按钮那种选中样子（浮起底 + 控件边、字加粗），不用粗白框 */
 .share-ip-btn.active { color: var(--text); font-weight: 600; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line-control); }
-/* ⓘ 展开的排查说明：白卡片里用分组灰底衬一块，跟首页 .sp-help 同一个角色 */
-.share-help-box {
-  margin-top: 12px; padding: 10px 12px;
-  border-radius: var(--r-control); background: var(--surface);
-}
-.share-help { font-size: var(--fs-footnote); color: var(--label-2); line-height: 18px; }
-.share-help + .share-help { margin-top: 6px; }
+#share-help { margin-top: 12px; }   /* 标题行「详情」展开的那一块，在面板最下面 */
 
 /* ---------- 换主播 ---------- */
 .switch-sub { font-size: var(--fs-footnote); color: var(--label-2); margin-top: 4px; line-height: 18px; }
@@ -2480,11 +2476,14 @@ body.offline .verdict-text { text-decoration: none; }
 #engine-title:first-child { margin-top: 0; }
 .tile-area .flash-remind { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--hairline); }
 .tile-area .flash-remind > .set-sub { margin-top: 0; }
-/* 手机同看的展开区：#share-panel 自己的标题行和卡片名重复，只留成一行小字（名字、ⓘ、状态）不再当标题，内容一点没动 */
+/* 手机同看的展开区：名称和状态由上面的卡片写，#share-panel 自己的标题行只留靠右的「详情」；
+   名称、状态视觉隐藏，读屏还能念（同 .sr-only），不用 display:none */
 #share-area .share-panel { padding: 0; background: transparent; box-shadow: none; border: 0; }
-#share-area .share-head { margin-bottom: var(--sp-3); }
-#share-area .share-title { font-size: var(--fs-callout); font-weight: 600; color: var(--text-2); }
-#share-area .share-state { font-size: var(--fs-callout); }
+#share-area .share-head { position: relative; justify-content: flex-end; margin-bottom: var(--sp-3); }
+#share-area .share-title, #share-area .share-state {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
+}
 #share-area .share-desc:first-of-type, #share-area .share-live-note + .share-desc { margin-top: 0; }
 /* 「开始同看」：开始翻译是首页唯一的实心按钮，这里画成描边（设计 phone-viewing）；开着以后同一颗是「停止」的位置另有按钮，不受影响 */
 #share-area #share-toggle { margin-top: var(--sp-6); background-color: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-control); font-weight: 500; }

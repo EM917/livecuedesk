@@ -1,7 +1,7 @@
 // 浮窗（web/float.*）第四步改样子之后钉住的几件事（中英文界面各跑一遍的部分用 tests/float-page.mjs 的假页面）：
 //   1. 当前字幕那一块滚动和裁切的写法一个字没动：.f-caption、.f-caption.clipped 两条规则和 floatMarkClipped
 //      的源码，和改样子之前（f250f21）逐字一样（空白不计）；#f-caption 里没有取景框的角，角画在外面一层（#f-frame）；
-//   2. 取景框的角：有字幕、不在连接中、没有「约 N 秒前」才是绿的（healthy），否则中性；译文失败的角标不影响颜色；
+//   2. 取景框的角：有字幕、不在连接中、没有「N 秒前」才是绿的（healthy），否则中性；译文失败的角标不影响颜色；
 //      没字幕的占位、结束卡片也有框（不绿）；
 //   3. 按钮行为没变：还是只有一个按钮、只走 JS 桥、没有 JS 桥不画、点了不发任何消息；框的角不收鼠标（pointer-events: none）；
 //   4. 样子：固定深色（不跟系统）、不用靛蓝、不用毛玻璃 / color-mix / 容器查询 / :has、翻译中不用斜体、弹幕行不着底色。
@@ -70,7 +70,7 @@ for (const lang of ["zh", "en"]) {
     page.push({ type: "caption_update", id, translated: "你好", translate_state: "ok" });
   };
 
-  test(L("框的角：新鲜的字幕绿；连接中、约 N 秒前时不绿；回来又绿"), () => {
+  test(L("框的角：新鲜的字幕绿；连接中、N 秒前时不绿；回来又绿"), () => {
     const page = loadFloat({ lang });
     hello(page);
     fresh(page, 1);
@@ -88,7 +88,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(healthy(page));
     page.push(caption(3, "hola", { ts: Date.now() / 1000 - 40, e2e_ms: 2000 }));
     page.push({ type: "caption_update", id: 3, translated: "你好", translate_state: "ok" });
-    assert.ok(!hidden(page, "f-lag") && !healthy(page), "约 N 秒前：不绿（浮窗的识别落后就是它自己的这一行）");
+    assert.ok(!hidden(page, "f-lag") && !healthy(page), "N 秒前：不绿（浮窗的识别落后就是它自己的这一行）");
   });
 
   test(L("框的角：译文失败的角标不影响颜色（同主窗口，角只看落后）"), () => {

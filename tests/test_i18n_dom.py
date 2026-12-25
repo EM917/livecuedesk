@@ -1532,6 +1532,22 @@ def test_strip_fits_at_every_width(dom, family, lang, size):
 
 
 @needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.strip_fail_names())
+def test_strip_fits_when_phone_viewing_could_not_turn_on(dom, name):
+    """手机同看没开成：1200 宽、最坏数据，小格写「无法开启 / Couldn’t turn on」（最长的状态字）、红灯，状态条照样不挤、不截字。
+    放不下的话照定稿改成只画红灯、字留给读屏，不许放宽这里的规则。"""
+    result, lang = dom.scan(name), "zh" if name.endswith("-zh") else "en"
+    got = result["measure"]
+    problems = strip_problems(result, *S_LAYOUT.SHARE_BAD_SIZE, True, lang)
+    if got[S.CHIP_STATE["share"]]["text"] != SHARE_BAD_TEXT["fail"][lang]:
+        problems.append("手机小格没写没开成 {}".format(got[S.CHIP_STATE["share"]]))
+    if "fail" not in got["#share-btn"]["cls"].split():
+        problems.append("手机小格不是红的 {}".format(got["#share-btn"]))
+    assert not problems, "\n".join(problems)
+
+
+@needs_chrome
 @pytest.mark.parametrize("lang", ("en", "zh"))
 def test_the_worst_data_scenario_really_is_the_worst_data(dom, lang):
     """最坏数据的场景真的带着那些数：24 个字符的账号、12 人在看、11 条报警、已停止 14、浮窗开着、最长品牌名、
@@ -1543,7 +1559,7 @@ def test_the_worst_data_scenario_really_is_the_worst_data(dom, lang):
     assert "12" in got[S.CHIP_STATE["share"]]["text"] and "12" in got[S.CHIP_N["share"]]["text"], got["#share-btn"]
     assert "11" in got["#alert-btn"]["text"], got["#alert-btn"]
     assert "14" in got[S.CHIP_STATE["flash"]]["text"], got[S.CHIP_STATE["flash"]]
-    assert got[S.CHIP_STATE["float"]]["text"] in ("On", "开着"), got[S.CHIP_STATE["float"]]
+    assert got[S.CHIP_STATE["float"]]["text"] in ("On", "已开启"), got[S.CHIP_STATE["float"]]
     assert got["#active-brand-tag"]["text"].startswith(S.WORST_BRAND[lang][:20]), got["#active-brand-tag"]
     assert got[S.TARGET_EXTRA_SELECTED] is not None, "目标语言该补了一项"
     assert re.match(r"·\s*(3[89]|4[0-7]):", got["#status-text .elapsed"]["text"]), got["#status-text .elapsed"]
@@ -2029,12 +2045,12 @@ def test_tail_comment_panel_min_height_counts_the_subline_only_when_it_shows(dom
 @needs_chrome
 @needs_mac
 def test_tail_state_chip_keeps_its_case_and_language_codes_stay_uppercase(dom):
-    """第 8 条：历史里的状态标签（「Skipped (backlog)」）照原文大小写，语言码（ES、EN）照旧大写。"""
+    """第 8 条：历史里的状态标签（「Translation skipped」）照原文大小写，语言码（ES、EN）照旧大写。"""
     got = _mark(dom.scan("tail-chip@1200x800"), "rest")["all"]
     states = [m for m in got[".cap .state-chip"] if m["text"].startswith("Skipped")]
     assert states, "场景里该有一条被积压跳过的字幕 {}".format([m["text"] for m in got[".cap .state-chip"]])
     for m in states:
-        assert m["tt"] == "none" and m["text"] == "Skipped (backlog)", m
+        assert m["tt"] == "none" and m["text"] == "Translation skipped", m
     codes = [m for m in got[".cap .lang-chip"] if "state-chip" not in m["cls"] and "asr-chip" not in m["cls"]]
     assert codes and all(m["tt"] == "uppercase" for m in codes), codes
 
@@ -2278,7 +2294,8 @@ def _narrow_sheet_problems(one, sheet_sel, w, h, home):
 
 @needs_chrome
 @needs_mac
-@pytest.mark.parametrize("name", S_LAYOUT.sheet_names() + S_LAYOUT.armed_names() + S_LAYOUT.sheet_red_names() + S_LAYOUT.sheet_home_cond_names())
+@pytest.mark.parametrize("name", S_LAYOUT.sheet_names() + S_LAYOUT.armed_names() + S_LAYOUT.sheet_red_names() + S_LAYOUT.sheet_home_cond_names()
+                         + S_LAYOUT.sheet_share_bad_names())
 def test_full_column_sheets_cover_the_dock_and_not_the_stage(dom, name):
     """≥860：整列面板盖住停靠栏那一列（左、上、下贴着它），字幕区不被盖，右边贴窗口；<860：状态行下面整宽、按内容高、最高到窗口底
     （设计第 11 条，见 _narrow_sheet_problems；以前是状态条下面、一直到窗口底，盖住状态行）。
@@ -2306,6 +2323,47 @@ def test_full_column_sheets_cover_the_dock_and_not_the_stage(dom, name):
         problems += _narrow_sheet_problems(one, sheet_sel, w, h, home)
     if _vis(sheet) and not sheet["hit"]:
         problems.append("面板中心点点不到（被别的盖住）{}".format(sheet))
+    assert not problems, "\n".join(problems)
+
+
+# 没开成写在面板标题行；没读到地址写在「二维码」那一行。后端（app/viewer.py）和页面同字
+SHARE_BAD_TEXT = {"fail": {"en": "Couldn’t turn on", "zh": "无法开启"}, "noip": {"en": "Can’t read the network address", "zh": "无法读取网络地址"}}
+SHARE_BAD_DETAIL = {"fail": {"en": "Tried 8766–8767.", "zh": "端口 8766–8767 均不可用"},
+                    "noip": {"en": "The app couldn’t find this computer’s local network", "zh": "未读取到这台电脑的局域网地址"}}
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.sheet_share_bad_names())
+def test_the_share_sheet_says_what_went_wrong_in_one_line_and_keeps_the_rest_in_details(dom, name):
+    """手机同看没开成 / 没读到地址：面板里一行短状态、字不被截、和「详情」不重叠；原因平时藏着，点「详情」才露。
+    没开成时红灯在标题行、不另起状况行，「开始同看」还点得到；没读到地址时没有二维码和链接，「停止同看」点得到。"""
+    result = dom.scan(name)
+    lang, kind = "zh" if name.endswith("-zh") else "en", "fail" if "-fail" in name else "noip"
+    o, d = _mark(result, "open")["one"], _mark(result, "detail")["one"]
+    state, more, detail, act = (("#share-state", "#share-help-btn", "#share-fail-detail", "#share-toggle") if kind == "fail"
+                                else ("#share-status-value", "#share-status-more", "#share-status-detail", "#share-close"))
+    problems = []
+
+    def need(ok, what):
+        if not ok:
+            problems.append(what)
+
+    sheet = o["#share-panel"]
+    need(_vis(sheet) and sheet["scrollWidth"] <= sheet["clientWidth"], "面板没打开或横向溢出 {}".format(sheet))
+    s, b = o[state], o[more]
+    need(_vis(s) and s["inView"] and s["text"] == SHARE_BAD_TEXT[kind][lang], "短状态不对 {}".format(s))
+    need(_vis(s) and s["scrollWidth"] <= s["clientWidth"] + 1, "短状态被截 {}".format(s))
+    need(_vis(b) and b["inView"] and b["hit"], "「详情」点不到 {}".format(b))
+    if _vis(s) and _vis(b):
+        need(s["right"] <= b["left"] + EDGE or s["bottom"] <= b["top"] + EDGE or b["bottom"] <= s["top"] + EDGE, "短状态压着「详情」 {} / {}".format(s, b))
+    need(_vis(o[act]) and o[act]["hit"], "{} 该点得到 {}".format(act, o[act]))
+    need(_vis(o["#share-status"]) == (kind == "noip"), "状况行只给没读到地址用 {}".format(o["#share-status"]))
+    need(("fail" in o["#share-lamp"]["cls"].split()) == (kind == "fail"), "标题行的灯 {}".format(o["#share-lamp"]))
+    need(not _vis(o["#share-qr"]) and not _vis(o["#share-link-note"]), "没有链接时不该有二维码和链接那句")
+    need(not _vis(o[detail]), "原因该收在详情里 {}".format(o[detail]))
+    need(_vis(d[detail]) and d[detail]["text"].startswith(SHARE_BAD_DETAIL[kind][lang]), "点了「详情」原因没露出 {}".format(d[detail]))
+    need(d[more]["expanded"] == "true", "「详情」没说自己展开了 {}".format(d[more]))
     assert not problems, "\n".join(problems)
 
 
@@ -3044,8 +3102,15 @@ def test_the_layout_scenarios_exist_with_the_sizes_and_worst_data_they_claim(tmp
     for fn in (S_LAYOUT.bar_names, S_LAYOUT.scroll_names, S_LAYOUT.cond_names, S_LAYOUT.dock_names, S_LAYOUT.dockfull_names, S_LAYOUT.sheet_names,
                S_LAYOUT.armed_names, S_LAYOUT.stop_names, S_LAYOUT.offline_names, S_LAYOUT.sheet_red_names, S_LAYOUT.sheet_late_names,
                S_LAYOUT.sheet_home_cond_names, S_LAYOUT.fade_names, S_LAYOUT.tail_cmt_names, S_LAYOUT.tail_dock_names,
-               S_LAYOUT.tail_connecting_names, S_LAYOUT.tail_flash_names, S_LAYOUT.tail_seen_names, S_LAYOUT.tail_wrap_names):
+               S_LAYOUT.tail_connecting_names, S_LAYOUT.tail_flash_names, S_LAYOUT.tail_seen_names, S_LAYOUT.tail_wrap_names,
+               S_LAYOUT.strip_fail_names, S_LAYOUT.sheet_share_bad_names):
         names |= set(fn())
+    # 手机同看没开成、没读到地址：载荷是后端真的会发的那种，字和扫描里要的一样
+    for name in S_LAYOUT.strip_fail_names() + S_LAYOUT.sheet_share_bad_names():
+        state, lang = built[name]["messages"][0]["config"]["viewer"], built[name]["lang"]
+        kind = "noip" if "-noip" in name else "fail"
+        assert state["on"] is (kind == "noip") and state["url"] is None and built[name]["size"] == list(S_LAYOUT.SHARE_BAD_SIZE), name
+        assert state["note"] == SHARE_BAD_TEXT[kind][lang] and state["note_detail"].startswith(SHARE_BAD_DETAIL[kind][lang]), (name, state)
     names.add("tail-chip@1200x800")
     for family in S_LAYOUT.FAMILIES:
         for lang in ("en", "zh"):

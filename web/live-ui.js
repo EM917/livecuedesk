@@ -1,7 +1,7 @@
 // i18n: done
 /* 直播中界面几处「显示什么」的纯逻辑（web/live-ui.js）：顶栏手机同看按钮的文案、
- * 字幕区中间的连接中 / 下载模型 / 等待第一句提示、提示条的图标与文字、顶栏浮层的水平位置、报警分级标签、「回到最新」按钮上的未读条数，以及底部大字幕的
- * 翻译状态角标、「语音识别不确定」角标、「约 N 秒前」、字幕字号的比例，还有顶栏「字幕译成」下拉要补哪一项、
+ * 字幕区中间的连接中 / 下载模型 / 等待字幕提示、提示条的图标与文字、顶栏浮层的水平位置、报警分级标签、「回到最新」按钮上的未读条数，以及底部大字幕的
+ * 翻译状态角标、「语音识别不确定」角标、「N 秒前」、字幕字号的比例，还有顶栏「字幕译成」下拉要补哪一项、
  * 选了哪一项时要就地提示「这是字幕，不是界面语言」。
  * 这些判断本身不碰 DOM，放进 app.js 的立即执行函数就没法被 node 测试 require
  * （同 web/settings-rows.js 的起因）。写法和加载方式照 web/switch.js：浏览器里
@@ -12,14 +12,16 @@
 // 浏览器里 L/LN 是 i18n.js 定义的全局函数（这里的 var 不会清掉它）；node 测试里从 i18n.js 取
 if (typeof L === "undefined") { var I18N_ = require("./i18n.js"); var L = I18N_.L, LN = I18N_.LN, APP_NAME = I18N_.APP_NAME; }
 
-/* 顶栏「手机同看」按钮：关着只写功能名；开着没人看写「开着」；有人在看直接写
- * 人数，比「开着」信息多、字还短（pm.md #3）。count 只给窄窗口用——那时按钮
+/* 顶栏「手机同看」按钮：关着只写功能名；开着没人看写「已开启」；有人在看直接写
+ * 人数，比「已开启」信息多（pm.md #3）；刚才点了开始没开成（failed）写「无法开启」。count 只给窄窗口用——那时按钮
  * 只剩图标，文字视觉隐藏，人数作为图标旁的数字露出来；没人看时为空串 */
-function shareButtonText(on, viewers) {
-  if (!on) return { text: L("手机同看", "Phone Viewing"), count: "" };
+function shareButtonText(on, viewers, failed) {
+  if (!on) {
+    return { text: failed ? L("手机同看 · 无法开启", "Phone Viewing · Couldn’t turn on") : L("手机同看", "Phone Viewing"), count: "" };
+  }
   var n = Math.floor(Number(viewers));
-  if (!(n > 0)) return { text: L("手机同看 · 开着", "Phone Viewing · On"), count: "" };
-  return { text: L("手机同看 · " + n + " 人", "Phone Viewing · " + n), count: String(n) };
+  if (!(n > 0)) return { text: L("手机同看 · 已开启", "Phone Viewing · On"), count: "" };
+  return { text: L("手机同看 · " + n + " 人观看", "Phone Viewing · " + n + " watching"), count: String(n) };
 }
 
 /* 顶栏「浮窗」按钮（app/float_window.py）：什么时候露出、点亮、禁用。
@@ -39,7 +41,7 @@ function floatButtonState(available, active, open, pending) {
  *    顶部一行横幅里。只认这个结构化字段，不看 status 的 detail：connecting 的 detail 几乎从不为空
  *    （pipeline.py 里十来处在发），看到 detail 就搬进卡片，中间和顶部横幅就会重复同一句话（计划审查 Q2）。
  *    没有这个字段（老版本服务端、或下载以外的连接中）就照第 1 条。没有百分比时写已下载的 MB（见 modelDownloadText）。
- * 3. 直播中、这一场还没出过字幕（awaitingFirst）：「等待第一句字幕…」，和浮窗没字幕时的占位同一句（U8）。
+ * 3. 直播中、这一场还没出过字幕（awaitingFirst）：「等待字幕」，和浮窗没字幕时的占位同一句（U8）。
  *    以前状态已是直播中、第一句还没出来时字幕区一片空白，看不出程序是在等还是停了。
  * 已有字幕时 inline：改成字幕末尾的一行，不把旧字幕盖住。
  * offline（本地连接断线重连）返回 null：跟 viewTransition 一样，不代表直播
@@ -47,7 +49,7 @@ function floatButtonState(available, active, open, pending) {
 function connectHint(state, streamer, hasCaptions, progress, awaitingFirst) {
   if (state === "offline") return null;
   if (state === "live" && awaitingFirst) {
-    return { show: true, inline: !!hasCaptions, text: L("等待第一句字幕…", "Waiting for the first caption…") };
+    return { show: true, inline: !!hasCaptions, text: L("等待字幕", "Waiting for captions…") };
   }
   if (state !== "connecting") return { show: false, inline: false, text: "" };
   var download = modelDownloadText(progress);
@@ -148,13 +150,13 @@ function captionStateChip(msg) {
       fail: true,
     };
   }
-  if (state === "dropped") return { text: L("翻译已跳过（积压）", "Skipped (backlog)"), fail: false };
+  if (state === "dropped") return { text: L("翻译已跳过", "Translation skipped"), fail: false };
   return { text: "", fail: false };
 }
 
 /* 底部大字幕的状态角标：译文到了没有角标；没译成（还有被积压跳过的）用卡片同款的字。
  * 译文还在路上（pending）时不画：那是每一句都要走的几秒，角标来了又走会在主阅读区闪个不停；
- * 译文迟迟不来的时候，下面的「约 N 秒前」照样在涨，而服务端最终一定会给出结局（译好、失败或被跳过）。 */
+ * 译文迟迟不来的时候，下面的「N 秒前」照样在涨，而服务端最终一定会给出结局（译好、失败或被跳过）。 */
 function liveBarChip(msg) {
   if (!msg || msg.translated) return { text: "", fail: false };
   return captionStateChip(msg);
@@ -244,7 +246,7 @@ function captionAudioEndAt(msg, nowMs) {
  * 正常的时候不让一个数字在主阅读区底下一秒一跳，它出现就是一个信号。 */
 var CAPTION_LAG_SHOW_SEC = 15;
 
-/* 「约 N 秒前」。ageMs 是从这一段音频结束到现在的毫秒数，页面每秒重算一次，所以数字会随时间涨——
+/* 「N 秒前」。ageMs 是从这一段音频结束到现在的毫秒数，页面每秒重算一次，所以数字会随时间涨——
  * 大字幕上的这一句停多久，它就老多久。不到 CAPTION_LAG_SHOW_SEC 秒、负数（本机时钟被拨回）、
  * 离谱的大数（超过 6 小时）都不写，返回空串。秒数四舍五入；一分钟以上改写分钟
  * （大字幕停着不动多半是主播不说话了）。只写观察，不猜原因（CLAUDE.md 第八条）。
@@ -254,10 +256,10 @@ function captionAgeText(ageMs) {
   if (ageMs < CAPTION_LAG_SHOW_SEC * 1000) return "";
   if (ageMs < 60000) {
     var sec = Math.round(ageMs / 1000);
-    return L("约 " + sec + " 秒前", "About " + sec + " sec ago");
+    return L(sec + " 秒前", sec + " sec ago");
   }
   var min = Math.round(ageMs / 60000);
-  return L("约 " + min + " 分钟前", "About " + min + " min ago");
+  return L(min + " 分钟前", min + " min ago");
 }
 
 /* ---- 字幕字号 ----

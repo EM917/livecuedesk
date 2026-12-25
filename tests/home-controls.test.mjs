@@ -922,7 +922,7 @@ for (const where of ["home", "live"]) {
     return page;
   };
   const inside = where === "home" ? "share-area" : "app-body";
-  row(75, "#share-help-btn 手机连不上时 ⓘ" + suffix + "：点了本地展开 / 收起 #share-help", (lang) => {
+  row(75, "#share-help-btn 标题行的「详情」" + suffix + "：点了本地展开 / 收起 #share-help", (lang) => {
     const page = mk(lang);
     inChain(page, "share-help-btn", inside);
     assertShown(page, "share-help-btn");
@@ -951,7 +951,7 @@ for (const where of ["home", "live"]) {
     page.el("share-copy").click();
     assert.equal(page.sent.length, n);
   });
-  row(80, "#share-rotate 换一个链接" + suffix + "：confirm 答是才发 viewer_rotate", (lang) => {
+  row(80, "#share-rotate 更换链接" + suffix + "：confirm 答是才发 viewer_rotate", (lang) => {
     const no = mk(lang, VIEWER);
     assertShown(no, "share-rotate");
     no.el("share-rotate").click();

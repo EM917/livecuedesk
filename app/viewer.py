@@ -68,7 +68,7 @@ MAX_MSG_SIZE = 4096           # 入站帧上限，超过由 aiohttp 自己断开
 WS_HEARTBEAT = 30             # 与控制面一致
 # 写队列安静满这么久就给手机发一条 viewer_ping（专家审查 F8）。上面的 WS_HEARTBEAT 是协议层的 ping 帧，
 # 浏览器里的脚本看不见它：网络静默断掉（Wi-Fi 换了、路由器丢了这条连接）时，手机页拿不到 onclose，
-# 以前就一直挂着「N 秒没有新消息」不重连。现在手机收不到任何东西超过 VIEWER_SILENT_SEC（web/viewer.js，
+# 以前就一直挂着「N 秒无更新」不重连。现在手机收不到任何东西超过 VIEWER_SILENT_SEC（web/viewer.js，
 # 50 秒）就自己断开重连；这条 ping 让直播间安静时连得好好的手机不被误断。老的手机页不认识这个类型，
 # 走 default 分支安静忽略
 VIEWER_PING_SEC = 20.0
@@ -76,7 +76,7 @@ VIEWER_PING = {"type": "viewer_ping"}     # 所有连接共用这一份，发出
 AUTH_FAIL_AUDIT_WINDOW_SEC = 10.0   # 同一 IP 的鉴权失败最多每 10 秒记一条
 AUTH_FAIL_TRACK_MAX = 256     # 限流表的条数上限，别让扫端口的人把内存撑起来
 IP_REFRESH_SEC = 60.0         # 同看开着时多久重取一次本机地址（地址会变）
-# 踢人时给写任务多久把关闭帧发出去，到点一律 abort。「关闭同看」「换一个链接」
+# 踢人时给写任务多久把关闭帧发出去，到点一律 abort。「关闭同看」「更换链接」
 # 是中控的动作，不许等一台已经不读的手机——aiohttp 的 runner.cleanup() 默认要等
 # 在跑的 handler 最多 60 秒，一个赖着不断的连接就能让界面上的按钮卡一分钟
 KICK_GRACE_SEC = 1.0
@@ -119,6 +119,10 @@ SECURITY_HEADERS = {
 
 class ViewerError(RuntimeError):
     pass
+
+
+class NoViewerPort(OSError):
+    """候选端口一个都没有：程序自己说的，不是系统报的错。照旧是 OSError，viewer_share 的 except OSError 要接得住。"""
 
 
 # ---- 逐类型白名单（默认拒绝）----
@@ -525,62 +529,58 @@ def viewer_url(ip, port, token):
 # 系统会弹什么框、Wi-Fi 要连哪一个——这些是可观察事实 + 可做的事，要写。
 # 英文同样只写观察和能做的事（禁用词在 tests/i18n_rules.py 的 EN_LABELS、EN_CAUSAL）。web/app.js、web/index.html
 # 里有同一句中文的，英文逐字相同（tests/test_i18n_pairs.py 的 G3 钉住）。
-NOTE_OFF = L("关闭。打开后，连着同一个 Wi-Fi 的手机可以扫码看字幕和报警，"
-             "只能看，不能操作本程序。",
-             "Off. When this is on, phones on the same Wi-Fi can scan to view captions and "
-             "alerts. They can only view, not control the app.")
-NOTE_OPEN = L("手机连同一个 Wi-Fi，扫下面的二维码，或直接打开：{url}",
-              "On a phone connected to the same Wi-Fi, scan the QR code or open: {url}")
-# 人数不变形（「N watching」单复数同形），不用 LN
-NOTE_COUNT = L("当前 {n} 人在看，最多 {max} 人。", "{n} watching (limit {max})")
-NOTE_KEY = L("这个链接里带着一把钥匙，当密码看待；发给谁，谁就能看到字幕和报警。",
+# 主行一句、不解释；原因和步骤在 share_note_detail 里（页面点「详情」才展开）。
+NOTE_OFF = L("手机仅可查看，需连接同一 Wi-Fi", "View only for phones on the same Wi-Fi")
+NOTE_OPEN = L("手机连接同一个 Wi-Fi 后扫码，或打开：{url}",
+              "On the same Wi-Fi, scan the QR code or open: {url}")
+NOTE_COUNT = L("观看人数　{n} / {max}", "Watching: {n} of {max}")
+NOTE_KEY = L("链接中包含访问密钥，应当作密码保管。持有链接的人都能看到字幕、弹幕和报警。",
              "This link contains an access key. Treat it like a password. Anyone who has it can "
-             "see captions and alerts.")
-NOTE_MULTI_IP = L("本机有多个网络地址：{ips}。二维码用的是 {ip}；"
-                  "手机扫了打不开，就换列表里另一个地址手工输入。",
-                  "This computer has several network addresses: {ips}. The QR code uses {ip}. If "
-                  "a phone can’t open it, type another address from the list.")
+             "see captions, comments and alerts.")
+NOTE_MULTI_IP = L("这台电脑有多个网络地址：{ips}，当前使用 {ip}。",
+                  "This computer has several network addresses: {ips}. The link uses {ip}.")
 # 拿不到局域网地址时：以前叫中控在手机上手工输入 http://<本机地址>:{port}/#k=<没显示的钥匙>，可这时载荷里
 # 没有口令、页面上也没有地方显示它，照着做做不成（专家审查 V5）。现在只说看到了什么和能做的事：同看开着时
-# _viewer_ip_watch 每 IP_REFRESH_SEC（60 秒）重读一次地址，读到了就发新的二维码，所以写「一分钟左右」；
-# 不想等就停了再开（_set_viewer_share 开的时候当场读一次）。改了 IP_REFRESH_SEC 要跟着改这句
-NOTE_NO_IP = L("没读到这台电脑的网络地址，出不了二维码。把电脑连上手机用的 Wi-Fi，"
-               "等一分钟左右，或点「停止同看」再点「开始同看」。",
-               "The app couldn’t find this computer’s local network address, so there’s no QR code. "
-               "Connect the computer to the phone’s Wi-Fi and wait about a minute, or click Stop "
-               "Sharing, then Start Sharing.")
-# {err} 是系统给的原话（数据，可能是任何语言），放在 Details 后面
-NOTE_PORT_BUSY = L("手机同看没打开，端口 {ports} 都用不了。关掉占用这些端口的程序再试。系统返回：{err}",
-                   "Phone Viewing didn’t turn on (tried {ports}). Quit apps that use those ports, "
-                   "then try again. Details: {err}")
-NOTE_QR_FAILED = L("二维码没出来，在手机浏览器里输入上面的地址。",
-                   "Couldn’t create the QR code. Type the address above into the phone’s browser.")
-NOTE_IP_CHANGED = L("本机地址已从 {old} 变为 {new}，之前发出去的链接需要重新扫码。",
-                    "This computer’s address changed from {old} to {new}. Phones need to scan "
-                    "the new QR code.")
-NOTE_FIRST_OPEN = L("第一次打开时，系统可能弹出是否允许接受网络连接的确认框（macOS）"
-                    "或防火墙提示（Windows），请选允许。",
-                    "The first time you turn this on, macOS may ask to allow incoming network "
-                    "connections, or Windows Firewall may ask for access. Choose Allow.")
-NOTE_WIFI = L("手机要和这台电脑连同一个 Wi-Fi。连不上时，"
-              "可以问网络管理员这个 Wi-Fi 是否允许设备互相访问。",
-              "The phone needs to be on the same Wi-Fi as this computer. If it can’t connect, "
-              "ask the network administrator whether this Wi-Fi allows devices to connect to each "
-              "other.")
-NOTE_WECHAT = L("在微信里打开卡住或提示风险时，点右上角用浏览器打开，或改用手机相机扫码。",
-                "If the link gets stuck or shows a warning in WeChat, tap the menu in the "
-                "top-right corner to open it in a browser, or scan with the phone’s camera instead.")
-NOTE_TROUBLE = L("手机打不开时，程序这边只知道没有连接进来。可以依次试："
-                 "确认手机连的是同一个 Wi-Fi；用列表里另一个地址手工输入；"
-                 "在本机浏览器打开同一个链接，确认服务本身在跑。",
-                 "If the page won’t open on the phone, all the app can tell is that no connection "
-                 "came in. Try these in order: make sure the phone is on the same Wi-Fi, type in "
-                 "another address from the list, then open the same link in a browser on this "
-                 "computer to check that the service is running.")
+# _viewer_ip_watch 每 IP_REFRESH_SEC（60 秒）重读一次地址，读到了就发新的二维码，所以写「约 1 分钟」；
+# 不想等就停了再开（_set_viewer_share 开的时候当场读一次）。改了 IP_REFRESH_SEC 要跟着改 NOTE_NO_IP_DETAIL
+NOTE_NO_IP = L("无法读取网络地址", "Can’t read the network address")
+NOTE_NO_IP_DETAIL = L("\n", "\n").join([
+    L("未读取到这台电脑的局域网地址，无法生成二维码。",
+      "The app couldn’t find this computer’s local network address, so there’s no QR code."),
+    L("1. 将电脑连接到手机所用的 Wi-Fi，约 1 分钟后自动重新读取。",
+      "1. Connect the computer to the phone’s Wi-Fi. The app checks again in about a minute."),
+    L("2. 需要立即读取时，点「停止同看」，再点「开始同看」。",
+      "2. To check now, click Stop Sharing, then Start Sharing.")])
+NOTE_NOT_ON = L("无法开启", "Couldn’t turn on")
+NOTE_PORT_BUSY = L("端口 {ports} 均不可用。退出占用这些端口的程序，再点「开始同看」。",
+                   "Tried {ports}. Quit apps that use those ports, then click Start Sharing.")
+# {err} 是系统给的原话（数据，可能是任何语言），放在 Details 后面；没有系统原话时这一行不出
+NOTE_SYSTEM_SAID = L("系统返回：{err}", "Details: {err}")
+NOTE_QR_FAILED = L("无法生成", "Couldn’t create")
+NOTE_TYPE_LINK = L("在手机浏览器中输入面板中的链接。", "Type the link shown here into the phone’s browser.")
+NOTE_IP_CHANGED = L("链接已变更，手机需重新扫码", "Link changed. Phones need to scan the new QR code.")
+NOTE_FIRST_OPEN = L("首次开启时，系统可能询问是否允许网络连接，选择「允许」。",
+                    "The first time you turn this on, your computer may ask to allow network "
+                    "connections. Choose Allow.")
+# 手机打不开时的五步，和 web/index.html #share-help 最后一组同字
+NOTE_HELP = L("\n", "\n").join([
+    L("手机无法打开时：", "If the page doesn’t open on the phone:"),
+    L("1. 确认手机与这台电脑连接同一个 Wi-Fi。",
+      "1. Check that the phone is on the same Wi-Fi as this computer."),
+    L("2. 确认系统已允许 LiveCueDesk 接受网络连接。",
+      "2. Check that your computer allows LiveCueDesk to accept network connections."),
+    L("3. 有多个网络地址时，选择另一个地址后重新扫码。",
+      "3. If several network addresses are listed, choose another one and scan again."),
+    L("4. 微信中无法打开时，点右上角用浏览器打开，或用手机相机扫码。",
+      "4. In WeChat, open the link in a browser from the top-right menu, or scan with the "
+      "phone’s camera."),
+    L("5. 仍无法打开时，向网络管理员确认此 Wi-Fi 是否允许设备互相访问。",
+      "5. If it still doesn’t open, ask the network administrator whether this Wi-Fi allows "
+      "devices to connect to each other.")])
 # {n} 由前端在点按钮那一刻才填，后端选不了单复数：英文用不变形的句式（spec §9 R1-3）
-NOTE_ROTATE_CONFIRM = L("换链接之后，现在在看的 {n} 台手机会断开，要重新扫码。继续？",
-                        "Changing the link disconnects the phones watching now ({n}). They’ll "
-                        "need to scan the new QR code. Continue?")
+NOTE_ROTATE_CONFIRM = L("更换链接？\n原链接将失效，正在观看的手机（{n} 台）将断开，需重新扫码。",
+                        "Create a new link?\nThe current link stops working. Phones watching now "
+                        "({n}) will be disconnected and need to scan the new QR code.")
 
 
 def _ports_phrase(ports, port):
@@ -598,29 +598,41 @@ def _ports_phrase(ports, port):
 
 def share_note(on, port=None, url=None, ip=None, ips=(), viewers=0,
                error=None, qr_ok=True, ip_changed=None, ports=()):
-    """卡片上那整段文案。每一行都是「观察 + 能做的事」，行间用换行分隔。
-
-    页面只在两种开着的状态下把这段字露出来：没读到地址、二维码没画出来。这两种只给要紧的那几句。"""
+    """卡片上的主行。没打开、没读到地址、二维码没画出来这三种只有短短一句状态，原因和步骤在
+    share_note_detail。正常开着时是多行（行间换行），页面不显示，只在载荷里。"""
     if error is not None:
-        return NOTE_PORT_BUSY.format(ports=_ports_phrase(ports, port), err=error)
+        return NOTE_NOT_ON
     if not on:
         return NOTE_OFF
     if not url:
-        return NOTE_NO_IP                       # 没有链接，也就不带钥匙那句
+        return NOTE_NO_IP
     if not qr_ok:
-        return L("\n", "\n").join([NOTE_QR_FAILED, NOTE_KEY])   # 要手动输地址，钥匙那句留着
+        return NOTE_QR_FAILED
     lines = [NOTE_OPEN.format(url=url)]
     lines.append(NOTE_COUNT.format(n=viewers, max=MAX_VIEWERS))
     lines.append(NOTE_KEY)
     if len(ips) > 1:
         lines.append(NOTE_MULTI_IP.format(ips=L("、", ", ").join(ips), ip=ip))
     if ip_changed:
-        lines.append(NOTE_IP_CHANGED.format(old=ip_changed[0], new=ip_changed[1]))
+        lines.append(NOTE_IP_CHANGED)
     lines.append(NOTE_FIRST_OPEN)
-    lines.append(NOTE_WIFI)
-    lines.append(NOTE_WECHAT)
-    lines.append(NOTE_TROUBLE)
+    lines.append(NOTE_HELP)
     return L("\n", "\n").join(lines)
+
+
+def share_note_detail(on, port=None, url=None, error=None, qr_ok=True, ports=()):
+    """主行后面的详情（点「详情」才展开），一行一条。只有出了状况的三种才有，别的时候是 None。
+    前端还拿它认「刚才没打开」：关着而有详情，就是没开成。"""
+    lines = None
+    if error is not None:
+        lines = [NOTE_PORT_BUSY.format(ports=_ports_phrase(ports, port))]
+        if error:                               # 空的：不是系统报的错（NoViewerPort），没有原话可写
+            lines.append(NOTE_SYSTEM_SAID.format(err=error))
+    elif on and not url:
+        lines = [NOTE_NO_IP_DETAIL]             # 没有链接，也就不带密钥那句
+    elif on and not qr_ok:
+        lines = [NOTE_TYPE_LINK, NOTE_KEY]      # 要手动输地址，密钥那句留着
+    return None if lines is None else L("\n", "\n").join(lines)
 
 
 def off_state(port=None, error=None, ports=()):
@@ -628,7 +640,8 @@ def off_state(port=None, error=None, ports=()):
     return {"on": False, "port": port, "url": None, "ip": None, "ips": [],
             "ambiguous": False, "viewers": 0, "max_viewers": MAX_VIEWERS,
             "qr_rows": None,
-            "note": share_note(False, port=port, error=error, ports=ports)}
+            "note": share_note(False, port=port, error=error, ports=ports),
+            "note_detail": share_note_detail(False, port=port, error=error, ports=ports)}
 
 
 # ---- 回放 ----
@@ -1052,7 +1065,7 @@ class ViewerHub:
         if last is None:
             # 保持 OSError：换成 ViewerError（RuntimeError）会逃出 viewer_share 的 except OSError，
             # 同看开关收不到回执、界面卡住
-            last = OSError(L("没有可用的观众端口", "No viewer port is available"))
+            last = NoViewerPort(L("没有可用的观众端口", "No viewer port is available"))
         raise last
 
     def _make_runner(self):
@@ -1124,7 +1137,7 @@ class ViewerHub:
     def rotate(self, token):
         """换 token 并踢掉所有在看的：旧链接从这一刻起就不该再进得来。
 
-        同步返回：中控点「换一个链接」不该等任何一台手机。关闭帧由各自的写任务
+        同步返回：中控点「更换链接」不该等任何一台手机。关闭帧由各自的写任务
         发出去，发不掉的由 _abort_later 兜底。
         """
         self._token = token
@@ -1296,6 +1309,8 @@ class ViewerHub:
                 "note": share_note(on, port=port, url=url, ip=ip, ips=ips,
                                    viewers=self.count, qr_ok=qr_rows is not None,
                                    ip_changed=ip_changed, ports=self._candidates),
+                "note_detail": share_note_detail(on, port=port, url=url,
+                                                 qr_ok=qr_rows is not None),
                 # 换链接确认框的文案：连着 {n} 占位符原样下发，前端点按钮那一刻
                 # 才知道当下人数，由它自己替换——不在这里 .format()，也不在
                 # web/app.js 里另存一份，唯一出处就是 NOTE_ROTATE_CONFIRM。

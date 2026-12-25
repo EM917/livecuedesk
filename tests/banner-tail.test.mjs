@@ -153,3 +153,33 @@ for (const lang of ["zh", "en"]) {
                      lines.map((l) => (lang === "zh" ? "查看：" : "View: ") + l).sort());
   });
 }
+
+const alertMsg = (id) => ({ type: "alert", alert_id: id, ts: T, severity: "variant", term: "cure", matched: "cure",
+                            context: "it will cure you", context_zh: "" });
+// 看得见的字 = 除去只给读屏的那一段
+const seen = (el) => el.childNodes.filter((n) => !(n.cls && n.cls.includes("sr-only"))).map((n) => n.textContent).join("");
+const spoken = (el) => el.querySelectorAll(".sr-only").map((n) => n.textContent).join("");
+
+for (const lang of ["zh", "en"]) {
+  const zh = lang === "zh";
+  test("报警译不出来、重译没成：悬停里的原因读屏也拿得到，看得见的字不变（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true });
+    page.push(alertMsg("a1"));
+    page.push({ type: "alert_update", alert_id: "a1", context_zh: "", skipped: false, reason: zh ? "接口超时" : "API timed out" });
+    const line = page.el("alert-list").querySelector(".alert-zh");
+    const why = zh ? "接口超时。以原话为准。" : "API timed out. Refer to the original.";
+    assert.equal(seen(line), zh ? "翻译失败" : "Translation failed");
+    assert.equal(line.title, why);
+    assert.equal(spoken(line), (zh ? "：" : ": ") + why);
+    page.push({ type: "alert_update", alert_id: "a1", context_zh: "译文" });
+    assert.equal(line.textContent, "译文", "译出来以后那一段一起没了");
+
+    page.push({ type: "caption", id: 1, ts: T, original: "hola", translated: "x", translate_state: "ok" });
+    const redo = zh ? "重译失败\n在「字幕」中检查翻译引擎。" : "Couldn’t translate again\nCheck the engine in Captions.";
+    page.push({ type: "retranslate_note", id: 1, text: redo, tone: "fail" });
+    const note = page.el("history").querySelector(".redo-note");
+    assert.equal(seen(note), redo.split("\n")[0]);
+    assert.equal(spoken(note), (zh ? "：" : ": ") + redo.split("\n")[1]);
+  });
+}

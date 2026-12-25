@@ -2756,7 +2756,10 @@
     var lines = foldLines(text);
     el.textContent = lines[0] || "";
     guardNoteLamp(document, el, tone);
-    if (lines.length > 1) el.title = lines.slice(1).join("\n");
+    if (lines.length > 1) {
+      el.title = lines.slice(1).join("\n");
+      appendSrText(el, el.title);
+    }
   }
 
   function showRedoNote(id, text, tone) {
@@ -3134,6 +3137,15 @@
     zh.title = msg.reason ? L(msg.reason + "。以原话为准。", msg.reason + ". Refer to the original.")
                           : L("以原话为准。", "Refer to the original.");
     zh.classList.add("failed");
+    appendSrText(zh, zh.title);
+  }
+
+  // 只给读屏的一段字：悬停里的原因键盘和读屏拿不到，在这里补一份，看得见的样子不变
+  function appendSrText(el, text) {
+    var sr = document.createElement("span");
+    sr.className = "sr-only";
+    sr.textContent = L("：", ": ") + text;
+    el.appendChild(sr);
   }
 
   clearAlertsBtn.addEventListener("click", function () {

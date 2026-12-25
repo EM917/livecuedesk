@@ -1785,9 +1785,11 @@ MAIN_DIALOGS = [
     ("无法启动\n\n{}。", "Can’t start\n\n{}."),
     ("\n去掉 --translator 参数后重新启动，在「字幕 > 翻译引擎」中填写。",
      "\nStart again without --translator, then enter the key in Captions > Translation Engine."),
-    ("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n如再次发生，将运行日志（run.log）发送给开发者。",
+    ("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n如再次发生，将运行日志（run.log）发送给开发者。位置见常见问题。",
      "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\n"
-     "If it happens again, send the run log (run.log) to the developer."),
+     "If it happens again, send the run log (run.log) to the developer. See the FAQ for its location."),
+    ("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n后台服务异常退出：{}",
+     "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\nThe background service quit unexpectedly: {}"),
     ("已退回更新前的版本\n\nLiveCueDesk 无法自动重新打开，需手动打开。",
      "Reverted to the previous version\n\nLiveCueDesk couldn’t reopen itself. Open it again."),
 ]
@@ -1797,6 +1799,16 @@ MAIN_DIALOGS = [
 def test_main_dialog_wording_is_pinned_in_both_languages(pair):
     """main.py 这几个弹框的定稿中英逐字钉住（读语法树，不 import main）。"""
     assert pair in _l_pairs(REPO / "main.py")
+
+
+def test_the_crash_dialog_only_mentions_the_run_log_where_one_is_written():
+    """运行日志只在 macOS 上写（app/runlog.py）：别的系统上弹框不提这个文件，留报错原话。"""
+    tree = ast.parse((REPO / "main.py").read_text(encoding="utf-8"))
+    (branch,) = [n for n in ast.walk(tree) if isinstance(n, ast.If)
+                 and ast.unparse(n.test) == "sys.platform == 'darwin'" and "run.log" in ast.unparse(n)]
+    assert "run.log" in ast.unparse(branch.body[0])
+    other = ast.unparse(branch.orelse[0])
+    assert "run.log" not in other and ".format(of(exc))" in other
 
 
 # ---- 检查更新失败不再无声 ---------------------------------------------------------------------

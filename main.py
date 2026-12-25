@@ -1231,11 +1231,17 @@ def run_with_window(args):
             if isinstance(exc, ImportError):
                 _forget_install_failure()      # 缺模块：下次启动立刻重试安装
                 message = _PARTS_MISSING
-            else:
+            elif sys.platform == "darwin":
                 message = L("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n"
-                            "如再次发生，将运行日志（run.log）发送给开发者。",
+                            "如再次发生，将运行日志（run.log）发送给开发者。位置见常见问题。",
                             "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\n"
-                            "If it happens again, send the run log (run.log) to the developer.")
+                            "If it happens again, send the run log (run.log) to the developer. "
+                            "See the FAQ for its location.")
+            else:
+                # 运行日志只在 macOS 上写（app/runlog.py）：别的系统上没有这个文件，报错原话留在弹框里
+                message = L("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n后台服务异常退出：{}",
+                            "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\n"
+                            "The background service quit unexpectedly: {}").format(of(exc))
             _fail_alert(message, log=dialog_log.backend_crashed(of(exc)))
             flush_evidence()
             # 缺模块（ImportError）是起不来，不是崩：退出码 1，看护不重启；其余未预料的异常是崩：退出码 70

@@ -81,10 +81,12 @@ def _stem_tokens(tokens):
 # 跟着变，那是业务决定（CLAUDE.md 第五条），不是加载器能替人做的。
 
 _TRAILING_COMMENT_RE = re.compile(r"\s#")
-# 词表体检的说明经自检「违禁词表」那一行上界面（load_warnings[].text）。英文句末不加句号，
-# 与中文一样：自检把几条说明接在一起时自己加分隔
+# 词表体检的每条说明有两份：text 是原句，终端和审计（自检那一行的 detail）记的是它；ui_text 是界面
+# 详情层用的，每条一行。英文句末都不加句号，与中文一样：自检把几条说明接在一起时自己加分隔
 _COMMENT_ADVICE = L("# 后面的说明被当成词条的一部分了，要单独写一行",
                     "The # note is read as part of the entry. Put it on its own line")
+_COMMENT_ADVICE_UI = L("# 说明被计入词条，需单独成行",
+                       "The # note is read as part of the entry. Put it on its own line")
 
 
 def _char_survives(ch):
@@ -148,7 +150,7 @@ def _required_dead_char(parsed):
 
 
 def _regex_dead_reason(expr):
-    """正则永远匹配不上的原因 (代码, 说明)；看不出问题返回 None。"""
+    """正则永远匹配不上的原因 (代码, 说明, 界面说明)；看不出问题返回 None。"""
     parser = _regex_parser()
     if parser is None:
         return None
@@ -160,9 +162,12 @@ def _regex_dead_reason(expr):
         return None
     if normalize(ch.lower()):
         return ("accent", L("把「{}」改成 [{}{}]", "Change “{}” to [{}{}]")
+                .format(ch, normalize(ch.lower()), ch.lower()),
+                L("将「{}」改为 [{}{}]", "Change “{}” to [{}{}]")
                 .format(ch, normalize(ch.lower()), ch.lower()))
     return ("punctuation", L("删掉「{}」，或在它后面加 ?", "Delete “{}”, or add ? after it")
-            .format(ch))
+            .format(ch),
+            L("删除「{}」，或在其后添加 ?", "Delete “{}”, or add ? after it").format(ch))
 
 
 def _regex_comment_reason(expr, dead):
@@ -181,10 +186,13 @@ def _regex_comment_reason(expr, dead):
             continue
         head_dead = _regex_dead_reason(head)
         if head_dead is None:
-            return ("trailing_comment", _COMMENT_ADVICE)
+            return ("trailing_comment", _COMMENT_ADVICE, _COMMENT_ADVICE_UI)
         return (head_dead[0], L("{}；行尾的 # 说明也要挪到单独一行",
                                 "{}. Also move the # note at the end of the line to its own "
-                                "line").format(head_dead[1]))
+                                "line").format(head_dead[1]),
+                L("{}；行尾的 # 说明需单独成行",
+                  "{}. Also move the # note at the end of the line to its own line")
+                .format(head_dead[2]))
     return dead
 
 
@@ -230,6 +238,8 @@ class BannedTermDetector:
                     print("[警告] 违禁词表里的正则无效，已跳过：{}（{}）".format(raw, exc))
                     self._warn(line, raw, "invalid_regex",
                                L("正则写法有错，没有生效（{}）", "The pattern has an error ({})")
+                               .format(of(exc)),
+                               L("正则语法错误（{}）", "The pattern has an error ({})")
                                .format(of(exc)), loaded=False)
                     continue
                 self.patterns.append({"raw": raw, "re": compiled})
@@ -237,12 +247,13 @@ class BannedTermDetector:
                 dead = _regex_dead_reason(expr)
                 if dead:
                     dead = _regex_comment_reason(expr, dead)
-                    self._warn(line, raw, dead[0], dead[1], loaded=True)
+                    self._warn(line, raw, dead[0], dead[1], dead[2], loaded=True)
                 continue
             norm = normalize(raw)
             if not norm:
                 self._warn(line, raw, "empty", L("去掉标点后什么都不剩，没有生效",
                                                  "Nothing is left once punctuation is removed"),
+                           L("去除标点后内容为空", "Nothing is left once punctuation is removed"),
                            loaded=False)
                 continue
             tokens = norm.split()
@@ -254,7 +265,8 @@ class BannedTermDetector:
             })
             self.loaded.append(raw)
             if _TRAILING_COMMENT_RE.search(raw):
-                self._warn(line, raw, "trailing_comment", _COMMENT_ADVICE, loaded=True)
+                self._warn(line, raw, "trailing_comment", _COMMENT_ADVICE, _COMMENT_ADVICE_UI,
+                           loaded=True)
         self._window = deque()      # [(ts, normalized_text)]
         self._last_hit = {}         # term.raw -> ts，命中冷却，避免刷屏
 
@@ -267,14 +279,17 @@ class BannedTermDetector:
         self._window.clear()
         self._last_hit.clear()
 
-    def _warn(self, line, raw, reason, text, loaded):
+    def _warn(self, line, raw, reason, text, ui_text, loaded):
         # 英文把行号挪到词条后面：“re:é” (line 3) never matches: …；没有行号时就是 “re:é” never …
         where = L("第 {} 行", " (line {})").format(line) if line else ""
         self.load_warnings.append({
             "line": line, "entry": raw, "reason": reason, "loaded": loaded,
             "text": L("{}「{}」{}：{}", "“{1}”{0} {2}: {3}").format(
                 where, raw, L("匹配不上", "never matches") if loaded else L("没有生效", "isn’t active"),
-                text)})
+                text),
+            "ui_text": L("{}「{}」{}：{}", "“{1}”{0} {2}: {3}").format(
+                where, raw, L("无法匹配", "never matches") if loaded else L("未生效", "isn’t active"),
+                ui_text)})
 
     @property
     def enabled(self):

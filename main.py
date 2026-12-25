@@ -277,10 +277,13 @@ def _hand_off_dialogs():
     _INFO_DIALOG = _LAUNCH_DIALOG = None
 
 
-def _fail_alert(message):
+def _fail_alert(message, detail=None):
     """报告致命问题：终端打印之外，无终端时必须弹系统对话框——否则用户只会看到
-    程序无声消失。"""
+    程序无声消失。detail（返回码、完整路径、系统原话）只打印，不上弹框；双击打开时
+    stdout 由 app/runlog.py 接进运行日志，查得到。"""
     print("⚠️ " + message)
+    if detail:
+        print(detail)
     _close_launch_dialog()        # 「正在启动」不能和出错的对话框叠在一起，也不能在出错之后还挂着
     if os.environ.get("CI") or _has_console():
         return
@@ -319,9 +322,10 @@ def _first_run_dialog(text=None):
         return
     _FIRST_RUN_SHOWN = True
     _close_launch_dialog()        # 「正在启动」换成安装说明
-    _info_dialog(text or L("第一次用，正在装组件，大约 2–5 分钟。\n装好窗口会自己打开，先别再点开程序。",
-                           "First launch: installing components, about 2–5 minutes.\n"
-                           "The window opens when it’s done. Don’t open the app again until then."))
+    _info_dialog(text or L("正在安装组件\n\n约 2–5 分钟，完成后自动打开窗口。\n安装期间请勿再次打开程序。",
+                           "Installing components\n\n"
+                           "This takes about 2–5 minutes. The window opens when it’s done.\n"
+                           "Don’t open the app again during installation."))
 
 
 def _existing_instance_url(base_port):
@@ -410,9 +414,10 @@ def ensure_env():
     if not in_project_venv:
         state, lock = _acquire_bootstrap_lock()
         if state == "busy":
-            _fail_alert(L("另一份 LiveCueDesk 还在装组件，等它装完再打开。",
-                          "Another copy of LiveCueDesk is still installing components. Wait for it to "
-                          "finish, then open the app again."))
+            _fail_alert(L("组件仍在安装\n\n另一份 LiveCueDesk 正在安装组件。完成后重新打开。",
+                          "Components are still installing\n\n"
+                          "Another copy of LiveCueDesk is installing them. Open the app again when it "
+                          "finishes."))
             return
     log_path = None
     target_version = None
@@ -549,16 +554,17 @@ def ensure_env():
             os.execv(str(vpy), exec_args(argv))
     except Exception as exc:
         # 按 pip 输出里真实出现的字样说明（磁盘满 / 连不上软件包服务器 / 没有适用于
-        # 这个 Python 的安装包），附日志位置——不再把 CalledProcessError 原文给中控
+        # 这个 Python 的安装包）；日志位置、返回码只打终端——不再把 CalledProcessError 原文给中控
         try:
             from app import bootstrap
-            message = bootstrap.failure_text(exc, log_path, python_version=target_version,
-                                             root=ROOT)
+            message, detail = bootstrap.failure_text(exc, log_path, python_version=target_version,
+                                                     root=ROOT)
         except Exception:
-            message = (L("组件没装完。\n看看网络，再打开程序，会接着装。\n技术细节：{}",
-                         "Installation didn’t finish.\nCheck your network, then open the app again "
-                         "to continue.\nDetails: {}").format(of(exc)))
-        _fail_alert(message)
+            message = L("组件安装失败\n\n检查网络连接后重新打开，将继续安装。",
+                        "Component installation failed\n\n"
+                        "Check your network, then reopen the app to continue.")
+            detail = L("技术细节：{}", "Details: {}").format(of(exc))
+        _fail_alert(message, detail)
     finally:
         if lock is not None:
             try:
@@ -581,14 +587,16 @@ def _forget_install_failure():
     _forget_ready()
 
 
+# 组件不全、程序起不来：模块级 import 失败和后台服务缺模块（run_with_window）弹同一份
+_PARTS_MISSING = L("缺少必要组件\n\nLiveCueDesk 无法启动。\n检查网络连接后重新打开，将继续安装。",
+                   "Required components are missing\n\nLiveCueDesk can’t start.\n"
+                   "Check your network, then reopen the app to continue.")
+
 try:
     from app.translator import TRANSLATOR_CHOICES, restore_engine  # noqa: E402
 except ImportError as exc:
     _forget_install_failure()
-    _fail_alert(L("组件没装全，程序打不开。\n看看网络，再打开程序，会接着装。\n技术细节：{}",
-                  "Some components are missing, so the app can’t start.\n"
-                  "Check your network, then open the app again to finish installing.\nDetails: {}")
-                .format(of(exc)))
+    _fail_alert(_PARTS_MISSING, L("技术细节：{}", "Details: {}").format(of(exc)))
     sys.exit(1)
 
 
@@ -744,9 +752,9 @@ def _check_update_guard(others_running=None):
     except Exception as exc:
         # 程序文件已经退回了，内存里却还是新版本的代码：不能接着往下跑。说清楚、退出；再开一次就是旧版本
         print("[错误] 已退回更新前的版本，但重新启动没成功（{}）".format(type(exc).__name__))
-        _fail_alert(L("已退回更新前的版本，但没能自动重开。请再打开一次 LiveCueDesk。",
-                      "The app went back to the previous version but couldn’t reopen itself. Open "
-                      "LiveCueDesk again."))
+        _fail_alert(L("已退回更新前的版本\n\nLiveCueDesk 无法自动重新打开，需手动打开。",
+                      "Reverted to the previous version\n\n"
+                      "LiveCueDesk couldn’t reopen itself. Open it again."))
         raise SystemExit(1) from None
 
 
@@ -871,10 +879,12 @@ async def main_async(args, state=None):
     if server is None:
         if state is not None:
             state["failed"] = True   # 告诉窗口线程别开窗口了
-        _fail_alert(L("启动不了，端口 {}–{} 都被占了。\n关掉占用它们的程序再打开。\n系统返回：{}",
-                      "The app can’t start. Ports {}–{} are all in use.\n"
-                      "Quit the apps using them, then open the app again.\nDetails: {}").format(
-                        args.port, args.port + 9, last_exc))
+        # 任何 OSError 都会走到这里，不只是端口被占，所以只说不可用；系统原话只打终端
+        _fail_alert(L("无法启动，端口不可用\n\n无法使用端口 {}–{}。\n退出占用这些端口的程序，再重新打开。",
+                      "No available ports\n\nLiveCueDesk couldn’t use ports {}–{}.\n"
+                      "Quit any apps using those ports, then reopen LiveCueDesk.").format(
+                        args.port, args.port + 9),
+                    L("系统返回：{}", "Details: {}").format(last_exc))
         sys.exit(1)
     server.config["version"] = local_version()
     # 界面语言的几个字段（记录与系统里的界面语言那一行、页面重载用）。闸关着、没有一次性覆盖时一个键都不加：
@@ -886,7 +896,14 @@ async def main_async(args, state=None):
     except RuntimeError as exc:   # 例如缺少翻译引擎的 API Key
         if state is not None:
             state["failed"] = True
-        _fail_alert(of(exc))
+        message = L("无法启动\n\n{}。", "Can’t start\n\n{}.").format(of(exc))
+        from app.translator import ENGINE_KEY_ENV
+        if args.translator in ENGINE_KEY_ENV:
+            # 界面里选过的引擎缺密钥时 restore_engine 已换回自动，走到这里的是命令行指定了引擎的
+            message += L("\n去掉 --translator 参数后重新启动，在「字幕 > 翻译引擎」中填写。",
+                         "\nStart again without --translator, then enter the key in "
+                         "Captions > Translation Engine.")
+        _fail_alert(message)
         sys.exit(1)
     updater = Updater(server)
     pipeline.updater = updater
@@ -951,7 +968,7 @@ async def main_async(args, state=None):
     else:
         # 正常启动（不是崩了被拉起来）：上一次留下的直播中记号里有直播间地址和带签名的流地址，不留到下一场
         pipeline.discard_live_marker()
-        await server.status("idle", L("在页面里输入直播间地址开始翻译", "Enter a live link to start."))
+        await server.status("idle", "")      # 在哪输入由首页输入框自己的占位字说
         print("未指定直播间地址——在打开的网页里输入地址点「开始翻译」即可。")
 
     # 浏览器和命令行模式：关终端窗口（SIGHUP）、kill（SIGTERM）、Ctrl-C 先把这一场的审计收尾再退出
@@ -1043,21 +1060,21 @@ def main():
         missing = []
         from app.ffmpeg_bin import find_ffmpeg
         if find_ffmpeg() is None:
-            missing.append(L("找不到 ffmpeg，重开程序会自动补装。",
-                             "Audio (ffmpeg) is missing. Quit and reopen the app to install it."))
+            missing.append(L("音频组件 ffmpeg 未安装。", "Audio (ffmpeg) isn’t installed."))
         try:
             import faster_whisper  # noqa: F401
         except ImportError:
             print("[提示] 缺组件 faster-whisper")
-            missing.append(L("语音识别的组件没装好，重开程序会自动补装。",
-                             "The speech recognition component isn’t installed. Quit and reopen the "
-                             "app to install it."))
+            missing.append(L("语音识别组件未安装。", "The speech recognition component isn’t installed."))
         if missing:
+            reopen = L("重新打开后将自动安装。", "Reopen the app to install them.")
             if args.url:
-                _fail_alert(L("\n", "\n").join(missing))
+                _fail_alert(L("缺少必要组件\n\n", "Required components are missing\n\n")
+                            + L("\n", "\n").join(missing + [reopen]))
                 sys.exit(1)
             for m in missing:
                 print("⚠️ " + m)
+            print(reopen)
     use_window = not args.browser and not args.no_open
     if use_window:
         try:
@@ -1145,18 +1162,17 @@ def run_with_window(args):
         # 端口上那一份不是这个文件夹里的（新下了一版、旧的还开着；或者开着另一个副本）：照旧打开它，
         # 但说清楚打开的是哪一份，不然看起来像「界面自己变了」（app/instance.py other_install_text）。
         # 和下面 --url 那句并进同一个框：_info_dialog 同一时刻只管一个
-        from app.instance import other_install_text
-        notes = []
-        other = other_install_text(existing)
-        if other is not None:
-            notes.append(other)
+        from app.instance import ALREADY_OPEN_TITLE, other_install_text
+        link_note = None
         if args.url:
             # 地址没有送进那个实例：明说，别让用户以为已经在监听
-            notes.append(L("程序已经开着，直播间没有自动开始。\n在那个窗口里贴上地址，点「开始翻译」。",
-                           "The app is already open, so this live link didn’t start.\n"
-                           "Paste the link in that window, then click Start."))
-        if notes:
-            _info_dialog(L("\n\n", "\n\n").join(notes))
+            link_note = L("直播间未自动开始。可在已打开的窗口中粘贴链接，点「开始翻译」。",
+                          "This live link didn’t start. You can paste it in the open window, then click Start.")
+        note = other_install_text(existing, link_note)
+        if note is None and link_note is not None:
+            note = ALREADY_OPEN_TITLE + link_note
+        if note is not None:
+            _info_dialog(note)
         from app.macbrand import brand_mac_app
         from app.window_attention import expose_attention
         from app.window_close import confirm_localization_kwargs
@@ -1204,7 +1220,13 @@ def run_with_window(args):
         except Exception as exc:
             if isinstance(exc, ImportError):
                 _forget_install_failure()      # 缺模块：下次启动立刻重试安装
-            _fail_alert(L("后台服务异常退出：{}", "The background service quit unexpectedly: {}")
+                message = _PARTS_MISSING
+            else:
+                message = L("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n"
+                            "如再次发生，将运行日志（run.log）发送给开发者。",
+                            "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\n"
+                            "If it happens again, send the run log (run.log) to the developer.")
+            _fail_alert(message, L("后台服务异常退出：{}", "The background service quit unexpectedly: {}")
                         .format(of(exc)))
             flush_evidence()
             # 缺模块（ImportError）是起不来，不是崩：退出码 1，看护不重启；其余未预料的异常是崩：退出码 70

@@ -127,10 +127,10 @@ NON_UI_CHINESE = {
     },
     "app/supervisor.py": {
         "崩了自己起来的看护：到限停手时弹的系统对话框，中文一段、英文一段并列（DIALOG_TITLE、DIALOG_ZH_*，"
-        "英文那两段在同一处写着）。看护在 Python 刚起来时就跑，读不到界面语言设置，也不能 import app.i18n；"
+        "英文那几段在同一处写着）。看护在 Python 刚起来时就跑，读不到界面语言设置，也不能 import app.i18n；"
         "其余中文都是 [信息]/[警告] 开头的终端行和日志行": (
-            "LiveCueDesk 在 {minutes} 分钟里意外退出了 {count} 次，不再自动重开。",
-            "再打开一次试试，还不行就把 logs 文件夹里最新的 supervisor 日志发给开发者。"),
+            "LiveCueDesk 多次意外退出", "{minutes} 分钟内退出 {count} 次，已停止自动重新打开。",
+            "重新打开后仍意外退出时，将程序文件夹 logs 中最新的 supervisor 日志发送给开发者。"),
     },
 }
 

@@ -37,7 +37,7 @@ NOT_IN_CODE = {
     "查流地址": "动词原形 look up 在界面里只以 looks up、Looking up 的变形出现，整词对不上；用法已落在代码里",
     "评论流": "表里写的是「实在需要时才说」，界面里目前没有用到 comment stream 这个词组",
     "文件与文件夹": "macOS 系统设置里的原名；只出现在 .app 启动器的对话框正文里，由 tests/test_mac_bundle.py 约 303 行那句钉着",
-    "先用终端打开": "这个按钮在 .app 启动器里，由 tests/test_mac_bundle.py 的 ASK_BUTTONS（「先用终端打开 · Open in Terminal」）钉着",
+    "用终端打开": "这个按钮在 .app 启动器里，由 tests/test_mac_bundle.py 的 ASK_BUTTONS（「用终端打开 · Open in Terminal」）钉着",
     "Giveaway": "英文句子里写小写复数 giveaways，整词对不上单数；中文臂里原样写 Giveaway",
     "没有这个数（小结卡片）": "写法是 —，没有字母可搜",
     "序号": "写法是 # 加数字，没有字母可搜",

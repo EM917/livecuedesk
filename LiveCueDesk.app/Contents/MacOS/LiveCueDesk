@@ -50,24 +50,24 @@ FDA_SETTINGS="x-apple.systempreferences:com.apple.preference.security?Privacy_Al
 # 按钮上的字中英并列，比较在 AppleScript 里做，交回来的只有 ASCII 的这两个词。$1=正文 $2=输入框里预填的一行
 ask_folder() {
   osascript -e 'on run argv' \
-            -e "set b to button returned of (display dialog (item 1 of argv) default answer (item 2 of argv) with title \"$TITLE\" buttons {\"关闭 · Close\", \"先用终端打开 · Open in Terminal\", \"打开系统设置 · Open System Settings\"} default button 3 cancel button 1 with icon caution)" \
+            -e "set b to button returned of (display dialog (item 1 of argv) default answer (item 2 of argv) with title \"$TITLE\" buttons {\"关闭 · Close\", \"用终端打开 · Open in Terminal\", \"打开系统设置 · Open System Settings\"} default button 3 cancel button 1 with icon caution)" \
             -e 'if b is "打开系统设置 · Open System Settings" then return "settings"' \
-            -e 'if b is "先用终端打开 · Open in Terminal" then return "terminal"' \
+            -e 'if b is "用终端打开 · Open in Terminal" then return "terminal"' \
             -e 'end run' "$1" "$2" 2>/dev/null
 }
 
-# 程序文件夹里的文件在、却打不开：说读不了、照抄系统的原话。不再提 Python：这时根本还没去找它。$1=文件 $2=原话
+# 程序文件夹里的文件在、却打不开：说读不了。不再提 Python：这时根本还没去找它。$1=文件 $2=原话
 # 只有原话是 Operation not permitted 时才给系统设置那几步和两个按钮：10-29 那台机器上系统返回的就是这一句，
-# sandbox-exec 拒绝打开时也是它。别的原话只说读不了、给 Start.command 和重新下载。Permission denied 也归这边：
+# sandbox-exec 拒绝打开时也是它。别的只说哪个文件读不了、照抄原话（这时没有日志可写），给 Start.command 和重新下载。Permission denied 也归这边：
 # chmod 000 做出来的就是它，那是文件自己的读写权限，「文件与文件夹」「完全磁盘访问权限」的开关管不着，
 # 照那几步做也不会好
 cannot_read() {
-  local zh_folder en_folder zh en rc
+  local zh_folder en_folder zh en
   case "$2" in
     "Operation not permitted") ;;
     *)
-      say "读不了程序文件 $1，系统返回：$2。${NL}${NL}双击同一文件夹里的 Start.command 试试，还不行就重新下载完整项目。" \
-          "Couldn’t read a file in the app’s folder: $1. Details: $2.${NL}${NL}Try double-clicking Start.command in the same folder. If that doesn’t work, download a fresh copy of the complete project."
+      say "无法读取程序文件${NL}${NL}${1##*/}：$2${NL}改为打开同一文件夹中的 Start.command。仍无法打开时，重新下载 LiveCueDesk。" \
+          "Can’t read an app file${NL}${NL}${1##*/}: $2${NL}Open Start.command in the same folder instead. If that doesn’t work, download LiveCueDesk again."
       exit 1
       ;;
   esac
@@ -78,29 +78,28 @@ cannot_read() {
     "$HOME/Downloads/"*) zh_folder="「“下载”文件夹」"; en_folder="its Downloads Folder switch" ;;
     *) zh_folder="程序所在位置对应的那一项"; en_folder="the switch under it for the place the app is in" ;;
   esac
-  zh="macOS 不让 LiveCueDesk 读它所在的文件夹（$DIR）。${NL}${NL}"
-  zh="${zh}1. 点「打开系统设置」，在「文件与文件夹」里打开 LiveCueDesk 下面${zh_folder}的开关${NL}"
-  zh="${zh}2. 列表里没有它：回到「隐私与安全性」，进「完全磁盘访问权限」，点「+」，按 ⌘⇧G，贴上下面的路径，回车，点「打开」，再打开它的开关${NL}"
-  zh="${zh}3. 重新双击 LiveCueDesk${NL}${NL}也可以点「先用终端打开」。LiveCueDesk 不会自己改系统设置。系统返回：$2"
-  en="macOS won’t let LiveCueDesk read the folder it’s in ($DIR).${NL}${NL}"
-  en="${en}1. Click Open System Settings. In Files & Folders, find LiveCueDesk and turn on ${en_folder}.${NL}"
-  en="${en}2. Not listed? Go back to Privacy & Security, open Full Disk Access, click +, press ⌘⇧G, paste the path below, press Return, click Open, then turn on its switch.${NL}"
-  en="${en}3. Double-click LiveCueDesk again.${NL}${NL}Or click Open in Terminal. LiveCueDesk never changes system settings itself. Details: $2"
+  # 复制路径放在第 1 步：点了「打开系统设置」这个框就关了，到第 2 步再提醒已经来不及
+  zh="无法读取程序文件夹${NL}${NL}"
+  zh="${zh}1. 复制下方路径，点「打开系统设置」，在「文件与文件夹」中打开 LiveCueDesk 下${zh_folder}的开关。${NL}"
+  zh="${zh}2. 列表中没有时，返回「隐私与安全性」，打开「完全磁盘访问权限」，点「+」，按 ⌘⇧G 粘贴该路径，按回车键，点「打开」，再打开它的开关。${NL}"
+  zh="${zh}3. 重新打开 LiveCueDesk。${NL}LiveCueDesk 不会自行更改系统设置。"
+  en="Can’t read the app’s folder${NL}${NL}"
+  en="${en}1. Copy the path below and click Open System Settings. In Files & Folders, find LiveCueDesk and turn on ${en_folder}.${NL}"
+  en="${en}2. If it’s not listed, go back to Privacy & Security, open Full Disk Access, click +, press ⌘⇧G, paste the path, press Return, click Open, then turn on its switch.${NL}"
+  en="${en}3. Open LiveCueDesk again.${NL}LiveCueDesk never changes system settings itself."
   case "$(ask_folder "$zh$NL$NL$en" "$APP")" in
     settings)
-      # 先开「文件与文件夹」那一页；打不开再开「完全磁盘访问权限」那一页；都不成就照实说 open 返回了什么
+      # 先开「文件与文件夹」那一页；打不开再开「完全磁盘访问权限」那一页；都不成就说没打开、该去哪一页
       open "$FILES_SETTINGS" && exit 1
       open "$FDA_SETTINGS" && exit 1
-      rc=$?
-      say "没能打开「系统设置」（错误 $rc）。${NL}${NL}自己打开「系统设置」→「隐私与安全性」→「文件与文件夹」。" \
-          "Couldn’t open System Settings (error $rc).${NL}${NL}Open System Settings > Privacy & Security > Files & Folders yourself."
+      say "无法打开系统设置${NL}${NL}手动打开「系统设置 > 隐私与安全性 > 文件与文件夹」。" \
+          "Couldn’t open System Settings${NL}${NL}Go to System Settings > Privacy & Security > Files & Folders."
       ;;
     terminal)
       # 交给「终端」：本程序由它启动，这个进程就此退出
       open -a Terminal "$DIR/Start.command" && exit 0
-      rc=$?
-      say "没能打开「终端」（错误 $rc）。${NL}${NL}在访达里打开程序所在的文件夹，双击 Start.command。" \
-          "Couldn’t open Terminal (error $rc).${NL}${NL}Open the app’s folder in Finder and double-click Start.command."
+      say "无法打开「终端」${NL}${NL}在访达中打开程序文件夹，双击 Start.command。" \
+          "Couldn’t open Terminal${NL}${NL}Open the app’s folder in Finder, then double-click Start.command."
       ;;
   esac
   exit 1
@@ -117,16 +116,16 @@ cannot_read() {
 # 命令预填在输入框里，可以选中复制
 case "$0" in
   */AppTranslocation/*)
-    dialog "macOS 把 LiveCueDesk 放到了临时位置运行，找不到其它程序文件。\n\n打开「终端」，输入下面这行命令和一个空格，把 LiveCueDesk 所在的文件夹拖进去，按回车，再重新双击。" \
-           "macOS is running LiveCueDesk from a temporary location, so it can’t find the rest of its files.\n\nOpen Terminal, type the command below and a space, drag in the folder that contains LiveCueDesk, and press Return. Then double-click LiveCueDesk again." \
+    dialog "找不到其他程序文件\n\nmacOS 正在从临时位置运行 LiveCueDesk。\n1. 在「终端」中输入下方命令和一个空格，拖入 LiveCueDesk 所在的文件夹，按回车键。\n2. 重新打开 LiveCueDesk。\n此命令会移除该文件夹的下载隔离标记。" \
+           "Can’t find the rest of the app’s files\n\nmacOS is running LiveCueDesk from a temporary location.\n1. In Terminal, type the command below and a space, drag in the folder that contains LiveCueDesk, and press Return.\n2. Open LiveCueDesk again.\nThis command removes the macOS quarantine flag from that folder." \
            caution "xattr -dr com.apple.quarantine"
     exit 1
     ;;
 esac
 
 if [ ! -f "$DIR/main.py" ]; then
-  dialog "找不到程序文件。\n\n把 LiveCueDesk 放回原来的文件夹，再双击。" \
-         "Couldn’t find the app’s files.\n\nPut LiveCueDesk back in the folder it came from, then double-click it again." caution
+  dialog "无法找到程序文件\n\n将 LiveCueDesk 移回原来的文件夹，再重新打开。" \
+         "Can’t find the app’s files\n\nMove LiveCueDesk back to its original folder, then open it again." caution
   exit 1
 fi
 if why="$(unreadable "$DIR/main.py")"; then
@@ -137,8 +136,8 @@ cd "$DIR"
 # find_python() 和 Start.command 共用一份，见 tools/find_python.sh。传项目根：有 .venv 时
 # 先用建它的那个解释器，「完全磁盘访问权限」才不会因为装了别的 Python 而失效。
 if [ ! -f "$DIR/tools/find_python.sh" ]; then
-  dialog "程序文件不全，缺 tools/find_python.sh。\n\n重新下载完整项目。" \
-         "The file tools/find_python.sh is missing.\n\nDownload a fresh copy of the complete project." caution
+  dialog "程序文件不完整\n\n缺少 find_python.sh。重新下载 LiveCueDesk。" \
+         "App files are incomplete\n\nfind_python.sh is missing. Download LiveCueDesk again." caution
   exit 1
 fi
 if why="$(unreadable "$DIR/tools/find_python.sh")"; then
@@ -148,16 +147,16 @@ fi
 # 打得开、载入以后却没有 find_python（文件被截断、内容不对）：以前这里报 command not found，照样走进
 # 下面「需要先安装 Python」那一支
 if ! type find_python >/dev/null 2>&1; then
-  dialog "程序文件 tools/find_python.sh 内容不完整。\n\n重新下载完整项目。" \
-         "The file tools/find_python.sh is incomplete.\n\nDownload a fresh copy of the complete project." caution
+  dialog "程序文件不完整\n\nfind_python.sh 内容不完整。重新下载 LiveCueDesk。" \
+         "App files are incomplete\n\nfind_python.sh is incomplete. Download LiveCueDesk again." caution
   exit 1
 fi
 
 # 走到这里 find_python 确实跑过了：只有它真的找不到 Python 才说要装
 PY="$(find_python "$DIR")" || {
   open "https://www.python.org/downloads/"
-  dialog "要先装 Python 3.10 或更新的版本（免费，约 2 分钟）。\n\n下载页已经打开，装好后再双击一次。" \
-         "LiveCueDesk needs Python 3.10 or later (free, about 2 minutes).\n\nThe download page is open. Install Python, then double-click to open the app again."
+  dialog "需要安装 Python\n\n需要 3.10 或更高版本（免费，约 2 分钟）。\n下载页已打开。安装后重新打开 LiveCueDesk。" \
+         "Python required\n\nVersion 3.10 or later is needed (free, about 2 minutes).\nThe download page is open. Install Python, then open LiveCueDesk again."
   exit 1
 }
 

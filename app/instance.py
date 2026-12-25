@@ -142,10 +142,10 @@ def start_decision(mode, existing, lock_ok, plain=True):
 
 
 ALREADY_RUNNING_TEXT = L(
-    "[信息] LiveCueDesk 已经开着了，点程序坞里的 LiveCueDesk 图标回去。这个终端窗口可以关掉。",
+    "[信息] LiveCueDesk 已在运行，可点程序坞中的图标返回窗口。此终端窗口可以关闭。",
     "[Info] LiveCueDesk is already open. Click its Dock icon to go back to it. You can close this Terminal window.")
 STARTING_TEXT = L(
-    "[信息] 另一份 LiveCueDesk 已经在启动了，等几秒窗口就会出来。这个终端窗口可以关掉。",
+    "[信息] 另一份 LiveCueDesk 正在启动，窗口将在几秒后出现。此终端窗口可以关闭。",
     "[Info] Another copy of LiveCueDesk is already starting. Its window will appear in a few seconds. "
     "You can close this Terminal window.")
 WAIT_SECONDS = 15        # 另一份正在启动时最多等它多久
@@ -177,26 +177,28 @@ def take_instance_lock(root, path=None):
     return True
 
 
-_USE_THIS_ONE = L("要用这个文件夹里的这份，先退出它，再打开一次。",
-                  "To use the one in this folder, quit that copy, then open this one again.")
+_USE_THIS_ONE = L("要使用此文件夹中的版本，退出正在运行的版本后重新打开。",
+                  "To use the one in this folder, quit the open copy, then open this one again.")
+ALREADY_OPEN_TITLE = L("LiveCueDesk 已在运行\n\n", "LiveCueDesk is already open\n\n")
 
 
-def other_install_text(found):
+def other_install_text(found, link_note=None):
     """双击打开、端口上已经有本程序时：不是这一份就返回说明框的文字（成对文案），是这一份或没找到返回 None。
+    写法是标题、空一行、正文；link_note（带着直播间链接启动、链接没有自动开始）给了就放在最后一行「怎么换」前面。
 
     只写观察到的：它说了自己不是这一份（还有它的版本号），或者它没说自己是哪一份。它为什么开着、是哪个
     版本更新，都不猜。没说是哪一份的（加这个头之前的版本），它报的版本号也不拿来用。"""
     if found is None or found.same is True:
         return None
+    other = L("已打开另一份 LiveCueDesk\n\n", "Another copy of LiveCueDesk opened\n\n")
     if found.same is False and found.version:
-        first = L("打开的是另一个文件夹里的 v{ver}，它本来就开着。",
-                  "Another copy of the app (v{ver}, from a different folder) was already open, "
-                  "so that one opened.").format(ver=found.version)
+        head = other + L("正在运行的是其他文件夹中的 v{ver}。",
+                         "v{ver} from a different folder was already open.").format(ver=found.version)
     elif found.same is False:
-        first = L("打开的是另一个文件夹里的那份，它本来就开着。",
-                  "Another copy of the app, from a different folder, was already open, "
-                  "so that one opened.")
+        head = other + L("正在运行的是其他文件夹中的版本。", "A copy from a different folder was already open.")
     else:
-        first = L("程序已经开着，打开的是那一份，看不出是不是这个文件夹里的。",
-                  "The app was already open, so that copy opened. It didn’t say which folder it’s from.")
-    return first + "\n" + _USE_THIS_ONE
+        head = ALREADY_OPEN_TITLE + L("已打开正在运行的版本，无法确认其所在文件夹。",
+                                      "The open copy didn’t say which folder it’s from.")
+    if link_note is not None:
+        head = head + "\n" + link_note
+    return head + "\n" + _USE_THIS_ONE

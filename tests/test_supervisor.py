@@ -170,7 +170,17 @@ def test_three_crashes_restart_and_the_fourth_gives_up_with_a_dialog():
     assert len(rig.dialogs) == 1
     text = rig.dialogs[0]
     assert "10" in text and "4" in text
-    assert text.index("LiveCueDesk 在") < text.index("LiveCueDesk quit")   # 中文一段在前、英文一段在后
+    assert text.index("LiveCueDesk 多次意外退出") < text.index("LiveCueDesk keeps quitting")   # 中文一段在前、英文一段在后
+
+
+def test_the_give_up_dialog_is_pinned_in_both_languages():
+    """12-24 定稿：中文一段、英文一段，每段第一行是标题、空一行是正文。"""
+    assert supervisor.dialog_text(4, 10) == (
+        "LiveCueDesk 多次意外退出\n\n10 分钟内退出 4 次，已停止自动重新打开。\n"
+        "重新打开后仍意外退出时，将程序文件夹 logs 中最新的 supervisor 日志发送给开发者。\n\n"
+        "LiveCueDesk keeps quitting unexpectedly\n\nIt quit 4 times in 10 minutes and won’t reopen by itself.\n"
+        "Open it again. If it quits again, send the newest supervisor log from the logs folder in the app "
+        "folder to the developer.")
 
 
 def test_backoff_is_2_5_10_and_restart_no_is_the_count_in_the_window():
@@ -219,7 +229,7 @@ def test_slow_crashes_stop_after_six_restarts_in_an_hour_with_a_dialog_and_a_log
     assert len(rig.dialogs) == 1
     text = rig.dialogs[0]
     assert "60" in text and "7" in text
-    assert text.index("LiveCueDesk 在") < text.index("LiveCueDesk quit")
+    assert text.index("LiveCueDesk 多次意外退出") < text.index("LiveCueDesk keeps quitting")
     assert any("too_many_crashes_hour" in line or "停止重启" in line for line in rig.lines)
 
 

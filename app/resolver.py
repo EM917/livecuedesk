@@ -32,13 +32,19 @@ class ResolveError(RuntimeError):
     login：这次解析里借各浏览器 TikTok 登录时看到的结果，{浏览器: 代码}（代码见
     app/browser_login.py）。上层拿它给中控写「能照做的一步」，不用去解析错误文本。
     只有代码，没有 cookie 的值。
+
+    ui、brief：只给界面用的字（可不给）。message 是审计和终端里记的原句，界面要换说法就另写这两个，
+    不改原句。ui 是整段，第一行是主行，换行以后是详情；brief 是一行短原因，拼进「部分流地址不可用」
+    那张清单（_rejected_list）。没给 ui 的，界面照旧显示原句。
     """
 
-    def __init__(self, message, kind="unknown", status=None, login=None):
+    def __init__(self, message, kind="unknown", status=None, login=None, ui=None, brief=None):
         super().__init__(message)
         self.kind = kind
         self.status = status
         self.login = dict(login or {})
+        self.ui = ui
+        self.brief = brief
 
 
 _DIRECT_RE = re.compile(r"\.(flv|m3u8)(\?|$)", re.IGNORECASE)
@@ -57,6 +63,11 @@ _BROWSER_HEADERS = {
                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"),
     "Accept-Language": "en-US,en;q=0.9",
 }
+
+
+# 域名查不到时让人核对的两件事：单独报错时在详情里，拼成清单时在清单下面补一行
+_CHECK_DNS = L("检查网络连接和 DNS 设置后重试。",
+               "Check your network connection and DNS settings, then try again.")
 
 
 async def _host_is_private(host):
@@ -82,7 +93,11 @@ async def _host_is_private(host):
         # 就被终止、审计里 layers=[]。如实说是 DNS 问题，kind=network 可重试。
         raise ResolveError(L("流媒体域名解析失败：{}（检查网络 / DNS）",
                              "Couldn’t resolve the stream host {}. Check your network and DNS.")
-                           .format(host), kind="network") from exc
+                           .format(host), kind="network",
+                           ui=L("无法解析流地址域名\n找不到域名 {}。\n",
+                                "Can’t find stream host\nCouldn’t find the host {}.\n").format(host)
+                           + _CHECK_DNS,
+                           brief=L("找不到域名 {}", "couldn’t find the host {}").format(host)) from exc
     for info in infos:
         try:
             ip = ipaddress.ip_address(info[4][0])
@@ -109,13 +124,30 @@ async def _check_media_url(url, trusted=False):
     parsed = urlparse(url)
     allowed = ("http", "https", "file") if trusted else ("http", "https")
     if parsed.scheme not in allowed:
+        if parsed.scheme:
+            why = L("地址类型为 {}，仅支持 http 和 https。",
+                    "The URL type is {}. Only http and https are supported.").format(parsed.scheme)
+            brief = L("地址类型为 {}，不支持", "URL type {} isn’t supported").format(parsed.scheme)
+        else:
+            why = L("地址缺少 http:// 或 https://。", "The URL is missing http:// or https://.")
+            brief = L("地址缺少 http:// 或 https://", "URL is missing http:// or https://")
         raise ResolveError(L("不支持的地址协议：{}（只接受 http/https 直播流）",
                              "Unsupported URL scheme: {}. Only http and https streams are accepted.")
-                           .format(parsed.scheme or L("(空)", "(empty)")))
+                           .format(parsed.scheme or L("(空)", "(empty)")),
+                           ui=L("不支持此流地址\n", "Unsupported stream URL\n") + why, brief=brief)
     if not trusted and await _host_is_private(parsed.hostname):
         raise ResolveError(L("拒绝访问内网/本机地址的流媒体地址（安全限制）",
                              "Refused a stream URL on this computer or the local network "
-                             "(safety check)."))
+                             "(safety check)."),
+                           ui=L("未连接本机或局域网流地址\n"
+                                "出于安全考虑，程序不连接自动获取的本机或局域网地址。\n"
+                                "手动粘贴的流地址不受影响。",
+                                "Local stream URL not connected\n"
+                                "For safety, the app doesn’t connect to local addresses it finds "
+                                "automatically.\n"
+                                "Stream URLs you paste yourself aren’t affected."),
+                           brief=L("指向本机或局域网，出于安全考虑未连接",
+                                   "on this computer or local network, not connected for safety"))
     return url
 
 
@@ -1406,6 +1438,18 @@ def _ui_reason(exc):
     return Bi(str(text), text.en.rstrip(".")) if isinstance(text, Bi) else text
 
 
+def _rejected_list(rejected):
+    """界面详情里那张「部分流地址不可用」清单：每个来源一行。同一来源、同一原因只列一次（直播页兜底会
+    借登录、匿名各抓一遍，常拿到同一个地址）。域名查不到的那一种，下面补一行该核对什么，只补一次。
+    审计和终端里的那一句不走这里（见 resolve_stream_url 收尾处）。"""
+    lines = [L("部分流地址不可用：", "Some stream URLs can’t be used:")]
+    lines += dict.fromkeys(L("{}：{}", "{}: {}").format(layer, exc.brief or _ui_reason(exc))
+                           for layer, exc in rejected)
+    if any(exc.kind == "network" for _, exc in rejected):
+        lines.append(_CHECK_DNS)
+    return L("\n", "\n").join(lines)
+
+
 def _page_attempts(cookies_browser):
     """直播页兜底层依次怎么抓：浏览器名 = 借它的登录，None = 匿名。惰性地给——借登录的
     浏览器要看这次解析里已经读到了谁的登录（_iter_borrow）。"""
@@ -1825,14 +1869,16 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
             # 接口早就说了「不给程序」，后面各层也都没拿到：把这个明确的原因
             # 传上去，上层据此隔一会儿自动重试，而不是当成普通失败
             kind, message = "browser_only", of(browser_only)
+        ui = None
         if rejected:
+            ui = message + L("\n", "\n") + _rejected_list(rejected)
             message += L("（另有拿到的地址没过安全校验：{}）",
                          " (Other stream URLs were found but failed the safety check: {})").format(
                 L("；", "; ").join(L("{}：{}", "{}: {}").format(layer, _ui_reason(exc))
                                   for layer, exc in rejected))
             if kind == "unknown" and any(exc.kind == "network" for _, exc in rejected):
                 kind = "network"          # DNS 解析失败：可重试，别当成谜之失败
-        raise ResolveError(message, kind=kind, login=_LOGIN_OBS.get())
+        raise ResolveError(message, kind=kind, login=_LOGIN_OBS.get(), ui=ui)
     lines = [line.strip() for line in out.splitlines() if line.strip()]
     if not lines:
         # 退出码 0 但没有任何输出：我们不知道发生了什么，不能替它说「下播了」

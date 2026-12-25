@@ -220,17 +220,15 @@ def test_a_rebuild_clears_the_marker(project):
 
 # ---- 失败说明 ------------------------------------------------------------------------------
 
-PIP_MISSING_ZH = ("缺少安装工具 pip，补装没成功。\n"
-                  "下次打开程序会自动重装组件，约 1.4 GB，要联网。")
-PIP_MISSING_EN = ("The installer tool, pip, is missing and couldn’t be restored.\n"
-                  "The next time you open the app, it reinstalls its components (about 1.4 GB, needs an "
-                  "internet connection).")
+PIP_MISSING_ZH = "无法安装组件\n\n缺少安装工具 pip。\n重新打开后将重新安装组件（约 1.4 GB，需要联网）。"
+PIP_MISSING_EN = ("Couldn’t install components\n\nThe installer tool, pip, is missing.\n"
+                  "Reopen the app to reinstall its components (about 1.4 GB, needs an internet connection).")
 # 重建记号没写成：下次启动不会自动重建，不承诺，给照做的步骤
-PIP_UNMARKED_ZH = ("缺少安装工具 pip，补装没成功。\n"
-                   "删掉程序文件夹里的 .venv，再打开程序，组件会重装，约 1.4 GB，要联网。")
-PIP_UNMARKED_EN = ("The installer tool, pip, is missing and couldn’t be restored.\n"
-                   "Delete the .venv folder in the app folder, then open the app again. It reinstalls its "
-                   "components (about 1.4 GB, needs an internet connection).")
+PIP_UNMARKED_ZH = ("无法安装组件\n\n缺少安装工具 pip。删除程序文件夹中的 .venv，然后重新打开。\n"
+                   "组件将重新安装（约 1.4 GB，需要联网）。")
+PIP_UNMARKED_EN = ("Couldn’t install components\n\nThe installer tool, pip, is missing. Delete the .venv folder "
+                   "in the app folder, then reopen the app.\n"
+                   "It reinstalls its components (about 1.4 GB, needs an internet connection).")
 
 
 def _refuse_marker_writes(monkeypatch):
@@ -247,17 +245,17 @@ def _refuse_marker_writes(monkeypatch):
 
 def test_the_dialog_for_missing_pip_says_what_happens_next_not_check_the_network(tmp_path):
     log = tmp_path / "logs" / "bootstrap-x.log"
-    text = bootstrap.failure_text(bootstrap.PipMissing(log, marked=True), python_version="3.13",
-                                  root=tmp_path)
-    assert text == PIP_MISSING_ZH + "\n详细记录：{}".format(log)
+    text, detail = bootstrap.failure_text(bootstrap.PipMissing(log, marked=True), python_version="3.13",
+                                          root=tmp_path)
+    assert text == PIP_MISSING_ZH and detail == "详细记录：{}".format(log)
     english = i18n.text(text, i18n.EN)
-    assert english == PIP_MISSING_EN + "\nLog file: {}".format(log)
+    assert english == PIP_MISSING_EN and i18n.text(detail, i18n.EN) == "Log file: {}".format(log)
     assert not i18n.CJK.search(english)
     for t in (text, english):
         assert "网络" not in t and "network" not in t.lower() and "pip install" not in t
-    assert bootstrap.failure_text(bootstrap.PipMissing(marked=True)) == PIP_MISSING_ZH
+    assert bootstrap.failure_text(bootstrap.PipMissing(marked=True)) == (PIP_MISSING_ZH, None)
     # 没说记号写没写成：按没写成算，不承诺下次会重建
-    assert bootstrap.failure_text(bootstrap.PipMissing()) == PIP_UNMARKED_ZH
+    assert bootstrap.failure_text(bootstrap.PipMissing()) == (PIP_UNMARKED_ZH, None)
     assert i18n.text(i18n.of(bootstrap.PipMissing()), i18n.EN) == \
         "pip is missing from .venv and couldn’t be reinstalled in place"
 
@@ -279,10 +277,10 @@ def test_a_marker_that_could_not_be_written_is_not_promised(project, monkeypatch
     assert ("[初始化] pip 原地补装没有成功，重建记号也没写上：请删掉程序文件夹里的 .venv 文件夹，"
             "再重新打开程序") in out
     assert "下次启动会重建" not in out
-    text = bootstrap.failure_text(info.value, python_version=here, root=root)
-    assert text == PIP_UNMARKED_ZH + "\n详细记录：{}".format(log)
+    text, detail = bootstrap.failure_text(info.value, python_version=here, root=root)
+    assert text == PIP_UNMARKED_ZH and detail == "详细记录：{}".format(log)
     english = i18n.text(text, i18n.EN)
-    assert english == PIP_UNMARKED_EN + "\nLog file: {}".format(log)
+    assert english == PIP_UNMARKED_EN and i18n.text(detail, i18n.EN) == "Log file: {}".format(log)
     assert not i18n.CJK.search(english)
     for t in (text, english):
         assert "网络" not in t and "network" not in t.lower() and "pip install" not in t
@@ -295,9 +293,9 @@ def test_a_no_module_named_pip_failure_without_a_marker_gives_the_steps(project,
     root, py, _site, here = project
     tail = "{}: No module named pip".format(py)
     failed = bootstrap.PipFailed(1, tail)
-    assert bootstrap.failure_text(failed, python_version=here) == PIP_UNMARKED_ZH
+    assert bootstrap.failure_text(failed, python_version=here) == (PIP_UNMARKED_ZH, None)
     _refuse_marker_writes(monkeypatch)
-    assert bootstrap.failure_text(failed, python_version=here, root=root) == PIP_UNMARKED_ZH
+    assert bootstrap.failure_text(failed, python_version=here, root=root) == (PIP_UNMARKED_ZH, None)
     assert not (root / ".venv" / bootstrap.NEEDS_REBUILD).exists()
 
 
@@ -308,13 +306,13 @@ def test_a_pip_failure_saying_no_module_named_pip_is_explained_the_same_way(proj
     ready = _fake_core(site)
     tail = "{}: No module named pip".format(py)
     failed = bootstrap.PipFailed(1, tail, root / "logs" / "bootstrap-x.log")
-    text = bootstrap.failure_text(failed, python_version=here, root=root)
-    assert text.startswith(PIP_MISSING_ZH) and "网络" not in text
+    text, _detail = bootstrap.failure_text(failed, python_version=here, root=root)
+    assert text == PIP_MISSING_ZH and "网络" not in text
     assert bootstrap.venv_needs_rebuild(True, here, here, python=py, ready_import=ready)
     # 别的 pip 失败照旧按原来的分类说
-    other = bootstrap.failure_text(bootstrap.PipFailed(2, "ERROR: something new"),
-                                   python_version="3.13")
-    assert "看看网络" in other and "技术细节：代码 2" in other
+    other, detail = bootstrap.failure_text(bootstrap.PipFailed(2, "ERROR: something new"),
+                                           python_version="3.13")
+    assert "检查网络连接" in other and detail == "技术细节：代码 2"
 
 
 # ---- 真跑一次 ensurepip（只在临时 venv 里，不联网） -----------------------------------------

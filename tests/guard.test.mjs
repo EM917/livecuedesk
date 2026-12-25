@@ -645,6 +645,12 @@ test("抽屉：三个按钮各走各的回调；已关注的人按钮写「移�
   const buttons = box.querySelectorAll(".btn");
   assert.deepEqual(buttons.map((b) => b.textContent), ["定位", "移出名单", "忽略"]);
   assert.equal(buttons[1].getAttribute("title"), "移出关注名单", "悬停写全");
+  assert.equal(buttons[1].getAttribute("aria-label"), "移出名单：Ana", "读屏名带上是谁");
+  const other = doc.createElement("div");
+  G.guardRenderEvents(doc, other, { g1: event() }, { marked: {} });
+  const add = other.querySelector(".gev-mark");
+  assert.equal(add.getAttribute("aria-label"), "加入名单：Ana", "读屏名带上是谁");
+  assert.equal(add.getAttribute("title"), "加入关注名单", "悬停写全");
   buttons.forEach((b) => b.click());
   assert.deepEqual(calls, [["locate", "g1"], ["mark", UID_A, false], ["dismiss", "g1"]]);
 });
@@ -667,6 +673,9 @@ test("抽屉：多账号同句的事件折叠成一行，展开后列前 20 个�
   assert.equal(row.querySelector(".gev-more").textContent, "另 5 个");
   const more = () => box.querySelector(".dtl-btn"), folded = () => box.querySelector(".gev-account-list").cls.includes("hidden");
   assert.equal(more().textContent, "查看账号");
+  const kind = row.querySelector(".guard-pill").textContent, time = row.querySelector(".gev-time").textContent;
+  assert.match(time, /^\d\d:\d\d:\d\d$/);
+  assert.equal(more().getAttribute("aria-label"), "查看账号：" + kind + " " + time, "读屏名带上类别和时间");
   assert.deepEqual(row.querySelectorAll(".btn").map((b) => b.textContent), ["查看账号", "定位", "忽略"]);
   assert.equal(row.querySelector(".guard-pill").textContent, "多账号同一句");
   // 默认收着；点开后字不变，整块重画还开着；这件事不在列表里了就忘掉

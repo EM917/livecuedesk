@@ -451,7 +451,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("flash-btn").getAttribute("aria-label"), T("闪购 · 正在停止…", "Flash Sale · Stopping…"));
   });
 
-  test(name("开始被排队中的停止挡住：上面那一行已经写着「「停止」排队中」，结果不再写第二行（谁先到都一样）；上面那一行撤掉了照旧露出来；别的结果不受影响"), () => {
+  test(name("开始被排队中的停止挡住：上面那一行已经写着「「停止」排队中」，结果不再写第二行（谁先到都一样）；停止送到、上面那一行撤掉以后也不再冒出来；别的结果不受影响"), () => {
     const QUEUED = T("「停止」排队中", "Stop queued");
     const both = (page) => ["flash-ctl-note", "flash-note"].map((id) => { const m = msgOf(page, id); return m && m.text; });
     // 结果先到、状态后到（平常的次序：状态还没跟上时「开始」才点得动）
@@ -463,7 +463,7 @@ for (const lang of ["zh", "en"]) {
     push(page, idle({ stop_pending: true }));
     assert.deepEqual(both(page), [QUEUED, null], "再来一份状态也一样");
     push(page, idle());
-    assert.deepEqual(both(page), [null, QUEUED]);
+    assert.deepEqual(both(page), [null, null], "停止送到了：「排队中」已经不准，不再冒出来");
     // 状态先到、结果后到（别的控制页点的也广播到这一页）
     const other = opened(idle({ stop_pending: true }));
     result(other, "start", "stop_pending");
@@ -489,6 +489,9 @@ for (const lang of ["zh", "en"]) {
     // 写死的那几颗箭头藏起来时
     push(page, calm({ paused_reason: "error", attention: ["paused"] }));
     page.el("flash-helper-more").focus();
+    push(page, calm({ paused_reason: "error", attention: ["paused"] }));
+    assert.ok(!hidden(page, "flash-helper-more"));
+    assert.equal(page.active(), page.el("flash-helper-more"), "写死的箭头还露着：再来一份状态不挪走");
     push(page, calm());
     assert.ok(hidden(page, "flash-helper-more"));
     assert.equal(page.active(), ctl(page), "「闪购助手」那一行没有详情了");
@@ -496,6 +499,14 @@ for (const lang of ["zh", "en"]) {
     page.el("flash-note-more").focus();
     result(page, "stop", null);
     assert.equal(page.active(), ctl(page), "结果那一行收掉了");
+    page.el("flash-alerts-title").appendChild(page.el("flash-alerts-more"));   // 假页面是平铺的，照 index.html 把箭头放回标题行里
+    push(page, calm({ alerts: SAMPLE.alerts }));
+    page.el("flash-alerts-more").focus();
+    push(page, calm({ alerts: SAMPLE.alerts }));
+    assert.equal(page.active(), page.el("flash-alerts-more"), "「最近记录」还有记录：不挪走");
+    push(page, calm());
+    assert.ok(hidden(page, "flash-alerts-title"));
+    assert.equal(page.active(), ctl(page), "「最近记录」整行收掉了");
     // 焦点在别处
     push(page, calm(login));
     page.el("flash-toggle").focus();

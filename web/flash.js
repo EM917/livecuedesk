@@ -1122,15 +1122,18 @@ function flashKeepPlace(doc, holders, redraw) {
 }
 
 /* 指令的结果（#flash-note）和按钮下面那句说明（#flash-ctl-note）是同一句话时（开始被排队中的停止挡住：两处都是「「停止」排队中」），
- * 只留上面那一行；上面那一行撤掉了，结果照旧露出来。两行谁先到都有，所以两边画完都来看一眼 */
+ * 只留上面那一行，结果那句连字一起清掉：停止送到、上面那一行撤掉以后，「排队中」已经不准，不能再冒出来（#flash-note 带 aria-live，
+ * 读屏还会再念一遍）。两行谁先到都有，所以两边画完都来看一眼 */
 function flashDropTwin(doc) {
   if (!doc.getElementById) return;
   var above = doc.getElementById("flash-ctl-note"), text = doc.getElementById("flash-note"), row = doc.getElementById("flash-note-row");
   if (!above || !text || !row) return;
-  var off = !text.textContent || (!above.classList.contains("hidden") && above.textContent === text.textContent);
+  var twin = !above.classList.contains("hidden") && above.textContent === text.textContent;
+  var off = twin || !text.textContent;
   flashKeepPlace(doc, [doc.getElementById("flash-note-more")], function () {
     text.classList.toggle("hidden", off);
     row.classList.toggle("hidden", off);
+    if (twin) flashClear(text);
   });
 }
 
@@ -1207,7 +1210,6 @@ function flashDrawMsg(doc, details, key, box, line) {
     });
   }
 }
-
 
 /* 状态词；带代码的是「文字 + 原样的代码」 */
 function flashRowValue(doc, line) {
@@ -1355,6 +1357,7 @@ function renderFlashPanel(doc, els, st, view) {
     lines.forEach(function (line) { els.detail.appendChild(flashLineRow(doc, details, line)); });
     els.detail.classList.toggle("hidden", !lines.length);
   }); });
+
   var products = st && Array.isArray(st.products) ? flashSortProducts(st.products, st) : [];
   // 「商品　9」：各状态几个放在悬停和读屏里（每个商品自己那行写着状态，停着的排最前）
   var summary = flashSummaryParts(products, st && st.products_total);

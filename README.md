@@ -64,7 +64,7 @@ Speech recognition always runs on your computer. Whether caption text leaves you
 | Claude | Anthropic's servers | Anthropic, with viewer comments, Retranslate requests and matching glossary entries | Yes |
 | OpenAI-compatible API | OpenAI's servers, or the server you set in `OPENAI_BASE_URL`, which can be your own | OpenAI, or the server you set | Yes |
 | Google (free) | Google's servers | Google | No |
-| Don't Translate | Nothing runs | Nowhere | No |
+| No translation | Nothing runs | Nowhere | No |
 
 The app tells you when this changes:
 

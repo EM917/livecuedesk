@@ -24,7 +24,7 @@ test("「更新」按钮接着更新条那一句：等第二下时读屏听得�
 });
 
 test("两颗「回到最新」读屏名分字幕和弹幕：按钮上的字（带条数）+ 是哪一边", () => {
-  for (const [id, zh, en] of [["jump-latest", "字幕", "captions"], ["comment-jump", "弹幕", "comments"]]) {
+  for (const [id, zh, en] of [["jump-latest", "字幕", "Captions"], ["comment-jump", "弹幕", "Comments"]]) {
     assert.equal(attr(id, "aria-labelledby"), id + " " + id + "-of");
     assert.equal(attr(id + "-of", "data-en"), en);
     assert.match(HTML, new RegExp('id="' + id + '-of" hidden data-en="' + en + '">' + zh + "<"));

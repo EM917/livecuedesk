@@ -258,7 +258,7 @@ test("翻译用量：主行是合计；详情里四类各一行，次序固定�
   assert.deepEqual(R.recapUsageLines(U4), [
     "Claude Haiku：412 次，输入 5.2 万，输出 9,999 token", "Claude Sonnet：3 次，输入 1,800，输出 240 token",
     "其他 Claude 模型：1 次，输入 1 万，输出 10 万 token", "Claude 模型复核：25 次，输入 3.8 万，输出 3,000 token", ...HOW_USAGE]);
-  for (const n of R.recapUsageLines(U4).filter((t) => t !== HOW_USAGE[0])) observed(n);
+  for (const n of R.recapUsageLines(U4)) observed(n);
 });
 
 test("翻译用量：Claude 没报用量的写法", () => {

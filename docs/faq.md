@@ -467,7 +467,7 @@ scrolled up, the **Jump to Latest** button shows how many new captions have
 arrived since (in the comment column, how many new comments).
 
 To export, stop the session, open Records and System → Transcripts and click Export
-Latest Session. The app writes three files next to the saved one and opens the
+next to Latest session. The app writes three files next to the saved one and opens the
 folder: a Markdown file (captions and comments in separate sections, each with
 the original and its translation), a CSV file with the columns `time`, `kind`,
 `user`, `original` and `translation` (UTF-8 with a byte-order mark, so Excel

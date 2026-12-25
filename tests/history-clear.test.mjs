@@ -438,7 +438,8 @@ test("两颗「回到最新」在静态页里是同一个样子（样式类、�
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
   for (const id of ["jump-latest", "comment-jump"]) {
-    const tag = new RegExp('<button id="' + id + '" class="jump-latest hidden" type="button" data-en="Jump to Latest">\\s*' +
+    const tag = new RegExp('<button id="' + id + '" class="jump-latest hidden" type="button" data-en="Jump to Latest"\\s+' +
+                           'aria-labelledby="' + id + " " + id + '-of">\\s*' +
                            '<svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg>回到最新\\s*</button>');
     assert.match(html, tag, id);
   }

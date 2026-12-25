@@ -145,6 +145,8 @@ test("抽屉（弹幕格里的「留意」页）：占满弹幕格里列表的�
   assert.equal(decls("#guard-drawer-close").display, "none", "抽屉自己的 × 不再露出，回到列表点「弹幕」那一页");
   // 状态行和页签不跟着滚走；列表区吃掉剩下的高度
   assert.equal(decls(".guard-drawer-top").flex, "none");
+  assert.equal(decls(".guard-drawer-line").flex, "1 1 100%", "状态和「详情」自己占一行，「本场重新启用」在下面");
+  assert.equal(decls(".guard-drawer-top > .dtl-body").flex, "1 0 100%", "展开的详情另起一行");
   assert.equal(decls(".guard-tabs").flex, "none");
   const panes = decls(".guard-panes");
   assert.match(panes.flex, /^1 1 0/);

@@ -1096,7 +1096,12 @@
                    手机同看页上没有这些（用户决定 8）。文字全部由 web/guard.js 按后端的代码写 -->
               <section id="guard-drawer" class="guard-drawer hidden" aria-label="弹幕留意" data-en-aria-label="Comment Review">
                 <div class="guard-drawer-top">
-                  <div id="guard-drawer-state" class="guard-drawer-state"></div>
+                  <div class="guard-drawer-line">
+                    <div id="guard-drawer-state" class="guard-drawer-state"></div>
+                    <button id="guard-drawer-more" class="btn small dtl-btn dtl-word hidden" type="button" aria-expanded="false" aria-controls="guard-drawer-detail"
+                            aria-label="详情：弹幕留意" data-en-aria-label="Details: Comment Review" data-en="Details">详情</button>
+                  </div>
+                  <div id="guard-drawer-detail" class="dtl-body hidden"></div>
                   <button id="guard-reenable" class="btn small hidden" type="button" data-en="Turn Back On for This Session">本场重新启用</button>
                   <button id="guard-drawer-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
                           data-en-title="Close" data-en-aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg></button>

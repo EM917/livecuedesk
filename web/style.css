@@ -2018,9 +2018,11 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   border-radius: 0 0 var(--r-group) var(--r-group);   /* 弹幕格的底边是圆角：底色跟着圆角裁，不露出方角（设计 12-17 第 6 条） */
 }
 #guard-drawer-close { display: none; }
-/* 说明整宽写（给右边的 × 留出它那一列），「本场重新启用」按钮另起一行在下面（设计第 15 条；子行里的那一颗不露，两颗的 id 都还在） */
+/* 状态和「详情」一行，展开的详情另起一行，「本场重新启用」按钮再另起一行在下面（设计第 15 条；子行里的那一颗不露，两颗的 id 都还在） */
 .guard-drawer-top { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.guard-drawer-top > .guard-drawer-state { order: 1; flex: 1 1 calc(100% - 38px); }
+.guard-drawer-line { order: 1; flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.guard-drawer-line > .dtl-btn { flex: none; }
+.guard-drawer-top > .dtl-body { order: 2; flex: 1 0 100%; margin-top: 0; }
 .guard-drawer-top > .popover-close { order: 2; }
 .guard-drawer-top > #guard-reenable { order: 3; }
 #guard-reenable-cap { display: none !important; }

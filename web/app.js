@@ -3917,9 +3917,14 @@
   var commentTabList = document.getElementById("comment-tab-list");
   var commentTabReview = document.getElementById("comment-tab-review");
   var commentTabReviewN = document.getElementById("comment-tab-review-n");
+  var guardDrawerMore = document.getElementById("guard-drawer-more");
+  if (guardDrawerMore) details.attach({ key: "guard-drawer", btn: guardDrawerMore, body: document.getElementById("guard-drawer-detail") });
   function drawGuardDrawer() {
     if (!guardDrawer) return;
     var open = guardDrawerOpen && streamActive && !!guardState;
+    var why = guardState ? guardStateDetail(guardState) : [];
+    // 恢复正常、停止监听后忘掉展开（这一页没开着也算）：下次再出状况是收着的
+    if (!why.length || !streamActive) details.forget("guard-drawer");
     guardDrawer.classList.toggle("hidden", !open);
     commentPanel.classList.toggle("review", open);
     if (commentSwitch) commentSwitch.classList.toggle("hidden", !(streamActive && !!guardState));
@@ -3940,7 +3945,8 @@
     guardDrawerDirty = false;
     var cap = guardCapsule(guardState);
     guardDrawerState.textContent = cap ? cap.text : "";
-    guardDrawerState.title = cap ? [cap.text].concat(guardStateDetail(guardState)).join("\n") : "";
+    guardDrawerState.title = cap ? [cap.text].concat(why).join("\n") : "";
+    details.fill("guard-drawer", why, guardState.status);
     if (cap && cap.unreviewed) {
       var extra = document.createElement("span");
       extra.className = "gds-extra";

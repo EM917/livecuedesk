@@ -200,7 +200,7 @@ function guardStateRow(state) {
 }
 
 /* 没有行名的地方用的短句：自己带着「弹幕留意」或「复核」，不然接在「评论流已连接 · 」后面会读成评论流关了、评论流缺密钥。
- * 原因和此刻只用规则写在 guardStateDetail 里，由调用方放进悬停 */
+ * 原因和此刻只用规则写在 guardStateDetail 里，由调用方放进悬停，「留意」页另有「详情」 */
 function guardStateHead(state) {
   var st = state || {};
   switch (st.status) {

@@ -19,7 +19,7 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 #  换成整个弹幕格 #comment-panel 顶它那一位——直播中才露出来（app.js refreshCommentPanel：hidden = !streamActive））
 LIVE_ONLY = ("guard-bar", "guard-drawer", "comment-panel", "guard-reenable-cap", "comment-switch")
 # 其余带 hidden 起步的：按状态才露出来
-STARTS_HIDDEN = LIVE_ONLY + ("guard-body", "guard-reenable", "guard-key-row", "guard-privacy", "guard-status", "guard-auto-row",
+STARTS_HIDDEN = LIVE_ONLY + ("guard-body", "guard-reenable", "guard-drawer-more", "guard-drawer-detail", "guard-key-row", "guard-privacy", "guard-status", "guard-auto-row",
                              "guard-pane-marked")
 
 

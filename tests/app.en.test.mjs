@@ -1273,6 +1273,43 @@ test("英文页：顶部条右侧的控件写的是点了会怎样——抽屉�
   assert.deepEqual(leftoverChinese(page), []);
 });
 
+test("英文页：「留意」页的状态行有「详情」，点开是原因；换了原因收起，恢复正常或停止后忘掉展开", () => {
+  const page = runDesktop();
+  const state = (over) => page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude" }, over) });
+  helloGuard(page);
+  openReview(page);
+  const more = page.el("guard-drawer-more"), body = page.el("guard-drawer-detail");
+  const hidden = (el) => el.classList.contains("hidden");
+  const says = () => body.children.map((p) => p.textContent);
+  assert.ok(hidden(more) && hidden(body), "仅规则是常态：没有要补充的，按钮也没有");
+  state({ status: "paused", lag_sec: 7 });
+  assert.ok(!hidden(more) && hidden(body), "有原因就有按钮，先收着");
+  more.click();
+  assert.ok(!hidden(body));
+  assert.equal(more.getAttribute("aria-expanded"), "true");
+  assert.deepEqual(says(), ["Speech recognition is 7 sec behind. Using rules only."]);
+  state({ status: "paused", lag_sec: 9 });
+  assert.ok(!hidden(body), "只是数字变了，照旧展开着");
+  assert.deepEqual(says(), ["Speech recognition is 9 sec behind. Using rules only."]);
+  state({ status: "no_key" });
+  assert.ok(!hidden(more) && hidden(body), "换了一件事，收起");
+  // 这一页收着的时候恢复正常、又出同一种状况：回来是收着的
+  more.click();
+  assert.ok(!hidden(body));
+  backToComments(page);
+  state({ status: "claude" });
+  state({ status: "no_key" });
+  openReview(page);
+  assert.ok(!hidden(more) && hidden(body), "恢复正常后忘掉展开");
+  // 停止监听也忘掉
+  more.click();
+  page.push({ type: "status", state: "idle", detail: "" });
+  page.push({ type: "status", state: "live", detail: "" });
+  openReview(page);
+  assert.ok(!hidden(more) && hidden(body), "停止后忘掉展开");
+  assert.deepEqual(leftoverChinese(page), []);
+});
+
 test("英文页：模型复核熔断后，标题行和抽屉都有原因和「本场重新启用」", () => {
   const page = runDesktop();
   helloGuard(page, { guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "tripped", lag_sec: 12, unreviewed: 3 }) });

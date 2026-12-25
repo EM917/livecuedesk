@@ -68,7 +68,7 @@ def test_a_failed_model_download_names_the_receiver_without_a_space(monkeypatch)
     assert both(said[-1]) == (
         "翻译模型下载失败，字幕将发送至接口提供方\n技术细节：boom\n当前使用 OpenAI 兼容接口。\n下一场停止后自动重试。",
         "Translation model download failed. Captions are sent to the API provider.\nDetails: boom\n"
-        "OpenAI-compatible API is in use.\nThe app tries again after the next session stops.")
+        "The OpenAI-compatible API is in use.\nThe app tries again after the next session stops.")
 
 
 def test_a_refusal_from_the_local_model_reads_as_one_sentence():

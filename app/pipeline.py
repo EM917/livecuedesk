@@ -6520,7 +6520,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         （和 _quota_fallback 同一个做法）。没有本地模型时返回 None，留在原引擎按冷却
         重试。**绝不**自动改发 Google：那等于不打招呼换了字幕的去处。
         what 只给终端那一行。"""
-        from .translator import engine_label, terminal_label
+        from .translator import engine_label, in_sentence, terminal_label
 
         loop = asyncio.get_running_loop()
         try:
@@ -6545,7 +6545,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 第一行是主行，换行以后是详情
         was = engine_label(getattr(old, "name", None))
         # 只管显示的一份（「返回代码 N」）；what 是终端那行用的，不改它。带不带模型名和 what 同一个条件
-        returned = fit(L("{} 返回代码 {}", "{} returned code {}"), was, status)
+        returned = fit(L("{} 返回代码 {}", "{} returned code {}"),
+                       in_sentence(getattr(old, "name", None), first=True), status)
         if status == 404 and getattr(old, "name", None) != "deepl":
             returned += L("（模型 {}）", " (model {})").format(self._model_of(old))
         note = L("\n", "\n").join([

@@ -749,7 +749,7 @@ def test_every_engine_hint_shown_while_monitoring_says_click_stop_first(
     assert "2. 在「字幕 > 翻译引擎」中更换引擎。" in zh[3]
     assert zh[6].endswith("\n1. 点「停止」。\n2. 在「字幕 > 翻译引擎」中更换模型。\n3. 重新选择 OpenAI，点「保存」。"), zh[6]
     assert en[6] == ("OpenAI unavailable. Using Local Hy-MT2 1.8B.\n"
-                     "OpenAI returned code 404 (model gpt-x).\n"
+                     "The OpenAI returned code 404 (model gpt-x).\n"      # 夹具里兼容接口的名字换成了 OpenAI
                      "This session is translated on this computer.\n"
                      "1. Click Stop.\n"
                      "2. In Captions > Translation Engine, change the model.\n"

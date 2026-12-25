@@ -430,6 +430,11 @@ LABEL = {
 }
 
 
+def led(before, english):
+    """放在英文整句开头的引擎名：兼容接口带 The。"""
+    return "The " + english if before == "openai" else english
+
+
 def want_a(before):
     """A：下载在跑 / 失败过，选了 Hy-MT2 7B 之前用的是 before（None = 不翻译）。"""
     if before is None:
@@ -439,7 +444,7 @@ def want_a(before):
     if before in SENT:
         sz, se = SENT[before]
         return ("Hy-MT2 7B 未下载，%s\n当前使用「%s」。下载完成后自动切换。" % (sz, lz),
-                "Hy-MT2 7B not downloaded. %s.\n%s is in use. The app switches when the download finishes." % (se, le))
+                "Hy-MT2 7B not downloaded. %s.\n%s is in use. The app switches when the download finishes." % (se, led(before, le)))
     return ("Hy-MT2 7B 未下载，当前使用%s\n下载完成后自动切换。" % lz,
             "Hy-MT2 7B not downloaded. Using %s.\nThe app switches when the download finishes." % le)
 
@@ -454,7 +459,7 @@ def want_b(before):
         sz, se = SENT[before]
         return ("Hy-MT2 7B 未下载，%s\n本场使用「%s」。\n点「停止」后自动下载。" % (sz, lz),
                 "Hy-MT2 7B not downloaded. %s.\n%s is used for this session.\n"
-                "The model downloads after you click Stop." % (se, le))
+                "The model downloads after you click Stop." % (se, led(before, le)))
     return ("Hy-MT2 7B 未下载，当前使用%s\n点「停止」后自动下载。" % lz,
             "Hy-MT2 7B not downloaded. Using %s.\nThe model downloads after you click Stop." % le)
 

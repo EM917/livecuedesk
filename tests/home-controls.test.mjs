@@ -179,6 +179,22 @@ row(11.5, "状态横幅的 tone：只管灯的颜色，下一条不带的照旧�
   assert.deepEqual(cls(), ["cond-info"]);
 });
 
+row(9, "更新条、迁移旧词表条的主行逐字；直播中等第二下时更新条换成监听会怎样；主行都是普通字，不是出问题的一条", (lang, L) => {
+  const page = homePage(lang, { update: UPDATE, glossary_migration: { count: 3 } });
+  assert.equal(page.el("update-text").textContent, L("新版本 1.3.0", "Version 1.3.0 available"));
+  assert.equal(page.el("migrate-text").textContent, L("3 个条目属于其他主播", "3 entries belong to other streamers"));
+  page.push({ type: "glossary_migration", stage: "available", count: 1 });
+  assert.equal(page.el("migrate-text").textContent, L("1 个条目属于其他主播", "1 entry belongs to another streamer"));
+  for (const id of ["update-bar", "migrate-bar"]) assert.ok(has(page, id, "cond-info") && has(page, id, "update-bar"), id);
+  const lv = live(lang, { update: UPDATE });
+  lv.push({ type: "updating" });                                  // 更新在进行：直播中也露着
+  lv.push({ type: "update_aborted" });
+  lv.el("update-btn").click();
+  assert.equal(lv.el("update-text").textContent, L("更新时暂停监听，完成后恢复", "Monitoring pauses, then resumes after the update"));
+  lv.fire(6000);
+  assert.equal(lv.el("update-text").textContent, L("新版本 1.3.0", "Version 1.3.0 available"));
+});
+
 row(11.6, "#app-version 悬停：很多天没查到更新时，最近一次的原因接在「检查更新」后面", (lang, L) => {
   const plain = L("检查更新", "Check for Updates");
   const page = homePage(lang, { update_check: { note: "N days", detail: "last" } });

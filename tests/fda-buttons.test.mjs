@@ -114,6 +114,9 @@ for (const lang of ["zh", "en"]) {
       assert.equal(textOnly, notice(W, terminal).split("\n").slice(1).join("\n"));
       // 「重新检查」在那几步最后
       assert.equal(rest.lastChild.textContent, W.again);
+      // 按钮上只写「在访达中显示」，读屏多念一个 Python；别的两颗读字本身
+      assert.deepEqual(buttons.map((b) => b.getAttribute("aria-label")),
+                       keys.map((k) => (k === "python" ? (lang === "zh" ? "在访达中显示 Python" : "Show Python in Finder") : null)));
       buttons.forEach((btn) => btn.click());
       assert.deepEqual(fdaSent(page), keys.map((k) => ({ type: TYPES[k] })), "只发类型，不带路径或别的字段");
       if (lang === "en") assert.deepEqual(leftoverChinese(page), []);

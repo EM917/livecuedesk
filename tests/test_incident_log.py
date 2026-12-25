@@ -375,7 +375,8 @@ def test_the_terminal_gets_the_log_line_and_the_page_gets_the_short_one(capsys):
 
 # 直播中会挂出来的那些文件：每一条持续提示都要带 log。还没补原句的在这里列着，补一条删一条（只许变少，现在是空的）
 _NO_LOG_YET = {"app/pipeline.py": set(), "app/pipeline_crash.py": set(), "app/pipeline_stream.py": set(),
-               "app/pipeline_probe.py": set(), "app/pipeline_engine.py": set()}
+               "app/pipeline_probe.py": set(), "app/pipeline_engine.py": set(),
+               "app/pipeline_flash_remind.py": set()}
 
 
 @pytest.mark.parametrize("path", sorted(_NO_LOG_YET))
@@ -389,6 +390,14 @@ def test_every_live_page_notice_carries_its_terminal_line(path):
         if not cleared and not any(k.arg == "log" for k in node.keywords):
             missing.add(ast.get_source_segment(source, node.args[0]).replace("'", '"'))
     assert missing == _NO_LOG_YET[path]
+
+
+def test_every_updater_notice_carries_its_terminal_line():
+    """更新器挂持续提示走的是 _persistent_note：除了撤掉，都要带 log。"""
+    tree = ast.parse((ROOT / "app/updater.py").read_text(encoding="utf-8"))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "_persistent_note"]
+    raised = [n for n in calls if not (isinstance(n.args[1], ast.Constant) and n.args[1].value == "clear")]
+    assert raised and all(any(k.arg == "log" for k in n.keywords) for n in raised)
 
 
 def test_the_probe_notice_is_always_raised_with_its_terminal_line():

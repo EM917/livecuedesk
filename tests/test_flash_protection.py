@@ -780,7 +780,7 @@ ALLOWED_HTML_ASSIGNMENTS = [
     ("viewer.js", 'el.innerHTML = el.getAttribute("data-en-html")', "同上（手机同看页）"),
     ("viewer.js", "dismissBtn.innerHTML = ICON_XMARK", "写死的叉号图标（viewer.js 里 ICON_XMARK 是一整段写死的 svg）"),
     ("app.js", "scIcon.innerHTML = SC_ICON_SVG[state] || SC_ICON_SVG.checking", "自检图标：SC_ICON_SVG 是 app.js 里写死的几段 svg，下标是自检状态码"),
-    ("index.html", '__note.innerHTML = "<b>请不要直接打开这个文件</b><br>" +', "直接打开页面文件时那段写死的说明（含中英文，没有任何运行时的内容）"),
+    ("index.html", '__note.innerHTML = "<b>无法直接打开此文件</b><br>" +', "直接打开页面文件时那段写死的说明（含中英文，没有任何运行时的内容）"),
 ]
 
 

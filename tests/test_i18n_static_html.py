@@ -165,7 +165,7 @@ def test_scripts_styles_and_comments_are_not_page_text():
     src = '''
         <html lang="zh-CN"><head><style>/* 中文 */</style></head><body>
         <!-- 注释 -->
-        <script>document.title = "请不要直接打开这个文件";</script>
+        <script>document.title = "无法直接打开此文件";</script>
         </body></html>
     '''
     assert _left(src) == []
@@ -183,7 +183,7 @@ def _file_url_script():
 def test_the_file_url_note_is_still_there():
     """G4/G5/G10 都跳过 <script>：这段指引丢了或改了，别的检查都不会红。"""
     script = _file_url_script()
-    assert "请不要直接打开这个文件" in script
+    assert "无法直接打开此文件" in script
     assert "LiveCueDesk.app" in script and "Start.bat" in script
 
 
@@ -191,8 +191,11 @@ def test_the_file_url_note_carries_both_languages():
     """file:// 下 i18n.js 加载不出来、读不到界面语言：指引中英并列，<title> 也在这段脚本里
     一并给两种语言。开闸（Z1）之后的 N1 才加的英文，闸关着那几周中文用户看到的指引逐字节不变。"""
     script = _file_url_script()
-    assert "请不要直接打开这个文件" in script
-    assert "Don’t open this file directly" in script
-    assert "The caption window opens automatically" in script
-    assert script.index("请不要直接打开这个文件") < script.index("Don’t open this file directly")  # 先中文
+    assert "无法直接打开此文件" in script
+    assert "This file can’t be opened directly" in script
+    # 引号和源码里的折行去掉以后，两句逐字对
+    said = re.sub(r'"\s*\+\s*"', "", script)
+    assert "使用程序文件夹中的启动文件：<b>LiveCueDesk.app</b>（Mac）或 <b>Start.bat</b>（Windows）。<" in said
+    assert "Use the launcher in the app folder: <b>LiveCueDesk.app</b> (Mac) or <b>Start.bat</b> (Windows).<" in said
+    assert script.index("无法直接打开此文件") < script.index("This file can’t be opened directly")  # 先中文
     assert re.search(r'document\.title\s*=\s*"LiveCueDesk"', script)

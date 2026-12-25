@@ -135,7 +135,7 @@ function recapFlashHow(flash) {
   var lines = [
     L("售出件数根据库存变化估算，每 3 秒读取一次。库存增加计为补货。",
       "Units sold are estimated from stock changes, read every 3 sec. Increases count as restocks."),
-    L("续开次数取自闪购助手。", "Renewals are as reported by Flash Sale.")
+    L("续开次数取自闪购助手。", "Renewals are as reported by Flash Sale Helper.")
   ];
   var mid = ((flash && flash.products) || []).some(function (p) {
     return (p.rounds || []).some(function (r) { return r.mid === true; });

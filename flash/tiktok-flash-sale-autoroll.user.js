@@ -202,7 +202,6 @@
     ["脚本不点它的 ⚡(你取消过勾,或者点过「全不勾」);要设就勾上。以后它有了闪购照常自动开", "The script won't click its ⚡ (you unticked it, or used \"Untick all\"); tick it to have it set up. If it gets a flash sale later it is still run automatically"],
     // part-fix-prelive.mjs
     ["点「开始自动续开」以后才会设", "Starts after you click \"▶ Start\""],
-    ["点「开始」以后才会设", "Starts after you click \"▶ Start\""],
     // part-fix-prelive.mjs
     ["都设完了", "All done"],
     // part-fix-prelive.mjs
@@ -841,7 +840,6 @@
     ["自动发:关", "Auto-publish: off"],
     // L4431 part-6.mjs
     ["要先点上面的「开始自动续开」", "Click \"▶ Start\" above first"],
-    ["要先点上面的「开始」", "Click \"▶ Start\" above first"],
     // L4230,L4432 part-6.mjs
     ["还没勾选要发的", "Nothing ticked to publish yet"],
     // L4434 part-6.mjs

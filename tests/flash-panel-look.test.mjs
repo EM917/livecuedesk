@@ -492,9 +492,6 @@ test("标题条的状态词和大按钮的字只靠英文表翻：每一个都�
   // 上面这张表和 renderPanel 真正写上去的字一个不多、一个不少
   const body = fnBody("renderPanel"), shown = ["st.textContent = ", "run.textContent = "].flatMap(a => [...between(body, a, ";").matchAll(/'([^']*[\u4e00-\u9fff][^']*)'/g)].map(m => m[1]));
   assert.deepEqual(shown.sort(), Object.keys(want).sort());
-  // 这两句现在的面板不再直接显示，英文表里还留着，译文照旧
-  assert.equal(toEn("点「开始」以后才会设"), 'Starts after you click "▶ Start"');
-  assert.equal(toEn("要先点上面的「开始」"), 'Click "▶ Start" above first');
 });
 
 test("短写法（12-24）：设置行、悬停、详情的新字，中英逐字；去掉的悬停不再回来〔改坏：改掉 EN 表里任意一句〕", () => {

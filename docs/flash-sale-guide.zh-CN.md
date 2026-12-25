@@ -31,7 +31,7 @@ LiveCueDesk 的闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的�
 ## 2. 要准备什么
 
 - 一台 Mac，Google Chrome 装在 `/Applications`。
-- Node.js 22 或更新的版本（从 nodejs.org 下载）。
+- Node.js 22 或更高版本（从 nodejs.org 下载）。
 - 从这个仓库装好的 LiveCueDesk。`flash/` 文件夹跟着它一起来，不用另外装。
 
 ## 3. 第一次：登录
@@ -115,7 +115,7 @@ LiveCueDesk 的闪购部分在直播时让 TikTok Shop 的 LIVE Manager 里的�
 
 ## 8. 遇到问题
 
-- **「打开闪购助手」说没能打开。** 看一下 Node.js 是不是 22 或更新、Google Chrome 在不在 `/Applications`，再点一次。说后台开着但没有回应的话，在专用 Chrome 里按 ⌘Q，等几秒再点。
+- **点「打开」以后写「无法打开闪购助手」。** 看一下 Node.js 是不是 22 或更高版本、Google Chrome 在不在 `/Applications`，再点一次。写「闪购助手无响应」的话，在专用 Chrome 里按 ⌘Q，等几秒再点。
 - **面板显示已暂停。** 你点了「不批准」、出了验证码，或者连着失败太多次。处理好以后点「▶ 继续」。
 - **警报说有个弹窗不是脚本打开的。** 有弹窗挡着页面，自己关掉或确认。
 - **「待批准」。** 见第 5 节。

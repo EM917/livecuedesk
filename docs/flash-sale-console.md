@@ -34,7 +34,7 @@ The card (during a session, the cell in the top bar) turns yellow, with a yellow
 
 None of them creates a flash sale, changes a price, adds a product or approves anything. Each one is recorded on this computer in `logs/actions-YYYYMMDD.jsonl`, and the module keeps its own record of it.
 
-If Open Flash Sale Helper says it could not open, check that Node.js 22 or newer is installed and Google Chrome is in `/Applications`, then click again. If it says the background program is open but not answering, press ⌘Q in the dedicated Chrome, wait a few seconds and click again. Captions and translation are not affected either way.
+If the panel says "Couldn’t open Flash Sale Helper" after you click Open, check that Node.js 22 or later is installed and Google Chrome is in `/Applications`, then click again. If it says "Flash Sale Helper isn’t responding", press ⌘Q in the dedicated Chrome, wait about 15 seconds and click again. Captions and translation are not affected either way.
 
 ## What LiveCueDesk does and does not do
 

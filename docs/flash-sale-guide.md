@@ -31,7 +31,7 @@ To find stopped products it scrolls the Buy now list one screen at a time, and w
 ## 2. What you need
 
 - A Mac, with Google Chrome in `/Applications`.
-- Node.js 22 or newer (from nodejs.org).
+- Node.js 22 or later (from nodejs.org).
 - LiveCueDesk installed from this repository. The `flash/` folder comes with it; there is nothing else to install.
 
 ## 3. First time: sign in
@@ -115,7 +115,7 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 
 ## 8. Troubleshooting
 
-- **Open Flash Sale Helper says it could not open.** Check Node.js 22 or newer and Google Chrome in `/Applications`, then click again. If it says the background program is open but not answering, press ⌘Q in the dedicated Chrome, wait a few seconds and click again.
+- **The panel says "Couldn’t open Flash Sale Helper" after you click Open.** Check Node.js 22 or later and Google Chrome in `/Applications`, then click again. If it says "Flash Sale Helper isn’t responding", press ⌘Q in the dedicated Chrome, wait a few seconds and click again.
 - **The panel says it is paused.** You declined an approval, a captcha appeared, or there were too many failures in a row. Fix the cause and click **▶ Resume**.
 - **An alert about a pop-up the script did not open.** A pop-up is blocking the page. Close or confirm it yourself.
 - **Awaiting approval.** See section 5.

@@ -213,7 +213,7 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     el: (id) => byId.get(id),
     all: () => [...byId.values()],
     push: (msg) => ws().onmessage({ data: JSON.stringify(msg) }),
-    sent, confirms, cssVars, store, root, body: document.body,
+    sent, confirms, cssVars, store, root, body: document.body, sandbox,
     // document 上的监听（捕获阶段的 pointerdown、Esc 的 keydown……）：照登记顺序逐个调，event 原样传进去
     dispatch: (type, event) => { (docListeners[type] || []).slice().forEach((cb) => cb(event)); },
     active: () => document.activeElement,

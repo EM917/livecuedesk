@@ -98,9 +98,20 @@ row(6, "#cond-toggle 状态行右上角：有不止一条时露，点了本地�
   assertShown(page, "cond-toggle");
   const before = page.el("cond-toggle").getAttribute("aria-expanded");
   const n = page.sent.length;
+  const said = () => [page.el("cond-toggle-text").textContent, page.el("cond-toggle").title, page.el("cond-toggle").getAttribute("aria-label")];
+  const more = lang === "en" ? "1 more" : "另有 1 条";
+  assert.deepEqual(said(), [more, more, more]);
   page.el("cond-toggle").click();
   assert.notEqual(page.el("cond-toggle").getAttribute("aria-expanded"), before);
+  assert.deepEqual(said(), [more, more, more], "展开以后字不变，只转箭头");
+  assert.ok(page.el("conditions").classList.contains("open"));
   assert.equal(page.sent.length, n, "只是本地切换");
+  // 展开着变回只剩一条：和收着时一样不画右边那个箭头；再来一条仍是展开的
+  page.push({ type: "glossary_migration", stage: "done", result: { total: 1, failed: 0, backup: "demo.bak" } });
+  assert.ok(!page.el("conditions").classList.contains("open") && !page.el("conditions").classList.contains("has-label"));
+  page.push({ type: "glossary_migration", stage: "available", count: 2 });
+  assert.ok(page.el("conditions").classList.contains("open"));
+  assert.deepEqual(said(), [more, more, more]);
 });
 
 row(7, "#migrate-btn 迁移旧词表：点了发 migrate_glossary，回包 plan 后问一下，答是再发 confirm:true", (lang) => {
@@ -145,7 +156,7 @@ row(10, ".update-zip-note a（动态）安装说明：只在不能自动更新�
   assert.equal(homePage(lang, { update: UPDATE }).el("update-bar").querySelector(".update-zip-note"), null, "能自动更新就没有");
 });
 
-row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅的「详情」最后；点了写「已选中，按 ⌘C」（页面里没有剪贴板）", (lang, L) => {
+row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅的「详情」最后；点了写「按 ⌘C 复制」（页面里没有剪贴板），Windows 写 Ctrl+C", (lang, L) => {
   const page = homePage(lang);
   assert.ok(hiddenNow(page, "fix-command"), "没有命令时整条藏着");
   page.push({ type: "status", state: "error", detail: "demo problem\nstep", command: "xattr -dr demo ~/demo" });
@@ -156,8 +167,11 @@ row(11, "#fix-command-copy 复制：状态消息带命令才有，收在横幅�
   assert.ok(!rest.classList.contains("hidden"));
   assertShown(page, "fix-command-copy");
   inChain(page, "fix-command-copy", "fix-command");
-  page.el("fix-command-copy").click();
-  assert.equal(page.el("fix-command-copy").textContent, L("已选中，按 ⌘C", "Selected. Press ⌘C"));
+  for (const [platform, text] of [["MacIntel", L("按 ⌘C 复制", "Press ⌘C to Copy")], ["Win32", L("按 Ctrl+C 复制", "Press Ctrl+C to Copy")]]) {
+    page.sandbox.navigator.platform = platform;
+    page.el("fix-command-copy").click();
+    assert.equal(page.el("fix-command-copy").textContent, text);
+  }
   assert.equal(page.sent.filter((m) => m.type !== "hello").length, 0, "本地的事，不发消息");
   page.push({ type: "status", state: "idle", detail: "demo problem\nstep" });
   assert.ok(hiddenNow(page, "fix-command"), "下一条不带命令：收起");
@@ -174,6 +188,22 @@ row(11.5, "状态横幅的 tone：只管灯的颜色，下一条不带的照旧�
   assert.deepEqual(cls(), ["tone-attn", "cond-attn"]);
   page.push({ type: "status", state: "idle", detail: "c" });
   assert.deepEqual(cls(), ["cond-info"]);
+});
+
+row(9, "更新条、迁移旧词表条的主行逐字；直播中等第二下时更新条换成监听会怎样；主行都是普通字，不是出问题的一条", (lang, L) => {
+  const page = homePage(lang, { update: UPDATE, glossary_migration: { count: 3 } });
+  assert.equal(page.el("update-text").textContent, L("新版本 1.3.0", "Version 1.3.0 available"));
+  assert.equal(page.el("migrate-text").textContent, L("3 个条目属于其他主播", "3 entries belong to other streamers"));
+  page.push({ type: "glossary_migration", stage: "available", count: 1 });
+  assert.equal(page.el("migrate-text").textContent, L("1 个条目属于其他主播", "1 entry belongs to another streamer"));
+  for (const id of ["update-bar", "migrate-bar"]) assert.ok(has(page, id, "cond-info") && has(page, id, "update-bar"), id);
+  const lv = live(lang, { update: UPDATE });
+  lv.push({ type: "updating" });                                  // 更新在进行：直播中也露着
+  lv.push({ type: "update_aborted" });
+  lv.el("update-btn").click();
+  assert.equal(lv.el("update-text").textContent, L("更新时暂停监听，完成后恢复", "Monitoring pauses, then resumes after the update"));
+  lv.fire(6000);
+  assert.equal(lv.el("update-text").textContent, L("新版本 1.3.0", "Version 1.3.0 available"));
 });
 
 row(11.6, "#app-version 悬停：很多天没查到更新时，最近一次的原因接在「检查更新」后面", (lang, L) => {
@@ -204,8 +234,9 @@ row(13, ".banner-path .btn（动态）路径行的复制：status 带 paths 才�
   page.push({ type: "status", state: "error", detail: "demo\nneeds access", paths: ["/opt/demo/bin/python3.13"] });
   const btn = page.el("status-banner").querySelector(".banner-path").querySelector(".btn");
   assert.ok(btn, "路径行里有复制按钮");
+  page.sandbox.navigator.platform = "MacIntel";
   btn.click();
-  assert.equal(btn.textContent, L("已选中，按 ⌘C", "Selected. Press ⌘C"));
+  assert.equal(btn.textContent, L("按 ⌘C 复制", "Press ⌘C to Copy"));
   assert.equal(page.sent.filter((m) => m.type !== "hello").length, 0);
 });
 
@@ -651,6 +682,28 @@ row(44, "#guard-backend 模型复核：改了发 guard_set {backend}；选 Claud
   change(page, "guard-backend", "claude");
   assert.deepEqual(sentOf(page, "guard_set"), [{ type: "guard_set", backend: "claude" }]);
   assertShown(page, "guard-key-row");
+});
+
+row(44, "「模型复核」那一行恢复正常后忘掉展开；和发送内容那颗详情同时露着时，两颗名字不同", (lang, t) => {
+  const page = homePage(lang);
+  open(page, "guard");
+  const state = (status) => page.push({ type: "config", guard_state: { enabled: true, backend: "claude", status, since: 1, trip: null,
+    rules: { count: 5, warnings: 0 }, n_marked: 0, unreviewed: 0, weak: false, streamer: "luna_demo" } });
+  const more = () => page.el("guard-status").querySelector(".dtl-btn");
+  const isOpen = () => more().getAttribute("aria-expanded") === "true" && !page.el("guard-status").querySelector(".dtl-body").classList.contains("hidden");
+  state("no_key");
+  assertShown(page, "guard-status");
+  assertShown(page, "guard-privacy-more");
+  assert.equal(more().getAttribute("aria-label"), t("详情：模型复核", "Details: Model review"));
+  assert.equal(page.el("guard-privacy-more").getAttribute(t("aria-label", "data-en-aria-label")), t("详情：发送内容", "Details: What is sent"));
+  assert.ok(!isOpen());
+  more().click();
+  state("no_key");
+  assert.ok(isOpen(), "同一个状况：展开的照旧展开着");
+  state("claude");
+  assert.ok(hiddenNow(page, "guard-status"), "正常了：这一行没了");
+  state("no_key");
+  assert.ok(!isOpen(), "又出状况：从收着开始");
 });
 
 row(45, "#guard-key 弹幕留意的密钥框：选 Claude 且没存密钥才露；卡片收起再展开，没保存的字还在", (lang) => {
@@ -1126,7 +1179,7 @@ for (const where of ["home", "live"]) {
   });
 }
 
-row(76, "#share-collapse 面板自己的收起 ×：首页藏（卡片自己收），直播中点了只收面板、不发 viewer_share", (lang) => {
+row(76, "#share-collapse 面板自己的 ×：叫「关闭」；首页藏（卡片自己收），直播中点了只收面板、不发 viewer_share", (lang) => {
   const home = homePage(lang);
   open(home, "share");
   assert.ok(hiddenNow(home, "share-collapse"), "首页不显示");
@@ -1134,6 +1187,9 @@ row(76, "#share-collapse 面板自己的收起 ×：首页藏（卡片自己收�
   lv.el("share-btn").click();
   lv.push(VIEWER);
   assertShown(lv, "share-collapse");
+  const names = (keys) => keys.map((k) => lv.el("share-collapse").getAttribute(k));
+  assert.deepEqual(names(["title", "aria-label"]), ["关闭", "关闭"]);
+  assert.deepEqual(names(["data-en-title", "data-en-aria-label"]), ["Close", "Close"]);
   lv.el("share-collapse").click();
   assert.ok(hiddenNow(lv, "share-panel"));
   assert.equal(sentOf(lv, "viewer_share").length, 0, "只收起，不断开在看的手机");

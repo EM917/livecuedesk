@@ -46,7 +46,7 @@ const TEXT = {
     lead: "直播流：TikTok 未提供流地址",
     // 只有主行、没有详情的那种（app/pipeline.py 地址格式不对）
     short: "地址无效，需以 http:// 或 https:// 开头",
-    more: "详情", copy: "复制", copied: "已复制", selected: "已选中，按 ⌘C",
+    more: "详情", copy: "复制", copied: "已复制", selected: ["按 ⌘C 复制", "按 Ctrl+C 复制"],
     zipAnchor: "zh-updating-zip", zipDoc: "install.zh-CN.md", docLink: "安装说明",
     zipMain: "直接替换旧文件夹会丢失设置和记录",
     zipSteps: ["1. 下载并解压新版本。",
@@ -83,7 +83,7 @@ const TEXT = {
       "Check in your browser whether the streamer is live.",
     lead: "Live stream: TikTok didn’t provide a stream URL",
     short: "Address not valid. Must start with http:// or https://",
-    more: "Details", copy: "Copy", copied: "Copied", selected: "Selected. Press ⌘C",
+    more: "Details", copy: "Copy", copied: "Copied", selected: ["Press ⌘C to Copy", "Press Ctrl+C to Copy"],
     zipAnchor: "updating-zip", zipDoc: "install.md", docLink: "Install Guide",
     zipMain: "Replacing the old folder loses settings and records",
     zipSteps: ["1. Download and unzip the new version.",
@@ -496,8 +496,12 @@ for (const lang of ["zh", "en"]) {
     // 剪贴板不给用：至少帮着选中
     delete page.sandbox.navigator.clipboard;
     const btn = blocks(page).filter((b) => b.kind === "path")[0].el.children[1];
-    btn.click();
-    assert.equal(btn.textContent, W.selected);
+    // 按哪个键按系统写：苹果 ⌘C，Windows 和 Linux 写 Ctrl+C
+    for (const [platform, i] of [["MacIntel", 0], ["Win32", 1], ["Linux x86_64", 1]]) {
+      page.sandbox.navigator.platform = platform;
+      btn.click();
+      assert.equal(btn.textContent, W.selected[i], platform);
+    }
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
@@ -575,7 +579,7 @@ test("样式：横幅和提示里的「详情」不把那一行撑高；路径�
   assert.match(style, /\.dtl-body \{[^}]*white-space: pre-line/);
   assert.match(style, /\.incident > span \{ white-space: pre-line; \}/);
   // 主行不加粗不上色，只靠灯；和按级别上色的两条权重一样，必须写在它们后面才盖得住
-  assert.ok(style.indexOf(".incident .cond-title, .status-banner .cond-title, .health-bar .cond-title {") > style.indexOf(".cond-attn .cond-title {"));
+  assert.ok(style.indexOf(".incident .cond-title, .status-banner .cond-title, .health-bar .cond-title,\n.update-bar .cond-title, .guard-bar .cond-title {") > style.indexOf(".cond-attn .cond-title {"));
   assert.ok(style.indexOf(".cond-attn .cond-title {") > style.indexOf(".cond-fail .cond-title {"));
   // × 对着第一行：详情展开后不跟着跑到中间
   assert.match(style, /\.incident-close \{\s*position: absolute; right: 12px; top: 8px;/);

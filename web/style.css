@@ -454,13 +454,13 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 
 /* ---------- 状态行 ----------
-   状态条下面一整行。今天的几根提示条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别落后、
+   状态条下面一整行。今天的几根提示条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别延迟、
    弹幕留意）都放在 #conditions 里，各自什么时候出现、消失照旧由 app.js 原来那几段代码管；它们一变就到清单
    （web/conditions.js）里登记或撤掉，app.js renderConditions 照清单的次序给每一块写 order 和下面这几个类：
      .cond          在清单里；.cond-head 是这一条的第一块（左边的灯画在它身上）；.cond-sep 是第二条起的第一块（上边一道线）
      .cond-first / .cond-rest   清单里的第一条 / 其余的（收着时只露第一条）
-     .cond-fail / .cond-attn / .cond-info   级别：灯和冒号前的标题（<b class="cond-title">）用状态色，普通提示的标题不上色；
-                              持续提示、状态横幅、识别落后的标题不加粗不上色，只有灯
+     .cond-fail / .cond-attn / .cond-info   级别：左边的灯用状态色。冒号前的标题（<b class="cond-title">）只有违禁词命中
+                              那几条加粗、用状态色，别的各条是普通字，只有灯
    收着：只露第一条（可以折行，不截断），右边「另有 N 条 ▾」；点开就地向下展开整张清单，把下面推下去（不盖住），
    最高占窗口四成，再多在里面滚。没有提示时整块不占位（.empty） */
 .conditions {
@@ -472,7 +472,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   border-bottom: 1px solid var(--hairline);
 }
 .conditions.empty { display: none; }
-/* 各条放在 #cond-list 里，展开时是它在里面滚（「收起」在滚动区外面，不跟着滚走、也不盖住滚过来的条） */
+/* 各条放在 #cond-list 里，展开时是它在里面滚（「另有 N 条」在滚动区外面，不跟着滚走、也不盖住滚过来的条） */
 .cond-list { display: flex; flex-direction: column; }
 /* 收着时只有第一条，但它自己可以很长（出错的长说明展开「详情」）：同样最高四成、在里面滚，不让整页跟着长高（首页 420×480 量出来的） */
 .cond-list { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
@@ -497,8 +497,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   font: inherit; color: inherit;
 }
 .alert-new-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
-/* 「另有 N 条 ▾」/「收起 ▴」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
-   × 在它左边。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
+/* 「另有 N 条 ▾」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
+   × 在它左边。展开以后字不变、只转箭头。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
    只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条自己带展开按钮（「详情」「授权」）时
    脚本留着它，下面 `.conditions:not(.has-label):not(.open) .cond-toggle` 不画它，免得像还有东西没展开 */
 .cond-toggle {
@@ -516,20 +516,20 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.has-toggle .cond-first .incident-close { right: 44px; }
 .conditions.has-label .cond-first.cond-head { padding-right: 120px; }
 .conditions.has-label .cond-first .incident-close { right: 116px; }
-/* 展开时（设计第 8、12 条）：每一行的字一直用到「收起」那一列的左边为止（那一列约 70px 宽，贴右边 8px），不再在约 85% 宽处折行；
-   第一行带 × 时 × 在「收起」左边，别的行的 × 和「收起」的右边对齐（× 的图标右端和「收起」的箭头右端同在离右边 16px 处） */
-.conditions.open .cond.cond-head { padding-right: 88px; }
-.conditions.open .cond-first.cond-head.dismissible { padding-right: 120px; }
+.conditions.has-label .cond-first.cond-head.dismissible { padding-right: 144px; }   /* × 占到离右边 138px 处，字不压到它下面；展开时一样 */
+/* 展开时（设计第 8、12 条）：每一行的字一直用到「另有 N 条」那一列的左边为止（那一列约 86px 宽，条数到两位数约 94px，贴右边 8px，所以让出 104px），不再在约 85% 宽处折行；
+   第一行带 × 时 × 在「另有 N 条」左边，别的行的 × 和它的右边对齐（× 的图标右端和它的箭头右端同在离右边 16px 处） */
+.conditions.open .cond.cond-head { padding-right: 104px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
 /* 只有一条、它带着收起的详情（「详情」「授权」）时：右边那个箭头不画，那一条里已经有自己的开关；
-   有「另有 N 条」或已展开（「收起」）时照旧。条的右内边距也还给正文 */
+   有「另有 N 条」时照旧。条的右内边距也还给正文 */
 .conditions:not(.has-label):not(.open) .cond-toggle { display: none; }
 .conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head { padding-right: 16px; }
 .conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head.dismissible { padding-right: 44px; }
 .conditions.has-toggle:not(.has-label):not(.open) .cond-first .incident-close { right: 12px; }
 
-/* 一条：左边灯（画在 .cond-head 上），后面是正文；冒号前的标题用状态色 */
+/* 一条：左边灯（画在 .cond-head 上），后面是正文；违禁词命中那几条冒号前的标题用状态色 */
 .cond {
   position: relative;
   min-height: var(--h-condition);
@@ -550,7 +550,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 .cond-head.cond-fail::before { background: var(--critical); box-shadow: none; }
 .cond-head.cond-attn::before { background: var(--attention); box-shadow: none; }
-/* status 带 tone 时横幅这颗灯照它画，次序和总灯用同一个颜色（app.js paintBannerTone）；GPU 加速装好那条持续提示也画绿 */
+/* status 带 tone 时横幅这颗灯照它画，次序用同一个颜色，总灯只看有没有红（app.js paintBannerTone、paintMasterLamp）；GPU 加速装好那条持续提示也画绿 */
 .incident.tone-ok.cond-head::before,
 .status-banner.tone-ok.cond-head::before { background: var(--on); box-shadow: none; }
 .status-banner.tone-info.cond-head::before { background: none; box-shadow: inset 0 0 0 1.5px var(--text-2); }
@@ -559,8 +559,9 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .cond-title { font-weight: 600; }
 .cond-fail .cond-title { color: var(--critical); }
 .cond-attn .cond-title { color: var(--attention); }
-/* 持续提示、状态横幅、识别落后的主行是普通字，级别只看左边的灯（违禁词、更新、弹幕留意那几条照旧） */
-.incident .cond-title, .status-banner .cond-title, .health-bar .cond-title { font-weight: inherit; color: inherit; }
+/* 持续提示、状态横幅、识别延迟、更新、迁移旧词表、弹幕留意的主行是普通字，级别只看左边的灯（违禁词命中那几条照旧醒目） */
+.incident .cond-title, .status-banner .cond-title, .health-bar .cond-title,
+.update-bar .cond-title, .guard-bar .cond-title { font-weight: inherit; color: inherit; }
 /* 原来条子开头那颗图标（setIconText 写的）：灯已经说了级别，不再画 */
 .conditions .incident > .i, .conditions .health-bar > .i, .conditions .status-banner > .i,
 .conditions #update-text > .i, .conditions .guard-bar-main > .i { display: none; }
@@ -578,7 +579,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   gap: 6px 12px;
 }
 .update-bar a { color: var(--text-2); text-decoration: underline; font-size: var(--fs-footnote); }
-/* 直播中点「一键更新」后等第二次点：监听会暂停写在主行（app.js paintUpdateText），按钮只写「确认更新」，
+/* 直播中点「更新」后等第二次点：监听会暂停写在主行（app.js paintUpdateText），按钮只写「确认更新」，
    灯转黄。条里的按钮放开折行、高度用 min-height：窄窗口（最小 420px）时字折行、不被裁掉（engineer.md #9） */
 .update-bar.armed.cond-head::before { background: var(--attention); box-shadow: none; }
 .update-bar .btn.primary {
@@ -1259,14 +1260,14 @@ body:not(.home) .copyright.noting #app-version {
    提到 --label-2 的 4.5:1 以上；斜体和字号不变（字号跟着字幕字号滑块走，同 .trans） */
 .cap .trans.pending { color: var(--text-dim); font-style: normal; font-size: calc(15px * var(--cap-scale)); }
 
-/* ---------- 识别落后 / 降级、持续提示（都是状态行里的一条，外观见上面「状态行」） ----------
-   识别落后（lagging）是要留意的一条，降级（degraded）是出问题的一条；持续提示按自己的 error / warn / info。
+/* ---------- 识别延迟（两级）、持续提示（都是状态行里的一条，外观见上面「状态行」） ----------
+   识别延迟（lagging）是要留意的一条，更重的一级（degraded）是出问题的一条；持续提示按自己的 error / warn / info。
    后端文字开头自带的 🔴⚠️ 由 stripStatusEmoji 去掉；原来条子开头的图标不再画（灯说了级别） */
 .health-bar, .incident { display: block; }
 /* 主行和某条持续提示一样时它让给那一条（web/app.js syncHealthCond）：不在清单里就不画。不能改用 .hidden，取景框右角要看它 */
 .cond-list > .health-bar:not(.cond) { display: none; }
 .incident-bar { display: contents; }
-/* 文字里的换行照着断（「没有读到 TikTok 登录」那条的完全磁盘访问权限步骤，路径单独一行，I8） */
+/* 文字里的换行照着断（读不到 TikTok 登录那条的完全磁盘访问权限步骤，路径单独一行，I8） */
 .incident > span { white-space: pre-line; }
 /* 「重新检查」（web/app.js recheckButton）：在详情最后单独一行；没有详情的接在主行后面 */
 .incident .incident-recheck {
@@ -1283,7 +1284,7 @@ body:not(.home) .copyright.noting #app-version {
   color: inherit; text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
 .incident .incident-fda:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
-/* 带 × 的那几条（时钟跳变、没有读到 TikTok 登录，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字靠左；
+/* 带 × 的那几条（时钟跳变、读不到 TikTok 登录……，见 app.js DISMISSABLE_INCIDENTS）：× 贴在右边缘，文字靠左；
    右边让出 × 的宽度，长句折行时也不压到 × 下面。× 是图标按钮：无底无边，图标 --text-2 */
 .incident.dismissible { padding-right: 44px; }
 .incident-close {
@@ -1652,7 +1653,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .sc-list { list-style: none; margin: 0; }
 .sc-line.fail .ln-value { color: var(--fail); font-weight: 600; }   /* 异常的行只有状态词变红，详情用正常字色 */
 .ln .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「重新检查」，在那几步下面 */
-.ln .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
+.ln .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开系统设置」等，行内接在那一步后面 */
 
 /* 视觉隐藏但读屏可读：自检提醒/失败项在文字里补一句级别说明（app.js
    renderSelfcheck），色弱/读屏用户不用只靠圆点颜色猜级别 */
@@ -1756,7 +1757,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   font-size: var(--fs-footnote); line-height: 1.45;
   color: var(--warn-fg); background: var(--warn-bg); border-radius: 6px;
 }
-/* 弹幕重译成了（「已重译」「重译结果和原来一样」，app.js receiveCommentRedo）：不是提醒，照抽屉里的
+/* 弹幕重译成了（「已重译」「已重译，结果相同」，app.js receiveCommentRedo）：不是提醒，照抽屉里的
    .gev-redo-note——次要文字的颜色、没有底色和内边距，和弹幕的字对齐。以前这四样内联写在 app.js 里 */
 .redo-note.done { margin-top: 2px; padding: 0; color: var(--label-2); background: none; }
 
@@ -1986,8 +1987,8 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere;
 }
 .guard-reenable-cap { margin-top: 2px; }
-/* 状态行里的弹幕留意那一条：永远一行，放不下用省略号（完整的在 title 里）。级别照 guard.js：有红条是出问题的一条，
-   只有琥珀 / 关注的人发言是要留意的一条（app.js drawGuardBar）；颜色只上在灯和冒号前的标题上 */
+/* 状态行里的弹幕留意那一条：永远一行，放不下用省略号（完整的在 title 里）。一律是要留意的一条
+   （黄灯，app.js drawGuardBar）；颜色只在灯上，字是普通字 */
 .guard-bar { display: flex; align-items: center; gap: 8px; padding-top: 5px; padding-bottom: 5px; }
 .guard-bar-main {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 0;
@@ -1997,7 +1998,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .guard-bar-main:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
 .guard-bar-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .guard-bar-view { flex: none; margin-left: auto; font-weight: 500; color: var(--text-2); }
-/* 箭头 ›：抽屉收着朝右（查看），开着转成朝上（收起） */
+/* 箭头 ›：抽屉收着朝右，开着转成朝上 */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
 /* 「全部已读」：和「标为已读」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */

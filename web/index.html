@@ -67,7 +67,7 @@
          全称在 .chip-full 里（视觉隐藏，读屏照念）。点报警、闪购 = 把右边停靠栏里那一格展开并滚到看得见（已经展开就不动）；
          点手机 = 打开整列面板 #share-panel；点浮窗 = 直接开关浮窗 -->
     <nav class="chips" aria-label="模块" data-en-aria-label="Modules">
-      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（已开启 / 已关闭 / N 条） -->
+      <!-- 报警：连接中/直播中才有（app.js updateAlertModeTag）。#alert-mode-tag 是状态字（已开启 / 已关闭 / 无可用词条 / N 条） -->
       <button id="alert-btn" class="chip hidden" type="button" title="违禁词报警" data-en-title="Banned-Term Alerts"
               aria-controls="alert-panel">
         <svg class="i" aria-hidden="true"><use href="#i-bell"/></svg>
@@ -150,7 +150,7 @@
     <button id="cond-toggle" class="cond-toggle hidden" type="button" aria-expanded="false" aria-controls="conditions">
       <span id="cond-toggle-text"></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
     </button>
-    <!-- 各条放在这一层里：展开时是它在里面滚，「另有 N 条 / 收起」在它外面（不跟着滚走） -->
+    <!-- 各条放在这一层里：展开时是它在里面滚，「另有 N 条」在它外面（不跟着滚走） -->
     <div id="cond-list" class="cond-list">
       <div id="migrate-bar" class="update-bar hidden">
         <span id="migrate-text"></span>
@@ -173,7 +173,7 @@
         <button id="fix-command-copy" class="btn small" data-en="Copy">复制</button>
       </div>
 
-      <!-- 识别落后/降级：中控必须看得见「检测正在落后多少秒」 -->
+      <!-- 持续提示、识别延迟：中控必须看得见「语音识别：延迟 N 秒」 -->
       <div id="incident-bar" class="incident-bar hidden"></div>
       <div id="health-bar" class="health-bar hidden"></div>
       <!-- 精确命中的违禁词：每条一行（app.js addExactLine），「标为已读」或「清空报警」撤掉。外面这层不占位 -->
@@ -525,7 +525,7 @@
                 <div class="engine-note">
                   <span class="engine-note-text" data-en="Some comments are sent to Anthropic, billed by usage">部分弹幕将发送至 Anthropic，按用量计费</span>
                   <button id="guard-privacy-more" class="btn small dtl-btn dtl-word" type="button" aria-expanded="false" aria-controls="guard-privacy-detail"
-                          aria-label="详情：模型复核" data-en-aria-label="Details: Model review" data-en="Details">详情</button>
+                          aria-label="详情：发送内容" data-en-aria-label="Details: What is sent" data-en="Details">详情</button>
                 </div>
                 <div id="guard-privacy-detail" class="dtl-body hidden">
                   <p data-en="Sent: comments that need review and the same viewer’s previous comment.">发送内容：需要复核的弹幕，以及同一人的前一条。</p>
@@ -656,7 +656,7 @@
         </div>
       </section>
 
-      <!-- 记录与系统：macOS 系统设置式的 inset grouped list（以前叫「设置」，翻译引擎、违禁词报警、弹幕留意、闪购提醒
+      <!-- 记录与系统：macOS 系统设置式的 inset grouped list（以前叫「设置」，翻译引擎、违禁词报警、弹幕留意、停止时提醒
            第三步起在上面的模块卡片里）。每行左图标、中名称、右一句状态摘要 + 箭头；点行就地展开原有内容。行本身是 <button>，
            键盘 Tab/空格/回车天然可用；aria-expanded 驱动箭头旋转 -->
       <section id="records" class="settings" aria-label="记录与系统" data-en-aria-label="Records and System">
@@ -924,8 +924,8 @@
                 <button id="clear-alerts" type="button" data-en="Clear Alerts">清空报警</button>
               </div>
             </span>
-            <button id="alert-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
-                    data-en-title="View" data-en-aria-label="View" aria-expanded="false" aria-controls="alert-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button id="alert-toggle" class="btn icon panel-chev" type="button" title="违禁词报警" aria-label="违禁词报警"
+                    data-en-title="Banned-Term Alerts" data-en-aria-label="Banned-Term Alerts" aria-expanded="false" aria-controls="alert-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
             <!-- 首页：上一场留下的报警用整列面板看（点首页的报警小格打开），这时才有 × -->
             <button id="alert-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
                     data-en-title="Close" data-en-aria-label="Close">
@@ -955,8 +955,8 @@
             <!-- 闪购助手在运行（连得上）时「打开闪购助手」收成这颗图标（设计第 5 条）；没在运行时用下面「闪购助手」那一行行尾的文字按钮；首页没有这个标题行，用 #flash-open-home。三颗同一个动作 -->
             <button id="flash-open-icon" class="btn icon flash-open-icon hidden" type="button" title="打开闪购助手" aria-label="打开闪购助手"
                     data-en-title="Open Flash Sale Helper" data-en-aria-label="Open Flash Sale Helper"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></button>
-            <button id="flash-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
-                    data-en-title="View" data-en-aria-label="View" aria-expanded="false" aria-controls="flash-panel"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button id="flash-toggle" class="btn icon panel-chev" type="button" title="闪购" aria-label="闪购"
+                    data-en-title="Flash Sale" data-en-aria-label="Flash Sale" aria-expanded="false" aria-controls="flash-panel"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           </div>
           <div id="flash-panel" class="panel-body flash-panel hidden" role="region" aria-label="闪购" data-en-aria-label="Flash Sale">
             <!-- 顶部一排（42 个商品时用户在最底下找不到「打开闪购助手」，用户 10-27 定挪上来）。「开始」点两下才发，停止、继续
@@ -1057,8 +1057,8 @@
                 <button id="clear-comments" type="button" data-en="Clear Comments">清空弹幕</button>
               </div>
             </span>
-            <button id="toggle-comments" class="btn icon panel-chev" type="button" title="收起" aria-label="收起"
-                    data-en-title="Hide" data-en-aria-label="Hide" aria-expanded="true" aria-controls="comment-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button id="toggle-comments" class="btn icon panel-chev" type="button" title="观众弹幕" aria-label="观众弹幕"
+                    data-en-title="Comments" data-en-aria-label="Comments" aria-expanded="true" aria-controls="comment-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           </div>
           <div id="comment-body" class="panel-body comments-body">
             <!-- 子行：弹幕没连上时后端给的原因（连上了、没有原因、在重连时整个收起，app.js refreshCommentPanel），
@@ -1144,8 +1144,8 @@
                     aria-label="详情：手机同看" data-en-aria-label="Details: Phone Viewing" data-en="Details">详情</button>
             <!-- 只收起面板，不碰同看开关——跟下面「停止同看」（真的断开在看的手机）
                  是两件事，照换主播面板 #switch-close 的外观和语义（app.js） -->
-            <button id="share-collapse" class="popover-close" type="button" title="收起面板" aria-label="收起面板"
-                    data-en-title="Close panel" data-en-aria-label="Close panel">
+            <button id="share-collapse" class="popover-close" type="button" title="关闭" aria-label="关闭"
+                    data-en-title="Close" data-en-aria-label="Close">
               <svg class="i" aria-hidden="true"><use href="#i-xmark"/></svg>
             </button>
           </div>
@@ -1260,12 +1260,12 @@
         "font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;" +
         "font-size:15px;line-height:1.9;color:#333;border:1px solid #ddd;" +
         "border-radius:12px;text-align:center;background:#fff;";
-      __note.innerHTML = "<b>请不要直接打开这个文件</b><br>" +
-        "回到解压出来的文件夹，双击 <b>LiveCueDesk.app</b>（Mac）" +
-        "或 <b>Start.bat</b>（Windows）启动程序，字幕界面会自动打开。" +
-        "<div lang=\"en\" style=\"margin-top:1.2em\"><b>Don’t open this file directly.</b><br>" +
-        "Go back to the unzipped folder and double-click <b>LiveCueDesk.app</b> (Mac) " +
-        "or <b>Start.bat</b> (Windows). The caption window opens automatically.</div>";
+      __note.innerHTML = "<b>无法直接打开此文件</b><br>" +
+        "使用程序文件夹中的启动文件：<b>LiveCueDesk.app</b>（Mac）" +
+        "或 <b>Start.bat</b>（Windows）。" +
+        "<div lang=\"en\" style=\"margin-top:1.2em\"><b>This file can’t be opened directly</b><br>" +
+        "Use the launcher in the app folder: <b>LiveCueDesk.app</b> (Mac) " +
+        "or <b>Start.bat</b> (Windows).</div>";
       document.body.appendChild(__note);
     }
   </script>

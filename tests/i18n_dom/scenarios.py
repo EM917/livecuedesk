@@ -118,7 +118,7 @@ FLASH_CTL_NAMES = tuple("flash-ctl-" + k for k in FLASH_CTL_KINDS)
 FLASH_CTL_ZH = tuple(n + "-zh" for n in FLASH_CTL_NAMES)
 FLASH_CTL_SMALL = tuple("flash-ctl-unreachable@420x480" + suffix for suffix in ("", "-zh"))   # 最小窗口里的「打开」
 FLASH_CTL_SIZE = (1000, 760)              # 默认窗口 1000×760
-FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-start", "#flash-stop", "#flash-resume", "#flash-open", "#flash-open-icon",
+FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-helper-head > .ln-name", "#flash-start", "#flash-stop", "#flash-resume", "#flash-open", "#flash-open-icon",
                      "#flash-ctl-note", "#flash-note", "#flash-helper-row", "#flash-products")
 # 直播中在「字幕译成」里选了另一种界面语言（英文页选简体中文、中文页选 English）：下拉下面弹出就地提示，
 # 带切换界面的按钮。窗口模式（带浮窗按钮）默认的 1000px 宽；英文页进扫描，中文页只量。键是场景名，值是

@@ -1693,6 +1693,9 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .ln-name { flex: 0 1 auto; min-width: 0; padding: 3px 0; color: var(--text); }
 .ln-value { flex: 1 1 96px; min-width: 0; padding: 3px 0; text-align: right; overflow-wrap: anywhere; color: var(--text-2); }
 .ln-head > button { flex: none; }
+/* 「闪购助手」那一行：按钮不许掉到下一行（点第一下变成 Confirm Start 后要在原处点第二下）；名称不缩，挤的时候状态折行 */
+#flash-helper-head { flex-wrap: nowrap; }
+#flash-helper-head > .ln-name { flex-shrink: 0; }
 .ln-note, .ln > .dtl-body { margin-left: calc(var(--lamp) + 8px); }
 .ln-note { font-size: var(--fs-footnote); line-height: 18px; color: var(--text-2); }
 .ln > .dtl-body { margin-top: 2px; padding-bottom: 4px; }

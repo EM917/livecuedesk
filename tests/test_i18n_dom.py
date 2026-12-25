@@ -1276,6 +1276,13 @@ def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
     # 开始、继续、打开排在「闪购助手」那一行行尾；「停止闪购」单独一排，在它下面
     rest = {b: m for b, m in buttons.items() if b not in ("stop", "open-icon")}
     need(len({round(m["top"]) for m in rest.values()}) <= 1, "这一排没排在同一行：{}".format({b: m["top"] for b, m in rest.items()}))
+    name = got["#flash-helper-head > .ln-name"]
+    if name and name["width"] > 0:        # 名称一行写得下，开始、继续和它同一行
+        need(name["height"] < 30, "「闪购助手」名称折成了两行 {}".format(name))
+        for b in ("start", "resume"):
+            if b in buttons:
+                need(buttons[b]["top"] < name["bottom"] and buttons[b]["bottom"] > name["top"],
+                     "#flash-{} 掉到了名称下面 {}".format(b, (name["top"], name["bottom"], buttons[b]["top"])))
     if "stop" in buttons and rest:
         need(buttons["stop"]["top"] >= max(m["bottom"] for m in rest.values()) - 0.5, "「停止闪购」该单独一排、在别的按钮下面：{}".format(
             {b: (m["top"], m["bottom"]) for b, m in buttons.items()}))

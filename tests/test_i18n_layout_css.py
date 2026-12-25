@@ -199,3 +199,21 @@ def test_app_js_still_sets_the_alert_tag_body_class_style_no_longer_uses_it():
     样式是 .chip.lit .lamp）；app.js 照旧切这个类，这里只钉脚本还在切。要不要连脚本一起删，由网页作者定。"""
     js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert re.search(r'document\.body\.classList\.toggle\("has-alert-tag",\s*!!show\)', js)
+
+
+# 窄处、长英文下量出来会挤坏的几处：版面要开真页面看，这里只钉规则还在、挂在哪一档。(外面的 @ 规则, 选择器, 声明)
+FIT_RULES = [
+    ('', '#flash-helper-head', {'flex-wrap': 'nowrap'}),
+    ('', '#flash-helper-head > .ln-name', {'flex-shrink': '0'}),
+]   # 窄处版面规则完
+
+
+def test_the_narrow_layout_rules_are_there():
+    rules = rules_with_media((WEB_DIR / "style.css").read_text(encoding="utf-8"))
+    for at, selector, want in FIT_RULES:
+        merged = {}
+        for rule_at, sels, decl in rules:
+            if rule_at == at and selector in sels:
+                merged.update(decl)
+        got = {key: merged.get(key) for key in want}
+        assert got == want, "{} {}".format(at or "（顶层）", selector)

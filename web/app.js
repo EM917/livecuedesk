@@ -5621,7 +5621,7 @@
     // 首页没有闪购小格（样式藏着）：万一点到，等于选中闪购卡片（已经选中就不动，同直播中「点小格不收起」）
     if (!streamActive) {
       if (tileSel !== "flash") setTileSel("flash");
-      revealPanel(flashTile);      // 卡片已经开着、又在屏幕外时，只滚过去
+      revealPanel(flashTile);      // 卡片开没开着都滚到看得见，只滚动
       return;
     }
     // 直播中：手机同看、换主播的整列面板盖着停靠栏，先让开（用键盘点不会有「点外面」那一下）

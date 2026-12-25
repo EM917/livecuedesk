@@ -207,7 +207,7 @@ class EngineProvisionMixin:
                     self.args.translator_note = None
                 await self._publish_engine()
         if pulled:
-            await self._provision_note(L("本地翻译可用", "Local translation available"))
+            await self._provision_note(L("本地翻译可用", "Local translation available"), tone="ok")
         if started or need is not None:
             # 启动时的自检和这里是并行跑的，那一行多半是在 Ollama 起来之前
             # 查的：等它跑完再查一遍，把红条刷掉

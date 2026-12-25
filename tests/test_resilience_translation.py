@@ -418,6 +418,8 @@ def test_picking_a_missing_local_model_while_idle_downloads_then_switches(
     assert state["pulls"] == [HYMT2_LARGE]
     assert p.translator is new and old.closed and p._engine_pending is None
     assert any(m["detail"] == "本地翻译可用" for m in p.server.of("status"))
+    tones = [(m["detail"], m.get("tone")) for m in p.server.of("status")]
+    assert ("本地翻译可用", "ok") in tones               # 下好了画绿，和「语音模型已下载」一样
 
 
 def test_ollama_errors_in_a_row_are_reported_once_until_a_success(monkeypatch, tmp_path):

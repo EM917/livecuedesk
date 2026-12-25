@@ -1742,7 +1742,7 @@ def _heads(m):
 @pytest.mark.parametrize("name", [n for n in S_LAYOUT.cond_names() if n.startswith("cond-many")])
 def test_conditions_open_close_and_scroll(dom, name):
     """多条提示：收着只露第一条、右边「另有 N 条」；展开后各条互不重叠、容器最高四成窗口、超过时能滚到最后一条；
-    「收起」和每条的 ×（滚到看得见以后）点得到；再点一下收回只剩一条。"""
+    「另有 N 条」和每条的 ×（滚到看得见以后）点得到；再点一下收回只剩一条。"""
     result = dom.scan(name)
     vh = result["viewport"]["height"]
     problems = []
@@ -1785,7 +1785,7 @@ def test_conditions_open_close_and_scroll(dom, name):
             problems.append("滚到底后最后一条仍在容器外 {} / {}".format(tail, last))
     elif "420x480" in name:
         problems.append("420×480 下状态行该多到要滚，场景没造够 {}".format(last))
-    for sel, what in (("#cond-toggle", "「收起」"), (".incident-close", "条上的 ×"), (".alert-line .cond-act", "「标为已读」")):
+    for sel, what in (("#cond-toggle", "「另有 N 条」"), (".incident-close", "条上的 ×"), (".alert-line .cond-act", "「标为已读」")):
         items = opened["reach"][sel]
         if not items:
             problems.append("{} 一个都没有".format(what))
@@ -2235,8 +2235,8 @@ def test_design_comment_time_sits_at_the_right_edge_and_the_star_covers_it(dom, 
 @needs_mac
 @pytest.mark.parametrize("name", [n for n in S_LAYOUT.cond_names() if n.startswith("cond-many")])
 def test_design_open_conditions_give_the_close_button_its_own_column(dom, name):
-    """第 8、12 条：状态行展开时，字一直用到「收起」那一列的左边为止（右内边距不超过那一列的宽度加一点），
-    第一行以外的 × 和「收起」右边对齐、× 那一列在字的右边（右内边距盖得住它）；第一行带 × 时它在「收起」左边。"""
+    """第 8、12 条：状态行展开时，字一直用到「另有 N 条」那一列的左边为止（右内边距不超过那一列的宽度加一点），
+    第一行以外的 × 和「另有 N 条」右边对齐、× 那一列在字的右边（右内边距盖得住它）；第一行带 × 时它在「另有 N 条」左边。"""
     result = dom.scan(name)
     opened = _mark(result, "open")
     toggle = opened["one"]["#cond-toggle"]
@@ -2244,7 +2244,7 @@ def test_design_open_conditions_give_the_close_button_its_own_column(dom, name):
     rows = [m for m in opened["all"][".cond"] if _vis(m)]
     for m in rows:
         if m["top"] > toggle["bottom"] and m["padR"] > toggle["width"] + 30:
-            problems.append("字没用到「收起」那一列的左边：右内边距 {} > {} + 30 {}".format(m["padR"], toggle["width"], m["text"]))
+            problems.append("字没用到「另有 N 条」那一列的左边：右内边距 {} > {} + 30 {}".format(m["padR"], toggle["width"], m["text"]))
     closes = [m for m in opened["all"][".incident-close"] if _vis(m)]
     assert closes, "场景里该有带 × 的条"
     for c in closes:
@@ -2253,9 +2253,9 @@ def test_design_open_conditions_give_the_close_button_its_own_column(dom, name):
             problems.append("× 压在字上：这一条右内边距 {}，× 左边离条的右边 {}".format(row["padR"], row["right"] - c["left"]))
         if c["top"] > toggle["bottom"]:
             if abs((toggle["right"] - c["right"]) - 3) > 2:
-                problems.append("× 没和「收起」右边对齐：收起右 {}，× 右 {}".format(toggle["right"], c["right"]))
+                problems.append("× 没和「另有 N 条」右边对齐：它右 {}，× 右 {}".format(toggle["right"], c["right"]))
         elif c["right"] > toggle["left"] + EDGE:
-            problems.append("第一行的 × 该在「收起」左边 {} / {}".format(c, toggle))
+            problems.append("第一行的 × 该在「另有 N 条」左边 {} / {}".format(c, toggle))
     assert not problems, "\n".join(problems)
 
 

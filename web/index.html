@@ -150,7 +150,7 @@
     <button id="cond-toggle" class="cond-toggle hidden" type="button" aria-expanded="false" aria-controls="conditions">
       <span id="cond-toggle-text"></span><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg>
     </button>
-    <!-- 各条放在这一层里：展开时是它在里面滚，「另有 N 条 / 收起」在它外面（不跟着滚走） -->
+    <!-- 各条放在这一层里：展开时是它在里面滚，「另有 N 条」在它外面（不跟着滚走） -->
     <div id="cond-list" class="cond-list">
       <div id="migrate-bar" class="update-bar hidden">
         <span id="migrate-text"></span>
@@ -924,8 +924,8 @@
                 <button id="clear-alerts" type="button" data-en="Clear Alerts">清空报警</button>
               </div>
             </span>
-            <button id="alert-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
-                    data-en-title="View" data-en-aria-label="View" aria-expanded="false" aria-controls="alert-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button id="alert-toggle" class="btn icon panel-chev" type="button" title="违禁词报警" aria-label="违禁词报警"
+                    data-en-title="Banned-Term Alerts" data-en-aria-label="Banned-Term Alerts" aria-expanded="false" aria-controls="alert-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
             <!-- 首页：上一场留下的报警用整列面板看（点首页的报警小格打开），这时才有 × -->
             <button id="alert-close" class="popover-close" type="button" title="关闭" aria-label="关闭"
                     data-en-title="Close" data-en-aria-label="Close">
@@ -955,8 +955,8 @@
             <!-- 闪购助手在运行（连得上）时「打开闪购助手」收成这颗图标（设计第 5 条）；没在运行时用下面「闪购助手」那一行行尾的文字按钮；首页没有这个标题行，用 #flash-open-home。三颗同一个动作 -->
             <button id="flash-open-icon" class="btn icon flash-open-icon hidden" type="button" title="打开闪购助手" aria-label="打开闪购助手"
                     data-en-title="Open Flash Sale Helper" data-en-aria-label="Open Flash Sale Helper"><svg class="i" aria-hidden="true"><use href="#i-external"/></svg></button>
-            <button id="flash-toggle" class="btn icon panel-chev" type="button" title="查看" aria-label="查看"
-                    data-en-title="View" data-en-aria-label="View" aria-expanded="false" aria-controls="flash-panel"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button id="flash-toggle" class="btn icon panel-chev" type="button" title="闪购" aria-label="闪购"
+                    data-en-title="Flash Sale" data-en-aria-label="Flash Sale" aria-expanded="false" aria-controls="flash-panel"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           </div>
           <div id="flash-panel" class="panel-body flash-panel hidden" role="region" aria-label="闪购" data-en-aria-label="Flash Sale">
             <!-- 顶部一排（42 个商品时用户在最底下找不到「打开闪购助手」，用户 10-27 定挪上来）。「开始」点两下才发，停止、继续
@@ -1057,8 +1057,8 @@
                 <button id="clear-comments" type="button" data-en="Clear Comments">清空弹幕</button>
               </div>
             </span>
-            <button id="toggle-comments" class="btn icon panel-chev" type="button" title="收起" aria-label="收起"
-                    data-en-title="Hide" data-en-aria-label="Hide" aria-expanded="true" aria-controls="comment-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button id="toggle-comments" class="btn icon panel-chev" type="button" title="观众弹幕" aria-label="观众弹幕"
+                    data-en-title="Comments" data-en-aria-label="Comments" aria-expanded="true" aria-controls="comment-body"><svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           </div>
           <div id="comment-body" class="panel-body comments-body">
             <!-- 子行：弹幕没连上时后端给的原因（连上了、没有原因、在重连时整个收起，app.js refreshCommentPanel），

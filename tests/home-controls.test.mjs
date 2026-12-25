@@ -98,9 +98,20 @@ row(6, "#cond-toggle 状态行右上角：有不止一条时露，点了本地�
   assertShown(page, "cond-toggle");
   const before = page.el("cond-toggle").getAttribute("aria-expanded");
   const n = page.sent.length;
+  const said = () => [page.el("cond-toggle-text").textContent, page.el("cond-toggle").title, page.el("cond-toggle").getAttribute("aria-label")];
+  const more = lang === "en" ? "1 more" : "另有 1 条";
+  assert.deepEqual(said(), [more, more, more]);
   page.el("cond-toggle").click();
   assert.notEqual(page.el("cond-toggle").getAttribute("aria-expanded"), before);
+  assert.deepEqual(said(), [more, more, more], "展开以后字不变，只转箭头");
+  assert.ok(page.el("conditions").classList.contains("open"));
   assert.equal(page.sent.length, n, "只是本地切换");
+  // 展开着变回只剩一条：和收着时一样不画右边那个箭头；再来一条仍是展开的
+  page.push({ type: "glossary_migration", stage: "done", result: { total: 1, failed: 0, backup: "demo.bak" } });
+  assert.ok(!page.el("conditions").classList.contains("open") && !page.el("conditions").classList.contains("has-label"));
+  page.push({ type: "glossary_migration", stage: "available", count: 2 });
+  assert.ok(page.el("conditions").classList.contains("open"));
+  assert.deepEqual(said(), [more, more, more]);
 });
 
 row(7, "#migrate-btn 迁移旧词表：点了发 migrate_glossary，回包 plan 后问一下，答是再发 confirm:true", (lang) => {

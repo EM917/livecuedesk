@@ -102,6 +102,30 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!attn(page));
   });
 
+  test(name("停靠栏三格的箭头：悬停和读屏名一直是那一格的名字，展开没展开只看 aria-expanded"), () => {
+    const page = loadDesktop({ lang });
+    // 名字写死在 index.html 里（假 DOM 不套 data-en，两种语言各看各的属性），脚本一个字都不改它
+    const cells = { "alert-toggle": ["违禁词报警", "Banned-Term Alerts"], "flash-toggle": ["闪购", "Flash Sale"],
+                    "toggle-comments": ["观众弹幕", "Comments"] };
+    const named = (when) => {
+      for (const [id, want] of Object.entries(cells)) {
+        assert.deepEqual(["title", "aria-label", "data-en-title", "data-en-aria-label"].map((k) => page.el(id).getAttribute(k)),
+                         [want[0], want[0], want[1], want[1]], when + " " + id);
+      }
+    };
+    named("还没连上");
+    hello(page, { flash_sale: calm() });
+    for (const id of Object.keys(cells)) {
+      const before = page.el(id).getAttribute("aria-expanded");
+      page.el(id).click();
+      assert.equal(page.el(id).getAttribute("aria-expanded"), before === "true" ? "false" : "true", id);
+      named("点一下之后");
+      page.el(id).click();
+      assert.equal(page.el(id).getAttribute("aria-expanded"), before, id);
+      named("再点一下之后");
+    }
+  });
+
   test(name("「留意」开着时收起弹幕格：状态行那一条回到「查看」；再点它，弹幕格展开并在「留意」页"), () => {
     const page = loadDesktop({ lang });
     hello(page, { guard_state: { enabled: true, backend: "none", status: "rules", since: 1, trip: null,

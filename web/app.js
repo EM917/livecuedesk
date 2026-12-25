@@ -397,14 +397,14 @@
     paintCondToggle();
     paintMasterLamp();
   }
-  // 收着：「另有 N 条 ▾」；只有一条（带「详情」或「授权」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
-  // 那一条自己带展开开关）；开着：「收起 ▴」
+  // 「另有 N 条 ▾」：展开以后字不变，只有箭头转向，开没开由 aria-expanded 说。只有一条（带「详情」或「授权」）时脚本留着它，
+  // 样式不画（`.conditions:not(.has-label):not(.open)`，那一条自己带展开开关）；展开着变回只剩一条也一样，再来一条时仍是展开的
   function paintCondToggle() {
     if (!condToggle) return;
     var n = conds.more();
-    condsEl.classList.toggle("open", condsOpen);
+    condsEl.classList.toggle("open", condsOpen && n > 0);
     condToggle.setAttribute("aria-expanded", condsOpen ? "true" : "false");
-    var label = condsOpen ? L("收起", "Hide") : n ? LN(n, "另有 " + n + " 条", n + " more", n + " more") : "";
+    var label = n ? LN(n, "另有 " + n + " 条", n + " more", n + " more") : "";
     condsEl.classList.toggle("has-label", !!label);
     if (condToggleText.textContent !== label) condToggleText.textContent = label;
     var name = label || L("查看", "View");
@@ -3153,12 +3153,9 @@
   // ---- 停靠栏每一格的开合（报警、闪购、弹幕） ----
   // 第一次用弹幕展开、报警和闪购收起；之后记住他上次的开合（localStorage）。任何一格都不会自己展开或收起：
   // 只有点标题行的箭头、点状态条上的小格（只展开不收起）、点状态行里弹幕留意那一条的「查看」
+  // 箭头的悬停和读屏名一直是那一格的名字（写在 index.html 里），展开没展开只由 aria-expanded 说
   function setPanelChevron(btn, open) {
-    if (!btn) return;
-    var t = open ? L("收起", "Hide") : L("查看", "View");
-    btn.title = t;
-    btn.setAttribute("aria-label", t);
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
   }
   // 点小格展开那一格以后滚到看得见（窄于 860px 时停靠栏在字幕区下面，要整页滚过去）
   function revealPanel(panel) {
@@ -3642,7 +3639,7 @@
     lsSet("commentPanelCollapsed", open ? "0" : "1");
     setPanelChevron(toggleCommentsBtn, open);
     if (open) commentsNewWhileCollapsed = 0;
-    // 收起整格时「留意」那一页也一起收：不然状态行那一条还写「收起」，点第一下看不出反应
+    // 收起整格时「留意」那一页也一起收：不然状态行那一条的箭头还朝上，点第一下看不出反应
     if (!open && guardDrawerOpen) {
       guardDrawerOpen = false;
       drawGuardDrawer();
@@ -3939,7 +3936,7 @@
     }
     if (guardBarMain) guardBarMain.setAttribute("aria-expanded", open ? "true" : "false");
     if (guardStateBtn) guardStateBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    // 条右侧的控件写的是点了会怎样：抽屉开着就是「收起」，不再写「查看」
+    // 条右侧的「查看」：字由 guard.js 给，抽屉开没开看箭头的朝向（aria-expanded）
     if (guardBarView) guardBarView.textContent = guardBarViewText(open);
     if (!open) return;
     if (guardPressing) { guardDrawerDirty = true; return; }
@@ -5590,7 +5587,7 @@
     forgetFlashAlerts();
     paintFlash();
   }
-  // 只切显示：开没开、整格在不在、小格的 aria-expanded、箭头的字
+  // 只切显示：开没开、整格在不在、小格和箭头的 aria-expanded
   function syncFlashShown() {
     if (!flashPanel) return;
     var open = flashPanelOpenNow();

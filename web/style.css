@@ -472,7 +472,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   border-bottom: 1px solid var(--hairline);
 }
 .conditions.empty { display: none; }
-/* 各条放在 #cond-list 里，展开时是它在里面滚（「收起」在滚动区外面，不跟着滚走、也不盖住滚过来的条） */
+/* 各条放在 #cond-list 里，展开时是它在里面滚（「另有 N 条」在滚动区外面，不跟着滚走、也不盖住滚过来的条） */
 .cond-list { display: flex; flex-direction: column; }
 /* 收着时只有第一条，但它自己可以很长（出错的长说明展开「详情」）：同样最高四成、在里面滚，不让整页跟着长高（首页 420×480 量出来的） */
 .cond-list { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
@@ -497,8 +497,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
   font: inherit; color: inherit;
 }
 .alert-new-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
-/* 「另有 N 条 ▾」/「收起 ▴」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
-   × 在它左边。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
+/* 「另有 N 条 ▾」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
+   × 在它左边。展开以后字不变、只转箭头。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
    只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条自己带展开按钮（「详情」「授权」）时
    脚本留着它，下面 `.conditions:not(.has-label):not(.open) .cond-toggle` 不画它，免得像还有东西没展开 */
 .cond-toggle {
@@ -516,14 +516,14 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.has-toggle .cond-first .incident-close { right: 44px; }
 .conditions.has-label .cond-first.cond-head { padding-right: 120px; }
 .conditions.has-label .cond-first .incident-close { right: 116px; }
-/* 展开时（设计第 8、12 条）：每一行的字一直用到「收起」那一列的左边为止（那一列约 70px 宽，贴右边 8px），不再在约 85% 宽处折行；
-   第一行带 × 时 × 在「收起」左边，别的行的 × 和「收起」的右边对齐（× 的图标右端和「收起」的箭头右端同在离右边 16px 处） */
-.conditions.open .cond.cond-head { padding-right: 88px; }
-.conditions.open .cond-first.cond-head.dismissible { padding-right: 120px; }
+.conditions.has-label .cond-first.cond-head.dismissible { padding-right: 144px; }   /* × 占到离右边 138px 处，字不压到它下面；展开时一样 */
+/* 展开时（设计第 8、12 条）：每一行的字一直用到「另有 N 条」那一列的左边为止（那一列约 86px 宽，贴右边 8px），不再在约 85% 宽处折行；
+   第一行带 × 时 × 在「另有 N 条」左边，别的行的 × 和它的右边对齐（× 的图标右端和它的箭头右端同在离右边 16px 处） */
+.conditions.open .cond.cond-head { padding-right: 100px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
 /* 只有一条、它带着收起的详情（「详情」「授权」）时：右边那个箭头不画，那一条里已经有自己的开关；
-   有「另有 N 条」或已展开（「收起」）时照旧。条的右内边距也还给正文 */
+   有「另有 N 条」时照旧。条的右内边距也还给正文 */
 .conditions:not(.has-label):not(.open) .cond-toggle { display: none; }
 .conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head { padding-right: 16px; }
 .conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head.dismissible { padding-right: 44px; }
@@ -1998,7 +1998,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .guard-bar-main:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 6px; }
 .guard-bar-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .guard-bar-view { flex: none; margin-left: auto; font-weight: 500; color: var(--text-2); }
-/* 箭头 ›：抽屉收着朝右（查看），开着转成朝上（收起） */
+/* 箭头 ›：抽屉收着朝右，开着转成朝上 */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
 /* 「全部已读」：和「标为已读」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */

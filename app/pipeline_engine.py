@@ -390,7 +390,7 @@ class EngineProvisionMixin:
 
         async def note(text):
             if not finished[0]:         # 下载结束后才轮到的进度，别盖掉结果
-                await self._provision_note(text)
+                await self._provision_note(text, tone="attn")
 
         def progress(pct, done_mb, total_mb):
             if pct - last[0] < 5:       # 别把界面刷爆

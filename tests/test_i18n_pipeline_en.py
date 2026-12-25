@@ -947,6 +947,8 @@ def test_local_model_download_notes_are_english(monkeypatch, tmp_path):
         "Downloading translation model… 50%",
         "Translation model download failed. Original text only.\nDetails: Ollama gave no details\n"
         "Captions show the original text.\nThe app tries again after the next session stops."]
+    # 没下载、准备、进度、失败，灯全程是黄的，不中途变灰
+    assert [m.get("tone") for m in server.messages if m.get("type") == "status"] == ["attn"] * 4
     assert notices_en(server) == [
         "Starting local translation…"]
 

@@ -5020,7 +5020,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if report is not None:
                     await report(text, pct, int(round(done_mb)))
                     continue
-                await self.server.status("connecting", text, progress={
+                await self.server.status("connecting", text, tone="attn", progress={
                     "kind": "model_download", "pct": pct, "mb": int(round(done_mb))})
         except asyncio.CancelledError:
             raise

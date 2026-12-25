@@ -396,6 +396,7 @@ def test_starting_while_the_download_runs_waits_for_it_instead_of_starting_anoth
     waiting = next(m for m in statuses(server) if "下载完成后" in str(m["detail"]))
     assert waiting["state"] == "connecting"
     assert waiting["detail"] == "语音模型：下载中\nsmall 下载完成后开始识别。"
+    assert waiting["tone"] == "attn"                     # 在下模型：灯是黄的
     assert en(waiting["detail"]) == ("Speech model: Downloading…\nSpeech recognition starts when small "
                                      "finishes downloading.")
 
@@ -432,6 +433,7 @@ def test_progress_goes_to_the_idle_status_and_stays_quiet_once_a_session_starts(
     quiet = run(scenario())
     progress = next(m for m in statuses(server) if "%" in str(m["detail"]))
     assert progress["state"] == "idle"
+    assert progress["tone"] == "attn"                    # 准备、进度、失败全程黄，不中途变灰
     assert progress["detail"] == "语音模型：下载中 50%\nsmall，30 / 60 MB，仅首次需要。\n下载期间请勿关闭窗口。"
     assert en(progress["detail"]) == ("Speech model: Downloading… 50%\nsmall, 30 of 60 MB, first time only.\n"
                                       "Keep this window open while it downloads.")
@@ -507,6 +509,7 @@ def test_the_session_progress_counts_what_was_already_downloaded_before_start(mo
     # 第一条就算上了点开始之前那 30 MB（50% 起）；只算点开始之后的，第一条要等 blob2，是 25 / 60（41%）
     first = session_progress()[0]
     assert first["progress"]["pct"] >= 50, first
+    assert {m.get("tone") for m in session_progress()} == {"attn"}       # 开播时下模型的进度也是黄的
 
 
 # ---- 只有本机控制页发得进来 ---------------------------------------------------------------------

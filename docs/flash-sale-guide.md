@@ -121,7 +121,7 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 - **Awaiting approval.** See section 5.
 - **The product list will not load.** The list shows System error and Retry did not bring it back. Click **⏸ Stop**, then **▶ Start** (the page reloads once).
 - **The log says someone is using the page.** Expected: the module waits about 5 seconds after the page is left alone.
-- **A setup window is "left to you".** You worked in a setup window the module opened, so it left it to you without submitting. Click Set up, or close it with ×.
+- **A setup window shows "Not submitted".** You worked in a setup window the module opened, so it left it to you without submitting. Click Set up, or close it with ×.
 - **All dedicated Chrome windows are closed but the module is still running.** Click the Chrome icon in the Dock to carry on, or press ⌘Q to quit.
 - **The start page cannot be opened.** Check the network and open Partner Center yourself in the dedicated Chrome; you can make that page the start page from the card.
 - **A page looks like LIVE Manager but the module does not run there.** TikTok may have moved LIVE Manager to a new address. Report it with the address shown under **Details** on the card.

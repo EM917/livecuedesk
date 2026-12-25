@@ -562,7 +562,12 @@ test("详情：点箭头才展开；同一件事重画后照旧开着；换了�
   const click = () => els.detail.querySelector(".dtl-btn").click();
   draw({ page: "login_required", attention: ["page"] });
   assert.deepEqual(page(), { name: "商品后台", value: "未登录", tone: "warn", detail: "在专用 Chrome 中登录 TikTok 后继续。", open: false });
-  assert.match(els.detail.querySelector(".dtl-btn").getAttribute("aria-label"), /^详情：商品后台 \S/, "带上这一行的状态，两行「商品后台」分得开");
+  assert.equal(els.detail.querySelector(".dtl-btn").getAttribute("aria-label"), "详情：商品后台 未登录", "带上这一行的状态");
+  draw({ page: "login_required", paused_reason: "captcha", attention: ["page"] });
+  const names = els.detail.querySelectorAll(".dtl-btn").map((b) => b.getAttribute("aria-label")).filter((n) => n.startsWith("详情：商品后台"));
+  assert.equal(names.length, 2, "两行「商品后台」同时在");
+  assert.equal(new Set(names).size, 2, "读屏名分得开");
+  draw({ page: "login_required", attention: ["page"] });
   click();
   assert.equal(page().open, true);
   draw({ page: "login_required", attention: ["page"] });

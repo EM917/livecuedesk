@@ -220,6 +220,7 @@ FIT_RULES = [
     ('@media (max-width: 599.98px)', '.guard-bar-view', {'font-size': '0'}),
     ('@media (max-width: 599.98px)', '.guard-bar-view::after', {'font-size': 'var(--fs-callout)'}),
     ('', '.engine-note-text', {'flex': '1 1 auto'}),
+    ('', '.flash-remind-row', {'gap': '12px'}),
 ]   # 窄处版面规则完
 
 

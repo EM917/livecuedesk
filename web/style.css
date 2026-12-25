@@ -2475,8 +2475,8 @@ body.offline .verdict-text { text-decoration: none; }
 #engine-title { margin: var(--sp-6) 0 var(--sp-3); }
 #engine-title:first-child { margin-top: 0; }
 .tile-area .flash-remind { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--hairline); }
-/* 「停止时提醒」：名称、箭头、行尾开关。箭头紧跟名称，开关靠右 */
-.flash-remind-row { gap: 4px; cursor: default; }
+/* 「停止时提醒」：名称、箭头、行尾开关。箭头和开关都靠右，中间隔开，免得点箭头时扳了开关 */
+.flash-remind-row { gap: 12px; cursor: default; }
 .flash-remind-row > label { cursor: pointer; }
 .flash-remind-switch { display: inline-flex; margin-left: auto; }
 /* 手机同看的展开区：名称和状态由上面的卡片写，#share-panel 自己的标题行只留靠右的「详情」；

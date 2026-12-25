@@ -16,7 +16,7 @@ This page is about the **Flash Sale** card on LiveCueDesk's home page (during a 
 Click the card on the home page (during a session, the cell in the top bar) to open its panel; on the home page it opens right under the card row, during a session it is a panel on the right:
 
 - **State**, on the card (during a session, at the top right of the panel): Checking…, Not running, Not started, Running, or Needs attention; right after Start or Stop it shows Starting… or Stopping… until the module takes it up.
-- The state of **Flash Sale Helper** on top, with the lines that need attention right below it, for example that the page needs a sign-in or that products have stopped.
+- The state of **Flash Sale Helper** on top (items awaiting approval, if any, come above it), with the lines that need attention right below it, for example that the page needs a sign-in or that products have stopped.
 - **Products**, the ones that need a look first: each with its flash-sale state, round, countdown and stock as the module reports them. A stopped product that should be restarted shows "Waiting to renew", and after a minute "Stopped over 1 min". Products the module leaves alone on purpose say why (for example "Not renewed: top of the list").
 - **Recent Activity** from the module, folded into one line that opens by itself when there are new problems.
 - How many items are **awaiting approval**, and the **cut-off time** if one is set. Approvals are given on the panel in the dedicated Chrome; this panel has no approve button.

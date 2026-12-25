@@ -625,7 +625,7 @@ function guardRenderEvents(doc, box, events, ctx) {
       guardNoteLamp(doc, said, redo.noteTone);
       if (redo.noteTitle) {       // 原因和去哪改在悬停里，键盘和读屏拿不到：补一份只给读屏的
         said.title = redo.noteTitle;
-        said.appendChild(guardEl(doc, "span", "sr-only", redo.noteTitle));
+        said.appendChild(guardEl(doc, "span", "sr-only", L("：", ": ") + redo.noteTitle));
       }
       said.setAttribute("role", "status");
       el.appendChild(said);

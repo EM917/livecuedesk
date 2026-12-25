@@ -1665,12 +1665,12 @@ test("英文页：抽屉里的「重译」——没译出来的也能点；只�
   page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why, tone: "fail" });
   assert.equal(redo().textContent, "Couldn’t retranslate");
   assert.equal(row().querySelector(".gev-redo-note").querySelector(".lamp").className, "lamp fail");
-  assert.equal(row().querySelector(".gev-redo-note").textContent, sorry + why);   // 后半是只给读屏的原因
+  assert.equal(row().querySelector(".gev-redo-note").textContent, sorry + ": " + why);   // 后半是只给读屏的原因
   assert.equal(row().querySelector(".gev-redo-note").title, why);
   assert.equal(row().querySelector(".gev-redo-note").getAttribute("role"), "status");
   page.fire(4000);                                   // 「重译失败」4 秒后回到「重译」
   assert.equal(redo().textContent, "Retranslate");
-  assert.equal(row().querySelector(".gev-redo-note").textContent, sorry + why, "说明还在");
+  assert.equal(row().querySelector(".gev-redo-note").textContent, sorry + ": " + why, "说明还在");
   page.fire(7000);
   assert.equal(row().querySelector(".gev-redo-note"), null);
   assert.deepEqual(leftoverChinese(page), []);
@@ -1734,7 +1734,7 @@ test("英文页：抽屉里正显示着的那一行，重译的说明只出现�
   const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";   // 第一行画出来，第二行放悬停
   page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why });
   const row = page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
-  assert.equal(row.querySelector(".gev-redo-note").textContent, sorry + why);   // 后半是只给读屏的原因
+  assert.equal(row.querySelector(".gev-redo-note").textContent, sorry + ": " + why);   // 后半是只给读屏的原因
   assert.equal(footer(), before, "抽屉里已经有了，页脚不再重复");
   assert.deepEqual(leftoverChinese(page), []);
 });

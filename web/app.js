@@ -5840,6 +5840,7 @@
       alertBtn.classList.toggle("lit", tone === "on");
       alertBtn.classList.toggle("warn", tone === "warn");
       alertBtn.classList.toggle("fail", tone === "fail");
+      alertBtn.classList.toggle("no-terms", noTerms && !n);    // 窄一点的英文窗口里样式收掉这几个字（style.css）
       alertBtn.setAttribute("aria-label", L("违禁词报警：", "Banned-Term Alerts: ") + head);
       // 窗口窄于 1200 时小格上没有状态字，只有红点：全句放悬停（宽的那一档也一样）
       alertBtn.title = noTerms && !n ? L("违禁词报警：无可用词条，不会报警", "Banned-Term Alerts: No usable terms. No alerts will show.")

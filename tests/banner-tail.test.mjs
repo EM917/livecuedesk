@@ -183,3 +183,19 @@ for (const lang of ["zh", "en"]) {
     assert.equal(spoken(note), (zh ? "：" : ": ") + redo.split("\n")[1]);
   });
 }
+
+for (const lang of ["zh", "en"]) {
+  test("没有可用词条又没有报警时，报警小格带 no-terms 类；有词条或有报警就去掉（" + lang + "）", () => {
+    const page = loadDesktop({ lang });
+    hello(page, { alerts_enabled: true });
+    const has = () => page.el("alert-btn").classList.contains("no-terms");
+    assert.equal(has(), false);
+    page.push({ type: "watchlist", count: 0 });
+    assert.equal(has(), true);
+    page.push({ type: "watchlist", count: 3 });
+    assert.equal(has(), false);
+    page.push({ type: "watchlist", count: 0 });
+    page.push(alertMsg("a1"));
+    assert.equal(has(), false);
+  });
+}

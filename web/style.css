@@ -1564,6 +1564,13 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .flash-products.stale .flash-pill { color: var(--label-2); }
 .flash-more { margin-top: 6px; }
 .flash-alerts { list-style: none; }
+/* 矮窗口（1000×760 这一类）里闪购那一格要露得出一件完整商品：格里各行少留上下边，展开的「最近记录」限高、在里面滚 */
+@media (max-height: 859.98px) {
+  #flash-panel .ln { padding: 1px 0; }
+  #flash-alerts { max-height: 40px; overflow-y: auto; padding-bottom: 0; }
+  #flash-panel { padding-top: 4px; }
+  #flash-products > .flash-row:first-child { padding-top: 1px; }
+}
 .flash-alert {
   display: flex; align-items: flex-start; gap: 6px; padding: 3px 0 3px 8px;
   border-left: 2px solid var(--separator); font-size: var(--fs-footnote); line-height: 16px;

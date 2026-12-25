@@ -212,8 +212,8 @@ def _quit_flash_steps(first):
 
 
 def _live_note(main, reason, again):
-    """直播中的一次性提示（页脚）：主行一句，原因在悬停里，最后写监听没断。again：停止后再点更新有用（ZIP 安装、
-    没有 git 时没用，只写监听没断）。"""
+    """直播中的一次性提示（页脚）：主行一句，原因在悬停里。主行没写监听没断的，最后补这句；主行写过的不再写。
+    again：停止后再点更新有用（ZIP 安装、没有 git 时没用，不写这半句；主行又写过监听没断的，只留原因）。"""
     if "监听未中断" not in str(main):   # i18n: data（主行说过的，后面不说第二遍）
         tail = (L("监听未中断，停止后可再次更新。", "Monitoring continues. You can update again after you stop.")
                 if again else L("监听未中断。", "Monitoring continues."))

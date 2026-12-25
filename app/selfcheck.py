@@ -20,7 +20,7 @@ import os
 import shutil
 from pathlib import Path
 
-from .i18n import L, LN, fit, of
+from .i18n import L, LN, bimap, fit, of
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -581,7 +581,8 @@ def _in_sentence(engine, first=False):
     from .translator import engine_label
     if engine != "openai":
         return engine_label(engine)
-    return (L("{}", "The {}") if first else L("{}", "the {}")).format(engine_label(engine))
+    name = L("{}", "the {}").format(engine_label(engine))
+    return bimap(lambda text: text[:1].upper() + text[1:], name) if first else name      # 中文是 OpenAI 开头，不受影响
 
 
 async def _check_paid_api(engine, key, translator):

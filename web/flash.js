@@ -1044,7 +1044,7 @@ function flashRefusedLine(code, action) {
       }
       return flashCommandLine("no_retry", action, [
         L("页面未响应，无法确认指令是否执行。", "The page didn’t respond, so it’s unclear whether the command ran."),
-        L("先查看状态是否变化，再决定是否重试。", "Check whether the status changes before trying again.")]);
+        L("查看状态是否变化，再决定是否重试。", "Check whether the status changes before trying again.")]);
     case "error":          // 只说没接受，不说没执行：页面出错时说不准
       return flashCommandLine("not_accepted", action, [L("闪购助手报告页面出错。", "Flash Sale Helper reported a page error."),
         L("查看状态是否变化，再决定是否重试。", "Check whether the status changes before trying again.")]);

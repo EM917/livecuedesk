@@ -731,7 +731,7 @@ test("闪购助手 409 的代码：主行说这一下怎么了，契约里这个
   }
   for (const action of ["start", "resume"]) {
     assert.deepEqual(result("no_response", action), { text: "「" + NAME[action] + "」结果未知，勿立即重试", tone: "warn",
-      detail: ["页面未响应，无法确认指令是否执行。", "先查看状态是否变化，再决定是否重试。"] });
+      detail: ["页面未响应，无法确认指令是否执行。", "查看状态是否变化，再决定是否重试。"] });
     observed(result("no_response", action).text);
   }
   // no_response：开始、继续是「结果未知，勿立即重试」（闪购助手 0.10 起，指令刚发出去连接就断了也回它，不叫人马上再点）；

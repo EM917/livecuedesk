@@ -180,6 +180,54 @@ test("keepFocus：重画后焦点还给新画的那一颗；焦点在别处、�
   d2.keepFocus(() => {});                    // 没有 activeElement 的假页面也不抛
 });
 
+test("keepFocus：重画的时候已经把焦点放到别处了，不抢回来", () => {
+  const { doc, details } = load("zh");
+  const draw = () => details.attach({ key: "sc:a", body: block(doc) });
+  const input = doc.createElement("input");
+  draw().focus();
+  details.keepFocus(() => { draw(); input.focus(); });
+  assert.equal(doc.activeElement, input);
+});
+
+test("同一颗按钮再接一次：开合以后调的是新给的那个回调；这一次没给就都不调", () => {
+  const { doc, details } = load("zh");
+  const btn = doc.createElement("button"), body = block(doc), seen = [];
+  const attach = (onToggle) => details.attach({ key: "set:x", btn, body, onToggle });
+  attach((v) => seen.push(["旧", v]));
+  attach((v) => seen.push(["新", v]));
+  btn.click();
+  assert.deepEqual(seen, [["新", true]]);
+  attach();
+  btn.click();
+  assert.equal(seen.length, 1);
+  assert.equal(isOpen(btn, body), false, "没有回调照样开合");
+});
+
+test("同一颗按钮换一个详情块：开着的照旧开着，管的是新的那一块，字一样也填进新的", () => {
+  const { doc, details } = load("zh");
+  const btn = doc.createElement("button"), old = doc.createElement("div"), now = doc.createElement("div");
+  old.setAttribute("id", "d-old");
+  now.setAttribute("id", "d-new");
+  details.attach({ key: "set:x", btn, body: old });
+  details.fill("set:x", ["一"]);
+  btn.click();
+  details.attach({ key: "set:x", btn, body: now });
+  assert.equal(btn.getAttribute("aria-controls"), "d-new");
+  assert.equal(isOpen(btn, now), true);
+  details.fill("set:x", ["一"]);
+  assert.equal(now.textContent, "一", "换了块：字没变也要填");
+  btn.click();
+  assert.equal(isOpen(btn, now), false);
+  assert.equal(hidden(old), false, "旧的那一块不再归这颗按钮管");
+});
+
+test("attach 少了 key 或 body：当场报错，不悄悄留一颗点不开的按钮", () => {
+  const { doc, details } = load("zh");
+  for (const o of [{ body: block(doc) }, { key: "", body: block(doc) }, { key: "sc:a" }, { key: "sc:a", body: null }]) {
+    assert.throws(() => details.attach(o), /attach needs key and body/);
+  }
+});
+
 test("statusLine：圆点、名称、状态、按钮、箭头的次序；没有箭头的行空出那一格；没给的不画", () => {
   const { doc, details, statusLine } = load("zh");
   const body = block(doc);

@@ -203,6 +203,23 @@ test("接线：待机时重连，输入框里已有的地址不被 hello 盖掉�
   assert.equal(page.el("room-input").value, ROOM_B);
 });
 
+// ---- 面板上的两句（英文在 tests/app.en.test.mjs） ----
+
+test("换主播面板：副标题写「当前 @A · 确认前不中断」，读不出在听谁时只写后半句；别的主播的 chip 悬停写「选择后需确认」", () => {
+  const page = loadDesktop({ lang: "zh" });
+  hello(page, { recent_rooms: [{ streamer: "luna_demo", url: ROOM }, { streamer: "sol_demo", url: ROOM_B }] });
+  page.el("switch-btn").click();
+  assert.equal(page.el("switch-sub").textContent, "当前 @luna_demo · 确认前不中断");
+  const [current, other] = page.el("switch-recent-list").children;
+  assert.equal(current.textContent, "@luna_demo（当前）");
+  assert.equal(other.textContent, "@sol_demo");
+  assert.equal(other.title, "选择后需确认");
+  page.el("switch-btn").click();
+  page.el("room-input").value = "";
+  page.el("switch-btn").click();
+  assert.equal(page.el("switch-sub").textContent, "确认前不中断");
+});
+
 // ---- 确认按钮下面那句 ----
 
 test("按钮下面那句写死在页面里：切换期间没有字幕和报警（安全提醒，不收进详情）", () => {

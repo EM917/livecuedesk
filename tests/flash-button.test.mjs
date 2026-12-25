@@ -341,6 +341,44 @@ for (const lang of ["zh", "en"]) {
     }
   });
 
+  test(name("「查看」做的就是本来打开闪购那一格的动作：四颗都一样，发的和点小格、点卡片发的一字不差，没有新指令"), () => {
+    const ids = ["flash:self_stopped", "flash:gone", "flash:failing", "flash:dialog"];
+    const incidents = Object.fromEntries(ids.map((id, i) => [id, { id, level: "warn", text: "x" + i, since: i + 1, ts: i + 1 }]));
+    for (const live of [true, false]) {
+      const press = (pick) => {
+        const page = loadDesktop({ lang });
+        hello(page, { flash_sale: calm(), incidents, status: { state: live ? "live" : "idle", detail: "" } });
+        const before = page.sent.length;
+        assert.ok(!open(page));
+        pick(page).click();
+        assert.ok(open(page), live ? "直播中" : "首页");
+        return page.sent.slice(before);
+      };
+      const usual = press((page) => page.el(live ? "flash-btn" : "flash-tile"));
+      assert.deepEqual(usual, [{ type: "flash_find" }], "本来就只是打开、再找一次闪购助手装在哪");
+      ids.forEach((id, i) => {
+        assert.deepEqual(press((page) => page.el("incident-bar").children[i].querySelector(".incident-view")), usual, id);
+      });
+    }
+  });
+
+  test(name("「打开」收成的图标（标题行一颗、首页一颗）：发的和文字按钮发的一字不差，只有 open_flash_helper 一条"), () => {
+    const press = (state, live, id) => {
+      const page = loadDesktop({ lang });
+      hello(page, { flash_sale: state, status: { state: live ? "live" : "idle", detail: "" } });
+      page.el(live ? "flash-btn" : "flash-tile").click();
+      assert.ok(open(page) && !hidden(page, id), id + " 露着");
+      const before = page.sent.length;
+      page.el(id).click();
+      return page.sent.slice(before);
+    };
+    const gone = { conn: "unreachable", stale: false, products: [], alerts: [], attention: [] };
+    const usual = press(gone, true, "flash-open");
+    assert.deepEqual(usual, [{ type: "open_flash_helper" }]);
+    assert.deepEqual(press(calm({ app_version: "0.9.0" }), true, "flash-open-icon"), usual);
+    assert.deepEqual(press(calm({ app_version: "0.9.0" }), false, "flash-open-home"), usual);
+  });
+
   test(name("notice where=flash 写进浮层；关上浮层时收掉"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm() });

@@ -1584,9 +1584,10 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 /* ---------- 手机同看 ---------- */
 .share-head, .switch-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .share-head-right { display: flex; align-items: center; gap: 10px; }
+.share-head, .share-head-right { gap: 6px; }   /* 手机同看标题行：英文没开成时 10px 间隔放不下，换主播那一行不动 */
 .share-title, .switch-title { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: 600; }
 /* 标题行：灯（#share-lamp，开＝绿、关＝空心圈、没开成＝红）名称 …… 状态 [详情] × */
-.share-state { font-size: var(--fs-footnote); font-weight: 500; }
+.share-state { font-size: var(--fs-footnote); font-weight: 500; white-space: nowrap; }
 .share-state.on { color: var(--text); }
 .share-state.off { color: var(--label-2); }
 .share-state.fail { color: var(--critical); }

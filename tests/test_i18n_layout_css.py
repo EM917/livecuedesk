@@ -211,6 +211,10 @@ FIT_RULES = [
     ('', '.ln-value:empty', {'flex-basis': '0'}),
     ('', '.ln-name', {'max-width': 'calc(100% - var(--lamp) - 8px)'}),
     ('', '.conditions.open .banner-rest .fix-command', {'margin-right': '0'}),
+    ('', '.share-head', {'gap': '6px'}),
+    ('', '.share-head-right', {'gap': '6px'}),
+    ('', '.switch-head', {'gap': '10px'}),
+    ('', '.share-state', {'white-space': 'nowrap'}),
 ]   # 窄处版面规则完
 
 

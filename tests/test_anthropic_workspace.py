@@ -201,8 +201,17 @@ def test_the_comment_reviewer_sends_the_same_header_and_is_rebuilt_when_the_id_c
     assert en == "This Claude API key isn’t tied to a workspace. Rules only"
     assert both(bad_note[1]) == ("仅规则 · 复核不可用", "Rules only · Review unavailable")
     fix_zh, fix_en = both(i18n.L("\n", "\n").join(bad_note[2]))
-    assert "wrkspc_" in fix_zh and "「字幕 > 翻译引擎」" in fix_zh and "Default" in fix_zh
-    assert "wrkspc_" in fix_en and "Captions > Translation Engine" in fix_en and not CJK.search(fix_en)
+    assert fix_zh.split("\n") == [
+        "此 Claude 密钥未绑定工作区，Claude 复核未启用。选择以下任一方法：",
+        "• 在 Claude Console 中新建密钥并选择工作区（例如 Default），然后填入「弹幕留意」。",
+        "• 在「字幕 > 翻译引擎」中选择 Claude，填写工作区 ID。ID 以 wrkspc_ 开头，位于 Console 的 Workspaces 页面。"]
+    assert fix_en.split("\n") == [
+        "This Claude API key isn’t tied to a workspace, so Claude review isn’t in use. Do one of these:",
+        "• In the Claude Console, create a key with a workspace selected (for example, Default), then enter it in "
+        "Comment Review.",
+        "• Choose Claude in Captions > Translation Engine and enter the workspace ID. It starts with wrkspc_ and is "
+        "on the Workspaces page in the Console."]
+    assert not CJK.search(fix_en)
     assert "key verified" in i18n.render(ok_note[0], EN)
     assert both(ok_note[1]) == ("已开启 · Claude 复核", "On · Claude review") and ok_note[2] == []
     assert KEY not in json.dumps([zh, en, fix_zh, fix_en], ensure_ascii=False)

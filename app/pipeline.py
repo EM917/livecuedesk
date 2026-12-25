@@ -22,7 +22,7 @@ from pathlib import Path
 from . import asr_risk, i18n
 from .asr import DEFAULT_TEMPERATURE, MODEL_SIZES_MB
 from .browser_login import FDA_OPEN_TYPES
-from .i18n import LN, L, bimap, of
+from .i18n import LN, L, of
 from .comment_levels import snapshot as level_snapshot
 from .comment_source import CommentSource
 from .comments import CommentTranslator
@@ -2262,17 +2262,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     @staticmethod
     def _selfcheck_incident_text(fails):
         """只写观察到的事实（哪项不可用）和能做的事，不猜原因（规则八同样的道理）。第一行是主行，换行后是详情。
-        单项时详情带上那一行的说明和办法——顶栏这时候就是最直接的求助入口；那一行自己有展开步骤的（带按钮字）只接
-        详情第一行，步骤到那一行去看；换成短写法的行（带 state）不接 detail，那是审计记的原句。
+        单项时接上那一行的整段详情（more，说明和步骤都在里面）——提示默认只露主行，直播中首页藏着，步骤只有这里
+        看得到；和那一行的按钮上写什么字无关。带 state 却没有 more 的行不接 detail，那是审计记的原句。
         多项时不堆每一项的办法：两项主行写名字，三项以上主行写数、名字在详情里。
         最后都指到「记录与系统 > 启动自检」：直播中首页藏着，停下来才看得到。"""
         names = L("、", ", ").join(c.get("name") for c in fails)
         lines = [L("{}不可用", "{} unavailable").format(names)]
         if len(fails) == 1:
             c = fails[0]
-            if c.get("more_label") and c.get("more"):
-                lines.append(bimap(lambda text: text.split("\n")[0], c["more"]))
-            elif c.get("more"):
+            if c.get("more"):
                 lines.append(c["more"])
             else:
                 lines += [c.get("note") if c.get("state") else c.get("detail"), c.get("fix")]

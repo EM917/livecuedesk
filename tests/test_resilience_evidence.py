@@ -22,7 +22,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import alert_notify, selfcheck, settings, window_attention, window_close
+from app import alert_notify, i18n, selfcheck, settings, window_attention, window_close
 from app import audit as audit_mod
 from app import pipeline as pipeline_mod
 from app.audit import AuditLog, clean_error
@@ -583,7 +583,10 @@ def test_unwritable_logs_is_a_selfcheck_failure_with_a_fix(monkeypatch, tmp_path
 
 
 def test_audit_fix_lines():
-    assert "受控文件夹访问" in selfcheck._audit_fix(True)
+    windows = selfcheck._audit_fix(True)
+    assert i18n.render(windows, i18n.ZH) == "将程序文件夹移出「文档」和「桌面」，或在「受控文件夹访问」中允许 python。"
+    assert i18n.render(windows, i18n.EN) == (
+        "Move the app folder out of Documents and Desktop, or allow python in Controlled folder access.")
     assert selfcheck._audit_fix(False).startswith('sudo chown -R "$(whoami)" ')
 
 

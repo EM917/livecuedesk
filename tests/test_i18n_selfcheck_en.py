@@ -462,6 +462,16 @@ def test_comments_install_and_update_commands(monkeypatch, tmp_path):
             "The app tries to update it at each launch, at most once an hour.",
             "To update it manually, quit the app and run this command in " + shell + ".",
             _pip(monkeypatch, TIKTOKLIVE_SPEC, upgrade=True)] in more
+    shell_zh = " PowerShell " if selfcheck.os.name == "nt" else "「终端」"
+    more_zh = [i18n.text(r["more"], i18n.ZH).split("\n") for r in rows if "more" in r]
+    assert ["缺少弹幕组件，无法显示弹幕。字幕和违禁词报警不受影响。",
+            "程序启动和开始监听时自动尝试安装，每小时最多一次。",
+            "手动安装：退出程序，在" + shell_zh + "中运行以下命令。",
+            _pip(monkeypatch, TIKTOKLIVE_SPEC, upgrade=False)] in more_zh
+    assert ["弹幕组件当前为 7.0.0，需要 7.0.1 或更高版本。弹幕有时可能无法连接。",
+            "程序启动时自动尝试更新，每小时最多一次。",
+            "手动更新：退出程序，在" + shell_zh + "中运行以下命令。",
+            _pip(monkeypatch, TIKTOKLIVE_SPEC, upgrade=True)] in more_zh
     # D14（b3-deps）：最低版本提到 3.10 之后，3.9 那一行说的是整个程序需要升级，不再只是弹幕不可用
     assert "This version of the app needs Python 3.10 or later (current: 3.9). Python needs an " \
            "upgrade." in [i18n.text(r["detail"], i18n.EN) for r in rows]

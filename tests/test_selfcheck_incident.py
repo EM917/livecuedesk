@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import selfcheck
+from app import audit, i18n, selfcheck
 from app.pipeline import Pipeline
 from app.server import CaptionServer
 from tests.helpers import run
@@ -73,12 +73,12 @@ def test_three_or_more_failures_put_the_count_first_and_the_names_in_the_details
 
 
 @pytest.mark.i18n_fixture
-def test_a_row_with_its_own_steps_is_not_repeated_in_the_banner():
-    """那一行自己有展开步骤（带按钮字）的，只接那一行详情的第一行，步骤到那一行去看；没有按钮字的，整段 more 都接。"""
+def test_the_banner_carries_the_whole_details_whatever_the_button_says():
+    """单项不能用时整段 more 都接上（直播中首页藏着，步骤只有这里看得到），那一行有没有按钮字都一样。"""
     row = selfcheck._check("审计日志", "fail", "写不进去", state="无法写入",
                            more=["部分记录将丢失。", "1. 第一步", "2. 第二步"], more_label="授权")
     assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
-        "审计日志不可用", "部分记录将丢失。", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+        "审计日志不可用", "部分记录将丢失。", "1. 第一步", "2. 第二步", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
     row = selfcheck._check("审计日志", "fail", "写不进去", "旧办法", state="无法写入", more=["部分记录将丢失。", "检查磁盘。"])
     assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
         "审计日志不可用", "部分记录将丢失。", "检查磁盘。", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
@@ -86,7 +86,7 @@ def test_a_row_with_its_own_steps_is_not_repeated_in_the_banner():
 
 @pytest.mark.i18n_fixture
 @pytest.mark.parametrize("shown, lines", [
-    (dict(more=["部分记录将丢失。", "1. 第一步"], more_label="授权"), ["部分记录将丢失。"]),
+    (dict(more=["部分记录将丢失。", "1. 第一步"], more_label="授权"), ["部分记录将丢失。", "1. 第一步"]),
     (dict(more=["部分记录将丢失。"]), ["部分记录将丢失。"]),
     (dict(note="部分记录将丢失"), ["部分记录将丢失", "办法"]),
     (dict(), ["办法"]),
@@ -96,6 +96,53 @@ def test_a_row_with_a_state_never_shows_the_audit_sentence(shown, lines):
     row = selfcheck._check("审计日志", "fail", "写不进去，有没有漏报事后查不了。", "办法", state="无法写入", **shown)
     assert Pipeline._selfcheck_incident_text([row]).split("\n") == [
         "审计日志不可用", *lines, "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+
+
+def _banner(row):
+    """真实的一行自检 → 顶上提示的中英各行。"""
+    assert row["level"] == selfcheck.FAIL
+    text = Pipeline._selfcheck_incident_text([row])
+    return i18n.render(text, i18n.ZH).split("\n"), i18n.render(text, i18n.EN).split("\n")
+
+
+def test_the_banner_for_an_empty_banned_term_list_keeps_the_steps():
+    """真实的那一行（按钮字「添加」）：直播中也要看得到在哪个文件里加词。"""
+    row = run(selfcheck.check_watchlist(SimpleNamespace(enabled=False)))
+    assert _banner(row) == (
+        ["违禁词表不可用", "词表为空时，不会报警。", "1. 打开程序文件夹中的 banned_terms.txt。",
+         "2. 每行填写一个词或短语，保存。", "3. 点「开始翻译」生效。",
+         "停止监听后，可在「记录与系统 > 启动自检」中查看。"],
+        ["Banned-Term List unavailable", "There are no alerts while the list is empty.",
+         "1. Open banned_terms.txt in the app folder.", "2. Enter one word or phrase per line, then save.",
+         "3. Click Start to apply.", "After you click Stop, see Records and System > Startup Check."])
+
+
+@pytest.mark.parametrize("windows", [False, True])
+def test_the_banner_for_an_unwritable_audit_log_keeps_the_steps(windows, monkeypatch, tmp_path):
+    """真实的那一行（没有按钮字）：和违禁词表空着那一行同一种接法，整段详情都在。"""
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(audit, "LOG_DIR", blocker / "logs")
+    with monkeypatch.context() as mp:
+        coro = selfcheck.check_audit()
+        # check_audit 里只有 os.name 决定走哪一臂；换整个 os 的替身，免得 pathlib 跟着变
+        mp.setattr(selfcheck, "os", SimpleNamespace(name="nt" if windows else "posix"))
+        row = run(coro)
+    zh, en = _banner(row)
+    if windows:
+        fix_zh = ["将程序文件夹移出「文档」和「桌面」，或在「受控文件夹访问」中允许 python。"]
+        fix_en = ["Move the app folder out of Documents and Desktop, or allow python in Controlled folder access."]
+    else:
+        command = selfcheck._audit_fix(False)
+        fix_zh, fix_en = ["在「终端」中运行以下命令：", command], ["Run this command in Terminal:", command]
+    # 错误类型因系统而异（FileNotFoundError / NotADirectoryError），从那一行里取
+    tech = i18n.render(row["more"], i18n.ZH).split("\n")[-1]
+    assert tech.startswith("技术细节：")
+    assert zh == ["审计日志不可用", "写入恢复前，漏报无法事后核查。", *fix_zh, tech,
+                  "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
+    assert en == ["Audit Log unavailable", "Until it can write again, missed alerts can’t be checked afterward.",
+                  *fix_en, tech.replace("技术细节：", "Details: "),
+                  "After you click Stop, see Records and System > Startup Check."]
 
 
 @pytest.mark.i18n_fixture

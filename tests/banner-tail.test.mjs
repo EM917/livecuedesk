@@ -55,3 +55,21 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(tone(), ["fail"]);
   });
 }
+
+for (const lang of ["zh", "en"]) {
+  test("首页点闪购提示里的「查看」：滚到闪购卡片，卡片已经开着也滚（" + lang + "）", () => {
+    const page = homePage(lang);
+    const calls = [];
+    page.el("flash-tile").scrollIntoView = (opts) => calls.push(opts);
+    page.push({ type: "incident", id: "flash:gone", level: "warn", text: "x" });
+    const view = () => page.el("incident-bar").querySelector(".incident-view").click();
+    view();
+    assert.deepEqual(calls.map((o) => o.block), ["nearest"]);
+    assert.equal(page.el("flash-tile").getAttribute("aria-expanded"), "true");
+    const before = page.sent.length;
+    view();
+    assert.equal(calls.length, 2);
+    assert.equal(page.el("flash-tile").getAttribute("aria-expanded"), "true", "不收起");
+    assert.equal(page.sent.length, before, "只滚动，不多发指令");
+  });
+}

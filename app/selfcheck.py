@@ -61,7 +61,7 @@ def _check(name, level, detail, fix="", action=None, size_mb=None, busy=False, f
     more_label  展开按钮上的字（「授权」「添加」）；没给就用 fix_label，再没有就只画箭头
     dot         圆点颜色，只有 "off"（灰，没开）；别的跟着 level 走"""
     if dot not in (None, "off"):
-        raise ValueError("dot 只能是 None 或 off：{!r}".format(dot))
+        raise ValueError("dot 只能是 None 或 off：{!r}".format(dot))  # i18n: terminal
     row = {"name": name, "level": level, "detail": detail, "fix": fix}
     if action:
         row.update(action=action, size_mb=size_mb, busy=bool(busy))

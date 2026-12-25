@@ -72,6 +72,49 @@ def test_three_or_more_failures_put_the_count_first_and_the_names_in_the_details
         "启动自检：3 项异常", "人声降噪、语音识别、审计日志", "停止监听后，可在「记录与系统 > 启动自检」中查看。"]
 
 
+SEE = ("停止监听后，可在「记录与系统 > 启动自检」中查看。",
+       "After you click Stop, see Records and System > Startup Check.")
+
+
+def _unchecked_row():
+    """没查完的一行：状态词用生产代码那一份。"""
+    return selfcheck._check(selfcheck.NAMES["asr"], selfcheck.FAIL, "没查完", state=selfcheck.CHECK_FAILED,
+                            more=[i18n.L("检查未完成。", "The check didn’t finish.")])
+
+
+def _broken_row():
+    return selfcheck._check(selfcheck.NAMES["denoise"], selfcheck.FAIL, "坏了", state=i18n.L("无法加载", "Can’t load"),
+                            more=[i18n.L("修法", "Fix")])
+
+
+def _both(rows):
+    text = Pipeline._selfcheck_incident_text(rows)
+    return i18n.render(text, i18n.ZH).split("\n"), i18n.render(text, i18n.EN).split("\n")
+
+
+@pytest.mark.i18n_fixture
+def test_a_check_that_did_not_finish_says_check_failed_not_unavailable():
+    """没查完，好坏都不知道：主行写「检查失败」，不写「不可用」。"""
+    assert _both([_unchecked_row()]) == (
+        ["语音识别检查失败", "检查未完成。", SEE[0]],
+        ["Speech Recognition check failed", "The check didn’t finish.", SEE[1]])
+
+
+@pytest.mark.i18n_fixture
+def test_two_failures_with_one_unfinished_check_put_the_count_first():
+    """两项里有一项是检查失败：主行写数，名字和各自的状态在详情里；没有状态词的那行写不可用。两项都不可用才把名字写在主行。"""
+    assert _both([_broken_row(), _unchecked_row()]) == (
+        ["启动自检：2 项异常", "人声降噪：无法加载", "语音识别：检查失败", SEE[0]],
+        ["Startup Check: 2 issues", "Noise Reduction: Can’t load", "Speech Recognition: Check failed", SEE[1]])
+    plain = selfcheck._check(selfcheck.NAMES["denoise"], selfcheck.FAIL, "坏了")
+    assert _both([_unchecked_row(), plain]) == (
+        ["启动自检：2 项异常", "语音识别：检查失败", "人声降噪：不可用", SEE[0]],
+        ["Startup Check: 2 issues", "Speech Recognition: Check failed", "Noise Reduction: Unavailable", SEE[1]])
+    audit_row = selfcheck._check(selfcheck.NAMES["audit"], selfcheck.FAIL, "写不进去")
+    assert _both([_broken_row(), audit_row]) == (["人声降噪、审计日志不可用", SEE[0]],
+                                                 ["Noise Reduction, Audit Log unavailable", SEE[1]])
+
+
 @pytest.mark.i18n_fixture
 def test_the_banner_carries_the_whole_details_whatever_the_button_says():
     """单项不能用时整段 more 都接上（直播中首页藏着，步骤只有这里看得到），那一行有没有按钮字都一样。"""

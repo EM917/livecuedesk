@@ -2270,18 +2270,29 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         """只写观察到的事实（哪项不可用）和能做的事，不猜原因（规则八同样的道理）。第一行是主行，换行后是详情。
         单项时接上那一行的整段详情（more，说明和步骤都在里面）——提示默认只露主行，直播中首页藏着，步骤只有这里
         看得到；和那一行的按钮上写什么字无关。带 state 却没有 more 的行不接 detail，那是审计记的原句。
-        多项时不堆每一项的办法：两项主行写名字，三项以上主行写数、名字在详情里。
+        那一行的状态是「检查失败」时，主行也写检查失败：没查完不等于不可用。
+        多项时不堆每一项的办法：两项都不可用时主行写名字；其中有检查失败的，主行写数、名字和各自的状态在详情里；
+        三项以上主行写数、名字在详情里。
         最后都指到「记录与系统 > 启动自检」：直播中首页藏着，停下来才看得到。"""
+        from .selfcheck import CHECK_FAILED
+
         names = L("、", ", ").join(c.get("name") for c in fails)
+        unchecked = any(c.get("state") == CHECK_FAILED for c in fails)
+        count = L("启动自检：{} 项异常", "Startup Check: {} issues").format(len(fails))
         lines = [L("{}不可用", "{} unavailable").format(names)]
         if len(fails) == 1:
             c = fails[0]
+            if unchecked:
+                lines = [L("{}检查失败", "{} check failed").format(names)]
             if c.get("more"):
                 lines.append(c["more"])
             else:
                 lines += [c.get("note") if c.get("state") else c.get("detail"), c.get("fix")]
         elif len(fails) > 2:
-            lines = [L("启动自检：{} 项异常", "Startup Check: {} issues").format(len(fails)), names]
+            lines = [count, names]
+        elif unchecked:
+            lines = [count] + [L("{}：{}", "{}: {}").format(c.get("name"), c.get("state") or L("不可用", "Unavailable"))
+                               for c in fails]
         lines.append(L("停止监听后，可在「记录与系统 > 启动自检」中查看。",
                        "After you click Stop, see Records and System > Startup Check."))
         return LINE_BREAK.join(line for line in lines if line)

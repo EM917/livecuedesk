@@ -193,6 +193,8 @@ _ASR_LATE_CAPTIONS = L("开播时模型未下载完，字幕会延后出现。",
                        "If the model isn’t downloaded when you go live, captions start late.")
 _NO_GPU = L("未使用 GPU", "Not using GPU")
 _TECH_DETAILS = L("技术细节：{}", "Details: {}")
+# 没查完的那一行的状态词；顶上提示认它（pipeline._selfcheck_incident_text）：没查完不写成「不可用」
+CHECK_FAILED = L("检查失败", "Check failed")
 
 
 def _asr_missing():
@@ -244,7 +246,7 @@ async def check_asr(args, state=None):
     except Exception as exc:
         return _check(NAMES["asr"], FAIL,
                       L("硬件探测失败：{}", "Couldn’t detect the hardware: {}").format(of(exc)),
-                      state=L("检查失败", "Check failed"),
+                      state=CHECK_FAILED,
                       more=[L("无法读取本机硬件信息，无法确认语音识别是否可用。",
                               "Couldn’t read this computer’s hardware information, so the app can’t tell whether "
                               "speech recognition works."),
@@ -1310,7 +1312,7 @@ async def run_all(args, detector=None, glossary=None, translator=None, asr_state
                                  L("这一项没能检查完（{}）——它是好是坏都不知道",
                                    "This check didn’t finish ({}), so the app can’t tell "
                                    "whether this part works.").format(of(r)),
-                                 state=L("检查失败", "Check failed"),
+                                 state=CHECK_FAILED,
                                  more=[L("检查未完成，无法确认此项是否可用。其他功能不受影响。",
                                          "The check didn’t finish, so the app can’t tell whether this part works. "
                                          "Other features aren’t affected."),

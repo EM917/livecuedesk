@@ -332,12 +332,12 @@ def test_the_selfcheck_banner_is_built_from_real_check_names_and_fixes(
     assert banners(i18n.EN) == [
         "Audio unavailable\nffmpeg is missing, so the app can’t receive stream audio.\n"
         "Reopen the app to install the missing component automatically.\n" + see[1],
-        "Speech Recognition unavailable\nCouldn’t read this computer’s hardware information, so the app can’t tell "
+        "Speech Recognition check failed\nCouldn’t read this computer’s hardware information, so the app can’t tell "
         "whether speech recognition works.\nDetails: sysctl failed\n" + see[1],
         "Startup Check: 3 issues\nAudio, Speech Recognition, Banned-Term List\n" + see[1]]
     assert banners(i18n.ZH) == [
         "音频组件不可用\n缺少 ffmpeg，无法接收直播声音。\n重新打开程序，缺少的组件会自动安装。\n" + see[0],
-        "语音识别不可用\n无法读取本机硬件信息，无法确认语音识别是否可用。\n技术细节：sysctl failed\n" + see[0],
+        "语音识别检查失败\n无法读取本机硬件信息，无法确认语音识别是否可用。\n技术细节：sysctl failed\n" + see[0],
         "启动自检：3 项异常\n音频组件、语音识别、违禁词表\n" + see[0]]
 
 

@@ -298,6 +298,30 @@ def test_disk_delete_failures_read_in_both_languages(tmp_path, monkeypatch):
                                        "someone/other-model (Resource busy)"]
 
 
+def test_a_failed_log_or_clip_delete_keeps_the_count_on_the_terminal_line(tmp_path, monkeypatch):
+    logs = tmp_path / "logs"
+    clips = logs / "asr-evidence" / "session-20200101-000000"
+    clips.mkdir(parents=True)
+    (clips / "one.wav").write_bytes(b"x")
+    (logs / "session-20200101-000000.jsonl").write_text("{}\n", encoding="utf-8")
+
+    def fails(*args, **kwargs):
+        raise OSError("Resource busy")
+
+    monkeypatch.setattr(diskspace.shutil, "rmtree", fails)
+    monkeypatch.setattr(diskspace.Path, "unlink", fails)
+    log = []
+    _, done, failed = run(diskspace.delete(["logs:old", "logs:all", "evidence:all"], hf_dir=tmp_path / "none",
+                                           log_dir=logs, log=log))
+    assert done == []
+    # 终端和运行日志：界面改短以前的原句
+    assert log == ["30 天前的审计日志（1 个文件）：Resource busy",
+                   "全部审计日志（1 个文件，不含本场）：Resource busy",
+                   "识别音频片段（1 段，不含本场）：Resource busy"]
+    assert failed == ["30 天前的审计日志（Resource busy）", "全部审计日志（Resource busy）",
+                      "识别音频片段（Resource busy）"]
+
+
 def test_a_cache_entry_that_points_outside_is_refused_in_both_languages(tmp_path):
     hub = tmp_path / "hub"
     hub.mkdir()

@@ -219,6 +219,7 @@ FIT_RULES = [
     ('@media (min-width: 600px) and (max-width: 859.98px)', '.summary .figs:has(> #sum-fig-renewals.hidden)', {'grid-template-columns': 'repeat(2, minmax(0, 1fr))'}),
     ('@media (max-width: 599.98px)', '.guard-bar-view', {'font-size': '0'}),
     ('@media (max-width: 599.98px)', '.guard-bar-view::after', {'font-size': 'var(--fs-callout)'}),
+    ('', '.engine-note-text', {'flex': '1 1 auto'}),
 ]   # 窄处版面规则完
 
 

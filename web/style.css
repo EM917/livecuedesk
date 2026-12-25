@@ -1846,7 +1846,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   margin-top: 5px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2);
 }
 .engine-note > .lamp { flex: none; margin-top: 7px; }
-.engine-note-text { flex: 0 1 auto; min-width: 0; padding: 3px 0; overflow-wrap: anywhere; }
+.engine-note-text { flex: 1 1 auto; min-width: 0; padding: 3px 0; overflow-wrap: anywhere; }
 
 /* ---------- 观众弹幕（停靠栏第三格） ----------
    标题行：灯、观众弹幕、状态（评论流状态 · 留意方式；收起时有要留意的变黄）、「⋯」（清空弹幕）、收起/查看。

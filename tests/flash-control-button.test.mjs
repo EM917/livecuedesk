@@ -269,7 +269,7 @@ for (const lang of ["zh", "en"]) {
   });
 
   test(name("停止在后端等着再试：本页记着的在途放掉，停止写「重试中」、旁边说一句（连不上时也说）；最后的结果详情里写试了几次"), () => {
-    const NOTE = T("「停止」未完成，正在重试…", "Stop not completed. Retrying…");
+    const NOTE = T("「停止」未完成，正在重试…（提醒）", "Stop not completed. Retrying… (warning)");   // 「（提醒）」只给读屏听：黄灯它看不见
     const page = opened(calm());
     page.el("flash-stop").click();
     assert.deepEqual(usable(page), ["flash-open-icon"]);
@@ -451,8 +451,60 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("flash-btn").getAttribute("aria-label"), T("闪购 · 正在停止…", "Flash Sale · Stopping…"));
   });
 
+  test(name("开始被排队中的停止挡住：上面那一行已经写着「「停止」排队中」，结果不再写第二行（谁先到都一样）；上面那一行撤掉了照旧露出来；别的结果不受影响"), () => {
+    const QUEUED = T("「停止」排队中", "Stop queued");
+    const both = (page) => ["flash-ctl-note", "flash-note"].map((id) => { const m = msgOf(page, id); return m && m.text; });
+    // 结果先到、状态后到（平常的次序：状态还没跟上时「开始」才点得动）
+    const page = opened(idle());
+    result(page, "start", "stop_pending");
+    assert.deepEqual(both(page), [null, QUEUED]);
+    push(page, idle({ stop_pending: true }));
+    assert.deepEqual(both(page), [QUEUED, null], "只留上面一行");
+    push(page, idle({ stop_pending: true }));
+    assert.deepEqual(both(page), [QUEUED, null], "再来一份状态也一样");
+    push(page, idle());
+    assert.deepEqual(both(page), [null, QUEUED]);
+    // 状态先到、结果后到（别的控制页点的也广播到这一页）
+    const other = opened(idle({ stop_pending: true }));
+    result(other, "start", "stop_pending");
+    assert.deepEqual(both(other), [QUEUED, null]);
+    result(other, "start", "busy");
+    assert.deepEqual(both(other), [QUEUED, T("「开始」未执行", "Start not carried out")]);
+    result(other, "start", null);
+    assert.deepEqual(both(other), [QUEUED, null]);
+  });
+
+  test(name("焦点停在某一行的箭头上、那一行撤掉了（或没有详情了）：挪到 #flash-ctl，不掉回页面开头；还在的留在原处；焦点在别处不抢"), () => {
+    const ctl = (page) => page.el("flash-ctl");
+    const arrow = (page) => page.el("flash-detail").querySelector(".dtl-btn");
+    const login = { page: "login_required", attention: ["page"] };
+    // 撤掉的是重画的那几行
+    const page = opened(calm(login));
+    arrow(page).focus();
+    push(page, calm(login));
+    assert.equal(page.active(), arrow(page), "还在：焦点给新画的那一颗");
+    push(page, calm());
+    assert.equal(arrow(page), null);
+    assert.equal(page.active(), ctl(page), "撤掉了");
+    // 写死的那几颗箭头藏起来时
+    push(page, calm({ paused_reason: "error", attention: ["paused"] }));
+    page.el("flash-helper-more").focus();
+    push(page, calm());
+    assert.ok(hidden(page, "flash-helper-more"));
+    assert.equal(page.active(), ctl(page), "「闪购助手」那一行没有详情了");
+    result(page, "stop", "busy");
+    page.el("flash-note-more").focus();
+    result(page, "stop", null);
+    assert.equal(page.active(), ctl(page), "结果那一行收掉了");
+    // 焦点在别处
+    push(page, calm(login));
+    page.el("flash-toggle").focus();
+    push(page, calm());
+    assert.equal(page.active(), page.el("flash-toggle"), "不抢");
+  });
+
   test(name("浮层关着时到的失败结果：顶栏按钮变橙、title 写「需处理」，那句话留到打开时看；打开即算看过；那句话收掉时橙色跟着收掉"), () => {
-    const NOT_SEEN = T("「开始」未确认", "Start not confirmed");
+    const NOT_SEEN = T("「开始」未确认（提醒）", "Start not confirmed (warning)");   // 「（提醒）」只给读屏听
     const btn = (page) => page.el("flash-btn");
     const attn = (page) => btn(page).classList.contains("attn");
     const label = (page) => btn(page).getAttribute("aria-label");

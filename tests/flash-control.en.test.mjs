@@ -83,7 +83,7 @@ test("没找到闪购助手装在哪（app_found=false）：那一行写 Not fou
   assert.deepEqual(said(F.flashLines(gone, 0)[0]),
                    ["Not found", "1. Drag Flash Sale Helper to Applications.", "2. Close this section, then open it again."]);
   assert.deepEqual(said(F.flashLines(Object.assign({}, gone, { conn: "bad_response" }), 0)[0]).slice(-3),
-                   ["3. Click Open.", "4. Drag Flash Sale Helper to Applications.", "5. Close this section, then open it again."]);
+                   ["3. Drag Flash Sale Helper to Applications.", "4. Close this section, then open it again.", "5. Click Open."]);
 });
 
 const STATUS_ONLY = { text: "Status only", tone: null, srOnly: false, open: false,
@@ -169,8 +169,7 @@ test("闪购助手 409 的代码：主行说这一下怎么了，契约里的意
     no_page: ["Open LIVE Manager in the dedicated Chrome to enable Start."],
     login_required: ["Sign in to TikTok in the dedicated Chrome to continue."],
     captcha: ["Complete the CAPTCHA in the dedicated Chrome."],
-    awaiting_approval: ["1. Check the confirmation in the dedicated Chrome.", "2. Confirm or cancel it.",
-                        "Stop is available here after the confirmation is handled."],
+    awaiting_approval: ["1. Check the confirmation in the dedicated Chrome.", "2. Confirm or cancel it."],
   };
   for (const [code, detail] of Object.entries(declined)) {
     for (const action of ["start", "resume"]) assert.deepEqual(said(result(code, action)), [NAME[action] + " not accepted", ...detail], code);

@@ -1123,7 +1123,7 @@ FLASH_CTL_TEXT = {
     "idle": {"flash-start": ("开始", "Start"), "flash-ctl-note": None,
              "flash-desc": None},
     "armed": {"flash-start": ("确认开始", "Confirm Start"),
-              "flash-ctl-note": ("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-Publish is on")},
+              "flash-ctl-note": ("「自动发布」开启时，Giveaway 将同时开始（提醒）", "Giveaways also start if Auto-Publish is on (warning)")},
     "running": {"flash-stop": ("停止闪购", "Stop Flash Sale")},
     # 「闪购助手」那一行：状态词，后果写在名称下面
     "paused": {"flash-resume": ("继续", "Resume"),
@@ -1139,7 +1139,7 @@ FLASH_CTL_TEXT = {
                  "flash-helper-value": ("正在开始…", "Starting…"),
                  "flash-detail": ("商品后台刷新中", "LIVE ManagerReloading…")},
     "skip": {"flash-helper-value": ("运行中", "Running"), "flash-detail": None},
-    "rejected": {"flash-note": ("「开始」未执行", "Start not carried out")},
+    "rejected": {"flash-note": ("「开始」未执行（提醒）", "Start not carried out (warning)")},
     # 发布闸关着（把闸改回去时的样子；0.20.0 起出厂开着）：只有停止，最底下那句只说停止
     "gated": {"flash-stop": ("停止闪购", "Stop Flash Sale"), "flash-ctl-note": None,
               "flash-desc": ("此处仅支持停止", "Only Stop is available here")},

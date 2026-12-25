@@ -93,8 +93,9 @@ test("开始后的过渡（同后端 starting / attention）：按钮变不变�
     const got = F.flashLines(state, 0);
     assert.equal(got.some((l) => l.attn), attn, c.why + "：" + got.map(F.flashLineText).join(" | "));
     if (c.starting && state.conn === "ok") {
-      // 开始：下面一行「商品后台　刷新中」；继续：没有这一行（「正在继续…」写在胶囊和按钮上）
-      assert.equal(got.filter((l) => F.flashLineText(l) === STARTING && !l.attn).length, state.control.action === "resume" ? 0 : 1, c.why);
+      // 开始：下面一行「商品后台　刷新中」；继续：没有这一行（「正在继续…」写在胶囊和按钮上）；商品后台已经有一行要人处理的：让给它
+      const handled = got.some((l) => l.name === "商品后台" && l.attn);
+      assert.equal(got.filter((l) => F.flashLineText(l) === STARTING && !l.attn).length, state.control.action === "resume" || handled ? 0 : 1, c.why);
       assert.ok(got[0].sig !== "stale" && !got.some((l) => l.kind === "stale"), c.why + "：过渡里不写陈旧");
     }
   }
@@ -171,10 +172,13 @@ test("过渡只认开始、继续被接受以后：在途（sending）、停止�
   }
 });
 
-test("过渡里要人处理的照常写（登录、验证码、暂停、卡住），「商品后台　刷新中」跟在后面；继续不另写一行", () => {
+test("过渡里要人处理的照常写（登录、验证码、暂停、卡住），「商品后台　刷新中」跟在后面；商品后台自己要人处理时只留那一行；继续不另写一行", () => {
   const login = calm({ page: "login_required", running: false, paused_reason: null, products: [], attention: ["page"],
                        control: { action: "start", phase: "waiting" } });
-  assert.deepEqual(lines(login), ["闪购助手：正在开始…", "商品后台：未登录", STARTING]);
+  assert.deepEqual(lines(login), ["闪购助手：正在开始…", "商品后台：未登录"]);
+  const captcha = Object.assign(clone(login), { page: "captcha" });
+  assert.deepEqual(lines(captcha), ["闪购助手：正在开始…", "商品后台：需要验证码"]);
+  assert.ok([login, captcha].every((s) => F.flashLines(s, 0)[1].attn));
   const stuck = calm({ attention: ["stuck"], control: { action: "start", phase: "waiting" },
                        products: [product("stopped", { stuck: true })] });
   assert.deepEqual(lines(stuck, 1), ["闪购助手：正在开始…", "已停止的商品：1 个 · 超过 1 分钟", STARTING]);
@@ -228,7 +232,7 @@ test("连不上、读不出、正在查看、没有状态：开始、停止、�
 
 const FIND = ["1. 将闪购助手拖入「应用程序」。", "2. 收起这一栏，再重新展开。"];
 
-test("没找到闪购助手装在哪（后端的 app_found 是 false，launch-7 B）：「打开闪购助手」不出；没在运行时那一行写「未找到」和两步，读不出时两步接在原来的步骤后面", () => {
+test("没找到闪购助手装在哪（后端的 app_found 是 false，launch-7 B）：「打开闪购助手」不出；没在运行时那一行写「未找到」和两步，读不出时这两步排在「点「打开」」前面（没找到时「打开」藏着，做完才出来）", () => {
   // 找到了，或者状态里没有这个键（旧状态、夹具）：照常出「打开」
   for (const state of [calm(), idle(), calm({ app_found: true }), { conn: "unreachable" }, { conn: "checking" }]) {
     assert.equal(view(state, {}).open.shown, true, JSON.stringify(state));
@@ -256,7 +260,8 @@ test("没找到闪购助手装在哪（后端的 app_found 是 false，launch-7 
       assert.deepEqual([F.flashLineText(row), row.tone], ["闪购助手：无响应", "warn"]);
       const plain = F.flashLines(Object.assign({}, state, { app_found: true }), 0)[0].detail;
       assert.equal(plain.length, 3);
-      assert.deepEqual(row.detail, plain.concat(["4. 将闪购助手拖入「应用程序」。", "5. 收起这一栏，再重新展开。"]), "接着往下编号");
+      assert.deepEqual(row.detail, [plain[0], plain[1], "3. 将闪购助手拖入「应用程序」。", "4. 收起这一栏，再重新展开。", "5. 点「打开」。"]);
+      assert.equal(plain[2], "3. 点「打开」。", "找到了的照旧三步");
     }
     row.detail.forEach(observed);
   }
@@ -704,12 +709,12 @@ test("闪购助手 409 的代码：主行说这一下怎么了，契约里这个
     assert.deepEqual(result(code, action), line, code + " " + action);
     for (const t of [line.text, ...(line.detail || [])]) observed(t);
   }
-  // 页面和确认框的四种：详情和上面「商品后台」「闪购助手　待确认」两行的同一套
+  // 页面和确认框的四种：详情和上面「商品后台」「闪购助手　待确认」两行的同一套；待确认那一行最后一句说的是停止，这里点的是开始、继续，不写
   const declined = {
     no_page: ["在专用 Chrome 中打开商品后台（LIVE Manager）后，才能开始闪购。"],
     login_required: ["在专用 Chrome 中登录 TikTok 后继续。"],
     captcha: ["在专用 Chrome 中完成验证。"],
-    awaiting_approval: ["1. 在专用 Chrome 中核对确认框的内容。", "2. 点「确定」或「取消」。", "处理确认框后，才能从这里停止闪购。"],
+    awaiting_approval: ["1. 在专用 Chrome 中核对确认框的内容。", "2. 点「确定」或「取消」。"],
   };
   for (const [code, detail] of Object.entries(declined)) {
     for (const action of ["start", "resume"]) {
@@ -957,7 +962,8 @@ test("renderFlashNote：主行进念给读屏听的那一格，详情在外面�
   paint(result("already_running"));
   assert.deepEqual(msgOf(box), { text: "闪购已在运行", tone: "on", detail: [], srOnly: false, open: false }, "没有详情就没有箭头");
   paint(result("cooldown_x"));
-  assert.deepEqual([box.text.textContent, ...msgOf(box).detail], ["「开始」未被接受", "返回代码：cooldown_x"]);
+  assert.deepEqual([box.text.textContent, ...msgOf(box).detail], ["「开始」未被接受（提醒）", "返回代码：cooldown_x"]);
+  assert.deepEqual(box.text.children.map((c) => [c.cls, c.textContent]), [[["sr-only"], "（提醒）"]], "黄灯：「（提醒）」只给读屏听");
   const code = box.detail.querySelector(".flash-code");
   assert.deepEqual([code.textContent, code.getAttribute("translate")], ["cooldown_x", "no"]);
   paint(result("cooldown_x"));

@@ -80,6 +80,8 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 专用 Chrome	the dedicated Chrome	automation browser | Chrome profile	闪购接口契约的叫法，只在闪购浮层里出现
 商品后台	LIVE Manager	Seller Center | product backend	TikTok 自己的页面名，照抄，大写 LIVE 也照抄
 验证码	CAPTCHA	verification code	全大写
+# 例外：下面的 renew 只管首页，闪购面板里的「续开」写 restart。面板的英文自带一张表，这份检查扫不到，用词由 tests/flash-panel-look、flash-panel-warn 两份 .test.mjs 钉着：
+# 「待批准」写 Awaiting approval；「截止时间」作行名写 Cut-Off Time，句子里写 Cut-off time，不写 Cutoff。
 续开	renew	relaunch	闪购停了以后再开一次；勾选项叫自动续开
 第 n 轮	Round {n}	cycle | loop	循环闪购的轮次
 两轮之间	Between rounds		同上

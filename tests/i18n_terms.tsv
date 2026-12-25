@@ -56,8 +56,8 @@ N 人观看	{n} watching		状态条手机小格；没人看写 On，关着写 Of
 已回退	Fallback	Fell back | Downgraded	首页字幕卡片的黄色状态字
 等模型 · {引擎名}	Waiting for model · {engine}		选了本地引擎、模型没下好、先用别的引擎时
 只用规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
-闪购提醒：开启	Flash Sale Notices: On	Notices on	首页闪购卡片第二行；整句各一条，不拼
-闪购提醒：关闭	Flash Sale Notices: Off		同上
+停止时提醒：已开启	Notify when stopped: On	Notices on	首页闪购卡片第二行；整句各一条，不拼
+停止时提醒：已关闭	Notify when stopped: Off		同上
 已开启 · N 人观看	On · {n} watching	On · {n} viewers	首页手机同看卡片的状态字
 仅可查看	View only	Watch only	首页手机同看卡片的小字；手机不能操作本程序
 全部通过	All passed		首页自检结论；也是自检行的总结
@@ -76,7 +76,11 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 主窗口	main window	main app | control window	浮窗以外的大窗口
 回到主窗口	Show Main Window		浮窗结束卡片上的按钮；Show 是把已开的窗口提到最前
 闪购	Flash Sale	Flash Deal | Lightning Deal | Flash Sale Status	顶栏按钮名，也是本机另一个程序的名字
+闪购助手	Flash Sale Helper		闪购那一格第一行的名称，说的是那个程序有没有开、开始没有
 闪购（原叫闪购助手）	Flash Sale	Flash Sale Assistant | Flash Sale Bot | the helper	本机另一个程序，不随本程序分发；英文旧名 Helper
+待批准	Awaiting approval	Approval needed | Pending approval	闪购那一格最上面一行，件数写在后面
+截止时间	Cut-off time	Cutoff	闪购设的停止钟点，和闪购面板一致
+需处理	Needs attention	Action required	闪购小格、卡片和标题行的状态词
 专用 Chrome	the dedicated Chrome	automation browser | Chrome profile	闪购接口契约的叫法，只在闪购浮层里出现
 商品后台	LIVE Manager	Seller Center | product backend	TikTok 自己的页面名，照抄，大写 LIVE 也照抄
 验证码	CAPTCHA	verification code	全大写
@@ -84,7 +88,7 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 第 n 轮	Round {n}	cycle | loop	循环闪购的轮次
 两轮之间	Between rounds		同上
 继续	Resume	Pause	闪购浮层顶部按钮；开始、停止同顶栏
-再点一次开始	Click Again to Start	Start? | Click again to confirm	闪购开始按钮的二次确认态，和 Clear? 分开写
+确认开始	Confirm Start	Start? | Click Again to Start	闪购开始按钮的二次确认态，和 Clear? 分开写
 控制密钥	control key	control token | secret	闪购的 control-token 文件；密钥不叫 token
 不续开	not renewed	excluded	闪购说了故意不续开某个商品
 序号	#12	No. 12 | Position 12 | Card 12	商品卡片左边的序号，只写数，两种语言一样

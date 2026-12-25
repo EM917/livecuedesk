@@ -37,19 +37,18 @@ OK = ("ok", sample("idle"))
 WHERE = "127.0.0.1:9"                      # tests/conftest.py 换过的状态地址（没人听）
 WATCH = pipeline_flash._LAUNCH_WATCH_SEC   # 起来以后再看这么多秒
 
-# 浮层里的六句（和 app/pipeline_flash.py 一字不差）
-OPENING = ("正在打开闪购…", "Opening Flash Sale…")
-OPENED = ("闪购已打开。", "Flash Sale is open.")
-ALREADY = ("闪购已经开着。刚退出专用 Chrome 的话，等十几秒再点。",
-           "Flash Sale is already open. If you just quit the dedicated Chrome, wait about 15 seconds, then click again.")
-UNREADABLE = ("读不到闪购的状态。过几秒再看，一直这样就在专用 Chrome 里按 ⌘Q 退出，再点一次。",
-              "Can’t read Flash Sale’s status. Check again in a few seconds. If it stays this way, "
-              "press ⌘Q in the dedicated Chrome to quit it, then click again.")
-SILENT = ("闪购没有回应。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「打开闪购助手」。",
-          "Flash Sale isn’t responding. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, "
-          "then click Open Flash Sale Helper again.")
-FAILED = ("闪购没打开，字幕和翻译不受影响。再点一次「打开闪购助手」。",
-          "Flash Sale didn’t open. Captions and translation aren’t affected. Click Open Flash Sale Helper again.")
+# 浮层里的六句（和 app/pipeline_flash.py 一字不差）：(中文, 英文, 圆点的颜色)。第一行是主行，换行以后是详情
+OPENING = ("正在打开闪购助手…", "Opening Flash Sale Helper…", "")
+OPENED = ("闪购助手已打开", "Flash Sale Helper is open", "on")
+ALREADY = ("闪购助手已打开\n刚退出专用 Chrome 时，等待十几秒后再打开。",
+           "Flash Sale Helper is open\nIf you just quit the dedicated Chrome, wait about 15 sec, then open it again.", "on")
+UNREADABLE = ("无法读取闪购助手状态\n1. 等待几秒，查看状态是否恢复。\n2. 仍未恢复时，在专用 Chrome 中按 ⌘Q 退出。\n3. 点「打开」。",
+              "Can’t read Flash Sale Helper’s status\n1. Wait a few seconds and check the status.\n"
+              "2. If it hasn’t recovered, press ⌘Q in the dedicated Chrome.\n3. Click Open.", "warn")
+SILENT = ("闪购助手无响应\n1. 在专用 Chrome 中按 ⌘Q 退出。\n2. 等待十几秒。\n3. 点「打开」。",
+          "Flash Sale Helper isn’t responding\n1. Press ⌘Q in the dedicated Chrome.\n2. Wait about 15 sec.\n3. Click Open.", "warn")
+FAILED = ("无法打开闪购助手\n字幕和翻译不受影响。\n点「打开」重试。",
+          "Couldn’t open Flash Sale Helper\nCaptions and translation aren’t affected.\nClick Open to try again.", "fail")
 
 
 class FakeProc:
@@ -129,14 +128,14 @@ def launching(tmp_path, monkeypatch, steps, proc=None):
 
 
 def said(p):
-    """发过的 notice（按先后），每条是 (中文, 英文)。全部写在闪购浮层里（where=flash），英文里没有中文。"""
+    """发过的 notice（按先后），每条是 (中文, 英文, 圆点的颜色)。全部写在闪购浮层里（where=flash），英文里没有中文。"""
     out = []
     for notice in p.server.of_type("notice"):
         assert notice["where"] == "flash"
         with i18n.use("en"):
             en = i18n.render(notice)["text"]
         assert not CJK.search(en)
-        out.append((str(notice["text"]), en))
+        out.append((str(notice["text"]), en, notice["tone"]))
     return out
 
 
@@ -801,18 +800,18 @@ def test_launch_terminal_output_is_identical_in_both_ui_languages(tmp_path, monk
 
 
 def test_the_launch_sentences_use_one_name_and_no_technical_words():
-    """新加的六句：一律叫「闪购」/ Flash Sale；不出现 Node、端口号这类词（哪一种技术原因只进终端）；
+    """新加的六句：一律叫「闪购助手」/ Flash Sale Helper；不出现 Node、端口号这类词（哪一种技术原因只进终端）；
     只写看到的和人能做的，不贴标签、不猜原因（第八条）。"""
     p = bare_pipeline()
     texts = [p._flash_opening_text(), p._flash_opened_text(), p._flash_already_text(), p._flash_unreadable_text(),
              p._flash_silent_text(), p._flash_launch_failure_text()]
     pairs = []
-    for text in texts:
+    for tone, text in texts:
         with i18n.use("en"):
-            pairs.append((str(text), i18n.text(text)))
+            pairs.append((str(text), i18n.text(text), tone))
     assert pairs == [OPENING, OPENED, ALREADY, UNREADABLE, SILENT, FAILED]
-    for zh, en in pairs:
-        assert "闪购" in zh and "Flash Sale" in en
+    for zh, en, _tone in pairs:
+        assert "闪购助手" in zh and "Flash Sale Helper" in en
         assert not CJK.search(en)
         for word in ("Node", "node", "9334", "127.0.0.1", "端口", "launcher", "进程号"):
             assert word not in zh, (word, zh)

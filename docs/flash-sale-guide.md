@@ -36,7 +36,7 @@ To find stopped products it scrolls the Buy now list one screen at a time, and w
 
 ## 3. First time: sign in
 
-1. In LiveCueDesk, click **Flash Sale**, then **Open Flash Sale Helper**.
+1. In LiveCueDesk, click **Flash Sale**, then **Open** on the Flash Sale Helper line.
 2. A separate Chrome window opens. It keeps its own sign-in, apart from your normal Chrome, so sign in to TikTok Shop there. The sign-in is remembered.
 3. It opens Partner Center first, with a guide card at the bottom right. Find the stream's creator and click Enter LIVE Manager, then open the **Buy now** tab.
 4. When the panel (**Auto-restart**) appears at the bottom right, you are set.
@@ -115,7 +115,7 @@ All rounds is filled in as the smaller of this value and the stock the setup win
 
 ## 8. Troubleshooting
 
-- **Open Flash Sale Helper says it could not open.** Check Node.js 22 or newer and Google Chrome in `/Applications`, then click again. If it says the background program is open but not answering, press ⌘Q in the dedicated Chrome, wait a few seconds and click again.
+- **The panel says "Couldn’t open Flash Sale Helper" after you click Open.** Check Node.js 22 or newer and Google Chrome in `/Applications`, then click again. If it says "Flash Sale Helper isn’t responding", press ⌘Q in the dedicated Chrome, wait a few seconds and click again.
 - **The panel says it is paused.** You declined an approval, a captcha appeared, or there were too many failures in a row. Fix the cause and click **▶ Resume**.
 - **An alert about a pop-up the script did not open.** A pop-up is blocking the page. Close or confirm it yourself.
 - **🙋 Approval needed.** See section 5.

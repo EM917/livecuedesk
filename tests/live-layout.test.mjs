@@ -9,7 +9,7 @@
 //      和它互不牵连；Esc / 点外面 / × 关），清空了小格就没了；直播中照旧是停靠栏里的一格。报警关着时小格照露、写「关闭」、空心灯；
 //   6. 正在取景框里的那一句：历史里那张卡片加 .on-air（直播画面里藏起来），换句挪到新的那张，回首页去掉；卡片本身不删，
 //      跟随用的计数不变；
-//   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「再点一次开始」、换主播「再点一次：改听 @B」；
+//   7. 两下确认的武装态红字红边（data-confirm="1"）：闪购「确认开始」、换主播「再点一次：改听 @B」；
 //   8. 状态行：只有一条时不要右边的箭头（没有折起来的部分时脚本藏它；那一条折着时样式不画它）；「电脑休眠过」那条按普通的一条排（在要留意的后面）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -277,7 +277,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(cards().length, 3);
   });
 
-  test(name("两下确认的武装态：闪购「再点一次开始」、换主播「再点一次」都是红字红边（data-confirm），复原就去掉"), () => {
+  test(name("两下确认的武装态：闪购「确认开始」、换主播「再点一次」都是红字红边（data-confirm），复原就去掉"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_start_enabled: true,
                   flash_sale: calm({ app_version: "0.9.0", running: false, paused_reason: "not_started" }) });
@@ -286,14 +286,14 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "flash-start"));
     assert.equal(start.dataset.confirm, undefined, "没武装：不红");
     start.click();
-    assert.equal(start.textContent, T2("再点一次开始", "Click Again to Start"));
+    assert.equal(start.textContent, T2("确认开始", "Confirm Start"));
     assert.equal(start.dataset.confirm, "1", "武装着：红字红边");
     page.fire(6000);
     assert.equal(start.textContent, T2("开始", "Start"));
     assert.equal(start.dataset.confirm, undefined, "6 秒复原：红边去掉");
     start.click();
     page.advance(500);
-    start.click();                                   // 第二下：发出去了，「正在发送…」
+    start.click();                                   // 第二下：发出去了，「发送中」
     assert.equal(start.dataset.confirm, undefined, "发出去了就不再是武装态");
     // 换主播
     page.el("switch-btn").click();

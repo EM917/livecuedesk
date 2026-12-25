@@ -82,7 +82,7 @@ CHROME_RETRIES = 1
 MAX_JOBS = 8
 STEPS_LATE_MS = 10000     # 场景的步骤最多晚这么久（scan.js 里 collect 等的上限，两处要一样）
 # 桌面、浮窗截图（TLT_DOM_SHOTS）另加的参数。--force-prefers-reduced-motion：浮层弹出有 .16 秒的 popover-in 动画
-# （style.css，减少动态效果时关掉），截图可能截在动画半路，整个浮层半透明发灰——闪购「再点一次开始」那张就截成过这样
+# （style.css，减少动态效果时关掉），截图可能截在动画半路，整个浮层半透明发灰——闪购「确认开始」那张就截成过这样
 # （2026-10-28 审查第 8 条）。关掉动画，截到的就是画好的样子；扫描（--dump-dom）不受影响
 SHOT_FLAGS = ("--hide-scrollbars", "--force-prefers-reduced-motion")
 TYPES = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
@@ -1119,47 +1119,48 @@ FLASH_CTL_EXPECT = {
     "gated": (("stop", "open-icon"), ("stop", "open-icon")),
     "queued": (("start", "open-icon"), ("open-icon",)),
     "approve": (("stop", "open-icon"), ("stop", "open-icon")),
-    # 闪购助手没在运行（连不上）：标题行图标收起，文字按钮「打开闪购助手」是唯一入口
+    # 闪购助手没在运行（连不上）：标题行图标收起，文字按钮「打开」是唯一入口
     "unreachable": (("open",), ("open",)),
 }
 # 各种类在页面上必须看得到的字（中文、英文），按元素 id 找；None 的元素要藏着。英文照 web/flash.js 里的写法
 FLASH_CTL_TEXT = {
     "idle": {"flash-start": ("开始", "Start"), "flash-ctl-note": None,
              "flash-desc": None},
-    "armed": {"flash-start": ("再点一次开始", "Click Again to Start"),
-              "flash-ctl-note": ("闪购里开着自动发 Giveaway 的话，会一起开始发。",
-                                 "If Auto-publish giveaways is on in Flash Sale, giveaways start too.")},
+    "armed": {"flash-start": ("确认开始", "Confirm Start"),
+              "flash-ctl-note": ("「自动发布」开启时，Giveaway 将同时开始", "Giveaways also start if Auto-publish is on")},
     "running": {"flash-stop": ("停止闪购", "Stop Flash Sale")},
-    # 顶部有「继续」：主句不再叫人去闪购助手的面板上点
+    # 「闪购助手」那一行：状态词，后果写在名称下面
     "paused": {"flash-resume": ("继续", "Resume"),
-               "flash-headline": ("已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。", "Paused: an approval was declined. No flash sale renews automatically until you resume.")},
-    "awaiting": {"flash-ctl-note": ("确认框处理完以后才能从这里停止。", "Stop works here once the confirmation is handled.")},
-    "old": {"flash-ctl-note": ("闪购 0.8.0 起才能从这里开始、停止。", "Start and Stop need Flash Sale 0.8.0 or later."),
-            "flash-desc": ("这里只看状态，操作到闪购面板里。", "Status only. Use the Flash Sale panel to make changes.")},
+               "flash-helper-value": ("已暂停", "Paused"),
+               "flash-helper-sub": ("暂停期间不会自动续开", "No automatic renewals while paused")},
+    "awaiting": {"flash-helper-value": ("待确认", "Confirmation needed"),
+                 "flash-helper-sub": ("处理前不会自动续开", "No automatic renewals until handled"),
+                 "flash-ctl-note": ("处理确认框后，才能从这里停止闪购。", "Stop is available here after the confirmation is handled.")},
+    # 版本太旧：另起一行「控制功能　需要更新」（中间夹着只给读屏听的「（提醒）」），最底下那句不再写
+    "old": {"flash-ctl-note": None, "flash-detail": ("控制功能（提醒）需要更新", "Controls (warning)Update required"), "flash-desc": None},
     # 胶囊也写「正在开始…」，不写「未开始」
     "starting": {"flash-start": ("正在开始…", "Starting…"), "flash-state": ("正在开始…", "Starting…"), "flash-ctl-note": None,
-                 "flash-headline": ("正在开始…（闪购在刷新页面）", "Starting… (Flash Sale is reloading the page)")},
-    "skip": {"flash-headline": None},
-    "rejected": {"flash-note": ("闪购没有接受：正忙，稍等再试。", "Flash Sale declined: It’s busy. Try again in a moment.")},
+                 "flash-helper-value": ("正在开始…", "Starting…"),
+                 "flash-detail": ("商品后台刷新中", "LIVE ManagerReloading…")},
+    "skip": {"flash-helper-value": ("运行中", "Running"), "flash-detail": None},
+    "rejected": {"flash-note": ("「开始」未执行", "Start not carried out")},
     # 发布闸关着（把闸改回去时的样子；0.20.0 起出厂开着）：只有停止，最底下那句只说停止
     "gated": {"flash-stop": ("停止闪购", "Stop Flash Sale"), "flash-ctl-note": None,
-              "flash-desc": ("这里只能停止，其他操作到闪购面板里。", "Only Stop works here. Use the Flash Sale panel for the rest.")},
-    # 停止收下了还在排队（stop_pending）：开始露着但不能点，胶囊不写「未开始」，主句不写「还没开始运行」
+              "flash-desc": ("此处仅支持停止", "Only Stop is available here")},
+    # 停止收下了还在排队（stop_pending）：开始露着但不能点，胶囊和「闪购助手」那一行都不写「未开始」
     "queued": {"flash-start": ("开始", "Start"), "flash-state": ("正在停止…", "Stopping…"),
-               "flash-ctl-note": ("有一个停止还在排队，等它送到页面再开始。",
-                                  "A Stop is still queued. Start again once it reaches the page."),
-               "flash-headline": None},
-    # 有批准在等：批准句是主句（2 件，用英文「多件」那一支）。截止句是按「现在 + 2 小时」造的，今天还是今晚看钟点，不钉整句
-    # 批准句挪到这一格最上面（#flash-approve，按钮上面）；主句里不再重复
-    "approve": {"flash-approve": ("有 2 件事等你批准，去专用 Chrome 的闪购面板点「批准」。",
-                                  "2 items are waiting for your approval. Approve them in the Flash Sale panel in the dedicated Chrome."),
-                "flash-headline": None},
-    "unreachable": {"flash-desc": None},
+               "flash-ctl-note": ("「停止」排队中", "Stop queued"),
+               "flash-helper-value": ("正在停止…", "Stopping…"), "flash-detail": None},
+    # 有批准在等（2 件，用英文「多件」那一支）。截止句是按「现在 + 2 小时」造的，今天还是今晚看钟点，不钉整句
+    # 待批准那一行在这一格最上面（#flash-approve），下面几行里不重复。中间夹着只给读屏听的「（提醒）」
+    "approve": {"flash-approve": ("待批准（提醒）2 项", "Awaiting approval (warning)2 items"),
+                "flash-detail": None},
+    "unreachable": {"flash-helper-value": ("未运行", "Not running"), "flash-desc": None},
 }
-FLASH_SKIP_TEXT = (("1 号位，不续开", "Slot 1, not renewed"), ("下一个要置顶，不续开", "Next to pin, not renewed"),
-                   ("没有库存，不续开", "Out of stock, not renewed"),
-                   ("续开次数到上限", "Renewal limit reached"), ("没开自动开始", "Auto-start off"),
-                   ("读不到序号，先不处理", "Position unread, skipped for now"))
+FLASH_SKIP_TEXT = (("不续开：1 号位", "Not renewed: slot 1"), ("不续开：即将置顶", "Not renewed: next to pin"),
+                   ("不续开：无库存", "Not renewed: out of stock"),
+                   ("不续开：已达续开上限", "Not renewed: renewal limit reached"), ("自动开始已关闭", "Auto-start off"),
+                   ("暂不续开：序号未知", "Not renewed for now: position unknown"))
 
 
 def _tag(html, element_id):
@@ -1168,7 +1169,8 @@ def _tag(html, element_id):
 
 
 def _inner(html, element_id):
-    """--dump-dom 里这个元素里面的字（去掉标签）。只用在不嵌套同名标签的元素上（按钮、p）。"""
+    """--dump-dom 里这个元素里面的字（去掉标签）。只用在不嵌套同名标签的元素上（按钮、p）；标准的一行（div 套 div）取到
+    的是第一排（名称、状态），到那一排的结束标签为止，详情不算。"""
     m = re.search(r'<([a-z]+)\b[^>]*\bid="{}"[^>]*>(.*?)</\1>'.format(re.escape(element_id)), html, re.S)
     return re.sub(r"<[^>]+>", "", m.group(2)) if m else None
 
@@ -1182,7 +1184,7 @@ def _flash_ctl_name(kind, lang):
 @pytest.mark.parametrize("kind", S.FLASH_CTL_KINDS)
 def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
     """闪购浮层顶部那一排在真浏览器里：浮层打开了（场景点了 #flash-btn），露出来、能点的按钮照 flash.js flashControlView 的规则，
-    文案对（武装态「再点一次开始」和旁边 Giveaway 那句、过渡「正在开始…」、版本门槛、确认框、409 那一句、停止排队那句、
+    文案对（武装态「确认开始」和旁边 Giveaway 那句、过渡「正在开始…」、版本门槛、确认框、409 那一句、停止排队那句、
     最底下那句），开始后的过渡里顶栏按钮
     不变色，skip 的不续开原因和卡片序号画出来了、认不出的原因代码在 translate="no" 里、同一档按序号排。"""
     html = dom.scan(_flash_ctl_name(kind, lang))["dom"]
@@ -1210,16 +1212,16 @@ def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
         need(not _hidden(html, element_id), "#{} 没露出".format(element_id))
         need(_inner(html, element_id) == want, "#{} 的字不对：{!r}，应为 {!r}".format(element_id, _inner(html, element_id), want))
     if kind == "approve":
-        # 截止句单独放在 #flash-cutoff（待批准、主句后面，按钮上面），不再混在 #flash-detail 里（设计第 5 条）
+        # 截止句单独放在 #flash-cutoff（待批准、闪购助手那一行后面，停止上面），不再混在 #flash-detail 里（设计第 5 条）
         cutoff, detail = _inner(html, "flash-cutoff") or "", _inner(html, "flash-detail") or ""
-        marker = "截止时间：" if lang == "zh" else "Cutoff:"
+        marker = "截止时间" if lang == "zh" else "Cut-off time"
         need(cutoff.startswith(marker) and "hidden" not in _classes(_tag(html, "flash-cutoff")), "#flash-cutoff 里没有截止句（{}）：{!r}".format(marker, cutoff))
         need(marker not in detail, "#flash-detail 里不该再有截止句：{!r}".format(detail))
     if kind == "queued":
         need("attn" not in _classes(_tag(html, "flash-btn")), "停止在排队时顶栏按钮不该变色")
     if kind == "starting":
         need("attn" not in _classes(_tag(html, "flash-btn")), "开始后的过渡里顶栏按钮不该变色")
-        need("attn" not in _classes(_tag(html, "flash-headline")), "开始后的过渡里主句不该是红字")
+        need("warn" not in _classes(_tag(html, "flash-helper-lamp")), "开始后的过渡里「闪购助手」不该是黄灯")
     if kind == "skip":
         for zh, en in FLASH_SKIP_TEXT:
             need((zh if lang == "zh" else en) in html, "不续开原因没画出来：{}".format(zh if lang == "zh" else en))
@@ -1234,14 +1236,14 @@ def test_flash_panel_control_row_shows_what_the_state_says(dom, kind, lang):
 @needs_mac
 @pytest.mark.parametrize("name", S.FLASH_CTL_SMALL)
 def test_flash_open_text_button_fits_in_the_smallest_window(dom, name):
-    """420×480：闪购助手没在运行时，文字按钮「打开闪购助手」（唯一入口）露着、不被截、不出窗口的左右边、不撑出横向滚动；
+    """420×480：闪购助手没在运行时，文字按钮「打开」（唯一入口）露着、不被截、不出窗口的左右边、不撑出横向滚动；
     图标收起。（窄档整栏在字幕区下面滚，按钮不一定在第一屏里，所以不要求 inView。）"""
     result = dom.scan(name)
     got, view = result["measure"], result["viewport"]
     btn, icon, panel = got["#flash-open"], got["#flash-open-icon"], got["#flash-panel"]
     assert view["width"] == 420 and _vis(panel), (view, panel)
     assert _vis(btn) and not _vis(icon), "文字按钮该露着、图标收起 {} / {}".format(btn, icon)
-    assert btn["scrollWidth"] <= btn["clientWidth"] + 1 and btn["textWidth"] <= btn["innerWidth"] + 0.01, "「打开闪购助手」被截 {}".format(btn)
+    assert btn["scrollWidth"] <= btn["clientWidth"] + 1 and btn["textWidth"] <= btn["innerWidth"] + 0.01, "「打开」被截 {}".format(btn)
     assert btn["left"] >= -EDGE and btn["right"] <= view["width"] + EDGE and btn["right"] <= panel["right"] + EDGE, "按钮出了窗口或浮层 {} / {}".format(btn, panel)
     assert result["doc"]["scrollWidth"] <= result["doc"]["clientWidth"] + 1, "整页横向溢出 {}".format(result["doc"])
 
@@ -1251,8 +1253,8 @@ def test_flash_open_text_button_fits_in_the_smallest_window(dom, name):
 @pytest.mark.parametrize("lang", ("en", "zh"))
 @pytest.mark.parametrize("kind", S.FLASH_CTL_KINDS)
 def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
-    """默认窗口 1000px：闪购浮层不出窗口、不横向溢出；顶部那一排（最宽的是英文的 Click Again to Start；
-    闪购助手没在运行时文字按钮 Open Flash Sale Helper 是唯一入口，unreachable 种类量它）不溢出、按钮都在浮层里、露出来的排在同一行、字不被截；旁边那句、结果那句、主句、商品表不横向溢出。
+    """默认窗口 1000px：闪购浮层不出窗口、不横向溢出；顶部那一排（最宽的是英文的 Confirm Start；
+    闪购助手没在运行时文字按钮 Open 是唯一入口，unreachable 种类量它）不溢出、按钮都在浮层里、露出来的排在同一行、字不被截；旁边那句、结果那句、闪购助手那一行、商品表不横向溢出。
     顶栏照 test_live_top_bar_fits 的下限（1000px 品牌标签不窄于 100px），一条都不放宽：点开浮层不该挤到顶栏。"""
     result = dom.scan(_flash_ctl_name(kind, lang))
     got, view = result["measure"], result["viewport"]
@@ -1275,14 +1277,21 @@ def test_flash_panel_control_row_fits_at_the_default_window(dom, kind, lang):
         need(b == "open-icon" or (row and m["right"] <= row["right"] + 0.5), "#flash-{} 出了这一排 {}".format(b, m))
         need(m["scrollWidth"] <= m["clientWidth"] + 1, "#flash-{} 的字被截 {}".format(b, m))
         need(m["inView"] and m["hit"], "#flash-{} 不在窗口里或被别的盖住（点不到）{}".format(b, m))
-    # 「停止闪购」单独一行（在最上面）；别的（开始、继续、打开闪购助手）排在同一行
+    # 开始、继续、打开排在「闪购助手」那一行行尾；「停止闪购」单独一排，在它下面
     rest = {b: m for b, m in buttons.items() if b not in ("stop", "open-icon")}
     need(len({round(m["top"]) for m in rest.values()}) <= 1, "这一排没排在同一行：{}".format({b: m["top"] for b, m in rest.items()}))
     if "stop" in buttons and rest:
-        need(buttons["stop"]["bottom"] <= min(m["top"] for m in rest.values()) + 0.5, "「停止闪购」该单独一行、在别的按钮上面：{}".format(
+        need(buttons["stop"]["top"] >= max(m["bottom"] for m in rest.values()) - 0.5, "「停止闪购」该单独一排、在别的按钮下面：{}".format(
             {b: (m["top"], m["bottom"]) for b, m in buttons.items()}))
-    for sel in ("#flash-ctl-note", "#flash-note", "#flash-headline", "#flash-products"):
+    # 待确认时按钮下面那句只给读屏（看得见的在「闪购助手　待确认」的详情里）：整行是 .sr-only 的 1px，不量溢出，改核对它真的藏着；
+    # 别的种类这一行不许带 sr-only，照旧量
+    note_sr_only = "sr-only" in _classes(_tag(result["dom"], "flash-ctl-note-row"))
+    need(note_sr_only == (kind == "awaiting"), "#flash-ctl-note-row {}只给读屏（sr-only）".format("不该" if note_sr_only else "应该"))
+    for sel in ("#flash-ctl-note", "#flash-note", "#flash-helper-row", "#flash-products"):
         m = got.get(sel)
+        if sel == "#flash-ctl-note" and kind == "awaiting":
+            need(m and m["width"] <= 1, "{} 只给读屏，不该占地方 {}".format(sel, m))
+            continue
         need(not m or m["width"] == 0 or m["scrollWidth"] <= m["clientWidth"] + 1, "{} 横向溢出 {}".format(sel, m))
     bar, text = got["#strip"], got["#status-text"]
     need(bar and bar["scrollWidth"] <= bar["clientWidth"], "#strip 溢出 {}".format(bar))
@@ -1993,16 +2002,16 @@ def test_tail_tagged_comments_have_two_lines_and_the_note_is_secondary_text(dom,
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.tail_flash_names())
 def test_tail_every_sentence_that_needs_attention_sits_above_the_cutoff_time(dom, name):
-    """第 2 条：闪购那一格里要处理的句子不管几句，都在截止时间上面（待批准、主句、其余几句），截止时间在停止那一排上面；
-    其余几句不再落到停止按钮下面。标题写「已暂停」（点了不批准而暂停时，不管有没有别的原因；这里还有别的原因，也写「已暂停」）。"""
+    """第 2 条：闪购那一格里要处理的不管几行，都在截止时间上面（待批准、闪购助手、其余几行），截止时间在停止那一排上面；
+    其余几行不落到停止按钮下面。标题写「已暂停」（点了不批准而暂停时，不管有没有别的原因；这里还有别的原因，也写「已暂停」）。"""
     one = _mark(dom.scan(name), "rest")["one"]
-    approve, headline, detail, cutoff, ctl = (one[k] for k in ("#flash-approve", "#flash-headline", "#flash-detail", "#flash-cutoff", "#flash-ctl"))
-    for what, m in (("待批准", approve), ("主句", headline), ("其余几句", detail), ("截止时间", cutoff), ("按钮一排", ctl)):
+    approve, helper, detail, cutoff, ctl = (one[k] for k in ("#flash-approve", "#flash-helper-row", "#flash-detail", "#flash-cutoff", "#flash-ctl"))
+    for what, m in (("待批准", approve), ("闪购助手那一行", helper), ("其余几行", detail), ("截止时间", cutoff), ("按钮一排", ctl)):
         assert _vis(m), "{}没露出来 {}".format(what, m)
-    assert approve["top"] < headline["top"] < detail["top"] < cutoff["top"] < ctl["top"], "次序不对 {}".format(
-        [m["top"] for m in (approve, headline, detail, cutoff, ctl)])
-    assert detail["bottom"] <= cutoff["top"] + EDGE and headline["bottom"] <= detail["top"] + EDGE, "其余几句压在主句或截止时间上 {} / {} / {}".format(headline, detail, cutoff)
-    assert _mark(dom.scan(name), "rest")["all"]["#flash-detail > p"], "其余几句该有（每句一段）"
+    assert approve["top"] < helper["top"] < detail["top"] < cutoff["top"] < ctl["top"], "次序不对 {}".format(
+        [m["top"] for m in (approve, helper, detail, cutoff, ctl)])
+    assert detail["bottom"] <= cutoff["top"] + EDGE and helper["bottom"] <= detail["top"] + EDGE, "其余几行压在闪购助手那一行或截止时间上 {} / {} / {}".format(helper, detail, cutoff)
+    assert _mark(dom.scan(name), "rest")["all"]["#flash-detail > .ln"], "其余几行该有"
     assert one["#flash-state"]["text"] in ("已暂停", "Paused"), one["#flash-state"]
 
 
@@ -2180,15 +2189,15 @@ def test_design_elapsed_gap_and_kept_streamer_while_offline(dom, name):
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.design_flash_names())
 def test_design_flash_cell_order_icon_and_a_product_stay_visible(dom, name):
-    """第 5 条：待批准、主句、截止时间、停止 / 开始那一排，自上而下；闪购助手在运行时「打开闪购助手」是标题行里的图标
+    """第 5 条：待批准、闪购助手那一行、截止时间、停止那一排，自上而下；闪购助手在运行时「打开闪购助手」是标题行里的图标
     （点得到、文字按钮收起）；停止点得到；窗口只有 1000×760 时那一格里至少完整看得到一条商品。"""
     result = dom.scan(name)
     mk = _mark(result, "rest")
     one = mk["one"]
-    approve, headline, cutoff, ctl = (one[k] for k in ("#flash-approve", "#flash-headline", "#flash-cutoff", "#flash-ctl"))
-    for what, m in (("待批准", approve), ("主句", headline), ("截止时间", cutoff), ("按钮一排", ctl)):
+    approve, helper, cutoff, ctl = (one[k] for k in ("#flash-approve", "#flash-helper-row", "#flash-cutoff", "#flash-ctl"))
+    for what, m in (("待批准", approve), ("闪购助手那一行", helper), ("截止时间", cutoff), ("按钮一排", ctl)):
         assert _vis(m), "{}没露出来 {}".format(what, m)
-    assert approve["top"] < headline["top"] < cutoff["top"] < ctl["top"], "次序不对 {}".format([approve["top"], headline["top"], cutoff["top"], ctl["top"]])
+    assert approve["top"] < helper["top"] < cutoff["top"] < ctl["top"], "次序不对 {}".format([approve["top"], helper["top"], cutoff["top"], ctl["top"]])
     icon, text_btn, panel = one["#flash-open-icon"], one["#flash-open"], one["#flash-panel"]
     assert _vis(icon) and not _vis(text_btn), "在运行时该是图标、文字按钮收起 {} / {}".format(icon, text_btn)
     assert icon["bottom"] <= panel["top"] + EDGE, "图标该在标题行里（内容区上面）{} / {}".format(icon, panel)
@@ -2667,7 +2676,7 @@ def test_home_selfcheck_verdict_sits_in_the_top_right_corner_of_the_frame(dom, n
 @pytest.mark.parametrize("name", S_HOME.tile_names())
 def test_home_tile_area_opens_right_under_its_own_row_at_full_width(dom, name):
     """卡片点开：只有一块展开区露着、就是这张卡片的；它在这张卡片所在那一行的正下方（同一行别的卡片在它上面、后面几行在它下面）、
-    和卡片网格一样宽；展开区里的东西不横向溢出；字幕卡片里有「字幕译成」下拉、闪购里有闪购面板和「闪购提醒」、手机同看里有同看面板
+    和卡片网格一样宽；展开区里的东西不横向溢出；字幕卡片里有「字幕译成」下拉、闪购里有闪购面板和「停止时提醒」、手机同看里有同看面板
     （挪过来的四样东西只有一份，在对的地方，点得到）。"""
     w, h, zh = _hm_name(name)
     key = re.match(r"hm-tile4?-(\w+)-", name).group(1)
@@ -2770,7 +2779,7 @@ def _moved_problems(result, want, first=("#target-lang-wrap",)):
 def test_moved_things_sit_before_the_right_sibling_while_live_and_on_the_home_page(dom, lang):
     """直播时：「字幕译成」在标题行里、下一个是字号按钮，清空按钮是标题行最后一个，闪购面板是闪购那一格里的最后一个，
     手机同看面板在整列里、下一个是换主播面板。首页时：「字幕译成」是字幕卡片展开区里的第一个，清空按钮在「上一场字幕」标题行里，
-    闪购面板在闪购展开区里、下一个是「闪购提醒」，手机同看面板在手机同看展开区里。
+    闪购面板在闪购展开区里、下一个是「停止时提醒」，手机同看面板在手机同看展开区里。
     原来没有测试管排在哪个兄弟前面：把 app.js 里四处的兄弟都改成放到最后，node 测试一条不红。"""
     live = dom.scan("strip-base" + _suffix(1200, 800, lang))
     home = dom.scan("hm-base" + _suffix(1200, 800, lang))

@@ -87,7 +87,7 @@ def test_a_waiting_confirmation_shows_after_ten_seconds_and_goes_when_answered()
         await rig.tick(doc("awaiting"))
         assert rig.incidents() == [DIALOG_INCIDENT]
         item = rig.shown(DIALOG_INCIDENT)
-        assert item["level"] == "warn" and "确认框" in item["text"]
+        assert item["level"] == "warn" and item["text"] == "闪购待确认，已暂停续开"
         await rig.tick(doc("awaiting"))
         assert len(rig.sent()) == 1                               # 同一件事只一条，不反复发
         await rig.tick(doc("running"))
@@ -104,7 +104,7 @@ def test_repeated_failures_show_at_once_and_go_when_resumed():
         await rig.tick(doc("running"))
         await rig.tick(doc("running", paused_reason="error"))
         assert rig.incidents() == [FAILING_INCIDENT]
-        assert "连续失败" in rig.shown(FAILING_INCIDENT)["text"]
+        assert rig.shown(FAILING_INCIDENT)["text"] == "闪购连续失败，已暂停续开"
         await rig.tick(doc("running"))
         assert rig.incidents() == []
     run(go())
@@ -403,11 +403,37 @@ def test_a_stop_the_helper_made_by_itself_shows_and_goes_when_started_again():
         await rig.tick(stopped_run("auto"))
         assert rig.incidents() == [STOPPED_INCIDENT]
         item = rig.shown(STOPPED_INCIDENT)
-        assert "自己停了" in item["text"] and "不会再自动续上" in item["text"] and "{time}" not in item["text"]
+        assert item["text"] == "闪购已停止，不再自动续开"
         await rig.tick(stopped_run("auto"))
         assert len([m for m in rig.sent() if m["id"] == STOPPED_INCIDENT]) == 1
         await rig.tick(stopped_run("auto", running=True))                         # 人重新开始了
         assert rig.incidents() == []
+    run(go())
+
+
+@pytest.mark.parametrize("key,steps,line", [
+    (STOPPED_INCIDENT, [(doc("running", last_stop=stop(AT_OLD, "panel")), 3)] * 3 + [(stopped_run("auto"), 3)],
+     "闪购在 {time} 自己停了，不会再自动续上。点顶栏的「闪购」，再点「开始」。"),
+    (GONE_INCIDENT, [(doc("running"), 3)] * 2 + [(("unreachable", None), 15)] * 4,
+     "闪购没有回应，不会再自动续上。看看专用 Chrome 和闪购还开着没。"),
+    (FAILING_INCIDENT, [(doc("running"), 3), (doc("running", paused_reason="error"), 3)],
+     "闪购连续失败太多次，已暂停，不会再自动续上。去专用 Chrome 里看闪购面板。"),
+    (DIALOG_INCIDENT, [(doc("awaiting"), 3)] * 6,
+     "专用 Chrome 里有确认框，处理之前闪购不会续开。核对后点确定或取消。"),
+])
+def test_the_terminal_and_run_log_line_keeps_the_full_sentence(key, steps, line, capsys):
+    """界面上的四条改短了，终端和运行日志里记的那一行一个字不动（带几点停的）；长句不发给页面。"""
+    async def go():
+        rig = Rig()
+        for step, dt in steps:
+            await rig.tick(step, dt=dt)
+        assert rig.incidents() == [key]
+        when = datetime.fromisoformat(AT_NEW).astimezone().strftime("%H:%M")
+        want = "[提示] " + line.format(time=when)
+        assert [x for x in capsys.readouterr().out.splitlines() if x.startswith("[提示]")] == [want]
+        (msg,) = rig.sent()
+        assert set(msg) == {"type", "id", "level", "text", "ts"}
+        assert "\n" not in msg["text"] and str(msg["text"]) not in want
     run(go())
 
 
@@ -662,10 +688,9 @@ def test_the_text_is_a_pair_with_the_effect_first_and_observations_only():
         assert not causal.search(zh) and not causal.search(en), key
         assert "{" not in zh and "{" not in en, key
         assert "闪购" in zh, key
-        # 确认框那条定稿英文用 nothing 指不续的场次，不再带 Flash Sale；四句全文在 test_i18n_protected 逐字钉着
-        assert ("nothing renews" in en) if key == DIALOG_INCIDENT else ("Flash Sale" in en), key
-    assert "自己停了" in str(out[STOPPED_INCIDENT]["text"])
-    assert re.search(r"\d\d:\d\d", str(out[STOPPED_INCIDENT]["text"]))
+        # 四句全文在 test_i18n_protected 逐字钉着；这里钉每一句都说了续开停着、不换行（换行以后的会被收起来）
+        assert "续开" in zh and "utomatic renewals" in en and "\n" not in zh, key
+    assert str(out[STOPPED_INCIDENT]["text"]) == "闪购已停止，不再自动续开"
 
 
 def test_the_new_file_leaves_no_secrets_or_requests_behind():

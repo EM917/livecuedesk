@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { makeDoc, makeItem } from "./guard-dom.mjs";
 import { loadDesktop, hello, T, web } from "./desktop-page.mjs";
-import { SAMPLE, st } from "./flash-fixtures.mjs";
+import { SAMPLE, st, rowOf, helperOf } from "./flash-fixtures.mjs";
 import { RED, AMBER, NOTE, STATE as GUARD_STATE, UID_A, comment, event } from "./guard-fixtures.mjs";
 
 const require = createRequire(import.meta.url);
@@ -104,10 +104,10 @@ test("第 1 条：说明一律 --label-2（红级、黄级都是），时间贴�
 for (const lang of ["zh", "en"]) {
   const name = (s) => s + "（" + lang + "）";
 
-  test(name("第 2 条：要处理的句子不管几句都在截止时间前面——主句、其余几句（#flash-detail）、截止时间、按钮一排"), () => {
+  test(name("第 2 条：要处理的不管几行都在截止时间前面——闪购助手那一行、其余几行（#flash-detail）、截止时间、停止那一排"), () => {
     const html = web("index.html");
     const at = (id) => html.indexOf('id="' + id + '"');
-    assert.ok(at("flash-approve") < at("flash-headline") && at("flash-headline") < at("flash-detail")
+    assert.ok(at("flash-approve") < at("flash-helper-row") && at("flash-helper-row") < at("flash-detail")
               && at("flash-detail") < at("flash-cutoff") && at("flash-cutoff") < at("flash-ctl"), "页面上的先后");
     const page = loadDesktop({ lang });
     // 三件要处理的事：有商品停了、专用 Chrome 停在登录页、确认框点了不批准而暂停，外加截止时间
@@ -116,12 +116,12 @@ for (const lang of ["zh", "en"]) {
     state.products[0].stuck = true;
     hello(page, { flash_sale: state, flash_start_enabled: true });
     page.el("flash-btn").click();
-    const attn = [page.el("flash-headline").textContent, ...page.el("flash-detail").children.map((p) => p.textContent)];
-    assert.ok(attn.length >= 3, "至少三句要处理的：" + JSON.stringify(attn));
-    assert.ok(!hidden(page, "flash-headline") && !hidden(page, "flash-detail") && !hidden(page, "flash-cutoff"));
-    assert.ok(page.el("flash-detail").children.every((p) => p.classList.contains("attn")), "其余几句都是要处理的");
-    assert.doesNotMatch(page.el("flash-detail").textContent, /截止时间|Cutoff/);
-    assert.match(page.el("flash-cutoff").textContent, lang === "zh" ? /^截止时间：/ : /^Cutoff: /);
+    const attn = [helperOf(page), ...page.el("flash-detail").children.map(rowOf)];
+    assert.ok(attn.length >= 3, "至少三行要处理的：" + JSON.stringify(attn));
+    assert.ok(!hidden(page, "flash-helper-row") && !hidden(page, "flash-detail") && !hidden(page, "flash-cutoff"));
+    assert.ok(attn.every((row) => row.tone === "warn"), "每一行都是要处理的（黄灯）");
+    assert.doesNotMatch(page.el("flash-detail").textContent, /截止时间|Cut-off time/);
+    assert.equal(rowOf(page.el("flash-cutoff")).name, lang === "zh" ? "截止时间" : "Cut-off time");
   });
 
   // ---- 3 暂停 ------------------------------------------------------------------------------------------------
@@ -135,21 +135,21 @@ for (const lang of ["zh", "en"]) {
     const chip = page.el("flash-state");
     assert.equal(chip.textContent, T2L("已暂停", "Paused"));
     assert.equal(chip.getAttribute("data-tone"), "attn", "颜色照旧黄：tone 还是 attn");
-    assert.equal(page.el("flash-headline").textContent,
-                 T2L("已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。",
-                     "Paused: an approval was declined. No flash sale renews automatically until you resume."));
-    assert.ok(page.el("flash-headline").classList.contains("attn"));
+    const SUB = T2L("暂停期间不会自动续开", "No automatic renewals while paused"), row = helperOf(page);
+    assert.deepEqual([row.value, row.tone, row.sub], [T2L("已暂停", "Paused"), "warn", SUB], "后果写在名称下面，不用点开");
+    assert.equal(row.detail[1], T2L("点「继续」后恢复自动续开。", "Click Resume to turn automatic renewals back on."));
     assert.match(page.el("flash-btn").title, new RegExp(T2L("已暂停", "Paused")), "顶栏小格的 title 跟着写已暂停");
     assert.ok(page.el("flash-btn").classList.contains("attn") || page.el("flash-btn").classList.contains("warn"), "小格照旧变黄");
     // 没有「继续」按钮（发布闸关着）：叫人去闪购助手的面板上点
     const gated = loadDesktop({ lang });
     hello(gated, { flash_sale: paused(), flash_start_enabled: false });
-    assert.equal(gated.el("flash-headline").textContent,
-                 T2L("已暂停：有一项没批准。在闪购的面板上点继续之前，不会自动续开任何闪购。",
-                     "Paused: an approval was declined. No flash sale renews automatically until you resume it from the Flash Sale panel."));
+    const gatedRow = helperOf(gated);
+    assert.deepEqual([gatedRow.value, gatedRow.tone, gatedRow.sub], [T2L("已暂停", "Paused"), "warn", SUB]);
+    assert.equal(gatedRow.detail[1], T2L("在专用 Chrome 的闪购面板中点「继续」，恢复自动续开。",
+                                         "Click Resume in the Flash Sale panel in the dedicated Chrome to turn automatic renewals back on."));
     assert.equal(gated.el("flash-state").getAttribute("data-tone"), "attn");
     // 两句话都不说「所有闪购都停了」
-    for (const t of [page.el("flash-headline").textContent, gated.el("flash-headline").textContent]) {
+    for (const t of [row, gatedRow].map((r) => [r.value, r.sub, ...r.detail].join(" "))) {
       assert.doesNotMatch(t, /所有闪购都停|all flash sales (are )?stopped/i);
     }
   });
@@ -163,7 +163,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(text(calm(Object.assign({}, base, { attention: ["paused", "page"], page: "captcha" }))), [T2L("已暂停", "Paused"), "attn"], "页面也要处理");
     const stuck = calm(base); stuck.products[0].stuck = true;
     assert.deepEqual(text(stuck), [T2L("已暂停", "Paused"), "attn"], "有商品卡住");
-    assert.deepEqual(text(calm({ attention: ["paused"], paused_reason: "captcha", page: "ok" })), [T2L("要处理", "Needs attention"), "attn"], "验证码暂停不是不批准");
+    assert.deepEqual(text(calm({ attention: ["paused"], paused_reason: "captcha", page: "ok" })), [T2L("需处理", "Needs attention"), "attn"], "验证码暂停不是不批准");
     assert.deepEqual(text(calm({ attention: [], paused_reason: "user_interaction" }))[1] === "attn", false, "后端没算要处理：判断不动，不变黄");
     const calmText = text(calm());
     assert.deepEqual([calmText[0].split(" · ")[0], calmText[1]], [T2L("运行中", "Running"), "ok"], "没暂停：照旧");

@@ -1538,7 +1538,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return "lagging"
         return "ok"
 
-    async def _incident(self, key, level, text="", recheck=False, fda=None):
+    async def _incident(self, key, level, text="", recheck=False, fda=None, log=None):
         """在界面顶部持续显示、直到明确清除的提示（电脑休眠过、审计日志写不进去、
         识别改用 CPU、网络断了……）。key 相同的覆盖同一条，level="clear" 去掉。
 
@@ -1549,11 +1549,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         recheck=True：这一条的第一行带「我加好了，再查一次」（web/app.js），点了发 recheck_browser_login。眼下只有
         「没有读到 TikTok 登录」那条在系统拒绝读取时带（_sync_login_incident）。不带时消息和以前逐字节相同。
         fda（{按钮: 那一行}，browser_login.fda_button_lines）：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面，
-        同一条在 macOS 上带（_sync_login_incident）；页面点了发 open_fda_settings 等（_open_fda）。"""
+        同一条在 macOS 上带（_sync_login_incident）；页面点了发 open_fda_settings 等（_open_fda）。
+        log：只给终端和运行日志的那一句（中文），界面改短了、日志要照旧写全时带；不带就打 text。不进发给页面的消息。"""
         if level == "clear":
             print("[提示] {} 已清除".format(key))
         else:
-            print("[提示] {}".format(text))
+            print("[提示] {}".format(text if log is None else log))
         msg = {"type": "incident", "id": key, "level": level, "text": text, "ts": time.time()}
         if recheck:
             msg["recheck"] = True

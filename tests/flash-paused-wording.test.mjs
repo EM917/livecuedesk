@@ -1,26 +1,29 @@
 // 确认框里点了「不批准」而暂停（paused_reason 是 user_interaction）时写「已暂停 / Paused」，不管有没有别的原因：
 //   三处——直播时闪购面板的标题（#flash-state）、首页闪购卡片（#flash-tile-state）、1200 以上状态条 / 停靠栏的闪购小格
-//   （#flash-chip-state）——都写「已暂停」，排在「已停止 N」「要处理」前面；小格里的数（#flash-chip-n）照旧是已停止几个；
-//   「已暂停：有一项没批准……」那一句排在要处理的几句最前面（当主句 #flash-headline）。
+//   （#flash-chip-state）——都写「已暂停」，排在「已停止 N」「需处理」前面；小格里的数（#flash-chip-n）照旧是已停止几个；
+//   展开后第一行「闪购助手　已暂停」（#flash-helper-row），名称下面写不会自动续开，详情写有一项没批准、点哪里恢复。
 // 只换字：颜色照旧黄。要不要处理（flashNeedsAttention）、小格和卡片变色（warn）、顶栏按钮的 attn、标志上的总灯，判断一条不动——
 // 暂停时后端把「商品停了超过 1 分钟」的计时清零，宁可多黄。下面每种情况都和「同样的状态、只是暂停原因换成验证码」逐项比颜色，
 // 也和写死的值比（就是改之前的样子）。
-// 不是因为不批准而暂停时（验证码、连续失败、等确认框、没暂停），照旧写「已停止 N」或「要处理」。
+// 不是因为不批准而暂停时（验证码、连续失败、等确认框、没暂停），照旧写「已停止 N」或「需处理」。
 // 页面是 node:vm 里真跑的 web/app.js、web/flash.js，中文、英文两种界面各跑一遍。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { homePage, calm } from "./home-helpers.mjs";
+import { helperOf, rowOf } from "./flash-fixtures.mjs";
 
 const PAUSED = { zh: "已暂停", en: "Paused" };
-const ATTN = { zh: "要处理", en: "Needs attention" };
+const ATTN = { zh: "需处理", en: "Needs attention" };
 const STOPPED = (n) => ({ zh: "已停止 " + n, en: n + " stopped" });
-// 发布闸开着（homePage 默认 flash_start_enabled: true），浮层顶上有「继续」：那一句是有「继续」的写法
-const PAUSED_LINE = {
-  zh: "已暂停：有一项没批准。点继续之前，不会自动续开任何闪购。",
-  en: "Paused: an approval was declined. No flash sale renews automatically until you resume.",
+// 发布闸开着（homePage 默认 flash_start_enabled: true），浮层顶上有「继续」：详情是有「继续」的写法
+const PAUSED_ROW = {
+  zh: { value: "已暂停", sub: "暂停期间不会自动续开", detail: ["有一项批准被拒绝，闪购已暂停。", "点「继续」后恢复自动续开。"] },
+  en: { value: "Paused", sub: "No automatic renewals while paused",
+        detail: ["An approval was declined, so Flash Sale is paused.", "Click Resume to turn automatic renewals back on."] },
 };
+const said = (page) => { const h = helperOf(page); return { value: h.value, sub: h.sub, detail: h.detail }; };
 
-/** 去掉样例里那个已停止的商品：只暂停、一个停着的都没有（改之前小格写「要处理」） */
+/** 去掉样例里那个已停止的商品：只暂停、一个停着的都没有（改之前小格写「需处理」） */
 const noStopped = (s) => { s.products = s.products.filter((p) => p.state !== "stopped"); return s; };
 /** 样例里那个已停止的商品标成卡住（后端计满 60 秒以后的样子） */
 const stuckOne = (s) => { s.products.find((p) => p.state === "stopped").stuck = true; return s; };
@@ -50,13 +53,13 @@ function colors(page) {
     tileWarn: page.el("flash-tile").classList.contains("warn"),    // 首页卡片变黄
     tileLamp: cls(page, "flash-tile-lamp"),                        // 首页卡片的灯
     master: page.el("strip-mark").getAttribute("class"),           // 标志上的总灯
-    headlineAttn: page.el("flash-headline").classList.contains("attn"),
+    helperTone: helperOf(page).tone,                               // 「闪购助手」那一行的灯
   };
 }
 /** 改之前（和改之后）三种情况的颜色：都是要处理、黄；总灯不看闪购（直播中绿、待机空心） */
 const EXPECTED_COLORS = (live) => ({
   panelTone: "attn", btnTone: "attn", btnAttn: true, lamp: "lamp warn",
-  tileWarn: true, tileLamp: "lamp warn", master: live ? "mark on" : "mark idle", headlineAttn: true,
+  tileWarn: true, tileLamp: "lamp warn", master: live ? "mark on" : "mark idle", helperTone: "warn",
 });
 
 for (const lang of ["zh", "en"]) {
@@ -95,14 +98,14 @@ for (const lang of ["zh", "en"]) {
         assert.deepEqual(colors(page), colors(twin), "和验证码暂停（不是不批准）逐项一样");
       });
 
-      test(name(mode.name + "·" + c.name + "：「已暂停：有一项没批准……」是主句"), () => {
+      test(name(mode.name + "·" + c.name + "：展开后第一行写已暂停、不会自动续开，详情写有一项没批准"), () => {
         const page = open(c.make("user_interaction"));
-        assert.equal(text(page, "flash-headline"), PAUSED_LINE[lang], "主句（#flash-headline）");
-        assert.ok(!page.el("flash-detail").children.some((p) => p.textContent === PAUSED_LINE[lang]), "其余几句里不重复");
+        assert.deepEqual(said(page), PAUSED_ROW[lang], "「闪购助手」那一行");
+        assert.ok(!page.el("flash-detail").children.some((el) => rowOf(el).value === PAUSED[lang]), "其余几行里不重复");
       });
     }
 
-    test(name(mode.name + "：不是因为不批准而暂停时，三处照旧写「已停止 N」或「要处理」，面板标题写「要处理」"), () => {
+    test(name(mode.name + "：不是因为不批准而暂停时，三处照旧写「已停止 N」或「需处理」，面板标题写「需处理」"), () => {
       for (const reason of ["captcha", "error", "awaiting_approval"]) {
         for (const c of CASES) {
           const page = open(c.make(reason));
@@ -111,7 +114,7 @@ for (const lang of ["zh", "en"]) {
           assert.equal(text(page, "flash-state"), ATTN[lang], "面板标题：" + where);
           assert.equal(text(page, "flash-tile-state"), words, "首页卡片：" + where);
           assert.equal(text(page, "flash-chip-state"), words, "小格：" + where);
-          assert.notEqual(text(page, "flash-headline"), PAUSED_LINE[lang], "主句不是不批准那句：" + where);
+          assert.notDeepEqual(helperOf(page).detail, PAUSED_ROW[lang].detail, "详情不是不批准那两句：" + where);
         }
       }
       // 没暂停、有商品卡住：照旧
@@ -128,19 +131,20 @@ for (const lang of ["zh", "en"]) {
     });
   }
 
-  test(name("「已暂停：有一项没批准……」排在要处理的几句最前面：陈旧、页面也要处理时也是"), () => {
+  test(name("陈旧、页面也要处理时，第一行照样写已暂停；陈旧和页面各另起一行"), () => {
     const stale = calm({ attention: ["stale", "page", "paused"], paused_reason: "user_interaction", stale: true,
                          updated_ms: Date.UTC(2026, 9, 27, 21, 36, 7), page: "login_required" });
     const page = homePage(lang, { flash_sale: stale }, { live: true });
-    assert.equal(text(page, "flash-headline"), PAUSED_LINE[lang], "主句是不批准那一句");
-    const rest = page.el("flash-detail").children.map((p) => p.textContent);
-    assert.equal(rest.length, 3, "陈旧两句、登录页一句都还列着：" + JSON.stringify(rest));
-    assert.ok(page.el("flash-detail").children.every((p) => p.classList.contains("attn")), "其余几句照旧黄");
+    assert.deepEqual(said(page), PAUSED_ROW[lang]);
+    const rest = page.el("flash-detail").children.map((el) => [rowOf(el).name, rowOf(el).value]);
+    const ROWS = { zh: [["状态更新", "已停止"], ["商品后台", "未登录"]], en: [["Status updates", "Stopped"], ["LIVE Manager", "Signed out"]] };
+    assert.deepEqual(rest, ROWS[lang], "陈旧、登录页都还列着");
+    assert.ok(page.el("flash-detail").children.every((el) => rowOf(el).tone === "warn"), "其余几行照旧黄");
     for (const id of ["flash-state", "flash-tile-state", "flash-chip-state"]) assert.equal(text(page, id), PAUSED[lang], id);
-    // 验证码暂停：先后照旧（陈旧、页面在前）
+    // 验证码暂停：第一行同样写已暂停，但没有不批准那两句；陈旧、页面、验证码各一行
     const other = homePage(lang, { flash_sale: Object.assign({}, stale, { paused_reason: "captcha" }) }, { live: true });
-    assert.notEqual(text(other, "flash-headline"), PAUSED_LINE[lang]);
-    assert.equal(text(other, "flash-headline"), lang === "en" ? "Flash Sale hasn’t updated its status." : "闪购没有更新状态。",
-                 "别的暂停原因：陈旧那句照旧在最前");
+    assert.deepEqual(said(other), { value: PAUSED[lang], sub: PAUSED_ROW[lang].sub, detail: [] });
+    assert.deepEqual(other.el("flash-detail").children.map((el) => [rowOf(el).name, rowOf(el).value]),
+                     [...ROWS[lang], [ROWS[lang][1][0], lang === "en" ? "CAPTCHA required" : "需要验证码"]]);
   });
 }

@@ -91,6 +91,11 @@ _LAUNCH_WATCH_SEC = 35
 _OBSERVE_WINDOW_SEC = 60
 
 
+def _note_text(main, *detail):
+    """写进闪购浮层的一段：第一行是主行，换行以后都是详情（页面收在箭头后面；页脚只显示第一行）。"""
+    return L("\n", "\n").join([main, *detail])
+
+
 class FlashSaleMixin:
     def _init_flash_sale(self):
         # 有没有闪购按钮（整个功能在不在）：本程序文件夹里有 flash/launcher.mjs，或找到了 .app，或者启动时 9334 上的
@@ -665,7 +670,7 @@ class FlashSaleMixin:
                     rc, "（系统错误号 {}）".format("、".join(str(c) for c in codes)) if codes else ""))
                 if output:
                     print("[警告] 闪购助手：open 的输出：{}".format(output))
-            await self.server.broadcast({"type": "notice", "where": "flash",
+            await self.server.broadcast({"type": "notice", "where": "flash", "tone": "fail",
                                          "text": self._flash_open_failure_text(rc, codes)})
         finally:
             self._flash_opening = False
@@ -674,8 +679,8 @@ class FlashSaleMixin:
     def _flash_open_failure_text(rc, codes):
         """「打开闪购助手」没打开时浮层里那一句（launch-8）：open 的返回码、系统给的错误号只进终端，界面上只说能做什么
         （到访达里双击它）。三种情况（没返回、有返回码、有错误号）同一句。"""
-        return L("没能打开闪购助手。在访达里双击它试试。",
-                 "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.")
+        return _note_text(L("无法打开闪购助手", "Couldn’t open Flash Sale Helper"),
+                          L("在访达中双击闪购助手打开。", "Double-click Flash Sale Helper in Finder to open it."))
 
     # ---- 内置拉起（0.21.0）：本程序文件夹里有 flash/ 时，「打开闪购助手」走这里 ----
 
@@ -684,11 +689,13 @@ class FlashSaleMixin:
         self._flash_boost_until = self._flash_mono() + flash_sale.BOOST_SEC
         self._flash_wake()
 
-    async def _flash_say(self, text):
-        """写进闪购浮层的那一句（notice，where=flash）。浮层里后到的一句换掉前一句；页脚照样一句一句排队
+    async def _flash_say(self, said):
+        """写进闪购浮层的那一句（notice，where=flash）。said 是下面几个 _flash_*_text 交出的 (圆点的颜色, 文字)：颜色只给页面画
+        圆点（on 绿、warn 黄、fail 红、空串灰），文字第一行是主行、换行以后是详情。浮层里后到的一句换掉前一句；页脚照样一句一句排队
         （每句至少停 10 秒，同一句不重复排，见 web/app.js queueNotice）。广播出错不往外抛。"""
         try:
-            await self.server.broadcast({"type": "notice", "where": "flash", "text": text})
+            tone, text = said
+            await self.server.broadcast({"type": "notice", "where": "flash", "tone": tone, "text": text})
         except Exception as exc:
             self._flash_log_once("say:" + type(exc).__name__,
                                  "[警告] 闪购助手：发提示出错（{}）".format(type(exc).__name__))
@@ -706,14 +713,14 @@ class FlashSaleMixin:
         started = None
         try:
             try:
-                text, started = await self._flash_launch_try(launcher)
+                result, started = await self._flash_launch_try(launcher)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 print("[警告] 闪购助手：拉起后台时出错（{}）".format(type(exc).__name__))
-                text = self._flash_launch_failure_text()
+                result = self._flash_launch_failure_text()
             self._flash_launch_said = None      # 结果要出来了：这之后再点不再补进度句，免得它排到结果后面
-            await self._flash_say(text)
+            await self._flash_say(result)
         finally:
             self._flash_opening = False
             self._flash_launch_said = None
@@ -733,9 +740,9 @@ class FlashSaleMixin:
         3. 这次运行里拉起的那个进程还在、或上次记下的进程号还是它（flash_sale.recorded_launcher）：不再拉，只等它应答；
         4. 否则找 Node（flash_sale.find_node，最坏十几秒，放线程里跑），起进程之前再读一次 /status（这期间有了应答
            就不拉），然后拉起、记下进程号。读完到起进程之间没有 await：同一时刻不会有第二个任务走到这里（_flash_opening）；
-        5. 等它应答（_flash_wait_up）。有应答：「闪购助手已打开。」，进程交回去再看一会儿。没等到：后台还在，说「还开着，
-           但没有回应」；这一次点击拉起的进程自己以 0 退出了，也说这一句（按 ⌘Q 再点）；别的情况（以非 0 退出、以前拉起
-           这次只是在等的那个退出了、记下的进程不在了）说「没能打开」。
+        5. 等它应答（_flash_wait_up）。有应答：「闪购助手已打开」，进程交回去再看一会儿。没等到：后台还在，说「无响应」；
+           这一次点击拉起的进程自己以 0 退出了，也说这一句（按 ⌘Q 再点）；别的情况（以非 0 退出、以前拉起
+           这次只是在等的那个退出了、记下的进程不在了）说「无法打开」。
         哪一种技术原因只进终端；浮层里的句子不带 Node、端口这类词。"""
         where = self._flash_where()
         kind, value = await self._flash_fetch(self._flash_url)
@@ -791,14 +798,14 @@ class FlashSaleMixin:
             return self._flash_silent_text(), None
         if rc == 0 and fresh:
             # 这一次点击刚拉起的进程自己以 0 退出而接口一直连不上：再点一次多半还是同样的结果，所以说的是
-            # 按 ⌘Q 那一句。以前拉起、这次只是在等的那个退出了（比如人刚照那一句按了 ⌘Q）：说「没能打开」，再点一次会重新拉
+            # 按 ⌘Q 那一句。以前拉起、这次只是在等的那个退出了（比如人刚照那一句按了 ⌘Q）：说「无法打开」，再点一次会重新拉
             print("[警告] 闪购助手：拉起的后台（进程号 {}）是自己以返回码 0 退出的，{} 一直连不上".format(pid, where))
             return self._flash_silent_text(), None
         return self._flash_launch_failure_text(), None
 
     def _flash_answered(self, kind, value, where):
         """点了「打开闪购助手」、读 /status 有应答时（不拉起）→ 写进浮层的那一句：像闪购助手的回话（flash_sale.status_refusal）
-        说「已经开着」，读不出说「读不到状态」。顺手让轮询快查一阵，浮层里的状态跟得上。"""
+        说「已打开」，读不出说「无法读取状态」。顺手让轮询快查一阵，浮层里的状态跟得上。"""
         self._flash_speed_up()
         refusal = flash_sale.status_refusal(kind, value)
         if refusal is None:
@@ -828,7 +835,7 @@ class FlashSaleMixin:
 
     async def _flash_watch_started(self, proc):
         """起来以后再看一会儿：接口第一次有应答后的 _LAUNCH_WATCH_SEC 秒里，每 LAUNCH_POLL_SEC 秒 poll 一次这次运行里
-        拉起的那个进程（只 poll）。它以非 0 退出、接口又连不上了：终端一行，浮层里补一句「没能打开」（正好又有一次
+        拉起的那个进程（只 poll）。它以非 0 退出、接口又连不上了：终端一行，浮层里补一句「无法打开」（正好又有一次
         拉起在进行时不补：那一次自己会说结果）。它还在、返回码是 0、或者退出了但接口还有应答，都不说话。
         这期间又拉起了新的一个：不再看这一个。"""
         where = self._flash_where()
@@ -850,44 +857,54 @@ class FlashSaleMixin:
                         await self._flash_say(self._flash_launch_failure_text())
             return
 
-    # 内置拉起写进浮层的几句。一律叫「闪购助手」（和面板现有的叫法一致），不带 Node、端口号这类词；只写看到的和
-    # 人能做的，哪一种技术原因只进终端
+    # 内置拉起写进浮层的几句，每个交出 (圆点的颜色, 文字)，见 _flash_say。一律叫「闪购助手」（和面板现有的叫法一致），
+    # 不带 Node、端口号这类词；只写看到的和人能做的，哪一种技术原因只进终端
 
     @staticmethod
     def _flash_opening_text():
         """确定要往下走（拉起，或等已经拉起的那个应答）时先说的一句；结果出来以后被结果那一句换掉。"""
-        return L("正在打开闪购…", "Opening Flash Sale…")
+        return "", L("正在打开闪购助手…", "Opening Flash Sale Helper…")
 
     @staticmethod
     def _flash_opened_text():
         """接口有应答了。只说到这一步：专用 Chrome 的窗口出没出来，这里看不到。"""
-        return L("闪购已打开。", "Flash Sale is open.")
+        return "on", L("闪购助手已打开", "Flash Sale Helper is open")
 
     @staticmethod
     def _flash_already_text():
         """点的时候接口有应答、像闪购助手的回话：没有再拉一份。"""
-        return L("闪购已经开着。刚退出专用 Chrome 的话，等十几秒再点。",
-                 "Flash Sale is already open. If you just quit the dedicated Chrome, wait about 15 seconds, then click again.")
+        return "on", _note_text(
+            L("闪购助手已打开", "Flash Sale Helper is open"),
+            L("刚退出专用 Chrome 时，等待十几秒后再打开。",
+              "If you just quit the dedicated Chrome, wait about 15 sec, then open it again."))
 
     @staticmethod
     def _flash_unreadable_text():
         """点的时候接口有应答、但读不出闪购助手的状态：没有再拉一份。"""
-        return L("读不到闪购的状态。过几秒再看，一直这样就在专用 Chrome 里按 ⌘Q 退出，再点一次。",
-                 "Can’t read Flash Sale’s status. Check again in a few seconds. If it stays this way, press ⌘Q in the dedicated Chrome to quit it, then click again.")
+        return "warn", _note_text(
+            L("无法读取闪购助手状态", "Can’t read Flash Sale Helper’s status"),
+            L("1. 等待几秒，查看状态是否恢复。", "1. Wait a few seconds and check the status."),
+            L("2. 仍未恢复时，在专用 Chrome 中按 ⌘Q 退出。", "2. If it hasn’t recovered, press ⌘Q in the dedicated Chrome."),
+            L("3. 点「打开」。", "3. Click Open."))
 
     @staticmethod
     def _flash_silent_text():
         """后台还在（这次运行里拉起的进程还在，或记下的进程号还是它），但等到点接口也没有应答。再点一次也不会再拉
         一份，所以说的是怎么让它退出。这一次点击拉起的进程自己以 0 退出、接口却一直连不上时也说这一句：那时再点一次、
         多半还是同样的结果，能做的同样是在专用 Chrome 里按 ⌘Q。"""
-        return L("闪购没有回应。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「打开闪购助手」。",
-                 "Flash Sale isn’t responding. Press ⌘Q in the dedicated Chrome to quit it, wait about 15 seconds, then click Open Flash Sale Helper again.")
+        return "warn", _note_text(
+            L("闪购助手无响应", "Flash Sale Helper isn’t responding"),
+            L("1. 在专用 Chrome 中按 ⌘Q 退出。", "1. Press ⌘Q in the dedicated Chrome."),
+            L("2. 等待十几秒。", "2. Wait about 15 sec."),
+            L("3. 点「打开」。", "3. Click Open."))
 
     @staticmethod
     def _flash_launch_failure_text():
         """没找到运行它要用的程序、起进程出错、拉起以后没起来（或起来以后又退出了）。"""
-        return L("闪购没打开，字幕和翻译不受影响。再点一次「打开闪购助手」。",
-                 "Flash Sale didn’t open. Captions and translation aren’t affected. Click Open Flash Sale Helper again.")
+        return "fail", _note_text(
+            L("无法打开闪购助手", "Couldn’t open Flash Sale Helper"),
+            L("字幕和翻译不受影响。", "Captions and translation aren’t affected."),
+            L("点「打开」重试。", "Click Open to try again."))
 
     # ---- 开始、停止、继续 ----
 
@@ -1001,7 +1018,7 @@ class FlashSaleMixin:
         self._flash_log_control(action, error, detail)
         self._flash_note_result(cmd, action, error, detail, rejected=True)
         try:
-            await self._flash_refresh()   # 停止的重试刚作废时，页面上的「正在重试…」要收掉；别的时候状态没变，不发
+            await self._flash_refresh()   # 停止的重试刚作废时，页面上的「重试中」要收掉；别的时候状态没变，不发
         except Exception:
             pass
         await self._flash_send_result(action, error)
@@ -1009,7 +1026,7 @@ class FlashSaleMixin:
     def _flash_drop_stop(self, busy_action):
         """开始、继续还在发送中（phase=sending）时收到的停止：照旧不发（在途时只发第一个），但不静静丢掉：
         终端一行；本机动作记录写一对被拒的 request / result（result 的 error=dropped，同 _flash_stop_run 里被顶掉的停止，
-        prev_cmd 是在途的那一条）；给控制页回一条 error=in_flight（页面写「没有发出：开始或继续还在发送中……」）。
+        prev_cmd 是在途的那一条）；给控制页回一条 error=in_flight（页面写「「停止」未发送」，原因在详情里）。
         不碰进度（_flash_ctl、_flash_ctl_cmd 还是在途那一条的），不读密钥、不发 POST：停止不会因此多发一次。"""
         print("[警告] 闪购助手：中控请求停止 → 没有发出（{}还在发送中），稍等再点一次停止".format(
             _CTL_NAMES.get(busy_action, busy_action)))
@@ -1024,7 +1041,7 @@ class FlashSaleMixin:
         busy、loading、no_response；当场读 /status 连不上、没读懂也算），隔 STOP_RETRY_GAP_SEC 秒再试，直到收到别的结果，
         或者从第一次算起再试一次就要超过 STOP_RETRY_SEC 秒。awaiting_approval、captcha 这类要人去专用 Chrome 里处理的，
         不再试（页面那句告诉人去哪儿点）。
-        等着再试的那几秒，进度是 {"action": "stop", "phase": "retrying"}（页面写「正在重试…」）；这时有人点了开始、继续，
+        等着再试的那几秒，进度是 {"action": "stop", "phase": "retrying"}（页面写「重试中」）；这时有人点了开始、继续，
         _flash_control 把进度换掉，这里醒来看到换了人就不再发、不发结果（作废那一行终端已经打过）。每一次尝试都重新读
         /status 和密钥。接受了以后和别的指令一样等生效（phase=waiting）；最后只发一条结果，再试过的带 tries（试了几次）。
         退出时不取消（同 _flash_control_run）；真被取消了（事件循环收摊），进度还是这里的就换回发之前的那一份。"""

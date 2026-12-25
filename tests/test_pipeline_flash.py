@@ -531,10 +531,10 @@ def test_a_non_zero_return_code_sends_one_flash_notice_and_no_status(tmp_path, c
     notices = p.server.of_type("notice")
     assert len(notices) == 1 and notices[0]["where"] == "flash"
     assert p.server.of_type("status") == [] and p.server.of_type("incident") == []
-    assert notices[0]["text"] == "没能打开闪购助手。在访达里双击它试试。"
+    assert notices[0]["text"] == "无法打开闪购助手\n在访达中双击闪购助手打开。" and notices[0]["tone"] == "fail"
     with i18n.use("en"):
         en = i18n.render(notices[0])["text"]
-    assert en == "Couldn’t open Flash Sale Helper. Try double-clicking it in Finder." and not CJK.search(en)
+    assert en == "Couldn’t open Flash Sale Helper\nDouble-click Flash Sale Helper in Finder to open it." and not CJK.search(en)
     assert p._flash_boost_until is None and not p._flash_opening
     assert out_lines(capsys)[-1] == "[警告] 闪购助手：open 返回 1，没有打开"
 
@@ -548,9 +548,10 @@ def test_open_that_fails_or_hangs_sends_the_plain_notice(exe_kwargs, line, tmp_p
     p, _clock = opening_pipeline(tmp_path, FakeExec(**exe_kwargs))
     click(p)
     (notice,) = p.server.of_type("notice")
-    assert notice["where"] == "flash" and notice["text"] == "没能打开闪购助手。在访达里双击它试试。"
+    assert notice["where"] == "flash" and notice["text"] == "无法打开闪购助手\n在访达中双击闪购助手打开。"
     with i18n.use("en"):
-        assert i18n.render(notice)["text"] == ("Couldn’t open Flash Sale Helper. Try double-clicking it in Finder.")
+        assert i18n.render(notice)["text"] == ("Couldn’t open Flash Sale Helper\n"
+                                                 "Double-click Flash Sale Helper in Finder to open it.")
     assert out_lines(capsys)[-1] == line
     assert not p._flash_opening
 
@@ -2091,7 +2092,7 @@ def reloading_doc(page):
                                          ("no_list", ["stale"])])
 def test_after_start_is_accepted_a_reloading_page_stays_calm_for_thirty_seconds(page, after, tmp_path):
     """开始被接受后的 30 秒里：页面加载中、出错、不在商品列表，超过 15 秒没更新，都不算要人处理——按钮不变橙、
-    浮层不出红字（状态里 control 是「开始、在等生效」，页面据此写「正在开始…（闪购助手在刷新页面）」）。
+    浮层不出红字（状态里 control 是「开始、在等生效」，页面据此写「正在开始…」「商品后台　刷新中」）。
     边界：差 0.1 秒还算；正好 30 秒那一跳 control 收掉，照原规则提醒，另发一条 not_seen。
     page 和 stale 这两个观察照旧在状态里，只是不进 attention。"""
     p, clock = control_pipeline(tmp_path)

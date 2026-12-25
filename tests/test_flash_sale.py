@@ -1022,9 +1022,9 @@ def test_the_panel_ranks_orders_and_quotes_numbers_like_the_backend():
     """前端 web/flash.js 有三处照抄了后端的东西，这里逐项对上，哪边改了另一边没跟就红：
     - flashRank 的排序表和 flash_sale._RANK（卡住的 0 档、认不出的最后一档）；
     - FLASH_ATTN_ORDER（浮层主句的先后）和 attention() 排出来的顺序；
-    - 文案里写死的数：「停了超过 1 分钟」= STUCK_SEC，「30 秒内没看到」= CONTROL_WAIT_SEC，停止再试那句的「30 秒」「3 秒」=
+    - 文案里写死的数：「超过 1 分钟」「停止超过 1 分钟」= STUCK_SEC，「30 秒内状态未显示为」= CONTROL_WAIT_SEC，停止再试那句的「30 秒」「3 秒」=
       STOP_RETRY_SEC、STOP_RETRY_GAP_SEC（FLASH_STOP_RETRY_SEC、FLASH_STOP_RETRY_GAP_SEC），「开始」两下之间的 0.4 秒、6 秒 =
-      START_GUARD_SEC、START_CONFIRM_SEC（FLASH_START_GUARD_MS、FLASH_START_CONFIRM_MS，not_confirmed 那句里写着 6 秒）；
+      START_GUARD_SEC、START_CONFIRM_SEC（FLASH_START_GUARD_MS、FLASH_START_CONFIRM_MS，not_confirmed 的详情里写着这两个数）；
     - 控制那几张表：FLASH_ACTIONS = CONTROL_ACTIONS，FLASH_OWN_ERRORS = CONTROL_OWN_ERRORS（页面按它分「本程序这边的」和
       「闪购助手没有接受」），FLASH_QUIET_PAGES = START_QUIET_PAGES（开始后的过渡里不算要人处理的页面状态）。"""
     js = (Path(__file__).resolve().parent.parent / "web" / "flash.js").read_text(encoding="utf-8")
@@ -1037,16 +1037,19 @@ def test_the_panel_ranks_orders_and_quotes_numbers_like_the_backend():
                           "products": [{"stuck": True}]})
     assert order == every + fs.attention({"conn": "bad_response"})
     assert fs.POLL_DOWN_SEC == 15
-    assert fs.HTTP_TIMEOUT_SEC == 2 and "闪购没有回应。" in js and "Flash Sale isn’t responding." in js
-    assert fs.STUCK_SEC == 60 and "停了超过 1 分钟" in js and "Stopped for over 1 min" in js
-    assert fs.CONTROL_WAIT_SEC == 30 and js.count("30 秒内没看到闪购") == 3 and js.count("within 30 sec.") == 3
+    assert fs.HTTP_TIMEOUT_SEC == 2 and 'L("无响应", "Not responding")' in js
+    assert fs.STUCK_SEC == 60 and "停止超过 1 分钟" in js and "Stopped over 1 min" in js
+    assert 'L("超过 1 分钟", "Over 1 min")' in js and ' 个 · 超过 1 分钟", stuck + " · Over 1 min")' in js
+    assert fs.CONTROL_WAIT_SEC == 30 and js.count("30 秒内状态未显示为") == 3 and js.count("within 30 sec.") == 3
     for name, want in (("FLASH_STOP_RETRY_SEC", fs.STOP_RETRY_SEC), ("FLASH_STOP_RETRY_GAP_SEC", fs.STOP_RETRY_GAP_SEC),
                        ("FLASH_START_CONFIRM_MS", fs.START_CONFIRM_SEC * 1000), ("FLASH_START_GUARD_MS", fs.START_GUARD_SEC * 1000)):
         assert int(re.search(r"var {} = (\d+);".format(name), js).group(1)) == want, name
     assert (fs.START_GUARD_SEC, fs.START_CONFIRM_SEC) == (0.4, 6)
-    assert "停一下再点第二下，别超过 6 秒" in js and "within 6 sec" in js
+    assert "两次间隔应大于 0.4 秒、小于 6 秒。" in js and "from 0.4 sec to 6 sec after the first." in js
     assert fs.ARM_ID.fullmatch("0123456789abcdef") and not fs.ARM_ID.fullmatch("x" * 65)
-    assert "发出了，但闪购没有回应。看看状态有没有变。" in js and "Sent, but Flash Sale didn’t answer. Check whether the status changes." in js
+    assert ('flashCommandLine("unknown", action, [L("闪购助手未响应。", "Flash Sale Helper didn’t respond."), look])' in js
+            and 'look = L("查看状态是否变化。", "Check whether the status changes.")' in js
+            and 'L("「停止」已发送，结果未知", "Stop sent. Result unknown.")' in js)
     for name, want in (("FLASH_ACTIONS", fs.CONTROL_ACTIONS), ("FLASH_OWN_ERRORS", fs.CONTROL_OWN_ERRORS),
                        ("FLASH_QUIET_PAGES", fs.START_QUIET_PAGES)):
         got = json.loads(re.search(r"var {} = (\[[^\]]*\]);".format(name), js).group(1))

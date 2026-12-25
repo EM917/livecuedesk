@@ -10,7 +10,7 @@
 //   2. 变色：后端的 attention 非空、或有没看过的问题记录（error、❌ 开头的 warn）就加 .attn，title / aria-label 跟着写；
 //      打开浮层才算看过，记进 localStorage（读写都抛也照常跑，只在这一页记着）；
 //   3. 首页的整列面板和同看、换主播互斥；Esc、点外面关；点「打开闪购助手」发 open_flash_helper，断线时不装作发出去了；
-//      notice where=flash 写进浮层；倒计时每秒走；「还有 N 个」点开全列、关上收回（浮层顶部那一排开始、停止、继续的
+//      notice where=flash 写进浮层；倒计时每秒走；「显示其余 N 个」点开全列、关上收回（浮层顶部那一排开始、停止、继续的
 //      接线在 tests/flash-control-button.test.mjs）；
 //   4. 字号滑块（#font-ctl）一直在字幕区标题行里（.stage-head，「字幕译成」之后、「清空字幕」之前）；「Aa」（#font-btn）
 //      样式里一直 display: none，用户点不到（按钮元素和 app.js 里它的开合登记还留着，留不留由网页作者定，这里不钉它的开合）。
@@ -22,7 +22,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadDesktop, hello, web } from "./desktop-page.mjs";
-import { SAMPLE, product, st } from "./flash-fixtures.mjs";
+import { SAMPLE, product, st, rowOf, helperOf, msgOf, alertsRowOf } from "./flash-fixtures.mjs";
 
 const calm = (extra = {}) => st(Object.assign({ attention: [], alerts: [],
   products: SAMPLE.products.map((p) => Object.assign({}, p, { stuck: false })) }, extra));
@@ -77,7 +77,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!hidden(page, "flash-btn"), "直播中也在");
     page.push({ type: "flash_sale", conn: "unreachable", stale: false, products: [], alerts: [], attention: [] });
     assert.ok(!hidden(page, "flash-btn") && !attn(page), "连不上：照样露出、不变色");
-    assert.equal(btn(page).title, T("闪购 · 没在运行", "Flash Sale · Not running"));
+    assert.equal(btn(page).title, T("闪购 · 未运行", "Flash Sale · Not running"));
   });
 
   test(name("变色：后端 attention 非空，或有没看过的问题记录；打开浮层才算看过，记进 localStorage"), () => {
@@ -86,7 +86,7 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!attn(page));
     page.push(Object.assign({ type: "flash_sale" }, calm({ attention: ["paused"], paused_reason: "awaiting_approval" })));
     assert.ok(attn(page));
-    assert.equal(btn(page).title, T("闪购 · 要处理", "Flash Sale · Needs attention"));
+    assert.equal(btn(page).title, T("闪购 · 需处理", "Flash Sale · Needs attention"));
     page.push(Object.assign({ type: "flash_sale" }, calm({ alerts: SAMPLE.alerts })));   // 只有一条没看过的 ❌
     assert.ok(attn(page), "未读的问题记录也变色");
     assert.equal(page.store.get("flashSeen"), undefined);
@@ -103,23 +103,21 @@ for (const lang of ["zh", "en"]) {
     assert.ok(!attn(page));
   });
 
-  test(name("打开浮层：让按钮变色的那条问题记录比最后 5 条早，照样列着、加粗，主句照样写；关上再开才收起"), () => {
+  test(name("打开浮层：让按钮变色的那条问题记录比最后 5 条早，照样列着、加粗；关上再开才收起"), () => {
     // SAMPLE.alerts 共 6 条，❌ 是最早的那条（alerts[0]）：只看最后 5 条的话它不在列表里
     assert.ok(SAMPLE.alerts.length === 6 && SAMPLE.alerts[0].text.startsWith("❌"));
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm({ alerts: SAMPLE.alerts }) });
     const rows = () => page.el("flash-alerts").children;
     const xRow = () => rows().find((li) => li.textContent.includes("❌"));
-    const newLine = T("最近记录里有 1 条新的问题。", "1 new problem in Recent Activity.");
-    const said = () => [page.el("flash-headline"), ...page.el("flash-detail").children].map((el) => el.textContent);
     assert.ok(attn(page));
     btn(page).click();
     assert.ok(open(page) && !attn(page), "打开即算看过：按钮恢复原色");
     assert.ok(xRow(), "让按钮变色的那一条还在浮层里");
     assert.ok(xRow().classList.contains("new"), "照样加粗");
     assert.equal(rows().length, 6);
-    assert.ok(said().includes(newLine), "主句照样写：" + said().join(" | "));
-    assert.equal(page.el("flash-state").textContent, T("要处理", "Needs attention"));
+    assert.ok(hidden(page, "flash-detail"), "不在上面的几行里另写一行");
+    assert.equal(page.el("flash-state").textContent, T("需处理", "Needs attention"));
     // 开着时状态又推来一份（同样的记录）：照样列着
     page.push(Object.assign({ type: "flash_sale" }, calm({ alerts: SAMPLE.alerts })));
     assert.ok(xRow() && xRow().classList.contains("new"));
@@ -127,10 +125,34 @@ for (const lang of ["zh", "en"]) {
     btn(page).click();                                            // 再打开：已经看过了
     assert.equal(xRow(), undefined, "看过的、比最后 5 条早的不再列");
     assert.equal(rows().filter((li) => li.classList.contains("new")).length, 0);
-    assert.ok(!said().includes(newLine));
     // 12-16 起平静时标题行写「运行中 · 进行中 N」（T3），N 和小格上的数是同一个
     assert.equal(page.el("flash-state").textContent, T("运行中 · 进行中 3", "Running · 3 ongoing"));
     assert.equal(page.el("flash-chip-n").textContent, "3");
+  });
+
+  test(name("最近记录并成一行：有没看过的问题时默认展开、写几个新问题；没有就收着；他收起以后开着时不再自己展开，关上再开重新算"), () => {
+    const page = loadDesktop({ lang });
+    const push = (alerts) => page.push(Object.assign({ type: "flash_sale" }, calm({ alerts })));
+    const bad = (i) => ({ at_ms: SAMPLE.alerts[5].at_ms + 1000 * i, level: "error", text: "x" + i });
+    hello(page, { flash_sale: calm({ alerts: SAMPLE.alerts }) });
+    btn(page).click();
+    assert.deepEqual(alertsRowOf(page), { value: T("1 个新问题", "1 new problem"), open: true, tone: "warn" });
+    closeCell(page);
+    btn(page).click();
+    assert.deepEqual(alertsRowOf(page), { value: "", open: false, tone: null }, "都看过了：收着、没有圆点");
+    page.el("flash-alerts-more").click();
+    push(SAMPLE.alerts);
+    assert.equal(alertsRowOf(page).open, true, "他展开的，重画后照旧开着");
+    page.el("flash-alerts-more").click();
+    push(SAMPLE.alerts.concat([bad(1), bad(2)]));
+    assert.deepEqual(alertsRowOf(page), { value: T("2 个新问题", "2 new problems"), open: false, tone: "warn" }, "他收起过：开着时新来的只写几个");
+    btn(page).click();                                            // 又打开看一次，这一下会记成看过
+    assert.equal(alertsRowOf(page).open, true, "要记成看过的，就得看得到");
+    closeCell(page);
+    btn(page).click();
+    assert.equal(alertsRowOf(page).open, false);
+    push([]);
+    assert.equal(alertsRowOf(page), null, "没有记录：整行不出");
   });
 
   test(name("看过的记录跨页面记着；localStorage 读写都抛时照常跑，只在这一页记着"), () => {
@@ -160,8 +182,9 @@ for (const lang of ["zh", "en"]) {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: st() });
     assert.ok(!open(page));
-    assert.equal(page.el("flash-headline").textContent,
-                 T("1 个商品停了超过 1 分钟。", "1 product has stayed stopped for over 1 min."), "没打开也已经画好");
+    assert.deepEqual(page.el("flash-detail").children.map((el) => [rowOf(el).name, rowOf(el).value]),
+                     [[T("已停止的商品", "Stopped products"), T("1 个 · 超过 1 分钟", "1 · Over 1 min")]], "没打开也已经画好");
+    assert.equal(helperOf(page).value, T("运行中", "Running"));
     assert.equal(page.el("flash-products").children.length, 9);
     btn(page).click();
     assert.ok(open(page));
@@ -250,8 +273,8 @@ for (const lang of ["zh", "en"]) {
     page.el("flash-open").click();
     assert.equal(sentOpen(page).length, 1);
     assert.ok(!hidden(page, "flash-note"));
-    assert.equal(page.el("flash-note").textContent, T("与本地服务断开，正在重连——稍候再试。",
-      "Lost connection to the local service. Reconnecting… Try again in a moment."));
+    assert.deepEqual(msgOf(page, "flash-note"), { text: T("程序未连接，指令未发送", "App not connected. Command not sent."), tone: "fail",
+      detail: [T("正在重新连接，连接后重试。", "Reconnecting. Try again once connected.")], srOnly: false, open: false });
     page.connect();
     page.push({ type: "status", state: "offline", detail: "" });
     assert.equal(page.el("flash-open").disabled, true);
@@ -281,34 +304,54 @@ for (const lang of ["zh", "en"]) {
     assert.ok(hidden(page, "flash-note"), "打开浮层不是用户要的操作：不写断线那句");
   });
 
-  test(name("app_found=false（没找到闪购助手装在哪）：「打开闪购助手」藏起来，旁边说一句；再找到了（新的一份状态）就露出来"), () => {
+  test(name("app_found=false（没找到闪购助手装在哪）：「打开闪购助手」藏起来，那一行写「未找到」、详情里两步；再找到了（新的一份状态）就露出来"), () => {
     const page = loadDesktop({ lang });
     const gone = { conn: "unreachable", stale: false, products: [], alerts: [], attention: [], app_found: false };
     hello(page, { flash_sale: gone });
     assert.ok(!hidden(page, "flash-btn"), "没找到 .app 也有按钮（后端只在 9334 像闪购时才给这份状态）");
     btn(page).click();
     assert.ok(hidden(page, "flash-open"));
-    assert.ok(!hidden(page, "flash-ctl-note"));
-    assert.equal(page.el("flash-ctl-note").textContent, T(
-      "找不到闪购助手。把它拖进「应用程序」，再把这里收起、展开一次。",
-      "Couldn’t find Flash Sale Helper. Drag it to Applications, then close and reopen this panel."));
+    assert.ok(hidden(page, "flash-ctl-note"));
+    assert.deepEqual([helperOf(page).value, helperOf(page).tone, ...helperOf(page).detail], [T("未找到", "Not found"), "",
+      T("1. 将闪购助手拖入「应用程序」。", "1. Drag Flash Sale Helper to Applications."),
+      T("2. 收起这一栏，再重新展开。", "2. Close this section, then open it again.")]);
     page.push(Object.assign({ type: "flash_sale" }, gone, { app_found: true }));
     assert.ok(!hidden(page, "flash-open"));
-    assert.ok(hidden(page, "flash-ctl-note"));
+    assert.deepEqual([helperOf(page).value, helperOf(page).detail], [T("未运行", "Not running"), []]);
     page.push(Object.assign({ type: "flash_sale" }, calm({ app_found: false, app_version: "0.9.0" })));
     assert.ok(hidden(page, "flash-open") && hidden(page, "flash-open-icon"), "在运行时也不出「打开」（文字按钮和标题行图标都不出）");
     assert.ok(!hidden(page, "flash-stop"), "停止照常（0.8.0 起的版本）");
+  });
+
+  test(name("顶上那四条闪购提示：句尾一颗「查看」，点了打开闪购那一格、不给闪购助手发指令；别的提示没有"), () => {
+    for (const live of [true, false]) {
+      const page = loadDesktop({ lang });
+      const row = (id, i, text) => ({ id, level: "warn", text, since: i, ts: i });
+      const ids = ["flash:self_stopped", "flash:gone", "flash:failing", "flash:dialog"];
+      hello(page, { flash_sale: calm(), incidents: Object.fromEntries([...ids, "session:audit-write"].map((id, i) => [id, row(id, i + 1, "x" + i)])) });
+      page.push({ type: "status", state: live ? "live" : "idle", detail: "" });
+      const rows = page.el("incident-bar").children;
+      const views = rows.map((r) => r.querySelector(".incident-view"));
+      assert.deepEqual(views.map((b) => b && b.textContent), [...ids.map(() => T("查看", "View")), null]);
+      assert.ok(rows.slice(0, 4).every((r) => r.querySelector(".incident-close") && !r.querySelector(".dtl-btn")), "有 ×、没有详情");
+      assert.ok(!open(page));
+      views[0].click();
+      assert.ok(open(page), live ? "直播中" : "首页");
+      assert.deepEqual(page.sent.filter((m) => /flash_control|open_flash|dismiss/.test(m.type)), []);
+    }
   });
 
   test(name("notice where=flash 写进浮层；关上浮层时收掉"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm() });
     btn(page).click();
-    page.push({ type: "notice", where: "flash", text: "Couldn’t open Flash Sale (open returned 1)." });
-    assert.equal(page.el("flash-note").textContent, "Couldn’t open Flash Sale (open returned 1).");
-    assert.ok(!hidden(page, "flash-note"));
+    page.push({ type: "notice", where: "flash", tone: "fail", text: "Couldn’t open it\nStep one.\nStep two." });
+    const want = { text: "Couldn’t open it", tone: "fail", detail: ["Step one.", "Step two."], srOnly: false, open: false };
+    assert.deepEqual(msgOf(page, "flash-note"), want, "第一行是主行，换行以后收在详情里");
     page.push({ type: "notice", text: "elsewhere" });             // 不带 where 的不写进来
-    assert.equal(page.el("flash-note").textContent, "Couldn’t open Flash Sale (open returned 1).");
+    assert.deepEqual(msgOf(page, "flash-note"), want);
+    page.push({ type: "notice", where: "flash", tone: "", text: "Opening" });
+    assert.deepEqual(msgOf(page, "flash-note"), { text: "Opening", tone: "", detail: [], srOnly: false, open: false }, "灰点、没有箭头");
     closeCell(page);
     assert.ok(hidden(page, "flash-note"));
   });
@@ -318,24 +361,24 @@ for (const lang of ["zh", "en"]) {
     const ends = page.now() + 65000;
     hello(page, { flash_sale: calm({ products: [product("live", { ends_ms: ends })] }) });
     const span = () => page.el("flash-products").children[0].querySelector(".flash-countdown");
-    assert.equal(span().textContent, T("还剩 1:05", "1:05 left"));
+    assert.equal(span().textContent, T("剩余 1:05", "1:05 left"));
     page.advance(1000);
     page.tick(1000);
-    assert.equal(span().textContent, T("还剩 1:05", "1:05 left"), "关着：不改");
+    assert.equal(span().textContent, T("剩余 1:05", "1:05 left"), "关着：不改");
     btn(page).click();                                            // 打开时按当下重画
-    assert.equal(span().textContent, T("还剩 1:04", "1:04 left"));
+    assert.equal(span().textContent, T("剩余 1:04", "1:04 left"));
     page.advance(2000);
     page.tick(1000);
-    assert.equal(span().textContent, T("还剩 1:02", "1:02 left"));
+    assert.equal(span().textContent, T("剩余 1:02", "1:02 left"));
   });
 
-  test(name("45 个商品：先列 40 行，点「还有 5 个」全列；关上浮层收回"), () => {
+  test(name("45 个商品：先列 40 行，点「显示其余 5 个」全列；关上浮层收回"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm({ products: Array.from({ length: 45 }, (_, i) => product("live", { id: "p" + i })) }) });
     btn(page).click();
     const rows = () => page.el("flash-products").children.length;
     assert.equal(rows(), 40);
-    assert.equal(page.el("flash-more").textContent, T("还有 5 个", "5 more"));
+    assert.equal(page.el("flash-more").textContent, T("显示其余 5 个", "Show 5 More"));
     page.el("flash-more").click();
     assert.equal(rows(), 45);
     assert.ok(hidden(page, "flash-more"));
@@ -343,7 +386,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(rows(), 40);
   });
 
-  test(name("「还有 N 个」点开后自己藏起来：焦点在它身上的话挪到商品列表（不滚动），不掉回页面开头"), () => {
+  test(name("「显示其余 N 个」点开后自己藏起来：焦点在它身上的话挪到商品列表（不滚动），不掉回页面开头"), () => {
     const page = loadDesktop({ lang });
     hello(page, { flash_sale: calm({ products: Array.from({ length: 45 }, (_, i) => product("live", { id: "p" + i })) }) });
     btn(page).click();

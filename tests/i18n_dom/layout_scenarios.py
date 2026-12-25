@@ -487,7 +487,7 @@ def offline_scenarios(tmp):
 # ---- 12-16 设计补的几条（闪购那一格的次序和图标、弹幕时间和星、状态行展开时的 ×） ------------------------------------
 
 DESIGN_FLASH_SIZES = ((1000, 760), (1200, 800), (720, 760))
-FLASH_SEL = ["#flash-cell", "#flash-panel", "#flash-approve", "#flash-headline", "#flash-cutoff", "#flash-ctl", "#flash-stop",
+FLASH_SEL = ["#flash-cell", "#flash-panel", "#flash-approve", "#flash-helper-row", "#flash-cutoff", "#flash-ctl", "#flash-stop",
              "#flash-open", "#flash-open-icon", "#flash-toggle", "#flash-products"]
 CMT_SEL = ["#comment-list", ".cmt-item:focus-within .cmt-head > .cmt-time", ".guard-mark-btn:focus"]
 # 弹幕格「弹幕 / 留意」分段上下的空隙：标题行、分段整行、分段本身（第 10 条：子行没东西时不占位）
@@ -595,12 +595,12 @@ def tail_dock_names():
 
 
 TAIL_FLASH_SIZES = ((1000, 760), (1200, 800))
-TAIL_FLASH_SEL = ["#flash-cell", "#flash-panel", "#flash-approve", "#flash-headline", "#flash-detail", "#flash-cutoff", "#flash-ctl", "#flash-stop"]
+TAIL_FLASH_SEL = ["#flash-cell", "#flash-panel", "#flash-approve", "#flash-helper-row", "#flash-detail", "#flash-cutoff", "#flash-ctl", "#flash-stop"]
 
 
 def tail_flash_scenarios(tmp):
-    """闪购那一格里要处理的句子不止一句：有商品停了、专用 Chrome 停在登录页、确认框点了不批准而暂停，外加待批准和截止时间。
-    所有要处理的句子（待批准、主句、其余几句）都排在截止时间前面，停止那一排在最后（设计 12-17 第 2 条）。"""
+    """闪购那一格里要处理的不止一行：有商品停了、专用 Chrome 停在登录页、确认框点了不批准而暂停，外加待批准和截止时间。
+    所有要处理的（待批准、闪购助手、其余几行）都排在截止时间前面，停止那一排在最后（设计 12-17 第 2 条）。"""
     out = {}
     for lang in ("en", "zh"):
         base = _live(tmp, lang, "base")
@@ -612,7 +612,7 @@ def tail_flash_scenarios(tmp):
         for w, h in TAIL_FLASH_SIZES:
             name = "tail-flash" + _tag(w, h, lang)
             sc = _sized(base, name, w, h)
-            sc["steps"] = [{"wait": 500}, {"mark": "rest", "sel": TAIL_FLASH_SEL + ["#flash-state"], "all": ["#flash-detail > p"]}]
+            sc["steps"] = [{"wait": 500}, {"mark": "rest", "sel": TAIL_FLASH_SEL + ["#flash-state"], "all": ["#flash-detail > .ln"]}]
             sc["scanAt"] = 2000
             out[name] = sc
     return out

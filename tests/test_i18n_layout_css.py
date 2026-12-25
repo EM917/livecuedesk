@@ -208,6 +208,8 @@ FIT_RULES = [
     ('', '#flash-helper-head', {'flex-wrap': 'nowrap'}),
     ('', '#flash-helper-head > .ln-name', {'flex-shrink': '0'}),
     ('@media (min-width: 1200px) and (max-width: 1279.98px)', 'html[lang="en"] #alert-btn.no-terms .chip-state', {'display': 'none'}),
+    ('', '.ln-value:empty', {'flex-basis': '0'}),
+    ('', '.ln-name', {'max-width': 'calc(100% - var(--lamp) - 8px)'}),
 ]   # 窄处版面规则完
 
 

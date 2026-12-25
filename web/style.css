@@ -1690,8 +1690,9 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .ln-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 8px; }
 .ln-head.ln-bare { padding-right: 32px; }
 .ln-head > .lamp { margin-top: 7px; }
-.ln-name { flex: 0 1 auto; min-width: 0; padding: 3px 0; color: var(--text); }
+.ln-name { flex: 0 1 auto; min-width: 0; max-width: calc(100% - var(--lamp) - 8px); padding: 3px 0; color: var(--text); }
 .ln-value { flex: 1 1 96px; min-width: 0; padding: 3px 0; text-align: right; overflow-wrap: anywhere; color: var(--text-2); }
+.ln-value:empty { flex-basis: 0; padding: 0; }   /* 没有状态的行：空格子不占宽，按钮照旧靠右 */
 .ln-head > button { flex: none; }
 /* 「闪购助手」那一行：按钮不许掉到下一行（点第一下变成 Confirm Start 后要在原处点第二下）；名称不缩，挤的时候状态折行 */
 #flash-helper-head { flex-wrap: nowrap; }

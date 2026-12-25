@@ -1130,7 +1130,7 @@ for (const where of ["home", "live"]) {
   });
 }
 
-row(76, "#share-collapse 面板自己的收起 ×：首页藏（卡片自己收），直播中点了只收面板、不发 viewer_share", (lang) => {
+row(76, "#share-collapse 面板自己的 ×：叫「关闭」；首页藏（卡片自己收），直播中点了只收面板、不发 viewer_share", (lang) => {
   const home = homePage(lang);
   open(home, "share");
   assert.ok(hiddenNow(home, "share-collapse"), "首页不显示");
@@ -1138,6 +1138,9 @@ row(76, "#share-collapse 面板自己的收起 ×：首页藏（卡片自己收�
   lv.el("share-btn").click();
   lv.push(VIEWER);
   assertShown(lv, "share-collapse");
+  const names = (keys) => keys.map((k) => lv.el("share-collapse").getAttribute(k));
+  assert.deepEqual(names(["title", "aria-label"]), ["关闭", "关闭"]);
+  assert.deepEqual(names(["data-en-title", "data-en-aria-label"]), ["Close", "Close"]);
   lv.el("share-collapse").click();
   assert.ok(hiddenNow(lv, "share-panel"));
   assert.equal(sentOf(lv, "viewer_share").length, 0, "只收起，不断开在看的手机");

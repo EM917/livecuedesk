@@ -157,7 +157,6 @@ UI_NAMES = {
     "更新说明": "Release Notes",
     "重译": "Retranslate",
     "不限": "Any",
-    "不限（默认）": "Any (default)",
     # 「设置」→ Settings 一项去掉：首页的「设置」分组没了（模块卡片 + 「记录与系统」），
     # 句子里也不许再写它（tests/test_ui_wording.py 的旧路径那几条钉着）
     "翻译引擎": "Translation Engine",
@@ -191,7 +190,7 @@ UI_NAMES = {
     "最近直播间": "Recent Streams",
     "本场品牌": "Brand",
     "打开词表文件夹": "Open Brands Folder",
-    "打开 brands 文件夹": "Open Brands Folder",
+    "添加": "Add",
     "打开闪购助手": "Open Flash Sale Helper",
     # 「完全磁盘访问权限」那几步旁边的按钮（browser_login.FDA_BUTTON_LABELS，只在 macOS 上有）
     "打开完全磁盘访问设置": "Open Full Disk Access Settings",
@@ -305,7 +304,7 @@ R13_CHECKS = (
 # JS 里拼出来的按钮字认不出，不查。
 TITLE_CASE_TAGS = ("button", "h1", "h2", "h3", "h4", "h5", "h6")
 TITLE_SMALL_WORDS = frozenset({"a", "an", "the", "and", "or", "but", "to", "in", "on", "of", "for",
-                               "with", "from", "by", "at"})
+                               "with", "from", "by", "at", "as"})
 TITLE_KEEP_LOWER = frozenset({"ffmpeg", "yt-dlp", "iPhone", "iOS", "macOS"})
 
 # R15 &：只在照抄苹果系统原名时用（Privacy & Security），其余写 and；不写 and/or。

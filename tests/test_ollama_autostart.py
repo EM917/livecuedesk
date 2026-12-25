@@ -130,7 +130,7 @@ def rebuild_auto(monkeypatch, world, before, after):
 def test_auto_going_from_local_to_google_says_so(monkeypatch, world):
     """本地模型中途用不了、「自动」改走 Google：字幕开始发给 Google，要明说（同 DeepL 额度用完那一支）。"""
     p, notices, incidents, at_publish = rebuild_auto(monkeypatch, world, "hymt2", "google")
-    assert len(notices) == 1 and "发送给 Google" in notices[0]["text"]
+    assert len(notices) == 1 and "字幕将发送至 Google" in notices[0]["text"]
     assert "Captions are now sent to Google" in i18n.render(notices[0]["text"], i18n.EN)
     assert notices[0]["text"] is AUTO_GOOGLE_NOTICE
     assert "字幕 > 翻译引擎" in i18n.render(notices[0]["text"], i18n.ZH)
@@ -138,8 +138,8 @@ def test_auto_going_from_local_to_google_says_so(monkeypatch, world):
     (inc,) = incidents
     assert inc["id"] == Pipeline.GOOGLE_FALLBACK_INCIDENT and inc["level"] == "warn"
     assert inc["text"] == notices[0]["text"] == AUTO_GOOGLE_NOTICE
-    assert p.args.translator_note is AUTO_GOOGLE_NOTE and AUTO_GOOGLE_NOTICE != AUTO_GOOGLE_NOTE
-    # 先写 note、再公布引擎：字幕卡片里引擎那一行读的是公布出去的 note（挪到后面，「已回退」要等下一次公布才显示）
+    assert p.args.translator_note is AUTO_GOOGLE_NOTE
+    # 先写 note、再公布引擎：字幕卡片里引擎那一行读的是公布出去的 note（挪到后面，「备用引擎」要等下一次公布才显示）
     assert at_publish == [AUTO_GOOGLE_NOTE]
 
 
@@ -160,7 +160,7 @@ def test_auto_only_speaks_when_local_became_google(monkeypatch, world, before, a
 
 def test_auto_local_google_local_leaves_no_google_note_behind(monkeypatch, world):
     """先本地→Google（写了说明），之后同一进程里又换回本地：提示条撤了，说明也得清掉，
-    不然字幕卡片里一边「已回退 · 本地…」一边还写着字幕发给 Google。"""
+    不然字幕卡片里一边「备用引擎 · 本地…」一边还写着字幕发给 Google。"""
     p, calls, state = world
     seen = {}
 
@@ -367,7 +367,7 @@ def test_heal_starts_provisioning_once_when_ollama_is_down(world):
     run(scenario())
     assert kicked == [1]
     notices = [m for m in p.server.broadcasts if m.get("type") == "notice"]
-    assert notices and "正在自动启动" in notices[0]["text"]
+    assert [m["text"] for m in notices] == ["正在启动本地翻译…"]
 
 
 def test_heal_does_nothing_when_ollama_is_up_or_engine_is_cloud(world):

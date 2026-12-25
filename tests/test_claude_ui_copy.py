@@ -49,10 +49,13 @@ def test_the_phone_ring_hint_reads_word_for_word_in_both_languages():
 
 
 def test_the_claude_engine_note_says_comments_and_retranslation_go_to_anthropic():
-    zh, en = pair_after(source("app.js"), "claude:")
-    assert zh == "字幕文本、观众弹幕和重译的请求会发送给 Anthropic，按用量计费。"
-    assert en == ("Captions, viewer comments and retranslation requests are sent to Anthropic "
-                  "and billed by usage.")
+    zh, en = pair_after(source("app.js"), "claude: { main:")
+    assert zh == "字幕和弹幕将发送至 Anthropic，按用量计费"
+    assert en == "Captions and comments are sent to Anthropic, billed by usage"
+    # 重译也发、也计费：详情第一行
+    claude = source("app.js").split("claude: { main:")[1]
+    assert pair_after(claude, "detail: [") == (
+        "重译请求同样发送至 Anthropic 并计费。", "Retranslation requests are also sent to Anthropic and billed.")
 
 
 def test_the_retranslate_tooltip_does_not_claim_the_most_accurate_model():

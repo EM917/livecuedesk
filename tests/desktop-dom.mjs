@@ -20,10 +20,10 @@ export const CJK = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-
 // 它们的字虽然也由 live-ui.js 算，但写进页面的是 app.js，英文页漏了一句中文要能被查出来
 const MODULE_TEXT = {
   ids: new Set(["share-btn-text", "share-btn-count", "connect-hint-text", "switch-confirm",
-                "watch-mode", "watch-desc", "watch-state", "sc-summary", "engine-active",
+                "watch-mode", "watch-list-value", "watch-state", "sc-summary", "engine-active",
                 "alert-note", "lang-summary", "ui-lang-system", "recap-summary"]),
   classes: new Set(["alert-tier", "session-sep"]),
-  optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限（默认）」
+  optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限」
 };
 
 // ---- 假 DOM（与 translate-no.test.mjs 同一套接口，外加记下脚本写过哪些属性） ----------------------

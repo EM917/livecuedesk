@@ -29,7 +29,7 @@ const TEXT = {
   zh: {
     waiting: "等待字幕", connecting: "连接中", translating: "翻译中",
     failed: "翻译失败", refused: "未翻译（接口拒答）", notTranslation: "未翻译（结果不像译文）",
-    dropped: "翻译已跳过", callPill: "疑似号召举报或不买", noQuestionMark: "句子很短，没有问号",
+    dropped: "翻译已跳过", callPill: "疑似号召举报或不买", noQuestionMark: "短句，无问号",
     lagRe: /^3\d 秒前$/,
     endedTitle: "直播已结束", errorTitle: "监听已停止", endNote: "详情见主窗口", goMain: "回到主窗口",
   },
@@ -38,7 +38,7 @@ const TEXT = {
     failed: "Translation failed", refused: "Not translated (API refusal)",
     notTranslation: "Not translated (the result didn’t look like a translation)",
     dropped: "Translation skipped", callPill: "Possible call to report or not buy",
-    noQuestionMark: "Short, with no question mark", lagRe: /^3\d sec ago$/,
+    noQuestionMark: "Short, no question mark", lagRe: /^3\d sec ago$/,
     endedTitle: "Stream ended", errorTitle: "Monitoring stopped", endNote: "See the main window for details.",
     goMain: "Show Main Window",
   },
@@ -327,7 +327,7 @@ test("结束卡片露着时来的 idle 不收卡片（floatNextStatus）：那�
   assert.equal(F.floatEndView(s), null, "刚打开的页面：hello 里的 idle 不画卡片");
   F.floatReduce(s, { type: "status", state: "live" });
   F.floatReduce(s, { type: "status", state: "ended" });
-  F.floatReduce(s, { type: "status", state: "idle", detail: "正在下载本地翻译模型：40%…" });
+  F.floatReduce(s, { type: "status", state: "idle", detail: "正在下载翻译模型… 40%" });
   assert.equal(F.floatEndView(s).title, "直播已结束");
   F.floatReduce(s, { type: "hello", config: { status: { state: "idle", detail: "" } } });    // 断线重连回来
   assert.equal(F.floatEndView(s).title, "直播已结束");

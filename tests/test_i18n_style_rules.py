@@ -240,7 +240,7 @@ def test_title_case_catches_small_and_lower_case_mistakes():
     assert title_case_problems("Clear history") == ["history"]
     assert title_case_problems("Open Brands folder") == ["folder"]
     good = ["Clear History", "Switch to @user", "Jump to Latest", "Turn Back On for This Session",
-            "Clear Auto-Added", "Any (default)", "Audio (ffmpeg)", "Delete {n} Items ({size})",
+            "Mark All as Read", "Clear Auto-Added", "Any (default)", "Audio (ffmpeg)", "Delete {n} Items ({size})",
             "Update Now", "Start", "Clear?", "Modules"]
     for text in good:
         assert not title_case_problems(text), "{!r} -> {}".format(text, title_case_problems(text))

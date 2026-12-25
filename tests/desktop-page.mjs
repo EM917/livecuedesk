@@ -257,3 +257,15 @@ export function caption(id, original, extra = {}) {
   return Object.assign({ type: "caption", id, ts: T, original, translated: null, translate_state: "pending",
                          src_lang: "es", target_lang: "zh-CN", asr_ms: 1100, e2e_ms: 2300 }, extra);
 }
+
+/* 断线时改界面语言的那条状态横幅：[主行, 按钮的字, 详情]，三处入口（首页两段切换、字幕语言浮层、「界面语言」下拉）同一句 */
+export function langNotSavedBanner(page) {
+  const banner = page.el("status-banner");
+  if (banner.cls.includes("hidden")) return null;
+  const more = banner.querySelector(".banner-more"), all = banner.querySelector(".banner-line").textContent;
+  return [all.slice(0, all.length - more.textContent.length), more.textContent, banner.querySelector(".banner-rest").textContent];
+}
+export const LANG_NOT_SAVED = {
+  zh: ["程序未连接，更改未保存", "详情", "正在重新连接，稍后可重试。"],
+  en: ["App not connected. Change not saved.", "Details", "Reconnecting. Try again in a moment."],
+};

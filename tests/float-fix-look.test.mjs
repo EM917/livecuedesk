@@ -110,11 +110,11 @@ test("被标弹幕：说明是次要字色（红级也一样）、昵称 400 被
   assert.match(rule(topLevel, ".f-tick"), /width: 18px; height: 18px/, "上面的角还是 18px");
 });
 
-test("中文「模型意见：…」全角冒号后面没有空格（英文写法不动，英文那边由 guard.en.test.mjs 钉着）", () => {
+test("中文「模型：…」全角冒号后面没有空格（英文写法不动，英文那边由 guard.en.test.mjs 钉着）", () => {
   const G = require("../web/guard.js");
   for (const rv of ["agree", "question", "complaint", "friendly", "neutral", "unsure"]) {
     const t = G.guardReviewText(rv);
-    assert.match(t, /^模型意见：\S/, rv + "：全角冒号后面直接是字");
+    assert.match(t, /^模型：\S/, rv + "：全角冒号后面直接是字");
     assert.ok(!/：[\s\u00a0]/.test(t), rv + "：冒号后面没有空白");
   }
   const src = readFileSync(new URL("../web/guard.js", import.meta.url), "utf8");

@@ -98,7 +98,7 @@ PHONE_MEASURE = (".status-pill", "#conn-text")
 FLOAT_MEASURE = (".f-root", "#f-caption", "#f-comments")
 
 # 弹幕留意（Comment Review）的四个场景，英文页进 G10 的扫描，中文页（-zh）只为核对中文界面和出截图。
-# 弹幕留意卡片展开、直播中抽屉的「最近需要留意」页签、抽屉的「关注名单」页签、熔断后的胶囊与「本场重新启用」
+# 弹幕留意卡片展开、直播中抽屉的「最近」页签、抽屉的「关注名单」页签、熔断后的胶囊与「本场重新启用」
 GUARD_NAMES = ("home-guard", "live-guard", "live-guard-marked", "live-guard-tripped")
 GUARD_ZH = tuple(n + "-zh" for n in GUARD_NAMES)
 # 闪购浮层顶部那一排（开始、停止、继续、打开闪购助手；闪购助手 0.8.0 起，接口见 docs/flash-status-contract.md「控制」）的几种样子，

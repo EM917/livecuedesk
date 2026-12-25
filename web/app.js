@@ -105,6 +105,10 @@
   var engineSave = document.getElementById("engine-save");
   var engineActive = document.getElementById("engine-active");
   var engineNote = document.getElementById("engine-note");
+  var engineNoteLamp = document.getElementById("engine-note-lamp");
+  var engineNoteSr = document.getElementById("engine-note-sr");
+  var engineMore = document.getElementById("engine-more");
+  var engineDetail = document.getElementById("engine-detail");
   var liveTranslated = document.getElementById("live-translated");
   var liveOriginal = document.getElementById("live-original");
   var liveMeta = document.getElementById("live-meta");     // 大字幕下面一小行：翻译状态角标 + 「约 N 秒前」
@@ -176,16 +180,20 @@
   var guardWeak = document.getElementById("guard-weak");
   var guardMarkedHeading = document.getElementById("guard-marked-heading");
   var guardMarkedList = document.getElementById("guard-marked-list");
+  var guardAutoRow = document.getElementById("guard-auto-row");
+  var guardAutoN = document.getElementById("guard-auto-n");
   var guardClearAuto = document.getElementById("guard-clear-auto");
   var guardDirBtn = document.getElementById("guard-dir-btn");
   var guardRulesEl = document.getElementById("guard-rules");
+  var guardRulesLamp = document.getElementById("guard-rules-lamp");
+  var guardRulesSr = document.getElementById("guard-rules-sr");
   var backendState = "idle";   // 后端 TikTokLive 抓取协程的状态：idle/connecting/connected/disconnected/error/unavailable
   var backendDetail = "";      // backendState 为 error/unavailable 时的说明文字
   var streamActive = false;    // 直播中/连接中：这时面板即使空着也要显示
   // 违禁词警示：默认关闭（负责人明确要求，见 CLAUDE.md），实际值以后端 hello/
   // alert_mode 广播为准；本地只在用户没点过开关、也还没收到后端值之前用这个默认。
   var alertsEnabled = false;
-  var watchlistCount = 0;   // 最近一次 renderWatchlist 报的词表条数，watchSummary（settings-rows.js）据此算 desc
+  var watchlistCount = 0;   // 最近一次 renderWatchlist 报的词表条数，watchSummary（settings-rows.js）据此算摘要
   // Object.create(null)：commentById 的键直接取自服务端转发的弹幕 id（最终来自
   // TikTok 页面上任意脚本可控的 viewer_comments.items[].id），普通字面量 {} 遇到
   // "__proto__" 这个键时会触发 Object.prototype 的存取器而不是新增普通键，
@@ -211,7 +219,9 @@
   var shareLiveNote = document.getElementById("share-live-note");
   var incidentBar = document.getElementById("incident-bar");
   var watchState = document.getElementById("watch-state");
-  var watchDesc = document.getElementById("watch-desc");
+  var watchListLamp = document.getElementById("watch-list-lamp");
+  var watchListSr = document.getElementById("watch-list-sr");
+  var watchListValue = document.getElementById("watch-list-value");
   var alertsToggle = document.getElementById("alerts-toggle");
   var alertModeTag = document.getElementById("alert-mode-tag");
   var activeBrandTag = document.getElementById("active-brand-tag");
@@ -719,8 +729,7 @@
   }
   function openBrandsDir() { send({ type: "open_brands_dir" }); }
   if (brandsDirBtn) brandsDirBtn.addEventListener("click", openBrandsDir);
-  // 空态里那句话末尾的「打开 brands 文件夹」文字按钮：同一个消息，跟旁边的
-  // 文件夹图标按钮是两个入口、一个动作（pm.md #6）
+  // 「品牌词表 未配置」那一行的「添加」：同一个消息，跟旁边的文件夹图标按钮是两个入口、一个动作（pm.md #6）
   var brandHintOpenBtn = document.getElementById("brand-hint-open");
   if (brandHintOpenBtn) brandHintOpenBtn.addEventListener("click", openBrandsDir);
   // savedRoom 的回填放在这里（brandState 已声明）：同步记一下主播名，
@@ -785,7 +794,7 @@
   });
 
   // ---- 「字幕译成」下面的就地提示（2026-10-29，live-ui.js captionsLangHint） ----
-  // 正文是下拉 tooltip 的同一句，外加一颗按钮，字是那种界面语言的自称（settings-rows.js langName）。
+  // 正文只说界面语言没变，外加一颗按钮，字是那种界面语言的自称（settings-rows.js langName）。
   // 每页只弹一次；TARGET_HINT_MS 后自己收起，不一直盖着字幕区顶上。指针移进来、或焦点进到里面，就不再按时收起
   // （要点按钮的人不会被它躲开），点外面、Esc 照旧收（顶栏浮层那张登记表，见下面 registerPopover）。
   // 界面语言这一行不存在时（闸关着、又没有 --ui-lang 一次性覆盖）不弹：那句话指向的地方不存在。
@@ -813,8 +822,7 @@
     if (targetHintShown || !lang || !langAvailable) return;
     targetHintShown = true;
     targetHintLang = lang;
-    targetHintText.textContent = L("字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改",
-      "Captions are translated into this language. To change the app language, go to Records and System > App Language.");
+    targetHintText.textContent = L("界面语言未更改", "App language not changed");
     // 按钮的名字就是语言自称本身（同首页的两段切换 #lang-quick），读屏照按钮的 lang 用那种语言的声音念；
     // 不另写 aria-label——它也会跟着 lang 被念成另一种语言的声音，英文页上还会多一处中文。提示那句话
     // 由 index.html 上的 aria-describedby 接上
@@ -829,6 +837,12 @@
     targetHint.addEventListener("pointerenter", stopTargetHintTimer);
     targetHint.addEventListener("focusin", stopTargetHintTimer);
   }
+  // 断线时改界面语言：没改成。三处入口（字幕语言浮层、首页两段切换、「界面语言」下拉）同一句
+  function langNotSaved() {
+    setStatus({ state: "offline",
+                detail: L("程序未连接，更改未保存\n正在重新连接，稍后可重试。",
+                          "App not connected. Change not saved.\nReconnecting. Try again in a moment.") });
+  }
   if (targetHintSwitch) {
     // 和「记录与系统」里「界面语言」那一行的下拉发同一条 set_ui_lang：服务端存设置、广播新语言，本页见到不一样就重载（reloadForLang）
     targetHintSwitch.addEventListener("click", function () {
@@ -836,9 +850,7 @@
       var value = targetHintLang;
       closeTargetHint();
       if (send({ type: "set_ui_lang", value: value })) return;
-      setStatus({ state: "offline",
-                  detail: L("与本地服务断开，正在重连——稍候再试。",
-                            "Lost connection to the local service. Reconnecting… Try again in a moment.") });
+      langNotSaved();
     });
   }
 
@@ -868,7 +880,7 @@
     paintCaptionsTile();
   }
 
-  // 首页「字幕」卡片上的「字幕译成{语言}」（设计 T7）：语言名就是下拉里选中那一项的字（各语言的自称，是数据，标 translate="no"）
+  // 首页「字幕」卡片上的「译成 {语言}」（设计 T7）：语言名就是下拉里选中那一项的字（各语言的自称，是数据，标 translate="no"）
   function paintCaptionsTile() {
     if (!captionsTileLang || !targetSel) return;
     var opt = targetSel.options ? targetSel.options[targetSel.selectedIndex] : null;
@@ -876,7 +888,7 @@
     if (!name) name = targetSel.value || "";
     captionsTileLang.textContent = "";
     if (!name) return;
-    var parts = L("字幕译成{lang}", "Captions in {lang}").split("{lang}");
+    var parts = L("译成 {lang}", "Captions in {lang}").split("{lang}");
     if (parts[0]) captionsTileLang.appendChild(document.createTextNode(parts[0]));
     captionsTileLang.appendChild(nameSpan(name));
     if (parts[1]) captionsTileLang.appendChild(document.createTextNode(parts[1]));
@@ -1333,7 +1345,7 @@
   // ---- 页脚版本号旁的一句话（专家审查 U2；用户 10-22 选「先做小改动」） ----
   // 以前每条都是 showVersionNote(text, 6000)：后一条直接顶掉前一条，6 秒就没，11px 的 --label-3 淡灰，
   // 页脚又固定一行高，DeepL 改发 Google 那句约 100 字，1000 宽时折出的第二行落在窗口外。现在分两种来路：
-  //   * 页面对一次点击的回应（showVersionNote：「检查更新中…」「未连接到本地服务」「这条弹幕已经不在列表里」
+  //   * 页面对一次点击的回应（showVersionNote：「检查更新中…」「未连接到本地服务」「弹幕已不在列表中」
   //     这类）：点了就要马上看到，照旧立刻显示，停多久由调用方给。顶掉的若是一条服务端提示，那条放回队首，
   //     之后完整再显示一遍，不丢；
   //   * 服务端发来的提示（queueNotice：notice 消息，以及找不到那条字幕 / 弹幕时退回页脚的重译说明）：排队，
@@ -3178,35 +3190,29 @@
     paintCommentHead();
   }
 
-  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「评论流已连接 · 只用规则」），收起写「评论流状态 · 新 N 条」
+  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「评论流已连接 · 仅规则」），收起写「评论流状态 · 新 N 条」
   // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
-  // 留意方式的几个词是 guard.js guardSummary 已有的（只用规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
-  // 的整句，放不下省略号，完整的在 title 里
+  // 留意方式写 guard.js guardStateHead 的短句（仅规则、规则 + Claude、复核已暂停……），放不下省略号；title 里是同一句加原因
   var commentHeadState = document.getElementById("comment-head-state");
   var commentLamp = document.getElementById("comment-lamp");
   var commentHeadWord = L("未连接", "Not connected");
   var commentHeadTone = "";
   var commentHeadWarnText = false;
   var commentsNewWhileCollapsed = 0;     // 弹幕格收着期间新来了几条（renderComment 数，展开、清空、重连时清零）
-  function guardHeadText(st) {
-    if (!st || !st.status) return "";
-    if (st.status === "rules") return L("只用规则", "Rules only");
-    if (st.status === "claude") return L("规则 + Claude", "Rules + Claude");
-    var cap = guardCapsule(st);
-    return cap ? cap.text : "";
-  }
   function paintCommentHead() {
     if (!commentHeadState) return;
     var collapsed = commentPanel.classList.contains("collapsed");
     // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；评论流出错（tone=fail）时仍以出错为准
     var review = guardRedUnseen > 0 && commentHeadTone !== "fail";
-    var mode = guardState && streamActive ? guardHeadText(guardState) : "";
+    // 没连上时只写「未连接」
+    var mode = guardState && guardState.status && streamActive && !review && !collapsed && commentHeadTone === "on"
+      ? guardStateHead(guardState) : "";
     var n = commentsNewWhileCollapsed;
     var text = review ? LN(guardRedUnseen, guardRedUnseen + " 件需要留意", "1 to review", guardRedUnseen + " to review")
       : collapsed ? (n ? L(commentHeadWord + " · 新 " + n + " 条", commentHeadWord + " · " + n + " new") : commentHeadWord)
-      : (mode && commentHeadTone === "on" ? commentHeadWord + " · " + mode : commentHeadWord);   // 没连上时只写「未连接」
+      : (mode ? commentHeadWord + " · " + mode : commentHeadWord);
     if (commentHeadState.textContent !== text) commentHeadState.textContent = text;
-    commentHeadState.title = text;
+    commentHeadState.title = [text].concat(mode ? guardStateDetail(guardState) : []).join("\n");
     commentHeadState.classList.toggle("is-warn", review || commentHeadWarnText);
     if (commentLamp) commentLamp.className = "lamp" + (review ? " warn" : commentHeadTone ? " " + commentHeadTone : "");
     // 「弹幕 / 留意」里「留意」带数字：同一个数（没看过的红级留意）
@@ -3599,7 +3605,7 @@
   // 一张默认收起的卡片；直播中首页整块隐藏，所以直播中要用的（看名单、移出、重新启用）都在抽屉里。
   // 手机同看页上没有这些（用户决定 8）：后端不发，手机页也不加载 guard.js。
   var GUARD_SEEN_KEY = "guardSeenTs";
-  var REENABLE_WAIT_NOTE = L("识别稳定追上 60 秒后可用", "Available after speech recognition has kept up for 60 sec");
+  var REENABLE_WAIT_NOTE = L("识别跟上直播满 60 秒后可用", "Available after speech recognition has kept up for 60 sec");
   var GUARD_BAR_GAP_MS = 1000;                 // 顶部条每秒最多重画 1 次：冲场时只是数字在变
   var guardState = null;                       // config.guard_state；老后端没有，整个功能就不出现
   var guardEvents = Object.create(null);       // 事件 id -> 事件（config.guard_events + guard_event）
@@ -3621,7 +3627,7 @@
       onMark: function (who, on) { send(guardMarkMessage(who, on)); },
       onUnmark: function (key) { send({ type: "guard_mark", key: key, on: false }); },
       onLocate: guardLocate, onDismiss: guardDismiss, translationOf: guardTranslationOf,
-      redoOf: commentRedoView, onRedo: sendCommentRedo
+      redoOf: commentRedoView, onRedo: sendCommentRedo, details: details
     };
   }
 
@@ -3757,7 +3763,7 @@
     if (show) {
       guardBarText.textContent = sum.text;
       boldTitle(guardBarText);
-      guardBarMain.title = sum.text;
+      guardBarMain.title = sum.full;             // 条上只写最重的一类和件数，其余计数、类别、时间在悬停里
       guardBar.classList.toggle("has-red", sum.red > 0);
     }
     // 状态行：留意那一条一律是「要留意」（黄），总灯不因它变红（设计第 14 条；以前有红级的是 fail）。
@@ -3787,10 +3793,10 @@
     if (guardReenableCap && !show) guardReenableCap.classList.add("hidden");
     syncCmtSubline();
     if (!show || !guardStateBtn) return;
-    guardStateTextEl.textContent = cap.label;     // 常态只画「弹幕留意」，完整一句在 title 里
+    guardStateTextEl.textContent = cap.label;     // 常态只画「弹幕留意」，短句在 title 里
     guardStateBtn.className = "guard-state " + cap.tone;
     guardStateBtn.title = cap.unreviewed ? cap.title + "\n" + cap.unreviewed : cap.title;
-    // 读屏读到的名字以看得见的字开头，再接完整一句（键盘用户看不到 title）
+    // 读屏读到的名字以看得见的字开头，再接短句（键盘用户看不到 title）
     if (cap.text && cap.text !== cap.label) guardStateBtn.setAttribute("aria-label", cap.text);
     else guardStateBtn.removeAttribute("aria-label");
     guardStateBtn.setAttribute("aria-expanded", guardDrawerOpen ? "true" : "false");
@@ -3857,6 +3863,7 @@
     guardDrawerDirty = false;
     var cap = guardCapsule(guardState);
     guardDrawerState.textContent = cap ? cap.text : "";
+    guardDrawerState.title = cap ? [cap.text].concat(guardStateDetail(guardState)).join("\n") : "";
     if (cap && cap.unreviewed) {
       var extra = document.createElement("span");
       extra.className = "gds-extra";
@@ -3885,6 +3892,27 @@
     if (focusAt) guardRestoreFocus(focusAt);
   }
 
+  // 展开区「模型复核」那一行（guard.js guardStateRow 说画不画、写什么）。字没变就不重画：选着的字、键盘焦点不被打断
+  var guardStatusDrawn = "";
+  function drawGuardStatus(st) {
+    var row = guardStateRow(st), drawn = JSON.stringify(row);
+    if (drawn === guardStatusDrawn) return;
+    guardStatusDrawn = drawn;
+    guardStatusEl.classList.toggle("hidden", !row);
+    details.keepFocus(function () {
+      guardStatusEl.textContent = "";
+      if (!row) return;
+      var body = null, more = null;
+      if (row.detail.length) {
+        body = document.createElement("div");
+        body.textContent = row.detail.join("\n");
+        more = details.attach({ key: "set:guard-status", name: row.name, word: L("详情", "Details"), body: body, sig: st.status });
+      }
+      guardStatusEl.appendChild(statusLine(document, { tone: row.tone, name: row.name, sr: SC_LEVEL_SR_TEXT[row.tone],
+                                                      value: row.value, more: more, body: body }));
+    });
+  }
+
   function syncGuardSettings() {
     if (!guardCard) return;
     var st = guardState;
@@ -3893,19 +3921,23 @@
     if (wasShown !== !!st) syncTiles();                // 卡片多了、少了一张：重排第几张（正开着它时悄悄收起）
     if (!st) return;
     var nMarked = Object.keys(guardMarked).length;
-    // 卡片上：开关的「开启 / 关闭」、下面「只用规则 · 关注 N 人」（设计 T9）
-    paintTile(guardHead, guardTileLamp, guardTileState, st.enabled ? "on" : "", st.enabled ? L("开启", "On") : L("关闭", "Off"));
+    // 卡片上：开关的「已开启 / 已关闭」、下面「仅规则 · 关注 N 人」（设计 T9）
+    paintTile(guardHead, guardTileLamp, guardTileState, st.enabled ? "on" : "", st.enabled ? L("已开启", "On") : L("已关闭", "Off"));
     guardSummaryEl.textContent = guardTileDetail(st, nMarked);
     guardToggle.checked = !!st.enabled;
     guardToggle.disabled = st.status === "env_off" || commandsLocked();     // 应急开关关着：设置里改不动
     guardBackendSel.value = st.backend === "claude" ? "claude" : "none";
     guardWeak.checked = !!st.weak;
-    var statusText = guardStateText(st), unrev = guardUnreviewedText(st);
-    guardStatusEl.textContent = unrev ? statusText + " " + unrev : statusText;
+    drawGuardStatus(st);
     syncGuardKeyRow();
     guardFillHeading(document, guardMarkedHeading, st.streamer || "");
     guardRenderMarked(document, guardMarkedList, guardMarked, guardCtx());
-    guardClearAuto.classList.toggle("hidden", !Object.keys(guardMarked).some(function (k) { return guardMarked[k].by === "auto"; }));
+    var nAuto = Object.keys(guardMarked).filter(function (k) { return guardMarked[k].by === "auto"; }).length;
+    guardAutoRow.classList.toggle("hidden", !nAuto);
+    guardAutoN.textContent = LN(nAuto, nAuto + " 人", "1 viewer", nAuto + " viewers");
+    var rulesTone = guardRulesTone(st);
+    guardRulesLamp.className = "lamp" + (rulesTone ? " " + rulesTone : "");
+    guardRulesSr.textContent = SC_LEVEL_SR_TEXT[rulesTone] || "";
     guardRulesEl.textContent = guardRulesText(st);
   }
 
@@ -3913,7 +3945,7 @@
   function syncGuardKeyRow() {
     var claude = guardBackendSel.value === "claude";
     guardKeyRow.classList.toggle("hidden", !(claude && !(engineKeys && engineKeys.ANTHROPIC_API_KEY)));
-    // 「需要复核的弹幕会发给 Anthropic」：复核根本发不出去的状态不说——prompt_missing（读不到提示词）；
+    // 「部分弹幕将发送至 Anthropic」（连同它的详情）：复核根本发不出去的状态不说——prompt_missing（读不到提示词）；
     // no_review 是老版本后端发的（现在的后端没有密钥时发 no_key，那时这句话照说：填了密钥就会发）
     var nothingSent = guardState && (guardState.status === "no_review" || guardState.status === "prompt_missing");
     guardPrivacy.classList.toggle("hidden", !claude || !!nothingSent);
@@ -3938,7 +3970,7 @@
     var cid = ev && ev.sample ? ev.sample.cid : null;
     var item = cid ? commentById[cid] : null;
     if (!item) {      // 弹幕列表只留最近 100 条：这一条已经滚出去了
-      showVersionNote(L("这条弹幕已经不在列表里", "That comment is no longer in the list"), 4000);
+      showVersionNote(L("弹幕已不在列表中", "Comment no longer in the list"), 4000);
       return;
     }
     if (commentPanel.classList.contains("collapsed")) setCommentsOpen(true);   // 面板收起着就先展开
@@ -5590,11 +5622,10 @@
   function setAlertsEnabled(on) {
     alertsEnabled = !!on;
     if (alertsToggle) alertsToggle.checked = alertsEnabled;
-    // 统一叫「报警」：这一行摘要「开启/关闭 · 词表 N 条」，跟卡片名称
+    // 统一叫「报警」：这一行摘要「已开启/已关闭 · N 个词条」，跟卡片名称
     // 「违禁词报警」、顶栏标签「报警开」用同一个词，不再是「警示」（pm.md #7）
     var sum = watchSummary(alertsEnabled, watchlistCount);
     if (watchMode) watchMode.textContent = sum.mode;
-    if (watchDesc) watchDesc.textContent = sum.desc;
     // 首页「违禁词报警」卡片的灯：开着绿、关着空心（字是上面的 #watch-mode）
     paintTile(watchHead, watchTileLamp, null, alertsEnabled ? "on" : "", null);
     updateAlertModeTag();
@@ -5926,9 +5957,7 @@
     }
   }
 
-  // 词表状态、开关状态搭配出来的说明句由 watchSummary（settings-rows.js）统一算，
-  // count<=0 时的「未配置」文案跟开关状态无关——没有词就永远不会命中，这句话
-  // 本身已经说清楚了，watchSummary 内部已经处理了这条分支，这里不用再分两路写。
+  // 词表条数由 watchSummary（settings-rows.js）统一算成字，跟开关状态无关——没有词就永远不会命中
   function renderWatchlist(msg) {
     if (!watchState) return;
     watchlistCount = msg.count || 0;
@@ -5937,7 +5966,11 @@
     // 发现），继续写这两个类只是死代码（engineer.md #7）
     var sum = watchSummary(alertsEnabled, watchlistCount);
     watchState.textContent = sum.state;
-    if (watchDesc) watchDesc.textContent = sum.desc;
+    // 展开区「违禁词表」那一行：一条能用的都没有就是红点，写明不会报警
+    var tone = sum.configured ? "on" : "fail";
+    if (watchListValue) watchListValue.textContent = sum.list;
+    if (watchListLamp) watchListLamp.className = "lamp " + tone;
+    if (watchListSr) watchListSr.textContent = SC_LEVEL_SR_TEXT[tone] || "";
     paintAlertHead();         // 违禁词报警那一格的「开启 · 词表 N 条」
   }
 
@@ -6499,28 +6532,49 @@
   // 用户不重填就沿用旧的（页面永远拿不到完整密钥）。
   var KEY_ENV = { deepl: "DEEPL_API_KEY", claude: "ANTHROPIC_API_KEY",
                   openai: "OPENAI_API_KEY" };
-  // auto 那一句与 index.html #engine-note 的初值是同一句（首帧不闪另一种语言）
+  // 引擎下面那一行：main 是主行，detail 是点开才看得到的详情（没有就没有箭头）。发给谁、怎么计费必须在 main 里。
+  // auto 的 main 与 index.html #engine-note 的初值是同一句（首帧不闪另一种语言）
+  var KEEP_KEY = L("密钥框留空时，继续使用已保存的密钥。", "Leave the key field blank to keep the saved key.");
+  var WORKSPACE_WHERE = L("可在 Claude Console 的 Workspaces 页面查看。",
+                          "It’s listed on the Workspaces page in the Claude Console.");
   var NOTES = {
-    auto: L("本地模型能用时，用本地模型翻译；用不了时（没装、没在运行，或模型还没下载好），字幕文本会发送给 Google。",
-            "Uses a local model when one is available. When it is not (not installed, not running, or not downloaded yet), caption text is sent to Google."),
-    hymt2: L("本地模型，免费，翻译在本机完成。多数机器用这一档就够。",
-             "Local model, free. Translation runs on this computer. Good enough for most computers."),
-    "hymt2-7b": L("本地模型，术语更准，但会和语音识别抢内存，可能拖慢报警。",
-                  "Local model with more accurate terms. It shares memory with speech recognition " +
-                  "and can slow alerts."),
-    deepl: L("字幕文本会发送给 DeepL。免费额度以此处显示的用量为准；额度周期与续用方式取决于你的 DeepL 账户方案。",
-             "Captions are sent to DeepL. Free quota usage is shown here. Your DeepL plan sets the quota " +
-             "period and renewal."),
+    auto: { main: L("本地模型不可用时，字幕将发送至 Google", "Without a local model, captions are sent to Google"),
+            detail: [L("优先使用本地模型翻译。", "A local model is used first."),
+                     L("本地模型未安装、未运行或未下载完成时，改用 Google 免费接口。",
+                       "Google (free) is used when the local model isn’t installed, running, or downloaded.")] },
+    hymt2: { main: L("在本机翻译", "Translates on this computer"), detail: [] },
+    "hymt2-7b": { main: L("在本机翻译，报警可能延后", "Translates on this computer, may delay alerts"),
+                  detail: [L("术语翻译更准确。", "Terms are translated more accurately."),
+                           L("与语音识别共用内存，内存占用高于 1.8B。",
+                             "It shares memory with speech recognition and uses more than 1.8B.")] },
+    // 有用量数据时，syncEngineRow 在详情最前面再加一行（engineUsageNote）
+    deepl: { main: L("字幕将发送至 DeepL", "Captions are sent to DeepL"),
+             detail: [L("额度和计费由 DeepL 账户方案决定。", "Your DeepL plan sets the quota and billing."), KEEP_KEY] },
     // 观众弹幕和重译也走 Claude（2026-10-13）：数据去哪了不能含糊
-    claude: L("字幕文本、观众弹幕和重译的请求会发送给 Anthropic，按用量计费。",
-              "Captions, viewer comments and retranslation requests are sent to Anthropic and billed by usage."),
-    openai: L("字幕文本会发送给该接口的提供方，按用量计费。",
-              "Captions are sent to this API’s provider and billed by usage."),
+    claude: { main: L("字幕和弹幕将发送至 Anthropic，按用量计费",
+                      "Captions and comments are sent to Anthropic, billed by usage"),
+              detail: [L("重译请求同样发送至 Anthropic 并计费。",
+                         "Retranslation requests are also sent to Anthropic and billed."),
+                       KEEP_KEY,
+                       L("密钥未绑定工作区时，需填写工作区 ID。可在 Claude Console 的 Workspaces 页面查看，以 wrkspc_ 开头。",
+                         "A key that isn’t scoped to a workspace needs a workspace ID. It starts with wrkspc_ and is " +
+                         "listed on the Workspaces page in the Claude Console.")] },
+    openai: { main: L("字幕将发送至接口提供方，按用量计费", "Captions are sent to the API provider, billed by usage"),
+              detail: [KEEP_KEY] },
     // 不写 rate limit 一类的词（CLAUDE.md 第八条的禁用词对全仓英文都查）
-    google: L("字幕文本会发送给 Google，且会按 IP 限流。",
-              "Captions are sent to Google. Google caps how many requests one IP address can make."),
-    none: L("只显示识别原文，不翻译。", "Shows the original text without translating.")
+    google: { main: L("字幕将发送至 Google", "Captions are sent to Google"),
+              detail: [L("Google 按 IP 限制请求次数。达到上限时，字幕显示原文。",
+                         "Google caps how many requests one IP address can make. At the cap, captions show the " +
+                         "original text.")] },
+    none: { main: L("仅显示原文", "Original text only"), detail: [] }
   };
+  if (engineMore && engineDetail) details.attach({ key: "set:engine", btn: engineMore, body: engineDetail });
+  // 设置里详情的字固定、写在 index.html 里的几对：品牌词表、弹幕留意、发给 Anthropic 的内容、违禁词表
+  [["set:brand", "brand-hint"], ["set:guard", "guard"], ["set:guard-privacy", "guard-privacy"], ["set:watch", "watch-list"]].forEach(function (pair) {
+    var btn = document.getElementById(pair[1] + "-more"), body = document.getElementById(pair[1] + "-detail");
+    if (btn && body) details.attach({ key: pair[0], btn: btn, body: body });
+  });
+  var engineUsageNote = "";   // DeepL 用量那一行（engineSummary 的 usageNote），没有是空串
   var engineKeys = {};
   var engineWorkspaceId = "";   // 在用的 Claude 工作区 ID（不是密钥，服务端照原样给；没填是空串）
   // 工作区 ID 的样子（app/translator.py WORKSPACE_ID_RE）：不像就不发，免得刚粘贴的密钥跟着白填
@@ -6540,26 +6594,25 @@
     // openai 一边叫「OpenAI 兼容接口」一边叫「OpenAI」，见 pm.md #7）。摘要文案
     // 本身由 engineSummary（settings-rows.js）算，这里只管把它塞进 DOM
     var engSum = engineSummary(info);
-    // 首页「字幕」卡片：灯和状态字「开启」，启动时被回退是黄「已回退」（设计 T10，以前是行头摘要前面的橙色三角加「已回退 · …」）；
-    // 下面一行是在用的引擎名（#engine-active，不带「已回退 · 」，整句在它的 title 里）
-    // 等模型（选了本地引擎、还没下好、先用着别的）不算回退：卡片照旧绿灯「开启」，不变黄（说明在展开区里）
+    // 首页「字幕」卡片：灯和状态字「已开启」，启动时被回退是黄「备用引擎」（设计 T10）；
+    // 下面一行是在用的引擎名（#engine-active，不带「备用引擎 · 」，整句在它的 title 里）
+    // 等模型（选了本地引擎、还没下好、先用着别的）不算回退：卡片照旧绿灯「已开启」，不变黄（说明在展开区里）
     var fellBack = engSum.hasNote && !engSum.waiting;
     paintTile(engineHead, engineTileLamp, engineTileState, fellBack ? "warn" : "on",
-              fellBack ? L("已回退", "Fallback") : L("开启", "On"));
-    // 等模型：第三行写带前缀的整句（次要字色、可折两行），灯和状态字仍是绿的「开启」；回退照旧只写引擎名（黄灯说回退）
+              fellBack ? L("备用引擎", "Fallback") : L("已开启", "On"));
+    // 等模型：第三行写带前缀的整句（次要字色、可折两行），灯和状态字仍是绿的「已开启」；回退照旧只写引擎名（黄灯说回退）
     engineActive.textContent = engSum.waiting ? engSum.text : engSum.label;
     engineActive.title = engSum.text;
-    syncEngineRow();
-    // 启动时引擎被回退的提示（如「上次选的翻译引擎 DeepL 还没有密钥，本次先用
-    // 自动」，来自 app/translator.py restore_engine），压过常规注记——
-    // 用户上次的选择被改掉了，必须看得见
-    // 等模型（程序自己在下，下好自己换）不要人动手：普通说明，次要字色、不带三角、不带 warn；回退（缺密钥等）才是黄的警告
-    if (engSum.hasNote && engSum.waiting) {
-      engineNote.textContent = info.note;
-      engineNote.classList.remove("warn");
-    } else if (engSum.hasNote) {
-      setIconText(engineNote, "warn", info.note);
-      engineNote.classList.add("warn");
+    engineUsageNote = engSum.usageNote;
+    // 引擎被回退、在等模型的提示（如「DeepL 未配置密钥，字幕可能发送至 Google」，来自 app/translator.py
+    // restore_engine），压过常规说明——用户上次的选择被改掉了，必须看得见。第一行是主行，换行以后是详情
+    // 等模型（程序自己在下，下好自己换）不要人动手：不带圆点，只有这期间完全没有翻译时才是黄点；回退（缺密钥等）是黄点
+    if (engSum.hasNote) {
+      syncEngineFields();
+      drawEngineNote(mainLine(String(info.note)), foldLines(info.note).slice(1),
+                     fellBack || !info.active ? "warn" : "", "note:" + engSum.sig);
+    } else {
+      syncEngineRow();
     }
     // 「上次的选择被改掉了」不能藏在折叠里：卡片标黄（上面），提示内容变了就自动选中字幕卡片
     // （一次开一张：别的卡片开着就换成它。这是首页唯一会自己开的卡片）
@@ -6573,25 +6626,36 @@
     syncGuardSettings();      // 弹幕留意选了 Claude 时要不要显示密钥框，看的是同一个 Claude 密钥
   }
 
+  // 引擎下面那一行：圆点（tone 空着就不画）、主行、行尾的详情。sig 变了（换了引擎、换了一条提示）详情收起
+  function drawEngineNote(main, detail, tone, sig) {
+    engineNote.textContent = main;
+    if (engineNoteLamp) engineNoteLamp.className = "lamp " + (tone || "hidden");
+    if (engineNoteSr) engineNoteSr.textContent = SC_LEVEL_SR_TEXT[tone] || "";
+    details.fill("set:engine", detail, sig);
+  }
+
   function syncEngineRow() {
+    syncEngineFields();
+    var engine = engineSelect.value;
+    var note = NOTES[engine] || { main: "", detail: [] };
+    var lines = engine === "deepl" && engineUsageNote ? [engineUsageNote].concat(note.detail) : note.detail;
+    drawEngineNote(note.main, lines, "", engine);
+  }
+
+  function syncEngineFields() {
     var env = KEY_ENV[engineSelect.value];
     engineKey.classList.toggle("hidden", !env);
     if (env) {
       var have = engineKeys[env];
       engineKey.value = "";
       // have 是打过码的尾四位（app/translator.py mask_key：「…abcd」）
-      engineKey.placeholder = have ? L("已填 " + have + "（留空则沿用）", "Saved key " + have + " (leave blank to keep)")
-                                   : L("粘贴 API 密钥", "Paste API key");
+      engineKey.placeholder = have ? L("已保存 " + have, "Saved " + have)
+                                   : L("API 密钥", "API key");
     }
     // 工作区 ID 只有 Claude 要（不绑工作区的密钥）：选别的引擎时收起，框里回到在用的那个
     var claude = engineSelect.value === "claude";
     if (engineWorkspaceRow) engineWorkspaceRow.classList.toggle("hidden", !claude);
     if (engineWorkspace) engineWorkspace.value = engineWorkspaceId;
-    // 字幕会发到外部服务的几档：前面加三角图标（以前是 ⚠️ 前缀），颜色仍由 .warn 给
-    var sendsOut = engineSelect.value in KEY_ENV || engineSelect.value === "google";
-    if (sendsOut) setIconText(engineNote, "warn", NOTES[engineSelect.value] || "");
-    else engineNote.textContent = NOTES[engineSelect.value] || "";
-    engineNote.classList.toggle("warn", sendsOut);
   }
 
   if (engineSelect) {
@@ -6601,16 +6665,14 @@
       var workspace = claude && engineWorkspace ? engineWorkspace.value.trim() : null;
       if (workspace && !WORKSPACE_ID_RE.test(workspace)) {
         // 和服务端那句同一句（app/pipeline.py set_engine）：服务端也会拦，这里先拦是为了不清掉密钥框
-        setIconText(engineNote, "warn", L("工作区 ID 是 wrkspc_ 开头的一串字母和数字（Claude Console 的 Workspaces 页面上有），" +
-                                          "这次没有保存，请检查后再点「保存」",
-                                          "A workspace ID starts with wrkspc_ followed by letters and numbers. It’s listed on " +
-                                          "the Workspaces page in the Claude Console. Nothing was saved. Check it and click " +
-                                          "Save again."));
-        engineNote.classList.add("warn");
+        drawEngineNote(L("未保存，工作区 ID 格式不正确", "Not saved. Workspace ID format is incorrect."),
+                       [L("工作区 ID 以 wrkspc_ 开头，后接字母和数字。",
+                          "A workspace ID starts with wrkspc_, followed by letters and numbers."), WORKSPACE_WHERE],
+                       "fail", "workspace");
         return;
       }
       engineSave.disabled = true;
-      engineSave.textContent = L("切换中…", "Switching…");
+      engineSave.textContent = L("保存中", "Saving…");
       var msg = { type: "set_engine", engine: engineSelect.value,
                   api_key: engineKey.value || null };
       if (claude) msg.workspace_id = workspace;
@@ -7007,9 +7069,7 @@
       var value = langQuickSend(langQuickNow, code);
       if (!value) return;
       if (send({ type: "set_ui_lang", value: value })) return;
-      setStatus({ state: "offline",
-                  detail: L("与本地服务断开，正在重连——稍候再试。",
-                            "Lost connection to the local service. Reconnecting… Try again in a moment.") });
+      langNotSaved();
     });
   });
 
@@ -7071,9 +7131,7 @@
     uiLangSelect.addEventListener("change", function () {
       if (send({ type: "set_ui_lang", value: uiLangSelect.value })) return;
       if (langSetting) uiLangSelect.value = langSetting;
-      setStatus({ state: "offline",
-                  detail: L("与本地服务断开，正在重连——稍候再试。",
-                            "Lost connection to the local service. Reconnecting… Try again in a moment.") });
+      langNotSaved();
     });
   }
 

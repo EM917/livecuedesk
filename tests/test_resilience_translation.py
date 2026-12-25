@@ -383,7 +383,7 @@ def test_picking_a_missing_local_model_mid_live_keeps_the_current_engine(
     notices = p.server.of("notice")
     assert len(notices) == 1
     text = plain(notices[0]["text"])
-    assert "Hy-MT2 7B" in text and "本地 Hy-MT2 1.8B" in text and "停止后自动下载" in text
+    assert "Hy-MT2 7B" in text and "本地 Hy-MT2 1.8B" in text and "点「停止」后自动下载" in text
     assert p.args.translator_note == text
     assert [r["state"] for r in rows(p.audit, "model_pull")] == ["deferred"]
 
@@ -417,7 +417,7 @@ def test_picking_a_missing_local_model_while_idle_downloads_then_switches(
     p = run(scenario())
     assert state["pulls"] == [HYMT2_LARGE]
     assert p.translator is new and old.closed and p._engine_pending is None
-    assert any("本地翻译已就绪" in m["detail"] for m in p.server.of("status"))
+    assert any(m["detail"] == "本地翻译可用" for m in p.server.of("status"))
 
 
 def test_ollama_errors_in_a_row_are_reported_once_until_a_success(monkeypatch, tmp_path):
@@ -826,7 +826,7 @@ def test_no_model_download_while_live_and_it_runs_after_the_session(ollama, tmp_
     deferred = [m["text"] for m in p.server.of("notice") if "停止后自动下载" in m["text"]]
     assert len(deferred) == 1 and "Hy-MT2 1.8B" in plain(deferred[0])
     assert [r["state"] for r in rows(session_audit, "model_pull")] == ["deferred"]
-    assert any("本地翻译已就绪" in m["detail"] for m in p.server.of("status"))
+    assert any(m["detail"] == "本地翻译可用" for m in p.server.of("status"))
 
 
 def test_a_download_already_running_is_left_alone_and_noted_in_the_session(ollama, tmp_path):
@@ -1063,7 +1063,7 @@ def test_a_rejected_key_switches_to_a_local_model_when_there_is_one(
     assert p.args.translator == "claude"                # 下拉框里的选择不动
     assert p.server.of("caption_update")[-1]["translated"] == "本地引擎的结果"
     (notice,) = p.server.of("notice")
-    assert "Claude 返回 HTTP 401" in plain(notice["text"])
+    assert "Claude 返回代码 401" in plain(notice["text"])
     assert "本地 Hy-MT2 1.8B" in notice["text"]
     assert not p.server.of("incident")
     assert [(r["engine"], r["status"]) for r in rows(p.audit, "translation_engine_error")] \

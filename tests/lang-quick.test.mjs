@@ -14,7 +14,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-import { hello as helloPage, loadDesktop, web } from "./desktop-page.mjs";
+import { hello as helloPage, LANG_NOT_SAVED, langNotSavedBanner, loadDesktop, web } from "./desktop-page.mjs";
 
 const require = createRequire(import.meta.url);
 const { langQuickState, langQuickSend } = require("../web/settings-rows.js");
@@ -185,5 +185,6 @@ for (const lang of ["zh", "en"]) {
     p.el("lang-quick-" + other).click();
     assert.deepEqual(uiLangSent(p), []);
     assert.equal(p.el("status-dot").className, "dot offline");
+    assert.deepEqual(langNotSavedBanner(p), LANG_NOT_SAVED[lang]);
   });
 }

@@ -906,16 +906,16 @@ def test_guard_scenario_clicks_took_effect(dom):
     assert not _hidden(html, "guard-pane-recent") and _hidden(html, "guard-pane-marked")
     for cls in ("guard-alert", "guard-amber", "guard-marked"):
         assert cls in html, "弹幕栏里没有 {} 的行".format(cls)
-    for name in ("Possible call to report or not buy", "Possible redirect (link)", "Short, with no question mark",
+    for name in ("Possible call to report or not buy", "Possible redirect (link)", "Short, no question mark",
                  "Same comment from 5 accounts in 20 seconds", "Model: agrees with rules"):
         assert name in html, "页面上没有「{}」".format(name)
-    assert "Comment Review: rules only" in html
+    assert _inner(html, "guard-drawer-state") == "Rules only"
     marked = dom.scan("live-guard-marked")["dom"]
     assert _hidden(marked, "guard-pane-recent") and not _hidden(marked, "guard-pane-marked")
-    assert "Added automatically: possible call to report or not buy" in marked and "Added by you" in marked
+    assert "Added automatically · Possible call to report or not buy" in marked and "Added by you" in marked
     tripped = dom.scan("live-guard-tripped")["dom"]
     assert not _hidden(tripped, "guard-reenable") and "Turn Back On for This Session" in tripped
-    assert "speech recognition fell 14 sec behind" in tripped
+    assert "Speech recognition fell 14 sec behind" in tripped and "Review stopped this session" in tripped
 
 
 @needs_chrome
@@ -937,7 +937,7 @@ def test_guard_panels_do_not_overflow(dom, name):
 
 @needs_chrome
 def test_guard_review_page_fills_the_list_area_and_scrolls_inside(dom):
-    """「留意」页（原来的顶部抽屉，现在叠在弹幕列表的位置上）：最近需要留意、关注名单、熔断三个场景里都正好铺满列表区
+    """「留意」页（原来的顶部抽屉，现在叠在弹幕列表的位置上）：最近、关注名单、熔断三个场景里都正好铺满列表区
     （上下左右和 .cmt-list-wrap 一样），不比弹幕格高；滚的是列表区（.guard-pane），不是整个页；列表区在页里面。"""
     for name in ("live-guard", "live-guard-marked", "live-guard-tripped"):
         got = dom.scan(name)["measure"]
@@ -956,10 +956,10 @@ def test_guard_chinese_pages_are_chinese(dom, name):
     result = dom.scan(name)
     html = result["dom"]
     assert '<html lang="zh-CN"' in html
-    expect = {"home-guard-zh": ("弹幕留意", "本程序只读", "打开规则文件夹"),
-              "live-guard-zh": ("疑似号召举报或不买", "句子很短，没有问号", "模型意见：同意规则", "展开账号"),
-              "live-guard-marked-zh": ("自动加入：疑似号召举报或不买", "手动加入"),
-              "live-guard-tripped-zh": ("本场模型复核已停用：识别落后 14 秒。只用规则。", "本场重新启用")}[name]
+    expect = {"home-guard-zh": ("弹幕留意", "仅提醒，不会删除弹幕或禁言观众。", "打开规则文件夹"),
+              "live-guard-zh": ("疑似号召举报或不买", "短句，无问号", "模型：同意规则", "查看账号"),
+              "live-guard-marked-zh": ("自动加入 · 疑似号召举报或不买", "手动加入"),
+              "live-guard-tripped-zh": ("本场复核已停止", "语音识别延迟 14 秒。本场仅使用规则。", "本场重新启用")}[name]
     for text in expect:
         assert text in html, "{}：页面上没有「{}」".format(name, text)
 
@@ -1354,17 +1354,17 @@ def float_kept_comments(messages):
 def test_float_page_shows_what_the_scenario_says(dom):
     """核对页面真的画出了红 / 琥珀 / 关注的标记、琥珀行的理由和没译成的角标（扫描绿了也可能只是什么都没画）。
 
-    琥珀的理由（「说的是自己的遭遇」这一行，guard.js 的 guard-note）浮窗照中控页弹幕栏一样显示：琥珀是「拿不准」，
+    琥珀的理由（「自述经历」这一行，guard.js 的 guard-note）浮窗照中控页弹幕栏一样显示：琥珀是「不确定」，
     没有这句，中控只看见一个「疑似指称假货或骗局」，分不出是攻击还是顾客在说自己的遭遇。只有一行小字。
-    浮窗只留最近 5 条弹幕：场景里「句子很短，没有问号」那条（g3）比它们都早，不在窗口里，也就不该出现
+    浮窗只留最近 5 条弹幕：场景里「短句，无问号」那条（g3）比它们都早，不在窗口里，也就不该出现
     （以前这里写的正是它，G10 一跑就红）。"""
     html = dom.scan("float-live")["dom"]
     for cls in ("guard-alert", "guard-amber", "guard-marked", "guard-note"):
         assert cls in html, "弹幕里没有 {} 的行".format(cls)
-    for text in ("Possible redirect (link)", "Describes the viewer’s own experience", "Model: no attack found",
+    for text in ("Possible redirect (link)", "Own experience", "Model: no attack found",
                  "Not translated (API refusal)"):
         assert text in html, "页面上没有「{}」".format(text)
-    assert "Short, with no question mark" not in html, "比最近 5 条都早的弹幕还留在浮窗里"
+    assert "Short, no question mark" not in html, "比最近 5 条都早的弹幕还留在浮窗里"
     assert "guard-mark-btn" not in html, "浮窗只显示，不该有加入关注名单的按钮"
 
 
@@ -2109,9 +2109,9 @@ def test_tail_wrapped_mark_as_seen_lines_up_with_the_line_above(dom, name):
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.tail_seen_names())
 def test_tail_all_seen_is_underlined_text_without_a_box(dom, name):
-    """第 9 条：弹幕留意那一条右边的「全部看过 / All Seen」画成和「标为已看」一样的下划线文字：下划线、常规字重、没有框和底色；点得到。"""
+    """第 9 条：弹幕留意那一条右边的「全部已读 / Mark All as Read」画成和「标为已看」一样的下划线文字：下划线、常规字重、没有框和底色；点得到。"""
     seen = dom.scan(name)["measure"]["#guard-bar-seen"]
-    assert _vis(seen) and seen["inView"] and seen["hit"], "场景里该有露出来的「全部看过」{}".format(seen)
+    assert _vis(seen) and seen["inView"] and seen["hit"], "场景里该有露出来的「全部已读」{}".format(seen)
     assert "underline" in seen["td"] and seen["shadow"] == "none" and seen["fw"] == "400" and seen["bg"] in ("rgba(0, 0, 0, 0)", "transparent"), seen
 
 
@@ -3341,7 +3341,7 @@ def test_float_scenario_is_what_the_float_connection_really_receives(tmp_path):
     assert [m["restore"] for m in msgs if m["type"] == "caption" and m.get("restore")]   # 回放的最后一条带 restore
     assert sc["measure"] == list(S.FLOAT_MEASURE)
     # test_float_page_shows_what_the_scenario_says 找的字要真的在浮窗留下的那几条里：琥珀行带理由（grievance，
-    # 外加模型意见），「句子很短，没有问号」（maybe_question）那条已经被挤出去了
+    # 外加模型意见），「短句，无问号」（maybe_question）那条已经被挤出去了
     kept = float_kept_comments(msgs)
     guards = [m["guard"] for m in kept if m.get("guard")]
     assert {(g["lvl"], g["amb"], g["rv"]) for g in guards if g["lvl"] == "amber"} >= {("amber", "grievance", "neutral")}

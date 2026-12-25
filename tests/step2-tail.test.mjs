@@ -58,7 +58,7 @@ test("第 1 条：带标签的弹幕固定两行——头里只有名字和时�
   G.guardDecorateComment(doc, item, comment({ guard: Object.assign({}, AMBER, { rv: "agree" }) }), ctx);
   const line = item.querySelector(".guard-line");
   assert.deepEqual(line.children.map((c) => c.cls[0]), ["guard-pill", "guard-sep", "guard-note"]);
-  assert.equal(line.querySelector(".guard-note").textContent, "句子很短，没有问号 · 模型意见：同意规则");
+  assert.equal(line.querySelector(".guard-note").textContent, "短句，无问号 · 模型：同意规则");
   assert.match(line.querySelector(".guard-sep").textContent, /^\u00a0· $/, "「·」贴着标签（不换行空格），后面一个普通空格");
   // 头里只剩名字、时间文字、星按钮（☆）
   assert.deepEqual(item.querySelector(".cmt-head").children.map((c) => c.cls.join(" ")), ["", "guard-part guard-mark-btn"]);
@@ -81,7 +81,7 @@ test("第 1 条：留意页每一条也是两行——名字和时间（时间�
   const row = box.querySelector(".guard-ev-row");
   assert.deepEqual(row.querySelector(".gev-top").children.map((c) => c.cls[0]), ["gev-user", "gev-time"], "第一行只有名字和时间");
   assert.deepEqual(row.querySelector(".gev-line").children.map((c) => c.cls[0]), ["guard-pill", "guard-sep", "gev-note"]);
-  assert.equal(row.querySelector(".gev-note").textContent, "命中的词条还没确认 · 模型意见：拿不准");
+  assert.equal(row.querySelector(".gev-note").textContent, "词条未确认 · 模型：不确定");
   // 没有说明（红级、没有复核）：只有标签
   const red = doc.createElement("div");
   G.guardRenderEvents(doc, red, { g1: event() }, { marked: {} });
@@ -241,9 +241,9 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-// ---- 9 全部看过 -----------------------------------------------------------------------------------------------
+// ---- 9 全部已读 -----------------------------------------------------------------------------------------------
 
-test("第 9 条：「全部看过 / All Seen」画成下划线文字（常规字重、没有框），点了做什么不变", () => {
+test("第 9 条：「全部已读 / Mark All as Read」画成下划线文字（常规字重、没有框），点了做什么不变", () => {
   const r = ruleHaving("#guard-bar-seen");
   assert.match(r, /text-decoration:\s*underline/);
   assert.match(r, /font-weight:\s*400/);
@@ -251,7 +251,7 @@ test("第 9 条：「全部看过 / All Seen」画成下划线文字（常规字
   assert.match(r, /background:\s*transparent/);
   assert.match(ruleHaving("#guard-bar-seen:hover"), /box-shadow:\s*none/, "悬停也没有框");
   const html = web("index.html");
-  assert.match(html, /<button id="guard-bar-seen" class="btn small"[^>]*data-en="All Seen">全部看过<\/button>/, "元素、文字、id 不变");
+  assert.match(html, /<button id="guard-bar-seen" class="btn small"[^>]*data-en="Mark All as Read">全部已读<\/button>/, "元素、文字、id 不变");
 });
 
 // ---- 10 同看面板第二句 ----------------------------------------------------------------------------------------

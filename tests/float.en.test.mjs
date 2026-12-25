@@ -149,7 +149,7 @@ test("弹幕上的标记是英文：类别胶囊、琥珀理由", () => {
   const [red, amber] = page.comments();
   assert.equal(english(red.querySelector(".guard-pill").textContent), "Possible call to report or not buy");
   assert.equal(english(red.querySelector(".guard-note").textContent), "Model: agrees with rules");
-  assert.equal(english(amber.querySelector(".guard-note").textContent), "Short, with no question mark");
+  assert.equal(english(amber.querySelector(".guard-note").textContent), "Short, no question mark");
 });
 
 test("float.html 的静态文字都挂着英文（G5 在 Python 里按同一套规则查整页，这里钉住 id 和 data-en 都在）", async () => {

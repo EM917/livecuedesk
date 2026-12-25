@@ -19,7 +19,7 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 #  换成整个弹幕格 #comment-panel 顶它那一位——直播中才露出来（app.js refreshCommentPanel：hidden = !streamActive））
 LIVE_ONLY = ("guard-bar", "guard-drawer", "comment-panel", "guard-reenable-cap", "comment-switch")
 # 其余带 hidden 起步的：按状态才露出来
-STARTS_HIDDEN = LIVE_ONLY + ("guard-body", "guard-reenable", "guard-key-row", "guard-privacy", "guard-clear-auto",
+STARTS_HIDDEN = LIVE_ONLY + ("guard-body", "guard-reenable", "guard-key-row", "guard-privacy", "guard-status", "guard-auto-row",
                              "guard-pane-marked")
 
 
@@ -78,13 +78,16 @@ def test_in_the_start_panel_only_the_settings_row_carries_comment_review_ids():
 
 
 def test_the_privacy_line_tells_the_operator_about_everything_that_leaves_the_machine():
-    """选 Claude 之前操作员只看得到这一句：除了需要复核的那条弹幕，送去复核的还有同一个人 2 分钟内的前一条
-    （同样打码）。漏了这一半，同意就是在不知情的情况下给的。"""
+    """选 Claude 之前操作员看得到的只有这一块。主行一直露着：发给谁、按用量计费；「详情」里逐样写清：除了需要复核的
+    那条弹幕，送去复核的还有同一个人 2 分钟内的前一条（同样打码），昵称和账号不发。漏了一样，同意就是在不知情的情况下给的。"""
     import re
     text = INDEX.read_text(encoding="utf-8")
-    block = re.search(r'<p id="guard-privacy"[^>]*?data-en="([^"]*)"[^>]*>(.*?)</p>', text, re.S)
-    assert block, "找不到 #guard-privacy"
-    en, zh = block.group(1), " ".join(block.group(2).split())
-    assert "previous comment" in en and "same viewer" in en and "masked" in en and "Anthropic" in en
-    assert "Names and accounts aren’t sent" in en
-    assert "前一条" in zh and "同一人" in zh and "打码" in zh and "Anthropic" in zh and "昵称和账号不发送" in zh
+    block = re.search(r'<div id="guard-privacy" class="hidden">(.*?)<div id="guard-privacy-detail" class="dtl-body hidden">(.*?)</div>',
+                      text, re.S)
+    assert block, "找不到 #guard-privacy 和它的详情"
+    main = re.findall(r'<span[^>]*data-en="([^"]*)"[^>]*>(.*?)</span>', block.group(1), re.S)
+    assert main == [("Some comments are sent to Anthropic, billed by usage", "部分弹幕将发送至 Anthropic，按用量计费")]
+    assert re.findall(r'<p data-en="([^"]*)">(.*?)</p>', block.group(2), re.S) == [
+        ("Sent: comments that need review and the same viewer’s previous comment.", "发送内容：需要复核的弹幕，以及同一人的前一条。"),
+        ("Numbers, links and @handles are masked first.", "号码、链接和 @账号打码后发送。"),
+        ("Names and accounts aren’t sent.", "昵称和账号不发送。")]

@@ -99,7 +99,7 @@ function brandForChipClick(state, streamer, currentValue, brands) {
  * 「不限」一项。 */
 function buildBrandOptionList(brandOptions) {
   "use strict";
-  var opts = [{ value: "", label: L("不限（默认）", "Any (default)") }];
+  var opts = [{ value: "", label: L("不限", "Any") }];
   if (Array.isArray(brandOptions)) {
     for (var i = 0; i < brandOptions.length; i++) {
       var o = brandOptions[i];

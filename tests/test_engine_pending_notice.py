@@ -12,8 +12,8 @@ from app import i18n, localmodel, pipeline as pipeline_mod, translator, viewer a
 from app.pipeline import Pipeline
 from tests.helpers import poll_until, run
 
-LEAVES_ZH = "字幕仍会发给"
-LEAVES_EN = "so captions are still sent to"
+LEAVES_ZH = "字幕仍发送至"
+LEAVES_EN = "Captions still sent to"
 
 
 class StubServer:
@@ -153,12 +153,12 @@ def test_idle_pick_from_google_says_who_translates_until_download_finishes(world
     ("google", True), ("deepl", True), ("claude", True), ("openai", True),
     ("hymt2", False), ("gemma", False), (None, False)])
 def test_only_off_computer_engines_get_the_leaves_half_sentence(world, before, leaves):
-    """2：Google / DeepL / Claude / OpenAI 兼容接口加外发半句；本地引擎不加；不翻译写「先不翻译」。"""
+    """2：Google / DeepL / Claude / OpenAI 兼容接口加外发半句；本地引擎不加；不翻译写「仅显示原文」。"""
     p = pick(world, before)
     (text,) = p.server.notices()
     assert (LEAVES_ZH in zh(text)) is leaves and (LEAVES_EN in en(text)) is leaves
     if before is None:
-        assert "先不翻译" in zh(text) and "no translation for now" in en(text)
+        assert "仅显示原文" in zh(text) and "Original text only" in en(text)
     else:
         assert zh(translator.engine_label(before)) in zh(text)
         assert en(translator.engine_label(before)) in en(text)
@@ -231,7 +231,7 @@ def test_start_reminder_speaks_even_when_a_pull_is_deferred_but_download_runs(wo
 
 
 def test_live_pick_still_says_only_its_own_sentence(world):
-    """4：直播中选缺模型的引擎：还是只有那一条「本场继续用…停止后自动下载」，没有新句子叠上去。"""
+    """4：直播中选缺模型的引擎：还是只有那一条「本场使用…点「停止」后自动下载」，没有新句子叠上去。"""
     w, p = world, world.p
     p.args.translator = "google"
     p.translator = Named("google")
@@ -243,7 +243,7 @@ def test_live_pick_still_says_only_its_own_sentence(world):
 
     run(scenario())
     (text,) = p.server.notices()
-    assert "停止后自动下载" in zh(text) and "下好自动换上" not in zh(text)
+    assert "点「停止」后自动下载" in zh(text) and "下载完成后" not in zh(text)
     assert p.args.translator_note == text and w.pulls == []
 
 
@@ -280,9 +280,9 @@ def test_sentence_is_a_pair_in_both_languages_and_has_no_cause_labels(world):
     (text,) = p.server.notices()
     z, e = zh(text), en(text)
     assert z != e
-    assert z == "Hy-MT2 7B 还没下好，先用「Google 免费接口」，字幕仍会发给 Google。下好自动换上。"
-    assert e == ("Hy-MT2 7B isn’t downloaded yet. The app keeps using Google (free) for now, so captions are "
-                 "still sent to Google. It switches when the download finishes.")
+    assert z == "Hy-MT2 7B 未下载，字幕仍发送至 Google\n当前使用「Google 免费接口」。下载完成后自动切换。"
+    assert e == ("Hy-MT2 7B not downloaded. Captions still sent to Google.\n"
+                 "Google (free) is in use. The app switches when the download finishes.")
     for label in ("年龄", "限流", "封禁", "可能", "似乎"):
         assert label not in z
     for label in ("might", "maybe", "probably", "rate limit", "banned"):
@@ -291,9 +291,9 @@ def test_sentence_is_a_pair_in_both_languages_and_has_no_cause_labels(world):
 
 # ---- 补改 2：开播时只许一句话；说句子出错不许带崩选引擎 ----
 
-SAID_ZH = "Hy-MT2 7B 还没下好，这场先用「Google 免费接口」，字幕仍会发给 Google。停止后自动下载。"
-SAID_EN = ("Hy-MT2 7B isn’t downloaded yet. The app keeps using Google (free) for this session, so captions "
-           "are still sent to Google. It downloads after you click Stop.")
+SAID_ZH = "Hy-MT2 7B 未下载，字幕仍发送至 Google\n本场使用「Google 免费接口」。\n点「停止」后自动下载。"
+SAID_EN = ("Hy-MT2 7B not downloaded. Captions still sent to Google.\nGoogle (free) is used for this session.\n"
+           "The model downloads after you click Stop.")
 
 
 def live_start(w, before, downloading, deferred=False):
@@ -320,19 +320,20 @@ def test_start_after_failed_download_says_exactly_one_sentence(world, before, le
     (text,) = p.server.notices()
     assert p._pull_deferred == translator.HYMT2_LARGE
     z, e = zh(text), en(text)
-    assert "这场先用" in z and "停止后自动下载。" in z and "keeps using" in e
+    engine = {"google": ("「Google 免费接口」", "Google (free)"), "hymt2": ("本地 Hy-MT2 1.8B", "Local Hy-MT2 1.8B")}[before]
+    assert engine[0] in z and z.endswith("点「停止」后自动下载。") and engine[1] in e
     assert (LEAVES_ZH in z) is leaves and (LEAVES_EN in e) is leaves
     if leaves:
         assert z == SAID_ZH and e == SAID_EN
-    assert "下好自动换上" not in z
+    assert "下载完成后" not in z
 
 
 def test_start_while_download_runs_says_exactly_the_reminder(world):
-    """下载正在跑时开播：只有「下好之前…下好后自动换上」那一句；备货走 in_progress，不再说。"""
+    """下载正在跑时开播：只有「当前使用…下载完成后自动切换」那一句；备货走 in_progress，不再说。"""
     p = live_start(world, "google", downloading=True)
     (text,) = p.server.notices()
-    assert zh(text).startswith("Hy-MT2 7B 还没下好，先用「Google 免费接口」")
-    assert "下好自动换上" in zh(text) and getattr(p, "_pull_deferred", None) is None
+    assert zh(text).startswith("Hy-MT2 7B 未下载，字幕仍发送至 Google\n当前使用「Google 免费接口」。")
+    assert "下载完成后自动切换" in zh(text) and getattr(p, "_pull_deferred", None) is None
 
 
 def test_defer_pull_without_waiting_engine_keeps_the_old_sentence(world):
@@ -386,15 +387,15 @@ def test_a_failing_reminder_does_not_raise(world, monkeypatch):
 
 # 外发那半句：引擎 → (中, 英)。收件人和界面上引擎说明里写的是同一个
 SENT = {
-    "google": ("字幕仍会发给 Google", "so captions are still sent to Google"),
-    "deepl": ("字幕仍会发给 DeepL", "so captions are still sent to DeepL"),
-    "claude": ("字幕仍会发给 Anthropic", "so captions are still sent to Anthropic"),
-    "openai": ("字幕仍会发给这个接口的提供方", "so captions are still sent to this API’s provider"),
+    "google": ("字幕仍发送至 Google", "Captions still sent to Google"),
+    "deepl": ("字幕仍发送至 DeepL", "Captions still sent to DeepL"),
+    "claude": ("字幕仍发送至 Anthropic", "Captions still sent to Anthropic"),
+    "openai": ("字幕仍发送至接口提供方", "Captions still sent to the API provider"),
 }
 # 引擎显示名（中, 英）
 LABEL = {
     "google": ("Google 免费接口", "Google (free)"), "deepl": ("DeepL", "DeepL"),
-    "claude": ("Claude", "Claude"), "openai": ("OpenAI", "OpenAI"),
+    "claude": ("Claude", "Claude"), "openai": ("OpenAI 兼容接口", "OpenAI-compatible API"),
     "hymt2": ("本地 Hy-MT2 1.8B", "Local Hy-MT2 1.8B"), "gemma": ("本地 TranslateGemma", "Local TranslateGemma"),
 }
 
@@ -402,35 +403,30 @@ LABEL = {
 def want_a(before):
     """A：下载在跑 / 失败过，选了 Hy-MT2 7B 之前用的是 before（None = 不翻译）。"""
     if before is None:
-        return ("Hy-MT2 7B 还没下好，先不翻译。下好自动换上。",
-                "Hy-MT2 7B isn’t downloaded yet, so there’s no translation for now. It switches when the "
-                "download finishes.")
+        return ("Hy-MT2 7B 未下载，仅显示原文\n下载完成后自动开始翻译。",
+                "Hy-MT2 7B not downloaded. Original text only.\nTranslation starts when the download finishes.")
     lz, le = LABEL[before]
     if before in SENT:
         sz, se = SENT[before]
-        return ("Hy-MT2 7B 还没下好，先用「%s」，%s。下好自动换上。" % (lz, sz),
-                "Hy-MT2 7B isn’t downloaded yet. The app keeps using %s for now, %s. It switches when the "
-                "download finishes." % (le, se))
-    return ("Hy-MT2 7B 还没下好，先用「%s」。下好自动换上。" % lz,
-            "Hy-MT2 7B isn’t downloaded yet. The app keeps using %s for now. It switches when the download "
-            "finishes." % le)
+        return ("Hy-MT2 7B 未下载，%s\n当前使用「%s」。下载完成后自动切换。" % (sz, lz),
+                "Hy-MT2 7B not downloaded. %s.\n%s is in use. The app switches when the download finishes." % (se, le))
+    return ("Hy-MT2 7B 未下载，当前使用 %s\n下载完成后自动切换。" % lz,
+            "Hy-MT2 7B not downloaded. Using %s.\nThe app switches when the download finishes." % le)
 
 
 def want_b(before):
     """B：直播中，要等停止才下载。"""
     if before is None:
-        return ("Hy-MT2 7B 还没下好，这场先不翻译。停止后自动下载。",
-                "Hy-MT2 7B isn’t downloaded yet, so there’s no translation this session. It downloads after "
-                "you click Stop.")
+        return ("Hy-MT2 7B 未下载，仅显示原文\n点「停止」后自动下载。",
+                "Hy-MT2 7B not downloaded. Original text only.\nThe model downloads after you click Stop.")
     lz, le = LABEL[before]
     if before in SENT:
         sz, se = SENT[before]
-        return ("Hy-MT2 7B 还没下好，这场先用「%s」，%s。停止后自动下载。" % (lz, sz),
-                "Hy-MT2 7B isn’t downloaded yet. The app keeps using %s for this session, %s. It downloads "
-                "after you click Stop." % (le, se))
-    return ("Hy-MT2 7B 还没下好，这场先用「%s」。停止后自动下载。" % lz,
-            "Hy-MT2 7B isn’t downloaded yet. The app keeps using %s for this session. It downloads after you "
-            "click Stop." % le)
+        return ("Hy-MT2 7B 未下载，%s\n本场使用「%s」。\n点「停止」后自动下载。" % (sz, lz),
+                "Hy-MT2 7B not downloaded. %s.\n%s is used for this session.\n"
+                "The model downloads after you click Stop." % (se, le))
+    return ("Hy-MT2 7B 未下载，当前使用 %s\n点「停止」后自动下载。" % lz,
+            "Hy-MT2 7B not downloaded. Using %s.\nThe model downloads after you click Stop." % le)
 
 
 BEFORES = ["google", "deepl", "claude", "openai", "hymt2", "gemma", None]
@@ -609,7 +605,7 @@ def test_pick_large_model_while_auto_downloads_small_does_not_swap_in_the_large(
         return note, mid
 
     note, mid = run(scenario())
-    assert "Hy-MT2 7B 还没下好" in zh(note)
+    assert "Hy-MT2 7B 未下载" in zh(note)
     assert mid[0] == "hymt2-7b" and mid[1] is note and mid[2] is False and mid[3] != "hymt2-7b"
     assert mid[3] == "google"          # 1.8B 下好了也没换上：手上用的还是原来的 Google（不是「自动」建出来的本地 1.8B）
     assert p.translator.name == "hymt2-7b" and p._engine_pending is None and p.args.translator_note is None
@@ -757,7 +753,7 @@ def test_the_ordinary_sentences_are_unchanged_by_the_single_format(world):
     p = world.p
     p.translator = Named("google")
     text = p._pending_engine_text(translator.HYMT2_LARGE)
-    assert zh(text) == "Hy-MT2 7B 还没下好，先用「Google 免费接口」，字幕仍会发给 Google。下好自动换上。"
+    assert zh(text) == "Hy-MT2 7B 未下载，字幕仍发送至 Google\n当前使用「Google 免费接口」。下载完成后自动切换。"
     assert en(text).count("Hy-MT2 7B") == 1
 
 

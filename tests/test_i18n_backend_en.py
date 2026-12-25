@@ -392,8 +392,8 @@ def test_engine_notes_name_the_engines_in_english(monkeypatch, tmp_path):
         run(scenario())
     assert_no_chinese_on_the_page([i18n.render(m, i18n.EN) for m in server.messages])
     notes = notices_en(server)
-    assert notes[0].startswith("Claude returned HTTP 403. This session switched to Local Hy-MT2 "
-                               "1.8B to keep translating."), notes
+    assert notes[0].startswith("Claude unavailable. Using Local Hy-MT2 1.8B.\n"
+                               "Claude returned code 403.\n"), notes
     assert "the app switched to Google (free) to keep translating" in notes[1], notes
     labels = {i18n.render(m["active_label"], i18n.EN) for m in server.messages
               if m.get("type") == "engine"}

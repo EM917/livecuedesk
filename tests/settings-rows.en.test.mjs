@@ -37,12 +37,13 @@ test("自检摘要：失败 / 提醒 / 全部通过，1 用单数，图标和签
 test("引擎摘要：不翻译、免费额度（紧凑写法）、回退前缀；引擎名是后端给的数据，原样放", () => {
   assert.equal(R.engineSummary({ engine: "none" }).text, "No translation");
   const quota = R.engineSummary({ active_label: "DeepL", usage: { used: 115000, limit: 500000 } });
-  assert.equal(english(quota.text), "DeepL · 23% of free quota used (~11 hr left)");
+  assert.equal(english(quota.text), "DeepL · 23% of quota used");
+  assert.equal(english(quota.usageNote), "23% of the free quota is used. About 11 hr left at the recent pace.");
   assert.equal(R.engineSummary({ active_label: "DeepL", usage: { used: 500000, limit: 500000 } }).text,
-    "DeepL · 100% of free quota used (~0 hr left)");
+    "DeepL · 100% of quota used");
   const fell = R.engineSummary({ active_label: "Local Hy-MT2 1.8B", note: "DeepL has no API key yet." });
   // 原来整份对象只有 text / hasNote / sig；第三步起多一个 label；合并后多一个 waiting（后端带了 pending_engine）（同一行去掉「Fallback · 」前缀：首页字幕卡片上的引擎名，回退另由卡片写「Fallback」）
-  assert.deepEqual(fell, { text: "Fallback · Local Hy-MT2 1.8B", label: "Local Hy-MT2 1.8B", hasNote: true, waiting: false, sig: "DeepL has no API key yet." });
+  assert.deepEqual(fell, { text: "Fallback · Local Hy-MT2 1.8B", label: "Local Hy-MT2 1.8B", hasNote: true, waiting: false, usageNote: "", sig: "DeepL has no API key yet." });
   assert.equal(quota.label, quota.text, "没回退时 label 就是整句");
   assert.equal(R.engineSummary({ engine: "none", note: "x" }).text, "Fallback · No translation");
   assert.equal(R.engineSummary({}).text, "", "什么都没有：和中文一样是空串");
@@ -61,23 +62,14 @@ test("引擎摘要的前缀：等模型写「Waiting for model ·」、回退写
   assert.doesNotMatch(plain.text, /Fallback|Waiting/);
 });
 
-test("报警摘要：开关、词表条数（1 用单数）、三种说明", () => {
-  const on = R.watchSummary(true, 53);
-  assert.equal(on.mode, "On");
-  assert.equal(on.state, "53 terms");
-  assert.equal(english(on.desc),
-    "During the stream, alerts as soon as the streamer says a listed term.");
-  assert.equal(on.configured, true);
-  const off = R.watchSummary(false, 1);
-  assert.equal(off.mode, "Off");
-  assert.equal(off.state, "1 term");
-  assert.equal(english(off.desc),
-    "Alerts are off. Matches are only logged.");
+test("报警摘要：开关、词表条数（1 用单数）、一条都没有时写明不会报警", () => {
+  assert.deepEqual(R.watchSummary(true, 53), { mode: "On", state: "53 terms", list: "53 terms", configured: true });
+  assert.deepEqual(R.watchSummary(false, 1), { mode: "Off", state: "1 term", list: "1 term", configured: true });
   assert.equal(R.watchSummary(false, 2).state, "2 terms");
   for (const enabled of [true, false]) {
     const empty = R.watchSummary(enabled, 0);
     assert.equal(empty.state, "List empty");
-    assert.equal(english(empty.desc), "No banned terms are loaded, so there won’t be any alerts.");
+    assert.equal(english(empty.list), "No usable terms. No alerts will show.");
     assert.equal(empty.configured, false);
   }
 });
@@ -88,11 +80,11 @@ test("界面语言行：英文界面里也没有中文（语言名「中文」�
   assert.equal(R.langName("zh"), "中文");
 });
 
-test("字幕记录行摘要：1 用单数，没有时写 None yet，英文里没有中文", () => {
+test("字幕记录行摘要：1 用单数，没有时写 None，英文里没有中文", () => {
   assert.equal(english(R.transcriptSummary({ count: 1 })), "1 session");
   assert.equal(english(R.transcriptSummary({ count: 2 })), "2 sessions");
   assert.equal(english(R.transcriptSummary({ count: 30 })), "30 sessions");
   for (const none of [undefined, {}, { count: 0 }, { count: "x" }]) {
-    assert.equal(english(R.transcriptSummary(none)), "None yet");
+    assert.equal(english(R.transcriptSummary(none)), "None");
   }
 });

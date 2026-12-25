@@ -3,7 +3,7 @@
 // 用户 2026-10-20：原来列 13 种、标签叫「目标语言」，他把它当成界面语言切成了 English。决定只列四种
 // （简体中文、繁体中文、英语、西语），标签改说「字幕译成」，界面语言照旧在「记录与系统 > 界面语言」。
 //   1. 页面上写死的正好是这四种，顺序同 live-ui.js 的 TARGET_LANGS；选项是语言自称，在 translate="no" 里；
-//   2. 标签、title、aria-label 都说的是字幕，中英成对；窄窗口直播中省掉标签，首页一直露出来；
+//   2. 标签、aria-label 都说的是字幕，中英成对；窄窗口直播中省掉标签，首页一直露出来；
 //   3. 设置里存着、或 --target 指定了四种以外的语言：下拉补一项显示它（不是静默显示成第一项），
 //      也不因此发 set_target 改掉它；换回四种之一以后补的那项撤掉，下拉里只剩四种。中文页、英文页一样
 //      （语言名是数据，不随界面语言变）。
@@ -19,7 +19,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-import { FakeEl, hello as helloLive, loadDesktop, web } from "./desktop-page.mjs";
+import { FakeEl, hello as helloLive, LANG_NOT_SAVED, langNotSavedBanner, loadDesktop, web } from "./desktop-page.mjs";
 
 const require = createRequire(import.meta.url);
 const { TARGET_LANGS, targetLangExtra, captionsLangHint } = require("../web/live-ui.js");
@@ -42,13 +42,12 @@ test("index.html：下拉正好列四种，顺序和 live-ui.js 的 TARGET_LANGS
   assert.match(attrs, /\stranslate="no"/, "选项是数据，哪种界面语言都不翻");
 });
 
-test("index.html：标签、title、aria-label 说的是字幕译成，中英成对，并指出界面语言在哪", () => {
+test("index.html：标签、aria-label 说的是字幕译成，中英成对；不带悬停提示", () => {
   const { attrs, label } = staticSelect();
   assert.match(attrs, /\saria-label="字幕译成"/);
   assert.match(attrs, /\sdata-en-aria-label="Captions in"/);
   assert.match(label, /<span class="ctl-text" data-en="Captions in">字幕译成<\/span>/);
-  assert.match(label, /\stitle="字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改"/);
-  assert.match(label, /\sdata-en-title="Captions are translated into this language\. To change the app language, go to Records and System > App Language\."/);
+  assert.doesNotMatch(label, /\s(data-en-)?title=/, "和界面语言是两回事：由选了另一种界面语言时弹出的那句说");
   assert.doesNotMatch(label + attrs, /目标语言|Translate to/, "旧的叫法会被读成界面语言");
 });
 
@@ -201,8 +200,8 @@ test("index.html：提示浮层紧跟在「字幕译成」后面，默认藏着�
 });
 
 const HINT = {
-  en: "Captions are translated into this language. To change the app language, go to Records and System > App Language.",
-  zh: "字幕译成这种语言。界面语言在「记录与系统 > 界面语言」里改",
+  en: "App language not changed",
+  zh: "界面语言未更改",
 };
 // 每种界面「选了另一种语言」时：选哪一项、按钮写什么、lang 属性、发什么、aria-label
 const OTHER = {
@@ -233,7 +232,7 @@ for (const lang of ["zh", "en"]) {
     pick(p, o.pick);
     assert.deepEqual(setTargets(p), [{ type: "set_target", value: o.pick }], "字幕目标照改，提示不拦它");
     assert.ok(hintOpen(p));
-    assert.equal(p.el("target-hint-text").textContent, HINT[lang], "正文就是下拉 tooltip 那一句（同一对，不新增句子）");
+    assert.equal(p.el("target-hint-text").textContent, HINT[lang], "正文只说界面语言没变");
     const btn = p.el("target-hint-switch");
     assert.ok(switchShown(p));
     assert.equal(btn.textContent, o.name, "按钮字是那种语言的自称：落进看不懂的界面也认得出");
@@ -347,5 +346,6 @@ for (const lang of ["zh", "en"]) {
     p.el("target-hint-switch").click();
     assert.deepEqual(uiLangSent(p), []);
     assert.equal(p.el("status-dot").className, "dot offline");
+    assert.deepEqual(langNotSavedBanner(p), LANG_NOT_SAVED[lang]);
   });
 }

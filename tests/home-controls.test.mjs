@@ -7,7 +7,7 @@
 // 页面是 node:vm 里真跑的 web/app.js（tests/desktop-page.mjs），中文、英文两种界面各跑一遍（和语言无关的只跑一遍）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { web } from "./desktop-page.mjs";
+import { LANG_NOT_SAVED, langNotSavedBanner, web } from "./desktop-page.mjs";
 import {
   DISK, homePage, loadDesktop, ROOM, T, calm, flashIdle, GUARD_STATE, GUARD_UID, GUARD_ENTRY, SELFCHECK, HEAD, AREA,
   open, expanded, press, sentOf, shown, assertShown, hiddenNow, chain, staticParentOf,
@@ -367,7 +367,7 @@ row(27, "#brands-dir-btn 打开 brands 文件夹（图标）：在取景框里�
   assert.deepEqual(sentOf(page, "open_brands_dir"), [{ type: "open_brands_dir" }]);
 });
 
-row(28, "#brand-hint-open 打开 brands 文件夹（文字）：没有可选品牌时整句才露，发 open_brands_dir", (lang) => {
+row(28, "#brand-hint-open 添加：没有可选品牌时「品牌词表 未配置」那一行才露，发 open_brands_dir", (lang) => {
   const page = homePage(lang, { brand_options: [] });
   inChain(page, "brand-hint-open", "brand-empty-hint");
   inChain(page, "brand-hint-open", "field-frame");
@@ -512,7 +512,7 @@ row(38, "#engine-workspace 工作区 ID：只在选 Claude 时露；保存带 wo
   assert.deepEqual(sentOf(page, "set_engine"), [{ type: "set_engine", engine: "claude", api_key: "demo-claude-key", workspace_id: "wrkspc_01Abc" }]);
 });
 
-row(39, "#engine-save 保存：发 set_engine {engine, api_key}；点后自己灰着一阵、写「切换中」", (lang, L) => {
+row(39, "#engine-save 保存：发 set_engine {engine, api_key}；点后自己灰着一阵、写「保存中」", (lang, L) => {
   const page = homePage(lang);
   open(page, "captions");
   inChain(page, "engine-save", "engine-body");
@@ -521,7 +521,7 @@ row(39, "#engine-save 保存：发 set_engine {engine, api_key}；点后自己�
   page.el("engine-save").click();
   assert.deepEqual(sentOf(page, "set_engine"), [{ type: "set_engine", engine: "hymt2", api_key: null }]);
   assert.ok(page.el("engine-save").disabled);
-  assert.equal(page.el("engine-save").textContent, L("切换中…", "Switching…"));
+  assert.equal(page.el("engine-save").textContent, L("保存中", "Saving…"));
   page.fire(2500);
   assert.ok(!page.el("engine-save").disabled);
 });
@@ -538,7 +538,42 @@ row(40, "#watch-head 违禁词报警卡片：点开展开 #watch-body，默认�
   assertShown(page, "watch-body");
 });
 
-row(41, "#alerts-toggle 命中时弹出报警：在违禁词报警展开区；change 不发消息，开始时随 start.alerts 发；卡片收着它也在", (lang) => {
+row(40, "「违禁词表」那一行：没读到前是灰点；有词写条数、绿点；一条都没有是红点并写明不会报警", (lang, t) => {
+  const page = homePage(lang);
+  open(page, "watch");
+  const shows = (count, value, lamp) => {
+    page.push({ type: "watchlist", count });
+    assert.equal(page.el("watch-list-value").textContent, value);
+    assert.equal(page.el("watch-list-lamp").className, lamp);
+  };
+  assert.equal(page.el("watch-list-lamp").className, "lamp", "词表条数还没到：灰点，不先报红");
+  shows(53, t("53 个词条", "53 terms"), "lamp on");
+  shows(0, t("无可用词条，不会报警", "No usable terms. No alerts will show."), "lamp fail");
+  assert.equal(page.el("watch-list-sr").textContent, t("（未通过）", " (failed)"));
+});
+
+// 设置里字固定的四对详情：默认收着，点一下展开、再点收起，按钮的字不变
+row(40, "设置里的详情：品牌词表、弹幕留意、发给 Anthropic 的内容、违禁词表都默认收着，点得开", (lang) => {
+  const page = homePage(lang, { brand_options: [] });
+  open(page, "guard");
+  change(page, "guard-backend", "claude");
+  for (const name of ["brand-hint", "guard", "guard-privacy"]) {
+    const more = page.el(name + "-more");
+    assertShown(page, name + "-more");
+    assert.ok(hiddenNow(page, name + "-detail"), name + " 默认收着");
+    const word = more.textContent;
+    more.click();
+    assertShown(page, name + "-detail");
+    assert.equal(more.textContent, word, name + " 展开后字不变");
+    more.click();
+    assert.ok(hiddenNow(page, name + "-detail"), name + " 再点收起");
+  }
+  open(page, "watch");
+  page.el("watch-list-more").click();
+  assertShown(page, "watch-list-detail");
+});
+
+row(41, "#alerts-toggle 命中时报警：在违禁词报警展开区；change 不发消息，开始时随 start.alerts 发；卡片收着它也在", (lang) => {
   const page = homePage(lang);
   inChain(page, "alerts-toggle", "watch-body");
   assert.ok(page.el("alerts-toggle"), "卡片收着时元素和值都在");
@@ -568,7 +603,7 @@ row(42, "#guard-head 弹幕留意卡片：后端有这个功能才在，点开�
   assert.ok(!shown(old, "guard-head"));
 });
 
-row(43, "#guard-toggle 标出需要留意的弹幕：发 guard_set {enabled}", (lang) => {
+row(43, "#guard-toggle 标记可疑弹幕：发 guard_set {enabled}", (lang) => {
   const page = homePage(lang);
   open(page, "guard");
   inChain(page, "guard-toggle", "guard-body");
@@ -612,7 +647,7 @@ row(46, "#guard-key-save 保存：发 guard_set {backend:claude, key} 带着框�
   assert.equal(page.el("guard-key").value, "");
 });
 
-row(47, "#guard-weak 也显示弱信号：发 guard_set {weak}", (lang) => {
+row(47, "#guard-weak 显示弱信号：发 guard_set {weak}", (lang) => {
   const page = homePage(lang);
   open(page, "guard");
   assertShown(page, "guard-weak");
@@ -633,15 +668,16 @@ row(48, ".gmk-un（动态）关注名单里的「移出」：点了发 guard_mar
   assert.ok(m[0].key, "带着这个人的 key");
 });
 
-row(49, "#guard-clear-auto 清空自动加入的：名单里有自动加入的人才露，点了发 guard_clear_auto", (lang) => {
+row(49, "#guard-clear-auto 全部移出：名单里有自动加入的人才露，点了发 guard_clear_auto", (lang) => {
   const page = homePage(lang);
   open(page, "guard");
   assertShown(page, "guard-clear-auto");
+  inChain(page, "guard-clear-auto", "guard-auto-row");      // 整行一起露、一起藏
   page.el("guard-clear-auto").click();
   assert.deepEqual(sentOf(page, "guard_clear_auto"), [{ type: "guard_clear_auto" }]);
 });
 
-row(50, "#guard-dir-btn 打开规则文件夹：发 open_guard_dir", (lang) => {
+row(50, "#guard-dir-btn 「规则」那一行的打开：发 open_guard_dir", (lang) => {
   const page = homePage(lang);
   open(page, "guard");
   assertShown(page, "guard-dir-btn");
@@ -786,6 +822,7 @@ row(63, "#ui-lang-select 界面语言下拉：发 set_ui_lang；发不出去退�
   change(off, "ui-lang-select", other);
   assert.equal(sentOf(off, "set_ui_lang").length, 0, "断开着：发不出去");
   assert.equal(off.el("ui-lang-select").value, "system", "下拉退回上一个值");
+  assert.deepEqual(langNotSavedBanner(off), LANG_NOT_SAVED[lang]);
 });
 
 // =====================================================================================================================

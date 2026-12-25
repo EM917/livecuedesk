@@ -40,13 +40,12 @@ def test_every_use_in_html_points_to_a_symbol():
 # 「正则真的抓到了名字」的下限：挑新界面里还画得出来的几颗。以前挑的是 warn / octagon / info / arrow-clockwise，
 # 可直播画面换新布局后状态行那几条开头的图标（setIconText 写的 octagon / info / warn / arrow-clockwise）都被样式藏了
 # （.conditions .incident > .i 那一组 display:none，级别改由左边的灯说），字幕旁的「语音识别不确定」三角也藏了
-# （.cap .asr-chip > .i、.live-state > .i）。还画着的：两颗「回到最新」的 arrow-down、状态行可关的那几条的 xmark、
-# 字幕卡片展开区里翻译引擎说明前的 warn
+# （.cap .asr-chip > .i、.live-state > .i）。还画着的：两颗「回到最新」的 arrow-down、状态行可关的那几条的 xmark。
+# 翻译引擎说明前的 warn 三角换成了圆点（#engine-note-lamp），不在这里了
 VISIBLE_ICONS = [
     (r'setIconText\(jumpBtn, "arrow-down"', "arrow-down"),
     (r'setIconText\(commentJump, "arrow-down"', "arrow-down"),
     (r'closeBtn\.appendChild\(iconEl\("xmark"\)\)', "xmark"),
-    (r'setIconText\(engineNote, "warn"', "warn"),
 ]
 
 
@@ -69,7 +68,7 @@ def test_the_icons_picked_above_are_not_hidden_by_the_stylesheet():
     for sels, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         if re.search(r"(^|;)\s*display:\s*none\s*(;|$)", body.strip()):
             hidden |= {" ".join(sel.split()) for sel in sels.split(",") if re.search(r"\.i$", sel.strip())}
-    for host in (".jump-latest", ".incident-close", ".engine-note"):
+    for host in (".jump-latest", ".incident-close"):
         assert not [sel for sel in hidden if host in sel], "{} 里的图标被藏了：{}".format(host, sorted(hidden))
     for gone in (".conditions .incident > .i", ".conditions .health-bar > .i", ".conditions .status-banner > .i",
                  ".conditions #update-text > .i", ".cap .asr-chip > .i", ".live-state > .i"):

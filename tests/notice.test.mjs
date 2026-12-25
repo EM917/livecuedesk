@@ -26,7 +26,7 @@ const TEXT = {
     google: "DeepL 免费额度已用完，且本机没有可用的本地模型，已自动改用 Google 免费接口继续翻译——注意：字幕文本会" +
             "发送给 Google。在 DeepL 升级/续费后重选 DeepL 即可回来。",
     a: "已是最新版本", b: "违禁词表已修改，停止后再开始才生效", c: "浮窗没能打开",
-    checking: "检查更新中…", offline: "未连接到本地服务", gone: "这条弹幕已经不在列表里",
+    checking: "检查更新中…", offline: "未连接到本地服务", gone: "弹幕已不在列表中",
   },
   en: {
     google: "The DeepL free quota is used up, and no local model is available on this computer, so the app " +
@@ -35,7 +35,7 @@ const TEXT = {
     a: "You’re on the latest version", b: "The banned-term list changed. Stop and Start to apply it.",
     c: "The floating window couldn’t open",
     checking: "Checking for updates…", offline: "Not connected to the local service",
-    gone: "That comment is no longer in the list",
+    gone: "Comment no longer in the list",
   },
 };
 

@@ -2962,9 +2962,9 @@ await run('langnotify', async () => {
   const rows = env => jsonLines(env.FSA_NOTIFY_FILE).map(n => [n.lang, n.title, n.subtitle, n.text]);
   const logIn = env => { try { return fs.readFileSync(env.FSA_LOG, 'utf8'); } catch { return ''; } };
   const e1 = envOf('zh-noscript', null), r1 = runL(e1);
-  check('中文、找不到脚本文件:通知是「无法打开闪购助手」、不带路径;运行日志还是原句', r1.status === 1 && same(rows(e1), [['zh', '无法打开闪购助手', '闪购助手', '程序文件不完整。重新下载完整项目。']]) && logIn(e1).includes(`出错:找不到脚本文件:${e1.FSA_SCRIPT}`), { st: r1.status, n: rows(e1) });
+  check('中文、找不到脚本文件:通知是「无法打开闪购助手」、不带路径;运行日志还是原句', r1.status === 1 && same(rows(e1), [['zh', '无法打开闪购助手', '闪购助手', '程序文件不完整。重新下载 LiveCueDesk。']]) && logIn(e1).includes(`出错:找不到脚本文件:${e1.FSA_SCRIPT}`), { st: r1.status, n: rows(e1) });
   const e2 = envOf('en-noscript', 'en'), r2 = runL(e2);
-  check('英文、找不到脚本文件:通知是英文、不带路径;运行日志照旧中文(带路径)', r2.status === 1 && same(rows(e2), [['en', 'Couldn’t open Flash Sale Helper', 'Flash Sale Helper', 'App files are incomplete. Download a fresh copy of the complete project.']]) && logIn(e2).includes(`出错:找不到脚本文件:${e2.FSA_SCRIPT}`), { st: r2.status, n: rows(e2) });
+  check('英文、找不到脚本文件:通知是英文、不带路径;运行日志照旧中文(带路径)', r2.status === 1 && same(rows(e2), [['en', 'Couldn’t open Flash Sale Helper', 'Flash Sale Helper', 'App files are incomplete. Download LiveCueDesk again.']]) && logIn(e2).includes(`出错:找不到脚本文件:${e2.FSA_SCRIPT}`), { st: r2.status, n: rows(e2) });
   const e3 = envOf('zh-nochrome', null, { FSA_SCRIPT: MOCK_SCRIPT }), r3 = runL(e3);
   check('中文、没有 Google Chrome:通知是「未找到 Google Chrome」', r3.status === 1 && same(rows(e3), [['zh', '未找到 Google Chrome', '闪购助手', '将 Google Chrome 安装到「应用程序」文件夹后重试。']]), { st: r3.status, n: rows(e3), log: logIn(e3).slice(-200) });
   const e4 = envOf('en-nochrome', 'en', { FSA_SCRIPT: MOCK_SCRIPT }), r4 = runL(e4);
@@ -3084,7 +3084,7 @@ await run('langdefault', async () => {
   check('lang.json 写坏了、新装、en-US:照旧中文(不当作没有,不跟系统语言),文件不动', xb.st === 1 && xb.lang === '{oops' && same(xb.rows, [ZH_ROW]) && /语言文件读不了/.test(xb.log) && !xb.log.includes('还没选过'), xb);
   // 脚本文件都没有:通知按定下来的语言,但什么都不写(lang.json 在确认脚本文件在以后才写)
   const xs = one('no-script', {}, 'en-US', { FSA_SCRIPT: path.join(g, 'no-script', 'no-such-script.user.js') });
-  check('新装、en-US、找不到脚本文件:通知是英文,lang.json、Chrome 配置目录、控制密钥都没写', xs.st === 1 && xs.lang === null && same(xs.rows, [['en', 'Couldn’t open Flash Sale Helper', 'Flash Sale Helper', 'App files are incomplete. Download a fresh copy of the complete project.']]) && !fs.existsSync(path.join(xs.d, 'chrome-profile')) && !fs.existsSync(path.join(xs.d, 'control-token')), { ...xs, files: fs.readdirSync(xs.d) });
+  check('新装、en-US、找不到脚本文件:通知是英文,lang.json、Chrome 配置目录、控制密钥都没写', xs.st === 1 && xs.lang === null && same(xs.rows, [['en', 'Couldn’t open Flash Sale Helper', 'Flash Sale Helper', 'App files are incomplete. Download LiveCueDesk again.']]) && !fs.existsSync(path.join(xs.d, 'chrome-profile')) && !fs.existsSync(path.join(xs.d, 'control-token')), { ...xs, files: fs.readdirSync(xs.d) });
   // 复查 M2:at 只收 0 ≤ 整数 < 2^52(和页面脚本一样)
   for (const [name, body, want] of [['at = 1e300', '{"lang":"en","at":1e300}\n', 'zh'], ['at = 2^52', `{"lang":"en","at":${2 ** 52}}\n`, 'zh'], ['at = 1.5', '{"lang":"en","at":1.5}\n', 'zh'],
     ['at = 2^53 + 2', `{"lang":"en","at":${2 ** 53 + 2}}\n`, 'zh'], ['at = 2^52 - 1', `{"lang":"en","at":${2 ** 52 - 1}}\n`, 'en'], ['at = 1(默认)', langLine('en', 1), 'en'], ['at = 0', langLine('en', 0), 'en']]) {

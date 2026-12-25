@@ -231,7 +231,7 @@ section('S6', () => {
     ['通知 NO_PORT_EN', 'const NO_PORT_EN = \'Couldn’t connect to the dedicated Chrome\\nPress ⌘Q in the dedicated Chrome, then open Flash Sale Helper again after about 15 seconds.\\nIf its windows are closed, click its Dock icon first.\';'],
     ['通知 ALL_CLOSED_SAY', 'const ALL_CLOSED_SAY = \'闪购助手仍在后台运行\\n点程序坞中的专用 Chrome 图标继续使用。\\n在专用 Chrome 中按 ⌘Q 退出。\';'],
     ['通知 ALL_CLOSED_EN', 'const ALL_CLOSED_EN = \'Flash Sale Helper is still running\\nClick the dedicated Chrome in the Dock to continue.\\nPress ⌘Q in it to quit.\';'],
-    ['启动失败的通知 无法打开闪购助手', 'errorWith(`找不到脚本文件:${SCRIPT_FILE}`, \'无法打开闪购助手\\n程序文件不完整。重新下载完整项目。\', \'Couldn’t open Flash Sale Helper\\nApp files are incomplete. Download a fresh copy of the complete project.\')'],
+    ['启动失败的通知 无法打开闪购助手', 'errorWith(`找不到脚本文件:${SCRIPT_FILE}`, \'无法打开闪购助手\\n程序文件不完整。重新下载 LiveCueDesk。\', \'Couldn’t open Flash Sale Helper\\nApp files are incomplete. Download LiveCueDesk again.\')'],
     ['启动失败的通知 未找到 Google Chrome', 'errorWith(\'没有找到 Google Chrome(应在 /Applications/Google Chrome.app)\', \'未找到 Google Chrome\\n将 Google Chrome 安装到「应用程序」文件夹后重试。\', \'Google Chrome not found\\nInstall Google Chrome in the Applications folder, then try again.\')'],
     ['启动失败的通知 专用 Chrome 启动失败', 'errorWith(\'Chrome 没有启动成功\', \'专用 Chrome 启动失败\\n再次打开闪购助手重试。\', \'The dedicated Chrome didn’t start\\nOpen Flash Sale Helper again to retry.\')'],
     ['启动失败的通知 兜底 errorSay', 'const errorSay = e => (e && typeof e.say === \'string\' ? e.say : \'无法打开闪购助手\\n原因见运行日志，位置见使用说明「遇到问题」。\');'],

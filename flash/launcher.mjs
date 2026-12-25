@@ -1600,7 +1600,7 @@ async function main() {
   if (FRONT) await frontDoor();            // 前台启动:单账号没按 ⌥ 就原样返回;其余都在里面退出
   const pairWhy = wrongPairChrome() || sameSlotOtherPair();   // 0.11.9 起:这个账号已经在另一个窗口(另一对口)开着:不往里塞新窗口,退出。在读写 pid 文件之前;第二小步多看一样:另一对的助手开的是不是我这个账号
   if (pairWhy) await refuseOtherPair(pairWhy);
-  if (!fs.existsSync(SCRIPT_FILE)) throw errorWith(`找不到脚本文件:${SCRIPT_FILE}`, '无法打开闪购助手\n程序文件不完整。重新下载完整项目。', 'Couldn’t open Flash Sale Helper\nApp files are incomplete. Download a fresh copy of the complete project.');
+  if (!fs.existsSync(SCRIPT_FILE)) throw errorWith(`找不到脚本文件:${SCRIPT_FILE}`, '无法打开闪购助手\n程序文件不完整。重新下载 LiveCueDesk。', 'Couldn’t open Flash Sale Helper\nApp files are incomplete. Download LiveCueDesk again.');
   const src = fs.readFileSync(SCRIPT_FILE, 'utf8');
   const version = (src.match(/const VERSION = '([^']+)'/) || [])[1] || '?';
   const source = wrap(src);

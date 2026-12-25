@@ -80,7 +80,7 @@ const RENAME_TABLE = [
   // 界面文案精简时改短的框和通知(F1、F2 的选账号框,F4 的「其他账号正在使用」,F5 的起名框):整句带前后的分隔符。起名框的老句有带「打完名字…」和不带两种老后台
   ['zh|闪购|另一个账号的窗口还开着。请先退出专用 Chrome(窗口关了的话,先点一下 Dock 里的专用 Chrome 图标,再按 ⌘Q),等十几秒,再打开闪购助手。', 'zh|其他账号正在使用|闪购助手|在专用 Chrome 中按 ⌘Q 退出，约 15 秒后再打开闪购助手。\n窗口已关闭时，先点程序坞中的图标。'],
   // 通知改成三段(标题说事、副标题标来源、正文说怎么办):老后台的一整条 → 新的标题|副标题|正文
-  ['zh|闪购|出错:找不到脚本文件:/nonexistent/none.user.js', 'zh|无法打开闪购助手|闪购助手|程序文件不完整。重新下载完整项目。'],
+  ['zh|闪购|出错:找不到脚本文件:/nonexistent/none.user.js', 'zh|无法打开闪购助手|闪购助手|程序文件不完整。重新下载 LiveCueDesk。'],
   ['zh|闪购|出错:没有找到 Google Chrome(应在 /Applications/Google Chrome.app)', 'zh|未找到 Google Chrome|闪购助手|将 Google Chrome 安装到「应用程序」文件夹后重试。'],
   ['en|LiveCueDesk|Error: Google Chrome not found (it should be in /Applications/Google Chrome.app)', 'en|Google Chrome not found|Flash Sale Helper|Install Google Chrome in the Applications folder, then try again.'],
   ['¦要打开哪个账号?(30 秒内没选,就当取消。)¦', '¦30 秒后自动取消。¦'],

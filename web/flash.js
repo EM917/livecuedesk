@@ -1228,7 +1228,9 @@ function flashLineRow(doc, details, line) {
   var body = null, more = null;
   if (line.detail && line.detail.length) {
     body = flashEl(doc, "div", "", line.detail.join("\n"));
-    more = details.attach({ key: "flash:row:" + line.kind, sig: line.sig, name: line.name, body: body });
+    // 「商品后台」可能有两行（页面状态和验证码暂停），读屏名带上状态才分得开
+    var name = line.kind === "page" || line.kind === "captcha" ? line.name + " " + line.text + (line.code || "") : line.name;
+    more = details.attach({ key: "flash:row:" + line.kind, sig: line.sig, name: name, body: body });
   }
   return statusLine(doc, { cls: line.plain ? "flash-plain" : "", tone: line.attn ? "warn" : line.tone || "", name: line.name,
                            sr: line.attn || line.tone === "warn" ? flashAttnSr() : "", value: flashRowValue(doc, line), more: more, body: body });

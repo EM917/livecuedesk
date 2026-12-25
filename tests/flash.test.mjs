@@ -562,7 +562,7 @@ test("详情：点箭头才展开；同一件事重画后照旧开着；换了�
   const click = () => els.detail.querySelector(".dtl-btn").click();
   draw({ page: "login_required", attention: ["page"] });
   assert.deepEqual(page(), { name: "商品后台", value: "未登录", tone: "warn", detail: "在专用 Chrome 中登录 TikTok 后继续。", open: false });
-  assert.equal(els.detail.querySelector(".dtl-btn").getAttribute("aria-label"), "详情：商品后台");
+  assert.match(els.detail.querySelector(".dtl-btn").getAttribute("aria-label"), /^详情：商品后台 \S/, "带上这一行的状态，两行「商品后台」分得开");
   click();
   assert.equal(page().open, true);
   draw({ page: "login_required", attention: ["page"] });

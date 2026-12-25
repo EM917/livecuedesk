@@ -634,7 +634,8 @@ function guardRenderEvents(doc, box, events, ctx) {
       if (row.moreAccounts) {
         ul.appendChild(guardEl(doc, "li", "gev-more", L("另 " + row.moreAccounts + " 个", row.moreAccounts + " more")));
       }
-      det.appendChild(ctx.details.attach({ key: "guard:acc:" + row.id, word: L("查看账号", "View accounts"), body: ul }));
+      det.appendChild(ctx.details.attach({ key: "guard:acc:" + row.id, word: L("查看账号", "View accounts"),
+        name: row.catText + " " + row.timeText, body: ul }));
       det.appendChild(ul);
       el.appendChild(det);
     }

@@ -2558,3 +2558,10 @@ body.home .copyright:not(.noting) a:hover, body.home .copyright:not(.noting) #ap
 @media (max-width: 599.98px) {
   .summary .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* 没有闪购记录时「闪购续开」那一格不出，剩四格：按四格分，右边不空一列 */
+@media (min-width: 860px) {
+  .summary .figs:has(> #sum-fig-renewals.hidden) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 600px) and (max-width: 859.98px) {
+  .summary .figs:has(> #sum-fig-renewals.hidden) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -3071,7 +3071,7 @@ def test_bad_session_scenarios_carry_the_stream_notices(tmp_path):
     quiet = built["reconnect-no-audio"]["messages"][0]["config"]
     assert quiet["incidents"]["session:no_audio"]["text"].startswith(
         "Stream audio: Nothing received for 5 min · Not checked for banned terms\n")
-    assert quiet["status"]["detail"] == ("Live stream: Interrupted. Reconnecting…\n"
+    assert quiet["status"]["detail"] == ("Live stream: Interrupted. Reconnecting in 8 sec…\n"
                                          "Looking up the stream URL again in 2 min.\nInterruption 7 this session.")
 
 

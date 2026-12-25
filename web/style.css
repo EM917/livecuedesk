@@ -1979,6 +1979,8 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 }
 /* 时间靠到最右，和分隔线右端对齐（设计第 7 条）；鼠标移上这一条、或键盘焦点进来时，那颗星盖在时间的位置，时间先藏（用 visibility，不挪别的东西） */
 .cmt-item:hover .cmt-head > .cmt-time, .cmt-item:focus-within .cmt-head > .cmt-time { visibility: hidden; }
+/* 重译中、刚失败时那颗按钮常驻在时间的位置上：时间同样先藏，不露半截 */
+.cmt-item.redoing .cmt-head > .cmt-time, .cmt-item.redo-failed .cmt-head > .cmt-time { visibility: hidden; }
 .guard-mark-btn {
   position: absolute; top: 5px; right: 0; width: 22px; height: 22px; padding: 0;
   border: none; border-radius: 6px; background: transparent; color: var(--label-2);

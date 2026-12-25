@@ -77,7 +77,7 @@ def test_a_new_gap_after_closing_shows_the_banner_again_with_the_next_count(monk
 
     run(scenario())
     text = _shown(server)["text"]
-    assert text.startswith("本场第 2 次：") and "电脑休眠或挂起了约 7 分钟" in text
+    assert text.startswith("电脑休眠约 7 分钟，未监听\n") and text.endswith("\n本场第 2 次。")
     assert len(of_type(rows_of(p.audit.path), "clock_gap")) == 2
     assert p._clock_gap_timer is not None             # 重新挂出，重新计时
 
@@ -95,7 +95,7 @@ def test_closing_what_the_page_saw_does_not_hide_a_newer_gap(monkeypatch, tmp_pa
 
     seen, done = run(scenario())
     assert done is False
-    assert _shown(server)["ts"] != seen and _shown(server)["text"].startswith("本场第 2 次：")
+    assert _shown(server)["ts"] != seen and _shown(server)["text"].endswith("\n本场第 2 次。")
     assert _clears(server) == []
 
 
@@ -141,7 +141,7 @@ def test_ten_quiet_minutes_clear_the_banner_and_a_new_gap_restarts_the_count_dow
         assert abs(second.when() - loop.time() - 600.0) < 5.0 and ts2 != ts1
         # 第一次的计时器（万一已经排进了队列）到点也只认它自己那一条：收不掉第二次的
         assert await p._expire_clock_gap(ts1) is False
-        assert _shown(server)["text"].startswith("本场第 2 次：")
+        assert _shown(server)["text"].endswith("\n本场第 2 次。")
         assert await p._expire_clock_gap(ts2) is True
 
     run(scenario())
@@ -219,10 +219,10 @@ def test_the_english_banner_counts_on_after_it_was_closed(monkeypatch, tmp_path)
     with i18n.use(i18n.EN):
         run(scenario())
         text = i18n.render(_shown(server)["text"], i18n.EN)
-    assert text.endswith(" This computer was asleep or suspended for about 7 min. The app wasn’t "
-                         "running, so that part of the stream wasn’t monitored. During streams, "
-                         "keep the computer plugged in with the lid open. This has happened 2 "
-                         "times this session.")
+    assert text.startswith("Computer slept for about 7 min. Not monitored.\n")
+    assert text.endswith(": this computer was asleep or suspended and wasn’t monitoring.\n"
+                         "During streams, keep the computer plugged in with the lid open.\n"
+                         "Times this session: 2.")
 
 
 def test_the_page_offers_the_close_button_on_exactly_the_same_banners():

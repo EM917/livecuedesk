@@ -34,7 +34,7 @@ LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 RE
 N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
 暂无报警	No alerts	Nothing yet	报警那一格开着、还没有命中时
 报警已关闭，命中仅记录	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
-已连接 · 只用规则	Connected · Rules only		弹幕那一格展开时的标题行
+已连接 · 仅规则	Connected · Rules only		弹幕那一格展开时的标题行
 已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
 N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
 评论流状态 · 新 N 条	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
@@ -55,7 +55,7 @@ N 条新报警 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	new 
 字幕译成{语言}	Captions in {language}	Translating to	首页字幕卡片的第二行
 已回退	Fallback	Fell back | Downgraded	首页字幕卡片的黄色状态字
 等模型 · {引擎名}	Waiting for model · {engine}		选了本地引擎、模型没下好、先用别的引擎时
-只用规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
+仅规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
 闪购提醒：开启	Flash Sale Notices: On	Notices on	首页闪购卡片第二行；整句各一条，不拼
 闪购提醒：关闭	Flash Sale Notices: Off		同上
 开着 · N 人在看	On · {n} watching	On · {n} viewers	首页手机同看卡片的状态字
@@ -94,7 +94,7 @@ N 项功能未生效	{n} features aren’t working		单数写 1 feature isn’t 
 不限（默认）	Any (default)	All brands	None 会被读成「没有品牌」
 品牌词表	brand glossary	brand list	帮助翻译用的品牌词
 粉丝	Follower	Fan | Friend	TikTok 随弹幕发的「和主播的关系」；Fan 太泛
-送过礼	Gifter	Donor	Donor 带慈善含义
+送礼	Gifter	Donor	Donor 带慈善含义
 订阅	Subscriber		同上
 词表	glossary	dictionary	帮助翻译用的
 违禁词表	banned-term list	blacklist | banned glossary	必须和 glossary 分开：它决定报不报警

@@ -197,14 +197,14 @@ function guardCapsule(state) {
            reenable: st === "tripped", reenableOk: state.reenable_ok !== false };
 }
 
-/* 卡片上的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「只用规则」 */
+/* 卡片上的一句摘要：开关 · 复核方式 · 关注人数。复核方式写实际在起作用的：选了 Claude 但没在复核就写「仅规则」 */
 function guardSummaryParts(state, nMarked) {
   var st = state || {};
   var on = !!st.enabled;
   var parts = [on ? L("开启", "On") : L("关闭", "Off")];
   if (on) {
     parts.push(st.status === "claude" || st.status === "paused" ? L("规则 + Claude", "Rules + Claude")
-                                                               : L("只用规则", "Rules only"));
+                                                               : L("仅规则", "Rules only"));
   }
   var n = Math.max(0, Math.round(Number(nMarked != null ? nMarked : st.n_marked) || 0));
   if (n > 0) parts.push(LN(n, "关注 " + n + " 人", n + " marked", n + " marked"));

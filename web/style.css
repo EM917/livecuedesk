@@ -1899,7 +1899,7 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .cmt-head { font-size: var(--fs-footnote); color: var(--label-2); font-variant-numeric: tabular-nums; }
 .cmt-rel { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px;
   line-height: 16px; color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
-/* 粉丝 / 送过礼 / 订阅：三种标签都是中性的小标签，靠字区分，不再有蓝、紫、灰三种底 */
+/* 粉丝 / 送礼 / 订阅：三种标签都是中性的小标签，靠字区分，不再有蓝、紫、灰三种底 */
 /* 长网址、长串没有空格可断：放大字号后会顶出弹幕栏被裁掉（2026-10-15 演示里一条带网址的弹幕） */
 .cmt-zh { font-size: calc(15px * var(--cap-scale)); line-height: 1.5; margin-top: 1px; overflow-wrap: anywhere; }
 .cmt-zh.pending { color: var(--label-2); font-style: normal; font-size: calc(var(--fs-callout) * var(--cap-scale)); }
@@ -1927,6 +1927,8 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 }
 .cmt-source.on::before { background: var(--on); box-shadow: none; }
 .cmt-source.warn::before { background: var(--attention); box-shadow: none; }
+.cmt-source.fail::before { background: var(--fail); box-shadow: none; }
+.cmt-subline > .dtl-body { flex: 1 0 100%; margin-top: 0; }   /* 详情另起一行 */
 /* 评论流断开重连：子行那句用黄字、灯改黄，灯和字隔 8px（灯 8px + 内边距 16px；设计第 4 条） */
 .cmt-source.disc { padding-left: calc(var(--lamp-dense) + 8px); color: var(--attention); }
 /* ---------- 弹幕留意（Comment Review，web/guard.js） ----------

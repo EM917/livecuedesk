@@ -549,6 +549,7 @@ class CaptionServer:
             if "backend" in msg:
                 self.config["comment_backend"] = msg.get("backend")
                 self.config["comment_detail"] = msg.get("detail", "")
+                self.config["comment_tone"] = msg.get("tone")
         elif msg.get("type") == "comment_update":
             # 译文是后补的：历史里那条也要补上，否则重连回放会只剩原文/pending
             for c in reversed(self.comments):

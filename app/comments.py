@@ -27,7 +27,7 @@ from collections import OrderedDict
 
 from . import comment_redo as redo
 from .glossary import for_target
-from .i18n import L
+from .i18n import L, with_detail
 from .translator import (MAX_LENGTH_RATIO, REPLY_RETRIES, CachedTranslator, ClaudeTranslator,
                          adds_a_sentence, begin_translate_call, engine_is_claude, is_chinese,
                          looks_fabricated, text_weight, translate_call_outcome)
@@ -52,12 +52,11 @@ _LEADING_NUM_RE = re.compile(r"^\s*\d+\s*[.。、)）:：]\s*")   # i18n: data
 #     而且接的可能是用户自己的本机服务，用量和能力都不知道。
 # 其它引擎下弹幕只显示原文，每场提示一次。
 COMMENT_ENGINES = ("hymt2", "gemma", "claude")
-REMOTE_ENGINE_HINT = L("当前翻译引擎不翻译弹幕（只有本地 Hy-MT2 1.8B、本地 TranslateGemma 和 Claude 会），弹幕只显示原文",
-                       "The current translation engine doesn’t translate comments. Only Local "
-                       "Hy-MT2 1.8B, Local TranslateGemma and Claude do, so comments show the "
-                       "original text.")
-LARGE_MODEL_HINT = L("弹幕不用本地 Hy-MT2 7B 翻译，只显示原文",
-                     "Comments aren’t translated with local Hy-MT2 7B. They show the original text.")
+ORIGINAL_ONLY_HINT = with_detail(
+    L("弹幕翻译：当前引擎不支持", "Comment translation: Not available with this engine"),
+    L("弹幕仅显示原文。", "Comments show the original text."),
+    L("支持弹幕翻译的引擎：本地 Hy-MT2 1.8B、本地 TranslateGemma、Claude。",
+      "Engines that translate comments: Local Hy-MT2 1.8B, Local TranslateGemma and Claude."))
 _NOT_YET = object()
 
 
@@ -67,11 +66,8 @@ def engine_allows_comments(translator):
 
 
 def original_only_hint(translator):
-    """弹幕只显示原文时对中控说的那句话。7B 是本地模型，不能和其它引擎一样说成
-    「不翻译弹幕的引擎」。"""
-    if getattr(translator, "name", None) == "hymt2-7b":
-        return LARGE_MODEL_HINT
-    return REMOTE_ENGINE_HINT
+    """弹幕只显示原文时对中控说的那句话。远程引擎和本地 7B 说的是同一件事，同一句。"""
+    return ORIGINAL_ONLY_HINT
 
 
 def _comment_claude():

@@ -2992,13 +2992,14 @@ def test_bad_session_scenarios_carry_the_stream_notices(tmp_path):
     built = S.build(tmp_path)
     bad = built["live-bad"]["messages"]
     incidents = bad[0]["config"]["incidents"]
-    assert incidents["session:audio_rate"]["text"].startswith("Only 30% of stream audio arrived in the "
-                                                              "last 5 min.")
+    assert incidents["session:audio_rate"]["text"].startswith(
+        "Stream audio: 30% received · Rest not checked for banned terms\nMeasured over the last 5 min.")
     assert incidents["session:clock_gap"]["text"]
     stats = [m for m in bad if m["type"] == "stats"]
     assert stats and stats[-1]["coverage_low"] is True and stats[-1]["coverage_pct"] == 31
     quiet = built["reconnect-no-audio"]["messages"][0]["config"]
-    assert quiet["incidents"]["session:no_audio"]["text"].startswith("No stream audio for 5 min.")
+    assert quiet["incidents"]["session:no_audio"]["text"].startswith(
+        "Stream audio: Nothing received for 5 min · Not checked for banned terms\n")
     assert quiet["status"]["detail"] == ("The current stream URL isn’t returning data. The app keeps "
                                          "retrying and looks up the stream URL again in 2 min.")
 

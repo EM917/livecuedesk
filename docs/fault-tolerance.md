@@ -106,7 +106,7 @@ valid for about two weeks, so one capture covers a whole stream. See also
 - Every step of stopping a stalled stream has a time limit, and a stall in
   any step is recorded. On macOS and Linux a second stop signal follows 0.5 s
   after the first: measured stops of a stalled ffmpeg take under 1 s instead
-  of 5 s, and the audio ffmpeg still had is kept. "No stream audio for N min"
+  of 5 s, and the audio ffmpeg still had is kept. "Stream audio: Nothing received for N min"
   appears after 2 minutes without stream audio, and a notice plus a badge
   under the large caption appear when less than 70% of the last 5 minutes
   arrived. Audio that arrives late, when a stalled connection is closed, is
@@ -149,7 +149,7 @@ valid for about two weeks, so one capture covers a whole stream. See also
   the app also looks for a newer TikTokLive, this time under the yt-dlp
   rules (a 7.x version at least 7 days old, not while monitoring or during
   Update Now). Refusals come while monitoring, so in practice this check
-  installs nothing, and the Comments panel says the component isn't updated
+  installs nothing, and Details in the Comments panel says the component isn't updated
   during monitoring. Update Now also installs a newer TikTokLive when the
   new release requires one.
 - While monitoring, the computer is kept from going to sleep on its own, and a

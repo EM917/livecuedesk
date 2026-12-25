@@ -301,7 +301,7 @@ test("结束卡片：只有 ended / error 才有；标题只写状态，说明�
   }
   F.floatReduce(s, { type: "status", state: "ended", detail: "上一场字幕在下方。" });
   assert.deepEqual(F.floatEndView(s), { state: "ended", title: "直播已结束", note: "详情见主窗口。" });
-  F.floatReduce(s, { type: "status", state: "error", detail: "内部错误，已停止：boom" });
+  F.floatReduce(s, { type: "status", state: "error", detail: "监听：已停止 · 内部错误\nboom" });
   assert.deepEqual(F.floatEndView(s), { state: "error", title: "监听已停止", note: "详情见主窗口。" });
   // detail 不转述（主窗口的横幅里才有）：卡片上的字不随它变
   F.floatReduce(s, { type: "status", state: "error", detail: "别的原文" });

@@ -15,8 +15,8 @@ import { loadDesktop, hello, T } from "./desktop-page.mjs";
 
 const KEY = "session:clock_gap";
 const CLOSE = { zh: "关闭", en: "Close" };
-const GAP1 = "18:07–18:08 电脑休眠或挂起了约 29 秒，程序没有运行，这段时间的直播没有监听。直播期间请接电源、不要合盖";
-const GAP2 = "本场第 2 次：18:20–18:21 电脑休眠或挂起了约 40 秒，程序没有运行，这段时间的直播没有监听。直播期间请接电源、不要合盖";
+const GAP1 = "电脑休眠约 29 秒，未监听\n18:07–18:08 电脑休眠或挂起，期间未监听。\n直播时接通电源，勿合盖。";
+const GAP2 = "电脑休眠约 40 秒，未监听\n18:20–18:21 电脑休眠或挂起，期间未监听。\n直播时接通电源，勿合盖。\n本场第 2 次。";
 const AUDIT = "审计日志写不进去";
 const LOGIN = "login-unreadable";
 // 样例照 app/browser_login.py no_login_notice 的样子抄（虚构路径）：超过 3 行，页面只露第一行
@@ -34,6 +34,8 @@ const LOGIN_TEXT = "读不到 Safari 里的 TikTok 登录，系统没给权限�
 const rows = (page) => page.el("incident-bar").children;
 // 一行 = 级别图标 + 文字 <span>（+ 能关的那条另有 ×）：只取文字那一截
 const textOf = (row) => row.children.filter((c) => c.tagName === "SPAN").map((s) => s.textContent).join("");
+// 有详情的那几条：主行后面接着「详情」按钮，再是藏着的详情
+const drawn = (text, lang) => text.replace("\n", lang === "en" ? "Details" : "详情");
 const closeOf = (row) => row.querySelector(".incident-close");
 const dismissals = (page) => page.sent.filter((m) => m.type === "dismiss_incident");
 
@@ -52,7 +54,7 @@ for (const lang of ["zh", "en"]) {
     withIncidents(page);
     const [audit, gap] = rows(page);                       // 按出现的先后排：审计那条先出现
     assert.equal(textOf(audit), AUDIT);
-    assert.equal(textOf(gap), GAP1);
+    assert.equal(textOf(gap), drawn(GAP1, lang));
     assert.equal(closeOf(audit), null, "别的提示照旧不能关");
     assert.equal(audit.classList.contains("dismissible"), false);
     const btn = closeOf(gap);
@@ -81,7 +83,7 @@ for (const lang of ["zh", "en"]) {
     withIncidents(page);
     closeOf(rows(page)[1]).click();
     page.push({ type: "incident", id: KEY, level: "warn", text: GAP2, ts: T + 800 });
-    const gap = rows(page).find((r) => textOf(r) === GAP2);
+    const gap = rows(page).find((r) => textOf(r) === drawn(GAP2, lang));
     assert.ok(gap && closeOf(gap), "重新挂出的那条照样有 ×");
     closeOf(gap).click();
     assert.deepEqual(dismissals(page).map((m) => m.ts), [T + 5, T + 800]);
@@ -104,7 +106,7 @@ for (const lang of ["zh", "en"]) {
     page.disconnect();
     closeOf(rows(page)[1]).click();
     assert.deepEqual(dismissals(page), []);
-    assert.deepEqual(rows(page).map(textOf), [AUDIT, GAP1], "没发出去：这一页也不收");
+    assert.deepEqual(rows(page).map(textOf), [AUDIT, drawn(GAP1, lang)], "没发出去：这一页也不收");
     page.connect();
     closeOf(rows(page)[1]).click();
     assert.equal(dismissals(page).length, 1);

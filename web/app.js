@@ -180,7 +180,8 @@
   var guardDirBtn = document.getElementById("guard-dir-btn");
   var guardRulesEl = document.getElementById("guard-rules");
   var backendState = "idle";   // 后端 TikTokLive 抓取协程的状态：idle/connecting/connected/disconnected/error/unavailable
-  var backendDetail = "";      // backendState 为 error/unavailable 时的说明文字
+  var backendDetail = "";      // 后端给的说明：第一行是主行，换行以后是详情
+  var backendTone = null;      // 后端另给的圆点颜色（""＝灰、"warn"＝黄）；null＝照 backendState 画
   var streamActive = false;    // 直播中/连接中：这时面板即使空着也要显示
   // 违禁词警示：默认关闭（负责人明确要求，见 CLAUDE.md），实际值以后端 hello/
   // alert_mode 广播为准；本地只在用户没点过开关、也还没收到后端值之前用这个默认。
@@ -1547,7 +1548,10 @@
         sessionCaptionSeen = false;
         if (msg.config) {
           syncCaptionSize(msg.config);
-          if (msg.config.comment_backend) backendState = msg.config.comment_backend;
+          if (msg.config.comment_backend) {
+            backendState = msg.config.comment_backend;
+            backendTone = msg.config.comment_tone == null ? null : msg.config.comment_tone;
+          }
           if (msg.config.comment_detail != null) backendDetail = msg.config.comment_detail;
           // 弹幕留意：状态、事件、关注名单以服务端为准，整份换掉；回放里带来的事件不算新事件
           applyGuardConfig(msg.config, true);
@@ -1691,7 +1695,7 @@
           fillRoomInput(msg.room_url);
           // 换主播（专家审查 F5）：这条 config 是停完上一位之后才到的，新一场的第一条 status 还要再等开场
           // 那几步。胶囊和「正在连接 @…」的主播名都取自输入框，以前要等那条 status 才改过来，这几秒里
-          // 胶囊写着「连接中 · @上一位」，横幅却已经是「正在切换到 @新的」。现在输入框一换就按最近
+          // 胶囊写着「连接中 · @上一位」，横幅却已经是「正在切换至 @新的…」。现在输入框一换就按最近
           // 一条 status 的状态重画这两处；横幅的字是服务端写的，不动
           if (isListening(statusState)) {
             paintStatusText(statusState);
@@ -1787,6 +1791,7 @@
         if (msg.backend) {
           backendState = msg.backend;
           backendDetail = msg.detail || "";
+          backendTone = msg.tone == null ? null : msg.tone;
         }
         refreshCommentPanel();
         break;
@@ -3099,6 +3104,8 @@
   // show 只看 streamActive，不再是「有内容也算」：待机页面（含刚停止那一刻）
   // 不该显示上一场的弹幕面板/小入口，但列表内容本身不清空，下一场开始时
   // streamActive 一变回 true，原样恢复显示。
+  details.attach({ key: "comment-source", btn: document.getElementById("comment-source-more"),
+                   body: document.getElementById("comment-source-detail") });
   function refreshCommentPanel() {
     var has = sessionHasComments();
     var show = streamActive;
@@ -3109,10 +3116,11 @@
 
     // 标题旁的小字状态 + 空态文案：中控要能一眼分清「没人发弹幕」和
     // 「抓取本身出了问题」，两者处理方式完全不同（前者等，后者去修）。
-    // 后端说明原样写进去，太长由 CSS 截成最多 6 行（style.css .cmt-source）：以前在这里按
-    // 80 个字符截，英文只截得出半句话（spec §11 第 6 条）
+    // 后端说明的第一行原样写进去，太长由 CSS 截成最多 6 行（style.css .cmt-source）：以前在这里按
+    // 80 个字符截，英文只截得出半句话（spec §11 第 6 条）。换行以后的是详情，收在「详情」后面（web/detail.js）
     var title, cls = "cmt-source", emptyText, headTip = "";
     commentHeadWarnText = false;     // 只有「重新连接中」这一种：标题行那句用黄字（设计第 4 条）
+    commentHeadFault = false;
     // 小字状态在标题行下面的子行里（#comment-source），英文不再重复「评论流」这个主语。
     // 标题行另写一个短的状态词配灯（commentHeadWord / commentHeadTone，paintCommentHead 画）：断开时写「重新连接中」配黄灯，
     // 子行不再重复。空白区只有连上了才写「暂无弹幕」，别的都写「弹幕未连接」：没连上不能读成没人发
@@ -3133,9 +3141,11 @@
       emptyText = notConnected;
       commentHeadWord = L("连接中", "Connecting…");
       commentHeadTone = "warn";
-    } else if (backendState === "disconnected") {
-      title = "";
-      cls += " warn disc hidden";
+    } else if (backendState === "disconnected" || backendState === "silent_restart") {
+      // silent_restart：连着但久没动静，程序正要重连。带着说明时子行露出来（多久没收到在详情里）
+      title = backendState === "silent_restart" ? backendDetail || "" : "";
+      cls += " warn disc";
+      if (!title) cls += " hidden";
       commentHeadWarnText = true;
       emptyText = notConnected;
       commentHeadWord = L("重新连接中", "Reconnecting…");
@@ -3145,12 +3155,13 @@
       // 后端还会发 offline / not_found / login_required / blocked 之类带原因的
       // 状态：没有专门分支的一律把 detail 原样给中控看，别显示成「未连接」
       // 让人以为弹幕功能没启动
-      var detail = backendDetail || "";
-      title = detail;
-      cls += " warn";
+      // 不是出错的（粘的是流地址、启动参数关了、主播未在直播、正在安装组件）后端另给圆点颜色
+      title = backendDetail || "";
+      commentHeadTone = backendTone === null ? "fail" : backendTone;
+      if (commentHeadTone) cls += " " + commentHeadTone;
       emptyText = notConnected;
       commentHeadWord = L("未连接", "Not connected");
-      commentHeadTone = "fail";
+      commentHeadFault = true;
     } else {
       title = L("未连接", "Not connected");
       // 没有原因、也不在重连：标题行已经写「未连接」，下面那行不再重复（只在有原因或在重连时出现）
@@ -3160,8 +3171,11 @@
       commentHeadTone = "";
     }
 
-    commentSource.textContent = title;
+    var lines = foldLines(title);
+    commentSource.textContent = lines[0] || "";
     commentSource.className = cls;
+    details.fill("comment-source", cls.indexOf("hidden") >= 0 ? [] : lines.slice(1),
+                 String(lines[0] || "").replace(/\d+/g, ""));
     syncCmtSubline();
     if (commentTitleEl) {
       if (headTip) commentTitleEl.title = headTip;
@@ -3171,19 +3185,20 @@
     paintCommentHead();
   }
 
-  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「已连接 · 只用规则」），收起写「评论流状态 · 新 N 条」
-  // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红、没连空心。
-  // 留意方式的几个词是 guard.js guardSummary 已有的（只用规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
+  // 弹幕格的标题行：灯 + 一行状态字。没有没看过的红条时，展开写「评论流状态 · 留意方式」（如「已连接 · 仅规则」），收起写「评论流状态 · N 条新弹幕」
+  // （收起后新来几条，没有就只写状态）；有没看过的红条时展开、收起都整句换成「N 件需要留意」（黄字）。灯只说评论流：连上绿、连接中和断开黄、出错红（后端另给了颜色的照它画）、没连空心。
+  // 留意方式的几个词是 guard.js guardSummary 已有的（仅规则 / 规则 + Claude）；别的状态（关着、暂停、熔断……）写 guard.js
   // 的整句，放不下省略号，完整的在 title 里
   var commentHeadState = document.getElementById("comment-head-state");
   var commentLamp = document.getElementById("comment-lamp");
   var commentHeadWord = L("未连接", "Not connected");
   var commentHeadTone = "";
   var commentHeadWarnText = false;
+  var commentHeadFault = false;          // 弹幕没连上、后端给了原因：标题行以它为准，不换成「N 件需要留意」
   var commentsNewWhileCollapsed = 0;     // 弹幕格收着期间新来了几条（renderComment 数，展开、清空、重连时清零）
   function guardHeadText(st) {
     if (!st || !st.status) return "";
-    if (st.status === "rules") return L("只用规则", "Rules only");
+    if (st.status === "rules") return L("仅规则", "Rules only");
     if (st.status === "claude") return L("规则 + Claude", "Rules + Claude");
     var cap = guardCapsule(st);
     return cap ? cap.text : "";
@@ -3191,12 +3206,12 @@
   function paintCommentHead() {
     if (!commentHeadState) return;
     var collapsed = commentPanel.classList.contains("collapsed");
-    // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；评论流出错（tone=fail）时仍以出错为准
-    var review = guardRedUnseen > 0 && commentHeadTone !== "fail";
+    // 有没看过的留意（红级）时，展开和收起都写「N 件需要留意」、灯和字黄（设计第 14 条）；评论流没连上、有原因时仍以它为准
+    var review = guardRedUnseen > 0 && !commentHeadFault;
     var mode = guardState && streamActive ? guardHeadText(guardState) : "";
     var n = commentsNewWhileCollapsed;
     var text = review ? LN(guardRedUnseen, guardRedUnseen + " 件需要留意", "1 to review", guardRedUnseen + " to review")
-      : collapsed ? (n ? L(commentHeadWord + " · 新 " + n + " 条", commentHeadWord + " · " + n + " new") : commentHeadWord)
+      : collapsed ? (n ? L(commentHeadWord + " · " + n + " 条新弹幕", commentHeadWord + " · " + n + " new") : commentHeadWord)
       : (mode && commentHeadTone === "on" ? commentHeadWord + " · " + mode : commentHeadWord);   // 没连上时只写「未连接」
     if (commentHeadState.textContent !== text) commentHeadState.textContent = text;
     commentHeadState.title = text;
@@ -3211,9 +3226,9 @@
   // 带 mutual 的只标「粉丝」（互关里观众那一侧一定关注了主播），和 follower 并成一个。
   // 抓取端照旧收 mutual（字段统计、审计都不动），只是页面不画。只在电脑上显示，手机页收不到这个字段
   var REL_LABELS = {
-    follower: [L("粉丝", "Follower"), L("关注了主播", "Follows the streamer")],
-    gifter: [L("送过礼", "Gifter"), L("给主播送过礼物", "Has sent the streamer a gift")],
-    subscriber: [L("订阅", "Subscriber"), L("订阅了主播", "Subscribes to the streamer")],
+    follower: [L("粉丝", "Follower"), L("已关注主播", "Follows the streamer")],
+    gifter: [L("送礼", "Gifter"), L("送过礼物", "Has sent the streamer a gift")],
+    subscriber: [L("订阅", "Subscriber"), L("已订阅主播", "Subscribes to the streamer")],
   };
   function relTags(rel) {
     if (!Array.isArray(rel)) return [];
@@ -4203,6 +4218,7 @@
 
   function drawIncidents() {
     if (incidentBar) details.keepFocus(redrawIncidents);
+    syncHealthCond();      // 说同一件事的健康提示让给持续提示，那条撤掉了再放出来
   }
 
   function redrawIncidents() {
@@ -4260,22 +4276,51 @@
     // 晚到的一条不该再把它揭开
     if (msg.level === "ok" || !streamActive) {
       healthBar.classList.add("hidden");
+      details.forget("health");
       syncHealthCond();
       return;
     }
-    setIconText(healthBar, barIconFor(msg.level), stripStatusEmoji(msg.text || ""));
-    boldTitle(healthBar.lastChild);
+    details.keepFocus(function () { drawHealth(msg.level, stripStatusEmoji(msg.text || "")); });
     healthBar.classList.remove("hidden");
     healthBar.classList.toggle("degraded", msg.level === "degraded");
     healthBehindSec = Math.round(Number(msg.backlog_sec) || 0);
     syncHealthCond();
   }
 
+  // 照同一个约定（BANNER_FOLD_LINES）：第一行是主行，换行以后都是详情
+  function drawHealth(level, text) {
+    var lines = foldLines(text);
+    healthMain = lines[0] || "";
+    setIconText(healthBar, barIconFor(level), healthMain);
+    var span = healthBar.lastChild;
+    if (lines.length > BANNER_FOLD_LINES) {
+      var rest = document.createElement("div");
+      rest.className = "incident-rest";
+      rest.textContent = lines.slice(BANNER_FOLD_LINES).join("\n");
+      span.appendChild(details.attach({ key: "health", name: healthMain, word: L("详情", "Details"),
+                                        body: rest, cls: "banner-more", sig: healthMain.replace(/\d+/g, "") }));
+      span.appendChild(rest);
+    } else {
+      details.forget("health");
+    }
+    boldTitle(span);
+  }
+
+  // 有没有哪条持续提示的主行和这一行一字不差（识别连续出错、改用 CPU 时后端两种都发）
+  function incidentMainIs(main) {
+    return !!main && Object.keys(incidents).some(function (k) {
+      return mainLine(stripStatusEmoji(incidents[k].text)) === main;
+    });
+  }
+
   // 状态行里「识别落后」那一条：落后（lagging）要留意，降级（degraded）出问题。显示、隐藏照旧由上面和收起它的几处切 .hidden；
   // 取景框右角的「无延迟 / 延迟 N 秒」跟着同一份（paintFrameCorner）
+  // 某条持续提示的主行和它一字不差时，状态行里只留那一条；#health-bar 的显示不动，右角照旧看它
   var healthBehindSec = 0;
+  var healthMain = "";
   function syncHealthCond() {
-    mirrorCond("health", healthBar, healthBar.classList.contains("degraded") ? "fail" : "attn");
+    if (incidentMainIs(healthMain)) conds.remove("health");
+    else mirrorCond("health", healthBar, healthBar.classList.contains("degraded") ? "fail" : "attn");
     paintFrameCorner();
   }
 

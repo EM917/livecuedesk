@@ -25,7 +25,7 @@ self._stream_active、self._update_in_progress、self._model_download_progress�
 """
 import asyncio
 
-from .i18n import L, bimap, of
+from .i18n import L, bimap, of, with_detail
 
 
 class AsrPrefetchMixin:
@@ -171,9 +171,10 @@ class AsrPrefetchMixin:
             return
         model = fetch.get("model")
         await self.server.status(
-            "connecting", L("语音识别模型 {} 还在下载，等它下完再开始识别…",
-                            "Speech model {} is still downloading. Recognition starts when it finishes…")
-            .format(model))
+            "connecting", with_detail(
+                L("语音模型：下载中", "Speech model: Downloading…"),
+                L("{} 下载完成后开始识别。", "Speech recognition starts when {} finishes downloading.")
+                .format(model)))
         # 从提前下载记下的起点算（还没量到就自己量）：已经下好的那部分算在进度里，不从 0% 重新开始
         watcher = asyncio.ensure_future(self._model_download_progress(model, baseline=fetch.get("baseline")))
         try:

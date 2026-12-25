@@ -30,7 +30,7 @@ const TEXT = {
   en: {
     timeout: "TikTok’s API didn’t report the stream as live for 30 min. Monitoring stopped. Click Start to start again.",
     demo: "Demo mode: built-in sample lines simulate live captions (not connected to a real stream)",
-    connected: "Connected",
+    connected: "Connected", notConnected: "Not connected",
     updating: "Updating…",
     pass: "All passed",
     fail: "1 feature isn’t working",
@@ -39,7 +39,7 @@ const TEXT = {
   zh: {
     timeout: "30 分钟内 TikTok 接口一直没有返回在播状态，监听已停止。可以点「开始翻译」重新开始。",
     demo: "演示模式：内置台词模拟直播字幕（未连接真实直播）",
-    connected: "已连接",
+    connected: "已连接", notConnected: "未连接",
     updating: "更新中…",
     pass: "全部通过",
     fail: "1 项功能未生效",
@@ -123,9 +123,36 @@ for (const lang of ["en", "zh"]) {
     page.push({ type: "comment_source", backend: "error", detail: "HTTP 400" });
     assert.ok(shown(source));
     assert.equal(source.textContent, "HTTP 400");
-    assert.ok(source.classList.contains("warn"));
+    assert.ok(source.classList.contains("fail"));     // 圆点和标题行的灯一样红
     assert.equal(head.title, "");
+    // 第一行是主行，换行以后收在「详情」后面
+    const more = page.el("comment-source-more"), rest = page.el("comment-source-detail");
+    assert.ok(!shown(more), "没有详情就没有按钮");
+    page.push({ type: "comment_source", backend: "error", detail: "A 5\nB\nC" });
+    assert.equal(source.textContent, "A 5");
+    assert.ok(shown(more) && !shown(rest));
+    more.click();
+    assert.ok(shown(rest));
+    assert.deepEqual(rest.children.map((p) => p.textContent), ["B", "C"]);
+    page.push({ type: "comment_source", backend: "error", detail: "A 4\nB" });
+    assert.ok(shown(rest), "只是数字变了，照旧展开着");
+    page.push({ type: "comment_source", backend: "error", detail: "D\nB" });
+    assert.ok(!shown(rest), "换了一件事，收起");
+    // 久没动静、正要重连：黄灯写重新连接中，多久没收到在详情里
+    page.push({ type: "comment_source", backend: "silent_restart", detail: "R\nS" });
+    assert.ok(shown(source) && source.classList.contains("warn"));
+    assert.equal(source.textContent, "R");
+    assert.equal(page.el("comment-head-state").textContent, lang === "en" ? "Reconnecting…" : "重新连接中");
+    assert.equal(page.el("comment-lamp").className, "lamp warn");
+    // 不是出错的，后端另给圆点颜色；不给照旧红
+    for (const [tone, lamp] of [["", "lamp"], ["warn", "lamp warn"], [undefined, "lamp fail"]]) {
+      page.push({ type: "comment_source", backend: "unavailable", detail: "X", tone });
+      assert.equal(page.el("comment-lamp").className, lamp, String(tone));
+      assert.equal(source.classList.contains("fail"), tone === undefined);
+      assert.equal(page.el("comment-head-state").textContent, W.notConnected);
+    }
     page.push({ type: "comment_source", backend: "connected" });     // 又连上：再收起
+    assert.ok(!shown(more) && !shown(rest));
     assert.ok(!shown(source));
     assert.equal(head.title, W.connected);
     // 空态那句留着：连上了但还没人发

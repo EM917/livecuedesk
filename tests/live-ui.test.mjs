@@ -82,7 +82,7 @@ test("大小未知、后端只给了已下载的 mb：写「正在下载语音�
   }
 });
 test("没有 progress、只有 detail、kind 认不出：照旧「正在连接 @…」（不把横幅那句搬进来）", () => {
-  // connectHint 根本不收 detail：横幅里的「正在解析直播流地址…」之类不会在中间再写一遍
+  // connectHint 根本不收 detail：横幅里的「正在获取流地址…」之类不会在中间再写一遍
   for (const progress of [undefined, null, {}, "model_download", { kind: "other", pct: 50 }, { pct: 50 }]) {
     assert.deepEqual(connectHint("connecting", "luna_demo", false, progress),
       { show: true, inline: false, text: "正在连接 @luna_demo…" }, JSON.stringify(progress));

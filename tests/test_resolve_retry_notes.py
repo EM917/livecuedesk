@@ -124,7 +124,7 @@ def test_no_observation_when_the_first_layer_read_a_sign_in_or_read_nothing(look
 
 
 def test_the_first_lookup_is_not_announced_twice(lookups):
-    """第一次查流地址之前 _run_session 已经发过「正在解析直播流地址…」：只在重试前发「第 i/n 次」。"""
+    """第一次查流地址之前 _run_session 已经发过「正在获取流地址…」：只在重试前发「第 i/n 次」。"""
     p, server, script = lookups
     with pytest.raises(ResolveError):
         asyncio.run(p._resolve_media(ROOM))

@@ -176,13 +176,13 @@ stream URL fails six times in a row. A pasted stream URL stops after two
 connection attempts in a row with no audio. The status line counts the
 interruptions in this session ("interruption 7 this session").
 
-Two notices say how much was heard. "No stream audio for N min" appears after
-2 minutes without stream audio and goes away with the first audio. "Only N% of
-stream audio arrived in the last 5 min" appears when less than 70% arrived,
+Two notices say how much was heard. "Stream audio: Nothing received for
+N min" appears after 2 minutes without stream audio and goes away with the first
+audio. "Stream audio: N% received" appears when less than 70% of the last 5 minutes arrived,
 and goes away above 85%; a small "Last 5 min: N% received" badge under the
 large caption shows the same number. Audio that only arrives late, when the
 app closes a stalled connection, is still transcribed and checked for banned
-terms; it doesn't count as received in real time, and the notices say how much
+terms; it doesn't count as received in real time, and Details in the notices says how much
 of it was checked. Details: [Keeping the stream](fault-tolerance.md#keeping-the-stream).
 
 To go back to the previous reconnect rules for one run (look up the stream URL

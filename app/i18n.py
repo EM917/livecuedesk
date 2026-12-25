@@ -125,6 +125,11 @@ def LN(n, zh, en_one, en_many):
 APP_NAME = L("LiveCueDesk", "LiveCueDesk")
 
 
+def with_detail(main, *more):
+    """提示类文字的约定（web/detail.js、app/viewer.py main_line）：第一行是主行，换行以后每行一条详情。空的不占行。"""
+    return L("\n", "\n").join([main] + [m for m in more if m])
+
+
 def of(exc):
     """异常里的界面文字：raise X(L(...)) 抛出来的保留英文；其余照旧 str(exc)。"""
     args = getattr(exc, "args", ())

@@ -18,7 +18,7 @@ import re
 import time
 
 from .audio import FFmpegAudioSource as _Source
-from .i18n import LN, L
+from .i18n import L, with_detail
 from .stream_watch import StreamWatch
 
 
@@ -378,17 +378,21 @@ class StreamWatchMixin:
     def _no_audio_text(self, wall_sec, tail_sec=0.0):
         if tail_sec >= TAIL_NOTE_MIN_SEC:
             # 这段时间里收尾时补到过音频：那些已经检测过，不能说「这段时间没有经过检测」
-            return L("已 {}没有实时收到直播音频，期间只有晚到的 {}经过了检测。程序还在自动重试，"
-                     "可以在 TikTok 上看一眼直播是否还在进行。",
-                     "No stream audio in real time for {}. Only {} arrived in that time, late, and "
-                     "it was checked. The app keeps retrying. You can check on TikTok whether the "
-                     "stream is still live.").format(
-                self._duration_text(wall_sec), self._duration_text(tail_sec))
-        return L("已 {}没收到直播音频，这段时间没有经过检测。程序还在自动重试，"
-                 "可以在 TikTok 上看一眼直播是否还在进行。",
-                 "No stream audio for {}. Nothing in that time was checked. The app keeps "
-                 "retrying. You can check on TikTok whether the stream is still live.").format(
-            self._duration_text(wall_sec))
+            return with_detail(
+                L("直播声音：中断 {} · 部分未检测违禁词",
+                  "Stream audio: Interrupted for {} · Some not checked for banned terms").format(
+                    self._duration_text(wall_sec)),
+                L("晚到的 {}已检测，其余未检测，正在自动重试。",
+                  "{} arrived late and was checked. The rest wasn’t. The app keeps retrying.").format(
+                    self._duration_text(tail_sec)),
+                L("可在 TikTok 查看直播是否仍在进行。", "Check on TikTok whether the stream is still live."))
+        return with_detail(
+            L("直播声音：中断 {} · 未检测违禁词",
+              "Stream audio: Nothing received for {} · Not checked for banned terms").format(
+                self._duration_text(wall_sec)),
+            L("这段时间没有收到直播声音，正在自动重试。",
+              "No stream audio arrived in that time. The app keeps retrying."),
+            L("可在 TikTok 查看直播是否仍在进行。", "Check on TikTok whether the stream is still live."))
 
     def _session_incidents(self):
         return (getattr(self.server, "config", {}) or {}).get("incidents") or {}
@@ -421,23 +425,21 @@ class StreamWatchMixin:
     def _coverage_text(self, pct, window_sec, breaks, tail_sec=0.0):
         if tail_sec >= TAIL_NOTE_MIN_SEC:
             # 窗口里收尾时补到过音频：分子不算它（不是实时收到的），但它检测过，不能说缺的都没检测
-            return LN(breaks,
-                      "近 {0}只实时收到 {1}% 的直播音频，另有晚到的 {3}已检测，其余没有经过检测。"
-                      "本场已中断 {2} 次。",
-                      "Only {1}% of stream audio arrived in real time in the last {0}. Another {3} "
-                      "arrived late and was checked. The rest wasn’t checked. 1 interruption this "
-                      "session.",
-                      "Only {1}% of stream audio arrived in real time in the last {0}. Another {3} "
-                      "arrived late and was checked. The rest wasn’t checked. {2} interruptions "
-                      "this session.").format(
-                self._duration_text(window_sec), pct, breaks, self._duration_text(tail_sec))
-        return LN(breaks,
-                  "近 {}只收到 {}% 的直播音频，缺的部分没有经过检测。本场已中断 {} 次。",
-                  "Only {1}% of stream audio arrived in the last {0}. The missing audio wasn’t "
-                  "checked. 1 interruption this session.",
-                  "Only {1}% of stream audio arrived in the last {0}. The missing audio wasn’t "
-                  "checked. {2} interruptions this session.").format(
-            self._duration_text(window_sec), pct, breaks)
+            return with_detail(
+                L("直播声音：接收 {}% · 部分未检测违禁词",
+                  "Stream audio: {}% received · Some not checked for banned terms").format(pct),
+                L("统计范围：近 {}，只计实时收到的声音。",
+                  "Measured over the last {}, real-time audio only.").format(
+                    self._duration_text(window_sec)),
+                L("晚到的 {}已检测，其余未检测。",
+                  "{} arrived late and was checked. The rest wasn’t.").format(
+                    self._duration_text(tail_sec)),
+                L("本场中断 {} 次。", "Interruptions this session: {}.").format(breaks))
+        return with_detail(
+            L("直播声音：接收 {}% · 其余未检测违禁词",
+              "Stream audio: {}% received · Rest not checked for banned terms").format(pct),
+            L("统计范围：近 {}。", "Measured over the last {}.").format(self._duration_text(window_sec)),
+            L("本场中断 {} 次。", "Interruptions this session: {}.").format(breaks))
 
     async def _check_coverage(self, sess, mono):
         """跨轮覆盖率：低于 COVERAGE_WARN 连续 COVERAGE_LOW_CHECKS 次才报，回到 COVERAGE_CLEAR 以上撤，

@@ -440,9 +440,9 @@ test("桌面：弹幕留意——昵称、账号是名字，原文、译文、�
   // 弹幕留意卡片展开区里的名单标题：「关注名单 · @主播」只有主播名是名字
   assert.deepEqual(nameTexts(page.el("guard-marked-heading")), ["@luna_demo"]);
   assert.equal(page.el("guard-marked-heading").textContent, "关注名单 · @luna_demo");
-  // 原来整句「开启 · 只用规则 · 关注 1 人」在行右边的摘要里：第三步起开关在卡片状态字上，其余在卡片第二行
+  // 原来整句「开启 · 仅规则 · 关注 1 人」在行右边的摘要里：第三步起开关在卡片状态字上，其余在卡片第二行
   assert.equal(page.el("guard-tile-state").textContent, "开启");
-  assert.equal(page.el("guard-summary").textContent, "只用规则 · 关注 1 人");
+  assert.equal(page.el("guard-summary").textContent, "仅规则 · 关注 1 人");
 });
 
 // ---- 3. 手机 viewer.js ------------------------------------------------------------------------

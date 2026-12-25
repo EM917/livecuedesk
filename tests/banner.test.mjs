@@ -25,8 +25,8 @@ const PATHS = ["/opt/homebrew/bin/python3.14", "/Users/demo user/miniconda3/bin/
 
 const TEXT = {
   zh: {
-    network: (m) => "本机连不上 www.tiktok.com，已 " + m + " 分钟没有监听，网络恢复后自动重连",
-    resolving: "正在解析直播流地址…",
+    network: (m) => "网络：无法连接 TikTok · 已 " + m + " 分钟未监听\n网络恢复后自动重新连接。",
+    resolving: "直播流：正在获取流地址…",
     // app/pipeline.py browser_only_message：Safari 系统没给权限 + Chrome 没登录（从 .app 启动：没有「终端」那几句）
     blocked: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。\n" +
       "借用浏览器里的 TikTok 登录时观察到——Safari：系统没给权限；Chrome：没看到 TikTok 登录。\n" +
@@ -57,9 +57,9 @@ const TEXT = {
     loginShort: "Safari 里没有 TikTok 登录，去登录一下。要登录才能看的直播间可能连不上，别的照常。",
   },
   en: {
-    network: (m) => "This computer can’t reach www.tiktok.com. Nothing has been monitored for " + m +
-      " min. The app reconnects when the network is back.",
-    resolving: "Getting the stream URL…",
+    network: (m) => "Network: Can’t reach TikTok · Not monitoring for " + m +
+      " min\nThe app reconnects when the network is back.",
+    resolving: "Live stream: Looking up the stream URL…",
     blocked: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream.\n" +
       "Looked for a TikTok sign-in in your browsers. Safari: macOS hasn’t given access; Chrome: no TikTok sign-in found.\n" +
       "Turn on Full Disk Access for Python:\n" +
@@ -108,6 +108,8 @@ function ownText(el) {
     .filter((n) => n.nodeType === 3 || (n.nodeType === 1 && n.cls.includes("cond-title")))
     .map((n) => n.textContent).join("");
 }
+// 「主行\n详情」画出来的整段字：主行、「详情」按钮、详情（只有一行详情时）
+const drawn = (text, W) => text.replace("\n", W.more);
 // 收在「详情」后面的那一块；只有一行的没有
 const restOf = (page) => page.el("status-banner").querySelector(".banner-rest");
 // 横幅里每一块：{ kind: "line" | "path", text, rest }，rest = 在详情里。行的 text 只算它自己的字（第一行后面可能接着按钮）
@@ -147,7 +149,7 @@ for (const lang of ["zh", "en"]) {
     status(page, "connecting", W.network(1));
     const bar = page.el("incident-bar");
     assert.equal(shown(bar), true);
-    assert.equal(bar.textContent, W.network(1));
+    assert.equal(bar.textContent, drawn(W.network(1), W));
     assert.equal(shown(banner), false, "横幅不再重复同一句");
     assert.equal(page.el("status-dot").className, "dot connecting", "状态胶囊照常");
     // 每次重试两边都换成新的时长：仍只出现一次（中间那一下也不把旧的一句放出来）
@@ -159,7 +161,7 @@ for (const lang of ["zh", "en"]) {
     incident(page, "session:network", "clear");
     assert.equal(shown(bar), false);
     assert.equal(shown(banner), true, "持续提示撤掉后横幅出现");
-    assert.equal(banner.textContent, W.network(2));
+    assert.equal(banner.textContent, drawn(W.network(2), W));
     status(page, "connecting", W.resolving);
     assert.equal(shown(banner), true);
     assert.equal(banner.textContent, W.resolving);
@@ -181,7 +183,7 @@ for (const lang of ["zh", "en"]) {
     hello(page, { status: { state: "connecting", detail: W.network(4) },
                   incidents: { "session:network": { id: "session:network", level: "error", text: W.network(4) } } });
     assert.equal(shown(banner), false);
-    assert.equal(page.el("incident-bar").textContent, W.network(4));
+    assert.equal(page.el("incident-bar").textContent, drawn(W.network(4), W));
   });
 
   // 横幅是共用的：「连续多条字幕翻译失败」那句（trackTranslateHealth）会整段换掉横幅里的字。翻译恢复、那句收起之后，

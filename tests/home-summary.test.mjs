@@ -150,7 +150,7 @@ test("换主播：换之前那段的摘要不用（换完才到、换之前就�
   const page = boot();
   goLive(page, NOW + 100);
   page.push({ type: "config", recap_summary: sum("session-a0", NOW + 101) });       // 换之前就到了（先存着的候选）
-  page.push({ type: "status", state: "connecting", detail: "正在切换到 @moda_demo…" });
+  page.push({ type: "status", state: "connecting", detail: "正在切换至 @moda_demo…" });
   page.push({ type: "config", room_url: ROOM2, session_started_at: null });
   page.push({ type: "session_break", ts: NOW + 400, streamer: "moda_demo" });
   page.push({ type: "config", recap_summary: sum("session-a", NOW + 102) });         // 换完才到
@@ -181,7 +181,7 @@ test("换主播以前那段的摘要：重连后 hello 又带来它，哪怕它�
   const page = boot();
   goLive(page, NOW + 100);
   page.push({ type: "config", recap_summary: sum("session-a", NOW + 101) });         // 换之前那段，换之前到的
-  page.push({ type: "status", state: "connecting", detail: "正在切换到 @moda_demo…" });
+  page.push({ type: "status", state: "connecting", detail: "正在切换至 @moda_demo…" });
   page.push({ type: "config", room_url: ROOM2, session_started_at: null });
   page.push({ type: "session_break", ts: NOW + 400, streamer: "moda_demo" });
   page.push({ type: "status", state: "live", detail: "" });
@@ -244,7 +244,7 @@ test("摘要比回首页先到（出错收尾）：存着，回首页的那一�
   page.push({ type: "config", recap_summary: sum("session-new", NOW + 2) });
   assert.equal(asks(page).length, 0, "还没回首页：不要");
   assert.equal(card(page), false);
-  page.push({ type: "status", state: "error", detail: "内部错误，已停止：x" });
+  page.push({ type: "status", state: "error", detail: "监听：已停止 · 内部错误\nx" });
   assert.deepEqual(asks(page), [{ type: "recap_get", id: "session-new" }]);
   assert.ok(waiting(page));
   page.push({ type: "config", recap_summary: sum("session-new", NOW + 2) });          // 同一条又广播一遍

@@ -128,19 +128,21 @@ def test_a_session_that_loses_the_network_and_gives_up_is_english(monkeypatch, t
         run(p._run_stream_inner(ROOM))
     assert_no_chinese(english_ui(server.messages))
     texts = statuses_en(server)
-    assert texts[0] == "Getting the stream URL…"
-    assert texts[1].startswith("Loading speech model ") and "It downloads the first time only" in texts[1]
+    assert texts[0] == "Live stream: Looking up the stream URL…"
+    main, more = texts[1].split("\n")
+    assert main == "Speech model: Loading…" and "Downloads the first time only (" in more
     assert texts[2:4] == ["Connecting to the stream audio…",
                           "The stream was interrupted. Reconnecting in 2 sec (attempt 1 of 6)…"]
-    assert texts[4].startswith("This computer can’t reach www.tiktok.com. Nothing has been "
-                               "monitored for ")
+    main, more = texts[4].split("\n")
+    assert main.startswith("Network: Can’t reach TikTok · Not monitoring for ")
+    assert more == "The app reconnects when the network is back."
     assert texts[-1] == ("This computer couldn’t reach www.tiktok.com for over 1 min. Monitoring "
                          "stopped. When the network is back, click Start to start again.")
     notices = [t for kind, _, t in english_ui(server.messages) if kind == "notice"]
     assert notices == ["The banned-term list is empty, so no alerts will be raised this session. "
                        "Edit banned_terms.txt, then start again."]
     comments = [t for kind, _, t in english_ui(server.messages) if kind == "comment_source"]
-    assert comments == ["Turned off with --no-comments"]
+    assert comments == ["Off (launch option)\nComments are turned off by the --no-comments launch option."]
 
 
 def test_reconnects_that_never_get_audio_end_with_an_english_error(monkeypatch, tmp_path):
@@ -245,18 +247,21 @@ def test_clock_gaps_and_audio_events_are_english(monkeypatch, tmp_path):
         run(p._check_coverage(sess, 1240.0))
     assert_no_chinese(english_ui(server.messages))
     first, second = incidents_en(server, "session:clock_gap")
-    assert first.endswith(" This computer was asleep or suspended for about 23 min. The app "
-                          "wasn’t running, so that part of the stream wasn’t monitored. During "
-                          "streams, keep the computer plugged in with the lid open.")
-    assert second.endswith(" The app wasn’t running for about 60 sec, so that part of the "
-                           "stream wasn’t monitored. During streams, keep the computer plugged "
-                           "in and don’t let it sleep. This has happened 2 times this session.")
+    lines = first.split("\n")
+    assert lines[0] == "Computer slept for about 23 min. Not monitored."
+    assert lines[1].endswith(": this computer was asleep or suspended and wasn’t monitoring.")
+    assert lines[2:] == ["During streams, keep the computer plugged in with the lid open."]
+    lines = second.split("\n")
+    assert lines[0] == "App wasn’t running for about 60 sec. Not monitored."
+    assert lines[1].endswith(": the app wasn’t running and wasn’t monitoring.")
+    assert lines[2:] == ["During streams, keep the computer plugged in and awake.", "Times this session: 2."]
     assert incidents_en(server, "session:audio_rate") == [
-        "Only 42% of stream audio arrived in the last 4 min. The missing audio wasn’t checked. "
-        "6 interruptions this session."]
+        "Stream audio: 42% received · Rest not checked for banned terms\n"
+        "Measured over the last 4 min.\nInterruptions this session: 6."]
     assert incidents_en(server, "session:quiet_audio") == [
-        "45 sec of stream audio arrived, but its volume stayed below the speech recognition "
-        "threshold, so none of it was transcribed. Monitoring continues."]
+        "Stream audio: Too quiet · Not checked for banned terms\n"
+        "45 sec of audio arrived below the speech recognition threshold and wasn’t transcribed.\n"
+        "Monitoring continues."]
     p.audit.close()
 
 
@@ -323,18 +328,18 @@ def test_health_levels_and_a_stalled_recognition_call_are_english(monkeypatch, t
     assert_no_chinese(english_ui(server.messages))
     health = [i18n.render(m["text"], EN) for m in server.messages if m["type"] == "health"]
     assert health == [
-        "⚠️ Speech recognition is falling behind (12 sec backlog). Alerts will be delayed.",
+        "Speech Recognition: 12 sec behind · Alerts delayed",
         "🔴 Detection degraded: recognition is 35 sec behind and still processing. Once the "
         "backlog passes 60 sec, the oldest audio starts being dropped.",
-        "🔴 Detection degraded: recognition is 70 sec behind. 1 audio segment older than 60 sec "
-        "was dropped and wasn’t checked for banned terms.",
-        "🔴 Detection degraded: recognition is 80 sec behind. 3 audio segments older than 60 sec "
-        "were dropped and weren’t checked for banned terms.",
+        "Speech Recognition: 70 sec behind · 1 clip not checked for banned terms\n"
+        "Audio more than 60 sec behind was dropped: 1 clip this session, not checked for banned terms.",
+        "Speech Recognition: 80 sec behind · 3 clips not checked for banned terms\n"
+        "Audio more than 60 sec behind was dropped: 3 clips this session, not checked for banned terms.",
         "✅ Speech recognition caught up. Detection is back to normal.",
-        "🔴 One audio segment has been in speech recognition for 70 sec without a result. Audio "
-        "older than 60 sec will be dropped, so banned terms in it may be missed. Segments "
-        "dropped this session: 2. If this lasts several minutes, quit and reopen the app. Stop "
-        "and Start don’t reload the speech model."]
+        "Speech Recognition: No response for 70 sec · Alerts may be missed\n"
+        "Audio more than 60 sec behind is dropped and not checked for banned terms. Dropped this "
+        "session: 2.\n"
+        "If this lasts several minutes, quit and reopen the app. Stop and Start don’t reload the model."]
 
 
 # ---- 识别模型：加载失败、连续出错恢复不了 ------------------------------------------------------
@@ -354,15 +359,16 @@ def test_speech_model_failures_are_english(monkeypatch, tmp_path):
         assert run(scenario()) == (None, False)
     assert_no_chinese(english_ui(server.messages))
     assert statuses_en(server)[-1] == (
-        "The speech model (ct2/small) didn’t load. Check your network connection and available "
-        "storage, then click Start to try again. If this keeps happening, quit and reopen the "
-        "app.\nDetails: cache unreadable")
-    failing = ("Speech recognition failed 3 times in a row, and audio from that time wasn’t "
-               "checked for banned terms. The app can’t recover on its own. Quit and reopen the "
-               "app. If it still fails, report the problem.")
+        "Speech model: Couldn’t load · No captions or alerts\n"
+        "1. Check the network and available storage.\n2. Click Start.\n"
+        "3. If it still fails, reopen the app.\nct2/small: cache unreadable")
+    failing = ("Speech Recognition: Not checking for banned terms · Reopen the app\n"
+               "Failed 3 times in a row and can’t recover. Audio from that time wasn’t checked for "
+               "banned terms.\n1. Quit and reopen the app.\n"
+               "2. If it still fails, report it to the developer.")
     assert incidents_en(server, "session:asr-failing") == [failing]
     assert [i18n.render(m["text"], EN) for m in server.messages if m["type"] == "health"] == [
-        "🔴 " + failing]
+        failing]
 
 
 def test_a_failed_model_load_ends_the_session_with_an_english_status(monkeypatch, tmp_path):
@@ -377,10 +383,10 @@ def test_a_failed_model_load_ends_the_session_with_an_english_status(monkeypatch
         run(p._run_stream_inner(ROOM))
     assert_no_chinese(english_ui(server.messages))
     assert server.statuses[-1][0] == "error"
-    assert statuses_en(server)[-1].startswith("The speech model (")
-    # 与自检那一行的修复说法逐字相同（tests/test_i18n_selfcheck_en.py 的 MODEL_LOAD_FIX_EN）
-    assert ("Check your network connection and available storage, then click Start to try "
-            "again. If this keeps happening, quit and reopen the app.") in statuses_en(server)[-1]
+    assert statuses_en(server)[-1].startswith(
+        "Speech model: Couldn’t load · No captions or alerts\n"
+        "1. Check the network and available storage.\n2. Click Start.\n"
+        "3. If it still fails, reopen the app.\n")
     assert of_type(audit_rows(tmp_path), "session_end")[0]["reason"] == "model_load_failed"
 
 
@@ -402,9 +408,9 @@ def test_the_catch_all_keeps_the_english_an_exception_carries(monkeypatch, tmp_p
         run(p._run_stream(ROOM))
     state, detail = server.statuses[-1]
     assert state == "error"
-    assert str(detail) == "内部错误，已停止：缺少音频组件 ffmpeg——请关闭程序后重新打开，会自动补装"
+    assert str(detail) == "监听：已停止 · 内部错误\n缺少音频组件 ffmpeg——请关闭程序后重新打开，会自动补装"
     assert i18n.render(detail, EN) == (
-        "An internal error stopped monitoring. Details: Audio (ffmpeg) is missing. Quit and "
+        "Monitoring: Stopped · Internal error\nAudio (ffmpeg) is missing. Quit and "
         "reopen the app to install it automatically.")
     assert_no_chinese(english_ui(server.messages))
 
@@ -433,13 +439,13 @@ def test_start_switch_and_stop_acks_are_english(monkeypatch, tmp_path):
         run(scenario())
     assert_no_chinese(english_ui(server.messages))
     assert statuses_en(server) == [
-        "Connecting…",
-        "Switching to @bob: stopping @alice, then connecting…",
+        "",     # 回执就是「连接中」这个状态，不另带话
+        "Switching to @bob…",
         "Stopping…",
         "",     # 停止之后横幅收起：空 detail，不再有「已停止。输入直播间地址…」
         "This address isn’t valid. Enter a live link that starts with http:// or https://."]
     assert [d for _, d in server.statuses][:3] == [
-        "已收到指令，正在连接…", "正在切换到 @bob：先停止 @alice 的监听，再连接新的直播间…", "正在停止…"]
+        "", "正在切换至 @bob…", "正在停止…"]
 
 
 # ---- G8：审计与终端和界面语言无关 --------------------------------------------------------------
@@ -461,7 +467,9 @@ def test_audit_and_terminal_of_these_messages_do_not_depend_on_the_ui_language(t
     results = run_in_both_languages(_sleep_audio_and_health, tmp_path, capsys)
     assert_language_independent(results)
     zh_audit, zh_out, zh_got = results[i18n.ZH]
-    assert "电脑休眠或挂起了约 23 分钟" in zh_out and "[提示] 本场第 2 次：" in zh_out
+    # 持续提示的几行在终端并成一行打
+    assert "[提示] 电脑休眠约 23 分钟，未监听 " in zh_out and "避免电脑休眠。 本场第 2 次。" in zh_out
+    assert "[健康] ⚠️ 识别开始落后（积压 12 秒），报警会相应延迟" in zh_out
     assert "[健康] ✅ 识别已追上，检测恢复正常" in zh_out
     assert '"type": "clock_gap"' in "\n".join(zh_audit)
     _, _, en_got = results[i18n.EN]

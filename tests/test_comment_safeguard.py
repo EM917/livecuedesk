@@ -886,6 +886,7 @@ LONG_WAIT = 5.0     # 「长等」设得远大于立刻重连所需的时间，W
 def make_source(monkeypatch, procs, on_stale=None, versions=("7.0.1",), two_arg_state=False):
     state_log = []
     raw_log = []
+    ui_log = []                       # 面板上显示的 (state, 字, 圆点颜色)；state_log 是审计里那句
 
     async def on_items(items):
         pass
@@ -894,12 +895,14 @@ def make_source(monkeypatch, procs, on_stale=None, versions=("7.0.1",), two_arg_
         async def on_state(state, detail=""):
             state_log.append((state, detail))
     else:
-        async def on_state(state, detail="", raw=""):
+        async def on_state(state, detail="", raw="", ui=None, tone=None):
             state_log.append((state, detail))
+            ui_log.append((state, ui, tone))
             if raw:
                 raw_log.append((state, detail, raw))
 
     cs = CommentSource(on_items=on_items, on_state=on_state, cookies_browser="none")
+    cs.ui_log = ui_log
     for name, value in (("BACKOFF_MIN_SEC", 0.01), ("BACKOFF_MAX_SEC", 0.05),
                         ("HEALTHY_SEC", 0.02), ("OFFLINE_RETRY_SEC", 0.02),
                         ("SIGN_ERROR_WAIT_SEC", LONG_WAIT), ("BLOCKED_WAIT_SEC", LONG_WAIT),
@@ -964,6 +967,10 @@ def test_rejected_then_upgraded_reconnects_immediately(monkeypatch):
     details = [d for _, d in state_log]
     assert any("正在检查" in d for d in details)
     assert any("7.0.0" in d and "7.0.1" in d for d in details)
+    # 面板：正在检查是黄点，不是出错；更新完正在重连
+    assert ("error", "正在检查更新…\n评论服务拒绝了连接（代码 400）。", "warn") in cs.ui_log
+    assert ("connecting", "重新连接中\n弹幕组件已从 7.0.0 更新到 7.0.1。", None) in cs.ui_log
+    assert not any("InvalidStatusCode" in str(ui) for _s, ui, _t in cs.ui_log)
     assert not any("InvalidStatusCode" in d for d in details)     # 原始英文报错没上面板
     assert any("InvalidStatusCode" in raw and "http_status=400" in raw
                and "handshake_msg=invalid route params" in raw for _, _, raw in raw_log)
@@ -979,6 +986,10 @@ def test_rejected_without_update_waits_and_says_what_happened(monkeypatch):
     assert len(calls) == 1                                           # 仍在长等窗口内
     final = [d for _, d in state_log if "分钟后自动重试" in d][-1]
     assert "HTTP 400" in final and "已是可用的最新版本" in final
+    assert any(
+        s == "error" and t is None and str(ui).endswith(
+            " 分钟后重试\n评论服务拒绝了连接（代码 400）。\n弹幕组件已是最新版本。")
+        for s, ui, t in cs.ui_log)
     assert any("分钟后自动重试" in d and "http_status=400" in raw for _, d, raw in raw_log)
     _no_banned_labels(state_log)
 
@@ -1029,6 +1040,7 @@ def test_version_changed_since_spawn_reconnects_without_a_check(monkeypatch):
     assert _run_until(cs, lambda: len(calls) >= 2, limit=100) is True
     assert asked == []
     assert any("已更新到 7.0.1" in d for _, d in state_log)
+    assert ("connecting", "重新连接中\n弹幕组件已从 7.0.0 更新到 7.0.1。", None) in cs.ui_log
 
 
 def test_rejected_status_with_unexpected_exit_code_maps_to_eight(monkeypatch):
@@ -1084,6 +1096,9 @@ def test_accepts_raw_detection():
         return None
 
     assert cs_mod._accepts_raw(varargs) is True
+    # 面板上的字和圆点颜色只给收得下的回调
+    assert cs_mod._accepts_ui(p._publish_comment_source) is True
+    assert cs_mod._accepts_ui(lambda state, detail="", raw="": None) is False
 
 
 # ---------------------------------------------------------------------------
@@ -1135,6 +1150,24 @@ def test_comment_states_are_written_to_the_session_audit_once_per_change():
     broadcasts = [m for m in p.server.messages if m["type"] == "comment_source"]
     assert len(broadcasts) == 6
     assert all("raw" not in m and "raw reason" not in m["detail"] for m in broadcasts)
+
+
+def test_the_panel_gets_its_own_words_and_the_audit_keeps_the_old_ones():
+    """ui、tone 只管显示：广播里是 ui（和圆点颜色），审计和去重的键照旧用 detail。"""
+    p = Pipeline.__new__(Pipeline)
+    p.server = StubServer()
+    p.audit = FakeAudit()
+
+    async def scenario():
+        await p._publish_comment_source("offline", "主播未开播", ui="主播未在直播", tone="")
+        await p._publish_comment_source("offline", "主播未开播", ui="主播未在直播", tone="")
+        await p._publish_comment_source("connected", "")
+
+    run(scenario())
+    assert p.audit.records == [("offline", "主播未开播", ""), ("connected", "", "")]
+    assert p.server.messages == [
+        {"type": "comment_source", "backend": "offline", "detail": "主播未在直播", "tone": ""}] * 2 + [
+        {"type": "comment_source", "backend": "connected", "detail": ""}]
 
 
 def test_audit_log_writes_comment_source_records(tmp_path):

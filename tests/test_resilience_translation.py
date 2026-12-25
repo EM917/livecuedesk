@@ -633,11 +633,8 @@ def test_comments_are_never_sent_to_a_non_resident_engine(name):
     hints = [m["text"] for m in sent if m["type"] == "notice"]
     expected = comments_mod.original_only_hint(engine)
     assert hints == [expected] * 2                           # 每场一次
-    if name == "hymt2-7b":                                   # 7B 是本地模型，不能说成不是
-        assert expected == comments_mod.LARGE_MODEL_HINT
-        assert "不是本地模型" not in expected and "7B" in expected
-    else:
-        assert expected == comments_mod.REMOTE_ENGINE_HINT
+    assert expected == comments_mod.ORIGINAL_ONLY_HINT
+    assert "不是本地模型" not in expected                      # 7B 是本地模型，不能说成不是
     plain(expected)
 
 
@@ -673,7 +670,7 @@ def test_a_batch_queued_before_a_switch_to_a_remote_engine_is_not_sent():
     assert [m["state"] for m in sent if m["type"] == "comment_update"] == ["skipped"]
 
 
-def test_the_comment_hint_is_repeated_in_a_session_only_when_its_wording_changes():
+def test_the_comment_hint_is_said_once_in_a_session_whatever_the_engines():
     holder = {"tr": None}
     ct, sent = make_comments(holder, session=lambda: "同一场")
 
@@ -686,7 +683,7 @@ def test_the_comment_hint_is_repeated_in_a_session_only_when_its_wording_changes
 
     run(scenario())
     assert [m["text"] for m in sent if m["type"] == "notice"] == [
-        comments_mod.REMOTE_ENGINE_HINT, comments_mod.LARGE_MODEL_HINT]
+        comments_mod.ORIGINAL_ONLY_HINT]                      # 三种引擎同一句：一场只说一次
 
 
 def test_the_pipeline_scopes_the_comment_hint_to_the_session(monkeypatch, tmp_path):
@@ -702,7 +699,7 @@ def test_the_pipeline_scopes_the_comment_hint_to_the_session(monkeypatch, tmp_pa
 
     run(scenario())
     assert len([m for m in p.server.of("notice")
-                if m["text"] == comments_mod.REMOTE_ENGINE_HINT]) == 2
+                if m["text"] == comments_mod.ORIGINAL_ONLY_HINT]) == 2
 
 
 def test_google_exposes_its_cooldown():

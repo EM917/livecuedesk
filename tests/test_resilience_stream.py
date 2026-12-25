@@ -377,8 +377,8 @@ def test_clock_gap_with_a_stopped_monotonic_clock_is_recorded_and_stays_on_scree
     assert gap["gap_sec"] == 1380.0 and gap["wall_sec"] == 1390.0 and gap["mono_sec"] == 10.0
     assert gap["from"] and gap["to"]
     text = server.config["incidents"]["session:clock_gap"]["text"]
-    assert "电脑休眠或挂起了约 23 分钟" in text and "没有监听" in text
-    assert "接电源" in text
+    assert str(text).startswith("电脑休眠约 23 分钟，未监听\n")
+    assert "电脑休眠或挂起，期间未监听" in text and "接通电源" in text
     assert sess["gap"] is not None and sess["gap"]["diverged"] is True
     assert_no_cause_labels([text])
 
@@ -391,7 +391,7 @@ def test_clock_gap_on_a_clock_that_keeps_counting_only_says_the_program_did_not_
     gap = of_type(rows_of(p.audit.path), "clock_gap")[0]
     assert gap["clocks_diverged"] is False and gap["gap_sec"] == 60.0
     text = server.config["incidents"]["session:clock_gap"]["text"]
-    assert "程序约 60 秒没有运行" in text and "休眠或挂起了" not in text
+    assert str(text).startswith("程序未运行约 60 秒，未监听\n") and "休眠或挂起" not in text
     assert sess["gap"]["diverged"] is False
 
 
@@ -858,8 +858,8 @@ def test_a_network_outage_pauses_resolving_without_spending_the_budget(monkeypat
     # 断网 11 次重探（远超 5 次重连预算）期间一次解析都没发，网络回来后接着监听
     assert len(resolves) == 3 and sessions == ["http://cdn/a.flv", "http://cdn/b.flv"]
     assert server.statuses[-1][0] == "ended"
-    down_texts = [d for _, d in server.statuses if "本机连不上 www.tiktok.com" in d]
-    assert down_texts and "网络恢复后自动重连" in down_texts[0]
+    down_texts = [d for _, d in server.statuses if d.startswith("网络：无法连接 TikTok · 已 ")]
+    assert down_texts and down_texts[0].endswith("未监听\n网络恢复后自动重新连接。")
     levels = [m["level"] for m in server.incidents("session:network")]
     assert levels[0] == "error" and levels[-1] == "clear"
     assert "session:network" not in server.config.get("incidents", {})
@@ -896,7 +896,7 @@ ONGOING = ("session:network", "session:audio_rate", "session:quiet_audio", "sess
 
 @pytest.mark.i18n_fixture
 def test_stopping_during_an_outage_takes_down_the_banners_that_promise_more_listening(monkeypatch, tmp_path):
-    """断网时点停止：「网络恢复后自动重连」这类说「正在进行」的提示一起撤掉。剧本靠 V1 每次重连都先探网络
+    """断网时点停止：「网络恢复后自动重新连接」这类说「正在进行」的提示一起撤掉。剧本靠 V1 每次重连都先探网络
     （这个文件整个钉在 V1 上）；V2 有声之后先用原地址重连，不探 www.tiktok.com。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     calls = []
@@ -1301,7 +1301,8 @@ def test_meter_events_become_audit_rows_and_persistent_notices(monkeypatch, tmp_
     ]))
     incidents = server.config["incidents"]
     assert "session:audio_rate" not in incidents
-    assert incidents["session:quiet_audio"]["text"].startswith("已收到 121 秒直播音频，但音量一直低于识别门限")
+    assert incidents["session:quiet_audio"]["text"].startswith(
+        "直播声音：音量过低 · 未检测违禁词\n已收到 121 秒声音，音量低于识别门限，未识别。")
     run(p._on_audio_events(sess, [("recovered", {"audio_sec": 58.0, "wall_sec": 60.0}),
                                   ("speech", {})]))
     assert "session:quiet_audio" not in server.config["incidents"]

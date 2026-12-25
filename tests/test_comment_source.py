@@ -368,7 +368,7 @@ def jline(d):
 def make_source(monkeypatch, procs, cookies_browser="none"):
     """造一个把秒级常量全部调小、_spawn 换成假子进程队列的 CommentSource。
 
-    返回 (cs, items_log, state_log, calls)：
+    返回 (cs, items_log, state_log, calls)；cs.ui_log 是面板上显示的 (state, 字, 圆点颜色)：
       items_log —— on_items 每次收到的 items 列表；
       state_log —— on_state 每次收到的 (state, detail)；
       calls     —— 每次 _spawn 被调用时收到的 args（list）。
@@ -379,10 +379,14 @@ def make_source(monkeypatch, procs, cookies_browser="none"):
     async def on_items(items):
         items_log.append(items)
 
-    async def on_state(state, detail=""):
+    ui_log = []
+
+    async def on_state(state, detail="", raw="", ui=None, tone=None):
         state_log.append((state, detail))
+        ui_log.append((state, ui, tone))
 
     cs = CommentSource(on_items=on_items, on_state=on_state, cookies_browser=cookies_browser)
+    cs.ui_log = ui_log
 
     for name, value in (
         ("BACKOFF_MIN_SEC", 0.01), ("BACKOFF_MAX_SEC", 0.05),
@@ -634,9 +638,14 @@ def test_a_component_that_did_not_install_says_where_to_look_in_both_languages(m
     state, detail = state_log[-1][0], state_log[-1][1]
     assert state == "unavailable"
     assert str(detail) == "弹幕组件没装上，稍后自动再试。想自己装，下播后看「记录与系统 > 启动自检」里的「观众弹幕」一项"
-    assert detail.en == ("The comments component isn’t installed. The app will try again later. To install "
-                         "it yourself, see the Comments row in Records and System > Startup Check after the "
-                         "stream.")
+    # 面板：先是正在安装（黄点，不是出错），再是没装上（照状态画：红）
+    assert [(str(ui), ui.en, tone) for _s, ui, tone in cs.ui_log] == [
+        ("正在安装组件…", "Installing components…", "warn"),
+        ("组件未安装\n安装失败，稍后自动重试。\n"
+         "手动安装：停止监听后，打开「记录与系统 > 启动自检」中的「观众弹幕」。",
+         "Component not installed\nInstallation failed. The app tries again later.\n"
+         "To install it yourself, click Stop, then see Comments in Records and System > Startup Check.",
+         None)]
 
 
 def test_supervise_login_required_retries_with_session_cookies(monkeypatch):
@@ -1001,6 +1010,9 @@ def test_silence_watchdog_restarts_after_threshold_and_reconnects_at_backoff_min
         await cs.stop()
 
     run(scenario())
+    # 审计照旧写「已重连」那句；面板上这时还没连回来，写「重新连接中」
+    assert ("silent_restart", "重新连接中\n连接期间 15 分钟未收到弹幕。", None) in cs.ui_log
+    assert ("silent_restart", "连接着但 15 分钟没有收到弹幕，已重连评论流") in state_log
     detail = next(d for s, d in state_log if s == "silent_restart")
     assert "15" in detail and "分钟" in detail and "已重连评论流" in detail
     assert calls == [["abc"], ["abc"]]
@@ -1207,6 +1219,8 @@ def test_begin_session_direct_url_skips_comment_source(monkeypatch, tmp_path):
     assert started == []
     sources = server.of_type("comment_source")
     assert sources and sources[-1]["backend"] == "unavailable"
+    assert sources[-1]["detail"] == "流地址不支持弹幕\n改用直播间链接或 @用户名可显示弹幕。"
+    assert sources[-1]["tone"] == ""                   # 不是出错：灰点
 
 
 def test_begin_session_no_comments_flag_skips_comment_source(monkeypatch, tmp_path):
@@ -1221,6 +1235,8 @@ def test_begin_session_no_comments_flag_skips_comment_source(monkeypatch, tmp_pa
     assert started == []
     sources = server.of_type("comment_source")
     assert sources and sources[-1]["backend"] == "unavailable"
+    assert sources[-1]["detail"] == "已关闭（启动参数）\n启动参数 --no-comments 已关闭弹幕。"
+    assert sources[-1]["tone"] == ""
     assert "--no-comments" in sources[-1]["detail"]
 
 
@@ -1298,7 +1314,7 @@ def test_end_session_records_comment_fields_only_when_counted(monkeypatch, tmp_p
 
 
 def test_a_connection_error_shows_one_sentence_and_keeps_the_raw_text_in_the_audit(monkeypatch, tmp_path):
-    """专家审查 U5：子进程报 ConnectionClosedError 时，面板（广播）上只有「评论连接出错，稍后自动重试」，
+    """专家审查 U5：子进程报 ConnectionClosedError 时，面板（广播）上只有「连接失败，稍后重试」，
     没有英文异常名，也没有那条只存在 0 毫秒的纯英文状态；英文原文只在审计的 raw 里。
     走真的 Pipeline._publish_comment_source 和真的审计文件。"""
     from app import resolver
@@ -1313,7 +1329,7 @@ def test_a_connection_error_shows_one_sentence_and_keeps_the_raw_text_in_the_aud
         await p._begin_session("https://www.tiktok.com/@abc/live")
         cs, _items, _states, _calls = make_source(monkeypatch, [proc])
         cs._on_state = p._publish_comment_source
-        cs._on_state_takes_raw = True
+        cs._on_state_takes_raw = cs._on_state_takes_ui = True
         cs._launch("abc")                  # start 已被换成空操作（不让开场自己起弹幕），直接起监督协程
         ok = await wait_until(lambda: any(m.get("backend") == "error"
                                           for m in server.of_type("comment_source")))
@@ -1324,8 +1340,8 @@ def test_a_connection_error_shows_one_sentence_and_keeps_the_raw_text_in_the_aud
     assert ok
     from app import i18n
     shown = [m["detail"] for m in server.of_type("comment_source") if m.get("backend") == "error"]
-    assert shown and set(shown) == {"评论连接出错，稍后自动重试"}
-    assert {i18n.render(d, "en") for d in shown} == {"Comments connection error. Retrying shortly."}
+    assert shown and set(shown) == {"连接失败，稍后重试"}
+    assert {i18n.render(d, "en") for d in shown} == {"Couldn’t connect. Retrying."}
     # 两种界面都没有原文：中文臂、英文臂都查（广播里的 detail 是 Bi，英文在 .en 上）
     for m in server.of_type("comment_source"):
         for lang in ("zh", "en"):
@@ -1351,8 +1367,8 @@ def test_a_connection_error_reads_the_same_in_english(monkeypatch):
         await cs.stop()
 
     run(scenario())
-    details = [d for s, d in state_log if s == "error"]
-    assert [i18n.render(d, "en") for d in details] == ["Comments connection error. Retrying shortly."]
+    details = [ui for s, ui, _tone in cs.ui_log if s == "error"]
+    assert [i18n.render(d, "en") for d in details] == ["Couldn’t connect. Retrying."]
 
 
 def test_a_signing_error_still_ends_on_the_signing_sentence_without_the_raw_text(monkeypatch):
@@ -1370,6 +1386,7 @@ def test_a_signing_error_still_ends_on_the_signing_sentence_without_the_raw_text
     cs, _items, _state_log, _calls = make_source(monkeypatch, [FakeProc([err], returncode=4)])
     cs._on_state = on_state
     cs._on_state_takes_raw = True
+    cs._on_state_takes_ui = False
 
     async def scenario():
         cs.start("abc")

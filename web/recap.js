@@ -59,11 +59,12 @@ function recapDuration(sec) {
 
 function recapCount(n) { return typeof n === "number" && isFinite(n) && n >= 0 ? Math.floor(n) : null; }
 
-/* 中断、意外退出的次数：「2 次」 / "2"。英文只写数，凑不成一对 L()，所以直接看界面语言。 */
+/* 中断、意外退出的次数：「2 次」 / "2"。英文只写数，凑不成一对 L()，所以直接看界面语言；
+ * 登记在 tests/i18n_rules.py 的 JS_ZH_UNIT_ONLY。 */
 function recapBreaksText(n) {
   n = recapCount(n);
   if (n === null) return null;
-  return UI_LANG === "en" ? String(n) : n + " 次";   // i18n: data（中文的量词，英文这里没有对应的词）
+  return UI_LANG === "en" ? String(n) : n + " 次";   // i18n: data（中文的量词，正式例外，见上）
 }
 
 /* 条数：四位起加千位逗号，两种语言一样。不是数返回 null。 */

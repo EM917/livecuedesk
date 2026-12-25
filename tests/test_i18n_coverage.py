@@ -56,6 +56,16 @@ def test_the_join_exemptions_still_point_at_a_join():
             assert key in joins, (path, key)
 
 
+def test_the_unit_only_exemptions_still_point_at_a_noted_line():
+    """JS_ZH_UNIT_ONLY 按那一句代码登记：代码改了、或行尾的 i18n: data 没了，登记就过期了。"""
+    for path, entries in rules.JS_ZH_UNIT_ONLY.items():
+        lines = P.read(path).splitlines()
+        for code, why in entries.items():
+            hit = [line for line in lines if code in line]
+            assert len(hit) == 1 and "// i18n: data" in hit[0], (path, code)
+            assert why
+
+
 @pytest.mark.parametrize("path,src,marked", [
     ("app/x.py", "# i18n: done\nX = 1\n", True),
     ("app/x.py", "X = 1  # i18n: done\n", True),

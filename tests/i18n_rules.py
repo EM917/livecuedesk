@@ -349,6 +349,16 @@ STYLE_EXCEPTIONS = {
 # 英文多出中文里没有的变量照样报。
 R2_EN_OMITS = {}
 
+# ---- 中文多一个量词、英文只写数的（只限 JS，逐条登记） ----------------------------------------
+# 上界面的字，英文那一边只有一个数、没有字，写不成一对 L()：直接看 UI_LANG 取哪一种，行尾照旧写 i18n: data。
+# 路径 → {那一句代码: 理由}。那一句改了、行尾没了注记，登记就过期（tests/test_i18n_coverage.py）。
+JS_ZH_UNIT_ONLY = {
+    "web/recap.js": {
+        'return UI_LANG === "en" ? String(n) : n + " 次";':
+            "每场回顾里「中断」「意外退出」两行的次数：中文「2 次」，英文行名是 Interruptions / Unexpected quits，"
+            "后面只写数字 2，再写 2 times 是多余的字（tests/recap.test.mjs、recap.en.test.mjs 两边各钉着）",
+    },
+}
 # ---- R12：中文恒等函数 ------------------------------------------------------------------
 # 只在英文一路改东西、中文一路原样返回的函数。strip-check 把 f(x, …) 剥成 x。
 # 值是「模块:属性」，tests/test_i18n_strip_check.py 逐个证明中文模式下 str(f(x)) == x。

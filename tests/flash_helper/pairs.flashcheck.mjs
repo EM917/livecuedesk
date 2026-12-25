@@ -84,6 +84,7 @@ const RENAME_TABLE = [
   ['zh|闪购|出错:没有找到 Google Chrome(应在 /Applications/Google Chrome.app)', 'zh|未找到 Google Chrome|闪购助手|将 Google Chrome 安装到「应用程序」文件夹后重试。'],
   ['en|LiveCueDesk|Error: Google Chrome not found (it should be in /Applications/Google Chrome.app)', 'en|Google Chrome not found|Flash Sale Helper|Install Google Chrome in the Applications folder, then try again.'],
   ['¦要打开哪个账号?(30 秒内没选,就当取消。)¦', '¦30 秒后自动取消。¦'],
+  ['¦＋ 加一个新账号…', '¦添加账号…'],
   ['¦给新账号起个名字(只存在这台电脑上,最多 20 个字)。新账号第一次要你自己登录。打完名字请用鼠标点「好」(按回车是取消)。¦好¦', '¦名称（最多 20 个字）\n点「添加」保存，按回车键取消。¦添加¦'],
   ['¦给新账号起个名字(只存在这台电脑上,最多 20 个字)。新账号第一次要你自己登录。¦好¦', '¦名称（最多 20 个字）\n点「添加」保存，按回车键取消。¦添加¦'],
 ];

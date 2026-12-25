@@ -1,0 +1,20 @@
+// 看得见的字很短的按钮，读屏名要说清对什么；读屏名以看得见的字开头（语音控制才喊得动）。
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const HTML = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+function tag(id) {
+  const m = HTML.match(new RegExp('<[a-z]+ id="' + id + '"[^>]*>'));
+  assert.ok(m, id);
+  return m[0];
+}
+function attr(id, name) {
+  const m = tag(id).match(new RegExp("\\s" + name + '="([^"]*)"'));
+  return m ? m[1] : null;
+}
+
+test("品牌词表的「添加」：读屏名带上是哪张词表", () => {
+  assert.equal(attr("brand-hint-open", "aria-label"), "添加：品牌词表");
+  assert.equal(attr("brand-hint-open", "data-en-aria-label"), "Add: Brand Glossary");
+});

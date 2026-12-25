@@ -964,6 +964,12 @@ _LOGIN_EN = "This only affects streams that need a sign-in."
     ({"chrome": "error:RuntimeError"}, "无法读取", "Can’t read",
      ["Chrome：读取出错（RuntimeError）", _LOGIN_ZH, "问题持续时，将此情况反馈给开发者。"],
      ["Chrome: error while reading (RuntimeError)", _LOGIN_EN, "If this continues, report it to the developer."]),
+    ({"safari": "readable", "chrome": "error:OSError"}, "无法读取", "Can’t read",      # 一个看不出、一个出错：两行都给
+     ["Safari：无法确认是否已登录 TikTok；Chrome：读取出错（OSError）", _LOGIN_ZH, "打开 Safari，确认已登录 TikTok。",
+      "问题持续时，将此情况反馈给开发者。"],
+     ["Safari: couldn’t tell whether you’re signed in to TikTok; Chrome: error while reading (OSError)", _LOGIN_EN,
+      "Open Safari and check that you’re signed in to TikTok.",
+      "If this continues, report it to the developer."]),
     ({"chrome": "readable"}, "无法确认", "Unknown",
      ["Chrome：无法确认是否已登录 TikTok", _LOGIN_ZH, "打开 Chrome，确认已登录 TikTok。"],
      ["Chrome: couldn’t tell whether you’re signed in to TikTok", _LOGIN_EN,

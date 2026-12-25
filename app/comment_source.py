@@ -514,7 +514,7 @@ class CommentSource:
                 await self._await_provisioned()
                 continue
             await self._enforce_hourly_limit()
-            # 登录态不进命令行（`ps aux` 谁都看得见，sessionid 就是登录凭据）：交给 _run_once
+            # 登录信息不进命令行（`ps aux` 谁都看得见，sessionid 就是登录凭据）：交给 _run_once
             # 写进子进程 stdin 的第一行
             session = {"session_id": session_id, "tt_target_idc": tt_target_idc} \
                 if session_id else None
@@ -550,13 +550,13 @@ class CommentSource:
                                      "The comment signing service returned an error. The app "
                                      "retries automatically.")))
                 await asyncio.sleep(self.SIGN_ERROR_WAIT_SEC)
-            elif returncode == 5:                        # 需要登录态
+            elif returncode == 5:                        # 需要登录
                 if not tried_login:
                     tried_login = True
                     sid, idc = await self._fetch_session_cookies()
                     if sid:
                         session_id, tt_target_idc = sid, idc
-                        continue                          # 立即带登录态重起，不退避
+                        continue                          # 立即带登录重起，不退避
                 await self._set_state(
                     "unavailable",
                     "TikTok 要登录才给看弹幕。在浏览器里登录 TikTok，再点「停止」再「开始翻译」",  # i18n: audit
@@ -717,7 +717,7 @@ class CommentSource:
 
     # ---- 单次子进程生命周期：起 -> 读 stdout/stderr -> 等退出 ----
     async def _run_once(self, unique_id, session=None):
-        """session：{"session_id", "tt_target_idc"}（带登录态）或 None（匿名）。"""
+        """session：{"session_id", "tt_target_idc"}（带登录）或 None（匿名）。"""
         # _spawn 本身也可能抛异常（fd 耗尽等）——放在 try 外面的话异常会直接
         # 冒到 _supervise 的 while True 循环，把整条监督协程带死（该协程是
         # fire-and-forget 起的，没人会看到这个异常，弹幕来源从此静默失联）。
@@ -738,7 +738,7 @@ class CommentSource:
         # https://www.tiktok.com/@主播/live，再问是否在播），连上评论 WebSocket 之后才不再发。
         # 解析流地址那边「带登录抓直播页之前和上一次匿名请求隔开 8 秒」的规则要看得见这些
         # 请求（resolver.note_anonymous_request）：启动时记一次，连上或没连上就退出时再记一次。
-        # 匿名与否看这次有没有拿到 sessionid，不看命令行：登录态改走 stdin 之后命令行里永远没有
+        # 匿名与否看这次有没有拿到 sessionid，不看命令行：登录信息改走 stdin 之后命令行里永远没有
         # --session-id，按参数判断会把登录模式也记成匿名请求，解析流地址那边「隔开 8 秒」的规则
         # 就会让登录门房间每次查流地址都白等 8–24 秒
         anonymous = not (session and session.get("session_id"))
@@ -893,7 +893,7 @@ class CommentSource:
     HANDSHAKE_WRITE_SEC = 5.0       # 写 stdin 首行的上限（一行不到 200 字节，正常是瞬间写完）
 
     async def _send_handshake(self, proc, session):
-        """往子进程 stdin 写第一行：带登录态时 {"session_id", "tt_target_idc"}，匿名时 {}。
+        """往子进程 stdin 写第一行：带登录时 {"session_id", "tt_target_idc"}，匿名时 {}。
 
         匿名也要写：子进程总是先等这一行（comment_worker._read_handshake），不写的话它要干等
         5 秒超时才开始连。写完不关 stdin——子进程靠它的 EOF 判断父进程还在不在。
@@ -917,7 +917,7 @@ class CommentSource:
 
     async def _spawn(self, args):
         """单独成方法，方便测试 monkeypatch 掉、返回一个假子进程。"""
-        # stdin 也接管道：第一行写登录态（_send_handshake），之后再不写。父进程一死
+        # stdin 也接管道：第一行写登录信息（_send_handshake），之后再不写。父进程一死
         # 操作系统就关掉它，子进程读到 EOF 就自行退出（见 comment_worker._watch_parent）。
         # 没有这根管道，父进程被强杀时子进程会带着 WebSocket 一直挂着。
         return await asyncio.create_subprocess_exec(

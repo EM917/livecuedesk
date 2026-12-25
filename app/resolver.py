@@ -477,7 +477,7 @@ async def _resolve_from_page(url, browser=None):
     二元组——曾经有两个分支裸返回 None，调用方按二元组拆包，于是前面几条
     路都失败的房间会直接以「内部错误」收场（2026-09-05 实录）。
 
-    browser 非空时借用该浏览器的 TikTok 登录态再抓一次——有些房间的页面
+    browser 非空时借用该浏览器的 TikTok 登录再抓一次——有些房间的页面
     对未登录访问就是不带流地址。带着登录抓之前先过间隔规则（_wait_out_anon_gap）。"""
     if not browser:
         return await _fetch_live_page(url)
@@ -918,7 +918,7 @@ async def _resolve_via_api(url, cookies_browser="auto"):
 
     status_code 4003110：接口不肯把流地址给这次请求，data 里只有一个 prompts
     字段，原因 TikTok 不说明（见 STREAM_WITHHELD_CODE 上面的说明——别给它编
-    原因）。处理：先借浏览器里的 TikTok 登录态重试一次（有些房间登录态确实
+    原因）。处理：先借浏览器里的 TikTok 登录重试一次（有些房间带登录确实
     管用），仍被拒就如实说「TikTok 这次不给程序」（kind="browser_only"），
     交给上层隔一会儿自动重试（见 pipeline._resolve_media）。实测过的事实只有：
     同一房间有时第三次重试就给（2026-09-06 晚），有时三次全不给（次日）。"""
@@ -967,7 +967,7 @@ async def _resolve_via_api(url, cookies_browser="auto"):
     except Exception as exc:
         _note(type(exc).__name__)
         return None, False
-    # 只有一种情况会走到这里：接口一直不肯给流地址（4003110），登录态也没帮上忙。
+    # 只有一种情况会走到这里：接口一直不肯给流地址（4003110），带登录也没帮上忙。
     # 只报观察，不编原因——交给上层隔一会儿自动重试（见 pipeline._resolve_media）。
     raise ResolveError(
         L("TikTok 没有把这个直播间的流地址给程序（代码 4003110）",
@@ -1155,7 +1155,7 @@ def _classify_ytdlp_error(err_text):
               "network is working, and the link is correct, then try again.") + detail)
 
 
-# 从浏览器直接借用登录态的候选顺序。TikTok 现在对**未登录**请求把大多数
+# 从浏览器直接借用登录的候选顺序。TikTok 现在对**未登录**请求把大多数
 # 直播间报成「未开播」（实测同一时刻 6 个在播房间只有 1 个能匿名解析），
 # 而看直播的人浏览器里本来就登录着——读现成的 cookie 比让用户手工导出
 # cookies.txt 友好得多，也不需要额外注册账号。
@@ -1673,7 +1673,7 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
     _login_first_browsers）带登录抓直播页 → 官方接口 →（第一次带登录抓页读到了可用登录却
     没拿到地址、而官方接口也没确认下播时）隔一小段再带登录抓一次直播页 →
     系统 WebKit 引擎加载直播页（macOS）→ yt-dlp 匿名 →（失败时）yt-dlp 借用浏览器
-    登录态 → 直播页兜底（有登录时先带登录抓、匿名的那一次放最后）。断流重连走的是同一个
+    登录 → 直播页兜底（有登录时先带登录抓、匿名的那一次放最后）。断流重连走的是同一个
     函数，顺序一样。cookies 只在本机与 TikTok 之间使用，不写入日志、不发往任何
     第三方。所有返回给 ffmpeg 的地址都先过 _check_media_url（协议 + 内网拦截）。
 
@@ -1828,7 +1828,7 @@ async def _resolve_stream_url(url, cookies=None, cookies_browser="auto", trace=N
             # 当失败处理，让后面借 cookie / 直播页兜底的层继续
             code = 1
 
-    # 第 3 层：匿名失败且用户没自带 cookies.txt——依次试各浏览器的现成登录态。
+    # 第 3 层：匿名失败且用户没自带 cookies.txt——依次试各浏览器的现成登录。
     # 记住成功的那个，下次直接用，不再逐个试。
     if code != 0 and not cookies and cookies_browser != "none":
         from .browser_login import classify_stderr, login_profile

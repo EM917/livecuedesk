@@ -141,11 +141,12 @@ def start_decision(mode, existing, lock_ok, plain=True):
     return START if lock_ok else WAIT
 
 
+# 这两句只打在终端里（main.py 打中文那一臂），不上界面
 ALREADY_RUNNING_TEXT = L(
-    "[信息] LiveCueDesk 已在运行，可点程序坞中的图标返回窗口。此终端窗口可以关闭。",
+    "[信息] LiveCueDesk 已经开着了，点程序坞里的 LiveCueDesk 图标回去。这个终端窗口可以关掉。",
     "[Info] LiveCueDesk is already open. Click its Dock icon to go back to it. You can close this Terminal window.")
 STARTING_TEXT = L(
-    "[信息] 另一份 LiveCueDesk 正在启动，窗口将在几秒后出现。此终端窗口可以关闭。",
+    "[信息] 另一份 LiveCueDesk 已经在启动了，等几秒窗口就会出来。这个终端窗口可以关掉。",
     "[Info] Another copy of LiveCueDesk is already starting. Its window will appear in a few seconds. "
     "You can close this Terminal window.")
 WAIT_SECONDS = 15        # 另一份正在启动时最多等它多久

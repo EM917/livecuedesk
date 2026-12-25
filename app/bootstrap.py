@@ -48,6 +48,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 
+from . import dialog_log
 from .i18n import L, of
 from .macbundle import APP_DIR_NAME, OLD_APP_DIR_NAME
 
@@ -349,12 +350,15 @@ def plan_install(imports_ok, root, recorded=None, actual=None, now=None):
     """ensure_env 确认 .venv 能跑之后：要不要跑 pip、弹什么话、过多久弹。
 
     imports_ok 是 .venv 里的 python 能不能 import 核心模块；recorded/actual 是 pyvenv.cfg
-    记的和解释器实际的 Python 主次版本。返回 None（不用装）或 {"text", "delay"}。"""
+    记的和解释器实际的 Python 主次版本。返回 None（不用装）或 {"text", "log", "delay"}，log 是只给终端的
+    原句（app/dialog_log.py）。"""
     if imports_ok and not requirements_pending(root, now=now):
         return None
     text = install_dialog_text(recorded, actual, venv_existed=recorded is not None,
                                requirements_only=bool(imports_ok))
-    return {"text": text, "delay": REQUIREMENTS_DIALOG_DELAY_SEC if imports_ok else 0.0}
+    log = dialog_log.installing(recorded, actual, venv_existed=recorded is not None,
+                                requirements_only=bool(imports_ok))
+    return {"text": text, "log": log, "delay": REQUIREMENTS_DIALOG_DELAY_SEC if imports_ok else 0.0}
 
 
 # ---- 就绪指纹（I9） -------------------------------------------------------------------------
@@ -1112,6 +1116,15 @@ class PipMissing(Exception):
 _NO_PIP_MARK = "no module named pip"
 
 
+class FailureText(tuple):
+    """安装失败的（弹框的字，终端细节）。log 是弹框那几句在终端和运行日志里的原句（app/dialog_log.py），细节接在它下一行。"""
+
+    def __new__(cls, text, detail, log):
+        self = super().__new__(cls, (text, detail))
+        self.log = log
+        return self
+
+
 def pip_missing_text(log_path=None, marked=False):
     """缺 pip、原地补不回来时给中控的说明，返回（弹框的字，终端细节）。按真实行为写：重建记号写成了（marked），说下次打开会
     自动重建；没写成，下次启动不会自动重建，不能这么承诺，改给照做的步骤——删掉 .venv 再打开，
@@ -1129,7 +1142,7 @@ def pip_missing_text(log_path=None, marked=False):
                  "Couldn’t install components\n\nThe installer tool, pip, is missing. Delete the .venv "
                  "folder in the app folder, then reopen the app.\n"
                  "It reinstalls its components (about 1.4 GB, needs an internet connection).")
-    return text, _log_line(log_path)
+    return FailureText(text, _log_line(log_path), dialog_log.pip_missing(marked))
 
 
 def _log_line(log_path):
@@ -1195,7 +1208,7 @@ def pip_failure_text(tail, exit_code, log_path=None, python_version=None, root=N
                      "Installation didn’t finish. Components need about 1.4 GB, plus about 4 GB for "
                      "the speech and translation models.\n"
                      "Free up some space, then reopen the app to continue.")
-        return text, detail
+        return FailureText(text, detail, dialog_log.disk_full(free))
     if (no_dist and (_PY_MARK in low or not network) and python_version
             and python_version not in SUPPORTED_PYTHONS):
         text = (L("没有适用于 Python {} 的组件\n\n"
@@ -1205,11 +1218,12 @@ def pip_failure_text(tail, exit_code, log_path=None, python_version=None, root=N
                   "1. Install Python {}, then delete the .venv folder in the app folder.\n"
                   "2. Run main.py once with the new Python (for example, python3.13 main.py).")
                 .format(python_version, L(" 或 ", " or ").join(SUPPORTED_PYTHONS)))
-        return text, detail
+        return FailureText(text, detail, dialog_log.no_packages(python_version, SUPPORTED_PYTHONS))
     if network:
-        return L("无法连接下载服务器\n\n组件安装未完成。\n检查网络连接后重新打开，将继续安装。",
-                 "Couldn’t reach the download server\n\nComponents aren’t fully installed.\n"
-                 "Check your network, then reopen the app to continue."), detail
+        return FailureText(
+            L("无法连接下载服务器\n\n组件安装未完成。\n检查网络连接后重新打开，将继续安装。",
+              "Couldn’t reach the download server\n\nComponents aren’t fully installed.\n"
+              "Check your network, then reopen the app to continue."), detail, dialog_log.server_unreachable())
     if no_dist:
         text = L("组件安装失败\n\n部分安装包未找到。重新打开将重试。",
                  "Component installation failed\n\nSome packages weren’t found. Reopen the app to retry.")
@@ -1217,8 +1231,8 @@ def pip_failure_text(tail, exit_code, log_path=None, python_version=None, root=N
             text += L("\n如仍失败，将程序文件夹 logs 中最新的 bootstrap 日志发送给开发者。",
                       "\nIf it keeps happening, send the newest bootstrap log from the logs folder in the "
                       "app folder to the developer.")
-        return text, code_detail
-    return _install_failed_text(log_path), code_detail
+        return FailureText(text, code_detail, dialog_log.package_not_found(log_path))
+    return FailureText(_install_failed_text(log_path), code_detail, dialog_log.INSTALL_FAILED)
 
 
 def _install_failed_text(logged):
@@ -1259,7 +1273,7 @@ def failure_text(exc, log_path=None, python_version=None, root=None):
             written = False
     detail = (_log_line(log_path) if written
               else L("技术细节：{}", "Details: {}").format(of(exc)))
-    return _install_failed_text(written), detail
+    return FailureText(_install_failed_text(written), detail, dialog_log.INSTALL_FAILED)
 
 
 def ensure_pip(pip_python, root, log_path=None, run=run_logged, probe=pip_importable, now=None):

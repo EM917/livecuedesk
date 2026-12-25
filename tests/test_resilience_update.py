@@ -1707,7 +1707,7 @@ def test_main_does_not_clear_the_venv_while_the_app_answers_on_its_port():
     guard = rebuild_if.body[guard_at]
     assert "is_dir" in ast.unparse(guard.test) and ".venv" in ast.unparse(guard.test)
     assert [ast.unparse(s) for s in guard.body] == [
-        "_fail_alert(bootstrap.rebuild_blocked_text())", "sys.exit(1)"]
+        "_fail_alert(bootstrap.rebuild_blocked_text(), log=dialog_log.REBUILD_BLOCKED)", "sys.exit(1)"]
     # 探的端口就是 parse_args 的默认端口（双击启动用的那个）
     probe = _calls(guard.test, "_existing_instance_url")[0]
     port_arg = next(n for n in _calls(funcs["parse_args"], "add_argument")
@@ -2317,8 +2317,11 @@ def test_plan_install_decides_whether_and_how_to_announce(tmp_path):
     changed = bootstrap.plan_install(True, tmp_path, "3.13", "3.13")
     assert changed["delay"] == bootstrap.REQUIREMENTS_DIALOG_DELAY_SEC > 0
     assert changed["text"].startswith("正在更新组件\n\n")
+    # log 是同一件事打到终端的原句（app/dialog_log.py）
+    assert missing["log"].startswith("Python 从 3.13 换成了 3.14，") and changed["log"].startswith("组件有更新，")
     first = bootstrap.plan_install(False, tmp_path, None, "3.13")
     assert first["text"].startswith("正在安装组件\n\n") and first["delay"] == 0
+    assert first["log"].startswith("第一次用，正在装组件，")
     bootstrap.write_requirements_stamp(tmp_path, bootstrap.requirements_file_digest(tmp_path))
     assert bootstrap.plan_install(True, tmp_path, "3.13", "3.13") is None
     assert bootstrap.plan_install(False, tmp_path, "3.13", "3.13") is not None   # 缺模块照样装

@@ -576,9 +576,9 @@ def main(argv=None):
         ok, _why = should_supervise(child_argv[2:], os.environ, ROOT)
         if not ok and _why == "restarting_wait":
             # 看护正等着重启程序（崩了之后几秒内）：再起一份会撞端口、撞窗口，所以不 exec，说一句就退出
-            print("[信息] LiveCueDesk 正在自动重新打开，约需几秒，请勿再次打开。 / "
-                  "LiveCueDesk is reopening by itself. This takes a few seconds. "
-                  "Don’t open it again.")
+            print("[信息] LiveCueDesk 正在自己重新打开，请稍等几秒，不用再点。 / "
+                  "LiveCueDesk is reopening by itself. Please wait a few seconds; "
+                  "no need to open it again.")
             return 0
         if not ok:
             _exec(child_argv)

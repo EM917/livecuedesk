@@ -9,6 +9,7 @@ import os
 import re
 from collections import OrderedDict
 
+from . import incident_log
 from .glossary import LAYER_BRAND, LAYER_PROFILE, has_bracket_note, in_text_as_word
 from .i18n import L, bimap
 from .number_match import numbers_mismatch
@@ -219,6 +220,13 @@ def clean_error_text(text, limit=200):
         return None
     out = " ".join(_URL_QUERY_RE.sub(r"\1", str(text)).split())  # i18n: data
     return out[:limit] or None
+
+
+def _no_key(text, engine):
+    """没填密钥、引擎建不起来。text 是界面上的字；log 是只给终端和运行日志的原句（main.py 启动失败时打）。"""
+    exc = RuntimeError(text)
+    exc.log = incident_log.no_key(engine)
+    return exc
 
 
 def restore_engine(cli_value, saved, key_lookup=None):
@@ -484,7 +492,7 @@ class DeepLTranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("DEEPL_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("未配置 DeepL 密钥", "No DeepL API key"))
+            raise _no_key(L("未配置 DeepL 密钥", "No DeepL API key"), "DeepL")
         self.host = ("https://api-free.deepl.com" if self.api_key.strip().endswith(":fx")
                      else "https://api.deepl.com")
         self.host = os.environ.get("DEEPL_URL", self.host).rstrip("/")
@@ -979,7 +987,7 @@ class ClaudeTranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("ANTHROPIC_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("未配置 Claude 密钥", "No Claude API key"))
+            raise _no_key(L("未配置 Claude 密钥", "No Claude API key"), "Claude")
         # 不绑工作区的密钥要带的工作区 ID（见 WORKSPACE_ENV），构造时读一次：界面改了它会新建引擎（set_engine）
         self.workspace_id = anthropic_workspace()
         self.model = ((model or "").strip()
@@ -1213,7 +1221,7 @@ class OpenAITranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("OPENAI_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("未配置接口密钥", "No API key"))
+            raise _no_key(L("未配置接口密钥", "No API key"), "OpenAI")
         base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
         self.base = base
         self.url = base + "/chat/completions"

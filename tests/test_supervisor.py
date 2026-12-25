@@ -507,7 +507,9 @@ def test_a_second_launch_during_the_restart_wait_prints_a_line_and_does_not_exec
     monkeypatch.setattr(supervisor, "_exec", lambda argv: execs.append(list(argv)))
     monkeypatch.setattr(supervisor, "should_supervise", lambda *a, **k: (False, "restarting_wait"))
     assert supervisor.main(["--", "/fake/python", "main.py"]) == 0
-    assert execs == [] and "重新打开" in capsys.readouterr().out
+    assert execs == [] and capsys.readouterr().out == (       # 只打在终端里：照旧是界面改短以前的原句
+        "[信息] LiveCueDesk 正在自己重新打开，请稍等几秒，不用再点。 / LiveCueDesk is reopening by itself. "
+        "Please wait a few seconds; no need to open it again.\n")
 
 
 def test_the_record_says_restarting_during_the_backoff_and_stopped_when_giving_up():

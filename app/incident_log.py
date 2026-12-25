@@ -125,3 +125,76 @@ def engine_no_output(label, streak, status, said):
 def crash_resumed(sec, alerts_enabled):
     missing = "字幕和违禁词报警" if alerts_enabled else "字幕"  # i18n: terminal
     return "LiveCueDesk 刚才意外退出，已经接着听了。中间至少 {} 秒没有{}。".format(sec, missing)  # i18n: terminal
+
+
+def crash_not_resumed(reason, minutes):
+    """意外退出后重新打开、没有接着听。reason 同 pipeline_crash._crash_restart_text。"""
+    if reason == "not_first_crash":
+        return "LiveCueDesk {} 分钟里意外退出了不止一次，现在没在监听。要继续就点「开始翻译」。".format(minutes)  # i18n: terminal
+    if reason in ("no_marker", "pid_mismatch"):
+        return "LiveCueDesk 刚才意外退出过，已自动重新打开。"  # i18n: terminal
+    return "LiveCueDesk 刚才意外退出，已经重新打开，现在没在监听。要继续就点「开始翻译」。"  # i18n: terminal
+
+
+UPDATE_CRASHED = "更新过程中程序出错（{}）"  # i18n: terminal
+TERMS_CHANGED = "违禁词表已修改，点「停止」再「开始翻译」后生效"  # i18n: terminal
+
+
+def misplaced_terms(count, owner, variant, zh):
+    return ("glossary.txt 里有 {} 条「{}」的专属词条（如 {} => {}），在其他主播的直播里会凭空冒出别家商品——"  # i18n: terminal
+            "建议把它们移到 profiles/{}.txt").format(count, owner, variant, zh, owner)  # i18n: terminal
+
+
+def settings_corrupt(backup):
+    return "设置文件损坏，已备份为 {}；翻译引擎和密钥需要重新填写".format(backup)  # i18n: terminal
+
+
+def settings_unreadable(path, why):
+    return ("读不出设置文件 {}：{}。为了不盖掉里面原有的设置，在它能读出来之前，"  # i18n: terminal
+            "改的设置都不会保存").format(path, why)  # i18n: terminal
+
+
+def probe_failed(when, codes):
+    return ("{} 检查时，TikTok 没有正常回应（{}）。不一定影响你这一场，"  # i18n: terminal
+            "开播前先点一次「开始翻译」试试。").format(when, "、".join(str(c) for c in codes))  # i18n: terminal
+
+
+AUTO_GOOGLE = ("本地翻译模型现在用不了，「自动」已改用 Google 免费接口继续翻译——注意：字幕文本会发送给 Google。"  # i18n: terminal
+               "要换回本地模型，点「停止」后到「字幕 > 翻译引擎」。")  # i18n: terminal
+QUOTA_GOOGLE = ("DeepL 免费额度已用完，且本机没有可用的本地模型，已自动改用 Google 免费接口继续翻译——"  # i18n: terminal
+                "注意：字幕文本会发送给 Google。在 DeepL 升级/续费后重选 DeepL 即可回来。")  # i18n: terminal
+
+
+def quota_local(engine):
+    return "DeepL 免费额度已用完，本场已自动改用本地引擎（{}）继续翻译。在 DeepL 升级/续费后重选 DeepL 即可回来。".format(engine)  # i18n: terminal
+
+
+def engine_replaced(what, new, old, status):
+    """远程引擎被拒、本场改用本机的 new；old 是原来那个引擎的名字。"""
+    back = "换好模型" if status == 404 else "重新填写密钥"  # i18n: terminal
+    return "{}，本场已改用{}继续翻译。点「停止」后在「字幕 > 翻译引擎」里{}、重选 {} 即可回来。".format(what, new, back, old)  # i18n: terminal
+
+
+# 在用的引擎会把字幕发给谁；不在这里的不外发（名单同 pipeline_engine._sent_half）
+_SENT_TO = {"google": "字幕仍会发给 Google", "deepl": "字幕仍会发给 DeepL", "claude": "字幕仍会发给 Anthropic",  # i18n: terminal
+            "openai": "字幕仍会发给这个接口的提供方"}  # i18n: terminal
+
+
+def engine_pending(model, engine, name, live):
+    """选了本地引擎、模型还没下好。engine 是在用引擎的代号（没有是 None），name 是它在界面上的名字；live 同
+    pipeline_engine._pending_engine_text。"""
+    first = "这场先" if live else "先"  # i18n: terminal
+    use = "{}用「{}」".format(first, name) if engine else first + "不翻译"  # i18n: terminal
+    sent = "，" + _SENT_TO[engine] if engine in _SENT_TO else ""  # i18n: terminal
+    return "{} 还没下好，{}{}。{}".format(model, use, sent, "停止后自动下载。" if live else "下好自动换上。")  # i18n: terminal
+
+
+def no_key(engine):
+    """建引擎时发现没填密钥（命令行点名了引擎）。"""
+    return "还没有填 {} 密钥——在「字幕 > 翻译引擎」里填一次即可".format(engine)  # i18n: terminal
+
+
+def no_key_fallback(engine, auto):
+    """启动时：上次选的引擎没有密钥，先用「自动」。"""
+    return ("上次选的翻译引擎 {} 还没有密钥，本次先用「{}」（没有本地模型时会用 Google）。"  # i18n: terminal
+            "在「字幕 > 翻译引擎」里重新填一次密钥即可。").format(engine, auto)  # i18n: terminal

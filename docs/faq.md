@@ -349,9 +349,9 @@ see the next entry.
 when the window is narrower than 860 px) and click **Start Sharing** in the panel that
 opens. The first time, macOS may ask to allow incoming network connections, or
 Windows Firewall may ask for access; choose Allow. A phone on the same Wi-Fi as this computer can
-scan the QR code or type in the address shown in the panel, and can only view
-captions, comments and alerts — it cannot control the app in any way (no start/stop,
-engine switch, or settings changes). Each phone page is in that phone's own
+scan the QR code or type in the address shown in the panel. It can only view
+captions, comments and alerts and ask for a caption to be retranslated; it cannot
+start, stop, switch engines or change settings. Each phone page is in that phone's own
 language, with a toggle at the bottom. Up to 12 phones can watch at once.
 Phone Viewing is off every time the app starts; click **Start Sharing** each
 time. While it is on, **Phone** in the top bar has a green light, followed in a

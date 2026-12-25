@@ -565,7 +565,9 @@ test("静态页：默认藏着、标题和按钮中英都有；goods.js 在 flas
   const shared = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, sel, body]) =>
     sel.split(",").map((s) => [s.trim(), body])).filter(([s]) => /\.ln(?:-head|-name|-value)?(?![\w-])[^\s>+~]*$/.test(s));
   assert.ok(shared.length >= 6, "找得到公用一行的样式");
-  for (const [s, body] of shared) assert.ok(!/:empty/.test(s) && !/display:\s*none|visibility:\s*hidden/.test(body), s + " {" + body + "}");
+  // 唯一带 :empty 的那条只让空着的状态格不占基准宽，格子还在
+  const narrowOnly = (s, body) => s === ".ln-value:empty" && body.trim() === "flex-basis: 0; padding: 0;";
+  for (const [s, body] of shared) assert.ok((!/:empty/.test(s) || narrowOnly(s, body)) && !/display:\s*none|visibility:\s*hidden/.test(body), s + " {" + body + "}");
   assert.deepEqual(["goods-steps", "goods-make", "goods-error"].map((id) => html.indexOf('<button id="' + id + '"')).every((at, i, all) => at > (all[i - 1] || 0)), true,
                    "带字的详情在生成按钮左边，箭头在最右");
   assert.match(html, /<span id="goods-status" class="ln-value" role="status"><\/span>/);

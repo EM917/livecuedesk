@@ -729,7 +729,7 @@ test("画名单：昵称和 @handle 是名字，「移出」走回调，空名�
   row.querySelector(".gmk-un").click();
   assert.deepEqual(gone, [UID_A]);
   assert.equal(row.querySelector(".gmk-un").textContent, "移出名单");
-  assert.equal(row.querySelector(".gmk-un").getAttribute("aria-label"), "移出关注名单 Ana");
+  assert.equal(row.querySelector(".gmk-un").getAttribute("aria-label"), "移出名单：Ana");
   assert.equal(G.guardRenderMarked(doc, box, {}, {}), 0);
   assert.equal(box.querySelector(".guard-empty").textContent, "暂无关注的观众");
 });
@@ -777,8 +777,9 @@ test("抽屉：redoOf 给了就画「重译」按钮和说明，点了回调 onR
   assert.equal(btn.textContent, "重译");
   btn.click();
   assert.deepEqual(clicked, ["c9"]);
-  assert.equal(box.querySelector(".gev-redo-note").textContent, "重译失败");
   assert.equal(box.querySelector(".gev-redo-note").title, "未收到译文。");
+  assert.equal(box.querySelector(".gev-redo-note").querySelector(".sr-only").textContent, "未收到译文。", "读屏也拿得到原因");
+  assert.equal(box.querySelector(".gev-redo-note").textContent, "重译失败未收到译文。");
 });
 
 // ---- 接线：重连不算「已看」（专家审查 F2）---------------------------------------------------------

@@ -793,7 +793,7 @@ if (typeof document !== "undefined") {
     // 掉线那一刻（ms）：从「已连接」离开时记下，收到 viewer_hello 时清空。断线的秒数从这里数起（V7）。
     // 以前记的是上一次收到 viewer_hello 的时间，秒数就把连着的那段也算了进去：连了 30 分钟后掉线，
     // 掉线那一刻就显示「已经 1800 秒没连上」，还叫看的人去找中控。还没连上过的手机这里是 null，
-    // 一直显示普通的「N 秒后重连」，和以前一样
+    // 一直显示普通的「N 秒后重新连接」，和以前一样
     var disconnectedAt = null;
     var lastMessageAt = null;     // 上一次收到消息的时间（ms，viewer_ping 不算），驱动 45 秒的「N 秒无更新」
     // 上一次收到任何一帧的时间（ms，viewer_ping 也算）：已连接时超过 VIEWER_SILENT_SEC 没变就主动断开重连（F8）。

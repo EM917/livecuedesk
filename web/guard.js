@@ -623,7 +623,10 @@ function guardRenderEvents(doc, box, events, ctx) {
     if (redo && redo.note) {
       var said = guardEl(doc, "div", "gev-redo-note", redo.note);
       guardNoteLamp(doc, said, redo.noteTone);
-      if (redo.noteTitle) said.title = redo.noteTitle;
+      if (redo.noteTitle) {       // 原因和去哪改在悬停里，键盘和读屏拿不到：补一份只给读屏的
+        said.title = redo.noteTitle;
+        said.appendChild(guardEl(doc, "span", "sr-only", redo.noteTitle));
+      }
       said.setAttribute("role", "status");
       el.appendChild(said);
     }
@@ -634,7 +637,8 @@ function guardRenderEvents(doc, box, events, ctx) {
       if (row.moreAccounts) {
         ul.appendChild(guardEl(doc, "li", "gev-more", L("另 " + row.moreAccounts + " 个", row.moreAccounts + " more")));
       }
-      det.appendChild(ctx.details.attach({ key: "guard:acc:" + row.id, word: L("查看账号", "View accounts"), body: ul }));
+      det.appendChild(ctx.details.attach({ key: "guard:acc:" + row.id, word: L("查看账号", "View accounts"),
+        name: row.catText + " " + row.timeText, body: ul }));
       det.appendChild(ul);
       el.appendChild(det);
     }
@@ -647,6 +651,10 @@ function guardRenderEvents(doc, box, events, ctx) {
     if (row.markKey) {
       var mark = guardButton(doc, "btn small gev-mark", row.marked ? L("移出名单", "Unmark") : L("加入名单", "Mark"),
                              row.marked ? L("移出关注名单", "Unmark") : L("加入关注名单", "Mark"));
+      // 读屏名以看得见的字开头（语音控制才喊得动），后面带上是谁；悬停仍写全称
+      var whom = row.user || (row.who && row.who.handle) || "";
+      var seen = row.marked ? L("移出名单", "Unmark") : L("加入名单", "Mark");
+      mark.setAttribute("aria-label", !whom ? seen : (row.marked ? L("移出名单：", "Unmark ") : L("加入名单：", "Mark ")) + whom);
       mark.addEventListener("click", function () { if (ctx && ctx.onMark) ctx.onMark(ev.sample || {}, !row.marked); });
       actions.appendChild(mark);
     }
@@ -710,7 +718,7 @@ function guardRenderMarked(doc, box, marked, ctx) {
     el.appendChild(guardEl(doc, "div", "gmk-meta", [row.how, row.lastText].filter(Boolean).join(" · ")));
     if (row.keyNote) el.appendChild(guardEl(doc, "div", "gmk-note", row.keyNote));
     var un = guardButton(doc, "btn small gmk-un", L("移出名单", "Unmark"));
-    un.setAttribute("aria-label", L("移出关注名单", "Unmark") + " " + shown);
+    un.setAttribute("aria-label", L("移出名单：", "Unmark ") + shown);
     un.addEventListener("click", function () { if (ctx && ctx.onUnmark) ctx.onUnmark(row.key); });
     el.appendChild(un);
     box.appendChild(el);

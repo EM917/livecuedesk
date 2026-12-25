@@ -189,7 +189,9 @@ def test_the_chip_label_rules_do_not_depend_on_the_page_language():
     chip_rules = [sel for sel in lists if any(("chip" in part or "#float-btn" in part or "#flash-btn" in part
                                                 or "#switch-btn" in part or "active-brand-tag" in part) for part in sel)]
     assert chip_rules
-    assert not [sel for sel in chip_rules if any("html[lang" in part for part in sel)], "小格、品牌、换主播的规则不该只给一种语言"
+    # 唯一的例外：只有英文那句「No usable terms」长到放不下，中文照常写
+    english_only = [['html[lang="en"] #alert-btn.no-terms .chip-state']]
+    assert [sel for sel in chip_rules if any("html[lang" in part for part in sel)] == english_only, "小格、品牌、换主播的规则不该只给一种语言"
 
 
 def test_app_js_still_sets_the_alert_tag_body_class_style_no_longer_uses_it():
@@ -199,3 +201,36 @@ def test_app_js_still_sets_the_alert_tag_body_class_style_no_longer_uses_it():
     样式是 .chip.lit .lamp）；app.js 照旧切这个类，这里只钉脚本还在切。要不要连脚本一起删，由网页作者定。"""
     js = (WEB_DIR / "app.js").read_text(encoding="utf-8")
     assert re.search(r'document\.body\.classList\.toggle\("has-alert-tag",\s*!!show\)', js)
+
+
+# 窄处、长英文下量出来会挤坏的几处：版面要开真页面看，这里只钉规则还在、挂在哪一档。(外面的 @ 规则, 选择器, 声明)
+FIT_RULES = [
+    ('', '#flash-helper-head', {'flex-wrap': 'nowrap'}),
+    ('', '#flash-helper-head > .ln-name', {'flex-shrink': '0'}),
+    ('@media (min-width: 1200px) and (max-width: 1279.98px)', 'html[lang="en"] #alert-btn.no-terms .chip-state', {'display': 'none'}),
+    ('', '.ln-value:empty', {'flex-basis': '0'}),
+    ('', '.ln-name', {'max-width': 'calc(100% - var(--lamp) - 8px)'}),
+    ('', '.conditions.open .banner-rest .fix-command', {'margin-right': '0'}),
+    ('', '.share-head', {'gap': '6px'}),
+    ('', '.share-head-right', {'gap': '6px'}),
+    ('', '.switch-head', {'gap': '10px'}),
+    ('', '.share-state', {'white-space': 'nowrap'}),
+    ('@media (min-width: 860px)', '.summary .figs:has(> #sum-fig-renewals.hidden)', {'grid-template-columns': 'repeat(4, minmax(0, 1fr))'}),
+    ('@media (min-width: 600px) and (max-width: 859.98px)', '.summary .figs:has(> #sum-fig-renewals.hidden)', {'grid-template-columns': 'repeat(2, minmax(0, 1fr))'}),
+    ('@media (max-width: 599.98px)', '.guard-bar-view', {'font-size': '0'}),
+    ('@media (max-width: 599.98px)', '.guard-bar-view::after', {'font-size': 'var(--fs-callout)'}),
+    ('', '.engine-note-text', {'flex': '1 1 auto'}),
+    ('', '.flash-remind-row', {'gap': '12px'}),
+    ('', '.ln-plain > .ln-head > .lamp', {'visibility': 'hidden'}),
+]   # 窄处版面规则完
+
+
+def test_the_narrow_layout_rules_are_there():
+    rules = rules_with_media((WEB_DIR / "style.css").read_text(encoding="utf-8"))
+    for at, selector, want in FIT_RULES:
+        merged = {}
+        for rule_at, sels, decl in rules:
+            if rule_at == at and selector in sels:
+                merged.update(decl)
+        got = {key: merged.get(key) for key in want}
+        assert got == want, "{} {}".format(at or "（顶层）", selector)

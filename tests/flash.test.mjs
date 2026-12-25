@@ -318,8 +318,8 @@ test("商品的分项：各状态的数量，只列不为 0 的，先后同排�
 
 test("「商品　9」：一行只写总数，没有圆点、没有箭头；各状态几个在悬停和读屏里", () => {
   const PARTS = ["已停止 1", "待开始 1", "状态未知 1", "进行中 3", "两轮之间 1", "没有闪购 1", "已手动结束 1"];
-  assert.deepEqual(F.flashSummaryParts(SAMPLE.products), { count: 9, parts: PARTS });
-  assert.deepEqual(F.flashSummaryParts([product("live")], 310), { count: 310, parts: ["进行中 1", "未列出 309"] });
+  assert.deepEqual(F.flashSummaryParts(SAMPLE.products), { count: 9, parts: PARTS, unlisted: 0 });
+  assert.deepEqual(F.flashSummaryParts([product("live")], 310), { count: 310, parts: ["进行中 1", "未列出 309"], unlisted: 309 });
   assert.equal(F.flashSummaryParts([]), null);
   assert.equal(F.flashSummaryParts(null, 0), null);
   const doc = makeFlashDoc();
@@ -562,7 +562,7 @@ test("详情：点箭头才展开；同一件事重画后照旧开着；换了�
   const click = () => els.detail.querySelector(".dtl-btn").click();
   draw({ page: "login_required", attention: ["page"] });
   assert.deepEqual(page(), { name: "商品后台", value: "未登录", tone: "warn", detail: "在专用 Chrome 中登录 TikTok 后继续。", open: false });
-  assert.equal(els.detail.querySelector(".dtl-btn").getAttribute("aria-label"), "详情：商品后台");
+  assert.match(els.detail.querySelector(".dtl-btn").getAttribute("aria-label"), /^详情：商品后台 \S/, "带上这一行的状态，两行「商品后台」分得开");
   click();
   assert.equal(page().open, true);
   draw({ page: "login_required", attention: ["page"] });
@@ -752,4 +752,19 @@ test("web/flash.js 注释以外不用 innerHTML、outerHTML、insertAdjacentHTML
   // 检查本身会不会红
   assert.ok(/\binnerHTML\b/.test(stripJsComments('el.innerHTML = x; // y')), "该认出 innerHTML");
   assert.ok(!/\binnerHTML\b/.test(stripJsComments('// el.innerHTML = x\n/* innerHTML */ el.textContent = "a // b"')), "注释里的不算");
+});
+
+test("超过 300 个被截掉时，商品列表末尾看得见地写「未列出 n」，收着时也在；没截掉时没有这一行", () => {
+  const doc = makeFlashDoc();
+  const els = makeEls(doc);
+  F.renderFlashPanel(doc, els, Object.assign({}, SAMPLE, { products: [product("live")], products_total: 310 }), { now: NOW });
+  assert.equal(els.products.children.length, 2);
+  assert.equal(els.products.children[1].textContent, "未列出 309");
+  const many = Array.from({ length: 50 }, () => product("live"));
+  F.renderFlashPanel(doc, els, Object.assign({}, SAMPLE, { products: many, products_total: 310 }), { now: NOW, expanded: false });
+  const rows = els.products.children;
+  assert.ok(rows.length < many.length + 1, "商品收着");
+  assert.equal(rows[rows.length - 1].textContent, "未列出 260");
+  F.renderFlashPanel(doc, els, SAMPLE, { now: NOW });
+  assert.ok(!els.products.textContent.includes("未列出"));
 });

@@ -41,7 +41,7 @@ function createDetails(doc) {
      key 必填，「区:名」；body 必填，详情块的节点；name 这一行的名称，拼读屏名用；word 按钮上的字，不给就只有箭头；
      btn 页面里本来就有的按钮，不给就新建；sig 这段详情说的是哪件事，变了就收起；cls 额外类名；onToggle(open) 开合以后。
      页面里写死的按钮：带着 hidden 的等 fill 填了详情才露出来，不带的（详情的字写死在页面里）一直露着。
-     同一颗按钮再接一次只换详情，不会点一下切两回。 */
+     同一颗按钮再接一次只换详情，不会点一下切两回。一个键同一时刻只能画一份（详情块的 id 按键给）。 */
   function attach(o) {
     var key = o.key, btn = o.btn, body = o.body, rec = recs[key];
     if (!key || !body) throw new Error("detail: attach needs key and body");

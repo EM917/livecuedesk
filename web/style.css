@@ -522,6 +522,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.open .cond.cond-head { padding-right: 104px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
+/* 横幅「详情」里的路径和命令：右边的空位横幅自己已经让过了，不再让第二次 */
+.conditions.open .banner-rest .fix-command { margin-right: 0; }
 /* 只有一条、它带着收起的详情（「详情」「授权」）时：右边那个箭头不画，那一条里已经有自己的开关；
    有「另有 N 条」时照旧。条的右内边距也还给正文 */
 .conditions:not(.has-label):not(.open) .cond-toggle { display: none; }
@@ -1582,9 +1584,10 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 /* ---------- 手机同看 ---------- */
 .share-head, .switch-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .share-head-right { display: flex; align-items: center; gap: 10px; }
+.share-head, .share-head-right { gap: 6px; }   /* 手机同看标题行：英文没开成时 10px 间隔放不下，换主播那一行不动 */
 .share-title, .switch-title { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: 600; }
 /* 标题行：灯（#share-lamp，开＝绿、关＝空心圈、没开成＝红）名称 …… 状态 [详情] × */
-.share-state { font-size: var(--fs-footnote); font-weight: 500; }
+.share-state { font-size: var(--fs-footnote); font-weight: 500; white-space: nowrap; }
 .share-state.on { color: var(--text); }
 .share-state.off { color: var(--label-2); }
 .share-state.fail { color: var(--critical); }
@@ -1690,9 +1693,13 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .ln-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 8px; }
 .ln-head.ln-bare { padding-right: 32px; }
 .ln-head > .lamp { margin-top: 7px; }
-.ln-name { flex: 0 1 auto; min-width: 0; padding: 3px 0; color: var(--text); }
+.ln-name { flex: 0 1 auto; min-width: 0; max-width: calc(100% - var(--lamp) - 8px); padding: 3px 0; color: var(--text); }
 .ln-value { flex: 1 1 96px; min-width: 0; padding: 3px 0; text-align: right; overflow-wrap: anywhere; color: var(--text-2); }
+.ln-value:empty { flex-basis: 0; padding: 0; }   /* 没有状态的行：空格子不占宽，按钮照旧靠右 */
 .ln-head > button { flex: none; }
+/* 「闪购助手」那一行：按钮不许掉到下一行（点第一下变成 Confirm Start 后要在原处点第二下）；名称不缩，挤的时候状态折行 */
+#flash-helper-head { flex-wrap: nowrap; }
+#flash-helper-head > .ln-name { flex-shrink: 0; }
 .ln-note, .ln > .dtl-body { margin-left: calc(var(--lamp) + 8px); }
 .ln-note { font-size: var(--fs-footnote); line-height: 18px; color: var(--text-2); }
 .ln > .dtl-body { margin-top: 2px; padding-bottom: 4px; }
@@ -1839,7 +1846,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   margin-top: 5px; font-size: var(--fs-footnote); line-height: 18px; color: var(--label-2);
 }
 .engine-note > .lamp { flex: none; margin-top: 7px; }
-.engine-note-text { flex: 0 1 auto; min-width: 0; padding: 3px 0; overflow-wrap: anywhere; }
+.engine-note-text { flex: 1 1 auto; min-width: 0; padding: 3px 0; overflow-wrap: anywhere; }
 
 /* ---------- 观众弹幕（停靠栏第三格） ----------
    标题行：灯、观众弹幕、状态（评论流状态 · 留意方式；收起时有要留意的变黄）、「⋯」（清空弹幕）、收起/查看。
@@ -2001,6 +2008,11 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 /* 箭头 ›：抽屉收着朝右，开着转成朝上 */
 .guard-bar-view::after { content: "\203A"; display: inline-block; margin-left: 4px; }
 .guard-bar-main[aria-expanded="true"] .guard-bar-view::after { transform: rotate(-90deg); }
+/* 窄窗口只留箭头、收起「查看」两个字，把地方让给件数；读屏照念 */
+@media (max-width: 599.98px) {
+  .guard-bar-view { font-size: 0; }
+  .guard-bar-view::after { font-size: var(--fs-callout); margin-left: 0; }
+}
 /* 「全部已读」：和「标为已读」（.alert-line .cond-act）一样画成下划线文字、常规字重，不要框；点了做什么不变（设计 12-17 第 9 条） */
 #guard-bar-seen, #guard-bar-seen:hover, #guard-bar-seen:active {
   flex: none; height: auto; min-height: 0; padding: 0 2px; border-radius: 4px;
@@ -2177,7 +2189,7 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
    一般的行没有圆点（.recap-plain）：位置空着，名称和「意外退出」「商品清单」那几行对得齐 */
 #recap-select { width: 100%; }
 .recap-view { margin-top: 12px; }
-.recap-plain > .ln-head > .lamp { visibility: hidden; }
+.recap-plain > .ln-head > .lamp, .ln-plain > .ln-head > .lamp { visibility: hidden; }
 .recap-row .ln-value { font-variant-numeric: tabular-nums; }
 .recap-foot .ln-name { color: var(--text-2); }
 .recap-product { display: flex; justify-content: space-between; gap: 12px; color: var(--text); }
@@ -2260,6 +2272,10 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
   .stage-brand { display: none; }
   .chip-state { display: inline; }
   .chip-n { display: none; }
+}
+/* 1200–1279 英文、报警开着但没有可用词条：「No usable terms」太长，报警小格会压到账号，这一种只留名称和灯 */
+@media (min-width: 1200px) and (max-width: 1279.98px) {
+  html[lang="en"] #alert-btn.no-terms .chip-state { display: none; }
 }
 /* 860–1199（小格是简称 + 灯 + 数字）：已播时长（状态词后面「 · 12:30:00」，两位小时约 58px）挤进来以后，最坏的数据
    （24 字符账号、两位数人数和条数）1000 宽时英文只剩约 20px。小格左右内边距 10 → 8、换主播和停止之间那道竖线两边 10 → 6，
@@ -2459,8 +2475,8 @@ body.offline .verdict-text { text-decoration: none; }
 #engine-title { margin: var(--sp-6) 0 var(--sp-3); }
 #engine-title:first-child { margin-top: 0; }
 .tile-area .flash-remind { margin-top: var(--sp-8); padding-top: var(--sp-6); border-top: 1px solid var(--hairline); }
-/* 「停止时提醒」：名称、箭头、行尾开关。箭头紧跟名称，开关靠右 */
-.flash-remind-row { gap: 4px; cursor: default; }
+/* 「停止时提醒」：名称、箭头、行尾开关。箭头和开关都靠右，中间隔开，免得点箭头时扳了开关 */
+.flash-remind-row { gap: 12px; cursor: default; }
 .flash-remind-row > label { cursor: pointer; }
 .flash-remind-switch { display: inline-flex; margin-left: auto; }
 /* 手机同看的展开区：名称和状态由上面的卡片写，#share-panel 自己的标题行只留靠右的「详情」；
@@ -2546,4 +2562,11 @@ body.home .copyright:not(.noting) a:hover, body.home .copyright:not(.noting) #ap
 }
 @media (max-width: 599.98px) {
   .summary .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 没有闪购记录时「闪购续开」那一格不出，剩四格：按四格分，右边不空一列 */
+@media (min-width: 860px) {
+  .summary .figs:has(> #sum-fig-renewals.hidden) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 600px) and (max-width: 859.98px) {
+  .summary .figs:has(> #sum-fig-renewals.hidden) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

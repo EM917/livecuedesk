@@ -76,7 +76,7 @@ test("概况各行的名字", () => {
 
 const HOW = [
   "Units sold are estimated from stock changes, read every 3 sec. Increases count as restocks.",
-  "Renewals are as reported by Flash Sale.",
+  "Renewals are as reported by Flash Sale Helper.",
   "Partial means only the part that was read is counted.",
 ];
 const HOW_USAGE = ["Counts only requests that received a reply. Actual usage may be higher.", "See the Claude Console for billing."];

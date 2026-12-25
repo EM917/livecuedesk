@@ -2639,7 +2639,7 @@
     const o = apParse(a.fp), k = a.kind || apKind(a.fp), d = String(a.detail || ''), num = re => +(re.exec(d) || [])[1] || 0;
     const view = (q, nums, notes, more) => ({ q, nums, notes, more }), raw = q => view(q, [disp(a.desc || ''), disp(d)].filter(Boolean), [], []);
     const nums = apNums(o), five = !/undefined|null|NaN/.test(nums), N = num(/最前面 (\d+) 个和没打勾的/);
-    const top = N === 1 ? 'The first product' : `The first ${N} products`, stock = zhEn('库存不足时按实际库存填写。', 'If stock is lower, the available stock is used.');
+    const stock = zhEn('库存不足时按实际库存填写。', 'If stock is lower, the available stock is used.');
     let m;
     if (k === 'recurring-setup') {
       const q = zhEn('使用这组参数续开?', 'Restart with these values?');
@@ -2650,7 +2650,7 @@
       if (!five || !/现在看到 \d+ 个/.test(d)) return raw(q);
       const seen = [n ? zhEn(`${n} 个商品`, `${n} ${pl(n, 'product')}`) : '', b ? zhEn(`另有 ${b} 个未确认`, `${b} more to check`) : '', p ? zhEn(`已设置 ${p} 个`, `${p} already set up`) : ''].filter(Boolean).join(' · ');
       return view(q, [seen, nums].filter(Boolean), [zhEn('不核价,直播中自动开始', 'Prices unchecked. Starts automatically during the LIVE')], [
-        zhEn(`范围:已勾选、带 ⚡、未设轮次的商品,之后出现的也包括在内。不包括${N ? `最前面 ${N} 个和` : ''}未勾选的。`, `Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. ${N ? `${top} and unticked` : 'Unticked'} ones are not included.`),
+        zhEn(`范围:已勾选、带 ⚡、未设轮次的商品,之后出现的也包括在内。不包括${N ? `最前面 ${N} 个和` : ''}未勾选的。`, `Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. ${N ? `The first ${N === 1 ? 'product' : N} and unticked` : 'Unticked'} ones are not included.`),
         ...(b ? [zhEn(`未确认的 ${b} 个尚未读到是否带 ⚡,带的也会设置。`, `${b} ${pl(b, 'hasn’t', 'haven’t')} been checked for ⚡ yet. Those that have it are set up too.`)] : []),
         ...(p ? [zhEn(`已设置的 ${p} 个也会自动开始。`, `The ${p} already set up also ${pl(p, 'starts', 'start')} automatically.`)] : []), stock,
         zhEn('未批准过的确认框会单独询问。', 'Confirmations not approved before are asked about separately.'),
@@ -2661,7 +2661,7 @@
       if (!(m = /^([\s\S]+?)。批准后会自动点 Start/.exec(d))) return raw(q);
       return view(q, [zhEn(m[1], m[1].replace(/\(序号 ([^()]*)\)/, ' (#$1)'))], [zhEn('批准后立即开始,之后就绪的也自动开始', 'Starts once approved. Later ones start automatically too')], [
         zhEn('开始后观众立即可见价格和数量。', 'Viewers see the price and quantity right away.'),
-        zhEn(`不包括${N ? `最前面 ${N} 个和` : ''}未勾选的商品。`, N ? `${top} and unticked ones are not included.` : 'Unticked products are not included.')]);
+        zhEn(`不包括${N ? `最前面 ${N} 个和` : ''}未勾选的商品。`, N ? `The first ${N === 1 ? 'product' : `${N} products`} and unticked ones are not included.` : 'Unticked products are not included.')]);
     }
     if (k === 'giveaway-publish') {
       const q = zhEn('自动发布 Giveaway?', 'Auto-publish giveaway?'), name = String(o.name || ''), w = +o.winners || 0;   // 名字从指纹里取:它里面就算有括号、「·」也分得清
@@ -2674,7 +2674,10 @@
     }
     if (k === 'dialog' && (m = /^以前的批准失效了。[\s\S]*?闪购马上开始\(([\s\S]*)\)$/.exec(d)))
       return view(zhEn('批准已失效,重新批准?', 'Approval expired. Approve again?'), [zhEn(`「${apTitle(o)}」 · ${m[1]}`, `“${apTitle(o)}” · ${m[1]}`)], [zhEn('批准后闪购立即开始', 'The flash sale starts right after you approve')], [zhEn('批准后会自动点 Start 和「OK」。', 'Start and OK are then clicked automatically.')]);
-    if (k === 'dialog' && (m = /^要点「([^」]+)」:([\s\S]+)$/.exec(d))) return view(zhEn(`点击弹窗的「${m[1]}」?`, `Click “${m[1]}” in this pop-up?`), [m[2]], [], apBtns(o));
+    if (k === 'dialog' && (m = /^要点「([^」]+)」:([\s\S]+)$/.exec(d))) {
+      const v = /^([\s\S]*) (\(弹窗里的值: [\s\S]*)$/.exec(m[2]);   // 弹窗原文不翻;后面那段「(弹窗里的值: …)」是脚本自己接的(inputsSnapshot),要按语言写。detail 截到 400 字时可能没有右括号
+      return view(zhEn(`点击弹窗的「${m[1]}」?`, `Click “${m[1]}” in this pop-up?`), [v ? `${v[1]} ${disp(v[2])}` : m[2]], [], apBtns(o));
+    }
     return raw(zhEn('批准此操作?', 'Approve this action?'));
   }
   /* ASK END */
@@ -9474,8 +9477,9 @@
     for (const x of plan) {
       const r = document.createElement('tr');
       r.innerHTML = `<td><span class="dot ${x.ok ? 'ok' : 'need'}"></span></td><td class="t"></td><td class="r"></td>`;
-      r.querySelector('.t').append(...apEls(apLabel(x), true));   // 原来的 x.desc 留在鼠标提示里
-      r.querySelector('.t').title = x.ok ? `${x.desc}\n批准时间 ${curLang() === 'en' ? hhmmss(new Date(x.at)) : new Date(x.at).toLocaleTimeString()},失效时间 ${untilText(x.until)}` : x.desc;
+      const full = apLabel({ ...x, ok: false }), tip = `${full.name} ${full.value}`;   // 鼠标提示:名称加数值,已批准的也写全五个数
+      r.querySelector('.t').append(...apEls(apLabel(x), true));
+      r.querySelector('.t').title = x.ok ? `${tip}\n批准时间 ${curLang() === 'en' ? hhmmss(new Date(x.at)) : new Date(x.at).toLocaleTimeString()},失效时间 ${untilText(x.until)}` : tip;
       const rc = r.querySelector('.r');
       rc.textContent = x.ok ? zhEn(`至 ${untilShow(x.until)}`, `Until ${untilShow(x.until)}`) : zhEn('待批准', 'Awaiting approval');   // 没批准的只有这一种说法(被问着的那行照旧橙色粗体)
       rc.classList.toggle('need', !x.ok && x.asked);

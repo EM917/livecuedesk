@@ -276,9 +276,11 @@ test("问题框：每一种的问题、必须看到的内容、小字、详情�
     [ask(FP.set, `Cup:${SET}。库存不够就按库存填;价格用设置窗口里带好的,闪购不核价`), ["使用这组参数续开?", [SET], ["价格取自设置窗口,不核价"], ["触发商品:Cup", "库存不足时按实际库存填写。"]],
       ["Restart with these values?", [SET_EN], ["Uses the price in the setup window, unchecked"], ["Requested for: Cup", "If stock is lower, the available stock is used."]]],
     [ask(FP.cold, COLD(3, 2, 4, 2), null), ["自动设置轮次?", ["3 个商品 · 另有 2 个未确认 · 已设置 4 个", SET], ["不核价,直播中自动开始"], ["范围:已勾选、带 ⚡、未设轮次的商品,之后出现的也包括在内。不包括最前面 2 个和未勾选的。", "未确认的 2 个尚未读到是否带 ⚡,带的也会设置。", "已设置的 4 个也会自动开始。", "库存不足时按实际库存填写。", "未批准过的确认框会单独询问。", "不批准会关闭「自动设置轮次」,已停止的闪购照常续开。"]],
-      ["Set rounds automatically?", ["3 products · 2 more to check · 4 already set up", SET_EN], ["Prices unchecked. Starts automatically during the LIVE"], ["Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. The first 2 products and unticked ones are not included.", "2 haven’t been checked for ⚡ yet. Those that have it are set up too.", "The 4 already set up also start automatically.", "If stock is lower, the available stock is used.", "Confirmations not approved before are asked about separately.", "Not approving turns Set Rounds Automatically off. Stopped flash sales still restart."]]],
+      ["Set rounds automatically?", ["3 products · 2 more to check · 4 already set up", SET_EN], ["Prices unchecked. Starts automatically during the LIVE"], ["Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. The first 2 and unticked ones are not included.", "2 haven’t been checked for ⚡ yet. Those that have it are set up too.", "The 4 already set up also start automatically.", "If stock is lower, the available stock is used.", "Confirmations not approved before are asked about separately.", "Not approving turns Set Rounds Automatically off. Stopped flash sales still restart."]]],
     [ask(FP.cold, COLD(1, 0, 0, 0), null), ["自动设置轮次?", ["1 个商品", SET], ["不核价,直播中自动开始"], ["范围:已勾选、带 ⚡、未设轮次的商品,之后出现的也包括在内。不包括未勾选的。", "库存不足时按实际库存填写。", "未批准过的确认框会单独询问。", "不批准会关闭「自动设置轮次」,已停止的闪购照常续开。"]],
       ["Set rounds automatically?", ["1 product", SET_EN], ["Prices unchecked. Starts automatically during the LIVE"], ["Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. Unticked ones are not included.", "If stock is lower, the available stock is used.", "Confirmations not approved before are asked about separately.", "Not approving turns Set Rounds Automatically off. Stopped flash sales still restart."]]],
+    [ask(FP.cold, COLD(2, 0, 0, 1), null), ["自动设置轮次?", ["2 个商品", SET], ["不核价,直播中自动开始"], ["范围:已勾选、带 ⚡、未设轮次的商品,之后出现的也包括在内。不包括最前面 1 个和未勾选的。", "库存不足时按实际库存填写。", "未批准过的确认框会单独询问。", "不批准会关闭「自动设置轮次」,已停止的闪购照常续开。"]],
+      ["Set rounds automatically?", ["2 products", SET_EN], ["Prices unchecked. Starts automatically during the LIVE"], ["Covers ticked products that show ⚡ and have no rounds set, including ones that appear later. The first product and unticked ones are not included.", "If stock is lower, the available stock is used.", "Confirmations not approved before are asked about separately.", "Not approving turns Set Rounds Automatically off. Stopped flash sales still restart."]]],
     [ask(FP.ready, "Cup(序号 7) $5 x 10。批准后会自动点 Start,观众马上能看到这个价格和数量。以后准备好的也会自动点,最前面 2 个和没打勾的除外"), ["自动开始就绪的闪购?", ["Cup(序号 7) $5 x 10"], ["批准后立即开始,之后就绪的也自动开始"], ["开始后观众立即可见价格和数量。", "不包括最前面 2 个和未勾选的商品。"]],
       ["Auto-start ready flash sales?", ["Cup (#7) $5 x 10"], ["Starts once approved. Later ones start automatically too"], ["Viewers see the price and quantity right away.", "The first 2 products and unticked ones are not included."]]],
     [ask(FP.gw, `Cup · (A)(评论口令:hola) · 2 个中奖 · 时长 5 分钟 · 还剩 3 份${GW_END}`, null), ["自动发布 Giveaway?", ["Cup · (A) · 2 人中奖 · 5 分钟 · 剩余 3 份"], ["发布后不可取消,连续发布"], ["评论口令:hola", "勾选期间会连续发布剩余份数。", "发布后观众立即可见。"]],
@@ -288,6 +290,8 @@ test("问题框：每一种的问题、必须看到的内容、小字、详情�
     [ask(FP.dlg, "以前的批准失效了。再批准一次,就会自动点 Start 和「OK」,闪购马上开始(Cup (red))"), ["批准已失效,重新批准?", ["「Start this sale」 · Cup (red)"], ["批准后闪购立即开始"], ["批准后会自动点 Start 和「OK」。"]],
       ["Approval expired. Approve again?", ["“Start this sale” · Cup (red)"], ["The flash sale starts right after you approve"], ["Start and OK are then clicked automatically."]]],
     [ask(FP.dlg, "要点「OK」:Start this sale now? Price 5"), ["点击弹窗的「OK」?", ["Start this sale now? Price 5"], [], ["弹窗按钮:OK / Cancel"]], ["Click “OK” in this pop-up?", ["Start this sale now? Price 5"], [], ["Buttons: OK / Cancel"]]],
+    ...["(弹窗里的值: 5 / 10)", "(弹窗里的值: 5 / 1"].map((vals, i) => [ask(FP.dlg, `要点「OK」:Start this sale now? 确认开始 ${vals}`), ["点击弹窗的「OK」?", [`Start this sale now? 确认开始 ${vals}`], [], ["弹窗按钮:OK / Cancel"]],   // 弹窗原文不翻;脚本自己接的那段要翻,截到 400 字少了右括号的也认
+      ["Click “OK” in this pop-up?", [`Start this sale now? 确认开始 ${["(values in the pop-up: 5 / 10)", "(values in the pop-up: 5 / 1"][i]}`], [], ["Buttons: OK / Cancel"]]]),
   ];
   const D4 = v => [v.q, v.nums, v.notes, v.more];
   for (const [a, zh, en] of rows) { assert.deepEqual(D4(askView(a)), zh); assert.deepEqual(D4(inLang("en", () => askView(a))), en); }
@@ -306,12 +310,17 @@ test("问题框：认不出的种类、字段取不全的，描述和内容原�
 test("源码里每一处 askApproval( 造出的内容，问题框都拆得开（不落到整段原文那一支）〔改坏：改掉 askApproval 里任意一句〕", () => {
   const gwAskText = new Function(`return ${between("  const gwAskText = ", ";\n")}`)(), seen = new Set();
   const it = { name: "Cup · (A)", comment: "hola", winners: 2, mins: 5, count: 3 };
-  const env = { settingsText: () => SET, topN: () => 2, short: s => s, tc: x => x, ok: "OK", t: "Start this sale", vals: "5", a: 3, b: 2, m: 4, p: { title: "Cup (Fictional)" }, badge: 7, line: "$5", gwAskText, nx: it, it };
+  const inputsSnapshot = new Function("formFields", "dlg", between("  function inputsSnapshot(dlg) {\n", "\n  }\n"));   // 输入框里的值照源码真会造出的样子
+  const vals = inputsSnapshot(() => [{ value: "5" }, { value: "" }, { value: "10" }], null);
+  assert.equal(vals, "(弹窗里的值: 5 / 10)");
+  const env = { settingsText: () => SET, topN: () => 2, short: s => s, tc: x => x, ok: "OK", t: "Start this sale", vals, a: 3, b: 2, m: 4, p: { title: "Cup (Fictional)" }, badge: 7, line: "$5", gwAskText, nx: it, it };
   for (const [fp, d] of calls("askApproval").filter(x => x.length >= 2 && x[1] !== "detail")) {
     const text = new Function("e", `with (e) { return (${d}); }`)(env);
     const key = /^gwFp|gwAskText/.test(fp + d) ? "gw" : fp === "AP_READY" ? "ready" : /^给打了勾/.test(text) ? "cold" : /以前的批准|^要点/.test(text) ? "dlg" : "set";
     const v = askView(ask(FP[key], text));
     seen.add(v.q); assert.ok(v.more.length && !v.nums.includes("原来的描述"), `拆不开：${text}`);
+    const en = inLang("en", () => askView(ask(FP[key], text)));
+    assert.ok(![en.q, ...en.nums, ...en.notes, ...en.more].some(t => CJK.test(t)), `英文界面里还有中文：${en.nums.join(" | ")}`);
   }
   assert.equal(seen.size, 6, [...seen].join(" / "));
 });
@@ -601,4 +610,60 @@ test("「未设轮次」那一行和详情：数字口径不变；没有这类�
   assert.deepEqual(draw(null, null).slice(0, 2), [true, true], "开关关着整块不显示");
   assert.deepEqual(inLang("en", () => draw({ ...cl, st: "Setting up · 3 left" }, { a: 12, m: 5, b: 3, s: 1 })), [false, false, "5 of 12 ticked", "chip c-live", "Setting up · 3 left",
     ["Counts only products with ⚡.", "3 not checked for ⚡ yet.", "1 unticked individually. “Select All” doesn’t restore it.", "“Select All” and “Deselect All” apply to loaded products only. Ones already set up or unticked individually stay the same."]]);
+});
+
+// ── 批准卡 ──
+const untilOf = (lang, t, now) => new Function("zhEn", "pad", "Date", `${between("  // ───────────────────────── 批准(面板上,0.9.3) ─────────────────────────\n", "  // 运行中缺批准:")}\nreturn untilShow;`)(
+  (a, b) => (lang === "en" ? b : a), n => String(n).padStart(2, "0"), class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } })(t);
+
+test("失效时间：今天、明天、别的日子，中英逐字〔改坏：去掉 tomorrow 那一段〕", () => {
+  const now = new Date(2026, 11, 24, 23, 30).getTime(), at = (d, h) => new Date(2026, 11, d, h).getTime();
+  const rows = [[at(24, 6), "今天 06:00", "today 06:00"], [at(25, 6), "明天 06:00", "tomorrow 06:00"], [at(26, 6), "12-26 06:00", "Dec 26 06:00"]];
+  for (const [t, zh, en] of rows) assert.deepEqual([untilOf("zh", t, now), untilOf("en", t, now)], [zh, en]);
+});
+
+/* 真的跑一遍 renderApprovals。plan = 这次要用到的批准，acct = 登录的账号，last4 = 后四位；交回画出来的字 */
+function approvals(plan, { acct = "tt:123456|u:", last4 = "…3456" } = {}) {
+  const els = {}, $ = k => (els[k] ||= Object.assign(new El("div"), { on: {}, getAttribute(a) { return this.attrs[a]; } }));
+  for (const k of ["#ask", "#apSum", "#apHint", "#apTbl"]) { const e = $(k); e.classList = { toggle: (c, v) => { e.on[c] = v; } }; }
+  $("#apBox").hidden = true;
+  const make = t => { const e = new El(t), set = new Set(); Object.defineProperty(e, "innerHTML", { set(h) { const st = [e]; for (const [, end, tag, cls] of h.matchAll(/<(\/?)(\w+)(?: class="([^"]*)")?>/g)) { if (end) { st.pop(); continue; } const k = make(tag); k.className = cls || ""; st.at(-1).append(k); st.push(k); } } });
+    e.querySelector = s => e.all(s.slice(1))[0]; e.appendChild = k => e.append(k); e.classList = { toggle: (c, v) => (v ? set.add(c) : set.delete(c)) }; return e; };
+  for (const k of ["#apNeed", "#apTbl"]) $(k).appendChild = x => els[k].append(x);
+  const apEls = (l, more) => [l.name, ...[l.value, ...(more ? l.more : [])].filter(Boolean)].map(t => { const e = new El("span"); e.append(t); return e; });
+  new Function("ui", "asks", "apValid", "drawBy", "apPlan", "zhEn", "curLang", "apLabel", "apEls", "acctNow", "acctShort", "untilShow", "untilText", "hhmmss", "document", between("  function renderApprovals() {\n", "\n  }\n  function renderLog"))(
+    { $ }, new Map(), () => false, () => {}, () => plan, (a, b) => (state.lang === "en" ? b : a), () => state.lang, apLabel, apEls, () => acct, () => last4, () => (state.lang === "en" ? "tomorrow 06:00" : "明天 06:00"), () => "明天 06:00", () => "21:05:07", { createElement: make });
+  const T = k => $(k).textContent;
+  return { sum: T("#apSumT"), dot: $("#apDot").className, all: [$("#apAll").hidden, T("#apAll")], til: [$("#apTil").hidden, T("#apTil")], note: T("#apNote").split("\n"), hint: [$("#apHintRow").hidden, $("#apHint").on.warn, T("#apHint")],
+    need: $("#apNeed").kids.map(k => k.title), right: $("#apTbl").all("r").map(k => k.textContent), tips: $("#apTbl").all("t").map(k => k.title) };
+}
+
+test("批准卡：还有几项、有效到什么时候、账号三种情况、每项右边和悬停，中英逐字〔改坏：改掉 renderApprovals 里任意一句；悬停换回 x.desc〕", () => {
+  const no = (fp, asked = false) => ({ fp, desc: "内部描述", ok: false, asked }), yes = fp => ({ fp, desc: "内部描述", ok: true, at: 1, until: 2 });
+  const both = (...a) => [approvals(...a), inLang("en", () => approvals(...a))], pick = (k, ...a) => both(...a).map(v => v[k]);
+  const two = [no(FP.set), no(FP.ready)], done = [yes(FP.set), yes(FP.ready)];
+  assert.deepEqual(pick("sum", [no(FP.set, true), no(FP.ready)]), ["上方 1 项待批准", "1 awaiting approval above"]);   // 只数上面正在问的
+  assert.deepEqual(pick("sum", [no(FP.set, true), no(FP.ready, true)]), ["上方 2 项待批准", "2 awaiting approval above"]);
+  assert.deepEqual(pick("sum", two), ["2 项待批准", "2 awaiting approval"]);
+  assert.deepEqual(pick("sum", done), ["已全部批准", "All approved"]);
+  assert.deepEqual([two, done].map(p => approvals(p).dot), ["dot need", "dot ok"]);
+  assert.deepEqual(pick("all", two), [[false, "全部批准"], [false, "Approve All"]]);
+  assert.deepEqual(pick("til", two), [[false, "有效至早上 6 点"], [false, "Valid until 6 AM"]]);
+  for (const p of [done, [no(FP.set, true), no(FP.ready)]]) assert.deepEqual([approvals(p).all[0], approvals(p).til[0]], [true, true], "都批准了、问题框在问的时候，按钮和小字一起藏");
+  const cover = ["批准范围为所列全部项目,失效时间显示在各项右侧。", "Covers every item listed. Each item shows when it expires."], end = ["批准在早上 6 点或更换账号后失效。", "Approvals end at 6 AM or when the account changes."];
+  assert.deepEqual(pick("note", two), [[cover[0], "2 项待批准", end[0]], [cover[1], "2 awaiting approval", end[1]]]);
+  assert.deepEqual(pick("note", done), [[cover[0], "有效至 明天 06:00", end[0]], [cover[1], "Valid until tomorrow 06:00", end[1]]]);
+  // 账号：读得到（收在详情里）、后四位取不到、整个读不到（黄字，不收起）
+  assert.deepEqual(pick("hint", two), [[true, false, "账号:…3456"], [true, false, "Account: …3456"]]);
+  assert.deepEqual(pick("hint", two, { last4: "读不到" }), [[true, false, "账号:无法读取"], [true, false, "Account: Can’t read"]]);
+  assert.deepEqual(pick("hint", two, { acct: "" }), [[false, true, "账号:无法读取,批准不会随换号失效"], [false, true, "Account: Can’t read it. Approvals stay after a switch"]]);
+  assert.deepEqual(pick("note", two, { acct: "" }).map(n => n.at(-1)), ["在能读取账号的标签页里批准。", "Approve in a tab that can read the account if you can."]);
+  // 每项右边、悬停（名称加数值，已批准的也写全五个数；第二行由观察器翻，中文原句要在英文词典里查得到）
+  const mix = [yes(FP.set), no(FP.ready)];
+  assert.deepEqual(pick("right", mix), [["至 明天 06:00", "待批准"], ["Until tomorrow 06:00", "Awaiting approval"]]);
+  const [zh, en] = pick("tips", mix);
+  assert.match(zh[0], /^闪购参数 总库存 999 · 每轮 5 · 倒计时 10 秒 · 时长 10 分钟 · 轮间 30 秒\n批准时间 .+,失效时间 明天 06:00$/);
+  assert.equal(zh[1], "自动开始 已就绪的闪购");
+  assert.deepEqual(en.map(toEn), [`Flash Sale Values ${SET_EN}\nApproved 21:05:07, expires tomorrow 06:00`, "Auto-Start Ready flash sales"]);
+  assert.deepEqual(pick("need", two), [[`闪购参数 ${SET}`, "自动开始 已就绪的闪购"], [`Flash Sale Values ${SET_EN}`, "Auto-Start Ready flash sales"]]);
 });

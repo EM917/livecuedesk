@@ -682,7 +682,7 @@ test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：
 const FINGERPRINT = {
   renderPanel: "3dd341db391490e11fbb15b7d915a039582822ddb699bb72bc0c6d28732683e8",
   renderGiveaway: "25f6c919edf92f439755df55f56a9d4b6c25d052800a39d18547b93acda895a3",
-  renderApprovals: "9ffe34dd8711bfae05886631129733519d2bc060d729bc60308a8acc97649f8a",
+  renderApprovals: "84f2482cb4274ec462af00696980cf27131b0cc10c677c43ae72eeaf2f847dd3",
 };
 test("续开逻辑：画能点的按钮、勾选框的 render 函数（renderPanel、renderGiveaway、renderApprovals）全文指纹不变〔改坏：删掉 renderPanel 里 jos.disabled 那一行〕", () => {
   for (const [fn, want] of Object.entries(FINGERPRINT)) {

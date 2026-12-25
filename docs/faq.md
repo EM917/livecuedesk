@@ -350,7 +350,7 @@ when the window is narrower than 860 px) and click **Start Sharing** in the pane
 opens. The first time, macOS may ask to allow incoming network connections, or
 Windows Firewall may ask for access; choose Allow. A phone on the same Wi-Fi as this computer can
 scan the QR code or type in the address shown in the panel, and can only view
-captions and alerts — it cannot control the app in any way (no start/stop,
+captions, comments and alerts — it cannot control the app in any way (no start/stop,
 engine switch, or settings changes). Each phone page is in that phone's own
 language, with a toggle at the bottom. Up to 12 phones can watch at once.
 Phone Viewing is off every time the app starts; click **Start Sharing** each
@@ -359,7 +359,7 @@ window at least 1,200 px wide by "On", or "N watching" once someone is watching.
 The panel keeps a line at the top, "May be visible on this Wi-Fi. Stop sharing
 when away." (it cannot be closed; it goes away when you stop sharing). The access key in the link does not change on
 restart. The link contains an access key and should be treated like a password: whoever
-has it can see captions and alerts. When a phone opens the link, the page saves
+has it can see captions, comments and alerts. When a phone opens the link, the page saves
 the access key in that phone's browser and then removes it from the address bar;
 reloading or reopening the page on that phone uses the saved access key. Whether the
 browser's own history still keeps the address as scanned, access key included, has not

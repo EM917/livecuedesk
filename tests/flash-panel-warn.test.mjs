@@ -680,3 +680,8 @@ test("批准卡：还有几项、有效到什么时候、账号三种情况、�
   assert.deepEqual(pick("tail", [gwOf(null), ...two]), [["中奖人数未读取"], ["Winner count not read"]]);
   assert.deepEqual(pick("tail", [gwOf(3)]), [[], []]);
 });
+
+test("「检查方式」那颗按钮的读屏名带项目名和当前值，中英成对〔改坏：删掉 aria-label 那句〕", () => {
+  assert.ok(CODE.includes("name = CFG.scanMode === 'jump' ? zhEn('检查方式:跳转', 'Check Method: Jump') : zhEn('检查方式:逐屏', 'Check Method: Scroll');"));
+  assert.ok(CODE.includes("md.setAttribute('aria-label', name)"));
+});

@@ -688,7 +688,7 @@ test("续开逻辑：place() 回到右下角那一行一个字不变〔改坏：
 });
 
 const FINGERPRINT = {
-  renderPanel: "d102ba2b14bbbcc9aef75418a30edf3e0ae30cf29afca9e8cb1fe2e54138dbc5",
+  renderPanel: "7b16d8fa92988cc8963f65c340e6d8762d7e577b6fb8e8b5f6138e057b19dca9",
   renderGiveaway: "7fc2a034a21326f92376eea800e8f9be98601aa992e64a303a1ed75d9a883a5f",
   renderApprovals: "4fad7a5ea572e8aa6315f63f9b48dc7da4a78517568d4aeec1376d94953c18e3",
 };

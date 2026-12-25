@@ -9259,7 +9259,8 @@
     st.classList.toggle('warn', S.running && !S.paused && (!S.buyNow || !S.listOk));   // 在运行但实际上没在工作:橙色
     st.textContent = S.paused ? '已暂停' : S.running ? (S.mode === 'live' ? '运行中' : '观察模式') : '未开始';
     ui.$('.box').classList.toggle('alert', !!S.paused || [...asks.values()].some(a => !apValid(a.fp)));   // 暂停了、或者有事等你批准:面板描红(别处批准了马上不描)
-    ui.$('#mode').dataset.mode = CFG.scanMode;
+    { const md = ui.$('#mode'), name = CFG.scanMode === 'jump' ? zhEn('检查方式:跳转', 'Check Method: Jump') : zhEn('检查方式:逐屏', 'Check Method: Scroll');   // 读屏名带上是哪一项
+      md.dataset.mode = CFG.scanMode; if (md.getAttribute('aria-label') !== name) md.setAttribute('aria-label', name); }
     { const d = CFG.recurring.durationMin, md = modeOf(d), ln = ui.$('#leaderNote'), t = md === 'custom' ? zhEn(`自定:${d} 分钟`, `Custom: ${d} min`) : '';   // 0.11.5:开关亮哪边由时长算出来;不是 10 / 5 就两边都不亮、旁边写自定几分钟
       ui.$('#leader').dataset.mode = md; if (ln.textContent !== t) ln.textContent = t; }
     const jos = ui.$('#jos');

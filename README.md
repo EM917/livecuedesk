@@ -110,7 +110,7 @@ What it does:
 
 - Restarts flash sales that have ended, and starts ones marked "ready to start"
 - Clicks OK on the kinds of confirmation pop-up you have approved
-- Publishes giveaways and sets up products with no rounds set (both off by default)
+- Auto-publishes giveaways, and sets rounds automatically for products that have none (both off by default)
 
 What it won't do:
 

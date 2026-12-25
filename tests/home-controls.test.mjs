@@ -156,16 +156,17 @@ row(11, "#fix-command-copy 复制：状态消息带命令才露；点了写「�
 });
 
 const FOUR = "one\ntwo\nthree\nfour";
-row(12, ".banner-more（动态，状态横幅）显示全部步骤：点了展开、再点收起", (lang) => {
+const restShown = (page, id, cls) => !page.el(id).querySelector(cls).classList.contains("hidden");
+row(12, ".banner-more（动态，状态横幅）详情：点了展开、再点收起", (lang) => {
   const page = homePage(lang);
   page.push({ type: "status", state: "error", detail: FOUR });
   const more = page.el("status-banner").querySelector(".banner-more");
-  assert.ok(more, "超过 3 行才有");
-  assert.ok(has(page, "status-banner", "folded"));
+  assert.ok(more, "有第二行才有");
+  assert.ok(!restShown(page, "status-banner", ".banner-rest"));
   more.click();
-  assert.ok(!has(page, "status-banner", "folded"), "展开");
+  assert.ok(restShown(page, "status-banner", ".banner-rest"), "展开");
   more.click();
-  assert.ok(has(page, "status-banner", "folded"), "再点收起");
+  assert.ok(!restShown(page, "status-banner", ".banner-rest"), "再点收起");
 });
 
 row(13, ".banner-path .btn（动态）路径行的复制：status 带 paths 才有，点了本地复制", (lang, L) => {
@@ -179,7 +180,7 @@ row(13, ".banner-path .btn（动态）路径行的复制：status 带 paths 才�
 });
 
 const INCIDENT = { type: "incident", id: "login-unreadable", level: "warn", ts: 1 };
-row(14, ".banner-more（动态，持续提示里）显示全部步骤：超过 3 行才有，点了展开", (lang) => {
+row(14, ".banner-more（动态，持续提示里）详情：有第二行才有，点了展开", (lang) => {
   const page = homePage(lang);
   page.push(Object.assign({ text: FOUR }, INCIDENT));
   const more = page.el("incident-bar").querySelector(".banner-more");
@@ -187,6 +188,7 @@ row(14, ".banner-more（动态，持续提示里）显示全部步骤：超过 3
   assert.equal(more.getAttribute("aria-expanded"), "false");
   more.click();
   assert.equal(more.getAttribute("aria-expanded"), "true");
+  assert.ok(restShown(page, "incident-bar", ".incident-rest"));
 });
 
 row(15, ".incident-close（动态，×）：点了发 dismiss_incident id、ts", (lang) => {

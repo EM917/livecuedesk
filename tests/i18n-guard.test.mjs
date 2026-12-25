@@ -14,7 +14,7 @@ import vm from "node:vm";
 const web = (name) =>
   readFileSync(new URL("../web/" + name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const GOLDEN = JSON.parse(readFileSync(new URL("./i18n_golden.json", import.meta.url), "utf8"));
-const GUARDED = ["alerts.js", "brand.js", "flash.js", "goods.js", "guard.js", "live-ui.js", "recap.js", "session-divider.js", "settings-rows.js", "switch.js"];
+const GUARDED = ["alerts.js", "brand.js", "detail.js", "flash.js", "goods.js", "guard.js", "live-ui.js", "recap.js", "session-divider.js", "settings-rows.js", "switch.js"];
 
 function pageScripts() {
   const srcs = [...web("index.html").matchAll(/<script src="\/static\/([^"?]+)/g)].map((m) => m[1]);
@@ -40,7 +40,7 @@ function runPage(lang) {
   return { ctx, L0, classes };
 }
 
-test("页面里 i18n.js 排第一，带守卫的十个模块都在 app.js 之前加载", () => {
+test("页面里 i18n.js 排第一，带守卫的十一个模块都在 app.js 之前加载", () => {
   const scripts = pageScripts();
   assert.equal(scripts[0], "i18n.js");
   for (const name of GUARDED) {

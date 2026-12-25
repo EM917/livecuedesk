@@ -257,7 +257,7 @@ def test_the_phone_page_only_uses_the_viewer_asset_prefix():
         pytest.skip("web/viewer.html 还没落地（由另一份改动提供）")
     html = path.read_text(encoding="utf-8")
     assert "/static/" not in html
-    for name in ("app.js", "normalize.js", "alerts.js", "follow.js", "conditions.js", "style.css"):
+    for name in ("app.js", "normalize.js", "alerts.js", "follow.js", "conditions.js", "detail.js", "style.css"):
         assert name not in html, name
 
 

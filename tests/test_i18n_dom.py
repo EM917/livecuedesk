@@ -2804,7 +2804,7 @@ def test_home_summary_card_shows_the_five_figures_in_all_three_states(dom, name)
 @needs_mac
 @pytest.mark.parametrize("name", S_HOME.error_names())
 def test_home_long_error_text_unfolds_without_hiding_the_start_button(dom, name):
-    """出错的长说明（4003110 那句）展开「显示全部步骤」：横幅在窗口里、不横向溢出、「收起」按钮点得到；展开以后输入框和开始照样露出、点得到、没被横幅盖住。"""
+    """出错的长说明（4003110 那句）展开「详情」：横幅在窗口里、不横向溢出、按钮点得到；展开以后输入框和开始照样露出、点得到、没被横幅盖住。"""
     w, h, zh = _hm_name(name)
     result = dom.scan(name)
     one = _mark(result, "top")["one"]
@@ -2813,8 +2813,8 @@ def test_home_long_error_text_unfolds_without_hiding_the_start_button(dom, name)
     banner, more = one["#status-banner"], one[".banner-more"]
     need(_vis(banner) and banner["right"] <= w + EDGE and banner["left"] >= -EDGE, "横幅没露出或出了窗口 {}".format(banner))
     need(banner["scrollWidth"] <= banner["clientWidth"] + 1, "横幅横向溢出 {}".format(banner))
-    need(_vis(more) and _fits_text(more), "「显示全部步骤 / 收起」按钮 {}".format(more))
-    need("folded" not in banner["cls"].split(), "没展开 {}".format(banner["cls"]))
+    need(_vis(more) and _fits_text(more), "「详情」按钮 {}".format(more))
+    need(more and more["expanded"] == "true", "没展开 {}".format(more))
     for m in _shown(reach.get(".banner-more", [])):
         need(m["hit"], "展开 / 收起的按钮点不到 {}".format(m))
     for sel in ("#start-btn", "#room-input"):
@@ -2823,6 +2823,31 @@ def test_home_long_error_text_unfolds_without_hiding_the_start_button(dom, name)
     cond, hist = one["#conditions"], one["#history"]
     need(_vis(cond) and cond["bottom"] <= hist["top"] + 1, "状态行压住了首页 {} / {}".format(cond, hist))
     need(cond["height"] <= 0.4 * h + 70, "状态行最高占窗口四成，再多在里面滚（展开的长说明别把整页撑高）{}".format(cond))
+    need.done(name)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_HOME.details_names())
+def test_home_details_all_unfolded(dom, name):
+    """详情全部点开（自检新旧两种行、两条持续提示、状态横幅）：每颗 .dtl-btn 都真的展开了、字不截断、滚到看得见点得到；
+    详情块露出来、不横向溢出；标准的一行圆点和名称同一列、右边对齐，每行至少 32px。"""
+    result = dom.scan(name)
+    got, reach = _mark(result, "open"), _mark(result, "reach")["reach"][".dtl-btn"]
+    need = _Need()
+    buttons, bodies = _shown(got["all"][".dtl-btn"]), _shown(got["all"][".dtl-body"])
+    need(len(buttons) >= 7, "至少七颗：自检四行、两条提示、状态横幅，现在 {}".format(len(buttons)))
+    need(len(bodies) == len(buttons), "详情块 {} 个、按钮 {} 颗".format(len(bodies), len(buttons)))
+    for m in buttons:
+        need(m["expanded"] == "true" and _fits_text(m), "没展开或字截断了 {}".format(m))
+        need(m["width"] >= 24 and m["height"] >= 24, "点得到的地方小于 24×24 {}".format(m))
+    for m in _shown(reach):
+        need(m["hit"], "点不到 {}".format(m))
+    for m in bodies + _shown(got["all"][".ln-value"]):
+        need(m["scrollWidth"] <= m["clientWidth"] + 1, "横向溢出 {}".format(m))
+    lines, heads = _shown(got["all"][".ln"]), _shown(got["all"][".ln-head"])
+    need(len(lines) == 4 and len({(round(m["left"]), round(m["right"])) for m in heads}) == 1, "四行该左右对齐 {}".format(heads))
+    need(all(m["height"] >= 32 for m in lines), "一行不到 32px {}".format(lines))
     need.done(name)
 
 

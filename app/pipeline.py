@@ -2255,7 +2255,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if len(fails) == 1:
             c = fails[0]
             return L("自检：{} 未生效——{}", "Startup Check: {} isn’t working. {}").format(
-                c.get("name"), c.get("fix") or c.get("detail"))
+                c.get("name"), c.get("fix") or c.get("more") or c.get("detail"))
         names = L("、", ", ").join(c.get("name") for c in fails)
         return L("自检：{} 项未生效（{}）",
                  "Startup Check: {} items aren’t working ({})").format(len(fails), names)

@@ -388,7 +388,13 @@ def test_every_selfcheck_row_reads_as_english(scenario, monkeypatch, tmp_path):
         if "fix_label" in row:
             assert en["fix_label"] in ("How to Fix", "How to Install", "How to Translate on This Computer"), \
                 (scenario, en["fix_label"])
-        extra = set(en) - {"name", "level", "detail", "fix", "fix_label"}
+        # - state / note / more / more_label：标准的一行显示用的字（web/detail.js statusLine），给了的都得是英文；
+        #   dot 是圆点颜色，不是文字
+        for key in ("state", "note", "more", "more_label"):
+            if key in row:
+                assert en[key] and not CJK.search(en[key]) and not UNFILLED.search(en[key]), (scenario, key, en[key])
+        assert en.get("dot") in (None, "off"), (scenario, en["dot"])
+        extra = set(en) - {"name", "level", "detail", "fix", "fix_label", "state", "note", "more", "more_label", "dot"}
         assert extra in (set(), {"recheck"}, {"recheck", "fda"}, {"action", "size_mb", "busy"}) \
             and en["level"] == row["level"]
         if "recheck" in extra:

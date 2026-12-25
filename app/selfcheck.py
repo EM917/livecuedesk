@@ -46,16 +46,31 @@ ACTION_DOWNLOAD_ASR = "download_asr_model"
 HOW_FIX = L("怎么修", "How to Fix")
 
 
-def _check(name, level, detail, fix="", action=None, size_mb=None, busy=False, fix_label=None):
+def _check(name, level, detail, fix="", action=None, size_mb=None, busy=False, fix_label=None,
+           state=None, note=None, more=None, more_label=None, dot=None):
     """一行自检。action 是这一行上能点的那一下（目前只有 ACTION_DOWNLOAD_ASR：待机时提前下载识别模型，
     见 app/pipeline_asr_fetch.py）；带 action 时一起带上 size_mb（按钮上写多大，不知道是 None）和
     busy（正在做，按钮置灰）。没有 action 的行和以前逐字节相同。fix_label 给了的行，页面把 fix 收在写着这几个字
-    的按钮后面（web/app.js renderSelfcheck）；没给的行不带这个键。审计只记 name / level / detail。"""
+    的按钮后面（web/app.js drawSelfcheck）；没给的行不带这个键。审计只记 name / level / detail。
+
+    下面五个只管界面怎么显示，不影响等级、计数和审计。给了 state 的行，页面画成标准的一行（web/detail.js statusLine），
+    不再显示 detail；没给的照旧显示 detail。没给的键不带：
+    state       主行右边的状态词或数值，不成句（「未配置」「剩余 4.0 GB」）
+    note        名称下方的次要色小字，一句
+    more        点开才有的详情。一行一条的列表，或者自己用换行分好的一段；没给就用 fix。fda 仍按整行比对
+    more_label  展开按钮上的字（「授权」「添加」）；没给就用 fix_label，再没有就只画箭头
+    dot         圆点颜色，只有 "off"（灰，没开）；别的跟着 level 走"""
+    if dot not in (None, "off"):
+        raise ValueError("dot 只能是 None 或 off：{!r}".format(dot))
     row = {"name": name, "level": level, "detail": detail, "fix": fix}
     if action:
         row.update(action=action, size_mb=size_mb, busy=bool(busy))
     if fix_label:
         row["fix_label"] = fix_label
+    if isinstance(more, (list, tuple)):
+        more = L("\n", "\n").join(more)
+    shown = {"state": state, "note": note, "more": more, "more_label": more_label, "dot": dot}
+    row.update((key, value) for key, value in shown.items() if value)
     return row
 
 

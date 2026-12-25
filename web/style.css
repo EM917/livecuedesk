@@ -459,7 +459,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
    （web/conditions.js）里登记或撤掉，app.js renderConditions 照清单的次序给每一块写 order 和下面这几个类：
      .cond          在清单里；.cond-head 是这一条的第一块（左边的灯画在它身上）；.cond-sep 是第二条起的第一块（上边一道线）
      .cond-first / .cond-rest   清单里的第一条 / 其余的（收着时只露第一条）
-     .cond-fail / .cond-attn / .cond-info   级别：灯和冒号前的标题（<b class="cond-title">）用状态色，普通提示的标题不上色
+     .cond-fail / .cond-attn / .cond-info   级别：灯和冒号前的标题（<b class="cond-title">）用状态色，普通提示的标题不上色；
+                              持续提示、状态横幅的标题不加粗不上色，只有灯
    收着：只露第一条（可以折行，不截断），右边「另有 N 条 ▾」；点开就地向下展开整张清单，把下面推下去（不盖住），
    最高占窗口四成，再多在里面滚。没有提示时整块不占位（.empty） */
 .conditions {
@@ -473,7 +474,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.empty { display: none; }
 /* 各条放在 #cond-list 里，展开时是它在里面滚（「收起」在滚动区外面，不跟着滚走、也不盖住滚过来的条） */
 .cond-list { display: flex; flex-direction: column; }
-/* 收着时只有第一条，但它自己可以很长（出错的长说明展开「显示全部步骤」）：同样最高四成、在里面滚，不让整页跟着长高（首页 420×480 量出来的） */
+/* 收着时只有第一条，但它自己可以很长（出错的长说明展开「详情」）：同样最高四成、在里面滚，不让整页跟着长高（首页 420×480 量出来的） */
 .cond-list { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
 .conditions.open .cond-list { max-height: var(--cond-max); overflow-y: auto; overscroll-behavior: contain; }
 /* 展开后超过四成高时在里面滚，不许把各条压扁（竖排弹性容器默认会按比例缩每一条，字就叠到下一条上）。
@@ -498,7 +499,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .alert-new-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; border-radius: 4px; }
 /* 「另有 N 条 ▾」/「收起 ▴」：在滚动区（#cond-list）外面，贴在第一条那一行的右端；第一条给它留出位置，第一条有 × 的话
    × 在它左边。展开时每一条右边都留出它这一列，往下滚的时候别的条的按钮、× 也不会滚到它底下。
-   只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条折着、自己带展开开关（「怎么开」或「显示全部步骤」）时
+   只有一条时不出现：没有折起来的部分时脚本藏它（app.js paintCondToggle）；那一条自己带展开按钮（「详情」「怎么开」）时
    脚本留着它，下面 `.conditions:not(.has-label):not(.open) .cond-toggle` 不画它，免得像还有东西没展开 */
 .cond-toggle {
   position: absolute; top: 5px; right: 8px; z-index: 2;
@@ -521,7 +522,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.open .cond-first.cond-head.dismissible { padding-right: 120px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
-/* 只有一条、它折着（带「怎么开」或「显示全部步骤」）时：右边那个箭头不画，那一条里已经有自己的开关；
+/* 只有一条、它带着收起的详情（「详情」「怎么开」）时：右边那个箭头不画，那一条里已经有自己的开关；
    有「另有 N 条」或已展开（「收起」）时照旧。条的右内边距也还给正文 */
 .conditions:not(.has-label):not(.open) .cond-toggle { display: none; }
 .conditions.has-toggle:not(.has-label):not(.open) .cond-first.cond-head { padding-right: 16px; }
@@ -552,6 +553,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .cond-title { font-weight: 600; }
 .cond-fail .cond-title { color: var(--critical); }
 .cond-attn .cond-title { color: var(--attention); }
+/* 持续提示、状态横幅的主行是普通字，级别只看左边的灯（违禁词、更新、弹幕留意、识别落后那几条照旧） */
+.incident .cond-title, .status-banner .cond-title { font-weight: inherit; color: inherit; }
 /* 原来条子开头那颗图标（setIconText 写的）：灯已经说了级别，不再画 */
 .conditions .incident > .i, .conditions .health-bar > .i, .conditions .status-banner > .i,
 .conditions #update-text > .i, .conditions .guard-bar-main > .i { display: none; }
@@ -587,21 +590,16 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 }
 
 /* ---------- 状态横幅 ----------
-   出错的（没有 .info）是出问题的一条，普通提示（.info）是普通的一条；标题（第一句或冒号前那段）上色，正文照旧 --text */
+   出错的（没有 .info）是出问题的一条，普通提示（.info）是普通的一条；级别只看左边的灯，字都是 --text */
 .status-banner { white-space: pre-wrap; }
-/* 横幅按行画（web/app.js renderStatusBanner）：每行一块。路径行就是 .fix-command（下面那条可复制
-   命令的样子），在横幅里上下各留一点空。超过 3 行的横幅默认只露第一行，「显示全部步骤」接在那一行的字后面（专家审查 U10） */
+/* 横幅按行画（web/app.js drawStatusBanner）：每行一块。路径行就是 .fix-command（下面那条可复制
+   命令的样子），在横幅里上下各留一点空。第一行以后的都在 .banner-rest 里，收在第一行行尾的「详情」后面（web/detail.js） */
 .status-banner .banner-path { margin: 6px 0; text-align: left; white-space: normal; }
-/* 展开后的每一段（第一行之后的普通文字行）段前留 6px，一段折成两行和新起一段才看得出区别（同设计稿 components.css 的 .cond-step） */
-.status-banner .banner-line.banner-rest { margin-top: 6px; }
-.status-banner.folded .banner-rest { display: none; }
-.banner-more {
-  margin-left: 4px; padding: 0 6px;
-  font: inherit; font-size: var(--fs-footnote);
-  color: var(--text-2); text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
-}
-.banner-more:hover { color: var(--text); }
-.banner-more:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+/* 详情里的每一段段前留 6px，一段折成两行和新起一段才看得出区别（同设计稿 components.css 的 .cond-step） */
+.status-banner .banner-rest { margin-top: 0; }
+.status-banner .banner-rest .banner-line { margin-top: 6px; }
+/* 横幅、持续提示行尾的「详情」「怎么开」：样子同别处的 .dtl-btn，上下各收 2px，不把那一行撑高 */
+.banner-more { margin: -2px 0 -2px 8px; vertical-align: top; }
 
 /* ---------- 历史字幕 ---------- */
 /* ---------- 骨架和高度（纯样式，没有布局脚本） ----------
@@ -1272,14 +1270,13 @@ body:not(.home) .copyright.noting #app-version {
 .incident-bar { display: contents; }
 /* 文字里的换行照着断（「没有读到 TikTok 登录」那条的完全磁盘访问权限步骤，路径单独一行，I8） */
 .incident > span { white-space: pre-line; }
-/* 超过 3 行的持续提示折着时只露第一行和展开按钮（「怎么开」或「显示全部步骤」）（web/app.js foldIncident）。按钮用这一条的字色加下划线 */
-.incident .banner-more { color: inherit; text-decoration: underline; }
-/* 「再查一次」（web/app.js recheckButton）：和展开按钮同一个样子，接在它后面 */
+/* 「再查一次」（web/app.js recheckButton）：在详情最后单独一行；没有详情的接在主行后面 */
 .incident .incident-recheck {
   margin-left: 4px; padding: 0 6px;
   font: inherit; font-size: var(--fs-footnote);
   color: inherit; text-decoration: underline; background: none; border: none; border-radius: 4px; cursor: pointer;
 }
+.incident-rest .incident-recheck { display: block; margin: 6px 0 0; padding: 0; }
 .incident .incident-recheck:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
 /* 「完全磁盘访问权限」那几步旁边的按钮（web/app.js drawFdaLines）：同「再查一次」的样子，行内接在那一步的字后面 */
 .incident .incident-fda {
@@ -1292,7 +1289,7 @@ body:not(.home) .copyright.noting #app-version {
    右边让出 × 的宽度，长句折行时也不压到 × 下面。× 是图标按钮：无底无边，图标 --text-2 */
 .incident.dismissible { padding-right: 44px; }
 .incident-close {
-  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  position: absolute; right: 12px; top: 8px;   /* 对着第一行：详情展开后不跟着跑到中间 */
   display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; padding: 0;
   border: none; border-radius: 50%; cursor: pointer;
@@ -1683,11 +1680,9 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
 .sc-item .sc-fix { display: block; color: var(--label); margin-top: 2px; white-space: pre-line; }   /* 「完全磁盘访问权限」那几步分行写，路径单独一行（I8） */
 .sc-item .sc-action { display: flex; width: max-content; max-width: 100%; margin-top: 6px; }   /* 「语音识别」一行的「现在下载」：单独一行，跟在说明后面 */
 .sc-item.fail .sc-detail { color: var(--fail); font-weight: 600; }
-.sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「再查一次」，在那几步下面 */
-.sc-item .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
-.sc-item .sc-more { display: inline-flex; align-items: center; gap: 2px; font-weight: 400; }   /* 「怎么开 / 怎么修」：接在主行后面 */
-.sc-item .sc-more .i { width: 12px; height: 12px; }
-.sc-item .sc-more[aria-expanded="true"] .i { transform: rotate(180deg); }
+.ln .sc-fix .sc-recheck, .sc-item .sc-fix .sc-recheck { display: block; margin-top: 6px; white-space: normal; }   /* 「再查一次」，在那几步下面 */
+.ln .sc-fix .sc-fda, .sc-item .sc-fix .sc-fda { margin-left: 6px; white-space: normal; vertical-align: baseline; }   /* 「打开完全磁盘访问设置」等，行内接在那一步后面 */
+.sc-item .sc-more { margin: -3px 0 -3px 6px; vertical-align: top; }   /* 「怎么开 / 怎么修」：接在主行后面，不把那一行撑高 */
 
 /* 视觉隐藏但读屏可读：自检提醒/失败项在文字里补一句级别说明（app.js
    renderSelfcheck），色弱/读屏用户不用只靠圆点颜色猜级别 */
@@ -1695,6 +1690,41 @@ html[lang="en"] .sc-item .sc-name { min-width: 128px; }
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; white-space: nowrap; border: 0; clip: rect(0, 0, 0, 0);
 }
+
+/* ---------- 详情层和标准的一行（web/detail.js） ----------
+   .dtl-btn 展开详情的按钮：默认只有箭头；.dtl-word 是带字的（「详情」「授权」），样子来自 .btn.small。箭头用边框画，
+   收着朝右、展开朝下，字不变。.dtl-body 详情块，收着时带 .hidden */
+.dtl-btn::after {
+  content: ""; flex: none; width: 6px; height: 6px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateX(-1px) rotate(-45deg);
+}
+.dtl-btn[aria-expanded="true"]::after { transform: translateY(-2px) rotate(45deg); }
+.dtl-btn:not(.dtl-word) {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-2); font-family: inherit; cursor: pointer;
+}
+.dtl-btn:not(.dtl-word):hover { background: var(--fill-hover); color: var(--text); }
+.dtl-btn:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+.dtl-body {
+  display: block; margin-top: 4px;
+  font-size: var(--fs-footnote); font-weight: 400; line-height: 18px; color: var(--text-2);
+  text-align: left; white-space: pre-line; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text;
+}
+.dtl-body p { margin: 0; }
+.dtl-body p + p { margin-top: 4px; }
+/* 一行：圆点一列、名称左对齐、状态靠右（能折行，不省略）、按钮和箭头贴最右。右边什么都没有的行（.ln-bare）空出箭头那 24px，
+   状态的右边才对得齐。每行至少 32px，有没有按钮都一样高；圆点对着第一行字的中线，展开后不跟着往下跑 */
+.ln { padding: 4px 0; font-size: var(--fs-footnote); line-height: 18px; }
+.ln-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 8px; }
+.ln-head.ln-bare { padding-right: 32px; }
+.ln-head > .lamp { margin-top: 7px; }
+.ln-name { flex: 0 1 auto; min-width: 0; padding: 3px 0; color: var(--text); }
+.ln-value { flex: 1 1 96px; min-width: 0; padding: 3px 0; text-align: right; overflow-wrap: anywhere; color: var(--text-2); }
+.ln-head > button { flex: none; }
+.ln-note, .ln > .dtl-body { margin-left: calc(var(--lamp) + 8px); }
+.ln-note { font-size: var(--fs-footnote); line-height: 18px; color: var(--text-2); }
+.ln > .dtl-body { margin-top: 2px; padding-bottom: 4px; }
 
 /* ---------- 走投无路时的可复制命令 ---------- */
 .fix-command {

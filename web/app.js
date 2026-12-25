@@ -325,6 +325,10 @@
   var sumLastId = null;            // 最近一次收到的 config.recap_summary 的 id（hello 或广播；没有场次是 null）
   var sumDemoSeen = false;         // 这条连接上（最近一次 hello 之后）见过演示字幕（demo: true）：后端是演示模式
 
+  // ---- 详情层（web/detail.js） ----
+  // 全页只有这一份：哪几条展开着按键记在里面，整块重画也不丢
+  var details = createDetails(document);
+
   // ---- 状态行：几根提示条统一成一张清单（web/conditions.js） ----
   // 今天的几根条（更新、迁移旧词表、状态横幅连同可复制命令、每一条持续提示、识别落后、弹幕留意）都放在 #conditions 里。
   // 每一根什么时候出现、消失，照旧由原来那段代码定（它们照旧切自己的 .hidden）；切完马上到清单里登记或撤掉
@@ -359,7 +363,7 @@
       });
     });
     condsEl.classList.toggle("empty", !all.length);
-    // 只有一条、又没有折起来的部分（状态横幅「显示全部步骤」、持续提示「怎么开」那种）时，右边不要箭头：展开也看不到更多
+    // 只有一条、又没有收着的详情（状态横幅、持续提示行尾的「详情」「怎么开」）时，右边不要箭头：展开也看不到更多
     var folded = all.length === 1 && condNodes(all[0]).some(function (n) { return !!n.querySelector(".banner-more"); });
     var showToggle = all.length > 1 || folded;
     condsEl.classList.toggle("has-toggle", showToggle);
@@ -367,7 +371,7 @@
     paintCondToggle();
     paintMasterLamp();
   }
-  // 收着：「另有 N 条 ▾」；只有一条（折着、带「显示全部步骤」或「怎么开」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
+  // 收着：「另有 N 条 ▾」；只有一条（带「详情」或「怎么开」）时脚本留着它，样式不画（`.conditions:not(.has-label):not(.open)`，
   // 那一条自己带展开开关）；开着：「收起 ▴」
   function paintCondToggle() {
     if (!condToggle) return;
@@ -392,7 +396,8 @@
     conds.toggle(id, !el.classList.contains("hidden"), level, extra ? { node: el, extra: extra } : { node: el });
   }
   // 冒号前那段（没有冒号就是第一句）包成 <b class="cond-title">：字符串本身不拆、不改，只把画出来的第一段文字分两截
-  // （web/conditions.js splitTitle）。出问题、要留意的标题用状态色，普通提示的不上色（style.css）
+  // （web/conditions.js splitTitle）。出问题、要留意的标题用状态色，普通提示的不上色；
+  // 持续提示和状态横幅的标题照样分出来，但不加粗也不上色，级别只看左边的灯（style.css）
   function boldTitle(el) {
     if (!el) return;
     var kids = el.childNodes;
@@ -1377,7 +1382,7 @@
     sep.className = "foot-sep";
     sep.textContent = " · ";
     versionEl.appendChild(sep);
-    versionEl.appendChild(document.createTextNode(note.text));
+    versionEl.appendChild(document.createTextNode(mainLine(note.text)));   // 页脚没有展开的地方：只画主行，整段在 title 里
     versionEl.classList.add("noting");
     // 直播画面里页脚只露两行、长句末尾省略：整句也放进 title（设计第 13 条），平时的「点击检查更新」到点后换回来
     footerTitled = true;
@@ -2191,16 +2196,20 @@
   //     画成一行可复制的代码行，样式和复制的做法同 #fix-command。哪些是路径只看 paths 这个结构化字段，不从文字里
   //     认（「以 / 开头、不含空格」认不准：conda、用户目录下的路径可能带空格）。文字里正好是某条路径的那一行
   //     （pathOfLine）换成代码行，同一个路径不出现两遍；文字里没有的路径接在最后。没有 paths 就全是文字；
-  //   * 超过 BANNER_FOLD_LINES 行时默认只留第一行，行尾跟一个「显示全部步骤」按钮，可以展开、收起。以前整块写进
-  //     横幅，「Safari 被拒 + Chrome 未登录」那种中文 5 行、英文 7 行红字。第一行一定露着：解析失败时那句
+  //   * 提示类文字的约定：第一行（BANNER_FOLD_LINES）是主行，一直露着；换行以后都是详情，收在行尾的「详情」后面
+  //     （web/detail.js）。状态横幅、持续提示、页脚、手机同看（app/viewer.py main_line）都照这个约定。解析失败时那句
   //     「接口不给流地址」的说明（第八条）就是第一行——app/browser_login.py browser_only_advice 带多行步骤时
-  //     另起一行接在它后面——1000 宽下中英文都在两行以内。只有一两行的变体（没登录、借到登录仍不给）不折叠。
+  //     另起一行接在它后面。只有一行的没有按钮。
   // 和某条正在显示的持续提示一字不差时（断网时 app/pipeline.py _wait_for_network 把同一句既挂持续提示、又发
   // status），横幅收起、状态胶囊照常；那条持续提示撤掉后横幅再露出来（U6）。
-  var BANNER_FOLD_LINES = 3;
+  var BANNER_FOLD_LINES = 1;
+  function foldLines(text) {
+    return String(text).split("\n").map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+  }
+  function mainLine(text) {
+    return text.indexOf("\n") < 0 ? text : (foldLines(text)[0] || "");
+  }
   var statusDetail = "";         // 当前这条 status 的 detail（空串 = 横幅收着）
-  var bannerDrawnKey = null;     // 横幅上画着的那一句（连同 paths）：同一句重发时保留展开与否
-  var bannerExpanded = false;
   var bannerCoveredBy = null;    // 和横幅说同一句话的那条持续提示的 id
   // 横幅里现在画着的是不是 status 的字。横幅是共用的：「连续多条字幕翻译失败」那句（trackTranslateHealth）
   // 整段换掉里面的字，翻译恢复后横幅收起、字却留着。syncBannerCover 只在这里为真时才放出横幅，否则持续提示
@@ -2208,15 +2217,17 @@
   var bannerHoldsStatus = false;
 
   function renderStatusBanner(detail, paths) {
+    details.keepFocus(function () { drawStatusBanner(detail, paths); });
+  }
+
+  function drawStatusBanner(detail, paths) {
     bannerHoldsStatus = true;
     var pathList = (Array.isArray(paths) ? paths : []).map(String).filter(function (p) { return p; });
-    var key = detail + "\u0000" + pathList.join("\u0000");
-    if (key !== bannerDrawnKey) bannerExpanded = false;
-    bannerDrawnKey = key;
-    var lines = detail.split("\n").map(function (s) { return s.trim(); })
-                      .filter(function (s) { return s; });
+    var lines = foldLines(detail);
     var drawn = {};
     var head = null;
+    var rest = document.createElement("div");
+    rest.className = "banner-rest";
     statusBanner.textContent = "";
     lines.forEach(function (line, i) {
       var el;
@@ -2228,33 +2239,28 @@
         el = document.createElement("div");
         el.className = "banner-line";
         el.textContent = line;
-        if (i === 0) boldTitle(el);   // 状态行里这一条的标题：第一行冒号前那段（或第一句）
+        if (i === 0) {
+          boldTitle(el);   // 状态行里这一条的标题：第一行冒号前那段（或第一句）
+          head = el;
+        }
       }
-      if (i > 0) el.classList.add("banner-rest");
-      else if (el.className === "banner-line") head = el;
-      statusBanner.appendChild(el);
+      (i < BANNER_FOLD_LINES ? statusBanner : rest).appendChild(el);
     });
     pathList.forEach(function (path) {
       if (drawn[path]) return;
       drawn[path] = true;
-      var row = bannerPathRow(path);
-      row.classList.add("banner-rest");
-      statusBanner.appendChild(row);
+      rest.appendChild(bannerPathRow(path));
     });
-    if (lines.length > BANNER_FOLD_LINES) {
-      // 按钮接在第一行的字后面（行内），折着时第一行加按钮在 1000 宽下中英文都是两行；展开后按钮不挪位置
-      var more = document.createElement("button");
-      more.type = "button";
-      more.className = "banner-more";
-      more.addEventListener("click", function () {
-        bannerExpanded = !bannerExpanded;
-        paintBannerFold(more);
-      });
-      (head || statusBanner).appendChild(more);
-      paintBannerFold(more);
-    } else {
-      statusBanner.classList.remove("folded");
+    if (!rest.firstChild) {
+      details.forget("status");
+      return;
     }
+    // 按钮接在主行的字后面。主行换了一件事才收起；只是数字变了（第几次、几分钟）、同一句重发，展开的照旧展开着
+    (head || statusBanner).appendChild(details.attach({
+      key: "status", name: lines[0], word: L("详情", "Details"), body: rest, cls: "banner-more",
+      sig: String(lines[0] || "").replace(/\d+/g, ""),
+    }));
+    statusBanner.appendChild(rest);
   }
 
   // 这一行是不是 paths 里的某条路径：整行就是它，或者是用「」/“”括起来的它（app/browser_login.py fda_steps
@@ -2265,12 +2271,6 @@
       if (line === p || line === "「" + p + "」" || line === "“" + p + "”") return p;   // i18n: data（只用来比对，不上界面）
     }
     return null;
-  }
-
-  function paintBannerFold(btn) {
-    statusBanner.classList.toggle("folded", !bannerExpanded);
-    btn.textContent = bannerExpanded ? L("收起", "Hide") : L("显示全部步骤", "Show All Steps");
-    btn.setAttribute("aria-expanded", bannerExpanded ? "true" : "false");
   }
 
   // 一条路径一行：路径本身（整条可选中）+「复制」，复制做法同 #fix-command（copyCode）
@@ -2363,7 +2363,6 @@
       if (failStreak >= 4) {
         transBannerOn = true;
         bannerHoldsStatus = false;           // 横幅里不再是 status 的字，见 bannerHoldsStatus
-        statusBanner.classList.remove("folded");
         // 只写看到的事和能做的事（专家审查 U4）：中文以前写「翻译服务可能暂时连不上」，猜了原因，英文却没猜；
         // 英文原来叫人直接去换引擎，可首页在直播中整块收起，所以写明先点「停止」（用户 10-22 定 D2）。
         // 两臂不含「可能 / 似乎 / might」由 tests/translate-fail-banner.test.mjs 钉着（D3：只管这一条）
@@ -4135,13 +4134,13 @@
                       .map(function (b) { return { key: b.key, type: b.type, line: fda[b.key].trim() }; });
   }
 
-  // 把几行字一行一行画进 el（el 是 pre-line：行之间是换行），fda 给了的那一行后面接上它的按钮。lead 为真时第一行
-  // 前面也换行（折起来的那几行接在第一行后面）。没有 fda 时和整段 textContent 一字不差
-  function drawFdaLines(el, lines, fda, cls, lead) {
+  // 把几行字一行一行画进 el（el 是 pre-line：行之间是换行），fda 给了的那一行后面接上它的按钮。
+  // 没有 fda 时和整段 textContent 一字不差
+  function drawFdaLines(el, lines, fda, cls) {
     var items = fdaItems(fda);
     var placed = {};
     lines.forEach(function (line, i) {
-      el.appendChild(document.createTextNode((i > 0 || lead ? "\n" : "") + line));
+      el.appendChild(document.createTextNode((i > 0 ? "\n" : "") + line));
       items.forEach(function (item) {
         if (placed[item.key] || item.line !== line.trim()) return;
         placed[item.key] = true;
@@ -4171,54 +4170,41 @@
     drawIncidents();
   }
 
-  // 超过 3 行的持续提示默认只露第一行，行尾跟展开按钮（「怎么开」或「显示全部步骤」），和状态横幅同一个做法（U10，BANNER_FOLD_LINES）。
-  // 眼下只有「读不到 TikTok 登录」带完全磁盘访问权限那几步的那种（app/browser_login.py no_login_notice，第一行只说
-  // 读不到哪个浏览器、系统没给权限）：它读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
-  // 八九行（审查第 1 轮）。持续提示每变一条整排重画：展开与否按 id 记、连同那段文字，重画时保留，文字变了重新
-  // 折起来。按钮就地切换，不重画（键盘焦点留在按钮上）
-  var incidentOpen = Object.create(null);   // id → 展开时的那段文字
-
-  // fda：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面（drawFdaLines）。toFix：这一条是授权步骤（带 recheck），
-  // 折叠按钮写「怎么开」
-  function foldIncident(span, id, text, fda, toFix) {
-    var lines = String(text).split("\n").map(function (s) { return s.trim(); })
-                            .filter(function (s) { return s; });
-    if (!span || lines.length <= BANNER_FOLD_LINES) {
-      delete incidentOpen[id];
-      if (span && fdaItems(fda).length) {
+  // 持续提示照同一个约定（BANNER_FOLD_LINES）：第一行是主行，换行以后都是详情，默认收着——「读不到 TikTok 登录」带完全
+  // 磁盘访问权限那几步的那种，读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下八九行（审查第 1 轮）。持续提示每变
+  // 一条整排重画：展开与否按 id 记，重画、文字变了（分钟数每次都变）都保留，撤掉了才忘记（drawIncidents 里的 forget）。
+  // 那几步旁边的按钮跟在 fda 给的那几行后面（drawFdaLines）；「再查一次」在详情最后，没有详情的接在主行后面
+  function foldIncident(span, id, item, text) {
+    var lines = foldLines(text);
+    var steps = lines.slice(BANNER_FOLD_LINES);
+    var recheck = item.recheck ? recheckButton("incident-recheck") : null;
+    if (!steps.length) {
+      if (fdaItems(item.fda).length) {
         span.textContent = "";
-        drawFdaLines(span, lines, fda, "incident-fda", false);
+        drawFdaLines(span, lines, item.fda, "incident-fda");
       }
+      if (recheck) span.appendChild(recheck);
       return;
     }
-    if (incidentOpen[id] !== undefined && incidentOpen[id] !== text) delete incidentOpen[id];
-    span.textContent = lines[0];
-    var rest = document.createElement("span");
+    var rest = document.createElement("div");
     rest.className = "incident-rest";
-    drawFdaLines(rest, lines.slice(1), fda, "incident-fda", true);   // .incident > span 是 pre-line：照着换行
-    var more = document.createElement("button");
-    more.type = "button";
-    more.className = "banner-more";
-    function paint() {
-      var open = incidentOpen[id] === text;
-      rest.classList.toggle("hidden", !open);
-      more.textContent = open ? L("收起", "Hide")
-        : toFix ? L("怎么开", "How to Fix") : L("显示全部步骤", "Show All Steps");
-      more.setAttribute("aria-expanded", open ? "true" : "false");
-    }
-    more.addEventListener("click", function () {
-      if (incidentOpen[id] === text) delete incidentOpen[id];
-      else incidentOpen[id] = text;
-      paint();
-    });
-    span.appendChild(more);
+    drawFdaLines(rest, steps, item.fda, "incident-fda");
+    if (recheck) rest.appendChild(recheck);
+    span.textContent = lines[0];
+    // 带 recheck 的是授权步骤，按钮写「怎么开」
+    span.appendChild(details.attach({ key: "inc:" + id, name: lines[0], body: rest, cls: "banner-more",
+                                      word: item.recheck ? L("怎么开", "How to Fix") : L("详情", "Details") }));
     span.appendChild(rest);
-    paint();
   }
 
   function drawIncidents() {
-    if (!incidentBar) return;
-    for (var gone in incidentOpen) if (!incidents[gone]) delete incidentOpen[gone];
+    if (incidentBar) details.keepFocus(redrawIncidents);
+  }
+
+  function redrawIncidents() {
+    details.forget("inc:", Object.keys(incidents).filter(function (k) {
+      return foldLines(incidents[k].text).length > BANNER_FOLD_LINES;
+    }).map(function (k) { return "inc:" + k; }));
     incidentBar.innerHTML = "";
     var rows = Object.create(null);
     var keys = Object.keys(incidents).sort(function (a, b) {
@@ -4231,13 +4217,8 @@
       // 当数据，不当 HTML；开头自带的 🔴⚠️ 换成按级别画的图标
       var text = stripStatusEmoji(incidents[k].text);
       setIconText(row, barIconFor(level), text);
-      foldIncident(row.lastChild, k, text, incidents[k].fda, incidents[k].recheck);
+      foldIncident(row.lastChild, k, incidents[k], text);
       boldTitle(row.lastChild);     // 状态行里这一条的标题：冒号前那段（或第一句）
-      if (incidents[k].recheck) {
-        // 接在第一行的字（和展开按钮）后面：折着时也看得见
-        var span = row.lastChild;
-        span.insertBefore(recheckButton("incident-recheck"), span.querySelector(".incident-rest"));
-      }
       if (DISMISSABLE_INCIDENTS.indexOf(k) !== -1) {
         row.classList.add("dismissible");
         var closeBtn = document.createElement("button");
@@ -5994,32 +5975,69 @@
 
   if (asrHintBtn) asrHintBtn.addEventListener("click", startAsrFetch);
 
-  // 带 fix_label 的行：办法默认收着，点按钮才出来。展开与否按行名记住：切回窗口会自动重查、整个列表重画
-  var scFixOpen = Object.create(null);   // 行名 → 展开着
+  // 自检行的字段（app/selfcheck.py _check）：带 state 的画成标准的一行，详情一律收着；没有 state 的照旧画整句 detail，
+  // 详情只在带 more 或 fix_label 时收着。展开与否按行名记住：切回窗口会自动重查、整个列表重画
+  var SC_TONE = { ok: "on", warn: "warn", fail: "fail" };
 
-  function foldSelfcheckFix(fix, name, label) {
-    var more = document.createElement("button");
-    more.type = "button";
-    more.className = "banner-more sc-more";
-    var word = document.createElement("span");
-    more.appendChild(word);
-    more.appendChild(iconEl("chev"));
-    function paint() {
-      var open = !!scFixOpen[name];
-      fix.classList.toggle("hidden", !open);
-      word.textContent = open ? L("收起", "Hide") : label;
-      more.setAttribute("aria-expanded", open ? "true" : "false");
-    }
-    more.addEventListener("click", function () {
-      scFixOpen[name] = !scFixOpen[name];
-      paint();
+  // 详情块：more，没有就用 fix；「再查一次」在最后。都没有就是 null
+  function selfcheckSteps(c) {
+    var text = c.more || c.fix;
+    if (!text) return null;
+    var el = document.createElement("div");
+    el.className = "sc-fix";
+    // 「完全磁盘访问权限」那几步旁边的按钮，接在 fda 给的那几行后面（drawFdaLines）
+    if (fdaItems(c.fda).length) drawFdaLines(el, String(text).split("\n"), c.fda, "btn small sc-fda");
+    else el.textContent = text;   // 不再拼「→」：这不是链接，没法点（designer.md #1）
+    if (c.recheck) el.appendChild(recheckButton("btn small sc-recheck"));
+    return el;
+  }
+
+  function selfcheckMore(c, steps) {
+    return details.attach({ key: "sc:" + c.name, name: c.name, word: c.more_label || c.fix_label, body: steps, cls: "sc-more" });
+  }
+
+  function selfcheckLine(c, steps, action) {
+    return statusLine(document, {
+      tag: "li", cls: "sc-line " + c.level, tone: c.dot === "off" ? "" : SC_TONE[c.level],
+      name: c.name, sr: SC_LEVEL_SR_TEXT[c.level], value: c.state, note: c.note,
+      action: action, more: steps && selfcheckMore(c, steps), body: steps,
     });
-    paint();
-    return more;
+  }
+
+  function selfcheckOldRow(c, steps, action) {
+    var li = document.createElement("li");
+    li.className = "sc-item " + c.level;
+    var name = document.createElement("span");
+    name.className = "sc-name";
+    name.textContent = c.name;          // 状态由 .sc-item.<level>::before 的圆点/圆环表示
+    var detail = document.createElement("span");
+    detail.className = "sc-detail";
+    detail.textContent = c.detail;
+    // 提醒/失败：圆点的形状已经跟通过项不一样（实心 vs 空心），但色弱看不出
+    // 颜色差异时还是分不清「提醒」和「失败」——补一句读屏可读、视觉隐藏的
+    // 级别说明，不额外占版面（engineer.md #3）
+    if (SC_LEVEL_SR_TEXT[c.level]) {
+      var srLevel = document.createElement("span");
+      srLevel.className = "sr-only";
+      srLevel.textContent = SC_LEVEL_SR_TEXT[c.level];
+      name.appendChild(srLevel);
+    }
+    if (steps) {
+      if (c.more || c.fix_label) detail.appendChild(selfcheckMore(c, steps));
+      detail.appendChild(steps);
+    }
+    if (action) detail.appendChild(action);
+    li.appendChild(name);
+    li.appendChild(detail);
+    return li;
   }
 
   function renderSelfcheck(msg) {
     if (!scBox || !msg.checks) return;
+    details.keepFocus(function () { drawSelfcheck(msg); });
+  }
+
+  function drawSelfcheck(msg) {
     scRecheckShown = msg.checks.some(function (c) { return !!c.recheck; });
     var sum = msg.summary || {};
     scBox.classList.remove("hidden");
@@ -6037,44 +6055,13 @@
     asrFetchBusy = false;
     var asrRow = null;
     msg.checks.forEach(function (c) {
-      var li = document.createElement("li");
-      li.className = "sc-item " + c.level;
-      var name = document.createElement("span");
-      name.className = "sc-name";
-      name.textContent = c.name;          // 状态由 .sc-item.<level>::before 的圆点/圆环表示
-      var detail = document.createElement("span");
-      detail.className = "sc-detail";
-      detail.textContent = c.detail;
-      // 提醒/失败：圆点的形状已经跟通过项不一样（实心 vs 空心），但色弱看不出
-      // 颜色差异时还是分不清「提醒」和「失败」——补一句读屏可读、视觉隐藏的
-      // 级别说明，不额外占版面（engineer.md #3）
-      if (SC_LEVEL_SR_TEXT[c.level]) {
-        var srLevel = document.createElement("span");
-        srLevel.className = "sr-only";
-        srLevel.textContent = SC_LEVEL_SR_TEXT[c.level];
-        name.appendChild(srLevel);
-      }
-      if (c.fix) {
-        var fix = document.createElement("span");
-        fix.className = "sc-fix";
-        if (fdaItems(c.fda).length) {
-          // 「完全磁盘访问权限」那几步旁边的按钮，接在 fda 给的那几行后面（drawFdaLines）
-          drawFdaLines(fix, String(c.fix).split("\n"), c.fda, "btn small sc-fda", false);
-        } else {
-          fix.textContent = c.fix;   // 不再拼「→」：这不是链接，没法点（designer.md #1）
-        }
-        if (c.recheck) fix.appendChild(recheckButton("btn small sc-recheck"));   // 「再查一次」，在那几步下面
-        if (c.fix_label) detail.appendChild(foldSelfcheckFix(fix, c.name, c.fix_label));
-        detail.appendChild(fix);
-      }
+      var steps = selfcheckSteps(c);
+      var action = null;
       if (c.action === "download_asr_model") {
         asrRow = c;
-        asrFetchBtn = asrFetchButton(c);
-        detail.appendChild(asrFetchBtn);
+        action = asrFetchBtn = asrFetchButton(c);
       }
-      li.appendChild(name);
-      li.appendChild(detail);
-      scList.appendChild(li);
+      scList.appendChild(c.state ? selfcheckLine(c, steps, action) : selfcheckOldRow(c, steps, action));
     });
     lockCommandsIn(scList);
     renderAsrHint(asrRow);

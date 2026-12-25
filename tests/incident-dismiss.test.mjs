@@ -7,7 +7,7 @@
 //   3. 服务端又挂出来（又跳了一次，文字是「本场第 N 次」）：× 跟着回来，点了带的是新的 ts；
 //   4. 连接断着时点 ×：发不出去就不收——不然这一页看着关掉了，重连后又冒出来；
 //   5. 按钮的 title、aria-label 是界面文字，跟着界面语言走；
-//   6. 「没有读到 TikTok 登录」那一条：× 和「显示全部步骤」「我加好了，再查一次」并排，点了同样发 dismiss_incident。
+//   6. 「没有读到 TikTok 登录」那一条：× 和「怎么开」并排（「再查一次」在详情里），点了同样发 dismiss_incident。
 // 服务端那一半（只认这一条、ts 对不上不收、10 分钟自己收起）在 tests/test_clock_gap_dismiss.py。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -111,7 +111,7 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(rows(page).map(textOf), [AUDIT]);
   });
 
-  test(name("「没有读到 TikTok 登录」那一条也有 ×：和「显示全部步骤」「我加好了，再查一次」并排，点了发 dismiss_incident"), () => {
+  test(name("「没有读到 TikTok 登录」那一条也有 ×：主行只有「怎么开」和它，点了发 dismiss_incident"), () => {
     const page = loadDesktop({ lang });
     hello(page, { incidents: {
       [LOGIN]: { id: LOGIN, level: "warn", text: LOGIN_TEXT, recheck: true, since: T + 3, ts: T + 3 },
@@ -125,7 +125,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(btn.getAttribute("title"), CLOSE[lang]);
     assert.equal(btn.getAttribute("aria-label"), CLOSE[lang]);
     assert.ok(login.querySelector(".banner-more"), "折着的那几步照旧能展开");
-    assert.ok(login.querySelector(".incident-recheck"), "「我加好了，再查一次」照旧在");
+    assert.ok(login.querySelector(".incident-rest").querySelector(".incident-recheck"), "「再查一次」在详情里");
     btn.click();
     assert.deepEqual(dismissals(page), [{ type: "dismiss_incident", id: LOGIN, ts: T + 3 }]);
     assert.deepEqual(rows(page).map(textOf), [AUDIT]);

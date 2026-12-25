@@ -95,7 +95,7 @@ for (const lang of ["zh", "en"]) {
       incident(page, { text: notice(W, terminal), recheck: true, fda: anchors(W, terminal) });
       const s = span(page);
       const rest = s.querySelector(".incident-rest");
-      assert.ok(rest, "超过 3 行：折起来");
+      assert.ok(rest, "换行以后收着");
       assert.equal(rest.classList.contains("hidden"), true, "其余几行折着");
       assert.equal(s.querySelector(".banner-more").textContent, W.more);
       const buttons = fdaButtons(s);
@@ -109,9 +109,9 @@ for (const lang of ["zh", "en"]) {
       });
       // 字没变：去掉按钮，折起来的那几行和原来一字不差（.incident > span 是 pre-line）
       const textOnly = rest.childNodes.filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("");
-      assert.equal(textOnly, "\n" + notice(W, terminal).split("\n").slice(1).join("\n"));
-      // 「再查一次」还在第一行
-      assert.equal(s.querySelector(".incident-recheck").textContent, W.again);
+      assert.equal(textOnly, notice(W, terminal).split("\n").slice(1).join("\n"));
+      // 「再查一次」在那几步最后
+      assert.equal(rest.lastChild.textContent, W.again);
       buttons.forEach((btn) => btn.click());
       assert.deepEqual(fdaSent(page), keys.map((k) => ({ type: TYPES[k] })), "只发类型，不带路径或别的字段");
       if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
@@ -124,7 +124,7 @@ for (const lang of ["zh", "en"]) {
     incident(page, { text: notice(W, true), recheck: true });
     assert.deepEqual(fdaButtons(span(page)), []);
     assert.equal(span(page).querySelector(".incident-rest").textContent,
-                 "\n" + notice(W, true).split("\n").slice(1).join("\n"), "没有 fda 时和以前一样");
+                 notice(W, true).split("\n").slice(1).join("\n") + W.again, "没有 fda 时就是那几行字，最后是「再查一次」");
     incident(page, { text: notice(W, false), recheck: true, fda: { shell: W.settings, python: W.python } });
     assert.deepEqual(fdaButtons(span(page)).map(label), [W.labels.python], "表里没有的键不画");
     incident(page, { text: notice(W, false), recheck: true, fda: "not an object" });
@@ -139,7 +139,7 @@ for (const lang of ["zh", "en"]) {
     const buttons = fdaButtons(span(page));
     assert.deepEqual(buttons.map(label), [W.labels.settings, W.labels.python]);
     const rest = span(page).querySelector(".incident-rest");
-    assert.equal(rest.lastChild, buttons[1], "比不上的接在最后");
+    assert.deepEqual(rest.children.slice(-2).map(label), [W.labels.python, W.again], "比不上的接在那几步后面、「再查一次」前面");
   });
 
   test(lang + "：刷新页面（hello 回放 config.incidents）照样画出这几颗按钮；撤掉以后没了", () => {

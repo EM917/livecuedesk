@@ -325,8 +325,8 @@ for (const lang of ["zh", "en"]) {
     assert.ok(byOrder[0].textContent.includes(T2("翻译接口", "Translation API")));
     assert.ok(byOrder[1].classList.contains("cond-info"), "休眠那条是普通的一条、排在后面");
     assert.ok(!byOrder[1].classList.contains("cond-attn"));
-    // 只有一条、但它折着（有「显示全部步骤」）：脚本照旧留着箭头（只看折没折），样式不画它——那一条自己带
-    // 「显示全部步骤 / 收起」，右边再一个箭头像是还有东西没展开
+    // 只有一条、但它带着收起的详情：脚本照旧留着箭头（只看折没折），样式不画它——那一条自己带
+    // 「详情」，右边再一个箭头像是还有东西没展开
     const one = loadDesktop({ lang });
     hello(one);
     one.push({ type: "incident", id: "login-unreadable", level: "warn",

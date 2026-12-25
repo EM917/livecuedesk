@@ -3,8 +3,8 @@
 // 页面在 node:vm 里真的跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍：
 //   U6  断网时 app/pipeline.py _wait_for_network 把同一句话既挂成红色持续提示、又发成 status：页面上只出现一次
 //       （横幅收起、状态胶囊照常）；那条持续提示撤掉后横幅露出来；文字不一样的 status 照常显示；
-//   U10 「接口不给流地址」那种横幅超过 3 行时默认只露第一行（4003110 那句说明）和「显示全部步骤」，可以展开、
-//       收起；一两行的变体不折叠、没有按钮；
+//   U10 第一行是主行、换行以后都是详情：「接口不给流地址」那种横幅默认只露第一行（4003110 那句说明）和「详情」，
+//       点开、再点收起，按钮的字不变；只有一行的没有按钮；
 //   I8  status 带 paths 时每条路径是一行可复制的代码行（含空格的路径也整条复制），文字里那几行不再重复；
 //       没有 paths 时不从文字里猜路径；
 //   I2  ZIP 安装的更新条多一行：要复制到新文件夹的那几样，链接到 docs/install*.md 里同一份清单。
@@ -44,7 +44,7 @@ const TEXT = {
     lead: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。",
     // 没登录的那种：一段话，页面上 2 行
     short: "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 2 次，原因 TikTok 不说明；有时过一会儿再点「开始翻译」就好，有时整场都不给。借用浏览器里的 TikTok 登录时观察到——Chrome：没看到 TikTok 登录。在 Safari 或 Chrome 里登录一次 TikTok。想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来（中间空格隔开），一次约两周有效。也可以在浏览器里打开这个直播间，看看主播是不是在播。",
-    more: "显示全部步骤", less: "收起", copy: "复制", copied: "已复制", selected: "已选中，按 ⌘C",
+    more: "详情", copy: "复制", copied: "已复制", selected: "已选中，按 ⌘C",
     zipAnchor: "zh-updating-zip", zipDoc: "install.zh-CN.md", howTo: "怎么更新",
     // app/pipeline.py 流自然断开时的 status；识别排空期间字幕照常上屏，翻译失败横幅可能在这时顶出来
     reconnect: "直播流中断，正在重连…",
@@ -75,7 +75,7 @@ const TEXT = {
       " To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks. You can also open this live stream in your browser to check whether the streamer is live.",
     lead: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream.",
     short: "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 2 times. TikTok doesn’t say why. Sometimes it works if you click Start again a little later. Sometimes it doesn’t work for the whole stream. Looked for a TikTok sign-in in your browsers. Chrome: no TikTok sign-in found. Sign in to TikTok once in Safari or Chrome. To watch now, paste the live link and the .flv URL from your browser together, separated by a space. A .flv URL usually works for about two weeks. You can also open this live stream in your browser to check whether the streamer is live.",
-    more: "Show All Steps", less: "Hide", copy: "Copy", copied: "Copied", selected: "Selected. Press ⌘C",
+    more: "Details", copy: "Copy", copied: "Copied", selected: "Selected. Press ⌘C",
     zipAnchor: "updating-zip", zipDoc: "install.md", howTo: "How to Update",
     reconnect: "The stream was interrupted. Reconnecting…",
     transFail: "The last several captions couldn’t be translated, so captions show the original text. " +
@@ -108,20 +108,31 @@ function ownText(el) {
     .filter((n) => n.nodeType === 3 || (n.nodeType === 1 && n.cls.includes("cond-title")))
     .map((n) => n.textContent).join("");
 }
-// 横幅里每一块：{ kind: "line" | "path", text, rest }。行的 text 只算它自己的字（第一行后面可能接着按钮）
+// 收在「详情」后面的那一块；只有一行的没有
+const restOf = (page) => page.el("status-banner").querySelector(".banner-rest");
+// 横幅里每一块：{ kind: "line" | "path", text, rest }，rest = 在详情里。行的 text 只算它自己的字（第一行后面可能接着按钮）
 function blocks(page) {
-  return page.el("status-banner").children.map((el) => ({
+  const rest = restOf(page);
+  const one = (el, inRest) => ({
     kind: el.cls.includes("banner-path") ? "path" : "line",
     text: el.cls.includes("banner-path") ? el.children[0].textContent
       : ownText(el),
-    rest: el.cls.includes("banner-rest"),
+    rest: inRest,
     el,
-  }));
+  });
+  return page.el("status-banner").children.filter((el) => el !== rest).map((el) => one(el, false))
+    .concat(rest ? rest.children.map((el) => one(el, true)) : []);
 }
-// 「显示全部步骤」按钮（接在第一行的字后面）
+// 「详情」按钮（接在第一行的字后面）
 const moreBtn = (page) => page.el("status-banner").querySelectorAll(".banner-more")[0] || null;
-// 折叠时看得见的：.folded 下 .banner-rest 不显示（style.css）
-const visible = (page) => blocks(page).filter((b) => !(page.el("status-banner").cls.includes("folded") && b.rest));
+const folded = (page) => {
+  const rest = restOf(page), btn = moreBtn(page);
+  assert.equal(!!rest, !!btn, "有详情才有按钮");
+  if (btn) assert.equal(btn.getAttribute("aria-expanded"), String(shown(rest)));
+  return !!rest && !shown(rest);
+};
+// 收着时看得见的
+const visible = (page) => blocks(page).filter((b) => !(folded(page) && b.rest));
 
 for (const lang of ["zh", "en"]) {
   const W = TEXT[lang];
@@ -228,13 +239,13 @@ for (const lang of ["zh", "en"]) {
   });
 
   // ---- U10 ---------------------------------------------------------------------------------------------
-  test(lang + "：「接口不给流地址」超过 3 行的那种默认只露第一行和「显示全部步骤」，能展开、收起（U10）", () => {
+  test(lang + "：「接口不给流地址」默认只露第一行和「详情」，能展开、收起（U10）", () => {
     const page = runDesktop(lang);
     hello(page);
     status(page, "error", W.blocked, { paths: PATHS });
     const banner = page.el("status-banner");
     assert.equal(shown(banner), true);
-    assert.equal(banner.cls.includes("folded"), true);
+    assert.equal(folded(page), true);
     const seen = visible(page);
     assert.deepEqual(seen.map((b) => b.kind), ["line"]);
     assert.equal(seen[0].text, W.lead, "第一行就是 4003110 那句说明，一个字都没折掉");
@@ -242,10 +253,11 @@ for (const lang of ["zh", "en"]) {
     assert.ok(seen[0].el.children.includes(more), "按钮接在第一行的字后面（行内），折着时只占这一行");
     assert.equal(more.textContent, W.more);
     assert.equal(more.getAttribute("aria-expanded"), "false");
+    assert.equal(more.getAttribute("aria-label"), W.more + (lang === "zh" ? "：" : ": ") + W.lead);
     // 展开：全部步骤都在，路径是两行代码行
     more.click();
-    assert.equal(banner.cls.includes("folded"), false);
-    assert.equal(more.textContent, W.less);
+    assert.equal(folded(page), false);
+    assert.equal(more.textContent, W.more, "展开后字不变，只有箭头转向");
     assert.equal(more.getAttribute("aria-expanded"), "true");
     const all = visible(page);
     const lines = W.blocked.split("\n").map((l) => l.trim());     // 每行去掉首尾空白再画
@@ -256,73 +268,77 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(all.filter((b) => b.kind === "path").map((b) => b.text), PATHS);
     // 收起
     more.click();
-    assert.equal(banner.cls.includes("folded"), true);
+    assert.equal(folded(page), true);
     assert.equal(more.textContent, W.more);
-    // 同一句重发（比如重连回放）不把中控展开的那一下收回去；换了一句就重新折起来
+    // 同一句重发（比如重连回放）、只是次数变了，都不把中控展开的那一下收回去；主行换了一件事才收起
     more.click();
     status(page, "error", W.blocked, { paths: PATHS });
-    assert.equal(banner.cls.includes("folded"), false);
-    status(page, "error", W.blocked.replace("2", "3"), { paths: PATHS });
-    assert.equal(banner.cls.includes("folded"), true);
+    assert.equal(folded(page), false);
+    const again = W.blocked.replace(/2( 次| times)/, "3$1");
+    assert.notEqual(again, W.blocked);
+    status(page, "error", again, { paths: PATHS });
+    assert.equal(folded(page), false, "第几次变了：还开着");
+    status(page, "error", W.blocked.replace(W.lead, W.reconnect), { paths: PATHS });
+    assert.equal(folded(page), true, "换了一件事：收起");
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  test(lang + "：一两行的变体（没登录、借到登录仍不给）不折叠，没有「显示全部步骤」（U10）", () => {
+  test(lang + "：只有一行的变体（没登录、借到登录仍不给）没有「详情」（U10）", () => {
     const page = runDesktop(lang);
     hello(page);
     status(page, "error", W.short);
     const banner = page.el("status-banner");
-    assert.equal(banner.cls.includes("folded"), false);
+    assert.equal(folded(page), false);
     assert.deepEqual(blocks(page).map((b) => b.kind), ["line"]);
     assert.equal(banner.textContent, W.short);
     assert.equal(moreBtn(page), null);
-    // 先来一条会折的，再来一条不会折的：折叠的样子跟着清掉
+    // 先来一条带详情的、点开，再来一条只有一行的：详情和按钮跟着没了；带详情的再来是收着的
     status(page, "error", W.blocked, { paths: PATHS });
-    assert.equal(banner.cls.includes("folded"), true);
+    assert.equal(folded(page), true);
+    moreBtn(page).click();
     status(page, "error", W.short);
-    assert.equal(banner.cls.includes("folded"), false);
+    assert.equal(banner.textContent, W.short);
     assert.equal(moreBtn(page), null);
+    status(page, "error", W.blocked, { paths: PATHS });
+    assert.equal(folded(page), true);
   });
 
-  // 门槛（BANNER_FOLD_LINES = 3，#143 审查补的）：正好 3 行不折、4 行才折，状态横幅和持续提示是同一个门槛。
+  // 约定（BANNER_FOLD_LINES = 1）：第一行是主行，有第二行就收着。状态横幅和持续提示是同一个约定。
   // 空行和首尾空白不算行（按行画时去掉）
-  test(lang + "：折叠门槛——3 行不折、没有按钮；4 行折起来只露第一行；空行不算（状态横幅，BANNER_FOLD_LINES）", () => {
+  test(lang + "：主行 + 换行 + 详情——一行没有按钮；两行就只露第一行；空行不算（状态横幅，BANNER_FOLD_LINES）", () => {
     const page = runDesktop(lang);
     hello(page);
-    const banner = page.el("status-banner");
-    const three = [W.lead, "two", "three"].join("\n");
-    status(page, "error", three);
-    assert.equal(banner.cls.includes("folded"), false, "3 行：不折");
+    status(page, "error", W.lead);
+    assert.equal(folded(page), false, "一行：没有详情");
     assert.equal(moreBtn(page), null);
-    assert.deepEqual(visible(page).map((b) => b.text), [W.lead, "two", "three"]);
-    status(page, "error", three.replace("\n", "\n\n  \n"));
-    assert.equal(banner.cls.includes("folded"), false, "中间夹着空行仍算 3 行");
-    status(page, "error", three + "\nfour");
-    assert.equal(banner.cls.includes("folded"), true, "4 行：折起来");
+    status(page, "error", W.lead + "\n\n  \n");
+    assert.equal(moreBtn(page), null, "后面只有空行仍算一行");
+    status(page, "error", W.lead + "\n\ntwo\n");
+    assert.equal(folded(page), true, "两行：第二行起收着");
     assert.ok(moreBtn(page));
     assert.deepEqual(visible(page).map((b) => b.text), [W.lead]);
-    assert.equal(blocks(page).length, 4, "折着的那几行还在，只是藏起来");
+    assert.deepEqual(blocks(page).map((b) => b.text), [W.lead, "two"], "收着的那几行还在，只是藏起来");
   });
 
-  test(lang + "：折叠门槛——持续提示同样 3 行不折、4 行折（BANNER_FOLD_LINES）", () => {
+  test(lang + "：主行 + 换行 + 详情——持续提示同样一行没有按钮、两行收着（BANNER_FOLD_LINES）", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "live", detail: "" } });
     // 这一条现在带 ×（2026-11-11，排在文字后面）：文字那一截是 × 前面的那个元素
     const span = () => page.el("incident-bar").children[0].children.filter((c) => !c.cls.includes("incident-close")).pop();
     const more = () => span().children.find((el) => el.cls.includes("banner-more"));
-    const three = ["one", "two", "three"].join("\n");
-    incident(page, "login-unreadable", "warn", three);
-    assert.equal(more(), undefined, "3 行：不折、没有按钮");
-    assert.equal(page.el("incident-bar").textContent, three);
-    incident(page, "login-unreadable", "warn", three + "\nfour");
-    assert.ok(more(), "4 行：折起来");
+    incident(page, "login-unreadable", "warn", "one");
+    assert.equal(more(), undefined, "一行：没有按钮");
+    assert.equal(page.el("incident-bar").textContent, "one");
+    incident(page, "login-unreadable", "warn", "one\ntwo");
+    assert.ok(more(), "两行：收着");
     assert.equal(more().textContent, W.more);
     assert.equal(ownText(span()), "one");
+    assert.equal(span().querySelector(".incident-rest").textContent, "two");
   });
 
   // 「没有读到 TikTok 登录」那条持续提示带完全磁盘访问权限那几步时，读到登录之前一直挂在顶部、直播中也在，全展开 1000 宽下
-  // 八九行（审查第 1 轮）：超过 3 行的持续提示和状态横幅一样，默认只露第一行和「显示全部步骤」
-  test(lang + "：超过 3 行的持续提示默认只露第一行和「显示全部步骤」，能展开、收起，重画时保留（U10）", () => {
+  // 八九行（审查第 1 轮）：和状态横幅一样，默认只露第一行和「详情」
+  test(lang + "：带详情的持续提示默认只露第一行和「详情」，能展开、收起，重画时保留（U10）", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "live", detail: "" } });
     incident(page, "login-unreadable", "warn", W.loginNotice);
@@ -336,32 +352,31 @@ for (const lang of ["zh", "en"]) {
     assert.equal(more().textContent, W.more);
     assert.equal(more().getAttribute("aria-expanded"), "false");
     assert.equal(shown(rest()), false, "其余几行折着");
-    assert.equal(rest().textContent, "\n" + lines.slice(1).join("\n"), "折着的是其余每一行，一个字不少");
+    assert.equal(rest().textContent, lines.slice(1).join("\n"), "折着的是其余每一行，一个字不少");
     for (const p of PATHS) assert.ok(rest().textContent.includes(p), p);
     // 展开：按钮就地切换，不重画整排
     const btn = more();
     btn.click();
     assert.equal(more(), btn);
     assert.equal(shown(rest()), true);
-    assert.equal(btn.textContent, W.less);
+    assert.equal(btn.textContent, W.more, "展开后字不变，只有箭头转向");
     assert.equal(btn.getAttribute("aria-expanded"), "true");
     // 别的持续提示挂上、撤掉（整排重画）：展开的还展开着
     incident(page, "session:clock_gap", "warn", W.clockGap);
     assert.equal(page.el("incident-bar").children.length, 2);
     assert.equal(shown(rest()), true, "重画后保留展开");
-    assert.equal(more().textContent, W.less);
+    assert.equal(more().getAttribute("aria-expanded"), "true");
     incident(page, "session:clock_gap", "clear");
     assert.equal(shown(rest()), true);
     // 收起
     more().click();
     assert.equal(shown(rest()), false);
     assert.equal(more().textContent, W.more);
-    // 文字变了（比如路径变了）：重新折起来
+    // 文字变了（分钟数、路径）：还是这条提示，照旧展开着
     more().click();
     incident(page, "login-unreadable", "warn", W.loginNotice.replace("python3.14", "python3.15"));
-    assert.equal(shown(rest()), false, "换了一段话就重新折起来");
-    // 撤掉再挂上同一段：折着
-    more().click();
+    assert.equal(shown(rest()), true, "文字变了还开着");
+    // 撤掉再挂上：收着
     incident(page, "login-unreadable", "clear");
     incident(page, "login-unreadable", "warn", W.loginNotice);
     assert.equal(shown(rest()), false);
@@ -454,14 +469,17 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样式：折叠时只藏 .banner-rest；路径行在横幅里有上下空；ZIP 说明独占一行", () => {
-  assert.match(style, /\.status-banner\.folded \.banner-rest \{ display: none; \}/);
+test("样式：横幅和提示里的「详情」不把那一行撑高；路径行在横幅里有上下空；ZIP 说明独占一行", () => {
+  assert.match(style, /\.banner-more \{ margin: -2px 0 -2px 8px; vertical-align: top; \}/);
   // 路径行上下各空 6px：状态行里的横幅左对齐，路径行不再靠 auto 居中（原来写 margin: 6px auto），改 margin: 6px 0 + text-align: left
   assert.match(style, /\.status-banner \.banner-path \{[^}]*margin: 6px 0; text-align: left/);
   assert.match(style, /\.update-zip-note \{[^}]*flex-basis: 100%/);
   // 「完全磁盘访问权限」那几步分了行：自检那一行和「没有读到登录」那条持续提示都照着换行显示
   assert.match(style, /\.sc-item \.sc-fix \{[^}]*white-space: pre-line/);
   assert.match(style, /\.incident > span \{ white-space: pre-line; \}/);
-  // 持续提示里的「显示全部步骤」用这一条的字色（橙底、红底上的蓝字对比不够）
-  assert.match(style, /\.incident \.banner-more \{ color: inherit; text-decoration: underline; \}/);
+  // 主行不加粗不上色，只靠灯；和按级别上色的两条权重一样，必须写在它们后面才盖得住
+  assert.ok(style.indexOf(".incident .cond-title, .status-banner .cond-title {") > style.indexOf(".cond-attn .cond-title {"));
+  assert.ok(style.indexOf(".cond-attn .cond-title {") > style.indexOf(".cond-fail .cond-title {"));
+  // × 对着第一行：详情展开后不跟着跑到中间
+  assert.match(style, /\.incident-close \{\s*position: absolute; right: 12px; top: 8px;/);
 });

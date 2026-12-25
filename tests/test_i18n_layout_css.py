@@ -210,6 +210,7 @@ FIT_RULES = [
     ('@media (min-width: 1200px) and (max-width: 1279.98px)', 'html[lang="en"] #alert-btn.no-terms .chip-state', {'display': 'none'}),
     ('', '.ln-value:empty', {'flex-basis': '0'}),
     ('', '.ln-name', {'max-width': 'calc(100% - var(--lamp) - 8px)'}),
+    ('', '.conditions.open .banner-rest .fix-command', {'margin-right': '0'}),
 ]   # 窄处版面规则完
 
 

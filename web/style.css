@@ -522,6 +522,8 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 .conditions.open .cond.cond-head { padding-right: 104px; }
 .conditions.open .incident-close { right: 11px; }
 .conditions.open .fix-command { margin-right: 120px; }
+/* 横幅「详情」里的路径和命令：右边的空位横幅自己已经让过了，不再让第二次 */
+.conditions.open .banner-rest .fix-command { margin-right: 0; }
 /* 只有一条、它带着收起的详情（「详情」「授权」）时：右边那个箭头不画，那一条里已经有自己的开关；
    有「另有 N 条」时照旧。条的右内边距也还给正文 */
 .conditions:not(.has-label):not(.open) .cond-toggle { display: none; }

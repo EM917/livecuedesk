@@ -43,6 +43,7 @@ import threading
 import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import wait as wait_for_jobs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -670,6 +671,9 @@ class _Ahead:
         except BaseException:
             _close_all_chrome()
             self._pool.shutdown(wait=True, cancel_futures=True)
+            # 3.10 到 3.12 的 Thread.join 被信号打断后，会把还在跑的线程当成已经结束，上一行就不等了：再按任务等一遍。
+            # 取消掉的不等，也只等 20 秒：没有线程去认领的，会一直等下去
+            wait_for_jobs([job for job in self._jobs.values() if not job.cancelled()], timeout=20)
             raise
         finally:
             _Stop.asked = before

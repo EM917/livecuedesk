@@ -23,6 +23,7 @@ _Relay 记下，再由本文件调真的 CaptionServer.broadcast 进缓存。这
 G9 运行时网按夹具跳过，场景不会被算进「漏写 L()」的清单。
 """
 import asyncio
+import atexit
 import copy
 import json
 import time
@@ -147,6 +148,27 @@ def room_url(streamer):
 
 # ---- 让生产方法跑起来 --------------------------------------------------------------------
 
+_LOOPS = []
+
+
+def _run(coro):
+    """跑完一个协程，交回结果。和 asyncio.run 一样收掉它留下的任务，只是事件循环大家共用一个：build() 一次要跑一千多个
+    协程，整套测试 build() 十几次。Windows 上每建一个事件循环都要拿本机回环连接拼一对 socket；一个测试文件里建到
+    一万五千个上下，新建的就卡在 accept 上不回来（多半是本机临时端口周转不过来，没在 Windows 上直接看到）。"""
+    if not _LOOPS:
+        _LOOPS.append(asyncio.new_event_loop())
+        atexit.register(_LOOPS[0].close)
+    loop = _LOOPS[0]
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        left = asyncio.all_tasks(loop)
+        for task in left:
+            task.cancel()
+        if left:
+            loop.run_until_complete(asyncio.gather(*left, return_exceptions=True))
+
+
 class _Relay:
     """生产方法眼里的 server：config 就是真 CaptionServer 的那一份，broadcast 只记下来。"""
 
@@ -163,7 +185,7 @@ def _feed(server, msgs):
     async def go():
         for msg in msgs:
             await server.broadcast(msg)
-    asyncio.run(go())
+    _run(go())
 
 
 def _produce(server, steps, **attrs):
@@ -174,7 +196,7 @@ def _produce(server, steps, **attrs):
     p.server, p.audit, p.telemetry, p.translator = relay, None, Telemetry(), None
     for key, value in attrs.items():
         setattr(p, key, value)
-    asyncio.run(steps(p))
+    _run(steps(p))
     _feed(server, relay.sent)
     return relay.sent
 
@@ -189,13 +211,13 @@ def _checks(fail, free_gb, asr=None):
         enabled=True, count=53, effective_count=53, load_warnings=[], source_path="banned_terms.txt")
     with mock.patch.object(selfcheck.shutil, "disk_usage",
                            return_value=SimpleNamespace(free=free_gb * 1024 ** 3)):
-        disk = asyncio.run(selfcheck.check_disk())
+        disk = _run(selfcheck.check_disk())
     return [selfcheck._check(names["ffmpeg"], ok, "ffmpeg 7.1"),
             selfcheck._check(names["denoise"], ok, "rnnoise"),
             asr or selfcheck._check(names["asr"], ok, "mlx-whisper large-v3-turbo"),
             selfcheck._check(names["translator"], ok, engine_label("hymt2")),
-            asyncio.run(selfcheck.check_watchlist(detector)),
-            asyncio.run(selfcheck.check_glossary(None)),
+            _run(selfcheck.check_watchlist(detector)),
+            _run(selfcheck.check_glossary(None)),
             selfcheck._browser_login_row({}),
             selfcheck._check(names["comments"], ok, "TikTokLive 7.0.2"),
             disk]
@@ -210,7 +232,7 @@ def _asr_missing_row():
             mock.patch.object(hwdetect, "detect", return_value={"apple_silicon": True}), \
             mock.patch.object(selfcheck, "_importable", return_value=True), \
             mock.patch.object(selfcheck, "_model_cached", return_value=False):
-        row = asyncio.run(selfcheck.check_asr(args))
+        row = _run(selfcheck.check_asr(args))
     assert row.get("action") == selfcheck.ACTION_DOWNLOAD_ASR, row
     return row
 

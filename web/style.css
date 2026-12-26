@@ -1566,20 +1566,21 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .flash-more { margin-top: 6px; }
 .flash-alerts { list-style: none; }
 /* 展开的「最近记录」限高、在里面滚：860 高以下露一行半左右（38px），再高随窗口放宽（比直播中那一格长高得慢一点，下面的
-   第一件商品不会被挤出去），最多四行左右（100px）。框底 16px
-   渐隐，位置按限高算（内容没超出时渐隐段里没有字）；下内边距同样 16px，滚到底时最后一行完整露出。直播中那一格和首页
-   闪购卡片是同一个元素，两处都限 */
+   第一件商品不会被挤出去），最多四行左右（100px）。框底
+   渐隐，位置按限高算（内容没超出时渐隐段里没有字）；下内边距和渐隐段一样高（--flash-alerts-fade，默认 16px），滚到底时
+   最后一行完整露出。直播中那一格和首页闪购卡片是同一个元素，两处都限 */
 #flash-alerts {
   --flash-alerts-h: clamp(38px, calc(45vh - 349px), 100px);
-  max-height: var(--flash-alerts-h); overflow-y: auto; padding-bottom: 16px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--flash-alerts-h) - 16px), transparent var(--flash-alerts-h));
-          mask-image: linear-gradient(to bottom, #000 calc(var(--flash-alerts-h) - 16px), transparent var(--flash-alerts-h));
+  --flash-alerts-fade: 16px;
+  max-height: var(--flash-alerts-h); overflow-y: auto; padding-bottom: var(--flash-alerts-fade);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--flash-alerts-h) - var(--flash-alerts-fade)), transparent var(--flash-alerts-h));
+          mask-image: linear-gradient(to bottom, #000 calc(var(--flash-alerts-h) - var(--flash-alerts-fade)), transparent var(--flash-alerts-h));
 }
 /* 矮窗口（1000×760 这一类）里直播中的闪购那一格要露得出一件完整商品：格里各行少留上下边（首页的卡片不收，和别的卡片一样） */
 @media (max-height: 859.98px) {
   #flash-cell #flash-panel .ln { padding: 1px 0; }
   #flash-cell #flash-panel { padding-top: 2px; }
-  #flash-cell #flash-alerts { margin-top: 0; }
+  #flash-cell #flash-alerts { margin-top: 0; min-height: var(--flash-alerts-h); --flash-alerts-fade: 6px; }   /* 渐隐收窄，折成两行的那一条少发虚；下内边距跟着变小，只有一行时框高照旧 */
   #flash-cell #flash-products > .flash-row:first-child { padding-top: 1px; }
 }
 .flash-alert {

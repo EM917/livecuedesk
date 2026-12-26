@@ -2223,21 +2223,31 @@ def test_design_flash_cell_order_icon_and_a_product_stay_visible(dom, name):
 @needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.flash_alerts_names())
 def test_design_flash_recent_activity_is_capped_and_fades_only_when_cut(dom, name):
-    """展开的「最近记录」任何窗口高度都限高（860 高以下 38px，往上随高度放宽、最多 100px），框底渐隐只碰得到超出的字，滚到底
-    最后一行完整露出；每个窗口大小第一件商品都完整可见、离那一格的下边至少 6px。"""
+    """展开的「最近记录」任何窗口高度都限高（860 高以下 38px，往上随高度放宽、最多 100px），框底渐隐（860 高以下 6px，往上
+    16px）只碰得到超出的字，滚到底最后一行完整露出；860 高以下框高固定就是限高；每个窗口大小第一件商品都完整可见、离那一格的
+    下边至少 6px。折成两行的那一条（wrap2）：第二行的行框最多有 3px 进渐隐（行框底下是字母出头和空白）。"""
     result = dom.scan(name)
     rest, end = _mark(result, "rest"), _mark(result, "end")
     h = result["viewport"]["height"]
     box, panel = rest["one"]["#flash-alerts"], rest["one"]["#flash-panel"]
     cap = min(100, max(38, 0.45 * h - 349))
+    fade = 6 if h < 860 else 16
+    if h < 860:
+        assert abs(box["height"] - cap) <= EDGE, "矮窗口框高该是 {}，现在 {}".format(cap, box["height"])
     assert _vis(box) and box["height"] <= cap + EDGE, "限高 {}，现在 {}".format(cap, box["height"])
-    assert "linear-gradient" in box["mask"], box["mask"]
+    stops = re.findall(r"\) ([\d.]+)px", box["mask"])     # 页面算出来的两个色标：渐隐从哪开始、到哪全透明
+    assert "linear-gradient" in box["mask"] and len(stops) == 2, box["mask"]
+    assert abs(float(stops[0]) - (cap - fade)) <= EDGE and abs(float(stops[1]) - cap) <= EDGE, "渐隐段该是 {}px 到 {}px：{}".format(cap - fade, cap, box["mask"])
     rows = rest["all"][".flash-alert"]
     cut = box["scrollHeight"] > box["clientHeight"]
     if not cut:                                   # 没超出：字都在渐隐段上面
-        assert rows[-1]["bottom"] <= box["top"] + cap - 16 + EDGE, "没超出却有字落在渐隐里 {} / {}".format(rows[-1], box)
+        assert rows[-1]["bottom"] <= box["top"] + cap - fade + EDGE, "没超出却有字落在渐隐里 {} / {}".format(rows[-1], box)
     last, after = end["all"][".flash-alert"][-1], end["one"]["#flash-alerts"]
-    assert last["bottom"] <= after["top"] + cap - 16 + EDGE, "滚到底最后一行没露全 {} / {}".format(last, after)
+    assert last["bottom"] <= after["top"] + cap - fade + EDGE, "滚到底最后一行没露全 {} / {}".format(last, after)
+    if name.startswith("alerts-wrap2"):
+        text = rest["all"][".flash-alert-text"][0]
+        assert abs(text["height"] - 32) <= EDGE, "这一条该正好折两行 {}".format(text)
+        assert text["bottom"] <= box["top"] + cap - fade + 3 + EDGE, "第二行落在渐隐里 {} / {}".format(text, box)
     first = rest["all"][".flash-row"][0]
     margin = panel["top"] + panel["clientHeight"] - first["bottom"]
     assert first["top"] >= panel["top"] - EDGE and margin >= 6, "第一件商品余量只有 {:.1f}px".format(margin)

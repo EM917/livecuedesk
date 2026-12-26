@@ -535,18 +535,23 @@ def design_cmt_names():
 # ---- 展开的「最近记录」限高和渐隐 ----------------------------------------------------------------
 ALERTS_SIZES = ((1000, 760), (1000, 800), (1200, 800), (1000, 860), (1280, 900), (1440, 1000), (1000, 1100))
 ALERTS_KINDS = ("one", "two", "six", "long")
+# 一条正好折成两行的记录，只扫矮窗口（直播中那一格最紧的几档）
+ALERTS_WRAP_SIZES = ((1000, 760), (1000, 800))
+ALERTS_WRAP_TEXT = {"zh": "❌ 示例商品丙：续开失败，弹窗一直没关", "en": "❌ Sample Item C: renewal failed, the dialog stayed open"}
 ALERTS_SEL = ["#flash-panel", "#flash-alerts", "#flash-products"]
-ALERTS_ALL = [".flash-alert", ".flash-row"]
+ALERTS_ALL = [".flash-alert", ".flash-alert-text", ".flash-row"]
 
 
-def _alert_rows(kind):
-    """一条 / 两条 / 六条没看过的问题，或者一条长到要折行的（虚构的商品名）。"""
+def _alert_rows(kind, lang):
+    """一条 / 两条 / 六条没看过的问题，一条长到要折好几行的，或者一条正好折两行的（虚构的商品名）。"""
     now = int(S.time.time() * 1000)
     texts = ["❌ Fictional Item {}: retry failed".format(i) for i in range(6)]
     if kind == "long":
         texts = ["❌ Fictional Item With A Very Long Name That Wraps (Fictional): the round could not be renewed after several tries, "
                  "the dialog stayed open and nothing else was changed (3 times in a row)"]
-    n = {"one": 1, "two": 2, "six": 6, "long": 1}[kind]
+    if kind == "wrap2":
+        texts = [ALERTS_WRAP_TEXT[lang]]
+    n = {"one": 1, "two": 2, "six": 6, "long": 1, "wrap2": 1}[kind]
     return [{"at_ms": now - (n - i) * 1000, "level": "error", "text": texts[i]} for i in range(n)]
 
 
@@ -555,16 +560,16 @@ def flash_alerts_scenarios(tmp):
     for lang in ("en", "zh"):
         base = _live(tmp, lang, "base")
         base["storage"] = {"flashPanelOpen": "1"}
-        for kind in ALERTS_KINDS:
+        for kind in ALERTS_KINDS + ("wrap2",):
             flash = S.flash_state_many(14)                     # 商品很多
             flash["app_version"] = "0.9.0"
             flash["approvals_pending"] = 2                     # 有待批准、有截止时间：上面几行最多的样子
             flash["cutoff_ms"] = int(S.time.time() * 1000) + 3 * 3600 * 1000
-            flash["alerts"] = _alert_rows(kind)
+            flash["alerts"] = _alert_rows(kind, lang)
             flash["attention"] = S.flash_sale.attention(flash)
             base["messages"][0]["config"]["flash_sale"] = flash
             base["messages"][0]["config"]["flash_start_enabled"] = True
-            for w, h in ALERTS_SIZES:
+            for w, h in ALERTS_WRAP_SIZES if kind == "wrap2" else ALERTS_SIZES:
                 name = "alerts-" + kind + _tag(w, h, lang)
                 sc = _sized(base, name, w, h)
                 sc["steps"] = [{"wait": 500}, {"mark": "rest", "sel": ALERTS_SEL, "all": ALERTS_ALL},
@@ -576,7 +581,8 @@ def flash_alerts_scenarios(tmp):
 
 
 def flash_alerts_names():
-    return ["alerts-" + kind + _tag(w, h, lang) for lang in ("en", "zh") for kind in ALERTS_KINDS for w, h in ALERTS_SIZES]
+    names = ["alerts-" + kind + _tag(w, h, lang) for lang in ("en", "zh") for kind in ALERTS_KINDS for w, h in ALERTS_SIZES]
+    return names + ["alerts-wrap2" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in ALERTS_WRAP_SIZES]
 
 
 # ---- 第二步收尾 15 条（设计 12-17 看终图提的 13 条加负责人挑的 2 条，甲 0）----------------------------------------------

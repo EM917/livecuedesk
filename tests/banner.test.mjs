@@ -17,7 +17,7 @@ import { runDesktop, leftoverChinese } from "./desktop-dom.mjs";
 
 // ZIP 安装怎么更新：README 不再放这一节，搬进了 docs/install.md 和 docs/install.zh-CN.md
 const installDoc = (name) => readFileSync(new URL("../docs/" + name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const style = readFileSync(new URL("../web/style.css", import.meta.url), "utf8");
+const style = readFileSync(new URL("../web/style.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 const ROOM = "https://www.tiktok.com/@luna_demo/live";
 const T = 1700000000;

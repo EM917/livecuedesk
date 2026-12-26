@@ -51,6 +51,8 @@ LiveCueDesk 是看 TikTok 外语直播用的桌面程序。贴上直播间地址
 
 从命令行启动、更新、ZIP 安装怎么升级，见[安装和更新](docs/install.zh-CN.md)。
 
+ZIP 安装怎么更新：[步骤](docs/install.zh-CN.md#zh-updating-zip)（[English](docs/install.md#updating-zip)）。
+
 ## 翻译引擎和字幕文本的去向
 
 语音识别一直在本机完成。字幕文本会不会离开这台电脑，取决于你选的翻译引擎：

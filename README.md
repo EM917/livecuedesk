@@ -51,6 +51,10 @@ The first launch takes a few minutes. It downloads software and models from PyPI
 
 To start from a terminal, update, or move a zip install to a new version, see [Install and update](docs/install.md).
 
+<a id="en-updating-zip"></a>Updating a zip install: [steps](docs/install.md#updating-zip).
+
+<a id="zh-updating-zip"></a>ZIP 安装怎么更新：[中文步骤](docs/install.zh-CN.md#zh-updating-zip)。
+
 ## Translation engines and where caption text goes
 
 Speech recognition always runs on your computer. Whether caption text leaves your computer depends on the translation engine you choose:

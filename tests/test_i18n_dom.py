@@ -277,8 +277,12 @@ def shot_written(out, err):
 
 def _chrome_argv(chrome, size, lang, profile):
     """两种跑法共用的参数。--use-mock-keychain：macOS 上新建的配置目录不去碰钥匙串，免得跑测试时
-    弹出系统对话框。"""
-    return [chrome, "--headless=new", "--disable-gpu", "--no-first-run",
+    弹出系统对话框。
+    --disable-features=MacAppCodeSignClone：macOS 上的 Chrome 每启动一次，就在系统临时目录的 com.google.Chrome.code_sign_clone
+    里放一份自己的副本，这里收进程组用的是 SIGKILL，没人删它，攒多了占盘（2026-12-25 在开发机上查到约 4.1 万份、约
+    8000 万个文件）。同一天实测：无头模式下用 SIGTERM 收也照样留下，所以让它别建。Chrome 只认最后一个
+    --disable-features，要关别的功能就并进这一个。"""
+    return [chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--disable-features=MacAppCodeSignClone",
             "--no-default-browser-check", "--disable-extensions",
             "--disable-background-networking", "--disable-sync", "--use-mock-keychain", "--mute-audio",
             "--user-data-dir={}".format(profile),

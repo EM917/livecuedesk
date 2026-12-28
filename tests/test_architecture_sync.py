@@ -43,7 +43,7 @@ def test_real_repository_sources_stay_in_sync():
     """回归测试：仓库里现在的四份 architecture.json 必须保持同步。
 
     这条测试就是防线本身——它在 CI 里跑，任何一次只改一份源文件的疏漏都会
-    在这里挂掉，而不是留到网页版和 README 图不一致时才被人肉眼发现。"""
+    在这里挂掉，而不是留到网页版和 mermaid 页里的图不一致时才被人肉眼发现。"""
     for lang in ("en", "zh"):
         in_sync, message = check_language(lang, ARCH_DIR)
         assert in_sync, message

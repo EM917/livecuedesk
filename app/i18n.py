@@ -19,6 +19,20 @@ f-string、普通模板 "…{}".format(bi)、切片、.strip()、re.sub、str(ex
   （老装机写 zh；新装的系统首选语言列表里有中文、首项却不是中文写 zh；其余新装写 system）；
   新装且界面是英文时，顺带把没设置过的翻译目标语言默认成 English（提交 T）。结束时把装机状态
   记成 existing：之后 exec 出来的进程（一键更新重启）不再算新装。
+
+为什么老装机和某些新装写 zh：升级的老用户不该因为系统是英文，界面和字幕一夜之间变英文；系统首选语言
+首项是英文、第二项是中文的新装也写 zh——这样的机器，用户多半是中文中控，按首项会落进英文界面加英文字幕
+（tests/test_i18n_core.py 有这台机器的例子）。「装成功过」看 INSTALL_STAMP：光有 .venv 不算，setup.sh 一开头
+就建它，第一次启动装到一半失败也会留下它，这两种都还没真正用过。设置里已经存着 "system" 的安装不受影响。
+
+不在这套机制里的几处：程序名（InfoPlist.strings）、.app 启动器和 Start.command 的出错对话框、直接双击
+web/index.html 的提示，它们读不到闸和设置。故意不设 LSHasLocalizedDisplayName，访达里仍显示文件名
+（tests/test_mac_bundle.py 钉着）。手机同看页跟手机自己的语言（accept_lang 读 Accept-Language），与桌面选的无关。
+
+回退：整体回到纯中文，只要把 I18N_ENABLED 改回 False，不用回退任何迁移，测试也不用改——每个用例默认从中文
+界面开始、发布闸用生产里的值（tests/conftest.py 的 _chinese_ui_on_any_machine），要测闸某一边语义的用例自己
+monkeypatch 它。设置里留着的 ui_lang 无影响（闸关着不读它）；已写成 "en" 的 target_lang 也留着，
+用户能在「字幕译成」下拉里改。
 """
 import json
 import os
@@ -108,7 +122,27 @@ def LN(n, zh, en_one, en_many):
 # 程序名，窗口标题、系统通知、启动期对话框、菜单栏兜底等处共用这一个。
 # 交给系统之前一律经 text() 渲染成普通 str（main.py、native_dialog、window_attention、
 # alert_notify、macbrand）
-APP_NAME = L("TikTok 直播同传", "TikTok Live Translator")
+APP_NAME = L("LiveCueDesk", "LiveCueDesk")
+
+
+def with_detail(main, *more):
+    """提示类文字的约定（web/detail.js、app/viewer.py main_line）：第一行是主行，换行以后每行一条详情。空的不占行。"""
+    return L("\n", "\n").join([main] + [m for m in more if m])
+
+
+_FIT = "\x00"        # fit 填进去的值两头的记号，出来之前都去掉
+
+
+def fit(template, *args, **kwargs):
+    """同 template.format(…)，填的是名字（引擎名、收件人这类，可能以汉字开头或结尾）时用。模板照「中文和英文之间
+    留一个空格」写；填进去的那一头是汉字、挨着的也是汉字时，中文那一臂把这个空格去掉：「{} 未配置密钥」→
+    「DeepL 未配置密钥」「OpenAI 兼容接口未配置密钥」。值自己里面的空格、英文那一臂都不动。只给界面上的字用。"""
+    def mark(value):
+        return Bi(_FIT + _zh(value) + _FIT, _en(value)) if isinstance(value, str) else value
+
+    out = template.format(*[mark(a) for a in args], **{k: mark(v) for k, v in kwargs.items()})
+    zh = re.sub(r"(?<={0}) {1}(?={0})|(?<={0}){1} (?={0})".format(CJK.pattern, _FIT), "", str(out))
+    return Bi(zh.replace(_FIT, ""), _en(out))
 
 
 def of(exc):
@@ -355,7 +389,7 @@ def set_choice(choice):
 
 def config_info():
     """并进 server.config 的语言字段（只在 enabled() 时并入，spec §3.5）。
-    ui_lang_system 是「跟随系统」此刻会解析成的语言（检测失败就是 zh），供设置行摘要用。"""
+    ui_lang_system 是「跟随系统」此刻会解析成的语言（检测失败就是 zh），供「记录与系统」里「界面语言」那一行的摘要用。"""
     return {"ui_lang": _state["lang"], "ui_lang_setting": _state["choice"],
             "ui_lang_system": _state["system"] or ZH, "ui_lang_available": enabled(),
             "ui_lang_locked": _state["override"] is not None}
@@ -466,10 +500,12 @@ def accept_lang(header):
 # 每种发往桌面界面的消息里，哪些字段是界面散文（会原样显示给中控的句子）。
 # 路径写法："a.b" 进字典，"a[]" 逐个列表元素，"*" 字典里的每个值。
 # 新加一种消息类型要登记在这里或 DATA_ONLY：没登记的类型，运行时网记一条违例。
-_CHECKS = ("checks[].name", "checks[].detail", "checks[].fix")
+_CHECKS = ("checks[].name", "checks[].detail", "checks[].fix",
+           "checks[].state", "checks[].note", "checks[].more", "checks[].more_label")
 _ENGINE = ("active_label", "note")
-_DISK = ("items[].label", "items[].note")        # hf / ollama 的 label 是模型名：ASCII，不会误报
-_VIEWER = ("note", "rotate_confirm", "error")
+# hf / ollama 的 label 是模型名：ASCII，不会误报。detail 是一行一句的列表，所以带 []（逐行查）
+_DISK = ("items[].label", "items[].note", "items[].count", "items[].detail[]")
+_VIEWER = ("note", "note_detail", "rotate_confirm", "error")
 UI_FIELDS = {
     "status": ("detail",),
     "notice": ("text",),
@@ -479,8 +515,8 @@ UI_FIELDS = {
     "health": ("text",),
     "caption": ("why",),
     "caption_update": ("why",),
-    "alert": ("why",),
-    "alert_update": ("why",),
+    "alert": ("why", "reason"),          # reason：电脑页面悬停里的说法；why 是审计和手机页用的
+    "alert_update": ("why", "reason"),
     "comment_source": ("detail",),
     "selfcheck": _CHECKS,
     "engine": _ENGINE,
@@ -489,7 +525,7 @@ UI_FIELDS = {
     # config 的各个键并进 server.config，hello 时整份重放。health 是 server.broadcast 存下的识别落后提示
     # （专家审查 F3），和 incidents 一样随 hello 重放
     "config": (("status.detail", "incidents.*.text", "health.text", "comment_detail",
-                "update_check.note")
+                "update_check.note", "update_check.detail")
                + tuple("selfcheck." + p for p in _CHECKS)
                + tuple("engine." + p for p in _ENGINE)
                + tuple("disk." + p for p in _DISK)
@@ -506,6 +542,11 @@ DATA_ONLY = frozenset({
     # 文案在前端按代码映射。config 里的 flash_sale 键同理，不登记成界面字段。flash_control_result
     # （开始、停止、继续的结果）只带动作、ok 和代码
     "flash_sale", "flash_control_result",
+    # 「记录与系统」里「每场回顾」（app/pipeline_recap.py）：只带数字、代码、时间和截短的商品名，没有界面散文；
+    # config 里的 recap_summary 键同理，不登记成界面字段
+    "recap",
+    # 每场回顾里的「商品清单」（app/pipeline_goods.py）：只带代码、数字和从字幕记录里抄的原话、译文，句子在 web/goods.js
+    "goods",
 })
 # check_outbound 记下的违例：(kind, type, path, text, test)。kind 是 "unregistered"（没登记的
 # 消息类型）或 "plain"（界面字段上的普通中文 str，即漏写了 L()）。tests/conftest.py 汇总。

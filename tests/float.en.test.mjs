@@ -3,7 +3,7 @@ globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时
 //
 // 两件事：
 //   1. 英文措辞：每一句都过三道筛——没有汉字、没有没填的占位符、没有第八条的两级禁用词（EN_LABELS / EN_CAUSAL，
-//      与 tests/i18n_rules.py 同一份正则）；术语照 docs/i18n-style.md（captions、comments、Floating Window）；
+//      与 tests/i18n_rules.py 同一份正则）；术语见 `tests/i18n_terms.tsv`（字幕、弹幕、浮窗；captions、comments、Floating Window）；
 //   2. 英文页上一个汉字都不剩：页面写到 DOM 里的字（文字节点和它写过的 title / aria-label 等）里，
 //      数据区（带 class i18n-data 的字幕和弹幕正文、标 translate="no" 的昵称）可以有中文，别处不行。
 //      先拿一个故意写了中文界面文字的节点证明这个扫描真的会报，再扫真页面。
@@ -53,17 +53,17 @@ test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "en");
 });
 
-test("占位、弹幕占位、角标：英文措辞照术语表，且过三道筛", () => {
+test("占位、弹幕占位、角标：英文措辞照 tests/i18n_terms.tsv，且过三道筛", () => {
   const s = F.floatInitialState();
-  assert.equal(english(F.floatPlaceholder(s)), "Waiting for the first caption…");
+  assert.equal(english(F.floatPlaceholder(s)), "Waiting for captions…");
   s.status = "connecting";
   assert.equal(english(F.floatPlaceholder(s)), "Connecting…");
   const view = (extra) => F.floatCommentView(Object.assign({ id: "c", user: "ana", text: "hola", translated: null, state: "" }, extra));
   assert.equal(english(view({ state: "pending" }).zh), "Translating…");
   const chips = [[{ translate_state: "failed" }, "Translation failed"],
-                 [{ translate_state: "failed", refused: true }, "Not translated (API refusal)"],
-                 [{ translate_state: "failed", not_translation: true }, "Not translated (the result didn’t look like a translation)"],
-                 [{ translate_state: "dropped" }, "Skipped (backlog)"]];
+                 [{ translate_state: "failed", refused: true }, "Refused by API"],
+                 [{ translate_state: "failed", not_translation: true }, "Invalid translation"],
+                 [{ translate_state: "dropped" }, "Translation skipped"]];
   for (const [update, chip] of chips) {
     const st = F.floatInitialState();
     F.floatReduce(st, { type: "caption", id: 1, original: "hola", translated: null, translate_state: "pending" });
@@ -74,9 +74,9 @@ test("占位、弹幕占位、角标：英文措辞照术语表，且过三道�
 
 test("结束卡片（专家审查 U3）：英文只写状态和去哪儿看，过三道筛；术语同中控页的状态胶囊", () => {
   const s = F.floatInitialState();
-  F.floatReduce(s, { type: "status", state: "ended", detail: "The previous session’s captions are below." });
+  F.floatReduce(s, { type: "status", state: "ended", detail: "No live status for 30 min." });
   const ended = F.floatEndView(s);
-  assert.equal(english(ended.title), "Stream ended");              // 同 web/app.js STATUS_TEXT.ended（docs/i18n-style.md §1.2）
+  assert.equal(english(ended.title), "Stream ended");              // 同 web/app.js STATUS_TEXT.ended（术语见 `tests/i18n_terms.tsv`：直播已结束）
   assert.equal(english(ended.note), "See the main window for details.");
   F.floatReduce(s, { type: "status", state: "error", detail: "" });
   assert.equal(english(F.floatEndView(s).title), "Monitoring stopped");
@@ -135,10 +135,10 @@ test("英文页写出来的每一处：除了数据区，一个汉字都不剩",
   page.push(caption(2, "no se oye"));
   page.push({ type: "caption_update", id: 2, translated: null, translate_state: "failed", refused: true });
   assert.deepEqual(leftovers(page.el("f-root")), []);
-  assert.equal(page.el("f-chip").textContent, "Not translated (API refusal)");
+  assert.equal(page.el("f-chip").textContent, "Refused by API");
   page.push({ type: "session_break", ts: T + 9999, streamer: "otra" });
   assert.deepEqual(leftovers(page.el("f-root")), []);
-  assert.equal(page.el("f-empty").textContent, "Waiting for the first caption…");
+  assert.equal(page.el("f-empty").textContent, "Waiting for captions…");
 });
 
 test("弹幕上的标记是英文：类别胶囊、琥珀理由", () => {
@@ -149,14 +149,14 @@ test("弹幕上的标记是英文：类别胶囊、琥珀理由", () => {
   const [red, amber] = page.comments();
   assert.equal(english(red.querySelector(".guard-pill").textContent), "Possible call to report or not buy");
   assert.equal(english(red.querySelector(".guard-note").textContent), "Model: agrees with rules");
-  assert.equal(english(amber.querySelector(".guard-note").textContent), "Short, with no question mark");
+  assert.equal(english(amber.querySelector(".guard-note").textContent), "Short, no question mark");
 });
 
 test("float.html 的静态文字都挂着英文（G5 在 Python 里按同一套规则查整页，这里钉住 id 和 data-en 都在）", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../web/float.html", import.meta.url), "utf8");
-  assert.match(html, /<title data-en="Floating Window · TikTok Live Translator">浮窗 · TikTok 直播同传<\/title>/);
-  assert.match(html, /id="f-empty"[^>]*data-en="Waiting for the first caption…"/);
+  assert.match(html, /<title data-en="Floating Window · LiveCueDesk">浮窗 · LiveCueDesk<\/title>/);
+  assert.match(html, /id="f-empty"[^>]*data-en="Waiting for captions…"/);
   assert.match(html, /aria-label="弹幕" data-en-aria-label="Comments"/);
   assert.match(html, /<button id="f-end-back"[^>]*data-en="Show Main Window">回到主窗口<\/button>/);
 });

@@ -1,4 +1,4 @@
-# tiktok-live-translator 一键安装（Windows PowerShell）
+# livecuedesk 一键安装（Windows PowerShell）
 # 用法: 右键“使用 PowerShell 运行”，或在终端执行  powershell -ExecutionPolicy Bypass -File setup.ps1
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
@@ -62,5 +62,5 @@ Write-Host "安装完成！使用方法："
 Write-Host "  界面演示:      .\.venv\Scripts\python.exe main.py --demo"
 Write-Host "  翻译直播间:    .\.venv\Scripts\python.exe main.py https://www.tiktok.com/@主播/live"
 Write-Host "  （有 NVIDIA 显卡会自动启用 CUDA 加速）"
-Write-Host "详细说明见 README.md"
+Write-Host "详细说明见 README.zh-CN.md"
 Write-Host "============================================================"

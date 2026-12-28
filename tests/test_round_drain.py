@@ -4,7 +4,7 @@
 重连循环这时才发 connecting——这段时间界面一直显示「直播中」。补核实测：8 段、每段识别 1 秒，
 EOF 到开始重连 8.1 秒。现在：
 
-  * reader 自然结束（不是被取消）就发 status('connecting', 「直播流中断，正在重连…」)，识别排空期间
+  * reader 自然结束（不是被取消）就发 status('connecting', 「直播流：已中断，重新连接中」)，识别排空期间
     出来的字幕照常上屏；
   * 翻译排空交给后台任务（登记在这一场的 sess["translation_drains"]），不再推迟下一轮解析；这一场
     自然结束时等它跑完，停止时取消它，计数和译文都落在这一场；
@@ -37,8 +37,8 @@ from tests.helpers import poll_until, run
 ROOM = "https://www.tiktok.com/@ficticia_drain/live"
 SEG_FRAMES = 10                  # 一段 = 10 帧 = 1 秒音频
 N_SEGMENTS = 8
-RECONNECTING = "直播流中断，正在重连…"
-RECONNECTING_EN = "The stream was interrupted. Reconnecting…"
+RECONNECTING = "直播流：已中断，重新连接中"
+RECONNECTING_EN = "Live stream: Interrupted. Reconnecting…"
 
 
 @pytest.fixture(autouse=True)
@@ -211,6 +211,8 @@ def test_connecting_shows_within_half_a_second_of_eof_while_the_backlog_is_recog
     assert at - eof["t"] < 0.5
     assert recognized_then == 0                     # 第一段还卡在识别里，就已经改口了
     assert str(detail) == RECONNECTING
+    assert [m.get("tone") for _, m in p.server.timed
+            if m.get("type") == "status" and str(m.get("detail", "")) == RECONNECTING] == ["attn"]
     assert i18n.render(detail, i18n.EN) == RECONNECTING_EN
     assert not rules.ZH_LABELS.search(RECONNECTING) and not rules.ZH_CAUSAL.search(RECONNECTING)
     assert not rules.EN_LABELS.search(RECONNECTING_EN)

@@ -87,8 +87,8 @@ valid for about two weeks, so one capture covers a whole stream. See also
   stops after two connection attempts in a row with no audio; one that stops
   serving data after playing for 30 s or more ends the session instead of
   reconnecting.
-- As soon as the stream drops, the status line says "The stream was
-  interrupted. Reconnecting…" instead of showing Live until the queued audio
+- As soon as the stream drops, the status line says "Live stream:
+  Interrupted. Reconnecting…" instead of showing Live until the queued audio
   has been transcribed. Audio that had already arrived is still transcribed
   and its captions keep appearing; translations still in progress get up to
   5 s more in the background and no longer hold up the reconnect. Measured
@@ -106,7 +106,7 @@ valid for about two weeks, so one capture covers a whole stream. See also
 - Every step of stopping a stalled stream has a time limit, and a stall in
   any step is recorded. On macOS and Linux a second stop signal follows 0.5 s
   after the first: measured stops of a stalled ffmpeg take under 1 s instead
-  of 5 s, and the audio ffmpeg still had is kept. "No stream audio for N min"
+  of 5 s, and the audio ffmpeg still had is kept. "Stream audio: Nothing received for N min"
   appears after 2 minutes without stream audio, and a notice plus a badge
   under the large caption appear when less than 70% of the last 5 minutes
   arrived. Audio that arrives late, when a stalled connection is closed, is
@@ -139,7 +139,7 @@ valid for about two weeks, so one capture covers a whole stream. See also
   stream is not live, or where yt-dlp reports that it needs a sign-in,
   starts the count over, and a connection error is not counted. It installs
   only a version released at least 7 days earlier, and never while
-  monitoring or during Update Now. The next Start uses it, with no restart.
+  monitoring or during an update. The next Start uses it, with no restart.
 - TikTokLive, which fetches viewer comments, is installed and updated along
   several paths. If it is missing, the app installs it at startup, or when
   a stream needs comments, trying at most once an hour. At startup the app
@@ -148,9 +148,9 @@ valid for about two weeks, so one capture covers a whole stream. See also
   waits for monitoring to stop. When TikTok refuses the comment connection,
   the app also looks for a newer TikTokLive, this time under the yt-dlp
   rules (a 7.x version at least 7 days old, not while monitoring or during
-  Update Now). Refusals come while monitoring, so in practice this check
-  installs nothing, and the Comments panel says the component isn't updated
-  during monitoring. Update Now also installs a newer TikTokLive when the
+  an update). Refusals come while monitoring, so in practice this check
+  installs nothing, and Details in the Comments panel says the component isn't updated
+  during monitoring. An update also installs a newer TikTokLive when the
   new release requires one.
 - While monitoring, the computer is kept from going to sleep on its own, and a
   gap where the app did not run at all is recorded and shown on screen. The
@@ -160,8 +160,9 @@ valid for about two weeks, so one capture covers a whole stream. See also
 
 ## Keeping up
 
-- When recognition falls behind, audio waits in a queue: a notice appears once
-  it is 10 s behind, detection is marked degraded at 30 s, and only audio more
+- When recognition falls behind, audio waits in a queue: once it is
+  10 s behind, a notice says "Speech Recognition: N sec behind · Alerts delayed";
+  at 30 s the second half becomes "Audio may be dropped". Only audio more
   than 60 s behind is dropped, with the count shown on screen and written to
   the audit log.
 - Audio is cut into segments of up to 9 s, and a segment in which no frame
@@ -190,6 +191,57 @@ valid for about two weeks, so one capture covers a whole stream. See also
 - Translation never slows recognition. Its queue holds four lines and drops
   the oldest when full; a line whose translation was skipped keeps its
   original text.
+
+## What happens if the app crashes
+
+If the app is opened from the terminal (the desktop shortcut that runs `Start.command`) and it crashes, a small
+supervisor in that terminal window starts it again after a few seconds. This is on by default; to switch it off,
+create an empty file named `.no-supervise` in the app folder, or start the app with `TLT_SUPERVISE=0`.
+
+- It only restarts after a crash: the app exiting with its own crash code (70), or being killed by a crash signal
+  (SIGILL, SIGTRAP, SIGABRT, SIGFPE, SIGBUS, SIGSEGV). It does not restart when you quit, close the window, press
+  Ctrl-C, close the terminal, force-quit, or when the app fails to start; if in doubt it does not restart. The
+  `.app` icon is not supervised, nor are `--demo`, `--doctor`, `--help`, or a start with a live-room address.
+- It gives up after 3 restarts within 10 minutes, or when the app dies twice within 15 seconds of starting, and
+  shows a window (and writes `logs/supervisor-*.log`, the newest 10 kept).
+- If the app was monitoring a room when it crashed, it resumes monitoring the same room, but only when this is the
+  first crash within 10 minutes, the session had been running at least 1 minute, and its last heartbeat (every
+  30 seconds or so) is at most 120 seconds old. A banner you can close (×) says that at least about that many
+  seconds of captions (and banned-term alerts, when they were on) are missing. After a second crash within 10
+  minutes the app only opens and says so; you start monitoring yourself.
+- The crashed session and the new one are two separate audit files and two caption records; the old audit gets a
+  `session_end` with `unclean_exit`, and the new `session_start` has `resumed_after` set to `crash`,
+  `resumed_from` and `crash_last_beat_at`. In Session Recap the two count as one session, and the gap counts as
+  time not heard. The banner and the recap say how long, never why.
+- After a restart, phone sharing stays off, Flash Sale is not started, and no Flash Sale command is sent.
+- Not covered: a frozen window that has not crashed, and the system killing the app (indistinguishable from you
+  force-quitting it). Whether resuming works in a real live stream has not been verified yet.
+- A native crash leaves its stack in `logs/crash-*.txt` (the newest 10 non-empty files are kept).
+
+## Daily service check
+
+While the app is open and idle, it quietly asks TikTok's live-room service two basic questions about once a day: does
+the service answer, and does its reply still have the same top-level keys as the first reply that passed. It uses this
+computer's own network, sends no login and no cookie, opens no browser and looks up no real room (the user name is a
+random one each time). The first check comes 90 seconds to about 6 minutes after the app starts. It never runs while
+you are monitoring, reconnecting or updating, or within a minute after a stream URL lookup.
+
+- Request count: at most 2 requests per check (one per service), and at most 3 checks that send requests per local
+  day, so at most 6 requests a day; normally 2. After a pass, the next check is about 20 hours later. After a failure
+  it retries once after 30 minutes. A 403 or 429 reply stops the checks for 24 hours. If only one of the two TikTok hosts
+  cannot be reached, nothing is sent and it counts as a failure; if neither can be reached (no network), it just tries
+  again in 10 minutes and says nothing.
+- Only after two failed checks in a row, and only while idle, a notice appears with a close button (×): it names the
+  time of the latest check and what was seen (for example `HTTP 502`, or the reply was missing a key). It goes away when
+  a later check passes, or when a stream URL is found on this computer. Closing it keeps it away for the rest of that
+  day. It is never sent to the phone.
+- Results stay on this computer: the `api_probe` entry in `settings.json` and `logs/api-probe.jsonl` (one line per check;
+  no reply content, no user name; lines older than 90 days are removed at start).
+- To switch it off: set `api_probe_enabled` to false in `settings.json`, or start the app with `TLT_API_PROBE=0`. It
+  does not run in `--demo` mode.
+- What it cannot find: a room for which TikTok gives no stream URL; a change in the structure of the stream list; the
+  deeper fields the app really relies on (it only looks at the top-level keys of each reply, so a pass does not mean
+  those are unchanged); fields on the live page; the comments connection; a broken yt-dlp.
 
 ## Switches that stay off by default
 

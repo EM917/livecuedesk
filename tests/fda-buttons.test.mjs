@@ -4,13 +4,13 @@
 // 2026-10-29 新 Mac 上，用户照着黄条的文字做不下来，是我们替他打开了「完全磁盘访问权限」那一页、在访达里选中了
 // 解释器，他拖进去才成功。这里在假 DOM 里把桌面页跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍：
 //   * 「没有读到 TikTok 登录」那条带 fda（{settings|python|terminal: 那一行}）时，按钮接在 fda 给的那一行后面：
-//     第 1 步配「打开完全磁盘访问设置」，第 2 步配「在访达里选中 Python」，从终端启动时「终端」那一句配「在访达里
-//     选中终端」；只按 fda 给的字整行比对，不从文字里猜；折着时在折起来的那几行里，展开才看得见；
+//     第 1 步配「打开系统设置」，第 2 步配「在访达中显示」，从终端启动时「终端」那一句配「在访达中
+//     显示终端」；只按 fda 给的字整行比对，不从文字里猜；折着时在折起来的那几行里，展开才看得见；
 //   * 不带 fda（不是 macOS，或者不是系统拒绝读取的那种）就一颗都没有；fda 里没有 terminal 就没有终端那一颗；
 //     表外的键不画；比不上的那一颗接在最后，不丢；
 //   * 点了只发 {type}，不带任何路径或参数；断线时发不出去也不报错；
 //   * 刷新页面（hello 回放 config.incidents）照样画出来；
-//   * 自检「浏览器登录态」那一行带 fda 时一样，「我加好了，再查一次」还在那几步下面。
+//   * 自检「浏览器登录」那一行带 fda 时一样，「重新检查」还在那几步下面。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,42 +20,44 @@ import { runDesktop, leftoverChinese } from "./desktop-dom.mjs";
 const style = readFileSync(new URL("../web/style.css", import.meta.url), "utf8");
 const ID = "login-unreadable";
 
-// 样例照 app/browser_login.py fda_steps(buttons=True) 的样子抄（虚构路径）
+// 样例照 app/browser_login.py no_login_notice + fda_steps(buttons=True) 的样子抄（虚构路径）
 const TEXT = {
   zh: {
-    head: "解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：系统拒绝读取。照下面三步给 Python 打开「完全磁盘访问权限」：",
-    settings: "1. 点「打开完全磁盘访问设置」，会打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-    python: "2. 点「在访达里选中 Python」，把访达里选中的文件拖进那一页的列表，再把它的开关打开。要加的文件：",
+    head: "无法读取 Safari 登录信息",
+    settings: "1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。",
+    python: "2. 点「在访达中显示」，将选中的 Python 文件拖入列表，并打开开关。",
     path: "「/opt/demo/bin/python3.13」",
-    named: "列表里显示的名字是 python3.13，不是本程序的名字。",
-    terminal: "本程序是从终端启动的：点「在访达里选中终端」，把「终端」也拖进那个列表，再打开它的开关。",
-    quit: "3. 按 ⌘Q 完全退出本程序，再打开它。",
-    tail: "有的直播间 TikTok 只把流地址给已登录的观众。读到登录后这条提示自动消失。",
-    labels: { settings: "打开完全磁盘访问设置", python: "在访达里选中 Python", terminal: "在访达里选中终端" },
-    more: "显示全部步骤", again: "我加好了，再查一次",
-    observed: "系统不允许本程序读取浏览器数据。照下面三步给 Python 打开「完全磁盘访问权限」：",
-    rowName: "浏览器登录态", rowDetail: "Safari：系统拒绝读取",
+    named: "在列表中显示为 python3.13。",
+    terminal: "同时点「在访达中显示终端」，将选中的「终端」拖入列表，并打开开关。",
+    quit: "3. 按 ⌘Q 退出 LiveCueDesk，然后重新打开。",
+    scope: "此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。",
+    tail: "开关已打开但仍无法读取时，在列表中选中该项，点「−」移除，再重复第 2 步。",
+    labels: { settings: "打开系统设置", python: "在访达中显示", terminal: "在访达中显示终端" },
+    more: "授权", again: "重新检查",
+    observed: "需要登录的直播间可能无法连接，其他直播间不受影响。",
+    rowName: "浏览器登录", rowDetail: "读不到 Safari，系统没给权限。只有要登录才能看的直播间用得到。",
   },
   en: {
-    head: "When looking up the stream URL, the app first reads the TikTok sign-in from Safari only. Safari: macOS didn’t allow access. Follow these three steps to turn on Full Disk Access for Python:",
-    settings: "1. Click Open Full Disk Access Settings. It opens System Settings > Privacy & Security > Full Disk Access.",
-    python: "2. Click Show Python in Finder, drag the selected file into the list on that page, and turn on its switch. File to add:",
+    head: "Can’t read Safari sign-in",
+    settings: "1. Open System Settings > Privacy & Security > Full Disk Access.",
+    python: "2. Click Show Python in Finder, drag the selected file into the list, and turn on its switch.",
     path: "“/opt/demo/bin/python3.13”",
-    named: "The list shows python3.13, not the app’s name.",
-    terminal: "The app was started from a terminal. Click Show Terminal in Finder, drag Terminal into the same list, and turn on its switch.",
-    quit: "3. Press ⌘Q to quit the app completely, then open it again.",
-    tail: "For some live streams, TikTok provides the stream URL only to signed-in viewers. This notice disappears once a sign-in is found.",
-    labels: { settings: "Open Full Disk Access Settings", python: "Show Python in Finder", terminal: "Show Terminal in Finder" },
-    more: "Show All Steps", again: "Check Again",
-    observed: "macOS didn’t allow the app to read browser data. Follow these three steps to turn on Full Disk Access for Python:",
-    rowName: "Browser Login", rowDetail: "Safari: macOS didn’t allow access",
+    named: "In the list it’s called python3.13.",
+    terminal: "Also click Show Terminal in Finder, drag the selected Terminal app into the list, and turn on its switch.",
+    quit: "3. Press ⌘Q to quit LiveCueDesk, then open it again.",
+    scope: "This access applies to Python, so other scripts it runs can also read protected data. Turn it off when no longer needed.",
+    tail: "If the switch is on and access still fails, select the item in the list, click −, and repeat step 2.",
+    labels: { settings: "Open System Settings", python: "Show Python in Finder", terminal: "Show Terminal in Finder" },
+    more: "Allow", again: "Check Again",
+    observed: "Streams that need a sign-in may not connect. Other streams work as usual.",
+    rowName: "Browser Login", rowDetail: "Can’t read Safari. macOS hasn’t given the app access. Only streams that need a sign-in use this.",
   },
 };
 
 const TYPES = { settings: "open_fda_settings", python: "reveal_python", terminal: "reveal_terminal" };
 
 function notice(W, terminal) {
-  return [W.head, W.settings, W.python, W.path, W.named].concat(terminal ? [W.terminal] : [])
+  return [W.head, W.scope, W.settings, W.python, W.path, W.named].concat(terminal ? [W.terminal] : [])
     .concat([W.quit, W.tail]).join("\n");
 }
 function anchors(W, terminal) {
@@ -73,7 +75,8 @@ function hello(page, extra) {
                                                    extra || {}) });
 }
 const incident = (page, more) => page.push(Object.assign({ type: "incident", id: ID, level: "warn", ts: 1 }, more));
-const span = (page) => page.el("incident-bar").children[0].lastChild;
+// 这一条现在带 ×（2026-11-11，排在文字后面）：文字那一截是 × 前面的那个元素
+const span = (page) => page.el("incident-bar").children[0].children.filter((c) => !c.cls.includes("incident-close")).pop();
 
 // 按钮前面那一段字（同一个父节点里、紧挨着它前面的文字节点，去掉开头的换行）
 function lineBefore(btn) {
@@ -88,14 +91,15 @@ for (const lang of ["zh", "en"]) {
 
   for (const terminal of [false, true]) {
     test(lang + "：持续提示带 fda 时，按钮接在第 1 步、第 2 步" + (terminal ? "、「终端」那一句" : "") +
-         "后面，折在「显示全部步骤」里；点了只发类型", () => {
+         "后面，折在「授权」里；点了只发类型", () => {
       const page = runDesktop(lang);
       hello(page);
       incident(page, { text: notice(W, terminal), recheck: true, fda: anchors(W, terminal) });
       const s = span(page);
       const rest = s.querySelector(".incident-rest");
-      assert.ok(rest, "超过 3 行：折起来");
+      assert.ok(rest, "换行以后收着");
       assert.equal(rest.classList.contains("hidden"), true, "其余几行折着");
+      assert.equal(s.querySelector(".banner-more").textContent, W.more);
       const buttons = fdaButtons(s);
       const keys = terminal ? ["settings", "python", "terminal"] : ["settings", "python"];
       assert.deepEqual(buttons.map(label), keys.map((k) => W.labels[k]));
@@ -107,9 +111,12 @@ for (const lang of ["zh", "en"]) {
       });
       // 字没变：去掉按钮，折起来的那几行和原来一字不差（.incident > span 是 pre-line）
       const textOnly = rest.childNodes.filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("");
-      assert.equal(textOnly, "\n" + notice(W, terminal).split("\n").slice(1).join("\n"));
-      // 「我加好了，再查一次」还在第一行
-      assert.equal(s.querySelector(".incident-recheck").textContent, W.again);
+      assert.equal(textOnly, notice(W, terminal).split("\n").slice(1).join("\n"));
+      // 「重新检查」在那几步最后
+      assert.equal(rest.lastChild.textContent, W.again);
+      // 按钮上只写「在访达中显示」，读屏多念一个 Python；别的两颗读字本身
+      assert.deepEqual(buttons.map((b) => b.getAttribute("aria-label")),
+                       keys.map((k) => (k === "python" ? (lang === "zh" ? "在访达中显示 Python" : "Show Python in Finder") : null)));
       buttons.forEach((btn) => btn.click());
       assert.deepEqual(fdaSent(page), keys.map((k) => ({ type: TYPES[k] })), "只发类型，不带路径或别的字段");
       if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
@@ -122,7 +129,7 @@ for (const lang of ["zh", "en"]) {
     incident(page, { text: notice(W, true), recheck: true });
     assert.deepEqual(fdaButtons(span(page)), []);
     assert.equal(span(page).querySelector(".incident-rest").textContent,
-                 "\n" + notice(W, true).split("\n").slice(1).join("\n"), "没有 fda 时和以前一样");
+                 notice(W, true).split("\n").slice(1).join("\n") + W.again, "没有 fda 时就是那几行字，最后是「重新检查」");
     incident(page, { text: notice(W, false), recheck: true, fda: { shell: W.settings, python: W.python } });
     assert.deepEqual(fdaButtons(span(page)).map(label), [W.labels.python], "表里没有的键不画");
     incident(page, { text: notice(W, false), recheck: true, fda: "not an object" });
@@ -137,7 +144,7 @@ for (const lang of ["zh", "en"]) {
     const buttons = fdaButtons(span(page));
     assert.deepEqual(buttons.map(label), [W.labels.settings, W.labels.python]);
     const rest = span(page).querySelector(".incident-rest");
-    assert.equal(rest.lastChild, buttons[1], "比不上的接在最后");
+    assert.deepEqual(rest.children.slice(-2).map(label), [W.labels.python, W.again], "比不上的接在那几步后面、「重新检查」前面");
   });
 
   test(lang + "：刷新页面（hello 回放 config.incidents）照样画出这几颗按钮；撤掉以后没了", () => {
@@ -161,10 +168,10 @@ for (const lang of ["zh", "en"]) {
     assert.deepEqual(fdaSent(page), [{ type: "open_fda_settings" }]);
   });
 
-  test(lang + "：自检「浏览器登录态」那一行带 fda 时，按钮接在对应那一行后面，「我加好了，再查一次」还在下面", () => {
+  test(lang + "：自检「浏览器登录」那一行带 fda 时，按钮接在对应那一行后面，「重新检查」还在下面", () => {
     const page = runDesktop(lang);
     hello(page, { status: { state: "idle", detail: "" } });
-    const fix = [W.observed, W.settings, W.python, W.path, W.named, W.terminal, W.quit].join("\n");
+    const fix = [W.observed, W.scope, W.settings, W.python, W.path, W.named, W.terminal, W.quit].join("\n");
     page.push({ type: "selfcheck", summary: { warn: 1, fail: 0 },
                 checks: [{ name: W.rowName, level: "warn", detail: W.rowDetail, fix, recheck: true,
                            fda: anchors(W, true) }] });
@@ -177,7 +184,7 @@ for (const lang of ["zh", "en"]) {
       assert.equal(lineBefore(btn), W[["settings", "python", "terminal"][i]]);
     });
     const again = fixEl.querySelector(".sc-recheck");
-    assert.ok(again, "「我加好了，再查一次」还在");
+    assert.ok(again, "「重新检查」还在");
     assert.ok(fixEl.childNodes.indexOf(again) > fixEl.childNodes.indexOf(buttons[2]), "在那几步下面");
     buttons[1].click();
     assert.deepEqual(fdaSent(page), [{ type: "reveal_python" }]);
@@ -200,7 +207,7 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样式：持续提示里的按钮用这一条的字色加下划线，同「我加好了，再查一次」；自检那一行里的按钮行内接在字后面", () => {
+test("样式：持续提示里的按钮用这一条的字色加下划线，同「重新检查」；自检那一行里的按钮行内接在字后面", () => {
   assert.match(style, /\.incident \.incident-fda \{[^}]*color: inherit;[^}]*text-decoration: underline;/);
-  assert.match(style, /\.sc-item \.sc-fix \.sc-fda \{[^}]*margin-left:/);
+  assert.match(style, /\.ln \.sc-fix \.sc-fda \{[^}]*margin-left:/);
 });

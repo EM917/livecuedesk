@@ -10,7 +10,7 @@ from tools._benchdata import term_present
 
 def test_spacing_does_not_count_as_a_miss():
     assert term_present("MCT 油", "它还含有有机 Omega 3 油和MCT油")
-    assert term_present("D3 K2 维生素滴剂", "赠送D3 K2维生素滴剂")
+    assert term_present("20W 快充充电器", "赠送20W快充充电器")
 
 
 def test_a_parenthetical_gloss_is_optional():
@@ -26,11 +26,11 @@ def test_slash_alternatives_any_one_counts():
 
 def test_a_genuine_miss_is_still_a_miss():
     """放宽不能放到把错译也算对——那样基准就废了。"""
-    assert not term_present("排毒粉", "单独支付了清洁费用")
+    assert not term_present("示例保温杯", "单独支付了小热费用")
     assert not term_present("特价", "按原价出售")
-    assert not term_present("蘑菇咖啡", "杏仁奶口味")
+    assert not term_present("草莓咖啡", "杏仁奶口味")
 
 
 def test_empty_inputs_are_safe():
-    assert not term_present("排毒粉", "")
+    assert not term_present("示例保温杯", "")
     assert not term_present("", "任何内容")

@@ -15,7 +15,7 @@ I4：requirements.txt 只写下限，新装机拿到的是 PyPI 当天最新、�
   带 -c 装不上时不带 -c 再装一次（没联网时已有安装照样能启动，和加锁以前一样），整份那一次不这样；
 - 自检和一键更新给的手动命令带 -c。
 
-D14：main.py 在 3.9 上不再往下跑，弹出「需要升级」和照做的步骤（app/bootstrap.refuse_old_python）；
+D14：main.py 在 3.9 上不再往下跑，弹出「太旧」和照做的步骤（app/bootstrap.refuse_old_python）；
 .venv 是 3.9 建的时，换了新 Python 启动会重建它，不会再换进 3.9 里退出。main.py 在 3.9 上要能
 走到版本检查：它和检查之前 import 的模块都不能用 3.10 才有的语法。
 
@@ -231,7 +231,7 @@ def _old_pip_decode(data, local_encoding):
 
 def _pip_files():
     """仓库里交给 pip -r / -c 的文件：从安装脚本、CI、程序代码和文档里的命令找出来，以后新加的一份自动算进来。"""
-    sources = [REPO / "setup.sh", REPO / "setup.ps1", REPO / "Start.bat", REPO / "main.py", REPO / "README.md",
+    sources = [REPO / "setup.sh", REPO / "setup.ps1", REPO / "Start.bat", REPO / "main.py", REPO / "README.md", REPO / "README.zh-CN.md",
                *sorted((REPO / ".github" / "workflows").glob("*.yml")),
                *sorted((REPO / "app").glob("*.py")), *sorted((REPO / "docs").glob("*.md"))]
     names = set()
@@ -413,7 +413,7 @@ def test_a_changed_lock_reinstalls_once_in_place_without_rebuilding(tmp_path):
     (root / "constraints.txt").write_text('numpy==2.5.2; python_version >= "3.12"\n', encoding="utf-8")
     plan = bootstrap.plan_install(True, root, "3.13", "3.13")
     assert plan is not None and plan["delay"] == bootstrap.REQUIREMENTS_DIALOG_DELAY_SEC
-    assert plan["text"].startswith("组件清单和上次安装时不一样了")
+    assert plan["text"].startswith("正在更新组件\n\n")
     assert not bootstrap.venv_needs_rebuild(True, "3.13", "3.13", python=None)
     bootstrap.write_requirements_stamp(root, bootstrap.requirements_file_digest(root))
     assert bootstrap.plan_install(True, root, "3.13", "3.13") is None
@@ -576,7 +576,7 @@ def test_selfcheck_manual_commands_carry_the_constraints(monkeypatch):
     monkeypatch.setattr(sys, "executable", "/opt/py/bin/python3")
     for os_name, prefix in (("posix", '"/opt/py/bin/python3"'), ("nt", '& "/opt/py/bin/python3"')):
         monkeypatch.setattr(selfcheck.os, "name", os_name)
-        cmd = str(selfcheck._pip_command("mlx-whisper", upgrade=False))
+        cmd = str(selfcheck._pip_line("mlx-whisper", upgrade=False))
         assert prefix + ' -m pip install "mlx-whisper" -c "{}"'.format(REPO / "constraints.txt") in cmd
 
 
@@ -584,7 +584,7 @@ def test_selfcheck_manual_command_without_a_constraints_file(monkeypatch, tmp_pa
     from app import selfcheck
     monkeypatch.setattr(selfcheck, "ROOT", tmp_path)
     monkeypatch.setattr(selfcheck.os, "name", "posix")
-    assert " -c " not in str(selfcheck._pip_command("mlx-whisper", upgrade=False))
+    assert " -c " not in str(selfcheck._pip_line("mlx-whisper", upgrade=False))
 
 
 # ---- D14：最低 Python 3.10 --------------------------------------------------------------------
@@ -642,7 +642,7 @@ def _modules_before_the_version_check():
 
 
 def test_the_files_that_run_before_the_version_check_still_parse_as_python_39():
-    """3.9 上要能走到版本检查、弹出「需要升级」：main.py 和检查之前 import 的模块（含
+    """3.9 上要能走到版本检查、弹出「太旧」：main.py 和检查之前 import 的模块（含
     refuse_old_python 所在的 bootstrap）都不能用 3.10 才有的语法（match 这类；ast 的 feature_version
     是尽力而为，括号里的多个 with 它查不出），也不能在签名或注解里写 X | Y（3.9 上定义函数时就报错，
     feature_version 也不管它，所以另外查）。CI 不再有 3.9 的跑器，这里是唯一看门的。"""
@@ -676,17 +676,40 @@ PLATFORMS = {"macos": (True, False), "windows": (False, True), "linux": (False, 
 def test_the_upgrade_text_says_what_was_seen_and_what_to_do(platform):
     darwin, windows = PLATFORMS[platform]
     text = bootstrap.python_too_old_text("3.9", darwin=darwin, windows=windows)
-    assert "3.9" in text and "3.10" in text and "需要升级" in text and "python.org" in text
+    assert "3.9" in text and "3.10" in text and "太旧" in text and "python.org" in text
     en = i18n.text(text, i18n.EN)
     assert not i18n.CJK.search(en) and "3.9" in en and "3.10" in en and "python.org" in en
     assert ("完全磁盘访问权限" in text) is darwin
     assert ("Full Disk Access" in en) is darwin
-    # 路径和步骤指向窗口顶部那条提示，不指向「浏览器登录态」那一行：直播中设置分组收着，那一行看不见（2026-10-29）
-    assert "浏览器登录态" not in text and "Browser Login" not in en
-    assert ("窗口顶部那条提示里有路径和步骤" in text) is darwin
-    assert ("the notice at the top of the app’s window shows the path and steps" in en) is darwin
+    # 路径和步骤指向窗口顶部那条提示，不指向「浏览器登录」那一行：直播中首页隐藏着，那一行看不见（2026-10-29）
+    assert "浏览器登录" not in text and "Browser Login" not in en
+    assert ("窗口顶上的提示里有步骤" in text) is darwin
+    assert ("the notice at the top of the window has the steps" in en) is darwin
     for word in ("可能", "似乎", "might", "maybe", "probably"):
         assert word not in text and word not in en
+
+
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+def test_the_too_old_text_is_pinned_in_both_languages(platform):
+    """12-23 文案定稿：整段中英逐字（mac 多一句权限提醒，别的平台没有）。"""
+    darwin, windows = PLATFORMS[platform]
+    example = "py -3.13 main.py" if windows else "python3.13 main.py"
+    zh = ("Python 3.9 太旧，程序要 3.10 或更新的版本。\n"
+          "到 python.org 装好新版，再打开程序，组件会重装（约 1.4 GB，要联网）。从终端运行的，"
+          "改用新的 Python 跑 main.py（例如 {}）。".format(example))
+    en = ("Python 3.9 is too old. The app needs 3.10 or later.\n"
+          "Install a newer version from python.org, then open the app again. It reinstalls its "
+          "components (about 1.4 GB, needs an internet connection). If you use a terminal, run "
+          "main.py with the new Python (for example, {}).".format(example))
+    if darwin:
+        zh += ("\n新的 Python 还要加进「完全磁盘访问权限」，不然要登录才能看的直播间拿不到。点「开始翻译」后"
+               "要是读不到登录，窗口顶上的提示里有步骤。")
+        en += ("\nAlso add the new Python to Full Disk Access, or live streams that need a TikTok "
+               "sign-in won’t load. After you click Start, if the app can’t read your sign-in, the "
+               "notice at the top of the window has the steps.")
+    text = bootstrap.python_too_old_text("3.9", darwin=darwin, windows=windows)
+    assert str(text) == zh
+    assert i18n.text(text, i18n.EN) == en
 
 
 @pytest.mark.parametrize("platform", sorted(PLATFORMS))
@@ -703,8 +726,8 @@ def test_the_terminal_example_matches_the_platform(platform):
 @pytest.mark.parametrize("platform", sorted(PLATFORMS))
 def test_the_upgrade_steps_never_ask_to_delete_the_venv(platform):
     """升级提示和自检里 3.9 那一行给同一段步骤：启动器不再认 3.9 建的 .venv、ensure_env 会重建，
-    所以不叫人删 .venv（selfcheck.python_switch_steps 那一段才要删，给 Rosetta 用）。自检那一格
-    不保留换行，inline 版把提醒接在同一段里，别的一字不差。"""
+    所以不叫人删 .venv（selfcheck.python_switch_steps 那一段才要删，给 Rosetta 用）。自检那一行
+    的详情（inline 版）分成编号的几行，要做的事、大小、命令例子和提醒一样不少。"""
     darwin, windows = PLATFORMS[platform]
     for inline in (False, True):
         steps = bootstrap.python_upgrade_steps(darwin, windows, inline=inline)
@@ -712,9 +735,20 @@ def test_the_upgrade_steps_never_ask_to_delete_the_venv(platform):
             assert ".venv" not in t and "删" not in t and "delete" not in t.lower()
     block = bootstrap.python_upgrade_steps(darwin, windows)
     inline = bootstrap.python_upgrade_steps(darwin, windows, inline=True)
-    assert "\n" not in str(inline) and "\n" not in i18n.text(inline, i18n.EN)
-    assert str(inline) == str(block).replace("\n", "")
-    assert i18n.text(inline, i18n.EN) == i18n.text(block, i18n.EN).replace("\n", " ")
+    example = "py -3.13 main.py" if windows else "python3.13 main.py"
+    zh = ["1. 从 python.org 安装新版本。",
+          "2. 重新打开程序，组件会自动重新安装（约 1.4 GB，需要联网）。从终端启动时，使用新的 Python 运行 main.py（例如 "
+          + example + "）。",
+          "3. 将新的 Python 加入「完全磁盘访问权限」，否则无法打开需要登录的直播间。点「开始翻译」后仍无法读取登录时，步骤见窗口"
+          "顶部的提示。"]
+    en = ["1. Install a newer version from python.org.",
+          "2. Reopen the app. It reinstalls its components (about 1.4 GB, needs an internet connection). If you use a "
+          "terminal, run main.py with the new Python (for example, " + example + ").",
+          "3. Add the new Python to Full Disk Access, or streams that need a sign-in won’t load. After you click Start, "
+          "if the app can’t read your sign-in, the notice at the top of the window has the steps."]
+    lines = 3 if darwin else 2
+    assert str(inline).split("\n") == zh[:lines]
+    assert i18n.text(inline, i18n.EN).split("\n") == en[:lines]
     assert str(bootstrap.python_too_old_text("3.9", darwin, windows)).endswith(str(block))
 
 
@@ -738,9 +772,12 @@ def test_refusing_prints_chinese_and_shows_a_dialog_without_a_console(platform, 
                                        run=d.run, messagebox=d.box)
     assert code == 1
     out = capsys.readouterr().out
-    assert "需要升级" in out and "3.9" in out                 # 终端永远是中文
-    expected = bootstrap.python_too_old_text("3.9", darwin=platform == "darwin",
-                                             windows=platform == "win32")
+    assert "太旧" in out and "3.9" in out                 # 终端永远是中文
+    # 终端是全文：从终端启动的例子、（Mac 上）完全磁盘访问权限那句；弹框只有短版
+    assert str(bootstrap.python_too_old_text("3.9", darwin=platform == "darwin",
+                                             windows=platform == "win32")) in out
+    assert ("完全磁盘访问权限" in out) is (platform == "darwin")
+    expected = bootstrap.python_too_old_dialog("3.9")
     if platform == "darwin":
         assert d.calls and d.calls[0][0] == "osascript"
         from app import native_dialog
@@ -753,6 +790,16 @@ def test_refusing_prints_chinese_and_shows_a_dialog_without_a_console(platform, 
         assert d.calls == []
 
 
+def test_the_too_old_dialog_is_pinned_in_both_languages():
+    text = bootstrap.python_too_old_dialog("3.9")
+    assert str(text) == ("需要更新 Python\n\n当前版本为 3.9，需要 3.10 或更高版本。\n"
+                         "从 python.org 安装后重新打开，组件将重新安装（约 1.4 GB，需要联网）。")
+    assert i18n.text(text, i18n.EN) == (
+        "Python update required\n\nThe current version is 3.9. Version 3.10 or later is needed.\n"
+        "Install it from python.org, then reopen the app. It reinstalls its components "
+        "(about 1.4 GB, needs an internet connection).")
+
+
 def test_refusing_in_a_terminal_or_in_ci_only_prints(capsys, monkeypatch):
     d = Dialogs()
     monkeypatch.delenv("CI", raising=False)
@@ -762,7 +809,7 @@ def test_refusing_in_a_terminal_or_in_ci_only_prints(capsys, monkeypatch):
     assert bootstrap.refuse_old_python((3, 9, 18), has_console=False, sys_platform="darwin",
                                        run=d.run, messagebox=d.box) == 1
     assert d.calls == []
-    assert capsys.readouterr().out.count("需要升级") == 2
+    assert capsys.readouterr().out.count("太旧") == 2
 
 
 def test_a_failing_dialog_does_not_hide_the_exit(capsys, monkeypatch):

@@ -20,10 +20,10 @@ export const CJK = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-
 // 它们的字虽然也由 live-ui.js 算，但写进页面的是 app.js，英文页漏了一句中文要能被查出来
 const MODULE_TEXT = {
   ids: new Set(["share-btn-text", "share-btn-count", "connect-hint-text", "switch-confirm",
-                "watch-mode", "watch-desc", "watch-state", "sc-summary", "engine-active",
-                "alert-note", "lang-summary", "ui-lang-system"]),
+                "watch-mode", "watch-list-value", "watch-state", "sc-summary", "engine-active",
+                "alert-note", "lang-summary", "ui-lang-system", "recap-summary"]),
   classes: new Set(["alert-tier", "session-sep"]),
-  optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限（默认）」
+  optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限」
 };
 
 // ---- 假 DOM（与 translate-no.test.mjs 同一套接口，外加记下脚本写过哪些属性） ----------------------
@@ -139,7 +139,7 @@ export function runDesktop(lang = "en") {
   root.lang = lang === "en" ? "en" : "zh-CN";                                  // i18n.js 读的是 documentElement.lang
   const docListeners = {};                          // document 上的监听（visibilitychange 等），docFire() 触发
   const document = {
-    documentElement: root, body: new FakeEl("body"), title: "TikTok Live Translator", hidden: false,
+    documentElement: root, body: new FakeEl("body"), title: "LiveCueDesk", hidden: false,
     visibilityState: "visible",
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => new FakeEl(tag),
@@ -158,6 +158,7 @@ export function runDesktop(lang = "en") {
   const storage = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
   const timers = [];
   const frames = [];                                 // requestAnimationFrame 排下的回调，nextFrame() 才跑
+  const intervals = [];                              // setInterval 排下的：只记不跑，tickInterval(ms) 才跑一轮
   const winListeners = {};                           // window 上的监听（focus / resize），winFire() 触发
   const confirms = [];
   let confirmAnswer = false;
@@ -168,7 +169,7 @@ export function runDesktop(lang = "en") {
     navigator: {}, localStorage: storage(), sessionStorage: storage(),
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
-    setInterval: () => 0, clearInterval() {},
+    setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; }, clearInterval() {},
     requestAnimationFrame: (fn) => { frames.push(fn); return 0; },
     getComputedStyle: () => ({ getPropertyValue: () => "17px" }),
     getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
@@ -201,6 +202,8 @@ export function runDesktop(lang = "en") {
     docFire: (type) => (docListeners[type] || []).slice().forEach((cb) => cb({ type, target: document })),
     // 跑完当前排着的那一帧（回调里再排的留到下一次）
     nextFrame: () => frames.splice(0).forEach((fn) => fn()),
+    // 某个周期的 setInterval 到点一次（按注册顺序各跑一遍）
+    tickInterval: (ms) => intervals.filter((t) => t.ms === ms).forEach((t) => t.fn()),
     // 触发某个时长的定时器（按注册顺序，每个只触发一次）
     fire: (ms) => {
       for (const t of timers.slice()) if (t.fn && t.ms === ms) { const fn = t.fn; t.fn = null; fn(); }

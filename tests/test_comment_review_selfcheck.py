@@ -1,5 +1,5 @@
 """启动自检里的「弹幕留意」一行（PR-5，spec §5.9 末）：规则条数和体检警告；选了 Claude 就用不花 token 的探针
-（GET /v1/models/{模型}）问一次接口。**这一行最高只到 ok（info 级）**：弹幕留意是次要功能（CLAUDE.md 第六条），
+（GET /v1/models/{模型}）问一次接口。**这一行最高只到 ok（info 级）**：弹幕留意是次要功能，
 不能让「启动自检」因为它变成要自己展开的状态；有问题写在字里。英文臂没有中文、没有没填的占位符，也不贴原因标签。
 
 假会话，不联网。
@@ -64,23 +64,50 @@ def test_rules_only_says_how_many_rules_and_that_no_model_review_is_chosen(monke
     zh, en = both(check(rt))
     assert zh["level"] == "ok" and re.search(r"规则 \d+ 条已生效", zh["detail"]) and "不用模型" in zh["detail"]
     assert re.search(r"\d+ rules active", en["detail"]) and "No model review" in en["detail"]
+    assert re.fullmatch(r"已开启 · 规则 \d+ 条", zh["state"]) and re.fullmatch(r"On · \d+ rules", en["state"])
+    assert "more" not in zh and "dot" not in zh
+
+
+def test_rule_warnings_go_to_the_last_line_of_the_details(monkeypatch, tmp_path):
+    """规则有警告：不改等级，详情最后一行写几个；复核可用时也有，没有警告就没有箭头。"""
+    for backend, warnings, zh_state, zh_more, en_more in (
+            ("none", 1, "已开启 · 规则 510 条", ["规则检查发现 1 个问题。"], ["1 issue found in the rules."]),
+            ("claude", 3, "已开启 · Claude 复核", ["规则检查发现 3 个问题。"], ["3 issues found in the rules."]),
+            ("claude", 0, "已开启 · Claude 复核", None, None)):
+        rt = guard_with(monkeypatch, tmp_path, backend=backend)
+        if backend == "claude":
+            probe_with(rt, lambda body, n: Resp(200, {}))
+        run(start(rt))
+        state = dict(rt.state(), rules={"count": 510, "warnings": warnings})
+        monkeypatch.setattr(rt, "state", lambda state=state: state)
+        zh, en = both(run(selfcheck.check_comment_guard(rt)))
+        assert (zh["level"], zh["state"]) == ("ok", zh_state)
+        assert (zh["more"].split("\n") if "more" in zh else None) == zh_more
+        assert (en["more"].split("\n") if "more" in en else None) == en_more
 
 
 def test_off_and_the_emergency_switch_are_ok_rows_too(monkeypatch, tmp_path):
     rt = guard_with(monkeypatch, tmp_path, backend="none", enabled=False)
-    assert check(rt)["detail"] == "已关闭"
+    row = check(rt)
+    assert (row["detail"], row["state"], row["dot"]) == ("已关闭", "已关闭", "off") and "more" not in row
     monkeypatch.setenv("TLT_COMMENT_GUARD", "off")
     rt = guard_with(monkeypatch, tmp_path, backend="none")
     row = check(rt)
     assert row["level"] == "ok" and "TLT_COMMENT_GUARD" in row["detail"]
+    zh, en = both(row)
+    assert (zh["state"], zh["dot"], zh["more"]) == ("已关闭", "off", "由环境变量 TLT_COMMENT_GUARD 关闭。")
+    assert (en["state"], en["more"]) == ("Off", "Turned off by the TLT_COMMENT_GUARD environment variable.")
 
 
 def test_choosing_claude_without_a_key_says_so_and_what_to_do_without_turning_into_a_warning(monkeypatch, tmp_path):
     rt = guard_with(monkeypatch, tmp_path, key=None)
     zh, en = both(check(rt))
-    assert zh["level"] == "ok" and "还没有 Claude 密钥" in zh["detail"] and "只用规则" in zh["detail"] and zh["fix"]
+    assert zh["level"] == "ok" and "还没有 Claude 密钥" in zh["detail"] and "只用规则" in zh["detail"]
+    assert (zh["state"], en["state"]) == ("仅规则 · 未配置密钥", "Rules only · No API key")
+    assert zh["more"].split("\n") == ["未配置 Claude 密钥，Claude 复核未启用。", "在「弹幕留意」中填写密钥，或将「模型复核」设为「仅规则」。"]
     assert "no Claude API key" in en["detail"] and "Rules only" in en["detail"]
-    assert "Settings > Comment Review" in en["fix"]
+    assert en["more"].split("\n") == ["There’s no Claude API key, so Claude review isn’t in use.",
+                                      "Enter a key in Comment Review, or set Model review to Rules only."]
 
 
 def test_a_working_key_is_verified_without_spending_tokens(monkeypatch, tmp_path):
@@ -93,18 +120,33 @@ def test_a_working_key_is_verified_without_spending_tokens(monkeypatch, tmp_path
     assert KEY not in json.dumps([zh, en])
 
 
-@pytest.mark.parametrize("status,zh_part,en_part", [
-    (401, "拒绝了当前密钥（HTTP 401）", "rejected the current API key (HTTP 401)"),
-    (403, "拒绝了当前密钥（HTTP 403）", "rejected the current API key (HTTP 403)"),
-    (404, "找不到模型 claude-haiku-5-5".replace("claude-haiku-5-5", "Claude Haiku 5.5"), "doesn’t have the model Claude Haiku 5.5 (HTTP 404)"),
-    (500, "返回 HTTP 500", "returned HTTP 500"),
+@pytest.mark.parametrize("status,zh_part,en_part,states,zh_more,en_more", [
+    (401, "不认这把密钥（代码 401）", "didn’t accept this API key (code 401)",
+     ("仅规则 · 密钥未被接受", "Rules only · API key not accepted"),
+     ["Claude 未接受此密钥（代码 401），Claude 复核未启用。", "在「弹幕留意」中重新填写密钥。"],
+     ["Claude didn’t accept this API key (code 401), so Claude review isn’t in use.", "Enter the key again in Comment Review."]),
+    (403, "不认这把密钥（代码 403）", "didn’t accept this API key (code 403)",
+     ("仅规则 · 密钥未被接受", "Rules only · API key not accepted"),
+     ["Claude 未接受此密钥（代码 403），Claude 复核未启用。", "在「弹幕留意」中重新填写密钥。"],
+     ["Claude didn’t accept this API key (code 403), so Claude review isn’t in use.", "Enter the key again in Comment Review."]),
+    (404, "Claude 里没有模型 Claude Haiku 5.5（代码 404）", "doesn’t have the model Claude Haiku 5.5 (code 404)",
+     ("仅规则 · 复核不可用", "Rules only · Review unavailable"),
+     ["Claude 没有模型 Claude Haiku 5.5（代码 404），Claude 复核未启用。"],
+     ["Claude doesn’t have the model Claude Haiku 5.5 (code 404), so Claude review isn’t in use."]),
+    (500, "没能确认 Claude 的密钥（代码 500）", "Couldn’t check the Claude API key (code 500)",
+     ("仅规则 · 复核不可用", "Rules only · Review unavailable"),
+     ["无法验证 Claude 的密钥（代码 500），Claude 复核未启用。"],
+     ["Couldn’t verify the Claude API key (code 500), so Claude review isn’t in use."]),
 ])
-def test_a_bad_probe_answer_is_an_ok_row_that_says_rules_only(monkeypatch, tmp_path, status, zh_part, en_part):
+def test_a_bad_probe_answer_is_an_ok_row_that_says_rules_only(monkeypatch, tmp_path, status, zh_part, en_part, states,
+                                                             zh_more, en_more):
     rt = guard_with(monkeypatch, tmp_path)
     probe_with(rt, lambda body, n: Resp(status, {}))
     zh, en = both(check(rt))
     assert zh["level"] == "ok" and zh_part in zh["detail"] and "只用规则" in zh["detail"]
     assert en_part in en["detail"] and "Rules only" in en["detail"]
+    assert (zh["state"], en["state"]) == states
+    assert (zh["more"].split("\n"), en["more"].split("\n")) == (zh_more, en_more)
 
 
 def test_a_probe_that_cannot_connect_or_hangs_is_still_an_ok_row(monkeypatch, tmp_path):
@@ -113,6 +155,9 @@ def test_a_probe_that_cannot_connect_or_hangs_is_still_an_ok_row(monkeypatch, tm
     zh, en = both(check(rt))
     assert zh["level"] == "ok" and "这次没连上 Claude（ConnectionError）" in zh["detail"]
     assert "Couldn’t reach Claude this time (ConnectionError)" in en["detail"]
+    assert (zh["state"], zh["more"]) == ("仅规则 · 复核不可用", "无法连接 Claude，Claude 复核未启用。\n技术细节：ConnectionError")
+    assert (en["state"], en["more"]) == (
+        "Rules only · Review unavailable", "Couldn’t connect to Claude, so Claude review isn’t in use.\nDetails: ConnectionError")
 
 
 def test_every_state_reads_as_english_with_no_unfilled_placeholders_and_no_cause_labels(monkeypatch, tmp_path):
@@ -126,7 +171,9 @@ def test_every_state_reads_as_english_with_no_unfilled_placeholders_and_no_cause
         rows.append(check(rt))
     for row in rows:
         en = i18n.render(row, i18n.EN)
-        for field in ("detail", "fix"):
+        for field in ("detail", "state", "more"):
+            if field == "more" and field not in en:
+                continue
             assert not CJK.search(en[field]), en[field]
             assert not UNFILLED.search(en[field]), en[field]
             assert "  " not in en[field].strip()
@@ -157,10 +204,13 @@ def test_a_missing_prompt_file_is_not_reported_as_a_missing_key(monkeypatch, tmp
     row = check(rt)
     zh, en = both(row)
     assert zh["level"] == "ok" and "读不到复核提示词文件" in zh["detail"] and "只用规则" in zh["detail"]
-    assert "密钥" not in zh["detail"] and "密钥" not in zh["fix"] and zh["fix"]
+    assert "密钥" not in zh["detail"] and "密钥" not in zh["state"] + zh["more"]
+    assert (zh["state"], en["state"]) == ("仅规则 · 复核不可用", "Rules only · Review unavailable")
+    assert zh["more"].split("\n") == ["无法读取复核提示词文件，Claude 复核未启用。",
+                                      "重新安装或更新程序，或将「模型复核」设为「仅规则」。"]
     assert "prompt file couldn’t be read" in en["detail"] and "Rules only" in en["detail"]
-    assert "no Claude API key" not in en["detail"] and "key" not in en["fix"].lower()
-    for field in ("detail", "fix"):
+    assert "no Claude API key" not in en["detail"] and "key" not in en["more"].lower()
+    for field in ("detail", "state", "more"):
         assert not CJK.search(en[field]) and not UNFILLED.search(en[field]), en[field]
         assert not EN_LABELS.search(en[field]) and not EN_CAUSAL.search(en[field]), en[field]
     assert session.gets == [] and session.posts == []

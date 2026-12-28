@@ -45,6 +45,7 @@ from .comment_marks import MAX_VIEWERS, SESSION_PREFIX, MarkStore, clean_key
 from .comment_redo import DEMO_ID_PREFIX
 from .comments import CommentTranslator, account_fields
 from .i18n import L
+from .pipeline_transcript import folder_unopened_text
 from .settings import load_settings
 
 ENV_SWITCH = "TLT_COMMENT_GUARD"            # =off：应急总开关，界面坏了也能整体关掉
@@ -52,7 +53,7 @@ SETTINGS_KEY = "comment_guard"              # settings.json 里的键：{enabled
 BACKENDS = ("none", "claude")               # 用户决定 6：直播时只用 Claude Haiku 5.5，没有本地模型
 # guard_reenable：熔断后「本场重新启用」（Claude 后端不占显存、不熔断，只有识别落后时的暂停，会自己恢复；
 # 这条消息留着给以后的本地后端，现在收到了什么都不做）；
-# guard_clear_auto：设置行里的「清空自动加入的」；打开规则文件夹是 open_guard_dir，在 pipeline.handle_control
+# guard_clear_auto：弹幕留意卡片展开区里「自动加入」那一行的「全部移出」；打开规则文件夹是 open_guard_dir，在 pipeline.handle_control
 GUARD_CONTROL_TYPES = frozenset(("guard_set", "guard_mark", "guard_dismiss", "guard_reenable",
                                  "guard_clear_auto"))
 UID_SOURCES = ("id", "id_str", "sec_uid", "handle")
@@ -199,7 +200,7 @@ class GuardRuntime:
     def status_code(self):
         """config.guard_state.status：只发代码，文案在前端。选了 Claude：没有密钥 no_key；识别落后时 paused；
         后端自己的状态（cooldown / key_rejected / model_missing / offline / invalid，见 ClaudeReviewer.status）；
-        其余 claude。选「不用模型」是 rules。"""
+        其余 claude。选「仅规则」是 rules。"""
         return self._status()[0]
 
     def _status(self):
@@ -238,13 +239,13 @@ class GuardRuntime:
                "since": self._since, "trip": None, "rules": rules,
                "n_marked": len(self.marks), "unreviewed": self.unreviewed,
                "weak": self.cfg["weak"],
-               # 设置行里「关注名单 · 主播」写的是哪个主播：待机时就是上一场载入的那份；关着的那一场没有名单，空串
+               # 弹幕留意卡片展开区里「关注名单 · 主播」写的是哪个主播：待机时就是上一场载入的那份；关着的那一场没有名单，空串
                "streamer": self.marks.streamer or ""}
         out.update(extra)
         return out
 
     def preview_rules(self):
-        """开着但还没开播时，设置行也要能显示「规则 N 条已生效」。同步、毫秒级；开场仍会重新载入。"""
+        """开着但还没开播时，弹幕留意卡片也要能显示「规则 N 条已生效」。同步、毫秒级；开场仍会重新载入。"""
         if self.rules is None:
             self.rules = cg.load_rules()
         return self.rules
@@ -296,7 +297,7 @@ class GuardRuntime:
         self._cancel_flush_timer()
         await self._stop_review()
         await self._close_reviewer()
-        await self.marks.flush_now()        # 待机时在设置行里改过、当时没写成的，换场前再试一次，不让载入把它丢掉
+        await self.marks.flush_now()        # 待机时在卡片展开区里改过、当时没写成的，换场前再试一次，不让载入把它丢掉
         self._open = False
         self.audit = None
 
@@ -439,7 +440,7 @@ class GuardRuntime:
     # ------------------------------------------------------------------------------------
     def observe(self, items, now=None):
         """给一批弹幕加上守卫的标注，返回新的列表（不改传进来的字典）。永不抛：整批出错就原样返回，
-        单条出错这一条原样返回。`now` 是真实时间戳（刷屏窗口靠它过期，CLAUDE.md 第七条）。"""
+        单条出错这一条原样返回。`now` 是真实时间戳（刷屏窗口靠它过期；道理同 app/detector.py 里 scan 的文档字符串）。"""
         if not self.enabled or not isinstance(items, list):
             return items
         try:
@@ -481,7 +482,7 @@ class GuardRuntime:
         if ms > self.observe_ms_max:
             self.observe_ms_max = ms
         if "dup_id" in r["tags"]:
-            return item                      # 连接重放的历史评论：accept 也会按 id 丢掉
+            return item                      # 连接重放的历史弹幕：accept 也会按 id 丢掉
         try:
             prev_text = self._take_prev(ukey, text, now)
         except Exception:
@@ -631,12 +632,12 @@ class GuardRuntime:
         return "ok"
 
     def _marks_editable(self):
-        """名单现在能不能改：直播中（守卫开着）能；待机时也能——设置行里的「移出」「清空自动加入的」
+        """名单现在能不能改：直播中（守卫开着）能；待机时也能——弹幕留意卡片展开区里的「移出名单」「全部移出」
         改的是上一场载入的那份（它还在内存里，主播名也合规）。关着的那一场（名单已清空）改不了。"""
         return self.enabled or (not self._open and self.marks.streamer is not None)
 
     def clear_auto(self):
-        """设置行里的「清空自动加入的」：移出所有 by=auto 的人，手动加入的不动。返回移出了几个。"""
+        """弹幕留意卡片展开区里「自动加入」那一行的「全部移出」：移出所有 by=auto 的人，手动加入的不动。返回移出了几个。"""
         if not self._marks_editable():
             return 0
         gone = self.marks.clear_auto()
@@ -743,7 +744,7 @@ class GuardRuntime:
     # ------------------------------------------------------------------------------------
     def configure_reviewer(self):
         """按设置和当前密钥备好复核后端：选了 Claude 且有密钥就造一个（同一把密钥沿用，它记着这把密钥被拒过），
-        没有密钥就是 None（状态 no_key）。选「不用模型」时撤掉自己造的；外面塞进来的（测试里的替身）不碰。"""
+        没有密钥就是 None（状态 no_key）。选「仅规则」时撤掉自己造的；外面塞进来的（测试里的替身）不碰。"""
         mine = isinstance(self.reviewer, cr.ClaudeReviewer)
         if self.cfg["backend"] != "claude":
             if mine:
@@ -850,8 +851,8 @@ class GuardRuntime:
             self._sync_gate(t)
 
     def _skip_review(self, entry, fresh=None):
-        """这条候选没能得到模型意见：计数；选了 Claude 的话，显示出来的那一条写「未经模型复核」。
-        选「不用模型」的人不需要被提醒没复核（rv 不动）。fresh 是刚做的标注（还没发出去）：就地改，不另发。"""
+        """这条候选没能得到模型意见：计数；选了 Claude 的话，显示出来的那一条写「未复核」。
+        选「仅规则」的人不需要被提醒没复核（rv 不动）。fresh 是刚做的标注（还没发出去）：就地改，不另发。"""
         self.unreviewed += 1
         if self.cfg["backend"] != "claude":
             return
@@ -879,8 +880,8 @@ class GuardRuntime:
 
     async def _stop_review(self):
         """取消复核任务并等它真的收掉（最多 1 秒）：永不返回的复核不能挂住收尾，也不留下悬着的任务。
-        还排在队里的、正在问模型还没回来的候选一律记成「未复核」（计数 + 弹幕上的「模型复核中…」改成
-        「未经模型复核」）：没拿到模型意见的弹幕，合规计数不能少报。"""
+        还排在队里的、正在问模型还没回来的候选一律记成「未复核」（计数 + 弹幕上的「模型复核中」改成
+        「未复核」）：没拿到模型意见的弹幕，合规计数不能少报。"""
         task = self._review_task
         self._review_task = None
         for entry in self._review_q.drain():
@@ -985,7 +986,7 @@ class GuardRuntime:
                 self._skip_inflight(everyone)       # 收尾 / 换场取消：这一批没有拿到模型意见
             raise
         except Exception as exc:
-            # 后端自己的 bug（真后端永不抛）：这一批记「未复核」，别让「复核中…」一直挂在界面上
+            # 后端自己的 bug（真后端永不抛）：这一批记「未复核」，别让「模型复核中」一直挂在界面上
             print("[弹幕] 复核后端出错：{}".format(exc))
             if token == self._token:
                 self._skip_inflight(everyone)
@@ -1303,13 +1304,15 @@ class CommentGuardMixin:
             print("[弹幕] 留意启动出错：{}".format(exc))
 
     async def _send_guard_notices(self):
-        """守卫攒下的提示代码 -> 文字 -> 终端和页面各一份，发完清掉。"""
+        """守卫攒下的提示代码 -> 文字 -> 终端和页面各一份（字不同），发完清掉。"""
         guard = self.guard
         codes, guard.notices = guard.notices, []
         for code in codes:
-            text = guard_notice(code)
-            print("[弹幕] " + text)
-            await self.server.broadcast({"type": "notice", "text": text})
+            await self._say_guard_notice(code)
+
+    async def _say_guard_notice(self, code):
+        print("[弹幕] " + guard_notice_log(code))
+        await self.server.broadcast({"type": "notice", "text": guard_notice(code)})
 
     async def _publish_comment_guard_config(self, reset=True):
         """把状态（reset=True 时连同清空的事件表和这个主播的名单）写进 server.config 并广播；
@@ -1379,9 +1382,7 @@ class CommentGuardMixin:
         if fp == guard._rules_notified:
             return
         guard._rules_notified = fp
-        text = guard_notice("rules_changed")
-        print("[弹幕] " + text)
-        await self.server.broadcast({"type": "notice", "text": text})
+        await self._say_guard_notice("rules_changed")
 
     # ---- 控制消息（只有本机页面发得出来；手机入站只认 retranslate）----
     async def _handle_guard_control(self, msg):
@@ -1396,9 +1397,7 @@ class CommentGuardMixin:
                 code = guard.mark(msg.get("key"), bool(msg.get("on")), nick=msg.get("nick") or "",
                                   handle=msg.get("handle"))
                 if code == "full":
-                    text = guard_notice("marks_full")
-                    print("[弹幕] " + text)
-                    await self.server.broadcast({"type": "notice", "text": text})
+                    await self._say_guard_notice("marks_full")
                 await self._flush_guard_edit()
             elif mtype == "guard_clear_auto":
                 if guard.clear_auto():
@@ -1449,8 +1448,8 @@ class CommentGuardMixin:
                 await guard.end(None, broadcast=self.server.broadcast)
             except (Exception, asyncio.CancelledError) as exc:
                 print("[弹幕] 演示弹幕收尾出错：{}".format(exc))
-            # 先把真实的名单还回去，再按它重发页面上的状态：演示的名单和事件不留在设置行里，
-            # 「移出」「清空自动加入的」也不会对着一份已经丢掉的名单空转
+            # 先把真实的名单还回去，再按它重发页面上的状态：演示的名单和事件不留在弹幕留意卡片里，
+            # 「移出名单」「全部移出」也不会对着一份已经丢掉的名单空转
             demo_marks.close()
             guard.marks = real_marks
             if tmp_dir is not None:
@@ -1473,7 +1472,7 @@ class CommentGuardMixin:
         await self.server.broadcast({"type": "comment_update", "id": cid, "translated": zh, "state": "ok"})
 
     def _open_guard_dir(self):
-        """设置行里的「打开规则文件夹」：comment_guard/local/ 是用户自己放词表的地方，平时程序不生成它，
+        """弹幕留意卡片展开区里「规则」那一行的「打开」：comment_guard/local/ 是用户自己放词表的地方，平时程序不生成它，
         点了才建（不存在就打不开），再用系统方式打开。只在本机控制面可用（手机入站只认 retranslate）。
         打不开不算错误：只打一行警告、给界面提一次性提示，同 _open_brands_dir。"""
         try:
@@ -1482,12 +1481,11 @@ class CommentGuardMixin:
         except OSError as exc:
             print("[弹幕] 打开规则文件夹失败：{}".format(exc))
             return self.server.broadcast(
-                {"type": "notice", "text": L("无法打开文件夹：{}",
-                                             "Couldn’t open the folder: {}").format(cg.LOCAL_DIR)})
+                {"type": "notice", "text": folder_unopened_text(cg.LOCAL_DIR)})
         return None
 
     async def _flush_guard_edit(self):
-        """名单改了之后把消息发出去。直播中走平时的节流；待机时（设置行里改）马上发、马上写盘——
+        """名单改了之后把消息发出去。直播中走平时的节流；待机时（在卡片展开区里改）马上发、马上写盘——
         下一场的 load 会丢掉没写完的脏标记。"""
         guard = self.guard
         if guard.enabled:
@@ -1501,7 +1499,7 @@ class CommentGuardMixin:
         await self._send_guard_notices()
 
     def _anthropic_keys_saved(self):
-        """「设置 > 翻译引擎」刚存了 Claude 密钥或工作区 ID（Pipeline.set_engine）：复核用的是同一把密钥和同一个
+        """「字幕 > 翻译引擎」刚存了 Claude 密钥或工作区 ID（Pipeline.set_engine）：复核用的是同一把密钥和同一个
         工作区 ID，不在直播就按新的重备后端，紧接着那次自检问的就是新的。直播中不动（同 _guard_set：这一场的
         复核后端已经定了，下一场开始时 configure_reviewer 会重备）。名字里不带守卫的字样：pipeline.py 里只许在
         几处提到守卫（tests/test_comment_guard_pipeline.py），set_engine 只调这一个方法。"""
@@ -1513,10 +1511,10 @@ class CommentGuardMixin:
         guard.configure_reviewer()
 
     async def _guard_set(self, msg):
-        """设置里的开关和模型复核选择。只在待机时改：直播中这一场的开关已经定了（同违禁词警示），
-        设置分组在直播中也是整块隐藏的。只在改了的时候写一次 settings.json。
+        """弹幕留意卡片展开区里的开关和模型复核选择。只在待机时改：直播中这一场的开关已经定了（同违禁词警示），
+        直播中首页整块隐藏。只在改了的时候写一次 settings.json。
 
-        `key`：选 Claude 时设置行里的密钥框。写进和翻译引擎同一个 Claude 密钥（api_keys），**不切换翻译引擎**；
+        `key`：选 Claude 时弹幕留意卡片展开区里的密钥框。写进和翻译引擎同一个 Claude 密钥（api_keys），**不切换翻译引擎**；
         回传页面的只有打码后的尾四位（_publish_engine）。复核用的就是这把密钥（comment_review.make_reviewer）。"""
         guard = self.guard
         if self._stream_active() or (guard._open and getattr(self, "audit", None) is not None):
@@ -1564,23 +1562,31 @@ class CommentGuardMixin:
 
 
 def guard_notice(code):
-    """提示文字（界面文字都在这里；守卫的其它地方只出代码）。只写观察到的事和能做的事。"""
+    """页脚提示的文字（界面文字都在这里；守卫的其它地方只出代码）。只写观察到的事和能做的事。
+    第一行是主行，换行以后是详情（页脚悬停才看得到）。终端和日志里那句在 guard_notice_log。"""
     if code == "marks_corrupt":
-        return L("关注名单文件读不了，已另存一份备份，先按空名单继续",
-                 "The marked-viewers file couldn’t be read. A backup was saved and the list "
-                 "starts empty.")
+        return L("关注名单已重置，原名单已备份\n名单文件无法读取，本场从空名单开始。",
+                 "Marked viewers list reset. Old list backed up.\n"
+                 "The list file couldn’t be read. This session starts with an empty list.")
     if code == "marks_unreadable":
-        return L("关注名单文件读不了，先按空名单继续，本场的改动不会存盘",
-                 "The marked-viewers file couldn’t be read. The list starts empty, and this "
-                 "session’s changes won’t be saved.")
+        return L("无法读取关注名单，本场为空且不保存",
+                 "Can’t read marked viewers. List is empty and won’t be saved.")
     if code == "marks_write_failed":
-        return L("关注名单暂时存不进磁盘，名单先留在内存里，下次改动和收尾时会再试",
-                 "The marked-viewers list couldn’t be saved. It stays in memory, and saving is "
-                 "retried on the next change and when the session ends.")
+        return L("关注名单保存失败，将自动重试", "Couldn’t save marked viewers. The app will try again.")
     if code == "marks_full":
-        return L("关注名单已满（{} 人），先移出几位再加入",
-                 "The marked-viewers list is full ({} viewers). Unmark someone first.").format(MAX_VIEWERS)
+        return L("未加入，关注名单已满（{} 人）",
+                 "Not added. Marked viewers list is full ({} viewers).").format(MAX_VIEWERS)
     if code == "rules_changed":
-        return L("弹幕留意的规则文件已修改，点「停止」再「开始翻译」后生效",
-                 "The Comment Review rules changed. Click Stop, then Start, to apply them.")
+        return L("弹幕留意规则已修改，下一场生效", "Comment Review rules changed. They apply next session.")
     return ""
+
+
+def guard_notice_log(code):
+    """同一批提示在终端（也就是运行日志）里的那句。界面文字怎么改都不动它：翻旧日志按这几句找。"""
+    return {
+        "marks_corrupt": "关注名单读不出来，先从空的开始，原来的已备份",  # i18n: terminal
+        "marks_unreadable": "关注名单读不出来，先从空的开始，这场的改动不会保存",  # i18n: terminal
+        "marks_write_failed": "关注名单没存上，先记着，下次改动和停止时再存",  # i18n: terminal
+        "marks_full": "关注名单已满（{} 人），先移出几位再加入".format(MAX_VIEWERS),  # i18n: terminal
+        "rules_changed": "弹幕留意的规则文件已修改，点「停止」再「开始翻译」后生效",  # i18n: terminal
+    }.get(code, "")

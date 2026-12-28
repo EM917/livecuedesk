@@ -1,5 +1,5 @@
 // i18n: done
-/* 设置分组（自检 / 引擎 / 报警 / 界面语言）几行的纯逻辑：摘要文案该写什么、折叠行该不该
+/* 几行（自检 / 引擎 / 报警 / 界面语言；分在首页的模块卡片和「记录与系统」里）的纯逻辑：摘要文案该写什么、折叠行该不该
  * 自动展开。这些判断本身不碰 DOM，但曾经全部埋在 app.js 的立即执行函数里，
  * 149 个 node 测试没有一个覆盖到（engineer.md #4）：改摘要文案的措辞、或者
  * 改自动展开的判定条件，都不会有任何测试变红。
@@ -18,63 +18,82 @@ function selfcheckSummary(summary) {
   "use strict";
   var sum = summary || {};
   var sig = sum.fail + "/" + sum.warn + "/" + sum.total;
-  if (sum.fail) return { text: LN(sum.fail, sum.fail + " 项功能未生效", "1 feature isn’t working",
-                                  sum.fail + " features aren’t working"), icon: "fail", sig: sig };
-  if (sum.warn) return { text: LN(sum.warn, "通过 · " + sum.warn + " 项提醒", "Passed · 1 warning",
-                                  "Passed · " + sum.warn + " warnings"), icon: "warn", sig: sig };
+  if (sum.fail) return { text: LN(sum.fail, sum.fail + " 项异常", "1 issue", sum.fail + " issues"), icon: "fail", sig: sig };
+  if (sum.warn) return { text: LN(sum.warn, sum.warn + " 项提醒", "1 warning", sum.warn + " warnings"), icon: "warn", sig: sig };
   // 全绿是常态：只说结论，不报检查了几项（那个数每个版本都在变，对中控没有信息量）
-  return { text: L("全部通过", "All passed"), icon: "pass", sig: sig };
+  return { text: L("全部正常", "No issues"), icon: "pass", sig: sig };
 }
 
-/* 引擎摘要：人话名 + 回退前缀 + 免费额度提示，全部拼进一行 active 文案。
- * hasNote 供调用方决定要不要给摘要标橙、给 engine-note 写回退原因；sig 是
- * 回退提示本身的签名（空串代表「没有回退」），同样只给 nextAutoOpen 用。
+/* 首页取景框右上角的自检结论（index.html #selfcheck-verdict，设计 R4）：同一份 summary，字和灯的颜色。
+ * 还没收到自检结果（summary 是 null / undefined）：「检查中」空心灯（tone ""）。有失败红，同时有提醒写
+ * 「N 项异常 · N 项提醒」（重的在前）；只有提醒黄；都没有绿「全部正常」。
+ * 和「记录与系统」那一行的摘要（selfcheckSummary）是同一个说法。写「异常」不写「不可用」：没配词表也算红行 */
+function selfcheckVerdict(summary) {
+  "use strict";
+  if (!summary) return { text: L("检查中", "Checking…"), tone: "" };
+  var fail = Math.max(0, Math.floor(Number(summary.fail)) || 0);
+  var warn = Math.max(0, Math.floor(Number(summary.warn)) || 0);
+  var warnText = LN(warn, warn + " 项提醒", "1 warning", warn + " warnings");
+  var failText = LN(fail, fail + " 项异常", "1 issue", fail + " issues");
+  if (fail && warn) return { text: failText + " · " + warnText, tone: "fail" };
+  if (fail) return { text: failText, tone: "fail" };
+  if (warn) return { text: warnText, tone: "warn" };
+  return { text: L("全部正常", "No issues"), tone: "on" };
+}
+
+/* 引擎摘要：引擎显示名 + 备用引擎前缀 + 免费额度提示，全部拼进一行 active 文案。
+ * label 是同一行去掉「备用引擎 · 」前缀、「 · 本地模型未下载」后缀的样子（首页字幕卡片上的引擎名：回退另由卡片的黄灯和「备用引擎」说）。
+ * 前后缀有两种：后端带了 pending_engine（选了本地引擎、模型还没下好、先用着别的）在用的引擎后面写「 · 本地模型未下载」，卡片不变黄
+ * （waiting 为真）；否则有回退说明写「备用引擎 · 」。
+ * usageNote 是 DeepL 用量的全文（免费额度、约剩几小时），放进引擎说明的详情第一行；没有用量是空串。
+ * hasNote 供调用方决定要不要给 engine-note 写说明（本地模型未下载的说明也在里面）；sig 是
+ * 说明本身的签名（空串代表「没有说明」），同样只给 nextAutoOpen 用。
  * 35k 字符/小时是实测均值（2026-08-26 场），只做量级提示，不是精确预测。 */
 function engineSummary(info) {
   "use strict";
   var data = info || {};
   var active = data.active_label || data.active
                || (data.engine === "none" ? L("不翻译", "No translation") : "");
+  var usageNote = "";
   if (data.usage && data.usage.limit) {
     var pct = Math.round(data.usage.used * 100 / data.usage.limit);
     var hours = Math.max(0, Math.floor((data.usage.limit - data.usage.used) / 35000));
-    // 英文用紧凑写法（docs/i18n-style.md §3 #62、§4.3 R11）：长写法会把摘要挤出这一行
-    active += L(" · 免费额度已用 " + pct + "%（按近期速度约剩 " + hours + " 小时）",
-                " · " + pct + "% of free quota used (~" + hours + " hr left)");
+    active += L(" · 额度已用 " + pct + "%", " · " + pct + "% of quota used");
+    usageNote = L("免费额度已用 " + pct + "%，按近期用量约剩 " + hours + " 小时。",
+                  pct + "% of the free quota is used. About " + hours + " hr left at the recent pace.");
   }
+  var label = active;
   var hasNote = !!data.note;
-  if (hasNote) active = L("已回退 · " + active, "Fallback · " + active);
-  return { text: active, hasNote: hasNote, sig: hasNote ? String(data.note) : "" };
+  var waiting = !!data.pending_engine;
+  if (waiting) active = L(active + " · 本地模型未下载", active + " · Local model not downloaded");
+  else if (hasNote) active = L("备用引擎 · " + active, "Fallback · " + active);
+  return { text: active, label: label, hasNote: hasNote, waiting: waiting,
+           usageNote: usageNote, sig: hasNote ? String(data.note) : "" };
 }
 
-/* 报警摘要：开关文案、词表状态、以及词表状态和开关状态搭配出来的说明句。
- * count<=0 时 desc 只说「词表为空」，跟 alertsEnabled 无关——没有词就永远
- * 不会命中，这句话本身已经说清楚了，不需要再跟开关状态二选一。 */
+/* 报警摘要：mode 开关、state 卡片第二行的词表条数、list 展开区「违禁词表」那一行的状态、tone 首页卡片的灯（on 绿、fail 红、空串灰）。
+ * count 为 0 时跟 alertsEnabled 无关——没有词就永远不会命中：红灯、状态「无可用词条」、下面一行「不会报警」，list 写明不会报警
+ * （读不出文件时条数也是 0，所以不写「未配置」）。count 是 null / undefined：后端还没报过条数，灯和状态照开关，
+ * 两处条数都写「检查中」，不说「不会报警」。 */
 function watchSummary(alertsEnabled, count) {
   "use strict";
-  var configured = count > 0;
+  var configured = count > 0, known = count !== null && count !== undefined, none = known && !configured;
+  var terms = LN(count, count + " 个词条", "1 term", count + " terms");
   return {
-    mode: alertsEnabled ? L("开启", "On") : L("关闭", "Off"),
-    state: configured ? LN(count, "词表 " + count + " 条", "1 term", count + " terms") : L("词表为空", "List empty"),
-    desc: configured
-      ? (alertsEnabled
-          ? L("开播后会实时监听主播原话，命中立即报警（不依赖翻译，翻译再慢也不影响报警）。",
-              "Listens to what the streamer says and alerts on a match right away. "
-              + "Translation speed doesn’t affect alerts.")
-          : L("开播后不报警；命中只记入审计。要报警请先打开此开关。",
-              "No alerts during the stream. Matches are still written to the audit log. Turn this on to get alerts."))
-      : L("当前词表为空，本工具不会发出任何违禁词报警。",
-          "The banned-term list is empty, so no alerts will be raised."),
+    mode: none ? L("无可用词条", "No usable terms") : alertsEnabled ? L("已开启", "On") : L("已关闭", "Off"),
+    tone: none ? "fail" : alertsEnabled ? "on" : "",
+    state: configured ? terms : none ? L("不会报警", "No alerts will show") : L("检查中", "Checking…"),
+    list: configured ? terms : none ? L("无可用词条，不会报警", "No usable terms. No alerts will show.") : L("检查中", "Checking…"),
     configured: configured
   };
 }
 
 /* 字幕记录摘要（index.html #transcript-card）：已经存了几场。info 是后端推来的
- * config.transcripts（app/pipeline_transcript.py）；没有、或 count 不是正数，都当「还没有」。 */
+ * config.transcripts（app/pipeline_transcript.py）；没有、或 count 不是正数，都写「无」。 */
 function transcriptSummary(info) {
   "use strict";
   var n = info ? Math.floor(Number(info.count)) : 0;
-  if (!(n > 0)) return L("还没有", "None yet");
+  if (!(n > 0)) return L("无", "None");
   return LN(n, n + " 场", "1 session", n + " sessions");
 }
 
@@ -159,7 +178,7 @@ function langReload(target, uiLang, stored, now) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { selfcheckSummary, engineSummary, watchSummary, nextAutoOpen, transcriptSummary,
+  module.exports = { selfcheckSummary, selfcheckVerdict, engineSummary, watchSummary, nextAutoOpen, transcriptSummary,
                      langName, langSummary, langSystemLabel, langQuickState, langQuickSend,
                      langReload, LANG_RELOAD_WINDOW_MS };
 }

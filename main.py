@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # i18n: done
-"""TikTok 直播同传 —— 本地实时字幕翻译工具入口。
+"""LiveCueDesk —— 本地实时字幕翻译工具入口。
 
 用法示例：
     python main.py https://www.tiktok.com/@somebody/live          # 翻译成中文（默认）
@@ -12,13 +12,14 @@ import asyncio
 import os
 import subprocess
 import sys
+import time
 import webbrowser
 from pathlib import Path
 
-from app import i18n, native_dialog
+from app import crash_exit, dialog_log, i18n, native_dialog
 from app.fdlimit import raise_nofile_limit
 from app.i18n import APP_NAME, L, of
-from app.macbundle import remember_launch_python
+from app.macbundle import remember_launch_python, tidy_after_rollback
 from app.runlog import start as start_run_log
 from app.stdio import harden_stdio
 
@@ -197,10 +198,11 @@ _LAUNCH_DIALOG = None     # 第一跳起的「正在启动」提示（osascript 
 _FIRST_RUN_SHOWN = False
 
 
-def _info_dialog(message):
-    """无终端可看时（双击 .app 启动）弹一个非阻塞的系统提示框；有终端只打印。"""
+def _info_dialog(message, log=None):
+    """无终端可看时（双击 .app 启动）弹一个非阻塞的系统提示框；有终端只打印。
+    log：打到终端和运行日志的原句（app/dialog_log.py），不带就打 message。"""
     global _INFO_DIALOG
-    print(message)
+    print(message if log is None else log)
     if os.environ.get("CI"):
         return   # CI/无头自动化环境：只留打印，不能弹阻塞对话框
     if _has_console() or sys.platform != "darwin":
@@ -276,10 +278,14 @@ def _hand_off_dialogs():
     _INFO_DIALOG = _LAUNCH_DIALOG = None
 
 
-def _fail_alert(message):
+def _fail_alert(message, detail=None, log=None):
     """报告致命问题：终端打印之外，无终端时必须弹系统对话框——否则用户只会看到
-    程序无声消失。"""
-    print("⚠️ " + message)
+    程序无声消失。detail（返回码、完整路径、系统原话）只打印，不上弹框；双击打开时
+    stdout 由 app/runlog.py 接进运行日志，查得到。log：message 在终端和运行日志里的原句（app/dialog_log.py），
+    不带就打 message。"""
+    print("⚠️ " + (message if log is None else log))
+    if detail:
+        print(detail)
     _close_launch_dialog()        # 「正在启动」不能和出错的对话框叠在一起，也不能在出错之后还挂着
     if os.environ.get("CI") or _has_console():
         return
@@ -307,23 +313,22 @@ def _acquire_bootstrap_lock():
     return acquire(ROOT / ".venv.lock", _deps_ok)
 
 
-def _first_run_dialog(text=None):
+def _first_run_dialog(text=None, log=None):
     """「正在安装…」只在真要创建环境/装依赖时弹。以前放在 ensure_env
     开头：.app 里的 python 没装齐 sys.path 时 _deps_ok() 为假，于是**每次**
     双击都闪一下这个对话框，两三秒后才发现什么都不用装——用户以为又在重装。
     text 由 app/bootstrap.install_dialog_text 按实际情况给（首次运行、Python 版本
-    变了、组件清单变了……）。"""
+    变了、组件清单变了……），log 是同一句只给终端的原句。"""
     global _FIRST_RUN_SHOWN
     if _FIRST_RUN_SHOWN:
         return
     _FIRST_RUN_SHOWN = True
     _close_launch_dialog()        # 「正在启动」换成安装说明
-    _info_dialog(text or L("首次运行：正在自动安装运行组件（约需 2–5 分钟，取决于网速）。\n"
-                           "完成后字幕窗口会自动打开——请耐心等待，不要重复打开程序。",
-                           "First launch: installing the app’s components (about 2–5 minutes, "
-                           "depending on your connection).\nThe caption window opens "
-                           "automatically when it’s done. Don’t open the app again in the "
-                           "meantime."))
+    _info_dialog(text or L("正在安装组件\n\n约 2–5 分钟，完成后自动打开窗口。\n安装期间请勿再次打开程序。",
+                           "Installing components\n\n"
+                           "This takes about 2–5 minutes. The window opens when it’s done.\n"
+                           "Don’t open the app again during installation."),
+                 log=log or dialog_log.installing())
 
 
 def _existing_instance_url(base_port):
@@ -338,7 +343,7 @@ def _existing_instance_url(base_port):
     import socket
     import urllib.request
 
-    from app.instance import PROBE_BYTES, Found, looks_like_us, peer_version, same_install
+    from app.instance import PROBE_BYTES, Found, looks_like_us, peer_ui, peer_version, same_install
     for port in range(base_port, base_port + 10):
         with socket.socket() as probe:
             probe.settimeout(0.3)
@@ -348,10 +353,35 @@ def _existing_instance_url(base_port):
         try:
             with urllib.request.urlopen(url, timeout=1.5) as resp:
                 if looks_like_us(resp.read(PROBE_BYTES).decode(errors="replace")):
-                    return Found(url, same_install(resp.headers, ROOT), peer_version(resp.headers))
+                    return Found(url, same_install(resp.headers, ROOT), peer_version(resp.headers),
+                                 peer_ui(resp.headers))
         except Exception:
             pass
     return None
+
+
+def _claim_start(args, mode):
+    """探测没认出别人、要自己起后端之前调（窗口模式在 run_with_window，浏览器模式在 main）。
+
+    同一个安装目录同一时间只许一个后端（app/instance.py take_instance_lock）：返回 None = 拿到了锁（或拿不了、
+    当作拿到），可以往下起；返回 Found = 另一份正在启动、我们等到它的端口起来了，调用方按「已有实例」办；
+    等了 WAIT_SECONDS 还没等到：打一句话、退出码 0（看护对 0 不重启）。
+    带网址、演示模式、--no-open 不拿锁、不等，照旧往下走（app/instance.py start_decision 的 plain）。"""
+    from app import instance
+    plain = args.url is None and not args.demo and not args.no_open
+    if instance.start_decision(mode, None, plain and instance.take_instance_lock(ROOT), plain) != instance.WAIT:
+        return None
+    deadline = time.monotonic() + instance.WAIT_SECONDS
+    while time.monotonic() < deadline:
+        time.sleep(instance.WAIT_STEP)
+        found = _existing_instance_url(args.port)
+        if found:
+            return found
+        if instance.take_instance_lock(ROOT):
+            # 拿着锁的那一份没开始监听就没了（启动失败、被关掉）：轮到这一份自己起
+            return None
+    print(i18n.text(instance.STARTING_TEXT, i18n.ZH))
+    sys.exit(0)
 
 
 def ensure_env():
@@ -387,11 +417,10 @@ def ensure_env():
     if not in_project_venv:
         state, lock = _acquire_bootstrap_lock()
         if state == "busy":
-            _fail_alert(L("另一个实例仍在安装组件（已等待 15 分钟）。请等它装完后再打开本程序，"
-                          "避免两边同时安装把环境写坏。",
-                          "Another copy of the app is still installing components (waited 15 "
-                          "minutes). Wait for it to finish, then open the app again, so the two "
-                          "don’t install at the same time and damage the setup."))
+            _fail_alert(L("组件仍在安装\n\n另一份 LiveCueDesk 正在安装组件。完成后重新打开。",
+                          "Components are still installing\n\n"
+                          "Another copy of LiveCueDesk is installing them. Open the app again when it "
+                          "finishes."), log=dialog_log.INSTALL_BUSY)
             return
     log_path = None
     target_version = None
@@ -427,10 +456,11 @@ def ensure_env():
                     # 联网拉约 1.4 GB。.venv 还不存在就没东西可删。8765 是 parse_args 的默认端口
                     # （这时还没解析参数），双击启动用的就是它
                     if (ROOT / ".venv").is_dir() and _existing_instance_url(8765):
-                        _fail_alert(bootstrap.rebuild_blocked_text())
+                        _fail_alert(bootstrap.rebuild_blocked_text(), log=dialog_log.REBUILD_BLOCKED)
                         sys.exit(1)
-                    _first_run_dialog(bootstrap.install_dialog_text(
-                        recorded, here, venv_existed=recorded is not None))
+                    _first_run_dialog(
+                        bootstrap.install_dialog_text(recorded, here, venv_existed=recorded is not None),
+                        dialog_log.installing(recorded, here, venv_existed=recorded is not None))
                     print("[初始化] 正在创建虚拟环境（仅需一次，可能几分钟）…")
                     import venv
 
@@ -473,11 +503,11 @@ def ensure_env():
             timer = None
             if plan["delay"] > 0:
                 import threading
-                timer = threading.Timer(plan["delay"], _first_run_dialog, args=(plan["text"],))
+                timer = threading.Timer(plan["delay"], _first_run_dialog, args=(plan["text"], plan["log"]))
                 timer.daemon = True
                 timer.start()
             else:
-                _first_run_dialog(plan["text"])
+                _first_run_dialog(plan["text"], plan["log"])
             print("[初始化] 正在安装依赖（含内置 ffmpeg，可能需要几分钟）…")
             # pip 的输出同时进终端和 logs/bootstrap-*.log：双击 .app 时 stdout 是
             # /dev/null，以前装失败了什么都不留
@@ -528,22 +558,18 @@ def ensure_env():
             os.execv(str(vpy), exec_args(argv))
     except Exception as exc:
         # 按 pip 输出里真实出现的字样说明（磁盘满 / 连不上软件包服务器 / 没有适用于
-        # 这个 Python 的安装包），附日志位置——不再把 CalledProcessError 原文给中控
+        # 这个 Python 的安装包）；日志位置、返回码只打终端——不再把 CalledProcessError 原文给中控
         try:
             from app import bootstrap
-            message = bootstrap.failure_text(exc, log_path, python_version=target_version,
-                                             root=ROOT)
+            said = bootstrap.failure_text(exc, log_path, python_version=target_version, root=ROOT)
+            (message, detail), log = said, said.log
         except Exception:
-            message = (L("自动安装未完成（{}）。\n"
-                         "请检查网络连接，然后重新打开本程序——会自动从中断处继续安装。\n"
-                         "（进阶：也可手动运行 setup.sh / setup.ps1，"
-                         "或 pip install -r requirements.txt -c constraints.txt）",
-                         "Installation didn’t finish ({}).\n"
-                         "Check your network connection, then open the app again. Installation "
-                         "picks up where it left off.\n"
-                         "(Advanced: you can also run setup.sh / setup.ps1, or pip install -r "
-                         "requirements.txt -c constraints.txt)").format(of(exc)))
-        _fail_alert(message)
+            message = L("组件安装失败\n\n检查网络连接后重新打开，将继续安装。",
+                        "Component installation failed\n\n"
+                        "Check your network, then reopen the app to continue.")
+            detail = L("技术细节：{}", "Details: {}").format(of(exc))
+            log = dialog_log.INSTALL_FAILED
+        _fail_alert(message, detail, log=log)
     finally:
         if lock is not None:
             try:
@@ -566,15 +592,16 @@ def _forget_install_failure():
     _forget_ready()
 
 
+# 组件不全、程序起不来：模块级 import 失败和后台服务缺模块（run_with_window）弹同一份
+_PARTS_MISSING = L("缺少必要组件\n\nLiveCueDesk 无法启动。\n检查网络连接后重新打开，将继续安装。",
+                   "Required components are missing\n\nLiveCueDesk can’t start.\n"
+                   "Check your network, then reopen the app to continue.")
+
 try:
     from app.translator import TRANSLATOR_CHOICES, restore_engine  # noqa: E402
 except ImportError as exc:
     _forget_install_failure()
-    _fail_alert(L("组件尚未安装完成，程序暂时无法启动（{}）。\n"
-                  "请检查网络后重新打开本程序，会自动继续安装。",
-                  "The app’s components aren’t fully installed yet, so it can’t start ({}).\n"
-                  "Check your network, then open the app again. Installation continues "
-                  "automatically.").format(of(exc)))
+    _fail_alert(_PARTS_MISSING, L("技术细节：{}", "Details: {}").format(of(exc)), log=dialog_log.PARTS_MISSING)
     sys.exit(1)
 
 
@@ -586,15 +613,15 @@ def _load_settings():
 
 def parse_args():
     p = argparse.ArgumentParser(  # i18n: terminal
-        prog="tiktok-live-translator",
-        description="监听 TikTok 直播间，把主播的语音实时转写并翻译成字幕（全部本地运行，浏览器 UI 展示）。",
+        prog="livecuedesk",
+        description="LiveCueDesk：给 TikTok 直播用的中控。把主播的语音实时转写成字幕并翻译（识别在本机；翻译看选的引擎，本机没有翻译模型时会用在线服务），手机同看；macOS 上还能看闪购状态、开始和停止闪购。",
     )
     p.add_argument("url", nargs="?", default=None,  # i18n: terminal
                    help="直播间地址（可选——不填则启动后在网页里输入），"
                         "例如 https://www.tiktok.com/@user/live；也可以直接给 .flv/.m3u8 流地址")
     p.add_argument("--target", default=None,  # i18n: terminal
                    help="字幕译成哪种语言（语言代码），默认 zh-CN（简体中文）；界面里改过的话记住上次的选择。"
-                        "顶栏「字幕译成」菜单只列 zh-CN/zh-TW/en/es，这里给别的代码（如 ja）照样生效，菜单里会多出这一项")
+                        "「字幕译成」菜单只列 zh-CN/zh-TW/en/es，这里给别的代码（如 ja）照样生效，菜单里会多出这一项")
     p.add_argument("--source", default=None,  # i18n: terminal
                    help="主播语言代码，例如 es/en/ja；也可以是逗号分隔的列表如 es,en"
                         "（自动检测但只在列表里选，最多 4 个，第一个是主语言，"
@@ -661,7 +688,7 @@ def _say(text):
         pass
 
 
-def _recover_unclosed_audits(port):
+def _recover_unclosed_audits(port, quiet_sec=None):
     """上一次没写结尾的审计（崩溃、强杀、断电时留下的）在末尾补一条 session_end（专家审查 B5，规则见
     app/audit_recover.py）。在起服务、开第一场之前做；端口上有本程序在跑（--no-open、--url 不做单实例检查）
     就整个不补。只补这个功能上线之后产生的文件（D16），任何错误都不拦启动。"""
@@ -671,9 +698,12 @@ def _recover_unclosed_audits(port):
         from app import audit_recover
         from app.audit import LOG_DIR
         from app.settings import load_settings, save_setting
+        # quiet_sec：崩溃重启那一次（看护保证上一个进程已退出）才传，刚崩掉的那份马上补结尾，不等 15 分钟；
+        # 平常不传，用 audit_recover 的默认值
+        extra = {} if quiet_sec is None else {"quiet_sec": quiet_sec}
         report = audit_recover.recover_at_startup(
             LOG_DIR, load_settings, save_setting, time.time(),
-            others_running=lambda: _existing_instance_url(port) is not None)
+            others_running=lambda: _existing_instance_url(port) is not None, **extra)
     except Exception as exc:
         print("[警告] 检查上次没写结尾的审计时出错（{}），这次不补".format(type(exc).__name__))
         return
@@ -706,7 +736,7 @@ def _check_update_guard(others_running=None):
     # 弹不出来就只剩那一行打印。两步各自兜底：打印抛了错，Windows 的消息框照样弹
     try:
         if outcome.message:
-            _info_dialog(outcome.message)
+            _info_dialog(outcome.message, log=outcome.log)
     except Exception:
         pass
     try:
@@ -716,18 +746,20 @@ def _check_update_guard(others_running=None):
         pass
     update_guard.release_lock()
     from app.relaunch import exec_args, flush_std, replace_process
-    argv = [sys.executable, str(ROOT / "main.py")] + sys.argv[1:]
+    # 退回会把新版本跟踪的文件删掉：收拾启动文件，正在用的解释器路径（里面的链接）没了就换一个
+    python = tidy_after_rollback(ROOT)
+    argv = [python, str(ROOT / "main.py")] + sys.argv[1:]
     flush_std()
     try:
         if os.name == "nt":
             replace_process(argv)          # 同 ensure_env：Windows 上起子进程、等它（I11）
-        os.execv(sys.executable, exec_args(argv))
+        os.execv(python, exec_args(argv))
     except Exception as exc:
         # 程序文件已经退回了，内存里却还是新版本的代码：不能接着往下跑。说清楚、退出；再开一次就是旧版本
         print("[错误] 已退回更新前的版本，但重新启动没成功（{}）".format(type(exc).__name__))
-        _fail_alert(L("已退回更新前的版本，但程序没能自己重新打开（{}）。请再打开一次本程序。",
-                      "The app went back to the version before the update but couldn’t reopen itself "
-                      "({}). Open the app again.").format(type(exc).__name__))
+        _fail_alert(L("已退回更新前的版本\n\nLiveCueDesk 无法自动重新打开，需手动打开。",
+                      "Reverted to the previous version\n\n"
+                      "LiveCueDesk couldn’t reopen itself. Open it again."), log=dialog_log.REOPEN_BY_HAND)
         raise SystemExit(1) from None
 
 
@@ -747,6 +779,7 @@ def _exit_again(name):
     同一次退出的回声（关终端窗口时 zsh 下的第二个 SIGHUP、同名信号 0.3 秒内又来一个）不走这里，走
     _echo_exit_signal（app/exit_signals.Dispatch，第 2 轮审查）。"""
     from app.window_close import flush_evidence
+    crash_exit.mark_quit_intent()
     _say("[警告] 又收到 {}：不再等收尾，直接退出".format(name))
     flush_evidence()
     os._exit(1)
@@ -766,6 +799,7 @@ def _exit_stuck():
     线程调（app/exit_signals.Watchdog）。只等一下在途的证据写盘，然后退出；这一场没写完的审计结尾下次启动补。"""
     from app.exit_signals import LOOP_DEADLINE_SEC
     from app.window_close import flush_evidence
+    crash_exit.mark_quit_intent()
     _say("[警告] 收到退出信号 {:g} 秒了还没退出：不再等收尾，直接退出（没写完的审计结尾，下次启动补）".format(
         LOOP_DEADLINE_SEC))
     flush_evidence()
@@ -777,6 +811,7 @@ async def _shutdown_on_signal(pipeline, name):
     然后退出。和关窗口同一套（window_close.close_session，有时限）；不回到 asyncio.run 的收尾——它要等
     默认线程池里的模型加载线程（首次下载时要好几分钟）。"""
     from app.window_close import close_session, flush_evidence
+    crash_exit.mark_quit_intent()      # 他要退：收尾途中被打断的崩不算崩，看护不拉起
     _note_exit_signal(name)
     try:
         await close_session(pipeline, reason="signal", fields={"signal": name})
@@ -791,19 +826,46 @@ async def _shutdown_on_signal(pipeline, name):
     os._exit(0)
 
 
+async def _resume_or_open_only(resume):
+    """崩溃后接着听那一步（resume 是 pipeline.resume_after_crash(...) 交来的协程）自己出错时，不让程序因此退出：
+    终端打一行警告，返回 False，调用处照「只开界面」走（删掉直播中记号、首页写「输入直播间地址」）。
+    取消（收摊、信号）照旧往外抛。"""
+    try:
+        return await resume
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        tb = exc.__traceback__                      # 出错的最里一层：文件名和行号（这条路只在直播中崩了才走到，演练做不到）
+        while tb is not None and tb.tb_next is not None:
+            tb = tb.tb_next
+        where = " @ {}:{}".format(tb.tb_frame.f_code.co_filename.replace("\\", "/").rsplit("/", 1)[-1], tb.tb_lineno) if tb else ""
+        print("[警告] 崩溃后接着听这一步出错（{}），这次只打开界面".format(type(exc).__name__ + where))
+        return False
+
+
+def _ui_mode(args, state):
+    """这一份自己的界面方式，写进首页响应头 X-TLT-UI（app/instance.py）：state 不是 None 就是原生窗口模式
+    （run_with_window 传的），否则 --no-open 是 none，其余是浏览器。"""
+    from app import instance
+    if state is not None:
+        return instance.UI_WINDOW
+    return instance.UI_NONE if args.no_open else instance.UI_BROWSER
+
+
 async def main_async(args, state=None):
     from app.pipeline import Pipeline
     from app.server import CaptionServer
     from app.updater import Updater, local_version
 
     # 上一次没写结尾的审计补一条（确认没有别的实例在跑之后、开第一场之前）
-    _recover_unclosed_audits(args.port)
+    # 崩溃重启那一次（args.restart_note 是 main() 读环境变量时挂上的，环境变量读完就删了）：刚崩掉的审计马上补结尾
+    _recover_unclosed_audits(args.port, quiet_sec=5 if getattr(args, "restart_note", None) else None)
     # 端口被占用（常见于别的软件恰好占了 8765）时自动向后找空闲端口，
     # 不让用户接触 --port 这种命令行概念
     server = None
     last_exc = None
     for port in range(args.port, args.port + 10):
-        candidate = CaptionServer(port=port)
+        candidate = CaptionServer(port=port, ui=_ui_mode(args, state))
         try:
             await candidate.start()
         except OSError as exc:
@@ -822,14 +884,16 @@ async def main_async(args, state=None):
     if server is None:
         if state is not None:
             state["failed"] = True   # 告诉窗口线程别开窗口了
-        _fail_alert(L("无法启动本地服务：端口 {}–{} 全部被占用（{}）。\n"
-                      "请关闭占用这些端口的程序后重新打开。",
-                      "Couldn’t start the local service: ports {}–{} are all in use ({}).\n"
-                      "Quit the apps using these ports, then open the app again.").format(
-                        args.port, args.port + 9, last_exc))
+        # 任何 OSError 都会走到这里，不只是端口被占，所以只说不可用；系统原话只打终端
+        _fail_alert(L("无法启动，端口不可用\n\n无法使用端口 {}–{}。\n退出占用这些端口的程序，再重新打开。",
+                      "No available ports\n\nLiveCueDesk couldn’t use ports {}–{}.\n"
+                      "Quit any apps using those ports, then reopen LiveCueDesk.").format(
+                        args.port, args.port + 9),
+                    L("系统返回：{}", "Details: {}").format(last_exc),
+                    log=dialog_log.ports_taken(args.port, args.port + 9))
         sys.exit(1)
     server.config["version"] = local_version()
-    # 界面语言的几个字段（设置行、页面重载用）。闸关着、没有一次性覆盖时一个键都不加：
+    # 界面语言的几个字段（记录与系统里的界面语言那一行、页面重载用）。闸关着、没有一次性覆盖时一个键都不加：
     # hello 里的 config 与改造前逐字节相同
     if i18n.enabled():
         server.config.update(i18n.config_info())
@@ -838,7 +902,14 @@ async def main_async(args, state=None):
     except RuntimeError as exc:   # 例如缺少翻译引擎的 API Key
         if state is not None:
             state["failed"] = True
-        _fail_alert(of(exc))
+        message = L("无法启动\n\n{}。", "Can’t start\n\n{}.").format(of(exc))
+        from app.translator import ENGINE_KEY_ENV
+        if args.translator in ENGINE_KEY_ENV:
+            # 界面里选过的引擎缺密钥时 restore_engine 已换回自动，走到这里的是命令行指定了引擎的
+            message += L("\n去掉 --translator 参数后重新启动，在「字幕 > 翻译引擎」中填写。",
+                         "\nStart again without --translator, then enter the key in "
+                         "Captions > Translation Engine.")
+        _fail_alert(message, log=getattr(exc, "log", None) or of(exc))
         sys.exit(1)
     updater = Updater(server)
     pipeline.updater = updater
@@ -846,15 +917,18 @@ async def main_async(args, state=None):
     updater.attach_pipeline(pipeline)
     server.on_control = pipeline.handle_control
     server.on_client_dropped = pipeline.on_ui_client_dropped
-    # 手机同看：上次中控开着就接着开（默认关闭）。放在这里而不是更后面，是因为
-    # 它要在界面第一次拿 hello 之前把 config["viewer"] 填好——否则卡片会先闪一下
-    # 「关闭」再跳成「已打开」。restore 自己吞掉所有异常，不会挡住启动
+    # 手机同看：每次启动都是关的（0.21.2 起不再接着上次开）。
+    # 这里把开关存档清成关、并发布「关闭」状态。放在这里而不是更后面，是因为
+    # 它要在界面第一次拿 hello 之前把 config["viewer"] 填好——否则卡片状态会晚一拍。
+    # restore 自己吞掉所有异常，不会挡住启动
     await pipeline.restore_viewer_share()
-    # 顶栏「闪购」：macOS 上装了闪购助手才往 config 里写 flash_sale、起轮询（只读 127.0.0.1:9334/status）。
+    # 顶栏「闪购」：macOS 上装了闪购助手（本程序文件夹里有 flash/，或找到了它的 .app）才往 config 里写 flash_sale、起轮询（只读 127.0.0.1:9334/status）。
     # 同样要赶在第一次 hello 之前，按钮才不会晚一拍冒出来。自己吞掉所有异常，不会挡住启动。
-    # 演示模式不接：--demo 是拿来截图、录屏验界面的，9334 上是真实店铺的真实商品，不能进截图
+    # 演示模式不接：--demo 是拿来截图、录屏验界面的，9334 上是真实店铺的真实商品，不能进截图，更不能被演示时的一次点击停掉。
+    # 演示时页面发来的 flash_control 也什么都不做（_flash_on 为假，app/pipeline_flash.py _flash_control 开头就返回）
     if not args.demo:
         await pipeline.attach_flash_sale()
+        pipeline._spawn(pipeline._publish_recap_summary())   # 「记录与系统」里「每场回顾」那一行的摘要：不等（审计文件多时不拖慢启动），自己吞异常
     if state is not None:
         state["loop"] = asyncio.get_running_loop()
         state["pipeline"] = pipeline
@@ -877,6 +951,9 @@ async def main_async(args, state=None):
     pipeline._comments_provision_task = asyncio.ensure_future(
         pipeline.provision_comments())
     update_watch = asyncio.ensure_future(updater.watch())  # noqa: F841
+    # 每天悄悄问一次 TikTok 直播间接口（app/pipeline_probe.py）：只在空闲时、有开关；--demo 不起，免得演示去联网
+    if not args.demo:
+        probe_watch = asyncio.ensure_future(pipeline.api_probe_watch())  # noqa: F841
     url = f"http://127.0.0.1:{args.port}"
     print(f"字幕界面已启动: {url}")
     if state is None and not args.no_open:
@@ -890,8 +967,14 @@ async def main_async(args, state=None):
     elif await pipeline.resume_after_update():
         # 一键更新前正在监听、几分钟内重启回来了：接着听那个房间（记号读到即删）
         print("[信息] 一键更新前正在监听，已自动恢复")
+        pipeline.discard_live_marker()      # 一键更新的记号优先：崩溃记号不再评估，删掉
+    elif await _resume_or_open_only(pipeline.resume_after_crash(getattr(args, "restart_note", None))):
+        # 看护在崩溃后重启了我们、崩之前正在听、四道关都过了：接着听同一个房间（缺口里的字幕会在界面上说明）
+        print("[信息] 崩溃后自动接着听")
     else:
-        await server.status("idle", L("在页面里输入直播间地址开始翻译", "Enter a live link to start."))
+        # 正常启动（不是崩了被拉起来）：上一次留下的直播中记号里有直播间地址和带签名的流地址，不留到下一场
+        pipeline.discard_live_marker()
+        await server.status("idle", "")      # 在哪输入由首页输入框自己的占位字说
         print("未指定直播间地址——在打开的网页里输入地址点「开始翻译」即可。")
 
     # 浏览器和命令行模式：关终端窗口（SIGHUP）、kill（SIGTERM）、Ctrl-C 先把这一场的审计收尾再退出
@@ -934,11 +1017,16 @@ def main():
     # macOS：先住进 .app 再往下走——系统按 Info.plist 登记名字和图标，Dock、
     # 菜单栏、悬停名原生正确（见 app/macbundle.py）。execve 成功就不会返回。
     if sys.platform == "darwin":
-        from app.macbundle import relaunch_inside_bundle
+        from app.macbundle import hide_old_bundle, relaunch_inside_bundle
         relaunch_inside_bundle(ROOT)
+        hide_old_bundle(ROOT)       # 改名前的旧文件夹：只剩一条给老版本重启用的链接
     # 推迟安装的记号（I7）到最终进程为止：不传给一键更新的重启和以后起的子进程
     from app.bootstrap import clear_install_deferred, launch_mark
     clear_install_deferred()
+    # 看护（app/supervisor.py）崩溃重启时传的五个环境变量：读完立刻删（一键更新的 execv 会把环境带过去，
+    # 不删就被当成又崩了一次），结果挂在 args.restart_note 上。再装原生崩溃的栈记录（faulthandler）。只在最终进程里
+    restart_note = crash_exit.take_restart_note(os.environ)
+    crash_exit.install_crash_handlers()
     # 上一跳交过来的「正在启动」提示：开好窗口时关（run_with_window）；走不到那一步（浏览器模式、出错、
     # 直接退出）也在进程退出时关掉，不留一个挂着的「正在启动」
     # （双击两次、浏览器模式下打开已有实例那条路，main() 直接 return，就靠这一句关）
@@ -949,6 +1037,7 @@ def main():
     # 闸开着、设置里还没有 ui_lang 时迁移写一次，然后定下界面语言
     i18n.settle(ROOT)
     args = parse_args()
+    args.restart_note = restart_note
     if args.target is None:   # 未显式传参：用界面里上次选的语言，都没有则简体中文
         saved = _load_settings().get("target_lang")
         args.target = (str(saved)[:12] if saved else "zh-CN")
@@ -957,7 +1046,10 @@ def main():
     args.translator, warn = restore_engine(
         args.translator, _load_settings().get("translator"))
     if warn:
-        print("[警告] " + warn)
+        from app.incident_log import no_key_fallback
+        from app.translator import terminal_label
+        print("[警告] " + no_key_fallback(terminal_label(str(_load_settings().get("translator")).strip()),
+                                          terminal_label("auto")))
     # 只 print 不够：窗口应用没有可见终端，回退提示必须能到界面上。
     # 挂在 args 上，_publish_engine 会把它带进引擎面板
     args.translator_note = warn
@@ -974,28 +1066,24 @@ def main():
         from app.hwdetect import doctor
         sys.exit(doctor())
     if not args.demo:
-        missing = []
+        missing, said = [], []       # said：同一件事打到终端的原句
         from app.ffmpeg_bin import find_ffmpeg
         if find_ffmpeg() is None:
-            missing.append(L("组件 ffmpeg 缺失：请关闭程序后重新打开，会自动补装。"
-                             "（进阶：pip install -r requirements.txt -c constraints.txt）",
-                             "Audio (ffmpeg) is missing. Quit and reopen the app to install it "
-                             "automatically. (Advanced: pip install -r requirements.txt -c "
-                             "constraints.txt)"))
+            missing.append(L("音频组件未安装。", "Audio isn’t installed."))
+            said.append(dialog_log.FFMPEG_MISSING)
         try:
             import faster_whisper  # noqa: F401
         except ImportError:
-            missing.append(L("组件 faster-whisper 缺失：请关闭程序后重新打开，会自动补装。"
-                             "（进阶：pip install -r requirements.txt -c constraints.txt "
-                             "或运行 setup 脚本）",
-                             "faster-whisper is missing. Quit and reopen the app to install it "
-                             "automatically. (Advanced: pip install -r requirements.txt -c "
-                             "constraints.txt, or run the setup script.)"))
+            print("[提示] 缺组件 faster-whisper")
+            missing.append(L("语音识别组件未安装。", "The speech recognition component isn’t installed."))
+            said.append(dialog_log.ASR_MISSING)
         if missing:
             if args.url:
-                _fail_alert(L("\n", "\n").join(missing))
+                missing.append(L("重新打开后将自动安装。", "Reopen the app to finish installing."))
+                _fail_alert(L("缺少必要组件\n\n", "Required components are missing\n\n")
+                            + L("\n", "\n").join(missing), log="\n".join(said))  # i18n: terminal
                 sys.exit(1)
-            for m in missing:
+            for m in said:
                 print("⚠️ " + m)
     use_window = not args.browser and not args.no_open
     if use_window:
@@ -1010,13 +1098,15 @@ def main():
             # 浏览器模式下双击两次：同样复用已有实例（窗口模式在 run_with_window 里处理）
             if not args.no_open and args.url is None:
                 existing = _existing_instance_url(args.port)
+                if not existing:
+                    existing = _claim_start(args, "browser")
                 if existing:
                     print("[信息] 检测到程序已在运行，直接打开现有界面 " + existing.url)
                     # 不是这个文件夹里的这一份：照旧打开它，但说一声（同 run_with_window）
                     from app.instance import other_install_text
                     note = other_install_text(existing)
                     if note is not None:
-                        _info_dialog(note)
+                        _info_dialog(note, log=dialog_log.other_install(existing))
                     webbrowser.open(existing.url)
                     return
                 _check_update_guard()
@@ -1029,6 +1119,7 @@ def main():
         # 谁都不等。还没写完的 wav 和索引行最多再等 2 秒（app/window_close.flush_evidence）
         from app.window_close import flush_evidence
         flush_evidence()
+        crash_exit.mark_quit_intent()
         print("\n已退出。")
         # 模型加载跑在默认执行器的非 daemon 线程上（且被 shield 刻意保活），
         # 正常退出要 join 它——首次下载时按 Ctrl-C 会静默卡住好几分钟。
@@ -1068,24 +1159,30 @@ def run_with_window(args):
 
     # 已有实例在跑（比如双击了两次）？直接把窗口开到现有实例上，不再起后端
     existing = _existing_instance_url(args.port)
+    if not existing:
+        existing = _claim_start(args, "window")
     if existing:
+        from app import instance
+        plain = args.url is None and not args.demo
+        if instance.start_decision("window", existing, True, plain) == instance.ALREADY_RUNNING:
+            # 对方已经开着窗口：不再开第二个（两个一模一样的窗口、两个程序坞图标）。退出码 0：看护不重启
+            print(i18n.text(instance.ALREADY_RUNNING_TEXT, i18n.ZH))
+            return
         print("[信息] 检测到程序已在运行，打开已有实例的窗口")
         # 端口上那一份不是这个文件夹里的（新下了一版、旧的还开着；或者开着另一个副本）：照旧打开它，
         # 但说清楚打开的是哪一份，不然看起来像「界面自己变了」（app/instance.py other_install_text）。
         # 和下面 --url 那句并进同一个框：_info_dialog 同一时刻只管一个
-        from app.instance import other_install_text
-        notes = []
-        other = other_install_text(existing)
-        if other is not None:
-            notes.append(other)
+        from app.instance import ALREADY_OPEN_TITLE, other_install_text
+        link_note = None
         if args.url:
             # 地址没有送进那个实例：明说，别让用户以为已经在监听
-            notes.append(L("程序已经在运行，这次给的直播间地址没有自动开始。\n"
-                           "请在已打开的窗口里粘贴地址后点「开始翻译」。",
-                           "The app is already running, so this live link didn’t start "
-                           "automatically.\nPaste the link in the open window, then click Start."))
-        if notes:
-            _info_dialog(L("\n\n", "\n\n").join(notes))
+            link_note = L("直播间未自动开始。可在已打开的窗口中粘贴链接，点「开始翻译」。",
+                          "This live link didn’t start. You can paste it in the open window, then click Start.")
+        note = other_install_text(existing, link_note)
+        if note is None and link_note is not None:
+            note = ALREADY_OPEN_TITLE + link_note
+        if note is not None:
+            _info_dialog(note, log=dialog_log.other_install(existing, link_not_started=bool(args.url)))
         from app.macbrand import brand_mac_app
         from app.window_attention import expose_attention
         from app.window_close import confirm_localization_kwargs
@@ -1095,8 +1192,11 @@ def run_with_window(args):
         # 这个窗口不 guard_close（后端在另一个进程里），localization 只给页面里 JS confirm()
         # 的按钮用。今天没传、用 pywebview 自带的文字；关窗表里有了 global.ok（M11）才传，与闸无关
         loc = confirm_localization_kwargs(webview.create_window, lang)
+        # 默认 1200×800、不超过屏幕可用的范围，拿不到退回 1000×760（app/window_size.py）
+        from app.window_size import MIN_SIZE, available_screen_size, main_window_size
+        width, height = main_window_size(available_screen_size(webview))
         window = webview.create_window(i18n.text(APP_NAME, lang), existing.url,
-                                       width=1000, height=760, min_size=(420, 480), **loc)
+                                       width=width, height=height, min_size=MIN_SIZE, **loc)
         _close_launch_dialog()
         # 语言切换发生在另一个进程里，这个进程收不到：页面重载后经 JS 桥告诉窗口。
         # 建窗时没传 localization 的，切换时也不往里写（app/window_lang.py）
@@ -1130,10 +1230,22 @@ def run_with_window(args):
         except Exception as exc:
             if isinstance(exc, ImportError):
                 _forget_install_failure()      # 缺模块：下次启动立刻重试安装
-            _fail_alert(L("后台服务异常退出：{}", "The background service quit unexpectedly: {}")
-                        .format(of(exc)))
+                message = _PARTS_MISSING
+            elif sys.platform == "darwin":
+                message = L("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n"
+                            "如再次发生，将运行日志（run.log）发送给开发者。位置见常见问题。",
+                            "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\n"
+                            "If it happens again, send the run log (run.log) to the developer. "
+                            "See the FAQ for its location.")
+            else:
+                # 运行日志只在 macOS 上写（app/runlog.py）：别的系统上没有这个文件，报错原话留在弹框里
+                message = L("LiveCueDesk 意外退出\n\n重新打开 LiveCueDesk。\n后台服务异常退出：{}",
+                            "LiveCueDesk quit unexpectedly\n\nReopen LiveCueDesk.\n"
+                            "The background service quit unexpectedly: {}").format(of(exc))
+            _fail_alert(message, log=dialog_log.backend_crashed(of(exc)))
             flush_evidence()
-            os._exit(1)
+            # 缺模块（ImportError）是起不来，不是崩：退出码 1，看护不重启；其余未预料的异常是崩：退出码 70
+            os._exit(1 if isinstance(exc, ImportError) else crash_exit.EXIT_CRASH)
 
     thread = threading.Thread(target=backend, daemon=True)
     thread.start()
@@ -1162,10 +1274,13 @@ def run_with_window(args):
     # 「浮窗」按钮。要在开主窗口之前挂：页面一加载就会读 hello。任何失败都只是没有这个功能
     float_host = None
     try:
-        from app.float_window import FloatWindowHost, keep_website_data, screens_from_webview
+        from app.float_window import (FloatWindowHost, install_mac_float_panel, keep_website_data,
+                                      screens_from_webview)
         if state.get("pipeline") is not None:
             # keep_website_data：macOS 上开浮窗不再清掉共用的 WebKit 数据（主页面的 localStorage、
             # 流地址解析攒的 cookie），见 app/float_window.py
+            # macOS 上别的软件全屏时浮窗也看得到；要在浮窗第一次被建之前装，装不上只打一行警告
+            install_mac_float_panel()
             float_host = FloatWindowHost(keep_website_data(webview), url,
                                          screens=screens_from_webview(webview))
             state["pipeline"].attach_float_host(float_host, state.get("loop"))
@@ -1174,12 +1289,15 @@ def run_with_window(args):
         print("[警告] 浮窗不可用：{}".format(exc))
     try:
         # 标题和关窗确认框先用启动时的界面语言；页面加载好后经 JS 桥告诉窗口它的语言（运行中
-        # 在设置里换了语言，页面会重载），标题与确认框再跟着换（app/window_lang.py）
+        # 在「记录与系统 > 界面语言」里换了语言，页面会重载），标题与确认框再跟着换（app/window_lang.py）
         lang = i18n.current()
         # 正在监听时关窗口先确认；待机时直接关（判断和文案见 app/window_close.py）
         loc = localization_kwargs(webview.create_window, lang)
+        # 默认 1200×800、不超过屏幕可用的范围，拿不到退回 1000×760（app/window_size.py）
+        from app.window_size import MIN_SIZE, available_screen_size, main_window_size
+        width, height = main_window_size(available_screen_size(webview))
         window = webview.create_window(i18n.text(APP_NAME, lang), url,
-                                       width=1000, height=760, min_size=(420, 480), **loc)
+                                       width=width, height=height, min_size=MIN_SIZE, **loc)
         launch_mark("窗口创建")  # i18n: terminal
         end_launch()
         _close_launch_dialog()    # 窗口马上就出来（webview.start 要等窗口关了才返回，所以在它之前关）
@@ -1213,5 +1331,25 @@ def run_with_window(args):
     finish.finish()
 
 
+def _run_main():
+    """__main__ 外面包一层：未捕获的异常是「程序自己崩了」，退出码换成 crash_exit.EXIT_CRASH（看护据此重启）。
+    SystemExit（各种启动失败、sys.exit）、KeyboardInterrupt 原样放过；缺模块（ImportError）和以前一样退出码 1。"""
+    try:
+        main()
+    except (SystemExit, KeyboardInterrupt, ImportError):
+        raise
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        try:
+            from app.window_close import flush_evidence
+        except BaseException:
+            def flush_evidence():          # 连这个都 import 不了：没有要等的，照样退出
+                return 0
+        # 直接一句 flush_evidence()（它自己不抛）：tests/test_asr_evidence.py 的语法树检查只认这种写法
+        flush_evidence()
+        os._exit(crash_exit.EXIT_CRASH)
+
+
 if __name__ == "__main__":
-    main()
+    _run_main()

@@ -3,8 +3,7 @@
 Pipeline._run_session 的重连循环每轮问它一次；界面文字、审计、解析请求都还在 pipeline 里。
 拆出来是为了能单独测：pipeline.py 五千多行，_run_session 两百多行，规则写在里面就没法单独验。
 
-V1Policy 是 2026-10-19 之前写在 _run_session 里的规则，原样搬过来（纯搬移，逐行比对见
-asr-bench/live-stability/impl/check_move.py）：
+V1Policy 是 2026-10-19 之前写在 _run_session 里的规则，原样搬过来（纯搬移，当时逐行比对过，比对脚本不在本仓库）：
   * 退避 min(30, 2 ** 连续重连次数)，只有一轮收满 30 秒音频、或房间回到在播时才清零；
   * 每次重连都重新解析流地址；
   * 连续「一帧音频都没有」的轮次（重连时解析失败也算一轮）超过预算就放弃：房间地址 5 次，
@@ -101,10 +100,10 @@ class V1Policy:
         return {"reconnect_policy": self.name}
 
 
-# ---- V2（2026-10-19，改进清单第 3 条；设计 asr-bench/live-stability/design.md §2.3）----
+# ---- V2（2026-10-19，改进清单第 3 条；设计记录不在本仓库）----
 
 # 默认开。应急退回 V1 不改代码：环境变量 TLT_RECONNECT_V2=0（和 TLT_COMMENT_GUARD=off 一个路数）。
-# 测试要测哪一边就显式 monkeypatch 这一项（CLAUDE.md 第九条那次的教训：别靠默认值变绿）
+# 测试要测哪一边就显式 monkeypatch 这一项，别靠默认值变绿
 RECONNECT_V2 = True
 REUSE_MODES = ("reuse", "reuse_capped", "reuse_failed_capped")
 

@@ -6,7 +6,7 @@
 //   2. 长句不截断：整句写进页脚，页脚这时可以换行长高（.copyright.noting），字用 --label-2；
 //   3. 提示都显示完，版权那一行原样恢复（版本号回来，页脚回到一行高）——版权那行字本身不动；
 //   4. 页面对一次点击的回应照旧立刻显示；被它顶掉的服务端提示之后完整再显示一遍，不丢；
-//      「检查更新中…」是占位，结果一到直接换掉它；
+//      「正在检查更新…」是占位，结果一到直接换掉它；
 //   5. 顶部已经挂着同一句持续提示（改发 Google：后端 notice 和持续提示各发一次）时页脚不重复这一句。
 // 页面在 node:vm 里真的跑一遍（tests/desktop-dom.mjs），中文页、英文页各走一遍。fire(ms) 触发的是时长正好为 ms 的定时器。
 import { test } from "node:test";
@@ -22,26 +22,28 @@ const ROOM = "https://www.tiktok.com/@luna_demo/live";
 
 const TEXT = {
   zh: {
-    // app/pipeline.py _quota_fallback 改发 Google 那句（约 100 字）
-    google: "DeepL 免费额度已用完，且本机没有可用的本地模型，已自动改用 Google 免费接口继续翻译——注意：字幕文本会" +
-            "发送给 Google。在 DeepL 升级/续费后重选 DeepL 即可回来。",
+    // app/pipeline.py _quota_fallback 改发 Google 那句：第一行主行，换行后是详情
+    google: "DeepL 额度已用完，字幕将发送至 Google\nDeepL 免费额度已用完，本机没有可用的本地模型。\n" +
+            "DeepL 升级或续费后，停止监听并在「字幕 > 翻译引擎」中重新选择 DeepL。",
     a: "已是最新版本", b: "违禁词表已修改，停止后再开始才生效", c: "浮窗没能打开",
-    checking: "检查更新中…", offline: "未连接到本地服务", gone: "这条弹幕已经不在列表里",
+    checking: "正在检查更新…", offline: "未连接", gone: "弹幕已不在列表中",
   },
   en: {
-    google: "The DeepL free quota is used up, and no local model is available on this computer, so the app " +
-            "switched to Google (free) to keep translating. Captions are now sent to Google. After you upgrade or " +
-            "renew DeepL, choose DeepL again to switch back.",
+    google: "DeepL quota used up. Captions are sent to Google.\nThe DeepL free quota is used up, and no local " +
+            "model is available on this computer.\nAfter you upgrade or renew DeepL, click Stop and choose DeepL " +
+            "again in Captions > Translation Engine.",
     a: "You’re on the latest version", b: "The banned-term list changed. Stop and Start to apply it.",
     c: "The floating window couldn’t open",
-    checking: "Checking for updates…", offline: "Not connected to the local service",
-    gone: "That comment is no longer in the list",
+    checking: "Checking for updates…", offline: "Not connected",
+    gone: "Comment no longer in the list",
   },
 };
 
 // web/app.js noticeMs：10 秒起，每 50 个字多 1 秒，最多 12 秒；汉字和全角标点按两个字算
 const msFor = (text) => Math.min(12000, 10000 + 1000 * Math.floor(
   (text.length + (text.match(/[\u3000-\u9fff\uff00-\uffef]/g) || []).length) / 50));
+
+const mainOf = (text) => text.split("\n")[0];      // 第一行是主行，换行后是详情
 
 function hello(page, extra) {
   page.push({ type: "hello", config: Object.assign({ status: { state: "live", detail: "" }, room_url: ROOM,
@@ -73,16 +75,17 @@ for (const lang of ["zh", "en"]) {
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  test(lang + "：长句整句写进页脚、按字数多停一会儿；页脚这时可以换行长高，字用 --label-2", () => {
+  test(lang + "：长句的主行写进页脚、整句在悬停里，按整句的字数多停一会儿；页脚这时可以换行长高，字用 --label-2", () => {
     const page = runDesktop(lang);
     hello(page);
     const foot = () => page.el("app-version").textContent;
     notice(page, W.google);
-    assert.equal(foot(), " · " + W.google, "一个字不截");
+    assert.equal(foot(), " · " + mainOf(W.google), "主行一个字不截");
+    assert.equal(page.el("app-version").title, W.google, "整句在悬停里，一个字不截");
     assert.equal(msFor(W.google), 12000, "长句停 12 秒（中文约 100 字、英文约 240 个字母都是）");
     assert.equal(page.el("app-version").cls.includes("noting"), true);
     page.fire(10000);
-    assert.equal(foot(), " · " + W.google, "10 秒还没到点");
+    assert.equal(foot(), " · " + mainOf(W.google), "10 秒还没到点");
     page.fire(12000);
     assert.equal(foot(), " · v1.2.3");
     // 短句 10 秒
@@ -92,13 +95,13 @@ for (const lang of ["zh", "en"]) {
     assert.equal(foot(), " · v1.2.3");
   });
 
-  test(lang + "：点了什么的回应立刻显示；被顶掉的服务端提示之后完整再显示一遍；「检查更新中…」结果一到就换掉", () => {
+  test(lang + "：点了什么的回应立刻显示；被顶掉的服务端提示之后完整再显示一遍；「正在检查更新…」结果一到就换掉", () => {
     const page = runDesktop(lang);
     hello(page);
     const foot = () => page.el("app-version").textContent;
     notice(page, W.a);
     notice(page, W.b);
-    page.el("app-version").click();                           // 点版本号：「检查更新中…」立刻出来，顶掉正显示的 A
+    page.el("app-version").click();                           // 点版本号：「正在检查更新…」立刻出来，顶掉正显示的 A
     assert.equal(foot(), " · " + W.checking);
     notice(page, W.a);                                        // 已经排着的同一句不再排第二遍
     // 检查的结果是服务端的 notice：直接换掉占位，不排在它后面等 8 秒
@@ -128,9 +131,10 @@ for (const lang of ["zh", "en"]) {
     notice(page, W.a);
     notice(page, W.google);
     page.fire(msFor(W.a));
-    assert.equal(foot(), " · " + W.google);
+    assert.equal(foot(), " · " + mainOf(W.google));
     page.push({ type: "incident", id: "engine:google-fallback", level: "warn", text: W.google });
-    assert.equal(page.el("incident-bar").textContent, W.google);
+    assert.equal(page.el("incident-bar").textContent,
+                 W.google.replace("\n", lang === "zh" ? "详情" : "Details"), "主行 + 「详情」按钮 + 后面几行");
     assert.equal(foot(), " · v1.2.3", "顶部已经在说：页脚这句让出来");
     // 持续提示挂着时又来同一句：不进页脚
     notice(page, W.google);
@@ -155,19 +159,29 @@ for (const lang of ["zh", "en"]) {
   });
 }
 
-test("样式：页脚显示提示时可以长高、长句换行，字用 --label-2；平时仍是一行 22px，版权那行字不动", () => {
+// 这一条的 .copyright / .copyright.noting 只管首页（整页那一列的最后一行）。直播画面另有 body:not(.home) 的规则：
+// 平时 display:none，有提示时 fixed 叠在取景框下面、padding 0、最多两行（细节在 tests/live-layout.test.mjs），
+// 这里只钉那两条确实盖在首页规则上面
+test("样式（首页）：页脚显示提示时可以长高、长句换行，字用 --label-2；平时仍是一行 22px，版权那行字不动", () => {
   const rule = (sel) => {
-    const m = style.match(new RegExp("(^|\\n)" + sel.replace(/[.#]/g, "\\$&") + " \\{([^}]*)\\}"));
+    const m = style.match(new RegExp("(^|\\n)" + sel.replace(/[.#()]/g, "\\$&") + " \\{([^}]*)\\}"));
     assert.ok(m, "找不到 " + sel);
     return m[2];
   };
-  assert.match(rule(".copyright"), /height: 22px;/);
+  // 平时一行 22px：最小高度和行高各 22（以前只写一条 /height: 22px;/，是靠这两条的子串碰上的）
+  assert.match(rule(".copyright"), /(^|[\s;])min-height: 22px;/);
+  assert.match(rule(".copyright"), /(^|[\s;])line-height: 22px;/);
   assert.match(rule(".copyright"), /color: var\(--label-3\);/);
   const noting = rule(".copyright.noting");
-  assert.match(noting, /height: auto;/);
-  assert.match(noting, /min-height: 22px;/);
-  assert.match(noting, /line-height: 16px;/);
-  assert.match(noting, /padding: 3px 16px;/, "一行时 3 + 16 + 3 = 22px，和平时一样高");
+  assert.match(noting, /(^|[\s;])height: auto;/);
+  assert.match(noting, /(^|[\s;])min-height: 22px;/);
+  assert.match(noting, /(^|[\s;])line-height: 16px;/);
+  assert.match(noting, /padding: 3px 16px;/, "一行时 3 + 16 + 3 = 22px，和平时一样高（首页）");
   assert.match(rule("#app-version.noting"), /color: var\(--label-2\);/);
-  assert.match(html, /<div class="copyright">Copyright &copy; 2026 Elon Mei \(EM917\)\. All rights reserved\. &middot; <a [^>]*>MIT License<\/a><span id="app-version"/);
+  // 直播画面：平时不显示；有提示时 fixed 叠着、不带首页那 3px 16px 的内边距
+  assert.match(rule("body:not(.home) .copyright:not(.noting)"), /display: none;/);
+  const liveNoting = rule("body:not(.home) .copyright.noting");
+  assert.match(liveNoting, /position: fixed;/);
+  assert.match(liveNoting, /(^|[\s;])padding: 0;/);
+  assert.match(html, /<div class="copyright">Copyright &copy; 2026 Elon Mei \(EM917\) &middot; <a [^>]*>MIT License<\/a><span id="app-version"/);
 });

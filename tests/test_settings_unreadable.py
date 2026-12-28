@@ -388,7 +388,7 @@ def _pipeline():
 
 
 @posix_only
-def test_an_unreadable_settings_file_gets_a_banner_until_it_reads_again(settings_file, unreadable):
+def test_an_unreadable_settings_file_gets_a_banner_until_it_reads_again(settings_file, unreadable, capsys):
     settings.load_settings()
     p = _pipeline()
 
@@ -404,10 +404,12 @@ def test_an_unreadable_settings_file_gets_a_banner_until_it_reads_again(settings
     assert shown["level"] == "warn"
     assert str(settings_file) in shown["text"]
     assert os.strerror(errno.EACCES) in shown["text"]
-    assert "不会保存" in shown["text"]
+    assert shown["text"].split("\n")[0] == "无法读取设置，更改不会保存"
     assert_plain(shown["text"])
     assert [m["level"] for m in p.server.incidents("settings-unreadable")] == ["warn", "clear"]
     assert "settings-corrupt" not in p.server.config.get("incidents", {})
+    assert ("[提示] 读不出设置文件 {}：{}。为了不盖掉里面原有的设置，在它能读出来之前，改的设置都不会保存\n".format(
+        settings_file, "[Errno {}] {}".format(errno.EACCES, os.strerror(errno.EACCES)))) in capsys.readouterr().out       # 终端：改短以前的原句
 
 
 @posix_only
@@ -419,7 +421,8 @@ def test_the_unreadable_settings_banner_reads_as_english(settings_file, unreadab
         run(p._announce_settings_backup())
     [msg] = p.server.incidents("settings-unreadable")
     text = i18n.render(msg["text"], EN)
-    assert text.startswith("Couldn’t read the settings file {}: ".format(settings_file))
+    assert text.startswith("Can’t read settings. Changes won’t be saved.\n")
+    assert "\nDetails: {}: ".format(settings_file) in text
     assert os.strerror(errno.EACCES) in text
     assert not CJK.search(text.replace(str(settings_file), ""))
 

@@ -27,24 +27,33 @@ test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(V.UI_LANG, "en");
 });
 
+// R4 量过的是改之前胶囊里那一整句；被拒的几种现在拆成两半，量过的那一句就是两半接起来的整句
+const wholeStatus = (s) => V.statusText(s) + (V.statusNext(s) ? " · " + V.statusNext(s) : "");
+
 test("连接状态胶囊：短写法，{n} 填上秒数", () => {
   assert.equal(V.statusText("connecting"), "Connecting…");
   assert.equal(V.statusText("connected"), "Connected");
-  assert.equal(V.statusText("reconnecting", 4), "Reconnecting in 4 sec…");
-  assert.equal(V.statusText("reconnecting"), "Reconnecting in 0 sec…");
-  assert.equal(V.statusText("denied"), "Link expired · Ask for a new QR code");
+  assert.equal(V.statusText("reconnecting", 4), "Reconnecting in 4 sec");
+  assert.equal(V.statusText("reconnecting"), "Reconnecting in 0 sec");
+  // 被拒的几种拆成两半（新界面）：前半句在顶栏和取景框标题，后半句（该怎么办）是取景框第二行；用 “ · ” 接起来就是原来的整句
+  assert.equal(V.statusText("denied"), "Link expired");
+  assert.equal(V.statusNext("denied"), "Ask the operator for a new QR code");
+  assert.equal(V.statusText("denied") + " · " + V.statusNext("denied"), "Link expired · Ask the operator for a new QR code");
   // 地址栏和这台手机上都没有口令：链接并没有失效，不和 4401 共用 denied（顺延事项，#148 / D5 的后果）
-  assert.equal(V.statusText("nokey"), "No access key · Scan the QR code");
-  assert.ok(V.statusText("nokey").length <= V.statusText("denied").length, "胶囊放得下（R4）");
-  assert.equal(V.statusText("full"), "Full (12 max) · Try again later");
-  assert.equal(V.statusText("off"), "Operator stopped sharing");
+  assert.equal(V.statusText("nokey"), "No access key");
+  assert.equal(V.statusNext("nokey"), "Scan the QR code again");
+  assert.ok(wholeStatus("nokey").length <= wholeStatus("denied").length, "整句放得下（R4）");
+  assert.equal(V.statusText("full"), "Full (12 max)");
+  assert.equal(V.statusNext("full"), "Try again later");
+  assert.equal(V.statusText("off"), "Phone Viewing stopped");
+  assert.equal(V.statusNext("off"), "");
   assert.equal(V.statusText("stale", 50), "No updates for 50 sec");
   assert.equal(V.statusText("whatever"), "Status unknown");
 });
 
 test("直播状态：与桌面同一套词，认不出的写 Status unknown", () => {
   assert.equal(V.streamText("idle"), "Not started");
-  assert.equal(V.streamText("connecting"), "Connecting");
+  assert.equal(V.streamText("connecting"), "Stream connecting…");
   assert.equal(V.streamText("live"), "Live");
   assert.equal(V.streamText("ended"), "Stream ended");
   assert.equal(V.streamText("error"), "Stopped");
@@ -52,7 +61,7 @@ test("直播状态：与桌面同一套词，认不出的写 Status unknown", ()
 });
 
 test("报警开关提示：关着写一句，开着是空串（调用方据此隐藏）", () => {
-  assert.equal(V.alertModeText(false), "Banned-term alerts are off for this session.");
+  assert.equal(V.alertModeText(false), "Banned-Term Alerts: Off");
   assert.equal(V.alertModeText(true), "");
 });
 
@@ -62,7 +71,7 @@ test("重译按钮：各状态的字，可点与否与中文相同", () => {
   assert.deepEqual(V.retranslateLabel("pending", false), { hidden: false, text: "Retranslating…", disabled: true });
   assert.deepEqual(V.retranslateLabel("ok", true), { hidden: false, text: "Retranslated", disabled: true });
   assert.deepEqual(V.retranslateLabel("failed", false),
-    { hidden: false, text: "Couldn’t Retranslate · Try Again", disabled: false });
+    { hidden: false, text: "Couldn’t retranslate · Retry", disabled: false });
   assert.deepEqual(V.retranslateLabel("weird", true), { hidden: false, text: "Retranslate", disabled: true });
 });
 
@@ -143,7 +152,9 @@ function makeNode(tag, attrs) {
 const IDS = ["conn-dot", "conn-text", "stream-text", "alert-badge", "alert-count", "stale-line",
   "alert-mode-line", "demo-banner", "incident-list", "health-line", "alert-section", "alert-list",
   "alert-clear-seen", "caption-section", "caption-list", "jump-latest", "comment-toggle",
-  "comment-count", "comment-list", "ring-toggle", "lang-toggle", "lang-toggle-text"];
+  "comment-count", "comment-list", "ring-toggle", "lang-toggle", "lang-toggle-text",
+  // 新界面：标志、两个取景框、弹幕那一行的灯和状态字（英文页上同样不许有中文）
+  "page-mark", "state-frame", "state-title", "state-next", "end-frame", "end-title", "comment-lamp", "comment-state"];
 
 // 在替身挂在全局上时跑整页：drive(page) 里收消息、关连接。now 是可调的假时钟（毫秒）；
 // tick() 把页面注册的 setInterval 回调各跑一次（1 秒的连接秒表等），时间不会自己走
@@ -238,32 +249,37 @@ test("一整场：健康提示、报警四档（含认不出的分级）、译�
   });
 
   assert.equal(els["stream-text"].textContent, "Live");
-  assert.equal(els["alert-mode-line"].textContent, "Banned-term alerts are off for this session.");
-  assert.equal(els["health-line"].children[1].textContent, "Recognition is falling behind. Alerts will be delayed.");
+  assert.equal(els["alert-mode-line"].textContent, "Banned-Term Alerts: Off");
+  assert.equal(els["health-line"].children[1].textContent, "Speech recognition is behind. Alerts are delayed.");
   assert.equal(els["incident-list"].children[0].textContent, "Disk almost full");
 
-  // 报警卡片：新的在上。分级 + 弯引号，词条单独一截（名字，translate="no"），再是时间
+  // 报警卡片：新的在上。分级是单独的小标签（新界面，代替三角图标）；后面弯引号，词条单独一截（名字，translate="no"），
+  // 再是时间（单独一截，靠右）。拼起来和以前的整串一样：Exact “descuento” 12:00:00
   const cards = els["alert-list"].children;
-  const heads = cards.map((c) => c.children[0].children[0].children[1].children.map((s) => s.textContent));
-  const time = heads[0][2].slice(2);
+  const label = (c) => c.children[0].children[0];
+  const kinds = cards.map((c) => label(c).children[0].textContent);
+  const terms = cards.map((c) => label(c).children[1].children[0].children.map((s) => s.textContent));
+  const times = cards.map((c) => label(c).children[1].children[1].textContent);
+  const time = times[0].slice(1);
   assert.match(time, /^\d\d:\d\d:\d\d$/);
-  assert.deepEqual(heads.map((h) => h[0]), ["Exact “", "Similar “", "Variant “", "Exact “"],
-    "认不出的分级兜底与桌面一样写 Exact");
-  heads.forEach((h) => { assert.equal(h[1], "descuento"); assert.equal(h[2], "” " + time); });
-  assert.equal(cards[0].children[0].children[0].children[1].children[1].getAttribute("translate"), "no");
-  assert.equal(cards[0].children[0].children[1].getAttribute("aria-label"), "Dismiss this alert (this phone only)");
-  const ctxZh = (card) => card.children[2].textContent;
+  assert.deepEqual(kinds, ["Exact", "Similar", "Variant", "Exact"], "认不出的分级兜底与桌面一样写 Exact");
+  terms.forEach((t) => assert.deepEqual(t, [" “", "descuento", "”"]));
+  times.forEach((t) => assert.equal(t, " " + time));
+  assert.equal(kinds[0] + terms[0].join("") + times[0], "Exact “descuento” " + time, "和以前的整串逐字相同");
+  assert.equal(label(cards[0]).children[1].children[0].children[1].getAttribute("translate"), "no");
+  assert.equal(cards[0].children[0].children[1].getAttribute("aria-label"), "Hide this alert (this phone only)");
+  const ctxZh = (card) => card.children[1].textContent;     // 新界面译文在上：卡片的第二个孩子（第一个是标题行）
   assert.equal(ctxZh(cards[0]), "Translating…", "报警译文还没到");
-  assert.equal(ctxZh(cards[2]), "Couldn’t translate (timed out). See the original above.");
-  assert.equal(ctxZh(cards[1]), "Couldn’t translate. See the original above.",
-    "没有原因时的兜底也要英文，且与桌面 app.js 一样整句不带括号");
+  assert.equal(ctxZh(cards[2]), "Translation failed");
+  assert.equal(ctxZh(cards[1]), "Translation failed",
+    "有没有原因都是同一句，原因不上手机");
 
-  const caps = els["caption-list"].children;
-  assert.equal(caps[0].children[2].textContent, "Couldn’t translate (timed out). See the original above.");
-  assert.equal(caps[1].children[2].textContent, "Couldn’t translate. See the original above.");
-  assert.equal(caps[2].children[2].textContent, "Translating…");
+  const caps = els["caption-list"].children;   // 卡片：时间行、译文、原文、重译
+  assert.equal(caps[0].children[1].textContent, "Translation failed");
+  assert.equal(caps[1].children[1].textContent, "Translation failed");
+  assert.equal(caps[2].children[1].textContent, "Translating…");
   assert.equal(caps[0].children[3].textContent, "Retranslate");
-  assert.equal(caps[3].children[3].textContent, "Couldn’t Retranslate · Try Again");
+  assert.equal(caps[3].children[3].textContent, "Couldn’t retranslate · Retry");
   assert.equal(caps[4].textContent, "── New session ──");
 
   assert.equal(els["comment-list"].children[0].children[1].textContent, "Translating…");
@@ -271,7 +287,7 @@ test("一整场：健康提示、报警四档（含认不出的分级）、译�
   assertNoChinese(els);
 });
 
-test("识别明显落后、弹幕各状态（认不出的按暂时不可用）", () => {
+test("识别明显落后、弹幕各状态（认不出的按不可用）", () => {
   const seen = [];
   const els = runPage(({ send, elements }) => {
     send({ type: "health", level: "degraded" });
@@ -280,17 +296,17 @@ test("识别明显落后、弹幕各状态（认不出的按暂时不可用）",
       seen.push(elements["comment-toggle"].dataset.sourceText);
     }
   });
-  assert.equal(els["health-line"].children[1].textContent, "Detection degraded: recognition is far behind.");
-  assert.deepEqual(seen, ["Not connected", "Connecting…", "Connected", "Temporarily unavailable",
-                          "Temporarily unavailable"]);
+  assert.equal(els["health-line"].children[1].textContent, "Speech recognition trouble. Captions and alerts may be missing.");
+  assert.deepEqual(seen, ["Not connected", "Connecting…", "Connected", "Unavailable",
+                          "Unavailable"]);
   seen.forEach(english);
   assertNoChinese(els);
 });
 
 test("断线：胶囊按关闭码写短句，直播状态盖成 Status unknown", () => {
-  for (const [code, text] of [[4401, "Link expired · Ask for a new QR code"],
-                              [4429, "Full (12 max) · Try again later"],
-                              [4403, "Operator stopped sharing"]]) {
+  for (const [code, text] of [[4401, "Link expired"],
+                              [4429, "Full (12 max)"],
+                              [4403, "Phone Viewing stopped"]]) {
     const els = runPage(({ ws, send }) => {
       send({ type: "status", state: "live" });
       ws.onclose({ code });
@@ -309,7 +325,7 @@ test("连着 75 秒后掉线：掉线那一刻是普通的重连倒计时，不�
     clock.now += 75000;
     ws.onclose({ code: 1006 });
   });
-  assert.match(els["conn-text"].textContent, /^Reconnecting in \d+ sec…$/);
+  assert.match(els["conn-text"].textContent, /^Reconnecting in \d+ sec$/);
   assert.equal(els["stale-line"].classList.contains("hidden"), true);
   assertNoChinese(els);
 });
@@ -331,10 +347,10 @@ test("断开 61 秒才改口：胶囊只写 Not connected for 61 sec，该做什
     send({ type: "viewer_hello", ok: true, ts: clock.now / 1000, share_since: 0, viewers: 1,
            max_viewers: 12, read_only: true });
   });
-  assert.match(seen.at60, /^Reconnecting in \d+ sec…$/, "断开正好 60 秒还不算拖久");
+  assert.match(seen.at60, /^Reconnecting in \d+ sec$/, "断开正好 60 秒还不算拖久");
   assert.equal(seen.lineAt60, true);
   assert.equal(seen.at61, "Not connected for 61 sec");
-  assert.equal(seen.line61, "Ask the operator whether sharing is still on, or scan the QR code again.");
+  assert.equal(seen.line61, "Scan the QR code again, or ask the operator.");
   assert.equal(seen.lineHidden61, false);
   // 连上之后：胶囊回到 Connected，那一行收起
   assert.equal(els["conn-text"].textContent, "Connected");
@@ -343,7 +359,7 @@ test("断开 61 秒才改口：胶囊只写 Not connected for 61 sec，该做什
 });
 
 test("胶囊长度（V4）：断开再久，英文胶囊也不比已有最长的胶囊文案长", () => {
-  const longest = Math.max(...["connecting", "connected", "denied", "full", "off"].map((s) => V.statusText(s).length),
+  const longest = Math.max(...["connecting", "connected", "denied", "full", "off"].map((s) => wholeStatus(s).length),
                            V.statusText("reconnecting", 15).length);
   for (const sec of [61, 1800, 86400, 999999]) {
     const { pill, line } = V.reconnectTexts(sec, 15);
@@ -351,7 +367,7 @@ test("胶囊长度（V4）：断开再久，英文胶囊也不比已有最长的
     english(pill);
     english(line);
   }
-  assert.deepEqual(V.reconnectTexts(60, 4), { pill: "Reconnecting in 4 sec…", line: "" });
+  assert.deepEqual(V.reconnectTexts(60, 4), { pill: "Reconnecting in 4 sec", line: "" });
 });
 
 test("字幕的翻译结局（F4）：failed、dropped 与桌面角标同一句，ok、pending 照旧", () => {
@@ -363,8 +379,8 @@ test("字幕的翻译结局（F4）：failed、dropped 与桌面角标同一句�
     send({ type: "caption_update", id: 1, translated: null, translate_state: "failed" });
     send({ type: "caption_update", id: 2, translated: null, translate_state: "dropped" });
   });
-  const trans = els["caption-list"].children.map((c) => c.children[2]);
-  assert.deepEqual(trans.map((t) => t.textContent), ["Translation failed", "Skipped (backlog)", "three", "Translating…"]);
+  const trans = els["caption-list"].children.map((c) => c.children[1]);   // 新界面译文在上
+  assert.deepEqual(trans.map((t) => t.textContent), ["Translation failed", "Translation skipped", "three", "Translating…"]);
   // 只有 failed 用提醒色；积压跳过（dropped）和桌面的灰角标一样不标成失败，用 .skipped（顺延事项 F4，b6 统一）
   assert.deepEqual(trans.map((t) => t.classList.contains("failed")), [true, false, false, false]);
   assert.deepEqual(trans.map((t) => t.classList.contains("skipped")), [false, true, false, false]);

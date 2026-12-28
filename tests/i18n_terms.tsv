@@ -1,0 +1,221 @@
+# LiveCueDesk 英文界面术语表（机器读）。每行一个中文词对应的英文定论，供 tests/test_i18n_terms.py 核对。
+# 改词的顺序：先改这里，再改代码。avoid 是不许在英文界面里用的写法（整词、不分大小写，用 " | " 隔开）；
+# 只收不会在别处正常出现的写法：host、Open、Show 这类通用词到处都在用，不进 avoid。En 里的 {…} 是占位符，# 开头的行是注释。
+zh	En	avoid	why
+LiveCueDesk	LiveCueDesk	TikTok Live Interpreter | Live Translate	与 .app 和 README 同名；TikTok 永远不改大小写、不翻译
+中控	operator	moderator | admin | controller	moderator 在 TikTok 里指房管，意思不同
+主播	streamer	creator | anchor	host 会和网络主机混；creator 太宽泛
+观众	viewers	audience	只指 TikTok 直播间的观众
+在看人数	watching		避开和 viewers 撞词；单复数同形，不处理复数
+本程序	the app	the program | the software	苹果的叫法
+另一份程序	another copy of LiveCueDesk	instance	instance 是开发者的词；version 会被读成版本号
+这个文件夹里的这一份	the one in this folder		同一台电脑解压了不止一份时，指当前这一份
+已经开着的那一份	the open copy		指已经在运行的那一份
+这台电脑	this computer	this PC | localhost	要跨平台，Mac 和 Windows 都能用
+直播	live stream	LIVE room | live room | broadcast	TikTok 的全大写 LIVE 不照搬；room 是直译
+直播间地址	live link	room URL | live address	指 tiktok.com/@x/live 这种网页链接
+流地址	stream URL	stream link | stream address	和 live link 分开：一个是网页，一个是媒体地址
+查流地址	look up the stream URL	resolve the stream URL | fetch the stream URL | request the stream URL	动词写 look up；名词写 lookup
+中断	interruption	disconnect	接住「直播流中断」；序数写 7 不写 7th
+本场	session		session 是这边的一次监听，stream 是 TikTok 的直播
+上一场	previous session	last stream	标签只写 Previous
+换主播	Switch Streamer	Change Streamer | Switch Room	Switch 更像改听另一个人，而且短
+最近的直播间	Recent Streams	Recent Rooms	room 是中文直译
+待机	Ready	Idle	Idle 是工程师用词；首页胶囊用 Ready
+待命	Standby		只用在闪购面板：这一页不点击
+连接中	Connecting…		进行中的状态用单字符省略号 …
+直播中	Live	Streaming | On Air	首页状态胶囊的用词
+直播已结束	Stream ended	Finished	说 TikTok 那边的直播结束，不等于一场结束
+出错	Error	Something went wrong	胶囊里只放一个词，细节看横幅
+程序未连接	App not connected	backend	页面和程序断开；后面接这一下没做成什么
+无延迟	On time	No delay | In sync	识别没在落后时的绿字，句首大写
+延迟 N 秒	{n} sec behind	lagging {n} sec	sec 是缩写，单复数同形
+另有 N 条	{n} more	others	状态行收着时，第一条以外还有几条提示
+已开启 · N 个词条	On · {n} terms	On · {n} words	违禁词报警那一格开着、还没报警时的标题行
+N 条报警	{n} alerts	hits	同一处有报警时；单数写 {n} alert
+暂无报警	No alerts	Nothing yet	报警那一格开着、还没有命中时
+报警已关闭，命中仅记录	Alerts are off. Matches are only logged.		违禁词报警关着时那一格的说明
+已连接 · 仅规则	Connected · Rules only		弹幕那一格展开时的标题行
+已连接 · 规则 + Claude	Connected · Rules + Claude		同上，用 Claude 复核时
+N 件需要留意	{n} to review		弹幕那一格标题行；是 items to review 的短写
+弹幕连接状态 · N 条新弹幕	{state} · {n} new		弹幕那一格收起时新来的条数；单复数同形
+N 人观看	{n} watching		状态条手机小格；没人看写 On，关着写 Off
+进行中 N	{n} ongoing		状态条闪购小格上的字
+已停止 N	{n} stopped		同上，闪购小格的另一半
+运行中 · 进行中 N	Running · {n} ongoing		闪购那一格平静时的标题行
+翻译中	Translating…	Pending…	取景框里还在等译文、先放原文时的小字
+直播中 · 01:12:45	Live · {hh:mm:ss}	Elapsed | Live for 1h 12m	状态条上的已播时长，等宽数字
+确认停止	Stop?	Click Again to Stop | Confirm Stop	停止按钮的二次确认态；状态条只留了平时的宽度
+违禁词「{词}」	Banned term “{term}”	Banned word	状态行里精确命中的标题；英文用弯双引号
+标为已读	Mark as Read	Got It	只撤状态行那一条，报警格里的不删
+N 条新报警 · 「{词}」 · {时间}	{n} new · “{term}” · {time}	new alerts	窗口窄于 860 时状态行的汇总写法
+持有链接即可查看，请勿转发	Anyone with the link can view. Don’t share it.		同看面板链接下面的安全提醒，有链接就一直在
+上一场 ·	Previous Session ·	Last stream · | Previous ·	状态行里换主播以前那一场的前缀
+停止闪购	Stop Flash Sale		闪购那一格里停止按钮上的字，写全
+记录与系统	Records and System		首页一组列表的标题，原来的设置分组
+译成 {语言}	Captions in {language}	Translating to	首页字幕卡片的第二行
+备用引擎	Fallback	Fell back | Downgraded	首页字幕卡片的黄色状态字
+{引擎名} · 本地模型未下载	{engine} · Local model not downloaded	Waiting for model	选了本地引擎、模型没下好、先用别的引擎时
+仅规则 · 关注 N 人	Rules only · {n} marked	Rules · {n} followed	首页弹幕留意卡片的第二行
+停止时提醒：已开启	Notify when stopped: On	Notices on	首页闪购卡片第二行；整句各一条，不拼
+停止时提醒：已关闭	Notify when stopped: Off		同上
+已开启 · N 人观看	On · {n} watching	On · {n} viewers	首页手机同看卡片的状态字
+仅可查看	View only	Watch only	首页手机同看卡片的小字；手机不能操作本程序
+全部正常	No issues	All passed	首页自检结论；也是自检行的总结
+N 项提醒	{n} warnings		单数写 1 warning
+N 项异常	{n} issues		单数写 1 issue；没配词表也算，所以不写不可用
+最近一场	Latest Session	Last Stream | Last Session	首页播完的小结卡片标题；Latest 不会被读成最后一条
+时长	Length	Duration | Alerts raised	小结卡片上的数的名字
+声音接收	Audio received	Captions heard	同上
+闪购续开	Flash Sale renewals	Flash restarts	小结卡片第五个数的名字
+整理中	Preparing summary…	Summarizing… | Putting the summary together…	小结卡片在等回顾时；summary 只用在这一句
+查看字幕	Open Transcript	View Transcript	小结卡片右上角的文字按钮
+没有这个数（小结卡片）	—	N/A	小结卡片上回顾里没有的数写 —，两种语言一样
+查看回顾	Open Session Recap	Show Recap	同上
+手机同看	Phone Viewing	Phone Viewer | Phone view | Mirror to Phone | Screen Share	viewer 留给人；构词同 Screen Mirroring
+浮窗	Floating Window	Mini Player | Pop-out | Picture in Picture | Overlay	Overlay 会被读成盖在画面上
+主窗口	main window	main app | control window	浮窗以外的大窗口
+回到主窗口	Show Main Window		浮窗结束卡片上的按钮；Show 是把已开的窗口提到最前
+闪购	Flash Sale	Flash Deal | Lightning Deal | Flash Sale Status	顶栏按钮名，也是本机另一个程序的名字
+闪购助手	Flash Sale Helper		闪购那一格第一行的名称，说的是那个程序有没有开、开始没有
+闪购（原叫闪购助手）	Flash Sale	Flash Sale Assistant | Flash Sale Bot | the helper	本机另一个程序，不随本程序分发；英文旧名 Helper
+待批准	Awaiting approval	Approval needed | Pending approval	闪购那一格最上面一行，件数写在后面
+截止时间	Cut-off time	Cutoff	闪购设的停止钟点，和闪购面板一致
+需处理	Needs attention	Action required	闪购小格、卡片和标题行的状态词
+专用 Chrome	the dedicated Chrome	automation browser | Chrome profile	闪购接口契约的叫法，只在闪购浮层里出现
+商品后台	LIVE Manager	Seller Center | product backend	TikTok 自己的页面名，照抄，大写 LIVE 也照抄
+验证码	CAPTCHA	verification code	全大写
+# 例外：下面的 renew 只管首页，闪购面板里的「续开」写 restart。面板的英文自带一张表，这份检查扫不到，用词由 tests/flash-panel-look、flash-panel-warn 两份 .test.mjs 钉着：
+# 「待批准」写 Awaiting approval；「截止时间」作行名写 Cut-Off Time，句子里写 Cut-off time，不写 Cutoff。
+续开	renew	relaunch	闪购停了以后再开一次；勾选项叫自动续开
+第 n 轮	Round {n}	cycle | loop	循环闪购的轮次
+两轮之间	Between rounds		同上
+继续	Resume	Pause	闪购浮层顶部按钮；开始、停止同顶栏
+确认开始	Confirm Start	Start? | Click Again to Start	闪购开始按钮的二次确认态，和 Clear? 分开写
+控制密钥	control key	control token | secret	闪购的 control-token 文件；密钥不叫 token
+不续开	not renewed	excluded	闪购说了故意不续开某个商品
+序号	#12	No. 12 | Position 12 | Card 12	商品卡片左边的序号，只写数，两种语言一样
+开始同看	Start Sharing		动词加对象，两个按钮成对
+停止同看	Stop Sharing		同上
+本场品牌	Brand	Session Brand	状态条和字幕区标题行只写名字，Brand 是悬停提示
+不限	Any	All brands	None 会被读成「没有品牌」
+品牌词表	brand glossary	brand list	帮助翻译用的品牌词
+粉丝	Follower	Fan | Friend	TikTok 随弹幕发的「和主播的关系」；Fan 太泛
+送礼	Gifter	Donor	Donor 带慈善含义
+订阅	Subscriber		同上
+词表	glossary	dictionary	帮助翻译用的
+违禁词表	banned-term list	blacklist | banned glossary	必须和 glossary 分开：它决定报不报警
+违禁词	banned term	prohibited word | prohibited term | forbidden word | blacklisted word	term 也覆盖短语
+违禁词报警	Banned-Term Alerts	Compliance Alerts	卡片名；正文写 banned-term alerts
+疑似违禁词	Possible Banned Terms	suspected violation	「疑似」是没人工确认；violation 是法律判断
+报警	alert	alarm	warning 留给自检的「提醒」；不写警报、警示
+命中	match	trigger	只说「匹配到了」，不当分级名
+精确	Exact	Fuzzy	报警分级；分级里不用 Possible（会跟面板标题撞）
+变体	Variant		报警分级，手机和桌面同一套
+疑似（分级）	Similar		报警分级的第三档；「命中」已留给 match
+启动自检	Startup Check	Self-Test | Self-check | Diagnostics | Health Check	health 已被「识别落后」那条提示占了
+自检项	check		自检里的一行
+提醒	warning		自检的中间一级
+下载	Download	Prefetch | Get Model | Download Now	语音模型那一行的按钮；多大写在状态里
+翻译引擎	Translation Engine		指路时写 Captions > Translation Engine
+回退	fallback	downgrade	正文写 switched to {engine}
+本地模型	local model	offline model	跑在本机上的翻译模型
+免费额度	free quota	free tier	DeepL 等引擎的免费用量
+密钥	API key		填给翻译引擎的钥匙；不叫 token
+密钥未被接受	API key not accepted		填的密钥被服务方拒绝时的状态
+工作区	workspace		Anthropic 自己的叫法；密钥可带工作区 ID
+token	tokens		接口的计量单位，中文也写 token；计数用复数
+字幕	captions	subtitles	苹果 Live Captions、Zoom、Meet 都叫 captions
+手机（状态条小格简称）	Phone		只用作状态条小格的简称，全称在 title 里
+浮窗（状态条小格简称）	Float		同上
+闪购（状态条小格简称）	Flash		同上
+报警（状态条小格简称）	Alerts		同上
+模块	Modules	Panels	状态条一排小格和首页卡片那一组的名字
+留意	Review		弹幕那一格两项切换的第二项
+弹幕菜单	Comments menu	Options	停靠栏标题行「⋯」按钮的 title
+报警菜单	Alerts menu		同上
+查看	View	Expand	按钮和链接词；不用 Show
+字幕字号	Caption size	Font size	字幕区的字号设置
+清空字幕	Clear	Clear Captions	按钮放不下全写；tooltip 写 Clear caption history
+清空弹幕	Clear Comments		弹幕栏不挤，写全，和顶栏的 Clear 分开
+重译	Retranslate	Redo | Translate Again	弹幕卡片上的重译按钮
+弹幕	comments	danmaku | bullet comments	TikTok 英文界面就叫 comments
+评论流	comment stream		实在需要时才说
+开始翻译	Start	Start Translating	和 Stop 成对；后端提示引用它，越短越好
+停止	Stop	Disconnect	和 Start 成对
+语音识别	speech recognition	ASR | transcription	界面上一律不写 ASR
+识别门限	speech recognition threshold	silence threshold | VAD	说 silence 会替人认定没人说话，只说音量
+识别落后	falling behind	lagging	识别跟不上直播时的说法
+积压	backlog	queue	同上，指攒下的音频
+识别存疑	Recognition unclear	Uncertain recognition | Low confidence | Possible error	unclear 同「拿不准」；角标不说识别错了
+人声降噪	Noise Reduction	Voice Isolation	Voice Isolation 是苹果的名字，这里做不到那么强
+审计日志	audit log	compliance log	和 README 同名；审计文件内容不翻译
+磁盘空间	Storage	Disk Usage	macOS 里同一个功能就叫 Storage，而且更短
+模型与日志	models and logs		磁盘空间里的一类占用
+识别音频片段	recognition audio clips	evidence audio	Recordings 会被读成整场录音；按段数数
+字幕记录	Transcripts	Recordings	一场一个文件，含字幕、译文和弹幕；和审计日志不混
+每场回顾	Session Recap	Stats | Analytics	Summary、Report 会被读成要人去看的报告
+商品清单	Product List	Product Catalog | Item List	回顾里从字幕整理出来的商品和价格
+导出最近一场	Export Latest Session	Export Last	Latest 不会被读成「最后一条字幕」
+打开字幕记录文件夹	Open Transcripts Folder	Reveal	要跨平台，访达和资源管理器叫法不通用
+使用中	In use		磁盘空间里正在用、删不了的那一项的标记
+更新	Update		更新按钮
+更新说明	Release Notes		同上，看改了什么
+设置	Settings	Preferences	首页已改叫 Records and System；不写 Preferences
+字幕译成	Captions in	Translate to | Target Language	旧标签被当成界面语言，改成连着选项读
+主播语言	Spoken language	Source language | Streamer language	source 是翻译行业的行话
+界面语言	App Language	Display Language	必须和 Captions in 一眼分开
+跟随系统	System ({resolved})		界面语言的默认项，括号里是系统语言
+二维码	QR code		手机同看的二维码
+局域网地址	local network address	LAN IP | intranet address	手机同看用的本机地址
+仅查看	View only	Read-only mode	手机页底栏左边那几个字
+提示音	Sound	Ringtone | Beep	手机同看页的提示音开关
+演示模式	Demo mode	Test mode	后端回放演示字幕的模式
+浏览器登录	Browser Login		自检里的一行
+登录（动作）	sign in	log in | logged in	苹果的说法；名词写 sign-in
+登录（名词）	sign-in		同上
+完全磁盘访问权限	Full Disk Access		照抄 macOS 原名
+为 Python 打开「完全磁盘访问权限」：	Turn on Full Disk Access for Python:		三步各占一行，新 Mac 上长文做不下来
+打开系统设置	Open System Settings	Open Settings | Open Privacy Settings | Open Full Disk Access Settings	授权步骤的按钮；启动器对话框的按钮也是它
+在访达中显示	Show Python in Finder		Show … in Finder 是访达菜单的原词
+在访达中显示终端	Show Terminal in Finder		同上
+重新检查	Check Again	Recheck | I’ve Added It	点了让程序当场重看一次
+文件与文件夹	Files & Folders	Files and Folders | Desktop access	照抄 macOS 系统设置里的原名
+用终端打开	Open in Terminal	Use Terminal	启动器读不了自己文件夹时的对话框按钮
+应用程序	Applications	Applications folder	照抄 macOS 原名；句子里写 drag it to Applications
+访达	Finder	File Explorer	只用在只有 macOS 才有的功能里
+直播流解析	Stream Lookup	Stream Resolution	Resolution 容易被当成分辨率
+音频组件	Audio	Audio Component	自检里的一行；ffmpeg 写在右边当数值，全小写
+Giveaway	Giveaway		指 TikTok 后台的功能，中文也不译成赠品、抽奖
+互关	Follower	Mutual	2026-10-21 起不显示，带互关标记的只标 Follower
+疑似（弹幕留意的类别名）	Possible	Suspected | Likely	类别名的固定前缀；程序只看文字，不下结论
+弹幕留意	Comment Review	Moderation | Comment Moderation | Comment Guard	Moderation 暗示能处理，而本程序只读
+需要留意的弹幕	comments to review	flagged comments	alert 已是违禁词报警的名字；flagged 带判断
+n 件需要留意	{n} items to review	incidents	数的是事件，一次刷屏算 1 件
+不确定	unclear	uncertain | maybe	maybe 撞「因果词」检查
+关注名单	Marked Viewers	Watch List | Follow List | Block List	Watch、Follow、Block 各撞别的词
+加入关注名单	Mark	Add to List	动词对，短；中文按钮写「加入名单」，悬停和 ☆ 写全
+移出关注名单	Unmark	Unfollow	同上
+模型复核	model review	AI review | Auto review	「AI」不说明做了什么
+模型：	Model:	AI says	单独的 Review: 会跟 Comment Review: 挨着读不清
+同一人的前一条	the same viewer’s previous comment	the last message	随弹幕送去复核的上下文，隐私说明里用
+刷屏	flooding	spam	spam 带判断
+引流	redirect	promotion | traffic diversion	说的是把人引去别处这个动作
+本场重新启用	Turn Back On for This Session	Re-enable	弹幕留意被关掉后的按钮
+弱信号	weak signals		只是线索，还没有定论
+规则	rules	lexicon	词表（glossary）是翻译用的，这里是判定规则
+打开规则文件夹	Open Rules Folder		按钮上只写「打开 / Open」，读屏念这一句
+疑似辱骂	Possible insult		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似人身威胁	Possible threat of harm		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似涉性言语	Possible sexual remark		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似指称假货或骗局	Possible claim of fakes or scams		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似号召举报或不买	Possible call to report or not buy		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似扬言举报	Possible threat to report		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似刷屏	Possible flooding		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似重复发言	Possible repeated comment		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+多账号同一句	Same comment from several accounts		只写观察，不加「疑似」；后端已不再发
+疑似引流（链接）	Possible redirect (link)		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似引流（联系方式）	Possible redirect (contact info)		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似站外引流	Possible redirect to another stream or shop		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+疑似冒充官方或诈骗信息	Possible impersonation or scam offer		弹幕留意的类别名；中文写「疑似…」，英文写 Possible …
+程序坞	Dock		macOS 中文系统的叫法

@@ -1,7 +1,7 @@
-"""设置里「字幕记录」一行的静态面貌（web/index.html、web/app.js）。
+"""「记录与系统」里「字幕记录」一行的静态面貌（web/index.html、web/app.js）。
 
-CLAUDE.md 第六条：当前重心是字幕与翻译体验，报警等次要功能收在设置分组里、默认收起。这一行同样
-是次要功能：在设置分组里、默认收起、永不被消息弹开，也不出现在首页一进来就看到的位置。
+当前重心是字幕与翻译体验，报警、弹幕留意等次要功能收在首页的模块卡片里、展开区默认收起（开关在卡片的展开区里，报警面板、顶部条不在首页）。这一行同样
+是次要功能：在首页的「记录与系统」里、默认收起、永不被消息弹开，也不出现在首页一进来就看到的位置。
 
 纯静态：不起浏览器、不 import main.py。接线（点按钮发什么消息、回音写在哪）见 tests/app.en.test.mjs。
 """
@@ -37,11 +37,23 @@ def test_the_row_sits_between_comment_review_and_storage():
     assert order == sorted(order)
 
 
-def test_both_buttons_and_the_row_name_carry_their_english():
+def test_both_buttons_and_their_row_names_carry_their_english():
     html = INDEX.read_text(encoding="utf-8")
     assert 'data-en="Transcripts">字幕记录<' in html
-    assert 'data-en="Export Latest Session">导出最近一场<' in html
-    assert 'data-en="Open Folder">打开文件夹<' in html
+    assert 'data-en="Latest session">最近一场<' in html
+    assert 'aria-label="导出最近一场" data-en-aria-label="Export Latest Session" data-en="Export">导出<' in html
+    assert 'data-en="Location">存储位置<' in html
+    assert 'aria-label="打开字幕记录文件夹" data-en-aria-label="Open Transcripts Folder" data-en="Open">打开<' in html
+
+
+def test_the_note_says_where_it_is_kept_and_the_details_start_hidden():
+    by_id = page().by_id
+    html = INDEX.read_text(encoding="utf-8")
+    assert 'data-en="Captions, translations and comments are saved on this computer.">字幕、译文和弹幕保存在本机<' in html
+    for button, body in (("transcript-more", "transcript-where"), ("transcript-status-more", "transcript-detail")):
+        assert by_id[button][1].get("aria-controls") == body
+        assert "hidden" in by_id[body][0]
+    assert ">位置：程序文件夹中的 transcripts 文件夹<" in html and ">导出格式：Markdown、CSV、SRT<" in html
 
 
 def test_the_page_never_opens_the_row_on_its_own():

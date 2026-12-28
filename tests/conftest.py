@@ -28,6 +28,26 @@ def _keep_audit_out_of_the_real_log_dir(tmp_path, monkeypatch):
     from app import audit
 
     monkeypatch.setattr(audit, "LOG_DIR", tmp_path / "logs")
+    # 动作记录（app/action_log.py）优先看这个环境变量：开发机上设过它，测试就会写进别处
+    monkeypatch.delenv("TLT_ACTION_LOG_DIR", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _flash_recap_switch_is_not_inherited(monkeypatch):
+    """TLT_FLASH_RECAP=0 关掉闪购回顾的记账（app/pipeline_flash_recap.py）：开发机上设过它，测试就看不到 flash_* 记录。
+    要测关掉的用例自己 setenv。"""
+    monkeypatch.delenv("TLT_FLASH_RECAP", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _flash_remind_is_off_unless_a_test_turns_it_on(request, monkeypatch):
+    """闪购助手的四条顶部提示（app/pipeline_flash_remind.py）：默认就是开的（出厂开），但那么多现有的闪购用例都在
+    喂各种状态（暂停、报错、弹窗……）、点数广播，不该因为多出一条提示就变红。所以这里让每条用例一开始是关的
+    （TLT_FLASH_REMIND=0）；要测提示的文件（tests/test_pipeline_flash_remind.py）在模块里写 FLASH_REMIND_ON = True，
+    这里就不关它。"""
+    if getattr(request.module, "FLASH_REMIND_ON", False):
+        return
+    monkeypatch.setenv("TLT_FLASH_REMIND", "0")
 
 
 @pytest.fixture(autouse=True)
@@ -47,10 +67,24 @@ def _comment_guard_emergency_switch_is_not_inherited(monkeypatch):
     monkeypatch.delenv("TLT_COMMENT_GUARD", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _usage_meter_starts_clean(monkeypatch):
+    """翻译用量的账本（app/usage_meter.py 的 _books）和「坏过一次就不再试」的开关（translator._USAGE_BROKEN）都是
+    模块级全局，整个 pytest 进程共用：哪个用例让记账出过一次错，开关就一直是 True，之后的用例按跑的顺序时红时绿；
+    哪个用例开过账，下一个用例的 summary 会读到它的数。每个用例前后都清掉。autouse 的道理同上面审计那一条：
+    靠每个用例自己记得清，已经被证明会漏。"""
+    from app import translator, usage_meter
+
+    usage_meter._reset()
+    monkeypatch.setattr(translator, "_USAGE_BROKEN", False)
+    yield
+    usage_meter._reset()
+
+
 @pytest.fixture
 def v1_reconnect(monkeypatch):
     """用例测的是 V1 的重连规则（每次都重新解析、连续无声几轮就放弃、「第 N/M 次」）：显式钉在 V1 上，
-    不靠 RECONNECT_V2 的默认值（CLAUDE.md 第九条）。V2 的规则在 tests/test_reconnect_v2.py。"""
+    不靠 RECONNECT_V2 的默认值（测哪一边就显式 monkeypatch 哪一边）。V2 的规则在 tests/test_reconnect_v2.py。"""
     from app import reconnect_policy
     monkeypatch.setattr(reconnect_policy, "RECONNECT_V2", False)
 
@@ -153,7 +187,7 @@ _REPO_PRIVATE_FILES = tuple(os.path.normcase(str(_REPO / name))
 _GLOSSARY_EVENTS = frozenset(("open", "os.mkdir", "os.remove", "os.rmdir", "os.rename"))
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 # (PYTEST_CURRENT_TEST, 事件, 仓库内相对路径)。专测这张网本身的用例用 glossary_net 换成自己的列表
-_GLOSSARY_NET = {"hits": []}
+_GLOSSARY_NET = {"hits": [], "stacks": {}}      # stacks：同一条命中第一次出现时的调用栈，只在汇总时用
 
 
 def _repo_glossary_path(event, args):
@@ -165,8 +199,17 @@ def _repo_glossary_path(event, args):
     else:                                # 建目录、删、改名（os.replace 也报 os.rename）：都是写
         writes = True
         raws = args[:2] if event == "os.rename" else args[:1]
-    for raw in raws:
+    # 按目录句柄操作的（shutil.rmtree 收拾旧临时目录就是这样）：审计事件里只有相对名字，真正的位置在句柄那个目录里，
+    # 不能按当前目录（仓库根）拼。参数位置：os.remove / os.rmdir (路径, dir_fd)；os.mkdir (路径, 权限, dir_fd)；
+    # os.rename (源, 目标, src_dir_fd, dst_dir_fd)；没带句柄时是 -1。绝对路径不受句柄影响，照常查
+    # 盲区：带句柄的相对名字这一类整个跳过，句柄指向仓库根、brands/、profiles/ 去删、改名，这道网看不见。现在没有代码这么用；以后有人这么用，要另想办法
+    dir_fds = {"os.remove": args[1:2], "os.rmdir": args[1:2], "os.mkdir": args[2:3],
+               "os.rename": args[2:4]}.get(event, ())
+    dir_fds = tuple(dir_fds) + (None,) * (len(raws) - len(dir_fds))
+    for raw, dir_fd in zip(raws, dir_fds):
         if raw is None or isinstance(raw, int):          # 文件描述符
+            continue
+        if dir_fd not in (None, -1) and not os.path.isabs(os.fsdecode(raw)):
             continue
         path = os.path.normcase(os.path.abspath(os.fsdecode(raw)))
         hit = path.startswith(_REPO_PRIVATE_FILES)
@@ -182,6 +225,42 @@ def _repo_glossary_path(event, args):
     return None
 
 
+_PYTEST_CLEANUP_FUNCS = frozenset(("rm_rf", "maybe_delete_a_numbered_dir"))
+_PYTEST_PATHLIB_TAIL = os.sep + os.path.join("_pytest", "pathlib.py")
+
+
+def _is_pytest_old_dir_cleanup(event, args):
+    """pytest 清理以前留下的临时目录（_pytest/pathlib.py 的 rm_rf、maybe_delete_a_numbered_dir → shutil.rmtree）
+    用「目录句柄 + 相对名字」去 os.open 旧用例造在里面的 banned_terms.txt 之类；open 事件里看不到句柄，按仓库根
+    拼出来就成了假命中。只豁免同时满足四样的 open：名字是相对路径、只读、调用栈有 shutil 的 rmtree 那几层、
+    调用栈有 pytest 清旧目录那几层。少一样照旧算命中。只在已判成命中、记一笔之前才调用；
+    用 sys._getframe 比对文件名和函数名，不读源码（读源码会再触发 open 事件）。"""
+    if event != "open":
+        return False
+    path, mode, flags = args[0], args[1], args[2]
+    if isinstance(path, int) or not isinstance(path, (str, bytes, os.PathLike)):
+        return False
+    if os.path.isabs(os.fsdecode(path)):
+        return False
+    writes = any(c in mode for c in "wax+") if isinstance(mode, str) else bool(flags & _WRITE_FLAGS)
+    if writes:
+        return False
+    in_rmtree = in_cleanup = False
+    frame = sys._getframe(1)
+    while frame is not None:
+        code = frame.f_code
+        name, fname = code.co_name, code.co_filename
+        if (os.path.basename(fname) == "shutil.py"
+                and (name == "rmtree" or name.startswith("_rmtree"))):
+            in_rmtree = True
+        elif name in _PYTEST_CLEANUP_FUNCS and fname.endswith(_PYTEST_PATHLIB_TAIL):
+            in_cleanup = True
+        if in_rmtree and in_cleanup:
+            return True
+        frame = frame.f_back
+    return False
+
+
 def _glossary_net(event, args):
     if event not in _GLOSSARY_EVENTS:
         return
@@ -191,7 +270,19 @@ def _glossary_net(event, args):
         # 审计钩子里抛出的异常会落到被观察的那次 open 上：这张网绝不能改变被测代码的行为
         return
     if rel is not None:
-        _GLOSSARY_NET["hits"].append((os.environ.get("PYTEST_CURRENT_TEST", ""), event, rel))
+        try:
+            if _is_pytest_old_dir_cleanup(event, args):
+                return
+        except Exception:
+            pass                                          # 看栈出了岔子就照旧算命中，宁可误报
+        key = (os.environ.get("PYTEST_CURRENT_TEST", ""), event, rel)
+        _GLOSSARY_NET["hits"].append(key)
+        if key not in _GLOSSARY_NET["stacks"]:           # 只在命中时多记一份栈，不改任何用例过不过
+            try:
+                import traceback
+                _GLOSSARY_NET["stacks"][key] = traceback.format_stack(limit=9)[:-1]
+            except Exception:
+                pass                                      # 记栈只是帮忙找人，出岔子不能影响被测代码
 
 
 sys.addaudithook(_glossary_net)
@@ -248,16 +339,22 @@ _FLASH_SALE_NOWHERE = Path(os.sep, "nonexistent-tlt-test", "flash-sale-helper.ap
 _FLASH_SALE_NO_ONE = "http://127.0.0.1:9/status"
 _FLASH_SALE_NO_CONTROL = "http://127.0.0.1:9"
 _FLASH_SALE_NO_TOKEN = Path(os.sep, "nonexistent-tlt-test", "control-token")
+_FLASH_SALE_NO_LAUNCHER = Path(os.sep, "nonexistent-tlt-test", "flash")
+_FLASH_SALE_NO_RECORD = Path(os.sep, "nonexistent-tlt-test", "flash-launcher.json")
 
 
 def _flash_sale_nowhere(patch):
-    """把闪购助手的程序位置、状态地址、控制地址、控制密钥位置都换掉（patch 是一个 MonkeyPatch）。下面两个夹具共用。"""
+    """把闪购助手的程序位置、状态地址、控制地址、控制密钥位置、flash/ 的位置、找 Node 的函数、进程号文件的位置都换掉
+    （patch 是一个 MonkeyPatch）。下面两个夹具共用。"""
     from app import flash_sale
 
     patch.setattr(flash_sale, "app_candidates", lambda home=None: (_FLASH_SALE_NOWHERE,))
     patch.setattr(flash_sale, "STATUS_URL", _FLASH_SALE_NO_ONE)
     patch.setattr(flash_sale, "CONTROL_BASE", _FLASH_SALE_NO_CONTROL)
     patch.setattr(flash_sale, "control_token_path", lambda home=None: _FLASH_SALE_NO_TOKEN)
+    patch.setattr(flash_sale, "launcher_dir", lambda: _FLASH_SALE_NO_LAUNCHER)
+    patch.setattr(flash_sale, "find_node", lambda *a, **k: (None, "missing"))
+    patch.setattr(flash_sale, "launch_record_path", lambda: _FLASH_SALE_NO_RECORD)
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -281,7 +378,10 @@ def _flash_sale_never_reaches_the_real_helper(monkeypatch):
     - 要看的程序位置换成一个不存在的路径；
     - 状态地址和控制地址都换成一个没人听的本机端口（9334 一个字都不留）；
     - 控制密钥的位置（flash_sale.control_token_path）换成一个不存在的路径：绝不读本机真的
-      ~/Library/Application Support/FlashSaleHelper/control-token。
+      ~/Library/Application Support/FlashSaleHelper/control-token；
+    - flash/ 的位置换成不存在的路径、找 Node 的函数换成什么都找不到、进程号文件换成不存在的路径：测试里走不到真的
+      launcher.mjs，更起不了专用 Chrome（真的起进程的 flash_sale.spawn_launcher 在 pytest 里另外直接拒绝，测试总网的
+      进程线再兜一层）。
     要测「装了」「连上了」「发出去了」的用例自己传 candidates、在本机临时端口起假服务器、在 tmp_path 里放假密钥
     （tests/test_flash_sale_http.py、test_flash_sale_control.py、test_pipeline_flash.py）。Pipeline 构造时
     取的是这里换过的值（app/pipeline_flash._init_flash_sale）。test_flash_sale_control.py 有两条钉着这张网。
@@ -309,6 +409,10 @@ def _glossary_net_summary(tr):
     counts = Counter((_net_test_id(test) or "（不在用例里）", event, rel) for test, event, rel in hits)
     for (test, event, rel), n in sorted(counts.items()):
         tr.write_line("  {}  {} {}  ×{}".format(test, event, rel, n))
+    for key, stack in _GLOSSARY_NET["stacks"].items():   # 不在用例里的那几条：打出栈尾，找得到是谁碰的
+        if not _net_test_id(key[0]):
+            tr.write_line("  {} {} 的调用栈（尾部）：".format(key[1], key[2]))
+            tr.write_line("".join(stack[-4:]).rstrip())
 
 
 def pytest_sessionfinish(session):
@@ -517,3 +621,29 @@ def socket_net_hits(monkeypatch):
     hits = []
     monkeypatch.setitem(socket_net._STATE, "hits", hits)
     return hits
+
+
+@pytest.fixture(autouse=True)
+def _supervision_switches_are_not_inherited(tmp_path, monkeypatch):
+    """崩了自己起来的看护（app/supervisor.py）：开发机上设过这几个环境变量，不能影响用例（TLT_SUPERVISE=0 是
+    关看护的开关，另外五个是看护重启子进程时传的，读完即删，见 app/crash_exit.take_restart_note）。
+    看护和 crash_exit 的 logs/ 位置每次现算，这里换成每个用例自己的临时目录：supervisor.json、quit-intent.json、
+    live-now.json、crash-*.txt 不落进仓库的 logs/。"""
+    from app import crash_exit, supervisor
+
+    for name in ("TLT_SUPERVISE", "TLT_CRASH_RESTART", "TLT_RESTART_NO", "TLT_PREV_PID", "TLT_PREV_EXIT",
+                 "TLT_PREV_RAN_SEC"):
+        monkeypatch.delenv(name, raising=False)
+    # 看护和 app/crash_exit.py 的 logs/ 是同一个目录（quit-intent.json 一边写、一边读），测试里也指到同一处
+    monkeypatch.setattr(supervisor, "logs_dir", lambda: tmp_path / "supervisor-logs")
+    monkeypatch.setattr(crash_exit, "logs_dir", lambda: tmp_path / "supervisor-logs")
+
+
+@pytest.fixture(autouse=True)
+def _api_probe_switch_and_log_are_not_inherited(tmp_path, monkeypatch):
+    """每天问一次 TikTok 接口的探针（app/pipeline_probe.py）：TLT_API_PROBE=0 是关它的开关，开发机上设过不能影响用例；
+    logs/api-probe.jsonl 每次现算，换成每个用例自己的临时目录，不往仓库的 logs/ 里写。"""
+    from app import pipeline_probe
+
+    monkeypatch.delenv("TLT_API_PROBE", raising=False)
+    monkeypatch.setattr(pipeline_probe, "probe_log_path", lambda: tmp_path / "api-probe-logs" / "api-probe.jsonl")

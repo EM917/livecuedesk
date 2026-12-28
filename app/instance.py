@@ -18,10 +18,12 @@
 import hashlib
 import os
 import re
+import tempfile
 import unicodedata
 from collections import namedtuple
 from pathlib import Path
 
+from . import filelock
 from .i18n import L
 
 PROBE_BYTES = 4096        # main.py 只读页面开头这么多字节；meta 必须落在里面
@@ -31,14 +33,21 @@ LEGACY_MARKER = "直播同传"  # i18n: data
 
 INSTALL_HEADER = "X-TLT-Install"
 VERSION_HEADER = "X-TLT-Version"
+# 这一份自己的界面方式（0.30.1）：window 原生窗口、browser 浏览器、none 是 --no-open。双击第二次时，窗口模式的
+# 那一份靠它知道「对方已经开着窗口」，就不再开第二个窗口（start_decision）
+UI_HEADER = "X-TLT-UI"
+UI_WINDOW, UI_BROWSER, UI_NONE = "window", "browser", "none"
+UI_VALUES = (UI_WINDOW, UI_BROWSER, UI_NONE)
 # 版本号的样子：VERSION 文件里写的是 0.19.0 这种；预发布、构建号带 - + 也认。别的（带空格、引号、换行、
 # 太长）一律当没有：它要进响应头，也要进对话框
 _VERSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+-]{0,31}")
 
 # main.py _existing_instance_url 认出来的已有实例。same：True 是这个文件夹里的这一份，False 是另一份，
 # None 是它没说（加这两个头之前的版本，0.19.0 和更早）。version：对方的版本号，没说或不像版本号时为 None。
-# 非空元组，永远为真：ensure_env、defer_install 那几处只拿它当「端口上有没有本程序」用
-Found = namedtuple("Found", "url same version")
+# 非空元组，永远为真：ensure_env、defer_install 那几处只拿它当「端口上有没有本程序」用。
+# ui：它自己的界面方式（X-TLT-UI），没说（0.30.0 和更早）或不认识时为 None
+Found = namedtuple("Found", "url same version ui")
+Found.__new__.__defaults__ = (None,)
 
 
 def looks_like_us(html):
@@ -68,9 +77,12 @@ def clean_version(value):
     return text if _VERSION.fullmatch(text) else None
 
 
-def install_headers(root):
-    """首页响应要带的头（app/server.py）：安装位置的短哈希，加上 VERSION 里的版本号（读不到、不像版本号就不带）。"""
+def install_headers(root, ui=None):
+    """首页响应要带的头（app/server.py）：安装位置的短哈希，加上 VERSION 里的版本号（读不到、不像版本号就不带），
+    以及这一份的界面方式 X-TLT-UI（ui 是 UI_VALUES 里的一个；不是就不带）。"""
     headers = {INSTALL_HEADER: install_id(root)}
+    if ui in UI_VALUES:
+        headers[UI_HEADER] = ui
     try:
         version = clean_version((Path(root) / "VERSION").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
@@ -94,27 +106,100 @@ def peer_version(headers):
     return clean_version(headers.get(VERSION_HEADER)) if headers is not None else None
 
 
-_USE_THIS_ONE = L("要用这个文件夹里的这一份，请先退出正在运行的那一份，再重新打开。",
-                  "To use the one in this folder, quit the running copy first, then open this one again.")
+def peer_ui(headers):
+    """它报的界面方式（X-TLT-UI）：window / browser / none，没带或不认识就当没有（None）。"""
+    got = headers.get(UI_HEADER) if headers is not None else None
+    got = str(got).strip().lower() if got else None
+    return got if got in UI_VALUES else None
 
 
-def other_install_text(found):
+# ---- 同一个安装目录同一时间只许一个后端（0.30.1） ------------------------------------------------------
+
+OPEN_EXISTING = "open_existing"      # 连到已有的那一份，开窗口或浏览器标签页（0.30.0 的做法，一个字没改）
+ALREADY_RUNNING = "already_running"  # 对方已经开着窗口：这次不开第二个，打一句话、退出码 0
+START = "start"                      # 没有别人：自己起后端
+WAIT = "wait"                        # 另一份正在启动（锁被它拿着、端口还没听上）：等它
+
+
+def start_decision(mode, existing, lock_ok, plain=True):
+    """双击打开时「开不开窗口、起不起后端」的决定（main.py 照它办，单测直接测它）。
+
+    mode：这次的启动方式，UI_WINDOW 或 UI_BROWSER。existing：端口探测的结果（Found 或 None）。
+    lock_ok：没认出别人时，拿没拿到单实例锁（认出别人时不用问，传什么都行）。
+    plain：是不是「正常启动」。带网址、演示模式、--no-open 的启动传 False：一律照 0.30.0 的做法。
+
+    认出了别人：窗口模式、同一个安装目录、对方也开着窗口 -> ALREADY_RUNNING；其余（对方是浏览器或 none、
+    没带 X-TLT-UI 的老版本、不是同一个安装目录、这次是浏览器模式）-> OPEN_EXISTING。
+    没认出别人：拿到锁 -> START；没拿到 -> WAIT。不是正常启动的不拿锁，永远 START。"""
+    if existing:
+        if (plain and mode == UI_WINDOW and getattr(existing, "same", None) is True
+                and getattr(existing, "ui", None) == UI_WINDOW):
+            return ALREADY_RUNNING
+        return OPEN_EXISTING
+    if not plain:
+        return START
+    return START if lock_ok else WAIT
+
+
+# 这两句只打在终端里（main.py 打中文那一臂），不上界面
+ALREADY_RUNNING_TEXT = L(
+    "[信息] LiveCueDesk 已经开着了，点程序坞里的 LiveCueDesk 图标回去。这个终端窗口可以关掉。",
+    "[Info] LiveCueDesk is already open. Click its Dock icon to go back to it. You can close this Terminal window.")
+STARTING_TEXT = L(
+    "[信息] 另一份 LiveCueDesk 已经在启动了，等几秒窗口就会出来。这个终端窗口可以关掉。",
+    "[Info] Another copy of LiveCueDesk is already starting. Its window will appear in a few seconds. "
+    "You can close this Terminal window.")
+WAIT_SECONDS = 15        # 另一份正在启动时最多等它多久
+WAIT_STEP = 0.5          # 每隔多久再探测一次
+
+_LOCK = {"fd": None}
+
+
+def lock_path(root):
+    """单实例锁文件放在系统临时目录、按安装目录区分：不在程序文件夹里多留一个文件。"""
+    return Path(tempfile.gettempdir()) / "tlt-instance-{}.lock".format(install_id(root))
+
+
+def take_instance_lock(root, path=None):
+    """拿这个安装目录的单实例锁，拿到（或拿不了）返回 True，别的进程拿着返回 False。一直拿着：进程退出或崩溃时
+    系统自动放掉（看护重启、一键更新 execv 之后马上能再拿到：描述符不可继承，execv 会把它关掉）。
+
+    拿锁这一步自己出任何错（没有 fcntl、目录写不了、文件系统不支持）一律当作拿到了：绝不能出现
+    「明明没有别的在跑，却起不来」。Windows 没有 fcntl，直接当作拿到。"""
+    if os.name == "nt" or _LOCK["fd"] is not None:
+        return True
+    try:
+        held, fd = filelock.try_lock(path if path is not None else lock_path(root))
+    except Exception:
+        return True
+    if held:
+        return False
+    _LOCK["fd"] = fd
+    return True
+
+
+_USE_THIS_ONE = L("要使用此文件夹中的版本，退出正在运行的版本后重新打开。",
+                  "To use the one in this folder, quit the open copy, then open this one again.")
+ALREADY_OPEN_TITLE = L("LiveCueDesk 已在运行\n\n", "LiveCueDesk is already open\n\n")
+
+
+def other_install_text(found, link_note=None):
     """双击打开、端口上已经有本程序时：不是这一份就返回说明框的文字（成对文案），是这一份或没找到返回 None。
+    写法是标题、空一行、正文；link_note（带着直播间链接启动、链接没有自动开始）给了就放在最后一行「怎么换」前面。
 
     只写观察到的：它说了自己不是这一份（还有它的版本号），或者它没说自己是哪一份。它为什么开着、是哪个
     版本更新，都不猜。没说是哪一份的（加这个头之前的版本），它报的版本号也不拿来用。"""
     if found is None or found.same is True:
         return None
+    other = L("已打开另一份 LiveCueDesk\n\n", "Another copy of LiveCueDesk opened\n\n")
     if found.same is False and found.version:
-        first = L("另一份程序（v{ver}，不是这个文件夹里的这一份）已经在运行，这次打开的是它。",
-                  "Another copy of the app (v{ver}, not the one in this folder) is already running, "
-                  "so that copy opened instead.").format(ver=found.version)
+        head = other + L("正在运行的是其他文件夹中的 v{ver}。",
+                         "v{ver} from a different folder was already open.").format(ver=found.version)
     elif found.same is False:
-        first = L("另一份程序（不是这个文件夹里的这一份）已经在运行，这次打开的是它。",
-                  "Another copy of the app (not the one in this folder) is already running, "
-                  "so that copy opened instead.")
+        head = other + L("正在运行的是其他文件夹中的版本。", "A copy from a different folder was already open.")
     else:
-        first = L("程序已经在运行，但它没有说自己是哪个文件夹里的那一份，这次打开的是它。",
-                  "The app is already running but didn’t report which folder it’s from, "
-                  "so that copy opened instead.")
-    return first + "\n" + _USE_THIS_ONE
+        head = ALREADY_OPEN_TITLE + L("已打开正在运行的版本，无法确认其所在文件夹。",
+                                      "The open copy didn’t say which folder it’s from.")
+    if link_note is not None:
+        head = head + "\n" + link_note
+    return head + "\n" + _USE_THIS_ONE

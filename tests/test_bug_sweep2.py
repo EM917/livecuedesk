@@ -28,7 +28,7 @@ class StubServer:
         self.statuses = []
         self.broadcasts = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.statuses.append((state, detail))
 
     async def broadcast(self, msg):
@@ -123,14 +123,14 @@ def test_provisioning_progress_is_a_notice_while_a_stream_is_live(monkeypatch, t
 
     async def scenario():
         p._stream_task = asyncio.ensure_future(asyncio.Event().wait())
-        await p._provision_note("正在下载本地翻译模型：50%")
+        await p._provision_note("正在下载翻译模型… 50%")
         p._stream_task.cancel()
         p._stream_task = None
-        await p._provision_note("本地翻译已就绪")
+        await p._provision_note("本地翻译可用")
 
     run(scenario())
-    assert server.statuses == [("idle", "本地翻译已就绪")]
-    assert server.broadcasts == [{"type": "notice", "text": "正在下载本地翻译模型：50%"}]
+    assert server.statuses == [("idle", "本地翻译可用")]
+    assert server.broadcasts == [{"type": "notice", "text": "正在下载翻译模型… 50%"}]
 
 
 # ---- #3 停止超时放手后，弹幕子进程也要停 ---------------------------------------
@@ -442,7 +442,7 @@ def test_failed_template_probe_is_not_cached_as_raw(monkeypatch):
 # ---- #20 Latin 品牌名里的 hy- 不是特殊标记 ----------------------------------------------
 
 def test_brand_names_containing_hy_are_not_stripped():
-    assert translator._strip_special("Healthy-Life 排毒粉") == "Healthy-Life 排毒粉"
+    assert translator._strip_special("Healthy-Life 示例保温杯") == "Healthy-Life 示例保温杯"
     assert translator._strip_special("Shy_Girl 口红") == "Shy_Girl 口红"
     assert translator._strip_special("售罄。｜hy_begin▁of▁sentence") == "售罄。"
     assert translator._strip_special("<｜hy_Assistant｜>好的") == "好的"

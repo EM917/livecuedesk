@@ -44,12 +44,12 @@ def assert_rule8_clean(text):
 # ---- browser_only_message（4003110 收场时的那段话）------------------------------------------
 
 BROWSER_ONLY_3_EN = (
-    "TikTok didn’t provide a stream URL for this live stream (code 4003110). Retried 3 times. "
-    "TikTok doesn’t say why. Sometimes it works if you click Start again a little later. "
-    "Sometimes it doesn’t work for the whole stream. "
-    "To watch now, paste the live link and the .flv URL from your browser together, separated "
-    "by a space. A .flv URL usually works for about two weeks. "
-    "You can also open this live stream in your browser to check whether the streamer is live.")
+    "Live stream: TikTok didn’t provide a stream URL\n"
+    "TikTok returned code 4003110. Tried 3 times. TikTok doesn’t say why.\n"
+    "Click Start again later. For some streams it never works.\n"
+    "To use a URL from your browser, paste the live link and the .flv URL together, separated by a "
+    "space. It works for about two weeks.\n"
+    "Check in your browser whether the streamer is live.")
 
 
 def test_the_4003110_message_in_english_is_exactly_the_observed_facts_and_the_way_out():
@@ -58,11 +58,11 @@ def test_the_4003110_message_in_english_is_exactly_the_observed_facts_and_the_wa
     assert_rule8_clean(i18n.render(message, EN))
 
 
-@pytest.mark.parametrize("retries,said", [(1, "Retried once."), (3, "Retried 3 times."),
-                                          (5, "Retried 5 times.")])
+@pytest.mark.parametrize("retries,said", [(1, "Tried once."), (3, "Tried 3 times."),
+                                          (5, "Tried 5 times.")])
 def test_the_retry_count_reads_right_in_english(retries, said):
     text = i18n.render(browser_only_message(retries, None), EN)
-    for fact in ("code 4003110", said, "TikTok doesn’t say why", "click Start",
+    for fact in ("code 4003110", said, "TikTok doesn’t say why", "Click Start",
                  "paste the live link and the .flv URL"):
         assert fact in text, fact
     assert_rule8_clean(text)
@@ -82,13 +82,12 @@ def test_neither_language_claims_a_control_room_or_names_a_cause():
     assert "limit" not in text and "network" not in text
 
 
-def test_sentences_around_the_browser_advice_are_spaced_for_any_advice():
-    """advice 夹在两段固定话术之间（browser_login.browser_only_advice，英文由它自己的迁移提交写）：
-    前一段英文以句号加空格收尾，后一段以大写开头，advice 为空时正好一个空格。"""
-    text = i18n.render(browser_only_message(3, None), EN)
-    assert "whole stream. To watch now" in text
-    first = i18n.render(browser_only_message(3, None), EN).split("To watch now")[0]
-    assert first.endswith(". ")
+def test_the_line_before_the_browser_advice_ends_cleanly_without_any_advice():
+    """advice 接在代码那句后面（browser_login.browser_only_advice，英文自己以一个空格开头）：
+    advice 为空时那一行以句号收尾，不留尾部空格，下一行以大写开头。"""
+    lines = i18n.render(browser_only_message(3, None), EN).split("\n")
+    assert lines[1].endswith("TikTok doesn’t say why.")
+    assert lines[2].startswith("Click Start again later.")
 
 
 # ---- _resolve_media：等 TikTok 给地址时的横幅、放弃时的那句 ------------------------------------
@@ -105,19 +104,18 @@ def test_retry_banners_and_the_final_error_are_english_and_only_say_what_was_obs
         with pytest.raises(ResolveError) as caught:
             run(p._resolve_media(ROOM))
     banners = [i18n.render(d, EN) for s, d in server.statuses if s == "connecting"]
-    # 2026-10-29：等待那句后面补一件能做的事；每次重试开始前另说一句正在查第几次（一次约 40 秒）
-    tip = "Meanwhile, you can open this live stream in your browser to check whether the streamer is live."
-    assert banners == [
-        "TikTok didn’t provide a stream URL for this live stream. Retrying in 20 sec "
-        "(attempt 2 of 3)… " + tip,
-        "Looking up the stream URL, attempt 2 of 3 (about 40 sec each)…",
-        "TikTok didn’t provide a stream URL for this live stream. Retrying in 20 sec "
-        "(attempt 3 of 3)… " + tip,
-        "Looking up the stream URL, attempt 3 of 3 (about 40 sec each)…"]
+    # 2026-10-29：等待那句带一件能做的事；每次重试开始前另说一句正在查第几次（一次约 40 秒）
+    def wait(n):
+        return ("Live stream: No stream URL yet. Retrying in 20 sec.\n"
+                "TikTok didn’t provide a stream URL. Attempt {} of 3.\n"
+                "Check in your browser whether the streamer is live.").format(n)
+    assert banners == [wait(1), "Live stream: Looking up the stream URL (2 of 3)…",
+                       wait(2), "Live stream: Looking up the stream URL (3 of 3)…"]
     for text in banners:
         assert_rule8_clean(text)
-    assert i18n.render(i18n.of(caught.value), EN) == BROWSER_ONLY_3_EN
-    assert "原因 TikTok 不说明" in str(caught.value)          # 审计与终端拿到的仍是中文
+    assert i18n.render(resolver_mod.ui_text(caught.value), EN) == BROWSER_ONLY_3_EN
+    assert "TikTok 未说明原因" in str(caught.value.ui)
+    assert "原因 TikTok 不说明" in str(caught.value)          # 终端拿到的是中文原句
 
 
 def test_a_dead_pasted_stream_url_says_so_in_english(monkeypatch, tmp_path):
@@ -136,8 +134,8 @@ def test_a_dead_pasted_stream_url_says_so_in_english(monkeypatch, tmp_path):
     with i18n.use(EN):
         run(p._resolve_media(ROOM))
     text = i18n.render(server.statuses[0][1], EN)
-    assert text == ("The stream URL you pasted isn’t returning data. Looking up the stream URL "
-                    "automatically…")
+    assert text == ("Live stream: Looking up the stream URL…\n"
+                    "The stream URL you pasted isn’t returning data. Looking it up automatically.")
     assert_rule8_clean(text)
 
 
@@ -162,21 +160,23 @@ def test_waiting_for_the_room_and_the_timeout_in_english(monkeypatch, tmp_path, 
         run(p._run_stream_inner(ROOM))
     texts = [i18n.render(d, EN) for _, d in server.statuses]
     waiting = [t for t in texts if "Checking every" in t]
-    assert waiting[0] == ("TikTok’s API returned stream status 3 (not live). Checking every "
-                          "60 sec for up to 10 min (0 min so far)…")
+    assert waiting[0] == ("Live stream: Waiting for the stream to resume\n"
+                          "TikTok returned: not live (status 3).\n"
+                          "Checking every 60 sec for up to 10 min. Waited 0 min.")
     assert server.statuses[-1][0] == "ended"
-    assert texts[-1] == ("TikTok’s API didn’t report the stream as live for 10 min. Last check: "
-                         "TikTok’s API returned stream status 3 (not live). Monitoring stopped. "
-                         "Click Start to start again.")
+    assert texts[-1] == ("Monitoring: Stopped · Stream not reported live\n"
+                         "TikTok didn’t report the stream as live for 10 min. Last check: "
+                         "TikTok returned: not live (status 3).\n"
+                         "Click Start to monitor again.")
     for text in waiting + texts[-1:]:
         assert_rule8_clean(text)
 
 
 @pytest.mark.parametrize("status,said", [
-    (None, "TikTok’s API didn’t return a stream status this time"),
-    (2, "TikTok’s API returned stream status 2"),
-    (4, "TikTok’s API returned stream status 4 (ended)"),
-    (3, "TikTok’s API returned stream status 3 (not live)"),
+    (None, "TikTok returned no stream status"),
+    (2, "TikTok returned status 2"),
+    (4, "TikTok returned: ended (status 4)"),
+    (3, "TikTok returned: not live (status 3)"),
 ])
 def test_room_status_texts_only_repeat_what_the_api_returned(status, said):
     text = i18n.render(Pipeline._room_status_text(status), EN)
@@ -191,22 +191,22 @@ def _fail(name, fix):
     return {"name": name, "level": "fail", "detail": L("详情", "Details"), "fix": fix}
 
 
-def test_one_failed_check_in_english_is_the_name_and_the_fix():
+def test_one_failed_check_in_english_is_the_name_the_detail_and_the_fix():
     fails = [_fail(L("人声降噪", "Noise Reduction"), L("重启程序后再试", "Restart the app and try again."))]
     text = Pipeline._selfcheck_incident_text(fails)
-    assert text == "自检：人声降噪 未生效——重启程序后再试"
-    assert i18n.render(text, EN) == ("Startup Check: Noise Reduction isn’t working. Restart the "
-                                     "app and try again.")
+    assert text == "人声降噪不可用\n详情\n重启程序后再试\n停止监听后，可在「记录与系统 > 启动自检」中查看。"
+    assert i18n.render(text, EN) == ("Noise Reduction unavailable\nDetails\nRestart the app and try again.\n"
+                                     "After you click Stop, see Records and System > Startup Check.")
     assert_rule8_clean(i18n.render(text, EN))
 
 
-def test_several_failed_checks_in_english_are_a_count_and_the_names():
+def test_two_failed_checks_in_english_are_the_names():
     fails = [_fail(L("人声降噪", "Noise Reduction"), ""),
              _fail(L("语音识别", "Speech Recognition"), "")]
     text = Pipeline._selfcheck_incident_text(fails)
-    assert text == "自检：2 项未生效（人声降噪、语音识别）"
-    assert i18n.render(text, EN) == ("Startup Check: 2 items aren’t working (Noise Reduction, "
-                                     "Speech Recognition)")
+    assert text == "人声降噪、语音识别不可用\n停止监听后，可在「记录与系统 > 启动自检」中查看。"
+    assert i18n.render(text, EN) == ("Noise Reduction, Speech Recognition unavailable\n"
+                                     "After you click Stop, see Records and System > Startup Check.")
     assert_rule8_clean(i18n.render(text, EN))
 
 
@@ -255,11 +255,11 @@ _LOGINS = ([None, {}, {"chrome": bl.NOT_READ}]
               {"safari": bl.NOT_READ, "chrome": bl.READABLE}])
 # 句号（或右括号）后面紧跟着下一句的大写字母 = 两句英文粘在了一起（中文句子不用空格，英文要）
 _GLUED = re.compile(r"\.(?=[A-Z]|macOS\b)|\)(?=[A-Za-z])")
-_FACTS_ZH = ("代码 4003110", "原因 TikTok 不说明",
-             "把直播间链接和浏览器里的 .flv 地址一起粘进来")
+_FACTS_ZH = ("代码 4003110", "TikTok 未说明原因",
+             "将直播间链接和 .flv 地址一起粘贴")
 
 
-@pytest.mark.parametrize("retries,said", [(1, "Retried once."), (3, "Retried 3 times.")])
+@pytest.mark.parametrize("retries,said", [(1, "Tried once."), (3, "Tried 3 times.")])
 @pytest.mark.parametrize("login", _LOGINS, ids=lambda login: ",".join(
     "{}={}".format(b, c) for b, c in (login or {}).items()) or repr(login))
 def test_the_4003110_message_with_every_browser_observation(monkeypatch, login, retries, said):
@@ -267,19 +267,18 @@ def test_the_4003110_message_with_every_browser_observation(monkeypatch, login, 
     message = browser_only_message(retries, login)
     advice = bl.browser_only_advice(login)
     # 中文：固定事实一句不少，advice 原样夹在中间，整句不贴标签、不猜原因
-    for fact in _FACTS_ZH + ("已自动重试 {} 次".format(retries),):
+    for fact in _FACTS_ZH + ("已尝试 {} 次".format(retries),):
         assert fact in message, fact
-    assert str(advice) in message
+    assert str(advice).rstrip("\n") in message
     assert not rules.ZH_LABELS.search(message) and not rules.ZH_CAUSAL.search(message), message
     # 英文：同样的事实、没有中文和两级禁用词、句子之间恰好一个空格
     text = i18n.render(message, EN)
     assert_rule8_clean(text)
-    for fact in ("code 4003110", said, "TikTok doesn’t say why", "click Start",
+    for fact in ("code 4003110", said, "TikTok doesn’t say why", "Click Start",
                  "paste the live link and the .flv URL"):
         assert fact in text, (fact, text)
     assert "  " not in text and not _GLUED.search(text), text
-    assert text.endswith("A .flv URL usually works for about two weeks. You can also open this live stream "
-                         "in your browser to check whether the streamer is live.")
-    assert i18n.render(advice, EN) in text
+    assert text.endswith("It works for about two weeks.\nCheck in your browser whether the streamer is live.")
+    assert i18n.render(advice, EN).rstrip("\n") in text
     if not {c for c in (login or {}).values() if c != bl.NOT_READ}:
         assert text == i18n.render(browser_only_message(retries, None), EN)

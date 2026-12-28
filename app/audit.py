@@ -184,6 +184,17 @@ def _placeholder(record):
             "bad_fields": _bad_field_types(record)}
 
 
+# 自检有三行在界面上改了名字（app/selfcheck.py NAMES），审计照旧记原来的名字：前后的文件对得上。终端和运行日志用的是
+# 同一份（pipeline.run_selfcheck、app/selfcheck_log.py）
+_SELFCHECK_NAMES = {"音频组件": "音频组件 ffmpeg", "商品词表": "领域词表",  # i18n: audit
+                    "浏览器登录": "浏览器登录态"}  # i18n: audit
+
+
+def selfcheck_name(name):
+    """自检一行在审计、终端和运行日志里的名字。"""
+    return _SELFCHECK_NAMES.get(name, name)
+
+
 class AuditLog:
     def __init__(self, room_url="", log_dir=None, extra=None):
         self._lock = threading.Lock()
@@ -662,6 +673,15 @@ class AuditLog:
         self._write(dict(config, type="asr_config",
                          at=datetime.now().isoformat(timespec="milliseconds")))
 
+    def asr_hotwords(self, on):
+        """自动识别的一场里，西语热词中途拿掉（on=False）或又带上（on=True），见 app/room_language.py。热词影响
+        识别原文，违禁词检测跑在原文上：事后要答得出某一段是带着热词听的还是没带。"""
+        self._write({
+            "type": "asr_hotwords",
+            "at": datetime.now().isoformat(timespec="milliseconds"),
+            "on": bool(on),
+        })
+
     def asr_memory(self, active_mb, cache_mb, peak_mb):
         """MLX 分配器的读数（MB）：在用、缓冲缓存、峰值；读不到的是 null。模型就绪时一条，
         之后每 5 分钟一条。2026-09-17 监听进程 7.5 GB 里有 6948 MB 是 Metal 缓冲，当时只能
@@ -723,7 +743,7 @@ class AuditLog:
             "at": datetime.now().isoformat(timespec="milliseconds"),
             "full": bool(full),
             "summary": summary,
-            "checks": [{"name": c.get("name"), "level": c.get("level"),
+            "checks": [{"name": selfcheck_name(c.get("name")), "level": c.get("level"),
                         "detail": strip_url_queries(c.get("detail"), 500)}
                        for c in checks],
         })
@@ -856,6 +876,22 @@ class AuditLog:
             "deaf_sec": round(max(0.0, float(deaf_sec)), 1),
             "reconnect_no": reconnect_no,
         }
+        for key, value in extra.items():
+            rec.setdefault(key, value)
+        self._write(rec)
+
+    def flash_round(self, **fields):
+        """闪购回顾（app/flash_recap.py）：一个商品的一轮闪购收了，一条。字段只有代码、数字和截到 30 字的商品名
+        （商品名只进本机的每场记录，终端和界面推送里没有）。骨架字段 type、at 优先，fields 撞名盖不掉。"""
+        rec = {"type": "flash_round", "at": datetime.now().isoformat(timespec="milliseconds")}
+        for key, value in fields.items():
+            rec.setdefault(key, value)
+        self._write(rec)
+
+    def flash_link(self, state, **extra):
+        """闪购回顾：这一场里「和闪购助手的连接」变了（首次、之后每次变化各一条）。state：ok / stale / down / bad。"""
+        rec = {"type": "flash_link", "at": datetime.now().isoformat(timespec="milliseconds"),
+               "state": state}
         for key, value in extra.items():
             rec.setdefault(key, value)
         self._write(rec)
@@ -1070,7 +1106,7 @@ class AuditLog:
 
     def viewer_share(self, state, port=None, viewers=None, reason=None):
         """手机同看被打开/关闭/换了链接。state: "on"|"off"|"rotate"；
-        reason: "operator"|"boot_restore"|"port_busy"|"shutdown"。
+        reason: "operator"|"boot_restore"（0.21.2 起不再产生，只会在旧审计里见到）|"port_busy"|"shutdown"。
 
         为什么要留痕：打开同看意味着这台机器在局域网上多了一个监听面，事后要答得出
         「那段时间字幕和报警都被哪些人看得到」。**token 绝不进审计**——审计文件是
@@ -1122,12 +1158,21 @@ class AuditLog:
     # session_end 都带着这一场的识别风险、证据和弹幕计数（10-19：代写的那条只有 reason）。
     # 只用一次、关的时候放掉（闭包里有证据的环形缓冲）；调用方显式传的字段优先；它出错不拦 session_end。
     end_fields = None
+    # 写 session_end 之前跑一次的收尾挂钩（无参数，返回值不用）：闪购回顾（app/pipeline_flash_recap.py）借它在
+    # 关审计之前把没收的轮写进来。不看 reason（没传 reason 的 close() 也跑），文件还开着才跑，只跑一次，出错不挡 session_end
+    pre_close = None
 
     def close(self, reason=None, **fields):
         """写 session_end 并关文件。reason：这一场为什么结束（offline / reconnect_exhausted /
         user_stop / internal_error …），fields 是这个原因附带的观察（如 silent、budget）。
         骨架字段优先：fields 里撞名的键盖不掉 type/ended_at/reason；end_fields 补的盖不掉 fields。"""
         provider, self.end_fields = self.end_fields, None
+        hook, self.pre_close = self.pre_close, None
+        if hook is not None and self._fh is not None:
+            try:
+                hook()
+            except Exception:
+                pass        # 收尾挂钩出错，session_end 照样写
         if self._fh is not None:
             if reason and provider is not None:
                 try:

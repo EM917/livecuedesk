@@ -46,23 +46,40 @@ def test_every_pair_in_the_repo_passes_g2_and_g3():
     assert not violations, "\n".join(map(str, violations))
 
 
-# 句子里指路到设置分组里的某一行：一律从 Settings 走起（docs/i18n-style.md §2.1），
-# 光写 “in Translation Engine” 读着像个地名，用户不知道去哪找
-_BARE_SETTINGS_POINTER = re.compile(
-    r"\b(?:in|of|See) (?:the )?(?:Translation Engine|Startup Check|Storage|Banned-Term Alerts)\b"
-    r"(?! row)")
+# 句子里指路到首页某一行 / 某个小项：要带上它在哪一块里（术语见 `tests/i18n_terms.tsv`：翻译引擎）——
+# 翻译引擎是「字幕 > 翻译引擎」，启动自检、字幕记录、磁盘空间等是「记录与系统 > …」。
+# 光写 “in Translation Engine” 读着像个地名，用户不知道去哪找。
+# 模块卡片本身（违禁词报警、弹幕留意）现在直接写卡片名（“in Banned-Term Alerts”），所以它不再要前缀；
+# 原来对它的那一道（不许光写 “in Banned-Term Alerts”）换成下面 test_old_settings_paths… 里的「不许再写 Settings」，
+# 以及这里的「Banned-Term Alerts 前面不许是 Settings」。
+_BARE_BLOCK_POINTER = re.compile(
+    r"\b(?:in|of|See) (?:the )?(?:Translation Engine|Startup Check|Storage)\b"
+    r"(?! row)")   # 放过「… the Translation Engine row」：说的是某一行本身
+_SETTINGS_CARD_POINTER = re.compile(r"\bSettings\b[^.]{0,20}\b(?:Banned-Term Alerts|Comment Review)\b")
 
 
-def test_english_pointers_to_a_settings_row_start_from_settings():
+def test_english_pointers_to_a_row_start_from_its_block():
     bad = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens
-           if _BARE_SETTINGS_POINTER.search(en)]
+           if _BARE_BLOCK_POINTER.search(en)]
     assert not bad, bad
-    assert _BARE_SETTINGS_POINTER.search("You can choose another engine in Translation Engine.")
-    assert not _BARE_SETTINGS_POINTER.search("Choose another engine in Settings > Translation Engine.")
-    assert not _BARE_SETTINGS_POINTER.search("See the Audit Log row in Settings > Startup Check.")
+    assert _BARE_BLOCK_POINTER.search("You can choose another engine in Translation Engine.")
+    assert _BARE_BLOCK_POINTER.search("See the Audit Log row in Startup Check.")
+    assert _BARE_BLOCK_POINTER.search("Settings in Storage shows it.")
+    assert not _BARE_BLOCK_POINTER.search("Choose another engine in Captions > Translation Engine.")
+    assert not _BARE_BLOCK_POINTER.search("See the Audit Log row in Records and System > Startup Check.")
+    assert not _BARE_BLOCK_POINTER.search("Records and System > Storage shows what the app is using.")
 
 
-# 括号里以命令或文件名收尾时右括号前不加句号（docs/i18n-style.md §2.2）：照着复制会把
+def test_english_cards_are_named_without_settings():
+    bad = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens
+           if _SETTINGS_CARD_POINTER.search(en)]
+    assert not bad, bad
+    assert _SETTINGS_CARD_POINTER.search("Enter a key under Settings > Comment Review.")
+    assert _SETTINGS_CARD_POINTER.search("Turn it on in Settings > Banned-Term Alerts.")
+    assert not _SETTINGS_CARD_POINTER.search("Enter a key in Comment Review.")
+
+
+# 括号里以命令或文件名收尾时右括号前不加句号（标点规则见 tests/i18n_rules.py 的 R13）：照着复制会把
 # “requirements.txt.” 带进 pip
 _COMMAND_THEN_PERIOD = re.compile(
     r"(?:requirements\.txt|setup\.sh|setup\.ps1|Start\.command|Start\.bat|\.app)\.\)")
@@ -76,12 +93,17 @@ def test_a_command_in_parentheses_has_no_full_stop_after_it():
 
 
 def test_the_reinstall_hint_reads_the_same_everywhere():
-    """「关闭程序（后）重新打开，会自动补装」只有一种英文说法。"""
-    got = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens
-           if re.search("关闭程序后?重新打开，会自动补装", p.zh)]
-    assert len(got) >= 5, got
-    assert not [g for g in got if not re.search(r"Quit and reopen the app to install \w+( \w+)? "
-                                                r"automatically\.", g[2])], got
+    """「关闭程序（后）重新打开，会自动补装」「重新打开程序，缺少的组件会自动安装」「重新打开程序，将自动安装」各只有一种英文说法。"""
+    total = 0
+    part = r"\w+( \w+)?"
+    for zh, lead, what in (("关闭程序后?重新打开，会自动补装", "Quit and reopen", part), ("重新打开程序，缺少的组件会自动安装", "Reopen", "the missing component"),
+                           ("重新打开程序，将自动安装", "Reopen", part)):
+        got = [(p.path, p.line, en) for p in _all_pairs() for en in p.ens if re.search(zh, p.zh)]
+        assert got, zh
+        assert not [g for g in got if not re.search(lead + " the app to install " + what + r" automatically\.",
+                                                    g[2])], got
+        total += len(got)
+    assert total >= 5, total
 
 
 def test_the_scan_covers_the_ui_sources_and_nothing_else():
@@ -167,7 +189,7 @@ def test_only_real_calls_count_as_pairs():
     'L("⚠️ 识别开始落后（积压 {:.0f} 秒）", "⚠️ Speech recognition is falling behind ({:.0f} sec backlog).")',
     'LN(n, "已删除 {n} 项，释放 {size}", "Deleted 1 item and freed {size}.", "Deleted {n} items and freed {size}.")',
     'L("违禁词表已修改，点「停止」再「开始翻译」后生效", "The banned-term list changed. Click Stop, then Start, to apply it.")',
-    'L("有新版本 · TikTok 直播同传", "Update Available · TikTok Live Translator")',
+    'L("有新版本 · LiveCueDesk", "Update Available · LiveCueDesk")',
     'L("违禁词表", "Banned-Term List")',
     'L("新的疑似违禁词报警", "New banned-term alert.")',
     'i18n.L("待机", "Ready")',
@@ -193,8 +215,9 @@ def test_good_python_pairs_pass(call):
     ('L("停止", "Stop 停止")', "R3"),
     ('L("⚠️ 识别开始落后", "Speech recognition is falling behind")', "R3"),   # emoji 丢了
     ('L("点「开始翻译」重试", "Click Go to try again.")', "R6"),
-    ('L("到「设置」里换一个", "Choose another one in the settings.")', "R6"),  # 整词、大小写都要对
-    ('L("有新版本 · TikTok 直播同传", "Update Available")', "名称"),
+    ('L("到「磁盘空间」里看一下", "Look in storage.")', "R6"),  # 整词、大小写都要对（storage 是 Storage 的小写，单独钉这一条）
+    ('L("到「磁盘空间」里看一下", "Look in Storages.")', "R6"),  # 整词：Storages 里含着 Storage，不能算对（只钉大小写的那条拦不住「不管整词」）
+    ('L("有新版本 · LiveCueDesk", "Update Available")', "名称"),
     ('L("这个直播间看不了", "This stream is age-restricted.")', "第八条"),
     ('L("请求太多", "You were rate-limited.")', "第八条"),
     ('L("被拦下了", "The request was blocked.")', "第八条"),
@@ -282,7 +305,7 @@ def test_chinese_labels_and_guesses_are_caught_in_the_rule8_family(zh):
 
 
 @pytest.mark.parametrize("zh", [
-    "TikTok 不把这个直播间的流地址给程序（代码 4003110），已自动重试 3 次，原因 TikTok 不说明；",
+    "TikTok 不把这个直播间的流地址给程序（代码 4003110）。已自动重试 3 次，原因 TikTok 不说明；",
     "无法连接这个直播间。请检查主播是否在播、网络是否正常、地址是否正确，然后重试。",
     "拒绝访问内网/本机地址的流媒体地址（安全限制）",                  # 程序自己拒绝的，是观察
     "读到登录之前这类直播间可能解析不出流地址；其余直播间照常监听",      # 将来可能发生的事
@@ -306,7 +329,7 @@ def test_chinese_is_checked_in_the_pipeline_family_functions_only():
 @pytest.mark.parametrize("call", [
     'L("待机", "Ready")',
     'L("正在连接 @" + streamer + "…", "Connecting to @" + streamer + "…")',
-    'LN(sum.fail, sum.fail + " 项功能未生效", "1 feature isn’t working", sum.fail + " features aren’t working")',
+    'LN(sum.fail, sum.fail + " 项异常", "1 issue", sum.fail + " issues")',
     'L("(" + n + ") 疑似违禁词 · ", "(" + n + ") Possible Banned Terms · ")',
     'L(`共 ${n} 条`, `${n} in total`)',
     'L("", "")',
@@ -335,13 +358,13 @@ def test_bad_js_pairs_are_caught(call, rule):
 def test_a_registered_js_pair_may_leave_out_a_variable(monkeypatch):
     """R2_EN_OMITS：登记了的对，英文可以少引用中文里的变量；多引用、换变量照样报，
     没登记的照样报。"""
-    omit = 'L("再点一次：改听 @" + target + "（停止监听 @" + cur + "）", "Click Again to Switch to @" + target)'
-    assert "再点一次：改听 @（停止监听 @）" in rules.R2_EN_OMITS
+    omit = 'L("改听 @" + target + "（不听 @" + cur + "）", "Listen to @" + target)'
+    monkeypatch.setattr(rules, "R2_EN_OMITS", {"改听 @（不听 @）": "测试"})
     assert _rules(_js("var x = " + omit + ";")) == []
     monkeypatch.setattr(rules, "R2_EN_OMITS", {})
     assert _rules(_js("var x = " + omit + ";")) == ["R2"]
-    monkeypatch.setattr(rules, "R2_EN_OMITS", {"再点一次：改听 @（停止监听 @）": "测试"})
-    extra = omit.replace('"Click Again to Switch to @" + target', '"Switch to @" + other')
+    monkeypatch.setattr(rules, "R2_EN_OMITS", {"改听 @（不听 @）": "测试"})
+    extra = omit.replace('"Listen to @" + target', '"Listen to @" + other')
     assert _rules(_js("var x = " + extra + ";")) == ["R2"]
 
 
@@ -455,7 +478,7 @@ def test_golden_sentences_are_valid_english():
     golden = json.loads((ROOT / "tests" / "i18n_golden.json").read_text(encoding="utf-8"))
     values = {k: v for k, v in golden.items() if not k.startswith("_")}
     assert values["app_name_en"] == rules.PRODUCT_NAME[1]
-    assert values["window_title_2_en"] == "(2) Possible Banned Terms · TikTok Live Translator"
+    assert values["window_title_2_en"] == "(2) Possible Banned Terms · LiveCueDesk"
     for key, value in values.items():
         assert re.fullmatch(r"[a-z0-9_]+_en", key), key
         assert isinstance(value, str) and value.strip(), key

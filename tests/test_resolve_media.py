@@ -16,8 +16,8 @@ class StubServer:
         self.config = {}
         self.messages = []
 
-    async def status(self, state, detail=""):
-        self.messages.append({"type": "status", "state": state, "detail": detail})
+    async def status(self, state, detail="", tone=None):
+        self.messages.append({"type": "status", "state": state, "detail": detail, "tone": tone})
 
     async def broadcast(self, msg):
         self.messages.append(msg)
@@ -54,8 +54,10 @@ def test_browser_only_is_retried_then_succeeds(monkeypatch, tmp_path):
     monkeypatch.setattr(resolver_mod, "resolve_stream_url", flaky)
     assert run(p._resolve_media("https://www.tiktok.com/@x/live")) == "https://pull-flv-x.tiktokcdn-us.com/a.flv"
     assert len(calls) == 3
-    waits = [m for m in server.messages if m.get("type") == "status" and "自动重试" in m.get("detail", "")]
-    assert len(waits) == 2                      # 前两次失败各提示一次「N 秒后自动重试」
+    waits = [m for m in server.messages if m.get("type") == "status" and "秒后重试" in m.get("detail", "")]
+    assert len(waits) == 2                      # 前两次失败各提示一次「N 秒后重试」
+    assert [m["tone"] for m in waits] == ["attn"] * 2          # 圆点黄；说的是刚才没拿到的那一次
+    assert ["第 {}/3 次".format(i) in m["detail"] for i, m in enumerate(waits, 1)] == [True, True]
 
 
 def test_browser_only_gives_up_with_a_plain_message(monkeypatch, tmp_path):
@@ -71,10 +73,12 @@ def test_browser_only_gives_up_with_a_plain_message(monkeypatch, tmp_path):
     assert exc.value.kind == "browser_only"
     # 文案只写观察和现在就能用的办法，不给拒绝安原因——否定句也不写；程序没解析过对照房间，
     # 也不说「其它直播间正常」（CLAUDE.md 第八条）
-    assert "已自动重试 3 次，原因 TikTok 不说明" in str(exc.value)
-    assert "其它直播间" not in str(exc.value)
-    assert "限流" not in str(exc.value) and "年龄" not in str(exc.value)
-    assert ".flv" in str(exc.value)
+    assert "已尝试 3 次，TikTok 未说明原因" in exc.value.ui
+    assert "已自动重试 3 次，原因 TikTok 不说明" in str(exc.value)      # 终端记的原句
+    for said in (str(exc.value.ui), str(exc.value)):
+        assert "其它直播间" not in said
+        assert "限流" not in said and "年龄" not in said
+        assert ".flv" in said
 
 
 @pytest.mark.parametrize("kind", ["offline", "not_found", "network", "internal", "unknown", "login"])
@@ -147,7 +151,7 @@ def test_expired_media_override_falls_back_to_normal_resolution(monkeypatch, tmp
     assert got == "https://pull-flv-x.tiktokcdn-us.com/new.flv"
     assert p._media_override is None          # 失效的地址不再留着拖累重连
     details = [m.get("detail") or "" for m in server.messages]
-    assert any("你给的流地址拉不动，改用自动解析" in d for d in details)
+    assert "直播流：正在获取流地址…\n粘贴的流地址没有返回数据，正在自动查找。" in details
     assert not any("过期" in d for d in details)   # 程序只看到拉不动，看不到为什么（CLAUDE.md 第八条）
 
 

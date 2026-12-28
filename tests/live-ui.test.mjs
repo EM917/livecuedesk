@@ -14,15 +14,18 @@ const { shareButtonText, floatButtonState, connectHint, stripStatusEmoji, barIco
 test("同看关着：只写功能名，没有人数", () => {
   assert.deepEqual(shareButtonText(false, 3), { text: "手机同看", count: "" });
 });
-test("开着没人看：写「已打开」", () => {
-  assert.deepEqual(shareButtonText(true, 0), { text: "手机同看 · 已打开", count: "" });
-  assert.deepEqual(shareButtonText(true, undefined), { text: "手机同看 · 已打开", count: "" });
-  assert.deepEqual(shareButtonText(true, -1), { text: "手机同看 · 已打开", count: "" });
-  assert.deepEqual(shareButtonText(true, "abc"), { text: "手机同看 · 已打开", count: "" });
+test("开着没人看：写「已开启」", () => {
+  assert.deepEqual(shareButtonText(true, 0), { text: "手机同看 · 已开启", count: "" });
+  assert.deepEqual(shareButtonText(true, undefined), { text: "手机同看 · 已开启", count: "" });
+  assert.deepEqual(shareButtonText(true, -1), { text: "手机同看 · 已开启", count: "" });
+  assert.deepEqual(shareButtonText(true, "abc"), { text: "手机同看 · 已开启", count: "" });
+});
+test("没开成：写「无法开启」", () => {
+  assert.deepEqual(shareButtonText(false, 0, true), { text: "手机同看 · 无法开启", count: "" });
 });
 test("有人在看：写人数，count 给窄窗口的徽标", () => {
-  assert.deepEqual(shareButtonText(true, 2), { text: "手机同看 · 2 人", count: "2" });
-  assert.deepEqual(shareButtonText(true, "3"), { text: "手机同看 · 3 人", count: "3" });
+  assert.deepEqual(shareButtonText(true, 2), { text: "手机同看 · 2 人观看", count: "2" });
+  assert.deepEqual(shareButtonText(true, "3"), { text: "手机同看 · 3 人观看", count: "3" });
 });
 
 test("浮窗按钮：服务端提供这个功能 + 正在监听才露出；开着才点亮；等回执时禁用", () => {
@@ -37,7 +40,7 @@ test("浮窗按钮：服务端提供这个功能 + 正在监听才露出；开�
 
 test("连接中：带主播名；没有主播名用通用文案", () => {
   assert.deepEqual(connectHint("connecting", "brisa", false), { show: true, inline: false, text: "正在连接 @brisa…" });
-  assert.deepEqual(connectHint("connecting", "", false), { show: true, inline: false, text: "正在连接…" });
+  assert.deepEqual(connectHint("connecting", "", false), { show: true, inline: false, text: "正在连接" });
 });
 test("连接中且已有字幕：改成字幕末尾一行", () => {
   assert.equal(connectHint("connecting", "brisa", true).inline, true);
@@ -50,39 +53,39 @@ test("其余状态隐藏；offline 返回 null（维持原样）", () => {
 });
 
 // 专家审查 U7：首次下载识别模型时中间卡片写下载进度。只认 status 的结构化 progress，不看 detail
-test("连接中带下载进度：卡片写「正在下载识别模型… 37%」，主播名不再写", () => {
+test("连接中带下载进度：卡片写「正在下载语音模型… 37%」，主播名不再写", () => {
   const dl = { kind: "model_download", pct: 37 };
   assert.deepEqual(connectHint("connecting", "luna_demo", false, dl),
-    { show: true, inline: false, text: "正在下载识别模型… 37%" });
+    { show: true, inline: false, text: "正在下载语音模型… 37%" });
   assert.equal(connectHint("connecting", "luna_demo", true, dl).inline, true, "已有字幕时照旧改成末尾一行");
-  assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: 0 }).text, "正在下载识别模型… 0%");
-  assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: 99.7 }).text, "正在下载识别模型… 99%");
-  assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: 150 }).text, "正在下载识别模型… 100%");
-  assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: -3 }).text, "正在下载识别模型… 0%");
+  assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: 0 }).text, "正在下载语音模型… 0%");
+  assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: 99.7 }).text, "正在下载语音模型… 99%");
+  assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: 150 }).text, "正在下载语音模型… 100%");
+  assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: -3 }).text, "正在下载语音模型… 0%");
 });
-test("下载进度缺 pct（大小未知）或不是数：只写「正在下载识别模型…」", () => {
+test("下载进度缺 pct（大小未知）或不是数：只写「正在下载语音模型…」", () => {
   for (const pct of [undefined, null, "37", NaN, Infinity]) {
     assert.equal(connectHint("connecting", "luna_demo", false, { kind: "model_download", pct }).text,
-                 "正在下载识别模型…", String(pct));
+                 "正在下载语音模型…", String(pct));
   }
 });
-test("大小未知、后端只给了已下载的 mb：写「正在下载识别模型… 已下载 580 MB」", () => {
+test("大小未知、后端只给了已下载的 mb：写「正在下载语音模型… 580 MB」", () => {
   // 后端（app/pipeline.py _model_download_progress）大小未知时发 {kind, pct: null, mb}
   assert.deepEqual(connectHint("connecting", "luna_demo", false, { kind: "model_download", pct: null, mb: 580 }),
-    { show: true, inline: false, text: "正在下载识别模型… 已下载 580 MB" });
+    { show: true, inline: false, text: "正在下载语音模型… 580 MB" });
   assert.equal(connectHint("connecting", "", false, { kind: "model_download", mb: 20.6 }).text,
-               "正在下载识别模型… 已下载 21 MB");
+               "正在下载语音模型… 21 MB");
   // 有百分比时只写百分比（横幅里有 MB）
   assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: 37, mb: 600 }).text,
-               "正在下载识别模型… 37%");
+               "正在下载语音模型… 37%");
   // mb 也不是数、或是负数：只写前半句
   for (const mb of [undefined, null, "580", NaN, Infinity, -1]) {
     assert.equal(connectHint("connecting", "", false, { kind: "model_download", pct: null, mb }).text,
-                 "正在下载识别模型…", String(mb));
+                 "正在下载语音模型…", String(mb));
   }
 });
 test("没有 progress、只有 detail、kind 认不出：照旧「正在连接 @…」（不把横幅那句搬进来）", () => {
-  // connectHint 根本不收 detail：横幅里的「正在解析直播流地址…」之类不会在中间再写一遍
+  // connectHint 根本不收 detail：横幅里的「正在获取流地址…」之类不会在中间再写一遍
   for (const progress of [undefined, null, {}, "model_download", { kind: "other", pct: 50 }, { pct: 50 }]) {
     assert.deepEqual(connectHint("connecting", "luna_demo", false, progress),
       { show: true, inline: false, text: "正在连接 @luna_demo…" }, JSON.stringify(progress));
@@ -96,16 +99,16 @@ test("下载进度只在连接中显示：直播中、待机、出错时带着�
   assert.equal(connectHint("offline", "luna_demo", false, dl), null);
 });
 
-// 专家审查 U8：直播中这一场还没出过字幕时，中间卡片写「等待第一句字幕…」（和浮窗同一句）
-test("直播中、这一场还没出过字幕：写「等待第一句字幕…」；有上一场字幕时改成末尾一行", () => {
+// 专家审查 U8：直播中这一场还没出过字幕时，中间卡片写「等待字幕」（和浮窗同一句）
+test("直播中、这一场还没出过字幕：写「等待字幕」；有上一场字幕时改成末尾一行", () => {
   assert.deepEqual(connectHint("live", "luna_demo", false, null, true),
-    { show: true, inline: false, text: "等待第一句字幕…" });
+    { show: true, inline: false, text: "等待字幕" });
   assert.deepEqual(connectHint("live", "luna_demo", true, null, true),
-    { show: true, inline: true, text: "等待第一句字幕…" });
+    { show: true, inline: true, text: "等待字幕" });
   assert.deepEqual(connectHint("live", "luna_demo", true, null, false), { show: false, inline: false, text: "" },
                    "出过字幕就收起");
 });
-test("「等待第一句」只在直播中：连接中照旧写连接，其余状态不写", () => {
+test("「等待字幕」只在直播中：连接中照旧写连接，其余状态不写", () => {
   assert.equal(connectHint("connecting", "luna_demo", false, null, true).text, "正在连接 @luna_demo…");
   for (const s of ["idle", "ended", "error"]) {
     assert.deepEqual(connectHint(s, "luna_demo", false, null, true), { show: false, inline: false, text: "" }, s);
@@ -149,7 +152,7 @@ test("窗口比浮层还窄（浮层宽已按 100vw-24 收过）：两边各 12"
   assert.equal(popoverRight(400, 420, 396, 12), 12);
 });
 
-// exact 档写「精确」，和手机同一套（专家审查 V5）：「命中」在术语表里是 match（「命中时弹出报警」）
+// exact 档写「精确」，和手机同一套（专家审查 V5）：「命中」在术语文件 tests/i18n_terms.tsv 里是 match（「命中时报警」）
 test("报警分级文字：精确 / 变体 / 疑似；认不出的按 exact 那一档，原型链上的键也不认", () => {
   assert.equal(alertTierText("exact"), "精确");
   assert.equal(alertTierText("variant"), "变体");
@@ -160,43 +163,43 @@ test("报警分级文字：精确 / 变体 / 疑似；认不出的按 exact 那�
   assert.equal(alertTierText("__proto__"), "精确");
 });
 
-test("「回到最新」：没有新的就只写按钮名，有新的带上条数（字幕写「条新字幕」，弹幕写「条新弹幕」）", () => {
+test("「回到最新」：没有新的就只写按钮名，有新的带上条数（字幕和弹幕同一句）", () => {
   for (const n of [0, -3, NaN, undefined, null, "abc", 0.4]) {
     assert.equal(jumpLatestCaptionsText(n), "回到最新", String(n));
     assert.equal(jumpLatestCommentsText(n), "回到最新", String(n));
   }
-  assert.equal(jumpLatestCaptionsText(1), "回到最新 · 1 条新字幕");
-  assert.equal(jumpLatestCaptionsText(12), "回到最新 · 12 条新字幕");
-  assert.equal(jumpLatestCaptionsText("7"), "回到最新 · 7 条新字幕");
-  assert.equal(jumpLatestCaptionsText(3.9), "回到最新 · 3 条新字幕");
-  assert.equal(jumpLatestCommentsText(1), "回到最新 · 1 条新弹幕");
-  assert.equal(jumpLatestCommentsText(120), "回到最新 · 120 条新弹幕");
+  assert.equal(jumpLatestCaptionsText(1), "回到最新 · 1 条");
+  assert.equal(jumpLatestCaptionsText(12), "回到最新 · 12 条");
+  assert.equal(jumpLatestCaptionsText("7"), "回到最新 · 7 条");
+  assert.equal(jumpLatestCaptionsText(3.9), "回到最新 · 3 条");
+  assert.equal(jumpLatestCommentsText(1), "回到最新 · 1 条");
+  assert.equal(jumpLatestCommentsText(120), "回到最新 · 120 条");
 });
 
 // ---- 底部大字幕的翻译状态、滞后，页脚各段，字幕字号（2026-10-15）。页面接线在 tests/live-bar.test.mjs ----
 
 test("字幕翻译状态角标：没译成的四种结局各有一句，卡片和大字幕共用", () => {
-  assert.deepEqual(captionStateChip({ translate_state: "failed" }), { text: "翻译失败", fail: true });
-  assert.deepEqual(captionStateChip({ translate_state: "failed", refused: true }), { text: "未翻译（接口拒答）", fail: true });
+  assert.deepEqual(captionStateChip({ translate_state: "failed" }), { text: "翻译失败", title: "", fail: true });
+  assert.deepEqual(captionStateChip({ translate_state: "failed", refused: true }), { text: "接口拒答", title: "翻译接口拒答，显示原文。", fail: true });
   assert.deepEqual(captionStateChip({ translate_state: "failed", not_translation: true }),
-                   { text: "未翻译（结果不像译文）", fail: true });
-  assert.deepEqual(captionStateChip({ translate_state: "dropped" }), { text: "翻译已跳过（积压）", fail: false });
+                   { text: "译文无效", title: "返回结果无效，显示原文。", fail: true });
+  assert.deepEqual(captionStateChip({ translate_state: "dropped" }), { text: "翻译已跳过", title: "未翻译，显示原文。", fail: false });
 });
 test("字幕翻译状态角标：译好的、等着的、不用译的、没带状态的都没有角标", () => {
   for (const state of ["ok", "pending", "skipped", undefined, "weird"]) {
-    assert.deepEqual(captionStateChip({ translate_state: state }), { text: "", fail: false }, String(state));
+    assert.deepEqual(captionStateChip({ translate_state: state }), { text: "", title: "", fail: false }, String(state));
   }
-  assert.deepEqual(captionStateChip(null), { text: "", fail: false });
-  assert.deepEqual(captionStateChip(undefined), { text: "", fail: false });
+  assert.deepEqual(captionStateChip(null), { text: "", title: "", fail: false });
+  assert.deepEqual(captionStateChip(undefined), { text: "", title: "", fail: false });
 });
 
 test("大字幕角标：译文到了没有；没译成与卡片同款；还在等译文不画（每句都要走的几秒，不闪）", () => {
-  const none = { text: "", fail: false };
+  const none = { text: "", title: "", fail: false };
   assert.deepEqual(liveBarChip({ translate_state: "ok", translated: "你好" }), none);
   assert.deepEqual(liveBarChip({ translate_state: "failed", translated: "你好" }), none, "有译文就没有角标");
   assert.deepEqual(liveBarChip({ translate_state: "pending" }), none);
-  assert.deepEqual(liveBarChip({ translate_state: "failed", refused: true }), { text: "未翻译（接口拒答）", fail: true });
-  assert.deepEqual(liveBarChip({ translate_state: "dropped" }), { text: "翻译已跳过（积压）", fail: false });
+  assert.deepEqual(liveBarChip({ translate_state: "failed", refused: true }), { text: "接口拒答", title: "翻译接口拒答，显示原文。", fail: true });
+  assert.deepEqual(liveBarChip({ translate_state: "dropped" }), { text: "翻译已跳过", title: "未翻译，显示原文。", fail: false });
   assert.deepEqual(liveBarChip({ translate_state: "skipped" }), none);
   assert.deepEqual(liveBarChip(null), none);
 });
@@ -214,18 +217,18 @@ test("这一句的音频什么时候结束的：ts − e2e_ms；e2e_ms 缺了就
   assert.equal(captionAudioEndAt({ e2e_ms: 1 }, undefined), null, "ts 和现在都不知道");
 });
 
-test("约 N 秒前：不到 15 秒不写（健康的直播里一句话停不到那么久），之后一分钟内写秒，再之后写分钟", () => {
+test("N 秒前：不到 15 秒不写（健康的直播里一句话停不到那么久），之后一分钟内写秒，再之后写分钟", () => {
   assert.equal(CAPTION_LAG_SHOW_SEC, 15);
   for (const ms of [0, 2300, 3000, 8300, 11800, 13000, 14999]) assert.equal(captionAgeText(ms), "", String(ms));
-  assert.equal(captionAgeText(15000), "约 15 秒前");
-  assert.equal(captionAgeText(15499), "约 15 秒前");
-  assert.equal(captionAgeText(15500), "约 16 秒前");
-  assert.equal(captionAgeText(59000), "约 59 秒前");
-  assert.equal(captionAgeText(60000), "约 1 分钟前");
-  assert.equal(captionAgeText(125000), "约 2 分钟前");
-  assert.equal(captionAgeText(6 * 3600 * 1000), "约 360 分钟前");
+  assert.equal(captionAgeText(15000), "15 秒前");
+  assert.equal(captionAgeText(15499), "15 秒前");
+  assert.equal(captionAgeText(15500), "16 秒前");
+  assert.equal(captionAgeText(59000), "59 秒前");
+  assert.equal(captionAgeText(60000), "1 分钟前");
+  assert.equal(captionAgeText(125000), "2 分钟前");
+  assert.equal(captionAgeText(6 * 3600 * 1000), "360 分钟前");
 });
-test("约 N 秒前：负数、离谱的大数、不是数的都不写", () => {
+test("N 秒前：负数、离谱的大数、不是数的都不写", () => {
   for (const bad of [-1, -5000, -20000, 6 * 3600 * 1000 + 1, NaN, Infinity, null, undefined, "20000"]) {
     assert.equal(captionAgeText(bad), "", String(bad));
   }
@@ -256,15 +259,15 @@ test("字号取值：20–60 之间的整数才认，来路不明的不夹边界
 });
 
 
-test("覆盖率角标：只在偏低时出现，写近几分钟收到了百分之多少", () => {
+test("覆盖率角标：只在偏低时出现，写直播声音收到了百分之多少", () => {
   const { coverageChip } = require("../web/live-ui.js");
   assert.deepEqual(coverageChip({ coverage_pct: 40, coverage_window_min: 5, coverage_low: false, breaks: 3 }),
                    { text: "", title: "" });
   assert.deepEqual(coverageChip({}), { text: "", title: "" });
   assert.deepEqual(coverageChip(null), { text: "", title: "" });
   assert.deepEqual(coverageChip({ coverage_pct: 38.6, coverage_window_min: 5, coverage_low: true, breaks: 7 }),
-                   { text: "近 5 分钟收到 39%", title: "近 5 分钟里实际收到的直播音频占比；本场已中断 7 次" });
+                   { text: "直播声音 接收 39%", title: "近 5 分钟收到的直播声音占比，本场中断 7 次。" });
   // 开场不足 5 分钟：按已过的时间写
-  assert.equal(coverageChip({ coverage_pct: 20, coverage_window_min: 3, coverage_low: true, breaks: 1 }).text,
-               "近 3 分钟收到 20%");
+  assert.deepEqual(coverageChip({ coverage_pct: 20, coverage_window_min: 3, coverage_low: true, breaks: 1 }),
+                   { text: "直播声音 接收 20%", title: "近 3 分钟收到的直播声音占比，本场中断 1 次。" });
 });

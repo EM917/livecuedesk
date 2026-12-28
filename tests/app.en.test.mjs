@@ -25,10 +25,10 @@ const CJK = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\
 // session-divider.js、brand.js），不是 app.js 自己写的字面量
 const MODULE_TEXT = {
   ids: new Set(["share-btn-text", "share-btn-count", "connect-hint-text", "switch-confirm",
-                "watch-mode", "watch-desc", "watch-state", "sc-summary", "engine-active",
-                "alert-note", "lang-summary", "ui-lang-system"]),
+                "watch-mode", "watch-list-value", "watch-state", "sc-summary", "engine-active",
+                "alert-note", "lang-summary", "ui-lang-system", "recap-summary"]),
   classes: new Set(["alert-tier", "session-sep"]),
-  optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限（默认）」
+  optionsOf: new Set(["brand-select", "switch-brand-select"]),   // buildBrandOptionList 的「不限」
 };
 
 // ---- 假 DOM（与 translate-no.test.mjs 同一套接口，外加记下脚本写过哪些属性） ----------------------
@@ -143,7 +143,7 @@ function runDesktop() {
   root.setAttribute("lang", "en");
   root.lang = "en";                                  // i18n.js 读的是 documentElement.lang
   const document = {
-    documentElement: root, body: new FakeEl("body"), title: "TikTok Live Translator", hidden: false,
+    documentElement: root, body: new FakeEl("body"), title: "LiveCueDesk", hidden: false,
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => new FakeEl(tag),
     createElementNS: (_, tag) => new FakeEl(tag),
@@ -232,12 +232,14 @@ function hello(page, extra) {
   page.push({ type: "hello", config: Object.assign({
     status: { state: "live", detail: "" }, room_url: ROOM, alerts_enabled: true,
     alerts_session: { session: "s1", streamer: "maria.ventas", total: 0 },
-    brand_options: [{ id: "b1", name: "Allura" }], brands: {}, active_brand: { id: "b1", name: "Allura" },
+    brand_options: [{ id: "b1", name: "MarcaDemo" }], brands: {}, active_brand: { id: "b1", name: "MarcaDemo" },
     recent_rooms: [{ streamer: "maria.ventas", url: ROOM }, { streamer: "otra.tienda", url: OTHER }],
     disk: { free: 50 * GB, items: [
       { id: "hf:x", kind: "hf", label: "mlx-community/whisper", size: 3 * GB, role: "app", note: "" },
       { id: "ollama:y", kind: "ollama", label: "hy-mt2:7b", size: 5 * GB, role: "other", note: "" },
-      { id: "hf:z", kind: "hf", label: "whisper-small", size: GB, role: "in_use", note: "" }] },
+      { id: "hf:z", kind: "hf", label: "whisper-small", size: GB, role: "in_use", note: "" },
+      { id: "logs:all", kind: "logs", label: "All audit logs", size: 1048576, role: "app", note: "",
+        count: "12 files, not including this session", detail: ["12 files, not including this session"] }] },
     selfcheck: { summary: { fail: 1, warn: 1, total: 3 }, checks: [
       { name: "Speech Recognition", level: "pass", detail: "ok" },
       { name: "Noise Reduction", level: "warn", detail: "slow", fix: "Restart the app." },
@@ -257,53 +259,67 @@ test("查漏本身不瞎：app.js 写出的中文文字、写过的属性（哪�
   const staticTitle = page.el("clear-btn").title;               // index.html 的中文初值（英文归 data-en-title）
   assert.match(staticTitle, CJK, "index.html 改了 #clear-btn 的 title，换一个有中文 title 的元素");
   const row = page.document.createElement("div");
-  row.appendChild(page.document.createTextNode("正在统计…"));
+  row.appendChild(page.document.createTextNode("计算中"));
   page.el("disk-list").appendChild(row);
-  page.el("engine-key").placeholder = "粘贴 API 密钥";               // 与 index.html 的初值相同，照样要报
+  page.el("engine-key").placeholder = "API 密钥";               // 与 index.html 的初值相同，照样要报
   page.confirms.push("确定删除以下内容？");
   page.document.title = "有新版本";
   assert.deepEqual(leftoverChinese(page).sort(), [
     "confirm: 确定删除以下内容？",
-    "div#disk-list > div: 正在统计…",
+    "div#disk-list > div: 计算中",
     "document.title: 有新版本",
-    "input#engine-key @placeholder: 粘贴 API 密钥",
+    "input#engine-key @placeholder: API 密钥",
   ]);
 });
 
 test("英文页：状态胶囊、顶栏标签、横幅都是英文", () => {
   const page = runDesktop();
   hello(page);
-  assert.equal(page.el("status-text").textContent, "Live · @maria.ventas");
-  assert.equal(page.el("alert-mode-tag").textContent, "Alerts on");
-  assert.equal(page.el("active-brand-tag").textContent, "Brand · Allura");
-  const states = { connecting: "Connecting… · @maria.ventas", ended: "Stream ended", error: "Error",
+  assert.equal(page.el("status-text").textContent, "Live @maria.ventas");
+  // 小格的名字（Alerts）和状态字分开写：状态字是 On / Off / N alerts，全称在 .chip-full（读屏念的）里
+  assert.equal(page.el("alert-mode-tag").textContent, "On");
+  // 12-16 起状态条上只写名字，悬停提示写「Brand · 名字」（名字被省略号截断时在这里看全名）
+  assert.equal(page.el("active-brand-tag").textContent, "MarcaDemo");
+  assert.equal(page.el("active-brand-tag").title, "Brand · MarcaDemo");
+  const states = { connecting: "Connecting… @maria.ventas", ended: "Stream ended", error: "Error",
                    idle: "Ready", offline: "Reconnecting…" };
   for (const [state, text] of Object.entries(states)) {
     page.push({ type: "status", state, detail: "" });
     assert.equal(page.el("status-text").textContent, text, state);
   }
+  // 12-16 起和本地服务断开时首页的「开始」点不了（断线两段）；下面几步在连着的首页上点
+  assert.equal(page.el("start-btn").disabled, true, "断开时「开始」点不了");
+  page.push({ type: "status", state: "idle", detail: "" });
+  assert.equal(page.el("start-btn").disabled, false);
   // 认不出的输入：说明写在输入框下面（专家审查 U9），不再走状态横幅；连接断开时点开始
   page.el("room-input").value = "hola mundo";
   page.el("start-btn").click();
-  assert.match(page.el("room-input-error").textContent, /^This isn’t a live link or username\. .*Display names won’t work\.$/);
-  assert.doesNotMatch(page.el("status-banner").textContent, /live link or username/);
+  assert.match(page.el("room-input-error").textContent, /^Link or username not recognizedThe @username is on the streamer’s profile\. Display names don’t work\.$/);
+  assert.doesNotMatch(page.el("status-banner").textContent, /not recognized/);
   page.offline();
   page.el("start-btn").click();
   assert.equal(page.el("status-banner").textContent,
-               "Lost connection to the local service. Reconnecting… Click Start again in a moment.");
+               "App not connected. Can’t start.");
+  assert.ok(page.el("status-banner").classList.contains("attn"), "没发出去：黄");
+  assert.equal(page.el("start-btn").disabled, true, "12-16 起：状态成了断开，「开始」置灰");
   page.online();
+  page.push({ type: "status", state: "idle", detail: "" });             // 连回来（hello 带回真实状态）：「开始」恢复
+  assert.equal(page.el("start-btn").disabled, false);
   // 「开始」发出去一直没有回执：补发一次，再没回执就提示手点
   page.el("room-input").value = "@otra.tienda";
   page.el("start-btn").click();
   page.fire(8000);
   page.fire(8000);
   assert.equal(page.el("status-banner").textContent,
-               "The command didn’t go through (connection interrupted). The page reconnected. Click Start again.");
+               "Couldn’t start. Try again.");
+  assert.ok(!page.el("status-banner").classList.contains("info") && !page.el("status-banner").classList.contains("attn"), "开始失败：红");
   // 断开 20 秒以上
   page.closeSocket();
   page.advance(21000);
   page.closeSocket();
-  assert.match(page.el("status-banner").textContent, /^No connection to the app’s local service for over 20 seconds\. /);
+  assert.equal(page.el("status-banner").textContent, "LiveCueDesk: Not connected" + "Details" +
+               "No connection to the app for over 20 seconds. Still trying to reconnect." +
+               "If the app has quit, open LiveCueDesk.app (Mac) or Start.bat (Windows).");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -323,11 +339,11 @@ test("英文页：字幕卡片、重译按钮、翻译失败横幅", () => {
   assert.equal(redo.textContent, "Retranslate");
   page.push({ type: "caption", id: 2, ts: T, original: "que tal", translate_state: "dropped" });
   const chips = page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  assert.deepEqual(chips, ["", "Skipped (backlog)"]);
+  assert.deepEqual(chips, ["", "Translation skipped"]);
   for (let id = 3; id <= 6; id++) page.push({ type: "caption", id, ts: T, original: "x", translate_state: "failed" });
   assert.equal(page.el("history").querySelectorAll(".state-chip")[2].textContent, "Translation failed");
   assert.match(page.el("status-banner").textContent,
-               /^The last several captions couldn’t be translated, so captions show the original text\. /);
+               /^Caption translation: Keeps failing · Banned-term alerts not affectedDetails/);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -337,38 +353,48 @@ test("英文页：点「重译」被拒或没成功，说明显示在被点的�
   page.push({ type: "caption", id: 1, ts: T, original: "hola", translated: "hello", translate_state: "ok" });
   page.push({ type: "caption", id: 2, ts: T, original: "que tal", translated: "how are you", translate_state: "ok" });
   const [card1, card2] = page.el("history").querySelectorAll(".cap");
-  const notes = (card) => card.querySelectorAll(".redo-note").map((n) => n.textContent);
+  const notes = (card) => card.querySelectorAll(".redo-note")
+    .map((n) => n.childNodes.filter((c) => !(c.cls && c.cls.includes("sr-only"))).map((c) => c.textContent).join(""));   // 看得见的字
   const footer = () => page.el("app-version").textContent;
   const before = footer();
-  const sorry = "Couldn’t retranslate: Claude returned HTTP 500. The current translation is unchanged.";
+  // 第一行是主行，换行以后的详情放悬停（app/comment_redo.py failure_text）
+  const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";
 
-  page.push({ type: "retranslate_note", id: 1, text: sorry });
+  page.push({ type: "retranslate_note", id: 1, text: sorry + "\n" + why, tone: "fail" });
+  assert.equal(card1.querySelector(".redo-note").querySelector(".lamp").className, "lamp fail");
   assert.deepEqual(notes(card1), [sorry]);
+  assert.equal(card1.querySelector(".redo-note").title, why);
   assert.deepEqual(notes(card2), []);                       // 只在被点的那一条
   assert.equal(footer(), before);                           // 不再落在页脚那一行
   assert.equal(card1.querySelector(".redo-note").getAttribute("role"), "status");
 
   // 同一条再来一句：换掉，不叠加
-  page.push({ type: "retranslate_note", id: 1, text: "This caption is already being retranslated." });
-  assert.deepEqual(notes(card1), ["This caption is already being retranslated."]);
+  page.push({ type: "retranslate_note", id: 1, text: "Retranslating…" });
+  assert.deepEqual(notes(card1), ["Retranslating…"]);
+  assert.equal(card1.querySelector(".redo-note").querySelector(".lamp"), null);   // 没带 tone：没有圆点
+  // 圆点颜色照后端给的：黄、灰（空字符串）
+  for (const [tone, cls] of [["warn", "lamp warn"], ["", "lamp"]]) {
+    page.push({ type: "retranslate_note", id: 1, text: sorry, tone });
+    assert.equal(card1.querySelector(".redo-note").querySelector(".lamp").className, cls);
+  }
   // 到点收起（也只收这一条自己的计时器）
   page.fire(7000);
   assert.deepEqual(notes(card1), []);
 
   // 失败状态本身不收说明（服务端先发 failed 再发说明；顺序反过来也不该把说明吞掉）
-  page.push({ type: "retranslate_note", id: 2, text: sorry });
+  page.push({ type: "retranslate_note", id: 2, text: sorry + "\n" + why });
   page.push({ type: "caption_update", id: 2, strong_state: "failed" });
   assert.deepEqual(notes(card2), [sorry]);
   // 又点了一次、或这次成了：上一次的说明不再适用
   page.push({ type: "caption_update", id: 2, strong_state: "pending" });
   assert.deepEqual(notes(card2), []);
-  page.push({ type: "retranslate_note", id: 2, text: sorry });
+  page.push({ type: "retranslate_note", id: 2, text: sorry + "\n" + why });
   page.push({ type: "caption_update", id: 2, translated: "a better translation", strong: true, strong_state: "ok", quality: 2 });
   assert.deepEqual(notes(card2), []);
 
   // 那条字幕已经不在页面上了（清空了、被挤出去）：话退回页脚那一行，不能丢
-  page.push({ type: "retranslate_note", id: 99, text: "This caption has no saved original to retranslate." });
-  assert.match(footer(), /This caption has no saved original to retranslate\./);
+  page.push({ type: "retranslate_note", id: 99, text: "Can’t retranslate. Original not kept.\nOnly the latest 200 captions are kept." });
+  assert.match(footer(), /Can’t retranslate\. Original not kept\.$/);
   page.push({ type: "retranslate_note", id: 1, text: "" });  // 空话不画
   assert.deepEqual(notes(card1), []);
   assert.deepEqual(leftoverChinese(page), []);
@@ -380,8 +406,8 @@ const CLAUDE_ENGINE = { type: "engine", engine: "claude", keys: { ANTHROPIC_API_
                         active: "claude", active_label: "Claude", note: "" };
 const LOCAL_ENGINE = { type: "engine", engine: "hymt2", keys: {}, active: "hymt2",
                        active_label: "Local Hy-MT2 1.8B", note: "" };
-const REDO_OFF = "Comment retranslation needs the Claude engine";
-const REDO_ON = "Retranslate this comment with the stronger model";
+const REDO_OFF = "Requires the Claude engine";
+const REDO_ON = "Retranslate with the stronger model";
 
 test("英文页：弹幕的「重译」——译好了才有；只有 Claude 引擎能点（别的引擎是灰的，悬停说明）；点了发 retranslate_comment", () => {
   const page = runDesktop();
@@ -436,11 +462,12 @@ test("英文页：弹幕重译的进行中、成功、失败；说明显示在�
   page.push({ type: "comment", id: "c2", ts: T, user: "Bea", text: "hola", translated: "hi", state: "ok" });
   const [item1, item2] = page.el("comment-list").querySelectorAll(".cmt-item");
   const [btn1, btn2] = [item1, item2].map((it) => it.querySelector(".cmt-redo"));
-  const notes = (item) => item.querySelectorAll(".redo-note").map((n) => n.textContent);
+  const notes = (item) => item.querySelectorAll(".redo-note")
+    .map((n) => n.childNodes.filter((c) => !(c.cls && c.cls.includes("sr-only"))).map((c) => c.textContent).join(""));   // 看得见的字
   const zh = (item) => item.querySelector(".cmt-zh");
   const footer = () => page.el("app-version").textContent;
   const before = footer();
-  const sorry = "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 500. The current translation is unchanged.";
+  const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";   // 第一行画出来，第二行放悬停
 
   page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
   assert.deepEqual([btn1.textContent, btn1.disabled, item1.cls.includes("redoing")], ["Retranslating…", true, true]);
@@ -455,9 +482,10 @@ test("英文页：弹幕重译的进行中、成功、失败；说明显示在�
 
   // 没成：按钮写「Couldn’t retranslate」4 秒，说明在弹幕下面，不落在页脚，原译文不动
   page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry });
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why });
   assert.equal(btn1.textContent, "Couldn’t retranslate");
   assert.deepEqual(notes(item1), [sorry]);
+  assert.equal(item1.querySelector(".redo-note").title, why);
   assert.deepEqual(notes(item2), []);
   assert.equal(footer(), before);
   assert.equal(item1.querySelector(".redo-note").getAttribute("role"), "status");
@@ -494,16 +522,16 @@ test("英文页：接口拒答的字幕有自己的角标，不算进连续翻�
     page.push({ type: "caption_update", id, translated: null, translate_state: "failed", refused: true });
   }
   const chips = () => page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  assert.deepEqual(chips(), Array(6).fill("Not translated (API refusal)"));
-  assert.ok(!/couldn’t be translated/.test(banner().textContent) || banner().classList.contains("hidden"),
+  assert.deepEqual(chips(), Array(6).fill("Refused by API"));
+  assert.ok(!/Keeps failing/.test(banner().textContent) || banner().classList.contains("hidden"),
             "拒答不该顶出「翻译失败」横幅");
   // 拒答夹在中间不清零：真失败照样数到第四条才出横幅
   for (let id = 7; id <= 9; id++) page.push({ type: "caption", id, ts: T, original: "x", translate_state: "failed" });
   page.push({ type: "caption", id: 10, ts: T, original: "x", translate_state: "pending" });
   page.push({ type: "caption_update", id: 10, translated: null, translate_state: "failed", refused: true });
-  assert.ok(!/couldn’t be translated/.test(banner().textContent) || banner().classList.contains("hidden"));
+  assert.ok(!/Keeps failing/.test(banner().textContent) || banner().classList.contains("hidden"));
   page.push({ type: "caption", id: 11, ts: T, original: "x", translate_state: "failed" });
-  assert.match(banner().textContent, /^The last several captions couldn’t be translated, /);
+  assert.match(banner().textContent, /^Caption translation: Keeps failing · Banned-term alerts not affected/);
   assert.ok(!banner().classList.contains("hidden"));
   assert.deepEqual(leftoverChinese(page), []);
 });
@@ -518,33 +546,33 @@ test("英文页：回来的不是译文（模型在回话）的字幕有自己�
     page.push({ type: "caption_update", id, translated: null, translate_state: "failed", not_translation: true });
   }
   const chips = () => page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  assert.deepEqual(chips(), Array(5).fill("Not translated (the result didn’t look like a translation)"));
-  assert.ok(!/couldn’t be translated/.test(banner().textContent) || banner().classList.contains("hidden"),
+  assert.deepEqual(chips(), Array(5).fill("Invalid translation"));
+  assert.ok(!/Keeps failing/.test(banner().textContent) || banner().classList.contains("hidden"),
             "回话不该顶出「翻译失败」横幅");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：被拒答的字幕点重译又被拒答，角标留着「未翻译（接口拒答）」，不顶出横幅", () => {
+test("英文页：被拒答的字幕点重译又被拒答，角标留着「接口拒答」，不顶出横幅", () => {
   // 点重译的人最可能点的就是快译被拒答的那几条。Sonnet 也拒答时服务端发的消息形状由
   // tests/test_claude_strong.py 钉着：带 refused，页面据此保留角标、不计入连续失败
   const page = runDesktop();
   hello(page);
   const banner = () => page.el("status-banner");
   const chips = () => page.el("history").querySelectorAll(".state-chip").map((c) => c.textContent);
-  const bannerUp = () => /couldn’t be translated/.test(banner().textContent) && !banner().classList.contains("hidden");
+  const bannerUp = () => /Keeps failing/.test(banner().textContent) && !banner().classList.contains("hidden");
   const refusedAgain = (id, extra) => {
     page.push({ type: "caption_update", id, strong_state: "pending" });
     page.push(Object.assign({ type: "caption_update", id, translated: null, translate_state: "failed",
                               target_lang: "zh-CN", translate_ms: 0, quality: 2, strong_state: "failed" }, extra));
-    page.push({ type: "retranslate_note", id, text: "Couldn’t retranslate: Claude Sonnet 5.5 declined to translate this caption (the API returned a refusal). This caption still has no translation." });
+    page.push({ type: "retranslate_note", id, text: "Couldn’t retranslate\nClaude Sonnet 5.5 declined this one." });
   };
   for (let id = 1; id <= 4; id++) {
     page.push({ type: "caption", id, ts: T, original: "x", translate_state: "pending" });
     page.push({ type: "caption_update", id, translated: null, translate_state: "failed", refused: true });
   }
-  assert.deepEqual(chips(), Array(4).fill("Not translated (API refusal)"));
+  assert.deepEqual(chips(), Array(4).fill("Refused by API"));
   for (let id = 1; id <= 4; id++) refusedAgain(id, { refused: true });
-  assert.deepEqual(chips(), Array(4).fill("Not translated (API refusal)"));
+  assert.deepEqual(chips(), Array(4).fill("Refused by API"));
   assert.ok(!bannerUp(), "重译被拒答不该顶出「翻译失败」横幅");
   assert.equal(page.el("history").querySelectorAll(".cap")[0].querySelectorAll(".redo-note").length, 1);
   assert.deepEqual(leftoverChinese(page), []);
@@ -562,10 +590,10 @@ test("英文页：被拒答的字幕点重译又被拒答，角标留着「未�
   }
   assert.deepEqual(control.el("history").querySelectorAll(".state-chip").map((c) => c.textContent),
                    Array(4).fill("Translation failed"));
-  assert.match(control.el("status-banner").textContent, /^The last several captions couldn’t be translated, /);
+  assert.match(control.el("status-banner").textContent, /^Caption translation: Keeps failing · Banned-term alerts not affected/);
 });
 
-test("英文页：报警头用弯双引号，译不出来的说明按有没有原因分两句", () => {
+test("英文页：报警头用弯双引号，没译成写失败或跳过，原因放悬停", () => {
   const page = runDesktop();
   hello(page);
   page.push({ type: "alert", alert_id: "a1", ts: T, term: "milagro", tier: "exact", streamer: "maria.ventas",
@@ -575,10 +603,16 @@ test("英文页：报警头用弯双引号，译不出来的说明按有没有�
   const head = first.querySelector(".alert-head").children[1].textContent;
   assert.match(head, /^“milagro” \d\d:\d\d:\d\d @maria\.ventas$/);
   assert.equal(first.querySelector(".alert-zh").textContent, "Translating…");
-  page.push({ type: "alert_update", alert_id: "a1", why: "timeout" });
-  assert.equal(first.querySelector(".alert-zh").textContent, "Couldn’t translate (timeout). See the original above.");
+  page.push({ type: "alert_update", alert_id: "a1", why: "timed out", reason: "Translation timed out or failed", skipped: false });
+  assert.equal(first.querySelector(".alert-zh").childNodes[0].textContent, "Translation failed");
+  assert.equal(first.querySelector(".alert-zh").title, "Translation timed out or failed. Refer to the original.");   // 新界面报警卡片译文在上、原话在下
   page.push({ type: "alert_update", alert_id: "a2" });
-  assert.equal(second.querySelector(".alert-zh").textContent, "Couldn’t translate. See the original above.");
+  assert.equal(second.querySelector(".alert-zh").childNodes[0].textContent, "Translation failed");
+  assert.equal(second.querySelector(".alert-zh").title, "Refer to the original.", "没有原因时只留后半句");
+  // 主动让路没译的（识别积压、强模型占用）：认 skipped，不认字
+  page.push({ type: "alert_update", alert_id: "a2", reason: "Skipped while speech recognition was behind", skipped: true });
+  assert.equal(second.querySelector(".alert-zh").childNodes[0].textContent, "Translation skipped");
+  assert.equal(second.querySelector(".alert-zh").title, "Skipped while speech recognition was behind. Refer to the original.");
   page.push({ type: "config", alerts_session: { session: "s2", streamer: "otra.tienda", total: 0 } });
   assert.equal(first.querySelector(".alert-prev").textContent, "Previous");
   assert.deepEqual(leftoverChinese(page), []);
@@ -589,21 +623,29 @@ test("英文页：弹幕面板的状态与空态、统计消息不画", () => {
   hello(page);
   const source = () => [page.el("comment-source").textContent, page.el("comment-empty").textContent];
   const sourceShown = () => !page.el("comment-source").cls.includes("hidden");
-  assert.deepEqual(source(), ["Not connected", "Comments connect when the stream starts."]);
-  assert.equal(sourceShown(), true);
+  assert.deepEqual(source(), ["Not connected", "Comments not connected"]);
+  // 12-16 起：没有原因、也不在重连时下面那行不出现（标题行已经写 “Not connected”，不重复）
+  assert.equal(sourceShown(), false);
+  assert.equal(page.el("comment-head-state").textContent, "Not connected", "标题行只写「未连接」，不带后半句");
   assert.equal(page.el("comment-title-text").title, "");
   // 连上是常态：小字整个收起（圆点在它里面），“Connected” 挪进标题的 title；空态那句照旧
   page.push({ type: "comment_source", backend: "connected" });
-  assert.deepEqual(source(), ["", "Connected. Waiting for comments…"]);
+  assert.deepEqual(source(), ["", "No comments"]);
   assert.equal(sourceShown(), false);
   assert.equal(page.el("comment-title-text").title, "Connected");
   page.push({ type: "comment_source", backend: "connecting" });
-  assert.deepEqual(source(), ["Connecting…", "Connecting…"]);
+  // 没有说明的连接中：标题行写 “Connecting…”，下面那行不重复；空白区不写成没人发弹幕
+  assert.deepEqual(source(), ["", "Comments not connected"]);
+  assert.equal(sourceShown(), false);
+  assert.equal(page.el("comment-head-state").textContent, "Connecting…");
+  page.push({ type: "comment_source", backend: "connecting", detail: "Reading browser sign-in…" });
+  assert.deepEqual(source(), ["Reading browser sign-in…", "Comments not connected"], "后端给了说明才露出来");
   assert.equal(sourceShown(), true);
   assert.equal(page.el("comment-title-text").title, "");
   page.push({ type: "comment_source", backend: "disconnected" });
-  assert.deepEqual(source(), ["Disconnected. Reconnecting…", "Disconnected. Reconnecting…"]);
-  assert.equal(sourceShown(), true);
+  assert.deepEqual(source(), ["", "Comments not connected"]);
+  assert.equal(sourceShown(), false);
+  assert.equal(page.el("comment-head-state").textContent, "Reconnecting…", "标题行直接写重新连接中");
   page.push({ type: "comment", id: "c1", ts: T, user: "Ana", text: "hola", state: "pending" });
   assert.equal(page.el("comment-list").querySelector(".cmt-zh").textContent, "Translating…");
   // 和主播的关系：不显示 Mutual，带互关的只标一个 Follower；认不出的标签不画
@@ -623,14 +665,15 @@ test("弹幕状态的后端说明整句写进去，截断交给 CSS（spec §11 
   // 由 style.css 的 .cmt-source 截成最多 6 行
   const page = runDesktop();
   hello(page);
-  const refused = "The comment service refused the connection (HTTP 400). " +
-                  "Couldn’t check for a comments component update. Retrying in 2 min.";
-  const updated = "Comments component updated from 7.0.0 to 7.0.2. Reconnecting… " +
-                  "(the operator should see this whole line)";
+  // 现在后端给的主行都很短，这里是造出来的长句：只看它会不会被脚本截断
+  const refused = "Demo line one: a single long sentence from the backend, well over eighty characters, " +
+                  "that has to reach the page whole.";
+  const updated = "Demo line two: another long sentence for the connecting state, also over eighty characters, " +
+                  "that has to reach the page whole.";
   assert.ok(refused.length > 80 && updated.length > 80);
   page.push({ type: "comment_source", backend: "error", detail: refused });
   assert.equal(page.el("comment-source").textContent, refused);
-  assert.equal(page.el("comment-empty").textContent, refused);
+  assert.equal(page.el("comment-empty").textContent, "Comments not connected", "空白区不重复说明");
   page.push({ type: "comment_source", backend: "connecting", detail: updated });
   assert.equal(page.el("comment-source").textContent, updated);
   const rule = web("style.css").match(/\n\.cmt-source \{([^}]*)\}/);
@@ -642,21 +685,22 @@ test("弹幕状态的后端说明整句写进去，截断交给 CSS（spec §11 
 test("英文页：磁盘列表、删除按钮的单复数、删除确认框", () => {
   const page = runDesktop();
   hello(page);
-  assert.equal(page.el("disk-summary").textContent, "50.0 GB available · Models and logs 9.0 GB");
+  assert.equal(page.el("disk-summary").textContent, "50.0 GB left");
   const roles = page.el("disk-list").querySelectorAll(".disk-role").map((n) => n.textContent);
-  assert.deepEqual(roles, ["This app", "Not this app", "In use"]);
+  assert.deepEqual(roles, ["In use"], "只有正在用的带标签");
+  assert.deepEqual([page.el("disk-total-size").textContent, page.el("disk-total").classList.contains("hidden")], ["9.0 GB", false]);
   const del = page.el("disk-delete");
-  assert.equal(del.textContent, "Delete Selected");
-  const boxes = page.el("disk-list").querySelectorAll(".disk-item").map((row) => row.children[0]);
+  assert.equal(del.textContent, "Delete");
+  const boxes = page.el("disk-list").querySelectorAll(".disk-item").map((row) => row.children[0].children[0]);
   boxes[0].checked = true;
   boxes[0].fire("change");
-  assert.equal(del.textContent, "Delete 1 Item (3.0 GB)");
+  assert.equal(del.textContent, "Delete 3.0 GB");
   boxes[1].checked = true;
   boxes[1].fire("change");
-  assert.equal(del.textContent, "Delete 2 Items (8.0 GB)");
+  assert.equal(del.textContent, "Delete 8.0 GB");
   del.click();
   assert.equal(page.confirms.pop(),
-               "Delete these items? This can’t be undone.\n\n· mlx-community/whisper (3.0 GB)\n· hy-mt2:7b (5.0 GB)");
+               "Delete 2 items (8.0 GB)?\nThis can’t be undone.\n\n· mlx-community/whisper, 3.0 GB\n· hy-mt2:7b, 5.0 GB");
   page.answerConfirm(true);
   del.click();
   assert.equal(del.textContent, "Deleting…");
@@ -664,7 +708,7 @@ test("英文页：磁盘列表、删除按钮的单复数、删除确认框", ()
   assert.equal(page.el("disk-list").textContent, "Calculating…");
   page.push({ type: "disk", free: null, items: [] });
   assert.deepEqual([page.el("disk-summary").textContent, page.el("disk-list").textContent],
-                   ["Models and logs 1 KB", "No models or logs to manage."]);
+                   ["Models and logs 1 KB", "No items"]);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -673,65 +717,65 @@ test("英文页：手机同看卡片各状态，换链接确认", () => {
   hello(page);
   const desc = () => page.el("share-desc").textContent;
   assert.equal(page.el("share-state").textContent, "Off");
-  assert.equal(desc(), "When this is on, phones on the same Wi-Fi can scan to view captions and alerts. " +
-                       "They can only view, not control the app.");
-  page.push({ type: "viewer", on: true, note: "" });                     // 刚打开：先提示系统权限框
+  assert.equal(desc(), "View only for phones on the same Wi-Fi");
+  // 系统权限框那句在「详情」里，开没开都能展开（静态字的中英对照由 tests/test_i18n_static_html.py 查）
+  assert.match(web("index.html"), /data-en="The first time you turn this on, your computer may ask to allow network connections\. Choose Allow\."/);
+  const status = () => page.el("share-status").cls.includes("hidden") ? null : page.el("share-status-value").textContent;
+  assert.equal(status(), null);
+  page.push({ type: "viewer", on: true, note: "" });                     // 刚打开
   assert.equal(page.el("share-state").textContent, "On");
-  assert.match(desc(), /^The first time you turn this on, macOS may ask .* Choose Allow\.$/);
+  assert.ok(page.el("share-desc").cls.includes("hidden"), "开着：不再写未开启的说明");
+  assert.equal(status(), "Can’t read the network address");
   page.push({ type: "viewer", on: true, note: "" });                     // 没读到局域网地址
-  assert.equal(desc(), "On, but the app couldn’t find this computer’s local network address.");
+  assert.equal(status(), "Can’t read the network address");
+  assert.ok(page.el("share-status-more").cls.includes("hidden"), "没带详情：不画「详情」");
   const url = "http://192.168.1.5:8766/#k=fake";
   page.push({ type: "viewer", on: true, ip: "192.168.1.5", url, viewers: 2, max_viewers: 12, note: "" });
-  assert.equal(desc(), "On. On a phone connected to the same Wi-Fi, scan the QR code or open: " + url);
-  assert.equal(page.el("share-count").textContent, "2 watching (limit 12)");
-  assert.equal(page.el("share-url").title,
-               "This link contains an access key. Treat it like a password. Anyone who has it can see captions and alerts.");
-  assert.equal(page.el("share-note").textContent, "Couldn’t create the QR code. Type the address above on the phone.");
+  assert.equal(page.el("share-url").textContent, url);
+  assert.ok(!page.el("share-link-note").cls.includes("hidden"));
+  assert.equal(page.el("share-link-note").getAttribute("data-en"), "Anyone with the link can view. Don’t share it.");
+  assert.equal(page.el("share-count").textContent, "Watching: 2 of 12");
+  assert.equal(status(), "Couldn’t create");
   page.push({ type: "viewer", on: true, ip: "10.0.0.7", url: "http://10.0.0.7:8766/#k=fake", viewers: 1, note: "" });
-  assert.equal(page.el("share-addr-changed").textContent,
-               "This computer’s address changed from 192.168.1.5 to 10.0.0.7. Phones need to scan the new QR code.");
-  assert.equal(page.el("share-count").textContent, "1 watching (limit 12)");
+  assert.equal(page.el("share-addr-changed").textContent, "Link changed. Phones need to scan the new QR code.");
+  assert.equal(page.el("share-count").textContent, "Watching: 1 of 12");
   page.el("share-rotate").click();
-  assert.equal(page.confirms.pop(), "Changing the link disconnects the phones watching now (1). " +
-                                    "They’ll need to scan the new QR code. Continue?");
+  assert.equal(page.confirms.pop(), "Create a new link?\nThe current link stops working. Phones watching now (1) " +
+                                    "will be disconnected and need to scan the new QR code.");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：换主播浮层、最近直播间、清除记录", () => {
+test("英文页：换主播浮层、最近直播间、清空", () => {
   const page = runDesktop();
   hello(page);
   const chips = page.el("recent-list").children;
   assert.deepEqual(chips.map((c) => c.title), ["Start with @maria.ventas", "Start with @otra.tienda"]);
   const clear = page.el("recent-clear");
   clear.click();
-  assert.equal(clear.textContent, "Click Again to Clear");
+  assert.equal(clear.textContent, "Clear?");
   page.fire(6000);
   assert.equal(clear.textContent, "Clear History");
 
   page.el("switch-btn").click();
   assert.equal(page.el("switch-sub").textContent,
-               "Now monitoring @maria.ventas. Nothing changes until you confirm.");
-  assert.equal(page.el("switch-hint").textContent,
-               "No captions from either streamer until the new streamer starts speaking.");
+               "Current: @maria.ventas · Continues until you confirm");
   const [current, other] = page.el("switch-recent-list").children;
   assert.equal(current.textContent, "@maria.ventas (current)");
-  assert.equal(other.title, "Select @otra.tienda. You’ll still need to confirm.");
+  assert.equal(other.title, "Needs confirmation");
   const input = page.el("switch-input");
   input.value = "@otra.tienda";
   input.fire("input");
-  assert.equal(page.el("switch-hint").textContent,
-               "No captions from either streamer until @otra.tienda starts speaking.");
   page.advance(1000);                                                    // 过了防抖，这一下算确认
   page.offline();
   page.el("switch-confirm").click();
   assert.equal(page.el("switch-error").textContent,
-               "Lost connection to the local service. Reconnecting… Try again in a moment.");
+               "App not connected. Nothing was done.");
   page.online();
   page.el("room-input").value = "";                                      // 取不到正在听的主播名
   page.el("switch-btn").click();                                         // 收起
   page.el("switch-btn").click();                                         // 重新打开
   assert.equal(page.el("switch-panel").classList.contains("hidden"), false);
-  assert.equal(page.el("switch-sub").textContent, "Monitoring continues until you confirm.");
+  assert.equal(page.el("switch-sub").textContent, "Continues until you confirm");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -739,46 +783,60 @@ test("英文页：更新提示、版本号旁的一次性提示、迁移旧词�
   const page = runDesktop();
   hello(page);
   const note = () => page.el("app-version").textContent;
-  assert.equal(page.el("update-text").textContent, "Version 1.3.0 is available");
+  assert.equal(page.el("update-text").textContent, "Version 1.3.0 available");
   assert.equal(page.el("update-link").textContent, "Release Notes");
-  assert.equal(page.document.title, "TikTok Live Translator", "回放的更新提示不改标题");
+  assert.equal(page.document.title, "LiveCueDesk", "回放的更新提示不改标题");
   page.push({ type: "update_available", version: "1.3.1", can_auto: false, url: "https://example.invalid/dl" });
-  assert.equal(page.el("update-link").textContent, "Download New Version");
-  assert.equal(page.document.title, "Update Available · TikTok Live Translator");
+  assert.equal(page.el("update-link").textContent, "Download");
+  assert.equal(page.document.title, "Update Available · LiveCueDesk");
   const btn = page.el("update-btn");
   btn.click();                                                            // 直播中：先要再点一次
-  assert.equal(btn.textContent, "Click Again to Update. Monitoring pauses and resumes afterward.");
+  assert.equal(btn.textContent, "Confirm Update");
+  assert.equal(page.el("update-text").textContent, "Monitoring pauses, then resumes after the update");
+  assert.ok(page.el("update-bar").classList.contains("armed"));
+  page.fire(6000);                                                        // 过时：主行、按钮都复原
+  assert.equal(btn.textContent, "Update");
+  assert.equal(page.el("update-text").textContent, "Version 1.3.1 available");
+  assert.ok(!page.el("update-bar").classList.contains("armed"));
+  btn.click();
   btn.click();
   assert.equal(btn.textContent, "Updating…");
+  assert.equal(page.el("update-text").textContent, "Version 1.3.1 available");
   page.push({ type: "status", state: "idle", detail: "" });
-  assert.equal(btn.textContent, "Update Now");
+  assert.equal(btn.textContent, "Update");
 
   page.el("app-version").click();
   assert.equal(note(), " · Checking for updates…");
   page.offline();
   page.el("app-version").click();
-  assert.equal(note(), " · Not connected to the local service");
+  assert.equal(note(), " · Not connected");
   page.online();
 
   const migrate = (msg) => page.push(Object.assign({ type: "glossary_migration" }, msg));
-  assert.equal(page.el("migrate-text").textContent, "glossary.txt has 3 streamer-specific entries left over from " +
-                                                    "the old template. They also affect other streamers’ translations.");
+  assert.equal(page.el("migrate-text").textContent, "3 entries belong to other streamers");
   migrate({ stage: "available", count: 1 });
-  assert.match(page.el("migrate-text").textContent, /^glossary\.txt has 1 streamer-specific entry .* It also affects/);
+  assert.equal(page.el("migrate-text").textContent, "1 entry belongs to another streamer");
   migrate({ stage: "plan", entries: [{ display: "tono", streamer: "maria" }, { display: "gel", streamer: "ana" }] });
-  assert.match(page.confirms.pop(), /^These 2 entries will be moved \(glossary\.txt is backed up first\):\n\ntono {2}→ profiles\/maria\.txt\ngel {2}→ profiles\/ana\.txt\n\nOnly entries .* Continue\?$/);
+  assert.equal(page.confirms.pop(), "Move 2 entries?\n\ntono  → profiles/maria.txt\ngel  → profiles/ana.txt\n\n" +
+                                    "glossary.txt is backed up first. Entries you added or edited aren’t moved.");
   migrate({ stage: "plan", entries: [{ display: "tono", streamer: "maria" }] });
-  assert.match(page.confirms.pop(), /^This entry will be moved /);
+  assert.match(page.confirms.pop(), /^Move 1 entry\?\n\ntono /);
   migrate({ stage: "plan", entries: [] });
-  assert.equal(note(), " · Nothing can be moved automatically. Move edited entries to profiles/ by hand.");
+  // 页脚只露第一行，备份在哪、没迁成的还在哪在悬停里
+  const hover = () => page.el("app-version").title;
+  assert.equal(note(), " · No entries to move automatically");
+  assert.equal(hover(), "No entries to move automatically\nMove edited entries to profiles/ by hand.");
+  migrate({ stage: "done", result: { total: 2, failed: 0, backup: "glossary.bak" } });
+  assert.equal(note(), " · 2 entries moved");
+  assert.equal(hover(), "2 entries moved\nBackup: glossary.bak.");
+  migrate({ stage: "done", result: { total: 1, failed: 0, backup: "glossary.bak" } });
+  assert.equal(note(), " · 1 entry moved");
   migrate({ stage: "done", result: { total: 2, failed: 1, backup: "glossary.bak" } });
-  assert.equal(note(), " · Moved 2 entries (backup: glossary.bak). 1 entry wasn’t moved because its profile " +
-                       "couldn’t be written. It’s still in glossary.txt.");
-  migrate({ stage: "done", result: { total: 1, failed: 2, backup: "glossary.bak" } });
-  assert.match(note(), /^ · Moved 1 entry \(backup: glossary\.bak\)\. 2 entries weren’t moved /);
+  assert.equal(note(), " · 2 moved, 1 failed");
+  assert.equal(hover(), "2 moved, 1 failed\nBackup: glossary.bak. Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.");
   migrate({ stage: "done", result: { total: 0, failed: 2, backup: "glossary.bak" } });
-  assert.equal(note(), " · Couldn’t write to the profiles/ folder, so no entries were moved. " +
-                       "All 2 are still in glossary.txt (backup: glossary.bak).");
+  assert.equal(note(), " · Couldn’t move entries");
+  assert.equal(hover(), "Couldn’t move entries\nBackup: glossary.bak. Couldn’t write to the profiles/ folder. Entries that weren’t moved are still in glossary.txt.");
   migrate({ stage: "done", result: { total: 0 } });
   assert.equal(note(), " · Nothing to move");
   assert.deepEqual(leftoverChinese(page), []);
@@ -788,34 +846,63 @@ test("英文页：翻译引擎说明与密钥框、自检的读屏级别、复�
   const page = runDesktop();
   hello(page);
   const key = page.el("engine-key");
-  assert.equal(key.placeholder, "Saved key …abcd (leave blank to keep)");
+  assert.equal(key.placeholder, "Saved …abcd");
   const select = page.el("engine-select");
-  const notes = {};
+  const notes = {}, more = {};
   for (const engine of ["auto", "hymt2", "hymt2-7b", "deepl", "claude", "openai", "google", "none"]) {
     select.value = engine;
     select.fire("change");
     notes[engine] = page.el("engine-note").textContent;
+    more[engine] = page.el("engine-detail").childNodes.map((p) => p.textContent);
+    assert.ok(page.el("engine-note-lamp").classList.contains("hidden"), "自己选的引擎：说明不带圆点");
+    assert.equal(page.el("engine-more").classList.contains("hidden"), !more[engine].length, "没有详情就没有箭头");
   }
-  assert.equal(notes.auto, "Uses a local model: fully offline, unlimited, and captions never leave this computer.");
-  assert.equal(notes.google, "Captions are sent to Google. Google caps how many requests one IP address can make.");
+  const keep = "Leave the key field blank to keep the saved key.";
+  assert.deepEqual(notes, {
+    auto: "Without a local model, captions are sent to Google",
+    hymt2: "Translates on this computer",
+    "hymt2-7b": "Translates on this computer, may delay alerts",
+    deepl: "Captions are sent to DeepL",
+    claude: "Captions and comments are sent to Anthropic, billed by usage",
+    openai: "Captions are sent to the API provider, billed by usage",
+    google: "Captions are sent to Google",
+    none: "Original text only",
+  });
+  assert.deepEqual(more, {
+    auto: ["A local model is used first.",
+           "Google (free) is used when the local model isn’t installed, running, or downloaded."],
+    hymt2: [],
+    "hymt2-7b": ["Terms are translated more accurately.",
+                 "It shares memory with speech recognition and uses more than 1.8B."],
+    deepl: ["Your DeepL plan sets the quota and billing.", keep],
+    claude: ["Retranslation requests are also sent to Anthropic and billed.", keep,
+             "A key that isn’t scoped to a workspace needs a workspace ID. It starts with wrkspc_ and is listed on the Workspaces page in the Claude Console."],
+    openai: [keep],
+    google: ["Google caps how many requests one IP address can make. At the cap, captions show the original text."],
+    none: [],
+  });
   // 弹幕和重译也走 Claude：数据去哪了要在选引擎的地方说清
-  assert.equal(notes.claude, "Captions, viewer comments and retranslation requests are sent to Anthropic and billed by usage.");
+  assert.match(notes.claude, /comments/);
   select.value = "claude";
   select.fire("change");
-  assert.equal(key.placeholder, "Paste API key");
+  assert.equal(key.placeholder, "API key");
   const save = page.el("engine-save");
   save.click();
-  assert.equal(save.textContent, "Switching…");
+  assert.equal(save.textContent, "Saving…");
   page.fire(2500);
   assert.equal(save.textContent, "Save");
 
   const levels = page.el("sc-list").querySelectorAll(".sr-only").map((n) => n.textContent);
-  assert.deepEqual(levels, [" (warning)", " (failed)"]);
+  assert.deepEqual(levels, [" (warning)", " (issue)"]);
 
   page.push({ type: "status", state: "error", detail: "Something broke.", command: "pip install x" });
   const copy = page.el("fix-command-copy");
+  page.sandbox.navigator.platform = "MacIntel";
   copy.click();                                                          // 没有剪贴板接口：帮用户选中
-  assert.equal(copy.textContent, "Selected. Press ⌘C");
+  assert.equal(copy.textContent, "Press ⌘C to Copy");
+  page.sandbox.navigator.platform = "Win32";
+  copy.click();
+  assert.equal(copy.textContent, "Press Ctrl+C to Copy");
   page.fire(3000);
   assert.equal(copy.textContent, "Copy");
   page.sandbox.navigator.clipboard = { writeText: () => ({ then: (ok) => ok() }) };
@@ -846,9 +933,12 @@ test("英文页：Claude 的工作区 ID 框", () => {
   assert.deepEqual(page.sent.filter((m) => m.type === "set_engine"), [], "不像工作区 ID 的不发");
   assert.equal(key.value, "sk-ant-new-key", "刚粘贴的密钥不清掉");
   assert.equal(page.el("engine-note").textContent,
-               "A workspace ID starts with wrkspc_ followed by letters and numbers. It’s listed on the Workspaces " +
-               "page in the Claude Console. Nothing was saved. Check it and click Save again.");
-  assert.equal(save.disabled, false, "没发出去：保存按钮不进「切换中…」");
+               "Not saved. Workspace ID format is incorrect.");
+  assert.ok(page.el("engine-note-lamp").classList.contains("fail"), "红点");
+  assert.deepEqual(page.el("engine-detail").childNodes.map((p) => p.textContent),
+                   ["A workspace ID starts with wrkspc_, followed by letters and numbers.",
+                    "It’s listed on the Workspaces page in the Claude Console."]);
+  assert.equal(save.disabled, false, "没发出去：保存按钮不进「保存中」");
 
   box.value = "  wrkspc_02Xyz ";
   save.click();
@@ -870,8 +960,8 @@ test("英文页：Claude 的工作区 ID 框", () => {
 
 // ---- 弹幕留意（Comment Review）的接线：web/app.js 里收消息、存状态、把回调传给 web/guard.js 的那部分 ----------
 // 文案和渲染的细节在 tests/guard.test.mjs / guard.en.test.mjs；这里钉的是接线：
-// 设置行默认收起且永不自动展开；hello 里的回放不算新事件；顶部条每秒最多重画一次；
-// 加入 / 移出 / 忽略 / 重新启用 / 设置里的开关发出去的消息；直播结束后这些东西都收起；整页没有剩下的中文。
+// 弹幕留意卡片的展开区默认收起且永不自动展开；hello 里的回放不算新事件；顶部条每秒最多重画一次；
+// 加入 / 移出 / 忽略 / 重新启用 / 弹幕留意卡片里的开关发出去的消息；直播结束后这些东西都收起；整页没有剩下的中文。
 
 const GUARD_UID = "7234567890123456789";
 const GUARD_STATE = { enabled: true, backend: "none", status: "rules", since: 1, trip: null,
@@ -891,28 +981,52 @@ function helloGuard(page, extra) {
     guard_marked: { [GUARD_UID]: GUARD_ENTRY } }, extra || {}));
 }
 
-test("英文页：弹幕留意——胶囊、设置行都是英文，设置行默认收起；hello 里回放的事件不算新事件", () => {
+// 新界面里状态胶囊 #guard-state（style.css `display: none !important`）和抽屉右上角的 ×（#guard-drawer-close，display: none）
+// 都点不到了。看得见的入口：打开「留意」= 弹幕格里「留意」那一项 #comment-tab-review，收起 = 「观众弹幕」那一项 #comment-tab-list，
+// 开 / 收切换 = 状态行那一条 #guard-bar-main；留意方式写在标题行 #comment-head-state。点之前先确认点的东西看得见
+function tapVisible(page, id) {
+  assert.equal(page.el("comment-panel").cls.includes("hidden"), false, "弹幕格要看得见");
+  assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格要展开着（收起时 .panel-body 不显示）");
+  assert.equal(page.el("comment-switch").cls.includes("hidden"), false, "「观众弹幕 / 留意」切换要看得见");
+  page.el(id).click();
+}
+const openReview = (page) => tapVisible(page, "comment-tab-review");
+const backToComments = (page) => tapVisible(page, "comment-tab-list");
+function tapGuardBar(page) {
+  assert.equal(page.el("guard-bar").cls.includes("hidden"), false, "状态行那一条要看得见");
+  page.el("guard-bar-main").click();
+}
+
+test("英文页：弹幕留意——标题行、设置行都是英文，设置行默认收起；hello 里回放的事件不算新事件", () => {
   const page = runDesktop();
   helloGuard(page);
-  const cap = page.el("guard-state");
-  assert.ok(!cap.cls.includes("hidden"));
-  // 只用规则是常态：胶囊上只画名字，完整一句在按钮的 title 里；抽屉里的状态行（下面的 guard-drawer-state）仍是整句
-  assert.equal(page.el("guard-state-text").textContent, "Comment Review");
-  assert.equal(cap.title, "Comment Review: rules only\nSee recent comments to review");
-  assert.ok(cap.cls.includes("idle"));
+  // 以前看胶囊 #guard-state 露出来、上面写「Comment Review」、title 是整句。胶囊已经不露出：有这个功能、直播中时
+  // 露出的是「观众弹幕 / 留意」切换；留意方式写在标题行（弹幕已连接、格子展开时「Connected · Rules only」，title 同字）
+  assert.equal(page.el("comment-switch").cls.includes("hidden"), false);
+  page.push({ type: "comment_source", backend: "connected" });
+  const head = page.el("comment-head-state");
+  assert.equal(head.textContent, "Connected · Rules only");
+  assert.equal(head.title, "Connected · Rules only");
+  // 胶囊的气色（tone）现在没有看得见的落点（标题行的灯只说弹幕连没连上），先照旧钉在藏着的胶囊上
+  assert.ok(page.el("guard-state").cls.includes("idle"));
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true, "回放里带来的事件不弹顶部条");
   const card = page.el("guard-card");
   assert.ok(!card.cls.includes("hidden"));
-  assert.equal(page.el("guard-summary").textContent, "On · Rules only · 1 marked");
+  // 原来整句「On · Rules only · 1 marked」在行右边的摘要里（那时还是设置行）：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
+  assert.equal(page.el("guard-tile-state").textContent, "On");
+  assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
   assert.equal(page.el("guard-body").cls.includes("hidden"), true, "永不自动展开");
   assert.equal(page.el("guard-head").getAttribute("aria-expanded"), "false");
   assert.equal(page.el("guard-toggle").checked, true);
   assert.equal(page.el("guard-backend").value, "none");
-  assert.equal(page.el("guard-status").textContent, "Comment Review: rules only");
-  assert.equal(page.el("guard-rules").textContent, "510 rules active");
+  assert.equal(page.el("guard-status").cls.includes("hidden"), true, "仅规则是常态，卡片上已经写了，这里不重复");
+  assert.equal(page.el("guard-rules").textContent, "510 active");
+  assert.equal(page.el("guard-rules-lamp").className, "lamp on");
+  assert.equal(page.el("guard-rules-sr").textContent, "");
   assert.equal(page.el("guard-marked-heading").textContent, "Marked Viewers · @luna_demo");
   assert.equal(page.el("guard-marked-list").querySelectorAll(".guard-mk-row").length, 1);
-  assert.equal(page.el("guard-clear-auto").cls.includes("hidden"), false, "名单里有自动加入的人");
+  assert.equal(page.el("guard-auto-row").cls.includes("hidden"), false, "名单里有自动加入的人");
+  assert.equal(page.el("guard-auto-n").textContent, "1 viewer");
   assert.equal(page.el("guard-key-row").cls.includes("hidden"), true);
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
@@ -922,7 +1036,10 @@ test("英文页：没有 guard_state（老后端）时整个功能不出现，�
   const page = runDesktop();
   hello(page);
   assert.equal(page.el("guard-card").cls.includes("hidden"), true);
-  assert.equal(page.el("guard-state").cls.includes("hidden"), true);
+  // 以前看胶囊 #guard-state 藏着；胶囊不露了，看得见的入口是「观众弹幕 / 留意」切换，标题行也不写留意方式
+  assert.equal(page.el("comment-switch").cls.includes("hidden"), true);
+  page.push({ type: "comment_source", backend: "connected" });
+  assert.equal(page.el("comment-head-state").textContent, "Connected");
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true);
   page.push(guardComment());                          // 老后端不会带 guard 字段
   const item = page.el("comment-list").querySelector(".cmt-item");
@@ -943,7 +1060,7 @@ test("英文页：弹幕栏里的标记——红条类别、关注的人 ★、�
   assert.equal(first.querySelector(".guard-pill").textContent, "Possible threat of harm");
   assert.equal(first.querySelector(".guard-mark-btn").getAttribute("aria-label"), "Unmark");
   assert.ok(second.cls.includes("guard-amber") && !second.cls.includes("guard-marked"));
-  assert.equal(second.querySelector(".guard-note").textContent, "Short, with no question mark");
+  assert.equal(second.querySelector(".guard-note").textContent, "Short, no question mark");
   // 点 ☆：发加入消息（键是字符串，19 位原样）
   second.querySelector(".guard-mark-btn").click();
   assert.deepEqual(page.sent.pop(), { type: "guard_mark", key: "11", on: true, nick: "Lupita", handle: "lupita", uid_src: null });
@@ -957,7 +1074,7 @@ test("英文页：弹幕栏里的标记——红条类别、关注的人 ★、�
   assert.equal(first.querySelector(".guard-mark-btn").getAttribute("aria-label"), "Mark");
   // 复核结果经 comment_guard 后补
   page.push({ type: "comment_guard", id: "c2", guard: { lvl: "amber", amb: "review", cats: ["accuse_claim"], src: "review", rv: "unsure", why: [] } });
-  assert.equal(second.querySelector(".guard-note").textContent, "Flagged by the model · Model: unsure");
+  assert.equal(second.querySelector(".guard-note").textContent, "Flagged by model · Model: unsure");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -968,13 +1085,13 @@ test("英文页：同一条弹幕既有关系标签（Gifter）又有守卫标�
   const item = page.el("comment-list").querySelector(".cmt-item");
   const head = item.querySelector(".cmt-head");
   assert.deepEqual([...head.querySelectorAll(".cmt-rel")].map((c) => c.textContent), ["Follower", "Gifter"]);
-  assert.equal(head.querySelector(".guard-pill").textContent, "Possible threat of harm");
+  assert.equal(item.querySelector(".guard-pill").textContent, "Possible threat of harm");   // 标签在第二行（.guard-line），不在头里
   assert.ok(head.querySelector(".guard-star"), "名单里的人有 ★");
   assert.ok(item.cls.includes("guard-alert") && item.cls.includes("guard-marked"));
   // 复核结果经 comment_guard 补上来：守卫的节点重画，关系标签不被一并撤掉
   page.push({ type: "comment_guard", id: "c1", guard: Object.assign({}, RED_GUARD, { rv: "agree", src: "review" }) });
   assert.deepEqual([...head.querySelectorAll(".cmt-rel")].map((c) => c.textContent), ["Follower", "Gifter"]);
-  assert.equal(head.querySelectorAll(".guard-pill").length, 1, "守卫的节点重画而不是叠加");
+  assert.equal(item.querySelectorAll(".guard-pill").length, 1, "守卫的节点重画而不是叠加");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -988,23 +1105,25 @@ test("英文页：顶部条——新事件弹出，每秒最多重画一次；�
   page.fire(1000);
   assert.equal(bar.cls.includes("hidden"), false);
   assert.ok(bar.cls.includes("has-red"));
-  assert.equal(text(), "1 item to review · Possible threat of harm ×1 · Latest " + (new Date((T + 5) * 1000)).toTimeString().slice(0, 8));
-  assert.equal(page.el("guard-bar-main").title, text());
+  const full = () => page.el("guard-bar-main").title;      // 条上只写最重的一类和件数，整行在悬停里
+  assert.equal(text(), "Possible threat of harm · 1 item to review");
+  assert.equal(full(), "1 item to review · Possible threat of harm ×1 · Latest " + (new Date((T + 5) * 1000)).toTimeString().slice(0, 8));
   // 冲场：事件被同一个 id 持续更新，条数在涨，但事件还是 1 件（用户决定 10：按事件计，不数里面的弹幕）
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", kind: "flood", cat: "flood_user", n: 60, ts: T + 6 }) });
-  assert.match(text(), /^1 item to review · Possible flooding ×1 · Latest /);
-  // 琥珀不出红点，但算「拿不准」
+  assert.equal(text(), "Possible flooding · 1 item to review");
+  assert.match(full(), /^1 item to review · Possible flooding ×1 · Latest /);
+  // 琥珀不出红点，但算「不确定」
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g2", cat: "accuse_claim", lvl: "amber", amb: "pending", ts: T + 7 }) });
-  assert.match(text(), /^1 item to review · 1 unclear · /);
+  assert.match(full(), /^1 item to review · 1 unclear · /);
   // 关注的人发言：回放的不算，实时的算
   page.advance(1500);
   page.push(guardComment({ id: "c8", replay: true, ts: T + 8 }));
-  assert.doesNotMatch(text(), /marked viewers/);
+  assert.doesNotMatch(full(), /marked viewers/);
   page.push(guardComment({ id: "c9", ts: T + 9 }));
   page.fire(1000);                                   // 这一秒内已经画过一次：压住的那次到点补上
-  assert.match(text(), /^1 item to review · 1 unclear · 1 from marked viewers · /);
+  assert.match(full(), /^1 item to review · 1 unclear · 1 from marked viewers · /);
   // 全部看过（假时钟走到事件之后，已看的时刻才盖得住它们）
   page.advance(30000);
   page.el("guard-bar-seen").click();
@@ -1017,31 +1136,56 @@ test("英文页：顶部条——新事件弹出，每秒最多重画一次；�
   page.push({ type: "guard_event", ev: { id: "g3", dismissed: true } });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g4", lvl: "amber", cat: "insult", ts: T + 101 }) });
-  assert.match(text(), /^1 unclear/);
+  assert.equal(text(), "1 unclear");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：浮钮上只显示未读红条的事件数（一个事件里有几条弹幕不算），琥珀不出红点", () => {
+// 以前红点在弹幕栏收起后的浮钮上（#comment-fab-guard，数字 + title「N items to review」）。浮钮没了：弹幕格收起时只剩标题行，
+// 没看过的红条数写在标题行的状态字 #comment-head-state 里（黄字 is-warn，title 同字），数法不变（一个事件算 1 件，琥珀不算）
+test("英文页：收起的弹幕格标题行上只显示未读红条的事件数（一个事件里有几条弹幕不算），琥珀不变黄", () => {
   const page = runDesktop();
   helloGuard(page);
-  const dot = page.el("comment-fab-guard");
+  page.el("toggle-comments").click();                  // 收起（标题行的箭头）
+  assert.ok(page.el("comment-panel").classList.contains("collapsed"), "弹幕格要是收起的");
+  assert.ok(!page.el("comment-panel").classList.contains("open"), "收起 = 没有 .open（样式表只认 .panel:not(.open)）");
+  const dot = page.el("comment-head-state");
+  const warn = () => dot.classList.contains("is-warn");
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "a1", lvl: "amber", cat: "insult", ts: T + 5 }) });
-  assert.equal(dot.cls.includes("hidden"), true);
+  assert.equal(warn(), false);
+  assert.doesNotMatch(dot.textContent, /to review/);
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "a2", n: 3, ts: T + 6 }) });
-  assert.equal(dot.cls.includes("hidden"), false);
-  assert.equal(dot.textContent, "1", "一个事件里有 3 条弹幕，还是 1 件");
-  assert.equal(dot.title, "1 item to review");
+  assert.equal(warn(), true);
+  assert.equal(dot.textContent, "1 to review", "一个事件里有 3 条弹幕，还是 1 件");
+  assert.equal(dot.title, "1 to review");
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "a3", cat: "promo_link", ts: T + 7 }) });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "a4", kind: "flood", cat: "flood_user", n: 40, ts: T + 8 }) });
-  assert.equal(dot.textContent, "3");
-  assert.equal(dot.title, "3 items to review");
+  assert.equal(dot.textContent, "3 to review");
+  assert.equal(dot.title, "3 to review");
+  assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / 加入 / 定位 / 重新启用都发对的消息", () => {
+test("英文页：抽屉——多账号同句的账号名单点了才展开，来了别的事件整块重画后还开着", () => {
+  const page = runDesktop();
+  helloGuard(page);
+  page.push({ type: "guard_event", ev: guardEvent({ id: "b1", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade",
+    n: 2, window_sec: 20, ts: T + 5, accounts: [{ user: "Ana" }, { user: "Pedro" }] }) });
+  openReview(page);
+  const more = () => page.el("guard-events").querySelector(".dtl-btn");
+  const list = () => page.el("guard-events").querySelector(".gev-account-list");
+  assert.deepEqual([more().textContent, more().getAttribute("aria-expanded"), list().cls.includes("hidden")], ["View accounts", "false", true]);
+  more().click();
+  assert.deepEqual([more().textContent, more().getAttribute("aria-expanded"), list().cls.includes("hidden")], ["View accounts", "true", false]);
+  const before = more();
+  page.push({ type: "guard_event", ev: guardEvent({ id: "g2", ts: T + 6 }) });
+  assert.notEqual(more(), before, "确实重画过");
+  assert.deepEqual([more().getAttribute("aria-expanded"), list().cls.includes("hidden")], ["true", false]);
+});
+
+test("英文页：抽屉——点「留意」展开，两个页签，忽略 / 加入 / 定位 / 重新启用都发对的消息", () => {
   const page = runDesktop();
   helloGuard(page);
   page.push(guardComment({ id: "c1", guard: RED_GUARD }));
@@ -1051,10 +1195,11 @@ test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / �
     uid: "55", uid_src: "id", handle: "pedro" } }) });
   const drawer = page.el("guard-drawer");
   assert.equal(drawer.cls.includes("hidden"), true);
-  page.el("guard-state").click();
+  openReview(page);                                   // 以前点胶囊 #guard-state，看它的 aria-expanded
   assert.equal(drawer.cls.includes("hidden"), false);
-  assert.equal(page.el("guard-state").getAttribute("aria-expanded"), "true");
-  assert.equal(page.el("guard-drawer-state").textContent, "Comment Review: rules only");
+  assert.equal(page.el("comment-tab-review").getAttribute("aria-selected"), "true");
+  assert.equal(page.el("comment-tab-list").getAttribute("aria-selected"), "false");
+  assert.equal(page.el("guard-drawer-state").textContent, "Rules only");
   const row = page.el("guard-events").querySelector(".guard-ev-row");
   assert.equal(row.querySelector(".gev-user").textContent, "Pedro");
   assert.equal(row.querySelector(".gev-zh").textContent, "I'm going to kill you", "取弹幕栏里已有的译文");
@@ -1063,22 +1208,31 @@ test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / �
   // 加入
   row.querySelectorAll(".btn")[1].click();
   assert.deepEqual(page.sent.pop(), { type: "guard_mark", key: "55", on: true, nick: "Pedro", handle: "pedro", uid_src: "id" });
-  // 定位：面板收起着就先展开
+  // 定位：面板收起着就先展开。新界面里「留意」是弹幕格里的一页，定位要回到弹幕那一页才看得见那一行：
+  // 先切回弹幕列表（留意页收起，以前抽屉和列表同时看得见），再定位
   page.el("comment-panel").classList.add("collapsed");
+  page.el("comment-panel").classList.remove("open");  // 收起 = 加 .collapsed、去 .open（样式表只认 .open）
   row.querySelectorAll(".btn")[0].click();
   assert.equal(page.el("comment-panel").cls.includes("collapsed"), false);
+  assert.ok(page.el("comment-panel").classList.contains("open"), "展开 = 带回 .open");
+  assert.equal(drawer.cls.includes("hidden"), true, "定位后留意页收起，回到弹幕列表");
+  assert.equal(page.el("comment-tab-list").getAttribute("aria-selected"), "true");
   assert.ok(page.el("comment-list").querySelector(".cmt-item").cls.includes("guard-flash"));
   page.fire(1600);
   assert.ok(!page.el("comment-list").querySelector(".cmt-item").cls.includes("guard-flash"));
-  // 忽略：这一行没了，hello 里带来的那条（g0）还在；也忽略掉就是空态
-  row.querySelectorAll(".btn")[2].click();
+  // 回到「留意」那一页（点标题行下的「留意」）再忽略：这一行没了，hello 里带来的那条（g0）还在；也忽略掉就是空态
+  openReview(page);
+  assert.equal(drawer.cls.includes("hidden"), false);
+  assert.equal(page.el("comment-tab-review").getAttribute("aria-selected"), "true");
+  const row2 = page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
+  row2.querySelectorAll(".btn")[2].click();
   assert.deepEqual(page.sent.pop(), { type: "guard_dismiss", ev_id: "g1" });
   const left = page.el("guard-events").querySelectorAll(".guard-ev-row");
   assert.deepEqual(left.map((r) => r.getAttribute("data-ev")), ["g0"]);
   left[0].querySelectorAll(".btn").find((b) => b.textContent === "Dismiss").click();
   assert.deepEqual(page.sent.pop(), { type: "guard_dismiss", ev_id: "g0" });
   assert.equal(page.el("guard-events").querySelector(".guard-ev-row"), null);
-  assert.equal(page.el("guard-events").querySelector(".guard-empty").textContent, "No comments to review yet.");
+  assert.equal(page.el("guard-events").querySelector(".guard-empty").textContent, "No comments to review");
   // 第二个页签：关注名单
   page.el("guard-tab-marked").click();
   assert.equal(page.el("guard-pane-marked").cls.includes("hidden"), false);
@@ -1086,13 +1240,14 @@ test("英文页：抽屉——点条或胶囊展开，两个页签，忽略 / �
   assert.equal(page.el("guard-tab-marked-n").textContent, "1");
   page.el("guard-marked").querySelector(".gmk-un").click();
   assert.deepEqual(page.sent.pop(), { type: "guard_mark", key: GUARD_UID, on: false });
-  // 收起
-  page.el("guard-drawer-close").click();
+  // 收起（以前点抽屉右上角的 ×；× 不露了，点「观众弹幕」那一项回到列表）
+  backToComments(page);
   assert.equal(drawer.cls.includes("hidden"), true);
+  assert.equal(page.el("comment-tab-list").getAttribute("aria-selected"), "true");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：顶部条右侧的控件写的是点了会怎样——抽屉收着是 View，开着是 Hide，aria-expanded 跟着一致", () => {
+test("英文页：顶部条右侧的控件一直写 View，展开没展开由 aria-expanded 说（箭头跟着它转）", () => {
   const page = runDesktop();
   helloGuard(page);
   page.advance(1500);
@@ -1101,45 +1256,89 @@ test("英文页：顶部条右侧的控件写的是点了会怎样——抽屉�
   const view = page.el("guard-bar-view");
   const main = page.el("guard-bar-main");
   const drawer = page.el("guard-drawer");
-  const shows = (label, open) => {
-    assert.equal(view.textContent, label);
+  const shows = (open) => {
+    assert.equal(view.textContent, "View", "字不跟着换");
     assert.equal(main.getAttribute("aria-expanded"), open ? "true" : "false");
     assert.equal(drawer.cls.includes("hidden"), !open);
   };
-  shows("View", false);
-  main.click();                                   // 点条本身：展开
-  shows("Hide", true);
-  main.click();                                   // 同一个控件再点：收起
-  shows("View", false);
-  page.el("guard-state").click();                 // 点弹幕栏里的胶囊展开：条上也跟着写 Hide
-  shows("Hide", true);
-  page.el("guard-drawer-close").click();          // 抽屉右上角的 ×：收起
-  shows("View", false);
-  page.el("guard-state").click();
+  shows(false);
+  tapGuardBar(page);                              // 点条本身：展开
+  shows(true);
+  tapGuardBar(page);                              // 同一个控件再点：收起
+  shows(false);
+  openReview(page);                               // 点弹幕格里的「留意」展开（以前点胶囊）：条上的 aria-expanded 也跟着变
+  shows(true);
+  backToComments(page);                           // 点「观众弹幕」回到列表（以前点抽屉右上角的 ×）：收起
+  shows(false);
+  openReview(page);
   page.el("guard-tab-marked").click();            // 换页签不改写它
-  shows("Hide", true);
-  // 直播停了：抽屉跟着收起，条上写回 View（下一场的条不会带着「Hide」出现）
+  shows(true);
+  // 直播停了：抽屉跟着收起，条也回到没展开（下一场的条不会带着展开出现）
   page.push({ type: "status", state: "idle", detail: "" });
-  shows("View", false);
+  shows(false);
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：模型复核熔断后，胶囊和抽屉都有原因和「本场重新启用」", () => {
+test("英文页：「留意」页的状态行有「详情」，点开是原因；换了原因收起，恢复正常或停止后忘掉展开", () => {
+  const page = runDesktop();
+  const state = (over) => page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude" }, over) });
+  helloGuard(page);
+  openReview(page);
+  const more = page.el("guard-drawer-more"), body = page.el("guard-drawer-detail");
+  const hidden = (el) => el.classList.contains("hidden");
+  const says = () => body.children.map((p) => p.textContent);
+  assert.ok(hidden(more) && hidden(body), "仅规则是常态：没有要补充的，按钮也没有");
+  state({ status: "paused", lag_sec: 7 });
+  assert.ok(!hidden(more) && hidden(body), "有原因就有按钮，先收着");
+  more.click();
+  assert.ok(!hidden(body));
+  assert.equal(more.getAttribute("aria-expanded"), "true");
+  assert.deepEqual(says(), ["Speech recognition is 7 sec behind. Using rules only."]);
+  state({ status: "paused", lag_sec: 9 });
+  assert.ok(!hidden(body), "只是数字变了，照旧展开着");
+  assert.deepEqual(says(), ["Speech recognition is 9 sec behind. Using rules only."]);
+  state({ status: "no_key" });
+  assert.ok(!hidden(more) && hidden(body), "换了一件事，收起");
+  // 这一页收着的时候恢复正常、又出同一种状况：回来是收着的
+  more.click();
+  assert.ok(!hidden(body));
+  backToComments(page);
+  state({ status: "claude" });
+  state({ status: "no_key" });
+  openReview(page);
+  assert.ok(!hidden(more) && hidden(body), "恢复正常后忘掉展开");
+  // 停止监听也忘掉
+  more.click();
+  page.push({ type: "status", state: "idle", detail: "" });
+  page.push({ type: "status", state: "live", detail: "" });
+  openReview(page);
+  assert.ok(!hidden(more) && hidden(body), "停止后忘掉展开");
+  assert.deepEqual(leftoverChinese(page), []);
+});
+
+test("英文页：模型复核熔断后，标题行和抽屉都有原因和「本场重新启用」", () => {
   const page = runDesktop();
   helloGuard(page, { guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "tripped", lag_sec: 12, unreviewed: 3 }) });
-  assert.equal(page.el("guard-state-text").textContent, "Model review is off for this session: speech recognition fell 12 sec behind. Rules only.");
+  // 以前看胶囊上的字；胶囊不露了，标题行写短句（弹幕已连接、格子展开时），原因在 title 的下一行
+  page.push({ type: "comment_source", backend: "connected" });
+  const why = "Speech recognition fell 12 sec behind. Using rules only for this session.";
+  assert.equal(page.el("comment-head-state").textContent, "Connected · Review stopped this session");
+  assert.equal(page.el("comment-head-state").title, "Connected · Review stopped this session\n" + why);
+  // 胶囊的气色（tone）现在没有看得见的落点，先照旧钉在藏着的胶囊上
   assert.ok(page.el("guard-state").cls.includes("warn"));
-  // 不开抽屉也能重新启用：胶囊下面有同一个按钮
+  // 不开抽屉也能重新启用：子行里有同一个按钮
   const inline = page.el("guard-reenable-cap");
   assert.equal(inline.cls.includes("hidden"), false);
   inline.click();
   assert.deepEqual(page.sent.pop(), { type: "guard_reenable" });
-  page.el("guard-state").click();
+  openReview(page);
   const again = page.el("guard-reenable");
   assert.equal(again.cls.includes("hidden"), false);
   assert.equal(again.disabled, false);
-  assert.match(page.el("guard-drawer-state").textContent, /3 comments weren’t reviewed by the model this session\.$/);
+  assert.equal(page.el("guard-drawer-state").textContent, "Review stopped this session3 not reviewed");   // 两行：没复核的条数在 .gds-extra 里
+  assert.equal(page.el("guard-drawer-state").querySelector(".gds-extra").textContent, "3 not reviewed");
+  assert.equal(page.el("guard-drawer-state").title, "Review stopped this session\n" + why);
   again.click();
   assert.deepEqual(page.sent.pop(), { type: "guard_reenable" });
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "tripped", lag_sec: 12, reenable_ok: false }) });
@@ -1186,20 +1385,36 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   assert.equal(page.el("guard-key-row").cls.includes("hidden"), true);
   // 状态变化：选了 Claude 但这个版本还没有模型复核，摘要写实际在起作用的，也不说「会发给 Anthropic」
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "no_review" }) });
-  assert.equal(page.el("guard-summary").textContent, "On · Rules only · 1 marked");
-  assert.equal(page.el("guard-status").textContent, "Model review isn’t in this version yet. Using rules only.");
+  // 原来整句「On · Rules only · 1 marked」在行右边的摘要里（那时还是设置行）：第三步起拆成两处，开关在卡片的状态字上，其余在卡片第二行
+  assert.equal(page.el("guard-tile-state").textContent, "On");
+  assert.equal(page.el("guard-summary").textContent, "Rules only · 1 marked");
+  const status = page.el("guard-status");
+  const statusRow = () => [".ln-name", ".ln-value", ".dtl-body"].map((s) => status.querySelector(s).textContent);
+  assert.equal(status.cls.includes("hidden"), false);
+  assert.ok(status.querySelector(".lamp").cls.includes("warn"));
+  assert.deepEqual(statusRow(), ["Model review (warning)", "Unavailable",
+    "This version doesn’t include model review. Using rules only."]);
+  const more = status.querySelector(".dtl-btn");
+  assert.equal(more.getAttribute("aria-label"), "Details: Model review");
+  assert.equal(more.getAttribute("aria-expanded"), "false");
+  more.click();
+  assert.equal(more.getAttribute("aria-expanded"), "true");
+  assert.equal(status.querySelector(".dtl-body").cls.includes("hidden"), false);
   assert.equal(page.el("guard-backend").value, "claude");
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), true, "没有复核就没有东西发出去");
   // 组件缺失（复核接上之后才会有）：照常说
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "no_sdk" }) });
-  assert.equal(page.el("guard-status").textContent, "The Claude component isn’t installed. Using rules only.");
+  assert.deepEqual(statusRow(), ["Model review (warning)", "Component not installed",
+    "The Claude component isn’t installed. Using rules only."]);
+  assert.equal(status.querySelector(".dtl-btn").getAttribute("aria-expanded"), "false", "换了一件事，详情收起");
   // 有密钥、读不到复核提示词：照实说（不是「没有密钥」），什么都发不出去，所以也不说「会发给 Anthropic」
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "prompt_missing" }) });
-  assert.equal(page.el("guard-status").textContent, "The review prompt file couldn’t be read. Using rules only.");
+  assert.deepEqual(statusRow(), ["Model review (warning)", "Unavailable",
+    "The review prompt file couldn’t be read. Using rules only."]);
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), true);
   // 没有密钥：填了就会发，隐私那一行照说
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { backend: "claude", status: "no_key" }) });
-  assert.equal(page.el("guard-status").textContent, "No Claude API key. Using rules only.");
+  assert.deepEqual(statusRow(), ["Model review (warning)", "No API key", "A Claude API key is needed. Using rules only."]);
   assert.equal(page.el("guard-privacy").cls.includes("hidden"), false);
   // 其余按钮
   page.el("guard-clear-auto").click();
@@ -1211,29 +1426,31 @@ test("英文页：设置行的控件发 guard_set；选 Claude 没有密钥时�
   // 应急开关关着：开关灰掉
   page.push({ type: "config", guard_state: Object.assign({}, GUARD_STATE, { enabled: false, status: "env_off" }) });
   assert.equal(page.el("guard-toggle").disabled, true);
-  assert.equal(page.el("guard-summary").textContent, "Off · 1 marked");
+  assert.equal(page.el("guard-tile-state").textContent, "Off");
+  assert.equal(page.el("guard-summary").textContent, "1 marked");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
-test("英文页：停止之后顶部条、胶囊、抽屉都收起；开场的 config 把事件表和名单整份换掉", () => {
+test("英文页：停止之后顶部条、「观众弹幕 / 留意」切换、抽屉都收起；开场的 config 把事件表和名单整份换掉", () => {
   const page = runDesktop();
   helloGuard(page);
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   assert.equal(page.el("guard-bar").cls.includes("hidden"), false);
   assert.equal(page.el("guard-drawer").cls.includes("hidden"), false);
   page.push({ type: "status", state: "idle", detail: "" });
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true);
   assert.equal(page.el("guard-drawer").cls.includes("hidden"), true);
-  assert.equal(page.el("guard-state").cls.includes("hidden"), true);
+  // 以前看胶囊 #guard-state 收起；胶囊不露了，看「观众弹幕 / 留意」切换收起
+  assert.equal(page.el("comment-switch").cls.includes("hidden"), true);
   // 再开一场：config 里事件表清空、名单是这个主播的
   page.push({ type: "status", state: "live", detail: "" });
   page.push({ type: "config", guard_events: {}, guard_marked: {} });
   assert.equal(page.el("guard-bar").cls.includes("hidden"), true);
   assert.equal(page.el("guard-marked-list").querySelectorAll(".guard-mk-row").length, 0);
-  assert.equal(page.el("guard-marked-list").querySelector(".guard-empty").textContent, "No marked viewers yet.");
-  assert.equal(page.el("guard-clear-auto").cls.includes("hidden"), true);
+  assert.equal(page.el("guard-marked-list").querySelector(".guard-empty").textContent, "No marked viewers");
+  assert.equal(page.el("guard-auto-row").cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1247,7 +1464,7 @@ test("英文页：上一场的「关注的人发言」和未读红条不带进�
   page.push(guardComment({ id: "c2", ts: T + 6 }));
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", lvl: "amber", cat: "insult", ts: T + 7 }) });
   page.fire(1000);
-  assert.match(text(), /2 from marked viewers/);
+  assert.match(page.el("guard-bar-main").title, /2 from marked viewers/);
   // 停止、再开一场：先是「连接中」，后端的重置 config 要等模型和审计就绪才到
   page.push({ type: "status", state: "idle", detail: "" });
   assert.equal(bar.cls.includes("hidden"), true);
@@ -1290,11 +1507,11 @@ test("英文页：刷新或重连时 hello 里的事件照常显示在抽屉里�
   // 页面一开始就知道是待机，随后 hello 说其实在直播（比如另一个窗口开的）
   page.push({ type: "status", state: "idle", detail: "" });
   helloGuard(page);
-  page.el("guard-state").click();
+  openReview(page);
   assert.equal(page.el("guard-events").querySelectorAll(".guard-ev-row").length, 1);
 });
 
-test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不在列表里时说一声；胶囊再点一次收起", () => {
+test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不在列表里时说一声；状态行那一条再点一次收起", () => {
   const page = runDesktop();
   helloGuard(page);
   const list = page.el("comment-list");
@@ -1304,7 +1521,7 @@ test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不�
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
   page.push({ type: "guard_event", ev: guardEvent({ id: "g2", ts: T + 6, sample: { cid: "gone", user: "Ana", text: "x",
     uid: GUARD_UID, uid_src: "id", handle: "ana_demo" } }) });
-  page.el("guard-state").click();
+  openReview(page);
   const drawer = page.el("guard-drawer");
   assert.equal(drawer.cls.includes("hidden"), false);
   const locate = (id) => page.el("guard-events").querySelectorAll(".guard-ev-row")
@@ -1314,17 +1531,27 @@ test("英文页：抽屉——定位后不被新弹幕拉回底部；行已不�
   list.querySelector(".cmt-item").getBoundingClientRect = () => ({ top: -300 });
   locate("g1").click();
   assert.equal(list.scrollTop, 4700);
+  assert.equal(drawer.cls.includes("hidden"), true, "新界面：定位后切回弹幕列表，留意页收起");
   page.push(guardComment({ id: "c2", ts: T + 10, text: "hola" }));
   assert.equal(list.scrollTop, 4700, "定位之后不再自动跟随");
-  // 那条弹幕已经滚出列表：在页脚版本号旁说一声，视野不动
-  locate("g2").click();
-  assert.equal(page.el("app-version").textContent, " \u00b7 That comment is no longer in the list");
-  assert.equal(list.scrollTop, 4700);
-  // 同一个入口再点一次收起
-  page.el("guard-state").click();
-  assert.equal(drawer.cls.includes("hidden"), true);
-  page.el("guard-state").click();
+  // 那条弹幕已经滚出列表：在页脚版本号旁说一声，视野不动（先点「留意」回到那一页）
+  openReview(page);
   assert.equal(drawer.cls.includes("hidden"), false);
+  locate("g2").click();
+  assert.equal(page.el("app-version").textContent, " \u00b7 Comment no longer in the list");
+  assert.equal(list.scrollTop, 4700);
+  assert.equal(drawer.cls.includes("hidden"), false, "找不到那条弹幕时没有地方可定位：留在留意页，不切走");
+  // 同一个入口再点一次收起（以前点胶囊；现在是状态行那一条 #guard-bar-main）；点「留意」打开、点「弹幕」收起也是同一个开关
+  tapGuardBar(page);
+  assert.equal(drawer.cls.includes("hidden"), true);
+  tapGuardBar(page);
+  assert.equal(drawer.cls.includes("hidden"), false);
+  backToComments(page);
+  assert.equal(drawer.cls.includes("hidden"), true);
+  openReview(page);
+  assert.equal(drawer.cls.includes("hidden"), false);
+  backToComments(page);
+  assert.equal(drawer.cls.includes("hidden"), true);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1335,13 +1562,13 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   const body = page.el("transcript-body");
   const status = page.el("transcript-status");
   assert.equal(page.el("transcript-summary").textContent, "3 sessions");
-  // CLAUDE.md 第六条：和违禁词报警、弹幕留意一样默认收起，hello 和后面的消息都不会替中控展开它
+  // 和违禁词报警、弹幕留意一样默认收起，hello 和后面的消息都不会替中控展开它
   assert.equal(head.getAttribute("aria-expanded"), "false");
   assert.ok(body.cls.includes("hidden"));
   page.push({ type: "config", transcripts: { count: 1 } });
   assert.equal(page.el("transcript-summary").textContent, "1 session");
   page.push({ type: "config", transcripts: { count: 0 } });
-  assert.equal(page.el("transcript-summary").textContent, "None yet");
+  assert.equal(page.el("transcript-summary").textContent, "None");
   assert.equal(head.getAttribute("aria-expanded"), "false");
   head.click();
   assert.equal(head.getAttribute("aria-expanded"), "true");
@@ -1350,13 +1577,29 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   page.el("transcript-export").click();
   assert.deepEqual(page.sent.filter((m) => m.type === "export_transcript"), [{ type: "export_transcript" }]);
   assert.equal(status.textContent, "Exporting…");
-  const done = "Exported 2 captions, 1 comment (Markdown, CSV and SRT files) to /app/transcripts";
-  page.push({ type: "notice", text: done, where: "transcripts" });
+  const done = "Exported 2 captions, 1 comment";
+  const more = page.el("transcript-status-more"), detail = page.el("transcript-detail"), lamp = page.el("transcript-lamp");
+  assert.equal(page.el("transcript-line").cls.includes("hidden"), false);
+  page.push({ type: "notice", text: done, where: "transcripts", tone: "on" });
+  assert.equal(lamp.className, "lamp on");
+  assert.ok(more.cls.includes("hidden"), "没有详情就没有按钮");
   assert.equal(status.textContent, done);
   assert.equal(page.el("app-version").textContent, " · " + done, "页脚那一句照旧");
   // 别处的 notice 不往这一行写
   page.push({ type: "notice", text: "Update check finished" });
   assert.equal(status.textContent, done);
+  // 换行以后的是详情：主行只写第一行，点「详情」才露；换了一句就收起
+  page.push({ type: "notice", text: "Export failed\nDetails: disk full", where: "transcripts", tone: "fail" });
+  assert.equal(status.textContent, "Export failed");
+  assert.equal(lamp.className, "lamp fail");
+  assert.equal(detail.textContent, "Details: disk full");
+  assert.equal(more.cls.includes("hidden"), false);
+  assert.ok(detail.cls.includes("hidden"));
+  assert.equal(more.getAttribute("aria-label"), "Details: Export failed");
+  more.click();
+  assert.equal(detail.cls.includes("hidden"), false);
+  page.push({ type: "notice", text: "Couldn’t open the folder\nLocation: /app/transcripts", where: "transcripts", tone: "fail" });
+  assert.ok(detail.cls.includes("hidden"));
   // 打开文件夹
   page.el("transcript-dir-btn").click();
   assert.deepEqual(page.sent.filter((m) => m.type === "open_transcripts_dir"), [{ type: "open_transcripts_dir" }]);
@@ -1364,7 +1607,7 @@ test("英文页：字幕记录行——摘要、两个按钮发的消息、按�
   page.offline();
   page.el("transcript-export").click();
   assert.equal(status.textContent,
-               "Lost connection to the local service. Reconnecting… Try again in a moment.");
+               "App not connected. Nothing was done.");
   assert.deepEqual(leftoverChinese(page), []);
 });
 
@@ -1376,7 +1619,7 @@ test("英文页：抽屉——事件先到、译文后到时，译文一到就�
   page.push(guardComment({ id: "c1", guard: RED_GUARD }));                 // 还在翻译
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   assert.equal(row().querySelector(".gev-zh"), null, "还没有译文");
   assert.equal(row().querySelector(".gev-redo"), null, "还在翻译：没有可重译的");
@@ -1398,7 +1641,7 @@ test("英文页：抽屉里的「重译」——没译出来的也能点；只�
   page.push({ type: "comment_update", id: "c1", state: "failed" });       // Haiku 没译出来
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   const redo = () => row().querySelector(".gev-redo");
   assert.deepEqual([redo().textContent, redo().disabled, redo().title], ["Retranslate", true, REDO_OFF],
@@ -1418,21 +1661,23 @@ test("英文页：抽屉里的「重译」——没译出来的也能点；只�
   assert.equal(item.querySelector(".cmt-zh").textContent, "I'm going to kill you");
   assert.equal(item.querySelector(".cmt-orig").cls.includes("hidden"), false, "先失败、重译成了：原文行回来");
   // 没成：说明画在抽屉那一行，几秒后收起
-  const sorry = "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 500. The current translation is unchanged.";
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry });
+  const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";   // 第一行画出来，第二行放悬停
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why, tone: "fail" });
   assert.equal(redo().textContent, "Couldn’t retranslate");
-  assert.equal(row().querySelector(".gev-redo-note").textContent, sorry);
+  assert.equal(row().querySelector(".gev-redo-note").querySelector(".lamp").className, "lamp fail");
+  assert.equal(row().querySelector(".gev-redo-note").textContent, sorry + ": " + why);   // 后半是只给读屏的原因
+  assert.equal(row().querySelector(".gev-redo-note").title, why);
   assert.equal(row().querySelector(".gev-redo-note").getAttribute("role"), "status");
   page.fire(4000);                                   // 「重译失败」4 秒后回到「重译」
   assert.equal(redo().textContent, "Retranslate");
-  assert.equal(row().querySelector(".gev-redo-note").textContent, sorry, "说明还在");
+  assert.equal(row().querySelector(".gev-redo-note").textContent, sorry + ": " + why, "说明还在");
   page.fire(7000);
   assert.equal(row().querySelector(".gev-redo-note"), null);
   assert.deepEqual(leftoverChinese(page), []);
 });
 
 
-test("英文页：重译进行中断了线——重连（hello + 回放）后按钮不再卡在「重译中…」；抽屉开着时回放补上译文", () => {
+test("英文页：重译进行中断了线——重连（hello + 回放）后按钮不再卡在「重译中」；抽屉开着时回放补上译文", () => {
   const page = runDesktop();
   helloGuard(page);
   page.push(CLAUDE_ENGINE);
@@ -1440,7 +1685,7 @@ test("英文页：重译进行中断了线——重连（hello + 回放）后按
   page.push({ type: "comment_update", id: "c1", state: "failed" });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
   const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   assert.equal(row().querySelector(".gev-redo").textContent, "Retranslating…");
@@ -1449,7 +1694,7 @@ test("英文页：重译进行中断了线——重连（hello + 回放）后按
   page.push(guardComment({ id: "c1", guard: RED_GUARD, state: "ok", translated: "I'm going to kill you", replay: true }));
   const btn = page.el("comment-list").querySelector(".cmt-redo");
   assert.deepEqual([btn.textContent, btn.disabled], ["Retranslate", false]);
-  if (page.el("guard-drawer").cls.includes("hidden")) page.el("guard-state").click();
+  if (page.el("guard-drawer").cls.includes("hidden")) openReview(page);
   assert.deepEqual([row().querySelector(".gev-redo").textContent, row().querySelector(".gev-redo").disabled],
                    ["Retranslate", false]);
   assert.equal(row().querySelector(".gev-zh").textContent, "I'm going to kill you");
@@ -1464,7 +1709,7 @@ test("英文页：服务端只留最近 200 条弹幕的原文——更早的弹
   page.push({ type: "comment_update", id: "c1", state: "ok", translated: "I'm going to kill you" });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   const row = () => page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
   assert.ok(row().querySelector(".gev-redo"));
   for (let i = 0; i < 200; i++) page.push({ type: "comment", id: "y" + i, ts: T + 10, user: "u", text: "hola", state: "same" });
@@ -1483,13 +1728,13 @@ test("英文页：抽屉里正显示着的那一行，重译的说明只出现�
   for (let i = 0; i < 105; i++) page.push({ type: "comment", id: "z" + i, ts: T + 10, user: "u", text: "hola", state: "same" });
   page.advance(1500);
   page.push({ type: "guard_event", ev: guardEvent({ id: "g1", ts: T + 5 }) });
-  page.el("guard-state").click();
+  openReview(page);
   const footer = () => page.el("app-version").textContent;
   const before = footer();
-  const sorry = "Couldn’t retranslate this comment: Claude Sonnet 5.5 returned HTTP 500. The comment still shows the original text.";
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry });
+  const sorry = "Couldn’t retranslate", why = "Claude Sonnet 5.5 returned code 500.";   // 第一行画出来，第二行放悬停
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: sorry + "\n" + why });
   const row = page.el("guard-events").querySelectorAll(".guard-ev-row").find((r) => r.getAttribute("data-ev") === "g1");
-  assert.equal(row.querySelector(".gev-redo-note").textContent, sorry);
+  assert.equal(row.querySelector(".gev-redo-note").textContent, sorry + ": " + why);   // 后半是只给读屏的原因
   assert.equal(footer(), before, "抽屉里已经有了，页脚不再重复");
   assert.deepEqual(leftoverChinese(page), []);
 });

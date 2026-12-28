@@ -290,11 +290,6 @@ def test_main_uses_the_fallback_logs_dir_when_none_is_given(no_live, monkeypatch
     assert "2 场" in capsys.readouterr().out
 
 
-def test_readme_collision_command_names_the_logs_directory():                        # #20
-    text = (HERE.parent / "comment_guard" / "README.md").read_text(encoding="utf-8")
-    assert "tools/guard_collision.py --logs ~/tiktok-live-translator/logs" in text
-
-
 def test_the_tool_imports_no_network_or_model_code():
     text = Path(G.__file__).read_text(encoding="utf-8")
     for word in ("ollama", "import requests", "urllib", "aiohttp", "socket", "mlx"):

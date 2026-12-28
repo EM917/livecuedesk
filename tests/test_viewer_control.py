@@ -92,7 +92,9 @@ class FakeHub:
                 "note": viewer_mod.share_note(
                     self.running, port=self.port, url=url, ip=info.get("ip"),
                     ips=ips, viewers=self.count, qr_ok=qr_rows is not None,
-                    ip_changed=ip_changed, ports=self._ports)}
+                    ip_changed=ip_changed, ports=self._ports),
+                "note_detail": viewer_mod.share_note_detail(
+                    self.running, port=self.port, url=url, qr_ok=qr_rows is not None)}
 
 
 class FakeAudit:
@@ -192,7 +194,8 @@ def test_opening_publishes_a_complete_state(setup):
     assert state["qr_rows"] == ["0011", "1100"]
     assert setup.server.config["viewer"]["on"] is True
     assert setup.server.viewer is setup.made[-1]
-    assert "扫下面的二维码" in state["note"]
+    assert "扫码" in state["note"] and state["url"] in state["note"]
+    assert state["note_detail"] is None                      # 没出状况：没有详情
 
 
 def test_a_busy_port_stays_off_and_reports_what_the_system_said(setup):
@@ -205,8 +208,9 @@ def test_a_busy_port_stays_off_and_reports_what_the_system_said(setup):
     state = last_viewer(setup)
     assert state["on"] is False
     assert state["url"] is None
-    assert "8766" in state["note"] and "8770" in state["note"]
-    assert "Address already in use" in state["note"]
+    assert state["note"] == "无法开启"
+    assert "8766" in state["note_detail"] and "8770" in state["note_detail"]
+    assert "Address already in use" in state["note_detail"]
     assert setup.server.viewer is None
     assert saved(setup)["viewer_share_enabled"] is False
     assert ("viewer_share", "off", 8766, 0, "port_busy") in audit.records
@@ -219,11 +223,12 @@ def test_no_lan_address_still_opens_but_says_there_is_no_qr(setup):
     assert state["on"] is True
     assert state["url"] is None
     assert state["qr_rows"] is None
-    assert "没读到本机的局域网地址" in state["note"]
+    assert state["note"] == "无法读取网络地址"
+    assert "未读取到这台电脑的局域网地址" in state["note_detail"]
     # 专家审查 V5：以前叫中控在手机上手工输入一个页面上没显示的口令（#k=<没显示的钥匙>），照着做做不成。
     # 现在只说程序会自己重读地址、连上 Wi-Fi 就出二维码，或者停了再开（tests/test_ui_wording.py 钉着全文）
-    assert "#k=" not in state["note"]
-    assert "连上手机所在的 Wi-Fi" in state["note"]
+    assert "#k=" not in state["note"] and "#k=" not in state["note_detail"]
+    assert "将电脑连接到手机所用的 Wi-Fi" in state["note_detail"]
 
 
 def test_several_addresses_are_all_offered(setup):
@@ -233,7 +238,7 @@ def test_several_addresses_are_all_offered(setup):
     state = last_viewer(setup)
     assert state["ips"] == ["10.0.0.7", "192.168.1.23"]
     assert state["ambiguous"] is True
-    assert "本机有多个网络地址" in state["note"]
+    assert "这台电脑有多个网络地址" in state["note"]
     assert "192.168.1.23" in state["note"]
 
 
@@ -256,7 +261,8 @@ def test_a_broken_qr_encoder_does_not_take_the_share_down(setup):
     assert state["on"] is True
     assert state["url"] is not None
     assert state["qr_rows"] is None
-    assert "二维码没能生成" in state["note"]
+    assert state["note"] == "无法生成"
+    assert "在手机浏览器中输入面板中的链接。" in state["note_detail"]
 
 
 def test_a_qr_module_that_is_not_what_we_expect_does_not_take_the_share_down(setup):
@@ -268,7 +274,8 @@ def test_a_qr_module_that_is_not_what_we_expect_does_not_take_the_share_down(set
     assert state["on"] is True
     assert state["url"] is not None
     assert state["qr_rows"] is None
-    assert "二维码没能生成" in state["note"]
+    assert state["note"] == "无法生成"
+    assert "在手机浏览器中输入面板中的链接。" in state["note_detail"]
 
 
 def test_the_real_qr_module_produces_rows_for_a_viewer_link(setup):
@@ -302,12 +309,15 @@ def test_every_published_note_passes_the_rule_eight_gate(setup):
         prepare()
         asyncio.run(setup.pipeline._set_viewer_share(True))
         notes.append(last_viewer(setup)["note"])
+        notes.append(last_viewer(setup)["note_detail"] or "")
         asyncio.run(setup.pipeline._set_viewer_share(False))
         notes.append(last_viewer(setup)["note"])
+    assert sum(1 for note in notes if "\n" in note) >= 4      # 防空转：两种详情真的取到了
     notes.append(viewer_mod.NOTE_ROTATE_CONFIRM.format(n=3))
     notes.append(viewer_mod.share_note(True, port=8766, url="http://x/#k=y",
                                        ip="1.2.3.4", ips=["1.2.3.4"], viewers=1,
                                        qr_ok=False))
+    notes.append(viewer_mod.share_note_detail(True, port=8766, url="http://x/#k=y", qr_ok=False))
     notes.append(viewer_mod.share_note(True, port=8766, url="http://x/#k=y",
                                        ip="1.2.3.4", ips=["1.2.3.4"], viewers=1,
                                        ip_changed=("1.1.1.1", "1.2.3.4")))
@@ -321,10 +331,10 @@ def test_the_operator_texts_say_what_can_be_done(setup):
     """A8：能做的事要写出来——系统会弹什么框、Wi-Fi 要连哪一个、微信里怎么办。"""
     asyncio.run(setup.pipeline._set_viewer_share(True))
     note = last_viewer(setup)["note"]
-    assert "请选允许" in note
+    assert "选择「允许」" in note
     assert "同一个 Wi-Fi" in note
     assert "用浏览器打开" in note
-    assert "当密码看待" in note              # 链接就是钥匙，必须说
+    assert "当作密码保管" in note            # 链接就是钥匙，必须说
 
 
 # ---- 空闲期审计 ----
@@ -376,7 +386,7 @@ def test_an_audit_that_refuses_to_write_does_not_break_the_share(setup):
 
 # ---- 手机连上/断开时刷新桌面卡片上的人数 ----
 # 以前只在开/关/换链接时才收到 viewer 消息：手机连上或断开只写审计，桌面
-# 「当前 N 人在看」会停在旧数字，直到中控自己做了下一个动作才碰巧更新。
+# 「观看人数」会停在旧数字，直到中控自己做了下一个动作才碰巧更新。
 def test_a_connect_while_sharing_updates_the_viewer_count(setup):
     async def scenario():
         await setup.pipeline._set_viewer_share(True)
@@ -455,14 +465,14 @@ def test_restore_never_raises(setup, monkeypatch):
     assert setup.server.viewer is None
 
 
-def test_shutdown_stops_the_listener_without_flipping_the_setting(setup):
-    """退出时把 0.0.0.0 上的端口收掉，但不动开关——下次启动还要照中控的意思恢复。"""
+def test_shutdown_stops_the_listener_and_the_next_start_is_off(setup):
+    """退出时把 0.0.0.0 上的端口收掉；开关记成关，下次启动不恢复。"""
     asyncio.run(setup.pipeline._set_viewer_share(True))
     assert saved(setup)["viewer_share_enabled"] is True
     asyncio.run(setup.pipeline.stop_viewer_share("shutdown"))
     assert setup.server.viewer is None
     assert setup.made[-1].stopped == ["shutdown"]
-    assert saved(setup)["viewer_share_enabled"] is True
+    assert saved(setup)["viewer_share_enabled"] is False
 
 
 def test_shutdown_never_raises_even_when_stopping_hangs(setup, monkeypatch):
@@ -534,7 +544,8 @@ def test_a_changed_address_gets_republished_with_a_warning(setup, monkeypatch):
     asyncio.run(scenario())
     state = last_viewer(setup)
     assert state["ip"] == "192.168.5.9"
-    assert "本机地址已从 192.168.1.23 变为 192.168.5.9" in state["note"]
+    assert state["url"].startswith("http://192.168.5.9:")
+    assert "链接已变更" in state["note"]
     assert "重新扫码" in state["note"]
 
 

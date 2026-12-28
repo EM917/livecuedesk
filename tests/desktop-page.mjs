@@ -69,6 +69,7 @@ export class FakeEl {
   removeEventListener() {}
   fire(type) { (this.listeners[type] || []).slice().forEach((cb) => cb({ target: this, key: "", preventDefault() {} })); }
   click() { if (!this.disabled) this.fire("click"); }
+  select() {}                                   // textarea.select()：复制链接的后备办法（app.js fallbackCopyText）
   // 焦点：属于哪一页（ownerDocument，loadDesktop 给它的元素都挂上）就记进那一页的 document.activeElement
   focus() { if (this.ownerDocument) this.ownerDocument.activeElement = this; }
   getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; }
@@ -91,6 +92,8 @@ function matches(el, sel) {
 }
 
 const START_TAG = /<([a-z]+)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+// 标签名带数字（h2、h3、h4）的也建出来：digitTags 打开时用（默认不开，已有的测试看到的页面一个元素都不多）
+const START_TAG_DIGITS = /<([a-z][a-z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
 const ATTR = /([\w-]+)=(?:"([^"]*)"|'([^']*)')/g;
 
 // 脚本只编译一次（app.js 三千多行；每个页面都重新编译会让并行跑的 node 子进程不稳，见 app.en.test.mjs）
@@ -115,14 +118,21 @@ export const ROOM = "https://www.tiktok.com/@luna_demo/live";
  *   disconnect()/connect()  切断 / 恢复发送
  *   dispatch(type, event)   触发 document 上登记的监听（Esc、点外面关这类）
  *   active()            document.activeElement（el.focus() 改它，起始是 body）
+ *   dispatchWindow(type, event)  触发 window 上登记的监听（resize 这类）
+ *   resized(el)         resizeObserver 为真时：假装 el 的大小变了，调盯着它的 ResizeObserver 回调
+ * resizeObserver：给页面一个 ResizeObserver 的替身（默认没有，同老 WebKit / 以前的假页面）
+ * digitTags：标签名带数字的（h2、h3、h4）带 id 的也建（默认不建，同以前）
+ * confirmAnswer：页面里 window.confirm 的答复（默认 false = 点「取消」；page.confirms 记着问过什么）
+ * narrow：给页面一个 matchMedia 的替身，「窗口窄于 860」答 narrow 的值（默认没有 matchMedia，页面当宽窗口）
  */
-export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brokenStorage = false } = {}) {
+export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brokenStorage = false, resizeObserver = false,
+                              narrow = undefined, confirmAnswer = false, digitTags = false } = {}) {
   const html = web("index.html");
   const scripts = [...html.matchAll(/<script src="\/static\/([\w.-]+)\?v=\d+"><\/script>/g)].map((m) => m[1]);
   assert.equal(scripts[0], "i18n.js");
   assert.equal(scripts[scripts.length - 1], "app.js");
   const byId = new Map();
-  for (const m of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(START_TAG)) {
+  for (const m of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(digitTags ? START_TAG_DIGITS : START_TAG)) {
     if (!/\sid="/.test(m[2])) continue;
     const el = new FakeEl(m[1]);
     for (const a of m[2].matchAll(ATTR)) {
@@ -141,7 +151,7 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
   };
   const own = (el) => Object.assign(el, { ownerDocument: document });
   const document = {
-    documentElement: root, body: new FakeEl("body"), title: "TikTok Live Translator", hidden: false,
+    documentElement: root, body: new FakeEl("body"), title: "LiveCueDesk", hidden: false,
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => own(new FakeEl(tag)),
     createElementNS: (_, tag) => own(new FakeEl(tag)),
@@ -164,8 +174,11 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
   const broken = () => { throw new Error("SecurityError: localStorage 不可用"); };
   const storage = () => (brokenStorage ? { getItem: broken, setItem: broken }
     : { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) });
+  const confirms = [];                          // window.confirm 问过的话（confirmAnswer 决定答是还是否，默认否）
   const timers = [];
   const intervals = [];
+  const winListeners = {};                      // window.addEventListener 记下来，dispatchWindow() 手动触发
+  const observers = [];                         // ResizeObserver 替身：{ cb, els }
   let now = startMs;
   const sandbox = {
     document, console, WebSocket: FakeWebSocket,
@@ -177,10 +190,18 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     clearInterval() {}, requestAnimationFrame: () => 0,
     getComputedStyle: () => ({ getPropertyValue: () => "34px" }),
     getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
-    addEventListener() {}, removeEventListener() {}, confirm: () => false,
+    addEventListener: (type, cb) => { (winListeners[type] = winListeners[type] || []).push(cb); },
+    removeEventListener() {}, confirm: (text) => { confirms.push(String(text)); return confirmAnswer; },
     __now: () => now,
   };
   sandbox.window = sandbox;
+  if (narrow !== undefined) {
+    sandbox.matchMedia = (q) => ({ media: q, matches: /max-width:\s*859/.test(q) ? !!narrow : false,
+                                   addEventListener() {}, removeEventListener() {} });
+  }
+  if (resizeObserver) {
+    sandbox.ResizeObserver = function (cb) { const o = { cb, els: [] }; observers.push(o); this.observe = (el) => o.els.push(el); };
+  }
   vm.createContext(sandbox);
   vm.runInContext("Date.now = function () { return __now(); };", sandbox);
   for (const name of scripts) compiled(name).runInContext(sandbox);
@@ -192,10 +213,12 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     el: (id) => byId.get(id),
     all: () => [...byId.values()],
     push: (msg) => ws().onmessage({ data: JSON.stringify(msg) }),
-    sent, cssVars, store, root, body: document.body,
+    sent, confirms, cssVars, store, root, body: document.body, sandbox,
     // document 上的监听（捕获阶段的 pointerdown、Esc 的 keydown……）：照登记顺序逐个调，event 原样传进去
     dispatch: (type, event) => { (docListeners[type] || []).slice().forEach((cb) => cb(event)); },
     active: () => document.activeElement,
+    dispatchWindow: (type, event) => { (winListeners[type] || []).slice().forEach((cb) => cb(event || {})); },
+    resized: (el) => { observers.filter((o) => o.els.includes(el)).forEach((o) => o.cb([])); },
     advance: (ms) => { now += ms; },
     now: () => now,
     tick: (ms) => { intervals.filter((t) => t.ms === ms).forEach((t) => t.fn()); },
@@ -203,6 +226,20 @@ export function loadDesktop({ lang = "en", stored = {}, startMs = T * 1000, brok
     // 断开：页面看到的 readyState 不是 OPEN，send() 返回 false，什么也发不出去
     disconnect: () => { ws().readyState = 3; },
     connect: () => { ws().readyState = 1; },
+    // 连接断了：页面收到 onclose（它会排一个重连的定时器）
+    closeSocket: () => { ws().readyState = 3; ws().onclose(); },
+    // 重连的定时器到点：页面新建一条连接。ok（默认）= 连上了（接着要 push 一条 hello，同真服务端）；
+    // ok 为 false = 这一次又没连上（只有 onclose，没有 onopen）
+    reopen: (ok = true) => {
+      const pending = timers.filter((t) => t.fn && t.fn.name === "connect");
+      assert.ok(pending.length, "页面没有排重连");
+      const t = pending[pending.length - 1];
+      const fn = t.fn;
+      t.fn = null;
+      fn();
+      if (ok) ws().onopen();
+      else { ws().readyState = 3; ws().onclose(); }
+    },
   };
 }
 
@@ -220,3 +257,15 @@ export function caption(id, original, extra = {}) {
   return Object.assign({ type: "caption", id, ts: T, original, translated: null, translate_state: "pending",
                          src_lang: "es", target_lang: "zh-CN", asr_ms: 1100, e2e_ms: 2300 }, extra);
 }
+
+/* 断线时改界面语言的那条状态横幅：[主行, 按钮的字, 详情]，三处入口（首页两段切换、字幕语言浮层、「界面语言」下拉）同一句 */
+export function langNotSavedBanner(page) {
+  const banner = page.el("status-banner");
+  if (banner.cls.includes("hidden")) return null;
+  const more = banner.querySelector(".banner-more"), all = banner.querySelector(".banner-line").textContent;
+  return [all.slice(0, all.length - more.textContent.length), more.textContent, banner.querySelector(".banner-rest").textContent];
+}
+export const LANG_NOT_SAVED = {
+  zh: ["程序未连接，更改未保存", "详情", "正在重新连接，稍后可重试。"],
+  en: ["App not connected. Change not saved.", "Details", "Reconnecting. Try again in a moment."],
+};

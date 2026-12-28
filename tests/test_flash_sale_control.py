@@ -13,6 +13,7 @@ import asyncio
 import errno
 import json
 import os
+import re
 import socket
 import stat
 import sys
@@ -24,9 +25,10 @@ from aiohttp.test_utils import TestServer
 
 from app import flash_sale as fs
 
-# tests/conftest.py 的 autouse 夹具在每条用例开始前才换；收集时（模块导入时）这里拿到的是真的那两个
+# tests/conftest.py 的 autouse 夹具在每条用例开始前才换；收集时（模块导入时）这里拿到的是真的那几个
 REAL_CONTROL_BASE = fs.CONTROL_BASE
 REAL_CONTROL_TOKEN_PATH = fs.control_token_path
+REAL_FIND_NODE = fs.find_node          # 只拿来比是不是同一个函数，绝不调用（真的那个会跑登录 shell、跑 node）
 
 FAKE_TOKEN = "7e57" * 16
 OTHER_TOKEN = "c0de" * 16
@@ -35,8 +37,10 @@ LEAKS = ("7e577e57", "c0dec0de")      # 假密钥的一截：哪儿都不许出�
 
 # ---- 照契约检查的假闪购助手 ----------------------------------------------------------------------
 
-def contract_problems(request, body, port, token):
-    """契约「控制(0.8.0 起)」的五条防冒充条件，逐条查，返回没满足的那几条的编号（空表 = 全满足）。"""
+def contract_problems(request, body, port, token, modern=False):
+    """契约「控制(0.8.0 起)」的五条防冒充条件，逐条查，返回没满足的那几条的编号（空表 = 全满足）。
+    modern=True 是闪购助手 0.10.0 起的请求体规则：超过 1024 字符回 403（编号 5）；不是 JSON 对象回 400（编号 6）；
+    source、request_id 有的话得合 [A-Za-z0-9._:-]{1,64}，不合回 400（编号 6）；别的键不管。"""
     headers = request.headers
     bad = []
     if headers.get("Host") not in ("127.0.0.1:%d" % port, "localhost:%d" % port):
@@ -52,21 +56,40 @@ def contract_problems(request, body, port, token):
         doc = json.loads(body) if len(body) <= 1024 else None
     except ValueError:
         doc = None
+    if modern:
+        if len(body) > 1024:
+            bad.append(5)
+        elif not isinstance(doc, dict):
+            bad.append(6)
+        else:
+            for key in ("source", "request_id"):
+                if key in doc and not (isinstance(doc[key], str)
+                                       and re.fullmatch(r"[A-Za-z0-9._:-]{1,64}", doc[key])):
+                    bad.append(6)
+                    break
+        return bad
     if doc not in ({}, {"source": "tlt"}):
         bad.append(5)
     return bad
 
 
-def fake_helper(seen, token=FAKE_TOKEN, reply=None, actions=fs.CONTROL_ACTIONS):
+def fake_helper(seen, token=FAKE_TOKEN, reply=None, actions=fs.CONTROL_ACTIONS, modern=False):
     """POST /start、/stop、/resume：先照契约查，不满足回 403（什么都不做）；满足了交给 reply，缺省回
-    200 {"ok":true,"accepted":<动作>}。每个请求记进 seen（方法、路径、请求头、请求体、没满足的条件）。"""
+    200 {"ok":true,"accepted":<动作>}。每个请求记进 seen（方法、路径、请求头、请求体、没满足的条件、请求体里的
+    request_id）。modern=True 照闪购助手 0.10.0 起的请求体规则查（见 contract_problems）：不合的回 400（编号 6）或 403（编号 5）。"""
     async def handle(request):
         port = request.transport.get_extra_info("sockname")[1]
         body = await request.read()
-        problems = contract_problems(request, body, port, token)
+        problems = contract_problems(request, body, port, token, modern)
+        try:
+            rid = json.loads(body).get("request_id")
+        except (ValueError, AttributeError):
+            rid = None
         seen.append({"method": request.method, "path": request.path, "headers": dict(request.headers),
-                     "body": body, "problems": problems})
+                     "body": body, "problems": problems, "request_id": rid})
         if problems:
+            if modern and problems == [6]:
+                return web.json_response({"ok": False, "error": "bad_request"}, status=400)
             return web.json_response({"ok": False, "error": "forbidden"}, status=403)
         if reply is not None:
             return await reply(request)
@@ -682,17 +705,78 @@ def test_tests_never_reach_the_real_control_port_or_the_real_token(tmp_path, mon
 @pytest.fixture(scope="module")
 def seen_from_a_module_fixture():
     """模块级夹具比函数级的 autouse 夹具先搭好：这里看到的只可能是 conftest 会话级那一层换过的值。只取值、拼路径，
-    不读、不连。"""
+    不读、不连。找 Node 的函数只记下是哪一个，不调用：万一没换掉，调用就是真的跑登录 shell、跑 node。"""
     return {"base": fs.CONTROL_BASE, "status": fs.STATUS_URL, "token": fs.control_token_path(),
-            "apps": tuple(fs.app_candidates())}
+            "apps": tuple(fs.app_candidates()),
+            "launcher": fs.launcher_dir(), "node": fs.find_node, "record": fs.launch_record_path()}
 
 
 def test_fixtures_wider_than_one_test_never_see_the_real_port_or_the_real_token(seen_from_a_module_fixture):
     """conftest 的会话级那一层：模块级、会话级的夹具里（例如在那里造一个 Pipeline，构造时就取控制地址），
-    控制地址、状态地址、密钥位置、程序位置也都是换过的。只有函数级那一层的话，这条是红的。"""
+    控制地址、状态地址、密钥位置、程序位置也都是换过的；0.21.0 起 flash/ 的位置、找 Node 的函数、进程号文件的位置
+    同样。只有函数级那一层的话，这条是红的。"""
     seen = seen_from_a_module_fixture
     assert ":9334" not in seen["base"] and ":9334" not in seen["status"]
     path = seen["token"]
     assert isinstance(path, Path) and not path.exists()
     assert path != REAL_CONTROL_TOKEN_PATH() and "FlashSaleHelper" not in str(path)
     assert seen["apps"] and not any(Path(app).exists() for app in seen["apps"])
+    assert not seen["launcher"].exists()
+    assert seen["node"] is not REAL_FIND_NODE
+    assert not seen["record"].exists()
+
+
+# ---- 请求体里的 request_id（闪购助手 0.10.0 起） ----------------------------------------------------
+
+@pytest.mark.parametrize("version, expected", [
+    ("0.10.0", True), ("0.10.1", True), ("0.11.3", True), ("1.0", True), ("0.9.2.1", False), ("0.9.9", False),
+    ("0.7.2", False), ("0.10", True), ("", False), (None, False), (10, False), ("0.10.0-beta", False),
+    ("0.10.0\n", False), ("v0.10.0", False), ("٠.١٠.٠", False),
+])
+def test_only_versions_from_0_10_0_get_a_request_id(version, expected):
+    assert fs.supports_request_id(version) is expected
+
+
+@pytest.mark.parametrize("request_id", [None, "", "a b", "x" * 65, "ok\n", 7, b"abc", "a/b", "é", "a;b"])
+def test_without_a_valid_request_id_the_body_is_the_old_body_byte_for_byte(request_id):
+    assert fs.control_body(request_id) is fs.CONTROL_BODY
+    seen = []
+    assert post_to(fake_helper(seen), "stop", request_id=request_id) is None
+    (req,) = seen
+    assert req["body"] == b'{"source":"tlt"}' and req["problems"] == []
+
+
+@pytest.mark.parametrize("request_id", ["tlt-20270115-080000-0a1b", "a", "A.b_c:d-e", "x" * 64])
+def test_a_valid_request_id_goes_into_the_body_and_a_modern_helper_sees_it(request_id):
+    seen = []
+    assert post_to(fake_helper(seen, modern=True), "stop", request_id=request_id) is None
+    (req,) = seen
+    assert req["body"] == ('{"source":"tlt","request_id":"%s"}' % request_id).encode()
+    assert json.loads(req["body"]) == {"source": "tlt", "request_id": request_id}
+    assert req["request_id"] == request_id and req["problems"] == []
+
+
+def test_an_old_helper_refuses_the_new_body_and_the_new_helper_still_takes_the_old_one():
+    seen = []
+    assert post_to(fake_helper(seen), "stop", request_id="tlt-1") == "http_403"
+    assert seen[0]["problems"] == [5]
+    seen = []
+    assert post_to(fake_helper(seen, modern=True), "stop") is None
+
+
+def test_the_modern_fake_enforces_the_new_body_rules():
+    cases = [(b'{"source":"tlt","request_id":"bad id"}', "http_400"), (b'[1]', "http_400"), (b'"x"', "http_400"),
+             (b'{"source":"a b"}', "http_400"), (b'{"source":"tlt","other":1}', None), (b"{}", None),
+             (b'{"source":"tlt","pad":"' + b"x" * 1100 + b'"}', "http_403")]
+    for body, want in cases:
+        seen = []
+
+        async def go(base, body=body, seen=seen):
+            token = FAKE_TOKEN
+            async with ClientSession() as session:
+                async with session.post(base + "/stop", data=body, headers={
+                        "Authorization": "Bearer " + token, "Content-Type": "application/json"}) as resp:
+                    return resp.status
+
+        status = asyncio.run(serving(fake_helper(seen, modern=True), go))
+        assert status == {None: 200, "http_400": 400, "http_403": 403}[want], body

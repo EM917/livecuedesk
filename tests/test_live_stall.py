@@ -1,4 +1,4 @@
-"""拉流卡住要能被发现（2026-10-19，改进清单第 1 条；设计 asr-bench/live-stability/design.md §2.1–2.2）。
+"""拉流卡住要能被发现（2026-10-19，改进清单第 1 条；设计记录不在本仓库）。
 
   * 阶段计时：每一段等待有预算，超了写一条 stage_overrun（每进一次阶段最多一条）；收尾超时自愈一次——
     只关 transport、只取消这一轮的 reader，不取消整场；
@@ -141,11 +141,11 @@ def test_no_audio_appears_after_two_minutes_with_the_exact_words_and_one_audit_r
     assert "session:no_audio" not in (server.config.get("incidents") or {})
     run(_tick(p, clock, 1000.0 + 125, T0 + 125))
     text = server.config["incidents"]["session:no_audio"]["text"]
-    assert str(text) == ("已 2 分钟没收到直播音频，这段时间没有经过检测。程序还在自动重试，"
-                         "可以在 TikTok 上看一眼直播是否还在进行。")
-    assert i18n.render(text, EN) == ("No stream audio for 2 min. Nothing in that time was checked. "
-                                     "The app keeps retrying. You can check on TikTok whether the "
-                                     "stream is still live.")
+    assert str(text) == ("直播声音：中断 2 分钟 · 未检测违禁词\n这段时间没有收到直播声音，正在自动重试。\n"
+                         "可在 TikTok 查看直播是否仍在进行。")
+    assert i18n.render(text, EN) == ("Stream audio: Nothing received for 2 min · Not checked for banned terms\n"
+                                     "No stream audio arrived in that time. The app keeps retrying.\n"
+                                     "Check on TikTok whether the stream is still live.")
     run(_tick(p, clock, 1000.0 + 190, T0 + 190))
     assert "3 分钟" in str(server.config["incidents"]["session:no_audio"]["text"])
     rows = of_type(rows_of(p.audit.path), "no_audio")
@@ -159,7 +159,7 @@ def test_no_audio_shows_wall_clock_minutes_after_the_lid_was_closed(monkeypatch,
     p, server, sess = _session(monkeypatch, tmp_path, clock)
     _armed(sess)
     run(_tick(p, clock, 1000.0 + 125, T0 + 1800))
-    assert str(server.config["incidents"]["session:no_audio"]["text"]).startswith("已 30 分钟没收到")
+    assert str(server.config["incidents"]["session:no_audio"]["text"]).startswith("直播声音：中断 30 分钟 · 未检测违禁词\n")
 
 
 def test_no_audio_stays_away_while_the_network_notice_says_it_already(monkeypatch, tmp_path):
@@ -214,13 +214,15 @@ def test_no_audio_does_not_say_nothing_was_checked_when_late_tail_audio_was(monk
         watch.note_tail(0.1, 1030.0 + k * 0.01)
     run(_tick(p, clock, 1000.0 + 125, T0 + 125))
     text = server.config["incidents"]["session:no_audio"]["text"]
-    assert str(text) == ("已 2 分钟没有实时收到直播音频，期间只有晚到的 6 秒经过了检测。程序还在自动重试，"
-                         "可以在 TikTok 上看一眼直播是否还在进行。")
-    assert i18n.render(text, EN) == ("No stream audio in real time for 2 min. Only 6 sec arrived in "
-                                     "that time, late, and it was checked. The app keeps retrying. You "
-                                     "can check on TikTok whether the stream is still live.")
-    assert "没有经过检测" not in str(text)
-    assert "Nothing in that time was checked" not in i18n.render(text, EN)
+    assert str(text) == ("直播声音：中断 2 分钟 · 部分未检测违禁词\n"
+                         "晚到的 6 秒已检测，其余未检测，正在自动重试。\n"
+                         "可在 TikTok 查看直播是否仍在进行。")
+    assert i18n.render(text, EN) == ("Stream audio: Interrupted for 2 min · Some not checked for banned terms\n"
+                                     "6 sec arrived late and was checked. The rest wasn’t. The app "
+                                     "keeps retrying.\n"
+                                     "Check on TikTok whether the stream is still live.")
+    assert "· 未检测违禁词" not in str(text)
+    assert "Not checked for banned terms" not in i18n.render(text, EN)
     watch.note_audio(0.1, 1130.0, T0 + 130)
     assert watch.tail_since_audio == 0.0
 

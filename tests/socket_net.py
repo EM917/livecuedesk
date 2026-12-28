@@ -31,6 +31,17 @@ A1 只记录、不拦，列出了全部连接（PR 说明里有那份清单）�
 不会真的发出去；同时记下来，用例结束时判这个用例失败（tests/conftest.py 的 _no_connection_leaves_the_test），
 不在任何用例里的（收集、导入阶段）让整次运行失败（pytest_sessionfinish）。终端摘要列出全部记下的。
 专测这张网本身的用例用 conftest 的 socket_net_hits 夹具换一张自己的记录表。
+
+进程线（0.21.0）：subprocess.Popen 这个审计事件也看（asyncio.create_subprocess_exec 底下也走它）。
+命令行里出现 launcher.mjs 的，一律抛 PermissionError 并记下；只放行用 allowing_launcher(path) 登记过的那个
+文件（测试自己放在 tmp_path 里的假后台）。别的命令不管。Windows 上这个审计事件给的是整条命令行字符串，
+只做包含判断，allowing_launcher 放行不了。
+
+0.21.3 起同一个钩子还拦两样：起 osascript（会弹系统对话框），和带 -a 的 open（会把闪购助手、Ollama、终端这类程序
+打开到前台）。认的是可执行文件和 argv[0] 的文件名（带不带路径都认，-a 单独写或和别的短选项合写成 -na 都认）；只放行
+用 allowing_desktop(path) 登记过的那个文件（测试放在 tmp_path 里的假程序）。看不到的：子进程（bash 跑的启动脚本、另起的
+python）里再起的，以及经 shell 起的（sh -c "osascript …"）。不带 -a 的 open（打开文件夹、网址、在 Finder 里显示）不管。
+Windows 上命令行是整条字符串，这一条不管（那边没有这两个程序）。
 """
 import contextlib
 import errno
@@ -61,6 +72,8 @@ LABELS = {
     "local": "本机上不是本进程起的端口",
     "outside": "本机以外",
     "lookup": "查域名、反查地址（会发 DNS 请求）",
+    "launcher": "闪购的后台（launcher.mjs）：测试里不许起",
+    "desktop": "会弹系统对话框、或把别的程序叫到前台（osascript、带 -a 的 open）：测试里不许起",
 }
 # 拦下时抛出的异常里都带着这一句：认得出是这张网拦的，不是对面真的拒绝了
 MARK = "测试总网拦下了"
@@ -72,9 +85,15 @@ _STATE = {"hits": [], "allowed": Counter()}
 _BOUND = weakref.WeakValueDictionary()
 # allowing() 登记的本机端口 → 登记了几层
 _REGISTERED = Counter()
+LAUNCHER_NAME = "launcher.mjs"
+_LAUNCHERS = Counter()      # allowing_launcher() 登记的文件（realpath）→ 登记了几层
+# 会弹系统对话框、或把别的程序叫到前台的两样：osascript（不管带什么参数），和带 -a 的 open。测试里一律不许起，
+# 只放行 allowing_desktop(path) 登记过的那个文件（测试自己放在 tmp_path 里的假程序）
+DESKTOP_NAMES = ("osascript", "open")
+_DESKTOP = Counter()        # allowing_desktop() 登记的文件（realpath）→ 登记了几层
 _EVENTS = frozenset(("socket.connect", "socket.bind", "socket.sendto", "socket.sendmsg",
                      "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr",
-                     "socket.getnameinfo"))
+                     "socket.getnameinfo", "subprocess.Popen"))
 _HOSTNAME = socket.gethostname()
 _INSTALLED = []
 
@@ -140,6 +159,32 @@ def allowing(port):
             del _REGISTERED[port]
 
 
+@contextlib.contextmanager
+def allowing_launcher(path):
+    """with 块里放行起这一个 launcher.mjs（测试放在 tmp_path 里的假后台）。出了 with 就撤掉。"""
+    key = os.path.realpath(os.fsdecode(path))
+    _LAUNCHERS[key] += 1
+    try:
+        yield
+    finally:
+        _LAUNCHERS[key] -= 1
+        if _LAUNCHERS[key] <= 0:
+            del _LAUNCHERS[key]
+
+
+@contextlib.contextmanager
+def allowing_desktop(path):
+    """with 块里放行起这一个假的 osascript / open（测试放在 tmp_path 里的文件）。出了 with 就撤掉。"""
+    key = os.path.realpath(os.fsdecode(path))
+    _DESKTOP[key] += 1
+    try:
+        yield
+    finally:
+        _DESKTOP[key] -= 1
+        if _DESKTOP[key] <= 0:
+            del _DESKTOP[key]
+
+
 def judge(host, port):
     """连 (host, port) 算哪一种：sentinel、own、registered、live、local、outside（见 LABELS）。"""
     if not is_loopback(host):
@@ -171,8 +216,65 @@ def _inet(address):
     return None
 
 
+def _spawn_words(args):
+    """subprocess.Popen 审计事件的参数是 (executable, args, cwd, env)：把可执行文件和 argv 摊成一串字符串。"""
+    words = []
+    for item in args[:2]:
+        if isinstance(item, (str, bytes, os.PathLike)):
+            words.append(os.fsdecode(item))
+        elif isinstance(item, (list, tuple)):
+            words.extend(os.fsdecode(w) for w in item if isinstance(w, (str, bytes, os.PathLike)))
+    return words
+
+
+def _spawn_argv(args):
+    """subprocess.Popen 审计事件的 (可执行文件, argv 列表)。argv 不是列表（Windows 上是整条命令行字符串）时第二个是 None。"""
+    exe = args[0] if len(args) > 0 else None
+    argv = args[1] if len(args) > 1 else None
+    exe = os.fsdecode(exe) if isinstance(exe, (str, bytes, os.PathLike)) else None
+    if not isinstance(argv, (list, tuple)):
+        return exe, None
+    return exe, [os.fsdecode(w) for w in argv if isinstance(w, (str, bytes, os.PathLike))]
+
+
+def _opens_an_app(words):
+    """open 的参数里有没有 -a：单独一个，或和别的短选项合写（-na）。--args 这类长选项不算。"""
+    return any(w.startswith("-") and not w.startswith("--") and "a" in w[1:] for w in words)
+
+
+def _desktop_spawn(args):
+    """起 osascript、或带 -a 的 open，又没用 allowing_desktop 登记：("spawn", 名字, "desktop")；别的 None。
+    可执行文件和 argv[0] 两个都看（平常是同一个）。"""
+    exe, argv = _spawn_argv(args)
+    if not argv:
+        return None
+    for prog in (exe, argv[0]):
+        if not prog:
+            continue
+        name = os.path.basename(prog)
+        if name not in DESKTOP_NAMES:
+            continue
+        if name == "open" and not _opens_an_app(argv[1:]):
+            continue
+        if _DESKTOP.get(os.path.realpath(prog)):
+            continue
+        return "spawn", "open -a" if name == "open" else name, "desktop"
+    return None
+
+
+def _classify_spawn(args):
+    for word in _spawn_words(args):
+        if LAUNCHER_NAME in word:
+            if os.path.basename(word) == LAUNCHER_NAME and _LAUNCHERS.get(os.path.realpath(word)):
+                continue
+            return "spawn", LAUNCHER_NAME, "launcher"
+    return _desktop_spawn(args)
+
+
 def _classify(event, args):
     """这次审计事件要记的 (种类, 去处, 判定)；不用记就 None。"""
+    if event == "subprocess.Popen":
+        return _classify_spawn(args)
     if event == "socket.bind":
         try:
             _BOUND[id(args[0])] = args[0]
@@ -205,6 +307,14 @@ def _classify(event, args):
 
 
 def _refusal(kind, where, verdict):
+    if kind == "spawn" and verdict == "desktop":
+        return PermissionError(errno.EPERM, "{}：起进程 {}（{}）。要测弹框、打开程序的那一步，换成假的（注入 run、exec），"
+                               "或者把假程序放 tmp_path，用 tests/socket_net.py 的 allowing_desktop(path) 登记".format(
+                                   MARK, where, LABELS[verdict]))
+    if kind == "spawn":
+        return PermissionError(errno.EPERM, "{}：起进程 {}（{}）。测试里不许起闪购的后台；要起假的后台，"
+                               "文件放 tmp_path，用 tests/socket_net.py 的 allowing_launcher(path) 登记".format(
+                                   MARK, where, LABELS[verdict]))
     text = "{}：{} {}（{}）。测试只能连自己起的假服务器（绑 127.0.0.1:0）或 127.0.0.1:9 哨兵，见 tests/socket_net.py".format(
         MARK, kind, where, LABELS[verdict])
     if kind == "lookup":
@@ -268,7 +378,9 @@ def failure_text(hits):
             "socket.gaierror），没有发出去：\n{}\n测试只能连自己起的假服务器（绑 127.0.0.1:0，端口由系统挑，"
             "连的时候还开着）或 127.0.0.1:9 哨兵；要测「连不上」就连哨兵，别连一个关掉的端口。子进程自己挑的"
             "端口用 tests/socket_net.py 的 allowing(port) 登记。8765–8774、9333、9334、11434 是用户直播时开着的"
-            "端口，登记了也不放行。".format(len(hits), "\n".join(lines)))
+            "端口，登记了也不放行。想起进程的（launcher.mjs）也在这里拦下，只许起用 allowing_launcher(path) "
+            "登记过的临时文件；起 osascript、带 -a 的 open 同样拦下，只许起用 allowing_desktop(path) 登记过的"
+            "临时文件。".format(len(hits), "\n".join(lines)))
 
 
 def summary(tr):

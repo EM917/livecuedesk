@@ -26,7 +26,7 @@ from app import resolver, settings
 from app.asr import ASRResult
 from app.comments import CommentTranslator
 from app.pipeline import Pipeline
-from app.pipeline_guard import (GUARD_CONTROL_TYPES, GuardRuntime, env_disabled, guard_notice,
+from app.pipeline_guard import (GUARD_CONTROL_TYPES, GuardRuntime, env_disabled, guard_notice, guard_notice_log,
                                 normalize_settings)
 from tests.guard_support import (LINK_TEXT, RED_TEXT, ROUTED_TEXT, UID, FakeSource, RecServer,
                                  audit_records, item, new_runtime, of, start, use_fixture_rules, virtual_mono, virtual_perf)
@@ -705,7 +705,7 @@ def test_editing_the_rules_during_a_session_notifies_once_and_does_not_hot_reloa
     run(scenario())
 
 
-def test_a_corrupt_marked_file_gives_one_paired_notice_and_starts_empty(monkeypatch, tmp_path):
+def test_a_corrupt_marked_file_gives_one_paired_notice_and_starts_empty(monkeypatch, tmp_path, capsys):
     (tmp_path / "marked").mkdir()
     (tmp_path / "marked" / "luna_demo.json").write_text("not json at all", encoding="utf-8")
     p, server = make_pipeline(monkeypatch, tmp_path)
@@ -716,7 +716,9 @@ def test_a_corrupt_marked_file_gives_one_paired_notice_and_starts_empty(monkeypa
 
     run(scenario())
     assert guard_notices(server) == ["marks_corrupt"]
-    assert str(guard_notice("marks_corrupt")) == "关注名单文件读不了，已另存一份备份，先按空名单继续"
+    assert str(guard_notice("marks_corrupt")) == "关注名单已重置，原名单已备份\n名单文件无法读取，本场从空名单开始。"
+    out = capsys.readouterr().out
+    assert "[弹幕] 关注名单读不出来，先从空的开始，原来的已备份\n" in out and "已重置" not in out     # 日志里还是原来那句
     assert list((tmp_path / "marked").glob("luna_demo.json.bak-*"))
 
 
@@ -730,6 +732,33 @@ def test_notices_are_chinese_and_english_pairs_and_free_of_cause_labels():
         texts.add(str(text))
     assert len(texts) == len(NOTICE_CODES)              # 每个代码一句，没有两个代码共用一句话
     assert guard_notice("nope") == ""
+
+
+@pytest.mark.parametrize("code, zh, english", [
+    ("marks_corrupt", "关注名单已重置，原名单已备份\n名单文件无法读取，本场从空名单开始。",
+     "Marked viewers list reset. Old list backed up.\n"
+     "The list file couldn’t be read. This session starts with an empty list."),
+    ("marks_unreadable", "无法读取关注名单，本场为空且不保存",
+     "Can’t read marked viewers. List is empty and won’t be saved."),
+    ("marks_write_failed", "关注名单保存失败，将自动重试", "Couldn’t save marked viewers. The app will try again."),
+    ("marks_full", "未加入，关注名单已满（500 人）", "Not added. Marked viewers list is full (500 viewers)."),
+    ("rules_changed", "弹幕留意规则已修改，下一场生效", "Comment Review rules changed. They apply next session."),
+])
+def test_the_marked_list_notices_are_pinned_word_for_word(code, zh, english):
+    text = guard_notice(code)
+    assert str(text) == zh and text.en == english
+
+
+@pytest.mark.parametrize("code, line", [
+    ("marks_corrupt", "关注名单读不出来，先从空的开始，原来的已备份"),
+    ("marks_unreadable", "关注名单读不出来，先从空的开始，这场的改动不会保存"),
+    ("marks_write_failed", "关注名单没存上，先记着，下次改动和停止时再存"),
+    ("marks_full", "关注名单已满（500 人），先移出几位再加入"),
+    ("rules_changed", "弹幕留意的规则文件已修改，点「停止」再「开始翻译」后生效"),
+    ("nope", ""),
+])
+def test_the_log_lines_do_not_follow_the_screen_text(code, line):
+    assert guard_notice_log(code) == line
 
 
 # ---- 设置与控制消息 ---------------------------------------------------------------------------
@@ -791,7 +820,7 @@ def _fail_reads(monkeypatch, path, times=None):
 
 def test_guard_set_after_the_settings_file_reads_again_keeps_what_the_file_had(monkeypatch, tmp_path):
     """guard.cfg 只在启动时读一次：那时设置文件读不出来，它就是默认值（不开复核、不开弱提示）。文件后来又读得
-    出来了（权限改回来、别的程序放开了它），这时在设置里点一下开关，以前拿默认值整项写回，用户原来选的 Claude
+    出来了（权限改回来、别的程序放开了它），这时在弹幕留意卡片里点一下开关，以前拿默认值整项写回，用户原来选的 Claude
     复核和弱提示被静默清掉。现在以文件里此刻的这一项为底，只改点的那一项。"""
     monkeypatch.setattr(settings, "_unreadable", {"problem": None})
     tmp_path.mkdir(parents=True, exist_ok=True)
@@ -831,7 +860,7 @@ def test_guard_set_writes_a_switch_the_file_had_as_a_number(monkeypatch, tmp_pat
 
 
 def test_guard_set_key_right_after_a_passing_read_error_keeps_the_other_keys(monkeypatch, tmp_path):
-    """设置行里填 Claude 密钥：以前先 saved_keys() 读一次、整项写回 api_keys，那次读不了就只剩这一把。"""
+    """弹幕留意卡片展开区里填 Claude 密钥：以前先 saved_keys() 读一次、整项写回 api_keys，那次读不了就只剩这一把。"""
     monkeypatch.setattr(settings, "_unreadable", {"problem": None})
     p, server = make_pipeline(monkeypatch, tmp_path, enabled=True)
     others = {"DEEPL_API_KEY": "k-deepl", "OPENAI_API_KEY": "k-openai"}
@@ -1653,7 +1682,7 @@ def test_an_unreadable_marked_file_gets_a_notice_that_does_not_claim_a_backup(mo
     assert guard_notices(server) == ["marks_unreadable"]
     text = guard_notice("marks_unreadable")
     assert "备份" not in str(text) and "backup" not in text.en.lower()
-    assert "不会存盘" in str(text) and "won’t be saved" in text.en           # 说清楚这一场的改动存不下来
+    assert "不保存" in str(text) and "won’t be saved" in text.en           # 说清楚这一场的改动存不下来
     assert not list(folder.glob("*.bak-*")) and json.loads(target.read_text())["viewers"].keys() == {UID}
 
 
@@ -1836,7 +1865,7 @@ def _marked_file(tmp_path):
 
 
 def test_marked_viewers_can_be_unmarked_between_sessions_and_it_is_written_at_once(monkeypatch, tmp_path):
-    """设置分组在直播中整块隐藏，所以「移出」在待机时也得能用：改的是上一场载入的那份名单，马上写盘。"""
+    """直播中首页整块隐藏，所以「移出」在待机时也得能用：改的是上一场载入的那份名单，马上写盘。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
 
     async def scenario():
@@ -1941,7 +1970,7 @@ def test_open_guard_dir_failure_is_one_paired_notice_not_an_error(monkeypatch, t
     run(p.handle_control({"type": "open_guard_dir"}))      # 失败时返回一个要等的广播
     assert "打开规则文件夹失败" in capsys.readouterr().out
     assert [m["text"] for m in server.of_type("notice")] == [
-        i18n.L("无法打开文件夹：{}", "Couldn’t open the folder: {}").format(tmp_path / "no-local-dir")]
+        i18n.L("无法打开文件夹\n位置：{}", "Couldn’t open the folder\nLocation: {}").format(tmp_path / "no-local-dir")]
 
 
 def test_the_demo_comment_stream_goes_through_the_guard_and_leaves_no_trace(monkeypatch, tmp_path):
@@ -2009,7 +2038,7 @@ def test_the_demo_stream_with_the_guard_off_only_shows_comments(monkeypatch, tmp
 
 @pytest.mark.parametrize("edit", [{"type": "guard_mark", "key": UID, "on": False}, {"type": "guard_clear_auto"}])
 def test_a_standby_edit_whose_write_fails_is_announced_and_retried_at_the_next_start(monkeypatch, tmp_path, edit):
-    """设置分组在直播中整块隐藏，「移出」「清空自动加入的」是待机时做的：统计循环那时没有在跑，写盘失败要在这里
+    """直播中首页整块隐藏，「移出」「清空自动加入的」是待机时做的：统计循环那时没有在跑，写盘失败要在这里
     告诉页面（打包后的程序没有终端）；没写成的改动也不能被下一场的载入悄悄丢掉。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     real = comment_marks._write_safe
@@ -2068,7 +2097,7 @@ def test_after_the_demo_stops_the_settings_row_does_not_keep_the_demo_list(monke
 
 
 def test_after_the_demo_the_standby_controls_work_on_the_real_list_not_the_demo_one(monkeypatch, tmp_path):
-    """不经 main.py 也走得到的顺序：同一个进程里先有过一场真实的，再演示。演示完设置行回到真实的名单，
+    """不经 main.py 也走得到的顺序：同一个进程里先有过一场真实的，再演示。演示完弹幕留意卡片回到真实的名单，
     「清空自动加入的」改的就是页面上这份。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
 

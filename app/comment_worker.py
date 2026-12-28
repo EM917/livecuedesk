@@ -8,7 +8,7 @@ app/comment_source.py 的 CommentSource._supervise）。
 用法：
     python -m app.comment_worker <unique_id> [--session-id X] [--tt-target-idc Y]
 
-登录态不走命令行：父进程起子进程后往 stdin 写一行 JSON（登录时
+登录信息不走命令行：父进程起子进程后往 stdin 写一行 JSON（登录时
 {"session_id": ..., "tt_target_idc": ...}，匿名时 {}），见 _read_handshake。命令行参数
 在 `ps` 里谁都看得见，sessionid 等于登录凭据。--session-id / --tt-target-idc 只留给人手动
 调试（终端里跑时 stdin 是终端，不读首行）。
@@ -20,9 +20,9 @@ app/comment_source.py 的 CommentSource._supervise）。
      "level_has": {...}, "level_hist": {...}, "level_kinds": {...}}   等级/徽章候选，见 app/comment_levels.py
 stderr 只留 TikTokLive 库自己的日志，父进程会读走它（不读会堵住管道）。
 
-退出码：0 正常断开；3 未开播；4 签名服务限流/报错；5 需要登录态；
+退出码：0 正常断开；3 未开播；4 签名服务限流/报错；5 需要登录；
 6 找不到主播；7 被 TikTok 拦截；1 其它异常。每种情况退出前都先写一条
-status 行，父进程据此决定退避多久、要不要带登录态重试、还是直接放弃
+status 行，父进程据此决定退避多久、要不要带登录重试、还是直接放弃
 （见 comment_source.py）。
 """
 import argparse
@@ -122,7 +122,7 @@ class FieldStats:
 def _parse_args(argv):
     p = argparse.ArgumentParser(prog="python -m app.comment_worker")
     p.add_argument("unique_id")
-    # 只给手动调试用：父进程从不传它们，登录态走 stdin 首行（见 _read_handshake）
+    # 只给手动调试用：父进程从不传它们，登录信息走 stdin 首行（见 _read_handshake）
     p.add_argument("--session-id", default=None)
     p.add_argument("--tt-target-idc", default=None)
     return p.parse_args(argv)
@@ -134,7 +134,7 @@ _PARENT_GONE = object()
 
 
 def _read_handshake(fd=None, timeout=HANDSHAKE_TIMEOUT_SEC, read=os.read):
-    """读父进程写进 stdin 的第一行（登录态），返回 dict；父进程已经没了返回 _PARENT_GONE。
+    """读父进程写进 stdin 的第一行（登录信息），返回 dict；父进程已经没了返回 _PARENT_GONE。
 
     - 按字节读到第一个 \\n 为止，一个字节都不多读：后面的内容留给 _watch_parent，它靠 stdin
       的 EOF 判断父进程还在不在。所以必须在起看门狗之前调用（main 里就是这个顺序）。
@@ -223,14 +223,14 @@ def _apply_handshake(args, handshake):
 
 def _classify_exc(exc):
     """异常 -> (status_state, exit_code)。分类依据见规格表：
-    未开播/需要登录态/被拦截/签名服务/找不到主播/其它。
+    未开播/需要登录/被拦截/签名服务/找不到主播/其它。
 
     **判断顺序有讲究，别按可读性重排**：TikTokLive 里
     AuthenticatedWebSocketConnectionError 和 SignatureRateLimitError 都是
-    SignAPIError 的**子类**。父类那条如果排在前面，就会把「需要登录态」
+    SignAPIError 的**子类**。父类那条如果排在前面，就会把「需要登录」
     整条吞掉——2026-09-05 实测到的就是这个：TikTok 明说要登录，我们却退成
     4 号「签名服务繁忙」，白等 600 秒，而 comment_source 里那条「取浏览器
-    登录态重试」的分支永远走不到。
+    登录重试」的分支永远走不到。
     """
     from TikTokLive.client import errors as tt_errors
     from TikTokLive.client.errors import (
@@ -332,7 +332,7 @@ async def _watch_parent(on_gone, read=None, getppid=os.getppid, grace=5.0, exit_
     结束后 `comment_worker itskainb` 独自活了好几分钟。
 
     两个信号取先到的：① stdin 到 EOF——父进程用管道接着我们的 stdin，写完
-    首行（登录态，main 已经用 _read_handshake 读走）就不再写入，它一死操作
+    首行（登录信息，main 已经用 _read_handshake 读走）就不再写入，它一死操作
     系统就关管道，各平台都可靠；② ppid 变了（Unix 上孤儿会被过继给 1 号
     进程）——stdin 不可读的环境靠它兜底。
     on_gone 负责优雅断开（起 disconnect 任务）；grace 秒后不管断没断都硬退，
@@ -486,7 +486,7 @@ def _utf8_stdio():
 def main(argv=None):
     _utf8_stdio()
     args = _parse_args(sys.argv[1:] if argv is None else argv)
-    # 先读 stdin 首行（登录态），再起任何东西：看门狗（_watch_parent）也读 stdin，起早了会把
+    # 先读 stdin 首行（登录信息），再起任何东西：看门狗（_watch_parent）也读 stdin，起早了会把
     # 这一行当成普通输入读掉。最多等 HANDSHAKE_TIMEOUT_SEC 秒
     handshake = _read_handshake()
     if handshake is _PARENT_GONE:

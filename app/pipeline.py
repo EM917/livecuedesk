@@ -19,23 +19,25 @@ from datetime import datetime
 from inspect import isawaitable
 from pathlib import Path
 
-from . import asr_risk, i18n
+from . import asr_risk, i18n, incident_log, login_log, selfcheck_log
 from .asr import DEFAULT_TEMPERATURE, MODEL_SIZES_MB
 from .browser_login import FDA_OPEN_TYPES
-from .i18n import LN, L, of
+from .i18n import LN, L, bimap, fit, of, with_detail
 from .comment_levels import snapshot as level_snapshot
 from .comment_source import CommentSource
 from .comments import CommentTranslator
 from .detector import BannedTermDetector, TermsFile, load_fuzzy_policy, read_terms
-from .glossary import brand_options, brand_path, load as load_glossary
+from .glossary import brand_options, brand_path, for_target, load as load_glossary
 from .nethttp import read_all
+from .number_match import numbers_mismatch
 from .reconnect_policy import REUSE_MODES, session_start_fields as reconnect_session_fields
 from .redact import strip_query
-from .settings import (load_settings, normalize_caption_size, push_recent_room,
+from .room_language import RoomLanguage, is_spanish
+from .settings import (DEFAULT_SOURCE_LANG, load_settings, normalize_caption_size, push_recent_room,
                        recent_rooms, save_setting, save_streamer_brand,
                        saved_caption_size, streamer_brands, update_setting)
 from .telemetry import Telemetry
-from .translator import (ENGINE_KEY_ENV, REPLY_RETRIES, begin_translate_call,
+from .translator import (ENGINE_KEY_ENV, REPLY_RETRIES, ClaudeTranslator, begin_translate_call,
                          create_translator, engine_is_claude, looks_like_reply,
                          translate_call_outcome)
 
@@ -120,7 +122,7 @@ DENOISE_MIN_BYTES = 100_000   # 完整模型约 300 KB；明显小于此值 = �
 _TRANSCRIBE_LOCK = threading.Lock()
 
 # 桌面点的「重译」排队时（_retranslate_serial 在自己的任务里设，retranslate() 读）：证据音频在入队时已经
-# 存过；按钮的「重译中…」发没发过、终态（ok / failed）发没发过、retranslate() 有没有接手记审计（owned）记在
+# 存过；按钮的「重译中」发没发过、终态（ok / failed）发没发过、retranslate() 有没有接手记审计（owned）记在
 # 这里，被取消或出错时据此决定要不要把按钮撤回来、要不要替它记一条 cancelled。
 # 用 ContextVar 而不是给 retranslate() 加参数：手机那条路（viewer_share）和测试替身都按原来的签名调它
 _RETRANSLATE_TRACK = contextvars.ContextVar("tlt_retranslate_track", default=None)
@@ -147,10 +149,6 @@ RECENT_KEEP = 120
 AUDIO_BACKLOG_WARN_SEC = 10.0
 AUDIO_BACKLOG_DEGRADED_SEC = 30.0
 AUDIO_BACKLOG_HARD_SEC = 60.0
-
-# 房间接口说直播已结束时状态栏的话（_confirm_offline 与 _host_wait 两处，必须一字不差）
-LIVE_ENDED_NOTE = L("上一场字幕在下方。",
-                    "The previous session’s captions are below.")
 
 
 def _media_label(url):
@@ -191,6 +189,10 @@ def _accepts_urgent(stop):
         return False
 
 
+# 提示类文字按行拼：第一行主行，换行后都是详情（web/app.js foldLines、app/viewer.py main_line）
+LINE_BREAK = L("\n", "\n")
+
+
 def browser_only_message(retries, login=None, first=None):
     """解析以 kind=browser_only 收场时给中控的话。first 是登录优先那一步要读的浏览器
     （resolver._login_first_browsers；见 browser_login.fda_needed），不知道是 None。
@@ -204,30 +206,22 @@ def browser_only_message(retries, login=None, first=None):
     # 中英文都只写这次真看到的：接口不给、重试了几次、TikTok 不说原因。不写「不是 X 问题」这种
     # 否定句，否定句里也不许出现原因标签；也不写「同一时刻其它直播间正常」——那是 09-05 一次
     # 同分钟配对的结果，程序运行时并不去解析对照房间，本机这边出了问题、所有房间都拿不到时它照样
-    # 会这么说（CLAUDE.md 第八条，docs/i18n-style.md §2.6）。句与句之间的空格由后一段
-    # 带在英文开头：第一段英文以句号收尾、不带空格，advice（browser_login）和最后一段的英文
-    # 都以一个空格开头，advice 为空时拼出来也正好一个空格。
-    return (LN(retries,
-               "TikTok 不把这个直播间的流地址给程序（代码 4003110），已自动重试 {} 次，"
-               "原因 TikTok 不说明；"
-               "有时过一会儿再点「开始翻译」就好，有时整场都不给。",
-               "TikTok didn’t provide a stream URL for this live stream (code 4003110). "
-               "Retried once. TikTok doesn’t say why. Sometimes it works if you click Start "
-               "again a little later. Sometimes it doesn’t work for the whole stream.",
-               "TikTok didn’t provide a stream URL for this live stream (code 4003110). "
-               "Retried {} times. TikTok doesn’t say why. Sometimes it works if you click "
-               "Start again a little later. Sometimes it doesn’t work for the whole stream."
-               ).format(retries)
-            + lookup_advice(login, first)
-            + L("想现在就看：把直播间链接和浏览器里的 .flv 地址一起粘进来"
-                "（中间空格隔开），一次约两周有效。",
-                " To watch now, paste the live link and the .flv URL from your browser "
-                "together, separated by a space. A .flv URL usually works for about two "
-                "weeks.")
-            # 2026-10-29：三次一共 156 秒，收场的话里没有一件中控现在就能自己核对的事。放在最后：第一行（4003110
-            # 那句）不能变长，横幅折叠时只露它
-            + L("也可以在浏览器里打开这个直播间，看看主播是不是在播。",
-                " You can also open this live stream in your browser to check whether the streamer is live."))
+    # 会这么说（CLAUDE.md 第八条；英文的禁用词在 tests/i18n_rules.py 的 EN_LABELS、EN_CAUSAL）。
+    # 第一行是主行，换行以后都是详情（with_detail 的约定）。retries 已经含第一次，直接写「已尝试 N 次」。
+    # advice（browser_login）一行一件事、自己前后都带换行：去掉头尾的，接在代码那句后面另起一行，空的不占行。
+    advice = bimap(lambda s: s.strip("\n"), lookup_advice(login, first))
+    return with_detail(
+        L("直播流：TikTok 未提供流地址", "Live stream: TikTok didn’t provide a stream URL"),
+        LN(retries, "代码 4003110。已尝试 {} 次，TikTok 未说明原因。",
+           "TikTok returned code 4003110. Tried once. TikTok doesn’t say why.",
+           "TikTok returned code 4003110. Tried {} times. TikTok doesn’t say why.").format(retries),
+        advice,
+        L("稍后可重新点「开始翻译」。部分直播整场都无法获取。",
+          "Click Start again later. For some streams it never works."),
+        L("使用浏览器中的流地址：将直播间链接和 .flv 地址一起粘贴，中间留一个空格。地址约两周内有效。",
+          "To use a URL from your browser, paste the live link and the .flv URL together, separated by a "
+          "space. It works for about two weeks."),
+        L("可在浏览器中查看主播是否在直播。", "Check in your browser whether the streamer is live."))
 
 
 def _fda_paths(exc):
@@ -255,21 +249,28 @@ def _describe_asr(cfg):
     return "/".join(str(v) for v in parts if v and v != "auto")  # i18n: data
 
 
-def _set_hotwords(transcriber, hotwords):
+def _set_hotwords(transcriber, hotwords, whose=None):
     """这一场的热词提示直接赋到识别器上（专家审查 M7）。两个后端（app/asr.py 的 Transcriber、MLXTranscriber）
     都在 transcribe 时现读 self.hotwords，赋值之后的下一段就用新的；在识别线程里跑到一半的那一段已经读过了，
     不受影响。识别器换主播时不再重建：热词不进识别器的 key，换主播只换这一个属性。
     两个后端走 set_hotwords：热词变了顺带清掉上一位主播的滚动上下文和文字系统历史（以前新建识别器时它们
-    本来就是空的，见 app/asr.py _FilterMixin.set_hotwords）。
+    本来就是空的，见 app/asr.py _FilterMixin.set_hotwords）。whose 是这一场的词表提示，不管带没带：不说西语的
+    场次热词都是 None，光看热词认不出换了主播。
     测试里的替身没有 set_hotwords 就直接赋属性；object() 之类不收属性：不赋，照旧。"""
     setter = getattr(transcriber, "set_hotwords", None)
     if callable(setter):
-        setter(hotwords)
+        setter(hotwords, whose)
         return
     try:
         transcriber.hotwords = hotwords
     except AttributeError:
         pass
+
+
+def _filter_state(transcriber):
+    """识别器过滤状态的快照（app/asr.py _FilterMixin.filter_state）；测试里的替身没有，返回 None。"""
+    snapshot = getattr(transcriber, "filter_state", None)
+    return snapshot() if callable(snapshot) else None
 
 
 def _term2_limits():
@@ -425,19 +426,25 @@ from .viewer_share import (  # noqa: E402
     VIEWER_RETRANSLATE_QUEUE_MAX,   # noqa: F401
 )
 from .pipeline_asr_fetch import AsrPrefetchMixin  # noqa: E402
+from .pipeline_crash import CrashResumeMixin  # noqa: E402
 from .pipeline_disk import DiskSpaceMixin  # noqa: E402
 from .pipeline_engine import EngineProvisionMixin  # noqa: E402
 from .pipeline_evidence import AsrEvidenceMixin  # noqa: E402
 from .pipeline_flash import FlashSaleMixin  # noqa: E402
+from .pipeline_flash_recap import FlashRecapMixin  # noqa: E402
+from .pipeline_flash_remind import REMIND_INCIDENTS, FlashRemindMixin, remind_enabled  # noqa: E402
 from .pipeline_float import FloatWindowMixin  # noqa: E402
+from .pipeline_probe import ApiProbeMixin  # noqa: E402
+from .pipeline_goods import GoodsMixin  # noqa: E402
+from .pipeline_recap import RecapMixin  # noqa: E402
 from .pipeline_stream import StreamWatchMixin  # noqa: E402
 from .pipeline_guard import GUARD_CONTROL_TYPES, CommentGuardMixin  # noqa: E402
-from .pipeline_transcript import TranscriptMixin  # noqa: E402
+from .pipeline_transcript import TranscriptMixin, folder_unopened_text  # noqa: E402
 
 
 class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGuardMixin,
-               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, AsrEvidenceMixin, StreamWatchMixin,
-               AsrPrefetchMixin):
+               TranscriptMixin, FloatWindowMixin, FlashSaleMixin, FlashRecapMixin, FlashRemindMixin, RecapMixin, GoodsMixin,
+               AsrEvidenceMixin, StreamWatchMixin, AsrPrefetchMixin, CrashResumeMixin, ApiProbeMixin):
     def __init__(self, args, server):
         self.args = args
         self.server = server
@@ -467,6 +474,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 仍写审计（见 _emit_original），只是不广播报警、不占强模型
         self.alerts_enabled = bool(load_settings().get("alerts_enabled", False))
         self.server.config["alerts_enabled"] = self.alerts_enabled
+        # 闪购卡片展开区里「闪购提醒」开关的初值：生效的值（环境变量 TLT_FLASH_REMIND=0 也算上），hello 里带给页面
+        self.server.config["flash_remind_enabled"] = remind_enabled()
         # 「最近直播间」：启动就摆在首页，中控不必每次重新粘地址。只存主播名
         # 和地址，界面上只显示主播名（见 web/app.js renderRecentRooms）
         self.server.config["recent_rooms"] = recent_rooms()
@@ -506,6 +515,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self.telemetry = Telemetry()
         self.detector = load_detector(getattr(args, "banned_terms", None))
         self.glossary = load_glossary(getattr(args, "glossary", None))
+        self.room_language = self._new_room()   # 每场重建，见 _begin_session
         self.audit = None                # 每条直播一个审计日志文件
         self._stats_task = None
         self._clock_gap_timer = None     # 时钟跳变提示到点收起的计时器（_arm_clock_gap_clear）
@@ -528,6 +538,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._init_viewer_share()        # 手机同看的 8 个专属字段，见 app/viewer_share.py
         self._init_comment_guard()       # 弹幕留意的守卫（默认开，可关），见 app/pipeline_guard.py
         self._init_transcript()          # 字幕记录（每场一个本地文件，可导出），见 app/pipeline_transcript.py
+        self._init_goods()               # 商品清单（每场回顾里的按钮，点了才发给 Claude），见 app/pipeline_goods.py
+        self._init_recap()               # 每场回顾（「记录与系统」里一行，读审计文件算），见 app/pipeline_recap.py
         self._init_float_window()        # 浮窗（只显示；桌面应用模式才有宿主），见 app/pipeline_float.py
         self._init_flash_sale()          # 顶栏「闪购」（main.py 里找到了、或 9334 上像闪购助手的才起轮询），见 app/pipeline_flash.py
         if self.detector.enabled:
@@ -543,7 +555,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self.comments = CommentTranslator(
             broadcast=self._comment_broadcast,      # 先记进字幕记录再广播，见 pipeline_transcript.py
             translator=lambda: self.translator, target=lambda: self.target,
-            glossary=lambda: self.glossary, busy=self._subtitle_translation_busy,
+            glossary=lambda: self.glossary, room=self._room,
+            busy=self._subtitle_translation_busy,
             session=lambda: self.audit)     # 「弹幕只显示原文」的提示每场说一次
         # 弹幕抓取（TikTokLive，见 app/comment_source.py）：与上面的
         # CommentTranslator 是两回事——这里只负责把观众评论从 TikTok 的
@@ -559,7 +572,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self.comment_source.on_provision = lambda: (
             self.updater.ensure_tiktoklive("comments")
             if getattr(self, "updater", None) is not None else None)
-        # 评论连接被服务端拒绝时找组件的补丁版本（和解析失败时升 yt-dlp 同一个思路）
+        # 弹幕连接被服务端拒绝时找组件的补丁版本（和解析失败时升 yt-dlp 同一个思路）
         self.comment_source.on_stale = lambda reason, announce=None: (
             self.updater.freshen_tiktoklive(reason, announce=announce)
             if getattr(self, "updater", None) is not None else None)
@@ -600,6 +613,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return self._set_ui_lang(msg.get("value"))
         elif mtype == "set_caption_size":
             return self._set_caption_size(msg.get("value"))
+        elif mtype == "set_flash_remind":
+            # 闪购卡片展开区里「闪购提醒」的开关（app/pipeline_flash_remind.py）。只有本机页面发得出来（手机入站只认 retranslate）
+            return self._set_flash_remind(msg.get("value"))
         elif mtype == "start":
             url = str(msg.get("url", "")).strip()
             source = str(msg.get("source", "") or "").strip()
@@ -653,9 +669,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 return self._accepted_start(start_key, url, media)
             # 不合规的地址以前是被静默丢弃的——用户点了「开始」却毫无反应
             return self.server.status(
-                "error", L("地址无效：请填写 http:// 或 https:// 开头的直播间地址",
-                           "This address isn’t valid. Enter a live link that starts with "
-                           "http:// or https://."))
+                "error", L("地址无效，需以 http:// 或 https:// 开头",
+                           "Address not valid. Must start with http:// or https://"))
         elif mtype == "stop":
             self._note_operator_stream_action()
             self._stop_reason = "user_stop"
@@ -695,7 +710,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if getattr(self, "updater", None) is not None:
                 return self.updater.check_and_notify(delay=0, manual=True)
         elif mtype == "recheck_browser_login":
-            # 「我加好了，再查一次」（持续提示和自检「浏览器登录态」那一行上的按钮）：不读别的字段，auto 只决定结果
+            # 「重新检查」（持续提示和自检「浏览器登录」那一行上的按钮）：不读别的字段，auto 只决定结果
             # 没变时发不发 notice。放后台跑、立刻返回。只有本机页面发得出来：手机入站只认 retranslate，浮窗页只读
             self._spawn(self._recheck_browser_login(auto=msg.get("auto") is True))
             return None
@@ -725,11 +740,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         elif mtype == "open_brands_dir":
             return self._open_brands_dir()
         elif mtype == "open_flash_helper":
-            # 顶栏「闪购」浮层里的「打开闪购助手」：不带参数，argv 写死（app/flash_sale.open_argv）。放后台跑、
+            # 顶栏「闪购」浮层里的「打开闪购助手」：不带参数，argv 写死（有 flash/ 时 app/flash_sale.launch_argv，没有时 open_argv）。放后台跑、
             # 立刻返回。只有本机页面发得出来：手机入站只认 retranslate，浮窗页的入站一律丢弃
             return self._open_flash_helper()
         elif mtype == "flash_find":
-            # 打开闪购浮层时页面发的：再找一次闪购助手装在哪（settings.json 指定的位置、/Applications、~/Applications），
+            # 打开闪购浮层时页面发的：再找一次闪购助手装在哪（本程序文件夹里的 flash/、settings.json 指定的位置、/Applications、~/Applications），
             # 只看文件系统，装完不用重启。不带参数（带了也不看），找到的变了才发布（见 app/pipeline_flash.py _flash_find）。
             # 手机入站只认 retranslate，浮窗页的入站一律丢弃
             return self._flash_find()
@@ -743,14 +758,27 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         elif mtype == "open_guard_dir":
             return self._open_guard_dir()      # 弹幕留意的规则文件夹，见 pipeline_guard.py
         elif mtype == "download_asr_model":
-            # 自检「语音识别」一行的「现在下载」：待机时提前下载识别模型（app/pipeline_asr_fetch.py）。放后台跑、
+            # 自检「语音识别」一行的「下载」：待机时提前下载识别模型（app/pipeline_asr_fetch.py）。放后台跑、
             # 立刻返回；连接中、直播中、更新中不下。只有本机页面发得出来：手机入站只认 retranslate，浮窗页的
             # 入站一律丢弃
             return self._request_asr_prefetch()
         elif mtype == "export_transcript":
-            return self._export_transcript()   # 设置里「字幕记录」：导出最近一场，见 pipeline_transcript.py
+            return self._export_transcript()   # 「记录与系统」里「字幕记录」：导出最近一场，见 pipeline_transcript.py
         elif mtype == "open_transcripts_dir":
             return self._open_transcripts_dir()
+        elif mtype == "recap_get":
+            # 「记录与系统」里「每场回顾」点开、或翻到某一场：只读审计文件，不带 id 就是最近一场（app/pipeline_recap.py）。
+            # 只有本机页面发得出来：手机入站只认 retranslate，浮窗页的入站一律丢弃。
+            # 放后台算、立刻返回：读文件要一会儿，不让这个页面后面的消息（比如「开始」）排在它后面。
+            self._spawn(self._publish_recap(msg.get("id")))
+            return None
+        elif mtype == "goods_get":
+            # 每场回顾里的「商品清单」：只读本机存着的那一份，不外发（app/pipeline_goods.py）。来源同上
+            self._spawn(self._publish_goods(msg.get("id")))
+            return None
+        elif mtype == "goods_make":
+            # 用户点了商品清单的「生成」：把这一场的字幕原文发给 Anthropic。放后台跑，立刻返回
+            return self._request_goods(msg.get("id"))
         elif mtype == "dismiss_incident":
             # 提示条上的 ×：只有 DISMISSABLE_INCIDENTS 里的那几条有。只有本机页面发得出来
             # （手机入站只认 retranslate，浮窗页只读）
@@ -818,10 +846,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         return self.server.broadcast({"type": "config", "caption_size": size})
 
     def _set_ui_lang(self, value):
-        """设置里换了界面语言（spec §3.5）：存设置、更新全局语言、把新的语言字段广播出去，
+        """在「记录与系统」里换了界面语言（spec §3.5）：存设置、更新全局语言、把新的语言字段广播出去，
         所有桌面页面见到 config.ui_lang 和自己的不一样就重载一次。
 
-        闸关着（I18N_ENABLED 为假）一律忽略：那时界面恒为中文，设置行也是隐藏的。
+        闸关着（I18N_ENABLED 为假）一律忽略：那时界面恒为中文，「记录与系统」里的「界面语言」那一行也是隐藏的。
         连接中、直播中也会来（用户 2026-10-29 定：「字幕译成」就地提示里的按钮在这时照样给）。这里不看
         状态、不碰监听：识别、违禁词检测、审计、手机同看都不经过桌面页面。页面重载就是 WebSocket 断开
         再连上，重连时按此刻的语言回放字幕、报警、弹幕（server._ws），重载那一两秒里来的报警照样补进去。
@@ -851,8 +879,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         except OSError as exc:
             print("[警告] 打开品牌词表文件夹失败：{}".format(exc))
             return self.server.broadcast(
-                {"type": "notice", "text": L("无法打开文件夹：{}",
-                                             "Couldn’t open the folder: {}").format(BRAND_DIR)})
+                {"type": "notice", "text": folder_unopened_text(BRAND_DIR)})
         return None
 
     # 一键更新暂停监听后，新进程要在这么久之内起来，才自动接着监听（记号读到即删）
@@ -879,9 +906,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             pause = getattr(self, "_update_pause", None)
             if pause is not None:
                 await self._resume_after_update_failure(
-                    pause, L("更新过程中程序出错（{}）",
+                    pause, L("程序在更新期间出错（{}）",
                              "The app hit an error during the update ({})").format(
-                        type(exc).__name__))
+                        type(exc).__name__), log=incident_log.UPDATE_CRASHED.format(type(exc).__name__))
         finally:
             self._update_pause = None
             # 更新期间推迟的模型下载：走到这里说明没有重启（没更新成、或中控自己停了监听）
@@ -907,49 +934,59 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                  # 本场生效的品牌词表要跟着走，否则更新重启后这一场会静默
                  # 丢掉品牌词表（getattr 兜底：老记号/半成品实例可能没有这个属性）
                  "brand": getattr(self, "brand", None)}
+        # 这一场的开播时间（可选）：恢复以后算同一场（已播时长接着走、停止照样两下）。还没播上过就不带
+        started_at = (self.server.config or {}).get("session_started_at")
+        if started_at:
+            token["session_started_at"] = started_at
         self._update_pause = token
         if self.audit is not None:
             self.audit.update_stop(from_version, to_version)
         self._stop_reason = "update"
         await self.stop_stream(quiet=True)
-        if pip_minutes:
-            text = L("正在更新，监听已暂停：先安装新版本需要的组件（最长约 {} 分钟），"
-                     "装好后自动重启并恢复监听",
-                     "Updating. Monitoring is paused while the new version’s components "
-                     "install (up to about {} min). Then the app restarts and resumes "
-                     "monitoring.").format(pip_minutes)
-        else:
-            text = L("正在更新，监听已暂停（约 1 分钟后自动恢复）",
-                     "Updating. Monitoring is paused and resumes in about 1 minute.")
-        await self.server.status("connecting", text)
+        text = L("\n", "\n").join([
+            L("更新中，监听已暂停", "Updating. Monitoring paused."),
+            L("完成后自动重新打开并恢复监听。", "The app restarts and resumes monitoring when done."),
+            L("安装组件最长约 {} 分钟。", "Installing components takes up to about {} min.").format(pip_minutes)
+            if pip_minutes else L("预计约 1 分钟。", "Takes about 1 min.")])
+        await self.server.status("connecting", text, tone="attn")
         return token
 
-    async def _resume_after_update_failure(self, token, text):
+    async def _resume_after_update_failure(self, token, reason, main=None, log=None):
         """停了监听之后更新没成：工作区还是旧代码，在当前版本上把监听恢复起来，并用持续
         提示说清楚（状态行马上会被「连接中/直播中」盖掉，一次性提示几秒就没了）。
 
-        更新期间中控自己点过开始/停止，或者此刻已经在监听：照中控的意思，不再替他开始。"""
+        更新期间中控自己点过开始/停止，或者此刻已经在监听：照中控的意思，不再替他开始。
+        main：新版本其实已经装好、只是没能自己重新打开（updater.UPDATED_REOPEN）：主行写这一句，不说更新失败。
+        log：同一个原因只给终端和运行日志的原句（中文），不带就用 reason。"""
+        from .provenance import app_version
+        from .updater import REOPEN_AFTER_STREAM, UPDATE_FAILED
         if load_settings().get("resume_after_update") is not None:
             save_setting("resume_after_update", None)   # 这个进程接着听，不再靠重启后恢复
         self._update_pause = None
         token = token or {}
         url = token.get("url")
+        nl = L("\n", "\n")
+        version = L("当前版本：v{}", "Current version: v{}").format(app_version())
+        failed = nl.join([UPDATE_FAILED, reason, version]) if main is None else None
+        said = "一键更新没完成：{}".format(reason if log is None else log)   # i18n: terminal
         if token.get("operator_acted") or self._stream_active():
-            await self._incident("update", "warn",
-                                 L("一键更新没完成：{}", "The update didn’t finish: {}.").format(text))
+            after = [REOPEN_AFTER_STREAM] if self._stream_active() else []
+            await self._incident("update", "warn", failed if main is None else nl.join([main] + after),
+                                 log=said)
             return
         if not url:
-            await self.server.status("idle", text)
+            await self.server.status("idle", failed if main is None else main, tone="attn")
             return
-        await self._incident("update", "warn",
-                             L("一键更新没完成：{}。已在当前版本上自动恢复监听",
-                               "The update didn’t finish: {}. Monitoring resumed on the "
-                               "current version.").format(text))
+        await self._incident("update", "warn", nl.join(
+            [L("更新失败，已恢复监听", "Update failed. Monitoring resumed."), reason, version] if main is None else
+            [main, L("监听已在旧版本上恢复。", "Monitoring resumed on the old version."), REOPEN_AFTER_STREAM]),
+            log=said + "。已在当前版本上自动恢复监听")   # i18n: terminal
         self._resume_reason = "update_failed"
         # 品牌词表跟着这次恢复走：token 里没有这个键（老流程/测试构造的半成品
         # token）按不限处理，和「缺字段按不限」的宽容原则一致
         self.brand = token.get("brand")
         self.server.config["active_brand"] = self._active_brand_info()
+        self._restore_started_at = self._valid_started_at(token.get("session_started_at"))   # 同一场
         await self.start_stream(url, media=token.get("media"))
 
     def _save_update_resume(self, token, to_version, commits=None):
@@ -966,6 +1003,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return False
         marker = {"url": token["url"], "media": token.get("media"), "brand": token.get("brand"),
                   "at": time.time(), "to_version": to_version}
+        # 开播时间是可选的键：重启后的新进程读到就接着这一场（算同一场），旧版本（退回去的）读不懂就不用（只 .get 它认识的键）
+        if token.get("session_started_at"):
+            marker["session_started_at"] = token["session_started_at"]
         if commits:
             marker["from"] = commits.get("from")
             marker["to"] = commits.get("to")
@@ -997,9 +1037,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             print("[信息] 一键更新留下的「重启后接着监听」记号已超过 {} 分钟或内容不对，没有自动开始"
                   .format(self.RESUME_AFTER_UPDATE_MAX_SEC // 60))
             return False
-        from .provenance import app_version, streamer_of
+        from .provenance import app_version
         media = marker.get("media")
-        streamer = streamer_of(url)
         # 新版本起不来、退回到这个版本之后接着听（app/update_guard.py 在记号里写了 rolled_back_from）：
         # 状态行和审计都照实说是退回来的，不说「已更新到」
         rolled_back_from = marker.get("rolled_back_from")
@@ -1010,15 +1049,16 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         brand = marker.get("brand")
         self.brand = brand if isinstance(brand, str) and brand else None
         self.server.config["active_brand"] = self._active_brand_info()
+        # 开播时间：记号里有就算同一场（老记号没有这个键，当新的一场）
+        self._restore_started_at = self._valid_started_at(marker.get("session_started_at"), now)
         if rolled_back_from:
-            text = L("一键更新到 v{} 之后字幕界面一直没有连上，已退回 v{}，正在自动恢复监听{}…",
-                     "After the update to v{}, the caption window never connected. The app went back "
-                     "to v{}. Resuming monitoring{}…").format(
-                str(rolled_back_from).lstrip("vV"), app_version(), " @" + streamer if streamer else "")
+            text = L("已退回 v{}，正在恢复监听…\nv{} 启动后字幕界面未连接。",
+                     "Reverted to v{0}. Resuming monitoring…\n"
+                     "After the update to v{1}, the caption window never connected.").format(
+                app_version(), str(rolled_back_from).lstrip("vV"))
         else:
-            text = L("已更新到 v{}，正在自动恢复监听{}…", "Updated to v{}. Resuming monitoring{}…").format(
-                app_version(), " @" + streamer if streamer else "")
-        await self.server.status("connecting", text)
+            text = L("已更新到 v{}，正在恢复监听…", "Updated to v{}. Resuming monitoring…").format(app_version())
+        await self.server.status("connecting", text, tone="attn" if rolled_back_from else "ok")
         await self.start_stream(url, media=media if isinstance(media, str) and media else None)
         return True
 
@@ -1035,30 +1075,46 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         from .updater import component_version, update_check_ok_iso
         reason = getattr(self, "_resume_reason", None)
         self._resume_reason = None
-        return {
+        if reason == "crash" and not self._crash_resume_is_fresh(getattr(self, "_crash_resume", None)):
+            # 接着听的标记设下之后这一场迟迟没开起来（主播下播了、没网、解析失败），几小时后用户手点开始
+            # 才走到这里：这一场和崩溃无关，不带崩溃的字段、不发黄条
+            self._crash_resume = None
+            reason = None
+        extras = {
             "ytdlp_version": component_version("yt-dlp"),
             "curl_cffi_version": component_version("curl_cffi"),
             "update_check_ok_at": update_check_ok_iso(),
             "resumed_after": reason,
         }
+        if reason == "crash":
+            # 崩溃后接着听的这一场：上一场审计的文件名，和崩前最后一次心跳（整数 epoch 秒，不是 ISO）。
+            # 真缺口由读审计的人用它和新一场第一条 segment 的 at 算（app/session_recap.py），这里不写
+            # 偏小的 gap_sec。其它 reason 的 session_start 和以前逐字节相同（不加这两个键）
+            info = getattr(self, "_crash_resume", None) or {}
+            beat = info.get("beat")
+            extras["resumed_from"] = info.get("from_audit")
+            extras["crash_last_beat_at"] = int(beat) if isinstance(beat, int) and not isinstance(beat, bool) \
+                else None
+        else:
+            self._crash_resume = None        # 上一次接着听没走到发提示：别让它挂到不相干的一场上
+        return extras
 
     async def _start_with_ack(self, url, media=None):
         """UI 点「开始」后立刻回执——停掉旧管线可能要好几秒（等 ffmpeg 退出），
-        期间不给任何反馈的话，用户会以为点了没反应而反复点。
+        期间不给任何反馈的话，用户会以为点了没反应而反复点。回执就是「连接中」这个状态
+        （状态条和取景框都会写），不另带话。
 
-        换主播时文案额外说明「正在切换」：不然中控会以为点了没反应，
+        换主播时另说一句「正在切换」：不然中控会以为点了没反应，
         其实是在等上一个主播的监听先停下来。"""
         from .provenance import streamer_of
 
-        text = L("已收到指令，正在连接…", "Connecting…")
+        text = ""
         task = getattr(self, "_stream_task", None)
         if task is not None and not task.done():
             current = streamer_of(self.server.config.get("room_url") or "")
             new = streamer_of(url)
             if current and new and current != new:
-                text = L("正在切换到 @{}：先停止 @{} 的监听，再连接新的直播间…",
-                         "Switching to @{}: stopping @{}, then connecting…").format(
-                    new, current)
+                text = L("正在切换至 @{}…", "Switching to @{}…").format(new)
         await self.server.status("connecting", text)
         await self.start_stream(url, media=media)
 
@@ -1134,6 +1190,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 清掉，免得上一场的地址泄漏到这一场。
             self._media_override = media
             self.server.config["room_url"] = url
+            # 新的一场（含换主播）：开播时间作废，等这一场第一次到「直播中」再记（_mark_session_live）。
+            # 一键更新恢复、崩后恢复算同一场：恢复的那几处先把记号里带着的开播时间放进 _restore_started_at
+            # （_take_restored_started_at 校验过），这里接着用它；老记号没有这个字段就是 None（当新的一场）
+            started_at = getattr(self, "_restore_started_at", None)
+            self._restore_started_at = None
+            self.server.config["session_started_at"] = started_at
             self._save_setting("room_url", url)
             # source_lang 捎在同一条 config 里：开着的第二个页面也要跟上，
             # 不能等它重连才看到第一个页面刚选的语言。brands 同理捎带一份
@@ -1147,12 +1209,39 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                          "source_lang": getattr(self.args, "source",
                                                                 None) or "auto",
                                          "brands": self.server.config.get("brands", {}),
-                                         "active_brand": self.server.config.get("active_brand")})
+                                         "active_brand": self.server.config.get("active_brand"),
+                                         "session_started_at": started_at})
             # Ollama 没跑就趁解析地址/加载模型这几秒把它拉起来，别等第一句翻译失败
             self._spawn(self._heal_local_engine())
             self._stream_task = asyncio.create_task(self._run_stream(url))
             # 任务第一步还没跑：_begin_session 能把拿到了哪些防睡眠手段记进 session_start
             self._hold_sleep_guard(self._stream_task)
+            if getattr(self, "_engine_pending", None):    # 选的本地引擎还在等模型：开播时再说一次
+                self._spawn(self._remind_engine_pending(self._stream_task))
+
+    async def _mark_session_live(self):
+        """这一场第一次到「直播中」：记下墙上时间，放进页面的配置（config.session_started_at，秒）。页面拿它显示已播时长，
+        也拿它判断「这一场播上过没有」（断流重连途中刷新的页面看不出到过直播中）。同一场里断流重连再回到直播中不重记；
+        开新的一场、换主播时 start_stream 清成 None，停了（idle / ended / error）由 CaptionServer 清掉。
+        手机同看、浮窗不给：手机的白名单（app/viewer.py ALLOW）没有 config 这一类，浮窗只拿 FLOAT_CONFIG_KEYS 那几个键"""
+        if self.server.config.get("session_started_at"):
+            return
+        started = time.time()
+        self.server.config["session_started_at"] = started
+        self._note_live_marker_started(started)     # 崩后恢复时算同一场（pipeline_crash.py）
+        await self.server.broadcast({"type": "config", "session_started_at": started})
+
+    @staticmethod
+    def _valid_started_at(value, now=None):
+        """恢复记号里带回来的开播时间（秒）还能用吗：是数、不是布尔、在现在之前（容 60 秒钟差）、不早于 48 小时前。
+        不能用返回 None（当新的一场）"""
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        value = float(value)
+        now = time.time() if now is None else float(now)
+        if value != value or not (now - 48 * 3600 <= value <= now + 60):
+            return None
+        return value
 
     async def stop_stream(self, quiet=False):
         async with self._lock():
@@ -1253,6 +1342,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 for key, value in extras.items():
                     fields.setdefault(key, value)
             self._close_audit(closed, reason, **fields)
+            self._drop_live_marker(closed)       # 只删这一场自己的记号；不抛
             self.audit = None
         # 字幕记录跟审计同生同灭；认本场的审计，见 pipeline_transcript.py
         closed_transcript = self._close_transcript(closed)
@@ -1262,7 +1352,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if closed is not None:
             await self._settle_audit_incident(closed)
         if closed_transcript:
-            await self._publish_transcripts()   # 设置行的「存了几场」：这一场此刻才算数
+            await self._publish_transcripts()   # 「记录与系统」里字幕记录那一行的「存了几场」：这一场此刻才算数
+        if closed is not None:
+            self._kick_recap_summary()          # 「记录与系统」里「每场回顾」那一行的摘要：这一场此刻才算数（字幕记录关没关成都要更新）
         # 旧任务可能超时没走到 _end_session（识别线程停不下来），这里也撤一次
         await self._clear_ongoing_incidents()
         await self._settle_engine_incident()
@@ -1293,11 +1385,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             print("[错误] 直播管线异常: {}".format(exc))
             traceback.print_exc()      # 终端要能看到堆栈——这次就是没堆栈才查了半天
             try:
-                await self.server.status("error", L(
-                    "内部错误，已停止：{}",
-                    "An internal error stopped monitoring. Details: {}").format(of(exc)))
+                # 抛出来时另带了界面文字的（app/audio.py 缺音频组件）写那一份：审计记的还是异常自己的那句
+                ui = getattr(exc, "ui", None)
+                await self.server.status("error", ui if ui is not None else with_detail(
+                    L("监听：已停止 · 内部错误", "Monitoring: Stopped · Internal error"), of(exc)))
             except Exception:
                 pass
+        # 这条管线走完了（正常结束或出错）：崩后接着听的标记要是一直没被开场用上（没走到 _begin_session），
+        # 现在清掉，别挂到以后手点的不相干的一场上。被取消的（换了新的一场）走不到这里
+        self._clear_unused_crash_resume()
 
     async def _stats_loop(self, interval=10):
         """定期把延迟分位数、积压秒数和降级状态推给界面。
@@ -1333,6 +1429,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                   snap["audio_backlog_sec"]) is not failed:
                         last_level = level
                 await step("detection", self._watch_detection, snap)
+            await step("live_marker", self._beat_live_marker)     # 崩后接着听要用的记号：每 3 跳刷新一次 beat
             await step("audit_health", self._check_audit_health)
             await step("asr_memory", self._asr_memory_tick)
             await step("guard", self._guard_tick)      # 弹幕留意：发掉被节流压住的消息（自带保护，不抛）
@@ -1434,7 +1531,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return "lagging"
         return "ok"
 
-    async def _incident(self, key, level, text="", recheck=False, fda=None):
+    async def _incident(self, key, level, text="", recheck=False, fda=None, log=None):
         """在界面顶部持续显示、直到明确清除的提示（电脑休眠过、审计日志写不进去、
         识别改用 CPU、网络断了……）。key 相同的覆盖同一条，level="clear" 去掉。
 
@@ -1442,14 +1539,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         中控必须看到，刷新页面也还在。key 以 "session:" 开头的只属于这一场，下一场
         开始时自动清掉；其余的一直留到发出 clear。文字只写观察到的事实和能做的事。
 
-        recheck=True：这一条的第一行带「我加好了，再查一次」（web/app.js），点了发 recheck_browser_login。眼下只有
+        recheck=True：这一条的详情最后带「重新检查」（web/app.js），点了发 recheck_browser_login。眼下只有
         「没有读到 TikTok 登录」那条在系统拒绝读取时带（_sync_login_incident）。不带时消息和以前逐字节相同。
         fda（{按钮: 那一行}，browser_login.fda_button_lines）：「完全磁盘访问权限」那几步旁边的按钮跟在哪几行后面，
-        同一条在 macOS 上带（_sync_login_incident）；页面点了发 open_fda_settings 等（_open_fda）。"""
+        同一条在 macOS 上带（_sync_login_incident）；页面点了发 open_fda_settings 等（_open_fda）。
+        log：只给终端和运行日志的那一句（中文），界面改短了、日志要照旧写全时带；不带就打 text。不进发给页面的消息。"""
         if level == "clear":
             print("[提示] {} 已清除".format(key))
         else:
-            print("[提示] {}".format(text))
+            print("[提示] {}".format(text if log is None else log))
         msg = {"type": "incident", "id": key, "level": level, "text": text, "ts": time.time()}
         if recheck:
             msg["recheck"] = True
@@ -1469,13 +1567,17 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         return item if isinstance(item, dict) else None
 
     async def _dismiss_incident(self, key, ts=None):
-        """中控点了提示条上的 ×。只认 DISMISSABLE_INCIDENTS 里的（目前只有时钟跳变那一条）；
+        """中控点了提示条上的 ×。只认 DISMISSABLE_INCIDENTS 里的（时钟跳变、没有读到 TikTok 登录这两条）；
         别的提示照旧只由程序自己撤，发来了也不理。
 
         在服务端撤：所有本机页面和手机同看一起收起，刷新页面、重连也不会再冒出来（持续提示以服务端
         为准，见 _incident）。又跳一次照样重新挂出，「本场第 N 次」接着数。
         ts 是页面看到的那一条的 ts：这期间又跳了一次（ts 变了）就不收——新的那次中控还没看到。
-        审计不写：clock_gap 记录一条不少，关掉的只是界面上的提示。不抛异常。"""
+        审计不写：clock_gap 记录一条不少，关掉的只是界面上的提示。不抛异常。
+
+        「没有读到 TikTok 登录」那一条：记下关掉的是哪种观察（_login_obs，挂出时记的），之后的解析看到同样的观察、
+        又拿到了流地址，就不再挂（_sync_login_incident）。只记在内存里：程序重开后照常挂一次。「系统拒绝读取」
+        那种的步骤在「记录与系统 > 启动自检」的「浏览器登录」一行里还有（直播中首页隐藏着，停下来才看得见）。"""
         try:
             key = str(key or "")
             if key not in self.DISMISSABLE_INCIDENTS:
@@ -1485,6 +1587,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 return False
             if key == self.CLOCK_GAP_INCIDENT:
                 self._drop_clock_gap_timer()
+            elif key == self.LOGIN_INCIDENT:
+                self._login_dismissed = getattr(self, "_login_obs", None)
+            elif key == "api_probe":
+                self._probe_dismiss_today()      # 每天检查接口的那条提示：当天不再挂，隔天会再挂（app/pipeline_probe.py）
             print("[提示] 中控关掉了提示：{}".format(key))
             await self._incident(key, "clear")
             return True
@@ -1492,8 +1598,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             print("[警告] 关掉提示出错: {}".format(exc))
             return False
 
-    async def _announce_health(self, level, backlog_sec, text=None, reason="backlog"):
+    async def _announce_health(self, level, backlog_sec, text=None, reason="backlog", ui=None):
         """推一条检测健康状态。text 不给时按积压等级生成。
+
+        text 是终端和审计里记的那句；ui 是页面上显示的（第一行主行，换行后是详情），不给就是 text。
 
         同一句话已经在界面上时不重发（统计循环和识别卡住检查可能在同一轮说同一件事）；
         等级或原因变了才写进审计——审计要的是转折点，不是每轮刷新。
@@ -1513,16 +1621,20 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 # 以前这里一直写「仍在继续处理（不会漏掉这段音频）」，而积压过 60 秒 _put
                 # 已经在丢段、统计条上同时显示「丢音频 N」——界面自相矛盾，正是 08-31 那类事故
                 if dropped:
-                    text = (LN(dropped,
-                               "🔴 检测已降级：识别落后 {:.0f} 秒；积压超过 {:.0f} 秒的旧音频"
-                               "已丢弃 {} 段，这些音频没有做违禁词检测",
-                               "🔴 Detection degraded: recognition is {0:.0f} sec behind. "
-                               "1 audio segment older than {1:.0f} sec was dropped and wasn’t "
-                               "checked for banned terms.",
-                               "🔴 Detection degraded: recognition is {0:.0f} sec behind. "
-                               "{2} audio segments older than {1:.0f} sec were dropped and "
-                               "weren’t checked for banned terms.")
+                    text = ("🔴 检测已降级：识别落后 {:.0f} 秒；积压超过 {:.0f} 秒的旧音频"  # i18n: audit
+                            "已丢弃 {} 段，这些音频没有做违禁词检测"  # i18n: audit
                             .format(backlog_sec, AUDIO_BACKLOG_HARD_SEC, dropped))
+                    ui = with_detail(
+                        LN(dropped, "语音识别：延迟 {:.0f} 秒 · {} 段未检测违禁词",
+                           "Speech Recognition: {:.0f} sec behind · {} clip not checked for banned terms",
+                           "Speech Recognition: {:.0f} sec behind · {} clips not checked for banned terms")
+                        .format(backlog_sec, dropped),
+                        LN(dropped, "积压超过 {:.0f} 秒的声音已丢弃，本场共 {} 段，未检测违禁词。",
+                           "Audio more than {:.0f} sec behind was dropped: {} clip this session, "
+                           "not checked for banned terms.",
+                           "Audio more than {:.0f} sec behind was dropped: {} clips this session, "
+                           "not checked for banned terms.")
+                        .format(AUDIO_BACKLOG_HARD_SEC, dropped))
                 else:
                     text = (L("🔴 检测已降级：识别落后 {:.0f} 秒，仍在继续处理；积压超过 {:.0f} 秒"
                               "会开始丢弃最旧的音频",
@@ -1530,10 +1642,16 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                               "still processing. Once the backlog passes {:.0f} sec, the "
                               "oldest audio starts being dropped.")
                             .format(backlog_sec, AUDIO_BACKLOG_HARD_SEC))
+                    ui = L("语音识别：延迟 {:.0f} 秒 · 可能丢弃声音\n识别仍在继续，违禁词报警将延后。\n"
+                           "积压超过 {:.0f} 秒后，最早的声音将被丢弃，不检测违禁词。",
+                           "Speech Recognition: {:.0f} sec behind · Audio may be dropped\n"
+                           "Speech recognition is still running. Banned-term alerts are delayed.\n"
+                           "Past {:.0f} sec, the oldest audio is dropped and not checked for banned terms."
+                           ).format(backlog_sec, AUDIO_BACKLOG_HARD_SEC)
             elif level == "lagging":
-                text = L("⚠️ 识别开始落后（积压 {:.0f} 秒），报警会相应延迟",
-                         "⚠️ Speech recognition is falling behind ({:.0f} sec backlog). "
-                         "Alerts will be delayed.").format(backlog_sec)
+                text = "⚠️ 识别开始落后（积压 {:.0f} 秒），报警会相应延迟".format(backlog_sec)  # i18n: audit
+                ui = L("语音识别：延迟 {:.0f} 秒 · 报警延后",
+                       "Speech Recognition: {:.0f} sec behind · Alerts delayed").format(backlog_sec)
             else:
                 text = L("✅ 识别已追上，检测恢复正常",
                          "✅ Speech recognition caught up. Detection is back to normal.")
@@ -1543,7 +1661,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         print("[健康] " + text)
         await self.server.broadcast({"type": "health", "level": level,
                                      "backlog_sec": round(backlog_sec, 1),
-                                     "text": text})
+                                     "text": text if ui is None else ui})
         if audit is not None and getattr(self, "_health_audited", None) != (audit, level, reason):
             self._health_audited = (audit, level, reason)
             audit.health(level, backlog_sec, reason=reason, text=text, dropped=dropped,
@@ -1596,15 +1714,20 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if first or grew:
                 await self._announce_health(
                     "degraded", backlog, reason="asr_stalled",
-                    text=L("🔴 一段音频识别已 {:.0f} 秒没有返回；积压超过 {:.0f} 秒的旧音频会被丢弃"
-                           "（可能漏报），本场已丢弃 {} 段。若持续几分钟，请关闭程序重新打开——"
-                           "「停止/开始」不会重新加载识别模型",
-                           "🔴 One audio segment has been in speech recognition for {:.0f} sec "
-                           "without a result. Audio older than {:.0f} sec will be dropped, so "
-                           "banned terms in it may be missed. Segments dropped this session: {}. "
-                           "If this lasts several minutes, quit and reopen the app. Stop and "
-                           "Start don’t reload the speech model.").format(
-                             inflight, AUDIO_BACKLOG_HARD_SEC, dropped))
+                    text=("🔴 一段音频识别已 {:.0f} 秒没有返回；积压超过 {:.0f} 秒的旧音频会被丢弃"  # i18n: audit
+                          "（可能漏报），本场已丢弃 {} 段。若持续几分钟，请关闭程序重新打开——"  # i18n: audit
+                          "「停止/开始」不会重新加载识别模型").format(  # i18n: audit
+                             inflight, AUDIO_BACKLOG_HARD_SEC, dropped),
+                    ui=with_detail(
+                        L("语音识别：{:.0f} 秒无响应 · 报警可能遗漏",
+                          "Speech Recognition: No response for {:.0f} sec · Alerts may be missed")
+                        .format(inflight),
+                        L("积压超过 {:.0f} 秒的声音将被丢弃，本场已丢弃 {} 段，未检测违禁词。",
+                          "Audio more than {:.0f} sec behind is dropped and not checked for banned "
+                          "terms. Dropped this session: {}.").format(AUDIO_BACKLOG_HARD_SEC, dropped),
+                        L("持续数分钟时，退出并重新打开程序。停止后重新开始不会重新加载模型。",
+                          "If this lasts several minutes, quit and reopen the app. Stop and Start "
+                          "don’t reload the model.")))
             return
         if state["stalled"] or grew:
             state["stalled"] = False
@@ -1639,9 +1762,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return
         if audit is not None:
             audit.terms_changed(digest)
-        text = L("违禁词表已修改，点「停止」再「开始翻译」后生效",
-                 "The banned-term list changed. Click Stop, then Start, to apply it.")
-        print("[提示] " + text)
+        text = L("违禁词表：已修改 · 重新开始后生效",
+                 "Banned-Term List: Changed · Applies after Stop, then Start")
+        print("[提示] " + incident_log.TERMS_CHANGED)
         await self.server.broadcast({"type": "notice", "text": text})
 
     async def _run_stream_inner(self, url):
@@ -1752,8 +1875,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self.detector.reset_state()
         # 词表按主播加载：全局表 + profiles/<主播>.txt（后者优先）+ 可选的
         # brands/<品牌>.txt（本场「只卖这个牌子」时才加载，见 handle_control 的
-        # start 分支）。商品知识是逐主播/逐品牌的——Allura 的品名进了全局表，
-        # Noelia 的直播里就会凭空冒出别家商品。set_active 让 DeepL 的原生术语表
+        # start 分支）。商品知识是逐主播/逐品牌的——Marca Demo 的品名进了全局表，
+        # Elena 的直播里就会凭空冒出别家商品。set_active 让 DeepL 的原生术语表
         # 也拿到同一份合并结果。
         streamer = streamer_of(url)
         # 前端用它在字幕流里画一条分隔线：每场都发（含程序启动后的第一场），
@@ -1764,6 +1887,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         brand = getattr(self, "brand", None)
         self.glossary = load_glossary(getattr(self.args, "glossary", None),
                                       streamer=streamer, brand=brand)
+        # 西语热词和墨西哥西语提示词这一场用不用（自动识别时边听边定）
+        self.room_language = self._new_room()
         set_active(self.glossary)
         # 记进「最近直播间」。放在这里而不是解析成功之后：用户「加入过」这个
         # 房间就该出现在列表里，哪怕这次没拿到流地址——下次点一下就能再试。
@@ -1859,6 +1984,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 字幕记录：这一场的字幕和弹幕边听边存成一个本地文件（不进审计，见 app/transcript.py）。
         # 建不起来也只是没有记录，开播照常
         self._open_transcript(streamer, self.audit)
+        # 直播中记号 logs/live-now.json（app/pipeline_crash.py）：崩后据此接着听；写失败只在终端打一次警告
+        self._write_live_marker()
         await self._publish_transcripts()
         # 这一场就按上面算出来的值走到底（即便 self.alerts_enabled 在别处被改，
         # 也不会跟审计头和这条广播错位）
@@ -1869,24 +1996,26 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         await self.server.broadcast({"type": "alert_mode", "on": alerts_enabled})
         if not alerts_enabled:
             print("[提示] 本场违禁词警示关闭：命中只记入审计，不报警")
+        # 崩后接着听的这一场：留下那条可关的黄条（要在这里发：_run_stream_inner 开头清过 session: 开头的提示）
+        await self._publish_crash_resumed(alerts_enabled)
         # 空闲期（还没开播）攒下的手机同看事件在这里补写：session_start 已经落盘，
         # 顺序保持原样。晚了这一步，「开播前就打开了同看」这件事在证据里会不见
         self._flush_viewer_audit()
         await self._watch_audit(streamer)
         if misplaced:
             owner, variant, zh = misplaced[0]
-            text = LN(len(misplaced),
-                      "glossary.txt 里有 {} 条「{}」的专属词条（如 {} => {}），"
-                      "在其他主播的直播里会凭空冒出别家商品——建议把它们移到 "
-                      "profiles/{}.txt",
-                      "glossary.txt has 1 entry just for {1} ({2} => {3}). In other "
-                      "streamers’ streams, it can put product names that don’t belong into "
-                      "captions. Move it to profiles/{4}.txt.",
-                      "glossary.txt has {0} entries just for {1} (such as {2} => {3}). In other "
-                      "streamers’ streams, they can put product names that don’t belong into "
-                      "captions. Move them to profiles/{4}.txt.").format(len(misplaced), owner,
-                                                                        variant, zh, owner)
-            print("[警告] " + text)
+            n = len(misplaced)
+            text = with_detail(
+                LN(n, "商品词表：含 {} 个其他主播的条目", "Glossary: {} entry belongs to another streamer",
+                   "Glossary: {} entries belong to another streamer").format(n),
+                LN(n, "{} 个条目仅适用于 {}，例如 {} => {}。其他主播的字幕中可能出现不相关的商品名。",
+                   "{} entry is only for {}, such as {} => {}. Other streamers’ captions may show "
+                   "unrelated product names.",
+                   "{} entries are only for {}, such as {} => {}. Other streamers’ captions may show "
+                   "unrelated product names.").format(n, owner, variant, zh),
+                LN(n, "将这些条目移至 profiles/{}.txt。", "Move it to profiles/{}.txt.",
+                   "Move them to profiles/{}.txt.").format(owner))
+            print("[警告] " + incident_log.misplaced_terms(n, owner, variant, zh))
             await self.server.broadcast({"type": "notice", "text": text})
             # 界面上给一个「迁移旧词表」入口。能一键迁移的只是整条与旧官方
             # 模板一致的行（migration_plan 的严判据）——可能少于提示条数，
@@ -1916,21 +2045,27 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             print("[警告] 违禁词表为空，本场不会有任何报警")
             await self.server.broadcast({
                 "type": "notice",
-                "text": L("违禁词表为空，本场不会报警——编辑 banned_terms.txt 后重新开始",
-                          "The banned-term list is empty, so no alerts will be raised this "
-                          "session. Edit banned_terms.txt, then start again."),
+                "text": L("违禁词表无可用词条，不会报警\n编辑 banned_terms.txt 后重新开始。",
+                          "No usable banned terms. No alerts will show.\n"
+                          "Edit banned_terms.txt, then start again."),
             })
         # 弹幕后端抓取：只有 @主播名 / 直播间链接能反查出 unique_id，直接流
         # 地址（.m3u8/.flv 之类）没有主播身份，没法连 TikTok 的评论 WebSocket。
         self._comments_pending = None
         if not getattr(self.args, "comments", True):
             await self._publish_comment_source(
-                "unavailable", L("已用 --no-comments 关闭", "Turned off with --no-comments"))
+                "unavailable", "已用 --no-comments 关闭",  # i18n: audit
+                ui=with_detail(L("已关闭（启动参数）", "Off (launch option)"),
+                               L("启动参数 --no-comments 已关闭弹幕。",
+                                 "Comments are turned off by the --no-comments launch option.")),
+                tone="")
         elif not streamer:
             await self._publish_comment_source(
-                "unavailable", L("直接流地址无法获取评论，请用 @主播名 或直播间链接",
-                                 "Comments aren’t available from a stream URL. Use the "
-                                 "@username or the live link."))
+                "unavailable", "直接流地址无法获取评论，请用 @主播名 或直播间链接",  # i18n: audit
+                ui=with_detail(L("流地址不支持弹幕", "Not available with a stream URL"),
+                               L("改用直播间链接或 @用户名可显示弹幕。",
+                                 "Use the live link or @username to show comments.")),
+                tone="")
         else:
             # getattr 兜底：个别测试用 Pipeline.__new__ 绕过 __init__ 造半成品
             # 实例，没有 comment_source 属性——这条锦上添花的功能缺了就悄悄
@@ -1947,8 +2082,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 # 新的一场起。
                 self._comments_pending = (self.audit, streamer)
                 await self._publish_comment_source(
-                    "connecting", L("流地址解析完成后连接评论…",
-                                    "Comments connect after the stream URL is found…"))
+                    "connecting", "流地址解析完成后连接评论…",  # i18n: audit
+                    ui=L("等待直播流", "Waiting for the stream…"))
             else:
                 comment_source.start(streamer)
                 self._comment_counts_audit = self.audit
@@ -2038,8 +2173,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         return bool(getattr(updater, "_applying", False)) \
             or getattr(self, "_update_pause", None) is not None
 
-    async def _provision_note(self, text):
-        """后台备模型的进度：待机时走 status（首页大字），直播中只发 notice。
+    async def _provision_note(self, text, tone=None):
+        """后台备模型的进度：待机时走 status（首页大字，tone 是那一条的灯，见 app/server.py status），直播中只发
+        notice。
         这个下载要几分钟，而用户完全可以在它跑着的时候点开始——那时再广播
         status=idle 会把界面从「直播中」拽回待机、停止按钮消失，每 5% 刷一次。
 
@@ -2052,7 +2188,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 更新期间状态行是「正在更新，监听已暂停」那句，也不能被下载进度盖掉
             await self.server.broadcast({"type": "notice", "text": text})
         else:
-            await self.server.status("idle", text)
+            await self.server.status("idle", text, **({"tone": tone} if tone else {}))
 
     # 后台的事（模型下载进度）不能盖掉的结束状态：这一场自己结束了，主窗口要一直说清是怎么结束的
     KEEP_END_STATES = ("ended", "error")
@@ -2064,7 +2200,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         没人看的日志里说了一句。自检把这类问题变成界面上的红条。"""
         from .selfcheck import run_all
         # 记下这次自检看到的弹幕组件版本：之后组件被自动升级（被拒时找到了补丁），
-        # 评论流重新连上时对得上号就知道要不要重查，免得「观众弹幕」一行停在旧版本
+        # 弹幕重新连上时对得上号就知道要不要重查，免得「观众弹幕」一行停在旧版本
         self._selfcheck_tiktoklive = _tiktoklive_version()
         asr_state = self._asr_check_state()
         try:
@@ -2081,14 +2217,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 整轮自检要等 Ollama、解析器、磁盘这些慢探测，开播时和模型加载并行跑：这期间加载
         # 失败了（_refresh_asr_check 已经把那一行刷红），不能再用开跑时的旧状态盖回绿色
         checks = await self._with_live_asr_row(checks, asr_state)
-        for c in checks:
+        for c in checks:       # 改了名字的三行，终端照旧用原来的名字（和审计同一份）
             icon = {"ok": "✅", "warn": "⚠️ ", "fail": "❌"}[c["level"]]
-            print("[自检] {} {}：{}".format(icon, c["name"], c["detail"]))
+            print("[自检] {} {}：{}".format(icon, selfcheck_log.selfcheck_name(c["name"]), c["detail"]))
         await self._publish_selfcheck(checks)
 
     def _asr_check_state(self):
         """交给自检「语音识别」那一行的实际加载结果（加载失败、出错后改用了 CPU），以及待机时的提前下载
-        是不是还没完（fetching：那一行的「现在下载」置灰，见 app/pipeline_asr_fetch.py）。"""
+        是不是还没完（fetching：那一行的「下载」置灰，见 app/pipeline_asr_fetch.py）。"""
         return {"load_error": getattr(self, "_asr_load_error", None),
                 "fallback": getattr(self, "_asr_fallback", None),
                 "fetching": self._asr_fetching()}
@@ -2106,7 +2242,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                         # 跟哪一场直播无关，待机时也要看见，不随开场清掉
 
     async def _sync_selfcheck_incident(self, checks):
-        """自检出现 fail 项时同步成顶部持续提示。设置面板里那份红字（#start-panel）只有
+        """自检出现 fail 项时同步成顶部持续提示。首页上那份自检红字（#start-panel）只有
         待机时看得到，直播开始后整块被隐藏，中控这时反而最需要知道识别、降噪这类核心
         能力是不是真的在工作——道理和「识别落后必须让中控看见」（_announce_health）一样。
 
@@ -2127,20 +2263,40 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 内容没变就别重发：直播中语音识别那一行按 ASR_STALL_SEC 等周期反复刷新，
         # 状态没变也会重新过一遍这里
         if (incidents.get(self.SELFCHECK_INCIDENT) or {}).get("text") != text:
-            await self._incident(self.SELFCHECK_INCIDENT, "error", text)
+            terms = Path(getattr(getattr(self, "detector", None), "source_path", None) or "banned_terms.txt").name
+            await self._incident(self.SELFCHECK_INCIDENT, "error", text, log=selfcheck_log.incident(fails, terms))
 
     @staticmethod
     def _selfcheck_incident_text(fails):
-        """只写观察到的事实（哪项没生效）和能做的事（fix），不猜原因（规则八同样的道理）。
-        单项时把 fix 带上——顶栏这时候就是最直接的求助入口；多项时只报数量和名字，
-        堆上每一项的 fix 会超出一条提示能读完的长度，细节留给设置面板里的自检明细。"""
+        """只写观察到的事实（哪项不可用）和能做的事，不猜原因（规则八同样的道理）。第一行是主行，换行后是详情。
+        单项时接上那一行的整段详情（more，说明和步骤都在里面）——提示默认只露主行，直播中首页藏着，步骤只有这里
+        看得到；和那一行的按钮上写什么字无关。带 state 却没有 more 的行不接 detail，那是审计记的原句。
+        那一行的状态是「检查失败」时，主行也写检查失败：没查完不等于不可用。
+        多项时不堆每一项的办法：两项都不可用时主行写名字；其中有检查失败的，主行写数、名字和各自的状态在详情里；
+        三项以上主行写数、名字在详情里。
+        最后都指到「记录与系统 > 启动自检」：直播中首页藏着，停下来才看得到。"""
+        from .selfcheck import CHECK_FAILED
+
+        names = L("、", ", ").join(c.get("name") for c in fails)
+        unchecked = any(c.get("state") == CHECK_FAILED for c in fails)
+        count = L("启动自检：{} 项异常", "Startup Check: {} issues").format(len(fails))
+        lines = [L("{}不可用", "{} unavailable").format(names)]
         if len(fails) == 1:
             c = fails[0]
-            return L("自检：{} 未生效——{}", "Startup Check: {} isn’t working. {}").format(
-                c.get("name"), c.get("fix") or c.get("detail"))
-        names = L("、", ", ").join(c.get("name") for c in fails)
-        return L("自检：{} 项未生效（{}）",
-                 "Startup Check: {} items aren’t working ({})").format(len(fails), names)
+            if unchecked:
+                lines = [L("{}检查失败", "{} check failed").format(names)]
+            if c.get("more"):
+                lines.append(c["more"])
+            else:
+                lines += [c.get("note") if c.get("state") else c.get("detail"), c.get("fix")]
+        elif len(fails) > 2:
+            lines = [count, names]
+        elif unchecked:
+            lines = [count] + [L("{}：{}", "{}: {}").format(c.get("name"), c.get("state") or L("不可用", "Unavailable"))
+                               for c in fails]
+        lines.append(L("停止监听后，可在「记录与系统 > 启动自检」中查看。",
+                       "After you click Stop, see Records and System > Startup Check."))
+        return LINE_BREAK.join(line for line in lines if line)
 
     def _audit_selfcheck(self, checks, summary):
         """自检结论写进本场审计：第一次整份写，之后只在某一行等级变了时写变了的那几行。
@@ -2229,9 +2385,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self.server.config["watchlist"] = info
         await self.server.broadcast(dict(info, type="watchlist"))
 
-    async def _publish_comment_source(self, state, detail="", raw=""):
+    async def _publish_comment_source(self, state, detail="", raw="", ui=None, tone=None):
         """广播弹幕抓取（TikTokLive）的状态：connecting/connected/
         disconnected/error/unavailable/idle 之一。
+
+        detail 是审计里记的那句（中文）；ui 是面板上显示的（第一行主行，换行后是详情），不给就是 detail。
+        tone 只管圆点颜色（""＝灰：不是出错；"warn"＝黄：正在装、正在检查），不给就照状态画。
 
         每次变化也写进本场审计。2026-09-14 弹幕连接每次被拒时，日志里一条弹幕状态
         都没有，查不出是哪一刻坏的、之前几场好不好。连续相同的状态只记一条；
@@ -2252,8 +2411,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 audit.comment_source(state, detail, raw)
             else:
                 audit.comment_source(state, detail)
-        await self.server.broadcast({
-            "type": "comment_source", "backend": state, "detail": detail})
+        msg = {"type": "comment_source", "backend": state, "detail": detail if ui is None else ui}
+        if tone is not None:
+            msg["tone"] = tone
+        await self.server.broadcast(msg)
 
     async def _end_session(self, my_audit=None, reason=None, sess=None, **fields):
         """收尾。my_audit 是调用方会话自己的 audit——凭它判断「我还是不是
@@ -2331,12 +2492,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         await self._cancel_retranslates(sess)
         if target is not None:
             self._close_audit(target, reason, **fields)
+            self._drop_live_marker(target)       # 下播、预算用尽这类自然结束不经过 _stop_locked，这里也要删；不抛
             if self.audit is target:
                 self.audit = None
             closed_transcript = self._close_transcript(target)   # 只关本场自己的那份（my_audit 的道理）
             await self._settle_audit_incident(target)
             if closed_transcript:
-                await self._publish_transcripts()   # 设置行的「存了几场」：这一场此刻才算数
+                await self._publish_transcripts()   # 「记录与系统」里字幕记录那一行的「存了几场」：这一场此刻才算数
+            self._kick_recap_summary()              # 「记录与系统」里「每场回顾」那一行的摘要，同上：_close_transcript 返回 False 也更新
         if ending is not None:
             self._forget_ending(ending[0], ending)   # 写完了。中途抛出（被取消）就留着：_stop_locked 代写时还要用
         if still_current:
@@ -2418,9 +2581,19 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     # 一场合盖 35 次，那条黄条一直挂着关不掉）。再跳一次重新挂出、重新计时。见 _arm_clock_gap_clear
     CLOCK_GAP_INCIDENT = "session:clock_gap"
     CLOCK_GAP_CLEAR_SEC = 600.0
-    # 提示条上带 × 的持续提示。只有时钟跳变这一条：别的（审计写不进去、识别出错、磁盘快满、网络断了……）
-    # 照旧只由程序自己撤。web/app.js 的 DISMISSABLE_INCIDENTS 是同一份，tests/test_clock_gap_dismiss.py 比对
-    DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT,)
+    # 「没有读到 TikTok 登录」那条持续提示（_sync_login_incident）。不带 "session:"：跨场保留，读到登录才撤。
+    # 中控也可以点 × 关掉（2026-11-11 用户决定：不打算给 Python 开那项权限时，那条黄条一直挂着关不掉）：关掉以后，
+    # 这次运行里同样的观察不再挂出；TikTok 不给流地址的那种失败、观察变了、程序重开，都照常再挂。
+    # 见 _dismiss_incident、_sync_login_incident
+    LOGIN_INCIDENT = "login-unreadable"
+    # 提示条上带 × 的持续提示：时钟跳变、没有读到 TikTok 登录，加上崩后重启的两条。别的（审计写不进去、识别出错、磁盘快满、
+    # 网络断了……）照旧只由程序自己撤。web/app.js 的 DISMISSABLE_INCIDENTS 是同一份，tests/test_clock_gap_dismiss.py 比对
+    # 崩了自己起来之后的两条（session: 开头，下一场自动清；app/pipeline_crash.py）也带 ×、手机不转发
+    # 每天检查接口那条（api_probe，不带 session:，跨场保留）同样带 ×、手机不转发
+    # 闪购助手的四条（flash:self_stopped、flash:gone、flash:failing、flash:dialog，app/pipeline_flash_remind.py，
+    # 不带 session:）也带 ×、手机不转发；收起以后同一回事不再挂
+    DISMISSABLE_INCIDENTS = (CLOCK_GAP_INCIDENT, LOGIN_INCIDENT, "session:crash_resumed", "session:crash_restart",
+                             "api_probe") + REMIND_INCIDENTS
     OFFLINE_RECHECK_SEC = 30.0    # 时钟跳变之后的「已结束」判定：醒着再等这么久复查一次
     DIRECT_RECHECK_DELAYS = (2.0, 4.0, 8.0, 16.0)   # 时钟跳变之后直连地址拉不到数据：共 30 秒里再试
     STATS_TICK_SEC = 10.0         # _stats_loop 默认每跳间隔；统计循环还没跳过时补对时钟用它
@@ -2458,11 +2631,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                               kind="dead_override", reconnect=reconnect)
             self._media_override = None      # 失效就别再用，回到正常解析
             await self.server.status(
-                "connecting", L("你给的流地址拉不动，改用自动解析…",
-                                "The stream URL you pasted isn’t returning data. Looking up "
-                                "the stream URL automatically…"))
+                "connecting", with_detail(
+                    L("直播流：正在获取流地址…", "Live stream: Looking up the stream URL…"),
+                    L("粘贴的流地址没有返回数据，正在自动查找。",
+                      "The stream URL you pasted isn’t returning data. Looking it up automatically.")),
+                tone="attn")
 
         last = None
+        lifted = False      # 这一轮里「没有读到 TikTok 登录」那条已经挂出过：之后中控关掉的，这一轮不再强挂回来
         # 查流地址的上限（V2 的令牌桶，app/reconnect_policy.py）：每次 resolve_stream_url 扣一个，
         # 4003110 自动重试每试一次也扣一个。第一次就没有令牌：这一次不查（LookupCapped）；重试时
         # 没有令牌：不再重试，按「TikTok 没给」收场。V1 不限
@@ -2481,11 +2657,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             tried = attempt
             if attempt > 1:
                 # 每次重试开始前说一句：一次解析本身就要约 40 秒（2026-10-29 实测 38.6–38.9 秒，WebKit 那层占 25 秒），
-                # 以前只有等待前那句「N 秒后自动重试」，接下来这次解析期间它一直挂着，屏幕上停了约 59 秒
+                # 以前只有等待前那句「N 秒后重试」，接下来这次解析期间它一直挂着，屏幕上停了约 59 秒
                 await self.server.status(
-                    "connecting", L("正在第 {}/{} 次查流地址（每次约 {} 秒）…",
-                                    "Looking up the stream URL, attempt {} of {} (about {} sec each)…")
-                    .format(attempt, self.BROWSER_ONLY_RETRIES, self.BROWSER_ONLY_LOOKUP_NOTE_SEC))
+                    "connecting", L("直播流：正在获取流地址（{}/{}）…",
+                                    "Live stream: Looking up the stream URL ({} of {})…")
+                    .format(attempt, self.BROWSER_ONLY_RETRIES))
             layers, t0 = [], time.monotonic()
             try:
                 with self._stage_during(sess, "lookup", self._lookup_stage_budget() if sess else None,
@@ -2499,7 +2675,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._log_resolve(attempt, False, t0, layers, kind=exc.kind,
                                   reconnect=reconnect, message=str(exc),  # i18n: audit
                                   login=getattr(exc, "login", None))
-                await self._sync_login_incident(layers, getattr(exc, "login", None))
+                # browser_only（TikTok 不给流地址）：等待那句会说「步骤见顶部提示」，中控关掉过那一条也重新挂出。
+                # 一轮只强挂一次：挂出以后中控在重试的间隙点了 ×，后面几次尝试不再把它弹回来
+                await self._sync_login_incident(layers, getattr(exc, "login", None),
+                                                needed=exc.kind == "browser_only" and not lifted)
+                lifted = lifted or self._incident_shown(self.LOGIN_INCIDENT) is not None
                 if exc.kind != "browser_only":
                     raise
                 last = exc
@@ -2508,36 +2688,34 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._log_resolve(attempt, True, t0, layers, media=media,
                                   reconnect=reconnect)
                 await self._sync_login_incident(layers)
+                await self._probe_resolve_ok()       # 本机成功拿到了流地址：每天检查接口的提示可以撤了（app/pipeline_probe.py）
                 return media
             if attempt < self.BROWSER_ONLY_RETRIES and self._lookup_token_left(policy):
                 # 等待那句的事实不变，后面补一件中控现在就能做的事；登录优先那一层这次被系统拒绝读取时，再补一句
                 # 纯观察（读不到哪个浏览器、步骤在顶部那条提示里）。不说是原因
                 await self.server.status(
                     "connecting",
-                    L("TikTok 暂时没有把这个直播间的流地址给程序，{:.0f} 秒后自动重试"
-                      "（第 {}/{} 次）…",
-                      "TikTok didn’t provide a stream URL for this live stream. Retrying in "
-                      "{:.0f} sec (attempt {} of {})…").format(self.BROWSER_ONLY_RETRY_SEC,
-                                                              attempt + 1,
-                                                              self.BROWSER_ONLY_RETRIES)
-                    # 英文开头带一个空格：接在前一句的「…」后面（中文句子直接相连）
-                    + L("可以先在浏览器里打开这个直播间，看看主播是不是在播。",
-                        " Meanwhile, you can open this live stream in your browser to check whether the "
-                        "streamer is live.")
-                    + self._first_layer_refused_note(layers))
+                    with_detail(
+                        L("直播流：未获取到地址，{:.0f} 秒后重试",
+                          "Live stream: No stream URL yet. Retrying in {:.0f} sec.").format(
+                              self.BROWSER_ONLY_RETRY_SEC),
+                        # 说的是刚才没拿到的那一次，不是接下来要试的
+                        L("TikTok 未提供流地址，第 {}/{} 次。",
+                          "TikTok didn’t provide a stream URL. Attempt {} of {}.").format(
+                              attempt, self.BROWSER_ONLY_RETRIES),
+                        L("可在浏览器中查看主播是否在直播。",
+                          "Check in your browser whether the streamer is live."),
+                        self._first_layer_refused_note(layers)),
+                    tone="attn")
                 with self._stage_during(sess, "lookup_wait",
                                         self.BROWSER_ONLY_RETRY_SEC + self.STAGE_BACKOFF_SLACK_SEC):
                     await asyncio.sleep(self.BROWSER_ONLY_RETRY_SEC)
         first = self._login_first()
-        err = ResolveError(browser_only_message(tried or self.BROWSER_ONLY_RETRIES,
-                                                getattr(last, "login", None), first),
-                           kind="browser_only",
-                           login=getattr(last, "login", None))
+        said = (tried or self.BROWSER_ONLY_RETRIES, getattr(last, "login", None), first)
+        err = ResolveError(login_log.browser_only(*said),      # 终端记的原句；界面上的是 ui
+                           kind="browser_only", login=getattr(last, "login", None), ui=browser_only_message(*said))
         err.login_first = first        # _fda_paths 照同一个判断决定带不带路径
         raise err from last
-
-    # 重试前那句「每次约 N 秒」：2026-10-29 实测一次解析 38.6–38.9 秒（WebKit 那层 25 秒超时占了大半）
-    BROWSER_ONLY_LOOKUP_NOTE_SEC = 40
 
     def _login_first(self):
         """登录优先那一步读哪些浏览器（resolver._login_first_browsers）；查不出来是 None。"""
@@ -2549,8 +2727,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     @staticmethod
     def _first_layer_refused_note(layers):
-        """这次解析里登录优先那一层（resolver.LOGIN_LAYER）记着某个浏览器被系统拒绝读取时，补在等待那句后面的
-        一句观察；没有就是空串。只说读不到哪个浏览器、步骤在哪儿，不说这就是拿不到流地址的原因。"""
+        """这次解析里登录优先那一层（resolver.LOGIN_LAYER）记着某个浏览器被系统拒绝读取时，等待那句详情里的
+        一行观察；没有就是空串。只说读不到哪个浏览器、步骤在哪儿，不说这就是拿不到流地址的原因。"""
         from .browser_login import BLOCKED, label
         from .resolver import LOGIN_LAYER
 
@@ -2558,13 +2736,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         blocked = [b for b, c in ((rec or {}).get("login") or {}).items() if c == BLOCKED]
         if not blocked:
             return ""
-        # 英文开头带一个空格：接在等待那句后面（中文句子直接相连）
-        return L("查流地址时没有读到 {} 里的 TikTok 登录，步骤见顶部那条提示。",
-                 " The stream URL lookup couldn’t read the TikTok sign-in from {}. The steps are in the "
-                 "notice at the top.").format(L("、", ", ").join(label(b) for b in blocked))
+        return L("未能读取 {} 的 TikTok 登录，步骤见顶部提示。",
+                 "Couldn’t read the TikTok sign-in from {}. See the notice at the top.").format(L("、", ", ").join(label(b) for b in blocked))
 
     LOGIN_SOURCE_BUDGET_SEC = 2.0     # 只读几个本地文件；到点没返回就记 null，不挡开播
-    LOGIN_INCIDENT = "login-unreadable"   # 不带 "session:"：跨场保留，读到登录才撤
 
     async def _login_source(self):
         """session_start 的 login_source。只看登录 cookie 的名字（resolver.login_source），
@@ -2579,7 +2754,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         except Exception:
             return None
 
-    async def _sync_login_incident(self, layers, login=None):
+    async def _sync_login_incident(self, layers, login=None, needed=False):
         """按这次解析里「登录直播页」那一层的记录，挂上或撤掉「没有读到 TikTok 登录」的提示。
 
         读到了可用的登录（那一层记着浏览器名）就撤；那一步没读到就挂，文字写那一步的观察和能照做的
@@ -2590,7 +2765,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         挂不挂只看登录优先那一层（不变）。文字里另外照实说同一次解析里别的层读到了谁的登录：login 是
         失败时 ResolveError.login（resolver 汇总好的），和各层记录里的 login 合在一起（_login_seen）。
         2026-10-29 那场 Safari 被系统拒绝读取、后面几层借用了 Chrome 的登录，以前这里只拿那一层的观察，
-        头一句说成了「程序没有读到浏览器里的 TikTok 登录」。"""
+        头一句说成了「程序没有读到浏览器里的 TikTok 登录」。
+
+        中控点 × 关掉过（_dismiss_incident，2026-11-11）：那一层的观察和关掉时一样（哪个浏览器、什么结果）就不再挂。
+        三种情况照常再挂：观察变了（比如开了权限、里面却没有登录）；needed=True（这次解析以 TikTok 不给流地址
+        收场，等待那句正指着顶部这条提示；同一轮 _resolve_media 里只强挂一次）；读到过登录以后又读不到（那是
+        新的一回事，解析读到、重查读到都算）。"""
         from .browser_login import BLOCKED, NOT_READ, fda_button_lines, fda_buttons_here, no_login_notice
         from .resolver import LOGIN_LAYER
 
@@ -2600,19 +2780,25 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         try:
             incidents = (getattr(self.server, "config", {}) or {}).get("incidents") or {}
             if rec.get("browser"):
+                self._login_obs = self._login_dismissed = None
                 if self.LOGIN_INCIDENT in incidents:
                     await self._incident(self.LOGIN_INCIDENT, "clear")
                 return
             observed = {b: c for b, c in (rec.get("login") or {}).items() if c != NOT_READ}
             if not observed:
                 return
-            # 系统拒绝读取时，第一行带「我加好了，再查一次」（_recheck_browser_login）；在 macOS 上那几步再配上打开
-            # 设置、在访达里选中 Python（和「终端」）的按钮（_open_fda），文字按按钮写
+            # 系统拒绝读取时，详情最后带「重新检查」（_recheck_browser_login）；在 macOS 上那几步再配上打开
+            # 设置、在访达中显示 Python（和「终端」）的按钮（_open_fda），文字按按钮写
             recheck = BLOCKED in observed.values()
             buttons = recheck and fda_buttons_here()
             text = no_login_notice(observed, self._login_seen(layers, login), buttons=buttons)
             fda = fda_button_lines() if buttons else None
             shown = incidents.get(self.LOGIN_INCIDENT) or {}
+            what = tuple(sorted(observed.items()))      # 这一层看到的：中控点 × 关掉的是「这样的观察」
+            if not shown and not needed and getattr(self, "_login_dismissed", None) == what:
+                return
+            # 先记下、再广播：那一条在 broadcast 一开始就进了服务端的记录，页面这时已经能点 ×（_dismiss_incident 读 _login_obs）
+            self._login_obs, self._login_dismissed = what, None
             if (shown.get("text") != text or bool(shown.get("recheck")) != recheck
                     or (shown.get("fda") or None) != fda):
                 extra = {}
@@ -2620,7 +2806,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     extra["recheck"] = True
                 if fda:
                     extra["fda"] = fda
-                await self._incident(self.LOGIN_INCIDENT, "warn", text, **extra)
+                await self._incident(self.LOGIN_INCIDENT, "warn", text, log=login_log.no_login(
+                    observed, self._login_seen(layers, login), buttons=buttons), **extra)
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -2646,13 +2833,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         return seen
 
     async def _recheck_browser_login(self, auto=False):
-        """「我加好了，再查一次」：中控照着「完全磁盘访问权限」那几步做完，回到程序里点了这个按钮（或者页面上有这个
+        """「重新检查」：中控照着「完全磁盘访问权限」那几步做完，回到程序里点了这个按钮（或者页面上有这个
         按钮时，从系统设置切回窗口，页面自动发一次，见 web/app.js）。
 
         2026-10-29 新 Mac 上，做完以后在点「开始翻译」之前没有任何地方告诉中控成没成：程序只在启动时、开场时的
         整轮自检和下一次解析时才重新看权限；持续提示只在内存里，程序一重开就没了，跟权限生没生效无关。现在当场看：
           * 对装了的浏览器跑一遍 browser_login.probe（不解密、不碰钥匙串，读 Safari 实测 0.0 秒），放进线程；
-          * 照 _refresh_asr_check 的做法只替换自检里「浏览器登录态」那一行，再 _publish_selfcheck（审计照
+          * 照 _refresh_asr_check 的做法只替换自检里「浏览器登录」那一行，再 _publish_selfcheck（审计照
             _audit_selfcheck，只记等级变了的行）；
           * 登录优先那一步要读的浏览器（没点名时只有 Safari）都读到登录：撤掉「没有读到 TikTok 登录」那条提示；
             读得到、没有登录：那条提示换成叫人去登录的那种（不再带这个按钮，也不带上一次解析里「后面几步借用了谁」
@@ -2692,6 +2879,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         first = {b: observed[b] for b in wanted if b in observed}
         shown = self._incident_shown(self.LOGIN_INCIDENT)
         if first and set(first.values()) == {bl.OK}:
+            self._login_obs = self._login_dismissed = None      # 读到过登录：之后又读不到是新的一回事（同 _sync_login_incident）
             if shown is not None:
                 await self._incident(self.LOGIN_INCIDENT, "clear")
         elif first and shown is not None and bl.BLOCKED not in first.values():
@@ -2699,8 +2887,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 看到的，两件事拼成一句就成了「同一次解析里 Safari 读得到、Chrome 被借用」，哪一次解析都没这样过。
             # 下一次解析照它自己的记录再补上那一句
             text = bl.no_login_notice(first)
+            self._login_obs = tuple(sorted(first.items()))      # 之后点 × 关掉的是这一种观察；先记下、再广播
             if shown.get("text") != text or shown.get("recheck"):
-                await self._incident(self.LOGIN_INCIDENT, "warn", text)
+                await self._incident(self.LOGIN_INCIDENT, "warn", text, log=login_log.no_login(first))
         last, self._login_recheck_last = getattr(self, "_login_recheck_last", None), dict(first)
         if auto and last == first:
             return
@@ -2710,8 +2899,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     FDA_OPEN_TIMEOUT_SEC = 10
 
     def _open_fda(self, kind):
-        """「完全磁盘访问权限」那几步旁边的按钮（持续提示和自检「浏览器登录态」那一行上，web/app.js fdaButton）：
-        open_fda_settings 打开那一页，reveal_python 在访达里选中解释器，reveal_terminal 在访达里选中「终端」。
+        """「完全磁盘访问权限」那几步旁边的按钮（持续提示和自检「浏览器登录」那一行上，web/app.js fdaButton）：
+        open_fda_settings 打开那一页，reveal_python 在访达中显示解释器，reveal_terminal 在访达中显示「终端」。
 
         2026-10-29 用户照着黄条的文字做不下来，是我们替他执行了这两条 open，他拖进去才成功。页面只发类型，不读别的
         字段：argv 写死在 browser_login.fda_open_argvs，只打开系统界面，程序绝不自己改系统设置。放后台跑、立刻返回
@@ -2810,11 +2999,18 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     def _new_session_state(self, audit):
         """一场直播的观察状态。重连循环、拉流 reader 和统计循环共用这一份；晚到的旧任务
         手里拿的是自己那一份，写不进下一场（同 my_audit 的道理）。"""
+        # 翻译用量开账（app/usage_meter.py）：同一个 audit 再调是空操作。出什么错都不挡开场，只是这一场没有用量那一行；
+        # 在开场时 import，直播中第一句翻译就不用付第一次 import 的读盘
+        try:
+            from . import usage_meter
+            usage_meter.open_book(audit)
+        except Exception:
+            pass
         return {
             # 识别风险的逐场计数（app/asr_risk.py），收尾时写进 session_end.asr_risk。总闸
             # TLT_ASR_SAFEGUARDS 每场开始时读一次，同一场里不会一半段有标记一半没有
             "asr_risk": asr_risk.RiskCounter(enabled=asr_risk.master_switch_on()),
-            # 字幕上的「语音识别不确定」角标开不开，同样每场读一次（见 _asr_chip_setting）
+            # 字幕上的「识别存疑」角标开不开，同样每场读一次（见 _asr_chip_setting）
             "asr_chip": self._asr_chip_setting(),
             "audit": audit,
             "clock": (time.time(), time.monotonic()),   # _check_clock_gap 上一次的读数
@@ -2893,6 +3089,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             translated = None
         if translated is not None:
             fields["comment_translation"] = translated
+        # 翻译用量（app/usage_meter.py）：按 audit 取这一场自己那一本。没开过账、只用本机模型、什么都没翻的一场是 None，
+        # 不带这个键，session_end 和以前逐字节一样；算不出来也不带，不抛
+        try:
+            from . import usage_meter
+            used = usage_meter.summary(audit)
+        except Exception:
+            used = None
+        if used:
+            fields["api_usage"] = used
         return fields
 
     def _asr_session_end(self, sess, end, release=True):
@@ -2954,7 +3159,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             pass
 
     # 停止或一场结束时，各条 session: 提示怎么收（下一场开始时 _clear_session_incidents 全部撤掉）：
-    #   撤掉：描述「正在进行」、监听停了就不成立的——「网络恢复后自动重连」、音频到达率、
+    #   撤掉：描述「正在进行」、监听停了就不成立的——「网络恢复后自动重新连接」、音频到达率、
     #         「程序继续监听」的安静提示和「只有一部分过了识别门限」、「已 N 分钟没收到直播音频」
     #         （ONGOING_INCIDENTS）
     #   改写：承诺「会继续重试」的——审计写不进去（_settle_audit_incident）、远程引擎被拒
@@ -2996,15 +3201,17 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         try:
             if unwritten is not None:
                 await self._incident("session:audit-write", "error",
-                                     self._audit_unwritten_text(unwritten))
+                                     self._audit_unwritten_text(unwritten),
+                                     log=incident_log.audit_unwritten(unwritten))
             else:
                 await self._incident("session:audit-write", "warn",
-                                     self._audit_recovered_text(audit))
+                                     self._audit_recovered_text(audit),
+                                     log=incident_log.audit_recovered(getattr(audit, "last_gap", None)))
         except Exception:
             pass
 
     async def _settle_engine_incident(self):
-        """远程引擎被拒那句里的「程序每 N 秒再试一次」只在监听时成立：停了改成已经发生的
+        """远程引擎被拒那句里的「每 N 秒重试一次」只在监听时成立：停了改成已经发生的
         事和下一步。本地引擎连续出错那句本来就只是记录和建议，不动。"""
         info = getattr(self, "_engine_rejection", None)
         if not info or not getattr(self, "_engine_incident_up", False):
@@ -3013,14 +3220,18 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         try:
             await self._incident(
                 self.ENGINE_INCIDENT, "error",
-                L("{}，之后的字幕只显示了原文（违禁词报警不受影响）。下一场开始后会再试；"
-                  "可以在「设置 > 翻译引擎」里{}",
-                  "{}. Captions after that showed only the original text (banned-term alerts "
-                  "weren’t affected). The app tries again when the next session starts. In "
-                  "Settings > Translation Engine, you can {}.").format(
-                    info["what"], L("换一个引擎", "choose another engine") if info["status"] == 404
-                    else L("重新填写密钥，或换一个引擎",
-                           "re-enter the API key or choose another engine")))
+                with_detail(
+                    info["main"],
+                    L("本场后半段字幕仅有原文，违禁词报警未受影响。",
+                      "Later captions in this session show only the original text. Banned-term alerts "
+                      "weren’t affected."),
+                    L("在「字幕 > 翻译引擎」中更换引擎。下一场将再次尝试。",
+                      "In Captions > Translation Engine, choose another engine. The app tries again next "
+                      "session.") if info["status"] == 404
+                    else L("在「字幕 > 翻译引擎」中重新填写密钥或更换引擎。下一场将再次尝试。",
+                           "In Captions > Translation Engine, re-enter the API key or choose another "
+                           "engine. The app tries again next session."),
+                    info["code"]), log=incident_log.engine_settled(info["what"], info["status"]))
         except Exception:
             pass
 
@@ -3077,25 +3288,27 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                             mono_sec=mono_sec, clocks_diverged=diverged)
             span = "{}–{}".format(time.strftime("%H:%M", time.localtime(prev_wall)),
                                   time.strftime("%H:%M", time.localtime(wall)))
+            again = (L("本场第 {} 次。", "Times this session: {}.").format(sess["gap_count"])
+                     if sess["gap_count"] > 1 else "")
             if diverged:
-                text = L("{} 电脑休眠或挂起了约 {}，程序没有运行，这段时间的直播没有监听。"
-                         "直播期间请接电源、不要合盖",
-                         "{} This computer was asleep or suspended for about {}. The app "
-                         "wasn’t running, so that part of the stream wasn’t monitored. During "
-                         "streams, keep the computer plugged in with the lid open."
-                         ).format(span, self._duration_text(gap))
+                text = with_detail(
+                    L("电脑休眠约 {}，未监听", "Computer slept for about {}. Not monitored.").format(
+                        self._duration_text(gap)),
+                    L("{} 电脑休眠或挂起，期间未监听。",
+                      "{}: this computer was asleep or suspended and wasn’t monitoring.").format(span),
+                    L("直播时接通电源，勿合盖。",
+                      "During streams, keep the computer plugged in with the lid open."), again)
             else:
-                text = L("{} 程序约 {}没有运行，这段时间的直播没有监听。"
-                         "直播期间请接电源、不要让电脑休眠",
-                         "{} The app wasn’t running for about {}, so that part of the stream "
-                         "wasn’t monitored. During streams, keep the computer plugged in and "
-                         "don’t let it sleep.").format(span, self._duration_text(gap))
-            if sess["gap_count"] > 1:
-                text = L("本场第 {} 次：{}",
-                         "{1} This has happened {0} times this session.").format(
-                    sess["gap_count"], text)
+                text = with_detail(
+                    L("程序未运行约 {}，未监听", "App wasn’t running for about {}. Not monitored.").format(
+                        self._duration_text(gap)),
+                    L("{} 程序未运行，期间未监听。",
+                      "{}: the app wasn’t running and wasn’t monitoring.").format(span),
+                    L("直播时接通电源，避免电脑休眠。",
+                      "During streams, keep the computer plugged in and awake."), again)
             print("[时钟] 墙钟走了 {:.0f} 秒、单调时钟走了 {:.0f} 秒".format(wall_sec, mono_sec))
-            await self._incident(self.CLOCK_GAP_INCIDENT, "warn", text)
+            await self._incident(self.CLOCK_GAP_INCIDENT, "warn", text, log=incident_log.clock_gap(
+                span, self._duration_text(gap), diverged, sess["gap_count"]))
             self._arm_clock_gap_clear()       # 重新计时：这一次之后 CLOCK_GAP_CLEAR_SEC 秒没再跳就收起
             # 睡着之前的连接多半已经失效：醒来 5 秒内没有新音频就直接断开这一轮、马上重连，
             # 不再干等 20 秒看门狗。只在两个钟对不上时这么做——事件循环卡住时数据还在管道里
@@ -3159,11 +3372,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         await self._check_clock_gap(sess.get("tick_sec") or self.STATS_TICK_SEC)
 
     def _gap_lead(self, gap):
-        """时钟跳变之后状态文字的开头。两个钟对不上才说休眠或挂起，否则只说程序没有运行。"""
+        """时钟跳变之后状态文字详情里的一行。两个钟对不上才说休眠或挂起，否则只说程序没有运行。"""
         if gap.get("diverged"):
-            return L("电脑刚从休眠或挂起中恢复",
-                     "This computer just resumed after sleep or suspension")
-        return L("程序刚才约 {}没有运行", "The app wasn’t running for about {}").format(
+            return L("电脑刚从休眠或挂起中恢复。",
+                     "This computer just resumed after sleep or suspension.")
+        return L("程序约 {}未运行。", "The app wasn’t running for about {}.").format(
             self._duration_text(gap.get("sec") or 0))
 
     def _note_stream_resumed(self, sess, now):
@@ -3203,11 +3416,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 elif kind == "quiet":
                     await self._incident(
                         "session:quiet_audio", "warn",
-                        L("已收到 {:.0f} 秒直播音频，但音量一直低于识别门限，没有送去识别；"
-                          "程序继续监听",
-                          "{:.0f} sec of stream audio arrived, but its volume stayed below the "
-                          "speech recognition threshold, so none of it was transcribed. "
-                          "Monitoring continues.").format(data["audio_sec"]))
+                        with_detail(
+                            L("直播声音：音量过低 · 未检测违禁词",
+                              "Stream audio: Too quiet · Not checked for banned terms"),
+                            L("已收到 {:.0f} 秒声音，音量低于识别门限，未识别。",
+                              "{:.0f} sec of audio arrived below the speech recognition threshold "
+                              "and wasn’t transcribed.").format(data["audio_sec"]),
+                            L("监听仍在继续。", "Monitoring continues.")),
+                        log=incident_log.quiet_audio(data["audio_sec"]))
                     # 「一段都没送去识别」比「只有一部分送去了」要紧，同一件事界面上只留这一条。部分送识别那条
                     # 在切出语音之后、下一个窗口还没回升时重新挂出来（AudioFlowMeter 每个窗口都报 gated_more）
                     await self._incident(self.GATED_INCIDENT, "clear")
@@ -3226,12 +3442,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         没送去识别的那些整段每一帧都低于识别门限（切段器只扔这种），所以「其余的」照实这么说。"""
         audio = float(data.get("audio_sec") or 0.0)
         sent = min(float(data.get("sent_sec") or 0.0), audio)
-        return L("近 {}收到 {:.0f} 秒直播音频，只有 {:.0f} 秒送去了识别，其余的音量一直低于识别门限；"
-                 "程序继续监听",
-                 "In the last {}, {:.0f} sec of stream audio arrived, but only {:.0f} sec was sent to "
-                 "speech recognition. The rest stayed below the speech recognition threshold. "
-                 "Monitoring continues.").format(
-            cls._duration_text(data.get("wall_sec") or 0.0), audio, sent)
+        return with_detail(
+            L("直播声音：部分音量过低 · 部分未检测违禁词",
+              "Stream audio: Some too quiet · Some not checked for banned terms"),
+            L("近 {}收到 {:.0f} 秒声音，识别了 {:.0f} 秒，其余音量低于识别门限。",
+              "In the last {}, {:.0f} sec of audio arrived and {:.0f} sec was sent to speech "
+              "recognition. The rest was below the threshold.").format(
+                cls._duration_text(data.get("wall_sec") or 0.0), audio, sent),
+            L("监听仍在继续。", "Monitoring continues."))
 
     @staticmethod
     def _write_gated_audit(audit, state, data):
@@ -3268,7 +3486,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         text = self._gated_text(data)
         shown = self._incident_shown(self.GATED_INCIDENT) or {}
         if shown.get("text") != text:
-            await self._incident(self.GATED_INCIDENT, "warn", text)
+            audio = float(data.get("audio_sec") or 0.0)
+            await self._incident(self.GATED_INCIDENT, "warn", text, log=incident_log.gated_audio(
+                self._duration_text(data.get("wall_sec") or 0.0), audio,
+                min(float(data.get("sent_sec") or 0.0), audio)))
 
     def _record_stream_break(self, sess, source, reason, error, got_audio, audio_secs,
                              meter, discarded=None):
@@ -3356,11 +3577,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         tries = 0
         while tries * self.NETWORK_RETRY_SEC < self.NETWORK_GIVE_UP_SEC:
             deaf = time.time() - (sess.get("deaf_since") or since)
-            text = L("本机连不上 www.tiktok.com，已 {}没有监听，网络恢复后自动重连",
-                     "This computer can’t reach www.tiktok.com. Nothing has been monitored "
-                     "for {}. The app reconnects when the network is back.").format(
-                self._duration_text(deaf))
-            await self._incident("session:network", "error", text)
+            text = with_detail(
+                L("网络：无法连接 TikTok · 已 {}未监听",
+                  "Network: Can’t reach TikTok · Not monitoring for {}").format(
+                    self._duration_text(deaf)),
+                L("网络恢复后自动重新连接。", "The app reconnects when the network is back."))
+            await self._incident("session:network", "error", text, log=incident_log.network(self._duration_text(deaf)))
             await self.server.status("connecting", text)
             await asyncio.sleep(self.NETWORK_RETRY_SEC)
             tries += 1
@@ -3369,10 +3591,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if audit is not None:
                     audit.network_up(time.time() - since)
                 await self._incident("session:network", "clear")
-                # 状态行上还是上面那句「本机连不上 www.tiktok.com…」：调用方接着去解析，解析要走好几层、可能要
+                # 状态行上还是上面那句「无法连接 TikTok…」：调用方接着去解析，解析要走好几层、可能要
                 # 几十秒，这期间横幅一直说连不上（#143 审查 U6）。撤掉持续提示时一起换成正在做的事
-                await self.server.status("connecting", L("正在解析直播流地址…",
-                                                         "Getting the stream URL…"))
+                await self.server.status("connecting", L("直播流：正在获取流地址…",
+                                                         "Live stream: Looking up the stream URL…"))
                 print("[网络] 已恢复，继续重连")
                 return True
         await self._incident("session:network", "clear")
@@ -3383,12 +3605,16 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         """只说接口返回了什么（CLAUDE.md 第八条）。2 本不该出现在「不在播」判定里，
         出现了也照实写出数字，按未知状态去等（等待有上限）。"""
         if status is None:
-            return L("TikTok 接口这次没有给出房间状态",
-                     "TikTok’s API didn’t return a stream status this time")
+            return L("TikTok 未返回直播状态", "TikTok returned no stream status")
         if status == 2:
-            return L("TikTok 接口返回房间状态 2", "TikTok’s API returned stream status 2")
-        return L("TikTok 接口返回房间状态 {}（{}）", "TikTok’s API returned stream status {} ({})").format(
-            status, L("已结束", "ended") if status == 4 else L("不是在播状态", "not live"))
+            return L("TikTok 返回状态 2", "TikTok returned status 2")
+        if status == 4:
+            return L("TikTok 返回：已结束（状态 4）", "TikTok returned: ended (status 4)")
+        return L("TikTok 返回：未在直播（状态 {}）", "TikTok returned: not live (status {})").format(status)
+
+    def _room_status_line(self, status):
+        """上面那句单独成一行（状态文字的详情）。"""
+        return L("{}。", "{}.").format(self._room_status_text(status))
 
     async def _probe_room_status(self, url):
         from .resolver import probe_room_status
@@ -3416,7 +3642,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if status == LIVE_STATUS:
                 return "live", waited
         if status == ENDED_STATUS:
-            await self.server.status("ended", LIVE_ENDED_NOTE)
+            await self.server.status("ended", "")
             print("[信息] 直播已结束。可在网页里输入新地址继续。")
             sess["end"] = {"reason": "offline", "status": status}
             return "ended", waited
@@ -3438,9 +3664,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         delay = max(self.OFFLINE_RECHECK_SEC, self._room_token_eta(sess))
         await self.server.status(
             "connecting",
-            L("{}，{}；{:.0f} 秒后再查一次再下结论…",
-              "{}. {}. Checking again in {:.0f} sec before deciding…").format(
-                self._gap_lead(gap), self._room_status_text(status), delay))
+            with_detail(
+                L("直播流：正在确认直播状态…", "Live stream: Checking the stream status…"),
+                self._gap_lead(gap), self._room_status_line(status),
+                L("{:.0f} 秒后再次检查。", "Checking again in {:.0f} sec.").format(delay)),
+            tone="attn")
         await asyncio.sleep(delay)
         waited += delay
         waited += await self._room_token(sess)      # 令牌这时已经够了；不够（钟被拨过）再等
@@ -3467,13 +3695,16 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if gap is None:
             return False, probes
         sess["gap"] = None
-        total = len(self.DIRECT_RECHECK_DELAYS)
+        total = len(self.DIRECT_RECHECK_DELAYS) + 1     # 界面上「第 n/m 次」的 m：连同上面已经问过的那一次
         for i, delay in enumerate(self.DIRECT_RECHECK_DELAYS, 1):
             await self.server.status(
-                "connecting", L("{}，这个直连地址暂时拉不到数据；{:.0f} 秒后再试（第 {}/{} 次）…",
-                                "{}. This stream URL isn’t returning data right now. Trying "
-                                "again in {:.0f} sec (attempt {} of {})…").format(
-                    self._gap_lead(gap), delay, i, total))
+                "connecting", with_detail(
+                    L("直播流：流地址无数据，{:.0f} 秒后重试",
+                      "Live stream: No data. Retrying in {:.0f} sec.").format(delay),
+                    self._gap_lead(gap),
+                    # 说的是刚才没数据的那一次（i=1 是上面问过的第一次），不是接下来要试的
+                    L("第 {}/{} 次。", "Attempt {} of {}.").format(i, total)),
+                tone="attn")
             await asyncio.sleep(delay)
             probes += 1
             if await _media_url_works(media):
@@ -3497,17 +3728,16 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if gap > self.HOST_WAIT_POLL_SEC:
                 if polled and waited + gap > self.HOST_WAIT_MAX_SEC:
                     break
-                text = L("{}，为少向 TikTok 发请求，{}后再复查（已等 {:.0f} 分钟）…",
-                         "{}. To keep requests to TikTok low, the app checks again in {} "
-                         "({:.0f} min so far)…").format(
-                    self._room_status_text(status), self._duration_text(gap), waited / 60)
+                next_check = L("{}后再次检查，以减少对 TikTok 的请求，已等待 {:.0f} 分钟。",
+                               "Checking again in {} to keep requests to TikTok low. Waited {:.0f} min."
+                               ).format(self._duration_text(gap), waited / 60)
             else:
-                text = L("{}，每 {:.0f} 秒复查一次，最多 {:.0f} 分钟（已等 {:.0f} 分钟）…",
-                         "{}. Checking every {:.0f} sec for up to {:.0f} min ({:.0f} min so far)…"
-                         ).format(
-                    self._room_status_text(status), self.HOST_WAIT_POLL_SEC,
-                    self.HOST_WAIT_MAX_SEC / 60, waited / 60)
-            await self.server.status("connecting", text)
+                next_check = L("每 {:.0f} 秒检查一次，最多 {:.0f} 分钟，已等待 {:.0f} 分钟。",
+                               "Checking every {:.0f} sec for up to {:.0f} min. Waited {:.0f} min."
+                               ).format(self.HOST_WAIT_POLL_SEC, self.HOST_WAIT_MAX_SEC / 60, waited / 60)
+            text = with_detail(L("直播流：等待直播恢复", "Live stream: Waiting for the stream to resume"),
+                               self._room_status_line(status), next_check)
+            await self.server.status("connecting", text, tone="attn")
             await asyncio.sleep(gap)
             waited += gap
             polled = True
@@ -3525,16 +3755,18 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             print("[信息] 房间接口回到在播状态，重新解析")
             return "live", waited
         if outcome == "ended":
-            await self.server.status("ended", LIVE_ENDED_NOTE)
+            await self.server.status("ended", "")
             sess["end"] = {"reason": "offline", "status": status,
                            "waited_sec": int(round(waited))}
         else:
             await self.server.status(
-                "ended", L("{:.0f} 分钟内 TikTok 接口一直没有返回在播状态（最后一次：{}），"
-                           "监听已停止。可以点「开始翻译」重新开始。",
-                           "TikTok’s API didn’t report the stream as live for {0:.0f} min. "
-                           "Last check: {1}. Monitoring stopped. Click Start to start again."
-                           ).format(waited / 60, self._room_status_text(status)))
+                "ended", L("监听：已停止 · 未查到开播状态\n"
+                           "{:.0f} 分钟内 TikTok 未返回在播状态，最后一次：{}。\n"
+                           "点「开始翻译」可重新监听。",
+                           "Monitoring: Stopped · Stream not reported live\n"
+                           "TikTok didn’t report the stream as live for {:.0f} min. Last check: {}.\n"
+                           "Click Start to monitor again."
+                           ).format(waited / 60, self._room_status_text(status)), tone="fail")
             sess["end"] = {"reason": "host_wait_timeout", "status": status,
                            "waited_sec": int(round(waited))}
         print("[信息] 等房间恢复在播：{}".format(outcome))
@@ -3542,7 +3774,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     async def _run_session(self, url):
         from .asr import create_transcriber, forget_exception_locals
-        from .resolver import ResolveError, is_direct_url
+        from .resolver import ResolveError, is_direct_url, ui_text
 
         sess = getattr(self, "_session_state", None)
         if sess is None or sess.get("audit") is not self.audit:
@@ -3552,7 +3784,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         from .reconnect_policy import make_policy
         if sess.get("policy") is None:
             sess["policy"] = make_policy(is_direct_url(url))
-        await self.server.status("connecting", L("正在解析直播流地址…", "Getting the stream URL…"))
+        await self.server.status("connecting", L("直播流：正在获取流地址…",
+                                                 "Live stream: Looking up the stream URL…"))
         try:
             media = await self._resolve_media(url, sess=sess)
             self._resolve_fail_streak = 0
@@ -3562,10 +3795,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 页面每条路径渲染成一行可复制的代码行。不从文字里认路径：conda、用户目录下的路径可能带空格。
             # 不复用 command：command 是可以原样照做的命令，路径不是。没有这个观察就不带这个键
             paths = _fda_paths(exc)
-            if paths:
-                await self.server.status("error", of(exc), paths=paths)
-            else:
-                await self.server.status("error", of(exc))
+            extra = {"paths": paths} if paths else {}
+            if exc.kind == "offline":           # 主播没在播，不是程序出错：横幅的灯画黄
+                extra["tone"] = "attn"
+            await self.server.status("error", ui_text(exc), **extra)
             print("[错误] {}".format(exc))
             sess["end"] = {"reason": "resolve_error", "kind": exc.kind}
             return
@@ -3589,7 +3822,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 热词提示（主播 / 品牌词表）不进 key（专家审查 M7）：以前进了，换一位主播热词一变就新建识别器——ct2 后端
         # 加载新模型时旧的还在内存里，两份同时驻留（规则三那类事故）；mlx 的权重是类级缓存，只是白白重新预热。
         # 现在每场拿到识别器之后直接赋 hotwords（_set_hotwords），换主播不重新加载
-        hotwords = self.glossary.asr_prompt()
+        # 热词句是西语：主播语言里没有西语的场次不带（app/room_language.py）
+        hotwords = self.glossary.asr_prompt() if self._room().hotwords else None
         key = (backend, model, device, compute, self.args.source,
                self.args.beam, self.args.context, temperature)
         config = {"backend": backend, "model": model, "device": device,
@@ -3601,7 +3835,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._stage(sess, "model_load", self.STAGE_MODEL_LOAD_SEC)
         # 上一场「改用 CPU」的加载被停止打断、还在线程里跑：先等它，别和下面的加载同时驻留两份
         await self._settle_fallback_load(key)
-        # 待机时点了「现在下载」、还没下完：先等它下完，下面的加载命中缓存，不并行起第二份下载
+        # 待机时点了「下载」、还没下完：先等它下完，下面的加载命中缓存，不并行起第二份下载
         await self._settle_asr_fetch()
         if self._transcriber is None or self._transcriber_key != key:
             # 正在用的是出错后改用的 CPU 模型：先放掉再加载新配置，两个模型不同时驻留
@@ -3615,10 +3849,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 size_note = L("可能较大", "may be large")
             await self.server.status(
                 "connecting",
-                L("正在加载语音识别模型 {}（仅首次使用需下载，{}，进度会显示在这里）…",
-                  "Loading speech model {}… It downloads the first time only ({}). "
-                  "Progress appears here.")
-                .format(model, size_note))
+                with_detail(
+                    L("语音模型：加载中", "Speech model: Loading…"),
+                    L("{}，首次使用需下载（{}）。", "{}. Downloads the first time only ({}).")
+                    .format(model, size_note)))
             # 关键：把「正在加载」这件事本身记下来。模型要几分钟，用户等不及
             # 点停止再开始时，取消只会解绑协程、线程仍在后台加载；若不认这个
             # 在途任务，每次重来都会再起一个数 GB 的模型，几轮就把内存吃光。
@@ -3675,7 +3909,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         transcriber = self._transcriber
         # 拿到的可能是上一场（别的主播）留下的、上一场在途的加载、或者上一场改用的 CPU 模型（同一个 key）：
         # 热词一律换成这一场的，asr_config 记的指纹也就是这一场的
-        _set_hotwords(transcriber, hotwords)
+        _set_hotwords(transcriber, hotwords, self.glossary.asr_prompt())
         sess["end"] = None
         self._stage(sess, "other", self.STAGE_OTHER_SEC)
         if my_audit is not None:
@@ -3697,8 +3931,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         policy = sess["policy"]
         sess["round_mode"] = "lookup"
         while True:
-            await self.server.status("connecting", L("正在连接直播音频流…",
-                                                     "Connecting to the stream audio…"))
+            await self.server.status("connecting", L("直播流：连接中", "Live stream: Connecting…"))
             got_audio, audio_secs = await self._stream_session(
                 media, slot, denoise, loop, sess=sess)
             if audio_secs >= 30:
@@ -3710,11 +3943,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                         works, probes = await self._direct_media_works(media, sess)
                     if not works:
                         await self.server.status(
-                            "ended", L("这个直连地址已经拉不到数据，监听已停止。"
-                                       "可以输入直播间地址或新的流地址继续。",
-                                       "This stream URL isn’t returning data anymore. "
-                                       "Monitoring stopped. Enter a live link or a new "
-                                       "stream URL to continue."))
+                            "ended", with_detail(
+                                L("监听：已停止 · 流地址无数据",
+                                  "Monitoring: Stopped · No data from the stream URL"),
+                                L("输入直播间链接或新的流地址，再点「开始翻译」。",
+                                  "Enter the live link or a new stream URL, then click Start.")),
+                            tone="fail")
                         print("[信息] 直连地址已拉不到数据，监听停止。")
                         sess["end"] = {"reason": "stream_ended", "probes": probes}
                         return
@@ -3731,16 +3965,18 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 plan = policy.plan(silent_sec=watch.silent_for() if watch is not None else None)
                 if plan is None:
                     await self.server.status(
-                        "error", L("直播流多次中断且自动重连失败。请确认直播还在进行、"
-                                   "网络正常，然后点「开始翻译」重试。",
-                                   "The stream was interrupted several times and couldn’t "
-                                   "reconnect. Check that the stream is still live and your "
-                                   "network is working, then click Start."))
+                        "error", with_detail(
+                            L("监听：已停止 · 重新连接失败", "Monitoring: Stopped · Couldn’t reconnect"),
+                            L("直播流多次中断，未能重新连接。",
+                              "The stream was interrupted several times and couldn’t reconnect."),
+                            L("1. 确认直播仍在进行、网络正常。",
+                              "1. Check that the stream is still live and your network is working."),
+                            L("2. 点「开始翻译」。", "2. Click Start.")))
                     print("[信息] 自动重连预算用尽，放弃。")
                     sess["end"] = policy.exhausted()
                     return
                 self._note_reconnect_plan(sess, policy, plan)
-                await self.server.status("connecting", self._reconnect_text(sess, policy, plan))
+                await self.server.status("connecting", self._reconnect_text(sess, policy, plan), tone="attn")
                 if plan.delay:
                     with self._stage_during(sess, "backoff",
                                             plan.delay + self.STAGE_BACKOFF_SLACK_SEC):
@@ -3752,12 +3988,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 # 本机连不上 TikTok 时不去解析，也不算进重连预算（直连地址不走这一步）
                 if not direct and not await self._network_wait_staged(sess):
                     await self.server.status(
-                        "error", L("本机连不上 www.tiktok.com 已超过 {:.0f} 分钟，监听已停止。"
-                                   "网络恢复后点「开始翻译」重新开始。",
-                                   "This computer couldn’t reach www.tiktok.com for over "
-                                   "{:.0f} min. Monitoring stopped. When the network is back, "
-                                   "click Start to start again.").format(
-                                     self.NETWORK_GIVE_UP_SEC / 60))
+                        "error", with_detail(
+                            L("监听：已停止 · 无法连接 TikTok", "Monitoring: Stopped · Can’t reach TikTok"),
+                            L("超过 {:.0f} 分钟无法连接 www.tiktok.com。",
+                              "Couldn’t reach www.tiktok.com for over {:.0f} min.").format(
+                                self.NETWORK_GIVE_UP_SEC / 60),
+                            L("网络恢复后，点「开始翻译」。",
+                              "When the network is back, click Start.")))
                     print("[信息] 网络长时间不通，放弃重连。")
                     sess["end"] = {"reason": "network_down",
                                    "down_sec": int(self.NETWORK_GIVE_UP_SEC)}
@@ -3797,7 +4034,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         30 秒只吐 2 秒音频，用墙钟会把这种「假连接」当成播得好好的，
         重连预算被错误重置后放弃分支永远走不到。
 
-        流自然断开时（专家审查 B3a）：reader 一结束就把状态改成「直播流中断，正在重连…」，不等识别把
+        流自然断开时（专家审查 B3a）：reader 一结束就把状态改成「已中断，重新连接中」，不等识别把
         积压做完；识别排空仍在这一轮里做完（stream_break、last_round 在下一轮解析之前写好，线程池在
         最后一段识别完之后才关）。翻译排空交给后台任务、不挡重连——只有调用方传了 sess（重连循环）时
         才这样：后台任务登记在 sess["translation_drains"]，这一场收尾时由 _end_session 等完或取消；
@@ -3819,6 +4056,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 也可以是裸识别器（这时没有换模型需要的配置，出错只报告不换）
         slot = transcriber if isinstance(transcriber, _ASRSlot) else _ASRSlot(
             transcriber, audit=sess["audit"])
+        room = self._room()
         got_audio = False
         audio_secs = 0.0
         # 音频缓冲按**秒数**预算，不按段数——段数上限在 9 秒片段下是 27 秒缓冲、
@@ -4001,6 +4239,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                         self._stage(sess, "streaming", None)
                         # 空 detail：横幅收起。「已连接，开始识别」是常态不是问题，
                         # 状态胶囊的「直播中」已经说了；横幅只留给真出了问题的时候
+                        await self._mark_session_live()     # 这一场第一次到直播中才记开播时间
                         await self.server.status("live", "")
                     audio_secs += FRAME_SEC
                     sess["last_frame_wall"] = now
@@ -4048,8 +4287,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             # 以前要等识别把积压做完、翻译再等最多 5 秒才改口，这段时间界面一直显示「直播中」。识别排空
             # 期间出来的字幕照常上屏。这一轮没宣布过直播中（一帧都没拉到）时界面本来就是「正在连接」，不改口
             if got_audio:
-                await self.server.status("connecting", L("直播流中断，正在重连…",
-                                                         "The stream was interrupted. Reconnecting…"))
+                await self.server.status("connecting", L("直播流：已中断，重新连接中",
+                                                         "Live stream: Interrupted. Reconnecting…"),
+                                         tone="attn")
 
         async def asr_worker():
             asr_failures = 0
@@ -4069,10 +4309,19 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._asr_inflight = inflight
                 failure = None
                 asr_now["sec"] = len(segment) / 2.0 / SAMPLE_RATE
+                if room.follows_audio:
+                    self._follow_room_hotwords(slot, room)
                 try:
+                    before = _filter_state(slot.transcriber) if room.follows_audio else None
                     result = await loop.run_in_executor(
                         asr_pool, _locked_transcribe, slot.transcriber, segment
                     )
+                    room.note(result.language, shown=bool(result.text),
+                              heard=bool(result.raw_text or result.text))
+                    if (room.follows_audio and is_spanish(result.language)
+                            and self._follow_room_hotwords(slot, room)):
+                        # 热词拿掉以后又听到西语：这一段带上热词重听一遍，别让开口的头一段漏掉
+                        result = await self._hear_again(slot, segment, result, before, asr_pool, loop)
                 except Exception as exc:
                     failure = exc
                     # 回溯里的帧连着模型（mlx_whisper.transcribe 的局部变量 model、faster-whisper
@@ -4309,6 +4558,59 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 "compute_type": (getattr(transcriber, "compute_type", None)
                                  or config.get("compute_type"))}
 
+    def _new_room(self):
+        """按「主播语言」新建一个 RoomLanguage。连 args.source 都没有的半成品按默认语言（es,en）算。"""
+        return RoomLanguage(getattr(getattr(self, "args", None), "source", DEFAULT_SOURCE_LANG))
+
+    def _room(self):
+        """这一场的 RoomLanguage（_begin_session 建的）；没走过 __init__ 的半成品现建一个。"""
+        room = getattr(self, "room_language", None)
+        if room is None:
+            room = self.room_language = self._new_room()
+        return room
+
+    @staticmethod
+    def _follow_room_hotwords(slot, room):
+        """自动识别时，每识别一段之前看一眼西语热词还该不该带（RoomLanguage.hotwords），变了就换上并记审计：
+        开场那条 asr_config 记的是当时的提示词指纹，中途换了事后要对得上。返回这一次是不是刚带上。
+
+        只赋属性，不走 _set_hotwords：那边会清掉滚动上下文和文字系统历史，那是换了主播才该做的，这里还是同一位。
+        识别一段接一段地跑，这时没有别的段在读它。中途改用 CPU 识别时新识别器按 slot.config 带着热词建，
+        下一段之前在这里对齐。"""
+        hotwords = slot.config.get("hotwords")
+        want = hotwords if room.hotwords else None
+        if not hotwords or getattr(slot.transcriber, "hotwords", None) == want:
+            return False
+        try:
+            slot.transcriber.hotwords = want
+        except AttributeError:
+            return False                # 测试里不收属性的替身
+        print("[信息] 自动识别：{}".format(
+            "听到西语，带上西语热词" if want else "一直没听到西语，不再带西语热词"))  # i18n: terminal
+        if slot.audit is not None:
+            slot.audit.asr_hotwords(want is not None)
+        return want is not None
+
+    @staticmethod
+    async def _hear_again(slot, segment, first, before, asr_pool, loop):
+        """同一段音频带着刚换上的热词再识别一遍（自动识别，见 app/room_language.py），返回该用的那一份结果。
+
+        过滤器的状态先退回识别这一段之前：不退的话，同一段音频听两遍会被当成「连着两段同一种文字」放行。
+        第二遍出错、或者第二遍什么都没有，用第一遍的：重听只许多听出东西，不许丢。"""
+        from .asr import forget_exception_locals
+        from .audit import strip_url_queries
+        restore = getattr(slot.transcriber, "restore_filter_state", None)
+        if before is not None and callable(restore):
+            restore(before)
+        try:
+            again = await loop.run_in_executor(asr_pool, _locked_transcribe, slot.transcriber, segment)
+        except Exception as exc:
+            forget_exception_locals(exc)
+            print("[警告] 带上热词重听这一段时出错，用没带热词的那一遍: {}".format(  # i18n: terminal
+                strip_url_queries(exc, 200)))
+            return first
+        return again if again.text or (again.raw_text and not first.text) else first
+
     def _asr_config_record(self, config, transcriber):
         """asr_config 审计记录：实际在听的配置；和请求的不一样、或出错后改用过时带上来龙去脉。"""
         active = self._asr_active(transcriber, config)
@@ -4387,11 +4689,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 and fut.exception() is None and fut.result() is transcriber):
             self._transcriber_future, self._loading_key = None, None
 
-    def _track_fallback_load(self, future, key, info, incident):
+    def _track_fallback_load(self, future, key, info, incident, log):
         """记下在途的「改用 CPU」加载。线程里的加载取消不掉：中控这时点了停止，下一场开始时
         由 _settle_fallback_load 等它结束接着用，而不是再起一份。"""
         self._fallback_load = {"future": future, "key": key, "info": info,
-                               "incident": incident}
+                               "incident": incident, "log": log}
         return self._fallback_load
 
     def _end_fallback_load(self, pending):
@@ -4408,10 +4710,11 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return
         if not pending["future"].done():
             await self.server.status(
-                "connecting", L("上一场开始改用的 CPU 识别模型（{}）还在加载，等它加载完…",
-                                "The CPU speech model from the previous session ({}) is still "
-                                "loading. Waiting for it to finish…")
-                .format(pending["info"]["to"]))
+                "connecting", with_detail(
+                    L("语音模型：加载中", "Speech model: Loading…"),
+                    L("正在等待上一场的 CPU 模型（{}）加载完成。",
+                      "Waiting for the previous session’s CPU model ({}) to finish loading.")
+                    .format(pending["info"]["to"])))
         try:
             new = await asyncio.shield(pending["future"])
         except asyncio.CancelledError:
@@ -4429,14 +4732,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._transcriber, self._transcriber_key = new, key
         self._asr_fallback = dict(pending["info"])
         print("[警告] 接着使用上一场改用的 CPU 识别：{}".format(pending["info"]["to"]))
-        await self._incident("asr-fallback", "warn", pending["incident"])
+        await self._incident("asr-fallback", "warn", pending["incident"], log=pending["log"])
         await self._refresh_asr_check()
 
     async def _asr_loaded_ok(self, refresh=False):
         """按配置加载成功：之前记下的加载失败作废，自检「语音识别」那一行刷回来。
 
-        那一行还带着「现在下载」时也刷新：没点「现在下载」就开播，模型是这一场加载时自己下好的。不刷新的话，
-        停下后自检那一行和首页输入框下面那一行（web/app.js renderAsrHint）还说「语音模型还没下载」。"""
+        那一行还带着「下载」时也刷新：没点「下载」就开播，模型是这一场加载时自己下好的。不刷新的话，
+        停下后自检那一行和首页输入框下面那一行（web/app.js renderAsrHint）还说没下载。"""
         if getattr(self, "_asr_load_error", None) is not None:
             self._asr_load_error = None
             refresh = True
@@ -4444,7 +4747,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             await self._refresh_asr_check()
 
     def _asr_row_offers_download(self):
-        """已发布的自检里，「语音识别」那一行是不是还带着「现在下载」（action）。"""
+        """已发布的自检里，「语音识别」那一行是不是还带着「下载」（action）。"""
         from .selfcheck import ACTION_DOWNLOAD_ASR
         return any(c.get("action") == ACTION_DOWNLOAD_ASR for c in self._published_checks() or [])
 
@@ -4467,20 +4770,24 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if plan is not None:
             source, target = _describe_asr(config), _describe_asr(plan)
             await self.server.status(
-                "connecting", L("识别模型（{}/{}）没能加载，正在改用 CPU 识别（{}）…",
-                                "The speech model ({}/{}) didn’t load. Switching to CPU "
-                                "recognition ({})…").format(
-                    backend, model, target))
+                "connecting", with_detail(
+                    L("语音模型：加载失败，正在改用 CPU…",
+                      "Speech model: Couldn’t load. Switching to CPU…"),
+                    L("{}/{} 未能加载，正在加载 {}。", "{}/{} didn’t load. Loading {}.").format(
+                        backend, model, target)))
             release_mlx_model()     # 预热失败时模型可能已经进了 mlx 的类级缓存
             pending = self._track_fallback_load(
                 loop.run_in_executor(
                     None, lambda: create_transcriber(**self._transcriber_kwargs(plan))),
                 key, {"from": source, "to": target, "error": error},
-                L("识别模型（{}/{}）没能加载，已改用 CPU 识别（{}），较慢，可能积压。"
-                  "关闭程序重新打开会重新尝试原来的识别模型",
-                  "The speech model ({}/{}) didn’t load, so the app switched to CPU "
-                  "recognition ({}). It’s slower and may fall behind. Quit and reopen the app "
-                  "to try the original model again.").format(backend, model, target))
+                with_detail(
+                    self.ASR_ON_CPU_NOTE,
+                    L("语音模型 {}/{} 未能加载，当前使用 {}，速度较慢。",
+                      "The speech model {}/{} didn’t load. Using {}, which is slower.").format(
+                        backend, model, target),
+                    L("直播结束后重新打开程序，将再次尝试原模型。",
+                      "Reopen the app after the stream to try the original model again.")),
+                incident_log.asr_load_fallback(backend, model, target))
             try:
                 # shield：这时点了停止，线程里的加载照样跑完，下一场接着用（不另载一份）
                 fallback = await asyncio.shield(pending["future"])
@@ -4497,18 +4804,23 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if audit is not None:
                     audit.asr_backend_fallback(source, target, error)
                 self._asr_fallback = dict(pending["info"])
-                await self._incident("asr-fallback", "warn", pending["incident"])
+                await self._incident("asr-fallback", "warn", pending["incident"], log=pending["log"])
                 await self._refresh_asr_check()
                 return fallback
         await self.server.status(
-            "error", L("识别模型（{}/{}）没能加载。可以：确认网络和磁盘空间后点「开始翻译」重试；"
-                       "若反复出现，关闭程序重新打开。\n技术细节：{}",
-                       "The speech model ({}/{}) didn’t load. Check your network connection "
-                       "and available storage, then click Start to try again. If this keeps "
-                       "happening, quit and reopen the app.\nDetails: {}").format(
-                backend, model, error))
+            "error", with_detail(
+                L("语音模型：加载失败 · 无字幕和报警",
+                  "Speech model: Couldn’t load · No captions or alerts"),
+                L("1. 检查网络和磁盘空间。", "1. Check the network and available storage."),
+                L("2. 点「开始翻译」。", "2. Click Start."),
+                L("3. 仍失败时，重新打开程序。", "3. If it still fails, reopen the app."),
+                L("{}/{}：{}", "{}/{}: {}").format(backend, model, error)))
         await self._refresh_asr_check()
         return None
+
+    # 识别换到 CPU 以后的主行：持续提示和健康提示说的是同一件事，这一行必须一字不差（web/app.js 按主行去重）
+    ASR_ON_CPU_NOTE = L("语音识别：已改用 CPU · 报警可能延后",
+                        "Speech Recognition: Switched to CPU · Alerts may be delayed")
 
     async def _on_asr_failures(self, slot, error, failures, backlog_sec, pool, loop):
         """识别连续出错 ASR_FAILURES_BEFORE_RECOVERY 次。返回是否换上了新的识别器。
@@ -4519,11 +4831,6 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
           * 没有可换的就说实话：程序自己恢复不了，请关闭程序重新打开。
         在 asr_worker 协程里做：调用都返回了，识别线程是空的，换的时候没有调用在跑。"""
         from .asr import create_transcriber, release_transcriber
-        failing = LN(failures, "识别连续 {} 次出错，这期间的音频没有做违禁词检测",
-                     "Speech recognition failed, and that audio wasn’t checked for banned "
-                     "terms",
-                     "Speech recognition failed {} times in a row, and audio from that time "
-                     "wasn’t checked for banned terms").format(failures)
         old = slot.transcriber
         active = self._asr_active(old, slot.config) if slot.config else {}
         source = _describe_asr(active) if active else "?"
@@ -4535,20 +4842,21 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 slot.audit.asr_backend_fallback(source, None, error, reason=reason)
             slot.gave_up = True
             if slot.audit is getattr(self, "audit", None):
-                await self._asr_unrecoverable(failing, backlog_sec)
+                await self._asr_unrecoverable(failures, backlog_sec)
             return False
         slot.reloaded = True
         target = _describe_asr(plan)
         if slot.audit is getattr(self, "audit", None):
             self._asr_failing = slot.audit
-            await self._incident("session:asr-failing", "error",
-                                 L("{}，正在改用 CPU 识别（{}）…",
-                                   "{}. Switching to CPU recognition ({})…").format(
-                                     failing, target))
-            await self._announce_health("degraded", backlog_sec, reason="asr_failing",
-                                        text=L("🔴 {}，正在改用 CPU 识别…",
-                                               "🔴 {}. Switching to CPU recognition…").format(
-                                            failing))
+            ui = with_detail(L("语音识别：连续出错 · 期间未检测违禁词",
+                               "Speech Recognition: Keeps failing · Not checking for banned terms"),
+                             L("连续 {} 次出错，正在改用 CPU（{}）。",
+                               "Failed {} times in a row. Switching to CPU ({}).").format(failures, target))
+            failing = self._asr_failing_log(failures)
+            await self._incident("session:asr-failing", "error", ui,
+                                 log="{}，正在改用 CPU 识别（{}）…".format(failing, target))  # i18n: terminal
+            await self._announce_health("degraded", backlog_sec, reason="asr_failing", ui=ui,
+                                        text="🔴 {}，正在改用 CPU 识别…".format(failing))  # i18n: audit
         # 先放掉坏模型再加载：两个模型同时驻留正是规则三那类事故
         release_transcriber(old)
         self._forget_transcriber(old)
@@ -4556,11 +4864,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             loop.run_in_executor(
                 pool, lambda: create_transcriber(**self._transcriber_kwargs(plan))),
             slot.key, {"from": source, "to": target, "error": error},
-            L("GPU 识别连续出错，已改用 CPU 识别（{}），较慢，可能积压。"
-              "关闭程序重新打开会重新尝试 GPU 识别",
-              "GPU speech recognition kept failing, so the app switched to CPU recognition "
-              "({}). It’s slower and may fall behind. Quit and reopen the app to try GPU "
-              "recognition again.").format(target))
+            with_detail(
+                self.ASR_ON_CPU_NOTE,
+                L("GPU 识别连续出错，当前使用 {}，速度较慢。",
+                  "GPU speech recognition kept failing. Using {}, which is slower.").format(target),
+                L("直播结束后重新打开程序，将再次尝试 GPU。",
+                  "Reopen the app after the stream to try the GPU again.")),
+            incident_log.asr_gpu_fallback(target))
         try:
             # shield：这时点了停止，线程里的加载照样跑完，下一场接着用（不另载一份）
             new = await asyncio.shield(pending["future"])
@@ -4576,7 +4886,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                                 fallback_error=str(exc))  # i18n: audit
             slot.gave_up = True
             if slot.audit is getattr(self, "audit", None):
-                await self._asr_unrecoverable(failing, backlog_sec)
+                await self._asr_unrecoverable(failures, backlog_sec)
             return False
         if getattr(self, "_fallback_load", None) is not pending:
             return False                  # 下一场已经接手了这次加载（_settle_fallback_load）
@@ -4593,22 +4903,33 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         print("[警告] 识别连续出错，已从 {} 改用 {}".format(source, target))
         self._asr_failing = None
         await self._incident("session:asr-failing", "clear")
-        await self._incident("asr-fallback", "warn", pending["incident"])
+        await self._incident("asr-fallback", "warn", pending["incident"], log=pending["log"])
         await self._announce_health("lagging", backlog_sec, reason="asr_fallback",
-                                    text=L("⚠️ GPU 识别连续出错，已改用 CPU 识别（较慢，可能积压）",
-                                           "⚠️ GPU speech recognition kept failing. Switched to "
-                                           "CPU recognition (slower, may fall behind)."))
+                                    text="⚠️ GPU 识别连续出错，已改用 CPU 识别（较慢，可能积压）",  # i18n: audit
+                                    ui=self.ASR_ON_CPU_NOTE)
         await self._refresh_asr_check()
         return True
 
-    async def _asr_unrecoverable(self, failing, backlog_sec):
-        text = L("{}。程序自动恢复不了——请关闭程序重新打开；若仍出错请反馈",
-                 "{}. The app can’t recover on its own. Quit and reopen the app. If it still "
-                 "fails, report the problem.").format(failing)
+    @staticmethod
+    def _asr_failing_log(failures):
+        """识别连续出错：终端和审计里那句的前半句。"""
+        return "识别连续 {} 次出错，这期间的音频没有做违禁词检测".format(failures)  # i18n: audit
+
+    async def _asr_unrecoverable(self, failures, backlog_sec):
+        text = "{}。程序自动恢复不了——请关闭程序重新打开；若仍出错请反馈".format(  # i18n: audit
+            self._asr_failing_log(failures))
+        ui = with_detail(
+            L("语音识别：未检测违禁词 · 需重新打开程序",
+              "Speech Recognition: Not checking for banned terms · Reopen the app"),
+            L("连续 {} 次出错，期间的声音未检测违禁词，无法自动恢复。",
+              "Failed {} times in a row and can’t recover. Audio from that time wasn’t checked for "
+              "banned terms.").format(failures),
+            L("1. 退出并重新打开程序。", "1. Quit and reopen the app."),
+            L("2. 仍出错时，反馈给开发者。", "2. If it still fails, report it to the developer."))
         self._asr_failing = getattr(self, "audit", None)    # 按积压算的「已追上」别盖掉它
-        await self._incident("session:asr-failing", "error", text)
+        await self._incident("session:asr-failing", "error", ui, log=text)
         await self._announce_health("degraded", backlog_sec, reason="asr_failing",
-                                    text="🔴 " + text)
+                                    text="🔴 " + text, ui=ui)
 
     async def _asr_calls_recovered(self, slot, backlog_sec):
         """出错提示发出后又识别成功了一段：撤掉提示，健康条回到按积压算的状态。"""
@@ -4700,23 +5021,21 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if expected:
                     done_mb = min(done_mb, expected)   # Windows 无软链权限时是真副本，仍可能翻倍
                     pct = min(99, int(done_mb * 100 / expected))
-                    text = (L("正在下载识别模型 {}：{}%（{:.0f} / {} MB，仅首次需要，"
-                              "请保持窗口打开）…",
-                              "Downloading speech model {}… {}% ({:.0f} of {} MB, first time "
-                              "only). Keep this window open.").format(model, pct, done_mb,
-                                                                     expected))
+                    main = L("语音模型：下载中 {}%", "Speech model: Downloading… {}%").format(pct)
+                    size = L("{}，{:.0f} / {} MB，仅首次需要。", "{}, {:.0f} of {} MB, first time only.").format(
+                        model, done_mb, expected)
                 else:
-                    text = (L("正在下载识别模型 {}：已下载 {:.0f} MB（仅首次需要，"
-                              "请保持窗口打开）…",
-                              "Downloading speech model {}… {:.0f} MB so far (first time "
-                              "only). Keep this window open.").format(model, done_mb))
+                    main = L("语音模型：下载中 {:.0f} MB", "Speech model: Downloading… {:.0f} MB").format(done_mb)
+                    size = L("{}，仅首次需要。", "{}, first time only.").format(model)
+                text = with_detail(main, size, L("下载期间请勿关闭窗口。",
+                                                 "Keep this window open while it downloads."))
                 # 结构化的进度（专家审查 U7）：页面中间那张「正在连接」卡片只认它，不去解析 detail 的文字——
                 # connecting 状态下 detail 几乎从不为空（本文件里有十来处在发），看到 detail 就显示会和顶部
                 # 横幅重复同一句话。只有这里带：其余 connecting 都不带这个键。pct 在模型大小未知时是 null
                 if report is not None:
                     await report(text, pct, int(round(done_mb)))
                     continue
-                await self.server.status("connecting", text, progress={
+                await self.server.status("connecting", text, tone="attn", progress={
                     "kind": "model_download", "pct": pct, "mb": int(round(done_mb))})
         except asyncio.CancelledError:
             raise
@@ -4918,14 +5237,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             "asr_ms": round(asr_ms),
             "e2e_ms": round((now - audio_end_ts) * 1000.0),
         }
-        # 「语音识别不确定」角标（默认关）：只在开关开着、这一段命中会挂角标的标记时才多带一个键，
+        # 「识别存疑」角标（默认关）：只在开关开着、这一段命中会挂角标的标记时才多带一个键，
         # 其余字幕和以前逐字节相同。只是提示，不改原文、不改译文、不给翻译引擎加任何话——
         # 10-14 实测提示词里提「识别可能听错」，模型就去校对西语、整句回成西语。也不进报警
         if risk is not None and risk.chip and isinstance(sess, dict) and sess.get("asr_chip"):
             caption["asr_flag"] = [f for f in risk.flags if f in asr_risk.CHIP_FLAGS]
-        # 底部大字幕的「约 N 秒前」只用 ts 和 e2e_ms：ts − e2e_ms = 这一段音频结束的时刻（web/live-ui.js
+        # 底部大字幕的「N 秒前」只用 ts 和 e2e_ms：ts − e2e_ms = 这一段音频结束的时刻（web/live-ui.js
         # captionAudioEndAt）。片段时长不进消息——它让数字被句子长短主导（一条刚上屏的字幕就已经
-        # 10 秒上下，见 docs/i18n-style.md #105b），服务端的字幕等待才要它（下面的
+        # 10 秒上下），服务端的字幕等待才要它（下面的
         # record_caption_wait），不经页面
         await self.server.broadcast(caption)
         if not needs_translation:
@@ -5030,12 +5349,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if path is None:
             await self._incident(
                 "session:audit-open", "error",
-                L("本场审计日志没能创建（{}）——报警会显示，但不会留下任何证据（见自检「审计日志」）",
-                  "The audit log for this session couldn’t be created ({}). Alerts still "
-                  "show, but no record of them will be kept. See the Audit Log row in "
-                  "Settings > Startup Check.")
-                .format(getattr(audit, "open_error", None)
-                        or L("没有拿到错误信息", "no error details")))
+                with_detail(
+                    L("审计日志：无法创建 · 本场报警不留记录",
+                      "Audit Log: Couldn’t be created · Alerts aren’t recorded"),
+                    L("报警照常显示。", "Alerts still show."),
+                    L("点「停止」后，查看「记录与系统 > 启动自检」中的「审计日志」。",
+                      "After you click Stop, see the Audit Log row in Records and System > Startup Check."),
+                    getattr(audit, "open_error", None)),
+                log=incident_log.audit_open(getattr(audit, "open_error", None)))
             return
         loop = asyncio.get_running_loop()
 
@@ -5059,41 +5380,49 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return
         watch["failing"] = True
         watch["task"] = asyncio.ensure_future(self._incident(
-            "session:audit-write", "error", self._audit_failing_text(audit)))
+            "session:audit-write", "error", self._audit_failing_text(audit),
+            log=incident_log.audit_failing(getattr(audit, "last_error", ""))))
 
     @staticmethod
     def _audit_failing_text(audit):
-        return (L("审计日志写不进去（{}）——报警照常显示，但这段时间没有留下证据。"
-                  "程序会继续重试，报警记录先留在内存里，能写入后补写",
-                  "Can’t write to the audit log ({}). Alerts still show, but nothing is being "
-                  "recorded right now. The app keeps retrying and holds alert records in "
-                  "memory until it can write them.")
-                .format(getattr(audit, "last_error", "")
-                        or L("没有拿到错误信息", "no error details")))
+        return with_detail(
+            L("审计日志：写入失败，部分记录将丢失", "Audit Log: Can’t write. Some records will be lost."),
+            L("正在重试。报警照常显示，其记录暂存在内存中，恢复后补写。",
+              "The app keeps retrying. Alerts still show. Their records are held in memory and written "
+              "when possible."),
+            L("这段时间的其他记录不会补写。", "Other records from this period aren’t written later."),
+            getattr(audit, "last_error", ""))
 
     @staticmethod
     def _audit_recovered_text(audit):
         gap = getattr(audit, "last_gap", None) or {}
-        return (L("审计日志在 {} 到 {} 之间写不进去：{} 条记录没有留下，{} 条（会话头/报警）"
-                  "已补写。现在已恢复写入，日志里的 audit_gap 记录标出了这一段",
-                  "The audit log couldn’t be written from {} to {}. Records lost: {}. "
-                  "Records written afterward (session header and alerts): {}. Writing has "
-                  "resumed, and an audit_gap record in the log marks this period.").format(
-                    str(gap.get("from") or "")[11:19] or "?",
-                    str(gap.get("to") or "")[11:19] or "?",
-                    gap.get("lost_records", "?"), gap.get("retained_records", "?")))
+        lost = gap.get("lost_records", "?")
+        return with_detail(
+            LN(lost, "审计日志：已恢复 · 缺失 {} 条记录", "Audit Log: Resumed · {} record missing",
+               "Audit Log: Resumed · {} records missing").format(lost),
+            L("{}至{}写入失败，缺失 {} 条，已补写 {} 条（报警和场次信息）。",
+              "Writing failed from {} to {}. Missing: {}. Written afterward: {} (alerts and session info)."
+              ).format(str(gap.get("from") or "")[11:19] or "?", str(gap.get("to") or "")[11:19] or "?",
+                       lost, gap.get("retained_records", "?")))
 
     @staticmethod
     def _audit_unwritten_text(info):
-        return (L("审计日志从 {} 起写不进去，到这场监听结束也没有恢复（{}）：{} 条记录没有留下，"
-                  "{} 条会话头/报警/会话尾没能补写。这段时间的报警只显示在了界面上",
-                  "The audit log couldn’t be written from {} until this session ended ({}). "
-                  "Records lost: {}. Session header, alert and session end records that "
-                  "couldn’t be written afterward: {}. Alerts from this period were only shown "
-                  "on screen.").format(
-                    str(info.get("since") or "")[11:19] or "?",
-                    info.get("error") or L("没有拿到错误信息", "no error details"),
-                    info.get("lost", "?"), info.get("retained", "?")))
+        lost, retained = info.get("lost"), info.get("retained")
+        # 主行写一共没写进去多少：确定丢的，加上等补写、文件一关也跟着丢的。有一个数拿不到就不写数
+        if lost is None or retained is None:
+            main = L("审计日志：未恢复", "Audit Log: Didn’t resume")
+        else:
+            main = LN(lost + retained, "审计日志：未恢复 · {} 条记录未写入",
+                      "Audit Log: Didn’t resume · {} record not written",
+                      "Audit Log: Didn’t resume · {} records not written").format(lost + retained)
+        return with_detail(
+            main,
+            L("自{}起写入失败，未写入的记录中，报警和场次记录 {} 条，其他 {} 条。",
+              "Writing failed from {}. Alert and session records: {}. Other records: {}.").format(
+                str(info.get("since") or "")[11:19] or "?",
+                "?" if retained is None else retained, "?" if lost is None else lost),
+            L("这段时间的报警仅在界面显示过。", "Alerts from this period were only shown on screen."),
+            info.get("error"))
 
     async def _check_audit_health(self):
         """_stats_loop 每 10 秒调一次：审计写入失败与恢复、审计文件被移走、磁盘快满。
@@ -5108,24 +5437,29 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if failing and not watch["failing"]:
                 watch["failing"] = True
                 await self._incident("session:audit-write", "error",
-                                     self._audit_failing_text(audit))
+                                     self._audit_failing_text(audit),
+                                     log=incident_log.audit_failing(getattr(audit, "last_error", "")))
             elif not failing and watch["failing"]:
                 watch["failing"] = False
                 await self._incident("session:audit-write", "warn",
-                                     self._audit_recovered_text(audit))
+                                     self._audit_recovered_text(audit),
+                                     log=incident_log.audit_recovered(getattr(audit, "last_gap", None)))
             detached = bool(audit.detached()) if hasattr(audit, "detached") else False
             if detached != watch["detached"]:
                 watch["detached"] = detached
                 if detached:
                     await self._incident(
                         "session:audit-moved", "error",
-                        L("本场审计文件已不在原来的位置（{}）——之后的记录写进的是被移走的那个"
-                          "文件，它若已被删除，这些记录会丢失。点「停止」再「开始翻译」会新建"
-                          "审计文件",
-                          "This session’s audit file is no longer where it was ({}). New "
-                          "records go to the moved file, and if that file was deleted, they’re "
-                          "lost. Click Stop, then Start, to create a new audit file."
-                          ).format(audit.path))
+                        with_detail(
+                            L("审计日志：文件已移动 · 后续记录可能丢失",
+                              "Audit Log: File moved · New records may be lost"),
+                            L("文件不在原位置：{}。", "The file isn’t at its original location: {}.").format(
+                                audit.path),
+                            L("文件如已删除，后续记录将丢失。", "If it was deleted, new records are lost."),
+                            L("新建文件：", "To create a new file:"),
+                            L("1. 点「停止」。", "1. Click Stop."),
+                            L("2. 点「开始翻译」。", "2. Click Start.")),
+                        log=incident_log.audit_moved(audit.path))
                 else:
                     await self._incident("session:audit-moved", "clear")
             free = self._log_free_bytes(audit)
@@ -5134,10 +5468,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     watch["disk_low"] = True
                     await self._incident(
                         "session:disk-low", "warn",
-                        L("磁盘剩余 {:.1f} GB，满了以后审计日志会写不进去——请腾出磁盘空间",
-                          "Only {:.1f} GB of storage is available. When the disk is full, the "
-                          "audit log can’t be written. Free up some storage.")
-                        .format(free / 1024 ** 3))
+                        with_detail(
+                            L("磁盘空间：剩余 {:.1f} GB", "Storage: {:.1f} GB left")
+                            .format(free / 1024 ** 3),
+                            L("空间用尽后，审计日志将无法写入。",
+                              "When storage runs out, the audit log can’t be written."),
+                            L("在「记录与系统 > 磁盘空间」中查看占用。",
+                              "See usage in Records and System > Storage.")),
+                        log=incident_log.disk_low(free / 1024 ** 3))
                 elif watch["disk_low"] and free > self.DISK_LOW_CLEAR_BYTES:
                     watch["disk_low"] = False
                     await self._incident("session:disk-low", "clear")
@@ -5221,11 +5559,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if name:
             self._settings_notice_shown = True
             await self._incident("settings-corrupt", "warn",
-                                 L("设置文件损坏，已备份为 {}；翻译引擎和密钥需要重新填写",
-                                   "The settings file was damaged and was backed up as {}. "
-                                   "Choose the translation engine and enter the API key "
-                                   "again.")
-                                 .format(name))
+                                 L("设置文件损坏，需要重新配置\n重新选择翻译引擎并填写密钥。\n"
+                                   "原文件已备份为 {}。",
+                                   "Settings file damaged. Set up again.\n"
+                                   "Choose the translation engine and enter the API key again.\n"
+                                   "The old file was backed up as {}.")
+                                 .format(name), log=incident_log.settings_corrupt(name))
         elif getattr(self, "_settings_notice_shown", False) \
                 and "translator" in load_settings():
             self._settings_notice_shown = False
@@ -5242,11 +5581,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if problem and problem != shown:
             self._settings_unreadable_shown = problem
             await self._incident("settings-unreadable", "warn",
-                                 L("读不出设置文件 {}：{}。为了不盖掉里面原有的设置，在它能读出来之前，"
-                                   "改的设置都不会保存",
-                                   "Couldn’t read the settings file {}: {}. So that the settings "
-                                   "already in it aren’t overwritten, changes to settings won’t be "
-                                   "saved until it can be read.").format(*problem))
+                                 L("无法读取设置，更改不会保存\n"
+                                   "为避免覆盖原有设置，文件恢复可读前不会写入。原有设置未改动。\n"
+                                   "技术细节：{}：{}",
+                                   "Can’t read settings. Changes won’t be saved.\n"
+                                   "The app won’t write to the file until it can be read, so your existing "
+                                   "settings are untouched.\n"
+                                   "Details: {}: {}").format(*problem),
+                                 log=incident_log.settings_unreadable(*problem))
         elif not problem and shown:
             self._settings_unreadable_shown = None
             await self._incident("settings-unreadable", "clear")
@@ -5278,12 +5620,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return
         workspace = str(workspace).strip() if isinstance(workspace, str) and engine == "claude" else None
         if workspace and not WORKSPACE_ID_RE.fullmatch(workspace):
-            await self.server.broadcast({"type": "notice", "text": L(
-                "工作区 ID 是 wrkspc_ 开头的一串字母和数字（Claude Console 的 Workspaces 页面上有），"
-                "这次没有保存，请检查后再点「保存」",
-                "A workspace ID starts with wrkspc_ followed by letters and numbers. It’s listed on "
-                "the Workspaces page in the Claude Console. Nothing was saved. Check it and click "
-                "Save again.")})
+            await self.server.broadcast({"type": "notice", "text": L("\n", "\n").join([
+                L("未保存，工作区 ID 格式不正确", "Not saved. Workspace ID format is incorrect."),
+                L("工作区 ID 以 wrkspc_ 开头，后接字母和数字。",
+                  "A workspace ID starts with wrkspc_, followed by letters and numbers."),
+                L("可在 Claude Console 的 Workspaces 页面查看。",
+                  "It’s listed on the Workspaces page in the Claude Console.")])})
             return
         # 只交改动的那几把，合并在设置文件的锁里做（update_saved_keys）：不拿这里读到的整份 api_keys 写回
         edits = {}
@@ -5305,8 +5647,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         loop = asyncio.get_running_loop()
         try:
             new = await loop.run_in_executor(None, create_translator, engine)
-        except RuntimeError as exc:
-            await self.server.broadcast({"type": "notice", "text": of(exc)})
+        except RuntimeError as exc:      # 缺密钥：说清这次没换成（translator 里那句只说缺哪家的，启动时终端也打它）
+            await self.server.broadcast({"type": "notice", "text":
+                                         L("未切换 · {}", "Not switched · {}").format(of(exc))})
             return
         old, self.translator = self.translator, new
         if old is not None and old is not new:
@@ -5350,28 +5693,23 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     async def _keep_engine_until_model(self, engine, model):
         """记下用户的选择，但先不换引擎：模型还没有（见 set_engine）。"""
         from .settings import save_setting
-        from .translator import engine_label, model_label
 
         self.args.translator = engine
         self.args.translator_note = None
         self._engine_pending = engine
         save_setting("translator", engine)
         if self._stream_active():
-            current = getattr(self.translator, "name", None)
-            text = L("本机 Ollama 里还没有 {}，本场{}；停止后自动下载",
-                     "Ollama on this computer doesn’t have {} yet. This session {}. It "
-                     "downloads automatically after monitoring stops.").format(
-                model_label(model),
-                L("继续用", "keeps using ") + engine_label(current) if current
-                else L("继续不翻译", "continues without translation"))
-            print("[信息] " + text)
+            text = self._pending_engine_text(model, live=True)
+            print("[信息] " + self._pending_engine_log(model, live=True))
             self.args.translator_note = text     # 引擎面板上一直看得到，直到下次选引擎
             self._pull_deferred = model
             self._pull_deferred_session = getattr(self, "audit", None)
             self._audit_pull("deferred", model)
             await self.server.broadcast({"type": "notice", "text": text})
-        elif hasattr(self, "_bg_tasks"):
-            self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
+        else:
+            await self._say_engine_pending(model)           # 下好之前用谁，说一句，也留在字幕卡片里
+            if hasattr(self, "_bg_tasks"):
+                self._spawn(self.ensure_local_translator())    # 马上下载，下好换上
         await self._publish_engine()
         await self.run_selfcheck()
 
@@ -5413,6 +5751,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 # 启动时引擎被回退的提示（如「deepl 缺密钥，本次先用自动」）。
                 # 终端里 print 过一遍，但窗口应用的用户看不到终端
                 "note": getattr(self.args, "translator_note", None),
+                # 选了本地引擎、模型还没下好、先用着别的引擎时，在等哪个引擎的模型（引擎名，如 hymt2-7b）；
+                # 没在等是 None。页面据此把摘要写成「{引擎} · 本地模型未下载」而不是「备用引擎 · {引擎}」（只在这一份里，
+                # 手机同看页和浮窗收不到引擎信息：engine 不在 viewer.ALLOW 里（默认拒绝），浮窗只转发 FLOAT_TYPES）
+                "pending_engine": getattr(self, "_engine_pending", None),
                 "keys": {env: mask_key(os.environ.get(env) or stored.get(env, ""))
                          for env in self.ENGINE_KEY_ENV.values()},
                 # Claude 的工作区 ID 不是密钥：照原样给页面，框里显示的就是在用的那个（环境变量优先，同 api_key）
@@ -5446,17 +5788,22 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         audit = getattr(self, "audit", None)
         t0 = time.monotonic()
 
-        async def tell(zh=None, why=""):
+        async def tell(zh=None, why="", reason="", skipped=False):
             """**每一条路径都要走到这里。** 报警框先画的是「翻译中…」，
             没有后续消息它就永远停在那儿——实盘里出现过一条卡了两分钟，
             而报警恰恰是中控最需要立刻做判断的地方。译不出来也要说译不出来，
-            西语原话就在上面一行，中控还能自己看。"""
+            西语原话就在上面一行，中控还能自己看。
+
+            why 是审计里记的那句（手机页也用它）；reason 是电脑页面悬停里显示的说法，skipped 表示是
+            主动让路没译，不是译失败。这两个只管显示，不进审计，手机白名单也不带。"""
             for alert_id in alert_ids:
                 await self.server.broadcast({"type": "alert_update",
                                              "alert_id": alert_id,
                                              "context_zh": zh or "",
                                              "failed": not zh,
-                                             "why": why})
+                                             "why": why,
+                                             "reason": reason,
+                                             "skipped": skipped})
 
         fast = self.translator
         # 积压和占用这两条让路规矩是怕本地强模型和 Whisper 抢显存、内存。强模型是 Claude 时
@@ -5492,33 +5839,41 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if for_backlog:
                     why = L("识别正在积压，这条报警先不翻译",
                             "skipped while speech recognition is behind")
+                    reason = L("语音识别延迟期间跳过", "Skipped while speech recognition was behind")
                 elif for_busy:
                     why = L("另一条报警正在用强模型翻译，这条先不翻译",
                             "skipped while another alert uses the stronger model")
+                    reason = L("强模型正在翻译另一条报警，已跳过",
+                               "Skipped while the stronger model was translating another alert")
                 else:
                     why = L("没有可用的翻译引擎", "no translation engine is available")
-                await tell(why=why)
+                    reason = L("没有可用的翻译引擎", "No translation engine available")
+                await tell(why=why, reason=reason, skipped=bool(for_backlog or for_busy))
                 self._record_alert_translation(audit, alert_ids, None, None, t0, False, why,
                                                for_backlog, for_busy, None)
                 return
-            text, hint = self._for_translation(context)
+            # 目标语言只取一次：译到一半改了的话，词表、判据和译文要是同一种语言的
+            target = self.target
+            text, hint, glossary = self._prepared(context, target)
+            self._in_room(first)
+            self._in_room(fast)
             # 这一次调用的结局要在换引擎再译之前取：下一次 translate 会把它清掉。强模型是 Claude
             # 时它可能被拒答（以前的本地 7B 不会），审计里要看得出，不能只剩「模型没有返回译文」
             begin_translate_call()
             try:
-                out = await first.translate(text, self.target, source=lang or "auto",
+                out = await first.translate(text, target, source=lang or "auto",
                                             glossary=self._hint_for(first, text, hint))
                 strong_outcome = translate_call_outcome()
-                if out and (looks_fabricated(context, out)
-                            or looks_like_reply(text, out, self.target)):
+                if out and (looks_fabricated(context, out, target)
+                            or looks_like_reply(text, out, target)):
                     print("[警告] 报警上下文的译文不像译文（疑似模型在回话），"
                           "改用常规引擎")
                     fallback, used = True, fast
                     out = await fast.translate(
-                        context, self.target,
+                        context, target,
                         source=lang or "auto") if fast else None
-                elif out and self.glossary:
-                    out = self.glossary.apply(text, out)
+                elif out and glossary:
+                    out = glossary.apply(text, out)
             except Exception as exc:
                 print("[警告] 报警上下文翻译失败: {}".format(exc))
                 out, hard_fail = None, True
@@ -5543,15 +5898,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     fallback, used, hard_fail = True, fast, False
                     begin_translate_call()
                     try:
-                        out = await fast.translate(text, self.target,
+                        out = await fast.translate(text, target,
                                                    source=lang or "auto", glossary=hint)
                         fast_outcome = translate_call_outcome()
                         if not out and fast_outcome and fast_outcome[0] == "refusal":
                             # 备用的也拒答：两边都记下，别让 error 只剩强模型那一半
                             also = "{}（常驻引擎）".format(self._refusal_record(fast_outcome))  # i18n: audit
                             error = "{}；{}".format(error, also) if error else also  # i18n: audit
-                        if out and self.glossary:
-                            out = self.glossary.apply(text, out)
+                        if out and glossary:
+                            out = glossary.apply(text, out)
                     except Exception as exc:
                         print("[警告] 常驻引擎翻译报警上下文也失败: {}".format(exc))
                         out, hard_fail = None, True
@@ -5562,7 +5917,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._release_strong(strong)
         why = "" if out else (L("翻译超时或出错", "translation timed out or failed") if hard_fail
                               else L("模型没有返回译文", "the model returned no translation"))
-        await tell(out, why=why)
+        reason = "" if out else (L("翻译超时或出错", "Translation timed out or failed") if hard_fail
+                                 else L("模型未返回译文", "The model returned no translation"))
+        await tell(out, why=why, reason=reason)
         self._record_alert_translation(audit, alert_ids, used, out, t0, fallback, why,
                                        for_backlog, for_busy, error)
 
@@ -5679,6 +6036,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         下月第一场直播启动恢复出 deepl、第一条翻译成功，一切自动回到原样；
         还没恢复的话，第一条 456 会再次走到这里。两种结局都不需要用户操心。
         """
+        from .translator import engine_label
+
         if self.translator is not old:
             return self.translator          # 已经切过，或用户手动换了引擎
         # create_translator("auto") 会同步探测 Ollama（urllib，最坏 ~10 秒）。
@@ -5712,28 +6071,31 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         if name == "google":
             # 不是本地引擎，字幕会发给 Google——合规工具的提示绝不能在
             # 「数据去哪了」这件事上含糊
-            note = L("DeepL 免费额度已用完，且本机没有可用的本地模型，"
-                     "已自动改用 Google 免费接口继续翻译——注意：字幕文本会"
-                     "发送给 Google。在 DeepL 升级/续费后重选 DeepL 即可回来。",
-                     "The DeepL free quota is used up, and no local model is available on this "
-                     "computer, so the app switched to Google (free) to keep translating. "
-                     "Captions are now sent to Google. After you upgrade or renew DeepL, "
-                     "choose DeepL again to switch back.")
+            note = L("DeepL 额度已用完，字幕将发送至 Google\n"
+                     "DeepL 免费额度已用完，本机没有可用的本地模型。\n"
+                     "DeepL 升级或续费后，停止监听并在「字幕 > 翻译引擎」中重新选择 DeepL。",
+                     "DeepL quota used up. Captions are sent to Google.\n"
+                     "The DeepL free quota is used up, and no local model is available on this computer.\n"
+                     "After you upgrade or renew DeepL, click Stop and choose DeepL again in "
+                     "Captions > Translation Engine.")
+            print("[警告] " + incident_log.QUOTA_GOOGLE)
         else:
-            note = L("DeepL 免费额度已用完，本场已自动改用本地引擎（{}）继续"
-                     "翻译。在 DeepL 升级/续费后重选 DeepL 即可回来。",
-                     "The DeepL free quota is used up, so this session switched to a local "
-                     "engine ({}) to keep translating. After you upgrade or renew DeepL, "
-                     "choose DeepL again to switch back."
-                     ).format(name)
-        print("[警告] " + note)
+            # 第一行是主行，换行以后是详情（字幕卡片里点开、页脚悬停才看得到）
+            note = L("\n", "\n").join([
+                fit(L("DeepL 额度已用完，已改用 {}", "DeepL quota used up. Using {}."), engine_label(name)),
+                L("本场在本机翻译。", "This session is translated on this computer."),
+                L("DeepL 升级或续费后，点「停止」，在「字幕 > 翻译引擎」中选择 DeepL，点「保存」。",
+                  "After you upgrade or renew DeepL, click Stop, choose DeepL in Captions > "
+                  "Translation Engine and click Save.")])
+            # 终端和运行日志留原来那一句（只给终端看，不上屏）
+            print("[警告] " + incident_log.quota_local(name))
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})
         if name == "google":
             # 字幕从这一刻起发给 Google：数据去向变了，不能只在页脚闪 6 秒（专家审查 U2）。再挂一条持续提示，
             # 文字就是上面那句；不带 session: 前缀，跨场保留（下一场还在用 Google），换了引擎才撤（见
             # _settle_google_fallback）。改用本地引擎那一支数据没出这台电脑，照旧只发 notice。手机跟着显示
-            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", note)
+            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", note, log=incident_log.QUOTA_GOOGLE)
         await self._publish_engine()
         return new
 
@@ -5773,7 +6135,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             translation_engine_error 带 kind（timeout / connect / http / other）+ 一行终端。不挂横幅：页面上
             「连续 4 条失败」的通用横幅兜底。同一个引擎、同一场、同一种 kind 只记一次，见 _note_failure_kind。
         返回本场改用的本地引擎，没有就是 None。文字只写回应本身和能做的事，不猜原因。"""
-        from .translator import BaseTranslator, engine_label, workspace_missing
+        from .translator import BaseTranslator, engine_label, terminal_label, workspace_missing
 
         if tr is not self.translator:
             return None                 # 这条翻译期间引擎已经换了：旧引擎的事不再报
@@ -5788,7 +6150,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             return None
         status, said = err[0], err[1]
         name = getattr(tr, "name", None)
-        label = engine_label(name)
+        label, said_label = engine_label(name), terminal_label(name)     # 后一个只进终端和运行日志
         audit = getattr(self, "audit", None)
         mark = (tr, audit)
         remaining = getattr(tr, "cooldown_until", 0.0) - time.monotonic()
@@ -5797,12 +6159,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 return None
             self._cooldown_mark = mark
             seconds = int(round(remaining))
-            text = L("{} 返回 HTTP 429，程序暂停请求 {} 秒后自动重试；这期间字幕先显示原文，"
-                     "违禁词报警不受影响",
-                     "{} returned HTTP 429. Requests are paused for {} sec, then retried "
-                     "automatically. Meanwhile, captions show the original text. Banned-term "
-                     "alerts aren’t affected.").format(label, seconds)
-            print("[警告] " + text)
+            text = with_detail(
+                L("翻译暂停 {} 秒，字幕显示原文",
+                  "Translation paused for {} sec. Showing the original text.").format(seconds),
+                L("违禁词报警不受影响，之后自动重试。",
+                  "Banned-term alerts aren’t affected. The app then retries automatically."))
+            # 哪个引擎、什么代码只写在终端和审计里
+            print("[警告] {} 返回 HTTP 429，程序暂停请求 {} 秒后自动重试；这期间字幕先显示原文，"  # i18n: terminal
+                  "违禁词报警不受影响".format(said_label, seconds))  # i18n: terminal
             if audit is not None:
                 audit.translation_cooldown(name, 429, seconds)
             await self.server.broadcast({"type": "notice", "text": text})
@@ -5815,27 +6179,32 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if audit is not None:
                 audit.translation_engine_error(
                     name, status, model=None if name == "deepl" else model)
-            what = L("{} 返回 HTTP {}", "{} returned HTTP {}").format(label, status)
+            what = L("{} 返回 HTTP {}", "{} returned HTTP {}").format(said_label, status)
             if status == 404 and name != "deepl":
                 what += L("（模型 {}）", " (model {})").format(model)
             print("[警告] " + what)
             fallback = await self._rejection_fallback(tr, what, status)
             if fallback is None:
                 self._engine_incident_up = True
-                self._engine_rejection = {"what": what, "status": status}   # 停止时改写用
-                # 这一族提示在直播中挂着，而设置分组直播中整块收起：叫人去换引擎、填密钥之前先说「停止」
-                # （专家审查 U4）。位置一律写「设置 > 翻译引擎」（V5，docs/i18n-style.md §1.3）
+                main, code = self._engine_rejected_text(label, name, status, model)
+                self._engine_rejection = {"main": main, "code": code, "what": what, "status": status}   # 停止时改写用
+                # 这一族提示在直播中挂着，而直播中首页整块隐藏：叫人去换引擎、填密钥之前先说「停止」
+                # （专家审查 U4）。位置一律写「字幕 > 翻译引擎」（V5，术语见 `tests/i18n_terms.tsv`：翻译引擎）
                 await self._incident(
                     self.ENGINE_INCIDENT, "error",
-                    L("{}，字幕先显示原文（违禁词报警不受影响），程序每 {} 秒再试一次；"
-                      "点「停止」后可以在「设置 > 翻译引擎」里{}",
-                      "{}. Captions show the original text (banned-term alerts aren’t "
-                      "affected). The app tries again every {} sec. After you click Stop, you can "
-                      "{} in Settings > Translation Engine.").format(
-                        what, BaseTranslator.REJECT_COOLDOWN_SEC,
-                        L("换一个引擎", "choose another engine") if status == 404
-                        else L("重新填写密钥，或换一个引擎",
-                               "re-enter the API key or choose another engine")))
+                    with_detail(
+                        self._alerts_unaffected(main),
+                        L("字幕显示原文，每 {} 秒重试一次。",
+                          "Captions show the original text. Retrying every {} sec.").format(
+                              BaseTranslator.REJECT_COOLDOWN_SEC),
+                        L("1. 点「停止」。", "1. Click Stop."),
+                        L("2. 在「字幕 > 翻译引擎」中更换引擎。",
+                          "2. Choose another engine in Captions > Translation Engine.") if status == 404
+                        else L("2. 在「字幕 > 翻译引擎」中重新填写密钥或更换引擎。",
+                               "2. In Captions > Translation Engine, re-enter the API key or choose "
+                               "another engine."),
+                        code),
+                    log=incident_log.engine_rejected(what, status, BaseTranslator.REJECT_COOLDOWN_SEC))
             return fallback
         no_workspace = status == 400 and workspace_missing(tr, said)
         if name == "claude" and status in (400, 402) \
@@ -5847,7 +6216,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._engine_error_mark = mark
             if audit is not None:
                 audit.translation_engine_error(name, status, error=said, model=model)
-            what = (L("{} 返回 HTTP {}", "{} returned HTTP {}").format(label, status)
+            what = (L("{} 返回 HTTP {}", "{} returned HTTP {}").format(said_label, status)
                     + L("（模型 {}）", " (model {})").format(model))
             if said:
                 what += L("：", ": ") + said.rstrip(" .。")  # i18n: data（去掉接口原话末尾的句号）
@@ -5855,42 +6224,57 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._engine_incident_up = True
             self._engine_rejection = None
             if no_workspace:
-                text = L("{} 返回 HTTP {}：Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID。"
-                         "字幕先显示原文（违禁词报警不受影响）。点「停止」后，可以在 Claude Console "
-                         "新建一把选了工作区（例如 Default）的密钥、在「设置 > 翻译引擎」里重新填写；"
-                         "或者在「设置 > 翻译引擎」里填上工作区 ID（wrkspc_ 开头，Console 的 "
-                         "Workspaces 页面上有）",
-                         "{} returned HTTP {}: Anthropic says this API key isn’t scoped to a "
-                         "workspace, so requests need a workspace ID. Captions show the original "
-                         "text (banned-term alerts aren’t affected). After you click Stop, you can "
-                         "create a key with a workspace selected (for example, Default) in the "
-                         "Claude Console and enter it in Settings > Translation Engine, or enter "
-                         "the workspace ID in Settings > Translation Engine. It starts with wrkspc_ "
-                         "and is listed on the Workspaces page in the Console.").format(label, status)
+                log = incident_log.engine_no_workspace(said_label, status)
+                text = with_detail(
+                    self._alerts_unaffected(L("翻译引擎：密钥未绑定工作区",
+                                              "Translation Engine: API key has no workspace")),
+                    L("Anthropic 返回：密钥未绑定工作区（代码 {}）。字幕显示原文。",
+                      "Anthropic returned: the API key isn’t scoped to a workspace (code {}). Captions "
+                      "show the original text.").format(status),
+                    L("1. 点「停止」。", "1. Click Stop."),
+                    L("2. 在 Claude Console 新建已选工作区（例如 Default）的密钥。",
+                      "2. In the Claude Console, create a key with a workspace selected (for example, "
+                      "Default)."),
+                    L("3. 在「字幕 > 翻译引擎」中填写该密钥。",
+                      "3. Enter the key in Captions > Translation Engine."),
+                    L("也可直接填写工作区 ID：以 wrkspc_ 开头，见 Console 的 Workspaces 页面。",
+                      "Or enter the workspace ID there. It starts with wrkspc_ and is listed on the "
+                      "Workspaces page in the Console."))
             else:
-                text = L("{}。字幕先显示原文（违禁词报警不受影响）；点「停止」后可以在「设置 > 翻译引擎」里"
-                         "换一个引擎",
-                         "{}. Captions show the original text (banned-term alerts aren’t affected). "
-                         "After you click Stop, you can choose another engine in Settings > Translation "
-                         "Engine.").format(what)
-            await self._incident(self.ENGINE_INCIDENT, "error", text)
+                log = incident_log.engine_error(what)
+                code = L("返回代码 {}（模型 {}）", "Code {} (model {})").format(status, model)
+                if said:
+                    code += L("：", ": ") + said.rstrip(" .。")  # i18n: data（接口原话）
+                text = with_detail(
+                    self._alerts_unaffected(fit(L("翻译引擎：{} 返回错误",
+                                                  "Translation Engine: {} returned an error"), label)),
+                    L("字幕显示原文。", "Captions show the original text."),
+                    L("1. 点「停止」。", "1. Click Stop."),
+                    L("2. 在「字幕 > 翻译引擎」中更换引擎。",
+                      "2. Choose another engine in Captions > Translation Engine."), code)
+            await self._incident(self.ENGINE_INCIDENT, "error", text, log=log)
             return None
         if name in ("hymt2", "hymt2-7b", "gemma") \
                 and getattr(tr, "fail_streak", 0) >= self.ENGINE_ERROR_STREAK:
             self._engine_error_mark = mark
             if audit is not None:
                 audit.translation_engine_error(name, status, error=said, model=model)
-            text = L("{} 连续 {} 次没有译文，Ollama 返回 HTTP {}{}。字幕先显示原文"
-                     "（违禁词报警不受影响）；点「停止」后可以在「设置 > 翻译引擎」里换一个引擎",
-                     "{} returned no translation {} times in a row. Ollama returned HTTP {}{}. "
-                     "Captions show the original text (banned-term alerts aren’t affected). "
-                     "After you click Stop, you can choose another engine in Settings > "
-                     "Translation Engine.").format(
-                        label, getattr(tr, "fail_streak", 0), status,
-                        L("：", ": ") + said if said else "")
+            code = L("Ollama 返回代码 {}", "Ollama returned code {}").format(status)
+            if said:
+                code += L("：", ": ") + said
+            text = with_detail(
+                self._alerts_unaffected(fit(L("翻译引擎：{} 无译文",
+                                              "Translation Engine: No translation from {}"), label)),
+                L("连续 {} 次没有译文，字幕显示原文。",
+                  "No translation {} times in a row. Captions show the original text.").format(
+                      getattr(tr, "fail_streak", 0)),
+                L("1. 点「停止」。", "1. Click Stop."),
+                L("2. 在「字幕 > 翻译引擎」中更换引擎。",
+                  "2. Choose another engine in Captions > Translation Engine."), code)
             self._engine_incident_up = True
             self._engine_rejection = None
-            await self._incident(self.ENGINE_INCIDENT, "warn", text)
+            await self._incident(self.ENGINE_INCIDENT, "warn", text, log=incident_log.engine_no_output(
+                label, getattr(tr, "fail_streak", 0), status, said))
             # 模型不在了的话 ensure_local_translator 会发现，安排停止后重新下载；
             # 自检那一行也会跟着变红（Ollama 在跑但没有这个模型）
             task = getattr(self, "_provision_task", None)
@@ -5898,11 +6282,32 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._provision_task = self._spawn(self._provision_then_check())
         return None
 
+    @staticmethod
+    def _alerts_unaffected(main):
+        """引擎出事的提示挂在直播中：主行后面接上「违禁词报警不受影响」。"""
+        return L("{} · 违禁词报警不受影响", "{} · Banned-term alerts not affected").format(main)
+
+    @staticmethod
+    def _engine_rejected_text(label, name, status, model):
+        """远程引擎回 401/403/404 时的 (主行, 详情最后那行代码)。直播中和停止之后（_settle_engine_incident）共用。"""
+        from .translator import key_label
+
+        code = L("返回代码 {}", "Code {}").format(status)
+        if status != 404:
+            label = key_label(name)
+            main = L("翻译引擎：{} 密钥未被接受", "Translation Engine: {} API key not accepted")
+        elif name == "deepl":            # DeepL 没有模型可说
+            main = L("翻译引擎：{} 不可用", "Translation Engine: {} unavailable")
+        else:
+            main = L("翻译引擎：{} 模型不可用", "Translation Engine: {} model unavailable")
+            code += L("（模型 {}）", " (model {})").format(model)
+        return fit(main, label), code
+
     def _note_failure_kind(self, tr, failure):
         """Claude 请求这一次失败的类别（translator 的 last_failure）：translation_engine_error 带 kind 记一条、终端
         打一行。同一个引擎、同一场、同一种 kind 只记一次，中间成功过一次（_note_engine_ok）才会再记——和这个
         记录类型原来的规则一致。只记类别和状态码，不猜原因（超时不等于网络慢，5xx 不说是谁的问题）。"""
-        from .translator import engine_label
+        from .translator import terminal_label
 
         kind = str(failure.get("kind"))
         audit = getattr(self, "audit", None)
@@ -5935,19 +6340,19 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         else:
             seen = "请求出错（{}）".format(what)  # i18n: terminal
         print("[警告] {} {}（模型 {}），这一句显示原文；同一种情况这一场不再打印".format(
-            engine_label(name), seen, model))
+            terminal_label(name), seen, model))
 
     def _note_reply(self, tr, seq, reply):
         """引擎回来的不是译文（translator.looks_like_reply）：记审计、打一行终端，这一句显示原文。
         每一次都记——打包运行时终端指向 /dev/null，审计是事后唯一看得到它回了什么的地方。"""
-        from .translator import engine_label
+        from .translator import terminal_label
 
         why, said = reply
         audit = getattr(self, "audit", None)
         if audit is not None:
             audit.translation_rejected(seq, getattr(tr, "name", None), self._model_of(tr), why, said)
         print("[警告] {} 回来的不是第 {} 条字幕的译文（{}），这一条显示原文".format(
-            engine_label(getattr(tr, "name", None)), seq, why))
+            terminal_label(getattr(tr, "name", None)), seq, why))
 
     def _retry_reply_skipped(self, tr):
         """这一次不重试：引擎已经被换掉了（tr 是这一条开始时抓的快照）、引擎在暂停请求（429、
@@ -6026,7 +6431,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         """Claude 的回话被拦下并（或没有）重试之后：每一次被拦下的都记一条 translation_rejected
         （attempt / retry / retry_ms 的含义见 AuditLog.translation_rejected），再打一行终端。
         每一次都记，理由同 _note_reply。"""
-        from .translator import engine_label
+        from .translator import terminal_label
 
         rejected, steps = retry["rejected"], retry["steps"]
         audit = getattr(self, "audit", None)
@@ -6036,7 +6441,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 audit.translation_rejected(seq, getattr(tr, "name", None), self._model_of(tr),
                                            why, said, attempt=n + 1,
                                            retry=step[0], retry_ms=step[1])
-        label = engine_label(getattr(tr, "name", None))
+        label = terminal_label(getattr(tr, "name", None))
         why = rejected[0][0]
         result = steps[-1][0] if steps else None
         if result == "ok":
@@ -6067,7 +6472,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         也会拒答，而以前本地 7B 不会，这条路是新的。审计和终端照记（审计带上 trigger，和字幕
         快译被拒分得开），界面上的话不在这里说——点重译的人在字幕旁边已经收到说明了
         （_retranslate_note），本场一次的那个全局提示是给「字幕没译出来」的，用在这里会说错。"""
-        from .translator import engine_label, model_label
+        from .translator import engine_label, model_label, terminal_label
 
         name = getattr(tr, "name", None)
         audit = getattr(self, "audit", None)
@@ -6082,17 +6487,17 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 model_label(self._model_of(tr)), seq, category or "未给出"))
             return
         print("[警告] {} 没有翻译第 {} 条字幕（stop_reason=refusal，类别 {}），这一条显示原文".format(
-            engine_label(name), seq, category or "未给出"))
+            terminal_label(name), seq, category or "未给出"))
         mark = (tr, audit)
         if getattr(self, "_refusal_mark", None) == mark:
             return
         self._refusal_mark = mark
-        await self.server.broadcast({"type": "notice", "text": L(
-            "{} 没有翻译其中一条字幕（接口返回 refusal），那一条显示原文，违禁词报警不受影响。"
-            "本场之后再遇到只记进审计日志，不再提示",
-            "{} didn’t translate one caption (the API returned a refusal), so that caption shows "
-            "the original text. Banned-term alerts aren’t affected. Later refusals this session go "
-            "to the audit log without another notice.").format(engine_label(name))})
+        await self.server.broadcast({"type": "notice", "text": with_detail(
+            L("1 条字幕未翻译，已显示原文", "1 caption not translated. Showing the original text."),
+            fit(L("{} 拒答，违禁词报警不受影响。", "{} returned a refusal. Banned-term alerts aren’t affected."),
+                engine_label(name)),
+            L("本场再次出现时不再提示，仅记入审计日志。",
+              "Later refusals this session are only written to the audit log."))})
 
     async def _note_engine_ok(self, tr):
         """一条译文成功回来：之前报过的引擎问题解除（横幅撤掉），再出问题会重新说。
@@ -6113,8 +6518,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
     async def _rejection_fallback(self, old, what, status):
         """远程引擎拒绝了密钥或模型：本机有本地模型就本场改用它，下拉框里的选择不动
         （和 _quota_fallback 同一个做法）。没有本地模型时返回 None，留在原引擎按冷却
-        重试。**绝不**自动改发 Google：那等于不打招呼换了字幕的去处。"""
-        from .translator import engine_label
+        重试。**绝不**自动改发 Google：那等于不打招呼换了字幕的去处。
+        what 只给终端那一行。"""
+        from .translator import engine_label, in_sentence, terminal_label
 
         loop = asyncio.get_running_loop()
         try:
@@ -6135,22 +6541,41 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             await old.close()
         except Exception:
             pass
-        # 这句在直播中出现，设置分组那时收起着：先说「停止」（专家审查 U4，同 _note_engine_failure）
-        back = (L("点「停止」后在「设置 > 翻译引擎」里换好模型、重选 {} 即可回来。",
-                  "To switch back, click Stop, change the model in Settings > Translation "
-                  "Engine, then choose {} again.") if status == 404
-                else L("点「停止」后在「设置 > 翻译引擎」里重新填写密钥、重选 {} 即可回来。",
-                       "To switch back, click Stop, re-enter the API key in Settings > "
-                       "Translation Engine, then choose {} again.")).format(
-                    engine_label(getattr(old, "name", None)))
-        note = L("{}，本场已改用{}继续翻译。{}",
-                 "{}. This session switched to {} to keep translating. {}").format(
-            what, engine_label(new.name), back)
-        print("[警告] " + note)
+        # 这句在直播中出现，首页那时是隐藏的：先说「停止」（专家审查 U4，同 _note_engine_failure）
+        # 第一行是主行，换行以后是详情
+        was = engine_label(getattr(old, "name", None))
+        # 只管显示的一份（「返回代码 N」）；what 是终端那行用的，不改它。带不带模型名和 what 同一个条件
+        returned = fit(L("{} 返回代码 {}", "{} returned code {}"),
+                       in_sentence(getattr(old, "name", None), first=True), status)
+        if status == 404 and getattr(old, "name", None) != "deepl":
+            returned += L("（模型 {}）", " (model {})").format(self._model_of(old))
+        note = L("\n", "\n").join([
+            fit(L("{} 不可用，已改用 {}", "{} unavailable. Using {}."), was, engine_label(new.name)),
+            L("{}。", "{}.").format(returned),
+            L("本场在本机翻译。", "This session is translated on this computer."),
+            L("1. 点「停止」。", "1. Click Stop."),
+            (L("2. 在「字幕 > 翻译引擎」中更换模型。", "2. In Captions > Translation Engine, change the model.")
+             if status == 404
+             else L("2. 在「字幕 > 翻译引擎」中重新填写密钥。",
+                    "2. In Captions > Translation Engine, re-enter the API key.")),
+            fit(L("3. 重新选择 {}，点「保存」。", "3. Choose {} again and click Save."), was)])
+        print("[警告] " + incident_log.engine_replaced(
+            what, terminal_label(new.name), terminal_label(getattr(old, "name", None)), status))
         self.args.translator_note = note
         await self.server.broadcast({"type": "notice", "text": note})
         await self._publish_engine()
         return new
+
+    @staticmethod
+    def _numbers_off(source, translated, target):
+        """主字幕的原文和译文里的数字对不上（number_match）。只给页面挂一句提示：译文照常上屏、照常进记录，
+        不拦、不改、不重译。每次发译文都带真或假——重译出来的那一版对得上时，页面和回放历史里的提示才撤得掉。
+        这一步自己出错不能连累字幕：当作没看出来。"""
+        try:
+            return bool(numbers_mismatch(source, translated, target))
+        except Exception as exc:
+            print("[警告] 译文数字检查失败: {}".format(exc))
+            return False
 
     async def _publish_translation(self, seq, translated, ok, ms, level,
                                    target, extra=None):
@@ -6194,8 +6619,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     def _retranslate_will_run(self, seq):
         """这一条排上队之后会去调强模型吗（原文还在、还不是强模型译的）。是的话入队时就发 pending：
-        排在后面的那一条按钮也显示「重译中…」，不会被当成没点上。不会的（找不到原文、已经重译过）
-        不发——retranslate() 自己回话，不能先亮「重译中…」再等别人来撤。"""
+        排在后面的那一条按钮也显示「重译中」，不会被当成没点上。不会的（找不到原文、已经重译过）
+        不发——retranslate() 自己回话，不能先亮「重译中」再等别人来撤。"""
         recent = getattr(self, "_recent", None)
         quality = getattr(self, "_quality", None) or {}
         return recent is not None and seq in recent and quality.get(seq, 0) < QUALITY_STRONG
@@ -6245,7 +6670,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
         被取消（停止、换主播、下播收尾，都走 _cancel_retranslates）时补发一条
         comment_redo(redo_state=cancelled) 再往外抛。comments 那边被取消时只记一条 cancelled 审计就抛出来，
-        不发终态；不补的话，页面上那条弹幕的按钮一直灰着停在「重译中…」，点不了第二次，要等页面重连或刷新
+        不发终态；不补的话，页面上那条弹幕的按钮一直灰着停在「重译中」，点不了第二次，要等页面重连或刷新
         才恢复——换主播之后旧弹幕还留在屏幕上，看得见（b5-recog-input 第 1 轮审查）。web/app.js
         receiveCommentRedo 把 pending、failed 以外的取值都当成复位，按钮回到「重译」，不用改前端（同字幕
         重译的 strong_state=cancelled）。审计在 comments 那边先记好（同步），这里的广播慢也不影响它。
@@ -6267,12 +6692,12 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         被取消（停止、换主播，见 _cancel_retranslates）时，发过 pending 而终态还没发的，补一条
         strong_state=cancelled 把按钮撤回「重译」：桌面（web/app.js applyTranslation）和手机
         （web/viewer.js retranslateLabel）都把不认识的取值当成可点的「重译」，不用改前端。
-        服务端留存的那条字幕也跟着补上，重连回放不会停在「重译中…」。
+        服务端留存的那条字幕也跟着补上，重连回放不会停在「重译中」。
         还没开始调强模型就被取消的（排在队里，或者强模型连接还没准备好；retranslate() 还没接手记审计），
         这里替它往本场审计（audit：入队时登记到的那一场）记一条 translation_strong(error=cancelled,
         queued=true)——中控点过「重译」这件事在审计里有痕迹，和已经在等强模型时被取消的那条分得开。
         出了别的异常（准备强模型、拼提示、发译文时抛的）：发过 pending 而终态还没发的，补一条
-        strong_state=failed，按钮恢复成可点；不补的话按钮和服务端留存的那条字幕一直停在「重译中…」。"""
+        strong_state=failed，按钮恢复成可点；不补的话按钮和服务端留存的那条字幕一直停在「重译中」。"""
         track = {"pending": False, "settled": False, "owned": False}
         token = _RETRANSLATE_TRACK.set(track)    # retranslate() 读它；finally 里复原，不漏给调用方
         try:
@@ -6352,7 +6777,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
 
     async def _cancel_retranslates(self, sess):
         """这一场桌面点的「重译」（字幕和弹幕）还在排队或在等强模型：关审计之前先取消，等它们把 cancelled 记进
-        这一场的审计、撤掉按钮的「重译中…」、放掉 _strong_inflight 和强模型连接（最多等 RETRANSLATE_CANCEL_WAIT_SEC）。
+        这一场的审计、撤掉按钮的「重译中」、放掉 _strong_inflight 和强模型连接（最多等 RETRANSLATE_CANCEL_WAIT_SEC）。
         以前它们在停止之后接着跑，结果写进已经关掉的审计（静默丢掉，专家审查 B6）。只认这一场自己的 sess。
         撤按钮：字幕重译由 _retranslate_serial 补发 strong_state=cancelled；弹幕重译被取消时 app/comments.py
         _retranslate 先记一条 comment_redo(why=cancelled) 再往外抛（名额还回去，不再广播新译文），外面那层
@@ -6392,32 +6817,32 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             self._evidence_retranslate(seq)
         job = self._recent.get(seq)
         if job is None:
-            await self._retranslate_refused(seq, trigger, L(
-                "这条字幕没有可重译的原文记录（程序只保留最近 {} 条需要翻译的字幕）",
-                "This caption has no saved original to retranslate. The app keeps only the "
-                "latest {} captions that needed translation.").format(RECENT_KEEP))
+            await self._retranslate_refused(seq, trigger, with_detail(
+                L("无法重译：原文未保留", "Can’t retranslate. Original not kept."),
+                L("仅保留最近 {} 条字幕的原文。", "Only the latest {} captions are kept.").format(RECENT_KEEP)))
             return
         # 拿本地引用：报警翻译失败时会把 self._strong 清掉，而这边可能还在等译文
         strong = await self._strong_translator()
         if strong is None:
             if self._strong_is_remote():
-                text = L("重译需要 Claude 密钥，现在没有可用的密钥（在「设置 > 翻译引擎」里重新填写）",
-                         "Retranslating needs a Claude API key, and none is available. Enter one "
-                         "in Settings > Translation Engine.")
+                text = with_detail(L("无法重译：未配置 Claude 密钥", "Can’t retranslate. No Claude API key."),
+                                   L("在「字幕 > 翻译引擎」中填写。",
+                                     "Enter one in Captions > Translation Engine."))
             else:
-                text = L("没有可用的本地模型，无法重译（见首页自检的「翻译引擎」一项）",
-                         "No local model is available, so this can’t be retranslated. See the "
-                         "Translation Engine row in Settings > Startup Check.")
+                text = with_detail(L("无法重译：无可用的本地模型", "Can’t retranslate. No local model."),
+                                   L("停止监听后，查看「记录与系统 > 启动自检」中的「翻译引擎」。",
+                                     "After you click Stop, see Translation Engine in Records and "
+                                     "System > Startup Check."))
             await self._retranslate_refused(seq, trigger, text)
             return
         if self._quality.get(seq, 0) >= QUALITY_STRONG:
             # 这一条已经是强模型译的，不重复。按钮没有为此变灰，点了不能没有回音
             await self._retranslate_note(seq, trigger, L(
-                "这一条已经是重译过的版本了", "This caption is already retranslated."))
+                "已是重译版本", "Already retranslated"))
             return
         if seq in self._strong_inflight:
             await self._retranslate_note(seq, trigger, L(
-                "这一条正在重译中", "This caption is already being retranslated."))
+                "重译中", "Retranslating…"))
             return                        # 同一条已经在跑了
         # 重译用**独立的状态位**，绝不复用普通翻译的 translate_state=pending。
         #
@@ -6430,7 +6855,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         self._hold_strong(strong)        # 报警翻译清掉 self._strong 时，别关掉这边还在用的连接
         # 从这里到结束都在 try 里：被取消（停止、换主播时由 _cancel_retranslates 取消；以前页面一断开，server 那边
         # 等着的这个协程也跟着被取消）也要放掉 _strong_inflight 和强模型连接。以前漏掉：这一条之后再点只会回
-        # 「正在重译中」，强模型的连接也一直不关（专家审查 B6）
+        # 「重译中」，强模型的连接也一直不关（专家审查 B6）
         audit = self.audit               # 本场自己的审计：等译文期间可能已经换场
         t0 = time.monotonic()
         released = recorded = False
@@ -6444,8 +6869,9 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if track is not None:
                     track["pending"] = True
             t0 = time.monotonic()
-            text, hint = self._for_translation(job["text"])
+            text, hint, glossary = self._prepared(job["text"], job["target"])
             hint = self._hint_for(strong, text, hint)
+            self._in_room(strong)
             # 失败时要说清楚「看到了什么」：这一次调用的结局（拒答）、引擎自己记下的 HTTP 回应。
             # last_error 在 200 时清空、非 200 时换一个新元组，所以「调用前后是不是同一个对象」
             # 能分出这一次有没有新的 HTTP 回应——连不上时它不变，旧的状态码不能算到这一次头上
@@ -6456,14 +6882,14 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 out = await strong.translate(
                     text, job["target"], source=job["lang"] or "auto",
                     glossary=hint)
-                if out and (looks_fabricated(job["text"], out)
+                if out and (looks_fabricated(job["text"], out, job["target"])
                             or looks_like_reply(text, out, job["target"])):
                     # 强模型在「长句 + 带疑问」上会改成回话而不是翻译。
                     # 宁可留着快译，也不能把凭空生成的内容写进屏幕和审计记录。
                     print("[警告] 重译结果不像译文（疑似模型在回话），已丢弃")
                     out, discarded = None, True
-                elif out and self.glossary:
-                    out = self.glossary.apply(text, out)
+                elif out and glossary:
+                    out = glossary.apply(text, out)
             except Exception as exc:
                 print("[警告] 重译失败: {}".format(exc))
                 out = None
@@ -6484,13 +6910,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             if out:
                 await self._publish_translation(seq, out, True, ms, QUALITY_STRONG,
                                                 job["target"],
-                                                {"strong": True, "strong_state": "ok"})
+                                                {"strong": True, "strong_state": "ok",
+                                                 "numbers_off": self._numbers_off(
+                                                     job["text"], out, job["target"])})
                 return
             if refusal is not None:
                 await self._note_refusal(strong, seq, refusal[1], retranslate=trigger)
             # 「这一条有没有译文」到这里才看。以前在开头看一次：等强模型的这段时间里快译刚好上了屏、强模型
             # 又没出译文时，走的是下面「连快译都还没有」那一支，_publish_translation 因为已有可用译文直接返回、
-            # 不发 strong_state，按钮一直停在「重译中…」，提示还说「这一条仍然没有译文」。从这里到发出终态
+            # 不发 strong_state，按钮一直停在「重译中」，提示还说这一条仍然没有译文。从这里到发出终态
             # 之间没有 await，看到的就是发出去那一刻的样子
             had = self._quality.get(seq, 0) > 0
             if had:
@@ -6499,7 +6927,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                                              "strong_state": "failed"})
             else:
                 # 连快译都还没有：这时才是真的「这条没有译文」。被拒答的话带上 refused：快译那条
-                # 路径也是这么标的（_translate_and_update_inner），页面据此保留「未翻译（接口拒答）」
+                # 路径也是这么标的（_translate_and_update_inner），页面据此保留「接口拒答」
                 # 角标、不把这一条算进「连续多条翻译失败」。少了它，重译一被拒，角标就换成
                 # 「翻译失败」，点几条就顶出那句整体翻译坏了的横幅，而 API 其实正常回了话
                 extra = {"strong_state": "failed"}
@@ -6512,7 +6940,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 await self._publish_translation(seq, None, False, ms, QUALITY_STRONG,
                                                 job["target"], extra)
             await self._retranslate_note(seq, trigger, self._retranslate_failure_text(
-                strong, error_before, outcome, discarded, had))
+                strong, error_before, outcome, discarded), "fail")
         except asyncio.CancelledError:
             # 停止、换主播时被取消（_cancel_retranslates 在关审计之前取消，等这里写完）：这一次的结局记进本场
             # 审计，error 记 cancelled（英文代码，同 session_end 的 reason）。以前它在停止后接着跑，结果写进
@@ -6527,43 +6955,13 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 self._strong_inflight.discard(seq)
                 self._release_strong(strong)
 
-    def _retranslate_failure_text(self, strong, error_before, outcome, discarded, had):
-        """这次重译没出译文：把观察到的事说出来，后面接上这一条现在是什么样。"""
-        from .translator import model_label, said_for_ui
+    def _retranslate_failure_text(self, strong, error_before, outcome, discarded):
+        """这次重译没出译文：主行「重译失败」，看到了什么放详情。和弹幕重译同一份字（app/comment_redo.py
+        failure_text）；屏幕上现在是哪一版不另说：译文或原文就在这行说明上面。"""
+        from .comment_redo import failure_text
 
-        # Claude 这时同时有三个模型在用（字幕 Haiku、弹幕 Haiku、重译 Sonnet），只写「Claude」
-        # 看不出是哪一个在报错：写模型名
-        engine = (L("本地模型", "the local model") if not self._strong_is_remote()
-                  else model_label(getattr(strong, "model", None) or "Claude"))
-        error = getattr(strong, "last_error", None)
-        paused = getattr(strong, "cooldown_until", 0.0) - time.monotonic()
-        if discarded:
-            head = L("重译没有成功：结果不像译文，已丢弃",
-                     "Couldn’t retranslate: the result didn’t look like a translation, so it "
-                     "was discarded")
-        elif outcome and outcome[0] == "refusal":
-            head = L("重译没有成功：{} 拒绝翻译这一条（接口返回 refusal）",
-                     "Couldn’t retranslate: {} declined to translate this caption (the API "
-                     "returned a refusal)").format(engine)
-        elif error and error[0] is not None and paused > 0:
-            # 暂停的只是重译用的这个连接：字幕翻译另有自己的，不受影响，所以写「重译请求」
-            head = L("重译没有成功：{} 返回 HTTP {}，程序暂停重译请求 {} 秒",
-                     "Couldn’t retranslate: {} returned HTTP {}. Retranslate requests are paused "
-                     "for {} sec").format(engine, error[0], int(round(paused)))
-        elif error and error[0] is not None and error is not error_before and error[1]:
-            # 400/402 带着接口自己的说明（引擎只在这两种回应里留原话，见 ClaudeTranslator.
-            # SAYS_WHY_STATUSES）：照抄，和引擎横幅一样，不替它解释（「密钥没绑工作区」换成成对的一句，said_for_ui）
-            head = L("重译没有成功：{} 返回 HTTP {}（{}）",
-                     "Couldn’t retranslate: {} returned HTTP {} ({})").format(
-                engine, error[0], said_for_ui(strong, error[1]))
-        elif error and error[0] is not None and error is not error_before:
-            head = L("重译没有成功：{} 返回 HTTP {}",
-                     "Couldn’t retranslate: {} returned HTTP {}").format(engine, error[0])
-        else:
-            head = L("重译没有成功：没有拿到译文", "Couldn’t retranslate: no translation came back")
-        tail = (L("原译文保持不变", "The current translation is unchanged.") if had
-                else L("这一条仍然没有译文", "This caption still has no translation."))
-        return L("{}，{}", "{}. {}").format(head, tail)
+        return failure_text(strong, error_before, outcome, discarded,
+                            engine=None if self._strong_is_remote() else L("本地模型", "The local model"))
 
     @staticmethod
     def _refusal_record(outcome):
@@ -6586,7 +6984,7 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 return "HTTP {}{}".format(error[0], "：" + error[1] if error[1] else "")  # i18n: audit
         return None
 
-    async def _retranslate_refused(self, seq, trigger, text):
+    async def _retranslate_refused(self, seq, trigger, text, tone="warn"):
         """这次点击没有开始重译（找不到原文、没有可用的强模型）：按钮和手机上都标成失败，
         再在字幕旁边说明。"""
         track = _RETRANSLATE_TRACK.get()
@@ -6594,15 +6992,19 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             track["settled"] = True          # 终态在这里发：被取消时不用再撤按钮
         await self.server.broadcast({"type": "caption_update", "id": seq,
                                      "strong_state": "failed"})
-        await self._retranslate_note(seq, trigger, text)
+        await self._retranslate_note(seq, trigger, text, tone)
 
-    async def _retranslate_note(self, seq, trigger, text):
+    async def _retranslate_note(self, seq, trigger, text, tone=None):
         """在被点的那条字幕旁边显示几秒（web/app.js 的 retranslate_note）。只对桌面上点的
         那一下说：trigger 是 viewer（手机）或报警自动触发时，桌面上没人点过，不冒提示。
-        手机不转发这个类型（app/viewer.py 的白名单默认拒绝），手机靠按钮上的失败状态。"""
+        手机不转发这个类型（app/viewer.py 的白名单默认拒绝），手机靠按钮上的失败状态。
+        tone 是这行小字前面的圆点："warn" 黄（现在不能重译）、"fail" 红（译了没成）；不给就没有圆点。只管颜色。"""
         if trigger != "manual":
             return
-        await self.server.broadcast({"type": "retranslate_note", "id": seq, "text": text})
+        msg = {"type": "retranslate_note", "id": seq, "text": text}
+        if tone is not None:
+            msg["tone"] = tone
+        await self.server.broadcast(msg)
 
     def _for_translation(self, text):
         """送给翻译器的那一份文本，以及配套的词表提示。
@@ -6620,6 +7022,20 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         hint = (tuple(self.glossary.translation_pairs(cleaned))
                 if self.glossary else ())
         return cleaned, hint or None
+
+    def _prepared(self, text, target):
+        """一句要译成 target 的话：(送翻的文本, 词表提示, 兜底替换用的词表)。译成中文以外的语言时后两样都是
+        None：词表的译法是中文（glossary.for_target）。target 用这一句自己的：中途改了「字幕译成」，再点重译
+        的旧字幕还是译成原来那种语言。"""
+        text, hint = self._for_translation(text)
+        glossary = for_target(getattr(self, "glossary", None), target)
+        return text, (hint if glossary is not None else None), glossary
+
+    def _in_room(self, engine):
+        """告诉 Claude 实例这一场说不说西语（它据此选提示词，见 ClaudeTranslator._speaks_spanish）；别的引擎不用。"""
+        inner = getattr(engine, "inner", engine)
+        if isinstance(inner, ClaudeTranslator):
+            inner.room = self._room()
 
     def _hint_for(self, engine, text, hint):
         """交给 engine 的那一份词表提示。text、hint 是 _for_translation 刚给的（text 已摘过称呼）。
@@ -6659,9 +7075,10 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         # 始终指同一个对象，否则审计里的 engine 会记成换挡后的那个
         tr = self.translator
         # 词表两处生效：把本句命中的词条拼进提示词，译文回来再做兜底替换。
-        # 商品名/自造词（Quema Lonja、moringa）通用模型必错，而且换多大的
+        # 商品名/自造词（Cablecito、moringa）通用模型必错，而且换多大的
         # 模型都不会自动变对——这类错误只能靠词表钉死。
-        text, hint = self._for_translation(job["text"])
+        text, hint, glossary = self._prepared(job["text"], job["target"])
+        self._in_room(tr)
         # 这一次调用的结局按任务隔离（见 translator.translate_call_outcome）：报警上下文翻译
         # 是并发的独立任务、用的是同一个引擎，引擎上的计数会把它的拒答记到这条字幕头上。
         # 必须直接 await，不能套 wait_for（老版本 Python 上 wait_for 另起任务，结局就丢了）
@@ -6686,8 +7103,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                     retry = await self._retry_claude_reply(tr, text, job, hint, reply)
                     translated = retry["translated"]
                     reply = None if translated else retry["rejected"][-1]
-            if translated and self.glossary:
-                translated = self.glossary.apply(text, translated)
+            if translated and glossary:
+                translated = glossary.apply(text, translated)
         except Exception as exc:
             print("[警告] 翻译失败: {}".format(exc))
             translated = None
@@ -6732,8 +7149,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
                 if why:
                     reply, translated = (why, translated), None
                     self._note_reply(tr, job["id"], reply)
-                elif self.glossary:
-                    translated = self.glossary.apply(text, translated)
+                elif glossary:
+                    translated = glossary.apply(text, translated)
             except Exception as exc:
                 print("[警告] 降级引擎翻译失败: {}".format(exc))
                 translated = None
@@ -6758,6 +7175,8 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
             extra["refused"] = True
         elif reply is not None and not translated:
             extra["not_translation"] = True        # 同上，页面标「结果不像译文」
+        if translated:
+            extra["numbers_off"] = self._numbers_off(job["text"], translated, job["target"])
         # 从这里起结局由 _publish_translation 负责：取消落在广播中途时，会话收尾
         # 不能再补一条「已跳过」把它盖掉（见 _stream_session 里的 inflight）
         job["publishing"] = True
@@ -6771,14 +7190,15 @@ class Pipeline(ViewerShareMixin, DiskSpaceMixin, EngineProvisionMixin, CommentGu
         换成真实直播时旧循环也会被先取消（否则真假字幕会交错广播）。"""
         async with self._lock():
             await self._stop_locked(quiet=True)
+            self.server.config["session_started_at"] = None     # 新的一场，同 start_stream
+            await self.server.broadcast({"type": "config", "session_started_at": None})
             self._stream_task = asyncio.create_task(self.run_demo())
 
     async def run_demo(self):
-        await self.server.status("connecting", L("演示模式启动中…", "Starting demo mode…"))
+        await self.server.status("connecting", L("演示模式：启动中", "Demo mode: Starting…"))
         await asyncio.sleep(1.0)
-        await self.server.status("live", L("演示模式：内置台词模拟直播字幕（未连接真实直播）",
-                                           "Demo mode: built-in sample lines simulate live "
-                                           "captions (not connected to a real stream)"))
+        await self._mark_session_live()
+        await self.server.status("live", L("演示模式：未连接真实直播", "Demo mode: Not a real stream"))
         # 弹幕留意的虚构弹幕流（停播时验界面用），跟字幕并行；停止时跟着一起收掉
         demo_comments = asyncio.ensure_future(self._demo_comment_stream())
         try:

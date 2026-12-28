@@ -27,7 +27,7 @@ class FakeServer:
         self.statuses = []
         self.config = {}
 
-    async def status(self, state, detail=""):
+    async def status(self, state, detail="", tone=None):
         self.statuses.append((state, detail))
 
     async def broadcast(self, msg):

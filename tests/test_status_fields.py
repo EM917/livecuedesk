@@ -13,6 +13,7 @@ import json
 from types import SimpleNamespace
 
 from app import pipeline as pipeline_mod
+from app.i18n import L
 from app.pipeline import Pipeline
 from app.server import CaptionServer
 
@@ -78,6 +79,20 @@ def test_hello_replays_the_progress():
     asyncio.run(server.status("connecting", "downloading", progress={"kind": "model_download", "pct": 12}))
     hello = i18n.render(server._float_config(server.config))      # 浮窗页拿的那份也带着 status
     assert hello["status"]["progress"] == {"kind": "model_download", "pct": 12}
+
+
+def test_the_tone_rides_along_is_replayed_and_never_reaches_the_phone():
+    """tone（圆点颜色和 state 平常的不一样时）：同样只在给了时才带，留在 config 里重放，下一条不带就清掉，手机收不到。"""
+    from app import i18n
+    from app.viewer import filter_payload
+
+    server = RecordingServer()
+    asyncio.run(server.status("ended", "监听：已停止 · 流地址无数据", tone="fail"))
+    assert statuses(server)[-1]["tone"] == "fail"
+    assert i18n.render(server._float_config(server.config))["status"]["tone"] == "fail"
+    assert "tone" not in filter_payload(dict(statuses(server)[-1]))
+    asyncio.run(server.status("connecting", ""))
+    assert "tone" not in statuses(server)[-1] and "tone" not in server.config["status"]
 
 
 # ---- pipeline：只有模型下载那一处带 progress ----
@@ -225,6 +240,23 @@ def _resolve_fails(monkeypatch, login, kind="browser_only"):
     async def fail(url, cookies=None, cookies_browser="auto", trace=None):
         raise resolver.ResolveError("4003110", kind=kind, login=login)
     monkeypatch.setattr(resolver, "resolve_stream_url", fail)
+
+
+@pytest.mark.parametrize("ui, shown", [
+    (L("主行\n详情", "Main line\nDetail"), "主行\n详情"), (None, "原句")])
+def test_the_error_status_shows_the_page_text_and_the_terminal_keeps_the_original(monkeypatch, tmp_path,
+                                                                                  capsys, ui, shown):
+    async def fail(url, cookies=None, cookies_browser="auto", trace=None):
+        raise resolver.ResolveError(L("原句", "Original"), kind="network", ui=ui)
+
+    monkeypatch.setattr(resolver, "resolve_stream_url", fail)
+    server = RecordingServer()
+    p = _pipeline(monkeypatch, tmp_path, server)
+    p._session_state = p._new_session_state(None)
+    asyncio.run(p._run_session(ROOM))
+    (err,) = [m for m in statuses(server) if m["state"] == "error"]
+    assert err["detail"] == shown
+    assert "[错误] 原句\n" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("login, kind, wants", [

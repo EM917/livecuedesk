@@ -2,22 +2,24 @@
 0.8.0 起另有控制接口，这里读控制密钥、发 POST /start、/stop、/resume（见「控制」一节）。
 
 找程序（直播助手平台轮廓 §5.2「程序名、候选位置」「本机指定位置」、§7.2 第 2 步）：先看 settings.json 的
-flash_sale.app_path（本机指定的位置，configured_app 只认完整路径、名字是 APP_NAME 的），再看 /Applications、
-~/Applications；按完整路径判断、按完整路径 open -a，不跑 mdfind、不按 bundle id。settings 由调用方读好交进来，
-这里不读文件。
+flash_sale.app_path（本机指定的位置，configured_app 只认完整路径、名字是 APP_NAMES 之一的），再看 /Applications、
+~/Applications，先新名字、再旧名字（APP_NAMES：闪购助手 0.10.0 起装成 Flash Sale Helper.app，旧版装的 闪购助手.app
+下一次安装时挪走）；按完整路径判断、按完整路径 open -a，不跑 mdfind、不按 bundle id。settings 由调用方读好交进来，
+这里不读文件。0.21.0 起先看本程序文件夹里的 flash/（launcher_dir、find_launcher）：有 launcher.mjs 就由
+app/pipeline_flash.py 直接拉起它的后台，这里只给位置、argv、环境和起进程的那一下；没有就照旧找 .app。
 
 这里只有纯函数和一个记计时的小类，不依赖 Pipeline，不广播、不打印；接线在 app/pipeline_flash.py。
 不是界面文件：界面文字在前端按代码映射（web/flash.js），这里只产出代码、数字和闪购助手给的数据。
 
 接口契约（闪购助手那边定的）：
 - `GET http://127.0.0.1:9334/status`，只监听本机；Host 必须是 127.0.0.1:9334 或 localhost:9334，
-  aiohttp 默认发的就是前者。CORS 只放 8765，所以页面不直连，由后端来取（控制端口可能漂到 8766–8774）。
+  aiohttp 默认发的就是前者。闪购 0.9.3 起不回任何 CORS 头（docs/flash-status-contract.md），网页读不到，所以页面不直连，由后端取、再推给页面。
 - 连不上（连接被拒）就当作闪购助手没在运行：它和专用 Chrome 同生共死，Chrome 一关它就退出。
   连得上却不回话不算「没在运行」，见 fetch_status。
 - `updated_at` 每次成功判断都刷新（后台每 2 秒一次），UTC、以 Z 结尾；page=error 时不刷新；
   还没判断过时为 null。陈旧就看它多久没变，见 StatusTracker。
 - 代码表（page、paused_reason、state、level，0.8.2 起的商品 skip）以契约为准；认不出的代码原样（清洗后）
-  交给前端显示。旧版没有的字段（skip、position）当 null。
+  交给前端显示。旧版没有的字段（skip、position，0.10.0 起的 checked）当 null。
 
 9334 上回话的不一定是闪购助手（本机任何进程都能占这个端口），所以读体限长、宽容解析：
 不认识的键丢掉，类型不对的当 None，字符串截长、去掉控制字符。
@@ -26,7 +28,8 @@ flash_sale.app_path（本机指定的位置，configured_app 只认完整路径�
 - 地址写死 127.0.0.1:9334（CONTROL_BASE），动作写死白名单 start / stop / resume（CONTROL_ACTIONS）；
   页面发来的消息只决定是哪一个动作，进不了地址、请求头和请求体。
 - 防冒充的条件逐条照做：Host 是 127.0.0.1:9334（aiohttp 默认就这么发）；不带 Origin、不带 Sec-Fetch-*
-  （aiohttp 本来就不发）；Authorization: Bearer <密钥>；Content-Type: application/json；请求体 {"source":"tlt"}。
+  （aiohttp 本来就不发）；Authorization: Bearer <密钥>；Content-Type: application/json；请求体 {"source":"tlt"}，闪购助手 0.10.0 起认的版本另带一个编号
+  {"source":"tlt","request_id":"<编号>"}（只有调用方传了合规的编号才带；没传、不合规时逐字节还是原来那一份）。
 - 密钥每次发之前读一遍（read_control_token），读不到就不发。密钥的值不进任何返回值以外的地方：这里不打印、
   不放进异常，调用方也只拿到原因代码。aiohttp 的 ClientResponseError 的 repr 里带着请求头（也就带着
   Authorization），所以 post_control 自己把 aiohttp 的异常全部换成代码，一个都不往外抛。
@@ -39,19 +42,24 @@ import json
 import math
 import os
 import re
+import shutil
 import stat
+import subprocess
 import sys
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
-APP_NAME = "闪购助手.app"
-APP_PATH = Path("/Applications") / APP_NAME
+# 闪购助手的 .app 名字，按先后找：0.10.0 起每台 Mac 都装成「Flash Sale Helper.app」（带空格），旧版装的「闪购助手.app」
+# 下一次安装时挪走。两个都认、新名字在前：还没装 0.10.0 的机器上只有旧名字，两个都在时认新的。数据目录、控制密钥、
+# 端口、/status 都没变。按完整路径比（大小写要一样），不按 bundle id
+APP_NAMES = ("Flash Sale Helper.app", "闪购助手.app")
+APPLICATIONS = Path("/Applications")
 STATUS_URL = "http://127.0.0.1:9334/status"
 
 POLL_OK_SEC = 3          # 连上了：每 3 秒查一次
 POLL_DOWN_SEC = 15       # 连不上或读不出：每 15 秒查一次
-BOOST_SEC = 30           # 点了「打开闪购助手」、open 返回 0 之后这么久里一律 3 秒，好尽快看到它起来
+BOOST_SEC = 30           # 点了「打开闪购助手」、open 返回 0、或把后台拉起来之后这么久里一律 3 秒，好尽快看到它起来
 STALE_SEC = 15           # 连得上但 updated_at 超过这么久没更新：陈旧
 STUCK_SEC = 60           # 商品停着、该续开却一直没续开，连续这么久才算卡住（续开实测最长 30–40 秒）
 # 卡住计时表里不在列表上的商品留多久、表最多记几个（见 StatusTracker）。闪购助手 0.8.0 起每翻完一轮刷新一次
@@ -68,13 +76,38 @@ SETTINGS_KEY = "flash_sale"
 SETTINGS_APP_PATH = "app_path"
 APP_PATH_MAX = 4096      # 比这还长的不是手写的路径
 
+# 内置拉起（0.21.0）。要求照闪购助手那边的约定：放进新的会话；标准输入、输出、错误都不接回本程序；环境里 FSA_ 开头的
+# 变量全部去掉；入口文件名不改。只在控制端口是 8765–8774 的那一份里拉起（开发副本用别的端口，拉不起）
+LAUNCHER_DIR_NAME = "flash"
+LAUNCHER_NAME = "launcher.mjs"
+NODE_MIN_MAJOR = 22
+NODE_FIXED = ("/usr/local/bin/node", "/opt/homebrew/bin/node")
+NODE_HOME = (".volta", "bin", "node")
+NODE_SHELL = ("/bin/zsh", "-lc", "command -v node")
+NODE_SHELL_TIMEOUT_SEC = 10
+NODE_VERSION_TIMEOUT_SEC = 5
+LAUNCH_ENV_DROP = "FSA_"
+LAUNCH_PORTS = range(8765, 8775)
+# 拉起以后最多等这么久看 /status 有没有人应答。它要大于后台自己最长约 25 秒的启动等待
+LAUNCH_WAIT_SEC = 40
+LAUNCH_POLL_SEC = 1
+# 后面接进程号：只读那一个进程的命令行。-ww：不按终端宽度（或环境里的 COLUMNS）截断，完整路径才比得上
+LAUNCH_PS = ("/bin/ps", "-ww", "-o", "command=", "-p")
+LAUNCH_PS_TIMEOUT_SEC = 2
+# 本程序自己记的进程号（和拉起的那个 launcher 的完整路径）：只用来看它还在不在，绝不用它结束进程
+LAUNCH_RECORD = ("logs", "flash-launcher.json")
+_NODE_VERSION = re.compile(r"v?(\d{1,4})\.")
+
 # 控制（契约「控制(0.8.0 起)」）。地址写死；tests/conftest.py 把它换成没人听的端口，测试绝不碰真的 9334
 CONTROL_BASE = "http://127.0.0.1:9334"
 CONTROL_ACTIONS = ("start", "stop", "resume")
-# 发布闸（先例 i18n.I18N_ENABLED）：开始、继续会让闪购助手对观众做事，等动作记录、指令来源这些（直播助手平台轮廓
-# 第 3 步）都合进来再打开（§9.2 第 8 条，用户 10-29 同意）。关着时页面不画「开始」「继续」，后端也不发；停止不受它管
-# （停是安全的方向）。改成 True 就是开闸；回退就是改回 False。测闸某一边的语义要显式 monkeypatch 它
-START_ENABLED = False
+# 发布闸（先例 i18n.I18N_ENABLED）：开始、继续会让闪购助手对观众做事。0.20.0 起出厂打开（2026-11-09，第 1 步）。
+# 原先定的是等动作记录（直播助手平台轮廓第 3 步）合进来再开（§9.2 第 8 条）；指令来源、开始点两下、停止再试已经在，
+# 0.21.3 起动作记录也有了：每个指令留下终端一行（双击 .app 启动时进运行日志）、本机一笔带编号的记录
+# （app/action_log.py）和闪购助手自己记的那一条。
+# 关着时页面不画「开始」「继续」，后端也不发；停止不受它管（停是安全的方向）。回退就是改回 False。
+# 测闸某一边的语义要显式 monkeypatch 它
+START_ENABLED = True
 # 「开始」点两下，两下都要到后端（直播助手平台轮廓 §4.4、§5.6，§9.2 第 6 条，用户 10-29 同意）：页面第一下发
 # {"step": "arm", "id": 编号}，第二下发 {"step": "fire", "id": 同一个编号}；后端记下 arm 到的时刻（单调时钟），fire 离它
 # START_GUARD_SEC 秒以内（双击一次）或 START_CONFIRM_SEC 秒以上的、编号对不上的、前面没有 arm 的，一律不转发
@@ -84,6 +117,11 @@ START_GUARD_SEC = 0.4
 START_CONFIRM_SEC = 6
 ARM_ID = re.compile(r"[0-9A-Za-z_-]{1,64}")
 CONTROL_BODY = b'{"source":"tlt"}'
+# 带编号的请求体（闪购助手 0.10.0 起把它记进自己的记录；老版本不认这个键，所以老版本一律发 CONTROL_BODY）。
+# 编号的格式同闪购助手那边收的：1–64 个字母、数字、. _ : -
+REQUEST_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+REQUEST_ID_MIN_VERSION = (0, 10, 0)
+_VERSION_NUMBER = re.compile(r"[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}")
 CONTROL_REPLY_MAX = 4096     # 回话只有 {"ok":…,"error":…} 这么一小段
 # 指令被接受以后最多等这么久看它生效，这期间每 3 秒查一次 /status（契约：开始后真实页面一般 5–15 秒 running
 # 才变 true，超过 30 秒还不是就当这次没成功）
@@ -105,8 +143,9 @@ STOP_RETRY_CODES = ("unreachable", "no_answer", "busy", "loading", "no_response"
 #   not_seen     已接受，但 CONTROL_WAIT_SEC 秒内没看到生效（接受之后另发的第二条结果）
 #   local_only   开始、继续来自没带 Origin 的本机进程（app/server.py CONTROL_SOURCE）：本机脚本只能停，没发
 #   not_confirmed  开始没有对得上的两下（START_GUARD_SEC、START_CONFIRM_SEC）：没发
+#   in_flight    停止来的时候开始、继续还在发送中（phase=sending）：这个停止没发（_flash_drop_stop），等那一条有结果再点
 CONTROL_OWN_ERRORS = ("no_status", "no_token", "unreachable", "no_answer", "bad_reply", "no_control",
-                      "failed", "not_seen", "local_only", "not_confirmed")
+                      "failed", "not_seen", "local_only", "not_confirmed", "in_flight")
 # 控制密钥：~/Library/Application Support/FlashSaleHelper/control-token，64 位十六进制（32 字节），权限 600
 TOKEN_DIR = ("Library", "Application Support", "FlashSaleHelper")
 TOKEN_NAME = "control-token"
@@ -133,7 +172,7 @@ START_QUIET_PAGES = ("loading", "error", "no_list")
 
 # 推给页面前商品的排序（闪购助手会话 10-27 定的优先级）：要人看的在前。同一档里按卡片序号 position 排、
 # 没有序号的在后，再相同就保持闪购助手给的顺序（product_sort_key）。
-# stopped 只有卡住的（stuck）排第一档；还在续开计时里的、不自动续开的排在进行中那几档后面
+# stopped 只有卡住的（stuck）排第一档；还在续开计时里的、enabled 不是 true 的排在进行中那几档后面
 _RANK_STUCK = 0
 _RANK = {"pending": 1, "unknown": 2, "live": 3, "between_rounds": 4, "stopped": 5,
          "no_sale": 6, "ended_by_user": 7}
@@ -152,24 +191,28 @@ _TS_MIN, _TS_MAX = 1e9, 1e11
 # ---- 找程序、打开程序 --------------------------------------------------------------------
 
 def app_candidates(home=None):
-    """要看的两个位置：/Applications 和 ~/Applications。只看这两处，不跑 mdfind。本机指定的位置另算（configured_app）。"""
-    out = [APP_PATH]
+    """要看的位置，按先后：两个目录（/Applications、~/Applications）× 两个名字（APP_NAMES），先新名字、再旧名字：
+    /Applications/Flash Sale Helper.app → ~/Applications/Flash Sale Helper.app → /Applications/闪购助手.app
+    → ~/Applications/闪购助手.app。只看这几处，不跑 mdfind。本机指定的位置另算、排在最前（configured_app）。"""
+    dirs = [APPLICATIONS]
     try:
         base = Path.home() if home is None else Path(home)
-        out.append(base / "Applications" / APP_NAME)
+        dirs.append(base / "Applications")
     except (RuntimeError, KeyError, OSError):
         pass                      # 取不到家目录：只看 /Applications
-    return tuple(out)
+    return tuple(folder / name for name in APP_NAMES for folder in dirs)
 
 
 def configured_app(saved):
-    """settings.json 里本机指定的位置（{"flash_sale": {"app_path": "…/闪购助手.app"}}）→ (路径, None)；没指定 → (None, None)；
+    """settings.json 里本机指定的位置（{"flash_sale": {"app_path": "…/Flash Sale Helper.app"}}，旧名字「…/闪购助手.app」
+    也认）→ (路径, None)；没指定 → (None, None)；
     指定了却用不了 → (None, 原因代码)。saved 是 load_settings 读出来的整份（调用方读，这里不碰文件）。
     - 没有这个键、键是 null、app_path 缺了、是 null 或空串：没指定；
     - bad_value：flash_sale 不是对象，app_path 不是字符串、带 NUL、长过 APP_PATH_MAX；
     - not_absolute：展开 ~ 以后还不是完整路径；
-    - wrong_name：最后一截不是 APP_NAME（§5.2：只认名字对得上的 .app。iCloud 桌面上整文件夹替换留下的「闪购助手 2.app」
-      也不认：双击到旧的那份，同传显示的版本就和在跑的对不上）。
+    - wrong_name：最后一截不是 APP_NAMES 里的哪一个（§5.2：只认名字对得上的 .app，两边都规整成 NFC 再比，大小写要一样。
+      iCloud 桌面上整文件夹替换留下的「Flash Sale Helper 2.app」「闪购助手 2.app」也不认：双击到旧的那份，同传显示的版本
+      就和在跑的对不上）。
     存不存在不在这里看（find_app 看），所以打开浮层时再找，指定的位置装上了就认得。"""
     if not isinstance(saved, dict):
         return None, None
@@ -190,7 +233,7 @@ def configured_app(saved):
         return None, "bad_value"
     if not os.path.isabs(expanded):
         return None, "not_absolute"
-    if unicodedata.normalize("NFC", path.name) != unicodedata.normalize("NFC", APP_NAME):
+    if unicodedata.normalize("NFC", path.name) not in {unicodedata.normalize("NFC", name) for name in APP_NAMES}:
         return None, "wrong_name"
     return path, None
 
@@ -221,9 +264,12 @@ def installed(platform=None, candidates=None):
     return find_app(platform, candidates) is not None
 
 
-def open_argv(path=APP_PATH):
-    """按完整路径打开：检测到的和打开的是同一个东西。不按 bundle id 打开（它不进公开仓库）。
-    不带任何来自页面的参数：控制页发来的指令只有一个类型，argv 写死在这里。"""
+def open_argv(path):
+    """按完整路径打开：检测到的和打开的是同一个东西（find_app 找到的那一份；两个名字都认以后没有缺省的那一个）。
+    不按 bundle id 打开（它不进公开仓库）。完整路径是 argv 里的一个元素，交给 create_subprocess_exec、不经 shell：
+    「Flash Sale Helper.app」里的空格原样留着，不拆、不转义。
+    不带任何来自页面的参数：控制页发来的指令只有一个类型，argv 写死在这里。
+    这是没有 flash/ 时的旧路；有 flash/ 时的 argv 见 launch_argv。"""
     return ["open", "-a", str(path)]
 
 
@@ -256,6 +302,201 @@ def open_output_text(raw):
     text = raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else str(raw)
     text = _TEXT_DROP.sub("", _SPACE.sub(" ", text)).strip()
     return text if len(text) <= OPEN_OUTPUT_SHOW else text[:OPEN_OUTPUT_SHOW] + "…"
+
+
+# ---- 内置拉起（0.21.0 起） ------------------------------------------------------------------
+
+def launcher_dir():
+    """本程序文件夹里放闪购助手后台的那个子文件夹（flash/：在仓库里，随仓库装进来）。每次调用时现算、不写成模块常量：
+    tests/conftest.py 把这个函数换成指向不存在的路径，测试里走不到真的 launcher.mjs。"""
+    return Path(__file__).resolve().parent.parent / LAUNCHER_DIR_NAME
+
+
+def find_launcher(platform=None, folder=None):
+    """flash/ 里有 launcher.mjs（是文件，不是文件夹）就返回它的路径；没有、或不是 macOS 返回 None。只看文件在不在，
+    不读、不执行。folder 缺省时在调用这一刻取 launcher_dir()。"""
+    if (sys.platform if platform is None else platform) != "darwin":
+        return None
+    try:
+        path = Path(launcher_dir() if folder is None else folder) / LAUNCHER_NAME
+        return path if path.is_file() else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def launch_port_ok(port):
+    """控制端口在 LAUNCH_PORTS（8765–8774）里的那一份才拉起后台：开发副本、测试副本用别的端口，一律不拉起。"""
+    return isinstance(port, int) and not isinstance(port, bool) and port in LAUNCH_PORTS
+
+
+def node_major(text):
+    """`node --version` 的输出（v26.13.0）→ 主版本号；认不出返回 None。"""
+    if not isinstance(text, str):
+        return None
+    match = _NODE_VERSION.match(text.strip())
+    return int(match.group(1)) if match else None
+
+
+def _node_usable(path):
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def _node_from_shell():
+    """跑一次登录 shell 问 node 在哪（NODE_SHELL），交回它的标准输出。超时、起不来的异常原样往外抛，find_node 接。"""
+    done = subprocess.run(list(NODE_SHELL), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, timeout=NODE_SHELL_TIMEOUT_SEC)
+    return done.stdout.decode("utf-8", "replace")
+
+
+def _node_version(node):
+    done = subprocess.run([str(node), "--version"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, timeout=NODE_VERSION_TIMEOUT_SEC)
+    return done.stdout.decode("utf-8", "replace")
+
+
+def find_node(which=None, usable=None, shell=None, version=None, home=None):
+    """→ (node 的完整路径, None)，或 (None, 原因代码)：missing、no_version、too_old。先后：PATH 里的 node、NODE_FIXED、
+    家目录下的 NODE_HOME，都没有再跑一次登录 shell（NODE_SHELL，取输出最后一个非空行，必须是完整路径）；再查主版本
+    不低于 NODE_MIN_MAJOR。找到的第一个版本太低就是 too_old，不接着找下一个。
+    会起子进程、最坏十几秒：在事件循环里要放 run_in_executor。几样缺省值都在调用这一刻才取；tests/conftest.py 把
+    整个函数换成「什么都找不到」，测试里绝不真的跑登录 shell、真的跑 node。"""
+    which = shutil.which if which is None else which
+    usable = _node_usable if usable is None else usable
+    shell = _node_from_shell if shell is None else shell
+    version = _node_version if version is None else version
+    candidates = []
+    try:
+        candidates.append(which("node"))
+    except (OSError, ValueError, TypeError):
+        pass
+    candidates.extend(NODE_FIXED)
+    try:
+        base = Path.home() if home is None else Path(home)
+        candidates.append(str(base.joinpath(*NODE_HOME)))
+    except (RuntimeError, KeyError, OSError):
+        pass                      # 取不到家目录：少看一处
+    node = None
+    for item in candidates:
+        try:
+            if item and usable(str(item)):
+                node = str(item)
+                break
+        except (OSError, ValueError, TypeError):
+            continue
+    if node is None:
+        try:
+            text = shell()
+            lines = [line.strip() for line in text.splitlines() if line.strip()] if isinstance(text, str) else []
+            if lines and os.path.isabs(lines[-1]) and usable(lines[-1]):
+                node = lines[-1]
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+            node = None
+    if node is None:
+        return None, "missing"
+    try:
+        major = node_major(version(node))
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        major = None
+    if major is None:
+        return None, "no_version"
+    if major < NODE_MIN_MAJOR:
+        return None, "too_old"
+    return node, None
+
+
+def launch_argv(node, launcher):
+    """argv 写死在后端：页面发来的任何东西都进不来。不经 shell；带空格的路径是 argv 里的一个元素，不拆、不转义。"""
+    return [str(node), str(launcher)]
+
+
+def launch_env(environ=None):
+    """交给后台的环境：本程序的环境去掉所有 LAUNCH_ENV_DROP（FSA_）开头的变量。新造一份，传进来的不改。"""
+    source = os.environ if environ is None else environ
+    return {key: value for key, value in source.items() if not key.startswith(LAUNCH_ENV_DROP)}
+
+
+def spawn_launcher(argv, env, popen=None):
+    """脱离着起：新会话、三个标准流都接 /dev/null。返回 Popen：调用方留着它，只用来 poll（看它还在不在、回收它），
+    本程序绝不结束它。env 传 launch_env() 给的那一份；传 None 时这里自己取一份（None 交给 Popen 是「原样继承」，
+    FSA_ 开头的变量就带过去了）。pytest 里不传 popen 就拒绝（测试绝不真的拉起）。
+    用 subprocess.Popen，不用 asyncio 的子进程：事件循环收尾时不许连带动它。"""
+    if popen is None:
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            raise RuntimeError("tests never start the real helper launcher")
+        popen = subprocess.Popen
+    if env is None:
+        env = launch_env()
+    # 不指定工作目录（cwd）是有意的：子进程沿用本程序的工作目录，本程序不为它另选一个；launcher 在 argv 里是完整路径
+    return popen(list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                 env=env, start_new_session=True, close_fds=True)
+
+
+def launch_record_path():
+    """本程序自己记进程号的文件（logs/ 不入库，本程序退出后还在）。每次调用时现算：tests/conftest.py 把它换成
+    不存在的路径。"""
+    return Path(__file__).resolve().parent.parent.joinpath(*LAUNCH_RECORD)
+
+
+def write_launch_record(pid, launcher=None, path=None):
+    """记下刚拉起的后台：进程号、launcher 的完整路径（解开符号链接以后的）、时刻。写成了 True，写不了 False（不抛）。
+    launcher 传拉起时 argv 里的那一个（find_launcher 给的）：launcher_dir 已经解开过符号链接，flash/ 和里面的文件是
+    装机时放进去的普通文件夹、普通文件，所以记下的这条就是那个进程命令行里的那条。"""
+    path = launch_record_path() if path is None else path
+    try:
+        doc = {"pid": int(pid)}
+        if launcher is not None:
+            doc["launcher"] = os.path.realpath(os.fspath(launcher))
+        doc["at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        Path(path).write_text(json.dumps(doc) + "\n", encoding="utf-8")
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _launch_record(path=None):
+    """读记录 → (进程号, 记下的 launcher 完整路径)。读不出、不是对象、进程号不是大于 1 的整数 → (None, None)；
+    没有 launcher 这一项、或它不是一条以 LAUNCHER_NAME 结尾的完整路径 → (进程号, None)。"""
+    path = launch_record_path() if path is None else path
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError, RecursionError):
+        return None, None
+    pid = doc.get("pid") if isinstance(doc, dict) else None
+    if not (isinstance(pid, int) and not isinstance(pid, bool) and pid > 1):
+        return None, None
+    launcher = doc.get("launcher")
+    if not (isinstance(launcher, str) and os.path.isabs(launcher)
+            and os.path.basename(launcher) == LAUNCHER_NAME):
+        launcher = None
+    return pid, launcher
+
+
+def read_launch_record(path=None):
+    """记下的进程号；没记过、读不出、不是大于 1 的整数 → None。"""
+    return _launch_record(path)[0]
+
+
+def launcher_command(pid):
+    """那个进程号现在的命令行（ps 的一行）；进程不在了是空串，查不了是 None。只读。"""
+    try:
+        done = subprocess.run(list(LAUNCH_PS) + [str(int(pid))], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=LAUNCH_PS_TIMEOUT_SEC)
+        return done.stdout.decode("utf-8", "replace")
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        return None
+
+
+def recorded_launcher(path=None, command=None):
+    """上次记下的进程号现在还是不是本程序拉起的那个 launcher：是 → 进程号；不是、没记过、查不了 → None。只看，不结束。
+    那个进程的命令行里要有记录里那条 launcher 的完整路径（进程号已经换成别的程序、或是别处的另一个 launcher.mjs
+    都不算）；没有这一项的旧记录才退回按文件名 LAUNCHER_NAME 判。会起一次 ps：在事件循环里要放 run_in_executor。"""
+    pid, launcher = _launch_record(path)
+    if pid is None:
+        return None
+    text = (launcher_command if command is None else command)(pid)
+    if not isinstance(text, str):
+        return None
+    return pid if (LAUNCHER_NAME if launcher is None else launcher) in text else None
 
 
 # ---- 取 /status ----------------------------------------------------------------------------
@@ -415,7 +656,24 @@ def control_reply(status, body, action):
     return "http_%d" % status
 
 
-async def post_control(action, token, base=None, timeout=HTTP_TIMEOUT_SEC, limit=CONTROL_REPLY_MAX):
+def supports_request_id(app_version):
+    """这个版本的闪购助手认请求体里的 request_id 吗：版本号（/status 的 app_version）≥ 0.10.0 才是。不是字符串、
+    读不出（带别的字符、空）一律当不认：发老的那一份请求体。"""
+    if not isinstance(app_version, str) or not _VERSION_NUMBER.fullmatch(app_version):
+        return False
+    parts = tuple(int(piece) for piece in app_version.split("."))
+    return (parts + (0, 0, 0))[:3] >= REQUEST_ID_MIN_VERSION
+
+
+def control_body(request_id=None):
+    """POST 的请求体：编号合规（REQUEST_ID，str）就是 {"source":"tlt","request_id":"<编号>"}，没有或不合规就是
+    CONTROL_BODY，逐字节不变。"""
+    if isinstance(request_id, str) and REQUEST_ID.fullmatch(request_id):
+        return b'{"source":"tlt","request_id":"' + request_id.encode("ascii") + b'"}'
+    return CONTROL_BODY
+
+
+async def post_control(action, token, base=None, timeout=HTTP_TIMEOUT_SEC, limit=CONTROL_REPLY_MAX, request_id=None):
     """发一次 POST /<action> → None（闪购助手接受了，200）或错误代码。只发不等：契约里接口马上返回，
     之后的进展看 /status。
 
@@ -425,7 +683,7 @@ async def post_control(action, token, base=None, timeout=HTTP_TIMEOUT_SEC, limit
     动作不在白名单里照样抛 ValueError（调用方先查过，走不到这里）。取消照样往外抛。
 
     请求：Host 127.0.0.1:<端口>（aiohttp 默认），Authorization: Bearer <密钥>，Content-Type: application/json，
-    请求体 {"source":"tlt"}；不带 Origin、Sec-Fetch-*、Cookie（DummyCookieJar）；不跟随重定向；
+    请求体 {"source":"tlt"}（request_id 合规时是 {"source":"tlt","request_id":"<编号>"}，见 control_body）；不带 Origin、Sec-Fetch-*、Cookie（DummyCookieJar）；不跟随重定向；
     trust_env=False（不读环境变量里的代理，也不读 .netrc）；连接、读各 timeout 秒，总时长最多 2×timeout。
     每次一个短命 session，同 fetch_status。"""
     import aiohttp
@@ -440,7 +698,7 @@ async def post_control(action, token, base=None, timeout=HTTP_TIMEOUT_SEC, limit
     try:
         async with aiohttp.ClientSession(timeout=timeouts, trust_env=False,
                                          cookie_jar=aiohttp.DummyCookieJar()) as session:
-            async with session.post(url, data=CONTROL_BODY, headers=headers, allow_redirects=False) as resp:
+            async with session.post(url, data=control_body(request_id), headers=headers, allow_redirects=False) as resp:
                 status = resp.status
                 body = await read_all(resp, limit)
     except asyncio.CancelledError:
@@ -505,14 +763,15 @@ def control_done(action, state):
     """推给页面的这份状态说明这个动作已经生效了吗（等生效的那 30 秒里每一跳查一次，生效了就收掉）：
     - start、resume：running 是 true，且 paused_reason 不是 user_interaction（继续要的就是从这种暂停里出来；
       开始的时候本来不会是它：暂停着点开始，闪购助手回 409 paused）；
-    - stop：running 是 false。
+    - stop：running 是 false，而且没有收下了还没送到页面的停止（stop_pending 不是 true；闪购助手 0.10 起才有这个键，
+      旧版没有、当 null，照旧只看 running）。停止排着队时 running 可能已经报 false，这时不算停成。
     只认 conn=ok 的状态：连不上、读不出时看不到，不算生效。前端 flash.js flashControlDone 一字不差，
     tests/fixtures/flash_sale/shared-rules.json 的 control_done 两边各测一遍。"""
     if not isinstance(state, dict) or state.get("conn") != "ok":
         return False
     running = state.get("running")
     if action == "stop":
-        return running is False
+        return running is False and state.get("stop_pending") is not True
     if action in ("start", "resume"):
         return running is True and state.get("paused_reason") != "user_interaction"
     return False
@@ -557,6 +816,46 @@ def _int(value):
             return None
         value = int(value)
     return value if abs(value) <= 1e9 else None
+
+
+def _approvals(value):
+    """等批准的件数：整数（_int 的规矩），负数当 None，大于 99 封成 99；0 保持 0（和缺失 None 区分）。"""
+    count = _int(value)
+    if count is None or count < 0:
+        return None
+    return min(count, 99)
+
+
+# at 必须以 Z 或 ±HH:MM 结尾（不带时区的整个当 None），不做 strip；字符类写 ASCII 范围，不用 $ 和 \d
+_STOP_TZ = re.compile(r"[\s\S]*(?:Z|[+-][0-9]{2}:[0-9]{2})")
+_STOP_HOW = re.compile(r"[a-z][a-z0-9_]{0,23}")
+_STOP_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+
+
+def _last_stop(value):
+    """闪购助手上一次停下的记录 → {"at", "how", "by", "request_id"} 或 None。
+
+    at 保持原来的 ISO 字符串（不转毫秒）；at、how 缺了或不合格、by、request_id 有值但不合格，整个当 None；
+    by、request_id 缺失或 None 时该字段 None 而整体照出。dict 里别的键一律丢掉。"""
+    if not isinstance(value, dict):
+        return None
+    at, how = value.get("at"), value.get("how")
+    if not isinstance(at, str) or len(at) > 40 or at != at.strip() or not _STOP_TZ.fullmatch(at):
+        return None
+    if parse_iso(at) is None:
+        return None
+    if not isinstance(how, str) or not _STOP_HOW.fullmatch(how):
+        return None
+    out = {"at": at, "how": how}
+    for key in ("by", "request_id"):
+        item = value.get(key)
+        if item is None:
+            out[key] = None
+        elif isinstance(item, str) and _STOP_ID.fullmatch(item):
+            out[key] = item
+        else:
+            return None
+    return out
 
 
 def _bool(value):
@@ -633,11 +932,14 @@ def _product(raw):
         "stock_total": _int(raw.get("stock_total")),
         "renewals": _int(raw.get("renewals")),
         "enabled": _bool(raw.get("enabled")),
+        # 闪购助手 0.10.0 起才有：面板上的勾现在画成什么样。0.9.x 没有这个键，这里也不补默认值（当 null，前端退回老规则）。
+        # 只管「不自动续开」那句话（flash.js flashAutoRenewOff）；卡住和排序不看它，见 stuck_candidate
+        "checked": _bool(raw.get("checked")),
         # 闪购助手 0.8.2 起才有，旧版没有这两个键：都当 null。position 是卡片左边的序号（最后一次在屏幕上
         # 看到这张卡片时的值），skip 是「故意不续开」的原因代码（slot_1、no_stock、max_renewals、
         # auto_start_off、no_position，0.9.2 起还有 next_to_pin，0.9.2.2 起改成 top_n、不再发 slot_1 和 next_to_pin；认不出的原样交给前端）。哪个商品标 slot_1、
         # next_to_pin、no_position，0.9.2 和 0.9.2.1 不一样（0.9.2.1 起有置顶时只标 next_to_pin，没置顶（或看不出）时才标
-        # slot_1、no_position；docs/flash-sale.md §3），这里不分版本：不为 null 就不算卡住
+        # slot_1、no_position），这里不分版本：不为 null 就不算卡住
         "position": _int(raw.get("position")),
         "skip": _code(raw.get("skip")),
     }
@@ -654,7 +956,7 @@ def normalize(raw):
     带两个以 _ 开头的内部键，不发给页面：_schema（终端提示用）、_updated_s（判陈旧用）。
     商品保持闪购助手给的顺序、最多 MAX_PRODUCTS 个（排序由 StatusTracker 做，它要先算 stuck，见 product_sort_key）；
     products_total 是收到的商品总数（含截掉的）。记录只取最后 MAX_ALERTS 条，最早的在前。
-    shop、page_version 和不认识的键一律丢掉。"""
+    shop、page_version 和不认识的键一律丢掉。approvals_pending、cutoff_ms、last_stop 三个键见字典里的注释（旧版没有则为 None）。"""
     if not isinstance(raw, dict):
         return None
     schema = raw.get("schema")
@@ -670,6 +972,14 @@ def normalize(raw):
         "page": _code(raw.get("page")),
         "running": _bool(raw.get("running")),
         "paused_reason": _code(raw.get("paused_reason")),
+        # 闪购助手 0.10 起才有：有一个停止已经收下、还没送到页面（这时 running 可能已经报 false）。旧版没有这个键，
+        # 不是布尔的也一样：当 null（契约：当作 false）。control_done 的 stop 看它
+        "stop_pending": _bool(raw.get("stop_pending")),
+        # approvals_pending、cutoff_at 闪购助手 0.10 起才有，last_stop 更晚；旧版都没有这些键，当 null，不补默认值。
+        # cutoff_ms 只收字符串（别的类型当 null，不让 parse_iso 把数字当秒或毫秒认下）；last_stop 的规整见 _last_stop
+        "approvals_pending": _approvals(raw.get("approvals_pending")),
+        "cutoff_ms": _ms(raw.get("cutoff_at")) if isinstance(raw.get("cutoff_at"), str) else None,
+        "last_stop": _last_stop(raw.get("last_stop")),
         "products": [_product(p) for p in items[:MAX_PRODUCTS]],
         "products_total": len(items),
         "alerts": [_alert(a) for a in alerts[-MAX_ALERTS:]],
@@ -681,8 +991,9 @@ def normalize(raw):
 def stuck_candidate(product, state):
     """这个商品此刻是否满足「卡住」的条件（还没算时长）：state=stopped、enabled=true、skip=null，
     且闪购助手在运行（running=true）、没暂停（paused_reason=null）。skip 不为 null 是闪购助手说了
-    故意不续开（1 号位、没库存……），停着是它定的，不是卡住。前端 flash.js flashWaitingRenewal 和这里一字不差，
-    tests/fixtures/flash_sale/shared-rules.json 的 waiting_renewal 两边各测一遍。"""
+    故意不续开（1 号位、没库存……），停着是它定的，不是卡住。checked（0.10.0 起，面板上的勾）不参与，只认 enabled。
+    前端 flash.js flashWaitingRenewal 和这里一字不差，tests/fixtures/flash_sale/shared-rules.json 的 waiting_renewal
+    两边各测一遍。"""
     return (product.get("state") == "stopped" and product.get("enabled") is True
             and product.get("skip") is None
             and state.get("running") is True and state.get("paused_reason") is None)
@@ -705,7 +1016,8 @@ def attention(state):
     - page：page 是 login_required / captcha / error，或 page=no_list 且 running=true；
     - paused：paused_reason 不是 null 也不是 not_started（认不出的代码也算）；
     - stuck：有商品卡住（stopped 且该续开，连续 STUCK_SEC 秒，见 StatusTracker）；
-    - bad_response：9334 上有东西，但没拿到能用的回话（读不出、或者连上了不回话，原因在 why）。
+    - bad_response：9334 上有东西，但没拿到能用的回话（读不出、或者连上了不回话，原因在 why）
+      （连得上但 2 秒内没回完也算：闪购卡住时就是这样，按「漏报代价大」归到变色这一边）。
     不变色：连不上（连接被拒）、正在查看、not_started、loading、no_page、enabled=false 的 stopped、
     ended_by_user、no_sale、unknown。「有没看过的报警」由前端判断，不在这里。
 
@@ -744,7 +1056,8 @@ def empty_state(conn, why=None):
     （{"action", "phase"}，见那里的 _flash_compose）。"""
     state = {
         "conn": conn, "why": why if conn == "bad_response" else None, "stale": False, "updated_ms": None,
-        "app_version": None, "page": None, "running": None, "paused_reason": None, "products": [],
+        "app_version": None, "page": None, "running": None, "paused_reason": None, "stop_pending": None,
+        "approvals_pending": None, "cutoff_ms": None, "last_stop": None, "products": [],
         "products_total": 0, "alerts": [], "stuck_count": 0, "control": None,
     }
     state["attention"] = attention(state)
@@ -809,7 +1122,7 @@ class StatusTracker:
         - page：连上读懂了，但 page 不是契约里的代码（PAGE_CODES；缺了也算）。
         后两条挡的是 9334 上碰巧回了一个 JSON 对象的别的服务：normalize 收任何对象，{"status":"ok"} 甚至 {} 也算
         「连上并读懂了」，契约的回话却一定带 schema=1 和七个 page 代码之一。挡不住存心冒充的进程（照着契约回就是了），
-        见 docs/flash-sale.md §9.4。代价：闪购助手以后改了 schema、加了 page 代码，控制会一直 no_status，直到这里跟上
+        见 app/pipeline_flash.py 文件头「控制（_flash_control）谁能发」。代价：闪购助手以后改了 schema、加了 page 代码，控制会一直 no_status，直到这里跟上
         （终端那一行带着原因；schema 不是 1 另有一行）。"""
         if not self.last_ok():
             return "not_ok"

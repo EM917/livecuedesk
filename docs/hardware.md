@@ -1,18 +1,18 @@
 # Hardware, disk space and system requirements
 
-*Moved from the README (Disk Space, Quick Start and Automatic Hardware Configuration). The text is unchanged except for relative links and the later note on recognition audio clips.*
+*Moved from the README (Disk Space, Quick Start and Automatic Hardware Configuration) and kept up to date here since.*
 
 ## Disk Space
 
-Everything runs locally, so the models live on your machine. The figures below come
+Speech recognition and the local translation models run on your machine, so the models live there. The figures below come
 from a reference installation; exact sizes vary with platform and package
 versions.
 
 | Component | Size | When |
 |---|---|---|
 | Runtime environment (`.venv`) | 1.4 GB | First launch |
-| Speech model — `large-v3` (Apple Silicon GPU / CUDA) | 2.9 GB | First recognition, or Download Now on the home page |
-| Speech model — `large-v3-turbo` (CPU path) | 1.5 GB | First recognition, or Download Now on the home page |
+| Speech model — `large-v3` (Apple Silicon GPU / CUDA) | 2.9 GB | First recognition, or Download on the home page |
+| Speech model — `large-v3-turbo` (CPU path) | 1.5 GB | First recognition, or Download on the home page |
 | Ollama application | 0.2 GB | Manual, once |
 | Translation model — Hy-MT2 1.8B | 1.1 GB | Automatic on first launch after Ollama |
 | Translation model — Hy-MT2 7B (optional) | 4.6 GB | Only if you pull it |
@@ -45,12 +45,12 @@ the rate varies with how many segments are flagged. They are a few seconds of
 the stream's mixed audio around flagged segments, banned-term matches, captions
 you retranslate and one segment in 50. They are capped at 1 GB (1024 MB), 6000
 files and 14 days, oldest session first, so at that rate the folder holds about
-five five-hour sessions. Settings → Storage can delete them. See
+five five-hour sessions. Records and System → Storage can delete them. See
 [the FAQ](faq.md#recognition-audio).
 
 ## Minimum system and the window engine
 
-*In the README this text sat right under the Quick Start steps, so "above" means the Windows step there (the "publisher unknown" warning).*
+*In the README this text sat right under the Quick Start steps, so "above" means the Windows step there (the "publisher unknown" warning). Those steps are now in [Install and update](install.md).*
 
 The interface window itself is rendered by the system's built-in browser engine
 (WKWebView on macOS, WebView2 on Windows), not a bundled one. On macOS the

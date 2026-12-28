@@ -68,7 +68,7 @@ def test_ipv6_only_candidates_are_not_usable():
 
 
 def test_probe_and_hostname_agreeing_is_not_ambiguous():
-    """A10：两路给出同一个地址时不该显示「本机有多个网络地址」。"""
+    """A10：两路给出同一个地址时不该显示「有多个网络地址」。"""
     out = call(routed="192.168.1.23", hostname=["192.168.1.23"])
     assert out["all"] == ["192.168.1.23"]
     assert out["ambiguous"] is False

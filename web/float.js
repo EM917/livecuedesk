@@ -2,7 +2,7 @@
 /* 浮窗页（web/float.html，app/float_window.py 开的那个小窗）：最新一条字幕 + 最近几条弹幕。
  *
  * 只显示，不发任何消息：连的是 /ws?role=float，服务端对这种连接只转发 FLOAT_TYPES 里的类型
- * （app/server.py），入站一律丢弃。这里没有 send()。不显示报警（报警留在中控页，CLAUDE.md 第六条）。
+ * （app/server.py），入站一律丢弃。这里没有 send()。不显示报警（报警留在中控页）。
  * 唯一的按钮是结束卡片上的「回到主窗口」（专家审查 U3）：监听自己停了（下播 ended、出错 error）时浮窗
  * 不再直接消失，换成一张卡片；按钮走 pywebview 的 JS 桥（window.pywebview.api.focus_main，
  * app/float_window.py 的 FloatApi），只在本机把主窗口提到前面，不经过 WebSocket、不发给服务端。
@@ -16,7 +16,7 @@
  *      document，直接跳过。
  * 字幕的角标（翻译中不画，失败 / 拒答 / 不像译文 / 积压跳过才画）用 live-ui.js 的 liveBarChip，
  * 新的一句等译文到了再整句换上（待译停留，同中控页底部大字幕，见 floatReduce），
- * 「约 N 秒前」用它的 captionAudioEndAt / captionAgeText，
+ * 「N 秒前」用它的 captionAudioEndAt / captionAgeText，
  * 弹幕的红 / 琥珀标记用 guard.js 的 guardDecorateComment——和中控页是同一份判断，不抄第二遍。
  *
  * 几条不变量：
@@ -70,7 +70,7 @@ function floatApplyConfig(state, cfg) {
 
 /* 收到一条状态（实时的 status 或 hello / config 里带的）之后页面记哪个状态。结束卡片露着时来的 idle 不改：
  * 停止按钮只在连接中 / 直播中才有，这时的 idle 是别的事顺带把状态写回了待机（这场结束后才开始的本地翻译模型
- * 下载报进度、yt-dlp 自动更新完、在主窗口里点的一键更新没成），后端这时也不关窗（app/pipeline_float.py
+ * 下载报进度、yt-dlp 自动更新完、在主窗口里点的更新没成），后端这时也不关窗（app/pipeline_float.py
  * _float_on_status），卡片照旧说「详情见主窗口」。只有下一场的 connecting / live 把卡片收起 */
 function floatNextStatus(prev, next) {
   next = next || "";
@@ -216,20 +216,20 @@ function floatCaptionView(state) {
 /* 有字幕时，字幕上面的状态行除了翻译角标还写什么。浮窗常常是中控唯一看着的地方，而它没有中控页的
  * 顶栏状态胶囊：断流重连、等主播开播、浮窗页自己和程序断了线，大字幕都还停在最后一句，看着像刚说的。
  * 只写观察到的（CLAUDE.md 第八条）：
- *   connecting  状态是「连接中」时写「连接中…」（和没字幕时的占位同一句）；
+ *   connecting  状态是「连接中」时写「连接中」（和没字幕时的占位同一句）；
  *   lag         这一句的声音结束多久了，live-ui.js 的 captionAgeText：超过 15 秒才有字，规则同中控页
- *               底部大字幕下面那个「约 N 秒前」。不知道（缺 e2e_ms）就不写。 */
+ *               底部大字幕下面那个「N 秒前」。不知道（缺 e2e_ms）就不写。 */
 function floatCaptionMeta(state, nowMs) {
   var c = state && state.caption;
   if (!c) return { connecting: "", lag: "" };
-  return { connecting: state.status === "connecting" ? L("连接中…", "Connecting…") : "",
+  return { connecting: state.status === "connecting" ? L("连接中", "Connecting…") : "",
            lag: typeof c.audioEndAt === "number" ? captionAgeText(nowMs - c.audioEndAt) : "" };
 }
 
 /* 还没有字幕时窗口里写的话：只写观察到的状态 */
 function floatPlaceholder(state) {
-  return state && state.status === "connecting" ? L("连接中…", "Connecting…")
-                                                : L("等待第一句字幕…", "Waiting for the first caption…");
+  return state && state.status === "connecting" ? L("连接中", "Connecting…")
+                                                : L("等待字幕", "Waiting for captions…");
 }
 
 /* 结束卡片（专家审查 U3）：状态是 ended / error 时返回 { state, title, note }，否则 null。
@@ -241,7 +241,7 @@ function floatEndView(state) {
   if (FLOAT_END_STATES.indexOf(st) < 0) return null;
   return { state: st,
            title: st === "ended" ? L("直播已结束", "Stream ended") : L("监听已停止", "Monitoring stopped"),
-           note: L("详情见主窗口。", "See the main window for details.") };
+           note: L("详情见主窗口", "See the main window for details.") };
 }
 
 /* 「回到主窗口」要用的 JS 桥函数（pywebview 在页面加载后注入 window.pywebview.api，注入完发
@@ -269,7 +269,7 @@ function floatCommentView(c) {
   var text = c.text || "";
   var out = { id: c.id, user: c.user || "", zh: text, orig: text, showOrig: false, pending: false, failed: false };
   if (c.state === "pending") {
-    out.zh = L("翻译中…", "Translating…");
+    out.zh = L("翻译中", "Translating…");
     out.pending = true;
     out.showOrig = !!text;
   } else if (c.translated && c.state !== "same" && c.state !== "skipped") {
@@ -335,7 +335,7 @@ function floatMarkClipped(els) {
   cap.classList.toggle("clipped", over);
 }
 
-/* 字幕上面的状态行：「连接中…」、翻译角标、「约 N 秒前」，哪个都没有就整行收起。页面每秒调一次（数字会涨） */
+/* 字幕上面的状态行：「连接中」、翻译角标、「N 秒前」，哪个都没有就整行收起。页面每秒调一次（数字会涨） */
 function floatPaintMeta(els, state, nowMs) {
   var cv = floatCaptionView(state);
   var meta = floatCaptionMeta(state, nowMs);
@@ -347,21 +347,60 @@ function floatPaintMeta(els, state, nowMs) {
   els.chip.classList.toggle("fail", !!(cv && cv.fail));
   els.lag.textContent = meta.lag;
   els.lag.classList.toggle("hidden", !meta.lag);
+  // 这一句的时间（本机时钟的时分秒，只显示，不新发消息）；不知道这一句的声音什么时候结束就不写。
+  // 结束卡片露着时字幕那一块收起了，框上边这个时间也不写（不然卡片上挂着一个说不清是什么的时间）
+  var at = cv && state.caption && !floatEndView(state) ? floatClockText(state.caption.audioEndAt) : "";
+  if (els.time) {
+    els.time.textContent = at;
+    els.time.classList.toggle("hidden", !at);
+  }
   els.meta.classList.toggle("hidden", !(meta.connecting || chip || meta.lag));
+  // 取景框的角：有字幕、不在连接中、没有「N 秒前」才是绿的（浮窗收不到识别延迟消息，
+  // 它的延迟就是这里自己算的「N 秒前」）；译文失败的角标不影响角的颜色，同主窗口
+  if (els.frame) els.frame.classList.toggle("healthy", !!cv && !floatEndView(state) && !meta.connecting && !meta.lag);
 }
 
-/* 结束卡片：end 是 floatEndView 的结果（null 就收起）；canGoMain：有没有 JS 桥，没有就不画按钮。
+/* 毫秒时间戳 → 「时:分:秒」（本机时区）；认不得的返回空串 */
+function floatClockText(ms) {
+  if (typeof ms !== "number" || !isFinite(ms)) return "";
+  var d = new Date(ms);
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds());
+}
+
+/* 取景框的位置：框画在 #f-root 里、字幕的外面一层（不进 #f-caption，它的滚动和裁切一点没动），
+ * 高度和位置跟着当前露着的那一块走：结束卡片、字幕、没字幕时的占位，三选一，都没露就把框收起。
+ * 假 DOM 里没有版面（offsetTop 不是数），只切 hidden。字幕装不装得下（clipped）、状态行出现消失都会改变高度，
+ * 所以每次重画、每秒、窗口缩放都要调 */
+function floatPaintFrame(els) {
+  var frame = els.frame;
+  if (!frame) return;
+  var target = null;
+  [els.end, els.caption, els.empty].forEach(function (el) {
+    if (!target && el && !el.classList.contains("hidden")) target = el;
+  });
+  frame.classList.toggle("hidden", !target);
+  if (target && typeof target.offsetTop === "number" && typeof target.offsetHeight === "number" && frame.style) {
+    frame.style.top = target.offsetTop + "px";
+    frame.style.height = target.offsetHeight + "px";
+  }
+}
+
+/* 结束卡片：end 是 floatEndView 的结果（null 就收起）；canGoMain：有没有 JS 桥，没有就不画按钮、露出说明
+ * 「详情见主窗口」；有按钮时说明藏起来，意思由按钮说。
  * 卡片露出来时字幕、占位、弹幕都收起——这一场已经停了，窗口里只说这一件事 */
 function floatPaintEnd(els, end, canGoMain) {
   if (!els.end) return;
   els.end.classList.toggle("hidden", !end);
+  els.end.classList.toggle("is-error", !!end && end.state === "error");   // 出错卡片标题前画红灯（只是样子，见 float.css）
   els.endTitle.textContent = end ? end.title : "";
   els.endNote.textContent = end ? end.note : "";
+  els.endNote.classList.toggle("hidden", !(end && !canGoMain));
   els.endBack.textContent = L("回到主窗口", "Show Main Window");
   els.endBack.classList.toggle("hidden", !(end && canGoMain));
 }
 
-/* 把状态画出来。els：{ empty, caption, meta, conn, chip, lag, big, small, comments }，可选
+/* 把状态画出来。els：{ empty, caption, meta, conn, chip, lag, big, small, comments }，可选 { time, frame }（时间、取景框的角），可选
  * { end, endTitle, endNote, endBack }（结束卡片）。opts.canGoMain：有没有「回到主窗口」的 JS 桥。
  * 整个重画：最多 5 条，不值得做差量。nowMs 缺省是此刻 */
 function floatRender(doc, els, state, nowMs, opts) {
@@ -383,6 +422,7 @@ function floatRender(doc, els, state, nowMs, opts) {
   var ctx = floatGuardCtx(state);
   for (var i = 0; i < state.comments.length; i++) els.comments.appendChild(floatBuildComment(doc, state.comments[i], ctx));
   floatMarkClipped(els);
+  floatPaintFrame(els);
 }
 
 // ---- 页面里的胶水 -------------------------------------------------------------------------
@@ -395,6 +435,7 @@ function floatRender(doc, els, state, nowMs, opts) {
   var els = { empty: document.getElementById("f-empty"), caption: document.getElementById("f-caption"),
               meta: document.getElementById("f-meta"), conn: document.getElementById("f-conn"),
               chip: document.getElementById("f-chip"), lag: document.getElementById("f-lag"),
+              time: document.getElementById("f-time"), frame: document.getElementById("f-frame"),
               big: document.getElementById("f-big"), small: document.getElementById("f-small"),
               comments: document.getElementById("f-comments"),
               end: document.getElementById("f-end"), endTitle: document.getElementById("f-end-title"),
@@ -443,7 +484,7 @@ function floatRender(doc, els, state, nowMs, opts) {
     var ws = new WebSocket("ws://" + location.host + "/ws?role=float");
     ws.onopen = function () { retries = 0; };
     ws.onclose = function () {
-      // 和程序断了线：大字幕上那一句不会再更新了，状态行写「连接中…」，重连后的 hello 会整份换掉。
+      // 和程序断了线：大字幕上那一句不会再更新了，状态行写「连接中」，重连后的 hello 会整份换掉。
       // 结束卡片露着时不换：监听已经停了，断线不改变这一点（程序重启后 hello 会带来新的状态）
       if (!floatEndView(state)) handle({ type: "status", state: "connecting" });
       setTimeout(connect, Math.min(5000, 700 * Math.pow(2, retries++)));
@@ -465,16 +506,17 @@ function floatRender(doc, els, state, nowMs, opts) {
   }
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
     // 拉大缩小窗口会改变装不装得下：重新量一次
-    window.addEventListener("resize", function () { floatMarkClipped(els); });
+    window.addEventListener("resize", function () { floatMarkClipped(els); floatPaintFrame(els); });
     // pywebview 在页面加载之后才注入 JS 桥，注入完发这个事件：按钮这时才画得出来
     window.addEventListener("pywebviewready", render);
   }
-  // 「约 N 秒前」每秒涨一次（同中控页底部大字幕）；状态行出现、消失会改变装不装得下，顺手再量
+  // 「N 秒前」每秒涨一次（同中控页底部大字幕）；状态行出现、消失会改变装不装得下，顺手再量
   if (typeof setInterval === "function") {
     setInterval(function () {
       if (!state.caption || document.hidden) return;
       floatPaintMeta(els, state, Date.now());
       floatMarkClipped(els);
+      floatPaintFrame(els);
     }, 1000);
   }
 })();
@@ -489,5 +531,6 @@ if (typeof module !== "undefined" && module.exports) {
                      floatPlaceholder: floatPlaceholder, floatCommentView: floatCommentView,
                      floatSizes: floatSizes, floatBuildComment: floatBuildComment,
                      floatGuardCtx: floatGuardCtx, floatRender: floatRender, floatMarkClipped: floatMarkClipped,
-                     floatCaptionMeta: floatCaptionMeta, floatPaintMeta: floatPaintMeta };
+                     floatCaptionMeta: floatCaptionMeta, floatPaintMeta: floatPaintMeta,
+                     floatPaintFrame: floatPaintFrame, floatClockText: floatClockText };
 }

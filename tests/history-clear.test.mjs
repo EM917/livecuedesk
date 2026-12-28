@@ -1,12 +1,12 @@
 // 「清空」真的清、翻上去看时「回到最新」数着又来了几条（web/app.js、web/live-ui.js）。
 //
 // 页面在 node:vm 里真的跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍同一组用例：
-//   1. 字幕区往上翻着看时，新来的字幕在「回到最新」按钮上数出来：中文「回到最新 · 12 条新字幕」，
-//      英文 “Jump to Latest · 12 new captions”（1 条时 “1 new caption”）；回放的不算；点按钮、
+//   1. 字幕区往上翻着看时，新来的字幕在「回到最新」按钮上数出来：中文「回到最新 · 12 条」，
+//      英文 “Jump to Latest · 12”；回放的不算；点按钮、
 //      自己滚回底部、清空，都归零；
 //   2. 弹幕栏自己滚，也有自己的「回到最新」，数的是弹幕，和字幕那颗互不相干；
-//   3. 「清空字幕」「清空弹幕」要点两次（专家审查 V3）：第一次按钮变成「再点确认」（英文 Clear?），
-//      6 秒内再点才清（和「清除记录」「一键更新」的确认一样长），到点复原；
+//   3. 「清空字幕」「清空弹幕」要点两次（专家审查 V3）：第一次按钮变成「确认清空」（英文 Clear?），
+//      6 秒内再点才清（和首页那颗「清空」、「一键更新」的确认一样长），到点复原；
 //      清的时候除了删节点，还发 clear_history 给服务端（缓存才会清，刷新后不会又回来）；
 //      hello 重建前的内部清场和别的页面清空后的回声（history_cleared）不能再发一遍，不然两个页面互相清；
 //      连接断着时服务端收不到：只清了本页，页脚说一声；
@@ -24,21 +24,19 @@ const ROOM = "https://www.tiktok.com/@luna_demo/live";
 const TEXT = {
   en: {
     jump: "Jump to Latest",
-    captions: (n) => "Jump to Latest · " + n + (n === 1 ? " new caption" : " new captions"),
-    comments: (n) => "Jump to Latest · " + n + (n === 1 ? " new comment" : " new comments"),
-    offlineCaptions: "Lost connection to the local service. Only this page was cleared, " +
-      "and the captions come back once it reconnects.",
-    offlineComments: "Lost connection to the local service. Only this page was cleared, " +
-      "and the comments come back once it reconnects.",
+    captions: (n) => "Jump to Latest · " + n,
+    comments: (n) => "Jump to Latest · " + n,
+    offlineCaptions: "Cleared here only. Items return after reconnecting.",
+    offlineComments: "Cleared here only. Items return after reconnecting.",
     armed: "Clear?", clearCaptions: "Clear", clearComments: "Clear Comments",
   },
   zh: {
     jump: "回到最新",
-    captions: (n) => "回到最新 · " + n + " 条新字幕",
-    comments: (n) => "回到最新 · " + n + " 条新弹幕",
-    offlineCaptions: "与本地服务断开，只清空了本页——重新连上后这些字幕会回来。",
-    offlineComments: "与本地服务断开，只清空了本页——重新连上后这些弹幕会回来。",
-    armed: "再点确认", clearCaptions: "清空字幕", clearComments: "清空弹幕",
+    captions: (n) => "回到最新 · " + n + " 条",
+    comments: (n) => "回到最新 · " + n + " 条",
+    offlineCaptions: "仅清空本页，连接后恢复",
+    offlineComments: "仅清空本页，连接后恢复",
+    armed: "确认清空", clearCaptions: "清空字幕", clearComments: "清空弹幕",
   },
 };
 
@@ -81,7 +79,7 @@ const comment = (page, id) =>
 const isShown = (el) => !el.classList.contains("hidden");
 // 两段式确认（V3）：第一次只是武装，紧接着第二次才真的清
 const clearTwice = (btn) => { btn.click(); btn.click(); };
-// 武装窗口 6 秒，和首页「清除记录」、顶栏「一键更新」的确认一样长（web/app.js 那两处都是 6000）
+// 武装窗口 6 秒，和首页「清空」、顶栏「一键更新」的确认一样长（web/app.js 那两处都是 6000）
 const CLEAR_CONFIRM_MS = 6000;
 const clearsSent = (page) => page.sent.filter((m) => m.type === "clear_history");
 // 按时间走的武装定时器：只接管时长是 CLEAR_CONFIRM_MS 的 setTimeout，记下到期时刻；tick(ms) 往前走，
@@ -191,10 +189,10 @@ for (const lang of ["en", "zh"]) {
     scrollAway(page.el("comment-list"), { client: 400, height: 3000 });
     comment(page, 3);
     assert.equal(commentJump.textContent, W.comments(1));
-    page.el("toggle-comments").click();                       // 收起：面板整列不显示
+    page.el("toggle-comments").click();                       // 收起：弹幕格只剩标题行（列表和按钮都不显示）
     comment(page, 4);
     assert.equal(isShown(commentJump), false);
-    page.el("comment-fab").click();                           // 展开
+    page.el("toggle-comments").click();                       // 展开（原来是字幕区右上角的浮钮 #comment-fab，浮钮没了，开合都是标题行的同一个箭头）
     assert.equal(isShown(commentJump), true);
     assert.equal(commentJump.textContent, W.comments(2), "收起期间来的也算");
   });
@@ -372,8 +370,8 @@ test("英文页：新写进页面的字（两颗按钮、断线说明）一个�
   scrollAway(page.el("comment-list"), { client: 400, height: 3000 });
   for (let id = 4; id <= 8; id++) caption(page, id);
   for (let id = 1; id <= 5; id++) comment(page, id);
-  assert.equal(page.el("jump-latest").textContent, "Jump to Latest · 5 new captions");
-  assert.equal(page.el("comment-jump").textContent, "Jump to Latest · 5 new comments");
+  assert.equal(page.el("jump-latest").textContent, "Jump to Latest · 5");
+  assert.equal(page.el("comment-jump").textContent, "Jump to Latest · 5");
   page.offline();
   page.el("clear-btn").click();                             // 武装态的字也要是英文
   page.el("clear-comments").click();
@@ -414,10 +412,11 @@ test("英文页查漏本身不瞎：按钮上写了一句中文就会被报出�
   assert.equal(leftoverChinese(page).length, 1);
 });
 
-// 专家审查 V3：英文界面上两颗清空按钮以前都只叫 Clear，清空弹幕那颗连 title 都没有。
+// 专家审查 V3：英文界面上两颗清空按钮以前都只叫 Clear。
 // 顶栏那颗按钮上仍只写 Clear（Clear Captions 在 1000px 窗口把品牌标签挤到 100px 以下，G10 实测，
-// docs/i18n-style.md §1.3、§4 R1），「字幕」两个字交给 title 说；弹幕栏那颗写全 Clear Comments
-test("两颗清空按钮都有中英 title，英文名和 title 都分得开；弹幕那颗英文写全", async () => {
+// 术语见 `tests/i18n_terms.tsv`：清空字幕），「字幕」两个字交给 title 说；弹幕栏那颗写全 Clear Comments，
+// 悬停和按钮上的字重复，不写
+test("两颗清空按钮英文名分得开；清空字幕有中英 title，弹幕那颗英文写全、没有悬停", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const tag = (id) => {
@@ -431,16 +430,16 @@ test("两颗清空按钮都有中英 title，英文名和 title 都分得开；�
   assert.deepEqual([cap.attrs.title, cap.attrs["data-en-title"]], ["清空历史字幕", "Clear caption history"]);
   const cmt = tag("clear-comments");
   assert.deepEqual([cmt.text, cmt.attrs["data-en"]], ["清空弹幕", "Clear Comments"]);
-  assert.deepEqual([cmt.attrs.title, cmt.attrs["data-en-title"]], ["清空历史弹幕", "Clear comment history"]);
+  assert.deepEqual([cmt.attrs.title, cmt.attrs["data-en-title"]], [undefined, undefined]);
   assert.notEqual(cap.attrs["data-en"], cmt.attrs["data-en"], "英文按钮名不能再一样");
-  assert.notEqual(cap.attrs["data-en-title"], cmt.attrs["data-en-title"]);
 });
 
 test("两颗「回到最新」在静态页里是同一个样子（样式类、英文名、图标）", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
   for (const id of ["jump-latest", "comment-jump"]) {
-    const tag = new RegExp('<button id="' + id + '" class="jump-latest hidden" type="button" data-en="Jump to Latest">\\s*' +
+    const tag = new RegExp('<button id="' + id + '" class="jump-latest hidden" type="button" data-en="Jump to Latest"\\s+' +
+                           'aria-labelledby="' + id + " " + id + '-of">\\s*' +
                            '<svg class="i" aria-hidden="true"><use href="#i-arrow-down"/></svg>回到最新\\s*</button>');
     assert.match(html, tag, id);
   }

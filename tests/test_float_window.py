@@ -4,6 +4,7 @@
 去抖定时器用能手动触发的假 Timer。不 import webview（CI 没装），也不开任何真窗口。
 """
 import math
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -656,6 +657,270 @@ def test_main_hands_the_float_host_the_data_keeping_create_window():
     assert [getattr(a, "id", None) for a in first.args] == ["webview"]
 
 
+# ---- 别的软件全屏时也看得到：只把浮窗换成面板类（macOS） ----------------------------------------
+
+class PlainHost:
+    pass
+
+
+class PanelHost:
+    pass
+
+
+def fake_browser_view(fail=None):
+    """pywebview 的 cocoa.BrowserView：__init__ 里用类属性 WindowHost 造原生窗口。记下每次用的是哪个类。"""
+    class BrowserView:
+        WindowHost = PlainHost
+        WebKitHost = type("WebKitHost", (), {})
+        used = []
+
+        def __init__(self, window):
+            BrowserView.used.append(BrowserView.WindowHost)
+            if fail is not None:
+                raise fail
+            self.pywebview_window = window
+
+    return BrowserView
+
+
+def install(browser_view, **extra):
+    args = {"platform": "darwin", "version": "6.2.1", "panel_class": lambda: PanelHost,
+            "add_first_click": lambda web_view_class, panel: None}
+    args.update(extra)
+    return fw.install_mac_float_panel(browser_view=browser_view, **args)
+
+
+@pytest.mark.parametrize("url, panel", [
+    ("http://127.0.0.1:8765/float", True),
+    ("http://127.0.0.1:8770/float?solid=0", True),
+    ("/float?solid=1", True),
+    ("http://127.0.0.1:8765", False),
+    ("http://127.0.0.1:8765/", False),
+    ("http://127.0.0.1:8765/floating", False),
+    ("http://127.0.0.1:8765/float/more", False),
+    ("http://127.0.0.1:8765/?next=/float", False),
+    (None, False),
+])
+def test_only_the_window_whose_path_is_float_gets_the_panel_class(url, panel):
+    view = fake_browser_view()
+    assert install(view) is True
+    window = SimpleNamespace(original_url=url, title="浮窗")
+    made = view(window)
+    assert view.used == [PanelHost if panel else PlainHost]
+    assert view.WindowHost is PlainHost and made.pywebview_window is window
+
+
+def test_the_window_host_is_put_back_when_building_the_window_raises():
+    boom = RuntimeError("boom")
+    view = fake_browser_view(fail=boom)
+    assert install(view) is True
+    with pytest.raises(RuntimeError) as caught:
+        view(SimpleNamespace(original_url="http://x/float"))
+    assert caught.value is boom
+    assert view.used == [PanelHost] and view.WindowHost is PlainHost
+
+
+def test_installing_the_panel_twice_wraps_once():
+    view = fake_browser_view()
+    assert install(view) is True
+    wrapped = view.__init__
+    assert install(view) is True
+    assert view.__init__ is wrapped
+
+
+@pytest.mark.parametrize("extra", [{"platform": "win32"}, {"platform": "linux"}])
+def test_other_platforms_get_no_panel_and_no_warning(extra, capsys):
+    view = fake_browser_view()
+    original = view.__init__
+    assert install(view, **extra) is False
+    assert view.__init__ is original and capsys.readouterr().out == ""
+
+
+def _no_panel():
+    raise ImportError("no AppKit")
+
+
+@pytest.mark.parametrize("extra", [{"version": "5.4"}, {"version": "7.0"}, {"version": ""},
+                                   {"panel_class": _no_panel}])
+def test_a_step_that_fails_leaves_pywebview_alone_and_says_so_once(extra, capsys):
+    view = fake_browser_view()
+    original = view.__init__
+    assert install(view, **extra) is False
+    assert view.__init__ is original and view.WindowHost is PlainHost
+    out = capsys.readouterr().out
+    assert out.count("[警告] 浮窗没能换成面板窗口") == 1 and len(out.splitlines()) == 1
+
+
+def test_a_browser_view_without_window_host_or_init_is_left_alone(capsys):
+    class NoHost:
+        def __init__(self, window):
+            pass
+
+    class NoInit:
+        WindowHost = PlainHost
+
+    for view in (NoHost, NoInit):
+        before = dict(view.__dict__)
+        assert install(view) is False
+        assert dict(view.__dict__) == before
+    assert capsys.readouterr().out.count("[警告] 浮窗没能换成面板窗口") == 2
+
+
+def test_a_cocoa_backend_that_cannot_be_imported_only_warns(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "webview", None)          # import webview... 直接 ImportError
+    monkeypatch.setitem(sys.modules, "webview.platforms", None)
+    assert fw.install_mac_float_panel(platform="darwin", version="6.2.1",
+                                      panel_class=lambda: PanelHost) is False
+    assert "[警告] 浮窗没能换成面板窗口" in capsys.readouterr().out
+
+
+def test_installing_the_panel_adds_first_click_to_the_web_view_once():
+    view, added = fake_browser_view(), []
+
+    def add(web_view_class, panel):
+        added.append((web_view_class, panel))
+
+    assert install(view, add_first_click=add) is True
+    assert added == [(view.WebKitHost, PanelHost)]          # 第一次装就加上了
+    assert install(view, add_first_click=add) is True
+    assert added == [(view.WebKitHost, PanelHost)]          # 再装不重复加
+
+
+def test_a_panel_hook_that_is_already_there_can_still_get_first_click_later(capsys):
+    view, added = fake_browser_view(), []
+
+    def broken(web_view_class, panel):
+        raise RuntimeError("no objc")
+
+    assert install(view, add_first_click=broken) is True
+    assert install(view, add_first_click=lambda c, p: added.append(p)) is True
+    assert added == [PanelHost]
+
+
+@pytest.mark.parametrize("window, first_click", [(PanelHost(), True), (PlainHost(), False), (None, False)])
+def test_only_a_web_view_inside_the_panel_takes_the_first_click(window, first_click):
+    asked = []
+    super_answer = object()
+
+    def ask_super():
+        asked.append(True)
+        return super_answer
+
+    got = fw.mac_first_click_answer(SimpleNamespace(window=lambda: window), PanelHost, ask_super)
+    if first_click:
+        assert got is True and asked == []
+    else:
+        assert got is super_answer and asked == [True]
+
+
+def _cannot_add(web_view_class, panel):
+    raise RuntimeError("no objc")
+
+
+@pytest.mark.parametrize("has_web_view, add", [(False, lambda c, p: None), (True, _cannot_add)])
+def test_without_first_click_the_panel_is_still_installed_and_it_says_so_once(has_web_view, add, capsys):
+    view = fake_browser_view()
+    if not has_web_view:
+        del view.WebKitHost
+    assert install(view, add_first_click=add) is True
+    out = capsys.readouterr().out
+    assert out.count("[警告] 浮窗不在最前面时") == 1 and len(out.splitlines()) == 1
+    view(SimpleNamespace(original_url="http://x/float"))
+    assert view.used == [PanelHost]
+
+
+class FakeNSPanel:
+    """假的 AppKit.NSPanel：记下父类 init 收到的东西和之后被调的 setter。"""
+    init_fails = False
+
+    def initWithContentRect_styleMask_backing_defer_(self, rect, mask, backing, defer):
+        self.init_args = (rect, mask, backing, defer)
+        self.calls = []
+        return None if self.init_fails else self
+
+    def setFloatingPanel_(self, value):
+        self.calls.append(("floating", value))
+
+    def setHidesOnDeactivate_(self, value):
+        self.calls.append(("hides", value))
+
+    def setCollectionBehavior_(self, value):
+        self.calls.append(("behavior", value))
+
+
+@pytest.fixture
+def panel_class(monkeypatch):
+    """用假的 AppKit / objc 造出真的那个面板类；造过的缓存和 sys.modules 测完由 monkeypatch 还原。"""
+    monkeypatch.setitem(sys.modules, "AppKit", SimpleNamespace(NSPanel=FakeNSPanel))
+    monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(super=super))
+    monkeypatch.setattr(fw, "_panel_class", None)
+    made = fw.mac_float_panel_class()
+    assert fw.mac_float_panel_class() is made and issubclass(made, FakeNSPanel)      # 只造一次
+    return made
+
+
+def test_the_panel_is_nonactivating_floating_and_stays_when_the_app_is_not_in_front(panel_class):
+    panel = panel_class()
+    rect, mask = object(), 0b1011               # 标题、可关、可改大小：原样带给父类
+    assert panel.initWithContentRect_styleMask_backing_defer_(rect, mask, 2, False) is panel
+    assert panel.init_args == (rect, mask | 128, 2, False)
+    assert panel.calls == [("floating", True), ("hides", False), ("behavior", 257)]
+
+
+def test_the_panel_gives_up_when_the_parent_init_does(panel_class):
+    panel = panel_class()
+    panel.init_fails = True
+    assert panel.initWithContentRect_styleMask_backing_defer_(None, 1, 2, False) is None
+    assert panel.calls == []
+
+
+def test_the_panel_takes_the_keyboard_only_if_pywebview_says_so(panel_class):
+    panel = panel_class()
+    assert panel.canBecomeKeyWindow() is True       # pywebview 建完窗口才赋 focus
+    panel.focus = False
+    assert panel.canBecomeKeyWindow() is False
+    panel.focus = True
+    assert panel.canBecomeKeyWindow() is True
+
+
+def test_the_default_first_click_method_answers_for_the_panel_and_asks_the_parent_otherwise(monkeypatch):
+    asked, added, super_answer = [], [], object()
+
+    class Parent:
+        def acceptsFirstMouse_(self, event):
+            asked.append(event)
+            return super_answer
+
+    class WebView(Parent):
+        def __init__(self, window):
+            self._window = window
+
+        def window(self):
+            return self._window
+
+    def class_add_methods(cls, functions):
+        for function in functions:
+            added.append(function.__name__)
+            setattr(cls, function.__name__, function)
+
+    monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(super=super, classAddMethods=class_add_methods))
+    fw.mac_add_first_click(WebView, PanelHost)
+    assert added == ["acceptsFirstMouse_"]
+    assert WebView(PanelHost()).acceptsFirstMouse_("in the panel") is True and asked == []
+    assert WebView(PlainHost()).acceptsFirstMouse_("elsewhere") is super_answer
+    assert WebView(None).acceptsFirstMouse_("no window") is super_answer
+    assert asked == ["elsewhere", "no window"]
+
+
+def test_main_installs_the_panel_before_the_float_host_exists():
+    ast, tree = _main_tree()
+    calls = {name: [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call)
+                    and getattr(n.func, "id", None) == name]
+             for name in ("install_mac_float_panel", "FloatWindowHost")}
+    assert len(calls["install_mac_float_panel"]) == 1
+    assert calls["install_mac_float_panel"][0] < calls["FloatWindowHost"][0]
+
+
 # ---- 建窗 ---------------------------------------------------------------------------------
 
 def test_open_creates_one_window_with_the_float_url_title_and_flags():
@@ -729,7 +994,7 @@ def test_a_window_that_fails_to_open_reports_a_plain_observation_and_stays_close
     assert not host.is_open()
     (is_open, error), = changes
     assert is_open is False and error == fw.OPEN_FAILED
-    assert error.en == "Couldn’t open the Floating Window."
+    assert error.en == "Couldn’t open Floating Window"
     assert "[警告] 打开浮窗失败：no display" in capsys.readouterr().out
     # 失败之后不会因为 want 还挂着而反复重试
     host.request_close()

@@ -173,8 +173,10 @@ def test_peer_version_only_takes_something_shaped_like_a_version(raw, want):
     assert peer_version(None) is None
 
 
-ACTION_ZH = "要用这个文件夹里的这一份，请先退出正在运行的那一份，再重新打开。"
-ACTION_EN = "To use the one in this folder, quit the running copy first, then open this one again."
+ACTION_ZH = "要使用此文件夹中的版本，退出正在运行的版本后重新打开。"
+OTHER_ZH, OTHER_EN = "已打开另一份 LiveCueDesk\n\n", "Another copy of LiveCueDesk opened\n\n"
+OPEN_ZH, OPEN_EN = "LiveCueDesk 已在运行\n\n", "LiveCueDesk is already open\n\n"
+ACTION_EN = "To use the one in this folder, quit the open copy, then open this one again."
 
 
 def test_no_note_when_it_is_this_copy_or_nothing_was_found():
@@ -184,17 +186,14 @@ def test_no_note_when_it_is_this_copy_or_nothing_was_found():
 
 @pytest.mark.parametrize("found,zh,en", [
     (Found("http://127.0.0.1:8766", False, "0.19.0"),
-     "另一份程序（v0.19.0，不是这个文件夹里的这一份）已经在运行，这次打开的是它。\n" + ACTION_ZH,
-     "Another copy of the app (v0.19.0, not the one in this folder) is already running, "
-     "so that copy opened instead.\n" + ACTION_EN),
+     OTHER_ZH + "正在运行的是其他文件夹中的 v0.19.0。\n" + ACTION_ZH,
+     OTHER_EN + "v0.19.0 from a different folder was already open.\n" + ACTION_EN),
     (Found("http://127.0.0.1:8766", False, None),
-     "另一份程序（不是这个文件夹里的这一份）已经在运行，这次打开的是它。\n" + ACTION_ZH,
-     "Another copy of the app (not the one in this folder) is already running, "
-     "so that copy opened instead.\n" + ACTION_EN),
+     OTHER_ZH + "正在运行的是其他文件夹中的版本。\n" + ACTION_ZH,
+     OTHER_EN + "A copy from a different folder was already open.\n" + ACTION_EN),
     (Found("http://127.0.0.1:8765", None, None),
-     "程序已经在运行，但它没有说自己是哪个文件夹里的那一份，这次打开的是它。\n" + ACTION_ZH,
-     "The app is already running but didn’t report which folder it’s from, "
-     "so that copy opened instead.\n" + ACTION_EN),
+     OPEN_ZH + "已打开正在运行的版本，无法确认其所在文件夹。\n" + ACTION_ZH,
+     OPEN_EN + "The open copy didn’t say which folder it’s from.\n" + ACTION_EN),
 ])
 def test_the_note_says_only_what_was_seen_in_both_languages(found, zh, en):
     note = other_install_text(found)
@@ -202,6 +201,22 @@ def test_the_note_says_only_what_was_seen_in_both_languages(found, zh, en):
     assert i18n.text(note, "en") == en and type(i18n.text(note, "en")) is str
     assert not CJK.search(i18n.text(note, "en"))
     assert str(note) == zh, "print（终端）永远是中文"
+    # 同时带着直播间链接启动：标题不变，链接那句放在最后一行「怎么换」前面
+    both = other_install_text(found, i18n.L("链接没开始。", "The link didn’t start."))
+    assert i18n.text(both, "zh") == zh.replace(ACTION_ZH, "链接没开始。\n" + ACTION_ZH)
+    assert i18n.text(both, "en") == en.replace(ACTION_EN, "The link didn’t start.\n" + ACTION_EN)
+
+
+def test_the_note_for_a_link_that_did_not_start_is_pinned_in_both_languages():
+    """main.py 测不了（import 就 execv）：从语法树里取出那一对 L()，逐字比对。"""
+    tree = ast.parse((REPO / "main.py").read_text(encoding="utf-8"))
+    pairs = [[a.value for a in n.args] for n in ast.walk(tree)
+             if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "L"
+             and len(n.args) == 2 and all(isinstance(a, ast.Constant) for a in n.args)
+             and "直播间未自动开始" in n.args[0].value]
+    assert pairs == [["直播间未自动开始。可在已打开的窗口中粘贴链接，点「开始翻译」。",
+                      "This live link didn’t start. You can paste it in the open window, then click Start."]]
+    assert instance.ALREADY_OPEN_TITLE == OPEN_ZH and i18n.text(instance.ALREADY_OPEN_TITLE, "en") == OPEN_EN
 
 
 def test_an_unknown_peer_does_not_get_a_version_even_if_it_sent_one():

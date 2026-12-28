@@ -70,7 +70,8 @@ FLOAT_REPLAY_CAPTIONS = 3
 #   "local"  没带 Origin 的本机进程（curl、本地脚本，包括 Claude 替人跑的）。
 # 不改 on_control 的签名：直接调 handle_control 的测试和老写法拿到缺省的 "page"（按控制页算）。现在只有闪购的
 # 开始、继续看它（app/pipeline_flash.py：本机脚本只能让闪购助手停，直播助手平台轮廓 §5.6、§9.2 第 6 条）。防的是误触
-# （自己的截图脚本、测试工具），不是安全边界：同一用户的进程想带什么 Origin 就带什么（docs/flash-sale.md §9.4）
+# （自己的截图脚本、测试工具），不是安全边界：同一用户的进程想带什么 Origin 就带什么（app/pipeline_flash.py 文件头「控制（_flash_control）谁能发」）。
+# 没做「没带 Origin 的连接丢掉 flash_control」：停止要让本机脚本也发得出去，而且这道检查挡不住真想绕过的进程。
 CONTROL_SOURCE = contextvars.ContextVar("control_source", default="page")
 FLOAT_REPLAY_COMMENTS = 10
 # history 里除了字幕还混着场次分隔（session_break），它们不算字幕、页面也不把它们算进 300 张卡片。
@@ -196,7 +197,7 @@ class CaptionServer:
     # 由 Pipeline 注入：(reason, buffered_bytes) -> None，写审计、打一行日志
     on_client_dropped = None
 
-    def __init__(self, port=8765):
+    def __init__(self, port=8765, ui=None):
         self.port = port
         self.clients = set()
         self._transports = {}    # ws -> 这个连接的 transport（断开卡死的页面要 abort 它）
@@ -231,8 +232,9 @@ class CaptionServer:
         # 手机同看的观众面（app/viewer.ViewerHub），中控打开时由 Pipeline 挂上来。
         # 默认 None：这个功能默认关闭，也就默认不存在第二个监听面
         self.viewer = None
-        # 首页响应带的「我是哪一份」（app/instance.py）：双击打开时 main.py 靠它分清端口上的是不是同一个文件夹里的程序
-        self.install_headers = instance.install_headers(WEB_DIR.parent)
+        # 首页响应带的「我是哪一份」（app/instance.py）：双击打开时 main.py 靠它分清端口上的是不是同一个文件夹里的程序；
+        # ui 是这一份自己的界面方式（window / browser / none，X-TLT-UI），对方据此决定要不要再开一个窗口
+        self.install_headers = instance.install_headers(WEB_DIR.parent, ui)
 
     def build_app(self):
         """本机控制面的 aiohttp 应用（路由 + 响应头中间件）。单独成方法，测试可以不占固定端口直接拿来起。"""
@@ -271,7 +273,7 @@ class CaptionServer:
     async def _index(self, request):
         """桌面页。中文时照旧端文件本身，字节与改造前相同；英文时只把 <html lang> 换成 en，
         页面里的 web/i18n.js 按它换文字（spec §2.2）。桌面页不加 data-i18n：那是手机页的闸标记。
-        两种语言都带 X-TLT-Install / X-TLT-Version 两个头（install_headers）：页面本身不读它们，
+        两种语言都带 X-TLT-Install / X-TLT-Version / X-TLT-UI 三个头（install_headers）：页面本身不读它们，
         是给双击第二次时的 main.py 看的。"""
         path = WEB_DIR / "index.html"
         if i18n.current() == i18n.ZH:
@@ -547,6 +549,7 @@ class CaptionServer:
             if "backend" in msg:
                 self.config["comment_backend"] = msg.get("backend")
                 self.config["comment_detail"] = msg.get("detail", "")
+                self.config["comment_tone"] = msg.get("tone")
         elif msg.get("type") == "comment_update":
             # 译文是后补的：历史里那条也要补上，否则重连回放会只剩原文/pending
             for c in reversed(self.comments):
@@ -599,7 +602,7 @@ class CaptionServer:
                     incidents[key] = {"id": key, "level": msg.get("level") or "warn",
                                       "text": msg.get("text") or "",
                                       "since": prev["since"] if prev else now, "ts": now}
-                    # 「我加好了，再查一次」（Pipeline._incident 的 recheck）：带着才留，刷新的页面照样画出按钮；
+                    # 「重新检查」（Pipeline._incident 的 recheck）：带着才留，刷新的页面照样画出按钮；
                     # 不带时和以前逐字节相同。手机同看的白名单（app/viewer.py）不放它过去
                     if msg.get("recheck"):
                         incidents[key]["recheck"] = True
@@ -625,6 +628,8 @@ class CaptionServer:
             # 下播发的是 ended，不是 idle，漏了它，之后每次重连都会再显示上一场的落后（专家审查 F3）
             if msg.get("state") in SESSION_OVER_STATES:
                 self.config.pop("health", None)
+                # 这一场的开播时间同理（Pipeline._mark_session_live 记的）：停了、下播、出错就不算在播了，刷新的页面不再拿到它
+                self.config.pop("session_started_at", None)
             hook = getattr(self, "on_status", None)
             if hook is not None:
                 try:
@@ -746,7 +751,7 @@ class CaptionServer:
             except Exception as exc:
                 print("[警告] 记录界面断开失败: {}".format(exc))
 
-    async def status(self, state, detail="", command=None, progress=None, paths=None):
+    async def status(self, state, detail="", command=None, progress=None, paths=None, tone=None):
         """command：给用户一条可以原样照做的命令（界面会渲染成可复制的一行）。
 
         存在的理由是一次真实的死局：更新器因为几个未跟踪文件拒绝更新，
@@ -754,13 +759,15 @@ class CaptionServer:
         送达。更新器把自己锁死了。所以任何一条「更新没能完成」的出口，都必须
         带上一条用户能照做的完整命令，哪怕程序本身已经帮不上忙。
 
-        两个可选的结构化字段（只在给了时才进消息，没给的消息和以前逐字节相同），随 config["status"] 留存，
+        三个可选的结构化字段（只在给了时才进消息，没给的消息和以前逐字节相同），随 config["status"] 留存，
         hello 时重放：
           * progress：进度，如 {"kind": "model_download", "pct": 37, "mb": 580}（专家审查 U7）。页面中间那张
             「正在连接」卡片只认它，不去解析 detail 的文字；
           * paths：要原样复制的文件路径列表（专家审查 I8，「完全磁盘访问权限」那一步要加的解释器路径）。
             不复用 command：command 是可以原样照做的命令，路径不是命令。手机同看只转发 state 和 ts
-            （app/viewer.py 的白名单），本机路径不出这台电脑。"""
+            （app/viewer.py 的白名单），本机路径不出这台电脑；
+          * tone：横幅那一条的显示颜色，"ok"（绿）/ "info"（灰）/ "attn"（黄）/ "fail"（红），和 state 平常的不一样时才给。
+            灯、排在第几条、总灯都看它，state 本身不变；不给就按 state 画（web/app.js paintBannerTone、statusBannerLevel）。"""
         msg = {"type": "status", "state": state, "detail": detail, "ts": time.time()}
         if command:
             msg["command"] = command
@@ -768,7 +775,9 @@ class CaptionServer:
             msg["progress"] = dict(progress)
         if paths:
             msg["paths"] = [str(p) for p in paths]
+        if tone:
+            msg["tone"] = tone
         await self.broadcast(msg)
 
     # status 消息里可选的结构化字段（见 status()）：config["status"] 留存它们，Pipeline._resend_status 原样再发
-    STATUS_EXTRAS = ("progress", "paths")
+    STATUS_EXTRAS = ("progress", "paths", "tone")

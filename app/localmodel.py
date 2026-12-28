@@ -66,7 +66,7 @@ def find_binary():
         return exe
     # 双击 .app 启动时 PATH 只有 /usr/bin:/bin:/usr/sbin:/sbin，which 找不到
     # Homebrew 装的 ollama——实录：一台 brew 装了 Ollama 的 Mac，程序每次都
-    # 判成「没安装」，自检一直红着「Ollama 没在运行」，而它明明能自己起
+    # 判成「没安装」，自检一直红着「Ollama 未运行」，而它明明能自己起
     for d in _KNOWN_BIN_DIRS.get(sys.platform, ()):
         cand = Path(d).expanduser() / ("ollama.exe" if sys.platform == "win32" else "ollama")
         if cand.exists():
@@ -210,7 +210,7 @@ async def pull(model, on_progress=None):
                         return True, None
         if await is_running():
             return True, None
-        # 句末不加句号：pipeline_engine 把它拼进「本地翻译模型下载失败：…；…」
+        # 句末不加句号：pipeline_engine 把它拼进「翻译模型下载失败」那段话的「技术细节：…」
         return False, L("下载没有收到完成信号，Ollama 已经连不上",
                         "The download ended without a completion signal, and Ollama is no "
                         "longer reachable")
@@ -224,18 +224,18 @@ def install_hint():
     """没装 Ollama 时给用户的话。分平台说实话，别承诺做不到的事。"""
     url = OLLAMA_DOWNLOAD.get(sys.platform)
     if sys.platform == "darwin":
-        return (L("到 ollama.com 下载 Ollama（约 179 MB），拖进「应用程序」打开一次，"
-                  "然后重开本程序——翻译模型会自动下载，不用敲任何命令。",
-                  "Download Ollama from ollama.com (about 179 MB), drag it to Applications, "
-                  "and open it once. Then reopen the app. The translation model downloads "
-                  "automatically, with no commands to type."), url)
+        return (L("1. 从 ollama.com 下载 Ollama（约 179 MB）。\n"
+                  "2. 将 Ollama 拖入「应用程序」并打开一次。\n"
+                  "3. 重新打开程序，翻译模型会自动下载。",
+                  "1. Download Ollama from ollama.com (about 179 MB).\n"
+                  "2. Drag Ollama to Applications and open it once.\n"
+                  "3. Reopen the app. The translation model downloads automatically."), url)
     if sys.platform == "win32":
-        return (L("到 ollama.com 下载并安装 Ollama（安装器约 1.5 GB，需要管理员权限，"
-                  "所以本程序无法代劳），装完重开本程序——翻译模型会自动下载。",
-                  "Download and install Ollama from ollama.com. The installer is about 1.5 GB "
-                  "and needs administrator rights, so the app can’t install it for you. Then "
-                  "reopen the app. The translation model downloads automatically."), url)
-    return (L("按 ollama.com 上的说明装好 Ollama 后重开本程序，翻译模型会自动下载。",
-              "Install Ollama by following the instructions on ollama.com, then reopen the "
-              "app. The translation model downloads automatically."),
+        return (L("1. 从 ollama.com 下载并安装 Ollama（约 1.5 GB，需要管理员权限）。\n"
+                  "2. 重新打开程序，翻译模型会自动下载。",
+                  "1. Download and install Ollama from ollama.com (about 1.5 GB, needs administrator rights).\n"
+                  "2. Reopen the app. The translation model downloads automatically."), url)
+    return (L("1. 按 ollama.com 上的说明安装 Ollama。\n2. 重新打开程序，翻译模型会自动下载。",
+              "1. Install Ollama by following the instructions on ollama.com.\n"
+              "2. Reopen the app. The translation model downloads automatically."),
             "https://ollama.com/download")

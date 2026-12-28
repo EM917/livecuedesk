@@ -9,10 +9,10 @@
 # 请编辑那一份（glossary.txt），本文件保持原样。改完点「停止」再「开始翻译」生效。
 #
 # 【重要】写**主播嘴里真会说的口语形式**，不是官网的书面商品名。
-# 主播说的是 "las gotitas"、"el cafecito"、"el detox"，不会念完整产品名。
+# 主播说的是 "las gotitas"、"la crema"、"el polvito"，不会念完整产品名。
 #
 # 【变体】同一条可以用 | 分隔多个西语写法，它们都映射到同一个中文译法。
-# 把 ASR 常听错的形式也写进去（西语口音把 skinny 念成 /esˈkini/，会被听成 esquini）。
+# 把 ASR 常听错的形式也写进去（西语口音把 smoothie 念成 /esˈmuði/，会被听成 esmudi）。
 #
 # 【识别热词有上限】喂给 Whisper 的提示词约 244 token 上限，所以只有前
 # 40 条会被用作识别热词（翻译和兜底替换不受此限）。**把最高频、最容易听错的
@@ -27,7 +27,7 @@
 
 # ==================== 通用商品语言 ====================
 # 拆开普通词与专有词是实测逼出来的教训：把 las gotitas 这种**普通词**绑到
-# 具体商品名上，词表提示会把商品名扩散到整段（"Por eso se llama gotitas"
+# 具体商品名上，词表提示会把商品名扩散到整段（"Por eso se llama así"
 # 译成了「所以叫 <商品名>」）。一般规律：全局表管普通语言的正确译法，
 # 专有名词进主播 profile。
 las gotitas | las gotas | goticas => 滴剂
@@ -59,7 +59,7 @@ el batido | licuado | malteada => 冲调饮品
 en ayunas | en ayunitas => 空腹服用
 
 # ==================== 促销 ====================
-tres por sesenta | 3x60 | tres por 60 => 三件 60 美元
+tres por cincuenta | 3x50 | tres por 50 => 三件 50 美元
 dos por uno | 2x1 | paga uno y llévate dos => 买一送一
 envío gratis | el envío es gratis | free shipping => 包邮
 gratis | de gratis | totalmente gratis => 免费
@@ -105,28 +105,28 @@ en la mañana | por la mañana => 早上
 
 # ==================== 在下面补充你们自己的词 ====================
 
-# ---- 以下来自 2026-08-24 一场实录的逐句复核（37 处确认错误）----
+# ---- 以下来自一场回放的逐句复核（示例，句子是编的）----
 
 # 「做特价」。只收动词框架，不收裸的 en especial——后者在西语里同时保有
-# 「尤其」的通用义（en especial las gotas de noche），裸词会误伤。
-# 实录："Ahorita todos los tenemos en especial, chicos" 被译成「特别是对于年轻人」，
+# 「尤其」的通用义（en especial las gotas intensas），裸词会误伤。
+# 例如："Hoy lo tenemos en especial, amigos" 被译成「特别是对于朋友们」，
 # 一句全场特价的价格承诺就此消失。
 lo tenemos en especial | los tenemos en especial | está en especial | están en especial | en especialito => 在做特价
 
-# 金额门槛，不是件数。实录："una orden de 30" 被译成「订购 30 瓶」——单品才 $21，
-# 门槛被谎报了十几倍。
+# 金额门槛，不是件数。例如："una orden de 30" 被译成「订购 30 瓶」——单品才 $10，
+# 门槛被谎报了好几倍。
 # 右侧写成「下单满（金额，美元）」是实测选出来的：写「订单满（美元）」模型照旧
 # 输出「订购 30 支」，写「订单金额满」会掉成「30 元」。带上「金额」和「美元」
 # 两个词才稳定把数字读成钱。变体必须带动词，裸的 orden de 命中率低且易误伤。
 hacen una orden de | haces una orden de | hagan una orden de | con una orden de | es una orden de | por una orden de | en una orden de | una orden de => 下单满（金额，美元）
 
-# 对观众的称呼，与年龄无关。实录里被译成「年轻人」，凭空捏造了一个人群定向。
+# 对观众的称呼，与年龄无关。有时会被译成「年轻人」，凭空捏造了一个人群定向。
 chicos | chicas | muchachos | mi gente => 家人们
 
-# horchata 是墨西哥米浆，不是杏仁奶。实录里被错成「杏仁奶口味」。
+# horchata 是墨西哥米浆，不是杏仁奶。容易被错成「杏仁奶口味」。
 la horchata | horchata | de horchata => 墨西哥米浆
 
-# 实录里 "café helado" 单独成段时被译成「冰激凌咖啡馆」——短句没有上下文，
+# "café helado" 单独成段时容易被译成「冰激凌咖啡馆」——短句没有上下文，
 # helado 的「冰淇淋」义会盖过「冰镇」义。
 el café helado | café helado | iced coffee | el ice coffee => 冰咖啡
 
@@ -136,25 +136,25 @@ el café helado | café helado | iced coffee | el ice coffee => 冰咖啡
 
 # `un montón` 修饰**时长/程度**时是「很久、非常」。后面跟 `de + 名词` 时才是
 # 「很多」，那种情况由下一条更长的写法接管（matching 长者优先）。
-# 实录："estoy sentada un montón" 被译成「我坐了很多地方」——un montón 修饰的是
-# 坐了多久，不是坐过几个地方；这一错把整段的前提（久坐所以要爬楼梯）毁了。
+# 例如："llevo sentada un montón" 被译成「我坐了很多地方」——un montón 修饰的是
+# 坐了多久，不是坐过几个地方。
 sentada un montón | sentado un montón | sentados un montón => 坐了很久
 un montón de => 很多
 trabajo un montón | estudio un montón | camino un montón => 很久
 
 # 拉美西语里 `de vuelta` 是「再一次」，不是「返回」。
-# 实录："Después lo hago de vuelta" 被译成「之后再反过来做」。
+# 例如："Mañana lo hago de vuelta" 被译成「明天再反过来做」。
 # 但 `de vuelta acá`（回到这里）确实是方位义，所以只收动词框架。
 lo hago de vuelta | hacerlo de vuelta | lo hacemos de vuelta => 再做一遍
 
 # 主播在对观众说话。拉美西语的第二人称复数是 ustedes，间接宾语正是 les，
-# 所以 `les digo` 是「我跟你们说」。实录被译成「我会告诉他们」，
+# 所以 `les digo` 是「我跟你们说」。容易被译成「我会告诉他们」，
 # 把观众变成了不在场的第三方，后面的演示也就没了对象。
 les digo | les cuento | les voy a decir | déjenme les digo => 我跟你们说
 
 # 直播/录影的工作场所，不是家里的书房（家里的会说单数带物主词 mi estudio）。
-# 实录："yo acá estoy en los estudios" 被译成「我则在书房里」，
-# 而下一句就是「我同事会看到我吗」——那是共用工作场所。
+# 例如："hoy trabajo en los estudios" 被译成「我今天在书房里工作」，
+# 而那是共用的工作场所，不是家里的书房。
 en los estudios | en el estudio => 在工作室
 
 # puedas 是「做得到」，不是「想得到」。

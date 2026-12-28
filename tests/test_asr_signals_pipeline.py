@@ -35,7 +35,7 @@ class StubServer:
         self.config = {}
         self.messages = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         self.messages.append({"type": "status", "state": state, "detail": detail})
 
     async def broadcast(self, msg):
@@ -276,7 +276,7 @@ def test_detector_captions_and_jobs_are_the_same_with_the_master_switch_on_or_of
 
 
 def test_alerts_never_carry_the_asr_risk(monkeypatch, tmp_path):
-    """角标不是报警，也不挂在报警上（CLAUDE.md 第六条）：报警消息和报警审计里没有 asr 的任何键，
+    """角标不是报警，也不挂在报警上：报警消息和报警审计里没有 asr 的任何键，
     同一段既命中又被标记时，报警和总闸关着时一样。"""
     (tmp_path / "on").mkdir()
     (tmp_path / "off").mkdir()
@@ -361,12 +361,12 @@ def test_session_end_carries_only_this_sessions_counts(monkeypatch, tmp_path):
 def test_the_asr_config_fingerprints_the_prompt_instead_of_copying_it(monkeypatch, tmp_path):
     p, _ = make_pipeline(monkeypatch, tmp_path)
     t = SimpleNamespace(backend="mlx", model_size="large-v3", device="gpu",
-                        compute_type="float16", hotwords="Allura Belt Nalla, limpieza facial")
+                        compute_type="float16", hotwords="MarcaDemo Uno Dos, limpieza facial")
     record = p._asr_config_record({"backend": "mlx", "model": "large-v3", "device": "gpu",
                                    "compute_type": "float16", "language": "es,en",
                                    "temperature": 0.0, "hotwords": t.hotwords}, t)
     assert record["prompt_sha16"] and len(record["prompt_sha16"]) == 16
-    assert "Allura" not in json.dumps(record, ensure_ascii=False)
+    assert "MarcaDemo" not in json.dumps(record, ensure_ascii=False)
     assert record["language"] == "es,en"
 
 

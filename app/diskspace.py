@@ -10,7 +10,7 @@
 - 条目由这里盘点并编 id；删除只按 id 回查，**永远不接受路径**。
 - 每条标明角色：in_use（本场正在用）/ app（本程序的：模型删了下次自动重下；审计日志和识别音频
   片段删了就没了，各自的 note 写着）/ other（不是本程序下载的，可能是别的工具的）。删 other 由用户
-  自己判断。index.html #disk-hint 那句「自动重下」只说模型，就是因为 app 这一类里有删了回不来的。
+  自己判断。「自动重新下载」只写在模型的 note 里，就是因为 app 这一类里有删了回不来的。
 - 运行环境 .venv 不列：删了程序就没了。
 - 当前会话的审计文件不列、不删；当前会话的识别证据音频（logs/asr-evidence/<这一场>/）同样不列、不删。
 """
@@ -19,7 +19,7 @@ import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .i18n import L, LN, of
+from .i18n import Bi, L, LN, of
 
 ROOT = Path(__file__).resolve().parent.parent
 LOGS_OLD_DAYS = 30
@@ -96,12 +96,19 @@ def _asr_in_use(dirname, active_asr):
     return "mlx" not in repo and repo.endswith(model.lower())
 
 
+# 旧日志、全部日志两项共用的说明
+_LOG_NOTE = L("含违禁词证据，删除后无法恢复", "Contains banned-term evidence. Deleting can’t be undone.")
+# 不是本程序下载的、不是本程序用的：语音模型和翻译模型同一句
+_OTHER_NOTE = L("可能由其他工具使用", "May be used by another tool")
+
+
 def inventory(hf_dir=None, ollama_models=(), log_dir=None, active_asr=None,
               active_ollama=None, current_log=None, now=None):
     """盘点。ollama_models 由调用方从 /api/tags 取好传进来（这里不联网）。
     active_asr 是 (backend, model)，active_ollama 是 Ollama 模型名。
 
-    返回 [{"id", "kind", "label", "size", "role", "note"}...]，size 单位字节。"""
+    返回 [{"id", "kind", "label", "size", "role", "note"}...]，size 单位字节。审计日志和识别音频片段另带
+    count（几个文件、含不含本场，删除确认框里用）和 detail（详情，一行一条）。"""
     items = []
     hub = Path(hf_dir) if hf_dir else hf_hub_dir()
     try:
@@ -112,13 +119,10 @@ def inventory(hf_dir=None, ollama_models=(), log_dir=None, active_asr=None,
         role = "in_use" if _asr_in_use(p.name, active_asr) else _role(p.name, APP_HF_MARKERS, None)
         items.append({"id": "hf:" + p.name, "kind": "hf", "label": _hf_label(p.name),
                       "size": dir_size(p), "role": role,
-                      "note": {"in_use": L("本场正在用的语音模型", "Speech model in use this session"),
-                               "app": L("语音模型，删了下次识别时自动重新下载",
-                                        "Speech model. If you delete it, it downloads again the "
-                                        "next time speech recognition needs it."),
-                               "other": L("不是本程序下载的，可能是别的工具在用",
-                                          "Not downloaded by this app. Another tool may be "
-                                          "using it.")}[role]})
+                      "note": {"in_use": L("语音模型", "Speech model"),
+                               "app": L("语音模型，需要时自动重新下载",
+                                        "Speech model. Downloads again when needed."),
+                               "other": _OTHER_NOTE}[role]})
     for m in ollama_models:
         name = str(m.get("name") or "")
         if not name:
@@ -126,14 +130,10 @@ def inventory(hf_dir=None, ollama_models=(), log_dir=None, active_asr=None,
         role = _role(name, APP_OLLAMA_MARKERS, active_ollama)
         items.append({"id": "ollama:" + name, "kind": "ollama", "label": name,
                       "size": int(m.get("size") or 0), "role": role,
-                      "note": {"in_use": L("当前翻译引擎正在用",
-                                           "In use by the current translation engine"),
-                               "app": L("翻译模型，删了下次选用时自动重新拉取",
-                                        "Translation model. If you delete it, it downloads again "
-                                        "the next time you choose it."),
-                               "other": L("不是本程序使用的模型（引擎对比或别的工具留下的）",
-                                          "Not used by this app (left over from engine "
-                                          "comparisons or another tool).")}[role]})
+                      "note": {"in_use": L("翻译模型", "Translation model"),
+                               "app": L("翻译模型，需要时自动重新下载",
+                                        "Translation model. Downloads again when needed."),
+                               "other": _OTHER_NOTE}[role]})
     logs = _log_files(log_dir, current_log)
     if logs:
         cutoff = (now or datetime.now()) - timedelta(days=LOGS_OLD_DAYS)
@@ -141,24 +141,18 @@ def inventory(hf_dir=None, ollama_models=(), log_dir=None, active_asr=None,
         if old:
             # 日志两项的 label 是界面句子（hf / ollama 的 label 是模型名，是数据）：前端按
             # kind 区分，只给模型名标 translate="no"
+            count = LN(len(old), "{} 个文件", "1 file", "{} files").format(len(old))
             items.append({"id": "logs:old", "kind": "logs",
-                          "label": LN(len(old), "早于 {} 天的会话审计日志（{} 个文件）",
-                                      "Session audit logs older than {} days (1 file)",
-                                      "Session audit logs older than {} days ({} files)")
-                          .format(LOGS_OLD_DAYS, len(old)),
+                          "label": L("{} 天前的审计日志", "Audit logs older than {} days")
+                          .format(LOGS_OLD_DAYS),
                           "size": sum(_fsize(f) for f in old), "role": "app",
-                          "note": L("复核过的会话可以删；违禁词证据在里面，删前确认已经不需要",
-                                    "Reviewed sessions can be deleted. They contain banned-term "
-                                    "evidence, so make sure you no longer need it first.")})
+                          "note": _LOG_NOTE, "count": count, "detail": [count]})
+        count = LN(len(logs), "{} 个文件，不含本场", "1 file, not including this session",
+                   "{} files, not including this session").format(len(logs))
         items.append({"id": "logs:all", "kind": "logs",
-                      "label": LN(len(logs), "全部会话审计日志（{} 个文件，不含本场）",
-                                  "All session audit logs (1 file, not including this session)",
-                                  "All session audit logs ({} files, not including this session)")
-                      .format(len(logs)),
+                      "label": L("全部审计日志", "All audit logs"),
                       "size": sum(_fsize(f) for f in logs), "role": "app",
-                      "note": L("违禁词证据在里面，删前确认已经不需要",
-                                "Contains banned-term evidence. Make sure you no longer need it "
-                                "first.")})
+                      "note": _LOG_NOTE, "count": count, "detail": [count]})
     evidence = _evidence_dirs(log_dir, current_log)
     evidence_size = sum(dir_size(d) for d in evidence)
     if evidence_size:
@@ -167,19 +161,22 @@ def inventory(hf_dir=None, ollama_models=(), log_dir=None, active_asr=None,
         # 只有空目录时不列：一行「0 段」没有可删的东西
         clips = sum(_wav_count(d) for d in evidence)
         cfg = _evidence_caps()
+        max_mb = Bi(str(cfg["max_mb"]), "{:,}".format(cfg["max_mb"]))      # 英文带千位逗号
+        count = LN(clips, "{} 段，不含本场", "1 clip, not including this session",
+                   "{} clips, not including this session").format(clips)
         items.append({"id": "evidence:all", "kind": "evidence",
-                      "label": LN(clips, "识别音频片段（{} 段，不含本场）",
-                                  "Recognition audio clips (1 clip, not including this session)",
-                                  "Recognition audio clips ({} clips, not including this session)")
-                      .format(clips),
+                      "label": L("识别音频片段", "Recognition audio clips"),
                       "size": evidence_size, "role": "app",
-                      "note": L("被标记、命中违禁词、点过重译的段和少量对照段的直播混音，"
-                                "只存在这台电脑上，超过 {} MB 或 {} 天从最旧的删起。删了不影响程序",
-                                "Mixed stream audio from flagged segments, banned-term matches, "
-                                "retranslated captions and a few comparison segments. It stays on "
-                                "this computer, and the oldest clips are removed past {} MB or "
-                                "{} days. Deleting them doesn’t affect the app.")
-                      .format(cfg["max_mb"], cfg["days"])})
+                      "note": L("直播声音，仅保存在本机", "Stream audio, kept only on this computer"),
+                      "count": count, "detail": [
+                          count,
+                          L("内容：违禁词命中、重译等片段的直播声音",
+                            "Contents: stream audio around banned-term matches, retranslated "
+                            "captions and similar parts"),
+                          L("超过 {} MB 或 {} 天时，从最旧的开始删除",
+                            "The oldest clips are deleted past {} MB or {} days")
+                          .format(max_mb, cfg["days"]),
+                          L("删除后不影响程序运行", "Deleting them doesn’t affect the app")]})
     return items
 
 
@@ -232,39 +229,47 @@ def _fsize(path):
 
 async def delete(item_ids, hf_dir=None, log_dir=None, current_log=None,
                  ollama_models=(), ollama_delete=None, now=None,
-                 active_asr=None, active_ollama=None):
+                 active_asr=None, active_ollama=None, log=None):
     """按 id 删除。id 先回查盘点结果，查不到的一律忽略——不存在「按路径删」这条路。
 
     ollama_delete: async fn(name) -> bool，由调用方提供（这里不联网）。
+    log：给一个列表，就把每条失败说明的终端说法（中文，界面改短以前的原句）按同样的次序放进去。
     返回 (释放的字节数, [删掉的 id], [失败说明])。"""
     known = {it["id"]: it for it in inventory(hf_dir, ollama_models, log_dir,
                                               active_asr=active_asr, active_ollama=active_ollama,
                                               current_log=current_log, now=now)}
     hub = Path(hf_dir) if hf_dir else hf_hub_dir()
     freed, done, failed = 0, [], []
+
+    def fail(text, terminal):
+        failed.append(text)
+        if log is not None:
+            log.append(terminal)
+
     for item_id in item_ids:
         it = known.get(str(item_id))
         if it is None:
-            failed.append(L("{}：不在盘点清单里，跳过", "{}: not in the list, skipped").format(item_id))
+            fail(L("{}（不在列表中）", "{} (not in the list)").format(item_id),
+                 "{}：不在盘点清单里，跳过".format(item_id))   # i18n: terminal
             continue
         if it["role"] == "in_use":
             # 界面上这类勾选框是禁用的，但清单可能是开播前刷出来的——服务端必须自己守
-            failed.append(L("{}：正在使用中，不删", "{}: in use, not deleted").format(it["label"]))
+            fail(L("{}（使用中）", "{} (in use)").format(it["label"]),
+                 "{}：正在使用中，不删".format(it["label"]))   # i18n: terminal
             continue
         try:
             if it["kind"] == "hf":
                 target = (hub / it["id"][len("hf:"):]).resolve()
                 # 双保险：必须仍在缓存目录之内、且是 models-- 开头的目录
                 if hub.resolve() not in target.parents or not target.name.startswith("models--"):
-                    failed.append(L("{}：路径不在缓存目录内，拒绝",
-                                    "{}: path is outside the cache folder, refused")
-                                  .format(it["label"]))
+                    fail(L("{}（路径无效）", "{} (invalid path)").format(it["label"]),
+                         "{}：路径不在缓存目录内，拒绝".format(it["label"]))   # i18n: terminal
                     continue
                 shutil.rmtree(target)
             elif it["kind"] == "ollama":
                 if ollama_delete is None or not await ollama_delete(it["label"]):
-                    failed.append(L("{}：Ollama 没有删除成功", "{}: Ollama didn’t delete it")
-                                  .format(it["label"]))
+                    fail(L("{}（Ollama 删除失败）", "{} (Ollama didn’t delete it)").format(it["label"]),
+                         "{}：Ollama 没有删除成功".format(it["label"]))   # i18n: terminal
                     continue
             elif it["kind"] == "evidence":
                 from .asr_evidence import evidence_dir
@@ -284,7 +289,11 @@ async def delete(item_ids, hf_dir=None, log_dir=None, current_log=None,
             freed += it["size"]
             done.append(it["id"])
         except OSError as exc:
-            failed.append(L("{}：{}", "{}: {}").format(it["label"], of(exc)))
+            # 终端那份把个数拼回名字里：界面的名字改短了，终端和运行日志留原句
+            name = ("{}（{}）".format(it["label"], it["count"]) if "count" in it   # i18n: terminal
+                    else it["label"])
+            fail(L("{}（{}）", "{} ({})").format(it["label"], of(exc)),
+                 "{}：{}".format(name, of(exc)))   # i18n: terminal
     return freed, done, failed
 
 

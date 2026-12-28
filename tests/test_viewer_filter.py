@@ -7,6 +7,7 @@ viewer、selfcheck、disk）带着设置、路径、含 token 的链接。写成
 """
 import json
 from contextlib import nullcontext
+from types import SimpleNamespace
 
 import pytest
 
@@ -28,6 +29,10 @@ KNOWN_TYPES = (
     # 顶栏「闪购」（app/pipeline_flash.py）：本机另一个程序的商品和记录，只在中控电脑上显示；
     # 浮层里开始、停止、继续的结果同样只给中控电脑（手机上没有这些按钮）
     "flash_sale", "flash_control_result",
+    # 「记录与系统」里「每场回顾」的整页数据（app/pipeline_recap.py）：只给中控电脑，手机不收
+    "recap",
+    # 每场回顾里的「商品清单」（app/pipeline_goods.py）：同上，手机不收
+    "goods",
 )
 
 ALLOWED_TYPES = frozenset({
@@ -102,8 +107,8 @@ def test_derived_english_fields_only_come_from_the_base_field(monkeypatch):
 
 def test_derived_english_fields_are_scrubbed_and_capped_too():
     """派生值同样过 scrub_text：英文里的绝对路径也换成「…」。上限另算（英文长 2–3 倍）。"""
-    text = L("审计日志写不进去：/Users/elonmei/logs/session-1.jsonl",
-             "Can’t write the audit log: /Users/elonmei/logs/session-1.jsonl " + "x" * 500)
+    text = L("审计日志写不进去：/Users/x/logs/session-1.jsonl",
+             "Can’t write the audit log: /Users/x/logs/session-1.jsonl " + "x" * 500)
     why = L("超时", "Timed out at https://api.example.com/v2?key=1 " + "y" * 500)
     with i18n.use("en"):
         inc = viewer.filter_payload({"type": "incident", "id": "audit", "text": text})
@@ -171,9 +176,23 @@ def test_comment_source_normalizes_backend_and_drops_detail():
 def test_incident_text_goes_through_scrub():
     out = viewer.filter_payload({
         "type": "incident", "id": "audit", "level": "warn", "ts": 3.0,
-        "text": "审计日志写不进去：/Users/elonmei/logs/session-1.jsonl"})
+        "text": "审计日志写不进去：/Users/x/logs/session-1.jsonl"})
     assert "/Users" not in out["text"]
     assert "…" in out["text"]
+
+
+def test_the_phone_only_gets_the_first_line_of_an_incident():
+    """第一行是主行，换行以后都是详情（步骤、路径）：手机只收主行，中英各取各的第一行，先取再截断。"""
+    text = L("无法读取登录信息\n1. 打开「/Users/x/python3」。", "\n Can’t read the sign-in \n1. Open /Users/x/python3.")
+    with i18n.use("en"):
+        out = viewer.filter_payload({"type": "incident", "id": "login-unreadable", "level": "warn", "text": text})
+        why = viewer.filter_payload({"type": "alert", "alert_id": 1, "why": L("一\n二", "a\nb")})
+    assert (out["text"], out["text_en"]) == ("无法读取登录信息", "Can’t read the sign-in")
+    assert (why["why"], why["why_en"]) == ("一\n二", "a\nb"), "只管持续提示，别的字段照旧"
+    server = SimpleNamespace(config={"incidents": {"a": {"id": "a", "level": "warn", "text": text, "ts": 1.0}}})
+    replayed = [m for m in viewer.replay_snapshot(server) if m["type"] == "incident"]
+    assert [m["text"] for m in replayed] == ["无法读取登录信息"], "新连上的手机回放时一样"
+    assert viewer.filter_payload({"type": "incident", "id": "a", "text": None})["text"] == ""
 
 
 @pytest.mark.parametrize("mtype", [
@@ -241,8 +260,8 @@ def test_demo_flag_only_survives_when_it_is_literally_true():
     ("看这里 https://tiktok.com/@a/live?sign=1 就是它", "https://"),
     ("ws://127.0.0.1:8765/ws 连不上", "ws://"),
     ("装在 example.com/downloads/x.zip 里", "example.com/"),
-    ("审计在 /Users/elonmei/logs/session.jsonl", "/Users"),
-    ("装在 C:\\Users\\elon\\AppData\\models 下", "C:\\Users"),
+    ("审计在 /Users/x/logs/session.jsonl", "/Users"),
+    ("装在 C:\\Users\\x\\AppData\\models 下", "C:\\Users"),
     ("模型在 ~/Library/Caches/whisper 里", "~/Library"),
 ])
 def test_scrub_text_removes_addresses_and_paths(raw, gone):
@@ -382,3 +401,31 @@ def test_fanout_does_not_queue_guard_messages_for_phones():
         assert queue.qsize() == 1 and "guard" not in queue.get_nowait()
 
     asyncio.run(scenario())
+
+
+# ---- 只给中控电脑看的持续提示（崩了自己起来、每天检查接口、闪购助手的四条）：手机收不到 ----------------------------
+
+PRIVATE_IDS = ("session:crash_resumed", "session:crash_restart", "api_probe",
+               "flash:self_stopped", "flash:gone", "flash:failing", "flash:dialog")
+
+
+@pytest.mark.parametrize("incident_id", PRIVATE_IDS)
+def test_private_incidents_never_reach_the_phone_live_or_in_the_replay(incident_id):
+    from types import SimpleNamespace
+
+    msg = {"type": "incident", "id": incident_id, "level": "warn", "text": "同传刚才意外退出过", "ts": 1.0}
+    assert viewer.filter_payload(dict(msg)) is None
+    server = SimpleNamespace(config={"incidents": {incident_id: dict(msg), "update": {
+        "id": "update", "level": "warn", "text": "有新版本", "ts": 2.0}}}, alerts=[], history=[], comments=[])
+    replayed = [m for m in viewer.replay_snapshot(server) if m["type"] == "incident"]
+    assert [m["id"] for m in replayed] == ["update"]               # 别的提示照旧回放
+
+
+@pytest.mark.parametrize("incident_id", ["update", "login-unreadable", "session:clock_gap", "disk"])
+def test_other_incidents_are_still_sent_to_the_phone(incident_id):
+    out = viewer.filter_payload({"type": "incident", "id": incident_id, "level": "warn", "text": "x", "ts": 1.0})
+    assert out is not None and out["type"] == "incident"
+
+
+def test_the_private_list_holds_the_crash_ids():
+    assert set(PRIVATE_IDS) <= set(viewer.PRIVATE_INCIDENT_IDS)

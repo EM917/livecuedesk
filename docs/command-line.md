@@ -1,6 +1,6 @@
 # Command line
 
-*Moved from the README (Quick Start and Command-Line Flags). The text is unchanged except for relative links.*
+*Moved from the README (Quick Start and Command-Line Flags) and kept up to date here since.*
 
 ## Installing and updating a clone
 
@@ -12,7 +12,7 @@
 
 | Flag | Description | Default |
 |------|------|------|
-| `--target` | Caption language: the language captions are translated into. Any code the engine accepts (`zh-CN`/`zh-TW`/`en`/`es`/`ja`/…). The Captions in menu in the top bar lists `zh-CN`, `zh-TW`, `en` and `es`; another code given here shows there as an extra item, and choosing one of the four replaces it | last choice in the UI; otherwise `zh-CN` (`en` on a new install with an English interface) |
+| `--target` | Caption language: the language captions are translated into. Any code the engine accepts (`zh-CN`/`zh-TW`/`en`/`es`/`ja`/…). The Captions in menu (in the Captions card on the home page) lists `zh-CN`, `zh-TW`, `en` and `es`; another code given here shows there as an extra item, and choosing one of the four replaces it | last choice in the UI; otherwise `zh-CN` (`en` on a new install with an English interface) |
 | `--source` | Streamer's language(s): a single code (`es`/`en`/`ja`/…), or a comma list to auto-detect within just those (e.g. `es,en`, max 4, first = primary; a detected language outside the list triggers one forced re-run) | last choice in the UI; otherwise `es,en` |
 | `--backend` | Recognition backend: `mlx` (Apple GPU) / `ct2` (faster-whisper) / `auto` | `auto` |
 | `--model` | Whisper model: `tiny`/`base`/`small`/`medium`/`large-v3`/`large-v3-turbo` | auto by hardware |
@@ -21,7 +21,7 @@
 | `--beam` | Beam search width (larger = more accurate but slower; `1` = greedy; ct2 backend only) | `5` |
 | `--context` | Enable rolling context. **Off by default**: measured to trigger repetition loops that badly hurt recall | off |
 | `--asr-temperature` | Decoding temperature. **Defaults to 0 (single pass)**: Whisper otherwise re-decodes a segment at up to six temperatures when quality checks fail, which measured 25s on music-heavy audio | `0` |
-| `--translator` | Translation engine: `auto`/`hymt2`/`hymt2-7b`/`gemma`/`deepl`/`google`/`claude`/`openai`/`none`; see [Translation Engines](../README.md#translation-engines) | last choice in the UI; otherwise `auto` |
+| `--translator` | Translation engine: `auto`/`hymt2`/`hymt2-7b`/`gemma`/`deepl`/`google`/`claude`/`openai`/`none`; see [Translation Engines](translation-engines.md) | last choice in the UI; otherwise `auto` |
 | `--denoise` | RNNoise voice denoising: `auto`/`on`/`off` | `auto` (on) |
 | `--port` | Local UI port | `8765` |
 | `--cookies` | Path to a yt-dlp cookies.txt file (use it when yt-dlp reports that the stream needs a login) | none |
@@ -31,3 +31,5 @@
 | `--doctor` | Print the hardware check and recommended config, then exit | off |
 | `--no-open` | Don't open the app window or browser on startup | off |
 | `--ui-lang` | Interface language for this launch only: `zh`/`en`. Not saved; see [Interface Language](interface-language.md) | the App Language setting |
+
+For tests and the code's short names, see [Development notes](development.md).

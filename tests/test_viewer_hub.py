@@ -476,13 +476,16 @@ def test_inbound_messages_never_reach_on_control():
         text({"type": "open_guard_dir"}),
         # 弹幕重译（2026-10-14）：只有本机页面能点，手机发这个一律进不来
         text({"type": "retranslate_comment", "id": "7234567890123456789"}),
-        # 自检「语音识别」一行的「现在下载」（2026-10-29）：提前下载识别模型只有中控本机能点
+        # 自检「语音识别」一行的「下载」（2026-10-29）：提前下载识别模型只有中控本机能点
         text({"type": "download_asr_model"}),
         # 字幕记录（含观众弹幕和昵称）：导出和打开文件夹只有中控本机能点
         text({"type": "export_transcript"}),
         text({"type": "open_transcripts_dir"}),
         # 提示条上的 ×（2026-10-21）：关掉时钟跳变那条只有中控本机能点，手机上没有 ×，发来也进不来
         text({"type": "dismiss_incident", "id": "session:clock_gap", "ts": 1790000000.0}),
+        # 每场回顾里的「商品清单」：整理会把字幕原文发给 Anthropic、要花钱，只有中控本机能点；看清单也只在本机
+        text({"type": "goods_make", "id": "session-20261120-200000"}),
+        text({"type": "goods_get", "id": "session-20261120-200000"}),
         # 顶栏「闪购」浮层里的「打开闪购助手」：只有中控本机能点
         text({"type": "open_flash_helper"}),
         # 打开这个浮层时再找一次闪购助手装在哪（只看本机文件系统）：手机上没有这个浮层
@@ -1537,7 +1540,7 @@ def test_a_click_swallowed_by_a_phones_own_cooldown_does_not_spend_a_shared_toke
 
 # ---- 安静时的 viewer_ping（专家审查 F8）----
 # 协议层的 heartbeat ping 帧浏览器里的脚本看不见：网络静默断掉时手机页拿不到 onclose，以前一直挂着
-# 「N 秒没有新消息」不重连。现在手机 50 秒什么都收不到就自己断开重连（web/viewer.js VIEWER_SILENT_SEC），
+# 「N 秒无更新」不重连。现在手机 50 秒什么都收不到就自己断开重连（web/viewer.js VIEWER_SILENT_SEC），
 # hub 在写队列安静满 VIEWER_PING_SEC 秒时发一条 viewer_ping，连得好好的手机就不会被误断。
 
 def test_a_quiet_writer_sends_a_viewer_ping_after_the_whole_replay(monkeypatch):
@@ -1659,12 +1662,10 @@ def test_a_spaced_path_after_a_path_stops_where_the_words_stop():
     assert viewer_mod.scrub_text("写不进 /tmp/x 磁盘 识别/翻译 停了", 1000) == "写不进 … 磁盘 识别/翻译 停了"
 
 
-def test_a_phone_never_sees_a_spaced_path_in_a_notice(loop, monkeypatch):
-    """走真的白名单：回放里的和实时的持续提示，中文和派生的英文都不带路径的任何一截。"""
+def _notices_on_the_phone(text, monkeypatch):
+    """同一段提示走真的白名单发两遍（一条在回放里、一条实时），返回手机收到的两条。"""
     from app import i18n
-    from app.browser_login import fda_steps
 
-    text = fda_steps([SPACED_PATH])
     monkeypatch.setattr(i18n, "I18N_ENABLED", True)
     server = StubServer(incidents={"fda": {"id": "fda", "level": "warn", "text": text, "ts": 1.0}})
     hub = make_hub(server)
@@ -1677,4 +1678,27 @@ def test_a_phone_never_sees_a_spaced_path_in_a_notice(loop, monkeypatch):
         for field in ("text", "text_en"):
             for piece in ("Jane", "Doe", "miniconda3"):
                 assert piece not in m[field], (field, m[field])
-        assert "「…」" in m["text"] and "“…”" in m["text_en"]
+    return notices
+
+
+def test_a_phone_never_sees_a_spaced_path_in_a_notice(loop, monkeypatch):
+    """路径在第一行（手机只收这一行）：换成「…」，中文和派生的英文都不带路径的任何一截，前后的字还在。"""
+    from app.i18n import L
+
+    text = L("无法读取「{}」，请检查权限", "Can’t read “{}”. Check permissions").format(SPACED_PATH)
+    for m in _notices_on_the_phone(text, monkeypatch):
+        assert m["text"] == "无法读取「…」，请检查权限"
+        assert m["text_en"] == "Can’t read “…”. Check permissions"
+
+
+def test_a_phone_gets_only_the_first_line_of_a_notice(loop, monkeypatch):
+    """多行的提示（真的授权步骤，路径单独占一行）：第二行以后是详情，不发给手机，中英都一样。"""
+    from app.browser_login import fda_steps
+
+    text = fda_steps([SPACED_PATH])
+    zh, en = str(text).split("\n"), text.en.split("\n")
+    assert any(SPACED_PATH in line for line in zh[1:])           # 路径确实在后面几行
+    assert any(SPACED_PATH in line for line in en[1:])
+    for m in _notices_on_the_phone(text, monkeypatch):
+        assert m["text"] == zh[0].strip()
+        assert m["text_en"] == en[0].strip()

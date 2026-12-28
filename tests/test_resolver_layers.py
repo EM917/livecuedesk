@@ -223,7 +223,7 @@ def _fake_yt_dlp_module(monkeypatch):
     monkeypatch.setitem(sys.modules, "yt_dlp", types.ModuleType("yt_dlp"))
 
 
-def test_resolve_stream_url_survives_api_layer_crashing(monkeypatch):
+def test_resolve_stream_url_survives_api_layer_crashing(monkeypatch, capsys):
     """接口层抛出非 ResolveError 异常（比如返回结构变了、代码本身有 bug）：
     不能把整条解析链路带崩，得继续往后面几层试。"""
     _fake_yt_dlp_module(monkeypatch)
@@ -244,11 +244,11 @@ def test_resolve_stream_url_survives_api_layer_crashing(monkeypatch):
     with pytest.raises(resolver.ResolveError) as exc:
         run(resolver.resolve_stream_url("https://www.tiktok.com/@x/live",
                                         cookies_browser="none"))
-    assert "内部出错已跳过" in str(exc.value)
-    assert "官方接口" in str(exc.value)
+    assert "[警告] 解析路径 官方接口 内部出错，已跳过: 接口层假装崩溃" in capsys.readouterr().out
+    assert "内部出错" not in str(exc.value)
 
 
-def test_resolve_stream_url_survives_page_fallback_crashing(monkeypatch):
+def test_resolve_stream_url_survives_page_fallback_crashing(monkeypatch, capsys):
     """直播页兜底层抛出非 ResolveError 异常：同样只记一笔、继续走完，
     不能变成一句干巴巴的「内部错误」。"""
     _fake_yt_dlp_module(monkeypatch)
@@ -269,8 +269,8 @@ def test_resolve_stream_url_survives_page_fallback_crashing(monkeypatch):
     with pytest.raises(resolver.ResolveError) as exc:
         run(resolver.resolve_stream_url("https://www.tiktok.com/@x/live",
                                         cookies_browser="none"))
-    assert "内部出错已跳过" in str(exc.value)
-    assert "直播页兜底" in str(exc.value)
+    assert "[警告] 解析路径 直播页兜底 内部出错，已跳过: 直播页兜底假装崩溃" in capsys.readouterr().out
+    assert "内部出错" not in str(exc.value)
 
 
 # ---- 第 2 层：系统 WebKit 引擎（子进程）----

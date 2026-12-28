@@ -19,6 +19,8 @@ import importlib.util
 import math
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -32,6 +34,7 @@ from .bootstrap import (MLX_GIVEUP, OPTIONAL_DISTS, clear_mlx_giveup, filter_req
                         recorded_requirements_digest, requirements_digest,
                         skipped_for_this_machine, write_mlx_giveup, write_requirements_stamp)
 from .i18n import L
+from .macbundle import pip_python
 from .settings import load_settings, save_setting
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,7 +46,7 @@ QUIET_NOTICE_SEC = 6 * 3600
 # 地址，握手 HTTP 400；7.0.1（2026-09-10，上游 PR #377）做了编码，连上并收到评论。
 TIKTOKLIVE_MIN = (7, 0, 1)
 TIKTOKLIVE_SPEC = "TikTokLive>=7.0.1,<8"
-# 评论连接被拒时找补丁版本的冷却：pip 要去问 PyPI，拒绝又往往连着来
+# 弹幕连接被拒时找补丁版本的冷却：pip 要去问 PyPI，拒绝又往往连着来
 TIKTOKLIVE_FRESHEN_COOLDOWN_SEC = 6 * 3600
 # 更新检查失败（断网、PyPI 不通、pip 出错）后多久可以再试：失败不进六小时冷却，
 # 否则网络一分钟后就恢复了，修复版本却要再等六小时才拿得到
@@ -177,15 +180,51 @@ MLX_RETRY_TIMEOUT_SEC = 1800
 PIP_ABORT_POLL_SEC = 2.0
 PIP_ABORTED = "aborted"
 PIP_SKIPPED = "skipped"
-# 点「一键更新」时 pip 锁被占着，先等这么久：后台的 mlx-whisper 安装每 PIP_ABORT_POLL_SEC
+# 点「更新」时 pip 锁被占着，先等这么久：后台的 mlx-whisper 安装每 PIP_ABORT_POLL_SEC
 # 秒看一次有没有在更新，看到就自己撤。等不到的（yt-dlp 保鲜这类不会撤的）这次就不更新
 UPDATE_LOCK_WAIT_SEC = 2 * PIP_ABORT_POLL_SEC + 1
-MLX_READY_TEXT = L("GPU 加速组件已装好，停播后重开程序生效（这次运行不会切换识别方式；"
-                   "还没下载过 GPU 识别模型的话，重开后第一次开始监听要先下载约 3 GB）",
-                   "The GPU acceleration component is installed. It takes effect when you reopen "
-                   "the app after the stream. This run keeps its current speech recognition. If "
-                   "the GPU speech model hasn’t been downloaded yet, the first session after you "
-                   "reopen the app downloads about 3 GB first.")
+MLX_READY_TEXT = L("GPU 加速已安装，下播后重新打开程序生效\n"
+                   "重新打开后首次开始时，可能需要下载约 3 GB 的模型。",
+                   "GPU acceleration installed. Reopen the app after the stream.\n"
+                   "The first time you start after that, about 3 GB may need to download.")
+# 同一条在终端和运行日志（app/runlog.py）里的那一句：界面改短以前的原句，一个字不动。下面各处的 log 同理
+MLX_READY_LOG = "GPU 加速装好了，下播后重开程序生效。第一次开始时可能要先下载约 3 GB。"   # i18n: terminal
+RESTART_FAILED_LOG = "新版本已装好，但自动重启失败。退出程序再打开就是新版本"   # i18n: terminal
+
+# 更新没成、更新完成的说明：第一行是主行，换行以后都是详情（web/app.js drawStatusBanner；页脚只画主行，整段在悬停里）
+_NL = L("\n", "\n")
+UPDATE_FAILED = L("更新失败", "Update failed")
+NO_AUTO_UPDATE = L("无法自动更新", "Can’t update automatically")
+FLASH_RUNNING = L("未更新，闪购助手运行中", "Not updated. Flash Sale Helper is running.")
+# 新版本已经装好、只是没能自己重新打开：不说成更新失败，每条出口主行都是这一句
+UPDATED_REOPEN = L("已更新，重新打开程序后生效", "Updated. Reopen the app to finish.")
+REOPEN_AFTER_STREAM = L("建议下播后重新打开程序。", "Reopen the app after the stream.")
+
+
+def _quit_flash_steps(first):
+    """闪购开着、这次更新要换它的文件：先说是哪种情形，再写怎么退。"""
+    return _NL.join([
+        first,
+        L("1. 在专用 Chrome 中按 ⌘Q 退出（窗口已关闭时，先点程序坞中的图标）",
+          "1. Press ⌘Q in the dedicated Chrome (if its windows are closed, click its Dock icon first)"),
+        L("2. 等待约 15 秒。", "2. Wait about 15 seconds."),
+        L("3. 再次更新。", "3. Update again.")])
+
+
+def _live_note(main, reason, again):
+    """直播中的一次性提示（页脚）：主行一句，原因在悬停里。主行没写监听没断的，最后补这句；主行写过的不再写。
+    again：停止后再点更新有用（ZIP 安装、没有 git 时没用，不写这半句；主行又写过监听没断的，只留原因）。"""
+    if "监听未中断" not in str(main):   # i18n: data（主行说过的，后面不说第二遍）
+        tail = (L("监听未中断，停止后可再次更新。", "Monitoring continues. You can update again after you stop.")
+                if again else L("监听未中断。", "Monitoring continues."))
+    else:
+        tail = L("停止后可再次更新。", "You can update again after you stop.") if again else None
+    ended = str(reason).endswith("。")   # i18n: data（只看句末有没有句号）
+    if tail is None:
+        return _NL.join([main, reason if ended else L("{}。", "{}.").format(reason)])
+    if ended:
+        return _NL.join([main, reason, tail])
+    return _NL.join([main, reason + L("。", ". ") + tail])
 
 
 def _mlx_on_disk():
@@ -305,7 +344,8 @@ def update_check_ok_iso(settings=None):
 
 
 def update_check_note(settings=None):
-    """这一串连续失败跨了 UPDATE_CHECK_STALE_DAYS 天以上时，页脚上的那句话；否则 None。
+    """这一串连续失败跨了 UPDATE_CHECK_STALE_DAYS 天以上时，返回（页脚版本号后面的那句，悬停里最近一次的
+    原因）；否则 None。
 
     天数只算真实记录到的：从这一串里第一次失败（since）到最近一次失败（at）。不从上次
     成功算起，也不算到此刻——程序可能半个月没打开、一次都没检查，那段时间不能说成
@@ -325,19 +365,23 @@ def update_check_note(settings=None):
     days = int((at - since) // 86400)
     if days < UPDATE_CHECK_STALE_DAYS:
         return None
-    return L("已连续 {} 天没能连上更新服务器（最近一次：{}）",
-             "Couldn’t reach the update server for {} days in a row (last result: {})").format(
-        days, _ui_check_error(err.get("status_or_exc")) or L("未知", "unknown"))
+    return (L("无法检查更新（{} 天）", "Couldn’t check for updates ({} days)").format(days),
+            L("最近一次：{}", "Last result: {}").format(
+                _ui_check_error(err.get("status_or_exc")) or L("未知", "unknown")))
 
 
-# 检查更新失败时记进 settings 的原因：HTTP 状态码、异常类名（数据，原样上界面），或者程序自己
-# 写的「超时」。settings 里存的一个字不改；页脚那句话拼它的时候，中文照旧，英文换成下面的说法
+# 检查更新失败时记进 settings 的原因：「HTTP 状态码」、异常类名（数据，原样上界面），或者程序自己
+# 写的「超时」。settings 里存的一个字不改，只在显示时换说法
 _CHECK_ERROR_LABEL = {"超时": L("超时", "timed out")}   # i18n: data（键是 settings 里存的值）
 
 
 def _ui_check_error(value):
-    """settings 里的检查失败原因 → 界面上的说法。中文与存的值逐字相同，英文换出来。"""
-    return _CHECK_ERROR_LABEL.get(value, value) if isinstance(value, str) else value
+    """settings 里的检查失败原因 → 界面上的说法：「HTTP 503」写成「代码 503」，「超时」有英文，别的原样。"""
+    if not isinstance(value, str):
+        return value
+    if value.startswith("HTTP "):
+        return L("代码 {}", "code {}").format(value[len("HTTP "):])
+    return _CHECK_ERROR_LABEL.get(value, value)
 
 
 def _git_tail(err):
@@ -363,7 +407,7 @@ def _log_label(path):
 # PowerShell 的写法在那里跑不了。
 
 def _on_windows():
-    """按 os.name 判断，和 selfcheck._pip_command 一致。测试换替身用。"""
+    """按 os.name 判断，和 selfcheck._pip_line 一致。测试换替身用。"""
     return os.name == "nt"
 
 
@@ -386,7 +430,7 @@ def _git_steps(tag):
 def powershell_command(path, discard=False, pip=False, python=None, tag=None):
     """Windows 上的手动更新命令。每一步写成 `if ($?) { … }`：上一步成功才跑，和 && 一样遇错即停，
     Windows PowerShell 5.1 和 PowerShell 7 都认。cd 是 PowerShell 里 Set-Location 的内置别名；
-    以带引号的路径开头的一句会被当成字符串表达式，跑程序前面要加 &（同 selfcheck._pip_command）。"""
+    以带引号的路径开头的一句会被当成字符串表达式，跑程序前面要加 &（同 selfcheck._pip_line）。"""
     steps = ["git checkout -- ."] if discard else []
     steps += _git_steps(tag)
     if pip:
@@ -396,14 +440,14 @@ def powershell_command(path, discard=False, pip=False, python=None, tag=None):
         "if ($?) {{ {} }}".format(step) for step in steps)
 
 
-def _in_shell(posix, windows):
-    """配着手动命令的那句话：macOS 上说粘进「终端」，Windows 上说粘进 PowerShell。"""
-    return windows if _on_windows() else posix
-
-
-REPO = "EM917/tiktok-live-translator"
-API_LATEST = "https://api.github.com/repos/{}/releases/latest".format(REPO)
-RELEASES_URL = "https://github.com/{}/releases/latest".format(REPO)
+REPO = "EM917/livecuedesk"
+# 查新版按顺序试这些仓库：前一个回 404 才试下一个。改仓库名时把新名字放在最前面、旧名字留着
+# （改名前新地址是 404，改名后新地址直接通），REPO 始终是 REPOS[0]。别的错误不往下试。
+REPOS = (REPO, "EM917/tiktok-live-translator")
+_API_LATEST_FMT = "https://api.github.com/repos/{}/releases/latest"
+_RELEASES_FMT = "https://github.com/{}/releases/latest"
+API_LATEST = _API_LATEST_FMT.format(REPO)
+RELEASES_URL = _RELEASES_FMT.format(REPO)
 # release 的 tag_name 要拼进 git 的引用名和给中控粘贴的命令：只认这些字符（S3）
 _TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 # 一键更新和手动命令取新版本用的同一条 git fetch（S3）。--force：上游挪过任何一个标签（重新发版、把同名
@@ -437,6 +481,139 @@ def _parse(version):
     while len(parts) < 3:
         parts.append(0)
     return tuple(parts)
+
+
+# ---- 闪购的文件（flash/）：这次更新要换它时的保护（改名准备第 2 步 07） -------------------------------
+# 闪购助手在跑的时候不换它的文件；合并之前先用 node --check 看一遍变了的脚本。要读的常量和函数都在
+# app/flash_sale.py 里（STATUS_URL、find_node），这里只在调用的那一刻去取（tests/conftest.py 会把它们换掉）
+FLASH_DIR = "flash"
+FLASH_SCRIPT_SUFFIXES = (".mjs", ".js")
+FLASH_STATUS_TIMEOUT_SEC = 2
+FLASH_PS_TIMEOUT_SEC = 5
+NODE_CHECK_TIMEOUT_SEC = 20
+# 闪购页面脚本里的两处版本号（由仓库根目录的 VERSION 盖进去，见 tools/stamp_flash_version.py）。
+# 这两条正则要和盖号工具里的一字不差（tests/test_updater_flash_guard.py 有一条钉住）；不从 tools/ 里 import
+FLASH_USERSCRIPT = FLASH_DIR + "/tiktok-flash-sale-autoroll.user.js"
+FLASH_HEADER_RE = re.compile(r"^(// @version\s+)(\S+)\s*$", re.M)
+FLASH_CONST_RE = re.compile(r"^(\s*const VERSION = ')([^']+)(';)", re.M)
+FLASH_PLAIN_VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+
+
+def _blank_flash_versions(text):
+    """把页面脚本里那两处版本号都抹成同一个占位。两处里任何一处不是正好一个、或号不是「数字.数字.数字」 → None（调用方当作「换了」）。"""
+    spans = []
+    for regex in (FLASH_HEADER_RE, FLASH_CONST_RE):
+        found = list(regex.finditer(text))
+        if len(found) != 1:
+            return None
+        if not FLASH_PLAIN_VERSION_RE.fullmatch(found[0].group(2)):
+            return None                           # 号不是「数字.数字.数字」（带反斜杠、引号之类的怪样子）：当作换了
+        spans.append(found[0].span(2))            # 只换号本身那一段，别的字节（行尾空白、空行……）原样留着
+    (s1, e1), (s2, e2) = sorted(spans)
+    if s2 < e1:
+        return None
+    return text[:s1] + "0.0.0" + text[e1:s2] + "0.0.0" + text[e2:]
+
+
+def _on_macos():
+    """测试换替身用。"""
+    return sys.platform == "darwin"
+
+
+async def _flash_status_answers():
+    """问一次闪购助手的状态口（flash_sale.STATUS_URL）：收到任何 HTTP 回答（不管状态码）= True；连不上（连接被拒、
+    连接阶段超时）= False；别的错误（读超时、半路断开、回的不是 HTTP……）= True：宁可多挡。"""
+    import aiohttp
+    from . import flash_sale
+
+    connect_timeout = getattr(aiohttp, "ConnectionTimeoutError", None)
+    timeouts = aiohttp.ClientTimeout(total=FLASH_STATUS_TIMEOUT_SEC * 2, connect=FLASH_STATUS_TIMEOUT_SEC,
+                                     sock_read=FLASH_STATUS_TIMEOUT_SEC)
+    try:
+        async with aiohttp.ClientSession(timeout=timeouts) as session:
+            async with session.get(flash_sale.STATUS_URL, allow_redirects=False):
+                return True
+    except asyncio.CancelledError:
+        raise
+    except aiohttp.ClientConnectorError:
+        return False
+    except Exception as exc:
+        if connect_timeout is not None and isinstance(exc, connect_timeout):
+            return False
+        return True
+
+
+async def _flash_process_running():
+    """只在 macOS 上：看进程表里有没有这份程序文件夹里的 flash/launcher.mjs 在跑。ps 起不来、出错、超时 = 在跑（宁可多挡）。"""
+    if not _on_macos():
+        return False
+    needle = str(ROOT / FLASH_DIR / "launcher.mjs")
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "/bin/ps", "-ww", "-ax", "-o", "command=",
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL)
+    except Exception:
+        return True
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=FLASH_PS_TIMEOUT_SEC)
+    except asyncio.CancelledError:
+        await _reap(proc)
+        raise
+    except Exception:
+        await _reap(proc)
+        return True
+    if proc.returncode != 0:
+        return True
+    return any(needle in line for line in out.decode(errors="replace").splitlines())
+
+
+async def _flash_running():
+    """闪购在不在跑：状态口有回答，或（macOS）进程表里有这份文件夹的 launcher.mjs。两项有一项就算在跑。测试换成假的。"""
+    if await _flash_status_answers():
+        return True
+    return await _flash_process_running()
+
+
+def _run_node_check(node, path):
+    """node --check <path>：语法过了返回 True；没过、超时（NODE_CHECK_TIMEOUT_SEC）、起不来都返回 False。
+    会阻塞：调用方放进后台线程。测试换成假的、只记下被查的路径。"""
+    try:
+        done = subprocess.run([str(node), "--check", str(path)], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=NODE_CHECK_TIMEOUT_SEC)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
+def _check_scripts_with_node(node, scripts):
+    """scripts：[(仓库里的路径, 文件内容)]。每个文件写进临时目录、**保留原来的文件名**（.mjs 就还是 .mjs：node 按后缀
+    决定怎么读，存成别的后缀会把 ESM 当成别的脚本读，一定报错）；同名的两个文件各放一个子目录。
+    交回第一个没过的路径，全过交回 None。会阻塞：放进后台线程。"""
+    try:
+        tmp = tempfile.mkdtemp(prefix="tlt-flash-check-")
+    except OSError:
+        return scripts[0][0] if scripts else None      # 临时目录建不了：当成没通过检查（宁可多挡）
+    try:
+        used = set()
+        for index, (path, content) in enumerate(scripts):
+            name = path.rsplit("/", 1)[-1]
+            try:
+                folder = Path(tmp)
+                if name in used:
+                    folder = folder / str(index)
+                    folder.mkdir()
+                used.add(name)
+                target = folder / name
+                target.write_text(content, encoding="utf-8", newline="")
+            except OSError:
+                return path                            # 文件写不进：当成这个没通过检查
+            if not _run_node_check(node, target):
+                return path
+        return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 class Updater:
@@ -564,8 +741,10 @@ class Updater:
                     print("[信息] 正在监听或一键更新，yt-dlp 自动更新这次跳过（{}）".format(reason))
                     return "busy"
                 before = {name: component_version(name) for name in ("yt-dlp", "curl_cffi")}
+                # 不用 sys.executable：在 .app 壳里时那是 Contents/MacOS/python，脚本会写进 .app、
+                # 旧版不卸（macbundle.pip_python）
                 proc = await asyncio.create_subprocess_exec(
-                    sys.executable, "-m", "pip", "install",
+                    pip_python(ROOT), "-m", "pip", "install",
                     "--disable-pip-version-check", "{}=={}".format(YTDLP_SPEC, pick),
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                     # 我们按 UTF-8 解它的输出，就得让它按 UTF-8 写（与 bootstrap.run_logged
@@ -598,10 +777,9 @@ class Updater:
             current = (self.server.config.get("status") or {}).get("state")
             if reason == "resolve-failures" and current in (None, "idle", "error"):
                 await self.server.status(
-                    "idle", L("已自动更新直播解析组件（yt-dlp {}）——"
-                              "请重新点「开始翻译」试试。",
-                              "Updated the stream lookup component (yt-dlp {}). Click Start "
-                              "to try again.").format(after))
+                    "idle", L("直播解析组件已更新，可重试\nyt-dlp {}",
+                              "Stream lookup component updated. Try again.\nyt-dlp {}").format(after),
+                    tone="ok")
             return "installed"
         except Exception as exc:
             print("[警告] yt-dlp 自动更新异常: {}".format(exc))
@@ -670,7 +848,7 @@ class Updater:
             outcome = "异常"                        # i18n: terminal（写进 pip 日志文件）
             try:
                 proc = await asyncio.create_subprocess_exec(
-                    sys.executable, "-m", "pip", "install",
+                    pip_python(ROOT), "-m", "pip", "install",    # 同 freshen_ytdlp：不用壳里的 python
                     "--disable-pip-version-check", *args,
                     stdout=log if log is not None else asyncio.subprocess.DEVNULL,
                     stderr=(asyncio.subprocess.STDOUT if log is not None
@@ -729,10 +907,10 @@ class Updater:
         except Exception:
             return True
 
-    async def _persistent_note(self, key, level, text):
+    async def _persistent_note(self, key, level, text, log=None):
         hook = getattr(self, "_incident", None)
         if hook is not None:
-            await hook(key, level, text)
+            await hook(key, level, text, log=log)
         else:
             await self._notice(text)
 
@@ -783,7 +961,7 @@ class Updater:
             return "aborted"
         if code == 0 and _mlx_on_disk():
             clear_mlx_giveup(marker)
-            await self._persistent_note("mlx-ready", "info", MLX_READY_TEXT)
+            await self._persistent_note("mlx-ready", "info", MLX_READY_TEXT, log=MLX_READY_LOG)
             return "installed"
         write_mlx_giveup(marker, code if isinstance(code, int) else None,   # i18n: data（只写不读）
                          "后台安装没成功" + ("（超时）" if code is None else ""))
@@ -871,7 +1049,7 @@ class Updater:
         return False
 
     async def freshen_tiktoklive(self, reason="comment-rejected", announce=None):
-        """评论连接被服务端拒绝时，看 TikTokLive 有没有补丁版本，有就升。
+        """弹幕连接被服务端拒绝时，看 TikTokLive 有没有补丁版本，有就升。
 
         和「解析连续失败就升 yt-dlp」是同一个思路：对接的接口一变，修复通常先出现
         在上游的补丁版本里（2026-09-10 的 7.0.1 就是），而老安装从来不会自己去拿。
@@ -913,7 +1091,7 @@ class Updater:
             return {"outcome": "cooldown", "before": before}
         if now - self._tiktoklive_freshen_failed_at < TIKTOKLIVE_FRESHEN_RETRY_SEC:
             return {"outcome": "recently-failed", "before": before}
-        # 在监听或一键更新进行中不升（专家审查 I5；用户 D6）。评论被拒多半就发生在直播中：这次只说明、不查，
+        # 在监听或一键更新进行中不升（专家审查 I5；用户 D6）。弹幕连接被拒多半就发生在直播中：这次只说明、不查，
         # 不记冷却
         if self._busy_for_background_pip():
             print("[信息] 正在监听或一键更新，弹幕组件 TikTokLive 的更新检查这次跳过（{}）".format(reason))
@@ -971,24 +1149,28 @@ class Updater:
             async with aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=8)
             ) as session:
-                async with session.get(
-                    API_LATEST, headers={"Accept": "application/vnd.github+json"}
-                ) as resp:
-                    if resp.status != 200:
-                        await self._record_check("HTTP {}".format(resp.status))
-                        if manual:
-                            await self._notice(
-                                L("检查更新失败（GitHub 返回 {}）",
-                                  "Couldn’t check for updates (GitHub returned HTTP {}).")
-                                .format(resp.status))
-                        return
-                    data = await resp.json()
+                # 按 REPOS 的顺序问：回 404 且后面还有才试下一个；别的状态码、网络异常都不往下试
+                for index, repo in enumerate(REPOS):
+                    async with session.get(
+                        _API_LATEST_FMT.format(repo), headers={"Accept": "application/vnd.github+json"}
+                    ) as resp:
+                        if resp.status == 404 and index + 1 < len(REPOS):
+                            continue
+                        if resp.status != 200:
+                            await self._record_check("HTTP {}".format(resp.status))
+                            if manual:
+                                await self._notice(
+                                    L("无法检查更新（代码 {}）", "Couldn’t check for updates (code {})")
+                                    .format(resp.status))
+                            return
+                        data = await resp.json()
+                        releases_url = _RELEASES_FMT.format(repo)
+                        break
         except Exception as exc:
             await self._record_check(   # i18n: data（记进 settings；页脚上经 _ui_check_error 换说法）
                 "超时" if isinstance(exc, asyncio.TimeoutError) else type(exc).__name__)
             if manual:
-                await self._notice(L("检查更新失败（网络不可达）",
-                                     "Couldn’t check for updates (couldn’t reach GitHub)."))
+                await self._notice(L("无法连接 GitHub", "Couldn’t reach GitHub"))
             return
         await self._record_check(None)
         tag = str(data.get("tag_name") or "")
@@ -1004,14 +1186,14 @@ class Updater:
         self.latest = {
             "version": tag,
             "notes": (data.get("body") or "")[:500],
-            "url": data.get("html_url") or RELEASES_URL,
+            "url": data.get("html_url") or releases_url,
             "can_auto": (ROOT / ".git").exists(),
         }
         # 提示降噪。这个项目的更新提示是**真实的打扰**——它会在直播中控的
         # 界面上弹出来。连续发几个 patch 的日子（真实发生过：一天 12 个 release，
         # 全部来自实盘暴露的问题），不降噪就是把用户轰一遍。
         #
-        # 规则：短时间内已经提示过就只静默刷新版本信息，让「一键更新」按钮
+        # 规则：短时间内已经提示过就只静默刷新版本信息，让「更新」按钮
         # 保持可用，但不再弹醒目提示。手动点「检查更新」永远给回应——
         # 那是用户主动问的。
         quiet = False
@@ -1049,14 +1231,14 @@ class Updater:
             print("[警告] 记录更新检查结果失败: {}".format(exc))
 
     async def _publish_check_health(self):
-        """页脚版本号旁边那句「已 N 天没能连上更新服务器」。存进 config（刷新页面还在），
+        """页脚版本号旁边那句「无法检查更新（N 天）」，原因（detail）进悬停。存进 config（刷新页面还在），
         没变化就不广播。"""
         server = self.server
         config = getattr(server, "config", None)
         if server is None or not isinstance(config, dict):
             return
         note = update_check_note()
-        value = {"note": note} if note else None
+        value = {"note": note[0], "detail": note[1]} if note else None
         if config.get("update_check") == value:
             return
         await server.broadcast({"type": "config", "update_check": value})
@@ -1091,12 +1273,13 @@ class Updater:
           live()                       此刻有没有在监听；
           await pause(from_v, to_v)    新版本取下来、确认能快进之后才调：停监听，返回
                                        恢复监听要用的信息（没在监听返回 None）；
-          await resume(token, text)    停了监听之后更新没成：在当前版本上恢复监听并说明；
+          await resume(token, reason, log=…)  停了监听之后更新没成：在当前版本上恢复监听并说明（log 是只给
+                                       终端的原句）；新版本已装好、只是没能重新打开时多带 main=主行那一句；
           before_restart(token, to_v, commits={"from": 更新前的提交, "to": 更新到的提交})
                                        重启前留下「重启后接着监听」的记号；commits 一并记进记号（I6：
                                        事后看得出这次重启是从哪个提交换到哪个）。返回是否留了。"""
         if self.latest is None or self._applying:
-            return   # 重复点击「一键更新」不能并发跑两次 git/pip
+            return   # 重复点击「更新」不能并发跑两次 git/pip
         self._applying = True
         try:
             await self._apply_inner(live=live, pause=pause, resume=resume,
@@ -1119,14 +1302,14 @@ class Updater:
         path = str(ROOT)
         tag = self._release_tag()
         if _on_windows():
-            return powershell_command(path, discard=discard, pip=pip, python=sys.executable, tag=tag)
+            return powershell_command(path, discard=discard, pip=pip, python=pip_python(ROOT), tag=tag)
         steps = ["git checkout -- ."] if discard else []
         steps += _git_steps(tag)
         if pip and not discard:
             # -c constraints.txt（I4）：装的是测试过的那一套版本。取到新版本之后工作区就是新版本，
-            # 它的 constraints.txt 已经在那里
+            # 它的 constraints.txt 已经在那里。解释器和程序自己跑 pip 用的同一个（macbundle.pip_python）
             steps.append('"{}" -m pip install -r requirements.txt -c constraints.txt'.format(
-                sys.executable))
+                pip_python(ROOT)))
         return 'cd "{}" && '.format(path) + " && ".join(steps)   # i18n: data（shell 命令）
 
     def _release_tag(self):
@@ -1144,12 +1327,12 @@ class Updater:
             return False
         if not self.latest.get("can_auto"):
             await self._refuse(
-                L("当前是 ZIP 安装，无法自动更新——请到 GitHub 下载新版本：{}",
-                  "This copy was installed from a ZIP file and can’t update itself. Download "
-                  "the new version from GitHub: {}").format(
-                    self.latest["url"]),
-                None, live, L("当前是 ZIP 安装，程序没法自己更新",
-                              "This copy was installed from a ZIP file and can’t update itself"))
+                NO_AUTO_UPDATE,
+                [L("当前为 ZIP 安装。新版本下载地址：{}",
+                   "This copy was installed from a ZIP file. Download the new version: {}").format(
+                    self.latest["url"])],
+                None, live, L("当前为 ZIP 安装", "This copy was installed from a ZIP file"),
+                again=False, log="当前是 ZIP 安装，程序没法自己更新")   # i18n: terminal
             return False
         # --untracked-files=no 是关键：未跟踪的文件 git pull 根本不会动它，
         # 拿它们挡住更新纯属误伤。真实案例：用户目录里多了一个 .run.log 和两个
@@ -1160,19 +1343,13 @@ class Updater:
         code, out, _ = await self._git("status", "--porcelain", "--untracked-files=no")
         if code != 0:
             await self._refuse(
-                _in_shell(L("这台电脑上找不到 git，程序没法自己更新。"
-                            "可以到 GitHub 下载新版压缩包，或者装好 git 后执行：",
-                            "git isn’t available on this computer, so the app can’t update "
-                            "itself. Download the new version’s ZIP file from GitHub, or install "
-                            "git and run:"),
-                          L("这台电脑上找不到 git，程序没法自己更新。"
-                            "可以到 GitHub 下载新版压缩包，或者装好 git 后在 PowerShell 里执行：",
-                            "git isn’t available on this computer, so the app can’t update "
-                            "itself. Download the new version’s ZIP file from GitHub, or install "
-                            "git and run this in PowerShell:")),
-                self._manual_command(), live,
-                L("这台电脑上找不到 git，程序没法自己更新",
-                  "git isn’t available on this computer, so the app can’t update itself"))
+                NO_AUTO_UPDATE,
+                [L("未找到 git。可任选一种方式：", "git wasn’t found. Do one of the following:"),
+                 L("1. 从 GitHub 下载新版本 ZIP。", "1. Download the new version’s ZIP file from GitHub."),
+                 L("2. 安装 git 后，在「终端」中运行以下命令（Windows 为 PowerShell）",
+                   "2. Install git, then run this command in Terminal (PowerShell on Windows)")],
+                self._manual_command(), live, L("未找到 git", "git wasn’t found"),
+                again=False, log="这台电脑上找不到 git，程序没法自己更新")   # i18n: terminal
             return False
         if out.strip():
             # porcelain 是「两位状态 + 空格 + 文件名」，而未暂存修改的第一位
@@ -1180,69 +1357,66 @@ class Updater:
             # 否则第一行会被削掉行首空格，文件名跟着少一个字母（app/ → pp/）。
             files = [ln[3:].rstrip() for ln in out.splitlines()[:4] if len(ln) > 3]
             names = L("、", ", ").join(files) or L("（若干文件）", "(several files)")
+            changed = L("已修改的文件：{}", "Changed files: {}").format(names)
+            # 命令画在详情最后一行（web/app.js drawStatusBanner）：「永久放弃」那句要紧挨着它
             await self._refuse(
-                _in_shell(L("本次没有自动更新：这几个程序文件被改过，直接更新会覆盖掉它们——{}。"
-                            "如果不是你有意改的，复制下面这行到「终端」里执行，"
-                            "就能放弃这些改动并完成更新：",
-                            "The update didn’t start. These app files were changed, and updating "
-                            "would overwrite them: {}. If you didn’t change them on purpose, run "
-                            "the line below in Terminal to discard the changes and finish the "
-                            "update:"),
-                          L("本次没有自动更新：这几个程序文件被改过，直接更新会覆盖掉它们——{}。"
-                            "如果不是你有意改的，复制下面这行到 PowerShell 里执行，"
-                            "就能放弃这些改动并完成更新：",
-                            "The update didn’t start. These app files were changed, and updating "
-                            "would overwrite them: {}. If you didn’t change them on purpose, run "
-                            "the line below in PowerShell to discard the changes and finish the "
-                            "update:")).format(names),
-                self._manual_command(discard=True), live,
-                L("本次没有自动更新：这几个程序文件被改过——{}",
-                  "The update didn’t start. These app files were changed: {}").format(names))
+                L("未更新，程序文件已修改", "Not updated. App files were changed."),
+                [changed,
+                 L("更新会覆盖这些修改。如需放弃修改并更新，在「终端」中运行以下命令（Windows 为 PowerShell）。",
+                   "Updating would overwrite these changes. To discard them and update, run this command in "
+                   "Terminal (PowerShell on Windows)."),
+                 L("此命令会永久放弃上述修改。", "This command permanently discards the changes above.")],
+                self._manual_command(discard=True), live, changed,
+                log="本次没有自动更新：这几个程序文件被改过——{}".format(names))   # i18n: terminal
             return False
         return True
 
-    async def _refuse(self, text, command, live, live_text):
-        """预检没过的出口。没在监听：状态行加一条能照做的命令（只是没更新，程序本身好好的，
-        所以是 idle 不是 error）。在监听：一次性提示，说清监听没有中断。"""
+    async def _refuse(self, main, detail, command, live, live_reason, log, again=True):
+        """预检没过的出口。没在监听：状态行一句主行，详情里写怎么办，加一条能照做的命令（只是没更新，程序本身
+        好好的，所以是 idle 不是 error）。在监听：一次性提示，说清监听没有中断；again=False（ZIP 安装、没有 git）：
+        停止后再点也更新不了，不写「停止后可再次更新」。log：只给终端的原句（中文）。"""
         if not live:
-            await self.server.status("idle", text, command=command)
+            await self.server.status("idle", _NL.join([main] + detail), command=command, tone="attn")
             return
-        print("[警告] 一键更新没有开始：{}".format(live_text))
+        print("[警告] 一键更新没有开始：{}".format(log))
         await self.server.broadcast({"type": "update_aborted"})
-        await self._notice(L("{}。监听没有中断；停播后再点「一键更新」会给出处理办法",
-                             "{}. Monitoring continues. After the stream, click Update Now "
-                             "again to see what to do.").format(live_text))
+        await self._notice(_live_note(main, live_reason, again))
 
-    async def _not_updated(self, text, live, command=True):
+    async def _not_updated(self, reason, live, command=True, download=True, main=None, *, log):
         """还没停监听时的失败出口。直播中只发一次性提示——监听照常，不能把界面状态打回
         待机；没在监听时照旧给状态和一条能照做的命令（更新器不能把自己锁死）。
         command=False：手动命令也不会有变化（远端没有新提交），或者照做反而有害（标签不在主线上）的情形，
-        给下载页。"""
+        给下载页。download=False：连下载页也不给（等一等、照上面的话做就行，去下载反而是错路，比如闪购在跑时），
+        详情里只写 reason。main：主行不是「更新失败」时给，说清是哪一种没更新。log：只给终端的原句（中文）。"""
         if command:
-            print("[警告] 一键更新没完成：{}（手动更新：{}）".format(text, self._manual_command()))
+            print("[警告] 一键更新没完成：{}（手动更新：{}）".format(log, self._manual_command()))
         else:          # 给下载页的情形，终端里也不给那条命令（标签不在主线上时照做有害）
-            print("[警告] 一键更新没完成：{}".format(text))
+            print("[警告] 一键更新没完成：{}".format(log))
         await self.server.broadcast({"type": "update_aborted"})
         if live:
-            await self._notice(L("更新没完成：{}。监听没有中断{}",
-                                 "The update didn’t finish: {}. Monitoring continues.{}").format(
-                text, L("，停播后可以再点「一键更新」",
-                        " After the stream, you can click Update Now again.") if command else ""))
+            # 带 main 的几种，原因里已经写了什么时候再更新
+            await self._notice(_live_note(
+                main or L("更新失败，监听未中断", "Update failed. Monitoring continues."), reason,
+                command and main is None))
             return
-        if not command:
-            await self.server.status("idle", L("本次没有更新（{}）。新版本可以到 GitHub 下载：{}",
-                                               "The app wasn’t updated ({}). You can download "
-                                               "the new version from GitHub: {}").format(
-                text, (self.latest or {}).get("url") or RELEASES_URL))
-            return
-        await self.server.status(
-            "idle", _in_shell(L("更新没能完成（{}）。复制下面这行到「终端」里执行通常就能解决：",
-                                "The update didn’t finish ({}). Running the line below in "
-                                "Terminal usually fixes this:"),
-                              L("更新没能完成（{}）。复制下面这行到 PowerShell 里执行通常就能解决：",
-                                "The update didn’t finish ({}). Running the line below in "
-                                "PowerShell usually fixes this:")).format(text),
-            command=self._manual_command())
+        lines = [main or UPDATE_FAILED, reason]
+        if command:
+            lines.append(self._manual_line(also=main is not None))
+        elif download:
+            lines.append(L("也可从 GitHub 下载新版本：{}",
+                           "You can also download the new version from GitHub: {}").format(
+                (self.latest or {}).get("url") or RELEASES_URL))
+        await self.server.status("idle", _NL.join(lines), tone="attn",
+                                 command=self._manual_command() if command else None)
+
+    @staticmethod
+    def _manual_line(also=False):
+        """手动命令前面的那一行（命令紧跟在它下面）。"""
+        if also:
+            return L("也可在「终端」中运行以下命令手动更新（Windows 为 PowerShell）：",
+                     "To update manually, run this command in Terminal (PowerShell on Windows):")
+        return L("可在「终端」中运行以下命令手动更新（Windows 为 PowerShell）：",
+                 "To update manually, run this command in Terminal (PowerShell on Windows):")
 
     async def _already_current(self, tag):
         """当前代码已经包含提示里那个 release（S3）：按「已是最新」处理——不暂停监听、不重启，这次的
@@ -1256,24 +1430,26 @@ class Updater:
         await self.server.broadcast({"type": "update_aborted"})
         await self._notice(L("已是最新版本 v{}", "v{} is the latest version.").format(tag.lstrip("vV")))
 
-    async def _update_failed(self, text, token, resume, command, live=False):
+    async def _update_failed(self, reason, token, resume, command, live=False, main=None, again=True,
+                             *, log):
         """装依赖或合并失败的出口。工作区还是旧代码：停了的监听交给管线在当前版本上恢复
         （中控期间自己点过开始/停止的，管线照他的意思来）；没停过监听、此刻却在监听的
-        只发一次性提示；都不是的给状态和手动命令。"""
-        print("[警告] " + text)
+        只发一次性提示；都不是的给状态和手动命令。main、log 同 _not_updated；
+        again=False：原因里已经写了什么时候再更新。"""
+        print("[警告] " + log)
         await self.server.broadcast({"type": "update_aborted"})
         if token is not None and resume is not None:
-            await resume(token, text)
+            await resume(token, reason, log=log)
             return
         if live:
-            await self._notice(text + L("。监听没有中断", ". Monitoring continues."))
+            await self._notice(_live_note(
+                main or L("更新失败，监听未中断", "Update failed. Monitoring continues."), reason,
+                again and command is not None))
             return
-        await self.server.status(
-            "idle", text + _in_shell(L("。复制下面这行到「终端」里执行可以手动更新：",
-                                       ". To update manually, run the line below in Terminal:"),
-                                     L("。复制下面这行到 PowerShell 里执行可以手动更新：",
-                                       ". To update manually, run the line below in PowerShell:")),
-            command=command)
+        lines = [main or UPDATE_FAILED, reason]
+        if command is not None:   # 没有手动命令可给（闪购在跑：手动合并同样会换掉它的文件）：只说原因
+            lines.append(self._manual_line())
+        await self.server.status("idle", _NL.join(lines), command=command, tone="attn")
 
     def _requirements_to_install(self, requirements, constraints=None):
         """一键更新要不要按新版本的清单跑 pip：要的话返回交给 pip -r 的清单内容，不用返回 None。
@@ -1384,6 +1560,76 @@ class Updater:
         lock.release()
         return True
 
+    async def _flash_files_changed(self, target):
+        """这次更新会不会换闪购的文件（flash/）：交回变了的路径；空 = 不换。git 出错当成会换（宁可多挡）：把新版本
+        flash/ 下所有 .mjs、.js 都当成变了的（格式和正常时一样，后面的 node --check 都查一遍）；连清单都读不出来
+        才交回 ["flash/"]（不是脚本，后面不会拿它去 node --check）。"""
+        code, out, _ = await self._git("diff", "--name-only", "-z", "HEAD", target, "--", FLASH_DIR + "/")
+        if code != 0:
+            code, listing, _ = await self._git("ls-tree", "-r", "--name-only", "-z", target, "--", FLASH_DIR + "/")
+            scripts = [name for name in listing.split("\0") if name.endswith(FLASH_SCRIPT_SUFFIXES)] if code == 0 else []
+            return scripts or [FLASH_DIR + "/"]
+        changed = [name for name in out.split("\0") if name]
+        # 变了的只有页面脚本这一个，而且两处版本号抹成同一个占位后新旧两版逐字节一样 = 只是升了版本号，不算换闪购的文件
+        if changed == [FLASH_USERSCRIPT] and await self._userscript_only_version_changed(target):
+            return []
+        return changed
+
+    async def _userscript_only_version_changed(self, target):
+        """页面脚本新旧两版只差那两处版本号吗？读不到、不是 UTF-8、某处版本号不是正好一个、抹完还有不同 → False
+        （宁可多挡）。用的是 _flash_files_changed 同一套 git 子进程（同样的超时）。"""
+        code, raw, _ = await self._git("diff", "--raw", "--no-renames", "-z", "HEAD", target, "--", FLASH_USERSCRIPT)
+        fields = raw.split("\0")[0].split() if code == 0 else []
+        if len(fields) < 5 or not fields[0].startswith(":"):
+            return False
+        old_mode, new_mode = fields[0].lstrip(":"), fields[1]
+        if old_mode != new_mode or old_mode not in ("100644", "100755"):     # 权限变了、不是普通文件：当作换了
+            return False
+        texts = []
+        for rev in ("HEAD", target):
+            code, content, _ = await self._git("cat-file", "blob", rev + ":" + FLASH_USERSCRIPT)
+            if code != 0 or "\ufffd" in content:        # _git 按 errors="replace" 解码：出现替换字符 = 不是干净的 UTF-8
+                return False
+            texts.append(content)
+        old, new = (_blank_flash_versions(t) for t in texts)
+        return old is not None and old == new
+
+    async def _flash_script_failure(self, target, changed):
+        """合并之前，对新版本里变了的闪购脚本（.mjs / .js）跑 node --check。→ 没通过的那个文件的路径；都通过、或者没有脚本
+        要查、或者没找到 Node（外面没装 Node 的人本来就用不了闪购）→ None。find_node 交回 (None, 原因)：missing、no_version、
+        too_old 都按没找到办（太旧的 node 不拿来查）。find_node 会起子进程、最坏十几秒，node --check 一个文件最多
+        NODE_CHECK_TIMEOUT_SEC 秒：都放在后台线程里，不卡事件循环。"""
+        wanted = [path for path in changed if path.endswith(FLASH_SCRIPT_SUFFIXES)]
+        if not wanted:
+            return None
+        from . import flash_sale
+        node, _why = await asyncio.to_thread(flash_sale.find_node)
+        if not node:
+            print("[信息] 没找到 Node，这次没检查闪购脚本的语法")
+            return None
+        # 先问新版本里 flash/ 下每个文件的内容编号，再按编号取内容（cat-file blob）：命令行里不带文件名。
+        # （git show <标签>:<路径> 也行，但测试总网（tests/socket_net.py）会拦下任何命令行里带 launcher.mjs 的子进程）
+        code, listing, _ = await self._git("ls-tree", "-r", "-z", target, "--", FLASH_DIR + "/")
+        if code != 0:
+            return wanted[0]                 # 读不了新版本里有什么：当没通过（宁可多挡）
+        blobs = {}
+        for entry in listing.split("\0"):
+            meta, _tab, name = entry.partition("\t")
+            fields = meta.split()
+            if name and len(fields) == 3 and fields[1] == "blob":
+                blobs[name] = fields[2]
+        scripts = []
+        for path in wanted:
+            if path not in blobs:            # 新版本把这个文件删了：没有东西可查
+                continue
+            code, content, _ = await self._git("cat-file", "blob", blobs[path])
+            if code != 0:
+                return path
+            scripts.append((path, content))
+        if not scripts:
+            return None
+        return await asyncio.to_thread(_check_scripts_with_node, node, scripts)
+
     async def _apply_inner(self, live=None, pause=None, resume=None, before_restart=None):
         def is_live():
             try:
@@ -1401,45 +1647,53 @@ class Updater:
         # 默认的 fetch 只带回跟踪分支能到达的标签。--force：见 FETCH_ARGS
         code, _, err = await self._git(*FETCH_ARGS, timeout=FETCH_TIMEOUT_SEC)
         if code != 0:
-            why = (L("{} 秒内没下载完", "didn’t finish downloading in {} sec").format(FETCH_TIMEOUT_SEC)
+            why = (L("{} 秒内未完成下载", "download didn’t finish in {} sec").format(FETCH_TIMEOUT_SEC)
                    if err == "timeout" else _git_tail(err) or L("git 返回 {}", "git returned {}").format(code))
-            await self._not_updated(L("没能从 GitHub 取到新版本（{}）",
-                                      "couldn’t get the new version from GitHub ({})").format(why),
-                                    is_live())
+            await self._not_updated(L("无法从 GitHub 获取新版本（{}）",
+                                      "Couldn’t get the new version from GitHub ({})").format(why),
+                                    is_live(), log="没能从 GitHub 取到新版本（{}）".format(   # i18n: terminal
+                                        "{} 秒内没下载完".format(FETCH_TIMEOUT_SEC)   # i18n: terminal
+                                        if err == "timeout" else why))
             return
         # 目标是提示里那个 release 的标签（专家审查 S3）。以前合并的是跟踪分支的末端（@{u}）：落后的
         # 安装会把 main 上还没发版的提交一起装上，而提示说的是那个 release。解析成提交号，后面几步都认
         # 这一个提交（本地实测：分离 HEAD 时 FETCH_HEAD 全是 not-for-merge，靠不住）
         tag = self._release_tag()
         if tag is None:
-            await self._not_updated(L("认不出新版本的标签（{}）",
-                                      "couldn’t recognize the new version’s tag ({})").format(
-                (self.latest or {}).get("version") or "?"), is_live(), command=False)
+            await self._not_updated(L("无法识别新版本标签（{}）",
+                                      "Couldn’t recognize the new version’s tag ({})").format(
+                (self.latest or {}).get("version") or "?"), is_live(), command=False,
+                log="认不出新版本的标签（{}）".format((self.latest or {}).get("version") or "?"))   # i18n: terminal
             return
         code, target, err = await self._git("rev-parse", "--verify",
                                             "refs/tags/{}^{{commit}}".format(tag))
         target = target.strip()
         if code != 0 or not target:
-            await self._not_updated(L("取下来的版本里没有标签 {}（{}）",
-                                      "the downloaded versions don’t include the tag {} ({})").format(
-                tag, _git_tail(err) or L("git 返回 {}", "git returned {}").format(code)), is_live())
+            await self._not_updated(L("下载内容中没有标签 {}（{}）",
+                                      "The download doesn’t include the tag {} ({})").format(
+                tag, _git_tail(err) or L("git 返回 {}", "git returned {}").format(code)), is_live(),
+                log="取下来的版本里没有标签 {}（{}）".format(   # i18n: terminal
+                    tag, _git_tail(err) or "git 返回 {}".format(code)))   # i18n: terminal
             return
         # 标签要在这份安装跟踪的远端分支（主线）上，才更新到它
         code, upstream, err = await self._git("rev-parse", "--verify", "@{u}")
         upstream = upstream.strip()
         if code != 0 or not upstream:
-            await self._not_updated(L("找不到这份安装跟踪的远端分支（{}）",
-                                      "couldn’t find the remote branch this copy tracks ({})").format(
-                _git_tail(err) or L("git 返回 {}", "git returned {}").format(code)), is_live())
+            await self._not_updated(L("未找到此安装跟踪的远端分支（{}）",
+                                      "Couldn’t find the remote branch this copy tracks ({})").format(
+                _git_tail(err) or L("git 返回 {}", "git returned {}").format(code)), is_live(),
+                log="找不到这份安装跟踪的远端分支（{}）".format(   # i18n: terminal
+                    _git_tail(err) or "git 返回 {}".format(code)))   # i18n: terminal
             return
         # 跟踪的分支上没有新东西：合并什么也不会变，不能为此暂停监听、重启一遍——重启后检查更新
         # 又会提示同一个版本
         code, head, _ = await self._git("rev-parse", "HEAD")
         head = head.strip() if code == 0 else ""
         if head and head == upstream:
-            await self._not_updated(L("这份安装跟踪的远端分支上没有比当前更新的提交",
-                                      "the remote branch this copy tracks has nothing newer"),
-                                    is_live(), command=False)
+            await self._not_updated(L("远端分支没有更新的提交",
+                                      "The remote branch has nothing newer"),
+                                    is_live(), command=False,
+                                    log="这份安装跟踪的远端分支上没有比当前更新的提交")   # i18n: terminal
             return
         # 当前代码已经包含这个标签（比如跟踪分支上发版之后的提交已经在本地）：已是最新，不重启（S3）
         code, _, _ = await self._git("merge-base", "--is-ancestor", target, "HEAD")
@@ -1452,34 +1706,41 @@ class Updater:
         code, _, err = await self._git("merge-base", "--is-ancestor", target, upstream)
         if code != 0:
             await self._not_updated(
-                L("版本 {} 不在这份安装跟踪的远端分支上", "version {} isn’t on the remote branch this "
-                  "copy tracks").format(tag) if code == 1 else
-                L("查不了版本 {} 在不在这份安装跟踪的远端分支上（{}）",
-                  "couldn’t check whether version {} is on the remote branch this copy tracks "
-                  "({})").format(tag, _git_tail(err) or L("git 返回 {}", "git returned {}").format(code)),
-                is_live(), command=code != 1)
+                L("版本 {} 不在此安装跟踪的分支上",
+                  "Version {} isn’t on the branch this copy tracks").format(tag) if code == 1 else
+                L("无法确认版本 {} 是否在此安装跟踪的分支上（{}）",
+                  "Couldn’t confirm that version {} is on the branch this copy tracks ({})").format(
+                      tag, _git_tail(err) or L("git 返回 {}", "git returned {}").format(code)),
+                is_live(), command=code != 1,
+                log="版本 {} 不在这份安装跟踪的远端分支上".format(tag) if code == 1 else   # i18n: terminal
+                "查不了版本 {} 在不在这份安装跟踪的远端分支上（{}）".format(   # i18n: terminal
+                    tag, _git_tail(err) or "git 返回 {}".format(code)))   # i18n: terminal
             return
         # 下面读版本号、清单用的都是标签那个提交：上面刚确认过它在跟踪的远端分支上
         code, version_text, err = await self._git("show", "{}:VERSION".format(target))
         to_version = version_text.strip()
         if code != 0 or not to_version:
-            await self._not_updated(L("读不到远端分支上的版本号（{}）",
-                                      "couldn’t read the version number on the remote branch ({})")
+            await self._not_updated(L("无法读取远端版本号（{}）",
+                                      "Couldn’t read the remote version number ({})")
                                     .format(_git_tail(err) or L("git 返回 {}", "git returned {}").format(code)),
-                                    is_live())
+                                    is_live(), log="读不到远端分支上的版本号（{}）".format(   # i18n: terminal
+                                        _git_tail(err) or "git 返回 {}".format(code)))   # i18n: terminal
             return
         if _parse(to_version) <= _parse(from_version):
             await self._not_updated(
-                L("这份安装跟踪的远端分支上是 v{}，不比当前的 v{} 新",
-                  "the remote branch this copy tracks has v{}, which isn’t newer than the current "
-                  "v{}").format(
-                    to_version.lstrip("vV"), from_version), is_live(), command=False)
+                L("远端版本为 v{}，不高于当前的 v{}",
+                  "The remote version is v{}, not newer than the current v{}").format(
+                    to_version.lstrip("vV"), from_version), is_live(), command=False,
+                log="这份安装跟踪的远端分支上是 v{}，不比当前的 v{} 新".format(   # i18n: terminal
+                    to_version.lstrip("vV"), from_version))
             return
         code, requirements, err = await self._git("show", "{}:requirements.txt".format(target))
         if code != 0:
-            await self._not_updated(L("读不到新版本的组件清单（{}）",
-                                      "couldn’t read the new version’s component list ({})").format(
-                _git_tail(err) or L("git 返回 {}", "git returned {}").format(code)), is_live())
+            await self._not_updated(L("无法读取新版本的组件清单（{}）",
+                                      "Couldn’t read the new version’s component list ({})").format(
+                _git_tail(err) or L("git 返回 {}", "git returned {}").format(code)), is_live(),
+                log="读不到新版本的组件清单（{}）".format(   # i18n: terminal
+                    _git_tail(err) or "git 返回 {}".format(code)))   # i18n: terminal
             return
         # 新版本的版本锁（I4）。读不到（新版本里没有这个文件，或者 git 出错）就照以前那样只按清单装：
         # 合并之后工作区里有了它，指纹对不上，下次启动会带着它补装一次
@@ -1488,26 +1749,49 @@ class Updater:
             constraints = None
         code, _, err = await self._git("merge-base", "--is-ancestor", "HEAD", target)
         if code != 0:
-            await self._not_updated(L("本地代码没法直接快进到新版本（{}）",
-                                      "the local code can’t fast-forward to the new version ({})")
+            await self._not_updated(L("本地代码无法快进到新版本（{}）",
+                                      "The local code can’t fast-forward to the new version ({})")
                                     .format(_git_tail(err) or L("git 返回 {}", "git returned {}").format(code)),
-                                    is_live())
+                                    is_live(), log="本地代码没法直接快进到新版本（{}）".format(   # i18n: terminal
+                                        _git_tail(err) or "git 返回 {}".format(code)))   # i18n: terminal
             return
         if not await self._wait_for_pip_lock():
-            await self._not_updated(L("后台正在安装别的组件，等了 {} 秒还没装完；等它装完再点"
-                                      "「一键更新」",
-                                      "another component was still installing in the background "
-                                      "after {} sec. Click Update Now after it finishes")
-                                    .format(int(UPDATE_LOCK_WAIT_SEC)), is_live())
+            print("[警告] 后台在装别的组件，等了 {} 秒还没装完".format(int(UPDATE_LOCK_WAIT_SEC)))
+            await self._not_updated(
+                L("安装完成后可再次更新。", "You can update again when it finishes."), is_live(),
+                main=L("未更新，正在安装其他组件", "Not updated. Another component is installing."),
+                log="后台正在安装别的组件，等它装完再点「一键更新」")   # i18n: terminal
             return
+
+        # 这次更新换不换闪购的文件。不换（空）：下面和闪购有关的几步整段跳过，更新过程和以前逐字一样。
+        # 换：闪购在跑就不更新（不给手动命令：他照着命令在闪购跑的时候手动合并，一样会换掉它的文件）；
+        # 新脚本没通过 node --check 也不更新。都在停监听、装组件之前，白等的那几分钟不要
+        flash_changed = await self._flash_files_changed(target)
+        if flash_changed:
+            if await _flash_running():
+                await self._not_updated(
+                    _quit_flash_steps(L("此次更新包含闪购助手的文件，需先退出闪购助手。",
+                                        "This update includes Flash Sale Helper files, so quit it first.")),
+                    is_live(), command=False, download=False, main=FLASH_RUNNING,
+                    log="闪购开着。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」"   # i18n: terminal
+                        "（窗口都关了就先点它的 Dock 图标）")   # i18n: terminal
+                return
+            bad_script = await self._flash_script_failure(target, flash_changed)
+            if bad_script:
+                await self._not_updated(
+                    L("新版本的闪购脚本未通过检查（{}）",
+                      "A Flash Sale script in the new version failed a check ({})").format(bad_script),
+                    is_live(), command=False,
+                    log="新版本里闪购的脚本没通过检查（{}）".format(bad_script))   # i18n: terminal
+                return
 
         # 2. 确认能更新了，才停监听。要不要先装组件现在就定下来：暂停时告诉中控要等多久
         wanted = self._requirements_to_install(requirements, constraints)
         pip_minutes = int(math.ceil(UPDATE_PIP_TIMEOUT_SEC / 60.0)) if wanted is not None else None
         token = await pause(from_version, to_version, pip_minutes) if pause is not None else None
         if token is None and wanted is not None and not is_live():
-            await self.server.status("connecting", L("正在安装新版本的依赖…",
-                                                     "Installing components for the new version…"))
+            await self.server.status("connecting", L("正在安装组件…", "Installing components…"),
+                                     tone="info")
 
         # 3. 先按新版本的清单装依赖，装好了才合并：新代码绝不在缺依赖的环境里落地。
         # 以前是先 pull 再装、不看 pip 的退出码，装失败也照样重启进新代码
@@ -1516,22 +1800,33 @@ class Updater:
             log_path = new_log_path(ROOT, "update")
             code, full_code = await self._install_new_requirements(wanted, log_path, constraints)
             if code != 0:
-                text = L("新版本需要的组件没装上（pip 返回 {}{}），继续使用当前版本 v{}",
-                         "Couldn’t install the components the new version needs (pip result: {}{}). "
-                         "Keeping the current version, v{}").format(
-                    L("超时", "timed out") if code is None else code,
-                    L("，详情见 ", ", details in ") + _log_label(log_path) if log_path else "",
+                print("[警告] 新版本需要的组件没装上（pip 返回 {}），详情见 {}".format(
+                    "超时" if code is None else code, _log_label(log_path) if log_path else "-"))
+                text = L("新版本的组件安装失败，仍为 v{}",
+                         "The new version’s components didn’t install. Still on v{}").format(
                     from_version)
-                await self._update_failed(text, token, resume, self._manual_command(pip=True),
-                                          is_live())
+                await self._update_failed(text, token, resume, self._manual_command(pip=True), is_live(),
+                                          log="新版本的组件没装上，还在用 v{}".format(from_version))   # i18n: terminal
                 return
+        # 装组件那几分钟里闪购助手起来了：这次会换它的文件，不能在它跑着的时候合并。没有手动命令可给（command=None）
+        if flash_changed and await _flash_running():
+            await self._update_failed(
+                _quit_flash_steps(L("更新期间闪购助手已打开，未安装 v{}。",
+                                    "Flash Sale Helper opened during the update, so v{} wasn’t installed.").format(
+                    to_version.lstrip("vV"))), token, resume, None, is_live(), main=FLASH_RUNNING,
+                log="更新到一半闪购开了，所以没换成 v{}。在专用 Chrome 里按 ⌘Q 退出，等十几秒，再点「一键更新」"   # i18n: terminal
+                    "（窗口都关了就先点它的 Dock 图标）".format(to_version.lstrip("vV")))   # i18n: terminal
+            return
         # 装组件那几分钟里中控又开始了监听：不能在他正听着的时候合并、重启
         if is_live():
             await self._update_failed(
-                L("更新期间又开始了监听，这次没有合并新版本 v{}；停播后可以再点「一键更新」",
-                  "Monitoring started again during the update, so v{} wasn’t merged. After the "
-                  "stream, you can click Update Now again").format(
-                    to_version.lstrip("vV")), token, resume, self._manual_command(), True)
+                L("更新期间开始了监听，未安装 v{}。停止后可再次更新。",
+                  "Monitoring started during the update, so v{} wasn’t installed. You can update again "
+                  "after you stop.").format(
+                    to_version.lstrip("vV")), token, resume, self._manual_command(), True,
+                main=L("未更新，监听已开始", "Not updated. Monitoring started."), again=False,
+                log="更新时又开始了监听，没更新到 v{}。下播后再点「一键更新」".format(   # i18n: terminal
+                    to_version.lstrip("vV")))
             return
 
         exec_error = None
@@ -1544,11 +1839,13 @@ class Updater:
                 resuming = bool(token is not None and before_restart is not None
                                 and before_restart(token, to_version,
                                                    commits={"from": head or None, "to": target}))
-                await self.server.status(
-                    "connecting" if resuming else "idle",
-                    L("更新完成，正在自动重启…", "Update complete. Restarting…")
-                    + (L("重启后自动恢复监听", " Monitoring resumes after the restart.")
-                       if resuming else ""))
+                lines = [L("更新完成，正在重新打开…", "Update complete. Reopening…")]
+                if resuming:
+                    lines.append(L("重新打开后自动恢复监听。", "Monitoring resumes after the app reopens."))
+                if flash_changed:
+                    lines.append(L("闪购助手的新版本在下次打开时生效。",
+                                   "The new Flash Sale Helper takes effect the next time you open it."))
+                await self.server.status("connecting" if resuming else "idle", _NL.join(lines), tone="ok")
                 self._arm_update_guard(head, target, from_version, to_version)
                 print("[信息] 已更新到最新版本，重启进程…")
                 await asyncio.sleep(0.6)
@@ -1559,23 +1856,23 @@ class Updater:
                 except Exception as exc:
                     exec_error = exc
         if code != 0:
-            text = L("新版本的代码没能合并（{}），继续使用当前版本 v{}",
-                     "Couldn’t merge the new version’s code ({}). Keeping the current version, "
-                     "v{}").format(
+            text = L("无法合并新版本的代码（{}），仍为 v{}",
+                     "Couldn’t merge the new version’s code ({}). Still on v{}").format(
                 _git_tail(err) or L("git 返回 {}", "git returned {}").format(code), from_version)
-            await self._update_failed(text, token, resume, self._manual_command(), is_live())
+            await self._update_failed(
+                text, token, resume, self._manual_command(), is_live(),
+                log="新版本的代码没能合并（{}），继续使用当前版本 v{}".format(   # i18n: terminal
+                    _git_tail(err) or "git 返回 {}".format(code), from_version))   # i18n: terminal
             return
         if exec_error is None:
             return          # 真的 execv 不会回到这里
         # execv 失败（极少见）：代码已经是新的，这个进程还是旧的——不能让用户以为更新丢了
-        text = L("更新已下载完成，但自动重启失败（{}）——请手动关掉再重新打开程序",
-                 "The update was downloaded, but the app couldn’t restart itself ({}). Quit the "
-                 "app and open it again").format(exec_error)   # 英文同中文，句末不加句号：调用方还会往后拼
-        print("[警告] " + text)
+        print("[警告] 更新后自动重启失败：{}".format(exec_error))
+        print("[警告] " + RESTART_FAILED_LOG)
         await self.server.broadcast({"type": "update_aborted"})
         if token is not None and resume is not None:
-            await resume(token, text)
+            await resume(token, None, main=UPDATED_REOPEN, log=RESTART_FAILED_LOG)
         elif is_live():
-            await self._notice(text)
+            await self._notice(_NL.join([UPDATED_REOPEN, REOPEN_AFTER_STREAM]))
         else:
-            await self.server.status("idle", text)
+            await self.server.status("idle", UPDATED_REOPEN, tone="attn")

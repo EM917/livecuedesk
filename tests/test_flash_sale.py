@@ -35,21 +35,40 @@ UPDATED_S = iso_s("2026-10-27T21:36:07.165+0000")
 
 # ---- 找程序、打开程序 --------------------------------------------------------------------
 
+# 闪购助手 0.10.0 起装成「Flash Sale Helper.app」，旧版装的「闪购助手.app」下一次安装时挪走：两个名字都认，新名字在前
+NEW, OLD = "Flash Sale Helper.app", "闪购助手.app"
+SYSTEM = Path("/Applications")
+
+
+def laid_out(tmp_path):
+    """真的 app_candidates 排出来的先后，只是把 /Applications 换成 tmp_path 里的一个目录（绝不看本机真的
+    /Applications）：→ (候选位置, 系统那一处的目录, 家目录那一处的目录)。"""
+    system, home = tmp_path / "system", tmp_path / "home"
+    out = tuple(system / p.name if p.parent == SYSTEM else p for p in REAL_APP_CANDIDATES(home=home))
+    return out, system, home / "Applications"
+
+
+def test_the_helper_has_two_names_and_the_new_one_comes_first():
+    assert fs.APP_NAMES == (NEW, OLD)
+
+
 @pytest.mark.parametrize("platform", ["linux", "win32", "cygwin"])
-def test_not_macos_means_not_installed_even_if_the_folder_exists(platform, tmp_path):
-    app = tmp_path / fs.APP_NAME
+@pytest.mark.parametrize("name", [NEW, OLD])
+def test_not_macos_means_not_installed_even_if_the_folder_exists(platform, name, tmp_path):
+    app = tmp_path / name
     app.mkdir()
     assert fs.find_app(platform=platform, candidates=[app]) is None
     assert fs.installed(platform=platform, candidates=[app]) is False
 
 
 def test_macos_with_no_app_at_the_known_places_is_not_installed(tmp_path):
-    assert fs.find_app(platform="darwin", candidates=[tmp_path / "a" / fs.APP_NAME,
-                                                      tmp_path / "b" / fs.APP_NAME]) is None
+    candidates, _system, _home = laid_out(tmp_path)
+    assert fs.find_app(platform="darwin", candidates=candidates) is None
 
 
-def test_macos_finds_the_first_existing_app_folder(tmp_path):
-    first, second = tmp_path / "a" / fs.APP_NAME, tmp_path / "b" / fs.APP_NAME
+@pytest.mark.parametrize("name", [NEW, OLD])
+def test_macos_finds_the_first_existing_app_folder(name, tmp_path):
+    first, second = tmp_path / "a" / name, tmp_path / "b" / name
     second.mkdir(parents=True)
     assert fs.find_app(platform="darwin", candidates=[first, second]) == second
     first.mkdir(parents=True)
@@ -57,16 +76,46 @@ def test_macos_finds_the_first_existing_app_folder(tmp_path):
     assert fs.installed(platform="darwin", candidates=[first]) is True
 
 
-def test_a_plain_file_with_the_app_name_is_not_an_app(tmp_path):
-    fake = tmp_path / fs.APP_NAME
+@pytest.mark.parametrize("name", [NEW, OLD])
+def test_a_plain_file_with_the_app_name_is_not_an_app(name, tmp_path):
+    fake = tmp_path / name
     fake.write_text("x", encoding="utf-8")
     assert fs.find_app(platform="darwin", candidates=[fake]) is None
 
 
-def test_the_known_places_are_applications_and_the_home_applications(tmp_path):
-    got = REAL_APP_CANDIDATES(home=tmp_path)
-    assert got == (Path("/Applications") / fs.APP_NAME, tmp_path / "Applications" / fs.APP_NAME)
-    assert fs.APP_PATH == got[0]
+def test_the_known_places_are_the_new_name_then_the_old_name_in_applications_then_home(tmp_path):
+    """先后：/Applications/Flash Sale Helper.app → ~/Applications/Flash Sale Helper.app → /Applications/闪购助手.app
+    → ~/Applications/闪购助手.app。本机指定的位置另算、排在它们前面（configured_app、app_search_paths）。"""
+    home = tmp_path / "home"
+    assert REAL_APP_CANDIDATES(home=home) == (SYSTEM / NEW, home / "Applications" / NEW,
+                                              SYSTEM / OLD, home / "Applications" / OLD)
+
+
+def test_without_a_home_only_applications_is_looked_at(monkeypatch):
+    def no_home():
+        raise RuntimeError("no home")
+    monkeypatch.setattr(Path, "home", staticmethod(no_home))
+    assert REAL_APP_CANDIDATES() == (SYSTEM / NEW, SYSTEM / OLD)
+
+
+@pytest.mark.parametrize("where, name", [("system", NEW), ("home", NEW), ("system", OLD), ("home", OLD)])
+def test_either_name_is_found_in_either_place(where, name, tmp_path):
+    candidates, system, home = laid_out(tmp_path)
+    app = (system if where == "system" else home) / name
+    app.mkdir(parents=True)
+    assert fs.find_app(platform="darwin", candidates=candidates) == app
+
+
+@pytest.mark.parametrize("old_where", ["system", "home"])
+@pytest.mark.parametrize("new_where", ["system", "home"])
+def test_the_new_name_wins_when_both_are_there(new_where, old_where, tmp_path):
+    """装了 0.10.0、旧的还没被挪走（或者挪回来了）：认新名字那一份，哪怕它在 ~/Applications、旧的在 /Applications。"""
+    candidates, system, home = laid_out(tmp_path)
+    new = (system if new_where == "system" else home) / NEW
+    old = (system if old_where == "system" else home) / OLD
+    new.mkdir(parents=True)
+    old.mkdir(parents=True)
+    assert fs.find_app(platform="darwin", candidates=candidates) == new
 
 
 def test_tests_never_see_the_real_install():
@@ -75,10 +124,19 @@ def test_tests_never_see_the_real_install():
     assert ":9334" not in fs.STATUS_URL
 
 
-def test_open_argv_opens_by_full_path():
-    assert fs.open_argv(Path("/Applications") / fs.APP_NAME) == [
-        "open", "-a", str(Path("/Applications") / fs.APP_NAME)]
-    assert fs.open_argv() == ["open", "-a", str(fs.APP_PATH)]
+@pytest.mark.parametrize("name", [NEW, OLD])
+def test_open_argv_opens_by_full_path(name):
+    """完整路径是 argv 里的一个元素：新名字里的空格原样留着，不拆、不转义、不经 shell。"""
+    path = SYSTEM / name
+    assert fs.open_argv(path) == ["open", "-a", str(path)]
+    spaced = Path("/Users/someone/My Apps") / name
+    assert fs.open_argv(spaced) == ["open", "-a", str(spaced)]
+
+
+def test_open_argv_has_no_default_path():
+    """两个名字都认以后没有「缺省的那一个」：要打开的永远是 find_app 找到的那一份。"""
+    with pytest.raises(TypeError):
+        fs.open_argv()
 
 
 # ---- parse_iso -----------------------------------------------------------------------------
@@ -133,12 +191,13 @@ def test_the_running_sample_normalizes_to_the_documented_shape():
     assert out["running"] is True and out["paused_reason"] is None
     assert out["products_total"] == 9 and len(out["products"]) == 9
     assert set(out) == {"_schema", "_updated_s", "app_version", "page", "running", "paused_reason",
-                        "products", "products_total", "alerts"}
+                        "stop_pending", "approvals_pending", "cutoff_ms", "last_stop", "products", "products_total",
+                        "alerts"}
     first = out["products"][0]
     assert first == {"id": "1000000000000000001", "title": "Glow Serum Trio (Fictional)", "state": "live",
                      "round": 2, "ends_ms": int(round(iso_s("2026-10-27T21:51:01.000+0000") * 1000)),
                      "next_ms": None, "stock_left": 30, "stock_total": 30, "renewals": 0, "enabled": True,
-                     "position": None, "skip": None}      # 样例是 0.7.2 的：没有这两个键，当 null
+                     "checked": None, "position": None, "skip": None}      # 样例是 0.7.2 的：没有这三个键，当 null
     between = out["products"][1]
     assert between["state"] == "between_rounds" and between["ends_ms"] is None
     assert between["next_ms"] == int(round(iso_s("2026-10-27T21:37:10.000+0000") * 1000))
@@ -169,7 +228,9 @@ def test_a_non_object_is_not_normalized(raw):
 def test_an_empty_object_gives_all_unknowns():
     assert fs.normalize({}) == {
         "_schema": None, "_updated_s": None, "app_version": None, "page": None, "running": None,
-        "paused_reason": None, "products": [], "products_total": 0, "alerts": []}
+        "paused_reason": None, "stop_pending": None,
+        "approvals_pending": None, "cutoff_ms": None, "last_stop": None,
+        "products": [], "products_total": 0, "alerts": []}
 
 
 def test_unknown_keys_are_dropped():
@@ -181,12 +242,23 @@ def test_unknown_keys_are_dropped():
     assert "secret" not in blob and "token" not in blob and "who" not in blob and "extra" not in blob
 
 
+@pytest.mark.parametrize("raw, expected", [(True, True), (False, False), (None, None), ("true", None), (1, None)])
+def test_stop_pending_is_a_bool_or_null(raw, expected):
+    """闪购助手 0.10 起 /status 顶层的 stop_pending（有一个停止收下了、还没送到页面）：只收布尔，别的当 null；
+    旧版没有这个键也是 null。推给页面的状态里原样带着。"""
+    assert fs.normalize(dict(sample("idle"), stop_pending=raw))["stop_pending"] is expected
+    assert fs.normalize(sample("idle"))["stop_pending"] is None
+    assert track(fs.StatusTracker(), dict(sample("idle"), stop_pending=raw))["stop_pending"] is expected
+
+
 def test_wrong_types_become_none():
     raw = {"schema": "1", "app_version": 7, "updated_at": 5, "page": 3, "running": "true",
            "paused_reason": ["x"], "products": {"0": {}}, "alerts": "none"}
     out = fs.normalize(raw)
     assert out == {"_schema": "1", "_updated_s": None, "app_version": None, "page": None, "running": None,
-                   "paused_reason": None, "products": [], "products_total": 0, "alerts": []}
+                   "paused_reason": None, "stop_pending": None,
+                   "approvals_pending": None, "cutoff_ms": None, "last_stop": None,
+                   "products": [], "products_total": 0, "alerts": []}
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -204,8 +276,16 @@ def test_integer_fields_refuse_bool_fractions_and_huge_values(value, expected):
 @pytest.mark.parametrize("value, expected", [(True, True), (False, False), (1, None), ("true", None),
                                              (None, None)])
 def test_boolean_fields_take_only_real_booleans(value, expected):
-    out = fs.normalize({"running": value, "products": [{"enabled": value}]})
+    out = fs.normalize({"running": value, "products": [{"enabled": value, "checked": value}]})
     assert out["running"] is expected and out["products"][0]["enabled"] is expected
+    assert out["products"][0]["checked"] is expected
+
+
+def test_checked_stays_null_without_the_key_and_does_not_borrow_enabled():
+    """闪购助手 0.10.0 起才有 checked（面板上的勾），0.9.x 没有这个键。这里不补默认值，也不拿 enabled 顶：
+    前端靠 null 才知道该退回老规则（flash.js flashAutoRenewOff）。"""
+    for enabled in (True, False, None):
+        assert fs.normalize({"products": [{"enabled": enabled}]})["products"][0]["checked"] is None
 
 
 def test_product_ids_are_strings():
@@ -328,12 +408,93 @@ def test_attention_when_not_connected(conn, expected):
     assert fs.attention({"conn": conn, "stale": True, "page": "error", "paused_reason": "error"}) == expected
 
 
+# ---- approvals_pending / cutoff_at / last_stop（T3） ------------------------------------------------
+
+STOP_AT = "2026-11-18T21:05:09+08:00"
+
+
+@pytest.mark.parametrize("raw, expected", [(0, 0), (3, 3), (150, 99), (99, 99), (100, 99), (-1, None), ("3", None),
+                                           (True, None), (False, None), (3.0, 3), (3.5, None), (None, None),
+                                           ([2], None)])
+def test_approvals_pending_is_a_small_count_or_null(raw, expected):
+    out = fs.normalize(dict(sample("running"), approvals_pending=raw))["approvals_pending"]
+    assert out == expected and type(out) is type(expected)
+    assert fs.normalize(sample("running"))["approvals_pending"] is None            # 旧版没有这个键：不补 0
+
+
+def test_cutoff_at_becomes_milliseconds_or_null():
+    ms = lambda text: fs.normalize(dict(sample("running"), cutoff_at=text))["cutoff_ms"]       # noqa: E731
+    expect = int(datetime(2026, 10, 29, 15, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    assert ms("2026-10-29T23:30:00+08:00") == expect
+    assert ms("2026-10-29T15:30:00Z") == expect
+    for bad in ("garbage", None, 5, 12345, 1.7e12, 1700000000, True, ["2026-10-29T15:30:00Z"], ""):
+        assert ms(bad) is None, bad
+    assert fs.normalize(sample("running"))["cutoff_ms"] is None
+
+
+def test_last_stop_is_absent_by_default():
+    assert fs.normalize(sample("running"))["last_stop"] is None
+    assert fs.normalize(dict(sample("running"), last_stop=None))["last_stop"] is None
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ({"at": STOP_AT, "how": "gap", "by": "auto", "request_id": None},
+     {"at": STOP_AT, "how": "gap", "by": "auto", "request_id": None}),
+    ({"at": STOP_AT, "how": "load_stale", "by": "panel", "request_id": "r-1.2:x"},
+     {"at": STOP_AT, "how": "load_stale", "by": "panel", "request_id": "r-1.2:x"}),
+    ({"at": STOP_AT, "how": "idle"}, {"at": STOP_AT, "how": "idle", "by": None, "request_id": None}),
+    ({"at": STOP_AT, "how": "idle", "text": "某商品名", "n": 5},
+     {"at": STOP_AT, "how": "idle", "by": None, "request_id": None}),
+    ({"at": "2026-11-18T13:05:09Z", "how": "x" * 24, "by": "a" * 64, "request_id": "b" * 64},
+     {"at": "2026-11-18T13:05:09Z", "how": "x" * 24, "by": "a" * 64, "request_id": "b" * 64}),
+])
+def test_last_stop_keeps_exactly_four_keys(raw, expected):
+    out = fs.normalize(dict(sample("running"), last_stop=raw))["last_stop"]
+    assert out == expected and list(out) == ["at", "how", "by", "request_id"]
+
+
+@pytest.mark.parametrize("raw", [
+    {"at": STOP_AT, "how": "Gap"}, {"at": STOP_AT, "how": "1gap"}, {"at": STOP_AT, "how": "g" * 25},
+    {"at": STOP_AT, "how": ""}, {"at": STOP_AT, "how": 5}, {"at": STOP_AT}, {"how": "gap"},
+    {"at": "garbage", "how": "gap"}, {"at": 5, "how": "gap"}, {"at": 1700000000000, "how": "gap"},
+    {"at": "2026-11-18T21:05:09", "how": "gap"},                       # 不带时区：整个当 None
+    {"at": "2026-11-18T21:05:09+08:00\n", "how": "gap"},               # 尾部换行：不做 strip
+    {"at": " 2026-11-18T21:05:09+08:00", "how": "gap"}, {"at": "2026-11-18T21:05:09+0800", "how": "gap"},
+    {"at": "2026-11-18T21:05:09+08", "how": "gap"}, {"at": "2026-11-18T21:05:09z", "how": "gap"},
+    {"at": "2026-11-18T21:05:09" + "." + "1" * 40 + "Z", "how": "gap"},
+    {"at": STOP_AT, "how": "gap", "by": 5}, {"at": STOP_AT, "how": "gap", "by": "a b"},
+    {"at": STOP_AT, "how": "gap", "by": "某"}, {"at": STOP_AT, "how": "gap", "by": "a" * 65},
+    {"at": STOP_AT, "how": "gap", "by": ""}, {"at": STOP_AT, "how": "gap", "by": True},
+    {"at": STOP_AT, "how": "gap", "request_id": "x\ny"}, {"at": STOP_AT, "how": "gap", "request_id": "a b"},
+    {"at": STOP_AT, "how": "gap", "request_id": "x\n"}, {"at": STOP_AT, "how": "gap", "request_id": 7},
+    ["at"], "gap", {}, 5, True,
+])
+def test_last_stop_that_is_not_valid_is_null_as_a_whole(raw):
+    assert fs.normalize(dict(sample("running"), last_stop=raw))["last_stop"] is None
+
+
+def test_the_three_keys_reach_the_page_and_go_back_to_null_after_two_misses():
+    tracker = fs.StatusTracker()
+    stop = {"at": STOP_AT, "how": "gap", "by": "auto", "request_id": None}
+    doc = dict(sample("running"), approvals_pending=2, cutoff_at="2026-10-29T23:30:00+08:00", last_stop=stop)
+    state = track(tracker, doc)
+    assert state["approvals_pending"] == 2 and state["last_stop"] == stop
+    assert state["cutoff_ms"] == fs._ms("2026-10-29T23:30:00+08:00")
+    # 第一次连不上：宽限，原样返回上一份状态，三个键还是原来的值（不要为了别的断言去改 update 的宽限）
+    first = tracker.update("unreachable", None, 1001.0)
+    assert first["approvals_pending"] == 2 and first["last_stop"] == stop and first["cutoff_ms"] == state["cutoff_ms"]
+    # 连续第二次：empty_state，三个键回到 None
+    second = tracker.update("unreachable", None, 1004.0)
+    assert second["approvals_pending"] is None and second["cutoff_ms"] is None and second["last_stop"] is None
+
+
 def test_empty_state_has_the_message_shape_and_no_data():
     for conn in ("checking", "unreachable", "bad_response"):
         state = fs.empty_state(conn)
         assert state == {"conn": conn, "why": None, "stale": False, "updated_ms": None, "app_version": None,
-                         "page": None, "running": None, "paused_reason": None, "products": [],
-                         "products_total": 0, "alerts": [], "stuck_count": 0, "control": None,
+                         "page": None, "running": None, "paused_reason": None, "stop_pending": None,
+                         "approvals_pending": None, "cutoff_ms": None, "last_stop": None,
+                         "products": [], "products_total": 0, "alerts": [], "stuck_count": 0, "control": None,
                          "attention": ["bad_response"] if conn == "bad_response" else []}
     assert fs.empty_state("checking") is not fs.empty_state("checking")
     # why 只在 bad_response 时下发（页面按它挑一句话）
@@ -363,9 +524,10 @@ def track(tracker, raw, mono=1000.0, fresh=True):
 def test_the_published_state_has_exactly_the_message_keys():
     state = track(fs.StatusTracker(), sample("running"))
     assert set(state) == {"conn", "why", "stale", "updated_ms", "app_version", "page", "running", "paused_reason",
-                          "products", "products_total", "alerts", "attention", "stuck_count", "control"}
+                          "stop_pending", "approvals_pending", "cutoff_ms", "last_stop", "products", "products_total",
+                          "alerts", "attention", "stuck_count", "control"}
     assert set(state["products"][0]) == {"id", "title", "state", "round", "ends_ms", "next_ms", "stock_left",
-                                         "stock_total", "renewals", "enabled", "position", "skip", "stuck"}
+                                         "stock_total", "renewals", "enabled", "checked", "position", "skip", "stuck"}
     assert state["conn"] == "ok" and state["why"] is None and state["stale"] is False and state["updated_ms"] is None
     assert state["control"] is None           # 控制指令的进度由 app/pipeline_flash.py 发布前叠上
     assert set(state) == set(fs.empty_state("ok"))
@@ -445,6 +607,25 @@ def stopped_doc(**over):
 
 def stuck_of(state):
     return {p["id"][-1]: p["stuck"] for p in state["products"]}
+
+
+@pytest.mark.parametrize("checked, enabled, stuck", [
+    (True, False, False),         # 0.10.0：没动过、还没闪购，面板上打勾但 enabled=false：不算卡住
+    (False, False, False),        # 主播取消了勾选
+    (False, True, True),          # 卡住只认 enabled：checked 只管「不自动续开」那句话
+    (True, True, True),
+    (None, True, True),           # 0.9.x
+    (None, False, False),
+])
+def test_stuck_looks_at_enabled_and_never_at_checked(checked, enabled, stuck):
+    tracker = fs.StatusTracker()
+    doc = stopped_doc()
+    doc["products"][0].update(enabled=enabled, checked=checked)
+    track(tracker, doc, mono=0.0)
+    state = track(tracker, doc, mono=61.0)
+    assert stuck_of(state)["3"] is stuck
+    assert ("stuck" in state["attention"]) is stuck
+    assert next(p for p in state["products"] if p["id"].endswith("3"))["checked"] is checked
 
 
 def test_a_stopped_product_is_stuck_only_after_sixty_seconds():
@@ -611,7 +792,7 @@ def test_products_are_sorted_by_what_needs_a_person_first():
            "products": [{"product_id": str(i), "state": s, "enabled": True} for i, s in enumerate(
                ["ended_by_user", "live", "brand_new", "no_sale", "stopped", "between_rounds", "unknown",
                 "pending", "live", None, "stopped"])]}
-    doc["products"][10]["enabled"] = False        # 不自动续开的 stopped 永远不算卡住
+    doc["products"][10]["enabled"] = False        # enabled=false 的 stopped 永远不算卡住
     track(tracker, doc, mono=0.0)
     state = track(tracker, doc, mono=61.0)
     order = [(p["state"], p["stuck"]) for p in state["products"]]
@@ -705,7 +886,7 @@ def with_fields(name, **fields):
 def test_control_needs_a_status_that_looks_like_the_helpers(raw, why):
     """发控制指令（带着密钥）之前看的 control_refusal：除了刚刚连上并读懂了（not_ok 那一半见上一条），还要 schema 是 1、
     page 是契约里的七个代码之一。normalize 收任何 JSON 对象，{} 也算「连上了」：没有这两条，9334 上碰巧回 JSON 的
-    别的服务就拿得到密钥。存心照着契约回的进程挡不住（docs/flash-sale.md §9.4）。"""
+    别的服务就拿得到密钥。存心照着契约回的进程挡不住（见 app/pipeline_flash.py 文件头「控制（_flash_control）谁能发」）。"""
     tracker = fs.StatusTracker()
     assert tracker.control_refusal() == "not_ok"                    # 还没查过
     track(tracker, sample("idle"), mono=0.0)
@@ -841,10 +1022,9 @@ def test_the_panel_ranks_orders_and_quotes_numbers_like_the_backend():
     """前端 web/flash.js 有三处照抄了后端的东西，这里逐项对上，哪边改了另一边没跟就红：
     - flashRank 的排序表和 flash_sale._RANK（卡住的 0 档、认不出的最后一档）；
     - FLASH_ATTN_ORDER（浮层主句的先后）和 attention() 排出来的顺序；
-    - 文案里写死的数：连不上「每 15 秒再查一次」= POLL_DOWN_SEC，「停了超过 1 分钟」= STUCK_SEC，
-      没有回应「在 2 秒内」= HTTP_TIMEOUT_SEC，「30 秒内没看到」= CONTROL_WAIT_SEC，停止再试那句的「30 秒」「3 秒」=
+    - 文案里写死的数：「超过 1 分钟」「停止超过 1 分钟」= STUCK_SEC，「30 秒内状态未显示为」= CONTROL_WAIT_SEC，停止再试那句的「30 秒」「3 秒」=
       STOP_RETRY_SEC、STOP_RETRY_GAP_SEC（FLASH_STOP_RETRY_SEC、FLASH_STOP_RETRY_GAP_SEC），「开始」两下之间的 0.4 秒、6 秒 =
-      START_GUARD_SEC、START_CONFIRM_SEC（FLASH_START_GUARD_MS、FLASH_START_CONFIRM_MS，not_confirmed 那句里也写着）；
+      START_GUARD_SEC、START_CONFIRM_SEC（FLASH_START_GUARD_MS、FLASH_START_CONFIRM_MS，not_confirmed 的详情里写着这两个数）；
     - 控制那几张表：FLASH_ACTIONS = CONTROL_ACTIONS，FLASH_OWN_ERRORS = CONTROL_OWN_ERRORS（页面按它分「本程序这边的」和
       「闪购助手没有接受」），FLASH_QUIET_PAGES = START_QUIET_PAGES（开始后的过渡里不算要人处理的页面状态）。"""
     js = (Path(__file__).resolve().parent.parent / "web" / "flash.js").read_text(encoding="utf-8")
@@ -856,17 +1036,20 @@ def test_the_panel_ranks_orders_and_quotes_numbers_like_the_backend():
     every = fs.attention({"conn": "ok", "stale": True, "page": "captcha", "running": True, "paused_reason": "error",
                           "products": [{"stuck": True}]})
     assert order == every + fs.attention({"conn": "bad_response"})
-    assert fs.POLL_DOWN_SEC == 15 and "每 15 秒再查一次" in js and "Checking again every 15 sec." in js
-    assert fs.HTTP_TIMEOUT_SEC == 2 and "在 2 秒内没有回应" in js and "didn’t answer within 2 sec." in js
-    assert fs.STUCK_SEC == 60 and "停了超过 1 分钟" in js and "Stopped for over 1 min" in js
-    assert fs.CONTROL_WAIT_SEC == 30 and js.count("30 秒内没看到闪购助手") == 3 and js.count("within 30 sec.") == 3
+    assert fs.POLL_DOWN_SEC == 15
+    assert fs.HTTP_TIMEOUT_SEC == 2 and 'L("无响应", "Not responding")' in js
+    assert fs.STUCK_SEC == 60 and "停止超过 1 分钟" in js and "Stopped over 1 min" in js
+    assert 'L("超过 1 分钟", "Over 1 min")' in js and ' 个 · 超过 1 分钟", stuck + " · Over 1 min")' in js
+    assert fs.CONTROL_WAIT_SEC == 30 and js.count("30 秒内状态未显示为") == 3 and js.count("within 30 sec.") == 3
     for name, want in (("FLASH_STOP_RETRY_SEC", fs.STOP_RETRY_SEC), ("FLASH_STOP_RETRY_GAP_SEC", fs.STOP_RETRY_GAP_SEC),
                        ("FLASH_START_CONFIRM_MS", fs.START_CONFIRM_SEC * 1000), ("FLASH_START_GUARD_MS", fs.START_GUARD_SEC * 1000)):
         assert int(re.search(r"var {} = (\d+);".format(name), js).group(1)) == want, name
     assert (fs.START_GUARD_SEC, fs.START_CONFIRM_SEC) == (0.4, 6)
-    assert "第一下之后 0.4 到 6 秒之间才算" in js and "the second 0.4 to 6 sec after the first" in js
+    assert "两次间隔应大于 0.4 秒、小于 6 秒。" in js and "from 0.4 sec to 6 sec after the first." in js
     assert fs.ARM_ID.fullmatch("0123456789abcdef") and not fs.ARM_ID.fullmatch("x" * 65)
-    assert "在 2 秒内没有回应。看看状态" in js and "didn’t answer within 2 sec. Check" in js
+    assert ('flashCommandLine("unknown", action, [L("闪购助手未响应。", "Flash Sale Helper didn’t respond."), look])' in js
+            and 'look = L("查看状态是否变化。", "Check whether the status changes.")' in js
+            and 'L("「停止」已发送，结果未知", "Stop sent. Result unknown.")' in js)
     for name, want in (("FLASH_ACTIONS", fs.CONTROL_ACTIONS), ("FLASH_OWN_ERRORS", fs.CONTROL_OWN_ERRORS),
                        ("FLASH_QUIET_PAGES", fs.START_QUIET_PAGES)):
         got = json.loads(re.search(r"var {} = (\[[^\]]*\]);".format(name), js).group(1))

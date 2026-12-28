@@ -206,7 +206,7 @@ def test_the_hook_is_wired_to_the_real_status_broadcast(attention):
     async def ended():
         await p2.server.status("connecting", "")
         await p2.server.status("live", "")
-        await p2.server.status("ended", "上一场字幕在下方。")
+        await p2.server.status("ended", "")
     asyncio.run(ended())
     assert host2.calls == [] and len(attention) == 1
 
@@ -256,7 +256,7 @@ def test_an_idle_while_the_end_card_is_up_keeps_the_window_and_the_card(attentio
         p = bare_pipeline(host=host)
         p._float_on_status({"state": "live"})
         p._float_on_status({"state": end})
-        for detail in ("正在下载本地翻译模型：5%…", "正在下载本地翻译模型：10%…", "本地翻译已就绪，可以开始了。"):
+        for detail in ("正在下载翻译模型… 5%", "正在下载翻译模型… 10%", "本地翻译可用"):
             p._float_on_status({"state": "idle", "detail": detail})
         assert host.calls == [], end                          # 几条 idle 都不关
         assert len(attention) == 1, end                       # Dock 只在停下来的那一下跳过一次
@@ -299,8 +299,8 @@ def test_the_real_model_download_progress_after_an_end_keeps_the_end_card(attent
     async def go():
         await p.server.status("live", "")
         await p.server.status("ended", "")
-        await p._provision_note("正在准备本地翻译模型（约 1.1 GB，只需这一次）…")
-        await p._provision_note("正在下载本地翻译模型：40%（440 / 1100 MB，只需这一次）…")
+        await p._provision_note("正在准备翻译模型…\n约 1.1 GB，仅需下载一次。")
+        await p._provision_note("正在下载翻译模型… 40%")
     asyncio.run(go())
     assert [m["state"] for m in sent if m.get("type") == "status"] == ["live", "ended"]
     assert len([m for m in sent if m.get("type") == "notice"]) == 2
@@ -351,7 +351,7 @@ def test_a_failed_open_also_says_so_in_a_notice():
     error = asyncio.run(go())
     assert [m["type"] for m in sent] == ["config", "notice"]
     assert sent[0]["float_window"]["open"] is False
-    assert sent[1]["text"] == error and error.en == "Couldn’t open the Floating Window."
+    assert sent[1]["text"] == error and error.en == "Couldn’t open Floating Window"
     # 话里只有观察，没有原因（CLAUDE.md 第八条）
     assert not any(w in error.en.lower() for w in ("because", "probably", "likely", "due to"))
 

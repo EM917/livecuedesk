@@ -6,7 +6,8 @@
   - CLOCK_GAP_CLEAR_SEC（600 秒）没有再跳 → 服务端自己撤；停止之后也照样计时；
   - 又跳一次 → 重新挂出，「本场第 N 次」接着数，重新计时；
   - 审计里的 clock_gap 记录一条不少，也不多写别的记录；
-  - 只有这一条能关：别的提示（审计写不进去、网络断了……）发来 dismiss 也不理（CLAUDE.md 第六条）。
+  - 能关的只有名单里的：别的提示（审计写不进去、网络断了……）发来 dismiss 也不理。
+    2026-11-11 名单里多了「没有读到 TikTok 登录」那一条，见 tests/test_login_incident_dismiss.py。
 全部用桩件：不联网、不起 ffmpeg、不加载模型。
 """
 import asyncio
@@ -76,7 +77,7 @@ def test_a_new_gap_after_closing_shows_the_banner_again_with_the_next_count(monk
 
     run(scenario())
     text = _shown(server)["text"]
-    assert text.startswith("本场第 2 次：") and "电脑休眠或挂起了约 7 分钟" in text
+    assert text.startswith("电脑休眠约 7 分钟，未监听\n") and text.endswith("\n本场第 2 次。")
     assert len(of_type(rows_of(p.audit.path), "clock_gap")) == 2
     assert p._clock_gap_timer is not None             # 重新挂出，重新计时
 
@@ -94,7 +95,7 @@ def test_closing_what_the_page_saw_does_not_hide_a_newer_gap(monkeypatch, tmp_pa
 
     seen, done = run(scenario())
     assert done is False
-    assert _shown(server)["ts"] != seen and _shown(server)["text"].startswith("本场第 2 次：")
+    assert _shown(server)["ts"] != seen and _shown(server)["text"].endswith("\n本场第 2 次。")
     assert _clears(server) == []
 
 
@@ -120,7 +121,9 @@ def test_only_the_clock_gap_banner_can_be_closed(monkeypatch, tmp_path):
     assert results == [False] * (len(others) + 2)
     assert set(others) <= set(server.config["incidents"])
     assert [m for m in server.messages if m.get("type") == "incident" and m["level"] == "clear"] == []
-    assert Pipeline.DISMISSABLE_INCIDENTS == (KEY,)
+    assert Pipeline.DISMISSABLE_INCIDENTS == (KEY, Pipeline.LOGIN_INCIDENT, "session:crash_resumed",
+                                              "session:crash_restart", "api_probe",
+                                              "flash:self_stopped", "flash:gone", "flash:failing", "flash:dialog")
 
 
 def test_ten_quiet_minutes_clear_the_banner_and_a_new_gap_restarts_the_count_down(monkeypatch, tmp_path):
@@ -138,7 +141,7 @@ def test_ten_quiet_minutes_clear_the_banner_and_a_new_gap_restarts_the_count_dow
         assert abs(second.when() - loop.time() - 600.0) < 5.0 and ts2 != ts1
         # 第一次的计时器（万一已经排进了队列）到点也只认它自己那一条：收不掉第二次的
         assert await p._expire_clock_gap(ts1) is False
-        assert _shown(server)["text"].startswith("本场第 2 次：")
+        assert _shown(server)["text"].endswith("\n本场第 2 次。")
         assert await p._expire_clock_gap(ts2) is True
 
     run(scenario())
@@ -193,7 +196,7 @@ async def _close_then_expire(p, server, capsys):
 
 def test_closing_and_expiring_print_only_chinese_to_the_terminal_in_both_languages(monkeypatch, tmp_path,
                                                                                 capsys):
-    """终端永远是中文（CLAUDE.md 第九条）：英文界面下关掉、到点收起，终端打印的和中文界面逐字相同。"""
+    """终端永远是中文：英文界面下关掉、到点收起，终端打印的和中文界面逐字相同。"""
     outs = []
     for lang in (i18n.ZH, i18n.EN):
         (tmp_path / lang).mkdir()
@@ -216,10 +219,10 @@ def test_the_english_banner_counts_on_after_it_was_closed(monkeypatch, tmp_path)
     with i18n.use(i18n.EN):
         run(scenario())
         text = i18n.render(_shown(server)["text"], i18n.EN)
-    assert text.endswith(" This computer was asleep or suspended for about 7 min. The app wasn’t "
-                         "running, so that part of the stream wasn’t monitored. During streams, "
-                         "keep the computer plugged in with the lid open. This has happened 2 "
-                         "times this session.")
+    assert text.startswith("Computer slept for about 7 min. Not monitored.\n")
+    assert text.endswith(": this computer was asleep or suspended and wasn’t monitoring.\n"
+                         "During streams, keep the computer plugged in with the lid open.\n"
+                         "Times this session: 2.")
 
 
 def test_the_page_offers_the_close_button_on_exactly_the_same_banners():

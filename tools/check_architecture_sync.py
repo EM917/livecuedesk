@@ -1,12 +1,12 @@
 """架构图源文件的窄/宽几何漂移检查：不装 Archify 也能在 CI 里跑。
 
 docs/architecture/README.md 定的规矩是「每种语言两份几何、一套内容」——
-`audio-chain.{zh,en}.architecture.json`（README 用的窄画布）和
+`audio-chain.{zh,en}.architecture.json`（docs/architecture/mermaid*.md 里用的窄画布）和
 `audio-chain.{zh,en}.wide.architecture.json`（网页版用的宽画布）除坐标、画布
 尺寸和宽版独有的边界框（`boundaries`）外，节点、连线、卡片、引导视图、标题要
 逐字相同。这条约束只在人改 JSON 时靠自觉——2026-09-18 那次改 resolver 节点的
 文案就是两份各改一次，漏改一份不会报错、也不会让 `archify deliver` 失败，
-网页版和 README 图会悄悄不一致，直到有人肉眼对比出来。
+网页版和 mermaid 页里的图会悄悄不一致，直到有人肉眼对比出来。
 
 这个脚本只做比较，不依赖 Archify、不需要 Node：把两份 JSON 里公认是几何的键
 （位置、尺寸、画布、连线走线/标签偏移）剥掉、把宽版独有的 `boundaries` 去掉，

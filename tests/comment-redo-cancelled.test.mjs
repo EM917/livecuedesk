@@ -1,6 +1,6 @@
 // 弹幕重译在途时被收尾取消（停止、换主播、下播自然结束）：服务端补发一条 comment_redo(redo_state=cancelled)，
 // 不带说明（app/pipeline.py _retranslate_comment，b5-recog-input 第 1 轮审查）。以前它只记审计、不发终态，
-// 最后一个状态停在 pending，按钮一直灰着写「重译中…」，点不了第二次，要等页面重连或刷新才恢复。
+// 最后一个状态停在 pending，按钮一直灰着写「重译中」，点不了第二次，要等页面重连或刷新才恢复。
 // 这里钉页面这一侧：web/app.js receiveCommentRedo 把 pending、failed 以外的取值都当成复位——收到 cancelled，
 // 按钮回到「重译」、能再点、不留说明。服务端什么时候发、发什么由 tests/test_comment_redo.py 钉着。
 // 中英两种页面都真跑 web/app.js（tests/desktop-page.mjs）。
@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { loadDesktop, hello, T } from "./desktop-page.mjs";
 
 const BUTTON = {
-  zh: { idle: "重译", busy: "重译中…" },
+  zh: { idle: "重译", busy: "重译中" },
   en: { idle: "Retranslate", busy: "Retranslating…" },
 };
 const CLAUDE_ENGINE = { type: "engine", engine: "claude", keys: { ANTHROPIC_API_KEY: "…abcd" },

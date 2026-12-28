@@ -2,9 +2,9 @@
 //
 // 页面在 node:vm 里真的跑一遍（脚手架见 tests/desktop-dom.mjs），中文页、英文页各走一遍：
 //   U7 首次下载识别模型：status 带结构化的 progress（kind 为 model_download）时，中间卡片写下载进度；
-//      顶部横幅照旧是服务端那整句。没有 progress 的连接中（detail 再长）卡片照旧写「正在连接 @…」，
+//      顶部横幅照旧是服务端那几行。没有 progress 的连接中（detail 再长）卡片照旧写「正在连接 @…」，
 //      不把横幅那句搬进来；
-//   U8 直播中这一场还没出过字幕：中间卡片写「等待第一句字幕…」，第一句一到就收起（直播中清空过字幕、
+//   U8 直播中这一场还没出过字幕：中间卡片写「等待字幕」，第一句一到就收起（直播中清空过字幕、
 //      再开下一场也一样）；
 //      第二场起弹幕栏只数这一场的弹幕，上一场的弹幕和分隔线不算，空态那句照样出来；
 //      页面重连时 hello 的 status 先到、回放字幕后到，「正在连接」挪回末尾、改成一行并跟到底部；
@@ -23,28 +23,28 @@ const TEXT = {
   en: {
     connecting: "Connecting to @luna_demo…",
     download: (p) => "Downloading speech model… " + p + "%",
-    waiting: "Waiting for the first caption…",
-    cmtConnected: "Connected. Waiting for comments…",
-    cmtDisconnected: "Disconnected. Reconnecting…",
-    badInput: /^This isn’t a live link or username\. .*Display names won’t work\.$/,
+    waiting: "Waiting for captions…",
+    cmtConnected: "No comments",
+    cmtDisconnected: "Comments not connected",
+    badInput: /^Link or username not recognizedThe @username is on the streamer’s profile\. Display names don’t work\.$/,
     ready: "Ready",
   },
   zh: {
     connecting: "正在连接 @luna_demo…",
-    download: (p) => "正在下载识别模型… " + p + "%",
-    waiting: "等待第一句字幕…",
-    cmtConnected: "已连接，等待观众发评论…",
-    cmtDisconnected: "评论流断开，重连中…",
-    badInput: /^认不出这个输入：请粘贴直播间链接，或输入主播的英文用户名.*中文昵称不行）。$/,
+    download: (p) => "正在下载语音模型… " + p + "%",
+    waiting: "等待字幕",
+    cmtConnected: "暂无弹幕",
+    cmtDisconnected: "弹幕未连接",
+    badInput: /^无法识别链接或用户名@用户名见主播主页，昵称不可用。$/,
     ready: "待机",
   },
 };
 // 服务端发的下载进度那句（app/pipeline.py _model_download_progress 的样子，虚构的数）：只进横幅
 const DL_DETAIL = {
-  en: "Downloading speech model large-v3-turbo… 37% (600 of 1620 MB, first time only). Keep this window open.",
-  zh: "正在下载识别模型 large-v3-turbo：37%（600 / 1620 MB，仅首次需要，请保持窗口打开）…",
+  en: "Speech model: Downloading… 37%\nlarge-v3-turbo, 600 of 1620 MB, first time only.\nKeep this window open while it downloads.",
+  zh: "语音模型：下载中 37%\nlarge-v3-turbo，600 / 1620 MB，仅首次需要。\n下载期间请勿关闭窗口。",
 };
-const RESOLVING = { en: "Getting the stream URL…", zh: "正在解析直播流地址…" };
+const RESOLVING = { en: "Live stream: Looking up the stream URL…", zh: "直播流：正在获取流地址…" };
 
 function hello(page, status, extra = {}) {
   page.push({ type: "hello", config: Object.assign({ status, room_url: ROOM, version: "1.2.3" }, extra) });
@@ -57,11 +57,17 @@ const comment = (page, id, more = {}) =>
   page.push(Object.assign({ type: "comment", id: "c" + id, user: "ana", text: "hola " + id, ts: T + id,
                             state: "same" }, more));
 const isShown = (el) => !el.classList.contains("hidden");
-const hint = (page) => ({
-  shown: isShown(page.el("connect-hint")),
-  inline: page.el("connect-hint").classList.contains("inline"),
-  text: page.el("connect-hint-text").textContent,
-});
+// parent：卡片现在挂在谁下面。不是 .inline 的那张要在取景框 #live-frame 里（字幕区中间、看得见的地方；app.js
+// syncConnectHint 把它挪回去），.inline 的那张是 #history 末尾的一行。假 DOM 不按页面源码建树，挂在哪全看 app.js 挪没挪
+const hint = (page) => {
+  const el = page.el("connect-hint");
+  return {
+    shown: isShown(el),
+    inline: el.classList.contains("inline"),
+    text: page.el("connect-hint-text").textContent,
+    parent: el.parentNode ? el.parentNode.id : null,
+  };
+};
 const kids = (page) => page.el("history").children;
 const lastChild = (page) => kids(page)[kids(page).length - 1];
 
@@ -75,25 +81,27 @@ for (const lang of ["en", "zh"]) {
 
   // ---- U7 ------------------------------------------------------------------------------------------
 
-  test(lang + "：U7 首次下载模型：中间卡片写下载进度，横幅照旧是服务端那整句", () => {
+  test(lang + "：U7 首次下载模型：中间卡片写下载进度，横幅照旧是服务端那几行", () => {
     const page = runDesktop(lang);
     hello(page, { state: "connecting", detail: DL_DETAIL[lang], progress: { kind: "model_download", pct: 37 } });
-    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.download(37) });
-    assert.equal(page.el("status-banner").textContent, DL_DETAIL[lang]);
+    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.download(37), parent: "live-frame" });
+    // 第一行是主行，其余几行收在「详情」后面
+    const [main, ...more] = DL_DETAIL[lang].split("\n");
+    assert.equal(page.el("status-banner").textContent, main + (lang === "en" ? "Details" : "详情") + more.join(""));
     assert.equal(isShown(page.el("status-banner")), true);
     // 进度往前走：每条 status 都带着新的百分比
     status(page, "connecting", DL_DETAIL[lang].replace("37", "64"), { progress: { kind: "model_download", pct: 64 } });
     assert.equal(hint(page).text, W.download(64));
     // 下载完、接着解析流地址：那条 status 不带 progress，卡片回到「正在连接」
     status(page, "connecting", RESOLVING[lang]);
-    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.connecting });
+    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.connecting, parent: "live-frame" });
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
   test(lang + "：U7 普通的连接中（只有 detail）：卡片写「正在连接 @…」，不重复横幅那句", () => {
     const page = runDesktop(lang);
     hello(page, { state: "connecting", detail: RESOLVING[lang] });
-    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.connecting });
+    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.connecting, parent: "live-frame" });
     assert.equal(page.el("status-banner").textContent, RESOLVING[lang]);
     assert.notEqual(hint(page).text, page.el("status-banner").textContent);
     // 下载进度的那句 detail 没带 progress（老版本服务端）：同样不搬进卡片
@@ -111,16 +119,16 @@ for (const lang of ["en", "zh"]) {
     assert.equal(hint(page).text, W.download(37));
     assert.equal(hint(page).shown, true);
     hello(page, { state: "connecting", detail: DL_DETAIL[lang], progress: { kind: "model_download", pct: 52 } });
-    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.download(52) });
+    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.download(52), parent: "live-frame" });
   });
 
   // ---- U8：直播中的第一句之前 ------------------------------------------------------------------------
 
-  test(lang + "：U8 直播中、这一场还没出字幕：中间卡片写「等待第一句字幕…」，第一句一到就收起", () => {
+  test(lang + "：U8 直播中、这一场还没出字幕：中间卡片写「等待字幕」，第一句一到就收起", () => {
     const page = runDesktop(lang);
     hello(page, { state: "connecting", detail: RESOLVING[lang] });
     status(page, "live");
-    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.waiting });
+    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.waiting, parent: "live-frame" });
     assert.equal(isShown(page.el("status-banner")), false, "直播中没有横幅：卡片是这时唯一的说明");
     caption(page, 1);
     assert.equal(hint(page).shown, false);
@@ -129,7 +137,7 @@ for (const lang of ["en", "zh"]) {
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
-  test(lang + "：U8 页面打开时已经在直播、回放里有这一场的字幕：不写「等待第一句」", () => {
+  test(lang + "：U8 页面打开时已经在直播、回放里有这一场的字幕：不写「等待字幕」", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1, { replay: true });
@@ -137,17 +145,17 @@ for (const lang of ["en", "zh"]) {
     assert.equal(hint(page).shown, false);
   });
 
-  test(lang + "：U8 回放里只有上一场的字幕（这一场的分隔线在最后）：写「等待第一句」，改成末尾一行", () => {
+  test(lang + "：U8 回放里只有上一场的字幕（这一场的分隔线在最后）：写「等待字幕」，改成末尾一行", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1, { replay: true });
     caption(page, 2, { replay: true, restore: true });
     page.push({ type: "session_break", ts: T + 30, streamer: "luna_demo", replay: true });
-    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.waiting });
+    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.waiting, parent: "history" });
     assert.equal(lastChild(page), page.el("connect-hint"), "这一行在上一场字幕的下面");
   });
 
-  test(lang + "：U8 停止后再开：上一场字幕还在，「等待第一句」是末尾一行；新一场第一句到了收起", () => {
+  test(lang + "：U8 停止后再开：上一场字幕还在，「等待字幕」是末尾一行；新一场第一句到了收起", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1);
@@ -156,15 +164,15 @@ for (const lang of ["en", "zh"]) {
     assert.equal(hint(page).shown, false);
     status(page, "connecting", RESOLVING[lang]);
     page.push({ type: "session_break", ts: T + 60, streamer: "luna_demo" });
-    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.connecting });
+    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.connecting, parent: "history" });
     status(page, "live");
-    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.waiting });
+    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.waiting, parent: "history" });
     assert.equal(lastChild(page), page.el("connect-hint"));
     caption(page, 3);
     assert.equal(hint(page).shown, false);
   });
 
-  test(lang + "：U8 直播中点了清空字幕：这一场早就出过字幕，不改写成「等待第一句」", () => {
+  test(lang + "：U8 直播中点了清空字幕：这一场早就出过字幕，不改写成「等待字幕」", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1);
@@ -178,7 +186,7 @@ for (const lang of ["en", "zh"]) {
   // 「这一场出没出过字幕」要在返回之前归零，不然新一场沿用上一场的「出过」，中间什么都不写
   for (const viaIdle of [false, true]) {
     test(lang + "：U8 直播中清空字幕后开下一场（" + (viaIdle ? "停止再开" : "直接换主播") +
-         "）：中间卡片写「等待第一句字幕…」", () => {
+         "）：中间卡片写「等待字幕」", () => {
       const page = runDesktop(lang);
       hello(page, { state: "live", detail: "" });
       caption(page, 1);
@@ -189,21 +197,21 @@ for (const lang of ["en", "zh"]) {
       status(page, "connecting", RESOLVING[lang]);
       page.push({ type: "session_break", ts: T + 60, streamer: "luna_demo" });
       assert.equal(page.el("history").querySelectorAll(".session-sep").length, 0, "没有字幕：不画分隔线（提前返回的那条路）");
-      assert.deepEqual(hint(page), { shown: true, inline: false, text: W.connecting });
+      assert.deepEqual(hint(page), { shown: true, inline: false, text: W.connecting, parent: "live-frame" });
       status(page, "live");
-      assert.deepEqual(hint(page), { shown: true, inline: false, text: W.waiting });
+      assert.deepEqual(hint(page), { shown: true, inline: false, text: W.waiting, parent: "live-frame" });
       caption(page, 2);
       assert.equal(hint(page).shown, false);
       if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
     });
   }
 
-  test(lang + "：U8 连接中又回到直播中（流断了重连上）：这一场出过字幕，不写「等待第一句」", () => {
+  test(lang + "：U8 连接中又回到直播中（流断了重连上）：这一场出过字幕，不写「等待字幕」", () => {
     const page = runDesktop(lang);
     hello(page, { state: "live", detail: "" });
     caption(page, 1);
     status(page, "connecting", RESOLVING[lang]);
-    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.connecting });
+    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.connecting, parent: "history" });
     status(page, "live");
     assert.equal(hint(page).shown, false);
   });
@@ -220,7 +228,7 @@ for (const lang of ["en", "zh"]) {
     hello(page, { state: "connecting", detail: RESOLVING[lang] });            // 重连：status 先于回放
     for (let id = 1; id <= 12; id++) caption(page, id, { replay: true, restore: id === 12 });
     assert.equal(lastChild(page), page.el("connect-hint"), "提示在回放字幕的下面");
-    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.connecting });
+    assert.deepEqual(hint(page), { shown: true, inline: true, text: W.connecting, parent: "history" });
     assert.equal(box.querySelectorAll(".cap").length, 12);
     assert.equal(box.scrollTop, box.scrollHeight, "跟到底部，提示在视野里");
     // 回放之后又来了实时字幕（连接中也可能到）：提示照样留在末尾
@@ -238,7 +246,7 @@ for (const lang of ["en", "zh"]) {
     caption(page, 1);
     assert.equal(hint(page).shown, false, "断线前这一场出过字幕");
     hello(page, { state: "live", detail: "" });
-    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.waiting });
+    assert.deepEqual(hint(page), { shown: true, inline: false, text: W.waiting, parent: "live-frame" });
     const fresh = runDesktop(lang);
     hello(fresh, { state: "live", detail: "" });
     assert.deepEqual(hint(fresh), hint(page), "和刚打开的页面收到同一个 hello 一样");
@@ -279,7 +287,7 @@ for (const lang of ["en", "zh"]) {
       assert.equal(list.querySelectorAll(".cmt-item").length, prevComments ? 1 : 0);
       assert.equal(isShown(page.el("comment-empty")), true);
       assert.equal(page.el("comment-empty").textContent, W.cmtConnected);
-      // 评论流状态变了，空态跟着改说法
+      // 弹幕连接状态变了，空态跟着改说法
       page.push({ type: "comment_source", backend: "disconnected" });
       assert.equal(page.el("comment-empty").textContent, W.cmtDisconnected);
       // 这一场的第一条弹幕：空态收起

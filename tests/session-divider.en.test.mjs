@@ -1,6 +1,6 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 场次分隔线的英文（web/session-divider.js，spec §12.1 G6）。中文断言在 tests/session-divider.test.mjs。
-// 时间两种语言都是 24 小时制 HH:MM:SS（docs/i18n-style.md §2.4），前后的 ── 不变。
+// 时间两种语言都是 24 小时制 HH:MM:SS，前后的 ── 不变。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -19,18 +19,18 @@ test("语言确实是英文（不然下面全是空转）", () => {
   assert.equal(require("../web/i18n.js").UI_LANG, "en");
 });
 
-test("有主播名：── HH:MM:SS Now monitoring @x ──", () => {
+test("有主播名：── HH:MM:SS · @x ──", () => {
   const ts = 1759212089;
-  assert.equal(D.sessionDividerText({ ts, streamer: "lamejorcrema" }),
-    "── " + hhmmss(ts) + " Now monitoring @lamejorcrema ──");
+  assert.equal(D.sessionDividerText({ ts, streamer: "demo_cosas01" }),
+    "── " + hhmmss(ts) + " · @demo_cosas01 ──");
 });
 
 test("没有主播名：写 New session，不编造主播身份", () => {
   const ts = 1759212089;
   for (const msg of [{ ts }, { ts, streamer: "" }]) {
-    assert.equal(D.sessionDividerText(msg), "── " + hhmmss(ts) + " New session ──");
+    assert.equal(D.sessionDividerText(msg), "── " + hhmmss(ts) + " · New session ──");
   }
   const text = D.sessionDividerText(undefined);
-  assert.match(text, /^── \d\d:\d\d:\d\d New session ──$/);
+  assert.match(text, /^── \d\d:\d\d:\d\d · New session ──$/);
   assert.ok(!CJK.test(text), text);
 });

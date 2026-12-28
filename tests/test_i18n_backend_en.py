@@ -165,13 +165,15 @@ def _install_hint_on(monkeypatch, platform):
     """localmodel.install_hint 按 sys.platform 给三种说法：只在调它的那一下换平台，事件循环和别的
     代码都不在改过的平台下跑。"""
     from app import localmodel
-    real = localmodel.install_hint
+    # 连着换几次平台时都要包最初那个函数：套在上一层外面的话，里层改的平台会盖掉外层的
+    real = getattr(localmodel.install_hint, "_real", localmodel.install_hint)
 
     def hint():
         with monkeypatch.context() as mp:
             mp.setattr(sys, "platform", platform)
             return real()
 
+    hint._real = real
     monkeypatch.setattr(localmodel, "install_hint", hint)
 
 
@@ -204,7 +206,7 @@ def _rows_from_other_modules(monkeypatch, tmp_path):
     terms = tmp_path / "banned_terms.txt"
     terms.write_text("curar\nre:perdí \\d+ kilos\nhola # saludo\n¡¿!\n", encoding="utf-8")
     rows["watchlist"] = run(selfcheck.check_watchlist(load_detector(str(terms))))
-    # 浏览器登录态行 × browser_login 的观察、步骤与 LOGIN_STEPS
+    # 浏览器登录行 × browser_login 的观察、步骤与 LOGIN_STEPS
     monkeypatch.setattr(bl, "fda_targets", lambda *a, **k: [FDA_PATH])
     rows["login-none"] = selfcheck._browser_login_row({})
     rows["login-blocked"] = selfcheck._browser_login_row({"chrome": bl.BLOCKED,
@@ -233,46 +235,67 @@ def test_selfcheck_rows_made_of_other_modules_text_reach_the_page_in_english(
     en_got = results[i18n.EN][2]
     assert_no_chinese_on_the_page(en_got)
     shown = dict(zip(rows, next(m for m in en_got if m["type"] == "selfcheck")["checks"]))
-    fix = shown["asr"]["fix"]
-    assert fix.startswith("GPU acceleration couldn’t be installed (attempted 2026-09-20, pip "
-                          "returned 1). The app won’t retry when it starts. "), fix
-    assert ". When you’re not monitoring, you can also run this in " in fix, fix
-    assert fix.endswith("mlx-whisper\". Then reopen the app."), fix
+    more = shown["asr"]["more"].split("\n")
+    assert shown["asr"]["state"] == "Not using GPU" and len(more) == 4, more
+    assert more[1].startswith("The GPU acceleration component couldn’t be installed (2026-09-20, code 1). "
+                              "Reopening the app doesn’t retry it. "), more
+    assert more[2] == ("To install it manually, run this command in Terminal after the stream, then reopen the "
+                       "app."), more
+    assert more[3].endswith("mlx-whisper\""), more
     assert shown["ffmpeg-bundled"]["detail"] == "Working (built-in imageio-ffmpeg)"
     assert shown["ffmpeg-system"]["detail"] == "Working (system ffmpeg)"
     watchlist = shown["watchlist"]["detail"]
     assert watchlist.startswith("1 entry active. “re:perdí \\d+ kilos” (line 2) never matches: "
-                                "Accents are removed before matching"), watchlist
+                                "Change “í” to [ií]"), watchlist
     assert "“¡¿!” (line 4) isn’t active" in watchlist, watchlist
-    assert shown["login-none"]["fix"] == "Sign in to TikTok in Chrome (or Safari), then try again."
+    terms = shown["watchlist"]["more"].split("\n")
+    assert shown["watchlist"]["state"] == "1 term · Needs checking" and len(terms) == 4, terms
+    # 界面用词表体检的新字（ui_text），审计记的 detail 仍是原句
+    zh_got = results[i18n.ZH][2]
+    zh_row = dict(zip(rows, next(m for m in zh_got if m["type"] == "selfcheck")["checks"]))["watchlist"]
+    assert zh_row["more"].split("\n") == [
+        "第 2 行「re:perdí \\d+ kilos」无法匹配：将「í」改为 [ií]", "第 3 行「hola # saludo」无法匹配：# 说明被计入词条，需单独成行",
+        "第 4 行「¡¿!」未生效：去除标点后内容为空", "修改 banned_terms.txt 后，点「停止」，再点「开始翻译」。"]
+    assert rows["watchlist"]["detail"] == (
+        "1 条已生效；第 2 行「re:perdí \\d+ kilos」匹配不上：把「í」改成 [ií]；"
+        "第 3 行「hola # saludo」匹配不上：# 后面的说明被当成词条的一部分了，要单独写一行；"
+        "第 4 行「¡¿!」没有生效：去掉标点后什么都不剩，没有生效")
+    assert terms[-1] == "Edit banned_terms.txt, then click Stop, then click Start.", terms
+    assert shown["login-none"]["state"] == "No browser found"
+    assert shown["login-none"]["more"] == ("This only affects streams that need a sign-in.\n"
+                                           "Sign in to TikTok in Safari or Chrome.")
     blocked = shown["login-blocked"]
-    assert blocked["detail"].startswith("Chrome: macOS didn’t allow access; Safari: readable, but "
-                                        "no TikTok sign-in cookie"), blocked
-    assert blocked["fix"].startswith("macOS didn’t allow the app to read browser data. Follow these three "
-                                     "steps to turn on Full Disk Access for Python:\n1. Open System Settings > "
-                                     "Privacy & Security > Full Disk Access.")
-    assert "“{}”".format(FDA_PATH) in blocked["fix"]
-    assert blocked["fix"].endswith(" Sign in to TikTok in Chrome (or Safari), then try again.")
-    assert shown["login-ok"]["detail"] == "Chrome: found a TikTok sign-in"
+    assert blocked["detail"] == ("Can’t read Chrome. macOS hasn’t given the app access. Safari: no TikTok sign-in "
+                                 "found. Only streams that need a sign-in use this."), blocked
+    assert (blocked["state"], blocked["more_label"]) == ("No access", "Allow")
+    assert blocked["more"].startswith("This access applies to Python, so other scripts it runs can also read "
+                                     "protected data. Turn it off when no longer needed.\n"
+                                     "Chrome: no access; Safari: no TikTok sign-in found\n"
+                                     "This only affects streams that need a sign-in.\nTurn on Full Disk Access for Python:\n1. Open System Settings > Privacy & "
+                                     "Security > Full Disk Access.\n")
+    assert "“{}”".format(FDA_PATH) in blocked["more"]
+    assert blocked["more"].endswith("\nSign in to TikTok in Safari or Chrome.")
+    assert shown["login-ok"]["detail"] == "Chrome: found a TikTok sign-in" and shown["login-ok"]["state"] == "Chrome"
     refused = shown["login-first-refused"]
     assert refused["level"] == "warn" and refused["recheck"] is True
-    assert refused["detail"] == ("Safari: macOS didn’t allow access; Chrome: found a TikTok sign-in. When looking up "
-                                 "the stream URL, the app first reads the TikTok sign-in from Safari only and skips "
-                                 "that step when it can’t read it. Only live streams where TikTok provides the stream "
-                                 "URL only to signed-in viewers need this. Other live streams aren’t affected.")
-    assert refused["fix"].startswith("macOS didn’t allow the app to read browser data. Follow these three steps")
-    assert "“{}”".format(FDA_PATH) in refused["fix"] and "Sign in to TikTok" not in refused["fix"]
-    for platform in ("darwin", "win32", "linux"):
-        google = shown["google-" + platform]["fix"]
-        assert google.startswith("For fully local translation with no request caps: "), google
-        assert "ollama.com" in google, google
+    assert refused["detail"] == ("Can’t read Safari. macOS hasn’t given the app access. Found a sign-in in Chrome. "
+                                 "Only streams that need a sign-in use this.")
+    assert "“{}”".format(FDA_PATH) in refused["more"] and "Sign in to TikTok" not in refused["more"]
+    for platform, step in (("darwin", "1. Download Ollama from ollama.com"),
+                           ("win32", "1. Download and install Ollama from ollama.com"),
+                           ("linux", "1. Install Ollama by following the instructions on ollama.com")):
+        google = shown["google-" + platform]
+        assert google["state"] == "Google (free)" and "more_label" not in google, google
+        more = google["more"].split("\n")
+        assert more[0] == "Captions are sent to Google.", google
+        assert more[2] == "To translate on this computer:" and more[3].startswith(step), google
     # 中文那次拼出来的是各模块自己的中文句子
     zh_checks = next(m for m in results[i18n.ZH][2] if m["type"] == "selfcheck")["checks"]
-    assert zh_checks[0]["fix"].startswith("2026-09-20 安装 GPU 加速组件没成功（pip 返回 1）")
+    assert "\nGPU 加速组件安装失败（2026-09-20，代码 1）。" in zh_checks[0]["more"]
 
 
 def _failing_rows(monkeypatch):
-    """三种真的 fail 行：找不到 ffmpeg（有 fix）、探测硬件出错（没有 fix，提示条改用 detail）、
+    """三种真的 fail 行：找不到 ffmpeg、探测硬件出错、
     违禁词表为空。"""
     from app import ffmpeg_bin, hwdetect, selfcheck
 
@@ -290,7 +313,7 @@ def _failing_rows(monkeypatch):
 def test_the_selfcheck_banner_is_built_from_real_check_names_and_fixes(
         monkeypatch, tmp_path, capsys):
     """顶栏的自检提示（pipeline._selfcheck_incident_text）接上 selfcheck.NAMES 的名字和各行真的
-    fix / detail：一项、换一项、三项。"""
+    more / detail：一项、换一项、三项。"""
     ffmpeg, asr, watchlist = _failing_rows(monkeypatch)
 
     async def publish(p):
@@ -305,16 +328,18 @@ def test_the_selfcheck_banner_is_built_from_real_check_names_and_fixes(
         return [m["text"] for m in results[lang][2]
                 if m.get("id") == Pipeline.SELFCHECK_INCIDENT and m.get("level") != "clear"]
 
+    see = ("停止监听后，可在「记录与系统 > 启动自检」中查看。",
+           "After you click Stop, see Records and System > Startup Check.")
     assert banners(i18n.EN) == [
-        "Startup Check: Audio (ffmpeg) isn’t working. Quit and reopen the app to install it "
-        "automatically.",
-        "Startup Check: Speech Recognition isn’t working. Couldn’t detect the hardware: sysctl "
-        "failed",
-        "Startup Check: 3 items aren’t working (Audio (ffmpeg), Speech Recognition, Banned-Term "
-        "List)"]
-    assert banners(i18n.ZH) == ["自检：音频组件 ffmpeg 未生效——关闭程序后重新打开，会自动补装",
-                                "自检：语音识别 未生效——硬件探测失败：sysctl failed",
-                                "自检：3 项未生效（音频组件 ffmpeg、语音识别、违禁词表）"]
+        "Audio unavailable\nffmpeg is missing, so the app can’t receive stream audio.\n"
+        "Reopen the app to install the missing component automatically.\n" + see[1],
+        "Speech Recognition check failed\nCouldn’t read this computer’s hardware information, so the app can’t tell "
+        "whether speech recognition works.\nDetails: sysctl failed\n" + see[1],
+        "Startup Check: 3 issues\nAudio, Speech Recognition, Banned-Term List\n" + see[1]]
+    assert banners(i18n.ZH) == [
+        "音频组件不可用\n缺少 ffmpeg，无法接收直播声音。\n重新打开程序，缺少的组件会自动安装。\n" + see[0],
+        "语音识别检查失败\n无法读取本机硬件信息，无法确认语音识别是否可用。\n技术细节：sysctl failed\n" + see[0],
+        "启动自检：3 项异常\n音频组件、语音识别、违禁词表\n" + see[0]]
 
 
 @pytest.mark.parametrize("login", [
@@ -392,13 +417,13 @@ def test_engine_notes_name_the_engines_in_english(monkeypatch, tmp_path):
         run(scenario())
     assert_no_chinese_on_the_page([i18n.render(m, i18n.EN) for m in server.messages])
     notes = notices_en(server)
-    assert notes[0].startswith("Claude returned HTTP 403. This session switched to Local Hy-MT2 "
-                               "1.8B to keep translating."), notes
-    assert "the app switched to Google (free) to keep translating" in notes[1], notes
+    assert notes[0].startswith("Claude unavailable. Using Local Hy-MT2 1.8B.\n"
+                               "Claude returned code 403.\n"), notes
+    assert notes[1].startswith("DeepL quota used up. Captions are sent to Google.\n"), notes
     labels = {i18n.render(m["active_label"], i18n.EN) for m in server.messages
               if m.get("type") == "engine"}
     assert labels and labels <= {"Local Hy-MT2 1.8B", "Google (free)"}, labels
     banner = [i18n.render(m["text"], i18n.EN) for m in server.incidents(Pipeline.ENGINE_INCIDENT)
               if m["level"] != "clear"]
-    assert banner and banner[-1].startswith("Local Hy-MT2 1.8B returned no translation 3 times "
-                                            "in a row."), banner
+    assert banner and banner[-1].startswith("Translation Engine: No translation from Local Hy-MT2 1.8B · "
+                                            "Banned-term alerts not affected\nNo translation 3 times in a row."), banner

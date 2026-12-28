@@ -1,12 +1,12 @@
 @echo off
-REM Windows 双击启动器：双击本文件即可启动 TikTok 直播同传
+REM Windows 双击启动器：双击本文件即可启动 LiveCueDesk
 chcp 65001 >nul
-title TikTok 直播同传
+title LiveCueDesk
 echo ==============================================
-echo   TikTok 直播同传 正在启动…
-echo   这个黑色窗口就是程序本身，请保持打开，
-echo   关掉它程序就会退出。
-echo   字幕会显示在弹出的应用窗口里。
+echo   LiveCueDesk 正在启动…
+echo   保持此窗口打开。
+echo   关闭此窗口将退出程序。
+echo   字幕显示在 LiveCueDesk 窗口中。
 echo ==============================================
 cd /d "%~dp0"
 
@@ -28,12 +28,12 @@ if %errorlevel%==0 (
 )
 
 echo.
-echo [未检测到 Python 3.10 或更新的版本] 需要先安装 Python 3.10 或更新的版本才能运行（免费，约 2 分钟）：
-echo   1. 已为你打开下载页 https://www.python.org/downloads/
-echo   2. 下载 Windows 安装包并完成安装（按默认选项装即可）
-echo   3. 装好后重新双击本文件
+echo [未检测到 Python 3.10 或更高版本] 需要安装 Python（免费，约 2 分钟）：
+echo   1. 下载页已打开：https://www.python.org/downloads/
+echo   2. 下载 Windows 安装包，按默认选项安装
+echo   3. 重新双击此文件
 echo.
-echo （在微软商店里搜索 Python 安装也可以）
+echo 也可从微软商店安装 Python
 start https://www.python.org/downloads/
 pause
 exit /b 1
@@ -41,6 +41,6 @@ exit /b 1
 :after
 if %errorlevel% neq 0 (
     echo.
-    echo 程序已退出。上面如有报错信息，请截图反馈；直接关闭本窗口即可。
+    echo 程序已退出。如需反馈，可截取上方的错误信息。此窗口可以关闭。
     pause
 )

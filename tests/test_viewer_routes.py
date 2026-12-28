@@ -73,7 +73,7 @@ def test_the_four_viewer_files_are_served(hub, name):
 
 
 @pytest.mark.parametrize("name", [
-    "app.js", "index.html", "style.css", "normalize.js", "alerts.js", "follow.js",
+    "app.js", "index.html", "style.css", "normalize.js", "alerts.js", "follow.js", "conditions.js", "detail.js",
     "../settings.json", "%2e%2e/settings.json", "..%2fsettings.json",
     "..", "../../etc/passwd", "viewer.html/../app.js", "", "VIEWER.HTML",
     "banned_terms.txt", "settings.json",

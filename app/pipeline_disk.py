@@ -81,22 +81,26 @@ class DiskSpaceMixin:
         if state in ("connecting", "live") or (
                 self._stream_task is not None and not self._stream_task.done()):
             await self.server.broadcast({"type": "notice",
-                                         "text": L("直播进行中不删除文件，先点「停止」",
-                                                   "Files can’t be deleted during a stream. "
-                                                   "Click Stop first.")})
+                                         "text": L("直播中无法删除",
+                                                   "Can’t delete during a stream")})
             return
         asr, ollama = self._disk_active()
         models = await self._ollama_models()
         current_log = getattr(self.audit, "path", None) if self.audit else None
+        kept_log = []
         freed, done, failed = await diskspace.delete(
             ids, ollama_models=models, ollama_delete=self._ollama_delete,
-            current_log=current_log, active_asr=asr, active_ollama=ollama)
-        text = LN(len(done), "已删除 {} 项，释放 {}", "Deleted 1 item and freed {1}.",
-                  "Deleted {0} items and freed {1}.").format(len(done), diskspace.human(freed))
+            current_log=current_log, active_asr=asr, active_ollama=ollama, log=kept_log)
+        text = LN(len(done), "已删除 {} 项，释放 {}", "Deleted 1 item, freed {1}",
+                  "Deleted {0} items, freed {1}").format(len(done), diskspace.human(freed))
         if failed:
-            # 未删除的说明由 diskspace.delete 给出；连起来之后整体截断，中英两句各截各的
-            text += L("；未删除：", " Not deleted: ") + bimap(lambda s: s[:300],
-                                                         L("；", "; ").join(failed))
-        print("[磁盘] " + text)
+            # 哪几项没删、为什么由 diskspace.delete 给出；连起来之后整体截断，中英两句各截各的
+            kept = L("未删除：", "Not deleted: ") + bimap(lambda s: s[:300], L("、", ", ").join(failed))
+            text = text + L("。", ". ") + kept if done else kept
+        # 终端和运行日志照旧写界面改短以前的整句：一项没删也写「已删除 0 项」
+        said = "已删除 {} 项，释放 {}".format(len(done), diskspace.human(freed))   # i18n: terminal
+        if kept_log:
+            said += "；未删除：" + "；".join(kept_log)[:300]   # i18n: terminal
+        print("[磁盘] " + said)
         await self.server.broadcast({"type": "notice", "text": text})
         await self._publish_disk()

@@ -56,6 +56,16 @@ def test_the_join_exemptions_still_point_at_a_join():
             assert key in joins, (path, key)
 
 
+def test_the_unit_only_exemptions_still_point_at_a_noted_line():
+    """JS_ZH_UNIT_ONLY 按那一句代码登记：代码改了、或行尾的 i18n: data 没了，登记就过期了。"""
+    for path, entries in rules.JS_ZH_UNIT_ONLY.items():
+        lines = P.read(path).splitlines()
+        for code, why in entries.items():
+            hit = [line for line in lines if code in line]
+            assert len(hit) == 1 and "// i18n: data" in hit[0], (path, code)
+            assert why
+
+
 @pytest.mark.parametrize("path,src,marked", [
     ("app/x.py", "# i18n: done\nX = 1\n", True),
     ("app/x.py", "X = 1  # i18n: done\n", True),
@@ -246,7 +256,7 @@ def test_html_text_and_attributes_need_their_english():
         <span data-en="Ready">待机</span>
         <span>出错了</span>
         <button title="清空历史字幕" data-en="Clear">清空字幕</button>
-        <input placeholder="粘贴 API 密钥" data-en-placeholder="Paste API key">
+        <input placeholder="API 密钥" data-en-placeholder="API key">
         <script>var s = "中文";</script>
         <style>/* 中文 */</style>
         <!-- 注释里的中文 -->

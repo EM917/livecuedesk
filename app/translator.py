@@ -9,8 +9,10 @@ import os
 import re
 from collections import OrderedDict
 
+from . import incident_log
 from .glossary import LAYER_BRAND, LAYER_PROFILE, has_bracket_note, in_text_as_word
-from .i18n import L
+from .i18n import L, bimap, fit
+from .number_match import numbers_mismatch
 
 # 单次 translate 调用的结局，按 asyncio 任务隔离。
 #
@@ -38,6 +40,42 @@ def translate_call_outcome():
 def note_refusal(category):
     """引擎记下「本任务里这一次调用被拒答了」。category 照抄接口给的，可能为 None。"""
     _CALL_OUTCOME.set(("refusal", category))
+
+
+# 记账出过一次错就置 True：这次运行里不再记、也不再去 import usage_meter（见 _note_usage）
+_USAGE_BROKEN = False
+
+
+# 拿到远程翻译接口的 200 回应之后记一笔用量（app/usage_meter.py，回顾页「翻译用量」那一行用）。这一行在翻译路径上，所以：
+# - 整段 try；usage_meter 只在 try 里 import，模块顶上不许 import（tests/test_usage_isolation.py 钉着），它坏了程序照样起；
+# - 调用点只许传现成的名字（data、self.model），取值都在这里面做：实参是在进这个函数之前、也就是这层 try 外面求值的；
+# - 出过一次错就置 _USAGE_BROKEN，之后每一句在第一行就返回：usage_meter 有语法错时 Python 不缓存失败的导入，
+#   不这样每一句翻译都会在事件循环里重新读盘、重新编译一次。代价是这次运行里之后的场次都没有这一行，直到重启；
+# - `global` 必须是函数体第一句（所以这里不写 docstring）：先读这个名字、后写 global 是编译期语法错，
+#   translator.py 整个导入不了，程序起不来。ast.parse 查不出这个错，要 compile 才报；
+# - 不 await、不加锁、不读写文件、不打印。不记模型名本身，只分四类：字幕/弹幕的 Haiku、重译的 Sonnet、
+#   换过模型的其它、弹幕复核（comment_review 传 "claude_review"，不管它用哪个模型）。不返回值、不抛。
+def _note_usage(engine, model=None, data=None):
+    global _USAGE_BROKEN
+    if _USAGE_BROKEN:
+        return
+    try:
+        from . import usage_meter
+        if engine == "claude_review":
+            kind = "claude_review"
+        elif engine == "claude":
+            if model == ClaudeTranslator.STRONG_MODEL:
+                kind = "claude_sonnet"
+            elif model == ClaudeTranslator.DEFAULT_MODEL:
+                kind = "claude_haiku"
+            else:
+                kind = "claude_other"
+        else:
+            return
+        usage_meter.note(kind, usage=data.get("usage") if isinstance(data, dict) else None)
+    except Exception:
+        _USAGE_BROKEN = True
+
 
 def api_key(name):
     """取密钥：环境变量优先，其次界面里填的（存在 settings.json）。
@@ -128,9 +166,8 @@ def says_workspace_missing(said):
 
 
 # 「密钥没绑工作区」那种 400 在界面上的说法（重译、弹幕重译的失败提示里代替接口原话；横幅另有一整句）
-WORKSPACE_MISSING_SAID = L("Anthropic 说这把密钥没有绑定工作区，请求里要带工作区 ID",
-                           "Anthropic says this API key isn’t scoped to a workspace, so requests need a "
-                           "workspace ID")
+WORKSPACE_MISSING_SAID = L("Anthropic 返回：密钥未绑定工作区，需填写工作区 ID",
+                           "Anthropic says this API key has no workspace, so a workspace ID is needed")
 
 
 def said_for_ui(translator, said):
@@ -141,17 +178,38 @@ def said_for_ui(translator, said):
     return str(said).rstrip(" .。")  # i18n: data（接口原话）
 
 # 提示文字里称呼引擎用的名字（与页面「翻译引擎」下拉框一致）。"auto" 也收进来——
-# 界面上不出现内部代号，回退提示（restore_engine）说「本次先用自动」而不是
-# 「本次先用 auto」，跟违禁词/直播排障那条「不猜原因」的规矩是同一类要求：
+# 界面上不出现内部代号，回退提示（restore_engine）说「当前使用自动」而不是
+# 「当前使用 auto」，跟违禁词/直播排障那条「不猜原因」的规矩是同一类要求：
 # 面向用户的文字里不能有代号
 ENGINE_LABELS = {"auto": L("自动", "Automatic"), "hymt2": L("本地 Hy-MT2 1.8B", "Local Hy-MT2 1.8B"),
                  "hymt2-7b": L("本地 Hy-MT2 7B", "Local Hy-MT2 7B"),
                  "gemma": L("本地 TranslateGemma", "Local TranslateGemma"), "deepl": "DeepL",
-                 "google": L("Google 免费接口", "Google (free)"), "claude": "Claude", "openai": "OpenAI"}
+                 "google": L("Google 免费接口", "Google (free)"), "claude": "Claude",
+                 "openai": L("OpenAI 兼容接口", "OpenAI-compatible API")}
 
 
 def engine_label(name):
     return ENGINE_LABELS.get(name, str(name)) if name else L("不翻译", "No translation")
+
+
+def terminal_label(name):
+    """终端和运行日志的原句里用的引擎名：界面把兼容接口改叫「OpenAI 兼容接口」以前它叫 OpenAI，那边照旧
+    （和自检、「还没有填 OpenAI 密钥」同一个叫法）。别的引擎同 engine_label。"""
+    return "OpenAI" if name == "openai" else engine_label(name)
+
+
+def in_sentence(name, first=False):
+    """引擎名放进整句里：兼容接口的英文前面加冠词（first 是句首，用大写的 The），中文和别的引擎同 engine_label。
+    标题、状态行、「No OpenAI-compatible API key」这类不是整句，不走这里。"""
+    if name != "openai":
+        return engine_label(name)
+    said = L("{}", "the {}").format(engine_label(name))
+    return bimap(lambda text: text[:1].upper() + text[1:], said) if first else said      # 中文是 OpenAI 开头，不受影响
+
+
+def key_label(name):
+    """说「哪家的密钥」时的引擎名：兼容接口的英文名自己以 API 结尾，套进「{} API key」之前去掉，免得成「API API key」。"""
+    return bimap(lambda s: s.removesuffix(" API"), engine_label(name))
 
 
 def model_label(model):
@@ -184,6 +242,13 @@ def clean_error_text(text, limit=200):
     return out[:limit] or None
 
 
+def _no_key(text, engine):
+    """没填密钥、引擎建不起来。text 是界面上的字；log 是只给终端和运行日志的原句（main.py 启动失败时打）。"""
+    exc = RuntimeError(text)
+    exc.log = incident_log.no_key(engine)
+    return exc
+
+
 def restore_engine(cli_value, saved, key_lookup=None):
     """启动时决定翻译引擎：命令行显式指定 > 界面上次的选择 > auto。
     返回 (引擎名, 警告文案或 None)。
@@ -205,11 +270,14 @@ def restore_engine(cli_value, saved, key_lookup=None):
     if env and not (key_lookup or api_key)(env):
         # 说人话的引擎名，不露内部代号（deepl/auto）——跟「不猜原因」是同一条规矩：
         # 面向用户的文字里不能有代号，只能有引擎选择菜单里那种名字（engine_label）
-        return "auto", (L("上次选的翻译引擎 {} 还没有密钥，本次先用{}——"
-                          "在「设置 > 翻译引擎」里重新填一次即可",
-                          "The last engine you chose, {}, doesn’t have an API key yet, so {} "
-                          "is used for now. Enter the key again in Settings > Translation Engine.")
-                        .format(engine_label(name), engine_label("auto")))
+        return "auto", (L("\n", "\n").join([        # 第一行是主行，换行以后是详情（字幕卡片里点开才看得到）
+            fit(L("{} 未配置密钥，字幕可能发送至 Google", "No {} API key. Captions may be sent to Google."),
+                key_label(name)),
+            L("当前使用「自动」：优先在本机翻译，本地模型不可用时使用 Google。",
+              "Automatic is in use. It translates on this computer first and uses Google when no local "
+              "model is available."),
+            L("在「字幕 > 翻译引擎」中填写密钥，点「保存」。",
+              "Enter the key in Captions > Translation Engine and click Save.")]))
     return name, None
 
 LANG_NAMES = {
@@ -443,8 +511,7 @@ class DeepLTranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("DEEPL_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("还没有填 DeepL 密钥——在「设置 > 翻译引擎」里填一次即可",
-                                 "No DeepL API key yet. Enter it once in Settings > Translation Engine."))
+            raise _no_key(L("未配置 DeepL 密钥", "No DeepL API key"), "DeepL")
         self.host = ("https://api-free.deepl.com" if self.api_key.strip().endswith(":fx")
                      else "https://api.deepl.com")
         self.host = os.environ.get("DEEPL_URL", self.host).rstrip("/")
@@ -470,8 +537,8 @@ class DeepLTranslator(BaseTranslator):
     def glossary_tsv(entries):
         """把 glossary.txt 压成 DeepL 要的 TSV：一行一个「西语写法<TAB>中文」。
 
-        每个变体都单独占一行——DeepL 只做字面匹配，`la limpieza` 和
-        `la limpiecita` 对它是两个词。源词重复会让整表创建失败，所以按小写
+        每个变体都单独占一行——DeepL 只做字面匹配，`termo chiquito` 和
+        `termito azul` 对它是两个词。源词重复会让整表创建失败，所以按小写
         去重，先出现的赢（与 glossary.txt 的优先级一致）。
         """
         seen, rows = set(), []
@@ -512,7 +579,7 @@ class DeepLTranslator(BaseTranslator):
 
         # 词表拿**当前会话生效的**那份（全局 + 主播 profile 合并后）。缓存
         # 必须按内容指纹命中，不能只按语言对：引擎实例跨场次复用，换主播后
-        # 只看 (source, target) 会永远命中旧表——Noelia 的直播拿着 Allura 的
+        # 只看 (source, target) 会永远命中旧表——Elena 的直播拿着 MarcaDemo 的
         # 术语表翻，恰恰是 profile 系统要杜绝的事在 DeepL 这里悄悄复现。
         tsv = self.glossary_tsv(active().entries)
         if not tsv:
@@ -670,6 +737,8 @@ class ClaudeTranslator(BaseTranslator):
     这里的接口规则来自 claude-api skill 的迁移指南「Migrating to Claude Haiku 5.5」「Migrating to
     Claude Sonnet 5.5」两节和它的 Thinking 表，没有凭记忆写。
 
+    写着墨西哥西语的提示词只在说西语的直播里用，别的语言换成不提西语的那一版（见 _speaks_spanish）。
+
     同一个类有四种用法，各用各的**实例**（冷却、400 记录、拒答计数都挂在实例上，一个用法被 429
     不该连累另一个）：
       * 字幕引擎（默认）：Pipeline.translator 里包着的那个，模型 Haiku 5.5，提示词是
@@ -776,10 +845,10 @@ class ClaudeTranslator(BaseTranslator):
     # 在后面接词表，见 SYSTEM_GLOSSARY）。报警上下文翻译用的也是这两个实例，所以也带这一段。弹幕的两个
     # 提示词、用 CLAUDE_TRANSLATE_MODEL 换了模型的字幕都照旧。
     # 2026-10-17 两轮离线对比，生产的模型和参数，一句一请求，新旧同一轮配对、请求顺序打乱：
-    #   * 第一轮（样本内：例词是看了这批字幕才写的）：10-14 两场 beltranlulaalal、10-16 一场 ofertasdemo_；
+    #   * 第一轮（样本内：例词是看了这批字幕才写的）：10-14 两场 demo_lilatrelli、10-16 一场 demo_anfitriona；
     #     只有字幕 Haiku；一位评委 Opus 5.5，A/B 对调各评一遍、两遍同向才算胜。俚语 211 句 新:旧 108:17，
     #     普通 200 句 61:19。含 llanta / lonja 的 43 句，旧版 23 句译成轮胎、市场一类，新版 0 句。
-    #   * 第二轮（留出集，提示词和挑句规则冻结后才抽）：10-16 另两场 beltranlulaalal，去掉和第一轮重复的句子，
+    #   * 第二轮（留出集，提示词和挑句规则冻结后才抽）：10-16 另两场 demo_lilatrelli，去掉和第一轮重复的句子，
     #     俚语 169 句、普通随机 100 句。两位评委：Opus 5.5（第一轮的评委说明）和 Sonnet 5.5（中性说明，不提
     #     墨西哥、不提减肥产品），各看一种 A/B 顺序，两位判同一边才算胜；6 组 Bonferroni，阈值 0.0083。
     #     字幕 Haiku：俚语 74:17（p≈1e-9）显著；普通 22:11（p=0.08）没测出差异，第一轮普通句的结果没有
@@ -789,8 +858,8 @@ class ClaudeTranslator(BaseTranslator):
     #   * 硬检查（无输出、回话、没有汉字、加注、原文没有括号而译文有括号、多行）两轮都没测出差异：
     #     第一轮俚语旧 4 句、新 1 句，第二轮字幕 6 对 2。
     # 已知退步：chula/chulas 修饰东西时被当成叫观众（第一轮至少 3 句）；新版偶尔留英文（第一轮 3 句：
-    # get到、girls、fabulous）；主播自造、含 lonja 的品名，字幕 Haiku 会意译成「燃脂……」，有时还编出
-    # 腰封、贴这类不存在的形态，译后的词表兜底替换就找不到原文、品名丢了：留出集 32 句里旧版屏幕上
+    # get到、girls、fabulous）；主播自造的品名，字幕 Haiku 会意译掉，有时还编出不存在的形态，
+    # 译后的词表兜底替换就找不到原文、品名丢了：留出集 32 句里旧版屏幕上
     # 留住品名 11 句，新版 0 句（读完译文才查的，探索性）。重译带词表提示，不受影响（29 对 27）。字幕后来也带上
     # 同一段词表提示修这一条（见 SUBTITLE_GLOSSARY_MODELS）。
     # 领域那句只在健康减肥类直播上测过。改这段要重做配对对比，tests/test_claude_translator.py 钉着原文和 sha256
@@ -821,8 +890,8 @@ class ClaudeTranslator(BaseTranslator):
                        "given here:\n{pairs}")
     # 字幕引擎带词表提示的模型。以前字幕请求不带词表，不是测出来的：最早的 Claude 字幕请求只有一句「只输出
     # 译文」；后来 translate() 加了 glossary 参数（4e0c0af，给本地 Hy-MT2 用），Claude 收下没用；10-13 给重译
-    # 接词表时（373763f）只说了「字幕和弹幕不变」，没有对比过。俚语版提示词以后，字幕 Haiku 会把主播自造、
-    # 含 lonja 的品名意译成「燃脂……」，译后兜底替换找不到西语原文，品名就上不了屏（见 SYSTEM_SUBTITLE_SLANG
+    # 接词表时（373763f）只说了「字幕和弹幕不变」，没有对比过。俚语版提示词以后，字幕 Haiku 会把主播自造的
+    # 品名意译掉，译后兜底替换找不到西语原文，品名就上不了屏（见 SYSTEM_SUBTITLE_SLANG
     # 上的注释），所以字幕也带上和重译同一段词表提示，但只带品牌表和主播 profile 的词条（见下面全局词表那条）。
     # 以前各引擎在词表上踩过的坑，这里怎么对上的：
     #   * DeepL 原生术语表是词级强制替换，会把没在说商品的句子也换成商品名、凭空造出功效宣称 —— 这里是提示，
@@ -850,14 +919,14 @@ class ClaudeTranslator(BaseTranslator):
     # 和测的带词表那份逐字节相同的还有 39 句。下面是测的时候（三层都带）的数字，后面括号里是现在的请求：
     #   * 提到自造品名的 32 句，屏幕上留住西语品名：带 14 句、不带 0 句（精确 McNemar 14:0，p≈1e-4）。没留住的
     #     17 句写的是词表译法里的中文部分，认得出是哪件商品（这一条是读完译文才数的）。剩下 1 句品名连写成
-    #     一个词，词表匹配不到，两边请求一样，带词表这边照样编出了「燃脂腰封」。（品名那行 31 句都照带。23 句
+    #     一个词，词表匹配不到，两边请求一样，带词表这边照样编出了一个不存在的形态。（品名那行 31 句都照带。23 句
     #     请求和测的一样，其中留住 10 句；9 句少了全局表的行，重跑一次留住 2 句，测的时候是 4 句。合起来约
     #     12 句，单次采样、探索性）
     #   * 其余 71 句命中词表的，屏幕上照词表译法写：带 63 句、不带 33 句（32:2，p≈7e-8）。这一项量的是照不照
     #     词表写，不是译得对不对：带词表多出来的 32 句里，至少 2 句是词表用错了地方（一个当动作说的普通词被换成
     #     商品名、llanta 在比喻里），两位评委都判不带的好，还有 1 句一位评委这么判。（现在 52 句发的是不带词表
     #     那份，32 句里的 23 句在其中，llanta 那句也在；当动作说的那句，词条在 profile 层（入库模板
-    #     profiles/beltranlulaalal.example.txt 里也有），照带）
+    #     profiles/demo_lilatrelli.example.txt 里也有），照带）
     #   * 两位评委盲评（同俚语修正轮，两位判同一边才算胜；评委看得到本句的词表，说明里写了别把照词表写当成
     #     编造、也别因此偏向哪边）：俚语 68 句 19:6（p=0.015）、普通 35 句 4:2（p=0.69），5 组 Bonferroni 阈值
     #     0.01，都没测出差异。Sonnet 评委没照说明做：它判带词表赢的 64 次里 49 次理由是照了词表；两位都判带
@@ -937,8 +1006,7 @@ class ClaudeTranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("ANTHROPIC_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("还没有填 Claude 密钥——在「设置 > 翻译引擎」里填一次即可",
-                                 "No Claude API key yet. Enter it once in Settings > Translation Engine."))
+            raise _no_key(L("未配置 Claude 密钥", "No Claude API key"), "Claude")
         # 不绑工作区的密钥要带的工作区 ID（见 WORKSPACE_ENV），构造时读一次：界面改了它会新建引擎（set_engine）
         self.workspace_id = anthropic_workspace()
         self.model = ((model or "").strip()
@@ -956,6 +1024,8 @@ class ClaudeTranslator(BaseTranslator):
 
     # 自检探针查的是这个模型本身：模型下线时回 404，而不只是验密钥
     PROBE_CHECKS_MODEL = True
+    # 这一场说不说西语（app/room_language.RoomLanguage），管线和弹幕在发请求之前放上来；没放就是 None
+    room = None
     # 没走 __init__ 的对象（测试里的替身）也有这两个：不带工作区 ID，探针没见过「没绑工作区」
     workspace_id = None
     probe_workspace_missing = False
@@ -987,7 +1057,22 @@ class ClaudeTranslator(BaseTranslator):
             return True
         return self.role == "subtitle" and self.model in self.SUBTITLE_GLOSSARY_MODELS
 
-    def _body(self, text, target, glossary=None):
+    def _speaks_spanish(self, source):
+        """用不用写着「主播多讲墨西哥西语」的那两版提示词（SYSTEM_SUBTITLE_SLANG、SYSTEM_COMMENT_HAIKU）。
+
+        标成西语的句子一定用。别的看房间：默认的 es,en 整场都用，标成英语的句子也是（其中约四分之一其实是
+        西语，见 app/room_language.py），所以西语房间的请求和以前一字不差。自动识别时，写明语言的句子要等
+        听到西语才用；弹幕不写语言，还没听出这一场说什么之前照旧用。不知道是什么房间时（离线工具、
+        测试直接调），没给语言的照旧用，写明是别的语言的不用。不用时换成 SYSTEM_SUBTITLE、SYSTEM_COMMENT：
+        这两版不提任何语言，以前上过线，没有为别的语言另写例词（没有数据，不编）。"""
+        lang = str(source or "auto").lower().split("-")[0]
+        if lang == "es":
+            return True
+        if self.room is not None:
+            return self.room.maybe_spanish if lang == "auto" else self.room.spanish_prompts
+        return lang == "auto"
+
+    def _body(self, text, target, glossary=None, source="auto"):
         """这一句的请求体。离线对比工具直接调它，测的就是要发版的这一份。
         glossary 只有 _sends_glossary() 为真的实例才用（重译、字幕 Haiku 5.5），其它的传了也不进请求体。"""
         extra = self.TUNED.get(self.model) or {}
@@ -999,9 +1084,10 @@ class ClaudeTranslator(BaseTranslator):
             max_tokens = self.MAX_TOKENS_COMMENT
         else:
             max_tokens = self.MAX_TOKENS_NO_THINKING
-        if self.role == "comment":
+        spanish = self._speaks_spanish(source)
+        if self.role == "comment" and spanish:
             system = self.SYSTEM_COMMENT_HAIKU
-        elif self.model in self.SLANG_PROMPT_MODELS.get(self.role, ()):
+        elif spanish and self.model in self.SLANG_PROMPT_MODELS.get(self.role, ()):
             system = self.SYSTEM_SUBTITLE_SLANG
         else:
             system = self.SYSTEM_COMMENT if about_comment else self.SYSTEM_SUBTITLE
@@ -1092,7 +1178,7 @@ class ClaudeTranslator(BaseTranslator):
         _CALL_OUTCOME.set(None)
         if time.monotonic() < self._cooldown_until:
             return None             # 密钥或模型刚被拒过：冷却期内不再发
-        body = self._body(text, target, glossary)
+        body = self._body(text, target, glossary, source)
         try:
             session = await self.session()
             async with session.post(self.URL, data=json.dumps(body),
@@ -1129,6 +1215,7 @@ class ClaudeTranslator(BaseTranslator):
                     return None
                 self._note_ok()
                 data = await resp.json()
+                _note_usage("claude", self.model, data)
         except Exception as exc:
             # 超时、连不上、读回应出错：以前什么都不留（last_error 不动，也不打印），审计里只有 ok=false。
             # 记下类别和异常的类型名（不记原文），管线据此写 translation_engine_error 的 kind（B7）
@@ -1153,8 +1240,7 @@ class OpenAITranslator(BaseTranslator):
         super().__init__()
         self.api_key = api_key("OPENAI_API_KEY")
         if not self.api_key:
-            raise RuntimeError(L("还没有填 OpenAI 密钥——在「设置 > 翻译引擎」里填一次即可",
-                                 "No OpenAI API key yet. Enter it once in Settings > Translation Engine."))
+            raise _no_key(L("未配置接口密钥", "No OpenAI-compatible API key"), "OpenAI")
         base = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
         self.base = base
         self.url = base + "/chat/completions"
@@ -1248,7 +1334,7 @@ class OllamaGemmaTranslator(BaseTranslator):
                     "Output only the translation.").format(tn=tgt_name)
         # 词表必须留在**指令区**。实测教训：把 "Use these exact translations: …"
         # 拼在正文前面，TranslateGemma 会把这行指令当成源文一起翻译，
-        # 译文里就冒出「使用这些精确的翻译： 滴剂 = D3 K2 维生素滴剂」这种东西。
+        # 译文里就冒出「使用这些精确的翻译： 滴剂 = Demo 维生素滴剂」这种东西。
         # 它是纯翻译模型——给它什么就翻什么，指令只认 head 这一段。
         # 实测（2026-08-24，日志里 175 句真实西语、269 个待检术语，判据是
         # 词表要求的中文有没有出现在译文里）：
@@ -1256,8 +1342,8 @@ class OllamaGemmaTranslator(BaseTranslator):
         #   You MUST use these exact translations  48.7%（n=269 时标准误约 3pp，是噪声）
         #   Glossary (mandatory)               38.3%   ← 明显更差，别用
         # 也就是说**换措辞救不了**：这类纯翻译模型对指令区术语表的遵从率就在
-        # 五成上下，短句上尤其容易整条无视（"la limpieza" 在长句里认、
-        # 单独一句就翻回「清洁」）。glossary.apply() 只能兜住译文里还残留西语
+        # 五成上下，短句上尤其容易整条无视（示例词 "termo chiquito"：在长句里认、
+        # 单独一句就可能翻回字面意思）。glossary.apply() 只能兜住译文里还残留西语
         # 的情况，模型「翻错但翻得像模像样」时救不了。
         # 想再往上走要换有原生术语干预的模型，不是继续调这句话。
         pairs = _as_pairs(glossary)
@@ -1461,7 +1547,7 @@ class OllamaHyMT2Translator(BaseTranslator):
 # 教训是别按「已知的几种写法」列举，而是认 hy 前缀加分隔符这个形状。
 # 正常字幕里不会出现 hy_xxx / hy-xxx。
 # hy 前面不能是字母：Healthy-Life、Shy_Girl 这类保留成 Latin 写法的品牌名
-# 里也有 hy-/hy_，没有左边界会把「Healthy-Life 排毒粉」截成「Healt排毒粉」
+# 里也有 hy-/hy_，没有左边界会把「Healthy-Life 示例保温杯」截成「Healt示例保温杯」
 _SPECIAL_RE = re.compile(r"[<｜｠]*\s*(?<![A-Za-z])hy[-_][A-Za-z0-9▁_-]+\s*[｜｠>]*")  # i18n: data
 # 全角竖线是这个模型词表里的分隔符，正常字幕里不会出现。实测残留过 `ａ｜>`
 # 这种只剩半截的写法——它不含 hy_ 前缀，上面那条正则拦不住。
@@ -1547,12 +1633,69 @@ def strip_foreign_script(source, translated, target):
 
 _DIGITS_RE = re.compile(r"\d+")
 _CN_NUM_RE = re.compile(r"[一二三四五六七八九十百千万两半]")  # i18n: data
+_QUESTION_MARKS = ("?", "？")  # i18n: data
+# 阿拉伯文的问号只在不译成中文时算：译成中文时这条判据和以前一字不差
+_QUESTION_MARKS_ALL = _QUESTION_MARKS + ("؟",)  # i18n: data
 
 
 # 中文译文正常只有西语原文的三到六成长。实测 1959 对真实译文：
 # 中位 0.35x、P95 0.52x、P99 0.66x，而唯一一条捏造的是 5.9x。
 # 阈值放在 1.5x：这 1959 对里零误判，离捏造那条还差着四倍。
 MAX_LENGTH_RATIO = 1.5
+
+
+# 上面那组数是西译中量的，只管译成中文。译成英语、西语时方向反过来：一个汉字、假名、韩文字译出来是好几个
+# 字母，「今天下单送小样」译成英语字数翻四五倍是正常的，照 1.5 倍判会全部当成编造。所以先按文字折算原文的
+# 长度（汉字算 4，假名、韩文算 2，不写元音的阿拉伯文、希伯来文和元音叠着写的泰文算 1.5，其余算 1），再乘同一个倍数，外加一小段
+# 固定的余量给短句（西语省主语：「Se lo mandamos.」→「We'll send it to you.」）。
+# 那段余量只给没有多出一句话的译文：「Hoy es el último día」→「Today is the last day. Thank you for your time!」
+# 长度还在余量里，可是原文一句、译文两句，后一句是编的。
+# 这几个数是照自己写的对照句定的（tests/test_language_directions.py），没有用真实直播的译文量过分布。
+_HEAVY_SCRIPTS = ((re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]"), 4.0),
+                  (re.compile(r"[\u3040-\u30ff\uac00-\ud7af\u1100-\u11ff]"), 2.0),
+                  (re.compile(r"[\u0590-\u06ff\u0e00-\u0e7f]"), 1.5))
+LENGTH_SLACK = 20
+
+
+def text_weight(text):
+    """原文折算成拉丁字母有多长。全是拉丁字母（西语、英语）时就是 len(text)。"""
+    text = text or ""
+    return len(text) + sum((weight - 1) * len(pattern.findall(text)) for pattern, weight in _HEAVY_SCRIPTS)
+
+
+_SENTENCE_END = re.compile(r"(?<=[.!?…。！？])\s+|(?<=[。！？])")  # i18n: data
+_ANY_BREAK = re.compile(r"[.!?…。！？,，、;；:：\n]+")  # i18n: data
+_ABBREVIATION = re.compile(r"\b([ap])\.\s?m\.|\b(mr|mrs|ms|dr|dra|sr|sra|srta|st|vs|no|approx)\.", re.IGNORECASE)
+
+
+def _says_something(piece):
+    """这一截够不够算一句话：两个以上的词，或者不用空格分词的文字四个字以上。「Hi!」「¡Hola!」不算。"""
+    dense = sum(len(pattern.findall(piece)) for pattern, _weight in _HEAVY_SCRIPTS[:2])
+    return len(re.findall(r"[^\W_]+(?:['’][^\W_]+)?", piece)) >= 2 or dense >= 4
+
+
+def adds_a_sentence(source, translated):
+    """译文的句子比原文多。原文按逗号也算断开（主播一口气说完、译文分成两句是正常的），译文只按句末标点算。"""
+    pieces = [p for p in _ANY_BREAK.split(source or "") if p.strip()]
+    said = _SENTENCE_END.split(_ABBREVIATION.sub(r"\1\2", translated or ""))
+    return sum(1 for p in said if _says_something(p)) > max(1, len(pieces))
+
+
+def is_chinese(target):
+    """译成的是不是中文（简体、繁体）。没给目标语言按中文算：那是只译中文时留下的调用。"""
+    return str(target or "zh").lower().split("-")[0] == "zh"
+
+
+def too_long(source, translated, target):
+    """译文比原文长出太多，只可能是加料。中文照旧是原文字数的 1.5 倍，别的语言按 text_weight 折算。"""
+    if is_chinese(target):
+        return (len(source) >= _MIN_LEN_FOR_RATIO
+                and len(translated) > len(source) * MAX_LENGTH_RATIO)
+    weight = text_weight(source)
+    if weight < _MIN_LEN_FOR_RATIO:
+        return False
+    slack = 0 if adds_a_sentence(source, translated) else LENGTH_SLACK
+    return len(translated) > weight * MAX_LENGTH_RATIO + slack
 
 # 生成阶段的硬上限：按源文长度限制能吐多少 token。
 #
@@ -1565,15 +1708,20 @@ MAX_LENGTH_RATIO = 1.5
 TOKENS_PER_SOURCE_CHAR = 0.8
 MIN_PREDICT = 48          # 短句的地板，别把正常的短译文卡掉
 MAX_PREDICT = 200
+# 上面是西译中量的，按拉丁字母数算。日语、中文、韩语一个字的内容多得多，照 0.8 算，60 个字的原文只给 48 个
+# token，正常译文也会撞上限、被当成加料丢掉。所以按折算后的长度算（text_weight），封顶也放宽；拉丁字母的
+# 原文（西语、英语）折算前后一样，结果不变。本机没有 Ollama，这个封顶是按长度推的，没有用模型量过
+MAX_PREDICT_DENSE = 320
 
 
 def predict_cap(text):
-    return max(MIN_PREDICT, min(MAX_PREDICT,
-                                int(len(text or "") * TOKENS_PER_SOURCE_CHAR)))
+    weight = text_weight(text)
+    top = MAX_PREDICT if weight == len(text or "") else MAX_PREDICT_DENSE
+    return max(MIN_PREDICT, min(top, int(weight * TOKENS_PER_SOURCE_CHAR)))
 _MIN_LEN_FOR_RATIO = 12      # 太短的源文比值没意义（"Nada." 译成一句话很正常）
 
 
-def looks_fabricated(source, translated):
+def looks_fabricated(source, translated, target="zh-CN"):
     """译文看起来不是在翻译，而是在**回话**。
 
     实测到的两种：
@@ -1597,25 +1745,28 @@ def looks_fabricated(source, translated):
       * 译文比源文长出太多 —— 中文本来就比西语短，长出一大截只可能是加料
     这不是通用的幻觉检测，但每一条都由实盘见过的失败模式反推出来，
     且阈值取自真实分布而非拍脑袋。
+
+    译成中文时，问句和长度两条和以前一样；数字除了「一个都没有」，还按数值比一遍（number_match：2 译成 3、
+    70% de descuento 译成七折都拦）。译成别的语言时数字只按数值比，长度按 too_long 折算。
     """
     if not source or not translated:
         return False
     # 问句：只在源文**以疑问为主**时才管（两个以上问号）。源文里只有一个问句、
     # 其余是陈述时，译文合并掉问号是正常的中文表达——实测按一个问号判会把
     # 大量正常译文误判成捏造。
-    if source.count("?") + source.count("？") >= 2:  # i18n: data
-        if "?" not in translated and "？" not in translated:  # i18n: data
+    marks = _QUESTION_MARKS if is_chinese(target) else _QUESTION_MARKS_ALL
+    if sum(source.count(mark) for mark in marks) >= 2:
+        if not any(mark in translated for mark in marks):
             return True
-    # 数字：只在译文里**一个数字符号都没有**时才算丢。中文会把数字换个写法
-    # （pacto 3 → 第三个约定、20 millones → 2000万），逐个比对数值会把
-    # 这些正常译文全判成错。
-    if _DIGITS_RE.search(source) and not _DIGITS_RE.search(translated) \
-            and not _CN_NUM_RE.search(translated):
+    # 数字：译文里**一个数字符号都没有**才算丢。中文会把数字换个写法（pacto 3 → 第三个约定、
+    # 20 millones → 2000万），这些由 number_match 认；漏说其中一个数不算。
+    if is_chinese(target):
+        if _DIGITS_RE.search(source) and not _DIGITS_RE.search(translated) \
+                and not _CN_NUM_RE.search(translated):
+            return True
+    if numbers_mismatch(source, translated, target or "zh"):
         return True
-    if (len(source) >= _MIN_LEN_FOR_RATIO
-            and len(translated) > len(source) * MAX_LENGTH_RATIO):
-        return True
-    return False
+    return too_long(source, translated, target)
 
 
 # Claude 字幕被 looks_like_reply 拦下后，原样再问几次（Pipeline._retry_claude_reply）。上限是 1：
@@ -1641,8 +1792,10 @@ REPLY_RETRIES = 1
 # 被词表把品牌名展开得比原文长（现在在替换之前判，不会再这样误判）、把「teluguero」译成「泰卢固语
 # 翻译工具」；另有几句人名串、拟声词原样留着，显示原文和显示这句「译文」本来就是同一串字。
 # 误判的代价是这一句只显示原文，中控能点重译。
-_SRC_TALKS_ABOUT_IT = re.compile(r"tradu|translat|interpret|context|contexto|\bnota\b|\bnote\b",
-                                 re.IGNORECASE)
+# 后半截是别的语言里的「翻译」：不认得的话，日语主播说「翻訳してください」，译对了也会被当成回话
+_SRC_TALKS_ABOUT_IT = re.compile(r"tradu|translat|interpret|context|contexto|\bnota\b|\bnote\b|"
+                                 r"翻訳|翻译|翻譯|通訳|口译|번역|통역|перевод|перевед|перевёд|ترجم|แปล|"   # i18n: data
+                                 r"\bdịch\b|terjemah|übersetz", re.IGNORECASE)
 _MENTIONS_TRANSLATING = re.compile(r"翻译|译文|直译|\btranslat", re.IGNORECASE)   # i18n: data
 # 只在目标语言不是英文时用：目标是英文时「Wait,」「I can't」本来就可能是正确的译文
 _EN_ASIDE = re.compile(
@@ -1715,7 +1868,7 @@ def _subtitle_pairs(text, pairs):
         总是醒来」），评委看不出这类退步。层由 glossary.translation_pairs 记在 HintPair.layer 上；
         没有 .layer 的普通二元组（紧凑串、手写的词对）来源不明，一律不带。profile 不一定是纯本机数据：
         有入库模板的主播（profiles/<主播>.example.txt），首次用时同样整份复制过来，模板里也有日常短语
-        （la limpieza 当动作说时也会被换成商品名）。按层筛管不到它们；照带 profile 是用户的决定（品名就
+        （某个日常说法当动作说时也会被换成商品名）。按层筛管不到它们；照带 profile 是用户的决定（品名就
         记在这一层），要不要改模板也由用户定；
       * 写法在原文里是整词，不只是某个更长单词的一部分（maca 在 estomacal 里、licuado 在 licuadora 里）：
         matching() 是子串匹配，兜底替换那边无害，进了提示就成了「照这个译」。整词判断见

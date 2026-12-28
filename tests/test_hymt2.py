@@ -5,9 +5,9 @@ from app.translator import OllamaGemmaTranslator, OllamaHyMT2Translator, _as_pai
 def test_terminology_uses_the_official_line_format():
     """Hy-MT2 官方的术语格式是逐行 "X translates to Y"，不是紧凑串。"""
     p = OllamaHyMT2Translator()._prompt(
-        "hola", "zh-CN", "es", [("las gotas", "D3 K2 维生素滴剂")])
+        "hola", "zh-CN", "es", [("el cargador rápido", "20W 快充充电器")])
     assert p.startswith("Reference the following translations:\n")
-    assert "las gotas translates to D3 K2 维生素滴剂" in p
+    assert "el cargador rápido translates to 20W 快充充电器" in p
     assert "hola" in p
 
 

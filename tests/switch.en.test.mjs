@@ -1,6 +1,6 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 「换主播」确认按钮的英文（web/switch.js，spec §12.1 G6）。中文断言在 tests/switch.test.mjs。
-// 按钮文字用 Title Case，句中的 to / from 小写，@用户名原样（docs/i18n-style.md §2.1）。
+// 按钮文字用 Title Case，句中的 to / from 小写，@用户名原样（Title Case 见 tests/i18n_rules.py 的 R14）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -29,21 +29,21 @@ test("还没输入：禁用，写 Switch Streamer（与顶栏按钮同名）", (
 test("目标就是当前主播：禁用，说清已经在听这个人（大小写不敏感，写当前的原样）", () => {
   const st = S.armSwitch("BrisaFakePerson", "brisafakeperson", 1000);
   assert.deepEqual(S.switchButtonLabel(st, "BrisaFakePerson"),
-    { text: "Already Monitoring @BrisaFakePerson", disabled: true });
+    { text: "Monitoring @BrisaFakePerson", disabled: true });
 });
 
-test("武装：英文只写改听谁（@A 已在副标题里，docs/i18n-style.md #75），有没有当前主播都一样", () => {
-  const armed = S.armSwitch("lamejorcrema", "brisafakeperson", 1000);
+test("武装：英文只写改听谁（@A 已在副标题里），有没有当前主播都一样", () => {
+  const armed = S.armSwitch("demo_cosas01", "brisafakeperson", 1000);
   assert.deepEqual(S.switchButtonLabel(armed, "brisafakeperson"),
-    { text: "Click Again to Switch to @lamejorcrema", disabled: false });
+    { text: "Confirm Switch to @demo_cosas01", disabled: false });
   assert.deepEqual(S.switchButtonLabel(armed, ""),
-    { text: "Click Again to Switch to @lamejorcrema", disabled: false });
+    { text: "Confirm Switch to @demo_cosas01", disabled: false });
 });
 
 test("超时复位后：目标保留，可点，写 Switch to @B", () => {
-  const armed = S.armSwitch("lamejorcrema", "brisafakeperson", 1000);
+  const armed = S.armSwitch("demo_cosas01", "brisafakeperson", 1000);
   const expired = S.expireSwitchState(armed, 1000 + S.SWITCH_ARM_MS + 1);
   assert.deepEqual(S.switchButtonLabel(expired, "brisafakeperson"),
-    { text: "Switch to @lamejorcrema", disabled: false });
+    { text: "Switch to @demo_cosas01", disabled: false });
   english(S.switchButtonLabel(expired, "brisafakeperson").text);
 });

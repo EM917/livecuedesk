@@ -66,9 +66,9 @@ class FakeAPI:
 # ---- TSV 拼装 ----------------------------------------------------------
 
 def test_every_variant_becomes_its_own_row():
-    """DeepL 只做字面匹配，`la limpieza` 和 `la limpiecita` 对它是两个词。"""
-    tsv = DeepLTranslator.glossary_tsv([(["la limpieza", "el detox"], "排毒粉")])
-    assert tsv.splitlines() == ["la limpieza\t排毒粉", "el detox\t排毒粉"]
+    """DeepL 只做字面匹配，`termo chiquito` 和 `termito azul` 对它是两个词。"""
+    tsv = DeepLTranslator.glossary_tsv([(["termo chiquito", "el termo"], "示例保温杯")])
+    assert tsv.splitlines() == ["termo chiquito\t示例保温杯", "el termo\t示例保温杯"]
 
 
 def test_duplicate_source_terms_are_dropped_case_insensitively():
@@ -233,7 +233,7 @@ def test_selfcheck_reports_the_glossary_and_warns_when_it_is_missing(tr, monkeyp
     broken = DeepLTranslator()
     monkeypatch.setattr(broken, "_api", FakeAPI(create_status=456))
     bad = run(selfcheck._check_deepl(args, broken))
-    assert bad["level"] == selfcheck.WARN and "26.5%" in bad["detail"]
+    assert bad["level"] == selfcheck.WARN and "词表没用上" in bad["detail"]
 
 
 def test_selfcheck_says_traditional_chinese_has_no_native_glossary(tr, monkeypatch):
@@ -264,7 +264,7 @@ def test_a_streamer_switch_rebuilds_the_glossary(tr):
 
     api = FakeAPI()
     tr._api = api
-    G.set_active(G.Glossary(G.parse("D3 K2 => D3 K2 维生素滴剂")))
+    G.set_active(G.Glossary(G.parse("el cargador rápido => 20W 快充充电器")))
     gid_a = run(tr._ensure_glossary("es", "zh-CN"))
     assert gid_a
     assert run(tr._ensure_glossary("es", "zh-CN")) == gid_a   # 同内容命中缓存

@@ -6,7 +6,7 @@
 
 机制部分的用例把双语对临时换进去（替身表、带引号和撇号的刁钻英文），验证的是渲染与转义
 本身；M11 之后生产里的程序名、窗口标题、关窗框、通知都已是 L()，另有用例直接钉生产文字
-（中文与改造前逐字节相同，英文照 docs/i18n-style.md 与 tests/i18n_golden.json）。
+（中文与改造前逐字节相同，英文照 `tests/i18n_terms.tsv` 与 tests/i18n_golden.json）。
 """
 import ast
 import base64
@@ -29,9 +29,8 @@ def _plain(values):
 # ---- 关窗确认框 ---------------------------------------------------------------------------
 
 BILINGUAL_CLOSE = {
-    "global.quitConfirmation": L("正在监听直播，关闭窗口会停止违禁词监听。确定关闭？",
-                                 "Close the window? This stops monitoring the live stream, "
-                                 "including banned-term detection."),
+    "global.quitConfirmation": L("关闭窗口并停止监听和报警？",
+                                 "Close the window? Monitoring and alerts will stop."),
     "global.quit": L("关闭", "Close"),
     "global.cancel": L("取消", "Cancel"),
 }
@@ -105,7 +104,7 @@ def test_without_ok_in_the_table_the_second_window_keeps_pywebview_buttons(monke
 def test_the_real_close_dialog_reads_in_both_languages():
     """M11：生产里的关窗表就是双语对（上面几个用例的替身表与它的英文一致）。"""
     zh = window_close.close_localization("zh")
-    assert zh == {"global.quitConfirmation": "正在监听直播，关闭窗口会停止违禁词监听。确定关闭？",
+    assert zh == {"global.quitConfirmation": "关闭窗口并停止监听和报警？",
                   "global.quit": "关闭", "global.cancel": "取消", "global.ok": "好"}
     en = window_close.close_localization("en")
     assert en == dict({k: v.en for k, v in BILINGUAL_CLOSE.items()}, **{"global.ok": "OK"})
@@ -174,10 +173,10 @@ def test_the_real_app_name_and_window_title_match_the_golden_sentences():
     """spec §8.1：Python 的模板与 web/alerts.js 的拼接中文键不同、G3 聚合不到，改由同一份金句
     两边各钉一次（node 那边是 tests/alerts.en.test.mjs）。"""
     golden = _golden()
-    assert i18n.APP_NAME == "TikTok 直播同传"
+    assert i18n.APP_NAME == "LiveCueDesk"
     assert i18n.text(i18n.APP_NAME, "en") == golden["app_name_en"]
     title = window_attention.attention_title(2)
-    assert i18n.text(title, "zh") == "(2) 疑似违禁词 · TikTok 直播同传"
+    assert i18n.text(title, "zh") == "(2) 疑似违禁词 · LiveCueDesk"
     assert i18n.text(title, "en") == golden["window_title_2_en"]
     assert window_attention.attention_title(0) is i18n.APP_NAME
     assert window_attention.DEFAULT_TITLE is i18n.APP_NAME
@@ -189,9 +188,9 @@ def test_the_real_title_follows_the_page_language():
     assert attention.set_attention(3, "p", 1) is True
     assert attention.set_lang("en") is True
     assert attention.set_attention(0, "p", 2) is True
-    assert window.titles == ["(3) 疑似违禁词 · TikTok 直播同传",
-                             "(3) Possible Banned Terms · TikTok Live Translator",
-                             "TikTok Live Translator"]
+    assert window.titles == ["(3) 疑似违禁词 · LiveCueDesk",
+                             "(3) Possible Banned Terms · LiveCueDesk",
+                             "LiveCueDesk"]
     assert _plain(window.titles)
 
 
@@ -315,7 +314,7 @@ def test_chinese_notifications_are_byte_identical_to_before(platform):
     assert alert_notify.command("linux", which=lambda name: None) is None
 
 
-TRICKY = L("有新的疑似违禁词报警，请查看窗口",
+TRICKY = L("发现疑似违禁词",
            'New alert for "Tom’s" \'shop\' <b> & C:\\x ‘a’ ‚b‛. Open the window.')
 
 
@@ -331,7 +330,7 @@ def test_mac_notifications_escape_backslashes_and_quotes(bilingual_notice):
     body = TRICKY.en.replace("\\", "\\\\").replace('"', '\\"')
     assert script == 'display notification "{}" with title "TikTok Live Translator"'.format(body)
     assert alert_notify.command("darwin")[-1] == \
-        'display notification "有新的疑似违禁词报警，请查看窗口" with title "TikTok 直播同传"'
+        'display notification "发现疑似违禁词" with title "TikTok 直播同传"'
 
 
 def _ps_single_quoted(script, start):
@@ -370,18 +369,16 @@ def test_windows_toasts_escape_xml_and_double_every_single_quote(bilingual_notic
 
 def test_the_real_notification_reads_in_both_languages():
     assert alert_notify.command("darwin", lang="en") == [
-        "osascript", "-e", 'display notification "New banned-term alert. Open the window to '
-                           'review it." with title "TikTok Live Translator"']
+        "osascript", "-e", 'display notification "Possible banned term found" with title "LiveCueDesk"']
     assert alert_notify.command("linux", which=_which, lang="en") == [
-        "/usr/bin/notify-send", "TikTok Live Translator",
-        "New banned-term alert. Open the window to review it."]
+        "/usr/bin/notify-send", "LiveCueDesk",
+        "Possible banned term found"]
     script = base64.b64decode(alert_notify.command("win32", lang="en")[-1]).decode("utf-16-le")
-    assert ("<text>TikTok Live Translator</text><text>New banned-term alert. Open the window to "
-            "review it.</text>") in script
+    assert "<text>LiveCueDesk</text><text>Possible banned term found</text>" in script
     assert not CJK.search(script)
     # 中文：与改造前逐字节相同（上面 test_chinese_notifications_are_byte_identical_to_before）
     assert alert_notify.command("linux", which=_which) == [
-        "/usr/bin/notify-send", "TikTok 直播同传", "有新的疑似违禁词报警，请查看窗口"]
+        "/usr/bin/notify-send", "LiveCueDesk", "发现疑似违禁词"]
 
 
 def test_the_menu_bar_fallback_name_is_rendered_as_plain_str(monkeypatch, tmp_path):
@@ -417,8 +414,8 @@ def test_the_menu_bar_fallback_name_is_rendered_as_plain_str(monkeypatch, tmp_pa
         with i18n.use(lang):
             macbrand.brand_mac_app(tmp_path)            # 没有图标文件：设完名字就返回
         names[lang] = (info["CFBundleName"], info["CFBundleDisplayName"])
-    assert names == {"zh": ("TikTok 直播同传", "TikTok 直播同传"),
-                     "en": ("TikTok Live Translator", "TikTok Live Translator")}
+    assert names == {"zh": ("LiveCueDesk", "LiveCueDesk"),
+                     "en": ("LiveCueDesk", "LiveCueDesk")}
     assert _plain(names["zh"] + names["en"])
 
 
@@ -434,7 +431,7 @@ def test_the_notifier_renders_at_send_time(bilingual_notice):
     assert notifier.send() is True
     with i18n.use("en"):
         assert notifier.send() is True
-    assert "有新的疑似违禁词报警" in sent[0][-1] and "Tom’s" in sent[1][-1]
+    assert "发现疑似违禁词" in sent[0][-1] and "Tom’s" in sent[1][-1]
 
 
 # ---- main.py 的接线（不 import，读语法树） -----------------------------------------------
@@ -540,14 +537,17 @@ def test_a_second_launch_says_when_the_running_copy_is_another_one():
     """2026-10-29：双击打开时窗口被开到了另一份程序上（另一个文件夹、另一个版本），界面看起来像自己变了语言。
     行为不变（照旧打开已有实例），只是不是这一份时弹一个说明框：窗口模式和浏览器模式各一处，文字来自
     app/instance.other_install_text（成对文案），经 _info_dialog（终端打中文、无终端的 Mac 弹框）。
-    窗口模式带了 --url 时两句并进同一个框；打开的地址是 Found 里的 url。"""
+    窗口模式带了 --url 时两句并进同一个框（只有链接那句时用「已在运行」的标题）；打开的地址是 Found 里的 url。"""
     window = _function(_main(), "run_with_window")
     branch = next(n for n in window.body if isinstance(n, ast.If) and _calls(n, "webview.create_window"))
     assert ast.unparse(branch.test) == "existing"
     (note,) = _calls(branch, "other_install_text")
-    assert [ast.unparse(a) for a in note.args] == ["existing"]
+    assert [ast.unparse(a) for a in note.args] == ["existing", "link_note"]
     (dialog,) = _calls(branch, "_info_dialog")
-    assert ast.unparse(dialog.args[0]) == "L('\\n\\n', '\\n\\n').join(notes)"
+    assert ast.unparse(dialog.args[0]) == "note"
+    assert [ast.unparse(n.value) for n in ast.walk(branch) if isinstance(n, ast.Assign)
+            and ast.unparse(n.targets[0]) == "note"] == ["other_install_text(existing, link_note)",
+                                                         "ALREADY_OPEN_TITLE + link_note"]
     assert _first_line(branch, "other_install_text") < _first_line(branch, "_info_dialog") \
         < _first_line(branch, "webview.create_window")
     (create,) = _calls(branch, "webview.create_window")
@@ -572,7 +572,7 @@ def test_the_other_copy_dialog_reaches_the_system_as_plain_text_in_both_language
     zh = native_dialog.osascript_argv(note, button=native_dialog.INFO_BUTTON, icon="note", lang="zh")
     en = native_dialog.osascript_argv(note, button=native_dialog.INFO_BUTTON, icon="note", lang="en")
     assert _plain(zh) and _plain(en)
-    assert "另一份程序" in zh[-1] or "程序已经在运行" in zh[-1]
+    assert "已打开另一份 LiveCueDesk" in zh[-1] or "LiveCueDesk 已在运行" in zh[-1]
     assert not CJK.search(en[-1]) and "copy" in en[-1]
     text, title = native_dialog.messagebox_args(note, lang="en")
-    assert _plain((text, title)) and not CJK.search(text) and title == "TikTok Live Translator"
+    assert _plain((text, title)) and not CJK.search(text) and title == "LiveCueDesk"

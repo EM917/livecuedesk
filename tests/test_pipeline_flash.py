@@ -17,7 +17,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from app import audit
+from app import action_log, audit
 from app import flash_sale as fs
 from app import i18n, settings, viewer
 from app.i18n import CJK
@@ -37,9 +37,9 @@ START_WALL = datetime(2026, 10, 27, 21, 36, 8, tzinfo=timezone.utc).timestamp()
 
 @pytest.fixture(autouse=True)
 def start_gate_open(monkeypatch):
-    """开始、继续藏在发布闸后面（flash_sale.START_ENABLED，出厂关着，直播助手平台轮廓 §9.2 第 8 条）。这个文件里别的用例
-    测的是闸打开以后开始、继续怎么走，所以显式打开；闸关着的样子在 test_the_start_gate_* 那几条里显式关上
-    （CLAUDE.md 第九条：测闸某一边的语义要显式 monkeypatch 它）。"""
+    """开始、继续在发布闸后面（flash_sale.START_ENABLED，0.20.0 起出厂开着，直播助手平台轮廓 §9.2 第 8 条）。这个文件里别的用例
+    测的是闸打开以后开始、继续怎么走，照旧显式打开，不靠出厂的值；闸关着的样子在 test_the_start_gate_* 那几条里显式关上
+    （测闸某一边的语义要显式 monkeypatch 它，别靠默认值变绿）。"""
     monkeypatch.setattr(fs, "START_ENABLED", True)
 
 
@@ -74,8 +74,12 @@ def bare_pipeline():
     return p
 
 
+# 闪购助手 0.10.0 起的名字（带空格）；旧名字「闪购助手.app」的那几条在 tests/test_flash_find.py、tests/test_flash_sale.py
+APP = "Flash Sale Helper.app"
+
+
 def installed_app(tmp_path):
-    app = tmp_path / "Applications" / fs.APP_NAME
+    app = tmp_path / "Applications" / APP
     app.mkdir(parents=True)
     return app
 
@@ -168,12 +172,12 @@ def test_on_macos_without_the_app_the_feature_does_not_exist(tmp_path, capsys):
     async def nobody(url):
         return "unreachable", None
     p._flash_fetch = nobody
-    asyncio.run(p.attach_flash_sale(platform="darwin", candidates=[tmp_path / fs.APP_NAME]))
+    asyncio.run(p.attach_flash_sale(platform="darwin", candidates=[tmp_path / APP]))
     assert "flash_sale" not in p.server.config and p._flash_task is None
     assert p.handle_control({"type": "open_flash_helper"}) is None and not p._bg_tasks
     assert out_lines(capsys) == [
-        "[信息] 闪购助手：没找到 {}（找过 {}）。装在别处的话，可以把完整路径写进 settings.json 的 flash_sale.app_path"
-        .format(fs.APP_NAME, tmp_path / fs.APP_NAME)]
+        "[信息] 闪购助手：没找到 Flash Sale Helper.app 或 闪购助手.app（找过 {}）。装在别处的话，可以把完整路径写进 "
+        "settings.json 的 flash_sale.app_path".format(tmp_path / APP)]
 
 
 def test_installed_the_first_hello_already_says_checking(tmp_path, capsys):
@@ -182,7 +186,7 @@ def test_installed_the_first_hello_already_says_checking(tmp_path, capsys):
     script = Script(p, [sample("running")])
 
     async def go():
-        await p.attach_flash_sale(platform="darwin", candidates=[tmp_path / "nope" / fs.APP_NAME, app])
+        await p.attach_flash_sale(platform="darwin", candidates=[tmp_path / "nope" / APP, app])
         # 第一次轮询之前，config 里已经有这个键：第一次 hello 就带着，按钮不会晚一拍冒出来
         assert p.server.config["flash_sale"] == dict(fs.empty_state("checking"), app_found=True)
         assert p._flash_app == app and p._flash_task is not None
@@ -208,7 +212,7 @@ def test_the_page_learns_from_hello_whether_the_start_gate_is_open(gate, monkeyp
     async def nobody(url):
         return "unreachable", None
     p._flash_fetch = nobody
-    asyncio.run(p.attach_flash_sale(platform="darwin", candidates=[tmp_path / "nope" / fs.APP_NAME]))
+    asyncio.run(p.attach_flash_sale(platform="darwin", candidates=[tmp_path / "nope" / APP]))
     assert "flash_start_enabled" not in p.server.config
     p.stop_flash_watch()
     Script(p, [sample("idle")])
@@ -283,6 +287,16 @@ def test_only_changes_are_broadcast_and_the_rhythm_is_three_or_fifteen_seconds(c
         "[信息] 闪购助手：连不上 127.0.0.1:9，之后每 15 秒查一次",
         "[信息] 闪购助手：已连上 127.0.0.1:9（版本 0.7.2）",
     ]
+
+
+def test_a_change_in_the_approval_count_is_broadcast_and_no_change_is_not():
+    p = bare_pipeline()
+    waiting = dict(sample("running"), approvals_pending=2)
+    changed = dict(sample("running"), approvals_pending=1)
+    Script(p, [waiting, waiting, changed, changed])
+    run_watch(p)
+    sent = p.server.of_type("flash_sale")
+    assert [m["approvals_pending"] for m in sent] == [2, 1]
 
 
 def test_a_product_stuck_for_sixty_seconds_is_broadcast_once_when_it_flips():
@@ -484,6 +498,25 @@ def test_open_runs_open_a_with_the_full_path_and_speeds_up_polling(tmp_path, cap
     assert out_lines(capsys) == ["[信息] 闪购助手：执行 open -a {}".format(p._flash_app)]
 
 
+def test_open_gets_the_path_with_spaces_as_one_argv_element_and_no_shell(tmp_path, monkeypatch, capsys):
+    """不注入 _flash_exec，走缺省的 asyncio.create_subprocess_exec（换成记账的替身，不真的执行）：完整路径是 argv 里的
+    一个元素，「Flash Sale Helper.app」和上一级目录里的空格原样留着；绝不经 shell。"""
+    app = tmp_path / "My Apps" / APP
+    app.mkdir(parents=True)
+    exe = FakeExec(rc=0)
+
+    async def no_shell(*args, **kwargs):
+        raise AssertionError("open 不经 shell")
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", exe)
+    monkeypatch.setattr(asyncio, "create_subprocess_shell", no_shell)
+    p, _clock = opening_pipeline(tmp_path, None)
+    p._flash_app = app
+    click(p)
+    (argv, _kwargs), = exe.calls
+    assert list(argv) == ["open", "-a", str(app)] and " " in argv[2]
+    assert out_lines(capsys) == ["[信息] 闪购助手：执行 open -a {}".format(app)]
+
+
 def test_the_page_cannot_put_anything_into_argv(tmp_path):
     exe = FakeExec(rc=0)
     p, _clock = opening_pipeline(tmp_path, exe)
@@ -498,11 +531,10 @@ def test_a_non_zero_return_code_sends_one_flash_notice_and_no_status(tmp_path, c
     notices = p.server.of_type("notice")
     assert len(notices) == 1 and notices[0]["where"] == "flash"
     assert p.server.of_type("status") == [] and p.server.of_type("incident") == []
-    assert notices[0]["text"] == "没能打开闪购助手（open 返回 1）。可以在访达里双击闪购助手，再试一次。"
+    assert notices[0]["text"] == "无法打开闪购助手\n在访达中双击闪购助手打开。" and notices[0]["tone"] == "fail"
     with i18n.use("en"):
         en = i18n.render(notices[0])["text"]
-    assert en == ("Couldn’t open Flash Sale Helper (open returned 1). "
-                  "Double-click Flash Sale Helper in Finder to try again.") and not CJK.search(en)
+    assert en == "Couldn’t open Flash Sale Helper\nDouble-click Flash Sale Helper in Finder to open it." and not CJK.search(en)
     assert p._flash_boost_until is None and not p._flash_opening
     assert out_lines(capsys)[-1] == "[警告] 闪购助手：open 返回 1，没有打开"
 
@@ -516,10 +548,10 @@ def test_open_that_fails_or_hangs_sends_the_plain_notice(exe_kwargs, line, tmp_p
     p, _clock = opening_pipeline(tmp_path, FakeExec(**exe_kwargs))
     click(p)
     (notice,) = p.server.of_type("notice")
-    assert notice["where"] == "flash" and notice["text"] == "没能打开闪购助手。可以在访达里双击闪购助手，再试一次。"
+    assert notice["where"] == "flash" and notice["text"] == "无法打开闪购助手\n在访达中双击闪购助手打开。"
     with i18n.use("en"):
-        assert i18n.render(notice)["text"] == ("Couldn’t open Flash Sale Helper. "
-                                               "Double-click Flash Sale Helper in Finder to try again.")
+        assert i18n.render(notice)["text"] == ("Couldn’t open Flash Sale Helper\n"
+                                                 "Double-click Flash Sale Helper in Finder to open it.")
     assert out_lines(capsys)[-1] == line
     assert not p._flash_opening
 
@@ -592,6 +624,12 @@ def test_the_phone_never_gets_flash_sale():
     blob = json.dumps(viewer.replay_snapshot(server), ensure_ascii=False)
     for needle in ("flash", "Fictional", "1000000000000000003", "attention"):
         assert needle not in blob, needle
+    # 带着等批准件数、截止时间、上次停下记录的状态一样被拒（T3 的三个键不会出现在手机同看上）
+    doc = dict(sample("running"), approvals_pending=2, cutoff_at="2026-10-29T23:30:00+08:00",
+               last_stop={"at": "2026-11-18T21:05:09+08:00", "how": "gap", "by": "auto", "request_id": None})
+    rich = fs.StatusTracker().update("ok", dict(doc, updated_at=iso(START_WALL)), 0.0)
+    assert rich["approvals_pending"] == 2 and rich["last_stop"] is not None
+    assert viewer.filter_payload(dict(rich, type="flash_sale")) is None
 
 
 def test_the_float_page_is_not_in_the_flash_whitelists():
@@ -682,14 +720,19 @@ def test_only_the_control_page_can_send_open_flash_helper():
 # ---- G8：终端和审计在两种界面语言下逐字节相同；这个功能一条审计都不写 ---------------------------------
 
 def test_terminal_output_is_identical_in_both_ui_languages_and_nothing_is_audited(tmp_path, monkeypatch, capsys):
+    audit_calls = []
+
     def no_audit(*_a, **_k):
+        audit_calls.append(1)
         raise AssertionError("闪购不写审计")
     monkeypatch.setattr(audit.AuditLog, "__init__", no_audit)
     monkeypatch.setattr(audit, "_open_new", no_audit)
+    now = 1_800_000_000      # 动作记录的时刻钉死：两种语言写出的行才能逐字节比，跑到半夜也不会分成两天两个文件
 
     def one_run(lang):
         p = bare_pipeline()
         p._flash_exec = FakeExec(rc=1)
+        p._flash_now = lambda: now
 
         async def go():
             Script(p, [sample("running"), ("unreachable", None), ("unreachable", None), ("bad_response", "http_500"),
@@ -709,7 +752,29 @@ def test_terminal_output_is_identical_in_both_ui_languages_and_nothing_is_audite
     en_out, en_sent = one_run("en")
     assert zh_out == en_out and zh_out
     assert [m["type"] for m in zh_sent] == [m["type"] for m in en_sent]
-    assert not audit.LOG_DIR.exists() or not any(audit.LOG_DIR.iterdir())
+    assert not audit_calls
+    # 0.21.3 起闪购另写本机动作记录（app/action_log.py），默认就放在会话日志那个 logs/ 目录里。
+    # 审计照旧一条不许写：目录里只许有当天那一个动作记录文件；每行的键是这个种类固定的那一套，值再过一遍白名单
+    # 也不变（没有放自由文本的地方）；剧本里的商品标题一个都不出现；两种界面语言各写一行，逐字节相同。
+    assert audit.LOG_DIR.is_dir()
+    files = sorted(audit.LOG_DIR.iterdir())
+    assert [f.name for f in files] == ["actions-{}.jsonl".format(datetime.fromtimestamp(now).strftime("%Y%m%d"))]
+    text = files[0].read_text(encoding="ascii")
+    lines = text.splitlines()
+    assert len(lines) == 2 and lines[0] == lines[1]
+    row = json.loads(lines[0])
+    assert list(row) == ["t", "kind"] + list(action_log._SPECS[row["kind"]])
+    assert action_log.ActionLog.build(row["kind"], row, row["t"]) == row
+    assert (row["kind"], row["what"], row["value"], row["source"], row["session"], row["live"]) == (
+        "observed", "paused", "awaiting_approval", "unknown", None, "idle")
+    titles = [item["title"] for name in ("running", "awaiting") for item in sample(name)["products"]
+              if isinstance(item, dict) and isinstance(item.get("title"), str)]
+    # 动作记录是纯 ASCII：中文标题写进去会变成 \uXXXX 转义，只拿原文去比就查不出来（夹具换成中文标题时这句会悄悄失效）。
+    # 所以三种写法都查：原文、转义后的写法、每行解码回来的内容
+    decoded = "\n".join(json.dumps(json.loads(line), ensure_ascii=False) for line in lines)
+    escaped = [json.dumps(t, ensure_ascii=True)[1:-1] for t in titles]
+    assert titles and not [t for t in titles if t in text or t in decoded]
+    assert not [e for e in escaped if e in text]
 
 
 # ---- 接线：main.py（不能 import，读语法树）、关窗口收尾、pipeline.py ----------------------------------
@@ -786,7 +851,7 @@ def test_handle_control_routes_open_flash_helper_and_returns_at_once(tmp_path):
 
 
 def test_pipeline_flash_sends_only_its_own_type_and_notices_and_touches_no_audit_or_settings():
-    """第六条：不借 status、incident、报警来提醒；不写审计、不写 settings。读语法树，注释和文档串不算。
+    """不借 status、incident、报警来提醒；不写审计、不写 settings。读语法树，注释和文档串不算。
     settings 只读：pipeline_flash.py 读 flash_sale 这个键里本机指定的位置（直播助手平台轮廓 §7.2 第 2 步）；
     写它是第 6 步首页「工具」行的事。flash_sale.py 是纯函数，连读都不读（读出来的那份由调用方交给 configured_app）。"""
     for name in ("pipeline_flash.py", "flash_sale.py"):
@@ -819,14 +884,16 @@ NAMES = {"start": "开始", "stop": "停止", "resume": "继续"}
 
 class FakePost:
     """假的 post_control：记下 (动作, 密钥, 地址)，回 result（None = 已接受）；raises 不为 None 时抛它；
-    gate 不为 None 时先等它放行（模拟在途的请求）。"""
+    gate 不为 None 时先等它放行（模拟在途的请求）。request_id 另存进 request_ids（calls 仍是三元组）。"""
 
     def __init__(self, result=None, raises=None, gate=None):
         self.result, self.raises, self.gate = result, raises, gate
         self.calls = []
+        self.request_ids = []
 
-    async def __call__(self, action, token, base):
+    async def __call__(self, action, token, base, request_id=None):
         self.calls.append((action, token, base))
+        self.request_ids.append(request_id)
         if self.gate is not None:
             await self.gate.wait()
         if self.raises is not None:
@@ -940,9 +1007,9 @@ def test_a_pipeline_built_in_tests_points_at_no_real_port_and_no_real_token(tmp_
     assert why == "missing" and token is None
 
 
-def test_the_start_gate_ships_closed():
-    """开始、继续等第 3 步（动作记录、指令来源）都合进来再打开：出厂关着。开闸的那个 PR 改这一条。"""
-    assert SHIPPED_START_GATE is False
+def test_the_start_gate_ships_open():
+    """0.20.0 起出厂开着（2026-11-09 第 1 步）。要回退成只有停止，改 START_ENABLED 的那个 PR 改这一条。"""
+    assert SHIPPED_START_GATE is True
 
 
 @pytest.mark.parametrize("action", ["start", "resume"])
@@ -971,7 +1038,7 @@ def test_the_start_gate_closed_leaves_a_stop_retry_alone(monkeypatch, tmp_path):
         await apoll(p, clock, sample("idle"))
         answers = ["busy", None]
 
-        async def post(a, tok, base):
+        async def post(a, tok, base, request_id=None):
             return answers.pop(0)
 
         wake = asyncio.Event()
@@ -1217,7 +1284,7 @@ def test_stop_that_was_not_accepted_yet_is_sent_again_every_three_seconds(first,
     p._flash_fetch, fetched = _fetches(sample("running"))
     calls = []
 
-    async def post_then_accept(action, tok, base):
+    async def post_then_accept(action, tok, base, request_id=None):
         calls.append(action)
         return first if len(calls) < 3 else None
 
@@ -1265,7 +1332,7 @@ def test_stop_retries_end_on_the_first_answer_that_is_not_a_retry_code(second, s
     poll(p, clock, sample("running"))
     answers = ["busy", second]
 
-    async def post(action, tok, base):
+    async def post(action, tok, base, request_id=None):
         return answers.pop(0)
 
     p._flash_post = post
@@ -1315,7 +1382,7 @@ def test_starting_while_stop_waits_to_retry_cancels_the_retries(action, tmp_path
         posted = []
         wake = asyncio.Event()
 
-        async def post(a, tok, base):
+        async def post(a, tok, base, request_id=None):
             posted.append(a)
             return "busy" if a == "stop" else None
 
@@ -1347,8 +1414,9 @@ def test_starting_while_stop_waits_to_retry_cancels_the_retries(action, tmp_path
     assert not any("一共试了" in line for line in lines)
 
 
-def test_a_refused_start_while_stop_waits_to_retry_still_cancels_the_retries(tmp_path, capsys):
-    """点了开始、却没发出去（最近一次轮询没查到）：停止的重试照样作废，页面上的「正在重试…」收掉。"""
+def test_a_refused_start_while_stop_waits_to_retry_keeps_the_retries(tmp_path, capsys):
+    """点了开始、却没发出去（最近一次轮询没查到）：停止的重试不作废，照旧接着试（0.21.3 起，强复查 D 建议 1）。
+    以前是先作废再查，两边都没发出去。"""
     async def go():
         p, clock = control_pipeline(tmp_path)
         await apoll(p, clock, sample("idle"))
@@ -1369,13 +1437,18 @@ def test_a_refused_start_while_stop_waits_to_retry_still_cancels_the_retries(tmp
         assert p.server.config["flash_sale"]["control"] == {"action": "stop", "phase": "retrying"}
         tap(p, clock, "start")
         await asyncio.sleep(0.01)
+        assert p._flash_ctl is not None and p._flash_ctl["action"] == "stop"     # 开始没发出去：停止的进度还在
         wake.set()
         await asyncio.gather(*list(p._bg_tasks))
         return p
 
     p = asyncio.run(go())
+    got = results(p)
+    assert got[0] == {"action": "start", "ok": False, "error": "no_status"}
+    assert len(got) == 2 and got[1]["action"] == "stop" and got[1]["ok"] is False
+    assert got[1]["error"] == "unreachable" and got[1]["tries"] >= 2           # 开始被拒以后停止还接着试了
     assert p._flash_ctl is None and p.server.config["flash_sale"]["control"] is None
-    assert results(p) == [{"action": "start", "ok": False, "error": "no_status"}]
+    assert not any("停止的重试作废" in line for line in out_lines(capsys))
 
 
 def test_losing_the_status_while_start_is_waiting_does_not_hold_stop_back(tmp_path):
@@ -1441,7 +1514,7 @@ def test_the_page_cannot_put_anything_into_the_request(tmp_path):
 
 
 def test_a_second_command_while_one_is_in_flight_is_dropped(tmp_path):
-    """在途时（phase=sending）再点、换个动作点、另一个控制页点：都只发第一个。回来以后照常能发。"""
+    """在途时（phase=sending）再点、换个动作点、另一个控制页点：都只发第一个；中间那下停止回一条 in_flight。回来以后照常能发。"""
     async def go():
         gate = asyncio.Event()
         post = FakePost(gate=gate)
@@ -1452,7 +1525,9 @@ def test_a_second_command_while_one_is_in_flight_is_dropped(tmp_path):
         assert p.server.config["flash_sale"]["control"] == {"action": "start", "phase": "sending"}
         for action in ("start", "stop", "resume"):
             assert p.handle_control({"type": "flash_control", "action": action}) is None
-        assert len(p._bg_tasks) == 1 and len(post.calls) == 1
+        assert len(post.calls) == 1
+        await asyncio.sleep(0.01)
+        assert len(p._bg_tasks) == 1 and len(post.calls) == 1   # 被丢掉的停止只回了一条结果（那个任务已跑完），没有发 POST
         gate.set()
         await asyncio.gather(*list(p._bg_tasks))
         post.gate = None
@@ -1462,7 +1537,38 @@ def test_a_second_command_while_one_is_in_flight_is_dropped(tmp_path):
 
     p, post = asyncio.run(go())
     assert [c[0] for c in post.calls] == ["start", "stop"]
-    assert results(p) == [dict(ACCEPTED, action="start"), dict(ACCEPTED, action="stop")]
+    assert results(p) == [{"action": "stop", "ok": False, "error": "in_flight"},
+                          dict(ACCEPTED, action="start"), dict(ACCEPTED, action="stop")]
+
+
+@pytest.mark.parametrize("action", ["start", "resume"])
+def test_a_stop_while_start_or_resume_is_in_flight_is_said_and_answered_but_not_sent(action, tmp_path, capsys):
+    """开始、继续还在发送中（phase=sending）时点了停止：不发（在途只发第一个），但不静静丢掉（强复查 D 建议 2）：
+    终端一行、给控制页回一条 error=in_flight；在途那一条的进度不被碰，回来以后也不补发停止。"""
+    async def go():
+        gate = asyncio.Event()
+        post = FakePost(gate=gate)
+        p, clock = control_pipeline(tmp_path, post=post)
+        await apoll(p, clock, paused_doc("user_interaction") if action == "resume" else sample("idle"))
+        capsys.readouterr()
+        assert tap(p, clock, action) is None
+        await asyncio.sleep(0.01)
+        assert p.server.config["flash_sale"]["control"] == {"action": action, "phase": "sending"}
+        assert p.handle_control({"type": "flash_control", "action": "stop"}) is None
+        await asyncio.sleep(0.01)
+        said = ([c[0] for c in post.calls], results(p), p._flash_ctl["action"], p._flash_ctl["phase"])
+        gate.set()
+        await asyncio.gather(*list(p._bg_tasks))
+        return p, post, said
+
+    p, post, (calls, answered, ctl_action, ctl_phase) = asyncio.run(go())
+    assert calls == [action]                                        # 停止没有发出去
+    assert answered == [{"action": "stop", "ok": False, "error": "in_flight"}]
+    assert (ctl_action, ctl_phase) == (action, "sending")           # 在途那一条的进度没被碰
+    assert [c[0] for c in post.calls] == [action]                   # 回来以后也没有补发停止
+    assert results(p)[-1] == dict(ACCEPTED, action=action)
+    assert "[警告] 闪购助手：中控请求停止 → 没有发出（{}还在发送中），稍等再点一次停止".format(NAMES[action]) \
+        in out_lines(capsys)
 
 
 @pytest.mark.parametrize("doc", ["running", "idle"])
@@ -1746,6 +1852,42 @@ def test_once_the_status_shows_the_command_took_effect_the_wait_ends(action, bef
     assert out_lines(capsys)[-1] == "[信息] 闪购助手：中控请求{} → 已生效".format(NAMES[action])
 
 
+def test_stop_keeps_waiting_while_the_helper_still_has_it_queued(tmp_path, capsys):
+    """闪购助手 0.10 起：停止收下了、还没送到页面时 /status 的 stop_pending 是 true，running 可能已经报 false。
+    这时不算停成，control 照旧是 waiting；stop_pending 变成 false 的那一跳才收、才打「已生效」。"""
+    p, clock = control_pipeline(tmp_path)
+    poll(p, clock, sample("running"))
+    press(p, clock, "stop")
+    clock["mono"] += 3
+    poll(p, clock, dict(sample("idle"), stop_pending=True))
+    assert p._flash_ctl["phase"] == "waiting"
+    assert p.server.config["flash_sale"]["control"] == {"action": "stop", "phase": "waiting"}
+    assert p.server.config["flash_sale"]["stop_pending"] is True
+    clock["mono"] += 3
+    poll(p, clock, dict(sample("idle"), stop_pending=False))
+    assert p._flash_ctl is None and p.server.config["flash_sale"]["control"] is None
+    assert results(p) == [dict(ACCEPTED, action="stop")]
+    assert out_lines(capsys)[-1] == "[信息] 闪购助手：中控请求停止 → 已生效"
+
+
+def test_a_stop_that_stays_queued_for_thirty_seconds_is_reported_as_not_seen(tmp_path, capsys):
+    """停止一直排着（比如页面没打开）：等满 30 秒照旧收掉、发一条 not_seen，只写看到的。"""
+    p, clock = control_pipeline(tmp_path)
+    poll(p, clock, sample("running"))
+    press(p, clock, "stop")
+    accepted_at = clock["mono"]
+    queued = dict(sample("idle"), stop_pending=True)
+    for t in range(3, fs.CONTROL_WAIT_SEC, 3):
+        clock["mono"] = accepted_at + t
+        poll(p, clock, queued)
+        assert p._flash_ctl["phase"] == "waiting"
+    clock["mono"] = accepted_at + fs.CONTROL_WAIT_SEC
+    poll(p, clock, queued)
+    assert p._flash_ctl is None and p.server.config["flash_sale"]["control"] is None
+    assert results(p) == [dict(ACCEPTED, action="stop"), {"action": "stop", "ok": False, "error": "not_seen"}]
+    assert out_lines(capsys)[-1] == "[警告] 闪购助手：中控请求停止 → 30 秒内没看到生效"
+
+
 def test_resume_waits_until_the_user_interaction_pause_is_gone(tmp_path):
     p, clock = control_pipeline(tmp_path)
     poll(p, clock, paused_doc("user_interaction"))
@@ -1950,7 +2092,7 @@ def reloading_doc(page):
                                          ("no_list", ["stale"])])
 def test_after_start_is_accepted_a_reloading_page_stays_calm_for_thirty_seconds(page, after, tmp_path):
     """开始被接受后的 30 秒里：页面加载中、出错、不在商品列表，超过 15 秒没更新，都不算要人处理——按钮不变橙、
-    浮层不出红字（状态里 control 是「开始、在等生效」，页面据此写「正在开始…（闪购助手在刷新页面）」）。
+    浮层不出红字（状态里 control 是「开始、在等生效」，页面据此写「正在开始…」「商品后台　刷新中」）。
     边界：差 0.1 秒还算；正好 30 秒那一跳 control 收掉，照原规则提醒，另发一条 not_seen。
     page 和 stale 这两个观察照旧在状态里，只是不进 attention。"""
     p, clock = control_pipeline(tmp_path)

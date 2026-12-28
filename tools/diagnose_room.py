@@ -15,7 +15,7 @@
 
 用法：
     python3 tools/diagnose_room.py @tiendademo101
-    python3 tools/diagnose_room.py @tiendademo101 --control beltranlulaalal
+    python3 tools/diagnose_room.py @tiendademo101 --control demo_lilatrelli
     python3 tools/diagnose_room.py @tiendademo101 --history-only      # 零请求
 """
 import argparse

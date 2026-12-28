@@ -1,16 +1,16 @@
 // 顶栏「字幕译成」下拉（#target-lang；web/index.html、web/live-ui.js targetLangExtra、web/app.js showTargetLang）。
 //
 // 用户 2026-10-20：原来列 13 种、标签叫「目标语言」，他把它当成界面语言切成了 English。决定只列四种
-// （简体中文、繁体中文、英语、西语），标签改说「字幕译成」，界面语言照旧在「设置 > 界面语言」。
+// （简体中文、繁体中文、英语、西语），标签改说「字幕译成」，界面语言照旧在「记录与系统 > 界面语言」。
 //   1. 页面上写死的正好是这四种，顺序同 live-ui.js 的 TARGET_LANGS；选项是语言自称，在 translate="no" 里；
-//   2. 标签、title、aria-label 都说的是字幕，中英成对；窄窗口直播中省掉标签，首页一直露出来；
+//   2. 标签、aria-label 都说的是字幕，中英成对；窄窗口直播中省掉标签，首页一直露出来；
 //   3. 设置里存着、或 --target 指定了四种以外的语言：下拉补一项显示它（不是静默显示成第一项），
 //      也不因此发 set_target 改掉它；换回四种之一以后补的那项撤掉，下拉里只剩四种。中文页、英文页一样
 //      （语言名是数据，不随界面语言变）。
 //   4. 2026-10-29 同一种误会又来了一次（连接中、默认 1000px 窗口，标签被省掉，只剩一个写着「中文（简体）」的下拉）：
 //      在英文界面选了中文、或在中文界面选了 English 时，下拉下面就地弹一个小浮层，说这个下拉管的是字幕，
 //      并给一颗切换界面的按钮（字是那种语言的自称）。每页只弹一次，几秒后自己收起。
-//   5. 用户 2026-10-29 定（lang-4 选 A）：连接中、直播中也给这颗按钮，这是直播中切界面语言唯一的入口（设置分组
+//   5. 用户 2026-10-29 定（lang-4 选 A）：连接中、直播中也给这颗按钮，这是直播中切界面语言唯一的入口（「记录与系统」
 //      这时整块藏着，顶栏不另加按钮）。切换只让页面重载一次，识别、违禁词检测、审计、手机同看都不经过桌面页面，
 //      重连后字幕、报警、弹幕照旧回放（tests/test_i18n_server.py 钉着服务端那一半）。只有 --ui-lang 固定时不给。
 //      按钮的名字就是语言自称本身（同首页的两段切换），不另写 aria-label：aria-label 会跟着按钮的 lang 被念成
@@ -19,7 +19,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-import { FakeEl, hello as helloLive, loadDesktop, web } from "./desktop-page.mjs";
+import { FakeEl, hello as helloLive, LANG_NOT_SAVED, langNotSavedBanner, loadDesktop, web } from "./desktop-page.mjs";
 
 const require = createRequire(import.meta.url);
 const { TARGET_LANGS, targetLangExtra, captionsLangHint } = require("../web/live-ui.js");
@@ -42,22 +42,25 @@ test("index.html：下拉正好列四种，顺序和 live-ui.js 的 TARGET_LANGS
   assert.match(attrs, /\stranslate="no"/, "选项是数据，哪种界面语言都不翻");
 });
 
-test("index.html：标签、title、aria-label 说的是字幕译成，中英成对，并指出界面语言在哪", () => {
+test("index.html：标签、aria-label 说的是字幕译成，中英成对；不带悬停提示", () => {
   const { attrs, label } = staticSelect();
   assert.match(attrs, /\saria-label="字幕译成"/);
   assert.match(attrs, /\sdata-en-aria-label="Captions in"/);
   assert.match(label, /<span class="ctl-text" data-en="Captions in">字幕译成<\/span>/);
-  assert.match(label, /\stitle="字幕译成这种语言。界面语言在「设置 > 界面语言」里改"/);
-  assert.match(label, /\sdata-en-title="Captions are translated into this language\. To change the app language, go to Settings > App Language\."/);
+  assert.doesNotMatch(label, /\s(data-en-)?title=/, "和界面语言是两回事：由选了另一种界面语言时弹出的那句说");
   assert.doesNotMatch(label + attrs, /目标语言|Translate to/, "旧的叫法会被读成界面语言");
 });
 
-test("style.css：直播中窄窗口照旧省掉标签，首页（body.home）一直露出来", () => {
+// 以前顶栏窄于 1080px 时直播中省掉「字幕译成」那几个字（.ctl-text { display: none }），首页一直露着。新布局里它在字幕区标题行（.stage-head），
+// 放不下时标题行自己折成两行（语言一行，见 style.css 的 grid-template-areas "lang size"），不再省字：标签任何宽度、首页和直播中都露着
+test("style.css：「字幕译成」的标签任何宽度都不省（标题行放不下时折成两行，语言单独一行）；首页也一直露出来", () => {
   const css = web("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  const block = /@media \(max-width: 1080px\) \{([^@]*?)\n\}/.exec(css);
-  assert.ok(block, "找不到 ≤1080px 那一段");
-  assert.match(block[1], /^\s*\.ctl-text \{ display: none; \}$/m);
-  assert.match(block[1], /^\s*body\.home \.ctl-text \{ display: inline; \}$/m);
+  assert.ok(!/\.ctl-text[^{]*\{[^}]*display:\s*none/.test(css), "没有任何规则把 .ctl-text 藏起来");
+  assert.ok(!/@media \(max-width: 1080px\)/.test(css), "1080px 那一档省字的规则没有了");
+  const block = /@media \(min-width: 860px\) and \(max-width: 999\.98px\), \(max-width: 659\.98px\) \{([^@]*?)\n\}/.exec(css);
+  assert.ok(block, "找不到标题行折两行的那一段");
+  assert.match(block[1], /grid-template-areas: "title title title clear" "lang size size size"/);
+  assert.match(block[1], /\.stage-head \.ctl-wrap \{ grid-area: lang; \}/);
 });
 
 test("targetLangExtra：四种以内（和空值）不补；别的语言补一项，名字是自称，没收录的显示代码本身", () => {
@@ -155,7 +158,7 @@ test("index.html：提示浮层紧跟在「字幕译成」后面，默认藏着�
   const html = web("index.html").replace(/<!--[\s\S]*?-->/g, "");
   const hint = /<div id="target-hint"([^>]*)>([\s\S]*?)<\/div>/.exec(html);
   assert.ok(hint, "index.html 里找不到 #target-hint");
-  assert.match(hint[1], /\sclass="target-hint popover hidden"/);
+  assert.match(hint[1], /\sclass="target-hint popover pop-anchored hidden"/, "贴着下拉的左下角开（.ctl-wrap 里的 .pop-anchored），不按按钮算位置");
   assert.match(hint[1], /\srole="status"/);
   assert.match(hint[2], /<p id="target-hint-text" class="target-hint-text"><\/p>/, "正文由 app.js 按界面语言写（role=status 才会念）");
   const btn = /<button id="target-hint-switch"([^>]*)><\/button>/.exec(hint[2]);
@@ -166,14 +169,39 @@ test("index.html：提示浮层紧跟在「字幕译成」后面，默认藏着�
   assert.match(btn[1], /\saria-describedby="target-hint-text"/, "读屏念完按钮名，接着念提示那一句");
   assert.doesNotMatch(btn[1], /\saria-label=/);
   assert.ok(html.indexOf('id="target-hint"') > html.indexOf('<select id="target-lang"'), "浮层在下拉后面：键盘按 Tab 就进去");
-  assert.ok(html.indexOf('id="target-hint"') < html.indexOf('id="font-btn"'), "紧跟在「字幕译成」后面");
+  // 「紧跟在『字幕译成』后面」：原来拿 #font-btn 当锚点（它一直不露，见 style.css #font-btn { display: none; }），
+  // 现在直接钉 .ctl-wrap 里的先后：先是包着 #target-lang 的 label.ctl，紧跟着 #target-hint，再没有别的
+  assert.equal(html.split('<span id="target-lang-wrap" class="ctl-wrap">').length, 2, "index.html 里该有且只有一个 .ctl-wrap");
+  const kids = [];
+  {
+    // 只数 .ctl-wrap 的直接子元素：按标签配对走一遍
+    const inner = html.slice(html.indexOf('<span id="target-lang-wrap" class="ctl-wrap">') + '<span id="target-lang-wrap" class="ctl-wrap">'.length);
+    const re = /<(\/?)([a-z]+)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+    const VOID = new Set(["input", "br", "img", "hr", "meta", "link"]);
+    let depth = 0;
+    let m;
+    while ((m = re.exec(inner))) {
+      if (m[1]) {
+        if (depth === 0) { assert.equal(m[2], "span", ".ctl-wrap 该由 </span> 收尾"); break; }
+        depth -= 1;
+        continue;
+      }
+      if (depth === 0) kids.push({ tag: m[2], attrs: m[3], at: m.index });
+      if (!VOID.has(m[2]) && !/\/\s*$/.test(m[3])) depth += 1;
+    }
+    kids.forEach((k, i) => { k.body = inner.slice(k.at, i + 1 < kids.length ? kids[i + 1].at : undefined); });
+  }
+  assert.deepEqual(kids.map((k) => k.tag), ["label", "div"], ".ctl-wrap 里只有两项：label.ctl 和 #target-hint");
+  assert.match(kids[0].attrs, /^\s+class="ctl"(\s|$)/, "第一项是 label.ctl");
+  assert.match(kids[0].body, /<select id="target-lang"/, "label.ctl 里包着 #target-lang");
+  assert.match(kids[1].attrs, /^\s+id="target-hint"\s/, "紧跟着的是 #target-hint");
   const css = web("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /\.target-hint\.popover \{[^}]*width: min\(/, "比别的浮层窄：只有一句话和一颗按钮");
 });
 
 const HINT = {
-  en: "Captions are translated into this language. To change the app language, go to Settings > App Language.",
-  zh: "字幕译成这种语言。界面语言在「设置 > 界面语言」里改",
+  en: "Caption language changed. App language not changed.",
+  zh: "字幕语言已更改，界面语言未更改",
 };
 // 每种界面「选了另一种语言」时：选哪一项、按钮写什么、lang 属性、发什么、aria-label
 const OTHER = {
@@ -204,7 +232,7 @@ for (const lang of ["zh", "en"]) {
     pick(p, o.pick);
     assert.deepEqual(setTargets(p), [{ type: "set_target", value: o.pick }], "字幕目标照改，提示不拦它");
     assert.ok(hintOpen(p));
-    assert.equal(p.el("target-hint-text").textContent, HINT[lang], "正文就是下拉 tooltip 那一句（同一对，不新增句子）");
+    assert.equal(p.el("target-hint-text").textContent, HINT[lang], "正文只说界面语言没变");
     const btn = p.el("target-hint-switch");
     assert.ok(switchShown(p));
     assert.equal(btn.textContent, o.name, "按钮字是那种语言的自称：落进看不懂的界面也认得出");
@@ -318,5 +346,6 @@ for (const lang of ["zh", "en"]) {
     p.el("target-hint-switch").click();
     assert.deepEqual(uiLangSent(p), []);
     assert.equal(p.el("status-dot").className, "dot offline");
+    assert.deepEqual(langNotSavedBanner(p), LANG_NOT_SAVED[lang]);
   });
 }

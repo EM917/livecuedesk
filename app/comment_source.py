@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 from . import comment_levels
-from .i18n import L
+from .i18n import L, with_detail
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -31,10 +31,18 @@ _t_counter = 0
 
 
 def _http_note(http_status):
-    """「（HTTP 400）」这样的状态码说明；没有状态码返回空串。"""
+    """审计里「（HTTP 400）」这样的状态码说明；没有状态码返回空串。"""
+    try:
+        return "（HTTP {}）".format(int(http_status)) if http_status else ""  # i18n: audit
+    except (TypeError, ValueError):
+        return ""
+
+
+def _code_note(http_status):
+    """面板详情里「（代码 400）」这样的状态码说明；没有状态码返回空串。"""
     # 英文开头带空格：直接拼在上一句后面
     try:
-        return L("（HTTP {}）", " (HTTP {})").format(int(http_status)) if http_status else ""
+        return L("（代码 {}）", " (code {})").format(int(http_status)) if http_status else ""
     except (TypeError, ValueError):
         return ""
 
@@ -54,6 +62,15 @@ def _note_anonymous_request():
         pass
 
 
+def _accepts_ui(fn):
+    """on_state 回调收不收 ui、tone 两个关键字参数（面板上的字和圆点颜色）。不收的只拿到审计那句。"""
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return "ui" in params and "tone" in params
+
+
 def _accepts_raw(fn):
     """on_state 回调收不收第三个参数 raw（只进审计的原始报错）。老的两参回调照常能用。"""
     try:
@@ -66,27 +83,41 @@ def _accepts_raw(fn):
     return len(positional) >= 3 or any(p.name == "raw" for p in params)
 
 
-# 更新检查的结果 -> 面板上说的话。只写发生了什么，不猜原因。
-# 这几句都跟在「；」后面拼进被拒的那句话里。英文拆成新的一句（docs/i18n-style.md §2.2 不用分号），
-# 所以大写开头、不带句末句号（后面还接「. Retrying in N min.」）
+# 更新检查的结果 -> 审计里说的话（永远是中文）。只写发生了什么，不猜原因。
+# 这几句都跟在「；」后面拼进被拒的那句话里
 _FRESHEN_NOTES = {
-    "no-update": L("弹幕组件已是可用的最新版本", "The comments component is already the latest version"),
-    "pip-failed": L("弹幕组件更新检查没成功", "Couldn’t check for a comments component update"),
-    "cooldown": L("近几个小时已检查过弹幕组件更新",
-                  "Already checked for a comments component update in the last few hours"),
-    "recently-failed": L("弹幕组件更新检查刚失败过",
-                         "A comments component update check failed recently"),
+    "no-update": "弹幕组件已是可用的最新版本",  # i18n: audit
+    "pip-failed": "弹幕组件更新检查没成功",  # i18n: audit
+    "cooldown": "近几个小时已检查过弹幕组件更新",  # i18n: audit
+    "recently-failed": "弹幕组件更新检查刚失败过",  # i18n: audit
     # 专家审查 I5：监听中、一键更新中不升级组件（用户 D6），被拒时只说明这次没更新
-    "busy": L("监听中不更新弹幕组件", "The comments component isn’t updated during monitoring"),
+    "busy": "监听中不更新弹幕组件",  # i18n: audit
+}
+
+# 同样几种结果，面板详情里的那一行
+_FRESHEN_UI = {
+    "no-update": L("弹幕组件已是最新版本。", "The comments component is up to date."),
+    "pip-failed": L("弹幕组件更新检查失败。", "Couldn’t check for a comments component update."),
+    "cooldown": L("数小时内已检查过更新。", "Already checked for updates in the last few hours."),
+    "recently-failed": L("弹幕组件更新检查近期失败。", "A recent update check failed."),
+    "busy": L("监听期间不更新弹幕组件。", "The comments component isn’t updated during monitoring."),
 }
 
 
-# 子进程报 error 时面板上的那句话。原文是英文异常（"ConnectionClosedError: …"），中控看不懂、也不需要
-# 动手：两种界面都只说程序在做什么，原文经 raw 只进审计。不猜原因（第八条）
-_CONNECT_ERROR = L("评论连接出错，稍后自动重试", "Comments connection error. Retrying shortly.")
+# 子进程报 error 时的那句话，审计一句、面板一句。原文是英文异常（"ConnectionClosedError: …"），中控看不懂、
+# 也不需要动手：两种界面都只说程序在做什么，原文经 raw 只进审计。不猜原因（第八条）
+_CONNECT_ERROR = "评论连接出错，稍后自动重试"  # i18n: audit
+_CONNECT_ERROR_UI = L("连接失败，稍后重试", "Couldn’t connect. Retrying.")
 
 
-# 终端那行「[弹幕] 字段：…」里各计数键的中文名（终端永远是中文，见 CLAUDE.md 第九条）
+def _updated_ui(before, after):
+    """组件换了版本、正在重连：面板上的字。"""
+    return with_detail(L("重新连接中", "Reconnecting…"),
+                       L("弹幕组件已从 {} 更新到 {}。", "Comments component updated from {} to {}.")
+                       .format(before, after))
+
+
+# 终端那行「[弹幕] 字段：…」里各计数键的中文名（终端永远是中文）
 _FIELD_NAMES = {
     "id": "id", "id_str": "id_str", "sec_uid": "sec_uid",
     "display_id": "账号名",  # i18n: terminal
@@ -278,7 +309,7 @@ def event_to_item(ev):
 
 
 def session_cookies(cookies_browser):
-    """借用浏览器登录态取 (sessionid, tt-target-idc)；任何异常/无结果返回 (None, None)。
+    """借用浏览器登录取 (sessionid, tt-target-idc)；任何异常/无结果返回 (None, None)。
 
     阻塞 IO（起子进程读浏览器 cookie 数据库）——调用方必须放到
     run_in_executor 里跑，不能在事件循环里直接 await 这个同步函数。
@@ -364,13 +395,15 @@ class CommentSource:
 
     def __init__(self, on_items, on_state, cookies_browser="auto", root=ROOT):
         """on_items: async fn(items: list[dict])。
-        on_state: async fn(state: str, detail: str)。
-        cookies_browser: 借用浏览器登录态时试哪个/哪些浏览器，语义同
+        on_state: async fn(state: str, detail: str)。detail 是审计里记的那句（中文）；回调还收 ui、tone
+        的话，另给面板上显示的字（第一行主行，换行后是详情）和圆点颜色（""＝灰、"warn"＝黄，None＝照状态画）。
+        cookies_browser: 借用浏览器登录时试哪个/哪些浏览器，语义同
         resolver.py 的同名参数（"auto"/"none"/具体浏览器名）。
         """
         self._on_items = on_items
         self._on_state = on_state
         self._on_state_takes_raw = _accepts_raw(on_state)
+        self._on_state_takes_ui = _accepts_ui(on_state)
         self._cookies_browser = cookies_browser
         self._root = root
         self.on_provision = None        # Pipeline 可选注入：updater.ensure_tiktoklive
@@ -481,7 +514,7 @@ class CommentSource:
                 await self._await_provisioned()
                 continue
             await self._enforce_hourly_limit()
-            # 登录态不进命令行（`ps aux` 谁都看得见，sessionid 就是登录凭据）：交给 _run_once
+            # 登录信息不进命令行（`ps aux` 谁都看得见，sessionid 就是登录凭据）：交给 _run_once
             # 写进子进程 stdin 的第一行
             session = {"session_id": session_id, "tt_target_idc": tt_target_idc} \
                 if session_id else None
@@ -506,37 +539,45 @@ class CommentSource:
                     else min(backoff * 2, self.BACKOFF_MAX_SEC)
                 await asyncio.sleep(backoff)
             elif returncode == 3:                       # UserOfflineError
-                await self._set_state("offline", L("主播未开播", "The streamer isn’t live"))
+                await self._set_state("offline", "主播未开播",  # i18n: audit
+                                      ui=L("主播未在直播", "Streamer not live"), tone="")
                 await asyncio.sleep(self.OFFLINE_RETRY_SEC)
             elif returncode == 4:                        # SignatureRateLimitError / SignAPIError
-                await self._set_state("error", L("评论签名服务返回了错误，稍后重试",
-                                                 "The comment signing service returned an error. Retrying later."))
+                await self._set_state(
+                    "error", "评论签名服务返回了错误，稍后重试",  # i18n: audit
+                    ui=with_detail(_CONNECT_ERROR_UI,
+                                   L("评论签名服务返回错误，将自动重试。",
+                                     "The comment signing service returned an error. The app "
+                                     "retries automatically.")))
                 await asyncio.sleep(self.SIGN_ERROR_WAIT_SEC)
-            elif returncode == 5:                        # 需要登录态
+            elif returncode == 5:                        # 需要登录
                 if not tried_login:
                     tried_login = True
                     sid, idc = await self._fetch_session_cookies()
                     if sid:
                         session_id, tt_target_idc = sid, idc
-                        continue                          # 立即带登录态重起，不退避
+                        continue                          # 立即带登录重起，不退避
                 await self._set_state(
                     "unavailable",
-                    L("TikTok 要求登录才能读取评论，浏览器里登录 TikTok 后重新开始",
-                      "TikTok asked for a sign-in to read comments. Sign in to TikTok in your "
-                      "browser, then start again."))
+                    "TikTok 要登录才给看弹幕。在浏览器里登录 TikTok，再点「停止」再「开始翻译」",  # i18n: audit
+                    ui=with_detail(L("需要登录 TikTok", "TikTok sign-in required"),
+                                   L("1. 在浏览器中登录 TikTok。", "1. Sign in to TikTok in your browser."),
+                                   L("2. 点「停止」，再点「开始翻译」。", "2. Click Stop, then click Start.")))
                 return
             elif returncode == 6:                         # UserNotFoundError
-                await self._set_state("unavailable", L("找不到该主播", "Couldn’t find this streamer"))
+                await self._set_state("unavailable", "找不到该主播",  # i18n: audit
+                                      ui=L("未找到该主播", "Streamer not found"))
                 return
             elif returncode in (7, 8):                    # 握手被拒（8：HTTP 400 等；7：回 200 不升级）
                 if returncode == 8:
-                    prefix = L("评论服务拒绝了连接{}",
-                               "The comment service refused the connection{}").format(
-                        _http_note(self._last_http))
+                    prefix = "评论服务拒绝了连接{}".format(_http_note(self._last_http))  # i18n: audit
+                    seen = L("评论服务拒绝了连接{}。", "The comment service refused the connection{}.").format(
+                        _code_note(self._last_http))
                     wait = self.REJECTED_WAIT_SEC
                 else:
                     # 不写「暂时」：看不出会拒多久，后面的「N 分钟后自动重试」已经说了会再试
-                    prefix = L("TikTok 没有接受评论连接", "TikTok didn’t accept the comments connection")
+                    prefix = "TikTok 没有接受评论连接"  # i18n: audit
+                    seen = L("TikTok 未接受评论连接。", "TikTok didn’t accept the comments connection.")
                     wait = self.BLOCKED_WAIT_SEC
                 # 服务端给的原始原因只进审计，不上面板
                 raw = "{} http_status={}{}".format(
@@ -545,20 +586,22 @@ class CommentSource:
                 now_version = _installed_tiktoklive()
                 if now_version and spawned_version and now_version != spawned_version:
                     await self._set_state(
-                        "connecting", L("弹幕组件已更新到 {}，正在重新连接…",
-                                        "Comments component updated to {}. Reconnecting…")
-                        .format(now_version), raw=raw)
+                        "connecting", "弹幕组件已更新到 {}，正在重新连接…".format(now_version),  # i18n: audit
+                        raw=raw, ui=_updated_ui(spawned_version, now_version))
                     backoff = self.BACKOFF_MIN_SEC
                     continue
-                outcome = await self._try_freshen(prefix, raw)
+                outcome = await self._try_freshen(prefix, raw, seen)
                 if outcome == "upgraded":
                     backoff = self.BACKOFF_MIN_SEC
                     continue
                 note = _FRESHEN_NOTES.get(outcome)
+                minutes = max(1, int(round(wait / 60)))
                 await self._set_state(
-                    "error", L("{}{}，{} 分钟后自动重试", "{}{}. Retrying in {} min.").format(
-                        prefix, L("；", ". ") + note if note else "", max(1, int(round(wait / 60)))),
-                    raw=raw)
+                    "error", "{}{}，{} 分钟后自动重试".format(  # i18n: audit
+                        prefix, "；" + note if note else "", minutes),  # i18n: audit
+                    raw=raw,
+                    ui=with_detail(L("连接失败，{} 分钟后重试", "Couldn’t connect. Retrying in {} min.")
+                                   .format(minutes), seen, _FRESHEN_UI.get(outcome)))
                 await asyncio.sleep(wait)
             else:
                 # 只退避，不发状态。子进程先报了 error 再退出的，_run_once 已经发过 _CONNECT_ERROR
@@ -568,8 +611,9 @@ class CommentSource:
                 backoff = min(backoff * 2, self.BACKOFF_MAX_SEC)
                 await asyncio.sleep(backoff)
 
-    async def _try_freshen(self, prefix, raw=""):
+    async def _try_freshen(self, prefix, raw="", seen=""):
         """评论服务拒绝连接后问一次弹幕组件有没有更新（updater.freshen_tiktoklive）。
+        prefix 是审计里被拒的那半句，seen 是面板详情里的同一件事。
         返回 outcome 字符串；"upgraded" 表示已升级，调用方立刻重连。没注入、出错也不抛。"""
         stale = getattr(self, "on_stale", None)
         if stale is None:
@@ -577,9 +621,9 @@ class CommentSource:
 
         async def announce():
             # 只有真的要跑 pip 时 updater 才会调这个：面板说「正在检查」时确实在检查
-            await self._set_state("error", L("{}，正在检查弹幕组件有没有更新…",
-                                             "{}. Checking for a comments component update…")
-                                  .format(prefix), raw=raw)
+            await self._set_state("error", "{}，正在检查弹幕组件有没有更新…".format(prefix),  # i18n: audit
+                                  raw=raw, tone="warn",
+                                  ui=with_detail(L("正在检查更新…", "Checking for updates…"), seen))
 
         try:
             result = stale("comment-rejected", announce)
@@ -593,9 +637,9 @@ class CommentSource:
         outcome = result.get("outcome") or "unavailable"
         if outcome == "upgraded":
             await self._set_state(
-                "connecting", L("弹幕组件已从 {} 更新到 {}，正在重新连接…",
-                                "Comments component updated from {} to {}. Reconnecting…").format(
-                    result.get("before"), result.get("after")), raw=raw)
+                "connecting", "弹幕组件已从 {} 更新到 {}，正在重新连接…".format(  # i18n: audit
+                    result.get("before"), result.get("after")), raw=raw,
+                ui=_updated_ui(result.get("before"), result.get("after")))
         return outcome
 
     async def _await_provisioned(self):
@@ -603,13 +647,16 @@ class CommentSource:
         每 PROVISION_POLL_SEC 秒重查一次，装好/满足条件了才回到调用方继续。
         """
         if sys.version_info < (3, 10):
-            detail = L("弹幕需要 Python 3.10+（当前 {}.{}）",
-                       "Comments need Python 3.10 or later (current: {}.{})").format(
-                sys.version_info[0], sys.version_info[1])
-            await self._set_state("unavailable", detail)
+            version = "{}.{}".format(sys.version_info[0], sys.version_info[1])
+            await self._set_state(
+                "unavailable", "弹幕需要 Python 3.10+（当前 {}）".format(version),  # i18n: audit
+                ui=with_detail(L("需要更新 Python", "Python update required"),
+                               L("弹幕需要 Python 3.10 或更高版本，当前为 {}。",
+                                 "Comments need Python 3.10 or later. Current version: {}.")
+                               .format(version)))
         else:
-            await self._set_state("unavailable", L("正在安装弹幕组件 TikTokLive…",
-                                                   "Installing the comments component (TikTokLive)…"))
+            await self._set_state("unavailable", "正在安装弹幕组件 TikTokLive…",  # i18n: audit
+                                  ui=L("正在安装组件…", "Installing components…"), tone="warn")
             provision = getattr(self, "on_provision", None)
             if provision is not None:
                 try:
@@ -623,10 +670,14 @@ class CommentSource:
                 # 已试过）就别让界面一直停在「正在安装」——那是在撒谎
                 await self._set_state(
                     "unavailable",
-                    L("弹幕组件 TikTokLive 未装上，稍后自动重试；"
-                      "也可手动执行 pip install TikTokLive 后重新开始",
-                      "The comments component (TikTokLive) isn’t installed. The app will try "
-                      "again later. You can also run pip install TikTokLive, then start again."))
+                    "弹幕组件没装上，稍后自动再试。"  # i18n: audit
+                    "想自己装，下播后看「记录与系统 > 启动自检」里的「观众弹幕」一项",  # i18n: audit
+                    ui=with_detail(
+                        L("组件未安装", "Component not installed"),
+                        L("安装失败，稍后自动重试。", "Installation failed. The app tries again later."),
+                        L("手动安装：停止监听后，打开「记录与系统 > 启动自检」中的「观众弹幕」。",
+                          "To install it yourself, click Stop, then see Comments in Records and "
+                          "System > Startup Check.")))
         while not worker_available():
             await asyncio.sleep(self.PROVISION_POLL_SEC)
 
@@ -638,8 +689,10 @@ class CommentSource:
                                if now - t < self.HOUR_WINDOW_SEC]
         if len(self._connect_times) < self.MAX_CONNECTS_PER_HOUR:
             return
-        await self._set_state("error", L("连接尝试过多，暂停到下一小时",
-                                         "Too many connection attempts. Paused until the next hour."))
+        await self._set_state("error", "连接尝试过多，暂停到下一小时",  # i18n: audit
+                              ui=with_detail(L("已暂停，下一小时恢复", "Paused until the next hour"),
+                                             L("本小时的连接次数已达程序上限。",
+                                               "The app reached its own connection cap for this hour.")))
         wait = max(0.0, self.HOUR_WINDOW_SEC - (now - min(self._connect_times)))
         await asyncio.sleep(wait)
         now = self._clock()
@@ -649,11 +702,12 @@ class CommentSource:
     COOKIE_READ_TIMEOUT_SEC = 20.0   # 与 resolver.BROWSER_ATTEMPT_TIMEOUT 同量级
 
     async def _fetch_session_cookies(self):
-        """读浏览器登录态要有上限：macOS 上 Chrome 的 cookie 库受钥匙串保护，
+        """读浏览器登录要有上限：macOS 上 Chrome 的 cookie 库受钥匙串保护，
         授权对话框弹在别处没人点，线程会一直等下去，监督协程跟着卡死在这里、
         面板永远「未连接」。超时按「没拿到」处理，走需要登录的提示。"""
         loop = asyncio.get_running_loop()
-        await self._set_state("connecting", L("正在读取浏览器登录态…", "Reading the browser sign-in…"))
+        await self._set_state("connecting", "正在读取浏览器登录态…",  # i18n: audit
+                              ui=L("正在读取浏览器登录…", "Reading browser sign-in…"))
         try:
             return await asyncio.wait_for(
                 loop.run_in_executor(None, session_cookies, self._cookies_browser),
@@ -663,7 +717,7 @@ class CommentSource:
 
     # ---- 单次子进程生命周期：起 -> 读 stdout/stderr -> 等退出 ----
     async def _run_once(self, unique_id, session=None):
-        """session：{"session_id", "tt_target_idc"}（带登录态）或 None（匿名）。"""
+        """session：{"session_id", "tt_target_idc"}（带登录）或 None（匿名）。"""
         # _spawn 本身也可能抛异常（fd 耗尽等）——放在 try 外面的话异常会直接
         # 冒到 _supervise 的 while True 循环，把整条监督协程带死（该协程是
         # fire-and-forget 起的，没人会看到这个异常，弹幕来源从此静默失联）。
@@ -684,7 +738,7 @@ class CommentSource:
         # https://www.tiktok.com/@主播/live，再问是否在播），连上评论 WebSocket 之后才不再发。
         # 解析流地址那边「带登录抓直播页之前和上一次匿名请求隔开 8 秒」的规则要看得见这些
         # 请求（resolver.note_anonymous_request）：启动时记一次，连上或没连上就退出时再记一次。
-        # 匿名与否看这次有没有拿到 sessionid，不看命令行：登录态改走 stdin 之后命令行里永远没有
+        # 匿名与否看这次有没有拿到 sessionid，不看命令行：登录信息改走 stdin 之后命令行里永远没有
         # --session-id，按参数判断会把登录模式也记成匿名请求，解析流地址那边「隔开 8 秒」的规则
         # 就会让登录门房间每次查流地址都白等 8–24 秒
         anonymous = not (session and session.get("session_id"))
@@ -719,7 +773,8 @@ class CommentSource:
                         # 同理：英文原文只进审计（raw），面板上是 _CONNECT_ERROR。以前这里先把原文发上
                         # 面板，同一毫秒再被 _supervise 换成「中文说明（原文前 120 字）」——中文界面的
                         # 弹幕栏标题括号里一直挂着半句英文（专家审查 U5）
-                        await self._set_state("error", _CONNECT_ERROR, raw=self._last_detail)
+                        await self._set_state("error", _CONNECT_ERROR, raw=self._last_detail,
+                                              ui=_CONNECT_ERROR_UI)
                         continue
                     await self._set_state(state, obj.get("detail") or "")
                 elif kind == "comments":
@@ -825,9 +880,9 @@ class CommentSource:
                 minutes = max(1, int(round((now - silent_since) / 60)))
                 await self._set_state(
                     "silent_restart",
-                    L("连接着但 {} 分钟没有收到弹幕，已重连评论流",
-                      "No comments for {} min while connected. Reconnected the comments stream.")
-                    .format(minutes))
+                    "连接着但 {} 分钟没有收到弹幕，已重连评论流".format(minutes),  # i18n: audit
+                    # 这时还没连回来（子进程下一步才结束）：「重新连接中」由标题行写（web/app.js 按状态名写），子行只说多久没收到
+                    ui=L("{} 分钟未收到弹幕", "No comments for {} min").format(minutes))
                 await self._terminate(proc)
                 return   # 这次子进程的看门狗任务到此为止，_run_once 的 finally 会把它收掉
         except asyncio.CancelledError:
@@ -838,7 +893,7 @@ class CommentSource:
     HANDSHAKE_WRITE_SEC = 5.0       # 写 stdin 首行的上限（一行不到 200 字节，正常是瞬间写完）
 
     async def _send_handshake(self, proc, session):
-        """往子进程 stdin 写第一行：带登录态时 {"session_id", "tt_target_idc"}，匿名时 {}。
+        """往子进程 stdin 写第一行：带登录时 {"session_id", "tt_target_idc"}，匿名时 {}。
 
         匿名也要写：子进程总是先等这一行（comment_worker._read_handshake），不写的话它要干等
         5 秒超时才开始连。写完不关 stdin——子进程靠它的 EOF 判断父进程还在不在。
@@ -862,7 +917,7 @@ class CommentSource:
 
     async def _spawn(self, args):
         """单独成方法，方便测试 monkeypatch 掉、返回一个假子进程。"""
-        # stdin 也接管道：第一行写登录态（_send_handshake），之后再不写。父进程一死
+        # stdin 也接管道：第一行写登录信息（_send_handshake），之后再不写。父进程一死
         # 操作系统就关掉它，子进程读到 EOF 就自行退出（见 comment_worker._watch_parent）。
         # 没有这根管道，父进程被强杀时子进程会带着 WebSocket 一直挂着。
         return await asyncio.create_subprocess_exec(
@@ -942,12 +997,15 @@ class CommentSource:
         except Exception as exc:
             print("[警告] 弹幕转发失败: {}".format(exc))
 
-    async def _set_state(self, state, detail="", raw=""):
-        """raw：只写进审计的原始报错（服务端给的拒绝原因等），不广播到面板。"""
+    async def _set_state(self, state, detail="", raw="", ui=None, tone=None):
+        """detail：审计里记的那句。raw：只写进审计的原始报错（服务端给的拒绝原因等），不广播到面板。
+        ui、tone：面板上显示的字和圆点颜色（见 __init__），不进审计。"""
         self.state = state
         self.detail = detail
         try:
-            if raw and getattr(self, "_on_state_takes_raw", False):
+            if getattr(self, "_on_state_takes_ui", False):
+                await self._on_state(state, detail, raw, ui=ui, tone=tone)
+            elif raw and getattr(self, "_on_state_takes_raw", False):
                 await self._on_state(state, detail, raw)
             else:
                 await self._on_state(state, detail)

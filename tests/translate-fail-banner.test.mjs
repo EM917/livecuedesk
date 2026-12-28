@@ -1,9 +1,9 @@
-// 「连续多条字幕没有译出来」横幅和「超过 20 秒没有连上本地服务」那句（专家审查 U4；web/app.js
+// 「字幕翻译：连续失败」横幅和「超过 20 秒没有连上本地服务」那句（专家审查 U4；web/app.js
 // trackTranslateHealth / translateFailText、ws.onclose）。
 //
 // 以前中文写「翻译服务可能暂时连不上」「本地程序似乎已经关闭」，猜了原因，英文却只说观察，两边意思不一样；
-// 英文还叫人直接去 Settings > Translation Engine，而设置分组在直播中整块收起。现在中英都只写看到的事和能做的
-// 事，翻译失败那句写明先点「停止」。用户 10-22 定 D3「只管翻译失败这一条」：自动检查（tests/i18n_rules.py 的
+// 英文原来叫人直接去换引擎，而首页在直播中整块收起。现在中英都只写看到的事和能做的
+// 事，翻译失败那条的详情里写明先点「停止」。用户 10-22 定 D3「只管翻译失败这一条」：自动检查（tests/i18n_rules.py 的
 // RULE8_FAMILY）不扩大到整个桌面页，这两句由这里单独钉住——中英两臂都不含「可能 / 似乎 / might / may」这类词。
 //
 // 页面在 node:vm 里真跑一遍（tests/desktop-dom.mjs），中文页、英文页各走一遍：页面上显示的就是那一臂。
@@ -17,23 +17,24 @@ const T = 1700000000;
 
 const SAID = {
   zh: {
-    fail: "连续多条字幕没有译出来，字幕先显示原文（语音识别不受影响）。" +
-          "一直这样的话，点「停止」后可以在「设置 > 翻译引擎」里换一个引擎。",
-    offline: "超过 20 秒没有连上本地服务。如果程序已经关闭，请重新打开：macOS 双击「TikTok Live Translator.app」，" +
-             "Windows 双击「Start.bat」。",
-    stop: "点「停止」后", where: "「设置 > 翻译引擎」",
+    fail: "字幕翻译：连续失败 · 违禁词报警不受影响" + "详情" + "字幕显示原文，语音识别不受影响。" +
+          "持续失败时：" + "1. 点「停止」。" + "2. 在「字幕 > 翻译引擎」中更换引擎。",
+    offline: "LiveCueDesk：未连接" + "详情" + "超过 20 秒未连接到程序，正在继续尝试。" +
+             "程序已退出时，重新打开 LiveCueDesk.app（Mac）或 Start.bat（Windows）。",
+    stop: "1. 点「停止」。", where: "「字幕 > 翻译引擎」",
   },
   en: {
-    fail: "The last several captions couldn’t be translated, so captions show the original text. " +
-          "Speech recognition isn’t affected. If this continues, you can choose another engine in " +
-          "Settings > Translation Engine after you click Stop.",
-    offline: "No connection to the app’s local service for over 20 seconds. If the app has quit, reopen it. " +
-             "On Mac, double-click TikTok Live Translator.app. On Windows, double-click Start.bat.",
-    stop: "after you click Stop", where: "Settings > Translation Engine",
+    fail: "Caption translation: Keeps failing · Banned-term alerts not affected" + "Details" +
+          "Captions show the original text. Speech recognition isn’t affected." + "If this continues:" +
+          "1. Click Stop." + "2. Choose another engine in Captions > Translation Engine.",
+    offline: "LiveCueDesk: Not connected" + "Details" +
+             "No connection to the app for over 20 seconds. Still trying to reconnect." +
+             "If the app has quit, open LiveCueDesk.app (Mac) or Start.bat (Windows).",
+    stop: "1. Click Stop.", where: "Captions > Translation Engine",
   },
 };
 
-// 把猜测当原因的说法（docs/i18n-style.md §2.5、§2.6）。中文这里比 ZH_CAUSAL 更严：光「可能」二字也不许——
+// 把猜测当原因的说法（禁用词在 tests/i18n_rules.py 的 EN_CAUSAL；先说影响到什么、再说能做什么）。中文这里比 ZH_CAUSAL 更严：光「可能」二字也不许——
 // 这两句没有要说「将来可能发生」的事
 const GUESS = {
   zh: /可能|似乎|好像|多半|八成|大概|估计|也许|或许|恐怕|看起来|应该是|因为|由于|导致|原因/,
@@ -56,7 +57,7 @@ for (const lang of ["zh", "en"]) {
     assert.doesNotMatch(W.offline, GUESS[lang]);
   });
 
-  test(lang + "：连续 4 条没译出来才挂横幅，写明先点「停止」再去「设置 > 翻译引擎」换引擎（U4）", () => {
+  test(lang + "：连续 4 条没译出来才挂横幅，写明先点「停止」再去「字幕 > 翻译引擎」换引擎（U4）", () => {
     const page = runDesktop(lang);
     hello(page);
     for (let id = 1; id <= 3; id++) failed(page, id);
@@ -67,6 +68,12 @@ for (const lang of ["zh", "en"]) {
     assert.ok(banner(page).textContent.includes(W.stop), "直播中设置收起：要先说停止");
     assert.ok(banner(page).textContent.includes(W.where), "位置写全，和别处的说法一致（V5）");
     assert.doesNotMatch(banner(page).textContent, GUESS[lang]);
+    // 详情默认收着；接着又失败一条、整条重画，点开的照旧点开
+    const more = () => banner(page).querySelector(".dtl-btn");
+    assert.equal(more().getAttribute("aria-expanded"), "false");
+    more().click();
+    failed(page, 5);
+    assert.equal(more().getAttribute("aria-expanded"), "true");
     if (lang === "en") assert.deepEqual(leftoverChinese(page), []);
   });
 
@@ -83,7 +90,7 @@ for (const lang of ["zh", "en"]) {
     assert.equal(shown(banner(page)), false);
   });
 
-  test(lang + "：断开超过 20 秒说「超过 20 秒没有连上本地服务」，程序关了的话怎么重新打开（U4）", () => {
+  test(lang + "：断开超过 20 秒说「未连接」，详情里写 20 秒没连上、程序退出了怎么重新打开（U4）", () => {
     const page = runDesktop(lang);
     hello(page);
     page.closeSocket();

@@ -1,7 +1,7 @@
 globalThis.UI_LANG = "en";   // 必须在 require 之前：web/i18n.js 加载时读一次（node --test 每个文件一个进程）
 // 弹幕留意前端的英文（web/guard.js，spec §12.1 G6）。中文断言在 tests/guard.test.mjs。
-// 术语照 docs/i18n-style.md §1.6：Comment Review、comments to review、unclear、Marked Viewers、Mark / Unmark、
-// “Model: …”、Possible …。复数照 §2.3 的表：n=0/1/2 都跑一遍，1 用单数。
+// 术语见 `tests/i18n_terms.tsv`（弹幕留意、关注名单、模型意见等；Comment Review、comments to review、unclear、Marked Viewers、
+// Mark / Unmark、“Model: …”、Possible …）。复数用 LN()：n=0/1/2 都跑一遍，1 用单数。
 // 每一句英文都过三道筛：没有汉字、没有没填的占位符、没有第八条的两级禁用词（EN_LABELS / EN_CAUSAL，
 // 与 tests/i18n_rules.py 同一份正则；guard.js 整个文件在第八条家族里）。
 import { test } from "node:test";
@@ -10,9 +10,11 @@ import { createRequire } from "node:module";
 import { CJK, makeDoc, makeItem, uiTexts } from "./guard-dom.mjs";
 import { ALL_CATS, AMBER_CODES, RV_CODES, STATUS_CODES, STATE, UID_A, comment, RED, AMBER, entry, event }
   from "./guard-fixtures.mjs";
+import { loadDesktop, hello as helloDesktop, T } from "./desktop-page.mjs";
 
 const require = createRequire(import.meta.url);
 const G = require("../web/guard.js");
+const { createDetails } = require("../web/detail.js");
 
 const EN_LABELS = /\b(age|aged|age[- ]restrict\w*|rate[- ]?limit\w*|throttl\w*|ban(s|ned)?\b(?![- ]terms?)|block(ed|ing|s)?|restrict\w*)\b/i;
 const EN_CAUSAL = /\b(because|due to|caused by|the reason|probably|likely|must be|seems to|private|regions?|regional|maybe|perhaps|(?:not|isn[’']t) an? [\w -]*(?:problem|issue))\b/i;
@@ -51,16 +53,16 @@ test("类别名：全部 “Possible …”，只有 flood_brigade 写观察", (
 });
 
 test("琥珀理由：只写观察；多账号同句 1 个账号用单数", () => {
-  assert.equal(G.guardAmberText("maybe_question"), "Short, with no question mark");
-  assert.equal(G.guardAmberText("grievance"), "Describes the viewer’s own experience");
-  assert.equal(G.guardAmberText("quote"), "Reads like a quote");
+  assert.equal(G.guardAmberText("maybe_question"), "Short, no question mark");
+  assert.equal(G.guardAmberText("grievance"), "Own experience");
+  assert.equal(G.guardAmberText("quote"), "Possible quote");
   assert.equal(G.guardAmberText("accumulated"), "Second time from this viewer in 10 min");
-  assert.equal(G.guardAmberText("question_link"), "Link inside a question");
-  assert.equal(G.guardAmberText("pending"), "Matched an entry that isn’t confirmed yet");
-  assert.equal(G.guardAmberText("self"), "Written in the first person");
-  assert.equal(G.guardAmberText("review"), "Flagged by the model");
-  assert.equal(G.guardAmberText("brigade", { n: 5, window_sec: 20 }), "Same comment from 5 accounts in 20 seconds");
-  assert.equal(G.guardAmberText("brigade", { n: 1, window_sec: 20 }), "Same comment from 1 account in 20 seconds");
+  assert.equal(G.guardAmberText("question_link"), "Link in a question");
+  assert.equal(G.guardAmberText("pending"), "Unconfirmed entry");
+  assert.equal(G.guardAmberText("self"), "First person");
+  assert.equal(G.guardAmberText("review"), "Flagged by model");
+  assert.equal(G.guardAmberText("brigade", { n: 5, window_sec: 20 }), "5 accounts in 20 s");
+  assert.equal(G.guardAmberText("brigade", { n: 1, window_sec: 20 }), "1 account in 20 s");
   for (const code of AMBER_CODES) english(G.guardAmberText(code, { n: 3, window_sec: 20 }));
 });
 
@@ -93,10 +95,10 @@ test("多账号同句的事件还没到：理由留空、类别胶囊照旧，�
   }
   const events = { b1: { id: "b1", n: 5, window_sec: 20 } };
   assert.equal(G.guardCommentView(comment({ guard: g }), STATE, {}, undefined, events).note,
-               "Same comment from 5 accounts in 20 seconds");
+               "5 accounts in 20 s");
 });
 
-test("模型意见：英文写 “Model: …”，与功能状态的 “Comment Review: …” 分开", () => {
+test("模型意见：英文写 “Model: …”，和功能状态分得开", () => {
   assert.equal(G.guardReviewText("pending"), "Model reviewing…");
   assert.equal(G.guardReviewText("agree"), "Model: agrees with rules");
   assert.equal(G.guardReviewText("question"), "Model: question");
@@ -104,7 +106,7 @@ test("模型意见：英文写 “Model: …”，与功能状态的 “Comment 
   assert.equal(G.guardReviewText("friendly"), "Model: friendly");
   assert.equal(G.guardReviewText("neutral"), "Model: no attack found");
   assert.equal(G.guardReviewText("unsure"), "Model: unsure");
-  assert.equal(G.guardReviewText("skipped"), "Not reviewed by the model");
+  assert.equal(G.guardReviewText("skipped"), "Not reviewed");
   for (const rv of RV_CODES) assert.ok(!/^Comment Review/.test(english(G.guardReviewText(rv))), rv);
 });
 
@@ -115,61 +117,104 @@ test("事件计数：1 条用单数", () => {
   assert.equal(G.guardCountText({ kind: "comment", n: 3 }), "3 comments");
 });
 
-test("状态文案：每个代码都是英文，功能状态写 “Comment Review: …”", () => {
+test("短句：每个代码都是英文，自己带着 Comment Review 或 review", () => {
   const expect = {
-    off: "Comment Review: off", rules: "Comment Review: rules only", claude: "Comment Review: rules + Claude",
-    starting: "Comment Review: loading the Claude component. Rules only for now.",
-    no_key: "No Claude API key. Using rules only.",
-    no_sdk: "The Claude component isn’t installed. Using rules only.",
-    no_review: "Model review isn’t in this version yet. Using rules only.",
-    prompt_missing: "The review prompt file couldn’t be read. Using rules only.",
-    offline: "Can’t reach Claude. Using rules only for now.",
-    model_missing: "The Claude API doesn’t have the review model. Using rules only.",
-    invalid: "Claude didn’t accept the review requests. Using rules only for this session.",
+    off: "Comment Review off", env_off: "Comment Review off", rules: "Rules only", claude: "Rules + Claude",
+    starting: "Loading review…", paused: "Review paused", tripped: "Review stopped this session",
+    cooldown: "Review paused. Retrying in 5 min.",
+    no_key: "Review has no API key", key_rejected: "Review API key not accepted",
+    prompt_missing: "Review unavailable", no_review: "Review unavailable", no_sdk: "Review component not installed",
+    offline: "Review can’t connect to Claude", model_missing: "Review model unavailable", invalid: "Review request failed",
   };
-  for (const [status, text] of Object.entries(expect)) assert.equal(G.guardStateText({ status }), text, status);
-  assert.equal(G.guardStateText({ status: "env_off" }),
-    "Comment Review: turned off by the TLT_COMMENT_GUARD environment variable");
-  assert.equal(G.guardStateText({ status: "paused", lag_sec: 4.4 }), "Model review paused: speech recognition is 4 sec behind");
-  assert.equal(G.guardStateText({ status: "tripped", lag_sec: 12 }),
-    "Model review is off for this session: speech recognition fell 12 sec behind. Rules only.");
-  assert.equal(G.guardStateText({ status: "key_rejected", http: 401 }),
-    "The Claude API key wasn’t accepted (HTTP 401). Using rules only.");
-  assert.equal(G.guardStateText({ status: "cooldown", wait_min: 5 }), "Claude asked the app to wait. Using rules only for 5 min.");
-  assert.equal(G.guardStateText({ status: "zzz", enabled: true }), "Comment Review: rules only");
-  assert.equal(G.guardStateText({ status: "zzz", enabled: false }), "Comment Review: off");
-  for (const status of STATUS_CODES) english(G.guardStateText({ status, lag_sec: 3, http: 401, wait_min: 2 }));
+  assert.deepEqual(STATUS_CODES.filter((c) => !(c in expect)), [], "新加的状态要在这里补一行");
+  for (const [status, text] of Object.entries(expect)) {
+    assert.equal(G.guardStateHead({ status, lag_sec: 4.4, http: 401, wait_min: 5 }), text, status);
+  }
+  assert.equal(G.guardStateHead({ status: "zzz", enabled: true }), "Rules only");
+  assert.equal(G.guardStateHead({ status: "zzz", enabled: false }), "Comment Review off");
+  for (const status of STATUS_CODES) english(G.guardStateHead({ status, lag_sec: 3, http: 401, wait_min: 2 }));
 });
 
-test("没经过模型复核的条数：单复数各一句", () => {
-  assert.equal(G.guardUnreviewedText({ backend: "claude", unreviewed: 1 }), "1 comment wasn’t reviewed by the model this session.");
-  assert.equal(G.guardUnreviewedText({ backend: "claude", unreviewed: 3 }), "3 comments weren’t reviewed by the model this session.");
+test("状态词和详情：每个代码的英文逐字对", () => {
+  const expect = {
+    env_off: ["Off", ["Turned off by the TLT_COMMENT_GUARD environment variable."]],
+    off: ["Off", []], rules: ["Rules only", []], claude: ["Rules + Claude", []],
+    starting: ["Loading…", ["Using rules only for now."]],
+    paused: ["Paused", ["Speech recognition is 4 sec behind. Using rules only."]],
+    tripped: ["Stopped this session", ["Speech recognition fell 4 sec behind. Using rules only for this session."]],
+    no_key: ["No API key", ["A Claude API key is needed. Using rules only."]],
+    prompt_missing: ["Unavailable", ["The review prompt file couldn’t be read. Using rules only."]],
+    no_review: ["Unavailable", ["This version doesn’t include model review. Using rules only."]],
+    no_sdk: ["Component not installed", ["The Claude component isn’t installed. Using rules only."]],
+    key_rejected: ["API key not accepted", ["Claude didn’t accept this API key (code 401). Using rules only."]],
+    offline: ["Can’t connect to Claude", ["Using rules only for now."]],
+    model_missing: ["Model unavailable", ["The Claude API doesn’t have the review model. Using rules only."]],
+    invalid: ["Request failed", ["Claude didn’t accept the review requests. Using rules only for this session."]],
+    cooldown: ["Paused. Retrying in 5 min.", ["Claude asked the app to wait. Using rules only for 5 min."]],
+  };
+  assert.deepEqual(STATUS_CODES.filter((c) => !(c in expect)), [], "新加的状态要在这里补一行");
+  for (const [status, [word, detail]] of Object.entries(expect)) {
+    const st = { status, lag_sec: 4.4, http: 401, wait_min: 5 };
+    assert.equal(english(G.guardStateText(st)), word, status);
+    assert.deepEqual(G.guardStateDetail(st), detail, status);
+    detail.forEach(english);
+  }
+  // 没有 lag_sec、只有 trip.sec 时，秒数从 trip.sec 取
+  assert.deepEqual(G.guardStateDetail({ status: "paused", trip: { sec: 7 } }), ["Speech recognition is 7 sec behind. Using rules only."]);
+  assert.equal(G.guardStateText({ status: "zzz", enabled: true }), "Rules only");
+  assert.equal(G.guardStateText({ status: "zzz", enabled: false }), "Off");
+  assert.equal(G.guardStateRow({ status: "env_off" }).name, "Comment Review");
+  assert.equal(G.guardStateRow({ status: "paused" }).name, "Model review");
+});
+
+test("没经过模型复核的条数", () => {
+  assert.equal(G.guardUnreviewedText({ backend: "claude", unreviewed: 1 }), "1 not reviewed");
+  assert.equal(G.guardUnreviewedText({ backend: "claude", unreviewed: 3 }), "3 not reviewed");
   assert.equal(G.guardUnreviewedText({ backend: "none", unreviewed: 3 }), "");
 });
 
-test("状态胶囊和设置行摘要", () => {
+// 以前这里还钉状态胶囊 #guard-state 的 label / title。胶囊已经不露出（style.css `#guard-state { display: none !important; }`），
+// label / title 只给藏着的胶囊用；看得见的是弹幕格标题行的状态字 #comment-head-state（app.js paintCommentHead）：
+// 弹幕已连接、格子展开时写「Connected · 留意方式」（guard.js guardStateHead 的短句），
+// title 是同一句，有原因的另起一行接着写。tone 只给胶囊用、页面上还没有看得见的落点，断言先留着。中文在 guard.test.mjs
+test("状态（弹幕格标题行）和设置行摘要", () => {
   const cap = G.guardCapsule(STATE);
-  assert.deepEqual([cap.text, cap.label, cap.title, cap.tone],
-    ["Comment Review: rules only", "Comment Review", "Comment Review: rules only\nSee recent comments to review", "idle"]);
+  assert.deepEqual([cap.text, cap.tone], ["Rules only", "idle"]);
   const claude = G.guardCapsule({ status: "claude", backend: "claude", enabled: true });
-  assert.deepEqual([claude.label, claude.text, claude.title],
-    ["Comment Review", "Comment Review: rules + Claude", "Comment Review: rules + Claude\nSee recent comments to review"]);
-  // 关闭和所有 warn 照旧写全：label 就是整句，title 只写点了会怎样
+  assert.equal(claude.text, "Rules + Claude");
+  const page = loadDesktop({ lang: "en" });
+  helloDesktop(page, { guard_state: STATE, guard_events: {}, guard_marked: {} });
+  page.push({ type: "comment_source", backend: "connected" });
+  const head = page.el("comment-head-state");
+  assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格展开着");
+  const shows = (text, why, detail = []) => {
+    assert.equal(head.textContent, text, why);
+    assert.equal(head.title, [text, ...detail].join("\n"), why);
+    english(head.textContent);
+  };
+  shows("Connected · Rules only", "rules");
+  page.push({ type: "config", guard_state: { status: "claude", backend: "claude", enabled: true } });
+  shows("Connected · Rules + Claude", "claude");
+  // 关闭和所有 warn：说得出是弹幕留意、不是弹幕连接
   for (const status of STATUS_CODES.filter((c) => c !== "rules" && c !== "claude")) {
-    const other = G.guardCapsule({ status, lag_sec: 3, http: 401, wait_min: 2 });
-    assert.equal(other.label, other.text, status);
-    assert.equal(other.title, "See recent comments to review", status);
+    const st = { status, lag_sec: 3, http: 401, wait_min: 2 };
+    page.push({ type: "config", guard_state: st });
+    const text = G.guardStateHead(st);
+    assert.match(text, /review/i, status);
+    shows("Connected · " + text, status, G.guardStateDetail(st));
   }
-  english(cap.label); english(claude.label); english(cap.title.split("\n")[0]);
+  page.push({ type: "config", guard_state: { status: "off" } });
+  shows("Connected · Comment Review off", "off");
   assert.equal(G.guardCapsule({ status: "tripped", lag_sec: 9 }).reenable, true);
   assert.equal(G.guardSummary(STATE, 0), "On · Rules only");
   assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "claude", backend: "claude" }), 12), "On · Rules + Claude · 12 marked");
   assert.equal(G.guardSummary(Object.assign({}, STATE, { status: "claude", backend: "claude" }), 1), "On · Rules + Claude · 1 marked");
   assert.equal(G.guardSummary(Object.assign({}, STATE, { enabled: false, status: "off" }), 3), "Off · 3 marked");
-  assert.equal(G.guardRulesText(STATE), "510 rules active");
-  assert.equal(G.guardRulesText({ rules: { count: 1, warnings: 0 } }), "1 rule active");
-  assert.equal(G.guardRulesText({ rules: { count: 12, warnings: 1 } }), "12 rules active · 1 rule check warning");
-  assert.equal(G.guardRulesText({ rules: { count: 12, warnings: 3 } }), "12 rules active · 3 rule check warnings");
+  assert.equal(G.guardRulesText(STATE), "510 active");
+  assert.equal(G.guardRulesText({ rules: { count: 1, warnings: 0 } }), "1 active");
+  assert.equal(G.guardRulesText({ rules: { count: 12, warnings: 1 } }), "12 active · 1 warning");
+  assert.equal(G.guardRulesText({ rules: { count: 12, warnings: 3 } }), "12 active · 3 warnings");
+  assert.equal(english(G.guardRulesText(null)), "Not loaded");
 });
 
 test("时刻：关注名单里更早的人写 “N days ago”", () => {
@@ -185,7 +230,7 @@ test("弹幕栏标记：红条、琥珀、模型意见、证据；title 里写�
   assert.equal(red.pill.text, "Possible threat of harm");
   assert.deepEqual(red.pill.title.split("\n"), ["Source: rules", "Matched entries: insult/threat:te voy a matar"]);
   const amber = G.guardCommentView(comment({ guard: Object.assign({}, AMBER, { amb: "review", src: "review", rv: "unsure" }) }), STATE, {});
-  assert.equal(amber.note, "Flagged by the model · Model: unsure");
+  assert.equal(amber.note, "Flagged by model · Model: unsure");
   assert.equal(amber.pill.title.split("\n")[0], "Source: model review");
   for (const v of [red, amber]) { english(v.pill.text); english(v.pill.title); english(v.note); }
 });
@@ -198,11 +243,11 @@ test("渲染的标记：按钮 Mark / Unmark，整棵子树里没有汉字（昵
   const btn = item.querySelector(".guard-mark-btn");
   assert.equal(btn.getAttribute("aria-label"), "Mark");
   assert.equal(btn.getAttribute("title"), "Mark");
-  assert.equal(item.children[1].textContent, "Short, with no question mark · Model: agrees with rules");
+  assert.equal(item.children[1].querySelector(".guard-note").textContent, "Short, no question mark · Model: agrees with rules");
   G.guardDecorateComment(doc, item, comment({ guard: AMBER }), Object.assign({}, ctx, { marked: { [UID_A]: entry() } }));
   assert.equal(item.querySelector(".guard-mark-btn").getAttribute("aria-label"), "Unmark");
   // 头里的昵称是 makeItem 放的数据，这里只查守卫自己加的节点
-  const mine = item.querySelector(".cmt-head").querySelectorAll(".guard-part");
+  const mine = item.querySelectorAll(".guard-part");
   assert.ok(mine.length >= 3);
   for (const el of mine) for (const t of uiTexts(el, false)) english(t.replace(/[★☆]/g, ""));
 });
@@ -211,7 +256,8 @@ test("顶部条：1 件用单数；按事件计（一次冲场只算 1 件）；
   const one = G.guardBarSummary({ a: event({ id: "a", cat: "threat", ts: 1000 }) }, 0, { markedTs: [1001] });
   assert.deepEqual(one.parts, ["1 item to review", "1 from marked viewers", "Possible threat of harm ×1",
                                "Latest " + G.guardTimeText(1000)]);
-  assert.equal(one.text, "1 item to review · 1 from marked viewers · Possible threat of harm ×1 · Latest " + G.guardTimeText(1000));
+  assert.equal(english(one.text), "Possible threat of harm · 1 item to review");
+  assert.equal(one.full, "1 item to review · 1 from marked viewers · Possible threat of harm ×1 · Latest " + G.guardTimeText(1000));
   const events = {
     a: event({ id: "a", cat: "threat", lvl: "alert", n: 2, ts: 1000 }),
     b: event({ id: "b", cat: "insult", lvl: "amber", n: 3, ts: 1001 }),
@@ -224,16 +270,34 @@ test("顶部条：1 件用单数；按事件计（一次冲场只算 1 件）；
   assert.deepEqual(sum.parts.slice(0, 2), ["4 items to review", "1 unclear"]);
   assert.equal(sum.parts[2], "Possible threat of harm ×1, Possible insult ×1, Possible redirect (link) ×1, 2 more");
   for (const t of sum.parts) english(t);
+  assert.equal(sum.text, "Possible threat of harm · 4 items to review");
+  assert.equal(G.guardBarSummary({ b: events.b }, 0).text, "1 unclear");
+  assert.equal(G.guardBarSummary({}, 0, { markedTs: [1, 2] }).text, "2 from marked viewers");
   assert.equal(G.guardBarSummary(events, 5000).show, false);
-  assert.equal(G.guardFabTitle(1), "1 item to review");
-  assert.equal(G.guardFabTitle(4), "4 items to review");
   // 一次冲场、一次多账号同句：各 1 件，不是 60 件、12 件
   const flood = event({ id: "f", kind: "flood", cat: "flood_user", lvl: "alert", n: 60, window_sec: 20, ts: 2000 });
   const brigade = event({ id: "b", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade", n: 12, ts: 2001 });
   const two = G.guardBarSummary([flood, brigade], 0);
   assert.deepEqual(two.parts.slice(0, 2), ["1 item to review", "1 unclear"]);
   assert.equal(two.parts[2], "Possible flooding ×1, Same comment from several accounts ×1");
-  assert.ok(!two.text.includes("comments to review"));
+  assert.ok(!two.full.includes("comments to review"));
+});
+
+// 以前上面那条还钉 guard.js guardFabTitle（浮钮 #comment-fab 红点的 title，「N items to review」）。浮钮没了，函数也删了；
+// 同一个数现在写在收起的弹幕格标题行 #comment-head-state（app.js paintCommentHead，「N to review」），title 同字
+test("收起的弹幕格标题行：没看过的红条 1 件用单数写法、4 件，title 同字", () => {
+  for (const [n, text] of [[1, "1 to review"], [4, "4 to review"]]) {
+    const events = {};
+    for (let i = 1; i <= n; i++) events["g" + i] = event({ id: "g" + i, ts: T + i, first_ts: T + i });
+    const page = loadDesktop({ lang: "en", stored: { commentPanelCollapsed: "1", guardSeenTs: String(T) } });
+    helloDesktop(page, { guard_state: STATE, guard_events: events, guard_marked: {} });
+    const panel = page.el("comment-panel");
+    assert.ok(panel.classList.contains("collapsed") && !panel.classList.contains("open"), "弹幕格收起着");
+    const head = page.el("comment-head-state");
+    assert.equal(head.textContent, english(text));
+    assert.equal(head.title, text);
+    assert.ok(head.classList.contains("is-warn"));
+  }
 });
 
 test("顶部条：每个类别后面的计数都写成 “Name ×n”，一个写法，数字不紧贴名字（n 是事件数）", () => {
@@ -260,27 +324,26 @@ test("顶部条：每个类别后面的计数都写成 “Name ×n”，一个�
   for (const part of full.parts) english(part);
 });
 
-test("顶部条右侧控件的字：抽屉收着写 “View”，开着写 “Hide”", () => {
-  assert.equal(english(G.guardBarViewText(false)), "View");
-  assert.equal(english(G.guardBarViewText(true)), "Hide");
+test("顶部条右侧控件的字：一直写 “View”，展开了也不换", () => {
+  for (const open of [false, true]) assert.equal(english(G.guardBarViewText(open)), "View");
 });
 
 test("抽屉：按钮 Show in Comments / Mark / Unmark / Dismiss，空态一句话，多账号 “n more”", () => {
   const doc = makeDoc();
   const box = doc.createElement("div");
   G.guardRenderEvents(doc, box, {}, { marked: {} });
-  assert.equal(box.querySelector(".guard-empty").textContent, "No comments to review yet.");
+  assert.equal(box.querySelector(".guard-empty").textContent, "No comments to review");
   G.guardRenderEvents(doc, box, { g1: event({ lvl: "amber", amb: "quote", n: 3 }) }, { marked: {} });
   assert.deepEqual(box.querySelectorAll(".btn").map((b) => b.textContent), ["Show in Comments", "Mark", "Dismiss"]);
-  assert.equal(box.querySelector(".gev-note").textContent, "Reads like a quote · 3 comments");
+  assert.equal(box.querySelector(".gev-note").textContent, "Possible quote · 3 comments");
   G.guardRenderEvents(doc, box, { g1: event() }, { marked: { [UID_A]: entry() } });
   assert.deepEqual(box.querySelectorAll(".btn").map((b) => b.textContent), ["Show in Comments", "Unmark", "Dismiss"]);
   const accounts = [];
   for (let i = 0; i < 22; i++) accounts.push({ user: "Cuenta " + i });
   G.guardRenderEvents(doc, box, { b1: event({ id: "b1", kind: "brigade", cat: "flood_brigade", lvl: "amber", amb: "brigade",
-    n: 22, window_sec: 20, accounts, sample: { cid: "c9", user: "Cuenta 21", text: "quiero uno" } }) }, { marked: {} });
-  assert.equal(box.querySelector(".gev-note").textContent, "Same comment from 22 accounts in 20 seconds");
-  assert.equal(box.querySelector("summary").textContent, "Show accounts");
+    n: 22, window_sec: 20, accounts, sample: { cid: "c9", user: "Cuenta 21", text: "quiero uno" } }) }, { marked: {}, details: createDetails(doc) });
+  assert.equal(box.querySelector(".gev-note").textContent, "22 accounts in 20 s");
+  assert.equal(box.querySelector(".dtl-btn").textContent, "View accounts");
   assert.equal(box.querySelector(".gev-more").textContent, "2 more");
   for (const t of uiTexts(box)) english(t);
 });
@@ -295,18 +358,19 @@ test("关注名单：Added automatically / Added by you / Last comment；Unmark�
   };
   const rows = G.guardMarkedRows(marked, now);
   assert.equal(rows[0].how, "Added by you");
-  assert.equal(rows[0].keyNote, "Saved by @handle. It won’t match if they change it.");
+  assert.equal(rows[0].keyNote, "Matched by @handle only");
   assert.equal(rows[0].lastText, "Last comment 09:05:07");
-  assert.equal(rows[1].keyNote, "Name only. Works for this session only.");
-  assert.equal(rows[2].how, "Added automatically: possible threat of harm");
+  assert.equal(rows[1].keyNote, "This session only");
+  assert.equal(rows[2].how, "Added automatically · Possible threat of harm");
   assert.equal(rows[2].lastText, "Last comment 1 day ago");
   const doc = makeDoc();
   const box = doc.createElement("div");
   G.guardRenderMarked(doc, box, marked, { now });
   assert.deepEqual(box.querySelectorAll(".gmk-un").map((b) => b.textContent), ["Unmark", "Unmark", "Unmark"]);
+  assert.deepEqual(box.querySelectorAll(".gmk-un").map((b) => b.getAttribute("aria-label")), ["Unmark Hana", "Unmark Solo", "Unmark Ana"]);
   for (const t of uiTexts(box)) english(t);
   G.guardRenderMarked(doc, box, {}, {});
-  assert.equal(box.querySelector(".guard-empty").textContent, "No marked viewers yet.");
+  assert.equal(box.querySelector(".guard-empty").textContent, "No marked viewers");
   const h = doc.createElement("div");
   G.guardFillHeading(doc, h, "luna_demo");
   assert.equal(h.textContent, "Marked Viewers · @luna_demo");

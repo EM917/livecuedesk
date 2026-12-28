@@ -7,7 +7,7 @@
 if (typeof L === "undefined") { var I18N_ = require("./i18n.js"); var L = I18N_.L, LN = I18N_.LN, APP_NAME = I18N_.APP_NAME; }
 
 var ALERT_PANEL_CAP = 50;      // 面板只留最近这么多条（与 app.js / server.alerts 一致）
-var DEFAULT_TITLE = L("TikTok 直播同传", "TikTok Live Translator");
+var DEFAULT_TITLE = L("LiveCueDesk", "LiveCueDesk");
 
 /* 英文是标签式写法，不分单复数；和 app/window_attention.py 的 attention_title 必须逐字相同，
    两边的中文写法不同（这里拼接、那边模板），同中文→同英文的检查聚合不到一起，
@@ -68,10 +68,8 @@ function isOtherSession(msg, currentSession) {
    要说出来，不然「50」看起来像是全部。shown 是面板上属于本场的条数。 */
 function sessionNote(total, shown) {
   var n = shown || 0;
-  // 手动清过面板时 n 可以是 0，本场只有 1 条也会走到这里：英文按 total 分单复数
-  return total > n ? LN(total, "显示最近 " + n + " 条，本场共 " + total + " 条",
-                        "Showing the latest " + n + " of 1 alert this session",
-                        "Showing the latest " + n + " of " + total + " alerts this session") : "";
+  // 手动清过面板时 n 可以是 0
+  return total > n ? L("显示 " + n + " 条，共 " + total + " 条", "Showing " + n + " of " + total) : "";
 }
 
 if (typeof module !== "undefined" && module.exports) {

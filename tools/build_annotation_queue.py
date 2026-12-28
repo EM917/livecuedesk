@@ -125,7 +125,7 @@ def fill_queue(rows, batch, quotas=QUOTAS, cap=STREAMER_CAP):
     """桶配额与主播软上限**联合**选取。
 
     上限必须贯穿选取全程：先截池再配额会让配额重新洗出一个超限的组合
-    （实测 bella 在最终队列占到 68%）。cap 相对目标队列规模（含对照组），
+    （实测 sample_a 在最终队列占到 68%）。cap 相对目标队列规模（含对照组），
     额度用尽的主播直接跳过，让位给下一名。
     返回 (picked, taken, used_srcs)——对照组接着同一份计数继续选。"""
     limit = max(1, int(batch * cap))

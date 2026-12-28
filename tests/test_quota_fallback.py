@@ -166,7 +166,7 @@ def test_google_fallback_note_admits_it_is_not_local(monkeypatch, tmp_path):
     run(p._quota_fallback(old))
     p.audit.close()
     assert "Google" in p.args.translator_note
-    assert "发送给 Google" in p.args.translator_note
+    assert p.args.translator_note.split("\n")[0] == "DeepL 额度已用完，字幕将发送至 Google"
     assert "本地引擎" not in p.args.translator_note
 
 

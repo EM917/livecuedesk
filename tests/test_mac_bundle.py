@@ -5,7 +5,7 @@
 execve 的参数形状；壳没备好时静默放弃。测试里绝不真的 exec。
 
 N1（spec §8.5、§8.6）：Info.plist 的三份 InfoPlist.strings 让 Dock、菜单栏里的程序名跟
-macOS 系统语言，访达保持文件名；.app 启动器和 Start.command 在 Python 之前弹的对话框
+macOS 系统语言，访达显示文件夹名；.app 启动器和 Start.command 在 Python 之前弹的对话框
 中英并列。启动器是真的用 bash 跑的，但 PATH 里只有假的 osascript / open：不弹框、
 不开浏览器。"""
 import json
@@ -124,7 +124,7 @@ def test_relaunch_survives_exec_failure(tmp_path, monkeypatch):
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENTS = ROOT / macbundle.APP_DIR_NAME / "Contents"
-LAUNCHER = CONTENTS / "MacOS" / "TikTokLiveTranslator"
+LAUNCHER = CONTENTS / "MacOS" / "LiveCueDesk"
 START_COMMAND = ROOT / "Start.command"
 # lproj 名 → Dock、菜单栏里的程序名；与界面上的程序名是同一对（app/i18n.py 的 APP_NAME）。
 # 繁体中文系统上界面也是简体中文（_lang_of_tag 把 zh 开头的都算中文），程序名跟界面一致
@@ -137,20 +137,21 @@ on_macos = pytest.mark.skipif(sys.platform != "darwin", reason="用系统自己�
 
 
 def test_the_bundle_names_are_the_app_name_pair():
-    assert BUNDLE_NAMES == {"en": "TikTok Live Translator", "zh-Hans": "TikTok 直播同传",
-                            "zh-Hant": "TikTok 直播同传"}
+    assert BUNDLE_NAMES == {"en": "LiveCueDesk", "zh-Hans": "LiveCueDesk",
+                            "zh-Hant": "LiveCueDesk"}
 
 
-def test_info_plist_localizes_the_name_but_keeps_the_finder_name():
+def test_info_plist_names_and_identifier():
     info = plistlib.loads((CONTENTS / "Info.plist").read_bytes())
     assert info["CFBundleDevelopmentRegion"] == "en"        # 两种都对不上的系统语言退到英文
     assert info["CFBundleLocalizations"] == ["en", "zh-Hans", "zh-Hant"]
     lproj = sorted(p.name[:-len(".lproj")] for p in (CONTENTS / "Resources").glob("*.lproj"))
     assert lproj == sorted(info["CFBundleLocalizations"])
-    # 访达保持文件名（用户决定 5）：设了它，中文系统的访达里显示「TikTok 直播同传」，
-    # 程序和 README 里「双击 TikTok Live Translator.app」的指引就对不上了
+    # 访达显示文件夹名（用户决定 5，不设这个键）；文件夹、启动脚本、两个名字现在是同一个词
     assert "LSHasLocalizedDisplayName" not in info
-    assert info["CFBundleExecutable"] == LAUNCHER.name
+    assert info["CFBundleName"] == info["CFBundleDisplayName"] == "LiveCueDesk"
+    assert info["CFBundleExecutable"] == LAUNCHER.name == "LiveCueDesk"
+    assert macbundle.APP_DIR_NAME == "LiveCueDesk.app"
     assert info["CFBundleIdentifier"] == "io.github.em917.tiktok-live-translator"
 
 
@@ -194,16 +195,19 @@ def test_the_strings_reader_rejects_what_it_cannot_read(tmp_path):
 @pytest.mark.parametrize("prefs", [["zh-Hans-CN"], ["zh-CN"], ["zh-Hans-US", "en-US"], ["zh-Hant-TW"],
                                    ["zh-TW"], ["zh-HK"], ["zh-Hant-HK"], ["en-US"], ["en-GB", "zh-Hans"],
                                    ["ja-JP"], ["es-MX"]])
-def test_the_dock_name_and_the_ui_agree_on_chinese(prefs):
-    """复审（english-e2e）：以前只有 en、zh-Hans 两份，繁体中文系统上 macOS 挑 en.lproj，Dock 叫
-    TikTok Live Translator，界面却是中文（用户决定 2：中文系统叫「TikTok 直播同传」）。用系统自己
-    挑本地化的那个函数核对：程序名是中文，当且仅当界面按系统语言解析成中文。"""
+def test_the_dock_name_is_the_same_in_every_system_language(prefs):
+    """复审（english-e2e）留下的核对，前提变了：以前中文名和英文名不一样，要核「程序坞里的名字跟
+    界面语言走」；现在中英文都叫 LiveCueDesk，没有谁跟谁走的问题。改成照现在的事实断言：用系统自己
+    挑本地化的那个函数，各种系统语言设置（繁体、简体、混排、没做的语言）下都能挑出一份本地化，
+    挑出来的程序名是 LiveCueDesk，界面上按同一语言解析出来的程序名也是 LiveCueDesk。"""
     foundation = pytest.importorskip("Foundation")
     info = plistlib.loads((CONTENTS / "Info.plist").read_bytes())
     picked = foundation.NSBundle.preferredLocalizationsFromArray_forPreferences_(
         info["CFBundleLocalizations"], prefs)
-    name = BUNDLE_NAMES[str(picked[0])]
-    assert (name == i18n.text(i18n.APP_NAME, i18n.ZH)) is (i18n._lang_of_tag(prefs[0]) == i18n.ZH)
+    assert picked and str(picked[0]) in BUNDLE_NAMES           # 不管设置成什么，都挑得出一份
+    assert BUNDLE_NAMES[str(picked[0])] == "LiveCueDesk"
+    ui_lang = i18n.ZH if i18n._lang_of_tag(prefs[0]) == i18n.ZH else i18n.EN
+    assert i18n.text(i18n.APP_NAME, ui_lang) == "LiveCueDesk"
 
 
 @on_macos
@@ -219,47 +223,36 @@ def test_macos_parses_the_strings_the_same_way(lang):
 
 # 启动器对话框：(中文, English)。段落之间的 \n 是 AppleScript 字符串里的转义，原样出现在
 # osascript 的参数里。NO_MAIN、NO_FINDER 以前叫人放回「tiktok-live-translator 文件夹」，
-# 而 release 的 ZIP 解出来叫「TikTok Live Translator」（release.sh 的 --prefix），I3 改成
+# 而 release 的 ZIP 解出来叫「LiveCueDesk」（release.sh 的 --prefix），I3 改成
 # 「它原来所在的那个文件夹」；别的字没动
-DIALOG_TITLE = "TikTok 直播同传 · TikTok Live Translator"
+DIALOG_TITLE = "LiveCueDesk"
 NO_MAIN = (
-    "找不到程序文件。\\n\\n请把「TikTok Live Translator」放回它原来所在的那个文件夹里再双击。"
-    "想常驻可以把它拖到 Dock——但不要把它拖出文件夹。",
-    "Couldn’t find the app’s files.\\n\\nPut “TikTok Live Translator” back in the "
-    "folder it came from, then double-click it again. You can drag it to the Dock, "
-    "but don’t move it out of the folder.")
+    "无法找到程序文件\\n\\n将 LiveCueDesk 移回原来的文件夹，再重新打开。",
+    "Can’t find the app’s files\\n\\nMove LiveCueDesk back to its original folder, then open it again.")
 NO_FINDER = (
-    "缺少程序文件 tools/find_python.sh，项目文件不完整，无法探测 Python。\\n\\n"
-    "请把「TikTok Live Translator」放回它原来所在的那个文件夹里再双击，或重新下载完整项目。",
-    "The file tools/find_python.sh is missing. The project folder is incomplete, so the app "
-    "can’t check for Python.\\n\\nPut “TikTok Live Translator” back in the folder it came "
-    "from and double-click it again, or download a fresh copy of the complete project.")
+    "程序文件不完整\\n\\n缺少 find_python.sh。重新下载 LiveCueDesk。",
+    "App files are incomplete\\n\\nfind_python.sh is missing. Download LiveCueDesk again.")
 # I3：macOS 把 app 放到临时位置运行（App Translocation）时的那一句。补救办法按实测只给 xattr
 # 这一步（启动器里的注释写了实测经过），命令预填在输入框里
 TRANSLOCATED = (
-    "macOS 把本程序放到了一个临时位置运行，在那里找不到它所在文件夹里的其它程序文件。\\n\\n"
-    "请照做一次：打开「终端」，输入下面这行命令和一个空格，再把 app 所在的那个文件夹拖进终端窗口，"
-    "按回车。然后重新双击 app。",
-    "macOS is running the app from a temporary location, where it can’t find the other files in "
-    "its folder.\\n\\nDo this once: open Terminal, type the command below followed by a space, "
-    "drag the folder that contains the app into the Terminal window, and press Return. Then "
-    "double-click the app again.")
+    "找不到其他程序文件\\n\\nmacOS 正在从临时位置运行 LiveCueDesk。\\n"
+    "1. 在「终端」中输入下方命令和一个空格，拖入 LiveCueDesk 所在的文件夹，按回车键。\\n"
+    "2. 重新打开 LiveCueDesk。\\n此命令会移除该文件夹的下载隔离标记。",
+    "Can’t find the rest of the app’s files\\n\\nmacOS is running LiveCueDesk from a temporary location.\\n"
+    "1. In Terminal, type the command below and a space, drag in the folder that contains LiveCueDesk, and press "
+    "Return.\\n2. Open LiveCueDesk again.\\nThis command removes the macOS quarantine flag from that folder.")
 UNQUARANTINE = "xattr -dr com.apple.quarantine"
 # D14（b3-deps）：最低版本提到 3.10，启动器不再认 3.9——只装着 3.9 的 Mac 也会走到这一句，所以写明版本
 NO_PYTHON = (
-    "需要先安装 Python 3.10 或更新的版本才能运行本工具（免费，约 2 分钟）。\\n\\n已为你打开下载页面 "
-    "python.org/downloads——下载 macOS 安装包并安装，装好后重新双击启动即可。",
-    "Python 3.10 or later is needed to run this app (free, about 2 minutes).\\n\\nThe "
-    "python.org/downloads page is now open. Download and install the macOS installer, then "
-    "double-click the app again.")
+    "需要安装 Python\\n\\n需要 3.10 或更高版本（免费，约 2 分钟）。\\n下载页已打开。安装后重新打开 LiveCueDesk。",
+    "Python required\\n\\nVersion 3.10 or later is needed (free, about 2 minutes).\\nThe download page is open. "
+    "Install Python, then open LiveCueDesk again.")
 PYTHON_PAGE = "https://www.python.org/downloads/"
 # tools/find_python.sh 打得开，载入以后却没有 find_python（文件被截断、内容不对）。以前这时 find_python
 # 报 command not found，照样走进上面 NO_PYTHON 那一支
 BROKEN_FINDER = (
-    "tools/find_python.sh 读得到，但里面没有探测 Python 的那一段。项目文件不完整，无法探测 Python。\\n\\n"
-    "请重新下载完整项目。",
-    "tools/find_python.sh can be read, but the part that checks for Python isn’t in it. The project folder "
-    "is incomplete, so the app can’t check for Python.\\n\\nDownload a fresh copy of the complete project.")
+    "程序文件不完整\\n\\nfind_python.sh 内容不完整。重新下载 LiveCueDesk。",
+    "App files are incomplete\\n\\nfind_python.sh is incomplete. Download LiveCueDesk again.")
 
 # ---- 2026-10-29（tccfix）：文件在、读不了 --------------------------------------------------------
 # 新 Mac（macOS 26，程序在开着 iCloud 同步的桌面上）从访达、聚焦搜索双击 .app：[ -f ] 都过了（stat 能做），
@@ -270,7 +263,7 @@ BROKEN_FINDER = (
 # 段落之间是真的换行
 FILES_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders"
 FDA_SETTINGS = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-ASK_BUTTONS = ("关闭 · Close", "先用终端打开 · Open in Terminal", "打开系统设置 · Open System Settings")
+ASK_BUTTONS = ("关闭 · Close", "用终端打开 · Open in Terminal", "打开系统设置 · Open System Settings")
 ASK_SCRIPT = (
     "on run argv",
     'set b to button returned of (display dialog (item 1 of argv) default answer (item 2 of argv) with title "{}" '
@@ -286,48 +279,40 @@ SAY_SCRIPT = (
     "end run",
 )
 FOLDER_DENIED = (
-    "macOS 没让本程序读它所在的文件夹（{dir}），读文件时系统返回「{why}」。\n\n"
-    "照下面做一次：\n"
-    "1. 点「打开系统设置」，在「隐私与安全性」→「文件与文件夹」里找到本程序（TikTok Live Translator 或 "
-    "TikTok 直播同传），打开它下面{folder}的开关。\n"
-    "2. 列表里没有它时，到「隐私与安全性」→「完全磁盘访问权限」，点「+」，在选文件的窗口里按 ⌘⇧G，"
-    "粘贴下面输入框里的路径后回车、点「打开」，再把它的开关打开。\n"
-    "3. 重新双击本程序。\n\n"
-    "也可以点「先用终端打开」：用「终端」运行同一文件夹里的 Start.command，以后也可以自己双击它。"
-    "本程序不会自己改系统设置。",
-    "macOS didn’t let the app read the folder it’s in ({dir}). Reading a file there returned “{why}”.\n\n"
-    "Do this once:\n"
-    "1. Click Open System Settings. In Privacy & Security > Files & Folders, find TikTok Live Translator "
-    "and turn on {folder}.\n"
-    "2. If it isn’t in that list, go to Privacy & Security > Full Disk Access, click +, press ⌘⇧G in the "
-    "file window, paste the path from the box below, press Return, click Open, and turn on its switch.\n"
-    "3. Double-click the app again.\n\n"
-    "Or click Open in Terminal to run Start.command from the same folder in Terminal. You can also "
-    "double-click Start.command yourself later. The app never changes system settings itself.")
+    "无法读取程序文件夹\n\n"
+    "1. 复制下方路径，点「打开系统设置」，在「文件与文件夹」中打开 LiveCueDesk 下{folder}的开关。\n"
+    "2. 列表中没有时，返回「隐私与安全性」，打开「完全磁盘访问权限」，点「+」，按 ⌘⇧G 粘贴该路径，按回车键，"
+    "点「打开」，再打开它的开关。\n"
+    "3. 重新打开 LiveCueDesk。\n"
+    "LiveCueDesk 不会自行更改系统设置。",
+    "Can’t read the app’s folder\n\n"
+    "1. Copy the path below and click Open System Settings. In Files & Folders, find LiveCueDesk and turn on "
+    "{folder}.\n"
+    "2. If it’s not listed, go back to Privacy & Security, open Full Disk Access, click +, press ⌘⇧G, paste the "
+    "path, press Return, click Open, then turn on its switch.\n"
+    "3. Open LiveCueDesk again.\n"
+    "LiveCueDesk never changes system settings itself.")
 # 「文件与文件夹」里每个 app 下面的开关名，照抄系统设置（macOS 26 的 SecurityPrivacyExtension 里
 # DESKTOP_FOLDER 等几条的 en / zh_CN）；不在这三个文件夹里时不点名
 FOLDER_SWITCHES = {
     "Desktop": ("「“桌面”文件夹」", "its Desktop Folder switch"),
     "Documents": ("「“文稿”文件夹」", "its Documents Folder switch"),
     "Downloads": ("「“下载”文件夹」", "its Downloads Folder switch"),
-    None: ("本程序所在位置对应的那一项", "the switch under it for the place the app is in"),
+    None: ("程序所在位置对应的那一项", "the switch under it for the place the app is in"),
 }
 # 打不开、系统返回的又不是 Operation not permitted：只说读不了和原话，不给系统设置那几步。Permission denied
 # 也走这一句（chmod 000 做得出来）：那是文件自己的读写权限，系统设置里的开关管不着
 FILE_UNREADABLE = (
-    "读不了本程序文件夹里的文件（{file}），系统返回「{why}」。\n\n"
-    "可以先双击同一文件夹里的 Start.command，在「终端」里打开本程序。还是不行的话，重新下载完整项目。",
-    "Couldn’t read a file in the app’s folder ({file}). The system returned “{why}”.\n\n"
-    "You can double-click Start.command in the same folder to open the app in Terminal instead. If that "
-    "doesn’t work either, download a fresh copy of the complete project.")
+    "无法读取程序文件\n\n{file}：{why}\n"
+    "改为打开同一文件夹中的 Start.command。仍无法打开时，重新下载 LiveCueDesk。",
+    "Can’t read an app file\n\n{file}: {why}\n"
+    "Open Start.command in the same folder instead. If that doesn’t work, download LiveCueDesk again.")
 SETTINGS_FAILED = (
-    "没能打开「系统设置」（open 返回 {rc}）。可以自己打开「系统设置」→「隐私与安全性」→「文件与文件夹」。",
-    "Couldn’t open System Settings (open returned {rc}). You can open System Settings > Privacy & Security > "
-    "Files & Folders yourself.")
+    "无法打开系统设置\n\n手动打开「系统设置 > 隐私与安全性 > 文件与文件夹」。",
+    "Couldn’t open System Settings\n\nGo to System Settings > Privacy & Security > Files & Folders.")
 TERMINAL_FAILED = (
-    "没能用「终端」打开 Start.command（open 返回 {rc}）。可以在访达里打开本程序所在的文件夹，双击 Start.command。",
-    "Couldn’t open Start.command in Terminal (open returned {rc}). You can open the app’s folder in Finder and "
-    "double-click Start.command.")
+    "无法打开「终端」\n\n在访达中打开程序文件夹，双击 Start.command。",
+    "Couldn’t open Terminal\n\nOpen the app’s folder in Finder, then double-click Start.command.")
 ARGV_DIALOGS = {"folder_denied": FOLDER_DENIED, "file_unreadable": FILE_UNREADABLE,
                 "settings_failed": SETTINGS_FAILED, "terminal_failed": TERMINAL_FAILED}
 
@@ -336,12 +321,11 @@ def _e(lines):
     return [x for line in lines for x in ("-e", line)]
 
 
-def _ask(root, why, folder=None):
+def _ask(root, folder=None):
     """权限对话框那一次 osascript：脚本、正文、输入框里预填的 app 路径。"""
     zh_folder, en_folder = FOLDER_SWITCHES[folder]
     zh, en = FOLDER_DENIED
-    text = (zh.format(dir=root, why=why, folder=zh_folder) + "\n\n"
-            + en.format(dir=root, why=why, folder=en_folder))
+    text = zh.format(folder=zh_folder) + "\n\n" + en.format(folder=en_folder)
     return ["osascript"] + _e(ASK_SCRIPT) + [text, str(root / "app")]
 
 
@@ -464,8 +448,7 @@ def test_start_command_dialog_is_bilingual_but_the_terminal_stays_chinese(tmp_pa
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
     assert calls == [["open", PYTHON_PAGE], _dialog(NO_PYTHON, "note")]
     out = proc.stdout.decode("utf-8")
-    assert ("[未检测到 Python 3.10 或更新的版本] 需要先安装 Python 3.10 或更新的版本才能运行"
-            "（免费，约 2 分钟）：") in out
+    assert "[未检测到 Python 3.10 或更高版本] 需要安装 Python（免费，约 2 分钟）：" in out
     assert "is needed to run" not in out
 
 
@@ -511,7 +494,7 @@ def test_a_file_that_is_there_but_unreadable_says_so_instead_of_sending_you_to_p
     _unreadable(root / name)
     proc, calls = _run_launcher(tmp_path, root.joinpath(*APP_LAUNCHER))
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
-    assert calls == [_say(FILE_UNREADABLE, file=str(root / name), why="Permission denied")]
+    assert calls == [_say(FILE_UNREADABLE, file=Path(name).name, why="Permission denied")]
 
 
 @on_macos
@@ -525,7 +508,7 @@ def test_a_denial_like_the_one_on_the_new_mac(tmp_path, only):
     root = _project(desktop, main_py=True, finder=True)
     proc, calls = _run_launcher(tmp_path, root.joinpath(*APP_LAUNCHER), wrap=_deny_reading(root, only=only))
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
-    assert calls == [_ask(root, "Operation not permitted", "Desktop")]
+    assert calls == [_ask(root, "Desktop")]
 
 
 @on_macos
@@ -540,19 +523,19 @@ def test_the_dialog_names_the_switch_for_the_protected_folder(tmp_path, folder):
     root = _project(home_folder, main_py=True, finder=True)
     proc, calls = _run_launcher(tmp_path, root.joinpath(*APP_LAUNCHER), wrap=_deny_reading(root))
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
-    assert calls == [_ask(root, "Operation not permitted", folder)]
+    assert calls == [_ask(root, folder)]
 
 
 @on_macos
 @needs_bash
 @pytest.mark.parametrize("answer, open_rc, rc, tail", [
     ("settings", 0, 1, lambda root: [["open", FILES_SETTINGS]]),
-    # 「文件与文件夹」那一页打不开就退到「完全磁盘访问权限」那一页；也不成就照实说 open 返回了什么
+    # 「文件与文件夹」那一页打不开就退到「完全磁盘访问权限」那一页；也不成就说没打开、该去哪一页
     ("settings", 1, 1, lambda root: [["open", FILES_SETTINGS], ["open", FDA_SETTINGS],
-                                     _say(SETTINGS_FAILED, rc=1)]),
+                                     _say(SETTINGS_FAILED)]),
     ("terminal", 0, 0, lambda root: [["open", "-a", "Terminal", str(root / START_COMMAND.name)]]),
     ("terminal", 1, 1, lambda root: [["open", "-a", "Terminal", str(root / START_COMMAND.name)],
-                                     _say(TERMINAL_FAILED, rc=1)]),
+                                     _say(TERMINAL_FAILED)]),
     ("", 0, 1, lambda root: []),            # 点了「关闭」或按了 Esc：什么都不开
 ], ids=["settings", "settings-open-failed", "terminal", "terminal-open-failed", "close"])
 def test_the_folder_dialog_buttons_only_open_things(tmp_path, answer, open_rc, rc, tail):
@@ -561,7 +544,7 @@ def test_the_folder_dialog_buttons_only_open_things(tmp_path, answer, open_rc, r
     proc, calls = _run_launcher(tmp_path, root.joinpath(*APP_LAUNCHER), answer=answer, open_rc=open_rc,
                                 wrap=_deny_reading(root))
     assert proc.returncode == rc, proc.stderr.decode("utf-8", "replace")
-    assert calls == [_ask(root, "Operation not permitted")] + tail(root)
+    assert calls == [_ask(root)] + tail(root)
 
 
 @needs_bash
@@ -583,7 +566,7 @@ def test_start_command_says_it_could_not_read_the_finder_instead_of_sending_you_
     assert proc.returncode == 1, proc.stderr.decode("utf-8", "replace")
     assert calls == []
     out = proc.stdout.decode("utf-8")
-    assert "[读不了程序文件] tools/find_python.sh 打不开，系统返回「Permission denied」，这一步没有去找 Python。" in out
+    assert "[无法读取文件] 无法读取 tools/find_python.sh，系统返回「Permission denied」。" in out
     assert "未检测到 Python" not in out and "python.org" not in out
 
 
@@ -594,7 +577,7 @@ def test_start_command_with_a_broken_finder_is_not_reported_as_missing_python(tm
     proc, calls = _run_launcher(tmp_path, root / START_COMMAND.name)
     assert proc.returncode == 1 and calls == []
     out = proc.stdout.decode("utf-8")
-    assert "[文件不完整] tools/find_python.sh 里没有探测 Python 的那一段。" in out
+    assert "[文件不完整] tools/find_python.sh 内容不完整。" in out
     assert "未检测到 Python" not in out
 
 
@@ -603,8 +586,7 @@ def test_the_argv_dialogs_are_chinese_then_english(key):
     """作为参数交给 AppleScript 的这几段同样中文在前、英文在后，各段都不缺。填进去的路径、原话是数据：
     这里拿 ASCII 的样例填，只查我们自己写的字。"""
     zh, en = ARGV_DIALOGS[key]
-    fields = {"dir": "/Users/x/Desktop/app", "file": "/Users/x/Desktop/app/main.py",
-              "why": "Operation not permitted", "rc": 1}
+    fields = {"file": "main.py", "why": "Permission denied"}
     for folder in FOLDER_SWITCHES.values():
         zh_text = zh.format(folder=folder[0], **fields)
         en_text = en.format(folder=folder[1], **fields)

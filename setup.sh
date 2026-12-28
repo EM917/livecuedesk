@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tiktok-live-translator 一键安装（macOS / Linux）
+# livecuedesk 一键安装（macOS / Linux）
 # 用法: bash setup.sh
 set -e
 cd "$(dirname "$0")"
@@ -55,6 +55,8 @@ fi
 
 echo "==> [5/5] 环境体检（根据你的电脑硬件自动选择识别后端和模型）..."
 .venv/bin/python main.py --doctor || true
+# 改名前的旧文件夹只为老版本更新后的重启留着，在访达里藏起来（设不上不影响安装）
+[ "$(uname)" != Darwin ] || chflags hidden "TikTok Live Translator.app" 2>/dev/null || true
 
 cat <<'EOF'
 
@@ -71,6 +73,6 @@ cat <<'EOF'
     brew install ollama && ollama pull translategemma:4b
     然后保持 ollama serve 在运行，工具会自动用它。
 
-详细说明见 README.md
+详细说明见 README.zh-CN.md
 ============================================================
 EOF

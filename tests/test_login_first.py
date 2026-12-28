@@ -673,7 +673,7 @@ class RecordingServer(CaptionServer):
         self.messages.append(dict(msg))
         await super().broadcast(msg)
 
-    async def status(self, state, detail=""):
+    async def status(self, state, detail="", tone=None):
         self.messages.append({"type": "status", "state": state, "detail": detail})
 
 
@@ -731,16 +731,16 @@ def test_no_readable_login_raises_a_persistent_incident_and_monitoring_still_sta
     assert banner["level"] == "warn"
     text = banner["text"]
     first_line = text.split("\n")[0]
-    # 头一句只说登录优先那一步读了什么、看到了什么（2026-10-29）；第一行的动作是授权，不是去 Safari 里登录
-    assert first_line.startswith("解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：系统拒绝读取。")
-    assert first_line.endswith(bl.fda_steps().split("\n")[0])
+    # 第一行只说读不到哪个浏览器；下面是授权，不是去 Safari 里登录
+    assert first_line == "无法读取 Safari 登录信息"
     assert "没有读到浏览器里的 TikTok 登录" not in text
     assert "Chrome" not in text and world.reads() == ["safari"]     # 这一步只读 Safari；Chrome 这次没被读
-    assert "只把流地址给已登录的观众" in text and "其余直播间照常监听" in text
-    # Safari 读不了，叫人去登录是白忙。wire 把平台定成 macOS：那几步按按钮写（「打开完全磁盘访问设置」等）
-    assert bl.fda_steps(buttons=True) in text and bl.SAFARI_LOGIN_STEPS not in text
+    assert text.split("\n")[1:3] == ["此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。",
+                                     "需要登录的直播间可能无法连接，其他直播间不受影响。"]
+    # Safari 读不了，叫人去登录是白忙。wire 把平台定成 macOS：那几步按按钮写（「在访达中显示」等）
+    assert bl.fda_steps(buttons=True, scope=False) in text and "中登录 TikTok" not in text
     assert banner["fda"] == bl.fda_button_lines()
-    assert "自检" not in text and "浏览器登录态" not in text            # 那一行可能不带步骤，直播中也看不见
+    assert "自检" not in text and "浏览器登录" not in text            # 那一行可能不带步骤，直播中也看不见
     assert not any(word in text for word in GUESSED_LABELS)
     assert not INCIDENT.startswith("session:")
 
@@ -758,14 +758,15 @@ def test_no_readable_login_raises_a_persistent_incident_and_monitoring_still_sta
 
 
 @pytest.mark.parametrize("observed,must_have,must_not_have", [
-    ({"safari": "blocked_by_system"}, [bl.fda_steps()], [bl.KEYCHAIN_STEPS, bl.SAFARI_LOGIN_STEPS]),
-    ({"safari": "not_logged_in"}, [bl.SAFARI_LOGIN_STEPS], ["完全磁盘访问权限"]),
+    ({"safari": "blocked_by_system"}, ["无法读取 Safari 登录信息\n" + bl.FDA_SCOPE + "\n", bl.fda_steps(scope=False)],
+     [bl.KEYCHAIN_STEPS, "中登录 TikTok"]),
+    ({"safari": "not_logged_in"}, ["Safari 中未找到 TikTok 登录", "在 Safari 中登录 TikTok 后重试。"], ["完全磁盘访问权限"]),
     ({"safari": "no_browser_data", "chrome": "keychain_wait"},
-     [bl.SAFARI_LOGIN_STEPS, bl.KEYCHAIN_STEPS], ["完全磁盘访问权限"]),
+     ["未找到 Safari 登录信息", "在 Safari 中登录 TikTok 后重试。", "读取 Chrome 登录信息超时",
+      bl.KEYCHAIN_STEPS], ["完全磁盘访问权限"]),
 ])
 def test_no_login_notice_says_what_was_seen_and_what_to_do(observed, must_have, must_not_have):
     text = bl.no_login_notice(observed)
-    assert bl.observed_text(observed) in text
     assert "没有读到浏览器里的 TikTok 登录" not in text
     for part in must_have:
         assert part in text
@@ -792,15 +793,18 @@ def test_the_notice_says_which_browser_later_steps_borrowed(monkeypatch, tmp_pat
     assert "chrome" in world.reads()
     banner = server.config["incidents"][INCIDENT]
     text = banner["text"]
-    first_line = text.split("\n")[0]
-    assert first_line.startswith("解析流地址时，登录优先这一步只读 Safari 里的 TikTok 登录——Safari：系统拒绝读取。"
-                                 "同一次解析里，后面几步借用了 Chrome 里的 TikTok 登录。"), first_line
-    assert first_line.endswith(bl.fda_steps().split("\n")[0])
-    assert "没有读到浏览器里的 TikTok 登录" not in text and bl.SAFARI_LOGIN_STEPS not in text
+    lines = text.split("\n")
+    assert lines[:4] == ["无法读取 Safari 登录信息",
+                         "此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。",
+                         "需要登录的直播间可能无法连接，其他直播间不受影响。",
+                         "本次使用了 Chrome 中的 TikTok 登录信息。"], lines
+    assert "没有读到浏览器里的 TikTok 登录" not in text and "中登录 TikTok" not in text
     en = i18n.render(text, i18n.EN)
-    assert en.startswith("When looking up the stream URL, the app first reads the TikTok sign-in from Safari "
-                         "only. Safari: macOS didn’t allow access. Later steps of the same lookup used the "
-                         "TikTok sign-in from Chrome. "), en
+    assert en.startswith("Can’t read Safari sign-in\n"
+                         "This access applies to Python, so other scripts it runs can also read protected data. "
+                         "Turn it off when no longer needed.\n"
+                         "Streams that need a sign-in may not connect. Other streams work as usual.\n"
+                         "This time, the TikTok sign-in from Chrome was used.\n"), en
     assert "didn’t find a TikTok sign-in in your browsers" not in en
     assert SENTINEL not in text and SENTINEL not in en
 

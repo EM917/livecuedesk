@@ -68,7 +68,7 @@ SINGLE = [
     ('🖕🖕🖕', 'alert', 'insult', 'red', '表情：只有符号的词条按字面匹配'),
     ('estas buenota mamacita', 'note', 'sexual', 'clue', '性暗示软：只记 note'),
     # ---- A 辱骂：不该报
-    ('qué rico sabe el detox', None, None, None, 'rico/rica 是口味'),
+    ('qué rico sabe el termo', None, None, None, 'rico/rica 是口味'),
     ('estoy muy gorda necesito esto', None, None, None, '顾客自述（selfref）'),
     ('mi gordita hermosa', None, None, None, '昵称'),
     ('a toda madre el producto', None, None, None, '正面口语'),
@@ -161,7 +161,7 @@ SINGLE = [
     ('vengan a mi live, más barato', 'alert', 'promo_pull', 'red', '拉人'),
     ('wa.me/5215512345678', 'alert', 'promo_link', 'struct', '链接'),
     ('escríbeme al 55 1234 5678', 'alert', 'promo_contact', 'struct', '号码+话术'),
-    ('síganme en instagram @tienda.bella22', 'alert', 'promo_contact', 'struct', '话术+账号'),
+    ('síganme en instagram @demo.cuenta07', 'alert', 'promo_contact', 'struct', '话术+账号'),
     ('visita www.tiendabarata.com', 'alert', 'promo_link', 'struct', '网址'),
     ('visita tiendabarata punto com', 'alert', 'promo_link', 'struct', 'punto com 绕写'),
     ('wa . me / 5215512345678', 'alert', 'promo_link', 'struct', '空格绕写'),
@@ -169,7 +169,7 @@ SINGLE = [
     ('soporte de tiktok: su cuenta será suspendida', 'alert', 'promo_scam', 'red', '冒充官方'),
     ('cinco cinco uno dos tres cuatro cinco seis siete ocho escríbeme', 'alert', 'promo_contact', 'struct', '数字读法+话术'),
     ('5️⃣5️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣ escríbeme', 'alert', 'promo_contact', 'struct', 'keycap 数字'),
-    ('ig: tiendabella22 mas barato en mi tienda', 'alert', 'promo_pull', 'red', ''),
+    ('ig: democuenta07 mas barato en mi tienda', 'alert', 'promo_pull', 'red', ''),
     # ---- D 不该报
     ('¿tienen whatsapp?', None, None, None, '顾客要联系方式'),
     ('¿me pasan su número?', None, None, None, '顾客要联系方式'),
@@ -1082,11 +1082,13 @@ def test_fixture_lexicon_equals_the_defaults_without_pending(name):
     assert drop(fixture[1:]) == drop(defaults)
 
 
-def test_readme_documents_the_pending_confirmation_flow():
-    text = (HERE.parent / "comment_guard" / "README.md").read_text(encoding="utf-8")
-    assert "[段名:pending]" in text and "RED_CONFIRMED" in text
-    assert "tests/comment_guard_confirmed.py" in text
-    assert "待业务确认" not in text, "旧的「待业务确认」注释块约定已取消"
+def test_the_confirmation_flow_is_driven_by_red_confirmed_in_the_confirmed_module():
+    """确认流程的钉子在代码里：RED_CONFIRMED 是（文件，段名）的集合，出厂词表里已确认的段由
+    check_defaults_state 对着它查；这里只钉集合的形状，以及出厂词表里不再有旧的「待业务确认」注释块约定。"""
+    from tests.comment_guard_confirmed import RED_CONFIRMED
+    assert RED_CONFIRMED and all(isinstance(x, tuple) and len(x) == 2 for x in RED_CONFIRMED)
+    for f in DEFAULTS.glob("*.txt"):
+        assert "待业务确认" not in f.read_text(encoding="utf-8"), f.name
 
 
 # ------------------------------------------------------------------------------------------

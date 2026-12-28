@@ -49,7 +49,7 @@ def old_command(ffmpeg, url, denoise=None):
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
     """每个用例从「没探测过、没开应急开关、重连用 V2」开始：开发机上设过 TLT_FFMPEG_LEGACY、TLT_RECONNECT_V2
-    也不影响；V2 显式打开，不靠 RECONNECT_V2 的默认值（CLAUDE.md 第九条）。"""
+    也不影响；V2 显式打开，不靠 RECONNECT_V2 的默认值（测哪一边就显式 monkeypatch 哪一边）。"""
     monkeypatch.delenv("TLT_FFMPEG_LEGACY", raising=False)
     monkeypatch.delenv("TLT_RECONNECT_V2", raising=False)
     monkeypatch.setattr(audio, "FFMPEG_LEGACY", False)

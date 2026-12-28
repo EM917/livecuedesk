@@ -13,7 +13,7 @@ import numpy as np
 
 from . import reconnect_policy
 from .ffmpeg_bin import filter_path, find_ffmpeg
-from .i18n import L
+from .i18n import L, with_detail
 
 SAMPLE_RATE = 16000
 FRAME_SEC = 0.1
@@ -207,7 +207,7 @@ class StderrLines:
 class FFmpegAudioSource:
     """一轮拉流：起一个 ffmpeg，把它 stdout 上的 PCM 切成 0.1 秒一帧交出去，结束时把它收干净。
 
-    收尾的规矩（2026-10-19 复现了 10-18 那 91 分钟的卡住，见 asr-bench/live-stability/design.md）：
+    收尾的规矩（2026-10-19 复现了 10-18 那 91 分钟的卡住；设计记录不在本仓库）：
 
       * stdout 只有 frames() 一个读者。asyncio 的 StreamReader 不许两个协程同时 read()（会抛
         RuntimeError），所以 stop() 从不读，只发信号、等收尾任务做完。
@@ -356,9 +356,12 @@ class FFmpegAudioSource:
         收尾时 ffmpeg 吐出来的音频。"""
         ffmpeg = find_ffmpeg()
         if ffmpeg is None:
-            raise RuntimeError(L("缺少音频组件 ffmpeg——请关闭程序后重新打开，会自动补装",
-                                 "Audio (ffmpeg) is missing. Quit and reopen the app to "
-                                 "install it automatically."))
+            # 异常自己的那句进审计（internal_error）；页面上显示的是 ui 这一份（pipeline.py _run_stream）
+            missing = RuntimeError("缺少音频组件 ffmpeg——请关闭程序后重新打开，会自动补装")  # i18n: audit
+            missing.ui = with_detail(
+                L("音频组件：未安装", "Audio: Not installed"),
+                L("重新打开程序，将自动安装 ffmpeg。", "Reopen the app to install ffmpeg automatically."))
+            raise missing
         if not ffmpeg_legacy() and ffmpeg not in _probed:
             # 第一次起这份 ffmpeg 之前探测一次（M8），之后读缓存。放进线程：不卡事件循环
             await asyncio.get_running_loop().run_in_executor(None, probe_ffmpeg, ffmpeg)

@@ -23,6 +23,7 @@ import inspect
 import math
 import sys
 import threading
+from urllib.parse import urlsplit
 
 from . import i18n
 from .i18n import L
@@ -31,7 +32,7 @@ from .settings import load_settings, save_setting
 SETTINGS_KEY = "float_window"
 FLOAT_PATH = "/float"
 FLOAT_TITLE = L("浮窗", "Floating Window")
-OPEN_FAILED = L("无法打开浮窗。", "Couldn’t open the Floating Window.")
+OPEN_FAILED = L("无法打开浮窗", "Couldn’t open Floating Window")
 
 DEFAULT_SIZE = (460, 330)
 MIN_SIZE = (260, 140)
@@ -48,8 +49,10 @@ LIMITS = {"x": (-POSITION_LIMIT, POSITION_LIMIT), "y": (-POSITION_LIMIT, POSITIO
           "width": (MIN_SIZE[0], MAX_SIZE[0]), "height": (MIN_SIZE[1], MAX_SIZE[1])}
 
 # macOS：NSWindowCollectionBehaviorCanJoinAllSpaces(1<<0) | FullScreenAuxiliary(1<<8)。
-# 没有它们，别的软件全屏时（独占一个 Space）置顶窗口不会跟过去
+# 别的软件全屏时（独占一个 Space）要跟过去，这两个标记是必要条件，但对普通窗口不够：
+# 系统只让不抢焦点的面板（见下面的 mac_float_panel_class）进别人的全屏
 MAC_JOIN_ALL_SPACES = (1 << 0) | (1 << 8)
+MAC_NONACTIVATING_PANEL = 1 << 7    # NSWindowStyleMaskNonactivatingPanel
 
 
 # ---- 位置和大小的校验 -------------------------------------------------------------------
@@ -323,10 +326,138 @@ def supported_kwargs(fn, kwargs):
     return {k: v for k, v in kwargs.items() if k in params}
 
 
+# ---- 别的软件全屏时浮窗也看得到（macOS） --------------------------------------------------------
+# 2026-12-22 真机（macOS 27.2）试过：普通窗口即使置顶、带上面那两个标记，别的程序一全屏就看不到；
+# 换成不抢焦点的面板才留在屏幕上。pywebview 6.2.1 建每扇窗都走 BrowserView.__init__（主线程上），
+# 里面用类属性 BrowserView.WindowHost 造原生窗口。所以包一层这个 __init__：要建的是浮窗时，把
+# WindowHost 临时换成面板类，建完换回；别的窗口原样走。同样只在核对过源码的 pywebview 大版本上做。
+_PANEL_HOOK_MARK = "_livecue_float_panel_hook"       # 包过的 __init__ 上记着用的面板类
+_FIRST_CLICK_MARK = "_livecue_first_click"          # 网页控件类上记着「已经加过方法」
+_panel_class = None             # ObjC 的类名全进程唯一，只能造一次
+
+
+def mac_float_panel_class():
+    """浮窗用的原生窗口类（NSPanel 的子类），第一次用时才造：别的平台 import 本模块不碰 AppKit / objc。"""
+    global _panel_class
+    if _panel_class is not None:
+        return _panel_class
+    import AppKit
+    import objc
+
+    class LiveCueFloatPanel(AppKit.NSPanel):
+        def initWithContentRect_styleMask_backing_defer_(self, rect, mask, backing, defer):
+            self = objc.super(LiveCueFloatPanel, self).initWithContentRect_styleMask_backing_defer_(
+                rect, mask | MAC_NONACTIVATING_PANEL, backing, defer)
+            if self is None:
+                return None
+            self.setFloatingPanel_(True)
+            self.setHidesOnDeactivate_(False)
+            self.setCollectionBehavior_(MAC_JOIN_ALL_SPACES)
+            return self
+
+        def canBecomeKeyWindow(self):
+            # 同 pywebview 的 BrowserView.WindowHost：focus 是建完窗口才赋上的
+            return getattr(self, "focus", True)
+
+    _panel_class = LiveCueFloatPanel
+    return _panel_class
+
+
+def _is_float_window(window):
+    """按地址认浮窗（标题随界面语言变）。original_url 是建窗时传的地址，Window 一造出来就有。"""
+    url = getattr(window, "original_url", None)
+    if not isinstance(url, str):
+        return False
+    try:
+        return urlsplit(url).path == FLOAT_PATH
+    except ValueError:
+        return False
+
+
+# 面板不是当前键盘窗口时，网页控件默认把第一下点击吞掉，页面收不到。2026-12-22 真机（macOS 27.2）：
+# 不加下面这个方法时点了 5 次 0 次点到；加了以后从别的程序切过来点 4 次全点到。
+# 只能往 pywebview 现成的 BrowserView.WebKitHost 上加方法：建窗时换成它的子类，窗口开不出来（试过）。
+def mac_first_click_answer(view, panel, ask_super):
+    """网页控件的 acceptsFirstMouse: 答什么：在浮窗面板里答 True，别的窗口照旧问父类（ask_super()）。"""
+    if isinstance(view.window(), panel):
+        return True
+    return ask_super()
+
+
+def mac_add_first_click(web_view_class, panel):
+    """给网页控件类加 acceptsFirstMouse:（不换类）。"""
+    import objc
+
+    def acceptsFirstMouse_(self, event):
+        return mac_first_click_answer(
+            self, panel, lambda: objc.super(web_view_class, self).acceptsFirstMouse_(event))
+
+    objc.classAddMethods(web_view_class, [acceptsFirstMouse_])
+
+
+def _install_first_click(browser_view, panel, add_first_click):
+    """单独兜错：这一步不行，面板钩子照样算装上。同一个类只加一次。"""
+    try:
+        web_view_class = browser_view.WebKitHost
+        if getattr(web_view_class, _FIRST_CLICK_MARK, False):
+            return
+        (add_first_click or mac_add_first_click)(web_view_class, panel)
+        setattr(web_view_class, _FIRST_CLICK_MARK, True)
+    except Exception as exc:
+        print("[警告] 浮窗不在最前面时，点它里面的按钮第一下可能点不到：{!r}".format(exc))
+
+
+def install_mac_float_panel(platform=None, version=None, browser_view=None, panel_class=None,
+                            add_first_click=None):
+    """让之后建的浮窗用面板窗口类。要在浮窗第一次被建之前调；装两次只包一层。
+    不是 macOS、版本没核对过、任何一步不行：不抛，返回 False，浮窗照旧是普通窗口（只是全屏时看不到）。
+    装上以后顺带让浮窗里的网页第一下点击就生效（见 _install_first_click，那一步失败不影响返回值）。
+    browser_view、panel_class（造类的函数）、add_first_click（加方法的函数）是测试替身用的。"""
+    if (sys.platform if platform is None else platform) != "darwin":
+        return False
+    try:
+        if version is None:
+            from importlib.metadata import version as dist_version
+            version = dist_version("pywebview")
+        if str(version).split(".")[0] != VERIFIED_PYWEBVIEW_MAJOR:
+            raise RuntimeError("pywebview {} 没有核对过".format(version))  # i18n: terminal
+        if browser_view is None:
+            from webview.platforms import cocoa
+            browser_view = cocoa.BrowserView
+        original = browser_view.__dict__["__init__"]
+        installed = getattr(original, _PANEL_HOOK_MARK, None)
+        if installed is not None:
+            _install_first_click(browser_view, installed, add_first_click)
+            return True
+        browser_view.__dict__["WindowHost"]     # 没有这个类属性就别装
+        panel = (panel_class or mac_float_panel_class)()
+
+        @functools.wraps(original)
+        def init_with_float_panel(self, window, *args, **kwargs):
+            if not _is_float_window(window):
+                return original(self, window, *args, **kwargs)
+            saved = browser_view.WindowHost
+            browser_view.WindowHost = panel
+            try:
+                return original(self, window, *args, **kwargs)
+            finally:
+                browser_view.WindowHost = saved
+
+        setattr(init_with_float_panel, _PANEL_HOOK_MARK, panel)
+        browser_view.__init__ = init_with_float_panel
+        _install_first_click(browser_view, panel, add_first_click)
+        return True
+    except Exception as exc:
+        print("[警告] 浮窗没能换成面板窗口，别的软件全屏时会看不到它：{!r}".format(exc))
+        return False
+
+
 # ---- macOS 的收尾调整（尽力而为） ---------------------------------------------------------
 
 def apply_mac_tweaks(native, dark_appearance=None):
-    """在主线程上调：跟着任何 Space 走、能浮在全屏软件上面；标题栏用深色外观，和深色的页面连成一体。"""
+    """在主线程上调：设「跟着任何 Space 走、可以进别人的全屏」两个标记；标题栏用深色外观，和深色的页面
+    连成一体。标记只是进别人全屏的必要条件，真正让浮窗进去的是面板窗口类（install_mac_float_panel，
+    试验见上面那一节）。"""
     native.setCollectionBehavior_(MAC_JOIN_ALL_SPACES)
     if dark_appearance is not None:
         native.setAppearance_(dark_appearance)

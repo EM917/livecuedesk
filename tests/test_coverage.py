@@ -108,16 +108,16 @@ def test_low_twice_raises_the_notice_and_back_above_85_takes_it_down(monkeypatch
     assert "session:audio_rate" not in (server.config.get("incidents") or {})   # 一次不算
     _check(p, sess, clock, 1300.0)
     text = server.config["incidents"]["session:audio_rate"]["text"]
-    assert str(text) == "近 5 分钟只收到 30% 的直播音频，缺的部分没有经过检测。本场已中断 7 次。"
-    assert i18n.render(text, EN) == ("Only 30% of stream audio arrived in the last 5 min. The missing "
-                                     "audio wasn’t checked. 7 interruptions this session.")
+    assert str(text) == "直播声音：接收 30% · 其余未检测违禁词\n统计范围：近 5 分钟。\n本场中断 7 次。"
+    assert i18n.render(text, EN) == ("Stream audio: 30% received · Rest not checked for banned terms\n"
+                                     "Measured over the last 5 min.\nInterruptions this session: 7.")
     stats = p._coverage_stats()
     assert stats == {"coverage_pct": 30, "coverage_window_min": 5, "coverage_low": True, "breaks": 7}
     # 回升到 75%：还在回差里，不撤（数字跟着更新）
     feed(watch, 1300.0, 225)
     _check(p, sess, clock, 1525.0)
     assert str(server.config["incidents"]["session:audio_rate"]["text"]).startswith(
-        "近 5 分钟只收到 75% 的直播音频")
+        "直播声音：接收 75% · 其余未检测违禁词")
     feed(watch, 1525.0, 35)
     _check(p, sess, clock, 1560.0)
     assert "session:audio_rate" not in server.config["incidents"]
@@ -150,22 +150,23 @@ def test_late_tail_audio_in_the_window_is_said_to_be_checked(monkeypatch, tmp_pa
     _check(p, sess, clock, 1295.0)
     _check(p, sess, clock, 1300.0)
     text = server.config["incidents"]["session:audio_rate"]["text"]
-    assert str(text) == ("近 5 分钟只实时收到 30% 的直播音频，另有晚到的 36 秒已检测，其余没有经过检测。"
-                         "本场已中断 7 次。")
-    assert i18n.render(text, EN) == ("Only 30% of stream audio arrived in real time in the last 5 min. "
-                                     "Another 36 sec arrived late and was checked. The rest wasn’t "
-                                     "checked. 7 interruptions this session.")
-    assert "缺的部分没有经过检测" not in str(text)
+    assert str(text) == ("直播声音：接收 30% · 部分未检测违禁词\n统计范围：近 5 分钟，只计实时收到的声音。\n"
+                         "晚到的 36 秒已检测，其余未检测。\n本场中断 7 次。")
+    assert i18n.render(text, EN) == ("Stream audio: 30% received · Some not checked for banned terms\n"
+                                     "Measured over the last 5 min, real-time audio only.\n"
+                                     "36 sec arrived late and was checked. The rest wasn’t.\n"
+                                     "Interruptions this session: 7.")
+    assert "其余未检测违禁词" not in str(text)      # 晚到的查过，主行不能说其余都没查
     one = p._coverage_text(40, 180.0, 1, 6.0)
-    assert i18n.render(one, EN).endswith("The rest wasn’t checked. 1 interruption this session.")
+    assert i18n.render(one, EN).endswith("The rest wasn’t.\nInterruptions this session: 1.")
 
 
 def test_one_interruption_reads_as_one(monkeypatch, tmp_path):
     p, server, sess, clock = _session(monkeypatch, tmp_path)
     text = p._coverage_text(40, 180.0, 1)
-    assert str(text) == "近 3 分钟只收到 40% 的直播音频，缺的部分没有经过检测。本场已中断 1 次。"
-    assert i18n.render(text, EN) == ("Only 40% of stream audio arrived in the last 3 min. The missing "
-                                     "audio wasn’t checked. 1 interruption this session.")
+    assert str(text) == "直播声音：接收 40% · 其余未检测违禁词\n统计范围：近 3 分钟。\n本场中断 1 次。"
+    assert i18n.render(text, EN) == ("Stream audio: 40% received · Rest not checked for banned terms\n"
+                                     "Measured over the last 3 min.\nInterruptions this session: 1.")
 
 
 @pytest.mark.parametrize("louder", ["session:network", "session:no_audio"])

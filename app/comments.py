@@ -26,16 +26,19 @@ import time
 from collections import OrderedDict
 
 from . import comment_redo as redo
-from .i18n import L
-from .translator import (REPLY_RETRIES, CachedTranslator, ClaudeTranslator,
-                         begin_translate_call, engine_is_claude, looks_fabricated,
-                         translate_call_outcome)
+from .glossary import for_target
+from .i18n import L, with_detail
+from .translator import (MAX_LENGTH_RATIO, REPLY_RETRIES, CachedTranslator, ClaudeTranslator,
+                         adds_a_sentence, begin_translate_call, engine_is_claude, is_chinese,
+                         looks_fabricated, text_weight, translate_call_outcome)
 
 # 「有没有可译内容」的粗判：至少要有 2 个字母（含各语言字母，排除数字和下划线）。
 # 纯 emoji / 数字 / 标点的弹幕（"😂😂😂"、"1111"）翻不出东西，白白占用引擎。
 _ALPHA_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 # CJK 统一表意文字（含扩展 A）：目标语言是中文、原文已经是中文时不用再翻一遍。
 _CJK_RE = re.compile(r"[㐀-鿿]")                        # i18n: data
+# 有假名或韩文字母的不是中文，哪怕夹着汉字：「この商品いくら」照样要译
+_KANA_HANGUL_RE = re.compile(r"[\u3041-\u309f\u30a1-\u30fa\uac00-\ud7af]")
 # 批量翻译回来的行首编号，如 "1. "、"2、"、"3)"、"4：" —— 翻译引擎经常会把
 # 我们喂进去的编号原样保留甚至换个符号，统一在这里剥掉。
 _LEADING_NUM_RE = re.compile(r"^\s*\d+\s*[.。、)）:：]\s*")   # i18n: data
@@ -49,12 +52,11 @@ _LEADING_NUM_RE = re.compile(r"^\s*\d+\s*[.。、)）:：]\s*")   # i18n: data
 #     而且接的可能是用户自己的本机服务，用量和能力都不知道。
 # 其它引擎下弹幕只显示原文，每场提示一次。
 COMMENT_ENGINES = ("hymt2", "gemma", "claude")
-REMOTE_ENGINE_HINT = L("当前翻译引擎不翻译弹幕（只有本地 Hy-MT2 1.8B、本地 TranslateGemma 和 Claude 会），弹幕只显示原文",
-                       "The current translation engine doesn’t translate comments. Only Local "
-                       "Hy-MT2 1.8B, Local TranslateGemma and Claude do, so comments show the "
-                       "original text.")
-LARGE_MODEL_HINT = L("弹幕不用本地 Hy-MT2 7B 翻译，只显示原文",
-                     "Comments aren’t translated with local Hy-MT2 7B. They show the original text.")
+ORIGINAL_ONLY_HINT = with_detail(
+    L("弹幕翻译：当前引擎不支持", "Comment translation: Not available with this engine"),
+    L("弹幕仅显示原文。", "Comments show the original text."),
+    L("支持弹幕翻译的引擎：本地 Hy-MT2 1.8B、本地 TranslateGemma、Claude。",
+      "Engines that translate comments: Local Hy-MT2 1.8B, Local TranslateGemma and Claude."))
 _NOT_YET = object()
 
 
@@ -64,11 +66,8 @@ def engine_allows_comments(translator):
 
 
 def original_only_hint(translator):
-    """弹幕只显示原文时对中控说的那句话。7B 是本地模型，不能和其它引擎一样说成
-    「不翻译弹幕的引擎」。"""
-    if getattr(translator, "name", None) == "hymt2-7b":
-        return LARGE_MODEL_HINT
-    return REMOTE_ENGINE_HINT
+    """弹幕只显示原文时对中控说的那句话。远程引擎和本地 7B 说的是同一件事，同一句。"""
+    return ORIGINAL_ONLY_HINT
 
 
 def _comment_claude():
@@ -92,7 +91,8 @@ def needs_translation(text, target):
     # 翻译成本和收益都不成比例，直接当原文显示更快也更不容易出洋相。
     if len(_ALPHA_RE.findall(text)) < 2:
         return False
-    if str(target or "").lower().startswith("zh") and _CJK_RE.search(text):
+    if str(target or "").lower().startswith("zh") and _CJK_RE.search(text) \
+            and not _KANA_HANGUL_RE.search(text):
         return False
     return True
 
@@ -103,7 +103,75 @@ _META_REPLY_RE = re.compile(
     r"上下文|更多信息|请提供|请您提供|如果您能|不太确定|无法确定|无法翻译|确切含义|"   # i18n: data
     r"\bcontext\b|\bcould you\b|\bplease (?:provide|paste|share)\b|\bi(?:'m| am) not sure\b|"
     r"\btranslat", re.IGNORECASE)
-_META_IN_SOURCE_RE = re.compile(r"tradu|translat|context|contexto", re.IGNORECASE)
+_META_IN_SOURCE_RE = re.compile(r"tradu|translat|context|contexto|"
+                                r"翻訳|翻译|翻譯|通訳|번역|통역|перевод|перевед|ترجم|แปล|\bdịch\b|"   # i18n: data
+                                r"terjemah|übersetz", re.IGNORECASE)
+# 译成英语时「could you…」「I'm not sure」「please share」本来就是正常的译文（¿Podrías mostrar el azul? →
+# Could you show the blue one?），照上面那张表判会把它们当成回话丢掉。只认说到翻译、要上下文的
+_META_REPLY_EN_RE = re.compile(r"\btranslat|\bmore context\b", re.IGNORECASE)
+
+# 译成别的语言（主要是英语、西语）时，模型常见的回话：（译文里有这种说法，原文里有这些字就不算）。
+# 每一条都要原文自己没提到才算，所以「mándame un mensaje」→「Please send me a message」不会被拦
+_ANSWERS = tuple((re.compile(said, re.IGNORECASE), re.compile(unless, re.IGNORECASE)) for said, unless in (
+    # 说自己拿不准
+    (r"\bi(?:'|’)?(?:m| am) not sure\b|\bno estoy segur[oa]\b",
+     r"\bno (?:lo )?s[eé]\b|\bnose\b|segur|not sure|idk|don'?t know|n[aã]o sei|sais pas|"
+     r"わから|分か|分から|知ら|かな|모르|모르겠|不知道|不确定|不確定|不清楚"),  # i18n: data
+    # 要看弹幕、要更多信息
+    (r"\b(?:could|can|would) you (?:please )?(?:provide|paste|share|clarify|specify|elaborate|say more|"
+     r"be more specific|tell me (?:which|what|more))\b|\bplease (?:provide|paste|clarify|specify|share the)\b|"
+     r"\bshare the details\b|\b(?:podr[ií]as|puedes|podr[ií]a) (?:aclarar|especificar|ser m[aá]s espec[ií]fic\w|"
+     r"decirme (?:cu[aá]l|qu[eé]))\b|\bproporciona",
+     r"pued|podr|dime|dig[ao]|dec[ií]r|explic|aclar|especific|compart|detall|inf[oó]|mensaj|coment|tell|could|can (?:you|u)|"
+     r"share|explain|detail|message|comment|教え|共有|送って|コメント|メッセージ|情報|詳し|告诉|告訴|说说|分享|讲|講|信息|"  # i18n: data
+     r"评论|消息|资料|알려|말해|공유|메시지|댓글|정보|자세"),  # i18n: data
+    # 开口先答应一声
+    (r"^\W*(?:yes|yeah|sure|of course|certainly|absolutely|great (?:choice|question)|s[ií]|claro|por supuesto|"
+     r"buena pregunta|excelente elecci[oó]n|oui|sim|ja|はい|ええ|네|예)(?!\w)\s*[,!.、。]",
+     r"\bs[ií]+p?\b|claro|supuesto|obvi|sim[oó]n|\bdale\b|\bva\b|\bvale\b|\bok|\bye+[sah]|\byep|\bsure|of course|"
+     r"great|good|buen|excelent|exact|\boui|\bsim\b|\bja\b|\bda\b|はい|うん|ええ|もちろん|いいよ|네|넵|응|예|그럼|당연|"  # i18n: data
+     r"是|对|對|好|嗯|行|当然|當然|没错|да|конечно|نعم|ใช่|gern|klar|nat[uü]rlich|\bcerto|\bovvi|bien s[uû]r|"  # i18n: data
+     r"com certeza|\bposso\b|\btabii|\btamam"),
+    # 问候、道谢、介绍自己：不是在翻译，是在和观众说话
+    (r"\bhow (?:can|may) (?:i|we) (?:help|assist)\b|\bi can(?:'|’)?t help\b|\bi cannot help\b|"
+     r"\ben qu[eé] (?:puedo|podemos) ayudar|\bc[oó]mo (?:puedo|podemos) ayudar|\bno puedo ayudar",
+     r"help|assist|ayud|ajud|aid[er]|hilf|helf|aiut|bantu|助け|手伝|도와|도움|帮|幫|помо|مساعد|ช่วย"),  # i18n: data
+    (r"\b(?:ai|artificial intelligence|virtual) assistant\b|\blanguage model\b|\basistente (?:virtual|de ia)\b|AIアシスタント|"
+     r"AI 어시스턴트|인공지능", r"(?<![a-z])(?:ai|ia)(?![a-z])|assist|asist|chatgpt|\bbot\b|robot|ロボ|인공|机器|機器|智能"),  # i18n: data
+    (r"^\W*(?:you(?:'|’)?re (?:very |so |most )?welcome|de nada|gern geschehen|bitte sch[oö]n|どういたしまして|천만에요)\W*$",
+     r"nada|welcome|bienven|bem.?vind|benvenut|willkomm|gern|bitte|prego|どういた|천만|不客气|不客氣|不用谢"),  # i18n: data
+    (r"^\W*(?:a+w+\W+)?(?:(?:thank you|thanks|muchas gracias|gracias|merci|danke|obrigad[oa])\b|ありがとう)",
+     r"grac|thank|thx|\bty\b|\btks\b|obrig|brigad|\bvlw|merci|\bmrc|dank|graz|ありがと|あざ|サンキュ|感謝|谢|謝|고마|감사|спасиб|"  # i18n: data
+     r"شكر|ขอบคุณ|c[aả]m [oơ]n|terima|makasih|te[sş]ekk|sa[gğ] ol|bless|bendi[cg]|agrade|appreciat|cheers"),
+    # 解释这条弹幕是什么意思
+    (r"\b(?:slang|abbreviation|acronym|abreviatura|acr[oó]nimo|jerga)\b|[\"“][^\"”]+[\"”] (?:significa|means|bedeutet)\b",
+     r"slang|abbrev|acronym|abrevi|jerga|signific|mean|bedeut|quiere decir|意思|意味|무슨 뜻"),  # i18n: data
+    # 劝人去问医生
+    (r"\b(?:doctor|physician|pediatrician|healthcare|m[eé]dico|pediatra)\b",
+     r"\bdoc|\bdra?\b|m[eé]dic|pediat|gine|derma|hosp|cl[ií]nic|salud|health|physic|arzt|[äa]rzt|dokter|b[aá]c s|"
+     r"医|醫|大夫|病院|先生|의사|병원|선생|врач|طبيب|دكتور|หมอ"),  # i18n: data
+    # 「你好吗」当成在问自己
+    (r"\b(?:i(?:'|’)?m|we(?:'|’)?re|i am|we are)(?: all)? (?:doing )?(?:great|well|fine|good)\b|\bestoy (?:muy )?bien\b",
+     r"\b(?:bien|bem|good|fine|great|well|bueno|buena)\b|元気です|잘 지내요|很好"),  # i18n: data
+))
+# 一看就是问句的弹幕（观众多半不打问号），译文既没有问号、也不是用疑问词开头：把问题答掉了
+_ASKS = re.compile(
+    r"^\W*(?:hola\W+)?(?:cu[aá]nto|cu[aá]nta)\s+(?:cuestan?|valen?|es|sale|est[aá])\b|"
+    r"^\W*(?:hola\W+)?c[oó]mo (?:lo|la|los|las) (?:pido|compro|ordeno|consigo|uso|pago)\b|"
+    r"^\W*(?:how (?:much|do i|can i)|does it|do you (?:have|ship)|is (?:it|this))\b|"
+    r"(?:です|ます|でしょう|ません)か\W*$|(?:나요|까요|가요|습니까|얼마\S*)\W*$|(?:吗|嗎|多少钱|多少錢)\W*$",  # i18n: data
+    re.IGNORECASE)
+_ASKS_BACK = re.compile(
+    r"[?？؟]|^\W*(?:(?:hi|hello|hey|girl|sis|please|and|so|but|ok|hola|oye|amiga|y)\W+)*(?:how|what|which|when|where|who|why|is|are|do|does|did|can|could|will|would|"  # i18n: data
+    r"has|have|should|may|price|c[oó]mo|cu[aá]nt\w*|qu[eé]|cu[aá]l\w*|d[oó]nde|cu[aá]ndo|qui[eé]n|es|son|est[aá]|"
+    r"tienen?|hay|puedo|se puede|hacen|precio)\b", re.IGNORECASE)
+
+
+def _answers_instead(text, out):
+    """目标不是中文时：译文是在回答这条弹幕，不是在翻译它。"""
+    if any(said.search(out) and not unless.search(text) for said, unless in _ANSWERS):
+        return True
+    return _ASKS.search(text) is not None and _ASKS_BACK.search(out) is None
 
 # 短弹幕的译文长度上限：looks_fabricated 的长度比只管 20 字以上的原文，「Sii todo」这种两个词的
 # 弹幕被当成对话、回一整句话（2026-10-13 实录，约 150 字符）它管不到
@@ -128,11 +196,20 @@ def implausible_reason(text, out, target):
         保留是正常译文。"""
     if not out:
         return "reply_empty"
-    if looks_fabricated(text, out):
+    if looks_fabricated(text, out, target):
         return "reply_fabricated"
-    if _META_REPLY_RE.search(out) and not _META_IN_SOURCE_RE.search(text):
+    english = str(target or "").lower().startswith("en")
+    if not is_chinese(target) and _answers_instead(text, out):
         return "reply_meta"
-    if len(out) > max(SHORT_REPLY_MAX, len(text) * 4):
+    if (_META_REPLY_EN_RE if english else _META_REPLY_RE).search(out) \
+            and not _META_IN_SOURCE_RE.search(text):
+        return "reply_meta"
+    # 日语、中文、韩语一个字译出来是好几个字母：按折算后的长度放宽，拉丁字母的弹幕还是 4 倍
+    if len(out) > max(SHORT_REPLY_MAX, len(text) * 4, text_weight(text) * 2):
+        return "reply_too_long"
+    # 几个字的弹幕不归 looks_fabricated 的长度比管：长出一截、又多出一整句的也是在回话
+    if not is_chinese(target) and adds_a_sentence(text, out) \
+            and len(out) > max(SHORT_REPLY_MAX // 3, text_weight(text) * MAX_LENGTH_RATIO):
         return "reply_too_long"
     if str(target or "").lower().startswith("zh") and not _CJK_RE.search(text) \
             and not _CJK_RE.search(out) and len(out.split()) >= len(text.split()) + 3:
@@ -309,7 +386,7 @@ class CommentTranslator:
     DEDUPE_CONTENT_SEC = 60.0
 
     def __init__(self, broadcast, translator, target, glossary=None, busy=None,
-                 session=None, claude_factory=None, claude_strong_factory=None):
+                 session=None, claude_factory=None, claude_strong_factory=None, room=None):
         """broadcast: async fn(msg)。translator/target/glossary：零参可调用
         （getter）——引擎能在界面里热切换、目标语言能改，弹幕翻译不能拿着
         构造时刻的快照用一整场。busy：零参可调用 -> bool，字幕翻译排队/在途
@@ -317,8 +394,10 @@ class CommentTranslator:
         标识（管线传审计对象），「弹幕只显示原文」的提示每场只发一次。
         claude_factory：零参可调用，造弹幕专用的 Claude 实例（默认 Haiku 5.5，见
         _engine_for）；测试用它换成不联网的替身。claude_strong_factory 同理，造弹幕重译专用的
-        实例（默认 Sonnet 5.5，见 _redo_engine_for）。
+        实例（默认 Sonnet 5.5，见 _redo_engine_for）。room：零参可调用，返回这一场的
+        room_language.RoomLanguage；墨西哥西语那一版弹幕提示词只在说西语的直播里用。
         """
+        self._room = room if room is not None else (lambda: None)
         self._session = session if session is not None else (lambda: None)
         self._hinted_session = _NOT_YET
         self._hinted_text = None
@@ -533,7 +612,10 @@ class CommentTranslator:
         picked = translator          # 中控选的引擎（弹幕用的是它派生的 engine）：重试前看它还在不在
         translator = engine
         target = self._target()
-        glossary = self._glossary()
+        glossary = for_target(self._glossary(), target)      # 译成中文时才用词表
+        inner = getattr(engine, "inner", engine)
+        if isinstance(inner, ClaudeTranslator):
+            inner.room = self._room()
         texts = [item["text"] for item in batch]
         if len(texts) == 1:
             outs = [await self._translate_one_why(translator, texts[0], target, glossary)]
@@ -698,7 +780,7 @@ class CommentTranslator:
         try:
             self._claude_engine = CachedTranslator(self._claude_factory())
         except Exception as exc:
-            print("[警告] 弹幕翻译没能建起 Claude 实例: {}".format(exc))
+            print("[警告] 弹幕翻译没能建起 Claude 实例: {}".format(getattr(exc, "log", None) or exc))
             return None
         self._claude_for = inner
         return self._claude_engine
@@ -741,7 +823,7 @@ class CommentTranslator:
         try:
             self._redo_engine = self._claude_strong_factory()
         except Exception as exc:
-            print("[警告] 弹幕重译没能建起 Claude 实例: {}".format(exc))
+            print("[警告] 弹幕重译没能建起 Claude 实例: {}".format(getattr(exc, "log", None) or exc))
             return None
         self._redo_for = inner
         return self._redo_engine
@@ -750,7 +832,7 @@ class CommentTranslator:
         """中控在某条弹幕上点了「重译」（web/app.js 发 retranslate_comment）。永不抛异常。
 
         每一条出路都用 comment_redo 消息回话，页面把话显示在那条弹幕下面（文字见 comment_redo.py）：
-        没重译的说为什么没有；译出来了说「已重译」或「重译结果和原来一样」（带 same），同时用
+        没重译的说为什么没有；译出来了说「已重译」或「已重译，结果相同」（带 same），同时用
         comment_update 换掉那条弹幕的译文——服务端的留存和手机页都跟着换。每条出路也都往本场审计
         写一条 comment_redo（见 _redo_audit）。手机发不出这个动作（app/viewer.py 的入站只认 retranslate）。"""
         try:
@@ -771,33 +853,33 @@ class CommentTranslator:
         if cid.startswith(redo.DEMO_ID_PREFIX):
             # --demo 的虚构弹幕：从来没进过账本，不能当成「挤出了最近 200 条」来答
             self._redo_audit(audit, "demo")
-            await self._redo_refused(cid, redo.note_demo())
+            await self._redo_refused(cid, redo.note_demo(), "")
             return
         text = self._ledger.original(cid)
         if text is None:
             self._redo_audit(audit, "gone")
-            await self._redo_refused(cid, redo.note_gone())
+            await self._redo_refused(cid, redo.note_gone(), "warn")
             return
         had = self._ledger.has_translation(cid)
         translator = self._translator()
         # 铁律：只有 Claude 能翻弹幕重译。别的引擎（尤其是本地 7B）到这里就停，不去叫强模型
         if not engine_is_claude(translator):
             self._redo_audit(audit, "needs_claude", had)
-            await self._redo_refused(cid, redo.note_needs_claude(translator))
+            await self._redo_refused(cid, redo.note_needs_claude(translator), "warn")
             return
         engine = self._redo_engine_for(translator)
         if engine is None:
             self._redo_audit(audit, "no_key", had)
-            await self._redo_refused(cid, redo.note_no_key())
+            await self._redo_refused(cid, redo.note_no_key(), "warn")
             return
         refused = self._ledger.begin(cid)
         if refused is not None:
             kind, wait = refused
             self._redo_audit(audit, kind, had)                       # busy / full
             if kind == "busy":
-                await self._redo_say(cid, redo.note_busy())          # 按钮已经是「重译中…」
+                await self._redo_say(cid, redo.note_busy())          # 按钮已经是「重译中」
             else:
-                await self._redo_refused(cid, redo.note_full(wait))
+                await self._redo_refused(cid, redo.note_full(wait), "warn")
             return
         model = getattr(engine, "model", None)
         t0 = time.monotonic()
@@ -810,7 +892,7 @@ class CommentTranslator:
             raise
         except Exception as exc:
             print("[警告] 弹幕重译出错: {}".format(exc))
-            out, why, code = None, redo.note_unknown(had), "exception"
+            out, why, code = None, redo.note_unknown(), "exception"
         finally:
             self._ledger.finish(cid)
         ms = (time.monotonic() - t0) * 1000.0
@@ -829,7 +911,7 @@ class CommentTranslator:
                                         "same": same, "text": redo.note_done(same)})
         else:
             self._redo_audit(audit, code, had, ms, model)
-            await self._redo_refused(cid, why)
+            await self._redo_refused(cid, why, "fail")
 
     def _redo_audit(self, audit, why, had=None, ms=None, model=None, same=None):
         """一次弹幕重译的结局写进本场审计（AuditLog.comment_redo）：只有代码、数字和布尔。先记再回话：
@@ -854,7 +936,8 @@ class CommentTranslator:
         target = self._target()
         begin_translate_call()
         error_before = getattr(engine, "last_error", None)
-        out, code = await self._translate_one_why(engine, text, target, self._glossary())
+        out, code = await self._translate_one_why(engine, text, target,
+                                                  for_target(self._glossary(), target))
         discarded = False
         if out:
             code = implausible_reason(text, out, target)
@@ -864,17 +947,18 @@ class CommentTranslator:
                 out, discarded = None, True
         if out:
             return out, None, None
-        return (None, redo.failure_text(engine, error_before, translate_call_outcome(), discarded, had),
+        return (None, redo.failure_text(engine, error_before, translate_call_outcome(), discarded),
                 code or "no_output")
 
     async def _redo_say(self, cid, text):
         """只说一句话，不动按钮的状态。"""
         await self._safe_broadcast({"type": "comment_redo", "id": cid, "text": text})
 
-    async def _redo_refused(self, cid, text):
-        """这次点击没有换出新译文：按钮标成失败，再在那条弹幕下面说明。"""
+    async def _redo_refused(self, cid, text, tone):
+        """这次点击没有换出新译文：按钮标成失败，再在那条弹幕下面说明。tone 是那行说明前面的圆点："warn" 黄
+        （现在不能重译）、"fail" 红（译了没成）、"" 灰（演示弹幕）。只管颜色。"""
         await self._safe_broadcast({"type": "comment_redo", "id": cid, "redo_state": "failed",
-                                    "text": text})
+                                    "text": text, "tone": tone})
 
     async def _translate_many(self, translator, texts, target, glossary):
         """一批几条：返回 [(译文或 None, 没译出来的原因代码或 None), ...]，顺序同 texts。"""

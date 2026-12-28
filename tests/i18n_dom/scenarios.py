@@ -23,6 +23,7 @@ _Relay 记下，再由本文件调真的 CaptionServer.broadcast 进缓存。这
 G9 运行时网按夹具跳过，场景不会被算进「漏写 L()」的清单。
 """
 import asyncio
+import atexit
 import copy
 import json
 import time
@@ -32,17 +33,19 @@ from types import SimpleNamespace
 from unittest import mock
 
 from app import browser_login, diskspace, flash_sale, i18n, qr, selfcheck, viewer
-from app.pipeline import LIVE_ENDED_NOTE, Pipeline, browser_only_message
+from app.pipeline import Pipeline, browser_only_message
 from app.server import CaptionServer, replay_payloads
 from app.telemetry import Telemetry
 from app.translator import engine_label, mask_key, restore_engine
 from app.updater import RELEASES_URL, update_check_note
 
 FAKE_TOKEN = "fake-token-not-a-real-secret-0000000000"   # viewer.js 只认片段里的 #k=
-# 主播名是虚构的。docs/i18n-style.md §4、web/style.css 量版面写的也是这个名字：它和当初量版面用的那个
-# 15 个字母的名字同宽，SF 字体 11–20px、400–700 字重、中英两种页面下逐 1/64 像素量过，顶栏的余量数字不变
-STREAMER = "beltranlulaalal"
-RECENT = (STREAMER, "lamejorcrema", "tiendadeana", "glowbymaria")
+# 主播名是虚构的。web/style.css 量版面写的也是这个名字。字符数相同不等于同宽：
+# 它是按「画出来的宽度」挑的，用系统字体估算（没起浏览器），12px 常规字重下 "Live · @名字" 和当初量版面用的
+# 那个名字相差不到 1px（约 123px），11–20px、常规到粗体各档也在 1px 内。余量数字照这个估算沿用，没有逐像素重量过；
+# 页面扫描（--steps dom）跑过才算坐实，扫描红了先看这两处名字的宽度
+STREAMER = "demo_lilatrelli"
+RECENT = (STREAMER, "demo_cosas01", "demo_ropa01", "demo_moda01")
 BRAND_ID = "acme"
 BRAND_ZH = "艾可美天然护肤旗舰店"              # 中文品牌名（数据，虚构）
 CAPTION_ZH = "这款面霜一周就能淡化色斑"        # target_lang=zh-CN 的一条译文（数据）
@@ -56,85 +59,81 @@ FUTURE = NOW + 10 * 365 * 86400
 DESKTOP = (1280, 860)
 PHONE = (390, 844)
 FLOAT = (460, 330)                             # 浮窗的默认大小（app/float_window.py DEFAULT_SIZE）
-LIVE_WIDTHS = (1000, 1100, 1101, 1199, 1200)   # 版面断言的五档（spec §12.3 第 7 条）
-NARROW_WIDTHS = (860, 720)                     # 这两档只断言 .topbar 不溢出
+# 窗口大小：每个断点（600、860、960、1200）两侧各一档，加默认的 1200×800、原来的默认 1000×760 和最小的 420×480（宽、高）。
+# 版面场景（tests/i18n_dom/layout_scenarios.py）都按这几档量，中英文各一份；名字加「@宽x高」
+SIZES = ((420, 480), (599, 760), (600, 760), (859, 760), (860, 760), (959, 760), (960, 760), (1000, 760), (1199, 760), (1200, 800))
 # 「字幕译成」下拉最宽的样子：当前目标是四种以外、名字最长的 Bahasa Indonesia，下拉补了一项并选中它（约 144px；
-# 只有四种时约 116px）。2026-10-20 以前 13 种一直都在下拉里，直播中的 G10 量的都是 144px，
-# docs/i18n-style.md §4.1/§4.2 的余量也按 144 算；只列四种以后 live-* 场景的目标是 en，量到的只有 116px。
-# settings.json 里存着 id / vi / pt、或者 --target id 启动的中控，直播中看到的是 144px 的那个顶栏：
-# 直播中量顶栏的场景都另有一份名字带 EXTRA 后缀的（with_extra_target），把这 28px 量回来
+# 只有四种时约 116px）。最坏数据的场景用它（字幕区标题行最宽的样子，layout_scenarios.py）；
+# 首页的 home-zh 也用它
 EXTRA_TARGET = "id"
-EXTRA = "-extra"
-# 首页顶栏的「字幕译成」标签（web/style.css body.home .ctl-text）：直播中 ≤1080px 省掉，首页一直露出来。
-# 量英文首页（home-idle）和中文首页（home-zh，当前目标是 EXTRA_TARGET，下拉补了一项、是它最宽的样子）。
-# 1000 是默认窗口，720 是直播中量过的最窄一档
-HOME_WIDTHS = (1000, 860, 720)
+# 首页的标签「字幕译成」在字幕区标题行里（新界面）；首页的四个基础场景按 SIZES 各量一遍
 HOME_ZH_TARGET = EXTRA_TARGET
 # 下拉里补出来的那一项（web/app.js showTargetLang 标 data-extra）而且是选中的：量得到（不是 null）就说明
 # 浏览器里真的补了这一项、显示的就是它，而不是静默落到第一项「中文（简体）」
 TARGET_EXTRA_SELECTED = "#target-lang option[data-extra]:checked"
-# 中文页「浮窗」两个字（web/style.css 的 html[lang^="zh"] 那一段，docs/i18n-style.md §4.2）的六档：
-# 1000 / 1100 是露字范围的两头，1101 是「手机同看」露出文字之后仍是只有图标的第一档，1140 是第二段露字的起点，
-# 1399 是它的另一头，1400 起图标加文字。1101–1139 这一段样式不变（同一组媒体查询），窗口越宽余量越多，
-# 最紧的是 1101，所以 1117、1139 不另量。英文页「手机同看」到 1200 才露字，1101–1199 宽松（§4.4：品牌标签约 148–160px）
-ZH_FLOAT_WIDTHS = (1000, 1100, 1101, 1140, 1399, 1400)
-# 直播中量顶栏的基础场景（各自再按宽度出「名字@宽度」）：目标在四种之内的，和同一个场景目标换成 EXTRA_TARGET 的
-LIVE_BASES = ("live-full", "live-float", "live-flash",
-              "live-full" + EXTRA, "live-float" + EXTRA, "live-flash" + EXTRA)          # LIVE_WIDTHS + NARROW_WIDTHS
-ZH_FULL_BASES = ("live-float-zh", "live-flash-zh", "live-float-zh" + EXTRA, "live-flash-zh" + EXTRA)   # 只量 1000
-ZH_QUIET_BASES = ("live-float-zh-quiet", "live-flash-zh-quiet",
-                  "live-float-zh-quiet" + EXTRA, "live-flash-zh-quiet" + EXTRA)           # ZH_FLOAT_WIDTHS
-# 顶栏「闪购」按钮（装了闪购助手才有，首页和直播中都在；docs/i18n-style.md §4.2）：live-flash 是 live-float 再加上
-# config.flash_sale，是窗口模式里最满的顶栏；1400px 起「Aa」不出现、字号控件回到顶栏，再量两档 FLASH_WIDE_WIDTHS
-# （英文页 1400px 仍只有图标，1600px 起露出 Flash Sale）。首页的 home-flash（英文）/ home-flash-zh（中文）按 HOME_WIDTHS 量
-FLASH_BASES = ("live-flash", "live-flash" + EXTRA)
-FLASH_WIDE = 1400
-FLASH_WIDE_WIDTHS = (FLASH_WIDE, 1600)
 HOME_BASES = ("home-idle", "home-zh", "home-flash", "home-flash-zh")
-# §4.1 中文列的基线品牌（标签约 143px）；BRAND_ZH 的标签顶到 160px 上限。名字是虚构的，文档里的基线品牌也写它，
-# 和当初量 §4.1 用的那个品牌名同宽（同 STREAMER，逐 1/64 像素量过）
-ZH_QUIET_BRAND = "Allura Belt Nalla"
 # 首页标题区右上角的「中文 / English」两段切换（用户 2026-10-29）和它旁边的图标、标题，以及界面语言那一行的名字和摘要
 HOME_LANG_MEASURE = ("#lang-quick", "#lang-quick-zh", "#lang-quick-en", ".sp-glyph", ".sp-title",
                      "#lang-head .set-name", "#lang-summary")
 # 「字幕译成」下面的就地提示和里面的切换按钮（用户 2026-10-29：直播中也给按钮）
 HINT_MEASURE = ("#target-hint", "#target-hint-switch")
-DESKTOP_MEASURE = (".topbar", "#active-brand-tag", ".status-text", "#switch-confirm",
-                   "#float-btn", "#float-btn .btn-label", "#float-btn .i", ".ctl-text", "#target-lang",
-                   TARGET_EXTRA_SELECTED, "#flash-btn", "#flash-btn .btn-label", "#flash-btn .i", "#font-btn",
-                   "#font-ctl") + HOME_LANG_MEASURE + HINT_MEASURE
+# 新界面（状态条 + 状态行 + 字幕区 + 停靠栏）要量的元素。小格四颗：每颗量自己、简称、灯、状态字、数字、图标
+CHIPS = ("alert", "flash", "share", "float")
+CHIP_STATE = {"alert": "#alert-mode-tag", "flash": "#flash-chip-state", "share": "#share-chip-state", "float": "#float-chip-state"}
+CHIP_N = {"alert": "#alert-chip-n", "flash": "#flash-chip-n", "share": "#share-btn-count", "float": None}
+CHIP_MEASURE = tuple(sel for c in CHIPS for sel in (
+    "#{}-btn".format(c), "#{}-btn .chip-name".format(c), "#{}-btn .lamp".format(c), "#{}-btn .i".format(c),
+    CHIP_STATE[c]) + ((CHIP_N[c],) if CHIP_N[c] else ()))
+STRIP_MEASURE = ("#strip", ".strip-status", ".status-pill", "#status-text", "#status-text [translate=no]", "#active-brand-tag",
+                 "#strip-mark", ".chips", "#switch-btn", "#switch-btn .lbl", "#switch-btn .i", "#stop-btn", "#stop-btn .lbl",
+                 ".strip-actions", "#status-text .elapsed", ".brand-slot") + CHIP_MEASURE
+LAYOUT_MEASURE = ("#conditions", "#cond-list", "#cond-toggle", "#app-body", "#stage", ".stage-head", "#stage-brand", "#stage-handle",
+                  ".history-wrap", "#history", "#live-frame", "#live-bar", "#live-translated", "#live-original", "#live-meta",
+                  "#live-frame-tag", "#live-frame-corner", "#dock", ".dock-share", "#alert-panel", "#alert-body", "#flash-cell",
+                  "#flash-panel", "#comment-panel", "#comment-body", "#comment-list", "#share-panel", "#switch-panel")
+DESKTOP_MEASURE = (STRIP_MEASURE + LAYOUT_MEASURE + (".ctl-text", "#target-lang", TARGET_EXTRA_SELECTED, "#font-btn", "#font-ctl",
+                   "#switch-confirm") + HOME_LANG_MEASURE + HINT_MEASURE)
 GUARD_MEASURE = (".guard-bar", ".guard-bar-text", ".guard-drawer", ".guard-panes", ".guard-pane:not(.hidden)", ".comment-list",
-                 ".guard-state")
+                 ".cmt-list-wrap", "#comment-head-state", "#comment-switch")
 PHONE_MEASURE = (".status-pill", "#conn-text")
 FLOAT_MEASURE = (".f-root", "#f-caption", "#f-comments")
 
 # 弹幕留意（Comment Review）的四个场景，英文页进 G10 的扫描，中文页（-zh）只为核对中文界面和出截图。
-# 设置行展开、直播中抽屉的「最近需要留意」页签、抽屉的「关注名单」页签、熔断后的胶囊与「本场重新启用」
+# 弹幕留意卡片展开、直播中抽屉的「最近」页签、抽屉的「关注名单」页签、熔断后的胶囊与「本场重新启用」
 GUARD_NAMES = ("home-guard", "live-guard", "live-guard-marked", "live-guard-tripped")
 GUARD_ZH = tuple(n + "-zh" for n in GUARD_NAMES)
-# 闪购浮层顶部那一排（开始、停止、继续、打开闪购助手；闪购助手 0.8.0 起，docs/flash-sale.md §9）的几种样子，
+# 闪购浮层顶部那一排（开始、停止、继续、打开闪购助手；闪购助手 0.8.0 起，接口见 docs/flash-status-contract.md「控制」）的几种样子，
 # 英文页进 G10 的扫描，中文页（-zh）核对中文、出截图；两种都在默认窗口 1000px 量浮层和这一排（flash_ctl_state、
-# flash_ctl_scenario）。idle 没在运行（出开始）、armed 点了一下开始（「再点一次开始」）、running 在运行（出停止）、
+# flash_ctl_scenario）。idle 没在运行（出开始）、armed 点了一下开始（「确认开始」）、running 在运行（出停止）、
 # paused 确认框里点了取消的暂停（停止加继续）、awaiting 弹着确认框（停止不能点）、old 闪购助手 0.7.3（只剩打开）、
 # starting 开始被接受、页面刷新中（不变色、「正在开始…」）、skip 带 0.8.2 的不续开原因和卡片序号、rejected 闪购助手
-# 回了 409 busy（浮层里那一句）、gated 在运行但发布闸关着（只有停止，最底下那句只说停止；出厂就是这样）。
+# 回了 409 busy（浮层里那一句）、gated 在运行但发布闸关着（只有停止，最底下那句只说停止；把闸改回 False 时的样子）、
+# queued 停止收下了还在排队（照 idle 只改一个键 stop_pending: true，闪购助手 0.10 起的 /status 才有它：开始不能点、
+# 胶囊「正在停止…」、按钮旁写排队那句、「闪购助手」那一行不写「未开始」）、approve 在运行、有 2 件批准在等、设了两小时后的截止时间
+# （最上面一行是待批准，停止上面一行是截止时间；只显示，没有批准按钮）、unreachable 闪购助手没在运行（连不上，conn 不是 ok：状态清空，
+# 只有文字按钮「打开」露着；找得到闪购助手装在哪，app_found 不是 false）。另有 420×480 的一份（FLASH_CTL_SMALL，只量这颗按钮）。
 # 除了 gated，hello 里都带 flash_start_enabled: true（开闸以后的样子，FLASH_CTL_OPEN）
-FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated")
+FLASH_CTL_KINDS = ("idle", "armed", "running", "paused", "awaiting", "old", "starting", "skip", "rejected", "gated", "queued", "approve", "unreachable")
 FLASH_CTL_OPEN = {"flash_start_enabled": True}
 FLASH_CTL_NAMES = tuple("flash-ctl-" + k for k in FLASH_CTL_KINDS)
 FLASH_CTL_ZH = tuple(n + "-zh" for n in FLASH_CTL_NAMES)
-FLASH_CTL_SIZE = (1000, 760)              # 默认窗口（docs/i18n-style.md §4.1）
-FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-start", "#flash-stop", "#flash-resume", "#flash-open",
-                     "#flash-ctl-note", "#flash-note", "#flash-headline", "#flash-products")
+FLASH_CTL_SMALL = tuple("flash-ctl-unreachable@420x480" + suffix for suffix in ("", "-zh"))   # 最小窗口里的「打开」
+FLASH_CTL_SIZE = (1000, 760)              # 默认窗口 1000×760
+FLASH_CTL_MEASURE = ("#flash-panel", "#flash-ctl", "#flash-helper-head > .ln-name", "#flash-start", "#flash-stop", "#flash-resume", "#flash-open", "#flash-open-icon",
+                     "#flash-ctl-note", "#flash-note", "#flash-helper-row", "#flash-products")
 # 直播中在「字幕译成」里选了另一种界面语言（英文页选简体中文、中文页选 English）：下拉下面弹出就地提示，
 # 带切换界面的按钮。窗口模式（带浮窗按钮）默认的 1000px 宽；英文页进扫描，中文页只量。键是场景名，值是
 # (基础场景, 页面上当前的目标, 选哪一项)
 HINT_WIDTH = 1000
 HINTS = {"live-hint": ("live-float", "en", "zh-CN"), "live-hint-zh": ("live-float-zh", "zh-CN", "en")}
+# 首页点开「每场回顾」以后，下面「商品清单」（web/goods.js）的几种样子：idle 已经有整理好的清单（各句都画出来）、no_key 没填密钥、
+# failed 没成功但有以前的清单、working 正在整理。英文页进 G10 的扫描；清单里的中文译文是数据，要落在数据区里
+GOODS_KINDS = ("idle", "no_key", "failed", "working")
+GOODS_NAMES = tuple("home-goods-" + k for k in GOODS_KINDS)
 DESKTOP_EN = ("home-idle", "home-selfcheck-fail", "live-full", "live-float", "connecting", "offline",
               "error-4003110", "live-bad", "reconnect-no-audio", "live-flash", "home-flash",
-              "home-asr-fetch", "live-hint") + GUARD_NAMES + FLASH_CTL_NAMES
-# 新装机、语音模型还没下载的首页（输入框下面那一行 #asr-model-hint 和自检里的「现在下载」）：英文那份进上面的扫描，
+              "home-asr-fetch", "live-hint") + GUARD_NAMES + FLASH_CTL_NAMES + GOODS_NAMES
+# 新装机、语音模型还没下载的首页（输入框下面那一行 #asr-model-hint 和自检里的「下载」）：英文那份进上面的扫描，
 # 两份都量这一行放不放得下（tests/test_i18n_dom.py）
 ASR_FETCH_HOMES = ("home-asr-fetch", "home-asr-fetch-zh")
 ASR_HINT_MEASURE = ("#asr-model-hint", "#asr-model-hint-text", "#asr-model-hint-btn")
@@ -148,6 +147,27 @@ def room_url(streamer):
 
 
 # ---- 让生产方法跑起来 --------------------------------------------------------------------
+
+_LOOPS = []
+
+
+def _run(coro):
+    """跑完一个协程，交回结果。和 asyncio.run 一样收掉它留下的任务，只是事件循环大家共用一个：build() 一次要跑一千多个
+    协程，整套测试 build() 十几次。Windows 上每建一个事件循环都要拿本机回环连接拼一对 socket；一个测试文件里建到
+    一万五千个上下，新建的就卡在 accept 上不回来（多半是本机临时端口周转不过来，没在 Windows 上直接看到）。"""
+    if not _LOOPS:
+        _LOOPS.append(asyncio.new_event_loop())
+        atexit.register(_LOOPS[0].close)
+    loop = _LOOPS[0]
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        left = asyncio.all_tasks(loop)
+        for task in left:
+            task.cancel()
+        if left:
+            loop.run_until_complete(asyncio.gather(*left, return_exceptions=True))
+
 
 class _Relay:
     """生产方法眼里的 server：config 就是真 CaptionServer 的那一份，broadcast 只记下来。"""
@@ -165,7 +185,7 @@ def _feed(server, msgs):
     async def go():
         for msg in msgs:
             await server.broadcast(msg)
-    asyncio.run(go())
+    _run(go())
 
 
 def _produce(server, steps, **attrs):
@@ -176,7 +196,7 @@ def _produce(server, steps, **attrs):
     p.server, p.audit, p.telemetry, p.translator = relay, None, Telemetry(), None
     for key, value in attrs.items():
         setattr(p, key, value)
-    asyncio.run(steps(p))
+    _run(steps(p))
     _feed(server, relay.sent)
     return relay.sent
 
@@ -184,27 +204,27 @@ def _produce(server, steps, **attrs):
 # ---- 后端文字（全部来自生产代码） ---------------------------------------------------------
 
 def _checks(fail, free_gb, asr=None):
-    """自检各行。名字查 NAMES；词表、领域词表、浏览器登录态、磁盘四行直接调真实的检查函数，
+    """自检各行。名字查 NAMES；词表、商品词表、浏览器登录、磁盘四行直接调真实的检查函数，
     其余几行的 detail 是版本号、模型名这类 ASCII 数据。asr 给了就用它当「语音识别」那一行（_asr_missing_row）。"""
     names, ok = selfcheck.NAMES, selfcheck.OK
     detector = None if fail else SimpleNamespace(
         enabled=True, count=53, effective_count=53, load_warnings=[], source_path="banned_terms.txt")
     with mock.patch.object(selfcheck.shutil, "disk_usage",
                            return_value=SimpleNamespace(free=free_gb * 1024 ** 3)):
-        disk = asyncio.run(selfcheck.check_disk())
+        disk = _run(selfcheck.check_disk())
     return [selfcheck._check(names["ffmpeg"], ok, "ffmpeg 7.1"),
             selfcheck._check(names["denoise"], ok, "rnnoise"),
             asr or selfcheck._check(names["asr"], ok, "mlx-whisper large-v3-turbo"),
             selfcheck._check(names["translator"], ok, engine_label("hymt2")),
-            asyncio.run(selfcheck.check_watchlist(detector)),
-            asyncio.run(selfcheck.check_glossary(None)),
+            _run(selfcheck.check_watchlist(detector)),
+            _run(selfcheck.check_glossary(None)),
             selfcheck._browser_login_row({}),
             selfcheck._check(names["comments"], ok, "TikTokLive 7.0.2"),
             disk]
 
 
 def _asr_missing_row():
-    """「语音识别」一行，模型还没下载（带「现在下载」：action / size_mb / busy）。真的跑 selfcheck.check_asr，
+    """「语音识别」一行，模型还没下载（带「下载」：action / size_mb / busy）。真的跑 selfcheck.check_asr，
     只替掉硬件推导和缓存查询（同 tests/test_i18n_selfcheck_en.py 的 _asr），文字全部来自生产代码。"""
     from app import hwdetect
     args = SimpleNamespace(backend="auto", model=None, device="auto", compute_type="auto")
@@ -212,7 +232,7 @@ def _asr_missing_row():
             mock.patch.object(hwdetect, "detect", return_value={"apple_silicon": True}), \
             mock.patch.object(selfcheck, "_importable", return_value=True), \
             mock.patch.object(selfcheck, "_model_cached", return_value=False):
-        row = asyncio.run(selfcheck.check_asr(args))
+        row = _run(selfcheck.check_asr(args))
     assert row.get("action") == selfcheck.ACTION_DOWNLOAD_ASR, row
     return row
 
@@ -255,6 +275,18 @@ def _share_on(viewers):
     return hub.state(ip_info={"ip": ip, "all": [ip, "10.0.0.8"], "ambiguous": True},
                      qr_rows=qr.rows(qr.encode(url.encode("utf-8"))),
                      ip_changed=("192.168.1.20", ip))
+
+
+def share_failed():
+    """点了「开始同看」没开成（端口都被占着）时的载荷：真的 off_state，系统原话照旧是英文。"""
+    return viewer.off_state(port=8766, error="[Errno 48] Address already in use", ports=[8766, 8767])
+
+
+def share_no_ip():
+    """同看开着、没读到局域网地址时的载荷：真的 ViewerHub.state()，没有链接也没有二维码。"""
+    hub = viewer.ViewerHub(None, ports=[8766, 8767], token=FAKE_TOKEN)
+    hub._running = True
+    return hub.state()
 
 
 def _health(server, dropped):
@@ -343,6 +375,9 @@ def _captions():
         # 「语音识别不确定」角标（默认关；开着时服务端才带 asr_flag）：英文页上卡片里的那句也要扫到
         dict(_caption(10, "Y ya"), asr_flag=["few_words"]),
         _caption_update(10, "And that's it"),
+        # 「数字可能不对」角标：原文和译文里的数字对不上时服务端带 numbers_off
+        _caption(11, "Quedan 2 cajas"),
+        _caption_update(11, "3 boxes left", numbers_off=True),
         _caption(9, "Ahorita les enseño el precio"),   # 停在「翻译中」
     ]
 
@@ -361,18 +396,23 @@ def _comments():
     ]
 
 
-def _alerts():
-    """三档报警。形状同 Pipeline：detector 的命中 + _alert_stamp + _count_alert。"""
+def _alerts(n=3):
+    """三档报警（n 大于 3 时按精确、变体、疑似的次序往后补，最坏数据用）。形状同 Pipeline：detector 的命中 + _alert_stamp + _count_alert。"""
     def alert(aid, tier, term, context):
         return {"type": "alert", "alert_id": aid, "term": term, "tier": tier, "matched": term,
                 "ts": NOW - 90 + aid * 10, "context": context, "streamer": STREAMER,
                 "session": "s1", "ui_clients": 1, "session_total": aid}
-    return [
+    out = [
         alert(1, "exact", "cura", "esta crema cura las manchas en una semana"),
         {"type": "alert_update", "alert_id": 1, "context_zh": CONTEXT_ZH, "failed": False, "why": ""},
         alert(2, "variant", "curan", "estas vitaminas curan todo"),
         alert(3, "fuzzy", "kura", "la crema kura rápido"),
     ]
+    tiers = ("exact", "variant", "fuzzy")
+    for aid in range(4, n + 1):
+        tier = tiers[aid % 3]
+        out.append(alert(aid, tier, "cura" + "n" * (aid % 4), "frase de ejemplo número {} que menciona la cura".format(aid)))
+    return out
 
 
 # ---- 组装 --------------------------------------------------------------------------------
@@ -438,13 +478,67 @@ def _disk_reply(server, lang):
     return {"disk_inventory": i18n.render(dict(server.config["disk"], type="disk"), lang)}
 
 
+def _recap_reply():
+    """点开「每场回顾」（#recap-head）时后端回的 recap（web/recap.js 按它画整页）：一场收尾了的、带闪购的概况（虚构的商品名）。
+    形状同 app/session_recap.py recap_of；数字是手写的样例，只为让页面把各行和它们的详情都画出来给扫描看。"""
+    rounds = [{"round": 1, "sold": 4, "renewals": 1, "restocked": 0, "mid": True, "observed_sec": 240.0,
+               "end": "round_changed", "stock_total": 20, "opened_at": "2026-09-28T19:10:00"},
+              {"round": 2, "sold": 7, "renewals": 0, "restocked": 2, "mid": False, "observed_sec": 600.0,
+               "end": "left_live", "stock_total": 20, "opened_at": "2026-09-28T19:20:00"}]
+    recap = {"v": 1, "id": "session-20260928-190000", "started_at": "2026-09-28T19:00:00",
+             "ended_at": "2026-09-28T20:00:00", "duration_sec": 3600, "complete": True, "end_reason": "user_stop",
+             "heard": {"audio_sec": 3400.0, "span_sec": 3540.0, "pct": 96, "basis": "heard"}, "breaks": 2,
+             "captions": 410, "alerts": 0, "comments": 1200,
+             "api_usage": {"claude_haiku": {"calls": 412, "in": 52345, "out": 9999},
+                           "claude_review": {"calls": 25, "in": 37500, "out": 3000}},
+             "flash": {"has_rounds": True, "rounds": 2, "sold": 11, "renewals": 1, "link_changes": 1, "dropped": 0,
+                       "products": [{"title": "Calm Gel Mask (Fictional)", "sold": 11, "renewals": 1, "rounds": rounds}]}}
+    return {"type": "recap", "asked": "latest", "recap": recap,
+            "list": [{"id": recap["id"], "started_at": recap["started_at"], "duration_sec": 3600, "complete": True,
+                      "heard_pct": 96, "breaks": 2},
+                     {"id": "session-20260927-190000", "started_at": "2026-09-27T19:00:00", "duration_sec": 5400,
+                      "complete": False, "heard_pct": None, "breaks": None}]}
+
+
+def _goods_reply(kind):
+    """「商品清单」的回包（app/pipeline_goods.py 发的形状），跟着 _recap_reply 那一场。后端只发代码、数字和从记录里抄的话，
+    句子由 web/goods.js 写。商品和原话是虚构的；zh 是当时的译文（数据）。idle 那一份把清单上下的每一句都带出来。"""
+    def said(at, quote, **extra):
+        return dict({"at": "2026-09-28T" + at, "quote": quote, "line": quote + " mis amores", "zh": CAPTION_ZH}, **extra)
+    made = {"made_at": "2026-09-28T20:30:05", "parts": {"done": 3, "total": 4}, "until": "2026-09-28T19:58:41",
+            "dropped": 3, "more": 2, "items": [
+                said("19:10:07", "miren la crema de luna", name="la crema de luna", more=4,
+                     prices=[said("19:10:31", "se las dejo en 35 pesos", price="35 pesos")],
+                     offers=[said("19:11:02", "si llevan dos el envío va gratis")],
+                     claims=[said("19:12:44", "con pepino y sábila, " + "muy muy suavecita " * 12)]),
+                {"name": "el jabón de avena", "at": "2026-09-28T19:20:00", "quote": "el jabón de avena", "line": "el jabón de avena",
+                 "zh": None, "more": 0, "prices": [], "offers": [], "claims": []}]}
+    reply = {"type": "goods", "asked": "session-20260928-190000", "state": kind, "lines": 1843, "error": None, "progress": None,
+             "list": None if kind == "no_key" else made}
+    if kind == "failed":
+        reply["error"] = {"code": "rate_limited", "http": 429}
+    if kind == "working":
+        reply["progress"] = {"done": 1, "total": 4}
+    return reply
+
+
+def _home_goods(tmp, kind):
+    with i18n.use("en"):
+        server = _server("en", tmp)
+        sc = _scenario("home-goods-" + kind, "desktop", "en", _desktop_messages(server, "en"),
+                       replies=dict(_disk_reply(server, "en"), recap_get=_recap_reply(), goods_get=_goods_reply(kind)),
+                       clicks=["#recap-head"])
+        sc["measure"] += ["#goods-make", "#goods-status"]
+        return sc
+
+
 def _home_idle(tmp):
     with i18n.use("en"):
         server = _server("en", tmp)
         return _scenario("home-idle", "desktop", "en", _desktop_messages(server, "en"),
-                         replies=_disk_reply(server, "en"),
+                         replies=dict(_disk_reply(server, "en"), recap_get=_recap_reply()),
                          clicks=["#sc-head", "#engine-head", "#watch-head", "#disk-head",
-                                 "#lang-head", "#input-help-btn"])
+                                 "#lang-head", "#input-help-btn", "#recap-head"])
 
 
 def _home_zh(tmp):
@@ -456,7 +550,7 @@ def _home_zh(tmp):
 
 
 def _home_asr_fetch(tmp, lang):
-    """新装机：语音模型还没下载。首页输入框下面那一行（#asr-model-hint）出现，自检「语音识别」一行带着「现在下载」
+    """新装机：语音模型还没下载。首页输入框下面那一行（#asr-model-hint）出现，自检「语音识别」一行带着「下载」
     （自检这一行不点开：扫描连藏着的元素也扫）。中文那份只量版面、出截图，不扫漏翻。"""
     with i18n.use(lang):
         server = _server(lang, tmp, asr=_asr_missing_row())
@@ -472,9 +566,9 @@ def _home_selfcheck_fail(tmp):
     with i18n.use("en"):
         server = _server("en", tmp, selfcheck_fail=True, free_gb=4)
         _, note = restore_engine(None, "deepl", key_lookup=lambda env: "")
-        stale = update_check_note({"update_check_error": {
+        stale, reason = update_check_note({"update_check_error": {
             "since": NOW - 20 * 86400, "at": NOW, "status_or_exc": "HTTP 503"}})
-        server.config.update(engine=_engine(note), update_check={"note": stale},
+        server.config.update(engine=_engine(note), update_check={"note": stale, "detail": reason},
                              update={"version": "v9.9.10", "notes": "", "url": RELEASES_URL,
                                      "can_auto": True})
         return _scenario("home-selfcheck-fail", "desktop", "en", _desktop_messages(server, "en"),
@@ -483,15 +577,53 @@ def _home_selfcheck_fail(tmp):
                                  '#disk-list input[value="logs:old"]', "#disk-delete"])
 
 
-def _live_server(lang, tmp):
+# 最坏数据（新界面的状态条最挤的样子）：24 个字符的账号、两位数的人数和条数、最长的品牌名、报警和闪购都在要处理的状态、
+# 浮窗开着、目标语言是下拉最宽的那一种、已播时长两位数小时。账号、品牌是虚构的
+WORST_HANDLE = "demo_luna_lumaflor_store"
+WORST_BRAND = {"en": "Lumaflor Botanical Skincare Flagship Store Official Authorized Dealer",
+               "zh": "艾可美天然护肤旗舰店官方授权全国连锁母婴专营店"}
+WORST_VIEWERS = 12
+WORST_ALERTS = 11
+WORST_STOPPED = 14
+WORST_HOURS = 38
+BASE_SECONDS = 4521                    # 平常数据：已播 01:15:21
+
+
+def flash_state_many(n_stopped):
+    """flash_state() 的状态里再补商品，凑成 n_stopped 个「已停止」（小格上写「已停止 14」），别的不动。"""
+    state = flash_state()
+    stopped = [p for p in state["products"] if p["state"] == "stopped"]
+    have = len(stopped)
+    for i in range(n_stopped - have):
+        clone = copy.deepcopy(stopped[0])
+        for key in ("id", "product_id"):
+            if key in clone:
+                clone[key] = "{}-x{:02d}".format(clone[key], i)
+        clone["title"] = "Fictional Extra {:02d}".format(i)
+        state["products"].append(clone)
+    state["products_total"] = len(state["products"])
+    state["stuck_count"] = n_stopped
+    return state
+
+
+def _live_server(lang, tmp, variant=None):
     """直播中：主播 + 品牌 + 报警开 + 2 人在看 + 各种状态的字幕 + 场次分隔线 + 弹幕 +
-    三档报警带 why + 时钟间隙提示条。返回 (server, 不进缓存的实时消息)。"""
+    三档报警带 why + 时钟间隙提示条。返回 (server, 不进缓存的实时消息)。
+    variant："base" = 新界面的平常数据（已播时长、浮窗、闪购都有）；"worst" = 最坏数据（WORST_*）；None = 原来的 live-full。"""
+    worst = variant == "worst"
     server = _server(lang, tmp)
-    server.config.update(alerts_enabled=True, active_brand={"id": BRAND_ID, "name": BRAND_ZH},
-                         alerts_session={"session": "s1", "streamer": STREAMER, "total": 3},
-                         viewer=_share_on(2))
+    brand = {"id": BRAND_ID, "name": WORST_BRAND[lang] if worst else BRAND_ZH}
+    server.config.update(alerts_enabled=True, active_brand=brand,
+                         alerts_session={"session": "s1", "streamer": STREAMER, "total": WORST_ALERTS if worst else 3},
+                         viewer=_share_on(WORST_VIEWERS if worst else 2))
+    if variant:
+        server.config["session_started_at"] = time.time() - (WORST_HOURS * 3600 + 3725 if worst else BASE_SECONDS)
+        server.config["float_window"] = {"available": True, "open": worst}
+        server.config["flash_sale"] = flash_state_many(WORST_STOPPED) if worst else flash_state()
+    if worst:
+        server.config.update(room_url=room_url(WORST_HANDLE), brands={WORST_HANDLE: BRAND_ID}, target_lang=EXTRA_TARGET)
     _feed(server, [{"type": "status", "state": "live", "detail": ""}])
-    _feed(server, _captions() + _comments() + _alerts())
+    _feed(server, _captions() + _comments() + _alerts(WORST_ALERTS if worst else 3))
     whys = _alert_whys(server, "estas vitaminas curan todo")
     _clock_gap(server)
     live = whys + _health(server, dropped=3) + [_stats()]
@@ -658,8 +790,16 @@ def _guard_marked():
     ]
 
 
+def _guard_marked_more():
+    """live-guard-marked 里再多几个手动加入的：关注名单要多到在 1000×600 的列表区里滚（弹幕格上面的子行不占位以后，列表区高了 8px，
+    只有那三个刚好放得下，「内容应该多到要滚动」就不成立了）。"""
+    return [{"type": "guard_mark", "key": "h:extra_demo_{}".format(i), "entry": {
+        "keys": ["h:extra_demo_{}".format(i)], "nick": "Extra Demo {}".format(i), "handle": "extra_demo_{}".format(i), "aka": [], "by": "manual",
+        "cat": None, "first": NOW - 86400, "last_seen": NOW - 3600 * (i + 2), "hits": 1}} for i in range(1, 4)]
+
+
 def _guard_scenario(tmp, lang, name, *, live, state=None, clicks=()):
-    """live=False：待机的首页（设置行展开）；live=True：直播中，弹幕栏有几种标记、顶部条弹出。
+    """live=False：待机的首页（弹幕留意卡片展开）；live=True：直播中，弹幕栏有几种标记、顶部条弹出。
     guard_* 的缓存经真的 CaptionServer.broadcast 进 config 和弹幕缓存，同真实连接的 hello 一致。"""
     with i18n.use(lang):
         server = _server(lang, tmp)
@@ -671,7 +811,7 @@ def _guard_scenario(tmp, lang, name, *, live, state=None, clicks=()):
                              replies=_disk_reply(server, lang))
         server.config.update(alerts_enabled=True, alerts_session={"session": "s1", "streamer": STREAMER, "total": 0})
         _feed(server, [{"type": "status", "state": "live", "detail": ""}])
-        _feed(server, _captions() + _guard_marked() + _guard_events() + _guard_comments())
+        _feed(server, _captions() + _guard_marked() + (_guard_marked_more() if name == "live-guard-marked" else []) + _guard_events() + _guard_comments())
         # 实时消息（不进缓存）：一条新事件和一条关注的人的发言，时刻在页面的真实时钟之后，顶部条才会弹出
         fresh = [
             {"type": "guard_event", "ev": {"id": "g-ev6", "kind": "flood", "cat": "flood_user", "lvl": "alert", "amb": None,
@@ -686,6 +826,7 @@ def _guard_scenario(tmp, lang, name, *, live, state=None, clicks=()):
         sc_name = name + ("" if lang == "en" else "-zh")
         sc = _scenario(sc_name, "desktop", lang, _desktop_messages(server, lang, fresh), clicks=clicks)
         sc["measure"] = list(DESKTOP_MEASURE + GUARD_MEASURE)
+        sc["size"] = [1000, 600]        # 矮窗口：「留意」页里的名单、事件多到要在列表区里滚
         return sc
 
 
@@ -694,9 +835,9 @@ def _guard_scenarios(tmp):
     for lang in ("en", "zh"):
         out.append(_guard_scenario(tmp, lang, "home-guard", live=False, clicks=["#guard-head"],
                                    state={"backend": "claude", "status": "no_sdk"}))
-        out.append(_guard_scenario(tmp, lang, "live-guard", live=True, clicks=["#guard-state"]))
-        out.append(_guard_scenario(tmp, lang, "live-guard-marked", live=True, clicks=["#guard-state", "#guard-tab-marked"]))
-        out.append(_guard_scenario(tmp, lang, "live-guard-tripped", live=True, clicks=["#guard-state"],
+        out.append(_guard_scenario(tmp, lang, "live-guard", live=True, clicks=["#comment-tab-review"]))
+        out.append(_guard_scenario(tmp, lang, "live-guard-marked", live=True, clicks=["#comment-tab-review", "#guard-tab-marked"]))
+        out.append(_guard_scenario(tmp, lang, "live-guard-tripped", live=True, clicks=["#comment-tab-review"],
                                    state={"backend": "claude", "status": "tripped", "lag_sec": 14, "unreviewed": 6}))
     return out
 
@@ -705,7 +846,7 @@ def _phone(tmp):
     """手机四个场景。phone-live：每条后端文字都带 text_en / why_en，最后一条 status 是 ended。"""
     with i18n.use("en"):
         server, live = _live_server("en", tmp)
-        ended = {"type": "status", "state": "ended", "detail": LIVE_ENDED_NOTE}
+        ended = {"type": "status", "state": "ended", "detail": ""}
         messages = _phone_messages(server, live + [ended])
     denied = [{"type": "viewer_denied", "reason": "token"}]
     full = [{"type": "viewer_denied", "reason": "full"}]
@@ -809,21 +950,34 @@ FLASH_CTL_REJECT = {"type": "flash_control_result", "action": "start", "ok": Fal
 
 def flash_ctl_state(kind, now_ms=None):
     """flash-ctl-<kind> 的 config.flash_sale：契约样例 running.json 改几个闪购助手会报的代码（版本、running、
-    paused_reason、page、商品的 position / skip），经 StatusTracker 规整；控制进度照 app/pipeline_flash.py
+    paused_reason、stop_pending、page、商品的 position / skip），经 StatusTracker 规整；控制进度照 app/pipeline_flash.py
     _flash_compose 叠上去，attention 用 flash_sale.attention 重算。不手写界面上的任何一句。gated 的状态同 running
-    （差别只在 hello 里没有开闸那个键，见 flash_ctl_scenario）"""
+    （差别只在 hello 里没有开闸那个键，见 flash_ctl_scenario）；queued 的状态同 idle，只多一个 stop_pending: true"""
+    if kind == "unreachable":
+        return flash_sale.empty_state("unreachable")      # 连不上：商品和记录清空（生产代码的形状），文字按钮「打开」露出
     doc = json.loads(FLASH_FIXTURE.read_text(encoding="utf-8"))
     doc["app_version"] = FLASH_CTL_OLD_VERSION if kind == "old" else FLASH_CTL_VERSION
-    # 样例里那条 ❌ 记录是「没看过的问题记录」：它会让浮层主句变成「有 n 条新的问题」（打开浮层那一刻的还算新的），
-    # 这几份要看的是那一排和主句本身，去掉它（带中文的那条数据记录留着，照样查数据区）
+    # 样例里那条 ❌ 记录是「没看过的问题记录」：它会让标题行变成「需处理」（打开浮层那一刻的还算新的），
+    # 这几份要看的是那几行本身，去掉它（带中文的那条数据记录留着，照样查数据区）
     doc["alerts"] = [a for a in doc["alerts"] if a["level"] != "error" and not a["text"].lstrip().startswith("❌")]
     control = None
-    if kind in ("idle", "armed", "rejected", "old"):
+    if kind in ("idle", "armed", "rejected", "old", "queued"):
         doc.update(running=False, paused_reason="not_started")
+        if kind == "queued":
+            doc["stop_pending"] = True      # 闪购助手收下了停止、还没送到页面（/status 的这个键 0.10 起才有）
     elif kind == "paused":
         doc["paused_reason"] = "user_interaction"
     elif kind == "awaiting":
         doc["paused_reason"] = "awaiting_approval"
+    elif kind == "approve":
+        doc["approvals_pending"] = 2
+        # 截止：现在往后 2 小时（本机时区、到秒），不手写日期
+        doc["cutoff_at"] = datetime.fromtimestamp(
+            (now_ms if now_ms is not None else time.time() * 1000) / 1000 + 2 * 3600).astimezone().isoformat(timespec="seconds")
+        # 样例里已停、已勾选、没有 skip 的那个商品会被算成「卡住」，会多出「已停止的商品」一行；标成用户自己结束的就不会
+        for product in doc["products"]:
+            if product["state"] == "stopped":
+                product["state"] = "ended_by_user"
     elif kind == "starting":
         # 开始被接受以后闪购助手先刷新页面：这时 page=error、updated_at 停下（15 秒后陈旧）、还没开始运行
         doc.update(running=False, paused_reason=None, page="error")
@@ -870,28 +1024,6 @@ def with_flash_button(scenario, name, state):
     return out
 
 
-def zh_quiet(scenario, name):
-    """中文的直播中场景，报警关着（顶栏没有「报警开」标签）、品牌是 ZH_QUIET_BRAND：「浮窗」两个字才露得出来。
-    live-full-zh 是满编（报警开、BRAND_ZH），顶栏已经满了，按钮在那里是只有图标（has-alert-tag）；
-    docs/i18n-style.md §4.2 的余量表按这里的基线算（报警关、品牌标签约 143px）。"""
-    out = copy.deepcopy(scenario)
-    out["name"] = name
-    config = out["messages"][0]["config"]
-    config["alerts_enabled"] = False
-    config["active_brand"] = {"id": BRAND_ID, "name": ZH_QUIET_BRAND}
-    return out
-
-
-def with_extra_target(scenario):
-    """同一个场景，hello 里的当前目标换成四种以外的 EXTRA_TARGET，名字加 EXTRA 后缀：页面照 web/app.js
-    showTargetLang 给下拉补一项 Bahasa Indonesia 并选中它，下拉是它最宽的样子。别的一个字节不动——
-    字幕回放里的 target_lang 仍是 en，页面不看它（直播中途从 en 换过去的中控就是这样）。"""
-    out = copy.deepcopy(scenario)
-    out["name"] = scenario["name"] + EXTRA
-    out["messages"][0]["config"]["target_lang"] = EXTRA_TARGET
-    return out
-
-
 def with_target_hint(scenario, name, target, pick):
     """同一个直播中场景，窗口 HINT_WIDTH 宽，当前目标换成 target；开页后只做一件事：在「字幕译成」里选 pick
     （另一种界面语言）。原场景的点击（同看、换主播）不做：那几个浮层和这个提示互斥，开着别的就量不到它。
@@ -907,7 +1039,7 @@ def with_target_hint(scenario, name, target, pick):
 def resized(scenario, width, height=None):
     """同一个场景换一个窗口大小：live-full@1100 这样命名。"""
     out = copy.deepcopy(scenario)
-    out["name"] = "{}@{}".format(scenario["name"], width)
+    out["name"] = "{}@{}x{}".format(scenario["name"], width, height or scenario["size"][1])
     out["size"] = [width, height or scenario["size"][1]]
     return out
 
@@ -924,47 +1056,32 @@ def build(tmp):
                      "safari": browser_login.BLOCKED, "chrome": browser_login.NOT_LOGGED_IN})),
                  _live_full(tmp, "zh"), _live_bad(tmp), _reconnect_no_audio(tmp)]
     scenarios += _guard_scenarios(tmp) + _phone(tmp) + [_float(tmp)]
+    scenarios += [_home_goods(tmp, kind) for kind in GOODS_KINDS]
     out = {sc["name"]: sc for sc in scenarios}
     flash = flash_state()
     out["live-float"] = with_float_button(out["live-full"], "live-float")
     out["live-flash"] = with_flash_button(out["live-float"], "live-flash", flash)
-    for base in ("live-full", "live-float", "live-flash"):
-        out[base + EXTRA] = with_extra_target(out[base])
-    for base in LIVE_BASES:
-        for width in LIVE_WIDTHS + NARROW_WIDTHS:
-            sc = resized(out[base], width)
-            out[sc["name"]] = sc
-    for base in FLASH_BASES:
-        for width in FLASH_WIDE_WIDTHS:
-            sc = resized(out[base], width)
-            out[sc["name"]] = sc
     out["home-flash"] = with_flash_button(out["home-idle"], "home-flash", flash)
     out["home-flash-zh"] = with_flash_button(out["home-zh"], "home-flash-zh", flash)
     for base in HOME_BASES:
-        for width in HOME_WIDTHS:
-            sc = resized(out[base], width)
+        for width, height in SIZES:
+            sc = resized(out[base], width, height)
             out[sc["name"]] = sc
-    # 中文页的浮窗按钮：满编（报警开）的 1000px 一档，和报警关着的六档（ZH_FLOAT_WIDTHS）；各有一份目标在四种以外的。
-    # 再各加一份带闪购按钮的（live-flash-zh*）：「浮窗」两个字的露法和不带的一样，「Aa」省出来的地方只多不少
     out["live-float-zh"] = with_float_button(out[CONTROL_ZH], "live-float-zh")
-    out["live-float-zh-quiet"] = zh_quiet(out["live-float-zh"], "live-float-zh-quiet")
-    out["live-flash-zh"] = with_flash_button(out["live-float-zh"], "live-flash-zh", flash)
-    out["live-flash-zh-quiet"] = with_flash_button(out["live-float-zh-quiet"], "live-flash-zh-quiet", flash)
-    for base in ("live-float-zh", "live-float-zh-quiet", "live-flash-zh", "live-flash-zh-quiet"):
-        out[base + EXTRA] = with_extra_target(out[base])
-    for base in ZH_FULL_BASES:
-        sc = resized(out[base], 1000)
-        out[sc["name"]] = sc
-    for base in ZH_QUIET_BASES:
-        for width in ZH_FLOAT_WIDTHS:
-            sc = resized(out[base], width)
-            out[sc["name"]] = sc
-    # 闪购浮层顶部那一排：英文页和中文满编的直播顶栏各一份（中文满编的品牌标签最长，顶栏最挤）
+    # 闪购浮层顶部那一排：英文页和中文满编的直播画面各一份
     for kind in FLASH_CTL_KINDS:
         state = flash_ctl_state(kind)
         for base in ("live-float", "live-float-zh"):
             sc = flash_ctl_scenario(out[base], kind, state)
             out[sc["name"]] = sc
+            if kind == "unreachable":
+                small = copy.deepcopy(sc)
+                small["name"] = "flash-ctl-unreachable@420x480" + ("-zh" if base.endswith("-zh") else "")
+                small["size"] = [420, 480]
+                out[small["name"]] = small
     for name, (base, target, pick) in HINTS.items():
         out[name] = with_target_hint(out[base], name, target, pick)
+    from tests.i18n_dom import home_scenarios, layout_scenarios
+    out.update(layout_scenarios.build(tmp))
+    out.update(home_scenarios.build(tmp))
     return out

@@ -4,8 +4,8 @@
 
 *An entry that sends you to a README section by name, such as "Disk Space", now means [hardware.md](hardware.md#disk-space).*
 
-**A Startup Check row is failing.** Each row carries its remediation step
-directly beneath it, and a failing check also stays in a banner at the top of
+**A Startup Check row shows an issue.** Click the arrow at the end of the row
+(or its Allow or Add button) to see what to do. A failing check also stays in a banner at the top of
 the window, idle or live, until a later check passes. The most frequent causes
 are an empty `banned_terms.txt` (no alerts can be raised at all) and an
 incompletely downloaded noise-reduction model (delete `models/bd.rnnn` and
@@ -13,14 +13,14 @@ start again; it re-downloads). The checks run again on every start, so a
 resolved issue clears on the next run. A passing row indicates the capability
 was executed, not merely configured.
 
-**The update button reports that something is blocking it.** The message names
+**Update says "Not updated. App files were changed."** Details lists
 the affected files and provides a complete command with your project path and a
 Copy button. On builds older than v0.10.4 the machine cannot repair itself, as
 the fix is delivered by the update that is being blocked. Those builds say to
 run `git pull`; don't, because it also brings in changes on the main branch that
 are not released yet. Instead, run these two commands once in the project
 directory, with the tag of the latest release from the
-[releases page](https://github.com/EM917/tiktok-live-translator/releases/latest)
+[releases page](https://github.com/EM917/livecuedesk/releases/latest)
 in place of `vX.Y.Z`:
 
 ```bash
@@ -49,7 +49,8 @@ browser can be pinned with `--cookies-browser safari`, or cookies supplied via
 `"cookies_browser_only": "safari"` in `settings.json`; an explicit
 `--cookies-browser` takes precedence over it.
 
-<a id="browser-login"></a>**The Browser Login row of the Startup Check says macOS didn't allow access.** macOS does
+<a id="browser-login"></a>**The Browser Login row of the Startup Check says No access.** Click
+Allow on that row to see the steps. macOS does
 not let other apps read a browser's data directory unless the reading app has
 Full Disk Access. The entry to add is **not** this .app: the app is a launcher
 script that hands over to a Python interpreter, and macOS records the permission
@@ -57,13 +58,13 @@ against the interpreter file's path (measured 2026-09-17 on macOS 27: the TCC
 log shows `identifier_type=Path` with a `python3.x` path and never mentions the
 bundle). The notice at the top of the window after you click Start, the error
 message, and this row (when no browser has a TikTok sign-in) print the exact
-path(s) for your machine. Three steps: 1. click Open Full Disk Access
+path(s) for your machine. Three steps: 1. click Open System
 Settings, which opens System Settings → Privacy & Security → Full Disk Access;
 2. click Show Python in Finder, drag the selected file into the list, and
 switch the new entry on, once for each path shown (the list shows the entry as
 `python3.x`, not under the app's name); 3. press ⌘Q to quit the app completely
 and reopen it. The two buttons sit next to steps 1 and 2 on the notice (click
-Show All Steps) and on this row, on a Mac only. They run `open` on the Full
+Allow) and on this row, on a Mac only. They run `open` on the Full
 Disk Access page and `open -R` on the interpreter path shown, nothing else: the
 app never changes the setting itself. Only if you start the app from a terminal
 (for example with Start.command), click Show Terminal in Finder and drag
@@ -76,15 +77,18 @@ After step 2 you can click Check Again on the notice or on this row:
 the app looks once more right away (it only checks whether the cookie store
 can be read, without decrypting anything) and says whether it can read it now
 or whether you still need step 3. While the notice is showing, switching back
-to the app window from System Settings does the same. Both
+to the app window from System Settings does the same. The notice has a close
+button (×): once closed, it stays closed while the app keeps seeing the same
+thing, and it comes back if TikTok doesn't provide a stream URL, if what the
+app sees changes, or after you quit and reopen the app. The steps stay in
+this row. Both
 launchers start the app with the Python that built its environment (`.venv`)
 while that Python is still there at the same version, so installing or
 upgrading a different Python (for example Homebrew pulling in a newer
 `python@3.x` as a dependency) does not change the path. It changes when that
 Python itself is upgraded, moved or removed, or when the environment is
 rebuilt; the row then shows the new one. With an unchanged path, the entry can
-also be in the list with its switch on while the row still says macOS didn't
-allow access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
+also be in the list with its switch on while the row still says No access. In that case select the entry, click −, and do step 2 again. The permission belongs to the Python
 interpreter, not just this app: any script run with that Python can read
 protected data on this computer, such as Mail, Messages and Safari data. When
 you no longer need the TikTok sign-in from your browser, switch the entry off in
@@ -98,7 +102,7 @@ of these codes in the audit log: `blocked_by_system`, `no_browser_data`,
 not come out of decryption; start again and, if a Keychain dialog asks for
 "Chrome Safe Storage", enter the Mac login password and choose Always Allow.
 
-<a id="code-4003110"></a>**"TikTok didn't provide a stream URL for this live stream (code 4003110)."**
+<a id="code-4003110"></a>**"TikTok didn't provide a stream URL" (code 4003110 in the details).**
 That code is TikTok's generic refusal; the response carries no reason, and the
 app does not invent one. The app retries up to three times, each lookup taking
 about 40 seconds, and the page says which attempt is running. Meanwhile, open
@@ -125,18 +129,18 @@ two weeks.
 **The first start appears stuck downloading the recognition model.** The model
 is being retrieved from Hugging Face (large-v3 is approximately 3 GB). Progress
 is displayed on the page and this occurs only once. To avoid the wait during a
-live stream, download it beforehand: click Download Now below the input field on
-the home page (the same button is on the Speech Recognition row in Settings →
+live stream, download it beforehand: click Download below the input field on
+the home page (the same button is on the Speech Recognition row in Records and System →
 Startup Check). The button appears only while the model is missing and is
 unavailable while connecting or live.
 
 **All translations fail and captions show only the source language.** Google's
-free endpoint, which `auto` uses when no local model is installed,
+free endpoint, which `auto` uses when it finds no local model (not installed, not running, or not downloaded yet),
 rate-limits per IP and returns 429 under sustained use. The app pauses
 requests for two minutes and recovers automatically, with a banner on the page.
 Speech recognition is unaffected. For extended sessions, install a local Hy-MT2
-model, or click Stop and choose another engine in Settings → Translation Engine
-(Settings is hidden during a session). No network connection, or a stopped
+model, or click Stop and choose another engine in Captions → Translation Engine
+(the home page is hidden during a session). No network connection, or a stopped
 Ollama, produces the same symptom.
 
 **The status reads Live but no captions appear for some time.** This is normally
@@ -157,8 +161,8 @@ arrives, the waits grow (2 s, then 4, 8, 16 and at most 30 s; 60 s after 30
 minutes without audio). Any audio resets them. To keep requests to TikTok low,
 the app looks up the stream URL at most 26 times in any hour, and checks of
 the stream status while waiting for it to resume count toward the same limit;
-past it, the app keeps reconnecting to the same stream URL and the status line
-says when the next lookup is. After 30 minutes without audio it looks up at
+past it, the app keeps reconnecting to the same stream URL and Details in the
+status line says when the next lookup is. After 30 minutes without audio it looks up at
 most once every 15 minutes. While the computer cannot reach TikTok it waits
 without looking anything up, for up to 30 minutes.
 
@@ -167,21 +171,21 @@ only when TikTok reports the stream as ended (status 4, checked again if the
 computer was asleep), when TikTok's API hasn't reported it as live for about
 10 minutes, when TikTok can't be reached for 30 minutes, or when looking up the
 stream URL fails six times in a row. A pasted stream URL stops after two
-connection attempts in a row with no audio. The status line counts the
-interruptions in this session ("interruption 7 this session").
+connection attempts in a row with no audio. Details in the status line counts
+the interruptions in this session ("Interruption 7 this session").
 
-Two notices say how much was heard. "No stream audio for N min" appears after
-2 minutes without stream audio and goes away with the first audio. "Only N% of
-stream audio arrived in the last 5 min" appears when less than 70% arrived,
-and goes away above 85%; a small "Last 5 min: N% received" badge under the
+Two notices say how much was heard. "Stream audio: Nothing received for
+N min" appears after 2 minutes without stream audio and goes away with the first
+audio. "Stream audio: N% received" appears when less than 70% of the last 5 minutes arrived,
+and goes away above 85%; a small "Stream audio N%" badge under the
 large caption shows the same number. Audio that only arrives late, when the
 app closes a stalled connection, is still transcribed and checked for banned
-terms; it doesn't count as received in real time, and the notices say how much
+terms; it doesn't count as received in real time, and Details in the notices says how much
 of it was checked. Details: [Keeping the stream](fault-tolerance.md#keeping-the-stream).
 
 To go back to the previous reconnect rules for one run (look up the stream URL
 on every reconnect, stop after six connection attempts in a row with no audio,
-"attempt N of M" in the status line), start the app with `TLT_RECONNECT_V2=0`.
+"Attempt N of M" in the status line's Details), start the app with `TLT_RECONNECT_V2=0`.
 FLV streams then also go back to ffmpeg's own reconnect. The notices above, the
 limits on how long stopping a stalled stream can take, and the audit records
 stay the same. `TLT_FFMPEG_LEGACY=1` is a separate switch: it brings back the
@@ -200,9 +204,9 @@ each one changes, and what the evaluation has to check, is in
 [Switches that stay off by default](fault-tolerance.md#switches-that-stay-off-by-default).
 
 <a id="captions-in"></a>**Switching Captions in to English didn't change the interface.** The
-**Captions in** menu in the top bar sets only the language captions are
+**Captions in** menu (in the Captions card on the home page; above the captions during a session) sets only the language captions are
 translated into: Simplified Chinese, Traditional Chinese, English or Spanish.
-The interface language is a separate setting, **Settings → App Language** on
+The interface language is a separate setting, **Records and System → App Language** on
 the home page ([Interface language](interface-language.md)). If an earlier
 version saved another caption language, or the app starts with `--target` and
 another language code, captions stay in that language and the menu shows it as
@@ -213,7 +217,7 @@ said; English segments are translated into Spanish.
 **Switching to another streamer during a session.** Click **Switch Streamer**
 in the top bar, paste the new live link or @username, or pick one from Recent
 Streams (the current streamer is marked and can't be picked), and choose the
-brand. The button then reads **Click Again to Switch to @name**; click it
+brand. The button then reads **Confirm Switch to @name**; click it
 within 6 seconds to confirm. The current session stops and a new one starts
 with the same spoken language, re-reading the glossaries and the banned-term
 list. Neither streamer has captions until the new one starts speaking, and a
@@ -221,8 +225,8 @@ divider in the caption history marks the change. **Stop**, by contrast, ends
 monitoring and returns to the home page.
 
 **Recognition cannot keep pace with the stream.** Use a smaller model
-(`--model small`) or `--beam 1`. On Apple Silicon, confirm the Startup Check
-reports the `mlx` backend rather than `ct2` — the CPU path runs at
+(`--model small`) or `--beam 1`. On Apple Silicon, confirm the Speech
+Recognition row of the Startup Check shows `mlx-whisper`, not `faster-whisper` — the CPU path runs at
 approximately real time and accumulates backlog.
 
 **Performance is poor on a Mac with 8 GB of RAM.** Apple Silicon defaults to
@@ -269,7 +273,7 @@ background music are in it too. The clips stay on this computer: nothing uploads
 them to an API or puts them in an export, and `logs/` is not in git. Once the folder passes
 1 GB (1024 MB), 6000 files or 14 days, the oldest sessions are removed first; the current
 session is never removed. This is checked when a session starts, so clips older than 14 days
-stay until the next session. Settings → Storage shows the folder and can delete it. Saving runs off the
+stay until the next session. Records and System → Storage shows the folder and can delete it. Saving runs off the
 recognition path, and a failed write only prints a warning in the terminal. Turn it off with
 `"asr_evidence": false` in `settings.json` or the environment variable `TLT_ASR_EVIDENCE=0`.
 Turning it off stops new clips; clips already saved stay until the limits remove them at a
@@ -290,7 +294,7 @@ clip is saved, but it never gets the badge; `relabel` is only recorded). The thr
 recognition failure; no flag doesn't mean recognition was right. Banned-term matching still
 runs first on the raw recognized text and uses none of this. With `"asr_uncertain_chip": true`
 in `settings.json` (off by default; read when a session starts), captions whose segment hit one
-of the first four rules get a "Recognition unclear · check the original" badge on the caption
+of the first four rules get a "Recognition unclear" badge on the caption
 card and under the large caption; hover it to see what was observed. The text itself is never
 changed, the translation engine is not told anything, and the badge never appears on alerts, the
 phone page or the Floating Window. To switch off the risk flags, the audio clips and the badge
@@ -306,13 +310,13 @@ iCloud-synced Desktop. Started with Start.command from Terminal, the app ran nor
 in Finder or opened from Spotlight, reading that file returned "Operation not permitted", and the
 system log showed, in the same second, a request for Desktop folder access
 (`kTCCServiceSystemPolicyDesktopFolder`) that got an error back, with no prompt on screen. Now the
-app says what it saw instead: "macOS didn’t let the app read the folder it’s in", with the
-folder's path and what the system returned. The steps in that dialog: 1. click Open System
-Settings, which opens System Settings → Privacy & Security → Files & Folders, find TikTok Live
-Translator and turn on its switch for that folder (Desktop Folder, Documents Folder or Downloads
+app says what it saw instead: "Can’t read the app’s folder". The steps in that dialog: 1. copy the
+path in the dialog's box (step 2 needs it, and the dialog closes once you click a button), then
+click Open System Settings, which opens System Settings → Privacy & Security → Files & Folders, find this app
+(LiveCueDesk) and turn on its switch for that folder (Desktop Folder, Documents Folder or Downloads
 Folder); 2. if the app isn't in that list, open Full Disk Access in the same Privacy & Security
-list, click "+", press ⌘⇧G in the file picker, paste the path from the dialog's box (the app itself,
-ending in `TikTok Live Translator.app`), press Return, click Open, and switch the entry on;
+list, click "+", press ⌘⇧G in the file picker, paste the path you copied (the app itself,
+ending in `LiveCueDesk.app`), press Return, click Open, and switch the entry on;
 3. double-click the app again. This is a different entry from the one under
 [Browser Login](#browser-login): that one is the Python interpreter reading browser data, this one
 is the app reading its own folder. Whether steps 1 and 2 are enough for a double-click launch
@@ -330,7 +334,7 @@ install Python.
 (from this folder or from another one) doesn't start a second copy: the window opens on the
 running one. When the running copy isn't the one in the folder you opened, for example an older
 version you downloaded earlier is still open, the app says so, with that copy's version: in a
-dialog when you opened TikTok Live Translator.app, in the terminal window otherwise. To use the one
+dialog when you opened LiveCueDesk.app, in the terminal window otherwise. To use the one
 in this folder, quit the running copy first, then open this one again. Copies from before this
 message existed (0.19.0 and earlier) don't report their folder, and the message says that instead.
 
@@ -340,44 +344,58 @@ the control page only; Phone Viewing uses a port of its own and reuses the
 same one across restarts when it is free, so a printed QR code keeps working —
 see the next entry.
 
-<a id="phone-viewing"></a>**Can colleagues watch from their phones?** Yes. Click the phone icon in
-the top bar (labelled **Phone Viewing** once the window is at least 1,200 px
-wide; there whether idle or live) and click **Start Sharing** in the panel that
+<a id="phone-viewing"></a>**Can colleagues watch from their phones?** Yes. Click **Phone Viewing**
+(a card on the home page; during a session, **Phone** in the top bar, only an icon
+when the window is narrower than 860 px) and click **Start Sharing** in the panel that
 opens. The first time, macOS may ask to allow incoming network connections, or
 Windows Firewall may ask for access; choose Allow. A phone on the same Wi-Fi as this computer can
-scan the QR code or type in the address shown in the panel, and can only view
-captions and alerts — it cannot control the app in any way (no start/stop,
-engine switch, or settings changes). Each phone page is in that phone's own
-language, with a toggle at the bottom. Up to 12 phones can watch at once. The
-link carries a key and should be treated like a password: whoever has it can
-see captions and alerts. When a phone opens the link, the page saves the key in
-that phone's browser and then removes it from the address bar; reloading or
-reopening the page on that phone uses the saved key. Whether the browser's own
-history still keeps the address as scanned, key included, has not been checked.
-While this computer's local network address and the Phone Viewing port stay the
-same, the QR code keeps working, and scanning it again saves the key again. If
-either one changes, the panel shows a new QR code: scan that one. A QR code
-printed earlier points to the old address, and the key saved on the phone
-belongs to the old address too. When the browser does not keep the key (the
-page saves it and reads it back to check), for example with site data turned
-off in the browser's settings, the key stays in the address bar and the page
-works as before. Clicking **New Link** disconnects every phone
-currently watching; each phone drops the old key and needs the new QR code.
+scan the QR code or type in the address shown in the panel. It can only view
+captions, comments and alerts and ask for a caption to be retranslated; it cannot
+start, stop, switch engines or change settings. Each phone page is in that phone's own
+language, with a toggle at the bottom. Up to 12 phones can watch at once.
+Phone Viewing is off every time the app starts; click **Start Sharing** each
+time. While it is on, **Phone** in the top bar has a green light, followed in a
+window at least 1,200 px wide by "On", or "N watching" once someone is watching.
+The panel keeps a line at the top, "May be visible on this Wi-Fi. Stop sharing
+when away." (it cannot be closed; it goes away when you stop sharing). The access key in the link does not change on
+restart. The link contains an access key and should be treated like a password: whoever
+has it can see captions, comments and alerts. When a phone opens the link, the page saves
+the access key in that phone's browser and then removes it from the address bar;
+reloading or reopening the page on that phone uses the saved access key. Whether the
+browser's own history still keeps the address as scanned, access key included, has not
+been checked. While this computer's local network address and the Phone Viewing
+port stay the same, the QR code keeps working, and scanning it again saves the
+access key again. If either one changes, the panel shows a new QR code: scan that one.
+A QR code printed earlier points to the old address, and the access key saved on the
+phone belongs to the old address too. When the browser does not keep the access key
+(the page saves it and reads it back to check), for example with site data
+turned off in the browser's settings, the access key stays in the address bar and the
+page works as before. Clicking **New Link** disconnects every phone currently
+watching; each phone drops the old access key and needs the new QR code.
 
 Two iPhone cases have not been tried on an actual iPhone. A Home Screen icon added
-after the key left the address bar has no key in its own address. If iOS opens
+after the access key left the address bar has no access key in its own address. If iOS opens
 that icon as a web app, the icon has storage of its own, and scanning again
-saves the key in Safari only, so the icon cannot get it: scan in Safari and
+saves the access key in Safari only, so the icon cannot get it: scan in Safari and
 watch in Safari instead. An icon added while the address still had `#k=` keeps
 working. Separately, Safari may clear a site's saved data when the site has not
-been opened for 7 days; the page then has no key, and scanning the QR code again
+been opened for 7 days; the page then has no access key, and scanning the QR code again
 fixes it.
 
 When a phone can't connect, the
-only thing the app knows is that no connection came in; try, in order:
-confirming the phone is on the same Wi-Fi; typing in another address from the
-panel's list; opening the same link in a browser on this computer to confirm
-the service itself is running. The address is plain `http://` on the LAN, not
+only thing the app knows is that no connection came in; try, in order
+(Details in the panel lists the same five steps):
+
+1. Check that the phone is on the same Wi-Fi as this computer.
+2. Check that your computer allows LiveCueDesk to accept network connections.
+3. If several network addresses are listed, choose another one and scan again.
+4. In WeChat, open the link in a browser from the top-right menu, or scan with
+   the phone’s camera.
+5. If it still doesn’t open, ask the network administrator whether this Wi-Fi
+   allows devices to connect to each other.
+
+You can also open the same link in a browser on this computer to confirm the
+service itself is running. The address is plain `http://` on the LAN, not
 a secure context, so there are no system notifications and no screen
 wake-lock, and the alert sound may stop once the page is backgrounded or the
 phone is locked. v1 only works within the same local network — not across
@@ -389,18 +407,20 @@ so one phone tapping repeatedly can't queue up work or slow down the
 operator's computer. All phones together also share a limit of 20 a minute (up
 to 5 in a burst) that reconnecting doesn't reset; taps beyond it do nothing.
 While speech recognition is falling behind, retranslations asked for from a
-phone aren't run, and the phone's button shows **Couldn't Retranslate · Try
-Again**. Each alert has a ✕ to hide it, plus a **Clear Seen**
+phone aren't run, and the phone's button shows **Couldn't retranslate ·
+Retry**. Each alert has a ✕ to hide it, plus a **Hide Current**
 button to hide everything currently shown — both act only on that one phone:
 the operator's alert panel and the audit log are unaffected, and nothing is
 sent to the server.
 
 <a id="floating-window"></a>**Can I keep the captions on top of other apps?** Yes, in the app's own
-window. While a stream is running, click **Floating Window** in the top bar
-(an icon until the window is at least 1,400 px wide). A small dark window opens
-and stays above other apps. It shows the
+window. While a stream is running, click **Float** in the top bar
+(only an icon when the window is narrower than 860 px). A small dark window opens
+and stays above other apps. On macOS it also
+stays on top when another app (a browser, say) is full screen, and clicking it
+does not bring LiveCueDesk to the front, except for its **Show Main Window** button. It shows the
 latest caption large, with the original under it and, above it, the same status
-labels as the main window ("About N sec ago" once the line is more than 15 seconds
+labels as the main window ("N sec ago" once the line is more than 15 seconds
 old, "Connecting…" while it reconnects), and the most recent comments with their
 translations (up to five; make the window taller to see all five). Comments
 that Comment Review marks red or amber keep their marks there. It only displays:
@@ -412,7 +432,7 @@ its close button, when you click **Stop**, or when you close the main window.
 When the stream ends or monitoring stops with an error, it stays open and says
 **Stream ended** or **Monitoring stopped** (see the main window for details),
 with one button, **Show Main Window**, which brings the main window to the
-front; on a Mac, if the app is not the active app, its Dock icon also bounces once. The **Floating Window** button exists only when the app runs in its own window, so it is not there
+front; on a Mac, if the app is not the active app, its Dock icon also bounces once. The **Float** button exists only when the app runs in its own window, so it is not there
 with `--browser`. (A browser tab opened on the address of a running app window does show
 it, and clicking it opens the window in the app.)
 
@@ -437,11 +457,13 @@ account field, and for now also candidate account-level and badge fields (`level
 (a Retranslate result replaces the first one) and each viewer comment with its
 translation and display name. The file is written line by line, so a crash loses
 at most the line being written. It is separate from the audit log, which never
-holds comment text, and the app never uploads or deletes it.
+holds comment text. The app does not upload or delete the file. If you click
+Create next to Product List, the original captions of that session are sent to Anthropic;
+see [Product List](goods-list.md#what-is-sent-and-to-whom).
 
 The page keeps the most recent 300 captions and 100 comments, and the app
-replays the same ones after a reload or reconnection. **Clear** in the top bar
-(captions) and **Clear Comments** in the comment column remove them from the
+replays the same ones after a reload or reconnection. **Clear** above the captions
+(the Previous Session heading on the home page) and **Clear Comments** in the ⋯ menu next to Comments remove them from the
 app as well, so a cleared caption or comment does not come back after a reload;
 the transcript and the audit log are not touched. Each takes two clicks: the
 first turns the button into **Clear?**, and a second click within 6 seconds
@@ -450,8 +472,8 @@ connects later gets the last 100 captions and 100 comments. While you are
 scrolled up, the **Jump to Latest** button shows how many new captions have
 arrived since (in the comment column, how many new comments).
 
-To export, stop the session, open Settings → Transcripts and click Export
-Latest Session. The app writes three files next to the saved one and opens the
+To export, stop the session, open Records and System → Transcripts and click Export
+next to Latest session. The app writes three files next to the saved one and opens the
 folder: a Markdown file (captions and comments in separate sections, each with
 the original and its translation), a CSV file with the columns `time`, `kind`,
 `user`, `original` and `translation` (UTF-8 with a byte-order mark, so Excel
@@ -460,11 +482,11 @@ subtitle file (translation line first, then the original, with times counted fro
 the start of the session; each caption stays up until the next one, at most
 8 seconds). In the CSV, a cell that begins with `=`, `+`, `-` or `@` gets a
 leading apostrophe, so Excel never runs a viewer's comment as a formula.
-Settings is hidden while a session runs; the export covers the latest finished
+The home page, where Records and System is, is hidden while a session runs; the export covers the latest finished
 session that recorded something. A start that got no stream address, or that
 you stopped at once, leaves a file with only a header: it stays in the folder,
-but Export Latest Session and the session count in Settings skip it. "Open
-Folder" opens the `transcripts` folder without exporting.
+but Export and the session count in Records and System skip it. Open, next to
+Location, opens the `transcripts` folder without exporting.
 
 **Closing the console window.** On Windows that console window is the app
 itself, so closing it quits the app. On macOS, closing the app window quits it
@@ -478,7 +500,7 @@ macOS, launching that way now also copies them to
 that path, or look under **Log Reports** in the Console app). Each line carries a
 time and a process ID, and every launch starts with a line naming the version and
 the app folder. Before anything is written, API keys (and the Claude workspace
-ID), cookies, the Phone Viewing link’s key and Flash Sale Helper’s control key
+ID), cookies, the Phone Viewing link’s access key and Flash Sale’s control key
 are removed, and web addresses keep only their path (everything after `?` or `#`
 is dropped); removed parts read `<已抹去>` (the log, like the terminal, is always
 in Chinese). At 5 MB the file is renamed `run.log.1`, and at most 3 older files
@@ -490,7 +512,69 @@ file is written; the Windows console window and Linux terminals are unchanged.
 For development, `TLT_RUN_LOG_DIR` points the log at another folder, and an
 empty value turns it off.
 
+**The app crashed. Does it start again by itself?** If you opened it from the terminal shortcut
+(`Start.command`), yes: after a crash (not after you quit, close the window or force-quit) it is started again after a
+few seconds. If it was monitoring a room and this was the first crash in 10 minutes, it resumes the same room and a
+banner says at least about how many seconds of captions are missing. After a second crash in 10 minutes it only
+opens, and you start monitoring yourself. It does not start phone sharing or Flash Sale. To switch this off,
+create an empty `.no-supervise` file in the app folder or start with `TLT_SUPERVISE=0`. See "What happens if the app
+crashes" in the fault tolerance page.
+
+**What does the daily service check send, and can I turn it off?** While the app is idle it asks TikTok's live-room
+service two basic questions about once a day (no login, no cookie, no real room): at most 2 requests per check and at
+most 6 a day, normally 2. Only after two failed checks in a row does a notice with a close button (×) appear, saying
+what was seen; it is not sent to the phone. It cannot tell you that one particular room gives no stream URL. To turn it
+off, set `api_probe_enabled` to false in `settings.json` or start with `TLT_API_PROBE=0`. See "Daily service check" in
+the fault tolerance page.
+
 **Installation fails on a managed computer, or space is insufficient.** The
 initial installation requires about 6 GB and access to PyPI, Hugging Face,
 ollama.com and GitHub; see "Disk Space" for the breakdown. Corporate security policies
 frequently block these.
+
+*The entries below moved from the README when it was shortened: from "When something goes wrong", "Privacy", "Limits", "Screenshots" and "Credits and license". They are kept up to date here.*
+
+<a id="update-now"></a>**Update does not start or finish.** The message says what went wrong. In most cases, opening Details shows a command with a Copy button. Run it in Terminal, or in PowerShell on Windows. If the message lists app files you changed, the command discards those changes, so skip it if the changes were on purpose. In three cases the message gives the download page and no command: the app cannot recognize the new version's tag, the release is not on the branch your copy follows, or that branch has nothing newer than the version you have. If you were monitoring, the message comes as a notice with no command, and the app stays on the current version. If it says "Not updated. Flash Sale Helper is running.", quit the dedicated Chrome with ⌘Q, wait about 15 seconds, then click Update again.
+
+**The Comments panel is empty or shows the original text without a translation.** Check these:
+
+- Comments are translated by Hy-MT2 1.8B, TranslateGemma or Claude, and by no other engine.
+- A stream URL pasted on its own has no comments. Use the live link or `@username`.
+
+**WeChat shows a warning when a phone opens the Phone Viewing link.** If WeChat shows a warning, open the link in a browser from its top-right menu.
+
+<a id="what-the-app-contacts"></a>**What does the app contact, and what stays on my computer?** Viewer comments come from TikTok through TikTokLive, which signs its connection through the third-party Euler Stream service. The app also contacts TikTok for the stream and GitHub to check for updates. It downloads software and models from PyPI, Hugging Face, ollama.com and GitHub.
+
+Speech recognition runs on your computer. Some features send text to other services:
+
+- Translation: with DeepL, Google, Claude or an OpenAI-compatible API, caption text goes to that service. Without a local model, Automatic uses Google, and so does DeepL once its quota runs out. With Claude, viewer comments and Retranslate requests go to Anthropic too, and comments are sent as written, with nothing masked. With DeepL and captions in Simplified Chinese, your glossary is also uploaded to your DeepL account. With Claude, matching glossary entries are sent to Anthropic with the captions. See [Where caption text goes](translation-engines.md#where-caption-text-goes).
+- Product List: when you click Create, the original captions of that session go to Anthropic, whichever translation engine you use. The audio, the comments and the streamer's account name are not sent. Names the streamer says out loud are in the captions, so they are sent too. See [Product List](goods-list.md#what-is-sent-and-to-whom).
+- Comment Review: it uses rules on your computer unless you choose Claude Haiku 5.5. Then the comments that need a second look go to Anthropic, with the same viewer's previous comment if it is recent. For this review, phone numbers, links and @accounts are masked first, and nicknames are not sent. See [Comment Review](comment-review.md#optional-claude-haiku-55-review).
+
+Caption records and recognition audio clips are saved on your computer, and the app does not upload the files.
+
+Phone Viewing opens a port on your network while sharing is on and closes it when sharing is off. Phones see captions, comments and alerts, not settings, file paths, cookies or the stream address. The app's own window, where you start and stop and change settings, opens from this computer only.
+
+The flash-sale module works only in its own Chrome window, on your seller account, and its files stay on this Mac (see [What stays on your computer](flash-sale-guide.md#what-stays-on-your-computer)). LiveCueDesk reads the module's state and product titles from it on this computer; product titles are not sent to phones and are not printed in the terminal.
+
+<a id="known-limits"></a>**Known limits.** The README lists the main ones. These are the longer versions and the ones it leaves out.
+
+- On a computer without Apple Silicon or an NVIDIA GPU, recognition can fall behind. Audio more than 60 seconds behind is dropped, oldest first, and the window shows how much.
+- Phone Viewing needs the phone to be on the same network. It uses plain http, so phones get no system notifications, and sound may stop when a phone locks.
+- Select and copy text from the window, or export a whole session from Records and System → Transcripts. The window keeps the last 300 captions and 100 comments, and a reload shows the same ones again. Clear above the captions and Clear Comments in the ⋯ menu next to Comments remove them from the app too, so they do not come back after a reload; the session's transcript file still has them. Each takes two clicks: the first turns the button into Clear?, and a second click within 6 seconds clears. A phone that connects later sees the last 100 of each. The app never deletes transcripts, so clear the `transcripts` folder yourself when you no longer need them.
+- The terminal, the logs and the audit log are always in Chinese, whatever the interface language.
+- The flash-sale module runs on macOS only and with one dedicated Chrome sign-in. It depends on the LIVE Manager page as it looks now; when TikTok changes that page, it may stop finding buttons until it is updated.
+- Platform rules may not allow automated actions. Check them yourself before you use the flash-sale module; you use it at your own risk. Follow local laws, and do not rebroadcast or redistribute other people's content.
+
+<a id="credits"></a>**Credits and trademark.**
+
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and [mlx-whisper](https://github.com/ml-explore/mlx-examples): speech recognition
+- [TikTokLive](https://github.com/isaackogan/TikTokLive): viewer comments
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp): stream lookup
+- [FFmpeg](https://ffmpeg.org/): audio processing, including its RNNoise filter
+- [rnnoise-models](https://github.com/GregorR/rnnoise-models): the noise-reduction model (beguiling-drafter)
+- [Ollama](https://github.com/ollama/ollama), [Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2) and [TranslateGemma](https://ollama.com/library/translategemma): local translation
+
+TikTok is a trademark of its owner.
+
+<a id="readme-screenshots"></a>**About the screenshots and the demo.** The screenshots and the demo show made-up streams.

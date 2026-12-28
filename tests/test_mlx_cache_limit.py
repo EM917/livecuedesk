@@ -360,7 +360,7 @@ class StubServer:
         self.config = {}
         self.broadcasts = []
 
-    async def status(self, state, detail="", command=None):
+    async def status(self, state, detail="", command=None, tone=None):
         pass
 
     async def broadcast(self, msg):

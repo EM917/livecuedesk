@@ -26,8 +26,8 @@ def test_matched_form_is_the_one_actually_in_the_text():
     """apply() 要拿它去替换残留的西语，返回的必须是文本里真实出现的那个写法。"""
     from app.glossary import Glossary, parse
 
-    g = Glossary(parse("las gotas de noche => 夜间版滴剂"))
-    assert g.matching("aprovecha tus gotas de noche")[0][0] == "tus gotas de noche"
+    g = Glossary(parse("las gotas intensas => 浓郁版滴剂"))
+    assert g.matching("aprovecha tus gotas intensas")[0][0] == "tus gotas intensas"
 
 
 # ---- apply()：兜底替换的词边界 -------------------------------------------------

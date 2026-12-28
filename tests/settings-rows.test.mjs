@@ -1,4 +1,4 @@
-// 设置分组（自检 / 引擎 / 报警）几行的纯逻辑契约测试。照 tests/follow.test.mjs /
+// 模块卡片和「记录与系统」（自检 / 引擎 / 报警）几行的纯逻辑契约测试。照 tests/follow.test.mjs /
 // tests/brand.test.mjs 的加载方式（node:test，零 npm 依赖）。
 //
 // 覆盖的是 engineer.md #4 点名的那批行为：自检失败自动展开、手动收起后 hello
@@ -16,24 +16,24 @@ const { selfcheckSummary, engineSummary, watchSummary, nextAutoOpen, transcriptS
 
 // ---- selfcheckSummary：三种结论 + 签名 ----
 
-test("全部通过：只写结论、不写检查了几项，图标 pass；签名里仍带总数", () => {
+test("全部正常：只写结论、不写检查了几项，图标 pass；签名里仍带总数", () => {
   assert.deepEqual(selfcheckSummary({ fail: 0, warn: 0, total: 11 }),
-    { text: "全部通过", icon: "pass", sig: "0/0/11" });
+    { text: "全部正常", icon: "pass", sig: "0/0/11" });
   // 总数不同，文字相同（总数每个版本都在变，不该出现在摘要里）；签名因总数变而变，nextAutoOpen 才认得出「检查项增减」
   const a = selfcheckSummary({ fail: 0, warn: 0, total: 12 });
-  assert.equal(a.text, "全部通过");
+  assert.equal(a.text, "全部正常");
   assert.equal(a.sig, "0/0/12");
   assert.doesNotMatch(a.text, /\d/);
 });
 
 test("只有提醒：摘要写提醒数，图标 warn", () => {
   assert.deepEqual(selfcheckSummary({ fail: 0, warn: 2, total: 11 }),
-    { text: "通过 · 2 项提醒", icon: "warn", sig: "0/2/11" });
+    { text: "2 项提醒", icon: "warn", sig: "0/2/11" });
 });
 
 test("有失败：摘要写失败数（哪怕同时也有提醒），图标 fail", () => {
   assert.deepEqual(selfcheckSummary({ fail: 1, warn: 2, total: 11 }),
-    { text: "1 项功能未生效", icon: "fail", sig: "1/2/11" });
+    { text: "1 项异常", icon: "fail", sig: "1/2/11" });
 });
 
 test("缺 summary 字段：当 0 处理，不抛异常", () => {
@@ -62,10 +62,11 @@ test("engine=none 且没有 active/active_label：写不翻译", () => {
   assert.equal(engineSummary({ engine: "none" }).text, "不翻译");
 });
 
-test("免费额度：拼百分比和按近期速度估算的剩余小时数", () => {
+test("免费额度：主行只拼百分比；免费额度和按近期用量估算的剩余小时数在 usageNote", () => {
   const s = engineSummary({ engine: "deepl", active_label: "DeepL",
     usage: { used: 17500, limit: 35000 } });
-  assert.equal(s.text, "DeepL · 免费额度已用 50%（按近期速度约剩 0 小时）");
+  assert.equal(s.text, "DeepL · 额度已用 50%");
+  assert.equal(s.usageNote, "免费额度已用 50%，按近期用量约剩 0 小时。");
 });
 
 test("usage.limit 为 0（未设置额度）：不拼额度提示", () => {
@@ -73,12 +74,24 @@ test("usage.limit 为 0（未设置额度）：不拼额度提示", () => {
   assert.equal(s.text, "DeepL");
 });
 
-test("有回退提示：文案加「已回退 ·」前缀，hasNote 为真，sig 就是提示原文", () => {
+test("有回退提示：文案加「备用引擎 ·」前缀，hasNote 为真，sig 就是提示原文", () => {
   const s = engineSummary({ engine: "auto", active_label: "本地 Hy-MT2 1.8B",
-    note: "上次选的翻译引擎 DeepL 还没有密钥，本次先用自动" });
-  assert.equal(s.text, "已回退 · 本地 Hy-MT2 1.8B");
+    note: "DeepL 未配置密钥，字幕可能发送至 Google" });
+  assert.equal(s.text, "备用引擎 · 本地 Hy-MT2 1.8B");
   assert.equal(s.hasNote, true);
-  assert.equal(s.sig, "上次选的翻译引擎 DeepL 还没有密钥，本次先用自动");
+  assert.equal(s.sig, "DeepL 未配置密钥，字幕可能发送至 Google");
+});
+
+test("本地模型未下载：后端带了 pending_engine 就在引擎名后面写「 · 本地模型未下载」（不是「备用引擎」）；回退照旧；两样都没有没有前缀", () => {
+  const note = "本机 Ollama 里还没有 Hy-MT2 7B。下好之前继续用「Google 免费接口」；下好后自动换上。";
+  const waiting = engineSummary({ engine: "hymt2-7b", active_label: "Google 免费接口", note, pending_engine: "hymt2-7b" });
+  assert.equal(waiting.text, "Google 免费接口 · 本地模型未下载");
+  assert.equal(waiting.label, "Google 免费接口", "label 只有引擎名");
+  assert.deepEqual([waiting.waiting, waiting.hasNote, waiting.sig], [true, true, note]);
+  const fell = engineSummary({ engine: "auto", active_label: "Google 免费接口", note: "x", pending_engine: null });
+  assert.deepEqual([fell.text, fell.waiting], ["备用引擎 · Google 免费接口", false]);
+  const plain = engineSummary({ engine: "auto", active_label: "Google 免费接口", pending_engine: null });
+  assert.deepEqual([plain.text, plain.waiting, plain.hasNote], ["Google 免费接口", false, false]);
 });
 
 test("没有回退提示：hasNote 为假，sig 是空串", () => {
@@ -89,27 +102,24 @@ test("没有回退提示：hasNote 为假，sig 是空串", () => {
 
 // ---- watchSummary：开关 + 词表条数 ----
 
-test("词表非空、开关开：desc 说明会实时报警", () => {
-  assert.deepEqual(watchSummary(true, 53), {
-    mode: "开启", state: "词表 53 条", configured: true,
-    desc: "开播后会实时监听主播原话，命中立即报警（不依赖翻译，翻译再慢也不影响报警）。",
-  });
+test("词表非空：开关只改 mode 和灯，条数照写", () => {
+  assert.deepEqual(watchSummary(true, 53), { mode: "已开启", tone: "on", state: "53 个词条", list: "53 个词条", configured: true });
+  assert.deepEqual(watchSummary(false, 53), { mode: "已关闭", tone: "", state: "53 个词条", list: "53 个词条", configured: true });
 });
 
-test("词表非空、开关关：desc 说明只记审计", () => {
-  const s = watchSummary(false, 53);
-  assert.equal(s.mode, "关闭");
-  assert.equal(s.desc, "开播后不报警；命中只记入审计。要报警请先打开此开关。");
+test("词表里一条能用的都没有：不管开关状态都是红灯，卡片和「违禁词表」那一行都写明不会报警", () => {
+  const want = { mode: "无可用词条", tone: "fail", state: "不会报警", list: "无可用词条，不会报警", configured: false };
+  assert.deepEqual(watchSummary(true, 0), want);
+  assert.deepEqual(watchSummary(false, 0), want);
 });
 
-test("词表为空：不管开关状态，desc 都是「不会报警」，跟开关状态无关", () => {
-  const on = watchSummary(true, 0);
-  const off = watchSummary(false, 0);
-  assert.equal(on.state, "词表为空");
-  assert.equal(off.state, "词表为空");
-  assert.equal(on.desc, off.desc);
-  assert.equal(on.desc, "当前词表为空，本工具不会发出任何违禁词报警。");
-  assert.equal(on.configured, false);
+test("后端还没报过条数：灯和状态照开关，第三行写检查中，不当成没有词", () => {
+  for (const none of [null, undefined]) {
+    const on = watchSummary(true, none), off = watchSummary(false, none);
+    assert.deepEqual([on.tone, on.mode, on.state, on.list], ["on", "已开启", "检查中", "检查中"]);
+    assert.deepEqual([off.tone, off.mode, off.state, off.list], ["", "已关闭", "检查中", "检查中"]);
+    for (const s of [on, off]) assert.ok(!Object.values(s).some((v) => String(v).includes("不会报警")), "条数还没报上来，不写不会报警");
+  }
 });
 
 // ---- nextAutoOpen：签名没变就不动，变了才按调用方的规则展开/收起 ----
@@ -152,7 +162,7 @@ test("自检式用法：签名一变就无条件同步展开/收起——包括�
 });
 
 test("引擎回退式用法：同一条提示重放不重开；换新提示才重开；清除后 changed 为真但调用方不应用 open", () => {
-  const noteA = "上次选的翻译引擎 DeepL 还没有密钥，本次先用自动";
+  const noteA = "DeepL 未配置密钥，字幕可能发送至 Google";
   const noteB = "另一条提示";
 
   // 首次出现回退提示：展开
@@ -185,11 +195,11 @@ test("引擎回退式用法：同一条提示重放不重开；换新提示才�
 
 // ---- transcriptSummary：字幕记录行的摘要（已经存了几场）----
 
-test("字幕记录摘要：写场数；没有、0、不是数字都写「还没有」", () => {
+test("字幕记录摘要：写场数；没有、0、不是数字都写「无」", () => {
   assert.equal(transcriptSummary({ count: 1 }), "1 场");
   assert.equal(transcriptSummary({ count: 12 }), "12 场");
   assert.equal(transcriptSummary({ count: 2.9 }), "2 场", "不会写出小数");
   for (const none of [undefined, null, {}, { count: 0 }, { count: -3 }, { count: "x" }, { count: null }]) {
-    assert.equal(transcriptSummary(none), "还没有");
+    assert.equal(transcriptSummary(none), "无");
   }
 });

@@ -19,7 +19,7 @@ from app.audit import AuditLog
 from app.comments import CommentTranslator
 from app.pipeline import AUDIO_BACKLOG_WARN_SEC, Pipeline
 from app.telemetry import Telemetry
-from app.translator import (HYMT2_LARGE, HYMT2_SMALL, CachedTranslator,
+from app.translator import (BaseTranslator, HYMT2_LARGE, HYMT2_SMALL, CachedTranslator,
                             ClaudeTranslator, DeepLTranslator, GoogleWebTranslator,
                             OllamaGemmaTranslator, OllamaHyMT2Translator, OpenAITranslator)
 from tests.helpers import run
@@ -46,8 +46,8 @@ class Server:
     async def broadcast(self, msg):
         self.sent.append(msg)
 
-    async def status(self, state, detail="", command=None):
-        self.sent.append({"type": "status", "state": state, "detail": detail})
+    async def status(self, state, detail="", command=None, tone=None):
+        self.sent.append({"type": "status", "state": state, "detail": detail, "tone": tone})
 
     def of(self, kind):
         return [m for m in self.sent if m.get("type") == kind]
@@ -292,8 +292,8 @@ def test_selfcheck_fails_when_ollama_runs_without_the_configured_model(monkeypat
     seven = SimpleNamespace(name="hymt2-7b", inner=SimpleNamespace(model=HYMT2_LARGE))
     c = run(selfcheck.check_translator(SimpleNamespace(translator="hymt2-7b"), seven))
     assert c["level"] == "fail"
-    assert HYMT2_LARGE in c["detail"] and "违禁词报警不受影响" in c["detail"]
-    plain(c["detail"] + c["fix"])
+    assert HYMT2_LARGE in c["detail"] and "违禁词报警照常" in c["detail"]
+    plain(c["detail"] + c["more"])
 
     gemma = SimpleNamespace(name="gemma", inner=SimpleNamespace(model="translategemma:4b"))
     assert run(selfcheck.check_translator(SimpleNamespace(translator="gemma"),
@@ -383,7 +383,7 @@ def test_picking_a_missing_local_model_mid_live_keeps_the_current_engine(
     notices = p.server.of("notice")
     assert len(notices) == 1
     text = plain(notices[0]["text"])
-    assert "Hy-MT2 7B" in text and "本地 Hy-MT2 1.8B" in text and "停止后自动下载" in text
+    assert "Hy-MT2 7B" in text and "本地 Hy-MT2 1.8B" in text and "点「停止」后自动下载" in text
     assert p.args.translator_note == text
     assert [r["state"] for r in rows(p.audit, "model_pull")] == ["deferred"]
 
@@ -417,7 +417,9 @@ def test_picking_a_missing_local_model_while_idle_downloads_then_switches(
     p = run(scenario())
     assert state["pulls"] == [HYMT2_LARGE]
     assert p.translator is new and old.closed and p._engine_pending is None
-    assert any("本地翻译已就绪" in m["detail"] for m in p.server.of("status"))
+    assert any(m["detail"] == "本地翻译可用" for m in p.server.of("status"))
+    tones = [(m["detail"], m.get("tone")) for m in p.server.of("status")]
+    assert ("本地翻译可用", "ok") in tones               # 下好了画绿，和「语音模型已下载」一样
 
 
 def test_ollama_errors_in_a_row_are_reported_once_until_a_success(monkeypatch, tmp_path):
@@ -444,8 +446,9 @@ def test_ollama_errors_in_a_row_are_reported_once_until_a_success(monkeypatch, t
     incidents = p.server.of("incident")
     assert [m["level"] for m in incidents] == ["warn", "clear", "warn"]
     assert incidents[0]["id"] == Pipeline.ENGINE_INCIDENT
-    assert "HTTP 404" in incidents[0]["text"] and said in incidents[0]["text"]
-    assert "HTTP 500" in incidents[2]["text"]
+    assert "返回代码 404" in incidents[0]["text"] and said in incidents[0]["text"]
+    assert "返回代码 500" in incidents[2]["text"]
+    assert incidents[0]["text"].split("\n")[0].endswith("无译文 · 违禁词报警不受影响")
     plain(incidents[0]["text"])
     errors = rows(p.audit, "translation_engine_error")
     assert [(r["engine"], r["model"], r["status"], r["error"]) for r in errors] == [
@@ -583,8 +586,10 @@ def test_alert_translation_that_fails_everywhere_still_answers_the_page(tmp_path
     p = run(scenario())
     (update,) = p.server.of("alert_update")
     assert update["failed"] is True and update["why"] == "模型没有返回译文"
+    assert update["reason"] == "模型未返回译文" and update["skipped"] is False      # 电脑页面悬停里的说法
     (record,) = rows(p.audit, "alert_translation")
     assert record["ok"] is False and record["fallback"] is False
+    assert record["why"] == "模型没有返回译文" and "reason" not in record          # 审计记的还是原来那句
 
 
 # ---------------------------------------------------------------------------
@@ -631,11 +636,8 @@ def test_comments_are_never_sent_to_a_non_resident_engine(name):
     hints = [m["text"] for m in sent if m["type"] == "notice"]
     expected = comments_mod.original_only_hint(engine)
     assert hints == [expected] * 2                           # 每场一次
-    if name == "hymt2-7b":                                   # 7B 是本地模型，不能说成不是
-        assert expected == comments_mod.LARGE_MODEL_HINT
-        assert "不是本地模型" not in expected and "7B" in expected
-    else:
-        assert expected == comments_mod.REMOTE_ENGINE_HINT
+    assert expected == comments_mod.ORIGINAL_ONLY_HINT
+    assert "不是本地模型" not in expected                      # 7B 是本地模型，不能说成不是
     plain(expected)
 
 
@@ -671,7 +673,7 @@ def test_a_batch_queued_before_a_switch_to_a_remote_engine_is_not_sent():
     assert [m["state"] for m in sent if m["type"] == "comment_update"] == ["skipped"]
 
 
-def test_the_comment_hint_is_repeated_in_a_session_only_when_its_wording_changes():
+def test_the_comment_hint_is_said_once_in_a_session_whatever_the_engines():
     holder = {"tr": None}
     ct, sent = make_comments(holder, session=lambda: "同一场")
 
@@ -684,7 +686,7 @@ def test_the_comment_hint_is_repeated_in_a_session_only_when_its_wording_changes
 
     run(scenario())
     assert [m["text"] for m in sent if m["type"] == "notice"] == [
-        comments_mod.REMOTE_ENGINE_HINT, comments_mod.LARGE_MODEL_HINT]
+        comments_mod.ORIGINAL_ONLY_HINT]                      # 三种引擎同一句：一场只说一次
 
 
 def test_the_pipeline_scopes_the_comment_hint_to_the_session(monkeypatch, tmp_path):
@@ -700,7 +702,7 @@ def test_the_pipeline_scopes_the_comment_hint_to_the_session(monkeypatch, tmp_pa
 
     run(scenario())
     assert len([m for m in p.server.of("notice")
-                if m["text"] == comments_mod.REMOTE_ENGINE_HINT]) == 2
+                if m["text"] == comments_mod.ORIGINAL_ONLY_HINT]) == 2
 
 
 def test_google_exposes_its_cooldown():
@@ -731,7 +733,7 @@ def test_a_cooldown_is_announced_once_until_a_real_success(tmp_path):
 
     p = run(scenario())
     notices = [plain(m["text"]) for m in p.server.of("notice")]
-    assert len(notices) == 2 and "HTTP 429" in notices[0] and "120" in notices[0]
+    assert len(notices) == 2 and notices[0].split("\n")[0] == "翻译暂停 120 秒，字幕显示原文"
     assert [(r["engine"], r["status"], r["seconds"])
             for r in rows(p.audit, "translation_cooldown")] == [("google", 429, 120)] * 2
     assert len(session.calls) == 3
@@ -826,7 +828,7 @@ def test_no_model_download_while_live_and_it_runs_after_the_session(ollama, tmp_
     deferred = [m["text"] for m in p.server.of("notice") if "停止后自动下载" in m["text"]]
     assert len(deferred) == 1 and "Hy-MT2 1.8B" in plain(deferred[0])
     assert [r["state"] for r in rows(session_audit, "model_pull")] == ["deferred"]
-    assert any("本地翻译已就绪" in m["detail"] for m in p.server.of("status"))
+    assert any(m["detail"] == "本地翻译可用" for m in p.server.of("status"))
 
 
 def test_a_download_already_running_is_left_alone_and_noted_in_the_session(ollama, tmp_path):
@@ -1015,15 +1017,43 @@ def test_a_rejected_key_is_reported_once_and_never_falls_back_to_google(
     assert p.translator is engine and google.closed and built == ["auto"]
     (incident,) = p.server.of("incident")
     assert incident["level"] == "error"
-    assert "HTTP 403" in plain(incident["text"]) and "重新填写密钥" in incident["text"]
+    assert "返回代码 403" in plain(incident["text"]) and "重新填写密钥" in incident["text"]
+    assert incident["text"].split("\n")[0] == "翻译引擎：DeepL 密钥未被接受 · 违禁词报警不受影响"
     assert [(r["engine"], r["status"], r["model"], r["error"])
             for r in rows(p.audit, "translation_engine_error")] == [("deepl", 403, None, None)]
     assert p.args.translator_note is None
 
 
+def test_a_deepl_404_says_unavailable_without_a_model_or_a_key_to_reenter(
+        monkeypatch, tmp_path, settings_file):
+    """DeepL 没有模型可说：404 写「DeepL 不可用」；步骤只叫人换引擎，不提密钥；代码那行不带模型。"""
+    engine = ScriptedEngine("deepl", script=[("http", 404, None, 120)])
+    monkeypatch.setattr("app.pipeline.create_translator", lambda name: Fast("google"))
+
+    async def scenario():
+        p = bare_pipeline(tmp_path, engine, engine="deepl")
+        p._heal_local_engine = noop
+        await p._translate_and_update(job(1))
+        return p
+
+    p = run(scenario())
+    (incident,) = p.server.of("incident")
+    assert incident["level"] == "error"
+    assert str(incident["text"]) == (
+        "翻译引擎：DeepL 不可用 · 违禁词报警不受影响\n字幕显示原文，每 {} 秒重试一次。\n1. 点「停止」。\n"
+        "2. 在「字幕 > 翻译引擎」中更换引擎。\n返回代码 404").format(BaseTranslator.REJECT_COOLDOWN_SEC)
+    assert incident["text"].en == (
+        "Translation Engine: DeepL unavailable · Banned-term alerts not affected\n"
+        "Captions show the original text. Retrying every {} sec.\n1. Click Stop.\n"
+        "2. Choose another engine in Captions > Translation Engine.\nCode 404").format(
+            BaseTranslator.REJECT_COOLDOWN_SEC)
+    assert [(r["engine"], r["status"], r["model"], r["error"])
+            for r in rows(p.audit, "translation_engine_error")] == [("deepl", 404, None, None)]
+
+
 def test_the_rejected_key_banner_stops_promising_retries_once_the_session_ends(
         monkeypatch, tmp_path, settings_file):
-    """合并时发现的接缝：「程序每 N 秒再试一次」只在监听时成立。stream 组的收尾只撤它自己
+    """合并时发现的接缝：「每 N 秒重试一次」只在监听时成立。stream 组的收尾只撤它自己
     那几条提示，这一条原样留在停下来的界面上。收尾时改成已经发生的事和下一步。"""
     engine = ScriptedEngine("deepl", script=[("http", 403, None, 120)])
     monkeypatch.setattr("app.pipeline.create_translator", lambda name: Fast("google"))
@@ -1037,11 +1067,12 @@ def test_the_rejected_key_banner_stops_promising_retries_once_the_session_ends(
 
     p = run(scenario())
     banners = [m for m in p.server.of("incident") if m["id"] == Pipeline.ENGINE_INCIDENT]
-    assert "秒再试一次" in banners[0]["text"]
+    assert "秒重试一次" in banners[0]["text"]
     last = banners[-1]
-    assert last["level"] == "error" and "再试一次" not in last["text"]
-    assert "下一场开始后会再试" in last["text"]
-    assert "HTTP 403" in plain(last["text"]) and "重新填写密钥" in last["text"]
+    assert last["level"] == "error" and "重试一次" not in last["text"]
+    assert "下一场将再次尝试" in last["text"]
+    assert last["text"].split("\n")[0] == "翻译引擎：DeepL 密钥未被接受"
+    assert "返回代码 403" in plain(last["text"]) and "重新填写密钥" in last["text"]
     assert p._engine_rejection is None
 
 
@@ -1063,7 +1094,7 @@ def test_a_rejected_key_switches_to_a_local_model_when_there_is_one(
     assert p.args.translator == "claude"                # 下拉框里的选择不动
     assert p.server.of("caption_update")[-1]["translated"] == "本地引擎的结果"
     (notice,) = p.server.of("notice")
-    assert "Claude 返回 HTTP 401" in plain(notice["text"])
+    assert "Claude 返回代码 401" in plain(notice["text"])
     assert "本地 Hy-MT2 1.8B" in notice["text"]
     assert not p.server.of("incident")
     assert [(r["engine"], r["status"]) for r in rows(p.audit, "translation_engine_error")] \
@@ -1120,9 +1151,9 @@ def test_a_refusal_shows_the_original_and_never_switches_engines(
         == [("failed", True), ("failed", True)]
     assert not p.server.of("incident")
     (notice,) = p.server.of("notice")
-    assert "refusal" in plain(notice["text"]) and "原文" in notice["text"]
+    assert "Claude 拒答" in plain(notice["text"]) and "原文" in notice["text"].split("\n")[0]
     assert "违禁词报警不受影响" in notice["text"]
-    assert notice["text"].en.startswith("Claude didn’t translate one caption")
+    assert notice["text"].en.startswith("1 caption not translated. Showing the original text.\nClaude returned a refusal.")
     assert [(r["seq"], r["engine"], r["model"], r["category"])
             for r in rows(p.audit, "translation_refusal")] == [
         (1, "claude", "claude-haiku-5-5", "general_harms"),
@@ -1282,8 +1313,8 @@ def test_a_claude_429_is_announced_and_audited_like_the_other_engines(monkeypatc
 
     p = run(scenario())
     (notice,) = p.server.of("notice")
-    assert "HTTP 429" in plain(notice["text"]) and "20" in notice["text"]
-    assert notice["text"].en.startswith("Claude returned HTTP 429. Requests are paused for 20 sec")
+    assert plain(notice["text"]).startswith("翻译暂停 20 秒，字幕显示原文\n")
+    assert notice["text"].en.startswith("Translation paused for 20 sec. Showing the original text.\n")
     assert [(r["engine"], r["status"], r["seconds"])
             for r in rows(p.audit, "translation_cooldown")] == [("claude", 429, 20)]
     assert len(session.calls) == 1
@@ -1326,10 +1357,9 @@ def test_repeated_claude_400_or_402_puts_the_apis_words_in_a_banner(monkeypatch,
     assert [m["level"] for m in incidents] == ["error", "clear"]
     text = plain(incidents[0]["text"])
     words = "{}: {}".format(said["type"], said["message"].rstrip("."))
-    assert text.startswith("Claude 返回 HTTP {}（模型 claude-haiku-5-5）：{}。".format(status, words))
-    assert incidents[0]["text"].en.startswith(
-        "Claude returned HTTP {} (model claude-haiku-5-5): {}. Captions show the original "
-        "text".format(status, words))
+    assert text.split("\n")[0] == "翻译引擎：Claude 返回错误 · 违禁词报警不受影响"
+    assert text.endswith("\n返回代码 {}（模型 claude-haiku-5-5）：{}".format(status, words))
+    assert incidents[0]["text"].en.endswith("\nCode {} (model claude-haiku-5-5): {}".format(status, words))
     assert [(r["engine"], r["status"], r["model"], r["error"])
             for r in rows(p.audit, "translation_engine_error")] == [
         ("claude", status, "claude-haiku-5-5", "{}: {}".format(said["type"], said["message"]))]
@@ -1363,8 +1393,8 @@ def test_selfcheck_names_a_rejected_deepl_key(monkeypatch):
     tr._api = api
     c = run(selfcheck._check_deepl(
         SimpleNamespace(translator="deepl", target="zh-CN", source="es"), tr))
-    assert c["level"] == "fail" and "HTTP 403" in c["detail"]
-    assert "已就绪" not in c["detail"] and "重新填写密钥" in c["fix"]
+    assert c["level"] == "fail" and "代码 403" in c["detail"]
+    assert "已就绪" not in c["detail"] and "重新填写密钥" in c["more"]
 
 
 def test_deepl_glossary_warning_no_longer_guesses_a_cause(monkeypatch):
@@ -1380,7 +1410,7 @@ def test_deepl_glossary_warning_no_longer_guesses_a_cause(monkeypatch):
     c = run(selfcheck._check_deepl(
         SimpleNamespace(translator="deepl", target="zh-CN", source="es"), tr))
     assert c["level"] == "warn"
-    plain(c["detail"] + c["fix"])
+    plain(c["detail"] + c["state"] + c["more"])
 
 
 # ---------------------------------------------------------------------------
@@ -1421,8 +1451,8 @@ def test_selfcheck_asks_the_paid_api_once(monkeypatch, settings_file, cls, env, 
     if status == 404 and cls is ClaudeTranslator:
         assert tr.model in c["detail"]
     elif status != 200:
-        assert "HTTP {}".format(status) in c["detail"]
-    plain(c["detail"] + c["fix"])
+        assert "代码 {}".format(status) in c["detail"]
+    plain(c["detail"] + c.get("more", ""))
 
 
 def test_selfcheck_without_any_key_says_so(monkeypatch, settings_file):
@@ -1539,8 +1569,11 @@ def test_a_failed_download_replaces_the_progress_with_ollamas_words(ollama, tmp_
     p = run(scenario())
     details = [m["detail"] for m in p.server.of("status")]
     assert any("50%" in d for d in details)            # 进度确实显示过
+    tones = [m["tone"] for m in p.server.of("status")]
+    assert plain(details[0]) == "正在准备翻译模型…\n约 1.1 GB，仅需下载一次。"
+    assert (tones[0], tones[-1]) == ("attn", "attn")   # 灯：准备下载、下载失败都是黄的
     last = plain(details[-1])
-    assert "下载失败" in last and "file does not exist" in last
+    assert "翻译模型下载失败，字幕将发送至 Google" in last and "file does not exist" in last
     assert "Google 免费接口" in last and "%" not in last
     assert [(r["state"], r["error"]) for r in rows(p.audit, "model_pull")] == [
         ("start", None), ("failed", "pull model manifest: file does not exist")]
@@ -1563,7 +1596,7 @@ def test_a_progress_note_scheduled_just_before_a_failure_does_not_cover_it(
         return p
 
     details = [m["detail"] for m in run(scenario()).server.of("status")]
-    assert "下载失败" in details[-1] and "file does not exist" in details[-1]
+    assert "翻译模型下载失败，字幕将发送至 Google" in details[-1] and "file does not exist" in details[-1]
     assert not [d for d in details if "%" in d]
 
 

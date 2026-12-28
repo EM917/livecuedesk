@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "TikTok Live Translator · Audio Pipeline",
+    "title": "LiveCueDesk · Audio Pipeline",
     "locale": "en",
     "quality_profile": "showcase",
     "viewBox": [
@@ -10,7 +10,7 @@
       580
     ],
     "repository": {
-      "url": "https://github.com/EM917/tiktok-live-translator",
+      "url": "https://github.com/EM917/livecuedesk",
       "revision": "430fe06c139bb3cadc423221b6f4091702a4d51b"
     },
     "views": [

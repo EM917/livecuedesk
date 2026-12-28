@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "TikTok 直播同传 · 音频链路",
+    "title": "LiveCueDesk · 音频链路",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "viewBox": [
@@ -10,7 +10,7 @@
       810
     ],
     "repository": {
-      "url": "https://github.com/EM917/tiktok-live-translator",
+      "url": "https://github.com/EM917/livecuedesk",
       "revision": "430fe06c139bb3cadc423221b6f4091702a4d51b"
     },
     "views": [
@@ -197,7 +197,7 @@
     {
       "id": "glossary",
       "type": "database",
-      "label": "领域词表",
+      "label": "商品词表",
       "sublabel": "全局 · 本场品牌 · 主播",
       "pos": [
         330,
@@ -471,7 +471,7 @@
       "title": "字幕先出，译文后补",
       "items": [
         "识别一出结果就推原文字幕，译文回来再按 id 原地补上",
-        "领域词表按「全局 → 本场品牌 → 主播」逐层合并，同一份喂给识别热词、翻译提示和译文兜底",
+        "商品词表按「全局 → 本场品牌 → 主播」逐层合并，同一份喂给识别热词、翻译提示和译文兜底",
         "界面文字在出口（桌面广播、手机同看）才换成中文或英文；终端、日志、审计永远是中文"
       ]
     },

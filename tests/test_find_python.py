@@ -31,8 +31,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 FINDER = ROOT / "tools" / "find_python.sh"
-APP_DIR = "TikTok Live Translator.app"
-LAUNCHER = ROOT / APP_DIR / "Contents" / "MacOS" / "TikTokLiveTranslator"
+APP_DIR = "LiveCueDesk.app"
+LAUNCHER = ROOT / APP_DIR / "Contents" / "MacOS" / "LiveCueDesk"
 START_COMMAND = ROOT / "Start.command"
 BASH = "/bin/bash"
 
@@ -630,3 +630,74 @@ def test_both_launchers_pass_the_project_root():
         calls = [line.strip() for line in text.splitlines() if call.search(line) and "$(" in line]
         assert len(calls) == 1, (script.name, calls)
         assert calls[0].startswith('PY="$(find_python "$'), (script.name, calls[0])
+
+
+# ---- Start.command：崩了自己起来的看护（app/supervisor.py）-----------------------------------
+
+def _supervised_project(w):
+    exe = _launcher_project(w)
+    (w.root / "app").mkdir()
+    (w.root / "app" / "supervisor.py").write_text("X = 1\n", encoding="utf-8")
+    return exe
+
+
+def test_start_command_goes_through_the_supervisor_when_everything_allows_it(w):
+    exe = _supervised_project(w)
+    proc, calls = _run(w, w.root / START_COMMAND.name, "--browser")
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+    assert calls[-1] == [str(exe), "-m", "app.supervisor", "--", str(exe), "main.py", "--browser"]
+    # 语法探测那一次 -I -c 调用也被假 python 记下了
+    assert any(c[1:2] == ["-I"] and c[2:3] == ["-c"] for c in calls[:-1])
+
+
+def test_start_command_without_arguments_is_supervised(w):
+    exe = _supervised_project(w)
+    proc, calls = _run(w, w.root / START_COMMAND.name)
+    assert calls[-1] == [str(exe), "-m", "app.supervisor", "--", str(exe), "main.py"]
+
+
+@pytest.mark.parametrize("args", [("--demo",), ("--doctor",), ("-h",), ("--help",),
+                                  ("https://example.invalid/@x/live",), ("http://example.invalid/a.flv",),
+                                  ("--browser", "--demo")])
+def test_start_command_execs_the_original_command_for_these_arguments(w, args):
+    exe = _supervised_project(w)
+    proc, calls = _run(w, w.root / START_COMMAND.name, *args)
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+    assert calls[-1] == [str(exe), "main.py"] + list(args)
+    assert not any("app.supervisor" in " ".join(c) for c in calls)
+
+
+def test_start_command_execs_the_original_command_without_the_supervisor_file(w):
+    exe = _launcher_project(w)
+    proc, calls = _run(w, w.root / START_COMMAND.name)
+    assert calls[-1] == [str(exe), "main.py"]
+
+
+def test_start_command_execs_the_original_command_with_the_marker_file(w):
+    exe = _supervised_project(w)
+    (w.root / ".no-supervise").write_text("", encoding="utf-8")
+    proc, calls = _run(w, w.root / START_COMMAND.name)
+    assert calls[-1] == [str(exe), "main.py"]
+
+
+def test_start_command_execs_the_original_command_with_the_env_switch(w, monkeypatch):
+    exe = _supervised_project(w)
+    script = w.root / START_COMMAND.name
+    launch_bin = w.tmp / "launch-bin-env"
+    launch_bin.mkdir()
+    for name in ("dirname", "readlink"):
+        (launch_bin / name).symlink_to(shutil.which(name))
+    env = {"PATH": str(launch_bin), "HOME": str(w.tmp), "TLT_PROBE_LOG": str(w.log), "TLT_SUPERVISE": "0"}
+    proc = subprocess.run([BASH, str(script)], env=env, cwd=str(w.tmp), capture_output=True, timeout=60)
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
+    calls = [line.split("\037") for line in w.log.read_text(encoding="utf-8").splitlines()]
+    assert calls[-1] == [str(exe), "main.py"]
+
+
+def test_start_command_does_not_use_the_supervisor_when_it_does_not_parse(w):
+    """看护文件不完整（语法探测失败）：不让它挡住启动。假解释器对 -I 探测返回 1。"""
+    exe = _supervised_project(w)
+    exe.write_text("#!/bin/sh\n" + _LOG_SELF + 'case "$1" in -I) exit 1;; esac\necho 3.13\nexit 0\n',
+                   encoding="utf-8")
+    proc, calls = _run(w, w.root / START_COMMAND.name)
+    assert calls[-1] == [str(exe), "main.py"]

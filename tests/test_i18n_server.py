@@ -1,5 +1,5 @@
 """英文界面的服务端出口（spec §2.2、§2.4、§7）：桌面广播、hello 与回放、桌面首页、手机页与
-手机消息的派生英文字段，以及设置里换界面语言那一支。
+手机消息的派生英文字段，以及在「记录与系统」里换界面语言那一支。
 
 两件事贯穿全文件：
 1. 闸关着（且没有一次性覆盖）时，一切与改造前逐字节相同——广播发出去的就是原消息本身，
@@ -407,7 +407,7 @@ def test_messages_the_test_feeds_directly_are_skipped(net):
 
     server = CaptionServer(port=0)
     run(server.broadcast({"type": "incident", "id": "a", "text": "电脑休眠过"}))
-    run(server.status("idle", "本次没有自动更新"))
+    run(server.status("idle", "未更新，程序文件已修改"))
     asyncio.run(Wrapped(port=0).broadcast({"type": "notice", "text": "夹具"}))
     _phone_hub().fanout({"type": "incident", "id": "a", "text": "电脑休眠过"})
     assert net == []
@@ -415,6 +415,16 @@ def test_messages_the_test_feeds_directly_are_skipped(net):
     send = _producer("send", "async def send(server, msg):\n    await server.broadcast(msg)\n")
     run(send(Wrapped(port=0), {"type": "notice", "text": "漏写了 L"}))
     assert [h[:4] for h in net] == [("plain", "notice", "text", "漏写了 L")]
+
+
+def test_the_net_sees_the_count_and_every_detail_line_of_the_disk_list(net):
+    """磁盘列表的 count（确认框里用）和 detail（列表，一行一句）漏写 L() 时，两处都要报出来。"""
+    send = _producer("send", "async def send(server, msg):\n    await server.broadcast(msg)\n")
+    item = {"id": "logs:all", "label": L("全部审计日志", "All audit logs"), "note": "", "count": "十二个文件",
+            "detail": [L("删除后不影响程序运行", "Deleting them doesn’t affect the app"), "漏写了 L"]}
+    run(send(CaptionServer(port=0), {"type": "disk", "free": 1, "items": [item]}))
+    assert [h[:4] for h in net] == [("plain", "disk", "items[].count", "十二个文件"),
+                                    ("plain", "disk", "items[].detail[]", "漏写了 L")]
 
 
 def test_the_net_is_off_in_production(net, monkeypatch):
@@ -427,12 +437,20 @@ def test_the_net_is_off_in_production(net, monkeypatch):
 def test_ui_values_walks_nested_config_paths():
     msg = {"type": "config",
            "incidents": {"a": {"text": "一"}, "b": {"text": L("二", "two")}},
-           "selfcheck": {"checks": [{"name": "甲", "detail": "乙", "fix": ""}]},
+           "selfcheck": {"checks": [{"name": "甲", "detail": "乙", "fix": "",
+                                     "state": "戊", "note": "己", "more": "庚", "more_label": "辛", "dot": "off"}]},
+           "disk": {"free": 1, "items": [{"id": "logs:all", "label": "子", "note": "丑", "count": "寅",
+                                          "detail": ["卯", "辰"]}]},
            "viewer": {"note": "丙", "qr_rows": ["##"]}, "target_lang": "zh-CN"}
     got = sorted((path, str(value)) for path, value in i18n.ui_values(msg))
-    assert got == [("incidents.*.text", "一"), ("incidents.*.text", "二"),
+    assert got == [("disk.items[].count", "寅"), ("disk.items[].detail[]", "卯"),
+                   ("disk.items[].detail[]", "辰"), ("disk.items[].label", "子"),
+                   ("disk.items[].note", "丑"),
+                   ("incidents.*.text", "一"), ("incidents.*.text", "二"),
                    ("selfcheck.checks[].detail", "乙"), ("selfcheck.checks[].fix", ""),
-                   ("selfcheck.checks[].name", "甲"), ("viewer.note", "丙")]
+                   ("selfcheck.checks[].more", "庚"), ("selfcheck.checks[].more_label", "辛"),
+                   ("selfcheck.checks[].name", "甲"), ("selfcheck.checks[].note", "己"),
+                   ("selfcheck.checks[].state", "戊"), ("viewer.note", "丙")]
     assert list(i18n.ui_values({"type": "stats", "x": "中"})) == []
     assert list(i18n.ui_values("not a dict")) == []
 

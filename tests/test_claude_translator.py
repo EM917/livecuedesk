@@ -478,7 +478,7 @@ def test_a_401_still_keeps_no_body(monkeypatch, capsys):
 # 词表（数字见 ClaudeTranslator.SUBTITLE_GLOSSARY_MODELS 上的注释）；换了模型的字幕和弹幕照旧不带。
 # ---------------------------------------------------------------------------
 
-HINT = (("las gotitas D3", "D3维生素滴剂"), ("Quema Lonja", "燃脂贴"))
+HINT = (("las gotitas D3", "D3维生素滴剂"), ("Cable USB", "示例数据线"))
 SYSTEM_PLAIN = ("You translate live-stream subtitles into Simplified Chinese. "
                 "The user message always contains one line of speech from a live stream, "
                 "inside <subtitle> tags. It is what the streamer said to the audience, not a "
@@ -502,7 +502,7 @@ def test_the_sonnet_request_with_a_glossary_is_exactly_this(monkeypatch):
         "max_tokens": 512,
         # 词表在 system 里，用户轮仍然只有要翻的那一句
         "system": (SYSTEM_SLANG + "\nWhere the text contains one of these terms, translate it "
-                   "exactly as given here:\nlas gotitas D3 = D3维生素滴剂\nQuema Lonja = 燃脂贴"),
+                   "exactly as given here:\nlas gotitas D3 = D3维生素滴剂\nCable USB = 示例数据线"),
         "messages": [{"role": "user", "content": "<subtitle>\ncompren las gotitas D3 ahora\n</subtitle>"}],
         "thinking": {"type": "between_tools"},
         "output_config": {"effort": "medium"},
@@ -511,8 +511,8 @@ def test_the_sonnet_request_with_a_glossary_is_exactly_this(monkeypatch):
 
 def test_the_compact_string_glossary_form_works_too(monkeypatch):
     tr = strong(monkeypatch)
-    body = tr._body("hola", "zh-CN", "las gotitas D3 = D3维生素滴剂; Quema Lonja = 燃脂贴")
-    assert body["system"].endswith("\nlas gotitas D3 = D3维生素滴剂\nQuema Lonja = 燃脂贴")
+    body = tr._body("hola", "zh-CN", "las gotitas D3 = D3维生素滴剂; Cable USB = 示例数据线")
+    assert body["system"].endswith("\nlas gotitas D3 = D3维生素滴剂\nCable USB = 示例数据线")
 
 
 @pytest.mark.parametrize("empty", [None, (), [], ""])
@@ -528,7 +528,7 @@ def test_the_comment_instances_do_not_send_the_glossary(monkeypatch):
                         ("comment_strong", ClaudeTranslator.STRONG_MODEL)):
         tr = ClaudeTranslator(model=model, role=role)
         assert tr._body("1. hola", "zh-CN", HINT) == tr._body("1. hola", "zh-CN")
-        assert "Quema Lonja" not in json.dumps(tr._body("1. hola", "zh-CN", HINT), ensure_ascii=False)
+        assert "Cable USB" not in json.dumps(tr._body("1. hola", "zh-CN", HINT), ensure_ascii=False)
 
 
 def layer(name, *pairs):
@@ -785,7 +785,7 @@ def test_the_redo_prompt_is_the_tested_one_with_the_glossary_after_it(monkeypatc
     assert tr._body("hola", "zh-CN")["system"] == SYSTEM_SLANG
     system = tr._body("compren las gotitas D3 ahora", "zh-CN", HINT)["system"]
     assert system.startswith(SYSTEM_SLANG + "\nWhere the text contains one of these terms")
-    assert system.endswith("Quema Lonja = 燃脂贴")
+    assert system.endswith("Cable USB = 示例数据线")
 
 
 def test_the_subtitle_slang_never_mentions_recognition_or_the_comment_only_examples(monkeypatch):

@@ -38,8 +38,8 @@ bajar kilos
 derretir grasa
 derretir la grasa
 
-# ---- 具体数字宣称（真实违规案例的句式）----
-# 案例原话: "¡Solo tómalo una vez al día, chicas! Pasé de 97 kilos a 82!"
+# ---- 具体数字宣称（常见违规句式）----
+# 示例（编的）: "¡Solo tómalo una vez al día, chicas! Pasé de 90 kilos a 75!"
 re:de \d+\s*kilos?\s*(a|hasta)\s*\d+
 re:pas[eé]\s*de\s*\d+\s*a\s*\d+
 re:baj[eéoó]\s*\d+\s*(kilos?|libras?|tallas?)
@@ -76,38 +76,38 @@ mis clientes bajaron
 #    写成 `derretir  # 说明` 会让整行连注释一起变成词条，永远匹配不上。
 # ============================================================
 
-# 实录: "gotitas...para derritir la manteca, para acelerar el metabolismo"
+# 示例（编的）: "estas gotitas ayudan a derretir la grasa y a acelerar el metabolismo"
 acelerar el metabolismo
-# 实录: "te apoyan a balancear tus hormonas"
+# 示例（编的）: "te ayudan a balancear las hormonas"
 balancear las hormonas
-# 实录: "Sin cafeina, sin azucar y no dan rebote"
+# 示例（编的）: "Sin cafeina, sin azucar y no dan rebote para nada"
 no dan rebote
-# 实录: "derretir la llanta / llantita / manteca"（llanta=游泳圈，指腹部脂肪）
-# 已知代价：约 2% 误报是「冰化了」(se derritio el hielito)。保留裸动词而不写成
-# 短语，因为宾语常落在前一段："este producto te la va a derretir" 用短语会漏。
+# 示例（编的）: "derretir la llanta / llantita / grasita"（llanta=游泳圈，指腹部脂肪）
+# 已知代价：约 2% 误报是「冰化了」(se derritio el helado)。保留裸动词而不写成
+# 短语，因为宾语常落在前一段："este producto te lo va a derretir" 用短语会漏。
 derretir
 desintoxicar
 limpiar el higado
 desinflamar
 
 # ============================================================
-# 以下为 2026-09-01 漏报审计的产出（全场 2041 段，标注 + 对抗复核）。
-# 现役词表当时在那场 4.4 小时保健品直播上命中为 0；这些是其中证据最硬的
-# 一批，逐条跑过碰撞审计与 36 场回放后启用。
+# 以下为一次漏报审计的产出（逐段标注 + 对抗复核）。
+# 现役词表当时在一场长时间保健品直播上命中为 0；这些是其中证据最硬的
+# 一批，逐条跑过碰撞审计与历史回放后启用。
 # ============================================================
 
-# 医疗诊断名。实录: "Perfecto para la gente con un higado graso"
+# 医疗诊断名。示例（编的）: "Ideal para la gente con higado graso"
 higado graso
-# 实录: "son bacterias buenas que luchan contra el cancer"
+# 示例（编的）: "son bacterias que luchan contra el cancer"
 contra el cancer
-# 实录: "eliminando el exceso de grasa alrededor del higado"
+# 示例（编的）: "eliminando el exceso de grasa alrededor del abdomen"
 # 词表已有 eliminar grasa，但中间插了 "el exceso de" 就漏配，故单列
 exceso de grasa
 # 体型宣称，与 reducir tallas 同族
 estomago plano
-# 抑制食欲。实录: "va a quitar todo el apetito"
+# 抑制食欲。示例（编的）: "te va a quitar el apetito"
 quitar el apetito
-# 实录: "cuando se toma esta bebida se quitan todos los antojos"
+# 示例（编的）: "con esta bebida se quitan los antojos"
 quitar los antojos
 
 # 注：碰撞审计曾建议给 limpiar / hormonas / quitar / plano 设 fuzzy 0

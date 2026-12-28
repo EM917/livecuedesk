@@ -256,8 +256,8 @@ def test_calling_a_friend_with_an_at_mention_is_not_a_redirect(text):
 
 
 @pytest.mark.parametrize("text", [                                                  # #7
-    "sigueme en @x_tienda", "mi ig @x_tienda", "vengan a mi live @x_tienda", "siganme en instagram @tienda.bella22",
-    "buscame como @x_tienda", "mi instagram @fulana_77", "ig: tiendabella22 mas barato en mi tienda",
+    "sigueme en @x_tienda", "mi ig @x_tienda", "vengan a mi live @x_tienda", "siganme en instagram @demo.cuenta07",
+    "buscame como @x_tienda", "mi instagram @fulana_77", "ig: democuenta07 mas barato en mi tienda",
 ])
 def test_an_at_handle_introduced_by_an_account_label_is_still_a_redirect(text):
     assert lvl(text) == "alert", text
@@ -285,17 +285,17 @@ def test_phone_plus_the_streamers_own_handle_is_just_a_phone_note():            
 
 
 def test_an_email_address_is_a_contact_not_a_link():                                # #31
-    assert cg.url_hits(cg.light("mi correo es maria.lopez88@gmail.com")) == []
-    assert cg.email_hits(cg.light("mi correo es maria.lopez88@gmail.com")) == ["maria.lopez88@gmail.com"]
-    r = judge("mi correo es maria.lopez88@gmail.com para el recibo")
+    assert cg.url_hits(cg.light("mi correo es maria.lopez88@example.com")) == []
+    assert cg.email_hits(cg.light("mi correo es maria.lopez88@example.com")) == ["maria.lopez88@example.com"]
+    r = judge("mi correo es maria.lopez88@example.com para el recibo")
     assert (r["lvl"], r["cats"], r["tier"]) == ("note", ["promo_contact"], "struct")
-    for text in ("mandame mensaje a maria.lopez88@gmail.com", "vengan a mi live maria@gmail.com",
-                 "escribeme a juan@gmail.com"):
+    for text in ("mandame mensaje a maria.lopez88@example.com", "vengan a mi live maria@example.com",
+                 "escribeme a juan@example.com"):
         r = judge(text)
         assert r["lvl"] == "alert" and "promo_link" not in r["cats"], text
         assert not cg.auto_markable(r) or r["tier"] == "red"
     # 邮箱用户名里的数字不是电话
-    assert cg.phone_hits(cg.light("juan5512345678@gmail.com")) == []
+    assert cg.phone_hits(cg.light("juan5512345678@example.com")) == []
 
 
 @pytest.mark.parametrize("text", [                                                  # #28
@@ -1018,18 +1018,18 @@ def test_a_quoted_accusation_without_a_pero_after_it_is_still_amber(text):
 # ---- @账号标签、电话、邮箱、链接（#7 #19 #31 #15 #16 #49 #36）
 
 @pytest.mark.parametrize("text", [                                                  # #7
-    "sígueme en @tienda22", "síganme en @tienda22", "SÍGANME EN @TIENDA22", "mi página @tienda22 escribeme",
-    "búscame como @tienda22", "encuéntrame como @tienda22",
+    "sígueme en @demo07", "síganme en @demo07", "SÍGANME EN @DEMO07", "mi página @demo07 escribeme",
+    "búscame como @demo07", "encuéntrame como @demo07",
 ])
 def test_accented_account_labels_still_make_the_at_handle_a_redirect(text):
     r = judge(text)
     assert (r["lvl"], r["cats"], r["tier"]) == ("alert", ["promo_contact"], "struct"), text
-    assert cg.handle_hits(cg.light(text)) == ["tienda22"]
+    assert cg.handle_hits(cg.light(text)) == ["demo07"]
 
 
 @pytest.mark.parametrize("text", [                                                  # #7
-    "sigueme @lupita_ventas", "dm me @lupita_ventas", "follow me @x_tienda", "siganme @tienda.bella22",
-    "escribeme @tienda22", "agregame @tienda22",
+    "sigueme @lupita_ventas", "dm me @lupita_ventas", "follow me @x_tienda", "siganme @demo.cuenta07",
+    "escribeme @demo07", "agregame @demo07",
 ])
 def test_an_imperative_right_before_the_at_handle_is_a_redirect(text):
     assert lvl(text) == "alert", text
@@ -1467,14 +1467,14 @@ def test_more_worried_buyer_phrasings_are_cut_like_a_denial(text):
 
 
 @pytest.mark.parametrize("text", [                                                  # #7 复核
-    "Sígueme en TikTok \U0001F449 @tienda22", "IG ➡️ @tienda22 escribeme", "siganme \U0001F449 @tienda22",
-    "sigueme en mi ig es @tienda22", "siganme en instagram de @tienda22", "siganme!! @tienda22",
-    "tiktok: @tienda22 escribeme", "ig - @tienda22 escribeme",
+    "Sígueme en TikTok \U0001F449 @demo07", "IG ➡️ @demo07 escribeme", "siganme \U0001F449 @demo07",
+    "sigueme en mi ig es @demo07", "siganme en instagram de @demo07", "siganme!! @demo07",
+    "tiktok: @demo07 escribeme", "ig - @demo07 escribeme",
 ])
 def test_an_account_label_followed_by_an_emoji_or_a_connector_word_and_the_handle_is_still_a_redirect(text):
     r = judge(text)
     assert (r["lvl"], r["cats"], r["tier"]) == ("alert", ["promo_contact"], "struct"), (text, r)
-    assert set(cg.handle_hits(cg.light(text))) == {"tienda22"}, text
+    assert set(cg.handle_hits(cg.light(text))) == {"demo07"}, text
 
 
 @pytest.mark.parametrize("text", [                                                  # #7 复核：朋友对话仍不算
@@ -1547,8 +1547,8 @@ def test_a_link_with_an_x_at_in_front_of_the_domain_is_still_a_link(text):
     assert (r["lvl"], r["cats"]) == ("alert", ["promo_link"]), (text, r)
 
 
-@pytest.mark.parametrize("text", ["escribeme a ana@gmail.com", "ana@gmail.com.", "ana@gmail.com, gracias",
-                                  "ana@gmail.com.mx"])
+@pytest.mark.parametrize("text", ["escribeme a ana@example.com", "ana@example.com.", "ana@example.com, gracias",
+                                  "ana@example.com.mx"])
 def test_a_plain_email_address_is_still_an_email_not_a_link(text):
     assert cg.email_hits(cg.light(text)) and cg.url_hits(cg.light(text)) == [], text
 

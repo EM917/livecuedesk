@@ -101,6 +101,32 @@ def test_the_net_sees_a_folder_being_created_in_the_repo(glossary_net):
         ("os.mkdir", "profiles/no-such-dir/child")]
 
 
+@pytest.mark.skipif(os.unlink not in os.supports_dir_fd, reason="这个系统的 os.remove 不支持目录句柄")
+def test_deleting_by_folder_handle_inside_a_temp_dir_is_not_a_hit(glossary_net, tmp_path, monkeypatch):
+    """shutil.rmtree 收拾旧临时目录时是「打开目录、按目录句柄删里面的裸文件名」：审计事件里只有裸名字，网不能把它
+    按当前目录（仓库根）拼成仓库里的路径——那是误报（整套末尾曾列出「os.remove banned_terms.txt ×几百」）。
+    真删仓库根上的那个文件（不带句柄）照样要记，见下面一条。"""
+    (tmp_path / "banned_terms.txt").write_text("x", encoding="utf-8")
+    (tmp_path / "glossary.txt").write_text("x", encoding="utf-8")
+    monkeypatch.chdir(REPO)
+    fd = os.open(str(tmp_path), os.O_RDONLY)
+    try:
+        os.remove("banned_terms.txt", dir_fd=fd)
+        os.rename("glossary.txt", "glossary.txt.moved", src_dir_fd=fd, dst_dir_fd=fd)
+    finally:
+        os.close(fd)
+    assert glossary_net == []
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["glossary.txt.moved"]
+
+
+def test_deleting_a_bare_name_without_a_folder_handle_is_still_a_hit(glossary_net, monkeypatch):
+    monkeypatch.chdir(REPO)
+    with pytest.raises(FileNotFoundError):
+        os.remove("banned_terms.txt.net-probe")           # 没有句柄：就是仓库根上的那个名字
+    assert [(event, path) for _test, event, path in glossary_net] == [
+        ("os.remove", "banned_terms.txt.net-probe")]
+
+
 def test_reading_a_tracked_readme_is_not_a_hit(glossary_net):
     """入库的说明文件和 *.example.txt 模板是公开的、本机和 CI 一样：只读不算（tests/test_readme_one_page.py
     要扫 brands/README.md）。"""

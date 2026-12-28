@@ -1,6 +1,6 @@
 """拉流收尾每一步都有上限（app/audio.py FFmpegAudioSource，2026-10-19）。
 
-10-18 那场 91 分钟的静默卡住，在 wait() 要等管道断开的解释器上（3.12、3.13.5 这类没带 gh-119710 修复的版本）的机制（asr-bench/live-stability/design.md §1.3）：
+10-18 那场 91 分钟的静默卡住，在 wait() 要等管道断开的解释器上（3.12、3.13.5 这类没带 gh-119710 修复的版本）的机制（设计记录不在本仓库）：
 ffmpeg 停在探测阶段、把音频攒在手里；看门狗到点后程序不再读 stdout、发 SIGTERM；ffmpeg 一次写出攒下的
 音频，超过 StreamReader 缓冲上限两倍，asyncio 就暂停读这根管道；kill 之后暂停的管道读不到 EOF，
 Process.wait() 永远不返回。这里用一个几行 Python 的假 ffmpeg（tests/fixtures/fake_ffmpeg.py）造出
@@ -63,7 +63,7 @@ def wait_waits_for_a_paused_pipe():
     """能力探测，不看版本号：先登记 wait()，再让子进程退出，而它的 stdout 管道暂停着读（读不到 EOF、
     管道一直「连着」）——这个解释器的 Process.wait() 还返回吗？True = 不返回（3.12、3.13.5：要等所有
     管道断开，正是 10-18 的卡法）；False = 进程一退出就返回（3.9、3.14、带 gh-119710 的 3.13.x）。
-    本机五个解释器各跑 8 次结果一致（asr-bench/live-stability/ci-fix/probe_paused_pipe.py）。"""
+    本机五个解释器各跑 8 次结果一致（探测脚本不在本仓库）。"""
     async def probe():
         loop = asyncio.get_running_loop()
         transport, protocol = await loop.subprocess_exec(

@@ -22,8 +22,8 @@
 收尾途中的第二个信号才读得到。同一次退出的回声不算「又收到」（见 Dispatch）：关 Start.command 的终端窗口时，
 登录 shell 是 zsh 的话进程会收到两个 SIGHUP，以前第二个直接把进程结束掉，第一次的收尾还没开始写。
 
-这个模块不含中文字面量、自己不打印：要打印的中文交给调用方（main.py）。测试不 import main（CLAUDE.md 的
-「测试里别 import main」），逻辑都在这里测。
+这个模块不含中文字面量、自己不打印：要打印的中文交给调用方（main.py）。测试不 import main（它在模块级
+就跑 ensure_env()，会把 pytest 进程 execv 掉，见 tests/test_bug_sweep2.py），逻辑都在这里测。
 """
 import os
 import signal

@@ -1,12 +1,12 @@
 # i18n: done
-"""待机时提前下载语音识别模型：自检「语音识别」一行的「现在下载」。Pipeline 通过 AsrPrefetchMixin
+"""待机时提前下载语音识别模型：自检「语音识别」一行的「下载」。Pipeline 通过 AsrPrefetchMixin
 继承这些方法（写法同 app/pipeline_engine.py）。
 
 为什么有它：2026-10-29 用户在新 Mac 上第一次真正开播。新装机第一次点「开始翻译」，要先拿到流地址，
 然后 _run_session 才去加载识别模型——large-v3 约 3.1 GB 就是在这时候下载的，直播已经开始了，字幕要等它下完。
 自检知道模型还没下，可以前只写「首次开播需先下载模型」，没写多大，也没有能点的地方；整个程序没有提前
 下载的入口。翻译模型（Ollama，约 1.1 GB）启动时已经会在后台自己下（pipeline_engine.ensure_local_translator），
-识别模型这里**不自动下**：只在中控点了「现在下载」时下，不改默认模型。
+识别模型这里**不自动下**：只在中控点了「下载」时下，不改默认模型。
 
 规则：
 - 只在待机时下。连接中、直播中（_stream_active）、一键更新进行中（_update_in_progress）收到指令一律不下：
@@ -25,13 +25,20 @@ self._stream_active、self._update_in_progress、self._model_download_progress�
 """
 import asyncio
 
-from .i18n import L, bimap, of
+from .i18n import L, bimap, of, with_detail
 
 
 class AsrPrefetchMixin:
     # 下载时磁盘上除了模型本身还要多留这么多（MB）：HF 先写 .incomplete 再挪进 blobs，审计日志和识别音频
     # 片段也在同一块盘上
     ASR_FETCH_SPARE_MB = 1000
+
+    @staticmethod
+    def _plain_size(size_mb):
+        """主行里的大小：「3.1 GB」「484 MB」；不知道多大是空串。"""
+        if not size_mb:
+            return ""
+        return "{:.1f} GB".format(size_mb / 1000) if size_mb >= 1000 else "{} MB".format(size_mb)
 
     def _asr_fetching(self):
         """识别模型的提前下载是不是还没完。线程里的下载取消不掉：发起它的任务被取消了，线程还在下也算。"""
@@ -51,7 +58,7 @@ class AsrPrefetchMixin:
         里等（同 apply_update）。只有本机页面发得出来：手机入站只认 retranslate（app/viewer.py
         _handle_inbound），浮窗页的入站一律丢弃（app/server.py）。返回 None。
 
-        没起下载就返回的几条路也重发那一行（_refresh_asr_check）：页面一点就把按钮置灰成「正在下载…」
+        没起下载就返回的几条路也重发那一行（_refresh_asr_check）：页面一点就把按钮置灰成「下载中」
         （web/app.js asrFetchButton），只有服务端重发这一行才把它放回来。不重发，按钮就一直灰着，点不了第二次。"""
         if self._stream_active() or self._update_in_progress():
             # 按钮在这些时候是灰的；还能收到，多半是页面停在旧状态。不下，只在终端留一句
@@ -81,11 +88,10 @@ class AsrPrefetchMixin:
             fetch["settled"] = True
         if outcome == "done":
             print("[信息] 识别模型 {} 已下载".format(fetch["model"]))
-            if not self._asr_session_busy():    # 已经开播了：「可以开始了」这句不对，开播那边自己在说
-                await self._provision_note(L("语音识别模型已下载，可以开始了。",
-                                             "The speech model is downloaded. You can start now."))
-        # 下完：那一行变绿、按钮没了；失败、磁盘不够没下：按钮回来。磁盘不够那条也要重发——那句话叫中控「腾出
-        # 空间后再点」，页面上的按钮却还是点击时置灰的「正在下载…」，不重发就再也点不了
+            if not self._asr_session_busy():    # 已经开播了：开播那边自己在说
+                await self._provision_note(L("语音模型已下载", "Speech model downloaded"), tone="ok")
+        # 下完：那一行变绿、按钮没了；失败、磁盘不够没下：按钮回来。磁盘不够那条也要重发——那句话叫中控清理
+        # 空间后再点，页面上的按钮却还是点击时置灰的「下载中」，不重发就再也点不了
         await self._refresh_asr_check()
 
     async def _fetch_asr_once(self, fetch):
@@ -101,22 +107,18 @@ class AsrPrefetchMixin:
             size_mb = asr.MODEL_SIZES_MB.get(model)
             free = await loop.run_in_executor(None, diskspace.free_bytes, diskspace.hf_hub_dir())
             if size_mb and free is not None and free < (size_mb + self.ASR_FETCH_SPARE_MB) * 10 ** 6:
-                text = L("磁盘剩余 {:.1f} GB，语音识别模型 {} 约 {:.1f} GB，下载时还要多留 {} GB，这次没有下载。"
-                         "腾出空间后再点「现在下载」。",
-                         "{:.1f} GB of storage is available. Speech model {} needs about {:.1f} GB, plus "
-                         "{} GB to spare while downloading, so it wasn’t downloaded. Free up some space, "
-                         "then click Download Now again.").format(
-                    free / 10 ** 9, model, size_mb / 1000, self.ASR_FETCH_SPARE_MB // 1000)
-                print("[警告] " + text)
-                await self._provision_note(text)
+                gb = (free / 10 ** 9, (size_mb + self.ASR_FETCH_SPARE_MB) / 1000)
+                print("[警告] 空间不够，没下载。只剩 {:.1f} GB，要 {:.1f} GB。腾点空间，再点「现在下载」。".format(*gb))
+                await self._provision_note(
+                    L("空间不足，无法下载语音模型\n剩余 {:.1f} GB，需要 {:.1f} GB。\n清理空间后，再次点「下载」。",
+                      "Not enough space for the speech model\n{:.1f} GB available, {:.1f} GB needed.\n"
+                      "Free up space, then click Download again.").format(*gb), tone="attn")
                 return "refused"
             await self._refresh_asr_check()          # 那一行转成「正在下载」，按钮置灰
-            size = selfcheck._size_text(size_mb)
+            size = self._plain_size(size_mb)
             await self._provision_note(
-                (L("正在下载语音识别模型 {}（{}，只需这一次）…",
-                   "Downloading speech model {} ({}, only needed once)…").format(model, size) if size
-                 else L("正在下载语音识别模型 {}（只需这一次）…",
-                        "Downloading speech model {} (only needed once)…").format(model)))
+                L("正在下载语音模型{}…", "Downloading speech model{}…").format(" · " + size if size else ""),
+                tone="attn")
             print("[信息] 开始提前下载识别模型：{}/{}".format(backend, model))
             fetch["future"] = loop.run_in_executor(None, asr.fetch_model, backend, model)
             # share=fetch：记下这份下载的起点（fetch["baseline"]），下到一半点了开始，开播那边的进度从同一个起点算
@@ -133,15 +135,14 @@ class AsrPrefetchMixin:
         except Exception as exc:
             print("[警告] 识别模型没能提前下载完：{}".format(exc))
             await self._provision_note(
-                L("语音识别模型没能下载完（{}）。可以再点一次「现在下载」；不点的话，第一次点「开始翻译」时才下载。",
-                  "Couldn’t finish downloading the speech model. Click Download Now to try again. Otherwise "
-                  "it downloads the first time you click Start. Details: {}").format(
-                    bimap(lambda s: s[:160], of(exc))))
+                L("语音模型下载失败\n技术细节：{}\n再次点「下载」重试。",
+                  "Speech model download failed\nDetails: {}\nClick Download to try again.").format(
+                    bimap(lambda s: s[:160], of(exc))), tone="attn")
             return "failed"
 
     def _asr_session_busy(self):
         """已经在连接或监听：直播任务在跑，或者状态还停在 connecting / live。这时提前下载这边不再往待机状态里
-        写进度和「可以开始了」——_provision_note 在这里会发 status=idle，把界面从「正在连接」拽回待机。"""
+        写进度和「已下载」——_provision_note 在这里会发 status=idle，把界面从「正在连接」拽回待机。"""
         state = ((getattr(self.server, "config", None) or {}).get("status") or {}).get("state")
         return self._stream_active() or state in ("connecting", "live")
 
@@ -161,7 +162,7 @@ class AsrPrefetchMixin:
                 return
             else:
                 last["mb"] = mb
-            await self._provision_note(text)
+            await self._provision_note(text, tone="attn")
 
         return report
 
@@ -174,9 +175,10 @@ class AsrPrefetchMixin:
             return
         model = fetch.get("model")
         await self.server.status(
-            "connecting", L("语音识别模型 {} 还在下载，等它下完再开始识别…",
-                            "Speech model {} is still downloading. Recognition starts when it finishes…")
-            .format(model))
+            "connecting", with_detail(
+                L("语音模型：下载中", "Speech model: Downloading…"),
+                L("{} 下载完成后开始识别。", "Speech recognition starts when {} finishes downloading.")
+                .format(model)), tone="attn")
         # 从提前下载记下的起点算（还没量到就自己量）：已经下好的那部分算在进度里，不从 0% 重新开始
         watcher = asyncio.ensure_future(self._model_download_progress(model, baseline=fetch.get("baseline")))
         try:

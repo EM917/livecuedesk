@@ -71,8 +71,8 @@ def test_logs_exclude_current_session_and_split_old(tmp_path):
     items = diskspace.inventory(hf_dir=tmp_path / "hub", log_dir=logs,
                                 current_log=logs / "session-20260907-100000.jsonl", now=now)
     by = {it["id"]: it for it in items}
-    assert "2 个文件" in by["logs:all"]["label"]          # 本场那份不算
-    assert "1 个文件" in by["logs:old"]["label"]          # 只有 8 月那份早于 30 天
+    assert by["logs:all"]["count"] == "2 个文件，不含本场"     # 本场那份不算
+    assert by["logs:old"]["count"] == "1 个文件"              # 只有 8 月那份早于 30 天
 
 
 def test_delete_only_known_ids_and_never_paths(tmp_path):
@@ -153,7 +153,7 @@ def test_pipeline_refuses_to_delete_while_live(monkeypatch, tmp_path):
     monkeypatch.setattr(diskspace, "delete", never)
     asyncio.run(p.handle_control({"type": "disk_delete", "ids": ["hf:x"]}))
     assert called == []
-    assert any("直播进行中" in (m.get("text") or "") for m in server.messages)
+    assert "直播中无法删除" in [m.get("text") for m in server.messages]
 
 
 def test_pipeline_delete_calls_module_and_republishes(monkeypatch, tmp_path):

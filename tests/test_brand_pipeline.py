@@ -225,7 +225,7 @@ def test_open_brands_dir_reports_failure_through_a_notice_without_raising(
     p._brand_dir_opener = boom
     run(p.handle_control({"type": "open_brands_dir"}))   # 不抛异常
     notices = [m for m in sent if m.get("type") == "notice"]
-    assert notices and "无法打开文件夹" in notices[-1]["text"]
+    assert notices and notices[-1]["text"].split("\n")[0] == "无法打开文件夹"
 
 
 # ---------------------------------------------------------------------------

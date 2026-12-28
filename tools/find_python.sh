@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 供 Start.command 和 TikTokLiveTranslator.app 的启动脚本一起 source 的探测函数。
+# 供 Start.command 和 LiveCueDesk.app 的启动脚本一起 source 的探测函数。
 # 这份文件本身不执行任何东西——只定义函数，调用方 source 之后自己调用
 # find_python <项目根目录>。
 #

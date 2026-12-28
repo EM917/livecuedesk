@@ -14,7 +14,7 @@ import time
 import pytest
 
 from app import comments as comments_mod
-from app import i18n
+from app import i18n, incident_log
 from app.comments import COMMENT_ENGINES, CommentTranslator, engine_allows_comments
 from app.translator import CachedTranslator, ClaudeTranslator
 from tests import i18n_rules
@@ -89,16 +89,17 @@ def test_claude_joins_the_local_models_and_nothing_else_does():
 
 def test_the_original_only_hint_matches_the_facts_in_both_languages():
     hint = comments_mod.original_only_hint(Fast("google"))
-    assert hint == comments_mod.REMOTE_ENGINE_HINT
-    assert hint == ("当前翻译引擎不翻译弹幕（只有本地 Hy-MT2 1.8B、本地 TranslateGemma 和 Claude "
-                    "会），弹幕只显示原文")
+    assert hint == comments_mod.ORIGINAL_ONLY_HINT
+    assert hint == ("弹幕翻译：当前引擎不支持\n弹幕仅显示原文。\n"
+                    "支持弹幕翻译的引擎：本地 Hy-MT2 1.8B、本地 TranslateGemma、Claude。")
     english = i18n.render(hint, i18n.EN)
-    assert english == ("The current translation engine doesn’t translate comments. Only Local "
-                       "Hy-MT2 1.8B, Local TranslateGemma and Claude do, so comments show the "
-                       "original text.")
+    assert english == ("Comment translation: Not available with this engine\n"
+                       "Comments show the original text.\n"
+                       "Engines that translate comments: Local Hy-MT2 1.8B, Local TranslateGemma "
+                       "and Claude.")
     assert not i18n_rules.EN_LABELS.search(english) and not i18n_rules.EN_CAUSAL.search(english)
-    # 7B 是本地模型，照旧单独一句
-    assert comments_mod.original_only_hint(Fast("hymt2-7b")) == comments_mod.LARGE_MODEL_HINT
+    # 本地 7B 说的是同一件事，同一句
+    assert comments_mod.original_only_hint(Fast("hymt2-7b")) == hint
     # 以前那句「不是本地模型」对 Claude 已经不是事实
     assert "不是本地模型" not in hint
 
@@ -119,7 +120,7 @@ def test_other_remote_engines_still_show_the_original_and_say_so_once(name):
     assert {m["id"]: m["state"] for m in sent if m["type"] == "comment"} == {
         "c0": "skipped", "c1": "skipped"}
     assert [m["text"] for m in sent if m["type"] == "notice"] == [
-        comments_mod.REMOTE_ENGINE_HINT]
+        comments_mod.ORIGINAL_ONLY_HINT]
 
 
 # ---------------------------------------------------------------------------
@@ -191,7 +192,9 @@ def test_without_a_key_the_comment_instance_cannot_be_built_and_the_batch_fails(
     wrapped, _inner, _s = subtitle_engine(monkeypatch)
 
     def no_key():
-        raise RuntimeError("还没有填 Claude 密钥")
+        exc = RuntimeError("未配置 Claude 密钥")
+        exc.log = incident_log.no_key("Claude")
+        raise exc
 
     ct, sent = make({"tr": wrapped}, no_key)
 
@@ -201,6 +204,9 @@ def test_without_a_key_the_comment_instance_cannot_be_built_and_the_batch_fails(
 
     run(scenario())
     assert updates(sent) == {"c0": ("failed", None)}
+    # 终端和运行日志：界面改短以前的原句
+    assert ("[警告] 弹幕翻译没能建起 Claude 实例: 还没有填 Claude 密钥——在「字幕 > 翻译引擎」里填一次即可\n"
+            in capsys.readouterr().out)
 
 
 # ---------------------------------------------------------------------------

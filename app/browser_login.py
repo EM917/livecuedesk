@@ -1,7 +1,7 @@
 # i18n: done
 """借用浏览器里现成的 TikTok 登录：读得到就拼 Cookie 头，读不到就说清楚是哪一种读不到。
 
-2026-09-17 实测（macOS 27，房间 @ofertasdemo_ 在播）：五层解析全部没拿到地址，
+2026-09-17 实测（macOS 27，房间 @demo_anfitriona 在播）：五层解析全部没拿到地址，
 两个借登录的层记下的都是「no_cookie」。用同一个库单独量出来的却是两回事：
 Chrome 是 FileNotFoundError（系统不让列它的数据目录，yt-dlp 于是找不到 cookie 库），
 Safari 是 PermissionError。日志写「没有 cookie」，实际是「系统拒绝读取」——中控
@@ -28,7 +28,7 @@ import sys
 from collections import namedtuple
 from pathlib import Path
 
-from .i18n import LN, L
+from .i18n import L
 
 # TikTok 登录后才有的 cookie 名字
 LOGIN_COOKIE_NAMES = ("sessionid", "sessionid_ss", "sid_tt", "sid_guard")
@@ -355,10 +355,6 @@ def probe(browser):
 
 # ---- 给中控看的话：只写观察和能照做的一步 ----------------------------------
 
-FDA_OBSERVED = L("系统不允许本程序读取浏览器数据。",
-                 "macOS didn’t allow the app to read browser data. ")   # 英文尾部留空格：后面紧接着拼 fda_steps()
-
-
 def fda_targets(environ=None, executable=None):
     """「完全磁盘访问权限」里要加的文件：解释器的真实路径，启动用的那个在前、现在跑的在后。
 
@@ -404,13 +400,13 @@ def started_from_terminal(environ=None):
 
 
 def quit_step(terminal=None):
-    """「完全退出本程序再打开」那一步，按启动方式写。terminal 为 None 时按 started_from_terminal()。"""
+    """「完全退出程序再打开」那一步，按启动方式写。terminal 为 None 时按 started_from_terminal()。"""
     terminal = started_from_terminal() if terminal is None else terminal
     if terminal:
-        return L("完全退出本程序，再从终端启动它（比如双击 Start.command）；系统要「终端」退出并重新打开时，照做。",
-                 "Quit the app completely, then start it from a terminal again (for example, with "
-                 "Start.command). If macOS asks to quit and reopen Terminal, do that.")
-    return L("按 ⌘Q 完全退出本程序，再打开它。", "Press ⌘Q to quit the app completely, then open it again.")
+        return L("退出 LiveCueDesk，再从终端重新打开（例如 Start.command）。系统提示重新打开「终端」时，按提示操作。",
+                 "Quit LiveCueDesk, then start it from a terminal again (for example, with "
+                 "Start.command). If macOS asks to reopen Terminal, do that.")
+    return L("按 ⌘Q 退出 LiveCueDesk，然后重新打开。", "Press ⌘Q to quit LiveCueDesk, then open it again.")
 
 
 # ---- 「完全磁盘访问权限」那几步旁边的按钮 -----------------------------------------------------------
@@ -418,7 +414,7 @@ def quit_step(terminal=None):
 # 2026-10-29 新 Mac 上，用户照着黄条的文字做不下来：是我们替他执行了
 #   open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 #   open -R <解释器的真实路径>
-# 他把访达里选中的那个文件拖进列表才成功。这几个按钮做的就是这两条命令（从终端启动时再加一条选中「终端」），
+# 他把访达里选中的那个文件拖进列表才成功。这几个按钮做的就是这两条命令（从终端启动时再加一条显示「终端」），
 # 只打开系统界面，程序绝不自己改系统设置。页面发来的指令只有类型（app/pipeline.py _open_fda），argv 全在这里写死，
 # 不收页面传来的任何路径或参数。只在 macOS 上有（fda_buttons_here）。
 FDA_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
@@ -426,15 +422,14 @@ FDA_OPEN_SETTINGS = "open_fda_settings"
 FDA_REVEAL_PYTHON = "reveal_python"
 FDA_REVEAL_TERMINAL = "reveal_terminal"
 FDA_OPEN_TYPES = (FDA_OPEN_SETTINGS, FDA_REVEAL_PYTHON, FDA_REVEAL_TERMINAL)
-# 按钮上的字（web/app.js fdaLabel 同一套）。第 1、2 步和「终端」那一句按这个名字叫人去点（fda_steps(buttons=True)）
+# 按钮上的字（web/app.js fdaLabel 同一套）。第 2 步和「终端」那一句按这个名字叫人去点（fda_steps(buttons=True)）
 FDA_BUTTON_LABELS = {
-    "settings": L("打开完全磁盘访问设置", "Open Full Disk Access Settings"),
-    "python": L("在访达里选中 Python", "Show Python in Finder"),
-    "terminal": L("在访达里选中终端", "Show Terminal in Finder"),
+    "settings": L("打开系统设置", "Open System Settings"),
+    "python": L("在访达中显示", "Show Python in Finder"),
+    "terminal": L("在访达中显示终端", "Show Terminal in Finder"),
 }
 # 这台电脑不是 macOS，指令硬发过来时回的那一句：什么都不执行
-FDA_NOT_HERE = L("这个按钮只在 macOS 上用得到，本机什么都没打开。",
-                 "This button is only for macOS. Nothing was opened on this computer.")
+FDA_NOT_HERE = L("仅适用于 macOS", "macOS only")
 
 
 def fda_buttons_here(platform=None):
@@ -459,17 +454,17 @@ def fda_open_argvs(kind, targets=None):
 
 
 def fda_open_failed(kind, rc=None, target=None):
-    """按钮的 open 没成时那一句 notice：只说看到的（open 的退出码；没拿到退出码——超时、没能执行——就不写）和
-    自己能做的一步（第八条：不猜为什么）。target 是这一条 open -R 选中的路径。"""
-    code = L("（open 返回 {}）", " (open returned {})").format(rc) if rc is not None else ""
+    """按钮的 open 没成时那一句 notice：第一行说没成，换行后是自己能做的一步（页脚只画第一行，整段在悬停里；
+    第八条：不猜为什么）。open 的退出码不上界面（终端那一行本来就有，pipeline._fda_exec_one）。target 是这一条 open -R 选中的路径。"""
     if kind == FDA_OPEN_SETTINGS:
-        return L("没能打开「完全磁盘访问权限」那一页{}。可以自己打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-                 "Couldn’t open the Full Disk Access page{}. You can open System Settings > Privacy & Security > "
-                 "Full Disk Access yourself.").format(code)
-    return L("没能在访达里选中「{}」{}。可以在「完全磁盘访问权限」的列表下面点「+」，按 ⌘⇧G，粘贴这个路径后回车、"
-             "点「打开」。",
-             "Couldn’t show “{}” in Finder{}. You can click + under the Full Disk Access list, press ⌘⇧G, paste "
-             "this path, press Return, and click Open.").format(target or "", code)
+        return L("无法打开系统设置\n手动前往「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。",
+                 "Couldn’t open System Settings\n"
+                 "Go to System Settings > Privacy & Security > Full Disk Access.")
+    return L("无法在访达中显示文件\n"
+             "在「完全磁盘访问权限」列表下方点「+」，按 ⌘⇧G，粘贴 {} 并回车，然后点「打开」。",
+             "Couldn’t show the file in Finder\n"
+             "Click + under the Full Disk Access list, press ⌘⇧G, paste {}, press Return, and click "
+             "Open.").format(target or "")
 
 
 def fda_button_lines(targets=None, terminal=None):
@@ -478,114 +473,127 @@ def fda_button_lines(targets=None, terminal=None):
     return _fda_lines(targets, terminal, True)[1]
 
 
-def fda_steps(targets=None, terminal=None, buttons=False):
-    """系统拒绝读取时能照做的几步：头一句、编号的三步、两行补充。
+# 权限范围那一句。详情层里写在最前面：点按钮之前先看到
+FDA_SCOPE = L("此权限授予 Python，由它运行的其他脚本也可读取受保护的数据。不再使用时可关闭。",
+              "This access applies to Python, so other scripts it runs can also read protected data. Turn it "
+              "off when no longer needed.")
+
+
+def fda_steps(targets=None, terminal=None, buttons=False, scope=True):
+    """系统拒绝读取时能照做的几步，一行一件事：权限范围、编号的三步、一行补充（不带按钮时三步前面多一行
+    「为 Python 打开…」）。界面上都收在详情层里。
 
     2026-10-29 新 Mac 上，中控照着以前那一整段长文（系统设置路径、+、⌘⇧G、粘贴、回车、打开、开关、列表里叫
     python3.x、已在列表要先删再加、Start.command 要加「终端」、完全退出重开、权限范围）做不下来。现在：
-      * 头一句一行（「照下面三步给 Python 打开…」），「没有读到 TikTok 登录」那条持续提示把它接在第一行末尾
-        （no_login_notice）——页面折叠时只露第一行，动作要在那一行里；
-      * 三步各占一行、带编号：打开那一页；点「+」加 Python（路径在下面，每个路径单独一行）；完全退出再打开；
+      * 权限范围在最前面（D6，用户 10-22 按推荐「维持授权，把范围讲清楚」；2026-12-24 从最后一行挪到第一行：
+        点按钮之前先看到）；
+      * 三步各占一行、带编号：打开那一页；加 Python（路径在下面，每个路径单独一行）；完全退出再打开；
       * 「终端」那几句只对从终端启动的人说（started_from_terminal；terminal 显式给的话按给的）：从 .app 启动时
         系统登记的是解释器的路径（fda_targets 的说明），「终端」不相干；
-      * 后面两行：列表里已经有它、开关也开着还是这样，删掉再做一次第 2 步（专家审查 I8；只写看得到的和能做的，
-        不写为什么，「解释器换了文件，系统按指纹认它」没实测过）；权限范围（D6，用户 10-22 按推荐「维持授权，把
-        范围讲清楚」）一字不改、单独占最后一行，后面接的别的步骤都另起一行（steps_text、no_login_notice）。
+      * 最后一行：列表里已经有它、开关也开着还是这样，删掉再做一次第 2 步（专家审查 I8；只写看得到的和能做的，
+        不写为什么，「解释器换了文件，系统按指纹认它」没实测过）。
 
     路径行照旧整行就是「路径」（专家审查 I8）：解析失败的横幅里这几行由页面换成可复制的代码行（status.paths，
     app/pipeline.py _fda_paths；web/app.js 只按那个结构化字段认路径行，不从文字里猜），自检那一行和终端里照文字分行
     显示。
 
-    buttons=True（持续提示和自检「浏览器登录态」那一行，页面在 macOS 上画按钮，见 fda_button_lines）：第 1 步叫人点
-    「打开完全磁盘访问设置」，第 2 步叫人点「在访达里选中 Python」、把选中的文件拖进列表（2026-10-29 用户就是这样做成
-    的），从终端启动时「终端」那一句单独一行、叫人点「在访达里选中终端」。⌘⇧G 手动粘贴挪进 README / docs/faq 当备用，
-    按钮打开失败时那一句 notice 里也给（fda_open_failed）。buttons=False（解析失败的横幅，那里没有按钮）照旧是
-    ⌘⇧G 的写法。"""
-    return L("\n", "\n").join(_fda_lines(targets, terminal, buttons)[0])
+    buttons=True（持续提示和自检「浏览器登录」那一行，页面在 macOS 上画按钮，见 fda_button_lines）：第 1 步后面跟着
+    「打开系统设置」，第 2 步叫人点「在访达中显示」、把选中的文件拖进列表（2026-10-29 用户就是这样做成的），从终端启动时
+    「终端」那一句单独一行、叫人点「在访达中显示终端」。⌘⇧G 手动粘贴挪进 README / docs/faq 当备用，按钮打开失败时那一句
+    notice 里也给（fda_open_failed）。buttons=False（解析失败的横幅，那里没有按钮）照旧是 ⌘⇧G 的写法。
+
+    scope=False：不带权限范围那一句。自检那一行和顶上的提示在步骤前面还有别的行，它们自己把 FDA_SCOPE 放到
+    详情第一行；解析失败那段话（代码 4003110）照旧跟在浏览器登录情况后面，用默认的 True。"""
+    lines = _fda_lines(targets, terminal, buttons)[0]
+    return L("\n", "\n").join(([FDA_SCOPE] if scope else []) + lines)
 
 
 def _fda_lines(targets, terminal, buttons):
-    """(fda_steps 的各行, {按钮: 它跟在后面的那一行})。不带按钮时第二项是空的。"""
+    """(fda_steps 的各行（不含权限范围那一句）, {按钮: 它跟在后面的那一行})。不带按钮时第二项是空的。"""
     targets = fda_targets() if targets is None else list(targets)
     terminal = started_from_terminal() if terminal is None else terminal
     names = L("、", ", ").join(os.path.basename(t) for t in targets)
     paths = L("\n", "\n").join(L("「{}」", "“{}”").format(t) for t in targets)
-    each = L("（每个路径各做一遍）", " (do this for each path)") if len(targets) > 1 else ""
-    named = L("列表里显示的名字是 {}，不是本程序的名字。", "The list shows {}, not the app’s name.").format(names)
-    lines = [L("照下面三步给 Python 打开「完全磁盘访问权限」：", "Follow these three steps to turn on Full Disk Access for Python:")]
-    anchors = {}
+    each = L("（每个文件重复一次）", " (repeat for each file)") if len(targets) > 1 else ""
+    named = L("在列表中显示为 {}。", "In the list it’s called {}.").format(names)
+    open_page = L("1. 打开「系统设置 > 隐私与安全性 > 完全磁盘访问权限」。",
+                  "1. Open System Settings > Privacy & Security > Full Disk Access.")
+    lines, anchors = [], {}
     if buttons:
-        anchors["settings"] = L("1. 点「{}」，会打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-                                "1. Click {}. It opens System Settings > Privacy & Security > Full Disk Access.").format(
-                                    FDA_BUTTON_LABELS["settings"])
-        anchors["python"] = (L("2. 点「{}」，把访达里选中的文件拖进那一页的列表，再把它的开关打开{}。",
-                               "2. Click {}, drag the selected file into the list on that page, and turn on its "
-                               "switch{}.").format(FDA_BUTTON_LABELS["python"], each)
-                             + _space_before(LN(len(targets), "要加的文件：", "File to add:", "Files to add:")))
-        lines += [anchors["settings"], anchors["python"], paths, named]
+        anchors["settings"] = open_page
+        anchors["python"] = L("2. 点「{}」，将选中的 Python 文件拖入列表，并打开开关{}。",
+                              "2. Click {}, drag the selected file into the list, and turn on its "
+                              "switch{}.").format(FDA_BUTTON_LABELS["python"], each)
+        lines += [open_page, anchors["python"], paths, named]
         if terminal:
-            anchors["terminal"] = L("本程序是从终端启动的：点「{}」，把「终端」也拖进那个列表，再打开它的开关。",
-                                    "The app was started from a terminal. Click {}, drag Terminal into the same "
-                                    "list, and turn on its switch.").format(FDA_BUTTON_LABELS["terminal"])
+            anchors["terminal"] = L("同时点「{}」，将选中的「终端」拖入列表，并打开开关。",
+                                    "Also click {}, drag the selected Terminal app into the list, and turn on "
+                                    "its switch.").format(FDA_BUTTON_LABELS["terminal"])
             lines.append(anchors["terminal"])
     else:
         lines += [
-            L("1. 打开「系统设置」→「隐私与安全性」→「完全磁盘访问权限」。",
-              "1. Open System Settings > Privacy & Security > Full Disk Access."),
-            L("2. 点「+」，在选文件的窗口里按 ⌘⇧G，粘贴下面的路径后回车、点「打开」，再把它的开关打开{}：",
-              "2. Click +. In the file window, press ⌘⇧G, paste the path below, press Return, click Open, "
-              "and turn on its switch{}:").format(each),
+            L("为 Python 打开「完全磁盘访问权限」：", "Turn on Full Disk Access for Python:"),
+            open_page,
+            L("2. 点「+」，按 ⌘⇧G，粘贴以下路径并回车，点「打开」，然后打开开关{}：",
+              "2. Click +, press ⌘⇧G, paste the path below, press Return, click Open, and turn on its "
+              "switch{}:").format(each),
             paths,
             named,
         ]
         if terminal:
-            lines[-1] = lines[-1] + _space_before(
-                L("本程序是从终端启动的：「终端」也照这样加进去，按 ⌘⇧G 时粘贴「{}」。",
-                  "The app was started from a terminal. Add Terminal the same way: after ⌘⇧G, paste "
-                  "“{}”.").format(TERMINAL_APP))
+            lines.append(L("「终端」以相同方式添加，路径为「{}」。",
+                           "Add Terminal the same way. Its path is “{}”.").format(TERMINAL_APP))
     lines += [
         L("3. ", "3. ") + quit_step(terminal),
-        L("列表里已经有它、开关也开着还是这样：选中它点「−」删掉，再做一次第 2 步。",
-          "If it’s already in the list with its switch on and you still see this, select it, click −, and "
-          "do step 2 again."),
-        L("这项权限给的是 Python 解释器，不只是本程序：用它运行的任何脚本都能读取这台电脑上受保护的数据。"
-          "不再需要借用浏览器里的 TikTok 登录时，可以回到同一个列表把它的开关关掉。",
-          "This permission goes to the Python interpreter, not just this app, so any script it runs can read "
-          "protected data on this computer. When you no longer need the TikTok sign-in from your browser, you "
-          "can turn its switch off in the same list."),
+        L("开关已打开但仍无法读取时，在列表中选中该项，点「−」移除，再重复第 2 步。",
+          "If the switch is on and access still fails, select the item in the list, click −, and repeat "
+          "step 2."),
     ]
     return lines, anchors
 
 
 def decrypt_steps(browsers):
-    """cookie 的值没能解开时能照做的一步：钥匙串里那一项的名字按浏览器给。"""
+    """cookie 的值没能解开时能照做的三步，一步一行：钥匙串里那一项的名字按浏览器给（要人输密码，得让他对得上）。"""
     items = L("、", ", ").join(L("「{}」", "“{}”").format(_KEYCHAIN_ITEMS[b]) for b in browsers
                               if b in _KEYCHAIN_ITEMS)
-    return L("再点一次「开始翻译」；屏幕上如果出现「钥匙串」对话框（要访问{}），"
-             "输入这台电脑的登录密码后点「始终允许」。",
-             "Click Start again. If a keychain dialog asks for access to {}, enter this "
-             "computer’s login password and click Always Allow.").format(
+    return L("1. 点「开始翻译」。\n"
+             "2. 出现请求访问{}的「钥匙串」对话框时，输入电脑密码。\n"
+             "3. 点「始终允许」。",
+             "1. Click Start.\n"
+             "2. If a keychain dialog asks for access to {}, enter this computer’s password.\n"
+             "3. Click Always Allow.").format(
                  items or L("浏览器的 Safe Storage", "the browser’s Safe Storage"))
 
 
-LOGIN_STEPS = L("在 Chrome（或 Safari）里登录 TikTok 后再试。",
-                "Sign in to TikTok in Chrome (or Safari), then try again.")
-KEYCHAIN_STEPS = L("屏幕上如果有「钥匙串」对话框，点「始终允许」后再试。",
+LOGIN_STEPS = L("在 Safari 或 Chrome 中登录 TikTok 后重试。", "Sign in to TikTok in Safari or Chrome, then try again.")
+KEYCHAIN_STEPS = L("如出现「钥匙串」对话框，点「始终允许」后重试。",
                    "If a keychain dialog is on screen, click Always Allow, then try again.")
 
 # 每条拼在「Chrome：」后面，英文小写开头（冒号后接的不是完整句子）。
-# BLOCKED 不点名谁拒绝了谁：observed_text 按浏览器逐条拼，写死浏览器名会让另一条说错
+# BLOCKED 不点名谁拒绝了谁：observed_text 按浏览器逐条拼，写死浏览器名会让另一条说错。
+# 这一张拼进自检的 detail，审计和终端记的是它，字不动；界面上显示的用下面的 _OBSERVED_UI
 _OBSERVED = {
     OK: L("读到了 TikTok 登录", "found a TikTok sign-in"),
-    BLOCKED: L("系统拒绝读取", "macOS didn’t allow access"),
-    NO_DATA: L("没有找到它的 cookie 数据", "no cookie data found"),
-    NO_TIKTOK: L("能读取，里面没有 tiktok.com 的 cookie", "readable, but no tiktok.com cookies"),
-    NOT_LOGGED_IN: L("能读取，没有 TikTok 登录 cookie（sessionid 等）",
-                     "readable, but no TikTok sign-in cookie (sessionid or similar)"),
-    CANNOT_DECRYPT: L("能读取，cookie 的值没能解开", "readable, but the cookie values couldn’t be decrypted"),
-    KEYCHAIN_WAIT: L("读取在限时内没有返回", "reading didn’t finish in time"),
-    READABLE: L("能读取，没能看出有没有登录 TikTok",
-                "readable, but couldn’t tell whether you’re signed in to TikTok"),
+    BLOCKED: L("系统没给权限", "macOS hasn’t given access"),
+    NO_DATA: L("没找到它的数据", "no data found"),
+    NO_TIKTOK: L("没有 TikTok 的数据", "no TikTok data found"),
+    NOT_LOGGED_IN: L("没看到 TikTok 登录", "no TikTok sign-in found"),
+    CANNOT_DECRYPT: L("登录没能解开", "couldn’t unlock the sign-in"),
+    KEYCHAIN_WAIT: L("没读完", "reading didn’t finish in time"),
+    READABLE: L("看不出有没有登录 TikTok", "couldn’t tell whether you’re signed in to TikTok"),
+    NOT_READ: L("未读取", "not read"),
+}
+
+# 同一批观察在界面上的说法（describe、observed_text 的 ui=True）：详情层、顶上提示、重新检查后的那一句
+_OBSERVED_UI = {
+    OK: L("已找到 TikTok 登录", "TikTok sign-in found"),
+    BLOCKED: L("未获授权", "no access"),
+    NO_DATA: L("未找到浏览器数据", "no browser data found"),
+    NO_TIKTOK: L("没有 TikTok 数据", "no TikTok data found"),
+    NOT_LOGGED_IN: L("未找到 TikTok 登录", "no TikTok sign-in found"),
+    CANNOT_DECRYPT: L("无法解密登录信息", "couldn’t unlock the sign-in"),
+    KEYCHAIN_WAIT: L("读取未完成", "reading didn’t finish"),
+    READABLE: L("无法确认是否已登录 TikTok", "couldn’t tell whether you’re signed in to TikTok"),
     NOT_READ: L("未读取", "not read"),
 }
 
@@ -594,117 +602,116 @@ def label(browser):
     return LABELS.get(browser, str(browser))
 
 
-def describe(code):
+def describe(code, ui=False):
     code = str(code)
     if code.startswith("error:"):
         return L("读取出错（{}）", "error while reading ({})").format(code[len("error:"):])
-    return _OBSERVED.get(code, L("读取结果 {}", "read result {}").format(code))
+    return (_OBSERVED_UI if ui else _OBSERVED).get(code, L("读取结果 {}", "read result {}").format(code))
 
 
-def observed_text(login):
-    """{浏览器: 代码} → 「Chrome：系统拒绝读取；Safari：系统拒绝读取」。"""
-    return L("；", "; ").join(L("{}：{}", "{}: {}").format(label(b), describe(c))
+def observed_text(login, ui=False):
+    """{浏览器: 代码} → 「Chrome：系统没给权限；Safari：系统没给权限」；ui=True 用界面上的说法。"""
+    return L("；", "; ").join(L("{}：{}", "{}: {}").format(label(b), describe(c, ui))
                              for b, c in (login or {}).items())
 
 
-def steps_text(login, lines=False, buttons=False):
-    """和这些观察对应的、能照做的步骤（可能不止一步）。buttons 原样交给 fda_steps（自检那一行在 macOS 上画按钮时为真）。
-
-    lines=True（解析失败那段话，browser_only_advice）：带「完全磁盘访问权限」那几步（分了行，最后一行是权限
-    范围）时每一步另起一行——「在 Chrome 里登录」「钥匙串」接在权限范围那句后面，读起来像是在接着讲权限（审查
-    第 1 轮）。自检那一行（app/selfcheck.py）照旧接在后面：它的英文由 tests/test_i18n_backend_en.py 钉着
-    （本批文件清单外），改成分行记在顺延事项里。"""
+def steps_list(login, buttons=False, sign_in=LOGIN_STEPS, scope=True):
+    """和这些观察对应的、能照做的步骤，一项一件事（可能不止一项，一项里可能分了行）。buttons、scope 原样交给 fda_steps
+    （自检那一行在 macOS 上画按钮时为真）；sign_in 是「去登录」那一步的说法（自检那一行没有「重试」可点）。"""
     login = login or {}
     codes = set(login.values())
     steps = []
     if BLOCKED in codes:
-        steps.append(FDA_OBSERVED + fda_steps(buttons=buttons))
+        steps.append(fda_steps(buttons=buttons, scope=scope))
     if codes & {NOT_LOGGED_IN, NO_TIKTOK, NO_DATA}:
-        steps.append(LOGIN_STEPS)
+        steps.append(sign_in)
     if CANNOT_DECRYPT in codes:
         steps.append(decrypt_steps([b for b, c in login.items() if c == CANNOT_DECRYPT]))
     if KEYCHAIN_WAIT in codes:
         steps.append(KEYCHAIN_STEPS)
     if not steps and any(str(c).startswith("error:") for c in codes):
-        steps.append(L("可以把这条信息反馈给开发者。", "You can report this message to the developer."))
+        steps.append(L("问题持续时，将此情况反馈给开发者。", "If this continues, report it to the developer."))
+    return steps
+
+
+def steps_text(login, lines=False):
+    """steps_list 接成一段。lines=True（解析失败那段话 browser_only_advice）：有哪一步分了行（「完全磁盘访问权限」、
+    解密那几步）时每一步另起一行，不接在别的步骤后面（审查第 1 轮）。"""
+    steps = steps_list(login)
     if lines and any("\n" in step for step in steps):
         return L("\n", "\n").join(steps)
     return L("", " ").join(steps)            # 中文句子直接相连，英文句子之间要空格
 
 
-def _after_lead(text):
-    """接在 pipeline.browser_only_message 第一句（「接口不给流地址」那句，第八条的说明）后面的那一段。
-
-    这一段分了行（带「完全磁盘访问权限」那几步）时，前面另起一行，让第一句单独成为第一行：横幅超过 3 行时页面
-    只露第一行和「显示全部步骤」（web/app.js renderStatusBanner，专家审查 U10），那句说明不能被折进去。"""
-    return L("\n", "\n") + text
-
-
-def _space_before(text):
-    """英文非空时在前面加一个空格（英文句子之间要空格），中文原样（中文句子直接相连）。
-    登记在 tests/i18n_rules.py 的 ZH_IDENTITY_CALLS：中文模式下 str(_space_before(x)) == x。"""
-    return L("", " ") + text if text else text
-
-
-SAFARI_LOGIN_STEPS = L("请在 Safari 里登录 TikTok。", "Sign in to TikTok in Safari.")
-# 中控点名了别的浏览器时，登录优先那一步读的就是它（resolver._login_first_browsers），叫人去登录的那一步按它写
-_SIGN_IN_STEPS = L("请在 {} 里登录 TikTok。", "Sign in to TikTok in {}.")
 # 读得到（或者还没有 cookie 库）、只是里面没有可用的登录：能照做的一步是去登录
+_SIGN_IN_STEPS = L("在 {} 中登录 TikTok。", "Sign in to TikTok in {}.")
+_SIGN_IN_RETRY = L("在 {} 中登录 TikTok 后重试。", "Sign in to TikTok in {}, then try again.")
 _SIGN_IN_CODES = (NOT_LOGGED_IN, NO_TIKTOK, NO_DATA, READABLE)
 
 
 def no_login_notice(login, seen=None, buttons=False):
     """登录优先那一步（resolver.LOGIN_LAYER）没读到可用的 TikTok 登录时，挂在界面顶部的那条持续提示（不挡开播，
-    那一步读到登录就撤）。写三件事：那一步读了什么、看到了什么；能照做的步骤；这意味着哪类直播间拿不到。
+    那一步读到登录就撤）。写三件事：读不到哪个浏览器、为什么看得出；这意味着哪类直播间可能连不上；能照做的步骤。
 
     login 是那一步的观察 {浏览器: 代码}：没点名浏览器时只有 Safari（resolver._login_first_browsers）。seen 是同一次
-    解析里各层的观察合在一起（pipeline._login_seen），只用来照实补一句「后面几步借用了 Chrome 里的登录」。
+    解析里各层的观察合在一起（pipeline._login_seen），只用来照实补一句「这次用了 Chrome 里的登录」。
 
-    2026-10-29 新 Mac 上的第一场：这条提示的头一句是「程序没有读到浏览器里的 TikTok 登录——Safari：系统拒绝读取」，
-    第一行的动作是「请在 Safari 里登录 TikTok」；同一时刻自检写着「Chrome：读到了 TikTok 登录」，后面几层也借用了
-    Chrome 的登录。中控 Safari 里早就登录着，照第一行去做是白忙，真正要做的授权几步折在「显示全部步骤」后面；最后
-    一行指向的自检「浏览器登录态」那一行，因为 Chrome 读到了登录是「通过」、不带步骤，直播中设置分组又整块收着。现在：
-      * 头一句只说登录优先那一步读了什么、看到了什么，不再说「没有读到浏览器里的 TikTok 登录」；
-      * 系统拒绝读取时，第一行的动作就是授权：fda_steps 的头一句接在第一行末尾，几步和路径在下面
-        （页面上超过 3 行的持续提示只露第一行和「显示全部步骤」，web/app.js foldIncident）；
-      * 「请在 Safari 里登录」只在那一步读得到、里面没有登录时出现；
-      * 不再指向自检那一行：步骤就在这条提示里。
-    影响哪类直播间和「自动消失」放在最后（分行时单独成最后一行，不接在权限范围那句后面，审查第 1 轮）。
+    第一行是主行（页面上一直露着），换行后都是详情（web/app.js foldIncident 收在按钮后面，手机同看只收第一行）。
+    系统拒绝读取时：主行只说读不到哪个浏览器，详情依次是权限范围、影响、别的浏览器读到了登录（有才有）、授权那几步。别的几种：
+    第一种观察做主行，它能做的一步、其余观察（各带自己能做的一步）、别的浏览器读到了登录（有才有）、影响都在详情里。
+    不指向自检那一行：步骤就在这条提示里。
 
     buttons=True（pipeline._sync_login_incident 在 macOS 上给）：那几步按页面上的按钮写（fda_steps(buttons=True)），
     这条提示同时带 fda_button_lines，页面把按钮接在对应的那一行后面。"""
     login = {b: c for b, c in (login or {}).items() if c != NOT_READ}
     codes = set(login.values())
-    head = _first_step_head(login) + _space_before(_borrowed_later(login, seen))
+    borrowed = _borrowed_later(login, seen)
     if BLOCKED in codes:
-        lines = [head + _space_before(fda_steps(buttons=buttons))]
+        lines = [L("无法读取 {} 登录信息", "Can’t read {} sign-in").format(
+                     L("、", ", ").join(label(b) for b, c in login.items() if c == BLOCKED)),
+                 FDA_SCOPE, _NO_LOGIN_IMPACT]
+        if borrowed:
+            lines.append(borrowed)
+        lines.append(fda_steps(buttons=buttons, scope=False))
         if KEYCHAIN_WAIT in codes:
             lines.append(KEYCHAIN_STEPS)
-        lines.append(_NO_LOGIN_IMPACT + _space_before(_NO_LOGIN_TAIL))
         return L("\n", "\n").join(lines)
-    steps = []
-    sign_in = [b for b, c in login.items() if c in _SIGN_IN_CODES]
-    if sign_in:
-        steps.append(SAFARI_LOGIN_STEPS if sign_in == ["safari"]
-                     else _SIGN_IN_STEPS.format(L("、", ", ").join(label(b) for b in sign_in)))
-    if CANNOT_DECRYPT in codes:
-        steps.append(decrypt_steps([b for b, c in login.items() if c == CANNOT_DECRYPT]))
-    if KEYCHAIN_WAIT in codes:
-        steps.append(KEYCHAIN_STEPS)
-    # 只有一行：中文句子直接相连，英文句子之间一个空格
-    return (head + _space_before(_NO_LOGIN_IMPACT) + _space_before(L("", " ").join(steps))
-            + _space_before(_NO_LOGIN_TAIL))
+    lines = _observed_heads(login)
+    if borrowed:
+        lines.append(borrowed)
+    lines.append(_NO_LOGIN_IMPACT)
+    return L("\n", "\n").join(lines)
 
 
-def _first_step_head(login):
-    """持续提示的头一句：登录优先那一步读了哪个浏览器、看到了什么。"""
+def _observed_heads(login):
+    """没被拒的那几种，一行一条：每种观察一句（同一种的几个浏览器并在一句里），后面跟着它能照做的一步。"""
     if not login:
-        return L("解析流地址时，登录优先这一步没有找到可读取的浏览器。",
-                 "When looking up the stream URL, the app’s first step didn’t find a browser it could "
-                 "read a TikTok sign-in from.")
-    return L("解析流地址时，登录优先这一步只读 {} 里的 TikTok 登录——{}。",
-             "When looking up the stream URL, the app first reads the TikTok sign-in from {} only. "
-             "{}.").format(L("、", ", ").join(label(b) for b in login), observed_text(login))
+        return [L("未找到可用的浏览器", "No supported browser found"), LOGIN_STEPS]
+    groups = {}
+    for browser, code in login.items():
+        groups.setdefault(NOT_LOGGED_IN if code == NO_TIKTOK else code, []).append(browser)
+    lines = []
+    for code, browsers in groups.items():
+        names = L("、", ", ").join(label(b) for b in browsers)
+        if code == NOT_LOGGED_IN:
+            head, step = L("{} 中未找到 TikTok 登录", "No TikTok sign-in found in {}"), _SIGN_IN_RETRY
+        elif code == NO_DATA:
+            head, step = L("未找到 {} 登录信息", "No sign-in data in {}"), _SIGN_IN_RETRY
+        elif code == READABLE:
+            head = L("无法确认 {} 登录状态", "Can’t confirm {} sign-in")
+            step = L("未登录时，在 {} 中登录 TikTok。", "If you aren’t signed in, sign in to TikTok in {}.")
+        elif code == CANNOT_DECRYPT:
+            head, step = L("无法解密 {} 登录信息", "Can’t decrypt {} sign-in"), decrypt_steps(browsers)
+        elif code == KEYCHAIN_WAIT:
+            head, step = L("读取 {} 登录信息超时", "Reading {} sign-in timed out"), KEYCHAIN_STEPS
+        else:
+            code = str(code)
+            lines += [L("读取 {} 登录信息失败", "Reading {} sign-in failed").format(names),
+                      L("技术细节：{}", "Details: {}").format(
+                          code[len("error:"):] if code.startswith("error:") else code)]
+            continue
+        lines += [head.format(names), step.format(names)]
+    return lines
 
 
 def _borrowed_later(login, seen):
@@ -712,49 +719,38 @@ def _borrowed_later(login, seen):
     others = [b for b, c in (seen or {}).items() if c == OK and b not in login]
     if not others:
         return ""
-    return L("同一次解析里，后面几步借用了 {} 里的 TikTok 登录。",
-             "Later steps of the same lookup used the TikTok sign-in from {}.").format(
-                 L("、", ", ").join(label(b) for b in others))
+    return L("本次使用了 {} 中的 TikTok 登录信息。", "This time, the TikTok sign-in from {} was used.").format(
+        L("、", ", ").join(label(b) for b in others))
 
 
-_NO_LOGIN_IMPACT = L("有的直播间 TikTok 只把流地址给已登录的观众，这一步读到登录之前，这类直播间可能解析不出"
-                     "流地址；其余直播间照常监听，监听不会因此停下。",
-                     "For some live streams, TikTok provides the stream URL only to signed-in viewers, so "
-                     "those live streams may not get a stream URL until this step finds a sign-in. Other "
-                     "live streams are monitored as usual.")
-_NO_LOGIN_TAIL = L("读到登录后这条提示自动消失。", "This notice disappears once a sign-in is found.")
+_NO_LOGIN_IMPACT = L("需要登录的直播间可能无法连接，其他直播间不受影响。",
+                     "Streams that need a sign-in may not connect. Other streams work as usual.")
 
 
 def recheck_notice(first, terminal=None):
-    """「我加好了，再查一次」（pipeline._recheck_browser_login）之后的那一句 notice：登录优先那一步要读的浏览器
-    （first，{浏览器: probe 的代码}）现在读不读得到。只写看到的和能做的一步。
+    """「重新检查」（pipeline._recheck_browser_login）之后的那一句 notice：登录优先那一步要读的浏览器
+    （first，{浏览器: probe 的代码}）现在读不读得到。第一行写看到的，换行后是能做的一步（页脚只画第一行，整段在悬停里）。
 
     2026-10-29 新 Mac 上，中控照着做完以后，在点「开始翻译」之前没有任何地方告诉他成没成：程序只在启动、开场的
     整轮自检和下一次解析时才重新看权限，自检那一行在 Chrome 读到登录时本来就是「通过」，开没开权限看起来一样。
     要不要重开进程，由这里当场看到的结果说：系统仍然拒绝读取，就叫人按 ⌘Q 完全退出再打开。"""
     if not first:
-        return L("重查了一次，没有找到要读取的浏览器。", "Checked again. No browser to read was found.")
+        return L("未找到可用的浏览器", "No supported browser found")
     names = L("、", ", ").join(label(b) for b in first)
     codes = set(first.values())
     if codes == {OK}:
-        return L("现在能读取 {} 的数据了，读到了 TikTok 登录。",
-                 "The app can read {} data now and found a TikTok sign-in.").format(names)
+        return L("已找到 {} 的 TikTok 登录", "TikTok sign-in found in {}").format(names)
     if BLOCKED in codes:
         blocked = L("、", ", ").join(label(b) for b, c in first.items() if c == BLOCKED)
-        return (L("系统仍然拒绝读取 {} 的数据。", "macOS still doesn’t allow the app to read {} data.").format(blocked)
-                + _space_before(quit_step(terminal))
-                + _space_before(L("重新打开后，「设置 > 启动自检」的「浏览器登录态」一行写着现在读到了什么。",
-                                  "After it reopens, the Browser Login row in Settings > Startup Check shows "
-                                  "what the app reads now.")))
-    sign_in = SAFARI_LOGIN_STEPS if list(first) == ["safari"] else _SIGN_IN_STEPS.format(names)
+        return (L("仍无法读取 {} 登录信息，需要重新打开程序\n", "Still can’t read {} sign-in. Reopen the app.\n").format(blocked)
+                + quit_step(terminal))
     if codes <= {NOT_LOGGED_IN, NO_TIKTOK}:
         # 读得到、里面看得出没有登录 cookie。READABLE（看不出登没登录）、NO_DATA（没找到 cookie 库）不能这么说
-        return (L("现在能读取 {} 的数据了，里面没有 TikTok 登录。",
-                  "The app can read {} data now, but there’s no TikTok sign-in in it.").format(names)
-                + _space_before(sign_in))
-    seen = L("重查了一次——{}。", "Checked again. {}.").format(observed_text(first))
+        return (L("{} 中未找到 TikTok 登录", "No TikTok sign-in found in {}").format(names) + L("\n", "\n")
+                + _SIGN_IN_RETRY.format(names))
+    seen = L("已重新检查：{}", "Checked again: {}").format(observed_text(first, ui=True))
     if codes <= set(_SIGN_IN_CODES):
-        return seen + _space_before(sign_in)
+        return seen + L("\n", "\n") + _SIGN_IN_STEPS.format(names)
     return seen
 
 
@@ -783,40 +779,31 @@ def fda_needed(login, first=None):
     return any(b in first for b in blocked)
 
 
-_BORROWED = L("已借用 {} 里的 TikTok 登录再试，TikTok 仍然没有给出流地址。",
-              "Tried again with the TikTok sign-in from {}. TikTok still didn’t provide a stream URL.")
+_BORROWED = L("已使用 {} 中的 TikTok 登录信息重试，仍未获取流地址。",
+              "Tried again with the TikTok sign-in from {}. Still no stream URL.")
+_LOOKED = L("浏览器登录信息：{}", "Browser sign-ins: {}")
 
 
 def lookup_advice(login, first=None):
     """browser_only_advice 的那一段，多知道一件事：first 是登录优先那一步要读的浏览器
     （resolver._login_first_browsers，见 fda_needed），pipeline.browser_only_message 收场时给；不知道是 None。
-    借到了别的浏览器的登录、而 first 里的浏览器被系统拒绝读取时，照样留着它的观察和完全磁盘访问权限那几步。"""
+    借到了别的浏览器的登录、而 first 里的浏览器被系统拒绝读取时，照样留着它的观察和完全磁盘访问权限那几步。
+
+    这一段都是详情：一行一件事，前后都换行，pipeline.browser_only_message 的第一句单独做主行，后面的「粘 .flv」
+    另起一行（那是另一件事）。那一句的英文开头带一个空格，横幅按行画时每行去掉首尾空白（web/app.js foldLines）。"""
     login = {b: c for b, c in (login or {}).items() if c != NOT_READ}
     if not login:
         return ""
     borrowed = [b for b, c in login.items() if c == OK]
+    lines = []
     if borrowed:
-        head = _BORROWED.format(L("、", ", ").join(label(b) for b in borrowed))
-        if not fda_needed(login, first):
-            # 英文开头留空格：这一段夹在 pipeline.browser_only_message 的两句之间，前一句以句号结尾
-            return _space_before(head)
-        # 借到了，可登录优先那一步要读的浏览器被系统拒绝读取：照实留着它的观察和完全磁盘访问权限那几步（分行，
-        # 前后都换行，同下面没借到时的写法）。只写看到的，不写「所以」
-        blocked = {b: c for b, c in login.items() if c == BLOCKED}
-        seen = L("借用浏览器里的 TikTok 登录时观察到——{}。",
-                 "Looked for a TikTok sign-in in your browsers. {}.").format(observed_text(blocked))
-        return _after_lead(head + _space_before(seen) + L("\n", "\n") + steps_text(blocked, lines=True)
-                           + L("\n", "\n"))
-    # 英文只说「找过」：观察里可能一个登录都没读到。步骤为空（比如只有 READABLE）时英文不留尾部空格。
-    # 步骤分了行（带「完全磁盘访问权限」那几步）时，观察那句和步骤之间也另起一行，最后也换行：pipeline 接在
-    # 后面的「想现在就看：粘 .flv」是另一件事，接在权限范围或「在 Chrome 里登录」后面读起来像是同一件事（审查
-    # 第 1 轮）。那一段的英文开头带一个空格（见 browser_only_message），横幅按行画时每行去掉首尾空白
-    # （web/app.js renderStatusBanner）；终端和审计只写中文
-    steps = steps_text(login, lines=True)
-    if "\n" not in steps:
-        return _space_before(L("借用浏览器里的 TikTok 登录时观察到——{}。{}",
-                               "Looked for a TikTok sign-in in your browsers. {}.{}").format(
-            observed_text(login), _space_before(steps)))
-    return _after_lead(L("借用浏览器里的 TikTok 登录时观察到——{}。\n{}\n",
-                         "Looked for a TikTok sign-in in your browsers. {}.\n{}\n").format(
-        observed_text(login), steps))
+        lines.append(_BORROWED.format(L("、", ", ").join(label(b) for b in borrowed)))
+        # 借到了，可登录优先那一步要读的浏览器被系统拒绝读取：照实留着它的观察和完全磁盘访问权限那几步。
+        # 只写看到的，不写「所以」
+        login = {b: c for b, c in login.items() if c == BLOCKED} if fda_needed(login, first) else {}
+    if login:
+        lines.append(_LOOKED.format(observed_text(login, ui=True)))
+        steps = steps_text(login, lines=True)
+        if steps:
+            lines.append(steps)
+    return L("\n", "\n") + L("\n", "\n").join(lines) + L("\n", "\n")

@@ -1,0 +1,50 @@
+# @demo_lilatrelli 的主播专属词表 —— 格式与 glossary.txt 完全相同
+#
+# 【机制】直播间地址是 @demo_lilatrelli 时程序自动加载本表，与全局
+# glossary.txt 合并且**本表优先**（同一个西语写法两边都有时，以这里为准）。
+# 首次使用会把本模板复制成 profiles/demo_lilatrelli.txt，请编辑那一份。
+#
+# 【什么词放这里】品牌名、商品线、口味、款式——所有「换个主播就不成立」的
+# 词条。通用的成分、促销、物流、身材行话放全局 glossary.txt。
+#
+# 【开关】除词条外，这里还可以写按主播生效的开关（`选项名: on/off`）。
+# 目前唯一的开关是称呼摘除：
+#   vocative_strip: on
+# 开了之后，句尾的爱称（mi niña / amorcito……名单见 app/vocative.py）会在
+# 送翻译前被摘掉，根治「爱邮递员」一类的错译。**默认关**：这个行为要先用
+# tools/onboard_streamer.py 对该主播的语料验证过再开——同一份名单在不同
+# 主播身上触发率差 60 倍，没验证过就打开等于拿新主播赌旧结论。
+# 示例主播的称呼触发率很低，开不开几乎无差别，保持默认关。
+# 把这里的品名写进全局表的代价是实测过的（词是编的示例）：别的主播说 "esta toalla de microfibra"，
+# 字幕里凭空冒出「示例毛巾」，盲评把它判成了捏造。
+
+# ==================== 品牌（必须最前）====================
+MarcaDemo | Marca Demo | MarcaDemo Uno | Marca Demo Uno => MarcaDemo  # 品牌名保留原文，不要意译成中文
+
+# ==================== 招牌产品（主播高频口语）====================
+el termo | el termito | termo de acero | termo grande | termo azul | termo chiquito | termito azul => 示例保温杯  # 不锈钢，保温
+# ↑ el termito 是示例主播对这款的口语叫法。不加的话会被直译成「小热」之类：
+#   例如 "ya pagó el termo grande por separado" 会被译成「单独支付了大热量」——凭空
+#   变出一笔费用；"me llevo el termito azul" 会被译成「我带走蓝色的小热」。（句子是编的示例）
+# 只收完整的品名写法 el cargador rápido。普通词（如 las gotitas / las gotas，在全局表里
+# 映射成「滴剂」）别绑到某个品名上——词表提示会把商品名扩散到整段（A/B/C 消融实测）。
+el cargador rápido | cargador rapido => 20W 快充充电器  # 20 瓦，Type-C 接口
+la funda | la fundita | funda de celular | funda transparente | funda de silicona => 示例手机壳  # 常卖款，多颜色
+la mochila | mochilita | mochila escolar => 示例双肩包  # 防水面料
+el auricular | audífonos bluetooth => 示例蓝牙耳机  # 带充电盒
+la lámpara | lamparita | lámpara led | luz de escritorio => 示例台灯  # LED，可调光
+el cable | cablecito | cable usb | cable tipo c => 示例数据线  # 1 米，编织线
+la toalla | toallita | toalla de microfibra => 示例毛巾
+el cojín => 示例抱枕  # 示例主播家的这款有方形 / 圆形 / 靠腰三种款式
+
+# ==================== 款式与口味 ====================
+# 滴剂分「轻盈」「浓郁」两版，是二选一的产品款式，不是用量多少。
+# 例如 "puedes elegir la versión ligera o la intensa" 会被译成「可以选择轻一点的还是强一点的」。（句子是编的示例）
+entre ligera o intensa | de versión ligera o intensa | versión ligera | versión intensa => 轻盈版还是浓郁版
+las gotas ligeras | gotitas ligeras => 轻盈版滴剂
+las gotas intensas | gotitas intensas => 浓郁版滴剂
+
+# 咖啡口味。fresa 是草莓味，不能标成「樱桃」；coco 在这条产品线里是椰子。
+# 例如 fresa 被吞掉、错成了「香草口味」。（编的示例）
+el de fresa | de fresa | café de fresa | strawberry coffee => 草莓咖啡
+el de coco | de coco | café de coco => 椰子

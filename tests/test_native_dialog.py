@@ -4,7 +4,8 @@
 execv），所以对话框长什么样从来没有测试。组装挪进 app/native_dialog.py 之后，这里钉两件事：
 
 1. 中文模式下拼出来的东西与搬家前逐字节相同。下面的 _before_* 是搬家前（f57639e）main.py 里
-   _esc_osa、_info_dialog、_fail_alert 那几处的原样抄写，**不许跟着新代码改**——它们就是基准；
+   _esc_osa、_info_dialog、_fail_alert 那几处的原样抄写，**不许跟着新代码改**——它们就是基准
+   （唯一改过的是说明类的按钮字：12-24 文案定稿把「知道了」统一成「好」）；
 2. main.py 真的在用它，参数也没变：读语法树，不 import。
 """
 import ast
@@ -26,18 +27,18 @@ def _before_esc_osa(text):
 
 def _before_info_argv(message):
     return ["osascript", "-e",
-            'display dialog "{}" with title "TikTok 直播同传" buttons {{"知道了"}} '
+            'display dialog "{}" with title "LiveCueDesk" buttons {{"好"}} '
             'default button 1 with icon note giving up after 600'.format(_before_esc_osa(message))]
 
 
 def _before_fail_argv(message):
     return ["osascript", "-e",
-            'display dialog "{}" with title "TikTok 直播同传" buttons {{"好"}} '
+            'display dialog "{}" with title "LiveCueDesk" buttons {{"好"}} '
             'default button 1 with icon caution'.format(_before_esc_osa(message))]
 
 
 def _before_messagebox(message):
-    return message, "TikTok 直播同传"           # MessageBoxW(None, message, APP_NAME, 0x30)
+    return message, "LiveCueDesk"           # MessageBoxW(None, message, APP_NAME, 0x30)
 
 
 MESSAGES = [
@@ -45,7 +46,7 @@ MESSAGES = [
     "无法启动本地服务：端口 8765–8774 全部被占用（[Errno 48] Address already in use）。\n"
     "请关闭占用这些端口的程序后重新打开。",
     'C:\\Users\\Zhang San\\.venv 里有 "双引号"、已经转义过的 \\" 和结尾的反斜杠\\',
-    "程序已经在运行，这次给的直播间地址没有自动开始。\n请在已打开的窗口里输入。",
+    "程序已经开着，直播间没有自动开始。\n在那个窗口里贴上地址。",
     "⚠️ niño 🎉 {} {0} %s",
     "",
 ]
@@ -173,15 +174,15 @@ def test_english_dialogs_have_an_english_title_and_button_and_escape_the_text():
     info = native_dialog.osascript_argv(bi, button=native_dialog.INFO_BUTTON, icon="note",
                                         giving_up=600, lang="en")
     assert info == ["osascript", "-e",
-                    'display dialog "{}" with title "TikTok Live Translator" buttons {{"OK"}} '
+                    'display dialog "{}" with title "LiveCueDesk" buttons {{"OK"}} '
                     'default button 1 with icon note giving up after 600'.format(body)]
     fail = native_dialog.osascript_argv(bi, button=native_dialog.FAIL_BUTTON, icon="caution",
                                         lang="en")
     assert fail == ["osascript", "-e",
-                    'display dialog "{}" with title "TikTok Live Translator" buttons {{"OK"}} '
+                    'display dialog "{}" with title "LiveCueDesk" buttons {{"OK"}} '
                     'default button 1 with icon caution'.format(body)]
     box = native_dialog.messagebox_args(bi, lang="en")
-    assert box == (bi.en, "TikTok Live Translator")
+    assert box == (bi.en, "LiveCueDesk")
     for values in (info, fail, box):
         assert _all_plain_str(values) and not i18n.CJK.search("".join(values))
     with i18n.use("en"):                      # 缺省是当前界面语言
@@ -190,17 +191,21 @@ def test_english_dialogs_have_an_english_title_and_button_and_escape_the_text():
 
 
 def test_the_buttons_are_bilingual_and_still_chinese_by_default():
-    assert (native_dialog.INFO_BUTTON, native_dialog.FAIL_BUTTON) == ("知道了", "好")
+    assert (native_dialog.INFO_BUTTON, native_dialog.FAIL_BUTTON) == ("好", "好")
     assert (i18n.text(native_dialog.INFO_BUTTON, "en"), i18n.text(native_dialog.FAIL_BUTTON, "en")) \
         == ("OK", "OK")
 
 
 # ---- 自举期对话框的文字（app/bootstrap.py，M11）----------------------------------------------
-# 中文写死的是改造前的原样：终端 print 和中文对话框都是它，不许跟着代码改
+# 12-24 定稿：第一行标题、空一行、正文。中英都整段写死；返回码、完整路径、系统原话在终端细节那一份里
 
-WAIT_ZH = "完成后字幕窗口会自动打开——请耐心等待，不要重复打开程序。"
-ADVANCED_ZH = "（进阶：也可手动运行 setup.sh / setup.ps1，或 pip install -r requirements.txt）"
-RETRY_ZH = "请检查网络连接，然后重新打开本程序——会自动从中断处继续安装。"
+INSTALLING_ZH = "\n\n约 2–5 分钟，完成后自动打开窗口。\n安装期间请勿再次打开程序。"
+INSTALLING_EN = ("\n\nThis takes about 2–5 minutes. The window opens when it’s done.\n"
+                 "Don’t open the app again during installation.")
+FAILED_ZH = "组件安装失败\n\n检查网络连接后重新打开，将继续安装。"
+FAILED_EN = "Component installation failed\n\nCheck your network, then reopen the app to continue."
+LOGGED_ZH = "\n安装记录保存在程序文件夹的 logs 中。"
+LOGGED_EN = "\nThe log is in the logs folder in the app folder."
 
 
 def _english(text):
@@ -209,88 +214,120 @@ def _english(text):
     return rendered
 
 
-def test_install_dialog_texts_are_unchanged_in_chinese_and_read_in_english():
+def test_install_dialog_texts_are_pinned_in_both_languages():
     from app import bootstrap
 
     cases = [
         (bootstrap.install_dialog_text("3.13", "3.13", True, requirements_only=True),
-         "组件清单和上次安装时不一样了，正在补装运行组件（一般不到一分钟）。\n" + WAIT_ZH,
-         "The list of components changed since the last install."),
+         "正在更新组件\n\n通常不到 1 分钟，完成后自动打开窗口。\n安装期间请勿再次打开程序。",
+         "Updating components\n\nThis usually takes less than a minute. The window opens when it’s done.\n"
+         "Don’t open the app again during installation."),
         (bootstrap.install_dialog_text("3.12", "3.13", venv_existed=True),
-         "Python 版本从 3.12 变成了 3.13，需要重新安装运行组件（约需 2–5 分钟，取决于网速）。\n"
-         + WAIT_ZH, "Python changed from 3.12 to 3.13,"),
+         "正在重新安装组件\n\nPython 版本已从 3.12 变为 3.13。\n"
+         "约 2–5 分钟，完成后自动打开窗口，请勿再次打开程序。",
+         "Reinstalling components\n\nPython changed from 3.12 to 3.13.\n"
+         "This takes about 2–5 minutes. The window opens when it’s done, so don’t open the app again."),
         (bootstrap.install_dialog_text("3.13", "3.13", venv_existed=True),
-         "运行组件不完整，正在自动补装（约需 2–5 分钟，取决于网速）。\n" + WAIT_ZH,
-         "Some of the app’s components are missing."),
+         "正在安装缺少的组件" + INSTALLING_ZH, "Installing missing components" + INSTALLING_EN),
         (bootstrap.install_dialog_text(None, "3.13"),
-         "首次运行：正在自动安装运行组件（约需 2–5 分钟，取决于网速）。\n" + WAIT_ZH,
-         "First launch: installing the app’s components"),
+         "正在安装组件" + INSTALLING_ZH, "Installing components" + INSTALLING_EN),
     ]
-    for text, zh, en_head in cases:
+    for text, zh, en in cases:
         assert text == zh
-        english = _english(text)
-        assert english.startswith(en_head)
-        assert english.endswith("\nThe caption window opens automatically when it’s done. "
-                                "Don’t open the app again in the meantime.")
+        assert _english(text) == en
 
 
-def test_pip_failure_texts_are_unchanged_in_chinese_and_read_in_english(monkeypatch):
+def test_pip_failure_texts_are_pinned_in_both_languages(monkeypatch):
     from app import bootstrap
 
     monkeypatch.setattr(bootstrap, "_free_gb", lambda root: 3.5)
     log = "/tmp/logs/bootstrap-20260929-101010.log"
-    where = "\n详细记录：{}\n".format(log) + ADVANCED_ZH
-    cases = [
-        (("OSError: [Errno 28] No space left on device", 1, log, "3.13", "/"),
-         "安装运行组件时磁盘空间不够（pip 报告写不进去）。运行环境约需 1.4 GB，语音和翻译模型另需约 "
-         "4 GB，现在剩余 3.5 GB。\n腾出空间后重新打开本程序，会自动继续安装。",
-         "There wasn’t enough disk space to install the app’s components (pip reported it "
-         "couldn’t write). The app needs about 1.4 GB, plus about 4 GB for the speech and "
-         "translation models (3.5 GB available now).\n"),
-        (("ERROR: No matching distribution found for numpy", 1, log, "3.14", None),
-         "pip 找不到适用于当前 Python 3.14 的安装包。\n本程序在 Python 3.12、3.13 上测试过：装好其中"
-         "一个后，删掉程序目录里的 .venv 文件夹，再用那个 Python 运行一次 main.py（例如 python3.13 "
-         "main.py），会用它重新安装运行组件。",
-         "pip couldn’t find packages for Python 3.14.\nThe app is tested with these Python "
-         "versions: 3.12, 3.13."),
-        (("NewConnectionError: Failed to establish a new connection", 1, log, "3.13", None),
-         "自动安装未完成：pip 连不上软件包服务器。\n" + RETRY_ZH,
-         "Installation didn’t finish: pip couldn’t reach the package server.\n"),
-        (("ERROR: No matching distribution found for numpy", 1, log, "3.13", None),
-         "自动安装未完成：pip 没找到所需组件的安装包（pip 返回 1）。\n重新打开本程序会再试一次；"
-         "一直这样的话，请把下面的记录发给开发者。",
-         "Installation didn’t finish: pip couldn’t find packages for the required components "
-         "(pip returned 1).\n"),
-        (("ERROR: something new", 2, log, "3.13", None),
-         "自动安装未完成（pip 返回 2）。\n" + RETRY_ZH,
-         "Installation didn’t finish (pip returned 2).\n"),
+    send_zh = "\n如仍失败，将程序文件夹 logs 中最新的 bootstrap 日志发送给开发者。"
+    send_en = ("\nIf it keeps happening, send the newest bootstrap log from the logs folder in the app "
+               "folder to the developer.")
+    cases = [        # 参数、弹框中英全文、有记录文件时多出来的一行（中、英）、没有记录文件时细节里的代码
+        (("OSError: [Errno 28] No space left on device", 1, "3.13", "/"),
+         "磁盘空间不足\n\n组件安装未完成，剩余 3.5 GB。组件约需 1.4 GB，语音和翻译模型另需约 4 GB。\n"
+         "释放空间后重新打开，将继续安装。",
+         "Not enough storage\n\nInstallation didn’t finish. 3.5 GB available. Components need about 1.4 GB, "
+         "plus about 4 GB for the speech and translation models.\n"
+         "Free up some space, then reopen the app to continue.", "", "", None),
+        (("ERROR: No matching distribution found for numpy", 1, "3.14", None),
+         "没有适用于 Python 3.14 的组件\n\n1. 安装 Python 3.12 或 3.13，删除程序文件夹中的 .venv。\n"
+         "2. 使用新的 Python 运行一次 main.py（例如 python3.13 main.py）。",
+         "No components for Python 3.14\n\n1. Install Python 3.12 or 3.13, then delete the .venv folder in "
+         "the app folder.\n2. Run main.py once with the new Python (for example, python3.13 main.py).",
+         "", "", None),
+        (("NewConnectionError: Failed to establish a new connection", 1, "3.13", None),
+         "无法连接下载服务器\n\n组件安装未完成。\n检查网络连接后重新打开，将继续安装。",
+         "Couldn’t reach the download server\n\nComponents aren’t fully installed.\n"
+         "Check your network, then reopen the app to continue.", "", "", None),
+        (("ERROR: No matching distribution found for numpy", 1, "3.13", None),
+         "组件安装失败\n\n部分安装包未找到。重新打开将重试。",
+         "Component installation failed\n\nSome packages weren’t found. Reopen the app to retry.",
+         send_zh, send_en, 1),
+        (("ERROR: something new", 2, "3.13", None), FAILED_ZH, FAILED_EN, LOGGED_ZH, LOGGED_EN, 2),
     ]
-    for args, head, en_head in cases:
-        text = bootstrap.pip_failure_text(*args)
-        assert text == head + where
-        english = _english(text)
-        assert english.startswith(en_head), english
-        assert english.endswith("\nLog file: {}\n(Advanced: you can also run setup.sh / "
-                                "setup.ps1, or pip install -r requirements.txt)".format(log))
-    no_disk_number = bootstrap.pip_failure_text("No space left on device", 1, None, "3.13", None)
-    assert "约 4 GB。\n腾出空间" in no_disk_number and "继续安装。\n（进阶" in no_disk_number
-    assert "translation models.\nFree up space" in _english(no_disk_number)
+    for (tail, code, version, root), zh, en, more_zh, more_en, unlogged_code in cases:
+        text, detail = bootstrap.pip_failure_text(tail, code, log, version, root)
+        assert text == zh + more_zh and _english(text) == en + more_en
+        assert detail == "详细记录：{}".format(log) and _english(detail) == "Log file: {}".format(log)
+        bare, bare_detail = bootstrap.pip_failure_text(tail, code, None, version, root)
+        assert bare == zh and _english(bare) == en          # 没有记录文件：不提 logs
+        if unlogged_code is None:
+            assert bare_detail is None
+        else:
+            assert bare_detail == "技术细节：代码 {}".format(unlogged_code)
+            assert _english(bare_detail) == "Details: code {}".format(unlogged_code)
+    monkeypatch.setattr(bootstrap, "_free_gb", lambda root: None)
+    no_disk_number, _ = bootstrap.pip_failure_text("No space left on device", 1, None, "3.13", "/")
+    assert no_disk_number == ("磁盘空间不足\n\n组件安装未完成。组件约需 1.4 GB，语音和翻译模型另需约 4 GB。\n"
+                              "释放空间后重新打开，将继续安装。")
+    assert _english(no_disk_number) == (
+        "Not enough storage\n\nInstallation didn’t finish. Components need about 1.4 GB, plus about 4 GB "
+        "for the speech and translation models.\nFree up some space, then reopen the app to continue.")
 
 
 def test_other_install_failures_read_in_both_languages(tmp_path):
     from app import bootstrap
 
-    unlogged = bootstrap.failure_text(RuntimeError("boom"))
-    assert unlogged == "自动安装未完成。\n" + RETRY_ZH + "\n（boom）\n" + ADVANCED_ZH
-    assert _english(unlogged) == (
-        "Installation didn’t finish.\nCheck your network connection, then open the app again. "
-        "Installation picks up where it left off.\n(boom)\n(Advanced: you can also run "
-        "setup.sh / setup.ps1, or pip install -r requirements.txt)")
-    logged = bootstrap.failure_text(RuntimeError("boom"), root=tmp_path)
-    assert logged.startswith("自动安装未完成。\n" + RETRY_ZH + "\n详细记录：")
-    assert "\nLog file: " in _english(logged)
+    unlogged, detail = bootstrap.failure_text(RuntimeError("boom"))
+    assert unlogged == FAILED_ZH and _english(unlogged) == FAILED_EN
+    assert detail == "技术细节：boom" and _english(detail) == "Details: boom"
+    logged, detail = bootstrap.failure_text(RuntimeError("boom"), root=tmp_path)
+    assert logged == FAILED_ZH + LOGGED_ZH and _english(logged) == FAILED_EN + LOGGED_EN
+    assert detail.startswith("详细记录：") and _english(detail).startswith("Log file: ")
     failed = bootstrap.PipFailed(3, "ERROR: something new")
     assert str(failed) == "pip 返回 3"
     assert i18n.text(i18n.of(failed), "en") == "pip returned 3"
-    assert bootstrap.failure_text(failed, python_version="3.13") == \
-        "自动安装未完成（pip 返回 3）。\n" + RETRY_ZH + "\n" + ADVANCED_ZH
+    assert bootstrap.failure_text(failed, python_version="3.13") == (FAILED_ZH, "技术细节：代码 3")
+
+
+def test_main_fail_alert_prints_the_detail_but_keeps_it_out_of_the_dialog():
+    """返回码、完整路径、系统原话只打印：detail 只进 print，不进 osascript / MessageBoxW 的参数。"""
+    func = _main_function("_fail_alert")
+    assert [a.arg for a in func.args.args] == ["message", "detail", "log"]
+    used = [n for n in ast.walk(func) if isinstance(n, ast.Name) and n.id == "detail"]
+    printed = [a for call in _calls(func, "print") for a in ast.walk(call)
+               if isinstance(a, ast.Name) and a.id == "detail"]
+    assert len(printed) == 1 and len(used) == 2          # 一处 if detail、一处 print(detail)
+
+
+def test_install_failures_carry_the_original_lines_for_the_terminal(monkeypatch, tmp_path):
+    """弹框是短句，终端是界面改短以前的原句（app/dialog_log.py）加下一行的细节：每一类各对上一条。"""
+    from app import bootstrap, dialog_log
+
+    monkeypatch.setattr(bootstrap, "_free_gb", lambda root: 2.34)
+    cases = [("No space left on device", "/x", dialog_log.disk_full(2.34)),
+             ("No space left on device", None, dialog_log.disk_full()),
+             ("ERROR: No matching distribution found", None, dialog_log.package_not_found(True)),
+             ("Max retries exceeded", None, dialog_log.server_unreachable()),
+             ("something new", None, dialog_log.INSTALL_FAILED)]
+    for tail, root, want in cases:
+        assert bootstrap.pip_failure_text(tail, 1, "/l/b.log", "3.13", root).log == want
+    assert bootstrap.pip_failure_text("requires a different Python", 1, None, "3.9").log \
+        == dialog_log.no_packages("3.9", ("3.12", "3.13"))
+    assert bootstrap.pip_failure_text("No matching distribution found", 1).log == dialog_log.package_not_found(False)
+    for marked in (True, False):
+        assert bootstrap.failure_text(bootstrap.PipMissing(marked=marked)).log == dialog_log.pip_missing(marked)
+    assert bootstrap.failure_text(RuntimeError("boom")).log == dialog_log.INSTALL_FAILED

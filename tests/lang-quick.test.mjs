@@ -1,20 +1,20 @@
 // 界面语言的两个「一眼认得出」的入口（用户 2026-10-29 定，lang-2 选 C）。
 //
-// 10-29 用户（中文中控）被困在英文界面里：界面语言只有设置分组最后一行一个入口，英文界面里它叫
+// 10-29 用户（中文中控）被困在英文界面里：界面语言只有「记录与系统」最后一行一个入口，英文界面里它叫
 // App Language，收起时摘要写 System · English，一个中文字都没有，是一步步指路才找到的。
 //   1. 待机首页标题区右上角加一个「中文 / English」两段切换（#lang-quick）。两颗按钮都写语言自称，
 //      带 lang 和 translate="no"（和 #ui-lang-select 的选项同一种标法）：看不懂当前界面的人也认得出。
-//      按下的是此刻的界面语言；点另一颗发和设置行同一条 set_ui_lang；点按下的那颗什么都不发，
-//      设置里的「跟随系统」不会被它悄悄改成固定语言（「跟随系统」只在设置那一行选）。
+//      按下的是此刻的界面语言；点另一颗发和「界面语言」那一行同一条 set_ui_lang；点按下的那颗什么都不发，
+//      「界面语言」那一行的「跟随系统」不会被它悄悄改成固定语言（「跟随系统」只在「界面语言」那一行选）。
 //      闸关着、又没有 --ui-lang 时（config 里没有 ui_lang_available）整组不出现；--ui-lang 固定时置灰。
-//   2. 设置行名两种界面对称：中文页「界面语言 · Language」（原样），英文页「App Language · 界面语言」，
+//   2. 「界面语言」行名两种界面对称：中文页「界面语言 · Language」（原样），英文页「App Language · 界面语言」，
 //      带上的另一种语言名标 lang 和 translate="no"。
 // 浏览器里的位置和宽度（不压住图标和标题、不出窗口）由 G10 的 home-* 场景量（tests/test_i18n_dom.py，CI 的 macOS 跑器）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-import { hello as helloPage, loadDesktop, web } from "./desktop-page.mjs";
+import { hello as helloPage, LANG_NOT_SAVED, langNotSavedBanner, loadDesktop, web } from "./desktop-page.mjs";
 
 const require = createRequire(import.meta.url);
 const { langQuickState, langQuickSend } = require("../web/settings-rows.js");
@@ -62,17 +62,22 @@ function staticQuick() {
   return { attrs: m[1], buttons, html };
 }
 
-test("index.html：两段切换在首页标题区（.sp-hero）里，默认藏着，是一组带名字的按钮", () => {
+test("index.html：两段切换在状态条（header#strip）里、排在最后，默认藏着，是一组带名字的按钮", () => {
   const { attrs, buttons, html } = staticQuick();
   assert.match(attrs, /\sclass="lang-quick hidden"/, "闸关着时 config 里没有 ui_lang_available：必须一直藏着");
   assert.match(attrs, /\srole="group"/);
   assert.match(attrs, /\saria-label="界面语言"/);
   assert.match(attrs, /\sdata-en-aria-label="App Language"/, "组名和设置行名同一对");
-  const hero = html.indexOf('<div class="sp-hero">');
-  const title = html.indexOf('<div class="sp-title">');
+  // 原来钉在首页标题区（.sp-hero）里、排在标题后面：第三步起 .sp-hero 没了，这一组静态挪到状态条 header#strip 的最后一项
+  const strip = html.indexOf('<header id="strip"');
+  const stripEnd = html.indexOf("</header>", strip);
   const quick = html.indexOf('id="lang-quick"');
-  assert.ok(hero > 0 && hero < quick && quick < html.indexOf('<div class="sp-input-row"'), "在标题区里");
-  assert.ok(quick > title, "排在标题后面：读屏和 Tab 先到标题和「输入说明」");
+  assert.ok(strip > 0 && strip < quick && quick < stripEnd, "在状态条里");
+  assert.ok(!html.includes('class="sp-hero"'), "首页标题区的老容器已经没了");
+  const quickEnd = html.indexOf("</div>", quick);
+  assert.equal(html.slice(quickEnd + "</div>".length, stripEnd).replace(/\s+/g, ""), "", "排在状态条最后：后面再没有别的东西");
+  const wordmark = html.indexOf('id="strip-wordmark"');
+  assert.ok(wordmark > strip && wordmark < quick, "字标在前、中英切换在最后");
   assert.equal(buttons.length, 2);
   const want = [["lang-quick-zh", "zh-CN", "中文"], ["lang-quick-en", "en", "English"]];
   buttons.forEach(([a, text], i) => {
@@ -103,10 +108,13 @@ test("index.html：设置行名中文页「界面语言 · Language」，英文�
   assert.equal(enText, "App Language · 界面语言");
 });
 
-test("style.css：两段切换叠在标题区右上角，不挤动居中的图标和标题；行名的另一种语言名按页面语言二选一", () => {
+test("style.css：两段切换在状态条最右边、只在首页显示；行名的另一种语言名按页面语言二选一", () => {
   const css = stripCssComments(web("style.css"));
-  assert.match(css, /\.sp-hero \{[^}]*position: relative;/);
-  assert.match(css, /\.lang-quick \{[^}]*position: absolute;[^}]*top: 0;[^}]*right: 0;/);
+  // 原来钉 .sp-hero relative + .lang-quick 绝对定位在右上角：现在不再叠在标题区上，改钉「贴着状态条最右、非首页不显示、不再绝对定位」
+  assert.match(css, /#lang-quick \{ margin-left: auto; \}/);
+  assert.match(css, /body:not\(\.home\) #strip-wordmark, body:not\(\.home\) #lang-quick \{ display: none; \}/);
+  assert.doesNotMatch(css, /\.sp-hero/);
+  assert.doesNotMatch(/\.lang-quick \{[^}]*\}/.exec(css)[0], /position: absolute/);
   assert.match(css, /\.lang-quick-btn\[aria-pressed="true"\] \{/);
   assert.match(css, /\.lang-quick-btn:disabled \{/);
   assert.match(css, /\nhtml\[lang="en"\] \.zh-page-only \{ display: none; \}/);
@@ -177,5 +185,6 @@ for (const lang of ["zh", "en"]) {
     p.el("lang-quick-" + other).click();
     assert.deepEqual(uiLangSent(p), []);
     assert.equal(p.el("status-dot").className, "dot offline");
+    assert.deepEqual(langNotSavedBanner(p), LANG_NOT_SAVED[lang]);
   });
 }

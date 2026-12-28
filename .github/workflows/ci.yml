@@ -12,7 +12,9 @@ on:
 
 jobs:
   test:
-    timeout-minutes: 15   # 测试里有靠预算收敛的循环，回归成死循环时要红而不是挂 6 小时
+    # 测试里有靠预算收敛的循环，回归成死循环时要红而不是挂 6 小时。Windows 那一格整套要跑 12 到 15 分钟，
+    # 原来的 15 分钟刚好卡在边上（跑到 97% 被取消过）；单个测试卡住由下面的 --timeout=120 管，这里只兜整体
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -159,12 +161,16 @@ jobs:
   # G10（spec §12.3）：无头 Chrome 打开注入了假数据的英文页面，扫 DOM 里剩下的中文，量顶栏版面。
   # 只在 macOS 跑器上跑：它自带 Google Chrome 和 PingFang / SF Pro，版面余量才可信（ubuntu 上
   # Chrome 回退到 DejaVu / Liberation）。收紧闸（Z0）起整组严格跑：英文页上剩下中文、顶栏放不下，
-  # PR 都是红的。Chrome 偶发到点没结果时装置自己重试一次（tests/test_i18n_dom.py 的 CHROME_RETRIES）
+  # PR 都是红的。Chrome 偶发到点没结果时装置自己重试一次（tests/test_i18n_dom.py 的 CHROME_RETRIES）。
+  # 整套 560 多个页面，每个大半时间在等定好的时刻，所以同时开 4 个（TLT_DOM_JOBS），一个 job 跑得完、不用拆。
+  # 时限 40：本机压在慢核上实测要 20 分钟，留一倍
+  # 任务名 dom-scan 是仓库规则里的必需检查名，改名或拆成矩阵要先改仓库规则
   dom-scan:
-    timeout-minutes: 15
+    timeout-minutes: 40
     runs-on: macos-latest
     env:
       TLT_DOM_SCAN: "1"
+      TLT_DOM_JOBS: "4"
       TLT_DOM_SHOTS: dom-shots
       TLT_CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
     steps:
@@ -185,6 +191,19 @@ jobs:
           path: dom-shots/
           if-no-files-found: ignore
 
+  # 闪购（flash/）的快检查：语法 + smallfix。只在 macOS 上跑（闪购只在 macOS 上用）。
+  # 不进必需检查；要起浏览器、要旧版对照的整套在本机发版前跑。
+  flash-quick:
+    timeout-minutes: 10
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Flash quick checks
+        run: bash tools/flash/run_checks.sh
+
   lint:
     timeout-minutes: 10
     runs-on: ubuntu-latest
@@ -201,7 +220,7 @@ jobs:
         run: |
           bash -n Start.command
           bash -n setup.sh
-          bash -n "TikTok Live Translator.app/Contents/MacOS/TikTokLiveTranslator"
+          bash -n "LiveCueDesk.app/Contents/MacOS/LiveCueDesk"
           bash -n tools/find_python.sh
       - name: PowerShell setup script parses
         shell: pwsh
@@ -224,6 +243,9 @@ jobs:
           node --check web/qrcanvas.js
           node --check web/live-ui.js
           node --check web/guard.js
+          node --check web/recap.js
+          node --check web/goods.js
+          node --check web/detail.js
           node --check tests/i18n_dom/fake_ws.js
           node --check tests/i18n_dom/scan.js
           node --check tests/i18n_dom/probe.js

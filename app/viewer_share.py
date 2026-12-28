@@ -37,7 +37,7 @@ class ViewerShareMixin:
     def _init_viewer_share(self):
         """Pipeline.__init__ 在同一个位置调用：8 个只在本模块内使用的字段，
         原样从 __init__ 搬出来，初始化顺序不变。"""
-        # 手机同看（app/viewer.py）。默认关闭，settings 里存过才在启动时恢复。
+        # 手机同看（app/viewer.py）。每次启动都是关的，要中控在面板上点开；口令存着不变。
         # 这把锁是专用的，不复用开播那把：开/关同看不该和 start/stop 互相等
         self._viewer_lock_obj = None
         self._viewer_want = False        # 中控最后一条指令想要的终态（锁外记、锁内复核）
@@ -330,7 +330,7 @@ class ViewerShareMixin:
         token = viewer_mod.sanitize_token(saved.get("viewer_token"))
         if token is None:
             # 手改坏了或首次打开：重新生成并存回。关闭同看**不**清 token——
-            # 贴在墙上的二维码还要能用，只有「换一个链接」才换
+            # 贴在墙上的二维码还要能用，只有「更换链接」才换
             token = viewer_mod.new_token()
             self._save_setting("viewer_token", token)
         ports = viewer_mod.pick_ports(getattr(self.server, "port", 8765),
@@ -346,8 +346,10 @@ class ViewerShareMixin:
             self._viewer_audit("viewer_share", state="off",
                                port=ports[0] if ports else None, viewers=0,
                                reason="port_busy")
-            await self._publish_viewer(error=bimap(lambda s: strip_query(s, 200), of(exc)),
-                                       ports=ports)
+            # 程序自己说的「没有可用的观众端口」不是系统原话：传空，界面上不写「系统返回」那一行
+            said = "" if isinstance(exc, viewer_mod.NoViewerPort) else \
+                bimap(lambda s: strip_query(s, 200), of(exc))
+            await self._publish_viewer(error=said, ports=ports)
             return
         self.server.viewer = hub
         self._viewer_pinned_ip = None
@@ -362,9 +364,8 @@ class ViewerShareMixin:
         hub = getattr(self.server, "viewer", None)
         self.server.viewer = None
         self._cancel_viewer_ip_watch()
-        if reason != "shutdown":
-            # 退出时不动这个开关：下次启动还要照中控最后的意思恢复
-            self._save_setting("viewer_share_enabled", False)
+        # 开关只记「此刻开没开」：启动不再恢复它（restore_viewer_share），口令照旧留着
+        self._save_setting("viewer_share_enabled", False)
         if hub is not None:
             port, viewers = hub.port, hub.count
             try:
@@ -377,7 +378,7 @@ class ViewerShareMixin:
             await self._publish_viewer()
 
     async def _rotate_viewer_token(self):
-        """「换一个链接」：换 token，在看的手机全部断开（要重新扫码）。"""
+        """「更换链接」：换 token，在看的手机全部断开（要重新扫码）。"""
         from . import viewer as viewer_mod
 
         async with self._viewer_lock():
@@ -436,19 +437,15 @@ class ViewerShareMixin:
             print("[警告] 重取本机地址出错: {}".format(exc))
 
     async def restore_viewer_share(self):
-        """启动时恢复上次的开关（main.py 调用）。缺这一项就是关闭——要求 1。
+        """启动时（main.py 调用）：手机同看一律是关的，不管上次开没开——换了 Wi-Fi 也不会
+        悄悄开着。要中控在面板上点开；口令（viewer_token）不动，上次扫过码的手机再点开后还能用。
         任何异常都不外抛：启动不能被同看带崩。"""
         try:
-            if not bool(load_settings().get("viewer_share_enabled")):
-                await self._publish_viewer()     # 卡片要显示「关闭」这个状态
-                return
-            self._viewer_want = True
-            async with self._viewer_lock():
-                if not self._viewer_want:
-                    return
-                await self._start_viewer_locked("boot_restore")
+            if load_settings().get("viewer_share_enabled"):
+                self._save_setting("viewer_share_enabled", False)
+            await self._publish_viewer()     # 卡片要显示「关闭」这个状态
         except Exception as exc:
-            print("[警告] 恢复手机同看失败: {}".format(exc))
+            print("[警告] 初始化手机同看状态失败: {}".format(exc))
 
     async def stop_viewer_share(self, reason="shutdown"):
         """退出收尾：尽力关掉观众监听面。带自己的预算，任何失败都不许拖住退出。"""

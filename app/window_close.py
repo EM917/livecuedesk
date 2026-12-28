@@ -10,13 +10,12 @@ import os
 import sys
 import threading
 
-from . import i18n
+from . import crash_exit, i18n
 from .i18n import L
 
 CLOSE_LOCALIZATION = {
-    "global.quitConfirmation": L("正在监听直播，关闭窗口会停止违禁词监听。确定关闭？",
-                                 "Close the window? This stops monitoring the live stream, "
-                                 "including banned-term detection."),
+    "global.quitConfirmation": L("关闭窗口并停止监听和报警？",
+                                 "Close the window? Monitoring and alerts will stop."),
     "global.quit": L("关闭", "Close"),
     "global.cancel": L("取消", "Cancel"),
     # 页面里 JS confirm() 的确认键：cocoa 取 global.ok / global.cancel。以前表里没有这一项，
@@ -222,6 +221,8 @@ class FinishOnce:
         return True
 
     def _run(self, **kwargs):
+        # 他要退（关窗口、⌘Q、退出信号）：先留「我要退」的记号，收尾途中 Cocoa 偶发被打断也不算崩（app/crash_exit.py）
+        crash_exit.mark_quit_intent()
         try:
             self._finish(**kwargs)
         finally:

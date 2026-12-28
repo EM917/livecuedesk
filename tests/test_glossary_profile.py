@@ -1,10 +1,13 @@
 """主播专属词表（profiles/<主播>.txt）。
 
 商品知识是逐主播的：把 Brisa 的品名装进全局表，Elena 的直播里就会凭空冒出
-别家商品——盲评实测把「esta limonada → 瘦身柠檬水」判成了捏造。全局表只放
+别家商品——盲评里发生过这类事（例词是编的示例词：「esta toalla → 示例毛巾」）。全局表只放
 任何西语带货直播都成立的词条，品牌与商品线按直播间地址自动加载。
 """
+import pytest
+
 from app import glossary as G
+from tests.helpers import run
 
 
 def _files(monkeypatch, tmp_path, global_text, profiles=None, brands=None):
@@ -25,11 +28,11 @@ def test_profile_entries_win_over_global(monkeypatch, tmp_path):
     """同一个西语写法两边都有时，profile 赢——必须做到变体级：matching()
     会收集所有命中条目，两边各挂一个中文的话会同时进提示词互相打架。"""
     _files(monkeypatch, tmp_path,
-           "la limonada => 柠檬水\nel carrito => 小黄车\n",
-           {"brisa.txt": "la limonada | skinny lemonade => 瘦身柠檬水\n"})
+           "la toalla => 毛巾\nel carrito => 小黄车\n",
+           {"brisa.txt": "la toalla | toallita => 示例毛巾\n"})
     g = G.load(streamer="brisa")
-    hits = g.matching("me encanta la limonada")
-    assert [(h[0], h[1]) for h in hits] == [("la limonada", "瘦身柠檬水")]
+    hits = g.matching("me encanta la toalla")
+    assert [(h[0], h[1]) for h in hits] == [("la toalla", "示例毛巾")]
     assert g.matching("todo en el carrito")[0][1] == "小黄车"   # 全局条目仍在
 
 
@@ -44,11 +47,11 @@ def test_first_use_copies_the_profile_example(monkeypatch, tmp_path):
     """和 glossary.txt 一样：模板入库、副本不入库，用户编辑副本。"""
     _files(monkeypatch, tmp_path, "x => y\n")
     (tmp_path / "profiles" / "brisa.example.txt").write_text(
-        "D3 K2 => D3 K2 维生素滴剂\n", encoding="utf-8")
+        "el cargador rápido => 20W 快充充电器\n", encoding="utf-8")
     path = G.profile_path("brisa")
     assert path == tmp_path / "profiles" / "brisa.txt"
     assert path.exists()
-    assert G.load(streamer="brisa").matching("D3 K2")[0][1] == "D3 K2 维生素滴剂"
+    assert G.load(streamer="brisa").matching("el cargador rápido")[0][1] == "20W 快充充电器"
 
 
 def test_streamer_name_cannot_escape_the_profile_dir(monkeypatch, tmp_path):
@@ -64,10 +67,10 @@ def test_misplaced_entries_flag_brand_leftovers(monkeypatch, tmp_path):
     模板升级不会改用户已经复制出去的那份，不提示就永远修不掉。"""
     _files(monkeypatch, tmp_path, "x => y\n")
     (tmp_path / "profiles" / "brisa.example.txt").write_text(
-        "D3 K2 | de tres ka dos => D3 K2 维生素滴剂\n", encoding="utf-8")
-    entries = G.parse("D3 K2 => D3 K2 维生素滴剂\nel carrito => 小黄车\n")
+        "el cargador rápido | cargador rapido => 20W 快充充电器\n", encoding="utf-8")
+    entries = G.parse("el cargador rápido => 20W 快充充电器\nel carrito => 小黄车\n")
     out = G.misplaced_entries(entries)
-    assert out == [("brisa", "D3 K2", "D3 K2 维生素滴剂")]
+    assert out == [("brisa", "el cargador rápido", "20W 快充充电器")]
 
 
 def test_same_variant_different_meaning_is_not_misplaced(monkeypatch, tmp_path):
@@ -75,8 +78,8 @@ def test_same_variant_different_meaning_is_not_misplaced(monkeypatch, tmp_path):
     那是刻意为之，不该被当成遗留品牌条目。"""
     _files(monkeypatch, tmp_path, "x => y\n")
     (tmp_path / "profiles" / "brisa.example.txt").write_text(
-        "la limonada => 瘦身柠檬水\n", encoding="utf-8")
-    entries = G.parse("la limonada => 柠檬水\n")
+        "la toalla => 示例毛巾\n", encoding="utf-8")
+    entries = G.parse("la toalla => 毛巾\n")
     assert G.misplaced_entries(entries) == []
 
 
@@ -86,7 +89,7 @@ def test_profile_options_gate_per_streamer_behaviour(monkeypatch, tmp_path):
     parse() 认不出它（没有 =>），词条解析不受影响。"""
     _files(monkeypatch, tmp_path, "x => y\n",
            {"sonia.txt": "vocative_strip: on\nla crema => 面霜\n",
-            "brisa.txt": "la limpieza => 排毒粉\n"})
+            "brisa.txt": "termo chiquito => 示例保温杯\n"})
     assert G.profile_options("sonia") == {"vocative_strip": True}
     assert G.profile_options("brisa") == {}
     assert G.profile_options("nadie") == {}
@@ -107,9 +110,9 @@ def test_pipeline_strips_only_when_the_profile_says_so(monkeypatch, tmp_path):
 
 
 def test_fingerprint_tracks_content_not_identity(monkeypatch, tmp_path):
-    a = G.parse("la limpieza => 排毒粉\n")
-    b = G.parse("la limpieza => 排毒粉\n")
-    c = G.parse("la limpieza => 清洁\n")
+    a = G.parse("termo chiquito => 示例保温杯\n")
+    b = G.parse("termo chiquito => 示例保温杯\n")
+    c = G.parse("termo chiquito => 清洁\n")
     assert G.fingerprint(a) == G.fingerprint(b)
     assert G.fingerprint(a) != G.fingerprint(c)
 
@@ -163,16 +166,16 @@ def test_brand_none_or_empty_leaves_entries_fingerprint_and_asr_prompt_unchanged
     路径在无重叠 fixture 下会凑巧算出同一个值，光靠「和另一次 load() 调用
     比较」测不出这类回归，必须钉一个字面预期。"""
     _files(monkeypatch, tmp_path, "la crema => 面霜\nel carrito => 小黄车\n",
-           profiles={"brisa.txt": "la crema => 主播特供面霜\nD3 K2 => D3 K2 滴剂\n"},
+           profiles={"brisa.txt": "la crema => 主播特供面霜\ncargador rapido => 20W 快充充电器\n"},
            brands={"acme.txt": "algo => 别的东西\n"})
     expected_entries = [(["la crema", "tu crema", "tus crema", "su crema",
                           "sus crema", "mi crema", "mis crema", "nuestro crema",
                           "nuestra crema"], "主播特供面霜"),
-                        (["D3 K2"], "D3 K2 滴剂"),
+                        (["cargador rapido"], "20W 快充充电器"),
                         (["el carrito", "tu carrito", "tus carrito", "su carrito",
                           "sus carrito", "mi carrito", "mis carrito",
                           "nuestro carrito", "nuestra carrito"], "小黄车")]
-    expected_prompt = "Productos: la crema, D3 K2, el carrito."
+    expected_prompt = "Productos: la crema, cargador rapido, el carrito."
     baseline = G.load(streamer="brisa")
     assert baseline.entries == expected_entries
     assert baseline.asr_prompt() == expected_prompt
@@ -185,8 +188,8 @@ def test_brand_none_or_empty_leaves_entries_fingerprint_and_asr_prompt_unchanged
 
 def test_brand_path_rejects_bad_ids_without_creating_anything(monkeypatch, tmp_path):
     _files(monkeypatch, tmp_path, "x => y\n")
-    for bad in ("../x", "Allura", "", None, "allura_belt_nalla", "a" * 41,
-                "-allura", "allura-"):
+    for bad in ("../x", "MarcaDemo", "", None, "marcademo_uno_dos", "a" * 41,
+                "-marcademo", "marcademo-"):
         assert G.brand_path(bad) is None
     assert list((tmp_path / "brands").iterdir()) == []   # 没建出任何文件
 
@@ -282,3 +285,43 @@ def test_brand_options_empty_when_brands_dir_is_missing(monkeypatch, tmp_path):
 def test_brand_options_empty_when_directory_has_no_valid_brand_files(monkeypatch, tmp_path):
     _files(monkeypatch, tmp_path, "x => y\n")
     assert G.brand_options() == []
+
+
+@pytest.mark.parametrize("global_text,zh,en", [
+    ("el cargador rápido => 20W 快充充电器\n",
+     "商品词表：含 1 个其他主播的条目\n"
+     "1 个条目仅适用于 brisa，例如 el cargador rápido => 20W 快充充电器。其他主播的字幕中可能出现不相关的商品名。\n"
+     "将这些条目移至 profiles/brisa.txt。",
+     "Glossary: 1 entry belongs to another streamer\n"
+     "1 entry is only for brisa, such as el cargador rápido => 20W 快充充电器. Other streamers’ captions may "
+     "show unrelated product names.\n"
+     "Move it to profiles/brisa.txt."),
+    ("el cargador rápido => 20W 快充充电器\nla toalla => 示例毛巾\n",
+     "商品词表：含 2 个其他主播的条目\n"
+     "2 个条目仅适用于 brisa，例如 el cargador rápido => 20W 快充充电器。其他主播的字幕中可能出现不相关的商品名。\n"
+     "将这些条目移至 profiles/brisa.txt。",
+     "Glossary: 2 entries belong to another streamer\n"
+     "2 entries are only for brisa, such as el cargador rápido => 20W 快充充电器. Other streamers’ captions may "
+     "show unrelated product names.\n"
+     "Move them to profiles/brisa.txt."),
+])
+def test_the_misplaced_entries_notice_is_filled_in_the_right_order(monkeypatch, tmp_path, capsys, global_text, zh, en):
+    """开场那条页脚提示：三行各填各的（几个、谁的、哪个词），中英整段逐字；终端里是改短以前的原句。"""
+    from tests.test_resilience_stream import make_pipeline
+
+    _files(monkeypatch, tmp_path, global_text)
+    (tmp_path / "profiles" / "brisa.example.txt").write_text(
+        "el cargador rápido => 20W 快充充电器\nla toalla => 示例毛巾\n", encoding="utf-8")
+    p, server = make_pipeline(monkeypatch, tmp_path)
+
+    async def scenario():
+        await p._begin_session("https://www.tiktok.com/@luna_demo/live")
+        await p._end_session()
+
+    run(scenario())
+    (text,) = [m["text"] for m in server.messages
+               if m.get("type") == "notice" and str(m["text"]).startswith("商品词表")]
+    assert str(text) == zh and text.en == en
+    count = len(global_text.splitlines())
+    assert ("[警告] glossary.txt 里有 {} 条「brisa」的专属词条（如 el cargador rápido => 20W 快充充电器），在其他主播的直播里"
+            "会凭空冒出别家商品——建议把它们移到 profiles/brisa.txt\n").format(count) in capsys.readouterr().out

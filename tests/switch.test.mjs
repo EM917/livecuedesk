@@ -2,6 +2,7 @@
 // 照 tests/brand.test.mjs / tests/follow.test.mjs 的加载方式。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { loadDesktop, hello, ROOM } from "./desktop-page.mjs";
 
@@ -98,33 +99,33 @@ test("目标就是当前主播：兜底拒绝（正常情况下 armSwitch 不会
 
 test("初始态（还没输入过）：中性文案，禁用", () => {
   assert.deepEqual(switchButtonLabel(initialSwitchState(), "alice"),
-    { text: "确认换主播", disabled: true });
+    { text: "换主播", disabled: true });
 });
 
-test("武装了、目标是别的主播：带双方名字的确认文案，可点", () => {
+test("武装了、目标是别的主播：写确认换到谁，可点", () => {
   const s = { target: "bob", armed: true, armedAt: 1000 };
   assert.deepEqual(switchButtonLabel(s, "alice"),
-    { text: "再点一次：改听 @bob（停止监听 @alice）", disabled: false });
+    { text: "确认换到 @bob", disabled: false });
 });
 
-test("武装了但当前主播未知：确认文案不带停止监听那半句", () => {
+test("武装了但当前主播未知：确认文案一样", () => {
   const s = { target: "bob", armed: true, armedAt: 1000 };
   assert.deepEqual(switchButtonLabel(s, ""),
-    { text: "再点一次：改听 @bob", disabled: false });
+    { text: "确认换到 @bob", disabled: false });
 });
 
 test("目标就是当前主播（不论武装与否）：禁用并说明已经在听谁", () => {
   const unarmed = { target: "alice", armed: false, armedAt: null };
   assert.deepEqual(switchButtonLabel(unarmed, "alice"),
-    { text: "正在监听的就是 @alice", disabled: true });
+    { text: "正在监听 @alice", disabled: true });
   const armed = { target: "alice", armed: true, armedAt: 1000 };   // 防御：不应出现，但也要禁用
   assert.deepEqual(switchButtonLabel(armed, "alice"),
-    { text: "正在监听的就是 @alice", disabled: true });
+    { text: "正在监听 @alice", disabled: true });
 });
 
 test("认不出目标、没有 currentStreamer：中性文案，禁用", () => {
   assert.deepEqual(switchButtonLabel(initialSwitchState(), ""),
-    { text: "确认换主播", disabled: true });
+    { text: "换主播", disabled: true });
 });
 
 // ---- 超时复位之后：按钮回到可点的第一步，点一下重新武装 ----
@@ -152,28 +153,28 @@ test("switchClickAction：没有目标或目标就是当前主播，什么都不
 });
 
 // ---- 接线：换主播时胶囊和「正在连接 @…」跟着 config 里的新主播走（专家审查 F5）----
-// 补核走真的换主播面板复现：停 A 期间胶囊写「连接中… · @A」，横幅已经是「正在切换到 @B」；config(room_url=B)
+// 补核走真的换主播面板复现：停 A 期间胶囊写「连接中 @A」，横幅已经是「正在切换至 @B…」；config(room_url=B)
 // 到了胶囊还是 A，要等新一场的第一条 status 才变成 B。胶囊的主播名取自输入框，以前收到 config 只填输入框、
 // 不重画。桌面页在 node:vm 里真跑（tests/desktop-page.mjs），消息按 Pipeline 换主播的顺序推
 const ROOM_B = "https://www.tiktok.com/@sol_demo/live";
-const SWITCHING = "正在切换到 @sol_demo：先停止 @luna_demo 的监听，再连接新的直播间…";
+const SWITCHING = "正在切换至 @sol_demo…";
 const pill = (page) => page.el("status-text").textContent;
 const banner = (page) => page.el("status-banner").textContent;
 
 test("接线：换主播的 config 一到，胶囊和连接提示就是新主播；横幅仍是服务端那句", () => {
   const page = loadDesktop({ lang: "zh" });
   hello(page);
-  assert.equal(pill(page), "直播中 · @luna_demo");
+  assert.equal(pill(page), "直播中 @luna_demo");
   page.push({ type: "status", state: "connecting", detail: SWITCHING });      // _start_with_ack
-  assert.equal(pill(page), "连接中… · @luna_demo", "停 A 期间：输入框还是 A，config 还没到");
+  assert.equal(pill(page), "连接中 @luna_demo", "停 A 期间：输入框还是 A，config 还没到");
   // start_stream：quiet 停完 A 之后广播 config（这时还没有新一场的 status）
   page.push({ type: "config", room_url: ROOM_B, source_lang: "auto", brands: {}, active_brand: null });
-  assert.equal(pill(page), "连接中… · @sol_demo");
+  assert.equal(pill(page), "连接中 @sol_demo");
   assert.equal(page.el("connect-hint-text").textContent, "正在连接 @sol_demo…");
   assert.equal(banner(page), SWITCHING, "横幅的字由服务端决定，不在这里改");
   // 新一场的第一条 status：照旧
-  page.push({ type: "status", state: "connecting", detail: "正在解析直播流地址…" });
-  assert.equal(pill(page), "连接中… · @sol_demo");
+  page.push({ type: "status", state: "connecting", detail: "直播流：正在获取流地址…" });
+  assert.equal(pill(page), "连接中 @sol_demo");
 });
 
 test("接线：待机时收到带 room_url 的 config 只回填输入框，胶囊不冒出主播名", () => {
@@ -190,7 +191,7 @@ test("接线：断线期间换了主播，重连的 hello 带新 room_url：胶�
   hello(page);
   assert.equal(page.el("room-input").value, ROOM);
   hello(page, { room_url: ROOM_B });
-  assert.equal(pill(page), "直播中 · @sol_demo");
+  assert.equal(pill(page), "直播中 @sol_demo");
   assert.equal(page.el("room-input").value, ROOM_B);
 });
 
@@ -200,4 +201,31 @@ test("接线：待机时重连，输入框里已有的地址不被 hello 盖掉�
   page.el("room-input").value = ROOM_B;                                      // 中控在开始面板里敲了新的
   hello(page, { status: { state: "idle", detail: "" }, room_url: ROOM });
   assert.equal(page.el("room-input").value, ROOM_B);
+});
+
+// ---- 面板上的两句（英文在 tests/app.en.test.mjs） ----
+
+test("换主播面板：副标题写「当前 @A · 确认前不中断」，读不出在听谁时只写后半句；别的主播的 chip 悬停写「选择后需确认」", () => {
+  const page = loadDesktop({ lang: "zh" });
+  hello(page, { recent_rooms: [{ streamer: "luna_demo", url: ROOM }, { streamer: "sol_demo", url: ROOM_B }] });
+  page.el("switch-btn").click();
+  assert.equal(page.el("switch-sub").textContent, "当前 @luna_demo · 确认前不中断");
+  const [current, other] = page.el("switch-recent-list").children;
+  assert.equal(current.textContent, "@luna_demo（当前）");
+  assert.equal(other.textContent, "@sol_demo");
+  assert.equal(other.title, "选择后需确认");
+  page.el("switch-btn").click();
+  page.el("room-input").value = "";
+  page.el("switch-btn").click();
+  assert.equal(page.el("switch-sub").textContent, "确认前不中断");
+});
+
+// ---- 确认按钮下面那句 ----
+
+test("按钮下面那句写死在页面里：切换期间没有字幕和报警（安全提醒，不收进详情）", () => {
+  const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+  const hint = html.match(/<p id="switch-hint"[\s\S]*?<\/p>/)[0];
+  assert.ok(hint.includes(">切换期间没有字幕和报警</span>"), hint);
+  assert.ok(hint.includes('data-en="No captions or alerts while switching"'), hint);
+  assert.ok(!/class="[^"]*\bhidden\b/.test(hint), "一直露着");
 });

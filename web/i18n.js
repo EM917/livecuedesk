@@ -16,7 +16,7 @@ var UI_LANG = (function () {
 })();
 function L(zh, en) { return UI_LANG === "en" && en != null ? en : zh; }
 function LN(n, zh, one, many) { return UI_LANG === "en" ? (Number(n) === 1 ? one : many) : zh; }
-var APP_NAME = L("TikTok 直播同传", "TikTok Live Translator");
+var APP_NAME = L("LiveCueDesk", "LiveCueDesk");
 var I18N_ATTRS = ["title", "aria-label", "placeholder", "alt"];
 function setOwnText(el, text) {            // 只换自己的第一段非空文字节点，旁边的 <svg> 不动
   for (var n = el.firstChild; n; n = n.nextSibling) {

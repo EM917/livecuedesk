@@ -22,7 +22,7 @@ from .native_dialog import esc_osa
 
 SETTING_KEY = "alert_os_notify"
 TITLE = APP_NAME
-TEXT = L("有新的疑似违禁词报警，请查看窗口", "New banned-term alert. Open the window to review it.")
+TEXT = L("发现疑似违禁词", "Possible banned term found")
 BURST_GAP_SEC = 60.0      # 距上一条报警超过这么久，才算新的一阵
 REMIND_SEC = 600.0        # 一阵报警持续很久时，最多每 10 分钟再提醒一次
 

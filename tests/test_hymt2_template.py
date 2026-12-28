@@ -98,5 +98,5 @@ def test_the_end_of_message_marker_is_stripped():
 
 
 def test_stripping_does_not_touch_ordinary_subtitles():
-    for good in ("正常的中文译文，不该被动", "价格是 57.20 美元", "D3 K2 维生素滴剂"):
+    for good in ("正常的中文译文，不该被动", "价格是 57.20 美元", "20W 快充充电器"):
         assert _strip_special(good) == good

@@ -1,7 +1,7 @@
-"""领域词表：一份数据，三处生效。
+"""商品词表：一份数据，三处生效。
 
 带货直播的翻译错误里，商品名/成分名是最容易修也最值得修的一类——通用模型没
-见过 "Quema Lonja"、"moringa"、"sea moss"，换多大的模型都不会自动变对，但一张
+见过 "Cablecito"、"moringa"、"sea moss"，换多大的模型都不会自动变对，但一张
 几十条的词表就能钉死。三处注入：
 
   1. 识别热词  —— 拼成一句自然的西语提示喂给 Whisper 的 initial_prompt，
@@ -9,9 +9,12 @@
      完全不同：滚动上下文把模型**自己的输出**喂回去，会传播错误、诱发复读；
      静态词表不随时间漂移，没有误差累积路径。
      这一处还顺带提升违禁词检测的召回——检测跑在识别原文上，原文听对了才检得到。
+     只有说西语的直播才带（app/room_language.py）：热词句本身是西语。
   2. 翻译提示 —— 只把**本句里出现过的**词条拼进提示词（全表塞进去会稀释
      注意力、撑爆小模型的上下文）。
   3. 译文兜底 —— 模型没照做时用规则强制替换，确定性地保证译法一致。
+
+译法是中文，所以 2 和 3 只在译成中文时用（for_target）。
 """
 import functools
 import re
@@ -35,7 +38,7 @@ BRAND_ASR_TERMS = 3
 
 # 兜底替换的词边界只认**拉丁**字母、数字、下划线（含带重音的拉丁字母，如 ñ é ü）。
 # 不能用 \w：Python 3 里它把汉字也算词字符，而译文里品牌名两侧常紧挨着汉字——
-# 「试试Quema Lonja吧」「我喜欢moringa茶」——两侧都是 \w，整条词表永远替换不上。
+# 「试试Cablecito吧」「我喜欢moringa茶」——两侧都是 \w，整条词表永远替换不上。
 # 汉字相邻要放行；拉丁词内部（moringas、xmoringa）仍然拦住，免得把别的词切碎。
 _LATIN_WORD_CHARS = r"A-Za-z0-9_\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff"
 
@@ -117,6 +120,17 @@ class HintPair(tuple):
         return self
 
 
+def for_target(glossary, target):
+    """译成 target 时能用的词表：译成中文时就是它自己，别的语言是 None（整张表不用）。
+
+    词表的译法全是中文。以前不看目标语言，译成英语时「Take the moringa with water」会被兜底替换改成
+    「Take the 辣木 with water」，词表提示也会叫模型照着中文译。提示和兜底替换两处都先过这里。
+    简体、繁体都算中文（和以前一样）。target 没给（None、空串）按中文算：那是只认中文时留下的调用。"""
+    if glossary is None or str(target or "zh").lower().split("-")[0] != "zh":
+        return None
+    return glossary
+
+
 class Glossary:
     def __init__(self, entries, asr_entries=None, layers=None):
         # entries: [(西语变体列表, 中文译法)]，保持文件顺序（前面的优先级高）
@@ -134,7 +148,8 @@ class Glossary:
         return bool(self.entries)
 
     def asr_prompt(self, limit=MAX_ASR_TERMS):
-        """给 Whisper 的热词提示。写成自然的西语句子而不是逗号词表——
+        """给 Whisper 的热词提示。这是一句西语，只该给说西语的直播用：带不带由 app/room_language.py 定。
+        写成自然的西语句子而不是逗号词表——
         Whisper 的 prompt 是当作「上文」续写的，自然句式的引导效果更好。"""
         names = []
         for variants, _zh in self.asr_entries[:limit]:
@@ -405,8 +420,9 @@ def load(path=None, streamer=None, brand=None):
     这样用户编辑不会挡住一键更新）。
 
     传入 streamer（主播用户名）时，会把 profiles/<主播>.txt 合并进来且优先。
-    商品知识是逐主播的：把 Allura 的品名装进全局表，Noelia 的直播里就会凭空
-    冒出别家商品（实测发生过——「凭空多出 D3 K2」在盲评里被判成捏造）。
+    商品知识是逐主播的：把 Marca Demo 的品名装进全局表，Elena 的直播里就会凭空
+    冒出别家商品（盲评里发生过，凭空多出的商品名被判成捏造；这里的例词是编的示例词：
+    「凭空多出 el cargador rápido」）。
 
     传入 brand（品牌 id）时，会把 brands/<品牌>.txt 也合并进来，优先级在全局表
     之上、主播 profile 之下——「这一场只卖这个牌子」是给没有自己 profile 的

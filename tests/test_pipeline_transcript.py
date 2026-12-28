@@ -1,5 +1,5 @@
 """字幕记录接进 Pipeline（app/pipeline_transcript.py）：会话生命周期、热路径上的钩子、
-设置里的两个按钮（导出、打开文件夹），以及「审计里没有多一个字」。
+「记录与系统」里字幕记录那一行的两个按钮（导出、打开文件夹），以及「审计里没有多一个字」。
 
 用假服务端（RecordingServer）和脚本化的一场直播（tests/test_resilience_stream.py 的骨架）：
 不联网、不起 ffmpeg、不加载模型。导出的格式细节在 tests/test_transcript_export.py。
@@ -124,7 +124,7 @@ def test_the_settings_row_learns_how_many_sessions_are_saved(monkeypatch, tmp_pa
 
 def test_the_count_is_pushed_again_when_a_session_ends_because_settings_is_hidden_while_it_runs(
         monkeypatch, tmp_path):
-    """开始时推一次（那时这一场还是空的，不算），结束时再推一次：中控停下来回到首页，设置行上
+    """开始时推一次（那时这一场还是空的，不算），结束时再推一次：中控停下来回到首页，「记录与系统」里字幕记录那一行上
     的数字得是对的，不能要等到下一场开始才变。"""
     p, server = make_pipeline(monkeypatch, tmp_path)
     seen_while_running = []
@@ -342,7 +342,7 @@ def recorded_session(monkeypatch, tmp_path):
     return p, server
 
 
-def test_export_writes_the_files_opens_the_folder_and_says_where_they_are(monkeypatch, tmp_path):
+def test_export_writes_the_files_opens_the_folder_and_says_how_many(monkeypatch, tmp_path):
     p, server = recorded_session(monkeypatch, tmp_path)
     opened = opened_with(p)
     run(p.handle_control({"type": "export_transcript"}))
@@ -351,11 +351,11 @@ def test_export_writes_the_files_opens_the_folder_and_says_where_they_are(monkey
     assert opened == [path.parent]
     (note,) = notices(server)
     assert note["where"] == "transcripts"
-    assert str(path.parent) in note["text"] and "1 条字幕" in note["text"] and "1 条弹幕" in note["text"]
+    assert note["text"] == "已导出 1 条字幕、1 条弹幕" and note["tone"] == "on"
     with i18n.use(i18n.EN):
         english = i18n.render(note["text"], i18n.EN)
-    assert english == "Exported 1 caption, 1 comment (Markdown, CSV and SRT files) to {}".format(path.parent)
-    assert not CJK.search(english.replace(str(path.parent), ""))
+    assert english == "Exported 1 caption, 1 comment"
+    assert not CJK.search(english)
     assert "COMENTARIO" in path.with_suffix(".csv").read_text(encoding="utf-8-sig")
 
 
@@ -392,8 +392,8 @@ def test_export_with_nothing_recorded_yet_says_so_and_opens_nothing(monkeypatch,
     opened = opened_with(p)
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert note["text"] == "还没有字幕记录。开始监听后，每一场会自动记录。" and note["where"] == "transcripts"
-    assert i18n.render(note["text"], i18n.EN).startswith("There are no transcripts yet.")
+    assert note["text"] == "暂无字幕记录" and note["tone"] == "" and note["where"] == "transcripts"
+    assert i18n.render(note["text"], i18n.EN) == "No transcripts"
     assert opened == [] and not (tmp_path / "transcripts").exists()
 
 
@@ -409,7 +409,7 @@ def test_a_failed_start_after_a_real_session_does_not_hide_the_real_one_from_exp
     (real,) = transcript_files(tmp_path)
     failed_start(monkeypatch, p)
     assert len(transcript_files(tmp_path)) == 2            # 空的那份还躺在文件夹里
-    assert server.config["transcripts"] == {"count": 1}    # 但设置行只数有内容的
+    assert server.config["transcripts"] == {"count": 1}    # 但那一行只数有内容的
     opened = opened_with(p)
     server.messages.clear()
     run(p.handle_control({"type": "export_transcript"}))
@@ -440,7 +440,7 @@ def test_export_after_nothing_but_failed_starts_says_there_are_no_transcripts_ye
     server.messages.clear()
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert note["text"] == "还没有字幕记录。开始监听后，每一场会自动记录。"
+    assert note["text"] == "暂无字幕记录"
     assert opened == []
     assert not transcript_files(tmp_path)[0].with_suffix(".md").exists()
 
@@ -456,9 +456,9 @@ def test_export_says_plainly_when_the_session_being_recorded_has_nothing_yet(mon
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
     assert note["where"] == "transcripts" and "已导出" not in note["text"]
-    assert note["text"] == "这一场还没有记到字幕或弹幕，等有内容了再导出。"
+    assert note["text"] == "本场暂无内容" and note["tone"] == ""
     english = i18n.render(note["text"], i18n.EN)
-    assert english == "Nothing has been recorded in this session yet. Export again once captions or comments come in."
+    assert english == "No content in this session"
     assert not CJK.search(english)
     assert opened == [] and not older.path.with_suffix(".md").exists()
     p._transcript_caption(1, time.time(), "es", "Hola")        # 有了第一条，就导出这一场
@@ -480,10 +480,9 @@ def test_export_does_not_claim_success_when_the_file_has_nothing_the_exporter_ca
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
     assert "已导出" not in note["text"]
-    assert note["text"] == "这份字幕记录里读不出字幕或弹幕，没有可导出的内容：{}".format(broken)
+    assert note["text"] == "无法读取字幕记录\n文件：{}".format(broken) and note["tone"] == "fail"
     english = i18n.render(note["text"], i18n.EN)
-    assert english == ("No captions or comments could be read from this transcript, "
-                       "so there is nothing to export: {}".format(broken))
+    assert english == "Couldn’t read transcript\nFile: {}".format(broken)
     assert opened == []
 
 
@@ -499,9 +498,9 @@ def test_export_says_what_happened_when_it_fails_and_the_terminal_stays_chinese(
     with i18n.use(i18n.EN):
         run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert note["text"].startswith("没能导出字幕记录。详情：") and "Permission denied" in note["text"]
+    assert note["text"].startswith("导出失败\n系统返回：") and "Permission denied" in note["text"] and note["tone"] == "fail"
     assert i18n.render(note["text"], i18n.EN) == (
-        "Couldn’t export the transcript. Details: [Errno 13] Permission denied: '/tmp/x.csv'")
+        "Export failed\nDetails: [Errno 13] Permission denied: '/tmp/x.csv'")
     assert "[警告] 字幕记录导出失败：" in capsys.readouterr().out       # 终端永远是中文，界面是英文也一样
     assert opened == []
 
@@ -515,9 +514,10 @@ def test_export_still_reports_success_when_the_folder_will_not_open(monkeypatch,
     p._brand_dir_opener = no_gui
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert note["text"].startswith("已导出 ") and note["text"].endswith("。文件夹没能自动打开")
-    assert i18n.render(note["text"], i18n.EN).endswith(". The folder didn’t open automatically")
     (path,) = transcript_files(tmp_path)
+    assert note["text"] == "已导出 1 条字幕、1 条弹幕\n无法打开文件夹。文件位置：{}".format(path.parent) and note["tone"] == "on"
+    assert i18n.render(note["text"], i18n.EN) == (
+        "Exported 1 caption, 1 comment\nCouldn’t open the folder. File location: {}".format(path.parent))
     assert path.with_suffix(".md").exists()
 
 
@@ -530,7 +530,7 @@ def test_export_says_so_when_this_sessions_transcript_could_not_be_created(monke
     assert p.transcript is not None and p.transcript.path is None
     run(p.handle_control({"type": "export_transcript"}))
     (note,) = notices(server)
-    assert "没能创建" in note["text"]
+    assert note["text"] == "无法导出\n本场字幕记录文件未创建，没有可导出的内容。" and note["tone"] == "fail"
 
 
 def test_open_folder_creates_it_and_opens_it(monkeypatch, tmp_path):
@@ -550,7 +550,7 @@ def test_open_folder_reports_failure_through_a_notice_without_raising(monkeypatc
     p._brand_dir_opener = no_gui
     run(p.handle_control({"type": "open_transcripts_dir"}))
     (note,) = notices(server)
-    assert note["text"].startswith("无法打开文件夹：") and note["where"] == "transcripts"
+    assert note["text"] == "无法打开文件夹\n位置：{}".format(tmp_path / "transcripts") and note["tone"] == "fail" and note["where"] == "transcripts"
     assert "[警告] 打开字幕记录文件夹失败" in capsys.readouterr().out
 
 

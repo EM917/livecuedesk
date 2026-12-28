@@ -10,7 +10,7 @@
 //   1. index.html / viewer.html 里静态标了 translate="no" 的正好是这几个名字类元素，静态带正文
 //      class 的正好是底部大字幕两行；
 //   2. 桌面 app.js 在 node:vm 里真的跑一遍（按 index.html 的顺序先载入前面那串脚本），推一串
-//      WebSocket 消息：名字是 translate="no"；正文不带 translate、带 class；「翻译中…」这类界面
+//      WebSocket 消息：名字是 translate="no"；正文不带 translate、带 class；「翻译中」这类界面
 //      提示两样都不带；拆开的句子拼回来与原来逐字相同（闸关着，中文界面）；
 //   3. 手机 viewer.js 同上；
 //   4. 真的 G10 扫描脚本（tests/i18n_dom/scan.js）扫这两页渲染出来的 DOM：名字和正文里的中文
@@ -50,19 +50,22 @@ const staticBodies = (html) => staticTags(html, (attrs) => {
   return !!cls && cls[1].split(/\s+/).includes(BODY_CLASS);
 });
 
+// 同一批十一处加一处，一处没少没多；只是新界面里元素在文档里的先后变了（命令在状态行、同看面板在最后），列表照文档次序重排。
+// 第三步起：状态条里多了字标（#strip-wordmark，产品名「LiveCueDesk」不翻），首页的中英切换挪进状态条，排在文档最前面
 test("index.html：静态标 translate=\"no\" 的正好是这几处名字、链接、地址", () => {
   assert.deepEqual(staticNames(web("index.html")), [
+    "span#strip-wordmark",       // 状态条上的字标「LiveCueDesk」：产品名，哪种界面都不翻（第三步新加）
+    "button#lang-quick-zh",      // 中英两段切换：字是语言自称（2026-10-29）；第三步起在状态条最右边，排在文档最前面
+    "button#lang-quick-en",
+    "code#fix-command-text",     // 带真实路径的命令（新界面里它在状态行里，排在字幕区标题行的「字幕译成」前面）
     "select#target-lang",        // 选项是各语言的自称；select 自己的 aria-label 照常要英文
     "button#target-hint-switch", // 「字幕译成」就地提示里的按钮：字是语言自称（中文 / English），aria-label 照常成对
-    "div#share-url",             // 同看链接
-    "ul#share-ip-list",          // 候选局域网地址，只有地址按钮
-    "code#fix-command-text",     // 带真实路径的命令
-    "button#lang-quick-zh",      // 首页的「中文 / English」两段切换：字是语言自称（2026-10-29）
-    "button#lang-quick-en",
     "span#lang-head-en",         // 界面语言行名带上的另一种语言名：中文页的 Language、英文页的「界面语言」
     "span#lang-head-zh",
     "option[value=zh]",          // 界面语言行的两个语言名（C5）
     "option[value=en]",
+    "div#share-url",             // 同看链接（整列面板挪到页面最后，按文档次序排在后面）
+    "ul#share-ip-list",          // 候选局域网地址，只有地址按钮
   ]);
 });
 
@@ -173,7 +176,7 @@ function runPage(page, scripts) {
   const html = new FakeEl("html");
   html.setAttribute("lang", "zh-CN");
   const document = {
-    documentElement: html, body: new FakeEl("body"), title: "TikTok 直播同传", hidden: false,
+    documentElement: html, body: new FakeEl("body"), title: "LiveCueDesk", hidden: false,
     getElementById: (id) => byId.get(id) || null,
     createElement: (tag) => new FakeEl(tag),
     createElementNS: (_, tag) => new FakeEl(tag),
@@ -247,8 +250,8 @@ function desktopLive() {
     disk: { free: 5e10, items: [
       { id: "hf:x", kind: "hf", label: "mlx-community/whisper", size: 3e9, role: "app", note: "" },
       { id: "ollama:y", kind: "ollama", label: "hy-mt2:7b", size: 5e9, role: "other", note: "" },
-      { id: "logs:old", kind: "logs", label: "早于 30 天的会话审计日志（3 个文件）", size: 1e6, role: "app", note: "" },
-      { id: "evidence:all", kind: "evidence", label: "识别音频片段（4 段，不含本场）", size: 2e6, role: "app", note: "" }] },
+      { id: "logs:old", kind: "logs", label: "30 天前的审计日志", size: 1e6, role: "app", note: "" },
+      { id: "evidence:all", kind: "evidence", label: "识别音频片段", size: 2e6, role: "app", note: "" }] },
   } });
   page.push({ type: "caption", id: 1, ts: T, original: "hola a todos", translate_state: "pending" });
   page.push({ type: "alert", alert_id: "a1", ts: T + 1, term: "milagro", tier: "exact", streamer: "maria.ventas",
@@ -266,28 +269,33 @@ const REPLAYED_ALERT = { type: "alert", alert_id: "a4", ts: T + 8, term: "gratis
 test("桌面：状态胶囊、本场品牌、品牌下拉——只把名字那一截标 translate=\"no\"，拼起来与原来相同", () => {
   const page = desktopLive();
   const status = page.el("status-text");
-  assert.equal(status.textContent, "直播中 · @maria.ventas");
+  assert.equal(status.textContent, "直播中 @maria.ventas");
   assert.equal(kind(status), null, "「直播中」是界面文字，胶囊本身不标");
   assert.deepEqual(nameTexts(status), ["@maria.ventas"]);
 
+  // 12-16 起状态条上只写名字，悬停提示写「品牌 · 名字」；字幕区标题行那一份同样
   const brand = page.el("active-brand-tag");
-  assert.equal(brand.textContent, "品牌 · 中文品牌");
-  assert.equal(brand.title, "中文品牌");
+  assert.equal(brand.textContent, "中文品牌");
+  assert.equal(brand.title, "品牌 · 中文品牌");
   assert.equal(kind(brand), null);
   assert.deepEqual(nameTexts(brand), ["中文品牌"]);
+  const stageBrand = page.el("stage-brand");
+  assert.equal(stageBrand.textContent, "中文品牌");
+  assert.equal(stageBrand.title, "品牌 · 中文品牌");
+  assert.deepEqual(nameTexts(stageBrand), ["中文品牌"]);
 
   for (const id of ["brand-select", "switch-brand-select"]) {
     const opts = page.el(id).options.map((o) => [o.textContent, kind(o)]);
-    assert.deepEqual(opts, [["不限（默认）", null], ["中文品牌", "name"]], id);
+    assert.deepEqual(opts, [["不限", null], ["中文品牌", "name"]], id);
   }
 });
 
-test("桌面：字幕原文和译文是正文（留给浏览器翻译）；译文回来前的「翻译中…」是界面提示", () => {
+test("桌面：字幕原文和译文是正文（留给浏览器翻译）；译文回来前的「翻译中」是界面提示", () => {
   const page = desktopLive();
   const card = byClass(page.el("history"), "cap");
   assert.equal(kind(byClass(card, "orig")), "body");
   const trans = byClass(card, "trans");
-  assert.deepEqual([trans.textContent, kind(trans)], ["翻译中…", null]);
+  assert.deepEqual([trans.textContent, kind(trans)], ["翻译中", null]);
   page.push({ type: "caption_update", id: 1, translated: "大家好", translate_state: "ok" });
   assert.deepEqual([trans.textContent, kind(trans)], ["大家好", "body"]);
   // 底部大字幕两行静态带正文 class，里面放的永远是译文和原文
@@ -295,30 +303,40 @@ test("桌面：字幕原文和译文是正文（留给浏览器翻译）；译�
   assert.deepEqual([page.el("live-original").textContent, kind(page.el("live-original"))], ["hola a todos", "body"]);
 });
 
-test("桌面：报警的词条、主播名是名字；原话、译文是正文；「翻译中…」和译文失败的说明是界面提示", () => {
+test("桌面：报警的词条、主播名是名字；原话、译文是正文；「翻译中」和译文失败的说明是界面提示", () => {
   const page = desktopLive();
   const [second, first] = page.el("alert-list").children;       // 新的在上
   const head = byClass(first, "alert-head");
-  assert.equal(head.children.length, 2, ".alert-head 是 flex：分级胶囊之外仍只有一个子项");
+  // 计数照留：分级胶囊之外仍只有一个子项（.alert-headtext）。以前的理由是「.alert-head 是 flex」；12-16 起这一层
+  // 是 display: contents，里面三段（词、时间、主播）各自排进 .alert-head 这一行（时间靠 order / margin-left:auto 靠右）
+  assert.equal(head.children.length, 2, "分级胶囊之外仍只有一个子项（.alert-headtext）");
+  assert.equal(head.children[1].className, "alert-headtext");
+  const css = web("style.css");
+  assert.match(css, /^\.alert-head \{ display: flex;/m, ".alert-head 是一行 flex");
+  assert.match(css, /^\.alert-headtext \{ display: contents; \}$/m, "外面那层 display: contents，三段直接排进这一行");
   assert.equal(head.children[1].textContent, "「milagro」 " + hhmmss(T + 1) + " @maria.ventas");
   assert.deepEqual(nameTexts(head), ["milagro", "@maria.ventas"]);
   assert.equal(byClass(second, "alert-head").children[1].textContent, "「cura」 " + hhmmss(T + 2));
+  // 12-16 起那一段里再分三层（词加粗、时间靠右等宽、主播灰），拼起来的字照旧；名字照旧只有词条和主播名两截
+  assert.deepEqual(head.children[1].children.map((c) => c.className), ["alert-term", "alert-time", "alert-who"]);
+  assert.equal(byClass(head, "alert-time").textContent, " " + hhmmss(T + 1));
   assert.equal(kind(byClass(first, "alert-ctx")), "body");
 
   const zh = byClass(first, "alert-zh");
-  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中…", null]);
+  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中", null]);
   page.push({ type: "alert_update", alert_id: "a1", context_zh: "这是奇迹" });
   assert.deepEqual([zh.textContent, kind(zh)], ["这是奇迹", "body"]);
   page.push({ type: "alert_update", alert_id: "a2", why: "超时" });
   const failed = byClass(second, "alert-zh");
-  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看上面的原话", null]);
+  // 新界面报警卡片译文在上、原话在下，原话就在下一行；悬停写原因和「以原话为准」
+  assert.deepEqual([failed.childNodes[0].textContent, kind(failed)], ["翻译失败", null]);
 
   page.push(REPLAYED_ALERT);
   const replayed = byClass(page.el("alert-list").querySelector('[data-alert-id="a4"]'), "alert-zh");
   assert.deepEqual([replayed.textContent, kind(replayed)], ["全部免费", "body"], "回放时译文随报警一起到，仍是正文");
 });
 
-test("桌面：弹幕的观众名是名字；原文、译文是正文；「翻译中…」是界面提示", () => {
+test("桌面：弹幕的观众名是名字；原文、译文是正文；「翻译中」是界面提示", () => {
   const page = desktopLive();
   const [one, two] = page.el("comment-list").children;
   const head = byClass(one, "cmt-head");
@@ -326,7 +344,7 @@ test("桌面：弹幕的观众名是名字；原文、译文是正文；「翻�
   assert.deepEqual(nameTexts(head), ["李四"]);
   assert.equal(kind(byClass(one, "cmt-orig")), "body");
   const zh = byClass(one, "cmt-zh");
-  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中…", null]);
+  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中", null]);
   page.push({ type: "comment_update", id: "c1", state: "ok", translated: "多少钱" });
   assert.deepEqual([zh.textContent, kind(zh)], ["多少钱", "body"]);
   page.push({ type: "comment_update", id: "c2", state: "failed" });
@@ -341,16 +359,16 @@ test("桌面：弹幕的「重译」按钮和它的说明是界面文字——�
   const btn = byClass(item, "cmt-redo");
   // 还没有 engine 消息、或引擎不是 Claude：灰的，悬停说明为什么
   assert.deepEqual([btn.textContent, btn.title, btn.disabled, kind(btn)],
-                   ["重译", "弹幕重译需要 Claude 引擎", true, null]);
+                   ["重译", "需要 Claude 引擎", true, null]);
   page.push({ type: "engine", engine: "claude", keys: {}, active: "claude", active_label: "Claude", note: "" });
-  assert.deepEqual([btn.title, btn.disabled], ["用更强的模型重新翻译这条弹幕", false]);
+  assert.deepEqual([btn.title, btn.disabled], ["使用更强的模型重新翻译", false]);
   page.push({ type: "comment_redo", id: "c1", redo_state: "pending" });
-  assert.deepEqual([btn.textContent, btn.disabled], ["重译中…", true]);
-  const said = "弹幕重译没有成功：Claude Sonnet 5.5 返回 HTTP 500，原译文保持不变";
-  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said });
+  assert.deepEqual([btn.textContent, btn.disabled], ["重译中", true]);
+  const said = "重译失败";
+  page.push({ type: "comment_redo", id: "c1", redo_state: "failed", text: said + "\nClaude Sonnet 5.5 返回代码 500。" });
   assert.equal(btn.textContent, "重译失败");
   const note = byClass(item, "redo-note");
-  assert.deepEqual([note.textContent, kind(note)], [said, null], "说明是界面文字，不是正文");
+  assert.deepEqual([note.childNodes[0].textContent, kind(note)], [said, null], "说明是界面文字，不是正文");
   assert.deepEqual([byClass(item, "cmt-zh").textContent, kind(byClass(item, "cmt-zh"))], ["多少钱", "body"]);
 });
 
@@ -358,7 +376,7 @@ test("桌面：最近直播间 chip 是主播名；换主播面板里「（当�
   const page = desktopLive();
   const chips = page.el("recent-list").children;
   assert.deepEqual(chips.map((c) => [c.textContent, kind(c)]), [["@maria.ventas", "name"], ["@otra.tienda", "name"]]);
-  assert.equal(chips[0].title, "点击开始翻译 @maria.ventas");
+  assert.equal(chips[0].title, "开始翻译 @maria.ventas");
 
   page.el("switch-btn").click();                                 // 打开面板才画它的列表
   const [current, other] = page.el("switch-recent-list").children;
@@ -373,8 +391,8 @@ test("桌面：磁盘列表按 kind 分——模型名是名字，日志项的�
   const page = desktopLive();
   const names = page.el("disk-list").querySelectorAll(".disk-name").map((n) => [n.textContent, kind(n)]);
   assert.deepEqual(names, [["mlx-community/whisper", "name"], ["hy-mt2:7b", "name"],
-                           ["早于 30 天的会话审计日志（3 个文件）", null],
-                           ["识别音频片段（4 段，不含本场）", null]]);
+                           ["30 天前的审计日志", null],
+                           ["识别音频片段", null]]);
 });
 
 // 弹幕留意（web/guard.js）动态画出来的节点：昵称、账号是名字；弹幕原文、译文、模型给的证据片段是正文；
@@ -395,16 +413,20 @@ test("桌面：弹幕留意——昵称、账号是名字，原文、译文、�
   const item = page.el("comment-list").children[0];
   const head = byClass(item, "cmt-head");
   assert.deepEqual(nameTexts(head), ["李四"], "昵称之外，★ 和胶囊都不是名字");
-  assert.equal(kind(byClass(head, "guard-pill")), null);
+  assert.equal(kind(byClass(item, "guard-pill")), null);
   assert.equal(kind(byClass(head, "guard-mark-btn")), null);
   assert.equal(kind(byClass(item, "guard-note")), null);
   assert.equal(kind(byClass(item, "guard-ev")), "body");
-  assert.equal(byClass(head, "guard-pill").textContent, "疑似人身威胁");
+  assert.equal(byClass(item, "guard-pill").textContent, "疑似人身威胁");
   // 抽屉：事件行和关注名单
   page.push({ type: "guard_event", ev: { id: "g1", kind: "comment", cat: "threat", lvl: "amber", amb: "review", n: 1,
     accounts: [], window_sec: 60, first_ts: Date.now() / 1000, ts: Date.now() / 1000, rv: "agree",
     sample: { cid: "c1", user: "李四", text: "te voy a matar", uid, uid_src: "id", handle: "lisi_demo" } } });
-  page.el("guard-state").click();
+  // 打开「留意」那一页：点弹幕格里看得见的「留意」那一项（以前点的状态胶囊 #guard-state 已经不露出）
+  assert.equal(page.el("comment-switch").classList.contains("hidden"), false, "「观众弹幕 / 留意」切换要看得见");
+  assert.ok(page.el("comment-panel").classList.contains("open"), "弹幕格要展开着");
+  page.el("comment-tab-review").click();
+  assert.equal(page.el("guard-drawer").classList.contains("hidden"), false, "「留意」那一页打开了");
   const row = byClass(page.el("guard-events"), "guard-ev-row");
   assert.deepEqual(nameTexts(row), ["李四"]);
   assert.equal(kind(byClass(row, "gev-text")), "body");
@@ -415,10 +437,12 @@ test("桌面：弹幕留意——昵称、账号是名字，原文、译文、�
   const mk = byClass(page.el("guard-marked"), "guard-mk-row");
   assert.deepEqual(nameTexts(mk), ["李四", "@lisi_demo"]);
   assert.equal(kind(byClass(mk, "gmk-meta")), null);
-  // 设置行里的名单标题：「关注名单 · @主播」只有主播名是名字
+  // 弹幕留意卡片展开区里的名单标题：「关注名单 · @主播」只有主播名是名字
   assert.deepEqual(nameTexts(page.el("guard-marked-heading")), ["@luna_demo"]);
   assert.equal(page.el("guard-marked-heading").textContent, "关注名单 · @luna_demo");
-  assert.equal(page.el("guard-summary").textContent, "开启 · 只用规则 · 关注 1 人");
+  // 原来整句「开启 · 只用规则 · 关注 1 人」在行右边的摘要里：第三步起开关在卡片状态字上，其余在卡片第二行
+  assert.equal(page.el("guard-tile-state").textContent, "已开启");
+  assert.equal(page.el("guard-summary").textContent, "仅规则 · 关注 1 人");
 });
 
 // ---- 3. 手机 viewer.js ------------------------------------------------------------------------
@@ -434,37 +458,37 @@ function phoneLive() {
   return page;
 }
 
-test("手机：字幕原文和译文是正文；「翻译中…」和译文失败的说明是界面提示", () => {
+test("手机：字幕原文和译文是正文；「翻译中」和译文失败的说明是界面提示", () => {
   const page = phoneLive();
   const [first, second] = page.el("caption-list").children;
   assert.equal(kind(byClass(first, "cap-orig")), "body");
   const trans = byClass(first, "cap-trans");
-  assert.deepEqual([trans.textContent, kind(trans)], ["翻译中…", null]);
+  assert.deepEqual([trans.textContent, kind(trans)], ["翻译中", null]);
   page.push({ type: "caption_update", id: 1, translated: "大家好" });
   assert.deepEqual([trans.textContent, kind(trans)], ["大家好", "body"]);
   const failed = byClass(second, "cap-trans");
-  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看上面的原话", null]);
+  assert.deepEqual([failed.textContent, kind(failed)], ["翻译失败", null]);
 });
 
 test("手机：报警头只把词条标成名字，拼起来与原来相同；原话、译文是正文", () => {
   const page = phoneLive();
   const [second, first] = page.el("alert-list").children;
   const label = byClass(first, "alert-head-label");
-  assert.equal(label.children.length, 2, ".alert-head-label 是 inline-flex：图标 + 一段文字，子项不变");
+  assert.equal(label.children.length, 2, ".alert-head-label 两个子项：分级小标签（新界面代替以前的三角图标）+ 一段文字");
   assert.equal(label.textContent, "精确 「milagro」 " + hhmmss(T + 2));
   assert.deepEqual(nameTexts(label), ["milagro"]);
   assert.equal(kind(byClass(first, "alert-ctx")), "body");
 
   const zh = byClass(first, "alert-zh");
-  assert.deepEqual([zh.textContent, kind(zh)], ["译文正在补…", null]);
+  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中", null]);
   page.push({ type: "alert_update", alert_id: "a1", context_zh: "这是奇迹" });
   assert.deepEqual([zh.textContent, kind(zh)], ["这是奇迹", "body"]);
   page.push({ type: "alert_update", alert_id: "a2", failed: true, why: "超时" });
   const failed = byClass(second, "alert-zh");
-  assert.deepEqual([failed.textContent, kind(failed)], ["译文失败（超时）——请看上面的原话", null]);
+  assert.deepEqual([failed.textContent, kind(failed)], ["翻译失败", null]);
 });
 
-test("手机：弹幕的观众名是名字；原文、译文是正文；「翻译中…」是界面提示", () => {
+test("手机：弹幕的观众名是名字；原文、译文是正文；「翻译中」是界面提示", () => {
   const page = phoneLive();
   const item = page.el("comment-list").children[0];
   const head = byClass(item, "cmt-head");
@@ -472,7 +496,7 @@ test("手机：弹幕的观众名是名字；原文、译文是正文；「翻�
   assert.deepEqual(nameTexts(head), ["李四"]);
   assert.equal(kind(byClass(item, "cmt-orig")), "body");
   const zh = byClass(item, "cmt-zh");
-  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中…", null]);
+  assert.deepEqual([zh.textContent, kind(zh)], ["翻译中", null]);
   page.push({ type: "comment_update", id: "c1", state: "ok", translated: "多少钱" });
   assert.deepEqual([zh.textContent, kind(zh)], ["多少钱", "body"]);
 });
@@ -508,7 +532,10 @@ function runScan(page) {
   return JSON.parse(out.textContent).cjk;
 }
 function assertScan(found, data, ui) {
-  const counted = found.filter((x) => data.some((d) => x.text.includes(d)));
+  // 界面提示里夹着名字的（悬停提示「品牌 · 中文品牌」）：只有清单里显式标了 "withName" 的那几条，整条文字和位置都对上才放过；
+  // 没标的清单项即使含名字也照报，别的含名字的一条都不许报
+  const listed = (x) => ui.some(([text, where, mode]) => mode === "withName" && x.text === text && where.test(x.at));
+  const counted = found.filter((x) => !listed(x) && data.some((d) => x.text.includes(d)));
   assert.deepEqual(counted, [], "名字或正文被当成漏翻的界面文字");
   for (const [text, where] of ui) {
     assert.ok(found.some((x) => x.text === text && where.test(x.at)),
@@ -516,18 +543,18 @@ function assertScan(found, data, ui) {
   }
 }
 
-// 各种状态都推齐的两页：译文已回的、停在「翻译中…」的、翻译失败的、回放时译文随报警一起到的。
+// 各种状态都推齐的两页：译文已回的、停在「翻译中」的、翻译失败的、回放时译文随报警一起到的。
 // 扫描和第 5 节的叶子检查看的是同一页
 function desktopFull() {
   const page = desktopLive();
   page.push({ type: "caption_update", id: 1, translated: "大家好", translate_state: "ok" });
-  page.push({ type: "caption", id: 2, ts: T + 5, original: "你们好", translate_state: "pending" });   // 中文原文，停在「翻译中…」
+  page.push({ type: "caption", id: 2, ts: T + 5, original: "你们好", translate_state: "pending" });   // 中文原文，停在「翻译中」
   page.push({ type: "caption", id: 3, ts: T + 5, original: "no se oye", translate_state: "pending" });
   page.push({ type: "caption_update", id: 3, translate_state: "failed" });                         // 状态胶囊「翻译失败」
   page.push({ type: "alert_update", alert_id: "a1", context_zh: "这是奇迹" });
   page.push({ type: "alert_update", alert_id: "a2", why: "超时" });
   page.push({ type: "alert", alert_id: "a3", ts: T + 6, term: "治愈", tier: "exact", streamer: "maria.ventas",
-              session: "s1", context: "这能治愈" });                                                // 停在「翻译中…」
+              session: "s1", context: "这能治愈" });                                                // 停在「翻译中」
   page.push(REPLAYED_ALERT);
   page.push({ type: "comment_update", id: "c1", state: "ok", translated: "多少钱" });
   page.push({ type: "comment", id: "c3", ts: T + 7, user: "王五", text: "好看", state: "same" });
@@ -551,25 +578,26 @@ function phoneFull() {
 test("G10 scan.js 扫桌面：名字（translate=\"no\"）和正文（class）都豁免，界面提示照查", () => {
   assertScan(runScan(desktopFull()),
     ["中文品牌", "李四", "王五", "治愈", "大家好", "你们好", "这是奇迹", "这能治愈", "全部免费", "多少钱", "好看"],
-    [["翻译中…", /div\.trans$/], ["翻译中…", /div\.alert-zh$/], ["翻译中…", /div\.cmt-zh$/],
-     ["译文失败（超时）——请看上面的原话", /div\.alert-zh$/],
-     ["直播中 ·", /span#status-text/], ["品牌 ·", /#active-brand-tag/], ["不限（默认）", /option$/],
-     ["（当前）", /button\.recent-chip > span$/], ["早于 30 天的会话审计日志（3 个文件）", /span\.disk-name$/],
-     ["识别音频片段（4 段，不含本场）", /span\.disk-name$/],
-     ["点击开始翻译 @maria.ventas", /button\.recent-chip @title$/],
-     ["疑似", /span\.alert-tier$/], ["」 " + hhmmss(T + 2), /div\.alert-head > span$/],
+    [["翻译中", /div\.trans$/], ["翻译中", /div\.alert-zh$/], ["翻译中", /div\.cmt-zh$/],
+     ["翻译失败", /div\.alert-zh$/],
+     ["直播中", /span#status-text/], ["品牌 · 中文品牌", /#active-brand-tag\.active-brand-tag @title$/, "withName"], ["品牌 · 中文品牌", /#stage-brand\.stage-brand @title$/, "withName"], ["不限", /option$/],
+     ["（当前）", /button\.recent-chip > span$/], ["30 天前的审计日志", /span\.disk-name$/],
+     ["识别音频片段", /span\.disk-name$/],
+     ["开始翻译 @maria.ventas", /button\.recent-chip @title$/],
+     ["疑似", /span\.alert-tier$/], ["」", /div\.alert-head > span\.alert-headtext > span\.alert-term$/],   // 12-16 起词、时间、主播各包一层：引号在词那层里，时间那层没有中文
      ["重译", /button\.redo$/], ["翻译失败", /div\.meta > span\.lang-chip$/],
-     ["重译", /button\.cmt-redo$/], ["弹幕重译需要 Claude 引擎", /button\.cmt-redo @title$/]]);
+     ["重译", /button\.cmt-redo$/], ["需要 Claude 引擎", /button\.cmt-redo @title$/]]);
 });
 
 test("G10 scan.js 扫手机：名字和正文都豁免，界面提示照查", () => {
   assertScan(runScan(phoneFull()),
     ["李四", "王五", "治愈", "大家好", "你们好", "这能治愈", "多少钱", "好看"],
-    [["翻译中…", /div\.cap-trans$/], ["译文失败（超时）——请看上面的原话", /div\.cap-trans$/],
-     ["译文正在补…", /div\.alert-zh$/], ["译文失败（超时）——请看上面的原话", /div\.alert-zh$/],
-     ["翻译中…", /div\.cmt-zh$/],
-     ["精确 「", /span\.alert-head-label > span > span$/],
-     ["取消这条报警（只在本机隐藏）", /button\.alert-dismiss @aria-label$/], ["重译", /button\.cap-retranslate$/]]);
+    [["翻译中", /div\.cap-trans$/], ["翻译失败", /div\.cap-trans$/],
+     ["翻译中", /div\.alert-zh$/], ["翻译失败", /div\.alert-zh$/],
+     ["翻译中", /div\.cmt-zh$/],
+     // 新界面：分级是单独的小标签，引号在词那层里（同桌面 12-16 的做法），时间那层没有中文
+     ["精确", /span\.alert-head-label > span\.alert-kind$/], ["」", /span\.alert-head-label > span > span\.alert-term > span$/],
+     ["隐藏此报警（仅此手机）", /button\.alert-dismiss @aria-label$/], ["重译", /button\.cap-retranslate$/]]);
 });
 
 // ---- 5. 两种标记只落在叶子上 -------------------------------------------------------------------
@@ -596,7 +624,8 @@ function marksOnLeaves(page) {
 test("桌面：正文 class 只在正文叶子上，translate=\"no\" 只在没有子元素的名字上", () => {
   const { notLeaf, bodyKinds, names } = marksOnLeaves(desktopFull());
   assert.deepEqual(notLeaf, []);
-  assert.deepEqual(bodyKinds, ["#live-original", "#live-translated", ".alert-ctx", ".alert-zh",
+  // .alert-line-orig / .alert-line-zh：12-16 起精确命中进状态行，那一行里的原话和译文也是正文（app.js paintExactLine）
+  assert.deepEqual(bodyKinds, ["#live-original", "#live-translated", ".alert-ctx", ".alert-line-orig", ".alert-line-zh", ".alert-zh",
                                ".cmt-orig", ".cmt-zh", ".orig", ".trans"]);
   assert.ok(names >= 10, "这一页上标成名字的节点太少（" + names + "），fixture 没画出来");
 });

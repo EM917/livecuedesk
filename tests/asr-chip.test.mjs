@@ -3,30 +3,57 @@
 //
 // 服务端只在 settings.json 的 asr_uncertain_chip 打开、而且这一段命中识别风险规则时才给 caption 带
 // asr_flag（tests/test_asr_chip.py 钉着）；这里钉的是：没有 asr_flag 的字幕和以前一模一样（没有角标、
-// 那一行不多出东西），有 asr_flag 时卡片和大字幕是同一句话、图标是线性三角、说明只写看到的，
+// 那一行不多出东西），有 asr_flag 时卡片和大字幕是同一句话、记号是琥珀色的圆灯（::before）加字、说明只写看到的，
 // caption_update 不动它，换句、场次分隔会把大字幕上的那个清掉。
+// （以前记号是线性三角图标 #i-warn。新界面里 setIconText 照旧往里塞那颗图标，但样式把它藏了：
+//  .cap .asr-chip > .i、.live-state > .i 都是 display:none，看得见的是 ::before 那颗圆灯，颜色跟着字走 currentColor）
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadDesktop, hello, caption } from "./desktop-page.mjs";
 
+const STYLE = readFileSync(new URL("../web/style.css", import.meta.url), "utf8").replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "");
+/* 顶层（不在 @ 规则里）选择器列表里含这一项的规则，声明合起来（后写的盖先写的） */
+function topDecls(selector) {
+  const out = {};
+  let depth = 0, prelude = "";
+  for (let i = 0; i < STYLE.length; i++) {
+    const ch = STYLE[i];
+    if (ch === "{") {
+      const head = prelude.trim().replace(/\s+/g, " ");
+      prelude = "";
+      if (head.startsWith("@")) { depth++; continue; }
+      const end = STYLE.indexOf("}", i);
+      if (depth === 0 && head.split(",").map((s) => s.trim()).includes(selector)) {
+        for (const d of STYLE.slice(i + 1, end).split(";")) {
+          const k = d.indexOf(":");
+          if (k > 0) out[d.slice(0, k).trim()] = d.slice(k + 1).trim();
+        }
+      }
+      i = end;
+    } else if (ch === "}") { depth--; prelude = ""; } else prelude += ch;
+  }
+  return out;
+}
+
 const TEXT = {
   zh: {
-    chip: "语音识别不确定，建议查看原文",
-    words: "识别出的字数和有声时长对不上。原文和译文都照识别结果显示，没有删改。",
-    conf: "识别置信度偏低。原文和译文都照识别结果显示，没有删改。",
-    nan: "这一段没有拿到识别置信度。原文和译文都照识别结果显示，没有删改。",
-    all: "识别出的字数和有声时长对不上。识别置信度偏低。识别出的文字有重复。原文和译文都照识别结果显示，没有删改。",
-    unknown: "这一段的识别被标记为不确定。原文和译文都照识别结果显示，没有删改。",
+    chip: "识别存疑",
+    words: "字数与声音时长不符。原文和译文按识别结果显示。",
+    conf: "识别置信度偏低。原文和译文按识别结果显示。",
+    nan: "没有识别置信度。原文和译文按识别结果显示。",
+    all: "字数与声音时长不符。识别置信度偏低。识别文字重复。原文和译文按识别结果显示。",
+    unknown: "本段识别存疑。原文和译文按识别结果显示。",
   },
   en: {
-    chip: "Recognition unclear · check the original",
-    words: "The word count didn’t match how long there was sound. The original and translation are shown as recognized, with nothing removed.",
-    conf: "Recognition confidence was low. The original and translation are shown as recognized, with nothing removed.",
-    nan: "No recognition confidence was reported for this segment. The original and translation are shown as recognized, with nothing removed.",
-    all: "The word count didn’t match how long there was sound. Recognition confidence was low. The recognized text repeats. The original and translation are shown as recognized, with nothing removed.",
-    unknown: "This segment’s recognition was marked unclear. The original and translation are shown as recognized, with nothing removed.",
+    chip: "Recognition unclear",
+    words: "The word count doesn’t match the length of sound. The original and translation are shown as recognized.",
+    conf: "Recognition confidence is low. The original and translation are shown as recognized.",
+    nan: "No recognition confidence was reported. The original and translation are shown as recognized.",
+    all: "The word count doesn’t match the length of sound. Recognition confidence is low. The recognized text repeats. The original and translation are shown as recognized.",
+    unknown: "Recognition of this segment is unclear. The original and translation are shown as recognized.",
   },
 };
 const CJK = /[　-〿぀-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;
@@ -64,7 +91,7 @@ for (const lang of ["zh", "en"]) {
     }
   });
 
-  test(name("卡片：带 asr_flag 的字幕在 .meta 行多一个琥珀角标（线性三角图标），别的字幕和以前一样"), () => {
+  test(name("卡片：带 asr_flag 的字幕在 .meta 行多一个琥珀角标（圆灯加字），别的字幕和以前一样"), () => {
     const page = loadDesktop({ lang });
     hello(page);
     page.push(caption(1, "hola a todas"));
@@ -75,9 +102,16 @@ for (const lang of ["zh", "en"]) {
     assert.equal(chip.textContent, X.chip);
     assert.equal(chip.title, X.words);
     assert.match(chip.className, /\blang-chip\b/);
-    const icon = chip.childNodes[0];
-    assert.equal(icon.getAttribute("aria-hidden"), "true");
-    assert.equal(icon.childNodes[0].getAttribute("href"), "#i-warn");
+    assert.match(chip.className, /\basr-chip\b/);
+    // 看得见的记号：.cap .asr-chip::before 那颗圆灯（不是图标）。字和灯都是琥珀色（--attention），灯跟着字色走
+    assert.equal(topDecls(".cap .asr-chip").color, "var(--attention)");
+    const lamp = topDecls(".cap .asr-chip::before");
+    assert.equal(lamp.content, '""');
+    assert.equal(lamp["border-radius"], "50%");
+    assert.equal(lamp.background, "currentColor");
+    assert.equal(lamp.width, "var(--lamp-dense)");
+    assert.equal(lamp.height, "var(--lamp-dense)");
+    assert.equal(topDecls(".cap .asr-chip > .i").display, "none", "图标还在节点里，但不画");
     const cards = page.el("history").querySelectorAll(".cap");
     assert.equal(cards[0].querySelectorAll(".asr-chip").length, 0);
     assert.equal(cards[1].querySelectorAll(".asr-chip").length, 1);
@@ -101,6 +135,11 @@ for (const lang of ["zh", "en"]) {
     assert.equal(page.el("live-asr").textContent, X.chip);
     assert.equal(page.el("live-asr").title, X.conf);
     assert.equal(shown(page, "live-meta"), true);
+    // 大字幕下面那一行同一种记号：.live-state 的 ::before 圆灯，琥珀色；图标同样不画
+    assert.match(page.el("live-asr").className, /\blive-state\b/);
+    assert.equal(topDecls(".live-state.live-asr").color, "var(--attention)");
+    assert.equal(topDecls(".live-state::before").background, "currentColor");
+    assert.equal(topDecls(".live-state > .i").display, "none");
 
     page.push({ type: "caption_update", id: 2, translated: "然后", translate_state: "ok", quality: 1 });
     assert.equal(shown(page, "live-asr"), true, "译文到了，角标还在");

@@ -213,6 +213,8 @@ class StreamWatch:
             "breaks": int(breaks),
             "audio_sec": round(self.audio_sec, 1),
             "monitored_sec": round(max(0.0, now - self.started), 1),
+            # 从第一帧直播音频到现在多久（听到的比例 = audio_sec / 它；monitored_sec 从开场起算，含加载模型、等解析）
+            "heard_span_sec": round(max(0.0, now - self.cov_start), 1) if self.cov_start is not None else 0.0,
             "max_deaf_sec": round(max(self.max_deaf_sec, self.silent_for(now) or 0.0), 1),
             "stage_overruns": self.stage.overruns,
             "no_audio_notices": self.no_audio_notices,

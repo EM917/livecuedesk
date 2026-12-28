@@ -76,16 +76,16 @@ def _stamp(moment):
 
 def render_markdown(tr):
     t = i18n.text
-    title = "@" + tr.streamer if tr.streamer else t(L("这一场的字幕记录", "Session transcript"))
+    title = "@" + tr.streamer if tr.streamer else t(L("本场字幕记录", "Session transcript"))
     lines = ["# " + _md(title), ""]
     if tr.started is not None:
         lines.append("- " + t(L("开始：", "Started: ")) + _stamp(tr.started))
     if tr.ended is not None:
         lines.append("- " + t(L("结束：", "Ended: ")) + _stamp(tr.ended))
     if tr.target_lang:
-        lines.append("- " + t(L("译成：", "Translated to: ")) + _md(tr.target_lang, inline=True))
-    counts = [LN(len(tr.captions), "{} 条字幕", "1 caption", "{} captions").format(len(tr.captions)),
-              LN(len(tr.comments), "{} 条弹幕", "1 comment", "{} comments").format(len(tr.comments))]
+        lines.append("- " + t(L("译文语言：", "Translated to: ")) + _md(tr.target_lang, inline=True))
+    counts = [LN(len(tr.captions), "{} 条字幕", "1 caption", "{} captions").format("{:,}".format(len(tr.captions))),
+              LN(len(tr.comments), "{} 条弹幕", "1 comment", "{} comments").format("{:,}".format(len(tr.comments)))]
     lines.append("- " + t(L("、", ", ").join(counts)))
     lines.append("")
     _section(lines, t(L("字幕", "Captions")), tr.captions, tr.started, show_lang=True)
@@ -99,7 +99,7 @@ def _section(lines, heading, items, started, show_lang):
     lines.append("## " + heading)
     lines.append("")
     if not items:
-        lines.append(i18n.text(L("（没有）", "(none)")))
+        lines.append(i18n.text(L("无", "None")))
         lines.append("")
         return
     day = started.date() if started is not None else items[0].time.date()

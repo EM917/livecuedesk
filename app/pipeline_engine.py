@@ -35,7 +35,28 @@ while_idle_downloads_then_switches）。所以这两个方法改成运行时从 
 import asyncio
 import time
 
-from .i18n import L, bimap
+from . import incident_log
+from .i18n import L, bimap, fit
+
+# 「自动」在直播中途从本地模型改走 Google 时说的话（ensure_local_translator）：字幕开始发给 Google，
+# 数据去向变了，不能只悄悄换。只改字请只改这里；写法照 _quota_fallback 的 Google 那一支（不写原因）。
+# 第一行是主行，换行以后都是详情（web/app.js foldLines 的约定）：顶部持续提示和字幕卡片里收着、点开才看得到，
+# 页脚只画主行、整段在悬停里。
+# AUTO_GOOGLE_NOTICE（页脚 notice 和顶部持续提示 incident 用）和 AUTO_GOOGLE_NOTE（写进 translator_note）是同一段：
+# notice 和 incident 一字不差，页面才不会同一件事说两遍（web/app.js incidentSaying）。
+# 路径那半句写「字幕 > 翻译引擎 / Captions > Translation Engine」，和界面上其它写路径的句子同一个写法
+# （术语见 `tests/i18n_terms.tsv`：翻译引擎）。
+AUTO_GOOGLE_NOTE = L("\n", "\n").join([
+    L("已改用 Google，字幕将发送至 Google", "Switched to Google. Captions are now sent to Google."),
+    L("本地翻译模型当前不可用。", "The local translation model isn’t available."),
+    L("恢复本地翻译：", "To go back to local translation:"),
+    L("1. 点「停止」。", "1. Click Stop."),
+    L("2. 在「字幕 > 翻译引擎」中选「自动」，点「保存」。",
+      "2. In Captions > Translation Engine, choose Automatic and click Save."),
+    L("始终在本机翻译：选「本地 Hy-MT2 1.8B」或「本地 Hy-MT2 7B」。",
+      "To always translate on this computer, choose Local Hy-MT2 1.8B or Local Hy-MT2 7B."),
+])
+AUTO_GOOGLE_NOTICE = AUTO_GOOGLE_NOTE
 
 
 class EngineProvisionMixin:
@@ -76,9 +97,7 @@ class EngineProvisionMixin:
         if not await loop.run_in_executor(None, localmodel.is_installed):
             return
         await self.server.broadcast({
-            "type": "notice", "text": L("翻译引擎用的 Ollama 没在运行，正在自动启动…",
-                                        "Ollama, which the translation engine uses, isn’t "
-                                        "running. Starting it…")})
+            "type": "notice", "text": L("正在启动本地翻译…", "Starting local translation…")})
         self._provision_task = asyncio.ensure_future(self._provision_then_check())
 
     # 需要 Ollama 的引擎 → 它要的模型、以及「本机有没有这个模型」的探测
@@ -97,7 +116,7 @@ class EngineProvisionMixin:
 
         用户显式选了 hymt2 / hymt2-7b / gemma 时**同样**要做这些：以前这里
         「用户指定了引擎就不自作主张」直接返回，于是选了本地 Hy-MT2 的机器
-        Ollama 永远不会被启动，自检一直红着「Ollama 没在运行」、每句翻译
+        Ollama 永远不会被启动，自检一直红着「Ollama 未运行」、每句翻译
         0.8 毫秒失败——用户明明就是要这个引擎，把它跑起来才是不自作主张。
 
         **直播中不下载。** 下载和拉流抢同一条网络（7B 有 4.6 GB），而会话日志里以前
@@ -154,20 +173,41 @@ class EngineProvisionMixin:
             else:
                 pulled = await self._pull_model(need)
 
-        if engine == "auto" and (started or pulled):
+        waiting = getattr(self, "_engine_pending", None)
+        if pulled and waiting and T.local_engine_model(waiting) == need:
+            # 下好的正是用户选了、在等的那个模型：按「模型是不是同一个」换上，不看这次调用开头读的
+            # engine（「自动」下 1.8B 的途中用户选了本地 1.8B，下好的是启动时那次，手上还是 "auto"）。
+            # 在等的是 7B、下好的是 1.8B 时对不上，不换
+            await self._apply_pending_engine(waiting)
+        elif getattr(self.args, "translator", None) == "auto" and (started or pulled):
+            # 下载要几分钟：看「现在」选的是不是自动，不看开头读的 engine（途中改选了别的引擎就不动它）
             # 惰性 import：读 app.pipeline 当前那份绑定（可能已被测试打桩），
             # 不要在本文件顶部一次性 import——理由见模块开头的说明
             from .pipeline import create_translator
 
             # 启动时 Ollama 还没起来，auto 已经落到了 Google；现在本地模型能用了
-            self.translator = await loop.run_in_executor(
-                None, create_translator, "auto")
-            await self._publish_engine()
-        elif pulled and getattr(self, "_engine_pending", None) == engine:
-            await self._apply_pending_engine(engine)
+            old = self.translator                                              # 重建之前取
+            was_local = self._engine_name(old) in self.LOCAL_ENGINES
+            new = await loop.run_in_executor(None, create_translator, "auto")
+            if self.translator is not old:
+                # 探测那一两秒里别处已经换过翻译器（用户在字幕卡片里换了引擎，或另一路 ensure_local_translator
+                # 先换好了）：以后来的为准，丢掉这里建的，也不再提示（写法同 _quota_fallback）
+                try:
+                    await new.close()
+                except Exception:
+                    pass
+            else:
+                self.translator = new
+                if self._engine_name(new) == "google":
+                    if was_local:
+                        await self._announce_auto_google()   # 之前是本地、现在是 Google：数据去向变了
+                elif getattr(self.args, "translator_note", None) is AUTO_GOOGLE_NOTE:
+                    # 先前改走 Google 时写的那句，现在换回本地了：不清的话字幕卡片里会一边「备用引擎」
+                    # 一边还写着字幕发给 Google。按对象比，不碰启动时 restore_engine 写的说明
+                    self.args.translator_note = None
+                await self._publish_engine()
         if pulled:
-            await self._provision_note(L("本地翻译已就绪，可以开始了。",
-                                         "Local translation is ready. You can start now."))
+            await self._provision_note(L("本地翻译可用", "Local translation available"), tone="ok")
         if started or need is not None:
             # 启动时的自检和这里是并行跑的，那一行多半是在 Ollama 起来之前
             # 查的：等它跑完再查一遍，把红条刷掉
@@ -179,6 +219,113 @@ class EngineProvisionMixin:
                 except Exception:
                     pass
             await self.run_selfcheck()
+
+    @staticmethod
+    def _engine_name(translator):
+        """翻译器的引擎名（外面套着的缓存层 CachedTranslator 自己的 name 会转给里面那层）。"""
+        return getattr(translator, "name", None)
+
+    async def _announce_auto_google(self):
+        """「自动」中途改走 Google：写 translator_note、发一条 notice、挂持续提示（同 _quota_fallback 的
+        Google 一支）。任何一步出错都不往外抛——换引擎和 _publish_engine 不能被它带崩。"""
+        self.args.translator_note = AUTO_GOOGLE_NOTE
+        notice = AUTO_GOOGLE_NOTICE
+        try:
+            print("[警告] " + incident_log.AUTO_GOOGLE)
+            await self.server.broadcast({"type": "notice", "text": notice})
+        except Exception:
+            pass
+        try:
+            await self._incident(self.GOOGLE_FALLBACK_INCIDENT, "warn", notice, log=incident_log.AUTO_GOOGLE)
+        except Exception:
+            pass
+
+    @staticmethod
+    def _sent_half(engine):
+        """原来在用的引擎会把字幕文本发给谁：外发那半句（整段，不拼收件人）；不外发的引擎返回 None。
+        收件人和界面上引擎说明（web/app.js 的 NOTES）里写的是同一个。说话的那一刻才取 L。"""
+        if engine == "google":
+            return L("字幕仍发送至 Google", "Captions still sent to Google")
+        if engine == "deepl":
+            return L("字幕仍发送至 DeepL", "Captions still sent to DeepL")
+        if engine == "claude":
+            return L("字幕仍发送至 Anthropic", "Captions still sent to Anthropic")
+        if engine == "openai":
+            return L("字幕仍发送至接口提供方", "Captions still sent to the API provider")
+        return None
+
+    @staticmethod
+    def _sent_to(engine):
+        """字幕发给谁：主行里只写收件人的那几句用（名单和 _sent_half 同一份）；不外发的引擎返回 None。"""
+        return {"google": "Google", "deepl": "DeepL", "claude": "Anthropic",
+                "openai": L("接口提供方", "the API provider")}.get(engine)
+
+    def _pending_engine_text(self, model, live=False):
+        """选了本地引擎、模型还没下好：下好之前用的是谁。live=False 是 A（下载在跑或失败过都成立，所以不写
+        「正在下载」）；live=True 是 B（直播中、要等停止才下载）。
+        第一行是主行（现在用谁、字幕还发给谁），换行以后是详情。{sent} 是外发那半句。"""
+        from .translator import engine_label, in_sentence, model_label
+
+        current = self._engine_name(getattr(self, "translator", None))
+        sent = self._sent_half(current)
+        args = {"model": model_label(model), "engine": engine_label(current) if current else "",
+                "sent": sent if sent is not None else "",
+                "who": in_sentence(current, first=True) if current else ""}      # 整句开头的那个引擎名
+        if not current:
+            main = L("{model} 未下载，仅显示原文", "{model} not downloaded. Original text only.")
+            more = ([L("点「停止」后自动下载。", "The model downloads after you click Stop.")] if live
+                    else [L("下载完成后自动开始翻译。", "Translation starts when the download finishes.")])
+        elif sent is None:
+            main = L("{model} 未下载，当前使用 {engine}", "{model} not downloaded. Using {engine}.")
+            more = ([L("点「停止」后自动下载。", "The model downloads after you click Stop.")] if live
+                    else [L("下载完成后自动切换。", "The app switches when the download finishes.")])
+        else:
+            main = L("{model} 未下载，{sent}", "{model} not downloaded. {sent}.")
+            more = ([L("本场使用「{who}」。", "{who} is used for this session."),
+                     L("点「停止」后自动下载。", "The model downloads after you click Stop.")] if live
+                    else [L("当前使用「{who}」。下载完成后自动切换。",
+                            "{who} is in use. The app switches when the download finishes.")])
+        text = L("\n", "\n").join([main] + more)
+        # 只填这一次：值（模型名、引擎名、外发那半句）原样填进去，不对填完的整句再填——
+        # 模型名带花括号（环境变量改出来的）时第二遍会抛 KeyError
+        return fit(text, **args)
+
+    def _pending_engine_log(self, model, live=False):
+        """同一件事在终端和运行日志里的原句（app/incident_log.py）。"""
+        from .translator import model_label, terminal_label
+
+        current = self._engine_name(getattr(self, "translator", None))
+        return incident_log.engine_pending(model_label(model), current, terminal_label(current) if current else "", live)
+
+    async def _say_engine_pending(self, model):
+        """不在直播时选了缺模型的本地引擎：打一行终端、发一条 notice、写进 translator_note（字幕卡片里一直看得到）。
+        这句话出什么错都不许挡住后面的起下载、公布引擎、自检。"""
+        try:
+            text = self._pending_engine_text(model)
+            print("[信息] " + self._pending_engine_log(model))
+            self.args.translator_note = text
+            await self.server.broadcast({"type": "notice", "text": text})
+        except Exception:
+            pass
+
+    async def _remind_engine_pending(self, session_task):
+        """开播时选的引擎还在等模型、而且下载正在跑：把同一句再说一次，同一场只说一次。
+        下载没在跑（失败过）时不说：_begin_session 里备货会走 _defer_pull，那一句已经带了「用的是谁」。
+        下载在跑时备货走 in_progress、不会走 _defer_pull，两句叠不上，所以不看 _pull_deferred。"""
+        from .translator import local_engine_model
+
+        try:
+            engine = getattr(self, "_engine_pending", None)
+            model = local_engine_model(engine) if engine else None
+            if model is None or model not in self._pulls_running() \
+                    or getattr(self, "_pending_told_session", None) is session_task:
+                return
+            self._pending_told_session = session_task
+            text = self._pending_engine_text(model)
+            print("[信息] " + self._pending_engine_log(model))
+            await self.server.broadcast({"type": "notice", "text": text})
+        except Exception:
+            pass
 
     _NOT_NOTED = object()
 
@@ -224,39 +371,42 @@ class EngineProvisionMixin:
         self._audit_pull("deferred", need)
         when = (L("更新结束后", "after the update finishes") if self._update_in_progress()
                 else L("停止后", "after monitoring stops"))
-        text = L("本地翻译模型 {} 还没下载，{}自动下载",
-                 "The local translation model {} isn’t downloaded yet. It downloads "
-                 "automatically {}.").format(model_label(need), when)
-        print("[信息] " + text)
-        await self._provision_note(text)
+        text = L("翻译模型未下载\n{} 将在{}自动下载。",
+                 "Translation model not downloaded\n{} downloads automatically {}.").format(model_label(need), when)
+        said, tone = "本地翻译模型 {} 还没下载，{}自动下载".format(model_label(need), when), "attn"  # i18n: terminal（said 进终端，字不动）
+        from .translator import local_engine_model
+        waiting = getattr(self, "_engine_pending", None)
+        if waiting and local_engine_model(waiting) == need and not self._update_in_progress():
+            # 选了、在等的就是这个模型：这一句要说清本场用的是谁
+            text, said = self._pending_engine_text(need, live=True), self._pending_engine_log(need, live=True)
+            tone = None
+        print("[信息] " + said)
+        await self._provision_note(text, tone=tone)
 
     async def _pull_model(self, need):
         """真的去下载（调用方已确认不在直播）。进度和结果都告诉界面；失败时带上
         Ollama 的原话，替换掉停在半截的百分比。返回是否成功。"""
         from . import localmodel
-        from .translator import HYMT2_SMALL, engine_label
+        from .translator import HYMT2_SMALL, in_sentence
 
-        size = (L("约 1.1 GB，", "about 1.1 GB, ") if need == HYMT2_SMALL
-                else L("首次需要下载，", "first-time download, "))
         await self._provision_note(
-            L("正在准备本地翻译模型（{}只需这一次）…",
-              "Preparing the local translation model ({}only needed once)…").format(size))
+            L("正在准备翻译模型…\n约 1.1 GB，仅需下载一次。",
+              "Preparing translation model…\nAbout 1.1 GB, only needed once.") if need == HYMT2_SMALL
+            else L("正在准备翻译模型…\n仅需下载一次。", "Preparing translation model…\nOnly needed once."),
+            tone="attn")
         last = [-10.0]
         finished = [False]
 
         async def note(text):
             if not finished[0]:         # 下载结束后才轮到的进度，别盖掉结果
-                await self._provision_note(text)
+                await self._provision_note(text, tone="attn")
 
         def progress(pct, done_mb, total_mb):
             if pct - last[0] < 5:       # 别把界面刷爆
                 return
             last[0] = pct
             self._spawn(note(
-                L("正在下载本地翻译模型：{:.0f}%（{:.0f} / {:.0f} MB，"
-                  "只需这一次）…",
-                  "Downloading the local translation model… {:.0f}% ({:.0f} of {:.0f} MB, "
-                  "only needed once)").format(pct, done_mb, total_mb)))
+                L("正在下载翻译模型… {:.0f}%", "Downloading translation model… {:.0f}%").format(pct)))
 
         running = self._pulls_running()
         running.add(need)
@@ -276,13 +426,25 @@ class EngineProvisionMixin:
         print("[警告] 本地翻译模型下载失败：{}".format(error))
         self._audit_pull("failed", need, error)
         current = getattr(self.translator, "name", None)
-        keep = (L("继续用", "keeps using ") + engine_label(current) if current
-                else L("继续不翻译", "continues without translation"))
-        await self._provision_note(
-            L("本地翻译模型下载失败：{}；{}，下一场停止后会自动再试",
-              "Couldn’t download the local translation model: {}. The app {}, and tries "
-              "again after the next session stops.").format(
-                bimap(lambda s: s[:120], error), keep))
+        shown = bimap(lambda s: s[:120], error)
+        to = self._sent_to(current)
+        if to is not None:              # 在用的引擎会把字幕发出去：发给谁写在主行
+            text = fit(L("翻译模型下载失败，字幕将发送至 {to}\n技术细节：{error}\n当前使用 {engine}。\n"
+                         "下一场停止后自动重试。",
+                         "Translation model download failed. Captions are sent to {to}.\nDetails: {error}\n"
+                         "{engine} is in use.\nThe app tries again after the next session stops."),
+                       to=to, error=shown, engine=in_sentence(current, first=True))
+        elif current:
+            text = fit(L("翻译模型下载失败\n技术细节：{error}\n当前使用 {engine}。\n下一场停止后自动重试。",
+                         "Translation model download failed\nDetails: {error}\n{engine} is in use.\n"
+                         "The app tries again after the next session stops."),
+                       error=shown, engine=in_sentence(current, first=True))
+        else:
+            text = L("翻译模型下载失败，仅显示原文\n技术细节：{error}\n当前仅显示原文。\n下一场停止后自动重试。",
+                     "Translation model download failed. Original text only.\nDetails: {error}\n"
+                     "Captions show the original text.\nThe app tries again after the next session stops."
+                     ).format(error=shown)
+        await self._provision_note(text, tone="attn")
         return False
 
     async def _apply_pending_engine(self, engine):

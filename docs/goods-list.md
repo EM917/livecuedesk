@@ -31,10 +31,15 @@ Claude picks the lines. The app then compares each entry with its own record and
 - The quote has to appear in the caption it points to. What you see is copied from the record, not from Claude's answer.
 - The product name has to appear in one of that product's quotes.
 - The price has to appear in its quote as it was said, with the whole number. If the streamer said "35 mil pesos", an
-  entry that says "35" is hidden. A price spoken entirely in words is recognized only in Spanish, English, Chinese,
-  Japanese (kanji) and Korean (in front of 원). In other languages it is hidden, because the app cannot tell whether the
-  number is complete. Percentages, dates, times, quantities and sizes do not count as prices, and an entry with only one
-  end of a price range is hidden.
+  entry that says "35" is hidden. A price spoken entirely in words is recognized only in Spanish, English, Portuguese,
+  Chinese, Japanese (kanji) and Korean (in front of 원). In other languages it is hidden, because the app cannot tell whether the
+  number is complete.
+- A new caption starts every few seconds, so a price can be cut in two: one caption ends with "en 35" and the next
+  starts with "mil pesos". When the app recognizes this, it hides both halves and does not join them for you. It does
+  not catch every case. If a price looks too low, read the captions around it.
+- Percentages, dates, times, quantities and sizes do not count as prices, and an entry with only one end of a price
+  range is hidden. The app knows only the common ways to say these, mostly in Spanish, English and Chinese. Others can
+  get through.
 
 The page shows how many entries were hidden. Products with the same name are merged into one by the app.
 
@@ -51,7 +56,13 @@ products from a real stream has not been measured.
 
 The list is saved as `goods-session-….json` in the `transcripts` folder. Opening the session again shows the saved
 list and sends nothing. **Create Again** sends the captions again, is billed again, and replaces the list, unless the
-new one covers less of the session than the old one.
+new one is incomplete and covers fewer captions than the old one.
+
+If you quit the app or click **Update** before the list is finished, that run's results are not kept. Making the
+list again is billed again.
+
+Session Recap lists only the 30 most recent sessions. The page can't open older ones, but their list files are still in
+the `transcripts` folder.
 
 Deleting audit logs under **Storage** does not delete this file. Once a session's audit log is gone, the session no
 longer appears in Session Recap, so the page can't open its list either. To delete a list, delete its file in the

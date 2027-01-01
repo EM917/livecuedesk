@@ -4,11 +4,12 @@ backend/model/device/compute 是联动整体，用户锁定其中一个时其余
 
 I10：rosetta() 读 sysctl.proc_translated（sysctl 打桩，不依赖跑测试的这台机器）。"""
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
 
-from app import hwdetect
+from app import ffmpeg_bin, hwdetect, translator
 from app.hwdetect import recommend
 
 
@@ -135,3 +136,79 @@ def test_detect_reports_rosetta_so_the_startup_check_can_say_so(monkeypatch):
     # 推荐配置照旧按探测到的硬件推（Intel 路径的 CPU 小模型），不因为这一项改变
     rec = recommend(dict(info, apple_silicon=False, has_mlx=False, cores=8, ram_gb=16.0))
     assert (rec["backend"], rec["device"]) == ("ct2", "cpu") and rec["model"] in ("small", "base")
+
+
+# ---- 体检报告（--doctor）：翻译一行和「自动」同一个顺序，依赖一行不叫人自己 pip install ----------------
+
+HYMT2, GEMMA, HYMT2_7B = translator.HYMT2_SMALL, "translategemma:4b", translator.HYMT2_LARGE
+
+
+def _report(monkeypatch, capsys, root, *, models=(), aiohttp=True, prefix="/usr"):
+    """跑一遍 doctor，返回打印的字。硬件、Ollama、ffmpeg 都打桩：不碰网络、不看这台机器装了什么。"""
+    monkeypatch.setattr(hwdetect, "detect", lambda: dict(_info(apple_silicon=True), rosetta=False, has_ffmpeg=False))
+    monkeypatch.setattr(ffmpeg_bin, "ffmpeg_source", lambda: None)
+    monkeypatch.setattr(translator, "_ollama_models_or_none", lambda: list(models))
+    monkeypatch.setattr(hwdetect, "ROOT", root)
+    monkeypatch.setattr(sys, "prefix", str(prefix))
+    monkeypatch.setitem(sys.modules, "aiohttp", SimpleNamespace() if aiohttp else None)   # None：import 就报错
+    hwdetect.doctor()
+    return capsys.readouterr().out
+
+
+@pytest.mark.parametrize("models, engine, said", [
+    ([HYMT2], "hymt2", "自动会用：本地 Hy-MT2 1.8B"),
+    ([GEMMA, HYMT2], "hymt2", "自动会用：本地 Hy-MT2 1.8B"),
+    ([GEMMA], "gemma", "自动会用：本地 TranslateGemma"),
+    ([HYMT2_7B], "google", "自动会用：Google 免费接口"),        # 7B 要手动选，自动不用它
+    ([], "google", "自动会用：Google 免费接口"),
+], ids=["hymt2", "both", "gemma", "only-7b", "none"])
+def test_doctor_names_the_engine_auto_really_picks(monkeypatch, capsys, tmp_path, models, engine, said):
+    """以前只查 TranslateGemma：装着默认的 Hy-MT2 也说「将用 Google」。这里拿 create_translator("auto") 对一遍。"""
+    out = _report(monkeypatch, capsys, tmp_path, models=models)
+    line, = [x for x in out.splitlines() if x.startswith("翻译 ")]
+    assert said in line
+    monkeypatch.setattr(translator, "_unload_siblings", lambda keep: None)
+    translator.create_translator("auto")
+    assert "auto → {}\n".format(engine) in capsys.readouterr().out
+
+
+def _with_venv(root):
+    from app import bootstrap
+    py = bootstrap.venv_python(root)
+    py.parent.mkdir(parents=True)
+    py.write_text("", encoding="utf-8")
+
+
+@pytest.mark.parametrize("aiohttp", [False, True], ids=["bare", "has-aiohttp"])
+@pytest.mark.parametrize("os_name, command", [("posix", ".venv/bin/python main.py --doctor"),
+                                              ("nt", ".venv\\Scripts\\python.exe main.py --doctor")])
+def test_doctor_outside_the_venv_gives_the_command_to_run_inside_it(monkeypatch, capsys, tmp_path, os_name, command,
+                                                                    aiohttp):
+    """装好以后用系统的 Python 跑体检：查到的是系统那个 Python，以前说「未安装」、叫人 pip install。"""
+    _with_venv(tmp_path)
+    monkeypatch.setattr(hwdetect, "os", SimpleNamespace(name=os_name))
+    out = _report(monkeypatch, capsys, tmp_path, aiohttp=aiohttp)
+    assert "不是 .venv 里的 Python" in out and "\n  {}\n".format(command) in out
+    assert "未安装，" not in out and "还没安装" not in out
+
+
+def test_doctor_before_the_first_launch_says_the_app_installs_itself(monkeypatch, capsys, tmp_path):
+    out = _report(monkeypatch, capsys, tmp_path, aiohttp=False)
+    assert "还没安装，第一次启动程序会自动装" in out and ".venv" not in out
+
+
+def test_doctor_inside_the_venv(monkeypatch, capsys, tmp_path):
+    _with_venv(tmp_path)
+    out = _report(monkeypatch, capsys, tmp_path, prefix=tmp_path / ".venv")
+    assert "Python 依赖     : ✅\n" in out and "不是 .venv" not in out
+    out = _report(monkeypatch, capsys, tmp_path, prefix=tmp_path / ".venv", aiohttp=False)
+    assert "没装齐（重新打开程序会自动补装）" in out
+
+
+@pytest.mark.parametrize("venv", [False, True], ids=["no-venv", "venv"])
+def test_doctor_never_tells_people_to_pip_install(monkeypatch, capsys, tmp_path, venv):
+    """组件都是程序启动时自己装进 .venv 的；照着往系统 Python 里装，程序也用不上。"""
+    if venv:
+        _with_venv(tmp_path)
+    out = _report(monkeypatch, capsys, tmp_path, aiohttp=False)
+    assert "pip install" not in out and "setup" not in out

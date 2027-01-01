@@ -1,7 +1,5 @@
 # Comment Review
 
-*Moved from the README (Comment Review) and kept up to date here since.*
-
 When a viewer insults the streamer, calls the products fake or a scam, calls for reports, floods the chat, or
 pulls people somewhere else, the app marks that comment in the Comments panel and adds a line at the top of the
 window, so the operator sees it at a glance. It reads the same comment feed that

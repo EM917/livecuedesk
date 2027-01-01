@@ -5,14 +5,23 @@ set -e
 cd "$(dirname "$0")"
 
 echo "==> [1/5] 检查 Python ..."
-PY=$(command -v python3 || true)
+# 能用的是 3.10 到 3.14。下限与 app/bootstrap.MIN_PYTHON 一致（用户 10-22 决定 D14）；上限见
+# tools/find_python.sh 文件头：3.15 上组件装不上。python3 太旧或太新时，再试带版本号的名字
+PY=""
+for name in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
+  found=$(command -v "$name" || true)
+  [ -n "$found" ] || continue
+  if "$found" -c 'import sys; v = sys.version_info; sys.exit(1 if v < (3, 10) else 3 if v >= (3, 15) else 0)'; then
+    PY="$found"
+    break
+  fi
+  echo "    跳过 ${found}（$("$found" --version 2>&1)）：需要 3.10 到 3.14"
+done
 if [ -z "$PY" ]; then
-  echo "❌ 未找到 python3，请先安装 Python 3.10+（macOS: brew install python / Linux: 发行版包管理器）"
+  echo "❌ 没有找到能用的 Python（需要 3.10 到 3.14）。请装 Python 3.14，再重跑本脚本："
+  echo "   https://www.python.org/downloads/latest/python3.14/ （Linux 用发行版的包管理器）"
   exit 1
 fi
-# 下限 3.10（用户 10-22 决定 D14，与 app/bootstrap.MIN_PYTHON 一致）
-"$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' || {
-  echo "❌ Python 版本过低（需要 3.10+），当前: $("$PY" --version)"; exit 1; }
 echo "    ✅ $("$PY" --version)"
 
 echo "==> [2/5] 检查 ffmpeg ..."
@@ -69,9 +78,7 @@ cat <<'EOF'
   翻译真实直播间:
     .venv/bin/python main.py "https://www.tiktok.com/@主播用户名/live"
 
-  （可选）本地离线翻译，质量远好于免费谷歌接口:
-    brew install ollama && ollama pull translategemma:4b
-    然后保持 ollama serve 在运行，工具会自动用它。
+  （可选）本地翻译：装好 Ollama 并打开一次，程序启动后会自动下载翻译模型。
 
 详细说明见 README.zh-CN.md
 ============================================================

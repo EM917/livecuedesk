@@ -1,7 +1,5 @@
 # Fault tolerance
 
-*Moved from the README (Fault Tolerance) and kept up to date here since.*
-
 A live session can fail quietly in three places:
 finding the stream URL, keeping the stream, and keeping up with it. Each is
 handled explicitly.

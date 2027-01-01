@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# macOS 双击启动器：在 Finder 里双击本文件即可启动 LiveCueDesk。
-# 自动寻找本机已安装的 Python；找不到时弹窗引导去官网安装。
+# macOS launcher: double-click this file in Finder to start LiveCueDesk.
+# It looks for an installed Python. If there is none, a dialog points to the official download.
 cd "$(dirname "$0")"
 
 echo "=============================================="

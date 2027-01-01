@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# macOS 应用启动器：.app 位于项目根目录，向上三级即项目根。
-# 由 Finder 启动时没有终端、PATH 也只有系统目录，所以 Python 必须按安装位置
-# 逐个探测，出问题时用系统对话框说话（print 没人看得见）。
+# macOS app launcher. The .app sits in the project root, so the root is three levels up.
+# Started from Finder there is no terminal and PATH only has system folders, so Python is looked for in
+# each place it can be installed, and problems are shown in system dialogs (nobody would see a print).
 DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
 APP="$(cd "$(dirname "$0")/../.." && pwd)"
 TITLE="LiveCueDesk"

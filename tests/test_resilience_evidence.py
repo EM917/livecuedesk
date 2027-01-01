@@ -578,7 +578,9 @@ def test_unwritable_logs_is_a_selfcheck_failure_with_a_fix(monkeypatch, tmp_path
     c = asyncio.run(selfcheck.check_audit())
     assert c["level"] == selfcheck.FAIL
     assert "写不进去" in c["detail"] and "有没有漏报事后查不了" in c["detail"]
-    assert c["state"] == "无法写入" and "sudo chown" in c["more"]
+    assert c["state"] == "无法写入"
+    # 修法按系统给：Windows 上是「受控文件夹访问」那句（见下面的 test_audit_fix_lines），别处是 sudo chown
+    assert ("受控文件夹访问" if os.name == "nt" else "sudo chown") in c["more"]
 
 
 def test_audit_fix_lines():

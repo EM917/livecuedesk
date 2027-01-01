@@ -591,6 +591,7 @@ select:focus-visible, .btn:focus-visible { outline: 2px solid var(--on); outline
 /* ZIP 安装时「下载」链接升级为主按钮 */
 .update-bar a.btn.primary { color: var(--text); text-decoration: none; }
 /* ZIP 安装的更新条：另起一行写直接替换会丢东西，怎么换点「详情」（专家审查 I2，web/app.js showZipKeepNote） */
+.update-zip-note .ln-head > .dtl-btn { margin-left: auto; }   /* 窄窗口里「详情」自己换到下一行时靠右 */
 .update-zip-note {
   flex-basis: 100%; margin: 0;
   font-size: var(--fs-footnote); line-height: 1.5; color: var(--label-2);
@@ -1564,12 +1565,23 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 .flash-products.stale .flash-pill { color: var(--label-2); }
 .flash-more { margin-top: 6px; }
 .flash-alerts { list-style: none; }
-/* 矮窗口（1000×760 这一类）里闪购那一格要露得出一件完整商品：格里各行少留上下边，展开的「最近记录」限高、在里面滚 */
+/* 展开的「最近记录」限高、在里面滚：860 高以下露一行半左右（38px），再高随窗口放宽（比直播中那一格长高得慢一点，下面的
+   第一件商品不会被挤出去），最多四行左右（100px）。框底
+   渐隐，位置按限高算（内容没超出时渐隐段里没有字）；下内边距和渐隐段一样高（--flash-alerts-fade，默认 16px），滚到底时
+   最后一行完整露出。直播中那一格和首页闪购卡片是同一个元素，两处都限 */
+#flash-alerts {
+  --flash-alerts-h: clamp(38px, calc(45vh - 349px), 100px);
+  --flash-alerts-fade: 16px;
+  max-height: var(--flash-alerts-h); overflow-y: auto; padding-bottom: var(--flash-alerts-fade);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--flash-alerts-h) - var(--flash-alerts-fade)), transparent var(--flash-alerts-h));
+          mask-image: linear-gradient(to bottom, #000 calc(var(--flash-alerts-h) - var(--flash-alerts-fade)), transparent var(--flash-alerts-h));
+}
+/* 矮窗口（1000×760 这一类）里直播中的闪购那一格要露得出一件完整商品：格里各行少留上下边（首页的卡片不收，和别的卡片一样） */
 @media (max-height: 859.98px) {
-  #flash-panel .ln { padding: 1px 0; }
-  #flash-alerts { max-height: 40px; overflow-y: auto; padding-bottom: 0; }
-  #flash-panel { padding-top: 4px; }
-  #flash-products > .flash-row:first-child { padding-top: 1px; }
+  #flash-cell #flash-panel .ln { padding: 1px 0; }
+  #flash-cell #flash-panel { padding-top: 2px; }
+  #flash-cell #flash-alerts { margin-top: 0; min-height: var(--flash-alerts-h); --flash-alerts-fade: 6px; }   /* 渐隐收窄，折成两行的那一条少发虚；下内边距跟着变小，只有一行时框高照旧 */
+  #flash-cell #flash-products > .flash-row:first-child { padding-top: 1px; }
 }
 .flash-alert {
   display: flex; align-items: flex-start; gap: 6px; padding: 3px 0 3px 8px;
@@ -1969,6 +1981,8 @@ body.offline #flash-helper-value::after { content: "\2014"; color: var(--text-3)
 }
 /* 时间靠到最右，和分隔线右端对齐（设计第 7 条）；鼠标移上这一条、或键盘焦点进来时，那颗星盖在时间的位置，时间先藏（用 visibility，不挪别的东西） */
 .cmt-item:hover .cmt-head > .cmt-time, .cmt-item:focus-within .cmt-head > .cmt-time { visibility: hidden; }
+/* 重译中、刚失败时那颗按钮常驻在时间的位置上：时间同样先藏，不露半截 */
+.cmt-item.redoing .cmt-head > .cmt-time, .cmt-item.redo-failed .cmt-head > .cmt-time { visibility: hidden; }
 .guard-mark-btn {
   position: absolute; top: 5px; right: 0; width: 22px; height: 22px; padding: 0;
   border: none; border-radius: 6px; background: transparent; color: var(--label-2);
@@ -2465,6 +2479,7 @@ body.offline .verdict-text { text-decoration: none; }
 .tile .tile-state { min-width: 0; overflow-wrap: anywhere; }
 .tile .tv { margin-top: var(--sp-4); font-size: var(--fs-footnote); line-height: 1.4; color: var(--text-2); min-height: calc(2 * 1.4em); }
 .tile .tile-line { display: block; overflow-wrap: anywhere; }
+.tile .dot-part { display: inline-block; }   /* 一段一个整块：在「·」后面换行（比一整行还宽的那一段才在自己里面折） */
 /* 选中的卡片和它的展开区共用一圈 1px 墨色边：卡片往下盖过展开区上沿 1px，边线不断；箭头转下；不加绿点（设计第 3 条） */
 .tile.sel {
   position: relative; z-index: 1; border-color: var(--ink); border-bottom-color: transparent; background: var(--surface);
@@ -2543,7 +2558,7 @@ body.home .copyright:not(.noting) a:hover, body.home .copyright:not(.noting) #ap
 
 /* ---------- 首页（第三步）：播完的小结卡片（#last-summary，设计 R9，照 components.css 的 .summary） ----------
    取景框上面，有才出（app.js「播完的小结卡片」）。头一行：最近一场、@账号（等宽）、开始–结束，右边两个文字按钮；放不下就折行，字不截断。
-   五个数：860 以上一排五个，600–859 三个一排，600 以下两个一排；数用等宽、表格数字，缺的写「—」用次要字色。等的时候是一行空心灯。
+   五个数：860 以上一排五个，600–859 三个一排（没有闪购记录、只有四个数时两个一排），600 以下两个一排；数用等宽、表格数字，缺的写「—」用次要字色。等的时候是一行空心灯。
    只按窗口宽度，不量任何东西 */
 .summary { margin: 0 0 var(--sp-7); padding: var(--sp-6) var(--sp-8) var(--sp-7); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-group); }
 .summary .sum-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5); font-size: var(--fs-callout); line-height: 1.4; color: var(--text-2); }

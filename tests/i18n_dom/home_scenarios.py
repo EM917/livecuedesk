@@ -13,6 +13,7 @@
 """
 import time
 
+from app.translator import engine_label
 from tests.i18n_dom import scenarios as S
 from tests.i18n_dom.layout_scenarios import TAIL_STRIP_SEL, _live, _sized, _tag
 
@@ -113,6 +114,57 @@ def _each(table):
     for (family, lang), sizes in table.items():
         for w, h in sizes:
             yield family, lang, w, h
+
+
+# ---- 「字幕」卡片第三行按「·」分段 ----------------------------------------------------------------
+DOTS_SIZES = ((1000, 760), (1200, 800), (1440, 900))
+
+
+def dots_scenarios(tmp):
+    """翻译引擎正常（长引擎名）和本地模型没下好（先用 Google）两种。"""
+    out = {}
+    for state in ("ready", "waiting"):
+        for lang in ("en", "zh"):
+            with S.i18n.use(lang):
+                server = _home_server(tmp, lang, "base")
+                engine = dict(server.config.get("engine") or S._engine(), active="google", active_label=engine_label("google"))
+                if state == "waiting":
+                    engine.update(engine="hymt2-7b", pending_engine="hymt2-7b",
+                                  note=S.i18n.L("本地翻译模型下载中，暂用 Google", "Downloading the local model. Using Google for now."))
+                server.config["engine"] = engine
+                msgs = S._desktop_messages(server, lang, ())
+                base = S._scenario("tmp", "desktop", lang, msgs)
+            for w, h in DOTS_SIZES:
+                name = "hm-dots-" + state + _tag(w, h, lang)
+                sc = _sized(base, name, w, h)
+                sc["measure"] = []
+                # 有提示时字幕卡片会自己选中：点一下收起来，量没选中的样子
+                close = [{"click": "#engine-head"}] if state == "waiting" else []
+                sc["steps"] = [{"wait": 400}] + close + [{"wait": 300}, {"mark": "top", "sel": [], "all": [".tile", ".tile .tile-line", ".tile .dot-part"]}]
+                sc["scanAt"] = 2000
+                out[name] = sc
+    return out
+
+
+def dots_names():
+    return ["hm-dots-" + state + _tag(w, h, lang) for state in ("ready", "waiting") for lang in ("en", "zh") for w, h in DOTS_SIZES]
+
+
+# ---- ZIP 安装的更新条 ----------------------------------------------------------------------
+def zipnote_scenarios(tmp):
+    """420 宽：「直接替换旧文件夹会丢失设置和记录」后面的「详情」放不下、换到下一行。"""
+    out = {}
+    update = {"type": "update_available", "version": "9.9.10", "can_auto": False, "url": "https://example.invalid/rel"}
+    for lang in ("en", "zh"):
+        name = "hm-zipnote" + _tag(420, 480, lang)
+        steps = [{"wait": 400}, {"clickAll": "#cond-toggle"}, {"wait": 300},
+                 {"mark": "top", "sel": [".update-zip-note .ln-head", ".update-zip-note .dtl-btn"], "all": []}]
+        out[name] = _scenario(tmp, lang, "base", name, 420, 480, steps, scan_at=2000, extra=[update])
+    return out
+
+
+def zipnote_names():
+    return ["hm-zipnote" + _tag(420, 480, lang) for lang in ("en", "zh")]
 
 
 # ---- 首页本身 ------------------------------------------------------------------------------
@@ -369,7 +421,7 @@ def connecting_names():
 
 
 def all_names():
-    return base_names() + tile_names() + row_names() + summary_names() + error_names() + details_names() + badurl_names() + offline_names() + connecting_names()
+    return base_names() + tile_names() + row_names() + summary_names() + error_names() + details_names() + badurl_names() + offline_names() + connecting_names() + dots_names() + zipnote_names()
 
 
 def english_names():
@@ -378,6 +430,6 @@ def english_names():
 
 def build(tmp):
     out = {}
-    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, details_scenarios, badurl_scenarios, offline_scenarios, connecting_scenarios):
+    for fn in (home_scenarios, tile_scenarios, row_scenarios, summary_scenarios, error_scenarios, details_scenarios, badurl_scenarios, offline_scenarios, connecting_scenarios, dots_scenarios, zipnote_scenarios):
         out.update(fn(tmp))
     return out

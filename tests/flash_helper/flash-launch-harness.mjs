@@ -148,11 +148,12 @@ const infoFile = infoIn(dir);
 const info = { dir, cdpPort, launcherCdpPort, apiPort, url: opts.url, match: MATCH, script: SCRIPT, ...files, chromePid: null, launcherPid: null, startedAt: new Date().toISOString() };
 const writeInfo = () => fs.writeFileSync(infoFile, JSON.stringify(info, null, 2) + '\n');
 
-// 无头 Chrome:自己的配置目录、随机调试口;这个进程号只有本包装会去结束
+// 无头 Chrome:自己的配置目录、随机调试口;这个进程号只有本包装会去结束。
+// --disable-features=MacAppCodeSignClone:不然 macOS 上每起一次,系统临时目录里就多一份 Chrome 副本,没人删(见 tests/test_i18n_dom.py 的 _chrome_argv)
 const chromeOut = fs.openSync(files.chromeOut, 'a');
 const chrome = spawn(path.join(CHROME, 'Contents', 'MacOS', 'Google Chrome'), [
   '--headless', '--mute-audio', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${files.profile}`,   // 静音:页面脚本的报警声不能从测试机的喇叭出来(主播可能正在直播)
-  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--password-store=basic', '--use-mock-keychain',
+  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--password-store=basic', '--use-mock-keychain', '--disable-features=MacAppCodeSignClone',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
   'about:blank',
 ], { stdio: ['ignore', chromeOut, chromeOut] });

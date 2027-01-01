@@ -532,6 +532,59 @@ def design_cmt_names():
     return ["design-cmt" + _tag(w, h, "en") for w, h in ((1200, 800), (420, 480))]
 
 
+# ---- 展开的「最近记录」限高和渐隐 ----------------------------------------------------------------
+ALERTS_SIZES = ((1000, 760), (1000, 800), (1200, 800), (1000, 860), (1280, 900), (1440, 1000), (1000, 1100))
+ALERTS_KINDS = ("one", "two", "six", "long")
+# 一条正好折成两行的记录，只扫矮窗口（直播中那一格最紧的几档）
+ALERTS_WRAP_SIZES = ((1000, 760), (1000, 800))
+ALERTS_WRAP_TEXT = {"zh": "❌ 示例商品丙：续开失败，弹窗一直没关", "en": "❌ Sample Item C: renewal failed, the dialog stayed open"}
+ALERTS_SEL = ["#flash-panel", "#flash-alerts", "#flash-products"]
+ALERTS_ALL = [".flash-alert", ".flash-alert-text", ".flash-row"]
+
+
+def _alert_rows(kind, lang):
+    """一条 / 两条 / 六条没看过的问题，一条长到要折好几行的，或者一条正好折两行的（虚构的商品名）。"""
+    now = int(S.time.time() * 1000)
+    texts = ["❌ Fictional Item {}: retry failed".format(i) for i in range(6)]
+    if kind == "long":
+        texts = ["❌ Fictional Item With A Very Long Name That Wraps (Fictional): the round could not be renewed after several tries, "
+                 "the dialog stayed open and nothing else was changed (3 times in a row)"]
+    if kind == "wrap2":
+        texts = [ALERTS_WRAP_TEXT[lang]]
+    n = {"one": 1, "two": 2, "six": 6, "long": 1, "wrap2": 1}[kind]
+    return [{"at_ms": now - (n - i) * 1000, "level": "error", "text": texts[i]} for i in range(n)]
+
+
+def flash_alerts_scenarios(tmp):
+    out = {}
+    for lang in ("en", "zh"):
+        base = _live(tmp, lang, "base")
+        base["storage"] = {"flashPanelOpen": "1"}
+        for kind in ALERTS_KINDS + ("wrap2",):
+            flash = S.flash_state_many(14)                     # 商品很多
+            flash["app_version"] = "0.9.0"
+            flash["approvals_pending"] = 2                     # 有待批准、有截止时间：上面几行最多的样子
+            flash["cutoff_ms"] = int(S.time.time() * 1000) + 3 * 3600 * 1000
+            flash["alerts"] = _alert_rows(kind, lang)
+            flash["attention"] = S.flash_sale.attention(flash)
+            base["messages"][0]["config"]["flash_sale"] = flash
+            base["messages"][0]["config"]["flash_start_enabled"] = True
+            for w, h in ALERTS_WRAP_SIZES if kind == "wrap2" else ALERTS_SIZES:
+                name = "alerts-" + kind + _tag(w, h, lang)
+                sc = _sized(base, name, w, h)
+                sc["steps"] = [{"wait": 500}, {"mark": "rest", "sel": ALERTS_SEL, "all": ALERTS_ALL},
+                               {"scroll": "#flash-alerts", "top": "bottom"}, {"wait": 200},
+                               {"mark": "end", "sel": ALERTS_SEL, "all": ALERTS_ALL}]
+                sc["scanAt"] = 2500
+                out[name] = sc
+    return out
+
+
+def flash_alerts_names():
+    names = ["alerts-" + kind + _tag(w, h, lang) for lang in ("en", "zh") for kind in ALERTS_KINDS for w, h in ALERTS_SIZES]
+    return names + ["alerts-wrap2" + _tag(w, h, lang) for lang in ("en", "zh") for w, h in ALERTS_WRAP_SIZES]
+
+
 # ---- 第二步收尾 15 条（设计 12-17 看终图提的 13 条加负责人挑的 2 条，甲 0）----------------------------------------------
 # 几何那一半的钉子（逻辑和样式文字在 tests/step2-tail.test.mjs）。场景名都以 tail- 开头
 TAIL_CMT_SIZES = ((1200, 800), (420, 480))
@@ -753,6 +806,7 @@ def english_names():
                sheet_red_names, sheet_late_names, sheet_home_cond_names, fade_names, strip_fail_names, sheet_share_bad_names):
         names += [n for n in fn() if not n.endswith("-zh")]
     names += [n for n in design_flash_names() if not n.endswith("-zh")]
+    names += [n for n in flash_alerts_names() if not n.endswith("-zh")]
     for fn in (tail_cmt_names, tail_dock_names, tail_connecting_names, tail_flash_names, tail_seen_names, tail_wrap_names):
         names += [n for n in fn() if not n.endswith("-zh")]
     names += ["tail-chip@1200x800"]
@@ -764,6 +818,6 @@ def build(tmp):
     out = {}
     for fn in (strip_scenarios, share_bad_scenarios, bar_scenarios, scroll_scenarios, cond_scenarios, dock_scenarios, dockfull_scenarios, sheet_scenarios, stop_scenarios, offline_scenarios,
                design_scenarios, sheet_narrow_scenarios, fade_scenarios, tail_wrap_scenarios, tail_seen_scenarios, tail_flash_scenarios, tail_cmt_scenarios, tail_dock_scenarios, tail_chip_scenarios,
-               tail_connecting_scenarios):
+               tail_connecting_scenarios, flash_alerts_scenarios):
         out.update(fn(tmp))
     return out

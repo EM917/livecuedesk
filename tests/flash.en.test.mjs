@@ -196,7 +196,7 @@ test("T3 批准那一行：1 项、2 项、99+ 项（英文）；详情写专用
   assert.deepEqual([one.attn, two.attn, cap.attn], [true, true, true]);
   assert.deepEqual([one, two, cap].map(F.flashLineText), ["Awaiting approval: 1 item", "Awaiting approval: 2 items", "Awaiting approval: 99+ items"]);
   for (const line of [one, two, cap]) {
-    assert.deepEqual(line.detail, ["Click Approve in the Flash Sale panel in the dedicated Chrome."]);
+    assert.deepEqual(line.detail, ["Approve in the Flash Sale panel in the dedicated Chrome."]);
     assert.ok(!/because|as usual|probably/.test(F.flashLineText(line) + line.detail.join("")));
   }
 });

@@ -43,6 +43,7 @@ import threading
 import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import wait as wait_for_jobs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -276,8 +277,12 @@ def shot_written(out, err):
 
 def _chrome_argv(chrome, size, lang, profile):
     """两种跑法共用的参数。--use-mock-keychain：macOS 上新建的配置目录不去碰钥匙串，免得跑测试时
-    弹出系统对话框。"""
-    return [chrome, "--headless=new", "--disable-gpu", "--no-first-run",
+    弹出系统对话框。
+    --disable-features=MacAppCodeSignClone：macOS 上的 Chrome 每启动一次，就在系统临时目录的 com.google.Chrome.code_sign_clone
+    里放一份自己的副本，这里收进程组用的是 SIGKILL，没人删它，攒多了占盘（2026-12-25 在开发机上查到约 4.1 万份、约
+    8000 万个文件）。同一天实测：无头模式下用 SIGTERM 收也照样留下，所以让它别建。Chrome 只认最后一个
+    --disable-features，要关别的功能就并进这一个。"""
+    return [chrome, "--headless=new", "--disable-gpu", "--no-first-run", "--disable-features=MacAppCodeSignClone",
             "--no-default-browser-check", "--disable-extensions",
             "--disable-background-networking", "--disable-sync", "--use-mock-keychain", "--mute-audio",
             "--user-data-dir={}".format(profile),
@@ -670,6 +675,9 @@ class _Ahead:
         except BaseException:
             _close_all_chrome()
             self._pool.shutdown(wait=True, cancel_futures=True)
+            # 3.10 到 3.12 的 Thread.join 被信号打断后，会把还在跑的线程当成已经结束，上一行就不等了：再按任务等一遍。
+            # 取消掉的不等，也只等 20 秒：没有线程去认领的，会一直等下去
+            wait_for_jobs([job for job in self._jobs.values() if not job.cancelled()], timeout=20)
             raise
         finally:
             _Stop.asked = before
@@ -903,7 +911,7 @@ def test_guard_scenario_clicks_took_effect(dom):
     for cls in ("guard-alert", "guard-amber", "guard-marked"):
         assert cls in html, "弹幕栏里没有 {} 的行".format(cls)
     for name in ("Possible call to report or not buy", "Possible redirect (link)", "Short, no question mark",
-                 "Same comment from 5 accounts in 20 seconds", "Model: agrees with rules"):
+                 "5 accounts in 20 s", "Model: agrees with rules"):
         assert name in html, "页面上没有「{}」".format(name)
     assert _inner(html, "guard-drawer-state") == "Rules only"
     marked = dom.scan("live-guard-marked")["dom"]
@@ -2221,6 +2229,40 @@ def test_design_flash_cell_order_icon_and_a_product_stay_visible(dom, name):
 
 @needs_chrome
 @needs_mac
+@pytest.mark.parametrize("name", S_LAYOUT.flash_alerts_names())
+def test_design_flash_recent_activity_is_capped_and_fades_only_when_cut(dom, name):
+    """展开的「最近记录」任何窗口高度都限高（860 高以下 38px，往上随高度放宽、最多 100px），框底渐隐（860 高以下 6px，往上
+    16px）只碰得到超出的字，滚到底最后一行完整露出；860 高以下框高固定就是限高；每个窗口大小第一件商品都完整可见、离那一格的
+    下边至少 6px。折成两行的那一条（wrap2）：第二行的行框最多有 3px 进渐隐（行框底下是字母出头和空白）。"""
+    result = dom.scan(name)
+    rest, end = _mark(result, "rest"), _mark(result, "end")
+    h = result["viewport"]["height"]
+    box, panel = rest["one"]["#flash-alerts"], rest["one"]["#flash-panel"]
+    cap = min(100, max(38, 0.45 * h - 349))
+    fade = 6 if h < 860 else 16
+    if h < 860:
+        assert abs(box["height"] - cap) <= EDGE, "矮窗口框高该是 {}，现在 {}".format(cap, box["height"])
+    assert _vis(box) and box["height"] <= cap + EDGE, "限高 {}，现在 {}".format(cap, box["height"])
+    stops = re.findall(r"\) ([\d.]+)px", box["mask"])     # 页面算出来的两个色标：渐隐从哪开始、到哪全透明
+    assert "linear-gradient" in box["mask"] and len(stops) == 2, box["mask"]
+    assert abs(float(stops[0]) - (cap - fade)) <= EDGE and abs(float(stops[1]) - cap) <= EDGE, "渐隐段该是 {}px 到 {}px：{}".format(cap - fade, cap, box["mask"])
+    rows = rest["all"][".flash-alert"]
+    cut = box["scrollHeight"] > box["clientHeight"]
+    if not cut:                                   # 没超出：字都在渐隐段上面
+        assert rows[-1]["bottom"] <= box["top"] + cap - fade + EDGE, "没超出却有字落在渐隐里 {} / {}".format(rows[-1], box)
+    last, after = end["all"][".flash-alert"][-1], end["one"]["#flash-alerts"]
+    assert last["bottom"] <= after["top"] + cap - fade + EDGE, "滚到底最后一行没露全 {} / {}".format(last, after)
+    if name.startswith("alerts-wrap2"):
+        text = rest["all"][".flash-alert-text"][0]
+        assert abs(text["height"] - 32) <= EDGE, "这一条该正好折两行 {}".format(text)
+        assert text["bottom"] <= box["top"] + cap - fade + 3 + EDGE, "第二行落在渐隐里 {} / {}".format(text, box)
+    first = rest["all"][".flash-row"][0]
+    margin = panel["top"] + panel["clientHeight"] - first["bottom"]
+    assert first["top"] >= panel["top"] - EDGE and margin >= 6, "第一件商品余量只有 {:.1f}px".format(margin)
+
+
+@needs_chrome
+@needs_mac
 @pytest.mark.parametrize("name", S_LAYOUT.design_cmt_names())
 def test_design_comment_time_sits_at_the_right_edge_and_the_star_covers_it(dom, name):
     """第 7 条：每条弹幕的时间右端和列表内容的右端（分隔线右端）对齐；键盘走到星上时，星的右端就是时间的右端，时间先藏（visibility）。"""
@@ -2821,7 +2863,7 @@ def test_home_record_row_opens_in_place(dom, name):
 @pytest.mark.parametrize("name", S_HOME.summary_names())
 def test_home_summary_card_shows_the_five_figures_in_all_three_states(dom, name):
     """播完的小结卡片三种样子：等（空心灯 + 正在整理这一场的概况…，没有数，「打开每场回顾」点不了）、齐（五个数、头一行写开始–结束）、缺（缺的写「—」、
-    不写结束时间、多一句说明）；五个数 860 以上一排五个、600–859 三个、600 以下两个；字不截断；两个按钮点得到；卡片在取景框上面；账号是这一场的。"""
+    不写结束时间、多一句说明）；五个数 860 以上一排五个、600–859 三个（没有闪购记录、只有四个数时两个一排）、600 以下两个；字不截断；两个按钮点得到；卡片在取景框上面；账号是这一场的。"""
     w, h, zh = _hm_name(name)
     kind = re.match(r"hm-sum-(\w+)-", name).group(1)
     result = dom.scan(name)
@@ -2912,7 +2954,8 @@ def test_home_details_all_unfolded(dom, name):
     need(len(buttons) >= 7, "至少七颗：自检四行、两条提示、状态横幅，现在 {}".format(len(buttons)))
     need(len(bodies) == len(buttons), "详情块 {} 个、按钮 {} 颗".format(len(bodies), len(buttons)))
     for m in buttons:
-        fits = _fits_text(m) if m["text"] else m["scrollWidth"] <= m["clientWidth"] + 1     # 只有箭头的按钮没有文字外框
+        # 按种类分，不按有没有字分：带字的按钮丢了字也要红；只有箭头的按钮（没有 dtl-word）没有文字外框
+        fits = _fits_text(m) if "dtl-word" in m["cls"].split() else m["scrollWidth"] <= m["clientWidth"] + 1
         need(m["expanded"] == "true" and fits, "没展开或字截断了 {}".format(m))
         need(m["width"] >= 24 and m["height"] >= 24, "点得到的地方小于 24×24 {}".format(m))
     for m in _shown(reach):
@@ -2923,6 +2966,34 @@ def test_home_details_all_unfolded(dom, name):
     need(len(lines) == 5 and len({(round(m["left"]), round(m["right"])) for m in heads}) == 1, "五行该左右对齐 {}".format(heads))
     need(all(m["height"] >= 32 for m in lines), "一行不到 32px {}".format(lines))
     need.done(name)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_HOME.dots_names())
+def test_home_captions_card_third_line_breaks_only_at_the_dot(dom, name):
+    """「字幕」卡片第三行按「·」分段：放得下一整行的段不从中间折开；五张卡片等高，里面不横向溢出。"""
+    got = _mark(dom.scan(name), "top")["all"]
+    tiles, lines, parts = _shown(got[".tile"]), _shown(got[".tile .tile-line"]), _shown(got[".tile .dot-part"])
+    need = _Need()
+    need(len(tiles) == 5 and max(m["height"] for m in tiles) - min(m["height"] for m in tiles) <= 1, "五张卡片该等高 {}".format([m["height"] for m in tiles]))
+    for m in tiles + lines + parts:
+        need(m["scrollWidth"] <= m["clientWidth"] + 1, "横向溢出 {}".format(m))
+    need(parts, "第三行没分段")
+    full = max(m["width"] for m in lines)
+    for m in parts:                      # 只有比一整行还宽的那一段（英文「Local model not downloaded」）才在自己里面换行
+        need(m["height"] <= 1.5 * m["lh"] or m["width"] >= full - 1, "放得下的一段自己折行了 {}".format(m))
+    need.done(name)
+
+
+@needs_chrome
+@needs_mac
+@pytest.mark.parametrize("name", S_HOME.zipnote_names())
+def test_home_zip_update_details_button_stays_on_the_right(dom, name):
+    got = _mark(dom.scan(name), "top")["one"]
+    head, btn = got[".update-zip-note .ln-head"], got[".update-zip-note .dtl-btn"]
+    assert _vis(head) and _vis(btn), (head, btn)
+    assert abs(head["right"] - btn["right"]) <= 1, "「详情」没靠右 {} / {}".format(btn, head)
 
 
 @needs_chrome

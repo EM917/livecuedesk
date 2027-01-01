@@ -1,3 +1,17 @@
+# Glossary: one entry per line, Spanish wording => Chinese translation    # (text after the second # is a note)
+#
+# It is used in three places: as hints for speech recognition, in the translation prompt, and to correct the
+# translation afterwards. Use | to list several Spanish wordings for one translation.
+#
+# On first launch the program copies this file to glossary.txt. Edit that copy and leave this file as it is.
+# Click Stop and then Start to apply changes.
+#
+# Write what streamers really say, not the full product name. Put the most frequent and most often misheard
+# words first: only the first 18 entries are used as recognition hints. Words that belong to one streamer go
+# into profiles/<username>.txt.
+#
+# The same notes in Chinese, with more detail:
+#
 # 领域词表 —— 一行一条：西语说法 => 中文译法    #（井号后是备注）
 #
 # 【干什么用】这份表同时用在三个地方，一份数据三处生效：
@@ -15,7 +29,7 @@
 # 把 ASR 常听错的形式也写进去（西语口音把 smoothie 念成 /esˈmuði/，会被听成 esmudi）。
 #
 # 【识别热词有上限】喂给 Whisper 的提示词约 244 token 上限，所以只有前
-# 40 条会被用作识别热词（翻译和兜底替换不受此限）。**把最高频、最容易听错的
+# 18 条会被用作识别热词（翻译和兜底替换不受此限）。**把最高频、最容易听错的
 # 放在最前面**。换主播/换品类时应当换一份表。
 
 # 【主播专属词条不要写在这里】品牌名、商品线、口味这类**属于某一个主播**的

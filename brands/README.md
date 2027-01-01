@@ -1,4 +1,9 @@
-# 品牌词表
+# Brand word lists · 品牌词表
+
+When a whole stream sells one brand, put that brand's product names in this folder as `brands/<id>.txt`
+(lowercase letters, digits and hyphens) and choose it under **Brand** before you start. Product names are then
+translated more reliably. The format is the same as `glossary.txt`. This repository contains no real brand lists:
+"acme" below is made up. The full notes are in Chinese.
 
 整场直播只卖一个牌子时，把这个牌子的商品词表放进这个文件夹，能提高商品名的
 翻译正确率——道理和 `glossary.txt`、`profiles/*.txt` 一样：写死几十条商品名，

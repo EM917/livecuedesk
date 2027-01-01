@@ -1,6 +1,8 @@
 // i18n: done
-/* LiveCueDesk —— 前端逻辑：WebSocket 收字幕、渲染历史 + 底部大字幕、启动/停止直播间。
-   界面文字写成 L("中文", "English") / LN(n, …)（web/i18n.js，术语见 `tests/i18n_terms.tsv`）；数据不进 L */
+/* LiveCueDesk main window: receives captions over a WebSocket, draws the history and the large caption at the
+   bottom, and starts and stops a session.
+   Interface text is written as L("Chinese", "English") or LN(n, …) (web/i18n.js, terms in
+   `tests/i18n_terms.tsv`). Data never goes through L. */
 (function () {
   // 浏览器把 127.0.0.1 的站点数据整个禁掉（隐私开关/企业策略）时，localStorage
   // 一碰就抛 SecurityError——不兜住的话整个初始化脚本在第一行就断掉，页面停在

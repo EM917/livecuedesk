@@ -1,8 +1,8 @@
-/* 直播间地址输入归一化 —— 对输入宽容：接受完整链接、带文字的分享内容
- * （挖出其中的链接）、「@用户名」或裸用户名（自动补成直播间地址）。
- * 认不出的输入返回 null，由调用方报错——瞎拼一个地址发给后端只会
- * 换来一条方向完全错误的报错。
- * 独立成文件是为了可测：tests/normalize.test.mjs 用 node:test 钉住这些规则。 */
+/* Turns what was typed or pasted into a stream address. It accepts a full link, shared text with a link
+ * in it, "@username" or a bare username (completed into a stream address).
+ * Input it cannot read returns null and the caller reports it: a guessed address sent to the backend
+ * would only bring back an error that points the wrong way.
+ * It is a separate file so it can be tested: tests/normalize.test.mjs covers these rules. */
 function normalizeRoomInput(raw) {
   "use strict";
   raw = raw.trim();

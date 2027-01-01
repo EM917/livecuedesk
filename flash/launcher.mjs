@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// 闪购助手:打开一个专用的 Chrome 窗口(0.10 起先到 partner center,主播自己点进 LIVE Manager),每次打开/刷新 LIVE Manager 页面都自动装上闪购自动续开脚本。
-// 不需要油猴。只用 Node 自带的功能(需要 Node 22+),没有任何第三方依赖。
+// Flash Sale Helper: opens its own Chrome window (since 0.10 it starts at the partner center and the streamer clicks through
+// to LIVE Manager) and installs the script that restarts flash sales each time a LIVE Manager page is opened or refreshed.
+// No Tampermonkey needed. It only uses what comes with Node (22 or later) and has no third-party dependencies.
 //
-// 做法:用独立的配置目录启动 Chrome,并打开本机调试端口(只监听 127.0.0.1);
-// 再通过调试接口在 LIVE Manager 页面里注入脚本。专用 Chrome 关掉后,本程序自动退出。
-// 另外给这个 Chrome 加了"后台不降速"的启动参数:窗口被挡住或切到后台,脚本也照常每秒检查。
+// How it works: it starts Chrome with a separate profile folder and a local debugging port (127.0.0.1 only), then injects the
+// script into the LIVE Manager page through that port. When that Chrome is closed, this program exits.
+// That Chrome is also started with flags that stop it slowing down in the background, so the script still checks every second
+// when the window is covered or not in front.
 //
-// 另外开一个本机接口给直播同传程序("中控")用:GET http://127.0.0.1:9334/status 读状态;
-// POST /start /stop /resume 等于人在面板上点那个大按钮(要带本机密钥,网页发不了)。说明见 docs/flash-status-contract.md。
+// It also opens a local interface for LiveCueDesk: GET http://127.0.0.1:9334/status reads the status;
+// POST /start /stop /resume does the same as a person clicking the big button on the panel (it needs a local key, so a web page
+// cannot send it). See docs/flash-status-contract.md.
 // 0.9.3 起:
 //   - 控制密钥每次启动换一把(先写好文件、再开始监听);/status 不再回任何跨域(CORS)头。
 //   - 每个控制请求(接受的、拒绝的、为什么拒)都记进控制记录:~/Library/Application Support/FlashSaleHelper/control.log

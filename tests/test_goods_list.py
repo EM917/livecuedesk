@@ -528,7 +528,8 @@ def test_a_price_cut_where_one_part_ends_is_not_shown_either(key, monkeypatch):
                        if numbers == [1, 2] else [])
     fake = Fake(answer)
     got = run(make_pipeline(), fake, MAKE)[-1]["list"]
-    assert [r["n"] for r in fake.rows(0)] == [1, 2]
+    # 几段同时发出去，到的先后不固定（Windows 上第二段先到过），所以排了序再看
+    assert sorted([r["n"] for r in fake.rows(i)] for i in range(len(fake.seen)))[0] == [1, 2]
     assert got["items"][0]["prices"] == [] and got["dropped"] == 1
 
 

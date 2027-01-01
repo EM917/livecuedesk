@@ -4,16 +4,18 @@ on:
   push:
     branches: [main]
   pull_request:
-  # 每周一次：install-latest 不带 constraints 装一遍 PyPI 当天最新的（I4），提前看到上游的大版本；
-  # 其余任务在 main 上照常跑一遍。workflow_dispatch 可以在 Actions 页面手动触发
+  # Once a week, install-latest installs the newest PyPI versions without constraints (I4), to see major
+  # upstream releases early. The other jobs run on main as usual. workflow_dispatch starts it by hand from
+  # the Actions page.
   schedule:
     - cron: "23 4 * * 1"
   workflow_dispatch:
 
 jobs:
   test:
-    # 测试里有靠预算收敛的循环，回归成死循环时要红而不是挂 6 小时。Windows 那一格整套要跑 12 到 15 分钟，
-    # 原来的 15 分钟刚好卡在边上（跑到 97% 被取消过）；单个测试卡住由下面的 --timeout=120 管，这里只兜整体
+    # Some tests loop until a budget runs out. If one regresses into an endless loop, this job should fail
+    # instead of hanging for 6 hours. The full run takes 12 to 15 minutes on Windows, so the old limit of 15
+    # was too tight (one run was cancelled at 97%). --timeout=120 below handles a single stuck test.
     timeout-minutes: 25
     strategy:
       fail-fast: false

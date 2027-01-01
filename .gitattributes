@@ -1,12 +1,13 @@
-# cmd.exe 只认 CRLF——LF 行尾的批处理里 goto/label 会随机失效，
-# 必须保证 GitHub Download ZIP 交付的也是 CRLF 版本
+# cmd.exe needs CRLF: with LF line endings, goto and labels in a batch file fail at random.
+# This also keeps CRLF in the ZIP from GitHub's Download ZIP.
 *.bat text eol=crlf
 *.ps1 text eol=crlf
-# shell 脚本保持 LF。.app 里的启动器是没有扩展名的 bash 脚本，按文件名单独固定：
-# core.autocrlf=true 的检出里它会变成 CRLF，bash 读不了，双击 .app 直接失败
+# Shell scripts stay LF. The launcher inside the .app is a bash script with no extension, so it is
+# pinned by name: a checkout with core.autocrlf=true would turn it into CRLF, bash could not read it,
+# and double-clicking the .app would fail.
 *.command text eol=lf
 *.sh text eol=lf
 LiveCueDesk text eol=lf
-# 改名前的旧文件夹只留一条链接，给 git 装的老版本「立即更新」后的那一次重启用（见 docs/development.md）。
-# 下载的 ZIP 和发布包里不带它
+# The folder from before the rename holds only a link. Older copies installed with git use it for the one
+# restart right after they update (see docs/development.md). The ZIP and the release package leave it out.
 "/TikTok Live Translator.app" export-ignore

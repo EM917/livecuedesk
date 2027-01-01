@@ -1,55 +1,61 @@
 .venv/
 .venv.lock
 settings.json
-# app/settings.py 写 settings.json 时的临时文件，以及读到损坏文件时改名留下的备份
-# （settings.json.corrupt-<时间>[-n]）。里面是整份设置，含 Claude/DeepL 密钥——
-# 和 settings.json 一样不入库，也不能挡住一键更新（工作区要保持干净）
+# Temporary files app/settings.py makes while writing settings.json, and the backups it leaves when it
+# finds a damaged file (settings.json.corrupt-<time>[-n]). They hold all settings, including Claude and
+# DeepL keys, so like settings.json they stay out of the repository. Ignoring them also keeps the working
+# tree clean, which the in-app update needs.
 settings.json.tmp
 settings.json.corrupt-*
 __pycache__/
 *.pyc
 .DS_Store
-# RNNoise 模型由 setup.sh / setup.ps1 下载（来自 GregorR/rnnoise-models）
+# RNNoise model, downloaded by setup.sh / setup.ps1 (from GregorR/rnnoise-models)
 models/
-# 用户自己的违禁词表（模板见 banned_terms.example.txt）——不入库，
-# 以免用户编辑后工作区变脏、挡住一键更新
+# The user's own banned-term list (template: banned_terms.example.txt). Kept out of the repository so that
+# editing it does not dirty the working tree and block the in-app update.
 banned_terms.txt
-# 用户自己的领域词表（模板见 glossary.example.txt）
+# The user's own glossary (template: glossary.example.txt)
 glossary.txt
-# 用户自己的主播专属词表（模板见 profiles/*.example.txt）
+# The user's own word lists for single streamers (template: profiles/*.example.txt)
 profiles/*.txt
 !profiles/*.example.txt
-# 用户自己的品牌词表副本（模板见 brands/*.example.txt），机制同上
+# The user's own brand word lists (template: brands/*.example.txt), same idea
 brands/*.txt
 !brands/*.example.txt
-# 审计日志
+# Audit logs
 logs/
-# 识别证据音频（app/asr_evidence.py）：直播混音的 WAV 片段和它们的索引，在 logs/ 底下，
-# 上一行已经盖住；单独再写一遍，免得以后有人把证据目录挪出 logs/ 时漏掉——它绝不能进仓库
+# Recognition evidence (app/asr_evidence.py): WAV clips of the stream and their index. They live under logs/,
+# which the line above covers. Listed again in case the folder is ever moved out of logs/: it must never be
+# committed.
 logs/asr-evidence/
-# 字幕记录：每场的字幕、译文和观众弹幕（含昵称），以及导出的 .md/.csv/.srt——个人数据，不入库
+# Transcripts: captions, translations and viewer comments (with nicknames) of each session, and the exported
+# .md/.csv/.srt files. Personal data, never committed.
 transcripts/
-# 用户/程序在目录里留下的杂物——它们不入库，也绝不该挡住一键更新
+# Leftovers from the user or the program. Not committed, and they must never block the in-app update.
 *.bak
 *.bak-*
 *.log
 .run.log
-# .app 里的 venv 外壳：含本机路径，由 app/macbundle.py 启动时生成
+# The venv shell inside the .app: contains local paths, made by app/macbundle.py at launch
 TikTok Live Translator.app/Contents/pyvenv.cfg
 TikTok Live Translator.app/Contents/lib
 LiveCueDesk.app/Contents/pyvenv.cfg
 LiveCueDesk.app/Contents/lib
-# 弹幕留意：用户自己的叠加词表、关注名单、本地模型实测记录、留存样本——个人数据，不入库
-# （说明在 comment_guard/README.md，默认词表在 comment_guard/defaults/，都入库）
+# Comment Review: the user's own extra word lists, watch list, local model test records and kept samples.
+# Personal data, never committed. (comment_guard/README.md and the default lists in comment_guard/defaults/
+# are committed.)
 comment_guard/local/
 comment_guard/marked/
 comment_guard/bench/
 comment_guard/retained/
 
-# 崩了自己起来的看护开关：在项目根目录建这个空文件，Start.command 就不走看护
+# Turns off the supervisor that restarts the program after a crash: create this empty file in the project
+# root and Start.command runs without it
 .no-supervise
-# 闪购（flash/）的运行时文件：它们本来在 ~/Library/Application Support/FlashSaleHelper/ 下，不在仓库里。
-# 写在这里，防止有人把数据目录里的东西拷进来：控制密钥、专用 Chrome 的登录、账号清单（有账号名）。
+# Flash Sale (flash/) runtime files. They belong in ~/Library/Application Support/FlashSaleHelper/, not here.
+# Listed in case someone copies that folder in: control key, the sign-in of its own Chrome, and the account
+# list (has account names).
 control-token
 chrome-profile/
 endpoint.json
@@ -59,7 +65,8 @@ slots/
 flash/*.app
 /dist/
 
-# Claude Code 项目级钩子配置（只注册 tools/agent_guard.py）：要入库，别被上面的 settings.json 盖住
+# Claude Code project hooks (they only register tools/agent_guard.py). Committed on purpose, so do not let the
+# settings.json line above cover it.
 !.claude/settings.json
-# Claude Code 把本机批准过的命令写进这个文件：个人配置，不入库
+# Claude Code writes the commands approved on this computer here. Personal, never committed.
 .claude/settings.local.json

@@ -33,10 +33,11 @@ match**; the choice is remembered for the next session.
   by itself and a banner stays at the top of the window until it passes.
 
 The list is `banned_terms.txt` in the app folder, one word or phrase per line;
-entries starting with `re:` are regular expressions. Save, then click Stop and
-Start. It is created from `banned_terms.example.txt` on first run, and updates
-never change your copy: compare the two after an update to see what the shipped
-list gained.
+entries starting with `re:` are regular expressions. Those match only what the
+pattern says: a plural, a diminutive or a misheard letter has to be written into
+it. Save, then click Stop and Start. The list is created from
+`banned_terms.example.txt` on first run, and updates never change your copy:
+compare the two after an update to see what the shipped list gained.
 
 ## Validating your banned-term list against a recorded session
 

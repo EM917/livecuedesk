@@ -22,7 +22,7 @@ from .i18n import L, of
 
 # 三级命中，按可信度从高到低
 TIER_EXACT = "exact"        # 🔴 原样命中
-TIER_VARIANT = "variant"    # 🟠 形态变化（单复数、阴阳性、动词变位）
+TIER_VARIANT = "variant"    # 🟠 形态变化（单复数、阴阳性、指小词）
 TIER_FUZZY = "fuzzy"        # 🟡 ASR 可能听错一两个字母
 
 _PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
@@ -52,6 +52,16 @@ def normalize(text):
     return _SPACE_RE.sub(" ", text).strip()
 
 
+# 以 ito/ita 结尾、但不是指小词的常用词。去掉词尾再补字母，会拼成另一个真词：bonito → bono（券）、
+# visita → visa、favorito → favor、en tránsito → transa（骗局）。curita 是创可贴，不是「小小的 cura」。
+# 每个词管 -ito/-ita/-itos/-itas 四种写法。necesito、permito 这类拼不成别的词，不用列；facilito（fácil）、
+# finito（fino）两种意思都有，也不列。列在这里的词，再也不会被当成指小词报警，加之前想清楚
+_NOT_DIMINUTIVE = frozenset(word[:-3] for word in """
+    bonito favorito señorita mosquito curita marchito visita felicito capacito limito habito
+    transito credito debito delito
+""".split())
+
+
 def _morph_variants(token):
     """西语常见形态变化的粗略还原（够用即可，不追求语言学严谨）。"""
     out = {token}
@@ -62,15 +72,51 @@ def _morph_variants(token):
         out.add(token[:-1] + "o")
     if token.endswith("o") and len(token) >= 4:
         out.add(token[:-1] + "a")
-    for dim in ("ito", "ita", "itos", "itas"):       # 指小词
-        if token.endswith(dim) and len(token) - len(dim) >= 3:
-            out.add(token[: len(token) - len(dim)])
+    for dim in ("ito", "ita", "itos", "itas"):       # 指小词，原词以辅音结尾：papelito → papel
+        stem = token[: len(token) - len(dim)]
+        if token.endswith(dim) and len(stem) >= 3 and stem not in _NOT_DIMINUTIVE:
+            out.add(stem)
     return out
+
+
+def _diminutive_bases(token):
+    """主播说的词如果是指小词，它可能的原词：kilitos → kilo、barriguita → barriga、pancita → panza。
+
+    分不清原词以什么结尾，就把几种可能都列出来，拼错的那些不是词，撞不上词表。只收真实直播里出现过的
+    构词。不收的：-io/-ia 结尾的原词（copita 会被当成 copia）、-ico 和 -illo（probiótico、mascarilla
+    这类普通词太多）。"""
+    word = token[:-1] if token.endswith("s") else token
+    stem, vowel = word[:-3], word[-1:]
+    if not word.endswith(("ito", "ita")) or len(stem) < 3 or stem in _NOT_DIMINUTIVE:
+        return set()
+    out = {stem + vowel, stem + "e"}                 # kilito → kilo，paquetito → paquete
+    roots = [stem]
+    if stem.endswith("c"):
+        if stem[-2] in "enr":                        # cafecito → cafe，cuponcito → cupon，saborcito → sabor
+            out.add(stem[:-1])
+        if stem[-2] == "e":                          # cuerpecito → cuerpo，panecito → pan
+            roots.append(stem[:-2])
+            out.update((stem[:-2], stem[:-2] + vowel))
+    for root in roots:                               # 拼写跟着词尾变
+        if root.endswith("qu"):                      # flaquita → flaca
+            out.add(root[:-2] + "c" + vowel)
+        elif root.endswith("gu"):                    # barriguita → barriga
+            out.add(root[:-1] + vowel)
+        elif root.endswith("c"):                     # pancita → panza，lucecita → luz
+            out.update((root[:-1] + "z" + vowel, root[:-1] + "z"))
+    return {base for base in out if len(base) >= 3}
 
 
 def _stem_tokens(tokens):
     """把每个词映射到它的「词干候选集」，用于变体级匹配。"""
     return [_morph_variants(t) for t in tokens]
+
+
+def _heard_variants(token):
+    """主播说的词能对上词表里的哪些写法。比 _morph_variants 多一步还原指小词。
+
+    只对听到的词做，不对词条做：词表写 gotas，说 gotitas 要报；专门写了 gotitas 的，说 gotas 不报。"""
+    return _morph_variants(token) | _diminutive_bases(token)
 
 
 # ---- 词表体检（只读、只报告）----------------------------------------------------
@@ -200,7 +246,7 @@ class BannedTermDetector:
     """扫描识别文本里的违禁词。线程/协程内直接调用即可，无 IO。"""
 
     def __init__(self, terms, window_sec=12.0, cooldown_sec=30.0,
-                 min_fuzzy_len=5, fuzzy_policy=None, line_numbers=None):
+                 min_fuzzy_len=5, fuzzy_policy=None, line_numbers=None, diminutives=True):
         # 有些违规不是固定词而是**模式**——平台指南里的真实违规案例
         # "Pasé de 97 kilos a 82"（我从 97 公斤降到 82）就是具体数字的体重变化，
         # 换个数字就是新的一句话，词表穷举不完。以 `re:` 开头的条目按正则处理。
@@ -214,6 +260,8 @@ class BannedTermDetector:
         self.cooldown_sec = cooldown_sec
         self.min_fuzzy_len = min_fuzzy_len
         self.fuzzy_policy = dict(fuzzy_policy or {})
+        # 弹幕留意关掉它：那边命中是提示某个观众，要不要把 pendejita 算进去是另一个决定
+        self._heard = _heard_variants if diminutives else _morph_variants
         self.terms = []
         self.patterns = []
         # 体检结果与来源信息（只读，不参与匹配）。line_numbers 与 terms 一一对应，
@@ -342,7 +390,7 @@ class BannedTermDetector:
 
         haystack = " ".join(chunk for _, chunk in self._window)
         tokens = haystack.split()
-        stems = _stem_tokens(tokens)
+        stems = [self._heard(t) for t in tokens]
 
         hits = []
         # 正则条目直接在归一化后的窗口文本上匹配

@@ -33,6 +33,13 @@ def test_a_neighbour_that_is_itself_banned_is_never_called_benign():
     assert row["benign"] is False
 
 
+def test_a_diminutive_is_reported_as_a_variant_not_as_a_collision():
+    """pastillita 由变体级命中：审计把它当成「撞到合法词」，就会建议把 pastilla 的模糊预算收到 0。"""
+    count, sessions, streamers = _stats({"pastillita": 20})
+    rows = neighbours(["pastilla"], {"pastilla"}, BannedTermDetector([]), count, sessions, streamers)
+    assert [(r["neighbour"], r["morph"], r["benign"]) for r in rows] == [("pastillita", True, False)]
+
+
 def test_a_policy_zeroed_token_is_not_flagged_again():
     """审计要能回答「哪些还没处理」：已经收紧到 0 的词不再列出，
     否则每次全表审计都把处理过的碰撞重标一遍，新碰撞被噪音淹没。"""

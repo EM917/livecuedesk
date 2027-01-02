@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # i18n: done
-"""LiveCueDesk —— 本地实时字幕翻译工具入口。
+"""LiveCueDesk: entry point. Live captions and translation, run on this computer.
 
-用法示例：
-    python main.py https://www.tiktok.com/@somebody/live          # 翻译成中文（默认）
+Examples:
+    python main.py https://www.tiktok.com/@somebody/live          # translate into Chinese (default)
     python main.py https://www.tiktok.com/@somebody/live --target ja
-    python main.py --demo                                          # 演示模式，只看 UI
+    python main.py --demo                                          # demo mode, UI only
 """
 import argparse
 import asyncio

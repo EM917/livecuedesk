@@ -1,13 +1,14 @@
-/* 字幕跟随最新的判定逻辑。
+/* Decides whether the captions keep following the newest one.
 
-   单独成文件是为了可测：这里的 bug 只在「页面不可见」时出现，用浏览器很难
-   稳定复现，而它的后果是用户离开一会儿回来后字幕停在旧位置。
+   It is a separate file so it can be tested: the bug here only shows while the page is hidden, which is
+   hard to reproduce in a browser. Its effect was that after being away for a while, the captions were
+   still at the old position.
 
-   核心：「跟随最新」是一个**用户意图**，不是每次都从几何量现算的结论。
-   页面不可见时 scrollHeight 与 clientHeight 都是 0，此时
-     - `scrollTop = scrollHeight` 是给 0 赋 0，空操作
-     - `0 - 0 - 0 < 120` 又让「是否在底部」看起来成立
-   两者叠加，离开期间到达的每一条字幕都没能滚动，且没有任何机制事后补上。 */
+   Following the newest caption is what the user **wants**, not something to work out from sizes each
+   time. While the page is hidden, scrollHeight and clientHeight are both 0, so
+     - `scrollTop = scrollHeight` sets 0 to 0 and does nothing
+     - `0 - 0 - 0 < 120` makes it look as if the page is at the bottom
+   Together, no caption that arrived while away was scrolled to, and nothing caught up later. */
 
 var FOLLOW_SLACK_PX = 120;   // 距底部多少像素以内仍算「在跟随」
 

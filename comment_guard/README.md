@@ -1,4 +1,8 @@
-# comment_guard/ — 弹幕留意的规则与词表
+# comment_guard/: rules and word lists for Comment Review · 弹幕留意的规则与词表
+
+Comment Review marks viewer comments that may need attention, such as insults, scam claims and spam. It only reads:
+it never deletes a comment or blocks anyone. This folder holds the default word lists (`defaults/`) and notes for
+maintainers. The rules are in `app/comment_guard.py`. All examples are made up. The full notes are in Chinese.
 
 这个目录放「弹幕留意」（Comment Review）规则层用的词表和说明。规则代码在 `app/comment_guard.py`，
 这里只说机制。**示例一律用虚构内容**（虚构主播 `luna_demo`、虚构品牌 Marca Ejemplo）；真实的主播词表、

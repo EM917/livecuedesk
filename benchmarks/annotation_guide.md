@@ -1,4 +1,8 @@
-# 标注指南（base LoRA 训练目标）
+# Annotation guide (target for base LoRA training) · 标注指南
+
+How to label a Spanish caption with the Chinese an operator should see when that sentence is read on its own. In short:
+translate only what the sentence says, keep numbers and prices complete and exact, add nothing that was not said, and
+set aside (`profile_only`) sentences that depend on one streamer's own product names. The full guide is in Chinese.
 
 标注的是「**这句西语单独说出来，中控该看到的中文**」。第 1 天和第 5 天的
 标准必须一样——拿不准就回来读这一页。

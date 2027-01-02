@@ -1,4 +1,11 @@
-# 给 agent 的项目规则
+# Project rules for agents · 给 agent 的项目规则
+
+This file holds the rules for the coding agents that work in this repository. Each rule was added after something
+went wrong. The Chinese text below is the one to follow. This paragraph only tells English readers what it covers:
+syncing with `main` before work, keeping moves and edits in separate commits, running no models in bulk during a live
+stream, running a paired test before saying one engine is better, leaving the banned-term list to people, what the
+product is, closing only your own audit, reporting a missing stream address without guessing why, and what automated
+browsers may open.
 
 这个仓库几乎全由 agent 会话写成，常有几个会话同时在改。下面每条都是出过事才定的。能用测试、钩子钉住的已经钉住了，这里只留机器查不出来的。条号被代码注释引用（「CLAUDE.md 第N条」），不要改号。
 

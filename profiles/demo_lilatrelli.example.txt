@@ -1,3 +1,13 @@
+# Word list for one streamer, @demo_lilatrelli (a made-up name). Same format as glossary.txt.
+#
+# It is loaded when the stream address is @demo_lilatrelli and merged with glossary.txt. If both have the same
+# Spanish wording, this file wins. On first use the program copies it to profiles/demo_lilatrelli.txt: edit that copy.
+#
+# Put words here that only make sense for this streamer: brand names, product lines, flavours, styles.
+# General words go into glossary.txt.
+#
+# The same notes in Chinese, with more detail:
+#
 # @demo_lilatrelli 的主播专属词表 —— 格式与 glossary.txt 完全相同
 #
 # 【机制】直播间地址是 @demo_lilatrelli 时程序自动加载本表，与全局

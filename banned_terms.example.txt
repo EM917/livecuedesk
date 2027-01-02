@@ -1,3 +1,15 @@
+# Banned-term list: one word or phrase per line. Lines that start with # are notes. Blank lines are ignored.
+#
+# On first launch the program copies this file to banned_terms.txt. Edit that copy and leave this file as it is.
+# After saving, click Stop and then Start once to use the new list. No restart needed.
+#
+# Handled for you: upper/lower case and accents (ñ is kept), singular/plural, gender and diminutives
+# (kilo also catches kilos and kilito), one or two wrong letters from speech recognition (words of 5
+# letters or more), and phrases split across two captions (within the last 12 seconds).
+# A line that starts with re: is a regular expression. It matches only what the pattern says.
+#
+# The same notes in Chinese:
+#
 # 违禁词表 —— 一行一个词或短语，# 开头是注释，空行忽略
 #
 # 【怎么用】程序首次启动会把本文件复制成同目录下的 banned_terms.txt，

@@ -3,10 +3,10 @@
 # On first launch the program copies this file to banned_terms.txt. Edit that copy and leave this file as it is.
 # After saving, click Stop and then Start once to use the new list. No restart needed.
 #
-# Handled for you: upper/lower case and accents (ñ is kept), singular/plural and gender, one or two wrong
-# letters from speech recognition (words of 5 letters or more), and phrases split across two captions
-# (within the last 12 seconds). Most diminutives (kilito, gotitas) are not matched yet, so list them on
-# their own lines. A line that starts with re: is a regular expression.
+# Handled for you: upper/lower case and accents (ñ is kept), singular/plural, gender and diminutives
+# (kilo also catches kilos and kilito), one or two wrong letters from speech recognition (words of 5
+# letters or more), and phrases split across two captions (within the last 12 seconds).
+# A line that starts with re: is a regular expression. It matches only what the pattern says.
 #
 # The same notes in Chinese:
 #
@@ -18,7 +18,7 @@
 #
 # 【匹配规则】写词时不用考虑这些，程序会自动处理：
 #   * 大小写、重音符号忽略（quemagrasas == QUEMAGRASAS；ñ 保留，año ≠ ano）
-#   * 单复数、阴阳性自动匹配（kilo → kilos）；指小词（kilito、gotitas）目前大多匹配不上，要单独写一行
+#   * 单复数、阴阳性、指小词自动匹配（kilo → kilos / kilito）
 #   * ASR 听错一两个字母也能命中（5 个字母以上的词才启用模糊匹配）
 #   * 多词短语被切在两段字幕之间也能命中（按最近 12 秒文本匹配）
 #

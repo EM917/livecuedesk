@@ -1,11 +1,19 @@
 """违禁词检测：业务上漏报代价远高于误报，所以这些用例全部围绕召回展开。"""
+from pathlib import Path
+
+import pytest
+
 from app.detector import (
     TIER_EXACT,
     TIER_FUZZY,
     TIER_VARIANT,
     BannedTermDetector,
+    load_fuzzy_policy,
+    load_terms,
     normalize,
 )
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def det(terms, **kw):
@@ -56,6 +64,102 @@ def test_gender_variant():
     d = det(["garantizado"])
     hits = d.scan("es una cura garantizada", ts=100)
     assert hits and hits[0]["tier"] == TIER_VARIANT
+
+
+@pytest.mark.parametrize("term, said", [
+    # 词尾补回 o / a
+    ("kilo", "baje un kilito"),
+    ("kilo", "baje unos kilitos"),
+    ("gotas", "estas gotitas son buenas"),
+    ("crema", "esta cremita es nueva"),
+    ("grasa", "se va la grasita"),
+    ("pastilla", "una pastillita al dia"),              # 以前只靠疑似那一级碰巧命中
+    ("bajar kilos", "te ayuda a bajar kilitos"),
+    ("quitar los antojos", "sirve para quitar los antojitos"),
+    # 原词以 e 结尾
+    ("aceite", "este aceitito natural"),
+    ("parche", "ponte el parchito"),
+    # 拼写跟着变：c → qu、g → gu、z → c
+    ("poco", "falta poquito"),
+    ("flaca", "vas a quedar flaquita"),
+    ("barriga", "adios a la barriguita"),
+    ("panza", "se baja la pancita"),
+    ("agua", "con agüita tibia"),                       # gua 结尾的不丢 u
+    # -cito / -ecito
+    ("corazon", "cuida tu corazoncito"),
+    ("cupon", "usen los cuponcitos"),
+    ("vientre", "vientrecito plano"),
+    ("cuerpo", "ese cuerpecito"),
+    ("cabeza", "dolor de cabecita"),
+    ("pan", "un panecito"),
+    # 原词以辅音结尾，一直就能命中
+    ("papel", "un papelito"),
+])
+def test_diminutive_variant(term, said):
+    hits = det([term]).scan(said, ts=100)
+    assert hits and hits[0]["tier"] == TIER_VARIANT
+
+
+@pytest.mark.parametrize("term, said", [
+    ("bono", "que bonito esta"),
+    ("bono", "unas bolsas bonitas"),
+    ("favor", "es mi favorito"),
+    ("señora", "hola señorita"),
+    ("señor", "hola señorita"),
+    ("visa", "gracias por la visita"),
+    ("mosca", "me pico un mosquito"),
+    ("feliz", "te felicito amiga"),
+    ("capaz", "ella te capacita"),
+    ("transa", "el paquete va en transito"),
+    ("marcha", "la flor se marchita"),
+    ("cura", "traigan una curita"),                     # 创可贴
+    ("curo", "traigan unas curitas"),
+])
+def test_ito_ita_words_that_are_not_diminutives(term, said):
+    """以 ito/ita 结尾、但不是指小词的常用词：去掉词尾再补字母，会拼成另一个真词。"""
+    assert det([term]).scan(said, ts=100) == []
+
+
+def test_diminutive_in_the_list_does_not_match_the_plain_word():
+    """只有一个方向：词表写 gotas，说 gotitas 要报；词表专门写了 gotitas，说 gotas 不报。"""
+    d = det(["gotitas"])
+    assert d.scan("pon unas gotas", ts=100) == []
+    assert d.scan("pon una gotita", ts=200)
+
+
+def test_bases_ending_in_io_or_ia_are_not_guessed():
+    """copita 是 copa 的指小词，不是 copia。两个词只差一个字母，疑似那一级照旧会报，这里关掉它只看变体级。"""
+    assert det(["copia"], min_fuzzy_len=99).scan("una copita de vino", ts=100) == []
+    assert det(["copa"], min_fuzzy_len=99).scan("una copita de vino", ts=100)
+
+
+def test_short_stems_are_left_alone():
+    """去掉 ito/ita 后不到三个字母的不还原：quita、grito、evita 这些都是别的词。"""
+    for term, said in (("eva", "esto evita el calor"), ("exo", "fue un exito"), ("oca", "se quita facil")):
+        assert det([term]).scan(said, ts=100) == [], said
+
+
+def test_everyday_speech_does_not_hit_the_shipped_list():
+    """出厂词表不能因为还原指小词，被日常话误中。"""
+    d = det(load_terms(ROOT / "banned_terms.example.txt"),
+            fuzzy_policy=load_fuzzy_policy(ROOT / "banned_fuzzy_policy.txt"))
+    for said in ("que bonito y que bonita esta la bolsita",
+                 "necesito que me digan si lo necesitan",
+                 "yo permito las preguntas señorita",
+                 "este es mi color favorito y mi favorita",
+                 "no me grites que grito yo tambien",
+                 "hay un mosquito aqui",
+                 "gracias por la visita las visitas son bienvenidas",
+                 "ahorita les pongo el carrito un ratito",
+                 "un poquito de agüita en el vasito",
+                 "tomate un cafecito calientito",
+                 "esas gotitas van en la cajita",
+                 "las curitas estan en la cajita",
+                 "la cremita huele suavecito",
+                 "el paquetito llega rapidito",
+                 "el apetito y el credito no son gratuitos"):
+        d.reset_state()
+        assert d.scan(said, ts=100) == [], said
 
 
 # ---- 三级：模糊（ASR 听错一两个字母）----

@@ -33,8 +33,8 @@ harden_stdio()
 
 from app import provenance                                    # noqa: E402
 from app.detector import (                                    # noqa: E402
-    BannedTermDetector, _morph_variants, load_fuzzy_policy, load_terms,
-    normalize,
+    BannedTermDetector, _heard_variants, _morph_variants, load_fuzzy_policy,
+    load_terms, normalize,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -86,7 +86,7 @@ def neighbours(term_tokens, banned_tokens, det, count, sessions, streamers):
                 continue
             if not det._edits_within(tok, cand, budget):
                 continue
-            morph = cand in _morph_variants(tok) or tok in _morph_variants(cand)
+            morph = cand in _morph_variants(tok) or tok in _heard_variants(cand)
             out.append({
                 "token": tok, "neighbour": cand, "dist_budget": budget,
                 "count": n, "sessions": len(sessions[cand]),

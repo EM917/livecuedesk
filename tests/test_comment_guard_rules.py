@@ -281,6 +281,11 @@ def test_variant_tier_is_off_outside_strong_and_assert():
     assert judge("estafadores")["lvl"] == "alert"              # assert 也开变体
 
 
+def test_diminutives_are_not_reduced_in_comments():
+    """还原指小词（kilito → kilo）只用在违禁词报警，弹幕留意的判定不跟着变。"""
+    assert judge("eres una pendejita")["lvl"] is None
+
+
 def test_fuzzy_tier_is_off_so_neighbouring_real_words_do_not_collide():
     for text in ("yo estaba ahí", "tanto gusto", "qué idioma hablan", "la salsa estaba rica",
                  "me llegó la falta de stock", "estoy en la cocina", "mi puerta"):

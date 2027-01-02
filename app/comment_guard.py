@@ -1159,7 +1159,7 @@ def _build_sections(rules, per_section):
         alive = len(plain) + len(emoji_set)
         if (file, sec) in MATCHED:
             det = BannedTermDetector(plain, window_sec=1.0, cooldown_sec=0.0, min_fuzzy_len=99,
-                                     line_numbers=[n for n, _ in lines])
+                                     line_numbers=[n for n, _ in lines], diminutives=False)
             for w in det.load_warnings:
                 # 词表体检（死正则、行尾 # 说明……）：只留代码；条目是词表数据
                 src = items[w["entry"]][3] if w["entry"] in items else "default"

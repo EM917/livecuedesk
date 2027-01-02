@@ -172,7 +172,9 @@ jobs:
       TLT_DOM_SCAN: "1"
       TLT_DOM_JOBS: "4"
       TLT_DOM_SHOTS: dom-shots
-      TLT_CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      # Chrome for Testing, because it never updates itself. The runner's ordinary Chrome replaces its own files
+      # a few minutes into the scan.
+      TLT_CHROME: /Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
